@@ -1578,7 +1578,7 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
   `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze tunelu danaco-vrack nie są odczytywane.
 - Strona otwarta z dysku ma źródło `null`, które API przyjmuje; stan i naprawy wymagają jednak ważnej sesji logowania, której klucz
   zna tylko karta, w której właściciel się zalogował.
-- Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do danaco-server z pominięciem hasła.
+- Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do pozostałych serwerów (dziś do danaco-nexus; serwer naprawczy takich poleceń nie przyjmuje) z pominięciem hasła.
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).
 - Asystent AI działa na koncie z `asystent.uzytkownik` z pełnymi uprawnieniami (decyzja właściciela z 09.10.2026), więc jego możliwości są równe możliwościom tego konta: wysyła do Anthropic opis ekranu i wyniki poleceń (po zasłonięciu haseł, tokenów i kluczy), a operacje nieodwracalne wykonuje po potwierdzeniu w rozmowie; polecenia zmieniające są w dzienniku akcji. Tokeny kont Claude czyta tylko usługa (root).
@@ -1586,8 +1586,8 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
 ## Rozwiązywanie problemów
 | Objaw | Co sprawdzić |
 |---|---|
-| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.2:9180/api/zdrowie` (tunel danaco-vrack musi działać) |
+| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.1:9180/api/zdrowie` (danaco-server, serwer naprawczy; tunel danaco-vrack musi działać) |
 | „Hasło właściciela nie jest ustawione” | ustaw hasło poleceniem `/haslo-ustaw` w sesji Claude |
 | usługa nie startuje | `journalctl -t danaco-diagnostic -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostic sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |
-| drugi serwer „nieosiągalny” | `danaco-diagnostic stan --zbiorczy`; zapasowa droga: `ssh danaco-server cat /run/danaco-diagnostic/stan.json` |
+| drugi serwer „nieosiągalny” | `danaco-diagnostic stan --zbiorczy`; zapasowa droga (z serwera naprawczego, dziś danaco-server): `ssh danaco-nexus cat /run/danaco-diagnostic/stan.json` |
