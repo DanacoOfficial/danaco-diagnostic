@@ -52,7 +52,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertIsNone(z_slownika(MINIMALNE).zarzadzanie_poczta)
         poczta = z_slownika({**MINIMALNE, "zarzadzanie_poczta": {"serwer": "danaco-server"}}).zarzadzanie_poczta
         self.assertEqual((poczta.serwer, poczta.adres_api, poczta.uzytkownik), ("danaco-server", "http://127.0.0.1:2580", "admin"))
-        self.assertEqual(poczta.plik_hasla, Path("/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo"))
+        self.assertEqual(poczta.plik_hasla, Path("/etc/danaco/secrets/danaco-mail/hotmail/admin.haslo"))
         zle = [
             {"serwer": "Zla Nazwa"}, {"serwer": "danaco-server", "adres_api": "http://10.0.0.5:2580"}, {"serwer": "danaco-server", "plik_hasla": "wzgledna"},
             {"serwer": "danaco-server", "nieznane": 1}, {}, "tekst",

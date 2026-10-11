@@ -18,12 +18,12 @@
     "serwer": "danaco-server",
     "adres_api": "http://127.0.0.1:2580",
     "uzytkownik": "admin",
-    "plik_hasla": "/danaco-server/danaco-config/secrets/danaco-mail/hotmail/admin.haslo",
-    "plik_tokenu_cloudflare": "/danaco-server/danaco-config/secrets/danaco-diagnostic/cloudflare-poczta.token"
+    "plik_hasla": "/etc/danaco/secrets/danaco-mail/hotmail/admin.haslo",
+    "plik_tokenu_cloudflare": "/etc/danaco/secrets/danaco-diagnostic/cloudflare-poczta.token"
   },
   "haslo_modul": "/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py",
   "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
-  "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/danaco-server/danaco-config/secrets/danaco-diagnostic/poczta.haslo"},
+  "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/secrets/danaco-diagnostic/poczta.haslo"},
   "srodowiska_kod": null,
   "kosz": "/danaco-server/danaco-trash",
   "rm_kosz": "/danaco-server/danaco-services/trash-fs/app/bin/rm",
@@ -101,12 +101,12 @@
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {
     "wlaczone": true,
-    "search_console": {"klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/search-console.json"}
+    "search_console": {"klucz": "/etc/danaco/secrets/api/google-search-console.json"}
   },
   "asystent": {
     "wlaczony": true,
     "uzytkownik": "diagnostic",
-    "tokeny": "/danaco-server/danaco-config/secrets/danaco-diagnostic/asystent-tokeny",
-    "mowa": {"uzytkownik": "nobody", "google_klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/google-api-key", "ffmpeg_serwer": "danaco-nexus"}
+    "tokeny": "/etc/danaco/secrets/danaco-diagnostic/asystent-tokeny",
+    "mowa": {"uzytkownik": "nobody", "google_klucz": "/etc/danaco/secrets/danaco-diagnostic/google-api-key", "ffmpeg_serwer": "danaco-nexus"}
   }
 }

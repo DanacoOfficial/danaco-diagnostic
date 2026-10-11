@@ -7,7 +7,7 @@ z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji 
 ## Kto korzysta
 - Instalator `app/danaco-diagnostic-zainstaluj` — kopiuje ten katalog do `<wyjscie>/app/diagnostic-config/` (stamtąd korzysta
   dodawanie serwera ze strony), tworzy z pliku serwera żywe `ustawienia.json` w katalogu sekretów
-  (`/<serwer>/danaco-config/secrets/danaco-diagnostic/`, na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic/`)
+  (`/etc/danaco/secrets/danaco-diagnostic/`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic/`)
   i ustawia w nim pola `wyjscie` i `serwer`.
 - Usługa `danaco-diagnostic.service` — czyta żywe `ustawienia.json` przy starcie. Błąd w pliku wyłącza start usługi, a powód
   trafia do dziennika (`journalctl -t danaco-diagnostic`).
