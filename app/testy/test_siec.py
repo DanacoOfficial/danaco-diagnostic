@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 from danaco_diagnostic import siec
+from danaco_diagnostic.ustawienia import Siec
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
@@ -63,6 +64,13 @@ class TestSieci(PrzypadekZKatalogiem):
         self.assertEqual(siec._sasiedzi(k)[0]["powod"], "Pierwsze sprawdzenie jeszcze trwa.")
         k.sasiedzi["danaco-server"] = {"droga": "ssh", "osiagalny": True, "opoznienie_ms": 3.5, "ostatni_kontakt": "2026-10-03T10:00:00Z", "powod": None}
         self.assertEqual(siec._sasiedzi(k), [{"serwer": "danaco-server", "droga": "ssh", "osiagalny": True, "opoznienie_ms": 3.5, "ostatni_kontakt": "2026-10-03T10:00:00Z", "powod": None}])
+
+    def test_monitoring_sieci_jest_opcjonalny_a_brak_pliku_nie_daje_bledu_ani_alarmu(self) -> None:
+        self.assertIsNone(Siec().monitoring_json)
+        u = ustawienia_probne(self.katalog, siec={"monitoring_json": str(self.katalog / "nie-ma" / "stan.json")})
+        self.assertIsNone(siec._monitoring(u, time.time()))
+        k = self.kontekst(u, wykonawca=self.wykonawca)
+        self.assertIsNone(siec.zbierz(k)["monitoring_sieci"])
 
     def test_monitoring_sieci(self) -> None:
         plik = self.katalog / "stan.json"

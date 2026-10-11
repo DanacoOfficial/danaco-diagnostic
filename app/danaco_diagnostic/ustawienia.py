@@ -180,7 +180,8 @@ class Siec:
     publiczny: str | None = "enp6s0"
     vrack: str | None = "enp7s0"
     wireguard: str | None = "danaco-vrack"
-    monitoring_json: Path | None = Path("/run/danaco-siec/stan.json")
+    # Opcjonalny plik stanu zewnętrznego monitoringu sieci prywatnej; żaden program Danaco go nie tworzy, więc domyślnie nie ma ścieżki.
+    monitoring_json: Path | None = None
     nazwy_peerow: dict[str, str] = field(default_factory=lambda: dict(NAZWY_PEEROW_DOMYSLNE))
 
 

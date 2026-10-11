@@ -32,7 +32,7 @@
     "publiczny": "enp6s0",
     "vrack": "enp7s0",
     "wireguard": "danaco-vrack",
-    "monitoring_json": "/run/danaco-siec/stan.json",
+    "monitoring_json": null,
     "nazwy_peerow": {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
   },
   "uslugi_restart": ["danaco-*.service", "ekancelaria-*.service", "e-kancelaria.service"],
