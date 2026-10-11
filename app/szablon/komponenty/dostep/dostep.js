@@ -1,5 +1,6 @@
 import { app } from "../../wspolne/stale.js";
-import { dataGodzina, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
+import { dataGodzina, pobierz, tablica, tekstLub, wiek } from "../../wspolne/formatowanie.js";
+import { wylaczony } from "../../wspolne/serwery.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { sciezkaPoprawna } from "../../wspolne/trasy.js";
@@ -85,6 +86,7 @@ function wpisDostepu(serwer) {
 export function pobierzDostepGdyPotrzebny(t, wymus) {
   const potrzebny = t && (t.widok === "serwer" || (t.widok === "obszar" && t.obszar === "dostep"));
   if (!potrzebny || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  if (wylaczony(pobierz(app.stan, "serwery", t.serwer))) return;
   const wpis = wpisDostepu(t.serwer);
   if (wpis.trwa || (!wymus && Date.now() - wpis.pobrano < ODSWIEZANIE_DOSTEPU_MS)) return;
   wpis.trwa = true;

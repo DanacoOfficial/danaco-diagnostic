@@ -6,6 +6,8 @@ import { dziennikKontenera, pobierzDziennikKontenera, pobierzMontowania } from "
 import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW, ODCZYTY_PIERWSZE } from "./rejestry-zarzadzania.js";
 import { zapytaniePlikow } from "../komponenty/eksplorator/eksplorator.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
+import { pobierz } from "./formatowanie.js";
+import { wylaczony } from "./serwery.js";
 
 /* ---------- Zarządzanie serwerem: wspólne ---------- */
 const ODSWIEZANIE_ZARZADZANIA_MS = 60000;
@@ -36,6 +38,8 @@ export async function pobierzOdczytZarzadzania(serwer, odczyt, parametry, klucz)
 
 export function pobierzObszarZarzadzania(t, wymus) {
   if (!t || !app.sesja || app.tryb !== "na-zywo" || !app.adres) return;
+  /* Wyłączony serwer nie ma czego odczytać: widok mówi o tym sam, a zapytanie kończyło się 404 i czerwonym błędem w konsoli. */
+  if (wylaczony(pobierz(app.stan, "serwery", t.serwer))) return;
   if (t.widok === "kontener") {
     if (dziennikKontenera(t.serwer, t.id).w.pobrano === 0) pobierzDziennikKontenera(t.serwer, t.id);
     const montowania = wpisZarzadzania(t.serwer + "|kontenery-montowania");

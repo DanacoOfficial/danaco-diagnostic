@@ -1425,6 +1425,36 @@ function stanZAktualizacjami(zmiana) {
 }
 const zadanieProbne = (pola) => Object.assign({ stan: "trwa", rodzaj: "wszystkie", start: new Date(Date.now() - 90000).toISOString().replace(/\.\d+Z$/, "Z"), koniec: null, przyczyna: null, wiersze: ["Pobieranie: libsoup-3.0-0", "Rozpakowywanie libsoup-3.0-0"] }, pola);
 
+// Wyłączony serwer (na produkcji danaco-system, danaco-web, danaco-data) nie ma czego odczytać: widoki mówią o tym same i nie pytają usługi
+// (dotąd każde wejście dawało 404 z odczytu zarządzania albo 502 ze sprawdzenia dostępu i czerwony błąd w konsoli).
+async function scenariuszWylaczonegoSerwera(przegladarka) {
+  await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120, dostep: "roznice" });
+  const stan = stanBazowy();
+  stan.serwery["danaco-web"] = { serwer: "danaco-web", osiagalny: false, wylaczony: true, powod: "Serwer danaco-web jest wyłączony.", ostatni_stan: null };
+  stan.kolejnosc = [...stan.kolejnosc, "danaco-web"];
+  await stub("/_stan", stan);
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  try {
+    await strona.goto(plik("zywa.html", "#/serwer/danaco-web/procesor"));
+    await naZywo(strona);
+    const przed = await licznik();
+    for (const obszar of ["procesor", "pamiec", "dyski", "dostep", "kontenery", "konta"]) {
+      await przejdz(strona, "#/serwer/danaco-web/" + obszar);
+      await strona.waitForFunction(() => /wyłączony/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+    }
+    await przejdz(strona, "#/serwer/danaco-web");
+    await strona.waitForTimeout(500);
+    const po = await licznik();
+    wynik("wyłączony serwer: widoki mówią, że serwer jest wyłączony", /wyłączony/.test(await strona.locator("#widok").innerText()));
+    wynik("wyłączony serwer: wejście w obszary nie pyta usługi o odczyty zarządzania", (po.odczytyZarzadzania || 0) === (przed.odczytyZarzadzania || 0), JSON.stringify([przed.odczytyZarzadzania, po.odczytyZarzadzania]));
+    wynik("wyłączony serwer: wejście w dostęp nie pyta usługi o sprawdzenie dostępu", (po.dostep || 0) === (przed.dostep || 0), JSON.stringify([przed.dostep, po.dostep]));
+    wynik("wyłączony serwer: brak błędów w konsoli", bledy.length === 0, bledy.join(" | "));
+  } finally {
+    await kontekst.close();
+    await stub("/_stan", stanBazowy());
+  }
+}
+
 async function scenariuszAktualizacji(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", wygasa_s: 120 });
   const { kontekst, strona, bledy } = await otworz(przegladarka);
@@ -4671,7 +4701,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszOffline, scenariuszTrasZPliku, scenariuszTrasNaZywo, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszUkladuWaskiego, scenariuszUkladuSzerokiego, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychZatrutych, scenariuszDanychNiepelnych, scenariuszOdpornosci, scenariuszOdpornosciDalszej, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
+    const wszystkie = { scenariuszOffline, scenariuszTrasZPliku, scenariuszTrasNaZywo, scenariuszPrzejsc, scenariuszPokazWiecej, scenariuszUkladu, scenariuszUkladuWaskiego, scenariuszUkladuSzerokiego, scenariuszKrojow, scenariuszDymkowIKlawiatury, scenariuszOkienNaprawy, scenariuszZarzadzaniaUslugami, scenariuszLogowania, scenariuszBlokadyHasla, scenariuszProfiluIResetu, scenariuszKluczaDostepu, scenariuszTelefonu, scenariuszDodawaniaSerwera, scenariuszEksploratora, scenariuszUprawnien, scenariuszUprawnienWTelefonie, scenariuszWlasciwosci, scenariuszWlasciwosciOperacji, scenariuszWlasciwosciWyjatkow, scenariuszWlasciwosciWTelefonie, scenariuszEdytora, scenariuszEdytoraBezPakietu, scenariuszEdytoraDostepnosci, scenariuszEdytoraPoprawek, scenariuszEdytoraWTelefonie, scenariuszKosza, scenariuszKoszaWielu, scenariuszKoszaWyscigu, scenariuszKoszaPustegoIBezKosza, scenariuszKoszaTylkoDoOdczytu, scenariuszKoszaWTelefonie, scenariuszKopiiPunktow, scenariuszKopiiBledowIWygasniecia, scenariuszKopiiBezMiejscaIBezPolaczenia, scenariuszKopiiWTelefonie, scenariuszOkienKazdejNaprawy, scenariuszRestartuSerwera, scenariuszPorzadkuProcesow, scenariuszOpisuUslugISesji, scenariuszZadan, scenariuszAktualizacji, scenariuszWylaczonegoSerwera, scenariuszDostepu, scenariuszKont, scenariuszZapory, scenariuszDziennikow, scenariuszKontenerow, scenariuszWitryn, scenariuszDyskow, scenariuszDanychZatrutych, scenariuszDanychNiepelnych, scenariuszOdpornosci, scenariuszOdpornosciDalszej, scenariuszOdwiedzin, scenariuszOdwiedzinWizyt, scenariuszOdwiedzinGoogle, scenariuszOdwiedzinStanow, scenariuszOdwiedzinWTelefonie, scenariuszOdwiedzinHierarchii, scenariuszDostepnosc, scenariuszStron, scenariuszStronBezAwarii, scenariuszPoczty, scenariuszKontaPoczty, scenariuszSkrzynkiPoczty, scenariuszPrzekazywaniaPoczty, scenariuszBledowPoczty, scenariuszPocztyWTelefonieIDostepnosci, scenariuszOdwiedzinEksportu, scenariuszNaglowka };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, zadania: "ok", kosz: null, edytor: null, odwiedziny: "ok", google: "ok", odwiedzinyOpoznienie_ms: 0, wlasciwosci: null, rozmiar: null, suma: null, historia: null, opoznienieOperacji: 0, kopie: null, opoznienieMontowania: 0, opoznieniePrzywracania: 0, kopiaBezMiejsca: false, poczta: null, porzadek: "ok", zarzadzanie: "ok", zapora: "ok" });
