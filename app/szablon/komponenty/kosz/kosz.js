@@ -19,25 +19,8 @@ import { adresEdycji, adresObszaru, adresPlikow, adresPomocy, adresPulpitu } fro
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.js";
-import { widokZadanie } from "../zadania/zadania.js";
-import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
-import { widokCelStrony, widokStrony } from "../strony/strony.js";
-import { widokPulpit } from "../pulpit/pulpit.js";
-import { widokZakladkiConfig } from "../zakladka-config/zakladka-config.js";
-import { widokMiejscaConfig } from "../config-miejsce/config-miejsce.js";
-import { widokEdycjiConfig } from "../config-edycja/config-edycja.js";
-import { widokKonfiguracji } from "../repozytorium-konfiguracji/repozytorium-konfiguracji.js";
-import { widokSerwer } from "../strona-serwera/strona-serwera.js";
-import { widokObszar } from "../strona-obszaru/strona-obszaru.js";
-import { widokAlarm, widokGrupa, widokKontener, widokMaszyna, widokProces, widokSesja, widokUsluga } from "../szczegoly/szczegoly.js";
-import { widokPomoc } from "../pomoc/pomoc.js";
-import { widokProfil } from "../profil/profil.js";
-import { moznaZmieniacSerwery, widokDodajSerwer } from "../serwery-dodawanie/serwery-dodawanie.js";
-import { widokDomenyPoczty, widokKontaPoczty, widokPoczta, widokSkrzynki } from "../poczta/poczta.js";
-import { widokPliki, zapytaniePlikow } from "../eksplorator/eksplorator.js";
-import { widokEdycji } from "../edytor/edytor.js";
-import { widokTerminal } from "../samouczek/samouczek.js";
-import { widokOdwiedziny, widokWizytyOdwiedzin } from "../odwiedziny/odwiedziny.js";
+import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
+import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { cyklTeraz } from "../../wspolne/komunikacja.js";
 
@@ -503,58 +486,4 @@ export function widokBrak(t, zdanie) {
     akcjePasma: [linkStrzalka("Pulpit", adresPulpitu()), linkStrzalka("Pomoc", adresPomocy())],
     tresc: [],
   };
-}
-
-function widokLadowania() {
-  const trwa = app.tryb === "ladowanie";
-  return {
-    tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", znakWodny: true,
-    lead: trwa ? "Łączę się z usługą diagnostyki…" : "Brak danych do pokazania.",
-    tresc: trwa
-      ? [h("div", { klasa: "kafelek-lista-serwerow", klucz: "szkielety" }, h("div", { klasa: "kafelek-szkielet" }), h("div", { klasa: "kafelek-szkielet" })),
-        h("p", { klasa: "ladowanie", rola: "status", klucz: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Łączę się z usługą diagnostyki…")]
-      : [blok({ klucz: "brak-danych", tytul: "Brak danych do pokazania", klasaTytulu: "k-tytul-karty" },
-        h("p", null, "Ta strona nie ma zapisanego stanu serwerów i nie może połączyć się z usługą diagnostyki. Sprawdź, czy komputer jest połączony z tunelem danaco-vrack."),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => cyklTeraz(), opis: OPISY.przyciski.ponow }, "Spróbuj ponownie"))],
-  };
-}
-
-export function zbudujWidok(t) {
-  if (!app.stan) return widokLadowania();
-  if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
-  // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
-  if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
-  else Object.assign(app.kosz, { klucz: null, komunikat: null, oproznianie: null });
-  switch (t.widok) {
-    case "pulpit": return widokPulpit();
-    case "serwer": return widokSerwer(t);
-    case "obszar": return widokObszar(t);
-    case "proces": return widokProces(t);
-    case "usluga": return widokUsluga(t);
-    case "zadanie": return widokZadanie(t);
-    case "kontener": return widokKontener(t);
-    case "maszyna": return widokMaszyna(t);
-    case "sesja": return widokSesja(t);
-    case "alarm": return widokAlarm(t);
-    case "grupa": return widokGrupa(t);
-    case "danaco-config": return widokZakladkiConfig(t);
-    case "danaco-config-miejsce": return widokMiejscaConfig(t);
-    case "danaco-config-edycja": return widokEdycjiConfig(t);
-    case "pomoc": return widokPomoc(t);
-    case "profil": return widokProfil();
-    case "strony": return widokStrony();
-    case "cel-strony": return widokCelStrony(t);
-    case "dodaj-serwer": return widokDodajSerwer();
-    case "poczta": return widokPoczta();
-    case "poczta-konto": return widokKontaPoczty(t);
-    case "poczta-domena": return widokDomenyPoczty(t);
-    case "poczta-skrzynka": return widokSkrzynki(t);
-    case "odwiedziny": return widokOdwiedziny(t);
-    case "odwiedziny-wizyta": return widokWizytyOdwiedzin(t);
-    case "pliki": return widokPliki(t);
-    case "edycja": return widokEdycji(t);
-    case "konfiguracja": return widokKonfiguracji(t);
-    case "terminal": return widokTerminal(t);
-    default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
-  }
 }

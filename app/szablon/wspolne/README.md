@@ -26,6 +26,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `stale.js` | stałe programu, czasy odświeżania i obiekt stanu strony | administrator | tak |
 | `trasy.js` | adresy w części # i rozbiór tras | administrator | tak |
 | `uruchomienie.js` | uruchomienie programu: przygotowanie strony i pierwszy cykl | administrator | tak |
+| `widoki.js` | router widoków: adres w części # na widok strony (`zbudujWidok`) | administrator | tak |
 | `uzgadnianie.js` | uzgadnianie drzewa DOM z zachowaniem fokusu, przewijania i podpowiedzi | administrator | tak |
 | `zarzadzanie.js` | wspólne dla obszarów zarządzania serwerem: odczyty, formularze i wstępy | administrator | tak |
 | `config-akcje.js` | konteksty okna potwierdzenia dla zapisu, cofnięcia, publikacji i wdrożenia konfiguracji miejsc | administrator | tak |

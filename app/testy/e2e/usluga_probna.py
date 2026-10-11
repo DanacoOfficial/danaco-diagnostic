@@ -131,7 +131,11 @@ def przygotuj(katalog: Path, port: int) -> Path:
 def plik_ustawien_lokalnych(katalog: Path) -> Path:
     """Ustawienia tego serwera dla operacji na plikach: produkcyjne uzupełnione o pola testowanej wersji."""
     plik = katalog / "ustawienia-plikow.json"
-    plik.write_text(json.dumps(ustawienia_wersji(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    dane = ustawienia_wersji()
+    # Operacje na plikach zapisują własne dzienniki (np. cofanie uprawnień) w katalogu dzienników z ustawień: w próbie ma on leżeć w katalogu próbnym,
+    # nie w katalogu dzienników produkcji.
+    dane["katalog_logow"] = str(katalog / "logi-operacji")
+    plik.write_text(json.dumps(dane, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return plik
 
 
@@ -155,11 +159,15 @@ def main() -> int:
     # o nowe pola).
     usluga.pliki.program_lokalny = ["/usr/bin/env", f"PYTHONPATH={KATALOG_APLIKACJI}", "PYTHONDONTWRITEBYTECODE=1",
                                     "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", str(plik_ustawien_lokalnych(katalog))]
+    # Zlecenia poczty (serwer pocztowy na tym serwerze) idą tym samym kodem testowanej wersji, nie produkcyjną nakładką.
+    usluga.zarzadzanie_poczta.program_lokalny = list(usluga.pliki.program_lokalny)
     zdalny = os.environ.get("DANACO_E2E_ZDALNY")
     if zdalny:
         usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
                                        "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/ustawienia.json"]
-        usluga.odwiedziny.program_zdalny = list(usluga.pliki.program_zdalny)
+        # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (E2-14).
+        for obiekt in (usluga.odwiedziny, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty):
+            obiekt.program_zdalny = list(usluga.pliki.program_zdalny)
     return usluga.uruchom()
 
 
