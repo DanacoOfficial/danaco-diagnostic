@@ -390,6 +390,8 @@ async function wykonajAkcje() {
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
     powiadom(odp.dane.komunikat || "Naprawa została wykonana.", "ok");
+    // Serwer zebrał nowy stan przed odpowiedzią, więc widok pobiera go od razu; dwa późniejsze odczyty łapią zmiany, które ustalają się z opóźnieniem.
+    cyklTeraz();
     setTimeout(() => cyklTeraz(), 1500);
     setTimeout(() => cyklTeraz(), 6000);
     return;

@@ -222,6 +222,7 @@ class Akcje:
         self._uslugi_w_toku: set[str] = set()
         self._start_aktualizacji = threading.Lock()
         self.starty_maszyn = maszyny.StartyMaszyn()
+        self.po_zmianie: Callable[[str], None] | None = None
 
     # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
 
@@ -286,6 +287,7 @@ class Akcje:
                 self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
         self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])
+        self._odswiez_stan_po_akcji(token.akcja, token.serwer)
         return {"ok": True, **wynik}
 
     def wykonaj_podpisane(self, tresc: str, podpis: str, zrodlo: str) -> dict[str, Any]:
@@ -320,7 +322,18 @@ class Akcje:
             raise
         if akcja not in AKCJE_ODCZYTU:
             self._zapisz("uwaga", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, "ok", wynik["komunikat"], zlecenie=zlecenie)
+            self._odswiez_stan_po_akcji(akcja, self.ustawienia.serwer)
         return {"ok": True, **wynik}
+
+    def _odswiez_stan_po_akcji(self, akcja: str, serwer: str) -> None:
+        """Po udanej zmianie stan serwera, na którym ją wykonano, jest zbierany od razu (a nie przy następnej próbce w tle), więc odpowiedź
+        na wykonanie wraca, gdy odczyt stanu już pokazuje nowy stan. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
+        if akcja in AKCJE_ODCZYTU or self.po_zmianie is None:
+            return
+        try:
+            self.po_zmianie(serwer)
+        except Exception as blad:  # noqa: BLE001 — akcja już się udała; brak odświeżenia nadrabia próbka w tle
+            dziennik.blad_zrodla("odswiezenie-po-akcji", blad)
 
     def sprawdz_dostep(self, serwer: str) -> dict[str, Any]:
         """Odczyt stanu dostępu wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw)."""

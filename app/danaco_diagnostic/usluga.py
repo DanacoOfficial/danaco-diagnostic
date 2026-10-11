@@ -79,6 +79,7 @@ class Usluga:
             dziennik.info(f"sesje logowania przeniesione po ponownym uruchomieniu: {wczytane}")
         self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
+        self.akcje.po_zmianie = self._po_zmianie
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
@@ -100,6 +101,7 @@ class Usluga:
         self._zatrzymaj = threading.Event()
         self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self._blokada = threading.Lock()
+        self._blokada_probki = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
         self._lokalny_json: bytes | None = None
         self._zbiorczy_json: bytes | None = None
@@ -174,17 +176,31 @@ class Usluga:
     # --- wątki ---------------------------------------------------------------------------------
 
     def _probka(self) -> None:
-        k = Kontekst(self.ustawienia, self.poprzednia)
-        k.sasiedzi = self.sasiedzi.informacje()
-        k.sekcja_stron = self.monitor_stron.sekcja
-        stan = modul_stanu.zbierz_serwer(k, self.trend)
-        dyski_szczegoly.sprzatnij_okresowo(k)
-        tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
-        zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
-        with self._blokada:
-            self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
-            self._ostatnia_probka = time.monotonic()
+        with self._blokada_probki:
+            k = Kontekst(self.ustawienia, self.poprzednia)
+            k.sasiedzi = self.sasiedzi.informacje()
+            k.sekcja_stron = self.monitor_stron.sekcja
+            stan = modul_stanu.zbierz_serwer(k, self.trend)
+            dyski_szczegoly.sprzatnij_okresowo(k)
+            tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
+            zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
+            with self._blokada:
+                self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
+                self._ostatnia_probka = time.monotonic()
+                self._zbiorczy_json = self._html = None
         self.wyniki_maszyn.sprzatnij()
+
+    def _po_zmianie(self, serwer: str) -> None:
+        """Natychmiastowe odświeżenie stanu serwera, na którym wykonano akcję: lokalnego przez nową próbkę, drugiego przez świeży odczyt jego stanu
+        (on sam zebrał próbkę zaraz po wykonaniu). Bez tego widok pokazywałby stary stan do 10 s próbki plus 15 s odpytywania sąsiada."""
+        if serwer == self.ustawienia.serwer:
+            self._probka()
+            return
+        sasiad = self.ustawienia.sasiad(serwer)
+        if sasiad is not None and not sasiad.wylaczony:
+            self.sasiedzi.odswiez(sasiad)
+            with self._blokada:
+                self._zbiorczy_json = self._html = None
 
     def _petla_zbierania(self) -> None:
         while not self._zatrzymaj.is_set():

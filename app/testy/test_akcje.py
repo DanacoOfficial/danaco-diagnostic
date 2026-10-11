@@ -246,6 +246,28 @@ class TestUslug(PodstawaAkcji):
         self.assertIn("została uruchomiona ponownie i działa", wynik["komunikat"])
         self.assertIn(["systemctl", "restart", "--no-block", "danaco-x.service"], self.polecenia)
 
+    def test_po_udanej_zmianie_stan_serwera_jest_odswiezany_przed_odpowiedzia(self) -> None:
+        odswiezone: list[str] = []
+        self.akcje.po_zmianie = odswiezone.append
+        self.wykonaj(self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})["token"])
+        self.assertEqual(odswiezone, ["danaco-nexus"])
+        self.wykonaj(self.przygotuj("zwolnij-pamiec-podreczna")["token"])
+        self.assertEqual(odswiezone, ["danaco-nexus", "danaco-nexus"])
+
+    def test_nieudana_akcja_i_blad_odswiezenia(self) -> None:
+        odswiezone: list[str] = []
+        self.akcje.po_zmianie = odswiezone.append
+        self.akcje.sciezka_zrzutu_pamieci = str(self.katalog / "nie-ma" / "drop_caches")
+        self.assertEqual(self.kod_bledu(self.wykonaj, self.przygotuj("zwolnij-pamiec-podreczna")["token"]), "blad-wykonania")
+        self.assertEqual(odswiezone, [])
+
+        def zepsute(_: str) -> None:
+            raise OSError("brak odczytu")
+
+        self.akcje.po_zmianie = zepsute
+        wynik = self.wykonaj(self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})["token"])
+        self.assertTrue(wynik["ok"])
+
     def test_restart_konczacy_sie_awaria(self) -> None:
         self.po_restarcie = {"InvocationID": "ccc", "ActiveState": "failed", "SubState": "failed"}
         token = self.przygotuj("restart-uslugi", {"jednostka": "danaco-x.service"})["token"]
