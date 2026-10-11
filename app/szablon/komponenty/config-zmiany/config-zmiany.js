@@ -39,11 +39,11 @@ function roznicaZmiany(zmiana) {
 }
 
 function przyciskCofniecia(zmiana, serwerZapisu) {
-  if (zmiana.cofniete) return plakietka("neutralna", "Cofnięta", "Ta zmiana została już cofnięta nowym zatwierdzeniem.", "cofnieta|" + zmiana.commit);
-  if (zmiana.cofnieto_commit) return plakietka("neutralna", "Cofnięcie", "To zatwierdzenie samo cofa zmianę " + zmiana.cofnieto_commit.slice(0, 7) + ".", "cofniecie|" + zmiana.commit);
+  if (zmiana.cofniete) return plakietka("neutralna", "Cofnięta", "Ta zmiana została już cofnięta.", "cofnieta|" + zmiana.commit);
+  if (zmiana.cofnieto_commit) return plakietka("neutralna", "Cofnięcie", "Ta zmiana sama cofa zmianę " + zmiana.cofnieto_commit.slice(0, 7) + ".", "cofniecie|" + zmiana.commit);
   return przyciskAkcji({
     klucz: "zmiana|cofnij|" + zmiana.commit, tekst: "Cofnij", dostepna: zmiana.mozna_cofnac === true && !!serwerZapisu, maly: true, powodBlokady: zmiana.powod_blokady || "Brak serwera zapisu konfiguracji.",
-    opis: "Cofa tę zmianę nowym zatwierdzeniem i składa konfigurację z próbą silnika. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstCofniecia(serwerZapisu, zmiana)),
+    opis: "Cofa tę zmianę i sprawdza konfigurację próbnym uruchomieniem Code CLI. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstCofniecia(serwerZapisu, zmiana)),
   });
 }
 
@@ -58,10 +58,11 @@ function pozycjaZmiany(zmiana, serwerZapisu) {
       h("span", { klasa: "przyciszone", opis: dataGodzina(zmiana.czas) }, (wiekOd(zmiana.czas) || "chwilę") + " temu")),
     h("p", { klasa: "config-zmiany-temat" }, zmiana.temat),
     h("p", { klasa: "k-maly config-zmiany-miejsca" }, tablica(zmiana.miejsca).length ? tablica(zmiana.miejsca).map((m, i) => [i ? ", " : "", h("a", { href: adresMiejscaConfig(m), klucz: "zmiana|" + zmiana.commit + "|m|" + m }, m)]) : "Pliki spoza miejsc", " · " + ilosc(tablica(zmiana.pliki).length, "plik", "pliki", "plików")),
+    tablica(zmiana.utworzone).length ? h("p", { klasa: "k-maly", klucz: "zmiana|utworzone|" + zmiana.commit }, "Ta zmiana utworzyła plik: " + tablica(zmiana.utworzone).map((p) => String(p).split("/").pop()).join(", ") + ". Jej cofnięcie go usunie.") : null,
     h("div", { klasa: "config-zmiany-akcje" },
       h("button", {
         type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "zmiana|roznice|przycisk|" + zmiana.commit, "aria-expanded": otwarta ? "true" : "false", "aria-controls": idRoznic,
-        opis: "Pokazuje, które wiersze plików miejsca zmieniło to zatwierdzenie.", onclick: () => przelaczRozniceZmiany(zmiana.commit),
+        opis: "Pokazuje, które wiersze plików miejsca zmieniła ta zmiana.", onclick: () => przelaczRozniceZmiany(zmiana.commit),
       }, otwarta ? "Ukryj różnice" : "Pokaż różnice"),
       przyciskCofniecia(zmiana, serwerZapisu)),
     h("div", { id: idRoznic, hidden: otwarta ? null : true, klucz: "zmiana|panel|" + zmiana.commit }, otwarta ? roznicaZmiany(zmiana) : null));
@@ -89,7 +90,7 @@ export function trescHistorii(raport) {
   }
   return blok({
     klucz: "config-historia", tytul: "Historia zmian konfiguracji", klasaTytulu: "k-tytul-karty",
-    podtytul: "Zmiany plików miejsc z gita: kto je zrobił (właściciel czy agent), kiedy i co zmieniły. Cofnięcie jest nowym zatwierdzeniem, a historia zostaje.",
+    podtytul: "Zmiany konfiguracji miejsc: kto je zrobił (właściciel czy agent), kiedy i co zmieniły. Cofnięcie jest nową zmianą w historii, więc nic z niej nie znika.",
     akcja: przyciskAkcji({
       klucz: "config-historia|opublikuj", tekst: "Wypchnij zmiany", dostepna: !!serwerZapisu && app.tryb === "na-zywo", maly: true, powodBlokady: "Brak połączenia z serwerem zapisu konfiguracji.",
       opis: "Wypycha zatwierdzenia konfiguracji do repozytorium zdalnego, z którego drugi serwer pobiera zmiany. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstPublikacji(serwerZapisu)),

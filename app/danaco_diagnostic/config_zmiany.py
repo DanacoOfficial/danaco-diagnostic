@@ -2,7 +2,7 @@
 
 Moduł jest czysty (nie czyta ani nie zapisuje plików): dostaje pola miejsca, katalog z `config_katalog.zbuduj` i żądane zmiany,
 a zwraca nowe pola z listą różnic. Ostateczną kontrolę poprawności wykonuje `danaco-code-cli zloz` na kandydacie (`config_nakladka`).
-Pozycje silnika (`silnik:<id>`) zmienia `zastosuj_silnik` na obrazie ośmiu plików miejsca (`pliki`), według katalogu silnika.
+Pozycje Code CLI (`code-cli:<id>`) zmienia `zastosuj_code_cli` na obrazie dziewięciu plików miejsca (`pliki`), według katalogu Code CLI; pozycja z poziomem polityki jest w pliku podstawowym albo w `polityka.json`.
 """
 
 import copy
@@ -11,8 +11,11 @@ import re
 from typing import Any
 
 from .config_katalog import (
-    MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, PRZEDROSTEK_SILNIKA, SCIEZKA_CALEGO_PLIKU, SEKCJE_TRESCI, UKLAD_NOWY,
-    czesci_sciezki, wartosc_pola_silnika,
+    MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIK_POLITYKI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, POZIOM_MIEJSCA, POZIOM_OBU, POZIOM_POLITYKI, PRZEDROSTEK_CODE_CLI,
+    RODZAJE_ZMIENNYCH,
+    SCIEZKA_CALEGO_PLIKU, SEKCJE_TRESCI, UKLAD_NOWY,
+    czesci_sciezki, czesci_sciezki_polityki, poziom_pola_code_cli, sciezka_polityki_pozycji, wartosc_pola_code_cli, wartosc_podstawowa_code_cli,
+    wartosc_polityki_code_cli,
 )
 from .uwierzytelnianie import BladAkcji
 
@@ -98,17 +101,25 @@ def sprawdz_wartosc(opis: dict[str, Any], wartosc: Any) -> Any:
     raise _zle(f"Pole „{etykieta}” ma nieobsługiwany typ.")
 
 
-def zastosuj_pola(pola: dict[str, Any], zmiany: Any, opisy_pol: list[dict[str, Any]], modele: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Nowe pola miejsca i lista różnic `{pole, etykieta, bylo, jest}`; zmiana pola nieedytowalnego albo spoza opisu jest odrzucana w całości."""
+def zastosuj_pola(pola: dict[str, Any], zmiany: Any, opisy_pol: list[dict[str, Any]], modele: list[dict[str, Any]], uklad: str | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Nowe pola miejsca i lista różnic `{pole, etykieta, bylo, jest}`; zmiana pola nieedytowalnego albo spoza opisu jest odrzucana w całości.
+
+    `uklad` (`nowy` albo `dawny`) zawęża pola do tych, które dotyczą miejsca w tym układzie (opis pola ma `uklady`); pole innego układu jest odrzucane
+    z opisem po polsku. Bez `uklad` układ wynika z pól miejsca: `rodzaj` (dawny układ) albo `uruchomienie` bez `rodzaju` (nowy); gdy nie wynika, obowiązują
+    wszystkie pola opisu."""
     if not isinstance(zmiany, dict):
-        raise _zle("Zmiany pól muszą być obiektem {pole: wartość}.")
+        raise _zle("Zmiany pól muszą być zapisane jako lista „pole: wartość”.")
+    if uklad is None and isinstance(pola, dict):
+        uklad = "dawny" if "rodzaj" in pola else "nowy" if "uruchomienie" in pola else None
     opisy = {o["pole"]: o for o in opisy_pol}
     nowe = copy.deepcopy(pola)
     roznice: list[dict[str, Any]] = []
     for sciezka, surowa in zmiany.items():
         opis = opisy.get(sciezka)
         if opis is None:
-            raise _zle(f"Pole „{sciezka}” nie istnieje w opisie miejsca.")
+            raise _zle(f"Pola „{sciezka}” nie ma w tym miejscu.")
+        if uklad is not None and uklad not in opis.get("uklady", ("nowy", "dawny")):
+            raise _odmowa(f"Pole „{opis['etykieta']}” nie dotyczy miejsca w tym układzie. Tę wartość ustawia się inaczej: poszukaj jej w sekcji Code CLI tego miejsca.")
         if not opis["edytowalne"]:
             raise odmowa_nieedytowalnego(opis)
         wartosc = sprawdz_wartosc(opis, surowa)
@@ -170,15 +181,17 @@ def zloz_plik_sekcji(sekcja: str, istniejacy: str | None, tresc: str) -> str:
     return "\n".join(naglowek) + "\n" + (f"\n{tresc}\n" if tresc else "")
 
 
-# ---------------------------------------------------------------- pozycje silnika (`silnik:<id>`) na obrazie plików miejsca
+# ---------------------------------------------------------------- pozycje Code CLI (`code-cli:<id>`) na obrazie plików miejsca
 
-MAKS_TEKSTU_SILNIKA = 20_000
+MAKS_TEKSTU_CODE_CLI = 20_000
 MAKS_LIMITU_HOOKA_S = 3600
 KATALOG_POLECEN_HOOKOW = "/usr/local/sbin/"
 KLUCZE_HOOKA = ("matcher", "polecenie", "limit_s")
-PROGRAM_HOOKA = re.compile(r"^/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*$")
+# Polecenie hooka: program z /usr/local/sbin albo z repozytorium danaco-serwer-config (jak w walidatorze składania, `HOOKI_KATALOGI`).
+PROGRAM_HOOKA = re.compile(r"^(?:/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*|/danaco-(?:server|nexus)/danaco-config/danaco-serwer-config/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*)$")
 ARGUMENT_HOOKA = re.compile(r"^[A-Za-z0-9._:=,/@+%-]+$")
 POCZATKI_JSON = ("{", "[", '"')
+MAKS_GLEBOKOSCI_JSON = 32
 
 
 def _odmowa(opis: str) -> BladAkcji:
@@ -186,19 +199,35 @@ def _odmowa(opis: str) -> BladAkcji:
 
 
 def rozdziel_zmiany(zmiany: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Zmiany pól pliku miejsca (`zastosuj_pola`) i zmiany pozycji silnika (`zastosuj_silnik`)."""
-    pola = {k: v for k, v in zmiany.items() if not str(k).startswith(PRZEDROSTEK_SILNIKA)}
-    return pola, {k: v for k, v in zmiany.items() if str(k).startswith(PRZEDROSTEK_SILNIKA)}
+    """Zmiany pól pliku miejsca (`zastosuj_pola`) i zmiany pozycji Code CLI (`zastosuj_code_cli`)."""
+    pola = {k: v for k, v in zmiany.items() if not str(k).startswith(PRZEDROSTEK_CODE_CLI)}
+    return pola, {k: v for k, v in zmiany.items() if str(k).startswith(PRZEDROSTEK_CODE_CLI)}
 
 
 def _json_z_tekstu(etykieta: str, tekst: str) -> Any:
     """Tekst pozycji typu `json`: poprawny JSON daje wartość, tekst niewyglądający na JSON zostaje napisem, uszkodzony JSON jest błędem."""
     try:
         return json.loads(tekst)
+    except RecursionError:
+        raise _zle(f"Pozycja „{etykieta}”: wpisana wartość ma zbyt wiele poziomów zagnieżdżenia.") from None
     except ValueError as blad:
         if tekst.strip().startswith(POCZATKI_JSON):
-            raise _zle(f"Pozycja „{etykieta}”: niepoprawny JSON ({blad}).") from None
+            raise _zle(f"Pozycja „{etykieta}”: wpisana wartość ma błąd składni i nie da się jej odczytać ({blad}).") from None
         return tekst
+
+
+def _glebokosc_json(dane: Any) -> int:
+    """Głębokość zagnieżdżenia obiektów i list wartości (bez rekurencji, więc nie przepełnia stosu); wartość prosta ma głębokość 0."""
+    najwieksza, stos = 0, [(dane, 0)]
+    while stos:
+        biezacy, poziom = stos.pop()
+        if isinstance(biezacy, (dict, list)):
+            poziom += 1
+            najwieksza = max(najwieksza, poziom)
+            if poziom > MAKS_GLEBOKOSCI_JSON:
+                return poziom
+            stos.extend((w, poziom) for w in (biezacy.values() if isinstance(biezacy, dict) else biezacy))
+    return najwieksza
 
 
 def _jest_hookiem(opis: dict[str, Any]) -> bool:
@@ -208,24 +237,24 @@ def _jest_hookiem(opis: dict[str, Any]) -> bool:
 def sprawdz_hooki(zdarzenie: str, lista: Any) -> list[dict[str, Any]]:
     """Lista hooków zdarzenia `[{matcher, polecenie, limit_s}]` po sprawdzeniu; polecenie wyłącznie programem z /usr/local/sbin/ z prostymi argumentami."""
     if not isinstance(lista, list):
-        raise _zle(f"Hooki zdarzenia „{zdarzenie}” muszą być listą obiektów {{matcher, polecenie, limit_s}}.")
+        raise _zle(f"Reakcje na zdarzenie „{zdarzenie}” muszą być listą; każda ma pola: matcher (kiedy), polecenie i limit_s (limit czasu w sekundach).")
     wynik = []
     for numer, wpis in enumerate(lista, 1):
         if not isinstance(wpis, dict) or set(wpis) - set(KLUCZE_HOOKA):
-            raise _zle(f"Hook {numer} zdarzenia „{zdarzenie}”: dozwolone są tylko klucze {', '.join(KLUCZE_HOOKA)}.")
+            raise _zle(f"Reakcja {numer} na zdarzenie „{zdarzenie}” może mieć tylko pola: {', '.join(KLUCZE_HOOKA)}.")
         matcher, polecenie, limit = wpis.get("matcher", ""), wpis.get("polecenie"), wpis.get("limit_s")
         if not isinstance(matcher, str) or len(matcher) > 500:
-            raise _zle(f"Hook {numer} zdarzenia „{zdarzenie}”: matcher musi być tekstem do 500 znaków.")
+            raise _zle(f"Reakcja {numer} na zdarzenie „{zdarzenie}”: pole matcher (kiedy ma się uruchomić) to tekst do 500 znaków.")
         czesci = polecenie.split() if isinstance(polecenie, str) else []
         if not czesci or not PROGRAM_HOOKA.match(czesci[0]) or ".." in polecenie or not all(ARGUMENT_HOOKA.match(a) for a in czesci[1:]):
             raise _odmowa(
-                f"Hook {numer} zdarzenia „{zdarzenie}”: polecenie musi być programem z {KATALOG_POLECEN_HOOKOW} "
-                "(argumenty bez znaków powłoki)."
+                f"Reakcja {numer} na zdarzenie „{zdarzenie}”: polecenie musi uruchamiać program z katalogu {KATALOG_POLECEN_HOOKOW} "
+                "albo z katalogu danaco-serwer-config w repozytorium konfiguracji; argumenty bez znaków specjalnych powłoki."
             )
         normalny: dict[str, Any] = {"matcher": matcher, "polecenie": " ".join(czesci)}
         if limit is not None:
             if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAKS_LIMITU_HOOKA_S:
-                raise _zle(f"Hook {numer} zdarzenia „{zdarzenie}”: limit_s musi być liczbą całkowitą od 1 do {MAKS_LIMITU_HOOKA_S}.")
+                raise _zle(f"Reakcja {numer} na zdarzenie „{zdarzenie}”: limit czasu (limit_s) to liczba całkowita sekund od 1 do {MAKS_LIMITU_HOOKA_S}.")
             normalny["limit_s"] = limit
         wynik.append(normalny)
     return wynik
@@ -249,8 +278,8 @@ def _liczba(opis: dict[str, Any], wartosc: Any) -> int | float:
     return wartosc
 
 
-def sprawdz_wartosc_silnika(opis: dict[str, Any], wartosc: Any) -> Any:
-    """Wartość pozycji silnika zgodna z jej typem (`logiczny|wybor|liczba|tekst|json`) w postaci kontrolki; `None` = usunięcie klucza.
+def sprawdz_wartosc_code_cli(opis: dict[str, Any], wartosc: Any) -> Any:
+    """Wartość pozycji Code CLI zgodna z jej typem (`logiczny|wybor|liczba|tekst|json`) w postaci kontrolki; `None` = usunięcie klucza.
 
     Typ `json` przyjmuje wartość albo jej tekst JSON (tekst niewyglądający na JSON zostaje napisem); pozycje hooków są listą hooków."""
     etykieta, typ = opis["etykieta"], opis["typ"]
@@ -271,13 +300,15 @@ def sprawdz_wartosc_silnika(opis: dict[str, Any], wartosc: Any) -> Any:
         if not isinstance(wartosc, str):
             raise _zle(f"Pozycja „{etykieta}” musi być tekstem.")
         tekst = wartosc.replace("\r\n", "\n")
-        if "\0" in tekst or len(tekst) > MAKS_TEKSTU_SILNIKA:
-            raise _zle(f"Pozycja „{etykieta}” może mieć najwyżej {MAKS_TEKSTU_SILNIKA} znaków bez znaku pustego.")
+        if "\0" in tekst or len(tekst) > MAKS_TEKSTU_CODE_CLI:
+            raise _zle(f"Pozycja „{etykieta}” może mieć najwyżej {MAKS_TEKSTU_CODE_CLI} znaków bez znaku pustego.")
         return tekst
     if typ == "json":
         dane = _json_z_tekstu(etykieta, wartosc) if isinstance(wartosc, str) else wartosc
+        if _glebokosc_json(dane) > MAKS_GLEBOKOSCI_JSON:
+            raise _zle(f"Pozycja „{etykieta}”: JSON jest zagnieżdżony głębiej niż {MAKS_GLEBOKOSCI_JSON} poziomów.")
         try:
-            if len(json.dumps(dane, ensure_ascii=False)) > MAKS_TEKSTU_SILNIKA * 5:
+            if len(json.dumps(dane, ensure_ascii=False)) > MAKS_TEKSTU_CODE_CLI * 5:
                 raise _zle(f"Pozycja „{etykieta}” jest za duża.")
         except (TypeError, ValueError):
             raise _zle(f"Pozycja „{etykieta}” nie jest wartością JSON.") from None
@@ -294,7 +325,7 @@ def sprawdz_zakazane_wartosci(opis: dict[str, Any], wartosc: Any) -> None:
     if wartosc is None:
         return
     for zakaz in opis.get("zakazane_wartosci") or []:
-        opis_zakazu = zakaz.get("opis") or "wartość zakazana w katalogu silnika"
+        opis_zakazu = zakaz.get("opis") or "wartość zakazana w katalogu Code CLI"
         if "rowna" in zakaz and str(wartosc if not isinstance(wartosc, bool) else int(wartosc)).strip() == str(zakaz["rowna"]):
             raise _odmowa(f"Pozycja „{opis['etykieta']}”: wartość {zakaz['rowna']} jest zakazana. {opis_zakazu}")
         if "wzorzec_json_klucz" in zakaz:
@@ -302,9 +333,12 @@ def sprawdz_zakazane_wartosci(opis: dict[str, Any], wartosc: Any) -> None:
             if isinstance(wartosc, str):
                 try:
                     dane = json.loads(wartosc)
+                except RecursionError:
+                    # Code CLI czyta głębsze zagnieżdżenie bez trudu, więc tekstu, którego nie da się sprawdzić, nie przepuszcza się.
+                    raise _odmowa(f"Pozycja „{opis['etykieta']}”: JSON jest zagnieżdżony zbyt głęboko, żeby go sprawdzić pod kątem zakazanych kluczy.") from None
                 except ValueError:
                     dane = None
-            if isinstance(dane, dict) and zakaz["wzorzec_json_klucz"] in dane:
+            if isinstance(dane, dict) and zakaz["wzorzec_json_klucz"].lower() in {str(k).lower() for k in dane}:
                 raise _odmowa(f"Pozycja „{opis['etykieta']}”: klucz „{zakaz['wzorzec_json_klucz']}” jest zakazany. {opis_zakazu}")
 
 
@@ -316,7 +350,7 @@ def wartosc_startowa(opis: dict[str, Any], surowa: Any) -> tuple[Any, str | None
     if opis["typ"] == "logiczny" and isinstance(surowa, str):
         wartosc = {"1": True, "true": True, "tak": True, "0": False, "false": False, "nie": False}.get(surowa.strip().lower(), surowa)
     try:
-        wartosc = sprawdz_wartosc_silnika(opis, wartosc)
+        wartosc = sprawdz_wartosc_code_cli(opis, wartosc)
         sprawdz_zakazane_wartosci(opis, wartosc)
     except BladAkcji as blad:
         tekst = surowa if isinstance(surowa, str) else json.dumps(surowa, ensure_ascii=False)
@@ -367,27 +401,57 @@ def _ustaw_w_pliku(dane: dict[str, Any], czesci: list[str], wartosc: Any) -> Non
     biezacy[czesci[-1]] = wartosc
 
 
-def _narzedzia_domyslne(silnik: dict[str, Any]) -> list[str]:
-    """Lista narzędzi wbudowanych, gdy plik jej nie ma (silnik daje wtedy wszystkie): edytowalne narzędzia katalogu istniejące w wersji."""
-    return sorted(o["nazwa"] for o in silnik.get("pola", []) if o.get("rodzaj") == "narzedzie" and o["edytowalne"] and o.get("istnieje_w_wersji") is not False)
+def _narzedzia_domyslne(code_cli: dict[str, Any]) -> list[str]:
+    """Lista narzędzi wbudowanych, gdy plik jej nie ma (Code CLI daje wtedy wszystkie): edytowalne narzędzia katalogu istniejące w wersji."""
+    return sorted(o["nazwa"] for o in code_cli.get("pola", []) if o.get("rodzaj") == "narzedzie" and o["edytowalne"] and o.get("istnieje_w_wersji") is not False)
 
 
-def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, silnik: dict[str, Any]) -> None:
+def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, code_cli: dict[str, Any], poziom: str | None = None) -> None:
     plik, sciezka = opis["plik"], opis["sciezka"]
     dane = nowe.setdefault(plik, {})
     if opis.get("rodzaj") == "narzedzie" and plik == "narzedzia.json":
         lista = dane.get(sciezka)
         if wartosc is None and not isinstance(lista, list):
             return
-        nazwy = set(lista if isinstance(lista, list) else _narzedzia_domyslne(silnik))
+        nazwy = set(lista if isinstance(lista, list) else _narzedzia_domyslne(code_cli))
         nazwy.add(opis["nazwa"]) if wartosc else nazwy.discard(opis["nazwa"])
         dane[sciezka] = sorted(n for n in nazwy if isinstance(n, str))
         return
     if sciezka == SCIEZKA_CALEGO_PLIKU:
         nowe[plik] = copy.deepcopy(wartosc) if wartosc is not None else {}
         return
+    if opis.get("sciezka_polityki"):
+        _nalozenie_z_poziomem(nowe, opis, wartosc, poziom)
+        return
     czesci = czesci_sciezki(plik, sciezka)
     _ustaw_w_pliku(dane, czesci, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+
+
+def _usun_z_polityki(nowe: dict[str, dict[str, Any]], czesci: list[str]) -> None:
+    """Usunięcie klucza z `polityka.json`; puste obiekty po drodze (np. `env` bez zmiennych) znikają razem z ostatnim kluczem."""
+    polityka = nowe.get(PLIK_POLITYKI)
+    if not isinstance(polityka, dict):
+        return
+    _ustaw_w_pliku(polityka, czesci, None)
+    for glebokosc in range(len(czesci) - 1, 0, -1):
+        rodzic = _wartosc_w(polityka, czesci[:glebokosc])
+        if not (isinstance(rodzic, dict) and not rodzic):
+            break
+        _ustaw_w_pliku(polityka, czesci[:glebokosc], None)
+
+
+def _nalozenie_z_poziomem(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, poziom: str | None) -> None:
+    """Pozycja z poziomem polityki: wartość trafia do pliku podstawowego (`miejsce`) albo do `polityka.json` (`polityka`) i znika z drugiego pliku, więc
+    nigdy nie jest w obu naraz. Bez wskazanego poziomu zostaje na bieżącym (domyślnie w pliku podstawowym); `None` usuwa klucz z obu plików."""
+    czesci = czesci_sciezki(opis["plik"], opis["sciezka"])
+    czesci_polityki = czesci_sciezki_polityki(opis["sciezka_polityki"])
+    docelowy = poziom or (POZIOM_POLITYKI if poziom_pola_code_cli(opis, nowe) == POZIOM_POLITYKI else POZIOM_MIEJSCA)
+    if wartosc is None or docelowy == POZIOM_MIEJSCA:
+        _ustaw_w_pliku(nowe.setdefault(opis["plik"], {}), czesci, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+        _usun_z_polityki(nowe, czesci_polityki)
+        return
+    _ustaw_w_pliku(nowe.setdefault(PLIK_POLITYKI, {}), czesci_polityki, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+    _ustaw_w_pliku(nowe.setdefault(opis["plik"], {}), czesci, None)
 
 
 def _miejsce_surowe(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
@@ -404,78 +468,145 @@ def _miejsce_surowe(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
     return None
 
 
-def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], silnik: dict[str, Any]) -> None:
+def _miejsce_surowe_polityki(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
+    """Miejsce w `polityka.json`, w którym pozycja zablokowana pojawiłaby się wpisana wprost: klucz ustawienia albo zmienna w `env`.
+    Sam obiekt `env` jest w polityce zwykłym pojemnikiem zmiennych (każda zmienna ma własną pozycję i własne blokady), więc nie jest tu blokowany."""
+    if opis.get("rodzaj") == "ustawienie" and opis["nazwa"] == "env":
+        return None
+    sciezka_polityki = sciezka_polityki_pozycji(opis.get("rodzaj"), opis["nazwa"])
+    return (PLIK_POLITYKI, czesci_sciezki_polityki(sciezka_polityki)) if sciezka_polityki else None
+
+
+def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], code_cli: dict[str, Any]) -> None:
     """Reguły plików po wszystkich zmianach (także zmian całych obiektów): blokady, wartości zakazane, zmienne tekstem, narzędzia, hooki."""
-    for opis in silnik.get("pola", []):
+    for opis in code_cli.get("pola", []):
         if opis["edytowalne"]:
             continue
         if opis.get("rodzaj") == "narzedzie" and opis["plik"] == "narzedzia.json":
-            if wartosc_pola_silnika(opis, nowe) and not wartosc_pola_silnika(opis, stare):
+            if wartosc_pola_code_cli(opis, nowe) and not wartosc_pola_code_cli(opis, stare):
                 raise _odmowa(f"Narzędzia „{opis['nazwa']}” nie można włączyć: {opis['powod']}")
             continue
-        miejsce = _miejsce_surowe(opis)
-        if miejsce is None:
-            continue
-        plik, czesci = miejsce
-        bylo, jest = _wartosc_w(stare.get(plik), czesci), _wartosc_w(nowe.get(plik), czesci)
-        if jest is not None and jest != bylo:
-            raise _odmowa(f"Pozycji „{opis['etykieta']}” nie wpisuje się w {plik}: {opis['powod']}")
-    for opis in silnik.get("pola", []):
+        # Zablokowana pozycja nie może się pojawić wpisana wprost w żadnym z plików: w podstawowym ani w polityce zarządzanej.
+        miejsca = [m for m in (_miejsce_surowe(opis), _miejsce_surowe_polityki(opis)) if m is not None]
+        for plik, czesci in miejsca:
+            bylo, jest = _wartosc_w(stare.get(plik), czesci), _wartosc_w(nowe.get(plik), czesci)
+            if jest is not None and jest != bylo:
+                raise _odmowa(f"Pozycji „{opis['etykieta']}” nie wolno wpisać wprost do pliku {plik}. {opis['powod']}")
+    for opis in code_cli.get("pola", []):
         if opis.get("zakazane_wartosci") and opis["plik"] in PLIKI_MIEJSCA:
-            jest = wartosc_pola_silnika(opis, nowe)
-            if jest != wartosc_pola_silnika(opis, stare):
-                sprawdz_zakazane_wartosci(opis, jest)
+            for odczyt in (wartosc_podstawowa_code_cli, wartosc_polityki_code_cli):
+                jest = odczyt(opis, nowe)
+                if jest != odczyt(opis, stare):
+                    sprawdz_zakazane_wartosci(opis, jest)
+        if opis.get("sciezka_polityki") and poziom_pola_code_cli(opis, nowe) == POZIOM_OBU and poziom_pola_code_cli(opis, stare) != POZIOM_OBU:
+            raise _zle(f"Pozycja „{opis['etykieta']}” byłaby jednocześnie w dwóch miejscach: w ustawieniach miejsca i w zasadach nadrzędnych miejsca. Wybierz jedno z nich.")
     zmienne, zmienne_stare = nowe.get("zmienne.json") or {}, stare.get("zmienne.json") or {}
     if zmienne.get("ustaw") != zmienne_stare.get("ustaw"):
         ustaw = zmienne.get("ustaw", {})
         if not isinstance(ustaw, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in ustaw.items()):
-            raise _zle("Plik zmienne.json: „ustaw” musi być obiektem {NAZWA: tekst}; wartości zmiennych są zawsze tekstem.")
+            raise _zle("Zmienne miejsca muszą mieć postać „NAZWA: tekst”; wartością zmiennej jest zawsze tekst.")
+    srodowisko_polityki, srodowisko_polityki_stare = (nowe.get(PLIK_POLITYKI) or {}).get("env"), (stare.get(PLIK_POLITYKI) or {}).get("env")
+    if srodowisko_polityki != srodowisko_polityki_stare and srodowisko_polityki is not None:
+        if not isinstance(srodowisko_polityki, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in srodowisko_polityki.items()):
+            raise _zle("Zmienne w zasadach nadrzędnych miejsca muszą mieć postać „NAZWA: tekst”; wartością zmiennej jest zawsze tekst.")
     narzedzia, narzedzia_stare = nowe.get("narzedzia.json") or {}, stare.get("narzedzia.json") or {}
     if narzedzia.get("wbudowane") != narzedzia_stare.get("wbudowane") and "wbudowane" in narzedzia:
         lista = narzedzia["wbudowane"]
         if not isinstance(lista, list) or not all(isinstance(n, str) and n for n in lista) or len(set(lista)) != len(lista):
-            raise _zle("Plik narzedzia.json: „wbudowane” musi być listą różnych nazw narzędzi.")
+            raise _zle("Narzędzia wbudowane muszą być listą różnych nazw narzędzi.")
         narzedzia["wbudowane"] = sorted(lista)
     hooki, hooki_stare = nowe.get("hooki.json") or {}, stare.get("hooki.json") or {}
     if hooki.get("dodatkowe") != hooki_stare.get("dodatkowe") and "dodatkowe" in hooki:
         dodatkowe = hooki["dodatkowe"]
         if not isinstance(dodatkowe, dict):
-            raise _zle("Plik hooki.json: „dodatkowe” musi być obiektem {Zdarzenie: [hooki]}.")
-        zdarzenia = {o["nazwa"] for o in silnik.get("pola", []) if o.get("rodzaj") == "zdarzenie_hooka"}
+            raise _zle("Dodatkowe reakcje na zdarzenia muszą mieć postać „Zdarzenie: lista reakcji”.")
+        zdarzenia = {o["nazwa"] for o in code_cli.get("pola", []) if o.get("rodzaj") == "zdarzenie_hooka"}
         for zdarzenie, lista in dodatkowe.items():
             if lista != (hooki_stare.get("dodatkowe") or {}).get(zdarzenie):
                 if zdarzenia and zdarzenie not in zdarzenia:
-                    raise _zle(f"Plik hooki.json: zdarzenie „{zdarzenie}” nie występuje w katalogu silnika.")
+                    raise _zle(f"Code CLI nie zna zdarzenia „{zdarzenie}”.")
                 dodatkowe[zdarzenie] = sprawdz_hooki(zdarzenie, lista)
 
 
-def zastosuj_silnik(pliki: dict[str, Any], zmiany: Any, silnik: dict[str, Any] | None = None, uklad: str = UKLAD_NOWY) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Nowy obraz plików miejsca po zmianach `{"silnik:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, bylo, jest}`.
+def zastosuj_code_cli(pliki: dict[str, Any], zmiany: Any, code_cli: dict[str, Any] | None = None, uklad: str = UKLAD_NOWY,
+                      poziomy: Any = None) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Nowy obraz plików miejsca po zmianach `{"code-cli:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, sciezka, bylo, jest}`.
 
-    `silnik` to sekcja `silnik` z `config_katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
-    `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane."""
+    `code_cli` to sekcja `code_cli` z `config_katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
+    `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane.
+
+    `poziomy` (`{"code-cli:<id>": "miejsce" | "polityka"}`) wskazuje, w którym pliku ma być pozycja z poziomem polityki: w podstawowym (`miejsce`) albo
+    w `polityka.json` (`polityka`). Pozycja bez wskazania zostaje tam, gdzie jest (domyślnie w podstawowym), a przeniesienie usuwa ją z drugiego pliku w tej samej
+    zmianie; pozycja o wskazanym poziomie bez nowej wartości jest przenoszona z bieżącą wartością. Różnica pozycji z poziomem polityki niesie dodatkowo
+    `poziom_bylo` i `poziom_jest`, a `plik` to plik, w którym pozycja jest po zmianie (`plik_bylo` — przed zmianą)."""
     if not isinstance(zmiany, dict):
-        raise _zle("Zmiany pozycji silnika muszą być obiektem {\"silnik:<id>\": wartość}.")
-    if silnik is None or not silnik.get("dostepny"):
-        raise _odmowa(f"Pozycji silnika nie można teraz zmienić: {(silnik or {}).get('powod') or 'brak katalogu silnika.'}")
+        raise _zle("Zmiany pozycji Code CLI muszą być listą w postaci „code-cli:<id>: wartość”.")
+    if poziomy is not None and not isinstance(poziomy, dict):
+        raise _zle("Miejsce zapisu pozycji trzeba podać w postaci „code-cli:<id>: miejsce” albo „code-cli:<id>: polityka”.")
+    poziomy = poziomy or {}
+    if code_cli is None or not code_cli.get("dostepny"):
+        raise _odmowa(f"Pozycji Code CLI nie można teraz zmienić: {(code_cli or {}).get('powod') or 'brak katalogu Code CLI.'}")
     if uklad != UKLAD_NOWY:
-        raise _odmowa(f"Pozycje silnika są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}")
-    opisy = {o["pole"]: o for o in silnik.get("pola", [])}
+        raise _odmowa(f"Pozycje Code CLI są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}")
+    opisy = {o["pole"]: o for o in code_cli.get("pola", [])}
     stare = {nazwa: copy.deepcopy(dane) if isinstance(dane, dict) else {} for nazwa, dane in (pliki or {}).items()}
     nowe = copy.deepcopy(stare)
     roznice: list[dict[str, Any]] = []
-    for adres, surowa in zmiany.items():
+    for adres in [*zmiany, *(a for a in poziomy if a not in zmiany)]:
         opis = opisy.get(adres)
         if opis is None:
-            raise _zle(f"Pozycja „{adres}” nie istnieje w katalogu silnika.")
+            raise _zle(f"Pozycja „{adres}” nie istnieje w katalogu Code CLI.")
         if not opis["edytowalne"]:
             raise _odmowa(f"Pozycja „{opis['etykieta']}” nie jest edytowalna: {opis['powod']}")
-        wartosc = sprawdz_wartosc_silnika(opis, surowa)
-        sprawdz_zakazane_wartosci(opis, wartosc)
-        bylo = wartosc_pola_silnika(opis, nowe)
-        _nalozenie(nowe, opis, wartosc, silnik)
-        jest = wartosc_pola_silnika(opis, nowe)
-        if bylo != jest:
-            roznice.append({"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "bylo": bylo, "jest": jest})
-    _sprawdz_pliki(stare, nowe, silnik)
+        poziom = poziomy.get(adres)
+        if poziom not in (None, POZIOM_MIEJSCA, POZIOM_POLITYKI):
+            raise _zle(f"Pozycja „{opis['etykieta']}”: wybierz zapis w ustawieniach miejsca („{POZIOM_MIEJSCA}”) albo w zasadach nadrzędnych miejsca („{POZIOM_POLITYKI}”).")
+        if poziom == POZIOM_POLITYKI and not opis.get("sciezka_polityki"):
+            raise _odmowa(f"Pozycja „{opis['etykieta']}” nie może być w zasadach nadrzędnych miejsca: ustawia się ją tylko w ustawieniach miejsca.")
+        z_polityka = bool(opis.get("sciezka_polityki"))
+        bylo, poziom_bylo = wartosc_pola_code_cli(opis, nowe), poziom_pola_code_cli(opis, nowe)
+        if adres in zmiany:
+            wartosc = sprawdz_wartosc_code_cli(opis, zmiany[adres])
+            sprawdz_zakazane_wartosci(opis, wartosc)
+        elif bylo is None:
+            continue  # poziom wskazany dla pozycji nieustawionej: nie ma czego przenosić
+        else:
+            wartosc = sprawdz_wartosc_code_cli(opis, bylo)
+        _nalozenie(nowe, opis, wartosc, code_cli, poziom)
+        jest, poziom_jest = wartosc_pola_code_cli(opis, nowe), poziom_pola_code_cli(opis, nowe)
+        if bylo != jest or (z_polityka and poziom_bylo != poziom_jest):
+            roznica = {"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "sciezka": opis["sciezka"], "bylo": bylo, "jest": jest}
+            if z_polityka:
+                roznica.update(
+                    plik=PLIK_POLITYKI if poziom_jest == POZIOM_POLITYKI else opis["plik"], plik_bylo=PLIK_POLITYKI if poziom_bylo in (POZIOM_POLITYKI, POZIOM_OBU) else opis["plik"],
+                    poziom_bylo=poziom_bylo, poziom_jest=poziom_jest,
+                )
+            roznice.append(roznica)
+    _sprawdz_pliki(stare, nowe, code_cli)
     return nowe, roznice
+
+
+def sprawdz_polityke_serwera(ustawienia: Any, code_cli: dict[str, Any] | None, stare: Any = None) -> None:
+    """Sprawdza zasady zarządzane serwera (`managed/<serwer>/managed-settings.json`) tymi samymi blokadami z katalogu Code CLI, co zasady miejsca.
+
+    `ustawienia` to cały obiekt zasad (klucze ustawień i `env` ze zmiennymi), `stare` — ta sama treść przed zmianą. Odmowa (`cel-niedozwolony`) dotyczy
+    tylko tego, co się zmienia: wpisu zabronionego w katalogu albo wartości zakazanej; wpisy zablokowane z innego powodu (np. wyliczane dla miejsc,
+    jak hooki) są w zasadach serwera dozwolone, a wpis niezmieniony nie jest sprawdzany ponownie."""
+    if code_cli is None or not code_cli.get("dostepny"):
+        raise _odmowa(f"Zasad serwera nie można teraz sprawdzić: {(code_cli or {}).get('powod') or 'brak katalogu Code CLI.'}")
+    if not isinstance(ustawienia, dict):
+        raise _zle("Zasady serwera muszą być obiektem z ustawieniami.")
+    stare = stare if isinstance(stare, dict) else {}
+    pola = code_cli.get("pola", [])
+    ustawienia_katalogu = {o["nazwa"]: o for o in pola if o.get("rodzaj") == "ustawienie"}
+    zmienne_katalogu = {o["nazwa"]: o for o in pola if o.get("rodzaj") in RODZAJE_ZMIENNYCH}
+    wpisy = [(ustawienia_katalogu.get(k), w, stare.get(k)) for k, w in ustawienia.items() if k != "env"]
+    srodowisko, srodowisko_stare = ustawienia.get("env"), stare.get("env")
+    if isinstance(srodowisko, dict):
+        wpisy += [(zmienne_katalogu.get(k), w, (srodowisko_stare or {}).get(k) if isinstance(srodowisko_stare, dict) else None) for k, w in srodowisko.items()]
+    for opis, wartosc, bylo in wpisy:
+        if opis is None or wartosc == bylo:
+            continue
+        if opis.get("zabronione"):
+            raise _odmowa(f"Pozycji „{opis['etykieta']}” nie wolno ustawiać w zasadach serwera. {opis.get('powod') or ''}".strip())
+        sprawdz_zakazane_wartosci(opis, wartosc)

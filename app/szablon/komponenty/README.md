@@ -30,9 +30,18 @@ nie regułą na cudzej klasie.
 | `config-edycja/` | Zmiana konfiguracji miejsca Code CLI: lista miejsc i formularz z podglądem i zapisem przez okno potwierdzenia. | administrator | tak |
 | `config-miejsce/` | Strona jednego miejsca Code CLI: zgodność na serwerach, pola, treść, konfiguracja złożona i historia. | administrator | tak |
 | `config-raport/` | Zakładka „Raport” w Danaco Config: wszystkie miejsca obu serwerów w jednej tabeli. | administrator | tak |
+| `config-code-cli/` | Sekcja „Code CLI” na stronie miejsca Code CLI: pozycje katalogu Code CLI z prostym opisem, kontrolką, wartością startową i zapisem przez podgląd. | administrator | tak |
 | `config-uruchomienia/` | Zakładka „Uruchomienia” w Danaco Config: wychwytywanie uruchomień Claude, grupy z filtrami i szczegóły. | administrator | tak |
 | `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, przedsionek, przypięcie i powrót do wersji. | administrator | tak |
 | `config-zmiany/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
+| `config-zasoby/` | Karta „Instrukcje i polityka” w Danaco Config: powłoka z podkartami edytorów spoza katalogu miejsca. | administrator | tak |
+| `config-podglad-zasobu/` | Wspólny podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc i przycisk zapisu z oknem potwierdzenia. | administrator | tak |
+| `config-instrukcja/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
+| `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
+| `config-polityka/` | Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki polityki zarządzanej z blokadami i wdrożeniem. | administrator | tak |
+| `config-nowe-miejsce/` | Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu. | administrator | tak |
+| `config-historia-zasobow/` | Historia zmian instrukcji, bloków, MCP, polityki i nowych miejsc z różnicami i cofaniem. | administrator | tak |
+| `config-publikacja/` | Stan wysyłania zmian konfiguracji na drugi serwer i powody blokady. | administrator | tak |
 | `dostep/` | Obszar „Dostęp”: klucze SSH, ustawienia SSH i tunel do komputera. | administrator | tak |
 | `dymek/` | Dymki z opisami przy najechaniu i przy fokusie z klawiatury oraz opisy elementów z katalogu opisów. | administrator | tak |
 | `dyski/` | Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdrowie dysków. | administrator | tak |

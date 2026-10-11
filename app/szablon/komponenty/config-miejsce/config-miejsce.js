@@ -11,6 +11,7 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { tabela } from "../tabela/tabela.js";
 import { faktySzczegolow } from "../szczegoly/szczegoly.js";
 import { listaZmian } from "../config-zmiany/config-zmiany.js";
+import { sekcjaCodeCli } from "../config-code-cli/config-code-cli.js";
 import { naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
 
 function tabelaElementow(wiersz) {
@@ -64,7 +65,7 @@ function blokTresciMiejsca(dane) {
 
 function blokZlozonej(dane) {
   const z = dane.zlozone;
-  return blok({ klucz: "config-miejsce-zlozona", tytul: "Konfiguracja złożona", klasaTytulu: "k-tytul-karty", podtytul: "Pliki, które silnik faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
+  return blok({ klucz: "config-miejsce-zlozona", tytul: "Konfiguracja złożona", klasaTytulu: "k-tytul-karty", podtytul: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
     dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona jest nieaktualna: " + dane.nieaktualne, null) : null,
     z ? faktySzczegolow([
       ["Rewizja repozytorium", z.rewizja], ["Wersja Claude", z.wersja_claude], ["Do uzupełnienia", tablica(z.do_uzupelnienia).join(", ") || null], ["Zmienione pliki", tablica(z.zmienione_pliki).join(", ") || null],
@@ -85,7 +86,8 @@ export function widokMiejscaConfig(t) {
   const nazwa = (m.dane.pola || {}).nazwa || t.id;
   baza.h1 = nazwa;
   baza.tytul = nazwa;
-  baza.lead = "Miejsce " + t.id + ": " + ((m.dane.pola || {}).rodzaj || "bez rodzaju") + ", serwery: " + tablica((m.dane.pola || {}).serwery).join(", ") + ".";
+  const opisPol = m.dane.pola || {};
+  baza.lead = "Miejsce " + t.id + ": " + (opisPol.rodzaj || opisPol.uruchomienie || "bez określonego sposobu uruchomienia") + ", serwery: " + tablica(opisPol.serwery).join(", ") + ".";
   baza.akcjePasma.unshift(h("a", { klasa: "przycisk okno-przycisk przycisk-maly", href: adresMiejscaConfig(t.id, true), klucz: "config-miejsce|zmien", opis: "Otwiera formularz zmiany konfiguracji tego miejsca z podglądem i zapisem po potwierdzeniu." }, "Zmień konfigurację"));
   return Object.assign(baza, {
     tresc: [
@@ -93,7 +95,8 @@ export function widokMiejscaConfig(t) {
       r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
       katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
-      blokTresciMiejsca(m.dane),
+      katalog.dane ? sekcjaCodeCli(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
+      m.dane.uklad === "dawny" ? blokTresciMiejsca(m.dane) : null,
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),
     ],

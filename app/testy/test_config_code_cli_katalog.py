@@ -1,5 +1,5 @@
-"""Katalog silnika Code CLI w Danaco Config: opisy pól `silnik:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
-ośmiu plików miejsca (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
+"""Katalog pozycji Code CLI w Danaco Config: opisy pól `code-cli:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
+dziewięciu plików miejsca z poziomem polityki (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
 
 import copy
 import json
@@ -32,25 +32,31 @@ def poz(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) ->
 
 ZABLOKOWANA = {"edytowalna": False}
 POZYCJE = [
-    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"wlasciciel": "1", "aplikacje": "1"}),
+    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"wlasciciel": "1", "aplikacje": "1"},
+        plik_polityki="polityka.json", sciezka_polityki="env.DISABLE_TELEMETRY"),
     poz("zmienna:API_TIMEOUT_MS", "zmienne.json", "ustaw.API_TIMEOUT_MS", "liczba", min=1, max=600000, start={"wlasciciel": None, "aplikacje": "30000"}),
     poz("zmienna_ogolna:AUTOMODE_DECISION_LOG", "zmienne.json", "ustaw.AUTOMODE_DECISION_LOG", "wybor", wartosci=["1", "0"]),
     poz("zmienna:CLAUDE_CODE_EXTRA_BODY", "zmienne.json", "ustaw.CLAUDE_CODE_EXTRA_BODY", "tekst",
-        zakazane_wartosci=[{"opis": "Pole „system” zastępuje blok tożsamości.", "wzorzec_json_klucz": "system"}]),
+        zakazane_wartosci=[{"opis": "Pole „system” zastępuje blok tożsamości.", "wzorzec_json_klucz": "system"}],
+        plik_polityki="polityka.json", sciezka_polityki="env.CLAUDE_CODE_EXTRA_BODY"),
     poz("zmienna_ogolna:NODE_TLS_REJECT_UNAUTHORIZED", "zmienne.json", "ustaw.NODE_TLS_REJECT_UNAUTHORIZED", "tekst",
-        zakazane_wartosci=[{"opis": "Wartość 0 wyłącza weryfikację TLS.", "rowna": "0"}]),
+        zakazane_wartosci=[{"opis": "Wartość 0 wyłącza weryfikację TLS.", "rowna": "0"}], plik_polityki="polityka.json", sciezka_polityki="env.NODE_TLS_REJECT_UNAUTHORIZED"),
     poz("zmienna:ANTHROPIC_API_KEY", "zmienne.json", "ustaw.ANTHROPIC_API_KEY", "tekst", zabronione=True, decyzja="zabronione",
-        powod="Klucz API przełączyłby sesję na rozliczenie konsoli.", **ZABLOKOWANA),
+        powod="Klucz API przełączyłby sesję na rozliczenie konsoli.", plik_polityki="polityka.json", sciezka_polityki="env.ANTHROPIC_API_KEY", **ZABLOKOWANA),
     poz("zmienna:ANTHROPIC_MODEL", "miejsce.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
     poz("zmienna:CLAUDE_CODE_ENTRYPOINT", "zmienne.json", "ustaw.CLAUDE_CODE_ENTRYPOINT", "tekst", decyzja="ustawia_silnik", **ZABLOKOWANA),
     poz("ustawienie:permissions.defaultMode", "ustawienia.json", "permissions.defaultMode", "wybor",
-        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None}),
+        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None},
+        plik_polityki="polityka.json", sciezka_polityki="permissions.defaultMode"),
     poz("ustawienie:alwaysThinkingEnabled", "ustawienia.json", "alwaysThinkingEnabled", "wybor", wartosci=["true", "false"],
-        znaczenie={"true": "włączone", "false": "wyłączone"}, decyzja="domyslna"),
+        znaczenie={"true": "włączone", "false": "wyłączone"}, decyzja="domyslna", plik_polityki="polityka.json", sciezka_polityki="alwaysThinkingEnabled"),
     poz("ustawienie:autoMode.classifyAllShell", "ustawienia.json", "autoMode.classifyAllShell", "logiczny", decyzja="nie_dotyczy"),
     poz("ustawienie:skillListingBudgetFraction", "ustawienia.json", "skillListingBudgetFraction", "liczba", min=0, max=1),
     poz("ustawienie:availableModels", "ustawienia.json", "availableModels", "json"),
     poz("ustawienie:hooks", "hooki.json", "dodatkowe", "json", wyliczana=True, **ZABLOKOWANA),
+    poz("ustawienie:env", "zmienne.json", "ustaw", "json", wyliczana=True, **ZABLOKOWANA),
+    poz("pole_miejsca:uprawnienia", "ustawienia.json", "permissions.defaultMode", "wybor", wartosci=["default", "plan"],
+        plik_polityki="polityka.json", sciezka_polityki="uprawnienia"),
     poz("ustawienie:cleanupPeriodDays", "miejsce.json", "pamiec.dni", "liczba", wyliczana=True, min=0, max=1000, **ZABLOKOWANA),
     poz("flaga:--verbose", "flagi.json", "ustaw.--verbose", "logiczny"),
     poz("flaga:--max-turns", "flagi.json", "ustaw.--max-turns", "liczba", min=1, max=1000),
@@ -76,7 +82,7 @@ def pliki_puste() -> dict[str, dict[str, Any]]:
     return {nazwa: {} for nazwa in ck.PLIKI_MIEJSCA}
 
 
-class PodstawaSilnika(PrzypadekZKatalogiem):
+class PodstawaCodeCli(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.korzen = zbuduj_repozytorium(self.katalog)
@@ -88,60 +94,72 @@ class PodstawaSilnika(PrzypadekZKatalogiem):
             "asystent": {"tokeny": str(tokeny)}, "sasiedzi": [],
         })
 
-    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None) -> None:
-        zapisz_json(self.repozytorium / "opcje" / "silnik.json", {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje})
+    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None, plik: str = "code-cli.json", **dodatkowe: Any) -> None:
+        zapisz_json(self.repozytorium / "opcje" / plik,
+                    {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje, **dodatkowe})
 
-    def silnik(self) -> dict[str, Any]:
-        return ck.zbuduj(self.u)["silnik"]
+    def code_cli(self) -> dict[str, Any]:
+        return ck.zbuduj(self.u)["code_cli"]
 
 
-class TestBrakuKatalogu(PodstawaSilnika):
+class TestBrakuKatalogu(PodstawaCodeCli):
     def test_brak_pliku_daje_pusta_sekcje_z_powodem(self) -> None:
         katalog = ck.zbuduj(self.u)
-        silnik = katalog["silnik"]
-        self.assertFalse(silnik["dostepny"])
-        self.assertIn("Brak katalogu silnika", silnik["powod"])
-        self.assertEqual((silnik["pola"], silnik["grupy"]), ([], []))
+        code_cli = katalog["code_cli"]
+        self.assertFalse(code_cli["dostepny"])
+        self.assertIn("Brak katalogu Code CLI", code_cli["powod"])
+        self.assertIn("code-cli.json", code_cli["powod"])
+        self.assertEqual((code_cli["pola"], code_cli["grupy"]), ([], []))
         self.assertTrue(katalog["pola"], "pola pliku miejsca bez zmian")
-        self.assertFalse(any(p["pole"].startswith("silnik:") for p in katalog["pola"]))
-        self.assertEqual(ck.pola_silnika_miejsca(silnik, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
+        self.assertFalse(any(p["pole"].startswith("code-cli:") for p in katalog["pola"]))
+        self.assertEqual(ck.pola_code_cli_miejsca(code_cli, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_silnik(pliki_puste(), {"silnik:zmienna:DISABLE_TELEMETRY": "1"}, silnik)
+            cz.zastosuj_code_cli(pliki_puste(), {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}, code_cli)
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("Brak katalogu silnika", kontekst.exception.komunikat)
+        self.assertIn("Brak katalogu Code CLI", kontekst.exception.komunikat)
+
+    def test_dawny_plik_silnik_nie_jest_czytany(self) -> None:
+        self.zapisz_katalog(plik="silnik.json")
+        bez_nowego = self.code_cli()
+        self.assertFalse(bez_nowego["dostepny"], "dawna nazwa pliku nie jest już zapasem katalogu")
+        self.assertTrue(bez_nowego["plik"].endswith("opcje/code-cli.json"))
+        self.zapisz_katalog([POZYCJE[0]])
+        nowy = self.code_cli()
+        self.assertTrue(nowy["dostepny"])
+        self.assertEqual(len(nowy["pola"]), 1)
 
     def test_bez_katalogu_w_wywolaniu_zmiana_jest_odrzucona(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_silnik(pliki_puste(), {"silnik:zmienna:DISABLE_TELEMETRY": "1"})
+            cz.zastosuj_code_cli(pliki_puste(), {"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
 
     def test_uszkodzony_i_obcy_format(self) -> None:
-        plik = self.repozytorium / "opcje" / "silnik.json"
+        plik = self.repozytorium / "opcje" / "code-cli.json"
         plik.parent.mkdir(parents=True, exist_ok=True)
         plik.write_text("{nie json", encoding="utf-8")
-        self.assertIn("nieczytelny", self.silnik()["powod"])
+        self.assertIn("nieczytelny", self.code_cli()["powod"])
         zapisz_json(plik, {"format": 2, "pozycje": []})
-        self.assertIn("nieznany format", self.silnik()["powod"])
+        self.assertIn("nieznany format", self.code_cli()["powod"])
         zapisz_json(plik, {"format": 1, "pozycje": [{"id": "bez-pliku"}, "tekst"]})
-        silnik = self.silnik()
-        self.assertFalse(silnik["dostepny"])
-        self.assertEqual(silnik["pominiete"], 1)
+        code_cli = self.code_cli()
+        self.assertFalse(code_cli["dostepny"])
+        self.assertEqual(code_cli["pominiete"], 1)
 
 
-class TestOpisowSilnika(PodstawaSilnika):
+class TestOpisowCodeCli(PodstawaCodeCli):
     def setUp(self) -> None:
         super().setUp()
         self.zapisz_katalog()
-        self.s = self.silnik()
+        self.s = self.code_cli()
         self.po_id = {o["id"]: o for o in self.s["pola"]}
 
     def test_opis_pola_z_kontraktu(self) -> None:
         self.assertTrue(self.s["dostepny"])
-        self.assertEqual(self.s["wersja_silnika"], "2.1.296")
+        self.assertEqual(self.s["wersja_code_cli"], "2.1.296")
         opis = self.po_id["ustawienie:alwaysThinkingEnabled"]
         for klucz in ("pole", "plik", "sciezka", "typ", "opcje", "edytowalne", "powod", "co_robi", "polecam", "dlaczego", "grupa", "decyzja", "zakazane_wartosci", "starty"):
             self.assertIn(klucz, opis)
-        self.assertEqual(opis["pole"], "silnik:ustawienie:alwaysThinkingEnabled")
+        self.assertEqual(opis["pole"], "code-cli:ustawienie:alwaysThinkingEnabled")
         self.assertEqual(opis["opcje"], [{"wartosc": "true", "etykieta": "włączone"}, {"wartosc": "false", "etykieta": "wyłączone"}])
         self.assertTrue(opis["edytowalne"])
         self.assertIsNone(opis["powod"])
@@ -152,7 +170,7 @@ class TestOpisowSilnika(PodstawaSilnika):
     def test_powody_blokad(self) -> None:
         self.assertEqual(self.po_id["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
         self.assertIn("miejsce.json: model", self.po_id["flaga:--model"]["powod"])
-        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_SILNIK)
+        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_CODE_CLI)
         self.assertEqual(self.po_id["pole_profilu:sklada"]["powod"], ck.POWOD_BEZ_PLIKU)
         for identyfikator in ("zmienna:ANTHROPIC_API_KEY", "flaga:--model", "zmienna:CLAUDE_CODE_ENTRYPOINT", "pole_profilu:sklada", "narzedzie:Artifact"):
             self.assertFalse(self.po_id[identyfikator]["edytowalne"], identyfikator)
@@ -166,8 +184,19 @@ class TestOpisowSilnika(PodstawaSilnika):
         self.assertTrue(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["ukryta_domyslnie"])
         self.assertFalse(self.po_id["narzedzie:Bash"]["ukryta_domyslnie"])
 
+    def test_tytuly_grup_z_pola_grupy_katalogu(self) -> None:
+        self.assertNotIn("tytul", self.s["grupy"][0], "katalog bez pola grupy nie daje tytułów")
+        self.zapisz_katalog(grupy={"grupa-zmienna": "Zmienne środowiska", "hooki": "Ustawienia: hooki", "grupa-flaga": 7, "grupa-narzedzie": "  ", "nieużywana": "Bez pozycji"})
+        grupy = {g["grupa"]: g for g in self.code_cli()["grupy"]}
+        self.assertEqual((grupy["grupa-zmienna"]["tytul"], grupy["hooki"]["tytul"]), ("Zmienne środowiska", "Ustawienia: hooki"))
+        self.assertNotIn("tytul", grupy["grupa-flaga"], "tytuł niebędący tekstem jest pomijany")
+        self.assertNotIn("tytul", grupy["grupa-narzedzie"], "pusty tytuł jest pomijany")
+        self.assertNotIn("nieużywana", grupy, "tytuł grupy bez pozycji nie tworzy grupy")
+        self.zapisz_katalog(grupy=["to", "nie", "obiekt"])
+        self.assertNotIn("tytul", self.code_cli()["grupy"][0])
+
     def miejsce(self, projekt: str, pliki: dict[str, Any] | None = None, uklad: str = "nowy") -> dict[str, dict[str, Any]]:
-        pola = ck.pola_silnika_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
+        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
         return {p["id"]: p for p in pola}
 
     def test_start_dla_rodzaju_miejsca(self) -> None:
@@ -203,7 +232,33 @@ class TestOpisowSilnika(PodstawaSilnika):
         }
         for identyfikator, wartosc in oczekiwane.items():
             self.assertEqual(pola[identyfikator]["wartosc"], wartosc, identyfikator)
-        self.assertIsNone(self.miejsce("lynx")["narzedzie:Bash"]["wartosc"], "brak listy wbudowane = domyślna silnika")
+        self.assertIsNone(self.miejsce("lynx")["narzedzie:Bash"]["wartosc"], "brak listy wbudowane = domyślna Code CLI")
+
+    def test_poziom_polityki_w_opisie_i_wartosci_biezacej(self) -> None:
+        for identyfikator in ("zmienna:DISABLE_TELEMETRY", "ustawienie:permissions.defaultMode", "zmienna:ANTHROPIC_API_KEY"):
+            self.assertEqual(self.po_id[identyfikator]["plik_polityki"], "polityka.json", identyfikator)
+        self.assertEqual(self.po_id["zmienna:DISABLE_TELEMETRY"]["sciezka_polityki"], "env.DISABLE_TELEMETRY")
+        self.assertEqual(self.po_id["ustawienie:permissions.defaultMode"]["sciezka_polityki"], "permissions.defaultMode")
+        for identyfikator in ("pole_miejsca:uprawnienia", "flaga:--verbose", "narzedzie:Bash", "zmienna:API_TIMEOUT_MS"):
+            self.assertNotIn("sciezka_polityki", self.po_id[identyfikator], f"{identyfikator} nie ma poziomu polityki")
+        pliki = pliki_puste()
+        pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}, "permissions": {"defaultMode": "plan"}}
+        pola = self.miejsce("lynx", pliki)
+        self.assertEqual((pola["zmienna:DISABLE_TELEMETRY"]["wartosc"], pola["zmienna:DISABLE_TELEMETRY"]["poziom"]), ("1", "polityka"))
+        self.assertEqual((pola["ustawienie:permissions.defaultMode"]["wartosc"], pola["ustawienie:permissions.defaultMode"]["poziom"]), ("plan", "polityka"))
+        self.assertEqual(pola["ustawienie:alwaysThinkingEnabled"]["poziom"], "miejsce", "pozycja nieustawiona jest na poziomie miejsca")
+        self.assertNotIn("poziom", pola["flaga:--verbose"])
+        pliki["zmienne.json"] = {"ustaw": {"DISABLE_TELEMETRY": "0"}}
+        oba = self.miejsce("lynx", pliki)["zmienna:DISABLE_TELEMETRY"]
+        self.assertEqual((oba["wartosc"], oba["poziom"]), ("0", "oba"), "ta sama pozycja w obu plikach: wartość z pliku podstawowego i ostrzeżenie o poziomie")
+
+    def test_katalog_z_niezgodna_sciezka_polityki_nie_daje_poziomu_polityki(self) -> None:
+        niezgodne = [poz("zmienna:A", "zmienne.json", "ustaw.A", "tekst", plik_polityki="polityka.json", sciezka_polityki="env.B"),
+                     poz("zmienna:C", "zmienne.json", "ustaw.C", "tekst", plik_polityki="ustawienia.json", sciezka_polityki="env.C"),
+                     poz("flaga:--d", "flagi.json", "ustaw.--d", "logiczny", plik_polityki="polityka.json", sciezka_polityki="--d")]
+        self.zapisz_katalog(niezgodne)
+        for opis in self.code_cli()["pola"]:
+            self.assertNotIn("sciezka_polityki", opis, opis["id"])
 
     def test_miejsce_dawnego_ukladu_tylko_do_odczytu(self) -> None:
         pola = self.miejsce("lynx", uklad="dawny")
@@ -212,15 +267,103 @@ class TestOpisowSilnika(PodstawaSilnika):
         self.assertEqual(pola["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
 
 
-class TestZmianSilnika(PodstawaSilnika):
+class TestZmianCodeCli(PodstawaCodeCli):
     def setUp(self) -> None:
         super().setUp()
         self.zapisz_katalog()
-        self.s = self.silnik()
+        self.s = self.code_cli()
         self.pliki = pliki_puste()
 
-    def zastosuj(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        return cz.zastosuj_silnik(self.pliki if pliki is None else pliki, {f"silnik:{k}": v for k, v in zmiany.items()}, self.s)
+    def zastosuj(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None, poziomy: dict[str, str] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        return cz.zastosuj_code_cli(self.pliki if pliki is None else pliki, {f"code-cli:{k}": v for k, v in zmiany.items()}, self.s,
+                                    poziomy={f"code-cli:{k}": v for k, v in poziomy.items()} if poziomy is not None else None)
+
+    def test_poziom_polityki_przenosi_pozycje_miedzy_plikami(self) -> None:
+        nowe, roznice = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"}, poziomy={"zmienna:DISABLE_TELEMETRY": "polityka"})
+        self.assertEqual((nowe["polityka.json"], nowe["zmienne.json"]), ({"env": {"DISABLE_TELEMETRY": "1"}}, {}))
+        self.assertEqual((roznice[0]["plik"], roznice[0]["plik_bylo"], roznice[0]["poziom_bylo"], roznice[0]["poziom_jest"]), ("polityka.json", "zmienne.json", "miejsce", "polityka"))
+        # Zmiana wartości bez wskazania poziomu zostaje w polityce, a „miejsce” przenosi pozycję z bieżącą wartością i czyści `env`.
+        po_zmianie, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "0"}, nowe)
+        self.assertEqual((po_zmianie["polityka.json"], po_zmianie["zmienne.json"]), ({"env": {"DISABLE_TELEMETRY": "0"}}, {}))
+        z_powrotem, roznice = self.zastosuj({}, nowe, poziomy={"zmienna:DISABLE_TELEMETRY": "miejsce"})
+        self.assertEqual((z_powrotem["polityka.json"], z_powrotem["zmienne.json"]), ({}, {"ustaw": {"DISABLE_TELEMETRY": "1"}}))
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"], roznice[0]["poziom_bylo"], roznice[0]["poziom_jest"]), ("1", "1", "polityka", "miejsce"))
+        usuniete, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": None}, nowe)
+        self.assertEqual((usuniete["polityka.json"], usuniete["zmienne.json"]), ({}, {}))
+        self.assertEqual(nowe["polityka.json"], {"env": {"DISABLE_TELEMETRY": "1"}}, "wejście nie jest zmieniane")
+
+    def test_poziom_polityki_ustawien_z_zagniezdzonym_kluczem(self) -> None:
+        pliki = pliki_puste()
+        pliki["ustawienia.json"] = {"permissions": {"defaultMode": "plan", "allow": ["Read"]}}
+        nowe, roznice = self.zastosuj({}, pliki, poziomy={"ustawienie:permissions.defaultMode": "polityka"})
+        self.assertEqual(nowe["polityka.json"], {"permissions": {"defaultMode": "plan"}})
+        self.assertEqual(nowe["ustawienia.json"], {"permissions": {"allow": ["Read"]}})
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"]), ("plan", "plan"))
+        wybor, _ = self.zastosuj({"ustawienie:alwaysThinkingEnabled": "false"}, poziomy={"ustawienie:alwaysThinkingEnabled": "polityka"})
+        self.assertEqual(wybor["polityka.json"], {"alwaysThinkingEnabled": False}, "wybór „false” trafia do pliku jako wartość logiczna")
+
+    def test_poziom_nieustawionej_pozycji_bez_wartosci_niczego_nie_zmienia(self) -> None:
+        nowe, roznice = self.zastosuj({}, poziomy={"zmienna:DISABLE_TELEMETRY": "polityka"})
+        self.assertEqual((nowe, roznice), (self.pliki, []))
+
+    def test_pozycja_nigdy_w_obu_plikach(self) -> None:
+        pliki = pliki_puste()
+        pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
+        # Całe zmienne zapisane jedną pozycją dałyby zmienną i w `zmienne.json`, i w polityce.
+        blad = self.odmowa({"pole_profilu:zmienne": {"DISABLE_TELEMETRY": "0"}}, pliki)
+        self.assertEqual(blad.kod, "zle-zadanie")
+        self.assertIn("jednocześnie", blad.komunikat)
+        # Istniejący konflikt nie blokuje innych zmian, a zmiana tej pozycji naprawia go (zostaje na jednym poziomie).
+        pliki["zmienne.json"] = {"ustaw": {"DISABLE_TELEMETRY": "0"}}
+        nowe, _ = self.zastosuj({"ustawienie:alwaysThinkingEnabled": "true"}, pliki)
+        self.assertEqual(nowe["polityka.json"], {"env": {"DISABLE_TELEMETRY": "1"}})
+        naprawione, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"}, pliki, poziomy={"zmienna:DISABLE_TELEMETRY": "miejsce"})
+        self.assertEqual((naprawione["zmienne.json"], naprawione["polityka.json"]), ({"ustaw": {"DISABLE_TELEMETRY": "1"}}, {}))
+
+    def test_polityka_nie_omija_blokad_ani_wartosci_zakazanych(self) -> None:
+        polityka = {"poziomy": {"zmienna:ANTHROPIC_API_KEY": "polityka"}}
+        self.assertEqual(self.odmowa({"zmienna:ANTHROPIC_API_KEY": "sk"}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}).kod, "cel-niedozwolony")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}, poziomy={"zmienna:CLAUDE_CODE_EXTRA_BODY": "polityka"})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertEqual(polityka["poziomy"]["zmienna:ANTHROPIC_API_KEY"], "polityka")
+        # Pozycje zablokowane wpisane wprost do polityki całym obiektem (przez pozycję, która obejmuje inny plik) nie mają jak przejść, ale `env` w polityce jest dozwolony.
+        for wpis in ({"env": {"ANTHROPIC_API_KEY": "x"}}, {"env": {"NODE_TLS_REJECT_UNAUTHORIZED": "0"}}, {"hooks": {}}):
+            with self.subTest(wpis=wpis):
+                przed = copy.deepcopy(self.pliki)
+                przed["polityka.json"] = wpis
+                with self.assertRaises(BladAkcji):
+                    cz._sprawdz_pliki(self.pliki, przed, self.s)
+
+    def test_poziom_polityki_tylko_dla_pozycji_z_odpowiednikiem(self) -> None:
+        for zmiana, poziomy in (({"narzedzie:Bash": True}, {"narzedzie:Bash": "polityka"}), ({"flaga:--verbose": True}, {"flaga:--verbose": "polityka"}),
+                                ({"zmienna:API_TIMEOUT_MS": 1000}, {"zmienna:API_TIMEOUT_MS": "polityka"}), ({"pole_miejsca:uprawnienia": "plan"}, {"pole_miejsca:uprawnienia": "polityka"})):
+            with self.subTest(zmiana=zmiana):
+                with self.assertRaises(BladAkcji) as kontekst:
+                    self.zastosuj(zmiana, poziomy=poziomy)
+                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"}, poziomy={"zmienna:DISABLE_TELEMETRY": "inny"})
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj({}, poziomy={"zmienna:NIE_MA": "polityka"})
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_code_cli(self.pliki, {}, self.s, poziomy=["x"])
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+
+    def test_wartosci_zmiennych_w_polityce_tylko_tekstem(self) -> None:
+        przed = copy.deepcopy(self.pliki)
+        nowe = copy.deepcopy(self.pliki)
+        nowe["polityka.json"] = {"env": {"X": 1}}
+        blad = None
+        try:
+            cz._sprawdz_pliki(przed, nowe, self.s)
+        except BladAkcji as wyjatek:
+            blad = wyjatek
+        self.assertIsNotNone(blad)
+        self.assertEqual(blad.kod, "zle-zadanie")
 
     def odmowa(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> BladAkcji:
         przed = copy.deepcopy(self.pliki if pliki is None else pliki)
@@ -232,7 +375,7 @@ class TestZmianSilnika(PodstawaSilnika):
     def test_zmienne_zawsze_tekstem(self) -> None:
         nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 45000, "zmienna:DISABLE_TELEMETRY": "1", "zmienna_ogolna:AUTOMODE_DECISION_LOG": "0"})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"API_TIMEOUT_MS": "45000", "DISABLE_TELEMETRY": "1", "AUTOMODE_DECISION_LOG": "0"}})
-        self.assertEqual(roznice[0], {"pole": "silnik:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "bylo": None, "jest": 45000})
+        self.assertEqual(roznice[0], {"pole": "code-cli:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "sciezka": "ustaw.API_TIMEOUT_MS", "bylo": None, "jest": 45000})
         self.assertEqual(self.pliki, pliki_puste(), "wejście bez zmian")
         nowe, _ = self.zastosuj({"zmienna:API_TIMEOUT_MS": "120"})
         self.assertEqual(nowe["zmienne.json"]["ustaw"]["API_TIMEOUT_MS"], "120")
@@ -260,7 +403,7 @@ class TestZmianSilnika(PodstawaSilnika):
         self.pliki["ustawienia.json"] = {"permissions": {"defaultMode": "plan", "deny": ["Agent"]}}
         nowe, roznice = self.zastosuj({"ustawienie:permissions.defaultMode": None, "ustawienie:availableModels": None})
         self.assertEqual(nowe["ustawienia.json"], {"permissions": {"deny": ["Agent"]}})
-        self.assertEqual([r["pole"] for r in roznice], ["silnik:ustawienie:permissions.defaultMode"], "usunięcie nieobecnego klucza nie jest różnicą")
+        self.assertEqual([r["pole"] for r in roznice], ["code-cli:ustawienie:permissions.defaultMode"], "usunięcie nieobecnego klucza nie jest różnicą")
 
     def test_flagi_logiczna_i_tekst(self) -> None:
         nowe, _ = self.zastosuj({"flaga:--verbose": True, "flaga:--max-turns": 40})
@@ -280,7 +423,7 @@ class TestZmianSilnika(PodstawaSilnika):
             with self.subTest(zmiany=zmiany):
                 self.assertEqual(self.odmowa(zmiany).kod, "zle-zadanie")
         with self.assertRaises(BladAkcji):
-            cz.zastosuj_silnik(self.pliki, ["silnik:zmienna:DISABLE_TELEMETRY"], self.s)
+            cz.zastosuj_code_cli(self.pliki, ["code-cli:zmienna:DISABLE_TELEMETRY"], self.s)
 
     def test_json_tekstem_niewygladajacy_na_json_jest_napisem(self) -> None:
         nowe, _ = self.zastosuj({"pole_profilu:instrukcja_systemowa": "dopisz"})
@@ -289,7 +432,7 @@ class TestZmianSilnika(PodstawaSilnika):
     def test_blokady_z_powodem(self) -> None:
         for identyfikator, fragment in (
             ("zmienna:ANTHROPIC_API_KEY", "rozliczenie konsoli"), ("flaga:--model", "miejsce.json: model"),
-            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam silnik"), ("pole_profilu:sklada", "szablonu"), ("narzedzie:Artifact", "opuszczają serwer"),
+            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam Code CLI"), ("pole_profilu:sklada", "szablonu"), ("narzedzie:Artifact", "opuszczają serwer"),
             ("ustawienie:hooks", "hooki.json: dodatkowe"),
         ):
             with self.subTest(pozycja=identyfikator):
@@ -328,6 +471,22 @@ class TestZmianSilnika(PodstawaSilnika):
         self.assertEqual(nowe["zmienne.json"]["ustaw"]["NODE_TLS_REJECT_UNAUTHORIZED"], "1")
         self.assertEqual(self.odmowa({"pole_profilu:zmienne": {"CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}}).kod, "cel-niedozwolony")
         self.assertEqual(self.odmowa({"pole_profilu:zmienne": {"NODE_TLS_REJECT_UNAUTHORIZED": "0"}}).kod, "cel-niedozwolony")
+
+    def test_zakazany_klucz_bez_wzgledu_na_wielkosc_liter(self) -> None:
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"System": "x"}'}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"sys\\u0074em": "x"}'}).kod, "cel-niedozwolony")
+
+    def test_zbyt_gleboki_json_to_odmowa_a_nie_wyjatek(self) -> None:
+        glebokie = "[" * 100_000
+        self.assertEqual(self.odmowa({"ustawienie:availableModels": glebokie}).kod, "zle-zadanie")
+        zagniezdzone: list[Any] = []
+        for _ in range(cz.MAKS_GLEBOKOSCI_JSON + 1):
+            zagniezdzone = [zagniezdzone]
+        self.assertEqual(self.odmowa({"ustawienie:availableModels": zagniezdzone}).kod, "zle-zadanie")
+        self.zastosuj({"ustawienie:availableModels": [[["claude-opus-5-5"]]]})
+        # Zakazany klucz ukryty w tekście zagnieżdżonym tak głęboko, że nie da się go sprawdzić, jest odrzucany (Code CLI czyta taki tekst bez trudu).
+        ukryty = '{"system": "x", "a": ' + "[" * 9_000 + "]" * 9_000 + "}"
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": ukryty}).kod, "cel-niedozwolony")
 
     def test_narzedzia_jako_lista_wbudowane(self) -> None:
         self.pliki["narzedzia.json"] = {"wbudowane": ["Read"], "mcp": ["mcp__a__b"]}
@@ -384,7 +543,7 @@ class TestZmianSilnika(PodstawaSilnika):
         nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 30000})
         self.assertEqual((nowe, roznice), (self.pliki, []))
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_silnik(self.pliki, {"silnik:zmienna:API_TIMEOUT_MS": 5}, self.s, uklad="dawny")
+            cz.zastosuj_code_cli(self.pliki, {"code-cli:zmienna:API_TIMEOUT_MS": 5}, self.s, uklad="dawny")
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn(ck.POWOD_DAWNEGO_UKLADU, kontekst.exception.komunikat)
 
@@ -392,33 +551,79 @@ class TestZmianSilnika(PodstawaSilnika):
         self.odmowa({"zmienna:DISABLE_TELEMETRY": "1", "zmienna:ANTHROPIC_API_KEY": "sk"})
 
     def test_rozdzielenie_zmian(self) -> None:
-        pola, silnika = cz.rozdziel_zmiany({"model": "x", "silnik:flaga:--verbose": True})
-        self.assertEqual((pola, silnika), ({"model": "x"}, {"silnik:flaga:--verbose": True}))
+        pola, zmiany_code_cli = cz.rozdziel_zmiany({"model": "x", "code-cli:flaga:--verbose": True})
+        self.assertEqual((pola, zmiany_code_cli), ({"model": "x"}, {"code-cli:flaga:--verbose": True}))
 
     def test_start_przechodzi_zmiane(self) -> None:
-        pola = ck.pola_silnika_miejsca(self.s, {"projekt": "wlasciciel", "uklad": "nowy", "pliki": self.pliki})
+        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": "wlasciciel", "uklad": "nowy", "pliki": self.pliki})
         zmiany = {p["pole"]: p["start"] for p in pola if p["start"] is not None and p["edytowalne"]}
         self.assertGreaterEqual(len(zmiany), 5)
-        nowe, _ = cz.zastosuj_silnik(self.pliki, zmiany, self.s)
+        nowe, _ = cz.zastosuj_code_cli(self.pliki, zmiany, self.s)
         self.assertEqual(nowe["narzedzia.json"], {"wbudowane": ["Bash", "Read"]})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
 
 
-@unittest.skipUnless((PRAWDZIWE_REPOZYTORIUM / ck.PLIK_KATALOGU_SILNIKA).is_file(), "brak katalogu silnika na tym serwerze")
+class TestPolUkladowIZrodel(PodstawaCodeCli):
+    def test_pola_ukladow_sa_rozdzielone(self) -> None:
+        nowe, dawne = set(ck.pola_ukladu("nowy")), set(ck.pola_ukladu("dawny"))
+        self.assertIn("limity.tury", nowe)
+        self.assertNotIn("limity.kroki", nowe)
+        self.assertIn("limity.kroki", dawne)
+        self.assertNotIn("limity.tury", dawne)
+        self.assertIn("nazwa", nowe & dawne)
+
+    def test_pole_dawnego_ukladu_jest_odrzucone_w_nowym(self) -> None:
+        katalog = ck.zbuduj(self.u)
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_pola({"nazwa": "x"}, {"limity.kroki": 5}, katalog["pola"], katalog["opcje"]["modele"], "nowy")
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        nowe, _ = cz.zastosuj_pola({"nazwa": "x"}, {"limity.tury": 5}, katalog["pola"], katalog["opcje"]["modele"], "nowy")
+        self.assertEqual(nowe["limity"], {"tury": 5})
+
+    def test_uruchomienie_ma_wartosci_walidatora_skladania(self) -> None:
+        pole = next(p for p in ck.zbuduj(self.u)["pola"] if p["pole"] == "uruchomienie")
+        wartosci = [o["wartosc"] for o in pole["opcje"]]
+        self.assertIn("usluga", wartosci)
+        self.assertNotIn("jednostka", wartosci)
+
+    def test_pozycja_wyliczana_wskazuje_pole_zrodlowe(self) -> None:
+        self.zapisz_katalog([
+            poz("pole_miejsca:limity", "miejsce.json", "limity", "json"),
+            poz("flaga:--max-turns", "miejsce.json", "limity.tury", "liczba", wyliczana=True, **ZABLOKOWANA),
+        ])
+        pola = {o["id"]: o for o in self.code_cli()["pola"]}
+        wyliczana = pola["flaga:--max-turns"]
+        self.assertEqual((wyliczana["zrodlo_id"], wyliczana["zrodlo_nazwa"]), ("pole_miejsca:limity", "limity"))
+        self.assertIn("„limity”", wyliczana["powod"])
+
+    def test_zasady_serwera_maja_te_same_blokady_co_miejsce(self) -> None:
+        self.zapisz_katalog()
+        code_cli = self.code_cli()
+        cz.sprawdz_polityke_serwera({"env": {"DISABLE_TELEMETRY": "1"}, "hooks": {}}, code_cli)
+        for ustawienia in ({"env": {"ANTHROPIC_API_KEY": "x"}}, {"env": {"CLAUDE_CODE_EXTRA_BODY": json.dumps({"system": "x"})}}):
+            with self.subTest(ustawienia=ustawienia), self.assertRaises(BladAkcji) as kontekst:
+                cz.sprawdz_polityke_serwera(ustawienia, code_cli)
+            self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        cz.sprawdz_polityke_serwera({"env": {"ANTHROPIC_API_KEY": "x"}}, code_cli, {"env": {"ANTHROPIC_API_KEY": "x"}})
+        with self.assertRaises(BladAkcji):
+            cz.sprawdz_polityke_serwera({}, None)
+
+
+@unittest.skipUnless(ck.plik_katalogu_code_cli(PRAWDZIWE_REPOZYTORIUM).is_file(), "brak katalogu Code CLI na tym serwerze")
 class TestPrawdziwegoKatalogu(unittest.TestCase):
     def test_wszystkie_pozycje_czytelne_i_kazda_edytowalna_da_sie_usunac(self) -> None:
-        silnik = ck.opis_silnika(PRAWDZIWE_REPOZYTORIUM)
-        self.assertTrue(silnik["dostepny"], silnik["powod"])
-        self.assertEqual(silnik["pominiete"], 0)
-        self.assertGreater(len(silnik["pola"]), 1000)
+        code_cli = ck.opis_code_cli(PRAWDZIWE_REPOZYTORIUM)
+        self.assertTrue(code_cli["dostepny"], code_cli["powod"])
+        self.assertEqual(code_cli["pominiete"], 0)
+        self.assertGreater(len(code_cli["pola"]), 1000)
         pliki = pliki_puste()
-        for opis in silnik["pola"]:
+        for opis in code_cli["pola"]:
             if opis["edytowalne"]:
                 with self.subTest(pozycja=opis["id"]):
-                    self.assertEqual(cz.zastosuj_silnik(pliki, {opis["pole"]: None}, silnik), (pliki, []))
+                    self.assertEqual(cz.zastosuj_code_cli(pliki, {opis["pole"]: None}, code_cli), (pliki, []))
         for projekt in ("wlasciciel", "lynx"):
-            pola = ck.pola_silnika_miejsca(silnik, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
+            pola = ck.pola_code_cli_miejsca(code_cli, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
             for opis in pola:
                 if opis["start"] is not None and opis["edytowalne"]:
                     with self.subTest(projekt=projekt, pozycja=opis["id"]):
-                        cz.zastosuj_silnik(pliki, {opis["pole"]: opis["start"]}, silnik)
+                        cz.zastosuj_code_cli(pliki, {opis["pole"]: opis["start"]}, code_cli)

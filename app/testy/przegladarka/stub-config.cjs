@@ -42,7 +42,7 @@ function odczytConfig(nazwa, p, scenariusz, licznik) {
   }
   if (nazwa === "miejsce") {
     const m = dane.miejsca[p.get("id")];
-    if (m && scenariusz.config_poza_lista) return [200, Object.assign({ ok: true }, m, { pola: Object.assign({}, m.pola, { mcp: (m.pola.mcp || []).concat("stary-mcp") }) })];
+    if (m && scenariusz.config_poza_lista) return [200, Object.assign({ ok: true }, m, { pola: Object.assign({}, m.pola, { narzedzia: (m.pola.narzedzia || []).concat("stare-narzedzie") }) })];
     return m ? [200, Object.assign({ ok: true }, m)] : [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Miejsce " + p.get("id") + " nie istnieje w rejestrze. Odśwież stronę." }];
   }
   if (nazwa === "historia") {
@@ -82,7 +82,7 @@ function wykonanie(cialo, l, scenariusz) {
   const wpis = tokeny.get(cialo.token);
   tokeny.delete(cialo.token);
   l.wykonania.push({ akcja: wpis.akcja, cel: wpis.cel, serwer: wpis.serwer });
-  if (scenariusz.config_wykonaj === "blad") return [409, { ok: false, kod: "blad-wykonania", komunikat: "Konfiguracja nie przeszła próby silnika: model spoza katalogu opcji. Zmiana została cofnięta zatwierdzeniem odwracającym." }];
+  if (scenariusz.config_wykonaj === "blad") return [409, { ok: false, kod: "blad-wykonania", komunikat: "Konfiguracja nie przeszła próby Code CLI: model spoza katalogu opcji. Zmiana została cofnięta zatwierdzeniem odwracającym." }];
   return [200, Object.assign({ ok: true }, dane.wyniki[wpis.akcja])];
 }
 

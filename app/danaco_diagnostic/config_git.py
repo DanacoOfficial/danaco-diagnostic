@@ -36,12 +36,18 @@ WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)
 WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-config)?/([a-z0-9-]+)/(.+)$")
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
-PLIKI_NOWEGO_UKLADU = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
+# Osiem plików miejsca i dziewiąty, opcjonalny `polityka.json` (polityka zarządzana miejsca); brak pliku = pusta zawartość.
+PLIKI_NOWEGO_UKLADU = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
+# Pliki, które panel może USUNĄĆ przy cofnięciu zmiany, która je utworzyła (np. pierwszy zapis `polityka.json`): wszystkie poza `miejsce.json`. Składanie
+# (`wczytaj_nowe` w `danaco-code-cli`) wymaga tylko `miejsce.json`, a brakujący plik czyta jako pusty obiekt, czyli dokładnie stan sprzed utworzenia;
+# bez `miejsce.json` miejsce przestałoby istnieć w nowym układzie. Treść usuwanego pliku zostaje w zatwierdzeniu, które go utworzyło.
+PLIKI_USUWANE_PRZY_COFNIECIU = tuple(n for n in PLIKI_NOWEGO_UKLADU if n != "miejsce.json")
 # Pliki miejsca, które panel zmienia i cofa: wszystko inne w katalogu miejsca (README, dodatkowe pliki) zostaje poza panelem.
 DOZWOLONE_PLIKI_ZMIANY = re.compile(r"^(miejsce\.json|tresc/(?:tozsamosc|instrukcja|zasady|styl|produkt)\.md)$")
 STOPKA_ZMIENIL = "Zmienil"
 STOPKA_ZATWIERDZIL = "Zatwierdzil"
 STOPKA_COFNIETO = "Cofnieto"
+STOPKA_ZAKRES = "Zakres"
 PREFIKS_TEMATU = "Danaco Config: "
 
 
@@ -115,7 +121,7 @@ def katalog_miejsca_wzgledny(projekt: str, miejsce: str, uklad: str = UKLAD_DAWN
 
 
 def plik_dozwolony(uklad: str, sciezka: str) -> bool:
-    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym osiem plików JSON miejsca, w dawnym
+    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym dziewięć plików JSON miejsca, w dawnym
     plik miejsca i sekcje treści."""
     return sciezka in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else bool(DOZWOLONE_PLIKI_ZMIANY.match(sciezka))
 
@@ -129,11 +135,13 @@ def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     return projekt, miejsce, UKLAD_NOWY if nowy else UKLAD_DAWNY, plik
 
 
-def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str) -> None:
-    """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwające scalanie albo przebudowa, zamek indeksu, ręczne zmiany w miejscu."""
+def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list[str] | None = None) -> None:
+    """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwająca operacja albo ręczne zmiany w plikach, które zapis zmienia.
+    W nowym układzie sprawdza tylko dziewięć plików miejsca (README i dodatkowe pliki nie blokują zapisu); `sciezki` zastępuje to listą ścieżek
+    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala (D-48, D-82)."""
     korzen = u.danaco_config.korzen
     if not (korzen / ".git").exists():
-        raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium git.")
+        raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium konfiguracji.")
     galaz = git_lub_blad(u, "symbolic-ref", "--short", "HEAD").strip()
     oczekiwana = u.danaco_config.publikacja.galaz
     if galaz != oczekiwana:
@@ -141,10 +149,14 @@ def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str) -> None:
     git_dir = korzen / ".git"
     for nazwa in ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD", "rebase-merge", "rebase-apply", "index.lock"):
         if (git_dir / nazwa).exists():
-            raise BladAkcji("cel-niedozwolony", f"W repozytorium konfiguracji trwa inna operacja git ({nazwa}). Dokończ ją albo przerwij, zanim zapiszesz zmianę.")
-    zmiany = git_lub_blad(u, "status", "--porcelain", "--", sciezka_miejsca).strip()
-    if zmiany:
-        raise BladAkcji("cel-niedozwolony", "W katalogu tego miejsca są niezatwierdzone zmiany plików (ktoś edytuje je ręcznie). Zatwierdź je albo cofnij, zanim zapiszesz zmianę z panelu.")
+            raise BladAkcji("cel-niedozwolony", "W repozytorium konfiguracji trwa inna operacja (scalanie, przebudowa albo zapis). Poczekaj na jej koniec i spróbuj ponownie.")
+    if sciezki is None:
+        sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if "-config/" in sciezka_miejsca else [sciezka_miejsca]
+    wiersze = [w for w in git_lub_blad(u, "status", "--porcelain", "--", *sciezki).splitlines() if w.strip()]
+    if any(not w.startswith("??") for w in wiersze):
+        raise BladAkcji("cel-niedozwolony", "Pliki tego zakresu zostały zmienione poza panelem i nie są jeszcze zatwierdzone. Odśwież widok, żeby zobaczyć aktualny stan.")
+    if wiersze:
+        raise BladAkcji("cel-niedozwolony", "Konfiguracja tego zakresu nie jest jeszcze zatwierdzona w repozytorium, więc zapis z panelu jest wstrzymany. Zostanie odblokowany po zatwierdzeniu konfiguracji przy wydaniu.")
 
 
 def wersja_sciezki(u: Ustawienia, sciezka: str) -> str | None:

@@ -14,7 +14,7 @@ from typing import Any
 from . import config_kod, config_wersje
 from .config_rejestr import Rejestr, czytaj_json, nieaktualne_zlozenie, stan_automatu, stan_zlozony, wczytaj_rejestr
 from .config_uruchomienia import RejestrUruchomien
-from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ZNACZNIK_USTALA_APLIKACJA, ocen_uruchomienie
+from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ZNACZNIK_USTALA_APLIKACJA, ocen_uruchomienie, pola_oceny
 from .kontekst import Kontekst, iso, unix_z_iso
 from .pliki import zapisz_atomowo
 from .ustawienia import Ustawienia
@@ -121,7 +121,9 @@ def _uruchomienie_do_raportu(u: dict[str, Any], ocena: dict[str, Any]) -> dict[s
 def _wiersz_rejestru(
     u: Ustawienia, miejsce: dict[str, Any], grupa: list[tuple[dict[str, Any], dict[str, Any]]], teraz: float, stan: dict[str, Any] | None, z_git: bool, zywe: set[str],
 ) -> dict[str, Any]:
-    pola = miejsce["pola"] or {}
+    # Pola obu układów w jednej postaci (nowy układ: rodzaj z `uruchomienie`, konta z `konta_modelu`, polityka z izolacji i `polityka.json`).
+    pola = pola_oceny(miejsce)
+    izolacja = (miejsce["pola"] or {}).get("izolacja") or {}
     projekt, nazwa = miejsce["projekt"], miejsce["miejsce"]
     zlozone = stan_zlozony(u, projekt, nazwa)
     wyjatek = pola.get("wyjatek") if isinstance(pola.get("wyjatek"), dict) else None
@@ -133,6 +135,7 @@ def _wiersz_rejestru(
             "program": ((zlozone or {}).get("polecenie") or {}).get("program"),
         },
         "model": pola.get("model"), "wysilek": pola.get("wysilek"), "konta_claude": pola.get("konta") or [], "serwery": pola.get("serwery") or [],
+        "uklad": miejsce.get("uklad"), "polityka": pola.get("polityka"), "ukryj_polityke_anthropic": bool(izolacja.get("ukryj_polityke_anthropic")),
         "tresc_zrodlo": (pola.get("tresc") or {}).get("zrodlo", "repozytorium"), "wyjatek": wyjatek, "blad_pliku": miejsce.get("blad"),
         "sekcje": {s: {"wypelniona": v["wypelniona"], "znaki": v["znaki"]} for s, v in miejsce.get("sekcje", {}).items()},
         "zlozone": None if zlozone is None else {

@@ -194,15 +194,15 @@ function blokPodgladu(podglad, serwerZapisu) {
     tabelaZmianPol(podglad),
     tablica(podglad.roznice_tresci).length ? h("ul", { klasa: "config-edycja-odczyt", klucz: "edycja|zmiany-tresci" }, podglad.roznice_tresci.map((r) => h("li", { klucz: "edycja|zt|" + r.sekcja }, h("strong", null, "Treść: " + r.etykieta), ": " + r.znaki_bylo + " → " + r.znaki_jest + " znaków"))) : null,
     doUzupelnienia.length ? komunikat("uwaga", "Do uzupełnienia przed uruchomieniem miejsca: " + doUzupelnienia.join(", ") + ".", null) : null,
-    h("h3", { klasa: "k-etykieta" }, "Jak zmieni się złożona konfiguracja"),
+    h("h3", { klasa: "k-etykieta" }, "Jak zmieni się konfiguracja, którą uruchomi Code CLI"),
     pliki.length ? pliki.map((p, i) => rozwijanyBlok("config-edycja-roznica|" + p.plik, [p.plik, plakietka(p.rodzaj === "zmieniony" ? "info" : "neutralna", p.rodzaj, null)],
       widokRoznic({ klucz: "podglad-" + p.plik, etykieta: "Różnice w pliku " + p.plik, wiersze: p.wiersze }), i === 0)) : h("p", { klasa: "przyciszone" }, "Złożone pliki nie różnią się od obecnych."),
-    elementy.length ? rozwijanyBlok("config-edycja-elementy", "Elementy profilu po złożeniu (" + elementy.length + ")", h("ul", { klasa: "config-edycja-odczyt" }, elementy.map(([nazwa, opis]) => h("li", { klucz: "edycja|el|" + nazwa }, h("strong", null, nazwa), ": " + opis))), false) : null,
-    zlozone.length ? rozwijanyBlok("config-edycja-zlozone", "Złożone pliki w całości (" + zlozone.length + ")", zlozone.map(([plik, tresc]) => rozwijanyBlok("config-edycja-plik|" + plik, plik, h("pre", { klasa: "config-edycja-plik", tabindex: "0", "aria-label": "Plik " + plik }, tresc), false)), false) : null,
+    elementy.length ? rozwijanyBlok("config-edycja-elementy", "Elementy konfiguracji po zapisie (" + elementy.length + ")", h("ul", { klasa: "config-edycja-odczyt" }, elementy.map(([nazwa, opis]) => h("li", { klucz: "edycja|el|" + nazwa }, h("strong", null, nazwa), ": " + opis))), false) : null,
+    zlozone.length ? rozwijanyBlok("config-edycja-zlozone", "Pliki konfiguracji w całości (" + zlozone.length + ")", zlozone.map(([plik, tresc]) => rozwijanyBlok("config-edycja-plik|" + plik, plik, h("pre", { klasa: "config-edycja-plik", tabindex: "0", "aria-label": "Plik " + plik }, tresc), false)), false) : null,
     wygaslo ? komunikat("uwaga", "Podgląd wygasł po 30 minutach. Przygotuj go jeszcze raz.", null) : h("p", { klasa: "k-maly" }, "Podgląd jest ważny 30 minut. Zapis wymaga potwierdzenia w oknie."),
     h("div", { klasa: "config-edycja-przyciski", klucz: "edycja|zapisz" },
       h("button", {
-        type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz|przycisk", opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą silnika.",
+        type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz|przycisk", opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą Code CLI.",
         onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
       }, "Zapisz zmianę…")));
 }
@@ -254,16 +254,25 @@ function blokDzialan(dane, katalog, zmiany, bledy, serwerZapisu) {
     stan.podglad ? blokPodgladu(stan.podglad, serwerZapisu) : null);
 }
 
+/* Opis pól tylko dla układu miejsca: pole bez oznaczenia `uklady` dotyczy obu układów, inne tylko wymienionych (miejsce w nowym układzie nie ma np. trybu
+   uprawnień ani listy narzędzi w pliku miejsca — ustawia się je w sekcji Code CLI). */
+function katalogDlaUkladu(dane, uklad) {
+  const wybrany = uklad === "dawny" ? "dawny" : "nowy";
+  return Object.assign({}, dane, { pola: tablica(dane.pola).filter((p) => !p.uklady || p.uklady.includes(wybrany)) });
+}
+
 export function widokEdycjiConfig(t) {
   const baza = naglowekConfig("Zmiana konfiguracji", null, [{ tekst: "Konfiguracja", adres: adresDanacoConfig("konfiguracja") }, { tekst: t.id }]);
   baza.kicker = "Miejsce Code CLI";
   if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const m = miejsceConfig(t.id);
-  const katalog = katalogConfig();
-  if (!m.dane || !katalog.dane) {
-    const blad = m.blad || katalog.blad;
-    return Object.assign(baza, { tresc: [blad ? bladPobierania(blad, () => { if (m.blad) pobierzMiejsce(t.id, true); if (katalog.blad) pobierzKatalog(true); }, "config-edycja|blad") : ladowanie("Wczytuję miejsce i katalog opcji…", "config-edycja|ladowanie")] });
+  const katalogCalosci = katalogConfig();
+  if (!m.dane || !katalogCalosci.dane) {
+    const blad = m.blad || katalogCalosci.blad;
+    return Object.assign(baza, { tresc: [blad ? bladPobierania(blad, () => { if (m.blad) pobierzMiejsce(t.id, true); if (katalogCalosci.blad) pobierzKatalog(true); }, "config-edycja|blad") : ladowanie("Wczytuję miejsce i katalog opcji…", "config-edycja|ladowanie")] });
   }
+  const katalog = Object.assign({}, katalogCalosci, { dane: katalogDlaUkladu(katalogCalosci.dane, m.dane.uklad) });
+  const nowyUklad = m.dane.uklad !== "dawny";
   przygotujStan(t.id, m.dane, katalog.dane);
   const serwerZapisu = (raportConfig().dane || {}).serwer_zapisu;
   const nazwa = (m.dane.pola || {}).nazwa || t.id;
@@ -277,7 +286,8 @@ export function widokEdycjiConfig(t) {
     tresc: [
       m.dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona tego miejsca jest nieaktualna: " + m.dane.nieaktualne, null) : null,
       !serwerZapisu ? komunikat("uwaga", "Raport nie wskazał serwera zapisu konfiguracji, więc zapis jest wyłączony.", null) : null,
-      ...blokiPol(katalog, bledy), blokTresciSekcji(katalog, m.dane), blokDzialan(m.dane, katalog, zmiany, bledy, serwerZapisu),
+      nowyUklad ? komunikat("info", "Tu zmieniasz podstawowe pola miejsca. Resztę (uprawnienia, narzędzia, hooki, zmienne, instrukcję) ustawisz w sekcji Code CLI na stronie miejsca.", null) : null,
+      ...blokiPol(katalog, bledy), nowyUklad ? null : blokTresciSekcji(katalog, m.dane), blokDzialan(m.dane, katalog, zmiany, bledy, serwerZapisu),
     ],
   });
 }
@@ -285,7 +295,7 @@ export function widokEdycjiConfig(t) {
 export function trescKonfiguracji(raport) {
   const miejsca = miejscaRejestru(raport.miejsca);
   return [
-    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą silnika; drugi serwer dostaje ją osobnym krokiem „Wdróż”." },
+    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą Code CLI; drugi serwer dostaje ją osobnym krokiem „Wdróż”." },
       komunikat("info", "Zapis konfiguracji działa na serwerze " + (raport.serwer_zapisu || "zapisu") + ", który prowadzi jej historię.", null),
       tabela({
         id: "tabela-config-konfiguracja", rejestr: "configKonfiguracja", etykieta: "Miejsca do zmiany konfiguracji",

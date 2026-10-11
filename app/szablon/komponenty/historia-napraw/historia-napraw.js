@@ -78,6 +78,7 @@ const NAZWY_AKCJI = {
   "usun-konto": "Usunięcie konta", "ustaw-haslo-konta": "Ustawienie hasła konta",
   "config-podglad": "Podgląd konfiguracji miejsca", "zapisz-konfiguracje-miejsca": "Zapis konfiguracji miejsca", "cofnij-zmiane-konfiguracji": "Cofnięcie zmiany konfiguracji",
   "opublikuj-konfiguracje": "Publikacja konfiguracji", "wdroz-konfiguracje-miejsca": "Wdrożenie konfiguracji miejsca",
+  "config-podglad-zasobu": "Podgląd zmiany instrukcji, narzędzi albo polityki", "zapisz-zasob-konfiguracji": "Zapis zmiany instrukcji, narzędzi, polityki albo nowego miejsca", "wdroz-polityke-serwera": "Wdrożenie polityki serwera",
   "wroc-wersje-code-cli": "Powrót do poprzedniej wersji Code CLI", "przypnij-wersje-code-cli": "Przypięcie wersji Code CLI",
 };
 

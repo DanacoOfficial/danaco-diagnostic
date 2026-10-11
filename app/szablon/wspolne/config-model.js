@@ -5,6 +5,7 @@ export const KARTY_CONFIG = [
   { id: "raport", tekst: "Raport", opis: "Wszystkie miejsca z binarką, modelem, kontami i zgodnością z konfiguracją." },
   { id: "wersje", tekst: "Wersje Code CLI", opis: "Wersje na serwerach, wynik testu przedsionka i powrót do poprzedniej." },
   { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana ustawień i treści miejsca z zatwierdzeniem w historii." },
+  { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia MCP, polityka serwera, nowe miejsce i wysyłanie zmian na drugi serwer." },
   { id: "historia", tekst: "Historia zmian", opis: "Kto i kiedy zmienił konfigurację miejsc oraz cofnięcie zmiany." },
 ];
 
@@ -278,12 +279,12 @@ export function bledyFormularza(biezace, katalog) {
 }
 
 const GRUPY_POL = [
-  { id: "podstawowe", tytul: "Podstawowe", pola: ["nazwa", "rodzaj", "serwery", "konto", "uruchomienie", "wersja"] },
-  { id: "model", tytul: "Model i limity", pola: ["model", "wysilek", "limity.czas_s", "limity.kroki"] },
+  { id: "podstawowe", tytul: "Podstawowe", pola: ["nazwa", "opis", "rodzaj", "serwery", "konto", "uruchomienie", "wersja"] },
+  { id: "model", tytul: "Model i limity", pola: ["model", "wysilek", "limity.czas_s", "limity.tury", "limity.podagenci_rownolegle"] },
   { id: "uprawnienia", tytul: "Uprawnienia i narzędzia", pola: ["uprawnienia.tryb", "narzedzia", "narzedzia_mcp", "agenci.wbudowani", "agenci.rownolegle"] },
   { id: "terytorium", tytul: "Terytorium i piaskownica", pola: ["terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec"] },
   { id: "programy", tytul: "Programy Danaco", pola: ["programy.wszystkie", "programy.dziedziny"] },
-  { id: "konta", tytul: "Konta, pamięć i polityka", pola: ["konta", "pamiec.dni", "pamiec.automatyczna", "polityka", "tresc.zrodlo", "tresc.dynamiczne"] },
+  { id: "konta", tytul: "Konta, pamięć i polityka", pola: ["konta", "konta_modelu", "pamiec.dni", "pamiec.automatyczna", "polityka", "tresc.zrodlo", "tresc.dynamiczne"] },
 ];
 
 /* Pola edytowalne w grupach tematycznych, a pola spoza znanych grup (np. dodane przez nowy katalog opcji) w grupie „Pozostałe”; nieedytowalne osobno. */

@@ -140,7 +140,7 @@ class TestPodgladu(PodstawaZapisu):
     def test_kontrola_skladania_odrzuca_konfiguracje_bez_instrukcji(self) -> None:
         blad = self.odmowa(self.podglad, None, {"instrukcja": "", "zasady": ""})
         self.assertEqual(blad.kod, "cel-niedozwolony")
-        self.assertIn("kontroli składania", blad.komunikat)
+        self.assertIn("nie przeszła kontroli", blad.komunikat)
         self.assertIn("instrukcja pusta", blad.komunikat)
         self.assertEqual(self.stan_git(), "")
 
@@ -191,7 +191,7 @@ class TestZapisu(PodstawaZapisu):
         wynik = self.zapisz(propozycja)
         self.assertFalse(wynik["szczegoly"]["opublikowano"])
         self.assertTrue(wynik["szczegoly"]["zlozono"])
-        self.assertIn("Nie wypchnięto", wynik["komunikat"])
+        self.assertIn("Nie wysłano", wynik["komunikat"])
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-sonnet-5-5")
 
     def test_haki_monitor_i_programy_roznic_z_repozytorium_nie_sa_uruchamiane(self) -> None:
@@ -264,7 +264,7 @@ class TestZapisu(PodstawaZapisu):
         plik = self.s.korzen / SCIEZKA_MIEJSCA / "tresc" / "styl.md"
         plik.write_text("Niezatwierdzone.\n", encoding="utf-8")
         blad = self.odmowa(self.zapisz, propozycja)
-        self.assertIn("niezatwierdzone zmiany", blad.komunikat)
+        self.assertIn("zmienione poza panelem", blad.komunikat)
         self.assertEqual(plik.read_text(encoding="utf-8"), "Niezatwierdzone.\n")
 
     def test_zmiany_poza_katalogiem_miejsca_nie_blokuja_i_nie_trafiaja_do_zatwierdzenia(self) -> None:
@@ -292,15 +292,15 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("Inny zapis konfiguracji", blad.komunikat)
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
 
-    def test_nieudana_proba_silnika_cofa_zmiane_i_zostawia_poprzednia_konfiguracje(self) -> None:
+    def test_nieudana_proba_code_cli_cofa_zmiane_i_zostawia_poprzednia_konfiguracje(self) -> None:
         propozycja = self.podglad({"model": "claude-sonnet-5-5"})
         przed_zlozone = self.s.zloz_zlozone("ustawienia.json")
         liczba_przed = int(git(self.s.korzen, "rev-list", "--count", "HEAD").strip())
         self.s.sterowanie("proba-niezgodna")
         blad = self.odmowa(self.zapisz, propozycja)
         self.assertEqual(blad.kod, "blad-wykonania")
-        self.assertIn("nie przeszła próby silnika", blad.komunikat)
-        self.assertIn("cofnięta zatwierdzeniem odwracającym", blad.komunikat)
+        self.assertIn("nie przeszła próby uruchomienia Code CLI", blad.komunikat)
+        self.assertIn("została cofnięta", blad.komunikat)
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
         self.assertEqual(self.s.zloz_zlozone("ustawienia.json"), przed_zlozone)
         self.assertEqual(int(git(self.s.korzen, "rev-list", "--count", "HEAD").strip()), liczba_przed + 2)
@@ -320,8 +320,8 @@ class TestZapisu(PodstawaZapisu):
         with mock.patch.object(zapis, "git", git_bez_odpowiedzi):
             blad = self.odmowa(self.zapisz, propozycja)
         self.assertEqual(blad.kod, "blad-wykonania")
-        self.assertIn("nie przeszła próby silnika", blad.komunikat)
-        self.assertIn("nie udało się cofnąć zatwierdzenia automatycznie", blad.komunikat)
+        self.assertIn("nie przeszła próby uruchomienia Code CLI", blad.komunikat)
+        self.assertIn("Nie udało się automatycznie cofnąć zmiany", blad.komunikat)
 
     def test_cofniecie_po_nieudanej_probie_dotyczy_wlasnego_zatwierdzenia(self) -> None:
         propozycja = self.podglad({"model": "claude-sonnet-5-5"})
@@ -333,7 +333,7 @@ class TestZapisu(PodstawaZapisu):
 
         with mock.patch.object(zapis, "uruchom_poza_piaskownica", proba_z_cudzym_zatwierdzeniem):
             blad = self.odmowa(self.zapisz, propozycja)
-        self.assertIn("cofnięta zatwierdzeniem odwracającym", blad.komunikat)
+        self.assertIn("została cofnięta", blad.komunikat)
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
         self.assertEqual((self.s.korzen / "danaco-code-cli-config" / "README.md").read_text(encoding="utf-8"), "# cudza zmiana w trakcie próby\n")
 
@@ -539,7 +539,7 @@ class TestWdrozeniaNaDrugimSerwerze(PodstawaZapisu):
         git(drugi.korzen, "commit", "--quiet", "-am", "Lokalna zmiana drugiego serwera")
         self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))
         blad = self.odmowa(zapis.wdroz, drugi.k, drugi.u, {"miejsce": ID})
-        self.assertIn("git pull --ff-only", blad.komunikat)
+        self.assertIn("własne zatwierdzenia konfiguracji", blad.komunikat)
 
     def test_opublikowanie_zalegajacych_zatwierdzen(self) -> None:
         git(self.s.korzen, "remote", "set-url", "origin", str(self.katalog / "nie-ma.git"))

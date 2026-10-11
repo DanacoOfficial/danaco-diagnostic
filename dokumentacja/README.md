@@ -12,7 +12,7 @@ Właściciel i kolejni agenci pracujący nad danaco-diagnostic.
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `rozbudowa.md` | plan i stan rozbudowy, dziennik zmian, punkt wznowienia przerwanej sesji | agent sesji | tak |
-| `silnik-panel-kontrakt.md` | kontrakt gałęzi `funkcja-silnik-panel`: pozycje silnika Code CLI w zakładce Danaco Config (katalog `opcje/silnik.json`, 8 plików miejsca, podział pracy agentów) | admin (sesja e12d41a6) | tak |
+| `code-cli-panel-kontrakt.md` | kontrakt gałęzi `funkcja-silnik-panel`: pozycje Code CLI w zakładce Danaco Config (katalog `opcje/code-cli.json`, 8 plików miejsca, podział pracy agentów) | admin (sesja e12d41a6) | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Dawne raporty budowy, weryfikacji i zrzuty ekranu usunięto 07.10.2026

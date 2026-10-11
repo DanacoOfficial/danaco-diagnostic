@@ -147,7 +147,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             raise BladAkcji("cel-niedozwolony", zasada["powod"])
         return OpisAkcji(
             f"Wrócić na serwerze {serwer} do poprzedniej wersji Code CLI {zasada['wersja']}?",
-            [f"Produkcja przejdzie z wersji {produkcja} na {zasada['wersja']}: nowe uruchomienia miejsc użyją starszej wersji silnika, działające sesje zostają na swojej.",
+            [f"Produkcja przejdzie z wersji {produkcja} na {zasada['wersja']}: nowe uruchomienia miejsc użyją starszej wersji Code CLI, działające sesje zostają na swojej.",
              f"Wersja {produkcja} zostanie oznaczona jako wycofana i wróci na produkcję dopiero po nowym, zaliczonym teście przedsionka.",
              "Po cofnięciu program uruchomi obowiązkową kontrolę produkcji."],
             "srednie", "cofnięcie pomija wymóg testu przedsionka, a wycofana wersja nie wróci sama przy najbliższym przebiegu automatu.", "tak",
@@ -159,7 +159,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         raise BladAkcji("cel-zmienil-sie", f"Wersja {cel['wersja']} nie jest teraz przetestowana i gotowa do przypięcia. " + (zasada["powod"] or "Odśwież stronę."))
     return OpisAkcji(
         f"Przypiąć wersję Code CLI {cel['wersja']} do produkcji na serwerze {serwer}?",
-        [f"Produkcja przejdzie z wersji {produkcja} na {cel['wersja']}: nowe uruchomienia miejsc użyją nowej wersji silnika.",
+        [f"Produkcja przejdzie z wersji {produkcja} na {cel['wersja']}: nowe uruchomienia miejsc użyją nowej wersji Code CLI.",
          "Wersja przeszła test przedsionka; skrypt po przypięciu sprawdza produkcję i odmówi, jeśli kontrola przedsionka nie jest aktualna."],
         "niskie", "wersja jest przetestowana na przedsionku, a poprzednia zostaje do cofnięcia.", "tak",
         "Przycisk „Wróć do poprzedniej” przywraca poprzednią wersję produkcji.",

@@ -1,0 +1,65 @@
+import { uniewaznijZasoby } from "./config-zasoby-dane.js";
+import { uniewaznijDaneConfig } from "./config-dane.js";
+import { kontekstWdrozenia } from "./config-akcje.js";
+import { otworzOknoAkcji } from "../komponenty/okno-naprawy/okno-naprawy.js";
+
+/* ---------- Danaco Config: konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca ---------- */
+const KICKER_ZASOBOW = "Danaco Config";
+const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca" };
+
+function poZmianie() {
+  uniewaznijZasoby();
+  uniewaznijDaneConfig();
+}
+
+export function kontekstWdrozeniaPolityki(serwer) {
+  return {
+    serwer, akcja: "wdroz-polityke-serwera", tytulSukcesu: "Polityka wdrożona", tytulBledu: "Nie wykonano zmiany", cel: { serwer }, kicker: KICKER_ZASOBOW, tytul: "Wdrożyć politykę serwera?", przycisk: "Wdróż politykę",
+    fakty: [["Serwer", serwer]],
+    coSieStanie: ["Zatwierdzona polityka trafi do /etc/claude-code po sprawdzeniu przez skrypt wdrożenia i zostanie porównana z repozytorium."],
+    ryzyko: { poziom: "wysokie", powod: "Polityka dotyczy wszystkich sesji na serwerze." }, cofniecie: "Cofnięcie zmiany w historii i ponowne wdrożenie.", ostrzezenia: [], poSukcesie: poZmianie,
+  };
+}
+
+/* Kroki wskazane przez usługę po udanym zapisie: wdrożenie miejsca na drugim serwerze albo wdrożenie polityki; każdy przechodzi okno potwierdzenia. */
+export function nastepneZasobu(dane) {
+  const lista = dane && dane.szczegoly && Array.isArray(dane.szczegoly.nastepne) ? dane.szczegoly.nastepne : [];
+  return lista.filter((n) => n && typeof n.serwer === "string" && n.cel).map((n) => {
+    if (n.akcja === "wdroz-polityke-serwera") {
+      return { tekst: "Wdróż politykę na " + n.serwer, opis: "Pokazuje okno potwierdzenia wdrożenia polityki do /etc/claude-code.", dziala: () => otworzOknoAkcji(kontekstWdrozeniaPolityki(n.serwer)) };
+    }
+    if (n.akcja === "wdroz-konfiguracje-miejsca" && typeof n.cel.miejsce === "string") {
+      return { tekst: "Wdróż " + n.cel.miejsce + " na " + n.serwer, opis: "Przygotowuje pobranie zmiany na drugim serwerze i pokazuje okno potwierdzenia.", dziala: () => otworzOknoAkcji(kontekstWdrozenia(n.serwer, n.cel.miejsce)) };
+    }
+    return null;
+  }).filter(Boolean);
+}
+
+export function kontekstZapisuZasobu(serwer, podglad, poSukcesie) {
+  const fakty = [["Zakres", podglad.rodzaj + ": " + podglad.zakres], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "właściciel"]]
+    .concat((podglad.roznice || []).slice(0, 12).map((r) => [r.etykieta, pokaz(r.bylo) + " → " + pokaz(r.jest)]));
+  return {
+    serwer, akcja: "zapisz-zasob-konfiguracji", tytulSukcesu: "Zmiana zapisana", tytulBledu: "Nie wykonano zmiany", cel: { zakres: podglad.rodzaj + "/" + podglad.zakres, propozycja: podglad.propozycja },
+    kicker: KICKER_ZASOBOW, tytul: "Zapisać zmianę " + (ETYKIETY_RODZAJOW[podglad.rodzaj] || "konfiguracji") + "?", przycisk: "Zapisz zmianę", fakty,
+    coSieStanie: ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji i od razu sprawdzona złożeniem dotkniętych miejsc z próbą Code CLI."],
+    ryzyko: podglad.ryzyko, cofniecie: podglad.rodzaj === "nowe-miejsce" ? "Założenia miejsca panel nie cofa." : "Tak: w zakładce Historia zmian przycisk „Cofnij” przy tej zmianie.", ostrzezenia: [],
+    poSukcesie: () => { poZmianie(); if (poSukcesie) poSukcesie(); }, nastepne: nastepneZasobu,
+  };
+}
+
+export function kontekstCofnieciaZasobu(serwer, zmiana) {
+  return {
+    serwer, akcja: "cofnij-zmiane-konfiguracji", tytulSukcesu: "Zmiana cofnięta", tytulBledu: "Nie wykonano zmiany", cel: { commit: zmiana.pelny }, kicker: KICKER_ZASOBOW, tytul: "Cofnąć zmianę?", przycisk: "Cofnij zmianę",
+    fakty: [["Zakres", zmiana.zakres || ""], ["Cofana zmiana", zmiana.commit + ": " + zmiana.temat]],
+    coSieStanie: ["Pliki wrócą do stanu sprzed tej zmiany, a dotknięte miejsca zostaną złożone z próbą Code CLI. Cofnięcie jest nowym zatwierdzeniem w historii."],
+    ryzyko: { poziom: "srednie", powod: "Cofnięcie zmienia działanie dotkniętych miejsc od następnego uruchomienia." }, cofniecie: "Tak: zapisz zmianę ponownie.", ostrzezenia: [],
+    poSukcesie: poZmianie, nastepne: nastepneZasobu,
+  };
+}
+
+function pokaz(w) {
+  if (w === null || w === undefined || w === "") return "(brak)";
+  if (typeof w === "boolean") return w ? "tak" : "nie";
+  const t = Array.isArray(w) ? w.join(", ") : String(w);
+  return t.length > 80 ? t.slice(0, 79) + "…" : t;
+}

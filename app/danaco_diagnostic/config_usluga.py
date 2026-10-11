@@ -5,17 +5,18 @@ co inne odczyty zarządzania (SSH, polecenie `zarzadzanie-odczyt`). Odczyty konf
 dotyczą repozytorium `danaco-config` tego serwera, czyli serwera naprawczego, na którym zmiany się zapisuje.
 """
 
+import contextlib
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_historia, config_katalog, config_raport, config_zapis
+from . import config_historia, config_instrukcje, config_katalog, config_mcp, config_nowe_miejsce, config_polityka, config_raport, config_zapis, config_zasoby
 from .config_kod import SkanerKodu
 from .config_przechwytywanie import Przechwytywanie
 from .config_rejestr import wczytaj_wyjatki
 from .config_uruchomienia import RejestrUruchomien
-from .kontekst import Kontekst, iso
+from .kontekst import BladZrodla, Kontekst, iso
 from .odczyty_zarzadzania import OdczytySerwerow
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -82,6 +83,65 @@ class DanacoConfigUslugi:
         if not u.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", f"Konfigurację zmienia się przez serwer {u.serwer_akcji}.")
         return config_zapis.przygotuj_propozycje(self._kontekst(), u, zadanie)
+
+    # --- edytory spoza katalogu miejsca: instrukcje i bloki, narzędzia MCP, polityka serwera, nowe miejsce, historia i publikacja ---
+
+    def instrukcja(self, identyfikator: Any) -> dict[str, Any]:
+        return config_instrukcje.odczytaj_instrukcje(self._ustawienia(), identyfikator)
+
+    def bloki(self) -> dict[str, Any]:
+        return config_instrukcje.lista_blokow(self._ustawienia())
+
+    def blok(self, nazwa: Any) -> dict[str, Any]:
+        return config_instrukcje.odczytaj_blok(self._ustawienia(), nazwa)
+
+    def mcp(self, identyfikator: Any) -> dict[str, Any]:
+        return config_mcp.odczytaj_mcp(self._kontekst(), self._ustawienia(), identyfikator)
+
+    def programy(self) -> dict[str, Any]:
+        """Dziedziny i programy katalogu programów: lokalnie tam, gdzie leży katalog (danaco-nexus), inaczej przez odczyt zarządzania z tego serwera."""
+        u = self._ustawienia()
+        try:
+            return config_mcp.odczytaj_programy(self._kontekst())
+        except BladZrodla as blad:
+            sasiad = next((s for s in u.sasiedzi if s.ssh and not s.wylaczony and s.serwer == "danaco-nexus"), None)
+            if sasiad is None:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+            return self._odczyty.odczytaj(sasiad.serwer, "config-programy", None)
+
+    def polityka(self, serwer: Any) -> dict[str, Any]:
+        return config_polityka.odczytaj_polityke(self._ustawienia(), serwer)
+
+    def szablony(self) -> dict[str, Any]:
+        return config_nowe_miejsce.lista_szablonow(self._ustawienia())
+
+    def historia_zasobow(self, parametry: dict[str, Any]) -> dict[str, Any]:
+        return config_zasoby.historia(self._ustawienia(), parametry)
+
+    def zmiana_zasobu(self, commit: Any) -> dict[str, Any]:
+        return config_zasoby.zmiana(self._ustawienia(), commit)
+
+    def publikacja(self) -> dict[str, Any]:
+        """Stan publikacji zmian na obu serwerach; serwer, który nie odpowiedział, jest w polu `niedostepne` z powodem."""
+        wynik: dict[str, Any] = {}
+        niedostepne: dict[str, str] = {}
+        for serwer in self._serwery():
+            try:
+                wynik[serwer] = (config_zasoby.stan_publikacji(self._ustawienia()) if serwer == self._ustawienia().serwer
+                                 else self._odczyty.odczytaj(serwer, "config-publikacja", None))
+            except BladAkcji as blad:
+                niedostepne[serwer] = blad.komunikat
+        return {"serwery": wynik, "niedostepne": niedostepne}
+
+    def podglad_zasobu(self, zadanie: dict[str, Any]) -> dict[str, Any]:
+        u = self._ustawienia()
+        if not u.serwer_wydaje_polecenia:
+            raise BladAkcji("zrodlo-niedozwolone", f"Konfigurację zmienia się przez serwer {u.serwer_akcji}.")
+        programy = None
+        if zadanie.get("rodzaj") == "mcp" and isinstance(zadanie.get("programy"), dict):
+            with contextlib.suppress(BladAkcji):
+                programy = self.programy()
+        return config_zasoby.przygotuj_propozycje(self._kontekst(), u, zadanie, programy)
 
     def wersje(self) -> dict[str, Any]:
         """Dane aktualizacji Code CLI wszystkich serwerów (z raportów serwerów)."""

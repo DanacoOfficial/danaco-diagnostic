@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import aktualizacje, config_raport, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, sesje_claude, strony_na_zadanie, witryny_caddy, zapora
+from . import aktualizacje, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, sesje_claude, strony_na_zadanie, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -40,6 +40,8 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "kontenery-montowania": kontenery_akcje.odczytaj_montowania,
     "alarmy-historia": historia_alarmow.odczytaj,
     "config-raport": config_raport.odczytaj,
+    "config-programy": config_mcp.odczytaj_programy,
+    "config-publikacja": lambda k, _parametry: config_zasoby.stan_publikacji(k.ustawienia),
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

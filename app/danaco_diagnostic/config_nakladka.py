@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from .config_git import uruchom_polaczone
+from .config_git import UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
 from .config_rejestr import katalog_miejsca, katalog_zlozony
 from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
@@ -32,18 +32,35 @@ MAKS_LINII_ROZNIC = 400
 
 
 @contextlib.contextmanager
-def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> Iterator[tuple[Path, Path]]:
+def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | None], zewnetrzne: dict[str, str | None] | None = None,
+             uklad: str | None = None) -> Iterator[tuple[Path, Path]]:
     """Nakładka z podmienionymi plikami miejsca (ścieżki względem katalogu miejsca) i pusty magazyn próbny z przypięciami serwera.
-    Kopiowany jest katalog miejsca w układzie, w którym miejsce obowiązuje (`danaco-<projekt>-config/` w nowym, `danaco-<projekt>/` w dawnym)."""
+    Wartość `None` oznacza plik usunięty w kandydacie (cofnięcie zmiany, która go utworzyła): w kopii miejsca pliku nie ma, więc składanie widzi go jak
+    brakujący. Kopiowany jest katalog miejsca w układzie, w którym miejsce obowiązuje (`danaco-<projekt>-config/` w nowym, `danaco-<projekt>/` w dawnym);
+    `uklad` wskazuje układ wprost (miejsce zakładane od zera nie ma jeszcze katalogu, a projekt może go nie mieć).
+
+    Składanie czyta też sąsiednie repozytoria katalogu `danaco-config` (instrukcje z `danaco-system-prompt-config`, serwery MCP, zasady serwera), więc
+    obok kopii `danaco-code-cli-config` są dowiązania do wszystkich pozostałych wpisów katalogu nadrzędnego repozytorium. `zewnetrzne` to pliki kandydata
+    w tych repozytoriach (ścieżki względem katalogu `danaco-config`, np. `danaco-system-prompt-config/wlasciciel/admin-aplikacja/instrukcja.md`);
+    `None` usuwa plik z kopii."""
     repozytorium = u.danaco_config.repozytorium
     tymczasowy = u.katalog_danych_config / "tmp"
     tymczasowy.mkdir(parents=True, exist_ok=True, mode=0o700)
     with tempfile.TemporaryDirectory(prefix="nakladka.", dir=tymczasowy) as katalog:
         korzen = Path(katalog)
         os.chmod(korzen, 0o700)
-        kopia = korzen / "konfiguracja" / "danaco-code-cli-config"
+        korzen_kopii = korzen / "konfiguracja"
+        kopia = korzen_kopii / "danaco-code-cli-config"
         kopia.mkdir(parents=True)
-        projekt_dir = katalog_miejsca(u, projekt, miejsce).parent.name
+        for sasiad in repozytorium.parent.iterdir():
+            if sasiad.name != repozytorium.name and not sasiad.name.startswith("."):
+                (korzen_kopii / sasiad.name).symlink_to(sasiad)
+        if uklad == UKLAD_NOWY:
+            projekt_dir = f"danaco-{projekt}-config"
+        elif uklad == UKLAD_DAWNY:
+            projekt_dir = f"danaco-{projekt}"
+        else:
+            projekt_dir = katalog_miejsca(u, projekt, miejsce).parent.name
         for wpis in repozytorium.iterdir():
             if wpis.name != projekt_dir:
                 (kopia / wpis.name).symlink_to(wpis)
@@ -58,6 +75,8 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         cel.mkdir(parents=True, exist_ok=True)
         for sciezka, tresc in pliki.items():
             _zapisz_plik_kandydata(cel, repozytorium / projekt_dir / miejsce, sciezka, tresc)
+        for sciezka, tresc in (zewnetrzne or {}).items():
+            _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
         magazyn = korzen / "magazyn"
         (magazyn / "bin").mkdir(parents=True)
         for etap in ("przedsionek", "produkcja"):
@@ -67,10 +86,10 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         yield kopia, magazyn
 
 
-def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str) -> None:
-    """Zapis pliku kandydata w kopii miejsca. Dowiązania z repozytorium zostają w kopii dowiązaniami, więc zapis przez nie trafiłby do
-    pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości (cel liczony na `oryginal`, bo dowiązanie względne w kopii
-    wskazywałoby inne miejsce), a dowiązany plik — nowy zwykły plik."""
+def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str | None) -> None:
+    """Zapis pliku kandydata w kopii miejsca (`tresc` równe `None` usuwa plik z kopii). Dowiązania z repozytorium zostają w kopii dowiązaniami, więc zapis
+    przez nie trafiłby do pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości (cel liczony na `oryginal`, bo dowiązanie względne w kopii
+    wskazywałoby inne miejsce), a dowiązany plik — nowy zwykły plik albo, przy usunięciu, samo dowiązanie w kopii znika."""
     czesci = Path(sciezka).parts
     if not czesci or Path(sciezka).is_absolute() or ".." in czesci:
         raise BladAkcji("cel-niedozwolony", f"Ścieżka {sciezka} wychodzi poza katalog miejsca.")
@@ -87,23 +106,30 @@ def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str) 
     plik = biezacy / czesci[-1]
     if plik.is_symlink():
         plik.unlink()
+    if tresc is None:
+        # Usunięcie dotyczy wyłącznie kopii w katalogu tymczasowym nakładki; plik w repozytorium usuwa dopiero zapis zmiany (`config_zapis`).
+        with contextlib.suppress(FileNotFoundError):
+            plik.unlink()
+        return
     deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
     with os.fdopen(deskryptor, "w", encoding="utf-8") as cel_pliku:
         cel_pliku.write(tresc)
 
 
-def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> dict[str, str]:
-    """Składa konfigurację kandydata programem `danaco-code-cli`; zwraca złożone pliki (tekst) albo zgłasza `BladAkcji` z komunikatem programu."""
+def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | None], zewnetrzne: dict[str, str | None] | None = None,
+                   uklad: str | None = None) -> dict[str, str]:
+    """Składa konfigurację kandydata programem `danaco-code-cli`; zwraca złożone pliki (tekst) albo zgłasza `BladAkcji` z opisem po polsku
+    (surowy komunikat programu jest w zdaniu po słowie „Szczegóły”). `zewnetrzne` i `uklad`: jak w `nakladka`."""
     identyfikator = f"{projekt}/{miejsce}"
-    with nakladka(u, projekt, miejsce, pliki) as (kopia, magazyn):
+    with nakladka(u, projekt, miejsce, pliki, zewnetrzne, uklad) as (kopia, magazyn):
         argv = [str(u.danaco_config.program), "--serwer", u.serwer, "--repozytorium", str(kopia), "--katalog", str(magazyn), "zloz", identyfikator, "--bez-proby"]
         try:
             kod, wyjscie = uruchom_polaczone(k, argv, LIMIT_SKLADANIA_S)
         except BladZrodla as blad:
-            raise BladAkcji("blad-wykonania", f"Złożenie konfiguracji: {blad}") from blad
+            raise BladAkcji("blad-wykonania", f"Nie udało się przygotować konfiguracji do kontroli: {blad}") from blad
         if kod != 0:
             powod = " ".join(w.strip().removeprefix("danaco-code-cli: ") for w in wyjscie.splitlines() if w.strip())[:600]
-            raise BladAkcji("cel-niedozwolony", f"Konfiguracja nie przechodzi kontroli składania: {powod or 'program zakończył się błędem'}")
+            raise BladAkcji("cel-niedozwolony", f"Konfiguracja tego miejsca nie przeszła kontroli, więc niczego nie zapisano. Szczegóły: {powod or 'program zakończył się błędem'}")
         zlozone = katalog_zlozony_w(magazyn, projekt, miejsce)
         podstawienia = {str(magazyn): str(u.danaco_config.magazyn), str(kopia.parent): str(u.danaco_config.korzen)}
         wynik = {}
@@ -115,7 +141,7 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
                     tekst = tekst.replace(stare, nowe)
                 wynik[nazwa] = tekst
         if not wynik:
-            raise BladAkcji("blad-wykonania", "Program nie złożył żadnego pliku konfiguracji.")
+            raise BladAkcji("blad-wykonania", "Kontrola nie dała żadnego pliku konfiguracji.")
         return wynik
 
 

@@ -736,7 +736,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/danaco-config/historia?miejsce=&limit=&po=` | (sesja) zmiany plików miejsc z gita: autor (`wlasciciel`, `agent`, `poza-panelem`), miejsca, pliki, `cofniete`, `mozna_cofnac`; `dalej` do stronicowania |
 | `GET /api/danaco-config/zmiana?commit=<skrót>` | (sesja) jedna zmiana z różnicami plików (unified diff, do 64 KB) |
 | `GET /api/danaco-config/wersje` | (sesja) dane aktualizacji Code CLI po serwerach (ze stanu automatu) |
-| `POST /api/danaco-config/podglad` | (sesja z aktywnością, źródło strony, treść do 60 000 B) `{"miejsce", "pola"?, "tresc"?, "autor"?, "baza"?}` — sprawdza zmiany, składa konfigurację kandydata programem `danaco-code-cli` w nakładce (nic nie zapisuje w repozytorium) → `propozycja` (identyfikator ważny 30 min), `roznice_pol`, `roznice_tresci`, `ryzyko`, `zlozone` (pliki, które powstaną), `roznice_zlozone`; zapis robi akcja `zapisz-konfiguracje-miejsca` |
+| `POST /api/danaco-config/podglad` | (sesja z aktywnością, źródło strony, treść do 60 000 B) `{"miejsce", "pola"?, "poziomy"?, "tresc"?, "autor"?, "baza"?}` (pola `code-cli:<id>` to pozycje Code CLI, `poziomy` wskazuje plik podstawowy albo `polityka.json`) — sprawdza zmiany, składa konfigurację kandydata programem `danaco-code-cli` w nakładce (nic nie zapisuje w repozytorium) → `propozycja` (identyfikator ważny 30 min), `roznice_pol`, `roznice_tresci`, `ryzyko`, `zlozone` (pliki, które powstaną), `roznice_zlozone`; zapis robi akcja `zapisz-konfiguracje-miejsca` |
 | `GET /` | ten sam `index.html` co w katalogu wyjścia (kroje i obrazy z `app/szablon/zasoby/` są w nim jako `data:`; polityka treści dopuszcza `img-src 'self' data:`, `font-src data:`, `manifest-src 'self'` i `worker-src 'self'`) |
 | `GET /manifest.webmanifest`, `GET /service-worker.js`, `GET /ikony/<plik>.png` | jawne pliki aplikacji instalowanej z `app/szablon/aplikacja/` (bez sesji, `no-store`); `service-worker.js` ma w pierwszym wierszu wersję programu, więc każde wydanie instaluje go na nowo |
 | `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |
@@ -779,8 +779,8 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
 | `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
-| `zapisz-konfiguracje-miejsca` | `{"miejsce", "propozycja"}` | tylko serwer naprawczy; propozycja z podglądu (30 min, jednorazowa), znacznik wersji miejsca bez zmian od podglądu, repozytorium na gałęzi `publikacja.galaz`, bez trwającej operacji git i bez ręcznych zmian w katalogu miejsca, jeden zapis naraz (blokada) | ponowne złożenie kandydata, zapis `miejsce.json` i `tresc/*.md`, zatwierdzenie z autorem w stopce, `danaco-code-cli zloz` z próbą silnika; nieudana próba cofa zmianę zatwierdzeniem odwracającym, poprzednia konfiguracja złożona zostaje; potem `git push`, gdy `publikacja.wlaczona` |
-| `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie `miejsce.json` i `tresc/*.md` jednego miejsca, jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie |
+| `zapisz-konfiguracje-miejsca` | `{"miejsce", "propozycja"}` | tylko serwer naprawczy; propozycja z podglądu (30 min, jednorazowa), znacznik wersji miejsca bez zmian od podglądu, repozytorium na gałęzi `publikacja.galaz`, bez trwającej operacji git i bez ręcznych zmian w katalogu miejsca, jeden zapis naraz (blokada) | ponowne złożenie kandydata, zapis `miejsce.json` i `tresc/*.md`, zatwierdzenie z autorem w stopce, `danaco-code-cli zloz` z próbą Code CLI; nieudana próba cofa zmianę zatwierdzeniem odwracającym, poprzednia konfiguracja złożona zostaje; potem `git push`, gdy `publikacja.wlaczona` |
+| `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie pliki jednego miejsca (`miejsce.json` i `tresc/*.md` w układzie dawnym, dziewięć plików JSON w nowym), jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie; plik, który cofana zmiana utworzyła (np. pierwszy zapis `polityka.json`), jest usuwany w tym samym zatwierdzeniu (nowy układ, każdy plik poza `miejsce.json`; jego treść zostaje w cofanym zatwierdzeniu), a okno potwierdzenia o tym uprzedza |
 | `opublikuj-konfiguracje` | `{}` | tylko serwer naprawczy; `publikacja.wlaczona` | `git push <zdalne> HEAD:<galaz>` (bez wymuszania) |
 | `wdroz-konfiguracje-miejsca` | `{"miejsce"}` | dowolny serwer (drugi dostaje zmianę po publikacji); repozytorium na właściwej gałęzi, bez trwającej operacji git | `git pull --ff-only`, potem `danaco-code-cli zloz` z próbą; przy niepowodzeniu poprzednia konfiguracja złożona zostaje |
 | `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
@@ -1400,6 +1400,12 @@ Hooki i skille sprawdza integralność pliku ustawień (skrót z odcisku), polit
 widziany przez proces (`/proc/<pid>/root`). Status uruchomienia: `zgodne`, `niezgodne`, `wyjatek`, `poza-rejestrem`, `nieoceniane`; binarka spoza
 magazynu Code CLI jest niezgodnością (proces na starszej wersji niż przypięta — tylko uwaga). Konfiguracja złożona starsza od plików miejsca
 w repozytorium (`nieaktualne`) jest podawana w raporcie, nie w alarmie.
+Oba układy miejsca są oceniane tak samo (`pola_oceny`): w nowym układzie rodzaj to `uruchomienie`, konta to `konta_modelu`, a polityka zarządzana jest
+własna miejsca, gdy jest `izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json` (jak w `pola_zgodne` składania; pole izolacji zostaje
+w wierszu raportu). Źródło instrukcji wynika z `instrukcja.json` (pusty = ustala aplikacja, `przez: hook` = nieweryfikowalna z procesu, `sposob: dopisz` =
+oczekiwana instrukcja dopisana), źródła ustawień z `zrodla_ustawien` (brak pola = decyduje aplikacja), a `--strict-mcp-config` z `mcp_tylko_z_miejsca`.
+Dla nakładki na wywołanie aplikacji (miejsce bez modelu) oczekiwane flagi obejmują też flagi wymuszone i plik ustawień z `polecenie.json`; zmienne z listy
+`usun` w `zmienne.json` nie mogą być w środowisku procesu. Wiersz raportu niesie `uklad`, `polityka` (`wlasna` albo `serwera`) i `ukryj_polityke_anthropic`.
 
 **Alarmy** (obszar `config`, w istniejącym mechanizmie alarmów): zbiorczo `poza-rejestrem` i `binarka-spoza-code-cli`, osobno `inaczej:<miejsce>`
 (tylko uruchomienia z ostatniej doby), `kod-tresc` i `kod-wywolania` (z przeszukania kodu), `przechwytywanie` (tryb bez zdarzeń jądra) oraz
@@ -1429,30 +1435,43 @@ sekcje tekstu zachowują szkielet (nagłówek i opis pola). Kontrola przed zapis
 reguły co przy zastosowaniu, a podgląd pokazuje dokładnie pliki, które powstaną. Zapis (`config_zapis.py`): propozycja z podglądu (plik w
 `data/danaco-config/propozycje/`, 0600, 30 min, treść nie trafia do tokenów ani dziennika) → akcja z oknem potwierdzenia → blokada (jeden zapis
 naraz), kontrola stanu repozytorium i znacznika wersji miejsca → ponowne złożenie kandydata → zapis plików → zatwierdzenie (autor w stopce
-`Zmienil: wlasciciel|agent`, `Zatwierdzil: wlasciciel`; tożsamość „Danaco Config (właściciel|agent)”) → `danaco-code-cli zloz` z próbą silnika →
-publikacja. Git działa jako root przez wspólny moduł `git_repozytorium` (repozytorium otwierane bez dowiązań, odrzucane przy filtrach, sterownikach scalania, programach różnic i programach transportu w `.git/config`, bez haków i monitora systemu plików); polecenia sieciowe dodatkowo zastępują pomocnika poświadczeń i program haseł z repozytorium. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby silnika cofa zmianę zatwierdzeniem odwracającym, a
+`Zmienil: wlasciciel|agent`, `Zatwierdzil: wlasciciel`; tożsamość „Danaco Config (właściciel|agent)”) → `danaco-code-cli zloz` z próbą Code CLI →
+publikacja. Git działa jako root przez wspólny moduł `git_repozytorium` (repozytorium otwierane bez dowiązań, odrzucane przy filtrach, sterownikach scalania, programach różnic i programach transportu w `.git/config`, bez haków i monitora systemu plików); polecenia sieciowe dodatkowo zastępują pomocnika poświadczeń i program haseł z repozytorium. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby Code CLI cofa zmianę zatwierdzeniem odwracającym, a
 `danaco-code-cli` zostawia poprzednią działającą konfigurację złożoną. Historia (`config_historia.py`): zatwierdzenia dotykające katalogów miejsc
 z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
-`mozna_cofnac`; cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami: odmowa).
+`mozna_cofnac` i `utworzone` (pliki, które zatwierdzenie utworzyło); cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami:
+odmowa). Zmiana, która utworzyła plik miejsca w nowym układzie (np. pierwszy zapis `polityka.json`), jest cofana usunięciem tego pliku w nowym zatwierdzeniu
+(składanie czyta brakujący plik jako pusty, czyli stan sprzed utworzenia); nie jest cofana zmiana, która utworzyła `miejsce.json` albo jakikolwiek plik
+dawnego układu (powód w `powod_blokady`).
 
-**Silnik** (gałąź `funkcja-silnik-panel`, w toku; kontrakt w `dokumentacja/silnik-panel-kontrakt.md`). Każda pozycja konfiguracji silnika Code CLI jest ustawialna
-z zakładki Danaco Config dla każdego miejsca (projekt + konto); w programie nie jest wpisane na stałe nic poza katalogiem. Źródłem jest katalog
-`opcje/silnik.json` (`danaco-code-cli-config`, format 1, 1178 pozycji: zmienne, ustawienia, flagi, narzędzia, zdarzenia hooków, pola profilu i miejsca).
+**Code CLI** (gałąź `funkcja-silnik-panel`, w toku; kontrakt w `dokumentacja/code-cli-panel-kontrakt.md`). Każda pozycja konfiguracji Code CLI jest ustawialna
+z zakładki Danaco Config dla każdego miejsca (projekt + konto); w Danaco Diagnostic nie jest wpisane na stałe nic poza katalogiem. Źródłem jest katalog
+`opcje/code-cli.json` (`danaco-code-cli-config`, format 1, 1178 pozycji: zmienne, ustawienia, flagi, narzędzia, zdarzenia hooków, pola profilu i miejsca;
+pole najwyższego poziomu `grupy` daje polskie tytuły grup w `code_cli.grupy[].tytul`).
 Pozycja ma `id` w postaci `<rodzaj>:<nazwa>`, plik i ścieżkę w konfiguracji miejsca, `typ` (`logiczny`, `wybor`, `liczba`, `tekst`, `json`) z listą wartości albo
 zakresem, prosty opis dla właściciela (`co_robi`, `polecam`, `dlaczego`), grupę, decyzję, blokadę (`zabronione` z `powod`) i wartość startową osobno dla miejsc projektu
-`wlasciciel` oraz dla miejsc aplikacji. Adres pola w API i interfejsie to `silnik:<id>` (np. `silnik:zmienna:DISABLE_TELEMETRY`); opis pola niesie plik,
-ścieżkę, typ, opcje, powód blokady, wartość startową i bieżącą. Konfiguracja miejsca w układzie nowym to osiem plików w katalogu
-`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`: `miejsce.json`, `zmienne.json`, `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`
-i `instrukcja.json` (schemat: `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
+`wlasciciel` oraz dla miejsc aplikacji. Adres pola w API i interfejsie to `code-cli:<id>` (np. `code-cli:zmienna:DISABLE_TELEMETRY`); opis pola (klucz `code_cli` odpowiedzi katalogu opcji) niesie plik,
+ścieżkę, typ, opcje, powód blokady, wartość startową i bieżącą. Konfiguracja miejsca w układzie nowym to osiem plików i dziewiąty, opcjonalny w katalogu
+`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`: `miejsce.json`, `zmienne.json`, `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`,
+`instrukcja.json` i `polityka.json` (polityka zarządzana miejsca; brak pliku = pusta; schemat: `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
 zmienia tylko ten plik (wartości zmiennych zawsze tekstem; narzędzie wbudowane to nazwa na liście `wbudowane`; polecenia hooków wyłącznie z `/usr/local/sbin/`). Odrzucane są
 pozycje zabronione (61), pola wyliczane przez składanie z innego pola (35; np. `--model` z `model` w `miejsce.json`, pokazywane przy polu źródłowym), pozycje
 nieedytowalne (153) oraz wartości zakazane (`CLAUDE_CODE_EXTRA_BODY` z kluczem `system`, `NODE_TLS_REJECT_UNAUTHORIZED` równe `0`); odmowa niesie powód z katalogu
 (`cel-niedozwolony`). Wartości startowe pochodzą z wyborów właściciela z 11.10.2026 (66 pozycji), pozostałe z zaleceń; pozycje oznaczone jako niedotyczące
-albo ustawiane przez silnik są w interfejsie domyślnie ukryte. Zapis idzie istniejącą drogą (podgląd, okno potwierdzenia, blokada, kandydat, `danaco-code-cli zloz` z próbą,
+albo ustawiane przez Code CLI (decyzja `ustawia_silnik` w katalogu) są w interfejsie domyślnie ukryte. Zapis idzie istniejącą drogą (podgląd, okno potwierdzenia, blokada, kandydat, `danaco-code-cli zloz` z próbą,
 zatwierdzenie, publikacja) i obejmuje wszystkie zmienione pliki miejsca. Miejsca w dawnym układzie (`danaco-<projekt>/<miejsce>/miejsce.json` z `tresc/`) pokazują pozycje
-silnika tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”; przeniesienie i składanie z nowego układu wprowadza osobna sesja (`2e61e2b8`).
+Code CLI tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”; przeniesienie i składanie z nowego układu wprowadza osobna sesja (`2e61e2b8`).
 Moduły: `config_katalog.py`, `config_zmiany.py` (katalog i zmiany), `config_rejestr.py`, `config_nakladka.py`, `config_zapis.py` (obraz miejsca w pamięci, nakładka i zapis),
-komponent `config-silnik` w `config-miejsce` (sekcja „Silnik”: grupy, wyszukiwarka, filtr „zmienione / wszystkie”, przycisk „Wartość startowa”).
+Poziom polityki: 905 pozycji katalogu (ustawienia i zmienne; pola `plik_polityki` i `sciezka_polityki`: klucz ustawienia albo `env.<NAZWA>`) może stać w pliku
+podstawowym (poziom „miejsce”) albo w `polityka.json` (poziom „polityka”), nigdy w obu. Wartość bieżąca to wartość z pliku podstawowego, a gdy jej tam nie ma — z polityki;
+zmiana zostaje w pliku, w którym pozycja jest (domyślnie w podstawowym), a pole `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}`) przenosi pozycję między
+plikami w jednej zmianie (bez nowej wartości przenosi bieżącą). Zablokowane pozycje i wartości zakazane są sprawdzane na obu poziomach, a zmiana polityki ma ocenę ryzyka „średnie”.
+Pola miejsca `izolacja.bwrap` i `izolacja.ukryj_polityke_anthropic` (miejsca właściciela mają to drugie ustawione) są polami formularza zmiany konfiguracji i zostają nietknięte przy
+zmianie innych pól. Składanie `polityka.json` w `danaco-code-cli` wprowadza druga sesja; do tego czasu próba Code CLI przy zapisie takiego pliku może zakończyć się odmową i cofnięciem zmiany.
+Komponent `config-code-cli` w `config-miejsce` (sekcja „Code CLI”: grupy, wyszukiwarka, filtr „zmienione / wszystkie”, przycisk „Wartość startowa”, poziom pozycji i przełącznik „Na poziomie polityki”). Podgląd pokazuje ryzyko
+(niskie, średnie, wysokie), wartości „było → będzie” z plików miejsca i różnice złożonych plików. Ocena ryzyka jest średnia także dla pozycji zapisanych w `miejsce.json` pod polami
+bezpieczeństwa (konto, terytorium, izolacja, szablon, wyjątek). Wartości JSON są ograniczone do 32 poziomów zagnieżdżenia; tekst zakazanej zmiennej, którego nie da się sprawdzić
+(zbyt głębokie zagnieżdżenie), jest odrzucany, a klucz zakazany w katalogu (np. `system`) jest rozpoznawany bez względu na wielkość liter.
 
 **Wdrożenie na drugi serwer.** Historię prowadzi serwer naprawczy. Po zapisie (`szczegoly.nastepne`) strona wywołuje `wdroz-konfiguracje-miejsca` na
 pozostałych serwerach miejsca: `git pull --ff-only` z repozytorium zdalnego i `danaco-code-cli zloz` z próbą. Publikacja do GitHuba jest

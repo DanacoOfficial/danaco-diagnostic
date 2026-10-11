@@ -53,6 +53,27 @@ class TestZapisuKandydata(PodstawaZapisu):
             self.assertEqual((katalog / "zasady.md").read_text(encoding="utf-8"), "cudze zasady")
         self.assertFalse((obca_tresc / "styl.md").exists())
 
+    def test_obok_kopii_sa_dowiazania_do_sasiednich_repozytoriow(self) -> None:
+        sasiad = self.s.korzen / "danaco-system-prompt-config"
+        sasiad.mkdir(exist_ok=True)
+        (sasiad / "instrukcja.md").write_text("oryginal", encoding="utf-8")
+        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {}) as (kopia, _):
+            obok = kopia.parent / "danaco-system-prompt-config"
+            self.assertTrue(obok.is_symlink())
+            self.assertEqual((obok / "instrukcja.md").read_text(encoding="utf-8"), "oryginal")
+
+    def test_plik_sasiedniego_repozytorium_jest_zmieniany_tylko_w_kopii(self) -> None:
+        sasiad = self.s.korzen / "danaco-system-prompt-config"
+        sasiad.mkdir(exist_ok=True)
+        (sasiad / "instrukcja.md").write_text("oryginal", encoding="utf-8")
+        (sasiad / "inna.md").write_text("inna", encoding="utf-8")
+        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {}, {"danaco-system-prompt-config/instrukcja.md": "kandydat"}) as (kopia, _):
+            obok = kopia.parent / "danaco-system-prompt-config"
+            self.assertFalse(obok.is_symlink())
+            self.assertEqual((obok / "instrukcja.md").read_text(encoding="utf-8"), "kandydat")
+            self.assertEqual((obok / "inna.md").read_text(encoding="utf-8"), "inna")
+        self.assertEqual((sasiad / "instrukcja.md").read_text(encoding="utf-8"), "oryginal")
+
     def test_sciezka_poza_katalogiem_miejsca_jest_odrzucona(self) -> None:
         for sciezka in ("../inne.json", "/etc/passwd", "tresc/../../x"):
             with self.subTest(sciezka=sciezka), self.assertRaises(config_nakladka.BladAkcji), config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {sciezka: "x"}):

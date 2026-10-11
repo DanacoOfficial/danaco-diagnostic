@@ -239,7 +239,7 @@ async function scenariuszKonfliktuPodgladu(przegladarka) {
   await drugi.strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   await drugi.strona.locator("#okno-wykonaj").click();
   await drugi.strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("zapis nieudany: okno pokazuje powód z usługi i nie obiecuje wdrożenia", /nie przeszła próby silnika/.test(await tekst(okno(drugi.strona))) && (await okno(drugi.strona).locator(".okno-naprawy-nastepne").count()) === 0, await tekst(okno(drugi.strona)));
+  wynik("zapis nieudany: okno pokazuje powód z usługi i nie obiecuje wdrożenia", /nie przeszła próby Code CLI/.test(await tekst(okno(drugi.strona))) && (await okno(drugi.strona).locator(".okno-naprawy-nastepne").count()) === 0, await tekst(okno(drugi.strona)));
   await drugi.kontekst.close();
 }
 
@@ -338,8 +338,8 @@ async function scenariuszStanow(przegladarka) {
   await bezKatalogu.kontekst.close();
   await ustaw({ config_poza_lista: true });
   const pozaListy = await otworz(przegladarka, adresMiejsca(ID, true));
-  const zestawMcp = pozaListy.strona.locator("fieldset", { has: pozaListy.strona.locator("legend", { hasText: "Serwery MCP" }) });
-  const staryMcp = zestawMcp.locator("label", { hasText: "stary-mcp (spoza listy opcji)" }).locator("input");
+  const zestawMcp = pozaListy.strona.locator("fieldset", { has: pozaListy.strona.locator("legend", { hasText: /^Narzędzia$/ }) });
+  const staryMcp = zestawMcp.locator("label", { hasText: "stare-narzedzie (spoza listy opcji)" }).locator("input");
   await staryMcp.waitFor({ timeout: 15000 });
   const licznikZmian = () => tekst(pozaListy.strona.locator(".config-edycja-licznik"));
   wynik("pole wyboru: zapisana wartość spoza listy opcji jest widoczna i zaznaczona, bez zmian w formularzu", (await staryMcp.isChecked()) && /Nic nie zmieniono/.test(await licznikZmian()));

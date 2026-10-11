@@ -37,6 +37,8 @@ MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
 # Brama Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
 # nagranie do rozpoznania ma w bramie osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie brama.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
+# Podgląd zmiany treści instrukcji, bloków i polityki serwera: ta sama granica bramy (64 KB); największy blok wspólny (zasady nexusa) ma 37 KB.
+MAKS_TRESC_KONFIGURACJI_B = 60 * 1000
 # Katalog startowy terminala w dzienniku odmów: tyle, ile pomieści ścieżka systemu (dłuższy i tak zostaje odrzucony).
 MAKS_KATALOG_W_DZIENNIKU = 4096
 # Pakowanie zaznaczonych: do dziennika akcji trafia początek listy nazw i ich liczba.
@@ -1261,7 +1263,8 @@ class Obsluga(BaseHTTPRequestHandler):
         return {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
 
     def _config_odczyt(self, odczyt: str) -> None:
-        """Odczyty zakładki Danaco Config (raport, katalog opcji, miejsce, historia, zmiana, wersje): wymagają sesji, ale jej nie przedłużają."""
+        """Odczyty zakładki Danaco Config (raport, katalog opcji, miejsce, historia, zmiana, wersje oraz instrukcje, bloki, narzędzia MCP, programy, polityka serwera,
+        szablony, publikacja, historia i szczegóły zmian instrukcji, narzędzi i polityki): wymagają sesji, ale jej nie przedłużają."""
         self._wymagaj_sesji(aktywnosc=False)
         parametry = self._parametry_adresu()
         config = self.usluga.config
@@ -1278,8 +1281,44 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.historia({**{k: parametry[k] for k in ("miejsce", "po") if k in parametry}, **({"limit": int(limit)} if limit is not None else {})})
         elif odczyt == "zmiana":
             wynik = config.zmiana(parametry.get("commit"))
-        else:
+        elif odczyt == "wersje":
             wynik = config.wersje()
+        elif odczyt == "instrukcja":
+            wynik = config.instrukcja(parametry.get("id"))
+        elif odczyt == "bloki":
+            wynik = config.bloki()
+        elif odczyt == "blok":
+            wynik = config.blok(parametry.get("nazwa"))
+        elif odczyt == "mcp":
+            wynik = config.mcp(parametry.get("id"))
+        elif odczyt == "programy":
+            wynik = config.programy()
+        elif odczyt == "polityka-serwera":
+            wynik = config.polityka(parametry.get("serwer"))
+        elif odczyt == "szablony":
+            wynik = config.szablony()
+        elif odczyt == "publikacja":
+            wynik = config.publikacja()
+        elif odczyt == "zmiana-zasobu":
+            wynik = config.zmiana_zasobu(parametry.get("commit"))
+        else:
+            limit = parametry.get("limit")
+            if limit is not None and not (limit.isascii() and limit.isdigit()):
+                raise BladAkcji("zle-zadanie", "Limit musi być liczbą.")
+            wynik = config.historia_zasobow({"limit": int(limit)} if limit is not None else {})
+        self._json({"ok": True, **wynik})
+
+    def _config_podglad_zasobu(self) -> None:
+        """Podgląd zmiany spoza katalogu miejsca (instrukcja, blok, narzędzia MCP, polityka serwera, nowe miejsce): kontrola i złożenie kandydata bez zapisu."""
+        zadanie = self._zadanie_akcji("config-podglad-zasobu", MAKS_TRESC_KONFIGURACJI_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        cel = {"rodzaj": str(zadanie.get("rodzaj"))[:30], "zakres": str(zadanie.get("miejsce") or zadanie.get("nazwa") or zadanie.get("serwer") or zadanie.get("projekt"))[:80]}
+        try:
+            wynik = self.usluga.config.podglad_zasobu(zadanie)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja="config-podglad-zasobu", cel=cel, zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="przygotuj", komunikat=blad.komunikat)
+            raise
+        dziennik.akcja("info", akcja="config-podglad-zasobu", cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="przygotuj")
         self._json({"ok": True, **wynik})
 
     def _config_podglad(self) -> None:
@@ -1556,8 +1595,11 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/asystent/instrukcja/wersja"): self._asystent_instrukcja_wersja,
             ("POST", "/api/asystent/instrukcja"): self._asystent_instrukcja_zapisz,
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
-            **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in ("raport", "katalog", "miejsce", "historia", "zmiana", "wersje")},
+            **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
+                "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
+                "historia-zasobow", "zmiana-zasobu")},
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
+            ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
             ("POST", "/api/terminal/wyjscie"): self._terminal_wyjscie,
             ("POST", "/api/terminal/wejscie"): self._terminal_wejscie,

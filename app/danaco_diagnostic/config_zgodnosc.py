@@ -3,12 +3,18 @@
 Stan faktyczny pochodzi z procesu (flagi, zmienne, plik polityki widziany przez proces), a oczekiwanie z konfiguracji złożonej
 miejsca (`polecenie.json`, `odcisk.json`) i z pliku miejsca. Wynik elementu: `zgodny`, `niezgodny`, `nie_dotyczy` albo
 `nieweryfikowalny` (z procesu nie da się tego ustalić — wtedy powód mówi, czym element sprawdza `danaco-code-cli`).
+
+Miejsce leży w dawnym układzie (`miejsce.json` z polami profilu i `tresc/`) albo w nowym (dziewięć plików: `miejsce.json`, `zmienne.json`,
+`ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`, `instrukcja.json` i opcjonalny `polityka.json`). `pola_oceny`
+sprowadza oba do jednego zestawu pól, tak jak robi to składanie (`pola_zgodne` w `danaco-code-cli`): politykę własną miejsca daje
+`izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json`, konta to `konta_modelu`, a źródło instrukcji wynika z `instrukcja.json`.
 """
 
 import fnmatch
 from pathlib import PurePosixPath
 from typing import Any
 
+from .config_git import UKLAD_NOWY
 from .config_rozpoznanie import parsuj_flagi, wartosc_zmiennej_w_rekordzie, zmienna_widoczna
 
 TRYB_NAKLADKI = "nakladka"
@@ -23,6 +29,7 @@ ELEMENTY = (
 )
 ZMIENNE_PODAGENTOW = (
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS", "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "CLAUDE_CODE_DISABLE_WORKFLOWS",
+    "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL_FORCE",
 )
 PLIK_USTAWIEN = "ustawienia.json"
 PLIK_POLITYKI = "polityka/managed-settings.json"
@@ -51,9 +58,9 @@ def _nie_dotyczy(element: str, powod: str) -> dict[str, str]:
     return _el(element, "nie_dotyczy", powod)
 
 
-def _flagi_nakladki(polecenie: dict[str, Any]) -> list[str]:
+def _flagi_nakladki(polecenie: dict[str, Any], istniejace: list[str]) -> list[str]:
     """Flagi, które nakładka (`claude-nakladka`) dokłada do wywołania aplikacji: `flagi_wymuszone` (w głównym obiekcie albo w sekcji `aplikacja`)
-    i jedno `--settings` z ustawieniami miejsca. Samo `argumenty` ich nie zawiera, więc bez nich oczekiwanie byłoby puste."""
+    i jedno `--settings` z ustawieniami miejsca (o ile `argumenty` go jeszcze nie mają). Samo `argumenty` ich nie zawiera, więc bez nich oczekiwanie byłoby puste."""
     sekcja = polecenie.get("aplikacja") if isinstance(polecenie.get("aplikacja"), dict) else {}
     wymuszone = polecenie["flagi_wymuszone"] if "flagi_wymuszone" in polecenie else sekcja.get("flagi_wymuszone")
     argumenty: list[str] = []
@@ -62,16 +69,35 @@ def _flagi_nakladki(polecenie: dict[str, Any]) -> list[str]:
             argumenty.append(str(flaga))
         elif wartosc is not False and wartosc is not None:
             argumenty += [str(flaga), str(wartosc)]
-    if isinstance(polecenie.get("ustawienia"), str) and polecenie["ustawienia"]:
+    if isinstance(polecenie.get("ustawienia"), str) and polecenie["ustawienia"] and "--settings" not in istniejace:
         argumenty += ["--settings", polecenie["ustawienia"]]
     return argumenty
 
 
 def oczekiwane_flagi(polecenie: dict[str, Any]) -> dict[str, Any]:
+    """Flagi oczekiwane od procesu: argumenty z `polecenie.json`, a dla nakładki na wywołanie aplikacji także flagi wymuszone i plik ustawień miejsca."""
     argumenty = [str(a) for a in polecenie.get("argumenty", [])]
     if polecenie.get("tryb") == TRYB_NAKLADKI:
-        argumenty += _flagi_nakladki(polecenie)
+        argumenty += _flagi_nakladki(polecenie, argumenty)
     return parsuj_flagi([str(polecenie.get("program") or "claude"), *argumenty])
+
+
+def pola_oceny(miejsce: dict[str, Any]) -> dict[str, Any]:
+    """Pola miejsca w jednej postaci dla obu układów. Układ nowy dostaje pola dawnego profilu wyliczone z jego plików (jak przy składaniu):
+    `rodzaj` (z `uruchomienie`), `konta` (z `konta_modelu`), `polityka` (`wlasna`, gdy jest `izolacja.ukryj_polityke_anthropic` albo niepusty
+    `polityka.json`, inaczej `serwera`) i `tresc.zrodlo` (`aplikacja`, gdy `instrukcja.json` niczego nie podaje). Pole `izolacja` zostaje nietknięte."""
+    pola = dict(miejsce.get("pola") or {})
+    if miejsce.get("uklad") != UKLAD_NOWY:
+        return pola
+    pliki = miejsce.get("pliki") or {}
+    instrukcja = pliki.get("instrukcja.json") or {}
+    wlasna = bool((pola.get("izolacja") or {}).get("ukryj_polityke_anthropic")) or bool(pliki.get("polityka.json"))
+    ma_instrukcje = bool(instrukcja.get("podstawa") or instrukcja.get("bloki") or str(instrukcja.get("dopisek_wlasciciela") or "").strip())
+    pola.update({
+        "rodzaj": pola.get("uruchomienie"), "konta": list(pola.get("konta_modelu") or []), "polityka": "wlasna" if wlasna else "serwera",
+        "tresc": {"zrodlo": "repozytorium" if ma_instrukcje else "aplikacja"},
+    })
+    return pola
 
 
 def _porownaj(element: str, nazwa: str, oczekiwana: Any, faktyczna: Any, brak: str) -> dict[str, str]:
@@ -95,7 +121,9 @@ def _ustawienia_nietkniete(zlozone: dict[str, Any]) -> bool | None:
 
 def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, u: dict[str, Any]) -> list[dict[str, str]]:
     """Piętnaście elementów profilu: oczekiwanie z konfiguracji złożonej i pliku miejsca wobec uruchomienia `u`."""
-    pola = miejsce.get("pola") or {}
+    pola = pola_oceny(miejsce)
+    nowy = miejsce.get("uklad") == UKLAD_NOWY
+    plik_instrukcji = (miejsce.get("pliki") or {}).get("instrukcja.json") or {}
     polecenie = (zlozone or {}).get("polecenie")
     if zlozone is None or polecenie is None:
         return [_nieweryfikowalny(e, "miejsce nie ma konfiguracji złożonej na tym serwerze") for e in ELEMENTY]
@@ -107,23 +135,34 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
     zrodlo_tresci = (pola.get("tresc") or {}).get("zrodlo", "repozytorium")
     instrukcja = flagi.get("instrukcja")
+    oczekiwana_instrukcja = oczekiwane.get("instrukcja") or {}
     nazwa = "instrukcja systemowa"
-    if instrukcja is None:
+    if nowy and zrodlo_tresci == "aplikacja":
+        wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie ustawia instrukcji (instrukcja.json jest pusty): ustala ją aplikacja")
+    elif nowy and plik_instrukcji.get("przez") == "hook":
+        wynik[nazwa] = _nieweryfikowalny(nazwa, "instrukcję dostarcza hook początku sesji, więc nie ma jej w wierszu polecenia; sprawdza ją próba miejsca w danaco-code-cli")
+    elif instrukcja is None:
         wynik[nazwa] = _niezgodny(nazwa, "brak własnej instrukcji systemowej: działa standardowa instrukcja Claude Code")
-    elif instrukcja["rodzaj"] == "dopisana":
+    elif instrukcja["rodzaj"] == "dopisana" and oczekiwana_instrukcja.get("rodzaj") != "dopisana":
         wynik[nazwa] = _niezgodny(nazwa, "instrukcja tylko dopisana do standardowej, a miejsce zastępuje standardową")
     elif zrodlo_tresci == "aplikacja":
         wynik[nazwa] = _zgodny(nazwa, "instrukcją zarządza aplikacja miejsca")
     elif instrukcja["rodzaj"] == "tekst":
         wynik[nazwa] = _niezgodny(nazwa, "instrukcja przekazana jako tekst w wierszu polecenia, a nie z pliku miejsca")
+    elif oczekiwana_instrukcja.get("rodzaj") == "dopisana" and instrukcja["rodzaj"] != "dopisana":
+        wynik[nazwa] = _niezgodny(nazwa, "instrukcja zastępuje standardową, a miejsce tylko dopisuje do standardowej")
     else:
-        oczekiwana_sciezka = oczekiwane.get("instrukcja", {}) or {}
-        wynik[nazwa] = _porownaj(nazwa, "plik instrukcji", oczekiwana_sciezka.get("sciezka"), instrukcja["sciezka"], "")
+        wynik[nazwa] = _porownaj(nazwa, "plik instrukcji", oczekiwana_instrukcja.get("sciezka"), instrukcja["sciezka"], "")
 
     nazwa = "ustawienia i ich źródła"
     nakladka = polecenie.get("tryb") == TRYB_NAKLADKI
-    if flagi.get("setting_sources") != "":
-        wynik[nazwa] = _niezgodny(nazwa, 'brak --setting-sources "": silnik czyta ustawienia kont, projektu i polityki serwera')
+    # Nowy układ: źródła ustawień ustala `zrodla_ustawien` miejsca; bez tego pola decyduje aplikacja i flaga nie jest oceniana.
+    zrodla_oczekiwane = oczekiwane.get("setting_sources") if nowy else ""
+    if zrodla_oczekiwane is not None and flagi.get("setting_sources") != zrodla_oczekiwane:
+        if zrodla_oczekiwane == "":
+            wynik[nazwa] = _niezgodny(nazwa, 'brak --setting-sources "": Code CLI czyta ustawienia kont, projektu i polityki serwera')
+        else:
+            wynik[nazwa] = _niezgodny(nazwa, f"źródła ustawień: {flagi.get('setting_sources')!r} zamiast {zrodla_oczekiwane!r} (zrodla_ustawien miejsca)")
     elif nakladka and flagi.get("ustawienia") == USTAWIENIA_Z_TRESCI:
         # Nakładka scala ustawienia miejsca z ustawieniami aplikacji w jedno `--settings` z treścią JSON; treści (mogą mieć tokeny) rekord nie zapisuje.
         wynik[nazwa] = _zgodny(nazwa, "ustawienia miejsca scalone z ustawieniami aplikacji (jedno --settings z treścią)")
@@ -148,10 +187,13 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     wynik[nazwa] = _porownaj(nazwa, "narzędzia", oczekiwane.get("narzedzia"), flagi.get("narzedzia"), "brak --tools: pełny zestaw narzędzi wbudowanych")
 
     nazwa = "serwery MCP"
-    if not flagi.get("strict_mcp"):
-        wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: silnik czyta serwery MCP spoza miejsca")
+    # Nowy układ: `--strict-mcp-config` wynika z `narzedzia.mcp_tylko_z_miejsca`, więc jego brak to niezgodność tylko wtedy, gdy miejsce flagi wymaga.
+    if not flagi.get("strict_mcp") and (oczekiwane.get("strict_mcp") or not nowy):
+        wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: Code CLI czyta serwery MCP spoza miejsca")
     elif sorted(flagi.get("mcp_config", [])) != sorted(oczekiwane.get("mcp_config", [])):
         wynik[nazwa] = _niezgodny(nazwa, f"plik MCP: {flagi.get('mcp_config')!r} zamiast {oczekiwane.get('mcp_config')!r}")
+    elif not flagi.get("strict_mcp"):
+        wynik[nazwa] = _zgodny(nazwa, "serwery miejsca; miejsce nie wymaga --strict-mcp-config (mcp_tylko_z_miejsca wyłączone)")
     else:
         wynik[nazwa] = _zgodny(nazwa, "tylko serwery miejsca (--strict-mcp-config)")
 
@@ -169,19 +211,23 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
     nazwa = "wysiłek"
     if not pola.get("wysilek"):
-        wynik[nazwa] = _nie_dotyczy(nazwa, "wysiłek z profilu wzorcowego")
+        wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie ustawia wysiłku: domyślny Code CLI albo wybór aplikacji" if nowy else "wysiłek z profilu wzorcowego")
     else:
         wynik[nazwa] = _porownaj(nazwa, "wysiłek", oczekiwane.get("wysilek"), u.get("wysilek"), "brak --effort: wysiłek domyślny")
 
     nazwa = "zmienne środowiska"
     ogolne = {k: v for k, v in oczekiwane_zmienne.items() if k not in ZMIENNE_PODAGENTOW and k != "CLAUDE_CONFIG_DIR"}
     roznice = [k for k, v in ogolne.items() if zmienne.get(k) != v]
+    # Zmienne, które miejsce ma wyczyścić przed startem (`zmienne.json` › `usun`), nie mogą być w środowisku procesu.
+    nieusuniete = sorted(k for k in polecenie.get("zmienne_usun") or [] if k in zmienne)
     if zmienne.get("DANACO_MIEJSCE") is None:
         wynik[nazwa] = _niezgodny(nazwa, "brak zmiennej DANACO_MIEJSCE: uruchomienie nie przyznaje się do miejsca")
     elif u["miejsce"]["sprzeczne"]:
         wynik[nazwa] = _niezgodny(nazwa, f"zmienna DANACO_MIEJSCE ({u['miejsce']['ze_zmiennej']}) sprzeczna z plikami konfiguracji ({u['miejsce']['z_plikow']})")
     elif roznice:
         wynik[nazwa] = _niezgodny(nazwa, "inne wartości zmiennych: " + ", ".join(sorted(roznice)[:6]))
+    elif nieusuniete:
+        wynik[nazwa] = _niezgodny(nazwa, "zmienne, które miejsce ma usunąć, są w środowisku procesu: " + ", ".join(nieusuniete[:6]))
     else:
         wynik[nazwa] = _zgodny(nazwa, f"{len(ogolne)} zmiennych profilu zgodnych")
 
@@ -190,7 +236,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     if str((zlozone.get("elementy") or {}).get(nazwa, "")).startswith(ZNACZNIK_KATALOG_KONTA):
         wynik[nazwa] = _zgodny(nazwa, "katalog konta bez zmiany, jak w profilu miejsca" + (f" ({katalog})" if katalog else ""))
     elif not katalog:
-        wynik[nazwa] = _niezgodny(nazwa, "brak CLAUDE_CONFIG_DIR: silnik używa katalogu ~/.claude konta")
+        wynik[nazwa] = _niezgodny(nazwa, "brak CLAUDE_CONFIG_DIR: Code CLI używa katalogu ~/.claude konta")
     elif PurePosixPath(katalog).name == ".claude" and oczekiwane_zmienne.get("CLAUDE_CONFIG_DIR") is None:
         wynik[nazwa] = _niezgodny(nazwa, f"katalog konfiguracji konta ({katalog}) zamiast własnego katalogu miejsca")
     else:
@@ -239,13 +285,13 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
 
 def sprawdz_binarke(u: dict[str, Any], magazyn: str, stan: dict[str, Any] | None, polecenie: dict[str, Any] | None) -> dict[str, Any]:
-    """Czy silnik pochodzi z magazynu Code CLI i czy ma wersję przypiętą etapowi miejsca (starszy proces to uwaga, nie niezgodność)."""
+    """Czy uruchamiany plik Code CLI pochodzi z magazynu Code CLI i czy ma wersję przypiętą etapowi miejsca (starszy proces to uwaga, nie niezgodność)."""
     binarka = u["binarka"]
     wynik: dict[str, Any] = {"zgodna": binarka["rodzaj"] == "code-cli", "rodzaj": binarka["rodzaj"], "sciezka": binarka["sciezka"], "wersja": binarka["wersja"], "uwaga": None}
     if not wynik["zgodna"]:
-        wynik["powod"] = f"silnik spoza magazynu Code CLI ({magazyn}): {binarka['sciezka']}"
+        wynik["powod"] = f"uruchamiany plik spoza magazynu Code CLI ({magazyn}): {binarka['sciezka']}"
         return wynik
-    wynik["powod"] = f"silnik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
+    wynik["powod"] = f"uruchamiany plik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
     etap = binarka.get("etap") or (str(polecenie["program"]).rsplit("claude-", 1)[-1] if polecenie and "claude-" in str(polecenie.get("program")) else None)
     przypieta = ((stan or {}).get(etap) or {}).get("wersja") if etap else None
     if przypieta and binarka["wersja"] and przypieta != binarka["wersja"]:
