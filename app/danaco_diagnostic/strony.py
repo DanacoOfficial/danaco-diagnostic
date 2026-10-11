@@ -17,6 +17,7 @@ serwera naprawczego.
 """
 
 import json
+import os
 import socket
 import threading
 import time
@@ -173,7 +174,10 @@ class MonitorStron:
                 zmiana = True
         if zmiana:
             plik.parent.mkdir(parents=True, exist_ok=True)
-            plik.write_text(json.dumps(zapisane, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            # Zapis przez plik tymczasowy i zamianę nazwy: przerwany zapis nie zostawia uciętej listy celów drugiego serwera.
+            tymczasowy = plik.with_name(f".{plik.name}.{os.getpid()}.tmp")
+            tymczasowy.write_text(json.dumps(zapisane, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            os.replace(tymczasowy, plik)
         wynik: list[Cel] = []
         dozwolone = {s.serwer for s in ustawienia.sasiedzi if not s.wylaczony}
         for serwer, lista in zapisane.items():
