@@ -19,7 +19,7 @@ from .config_rozpoznanie import parsuj_flagi, wartosc_zmiennej_w_rekordzie, zmie
 
 TRYB_NAKLADKI = "nakladka"
 USTAWIENIA_Z_TRESCI = "(treść JSON)"
-# Asystent programu diagnostycznego uruchamia silnik z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym.
+# Asystent programu diagnostycznego uruchamia Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
 MIEJSCE_ASYSTENTA = "diagnostic/asystent"
 ELEMENTY = (

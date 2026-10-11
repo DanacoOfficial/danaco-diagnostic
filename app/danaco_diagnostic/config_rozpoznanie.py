@@ -97,7 +97,7 @@ def _bez_usunietego(sciezka: str | None) -> str | None:
 
 
 def narzedzie_wbudowane(program: str | None) -> bool:
-    """Czy polecenie to narzędzie wyszukiwania wbudowane w plik Claude (`rg`, `ugrep`, `bfs`): silnik uruchamia sam siebie pod tymi nazwami
+    """Czy polecenie to narzędzie wyszukiwania wbudowane w plik Claude (`rg`, `ugrep`, `bfs`): Code CLI uruchamia sam siebie pod tymi nazwami
     (argv[0]), więc `/proc/<pid>/exe` wskazuje plik Claude, ale to nie jest uruchomienie Claude. W dzienniku danaco-nexus było ich 70% wpisów."""
     return bool(program) and PurePosixPath(str(program).split(" ", 1)[0]).name in NARZEDZIA_WBUDOWANE
 
