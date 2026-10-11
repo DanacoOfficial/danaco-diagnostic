@@ -2,7 +2,7 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
 import {
-  bledyFormularza, grupujPola, liczbaZmian, miejscaRejestru, pokazWartosc, poczatkoweWartosci, pozycjaEtykieta, wysilkiModelu, zmianyFormularza,
+  bledyFormularza, grupujPola, liczbaZmian, miejscaRejestru, pokazWartosc, poczatkoweWartosci, pozycjaEtykieta, przelaczWartosc, wartosciSpozaListy, wysilkiModelu, zmianyFormularza,
 } from "../../wspolne/config-model.js";
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
 import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, przygotujPodglad, raportConfig, uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
@@ -17,6 +17,8 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
 import { widokRoznic } from "../roznice/roznice.js";
 import { naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
+
+const ETYKIETA_SPOZA_LISTY = " (spoza listy opcji)";
 
 const stan = { id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
@@ -77,6 +79,7 @@ function poleWyboruFormularza(opis, blad, katalog) {
     const dozwolone = wysilkiModelu(katalog, stan.biezace.pola.model);
     if (dozwolone) opcje = opcje.filter((o) => dozwolone.includes(o.wartosc));
   }
+  if (aktualna !== null && aktualna !== undefined && !opcje.some((o) => o.wartosc === aktualna)) opcje = opcje.concat({ wartosc: aktualna, etykieta: aktualna + ETYKIETA_SPOZA_LISTY });
   const mozeBycPuste = opis.pusty_dozwolony === true || poczatkowa === null || poczatkowa === undefined;
   return h("div", { klasa: "pole", klucz: "edycja|pole|" + stan.numer + "|" + opis.pole },
     h("label", { for: id }, opis.etykieta),
@@ -100,12 +103,7 @@ function poleLogiczne(opis, blad) {
 }
 
 function przelaczPozycje(opis, wartosc, zaznaczona) {
-  const biezaca = tablica(stan.biezace.pola[opis.pole]);
-  let nowa;
-  if (zaznaczona) nowa = biezaca.includes(wartosc) ? biezaca : biezaca.concat(wartosc);
-  else nowa = biezaca.filter((x) => x !== wartosc);
-  if (!opis.kolejnosc) nowa = tablica(opis.opcje).map((o) => o.wartosc).filter((w) => nowa.includes(w));
-  ustawPole(opis.pole, nowa);
+  ustawPole(opis.pole, przelaczWartosc(tablica(stan.biezace.pola[opis.pole]), tablica(opis.opcje), wartosc, zaznaczona, opis.kolejnosc));
 }
 
 function przesunPozycje(opis, indeks, kierunek) {
@@ -129,7 +127,8 @@ function kolejnoscPozycji(opis) {
 function poleWielokrotne(opis, blad) {
   const wybrane = tablica(stan.biezace.pola[opis.pole]);
   const id = idPola(opis.pole);
-  const opcje = tablica(opis.opcje);
+  const spozaListy = [...new Set(wartosciSpozaListy(opis.opcje, tablica(stan.poczatek.pola[opis.pole]).concat(wybrane)))];
+  const opcje = tablica(opis.opcje).concat(spozaListy.map((w) => ({ wartosc: w, etykieta: w + ETYKIETA_SPOZA_LISTY })));
   return h("fieldset", { klasa: "config-edycja-zestaw config-edycja-szerokie", klucz: "edycja|zestaw|" + stan.numer + "|" + opis.pole, "aria-describedby": opisyPowiazane(opis, blad) },
     h("legend", null, opis.etykieta),
     opcje.length ? h("div", { klasa: "config-edycja-opcje" }, opcje.map((o) => h("label", { klasa: "config-edycja-opcja", klucz: "edycja|opcja|" + opis.pole + "|" + o.wartosc, opis: o.opis || null },
@@ -263,7 +262,7 @@ export function widokEdycjiConfig(t) {
   const katalog = katalogConfig();
   if (!m.dane || !katalog.dane) {
     const blad = m.blad || katalog.blad;
-    return Object.assign(baza, { tresc: [blad ? bladPobierania(blad, () => { pobierzMiejsce(t.id, true); pobierzKatalog(true); }, "config-edycja|blad") : ladowanie("Wczytuję miejsce i katalog opcji…", "config-edycja|ladowanie")] });
+    return Object.assign(baza, { tresc: [blad ? bladPobierania(blad, () => { if (m.blad) pobierzMiejsce(t.id, true); if (katalog.blad) pobierzKatalog(true); }, "config-edycja|blad") : ladowanie("Wczytuję miejsce i katalog opcji…", "config-edycja|ladowanie")] });
   }
   przygotujStan(t.id, m.dane, katalog.dane);
   const serwerZapisu = (raportConfig().dane || {}).serwer_zapisu;

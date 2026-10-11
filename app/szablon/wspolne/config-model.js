@@ -172,10 +172,31 @@ export function rownaWartosc(a, b, kolejnosc) {
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return false;
     if (kolejnosc) return a.every((x, i) => x === b[i]);
-    const wzor = new Set(a);
-    return b.every((x) => wzor.has(x));
+    const licznik = new Map();
+    for (const x of a) licznik.set(x, (licznik.get(x) || 0) + 1);
+    for (const x of b) {
+      const reszta = licznik.get(x) || 0;
+      if (!reszta) return false;
+      licznik.set(x, reszta - 1);
+    }
+    return true;
   }
   return a === b;
+}
+
+/* Wartości zapisane w polu wielokrotnym, których nie ma w katalogu opcji: formularz ich nie gubi i pokazuje do świadomego odznaczenia. */
+export function wartosciSpozaListy(opcje, wybrane) {
+  const znane = new Set((Array.isArray(opcje) ? opcje : []).map((o) => o.wartosc));
+  return (Array.isArray(wybrane) ? wybrane : []).filter((w) => !znane.has(w));
+}
+
+/* Zaznaczenie albo odznaczenie jednej pozycji; bez `kolejnosc` pozycje z katalogu idą w jego porządku, a wartości spoza katalogu zostają. */
+export function przelaczWartosc(biezaca, opcje, wartosc, zaznaczona, kolejnosc) {
+  const lista = Array.isArray(biezaca) ? biezaca : [];
+  const nowa = zaznaczona ? (lista.includes(wartosc) ? lista : lista.concat(wartosc)) : lista.filter((x) => x !== wartosc);
+  if (kolejnosc) return nowa;
+  const wedlugKatalogu = (Array.isArray(opcje) ? opcje : []).map((o) => o.wartosc).filter((w) => nowa.includes(w));
+  return wedlugKatalogu.concat(wartosciSpozaListy(opcje, nowa));
 }
 
 export function edytowalnePola(katalog) {

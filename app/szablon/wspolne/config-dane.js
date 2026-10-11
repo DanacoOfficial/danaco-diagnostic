@@ -17,7 +17,7 @@ function pustyWpisConfig() {
   return { dane: null, blad: null, kod: null, trwa: false, pobrano: 0 };
 }
 
-const pamiec = { raport: pustyWpisConfig(), katalog: pustyWpisConfig(), miejsca: new Map(), historia: { ...pustyWpisConfig(), zmiany: [], dalej: null, miejsce: null, trwaDalej: false }, zmiany: new Map() };
+const pamiec = { raport: pustyWpisConfig(), katalog: pustyWpisConfig(), miejsca: new Map(), historia: { ...pustyWpisConfig(), zmiany: [], dalej: null, miejsce: null, trwaDalej: false }, zmiany: new Map(), numerHistorii: 0 };
 
 export function raportConfig() {
   return pamiec.raport;
@@ -75,9 +75,10 @@ export function pobierzRaport(wymus) {
   wczytaj(w, "/api/danaco-config/raport", LIMIT_RAPORTU_MS);
 }
 
+/* Po błędzie odczytu katalog nie jest pobierany ponownie przy kolejnych rysowaniach widoku; ponowienie wyłącznie z `wymus` (przycisk „Spróbuj ponownie”). */
 export function pobierzKatalog(wymus) {
   const w = pamiec.katalog;
-  if (!wymus && (w.pobrano && w.dane)) return;
+  if (w.trwa || (!wymus && w.pobrano)) return;
   wczytaj(w, "/api/danaco-config/katalog", LIMIT_ODCZYTU_CONFIG_MS);
 }
 
@@ -93,13 +94,18 @@ export function pobierzZmiane(commit) {
   wczytaj(w, "/api/danaco-config/zmiana?commit=" + encodeURIComponent(commit), LIMIT_ODCZYTU_CONFIG_MS);
 }
 
+/* Ostatnie żądanie wygrywa: odpowiedź starszego żądania (inny filtr miejsca albo ponowienie) nie zmienia pamięci. */
 export function pobierzHistorie(miejsce, wymus) {
   const h0 = pamiec.historia;
-  if (h0.trwa || (!wymus && h0.pobrano && h0.miejsce === miejsce)) return;
-  if (h0.miejsce !== miejsce) Object.assign(h0, { zmiany: [], dalej: null, dane: null, miejsce });
+  const cel = miejsce || null;
+  if (!wymus && h0.miejsce === cel && (h0.trwa || h0.pobrano)) return;
+  if (h0.miejsce !== cel) Object.assign(h0, { zmiany: [], dalej: null, dane: null, blad: null, kod: null, pobrano: 0, miejsce: cel });
+  const numer = ++pamiec.numerHistorii;
   h0.trwa = true;
-  const zapytanie = "?limit=" + KROK_HISTORII + (miejsce ? "&miejsce=" + encodeURIComponent(miejsce) : "");
+  h0.trwaDalej = false;
+  const zapytanie = "?limit=" + KROK_HISTORII + (cel ? "&miejsce=" + encodeURIComponent(cel) : "");
   zadanieJson(app.adres, "/api/danaco-config/historia" + zapytanie, { limit: LIMIT_ODCZYTU_CONFIG_MS }).then((r) => {
+    if (numer !== pamiec.numerHistorii) return;
     if (zapiszOdpowiedz(h0, r)) {
       h0.zmiany = r.dane.zmiany || [];
       h0.dalej = r.dane.dalej || null;
@@ -111,10 +117,12 @@ export function pobierzHistorie(miejsce, wymus) {
 export async function pobierzDalejHistorii() {
   const h0 = pamiec.historia;
   if (h0.trwa || h0.trwaDalej || !h0.dalej) return;
+  const numer = pamiec.numerHistorii;
   h0.trwaDalej = true;
   odswiezWidok();
   const zapytanie = "?limit=" + KROK_HISTORII + "&po=" + encodeURIComponent(h0.dalej) + (h0.miejsce ? "&miejsce=" + encodeURIComponent(h0.miejsce) : "");
   const r = await zadanieJson(app.adres, "/api/danaco-config/historia" + zapytanie, { limit: LIMIT_ODCZYTU_CONFIG_MS });
+  if (numer !== pamiec.numerHistorii) return;
   h0.trwaDalej = false;
   if (r.siec && r.dane && r.dane.ok === true) {
     h0.zmiany = h0.zmiany.concat(r.dane.zmiany || []);
@@ -141,6 +149,8 @@ export function uniewaznijDaneConfig() {
   pamiec.miejsca.clear();
   pamiec.zmiany.clear();
   pamiec.historia.pobrano = 0;
+  pamiec.numerHistorii += 1;
+  Object.assign(pamiec.historia, { trwa: false, trwaDalej: false });
   odswiezWidok();
 }
 

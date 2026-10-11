@@ -2,7 +2,7 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { ETYKIETY_KATEGORII, etykietaElementu, etykietyPol, opisBinarki, pokazWartosc, splaszczPola } from "../../wspolne/config-model.js";
-import { katalogConfig, miejsceConfig, pobierzMiejsce, raportConfig } from "../../wspolne/config-dane.js";
+import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, raportConfig } from "../../wspolne/config-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie, plakietkaStatusu, plakietkaWyniku } from "../../wspolne/elementy-config.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -49,6 +49,11 @@ function blokKonfiguracji(dane, katalog) {
   return blok({ klucz: "config-miejsce-pola", tytul: "Konfiguracja miejsca", klasaTytulu: "k-tytul-karty", podtytul: "Wartości z pliku miejsca w repozytorium. Zmienia się je przyciskiem „Zmień konfigurację”." }, faktySzczegolow(pary));
 }
 
+function blokKatalogu(katalog) {
+  return blok({ klucz: "config-miejsce-pola", tytul: "Konfiguracja miejsca", klasaTytulu: "k-tytul-karty" },
+    katalog.blad ? bladPobierania(katalog.blad, () => pobierzKatalog(true), "config-miejsce|blad-katalogu") : ladowanie("Wczytuję katalog opcji…", "config-miejsce|ladowanie-katalogu"));
+}
+
 function blokTresciMiejsca(dane) {
   const sekcje = tablica(dane.sekcje);
   return blok({ klucz: "config-miejsce-tresc", tytul: "Treść", klasaTytulu: "k-tytul-karty", podtytul: "Instrukcje i opisy miejsca. Treść wpisuje właściciel; agent przygotowuje tylko strukturę." },
@@ -87,7 +92,7 @@ export function widokMiejscaConfig(t) {
       m.blad ? komunikat("uwaga", m.blad + " Pokazuję dane sprzed chwili.", null) : null,
       r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
-      katalog.dane ? blokKonfiguracji(m.dane, katalog) : null,
+      katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogu(katalog),
       blokTresciMiejsca(m.dane),
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),

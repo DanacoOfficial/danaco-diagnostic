@@ -211,3 +211,47 @@ test("nazwa elementu profilu: znana z listy, nieznana z wielką literą", () => 
   assert.equal(m.etykietaElementu("tryb uprawnień"), "Tryb uprawnień");
   assert.equal(m.etykietaElementu("nowy element"), "Nowy element");
 });
+
+test("porównanie tablic bez kolejności liczy powtórzenia: [a,a,b] i [a,b,b] różnią się", () => {
+  assert.equal(m.rownaWartosc(["a", "a", "b"], ["a", "b", "b"], false), false);
+  assert.equal(m.rownaWartosc(["a", "b", "b"], ["b", "a", "b"], false), true);
+  assert.equal(m.rownaWartosc(["a", "a"], ["a"], false), false);
+  assert.equal(m.rownaWartosc([], [], false), true);
+});
+
+test("zmiana pola wielokrotnego z powtórzeniami jest wykrywana", () => {
+  const katalog = { pola: [{ pole: "konta", typ: "wielokrotny", edytowalne: true }] };
+  const poczatek = { pola: { konta: ["a", "a", "b"] }, tresc: {} };
+  const zmiana = m.zmianyFormularza(poczatek, { pola: { konta: ["a", "b", "b"] }, tresc: {} }, katalog);
+  assert.deepEqual(zmiana.pola, { konta: ["a", "b", "b"] });
+});
+
+const OPCJE = [{ wartosc: "a" }, { wartosc: "b" }, { wartosc: "c" }];
+
+test("przełączanie pozycji bez kolejności zachowuje wartości spoza katalogu opcji", () => {
+  assert.deepEqual(m.przelaczWartosc(["a", "stara"], OPCJE, "c", true, false), ["a", "c", "stara"]);
+  assert.deepEqual(m.przelaczWartosc(["stara", "a", "c"], OPCJE, "a", false, false), ["c", "stara"]);
+  assert.deepEqual(m.przelaczWartosc(["c", "a"], OPCJE, "b", true, false), ["a", "b", "c"]);
+  assert.deepEqual(m.przelaczWartosc(["stara"], OPCJE, "stara", false, false), []);
+});
+
+test("przełączanie pozycji z kolejnością dopisuje na końcu i nie przestawia reszty", () => {
+  assert.deepEqual(m.przelaczWartosc(["c", "stara", "a"], OPCJE, "b", true, true), ["c", "stara", "a", "b"]);
+  assert.deepEqual(m.przelaczWartosc(["c", "a"], OPCJE, "a", true, true), ["c", "a"]);
+  assert.deepEqual(m.przelaczWartosc(["c", "stara", "a"], OPCJE, "a", false, true), ["c", "stara"]);
+});
+
+test("przełączenie pozycji nie zmienia zapisanej wartości spoza listy w podglądzie zmian", () => {
+  const katalog = { pola: [{ pole: "konta", typ: "wielokrotny", edytowalne: true, opcje: OPCJE }] };
+  const poczatek = { pola: { konta: ["a", "stara"] }, tresc: {} };
+  const wlaczone = m.przelaczWartosc(poczatek.pola.konta, OPCJE, "b", true, false);
+  const wylaczone = m.przelaczWartosc(wlaczone, OPCJE, "b", false, false);
+  assert.deepEqual(m.zmianyFormularza(poczatek, { pola: { konta: wylaczone }, tresc: {} }, katalog).pola, {});
+  assert.deepEqual(m.zmianyFormularza(poczatek, { pola: { konta: wlaczone }, tresc: {} }, katalog).pola, { konta: ["a", "b", "stara"] });
+});
+
+test("wartości spoza listy opcji: tylko zapisane i nieznane w katalogu", () => {
+  assert.deepEqual(m.wartosciSpozaListy(OPCJE, ["a", "x", "y"]), ["x", "y"]);
+  assert.deepEqual(m.wartosciSpozaListy(undefined, ["x"]), ["x"]);
+  assert.deepEqual(m.wartosciSpozaListy(OPCJE, null), []);
+});
