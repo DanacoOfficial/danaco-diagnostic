@@ -58,13 +58,13 @@ def kontener_z_bledem(kontener: dict[str, Any]) -> bool:
 
 def _dysk_kosza(punkt: str, sciezka_kosza: str) -> bool:
     """Czy dysk o tym punkcie montowania to dysk kosza: punkt jest nadrzędny wobec ścieżki kosza albo oba leżą na tym samym urządzeniu (lista dysków
-    pokazuje najkrótszy punkt urządzenia, np. alias `/danaco` obok `/danaco-nexus`). `/danaco` jako ostatnia deska ratunku, gdy ścieżek nie da się odczytać."""
+    pokazuje jeden punkt urządzenia, katalog główny serwera, a kosz może leżeć na tym samym urządzeniu pod innym punktem)."""
     if sciezka_kosza == punkt or sciezka_kosza.startswith(punkt.rstrip("/") + "/"):
         return True
     try:
         return os.stat(punkt).st_dev == os.stat(sciezka_kosza).st_dev
     except OSError:
-        return punkt == "/danaco"
+        return False
 
 
 def punkt_dysku_kosza(dyski: Any, sciezka_kosza: str) -> str | None:
