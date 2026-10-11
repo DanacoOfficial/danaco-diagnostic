@@ -591,7 +591,8 @@ async function pobierzZaznaczone(serwer, katalog, nazwy) {
   }
 }
 
-export const ROZSZERZENIA_OBRAZOW = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+const CZAS_POBIERANIA_PODGLADU_MS = 60000;
+export const ROZSZERZENIA_OBRAZOW =/\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 async function adresPodgladu(serwer, sciezka) {
   const w = await zapytaniePlikow("/api/pliki/pobierz", { serwer, sciezka, podglad: true });
@@ -607,14 +608,19 @@ export async function wczytajPodglad(t) {
   const adres = await adresPodgladu(t.serwer, t.sciezka);
   let dane = null;
   if (adres) {
+    // Odpowiedź bez końca (zawieszone łącze do drugiego serwera) kończy się błędem podglądu, a nie wiecznym ładowaniem.
+    const przerwanie = new AbortController();
+    const stoper = setTimeout(() => przerwanie.abort(), CZAS_POBIERANIA_PODGLADU_MS);
     try {
-      const odp = await fetch(adres, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+      const odp = await fetch(adres, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: przerwanie.signal });
       if (odp.ok) {
         const blob = await odp.blob();
         dane = await new Promise((gotowe) => { const r = new FileReader(); r.onload = () => gotowe(r.result); r.onerror = () => gotowe(null); r.readAsDataURL(blob); });
       }
     } catch (_) {
       dane = null;
+    } finally {
+      clearTimeout(stoper);
     }
   }
   if (ed.podglad && ed.podglad.klucz === klucz) { ed.podglad.adres = dane; ed.podglad.blad = !dane; odswiezWidok(); }

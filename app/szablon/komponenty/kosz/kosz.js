@@ -129,11 +129,15 @@ function zniknieZa(w) {
 
 async function pobierzKosz(serwer, zachowajZaznaczenie) {
   const kz = app.kosz;
-  if (kz.trwa === serwer) return;
+  // Pierwsze wczytanie kosza trwa kilka sekund (setki tysięcy wpisów): „Szukaj w całym koszu” kliknięte w tym czasie ma uruchomić nowe
+  // zapytanie z tekstem, a odpowiedź na poprzednie zostaje odrzucona (porównanie tekstu szukania), zamiast zniknąć bez śladu.
+  if (kz.klucz !== serwer && kz.trwa !== serwer) kz.szukajWKoszu = "";
+  const szukaj = kz.szukajWKoszu;
+  if (kz.trwa === serwer && kz.trwaSzukanie === szukaj) return;
   kz.trwa = serwer;
-  if (kz.klucz !== serwer) kz.szukajWKoszu = "";
-  const w = await zapytaniePlikow("/api/kosz/lista", kz.szukajWKoszu ? { serwer, szukaj: kz.szukajWKoszu } : { serwer }, LIMIT_KOSZA_MS);
-  if (kz.trwa !== serwer) return;
+  kz.trwaSzukanie = szukaj;
+  const w = await zapytaniePlikow("/api/kosz/lista", szukaj ? { serwer, szukaj } : { serwer }, LIMIT_KOSZA_MS);
+  if (kz.trwa !== serwer || kz.trwaSzukanie !== szukaj) return;
   kz.trwa = false;
   if (kz.klucz !== serwer) Object.assign(kz, { rozmiary: {}, zaznaczone: new Set(), limit: KROK_LISTY_KOSZA, usuwany: null, usuwanieZaznaczonych: false, komunikat: null, oproznianie: null });
   kz.klucz = serwer;
