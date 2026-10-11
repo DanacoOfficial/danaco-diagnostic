@@ -12,6 +12,7 @@ from typing import Any
 from .kontekst import BladPolecenia, Kontekst
 
 LIMIT_POLECENIA_S = 20.0
+LICZBA_PROB_ODCZYTU = 2
 MAKS_DLUGOSC_NAZWY = 120
 # Pierwszy znak bez myślnika: nazwa trafia do systemctl jako argument, a „-Hhost.timer” byłoby opcją (połączenie z innym hostem).
 ZNAKI_NAZWY = r"[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]*"
@@ -44,10 +45,14 @@ def odczytaj_bloki(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ...]) 
     """Właściwości jednostek jednym wywołaniem `systemctl show`, po bloku na jednostkę, w kolejności odpowiedzi systemu."""
     if not nazwy:
         return []
-    kod, tekst = k.uruchom(["systemctl", "show", "--timestamp=unix", "--no-pager", "-p", ",".join(wlasciwosci), *nazwy], LIMIT_POLECENIA_S)
-    if kod != 0:
-        raise BladPolecenia("Polecenie systemctl show zakończyło się błędem.")
-    return rozbierz_show(tekst)
+    polecenie = ["systemctl", "show", "--timestamp=unix", "--no-pager", "-p", ",".join(wlasciwosci), *nazwy]
+    # Kod wyjścia różny od zera bez przyczyny w jednostkach to chwilowy brak magistrali systemd (przeładowanie konfiguracji, restart systemd):
+    # jedno ponowienie oszczędza sekcjom usług i zadań pustej próbki oraz wpisu błędu w dzienniku.
+    for _ in range(LICZBA_PROB_ODCZYTU):
+        kod, tekst = k.uruchom(polecenie, LIMIT_POLECENIA_S)
+        if kod == 0:
+            return rozbierz_show(tekst)
+    raise BladPolecenia("Polecenie systemctl show zakończyło się błędem.")
 
 
 def odczytaj_wlasciwosci(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ...]) -> dict[str, dict[str, str]]:

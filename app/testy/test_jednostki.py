@@ -52,6 +52,11 @@ class TestJednostek(unittest.TestCase):
         k, _ = self.kontekst([(0, "ActiveState=active\n")])
         self.assertEqual(jednostki.odczytaj_jedna(k, "sshd.service", ("ActiveState",)), {"ActiveState": "active"})
 
+    def test_chwilowy_blad_magistrali_jest_ponawiany_raz(self) -> None:
+        k, polecenia = self.kontekst([(1, ""), (0, "Id=a.service\nActiveState=active\n")])
+        self.assertEqual(jednostki.odczytaj_bloki(k, ["a.service"], ("Id", "ActiveState")), [{"Id": "a.service", "ActiveState": "active"}])
+        self.assertEqual(len(polecenia), 2)
+
     def test_blad_polecenia(self) -> None:
         k, _ = self.kontekst([(1, "")])
         with self.assertRaises(BladPolecenia):

@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import dyski_szczegoly, punkty_kopii
+from . import dyski_szczegoly, pamiec_procesu, punkty_kopii
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -185,6 +185,8 @@ class Usluga:
             self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
             self._ostatnia_probka = time.monotonic()
         self.wyniki_maszyn.sprzatnij()
+        # Wątki żądań HTTP giną, a ich areny malloc zatrzymują wolną pamięć: bez oddawania jej usługa rosła do limitu jednostki.
+        pamiec_procesu.zwolnij_nieuzywana()
 
     def _petla_zbierania(self) -> None:
         while not self._zatrzymaj.is_set():
@@ -323,6 +325,7 @@ class Usluga:
         signal.set_wakeup_fd(budzik_zapis.fileno(), warn_on_full_buffer=False)
         for sygnal in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sygnal, lambda *_: None)
+        pamiec_procesu.ogranicz_areny()
         self.start()
         powiadom_systemd(f"READY=1\nSTATUS=Nasłuch: {', '.join(self.ustawienia.nasluch)}:{self.ustawienia.port}")
         dziennik.info(f"start serwer={self.ustawienia.serwer} nasluch={','.join(self.ustawienia.nasluch)}:{self.ustawienia.port} wyjscie={self.ustawienia.wyjscie}")
