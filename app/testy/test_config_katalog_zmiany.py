@@ -39,30 +39,41 @@ class PodstawaKatalogu(PrzypadekZKatalogiem):
 
 
 class TestKatalogu(PodstawaKatalogu):
-    def test_listy_z_katalogu_opcji_i_z_systemu(self) -> None:
+    def test_listy_z_modulu_profili_i_systemu(self) -> None:
         opcje = self.katalog_opcji["opcje"]
         self.assertEqual([m["wartosc"] for m in opcje["modele"]], ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
-        self.assertEqual([n["wartosc"] for n in opcje["narzedzia"]][:3], ["Bash", "Edit", "Glob"])
-        self.assertEqual([m["wartosc"] for m in opcje["mcp"]], ["danaco-programy"])
+        self.assertEqual([n["wartosc"] for n in opcje["narzedzia"]], list(ck.NARZEDZIA_WBUDOWANE))
+        self.assertNotIn("mcp", opcje)
+        self.assertEqual(opcje["narzedzia_mcp"], [])
         self.assertEqual([r["wartosc"] for r in opcje["rodzaje"]], ["asystent-aplikacji"])
         self.assertEqual([k["wartosc"] for k in opcje["konta_claude"]], ["konto-1", "konto-2", "konto-10"])
         self.assertEqual([w["wartosc"] for w in opcje["wysilki"]], ["low", "medium", "high", "xhigh", "max"])
         self.assertEqual([s["wartosc"] for s in opcje["serwery"]], ["danaco-nexus"])
 
-    def test_pola_bez_katalogu_opcji_sa_nieedytowalne_z_powodem(self) -> None:
+    def test_narzedzia_mcp_z_profili_bez_powtorzen(self) -> None:
+        profile = self.korzen / "danaco-code-cli-config" / "profile"
+        zapisz_json(profile / "asystent-aplikacji" / "profil.json", {"opis": "Asystent.", "narzedzia_mcp": ["mcp__danaco-programs__lista", "mcp__danaco-programs__opis"]})
+        zapisz_json(profile / "sesja-wlasciciela" / "profil.json", {"narzedzia_mcp": ["mcp__danaco-programs__opis", "mcp__danaco-programs__uruchom"]})
+        opcje = ck.zbuduj(self.u)["opcje"]
+        self.assertEqual([n["wartosc"] for n in opcje["narzedzia_mcp"]], ["mcp__danaco-programs__lista", "mcp__danaco-programs__opis", "mcp__danaco-programs__uruchom"])
+
+    def test_pola_bez_listy_wyboru_i_z_profilu_rodzaju_sa_nieedytowalne_z_powodem(self) -> None:
         po_nazwie = {p["pole"]: p for p in self.opisy}
-        for pole in ("hooki", "skille", "terytorium.zapis", "terytorium.siec"):
+        for pole in ("hooki", "skille"):
             self.assertFalse(po_nazwie[pole]["edytowalne"], pole)
-            self.assertIn("Katalog opcji", po_nazwie[pole]["powod"])
+            self.assertIn("profilu rodzaju", po_nazwie[pole]["powod"])
+        for pole in ("terytorium.zapis", "terytorium.siec"):
+            self.assertFalse(po_nazwie[pole]["edytowalne"], pole)
+            self.assertEqual(po_nazwie[pole]["powod"], "Lista wyboru tego pola jest pusta.")
         for pole in ("model", "narzedzia", "uprawnienia.tryb", "konta", "pamiec.dni", "tresc.dynamiczne"):
             self.assertTrue(po_nazwie[pole]["edytowalne"], pole)
         self.assertFalse(po_nazwie["zmienne"]["edytowalne"])
 
-    def test_dopisanie_pliku_katalogu_wlacza_pole(self) -> None:
+    def test_plik_w_zniesionym_katalogu_opcji_nie_wlacza_pola(self) -> None:
         zapisz_json(self.korzen / "danaco-code-cli-config" / "opcje" / "hooki.json", ["blokada-sekretow", {"nazwa": "kontrola-zapisu", "opis": "Kontrola zapisu"}])
         po_nazwie = {p["pole"]: p for p in ck.zbuduj(self.u)["pola"]}
-        self.assertTrue(po_nazwie["hooki"]["edytowalne"])
-        self.assertEqual([o["wartosc"] for o in po_nazwie["hooki"]["opcje"]], ["blokada-sekretow", "kontrola-zapisu"])
+        self.assertFalse(po_nazwie["hooki"]["edytowalne"])
+        self.assertNotIn("opcje", po_nazwie["hooki"])
 
     def test_opisy_sekcji(self) -> None:
         self.assertEqual([s["sekcja"] for s in self.katalog_opcji["sekcje"]], ["tozsamosc", "instrukcja", "zasady", "styl", "produkt"])
@@ -106,9 +117,13 @@ class TestZmianPol(PodstawaKatalogu):
             cz.zastosuj_pola(self.pola, ["model"], self.opisy, self.modele)
 
     def test_wysilek_musi_pasowac_do_modelu(self) -> None:
-        blad = self.odmowa({"model": "claude-haiku-5-5", "wysilek": "max"})
-        self.assertIn("nie jest dostępny dla modelu claude-haiku-5-5", blad.komunikat)
-        nowe, _ = self.zastosuj({"model": "claude-haiku-5-5", "wysilek": "low"})
+        # Modele modułu mają wszystkie poziomy wysiłku; kontrolę sprawdza model z węższą listą.
+        self.assertTrue(all(m["wysilki"] == list(ck.POZIOMY_WYSILKU) for m in self.modele))
+        modele = [{**m, "wysilki": ["low", "medium", "high"]} if m["wartosc"] == "claude-haiku-5-5" else m for m in self.modele]
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_pola(self.pola, {"model": "claude-haiku-5-5", "wysilek": "max"}, self.opisy, modele)
+        self.assertIn("nie jest dostępny dla modelu claude-haiku-5-5", kontekst.exception.komunikat)
+        nowe, _ = cz.zastosuj_pola(self.pola, {"model": "claude-haiku-5-5", "wysilek": "low"}, self.opisy, modele)
         self.assertEqual(nowe["wysilek"], "low")
 
     def test_usuniecie_pola_opcjonalnego(self) -> None:
