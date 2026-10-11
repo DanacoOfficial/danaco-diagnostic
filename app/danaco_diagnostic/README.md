@@ -16,6 +16,7 @@ w `README.md` katalogu diagnostyki.
 | `__init__.py` | stałe programu, wersja programu i kontraktu | admin | tak |
 | `__main__.py` | polecenia: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `pliki`, `zadania-szczegoly`, `zarzadzanie-odczyt` | admin | tak |
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
+| `krytyczne.py` | wbudowana lista obiektów krytycznych dla serwera (usługi, kontenery, zadania) i teksty ostrzeżeń „Obiekt krytyczny dla serwera. <skutek>” dla okien potwierdzenia; niczego nie blokuje | admin | tak |
 | `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) | admin | tak |
 | `asystent_rozmowy.py` | historia rozmów asystenta na serwerze (`data/asystent/rozmowy.json`, 0600): wczytanie odporne na uszkodzenia, zapis atomowy, retencja 30 dni | admin | tak |
 | `asystent_proces.py` | proces asystenta na koncie miejsca Code CLI: program, argumenty i zmienne od usługi, token potokiem (polecenie `asystent`) | admin | tak |
@@ -89,7 +90,7 @@ w `README.md` katalogu diagnostyki.
 | `uprawnienia.py` | uprawnienia plików i katalogów w eksploratorze: zasady drzew danych, otwieranie bez dowiązań, podgląd i zmiana (także rekurencyjna) właściciela, grupy, praw i ACL (`uprawnienia-odczyt`, `-podglad`, `-ustaw`) | admin | tak |
 | `wlasciwosci.py` | właściwości pliku i katalogu: dane z `lstat`, typ zawartości po początku pliku, system plików, rozmiar katalogu na żądanie z limitami, suma SHA-256 (`wlasciwosci-odczyt`, `-rozmiar`, `-suma`) oraz wykonawca łączący operacje przenoszenia, kopiowania i pakowania | admin | tak |
 | `historia_sciezki.py` | historia jednej ścieżki z dziennika akcji: zmiany zapisane przez stronę, wpisy „start” bez wyniku | admin | tak |
-| `kopiowanie.py` | przenoszenie i kopiowanie wpisu do katalogu na tym samym serwerze (`przenies`, `kopiuj`): konflikt nazwy jak przy przywracaniu z kosza, ochrona katalogów chronionych, kosz tylko do odczytu | admin | tak |
+| `kopiowanie.py` | przenoszenie i kopiowanie wpisu do katalogu na tym samym serwerze (`przenies`, `kopiuj`): konflikt nazwy jak przy przywracaniu z kosza, oznaczenie wpisów krytycznych (ostrzeżenie zamiast odmowy), kosz tylko do odczytu | admin | tak |
 | `archiwum_zip.py` | pakowanie pliku lub katalogu (albo kilku zaznaczonych wpisów jednego katalogu, `nazwy`) do ZIP obok źródła (`spakuj`): limity rozmiaru, wpisów i czasu, dowiązania bez rozwijania, archiwum składane pod nazwą tymczasową | admin | tak |
 | `katalog_terminala.py` | sprawdzenie katalogu startowego terminala (`katalog-terminala`, tylko odczyt): istnieje, jest katalogiem, nie leży w koszu (także po obiekcie), konto terminala może do niego wejść; wynik to ścieżka rzeczywista | admin | tak |
 | `podglady_uprawnien.py` | jednorazowe tokeny podglądu zmiany uprawnień (HMAC, 5 minut, zużywane raz) | admin | tak |
