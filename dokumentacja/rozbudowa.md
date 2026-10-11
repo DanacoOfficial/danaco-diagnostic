@@ -114,12 +114,12 @@ Do zrobienia w etapie 1, po kolei:
    właściciela (komputer: twarz, telefon: odcisk palca).
 
 ## Jak przejąć tę pracę na innym koncie
-1. Sesja źródłowa: `65b14cfa` (konto `admin`, katalog sesji `/danaco/sesje/admin/2026-10-06-65b14cfa`).
-2. Na koncie przejmującym: `danaco-przejmij-sesje 65b14cfa`, potem `cd /danaco && claude --resume
-   65b14cfa-9eb3-48ac-87ae-3fe2f83ac555` (albo w aplikacji: nowa sesja w `/danaco` i wznowienie z listy).
-   Gdy wznowienie się nie da: nowa sesja, polecenie „przejmij sesję 65b14cfa i kontynuuj rozbudowę diagnostyki”.
-3. Kontynuujący czyta ten plik i `git -C /danaco-projects/danaco-diagnostic/repozytorium log --oneline -5`
-   (gałąź `main`) i zaczyna od sekcji „Następny krok”.
+1. Spis sesji do przejęcia: `danaco-przejmij-sesje --lista`. Sesja źródłowa rozbudowy to `65b14cfa` (konto `admin`, 06.10.2026); katalog sesji
+   znika (do kosza) po 48 h bez aktywności, więc stan pracy jest w tym pliku i w `git log`, nie w katalogu sesji.
+2. Na koncie przejmującym: `danaco-przejmij-sesje <id lub fragment nazwy>`, potem `claude --resume <id>` w katalogu, który poda polecenie.
+   Gdy wznowienie się nie da: nowa sesja w katalogu repozytorium i polecenie „przejmij sesję 65b14cfa i kontynuuj rozbudowę diagnostyki”.
+3. Kontynuujący czyta ten plik i
+   `git -C /danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic log --oneline -5` (gałąź `main`) i zaczyna od sekcji „Następny krok”.
 4. Zasady właściciela, których trzymać się bezwzględnie: odpowiedzi krótkie i prostym językiem; tylko jasny
    motyw; ekrany bez akapitów objaśnień; poczta Nexusa (danaco-nexus) nie do tych celów — tylko
    `noreply@danaco-group.pl` na poczcie firmowej; zapis stanu w tym pliku po każdym kroku; commit po każdym kroku.
@@ -383,6 +383,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   `cross-platform`, wartość z przeglądarki ograniczona do dwóch słów), żeby po następnej próbie było widać, co urządzenie przekazało.
   Wymóg potwierdzenia tożsamości zostaje bez zmian (zmiana należy do właściciela). Ikona aplikacji wymieniona na znak Danaco Group
   (`aplikacja/ikony/znak-zrodlo.png`, opis w README katalogu); zainstalowana aplikacja odświeża ikonę po jakimś czasie albo po ponownej instalacji.
+
 ## Funkcja W: właściwości plików i katalogów (gałąź `funkcja-wlasciwosci`)
 - Stan 08.10.2026 (agent Sonnet 5.5, start z `main` `fdab0a9`): nowe moduły `wlasciwosci.py`, `kopiowanie.py`, `archiwum_zip.py`,
   `historia_sciezki.py`; okno `#okno-wlasciwosci` zastąpiło `#okno-uprawnien` (logika uprawnień bez zmian, tylko osadzona w zakładce i
