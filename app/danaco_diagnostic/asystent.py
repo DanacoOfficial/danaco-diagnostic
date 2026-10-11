@@ -58,6 +58,11 @@ MAKS_KROKOW_NARZEDZI_W_OPISIE = 140
 MAKS_POLECENIA_W_DZIENNIKU = 300
 MAKS_WYNIKU_W_DZIENNIKU = 200
 MAKS_POWODU_PORAZKI = 400
+KODY_WYJSCIA_JEDNOSTKI = {
+    127: "nie znaleziono polecenia", 200: "jednostka nie weszła do katalogu roboczego (WorkingDirectory): konto asystenta nie ma do niego dostępu albo go nie ma",
+    203: "jednostka nie uruchomiła programu (exec)", 216: "grupa konta asystenta jest niepoprawna", 217: "konto asystenta (User) nie istnieje albo jest niedostępne",
+    226: "jednostka nie założyła izolacji (namespace) z właściwości miejsca",
+}
 PULS_S = 15.0
 PROBY_KONT = 6
 # Limit odpowiedzi, gdy jednostka miejsca nie ma `RuntimeMaxSec` (profil bez `limity.czas_s`); wtedy usługa sama ustawia go w jednostce.
@@ -436,7 +441,10 @@ class Tlumacz:
         wynik = self.wynik or {}
         czesci = [str(wynik.get("subtype") or ""), str(wynik.get("result") or ""), *(str(b) for b in wynik.get("errors") or [] if isinstance(b, (str, int, float))), self.stderr, self.stderr_jednostki]
         tekst = " ".join(" ".join(c.split()) for c in czesci if c.strip())
-        return json.dumps(skroc(zamaskuj(tekst), MAKS_POWODU_PORAZKI) if tekst else "brak opisu", ensure_ascii=False)
+        if not tekst:
+            # `systemd-run --quiet` nic nie pisze, gdy jednostka nie może wystartować; powód podaje tylko kod wyjścia (man systemd.exec, „Process exit codes”).
+            tekst = KODY_WYJSCIA_JEDNOSTKI.get(self.kod_wyjscia, "brak opisu") if self.kod_wyjscia is not None else "brak opisu"
+        return json.dumps(skroc(zamaskuj(tekst), MAKS_POWODU_PORAZKI), ensure_ascii=False)
 
     def tekst_odpowiedzi(self) -> str:
         wynik = self.wynik or {}

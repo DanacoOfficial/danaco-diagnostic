@@ -580,6 +580,13 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertIn("serwer MCP `danaco-programs` z katalogiem", tresc)
         self.assertNotIn("danaco-programy", tresc)
 
+    def test_jednostka_bez_wejscia_do_katalogu_roboczego_ma_w_dzienniku_opis_kodu_200(self) -> None:
+        self.uruchamiacz.procesy = [ProcesProbny([], kod=200)]
+        self.zdarzenia()
+        wpis = next(t for _, t in self.wpisy if "odpowiedź nieudana" in t)
+        self.assertIn("kod=200", wpis)
+        self.assertIn("katalogu roboczego", wpis)
+
     def test_nieudana_odpowiedz_podaje_w_dzienniku_kod_i_powod(self) -> None:
         proces = ProcesProbny([wiersz(danaco="stderr", tekst="Error: cos poszlo nie tak token=sekretABCDEF99")], kod=3)
         proces.stderr = io.StringIO("Failed to start transient service: unit exited\n")
