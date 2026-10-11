@@ -10,6 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import kosz_wpisy
 from .asystent_miejsce import BladMiejsca
 from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
@@ -54,6 +55,22 @@ def _skrypt_pomiaru(ust: Ustawienia) -> tuple[str, str]:
     if not tryb & stat.S_IROTH:
         return ("BŁĄD", f"Skrypt pomiaru ({plik}) nie jest czytelny dla innych, więc brama Caddy go nie poda.")
     return ("OK", "Skrypt pomiaru jest na miejscu i czytelny dla bramy Caddy.")
+
+
+def _korzen_dysku_danych(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Kopiowanie w eksploratorze, przywracanie i repozytorium konfiguracji wymagają, by katalog główny dysku danych nie był zapisywalny dla grupy
+    ani innych kont. Wpis ACL z nazwanym kontem podnosi maskę (w trybie widać wtedy zapis grupy), więc też blokuje te funkcje."""
+    korzen = kosz_wpisy.korzen_dysku_danych(str(ust.wyjscie))
+    if korzen is None:
+        return []
+    try:
+        wlasciwosci = os.stat(korzen)
+    except OSError:
+        return []
+    if wlasciwosci.st_uid not in (0, os.geteuid()) or wlasciwosci.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return [("UWAGA", f"Katalog główny dysku danych {korzen} jest zapisywalny dla innych kont (prawa {stat.S_IMODE(wlasciwosci.st_mode):o}, także przez ACL): "
+                          f"kopiowanie i przenoszenie w eksploratorze, przywracanie z kopii i repozytorium konfiguracji odmówią pracy. Usuń wpisy ACL: setfacl -b {korzen}.")]
+    return [("OK", f"Katalog główny dysku danych {korzen} nie jest zapisywalny dla innych kont.")]
 
 
 def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
@@ -101,6 +118,7 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     except (OSError, ValueError):
         wyniki.append(("BŁĄD", f"Brak szablonu strony ({szablon})."))
     wyniki.append(_skrypt_pomiaru(ust))
+    wyniki.extend(_korzen_dysku_danych(ust))
     strona = ust.wyjscie / "index.html"
     try:
         wiek = time.time() - strona.stat().st_mtime

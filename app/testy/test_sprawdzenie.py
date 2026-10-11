@@ -39,6 +39,25 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         self.assertEqual(sprawdzenie._klucz(u)[0][0], "BŁĄD")
         self.assertEqual(sprawdzenie._klucz(self.u)[0][0], "UWAGA")
 
+    def test_korzen_dysku_danych_nie_moze_byc_zapisywalny_dla_innych_kont(self) -> None:
+        korzen = self.katalog / "dysk-danych"
+        korzen.mkdir()
+        with mock.patch.object(sprawdzenie.kosz_wpisy, "korzen_dysku_danych", return_value=str(korzen)):
+            korzen.chmod(0o755)
+            self.assertEqual(sprawdzenie._korzen_dysku_danych(self.u)[0][0], "OK")
+            self.assertIn(sprawdzenie._korzen_dysku_danych(self.u)[0], self.wyniki())
+            korzen.chmod(0o775)
+            wynik = sprawdzenie._korzen_dysku_danych(self.u)
+            self.assertEqual([poziom for poziom, _ in wynik], ["UWAGA"])
+            self.assertIn(f"setfacl -b {korzen}", wynik[0][1])
+            self.assertIn("775", wynik[0][1])
+            korzen.chmod(0o757)
+            self.assertEqual(sprawdzenie._korzen_dysku_danych(self.u)[0][0], "UWAGA")
+
+    def test_korzen_dysku_danych_bez_wpisu_acl_jest_czysty_gdy_dysk_nie_jest_osobnym_montowaniem(self) -> None:
+        with mock.patch.object(sprawdzenie.kosz_wpisy, "korzen_dysku_danych", return_value=None):
+            self.assertEqual(sprawdzenie._korzen_dysku_danych(self.u), [])
+
     def test_skrypt_pomiaru_musi_byc_czytelny_dla_bramy(self) -> None:
         plik = self.u.katalog_aplikacji / "pomiar" / "o.js"
         self.assertEqual(sprawdzenie._skrypt_pomiaru(self.u)[0], "BŁĄD")
