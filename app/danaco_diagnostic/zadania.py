@@ -139,7 +139,8 @@ def _przebieg(u: dict[str, str] | None) -> dict[str, Any]:
     kod_wyjscia = int(status) if status.isdigit() and kod_zakonczenia == KOD_ZAKONCZENIA_WYJSCIE else None
     sygnal = int(status) if status.isdigit() and kod_zakonczenia in KODY_ZAKONCZENIA_SYGNAL else None
     wynik_systemd = u.get("Result") or None
-    nieudane = aktywny == "failed" or (wynik_systemd not in (None, "success"))
+    # „exec-condition”: ExecCondition= zwróciło kod 1–254, więc systemd świadomie pominął uruchomienie (jednostka jest nieaktywna, nie „failed”).
+    nieudane = aktywny == "failed" or (wynik_systemd not in (None, "success", "exec-condition"))
     if start is None:
         return {**brak, "wynik": "blad" if nieudane else "brak", "wynik_systemd": wynik_systemd if nieudane else None,
                 "komunikat": opis_bledu(wynik_systemd, kod_wyjscia, sygnal) if nieudane else None}

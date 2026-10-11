@@ -129,6 +129,15 @@ class TestOdczytuZadan(PodstawaZadan):
         self.assertEqual(z["komunikat"], "program zadania zakończył pracę z błędem (kod wyjścia 2)")
         self.assertEqual(sekcja["z_bledem"], 1)
 
+    def test_pominiecie_przez_exec_condition_nie_jest_bledem(self) -> None:
+        """Usługa z `ExecCondition=` zwracającym 1 kończy się wynikiem `exec-condition` i stanem inactive: systemd ją pominął, nic się nie zepsuło."""
+        self.timery = [timer("danaco-x.timer")]
+        self.uslugi = [usluga("danaco-x.service", ActiveState="inactive", SubState="dead", Result="exec-condition", ExecMainStatus="1")]
+        sekcja = self.zbierz()
+        z = sekcja["lista"][0]
+        self.assertEqual((z["wynik"], z["kod_wyjscia"], z["komunikat"]), ("sukces", None, None))
+        self.assertEqual(sekcja["z_bledem"], 0)
+
     def test_przebieg_przerwany_sygnalem(self) -> None:
         self.timery = [timer("danaco-x.timer")]
         self.uslugi = [usluga("danaco-x.service", ActiveState="failed", SubState="failed", Result="signal", ExecMainCode="2", ExecMainStatus="9")]
