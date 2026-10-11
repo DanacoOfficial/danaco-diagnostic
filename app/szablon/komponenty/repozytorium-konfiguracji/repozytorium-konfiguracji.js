@@ -23,7 +23,7 @@ function okruszkiKonfiguracji(t) {
 
 function naglowek(t) {
   return {
-    tytul: "Repozytorium konfiguracji", okruszkiKonfiguracji: okruszkiKonfiguracji(t), kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
+    tytul: "Repozytorium konfiguracji", okruszki: okruszkiKonfiguracji(t), kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
     lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
     akcjePasma: [h("button", {
       type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "konfiguracja|odswiez", etykieta: "Odśwież repozytorium", opis: "Wczytuje od nowa stan repozytorium, listę plików i historię. Niczego nie zmienia na serwerze.",
