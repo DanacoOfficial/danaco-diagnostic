@@ -12,7 +12,7 @@ const stany = new Map();
 
 function stanKatalogu(serwer, nazwa) {
   const k = serwer + "|" + nazwa;
-  if (!stany.has(k)) stany.set(k, { trwa: null, wynik: null, blad: null, pytanie: false, potwierdzam: false, wybrane: new Set() });
+  if (!stany.has(k)) stany.set(k, { trwa: null, wynik: null, blad: null, pytanie: false, wybrane: new Set() });
   return stany.get(k);
 }
 
@@ -48,7 +48,6 @@ async function uruchomNarzedzie(serwer, katalog, rodzaj, s) {
   const r = await zmienKonfiguracje(serwer, wdroz ? "wdroz" : "testy", cialo, true);
   s.trwa = null;
   s.pytanie = false;
-  s.potwierdzam = false;
   if (r.ok) s.wynik = { rodzaj, dane: r.dane };
   else s.blad = r.blad;
   odswiezWidok();
@@ -66,10 +65,9 @@ function wyborTestow(serwer, katalog, s) {
 function potwierdzenieWdrozenia(serwer, katalog, s) {
   return h("div", { klasa: "konfiguracja-wdrozenie-pytanie", klucz: "wdrozenie|pytanie|" + katalog.nazwa, rola: "group", "aria-label": "Potwierdzenie wdrożenia" },
     h("p", null, h("strong", null, "Wdrożenie zmienia działający system na serwerze " + serwer + "."), " Narzędzie katalogu " + katalog.nazwa + " przeniesie zatwierdzone pliki tam, gdzie system ich używa."),
-    h("label", { klasa: "konfiguracja-wdrozenie-opcja" }, h("input", { type: "checkbox", checked: s.potwierdzam ? true : null, onchange: (e) => { s.potwierdzam = e.target.checked; odswiezWidok(); } }), h("span", null, "Rozumiem skutki i chcę wdrożyć katalog " + katalog.nazwa)),
     h("div", { klasa: "konfiguracja-wdrozenie-przyciski" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: s.potwierdzam && !s.trwa ? null : true, opis: "Uruchamia wdrożenie katalogu narzędziem z repozytorium.", onclick: () => uruchomNarzedzie(serwer, katalog, "wdroz", s) }, "Wdróż teraz"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Zamyka pytanie bez wdrażania.", onclick: () => { s.pytanie = false; s.potwierdzam = false; odswiezWidok(); } }, "Anuluj")));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: s.trwa ? true : null, opis: "Uruchamia wdrożenie katalogu narzędziem z repozytorium.", onclick: () => uruchomNarzedzie(serwer, katalog, "wdroz", s) }, "Wdróż teraz"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Zamyka pytanie bez wdrażania.", onclick: () => { s.pytanie = false; odswiezWidok(); } }, "Anuluj")));
 }
 
 function blokKatalogu(serwer, katalog) {

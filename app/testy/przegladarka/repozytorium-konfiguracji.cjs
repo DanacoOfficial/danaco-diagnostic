@@ -156,9 +156,7 @@ async function scenariuszEdycji(przegladarka) {
   const ryzyko = await tekst(k.locator(".konfiguracja-edycja-ostrzezenie"));
   wynik("plik krytyczny: sprawdzenie wymaga potwierdzenia ryzyka z opisem", /Ta zmiana wymaga potwierdzenia/.test(ryzyko) && /Plik krytyczny/.test(ryzyko), ryzyko);
   await k.locator("#konfiguracja-edytor-komunikat").fill("Komentarz w sudoers");
-  wynik("plik krytyczny: zapis zablokowany do czasu potwierdzenia", await k.locator('button[data-opis^="Zapisuje plik"]').isDisabled());
-  await k.locator(".konfiguracja-edycja-ostrzezenie input[type=checkbox]").check();
-  wynik("plik krytyczny: potwierdzenie odblokowuje zapis", !(await k.locator('button[data-opis^="Zapisuje plik"]').isDisabled()));
+  wynik("plik krytyczny: ostrzeżenie nie blokuje zapisu i nie ma pola do zaznaczenia", !(await k.locator('button[data-opis^="Zapisuje plik"]').isDisabled()) && (await k.locator(".konfiguracja-edycja-ostrzezenie input").count()) === 0);
   await k.locator('button[data-opis^="Zapisuje plik"]').click();
   await k.locator(".konfiguracja-edycja-wynik").waitFor({ timeout: 15000 });
   const l2 = await licznik();
@@ -176,7 +174,7 @@ async function scenariuszEdycji(przegladarka) {
   wynik("składnia: błąd JSON z numerem wiersza już przy sprawdzeniu", /odrzuca treść/.test(await tekst(b.locator(".konfiguracja-edycja-sprawdzenie"))), await tekst(b.locator(".konfiguracja-edycja-sprawdzenie")));
   await b.locator('button[data-opis^="Zapisuje plik"]').click();
   await b.locator(".pole-blad").waitFor({ timeout: 10000 });
-  wynik("składnia: zapis odrzucony z powodem, opcja zapisu mimo błędu jest osobna i wymaga potwierdzenia", /Kontrola składni odrzuciła plik/.test(await tekst(b.locator("#widok"))) && (await b.locator(".konfiguracja-edycja-opcja", { hasText: "Zapisz mimo błędu kontroli" }).count()) === 1);
+  wynik("składnia: zapis odrzucony z powodem, przycisk zapisu mimo błędu jest osobny, bez pola do zaznaczenia", /Kontrola składni odrzuciła plik/.test(await tekst(b.locator("#widok"))) && (await b.locator("button", { hasText: "Zapisz mimo błędu składni" }).count()) === 1 && (await b.locator(".konfiguracja-edycja-opcja", { hasText: "Zapisz mimo błędu" }).count()) === 0);
   await b.locator("#konfiguracja-edytor").fill('{"a": 3}\n');
   await b.locator(".konfiguracja-edycja-opcja", { hasText: "Uruchom testy katalogu" }).locator("input").check();
   await b.locator('button[data-opis^="Zapisuje plik"]').click();
@@ -229,8 +227,7 @@ async function scenariuszCofniecia(przegladarka) {
   await r.locator(".konfiguracja-historia-pozycja").first().locator("button", { hasText: "Cofnij…" }).click();
   await r.locator(".konfiguracja-historia-cofanie button", { hasText: "Cofnij zmianę" }).click();
   await r.locator(".konfiguracja-historia-ryzyka").waitFor({ timeout: 10000 });
-  wynik("cofnięcie z ryzykiem: lista ryzyk i wyłączony przycisk do czasu potwierdzenia", /To cofnięcie wiąże się z ryzykiem/.test(await tekst(r.locator(".konfiguracja-historia-ryzyka"))) && (await r.locator(".konfiguracja-historia-cofanie button", { hasText: "Cofnij zmianę" }).isDisabled()));
-  await r.locator(".konfiguracja-historia-ryzyka input[type=checkbox]").check();
+  wynik("cofnięcie z ryzykiem: lista ryzyk, przycisk niezablokowany i bez pola do zaznaczenia", /To cofnięcie wiąże się z ryzykiem/.test(await tekst(r.locator(".konfiguracja-historia-ryzyka"))) && !(await r.locator(".konfiguracja-historia-cofanie button", { hasText: "Cofnij zmianę" }).isDisabled()) && (await r.locator(".konfiguracja-historia-ryzyka input").count()) === 0);
   await r.locator(".konfiguracja-historia-cofanie button", { hasText: "Cofnij zmianę" }).click();
   await r.locator(".konfiguracja-historia-cofanie", { hasText: "została cofnięta" }).waitFor({ timeout: 10000 });
   const l2 = await licznik();
@@ -249,8 +246,7 @@ async function scenariuszWdrozenia(przegladarka) {
   await katalogK.locator(".konfiguracja-wdrozenie-wynik").waitFor({ timeout: 15000 });
   wynik("sprawdzenie zgodności: wynik z wyjściem narzędzia", /Zakończone powodzeniem/.test(await tekst(katalogK)) && /Sprawdzenie zgodności/.test(await tekst(katalogK)), await tekst(katalogK));
   await katalogK.locator("button", { hasText: "Wdróż…" }).click();
-  wynik("wdrożenie: pytanie o potwierdzenie z ostrzeżeniem o zmianie systemu, przycisk wyłączony", /zmienia działający system/.test(await tekst(katalogK)) && (await katalogK.locator("button", { hasText: "Wdróż teraz" }).isDisabled()));
-  await katalogK.locator(".konfiguracja-wdrozenie-pytanie input[type=checkbox]").check();
+  wynik("wdrożenie: okno z ostrzeżeniem o zmianie systemu, przycisk niezablokowany i bez pola do zaznaczenia", /zmienia działający system/.test(await tekst(katalogK)) && !(await katalogK.locator("button", { hasText: "Wdróż teraz" }).isDisabled()) && (await katalogK.locator(".konfiguracja-wdrozenie-pytanie input").count()) === 0);
   await katalogK.locator("button", { hasText: "Wdróż teraz" }).click();
   await katalogK.locator(".konfiguracja-wdrozenie-wynik", { hasText: "Wdrożenie" }).waitFor({ timeout: 15000 });
   wynik("wdrożenie: wynik z wyjściem i czasem", /Wdrożenie/.test(await tekst(katalogK)) && (await katalogK.locator(".konfiguracja-wdrozenie-wyjscie").count()) === 1);
@@ -259,7 +255,6 @@ async function scenariuszWdrozenia(przegladarka) {
   const po = strona.locator(".konfiguracja-wdrozenie-katalog", { hasText: S.katalog });
   await po.waitFor({ timeout: 15000 });
   await po.locator("button", { hasText: "Wdróż…" }).click();
-  await po.locator(".konfiguracja-wdrozenie-pytanie input[type=checkbox]").check();
   await po.locator("button", { hasText: "Wdróż teraz" }).click();
   await po.locator(".konfiguracja-wdrozenie-wynik", { hasText: "Zakończone błędem" }).waitFor({ timeout: 15000 });
   wynik("wdrożenie nieudane: kod błędu i wyjście narzędzia zamiast ogólnego komunikatu", /Zakończone błędem \(kod 3\)/.test(await tekst(po)) && /nie można zapisać pliku docelowego/.test(await tekst(po)), await tekst(po));

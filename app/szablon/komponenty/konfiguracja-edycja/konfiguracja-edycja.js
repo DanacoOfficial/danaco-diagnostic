@@ -20,7 +20,7 @@ function stanEdycji(serwer, sciezka, plik) {
   const biezacy = edycje.get(k);
   if (biezacy && biezacy.zmieniono_ns === plik.zmieniono_ns) return biezacy;
   const nowy = {
-    poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false, potwierdzam: false, pomin: false,
+    poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false, pomin: false,
     sprawdzenie: null, trwa: null, blad: null, kodBledu: null, ryzykaZapisu: null, wynik: null, usuwanie: false, nieaktualny: !!biezacy && czyZmieniona(biezacy.poczatek, biezacy.tresc),
   };
   edycje.set(k, nowy);
@@ -33,7 +33,12 @@ function wymazWynikow(s) {
   s.blad = null;
   s.kodBledu = null;
   s.wynik = null;
-  s.potwierdzam = false;
+  s.pomin = false;
+}
+
+/* Ryzyka zapisu, które właściciel widzi w oknie: z odpowiedzi usługi albo ze sprawdzenia zmiany. Zapis przy widocznej liście ryzyk jest potwierdzeniem przyciskiem. */
+function ryzykaDoPotwierdzenia(s) {
+  return s.ryzykaZapisu || (s.sprawdzenie && wymagaPotwierdzenia(s.sprawdzenie.ryzyka) ? s.sprawdzenie.ryzyka : null);
 }
 
 function listaRyzyk(ryzyka, klucz) {
@@ -61,16 +66,18 @@ async function zapisz(serwer, sciezka, s) {
   odswiezWidok();
   const cialo = { sciezka, tresc: s.tresc, komunikat: s.komunikat.trim(), testy: s.testy, wdroz: s.wdroz };
   if (s.zmieniono_ns) cialo.zmieniono_ns = s.zmieniono_ns;
-  if (s.potwierdzam) cialo.potwierdzam = sciezka;
+  const widoczneRyzyka = ryzykaDoPotwierdzenia(s);
+  if (widoczneRyzyka && wymagaPotwierdzenia(widoczneRyzyka)) cialo.potwierdzam = sciezka;
   if (s.pomin) cialo.pomin_kontrole = true;
   const r = await zmienKonfiguracje(serwer, "zapisz", cialo, s.testy || s.wdroz);
   s.trwa = null;
+  // Zapis mimo błędu składni obowiązuje tylko do odpowiedzi usługi z ryzykiem (potwierdza go kolejne naciśnięcie zapisu); inny wynik go kończy.
+  if (!(r.ok && r.dane.status === "wymaga-potwierdzenia")) s.pomin = false;
   if (!r.ok) {
     s.blad = r.blad;
     s.kodBledu = r.kod;
   } else if (r.dane.status === "wymaga-potwierdzenia") {
     s.ryzykaZapisu = r.dane.ryzyka || [];
-    s.potwierdzam = false;
   } else if (r.dane.status === "testy-nieudane") {
     s.wynik = r.dane;
   } else {
@@ -152,20 +159,18 @@ function zestawOpcji(plik, s) {
   return opcje.length ? h("div", { klasa: "konfiguracja-edycja-opcje", klucz: "edytor|opcje" }, opcje) : null;
 }
 
-function potwierdzenieRyzyka(sciezka, s, ryzyka) {
+function potwierdzenieRyzyka(sciezka, ryzyka) {
   const pokaz = tablica(ryzyka);
   if (!pokaz.length) return null;
   return h("div", { klasa: "konfiguracja-edycja-ostrzezenie", klucz: "edytor|potwierdzenie", rola: "alert" },
     h("p", null, h("strong", null, "Ta zmiana wymaga potwierdzenia:")), listaRyzyk(pokaz, "edytor|ryzyka-potwierdzenia"),
-    h("label", { klasa: "konfiguracja-edycja-opcja" }, h("input", { type: "checkbox", checked: s.potwierdzam ? true : null, onchange: (e) => { s.potwierdzam = e.target.checked; odswiezWidok(); } }), h("span", null, "Rozumiem ryzyko i potwierdzam zmianę pliku " + sciezka)));
+    h("p", { klasa: "k-maly" }, "Przycisk „Zapisz i zatwierdź” zapisze plik " + sciezka + " mimo tych ryzyk."));
 }
 
 export function edytorPliku(serwer, sciezka, plik) {
   const s = stanEdycji(serwer, sciezka, plik);
   const zmieniona = czyZmieniona(s.poczatek, s.tresc);
-  const ryzykaDoPotwierdzenia = s.ryzykaZapisu || (s.sprawdzenie && wymagaPotwierdzenia(s.sprawdzenie.ryzyka) ? s.sprawdzenie.ryzyka : null);
-  const potrzebne = !!ryzykaDoPotwierdzenia && wymagaPotwierdzenia(ryzykaDoPotwierdzenia) && !s.potwierdzam;
-  const mozna = zmieniona && s.komunikat.trim() && !s.trwa && !potrzebne && !(s.pomin && !s.potwierdzam);
+  const mozna = zmieniona && s.komunikat.trim() && !s.trwa;
   const id = "konfiguracja-edytor";
   return h("div", { klasa: "konfiguracja-edycja", klucz: "edytor|" + sciezka },
     s.nieaktualny ? komunikat("uwaga", "Plik zmienił się na serwerze od chwili, gdy zaczynałeś edycję. Pokazuję aktualną treść, a Twoje niezapisane zmiany zostały odrzucone.", null) : null,
@@ -180,10 +185,10 @@ export function edytorPliku(serwer, sciezka, plik) {
       h("p", { klasa: "pole-podpowiedz" }, "Krótko: co i dlaczego zmieniasz. Trafi do historii gita.")),
     zestawOpcji(plik, s),
     s.sprawdzenie ? blokSprawdzenia(s.sprawdzenie, sciezka) : null,
-    potwierdzenieRyzyka(sciezka, s, ryzykaDoPotwierdzenia),
+    potwierdzenieRyzyka(sciezka, ryzykaDoPotwierdzenia(s)),
     oknoUsuniecia(serwer, sciezka, s, plik),
     s.blad ? h("div", { klucz: "edytor|blad" }, h("p", { klasa: "pole-blad", rola: "alert" }, s.blad),
-      s.kodBledu === "walidacja-nieudana" ? h("label", { klasa: "konfiguracja-edycja-opcja" }, h("input", { type: "checkbox", checked: s.pomin ? true : null, onchange: (e) => { s.pomin = e.target.checked; odswiezWidok(); } }), h("span", null, "Zapisz mimo błędu kontroli składni (wymaga potwierdzenia ryzyka)")) : null) : null,
+      s.kodBledu === "walidacja-nieudana" ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: mozna ? null : true, klucz: "edytor|zapisz-mimo-bledu", opis: "Zapisuje plik mimo błędu kontroli składni; usługa najpierw pokaże ryzyko, a ten sam przycisk w ostrzeżeniu je potwierdza.", onclick: () => { s.pomin = true; zapisz(serwer, sciezka, s); } }, "Zapisz mimo błędu składni") : null) : null,
     s.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "edytor|trwa" }, h("span", { klasa: "ladowanie-kolko" }), s.trwa === "sprawdz" ? "Sprawdzam zmianę…" : s.trwa === "usun" ? "Usuwam plik i zatwierdzam usunięcie…" : "Zapisuję i zatwierdzam zmianę…") : null,
     h("div", { klasa: "konfiguracja-edycja-przyciski", klucz: "edytor|przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Sprawdza składnię, ocenia ryzyko i pokazuje różnice. Niczego nie zapisuje.", onclick: () => sprawdz(serwer, sciezka, s) }, "Sprawdź zmianę"),
