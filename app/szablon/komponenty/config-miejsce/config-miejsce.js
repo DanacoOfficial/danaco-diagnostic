@@ -49,7 +49,7 @@ function blokKonfiguracji(dane, katalog) {
   return blok({ klucz: "config-miejsce-pola", tytul: "Konfiguracja miejsca", klasaTytulu: "k-tytul-karty", podtytul: "Wartości z pliku miejsca w repozytorium. Zmienia się je przyciskiem „Zmień konfigurację”." }, faktySzczegolow(pary));
 }
 
-function blokKatalogu(katalog) {
+function blokKatalogOpcji(katalog) {
   return blok({ klucz: "config-miejsce-pola", tytul: "Konfiguracja miejsca", klasaTytulu: "k-tytul-karty" },
     katalog.blad ? bladPobierania(katalog.blad, () => pobierzKatalog(true), "config-miejsce|blad-katalogu") : ladowanie("Wczytuję katalog opcji…", "config-miejsce|ladowanie-katalogu"));
 }
@@ -92,7 +92,7 @@ export function widokMiejscaConfig(t) {
       m.blad ? komunikat("uwaga", m.blad + " Pokazuję dane sprzed chwili.", null) : null,
       r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
-      katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogu(katalog),
+      katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
       blokTresciMiejsca(m.dane),
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),
