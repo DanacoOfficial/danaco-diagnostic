@@ -41,6 +41,8 @@ class PodstawaAkcjiZadan(PodstawaAkcji):
             nazwy = argv[argv.index("-p") + 2:]
             zrodlo = {**self.timery, **self.uslugi}
             return 0, "\n".join(blok(zrodlo.get(n, {"Id": n, "LoadState": "not-found"})) for n in nazwy)
+        if argv[:2] == ["systemctl", "is-enabled"]:
+            return 0, self.timery[argv[2]].get("UnitFileState", "enabled")
         if argv[:3] == ["systemctl", "start", "--no-block"] or argv[:3] == ["systemctl", "restart", "--no-block"]:
             if self.po_starcie is not None:
                 self.uslugi[argv[3]].update(self.po_starcie)
@@ -53,7 +55,9 @@ class PodstawaAkcjiZadan(PodstawaAkcji):
             if czesc[1] == "enable":
                 self.timery[timer_nazwa].update({"ActiveState": "active", "SubState": "waiting", "UnitFileState": "enabled", "NextElapseUSecRealtime": znacznik(-600)})
             elif czesc[1] == "disable":
-                self.timery[timer_nazwa].update({"ActiveState": "inactive", "SubState": "dead", "UnitFileState": "disabled", "NextElapseUSecRealtime": "@0"})
+                zostaje = self.timery[timer_nazwa].get("UnitFileState") == "enabled-runtime" and "--runtime" not in czesc
+                self.timery[timer_nazwa].update({"ActiveState": "inactive", "SubState": "dead", "NextElapseUSecRealtime": "@0",
+                                                 "UnitFileState": "enabled-runtime" if zostaje else "disabled"})
             return 0, ""
         return 1, ""
 
@@ -207,6 +211,13 @@ class TestWlaczaniaIWylaczania(PodstawaAkcjiZadan):
         self.assertEqual(wynik["komunikat"], "Zadanie danaco-x zostało wyłączone i nie będzie uruchamiać się samo.")
         polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
         self.assertEqual(polecenie[-4:], ["systemctl", "disable", "--now", "danaco-x.timer"])
+        self.assertEqual(self.timery["danaco-x.timer"]["UnitFileState"], "disabled")
+
+    def test_wylaczenie_zadania_wlaczonego_tylko_do_restartu(self) -> None:
+        self.dodaj("danaco-x.timer", timer={"UnitFileState": "enabled-runtime"})
+        wynik = self.wykonaj_zadanie("wylacz-zadanie")
+        self.assertIn("zostało wyłączone", wynik["komunikat"])
+        self.assertTrue(any(p[-4:] == ["systemctl", "disable", "--runtime", "danaco-x.timer"] for p in self.polecenia))
         self.assertEqual(self.timery["danaco-x.timer"]["UnitFileState"], "disabled")
 
     def test_wlaczenie_wylaczonego_zadania(self) -> None:

@@ -185,6 +185,14 @@ def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
     kod, _ = k.uruchom([*POLECENIE_POZA_PIASKOWNICA, "systemctl", polecenie, "--now", timer], LIMIT_POLECENIA_S)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"System nie wykonał polecenia „{polecenie}” dla zadania {zadania.nazwa_do_pokazania(timer)}.")
+    if polecenie == "disable":
+        # Włączenie tylko do ponownego uruchomienia serwera (dowiązanie w /run) zwykłe `disable` zostawia: wyłączenie go wymaga `--runtime`,
+        # inaczej strona zgłaszałaby, że zadanie „nadal jest włączone mimo polecenia wyłączenia”.
+        _, stan_pliku = k.uruchom(["systemctl", "is-enabled", timer], LIMIT_POLECENIA_S)
+        if stan_pliku.strip() == "enabled-runtime":
+            kod, _ = k.uruchom([*POLECENIE_POZA_PIASKOWNICA, "systemctl", "disable", "--runtime", timer], LIMIT_POLECENIA_S)
+            if kod != 0:
+                raise BladAkcji("blad-wykonania", f"System nie wyłączył zadania {zadania.nazwa_do_pokazania(timer)} do ponownego uruchomienia serwera.")
 
 
 def wykonaj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:

@@ -114,9 +114,9 @@ async function eksplorator(strona, serwer) {
   for (const nazwa of ["obrazek.png", "notatka-2.txt"]) await strona.locator(".tabela-plikow tr", { hasText: nazwa }).locator("input[type=checkbox]").check();
   await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
   await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
-  // Katalog próbny leży w /tmp, które na obu serwerach nie ma kosza: zbiorcze usunięcie musi odmówić, a pliki zostać.
-  const odmowa = await czekajNaTekst(strona, /usuń pojedynczo/, "#widok", 60000).then(() => true, () => false);
-  wynik(serwer + ": usuwanie zaznaczonych poza koszem odmawia zamiast kasować", odmowa && /obrazek\.png/.test(await strona.locator(".tabela-plikow").innerText()));
+  // Katalog próbny leży w /tmp, które na obu serwerach nie ma kosza: zbiorcze usunięcie jest dozwolone po ostrzeżeniu (trwałe), a pliki znikają.
+  const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector(".tabela-plikow")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
+  wynik(serwer + ": usuwanie zaznaczonych poza koszem usuwa trwale po ostrzeżeniu", znikly);
   await strona.locator(".eksplorator-sciezka a", { hasText: "tmp" }).click();
   await strona.locator(".tabela-plikow").waitFor({ timeout: 30000 });
   const katalogProby = strona.locator(".tabela-plikow tr", { hasText: path.basename(PROBA) });
