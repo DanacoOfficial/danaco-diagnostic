@@ -308,6 +308,8 @@ class Logowanie:
             if not self.uw.czy_reset(token, zrodlo):
                 raise BladAkcji("logowanie-wygaslo", "Zacznij zmianę hasła od nowa.")
             self.uw.sprawdz_kod(token, zrodlo, zadanie.get("kod"))
+            # Hasło sprawdzane przed kluczem dostępu: błąd w haśle po potwierdzeniu urządzeniem zużywałby jego wyzwanie.
+            self.uw.sprawdz_nowe_haslo(zadanie.get("nowe"))
             if self.profil.klucze():
                 odpowiedz = zadanie.get("odpowiedz")
                 zapisany = self.profil.urzadzenie(odpowiedz.get("id")) if isinstance(odpowiedz, dict) else None
