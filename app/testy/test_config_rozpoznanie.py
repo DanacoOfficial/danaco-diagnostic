@@ -50,7 +50,7 @@ class TestRodzajuBinarki(unittest.TestCase):
         self.assertIsNone(r.rodzaj_binarki("/usr/bin/vim", ["vim", "/etc/claude-code/CLAUDE.md"], MAGAZYN))
 
     def test_narzedzia_wbudowane_w_plik_claude_nie_sa_uruchomieniem_claude(self) -> None:
-        """Silnik uruchamia sam siebie jako `rg`, `ugrep` i `bfs`: /proc/<pid>/exe to plik Claude, ale argv[0] jest nazwą narzędzia."""
+        """Code CLI uruchamia sam siebie jako `rg`, `ugrep` i `bfs`: /proc/<pid>/exe to plik Claude, ale argv[0] jest nazwą narzędzia."""
         exe = f"{MAGAZYN}/wersje/2.1.296/claude"
         for argv in (["rg", "--files"], ["ugrep", "-G", "doctor"], ["/usr/lib/claude/bfs", "-name", "x"]):
             with self.subTest(argv=argv):

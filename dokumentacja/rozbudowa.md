@@ -541,7 +541,7 @@ danaco-nexus (kod gałęzi, kopia danych produkcji) i prawdziwym systemem. Bez w
   raport Danaco Config parsujący co minutę dzienniki uruchomień obu dób w całości (66 MB JSON, ok. 500 MB szczytu) — teraz odczyt przyrostowy
   i współdzielony (`config_raport.czytnik_uruchomien`, `config_uruchomienia.StanPliku`); areny malloc po wątku na żądanie HTTP (`pamiec_procesu.py`).
   Zasób procesu 30 s po starcie na tych samych danych: 881 MB przed, ok. 100 MB po (123 MB po 3,5 min).
-- Dziennik uruchomień Claude: `rg`, `ugrep` i `bfs` (silnik uruchamia sam siebie pod tymi nazwami) to 70% wpisów, a nie uruchomienia Claude
+- Dziennik uruchomień Claude: `rg`, `ugrep` i `bfs` (Code CLI uruchamia sam siebie pod tymi nazwami) to 70% wpisów, a nie uruchomienia Claude
   (`config_rozpoznanie.narzedzie_wbudowane`; stare wpisy pomijane przy odczycie).
 - Danaco Config, `config:inaczej:*`: porównanie nie znało trybu nakładki (flagi wymuszone, `--settings`, zmienne niewidoczne w rekordzie lub zamaskowane,
   katalog konta bez zmiany, kopia ustawień asystenta); z 12 miejsc „działa inaczej” na danaco-nexus zostało 0. Na danaco-server różnice są prawdziwe:

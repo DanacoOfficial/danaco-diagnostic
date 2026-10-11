@@ -98,7 +98,10 @@ def _uruchom(polecenie: list[str], cwd: str, limit_s: float) -> dict[str, Any]:
         wyjscie, _ = proces.communicate(timeout=limit_s)
     except subprocess.TimeoutExpired:
         przekroczono = True
-        os.killpg(proces.pid, signal.SIGKILL)
+        try:
+            os.killpg(proces.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass  # proces zdążył się zakończyć między upływem czasu a zabiciem grupy
         wyjscie, _ = proces.communicate()
     obcieto = len(wyjscie) > MAKS_WYJSCIA_B
     return {

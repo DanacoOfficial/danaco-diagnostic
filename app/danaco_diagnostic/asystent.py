@@ -1095,8 +1095,10 @@ class Asystent:
         return katalog
 
     def _zapisz(self, plik: Path, tresc: str, uzytkownik: str, tryb: int) -> None:
-        plik.write_text(tresc, encoding="utf-8")
-        os.chmod(plik, tryb)
+        # Plik powstaje od razu z docelowymi prawami (bez okna na prawa domyślne) i nie podąża za dowiązaniem.
+        with os.fdopen(os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, tryb), "w", encoding="utf-8") as cel:
+            os.fchmod(cel.fileno(), tryb)
+            cel.write(tresc)
         if os.geteuid() == 0:
             os.chown(plik, 0, pwd.getpwnam(uzytkownik).pw_gid)
 
