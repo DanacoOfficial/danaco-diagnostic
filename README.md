@@ -1278,7 +1278,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 - **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
   źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
   starszych niż 90 dni to suma dziennych liczb.
-- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `<sekrety>/search-console.json` (root 0600,
+- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `/etc/danaco/secrets/api/google-search-console.json` (ustawienie `odwiedziny.search_console.klucz`; root, tylko do odczytu dla grupy,
   nigdy nie wypisywany); raz na dobę pobiera zapytania, strony, kraje i urządzenia (przy pierwszym uruchomieniu do 16 miesięcy wstecz,
   opóźnienie 3 dni, ostatnie 7 dni odświeżane). Właściwości: `sc-domain:danaco-nexus.pl`, `sc-domain:e-kancelaria.app`,
   `sc-domain:danaco-lex.pl`; danaco-group.pl wymaga dodania konta usługi jako użytkownika w Search Console.

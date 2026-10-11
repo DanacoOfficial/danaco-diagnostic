@@ -101,7 +101,7 @@
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {
     "wlaczone": true,
-    "search_console": {"klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/search-console.json"}
+    "search_console": {"klucz": "/etc/danaco/secrets/api/google-search-console.json"}
   },
   "asystent": {
     "wlaczony": true,

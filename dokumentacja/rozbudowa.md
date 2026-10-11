@@ -441,7 +441,7 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   Każdy serwer czyta swoje dzienniki Caddy przyrostowo do `dane/odwiedziny/odwiedziny.sqlite` (poza `app/`, katalog 0700 root); drugi serwer
   odpowiada przez SSH (`danaco-diagnostic odwiedziny …`), bez nowego portu. Lokalizacja: DB-IP Lite przez własny czytnik MMDB, pobieranie raz
   w miesiącu. Pełne IP 90 dni, potem dzienne agregaty. Roboty osobno (User-Agent, skanery, sieci centrów danych, odwrotny DNS dla robotów
-  wyszukiwarek). Search Console kontem usługi (klucz `/etc/danaco/danaco-diagnostic/search-console.json`, root 0600); danaco-lex.pl
+  wyszukiwarek). Search Console kontem usługi (klucz `/etc/danaco/secrets/api/google-search-console.json`, odczyt tylko root i grupa); danaco-lex.pl
   zweryfikowana rekordem TXT w OVH i dodana do Search Console. Decyzje agenta: ruch z hostingów i VPN liczony jako roboty (bez tego ok. 80%
   „ludzi” to centra danych); ścieżki bez zapytania, identyfikatory jako `:id`; goście starsi niż 90 dni jako suma dzienna; `/var/log/caddy`
   na danaco-server (stare kopie) pominięty. Limit pamięci usługi podniesiony do 768M. Szczegóły: README rozdział „Odwiedziny”.
