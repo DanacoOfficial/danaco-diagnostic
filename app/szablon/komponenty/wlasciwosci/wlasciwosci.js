@@ -518,6 +518,14 @@ function akcjaPokazWKatalogu(serwer, katalog) {
 async function przeniesLubKopiujWl(rodzaj, konflikt) {
   const moje = wl;
   const op = moje.op;
+  // Przeniesienie wpisu krytycznego dla serwera wymaga kroku z opisem skutku i przyciskiem (bez blokady).
+  if (rodzaj === "przenies" && !konflikt && !op.potwierdzenie && moje.ogolne.dane && moje.ogolne.dane.krytyczny) {
+    op.potwierdzenie = true;
+    op.komunikat = null;
+    rysujWlasciwosci();
+    return;
+  }
+  op.potwierdzenie = false;
   const cialo = { serwer: moje.serwer, sciezka: moje.sciezka, katalog: op.katalogCelu.trim(), nazwa: op.nazwaCelu.trim() || moje.nazwa };
   if (konflikt) cialo.konflikt = konflikt;
   const w = await wykonajOperacjeWl(rodzaj, "/api/pliki/" + rodzaj, cialo, CZAS_KOPIOWANIA_MS);
@@ -600,7 +608,12 @@ function sekcjaMiejscaWl(d, op, tylko) {
       poleWl("wl|nazwa-celu", "Nazwa w katalogu docelowym", op.nazwaCelu, (v) => { op.nazwaCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete)),
     h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś", () => przeniesLubKopiujWl("przenies"), "wl|przenies", { obrys: false }),
-      przyciskMalyWl(wl.praca === "kopiuj" ? "Chwileczkę…" : "Kopiuj", () => przeniesLubKopiujWl("kopiuj"), "wl|kopiuj")));
+      przyciskMalyWl(wl.praca === "kopiuj" ? "Chwileczkę…" : "Kopiuj", () => przeniesLubKopiujWl("kopiuj"), "wl|kopiuj")),
+    op.potwierdzenie ? h("div", { klasa: "wlasciwosci-konflikt", rola: "alert", klucz: "wl|potwierdzenie-przeniesienia" },
+      komunikat("krytyczne", KOMUNIKAT_WPISU_KRYTYCZNEGO),
+      h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
+        przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś mimo ostrzeżenia", () => przeniesLubKopiujWl("przenies"), "wl|przenies-potwierdz", { obrys: false, niebezpieczny: true }),
+        przyciskMalyWl("Anuluj", () => { op.potwierdzenie = false; rysujWlasciwosci(); }, "wl|przenies-anuluj"))) : null);
 }
 
 function sekcjaPobraniaWl(d) {

@@ -182,6 +182,13 @@ function mozeBycPrzywrocony(t, w) {
 const OSTRZEZENIE_POZA_KOSZEM = "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć.";
 const OSTRZEZENIE_WPISU_KRYTYCZNEGO ="Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
 
+/* Usuwanie albo przenoszenie zaznaczonych: wpisy krytyczne dla serwera dostają opis skutku, bez blokady (R-08). */
+function ostrzezenieKrytycznych(wpisy) {
+  const krytyczne = wpisy.filter((w) => w.krytyczny);
+  return krytyczne.length ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczne-zaznaczone", rola: "alert" }, ikona("uwaga"),
+    krytyczne.length + " z zaznaczonych (" + krytyczne.slice(0, 3).map((w) => w.nazwa).join(", ") + (krytyczne.length > 3 ? " i inne" : "") + "): " + OSTRZEZENIE_WPISU_KRYTYCZNEGO) : null;
+}
+
 /* Wpis, którego nazwa ma bajty spoza UTF-8: usługa pokazuje je jako „�”, więc nie da się go wskazać w żądaniu. Wiersz jest tylko informacją. */
 function wierszNieczytelny(t, w, numer) {
   const katalogowy = w.typ === "katalog" || (w.typ === "dowiazanie" && w.cel_katalog);
@@ -296,7 +303,8 @@ export function widokPliki(t) {
         zaznaczone.some((w) => w.poza_koszem === true)
           ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "poza-koszem-zaznaczone", rola: "alert" }, ikona("uwaga"),
             zaznaczone.filter((w) => w.poza_koszem === true).length + " z zaznaczonych nie trafi do kosza na tym serwerze: zostanie usuniętych trwale, bez możliwości cofnięcia.")
-          : null]
+          : null,
+        ostrzezenieKrytycznych(zaznaczone)]
       : [zaznaczone.length === 1 && mozeBycEdytowany(zaznaczone[0]) ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresEdycji(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa)) }, tylkoOdczyt ? "Podgląd" : "Edytuj") : null,
         zaznaczone.length === 1 ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-zaznaczonego", onclick: () => otworzWlasciwosci(t.serwer, t.sciezka, [zaznaczone[0].nazwa], "ogolne", tylkoOdczyt) }, "Właściwości") : null,
         zaznaczone.length === 1 && mozeBycPrzywrocony(t, zaznaczone[0]) ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "przywroc-zaznaczonego", onclick: () => otworzPrzywracanie(t.serwer, polaczSciezke(t.sciezka, zaznaczone[0].nazwa), d.kopia) }, "Przywróć") : null,
@@ -433,6 +441,7 @@ function formularzOperacjiZbiorczej(t, nazwy) {
   if (z.potwierdzenie) {
     return h("div", { klasa: "przycisk-rzad eksplorator-pasek-zaznaczonych", klucz: "zbiorcza|potwierdzenie", rola: "group", "aria-label": "Potwierdzenie przeniesienia" },
       h("p", { rola: "alert" }, "Przeniesiesz " + liczbaWpisow + " z katalogu " + t.sciezka + " do " + docelowy + ". Znikną z obecnego katalogu."),
+      ostrzezenieKrytycznych((app.pliki.dane ? app.pliki.dane.wpisy : []).filter((w) => nazwy.includes(w.nazwa))),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "zbiorcza|potwierdz", onclick: () => wykonajOperacjeZbiorcza(t, nazwy) }, "Tak, przenieś (" + nazwy.length + ")"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "zbiorcza|wroc", onclick: () => { z.potwierdzenie = false; odswiezWidok(); } }, "Wróć"));
   }
