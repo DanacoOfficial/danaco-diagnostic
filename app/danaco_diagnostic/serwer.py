@@ -1640,7 +1640,12 @@ class SerwerHTTP(ThreadingHTTPServer):
         if not self._limit.acquire(blocking=False):
             self.shutdown_request(request)
             return
-        super().process_request(request, client_address)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            # Wątek żądania nie wystartował (np. limit zadań jednostki), więc nie zwolni miejsca: bez tego po 64 takich błędach usługa nie przyjęłaby żadnego połączenia.
+            self._limit.release()
+            raise
 
     def process_request_thread(self, request: Any, client_address: Any) -> None:
         try:
@@ -1679,7 +1684,11 @@ class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
         if not self._limit.acquire(blocking=False):
             self.shutdown_request(request)
             return
-        super().process_request(request, client_address)
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._limit.release()
+            raise
 
     def process_request_thread(self, request: Any, client_address: Any) -> None:
         try:

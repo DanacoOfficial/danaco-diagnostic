@@ -104,6 +104,14 @@ class TestNaInnymSerwerzeNizTestowy(unittest.TestCase):
         self.assertIn(f"DANACO_E2E_APLIKACJA={KATALOG_ZDALNY}/app", uruchomienie)
         self.assertIn(f"{KATALOG_ZDALNY}/app/testy/e2e/uruchom.sh {KATALOG_ZDALNY}/ostatni-test", uruchomienie)
 
+    def test_lekka_kontrola_przedsionka_ustawia_zmienna_na_serwerze_testow(self) -> None:
+        with TemporaryDirectory() as katalog:
+            wynik = Path(katalog)
+            with (wynik / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
+                self.wydanie.uruchom_przedsionek(Path(katalog) / "83e5f3c", wynik, dziennik, lekki=True)
+        uruchomienie = next(s for s in self.serwer.skrypty() if "uruchom.sh" in s)
+        self.assertIn("DANACO_E2E_LEKKI=1 DANACO_E2E_APLIKACJA=", uruchomienie)
+
     def test_odrzuca_katalog_roboczy_spoza_wzorca(self) -> None:
         self.serwer.katalog = "/tmp/cokolwiek"
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()), self.wydanie.kopia_na_serwerze_testow("83e5f3c"):
@@ -148,6 +156,75 @@ class TestInstalacjiProdukcji(unittest.TestCase):
         self.assertIn("Katalog wyjścia przeniesiony: /a → /b", wyjscie)
         self.assertIn("Dziennik akcji przeniesiony: /c → /d", wyjscie)
         self.assertNotIn("Pliki systemowe", wyjscie)
+
+
+class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
+    """Kontrola produkcji po instalacji, powrót do punktu przywracania i alarm (R-05) oraz opcja `--bez-testow` (Q-11)."""
+
+    def setUp(self) -> None:
+        self.wydanie = _wydanie()
+        self.wydanie.NAZWA_SERWERA = "danaco-server"
+
+    @staticmethod
+    def _wyniki(kody: dict[str, int]) -> dict[str, subprocess.CompletedProcess]:
+        return {serwer: subprocess.CompletedProcess([], kod, stdout="działa wersja stara zamiast nowa" if kod else "", stderr="") for serwer, kod in kody.items()}
+
+    def test_kontrola_zglasza_serwer_na_ktorym_usluga_nie_dziala_w_nowej_wersji(self) -> None:
+        wyniki = self._wyniki({"danaco-server": 0, "danaco-nexus": 1})
+        with mock.patch.object(self.wydanie, "na_serwerach_produkcji", return_value=wyniki), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.wydanie.kontrola_produkcji("abc1234"), ["danaco-nexus: działa wersja stara zamiast nowa"])
+            wyniki_dobre = self._wyniki({"danaco-server": 0, "danaco-nexus": 0})
+            with mock.patch.object(self.wydanie, "na_serwerach_produkcji", return_value=wyniki_dobre):
+                self.assertEqual(self.wydanie.kontrola_produkcji("abc1234"), [])
+
+    def _powrot(self, problemy_kontroli: list[str]) -> tuple[bool, list[str], mock.MagicMock]:
+        zainstalowane: list[str] = []
+        with TemporaryDirectory() as katalog:
+            (Path(katalog) / "aaaaaaa").mkdir()
+            self.wydanie.WERSJE = Path(katalog)
+            with mock.patch.object(self.wydanie, "przytnij_ustawienia"), \
+                    mock.patch.object(self.wydanie, "zainstaluj", side_effect=lambda cel, wyjscie=None, przerwij=True: zainstalowane.append(cel.name) or True), \
+                    mock.patch.object(self.wydanie, "kontrola_produkcji", return_value=problemy_kontroli), \
+                    mock.patch.object(self.wydanie, "zglos_alarm_wydania") as alarm, contextlib.redirect_stdout(io.StringIO()):
+                udany = self.wydanie.powrot_do_poprzedniej({"wersja": "aaaaaaa"}, "bbbbbbb", ["strona zwraca 503"])
+        return udany, zainstalowane, alarm
+
+    def test_powrot_instaluje_poprzednia_wersje_i_zapisuje_alarm(self) -> None:
+        udany, zainstalowane, alarm = self._powrot([])
+        self.assertEqual((udany, zainstalowane), (True, ["aaaaaaa"]))
+        self.assertIn("Produkcja wróciła do wersji aaaaaaa", alarm.call_args.args[0])
+
+    def test_nieudany_powrot_jest_zgloszony_jako_wymagajacy_recznej_interwencji(self) -> None:
+        udany, _, alarm = self._powrot(["danaco-server: strona zwraca 503"])
+        self.assertFalse(udany)
+        self.assertIn("się nie udał", alarm.call_args.args[0])
+
+    def test_wydaj_bez_testow_pomija_testy_ma_lekki_przedsionek_i_przy_bledzie_kontroli_wraca(self) -> None:
+        w = self.wydanie
+        argumenty = argparse_przestrzen(bez_testow=True, bez_przegladarki=False, wyjscie=None)
+        with TemporaryDirectory() as katalog:
+            w.WERSJE = Path(katalog)
+            odpowiedzi_git = {"status": "", "rev-parse": "abc1234"}
+            with mock.patch.object(w, "git", side_effect=lambda *a: odpowiedzi_git.get(a[0], "")), mock.patch.object(w, "kontrola_interfejsu"), \
+                    mock.patch.object(w, "testy_jednostkowe") as jednostkowe, mock.patch.object(w, "testy") as przegladarkowe, \
+                    mock.patch.object(w, "utworz_wersje", return_value=Path(katalog) / "abc1234"), mock.patch.object(w, "przedsionek", return_value=True) as przedsionek, \
+                    mock.patch.object(w, "rejestr", return_value=[{"wersja": "aaaaaaa", "produkcja_od": "2026-10-11T00:00:00Z"}]), mock.patch.object(w, "zapisz_rejestr") as zapis, \
+                    mock.patch.object(w, "zainstaluj", return_value=True), mock.patch.object(w, "kontrola_produkcji", return_value=["danaco-nexus: strona zwraca 503"]), \
+                    mock.patch.object(w, "powrot_do_poprzedniej", return_value=True) as powrot, mock.patch.object(w, "odrzuc_wersje"), \
+                    contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    w.wydaj(argumenty)
+        jednostkowe.assert_not_called()
+        przegladarkowe.assert_not_called()
+        przedsionek.assert_called_once()
+        self.assertTrue(przedsionek.call_args.kwargs["lekki"])
+        powrot.assert_called_once()
+        self.assertEqual(zapis.call_args.args[0][-1]["test"], "kontrola produkcji nieudana")
+
+
+def argparse_przestrzen(**pola):
+    import argparse
+    return argparse.Namespace(**pola)
 
 
 if __name__ == "__main__":

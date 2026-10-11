@@ -237,13 +237,21 @@ def _naruszenia_kodu(u: Ustawienia, kod: dict[str, Any]) -> list[dict[str, Any]]
 
 def _naruszenia_przechwytywania(przechwytywanie: dict[str, Any]) -> list[dict[str, Any]]:
     tryb = przechwytywanie.get("tryb")
+    wynik: list[dict[str, Any]] = []
     if tryb in ("skan", "przerwane"):
-        return [{
+        wynik.append({
             "klucz": "przechwytywanie", "rodzaj": "przechwytywanie", "poziom": "ostrzezenie" if tryb == "przerwane" else "informacja", "od": przechwytywanie.get("od") and iso(przechwytywanie["od"]),
             "liczba": 1, "tekst": f"Przechwytywanie uruchomień Claude działa ograniczenie ({tryb}): {przechwytywanie.get('powod')}.",
             "rada": "Bez zdarzeń jądra krótkie uruchomienia mogą umknąć. Sprawdź dziennik usługi danaco-diagnostic (config-przechwytywanie).",
-        }]
-    return []
+        })
+    odrzucone = przechwytywanie.get("odrzucone_przez_limit")
+    if isinstance(odrzucone, int) and not isinstance(odrzucone, bool) and odrzucone > 0:
+        wynik.append({
+            "klucz": "dziennik-uruchomien-limit", "rodzaj": "przechwytywanie", "poziom": "ostrzezenie", "od": przechwytywanie.get("od") and iso(przechwytywanie["od"]),
+            "liczba": odrzucone, "tekst": f"Dziennik uruchomień Claude osiągnął limit rozmiaru pliku doby: {odrzucone} uruchomień nie zapisano (od startu usługi).",
+            "rada": "Sprawdź, co zapełnia dziennik (zakładka Danaco Config › Uruchomienia, plik doby w data/danaco-config/uruchomienia); limit ustawia MAKS_ROZMIAR_DOBY_B.",
+        })
+    return wynik
 
 
 def raport_serwera(u: Ustawienia, teraz: float | None = None, z_git: bool = False) -> dict[str, Any]:
