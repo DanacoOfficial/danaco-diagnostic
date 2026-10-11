@@ -49,7 +49,7 @@ function przygotowanie(d, cialo, scenariusz) {
     return [200, Object.assign({ ok: true, token, wygasa_s: scenariusz.wygasa_s }, opis)];
   }
   const proces = d.procesy[String(cialo.cel && cialo.cel.pid)];
-  if (!proces) return [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Ten proces już nie istnieje albo jego numer dostał inny program. Odśwież stronę." }];
+  if (!proces) return [409, { ok: false, kod: "proces-zakonczony", komunikat: "Proces już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz." }];
   tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel });
   return [200, {
     ok: true, token, wygasa_s: scenariusz.wygasa_s,

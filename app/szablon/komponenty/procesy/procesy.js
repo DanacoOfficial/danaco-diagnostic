@@ -120,6 +120,16 @@ function pigulkaRoli(p) {
   return r ? h("span", { klasa: "plakietka-rola tabela-pigulka-roli" }, r) : h("span", { klasa: "brak" }, "—");
 }
 
+// Procesy budowania, renderowania czy wyszukiwania żyją kilkadziesiąt sekund i co chwilę pojawiają się nowe o tej samej nazwie:
+// kliknięty numer zwykle już nie istnieje, choć na liście stoi kolejny proces tego samego programu.
+const PROG_KROTKIEGO_PROCESU_S = 120;
+const OPIS_KROTKIEGO_PROCESU = " To krótki proces: takie procesy często kończą się same, zanim lista się odświeży, a na ich miejscu pojawiają się nowe tego samego programu (z innym numerem PID). Żeby przestały się pojawiać, trzeba zatrzymać to, co je uruchamia (kolumna „Należy do”).";
+
+function procesKrotki(p) {
+  const od = Date.parse(p.od);
+  return Number.isFinite(od) && (Date.now() - od) / 1000 < PROG_KROTKIEGO_PROCESU_S;
+}
+
 export function wierszProcesu(p, ctx, prefiks, opcje) {
   const o = opcje || {};
   return {
@@ -131,7 +141,7 @@ export function wierszProcesu(p, ctx, prefiks, opcje) {
       cpu: procent(p.cpu_proc),
       grupa: komorkaGrupy(p.grupa),
       rola: pigulkaRoli(p),
-      od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." : null },
+      od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." + (procesKrotki(p) ? OPIS_KROTKIEGO_PROCESU : "") : null },
       uzytkownik: p.uzytkownik,
       pid: { tresc: h("span", { klasa: "mono tabela-mono" }, String(p.pid)) },
       akcja: przyciskProcesu(p, ctx, false, prefiks + "|" + p.pid + ":" + p.start + "|akcja"),

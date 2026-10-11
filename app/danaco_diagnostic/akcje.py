@@ -444,8 +444,10 @@ class Akcje:
         tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
         po_pid = {p.pid: p for p in tabela}
         proces = po_pid.get(pid)
+        # Lista procesów na stronie odświeża się co kilkadziesiąt sekund, więc krótki proces (budowa, wyszukiwanie) często kończy się
+        # sam, zanim właściciel kliknie: to nie błąd naprawy, tylko informacja, że nie ma już czego kończyć.
         if proces is None or proces.start != start:
-            raise BladAkcji("cel-zmienil-sie", "Ten proces już nie istnieje albo jego numer dostał inny program. Odśwież stronę.")
+            raise BladAkcji("proces-zakonczony", f"Proces {pid} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
         procesy.klasyfikuj_podstawowo(k, tabela, po_pid)
         procesy.zastosuj_ostatnie_powody(k, tabela)
         ocena = procesy.ocen_zakonczenie(k, proces, po_pid)
@@ -491,7 +493,7 @@ class Akcje:
         try:
             uchwyt = os.pidfd_open(cel["pid"])
         except OSError as blad:
-            raise BladAkcji("cel-zmienil-sie", "Ten proces już nie istnieje. Odśwież stronę.") from blad
+            raise BladAkcji("proces-zakonczony", f"Proces {cel['pid']} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.") from blad
         try:
             proces, _, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
             return _wyslij_sygnaly(uchwyt, proces)

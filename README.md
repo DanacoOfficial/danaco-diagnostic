@@ -1341,7 +1341,7 @@ systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, 
 
 ### Kody błędów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
-= powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
+= powód), `cel-zmienil-sie`, `proces-zakonczony` (proces z listy zakończył się sam; okno zamiast błędu pokazuje informację i odświeża listę), `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,

@@ -155,12 +155,12 @@ class TestProcesow(PodstawaAkcji):
 
     def test_numer_dostal_inny_program_albo_proces_znikl(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
-        self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": cel["pid"], "start": "1"}), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": cel["pid"], "start": "1"}), "proces-zakonczony")
         przygotowanie = self.przygotuj("zakoncz-proces", cel)
         dziecko.kill()
         dziecko.wait()
-        self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"]), "cel-zmienil-sie")
-        self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": 3_999_999, "start": "1"}), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"]), "proces-zakonczony")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-proces", {"pid": 3_999_999, "start": "1"}), "proces-zakonczony")
 
     def test_proces_krytyczny_nie_przechodzi_nawet_przy_poprawnym_hasle(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:

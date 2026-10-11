@@ -336,9 +336,19 @@ async function przygotujAkcje() {
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  if (b.kod === "proces-zakonczony") { procesJuzZakonczony(b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();
+}
+
+// Proces z listy zdążył zakończyć się sam (lista odświeża się co kilkadziesiąt sekund): nie ma czego naprawiać, więc zamiast okna
+// błędu jest informacja i natychmiastowe odświeżenie listy.
+function procesJuzZakonczony(b) {
+  zamknijOkno();
+  powiadom(b.komunikat, "info");
+  app.porzadek.pobrano = 0;
+  cyklTeraz();
 }
 
 async function wykonajAkcje() {
@@ -377,6 +387,7 @@ async function wykonajAkcje() {
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
   if (b.kod === "token-niewazny") { rysujOkno("wygaslo"); const p = id("okno-ponow"); if (p) p.focus(); return; }
+  if (b.kod === "proces-zakonczony") { procesJuzZakonczony(b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();

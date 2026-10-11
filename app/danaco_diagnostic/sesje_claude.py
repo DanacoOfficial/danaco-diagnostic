@@ -762,7 +762,7 @@ def _proces_sesji(k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Oc
     po_pid = {p.pid: p for p in tabela}
     proces = po_pid.get(pid)
     if proces is None or proces.start != start:
-        raise BladAkcji("cel-zmienil-sie", "Ten proces już nie istnieje albo jego numer dostał inny program. Odśwież stronę.")
+        raise BladAkcji("proces-zakonczony", f"Proces {pid} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
     if not proces.claude or proces.stan == "Z":
         raise BladAkcji("cel-niedozwolony", "To nie jest działający proces sesji Claude.")
     procesy.klasyfikuj_podstawowo(k, tabela, po_pid)

@@ -98,6 +98,7 @@ STATUSY_BLEDOW = {
     "haslo-za-krotkie": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
+    "proces-zakonczony": HTTPStatus.CONFLICT,
     "akcja-nieznana": HTTPStatus.BAD_REQUEST,
     "serwer-nieznany": HTTPStatus.NOT_FOUND,
     "zadanie-nieznane": HTTPStatus.NOT_FOUND,
