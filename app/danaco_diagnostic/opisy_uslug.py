@@ -55,7 +55,7 @@ USLUGI_SYSTEMOWE: tuple[tuple[str, str, str, str], ...] = (
     ("sshd.service", "system", S, "Zdalne logowanie na serwer (SSH). Bez niej nie da się wejść na serwer."),
     ("ssh@*.service", "system", S, "Jedno połączenie SSH obsługiwane przez system."),
     ("sshd-keygen.service", "system", S, "Tworzy klucze serwera SSH przy pierwszym uruchomieniu."),
-    ("containerd.service", "system", S, "Silnik uruchamiający kontenery; korzysta z niego Docker."),
+    ("containerd.service", "system", S, "Program uruchamiający kontenery; korzysta z niego Docker."),
     ("docker.service", "system", S, "Docker: uruchamia kontenery z aplikacjami."),
     ("clamav-daemon.service", "system", S, "Skaner antywirusowy ClamAV: sprawdza pliki i pocztę."),
     ("clamav-freshclam.service", "system", S, "Pobiera aktualne bazy wirusów dla ClamAV."),
