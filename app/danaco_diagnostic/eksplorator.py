@@ -46,7 +46,7 @@ POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
 TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
 # Katalogi, których eksplorator nie usuwa i nie przemianowuje: każdy katalog najwyższego poziomu (/etc, /usr,
 # /danaco-nexus…), katalogi pod /usr, katalogi w katalogu głównym serwera Danaco (/danaco-nexus/danaco-services…) i
-# katalogi usług, a także poniższe katalogi systemu. Aliasy katalogu głównego serwera chroni ochrona po obiekcie.
+# katalogi usług, a także poniższe katalogi systemu. Aliasy chroni ochrona po obiekcie.
 CHRONIONE = frozenset({
     "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi", "/root/.ssh",
 })
