@@ -84,7 +84,7 @@ async function zapisz(serwer, sciezka, s) {
 }
 
 /* Usunięcie pliku: okno z opisem skutków i przyciskiem, bez wpisywania i bez blokady; sam przycisk jest potwierdzeniem ryzyka pliku. */
-async function usunPlik(serwer, sciezka, s) {
+async function usunPlikRepozytorium(serwer, sciezka, s) {
   s.trwa = "usun";
   s.blad = null;
   s.kodBledu = null;
@@ -112,7 +112,7 @@ function oknoUsuniecia(serwer, sciezka, s, plik) {
     plik.niezatwierdzony ? komunikat("krytyczne", "Plik ma niezatwierdzone zmiany, które przepadłyby razem z nim. Usługa odmówi usunięcia, dopóki ich nie zatwierdzisz albo nie odrzucisz.", null) : null,
     listaRyzyk(plik.ryzyka, "edytor|ryzyka-usuniecia"),
     h("div", { klasa: "konfiguracja-edycja-przyciski", klucz: "edytor|przyciski-usuniecia" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: s.trwa ? true : null, opis: "Usuwa plik z repozytorium konfiguracji i zatwierdza usunięcie.", onclick: () => usunPlik(serwer, sciezka, s) }, "Usuń plik"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: s.trwa ? true : null, opis: "Usuwa plik z repozytorium konfiguracji i zatwierdza usunięcie.", onclick: () => usunPlikRepozytorium(serwer, sciezka, s) }, "Usuń plik"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: s.trwa ? true : null, onclick: () => { s.usuwanie = false; odswiezWidok(); } }, "Anuluj")));
 }
 
