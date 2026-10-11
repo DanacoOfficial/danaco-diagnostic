@@ -46,8 +46,7 @@ POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
 TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
 # Katalogi, których eksplorator nie usuwa i nie przemianowuje: każdy katalog najwyższego poziomu (/etc, /usr,
 # /danaco-nexus…), katalogi pod /usr, katalogi w katalogu głównym serwera Danaco (/danaco-nexus/danaco-services…) i
-# katalogi usług, a także poniższe katalogi systemu. Aliasy katalogu głównego serwera (np. `/danaco` obok `/danaco-nexus`) chroni
-# ochrona po obiekcie (tożsamość katalogu), nie lista tekstowa.
+# katalogi usług, a także poniższe katalogi systemu. Aliasy katalogu głównego serwera chroni ochrona po obiekcie.
 CHRONIONE = frozenset({
     "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi", "/root/.ssh",
 })
@@ -795,9 +794,8 @@ def _zastap_dowiazania_w_kopii(korzen_kopii: str, korzen_oryginalu: str, wzgledn
 
 
 def _zastap_dowiazania_plikow_w_kopii(korzen_kopii: str, korzen_oryginalu: str) -> None:
-    """Dowiązania do plików w kopii roboczej (na serwerze `Caddyfile` i witryny wskazują pliki repozytorium konfiguracji) zostają zastąpione
-    kopiami ich treści: bez tego przepisanie ścieżek `/etc/caddy/` na kopię pomijałoby dowiązane pliki, a walidator czytałby przez `import`
-    prawdziwy katalog zamiast kandydata. Treść czyta się z oryginału, bo dowiązanie względne w kopii wskazywałoby inne miejsce."""
+    """Dowiązania do plików w kopii roboczej zastępuje kopiami ich treści, czytanej z oryginału (dowiązanie względne w kopii wskazywałoby
+    inne miejsce); inaczej walidator czytałby przez `import` prawdziwy katalog zamiast kandydata."""
     for katalog, _, pliki in os.walk(korzen_kopii):
         for plik in pliki:
             sciezka = os.path.join(katalog, plik)
