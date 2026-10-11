@@ -425,6 +425,7 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   await komorka.scrollIntoViewIfNeeded();
   await strona.keyboard.press("Shift");
   await komorka.focus();
+  await strona.locator("#dymek").waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
   const opisKrytycznego = await przyciskKrytycznego.getAttribute("data-opis");
   wynik("klawiatura: opis zakończenia procesu krytycznego w dymku po fokusie komórki", (await strona.locator("#dymek").isVisible()) && (await strona.locator("#dymek").innerText()).includes("proces krytyczny dla serwera"), opisKrytycznego);
   await przejdz(strona, "#/serwer/danaco-nexus/procesy");

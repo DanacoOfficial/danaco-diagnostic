@@ -104,7 +104,7 @@ export function trescPamiec(ctx, podwidok) {
     const procesy = tablica(swapowe ? m.najwieksze_swap : m.najwieksze).filter((p) => p && typeof p === "object");
     const idTab = swapowe ? "tabela-swap" : "tabela-najwieksze";
     lista = blok({ klucz: "lista-" + podwidok, tytul: PODWIDOKI_PAMIECI_NAZWY[podwidok], klasaTytulu: "k-tytul-karty", poziom: "h2",
-      podtytul: swapowe ? (Number.isFinite(m.swap_procesow_b) ? "Dane procesów w pamięci zapasowej: razem " + bajty(m.swap_procesow_b) + "." : OPISY.procesy.swap) : "Każdy proces można zakończyć osobnym przyciskiem. Procesy ważne dla systemu są chronione — zamiast przycisku mają wyjaśnienie." },
+      podtytul: swapowe ? (Number.isFinite(m.swap_procesow_b) ? "Dane procesów w pamięci zapasowej: razem " + bajty(m.swap_procesow_b) + "." : OPISY.procesy.swap) : "Każdy proces można zakończyć osobnym przyciskiem. Procesy ważne dla systemu też można zakończyć: okno potwierdzenia opisze skutek." },
       notatkaNapraw(ctx),
       h("div", { klucz: "lista|" + idTab, "data-lista": idTab }, tabelaStopniowa({
         id: idTab, rejestr: "procesy", etykieta: swapowe ? "Procesy z największą ilością danych w pamięci zapasowej" : "Największe procesy według pamięci", start: 10, krok: 20,

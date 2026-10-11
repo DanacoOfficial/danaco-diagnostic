@@ -455,7 +455,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     grupa: "Usługa, kontener, sesja albo inna grupa, do której system zalicza proces.",
     od: "Jak dawno proces został uruchomiony.",
     katalog: "Katalog, w którym proces aktualnie pracuje. Z menu można otworzyć go w eksploratorze plików albo w terminalu.",
-    akcja: "Zakończenie procesu: najpierw prośba o zamknięcie, po 10 sekundach zakończenie siłą. Procesy ważne dla systemu są chronione i zamiast przycisku mają wyjaśnienie. Każde zakończenie wymaga potwierdzenia.",
+    akcja: "Zakończenie procesu: najpierw prośba o zamknięcie, po 10 sekundach zakończenie siłą. Procesy ważne dla systemu też można zakończyć: okno potwierdzenia opisze skutek. Każde zakończenie wymaga potwierdzenia.",
   },
 });
 
