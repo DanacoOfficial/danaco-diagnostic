@@ -1,8 +1,7 @@
-/* ---------- Różnice tekstu: wiersze, bloki zmian i rozbiór unified diff (czysta logika bez DOM; testy w node) ---------- */
+/* Różnice tekstu: logika bez DOM, testy w node. */
 const BLOK_ROZNIC = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
-/* Wiersz różnic: t „=” bez zmiany, „+” dodany, „-” usunięty, „~” ukryte wiersze bez zmian (pole ukryte), „@” nagłówek bloku unified diff.
-   Brak końcowego znaku nowego wiersza to pole bez_konca_wiersza na ostatnim wierszu, tak jak w odpowiedzi usługi. */
+/* Typ wiersza t: „=” bez zmiany, „+” dodany, „-” usunięty, „~” ukryte wiersze bez zmian, „@” nagłówek bloku. Brak końcowego znaku nowego wiersza: pole bez_konca_wiersza. */
 export function wierszeRoznic(linie) {
   const wiersze = [];
   let s = 0;
@@ -50,7 +49,7 @@ export function rozbierzRozniceZunifikowane(tekst) {
   return pliki.map((p) => ({ plik: p.plik, wiersze: wierszeRoznic(p.linie) }));
 }
 
-/* `roznice_zlozone`: unified diff osobno dla każdego pliku złożonej konfiguracji. */
+/* `roznice_zlozone`: różnice osobno dla każdego pliku. */
 export function plikiRoznicZlozonych(lista) {
   return (Array.isArray(lista) ? lista : []).map((p) => ({
     plik: p.plik, rodzaj: p.rodzaj, przyciete: !!p.przyciete, wiersze: wierszeRoznic(String(p.roznice || "").split("\n")),
