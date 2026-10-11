@@ -7,6 +7,7 @@ raporty obu serwerów w kontrakt dla ekranu.
 """
 
 import json
+import threading
 import time
 from typing import Any
 
@@ -31,6 +32,24 @@ ETYKIETY_KATEGORII = {
 }
 KATEGORIE_POMIJANE = ("proba", "informacyjne", "podagent")
 MAKS_PRZYKLADOW_W_ALARMIE = 3
+
+
+_CZYTNIKI: dict[Any, tuple[RejestrUruchomien, list[Ustawienia]]] = {}
+_BLOKADA_CZYTNIKOW = threading.Lock()
+
+
+def czytnik_uruchomien(u: Ustawienia) -> RejestrUruchomien:
+    """Jeden czytnik dziennika uruchomień na katalog danych: jego pamięć (pozycja w pliku doby, rekordy) przeżywa kolejne raporty, więc
+    raport co minutę czyta tylko to, co dopisano od poprzedniego, a nie wszystkie dzienniki od początku."""
+    katalog = u.katalog_danych_config
+    with _BLOKADA_CZYTNIKOW:
+        wpis = _CZYTNIKI.get(katalog)
+        if wpis is None:
+            biezace: list[Ustawienia] = [u]
+            wpis = (RejestrUruchomien(lambda: biezace[0].katalog_danych_config, lambda: biezace[0].danaco_config.retencja_dni), biezace)
+            _CZYTNIKI[katalog] = wpis
+        wpis[1][0] = u
+        return wpis[0]
 
 
 def statystyki_przechwytywania(u: Ustawienia) -> dict[str, Any]:
@@ -233,8 +252,8 @@ def raport_serwera(u: Ustawienia, teraz: float | None = None, z_git: bool = Fals
     rejestr = wczytaj_rejestr(u)
     stan = stan_automatu(u)
     magazyn = str(u.danaco_config.magazyn)
-    dziennik_uruchomien = RejestrUruchomien(lambda: u.katalog_danych_config, lambda: u.danaco_config.retencja_dni, zegar=lambda: teraz)
-    uruchomienia = dziennik_uruchomien.rekordy()
+    dziennik_uruchomien = czytnik_uruchomien(u)
+    uruchomienia = dziennik_uruchomien.rekordy(teraz=teraz)
     zywe = klucze_dzialajacych(u, teraz)
     zlozone: dict[str, dict[str, Any] | None] = {}
     oceny: list[tuple[dict[str, Any], dict[str, Any]]] = []

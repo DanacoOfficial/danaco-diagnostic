@@ -18,6 +18,7 @@ from .procesy import jednostka_cgroup
 # porównania z `zmienne.txt` miejsca, a wartości sekretów nie opuszczają procesu.
 PRZEDROSTKI_ZMIENNYCH = (b"CLAUDE", b"ANTHROPIC_", b"DANACO_", b"DISABLE_", b"MCP_")
 WZOR_SEKRETNEJ_ZMIENNEJ = re.compile(rb"TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|HEADER|BEARER|COOKIE|PRIVATE", re.IGNORECASE)
+NARZEDZIA_WBUDOWANE = frozenset({"rg", "ugrep", "bfs"})
 MAKS_ZMIENNYCH = 60
 MAKS_WARTOSCI_ZMIENNEJ = 200
 WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
@@ -95,12 +96,18 @@ def _bez_usunietego(sciezka: str | None) -> str | None:
     return sciezka.removesuffix(" (deleted)") if sciezka else sciezka
 
 
+def narzedzie_wbudowane(program: str | None) -> bool:
+    """Czy polecenie to narzędzie wyszukiwania wbudowane w plik Claude (`rg`, `ugrep`, `bfs`): silnik uruchamia sam siebie pod tymi nazwami
+    (argv[0]), więc `/proc/<pid>/exe` wskazuje plik Claude, ale to nie jest uruchomienie Claude. W dzienniku danaco-nexus było ich 70% wpisów."""
+    return bool(program) and PurePosixPath(str(program).split(" ", 1)[0]).name in NARZEDZIA_WBUDOWANE
+
+
 def rodzaj_binarki(exe: str | None, argv: list[str], magazyn: str) -> str | None:
     """Rodzaj programu Claude albo `None`, gdy proces nie jest uruchomieniem Claude."""
     exe = _bez_usunietego(exe) or ""
     program = argv[0] if argv else ""
     kandydaci = [c for c in (exe, program) if c]
-    if not kandydaci:
+    if not kandydaci or narzedzie_wbudowane(program):
         return None
     for sciezka in kandydaci:
         if "/.claude/remote/ccd-cli/" in sciezka:

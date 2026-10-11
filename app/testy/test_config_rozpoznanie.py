@@ -49,6 +49,15 @@ class TestRodzajuBinarki(unittest.TestCase):
         self.assertIsNone(r.rodzaj_binarki(None, [], MAGAZYN))
         self.assertIsNone(r.rodzaj_binarki("/usr/bin/vim", ["vim", "/etc/claude-code/CLAUDE.md"], MAGAZYN))
 
+    def test_narzedzia_wbudowane_w_plik_claude_nie_sa_uruchomieniem_claude(self) -> None:
+        """Silnik uruchamia sam siebie jako `rg`, `ugrep` i `bfs`: /proc/<pid>/exe to plik Claude, ale argv[0] jest nazwą narzędzia."""
+        exe = f"{MAGAZYN}/wersje/2.1.296/claude"
+        for argv in (["rg", "--files"], ["ugrep", "-G", "doctor"], ["/usr/lib/claude/bfs", "-name", "x"]):
+            with self.subTest(argv=argv):
+                self.assertIsNone(r.rodzaj_binarki(exe, argv, MAGAZYN))
+        self.assertIsNone(r.rodzaj_binarki("/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", ["ugrep", "x"], MAGAZYN))
+        self.assertEqual(r.rodzaj_binarki(exe, [f"{MAGAZYN}/bin/claude-produkcja", "-p"], MAGAZYN), "code-cli")
+
     def test_wersja_i_etap(self) -> None:
         self.assertEqual(r.wersja_binarki(f"{MAGAZYN}/wersje/2.1.296/claude", []), "2.1.296")
         self.assertEqual(r.wersja_binarki("/x/ccd-cli/2.1.293-63201613aae3", []), "2.1.293")

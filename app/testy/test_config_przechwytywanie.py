@@ -154,6 +154,70 @@ class TestRejestruUruchomien(PrzypadekZKatalogiem):
         self.assertEqual([x["klucz"] for x in r.rekordy(maks=2)], ["d:1:1", "d:2:1"])
         self.assertTrue(r.odczyt_ograniczony)
 
+    def test_kolejny_odczyt_czyta_tylko_dopisane_wiersze(self) -> None:
+        """Raport co minutę nie może parsować dzienników od początku: czytany jest tylko przyrost pliku doby."""
+        r = self.rejestr()
+        for numer in range(30):
+            r.dodaj(self.rekord(f"p:{numer}:1"), "zdarzenie")
+        self.assertEqual(len(r.rekordy()), 30)
+        with mock.patch.object(RejestrUruchomien, "_wiersz", wraps=RejestrUruchomien._wiersz) as wiersz:
+            self.assertEqual(len(r.rekordy()), 30)
+            self.assertEqual(wiersz.call_count, 0, "bez zmian w pliku nic nie jest parsowane")
+            r.dodaj(self.rekord("p:30:1"), "zdarzenie")
+            r.zakoncz("p:30:1", 0, None)
+            wynik = r.rekordy()
+            self.assertEqual(wiersz.call_count, 2, "parsowane są tylko dwa nowe wiersze (start i koniec)")
+        self.assertEqual((len(wynik), wynik[-1]["klucz"], wynik[-1]["kod"]), (31, "p:30:1", 0))
+
+    def test_niepelny_wiersz_na_koncu_czeka_na_dokonczenie_zapisu(self) -> None:
+        r = self.rejestr()
+        r.dodaj(self.rekord("a:1:1"), "zdarzenie")
+        plik = next((self.dane / "uruchomienia").glob("*.jsonl"))
+        koniec = json.dumps({"t": "koniec", "klucz": "a:1:1", "koniec": self.zegar(), "kod": 4, "sygnal": None}) + "\n"
+        with plik.open("a", encoding="utf-8") as f:
+            f.write(koniec[:25])
+        self.assertIsNone(r.rekordy()[0].get("kod"))
+        with plik.open("a", encoding="utf-8") as f:
+            f.write(koniec[25:])
+        self.assertEqual(r.rekordy()[0]["kod"], 4)
+
+    def test_plik_zastapiony_mniejszym_jest_czytany_od_nowa(self) -> None:
+        r = self.rejestr()
+        for numer in range(5):
+            r.dodaj(self.rekord(f"p:{numer}:1"), "zdarzenie")
+        self.assertEqual(len(r.rekordy()), 5)
+        plik = next((self.dane / "uruchomienia").glob("*.jsonl"))
+        plik.write_text(json.dumps({"t": "start", **self.rekord("nowy:1:1", wykryto=self.zegar())}) + "\n", encoding="utf-8")
+        self.assertEqual([x["klucz"] for x in r.rekordy()], ["nowy:1:1"])
+
+    def test_narzedzia_wbudowane_w_binarke_nie_sa_uruchomieniami_claude(self) -> None:
+        """`rg`, `ugrep` i `bfs` to sam plik Claude uruchomiony pod inną nazwą: ich wpisy (70% dziennika) nie wchodzą do odczytu."""
+        r = self.rejestr()
+        r.dodaj(self.rekord("n:1:1", polecenie="ugrep -G --ignore-files --hidden doctor"), "skan")
+        r.dodaj(self.rekord("n:2:1", polecenie="/usr/bin/rg --files"), "zdarzenie")
+        r.dodaj(self.rekord("n:3:1", polecenie="/danaco-nexus/danaco-services/code-cli/wersje/2.1.296/claude --print"), "zdarzenie")
+        r.zakoncz("n:1:1", 0, None)
+        r.zakoncz("n:3:1", 0, None)
+        wynik = self.rejestr().rekordy()
+        self.assertEqual([x["klucz"] for x in wynik], ["n:3:1"])
+        self.assertEqual(wynik[0]["kod"], 0)
+
+    def test_wczytanie_kluczy_po_restarcie_nie_parsuje_wierszy_i_nie_trzyma_pliku_w_pamieci(self) -> None:
+        import tracemalloc
+
+        r = self.rejestr()
+        for numer in range(4000):
+            r.dodaj(self.rekord(f"m:{numer}:1", polecenie="x" * 3000), "zdarzenie")
+        nowy = self.rejestr()
+        with mock.patch("danaco_diagnostic.config_uruchomienia.json.loads", side_effect=AssertionError("wiersz sparsowany")):
+            tracemalloc.start()
+            try:
+                self.assertTrue(nowy.znany("m:3999:1"))
+                szczyt = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+        self.assertLess(szczyt, 4 * 1024 * 1024, f"plik ok. 12 MB wczytany do pamięci: szczyt {szczyt} B")
+
 
 class ProcPrzechwytywania(FalszywyProc):
     """Drzewo /proc z dodatkami potrzebnymi przechwytywaniu: dowiązanie `exe`, `boot_id` i plik polityki w katalogu głównym procesu."""

@@ -9,16 +9,21 @@ ponownym uruchomieniu usługi, więc ten sam proces nie liczy się dwa razy.
 import contextlib
 import json
 import os
+import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .config_rozpoznanie import NARZEDZIA_WBUDOWANE
 from .dziennik import dziennik
 
 PODKATALOG = "uruchomienia"
+# Początek wiersza `start` zapisanego przez `_dopisz` (`t` pierwsze, zaraz po nim `klucz`).
+WZOR_STARTU = re.compile(rb'^\{"t":"start","klucz":"([^"\\]+)"')
 MAKS_WIERSZY_NA_DOBE = 10000
 # Odczyt dla raportu trzyma rekordy w pamięci usługi (limit pamięci jednostki 768 MB), więc obejmuje najnowsze uruchomienia, a nie całą retencję.
 MAKS_REKORDOW_ODCZYTU = 10000
@@ -30,6 +35,23 @@ def _doba(unix: float) -> str:
     return datetime.fromtimestamp(unix, timezone.utc).strftime("%Y-%m-%d")
 
 
+@dataclass
+class StanPliku:
+    """Odczytana część pliku doby: rekordy `start` (bez `t`), wiersze `koniec` i pozycja, od której czytać dalej (plik tylko rośnie)."""
+
+    numer_pliku: int = 0
+    pozycja: int = 0
+    starty: dict[str, dict[str, Any]] = field(default_factory=dict)
+    konce: list[dict[str, Any]] = field(default_factory=list)
+    pominiete: set[str] = field(default_factory=set)
+
+
+def _narzedzie_w_starym_wpisie(wiersz: dict[str, Any]) -> bool:
+    """Wpisy sprzed rozpoznawania narzędzi wbudowanych (`rg`, `ugrep`, `bfs` jako rzekome uruchomienia Claude) są pomijane przy odczycie."""
+    polecenie = wiersz.get("polecenie")
+    return isinstance(polecenie, str) and PurePosixPath(polecenie.split(" ", 1)[0]).name in NARZEDZIA_WBUDOWANE
+
+
 class RejestrUruchomien:
     def __init__(self, katalog: Callable[[], Path], retencja_dni: Callable[[], int], zegar: Callable[[], float] = time.time) -> None:
         self._katalog = katalog
@@ -39,7 +61,7 @@ class RejestrUruchomien:
         self._znane: set[str] = set()
         self._wczytane = False
         self._wiersze_doby: dict[str, int] = {}
-        self._pamiec: dict[str, tuple[tuple[int, int], tuple[list[dict[str, Any]], list[dict[str, Any]]]]] = {}
+        self._pamiec: dict[str, StanPliku] = {}
         self.odrzucone_przez_limit = 0
         self.odczyt_ograniczony = False
 
@@ -62,25 +84,35 @@ class RejestrUruchomien:
         self._wczytane = True
         teraz = self._zegar()
         for i in range(ILE_DOB_KLUCZY):
-            for wiersz in self._wiersze_pliku(self._plik(_doba(teraz - i * 86400))):
-                if wiersz.get("t") == "start" and isinstance(wiersz.get("klucz"), str):
-                    self._znane.add(wiersz["klucz"])
+            # Tylko klucz z początku wiersza `start`, bez parsowania całego JSON (wiersz ma ok. 2 KB, plik doby do kilkudziesięciu MB).
+            for linia, _ in self._linie_pliku(self._plik(_doba(teraz - i * 86400)), 0):
+                dopasowanie = WZOR_STARTU.match(linia)
+                if dopasowanie:
+                    self._znane.add(dopasowanie.group(1).decode("utf-8", errors="replace"))
 
     @staticmethod
-    def _wiersze_pliku(plik: Path) -> list[dict[str, Any]]:
+    def _linie_pliku(plik: Path, od: int) -> Iterator[tuple[bytes, int]]:
+        """Pełne wiersze (z końcem wiersza) od pozycji `od` po jednym, każdy z pozycją za nim; niepełny wiersz na końcu (zapis w toku) zostaje na później.
+        Plik nie jest czytany w całości do pamięci."""
         try:
-            tekst = plik.read_text(encoding="utf-8", errors="replace")
+            with open(plik, "rb") as strumien:
+                strumien.seek(od)
+                pozycja = od
+                for linia in strumien:
+                    if not linia.endswith(b"\n"):
+                        return
+                    pozycja += len(linia)
+                    yield linia, pozycja
         except OSError:
-            return []
-        wiersze = []
-        for linia in tekst.splitlines():
-            try:
-                wiersz = json.loads(linia)
-            except ValueError:
-                continue
-            if isinstance(wiersz, dict):
-                wiersze.append(wiersz)
-        return wiersze
+            return
+
+    @staticmethod
+    def _wiersz(linia: bytes) -> dict[str, Any] | None:
+        try:
+            wiersz = json.loads(linia)
+        except ValueError:
+            return None
+        return wiersz if isinstance(wiersz, dict) else None
 
     def _dopisz(self, doba: str, wiersz: dict[str, Any]) -> bool:
         tresc = (json.dumps(wiersz, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
@@ -128,33 +160,37 @@ class RejestrUruchomien:
                 dziennik.blad_zrodla("config-uruchomienia", blad)
 
     def _zawartosc_pliku(self, plik: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Wiersze `start` (bez pola `t`) i `koniec` jednego pliku; wynik zapamiętany do zmiany pliku."""
+        """Wiersze `start` (bez pola `t`) i `koniec` jednego pliku. Plik doby tylko rośnie (zapis dopisuje), więc zapamiętany stan jest
+        uzupełniany od ostatnio przeczytanej pozycji, a nie czytany od nowa: dotąd każdy odczyt raportu (co minutę) parsował wszystkie
+        dzienniki w całości, czyli kilkadziesiąt MB JSON i setki MB obiektów w usłudze z limitem pamięci 768 MB."""
         try:
             info = plik.stat()
         except OSError:
             return [], []
-        podpis = (info.st_mtime_ns, info.st_size)
-        zapamietane = self._pamiec.get(str(plik))
-        if zapamietane is not None and zapamietane[0] == podpis:
-            return zapamietane[1]
-        starty: dict[str, dict[str, Any]] = {}
-        konce: list[dict[str, Any]] = []
-        for wiersz in self._wiersze_pliku(plik):
-            klucz = wiersz.get("klucz")
-            if not isinstance(klucz, str):
-                continue
-            if wiersz.get("t") == "start":
-                starty.setdefault(klucz, {k: v for k, v in wiersz.items() if k != "t"})
-            elif wiersz.get("t") == "koniec":
-                konce.append(wiersz)
-        wynik = (list(starty.values()), konce)
-        self._pamiec[str(plik)] = (podpis, wynik)
-        return wynik
+        stan = self._pamiec.get(str(plik))
+        if stan is None or info.st_ino != stan.numer_pliku or info.st_size < stan.pozycja:
+            stan = StanPliku(numer_pliku=info.st_ino)
+            self._pamiec[str(plik)] = stan
+        if info.st_size > stan.pozycja:
+            for linia, pozycja in self._linie_pliku(plik, stan.pozycja):
+                stan.pozycja = pozycja
+                wiersz = self._wiersz(linia)
+                klucz = wiersz.get("klucz") if wiersz else None
+                if wiersz is None or not isinstance(klucz, str):
+                    continue
+                if wiersz.get("t") == "start":
+                    if _narzedzie_w_starym_wpisie(wiersz):
+                        stan.pominiete.add(klucz)
+                    else:
+                        stan.starty.setdefault(klucz, {k: v for k, v in wiersz.items() if k != "t"})
+                elif wiersz.get("t") == "koniec" and klucz not in stan.pominiete:
+                    stan.konce.append(wiersz)
+        return list(stan.starty.values()), stan.konce
 
-    def rekordy(self, od_unix: float | None = None, maks: int = MAKS_REKORDOW_ODCZYTU) -> list[dict[str, Any]]:
+    def rekordy(self, od_unix: float | None = None, maks: int = MAKS_REKORDOW_ODCZYTU, teraz: float | None = None) -> list[dict[str, Any]]:
         """Uruchomienia wykryte od podanej chwili (domyślnie z całej retencji), od najstarszego; koniec procesu z innej doby też jest scalony.
         Przy więcej niż `maks` uruchomieniach zostają najnowsze, a `odczyt_ograniczony` mówi, że starsze pominięto."""
-        teraz = self._zegar()
+        teraz = teraz if teraz is not None else self._zegar()
         od = od_unix if od_unix is not None else teraz - self._retencja_dni() * 86400
         pliki = sorted(self._podkatalog().glob("*.jsonl")) if self._podkatalog().is_dir() else []
         wynik: dict[str, dict[str, Any]] = {}
