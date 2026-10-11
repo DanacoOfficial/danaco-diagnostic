@@ -768,7 +768,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie `miejsce.json` i `tresc/*.md` jednego miejsca, jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie |
 | `opublikuj-konfiguracje` | `{}` | tylko serwer naprawczy; `publikacja.wlaczona` | `git push <zdalne> HEAD:<galaz>` (bez wymuszania) |
 | `wdroz-konfiguracje-miejsca` | `{"miejsce"}` | dowolny serwer (drugi dostaje zmianę po publikacji); repozytorium na właściwej gałęzi, bez trwającej operacji git | `git pull --ff-only`, potem `danaco-code-cli zloz` z próbą; przy niepowodzeniu poprzednia konfiguracja złożona zostaje |
-| `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji; drugie potwierdzenie (wpisanie „cofnij”) | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
+| `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji; potwierdzenie przyciskiem w oknie, bez wpisywania słowa | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
 | `przypnij-wersje-code-cli` | `{"wersja"}` | wersja jest tą, którą stan automatu ocenia jako przetestowaną i niewdrożoną (`przetestowana-mozna-wdrozyc`) | `danaco-code-cli przypnij produkcja <wersja>`, potem `sprawdz produkcja` (ręczne przypięcie, gdy automat tego nie zrobił) |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej

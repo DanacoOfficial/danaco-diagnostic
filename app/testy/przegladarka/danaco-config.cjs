@@ -136,12 +136,8 @@ async function scenariuszWersji(przegladarka) {
   await zrzut(strona, "danaco-config-wersje");
   await otworzOknoAkcji(strona, server.locator("button", { hasText: "Wróć do 2.1.289" }));
   const opis = await tekst(okno(strona));
-  wynik("okno cofnięcia: opis, ryzyko i drugie potwierdzenie słowem", /Wrócić na serwerze danaco-server/.test(opis) && /Ryzyko/.test(opis) && (await strona.locator("#okno-potwierdzenie").count()) === 1, opis.slice(0, 300));
-  await strona.locator("#okno-potwierdzenie").fill("zle");
-  await strona.locator("#okno-wykonaj").click();
-  await strona.locator("#okno-blad-tekst").waitFor({ timeout: 8000 });
-  wynik("okno cofnięcia: złe słowo odrzucone", /nie zgadza się/.test(await strona.locator("#okno-blad-tekst").innerText()));
-  await wykonajWOknie(strona, "cofnij");
+  wynik("okno cofnięcia: opis i ryzyko, bez pola do wpisywania", /Wrócić na serwerze danaco-server/.test(opis) && /Ryzyko/.test(opis) && (await strona.locator("#okno-potwierdzenie").count()) === 0, opis.slice(0, 300));
+  await wykonajWOknie(strona, null);
   wynik("okno cofnięcia: wynik z komunikatem usługi", /Produkcja wróciła do wersji Code CLI 2\.1\.289/.test(await tekst(okno(strona))), await tekst(okno(strona)));
   await strona.locator("#okno-zamknij-koncowe").click();
   await otworzOknoAkcji(strona, nexus.locator("button", { hasText: "Przypnij 2.1.299" }));
@@ -151,7 +147,7 @@ async function scenariuszWersji(przegladarka) {
   await strona.locator("#okno-zamknij-koncowe").click();
   const l = await licznik();
   const wykonania = l.config.wykonania.map((w) => w.akcja + ":" + w.serwer + ":" + (w.potwierdzenie || ""));
-  wynik("wersje: do usługi poszły obie akcje z właściwymi serwerami", wykonania.includes("wroc-wersje-code-cli:danaco-server:cofnij") && wykonania.some((w) => w.startsWith("przypnij-wersje-code-cli:danaco-nexus")), JSON.stringify(wykonania));
+  wynik("wersje: do usługi poszły obie akcje z właściwymi serwerami", wykonania.includes("wroc-wersje-code-cli:danaco-server:") && wykonania.some((w) => w.startsWith("przypnij-wersje-code-cli:danaco-nexus")), JSON.stringify(wykonania));
   wynik("wersje: przygotowanie przypięcia niesie numer wersji", l.config.przygotowania.some((x) => x.akcja === "przypnij-wersje-code-cli" && x.cel.wersja === "2.1.299"));
   wynik("wersje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();

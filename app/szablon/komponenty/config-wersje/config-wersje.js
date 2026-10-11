@@ -50,7 +50,7 @@ function przyciskiWersji(serwer, w) {
     }) : null,
     przyciskAkcji({
       klucz: "config-wersje|wroc|" + serwer, tekst: wroc.dostepna ? "Wróć do " + wroc.wersja : "Wróć do poprzedniej", dostepna: wroc.dostepna, maly: true, powodBlokady: wroc.powod,
-      opis: "Przywraca poprzednią wersję produkcji. Wymaga potwierdzenia w oknie i wpisania słowa „cofnij”.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWersji(serwer, w)),
+      opis: "Przywraca poprzednią wersję produkcji. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWersji(serwer, w)),
     }),
     przypnij.dostepna ? null : h("p", { klasa: "k-maly" }, "Nie ma wersji do ręcznego przypięcia: automat przypina przetestowane wersje sam, więc przycisku „Zainstaluj” nie ma."));
 }
