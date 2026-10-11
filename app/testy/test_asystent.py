@@ -9,6 +9,7 @@ import tempfile
 import threading
 import types
 import unittest
+import urllib.request
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -195,7 +196,7 @@ class PodstawaAsystenta(unittest.TestCase):
 
     def nowy_asystent(self) -> Asystent:
         return Asystent(lambda: self.u, lambda: json.dumps(self.stan).encode("utf-8"), zegar=lambda: self.zegar[0], uruchom=self.uruchamiacz,
-                        polecenie=lambda argv, czas: (self.polecenia_systemowe.append(argv) or (0, "")), fabryka_klienta_google=lambda klucz, ffmpeg, zdalny: self.google)
+                        polecenie=lambda argv, czas: (self.polecenia_systemowe.append(argv) or (0, "")), fabryka_klienta_google=lambda klucz, ffmpeg, ffmpeg_zdalny=None: self.google)
 
     def zdarzenia(self, pytanie: str = TAJNE_PYTANIE, **pola: Any) -> list[dict[str, Any]]:
         zapytanie = przygotuj_zapytanie({"pytanie": pytanie, **pola})
@@ -1066,8 +1067,8 @@ class TestMowy(PodstawaAsystenta):
     def test_klient_google_dostaje_sasiada_z_ffmpeg_i_jest_budowany_od_nowa_po_zmianie(self) -> None:
         zbudowane: list[tuple[Any, ...]] = []
 
-        def fabryka(klucz: Path, ffmpeg: str, zdalny: Any) -> KlientGooglePodstawiony:
-            zbudowane.append((ffmpeg, zdalny))
+        def fabryka(klucz: Path, ffmpeg: str, ffmpeg_zdalny: Any = None) -> KlientGooglePodstawiony:
+            zbudowane.append((ffmpeg, ffmpeg_zdalny))
             klient = KlientGooglePodstawiony()
             klient.dostepny_ = True
             return klient
@@ -1083,6 +1084,54 @@ class TestMowy(PodstawaAsystenta):
         mowa_asystenta.klient_google()
         self.assertEqual(zbudowane[-1], ("/opt/ffmpeg", None))
         self.assertEqual(len(zbudowane), 2)
+
+    def test_prawdziwy_klient_google_w_fabryce_zwraca_glosy_i_zamienia_nagranie_na_sasiedzie(self) -> None:
+        """Fabryka buduje prawdziwą `KlientGoogle` z argumentami dokładnie tak, jak podaje je `MowaAsystenta`: błędny argument pozycyjny
+        (sąsiad jako `otworz`) dawał `TypeError` przy liście głosów i uruchamiał lokalny `ffmpeg` przy rozpoznawaniu."""
+        klucz = self.katalog / "klucz-google"
+        klucz.write_text("klucz-probny\n", encoding="utf-8")
+        zadania: list[str] = []
+        polecenia: list[list[str]] = []
+
+        class Odpowiedz(io.BytesIO):
+            def __enter__(self) -> "Odpowiedz":
+                return self
+
+            def __exit__(self, *_: Any) -> None:
+                return None
+
+        def otworz(zadanie: Any, timeout: float = 0) -> Odpowiedz:
+            zadania.append(zadanie.full_url)
+            if "voices" in zadanie.full_url:
+                return Odpowiedz(json.dumps({"voices": [{"name": "pl-PL-Chirp3-HD-Aoede", "ssmlGender": "FEMALE"}]}).encode("utf-8"))
+            return Odpowiedz(json.dumps({"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}).encode("utf-8"))
+
+        def uruchom(polecenie: list[str], **opcje: Any) -> Any:
+            polecenia.append(polecenie)
+            return types.SimpleNamespace(returncode=0, stdout=b"\x01\x02" * 16000, stderr=b"")
+
+        def fabryka(*argumenty: Any, **nazwane: Any) -> asystent_mowa.KlientGoogle:
+            return asystent_mowa.KlientGoogle(*argumenty, otworz=otworz, uruchom=uruchom, **nazwane)
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        mowa = {"google_klucz": str(klucz), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server"}
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
+        mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
+        self.assertEqual([g["id"] for g in mowa_asystenta.glosy()], ["google:pl-PL-Chirp3-HD-Aoede"])
+        self.assertEqual(mowa_asystenta.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", "google"))
+        self.assertEqual(polecenia[0][-2:], ["danaco-server-ssh", "/opt/ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1"])
+
+    def test_domyslna_fabryka_klienta_przyjmuje_sasiada_jako_ffmpeg_zdalny(self) -> None:
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        klucz = self.katalog / "klucz-google"
+        klucz.write_text("klucz-probny\n", encoding="utf-8")
+        mowa = {"google_klucz": str(klucz), "ffmpeg_serwer": "danaco-server"}
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
+        klient = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog).klient_google()
+        self.assertIsNotNone(klient)
+        self.assertEqual(klient._zdalny, FfmpegZdalny("danaco-server", "agent", "danaco-server-ssh"))
+        self.assertIs(klient._otworz, urllib.request.urlopen)
 
     def test_rozpoznawanie_google_ma_pierwszenstwo_i_nie_uruchamia_procesu(self) -> None:
         self.google.dostepny_ = True
