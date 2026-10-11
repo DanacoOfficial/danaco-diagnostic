@@ -20,7 +20,6 @@ idzie od razu, a o którym powiadomiono przed wyciszeniem, wraca według zwykłe
 
 import hashlib
 import json
-import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -29,6 +28,7 @@ from urllib.parse import quote
 
 from .dziennik import dziennik
 from .kontekst import czas_lokalny, unix_z_iso
+from .pliki import zapisz_atomowo
 from .poczta import Poczta
 from .powiadomienia_push import PowiadomieniaPush
 from .uwierzytelnianie import BladAkcji
@@ -69,11 +69,7 @@ def _wczytaj_slownik(plik: Path) -> dict[str, float]:
 
 
 def _zapisz_slownik(plik: Path, dane: dict[str, float]) -> None:
-    tymczasowy = plik.with_name(plik.name + ".nowy")
-    deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
-        json.dump(dane, cel)
-    os.replace(tymczasowy, plik)
+    zapisz_atomowo(plik, json.dumps(dane), 0o600)
 
 
 class _Kanal:
