@@ -1186,8 +1186,8 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   widok `stan-blad-stanu`, który różni się też na samej produkcji). Przyczyny różnic po podziale arkusza i ich naprawa: kolejność arkuszy (komponent rozszerzający element
   podstawowy musi stać po nim — kolejność odtwarza dawny arkusz), klasy modyfikatorów bez przedrostka (`alarm-krytyczny`, `tabela-problem`), wyrównanie przycisku przez zmienną
   `--przycisk-wyrownanie` zamiast reguły na cudzej klasie, reguła `[data-dopasowanie="karty"]` w arkuszu tabeli, klasy przycisków paska edytora (`edytor-przycisk`,
-  `edytor-wlaczony`; zmiana w `edytor/zrodlo/wejscie.js` i w zbudowanym `edytor/edytor.js`, te same literały). Zachowany błąd produkcji: cały arkusz `alarmy-dzialania` leży w
-  niedomkniętym `@media (max-width: 599px)` (komentarz w pliku; domknięcie zmieni wygląd komputera — decyzja właściciela). `danaco-diagnostic-wydanie wydaj` uruchamia
+  `edytor-wlaczony`; zmiana w `edytor/zrodlo/wejscie.js` i w zbudowanym `edytor/edytor.js`, te same literały). Zachowany wtedy błąd produkcji (cały arkusz `alarmy-dzialania` w
+  niedomkniętym `@media (max-width: 599px)`) został później naprawiony (`c6d5e20`, domknięty blok, panel działań ma zamierzony wygląd także na komputerze). `danaco-diagnostic-wydanie wydaj` uruchamia
   najpierw `danaco-straznik-interfejsu wydanie <drzewo> <commit z produkcji>` (naruszenie blokuje wydanie; test `test_wydanie_straznik.py`); do włączenia kontroli w pełnym
   zakresie projekt `danaco-diagnostic` w `danaco-config/danaco-serwer-config/interface-guard/projekty.json` dostaje `"przebudowany": true` po scaleniu tej gałęzi.
   Nazwy akcji Danaco Config (`config-podglad`, `zapisz-konfiguracje-miejsca`, `cofnij-zmiane-konfiguracji`, `opublikuj-konfiguracje`, `wdroz-konfiguracje-miejsca`,
