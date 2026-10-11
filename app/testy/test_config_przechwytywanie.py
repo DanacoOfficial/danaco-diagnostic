@@ -169,6 +169,19 @@ class TestRejestruUruchomien(PrzypadekZKatalogiem):
             self.assertEqual(wiersz.call_count, 2, "parsowane są tylko dwa nowe wiersze (start i koniec)")
         self.assertEqual((len(wynik), wynik[-1]["klucz"], wynik[-1]["kod"]), (31, "p:30:1", 0))
 
+    def test_powtarzajace_sie_obiekty_rekordow_sa_wspolne(self) -> None:
+        """Tysiące uruchomień jednej sesji mają to samo środowisko i te same flagi: w pamięci jest jeden egzemplarz, nie po jednym na rekord."""
+        r = self.rejestr()
+        zmienne = {f"CLAUDE_CODE_ZMIENNA_{n}": "x" * 40 for n in range(50)}
+        for numer in range(20):
+            r.dodaj(self.rekord(f"w:{numer}:1", zmienne=dict(zmienne), flagi={"mcp_config": [], "strict_mcp": False}, binarka={"rodzaj": "code-cli"}), "skan")
+        r.dodaj(self.rekord("w:inny:1", zmienne={**zmienne, "CLAUDE_CODE_ZMIENNA_0": "inna"}), "skan")
+        wynik = self.rejestr().rekordy()
+        self.assertEqual(len(wynik), 21)
+        self.assertEqual(len({id(x["zmienne"]) for x in wynik}), 2)
+        self.assertEqual(len({id(x["flagi"]) for x in wynik if "flagi" in x}), 1)
+        self.assertEqual(wynik[0]["zmienne"], zmienne)
+
     def test_niepelny_wiersz_na_koncu_czeka_na_dokonczenie_zapisu(self) -> None:
         r = self.rejestr()
         r.dodaj(self.rekord("a:1:1"), "zdarzenie")

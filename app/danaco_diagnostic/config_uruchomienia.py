@@ -23,6 +23,7 @@ from .dziennik import dziennik
 
 PODKATALOG = "uruchomienia"
 # Początek wiersza `start` zapisanego przez `_dopisz` (`t` pierwsze, zaraz po nim `klucz`).
+POLA_WSPOLNE = ("zmienne", "flagi", "binarka", "miejsce")
 WZOR_STARTU = re.compile(rb'^\{"t":"start","klucz":"([^"\\]+)"')
 MAKS_WIERSZY_NA_DOBE = 10000
 # Odczyt dla raportu trzyma rekordy w pamięci usługi (limit pamięci jednostki 768 MB), więc obejmuje najnowsze uruchomienia, a nie całą retencję.
@@ -44,6 +45,15 @@ class StanPliku:
     starty: dict[str, dict[str, Any]] = field(default_factory=dict)
     konce: list[dict[str, Any]] = field(default_factory=list)
     pominiete: set[str] = field(default_factory=set)
+    # Zagnieżdżone obiekty rekordu (środowisko, flagi, binarka, miejsce) powtarzają się w tysiącach uruchomień jednej sesji: trzymany jest jeden egzemplarz.
+    wspolne: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
+
+    def zdeduplikuj(self, rekord: dict[str, Any]) -> dict[str, Any]:
+        for pole in POLA_WSPOLNE:
+            wartosc = rekord.get(pole)
+            if isinstance(wartosc, dict):
+                rekord[pole] = self.wspolne.setdefault((pole, json.dumps(wartosc, sort_keys=True, ensure_ascii=False)), wartosc)
+        return rekord
 
 
 def _narzedzie_w_starym_wpisie(wiersz: dict[str, Any]) -> bool:
@@ -182,7 +192,8 @@ class RejestrUruchomien:
                     if _narzedzie_w_starym_wpisie(wiersz):
                         stan.pominiete.add(klucz)
                     else:
-                        stan.starty.setdefault(klucz, {k: v for k, v in wiersz.items() if k != "t"})
+                        if klucz not in stan.starty:
+                            stan.starty[klucz] = stan.zdeduplikuj({k: v for k, v in wiersz.items() if k != "t"})
                 elif wiersz.get("t") == "koniec" and klucz not in stan.pominiete:
                     stan.konce.append(wiersz)
         return list(stan.starty.values()), stan.konce
