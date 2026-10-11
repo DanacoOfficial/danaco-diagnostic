@@ -146,7 +146,10 @@ class Zbieracz:
         """Alarm z trwałym identyfikatorem `obszar:klucz:poziom` (adres strony szczegółów) i radą, co zrobić."""
         pelny_klucz = f"{obszar}:{klucz}:{poziom}"
         self.klucze.add(pelny_klucz)
-        pierwszy = self.pamiec.pierwszy_raz.setdefault(pelny_klucz, od or self.teraz)
+        if pelny_klucz not in self.pamiec.pierwszy_raz:
+            # Po restarcie usługi pamięć jest pusta, ale początek trwającego alarmu zna plik historii.
+            self.pamiec.pierwszy_raz[pelny_klucz] = od or historia_alarmow.poczatek_trwajacego(self.k, pelny_klucz) or self.teraz
+        pierwszy = self.pamiec.pierwszy_raz[pelny_klucz]
         self.alarmy.append({"id": pelny_klucz, "poziom": poziom, "obszar": obszar, "tekst": tekst, "od": od or pierwszy, "cel": cel, "rada": rada})
 
     def dyski(self) -> None:

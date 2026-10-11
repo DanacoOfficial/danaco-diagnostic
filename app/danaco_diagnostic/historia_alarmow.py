@@ -100,9 +100,22 @@ class HistoriaAlarmow:
             raise
 
 
+def _historia(k: Kontekst) -> HistoriaAlarmow:
+    return k.pamiec(KLUCZ_PAMIECI, lambda: HistoriaAlarmow(k.ustawienia.katalog_danych / NAZWA_PLIKU))
+
+
+def poczatek_trwajacego(k: Kontekst, klucz: str) -> str | None:
+    """Początek alarmu zapisany w pliku historii (przed restartem usługi albo wydaniem); None, gdy plik go nie zna albo historia nie jest tu zapisywana.
+    Dzięki temu trwający alarm nie zaczyna się od nowa po każdym restarcie."""
+    if not k.zapisuje_historie_alarmow:
+        return None
+    wpis = _historia(k).aktywne.get(klucz)
+    return wpis["od"] if wpis else None
+
+
 def zapisz_przebieg(k: Kontekst, alarmy: list[dict[str, Any]]) -> None:
     """Jeden krok historii po zebraniu alarmów; błąd zapisu trafia do dziennika usługi i nie przerywa zbierania stanu."""
-    historia = k.pamiec(KLUCZ_PAMIECI, lambda: HistoriaAlarmow(k.ustawienia.katalog_danych / NAZWA_PLIKU))
+    historia = _historia(k)
     if not historia.aktualizuj(alarmy, k.teraz_unix()):
         return
     try:
