@@ -1,4 +1,4 @@
-"""Kontenery Docker: uruchomienie, zatrzymanie, restart, usunięcie zatrzymanego kontenera oraz podgląd dziennika i montowań.
+"""Kontenery Docker: uruchomienie, zatrzymanie, restart, wstrzymanie i wznowienie, usunięcie kontenera (działający jest najpierw zatrzymywany) oraz podgląd dziennika i montowań.
 
 Rozmowa z Dockerem idzie przez jego gniazdo, tak jak odczyt listy w module `kontenery`. Podman nie jest tu obsługiwany:
 na serwerach nie działa jako usługa systemowa, a kontenery użytkowników nie są widoczne dla tej usługi.
@@ -22,8 +22,11 @@ URUCHOM = "uruchom-kontener"
 ZATRZYMAJ = "zatrzymaj-kontener"
 RESTART = "restartuj-kontener"
 USUN = "usun-kontener"
-AKCJE = (URUCHOM, ZATRZYMAJ, RESTART, USUN)
-STANY_DO_USUNIECIA = ("exited", "created", "dead")
+WSTRZYMAJ = "wstrzymaj-kontener"
+WZNOW = "wznow-kontener"
+AKCJE = (URUCHOM, ZATRZYMAJ, RESTART, USUN, WSTRZYMAJ, WZNOW)
+STANY_ZATRZYMANE = ("exited", "created", "dead")
+STANY_DZIALAJACE = ("running", "restarting", "paused")
 GNIAZDO_DOCKERA = kontenery.GNIAZDO_DOCKERA
 WZOR_NAZWY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 CZAS_NA_ZAMKNIECIE_S = 10
@@ -37,7 +40,8 @@ MAKS_WIERSZY_DO_SZUKANIA = 3000
 MAKS_ODPOWIEDZ_B = 6 * 1024 * 1024
 MAKS_DLUGOSC_WIERSZA = 600
 MAKS_DLUGOSC_SZUKANIA = 100
-SKUTEK_ZATRZYMANIA_KRYTYCZNEGO = "To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i po zatrzymaniu stracą połączenie albo przestaną działać."
+OSTRZEZENIE_PRZERWANIA = "Połączenia z kontenerem zostaną przerwane, a procesy w nim dostaną prośbę o zakończenie."
+SKUTEK_ZATRZYMANIA_KRYTYCZNEGO ="To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i po zatrzymaniu stracą połączenie albo przestaną działać."
 SKUTEK_RESTARTU_KRYTYCZNEGO = "To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i na czas restartu stracą połączenie."
 SKUTEK_USUNIECIA_KRYTYCZNEGO = (
     "To kontener krytyczny (baza danych, poczta albo brama): usunięcie odbierze innym usługom bazę, pocztę albo bramę do czasu ponownego utworzenia kontenera."
@@ -148,34 +152,31 @@ def _krytyczny(nazwa: str, szczegoly: dict[str, Any] | None = None) -> bool:
     return kontenery.krytyczny(nazwa) or (bool(kanoniczna) and kontenery.krytyczny(kanoniczna))
 
 
-def _sprawdz_stan(akcja: str, nazwa: str, szczegoly: dict[str, Any]) -> None:
-    dziala = _dziala(szczegoly)
-    if akcja == URUCHOM and dziala:
-        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} już działa.")
-    if akcja == USUN:
-        _sprawdz_stan_do_usuniecia(nazwa, szczegoly)
-        return
-    if akcja in (ZATRZYMAJ, RESTART) and not dziala:
-        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} nie działa, więc nie ma czego {'zatrzymywać' if akcja == ZATRZYMAJ else 'uruchamiać ponownie'}.")
-
-
 def _status(szczegoly: dict[str, Any]) -> str | None:
-    """Stan z inspekcji; bez pola `Status` kontener nie jest uznawany za zatrzymany (usunięcie zostaje wstrzymane)."""
+    """Stan z inspekcji; bez pola `Status` kontener nie jest uznawany za zatrzymany ani za działający (akcje zmieniające stan zostają wstrzymane)."""
     status = (szczegoly.get("State") or {}).get("Status")
     return status if isinstance(status, str) else None
 
 
-def _sprawdz_stan_do_usuniecia(nazwa: str, szczegoly: dict[str, Any]) -> None:
-    status = _status(szczegoly)
-    if status in STANY_DO_USUNIECIA:
-        return
-    powody = {
-        "running": "działa. Zatrzymaj go, a dopiero potem usuń",
-        "restarting": "cały czas uruchamia się ponownie. Zatrzymaj go, a dopiero potem usuń",
-        "paused": "jest wstrzymany. Wznów go i zatrzymaj, a dopiero potem usuń",
-        "removing": "jest właśnie usuwany przez Dockera",
-    }
-    raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} {powody.get(status, 'nie jest zatrzymany. Zatrzymaj go, a dopiero potem usuń')}. Usunąć można tylko kontener zatrzymany.")
+def _wstrzymany(szczegoly: dict[str, Any]) -> bool:
+    return bool((szczegoly.get("State") or {}).get("Paused"))
+
+
+def _sprawdz_stan(akcja: str, nazwa: str, szczegoly: dict[str, Any]) -> None:
+    dziala, status = _dziala(szczegoly), _status(szczegoly)
+    if akcja == URUCHOM and dziala:
+        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} jest wstrzymany. Użyj przycisku „Wznów”." if _wstrzymany(szczegoly) else f"Kontener {nazwa} już działa.")
+    if akcja == USUN:
+        if status in STANY_ZATRZYMANE + STANY_DZIALAJACE:
+            return
+        powod = "jest właśnie usuwany przez Dockera" if status == "removing" else "jest w stanie, w którym Docker go nie usunie"
+        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} {powod}.")
+    if akcja == WSTRZYMAJ and status != "running":
+        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} jest już wstrzymany." if status == "paused" else f"Kontener {nazwa} nie działa, więc nie ma czego wstrzymywać.")
+    if akcja == WZNOW and status != "paused":
+        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} nie jest wstrzymany, więc nie ma czego wznawiać.")
+    if akcja in (ZATRZYMAJ, RESTART) and not dziala:
+        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} nie działa, więc nie ma czego {'zatrzymywać' if akcja == ZATRZYMAJ else 'uruchamiać ponownie'}.")
 
 
 def _porty_wystawione(szczegoly: dict[str, Any]) -> list[str]:
@@ -198,15 +199,25 @@ def _towarzysze(nazwa: str, szczegoly: dict[str, Any]) -> list[str]:
     return sorted(n for n in nazwy if n and n != nazwa)
 
 
-def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any], fakty: list[tuple[str, str]], projekt: str | None) -> OpisAkcji:
+def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any], fakty: list[tuple[str, str]], projekt: str | None, towarzysze: list[str]) -> OpisAkcji:
     stan = szczegoly.get("State") or {}
+    status = _status(szczegoly)
+    dziala = status in STANY_DZIALAJACE
     skutek_krytyczny = SKUTEK_USUNIECIA_KRYTYCZNEGO if _krytyczny(nazwa, szczegoly) else None
     montowania = [m for m in kontenery.montowania(szczegoly) if m["rodzaj"] in ("wolumin", "katalog")]
-    fakty = [*fakty, ("Stan", f"zatrzymany, kod wyjścia {stan.get('ExitCode')}" if isinstance(stan.get("ExitCode"), int) else "zatrzymany")]
+    opis_stanu = {"running": "działa", "restarting": "ciągle uruchamia się ponownie", "paused": "wstrzymany"}.get(status or "")
+    fakty = [*fakty, ("Stan", opis_stanu or (f"zatrzymany, kod wyjścia {stan.get('ExitCode')}" if isinstance(stan.get("ExitCode"), int) else "zatrzymany"))]
     if montowania:
         opisy = [m["nazwa"] if m["rodzaj"] == "wolumin" and m["nazwa"] and len(m["nazwa"]) < 40 else (m["zrodlo"] or m["cel"]) for m in montowania]
         fakty.append(("Wolumeny i katalogi", ", ".join(opisy[:6]) + (f" i {len(opisy) - 6} innych" if len(opisy) > 6 else "")))
-    ostrzezenia = ["Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego (poza wolumenami i podłączonymi katalogami)."]
+    ostrzezenia = []
+    if dziala:
+        zaczatek = "Kontener jest wstrzymany i zostanie najpierw wznowiony, a potem zatrzymany" if status == "paused" else "Kontener działa i zostanie najpierw zatrzymany"
+        ostrzezenia.append(
+            f"{zaczatek}: program w nim dostanie prośbę o zakończenie, a po {CZAS_NA_ZAMKNIECIE_S} sekundach zostanie zakończony siłą. "
+            "Połączenia z kontenerem zostaną przerwane, a dane, których program nie zdążył zapisać, przepadną."
+        )
+    ostrzezenia.append("Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego (poza wolumenami i podłączonymi katalogami).")
     ostrzezenia.append(
         "Wolumeny i podłączone katalogi zostają na dysku serwera nietknięte."
         if montowania else "Kontener nie ma wolumenów ani podłączonych katalogów, więc nic poza nim samym nie jest usuwane."
@@ -215,11 +226,15 @@ def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any
         ostrzezenia.append(
             f"Kontener należy do projektu Docker Compose „{projekt}”. Kolejne wdrożenie albo `docker compose up` może utworzyć go od nowa z obrazu."
         )
+    if dziala and towarzysze:
+        ostrzezenia.append(f"W tym samym projekcie działają: {', '.join(towarzysze[:6])}{' i inne' if len(towarzysze) > 6 else ''}. Mogą zależeć od tego kontenera.")
     if skutek_krytyczny:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(skutek_krytyczny))
+    zatrzymanie = "usunięcie działającego kontenera przerywa pracę usługi w nim, a pliki zapisane tylko w nim przepadają."
     return OpisAkcji(
-        f"Usunąć zatrzymany kontener {nazwa} z serwera {ustawienia.serwer}?", ostrzezenia, "wysokie" if skutek_krytyczny else "srednie",
-        skutek_krytyczny or "usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają.", "czesciowo",
+        f"Zatrzymać i usunąć działający kontener {nazwa} z serwera {ustawienia.serwer}?" if dziala else f"Usunąć zatrzymany kontener {nazwa} z serwera {ustawienia.serwer}?",
+        ostrzezenia, "wysokie" if skutek_krytyczny or (dziala and towarzysze) else "srednie",
+        skutek_krytyczny or (zatrzymanie if dziala else "usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają."), "czesciowo",
         "Kontener można utworzyć od nowa z jego obrazu (dla projektu Docker Compose poleceniem docker compose up), ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.",
         fakty, skutek_krytyczny,
     )
@@ -239,13 +254,16 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         fakty.append(("Projekt", projekt))
     serwer = ustawienia.serwer
     if akcja == USUN:
-        return _opis_usuniecia(ustawienia, nazwa, szczegoly, fakty, projekt)
+        return _opis_usuniecia(ustawienia, nazwa, szczegoly, fakty, projekt, _towarzysze(nazwa, szczegoly) if _dziala(szczegoly) else [])
+    if akcja == WZNOW:
+        return OpisAkcji(f"Wznowić wstrzymany kontener {nazwa} na serwerze {serwer}?", ["Programy w kontenerze ruszą dokładnie od miejsca, w którym zostały wstrzymane."],
+                         "niskie", "wznawia kontener wstrzymany wcześniej.", "tak", "Przycisk „Wstrzymaj” znów go wstrzyma.", fakty)
     if akcja == URUCHOM:
         return OpisAkcji(f"Uruchomić kontener {nazwa} na serwerze {serwer}?", ["Kontener ruszy z tą samą konfiguracją, z jaką został utworzony."],
                          "niskie", "uruchamia kontener zatrzymany wcześniej.", "tak", "Przycisk „Zatrzymaj” kończy jego pracę.", fakty)
     towarzysze = _towarzysze(nazwa, szczegoly)
     krytyczny = _krytyczny(nazwa, szczegoly)
-    ostrzezenia = ["Połączenia z kontenerem zostaną przerwane, a procesy w nim dostaną prośbę o zakończenie."]
+    ostrzezenia = [OSTRZEZENIE_PRZERWANIA]
     if krytyczny:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if akcja == ZATRZYMAJ else SKUTEK_RESTARTU_KRYTYCZNEGO))
     if porty:
@@ -256,6 +274,12 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         )
     if towarzysze:
         ostrzezenia.append(f"W tym samym projekcie działają: {', '.join(towarzysze[:6])}{' i inne' if len(towarzysze) > 6 else ''}. Mogą zależeć od tego kontenera.")
+    if akcja == WSTRZYMAJ:
+        zamrozenie = "Programy w kontenerze zostaną zamrożone bez zamykania (zajęta pamięć zostaje), a połączenia z nim przestaną być obsługiwane do czasu wznowienia."
+        ostrzezenia = [zamrozenie if w == OSTRZEZENIE_PRZERWANIA else w for w in ostrzezenia]
+        return OpisAkcji(f"Wstrzymać kontener {nazwa} na serwerze {serwer}?", ostrzezenia,
+                         "wysokie" if towarzysze or krytyczny else "srednie", SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else "wstrzymanie zamraża pracę usługi w kontenerze.", "tak",
+                         "Przycisk „Wznów” przywraca pracę kontenera dokładnie od miejsca wstrzymania.", fakty, SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else None)
     if akcja == ZATRZYMAJ:
         return OpisAkcji(f"Zatrzymać kontener {nazwa} na serwerze {serwer}?", ostrzezenia + ["Po zatrzymaniu kontener nie wstanie sam, dopóki go nie uruchomisz."],
                          "wysokie" if towarzysze or krytyczny else "srednie", SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else "zatrzymanie przerywa pracę usługi w kontenerze.", "tak",
@@ -291,12 +315,69 @@ def _usun(nazwa: str, szczegoly: dict[str, Any]) -> dict[str, Any]:
     return {"komunikat": f"Kontener {nazwa} został usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.", "szczegoly": {"kontener": nazwa}}
 
 
+def _identyfikator(nazwa: str, szczegoly: dict[str, Any]) -> str:
+    identyfikator = szczegoly.get("Id")
+    if not isinstance(identyfikator, str) or not re.fullmatch(r"[0-9a-f]{12,64}", identyfikator):
+        raise BladAkcji("cel-niedozwolony", f"Docker nie podał identyfikatora kontenera {nazwa}. Zmiana jest wstrzymana.")
+    return identyfikator
+
+
+def _polecenie_docker(adres: str, polecenie: str, nazwa: str | None = None) -> None:
+    """Polecenie zmieniające stan kontenera (`pause`, `unpause`, `stop?t=…`); Docker odpowiada 204, a 304 oznacza, że stan już taki był."""
+    status, tresc = _zapytanie("POST", f"/containers/{quote(adres, safe='')}/{polecenie}", LIMIT_ZMIANY_S)
+    if status == 404:
+        raise BladAkcji("cel-zmienil-sie", f"Kontenera {nazwa or adres} już nie ma na tym serwerze. Odśwież stronę.")
+    if status not in (204, 304):
+        przyczyna = oczysc_tekst(tresc.decode("utf-8", errors="replace"), 200)
+        raise BladAkcji("blad-wykonania", f"Docker odmówił wykonania polecenia dla kontenera {nazwa or adres}. Odpowiedź: {przyczyna or 'brak opisu'}")
+
+
+def _wstrzymaj_lub_wznow(nazwa: str, przed: dict[str, Any], wstrzymac: bool) -> dict[str, Any]:
+    identyfikator = _identyfikator(nazwa, przed)
+    _polecenie_docker(identyfikator, "pause" if wstrzymac else "unpause", nazwa)
+    po = _poczekaj(identyfikator, lambda s: _wstrzymany(s) == wstrzymac)
+    if _wstrzymany(po) != wstrzymac:
+        raise BladAkcji("blad-wykonania", f"Kontener {nazwa} nie {'został wstrzymany' if wstrzymac else 'został wznowiony'} mimo polecenia. Sprawdź jego stan.")
+    if wstrzymac:
+        return {"komunikat": f"Kontener {nazwa} został wstrzymany. Przycisk „Wznów” przywróci jego pracę.", "szczegoly": {"kontener": nazwa, "stan": "paused"}}
+    return {"komunikat": f"Kontener {nazwa} został wznowiony i działa.", "szczegoly": {"kontener": nazwa, "stan": "active"}}
+
+
+def _usun_z_zatrzymaniem(nazwa: str, przed: dict[str, Any]) -> dict[str, Any]:
+    """Usuwa kontener działający, wstrzymany albo ciągle restartowany: najpierw go zatrzymuje (wstrzymany po wznowieniu), a po upewnieniu się,
+    że stoi, usuwa go jak zatrzymany, bez wolumenów. Kontener z automatycznym usuwaniem znika sam przy zatrzymaniu."""
+    identyfikator = _identyfikator(nazwa, przed)
+    if _wstrzymany(przed):
+        _polecenie_docker(identyfikator, "unpause", nazwa)
+    _polecenie_docker(identyfikator, f"stop?t={CZAS_NA_ZAMKNIECIE_S}", nazwa)
+    koniec = time.monotonic() + LIMIT_STANU_S
+    while True:
+        status, tresc = _zapytanie("GET", f"/containers/{identyfikator}/json", LIMIT_ZAPYTANIA_S)
+        if status == 404:
+            return {"komunikat": f"Kontener {nazwa} został zatrzymany i zniknął sam (miał automatyczne usuwanie). Jego wolumeny i podłączone katalogi zostały na dysku.",
+                    "szczegoly": {"kontener": nazwa}}
+        if status != 200:
+            raise BladAkcji("blad-wykonania", f"Docker odpowiedział kodem {status} na pytanie o kontener {nazwa}. Kontener mógł zostać zatrzymany, ale nie został usunięty.")
+        po = json.loads(tresc)
+        if not _dziala(po) and _status(po) != "restarting":
+            break
+        if time.monotonic() >= koniec:
+            raise BladAkcji("blad-wykonania", f"Kontener {nazwa} nadal działa mimo polecenia zatrzymania, więc nie został usunięty.")
+        time.sleep(ODSTEP_STANU_S)
+    wynik = _usun(nazwa, po)
+    return {**wynik, "komunikat": f"Kontener {nazwa} został zatrzymany i usunięty. Jego wolumeny i podłączone katalogi zostały na dysku."}
+
+
 def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     nazwa = cel["kontener"]
     przed = _inspekcja(nazwa)
     _sprawdz_stan(akcja, nazwa, przed)
     if akcja == USUN:
-        return _usun(nazwa, przed)
+        return _usun_z_zatrzymaniem(nazwa, przed) if _status(przed) in STANY_DZIALAJACE else _usun(nazwa, przed)
+    if akcja in (WSTRZYMAJ, WZNOW):
+        return _wstrzymaj_lub_wznow(nazwa, przed, akcja == WSTRZYMAJ)
+    if _wstrzymany(przed):
+        _polecenie_docker(nazwa, "unpause")
     polecenie = {URUCHOM: "start", ZATRZYMAJ: f"stop?t={CZAS_NA_ZAMKNIECIE_S}", RESTART: f"restart?t={CZAS_NA_ZAMKNIECIE_S}"}[akcja]
     status, tresc = _zapytanie("POST", f"/containers/{quote(nazwa, safe='')}/{polecenie}", LIMIT_ZMIANY_S)
     if status not in (204, 304):

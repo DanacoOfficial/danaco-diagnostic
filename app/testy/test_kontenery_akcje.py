@@ -35,6 +35,7 @@ class FalszywyDocker:
         self.zadania: list[tuple[str, str]] = []
         self.kod_zmiany = 204
         self.zostaw_po_usunieciu = False
+        self.autousuwanie = False
         self.dziennik: dict[str, bytes] = {}
         falszywy = self
 
@@ -79,7 +80,13 @@ class FalszywyDocker:
                     return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
                 stan = falszywy.kontenery[nazwa]["State"]
                 if polecenie == "stop":
-                    stan.update({"Running": False, "Status": "exited"})
+                    stan.update({"Running": False, "Status": "exited", "Paused": False})
+                    if falszywy.autousuwanie:
+                        del falszywy.kontenery[nazwa]
+                elif polecenie == "pause":
+                    stan.update({"Paused": True, "Status": "paused"})
+                elif polecenie == "unpause":
+                    stan.update({"Paused": False, "Status": "running"})
                 else:
                     stan.update({"Running": True, "Status": "running"})
                     stan["StartedAt"] = f"2026-10-07T12:00:{len(falszywy.zadania):02d}Z"
@@ -122,7 +129,7 @@ class FalszywyDocker:
         etykiety = {"com.docker.compose.project": projekt} if projekt else {}
         self.kontenery[nazwa] = {
             "Id": hashlib.sha256(nazwa.encode()).hexdigest(), "Name": "/" + nazwa,
-            "State": {"Running": dziala, "StartedAt": "2026-10-07T10:00:00Z", "Status": pola.get("status", "running" if dziala else "exited"), **({"ExitCode": pola["kod_wyjscia"]} if "kod_wyjscia" in pola else {})},
+            "State": {"Running": dziala, "Paused": pola.get("status") == "paused", "StartedAt": "2026-10-07T10:00:00Z", "Status": pola.get("status", "running" if dziala else "exited"), **({"ExitCode": pola["kod_wyjscia"]} if "kod_wyjscia" in pola else {})},
             "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)}, "Mounts": pola.get("montowania", []),
             "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
             "NetworkSettings": {"Ports": {"80/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}], "443/tcp": None}},
@@ -241,6 +248,50 @@ MONTOWANIA = [
 ]
 
 
+class TestWstrzymaniaKontenera(PodstawaKontenerow):
+    def wyslane_polecenia(self) -> list[str]:
+        return [z[1].rsplit("/", 1)[1] for z in self.docker.zadania if z[0] == "POST"]
+
+    def test_wstrzymanie_dzialajacego_i_wznowienie(self) -> None:
+        opis = self.przygotuj(ka.WSTRZYMAJ, {"kontener": "samotny-1"})
+        self.assertEqual(opis["opis"], "Wstrzymać kontener samotny-1 na serwerze danaco-nexus?")
+        self.assertEqual(opis["odwracalne"], "tak")
+        self.assertEqual(self.wyslane_polecenia(), [])
+        wynik = self.wykonaj(opis["token"])
+        self.assertEqual((wynik["szczegoly"]["stan"], self.wyslane_polecenia()), ("paused", ["pause"]))
+        self.assertEqual(self.docker.kontenery["samotny-1"]["State"]["Status"], "paused")
+        wznowienie = self.wykonaj(self.przygotuj(ka.WZNOW, {"kontener": "samotny-1"})["token"])
+        self.assertEqual((wznowienie["szczegoly"]["stan"], self.wyslane_polecenia()), ("active", ["pause", "unpause"]))
+        self.assertEqual(self.docker.kontenery["samotny-1"]["State"]["Status"], "running")
+
+    def test_odmowy_wedlug_stanu(self) -> None:
+        self.assertEqual(self.kod_bledu(self.przygotuj, ka.WSTRZYMAJ, {"kontener": "zatrzymany-1"}), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.przygotuj, ka.WZNOW, {"kontener": "samotny-1"}), "cel-niedozwolony")
+        self.docker.dodaj("zamrozony-1", dziala=True, status="paused")
+        self.assertEqual(self.kod_bledu(self.przygotuj, ka.WSTRZYMAJ, {"kontener": "zamrozony-1"}), "cel-niedozwolony")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj(ka.URUCHOM, {"kontener": "zamrozony-1"})
+        self.assertIn("Wznów", kontekst.exception.komunikat)
+
+    def test_zatrzymanie_wstrzymanego_najpierw_go_wznawia(self) -> None:
+        self.docker.dodaj("zamrozony-1", dziala=True, status="paused")
+        self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "zamrozony-1"})["token"])
+        self.assertEqual(self.wyslane_polecenia(), ["unpause", "stop?t=10"])
+
+    def test_wstrzymanie_krytycznego_ma_okno_z_opisem_skutku(self) -> None:
+        self.docker.dodaj("postgres-dziala")
+        opis = self.przygotuj(ka.WSTRZYMAJ, {"kontener": "postgres-dziala"})
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_odmowa_dockera_i_wpis_w_dzienniku(self) -> None:
+        self.docker.kod_zmiany = 500
+        self.assertEqual(self.kod_bledu(self.wykonaj, self.przygotuj(ka.WSTRZYMAJ, {"kontener": "samotny-1"})["token"]), "blad-wykonania")
+        self.docker.kod_zmiany = 204
+        self.wykonaj(self.przygotuj(ka.WSTRZYMAJ, {"kontener": "samotny-1"})["token"])
+        self.assertTrue(any(w["akcja"] == ka.WSTRZYMAJ and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
+
+
 class TestUsunieciaKontenera(PodstawaKontenerow):
     def setUp(self) -> None:
         super().setUp()
@@ -281,20 +332,47 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
         self.assertEqual(self.usuniecia(), [])
         self.assertIn("sklep-stary-1", self.docker.kontenery)
 
-    def test_dzialajacy_kontener_nie_do_usuniecia(self) -> None:
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.przygotuj(ka.USUN, {"kontener": "samotny-1"})
-        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("działa. Zatrzymaj go, a dopiero potem usuń", kontekst.exception.komunikat)
+    def test_dzialajacy_kontener_ma_ostrzezenie_o_zatrzymaniu_i_nic_nie_usuwa_przy_przygotowaniu(self) -> None:
+        opis = self.przygotuj(ka.USUN, {"kontener": "samotny-1"})
+        self.assertEqual(opis["opis"], "Zatrzymać i usunąć działający kontener samotny-1 z serwera danaco-nexus?")
+        self.assertIn("zostanie najpierw zatrzymany", " ".join(opis["ostrzezenia"]))
+        self.assertEqual({s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}["Stan"], "działa")
+        self.assertEqual([z for z in self.docker.zadania if z[0] in ("DELETE", "POST")], [])
+
+    def test_usuniecie_dzialajacego_zatrzymuje_a_potem_usuwa_bez_wolumenow(self) -> None:
+        wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "samotny-1"})["token"])
+        self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany i usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.")
+        identyfikator = hashlib.sha256(b"samotny-1").hexdigest()
+        zmiany = [z for z in self.docker.zadania if z[0] in ("POST", "DELETE")]
+        self.assertEqual(zmiany, [("POST", f"/containers/{identyfikator}/stop?t=10"), ("DELETE", f"/containers/{identyfikator}?v=0&force=0&link=0")])
+        self.assertNotIn("samotny-1", self.docker.kontenery)
+
+    def test_usuniecie_wstrzymanego_najpierw_go_wznawia(self) -> None:
+        self.docker.dodaj("zamrozony-1", dziala=True, status="paused")
+        opis = self.przygotuj(ka.USUN, {"kontener": "zamrozony-1"})
+        self.assertIn("wstrzymany i zostanie najpierw wznowiony", " ".join(opis["ostrzezenia"]))
+        self.wykonaj(opis["token"])
+        polecenia = [z[1].rsplit("/", 1)[1] for z in self.docker.zadania if z[0] == "POST"]
+        self.assertEqual(polecenia, ["unpause", "stop?t=10"])
+        self.assertNotIn("zamrozony-1", self.docker.kontenery)
+
+    def test_kontener_z_automatycznym_usuwaniem_znika_przy_zatrzymaniu(self) -> None:
+        self.docker.autousuwanie = True
+        wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "samotny-1"})["token"])
+        self.assertIn("zniknął sam", wynik["komunikat"])
         self.assertEqual(self.usuniecia(), [])
 
-    def test_stany_przejsciowe_nie_do_usuniecia(self) -> None:
-        for status, fragment in (("restarting", "cały czas uruchamia się ponownie"), ("paused", "jest wstrzymany"), ("removing", "jest właśnie usuwany")):
-            with self.subTest(status=status):
-                self.docker.dodaj("przejsciowy-1", dziala=status != "removing", status=status)
-                with self.assertRaises(BladAkcji) as kontekst:
-                    self.przygotuj(ka.USUN, {"kontener": "przejsciowy-1"})
-                self.assertIn(fragment, kontekst.exception.komunikat)
+    def test_dzialajacy_kontener_krytyczny_ma_okno_z_opisem_skutku(self) -> None:
+        self.docker.dodaj("postgres-dziala")
+        opis = self.przygotuj(ka.USUN, {"kontener": "postgres-dziala"})
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertTrue(opis["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_kontener_w_trakcie_usuwania_nie_do_usuniecia(self) -> None:
+        self.docker.dodaj("przejsciowy-1", dziala=False, status="removing")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.przygotuj(ka.USUN, {"kontener": "przejsciowy-1"})
+        self.assertIn("jest właśnie usuwany", kontekst.exception.komunikat)
         for status in ("created", "dead"):
             with self.subTest(status=status):
                 self.docker.dodaj("martwy-1", dziala=False, status=status)
@@ -319,9 +397,16 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
     def test_zwykly_kontener_nie_ma_pola_krytycznego_przy_usuwaniu(self) -> None:
         self.assertIsNone(self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["krytyczne"])
 
-    def test_kontener_ktory_ruszyl_po_przygotowaniu_nie_jest_usuniety(self) -> None:
+    def test_kontener_ktory_ruszyl_po_przygotowaniu_jest_najpierw_zatrzymany(self) -> None:
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
         self.docker.kontenery["sklep-stary-1"]["State"].update({"Running": True, "Status": "running"})
+        self.wykonaj(token)
+        self.assertTrue(any(z[0] == "POST" and z[1].endswith("/stop?t=10") for z in self.docker.zadania))
+        self.assertNotIn("sklep-stary-1", self.docker.kontenery)
+
+    def test_kontener_w_trakcie_usuwania_po_przygotowaniu_nie_jest_usuniety(self) -> None:
+        token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
+        self.docker.kontenery["sklep-stary-1"]["State"].update({"Running": False, "Status": "removing"})
         self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
         self.assertEqual(self.usuniecia(), [])
 

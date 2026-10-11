@@ -190,10 +190,12 @@ const DZIALANIA_KONTENEROW = {
   "zatrzymaj-kontener": { tekst: "Zatrzymaj", etykieta: "Zatrzymaj kontener ", opisRef: "zatrzymajKontener" },
   "restartuj-kontener": { tekst: "Uruchom ponownie", etykieta: "Uruchom ponownie kontener ", opisRef: "restartujKontener" },
   "usun-kontener": { tekst: "Usuń", etykieta: "Usuń kontener ", opisRef: "usunKontener", niebezpieczne: true },
+  "wstrzymaj-kontener": { tekst: "Wstrzymaj", etykieta: "Wstrzymaj kontener ", opisRef: "wstrzymajKontener" },
+  "wznow-kontener": { tekst: "Wznów", etykieta: "Wznów kontener ", opisRef: "wznowKontener" },
 };
 
 Object.assign(OPISY.kolumny.kontenery, {
-  akcja: "Uruchomienie, zatrzymanie, restart albo usunięcie zatrzymanego kontenera. Każda zmiana wymaga potwierdzenia.",
+  akcja: "Uruchomienie, zatrzymanie, restart, wstrzymanie, wznowienie albo usunięcie kontenera (działający jest przed usunięciem zatrzymywany). Każda zmiana wymaga potwierdzenia.",
   montowanieKontener: "Kontener, do którego podłączony jest wolumin albo katalog serwera.",
   montowaniePodlaczone: "Wolumin Docker albo katalog serwera podłączony do kontenera. Ścieżkę możesz otworzyć w eksploratorze.",
   montowanieMiejsce: "Gdzie podłączony wolumin albo katalog widzi program w kontenerze.",
@@ -204,7 +206,9 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
   zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia. Zatrzymanie kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
   restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia. Restart kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
-  usunKontener: "Usuwa zatrzymany kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia. Usunąć można tylko kontener zatrzymany.",
+  usunKontener: "Usuwa kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Działający kontener jest najpierw zatrzymywany (prośba o zakończenie, po 10 sekundach wymuszenie). Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia, a okno potwierdzenia opisuje skutki.",
+  wstrzymajKontener: "Zamraża programy w kontenerze bez ich zamykania; zajęta pamięć zostaje. Przycisk „Wznów” przywraca pracę od miejsca wstrzymania. Wymaga potwierdzenia.",
+  wznowKontener: "Odmraża wstrzymany kontener: programy w nim ruszają od miejsca, w którym zostały wstrzymane. Wymaga potwierdzenia.",
   odswiezMontowania: "Pobiera od Dockera listę woluminów i katalogów podłączonych do kontenerów jeszcze raz. Niczego nie zmienia.",
   pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
 });
@@ -228,8 +232,16 @@ Object.assign(KONTEKSTY_ZARZADZANIA, {
     cofniecie: "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", coSieStanie: ["Kontener zostanie zatrzymany i uruchomiony od nowa."],
   },
   "usun-kontener": {
-    tytul: "Usunąć zatrzymany kontener?", przycisk: "Usuń kontener", ryzyko: { poziom: "srednie", powod: "Usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają." },
-    cofniecie: "Kontener można utworzyć od nowa z jego obrazu, ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.", coSieStanie: ["Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego.", "Wolumeny i podłączone katalogi zostają na dysku."],
+    tytul: "Usunąć kontener?", przycisk: "Usuń kontener", ryzyko: { poziom: "srednie", powod: "Usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają." },
+    cofniecie: "Kontener można utworzyć od nowa z jego obrazu, ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.", coSieStanie: ["Działający kontener zostanie najpierw zatrzymany.", "Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego.", "Wolumeny i podłączone katalogi zostają na dysku."],
+  },
+  "wstrzymaj-kontener": {
+    tytul: "Wstrzymać kontener?", przycisk: "Wstrzymaj kontener", ryzyko: { poziom: "srednie", powod: "Wstrzymanie zamraża pracę usługi w kontenerze." },
+    cofniecie: "Przycisk „Wznów” przywraca pracę kontenera dokładnie od miejsca wstrzymania.", coSieStanie: ["Programy w kontenerze zostaną zamrożone bez zamykania, a pamięć zostanie zajęta."],
+  },
+  "wznow-kontener": {
+    tytul: "Wznowić kontener?", przycisk: "Wznów kontener", ryzyko: { poziom: "niskie", powod: "Wznawia kontener wstrzymany wcześniej." },
+    cofniecie: "Przycisk „Wstrzymaj” znów go wstrzyma.", coSieStanie: ["Programy w kontenerze ruszą od miejsca, w którym zostały wstrzymane."],
   },
 });
 
@@ -321,8 +333,9 @@ export function sekcjaMontowanKontenera(ctx, c) {
 }
 
 function dostepneDzialaniaKontenera(c) {
-  if (c.stan === "dziala") return ["restartuj-kontener", "zatrzymaj-kontener"];
-  if (c.stan === "restartuje") return ["zatrzymaj-kontener"];
+  if (c.stan === "dziala") return ["restartuj-kontener", "wstrzymaj-kontener", "zatrzymaj-kontener", "usun-kontener"];
+  if (c.stan === "restartuje") return ["zatrzymaj-kontener", "usun-kontener"];
+  if (c.stan === "wstrzymany") return ["wznow-kontener", "zatrzymaj-kontener", "usun-kontener"];
   if (c.stan === "zatrzymany") return ["uruchom-kontener", "usun-kontener"];
   return [];
 }
@@ -340,23 +353,27 @@ function przyciskKontenera(c, akcja, ctx, opcje) {
 
 function przyciskiKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
-  if (!akcje.length) return h("span", { klasa: "przyciszone", klucz: "kontenery|" + c.nazwa + "|brak", opis: "Kontener jest w stanie, w którym ta strona nie oferuje działań (np. wstrzymany)." }, "—");
+  if (!akcje.length) return h("span", { klasa: "przyciszone", klucz: "kontenery|" + c.nazwa + "|brak", opis: "Kontener jest w stanie, w którym ta strona nie oferuje działań." }, "—");
   return h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx)));
 }
 
 export function panelKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
-  if (!akcje.length) return { blokada: "Kontener jest wstrzymany albo w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Wznowienie wstrzymanego kontenera wykonuje się w terminalu serwera." };
+  if (!akcje.length) return { blokada: "Kontener jest w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Sprawdź jego stan w terminalu serwera." };
   const dziala = c.stan === "dziala";
+  const wstrzymany = c.stan === "wstrzymany";
   const krytyczny = !!c.krytyczny;
-  const mozeUsunac = akcje.includes("usun-kontener");
   const dopisek = krytyczny ? " To kontener krytyczny (baza danych, poczta albo brama): okno potwierdzenia opisze skutek." : "";
+  const zdanie = dziala ? "Możesz wstrzymać, zatrzymać albo uruchomić ponownie ten kontener, a także usunąć go (zostanie najpierw zatrzymany)."
+    : (wstrzymany ? "Kontener jest wstrzymany: możesz go wznowić, zatrzymać albo usunąć." : "Możesz uruchomić ten kontener albo usunąć go na dobre.");
+  const usuniecie = "Usunięcia nie da się cofnąć: kontener trzeba utworzyć od nowa z obrazu, a pliki zapisane tylko w nim przepadają.";
   return {
-    zdanie: (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : (mozeUsunac ? "Możesz uruchomić ten kontener albo usunąć go na dobre." : "Możesz uruchomić ten kontener.")) + dopisek,
-    ryzyko: krytyczny && (dziala || c.stan === "restartuje") ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i po jego zatrzymaniu albo restarcie stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." }
-      : (mozeUsunac ? { poziom: "srednie", powod: "Uruchomienie jest bezpieczne, ale usunięcie kasuje kontener razem z plikami zapisanymi tylko w nim." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." }),
-    cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają."
-      : (mozeUsunac ? "Uruchomienie można cofnąć zatrzymaniem. Usunięcia nie da się cofnąć: kontener trzeba utworzyć od nowa z obrazu, a pliki zapisane tylko w nim przepadają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem."),
+    zdanie: zdanie + dopisek,
+    ryzyko: krytyczny && (dziala || wstrzymany || c.stan === "restartuje") ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i po jego wstrzymaniu, zatrzymaniu, restarcie albo usunięciu stracą połączenie." }
+      : (dziala || wstrzymany || c.stan === "restartuje") ? { poziom: "srednie", powod: "Wstrzymanie, zatrzymanie, restart i usunięcie przerywają pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." }
+        : { poziom: "srednie", powod: "Uruchomienie jest bezpieczne, ale usunięcie kasuje kontener razem z plikami zapisanymi tylko w nim." },
+    cofniecie: dziala ? "Wstrzymanie cofa „Wznów”, zatrzymanie „Uruchom”; dane w wolumenach zostają. " + usuniecie
+      : (wstrzymany ? "Wznowienie wraca do pracy od miejsca wstrzymania. " + usuniecie : "Uruchomienie można cofnąć zatrzymaniem. " + usuniecie),
     przyciski: akcje.map((a) => przyciskKontenera(c, a, ctx, { duzy: true })), blokadaNapraw: ctx.blokada,
   };
 }
