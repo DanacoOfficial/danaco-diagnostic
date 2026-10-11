@@ -103,11 +103,43 @@ async function polacz() {
   return pobierzStan();
 }
 
+/* Procesy zgłoszone przez usługę jako już zakończone: stan drugiego serwera jest migawką starszą o ponad minutę, a procesy pracy
+   w tle żyją krócej, więc do następnej migawki strona nie pokazuje ich na listach (Zakończ przy nich nie miałoby czego kończyć). */
+const ZAKONCZONE_PROCESY = new Map();
+const PAMIEC_ZAKONCZONYCH_MS = 5 * 60 * 1000;
+
+function usunZakonczone(wartosc, serwer) {
+  if (Array.isArray(wartosc)) {
+    for (let i = wartosc.length - 1; i >= 0; i--) {
+      const x = wartosc[i];
+      if (x && typeof x === "object" && x.pid !== undefined && x.start !== undefined && ZAKONCZONE_PROCESY.has(serwer + "|" + x.pid + "-" + x.start)) wartosc.splice(i, 1);
+      else usunZakonczone(x, serwer);
+    }
+  } else if (wartosc && typeof wartosc === "object") {
+    for (const klucz of Object.keys(wartosc)) usunZakonczone(wartosc[klucz], serwer);
+  }
+}
+
+export function usunZakonczoneZeStanu(stan) {
+  const teraz = Date.now();
+  for (const [klucz, czas] of ZAKONCZONE_PROCESY) if (teraz - czas > PAMIEC_ZAKONCZONYCH_MS) ZAKONCZONE_PROCESY.delete(klucz);
+  if (!ZAKONCZONE_PROCESY.size || !stan || typeof stan.serwery !== "object" || !stan.serwery) return;
+  const serwery = new Set([...ZAKONCZONE_PROCESY.keys()].map((k) => k.split("|")[0]));
+  for (const serwer of serwery) if (stan.serwery[serwer]) usunZakonczone(stan.serwery[serwer], serwer);
+}
+
+export function oznaczProcesZakonczony(serwer, pid, start) {
+  if (!serwer || pid === undefined || start === undefined) return;
+  ZAKONCZONE_PROCESY.set(serwer + "|" + pid + "-" + start, Date.now());
+  usunZakonczoneZeStanu(app.stan);
+}
+
 async function pobierzStan() {
   if (!app.adres) return polacz();
   const r = await zadanieJson(app.adres, "/api/stan", { limit: CZAS.limitStan });
   if (r.status === 200 && r.dane && typeof r.dane === "object" && r.dane.serwery && typeof r.dane.serwery === "object") {
     app.stan = r.dane;
+    usunZakonczoneZeStanu(app.stan);
     app.tryb = "na-zywo";
     app.nieudane = 0;
     app.bladPolaczenia = null;

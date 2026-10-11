@@ -14,7 +14,8 @@ import { sesjeClaude } from "../sesje-claude/sesje-claude.js";
 import { pobierzDostepGdyPotrzebny } from "../dostep/dostep.js";
 import { pobierzObszarZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
-import { cyklTeraz, zadanieJson } from "../../wspolne/komunikacja.js";
+import { cyklTeraz, oznaczProcesZakonczony, zadanieJson } from "../../wspolne/komunikacja.js";
+import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 
 /* ---------- Konteksty napraw: opisy, ryzyko, możliwość cofnięcia ---------- */
 export function liczbaDzialajacych(st) {
@@ -189,7 +190,7 @@ function rysujOkno(faza, dane) {
   const odp = OKNO.odpowiedz;
   zatrzymajOdliczanie();
   oknoAkcji.setAttribute("aria-busy", faza === "przygotowanie" || faza === "wykonywanie" ? "true" : "false");
-  const tytulFazy = { sukces: k.tytulSukcesu || "Naprawa wykonana", blad: k.tytulBledu || "Naprawa się nie udała", wygaslo: "Czas na potwierdzenie minął" }[faza] || k.tytul;
+  const tytulFazy = { sukces: k.tytulSukcesu || "Naprawa wykonana", blad: k.tytulBledu || "Naprawa się nie udała", wygaslo: "Czas na potwierdzenie minął", zakonczony: "Proces już się zakończył" }[faza] || k.tytul;
   const naglowek = naglowekOkna(tytulFazy);
   let tresc;
   let stopka;
@@ -241,6 +242,11 @@ function rysujOkno(faza, dane) {
       tablica(dane && dane.wiersze).length ? h("ul", { klasa: "pomoc-proste" }, tablica(dane.wiersze).map((t) => h("li", null, String(t)))) : null,
       h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."),
       nastepneKroki(dane));
+    stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
+  } else if (faza === "zakonczony") {
+    tresc = h("div", { klasa: "okno-tresc" },
+      h("p", { klasa: "okno-sukces", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Ten proces już się zakończył.")),
+      h("p", { klasa: "przyciszone" }, "Proces zniknął z list, a stan serwera odświeża się teraz."));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else if (faza === "wygaslo") {
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "pole-blad", rola: "alert" }, ikona("uwaga"), h("span", null, KOMUNIKATY_BLEDOW["token-niewazny"])));
@@ -346,12 +352,17 @@ async function przygotujAkcje() {
   if (przycisk) przycisk.focus();
 }
 
-// Proces z listy zdążył zakończyć się sam (lista odświeża się co kilkadziesiąt sekund): nie ma czego naprawiać, więc zamiast okna
-// błędu jest informacja i natychmiastowe odświeżenie listy.
+// Proces z listy zdążył zakończyć się sam (stan drugiego serwera to migawka starsza o ponad minutę): nie ma czego naprawiać, więc okno
+// mówi to wprost, proces znika od razu z list, a stan i lista procesów odświeżają się natychmiast.
 function procesJuzZakonczony(b) {
-  zamknijOkno();
-  powiadom(b.komunikat, "info");
+  const k = OKNO.kontekst;
+  if (k && k.cel && k.serwer) oznaczProcesZakonczony(k.serwer, k.cel.pid, k.cel.start);
   app.porzadek.pobrano = 0;
+  for (const wpis of Object.values(app.zarzadzanie)) wpis.pobrano = 0;
+  rysujOkno("zakonczony", b);
+  const przycisk = id("okno-zamknij-koncowe");
+  if (przycisk) przycisk.focus();
+  odswiezWidok();
   cyklTeraz();
 }
 
