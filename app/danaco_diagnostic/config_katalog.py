@@ -6,6 +6,7 @@ i z kont płatnika; ekran niczego nie wpisuje swobodnym tekstem (poza nazwą i c
 w profilu rodzaju, nie w pliku miejsca, więc nie są polami do wyboru. Moduł nie zapisuje niczego na dysk.
 """
 
+import json
 import pwd
 from pathlib import Path
 from typing import Any
@@ -177,7 +178,226 @@ def sekcje_opis() -> list[dict[str, str]]:
     return [{"sekcja": s, "etykieta": OPISY_SEKCJI[s][0], "opis": OPISY_SEKCJI[s][1]} for s in SEKCJE_TRESCI]
 
 
+# ---------------------------------------------------------------- katalog silnika Code CLI (`opcje/silnik.json`)
+
+PLIK_KATALOGU_SILNIKA = Path("opcje") / "silnik.json"
+FORMAT_KATALOGU_SILNIKA = 1
+MAKS_KATALOGU_SILNIKA_B = 16 << 20
+PRZEDROSTEK_SILNIKA = "silnik:"
+PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
+BEZ_PLIKU = "-"
+SCIEZKA_CALEGO_PLIKU = "(cały plik)"
+TYPY_SILNIKA = ("logiczny", "wybor", "liczba", "tekst", "json")
+DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
+PROJEKT_WLASCICIELA = "wlasciciel"
+UKLAD_NOWY = "nowy"
+POWOD_DAWNEGO_UKLADU = "Miejsce czeka na przeniesienie do nowego układu."
+POWOD_USTAWIA_SILNIK = "Wartość ustawia sam silnik Code CLI; nie podaje się jej w konfiguracji miejsca."
+POWOD_BEZ_PLIKU = "Pozycja dotyczy szablonu rodzaju, nie plików miejsca; w nowym układzie nie jest ustawiana."
+POWOD_NIEEDYTOWALNA = "Pozycja oznaczona w katalogu silnika jako nieedytowalna."
+# Pola katalogu przenoszone do opisu bez zmian (prosty opis dla właściciela i pomocnicze dane kontrolek).
+POLA_OPISU_SILNIKA = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji")
+
+
+def adres_pola_silnika(identyfikator: str) -> str:
+    return PRZEDROSTEK_SILNIKA + identyfikator
+
+
+def rodzaj_miejsca(projekt: str | None) -> str:
+    """Klucz wartości startowej katalogu: `wlasciciel` dla projektu właściciela, `aplikacje` dla pozostałych."""
+    return "wlasciciel" if projekt == PROJEKT_WLASCICIELA else "aplikacje"
+
+
+def czesci_sciezki(plik: str, sciezka: str) -> list[str]:
+    """Ścieżka pozycji w pliku jako lista kluczy; w plikach zmiennych, flag i hooków nazwa po pierwszej kropce jest jednym kluczem."""
+    if plik in ("zmienne.json", "flagi.json", "hooki.json"):
+        return sciezka.split(".", 1)
+    return sciezka.split(".")
+
+
+def czytaj_katalog_silnika(repozytorium: Path) -> tuple[list[dict[str, Any]], dict[str, Any], str | None]:
+    """Pozycje katalogu silnika, metryka katalogu i powód, gdy katalogu nie da się użyć (wtedy lista jest pusta)."""
+    plik = repozytorium / PLIK_KATALOGU_SILNIKA
+    try:
+        if plik.stat().st_size > MAKS_KATALOGU_SILNIKA_B:
+            return [], {}, f"Katalog silnika {plik} jest za duży."
+        dane = json.loads(plik.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return [], {}, f"Brak katalogu silnika: {plik}."
+    except (OSError, ValueError) as blad:
+        return [], {}, f"Katalog silnika {plik} jest nieczytelny: {blad}."
+    if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_SILNIKA or not isinstance(dane.get("pozycje"), list):
+        return [], {}, f"Katalog silnika {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_SILNIKA} z listą pozycji)."
+    metryka = {k: dane.get(k) for k in ("wersja_silnika", "opis", "miejsca_wlasciciela")}
+    return [p for p in dane["pozycje"] if isinstance(p, dict)], metryka, None
+
+
+def _powod_blokady(pozycja: dict[str, Any]) -> str | None:
+    """Powód, dla którego pozycji nie ustawia się w panelu, albo `None`, gdy jest edytowalna."""
+    powod = pozycja.get("powod") if isinstance(pozycja.get("powod"), str) and pozycja.get("powod") else None
+    if pozycja.get("zabronione"):
+        return powod or "Pozycja zabroniona w katalogu silnika."
+    if pozycja.get("wyliczana"):
+        return powod or f"Wartość wylicza składanie z „{pozycja.get('plik')}: {pozycja.get('sciezka')}”; ustawia się ją przy tamtej pozycji."
+    if pozycja.get("plik") == BEZ_PLIKU:
+        return powod or POWOD_BEZ_PLIKU
+    if pozycja.get("plik") not in PLIKI_MIEJSCA:
+        return f"Pozycja wskazuje plik spoza układu miejsca: {pozycja.get('plik')}."
+    if pozycja.get("typ") not in TYPY_SILNIKA:
+        return f"Pozycja ma nieobsługiwany typ: {pozycja.get('typ')}."
+    if pozycja.get("decyzja") == "ustawia_silnik" and not pozycja.get("edytowalna"):
+        return powod or POWOD_USTAWIA_SILNIK
+    if pozycja.get("edytowalna") is not True:
+        return powod or POWOD_NIEEDYTOWALNA
+    return None
+
+
+def _zakazane_wartosci(pozycja: dict[str, Any]) -> list[dict[str, Any]]:
+    wynik = []
+    for wpis in pozycja.get("zakazane_wartosci") or []:
+        if isinstance(wpis, dict) and (isinstance(wpis.get("rowna"), str) or isinstance(wpis.get("wzorzec_json_klucz"), str)):
+            wynik.append(wpis)
+    return wynik
+
+
+def opis_pozycji_silnika(pozycja: dict[str, Any]) -> dict[str, Any] | None:
+    """Opis pola `silnik:<id>` bez wartości miejsca albo `None` dla pozycji bez identyfikatora, pliku albo ścieżki."""
+    identyfikator, plik, sciezka = pozycja.get("id"), pozycja.get("plik"), pozycja.get("sciezka")
+    if not all(isinstance(w, str) and w for w in (identyfikator, plik, sciezka)):
+        return None
+    typ = pozycja.get("typ")
+    powod = _powod_blokady(pozycja)
+    opis: dict[str, Any] = {
+        "pole": adres_pola_silnika(identyfikator), "id": identyfikator, "rodzaj": pozycja.get("rodzaj"),
+        "nazwa": pozycja.get("nazwa") or identyfikator, "etykieta": pozycja.get("nazwa") or identyfikator,
+        "plik": plik, "sciezka": sciezka, "typ": typ, "edytowalne": powod is None, "powod": powod,
+        "zabronione": bool(pozycja.get("zabronione")), "wyliczana": bool(pozycja.get("wyliczana")),
+        "zakazane_wartosci": _zakazane_wartosci(pozycja),
+        "ukryta_domyslnie": pozycja.get("decyzja") in DECYZJE_UKRYTE,
+        "starty": {r: (pozycja.get("start") or {}).get(r) for r in ("wlasciciel", "aplikacje")} if isinstance(pozycja.get("start"), dict) else {"wlasciciel": None, "aplikacje": None},
+    }
+    for klucz in POLA_OPISU_SILNIKA:
+        if klucz in pozycja:
+            opis[klucz] = pozycja[klucz]
+    if typ == "wybor":
+        znaczenie = pozycja.get("znaczenie") if isinstance(pozycja.get("znaczenie"), dict) else {}
+        opis["opcje"] = [{"wartosc": str(w), "etykieta": str(znaczenie.get(str(w), w))} for w in pozycja.get("wartosci") or [] if isinstance(w, (str, int, float))]
+        if not opis["opcje"] and opis["edytowalne"]:
+            opis["edytowalne"], opis["powod"] = False, "Lista wyboru tej pozycji jest pusta."
+    if typ == "liczba":
+        for granica in ("min", "max"):
+            if isinstance(pozycja.get(granica), (int, float)) and not isinstance(pozycja.get(granica), bool):
+                opis[granica] = pozycja[granica]
+    return opis
+
+
+def opis_silnika(repozytorium: Path) -> dict[str, Any]:
+    """Sekcja silnika katalogu: opisy pól `silnik:<id>`, grupy w kolejności katalogu i powód, gdy katalogu brak."""
+    pozycje, metryka, blad = czytaj_katalog_silnika(repozytorium)
+    pola, grupy, pominiete = [], {}, 0
+    for pozycja in pozycje:
+        opis = opis_pozycji_silnika(pozycja)
+        if opis is None:
+            pominiete += 1
+            continue
+        pola.append(opis)
+        grupa = grupy.setdefault(str(opis.get("grupa") or "inne"), {"grupa": str(opis.get("grupa") or "inne"), "liczba": 0, "edytowalne": 0})
+        grupa["liczba"] += 1
+        grupa["edytowalne"] += int(opis["edytowalne"])
+    if blad is None and not pola:
+        blad = "Katalog silnika nie ma żadnej poprawnej pozycji."
+    return {
+        "dostepny": blad is None, "powod": blad, "plik": str(repozytorium / PLIK_KATALOGU_SILNIKA),
+        "wersja_silnika": metryka.get("wersja_silnika"), "grupy": list(grupy.values()), "pola": pola, "pominiete": pominiete,
+    }
+
+
+def _wartosc_w_pliku(dane: Any, czesci: list[str]) -> Any:
+    biezacy = dane
+    for czesc in czesci:
+        if not isinstance(biezacy, dict) or czesc not in biezacy:
+            return None
+        biezacy = biezacy[czesc]
+    return biezacy
+
+
+def _na_typ_pola(opis: dict[str, Any], surowa: Any) -> Any:
+    """Wartość z pliku w postaci kontrolki pola: zmienne (zawsze tekst) jako liczba lub tak/nie, `true`/`false` z JSON jako opcja wyboru."""
+    if surowa is None:
+        return None
+    typ = opis["typ"]
+    if typ == "liczba" and isinstance(surowa, str):
+        for zamiana in (int, float):
+            try:
+                return zamiana(surowa)
+            except ValueError:
+                continue
+        return surowa
+    if typ == "logiczny" and isinstance(surowa, str):
+        return {"1": True, "true": True, "0": False, "false": False}.get(surowa.strip().lower(), surowa)
+    if typ == "wybor" and isinstance(surowa, bool):
+        return "true" if surowa else "false"
+    if typ == "wybor" and isinstance(surowa, (int, float)):
+        return str(surowa)
+    return surowa
+
+
+def wartosc_pola_silnika(opis: dict[str, Any], pliki: dict[str, Any] | None) -> Any:
+    """Bieżąca wartość pozycji silnika odczytana z obrazu plików miejsca (`pliki`); `None` = pozycja nieustawiona (domyślna silnika).
+
+    Narzędzie wbudowane to obecność nazwy na liście `wbudowane` (`None`, gdy listy nie ma), flaga logiczna to obecność klucza w `ustaw`,
+    a ścieżka „(cały plik)” to cały plik (`None`, gdy pusty)."""
+    plik, sciezka = opis["plik"], opis["sciezka"]
+    if plik not in PLIKI_MIEJSCA:
+        return None
+    dane = (pliki or {}).get(plik)
+    if not isinstance(dane, dict):
+        return None
+    if opis.get("rodzaj") == "narzedzie" and plik == "narzedzia.json":
+        lista = dane.get(sciezka)
+        return opis["nazwa"] in lista if isinstance(lista, list) else None
+    if sciezka == SCIEZKA_CALEGO_PLIKU:
+        return dane or None
+    if sciezka.startswith("("):
+        return None
+    wartosc = _wartosc_w_pliku(dane, czesci_sciezki(plik, sciezka))
+    if plik == "flagi.json" and opis["typ"] == "logiczny" and wartosc is True:
+        return True
+    return _na_typ_pola(opis, wartosc)
+
+
+def pola_silnika_miejsca(silnik: dict[str, Any], miejsce: dict[str, Any]) -> list[dict[str, Any]]:
+    """Opisy pól silnika dla jednego miejsca: `wartosc` bieżąca z `pliki`, `start` dla rodzaju miejsca (sprawdzony jak zmiana; wartość
+    startowa niepasująca do pliku daje `start: None` i `start_uwaga`) oraz blokada wszystkich pozycji w miejscu dawnego układu."""
+    from . import config_zmiany  # config_zmiany importuje ten moduł, więc odwołanie zwrotne dopiero w czasie wywołania.
+
+    rodzaj = rodzaj_miejsca(miejsce.get("projekt"))
+    dawny = miejsce.get("uklad") != UKLAD_NOWY
+    pliki = miejsce.get("pliki") or {}
+    wynik = []
+    for opis in silnik.get("pola", []):
+        wpis = {k: v for k, v in opis.items() if k != "starty"}
+        wpis["rodzaj_miejsca"] = rodzaj
+        wpis["wartosc"] = wartosc_pola_silnika(opis, pliki)
+        wpis["start"], uwaga = config_zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))
+        if wpis["start"] is not None and opis["edytowalne"]:
+            # Start sprawdzony pełną drogą zmiany (reguły plików i blokady), żeby przycisk „Wartość startowa” nie kończył się odmową.
+            try:
+                config_zmiany.zastosuj_silnik(pliki, {opis["pole"]: wpis["start"]}, silnik)
+            except config_zmiany.BladAkcji as blad:
+                wpis["start"], uwaga = None, f"Wartość startowa z katalogu nie pasuje do plików miejsca: {blad.komunikat}"
+        if uwaga:
+            wpis["start_uwaga"] = uwaga
+        if dawny and wpis["edytowalne"]:
+            wpis["edytowalne"], wpis["powod"] = False, POWOD_DAWNEGO_UKLADU
+        wynik.append(wpis)
+    return wynik
+
+
 def zbuduj(u: Ustawienia) -> dict[str, Any]:
-    """Katalog opcji i opis pól dla ekranu (odczyt)."""
+    """Katalog opcji i opis pól dla ekranu (odczyt); pozycje silnika osobno w kluczu `silnik`."""
     opcje = opcje_katalogu(u)
-    return {"opcje": opcje, "pola": opis_pol(opcje, u.danaco_config.repozytorium), "sekcje": sekcje_opis(), "limity": {"sekcja_znakow": MAKS_SEKCJI_ZNAKOW}}
+    return {
+        "opcje": opcje, "pola": opis_pol(opcje, u.danaco_config.repozytorium), "sekcje": sekcje_opis(), "limity": {"sekcja_znakow": MAKS_SEKCJI_ZNAKOW},
+        "silnik": opis_silnika(u.danaco_config.repozytorium),
+    }
