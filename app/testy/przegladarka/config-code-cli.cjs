@@ -222,7 +222,7 @@ async function scenariuszDawnegoUkladu(przegladarka) {
   await szukaj(strona, "streszczeniem");
   const p = pozycja(strona, "ustawienie:autoCompactWindow");
   await p.waitFor({ timeout: 5000 });
-  wynik("dawny układ: kontrolka i przyciski zablokowane", (await p.locator("input").isDisabled()) && (await p.locator("button", { hasText: "Wartość startowa" }).isDisabled()));
+  wynik("dawny układ: kontrolka i przyciski zablokowane", (await p.locator('input[type="number"]').isDisabled()) && (await p.locator('input[role="switch"]').isDisabled()) && (await p.locator("button", { hasText: "Wartość startowa" }).isDisabled()));
   wynik("dawny układ: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
