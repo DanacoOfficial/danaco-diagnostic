@@ -2,6 +2,7 @@ import { app } from "../../wspolne/stale.js";
 import { dataGodzina, ilosc, pierwszaWielka, tablica, wiek, zakres } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
+import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
@@ -850,7 +851,10 @@ function ustawieniaAsystentaWidokModelu() {
   const fakt = (nazwa, wartosc) => [h("dt", null, nazwa), h("dd", null, wartosc === null || wartosc === undefined || wartosc === "" ? "—" : String(wartosc))];
   return [
     h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|model-wstep" },
-      "Model, wysiłek i limity ustawia plik miejsca Code CLI asystenta w repozytorium danaco-config, a nie to okno. Po ponownym złożeniu miejsca nowe wartości obowiązują od następnego pytania."),
+      "Model, wysiłek i limity ustawia plik miejsca Code CLI asystenta (zmienisz go w zakładce Danaco Config), a nie to okno. Po ponownym złożeniu miejsca nowe wartości obowiązują od następnego pytania."),
+    m.miejsce ? h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|model-zmien" },
+      h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresMiejscaConfig(m.miejsce, true), onclick: ustawieniaAsystentaZamknij,
+        opis: "Zamyka to okno i otwiera w zakładce Danaco Config edycję miejsca Code CLI asystenta: model, wysiłek, limity i narzędzia." }, "Zmień w Danaco Config")) : null,
     m.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "ua|model-blad" }, ikona("krytyczne"), h("span", null, m.blad)) : null,
     h("dl", { klasa: "ustawienia-asystenta-fakty", klucz: "ua|model-fakty" },
       fakt("Miejsce Code CLI", m.miejsce),
