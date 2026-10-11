@@ -1,7 +1,7 @@
 # konfiguracja-historia
 
 ## Cel
-Historia zmian repozytorium konfiguracji z gita: dla jednego pliku (ze śledzeniem zmiany nazwy i wpisami sprzed połączenia katalogów) albo dla całego repozytorium z listą plików każdego zatwierdzenia. Przy wpisie: treść pliku w tej wersji, różnice i cofnięcie zmiany nowym zatwierdzeniem (z opcjonalnymi testami, wdrożeniem i potwierdzeniem ryzyka).
+Historia zmian repozytorium konfiguracji z gita: dla jednego pliku (ze śledzeniem zmiany nazwy i wpisami sprzed połączenia katalogów) albo dla całego repozytorium z listą plików każdego zatwierdzenia. Przy wpisie: treść pliku w tej wersji, różnice i cofnięcie zmiany nowym zatwierdzeniem (z opcjonalnymi testami, wdrożeniem; ryzyko pokazuje lista w oknie po pierwszym naciśnięciu, a kolejne naciśnięcie przycisku je potwierdza, bez pola do zaznaczenia).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/konfiguracja-plik`, `komponenty/repozytorium-konfiguracji`.
