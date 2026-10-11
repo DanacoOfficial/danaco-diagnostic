@@ -1444,7 +1444,7 @@ odmowa). Zmiana, która utworzyła plik miejsca w nowym układzie (np. pierwszy 
 (składanie czyta brakujący plik jako pusty, czyli stan sprzed utworzenia); nie jest cofana zmiana, która utworzyła `miejsce.json` albo jakikolwiek plik
 dawnego układu (powód w `powod_blokady`).
 
-**Code CLI** (gałąź `funkcja-silnik-panel`, w toku; kontrakt w `dokumentacja/code-cli-panel-kontrakt.md`). Każda pozycja konfiguracji Code CLI jest ustawialna
+**Code CLI** (gałąź `funkcja-silnik-panel`, scalona do `wydanie-naprawy` 11.10.2026, niewydana; kontrakt w `dokumentacja/code-cli-panel-kontrakt.md`). Każda pozycja konfiguracji Code CLI jest ustawialna
 z zakładki Danaco Config dla każdego miejsca (projekt + konto); w Danaco Diagnostic nie jest wpisane na stałe nic poza katalogiem. Źródłem jest katalog
 `opcje/code-cli.json` (`danaco-code-cli-config`, format 1, 1178 pozycji: zmienne, ustawienia, flagi, narzędzia, zdarzenia hooków, pola profilu i miejsca;
 pole najwyższego poziomu `grupy` daje polskie tytuły grup w `code_cli.grupy[].tytul`).
