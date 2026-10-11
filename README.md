@@ -773,7 +773,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
 | `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
 | `zapisz-konfiguracje-miejsca` | `{"miejsce", "propozycja"}` | tylko serwer naprawczy; propozycja z podglądu (30 min, jednorazowa), znacznik wersji miejsca bez zmian od podglądu, repozytorium na gałęzi `publikacja.galaz`, bez trwającej operacji git i bez ręcznych zmian w katalogu miejsca, jeden zapis naraz (blokada) | ponowne złożenie kandydata, zapis `miejsce.json` i `tresc/*.md`, zatwierdzenie z autorem w stopce, `danaco-code-cli zloz` z próbą Code CLI; nieudana próba cofa zmianę zatwierdzeniem odwracającym, poprzednia konfiguracja złożona zostaje; potem `git push`, gdy `publikacja.wlaczona` |
-| `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie `miejsce.json` i `tresc/*.md` jednego miejsca, jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie |
+| `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie pliki jednego miejsca (`miejsce.json` i `tresc/*.md` w układzie dawnym, dziewięć plików JSON w nowym), jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie; plik, który cofana zmiana utworzyła (np. pierwszy zapis `polityka.json`), jest usuwany w tym samym zatwierdzeniu (nowy układ, każdy plik poza `miejsce.json`; jego treść zostaje w cofanym zatwierdzeniu), a okno potwierdzenia o tym uprzedza |
 | `opublikuj-konfiguracje` | `{}` | tylko serwer naprawczy; `publikacja.wlaczona` | `git push <zdalne> HEAD:<galaz>` (bez wymuszania) |
 | `wdroz-konfiguracje-miejsca` | `{"miejsce"}` | dowolny serwer (drugi dostaje zmianę po publikacji); repozytorium na właściwej gałęzi, bez trwającej operacji git | `git pull --ff-only`, potem `danaco-code-cli zloz` z próbą; przy niepowodzeniu poprzednia konfiguracja złożona zostaje |
 | `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
@@ -1393,6 +1393,12 @@ Hooki i skille sprawdza integralność pliku ustawień (skrót z odcisku), polit
 widziany przez proces (`/proc/<pid>/root`). Status uruchomienia: `zgodne`, `niezgodne`, `wyjatek`, `poza-rejestrem`, `nieoceniane`; binarka spoza
 magazynu Code CLI jest niezgodnością (proces na starszej wersji niż przypięta — tylko uwaga). Konfiguracja złożona starsza od plików miejsca
 w repozytorium (`nieaktualne`) jest podawana w raporcie, nie w alarmie.
+Oba układy miejsca są oceniane tak samo (`pola_oceny`): w nowym układzie rodzaj to `uruchomienie`, konta to `konta_modelu`, a polityka zarządzana jest
+własna miejsca, gdy jest `izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json` (jak w `pola_zgodne` składania; pole izolacji zostaje
+w wierszu raportu). Źródło instrukcji wynika z `instrukcja.json` (pusty = ustala aplikacja, `przez: hook` = nieweryfikowalna z procesu, `sposob: dopisz` =
+oczekiwana instrukcja dopisana), źródła ustawień z `zrodla_ustawien` (brak pola = decyduje aplikacja), a `--strict-mcp-config` z `mcp_tylko_z_miejsca`.
+Dla nakładki na wywołanie aplikacji (miejsce bez modelu) oczekiwane flagi obejmują też flagi wymuszone i plik ustawień z `polecenie.json`; zmienne z listy
+`usun` w `zmienne.json` nie mogą być w środowisku procesu. Wiersz raportu niesie `uklad`, `polityka` (`wlasna` albo `serwera`) i `ukryj_polityke_anthropic`.
 
 **Alarmy** (obszar `config`, w istniejącym mechanizmie alarmów): zbiorczo `poza-rejestrem` i `binarka-spoza-code-cli`, osobno `inaczej:<miejsce>`
 (tylko uruchomienia z ostatniej doby), `kod-tresc` i `kod-wywolania` (z przeszukania kodu), `przechwytywanie` (tryb bez zdarzeń jądra) oraz
@@ -1426,7 +1432,10 @@ naraz), kontrola stanu repozytorium i znacznika wersji miejsca → ponowne zło�
 publikacja. Git działa jako root przez wspólny moduł `git_repozytorium` (repozytorium otwierane bez dowiązań, odrzucane przy filtrach, sterownikach scalania, programach różnic i programach transportu w `.git/config`, bez haków i monitora systemu plików); polecenia sieciowe dodatkowo zastępują pomocnika poświadczeń i program haseł z repozytorium. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby Code CLI cofa zmianę zatwierdzeniem odwracającym, a
 `danaco-code-cli` zostawia poprzednią działającą konfigurację złożoną. Historia (`config_historia.py`): zatwierdzenia dotykające katalogów miejsc
 z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
-`mozna_cofnac`; cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami: odmowa).
+`mozna_cofnac` i `utworzone` (pliki, które zatwierdzenie utworzyło); cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami:
+odmowa). Zmiana, która utworzyła plik miejsca w nowym układzie (np. pierwszy zapis `polityka.json`), jest cofana usunięciem tego pliku w nowym zatwierdzeniu
+(składanie czyta brakujący plik jako pusty, czyli stan sprzed utworzenia); nie jest cofana zmiana, która utworzyła `miejsce.json` albo jakikolwiek plik
+dawnego układu (powód w `powod_blokady`).
 
 **Code CLI** (gałąź `funkcja-silnik-panel`, w toku; kontrakt w `dokumentacja/code-cli-panel-kontrakt.md`). Każda pozycja konfiguracji Code CLI jest ustawialna
 z zakładki Danaco Config dla każdego miejsca (projekt + konto); w Danaco Diagnostic nie jest wpisane na stałe nic poza katalogiem. Źródłem jest katalog

@@ -26,7 +26,7 @@ from typing import Any
 
 from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
 from .config_git import (
-    PLIKI_NOWEGO_UKLADU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
+    PLIKI_NOWEGO_UKLADU, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
     WZOR_COMMITU, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, plik_dozwolony, rozbierz_plik_miejsca, sprawdz_stan_repozytorium,
     uruchom_polaczone, wersja_sciezki,
@@ -341,15 +341,19 @@ def _zapisz_pliki(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, st
     return zapisane
 
 
-def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str], zapisane: list[str], utworzone: list[str]) -> None:
+def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str | None], zapisane: list[str], utworzone: list[str]) -> None:
     """Zapis plików miejsca w katalogu otwartym raz, bez dowiązań: dowiązanie w drodze do pliku albo w miejscu pliku to odmowa,
     więc zapis nie trafi do pliku poza repozytorium. Każdy plik jest zapisywany atomowo; `zapisane` i `utworzone` (ścieżki w repozytorium)
-    rosną w trakcie, więc przy błędzie w połowie wiadomo, co wycofać."""
+    rosną w trakcie, więc przy błędzie w połowie wiadomo, co wycofać. Wartość `None` usuwa plik (w układzie nowym każdy poza `miejsce.json`, przy cofnięciu
+    zmiany, która go utworzyła): usunięcie przez ten sam otwarty katalog co zapis, a ścieżka trafia do `zapisane`, więc zatwierdzenie obejmuje usunięcie,
+    a błąd w połowie przywraca plik z ostatniego zatwierdzenia."""
     katalog = config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad)
     wzgledny = katalog_miejsca_wzgledny(projekt, miejsce, uklad)
-    for sciezka in pliki:
+    for sciezka, tresc in pliki.items():
         if not plik_dozwolony(uklad, sciezka):
             raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka}.")
+        if tresc is None and (uklad != UKLAD_NOWY or sciezka not in PLIKI_USUWANE_PRZY_COFNIECIU):
+            raise BladAkcji("cel-niedozwolony", f"Panel nie usuwa pliku {sciezka}: w nowym układzie usuwa tylko pliki ustawień miejsca (nie miejsce.json), i to przy cofnięciu zmiany, która je utworzyła.")
     with contextlib.ExitStack() as stos:
         try:
             korzen = eksplorator.otworz_katalog(stos, str(katalog), rozwin_dowiazania=False)
@@ -364,6 +368,12 @@ def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: s
                 st = None
             if st is not None and not stat.S_ISREG(st.st_mode):
                 raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} nie jest zwykłym plikiem (może być dowiązaniem), więc panel go nie zapisze.")
+            if tresc is None:
+                if st is None:
+                    raise BladAkcji("cel-zmienil-sie", f"Plik {sciezka} już nie istnieje, więc nie ma czego usunąć. Odśwież widok i sprawdź historię zmian.")
+                os.unlink(nazwa, dir_fd=fd)
+                zapisane.append(f"{wzgledny}/{sciezka}")
+                continue
             zapisz_atomowo_w_katalogu(fd, nazwa, tresc, stat.S_IMODE(st.st_mode) if st is not None else 0o644)
             zapisane.append(f"{wzgledny}/{sciezka}")
             if st is None:
@@ -412,7 +422,7 @@ def _komunikat_zatwierdzenia(temat: str, autor: str, stopki: dict[str, str]) -> 
     return "\n".join(wiersze) + "\n"
 
 
-def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str], temat: str, autor: str,
+def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str | None], temat: str, autor: str,
                       stopki: dict[str, str]) -> dict[str, Any]:
     """Zapis plików, zatwierdzenie i złożenie z próbą; błąd przed zatwierdzeniem przywraca pliki, a niepowodzenie próby cofa zmianę
     zatwierdzeniem odwracającym."""
@@ -497,6 +507,11 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
 # --- cofnięcie zmiany -------------------------------------------------------------------------------------------------
 
 
+def utworzone_pliki(u: Ustawienia, pelny: str) -> list[str]:
+    """Ścieżki (w repozytorium) plików, które zatwierdzenie `pelny` utworzyło, a nie tylko zmieniło."""
+    return [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=A", pelny).splitlines() if p]
+
+
 def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, list[str], str]:
     """Pełny skrót, projekt, miejsce, układ, pliki i temat zatwierdzenia, które można cofnąć; inaczej odmowa z powodem."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
@@ -517,6 +532,10 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, 
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie zmienia pliki, których panel nie cofa (poza plikami konfiguracji miejsca i treścią sekcji).")
     if uklad != config_rejestr.uklad_miejsca(u, projekt, miejsce):
         raise BladAkcji("cel-niedozwolony", "Ta zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu. Ustaw wartości ponownie w panelu.")
+    nieusuwalne = [p for p in utworzone_pliki(u, pelny) if p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU or uklad != UKLAD_NOWY]
+    if nieusuwalne:
+        raise BladAkcji("cel-niedozwolony", f"Ta zmiana utworzyła plik {', '.join(p.rpartition('/')[2] for p in nieusuwalne)}, którego panel nie usuwa "
+                        "(miejsce.json określa istnienie miejsca, a w dawnym układzie panel nie usuwa żadnych plików). Takiej zmiany panel nie cofa.")
     temat = git_lub_blad(u, "log", "-1", "--format=%s", pelny).strip()
     if temat.startswith(f"{PREFIKS_TEMATU}cofnięcie"):
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie samo cofa inną zmianę. Aby ją przywrócić, zapisz konfigurację ponownie.")
@@ -526,8 +545,9 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, 
     return pelny, projekt, miejsce, uklad, pliki, temat
 
 
-def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, miejsce: str, uklad: str, pliki: list[str]) -> dict[str, str]:
-    """Nowa treść plików po odwróceniu zmiany `pelny` na bieżących plikach; konflikt z późniejszymi zmianami kończy się odmową."""
+def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, miejsce: str, uklad: str, pliki: list[str]) -> dict[str, str | None]:
+    """Nowa treść plików po odwróceniu zmiany `pelny` na bieżących plikach; plik, który ta zmiana utworzyła (np. `polityka.json`), ma wartość `None`,
+    czyli zostanie usunięty. Konflikt z późniejszymi zmianami (także zmiana treści pliku po jego utworzeniu) kończy się odmową."""
     lista = git_lub_blad(u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{pelny}^", pelny, "--", *pliki)
     with config_nakladka.nakladka(u, projekt, miejsce, {}) as (kopia, _):
         lata = kopia.parent / "cofniecie.patch"
@@ -541,6 +561,9 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
             wzgledna = sciezka.removeprefix(katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/")
             plik = katalog_kopii / wzgledna
             if not plik.is_file():
+                if uklad == UKLAD_NOWY and wzgledna in PLIKI_USUWANE_PRZY_COFNIECIU:
+                    wynik[wzgledna] = None
+                    continue
                 raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {wzgledna} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")
             wynik[wzgledna] = plik.read_text(encoding="utf-8")
         return wynik
@@ -548,7 +571,9 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
 
 def opis_cofniecia(u: Ustawienia, commit: Any) -> dict[str, Any]:
     pelny, projekt, miejsce, _, pliki, temat = _sprawdz_cofalnosc(u, commit)
-    return {"commit": pelny[:7], "pelny": pelny, "miejsce": f"{projekt}/{miejsce}", "pliki": pliki, "temat": temat}
+    # `usunie_pliki`: pliki, które cofnięcie usunie, bo cofana zmiana je utworzyła (po kontroli cofalności to pliki ustawień nowego układu, nie `miejsce.json`).
+    usunie = [p.rpartition("/")[2] for p in utworzone_pliki(u, pelny)]
+    return {"commit": pelny[:7], "pelny": pelny, "miejsce": f"{projekt}/{miejsce}", "pliki": pliki, "temat": temat, "usunie_pliki": usunie}
 
 
 def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
@@ -560,7 +585,10 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         tytul = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} w {projekt}/{miejsce}"
         zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
         wynik = _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, [], [])
-        wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} w miejscu {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']}) i złożono konfigurację z próbą Code CLI." + (
+        usuniete = sorted(p for p, tresc in nowe.items() if tresc is None)
+        wynik["szczegoly"]["usuniete_pliki"] = usuniete
+        wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} w miejscu {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']})" + (
+            f", usunięto plik {', '.join(usuniete)} (zmiana go utworzyła; jego treść zostaje w historii zmian)" if usuniete else "") + " i złożono konfigurację z próbą Code CLI." + (
             "" if wynik["szczegoly"]["opublikowano"] else f" Nie wypchnięto jej do repozytorium zdalnego: {wynik['szczegoly']['powod']}")
         return wynik
 

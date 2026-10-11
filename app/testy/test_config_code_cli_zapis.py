@@ -498,10 +498,14 @@ class TestHistoriiICofniecia(PodstawaNowegoUkladu):
         self.assertEqual(self.s.stan_plikow(), przed)
         self.assertFalse(config_historia.historia(self.s.u, {"miejsce": ID, "limit": 5})["zmiany"][1]["mozna_cofnac"])
 
-    def test_zmiana_tworzaca_plik_nie_jest_cofana_z_panelu(self) -> None:
+    def test_zmiana_tworzaca_plik_jest_cofana_usunieciem_pliku(self) -> None:
+        """Szczegółowe scenariusze cofnięcia utworzenia pliku (polityka.json, odmowy, nieudana próba): `test_config_code_cli_cofniecie`."""
+        przed = self.s.stan_plikow()
         self.zapisz(self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"}))
-        blad = self.odmowa(zapis.cofnij, self.s.k, self.s.u, {"commit": self.s.head()})
-        self.assertIn("usunęłoby plik zmienne.json", blad.komunikat)
+        self.assertTrue((self.s.katalog_miejsca() / "zmienne.json").exists())
+        wynik = zapis.cofnij(self.s.k, self.s.u, {"commit": self.s.head()})
+        self.assertIn("usunięto plik zmienne.json", wynik["komunikat"])
+        self.assertEqual(self.s.stan_plikow(), przed)
 
 
 class TestDawnegoUkladu(PrzypadekZKatalogiem):

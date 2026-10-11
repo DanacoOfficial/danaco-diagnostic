@@ -32,9 +32,10 @@ MAKS_LINII_ROZNIC = 400
 
 
 @contextlib.contextmanager
-def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> Iterator[tuple[Path, Path]]:
+def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | None]) -> Iterator[tuple[Path, Path]]:
     """Nakładka z podmienionymi plikami miejsca (ścieżki względem katalogu miejsca) i pusty magazyn próbny z przypięciami serwera.
-    Kopiowany jest katalog miejsca w układzie, w którym miejsce obowiązuje (`danaco-<projekt>-config/` w nowym, `danaco-<projekt>/` w dawnym)."""
+    Wartość `None` oznacza plik usunięty w kandydacie (cofnięcie zmiany, która go utworzyła): w kopii miejsca pliku nie ma, więc składanie widzi go jak
+    brakujący. Kopiowany jest katalog miejsca w układzie, w którym miejsce obowiązuje (`danaco-<projekt>-config/` w nowym, `danaco-<projekt>/` w dawnym)."""
     repozytorium = u.danaco_config.repozytorium
     tymczasowy = u.katalog_danych_config / "tmp"
     tymczasowy.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -67,10 +68,10 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         yield kopia, magazyn
 
 
-def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str) -> None:
-    """Zapis pliku kandydata w kopii miejsca. Dowiązania z repozytorium zostają w kopii dowiązaniami, więc zapis przez nie trafiłby do
-    pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości (cel liczony na `oryginal`, bo dowiązanie względne w kopii
-    wskazywałoby inne miejsce), a dowiązany plik — nowy zwykły plik."""
+def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str | None) -> None:
+    """Zapis pliku kandydata w kopii miejsca (`tresc` równe `None` usuwa plik z kopii). Dowiązania z repozytorium zostają w kopii dowiązaniami, więc zapis
+    przez nie trafiłby do pliku poza kopią: dowiązany katalog zastępuje kopia jego zawartości (cel liczony na `oryginal`, bo dowiązanie względne w kopii
+    wskazywałoby inne miejsce), a dowiązany plik — nowy zwykły plik albo, przy usunięciu, samo dowiązanie w kopii znika."""
     czesci = Path(sciezka).parts
     if not czesci or Path(sciezka).is_absolute() or ".." in czesci:
         raise BladAkcji("cel-niedozwolony", f"Ścieżka {sciezka} wychodzi poza katalog miejsca.")
@@ -87,12 +88,17 @@ def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str) 
     plik = biezacy / czesci[-1]
     if plik.is_symlink():
         plik.unlink()
+    if tresc is None:
+        # Usunięcie dotyczy wyłącznie kopii w katalogu tymczasowym nakładki; plik w repozytorium usuwa dopiero zapis zmiany (`config_zapis`).
+        with contextlib.suppress(FileNotFoundError):
+            plik.unlink()
+        return
     deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
     with os.fdopen(deskryptor, "w", encoding="utf-8") as cel_pliku:
         cel_pliku.write(tresc)
 
 
-def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> dict[str, str]:
+def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | None]) -> dict[str, str]:
     """Składa konfigurację kandydata programem `danaco-code-cli`; zwraca złożone pliki (tekst) albo zgłasza `BladAkcji` z komunikatem programu."""
     identyfikator = f"{projekt}/{miejsce}"
     with nakladka(u, projekt, miejsce, pliki) as (kopia, magazyn):

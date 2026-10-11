@@ -89,12 +89,15 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         )
     if akcja == COFNIJ:
         opis = config_zapis.opis_cofniecia(ustawienia, cel["commit"])
+        usuwane = ", ".join(opis["usunie_pliki"])
         return OpisAkcji(
             f"Cofnąć zmianę {opis['commit']} w miejscu {opis['miejsce']}?",
             ["Pliki miejsca wrócą do stanu sprzed tej zmiany (późniejsze zmiany innych pól zostają), a konfiguracja zostanie złożona z próbą Code CLI.",
+             *([f"Ta zmiana utworzyła plik {usuwane}, więc cofnięcie go usunie; jego treść zostaje w historii zmian."] if usuwane else []),
              "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
             "srednie", "cofnięcie zmienia działanie miejsca od następnego uruchomienia.", "tak", "Zapisz konfigurację ponownie z żądanymi wartościami.",
-            [("Miejsce", opis["miejsce"]), ("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit("/", 1)[-1] for p in opis["pliki"]))],
+            [("Miejsce", opis["miejsce"]), ("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit("/", 1)[-1] for p in opis["pliki"])),
+             *([("Plik do usunięcia", usuwane)] if usuwane else [])],
         )
     if akcja == OPUBLIKUJ:
         return OpisAkcji(

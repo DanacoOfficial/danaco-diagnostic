@@ -8,7 +8,7 @@ import re
 from typing import Any
 
 from .config_git import (
-    KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
+    KATALOG_KONFIGURACJI, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
     katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
 )
 from . import config_rejestr
@@ -76,10 +76,24 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
     dalej = rekordy[limit - 1]["commit"] if len(rekordy) > limit else None
     rekordy = rekordy[:limit]
     cofniete = _cofniete(u)
+    utworzone = _utworzone(u, wersja, limit, sciezki, miejsce is not None)
     for r in rekordy:
         r["cofniete"] = r["pelny"] in cofniete
+        r["utworzone"] = utworzone.get(r["pelny"], [])
         r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r, u)
     return {"zmiany": rekordy, "dalej": dalej}
+
+
+def _utworzone(u: Ustawienia, wersja: str, limit: int, sciezki: list[str], literalne: bool) -> dict[str, list[str]]:
+    """Pliki, które zatwierdzenia z tego samego zakresu utworzyły (nie tylko zmieniły): `{pełny skrót: [ścieżki]}`. Cofnięcie zmiany, która utworzyła
+    plik, usuwa go, a panel robi to tylko dla plików ustawień nowego układu (nie `miejsce.json`), więc lista decyduje o możliwości cofnięcia."""
+    wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", "--diff-filter=A", f"--format={ROZDZIELNIK_REKORDU}%H", "--name-only", "--", *sciezki, wzorce_literalne=literalne)
+    wynik: dict[str, list[str]] = {}
+    for blok in wyjscie.split(ROZDZIELNIK_REKORDU):
+        wiersze = [w.strip() for w in blok.splitlines() if w.strip()]
+        if wiersze:
+            wynik[wiersze[0]] = wiersze[1:]
+    return wynik
 
 
 def _repozytorium_istnieje(u: Ustawienia) -> bool:
@@ -105,6 +119,9 @@ def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[
     projekt, miejsce, uklad, _ = rozebrane[0]
     if u is not None and uklad != config_rejestr.uklad_miejsca(u, projekt, miejsce):
         return False, "zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu"
+    nieusuwalne = [p.rpartition("/")[2] for p in rekord.get("utworzone", []) if uklad != UKLAD_NOWY or p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU]
+    if nieusuwalne:
+        return False, f"zmiana utworzyła plik {', '.join(nieusuwalne)}, którego panel nie usuwa (miejsce.json albo plik dawnego układu)"
     return True, None
 
 
