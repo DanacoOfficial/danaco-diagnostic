@@ -13,7 +13,7 @@ from typing import Any
 from . import config_kod, config_wersje
 from .config_rejestr import Rejestr, czytaj_json, nieaktualne_zlozenie, stan_automatu, stan_zlozony, wczytaj_rejestr
 from .config_uruchomienia import RejestrUruchomien
-from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ocen_uruchomienie
+from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ZNACZNIK_USTALA_APLIKACJA, ocen_uruchomienie
 from .kontekst import Kontekst, iso, unix_z_iso
 from .pliki import zapisz_atomowo
 from .ustawienia import Ustawienia
@@ -51,6 +51,14 @@ def klucze_dzialajacych(u: Ustawienia, teraz: float) -> set[str]:
 
 def zapisz_statystyki(u: Ustawienia, statystyki: dict[str, Any], teraz: float) -> None:
     zapisz_atomowo(u.katalog_danych_config / NAZWA_STATYSTYK, json.dumps({**statystyki, "zapisano": iso(teraz)}, ensure_ascii=False), 0o600)
+
+
+def _element_bez_uruchomienia(element: str, zlozone: dict[str, Any] | None) -> dict[str, str]:
+    """Element miejsca, które nie było uruchamiane: opis z odcisku; element wybierany przez aplikację to „nie dotyczy”, a nie „nieweryfikowalny”."""
+    opis = (zlozone or {}).get("elementy", {}).get(element, "brak uruchomienia do porównania")
+    if str(opis).startswith(ZNACZNIK_USTALA_APLIKACJA):
+        return {"element": element, "wynik": "nie_dotyczy", "powod": "wybiera aplikacja, a nie profil miejsca"}
+    return {"element": element, "wynik": "nieweryfikowalny", "powod": opis}
 
 
 def _funkcja(u: dict[str, Any], rejestr: Rejestr) -> str:
@@ -116,7 +124,7 @@ def _wiersz_rejestru(
     if not grupa:
         wiersz["zgodnosc"] = {
             "status": "bez-uruchomien", "powody": ["Miejsce nie było uruchamiane w okresie przechwytywania." if zlozone else "Miejsce nie ma konfiguracji złożonej na tym serwerze."],
-            "elementy": [{"element": e, "wynik": "nieweryfikowalny", "powod": (zlozone or {}).get("elementy", {}).get(e, "brak uruchomienia do porównania")} for e in ELEMENTY],
+            "elementy": [_element_bez_uruchomienia(e, zlozone) for e in ELEMENTY],
             "binarka": None, "ocenione_uruchomienie": None,
         }
         wiersz["ostatnie_uzycie"], wiersz["uruchomienia"] = None, {"razem": 0, "doba": 0, "trwajace": 0, "niezgodne": 0}
