@@ -776,6 +776,7 @@ def szczegoly(k: Kontekst) -> dict[str, Any]:
     k.tabela_procesow = tabela
     po_pid = {p.pid: p for p in tabela}
     procesy.klasyfikuj_podstawowo(k, tabela, po_pid)
+    procesy.zastosuj_ostatnie_powody(k, tabela)
     lista = sekcja_kontenerow.get("lista", []) if isinstance(sekcja_kontenerow, dict) else []
     return szczegoly_dla_strony(k, oblicz(k, tabela, kontenery=lista), k.ustawienia.serwer)
 
