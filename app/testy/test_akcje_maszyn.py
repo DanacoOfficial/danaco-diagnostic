@@ -64,7 +64,8 @@ class TestUruchomieniaMaszyny(PodstawaMaszyn):
     def test_opis_przed_uruchomieniem(self) -> None:
         opis = self.przygotuj("uruchom-maszyne", {"strefa": "linux"})
         self.assertEqual(opis["opis"], "Uruchomić maszynę wirtualną w strefie linux na serwerze danaco-nexus?")
-        self.assertEqual((opis["ryzyko"], opis["odwracalne"], opis["potwierdzenie_dodatkowe"]), ("srednie", "tak", None))
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("srednie", "tak"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         szczegoly = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
         self.assertEqual((szczegoly["Wolne gniazda"], szczegoly["Maszyna"]), ("2 z 2", "czysta, ze wzorca strefy"))
         self.assertEqual((szczegoly["Sesja trwa najwyżej"], szczegoly["Zamknięcie po bezczynności"]), ("4 godz.", "30 min"))

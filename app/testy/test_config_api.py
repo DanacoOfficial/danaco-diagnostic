@@ -178,15 +178,12 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
         status, dane = self.przygotuj("cofnij-zmiane-konfiguracji", {"commit": skrot})
         self.assertEqual((status, dane["kod"]), (409, "cel-niedozwolony"))
 
-    def test_cofniecie_wersji_code_cli_z_potwierdzeniem(self) -> None:
+    def test_cofniecie_wersji_code_cli_bez_wpisywania_slowa(self) -> None:
         status, opis = self.przygotuj("wroc-wersje-code-cli", {})
         self.assertEqual(status, 200, opis)
-        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "cofnij")
-        status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"], "potwierdzenie": "zle"})
-        self.assertEqual((status, dane["kod"]), (400, "potwierdzenie-niezgodne"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertEqual(wywolania(self.magazyn), ["zloz diagnostic/asystent"])
-        _, opis = self.przygotuj("wroc-wersje-code-cli", {})
-        status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"], "potwierdzenie": "cofnij"})
+        status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual(status, 200, dane)
         self.assertEqual(wywolania(self.magazyn)[1:], ["--serwer danaco-nexus wroc produkcja", "--serwer danaco-nexus sprawdz produkcja"])
 

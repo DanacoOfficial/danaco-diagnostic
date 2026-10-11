@@ -157,9 +157,10 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
     def cel(self, wiersz: str, konto: str = "agent") -> dict[str, Any]:
         return {"konto": konto, "klucz": wiersz}
 
-    def test_opis_ostrzega_o_braku_ograniczenia_adresu_i_wymaga_nazwy_konta(self) -> None:
+    def test_opis_ostrzega_o_braku_ograniczenia_adresu_i_nie_wymaga_wpisywania(self) -> None:
         opis = self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("wysokie", "agent"))
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("z każdego adresu", " ".join(opis["ostrzezenia"]))
         wartosci = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
         self.assertEqual((wartosci["Konto"], wartosci["Klucz"], wartosci["Odcisk"]), ("agent", "nowy", odcisk(9)))
@@ -168,11 +169,10 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
         opis = self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy", ADRESY_Z)))
         self.assertNotIn("z każdego adresu", " ".join(opis["ostrzezenia"]))
 
-    def test_wykonanie_wymaga_nazwy_konta_i_dopisuje_klucz(self) -> None:
+    def test_wykonanie_dopisuje_klucz_dopiero_po_zatwierdzeniu(self) -> None:
         token = self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="klucze"), "potwierdzenie-niezgodne")
         self.assertNotIn(odcisk(9), self.odciski("agent"))
-        wynik = self.wykonaj(self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))["token"], potwierdzenie="agent")
+        wynik = self.wykonaj(token)
         self.assertEqual(wynik["komunikat"], "Dodano klucz nowy do konta agent.")
         self.assertIn(odcisk(9), self.odciski("agent"))
 
@@ -186,7 +186,7 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.przygotuj, "dodaj-klucz-ssh", self.cel("to nie jest klucz")), "cel-niedozwolony")
 
     def test_wpis_w_dzienniku_ma_klucz_publiczny_i_konto(self) -> None:
-        self.wykonaj(self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))["token"], potwierdzenie="agent")
+        self.wykonaj(self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))["token"])
         wpis = next(w for w in self.dziennik.ostatnie_akcje(10) if w["akcja"] == "dodaj-klucz-ssh" and w["zdarzenie"] == "wykonanie")
         self.assertEqual((wpis["wynik"], wpis["cel"]["konto"]), ("ok", "agent"))
 

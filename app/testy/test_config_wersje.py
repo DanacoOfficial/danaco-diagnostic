@@ -156,11 +156,11 @@ class TestAkcjiWersji(PodstawaWersji):
             with self.subTest(cel=cel), self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.PRZYPNIJ, cel)
 
-    def test_opis_cofniecia_z_potwierdzeniem_wpisem(self) -> None:
+    def test_opis_cofniecia_bez_wpisywania_slowa(self) -> None:
         opis = cw.przygotuj(self.k, self.u, cw.WROC, {"etap": "produkcja"})
         self.assertIn("2.1.289", opis.opis)
         self.assertEqual((opis.ryzyko, opis.odwracalne), ("srednie", "tak"))
-        self.assertEqual(opis.potwierdzenie, {"wpisz": "cofnij", "tekst": "Aby potwierdzić cofnięcie produkcji, wpisz słowo: cofnij"})
+        self.assertNotIn("potwierdzenie", opis._fields)
         self.assertIn(("Polecenie", "danaco-code-cli wroc produkcja"), opis.szczegoly)
 
     def test_cofniecie_uruchamia_wroc_i_kontrole_produkcji(self) -> None:

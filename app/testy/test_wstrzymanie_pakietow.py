@@ -51,7 +51,8 @@ class TestWstrzymania(PodstawaWstrzymania):
     def test_opis_w_oknie_potwierdzenia(self) -> None:
         opis = self.przygotuj(wp.WSTRZYMAJ, {"pakiet": "zfs-dkms"})
         self.assertEqual(opis["opis"], "Wstrzymać aktualizacje pakietu zfs-dkms na serwerze danaco-nexus?")
-        self.assertEqual((opis["ryzyko"], opis["odwracalne"], opis["potwierdzenie_dodatkowe"]), ("srednie", "tak", None))
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("srednie", "tak"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn({"etykieta": "Zainstalowana wersja", "wartosc": "2.4.0-1"}, opis["szczegoly"])
         self.assertEqual(self.zmiany_apt_mark(), [])
 

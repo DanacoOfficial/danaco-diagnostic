@@ -1,5 +1,5 @@
 // Scenariusze paczki kontenerów i maszyn w prawdziwej przeglądarce na serwerze próbnym API: grupowanie kontenerów według projektu Docker Compose,
-// usunięcie zatrzymanego kontenera z wpisaniem nazwy, woluminy i katalogi kontenerów z otwarciem w eksploratorze, uruchomienie maszyny w strefie
+// usunięcie zatrzymanego kontenera zwykłym oknem potwierdzenia, woluminy i katalogi kontenerów z otwarciem w eksploratorze, uruchomienie maszyny w strefie
 // oraz pobranie wyników maszyny przed jej zatrzymaniem. Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
 // Uruchomienie: node kontenery-maszyny.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
@@ -129,15 +129,12 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("usuwanie: żądanie niesie akcję i nazwę kontenera", przygotowanie.akcja === "usun-kontener" && przygotowanie.cel.kontener === "nexus-migracja-1" && przygotowanie.serwer === "danaco-nexus", JSON.stringify(przygotowanie));
-  wynik("usuwanie: okno pyta o usunięcie i wymaga wpisania nazwy", /Usunąć/.test(await okno.locator("h2").innerText()) && /wpisz jego nazwę: nexus-migracja-1/.test(await tekstOkna()), await tekstOkna());
-  await okno.locator("#okno-potwierdzenie").fill("inna-nazwa");
-  await okno.locator("#okno-wykonaj").click();
-  await pauza(300);
-  wynik("usuwanie: błędna nazwa nie wykonuje usunięcia", (await licznik()).wykonaj === 0);
-  await okno.locator("#okno-potwierdzenie").fill("nexus-migracja-1");
+  wynik("usuwanie: okno pyta o usunięcie, opisuje skutki i nie ma pola do wpisywania nazwy", /Usunąć/.test(await okno.locator("h2").innerText()) && (await okno.locator("input, textarea").count()) === 0 && !/wpisz/i.test(await tekstOkna())
+    && /Ryzyko/.test(await tekstOkna()), await tekstOkna());
+  wynik("usuwanie: samo otwarcie okna nie wykonuje usunięcia", (await licznik()).wykonaj === 0);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("usuwanie: po wpisaniu nazwy akcja jest wykonana i okno pokazuje wynik", (await licznik()).wykonaj === 1 && /Gotowe|wykonana/.test(await tekstOkna()), await tekstOkna());
+  wynik("usuwanie: po zatwierdzeniu przyciskiem akcja jest wykonana i okno pokazuje wynik", (await licznik()).wykonaj === 1 && /Gotowe|wykonana/.test(await tekstOkna()), await tekstOkna());
   await strona.keyboard.press("Escape");
 
   await przejdz(strona, KONTENERY + "/nexus-migracja-1");
@@ -145,8 +142,8 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   await panel.waitFor({ timeout: 8000 });
   wynik("usuwanie: szczegóły zatrzymanego kontenera oferują „Uruchom” i „Usuń” z ostrzeżeniem o skutku", JSON.stringify(await przyciski(panel)) === JSON.stringify(["Uruchom", "Usuń"]) && /Usunięcia nie da się cofnąć/.test(await panel.innerText()), await panel.innerText());
   await panel.locator('button:text-is("Usuń")').click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("usuwanie: przycisk w szczegółach otwiera to samo okno z nazwą", /wpisz jego nazwę: nexus-migracja-1/.test(await tekstOkna()));
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("usuwanie: przycisk w szczegółach otwiera to samo okno, bez pola do wpisywania", /nexus-migracja-1/.test(await tekstOkna()) && (await okno.locator("input, textarea").count()) === 0);
   await okno.getByRole("button", { name: "Anuluj" }).click();
   await przejdz(strona, KONTENERY + "/nexus-db-1");
   wynik("usuwanie: szczegóły kontenera chronionego wyjaśniają, że nie można go usunąć", JSON.stringify(await przyciski(strona.locator(".panel-akcji"))) === JSON.stringify(["Uruchom"]) && /nie można go usunąć z tej strony/.test(await strona.locator(".panel-akcji").innerText()));

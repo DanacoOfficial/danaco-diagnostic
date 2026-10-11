@@ -325,7 +325,7 @@ class TestWyscigowKosza(PodstawaKosza):
         self.assertEqual((self.obcy / wpis.name).read_text(encoding="utf-8"), "cudzy")
 
     def oproznij(self) -> dict[str, dict]:
-        return {w["wpis"]: w for w in kosz_wpisy.oproznij({"potwierdzenie": "opróżnij"}, self.kosz)["wyniki"]}
+        return {w["wpis"]: w for w in kosz_wpisy.oproznij(self.kosz)["wyniki"]}
 
     def test_oproznianie_nie_przejdzie_przez_katalog_kosza_podmieniony_po_odczycie(self) -> None:
         wpis = self.wpis(self.zrodlo / "k", "plik.txt")
@@ -421,7 +421,7 @@ class TestWyscigowUsunieciaKonta(PodstawaUsuwania):
     def test_katalog_domowy_za_podmienionym_katalogiem_nadrzednym_nie_trafia_do_kosza(self) -> None:
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
         try:
-            self.wykonaj(token, potwierdzenie="jan")
+            self.wykonaj(token)
         except BladAkcji:
             pass
         self.assertTrue(self.podmieniono)
@@ -435,7 +435,7 @@ class TestWyscigowUsunieciaKonta(PodstawaUsuwania):
         """Ta sama droga bez podmiany (prawdziwe `usun_wpis` z katalogu otwartego przed `userdel`): katalog domowy jest w koszu."""
         self.podmieniono = True
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
-        wynik = self.wykonaj(token, potwierdzenie="jan")
+        wynik = self.wykonaj(token)
         self.assertEqual(wynik["szczegoly"]["katalog_domowy"], "/home/jan")
         w_koszu = [p for p in self.kosz.iterdir() if p.name.endswith("_jan")]
         self.assertEqual(len(w_koszu), 1)

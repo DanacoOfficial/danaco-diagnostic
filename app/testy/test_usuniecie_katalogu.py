@@ -37,17 +37,17 @@ class TestUsunieciaKataloguZPomiaru(PodstawaAkcji):
             with self.subTest(cel=cel), self.assertRaises(BladAkcji):
                 dyski_szczegoly.waliduj_cel(dyski_szczegoly.USUN_KATALOG, cel)
 
-    def test_przygotowanie_wymaga_wpisania_nazwy_katalogu_i_ma_wysokie_ryzyko(self) -> None:
+    def test_przygotowanie_ma_wysokie_ryzyko_i_nie_wymaga_wpisywania_nazwy_katalogu(self) -> None:
         opis = self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})
         self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("wysokie", "tak"))
-        self.assertEqual(opis["potwierdzenie_dodatkowe"], {"wpisz": "stary-projekt", "tekst": "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę: stary-projekt"})
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("do kosza", opis["opis"])
         self.assertEqual([(s["etykieta"], s["wartosc"]) for s in opis["szczegoly"]], [("Katalog", self.sciezka)])
         self.assertTrue(self.dane.exists())
 
     def test_wykonanie_przenosi_katalog_do_kosza_i_zapisuje_wpis_w_dzienniku(self) -> None:
         opis = self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})
-        wynik = self.wykonaj(opis["token"], potwierdzenie="stary-projekt")
+        wynik = self.wykonaj(opis["token"])
         self.assertTrue(wynik["ok"])
         self.assertIn("trafił do kosza", wynik["komunikat"])
         self.assertFalse(self.dane.exists())
@@ -57,11 +57,9 @@ class TestUsunieciaKataloguZPomiaru(PodstawaAkcji):
         wpis = next(w for w in self.wpisy_dziennika() if w.get("akcja") == dyski_szczegoly.USUN_KATALOG and w.get("zdarzenie") == "wykonanie")
         self.assertEqual((wpis["wynik"], wpis["cel"], wpis["serwer"]), ("ok", {"sciezka": self.sciezka}, "danaco-nexus"))
 
-    def test_zla_nazwa_w_potwierdzeniu_niczego_nie_usuwa(self) -> None:
-        for potwierdzenie in (None, "", "inny-katalog", "STARY-PROJEKT"):
-            with self.subTest(potwierdzenie=potwierdzenie):
-                opis = self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})
-                self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie=potwierdzenie), "potwierdzenie-niezgodne")
+    def test_samo_przygotowanie_i_obcy_token_niczego_nie_usuwaja(self) -> None:
+        opis = self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})
+        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"] + "x"), "token-niewazny")
         self.assertTrue(self.dane.exists())
         self.assertEqual(list(self.kosz.iterdir()), [])
 
@@ -70,7 +68,7 @@ class TestUsunieciaKataloguZPomiaru(PodstawaAkcji):
         (self.dane / "podkatalog" / "plik.txt").unlink()
         (self.dane / "podkatalog").rmdir()
         self.dane.rmdir()
-        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="stary-projekt"), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"]), "cel-zmienil-sie")
 
     def test_odmowy_dla_celow_ktorych_nie_wolno_usuwac(self) -> None:
         plik = self.katalog / "dane" / "plik.txt"
