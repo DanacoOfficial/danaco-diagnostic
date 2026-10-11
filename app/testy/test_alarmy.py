@@ -226,6 +226,25 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertIn("Kosz zajmuje 40,0 GiB", wynik[0]["tekst"])
         self.assertIn("Kosz opróżni się sam 2026-10-04 o 02:00.", wynik[0]["tekst"])
 
+    def test_dysk_kosza_to_najblizszy_punkt_montowania_a_nie_katalog_glowny(self) -> None:
+        """Katalog główny „/” jest nadrzędny wobec każdej ścieżki; kosz na dysku danych nie może być oceniany według zapełnienia dysku systemowego."""
+        dyski = [
+            {"punkt": "/", "uzycie_proc": 56.0, "inody_proc": 5.0, "wolne_b": 100 * GIB},
+            {"punkt": "/boot", "uzycie_proc": 30.0, "inody_proc": 1.0, "wolne_b": GIB},
+            {"punkt": "/danaco-nexus", "uzycie_proc": 85.0, "inody_proc": 14.0, "wolne_b": 250 * GIB},
+            {"punkt": "/danaco-nexus/danaco-vm-linux", "uzycie_proc": 10.0, "inody_proc": 0.0, "wolne_b": 28 * GIB},
+        ]
+        sciezka = "/danaco-nexus/danaco-trash"
+        self.assertEqual(alarmy.punkt_dysku_kosza(dyski, sciezka), "/danaco-nexus")
+        self.assertEqual(alarmy.punkt_dysku_kosza(dyski[::-1], sciezka), "/danaco-nexus")
+        self.assertEqual(alarmy.punkt_dysku_kosza(dyski[:2], sciezka), "/")
+        stan = stan_zdrowy()
+        stan["kosz"] = {"dostepne": True, "sciezka": sciezka, "rozmiar_b": 40 * GIB, "nastepne_czyszczenie": None}
+        stan["dyski"] = dyski
+        wynik = [a for a in self.alarmy(stan) if a["obszar"] == "kosz"]
+        self.assertEqual(len(wynik), 1)
+        self.assertIn("dysk /danaco-nexus jest zapełniony w 85", wynik[0]["tekst"])
+
     def test_od_jest_stale_miedzy_probkami(self) -> None:
         k = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))
         stan = stan_zdrowy()

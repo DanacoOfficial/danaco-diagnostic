@@ -56,25 +56,34 @@ def kontener_z_bledem(kontener: dict[str, Any]) -> bool:
     kod = kontener.get("kod_wyjscia")
     return kod not in (None, 0) and (kod not in KODY_ZATRZYMANIA or bool(kontener.get("oom")))
 
-def _dysk_kosza(punkt: str, sciezka_kosza: str) -> bool:
-    """Czy dysk o tym punkcie montowania to dysk kosza: punkt jest nadrzędny wobec ścieżki kosza albo oba leżą na tym samym urządzeniu (lista dysków
-    pokazuje jeden punkt urządzenia, katalog główny serwera, a kosz może leżeć na tym samym urządzeniu pod innym punktem)."""
-    if sciezka_kosza == punkt or sciezka_kosza.startswith(punkt.rstrip("/") + "/"):
-        return True
+def _nadrzedny(punkt: str, sciezka: str) -> bool:
+    return sciezka == punkt or sciezka.startswith(punkt.rstrip("/") + "/")
+
+
+def _to_samo_urzadzenie(punkt: str, sciezka: str) -> bool:
     try:
-        return os.stat(punkt).st_dev == os.stat(sciezka_kosza).st_dev
+        return os.stat(punkt).st_dev == os.stat(sciezka).st_dev
     except OSError:
         return False
 
 
-def punkt_dysku_kosza(dyski: Any, sciezka_kosza: str) -> str | None:
-    """Punkt montowania pierwszego dysku z listy, który jest dyskiem kosza (patrz `_dysk_kosza`); None, gdy żaden."""
+def dysk_kosza(dyski: Any, sciezka_kosza: str) -> dict[str, Any] | None:
+    """Dysk, na którym leży kosz: ten z najdłuższym punktem montowania nadrzędnym wobec ścieżki kosza (katalog główny „/” jest nadrzędny wobec
+    wszystkiego, więc nie może wygrywać z punktem bliższym), a gdy takiego nie ma — dysk na tym samym urządzeniu (lista dysków pokazuje jeden
+    punkt urządzenia, katalog główny serwera, a kosz może leżeć na tym samym urządzeniu pod innym punktem)."""
     if not isinstance(dyski, list):
         return None
-    for dysk in dyski:
-        if isinstance(dysk, dict) and isinstance(dysk.get("punkt"), str) and _dysk_kosza(dysk["punkt"], sciezka_kosza):
-            return dysk["punkt"]
-    return None
+    z_punktem = [d for d in dyski if isinstance(d, dict) and isinstance(d.get("punkt"), str)]
+    nadrzedne = [d for d in z_punktem if _nadrzedny(d["punkt"], sciezka_kosza)]
+    if nadrzedne:
+        return max(nadrzedne, key=lambda d: len(d["punkt"].rstrip("/")))
+    return next((d for d in z_punktem if _to_samo_urzadzenie(d["punkt"], sciezka_kosza)), None)
+
+
+def punkt_dysku_kosza(dyski: Any, sciezka_kosza: str) -> str | None:
+    """Punkt montowania dysku kosza (patrz `dysk_kosza`); None, gdy żaden."""
+    dysk = dysk_kosza(dyski, sciezka_kosza)
+    return dysk["punkt"] if dysk else None
 
 
 class StanAlarmow:
@@ -434,8 +443,9 @@ class Zbieracz:
         if not kosz or not kosz.get("rozmiar_b") or kosz["rozmiar_b"] < MIN_KOSZ_DO_ALARMU_B:
             return
         sciezka_kosza = kosz.get("sciezka") or str(self.k.ustawienia.kosz)
-        for dysk in _lista(self.stan.get("dyski")):
-            if _dysk_kosza(dysk["punkt"], sciezka_kosza) and dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
+        dysk = dysk_kosza(_lista(self.stan.get("dyski")), sciezka_kosza)
+        if dysk is not None:
+            if dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
                 czyszczenie = czas_lokalny(unix_z_iso(kosz.get("nastepne_czyszczenie")), "%Y-%m-%d o %H:%M")
                 kiedy = f" Kosz opróżni się sam {czyszczenie}." if czyszczenie else ""
                 self.dodaj(
