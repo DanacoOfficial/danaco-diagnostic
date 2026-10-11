@@ -1,0 +1,52 @@
+@layer aplikacja {
+  .config-silnik-filtry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3) var(--odstep-5); }
+  .config-silnik-przelacznik { display: inline-flex; align-items: center; gap: var(--odstep-2); min-height: 36px; color: var(--tekst-silny); font-size: 0.9375rem; cursor: pointer; }
+  .config-silnik-przelacznik input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--przycisk-tlo); cursor: pointer; }
+  .config-silnik-przelacznik input:disabled { cursor: not-allowed; }
+  .config-silnik-przelacznik input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-silnik-podsumowanie { margin: 0; color: var(--tekst-2); font-size: 0.875rem; }
+  .config-silnik-grupy { display: grid; gap: var(--odstep-2); }
+  .config-silnik-grupa { border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
+  .config-silnik-tytul-grupy {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-3); padding: var(--odstep-3) var(--odstep-4);
+    color: var(--tekst-silny); font-weight: 600; cursor: pointer;
+  }
+  .config-silnik-tytul-grupy:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-silnik-licznik { color: var(--tekst-2); font-weight: 400; font-size: 0.875rem; }
+  .config-silnik-lista-pozycji { display: grid; gap: var(--odstep-3); margin: 0; padding: 0 var(--odstep-4) var(--odstep-4); list-style: none; }
+  .config-silnik-pozycja { display: grid; gap: var(--odstep-2); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--linia-chlodna); border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); }
+  .config-silnik-pozycja-zmieniona { border-color: var(--info-linia); background: var(--info-tlo); }
+  .config-silnik-naglowek-pozycji { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2); }
+  .config-silnik-nazwa { color: var(--tekst-silny); font: 600 0.9375rem/1.4 var(--kroj-mono); overflow-wrap: anywhere; }
+  .config-silnik-opis { display: grid; gap: var(--odstep-1); margin: 0; font-size: 0.875rem; }
+  .config-silnik-opis div { display: grid; grid-template-columns: minmax(6.5rem, max-content) 1fr; gap: var(--odstep-3); }
+  .config-silnik-opis dt { color: var(--tekst-2); font-weight: 600; }
+  .config-silnik-opis dd { margin: 0; color: var(--tekst); overflow-wrap: anywhere; }
+  .config-silnik-wartosci { display: flex; flex-wrap: wrap; gap: var(--odstep-1) var(--odstep-4); margin: 0; color: var(--tekst); font-size: 0.875rem; overflow-wrap: anywhere; }
+  .config-silnik-techniczna { color: var(--tekst-3); font: 0.75rem/1.5 var(--kroj-mono); }
+  .config-silnik-powod { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; font-style: italic; }
+  .config-silnik-sterowanie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-3); }
+  .config-silnik-pole, .config-silnik-lista {
+    min-width: min(100%, 16rem); min-height: 36px; padding: var(--odstep-1) var(--odstep-3); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.875rem/1.4 var(--kroj-mono);
+  }
+  .config-silnik-tekst-wielowierszowy {
+    flex: 1 1 100%; width: 100%; min-height: 6rem; padding: var(--odstep-2) var(--odstep-3); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.5 var(--kroj-mono); resize: vertical;
+  }
+  .config-silnik-pole:focus-visible, .config-silnik-lista:focus-visible, .config-silnik-tekst-wielowierszowy:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .config-silnik-pole:disabled, .config-silnik-lista:disabled, .config-silnik-tekst-wielowierszowy:disabled { background: var(--neutralne-tlo); color: var(--tekst-2); cursor: not-allowed; }
+  .config-silnik-blad { margin: 0; color: var(--krytyczne); font-size: 0.8125rem; font-weight: 600; }
+  .config-silnik-dzialania {
+    position: sticky; bottom: 0; z-index: 1; display: grid; gap: var(--odstep-3); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--linia-mocna);
+    border-radius: var(--promien-faktow); background: var(--powierzchnia); box-shadow: var(--cien-2);
+  }
+  .config-silnik-stan-zmian { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  .config-silnik-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3); }
+  .config-silnik-podglad { display: grid; gap: var(--odstep-3); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
+  .config-silnik-ryzyko { margin: 0; color: var(--tekst-silny); }
+  .config-silnik-roznice { display: grid; gap: var(--odstep-1); margin: 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }
+  @media (forced-colors: active) {
+    .config-silnik-grupa, .config-silnik-pozycja, .config-silnik-dzialania { border-color: CanvasText; }
+  }
+}

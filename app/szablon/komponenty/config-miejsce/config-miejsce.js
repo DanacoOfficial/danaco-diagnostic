@@ -11,6 +11,7 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { tabela } from "../tabela/tabela.js";
 import { faktySzczegolow } from "../szczegoly/szczegoly.js";
 import { listaZmian } from "../config-zmiany/config-zmiany.js";
+import { sekcjaSilnika } from "../config-silnik/config-silnik.js";
 import { naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
 
 function tabelaElementow(wiersz) {
@@ -93,6 +94,7 @@ export function widokMiejscaConfig(t) {
       r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
       katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
+      katalog.dane ? sekcjaSilnika(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
       blokTresciMiejsca(m.dane),
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),

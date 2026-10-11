@@ -30,6 +30,7 @@ nie regułą na cudzej klasie.
 | `config-edycja/` | Zmiana konfiguracji miejsca Code CLI: lista miejsc i formularz z podglądem i zapisem przez okno potwierdzenia. | administrator | tak |
 | `config-miejsce/` | Strona jednego miejsca Code CLI: zgodność na serwerach, pola, treść, konfiguracja złożona i historia. | administrator | tak |
 | `config-raport/` | Zakładka „Raport” w Danaco Config: wszystkie miejsca obu serwerów w jednej tabeli. | administrator | tak |
+| `config-silnik/` | Sekcja „Silnik” na stronie miejsca Code CLI: pozycje katalogu silnika z prostym opisem, kontrolką, wartością startową i zapisem przez podgląd. | administrator | tak |
 | `config-uruchomienia/` | Zakładka „Uruchomienia” w Danaco Config: wychwytywanie uruchomień Claude, grupy z filtrami i szczegóły. | administrator | tak |
 | `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, przedsionek, przypięcie i powrót do wersji. | administrator | tak |
 | `config-zmiany/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
