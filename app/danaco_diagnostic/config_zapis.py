@@ -48,6 +48,7 @@ WZOR_MIEJSCA = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)
 POLA_BEZPIECZENSTWA = ("uprawnienia.tryb", "terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec", "konto", "polityka", "rodzaj")
 # Pozycje silnika w tych plikach zmieniają uprawnienia, hooki, narzędzia albo flagi procesu, więc zmiana ma ryzyko średnie.
 PLIKI_BEZPIECZENSTWA_SILNIKA = ("ustawienia.json", "hooki.json", "narzedzia.json", "flagi.json")
+POLA_MIEJSCA_BEZPIECZENSTWA = ("uprawnienia", "terytorium", "konto", "polityka", "rodzaj", "szablon", "izolacja", "wyjatek")
 PRZEDROSTEK_SILNIKA = "silnik:"
 POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
 # Pola najwyższego poziomu `miejsce.json` w układzie nowym (schemat konfiguracji miejsca); pozostałe pola dawnego pliku miejsca mają tam
@@ -304,9 +305,15 @@ def _odcisk(zlozone: dict[str, str]) -> dict[str, Any]:
     return dane if isinstance(dane, dict) else {}
 
 
+def _pole_miejsca_bezpieczenstwa(roznica: dict[str, Any]) -> bool:
+    """Pozycja silnika zapisana w `miejsce.json` pod polem bezpieczeństwa (konto, terytorium, izolacja, szablon, wyjątek): ten sam skutek co zmiana
+    tego pola zwykłą drogą, więc ta sama ocena ryzyka."""
+    return roznica.get("plik") == "miejsce.json" and str(roznica.get("sciezka") or "").split(".")[0] in POLA_MIEJSCA_BEZPIECZENSTWA
+
+
 def ryzyko_zmiany(roznice_pol: list[dict[str, Any]]) -> dict[str, str]:
     dotkniete = [r["etykieta"] for r in roznice_pol if r["pole"] in POLA_BEZPIECZENSTWA]
-    silnika = [r["etykieta"] for r in roznice_pol if r.get("plik") in PLIKI_BEZPIECZENSTWA_SILNIKA]
+    silnika = [r["etykieta"] for r in roznice_pol if r.get("plik") in PLIKI_BEZPIECZENSTWA_SILNIKA or _pole_miejsca_bezpieczenstwa(r)]
     if silnika:
         return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, hooków, narzędzi albo flag silnika: " + ", ".join((dotkniete + silnika)[:8]) + "."}
     if dotkniete:

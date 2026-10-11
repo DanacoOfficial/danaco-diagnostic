@@ -179,6 +179,7 @@ KLUCZE_HOOKA = ("matcher", "polecenie", "limit_s")
 PROGRAM_HOOKA = re.compile(r"^/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*$")
 ARGUMENT_HOOKA = re.compile(r"^[A-Za-z0-9._:=,/@+%-]+$")
 POCZATKI_JSON = ("{", "[", '"')
+MAKS_GLEBOKOSCI_JSON = 32
 
 
 def _odmowa(opis: str) -> BladAkcji:
@@ -195,10 +196,26 @@ def _json_z_tekstu(etykieta: str, tekst: str) -> Any:
     """Tekst pozycji typu `json`: poprawny JSON daje wartość, tekst niewyglądający na JSON zostaje napisem, uszkodzony JSON jest błędem."""
     try:
         return json.loads(tekst)
+    except RecursionError:
+        raise _zle(f"Pozycja „{etykieta}”: JSON jest zagnieżdżony zbyt głęboko.") from None
     except ValueError as blad:
         if tekst.strip().startswith(POCZATKI_JSON):
             raise _zle(f"Pozycja „{etykieta}”: niepoprawny JSON ({blad}).") from None
         return tekst
+
+
+def _glebokosc_json(dane: Any) -> int:
+    """Głębokość zagnieżdżenia obiektów i list wartości (bez rekurencji, więc nie przepełnia stosu); wartość prosta ma głębokość 0."""
+    najwieksza, stos = 0, [(dane, 0)]
+    while stos:
+        biezacy, poziom = stos.pop()
+        if isinstance(biezacy, (dict, list)):
+            poziom += 1
+            najwieksza = max(najwieksza, poziom)
+            if poziom > MAKS_GLEBOKOSCI_JSON:
+                return poziom
+            stos.extend((w, poziom) for w in (biezacy.values() if isinstance(biezacy, dict) else biezacy))
+    return najwieksza
 
 
 def _jest_hookiem(opis: dict[str, Any]) -> bool:
@@ -276,6 +293,8 @@ def sprawdz_wartosc_silnika(opis: dict[str, Any], wartosc: Any) -> Any:
         return tekst
     if typ == "json":
         dane = _json_z_tekstu(etykieta, wartosc) if isinstance(wartosc, str) else wartosc
+        if _glebokosc_json(dane) > MAKS_GLEBOKOSCI_JSON:
+            raise _zle(f"Pozycja „{etykieta}”: JSON jest zagnieżdżony głębiej niż {MAKS_GLEBOKOSCI_JSON} poziomów.")
         try:
             if len(json.dumps(dane, ensure_ascii=False)) > MAKS_TEKSTU_SILNIKA * 5:
                 raise _zle(f"Pozycja „{etykieta}” jest za duża.")
@@ -302,9 +321,12 @@ def sprawdz_zakazane_wartosci(opis: dict[str, Any], wartosc: Any) -> None:
             if isinstance(wartosc, str):
                 try:
                     dane = json.loads(wartosc)
+                except RecursionError:
+                    # Silnik czyta głębsze zagnieżdżenie bez trudu, więc tekstu, którego nie da się sprawdzić, nie przepuszcza się.
+                    raise _odmowa(f"Pozycja „{opis['etykieta']}”: JSON jest zagnieżdżony zbyt głęboko, żeby go sprawdzić pod kątem zakazanych kluczy.") from None
                 except ValueError:
                     dane = None
-            if isinstance(dane, dict) and zakaz["wzorzec_json_klucz"] in dane:
+            if isinstance(dane, dict) and zakaz["wzorzec_json_klucz"].lower() in {str(k).lower() for k in dane}:
                 raise _odmowa(f"Pozycja „{opis['etykieta']}”: klucz „{zakaz['wzorzec_json_klucz']}” jest zakazany. {opis_zakazu}")
 
 
@@ -450,7 +472,7 @@ def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], silni
 
 
 def zastosuj_silnik(pliki: dict[str, Any], zmiany: Any, silnik: dict[str, Any] | None = None, uklad: str = UKLAD_NOWY) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Nowy obraz plików miejsca po zmianach `{"silnik:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, bylo, jest}`.
+    """Nowy obraz plików miejsca po zmianach `{"silnik:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, sciezka, bylo, jest}`.
 
     `silnik` to sekcja `silnik` z `config_katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
     `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane."""
@@ -476,6 +498,6 @@ def zastosuj_silnik(pliki: dict[str, Any], zmiany: Any, silnik: dict[str, Any] |
         _nalozenie(nowe, opis, wartosc, silnik)
         jest = wartosc_pola_silnika(opis, nowe)
         if bylo != jest:
-            roznice.append({"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "bylo": bylo, "jest": jest})
+            roznice.append({"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "sciezka": opis["sciezka"], "bylo": bylo, "jest": jest})
     _sprawdz_pliki(stare, nowe, silnik)
     return nowe, roznice

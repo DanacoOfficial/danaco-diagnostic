@@ -4,6 +4,7 @@ import { pokazWartosc } from "../../wspolne/config-model.js";
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
 import { przygotujPodglad, uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
 import { kontekstZapisu } from "../../wspolne/config-akcje.js";
+import { ETYKIETY_RYZYKA } from "../../wspolne/dla-obszarow.js";
 import { ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
@@ -23,9 +24,10 @@ const ETYKIETY_DECYZJI = {
   ustawic: ["info", "Do ustawienia"], domyslna: ["neutralna", "Domyślna"], nie_dotyczy: ["neutralna", "Nie dotyczy"], zabronione: ["krytyczne", "Zabronione"],
   ustawia_silnik: ["neutralna", "Ustawia silnik"], do_decyzji: ["uwaga", "Do decyzji"],
 };
+const OCENY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 const PRAWDA_TEKSTEM = new Set(["1", "true", "tak", "yes", "on"]);
 
-const stanSilnika ={ miejsce: null, baza: null, zmiany: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stanSilnika = { miejsce: null, baza: null, zmiany: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function wyczyscZmiany() {
   stanSilnika.zmiany.clear();
@@ -326,7 +328,7 @@ function blokPodgladuSilnika(podglad, serwerZapisu) {
   const ryzyko = podglad.ryzyko || {};
   return h("div", { klasa: "config-silnik-podglad", klucz: "silnik|podglad", id: "config-silnik-podglad" },
     h("h3", { klasa: "k-etykieta" }, "Podgląd zmiany"),
-    h("p", { klasa: "config-silnik-ryzyko" }, plakietka(ryzyko.poziom === "niskie" ? "ok" : "uwaga", "Ryzyko: " + (ryzyko.poziom || "nieznane"), null), " ", ryzyko.powod || ""),
+    h("p", { klasa: "config-silnik-ryzyko" }, plakietka(OCENY_RYZYKA[ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[ryzyko.poziom] || "nieznane"), null), " ", ryzyko.powod || ""),
     h("ul", { klasa: "config-silnik-roznice" }, tablica(podglad.roznice_pol).map((r) => h("li", { klucz: "silnik|roznica|" + r.pole },
       h("strong", null, r.etykieta || r.pole), ": ", pokazWartosc(r.bylo), " → ", pokazWartosc(r.jest)))),
     doUzupelnienia.length ? komunikat("uwaga", "Do uzupełnienia przed uruchomieniem miejsca: " + doUzupelnienia.join(", ") + ".", null) : null,

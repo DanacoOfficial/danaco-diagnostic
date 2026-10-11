@@ -229,6 +229,9 @@ def czytaj_katalog_silnika(repozytorium: Path) -> tuple[list[dict[str, Any]], di
     if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_SILNIKA or not isinstance(dane.get("pozycje"), list):
         return [], {}, f"Katalog silnika {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_SILNIKA} z listą pozycji)."
     metryka = {k: dane.get(k) for k in ("wersja_silnika", "opis", "miejsca_wlasciciela")}
+    # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.
+    grupy = dane.get("grupy")
+    metryka["grupy"] = {g: t.strip() for g, t in grupy.items() if isinstance(g, str) and isinstance(t, str) and t.strip()} if isinstance(grupy, dict) else {}
     return [p for p in dane["pozycje"] if isinstance(p, dict)], metryka, None
 
 
@@ -292,8 +295,10 @@ def opis_pozycji_silnika(pozycja: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def opis_silnika(repozytorium: Path) -> dict[str, Any]:
-    """Sekcja silnika katalogu: opisy pól `silnik:<id>`, grupy w kolejności katalogu i powód, gdy katalogu brak."""
+    """Sekcja silnika katalogu: opisy pól `silnik:<id>`, grupy w kolejności katalogu (z polskim `tytul` z pola `grupy` katalogu, gdy jest)
+    i powód, gdy katalogu brak."""
     pozycje, metryka, blad = czytaj_katalog_silnika(repozytorium)
+    tytuly = metryka.get("grupy") or {}
     pola, grupy, pominiete = [], {}, 0
     for pozycja in pozycje:
         opis = opis_pozycji_silnika(pozycja)
@@ -301,7 +306,10 @@ def opis_silnika(repozytorium: Path) -> dict[str, Any]:
             pominiete += 1
             continue
         pola.append(opis)
-        grupa = grupy.setdefault(str(opis.get("grupa") or "inne"), {"grupa": str(opis.get("grupa") or "inne"), "liczba": 0, "edytowalne": 0})
+        identyfikator_grupy = str(opis.get("grupa") or "inne")
+        grupa = grupy.setdefault(identyfikator_grupy, {"grupa": identyfikator_grupy, "liczba": 0, "edytowalne": 0})
+        if identyfikator_grupy in tytuly:
+            grupa["tytul"] = tytuly[identyfikator_grupy]
         grupa["liczba"] += 1
         grupa["edytowalne"] += int(opis["edytowalne"])
     if blad is None and not pola:

@@ -534,6 +534,7 @@ def pozycja_silnika(identyfikator: str, plik: str, sciezka: str, typ: str, **res
 KATALOG_SILNIKA_PROBNY = {"format": 1, "wersja_silnika": "2.1.296", "pozycje": [
     pozycja_silnika("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst"),
     pozycja_silnika("narzedzie:Grep", "narzedzia.json", "wbudowane", "logiczny", znaczenie={"true": "dostępne", "false": "wyłączone"}),
+    pozycja_silnika("ustawienie:autoCompactWindow", "ustawienia.json", "autoCompactWindow", "liczba", min=100000, max=1000000),
     pozycja_silnika("flaga:--model", "flagi.json", "ustaw.--model", "tekst", wyliczana=True, edytowalna=False,
                     powod="Flagę wylicza składanie z pola model pliku miejsca."),
 ]}
@@ -563,6 +564,26 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         with self.assertRaises(BladAkcji) as kontekst:
             zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:flaga:--model": "claude-sonnet-5-5"}})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+
+
+    def test_ryzyko_pozycji_silnika_w_polach_bezpieczenstwa_miejsca(self) -> None:
+        def roznica(plik: str, sciezka: str) -> dict[str, Any]:
+            return {"pole": f"silnik:pole_miejsca:{sciezka}", "etykieta": sciezka, "plik": plik, "sciezka": sciezka, "bylo": None, "jest": "x"}
+
+        for sciezka in ("terytorium", "terytorium.zakres", "konto", "izolacja", "szablon", "wyjatek"):
+            self.assertEqual(zapis.ryzyko_zmiany([roznica("miejsce.json", sciezka)])["poziom"], "srednie", sciezka)
+        for sciezka in ("nazwa", "limity", "pamiec"):
+            self.assertEqual(zapis.ryzyko_zmiany([roznica("miejsce.json", sciezka)])["poziom"], "niskie", sciezka)
+        self.assertEqual(zapis.ryzyko_zmiany([roznica("ustawienia.json", "autoCompactWindow")])["poziom"], "srednie")
+        self.assertEqual(zapis.ryzyko_zmiany([roznica("zmienne.json", "ustaw.DISABLE_TELEMETRY")])["poziom"], "niskie")
+
+    def test_podglad_pokazuje_wartosc_z_pliku_jako_bylo(self) -> None:
+        plik = self.s.katalog_miejsca() / "ustawienia.json"
+        plik.write_text(serializuj({**json.loads(plik.read_text(encoding="utf-8")), "autoCompactWindow": 400000}), encoding="utf-8")
+        git(self.s.korzen, "add", "-A")
+        git(self.s.korzen, "commit", "--quiet", "-m", "Okno skracania w pliku miejsca")
+        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:ustawienie:autoCompactWindow": 500000}})
+        self.assertEqual([(r["pole"], r["bylo"], r["jest"]) for r in podglad["roznice_pol"]], [("silnik:ustawienie:autoCompactWindow", 400000, 500000)])
 
 
 class TestTrasHttp(PodstawaApiConfig):

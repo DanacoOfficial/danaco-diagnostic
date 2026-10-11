@@ -88,8 +88,9 @@ class PodstawaSilnika(PrzypadekZKatalogiem):
             "asystent": {"tokeny": str(tokeny)}, "sasiedzi": [],
         })
 
-    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None) -> None:
-        zapisz_json(self.repozytorium / "opcje" / "silnik.json", {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje})
+    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None, **dodatkowe: Any) -> None:
+        zapisz_json(self.repozytorium / "opcje" / "silnik.json",
+                    {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje, **dodatkowe})
 
     def silnik(self) -> dict[str, Any]:
         return ck.zbuduj(self.u)["silnik"]
@@ -166,6 +167,17 @@ class TestOpisowSilnika(PodstawaSilnika):
         self.assertTrue(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["ukryta_domyslnie"])
         self.assertFalse(self.po_id["narzedzie:Bash"]["ukryta_domyslnie"])
 
+    def test_tytuly_grup_z_pola_grupy_katalogu(self) -> None:
+        self.assertNotIn("tytul", self.s["grupy"][0], "katalog bez pola grupy nie daje tytułów")
+        self.zapisz_katalog(grupy={"grupa-zmienna": "Zmienne środowiska", "hooki": "Ustawienia: hooki", "grupa-flaga": 7, "grupa-narzedzie": "  ", "nieużywana": "Bez pozycji"})
+        grupy = {g["grupa"]: g for g in self.silnik()["grupy"]}
+        self.assertEqual((grupy["grupa-zmienna"]["tytul"], grupy["hooki"]["tytul"]), ("Zmienne środowiska", "Ustawienia: hooki"))
+        self.assertNotIn("tytul", grupy["grupa-flaga"], "tytuł niebędący tekstem jest pomijany")
+        self.assertNotIn("tytul", grupy["grupa-narzedzie"], "pusty tytuł jest pomijany")
+        self.assertNotIn("nieużywana", grupy, "tytuł grupy bez pozycji nie tworzy grupy")
+        self.zapisz_katalog(grupy=["to", "nie", "obiekt"])
+        self.assertNotIn("tytul", self.silnik()["grupy"][0])
+
     def miejsce(self, projekt: str, pliki: dict[str, Any] | None = None, uklad: str = "nowy") -> dict[str, dict[str, Any]]:
         pola = ck.pola_silnika_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
         return {p["id"]: p for p in pola}
@@ -232,7 +244,7 @@ class TestZmianSilnika(PodstawaSilnika):
     def test_zmienne_zawsze_tekstem(self) -> None:
         nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 45000, "zmienna:DISABLE_TELEMETRY": "1", "zmienna_ogolna:AUTOMODE_DECISION_LOG": "0"})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"API_TIMEOUT_MS": "45000", "DISABLE_TELEMETRY": "1", "AUTOMODE_DECISION_LOG": "0"}})
-        self.assertEqual(roznice[0], {"pole": "silnik:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "bylo": None, "jest": 45000})
+        self.assertEqual(roznice[0], {"pole": "silnik:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "sciezka": "ustaw.API_TIMEOUT_MS", "bylo": None, "jest": 45000})
         self.assertEqual(self.pliki, pliki_puste(), "wejście bez zmian")
         nowe, _ = self.zastosuj({"zmienna:API_TIMEOUT_MS": "120"})
         self.assertEqual(nowe["zmienne.json"]["ustaw"]["API_TIMEOUT_MS"], "120")
@@ -328,6 +340,22 @@ class TestZmianSilnika(PodstawaSilnika):
         self.assertEqual(nowe["zmienne.json"]["ustaw"]["NODE_TLS_REJECT_UNAUTHORIZED"], "1")
         self.assertEqual(self.odmowa({"pole_profilu:zmienne": {"CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}}).kod, "cel-niedozwolony")
         self.assertEqual(self.odmowa({"pole_profilu:zmienne": {"NODE_TLS_REJECT_UNAUTHORIZED": "0"}}).kod, "cel-niedozwolony")
+
+    def test_zakazany_klucz_bez_wzgledu_na_wielkosc_liter(self) -> None:
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"System": "x"}'}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"sys\\u0074em": "x"}'}).kod, "cel-niedozwolony")
+
+    def test_zbyt_gleboki_json_to_odmowa_a_nie_wyjatek(self) -> None:
+        glebokie = "[" * 100_000
+        self.assertEqual(self.odmowa({"ustawienie:availableModels": glebokie}).kod, "zle-zadanie")
+        zagniezdzone: list[Any] = []
+        for _ in range(cz.MAKS_GLEBOKOSCI_JSON + 1):
+            zagniezdzone = [zagniezdzone]
+        self.assertEqual(self.odmowa({"ustawienie:availableModels": zagniezdzone}).kod, "zle-zadanie")
+        self.zastosuj({"ustawienie:availableModels": [[["claude-opus-5-5"]]]})
+        # Zakazany klucz ukryty w tekście zagnieżdżonym tak głęboko, że nie da się go sprawdzić, jest odrzucany (silnik czyta taki tekst bez trudu).
+        ukryty = '{"system": "x", "a": ' + "[" * 9_000 + "]" * 9_000 + "}"
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": ukryty}).kod, "cel-niedozwolony")
 
     def test_narzedzia_jako_lista_wbudowane(self) -> None:
         self.pliki["narzedzia.json"] = {"wbudowane": ["Read"], "mcp": ["mcp__a__b"]}

@@ -35,7 +35,9 @@ const PLIKI = {
   "miejsce.json": {}, "zmienne.json": { ustaw: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
   "narzedzia.json": { wbudowane: ["Agent", "Bash"] }, "hooki.json": {}, "skille.json": {}, "instrukcja.json": {},
 };
-const WIDOCZNE = POZYCJE.filter((p) => !["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja)).length;
+// Polskie tytuły grup z pola `grupy` katalogu (zaplecze podaje je jako `tytul` w `silnik.grupy`); grupa bez tytułu pokazuje się pod swoim identyfikatorem.
+const TYTULY_GRUP = { "Memory and context": "Ustawienia: pamięć i kontekst" };
+const WIDOCZNE =POZYCJE.filter((p) => !["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja)).length;
 
 /* Pozycja katalogu w kształcie opisu pola z zaplecza (`config_katalog.opis_pozycji_silnika`). */
 function jakZaplecze(p) {
@@ -48,6 +50,16 @@ function jakZaplecze(p) {
   return opis;
 }
 
+/* Wartość pozycji w plikach próbnego miejsca (tak jak odczytuje ją zaplecze): narzędzie to obecność nazwy na liście, pozostałe to klucz pliku; brak = null. */
+function wartoscWPlikach(pole) {
+  const p = POZYCJE.find((x) => "silnik:" + x.id === pole);
+  if (!p) return null;
+  const dane = PLIKI[p.plik] || {};
+  if (p.rodzaj === "narzedzie") return Array.isArray(dane[p.sciezka]) ? dane[p.sciezka].includes(p.nazwa) : null;
+  const wartosc = p.sciezka.split(".").reduce((biezacy, klucz) => (biezacy && typeof biezacy === "object" && klucz in biezacy ? biezacy[klucz] : null), dane);
+  return wartosc === undefined ? null : wartosc;
+}
+
 /* Katalog silnika, gdy próbne repozytorium go nie ma; miejsce testowe w nowym układzie z plikami; podgląd zmian silnika w kształcie odpowiedzi zaplecza. */
 async function podlaczDaneSilnika(kontekst, podglady) {
   await kontekst.route(/\/api\/danaco-config\/(katalog|miejsce)(\?|$)/, async (trasa) => {
@@ -55,7 +67,7 @@ async function podlaczDaneSilnika(kontekst, podglady) {
     const dane = await odp.json();
     const adres = trasa.request().url();
     if (dane.ok && /katalog/.test(adres) && !(dane.silnik && dane.silnik.dostepny)) {
-      const grupy = [...new Set(POZYCJE.map((p) => p.grupa))].map((g) => ({ grupa: g, liczba: POZYCJE.filter((p) => p.grupa === g).length }));
+      const grupy = [...new Set(POZYCJE.map((p) => p.grupa))].map((g) => ({ grupa: g, ...(TYTULY_GRUP[g] ? { tytul: TYTULY_GRUP[g] } : {}), liczba: POZYCJE.filter((p) => p.grupa === g).length }));
       dane.silnik = { dostepny: true, powod: null, grupy, pola: POZYCJE.map(jakZaplecze), pominiete: 0 };
     }
     if (dane.ok && /miejsce/.test(adres) && dane.id === ID) Object.assign(dane, { pliki: PLIKI, uklad: "nowy" });
@@ -66,7 +78,7 @@ async function podlaczDaneSilnika(kontekst, podglady) {
     if (!cialo || !Object.keys(cialo.pola || {}).some((k) => k.startsWith("silnik:"))) return trasa.continue();
     podglady.push(cialo);
     const odp = await trasa.fetch();
-    const roznice = Object.entries(cialo.pola).map(([pole, jest]) => ({ pole, etykieta: pole.replace(/^silnik:[^:]+:/, ""), bylo: null, jest }));
+    const roznice = Object.entries(cialo.pola).map(([pole, jest]) => ({ pole, etykieta: pole.replace(/^silnik:[^:]+:/, ""), bylo: wartoscWPlikach(pole), jest }));
     await trasa.fulfill({
       response: odp, status: 200, json: {
         ok: true, miejsce: cialo.miejsce, propozycja: "propozycja-silnik", autor: cialo.autor, wygasa_s: 1800, ryzyko: { poziom: "srednie", powod: "Zmiana pozycji silnika działa od następnego uruchomienia miejsca." },
@@ -95,6 +107,7 @@ async function scenariuszSilnika(przegladarka) {
   wynik("silnik: sekcja na stronie miejsca z tytułem", /Silnik/.test(await tekst(sekcja.locator("h2, h3").first())));
   wynik("silnik: pozycje nie_dotyczy i ustawia_silnik domyślnie ukryte", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-silnik-podsumowanie"))), await tekst(strona.locator(".config-silnik-podsumowanie")));
   wynik("silnik: grupy zwinięte, bez pozycji w drzewie", (await strona.locator(".config-silnik-grupa").count()) >= 4 && (await strona.locator(".config-silnik-pozycja").count()) === 0);
+  wynik("silnik: tytuł grupy z katalogu po polsku", (await strona.locator(".config-silnik-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-silnik-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
   await strona.locator(".config-silnik-tytul-grupy", { hasText: "Flagi cli" }).click();
   await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
   wynik("silnik: rozwinięta grupa pokazuje swoje pozycje", (await strona.locator(".config-silnik-pozycja").count()) === 3);
@@ -151,7 +164,7 @@ async function scenariuszSilnika(przegladarka) {
   const l1 = await licznik();
   wynik("podgląd: ta sama trasa co formularz zmiany (POST /api/danaco-config/podglad)", l1.config.odczyty.some((o) => o.nazwa === "podglad"), JSON.stringify(l1.config.odczyty.slice(-3)));
   const podglad = await tekst(strona.locator("#config-silnik-podglad"));
-  wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: srednie/.test(podglad) && /autoCompactWindow/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
+  wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: średnie/.test(podglad) && !/srednie/.test(podglad) && /autoCompactWindow: 400000 → 500000/.test(podglad) && /Agent: tak → nie/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
   await dostepnosc(strona, "sekcja silnika 1366 px");
   await zrzut(strona, "danaco-config-silnik");
   await strona.locator('[data-klucz="silnik|zapisz"]').click();
