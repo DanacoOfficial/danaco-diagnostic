@@ -108,6 +108,6 @@
     "wlaczony": true,
     "uzytkownik": "diagnostic",
     "tokeny": "/danaco-server/danaco-config/secrets/danaco-diagnostic/asystent-tokeny",
-    "mowa": {"uzytkownik": "nobody", "google_klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/google-api-key", "ffmpeg_serwer": "danaco-nexus"}
+    "mowa": {"uzytkownik": "nobody", "google_klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/google-api-key", "ffmpeg_serwer": "danaco-nexus", "mowa_serwer": "danaco-nexus"}
   }
 }

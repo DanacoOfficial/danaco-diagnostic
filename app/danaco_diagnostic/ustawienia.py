@@ -115,7 +115,7 @@ ODWIEDZINY_POLA = {
 }
 SEARCH_CONSOLE_POLA = {"klucz", "wlasciwosci", "uzupelnienie_dni", "opoznienie_dni"}
 ASYSTENT_POLA = {"wlaczony", "uzytkownik", "code_cli", "miejsce", "tokeny", "katalog_roboczy", "program", "mowa"}
-MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "ffmpeg_serwer", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
+MOWA_POLA = {"wlaczona", "uzytkownik", "ukryte", "google_klucz", "glos_domyslny", "ffmpeg", "ffmpeg_serwer", "mowa_serwer", "python_rozpoznawania", "model_rozpoznawania", "piper", "glos", "limit_czasu_s"}
 CODE_CLI_DOMYSLNY = Path("/usr/local/sbin/danaco-code-cli")
 MIEJSCE_ASYSTENTA_DOMYSLNE = "diagnostic/asystent"
 ETAPY_NEXUSA_1_0 = Path("/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments")
@@ -293,7 +293,8 @@ class SearchConsole:
 class Mowa:
     """Mowa asystenta jak w Nexusie: Google Cloud (klucz API z pliku), a zapasowo lokalnie faster-whisper i Piper.
 
-    Programy lokalne działają w osobnych jednostkach na koncie `uzytkownik` (bez uprawnień administratora), z ukrytymi ścieżkami `ukryte`."""
+    Programy lokalne działają w osobnych jednostkach na koncie `uzytkownik` (bez uprawnień administratora), z ukrytymi ścieżkami `ukryte`;
+    przy ustawionym `mowa_serwer` uruchamia je przez SSH sąsiad (bez jednostki lokalnej), a serwer bez programów Danaco niczego nie instaluje."""
 
     wlaczona: bool = True
     uzytkownik: str = "danaco-nexus"
@@ -303,6 +304,9 @@ class Mowa:
     ffmpeg: str = "ffmpeg"
     # Nazwa sąsiada (z `sasiedzi`, z kluczem `ssh`), na którym działa ffmpeg; pusta = ffmpeg lokalnie.
     ffmpeg_serwer: str = ""
+    # Nazwa sąsiada (jak wyżej), na którym działa zapasowa mowa lokalna (rozpoznawanie i Piper); pusta = na tym serwerze.
+    # Ścieżki `python_rozpoznawania`, `model_rozpoznawania`, `piper` i `glos` dotyczą wtedy sąsiada, nie tego serwera.
+    mowa_serwer: str = ""
     python_rozpoznawania: Path = KATALOG_PROGRAMOW / "dzwiek" / "mowa" / "srodowisko" / "bin" / "python"
     model_rozpoznawania: Path = KATALOG_PROGRAMOW / "modele" / "whisper-large-v3-turbo"
     piper: Path = KATALOG_PROGRAMOW / "dzwiek" / "lektor" / "piper" / "program" / "piper"
@@ -993,6 +997,9 @@ def _mowa(dane: Any) -> Mowa:
     ffmpeg_serwer = dane.get("ffmpeg_serwer", domyslna.ffmpeg_serwer)
     if not isinstance(ffmpeg_serwer, str) or (ffmpeg_serwer and not NAZWA_SERWERA.match(ffmpeg_serwer)):
         raise _blad("asystent.mowa.ffmpeg_serwer", "musi być nazwą serwera z listy sąsiadów albo pustym tekstem (ffmpeg lokalnie)")
+    mowa_serwer = dane.get("mowa_serwer", domyslna.mowa_serwer)
+    if not isinstance(mowa_serwer, str) or (mowa_serwer and not NAZWA_SERWERA.match(mowa_serwer)):
+        raise _blad("asystent.mowa.mowa_serwer", "musi być nazwą serwera z listy sąsiadów albo pustym tekstem (mowa lokalna na tym serwerze)")
     return Mowa(
         wlaczona=dane.get("wlaczona", domyslna.wlaczona),
         uzytkownik=uzytkownik,
@@ -1001,6 +1008,7 @@ def _mowa(dane: Any) -> Mowa:
         glos_domyslny=glos_domyslny,
         ffmpeg=_tekst(dane, "ffmpeg", domyslna.ffmpeg),
         ffmpeg_serwer=ffmpeg_serwer,
+        mowa_serwer=mowa_serwer,
         python_rozpoznawania=_sciezka(dane, "python_rozpoznawania", domyslna.python_rozpoznawania),
         model_rozpoznawania=_sciezka(dane, "model_rozpoznawania", domyslna.model_rozpoznawania),
         piper=_sciezka(dane, "piper", domyslna.piper),
@@ -1112,9 +1120,9 @@ def z_slownika(dane: Any) -> Ustawienia:
         raise _blad("email_wlasciciela", "musi być adresem e-mail")
     sasiedzi = _sasiedzi(dane.get("sasiedzi"))
     asystent = _asystent(dane.get("asystent"))
-    ffmpeg_serwer = asystent.mowa.ffmpeg_serwer
-    if ffmpeg_serwer and not any(s.serwer == ffmpeg_serwer and s.ssh and not s.wylaczony for s in sasiedzi):
-        raise _blad("asystent.mowa.ffmpeg_serwer", f"wskazuje serwer „{ffmpeg_serwer}”, którego nie ma na liście sąsiadów z kluczem ssh albo jest wyłączony")
+    for pole, serwer_mowy in (("ffmpeg_serwer", asystent.mowa.ffmpeg_serwer), ("mowa_serwer", asystent.mowa.mowa_serwer)):
+        if serwer_mowy and not any(s.serwer == serwer_mowy and s.ssh and not s.wylaczony for s in sasiedzi):
+            raise _blad(f"asystent.mowa.{pole}", f"wskazuje serwer „{serwer_mowy}”, którego nie ma na liście sąsiadów z kluczem ssh albo jest wyłączony")
     return Ustawienia(
         gniazdo_bramy=_sciezka_lub_nic(dane, "gniazdo_bramy", None),
         grupa_bramy=_tekst(dane, "grupa_bramy", "caddy"),

@@ -1,7 +1,8 @@
 """Mowa asystenta jak w Nexusie: Google Cloud najpierw, a przy błędzie albo pustym wyniku zapasowo lokalnie (faster-whisper i Piper).
 
 Programy lokalne działają w osobnych jednostkach systemd na koncie bez uprawnień administratora (`asystent.mowa.uzytkownik`), z ukrytymi danymi
-Nexusa i tokenami. Nagranie i tekst idą wejściem procesu, nie argumentami.
+Nexusa i tokenami. Nagranie i tekst idą wejściem procesu, nie argumentami. Serwer bez programów Danaco (danaco-server) ustawia `asystent.mowa.mowa_serwer`:
+te same programy uruchamia wtedy sąsiad przez SSH stałym poleceniem (moduł `mowa_zdalna`), a dane idą standardowym wejściem i wyjściem.
 """
 
 import json
@@ -17,6 +18,7 @@ from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
 from .asystent_ustawienia import DOMYSLNE, UstawieniaWlasciciela
 from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, FfmpegZdalny, KlientGoogle
+from . import mowa_zdalna
 from .oczyszczanie import maskuj_tekst
 from .ustawienia import Mowa, Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -81,12 +83,18 @@ class MowaAsystenta:
             klient = self._klient[1]
         return klient if klient.dostepny() else None
 
+    def _zdalna(self) -> mowa_zdalna.MowaZdalna | None:
+        """Sąsiad z programami mowy (`asystent.mowa.mowa_serwer`) albo None, gdy mowa lokalna działa na tym serwerze."""
+        return mowa_zdalna.mowa_zdalna(self._ustawienia())
+
     def lokalne_rozpoznawanie(self) -> bool:
+        """Programy mowy są na tym serwerze albo (z `mowa_serwer`) na sąsiedzie; dostępności sąsiada nie sprawdza się przy każdym zapytaniu strony
+        (to osobne połączenie SSH), tylko w samokontroli, a brak połączenia daje komunikat przy użyciu."""
         m = self._ustawienia_mowy()
-        return m.python_rozpoznawania.exists() and m.model_rozpoznawania.exists()
+        return self._zdalna() is not None or (m.python_rozpoznawania.exists() and m.model_rozpoznawania.exists())
 
     def lokalna_synteza(self) -> bool:
-        return self._ustawienia_mowy().piper.exists()
+        return self._zdalna() is not None or self._ustawienia_mowy().piper.exists()
 
     def mozliwosci(self) -> dict[str, bool]:
         """Co działa teraz (dla strony): rozpoznawanie i synteza (Google albo lokalnie) oraz sam Google."""
@@ -108,7 +116,7 @@ class MowaAsystenta:
         m = self._ustawienia_mowy()
         klient = self.klient_google()
         lista = list(klient.glosy()) if klient is not None else []
-        if m.piper.exists():
+        if self.lokalna_synteza():
             lista.append({"id": PRZEDROSTEK_GLOSU_LOKALNEGO + m.glos.stem, "nazwa": f"{NAZWY_GLOSOW_LOKALNYCH.get(m.glos.stem, m.glos.stem)} (lokalny)"})
         return lista
 
@@ -163,10 +171,15 @@ class MowaAsystenta:
             raise BladAkcji("mowa-zajeta", "Poprzednia wypowiedź jest jeszcze rozpoznawana.")
         try:
             m = self._ustawienia_mowy()
-            program = [str(m.python_rozpoznawania), "-I", *self.program_mowy]
-            polecenie = self.polecenie_izolowane(f"{NAZWA_JEDNOSTKI_ROZPOZNAWANIA}-{self._ustawienia().port}", m.limit_czasu_s, program, pamiec="3G")
+            zdalna = self._zdalna()
+            if zdalna is not None:
+                polecenie = mowa_zdalna.polecenie_ssh(zdalna, mowa_zdalna.polecenie_rozpoznawania(m, Path(self.program_mowy[-1]).read_text(encoding="utf-8")))
+            else:
+                program = [str(m.python_rozpoznawania), "-I", *self.program_mowy]
+                polecenie = self.polecenie_izolowane(f"{NAZWA_JEDNOSTKI_ROZPOZNAWANIA}-{self._ustawienia().port}", m.limit_czasu_s, program, pamiec="3G")
             parametry = json.dumps({"model": str(m.model_rozpoznawania), "jezyk": "pl", "watki": 8}).encode("utf-8")
             kod, wyjscie = self._uruchom_z_wejsciem(polecenie, parametry + b"\n" + nagranie, m.limit_czasu_s + 15)
+            self._zapisz_blad_zdalny(zdalna, kod)
             try:
                 tekst = json.loads(wyjscie.splitlines()[-1])["tekst"] if kod == 0 and wyjscie.strip() else None
             except (ValueError, KeyError, IndexError, TypeError):
@@ -217,15 +230,27 @@ class MowaAsystenta:
             raise BladAkcji("mowa-zajeta", "Poprzednie zdanie jest jeszcze czytane.")
         try:
             m = self._ustawienia_mowy()
-            # Piper wydłuża fonemy o `--length_scale`, więc tempo 1,25 to skala 0,8.
-            program = [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-"]
-            polecenie = self.polecenie_izolowane(f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}", m.limit_czasu_s, program, pamiec="1G")
+            zdalna = self._zdalna()
+            if zdalna is not None:
+                polecenie = mowa_zdalna.polecenie_ssh(zdalna, mowa_zdalna.polecenie_syntezy(m, tempo))
+            else:
+                # Piper wydłuża fonemy o `--length_scale`, więc tempo 1,25 to skala 0,8.
+                program = [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-"]
+                polecenie = self.polecenie_izolowane(f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}", m.limit_czasu_s, program, pamiec="1G")
             kod, wyjscie = self._uruchom_z_wejsciem(polecenie, tekst.encode("utf-8") + b"\n", m.limit_czasu_s + 15, binarnie=True)
+            self._zapisz_blad_zdalny(zdalna, kod)
             if kod != 0 or not wyjscie.startswith(b"RIFF"):
                 raise BladAkcji("mowa-blad", "Nie udało się przeczytać odpowiedzi na głos. Odpowiedź jest dostępna w tekście.")
             return wyjscie
         finally:
             self._synteza.release()
+
+    @staticmethod
+    def _zapisz_blad_zdalny(zdalna: mowa_zdalna.MowaZdalna | None, kod: int) -> None:
+        """Powód porażki mowy na sąsiedzie (połączenie, brak programu, limit czasu) trafia do dziennika; stronie zostaje zwykły komunikat."""
+        powod = mowa_zdalna.opis_bledu(zdalna, kod) if zdalna is not None else None
+        if powod:
+            dziennik.ostrzezenie(f"asystent: mowa lokalna przez SSH niedostępna ({powod})")
 
     # --- jednostki lokalne ----------------------------------------------------------------------------
 
