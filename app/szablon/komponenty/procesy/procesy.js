@@ -36,6 +36,7 @@ import {
 import { formularzZarzadzania, pobierzOdczytZarzadzania, poleTekstowe, poleWyboru, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { zachowajTylkoZywe } from "../../wspolne/komunikacja.js";
 import { kontekstZakonczProces, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Procesy: ryzyko, opis zakończenia, przyciski, komórki ---------- */
@@ -217,6 +218,26 @@ export const STANY_GRUP = { pozostalosc: ["uwaga", "Pozostałość"], pracuje: [
 export function podsumowaniePorzadku(st) {
   const p = pobierz(st, "procesy", "porzadek", "pozostalosci");
   return p && typeof p === "object" ? { grupy: liczbaLub(p.grupy, 0), procesy: liczbaLub(p.procesy, 0), pamiec_b: liczbaLub(p.pamiec_b, 0) } : null;
+}
+
+/* Listy procesów w stanie serwera (najbardziej zajęte, do przejrzenia) to migawka, a procesy pracy w tle żyją krócej niż jej wiek. Gdy widok procesów,
+   procesora albo pamięci jest otwarty, strona co kilkanaście sekund porównuje migawkę ze świeżym odczytem `procesy-zywe` tego serwera i usuwa z niej procesy,
+   których już nie ma; porównanie dotyczy tylko migawki z chwili odczytu, więc nowsza migawka nie traci procesów uruchomionych później. */
+const ODSWIEZANIE_ZYWOTNOSCI_MS = 15000;
+const OBSZARY_Z_PROCESAMI = ["procesy", "procesor", "pamiec"];
+const zywotnosc = { serwer: null, pobrano: 0, trwa: false };
+
+export function odswiezZywotnoscProcesow(t, wymus) {
+  if (!t || t.widok !== "obszar" || !OBSZARY_Z_PROCESAMI.includes(t.obszar) || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  if (zywotnosc.trwa || (!wymus && zywotnosc.serwer === t.serwer && Date.now() - zywotnosc.pobrano < ODSWIEZANIE_ZYWOTNOSCI_MS)) return;
+  const serwer = t.serwer;
+  zywotnosc.trwa = true;
+  zapytaniePlikow("/api/zarzadzanie/odczyt", { serwer, odczyt: "procesy-zywe", parametry: {} }, CZAS.limitStan * 5).then((w) => {
+    zywotnosc.trwa = false;
+    zywotnosc.serwer = serwer;
+    zywotnosc.pobrano = Date.now();
+    if (w.ok && zachowajTylkoZywe(serwer, w.dane.zywe)) odswiezWidok();
+  });
 }
 
 export function pobierzPorzadekGdyPotrzebny(t) {

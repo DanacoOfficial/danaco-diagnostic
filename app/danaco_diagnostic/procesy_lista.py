@@ -62,6 +62,16 @@ def _wiersz(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> dict[str, Any]
     return wiersz
 
 
+def odczytaj_zywe(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
+    """Numer i czas startu każdego procesu, który żyje w chwili odczytu. Stan serwera bywa starszy o ponad minutę (na drugim serwerze to migawka),
+    więc strona porównuje z tym odczytem swoje listy i usuwa procesy, które już się zakończyły, zanim właściciel kliknie „Zakończ”."""
+    try:
+        tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
+    except OSError as blad:
+        raise BladAkcji("blad-wykonania", "Nie udało się odczytać listy procesów z systemu.") from blad
+    return {"zywe": [[x.pid, x.start] for x in tabela], "pobrano": iso(k.teraz_unix())}
+
+
 def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
     """Procesy pasujące do wszystkich słów z `szukaj` (nazwa, konto, polecenie albo PID), od największego zużycia pamięci.
 

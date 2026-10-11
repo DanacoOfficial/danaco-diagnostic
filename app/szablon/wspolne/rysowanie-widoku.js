@@ -10,7 +10,7 @@ import { statystyki } from "../komponenty/statystyki/statystyki.js";
 import { oglos } from "../komponenty/powiadomienie/powiadomienie.js";
 import { liczbaAlarmow } from "../komponenty/alarm/alarm.js";
 import { stanSerwera } from "./dla-obszarow.js";
-import { pobierzPorzadekGdyPotrzebny } from "../komponenty/procesy/procesy.js";
+import { odswiezZywotnoscProcesow, pobierzPorzadekGdyPotrzebny } from "../komponenty/procesy/procesy.js";
 import { pobierzDziennikiUslugGdyPotrzebne } from "../komponenty/uslugi/uslugi.js";
 import { pobierzSesjeClaude } from "../komponenty/sesje-claude/sesje-claude.js";
 import { widokBrak, zbudujWidok } from "../komponenty/kosz/kosz.js";
@@ -115,6 +115,7 @@ export function rysujWidok(o) {
   pobierzHistorieAlarmowGdyPotrzebna(t);
   pobierzDziennikiUslugGdyPotrzebne(t);
   pobierzPorzadekGdyPotrzebny(t);
+  odswiezZywotnoscProcesow(t);
   pobierzSesjeClaude(t);
   pobierzDaneConfig(t);
 }

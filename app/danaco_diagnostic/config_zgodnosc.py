@@ -21,6 +21,7 @@ ZMIENNE_PODAGENTOW = (
 )
 PLIK_USTAWIEN = "ustawienia.json"
 PLIK_POLITYKI = "polityka/managed-settings.json"
+ZNACZNIK_USTALA_APLIKACJA = "nie dotyczy: ustala aplikacja"
 STATUSY_ALARMOWE = ("niezgodne", "poza-rejestrem")
 
 
@@ -192,6 +193,13 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
         wynik[nazwa] = _zgodny(nazwa, "token konta przekazany procesowi")
     else:
         wynik[nazwa] = _nieweryfikowalny(nazwa, "sposób uwierzytelnienia niewidoczny w środowisku procesu")
+
+    # Element, który wybiera aplikacja (Hub, Console: tryb uprawnień, narzędzia, model, wysiłek), odcisk oznacza „nie dotyczy: ustala aplikacja”;
+    # profil miejsca nie ma wtedy oczekiwania, więc porównanie z pustym oczekiwaniem dawałoby fałszywe „inaczej”.
+    elementy_odcisku = zlozone.get("elementy") or {}
+    for nazwa in ELEMENTY:
+        if str(elementy_odcisku.get(nazwa, "")).startswith(ZNACZNIK_USTALA_APLIKACJA):
+            wynik[nazwa] = _nie_dotyczy(nazwa, "wybiera aplikacja, a nie profil miejsca")
 
     return [wynik[e] for e in ELEMENTY]
 

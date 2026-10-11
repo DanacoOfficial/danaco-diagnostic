@@ -6,7 +6,7 @@ import { OPISY } from "../../wspolne/opisy.js";
 import { powodBlokadyNapraw } from "../przycisk/przycisk.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { ETYKIETY_RYZYKA, ryzykoPlakietka } from "../../wspolne/dla-obszarow.js";
-import { ryzykoProcesu } from "../procesy/procesy.js";
+import { odswiezZywotnoscProcesow, ryzykoProcesu } from "../procesy/procesy.js";
 import { DZIALANIA_USLUG, STANY_USLUG, ryzykoUslugi } from "../uslugi/uslugi.js";
 import { kontenery } from "../kontenery/kontenery.js";
 import { maszynyStrefy, ryzykoMaszyny, strefy } from "../maszyny/maszyny.js";
@@ -362,6 +362,7 @@ function procesJuzZakonczony(b) {
   rysujOkno("zakonczony", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();
+  if (k && k.serwer) odswiezZywotnoscProcesow({ widok: "obszar", obszar: "procesy", serwer: k.serwer }, true);
   odswiezWidok();
   cyklTeraz();
 }

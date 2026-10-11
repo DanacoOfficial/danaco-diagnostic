@@ -128,6 +128,28 @@ export function usunZakonczoneZeStanu(stan) {
   for (const serwer of serwery) if (stan.serwery[serwer]) usunZakonczone(stan.serwery[serwer], serwer);
 }
 
+function usunNieZywe(wartosc, zywe) {
+  let usunieto = 0;
+  if (Array.isArray(wartosc)) {
+    for (let i = wartosc.length - 1; i >= 0; i--) {
+      const x = wartosc[i];
+      if (x && typeof x === "object" && Number.isInteger(x.pid) && typeof x.start === "string" && /^\d+$/.test(x.start) && !zywe.has(x.pid + "-" + x.start)) { wartosc.splice(i, 1); usunieto += 1; }
+      else usunieto += usunNieZywe(x, zywe);
+    }
+  } else if (wartosc && typeof wartosc === "object") {
+    for (const klucz of Object.keys(wartosc)) usunieto += usunNieZywe(wartosc[klucz], zywe);
+  }
+  return usunieto;
+}
+
+/* Świeży odczyt procesów serwera (`procesy-zywe`) jest wzorcem: z migawki stanu znikają wszystkie procesy, których już nie ma, nie tylko ten kliknięty. */
+export function zachowajTylkoZywe(serwer, zywe) {
+  const stan = app.stan && app.stan.serwery ? app.stan.serwery[serwer] : null;
+  if (!stan || !Array.isArray(zywe) || !zywe.length) return false;
+  const zbior = new Set(zywe.map((p) => p[0] + "-" + p[1]));
+  return usunNieZywe(stan, zbior) > 0;
+}
+
 export function oznaczProcesZakonczony(serwer, pid, start) {
   if (!serwer || pid === undefined || start === undefined) return;
   ZAKONCZONE_PROCESY.set(serwer + "|" + pid + "-" + start, Date.now());

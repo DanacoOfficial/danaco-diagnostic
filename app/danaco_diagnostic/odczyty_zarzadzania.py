@@ -36,6 +36,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "kopie-sesja-dziennik": kopie.odczytaj_dziennik_sesji,
     "aktualizacje-historia": aktualizacje.odczytaj_historie,
     "procesy-lista": procesy_lista.odczytaj,
+    "procesy-zywe": procesy_lista.odczytaj_zywe,
     "kontenery-montowania": kontenery_akcje.odczytaj_montowania,
     "alarmy-historia": historia_alarmow.odczytaj,
     "config-raport": config_raport.odczytaj,
