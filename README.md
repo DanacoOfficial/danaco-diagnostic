@@ -33,7 +33,7 @@ miejsc Code CLI, pokazuje wersje Code CLI i pozwala zmieniać konfigurację miej
 
 Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień serwerów; instalator kopiuje je do
 `app/diagnostic-config/`), katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik
-`ruff.toml` (reguły lintera); dwóch ostatnich instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
+`ruff.toml` (reguły lintera) oraz `.gitignore` (pamięć podręczna Pythona); tych trzech instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
 katalogiem wyjścia, w katalogu sekretów serwera `<sekrety>` = `/<serwer>/danaco-config/secrets/danaco-diagnostic` (root 0711,
 pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`); kopia ustawień obu serwerów jest w
 repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
