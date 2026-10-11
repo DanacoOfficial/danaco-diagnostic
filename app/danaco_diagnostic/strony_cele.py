@@ -76,7 +76,7 @@ class Oczekiwanie:
 
 
 def _kod(tekst: str) -> int | None:
-    return int(tekst) if tekst.isdigit() and len(tekst) == 3 else None
+    return int(tekst) if tekst.isascii() and tekst.isdigit() and len(tekst) == 3 else None
 
 
 def _kod_przekierowania(argumenty: list[str]) -> int:

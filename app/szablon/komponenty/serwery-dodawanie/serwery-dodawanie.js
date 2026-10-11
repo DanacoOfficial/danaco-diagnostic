@@ -102,11 +102,16 @@ export function widokDodajSerwer() {
         postepDodawania(d),
         sukces ? h("p", { klasa: "okno-sukces", rola: "status", klucz: "serwer-nowy|ok" }, ikona("ok"), h("span", null, "Serwer " + d.nazwa + " dodany.")) : null,
         blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad" }, ikona("krytyczne"), h("span", null, tekstLub(d.komunikat, "Nie udało się dodać serwera."))) : null,
+        blad && sw.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad-ponowienia" }, ikona("krytyczne"), h("span", null, sw.blad)) : null,
         blad && d.klucz_publiczny ? h("div", { klasa: "serwery-dodawanie-klucz-publiczny", klucz: "serwer-nowy|klucz" },
           h("p", { klasa: "przyciszone" }, "Plik ~/.ssh/authorized_keys konta " + d.konto + " na serwerze " + d.adres + ":"),
           h("pre", { klucz: "serwer-nowy|klucz-tresc" }, d.klucz_publiczny),
           h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "serwer-nowy|kopiuj",
-            onclick: (e) => { const przycisk = e.currentTarget; navigator.clipboard.writeText(d.klucz_publiczny).then(() => { przycisk.textContent = "Skopiowano"; }, () => { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; }); } }, "Kopiuj klucz")) : null,
+            onclick: (e) => {
+              const przycisk = e.currentTarget;
+              if (!navigator.clipboard || !navigator.clipboard.writeText) { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; return; }
+              navigator.clipboard.writeText(d.klucz_publiczny).then(() => { przycisk.textContent = "Skopiowano"; }, () => { przycisk.textContent = "Zaznacz i skopiuj ręcznie"; });
+            } }, "Kopiuj klucz")) : null,
         h("p", { klasa: "przycisk-rzad", klucz: "serwer-nowy|przyciski" },
           wDanych ? h("a", { klasa: "przycisk okno-przycisk", href: adresSerwera(d.nazwa), klucz: "serwer-nowy|otworz" }, "Otwórz serwer") : null,
           blad ? h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "serwer-nowy|ponow", disabled: sw.zajete ? true : null,

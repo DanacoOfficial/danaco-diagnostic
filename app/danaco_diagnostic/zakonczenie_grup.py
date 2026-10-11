@@ -25,7 +25,6 @@ CZAS_SILY_S = 5.0
 WAZNOSC_PODGLADU_S = 600.0
 LIMIT_WIERSZY_PODGLADU = 60
 LIMIT_PIDOW_W_KOMUNIKACIE = 15
-SLOWO_POTWIERDZENIA = "zakończ"
 PLIK_PLANOW = "plany-pozostalosci.json"
 _BLOKADA_PLANOW = threading.Lock()
 
@@ -48,10 +47,6 @@ class Wynik:
     inny_program: list[Proces] = field(default_factory=list)
     nadal_dzialaja: list[Proces] = field(default_factory=list)
     odmowa: list[Proces] = field(default_factory=list)
-
-
-def potwierdzenie(liczba_procesow: int) -> dict[str, str]:
-    return {"wpisz": SLOWO_POTWIERDZENIA, "tekst": f"Aby potwierdzić zakończenie {liczba_z_nazwa(liczba_procesow, 'procesu', 'procesów', 'procesów')}, wpisz słowo: {SLOWO_POTWIERDZENIA}"}
 
 
 def _wczytaj_plany(k: Kontekst) -> dict[str, Any]:
@@ -195,11 +190,10 @@ def zakoncz_zestaw(k: Kontekst, do_zakonczenia: list[Proces], czas_prosby_s: flo
             uchwyty[uchwyt] = p
         for uchwyt, p in list(uchwyty.items()):
             wyslano = _wyslij(uchwyt, signal.SIGTERM)
-            if wyslano is None:
-                wynik.odmowa.append(p)
-                del uchwyty[uchwyt]
-            elif wyslano is False:
-                wynik.zniknely.append(p)
+            if wyslano is None or wyslano is False:
+                (wynik.odmowa if wyslano is None else wynik.zniknely).append(p)
+                # Uchwyt usunięty ze słownika nie byłby zamknięty w `finally`, więc zamykam go tutaj.
+                os.close(uchwyt)
                 del uchwyty[uchwyt]
         gotowe = _czekaj(uchwyty, czas_prosby_s)
         wynik.po_prosbie += [p for uchwyt, p in uchwyty.items() if uchwyt in gotowe]

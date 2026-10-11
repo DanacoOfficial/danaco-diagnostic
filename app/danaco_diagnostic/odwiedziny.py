@@ -210,7 +210,7 @@ class Odwiedziny:
     def _wizyta(self, parametry: dict[str, Any]) -> dict[str, Any]:
         identyfikator = parametry.get("id") or ""
         serwer, _, numer = identyfikator.rpartition(":")
-        if not serwer or not numer.isdigit():
+        if not serwer or not (numer.isascii() and numer.isdigit()):
             raise BladAkcji("dane-niepoprawne", "Niepoprawny identyfikator wizyty.")
         if serwer == self._ustawienia().serwer:
             return {**self.lokalnie("wizyta", {"id": numer}), "serwer": serwer}
@@ -243,7 +243,7 @@ def wykonaj_na_bazie(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, An
             return zapytania.teraz_na_stronach(polaczenie, zapytania.normalizuj(parametry, teraz), teraz, ustawienia.serwer)
         if nazwa == "wizyta":
             numer = parametry.get("id")
-            if isinstance(numer, bool) or not isinstance(numer, (int, str)) or not str(numer).isdigit():
+            if isinstance(numer, bool) or not isinstance(numer, (int, str)) or not (str(numer).isascii() and str(numer).isdigit()):
                 raise BladAkcji("dane-niepoprawne", "Niepoprawny identyfikator wizyty.")
             return zapytania.wizyta(polaczenie, int(numer), ustawienia.serwer)
         if nazwa == "witryny":

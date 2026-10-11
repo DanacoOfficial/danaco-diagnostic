@@ -74,9 +74,9 @@ class PodstawaFail2ban(PodstawaZarzadzania):
     def odczyt(self) -> dict[str, Any]:
         return f2b.odczytaj(Kontekst(self.u, korzen=self.korzen, wykonawca=self.wykonawca))
 
-    def zdejmij(self, adres: str = "203.0.113.7", wiezienie: str = "sshd", potwierdzenie: str | None = None) -> dict[str, Any]:
+    def zdejmij(self, adres: str = "203.0.113.7", wiezienie: str = "sshd") -> dict[str, Any]:
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": f2b.ZDEJMIJ_BLOKADE, "cel": {"wiezienie": wiezienie, "adres": adres}}, "10.0.0.1")
-        return self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": adres if potwierdzenie is None else potwierdzenie}, "10.0.0.1", zalogowany=True)
+        return self.akcje.wykonaj({"token": opis["token"], "haslo": ""}, "10.0.0.1", zalogowany=True)
 
 
 class TestOdczytuFail2ban(PodstawaFail2ban):
@@ -103,9 +103,10 @@ class TestOdczytuFail2ban(PodstawaFail2ban):
 
 
 class TestZdejmowaniaBlokady(PodstawaFail2ban):
-    def test_opis_ze_zdjeciem_i_potwierdzeniem_adresem(self) -> None:
+    def test_opis_zdjecia_blokady_bez_pola_do_wpisania(self) -> None:
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": f2b.ZDEJMIJ_BLOKADE, "cel": {"wiezienie": "sshd", "adres": "203.0.113.7"}}, "10.0.0.1")
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"], opis["odwracalne"]), ("srednie", "203.0.113.7", "tak"))
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("srednie", "tak"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("(więzienie sshd)", opis["opis"])
 
     def test_zdjecie_blokady_i_zniknięcie_z_odczytu(self) -> None:
@@ -113,12 +114,6 @@ class TestZdejmowaniaBlokady(PodstawaFail2ban):
         self.assertIn("została zdjęta", wynik["komunikat"])
         self.assertIn(["fail2ban-client", "set", "sshd", "unbanip", "203.0.113.7"], self.wewnetrzne())
         self.assertEqual(self.odczyt()["wiezienia"][0]["zablokowane"], ["2001:db8::5"])
-
-    def test_zle_potwierdzenie(self) -> None:
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.zdejmij(potwierdzenie="tak")
-        self.assertEqual(kontekst.exception.kod, "potwierdzenie-niezgodne")
-        self.assertEqual(self.zablokowane["sshd"], ["203.0.113.7", "2001:db8::5"])
 
     def test_adres_nie_jest_zablokowany(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:

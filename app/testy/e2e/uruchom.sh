@@ -7,9 +7,10 @@
 # Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
-# Domyślnie wersja zainstalowana: w katalogu głównym serwera (/<serwer>/danaco-diagnostic), a na serwerze bez niego
-# w /danaco-services.
-ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
+# Domyślnie wersja zainstalowana: w katalogu usług serwera (/<serwer>/danaco-services/danaco-diagnostic), przed przeniesieniem
+# w katalogu głównym serwera (/<serwer>/danaco-diagnostic), a na serwerze bez niego w /danaco-services.
+ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
+[ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
 [ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/danaco-services/danaco-diagnostic/app
 # Żywe ustawienia serwera (root): katalog sekretów pod katalogiem głównym albo /etc/danaco/danaco-diagnostic.
 # shellcheck disable=SC2016  # wykonuje powłoka roota danego serwera
@@ -69,7 +70,7 @@ trap sprzatanie EXIT
 for alias in "${SERWERY[@]}"; do
 	ssh -o BatchMode=yes "$alias" "sudo -n install -d -m 0700 $ZDALNY"
 	tar -C "$APLIKACJA/.." --exclude='__pycache__' -c "${KOPIOWANE[@]}" | ssh -o BatchMode=yes "$alias" "sudo -n tar -x --no-same-owner -C $ZDALNY"
-	ssh -o BatchMode=yes "$alias" "sudo -n sh -c '$WYBOR_USTAWIEN; exec python3 -I -c \"\$0\" \"\$u\" \"\$1\"' 'import json,os,sys; d=json.load(open(sys.argv[1])); z=sys.argv[2]; s=next((p for p in (z+\"/diagnostic-config\", z+\"/app/diagnostic-config\") if os.path.isdir(p)), z)+\"/ustawienia-\"+d[\"serwer\"]+\".json\"; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else [])]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=z+\"/odwiedziny\"; json.dump(d,open(z+\"/ustawienia.json\",\"w\"))' $ZDALNY"
+	ssh -o BatchMode=yes "$alias" "sudo -n sh -c '$WYBOR_USTAWIEN; exec python3 -I -c \"\$0\" \"\$u\" \"\$1\"' 'import json,os,sys; d=json.load(open(sys.argv[1])); z=sys.argv[2]; s=next((p for p in (z+\"/diagnostic-config\", z+\"/app/diagnostic-config\") if os.path.isdir(p)), z)+\"/ustawienia-\"+d[\"serwer\"]+\".json\"; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else []) if k!=\"katalog_logow\"]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=z+\"/odwiedziny\"; json.dump(d,open(z+\"/ustawienia.json\",\"w\"))' $ZDALNY"
 done
 
 sudo -n systemd-run --quiet --unit="$JEDNOSTKA" --collect --working-directory="$APLIKACJA" \

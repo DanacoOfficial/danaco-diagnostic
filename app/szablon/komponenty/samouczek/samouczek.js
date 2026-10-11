@@ -59,10 +59,10 @@ function terminalPolecenieSerwera(st) {
 }
 
 function terminalSprawdzenieCaddy(jednostka) {
-  // Program, plik ustawień i konto Caddy pochodzą z jednostki tego serwera, tak jak w akcji przeładowania Caddy.
-  const wlasciwosc = (nazwa) => "$(systemctl show -p " + nazwa + " --value " + jednostka + ")";
+  // Program i plik ustawień pochodzą z jednostki, a konto bez wpisu `User` to root, tak jak w akcji przeładowania Caddy.
+  const konto = "$(systemctl show -p User --value " + jednostka + " | sed 's/^$/root/')";
   const wycinek = (wzor) => "$(systemctl show -p ExecStart --value " + jednostka + " | sed 's/" + wzor + "/\\1/')";
-  return "sudo -u \"" + wlasciwosc("User") + "\" \"" + wycinek(".*path=\\([^ ]*\\) ;.*") + "\" validate --config \"" + wycinek(".*--config \\([^ ]*\\) ;.*") + "\"";
+  return "sudo -u \"" + konto + "\" \"" + wycinek(".*path=\\([^ ]*\\) ;.*") + "\" validate --config \"" + wycinek(".*--config \\([^ ]*\\).*") + "\"";
 }
 
 function terminalGrupySamouczka(st) {

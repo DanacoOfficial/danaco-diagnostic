@@ -66,7 +66,11 @@ def _element(dane: bytes, pozycja: int, zaglebienie: int) -> tuple[Any, int]:
 
 def dekoduj_poczatek(dane: bytes) -> tuple[Any, int]:
     """Pierwszy element i liczba zużytych bajtów (dane uwierzytelniacza mają klucz CBOR w środku ciągu)."""
-    return _element(dane, 0, 0)
+    try:
+        return _element(dane, 0, 0)
+    except (UnicodeDecodeError, TypeError) as blad:
+        # Tekst spoza UTF-8 albo klucz mapy, którego nie da się zahaszować (tablica, mapa), to dane nieobsługiwane, nie błąd usługi.
+        raise BladCbor("Niepoprawne dane CBOR.") from blad
 
 
 def dekoduj(dane: bytes) -> Any:

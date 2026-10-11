@@ -105,7 +105,6 @@ class Token:
     cel: str
     zrodlo: str
     wygasa: float
-    potwierdzenie: str | None
     sekret: str | None = field(default=None, repr=False)
 
 
@@ -318,7 +317,7 @@ class Uwierzytelnianie:
 
     # --- tokeny akcji --------------------------------------------------------------------------
 
-    def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, potwierdzenie: str | None, sekret: str | None = None) -> str:
+    def wydaj_token(self, serwer: str, akcja: str, cel: dict[str, Any], zrodlo: str, sekret: str | None = None) -> str:
         token = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
@@ -326,7 +325,7 @@ class Uwierzytelnianie:
                 del self._tokeny[stary]
             while len(self._tokeny) >= MAKS_TOKENOW:
                 self._tokeny.popitem(last=False)
-            self._tokeny[token] = Token(serwer, akcja, kanoniczny_json(cel), zrodlo, teraz + WAZNOSC_TOKENU_S, potwierdzenie, sekret)
+            self._tokeny[token] = Token(serwer, akcja, kanoniczny_json(cel), zrodlo, teraz + WAZNOSC_TOKENU_S, sekret)
         return token
 
     def zuzyj_token(self, token: str, zrodlo: str) -> Token:
@@ -651,7 +650,7 @@ class Uwierzytelnianie:
         if self.ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", "Ten serwer wydaje polecenia i nie przyjmuje ich od innych serwerów.")
         oczekiwany = hmac.new(self._klucz(), tresc.encode("utf-8"), hashlib.sha256).hexdigest()
-        if not isinstance(podpis, str) or not hmac.compare_digest(oczekiwany, podpis):
+        if not isinstance(podpis, str) or not hmac.compare_digest(oczekiwany.encode("ascii"), podpis.encode("utf-8", "replace")):
             raise BladAkcji("zrodlo-niedozwolone", "Podpis polecenia jest niepoprawny.")
         try:
             dane = json.loads(tresc)

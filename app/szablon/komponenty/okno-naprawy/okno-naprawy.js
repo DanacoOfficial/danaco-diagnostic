@@ -108,7 +108,6 @@ export const KOMUNIKATY_BLEDOW = {
   "bilet-niewazny": "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.",
   "token-niewazny": "Czas na potwierdzenie minął albo to potwierdzenie zostało już użyte. Otwórz naprawę jeszcze raz.",
   "sesja-wygasla": "Sesja wygasła. Zaloguj się ponownie.",
-  "potwierdzenie-niezgodne": "Wpisany tekst nie zgadza się z wymaganym. Przepisz go dokładnie.",
   "cel-niedozwolony": "Tej naprawy nie można wykonać dla wybranej pozycji.",
   "cel-zmienil-sie": "Od otwarcia okna stan serwera się zmienił i ta pozycja nie spełnia już warunków. Odśwież stronę i sprawdź listę.",
   "akcja-nieznana": "Usługa nie zna takiej naprawy. Odśwież stronę.",
@@ -158,6 +157,7 @@ const ETYKIETY_ODWRACALNOSCI = { nie: "Nie", czesciowo: "Częściowo", tak: "Tak
 const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
   sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
+  commit: "Zatwierdzenie", zlozono: "Złożono konfigurację", opublikowano: "Wypchnięto do repozytorium", powod: "Powód", komunikat_skladania: "Wynik składania", skladanie: "Wynik składania", wersja: "Wersja",
   grupy: "Grupy", zakonczone: "Zakończone procesy", po_prosbie: "Po prośbie o zakończenie", silowo: "Zakończone siłą", nadal_dzialaja: "Nadal działają", pominiete: "Pominięte",
 };
 
@@ -169,6 +169,7 @@ const NAZWY_STANOW_SYSTEMD = {
 };
 
 function wartoscSzczegolu(klucz, v) {
+  if (typeof v === "boolean") return v ? "tak" : "nie";
   if (klucz === "sygnal") return v ? (OPISY_SYGNALOW[v] || String(v)) : "proces zakończył się sam";
   if (klucz === "stan" || klucz === "pod_stan") return NAZWY_STANOW_SYSTEMD[v] || null;
   if (klucz.endsWith("_b") && Number.isFinite(v)) return bajty(v);
@@ -205,12 +206,10 @@ function rysujOkno(faza, dane) {
     const zSerwera = tablica(odp && odp.ostrzezenia).filter((x) => typeof x === "string" && x && !(krytyczne && x.startsWith(PREFIKS_KRYTYCZNEGO)));
     const coSieStanie = zSerwera.length ? zSerwera : k.coSieStanie;
     const ostrzezenia = (zSerwera.length ? [] : k.ostrzezenia).concat(k.dodatkowe || []);
-    const faktySerwera = tablica(odp && odp.szczegoly).filter((x) => x && typeof x.etykieta === "string" && x.wartosc !== null && x.wartosc !== undefined);
+    const faktySerwera = tablica(odp && odp.szczegoly).filter((x) => x && typeof x.etykieta === "string" && x.etykieta !== "Serwer" && x.wartosc !== null && x.wartosc !== undefined);
     const fakty = faktySerwera.length
       ? [["Serwer", k.serwer]].concat(faktySerwera.map((x) => [x.etykieta, String(x.wartosc), x.etykieta === "Polecenie" ? "mono" : null]))
       : k.fakty;
-    const dodatkowe = odp && odp.potwierdzenie_dodatkowe && typeof odp.potwierdzenie_dodatkowe === "object" ? odp.potwierdzenie_dodatkowe : null;
-    const wymagaWpisania = dodatkowe ? String(dodatkowe.wpisz || "") : null;
     const klasaPrzycisku = poziom === "niskie" ? null : "przycisk-niebezpieczny";
     const pytanie = odp && typeof odp.opis === "string" && odp.opis ? odp.opis : null;
     const formularz = h("form", { id: "formularz-akcji", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); wykonajAkcje(); } },
@@ -222,12 +221,7 @@ function rysujOkno(faza, dane) {
           wierszOceny("Co się stanie", coSieStanie.map((t) => h("p", null, t)), "co"),
           wierszOceny("Ryzyko", [ryzykoPlakietka(poziom), h("p", null, powodRyzyka)], "ryzyko"),
           wierszOceny("Czy można cofnąć", h("p", null, odwracalne ? [h("strong", null, odwracalne + ". "), cofniecie] : cofniecie), "cofniecie")),
-        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null,
-        wymagaWpisania ? h("div", { klasa: "pole" },
-          h("label", { for: "okno-potwierdzenie" }, "Potwierdzenie dodatkowe"),
-          h("p", { klasa: "pole-podpowiedz", id: "okno-potwierdzenie-opis" }, String(dodatkowe.tekst || "Wpisz „" + wymagaWpisania + "”, żeby potwierdzić.")),
-          h("input", { id: "okno-potwierdzenie", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "okno-potwierdzenie-opis", "data-wymagane": wymagaWpisania })) : null,
-        h("p", { klasa: "pole-blad", id: "okno-blad", rola: "alert", hidden: dane && dane.blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, dane && dane.blad ? dane.blad : ""))),
+        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null),
       h("div", { klasa: "okno-stopka" },
         h("span", { klasa: "okno-odliczanie", id: "okno-odliczanie" }),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"),
@@ -245,7 +239,8 @@ function rysujOkno(faza, dane) {
       h("p", { klasa: "okno-sukces", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Naprawa została wykonana.")),
       szczegoly ? opisSzczegolow(szczegoly) : null,
       tablica(dane && dane.wiersze).length ? h("ul", { klasa: "pomoc-proste" }, tablica(dane.wiersze).map((t) => h("li", null, String(t)))) : null,
-      h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."));
+      h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."),
+      nastepneKroki(dane));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else if (faza === "wygaslo") {
     tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "pole-blad", rola: "alert" }, ikona("uwaga"), h("span", null, KOMUNIKATY_BLEDOW["token-niewazny"])));
@@ -260,6 +255,22 @@ function rysujOkno(faza, dane) {
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
+}
+
+/* Kontekst może podać `nastepne(dane)`: kroki, które wynikają z wykonanej naprawy (np. wdrożenie zmiany na drugim serwerze). Każdy idzie tą samą drogą przygotowania i potwierdzenia. */
+function nastepneKroki(dane) {
+  const k = OKNO.kontekst;
+  const kroki = k && typeof k.nastepne === "function" ? tablica(k.nastepne(dane)) : [];
+  if (!kroki.length) return null;
+  return h("div", { klasa: "okno-naprawy-nastepne", klucz: "okno-nastepne" },
+    h("p", { klasa: "k-etykieta" }, "Następny krok"),
+    kroki.map((krok, i) => h("button", {
+      type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "okno-nastepne|" + i, opis: krok.opis || null,
+      onclick: () => {
+        oknoAkcji.addEventListener("close", () => krok.dziala(), { once: true });
+        zamknijOkno();
+      },
+    }, krok.tekst)));
 }
 
 function opisSzczegolow(szczegoly) {
@@ -290,14 +301,6 @@ function uruchomOdliczanie() {
   if (!el) return;
   aktualizuj();
   OKNO.odliczanie = setInterval(aktualizuj, 1000);
-}
-
-function pokazBladPola(tekst) {
-  const blok0 = id("okno-blad");
-  const el = id("okno-blad-tekst");
-  if (!blok0 || !el) return;
-  el.textContent = tekst;
-  blok0.hidden = false;
 }
 
 export function bladZOdpowiedzi(odp) {
@@ -331,33 +334,33 @@ async function przygotujAkcje() {
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.token === "string") {
     OKNO.odpowiedz = odp.dane;
     rysujOkno("gotowe");
-    const pole = id(odp.dane.potwierdzenie_dodatkowe ? "okno-potwierdzenie" : "okno-wykonaj");
+    const pole = id("okno-wykonaj");
     if (pole) pole.focus();
     return;
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
+  if (b.kod === "proces-zakonczony") { procesJuzZakonczony(b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();
 }
 
+// Proces z listy zdążył zakończyć się sam (lista odświeża się co kilkadziesiąt sekund): nie ma czego naprawiać, więc zamiast okna
+// błędu jest informacja i natychmiastowe odświeżenie listy.
+function procesJuzZakonczony(b) {
+  zamknijOkno();
+  powiadom(b.komunikat, "info");
+  app.porzadek.pobrano = 0;
+  cyklTeraz();
+}
+
 async function wykonajAkcje() {
   if (OKNO.zajete) return;
-  const poleWpisania = id("okno-potwierdzenie");
-  let potwierdzenie = null;
-  if (poleWpisania) {
-    potwierdzenie = poleWpisania.value.trim().normalize("NFC");
-    if (potwierdzenie !== poleWpisania.getAttribute("data-wymagane")) {
-      pokazBladPola(KOMUNIKATY_BLEDOW["potwierdzenie-niezgodne"]);
-      poleWpisania.focus();
-      return;
-    }
-  }
   const token = OKNO.odpowiedz && OKNO.odpowiedz.token;
   OKNO.zajete = true;
   rysujOkno("wykonywanie");
-  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token, potwierdzenie }, CZAS.limitAkcja);
+  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token }, CZAS.limitAkcja);
   OKNO.zajete = false;
   app.dziennik.pobrano = 0;
   for (const wpis of Object.values(app.dostep)) wpis.pobrano = 0;
@@ -371,6 +374,7 @@ async function wykonajAkcje() {
   if (!oknoAkcji.open) return;
   if (odp.siec && odp.dane && odp.dane.ok === true) {
     rysujOkno("sukces", odp.dane);
+    if (OKNO.kontekst && typeof OKNO.kontekst.poSukcesie === "function") OKNO.kontekst.poSukcesie(odp.dane);
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
     powiadom(odp.dane.komunikat || "Naprawa została wykonana.", "ok");
@@ -386,23 +390,8 @@ async function wykonajAkcje() {
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
-  if (b.kod === "potwierdzenie-niezgodne") {
-    const numer = OKNO.numer + 1;
-    OKNO.numer = numer;
-    const ponowne = await zadanieUslugi("/api/akcje/przygotuj", trescPrzygotowania(OKNO.kontekst));
-    if (numer !== OKNO.numer || !oknoAkcji.open) return;
-    if (ponowne.siec && ponowne.dane && ponowne.dane.ok === true && typeof ponowne.dane.token === "string") {
-      OKNO.odpowiedz = ponowne.dane;
-      rysujOkno("gotowe", { blad: b.komunikat });
-      const pole = id("okno-potwierdzenie");
-      if (pole) pole.focus();
-      return;
-    }
-    const b2 = bladZOdpowiedzi(ponowne);
-    rysujOkno("blad", b2);
-    return;
-  }
   if (b.kod === "token-niewazny") { rysujOkno("wygaslo"); const p = id("okno-ponow"); if (p) p.focus(); return; }
+  if (b.kod === "proces-zakonczony") { procesJuzZakonczony(b); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");
   if (przycisk) przycisk.focus();

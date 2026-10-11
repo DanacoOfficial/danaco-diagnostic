@@ -344,8 +344,6 @@ def konto_wlacz(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 def konto_usun(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
     konto = _konto(klient, _identyfikator(p, "id"))
     adres = _adres_konta(klient, konto)
-    if p.get("potwierdzenie") != adres:
-        raise _blad("potwierdzenie-niezgodne", "Wpisany adres nie zgadza się z adresem usuwanego konta.")
     klient.zmien("x:Account", destroy=[konto["id"]])
     return {"id": konto["id"], "adres": adres}
 
@@ -366,8 +364,6 @@ def domena_dodaj(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 
 def domena_usun(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
     domena = _domena_po_id(klient, _identyfikator(p, "id"))
-    if p.get("potwierdzenie") != domena["name"]:
-        raise _blad("potwierdzenie-niezgodne", "Wpisana nazwa nie zgadza się z nazwą usuwanej domeny.")
     for konto in _konta(klient):
         if konto.get("domainId") == domena["id"] or any(isinstance(a, dict) and a.get("domainId") == domena["id"] for a in (konto.get("aliases") or {}).values()):
             raise _blad("domena-niepusta", "Domena ma jeszcze konta albo aliasy. Usuń je najpierw.")

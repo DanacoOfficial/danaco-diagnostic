@@ -227,10 +227,11 @@ class TestOdczytuZapory(PodstawaZapory):
 class TestDodaniaReguly(PodstawaZapory):
     CEL = {"port": 8080, "protokol": "tcp", "zrodlo": "10.0.0.0/24", "interfejs": "", "komentarz": "biuro"}
 
-    def test_opis_ma_podwojne_potwierdzenie_numerem_portu(self) -> None:
+    def test_opis_bez_pola_do_wpisania_numeru_portu(self) -> None:
         opis = self.przygotuj(z.DODAJ, self.CEL)
         self.assertEqual(opis["opis"], "Otworzyć port 8080/tcp z 10.0.0.0/24 na serwerze danaco-nexus?")
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("srednie", "8080"))
+        self.assertEqual(opis["ryzyko"], "srednie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
 
     def test_regula_dla_calego_internetu_ma_wysokie_ryzyko(self) -> None:
         opis = self.przygotuj(z.DODAJ, {**self.CEL, "zrodlo": ""})
@@ -246,10 +247,10 @@ class TestDodaniaReguly(PodstawaZapory):
                 self.assertEqual({s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}["Źródło"], "cały internet")
         self.assertEqual(self.przygotuj(z.DODAJ, {**self.CEL, "zrodlo": "0.0.0.0/0", "interfejs": "lo"})["ryzyko"], "srednie")
 
-    def test_dodanie_wymaga_potwierdzenia_i_dodaje_regule(self) -> None:
-        token = self.przygotuj(z.DODAJ, self.CEL)["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token), "potwierdzenie-niezgodne")
-        wynik = self.wykonaj(self.przygotuj(z.DODAJ, self.CEL)["token"], potwierdzenie="8080")
+    def test_dodanie_dodaje_regule_po_zatwierdzeniu(self) -> None:
+        self.przygotuj(z.DODAJ, self.CEL)
+        self.assertFalse(any(a[:2] == ["ufw", "allow"] for a in self.wewnetrzne()))
+        wynik = self.wykonaj(self.przygotuj(z.DODAJ, self.CEL)["token"])
         self.assertIn("Reguła została dodana", wynik["komunikat"])
         self.assertIn(["ufw", "allow", "in", "from", "10.0.0.0/24", "to", "any", "port", "8080", "proto", "tcp", "comment", "biuro"], self.wewnetrzne())
         self.assertIn(("8080/tcp", "10.0.0.0/24", "biuro"), self.reguly)
@@ -257,7 +258,7 @@ class TestDodaniaReguly(PodstawaZapory):
     def test_powtorzona_regula_jest_odmowa(self) -> None:
         self.reguly.append(("8080/tcp", "10.0.0.0/24", "biuro"))
         token = self.przygotuj(z.DODAJ, self.CEL)["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="8080"), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
 
     def test_wylaczona_zapora(self) -> None:
         self.aktywna = False
@@ -267,7 +268,7 @@ class TestDodaniaReguly(PodstawaZapory):
         token = self.przygotuj(z.DODAJ, self.CEL)["token"]
         self.kod_ufw = 1
         with self.assertRaises(BladAkcji) as kontekst:
-            self.wykonaj(token, potwierdzenie="8080")
+            self.wykonaj(token)
         self.assertIn("zapora odmawia", kontekst.exception.komunikat)
 
 
@@ -279,14 +280,15 @@ class TestUsunieciaReguly(PodstawaZapory):
     def test_usuniecie_kasuje_wiersz_ipv4_i_ipv6(self) -> None:
         cel = self.cel("25/tcp")
         opis = self.przygotuj(z.USUN, cel)
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("srednie", "usuń regułę"))
-        wynik = self.wykonaj(opis["token"], potwierdzenie="usuń regułę")
+        self.assertEqual(opis["ryzyko"], "srednie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
+        wynik = self.wykonaj(opis["token"])
         self.assertIn("Reguła została usunięta", wynik["komunikat"])
         self.assertNotIn("25/tcp", [r[0] for r in self.reguly])
 
     def test_kasowanie_od_najwyzszego_numeru(self) -> None:
         cel = self.cel("80/tcp")
-        self.wykonaj(self.przygotuj(z.USUN, cel)["token"], potwierdzenie="usuń regułę")
+        self.wykonaj(self.przygotuj(z.USUN, cel)["token"])
         numery = [int(a[3]) for a in self.wewnetrzne() if a[:3] == ["ufw", "--force", "delete"]]
         self.assertEqual(numery, sorted(numery, reverse=True))
         self.assertEqual(len(numery), len(cel["numery"]))
@@ -296,7 +298,7 @@ class TestUsunieciaReguly(PodstawaZapory):
 
     def test_regula_z_komentarzem_ssh_na_innym_porcie_jest_usuwalna(self) -> None:
         self.reguly.append(("8081/tcp", "10.0.0.0/8", "ssh tymczasowo"))
-        self.wykonaj(self.przygotuj(z.USUN, self.cel("8081/tcp"))["token"], potwierdzenie="usuń regułę")
+        self.wykonaj(self.przygotuj(z.USUN, self.cel("8081/tcp"))["token"])
         self.assertNotIn("8081/tcp", [r[0] for r in self.reguly])
 
     def test_opis_usuwanej_reguly_jest_po_polsku(self) -> None:
@@ -319,7 +321,7 @@ class TestUsunieciaReguly(PodstawaZapory):
         self.assertEqual(self.kod_bledu(self.przygotuj, z.USUN, {**cel, "numery": [cel["numery"][0] + 1]}), "cel-zmienil-sie")
         token = self.przygotuj(z.USUN, cel)["token"]
         self.reguly = [r for r in self.reguly if r[0] != "25/tcp"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="usuń regułę"), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
 
     def test_regule_krytyczna_da_sie_usunac(self) -> None:
         cel = self.cel("22/tcp")

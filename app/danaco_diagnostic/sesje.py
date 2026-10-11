@@ -24,6 +24,8 @@ AKCJA_ZAKONCZENIA = "zakoncz-sesje-claude"
 # diagnostycznego, Code CLI aplikacji (Nexus i inne miejsca projektów) oraz pozostałe uruchomienia (programy, SDK).
 KATEGORIE = ("wlasciciel-aplikacja", "wlasciciel-terminal", "podagent", "asystent", "aplikacja", "inne")
 WZOR_IDENTYFIKATORA = re.compile(r"--resume[= ]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
+# Jedyna definicja „sesji aktywnej” w programie: ochrona procesu przed zakończeniem i stan grupy w porządku procesów. Sesja Claude bywa
+# długo bez zapisu transkryptu (praca modelu, czekanie na narzędzie), więc krótszy próg uznawałby ją za bezczynną w trakcie pracy.
 AKTYWNA_DO_S = 1800
 NIEZNANA_UZNAWANA_ZA_AKTYWNA_DO_S = 3600
 ODSWIEZANIE_KATALOGU_S = 30

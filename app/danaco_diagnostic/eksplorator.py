@@ -45,12 +45,15 @@ POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
 # Podgląd w przeglądarce: tylko typy, które przeglądarka pokaże bezpiecznie (bez HTML i SVG ze skryptami).
 TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
 # Katalogi krytyczne dla serwera (najwyższego poziomu, pod /usr, główne katalogi Danaco i usług oraz poniższe); niczego nie blokują,
-# tylko ostrzegają przed usunięciem, przeniesieniem i zmianą nazwy. Wpisy /danaco/… to układ sprzed przeprowadzki.
+# tylko ostrzegają przed usunięciem, przeniesieniem i zmianą nazwy. Aliasy rozpoznaje się po obiekcie.
 KATALOGI_KRYTYCZNE = frozenset({
-    "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi",
-    "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz",
+    "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi", "/root/.ssh",
 })
-KATALOGI_KRYTYCZNE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*")
+# Usługa diagnostyki w katalogu usług serwera: jej program (app/), dane (data/), strona i opis oraz katalogi dziennika akcji
+# (logs/danaco-diagnostic/production) to obiekty krytyczne; pliki wewnątrz tych katalogów zmienia sama usługa.
+KATALOGI_KRYTYCZNE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*",
+                             "/danaco-*/danaco-services/danaco-diagnostic/*", "/danaco-services/danaco-diagnostic/*",
+                             "/danaco-*/danaco-services/logs/danaco-diagnostic", "/danaco-*/danaco-services/logs/danaco-diagnostic/*")
 # Katalog główny, od którego liczone są katalogi Danaco i /usr przy ochronie po obiekcie; zmieniany tylko w testach.
 KORZEN_SYSTEMU = "/"
 WZORZEC_KORZENIA_DANACO = "danaco-*"
@@ -742,6 +745,7 @@ KRYTYCZNE = (
     ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer)$")),
 )
 KATALOG_CADDY = "/etc/caddy"
+MAKS_PLIK_CADDY_B = 1024 * 1024
 # Nowe pliki z sekretami i konfiguracją programów Danaco dostają 0600.
 WZORZEC_SEKRETU = re.compile(r"^/etc/danaco/|\.(env|token|key)$")
 
@@ -798,21 +802,39 @@ def _sciezka_w_katalogu_caddy(korzen: str, kandydaci: tuple[str | None, ...]) ->
     raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: leży poza katalogiem konfiguracji Caddy. Zapis wstrzymano.")
 
 
-def _zastap_dowiazania_w_kopii(korzen_kopii: str, wzgledna: str) -> None:
+def _zastap_dowiazania_w_kopii(korzen_kopii: str, korzen_oryginalu: str, wzgledna: str) -> None:
     """Dowiązanie katalogu na drodze do pliku w kopii roboczej zostaje zastąpione kopią jego celu: zapis kandydata nie może wyjść
-    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje."""
-    biezacy = korzen_kopii
+    przez dowiązanie poza katalog tymczasowy ani zmienić pliku, na który ono wskazuje. Cel liczy się na oryginale (`korzen_oryginalu`)."""
+    biezacy, oryginal = korzen_kopii, korzen_oryginalu
     for czlon in os.path.dirname(wzgledna).split(os.sep):
         if czlon in ("", "."):
             continue
-        biezacy = os.path.join(biezacy, czlon)
+        biezacy, oryginal = os.path.join(biezacy, czlon), os.path.join(oryginal, czlon)
         if os.path.islink(biezacy):
-            cel = os.path.realpath(biezacy)
+            cel = os.path.realpath(oryginal)
             os.unlink(biezacy)
             if not os.path.isdir(cel):
                 raise BladPliku("walidacja-nieudana", "Nie można sprawdzić tego pliku Caddy: jego katalog jest uszkodzonym dowiązaniem. Zapis wstrzymano.")
             shutil.copytree(cel, biezacy, symlinks=True)
             _udostepnij_do_zapisu(biezacy)
+
+
+def _zastap_dowiazania_plikow_w_kopii(korzen_kopii: str, korzen_oryginalu: str) -> None:
+    """Dowiązania do plików w kopii roboczej zastępuje kopiami ich treści, czytanej z oryginału (dowiązanie względne w kopii wskazywałoby
+    inne miejsce); inaczej walidator czytałby przez `import` prawdziwy katalog zamiast kandydata."""
+    for katalog, _, pliki in os.walk(korzen_kopii):
+        for plik in pliki:
+            sciezka = os.path.join(katalog, plik)
+            if not os.path.islink(sciezka):
+                continue
+            try:
+                with open(os.path.join(korzen_oryginalu, os.path.relpath(sciezka, korzen_kopii)), "rb") as zrodlo:
+                    tresc = zrodlo.read(MAKS_PLIK_CADDY_B + 1)
+            except OSError:
+                continue
+            if len(tresc) <= MAKS_PLIK_CADDY_B:
+                os.unlink(sciezka)
+                _zapisz_kopie(sciezka, tresc, 0o644)
 
 
 def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str | None = None) -> None:
@@ -851,12 +873,13 @@ def _sprawdz_krytyczny(rodzaj: str, cel: str, tresc: bytes, sciezka_zadania: str
                 shutil.copytree(korzen, kopia_drzewa, symlinks=True)
                 _udostepnij_do_zapisu(kopia_drzewa)
             wzgledna = _sciezka_w_katalogu_caddy(korzen, (sciezka_zadania, cel))
-            _zastap_dowiazania_w_kopii(kopia_drzewa, wzgledna)
+            _zastap_dowiazania_w_kopii(kopia_drzewa, korzen, wzgledna)
+            _zastap_dowiazania_plikow_w_kopii(kopia_drzewa, korzen)
             _zapisz_kopie(os.path.join(kopia_drzewa, wzgledna), tresc, 0o644)
             for katalog, _, pliki in os.walk(kopia_drzewa):
                 for plik in pliki:
                     sciezka = os.path.join(katalog, plik)
-                    if os.path.islink(sciezka) or os.path.getsize(sciezka) > 1024 * 1024:
+                    if os.path.islink(sciezka) or os.path.getsize(sciezka) > MAKS_PLIK_CADDY_B:
                         continue
                     with open(sciezka, "rb") as p:
                         zawartosc = p.read()

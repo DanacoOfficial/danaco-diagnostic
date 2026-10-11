@@ -55,6 +55,9 @@ def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
         "zdrowie_dyskow": zdrowie_dyskow.zbierz(k),
         "danaco_config": bezpiecznie("danaco_config", "Nie udało się ustalić stanu konfiguracji Code CLI.", lambda: config_raport.sekcja_stanu(k)),
     }
+    sekcja_kosza = stan["kosz"]
+    if isinstance(sekcja_kosza, dict) and sekcja_kosza.get("dostepne") is not False:
+        sekcja_kosza["dysk"] = alarmy.punkt_dysku_kosza(stan["dyski"], sekcja_kosza.get("sciezka") or str(k.ustawienia.kosz))
     bezpiecznie("porzadek", "Nie udało się powiązać procesów z sesjami.", lambda: porzadek.dolacz(k, stan))
     stan["alarmy"] = alarmy.zbierz(k, stan)
     if trend is not None:

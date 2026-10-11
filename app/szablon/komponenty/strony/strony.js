@@ -46,6 +46,10 @@ const RODZAJE_CELU = { witryna: "Strona", usluga: "Usługa", testowa: "Strona te
 
 const NIEAKTUALNE_PO_CYKLACH = 5;
 
+function rodzajCelu(c) {
+  return RODZAJE_CELU[c.rodzaj] || "Pozycja";
+}
+
 export const WAGA_STANU_STRONY = { blad: 0, uwaga: 1, nieznany: 2, ok: 3 };
 
 const KLUCZ_TESTOWYCH = "strony-testowe";
@@ -179,7 +183,7 @@ function wierszeGrupyStron(lista) {
     return {
       klucz: e.id, klasa: e.krytyczny ? "tabela-blad" : (e.stan === "uwaga" ? "tabela-problem" : null),
       komorki: {
-        nazwa: { tresc: [linkWiersza(tekstLub(e.cel.nazwa, e.id), adresCelu(e.id)), drugaLinia(RODZAJE_CELU[e.cel.rodzaj] + " · " + tekstLub(e.cel.serwer, "—"))] },
+        nazwa: { tresc: [linkWiersza(tekstLub(e.cel.nazwa, e.id), adresCelu(e.id)), drugaLinia(rodzajCelu(e.cel) + " · " + tekstLub(e.cel.serwer, "—"))] },
         stan: { tresc: [plakietka(poziom, tekst), e.nieaktualny ? h("span", { klasa: "tabela-druga-linia", opis: "Wynik pochodzi sprzed kilku minut: serwer, który sprawdza, nie odpowiada." }, "nieaktualne") : null] },
         odpowiedz: czasOdpowiedziTekst(w),
         certyfikat: Number.isFinite(dni) ? { tresc: dni < 14 ? plakietka(dni < 0 ? "krytyczne" : "uwaga", certyfikatTekst(w)) : certyfikatTekst(w) } : null,
@@ -327,7 +331,7 @@ export function widokCelStrony(t) {
   });
   const przerwy = e.wyniki.flatMap((x) => tablica((szczegolyWyniku(e.id, x) || {}).przerwy).map((p) => ({ p, x }))).sort((a, b) => String(b.p.od).localeCompare(String(a.p.od)));
   return {
-    tytul: c.nazwa, okruszki, kicker: RODZAJE_CELU[c.rodzaj] + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
+    tytul: c.nazwa, okruszki, kicker: rodzajCelu(c) + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
     akcjePasma: [c.typ === "https" && c.rodzaj !== "domena" ? h("a", { klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: "https://" + c.host + (c.sciezka || "/"), target: "_blank", rel: "noopener noreferrer", klucz: "otworz-strone" }, "Otwórz stronę") : null, witrynyLinkiPrzyciskTeraz(e), ...witrynyLinkiPrzejsciaCelu(c), linkStrzalka("Strony i usługi", adresStron())].filter(Boolean),
     skrot: kartaSkrotu([
       ["Oczekiwany stan", opisOczekiwania(c)], ["Serwer", c.serwer], ["Adres", c.typ === "poczta" ? c.host + ":" + c.port : c.host],

@@ -5,7 +5,7 @@ const rejestry = new WeakMap();
 // Katalogi startowe, których usługa nie przyjmuje (kod HTTP, kod odmowy i komunikat jak z operacji eksploratora katalog-terminala).
 const KATALOGI_ODMOWY = {
   "/nie-ma": [404, "nie-ma", "Nie ma katalogu /nie-ma."],
-  "/danaco/kosz": [403, "kosz-tylko-odczyt", "Terminala nie otwiera się w koszu, bo kosz jest tylko do odczytu. Przywróć wpis albo otwórz terminal w innym katalogu."],
+  "/danaco-nexus/danaco-trash": [403, "kosz-tylko-odczyt", "Terminala nie otwiera się w koszu, bo kosz jest tylko do odczytu. Przywróć wpis albo otwórz terminal w innym katalogu."],
 };
 // Dowiązania: usługa odpowiada ścieżką rzeczywistą katalogu, a nie tą z odnośnika.
 const KATALOGI_RZECZYWISTE = { "/srv/dowiazanie": "/srv/dane" };

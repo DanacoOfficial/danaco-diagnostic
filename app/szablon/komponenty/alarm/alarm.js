@@ -4,6 +4,7 @@ import { OPISY } from "../../wspolne/opisy.js";
 import {
   adresAlarmu,
   adresCelu,
+  adresDanacoConfig,
   adresKontenera,
   adresMaszyny,
   adresObszaru,
@@ -65,6 +66,7 @@ export function adresElementuAlarmu(nazwa, a, st) {
     case "zadanie":
       return typeof cel === "string" && cel ? { adres: adresZadania(nazwa, cel), tekst: "Zadanie " + cel.replace(/\.timer$/, "") } : null;
     case "aktualizacje": return { adres: adresObszaru(nazwa, "aktualizacje"), tekst: "Aktualizacje" };
+    case "config": return { adres: adresDanacoConfig(typeof cel === "string" && cel.startsWith("wersje:") ? "wersje" : "alarmy"), tekst: "Danaco Config" };
     default: return null;
   }
 }

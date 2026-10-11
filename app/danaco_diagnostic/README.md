@@ -18,10 +18,16 @@ w `README.md` katalogu diagnostyki.
 | `ustawienia.py` | wczytanie i walidacja `ustawienia.json` z wartościami domyślnymi | admin | tak |
 | `krytyczne.py` | wbudowana lista obiektów krytycznych dla serwera (usługi, kontenery, zadania) i teksty ostrzeżeń „Obiekt krytyczny dla serwera. <skutek>” dla okien potwierdzenia; niczego nie blokuje | admin | tak |
 | `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) | admin | tak |
-| `asystent_rozmowy.py` | historia rozmów asystenta na serwerze (`data/asystent/rozmowy.json`, 0600): wczytanie odporne na uszkodzenia, zapis atomowy, retencja 30 dni | admin | tak |
+| `asystent_rozmowy.py` | historia rozmów asystenta na serwerze (`data/asystent/rozmowy.json`, 0600): wczytanie odporne na uszkodzenia, zapis atomowy, limit rozmów i retencja z ustawień (domyślnie 8 rozmów, 30 dni) | admin | tak |
 | `asystent_proces.py` | proces asystenta na koncie miejsca Code CLI: program, argumenty i zmienne od usługi, token potokiem (polecenie `asystent`) | admin | tak |
 | `asystent_miejsce.py` | wiersz polecenia asystenta z miejsca Code CLI (`danaco-code-cli polecenie diagnostic/asystent`): odczyt, walidacja, błąd czytelny dla użytkownika | admin | tak |
+| `asystent_polecenia.py` | rozpoznawanie poleceń asystenta: czy zmieniają system, na którym serwerze działają i jak opisać krok słowami (dla dziennika akcji; polecenie nierozpoznane liczy się jako zmieniające) | admin | tak |
+| `asystent_zalaczniki.py` | pliki dołączone do rozmowy z asystentem: walidacja typu (sygnatura obrazu, UTF-8), rozmiaru i nazwy oraz zapis w katalogu roboczym rozmowy (`/run`, tmpfs) | admin | tak |
+| `asystent_ustawienia.py` | ustawienia asystenta zmieniane w oknie „Ustawienia asystenta” (`data/asystent/ustawienia-asystenta.json`, 0600) i instrukcja systemowa z historią 20 wersji | admin | tak |
+| `asystent_mowa.py` | mowa asystenta: Google Cloud najpierw, zapasowo lokalnie (faster-whisper i Piper w osobnych jednostkach na koncie bez uprawnień administratora) | admin | tak |
+| `mowa_google.py` | klient Google Cloud Text-to-Speech (Chirp 3 HD) i Speech-to-Text na bibliotece standardowej; nagranie zamieniane przez ffmpeg na PCM lokalnie albo na sąsiednim serwerze | admin | tak |
 | `terminal.py` | terminal w przeglądarce: PTY z powłoką admina (`systemd-run --pty` na tym serwerze, `ssh -tt` na innych), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia | admin | tak |
+| `mowa_zdalna.py` | zapasowa mowa lokalna na sąsiednim serwerze przez SSH (`asystent.mowa.mowa_serwer`): stałe polecenia rozpoznawania i Pipera, kody błędów połączenia, sprawdzenie programów na sąsiedzie | admin | tak |
 | `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
 | `dziennik.py` | wpisy do dziennika systemowego (`danaco-diagnostic`) i dziennik akcji w `logs/` | admin | tak |
@@ -43,7 +49,7 @@ w `README.md` katalogu diagnostyki.
 | `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości | admin | tak |
 | `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu | admin | tak |
 | `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) | admin | tak |
-| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza po wpisaniu słowa (`oproznij`) | admin | tak |
+| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza (`oproznij`, bez wpisywania słowa) | admin | tak |
 | `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) | admin | tak |
 | `tokeny_kont.py` | nazwy kont Claude właściciela (pliki tokenów w kolejności użycia), wspólne dla asystenta, samokontroli i zakładki Danaco Config | admin | tak |
 | `config_rozpoznanie.py` | rozpoznanie uruchomienia Claude z danych procesu: rodzaj binarki i wersja, flagi (także puste wartości), kategoria, miejsce z rejestru, zmienne środowiska bez sekretów | admin | tak |
@@ -101,11 +107,15 @@ w `README.md` katalogu diagnostyki.
 | `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | admin | tak |
 | `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) | admin | tak |
 | `kontrole_zewnetrzne.py` | wyniki strażników aplikacji z `data/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | admin | tak |
+| `dostep.py` | dostęp do serwera: klucze SSH, ustawienia sshd, tunel danaco-vrack i sesje Claude względem zapamiętanego wzorca (`wzorzec-dostepu.json`), przywracanie różnic | admin | tak |
+| `dostep_tunel.py` | tunel danaco-vrack (WireGuard w systemd-networkd): stan połączeń z drugim serwerem i komputerem właściciela, ponowne uruchomienie | admin | tak |
+| `klucze_ssh.py` | pliki `authorized_keys` i drop-iny sshd: rozbiór wierszy, odciski (bez treści kluczy), różnica ze wzorcem, atomowy zapis | admin | tak |
 | `kopie.py` | kopie zapasowe Veeam (tylko odczyt): zadania z retencją, sesje, ostatnia udana kopia, punkty przywracania, starsze sesje stronami i dziennik sesji na żądanie | admin | tak |
 | `punkty_kopii.py` | podgląd punktu przywracania Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w punkcie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) | admin | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | admin | tak |
+| `aktualizacje.py` | aktualizacje systemu (apt): lista poprawek z symulacji, powód restartu, ostatni przebieg automatycznych aktualizacji i zadanie instalacji uruchamiane poza usługą | admin | tak |
 | `akcje_zadan.py` | akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie`: walidacja celu, opis okna, wykonanie | admin | tak |
 | `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału); alarmy stron i kontroli od razu, osobne powiadomienie „wraca do normy” | admin | tak |
 | `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
@@ -124,6 +134,12 @@ w `README.md` katalogu diagnostyki.
 | `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart, usunięcie zatrzymanego kontenera, dziennik i woluminy kontenera przez gniazdo Dockera | admin | tak |
 | `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z bramą, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) | admin | tak |
 | `caddy_walidacja.py` | czytelny opis błędu `caddy validate`: plik, wiersz, opis po polsku znanych komunikatów i oryginalny komunikat Caddy (przeładowanie, restart Caddy, „Sprawdź ustawienia”) | admin | tak |
+| `caddy_odczyt.py` | odczyt konfiguracji Caddy (Caddyfile i importy): witryny z dyrektywami i fragmenty (snippety), bez wykonywania konfiguracji | admin | tak |
+| `strony.py` | sprawdzanie stron i usług firmy z zewnątrz, krzyżowo między serwerami: potwierdzanie awarii, alarmy, historia dostępności (ustawienie `strony`) | admin | tak |
+| `strony_cele.py` | cele sprawdzania: z konfiguracji Caddy tego serwera, rekordów MX domen i ustawień, z oczekiwanym stanem i największym poziomem alarmu | admin | tak |
+| `strony_sondy.py` | pojedyncze sprawdzenie celu (strona https albo port poczty) przez publiczny DNS i ocena wyniku względem oczekiwanego stanu | admin | tak |
+| `strony_historia.py` | historia dostępności (`data/strony-historia.json`): liczniki godzinowe z 30 dni, przerwy, szereg czasów odpowiedzi | admin | tak |
+| `dns_publiczny.py` | zapytania DNS (A, AAAA, MX) wprost do publicznych resolwerów przez UDP z powtórzeniem przez TCP, z krótką pamięcią podręczną | admin | tak |
 | `strony_na_zadanie.py` | „Sprawdź teraz” celu strony (odczyt `strona-sprawdzenie`): cel z ostatniego `stan.json`, jedna próba sondą `strony_sondy`, bez zmian historii i alarmów | admin | tak |
 | `dyski_szczegoly.py` | montowania (`findmnt`), pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd i akcja `usun-katalog` (zmierzony katalog do kosza, ochrona po obiekcie) | admin | tak |
 | `zdrowie_dyskow.py` | stan macierzy RAID (`/proc/mdstat`) i zdrowie dysków (`smartctl -j -a`, bez niego model i temperatura z sysfs), tylko odczyt; sekcja stanu `zdrowie_dyskow` i podstawa alarmów | admin | tak |

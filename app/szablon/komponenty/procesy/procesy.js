@@ -121,6 +121,16 @@ function pigulkaRoli(p) {
   return r ? h("span", { klasa: "plakietka-rola tabela-pigulka-roli" }, r) : h("span", { klasa: "brak" }, "—");
 }
 
+// Procesy budowania, renderowania czy wyszukiwania żyją kilkadziesiąt sekund i co chwilę pojawiają się nowe o tej samej nazwie:
+// kliknięty numer zwykle już nie istnieje, choć na liście stoi kolejny proces tego samego programu.
+const PROG_KROTKIEGO_PROCESU_S = 120;
+const OPIS_KROTKIEGO_PROCESU = " To krótki proces: takie procesy często kończą się same, zanim lista się odświeży, a na ich miejscu pojawiają się nowe tego samego programu (z innym numerem PID). Żeby przestały się pojawiać, trzeba zatrzymać to, co je uruchamia (kolumna „Należy do”).";
+
+function procesKrotki(p) {
+  const od = Date.parse(p.od);
+  return Number.isFinite(od) && (Date.now() - od) / 1000 < PROG_KROTKIEGO_PROCESU_S;
+}
+
 export function wierszProcesu(p, ctx, prefiks, opcje) {
   const o = opcje || {};
   return {
@@ -132,7 +142,7 @@ export function wierszProcesu(p, ctx, prefiks, opcje) {
       cpu: procent(p.cpu_proc),
       grupa: komorkaGrupy(p.grupa),
       rola: pigulkaRoli(p),
-      od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." : null },
+      od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." + (procesKrotki(p) ? OPIS_KROTKIEGO_PROCESU : "") : null },
       uzytkownik: p.uzytkownik,
       pid: { tresc: h("span", { klasa: "mono tabela-mono" }, String(p.pid)) },
       akcja: przyciskProcesu(p, ctx, false, prefiks + "|" + p.pid + ":" + p.start + "|akcja"),
@@ -247,7 +257,7 @@ function przyciskPozostalosci(g, ctx, duzy) {
   return przyciskAkcji({
     klucz: "porzadek|" + g.id + "|akcja", tekst: "Zakończ pozostałość", maly: !duzy, wSiatce: !duzy, wariant: duzy ? "przycisk-niebezpieczny" : null,
     dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ pozostałość: " + g.nazwa + ", " + ilosc(g.procesy, "proces", "procesy", "procesów"),
-    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże, co dokładnie zostanie zakończone (numery procesów i pamięć), a potem poprosi o wpisanie słowa potwierdzenia.",
+    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże, co dokładnie zostanie zakończone (numery procesów i pamięć), a potem poprosi o potwierdzenie w oknie.",
     dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(g, ctx.nazwa)),
   });
 }
@@ -331,7 +341,7 @@ function blokPorzadku(ctx) {
     ? przyciskAkcji({
       klucz: "porzadek|wszystkie|akcja", tekst: "Zakończ wszystkie pozostałości (" + doZakonczenia.length + ")", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny",
       dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ wszystkie pozostałości po sesjach: " + ilosc(doZakonczenia.length, "grupa", "grupy", "grup"),
-      opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże listę wszystkich procesów pozostałości, a potem poprosi o wpisanie słowa potwierdzenia.",
+      opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże listę wszystkich procesów pozostałości, a potem poprosi o potwierdzenie w oknie.",
       dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(null, ctx.nazwa)),
     }) : null;
   return blok(naglowek,
@@ -445,6 +455,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     grupa: "Usługa, kontener, sesja albo inna grupa, do której system zalicza proces.",
     od: "Jak dawno proces został uruchomiony.",
     katalog: "Katalog, w którym proces aktualnie pracuje. Z menu można otworzyć go w eksploratorze plików albo w terminalu.",
+    akcja: "Zakończenie procesu: najpierw prośba o zamknięcie, po 10 sekundach zakończenie siłą. Procesy ważne dla systemu są chronione i zamiast przycisku mają wyjaśnienie. Każde zakończenie wymaga potwierdzenia.",
   },
 });
 
@@ -516,7 +527,7 @@ function tabelaListyProcesow(ctx, d) {
       { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa", opisRef: "zarzadzanie.kolumny.procesyLista.grupa" },
       { id: "od", naglowek: "Od kiedy", priorytet: 3, opisRef: "zarzadzanie.kolumny.procesyLista.od" },
       { id: "katalog", naglowek: "Katalog roboczy", priorytet: 4, opisRef: "zarzadzanie.kolumny.procesyLista.katalog" },
-      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
+      { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.akcja" },
     ],
     wiersze: wierszeListyProcesow(ctx, tablica(d.procesy)), pusty: puste,
   });

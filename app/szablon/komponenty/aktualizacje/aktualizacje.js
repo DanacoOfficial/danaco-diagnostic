@@ -241,7 +241,7 @@ function blokHistoriiApt(ctx) {
   poleTekstowe({ klucz: "historia-apt-szukaj", etykieta: "Szukaj pakietu", wartosc: f.szukaj, maks: 100, podpowiedz: "Część nazwy pakietu. Puste pole pokazuje całą historię.", zmiana: (v) => { f.szukaj = v; } }),
   h("div", { klasa: "przycisk-rzad", klucz: "historia-apt|filtr-przyciski" },
     h("button", { type: "submit", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", "aria-disabled": strona.trwa ? "true" : null }, "Szukaj"),
-    f.zastosowany ? h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => { f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
+    f.zastosowany ? h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => { if (strona.trwa) return; f.szukaj = ""; f.zastosowany = ""; wczytajHistorieApt(ctx.nazwa, false); } }, "Wyczyść szukanie") : null));
   let tresc;
   if (strona.blad && !strona.wpisy.length) {
     tresc = komunikat("uwaga", strona.blad, h("button", { type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", onclick: () => wczytajHistorieApt(ctx.nazwa, false) }, "Spróbuj ponownie"));

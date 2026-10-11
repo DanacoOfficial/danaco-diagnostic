@@ -76,11 +76,11 @@ class PodstawaPozostalosci(PodstawaAkcji):
 
 
 class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
-    def test_podglad_pokazuje_procesy_pamiec_i_wymaga_wpisania_slowa(self) -> None:
+    def test_podglad_pokazuje_procesy_i_pamiec_bez_pola_do_wpisania(self) -> None:
         pomocnik, chrome = self.przegladarka()
         odp = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})
         self.assertIn("Zakończyć 2 procesy (Przeglądarka zakończonej sesji Claude)", odp["opis"])
-        self.assertEqual(odp["potwierdzenie_dodatkowe"]["wpisz"], "zakończ")
+        self.assertNotIn("potwierdzenie_dodatkowe", odp)
         self.assertEqual(odp["odwracalne"], "nie")
         etykiety = {s["etykieta"]: s["wartosc"] for s in odp["szczegoly"]}
         self.assertIn("2 procesy", etykiety["Grupy"])
@@ -93,7 +93,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
     def test_wykonanie_konczy_procesy_i_zostawia_wpis_w_dzienniku(self) -> None:
         pomocnik, chrome = self.przegladarka()
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
-        wynik = self.wykonaj(token, potwierdzenie="zakończ")
+        wynik = self.wykonaj(token)
         self.assertTrue(wynik["ok"])
         self.assertIn("Zakończono 2 procesy z 2", wynik["komunikat"])
         self.assertIn(str(pomocnik.pid), wynik["komunikat"])
@@ -106,10 +106,10 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         self.assertEqual(wpisy[0]["cel"], {"wszystkie": True})
         self.assertIn("Zakończono 2 procesy", wpisy[0]["komunikat"])
 
-    def test_zle_slowo_potwierdzenia_nic_nie_konczy(self) -> None:
+    def test_samo_przygotowanie_i_obcy_token_nic_nie_koncza(self) -> None:
         pomocnik, chrome = self.przegladarka()
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="tak"), "potwierdzenie-niezgodne")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token + "x"), "token-niewazny")
         time.sleep(0.2)
         self.assertTrue(self.zyje(pomocnik) and self.zyje(chrome))
 
@@ -118,7 +118,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         drugi, chrome_drugiego = self.przegladarka()
         grupa = f"przegladarka:{pierwszy.pid}:{start_procesu(pierwszy.pid)}"
         token = self.przygotuj("zakoncz-pozostalosci", {"grupa": grupa})["token"]
-        self.wykonaj(token, potwierdzenie="zakończ")
+        self.wykonaj(token)
         pierwszy.wait(timeout=5)
         chrome_pierwszego.wait(timeout=5)
         time.sleep(0.2)
@@ -128,7 +128,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         pomocnik, chrome = self.przegladarka()
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
         nowy, nowy_chrome = self.przegladarka()
-        wynik = self.wykonaj(token, potwierdzenie="zakończ")
+        wynik = self.wykonaj(token)
         pomocnik.wait(timeout=5)
         chrome.wait(timeout=5)
         time.sleep(0.2)
@@ -140,7 +140,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
         # ten sam numer, inny czas startu: w /proc jest już „inny program”
         self.proc.dodaj(chrome.pid, "chrome", ppid=pomocnik.pid, argv=CHROME, uid=0, start=int(start_procesu(chrome.pid)) + 5000, cgroup="/user.slice/user-0.slice/session-9.scope")
-        wynik = self.wykonaj(token, potwierdzenie="zakończ")
+        wynik = self.wykonaj(token)
         pomocnik.wait(timeout=5)
         time.sleep(0.2)
         self.assertTrue(self.zyje(chrome))
@@ -153,7 +153,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         self.proc.dodaj(zyjacy.pid, "2.1.286", ppid=1, uid=0, start=int(start_procesu(zyjacy.pid)), argv=["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"],
                         cgroup="/user.slice/user-0.slice/session-9.scope")
         self.proc.dodaj(pomocnik.pid, "node", ppid=zyjacy.pid, argv=PLAYWRIGHT, uid=0, start=int(start_procesu(pomocnik.pid)), cgroup="/user.slice/user-0.slice/session-9.scope")
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="zakończ"), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
         time.sleep(0.2)
         self.assertTrue(self.zyje(pomocnik) and self.zyje(chrome) and self.zyje(zyjacy))
 
@@ -162,7 +162,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         self.przegladarka()
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
         with mock.patch.object(zakonczenie_grup, "WAZNOSC_PODGLADU_S", -1.0):
-            self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="zakończ"), "cel-zmienil-sie")
+            self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
 
     def test_zywa_przegladarka_aktywnej_sesji_nie_trafia_do_planu(self) -> None:
         zyjacy = self.uruchom()
@@ -199,7 +199,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         # wykonanie w świeżym obiekcie bez pamięci poprzedniego (jak polecenie podpisane uruchomione jako osobny proces)
         drugi = type(self.akcje)(self.u, self.uw, self.sasiedzi, poprzednia={}, wykonawca=self.wykonawca, korzen=self.korzen)
         drugi._kontekst = lambda z_kontenerami=False: Kontekst(self.u, drugi.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen, proc=self.proc.korzen)
-        wynik = drugi.wykonaj({"token": token, "haslo": "probne-haslo-123", "potwierdzenie": "zakończ"}, "10.0.0.1")
+        wynik = drugi.wykonaj({"token": token, "haslo": "probne-haslo-123"}, "10.0.0.1")
         self.assertEqual(wynik["szczegoly"]["zakonczone"], 2)
         pomocnik.wait(timeout=5)
         chrome.wait(timeout=5)

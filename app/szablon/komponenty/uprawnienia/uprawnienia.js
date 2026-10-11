@@ -209,7 +209,7 @@ export function opisMigawki(m) {
 
 const OSTRZEZENIA_UPRAWNIEN = {
   "bity-specjalne-zdjete": (n) => "Zdejmę bity setuid i setgid z " + ilosc(n, "pliku", "plików", "plików") + ", bo dostaną zapis dla grupy lub pozostałych.",
-  "root-wykonywalny-zapisywalny": (n) => ilosc(n, "plik wykonywalny", "pliki wykonywalne", "plików wykonywalnych") + " będzie należeć do roota i być zapisywalnych dla innych.",
+  "root-wykonywalny-zapisywalny": (n) => "Właścicielem będzie root, a zapis dostaną inni: " + ilosc(n, "plik wykonywalny", "pliki wykonywalne", "plików wykonywalnych") + ".",
 };
 
 function ostrzezeniaUpr(uwagi) {

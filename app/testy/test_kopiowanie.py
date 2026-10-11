@@ -15,7 +15,7 @@ from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic import kopiowanie as k
 from danaco_diagnostic import wlasciwosci as w
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
-from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, Korzen, prywatny_katalog_roboczy
+from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, Korzen, korzen_dysku_danych, prywatny_katalog_roboczy
 from danaco_diagnostic.kosz_wpisy import _korzen_systemu_plikow as korzen_systemu_plikow
 
 from .podstawa import PrzypadekZKatalogiem
@@ -629,6 +629,10 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
                 self.assertIsNone(prywatny_katalog_roboczy(stos, self.k + "/cel"))
                 self.assertFalse(self.robocze.exists())
         os.chmod(self.katalog, 0o700)
+
+    def test_korzen_dysku_danych_to_punkt_montowania_katalogu_a_dla_brakujacego_katalogu_nic(self) -> None:
+        self.assertEqual(korzen_dysku_danych(self.k + "/cel"), str(self.katalog))
+        self.assertIsNone(korzen_dysku_danych(self.k + "/brak/nie-ma"))
 
     def test_zapisywalny_przodek_celu_blokuje_kopie_wprost_do_celu(self) -> None:
         os.chmod(self.cel, 0o755)

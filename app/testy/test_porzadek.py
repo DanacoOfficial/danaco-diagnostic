@@ -108,6 +108,23 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         proces.cpu_10min = 0.1
         self.assertEqual(porzadek.stan_zywej_sesji(k, proces, sesje._rekordy(k)[0]), "bezczynna")
 
+    def stany_sesji_bez_procesora(self, wiek_sladu_s: float) -> tuple[str, bool]:
+        """Stan sesji w porządku procesów i ochrona procesu przed zakończeniem dla sesji bez pracy procesora i z zapisem sprzed `wiek_sladu_s`."""
+        self.sesja("2026-10-07-6d66cf5f", UUID_A, "Praca", ostatni_slad_s=wiek_sladu_s)
+        self.dodaj(10, "2.1.286", [*CLAUDE, f"--resume={UUID_A}"], wiek_s=8 * GODZINA)
+        k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
+        tabela = procesy.odczytaj_tabele(k)
+        proces = tabela[[p.pid for p in tabela].index(10)]
+        proces.cpu_10min = 0.1
+        return porzadek.stan_zywej_sesji(k, proces, sesje._rekordy(k)[0]), sesje.czy_aktywna(k, proces)
+
+    def test_sesja_z_zapisem_sprzed_kwadransa_jest_aktywna_w_porzadku_i_chroniona(self) -> None:
+        self.assertEqual(self.stany_sesji_bez_procesora(15 * 60), ("aktywna", True))
+
+    def test_sesja_z_zapisem_sprzed_godziny_jest_bezczynna_w_porzadku_i_niechroniona(self) -> None:
+        self.assertFalse(hasattr(porzadek, "SESJA_AKTYWNA_DO_S"))
+        self.assertEqual(self.stany_sesji_bez_procesora(GODZINA), ("bezczynna", False))
+
     def test_identyfikator_z_otwartego_katalogu_zadan_i_z_zmiennych(self) -> None:
         self.sesja("2026-10-07-aaaaaaaa", UUID_B, "Z uchwytu")
         self.sesja("2026-10-07-cccccccc", UUID_C, "Ze zmiennej")
@@ -115,7 +132,7 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         (katalog / "fd").mkdir()
         os.symlink(f"/home/admin/.claude/sesje/claude-1001/-projekt/{UUID_B}/tasks", katalog / "fd" / "3")
         os.symlink("/dev/null", katalog / "fd" / "4")
-        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESJA": "/danaco/sessions/admin/2026-10-07-cccccccc"})
+        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESJA": "/danaco-nexus/danaco-user/sessions/admin/2026-10-07-cccccccc"})
         self.dodaj(30, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A})
         _, wynik = self.policz()
         po_pid = {s["pid"]: s for s in wynik["sesje"]}

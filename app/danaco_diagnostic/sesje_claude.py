@@ -25,7 +25,7 @@ from typing import Any
 from . import eksplorator, kosz_wpisy, krytyczne, porzadek, procesy, sesje, zakonczenie_grup
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa
 from .oczyszczanie import maskuj_tekst, oczysc_tekst
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .opisy_uslug import projekt_z_katalogu
 from .procesy import Proces
 from .ustawienia import Ustawienia
@@ -762,7 +762,7 @@ def _proces_sesji(k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Oc
     po_pid = {p.pid: p for p in tabela}
     proces = po_pid.get(pid)
     if proces is None or proces.start != start:
-        raise BladAkcji("cel-zmienil-sie", "Ten proces już nie istnieje albo jego numer dostał inny program. Odśwież stronę.")
+        raise BladAkcji("proces-zakonczony", f"Proces {pid} już się zakończył sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
     if not proces.claude or proces.stan == "Z":
         raise BladAkcji("cel-niedozwolony", "To nie jest działający proces sesji Claude.")
     procesy.klasyfikuj_podstawowo(k, tabela, po_pid)
@@ -810,7 +810,6 @@ def _przygotuj_zakonczenie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, A
         "wysokie" if w_uzyciu else "srednie",
         "przerywa pracę, która właśnie trwa w sesji." if w_uzyciu else "sesja czeka na użytkownika; zakończenie przerwie tylko jej oczekiwanie.",
         "czesciowo", "Proces się zakończy, ale rozmowa zostaje na dysku: można ją wznowić poleceniem claude --resume.", szczegoly,
-        potwierdzenie_wpisem(zakonczenie_grup.SLOWO_POTWIERDZENIA, "Sesja jest w użyciu. Aby ją mimo to zakończyć, wpisz słowo") if w_uzyciu else None,
         ocena.skutek if ocena.krytycznosc not in (None, "sesja-aktywna") else None,
     )
 

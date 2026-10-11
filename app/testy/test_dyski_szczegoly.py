@@ -20,7 +20,7 @@ FINDMNT = {"filesystems": [{
         {"target": "/boot", "source": "/dev/md2", "fstype": "ext4", "options": "ro,noexec,relatime", "size": 1024**3, "used": 512 * 1024**2, "avail": 400 * 1024**2, "use%": "50%"},
         {"target": "/var/lib/docker/overlay2/abc/merged", "source": "overlay", "fstype": "overlay", "options": "rw", "size": 100 * 1024**3, "used": 40 * 1024**3, "avail": 55 * 1024**3, "use%": "40%"},
         {"target": "/run/credentials/x.service", "source": "tmpfs", "fstype": "tmpfs", "options": "ro,nosuid", "size": 1024, "used": 0, "avail": 1024, "use%": "0%"},
-        {"target": "/danaco", "source": "/dev/md4", "fstype": "xfs", "options": "rw,noexec", "size": 0, "used": None, "avail": None, "use%": "-"},
+        {"target": "/danaco-nexus", "source": "/dev/md4", "fstype": "xfs", "options": "rw,noexec", "size": 0, "used": None, "avail": None, "use%": "-"},
     ],
 }]}
 
@@ -52,12 +52,12 @@ class TestMontowan(PodstawaDyskow):
     def test_lista_bez_montowan_kontenerow_i_z_flagami(self) -> None:
         dane = ds.odczytaj_montowania(self.kontekst_dyskow())
         cele = [m["cel"] for m in dane["montowania"]]
-        self.assertEqual(cele, ["/", "/sys", "/sys/fs/cgroup", "/boot", "/danaco"])
+        self.assertEqual(cele, ["/", "/sys", "/sys/fs/cgroup", "/boot", "/danaco-nexus"])
         self.assertEqual(dane["pominiete"], 2)
         m = {x["cel"]: x for x in dane["montowania"]}
         self.assertEqual((m["/"]["typ"], m["/"]["uzycie_proc"], m["/"]["tylko_odczyt"], m["/"]["wirtualny"]), ("ext4", 40.0, False, False))
         self.assertEqual((m["/boot"]["tylko_odczyt"], m["/sys"]["wirtualny"], m["/sys/fs/cgroup"]["wirtualny"]), (True, True, True))
-        self.assertEqual((m["/danaco"]["uzycie_proc"], m["/danaco"]["wolne_b"], m["/danaco"]["uzyte_b"]), (None, None, None))
+        self.assertEqual((m["/danaco-nexus"]["uzycie_proc"], m["/danaco-nexus"]["wolne_b"], m["/danaco-nexus"]["uzyte_b"]), (None, None, None))
 
     def test_blad_findmnt(self) -> None:
         for wynik in ("to nie json", [1], BladPolecenia("Polecenie findmnt nie odpowiedziało w ciągu 15 s.")):

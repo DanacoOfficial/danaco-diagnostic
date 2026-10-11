@@ -983,7 +983,7 @@ async function scenariuszKosza(przegladarka) {
   await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("RAPORT");
   wynik("kosz: szukanie po nazwie bez względu na wielkość liter", JSON.stringify(await nazwy()) === JSON.stringify(["raport.txt"]), JSON.stringify(await nazwy()));
   await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("");
-  await strona.locator('input[aria-label="Katalog źródłowy"]').fill("projekty/x");
+  await strona.locator('input[aria-label="Katalog źródłowy"]').fill("danaco-projects/x");
   wynik("kosz: filtr katalogu źródłowego", (await wiersze.count()) === 2);
   await strona.locator('input[aria-label="Usunięto od"]').fill("2099-01-01");
   wynik("kosz: filtr daty bez wyników pokazuje stan pusty", /Nic nie pasuje do filtrów/.test(await strona.locator("#widok").innerText()));
@@ -1017,7 +1017,7 @@ async function scenariuszKosza(przegladarka) {
   await wiersze.filter({ hasText: "raport.txt" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
   await strona.locator("#okno-kosza button", { hasText: "Przywróć pod nową nazwą" }).click();
-  await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco\/projekty\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Przywrócono „raport\.txt”: \/danaco-nexus\/danaco-projects\/x\/raport \(przywrócone/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("kosz: przywrócenie pod nową nazwą", (await licznik()).przywroc.konflikt === "nowa-nazwa" && (await liczbaWierszyPo(2)) === 2);
   await wiersze.filter({ hasText: "Caddyfile" }).locator("button", { hasText: "Przywróć" }).click();
   await strona.locator("#okno-kosza[open]").waitFor({ timeout: 8000 });
@@ -1310,19 +1310,17 @@ async function scenariuszRestartuSerwera(przegladarka) {
   await naZywo(strona);
   const okno = strona.locator("#okno-akcji");
   await strona.locator(".historia-napraw-karta button", { hasText: "Uruchom serwer ponownie" }).click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("restart serwera: wymagane wpisanie nazwy serwera i ryzyko wysokie, bez hasła", (await okno.locator("input[type=password]").count()) === 0 && /Ryzyko wysokie/.test(await okno.innerText()));
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("restart serwera: zwykłe okno z ryzykiem wysokim, bez hasła i bez pola do wpisywania nazwy serwera", (await okno.locator("input").count()) === 0 && /Ryzyko wysokie/.test(await okno.innerText()) && !/wpisz/i.test(await okno.innerText()));
   await strona.mouse.move(0, 0);
   const zaslonieta = await strona.evaluate(() => {
-    const pole = document.querySelector("#okno-potwierdzenie");
-    pole.scrollIntoView({ block: "center" });
-    const r = pole.getBoundingClientRect();
-    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== pole;
+    const przycisk = document.querySelector("#okno-wykonaj");
+    przycisk.scrollIntoView({ block: "center" });
+    const r = przycisk.getBoundingClientRect();
+    return !przycisk.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
   });
-  wynik("restart serwera: pole nazwy serwera nie jest zasłonięte dymkiem", !zaslonieta);
-  await okno.locator("#okno-potwierdzenie").fill("zla-nazwa");
-  await okno.locator("#okno-wykonaj").click();
-  wynik("restart serwera: zła nazwa odrzucona w oknie, bez wysłania żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  wynik("restart serwera: przycisk zatwierdzenia nie jest zasłonięty dymkiem", !zaslonieta);
+  wynik("restart serwera: samo otwarcie okna niczego nie wysyła", (await licznik()).wykonaj === 0);
   await okno.getByRole("button", { name: "Anuluj" }).click();
   wynik("restart serwera: anulowanie zamyka okno i oddaje fokus przyciskowi", !(await okno.evaluate((d) => d.open)) && /Uruchom serwer ponownie/.test(await strona.evaluate(() => document.activeElement.textContent)));
   wynik("restart serwera: historia napraw z dziennika usługi", /Zwolnienie pamięci podręcznej/.test(await strona.locator("#tabela-naprawy").innerText()) && /Odmowa: złe hasło/.test(await strona.locator("#tabela-naprawy").innerText()));
@@ -1364,38 +1362,35 @@ async function scenariuszDostepu(przegladarka) {
   wynik("dostęp: przycisk „Przywróć dostęp” jest duży i aktywny przy różnicach", (await przywroc.getAttribute("aria-disabled")) === null && (await przywroc.evaluate((e) => e.getBoundingClientRect().height)) >= 60);
 
   await przywroc.click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   await opisyOkna("przywracanie");
-  wynik("dostęp: przywracanie wymaga wpisania słowa „klucze”, bez hasła", (await okno.locator("input[type=password]").count()) === 0 && /wpisz słowo: klucze/.test(await tekstOkna()));
-  await okno.locator("#okno-potwierdzenie").fill("cos-innego");
-  await okno.locator("#okno-wykonaj").click();
-  wynik("dostęp: złe słowo potwierdzenia nie wysyła żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  wynik("dostęp: przywracanie to zwykłe okno potwierdzenia, bez hasła i bez pola do wpisywania słowa", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()));
+  wynik("dostęp: samo otwarcie okna nie wysyła żądania", (await licznik()).wykonaj === 0);
   const przed = (await licznik()).dostep;
-  await okno.locator("#okno-potwierdzenie").fill("klucze");
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   await opisyOkna("sukces");
   const sukces = await tekstOkna();
   wynik("dostęp: sukces wypisuje zmiany po polsku", /Gotowe/.test(sukces) && /Dostęp przywrócony \(2 zmiany\)/.test(sukces) && /Konto admin: dodano klucz danaco-admin@danaco-pc/.test(sukces) && /Przywrócono plik ustawień sshd/.test(sukces), sukces);
-  wynik("dostęp: do usługi poszło potwierdzenie „klucze”", (await licznik()).wykonanieDostepu.potwierdzenie === "klucze");
+  wynik("dostęp: do usługi poszedł sam token, bez wpisanego słowa", JSON.stringify((await licznik()).wykonanieDostepu.pola) === JSON.stringify(["token"]), JSON.stringify((await licznik()).wykonanieDostepu));
   await strona.keyboard.press("Escape");
   await czekajNaLicznik((l) => l.dostep > przed);
   wynik("dostęp: po naprawie stan jest sprawdzany ponownie", (await licznik()).dostep > przed, String((await licznik()).dostep) + " > " + przed);
 
   await strona.locator('button:text-is("Usuń obcy klucz")').click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("dostęp: usunięcie obcego klucza ma osobne okno z ryzykiem i słowem „usuń klucz”", /Usunąć obcy klucz/.test(await tekstOkna()) && /wpisz: usuń klucz/.test(await tekstOkna()));
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("dostęp: usunięcie obcego klucza ma osobne okno z ryzykiem, bez słowa do wpisania", /Usunąć obcy klucz/.test(await tekstOkna()) && !/wpisz/i.test(await tekstOkna()) && (await okno.locator("input").count()) === 0);
   await opisyOkna("obcy klucz");
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await strona.locator('button:text-is("Zapamiętaj obecny dostęp jako wzorzec")').click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("dostęp: zapamiętanie wzorca ma własne okno potwierdzenia", /Zapamiętać obecny dostęp jako wzorzec/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await strona.locator('button:text-is("Uruchom tunel ponownie")').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
-  wynik("dostęp: restart tunelu nie wymaga wpisywania słowa", (await okno.locator("#okno-potwierdzenie").count()) === 0 && /Uruchomić tunel ponownie/.test(await tekstOkna()));
+  wynik("dostęp: restart tunelu nie wymaga wpisywania słowa", (await okno.locator("input").count()) === 0 && /Uruchomić tunel ponownie/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   await przejdz(strona, "#/serwer/danaco-nexus");
@@ -1454,11 +1449,9 @@ async function scenariuszAktualizacji(przegladarka) {
     await okno.getByRole("button", { name: "Anuluj" }).click();
   }
   await widok.locator(".przycisk-rzad button", { hasText: "Uruchom ponownie serwer" }).click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("aktualizacje: restart wymaga wpisania nazwy serwera i ostrzega o stronie", (await okno.locator("input[type=password]").count()) === 0 && /zniknie na kilka minut/i.test(await okno.innerText()) && /zalogować się ponownie/i.test(await okno.innerText()));
-  await okno.locator("#okno-potwierdzenie").fill("zla-nazwa");
-  await okno.locator("#okno-wykonaj").click();
-  wynik("aktualizacje: zła nazwa serwera nie wysyła restartu", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("aktualizacje: restart ostrzega o stronie i nie ma pola do wpisywania nazwy serwera", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await okno.innerText()) && /zniknie na kilka minut/i.test(await okno.innerText()) && /zalogować się ponownie/i.test(await okno.innerText()));
+  wynik("aktualizacje: samo otwarcie okna restartu niczego nie wysyła", (await licznik()).wykonaj === 0);
   await okno.getByRole("button", { name: "Anuluj" }).click();
   await widok.locator(".przycisk-rzad button", { hasText: "Zainstaluj poprawki bezpieczeństwa" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
@@ -2099,7 +2092,7 @@ async function scenariuszWlasciwosciWyjatkow(przegladarka) {
 
   // Kosz: tylko do odczytu, bez zakładki uprawnień i bez zmian.
   await stub("/_scenariusz", { rozmiar: null, suma: null });
-  await katalog("/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt");
+  await katalog("/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt");
   await otworzOkno("a.txt");
   await okno.getByText("To wpis z kosza, tylko do odczytu.").waitFor({ timeout: 8000 });
   wynik("wyjątki: wpis z kosza nie ma zakładki uprawnień", (await okno.getByRole("tab").count()) === 3 && (await zakladka("Uprawnienia").count()) === 0);
@@ -2198,7 +2191,7 @@ async function scenariuszDostepnosc(przegladarka) {
 
 /* ---------- Kopie zapasowe: punkty przywracania, podgląd kopii i przywracanie plików ---------- */
 
-const KORZEN_KOPII = "/danaco/dane/punkty-kopii/montaz";
+const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
 const adresKatalogu = (sciezka) => "#/serwer/danaco-nexus/pliki/" + encodeURIComponent(sciezka);
 
@@ -2520,16 +2513,14 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: grupa z wpisem w sudoers nie jest zablokowana, a lista wyróżnia jej szerokie uprawnienia",
     (await dodaj.getAttribute("aria-disabled")) === null && /sudo \(szerokie uprawnienia\)/.test(await strona.getByLabel("Grupa", { exact: true }).innerText()));
   await wybierz("Grupa", "docker");
+  const wykonaniaPrzed = (await licznik()).wykonaj;
   await dodaj.click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("konta: grupa o szerokich uprawnieniach wymaga wpisania nazwy konta", /wpisz nazwę konta: jan/.test(await tekstOkna()));
-  await okno.locator("#okno-potwierdzenie").fill("inne");
-  await okno.locator("#okno-wykonaj").click();
-  wynik("konta: złe potwierdzenie nie wysyła żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()));
-  await okno.locator("#okno-potwierdzenie").fill("jan");
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("konta: grupa o szerokich uprawnieniach otwiera zwykłe okno, bez pola do wpisywania nazwy konta", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()) && /Ryzyko/.test(await tekstOkna()));
+  wynik("konta: samo otwarcie okna grupy nie wysyła żądania", (await licznik()).wykonaj === wykonaniaPrzed);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("konta: dodanie do grupy przeszło z potwierdzeniem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "docker" && (await licznik()).wykonaj >= 2);
+  wynik("konta: dodanie do grupy przeszło po zatwierdzeniu przyciskiem", (await licznik()).ostatniePrzygotowanie.cel.grupa === "docker" && (await licznik()).wykonaj === wykonaniaPrzed + 1);
   await strona.keyboard.press("Escape");
 
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
@@ -2596,14 +2587,11 @@ async function scenariuszZapory(przegladarka) {
   wynik("zapora: każda reguła ma przycisk usunięcia albo zdjęcia blokady", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę"), #tabela-zapora button:text-is("Zdejmij blokadę")').count()) === (await strona.locator("#tabela-zapora tbody tr").count()));
 
   await wiersz("80/tcp").locator('button:text-is("Usuń regułę")').click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const usuwanie = (await licznik()).ostatniePrzygotowanie;
   wynik("zapora: usunięcie niesie numery wierszy i opis reguły", usuwanie.akcja === "usun-regule-zapory" && JSON.stringify(usuwanie.cel.numery) === "[2,9]" && /^80\/tcp \| ALLOW IN/.test(usuwanie.cel.regula), JSON.stringify(usuwanie));
-  wynik("zapora: usunięcie ma drugie potwierdzenie słowami „usuń regułę”", /wpisz słowa: usuń regułę/.test(await tekstOkna()));
-  await okno.locator("#okno-potwierdzenie").fill("usun");
-  await okno.locator("#okno-wykonaj").click();
-  wynik("zapora: złe słowa nie wysyłają żądania", /nie zgadza się/.test(await okno.locator("#okno-blad-tekst").innerText()) && (await licznik()).wykonaj === 0);
-  await okno.locator("#okno-potwierdzenie").fill("usuń regułę");
+  wynik("zapora: usunięcie to zwykłe okno potwierdzenia, bez słów do wpisania", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()));
+  wynik("zapora: samo otwarcie okna nie wysyła żądania", (await licznik()).wykonaj === 0);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("zapora: usunięcie kończy się komunikatem sukcesu", /Gotowe/.test(await tekstOkna()) && (await licznik()).wykonaj === 1);
@@ -2632,11 +2620,11 @@ async function scenariuszZapory(przegladarka) {
   await strona.getByLabel("Komentarz", { exact: true }).fill("biuro");
   wynik("zapora: poprawne pola odblokowują przycisk", (await dodaj.getAttribute("aria-disabled")) === null);
   await dodaj.click();
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const nowa = (await licznik()).ostatniePrzygotowanie;
   wynik("zapora: dodanie niesie port, protokół, źródło, interfejs i komentarz",
     nowa.akcja === "dodaj-regule-zapory" && JSON.stringify(nowa.cel) === JSON.stringify({ port: 8080, protokol: "tcp", zrodlo: "198.51.100.0/24", interfejs: "eth0", komentarz: "biuro" }), JSON.stringify(nowa));
-  wynik("zapora: dodanie wymaga wpisania numeru portu", /wpisz numer portu: 8080/.test(await tekstOkna()));
+  wynik("zapora: dodanie nie wymaga wpisywania numeru portu w oknie", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
   const bezOpisu = await bezOpisuWWidoku(strona);
@@ -2742,8 +2730,7 @@ async function scenariuszKontenerow(przegladarka) {
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zatrzymanie = (await licznik()).ostatniePrzygotowanie;
   wynik("kontenery: zatrzymanie niesie nazwę kontenera i ma okno potwierdzenia", zatrzymanie.akcja === "zatrzymaj-kontener" && zatrzymanie.cel.kontener === "nexus-minio-1" && /Zatrzymać kontener/.test(await tekstOkna()), JSON.stringify(zatrzymanie));
-  wynik("kontenery: zatrzymanie wymaga wpisania nazwy kontenera", /wpisz jego nazwę: nexus-minio-1/.test(await tekstOkna()));
-  await okno.locator("#okno-potwierdzenie").fill("nexus-minio-1");
+  wynik("kontenery: zatrzymanie nie wymaga wpisywania nazwy kontenera", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()));
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("kontenery: po wykonaniu okno pokazuje wynik", /Gotowe/.test(await tekstOkna()));
@@ -2781,7 +2768,7 @@ async function scenariuszKontenerow(przegladarka) {
   await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("kontenery: restart kontenera krytycznego pokazuje opis skutku, „Uruchom ponownie” i „Anuluj”, bez wpisywania nazwy",
-    /Obiekt krytyczny dla serwera/.test(await tekstOkna()) && /przerwie połączenia/.test(await tekstOkna()) && (await okno.locator("#okno-potwierdzenie").count()) === 0 && (await okno.getByRole("button", { name: "Anuluj" }).count()) >= 1, await tekstOkna());
+    /Obiekt krytyczny dla serwera/.test(await tekstOkna()) && /przerwie połączenia/.test(await tekstOkna()) && (await okno.locator("input").count()) === 0 && (await okno.getByRole("button", { name: "Anuluj" }).count()) >= 1, await tekstOkna());
   await okno.getByRole("button", { name: "Anuluj" }).click();
   await stub("/_scenariusz", { zarzadzanie: "blad" });
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-test-1");
@@ -2857,7 +2844,7 @@ async function scenariuszDyskow(przegladarka) {
   wynik("dyski: tabela zajętości z poprzedniej wersji nadal jest", (await strona.locator("#tabela-dyski").count()) === 1);
   wynik("dyski: montowania bez systemów wirtualnych", (await montowania().count()) === 4 && !/sysfs/.test(await montowania().first().innerText()));
   wynik("dyski: montowanie tylko do odczytu jest oznaczone", /Tylko odczyt/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/boot" }).innerText()));
-  wynik("dyski: opcja noexec jest oznaczona", /Bez uruchamiania/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/danaco" }).first().innerText()));
+  wynik("dyski: opcja noexec jest oznaczona", /Bez uruchamiania/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/danaco-nexus" }).first().innerText()));
   wynik("dyski: pominięte montowania kontenerów są policzone", /29 montowań kontenerów i sesji jest pominiętych/.test(await widok()));
   await strona.locator('.filtry button:has-text("Wirtualne")').click();
   wynik("dyski: filtr „Wirtualne” pokazuje sysfs i proc", (await montowania().count()) === 2 && /sysfs/.test(await widok()));
@@ -2871,12 +2858,12 @@ async function scenariuszDyskow(przegladarka) {
   await katalog.fill("dane");
   await zmierz.dispatchEvent("click");
   wynik("dyski: ścieżka niebezwzględna jest odrzucona", /ścieżkę bezwzględną/.test(await strona.locator("#powiadomienia").innerText()) && (await licznik()).odczytyZarzadzania > 0);
-  await katalog.fill("/danaco");
+  await katalog.fill("/danaco-nexus");
   await zmierz.click();
   await strona.waitForFunction(() => /zajmuje 10\s+GiB/.test(document.querySelector("#widok").textContent), null, { timeout: 15000 });
   const t = await widok();
-  wynik("dyski: wynik pomiaru ma sumę i pliki leżące bezpośrednio", /Katalog \/danaco zajmuje 10 GiB, z czego 1 GiB to pliki leżące bezpośrednio w nim/.test(t), t.slice(t.indexOf("Katalog /danaco")).slice(0, 200));
-  wynik("dyski: podkatalogi są posortowane od największego z udziałem procentowym", /\/danaco\/projekty/.test(t) && /60%/.test(t) && (await strona.locator("#tabela-pomiar tbody tr").first().innerText()).includes("/danaco/projekty"), t.slice(-300));
+  wynik("dyski: wynik pomiaru ma sumę i pliki leżące bezpośrednio", /Katalog \/danaco-nexus zajmuje 10 GiB, z czego 1 GiB to pliki leżące bezpośrednio w nim/.test(t), t.slice(t.indexOf("Katalog /danaco")).slice(0, 200));
+  wynik("dyski: podkatalogi są posortowane od największego z udziałem procentowym", /\/danaco-nexus\/projekty/.test(t) && /60%/.test(t) && (await strona.locator("#tabela-pomiar tbody tr").first().innerText()).includes("/danaco-nexus/projekty"), t.slice(-300));
   const wywolania = (await licznik()).odczytyZarzadzania;
   wynik("dyski: strona odpytuje o wynik, aż pomiar się skończy", wywolania >= 3, String(wywolania));
 
@@ -2930,23 +2917,18 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await wiersze.first().locator("button", { hasText: "Zakończ pozostałość" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const podglad = await tekstOkna();
-  wynik("porządek: podgląd wylicza procesy, pamięć i prosi o słowo", /Zakończyć 10 procesów/.test(podglad) && /PID 4000/.test(podglad) && /pamięć 90,0 MiB/.test(podglad) && /wpisz słowo: zakończ/.test(podglad), podglad.slice(0, 300));
-  await okno.locator("#okno-potwierdzenie").fill("tak");
-  await okno.locator("#okno-wykonaj").click();
-  await strona.waitForFunction(() => !document.querySelector("#okno-blad").hidden, null, { timeout: 5000 });
-  wynik("porządek: złe słowo potwierdzenia niczego nie wykonuje", (await licznik()).wykonaj === 0);
-  await okno.locator("#okno-potwierdzenie").fill("zakończ");
+  wynik("porządek: podgląd wylicza procesy i pamięć, bez pola do wpisywania słowa", /Zakończyć 10 procesów/.test(podglad) && /PID 4000/.test(podglad) && /pamięć 90,0 MiB/.test(podglad) && !/wpisz/i.test(podglad) && (await okno.locator("input").count()) === 0, podglad.slice(0, 300));
+  wynik("porządek: samo otwarcie podglądu niczego nie wykonuje", (await licznik()).wykonaj === 0);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   const wykonanie = (await licznik()).zakonczPozostalosci;
-  wynik("porządek: wykonanie dla jednej grupy niesie identyfikator grupy i słowo", wykonanie && wykonanie.cel.grupa === "przegladarka:4100:1" && wykonanie.potwierdzenie === "zakończ", JSON.stringify(wykonanie));
+  wynik("porządek: wykonanie dla jednej grupy niesie identyfikator grupy, bez wpisanego słowa", wykonanie && wykonanie.cel.grupa === "przegladarka:4100:1" && !wykonanie.pola.includes("potwierdzenie"), JSON.stringify(wykonanie));
   wynik("porządek: wynik pokazuje liczby po polsku", /Zakończono 11 procesów z 11/.test(await tekstOkna()) && /Zakończone siłą 1/.test(await tekstOkna()), await tekstOkna());
   await strona.keyboard.press("Escape");
 
   await strona.locator("button", { hasText: "Zakończ wszystkie pozostałości (2)" }).click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("porządek: zbiorcze zakończenie pokazuje wszystkie procesy", /Zakończyć wszystkie|Zakończyć 11 procesów \(2 grup\)/.test(await tekstOkna()) && /PID 4000/.test(await tekstOkna()));
-  await okno.locator("#okno-potwierdzenie").fill("zakończ");
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("porządek: zbiorcze wykonanie niesie „wszystkie”", ((await licznik()).zakonczPozostalosci || {}).cel && (await licznik()).zakonczPozostalosci.cel.wszystkie === true);
@@ -3477,10 +3459,9 @@ async function scenariuszPoczty(przegladarka) {
   wynik("poczta: dodana domena otwiera swoją stronę z informacją o brakujących rekordach", /Dodano domenę przyklad\.pl/.test(await widokTekst(strona)));
   await strona.locator("button", { hasText: "Usuń domenę…" }).click();
   const usunDomene = strona.locator("button", { hasText: "Usuń domenę na stałe" });
-  wynik("poczta: usunięcie domeny jest zablokowane do wpisania jej nazwy", await usunDomene.isDisabled());
-  await strona.locator("#poczta-domena-potwierdzenie").fill("przyklad");
-  wynik("poczta: niepełna nazwa nie odblokowuje usunięcia domeny", await usunDomene.isDisabled());
-  await strona.locator("#poczta-domena-potwierdzenie").fill("przyklad.pl");
+  wynik("poczta: usunięcie domeny pokazuje ostrzeżenie i przyciski, bez pola do wpisywania nazwy", await usunDomene.isEnabled() && (await strona.locator("#poczta-domena-potwierdzenie").count()) === 0
+    && (await strona.locator("form[aria-label='Potwierdzenie usunięcia domeny']").locator("input").count()) === 0 && (await strona.locator("button", { hasText: "Anuluj" }).count()) >= 1);
+  wynik("poczta: samo otwarcie potwierdzenia niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
   await usunDomene.click();
   await czekajNaTytul(strona, /^Poczta$/);
   await czekajNaTekstPoczty(strona, /Usunięto domenę przyklad\.pl/);
@@ -3551,16 +3532,15 @@ async function scenariuszKontaPoczty(przegladarka) {
   wynik("konto poczty: wygenerowane hasło pojawia się raz do skopiowania", /^NoweProbneHaslo/.test(await strona.locator("#poczta-haslo-wartosc").inputValue()));
   await strona.locator("button", { hasText: "Gotowe" }).click();
 
-  // usunięcie z wpisaniem adresu
+  // usunięcie zwykłym potwierdzeniem przyciskiem, bez wpisywania adresu
   await strona.locator("button", { hasText: "Usuń konto…" }).click();
   const usun = strona.locator("button", { hasText: "Usuń konto na stałe" });
-  wynik("konto poczty: usunięcie zablokowane do wpisania adresu", await usun.isDisabled());
-  await strona.locator("#poczta-konto-potwierdzenie").fill("support@danaco-core.p");
-  wynik("konto poczty: niepełny adres nie odblokowuje usunięcia", await usun.isDisabled());
+  wynik("konto poczty: usunięcie pokazuje ostrzeżenie i aktywny przycisk, bez pola do wpisywania adresu", await usun.isEnabled() && (await strona.locator("#poczta-konto-potwierdzenie").count()) === 0
+    && (await strona.locator("form[aria-label='Potwierdzenie usunięcia konta']").locator("input").count()) === 0);
+  wynik("konto poczty: samo otwarcie potwierdzenia niczego nie usuwa", !((await licznik()).pocztaUsuniecia || []).length);
   await strona.locator("button", { hasText: "Anuluj" }).last().click();
-  wynik("konto poczty: anulowanie zamyka potwierdzenie", (await strona.locator("#poczta-konto-potwierdzenie").count()) === 0);
+  wynik("konto poczty: anulowanie zamyka potwierdzenie bez usuwania", (await usun.count()) === 0 && !((await licznik()).pocztaUsuniecia || []).length);
   await strona.locator("button", { hasText: "Usuń konto…" }).click();
-  await strona.locator("#poczta-konto-potwierdzenie").fill("support@danaco-core.pl");
   await usun.click();
   await czekajNaTytul(strona, /^Poczta$/);
   await czekajNaTekstPoczty(strona, /Usunięto konto support@danaco-core\.pl/);

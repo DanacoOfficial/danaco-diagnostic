@@ -65,8 +65,9 @@ export function trescDyski(ctx) {
       },
     };
   });
-  const kosz = lista.find((d) => d.punkt === "/danaco") && ctx.st.kosz && ctx.st.kosz.dostepne !== false && Number.isFinite(ctx.st.kosz.rozmiar_b)
-    ? linkStrzalka(["Kosz zajmuje ", h("span", { klasa: "link-strzalka-bez-wersalikow" }, bajty(ctx.st.kosz.rozmiar_b)), " na dysku ", h("span", { klasa: "link-strzalka-bez-wersalikow" }, "/danaco")], adresObszaru(ctx.nazwa, "kosz"), "link-kosz") : null;
+  const dyskKosza = ctx.st.kosz && typeof ctx.st.kosz.dysk === "string" ? lista.find((d) => d.punkt === ctx.st.kosz.dysk) : null;
+  const kosz = dyskKosza && ctx.st.kosz.dostepne !== false && Number.isFinite(ctx.st.kosz.rozmiar_b)
+    ? linkStrzalka(["Kosz zajmuje ", h("span", { klasa: "link-strzalka-bez-wersalikow" }, bajty(ctx.st.kosz.rozmiar_b)), " na dysku ", h("span", { klasa: "link-strzalka-bez-wersalikow" }, dyskKosza.punkt)], adresObszaru(ctx.nazwa, "kosz"), "link-kosz") : null;
   return {
     statystyki: [
       { etykieta: "Najpełniejszy dysk", wartosc: pierwszy ? liczba(pierwszy.uzycie_proc, 0) : null, jednostka: pierwszy ? "%" : null, kontekst: pierwszy ? tekstLub(pierwszy.punkt, "") : null, plakietka: pierwszy && (stopien(pierwszy.uzycie_proc, pr.dysk_proc) || "ok") !== "ok" ? plakietkaOceny(stopien(pierwszy.uzycie_proc, pr.dysk_proc)) : null, opis: OPISY.kolumny.dyski.zajete },
@@ -215,7 +216,7 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   zmierzGlebiej: "Mierzy podkatalogi tego katalogu tym samym pomiarem (du, niski priorytet, limit 90 sekund). Niczego nie zmienia na serwerze.",
   zmierzWyzej: "Mierzy katalog nadrzędny zmierzonego katalogu. Niczego nie zmienia na serwerze.",
   otworzZmierzony: "Otwiera ten katalog w eksploratorze plików serwera.",
-  usunZmierzony: "Przenosi katalog razem z zawartością do kosza serwera. Wymaga potwierdzenia wpisaniem nazwy katalogu. Do czasu czyszczenia kosza można go przywrócić.",
+  usunZmierzony: "Przenosi katalog razem z zawartością do kosza serwera. Wymaga potwierdzenia w oknie. Do czasu czyszczenia kosza można go przywrócić.",
 });
 
 function powodBlokadyPomiaru(ctx, w) {
@@ -309,7 +310,7 @@ function blokPomiaruKatalogow(ctx, montowania) {
   const f = formularzZarzadzania("pomiar|" + ctx.nazwa, FORMULARZ_POMIARU);
   const sciezka = f.sciezka.trim();
   let powod = powodBlokadyPomiaru(ctx, w);
-  if (!powod && !sciezka.startsWith("/")) powod = "Podaj ścieżkę bezwzględną, np. /danaco.";
+  if (!powod && !sciezka.startsWith("/")) powod = "Podaj ścieżkę bezwzględną, np. /var/log.";
   const punkty = montowania.filter((m) => !m.wirtualny).map((m) => m.cel);
   const d = w.dane;
   zmierzPonowniePoNaprawie(ctx, w, powodBlokadyPomiaru(ctx, w));

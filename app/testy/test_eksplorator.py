@@ -226,6 +226,43 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual(self.walidacja_caddy_z_dowiazaniem("witryny/a.caddy", obcy / "a.caddy"), ["nowa treść\n"])
         self.assertEqual((obcy / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
 
+    def test_caddyfile_bedacy_dowiazaniem_dostaje_w_kopii_przepisane_sciezki_importu(self) -> None:
+        korzen = self.katalog / "a" / "b" / "caddy"
+        (korzen / "witryny").mkdir(parents=True)
+        obcy = self.katalog / "obcy"
+        obcy.mkdir()
+        (obcy / "Caddyfile").write_text(f"import {korzen}/witryny/*.caddy\n", encoding="utf-8")
+        os.symlink(obcy / "Caddyfile", korzen / "Caddyfile")
+        robocze = self.katalog / "a" / "b" / "robocze"
+        robocze.mkdir()
+        widziane: list[tuple[bool, str]] = []
+
+        def walidator(polecenie, *argumenty, **nazwane) -> None:
+            glowny = Path(polecenie[-1])
+            widziane.append((glowny.is_symlink(), glowny.read_text(encoding="utf-8")))
+
+        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
+              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+            e._sprawdz_krytyczny("caddy", str(korzen / "witryny" / "a.caddy"), b"nowa\n", str(korzen / "witryny" / "a.caddy"))
+        self.assertEqual(len(widziane), 1)
+        czy_dowiazanie, tresc = widziane[0]
+        self.assertFalse(czy_dowiazanie)
+        self.assertNotIn(str(korzen), tresc)
+        self.assertIn(str(robocze), tresc)
+        self.assertEqual((obcy / "Caddyfile").read_text(encoding="utf-8"), f"import {korzen}/witryny/*.caddy\n")
+
+    def test_dowiazania_wzgledne_w_katalogu_caddy_sa_rozwiazywane_wzgledem_oryginalu(self) -> None:
+        korzen = self.katalog / "a" / "b" / "caddy"
+        korzen.mkdir(parents=True)
+        obcy = self.katalog / "obcy"
+        (obcy / "witryny").mkdir(parents=True)
+        (obcy / "Caddyfile").write_text("import witryny/*\n", encoding="utf-8")
+        (obcy / "witryny" / "a.caddy").write_text("stara treść\n", encoding="utf-8")
+        os.symlink(os.path.relpath(obcy / "Caddyfile", korzen), korzen / "Caddyfile")
+        os.symlink(os.path.relpath(obcy / "witryny", korzen), korzen / "witryny")
+        self.assertEqual(self.walidacja_caddy_z_dowiazaniem("witryny/a.caddy", obcy / "witryny" / "a.caddy"), ["nowa treść\n"])
+        self.assertEqual((obcy / "witryny" / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
+
     def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
         with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(self.kod(e._sprawdz_krytyczny, "systemd", "/etc/systemd/system/a.service", b"[Service]\n"), "walidator-niedostepny")
@@ -242,9 +279,14 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         # Wpisy krytyczne tylko rozpoznajemy (bez prawdziwej zmiany nazwy ani usunięcia: testy mogą działać jako root).
         for krytyczna in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib",
                           "/danaco-nexus", "/danaco-nexus/danaco-services", "/danaco-nexus/danaco-trash", "/danaco-server/danaco-projects",
-                          "/danaco-nexus/danaco-services/danaco-diagnostic", "/danaco-server/danaco-services/caddy"):
+                          "/danaco-nexus/danaco-services/danaco-diagnostic", "/danaco-server/danaco-services/caddy",
+                          "/danaco-server/danaco-services/danaco-diagnostic/app", "/danaco-nexus/danaco-services/danaco-diagnostic/data",
+                          "/danaco-nexus/danaco-services/danaco-diagnostic/index.html", "/danaco-services/danaco-diagnostic/app",
+                          "/danaco-server/danaco-services/logs/danaco-diagnostic", "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production"):
             self.assertTrue(e.sciezka_krytyczna(krytyczna), krytyczna)
-        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny"):
+        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny",
+                       "/danaco-nexus/danaco-services/danaco-diagnostic/data/odwiedziny", "/danaco-nexus/danaco-services/logs/danaco-lex/production",
+                       "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/akcje-2026-10.jsonl"):
             self.assertFalse(e.sciezka_krytyczna(zwykla), zwykla)
 
     def test_zmiana_nazwy_i_usuniecie_wpisu_krytycznego_nie_sa_odrzucane_z_powodu_krytycznosci(self) -> None:
@@ -491,7 +533,7 @@ class TestPrzerwanegoWysylania(PrzypadekZKatalogiem):
 
 class TestRegulKoszaZNakladki(PrzypadekZKatalogiem):
     NAKLADKA_NEXUS = """#!/bin/bash
-KOSZ=/danaco/kosz
+KOSZ=/danaco-nexus/danaco-trash
 WYJATKI=(
   /proc /sys        # pseudo
   /tmp
@@ -500,7 +542,7 @@ WYJATKI=(
 )
   PELNA="$(realpath -s -- "$arg")"
   case "$PELNA" in
-    /danaco/cache/konta/*/tmp | /danaco/cache/konta/*/tmp/*) POMIN=1 ;;
+    /danaco-nexus/danaco-cache/accounts/*/tmp | /danaco-nexus/danaco-cache/accounts/*/tmp/*) POMIN=1 ;;
     */.danaco-kosz | */.danaco-kosz/*) POMIN=1 ;;
   esac
   for w in "${WYJATKI[@]}"; do
@@ -528,7 +570,7 @@ WYJATKI=()
         self.assertTrue(z.rozpoznane and z.bez_symlinkow)
         self.assertIsNone(z.zakres)
         for sciezka, do_kosza in (("/etc/hosts", True), ("/tmp/a", False), ("/danaco-projects/klienci/uzytkownicy/x", False),
-                                  ("/danaco/cache/konta/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
+                                  ("/danaco-nexus/danaco-cache/accounts/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(z.do_kosza(sciezka), do_kosza)
 

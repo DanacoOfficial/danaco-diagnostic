@@ -388,7 +388,7 @@ function przyciskiOperacjiZbiorczych(t) {
 
 function powodBlokadyZbiorczej(t, z) {
   const katalog = z.katalog.trim();
-  if (!sciezkaPoprawna(katalog)) return "Podaj katalog docelowy jako ścieżkę bezwzględną, np. /danaco-nexus/danaco-projects.";
+  if (!sciezkaPoprawna(katalog)) return "Podaj katalog docelowy jako ścieżkę bezwzględną, np. /var/tmp.";
   if (z.rodzaj === "przenies" && (katalog.replace(/(.)\/+$/, "$1")) === t.sciezka) return "Zaznaczone wpisy już są w tym katalogu. Wpisz inny katalog docelowy.";
   if (z.rodzaj === "spakuj" && !parametrPoprawny("nazwa", z.nazwa.trim())) return "Podaj nazwę archiwum bez ukośnika.";
   return null;

@@ -124,13 +124,30 @@ class TestNaSerwerzeTestowym(unittest.TestCase):
 
 
 class TestKatalogProjektu(unittest.TestCase):
-    def test_poza_drzewem_projektu_katalog_pochodzi_od_nazwy_serwera(self) -> None:
+    def test_poza_drzewem_projektu_katalog_jest_zawsze_projektem_na_danaco_server(self) -> None:
+        """Projekt (repozytorium, wydania, przedsionek) leży tylko na danaco-server, także gdy narzędzie uruchomiono na innym serwerze."""
         with TemporaryDirectory() as katalog:
             kopia = Path(katalog) / "app" / "danaco-diagnostic-wydanie"
             kopia.parent.mkdir()
             shutil.copy(KATALOG_APLIKACJI / "danaco-diagnostic-wydanie", kopia)
-            wydanie = _wydanie(kopia)
-        self.assertEqual(wydanie.PROJEKT, Path("/") / wydanie.NAZWA_SERWERA / "danaco-projects" / "danaco-diagnostic")
+            with mock.patch("socket.gethostname", return_value="danaco-nexus"):
+                wydanie = _wydanie(kopia)
+        self.assertEqual(wydanie.NAZWA_SERWERA, "danaco-nexus")
+        self.assertEqual(wydanie.PROJEKT, Path("/danaco-server/danaco-projects/danaco-diagnostic"))
+
+
+class TestInstalacjiProdukcji(unittest.TestCase):
+    def test_komunikaty_o_przeniesieniu_ukladu_trafiaja_na_ekran_wydania(self) -> None:
+        wydanie = _wydanie()
+        wynik = subprocess.CompletedProcess([], 0, stdout="-- Katalog wyjścia przeniesiony: /a → /b.\n-- Dziennik akcji przeniesiony: /c → /d.\n"
+                                             "-- Program wdrożony w /b (wersja x).\n-- Pliki systemowe: /e\n", stderr="")
+        with mock.patch.object(wydanie, "serwery_produkcji", return_value=[]), mock.patch.object(wydanie.subprocess, "run", return_value=wynik), \
+                contextlib.redirect_stdout(io.StringIO()) as ekran:
+            wydanie.zainstaluj(Path("/releases/x"))
+        wyjscie = ekran.getvalue()
+        self.assertIn("Katalog wyjścia przeniesiony: /a → /b", wyjscie)
+        self.assertIn("Dziennik akcji przeniesiony: /c → /d", wyjscie)
+        self.assertNotIn("Pliki systemowe", wyjscie)
 
 
 if __name__ == "__main__":

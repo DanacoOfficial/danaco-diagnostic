@@ -60,6 +60,13 @@ def zdarzenie(wyjscie: IO[str], **pola: Any) -> None:
     wyjscie.flush()
 
 
+def _czytaj_bledy(strumien: IO[str], bledy: list[str]) -> None:
+    """Początek stderr Code CLI do raportu; reszta jest czytana i odrzucana, bo zapełniony potok (64 KiB) zatrzymałby proces w zapisie."""
+    bledy.append(strumien.read(MAKS_BLEDU_B))
+    while strumien.read(65536):
+        pass
+
+
 def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz: Any = subprocess.Popen) -> int:
     """Uruchamia Claude Code z tokenem w potoku i przekazuje wiersze jego strumienia; zwraca kod wyjścia Claude Code."""
     katalogi = katalogi_robocze(Path(parametry["katalog_roboczy"]), Path(parametry["konfiguracja"]))
@@ -80,7 +87,7 @@ def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz
     finally:
         os.close(odczyt)
     bledy: list[str] = []
-    czytnik_bledow = threading.Thread(target=lambda: bledy.append(proces.stderr.read(MAKS_BLEDU_B)), daemon=True)
+    czytnik_bledow = threading.Thread(target=_czytaj_bledy, args=(proces.stderr, bledy), daemon=True)
     czytnik_bledow.start()
     try:
         proces.stdin.write(str(parametry["prompt"]))

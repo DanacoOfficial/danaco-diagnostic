@@ -353,7 +353,7 @@ async function scenariuszNazwDziennika(przegladarka) {
   await strona.locator("#tabela-naprawy tbody tr").first().waitFor({ timeout: 10000 });
   const tekst = (await strona.locator("#tabela-naprawy").innerText()).replace(/\s+/g, " ");
   wynik("dziennik napraw: nazwy akcji wyciszenia po polsku", /Wyciszenie alarmu/.test(tekst) && /Zdjęcie wyciszenia alarmu/.test(tekst), tekst.slice(0, 200));
-  wynik("dziennik napraw: cel pokazuje rodzaj, element i czas, bez identyfikatora technicznego", /Zadanie zaplanowane danaco-aio-kopia, na do jutra rana/.test(tekst) && /Dysk \/danaco, na 4 godziny/.test(tekst) && !/zadanie:danaco-aio-kopia/.test(tekst), tekst.slice(0, 300));
+  wynik("dziennik napraw: cel pokazuje rodzaj, element i czas, bez identyfikatora technicznego", /Zadanie zaplanowane danaco-aio-kopia, na do jutra rana/.test(tekst) && /Dysk \/danaco-nexus, na 4 godziny/.test(tekst) && !/zadanie:danaco-aio-kopia/.test(tekst), tekst.slice(0, 300));
   wynik("dziennik napraw: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

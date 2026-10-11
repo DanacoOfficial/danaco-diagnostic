@@ -1,8 +1,11 @@
 """Składanie interfejsu: zwężanie arkuszy komponentów w jednej stronie."""
 
+import os
+import tempfile
 import unittest
+from pathlib import Path
 
-from danaco_diagnostic.skladanie_interfejsu import zwez_css
+from danaco_diagnostic.skladanie_interfejsu import _odciski, zwez_css
 
 
 class TestZwezaniaCss(unittest.TestCase):
@@ -19,6 +22,15 @@ class TestZwezaniaCss(unittest.TestCase):
         wynik = zwez_css(css)
         self.assertLess(len(wynik), len(css))
         self.assertEqual(zwez_css(wynik), wynik)
+
+
+class TestOdciskowInterfejsu(unittest.TestCase):
+    def test_plik_znikajacy_w_trakcie_nie_przerywa_liczenia_odciskow(self) -> None:
+        with tempfile.TemporaryDirectory() as katalog:
+            korzen = Path(katalog)
+            (korzen / "a.css").write_text("a{}", encoding="utf-8")
+            os.symlink(korzen / "nie-ma.js", korzen / "b.js")
+            self.assertEqual([wpis[0] for wpis in _odciski(korzen)], [str(korzen / "a.css")])
 
 
 if __name__ == "__main__":

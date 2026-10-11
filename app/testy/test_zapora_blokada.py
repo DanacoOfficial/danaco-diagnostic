@@ -95,7 +95,7 @@ class PodstawaBlokad(PodstawaZarzadzania):
 
     def blokuj(self, adres: str = ADRES, komentarz: str = "", zrodlo: str = "10.0.0.1") -> dict[str, Any]:
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": adres, "komentarz": komentarz}}, zrodlo)
-        return self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": opis["potwierdzenie_dodatkowe"]["wpisz"]}, zrodlo, zalogowany=True)
+        return self.akcje.wykonaj({"token": opis["token"], "haslo": ""}, zrodlo, zalogowany=True)
 
     def widok(self) -> dict[str, Any]:
         return z.odczytaj(Kontekst(self.u, korzen=self.korzen, wykonawca=self.wykonawca))
@@ -125,10 +125,11 @@ class TestWalidacjiBlokady(unittest.TestCase):
 
 
 class TestBlokadyAdresu(PodstawaBlokad):
-    def test_opis_z_potwierdzeniem_adresem(self) -> None:
+    def test_opis_bez_pola_do_wpisania_adresu(self) -> None:
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": ADRES, "komentarz": "atak"}}, "10.0.0.1")
         self.assertEqual(opis["opis"], f"Zablokować adres {ADRES} w zaporze serwera danaco-nexus?")
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("srednie", ADRES))
+        self.assertEqual(opis["ryzyko"], "srednie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("Docker", " ".join(opis["ostrzezenia"]))
 
     def test_siec_ma_wysokie_ryzyko(self) -> None:
@@ -168,22 +169,19 @@ class TestBlokadyAdresu(PodstawaBlokad):
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": ADRES, "komentarz": ""}}, "10.0.0.1")
         self.wiersze.insert(0, {"do": "Anywhere", "od": ADRES, "akcja": "DENY", "kom": "", "v6": False})
         with self.assertRaises(BladAkcji) as kontekst:
-            self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": ADRES}, "10.0.0.1", zalogowany=True)
+            self.akcje.wykonaj({"token": opis["token"], "haslo": ""}, "10.0.0.1", zalogowany=True)
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertEqual(sum(1 for w in self.wiersze if w["akcja"] == "DENY"), 1)
 
-    def test_zle_potwierdzenie_nie_blokuje(self) -> None:
-        opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": ADRES, "komentarz": ""}}, "10.0.0.1")
-        with self.assertRaises(BladAkcji) as kontekst:
-            self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": "tak"}, "10.0.0.1", zalogowany=True)
-        self.assertEqual(kontekst.exception.kod, "potwierdzenie-niezgodne")
+    def test_samo_przygotowanie_nie_blokuje_adresu(self) -> None:
+        self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": ADRES, "komentarz": ""}}, "10.0.0.1")
         self.assertFalse(any(w["akcja"] == "DENY" for w in self.wiersze))
 
     def test_blad_ufw_wraca_z_przyczyna(self) -> None:
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.ZABLOKUJ_ADRES, "cel": {"adres": ADRES, "komentarz": ""}}, "10.0.0.1")
         self.kod_ufw = 1
         with self.assertRaises(BladAkcji) as kontekst:
-            self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": ADRES}, "10.0.0.1", zalogowany=True)
+            self.akcje.wykonaj({"token": opis["token"], "haslo": ""}, "10.0.0.1", zalogowany=True)
         self.assertIn("zapora odmawia", kontekst.exception.komunikat)
 
     def test_wylaczona_zapora(self) -> None:
@@ -199,7 +197,7 @@ class TestBlokadyAdresu(PodstawaBlokad):
         self.assertIsNone(regula["krytyczna"])
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.USUN, "cel": {"numery": regula["numery"], "regula": regula["id"]}}, "10.0.0.1")
         self.assertTrue(opis["opis"].startswith("Zdjąć blokadę zapory"))
-        self.akcje.wykonaj({"token": opis["token"], "haslo": "", "potwierdzenie": "usuń regułę"}, "10.0.0.1", zalogowany=True)
+        self.akcje.wykonaj({"token": opis["token"], "haslo": ""}, "10.0.0.1", zalogowany=True)
         self.assertFalse(any(r["dzialanie"] == "DENY" for r in self.widok()["reguly"]))
 
     def test_usuniecie_reguly_blokujacej_port_ostrzega_o_otwarciu_portu(self) -> None:
@@ -209,7 +207,7 @@ class TestBlokadyAdresu(PodstawaBlokad):
         opis = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": z.USUN, "cel": {"numery": regula["numery"], "regula": regula["id"]}}, "10.0.0.1")
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertIn("zamyka port", " ".join(opis["ostrzezenia"]))
-        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "usuń regułę")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
 
     def test_wpis_w_dzienniku_akcji(self) -> None:
         self.blokuj(ADRES, "atak")

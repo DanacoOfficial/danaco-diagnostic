@@ -1,0 +1,24 @@
+@layer aplikacja {
+  .zakladka-config-karty { margin: 24px 0 0; border-bottom: 1px solid var(--linia-mocna); }
+  .zakladka-config-karty ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0; padding: 0; list-style: none; }
+  .zakladka-config-karta {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-bottom: 3px solid transparent; margin-bottom: -1px;
+    color: var(--tekst-2); font: 600 0.9375rem/1.2 var(--kroj-tresci); text-decoration: none;
+  }
+  .zakladka-config-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
+  .zakladka-config-karta:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .zakladka-config-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
+  .zakladka-config-licznik {
+    min-width: 22px; padding: 1px 7px; border-radius: var(--promien-pigulki); background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia);
+    font-size: 0.75rem; font-weight: 700; text-align: center;
+  }
+  .zakladka-config-licznik-krytyczny { background: var(--krytyczne-tlo); color: var(--krytyczne); border-color: var(--krytyczne-linia); }
+  .zakladka-config-tresc { display: grid; gap: 8px; min-width: 0; padding-top: 8px; }
+  @media (max-width: 599px) {
+    .zakladka-config-karta { padding: 0 10px; font-size: 0.875rem; }
+  }
+  @media (forced-colors: active) {
+    .zakladka-config-karta[aria-current="page"] { border-bottom-color: Highlight; }
+    .zakladka-config-licznik { border-color: CanvasText; }
+  }
+}

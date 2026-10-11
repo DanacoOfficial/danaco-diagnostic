@@ -37,7 +37,9 @@ def ustawienia_wersji() -> dict:
     szablon = szablony / f"ustawienia-{dane['serwer']}.json"
     if szablon.is_file():
         for klucz, wartosc in json.loads(szablon.read_text(encoding="utf-8")).items():
-            dane.setdefault(klucz, wartosc)
+            # Dziennik akcji produkcji wpisuje instalator; z pliku startowego nie trafia do kopii testowej (jej zapis tworzyłby katalog produkcji).
+            if klucz != "katalog_logow":
+                dane.setdefault(klucz, wartosc)
     return dane
 
 
@@ -105,7 +107,8 @@ def przygotuj(katalog: Path, port: int) -> Path:
     dane.update({
         # Usługa próbna sama przyjmuje hasło i wydaje polecenia, także gdy serwer testu (np. danaco-nexus) w produkcji tylko odczytuje stan, a naprawy robi drugi serwer.
         "serwer_akcji": dane["serwer"],
-        "wyjscie": str(katalog / "wyjscie"), "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
+        # Dziennik akcji próby zostaje w jej katalogu: produkcyjny (katalog_logow) nie dostaje wpisów z testu.
+        "wyjscie": str(katalog / "wyjscie"), "katalog_logow": None, "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
         "port_bramy": None, "gniazdo_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
         "profil": str(katalog / "wlasciciel.json"), "email_wlasciciela": "wlasciciel@example.invalid",
         "poczta": {"serwer": "poczta.example.invalid", "port": 587, "nadawca": "noreply@example.invalid", "plik_hasla": str(katalog / "brak")},

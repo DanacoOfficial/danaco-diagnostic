@@ -64,7 +64,7 @@ class TestOpisowUslug(unittest.TestCase):
     def test_katalog_projektu_wskazuje_projekt_nieznanej_usługi(self) -> None:
         opis = opisy_uslug.opisz_usluge("obsluga-klienta.service", "Obsługa klienta", "/danaco-nexus/danaco-projects/danaco-nexus-2.0/kod")
         self.assertEqual((opis.projekt, opis.waznosc), ("nexus-2.0", WAZNOSC_PROJEKT))
-        inny = opisy_uslug.opisz_usluge("cos.service", "Coś", "/danaco/danaco-projects/nowy-projekt/app")
+        inny = opisy_uslug.opisz_usluge("cos.service", "Coś", "/danaco-nexus/danaco-projects/nowy-projekt/app")
         self.assertEqual(inny.projekt, "nowy-projekt")
         usluga = opisy_uslug.opisz_usluge("narzedzie.service", None, "/danaco-nexus/danaco-services/caddy")
         self.assertEqual(usluga.projekt, "infrastruktura")

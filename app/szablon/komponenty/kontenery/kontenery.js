@@ -120,8 +120,12 @@ function opisGrupyKontenerow(g) {
 
 /* Widok „Według projektów”: każdy projekt Docker Compose w osobnej karcie z własną tabelą; kontenery bez projektu na końcu. */
 function blokiProjektowKontenerow(widoczne, ctx) {
+  const uzyte = new Set();
   return grupyProjektowKontenerow(widoczne).map((g) => {
-    const slug = (g.projekt || "bez-projektu").replace(/[^a-z0-9-]/gi, "-");
+    const podstawa = (g.projekt || "bez-projektu").replace(/[^a-z0-9-]/gi, "-");
+    let slug = podstawa;
+    for (let n = 2; uzyte.has(slug); n += 1) slug = podstawa + "-" + n;
+    uzyte.add(slug);
     return blok({
       klucz: "kontenery-projekt-" + slug, tytul: g.projekt ? "Projekt " + g.projekt : "Kontenery bez projektu", klasaTytulu: "k-tytul-karty", podtytul: opisGrupyKontenerow(g),
       opis: g.projekt ? "Projekt Docker Compose: zestaw kontenerów uruchamianych razem z jednego pliku konfiguracji." : "Kontenery utworzone poza Docker Compose.",
@@ -198,9 +202,9 @@ Object.assign(OPISY.kolumny.kontenery, {
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
-  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia i wpisania nazwy kontenera. Zatrzymanie kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
+  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia. Zatrzymanie kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
   restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia. Restart kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
-  usunKontener: "Usuwa zatrzymany kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia i wpisania nazwy kontenera. Usunąć można tylko kontener zatrzymany.",
+  usunKontener: "Usuwa zatrzymany kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia. Usunąć można tylko kontener zatrzymany.",
   odswiezMontowania: "Pobiera od Dockera listę woluminów i katalogów podłączonych do kontenerów jeszcze raz. Niczego nie zmienia.",
   pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
 });

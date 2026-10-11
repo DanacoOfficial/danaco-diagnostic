@@ -391,7 +391,7 @@ class TestPolSzczegolowProcesu(PrzypadekZKatalogiem):
 
     def test_pelne_polecenie_katalog_rodzic_watki_i_potomne(self) -> None:
         dlugie = ["node", "serwer.js"] + [f"--parametr-{i}=wartosc" for i in range(80)] + ["--password=tajne"]
-        self.proc.dodaj(700, "node", ppid=1, argv=dlugie, cwd="/danaco/projekt", watki=12, pss_kb=4096)
+        self.proc.dodaj(700, "node", ppid=1, argv=dlugie, cwd="/danaco-nexus/danaco-projects/projekt", watki=12, pss_kb=4096)
         self.proc.dodaj(701, "esbuild", ppid=700, argv=["esbuild"], pss_kb=10)
         self.proc.dodaj(702, "esbuild", ppid=700, argv=["esbuild"], pss_kb=10)
         _, wynik = self.zbierz()
@@ -400,12 +400,12 @@ class TestPolSzczegolowProcesu(PrzypadekZKatalogiem):
         self.assertGreater(len(p["polecenie_pelne"]), 200)
         self.assertLessEqual(len(p["polecenie_pelne"]), 1000)
         self.assertNotIn("tajne", p["polecenie_pelne"])
-        self.assertEqual((p["katalog_roboczy"], p["ppid"], p["rodzic_nazwa"], p["watki"], p["potomne"]), ("/danaco/projekt", 1, "init", 12, 2))
+        self.assertEqual((p["katalog_roboczy"], p["ppid"], p["rodzic_nazwa"], p["watki"], p["potomne"]), ("/danaco-nexus/danaco-projects/projekt", 1, "init", 12, 2))
         self.assertIn("cpu_10min_proc", p)
 
     def test_dlugi_katalog_roboczy_jest_caly(self) -> None:
         """Katalog roboczy jest ścieżką do otwarcia w eksploratorze, więc nie może być ucięty jak tekst (limit to PATH_MAX)."""
-        dlugi = "/danaco/" + "/".join(f"katalog-{i:03d}" for i in range(60))
+        dlugi = "/danaco-nexus/" + "/".join(f"katalog-{i:03d}" for i in range(60))
         self.proc.dodaj(710, "node", ppid=1, argv=["node"], cwd=dlugi, pss_kb=4096)
         _, wynik = self.zbierz()
         p = next(x for x in wynik["najwieksze"] if x["pid"] == 710)

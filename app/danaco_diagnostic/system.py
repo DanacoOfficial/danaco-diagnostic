@@ -1,5 +1,6 @@
 """Procesor, pamięć, swap, obciążenie i dyski serwera: /proc, /sys i statvfs."""
 
+import fnmatch
 import os
 import re
 import time
@@ -8,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .dziennik import dziennik
+from .eksplorator import WZORZEC_KORZENIA_DANACO
 from .kontekst import Kontekst, bezpiecznie, iso, zaokraglij
 
 SYSTEMY_PLIKOW_LOKALNE = {
@@ -110,23 +112,50 @@ def _odkoduj_punkt(zapis: str) -> str:
     return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), zapis)
 
 
+def _pierwszy_czlon(punkt: str) -> str:
+    return punkt.lstrip("/").partition("/")[0]
+
+
+def _aliasy_korzenia_serwera(punkty: list[str], stat: Callable[[str], os.stat_result]) -> set[str]:
+    """Katalogi najwyższego poziomu punktów montowania, które są tym samym obiektem co katalog główny serwera Danaco (`/danaco-nexus`), a nazywają
+    się inaczej (np. `/danaco`, montowanie wiązane tego katalogu). Alias nie jest osobnym dyskiem; ochronę po obiekcie opisuje `eksplorator`."""
+    tozsamosci: dict[str, tuple[int, int]] = {}
+    for nazwa in {_pierwszy_czlon(p) for p in punkty} - {""}:
+        try:
+            wpis = stat("/" + nazwa)
+        except OSError:
+            continue
+        tozsamosci[nazwa] = (wpis.st_dev, wpis.st_ino)
+    korzenie = {t for n, t in tozsamosci.items() if fnmatch.fnmatchcase(n, WZORZEC_KORZENIA_DANACO)}
+    return {"/" + n for n, t in tozsamosci.items() if t in korzenie and not fnmatch.fnmatchcase(n, WZORZEC_KORZENIA_DANACO)}
+
+
 def _dyski(
     k: Kontekst,
     statvfs: Callable[[str], os.statvfs_result] = os.statvfs,
     stat: Callable[[str], os.stat_result] = os.stat,
 ) -> list[dict[str, Any]]:
-    po_urzadzeniu: dict[int, dict[str, str]] = {}
+    """Dyski lokalne bez powtórzeń: urządzenie z kilkoma punktami montowania występuje raz. Wybierany jest katalog główny serwera (`/danaco-nexus`),
+    a bez niego najkrótszy punkt; aliasy katalogu głównego (`/danaco`) są pomijane, jeśli urządzenie ma inny punkt."""
+    wpisy_mounts: list[tuple[str, list[str]]] = []
     for wiersz in (k.proc / "mounts").read_text(encoding="utf-8").splitlines():
         pola = wiersz.split()
-        if len(pola) < 3 or pola[2] not in SYSTEMY_PLIKOW_LOKALNE:
-            continue
-        punkt = _odkoduj_punkt(pola[1])
+        if len(pola) >= 3 and pola[2] in SYSTEMY_PLIKOW_LOKALNE:
+            wpisy_mounts.append((_odkoduj_punkt(pola[1]), pola))
+    aliasy = _aliasy_korzenia_serwera([p for p, _ in wpisy_mounts], stat)
+
+    def ranga(punkt: str) -> tuple[bool, bool, int]:
+        korzen_serwera = punkt.count("/") == 1 and fnmatch.fnmatchcase(_pierwszy_czlon(punkt), WZORZEC_KORZENIA_DANACO)
+        return "/" + _pierwszy_czlon(punkt) in aliasy, not korzen_serwera, len(punkt)
+
+    po_urzadzeniu: dict[int, dict[str, str]] = {}
+    for punkt, pola in wpisy_mounts:
         try:
             identyfikator = stat(punkt).st_dev
         except OSError:
             continue
         obecny = po_urzadzeniu.get(identyfikator)
-        if obecny is None or len(punkt) < len(obecny["punkt"]):
+        if obecny is None or ranga(punkt) < ranga(obecny["punkt"]):
             po_urzadzeniu[identyfikator] = {"punkt": punkt, "urzadzenie": pola[0], "system_plikow": pola[2]}
     wynik = []
     for wpis in sorted(po_urzadzeniu.values(), key=lambda w: w["punkt"]):

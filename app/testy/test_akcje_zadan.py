@@ -230,7 +230,7 @@ class TestWlaczaniaIWylaczania(PodstawaAkcjiZadan):
                 opis = self.przygotuj_zadanie("wylacz-zadanie", nazwa)
                 self.assertEqual(opis["ryzyko"], "wysokie")
                 self.assertIn("po cichu pogarszał bezpieczeństwo albo groził utratą danych", opis["krytyczne"])
-                self.assertIsNone(opis["potwierdzenie_dodatkowe"])
+                self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertFalse(any(p[0] == "systemd-run" for p in self.polecenia))
 
     def test_krytyczne_zadanie_wylacza_sie_poleceniem_systemu(self) -> None:
@@ -307,7 +307,7 @@ class TestWlaczaniaIWylaczania(PodstawaAkcjiZadan):
 class TestZadanNaDrugimSerwerze(PodstawaAkcjiZadan):
     def test_przygotowanie_i_wykonanie_ida_przez_sasiada(self) -> None:
         opis = {"ok": True, "opis": "Uruchomić teraz zadanie danaco-aio-kopia?", "skutek": "x", "ostrzezenia": ["x"], "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — x",
-                "odwracalne": "nie", "cofniecie": "Nie.", "szczegoly": [], "potwierdzenie_dodatkowe": None}
+                "odwracalne": "nie", "cofniecie": "Nie.", "szczegoly": []}
         self.sasiedzi.odpowiedzi = [opis, {"ok": True, "komunikat": "Zadanie danaco-aio-kopia zostało uruchomione i trwa.", "szczegoly": {}}]
         cel = {"jednostka": "danaco-aio-kopia.timer"}
         przygotowanie = self.przygotuj("uruchom-zadanie-teraz", cel, serwer="danaco-server")

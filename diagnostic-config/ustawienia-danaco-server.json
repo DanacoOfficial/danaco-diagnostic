@@ -1,6 +1,7 @@
 {
   "serwer": "danaco-server",
-  "wyjscie": "/danaco-server/danaco-diagnostic",
+  "wyjscie": "/danaco-server/danaco-services/danaco-diagnostic",
+  "katalog_logow": "/danaco-server/danaco-services/logs/danaco-diagnostic/production",
   "port": 9180,
   "port_bramy": null,
   "gniazdo_bramy": "/run/danaco-diagnostic/brama.sock",
@@ -32,7 +33,7 @@
     "publiczny": "enp6s0",
     "vrack": "enp7s0",
     "wireguard": "danaco-vrack",
-    "monitoring_json": "/run/danaco-siec/stan.json",
+    "monitoring_json": null,
     "nazwy_peerow": {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
   },
   "uslugi_restart": ["danaco-*.service", "ekancelaria-*.service", "e-kancelaria.service"],
@@ -94,12 +95,12 @@
   "co_ile_s": {"probka": 10, "strona": 60, "sasiedzi": 15, "kosz": 900},
   "odwiedziny": {
     "wlaczone": true,
-    "search_console": {"klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/search-console.json"}
+    "search_console": {"klucz": "/etc/danaco/secrets/api/google-search-console.json"}
   },
   "asystent": {
     "wlaczony": true,
     "uzytkownik": "diagnostic",
     "tokeny": "/danaco-server/danaco-config/secrets/danaco-diagnostic/asystent-tokeny",
-    "mowa": {"uzytkownik": "nobody", "google_klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/google-api-key", "ffmpeg_serwer": "danaco-nexus"}
+    "mowa": {"uzytkownik": "nobody", "google_klucz": "/danaco-server/danaco-config/secrets/danaco-diagnostic/google-api-key", "ffmpeg_serwer": "danaco-nexus", "mowa_serwer": "danaco-nexus"}
   }
 }

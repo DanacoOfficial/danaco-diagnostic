@@ -14,7 +14,7 @@ from typing import Any
 
 from . import dostep, krytyczne, poza_piaskownica
 from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -424,7 +424,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
                  "Konto dostaje datę wygaśnięcia w przeszłości, więc nie zaloguje się ani hasłem, ani kluczem SSH.",
                  "Sesje, które już trwają, nie są kończone, a procesy konta dalej działają."],
                 "wysokie" if krytyczne_konto else "srednie", krytyczne_konto or "każdy, kto korzysta z tego konta, straci dostęp do serwera.", "tak",
-                "Przycisk „Odblokuj” przywraca logowanie bez zmiany haseł i kluczy.", [("Konto", nazwa)], None, krytyczne_konto,
+                "Przycisk „Odblokuj” przywraca logowanie bez zmiany haseł i kluczy.", [("Konto", nazwa)], krytyczne_konto,
             )
         return OpisAkcji(
             f"Odblokować konto {nazwa} na serwerze {serwer}?",
@@ -444,14 +444,13 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             f"Dodać konto {konto.nazwa} do grupy {grupa['nazwa']}?", ostrzezenia, "wysokie" if wrazliwa or krytyczny_skutek else "niskie",
             "grupa ma szerokie uprawnienia." if wrazliwa else "grupa daje tylko dostęp do plików i programów jej przypisanych.",
             "tak", "Przycisk „Usuń z grupy” cofa dodanie.", szczegoly,
-            potwierdzenie_wpisem(konto.nazwa, "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta") if wrazliwa else None,
             krytyczny_skutek,
         )
     return OpisAkcji(
         f"Usunąć konto {konto.nazwa} z grupy {grupa['nazwa']}?",
         [*wstep, f"Konto straci uprawnienia grupy {grupa['nazwa']}. Trwające sesje zachowują je do wylogowania."],
         "wysokie" if krytyczny_skutek else "srednie", "programy konta mogą przestać mieć dostęp do plików i urządzeń tej grupy.", "tak",
-        "Przycisk „Dodaj do grupy” przywraca członkostwo.", szczegoly, None, krytyczny_skutek,
+        "Przycisk „Dodaj do grupy” przywraca członkostwo.", szczegoly, krytyczny_skutek,
     )
 
 

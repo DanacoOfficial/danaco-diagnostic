@@ -260,7 +260,7 @@ class TestDwochSerwerow(PodstawaUslugi):
     def test_odrzucenie_celu_przez_drugi_serwer(self) -> None:
         with self.assertRaises(Exception) as kontekst:
             self.a.akcje.przygotuj({"serwer": "danaco-server", "akcja": "zakoncz-proces", "cel": {"pid": 3_999_999, "start": "1"}}, "127.0.0.1")
-        self.assertEqual(kontekst.exception.kod, "cel-zmienil-sie")
+        self.assertEqual(kontekst.exception.kod, "proces-zakonczony")
 
     def test_niedostepny_drugi_serwer(self) -> None:
         self.b.zatrzymaj()

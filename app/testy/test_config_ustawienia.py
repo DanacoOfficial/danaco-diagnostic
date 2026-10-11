@@ -5,7 +5,7 @@ from pathlib import Path
 
 from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 
-PODSTAWA = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-diagnostic"}
+PODSTAWA = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic"}
 
 
 def ustawienia(**config: object):
@@ -23,7 +23,7 @@ class TestUstawienConfig(unittest.TestCase):
         self.assertEqual((c.publikacja.zdalne, c.publikacja.galaz, c.publikacja.gh_config_dir), ("origin", "main", None))
         self.assertEqual(c.repozytorium, c.korzen / "danaco-code-cli-config")
         self.assertEqual(c.program, Path("/usr/local/sbin/danaco-code-cli"))
-        self.assertEqual(u.katalog_danych_config, Path("/danaco-nexus/danaco-diagnostic/data/danaco-config"))
+        self.assertEqual(u.katalog_danych_config, Path("/danaco-nexus/danaco-services/danaco-diagnostic/data/danaco-config"))
 
     def test_nadpisania(self) -> None:
         c = ustawienia(

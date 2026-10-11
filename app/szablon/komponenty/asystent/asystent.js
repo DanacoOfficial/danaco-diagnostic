@@ -1655,7 +1655,6 @@ export function asystUruchom() {
   przycisk.setAttribute("data-opis", "Otwiera asystenta AI w ostatnio używanym trybie (panel boczny albo okno głosowe); otwarty asystent zwija się do pływającego paska. Asystent widzi to samo co Ty na ekranie.");
   przycisk.onclick = asystPrzelaczObecnosc;
   window.addEventListener("resize", () => { asystUstawSzerokosc(ASYST.szerokosc, false); asystUmiescOkno(); });
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(asystUmiescOkno).observe(id("asystent-okno"));
   window.addEventListener("pagehide", () => { asystZwolnijMikrofon(); asystAnulujDyktowanie(); });
   document.addEventListener("keydown", asystSkrotyKlawiatury, true);
   pasekWierzchUruchom();

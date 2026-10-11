@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from . import kontenery, krytyczne
 from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .oczyszczanie import oczysc_tekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -221,7 +221,7 @@ def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any
         f"Usunąć zatrzymany kontener {nazwa} z serwera {ustawienia.serwer}?", ostrzezenia, "wysokie" if skutek_krytyczny else "srednie",
         skutek_krytyczny or "usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają.", "czesciowo",
         "Kontener można utworzyć od nowa z jego obrazu (dla projektu Docker Compose poleceniem docker compose up), ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.",
-        fakty, potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie kontenera, wpisz jego nazwę"), skutek_krytyczny,
+        fakty, skutek_krytyczny,
     )
 
 
@@ -259,11 +259,10 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if akcja == ZATRZYMAJ:
         return OpisAkcji(f"Zatrzymać kontener {nazwa} na serwerze {serwer}?", ostrzezenia + ["Po zatrzymaniu kontener nie wstanie sam, dopóki go nie uruchomisz."],
                          "wysokie" if towarzysze or krytyczny else "srednie", SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else "zatrzymanie przerywa pracę usługi w kontenerze.", "tak",
-                         "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty,
-                         potwierdzenie_wpisem(nazwa, "Aby potwierdzić zatrzymanie kontenera, wpisz jego nazwę"), SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else None)
+                         "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty, SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else None)
     return OpisAkcji(f"Uruchomić ponownie kontener {nazwa} na serwerze {serwer}?", ostrzezenia,
                      "wysokie" if towarzysze or krytyczny else "srednie", SKUTEK_RESTARTU_KRYTYCZNEGO if krytyczny else "restart na chwilę przerywa pracę usługi w kontenerze.", "czesciowo",
-                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty, None, SKUTEK_RESTARTU_KRYTYCZNEGO if krytyczny else None)
+                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty, SKUTEK_RESTARTU_KRYTYCZNEGO if krytyczny else None)
 
 
 def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:

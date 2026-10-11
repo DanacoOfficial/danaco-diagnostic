@@ -96,9 +96,9 @@ STATUSY_BLEDOW = {
     "klucz-niepoprawny": HTTPStatus.FORBIDDEN,
     "poczta-niedostepna": HTTPStatus.SERVICE_UNAVAILABLE,
     "haslo-za-krotkie": HTTPStatus.BAD_REQUEST,
-    "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
+    "proces-zakonczony": HTTPStatus.CONFLICT,
     "akcja-nieznana": HTTPStatus.BAD_REQUEST,
     "serwer-nieznany": HTTPStatus.NOT_FOUND,
     "zadanie-nieznane": HTTPStatus.NOT_FOUND,
@@ -852,7 +852,7 @@ class Obsluga(BaseHTTPRequestHandler):
         try:
             wynik = self.usluga.pliki.json(serwer, operacja, parametry, czas_s=czas_s)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry["wpisy"] or [])} if "wpisy" in parametry else {}, zrodlo=self.zrodlo(),
+            dziennik.akcja("ostrzezenie", akcja=operacja, serwer=serwer, cel={"wpisy": len(parametry["wpisy"]) if isinstance(parametry.get("wpisy"), list) else 0} if "wpisy" in parametry else {}, zrodlo=self.zrodlo(),
                            wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
             raise
         paczka = kosz_wpisy.wpis_dziennika_paczki(wynik.get("wyniki"), obcieto=bool(wynik["obcieto"]) if operacja == "kosz-oproznij" and "obcieto" in wynik else None)
@@ -871,8 +871,8 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **self._kosz_zmiana("kosz-usun", {"wpisy": zadanie.get("wpisy")}, serwer, LIMIT_PRZYWRACANIA_S)})
 
     def _kosz_oproznij(self) -> None:
-        zadanie, serwer = self._pliki_zalogowany("kosz")
-        self._json({"ok": True, **self._kosz_zmiana("kosz-oproznij", {"potwierdzenie": zadanie.get("potwierdzenie")}, serwer, LIMIT_PRZYWRACANIA_S)})
+        _, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self._kosz_zmiana("kosz-oproznij", {}, serwer, LIMIT_PRZYWRACANIA_S)})
 
     def _pliki_pobierz(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1007,7 +1007,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **wynik})
 
     def _dziennik_poczty(self, operacja: str, cel: dict[str, Any], blad: BladAkcji | None) -> None:
-        """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła ani wpisane potwierdzenia."""
+        """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła."""
         if blad is None:
             dziennik.akcja("info", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         else:
@@ -1359,7 +1359,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _odwiedziny(self, nazwa: str) -> None:
         """Zestawienia odwiedzin obu serwerów (parametry w adresie); wymaga sesji, także od narzędzi lokalnych."""
         self._wymagaj_sesji(aktywnosc=False)
-        parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not v[0].isdigit() else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
+        parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not _liczba_ascii(v[0]) else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
         self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
 
     def _dostep_sprawdz(self) -> None:

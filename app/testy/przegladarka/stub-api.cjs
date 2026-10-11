@@ -11,6 +11,7 @@ const terminalStub = require("./stub-terminal.cjs");
 const sesjeStub = require("./stub-sesje.cjs");
 const utrzymanieStub = require("./stub-kosz-kopie-aktualizacje.cjs");
 const maszynyStub = require("./stub-maszyny.cjs");
+const configStub = require("./stub-config.cjs");
 
 const nasluch = process.argv[2];
 let stan = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
@@ -22,7 +23,6 @@ let numerTokenu = 0;
 // Dostęp: gotowe odpowiedzi „sprawdź dostęp” (wariant wybiera scenariusz.dostep), zapisane z prawdziwego kodu i pilnowane przez test Pythona.
 const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-probny.json"), "utf8"));
 const AKCJE_DOSTEPU = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz"];
-const AKCJE_Z_KLUCZAMI = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz"];
 const akcjeTokenow = {};
 const celeTokenow = {};
 // Porządek procesów: odpowiedź trasy /api/procesy/porzadek zapisana przez test obok stanu (porzadek.json), z kształtem z kodu usługi.
@@ -34,7 +34,7 @@ const ETAPY_DODAWANIA = ["dostep", "instalacja", "polaczenie"];
 // Eksplorator plików: mały system plików w pamięci (katalog → wpisy, plik → treść).
 function nowePliki() {
   return {
-    "/": ["etc", "danaco", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco": [],
+    "/": ["etc", "danaco-nexus", "srv"], "/etc": ["caddy", "hosts", "obraz.bin", "logo.png"], "/etc/caddy": ["Caddyfile"], "/danaco-nexus": [],
     "/srv": ["dane"], "/srv/dane": ["projekt", "notatki.txt", "skrot"], "/srv/dane/projekt": ["glowny.txt", "wspolny"], "/srv/dane/projekt/wspolny": ["a.txt"],
     pliki: { "/etc/hosts": "127.0.0.1 localhost\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null, "/etc/logo.png": null,
       "/srv/dane/notatki.txt": "n\n", "/srv/dane/projekt/glowny.txt": "g\n", "/srv/dane/projekt/wspolny/a.txt": "a\n" },
@@ -46,28 +46,28 @@ let pliki = nowePliki();
 function noweWpisyKosza() {
   const iso = (godziny) => new Date(Date.now() + godziny * 3600000).toISOString().replace(/\.\d+Z$/, "Z");
   const wpis = (znacznik, katalog, nazwa, typ, rozmiar, usunieto, wygasa) => ({
-    sciezka: `/danaco/kosz${katalog}/${znacznik}_${nazwa}`, nazwa, katalog_zrodlowy: katalog, zrodlo: `${katalog}/${nazwa}`, typ, rozmiar, usunieto: iso(usunieto), wygasa: iso(wygasa),
+    sciezka: `/danaco-nexus/danaco-trash${katalog}/${znacznik}_${nazwa}`, nazwa, katalog_zrodlowy: katalog, zrodlo: `${katalog}/${nazwa}`, typ, rozmiar, usunieto: iso(usunieto), wygasa: iso(wygasa),
   });
   return [
     wpis("2026-10-07T10-00-00-11-22", "/etc/caddy", "Caddyfile", "plik", 4096, -3, 9),
-    wpis("2026-10-07T07-30-00-12-23", "/danaco/projekty/x", "stary-projekt", "katalog", null, -5, 7),
-    wpis("2026-10-06T21-00-00-13-24", "/danaco/projekty/x", "raport.txt", "plik", 8192, -22, 2),
+    wpis("2026-10-07T07-30-00-12-23", "/danaco-nexus/danaco-projects/x", "stary-projekt", "katalog", null, -5, 7),
+    wpis("2026-10-06T21-00-00-13-24", "/danaco-nexus/danaco-projects/x", "raport.txt", "plik", 8192, -22, 2),
     wpis("2026-10-06T09-00-00-14-25", "/srv/dane", "dziennik-tygodnia.log", "plik", 120000, -34, 11),
   ];
 }
 let wpisyKosza = noweWpisyKosza();
-const rozmiaryKatalogowKosza = { "/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt": 1048576 };
-pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
-pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+const rozmiaryKatalogowKosza = { "/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt": 1048576 };
+pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+pliki.pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
 function noweStareKatalogi() {
-  pliki["/danaco/projekty"] = ["x"];
-  pliki["/danaco/projekty/x"] = ["raport.txt"];
-  pliki.pliki["/danaco/projekty/x/raport.txt"] = "obecny\n";
-  pliki["/danaco"] = ["projekty"];
+  pliki["/danaco-nexus/danaco-projects"] = ["x"];
+  pliki["/danaco-nexus/danaco-projects/x"] = ["raport.txt"];
+  pliki.pliki["/danaco-nexus/danaco-projects/x/raport.txt"] = "obecny\n";
+  pliki["/danaco-nexus"] = ["danaco-projects"];
 }
 noweStareKatalogi();
 // Punkty przywracania kopii: zamontowany punkt to katalog w pamięci z jednym woluminem (md5) i odpowiednikami plików „żywego” serwera.
-const KORZEN_KOPII = "/danaco/dane/punkty-kopii/montaz";
+const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const PLIKI_KOPII = {
   "/etc/hosts": "127.0.0.1 localhost\n10.0.0.5 stary-host\n", "/etc/fstab": "UUID=abc / ext4 defaults 0 1\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null,
   "/srv/dane/notatki.txt": "n\nstara linia\n", "/srv/dane/zgubiony.txt": "odzyskany\n", "/srv/dane/program.sh": "#!/bin/sh\n", "/srv/dane/projekt/glowny.txt": "g z kopii\n",
@@ -150,7 +150,7 @@ function przywrocZKopii(cialo) {
     if (cialo.konflikt === "nowa-nazwa") cel = polaczSciezki(plan.katalog, plan.nazwa.replace(/(\.[^.]+)?$/, " (kopia 2026-10-09 20-00)$1"));
     else {
       if (!plan.do_kosza) return [409, { ok: false, kod: "bez-kosza", komunikat: `${cel} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.` }];
-      wpisyKosza.unshift({ sciezka: `/danaco/kosz${plan.katalog}/2026-10-09T20-00-00-1-2_${plan.nazwa}`, nazwa: plan.nazwa, katalog_zrodlowy: plan.katalog, zrodlo: cel, typ: plan.cel.typ, rozmiar: plan.cel.rozmiar,
+      wpisyKosza.unshift({ sciezka: `/danaco-nexus/danaco-trash${plan.katalog}/2026-10-09T20-00-00-1-2_${plan.nazwa}`, nazwa: plan.nazwa, katalog_zrodlowy: plan.katalog, zrodlo: cel, typ: plan.cel.typ, rozmiar: plan.cel.rozmiar,
         usunieto: new Date().toISOString(), wygasa: new Date(Date.now() + 86400000).toISOString() });
       zastapiono = true;
     }
@@ -219,7 +219,7 @@ function dopiszHistorie(sciezki, akcja, szczegoly, wynikAkcji, komunikat) {
 }
 function opisWlasciwosci(s) {
   const wspolne = { sciezka: s, nazwa: nazwaSciezki(s) || "/", rodzaj_specjalny: null, na_dysku_b: 4096, zmieniono: "2026-10-06T20:00:00Z", dostep: "2026-10-07T08:30:00Z", zmieniono_wezel: "2026-10-06T20:00:01Z",
-    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", krytyczny: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco/kosz/"),
+    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", krytyczny: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco-nexus/danaco-trash/"),
     system_plikow: { typ: "ext4", zrodlo: "/dev/sda1", punkt: "/", calkowity_b: 107374182400, wolne_b: 53687091200 } };
   if (s in pliki.dowiazania) {
     return Object.assign(wspolne, { typ: "dowiazanie", rozmiar_b: pliki.dowiazania[s].length, prawa_tekst: "lrwxrwxrwx", prawa_oktalnie: "0777", cel: pliki.dowiazania[s], cel_istnieje: true, cel_katalog: true,
@@ -260,7 +260,7 @@ function proponowanaNazwa(nazwa, slowo) {
 function spakujZaznaczone(cialo) {
   const katalogZrodel = cialo.sciezka;
   if (!Array.isArray(pliki[katalogZrodel])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalogZrodel}.` }];
-  if (katalogZrodel.startsWith("/danaco/kosz")) return [403, { ok: false, kod: "kosz-tylko-odczyt", komunikat: "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić." }];
+  if (katalogZrodel.startsWith("/danaco-nexus/danaco-trash")) return [403, { ok: false, kod: "kosz-tylko-odczyt", komunikat: "Kosz jest tylko do odczytu. Przywróć wpis, żeby go zmienić." }];
   for (const n of cialo.nazwy) if (!istniejeWpis(polaczSciezki(katalogZrodel, n))) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${polaczSciezki(katalogZrodel, n)}.` }];
   const katalog = cialo.katalog || katalogZrodel;
   if (!Array.isArray(pliki[katalog])) return [404, { ok: false, kod: "nie-ma", komunikat: `Nie ma katalogu ${katalog}.` }];
@@ -588,7 +588,7 @@ function obslugaPoczty(zadanie, wynik, adres, cialo) {
     case "konto-usun":
       if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
       if (chronione()) return;
-      if (cialo.potwierdzenie !== konto.adres) return bladPoczty(zadanie, wynik, 400, "potwierdzenie-niezgodne", "Wpisany adres nie zgadza się z adresem usuwanego konta.");
+      licznik.pocztaUsuniecia = (licznik.pocztaUsuniecia || []).concat([{ operacja: "konto-usun", pola: Object.keys(cialo).sort() }]);
       poczta.domeny.forEach((d) => { d.konta = d.konta.filter((k) => k.id !== konto.id); });
       return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres });
     case "domena-dodaj": {
@@ -600,7 +600,7 @@ function obslugaPoczty(zadanie, wynik, adres, cialo) {
     }
     case "domena-usun":
       if (!domena) return bladPoczty(zadanie, wynik, 404, "domena-nieznana", "Nie ma takiej domeny na serwerze pocztowym.");
-      if (cialo.potwierdzenie !== domena.nazwa) return bladPoczty(zadanie, wynik, 400, "potwierdzenie-niezgodne", "Wpisana nazwa nie zgadza się z nazwą usuwanej domeny.");
+      licznik.pocztaUsuniecia = (licznik.pocztaUsuniecia || []).concat([{ operacja: "domena-usun", pola: Object.keys(cialo).sort() }]);
       if (domena.konta.length) return bladPoczty(zadanie, wynik, 409, "domena-niepusta", "Domena ma jeszcze konta albo aliasy. Usuń je najpierw.");
       poczta.domeny = poczta.domeny.filter((d) => d.id !== domena.id);
       return odpowiedz(zadanie, wynik, 200, { ok: true, id: domena.id, nazwa: domena.nazwa });
@@ -653,19 +653,17 @@ function odpowiedz(zadanie, wynik, kod, tresc) {
 
 function przygotowanie(cialo) {
   const restartSerwera = cialo && cialo.akcja === "restart-serwera";
-  const zKluczami = cialo && AKCJE_Z_KLUCZAMI.includes(cialo.akcja);
   const token = "token-" + (++numerTokenu);
   akcjeTokenow[token] = cialo && cialo.akcja;
   celeTokenow[token] = cialo && cialo.cel;
   if (cialo && cialo.akcja === "zakoncz-pozostalosci") return przygotowaniePozostalosci(cialo, token);
   if (cialo && cialo.akcja === "usun-katalog") {
-    const nazwaKatalogu = cialo.cel.sciezka.split("/").pop();
     return {
       ok: true, token, opis: `Przenieść katalog ${cialo.cel.sciezka} do kosza na serwerze ${cialo.serwer}?`, skutek: "Katalog trafi do kosza.",
       ostrzezenia: ["Katalog razem z całą zawartością trafi do kosza serwera. Programy, które z niego korzystają, mogą przestać działać.", "Miejsce na dysku zwolni się dopiero po opróżnieniu kosza."],
       ryzyko: "wysokie", ryzyko_opis: "Wysokie ryzyko — w katalogu mogą być dane i konfiguracja używane przez działające programy.", odwracalne: "tak",
       cofniecie: "Do czasu czyszczenia kosza katalog można przywrócić w eksploratorze plików (Kosz).", szczegoly: [{ etykieta: "Katalog", wartosc: cialo.cel.sciezka }],
-      potwierdzenie_dodatkowe: { wpisz: nazwaKatalogu, tekst: "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę: " + nazwaKatalogu }, wygasa_s: scenariusz.wygasa_s,
+      wygasa_s: scenariusz.wygasa_s,
     };
   }
   const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
@@ -687,16 +685,6 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
-      : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
-      : cialo && (cialo.akcja === "zatrzymaj-kontener" || cialo.akcja === "usun-kontener") ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
-      : cialo && cialo.akcja === "zablokuj-adres-w-zaporze" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić blokadę, wpisz adres: " + cialo.cel.adres }
-      : cialo && cialo.akcja === "zdejmij-blokade-fail2ban" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić zdjęcie blokady, wpisz adres: " + cialo.cel.adres }
-      : cialo && ["usun-konto", "ustaw-haslo-konta", "dodaj-klucz-ssh"].includes(cialo.akcja) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić, wpisz nazwę konta: " + cialo.cel.konto }
-      : cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
-      : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
-      : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
-        : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -710,7 +698,6 @@ function przygotowaniePozostalosci(cialo, token) {
     ryzyko: "niskie", ryzyko_opis: "Niskie ryzyko — to procesy po zakończonej sesji i nikt na nie nie czeka.", odwracalne: "nie", cofniecie: "Zakończonych procesów nie da się wznowić.",
     szczegoly: [{ etykieta: "Grupy", wartosc: grupy.map((g) => g.nazwa).join("; ") }, { etykieta: "Procesów razem", wartosc: `${procesy}, pamięć 520,0 MiB` },
       ...grupy.flatMap((g) => g.czlonkowie.map((c) => ({ etykieta: "PID " + c.pid, wartosc: c.nazwa + ", pamięć 90,0 MiB, działa od 16 godz." })))],
-    potwierdzenie_dodatkowe: { wpisz: "zakończ", tekst: `Aby potwierdzić zakończenie ${procesy} procesów, wpisz słowo: zakończ` },
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -728,8 +715,8 @@ function wpisyDziennika() {
   ];
   const wyciszenia = scenariusz.dziennikAlarmy ? [
     { czas: czas(1), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "zadanie:danaco-aio-kopia.timer:blad:krytyczny", na: "rano" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-11 o 08:00: Kopia zapasowa nie została wykonana." },
-    { czas: czas(2), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco:krytyczny", na: "4h" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-10 o 18:00: Dysk /danaco jest zapełniony." },
-    { czas: czas(3), akcja: "zdejmij-wyciszenie-alarmu", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco:krytyczny" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Wyciszenie zdjęte. Powiadomienia o tym alarmie wróciły." },
+    { czas: czas(2), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco-nexus:krytyczny", na: "4h" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-10 o 18:00: Dysk /danaco-nexus jest zapełniony." },
+    { czas: czas(3), akcja: "zdejmij-wyciszenie-alarmu", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco-nexus:krytyczny" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Wyciszenie zdjęte. Powiadomienia o tym alarmie wróciły." },
   ] : [];
   return [
     ...wyciszenia,
@@ -899,7 +886,7 @@ function montowaniaProbne() {
   return {
     montowania: [
       m("/", "/dev/md3", "ext4", "rw,relatime,stripe=256", 29 * GIB, 15 * GIB), m("/boot", "/dev/md2", "ext4", "ro,noexec,relatime", 1 * GIB, 0.5 * GIB),
-      m("/danaco", "/dev/md4", "xfs", "rw,relatime,noexec", 3000 * GIB, 900 * GIB), m("/mnt/udzial-komputera-z-bardzo-dluga-nazwa", "//192.0.2.20/dokumenty", "cifs", "rw,relatime,vers=3.1.1", 500 * GIB, 120 * GIB),
+      m("/danaco-nexus", "/dev/md4", "xfs", "rw,relatime,noexec", 3000 * GIB, 900 * GIB), m("/mnt/udzial-komputera-z-bardzo-dluga-nazwa", "//192.0.2.20/dokumenty", "cifs", "rw,relatime,vers=3.1.1", 500 * GIB, 120 * GIB),
       m("/sys", "sysfs", "sysfs", "rw,nosuid,nodev,noexec", 0, 0, { wirtualny: true }), m("/proc", "proc", "proc", "rw,nosuid", 0, 0, { wirtualny: true }),
     ],
     pominiete: 29, pobrano: iso0(0),
@@ -982,7 +969,7 @@ function historiaAlarmowProbna(serwer) {
   const wpis = (id, poziom, obszar, tekst, odMin, doMin) => ({ id, poziom, obszar, tekst, od: czas(odMin), do: czas(doMin) });
   const wpisy = {
     "danaco-nexus": [
-      wpis("dysk:/danaco:ostrzezenie", "ostrzezenie", "dysk", "Dysk /danaco jest zapełniony w 83% (zostało 90 GiB).", 300, 200),
+      wpis("dysk:/danaco-nexus:ostrzezenie", "ostrzezenie", "dysk", "Dysk /danaco-nexus jest zapełniony w 83% (zostało 90 GiB).", 300, 200),
       wpis("usluga:danaco-poczta.service:ostrzezenie", "ostrzezenie", "usluga", "Usługa danaco-poczta.service zatrzymała się z błędem.", 1500, 1480),
       wpis("zadanie:danaco-aio-kopia.timer:blad:krytyczny", "krytyczny", "zadanie", "Kopia zapasowa nie została wykonana.", 3000, 2900),
     ],
@@ -1011,7 +998,7 @@ function odczytZarzadzania(cialo) {
 
 function wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja) {
   const cel = celeTokenow[cialo.token] || {};
-  licznik.bezpieczenstwo = { akcja, cel, potwierdzenie: cialo.potwierdzenie, pola: Object.keys(cialo).sort() };
+  licznik.bezpieczenstwo = { akcja, cel, pola: Object.keys(cialo).sort() };
   let komunikat = "Akcja została wykonana.";
   if (akcja === "zablokuj-adres-w-zaporze") {
     bezpieczenstwo.blokady.unshift({ adres: cel.adres, komentarz: cel.komentarz });
@@ -1040,12 +1027,12 @@ function wykonanie(zadanie, wynik, cialo) {
   const celAkcji = cialo && celeTokenow[cialo.token];
   if (s === "ok" && (AKCJE_BEZPIECZENSTWA.includes(akcja) || (akcja === "usun-regule-zapory" && celAkcji && String(celAkcji.regula).includes("| DENY IN |")))) return wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja);
   if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
-    licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
+    licznik.wykonanieDostepu = { akcja, pola: Object.keys(cialo).sort() };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
   }
   if (s === "ok" && akcja === "usun-katalog") {
     const cel = celeTokenow[cialo.token];
-    (licznik.usunKatalog = licznik.usunKatalog || []).push({ cel, potwierdzenie: cialo.potwierdzenie });
+    (licznik.usunKatalog = licznik.usunKatalog || []).push({ cel, pola: Object.keys(cialo).sort() });
     usunieteKatalogi.add(cel.sciezka);
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: `Katalog ${cel.sciezka} trafił do kosza. Można go przywrócić z kosza przed jego najbliższym czyszczeniem.`, szczegoly: { sciezka: cel.sciezka } });
   }
@@ -1056,7 +1043,7 @@ function wykonanie(zadanie, wynik, cialo) {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: `Proces został zakończony po prośbie o zakończenie (po 0,3 s).`, szczegoly: { pid: cel.pid, sygnal: "SIGTERM" } });
   }
   if (s === "ok" && akcja === "zakoncz-pozostalosci") {
-    licznik.zakonczPozostalosci = { cel: celeTokenow[cialo.token], potwierdzenie: cialo.potwierdzenie };
+    licznik.zakonczPozostalosci = { cel: celeTokenow[cialo.token], pola: Object.keys(cialo).sort() };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Zakończono 11 procesów z 11 — PID 4100, 4101, 4200.", szczegoly: { grupy: 2, zakonczone: 11, po_prosbie: 10, silowo: 1, nadal_dzialaja: 0, pominiete: 0 } });
   }
   if (s === "ok") {
@@ -1085,6 +1072,7 @@ http.createServer((zadanie, wynik) => {
     if (sesjeStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (utrzymanieStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (maszynyStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, stan: () => stan })) return;
+    if (configStub.obsluz(zadanie, wynik, adresBezZapytania, cialo, tresc, { odpowiedz, naglowki, scenariusz, licznik, katalog: path.dirname(process.argv[3]) })) return;
     if (adresBezZapytania === "/api/strony/szczegoly") {
       licznik.szczegoly += 1;
       if (scenariusz.sesja === "wygasla") return odpowiedz(zadanie, wynik, 401, { ok: false, kod: "sesja-wygasla", komunikat: "Zaloguj się, żeby zobaczyć stan serwerów." });
@@ -1158,8 +1146,8 @@ http.createServer((zadanie, wynik) => {
         bezpieczenstwo = noweBezpieczenstwo();
         zamontowanaKopia = null;
         wpisyKosza = noweWpisyKosza();
-        pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
-        pliki.pliki["/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
+        pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt"] = ["a.txt"];
+        pliki.pliki["/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt/a.txt"] = "z kosza\n";
         noweStareKatalogi();
         urzadzeniaPush = [];
         kluczeUrzadzen = [];
@@ -1304,14 +1292,14 @@ http.createServer((zadanie, wynik) => {
         if (odmowaKopii(zadanie, wynik, s)) return;
         if (!Array.isArray(pliki[s])) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
         const wpisy = pliki[s].map((n) => wpisPliku(s, n)).sort((a, b) => (a.typ === "katalog" ? 0 : 1) - (b.typ === "katalog" ? 0 : 1) || a.nazwa.localeCompare(b.nazwa));
-        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {})));
+        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, wpisy, razem: wpisy.length, obcieto: false }, s.startsWith("/danaco-nexus/danaco-trash/") ? { kosz: true } : {})));
       }
       case "/api/pliki/tekst": {
         const s = cialo && cialo.sciezka;
         if (odmowaKopii(zadanie, wynik, s)) return;
         if (pliki.pliki[s] === null) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "plik-binarny", komunikat: "To nie jest plik tekstowy. Możesz go pobrać." });
         if (typeof pliki.pliki[s] !== "string") return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma", komunikat: `Nie ma ${s}.` });
-        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco/kosz/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));
+        return odpowiedz(zadanie, wynik, 200, oznaczKopie(s, Object.assign({ ok: true, sciezka: s, tresc: pliki.pliki[s], zmieniono_ns: String(czasPliku[s] || 1), rozmiar: pliki.pliki[s].length }, s.startsWith("/danaco-nexus/danaco-trash/") ? { kosz: true } : {}, s.startsWith("/etc/sudoers") ? { krytyczny: true } : {})));
       }
       case "/api/pliki/zapisz": {
         const s = cialo.sciezka;
@@ -1438,7 +1426,7 @@ http.createServer((zadanie, wynik) => {
         const wolno = cialo.sciezka.endsWith("notatki.txt") ? 1500 : 0;
         return setTimeout(() => odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, zmieniono: liczby, bledy, liczba_bledow: bledy.length,
           pominiete: { dowiazania: 0, twarde_dowiazania: 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 }, niepelny: false, uwagi: [],
-          dziennik_cofania: "/danaco-nexus/danaco-services/danaco-diagnostic/logs/uprawnienia-cofanie-probne.jsonl",
+          dziennik_cofania: "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/uprawnienia-cofanie-probne.jsonl",
           bylo: { wlasciciel: przed.wlasciciel, grupa: przed.grupa, prawa: "0" + przed.oktalnie }, jest: { wlasciciel: jest.wlasciciel, grupa: jest.grupa, prawa: "0" + jest.oktalnie } }), wolno);
       }
       case "/api/pliki/szukaj": {
@@ -1493,8 +1481,8 @@ http.createServer((zadanie, wynik) => {
       case "/api/kosz/lista":
         licznik.listaKosza = (licznik.listaKosza || 0) + 1;
         if (scenariusz.kosz === "brak-kosza") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: false, wpisy: [], korzenie: [] });
-        if (scenariusz.kosz === "pusty") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: [], korzenie: ["/danaco/kosz"], teraz: new Date().toISOString() });
-        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: wpisyKosza, obcieto: false, korzenie: ["/danaco/kosz"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisyKosza[0] ? wpisyKosza[0].wygasa : null });
+        if (scenariusz.kosz === "pusty") return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: [], korzenie: ["/danaco-nexus/danaco-trash"], teraz: new Date().toISOString() });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, dostepny: true, wpisy: wpisyKosza, obcieto: false, korzenie: ["/danaco-nexus/danaco-trash"], teraz: new Date().toISOString(), nastepne_czyszczenie: wpisyKosza[0] ? wpisyKosza[0].wygasa : null });
       case "/api/kosz/rozmiar": {
         licznik.rozmiaryKosza = cialo.sciezki;
         const rozmiary = {};
@@ -1538,8 +1526,7 @@ http.createServer((zadanie, wynik) => {
       }
       case "/api/kosz/oproznij": {
         licznik.oproznienia = (licznik.oproznienia || []).concat([cialo]);
-        const slowo = String((cialo && cialo.potwierdzenie) || "").normalize("NFC").trim().toLocaleLowerCase("pl");
-        if (slowo !== "opróżnij" || scenariusz.kosz === "oproznij-odmowa") return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "potwierdzenie-niezgodne", komunikat: "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte." });
+        if (scenariusz.kosz === "oproznij-odmowa") return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "blad-wykonania", komunikat: "Serwer odmówił opróżnienia kosza — nic nie zostało usunięte." });
         const czesciowo = scenariusz.kosz === "oproznij-czesciowo";
         const obcieto = scenariusz.kosz === "oproznij-obcieto";
         const wyniki = (obcieto ? wpisyKosza.slice(0, -1) : wpisyKosza).map((w, i) => (czesciowo && i === 0

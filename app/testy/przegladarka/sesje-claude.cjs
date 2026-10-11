@@ -1,6 +1,6 @@
 // Scenariusze widoku Sesje Claude w prawdziwej przeglądarce na serwerze próbnym API: pełna lista (procesy i sesje zapisane obu serwerów),
 // brak znaczników szablonu, filtry (stan, serwer, konto, rodzaj, szukanie), katalog w eksploratorze, usunięcie przez kosz z potwierdzeniem,
-// zakończenie sesji w użyciu po wpisaniu słowa, opis i przebieg rozmowy ze stronami, polecenia przejęcia, błąd pobierania, 400 px i axe-core.
+// zakończenie sesji w użyciu zwykłym oknem potwierdzenia, opis i przebieg rozmowy ze stronami, polecenia przejęcia, błąd pobierania, 400 px i axe-core.
 // Uruchomienie: node sesje-claude.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -204,17 +204,14 @@ async function scenariuszZakonczenia(przegladarka) {
   await czekajNaListe(strona);
   await wiersz(strona, "Rozbudowa asystenta").locator("button", { hasText: "Zakończ" }).click();
   const okno = strona.locator("#okno-akcji");
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
-  wynik("zakończenie sesji w użyciu: wyraźne ostrzeżenie i pole do wpisania słowa", /w użyciu/.test(await tekst(okno)) && /zakończ/.test(await tekst(okno)));
-  await okno.locator("#okno-potwierdzenie").fill("tak");
-  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
+  wynik("zakończenie sesji w użyciu: wyraźne ostrzeżenie i wysokie ryzyko, bez pola do wpisywania słowa", /w użyciu/.test(await tekst(okno)) && /Ryzyko wysokie/.test(await tekst(okno)) && (await okno.locator("input, textarea").count()) === 0 && !/wpisz/i.test(await tekst(okno)));
   let l = await licznik();
-  wynik("zakończenie: złe słowo nic nie wysyła", l.sesjeClaude.wykonania.length === 0);
-  await okno.locator("#okno-potwierdzenie").fill("zakończ");
+  wynik("zakończenie: samo otwarcie okna nic nie wysyła", l.sesjeClaude.wykonania.length === 0);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   l = await licznik();
-  wynik("zakończenie: akcja zakoncz-sesje-claude z PID, czasem startu i słowem", l.sesjeClaude.wykonania.length === 1 && l.sesjeClaude.wykonania[0].akcja === "zakoncz-sesje-claude" && l.sesjeClaude.wykonania[0].cel.pid === 7100 && l.sesjeClaude.wykonania[0].potwierdzenie === "zakończ", JSON.stringify(l.sesjeClaude.wykonania));
+  wynik("zakończenie: akcja zakoncz-sesje-claude z PID i czasem startu, bez wpisanego słowa", l.sesjeClaude.wykonania.length === 1 && l.sesjeClaude.wykonania[0].akcja === "zakoncz-sesje-claude" && l.sesjeClaude.wykonania[0].cel.pid === 7100 && l.sesjeClaude.wykonania[0].potwierdzenie === null, JSON.stringify(l.sesjeClaude.wykonania));
   await kontekst.close();
 }
 
@@ -273,7 +270,7 @@ async function scenariuszProcesuSesji(przegladarka) {
   const { kontekst, strona } = await otworz(przegladarka, { trasa: `${OBSZAR}/7100-8100` });
   await strona.locator("h1").waitFor({ timeout: 10000 });
   const glowna = await tekst(strona.locator("#widok"));
-  wynik("proces sesji w użyciu: można zakończyć po wpisaniu słowa, link do opisu i przebiegu", /zakończ/.test(glowna) && (await strona.locator("button", { hasText: "Zakończ sesję" }).count()) === 1
+  wynik("proces sesji w użyciu: można zakończyć, link do opisu i przebiegu", /zakończ/i.test(glowna) && (await strona.locator("button", { hasText: "Zakończ sesję" }).count()) === 1
     && (await strona.locator(`a[href="${OBSZAR}/${W_UZYCIU}"]`).count()) === 1, glowna.slice(0, 300));
   await kontekst.close();
 }

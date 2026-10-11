@@ -180,7 +180,7 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
         self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("niskie", "tak"))
 
     def test_zatrzymanie_i_uruchomienie(self) -> None:
-        wynik = self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"], potwierdzenie="samotny-1")
+        wynik = self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
         self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany.")
         self.assertIn(("POST", "/containers/samotny-1/stop?t=10"), self.docker.zadania)
         self.assertFalse(self.docker.kontenery["samotny-1"]["State"]["Running"])
@@ -203,12 +203,12 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
         self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "nie-ma"}), "cel-zmienil-sie")
         token = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"]
         del self.docker.kontenery["samotny-1"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="samotny-1"), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
 
     def test_stan_zmienil_sie_po_przygotowaniu(self) -> None:
         token = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"]
         self.docker.kontenery["samotny-1"]["State"]["Running"] = False
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="samotny-1"), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
 
     def test_odmowa_dockera_ma_zamaskowany_komunikat(self) -> None:
         token = self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})["token"]
@@ -230,7 +230,7 @@ class TestAkcjiKontenerow(PodstawaKontenerow):
             self.assertEqual(self.kod_bledu(self.przygotuj, ka.ZATRZYMAJ, {"kontener": "samotny-1"}), "blad-wykonania")
 
     def test_wpis_w_dzienniku_akcji(self) -> None:
-        self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"], potwierdzenie="samotny-1")
+        self.wykonaj(self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})["token"])
         self.assertTrue(any(w["akcja"] == ka.ZATRZYMAJ and w["cel"] == {"kontener": "samotny-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
 
 
@@ -250,11 +250,11 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
     def usuniecia(self) -> list[tuple[str, str]]:
         return [z for z in self.docker.zadania if z[0] == "DELETE"]
 
-    def test_opis_usuniecia_wymaga_nazwy_i_mowi_o_wolumenach(self) -> None:
+    def test_opis_usuniecia_mowi_o_wolumenach_i_nie_wymaga_wpisywania(self) -> None:
         opis = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})
         self.assertEqual(opis["opis"], "Usunąć zatrzymany kontener sklep-stary-1 z serwera danaco-nexus?")
         self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("srednie", "czesciowo"))
-        self.assertEqual(opis["potwierdzenie_dodatkowe"], {"wpisz": "sklep-stary-1", "tekst": "Aby potwierdzić usunięcie kontenera, wpisz jego nazwę: sklep-stary-1"})
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         tekst = " ".join(opis["ostrzezenia"])
         self.assertIn("Wolumeny i podłączone katalogi zostają na dysku", tekst)
         self.assertIn("projektu Docker Compose „sklep”", tekst)
@@ -268,16 +268,16 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
         self.assertNotIn("Wolumeny i katalogi", [s["etykieta"] for s in opis["szczegoly"]])
 
     def test_usuniecie_wysyla_delete_bez_wolumenow_i_bez_wymuszenia(self) -> None:
-        wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"], potwierdzenie="sklep-stary-1")
+        wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"])
         self.assertEqual(wynik["komunikat"], "Kontener sklep-stary-1 został usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.")
         identyfikator = hashlib.sha256(b"sklep-stary-1").hexdigest()
         self.assertEqual(self.usuniecia(), [("DELETE", f"/containers/{identyfikator}?v=0&force=0&link=0")])
         self.assertNotIn("sklep-stary-1", self.docker.kontenery)
         self.assertTrue(any(w["akcja"] == ka.USUN and w["cel"] == {"kontener": "sklep-stary-1"} and w["wynik"] == "ok" for w in self.dziennik.ostatnie_akcje(10)))
 
-    def test_bledna_nazwa_niczego_nie_usuwa(self) -> None:
+    def test_samo_przygotowanie_niczego_nie_usuwa(self) -> None:
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep"), "potwierdzenie-niezgodne")
+        self.assertTrue(token)
         self.assertEqual(self.usuniecia(), [])
         self.assertIn("sklep-stary-1", self.docker.kontenery)
 
@@ -322,7 +322,7 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
     def test_kontener_ktory_ruszyl_po_przygotowaniu_nie_jest_usuniety(self) -> None:
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
         self.docker.kontenery["sklep-stary-1"]["State"].update({"Running": True, "Status": "running"})
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep-stary-1"), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
         self.assertEqual(self.usuniecia(), [])
 
     def test_kontener_utworzony_od_nowa_pod_ta_sama_nazwa_nie_jest_usuniety(self) -> None:
@@ -345,7 +345,7 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
         self.docker.kod_zmiany = 409
         with self.assertRaises(BladAkcji) as kontekst:
-            self.wykonaj(token, potwierdzenie="sklep-stary-1")
+            self.wykonaj(token)
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         self.assertIn("driver failed", kontekst.exception.komunikat)
         self.assertNotIn("sekret123", kontekst.exception.komunikat)
@@ -353,13 +353,13 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
     def test_kontener_zniknal_miedzy_krokami(self) -> None:
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
         del self.docker.kontenery["sklep-stary-1"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="sklep-stary-1"), "cel-zmienil-sie")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
 
     def test_docker_przyjal_polecenie_ale_kontener_zostal(self) -> None:
         token = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"]
         self.docker.zostaw_po_usunieciu = True
         with self.assertRaises(BladAkcji) as kontekst:
-            self.wykonaj(token, potwierdzenie="sklep-stary-1")
+            self.wykonaj(token)
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         self.assertIn("nadal jest na liście", kontekst.exception.komunikat)
 
@@ -452,8 +452,7 @@ class TestKontenerowKrytycznych(PodstawaKontenerow):
 
     def test_restart_krytycznego_po_identyfikatorze_ma_opis_skutku_bez_wpisywania_nazwy(self) -> None:
         opis = self.przygotuj(ka.RESTART, {"kontener": self.docker.kontenery["postgres-glowny"]["Id"][:12]})
-        self.assertIsNone(opis["potwierdzenie_dodatkowe"])
-        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("na czas restartu stracą połączenie", opis["krytyczne"])
 
     def test_kontener_bez_nazwy_w_inspekcji_jest_traktowany_jak_zwykly(self) -> None:
@@ -463,24 +462,28 @@ class TestKontenerowKrytycznych(PodstawaKontenerow):
 
     def test_restart_krytycznego_ma_wysokie_ryzyko_i_wykonuje_sie_bez_wpisywania_nazwy(self) -> None:
         opis = self.przygotuj(ka.RESTART, {"kontener": "postgres-glowny"})
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]), ("wysokie", None))
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("kontener krytyczny", opis["krytyczne"])
         wynik = self.wykonaj(opis["token"])
         self.assertIn("uruchomiony ponownie", wynik["komunikat"])
 
-    def test_restart_zwyklego_kontenera_nie_wymaga_wpisania_nazwy(self) -> None:
+    def test_restart_zwyklego_kontenera_ma_srednie_ryzyko_bez_wpisywania(self) -> None:
         opis = self.przygotuj(ka.RESTART, {"kontener": "samotny-1"})
-        self.assertEqual((opis["potwierdzenie_dodatkowe"], opis["ryzyko"]), (None, "srednie"))
+        self.assertEqual(opis["ryzyko"], "srednie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
 
-    def test_zatrzymanie_kazdego_kontenera_wymaga_wpisania_nazwy(self) -> None:
+    def test_zatrzymanie_kontenera_nie_wymaga_wpisania_nazwy(self) -> None:
         opis = self.przygotuj(ka.ZATRZYMAJ, {"kontener": "samotny-1"})
-        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "samotny-1")
-        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="samotny"), "potwierdzenie-niezgodne")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertTrue(self.docker.kontenery["samotny-1"]["State"]["Running"])
+        self.wykonaj(opis["token"])
+        self.assertFalse(self.docker.kontenery["samotny-1"]["State"]["Running"])
 
     def test_uruchomienie_zatrzymanego_chronionego_kontenera_jest_dozwolone(self) -> None:
         opis = self.przygotuj(ka.URUCHOM, {"kontener": "postgres-stop"})
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]), ("niskie", None))
+        self.assertEqual(opis["ryzyko"], "niskie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("uruchomiony", self.wykonaj(opis["token"])["komunikat"])
 
     def test_rozpoznanie_krytycznego_kontenera_nie_zalezy_od_ustawien_ani_wielkosci_liter(self) -> None:

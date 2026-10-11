@@ -148,15 +148,19 @@ const PO_SKRYPCIE = [
   [/^#!.*\b(node|deno|bun)\b/, "javascript"],
 ];
 
+// Tylko własne klucze map: plik `constructor` albo `a.constructor` nie może dać funkcji z prototypu zamiast nazwy języka.
+const wlasna = (mapa, klucz) => (Object.prototype.hasOwnProperty.call(mapa, klucz) ? mapa[klucz] : undefined);
+
 export function rozpoznajJezyk(nazwa, tresc) {
-  const plik = String(nazwa || "").split("/").pop().toLowerCase();
-  if (PO_NAZWIE[plik]) return PO_NAZWIE[plik];
-  if (/^(nginx|sites-available|sites-enabled)/.test(plik)) return "nginx";
+  const sciezka = String(nazwa || "").toLowerCase();
+  const plik = sciezka.split("/").pop();
+  const poNazwie = wlasna(PO_NAZWIE, plik);
+  if (poNazwie) return poNazwie;
   const kropka = plik.lastIndexOf(".");
-  if (kropka > 0 || (kropka === 0 && plik.length > 1 && !PO_NAZWIE[plik])) {
-    const rozszerzenie = plik.slice(kropka + 1);
-    if (PO_ROZSZERZENIU[rozszerzenie]) return PO_ROZSZERZENIU[rozszerzenie];
-  }
+  const jezykRozszerzenia = kropka >= 0 ? wlasna(PO_ROZSZERZENIU, plik.slice(kropka + 1)) : undefined;
+  // Pliki w katalogach nginx (`/etc/nginx/conf.d/api.conf`, `sites-available/strona`) to konfiguracja nginx, o ile rozszerzenie nie wskazuje innego języka.
+  if (/(^|\/)(nginx|sites-available|sites-enabled)\//.test(sciezka) && (!jezykRozszerzenia || jezykRozszerzenia === "ini")) return "nginx";
+  if (jezykRozszerzenia) return jezykRozszerzenia;
   const pierwszy = String(tresc || "").split("\n", 1)[0];
   for (const [wzor, jezyk] of PO_SKRYPCIE) if (wzor.test(pierwszy)) return jezyk;
   return null;

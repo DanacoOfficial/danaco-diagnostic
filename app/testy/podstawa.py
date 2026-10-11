@@ -211,6 +211,14 @@ class PrzypadekZKatalogiem(unittest.TestCase):
         self._katalog = tempfile.TemporaryDirectory(prefix="diag-test-", dir=os.environ.get("TMPDIR") or None)
         self.addCleanup(self._katalog.cleanup)
         self.katalog = Path(self._katalog.name)
+        # Katalog tymczasowy konta ma domyślne ACL (np. konto usługi), które katalog testu by dziedziczył; testy uprawnień
+        # zakładają czysty katalog bez ACL, więc dziedziczone wpisy są zdejmowane.
+        for atrybut in ("system.posix_acl_default", "system.posix_acl_access"):
+            try:
+                os.removexattr(self.katalog, atrybut)
+            except OSError:
+                pass
+        os.chmod(self.katalog, 0o700)
         # Testy nie mają prawa zapisu w korzeniach prawdziwych montowań, więc prywatny katalog roboczy kopii zakłada się w katalogu testu.
         zalozenie = mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow",
                                side_effect=lambda rzeczywisty, _urzadzenie: str(self.katalog) if rzeczywisty.startswith(str(self.katalog)) else None)

@@ -500,8 +500,8 @@ class TestUsuwaniaZKosza(PodstawaKosza):
 
 
 class TestOproznianiaKosza(PodstawaKosza):
-    def oproznij(self, slowo: str = "opróżnij") -> dict:
-        return kosz_wpisy.oproznij({"potwierdzenie": slowo}, self.kosz)
+    def oproznij(self) -> dict:
+        return kosz_wpisy.oproznij(self.kosz)
 
     def test_usuwa_wszystkie_wpisy_z_podkatalogow_i_zostawia_obce_pliki(self) -> None:
         pliki = [self.wpis(self.zrodlo, "a"), self.wpis(self.zrodlo / "glebiej", "b"), self.wpis(Path("/etc/danaco"), "c")]
@@ -522,24 +522,18 @@ class TestOproznianiaKosza(PodstawaKosza):
         paczka = kosz_wpisy.wpis_dziennika_paczki(self.oproznij()["wyniki"])
         self.assertEqual((paczka["wynik"], paczka["cel"]["liczba"], paczka["cel"]["udane"], paczka["cel"]["nieudane"]), ("ok", 3, 3, 0))
 
-    def test_slowo_potwierdzenia_jest_wymagane_i_niczego_nie_usuwa(self) -> None:
+    def test_oproznienie_nie_wymaga_wpisanego_slowa_i_ignoruje_dawne_pole(self) -> None:
         wpis = self.wpis(self.zrodlo, "a")
-        for slowo in ("", "usuń", None, 5, "opróżnij kosz"):
-            with self.subTest(slowo=slowo), self.assertRaises(BladPliku) as blad:
-                self.oproznij(slowo)
-            self.assertEqual(blad.exception.kod, "potwierdzenie-niezgodne")
-        self.assertTrue(wpis.exists())
-
-    def test_slowo_bez_wielkosci_liter_i_z_odstepami_wystarcza(self) -> None:
-        self.wpis(self.zrodlo, "a")
-        self.assertEqual(self.oproznij("  OPRÓŻNIJ ")["wyniki"][0]["status"], "usunieto")
+        wynik = kosz_wpisy.wykonaj("kosz-oproznij", {"potwierdzenie": "cokolwiek"}, self.zasady, io.BytesIO(), io.BytesIO(), glowny_kosz=self.kosz)
+        self.assertEqual(wynik["wyniki"][0]["status"], "usunieto")
+        self.assertFalse(wpis.exists())
 
     def test_pusty_kosz_daje_pusty_wynik(self) -> None:
         self.assertEqual(self.oproznij(), {"wyniki": [], "obcieto": False})
 
     def test_brak_kosza_to_odmowa(self) -> None:
         with self.assertRaises(BladPliku) as blad:
-            kosz_wpisy.oproznij({"potwierdzenie": "opróżnij"}, self.katalog / "nie-ma")
+            kosz_wpisy.oproznij(self.katalog / "nie-ma")
         self.assertEqual(blad.exception.kod, "brak-kosza")
 
     def test_wiele_paczek_i_limit_wpisow(self) -> None:
@@ -593,7 +587,7 @@ class TestOproznianiaKosza(PodstawaKosza):
 
     def test_operacja_przez_punkt_wejscia(self) -> None:
         wpis = self.wpis(self.zrodlo, "a")
-        wynik = kosz_wpisy.wykonaj("kosz-oproznij", {"potwierdzenie": "opróżnij"}, self.zasady, io.BytesIO(), io.BytesIO(), glowny_kosz=self.kosz)
+        wynik = kosz_wpisy.wykonaj("kosz-oproznij", {}, self.zasady, io.BytesIO(), io.BytesIO(), glowny_kosz=self.kosz)
         self.assertEqual(wynik["wyniki"][0]["status"], "usunieto")
         self.assertFalse(wpis.exists())
 

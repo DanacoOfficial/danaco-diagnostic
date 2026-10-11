@@ -80,22 +80,23 @@ class PodstawaUsuwania(PodstawaKont):
 
 
 class TestUsunieciaKonta(PodstawaUsuwania):
-    def test_potwierdzenie_nazwa_konta_i_opis_ze_skutkami(self) -> None:
+    def test_opis_ze_skutkami_bez_pola_do_wpisania(self) -> None:
         opis = self.przygotuj(kb.USUN, {"konto": "jan"})
-        self.assertEqual((opis["ryzyko"], opis["odwracalne"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("wysokie", "czesciowo", "jan"))
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("wysokie", "czesciowo"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertEqual(opis["opis"], "Usunąć konto jan z serwera danaco-nexus?")
         szczegoly = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
         self.assertEqual((szczegoly["Konto"], szczegoly["Katalog domowy"]), ("jan", "/home/jan"))
         self.assertIn("do kosza", " ".join(opis["ostrzezenia"]))
 
-    def test_zle_potwierdzenie_niczego_nie_zmienia(self) -> None:
+    def test_przygotowanie_niczego_nie_zmienia_i_obcy_token_nie_usuwa(self) -> None:
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="ola"), "potwierdzenie-niezgodne")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token + "x"), "token-niewazny")
         self.assertIn("jan", self.konta())
         self.assertEqual(self.przeniesione, [])
 
     def test_konto_znika_a_katalog_domowy_trafia_do_kosza_bez_kasowania(self) -> None:
-        wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "jan"})["token"], potwierdzenie="jan")
+        wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "jan"})["token"])
         self.assertIn("trafił do kosza", wynik["komunikat"])
         self.assertNotIn("jan", self.konta())
         self.assertEqual(self.przeniesione, ["/home/jan"])
@@ -108,7 +109,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_konto_bez_katalogu_domowego(self) -> None:
         opis = self.przygotuj(kb.USUN, {"konto": "ola"})
         self.assertIn("nie ma katalogu domowego", " ".join(opis["ostrzezenia"]))
-        wynik = self.wykonaj(opis["token"], potwierdzenie="ola")
+        wynik = self.wykonaj(opis["token"])
         self.assertIn("Nie miało katalogu domowego", wynik["komunikat"])
         self.assertEqual(self.przeniesione, [])
 
@@ -131,7 +132,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
         self.assertIsNone(self.przygotuj(kb.USUN, {"konto": "jan"})["krytyczne"])
 
     def test_konto_krytyczne_da_sie_usunac_gdy_nie_ma_procesow(self) -> None:
-        wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "agent"})["token"], potwierdzenie="agent")
+        wynik = self.wykonaj(self.przygotuj(kb.USUN, {"konto": "agent"})["token"])
         self.assertIn("zostało usunięte", wynik["komunikat"])
         self.assertIn(["userdel", "agent"], self.wewnetrzne())
 
@@ -144,7 +145,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_usuniecie_konta_uslugi_diagnostyki_wykonuje_sie(self) -> None:
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
         with mock.patch.object(ks, "konto_uslugi", return_value="jan"):
-            wynik = self.wykonaj(token, potwierdzenie="jan")
+            wynik = self.wykonaj(token)
         self.assertIn("zostało usunięte", wynik["komunikat"])
         self.assertNotIn("jan", self.konta())
 
@@ -165,7 +166,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
             kb.przygotuj(k, self.u, kb.USUN, {"konto": "jan"})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("uruchomione procesy (1)", kontekst.exception.komunikat)
-        self.assertEqual(kb.przygotuj(k, self.u, kb.USUN, {"konto": "ola"}).potwierdzenie["wpisz"], "ola")
+        self.assertEqual(kb.przygotuj(k, self.u, kb.USUN, {"konto": "ola"}).opis, "Usunąć konto ola z serwera danaco-nexus?")
 
     def test_bez_kosza_konto_nie_jest_usuwane(self) -> None:
         with mock.patch.object(kb, "zasady_kosza", return_value=eksplorator.ZasadyKosza(None)):
@@ -209,27 +210,27 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_blad_polecenia_nie_rusza_katalogu(self) -> None:
         self.kod_polecenia = 8
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="jan"), "blad-wykonania")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
         self.assertEqual(self.przeniesione, [])
         self.assertIn("jan", self.konta())
 
     def test_polecenie_bez_skutku_jest_bledem(self) -> None:
         self.zmienia_stan = False
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="jan"), "blad-wykonania")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
         self.assertEqual(self.przeniesione, [])
 
     def test_blad_przeniesienia_do_kosza_opisuje_stan_po_usunieciu_konta(self) -> None:
         token = self.przygotuj(kb.USUN, {"konto": "jan"})["token"]
         with mock.patch.object(eksplorator, "usun_wpis", side_effect=eksplorator.BladPliku("usuwanie-nieudane", "brak miejsca")):
             with self.assertRaises(Exception) as kontekst:
-                self.wykonaj(token, potwierdzenie="jan")
+                self.wykonaj(token)
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         self.assertIn("zostało usunięte", kontekst.exception.komunikat)
         self.assertIn("/home/jan", kontekst.exception.komunikat)
 
     def test_dziennik_ma_wpis_o_usunieciu(self) -> None:
-        self.wykonaj(self.przygotuj(kb.USUN, {"konto": "jan"})["token"], potwierdzenie="jan")
+        self.wykonaj(self.przygotuj(kb.USUN, {"konto": "jan"})["token"])
         wpis = next(w for w in self.dziennik.ostatnie_akcje(10) if w["akcja"] == kb.USUN and w["zdarzenie"] == "wykonanie")
         self.assertEqual((wpis["wynik"], wpis["cel"]), ("ok", {"konto": "jan"}))
 
@@ -244,8 +245,9 @@ class TestUstawieniaHasla(PodstawaUsuwania):
     def test_hasla_nie_ma_w_odpowiedzi_ani_w_dzienniku_ani_w_adresie_polecenia(self) -> None:
         przed = self.hash_hasla()
         opis = self.przygotuj_haslo()
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("wysokie", "jan"))
-        wynik = self.wykonaj(opis["token"], potwierdzenie="jan")
+        self.assertEqual(opis["ryzyko"], "wysokie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
+        wynik = self.wykonaj(opis["token"])
         self.assertNotEqual(self.hash_hasla(), przed)
         self.assertIn("Hasło konta jan zostało ustawione", wynik["komunikat"])
         self.assertNotIn(HASLO, json.dumps([opis, wynik], ensure_ascii=False))
@@ -256,7 +258,7 @@ class TestUstawieniaHasla(PodstawaUsuwania):
             self.assertNotIn(HASLO, plik.read_text(encoding="utf-8", errors="replace"))
 
     def test_haslo_idzie_plikiem_0600_ktory_znika(self) -> None:
-        self.wykonaj(self.przygotuj_haslo()["token"], potwierdzenie="jan")
+        self.wykonaj(self.przygotuj_haslo()["token"])
         self.assertEqual(self.haslo_z_pliku, [f"jan:{HASLO}\n"])
         self.assertEqual(self.prawa_pliku, 0o600)
         self.assertTrue(all(not p.exists() for p in self.pliki_hasla))
@@ -265,21 +267,21 @@ class TestUstawieniaHasla(PodstawaUsuwania):
     def test_blad_polecenia_nie_powtarza_hasla(self) -> None:
         self.kod_polecenia = 1
         with self.assertRaises(Exception) as kontekst:
-            self.wykonaj(self.przygotuj_haslo()["token"], potwierdzenie="jan")
+            self.wykonaj(self.przygotuj_haslo()["token"])
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         self.assertNotIn(HASLO, kontekst.exception.komunikat)
         self.assertEqual(list((self.katalog / "stan").glob(".haslo-*")), [])
         self.assertNotIn(HASLO, json.dumps(self.dziennik.ostatnie_akcje(50), ensure_ascii=False))
 
-    def test_zle_potwierdzenie_nie_ustawia_hasla(self) -> None:
+    def test_obcy_token_nie_ustawia_hasla(self) -> None:
         przed = self.hash_hasla()
         token = self.przygotuj_haslo()["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="ola"), "potwierdzenie-niezgodne")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token + "x"), "token-niewazny")
         self.assertEqual((self.hash_hasla(), self.haslo_z_pliku), (przed, []))
 
     def test_haslo_przechodzi_tylko_przez_token_tej_akcji(self) -> None:
         opis = self.przygotuj_haslo()
-        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"] + "x", potwierdzenie="jan"), "token-niewazny")
+        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"] + "x"), "token-niewazny")
         self.assertEqual(self.haslo_z_pliku, [])
 
     def test_walidacja_hasla(self) -> None:
@@ -307,7 +309,7 @@ class TestUstawieniaHasla(PodstawaUsuwania):
         self.assertEqual(self.haslo_z_pliku, [])
 
     def test_haslo_konta_krytycznego_ustawia_sie(self) -> None:
-        wynik = self.wykonaj(self.przygotuj_haslo(konto="admin")["token"], potwierdzenie="admin")
+        wynik = self.wykonaj(self.przygotuj_haslo(konto="admin")["token"])
         self.assertEqual(wynik["komunikat"], "Hasło konta admin zostało ustawione.")
         self.assertEqual(self.haslo_z_pliku, [f"admin:{HASLO}\n"])
 
@@ -328,23 +330,23 @@ class TestUstawieniaHasla(PodstawaUsuwania):
                 odpowiedzi.append(blad.komunikat)
         opis = self.przygotuj_haslo()
         with self.assertRaises(BladAkcji) as kontekst:
-            self.wykonaj(opis["token"], potwierdzenie="ola")
+            self.wykonaj(opis["token"] + "x")
         odpowiedzi.append(kontekst.exception.komunikat)
-        odpowiedzi.append(self.wykonaj(self.przygotuj_haslo()["token"], potwierdzenie="jan"))
+        odpowiedzi.append(self.wykonaj(self.przygotuj_haslo()["token"]))
         self.assertNotIn(HASLO, json.dumps(odpowiedzi, ensure_ascii=False, default=str))
         self.assertNotIn(HASLO, json.dumps(self.dziennik.ostatnie_akcje(100), ensure_ascii=False))
 
     def test_system_nie_zmienil_hasla(self) -> None:
         self.zmienia_stan = False
         with self.assertRaises(Exception) as kontekst:
-            self.wykonaj(self.przygotuj_haslo()["token"], potwierdzenie="jan")
+            self.wykonaj(self.przygotuj_haslo()["token"])
         self.assertIn("się nie zmieniło", kontekst.exception.komunikat)
 
 
 class TestHaslaNaDrugimSerwerze(PodstawaUsuwania):
     OPIS = {
         "ok": True, "opis": "Ustawić nowe hasło konta jan na serwerze danaco-server?", "skutek": "", "ostrzezenia": ["x"], "ryzyko": "wysokie", "ryzyko_opis": "Wysokie ryzyko — x",
-        "odwracalne": "nie", "cofniecie": "Nie.", "szczegoly": [], "potwierdzenie_dodatkowe": {"wpisz": "jan", "tekst": "wpisz jan"},
+        "odwracalne": "nie", "cofniecie": "Nie.", "szczegoly": [],
     }
 
     def test_haslo_wychodzi_do_drugiego_serwera_dopiero_przy_wykonaniu(self) -> None:
@@ -352,7 +354,7 @@ class TestHaslaNaDrugimSerwerze(PodstawaUsuwania):
         zadanie = {"serwer": "danaco-server", "akcja": kb.USTAW_HASLO, "cel": {"konto": "jan"}, "sekret": HASLO}
         token = self.akcje.przygotuj(zadanie, "10.0.0.1")["token"]
         self.assertNotIn("sekret", self.sasiedzi.wyslane[0][1])
-        self.wykonaj(token, potwierdzenie="jan")
+        self.wykonaj(token)
         self.assertEqual(self.sasiedzi.wyslane[1][1]["sekret"], HASLO)
         self.assertNotIn(HASLO, json.dumps(self.dziennik.ostatnie_akcje(50), ensure_ascii=False))
 

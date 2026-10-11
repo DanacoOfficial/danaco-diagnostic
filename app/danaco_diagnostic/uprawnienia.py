@@ -71,7 +71,11 @@ class Zasady:
         from .kosz_wpisy import znajdz_korzenie
 
         kosze = {str(ustawienia.kosz).rstrip("/")} | {k.sciezka.rstrip("/") for k in znajdz_korzenie(ustawienia.kosz)}
-        return cls(wylaczone=(str(ustawienia.wyjscie).rstrip("/"),), kosze=tuple(sorted(kosze)), dziennik_cofania=str(ustawienia.katalog_logow))
+        wyjscie = str(ustawienia.wyjscie).rstrip("/")
+        logi = str(ustawienia.katalog_logow).rstrip("/")
+        # Dziennik akcji poza katalogiem programu (układ danaco-services) też jest częścią usługi diagnostyki.
+        wylaczone = (wyjscie,) if logi.startswith(wyjscie + "/") else (wyjscie, logi)
+        return cls(wylaczone=wylaczone, kosze=tuple(sorted(kosze)), dziennik_cofania=logi)
 
     def zabroniona_w_drzewie(self, nazwa: str, pelna: str) -> bool:
         """Wpis, który rekurencja pomija: to samo, co odrzuca zasady dla celu (ukryte wpisy kont, klucze SSH, kosze, katalog usługi)."""

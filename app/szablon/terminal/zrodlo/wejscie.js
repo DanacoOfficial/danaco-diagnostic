@@ -122,21 +122,11 @@ export function utworz({ rodzic, przyDanych, przyRozmiarze, przyTytule }) {
     fokus: () => terminal.focus(),
     dopasuj,
     rozmiar: () => ({ kolumny: terminal.cols, wiersze: terminal.rows }),
-    zaznaczenie,
     kopiuj,
     wklej: wklejZSchowka,
     wklejTekst: (tekst) => terminal.paste(tekst),
     wyslij: (tekst) => przyDanych(kodowanie.encode(tekst)),
     wylaczWejscie: (wylaczone) => { terminal.options.disableStdin = !!wylaczone; },
-    tekstEkranu: () => {
-      const bufor = terminal.buffer.active;
-      const wiersze = [];
-      for (let i = Math.max(0, bufor.length - terminal.rows); i < bufor.length; i += 1) {
-        const wiersz = bufor.getLine(i);
-        if (wiersz) wiersze.push(wiersz.translateToString(true));
-      }
-      return wiersze.join("\n");
-    },
     zniszcz: () => {
       zniszczony = true;
       clearTimeout(czasDopasowania);

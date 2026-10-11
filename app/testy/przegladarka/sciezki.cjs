@@ -166,7 +166,7 @@ async function scenariuszElementuWUsludze(przegladarka) {
   await przejdz(strona, PROCES);
   const katalogProcesu = strona.locator("#widok [data-element-sciezki]").first();
   const sciezkaProcesu = await katalogProcesu.getAttribute("data-element-sciezki");
-  wynik("proces: katalog roboczy jako element ścieżki z eksploratorem i terminalem", /^\/danaco\/projekty\//.test(sciezkaProcesu || "") && (await katalogProcesu.locator('[data-dzialanie-sciezki="terminal"]').count()) === 2, sciezkaProcesu);
+  wynik("proces: katalog roboczy jako element ścieżki z eksploratorem i terminalem", /^\/danaco-nexus\/danaco-projects\//.test(sciezkaProcesu || "") && (await katalogProcesu.locator('[data-dzialanie-sciezki="terminal"]').count()) === 2, sciezkaProcesu);
   wynik("usługa i proces: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -284,7 +284,7 @@ async function scenariuszTerminalaWKatalogu(przegladarka) {
 }
 
 async function scenariuszOdmowyKataloguTerminala(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/terminal?katalog=%2Fdanaco%2Fkosz");
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/terminal?katalog=%2Fdanaco-nexus%2Fdanaco-trash");
   await czekajNaTerminal(strona, "blad");
   wynik("terminal: odmowa katalogu (kosz) pokazuje powód usługi", /kosz jest tylko do odczytu/.test(await strona.locator(".terminal-stan").innerText()), await strona.locator(".terminal-stan").innerText());
   await strona.locator("button", { hasText: "Otwórz w katalogu domowym" }).click();
@@ -326,27 +326,27 @@ async function scenariuszOperacjiZbiorczych(przegladarka) {
   wynik("zbiorcze: formularz z etykietą i bieżącym katalogiem jako celem", (await pole.inputValue()) === "/srv/dane" && (await strona.locator('label[for="zarz-zbiorcza-katalog"]').textContent()) === "Katalog docelowy"
     && (await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).getAttribute("aria-expanded")) === "true",
     JSON.stringify([await pole.inputValue(), await strona.locator('label[for="zarz-zbiorcza-katalog"]').textContent(), await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).getAttribute("aria-expanded")]));
-  await pole.fill("/danaco");
+  await pole.fill("/danaco-nexus");
   await strona.locator("button", { hasText: "Kopiuj (2)" }).click();
-  await strona.waitForFunction(() => /Skopiowano do \/danaco: 2 z 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Skopiowano do \/danaco-nexus: 2 z 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   let l = await licznik();
   const kopie = (l.operacjeNaWpisie || []).filter((o) => o.rodzaj === "kopiuj");
-  wynik("zbiorcze: kopiowanie wysyła żądanie na każdy wpis do wskazanego katalogu", kopie.length === 2 && kopie.every((o) => o.katalog === "/danaco" && o.konflikt === "zapytaj") && kopie.map((o) => o.sciezka).sort().join(",") === "/srv/dane/notatki.txt,/srv/dane/projekt",
+  wynik("zbiorcze: kopiowanie wysyła żądanie na każdy wpis do wskazanego katalogu", kopie.length === 2 && kopie.every((o) => o.katalog === "/danaco-nexus" && o.konflikt === "zapytaj") && kopie.map((o) => o.sciezka).sort().join(",") === "/srv/dane/notatki.txt,/srv/dane/projekt",
     JSON.stringify(kopie));
   wynik("zbiorcze: po operacji zaznaczenie i formularz znikają", (await strona.locator(".eksplorator-pasek-zaznaczonych").count()) === 0);
 
   await zaznacz(strona, ["notatki.txt"]);
   await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).click();
-  await strona.locator("#zarz-zbiorcza-katalog").fill("/danaco");
+  await strona.locator("#zarz-zbiorcza-katalog").fill("/danaco-nexus");
   await strona.locator("button", { hasText: "Kopiuj (1)" }).click();
   await strona.waitForFunction(() => /Pominięto, bo nazwa jest zajęta: notatki\.txt/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
-  wynik("zbiorcze: zajęta nazwa przy „Pomiń ten wpis” jest pominięta i opisana", /Skopiowano do \/danaco: 0 z 1/.test(await komunikatPlikow(strona)));
+  wynik("zbiorcze: zajęta nazwa przy „Pomiń ten wpis” jest pominięta i opisana", /Skopiowano do \/danaco-nexus: 0 z 1/.test(await komunikatPlikow(strona)));
   await zaznacz(strona, ["notatki.txt"]);
   await strona.locator("button", { hasText: "Kopiuj zaznaczone…" }).click();
-  await strona.locator("#zarz-zbiorcza-katalog").fill("/danaco");
+  await strona.locator("#zarz-zbiorcza-katalog").fill("/danaco-nexus");
   await strona.locator("#zarz-zbiorcza-konflikt").selectOption("nowa-nazwa");
   await strona.locator("button", { hasText: "Kopiuj (1)" }).click();
-  await strona.waitForFunction(() => /Skopiowano do \/danaco: 1 z 1/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  await strona.waitForFunction(() => /Skopiowano do \/danaco-nexus: 1 z 1/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   l = await licznik();
   wynik("zbiorcze: „Zapisz pod nową nazwą” wysyła konflikt nowa-nazwa", l.operacjeNaWpisie.slice(-1)[0].konflikt === "nowa-nazwa");
 
@@ -392,7 +392,7 @@ async function scenariuszOperacjiZbiorczych(przegladarka) {
   await strona.waitForFunction(() => /Spakowano 1 wpis do \/srv\/dane\/dane \(spakowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("zbiorcze: zajęta nazwa archiwum proponuje nową nazwę", true);
 
-  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/danaco/kosz/danaco/projekty/x/2026-10-07T07-30-00-12-23_stary-projekt"));
+  await przejdz(strona, "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/danaco-nexus/danaco-trash/danaco-nexus/danaco-projects/x/2026-10-07T07-30-00-12-23_stary-projekt"));
   await strona.locator(".tabela-plikow").waitFor({ timeout: 8000 });
   await zaznacz(strona, ["a.txt"]);
   wynik("zbiorcze: w koszu (tylko do odczytu) nie ma kopiowania, przenoszenia ani pakowania", (await strona.locator("button", { hasText: /zaznaczone…$|do ZIP…$/ }).count()) === 0);

@@ -10,10 +10,12 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import kosz_wpisy
 from .asystent_miejsce import BladMiejsca
 from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
+from .mowa_zdalna import brakujace_pliki, mowa_zdalna
 from .sasiedzi import ssh_jako
 from .skladanie_interfejsu import zloz_szablon
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
@@ -22,7 +24,6 @@ from .uwierzytelnianie import Uwierzytelnianie
 
 MAKS_WIEK_STRONY_S = 180
 LIMIT_SPRAWDZENIA_ZDALNEGO_S = 15.0
-KATALOGI_PROGRAMU = ("app", "logs", "data")
 KATALOGI_Z_KODEM = ("app",)
 SKRYPT_POMIARU = Path("pomiar") / "o.js"
 
@@ -56,6 +57,22 @@ def _skrypt_pomiaru(ust: Ustawienia) -> tuple[str, str]:
     return ("OK", "Skrypt pomiaru jest na miejscu i czytelny dla bramy Caddy.")
 
 
+def _korzen_dysku_danych(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Kopiowanie w eksploratorze, przywracanie i repozytorium konfiguracji wymagają, by katalog główny dysku danych nie był zapisywalny dla grupy
+    ani innych kont. Wpis ACL z nazwanym kontem podnosi maskę (w trybie widać wtedy zapis grupy), więc też blokuje te funkcje."""
+    korzen = kosz_wpisy.korzen_dysku_danych(str(ust.wyjscie))
+    if korzen is None:
+        return []
+    try:
+        wlasciwosci = os.stat(korzen)
+    except OSError:
+        return []
+    if wlasciwosci.st_uid not in (0, os.geteuid()) or wlasciwosci.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return [("UWAGA", f"Katalog główny dysku danych {korzen} jest zapisywalny dla innych kont (prawa {stat.S_IMODE(wlasciwosci.st_mode):o}, także przez ACL): "
+                          f"kopiowanie i przenoszenie w eksploratorze, przywracanie z kopii i repozytorium konfiguracji odmówią pracy. Usuń wpisy ACL: setfacl -b {korzen}.")]
+    return [("OK", f"Katalog główny dysku danych {korzen} nie jest zapisywalny dla innych kont.")]
+
+
 def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki: list[tuple[str, str]] = []
     try:
@@ -83,8 +100,7 @@ def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
 def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki: list[tuple[str, str]] = [("OK", f"Ustawienia wczytane (serwer {ust.serwer}, wyjście {ust.wyjscie}).")]
     k = Kontekst(ust)
-    for nazwa in KATALOGI_PROGRAMU:
-        katalog = ust.wyjscie / nazwa
+    for katalog in (ust.wyjscie / "app", ust.katalog_logow, ust.wyjscie / "data"):
         wyniki.append(("OK", f"Katalog {katalog} istnieje.") if katalog.is_dir() else ("BŁĄD", f"Brak katalogu {katalog}."))
     for nazwa in KATALOGI_Z_KODEM:
         if not (ust.wyjscie / nazwa).is_dir():
@@ -101,6 +117,7 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     except (OSError, ValueError):
         wyniki.append(("BŁĄD", f"Brak szablonu strony ({szablon})."))
     wyniki.append(_skrypt_pomiaru(ust))
+    wyniki.extend(_korzen_dysku_danych(ust))
     strona = ust.wyjscie / "index.html"
     try:
         wiek = time.time() - strona.stat().st_mtime
@@ -176,9 +193,26 @@ def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
     if a.mowa.wlaczona:
         wyniki.append(("OK", "Klucz Google Cloud do mowy jest czytelny.") if _plik_niepusty(a.mowa.google_klucz) else ("UWAGA", f"Brak klucza Google Cloud ({a.mowa.google_klucz}); mowa działa tylko lokalnie (gorszy głos)."))
         wyniki.append(_ffmpeg(ust))
-        for opis, sciezka in (("Środowisko rozpoznawania mowy", a.mowa.python_rozpoznawania), ("Model rozpoznawania mowy", a.mowa.model_rozpoznawania), ("Program syntezy mowy (Piper)", a.mowa.piper), ("Głos syntezy", a.mowa.glos)):
-            wyniki.append(("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; zapasowa mowa lokalna nie będzie działać."))
+        wyniki.extend(_programy_mowy(ust))
     return wyniki
+
+
+def _programy_mowy(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Programy zapasowej mowy lokalnej: na tym serwerze albo, przy `asystent.mowa.mowa_serwer`, na sąsiedzie (jedno krótkie połączenie SSH)."""
+    m = ust.asystent.mowa
+    pozycje = (("Środowisko rozpoznawania mowy", m.python_rozpoznawania), ("Model rozpoznawania mowy", m.model_rozpoznawania),
+               ("Program syntezy mowy (Piper)", m.piper), ("Głos syntezy", m.glos))
+    if not m.mowa_serwer:
+        return [("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; zapasowa mowa lokalna nie będzie działać.")
+                for opis, sciezka in pozycje]
+    zdalna = mowa_zdalna(ust)
+    if zdalna is None:
+        return [("UWAGA", f"Serwer mowy {m.mowa_serwer} nie ma na liście sąsiadów klucza ssh; zapasowa mowa lokalna nie będzie działać.")]
+    brakuje = brakujace_pliki(zdalna, [sciezka for _, sciezka in pozycje])
+    if brakuje is None:
+        return [("UWAGA", f"Nie udało się sprawdzić programów mowy na serwerze {zdalna.serwer} (brak połączenia SSH); zapasowa mowa lokalna może nie działać.")]
+    return [("UWAGA", f"{opis} ({sciezka}) nie istnieje na serwerze {zdalna.serwer}; zapasowa mowa lokalna nie będzie działać.") if sciezka in brakuje
+            else ("OK", f"{opis} na serwerze {zdalna.serwer}: {sciezka}.") for opis, sciezka in pozycje]
 
 
 def _ffmpeg(ust: Ustawienia) -> tuple[str, str]:

@@ -7,10 +7,10 @@ MASKA = "•••"
 MAKS_DLUGOSC = 200
 MAKS_DLUGOSC_WEJSCIA = 4000
 
-NAZWY_DOKLADNE = {"auth", "bearer", "authorization", "cookie", "psk", "pat"}
-KONCOWKI_NAZW = ("pass", "pwd", "pw", "key")
+NAZWY_DOKLADNE = {"auth", "bearer", "authorization", "cookie", "psk", "pat", "sig"}
+KONCOWKI_NAZW = ("pass", "pwd", "pw", "key", "sig", "jwt")
 CZESCI_NAZW = (
-    "token", "password", "passwd", "passphrase", "secret", "apikey", "credential", "privatekey", "accesskey",
+    "token", "password", "passwd", "passphrase", "secret", "apikey", "credential", "privatekey", "accesskey", "signature", "hmac",
 )
 FLAGI_Z_WARTOSCIA_DLA_POLECEN = {
     "sshpass": {"-p"},
@@ -78,8 +78,8 @@ CIAG_BASE64 = re.compile(
 # W adresach znak „=” bywa zakodowany jako „%3D”, a „&” jako „%26”.
 PRZYPISANIE_SEKRETU = re.compile(
     r"(?:(?<![A-Za-z0-9_.-])|(?<=%26))("
-    r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential)[A-Za-z0-9_.-]*"
-    r"|(?:[A-Za-z0-9_.-]*[_.-])?(?:pass|pwd|pw|key)"
+    r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential|signature|hmac)[A-Za-z0-9_.-]*"
+    r"|(?:[A-Za-z0-9_.-]*[_.-])?(?:pass|pwd|pw|key|sig|jwt)"
     rf")(=|%3[Dd])(\"[^\"]*\"|'[^']*'|{WARTOSC_Z_UKOSNIKAMI})",
     re.IGNORECASE,
 )
@@ -92,8 +92,8 @@ DLUGI_TOKEN = re.compile(r"(?<![\w/.:@-])(?!-)(?=[A-Za-z0-9_-]*[A-Z])(?=[A-Za-z0
 # przed i za nazwą są ograniczone, bo bez ograniczenia każdy początek w długim ciągu cudzysłowów przeglądałby go do końca (czas kwadratowy).
 WARTOSC_PO_NAZWIE_SEKRETU = re.compile(
     r"""(?:(?<![\w./-])|(?<=%26))([\\"']{0,8})(?![\w.-]*\.(?:service|timer|socket|mount|path|target)\b)("""
-    r"[\w.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential|haslo|hasło|sekret|klucz)[\w.-]*"
-    r"|(?:[\w.-]*[_.-])?(?:pass|pwd|pw|key)"
+    r"[\w.-]*(?:token|password|passwd|passphrase|secret|apikey|api_key|credential|signature|hmac|haslo|hasło|sekret|klucz)[\w.-]*"
+    r"|(?:[\w.-]*[_.-])?(?:pass|pwd|pw|key|sig|jwt)"
     r""")([\\"']{0,8}\]?\s*(?::|=|%3[DdAa])\s*)(\\*"[^"]*"|'[^']*'|[^\s,;}]+)""",
     re.IGNORECASE,
 )
@@ -147,13 +147,13 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     (re.compile(r"\b((?:proxy-)?authorization|(?:set-)?cookie|x-api-key|x-auth-token)\s*:\s*[^\"'\n]+", re.IGNORECASE), rf"\1: {MASKA}"),
     (re.compile(r"(-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----).*", re.DOTALL), rf"\1 {MASKA}"),
     (re.compile(
-        r"(?<![A-Za-z0-9_])(--?(?:[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key)[A-Za-z0-9_.-]*"
+        r"(?<![A-Za-z0-9_])(--?(?:[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api-?key|credential|access-key|signature)[A-Za-z0-9_.-]*"
         r"|[A-Za-z0-9_.-]*(?:pass|pwd|pw)))"
         rf"(?<!file)(?<!path)(?<!dir)\s+(?!-)(?:\"[^\"]*\"|'[^']*'|{WARTOSC_Z_UKOSNIKAMI})", re.IGNORECASE), rf"\1 {MASKA}"),
     (re.compile(r"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*has(?:lo|ło)[A-Za-z0-9_.-]*)=(?:\"[^\"]*\"|'[^']*'|" + WARTOSC_Z_UKOSNIKAMI + ")", re.IGNORECASE), rf"\1={MASKA}"),
     (re.compile(
         r"(?<![A-Za-z0-9_./-])(\"{n}\"|'{n}'|{n})\s*:\s*(?:\"[^\"]*\"|'[^']*'|[^\s,}}]+)".format(
-            n=r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api_?key|credentials?|has(?:lo|ło))"), re.IGNORECASE), rf"\1: {MASKA}"),
+            n=r"[A-Za-z0-9_.-]*(?:token|password|passwd|passphrase|secret|api_?key|credentials?|signature|has(?:lo|ło))"), re.IGNORECASE), rf"\1: {MASKA}"),
     (re.compile(rf"(\b(?:{_NAZWY_MYSQL_WZORZEC})\b[^\n]*?\s)-p\s*(?=[^\s-]){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
     (re.compile(rf"(\b(?:{_NAZWY_ARCHIWIZEROW_WZORZEC})\b[^\n]*?\s)-p(?=\S){WARTOSC_ARGUMENTU}"), rf"\1-p{MASKA}"),
     (re.compile(rf"(\bldap[a-z]+\b[^\n]*?\s-w)\s*{WARTOSC_ARGUMENTU}"), rf"\1 {MASKA}"),
@@ -167,6 +167,9 @@ WZORCE_SEKRETOW_W_TEKSCIE = (
     _zaslon_flagi_programu("xfreerdp3?|wlfreerdp|sdl-freerdp", "/p:", "", ""),
     (POLECENIE_HTPASSWD, _zaslon_haslo_htpasswd),
     (re.compile(r"(\b[\w.]*(?:password|passwd|passphrase|secret|token)\w*\(\s*)(?:\"[^\"]*\"|'[^']*')", re.IGNORECASE), rf"\1{MASKA}"),
+    # Funkcje logowania przyjmują hasło jako drugi argument pozycyjny (`login('użytkownik', 'hasło')`, np. w `python -c`).
+    (re.compile(r"(\b[\w.]*(?:login|logon|signin|sign_in|authenticate|auth)\w*\(\s*(?:\"[^\"]*\"|'[^']*')\s*,\s*)(?:\"[^\"]*\"|'[^']*')", re.IGNORECASE),
+     rf"\1{MASKA}"),
     (re.compile(r"(\b(?:sshpass\s+-p|redis-cli\b[^\n]*?\s-a))\s*\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\bcurl\b[^\n]*?\s(?:-u|--user|--proxy-user))\s+\S+"), rf"\1 {MASKA}"),
     (re.compile(r"(\blftp\b[^\n]*?\s-u\s+[^,\s]+),\S+"), rf"\1,{MASKA}"),
@@ -202,13 +205,18 @@ def _maskuj_argument(argument: str) -> str:
     return argument
 
 
+def _wyglada_na_sciezke(ciag: str) -> bool:
+    """Ciąg z ukośnikami, w którym któryś człon jest zwykłym słowem pisanym małymi literami (`/home/Admin/projects/Nexus2`), to ścieżka, nie base64."""
+    return "/" in ciag and any(re.fullmatch(r"[a-z][a-z0-9_-]{2,}", czlon) for czlon in ciag.split("/"))
+
+
 def _maskuj_pozostale(tekst: str) -> str:
     tekst = DANE_UWIERZYTELNIAJACE_W_ADRESIE.sub(MASKA, tekst)
     tekst = PRZYPISANIE_SEKRETU.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASKA}", tekst)
     for wzorzec in WZORCE_TOKENOW:
         tekst = wzorzec.sub(MASKA, tekst)
     tekst = CIAG_SZESNASTKOWY.sub(MASKA, tekst)
-    return CIAG_BASE64.sub(MASKA, tekst)
+    return CIAG_BASE64.sub(lambda m: m.group(0) if _wyglada_na_sciezke(m.group(0)) else MASKA, tekst)
 
 
 def _nazwa_programu(argument: str) -> str:

@@ -2,7 +2,9 @@
 
 ## Cel
 Dziennik akcji naprawczych wykonywanych ze strony diagnostyki: kto, skąd, co i z jakim wynikiem. Druga kopia tych
-wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`).
+wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`). Ten plik jest opisem dziennika: w repozytorium leży w `logs/`,
+a instalator kopiuje go do katalogu dziennika akcji na serwerze (ustawienie `katalog_logow`):
+`/<serwer>/danaco-services/logs/danaco-diagnostic/production/`, a w układzie bez katalogu usług do `<wyjscie>/logs/`.
 
 ## Kto korzysta
 - Usługa `danaco-diagnostic.service` — dopisuje wiersze JSON do pliku bieżącego miesiąca.
@@ -13,7 +15,7 @@ wpisów jest w dzienniku systemowym (`journalctl -t danaco-diagnostic`).
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `akcje-*.jsonl` | jeden plik na miesiąc (`akcje-RRRR-MM.jsonl`), wiersze JSON: czas, zdarzenie (`przygotuj`, `haslo`, `wykonanie`), akcja, serwer, cel, źródło, wynik, komunikat; bez haseł i tokenów | usługa | tak (pliki starsze niż 400 dni usuwa usługa przy starcie) |
+| `akcje-*.jsonl` | jeden plik na miesiąc (`akcje-RRRR-MM.jsonl`), wiersze JSON: czas, zdarzenie (np. `przygotuj`, `wykonanie`, `polecenie-podpisane`, `logowanie`, `wylogowanie`), akcja, serwer, cel, źródło, wynik, komunikat; bez haseł i tokenów | usługa | tak (pliki starsze niż 400 dni usuwa usługa przy starcie) |
 
 ## Sprzątanie
 Usługa przy starcie usuwa pliki `akcje-*.jsonl` starsze niż 400 dni. Wpis w pliku to kilkaset bajtów, więc

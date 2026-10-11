@@ -691,7 +691,7 @@ class TestAkcjiAktualizacji(PodstawaAkcjiAktualizacji):
         self.assertEqual(szczegoly["Wstrzymane przez Ubuntu"], "4")
         self.assertIn("librsvg2-2", szczegoly["Pakiety"])
         self.assertNotIn("alsa-ucm-conf", szczegoly["Pakiety"])
-        self.assertIsNone(wynik["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", wynik)
         self.assertTrue(any("Ta strona nie restartuje usług" in o for o in wynik["ostrzezenia"]))
 
     def test_przygotowanie_wszystkich_ma_wyzsze_ryzyko(self) -> None:
@@ -767,7 +767,7 @@ class TestAkcjiAktualizacji(PodstawaAkcjiAktualizacji):
 
     def test_akcja_na_drugim_serwerze_idzie_przez_polecenie_podpisane(self) -> None:
         self.sasiedzi.odpowiedzi.append({"ok": True, "opis": "Zainstalować?", "skutek": "", "ostrzezenia": [], "ryzyko": "niskie", "ryzyko_opis": "x", "odwracalne": "nie",
-                                         "cofniecie": "x", "szczegoly": [], "potwierdzenie_dodatkowe": None})
+                                         "cofniecie": "x", "szczegoly": []})
         self.przygotuj("aktualizuj-bezpieczenstwa", serwer="danaco-server")
         serwer, tresc, _ = self.sasiedzi.wyslane[0]
         self.assertEqual((serwer, tresc["akcja"], tresc["tryb"]), ("danaco-server", "aktualizuj-bezpieczenstwa", "przygotuj"))
@@ -791,7 +791,7 @@ class TestRestartuPoAktualizacji(PodstawaAkcjiAktualizacji):
             self.przygotuj("restart-serwera")
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("Trwa instalacja aktualizacji", kontekst.exception.komunikat)
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="danaco-nexus"), "cel-niedozwolony")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-niedozwolony")
         self.assertIsNone(self.zlecenie("reboot"))
 
     def test_restart_odmawia_gdy_apt_zajety_przez_inny_program(self) -> None:
@@ -800,16 +800,15 @@ class TestRestartuPoAktualizacji(PodstawaAkcjiAktualizacji):
             self.przygotuj("restart-serwera")
         self.assertIn("Trwa inna instalacja, spróbuj za kilka minut.", kontekst.exception.komunikat)
 
-    def test_restart_po_zakonczonej_instalacji_przechodzi_z_podwojnym_potwierdzeniem(self) -> None:
+    def test_restart_po_zakonczonej_instalacji_przechodzi_bez_wpisywania_nazwy(self) -> None:
         (self.u.katalog_stanu / aktualizacje.PLIK_ZADANIA).write_text(json.dumps({"rodzaj": "wszystkie", "stan": "gotowe", "start": "x", "koniec": "y", "kod": 0}), encoding="utf-8")
         (self.korzen / "var" / "run").mkdir(parents=True)
         (self.korzen / aktualizacje.SCIEZKA_RESTARTU).write_text("", encoding="utf-8")
         przygotowanie = self.przygotuj("restart-serwera")
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-nexus")
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
         self.assertTrue(szczegoly["Restart po aktualizacji"].startswith("czeka od "))
-        self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie="zla-nazwa"), "potwierdzenie-niezgodne")
-        wynik = self.wykonaj(self.przygotuj("restart-serwera")["token"], potwierdzenie="danaco-nexus")
+        wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("uruchomi się ponownie za 15 sekund", wynik["komunikat"])
         polecenie = self.zlecenie("reboot")
         self.assertIn("--on-active=15", polecenie)

@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import socket
+import sys
 import tempfile
 import time
 import unittest
@@ -86,9 +87,9 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
         konto = "admin" if serwer == "danaco-nexus" else "agent"
         projekty = dom / ".claude" / "projects"
         if serwer == "danaco-nexus":
-            uzywana = zapisz_jsonl(projekty / "-nexus-ai" / f"{W_UZYCIU}.jsonl", [rekord("user", "Rozbuduj asystenta", cwd="/danaco/nexus/nexus-ai", entrypoint="claude-desktop"),
+            uzywana = zapisz_jsonl(projekty / "-nexus-ai" / f"{W_UZYCIU}.jsonl", [rekord("user", "Rozbuduj asystenta", cwd="/danaco-nexus/danaco-projects/nexus-ai", entrypoint="claude-desktop"),
                                                                                     {"type": "custom-title", "customTitle": "Rozbudowa asystenta"}])
-            _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-07-6d66cf5f", uzywana, W_UZYCIU, README_Z_CELEM, cwd="/danaco/nexus/nexus-ai")
+            _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-07-6d66cf5f", uzywana, W_UZYCIU, README_Z_CELEM, cwd="/danaco-nexus/danaco-projects/nexus-ai")
             dluga = zapisz_jsonl(projekty / "-diagnostic" / f"{DLUGA}.jsonl", _rozmowa())
             _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-09-77777777", dluga, DLUGA, README_SZABLON, cwd="/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")
             zapisz_jsonl(baza / "projekty" / "danaco-nexus-1.0" / "environments" / "production" / "nexus" / "data" / "claude-profil" / "projects" / "-nexus" / f"{NEXUS}.jsonl",
@@ -97,7 +98,7 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
             zapisz_jsonl(projekty / "-srv" / f"{AGENT}.jsonl", [rekord("user", "Porządek w katalogach agenta", cwd="/danaco-server/danaco-projects/mapa", entrypoint="cli")])
         postarz(baza)
         with mock.patch.object(sesje_claude, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(sesje_claude, "_procesy_claude", return_value=[]), \
-                mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path("/bin/true"))), \
+                mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \
                 mock.patch.object(sesje_claude, "powod_aktywnosci", return_value=None), mock.patch.object(sesje_claude, "WPISY_NA_STRONE", 6):
             k = Kontekst(u)
             lista = sesje_claude.odczytaj_liste(k, None)

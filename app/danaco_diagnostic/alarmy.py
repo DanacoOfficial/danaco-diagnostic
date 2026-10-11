@@ -1,6 +1,7 @@
 """Alarmy z gotowego stanu serwera i progów z ustawień oraz z dziennika powiadomień o awariach usług."""
 
 import json
+import os
 import re
 import time
 from typing import Any
@@ -54,6 +55,27 @@ KODY_ZATRZYMANIA = (137, 143)
 def kontener_z_bledem(kontener: dict[str, Any]) -> bool:
     kod = kontener.get("kod_wyjscia")
     return kod not in (None, 0) and (kod not in KODY_ZATRZYMANIA or bool(kontener.get("oom")))
+
+def _dysk_kosza(punkt: str, sciezka_kosza: str) -> bool:
+    """Czy dysk o tym punkcie montowania to dysk kosza: punkt jest nadrzędny wobec ścieżki kosza albo oba leżą na tym samym urządzeniu (lista dysków
+    pokazuje jeden punkt urządzenia, katalog główny serwera, a kosz może leżeć na tym samym urządzeniu pod innym punktem)."""
+    if sciezka_kosza == punkt or sciezka_kosza.startswith(punkt.rstrip("/") + "/"):
+        return True
+    try:
+        return os.stat(punkt).st_dev == os.stat(sciezka_kosza).st_dev
+    except OSError:
+        return False
+
+
+def punkt_dysku_kosza(dyski: Any, sciezka_kosza: str) -> str | None:
+    """Punkt montowania pierwszego dysku z listy, który jest dyskiem kosza (patrz `_dysk_kosza`); None, gdy żaden."""
+    if not isinstance(dyski, list):
+        return None
+    for dysk in dyski:
+        if isinstance(dysk, dict) and isinstance(dysk.get("punkt"), str) and _dysk_kosza(dysk["punkt"], sciezka_kosza):
+            return dysk["punkt"]
+    return None
+
 
 class StanAlarmow:
     def __init__(self) -> None:
@@ -411,12 +433,13 @@ class Zbieracz:
         kosz = _slownik(self.stan.get("kosz"))
         if not kosz or not kosz.get("rozmiar_b") or kosz["rozmiar_b"] < MIN_KOSZ_DO_ALARMU_B:
             return
+        sciezka_kosza = kosz.get("sciezka") or str(self.k.ustawienia.kosz)
         for dysk in _lista(self.stan.get("dyski")):
-            if dysk["punkt"] == "/danaco" and dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
+            if _dysk_kosza(dysk["punkt"], sciezka_kosza) and dysk.get("uzycie_proc", 0) >= PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC:
                 czyszczenie = czas_lokalny(unix_z_iso(kosz.get("nastepne_czyszczenie")), "%Y-%m-%d o %H:%M")
                 kiedy = f" Kosz opróżni się sam {czyszczenie}." if czyszczenie else ""
                 self.dodaj(
-                    "informacja", "kosz", "rozmiar", f"Kosz zajmuje {bajty_tekst(kosz['rozmiar_b'])}, a dysk /danaco jest zapełniony w {_procent(dysk['uzycie_proc'])}.{kiedy}",
+                    "informacja", "kosz", "rozmiar", f"Kosz zajmuje {bajty_tekst(kosz['rozmiar_b'])}, a dysk {dysk['punkt']} jest zapełniony w {_procent(dysk['uzycie_proc'])}.{kiedy}",
                     rada="Nic nie trzeba robić: kosz opróżnia się sam. Jeśli miejsce jest potrzebne od razu, opróżnienie kosza zleca właściciel.",
                 )
 

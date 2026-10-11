@@ -5,10 +5,13 @@ import io
 import json
 import os
 import re
+import shlex
+import subprocess
 import tempfile
 import threading
 import types
 import unittest
+import urllib.request
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -195,7 +198,7 @@ class PodstawaAsystenta(unittest.TestCase):
 
     def nowy_asystent(self) -> Asystent:
         return Asystent(lambda: self.u, lambda: json.dumps(self.stan).encode("utf-8"), zegar=lambda: self.zegar[0], uruchom=self.uruchamiacz,
-                        polecenie=lambda argv, czas: (self.polecenia_systemowe.append(argv) or (0, "")), fabryka_klienta_google=lambda klucz, ffmpeg, zdalny: self.google)
+                        polecenie=lambda argv, czas: (self.polecenia_systemowe.append(argv) or (0, "")), fabryka_klienta_google=lambda klucz, ffmpeg, ffmpeg_zdalny=None: self.google)
 
     def zdarzenia(self, pytanie: str = TAJNE_PYTANIE, **pola: Any) -> list[dict[str, Any]]:
         zapytanie = przygotuj_zapytanie({"pytanie": pytanie, **pola})
@@ -1066,8 +1069,8 @@ class TestMowy(PodstawaAsystenta):
     def test_klient_google_dostaje_sasiada_z_ffmpeg_i_jest_budowany_od_nowa_po_zmianie(self) -> None:
         zbudowane: list[tuple[Any, ...]] = []
 
-        def fabryka(klucz: Path, ffmpeg: str, zdalny: Any) -> KlientGooglePodstawiony:
-            zbudowane.append((ffmpeg, zdalny))
+        def fabryka(klucz: Path, ffmpeg: str, ffmpeg_zdalny: Any = None) -> KlientGooglePodstawiony:
+            zbudowane.append((ffmpeg, ffmpeg_zdalny))
             klient = KlientGooglePodstawiony()
             klient.dostepny_ = True
             return klient
@@ -1083,6 +1086,54 @@ class TestMowy(PodstawaAsystenta):
         mowa_asystenta.klient_google()
         self.assertEqual(zbudowane[-1], ("/opt/ffmpeg", None))
         self.assertEqual(len(zbudowane), 2)
+
+    def test_prawdziwy_klient_google_w_fabryce_zwraca_glosy_i_zamienia_nagranie_na_sasiedzie(self) -> None:
+        """Fabryka buduje prawdziwą `KlientGoogle` z argumentami dokładnie tak, jak podaje je `MowaAsystenta`: błędny argument pozycyjny
+        (sąsiad jako `otworz`) dawał `TypeError` przy liście głosów i uruchamiał lokalny `ffmpeg` przy rozpoznawaniu."""
+        klucz = self.katalog / "klucz-google"
+        klucz.write_text("klucz-probny\n", encoding="utf-8")
+        zadania: list[str] = []
+        polecenia: list[list[str]] = []
+
+        class Odpowiedz(io.BytesIO):
+            def __enter__(self) -> "Odpowiedz":
+                return self
+
+            def __exit__(self, *_: Any) -> None:
+                return None
+
+        def otworz(zadanie: Any, timeout: float = 0) -> Odpowiedz:
+            zadania.append(zadanie.full_url)
+            if "voices" in zadanie.full_url:
+                return Odpowiedz(json.dumps({"voices": [{"name": "pl-PL-Chirp3-HD-Aoede", "ssmlGender": "FEMALE"}]}).encode("utf-8"))
+            return Odpowiedz(json.dumps({"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}).encode("utf-8"))
+
+        def uruchom(polecenie: list[str], **opcje: Any) -> Any:
+            polecenia.append(polecenie)
+            return types.SimpleNamespace(returncode=0, stdout=b"\x01\x02" * 16000, stderr=b"")
+
+        def fabryka(*argumenty: Any, **nazwane: Any) -> asystent_mowa.KlientGoogle:
+            return asystent_mowa.KlientGoogle(*argumenty, otworz=otworz, uruchom=uruchom, **nazwane)
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        mowa = {"google_klucz": str(klucz), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server", "piper": str(self.katalog / "brak-pipera")}
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
+        mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
+        self.assertEqual([g["id"] for g in mowa_asystenta.glosy()], ["google:pl-PL-Chirp3-HD-Aoede"])
+        self.assertEqual(mowa_asystenta.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", "google"))
+        self.assertEqual(polecenia[0][-2:], ["danaco-server-ssh", "/opt/ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1"])
+
+    def test_domyslna_fabryka_klienta_przyjmuje_sasiada_jako_ffmpeg_zdalny(self) -> None:
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        klucz = self.katalog / "klucz-google"
+        klucz.write_text("klucz-probny\n", encoding="utf-8")
+        mowa = {"google_klucz": str(klucz), "ffmpeg_serwer": "danaco-server"}
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
+        klient = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog).klient_google()
+        self.assertIsNotNone(klient)
+        self.assertEqual(klient._zdalny, FfmpegZdalny("danaco-server", "agent", "danaco-server-ssh"))
+        self.assertIs(klient._otworz, urllib.request.urlopen)
 
     def test_rozpoznawanie_google_ma_pierwszenstwo_i_nie_uruchamia_procesu(self) -> None:
         self.google.dostepny_ = True
@@ -1272,6 +1323,144 @@ class TestMowy(PodstawaAsystenta):
         self.assertEqual(tekst_do_czytania("Działa – bez błędów — sprawdzone."), "Działa , bez błędów , sprawdzone.")
 
 
+class TestMowyNaSasiedzie(PodstawaAsystenta):
+    """`asystent.mowa.mowa_serwer`: zapasowa mowa lokalna (rozpoznawanie i Piper) przez SSH na sąsiedzie; na tym serwerze nie ma żadnych programów mowy."""
+
+    SASIAD = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+    PYTHON = "/danaco-nexus/danaco-programs/dzwiek/mowa/srodowisko/bin/python"
+    PIPER = "/danaco-nexus/danaco-programs/dzwiek/lektor/piper/program/piper"
+    GLOS = "/danaco-nexus/danaco-programs/modele/piper/pl_PL-gosia-medium.onnx"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.ustaw_zdalna()
+
+    def ustaw_zdalna(self, **mowa: Any) -> None:
+        dane = {"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
+                "mowa": {"python_rozpoznawania": self.PYTHON, "model_rozpoznawania": "/danaco-nexus/danaco-programs/modele/whisper-large-v3-turbo", "piper": self.PIPER,
+                         "glos": self.GLOS, "google_klucz": str(self.katalog / "brak-klucza-google"), "mowa_serwer": "danaco-nexus", **mowa}}
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[self.SASIAD], asystent=dane)
+
+    def polecenie_zdalne(self) -> list[str]:
+        return self.uruchamiacz.polecenia[-1]
+
+    def proces(self, wyjscie: bytes, kod: int = 0) -> ProcesProbny:
+        proces = ProcesProbny([], kod=kod)
+        proces.wyjscie_binarne = wyjscie
+        self.uruchamiacz.procesy = [proces]
+        return proces
+
+    def test_rozpoznawanie_idzie_przez_ssh_stalym_poleceniem_a_nagranie_standardowym_wejsciem(self) -> None:
+        proces = self.proces(json.dumps({"tekst": "Jak się ma serwer?", "czas_nagrania_s": 2.0}).encode())
+        nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
+        self.assertEqual(self.asystent.mowa.rozpoznaj(nagranie), ("Jak się ma serwer?", "lokalnie"))
+        polecenie = self.polecenie_zdalne()
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[-2], "danaco-nexus")
+        self.assertNotIn("systemd-run", polecenie)
+        zdalne = shlex.split(polecenie[-1])
+        self.assertEqual(zdalne[:5], ["timeout", "-k", "5", "90", self.PYTHON])
+        self.assertEqual(zdalne[5:7], ["-I", "-c"])
+        self.assertIn("faster_whisper", zdalne[7])
+        self.assertEqual(len(zdalne), 8)
+        self.assertNotIn(b"nagranie-probne", " ".join(polecenie).encode())
+        wejscie = proces.stdin.getvalue()
+        parametry = json.loads(wejscie.split(b"\n")[0])
+        self.assertEqual((parametry["model"], parametry["jezyk"]), ("/danaco-nexus/danaco-programs/modele/whisper-large-v3-turbo", "pl"))
+        self.assertTrue(wejscie.endswith(nagranie))
+
+    def test_polecenie_zdalne_nie_zalezy_od_tresci_nagrania_ani_tekstu(self) -> None:
+        self.proces(json.dumps({"tekst": "a", "czas_nagrania_s": 1.0}).encode())
+        self.asystent.mowa.rozpoznaj(b"RIFF-pierwsze")
+        self.proces(json.dumps({"tekst": "b", "czas_nagrania_s": 1.0}).encode())
+        self.asystent.mowa.rozpoznaj(b"RIFF-drugie; rm -rf /")
+        self.assertEqual(self.uruchamiacz.polecenia[0], self.uruchamiacz.polecenia[1])
+        self.proces(b"RIFF....WAVEdane")
+        self.asystent.mowa.syntezuj("Pierwszy tekst; $(reboot)")
+        pierwsze = self.polecenie_zdalne()
+        self.proces(b"RIFF....WAVEdane")
+        self.asystent.mowa.syntezuj("Drugi tekst `id`")
+        self.assertEqual(pierwsze, self.polecenie_zdalne())
+
+    def test_synteza_piperem_na_sasiedzie_czyta_tekst_ze_standardowego_wejscia(self) -> None:
+        proces = self.proces(b"RIFF....WAVEdane")
+        dzwiek, typ = self.asystent.mowa.syntezuj("**Usługa** działa. Zobacz [raport](https://x.pl/a)", "lokalny:pl_PL-gosia-medium", 1.25)
+        self.assertEqual((typ, dzwiek[:4]), ("audio/wav", b"RIFF"))
+        polecenie = self.polecenie_zdalne()
+        zdalne = shlex.split(polecenie[-1])
+        self.assertEqual(zdalne, ["timeout", "-k", "5", "90", self.PIPER, "-q", "-m", self.GLOS, "--sentence_silence", "0.15", "--length_scale", "0.800", "-f", "-"])
+        self.assertNotIn("Usługa", " ".join(polecenie))
+        self.assertEqual(proces.stdin.getvalue().decode().strip(), "Usługa działa. Zobacz raport")
+
+    def test_sciezki_z_ustawien_sa_cytowane_w_poleceniu_zdalnym(self) -> None:
+        zla = "/opt/mowa; rm -rf /tmp/x $(id)/piper"
+        self.ustaw_zdalna(piper=zla)
+        self.proces(b"RIFF....WAVEdane")
+        self.asystent.mowa.syntezuj("Dzień dobry.")
+        zdalne = shlex.split(self.polecenie_zdalne()[-1])
+        self.assertEqual(zdalne[4], zla)
+        self.assertEqual(len(zdalne), 14)
+
+    def test_mowa_na_sasiedzie_nie_wymaga_plikow_na_tym_serwerze(self) -> None:
+        self.assertFalse(Path(self.PYTHON).exists())
+        self.assertTrue(self.asystent.mowa.lokalne_rozpoznawanie())
+        self.assertTrue(self.asystent.mowa.lokalna_synteza())
+        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
+        konfiguracja = self.asystent.mowa.konfiguracja()
+        self.assertEqual([g["id"] for g in konfiguracja["glosy"]], ["lokalny:pl_PL-gosia-medium"])
+        self.assertEqual(konfiguracja["glosy"][0]["nazwa"], "Gosia (lokalny)")
+
+    def test_bez_ustawienia_mowa_dziala_lokalnie_jak_dotad(self) -> None:
+        self.u = self.ustawienia()
+        self.assertEqual(self.asystent.mowa._zdalna(), None)
+        self.proces(json.dumps({"tekst": "x", "czas_nagrania_s": 1.0}).encode())
+        self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertIn("--uid=danaco-nexus", self.polecenie_zdalne())
+
+    def test_google_ma_pierwszenstwo_przed_mowa_na_sasiedzie(self) -> None:
+        self.google.dostepny_ = True
+        self.google.rozpoznanie = ("Sprawdź dzienniki.", 3.0)
+        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("Sprawdź dzienniki.", "google"))
+        self.assertEqual(self.uruchamiacz.polecenia, [])
+
+    def test_bledy_ssh_brak_programu_i_limit_czasu_trafiaja_do_dziennika_a_strona_dostaje_zwykly_komunikat(self) -> None:
+        for kod, powod in ((255, "brak połączenia SSH z serwerem danaco-nexus"), (127, "na serwerze danaco-nexus nie ma programu mowy"),
+                           (124, "program mowy na serwerze danaco-nexus przekroczył limit czasu")):
+            for dzialanie in (lambda: self.asystent.mowa.rozpoznaj(b"RIFFx"), lambda: self.asystent.mowa.syntezuj("Dzień dobry.")):
+                with self.subTest(kod=kod):
+                    self.proces(b"", kod=kod)
+                    with self.assertRaises(BladAkcji) as blad:
+                        dzialanie()
+                    self.assertEqual(blad.exception.kod, "mowa-blad")
+                    self.assertNotIn("SSH", blad.exception.komunikat)
+                    self.assertIn(powod, "\n".join(t for _, t in self.wpisy))
+                    self.wpisy.clear()
+
+    def test_zwykla_porazka_programu_mowy_nie_jest_podawana_jako_blad_polaczenia(self) -> None:
+        self.proces(b"nie json", kod=1)
+        with self.assertRaises(BladAkcji):
+            self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertNotIn("niedostępna", "\n".join(t for _, t in self.wpisy))
+
+    def test_przekroczenie_czasu_rozmowy_ssh_zabija_proces_i_daje_blad(self) -> None:
+        class Zawieszony(ProcesProbny):
+            def communicate(self, wejscie=None, timeout=None):
+                if not self.zabity:
+                    raise subprocess.TimeoutExpired("ssh", timeout)
+                return b"", b""
+
+        zawieszony = Zawieszony([])
+        self.uruchamiacz.procesy = [zawieszony]
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.syntezuj("Dzień dobry.")
+        self.assertEqual(blad.exception.kod, "mowa-blad")
+        self.assertTrue(zawieszony.zabity)
+
+    def test_na_drugim_serwerze_bez_klucza_ssh_mowa_nie_jest_uznana_za_zdalna(self) -> None:
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[{**self.SASIAD, "ssh": None}], asystent={"wlaczony": True, "mowa": {"google_klucz": str(self.katalog / "brak")}})
+        self.assertIsNone(self.asystent.mowa._zdalna())
+
+
 class TestProcesuAsystenta(unittest.TestCase):
     def parametry(self, katalog: Path, **zmiany: Any) -> dict[str, Any]:
         dane = {"katalog_roboczy": str(katalog), "konfiguracja": str(katalog / "konfiguracja"), "program": "/opt/claude",
@@ -1413,6 +1602,15 @@ class TestSzablonuStrony(unittest.TestCase):
         self.assertIn("default-src 'none'", polityka)
         self.assertNotIn("media-src *", polityka)
         self.assertIn("media-src blob:", re.search(r'id="polityka-tresci" content="([^"]*)"', self.TRESC).group(1))
+
+
+class TestInstrukcjiDomyslnej(unittest.TestCase):
+    def test_kosz_i_programy_nie_sa_przypisane_do_jednego_serwera(self) -> None:
+        """Serwer naprawczy to danaco-server, więc instrukcja nie może kierować asystenta do kosza danaco-nexus; programy Danaco są tylko na danaco-nexus."""
+        tekst = asystent.INSTRUKCJA_DOMYSLNA.read_text(encoding="utf-8")
+        self.assertNotIn("/danaco-nexus/danaco-trash", tekst)
+        self.assertIn("/<serwer>/danaco-trash", tekst)
+        self.assertIn("tylko na danaco-nexus", tekst)
 
 
 class TestWzoruWlasciwosciMiejsca(unittest.TestCase):

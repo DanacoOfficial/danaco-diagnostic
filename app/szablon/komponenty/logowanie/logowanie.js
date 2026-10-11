@@ -48,7 +48,7 @@ export function wylogujLokalnie(powod) {
   app.zadania = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.porzadek = { klucz: null, dane: null, blad: null, trwa: false, pobrano: 0 };
   app.profil = { dane: null, trwa: false, blad: null, pobrano: 0, formularz: {}, komunikaty: {}, zajete: null };
-  app.odwiedziny = { zasoby: new Map(), ostatnie: {} };
+  app.odwiedziny = { zasoby: new Map(), ostatnie: {}, eksport: { trwa: false, wynik: "", blad: "" } };
   app.telefon = { dane: null, trwa: false, blad: null, pobrano: 0, biezacy: null, zajete: null };
   PROPOZYCJA.sprawdzona = false;
   id("propozycja-powiadomien").hidden = true;
@@ -65,8 +65,13 @@ async function wyloguj() {
   if (klucz && app.adres) await zadanieJson(app.adres, "/api/sesja/wyloguj", { metoda: "POST", cialo: {}, limit: CZAS.limitStan, sesja: klucz });
 }
 
+/* Serwer, który sprawdza hasło i wydaje polecenia: nazwa z ustawień usługi, bez wpisanej na stałe (serwer naprawczy się zmienia). */
+function serwerLogowania() {
+  return pobierz(app.stanZPliku, "serwer_akcji") || "naprawczym";
+}
+
 function opisPolaczeniaLogowania() {
-  const serwer = pobierz(app.stanZPliku, "serwer_akcji") || "danaco-nexus";
+  const serwer = serwerLogowania();
   if (app.tryb === "ladowanie") return { ikona: "info", tekst: "Łączę z serwerem " + serwer + "…" };
   return { ikona: "uwaga", tekst: "Serwer " + serwer + " nie odpowiada. Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
 }
@@ -191,7 +196,7 @@ async function zaloguj() {
   const pole = id("logowanie-haslo");
   const haslo = pole ? pole.value : "";
   if (!haslo) { app.bladLogowania = "Wpisz hasło właściciela."; rysujLogowanie(); return; }
-  if (!app.adres) { app.bladLogowania = "Brak połączenia z serwerem danaco-nexus, więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
+  if (!app.adres) { app.bladLogowania = "Brak połączenia z serwerem " + serwerLogowania() + ", więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
   app.logowanieTrwa = true;
   app.bladLogowania = null;
   rysujLogowanie();

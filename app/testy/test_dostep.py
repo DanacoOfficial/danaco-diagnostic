@@ -986,15 +986,13 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
     def test_sprawdzenie_nieznanego_serwera(self) -> None:
         self.assertEqual(self.kod_bledu(self.akcje.sprawdz_dostep, "danaco-xyz"), "serwer-nieznany")
 
-    def test_przywrocenie_kluczy_wymaga_slowa_klucze_i_nic_nie_zmienia_bez_niego(self) -> None:
+    def test_przywrocenie_kluczy_nie_wymaga_wpisywania_i_zmienia_dopiero_po_wykonaniu(self) -> None:
         self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
         przygotowanie = self.przygotuj("przywroc-klucze-ssh")
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "klucze")
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertIn("tech", przygotowanie["szczegoly"][0]["wartosc"])
-        self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie="zle"), "potwierdzenie-niezgodne")
         self.assertEqual(self.odciski("admin"), {odcisk(1)})
-        drugie = self.przygotuj("przywroc-klucze-ssh")
-        wynik = self.wykonaj(drugie["token"], potwierdzenie="klucze")
+        wynik = self.wykonaj(przygotowanie["token"])
         self.assertTrue(wynik["ok"])
         self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
         self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
@@ -1018,32 +1016,27 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertEqual(przygotowanie["ryzyko"], "srednie")
         self.assertEqual([s["etykieta"] for s in przygotowanie["szczegoly"]], ["Klucze logowania"])
         self.assertIn("Obcych kluczy to nie usuwa", przygotowanie["skutek"])
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "klucze")
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
 
-    def test_zapamietanie_wzorca_pokazuje_podglad_i_wymaga_potwierdzenia(self) -> None:
+    def test_zapamietanie_wzorca_pokazuje_podglad_bez_wpisywania(self) -> None:
         przygotowanie = self.przygotuj("zapamietaj-wzorzec-dostepu")
         etykiety = [s["etykieta"] for s in przygotowanie["szczegoly"]]
         self.assertIn("Klucze konta root", etykiety)
         self.assertIn("Pliki ustawień SSH", etykiety)
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "klucze")
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertIn("Poprzedni wzorzec zostanie zastąpiony.", przygotowanie["ostrzezenia"])
-        wynik = self.wykonaj(przygotowanie["token"], potwierdzenie="klucze")
+        wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("Wzorzec dostępu zapamiętany", wynik["komunikat"])
 
-    def test_usuniecie_obcego_klucza_wymaga_osobnego_potwierdzenia(self) -> None:
+    def test_usuniecie_obcego_klucza_ma_wysokie_ryzyko_i_nie_wymaga_wpisywania(self) -> None:
         self.zapisz_klucze("admin", [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z), wiersz_klucza(9, "obcy")])
         cel = {"konto": "admin", "odcisk": odcisk(9)}
         przygotowanie = self.przygotuj("usun-obcy-klucz", cel)
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(przygotowanie["odwracalne"], "nie")
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "usuń klucz")
-        self.assertEqual(self.kod_bledu(self.wykonaj, przygotowanie["token"], potwierdzenie=""), "potwierdzenie-niezgodne")
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertIn(odcisk(9), self.odciski("admin"))
-        wspolne = self.przygotuj("usun-obcy-klucz", cel)
-        self.assertEqual(self.kod_bledu(self.wykonaj, wspolne["token"], potwierdzenie="klucze"), "potwierdzenie-niezgodne")
-        self.assertIn(odcisk(9), self.odciski("admin"))
-        drugie = self.przygotuj("usun-obcy-klucz", cel)
-        self.wykonaj(drugie["token"], potwierdzenie="usuń klucz")
+        self.wykonaj(przygotowanie["token"])
         self.assertNotIn(odcisk(9), self.odciski("admin"))
 
     def test_zle_cele_usuniecia_klucza(self) -> None:
@@ -1058,7 +1051,7 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
     def test_tunel_ponowne_uruchomienie(self) -> None:
         przygotowanie = self.przygotuj("uruchom-ponownie-tunel")
         self.assertEqual(przygotowanie["ryzyko"], "srednie")
-        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("Tunel danaco-vrack uruchomiony ponownie", wynik["wiersze"][0])
 
@@ -1076,11 +1069,11 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
     def test_zdalne_przywrocenie_przekazuje_wiersze_wyniku(self) -> None:
         self.sasiedzi.odpowiedzi += [
             {"ok": True, "opis": "x", "skutek": "x", "ostrzezenia": [], "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — x", "odwracalne": "czesciowo",
-             "cofniecie": "x", "szczegoly": [], "potwierdzenie_dodatkowe": {"wpisz": "klucze", "tekst": "t"}},
+             "cofniecie": "x", "szczegoly": []},
             {"ok": True, "komunikat": "Dostęp przywrócony (1 zmiana).", "szczegoly": {}, "wiersze": ["Konto admin: dodano klucz tech."]},
         ]
         przygotowanie = self.przygotuj("przywroc-dostep", serwer="danaco-server")
-        wynik = self.wykonaj(przygotowanie["token"], potwierdzenie="klucze")
+        wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
 
 

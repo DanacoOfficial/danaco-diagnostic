@@ -21,9 +21,6 @@ from .kontekst import BladZrodla, Kontekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_tekst
 from .procesy import CLK_TCK, Proces
 
-# Sesja jest „aktywna”, gdy w ostatnich 10 minutach zapisała transkrypt albo jej proces zużywał procesor; dłuższa cisza oznacza,
-# że czeka na użytkownika. Krótszy próg myliłby czekanie na odpowiedź modelu z bezczynnością.
-SESJA_AKTYWNA_DO_S = 600
 # Średnie zużycie procesora grupy poniżej tego progu (w procentach jednego rdzenia) uznajemy za bezczynność: pusta przeglądarka
 # bez otwartej strony zużywa dziesiąte części procenta, a praca nad stroną co najmniej kilka procent.
 BEZCZYNNA_CPU_PROC = 0.5
@@ -248,8 +245,8 @@ def stan_zywej_sesji(k: Kontekst, proces: Proces, rekord: dict[str, Any] | None)
     ostatni = _ostatni_slad(rekord)
     teraz = k.teraz_unix()
     if ostatni is not None:
-        return STAN_AKTYWNA if teraz - ostatni < SESJA_AKTYWNA_DO_S else STAN_BEZCZYNNA
-    return STAN_AKTYWNA if teraz - proces.start_s < SESJA_AKTYWNA_DO_S else STAN_BEZCZYNNA
+        return STAN_AKTYWNA if teraz - ostatni < sesje.AKTYWNA_DO_S else STAN_BEZCZYNNA
+    return STAN_AKTYWNA if teraz - proces.start_s < sesje.AKTYWNA_DO_S else STAN_BEZCZYNNA
 
 
 @dataclass
@@ -383,7 +380,7 @@ class Sesje:
             uuid = next((r["identyfikator"] for r in self.rekordy if os.path.basename(r["katalog"]) == nazwa_katalogu and r["identyfikator"]), "")
         uuid = uuid if WZOR_UUID.fullmatch(uuid) else ""
         wlasciciel = zmienne.get("CLAUDE_PID", "")
-        numer = int(wlasciciel) if wlasciciel.isdigit() else None
+        numer = procesy.numer_z_tekstu(wlasciciel)
         proces_wlasciciela = self.drzewo.po_pid.get(numer) if numer is not None else None
         if proces_wlasciciela is not None and proces_wlasciciela.claude and proces_wlasciciela.stan != "Z" and int(proces_wlasciciela.start) <= int(korzen.start):
             glowny = self.najwyzszy_claude(proces_wlasciciela)
@@ -527,11 +524,11 @@ def _grupy_przegladarek(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[
     korzenie += [p for p in drzewo.tabela if _glowny_proces_przegladarki(p) and _poza_uslugami(p) and p.pid not in wzieci and not any(x.pid in wzieci for x in drzewo.przodkowie(p))]
     uchwyty = [p for p in drzewo.tabela if _uchwyt_awarii(p) and _poza_uslugami(p)]
     # Uchwyt wskazany w argumentach któregokolwiek procesu Chrome należy do tej przeglądarki; dołączamy tylko drugi, niewskazany przez nikogo.
-    nazwane_uchwyty = {int(w) for p in drzewo.tabela if (w := _argument(p, "--crashpad-handler-pid=")) and w.isdigit()}
+    nazwane_uchwyty = {n for p in drzewo.tabela if (n := procesy.numer_z_tekstu(_argument(p, "--crashpad-handler-pid="))) is not None}
     grupy = []
     for korzen in korzenie:
         czlonkowie = [korzen, *drzewo.potomkowie(korzen)]
-        numery_uchwytow = {int(w) for p in czlonkowie if (w := _argument(p, "--crashpad-handler-pid=")) and w.isdigit()}
+        numery_uchwytow = {n for p in czlonkowie if (n := procesy.numer_z_tekstu(_argument(p, "--crashpad-handler-pid="))) is not None}
         glowne = [p for p in uchwyty if p.pid in numery_uchwytow]
         for uchwyt in uchwyty:
             if uchwyt not in glowne and uchwyt.pid not in zajete and uchwyt.pid not in nazwane_uchwyty and any(abs(uchwyt.start_s - g.start_s) <= 5 for g in glowne):
@@ -716,7 +713,7 @@ def szczegoly_dla_strony(k: Kontekst, wynik: dict[str, Any], serwer: str) -> dic
         "serwer": serwer, "zebrano": iso(k.teraz_unix()), "grupy": grupy, "sesje": wynik["sesje"],
         "podsumowanie": podsumowanie(grupy),
         "progi": {
-            "sesja_aktywna_s": SESJA_AKTYWNA_DO_S, "min_obserwacja_s": MIN_OBSERWACJA_S, "min_wiek_pozostalosci_s": MIN_WIEK_POZOSTALOSCI_S,
+            "sesja_aktywna_s": sesje.AKTYWNA_DO_S, "min_obserwacja_s": MIN_OBSERWACJA_S, "min_wiek_pozostalosci_s": MIN_WIEK_POZOSTALOSCI_S,
             "bezczynna_cpu_proc": BEZCZYNNA_CPU_PROC,
         },
         "projekty": [{"id": projekt or None, "liczba": liczba} for projekt, liczba in projekty.items()],

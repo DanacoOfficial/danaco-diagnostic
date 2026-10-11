@@ -210,18 +210,16 @@ class TestZmianKont(Podstawa):
         self.assertEqual(self.kod(zp.konto_wlacz, {"id": "j", "wlaczone": False}), "konto-chronione")
         self.assertEqual(self.kod(zp.konto_wlacz, {"id": "k", "wlaczone": "tak"}), "dane-niepoprawne")
 
-    def test_usuniecie_wymaga_wpisania_adresu(self) -> None:
-        self.assertEqual(self.kod(zp.konto_usun, {"id": "j"}), "potwierdzenie-niezgodne")
-        self.assertEqual(self.kod(zp.konto_usun, {"id": "j", "potwierdzenie": "support"}), "potwierdzenie-niezgodne")
+    def test_usuniecie_konta_nie_wymaga_wpisywania_adresu(self) -> None:
         self.assertIn("j", self.atrapa.konta)
-        self.assertEqual(zp.konto_usun(self.klient, {"id": "j", "potwierdzenie": "support@danaco-core.pl"})["adres"], "support@danaco-core.pl")
+        self.assertEqual(zp.konto_usun(self.klient, {"id": "j"})["adres"], "support@danaco-core.pl")
         self.assertNotIn("j", self.atrapa.konta)
 
     def test_konto_administratora_nie_jest_chronione_przed_zmianami(self) -> None:
         self.assertEqual(zp.konto_limit(self.klient, {"id": "a", "limit_b": 5})["id"], "a")
         self.assertEqual(zp.konto_wlacz(self.klient, {"id": "a", "wlaczone": False})["wlaczone"], False)
         self.assertEqual(zp.alias_dodaj(self.klient, {"id": "a", "nazwa": "x", "domena_id": "b"})["alias"], "x@danaco-group.pl")
-        self.assertEqual(zp.konto_usun(self.klient, {"id": "a", "potwierdzenie": "admin@danaco-group.pl"})["adres"], "admin@danaco-group.pl")
+        self.assertEqual(zp.konto_usun(self.klient, {"id": "a"})["adres"], "admin@danaco-group.pl")
         self.assertNotIn("a", self.atrapa.konta)
 
     def test_konto_diagnostyki_i_konta_z_uprawnieniami_administracyjnymi_sa_oznaczone_ale_nie_chronione(self) -> None:
@@ -266,13 +264,12 @@ class TestDomen(Podstawa):
             with self.subTest(zla=zla):
                 self.assertEqual(self.kod(zp.domena_dodaj, {"nazwa": zla}), "nazwa-niepoprawna")
 
-    def test_usuniecie_domeny_wymaga_wpisania_nazwy_i_pustej_domeny(self) -> None:
-        self.assertEqual(self.kod(zp.domena_usun, {"id": "e"}), "potwierdzenie-niezgodne")
-        self.assertEqual(self.kod(zp.domena_usun, {"id": "c", "potwierdzenie": "danaco-core.pl"}), "domena-niepusta")
+    def test_usuniecie_domeny_wymaga_pustej_domeny_ale_nie_wpisywania_nazwy(self) -> None:
+        self.assertEqual(self.kod(zp.domena_usun, {"id": "c"}), "domena-niepusta")
         self.atrapa.konta["k"]["aliases"] = {"0": {"enabled": True, "name": "x", "domainId": "e", "description": None}}
-        self.assertEqual(self.kod(zp.domena_usun, {"id": "e", "potwierdzenie": "pusta.pl"}), "domena-niepusta")
+        self.assertEqual(self.kod(zp.domena_usun, {"id": "e"}), "domena-niepusta")
         self.atrapa.konta["k"]["aliases"] = {}
-        zp.domena_usun(self.klient, {"id": "e", "potwierdzenie": "pusta.pl"})
+        zp.domena_usun(self.klient, {"id": "e"})
         self.assertNotIn("e", self.atrapa.domeny)
 
 
@@ -288,9 +285,10 @@ class TestPolecenia(Podstawa):
         self.assertEqual(len(json.loads(wyjscie)["foldery"]), 3)
 
     def test_odmowa_to_kod_2_i_json_na_stderr(self) -> None:
-        kod, wyjscie, bledy = self.uruchom("konto-usun", '{"id": "j", "potwierdzenie": "zle"}')
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {}, "disabledPermissions": {}}
+        kod, wyjscie, bledy = self.uruchom("konto-wlacz", '{"id": "j", "wlaczone": false}')
         self.assertEqual((kod, wyjscie), (2, ""))
-        self.assertEqual(json.loads(bledy)["kod"], "potwierdzenie-niezgodne")
+        self.assertEqual(json.loads(bledy)["kod"], "konto-chronione")
 
     def test_niepoprawny_json_i_nie_obiekt(self) -> None:
         self.assertEqual(json.loads(self.uruchom("przeglad", "{")[2])["kod"], "dane-niepoprawne")

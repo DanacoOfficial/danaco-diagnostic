@@ -49,13 +49,13 @@ class TestAlarmow(PrzypadekZKatalogiem):
     def test_dysk_i_inody(self) -> None:
         stan = stan_zdrowy()
         stan["dyski"] = [
-            {"punkt": "/danaco", "uzycie_proc": 96.0, "inody_proc": 91.0, "wolne_b": 3 * GIB},
+            {"punkt": "/danaco-nexus", "uzycie_proc": 96.0, "inody_proc": 91.0, "wolne_b": 3 * GIB},
             {"punkt": "/boot", "uzycie_proc": 88.0, "inody_proc": None, "wolne_b": GIB},
         ]
         wynik = self.alarmy(stan)
         poziomy = {(a["cel"], a["poziom"]) for a in wynik}
-        self.assertEqual(poziomy, {("/danaco", "krytyczny"), ("/boot", "ostrzezenie"), ("/danaco", "ostrzezenie")})
-        self.assertIn("Dysk /danaco jest zapełniony w 96%", next(a["tekst"] for a in wynik if a["poziom"] == "krytyczny"))
+        self.assertEqual(poziomy, {("/danaco-nexus", "krytyczny"), ("/boot", "ostrzezenie"), ("/danaco-nexus", "ostrzezenie")})
+        self.assertIn("Dysk /danaco-nexus jest zapełniony w 96%", next(a["tekst"] for a in wynik if a["poziom"] == "krytyczny"))
         self.assertEqual(wynik[0]["poziom"], "krytyczny")
 
     def test_pamiec_dostepna_swap_i_oom(self) -> None:
@@ -218,9 +218,9 @@ class TestAlarmow(PrzypadekZKatalogiem):
 
     def test_kosz_tylko_przy_pelnym_dysku(self) -> None:
         stan = stan_zdrowy()
-        stan["kosz"] = {"dostepne": True, "rozmiar_b": 40 * GIB, "nastepne_czyszczenie": "2026-10-04T00:00:00Z"}
+        stan["kosz"] = {"dostepne": True, "sciezka": "/danaco-nexus/danaco-trash", "rozmiar_b": 40 * GIB, "nastepne_czyszczenie": "2026-10-04T00:00:00Z"}
         self.assertEqual(self.alarmy(stan), [])
-        stan["dyski"] = [{"punkt": "/danaco", "uzycie_proc": 82.0, "inody_proc": 5.0, "wolne_b": 100 * GIB}]
+        stan["dyski"] = [{"punkt": "/danaco-nexus", "uzycie_proc": 82.0, "inody_proc": 5.0, "wolne_b": 100 * GIB}]
         wynik = self.alarmy(stan)
         self.assertEqual(len(wynik), 1)
         self.assertIn("Kosz zajmuje 40,0 GiB", wynik[0]["tekst"])
@@ -286,15 +286,15 @@ class TestAlarmow(PrzypadekZKatalogiem):
 
     def test_identyfikator_i_rada(self) -> None:
         stan = stan_zdrowy()
-        stan["dyski"] = [{"punkt": "/danaco", "uzycie_proc": 96.0, "inody_proc": 1.0, "wolne_b": GIB}]
+        stan["dyski"] = [{"punkt": "/danaco-nexus", "uzycie_proc": 96.0, "inody_proc": 1.0, "wolne_b": GIB}]
         stan["uslugi"] = [
             {"jednostka": "danaco-a.service", "stan": "awaria", "uwaga": None, "wyzwalacze": [], "typ": "simple"},
             {"jednostka": "danaco-b.service", "stan": "awaria", "uwaga": None, "wyzwalacze": ["danaco-b.timer"], "typ": "oneshot"},
         ]
         wynik = self.alarmy(stan)
         po_celu = {a["cel"]: a for a in wynik}
-        self.assertEqual(po_celu["/danaco"]["id"], "dysk:/danaco:krytyczny")
-        self.assertIn("Zwolnij miejsce", po_celu["/danaco"]["rada"])
+        self.assertEqual(po_celu["/danaco-nexus"]["id"], "dysk:/danaco-nexus:krytyczny")
+        self.assertIn("Zwolnij miejsce", po_celu["/danaco-nexus"]["rada"])
         self.assertIn("Uruchom usługę ponownie", po_celu["danaco-a.service"]["rada"])
         self.assertIn("dziennik usługi", po_celu["danaco-a.service"]["rada"])
         self.assertIn("nie musi działać stale", po_celu["danaco-b.service"]["rada"])

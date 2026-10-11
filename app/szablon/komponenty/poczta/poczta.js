@@ -489,7 +489,7 @@ export function widokPoczta() {
 function stanFormularzaKonta(k) {
   const pc = app.poczta;
   if (!pc.formularz || pc.formularz.rodzaj !== "konto-ustawienia" || pc.formularz.id !== k.id) {
-    pc.formularz = { rodzaj: "konto-ustawienia", id: k.id, haslo: "", limit: k.limit_b ? String(Math.round((k.limit_b / BAJTOW_W_MIB) * 100) / 100) : "", alias: "", aliasDomena: k.domena_id, usuwanie: false, potwierdzenie: "" };
+    pc.formularz = { rodzaj: "konto-ustawienia", id: k.id, haslo: "", limit: k.limit_b ? String(Math.round((k.limit_b / BAJTOW_W_MIB) * 100) / 100) : "", alias: "", aliasDomena: k.domena_id, usuwanie: false };
     pc.numerFormularza += 1;
   }
   return pc.formularz;
@@ -561,20 +561,18 @@ function blokWylaczeniaKonta(k) {
 
 function blokUsunieciaKonta(k, f) {
   const pc = app.poczta;
-  const zgodne = f.potwierdzenie.trim() === k.adres;
   return blok({ klucz: "poczta|konto|usuniecie", tytul: "Usunięcie konta" },
     !f.usuwanie
-      ? h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "poczta|konto|usun", disabled: pc.zajete ? true : null, opis: "Zaczyna usuwanie konta. Wymaga jeszcze wpisania adresu konta.", onclick: () => { f.usuwanie = true; f.potwierdzenie = ""; pc.komunikat = null; pc.numerFormularza += 1; odswiezWidok(); } }, "Usuń konto…"))
+      ? h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "poczta|konto|usun", disabled: pc.zajete ? true : null, opis: "Zaczyna usuwanie konta. Przed usunięciem poprosi o potwierdzenie.", onclick: () => { f.usuwanie = true; pc.komunikat = null; pc.numerFormularza += 1; odswiezWidok(); } }, "Usuń konto…"))
       : h("form", { klasa: "profil-formularz-profilu", klucz: "poczta|konto|usun-form", novalidate: true, "aria-label": "Potwierdzenie usunięcia konta", onsubmit: (e) => {
         e.preventDefault();
-        if (zgodne) zmianaPoczty("konto-usun", "konto-usun", { id: k.id, potwierdzenie: f.potwierdzenie.trim() }, () => { pc.formularz = null; komunikatPoczty(true, "Usunięto konto " + k.adres + ".", "poczta"); location.hash = adresPoczty(); });
+        zmianaPoczty("konto-usun", "konto-usun", { id: k.id }, () => { pc.formularz = null; komunikatPoczty(true, "Usunięto konto " + k.adres + ".", "poczta"); location.hash = adresPoczty(); });
       } },
       h("p", { klasa: "pole-blad", klucz: "poczta|konto|ostrzezenie" }, ikona("krytyczne"), h("span", null, "Konto i wszystkie jego wiadomości zostaną usunięte. Nie da się tego cofnąć.")),
-      polePoczty({ nazwa: "konto-potwierdzenie", etykieta: "Wpisz adres konta: " + k.adres, wartosc: f.potwierdzenie, ustaw: (v) => { f.potwierdzenie = v; odswiezWidok(); } }),
       h("p", { klasa: "przycisk-rzad" },
-        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", klucz: "poczta|konto|usun-na-stale", "aria-disabled": zgodne && !pc.zajete ? null : "true", disabled: zgodne && !pc.zajete ? null : true,
-          opis: "Usuwa konto na stałe. Aktywne dopiero po wpisaniu dokładnego adresu." }, pc.zajete === "konto-usun" ? "Usuwam…" : "Usuń konto na stałe"),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "poczta|konto|anuluj-usuniecie", opis: "Rezygnuje z usunięcia konta.", onclick: () => { f.usuwanie = false; f.potwierdzenie = ""; pc.numerFormularza += 1; odswiezWidok(); } }, "Anuluj"))));
+        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", klucz: "poczta|konto|usun-na-stale", "aria-disabled": pc.zajete ? "true" : null, disabled: pc.zajete ? true : null,
+          opis: "Usuwa konto " + k.adres + " na stałe razem z wszystkimi wiadomościami. Tego nie da się cofnąć." }, pc.zajete === "konto-usun" ? "Usuwam…" : "Usuń konto na stałe"),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "poczta|konto|anuluj-usuniecie", opis: "Rezygnuje z usunięcia konta.", onclick: () => { f.usuwanie = false; pc.numerFormularza += 1; odswiezWidok(); } }, "Anuluj"))));
 }
 
 export function widokKontaPoczty(t) {
@@ -633,18 +631,16 @@ function blokUsunieciaDomeny(d) {
   const f = pc.formularz && pc.formularz.rodzaj === "domena-usuniecie" && pc.formularz.id === d.id ? pc.formularz : null;
   const konta = tablica(d.konta).length;
   if (konta) return blok({ klucz: "poczta|domena|usuniecie", tytul: "Usunięcie domeny" }, komunikat("info", "Domena ma jeszcze " + ilosc(konta, "konto", "konta", "kont") + ". Usuń je najpierw."));
-  const zgodne = f && f.potwierdzenie.trim() === d.nazwa;
   return blok({ klucz: "poczta|domena|usuniecie", tytul: "Usunięcie domeny" },
     !f
-      ? h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "poczta|domena|usun", disabled: pc.zajete ? true : null, opis: "Zaczyna usuwanie domeny. Wymaga jeszcze wpisania jej nazwy.", onclick: () => { pc.formularz = { rodzaj: "domena-usuniecie", id: d.id, potwierdzenie: "" }; pc.komunikat = null; pc.numerFormularza += 1; odswiezWidok(); } }, "Usuń domenę…"))
+      ? h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "poczta|domena|usun", disabled: pc.zajete ? true : null, opis: "Zaczyna usuwanie domeny. Przed usunięciem poprosi o potwierdzenie.", onclick: () => { pc.formularz = { rodzaj: "domena-usuniecie", id: d.id }; pc.komunikat = null; pc.numerFormularza += 1; odswiezWidok(); } }, "Usuń domenę…"))
       : h("form", { klasa: "profil-formularz-profilu", klucz: "poczta|domena|usun-form", novalidate: true, "aria-label": "Potwierdzenie usunięcia domeny", onsubmit: (e) => {
         e.preventDefault();
-        if (zgodne) zmianaPoczty("domena-usun", "domena-usun", { id: d.id, potwierdzenie: f.potwierdzenie.trim() }, () => { pc.formularz = null; komunikatPoczty(true, "Usunięto domenę " + d.nazwa + ".", "poczta"); location.hash = adresPoczty(); });
+        zmianaPoczty("domena-usun", "domena-usun", { id: d.id }, () => { pc.formularz = null; komunikatPoczty(true, "Usunięto domenę " + d.nazwa + ".", "poczta"); location.hash = adresPoczty(); });
       } },
       h("p", { klasa: "pole-blad" }, ikona("krytyczne"), h("span", null, "Domena przestanie przyjmować pocztę. Rekordów DNS nie zmieniamy.")),
-      polePoczty({ nazwa: "domena-potwierdzenie", etykieta: "Wpisz nazwę domeny: " + d.nazwa, wartosc: f.potwierdzenie, ustaw: (v) => { f.potwierdzenie = v; odswiezWidok(); } }),
       h("p", { klasa: "przycisk-rzad" },
-        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", klucz: "poczta|domena|usun-na-stale", "aria-disabled": zgodne && !pc.zajete ? null : "true", disabled: zgodne && !pc.zajete ? null : true, opis: "Usuwa domenę na stałe. Aktywne dopiero po wpisaniu dokładnej nazwy." }, pc.zajete === "domena-usun" ? "Usuwam…" : "Usuń domenę na stałe"),
+        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny", klucz: "poczta|domena|usun-na-stale", "aria-disabled": pc.zajete ? "true" : null, disabled: pc.zajete ? true : null, opis: "Usuwa domenę " + d.nazwa + " na stałe. Tego nie da się cofnąć." }, pc.zajete === "domena-usun" ? "Usuwam…" : "Usuń domenę na stałe"),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", opis: "Rezygnuje z usunięcia domeny.", onclick: () => { pc.formularz = null; pc.numerFormularza += 1; odswiezWidok(); } }, "Anuluj"))));
 }
 

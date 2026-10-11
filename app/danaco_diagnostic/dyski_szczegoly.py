@@ -19,7 +19,7 @@ from typing import Any
 
 from . import eksplorator, kosz_wpisy, krytyczne
 from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -285,7 +285,6 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     sciezka = cel["sciezka"]
     with contextlib.ExitStack() as stos:
         _sprawdz_katalog_do_usuniecia(ustawienia, _otworz_rodzica(stos, sciezka), sciezka)
-    nazwa = os.path.basename(sciezka)
     skutek = krytyczne.SKUTEK_WPISU_PLIKOW if eksplorator.sciezka_krytyczna(sciezka) else None
     return OpisAkcji(
         f"Przenieść katalog {sciezka} do kosza na serwerze {ustawienia.serwer}?",
@@ -296,7 +295,7 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         ],
         "wysokie", skutek or "w katalogu mogą być dane i konfiguracja używane przez działające programy.",
         "tak", "Do czasu czyszczenia kosza katalog można przywrócić w eksploratorze plików (Kosz).", [("Katalog", sciezka)],
-        potwierdzenie_wpisem(nazwa, "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę"), skutek,
+        skutek,
     )
 
 

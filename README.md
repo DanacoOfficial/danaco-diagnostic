@@ -28,21 +28,23 @@ miejsc Code CLI, pokazuje wersje Code CLI i pozwala zmieniać konfigurację miej
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
-| `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+| `logs/` | w repozytorium opis dziennika akcji naprawczych `akcje-RRRR-MM.jsonl` (`logs/README.md`); na serwerze dziennik leży w `/<serwer>/danaco-services/logs/danaco-diagnostic/production/` (ustawienie `katalog_logow`), poza katalogiem wyjścia | usługa | tak |
 | `data/` | dane usługi poza `app/`: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera, baza statystyk odwiedzin i bazy lokalizacji IP w `data/odwiedziny/` (0700 root; opis: `data/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
 
 Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień serwerów; instalator kopiuje je do
 `app/diagnostic-config/`), katalog `dokumentacja/` (stan i dziennik rozbudowy, opis `dokumentacja/README.md`) i plik
-`ruff.toml` (reguły lintera); dwóch ostatnich instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
+`ruff.toml` (reguły lintera) oraz `.gitignore` (pamięć podręczna Pythona); tych trzech instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
 katalogiem wyjścia, w katalogu sekretów serwera `<sekrety>` = `/<serwer>/danaco-config/secrets/danaco-diagnostic` (root 0711,
 pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`); kopia ustawień obu serwerów jest w
 repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
 
 ## Sprzątanie
-W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
-do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-diagnostic`
-(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera (własny katalog pod
-katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
+W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html`, a dopisuje
+do dziennika akcji (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-services/danaco-diagnostic`
+(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera: program w `app/`, stan i dane w `data/`,
+strona `index.html` i ten opis; leży w katalogu usług serwera, nie w katalogu projektu (projekt, repozytorium i wydania są na danaco-server
+w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osobno, w katalogu dzienników aplikacji:
+`/<serwer>/danaco-services/logs/danaco-diagnostic/production/`. Nikt tych katalogów nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
 `app/danaco-diagnostic-zainstaluj --odinstaluj` (pliki systemowe trafiają do kosza, katalog wyjścia zostaje).
 
 ## Obsługa strony
@@ -56,8 +58,9 @@ katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instal
    adresem publicznym strona proponuje dodanie urządzenia. Po zalogowaniu działa wszystko, także naprawy, bez
    kolejnych haseł. Wylogowanie: kłódka
    w nagłówku, zamknięcie karty albo godzina bez kliknięć i klawiszy (samo odświeżanie stanu się nie liczy).
-4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie → wynik.
-   Restart serwera wymaga dodatkowo wpisania nazwy serwera.
+4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie przyciskiem → wynik.
+   Żadna czynność nie wymaga przepisywania słowa, nazwy ani adresu: o wadze decyzji mówi ryzyko w oknie, a nie pole do wpisania
+   (decyzja właściciela z 11.10.2026).
 5. Naprawy przyjmuje wyłącznie serwer naprawczy (ustawienie `serwer_akcji`; wartości startowe: danaco-server). Naprawę własnego serwera
    wykonuje on lokalnie, a akcję na innym serwerze (danaco-nexus, danaco-system, danaco-web, danaco-data) wykonuje ten serwer na polecenie podpisane przez serwer naprawczy.
 6. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
@@ -194,22 +197,22 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Włącz / Wyłącz przy starcie (usługa) | zmienia, czy usługa wstaje razem z serwerem; nie zmienia tego, co działa teraz | niskie; średnie przy wyłączaniu działającej usługi | tak: drugi z tych przycisków |
 | Uruchom teraz (zadanie) | uruchamia zadanie zaplanowane od razu przez systemd; krótkie kończy się w oknie, dłuższe zostaje w tle, a wynik widać na stronie zadania | niskie, średnie dla kopii zapasowych i czyszczenia kosza | nie da się zatrzymać z tej strony; harmonogram się nie zmienia |
 | Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` timera; wyłączenie zadania krytycznego (kopie, certyfikaty, kosz, strażnicy) ma w oknie opis skutku, bez blokady | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
-| Zakończ pozostałość (grupa) / Zakończ wszystkie pozostałości (obszar Procesy) | pokazuje listę procesów (PID, nazwa, pamięć), prosi o wpisanie słowa „zakończ”, potem prosi o zamknięcie, po 10 s wymusza; tylko dla grup oznaczonych jako pozostałość | niskie (grupa po zakończonej sesji), średnie dla grupy z połączenia SSH | nie; zakończonych procesów nie da się wznowić |
-| Zakończ sesję (obszar Sesje Claude, strona sesji) | `zakoncz-sesje-claude`: prośba o zakończenie procesu Claude, po 10 s siłą; sesja w użyciu (aktywna, także koordynatora w projekcie diagnostyki) wymaga wpisania słowa „zakończ”; sesja koordynatora i proces usługi tej strony też da się zakończyć (okno opisuje skutek) | średnie, wysokie dla sesji w użyciu | częściowo: rozmowa zostaje na dysku (`claude --resume`) |
+| Zakończ pozostałość (grupa) / Zakończ wszystkie pozostałości (obszar Procesy) | pokazuje listę procesów (PID, nazwa, pamięć), prosi o potwierdzenie w oknie, potem prosi o zamknięcie, po 10 s wymusza; tylko dla grup oznaczonych jako pozostałość | niskie (grupa po zakończonej sesji), średnie dla grupy z połączenia SSH | nie; zakończonych procesów nie da się wznowić |
+| Zakończ sesję (obszar Sesje Claude, strona sesji) | `zakoncz-sesje-claude`: prośba o zakończenie procesu Claude, po 10 s siłą; sesja w użyciu (aktywna, także koordynatora w projekcie diagnostyki) ma w oknie wysokie ryzyko i ostrzeżenie o przerwanej pracy; sesja koordynatora i proces usługi tej strony też da się zakończyć (okno opisuje skutek) | średnie, wysokie dla sesji w użyciu | częściowo: rozmowa zostaje na dysku (`claude --resume`) |
 | Usuń sesję (obszar Sesje Claude, strona sesji) | `usun-sesje-claude`: katalog sesji, transkrypt i jego katalog (`~/.claude/projects/<projekt>/<id>[.jsonl]`) do kosza nakładką `rm` przez funkcję usuwania eksploratora (ochrona po obiekcie); odmowa, gdy działa proces sesji, sesja zapisała coś w ostatnich 2 min, ścieżka leży poza katalogami sesji i konfiguracji Claude albo nie trafiłaby do kosza | niskie | tak: z kosza przed jego czyszczeniem |
-| Usuń katalog do kosza (obszar Dyski, wynik pomiaru) | `usun-katalog`: zmierzony katalog razem z zawartością do kosza nakładką `rm` przez funkcję usuwania eksploratora (ochrona po obiekcie); wymaga wpisania nazwy katalogu; katalog krytyczny dla serwera ma w oknie opis skutku, bez odmowy; odmowa dla punktów montowania (także wiązanych) i katalogów z montowaniem w środku, dowiązań, plików i katalogów, które nie trafiłyby do kosza | wysokie | tak, do czasu czyszczenia kosza (miejsce na dysku zwalnia się dopiero po jego opróżnieniu) |
+| Usuń katalog do kosza (obszar Dyski, wynik pomiaru) | `usun-katalog`: zmierzony katalog razem z zawartością do kosza nakładką `rm` przez funkcję usuwania eksploratora (ochrona po obiekcie); katalog krytyczny dla serwera ma w oknie opis skutku, bez odmowy; odmowa dla punktów montowania (także wiązanych) i katalogów z montowaniem w środku, dowiązań, plików i katalogów, które nie trafiłyby do kosza | wysokie | tak, do czasu czyszczenia kosza (miejsce na dysku zwalnia się dopiero po jego opróżnieniu) |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
-| Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie; wymaga wpisania nazwy serwera |
+| Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie |
 | Zainstaluj poprawki bezpieczeństwa (obszar Aktualizacje) | `unattended-upgrade` w tle, tylko archiwa `*-security` | niskie | nie; paczek nie wycofuje się z tej strony |
 | Zainstaluj wszystkie (obszar Aktualizacje) | `apt-get --with-new-pkgs upgrade` w tle, bez usuwania pakietów | średnie | nie |
 | Sprawdź teraz (obszar Aktualizacje) | `apt-get update` w tle, potem nowa lista | niskie | nie ma czego cofać |
 | Zablokuj konto, Odblokuj konto (obszar Konta) | blokada ustawia kontu datę wygaśnięcia w przeszłości (`chage`), więc nie zaloguje się hasłem ani kluczem SSH; odblokowanie ją zdejmuje | średnie przy blokadzie, niskie przy odblokowaniu | tak: drugi z tych przycisków |
 | Załóż konto | `useradd` z własną grupą i katalogiem domowym, bez hasła i kluczy SSH | niskie | częściowo: konto można zablokować, usunięcie robi się ręcznie na serwerze |
 | Dodaj do grupy, Usuń z grupy | `gpasswd`; konto krytyczne (właściciela, usługi, systemowe) i grupy wrażliwe (także z wpisem w sudoers) mają w oknie opis skutku | niskie albo wysokie (grupy `sudo`, `docker`, `adm` i podobne), usunięcie średnie | tak: drugi z tych przycisków |
-| Dodaj regułę (obszar Zapora) | `ufw allow in …` z portem, protokołem, źródłem, interfejsem i komentarzem; wymaga wpisania numeru portu | średnie, wysokie przy regule bez źródła i interfejsu (także ze źródłem obejmującym cały internet) | tak: usunięcie reguły |
-| Usuń regułę (obszar Zapora) | `ufw --force delete` dla wiersza IPv4 i IPv6 reguły; wymaga wpisania „usuń regułę”; reguły obejmujące port SSH albo diagnostyki, reguły bez portu i reguły na łączach WireGuard i sieci prywatnej są krytyczne: okno opisuje skutek usunięcia, ale ich nie blokuje | średnie, wysokie dla portów 80 i 443 | tak: dodanie reguły z tymi samymi parametrami |
-| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie (zatrzymanie z wpisaniem nazwy), wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest krytyczny (baza, poczta, brama: okno opisuje skutek, bez blokady) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
+| Dodaj regułę (obszar Zapora) | `ufw allow in …` z portem, protokołem, źródłem, interfejsem i komentarzem | średnie, wysokie przy regule bez źródła i interfejsu (także ze źródłem obejmującym cały internet) | tak: usunięcie reguły |
+| Usuń regułę (obszar Zapora) | `ufw --force delete` dla wiersza IPv4 i IPv6 reguły; reguły obejmujące port SSH albo diagnostyki, reguły bez portu i reguły na łączach WireGuard i sieci prywatnej są krytyczne: okno opisuje skutek usunięcia, ale ich nie blokuje | średnie, wysokie dla portów 80 i 443 | tak: dodanie reguły z tymi samymi parametrami |
+| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie, wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest krytyczny (baza, poczta, brama: okno opisuje skutek, bez blokady) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
 | Przeładuj Caddy (obszar Witryny) | `caddy validate` na koncie usługi Caddy, potem `systemctl reload`; przy błędzie w plikach niczego nie przeładowuje | niskie | częściowo: poprzednich ustawień nie przywraca żaden przycisk |
 
 Żadnego procesu nie blokuje lista chronionych: właściciel może zakończyć każdy proces na każdym serwerze. Procesy krytyczne
@@ -278,7 +281,7 @@ sekretów) i ostatni ślad (czas zmiany `transkrypt.jsonl`). Stan sesji:
 
 | Stan | Znaczenie |
 |---|---|
-| aktywna | w ostatnich 10 minutach zapisała transkrypt albo jej proces zużywał procesor (ponad 0,5% w 10 minut) |
+| aktywna | w ostatnich 30 minutach zapisała transkrypt albo jej proces zużywał procesor (ponad 0,5% w 10 minut); ta sama definicja chroni proces przed zakończeniem (stała `sesje.AKTYWNA_DO_S`) |
 | bezczynna od X | proces Claude żyje, ale od X nie ma śladów pracy |
 | zakończona | procesu Claude już nie ma, a grupa została (rodzicem jest init albo menedżer usług konta) |
 | rozłączona | rodzicem grupy jest połączenie SSH bez terminala (`sshd-session: …@notty`) i bez żywego Claude |
@@ -299,7 +302,7 @@ nie wchodzi do pozostałości — są tylko przesłanką, a nie dowodem, więc k
 **Zakończenie pozostałości** (`zakoncz-pozostalosci`, cel `{"grupa": identyfikator}` albo `{"wszystkie": true}`): przygotowanie
 buduje plan z żywych danych (tylko grupy-pozostałości i tylko procesy zwykłe: selekcja zbiorcza pomija wątki jądra, zombie, procesy krytyczne dla serwera (PID 1,
 usługa diagnostyki, główne procesy usług krytycznych) i procesy Claude, które kończy się osobno przyciskiem przy procesie), zapamiętuje numery i czasy startu
-procesów z podglądu (ważne 10 minut), a okno pokazuje je z pamięcią i prosi o wpisanie słowa „zakończ” (drugie potwierdzenie obok hasła
+procesów z podglądu (ważne 10 minut), a okno pokazuje je z pamięcią i prosi o zwykłe potwierdzenie przyciskiem (bez wpisywania słowa; obok hasła
 albo sesji). Wykonanie liczy plan od nowa, bierze część wspólną z podglądem (nowych procesów nie rusza, inny program pod tym samym PID
 jest pomijany), wysyła `SIGTERM` wszystkim naraz przez `pidfd`, po 10 s `SIGKILL` tym, które jeszcze żyją, i sprawdza wynik; komunikat z
 numerami procesów trafia do dziennika akcji. Obszar „Procesy” ma blok „Porządek procesów i sesji” (grupy ze stanem, sesją, pamięcią,
@@ -348,7 +351,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 - Konta krytyczne (bez blokady; okno opisuje skutek): root, admin, agent, każde konto z UID 0 (także o innej nazwie), konta usług (`danaco-*`, `nexus-*`) i konto, przez które serwery
   łączą się ze sobą (`ssh_konto` sąsiada). Wiersz konta nie pokazuje już „Chronione”; zablokowanie, hasło, grupy i usunięcie są dostępne dla każdego konta. Klucze kont root, admin i agent zostają w obszarze Dostęp; wiersz konta kieruje do niego.
 - Usunięcie konta (`usun-konto`, `konta_bezpieczenstwo.py`): `userdel` bez `-r`, a katalog domowy przenosi do kosza nakładka rm serwera (ta sama ścieżka co usuwanie plików;
-  bez kosza na serwerze konta się nie usuwa). Okno wysokiego ryzyka z wpisaniem nazwy konta. Konta krytyczne (`root`, `admin`, `agent`, `danaco-nexus`, `diagnostic`, konta usług Danaco `danaco-*`, `nexus-*`,
+  bez kosza na serwerze konta się nie usuwa). Okno wysokiego ryzyka. Konta krytyczne (`root`, `admin`, `agent`, `danaco-nexus`, `diagnostic`, konta usług Danaco `danaco-*`, `nexus-*`,
   konto łączące serwery, konta systemowe poniżej UID 1000, konto usługi diagnostyki) można usunąć: okno ma ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku, bez wpisywania słów.
   Techniczne odmowy zostają: konto z uruchomionymi procesami (najpierw zakończ je w obszarze Procesy), katalog domowy, który nie należy do konta, jest dowiązaniem albo
   nie trafiłby do kosza. Lista kont niesie `krytyczne` i `krytyczne_usuniecie` (teksty skutku).
@@ -362,7 +365,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   zostają), odblokowanie `chage --expiredate -1`. Grupy: `gpasswd --add` i `--delete`. Wrażliwość grup jest liczona na żywo, a nie z samej listy
   nazw. Grupy z wpisem `%grupa` (albo `%#gid`) w `/etc/sudoers` i `/etc/sudoers.d/*`, także przez `User_Alias` i dyrektywy `include`, dają roota, więc zmiana ich członkostwa
   ma w oknie ostrzeżenie o pełnych uprawnieniach, bez odmowy (`sudo`, `admin`, `wheel` i każda inna z wpisem w sudoers). Pozostałe grupy wrażliwe: grupa główna konta krytycznego, każda o GID poniżej 1000
-  oraz `docker`, `adm`, `disk`, `shadow`, `kvm`, `libvirt`, `programy-zapis`, `ekran`, `srodowiska-klienci` i podobne; mają wysokie ryzyko i wymagają wpisania nazwy konta (to potwierdzenie pozostaje do decyzji gałęzi `bez-wpisywania-potwierdzen`).
+  oraz `docker`, `adm`, `disk`, `shadow`, `kvm`, `libvirt`, `programy-zapis`, `ekran`, `srodowiska-klienci` i podobne; mają wysokie ryzyko w oknie potwierdzenia, bez wpisywania nazwy konta.
 
 #### Zapora
 - Lista z `ufw status numbered` i domyślną polityką z `ufw status verbose`; wiersz IPv4 i jego odpowiednik IPv6 to jedna pozycja z numerami obu wierszy.
@@ -370,16 +373,16 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   (z `sshd -T`, nie stałe 22; przy awarii polecenia 22) albo port diagnostyki z ustawień; reguły bez portu („Każdy port na łączu …”, tylko źródło); reguły na łączu `wg*`,
   łączu sieci prywatnej i łączu WireGuard z ustawień `siec` oraz port 51820. Komentarz „ssh” przy innym porcie nie czyni reguły krytyczną.
 - Dodanie: przepuszczanie ruchu przychodzącego z portem (lub zakresem z protokołem), protokołem (TCP, UDP, dowolny), źródłem (puste: każdy adres), interfejsem
-  i komentarzem do 80 znaków bez apostrofu i znaków sterujących (nazwa interfejsu nie może zaczynać się od myślnika). Podwójne potwierdzenie: okno z ryzykiem i wpisanie numeru portu;
-  port otwarty dla każdego adresu i interfejsu, także ze źródłem `0.0.0.0/0` albo `::/0` („cały internet”), ma wysokie ryzyko. Usunięcie: okno z ryzykiem i wpisanie słów „usuń regułę”; przed wykonaniem usługa porównuje numery i opis
+  i komentarzem do 80 znaków bez apostrofu i znaków sterujących (nazwa interfejsu nie może zaczynać się od myślnika). Potwierdzenie: okno z ryzykiem;
+  port otwarty dla każdego adresu i interfejsu, także ze źródłem `0.0.0.0/0` albo `::/0` („cały internet”), ma wysokie ryzyko. Usunięcie: okno z ryzykiem; przed wykonaniem usługa porównuje numery i opis
   reguły z bieżącą listą, więc zmiana listy w międzyczasie kończy się odmową „stan się zmienił”.
 - Blokada adresu (`zablokuj-adres-w-zaporze`): `ufw insert … deny in from <adres> to any` na początku listy swojej rodziny adresów (IPv4 przed IPv6; numer pozycji liczony jak w ufw),
-  więc wyprzedza reguły przepuszczające. Adres IP albo sieć nie szersza niż /16 (IPv4) i /48 (IPv6), komentarz do 80 znaków. Wysokie ryzyko dla sieci, średnie dla adresu; wpisanie adresu.
+  więc wyprzedza reguły przepuszczające. Adres IP albo sieć nie szersza niż /16 (IPv4) i /48 (IPv6), komentarz do 80 znaków. Wysokie ryzyko dla sieci, średnie dla adresu; okno potwierdzenia bez wpisywania adresu.
   Reguły blokujące (DENY, REJECT) są zawsze usuwalne („Zdejmij blokadę”). Po zmianie strona pobiera listę od razu. Adres krytyczny (`ochrona_adresow.py`) można zablokować, a okno ostrzega o skutku: adres, z którego łączy się
   właściciel (źródło żądania i logowania z ostatniej doby), adresów serwerów Danaco (sąsiedzi, adresy strony, nasłuch, węzły tunelu, adresy interfejsów tego serwera, także nazwy
   domenowe i aliasy SSH rozwiązane na IPv4 i IPv6), sieci prywatnej (vRack i tunel) ani pętli zwrotnej. Gdy nazwy serwera nie da się rozwiązać w 3 s, okno ostrzega, że adresu nie sprawdzono. Blokada UFW nie obejmuje portów opublikowanych przez Docker.
 - Blokady Fail2ban (`fail2ban.py`): odczyt `fail2ban-client status` i `status <więzienie>` (adresy IPv4 i IPv6, liczniki); brak programu albo usługi to stan z powodem, nie błąd. Zdjęcie blokady
-  (`zdejmij-blokade-fail2ban`, `set <więzienie> unbanip <adres>`) wymaga wpisania adresu i sprawdza, że adres zniknął z listy. Przy adresie także „Zablokuj w zaporze”.
+  (`zdejmij-blokade-fail2ban`, `set <więzienie> unbanip <adres>`) idzie przez zwykłe okno potwierdzenia i sprawdza, że adres zniknął z listy. Przy adresie także „Zablokuj w zaporze”.
 - Porty Dockera (`porty_dockera.py`): porty działających kontenerów opublikowane na serwerze z zasięgiem (cały internet, sieć prywatna, jeden adres, tylko serwer); porty na `0.0.0.0` i `::`
   omijają UFW. Zasięg uwzględnia reguły łańcucha DOCKER-USER (na serwerach Danaco zakłada je `danaco-zapora-docker`: odrzuca nowy ruch z interfejsu
   publicznego): port na `0.0.0.0` albo `::` za takim odrzuceniem ma zasięg „sieć prywatna”, a wiersz podaje też `zasieg_opublikowany` (wynikający z samego adresu),
@@ -401,15 +404,15 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
 - Obsługiwany jest Docker (przez gniazdo `/var/run/docker.sock`, jak lista kontenerów w stanie). Podman nie działa na serwerach jako usługa systemowa, więc jego
   kontenerów ta usługa nie widzi.
 - Lista kontenerów i strona kontenera mają przyciski Uruchom, Zatrzymaj, Uruchom ponownie i Usuń zależnie od stanu (wstrzymany kontener nie ma działań). Zatrzymanie każdego
-  kontenera wymaga wpisania jego nazwy. Kontenery krytyczne (nazwy `*postgres*`, `*mariadb*`, `*mysql*`, `*valkey*`, `*redis*`,
-  `*stalwart*`, `*caddy*`, `*clamav*`, wbudowane w `krytyczne.py`) mają wszystkie te same przyciski, a okno pokazuje ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku, wysokim ryzykiem i bez wpisywania nazwy przy restarcie; kontener z etykietą
+  kontenera idzie przez okno potwierdzenia z ryzykiem. Kontenery krytyczne (nazwy `*postgres*`, `*mariadb*`, `*mysql*`, `*valkey*`, `*redis*`,
+  `*stalwart*`, `*caddy*`, `*clamav*`, wbudowane w `krytyczne.py`) mają wszystkie te same przyciski, a okno pokazuje ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku, wysokim ryzykiem; kontener z etykietą
   Compose dostaje ostrzeżenie o projekcie, bo ręczna zmiana jego stanu nie zmienia konfiguracji projektu. Okno
   potwierdzenia pokazuje obraz, politykę restartu, porty i inne kontenery projektu Compose, które mogą zależeć od wybranego. Przycisk „Zakończ główny proces”
   na stronie kontenera zastąpiły te działania.
 - Dziennik kontenera na jego stronie: ostatnie 50, 200, 500 albo 1000 wierszy z `GET /containers/<nazwa>/logs` (strumienie stdout i stderr rozdzielone,
   kontenery z TTY obsługiwane), szukanie w ostatnich 3000 wierszach, maskowanie sekretów `oczysc_tekst`. Odczyt `kontener-dziennik`.
 - Usunięcie zatrzymanego kontenera (`usun-kontener`, `DELETE /containers/<nazwa>?v=0&force=0&link=0`): tylko kontener zatrzymany (`exited`, `created`, `dead`; działający,
-  restartujący się i wstrzymany dostają odmowę z poleceniem zatrzymania), po wpisaniu nazwy kontenera (kontener krytyczny też; okno opisuje skutek). Wolumeny i podłączone
+  restartujący się i wstrzymany dostają odmowę z poleceniem zatrzymania), po potwierdzeniu w oknie (kontener krytyczny też; okno opisuje skutek). Wolumeny i podłączone
   katalogi zostają na dysku (`v=0`), a po usunięciu usługa sprawdza, że Docker nie zna już kontenera. Kontenery nie idą do kosza serwera, bo nie są plikami: okno mówi
   wprost, że usunięcia nie da się cofnąć (kontener można utworzyć od nowa z obrazu).
 - Widok „Według projektów” na liście kontenerów (przełącznik obok filtrów): osobna karta dla każdego projektu Docker Compose (etykieta `com.docker.compose.project`,
@@ -476,7 +479,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   na serwer: sprawdzenie i zapis opisu idą pod wspólnym zamkiem (`flock`), więc dwa jednoczesne starty nie uruchomią dwóch pomiarów. Pliki starsze niż godzina są
   sprzątane przy starcie pomiaru, przy pierwszej próbce stanu po starcie usługi i co 10 minut. Przerwany pomiar jest oznaczony jako niepełny. Start pomiaru trafia do dziennika akcji (`pomiar-katalogu`).
 - Pomiar w głąb: przy każdym wierszu wyniku „Zmierz głębiej” (mierzy podkatalog tym samym pomiarem i wpisuje go w pole katalogu), „Otwórz” (eksplorator plików) i „Usuń do kosza”
-  (akcja `usun-katalog`, okno potwierdzenia z ryzykiem wysokim i wpisaniem nazwy katalogu, wpis w dzienniku akcji z celem `{"sciezka"}`; po usunięciu pomiar rusza ponownie sam). Nad tabelą
+  (akcja `usun-katalog`, okno potwierdzenia z ryzykiem wysokim, wpis w dzienniku akcji z celem `{"sciezka"}`; po usunięciu pomiar rusza ponownie sam). Nad tabelą
   „Wyżej: <katalog nadrzędny>” i „Otwórz ten katalog”.
 - Macierze RAID i zdrowie dysków (blok „Macierze i dyski”, tylko odczyt): sekcja stanu `zdrowie_dyskow` (moduł `zdrowie_dyskow.py`). Macierze z `/proc/mdstat` przy każdej próbce (poziom, członkowie,
   `[n/m] [UU]`, trwająca odbudowa z postępem, ocena `ok`/`uwaga`/`krytyczne`); dyski z `smartctl -j -a` (NVMe: zużycie, zapas bloków, błędy nośnika, ostrzeżenie krytyczne, temperatura z progami; ATA: sektory
@@ -511,7 +514,7 @@ Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (
   domena (`#/poczta/domena/<id>`: rekordy DNS MX, SPF, DKIM, DMARC do ustawienia u dostawcy domeny, usunięcie) i skrzynka (`#/poczta/skrzynka/<id>`: foldery,
   wiadomości, treść, załączniki; tylko do odczytu, treść HTML w ramce `sandbox` bez skryptów i bez obrazów z internetu).
 - Hasło nowego konta albo zmienione generuje program (20 znaków) i pokazuje raz do skopiowania; hasło wpisane przez właściciela (pole ukryte, z przyciskiem „Pokaż hasło”) nie wraca na stronę.
-  Hasła nie trafiają do dziennika akcji, dzienników systemowych ani odpowiedzi poza tą jedną. Usunięcie konta i domeny wymaga wpisania adresu albo nazwy.
+  Hasła nie trafiają do dziennika akcji, dzienników systemowych ani odpowiedzi poza tą jedną. Usunięcie konta i domeny to ostrzeżenie z przyciskami „Usuń … na stałe” i „Anuluj”; adresu ani nazwy nie trzeba przepisywać, a usługa niczego takiego nie sprawdza.
   Konto administracyjne serwera pocztowego, którego używa diagnostyka, można zmienić (odmowa tylko techniczna, gdy diagnostyka nie ma jego hasła), a domenę z kontami albo aliasami można usunąć dopiero po ich usunięciu.
   Wyłączone konto nie może się zalogować (uprawnienie `authenticate`), ale nadal przyjmuje pocztę. Rekordów DNS program nie zmienia.
 - Architektura: API Stalwarta (JMAP z obiektami `x:Domain`, `x:Account`, port 2580) słucha tylko na pętli zwrotnej danaco-server. Serwer naprawczy zleca operacje
@@ -526,7 +529,7 @@ Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (
 ## Pomiar czasu na stronie witryn
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
 danaco-nexus.pl, nexus.danaco-nexus.pl) ładują z własnej domeny pod `/_o.js`. Skrypt mierzy czas widoczności karty i
-przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic przy GPC i Do Not Track i działa tylko na
+przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic przy GPC albo Do Not Track i działa tylko na
 liście hostów wpisanej w pliku. Dane idą pod `/_o` w parametrach adresu, a brama Caddy odpowiada 204, więc trafiają do
 dzienników dostępu razem z adresem IP i danymi przeglądarki. Instalator wdraża katalog razem z `app/` (prawa 0755 i 0644),
 a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format parametrów: `app/pomiar/README.md`; brama Caddy
@@ -546,12 +549,15 @@ app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
-1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `logs/README.md`, `data/README.md`
-   i `README.md` do katalogu wyjścia (domyślnie `/<serwer>/danaco-diagnostic` pod katalogiem głównym serwera;
+1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
+   do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
-   serwera wraca pod niego); działającą instalację z dawnego miejsca (wyjście `/<serwer>/danaco-services/danaco-diagnostic`,
-   katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi razem z danymi i dziennikiem akcji
-   (usługa stoi na czas przeniesienia i instalacji),
+   serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z etapu E5 przechodzi do katalogu usług) oraz `logs/README.md`
+   do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
+   innym `logs/` obok programu; w ustawieniach pole `katalog_logow`). Działającą instalację z dawnego miejsca (wyjście
+   `/<serwer>/danaco-diagnostic`, katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi
+   razem z danymi i dziennikiem akcji (usługa stoi na czas przeniesienia i instalacji; przeniesienie nie nadpisuje niczego,
+   przerwane kończy się przy kolejnym uruchomieniu, a ta sama opcja `--wyjscie <dawny katalog>` cofa je razem z dziennikiem akcji),
    ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
@@ -575,9 +581,10 @@ pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo i
 
 Zmiana ścieżki wyjścia: `app/danaco-diagnostic-wydanie wydaj --wyjscie <katalog>` (przez przedsionek; dotyczy
 danaco-nexus, bo drugi serwer zawsze ustala katalog sam pod własnym katalogiem głównym; instalator ma tę samą opcję).
-Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam żywe `ustawienia.json` (te z dowiązania w `/etc`,
-także gdy w nowym miejscu leży starszy plik; zmienia w nim tylko pole `wyjscie`), przestawia dowiązanie w `/etc` i odtwarza
-nakładkę i jednostkę. Poprzedni katalog wyjścia zostaje nietknięty (z dziennikiem akcji w `logs/`); po sprawdzeniu nowego miejsca usuń go przez `rm` (kosz).
+Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam dotychczasowy katalog wyjścia razem z danami (`data/`)
+i dziennikiem akcji (bez nadpisywania, ponawialnie), zmienia w żywych `ustawienia.json` pola `wyjscie` i `katalog_logow`
+i odtwarza nakładkę i jednostkę. Jeśli przeniesienie jest niemożliwe (inny system plików), dawny katalog zostaje nietknięty
+z komunikatem, a nowy powstaje pusty.
 
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
 dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
@@ -595,7 +602,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Klucz serwerów | `<sekrety>/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Klucz powiadomień push | `<sekrety>/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
-| Dziennik | `journalctl -t danaco-diagnostic` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
+| Dziennik | `journalctl -t danaco-diagnostic` oraz `<katalog_logow>/akcje-RRRR-MM.jsonl` (`/<serwer>/danaco-services/logs/danaco-diagnostic/production`; bez pola `katalog_logow` `<wyjscie>/logs`) |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
 
 ### Ustawienia (`ustawienia.json`)
@@ -604,7 +611,8 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | Pole | Znaczenie |
 |---|---|
 | `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (serwer naprawczy; wartości startowe wskazują danaco-server; ten sam serwer na wszystkich) |
-| `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia |
+| `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia (program `app/`, dane `data/`, strona, opis); w układzie danaco-services `/<serwer>/danaco-services/danaco-diagnostic` |
+| `katalog_logow` | dziennik akcji naprawczych poza katalogiem wyjścia (domyślnie brak = `<wyjscie>/logs`); instalator wpisuje `/<serwer>/danaco-services/logs/danaco-diagnostic/production` i przenosi tam dotychczasowe pliki `akcje-*.jsonl`; starsza wersja programu nie zna tego pola (narzędzie wydań usuwa je przed cofnięciem) |
 | `port`, `nasluch` | port (9180; 8960 należy do Nexus One) i adresy IPv4 nasłuchu |
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
 | `sasiedzi` | pozostałe serwery Danaco: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto`; serwer naprawczy ma na liście wszystkie pozostałe, bez listy w kodzie programu |
@@ -613,13 +621,13 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/environments/*/*/data/claude-profil[/konta/*]` (etapy Nexusa 1.0 i 2.0) oraz `<katalog serwera>/danaco-projects/*/*/*/*/dane/claude-profil[/konta/*]` |
 | `konfiguracja_git` | repozytorium konfiguracji pokazywane i zmieniane ze strony: `katalog` (domyślnie `/<serwer>/danaco-config`), `autor_nazwa` (domyślnie „Danaco Admin”) i `autor_email` (domyślnie adres właściciela) — autor każdego zatwierdzenia zrobionego ze strony |
-| `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json`, `nazwy_peerow` (adres → nazwa) |
+| `siec` | `publiczny`, `vrack`, `wireguard` (nazwy interfejsów), `monitoring_json` (opcjonalna ścieżka pliku stanu zewnętrznego monitoringu sieci; domyślnie brak, bo żaden program Danaco go nie tworzy; nieistniejący plik nie daje alarmu ani błędu, sekcja `monitoring_sieci` jest wtedy `null`), `nazwy_peerow` (adres → nazwa) |
 | `uslugi_restart` | wzorce `fnmatch` usług własnych (np. `danaco-*.service`): pokazywane na liście także wtedy, gdy są zatrzymane |
 | `uslugi_chronione`, `uslugi_bez_zatrzymania`, `uslugi_bez_uruchomienia`, `kontenery_chronione`, `zadania_chronione` | wycofane (decyzja właściciela z 11.10.2026): program nie blokuje akcji z żadnej listy, a krytyczność (ostrzeżenie w oknie) wynika z wbudowanej listy w `krytyczne.py`. Klucze w pliku ustawień są martwe (przyjmowane i ignorowane); `danaco-diagnostic-zainstaluj` usuwa je z żywych ustawień |
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
-| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `code_cli` (polecenie miejsc Code CLI, domyślnie `/usr/local/sbin/danaco-code-cli`), `miejsce` (miejsce Code CLI asystenta, domyślnie `diagnostic/asystent`; program, model, wysiłek, limit kroków, MCP, zmienne, konto i limit czasu jednostki pochodzą z niego), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg` (polecenie programu), `ffmpeg_serwer` (nazwa sąsiada z listy `sasiedzi` z kluczem `ssh`, na którym działa `ffmpeg`; pusta = lokalnie; na serwerze bez narzędzi programy są tylko na danaco-nexus), `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
+| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `code_cli` (polecenie miejsc Code CLI, domyślnie `/usr/local/sbin/danaco-code-cli`), `miejsce` (miejsce Code CLI asystenta, domyślnie `diagnostic/asystent`; program, model, wysiłek, limit kroków, MCP, zmienne, konto i limit czasu jednostki pochodzą z niego), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg` (polecenie programu), `ffmpeg_serwer` (nazwa sąsiada z listy `sasiedzi` z kluczem `ssh`, na którym działa `ffmpeg`; pusta = lokalnie; na serwerze bez narzędzi programy są tylko na danaco-nexus), `mowa_serwer` (nazwa sąsiada jak wyżej, na którym działa zapasowa mowa lokalna: rozpoznawanie i Piper; pusta = na tym serwerze; ścieżki poniżej dotyczą wtedy sąsiada), `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
 | `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/data/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
 | `danaco_config` | zakładka Danaco Config (rozdział „Danaco Config”): `korzen` (repozytorium `danaco-config`, domyślnie `/<serwer>/danaco-config`), `magazyn` (magazyn Code CLI, `/<serwer>/danaco-services/code-cli`), `program` (`/usr/local/sbin/danaco-code-cli`), `katalogi_kodu` (katalogi z projektami do przeszukania, domyślnie `/<serwer>/danaco-projects`), `przechwytywanie` (wątek wychwytywania uruchomień Claude, domyślnie `true`), `co_ile_skanu_kodu_s` (6 h; 600 s – 7 dni), `retencja_dni` (dziennik uruchomień, 30; 1–365), `poziom_alarmow` (`krytyczny`, `ostrzezenie` — domyślnie, `informacja`, `wylaczone`: poziom alarmów zgodności i kodu; alarmy wersji Code CLI zostają krytyczne), `znaczniki_prob` (przedrostki katalogów konfiguracji prób `danaco-code-cli`), `publikacja` (`wlaczona` — domyślnie `false`, `zdalne` `origin`, `galaz` `main`, `gh_config_dir` — katalog konfiguracji `gh` z poświadczeniami do `git push`/`git pull`) |
 
@@ -635,7 +643,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | nagłówek | `serwer`, `osiagalny`, `zebrano`, `czas_zbierania_ms`, `rozruch`, `jadro`, `system`, `wersja_programu` |
 | `procesor` | `watki`, `uzycie_proc`, `obciazenie` [1, 5, 15 min], `psi` (`cpu_some10/60`, `pamiec_some10/full10`, `io_some10/full10`), `najwiecej` (10 procesów) |
 | `pamiec` | `razem_b`, `dostepne_b`, `uzyte_b`, `podreczna_b`, `wolne_b`, swap (`swap_razem_b`, `swap_uzyte_b`, `swap_procesow_b`), `wymiana_we_na_s`, `wymiana_wy_na_s` (strony na sekundę), `oom_od_rozruchu`, `grupy` (co zajmuje pamięć: usługa, kontener, sesja, maszyna, użytkownik; z uwagą o procesach do przejrzenia i `procesy_lista` — do 5 największych procesów grupy: `pid`, `start`, `nazwa`, `pamiec_b`, `swap_b`, `cpu_proc`), `najwieksze` (30), `najwieksze_swap` (10) |
-| `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc` |
+| `dyski` | `punkt`, `urzadzenie`, `system_plikow`, `razem_b`, `wolne_b`, `uzycie_proc`, `inody_proc`; urządzenie z kilkoma punktami montowania występuje raz, pod katalogiem głównym serwera (`/danaco-nexus`); aliasy tego katalogu (`/danaco`) są pomijane |
 | `uslugi` | `jednostka`, `opis`, `stan` (`dziala`, `zatrzymana`, `awaria` — na stronie „Błąd”, `uruchamia`, `zatrzymuje`), `pod_stan`, `od`, `pid`, `pamiec_b`, `restarty`, `restart_dozwolony`, `autostart`, `plik_jednostki` (`UnitFileState`), `akcje` (działania dostępne w tym stanie, nazwy akcji napraw), `blokady` (działania niemożliwe ze względu na rodzaj jednostki (statyczna, zamaskowana) → powód po polsku), `dodatkowa` (usługa spoza głównej listy: zatrzymana z ustawieniem startu, własna zatrzymana albo zamaskowana — bez alarmów i liczników problemów), `niewczytana` (usługa dodatkowa, której systemd nie trzymał w pamięci: z `list-unit-files`, nie z `list-units`), `wlasna` (usługa Danaco), `zamaskowana`, `uwaga`; ostatnie zakończenie głównego procesu z tego samego `systemctl show`: `wynik` (`Result`, np. `success`, `exit-code`), `kod_wyjscia` (gdy proces zakończył się sam), `sygnal` (gdy został przerwany), `uruchomiono`, `zakonczono`; `wyzwalacze` (`TriggeredBy`, np. `x.timer`), `typ` (`Type`), `restart_polityka` (`Restart`), `projekt`, `waznosc` (`system`/`projekt`/`narzedzie`/`pozostalosc` albo `null`), `opis_prosty` (do czego służy), `sciezka_jednostki` (`FragmentPath`) i `katalog_roboczy` (`WorkingDirectory`, gdy jest ścieżką bezwzględną); zakończone jednorazowe jednostki `systemd-run` (przejściowe, w awarii albo zatrzymane) są pomijane |
 | `kontenery` | `lista[]`: `nazwa`, `obraz`, `stan`, `zdrowie`, `od`, `pamiec_b`, `kod_wyjscia`, `restarty`, `projekt`, `porty` (`adres:port→port/protokół` albo `port/protokół`), `restart_polityka`, `utworzono`, `oom` (zamknięty z braku pamięci), `blad` (komunikat Dockera, sekrety zamaskowane, do 300 znaków), `polecenie` (sekrety zamaskowane, do 300 znaków) |
 | `procesy` | `liczba`, `watki`, `zombie` (z `rodzic`), `sieroty`, `zapomniane`, `wiszace`, `zatrzymane`, `porzadek` (`grupy`, `pozostalosci`: `grupy`/`procesy`/`pamiec_b`, `bezczynne`); procesy z pozostałych list mają przy sobie `porzadek` (`id`, `nazwa`, `stan`, `stan_sesji`, `sesja`), gdy należą do przeglądarki, sesji albo pozostałości |
@@ -643,7 +651,7 @@ bajty `_b`, sekundy `_s`, procenty `_proc`; pole nieznane = `null`. Sekcja, któ
 | `siec` | `interfejsy`, `wireguard` (`jest`, `port`, `peery[]` z uzgodnieniem i licznikami), `sasiedzi` (droga: `wireguard`, `ssh`, `brak`), `monitoring_sieci` |
 | `sesje` | `claude[]` (proces, nazwa, katalog, pamięć, procesor, wersja, podprocesy, rodzaj `sesja`/`podagent`/`nexus`, `kategoria` `wlasciciel-aplikacja`/`wlasciciel-terminal`/`podagent`/`asystent`/`aplikacja`/`inne`, `miejsce` (projekt Code CLI aplikacji), `ostatnia_aktywnosc`, `stan_sesji` `aktywna`/`bezczynna`, `bezczynna_od_s`, `cel`, `identyfikator`, `akcje` z `zakoncz-sesje-claude`), `katalogi[]` |
 | `zadania` | `lista[]` timerów systemowych (bez użytkowników): `zadanie` (nazwa timera), `usluga`, `opis`, `grupa` (`danaco` — nazwa `danaco-*` albo plik jednostki w `/etc/systemd/system`/`/run/systemd`; `systemowe`), `harmonogram` (po polsku, z czasem polskim przy UTC), `okres_s`, `wlaczone` (timer aktywny), `timer_awaria`, `autostart`, `zmiana_mozliwa`, `krytyczne` (tekst skutku wyłączenia zadania krytycznego albo `null`), `uruchomienie_grozne`, `uruchom_mozliwe`, `dziala_teraz`, `ostatnie`, `nastepne`, `wynik` (`sukces`, `blad`, `trwa`, `brak` — usługa nie ma wpisu od startu serwera), `wynik_systemd`, `kod_wyjscia`, `sygnal`, `komunikat`, `uruchomiono`, `zakonczono`, `czas_trwania_s`, `zalegle`, `zalegle_od`, `kopia`, `przejsciowe`, `sciezka_timera` i `sciezka_uslugi` (`FragmentPath` timera i usługi); liczniki `z_bledem` i `zalegle`; zadania z błędem są pierwsze |
-| `kosz` | `sciezka` (katalog kosza serwera, dla samouczka terminala), `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono` |
+| `kosz` | `sciezka` (katalog kosza serwera, dla samouczka terminala), `rozmiar_b` (miejsce zajęte na dysku, w blokach, jak `du`), `wpisy`, `najstarszy`, `nastepne_czyszczenie`, `zmierzono`, `dysk` (punkt montowania dysku z sekcji `dyski`, na którym leży kosz, albo null) |
 | `aktualizacje` | `pakiety[]` (`nazwa`, `obecna` — `null` dla nowego pakietu, `nowa`, `archiwum`, `bezpieczenstwa`, `nowy`, `wstrzymany`, `powod_wstrzymania`: `etapowe` albo `zaleznosci`), `liczby` (`wszystkie`, `bezpieczenstwa` — bez wstrzymanych — i `wstrzymane`), `obcieto`, `pierwsza_poprawka_od`, `zmierzono`, `listy_sprawdzono`, `restart` (`potrzebny`, `od`, `pakiety`), `apt` (`zajety`, `proces`), `zadanie` (`stan`: `brak`/`trwa`/`gotowe`/`blad`, `rodzaj`, `start`, `koniec`, `przyczyna`, `wiersze` — ostatnie 12 wierszy dziennika), `automatyczne` (ostatni przebieg `unattended-upgrades`: `ostatni_przebieg`, `wynik`, `pakietow`, `blad`, `ostatnia_instalacja`, `ostatnia_instalacja_pakietow`) |
 | `kontrole` | `dostepne`, `katalog`, `zrodla[]` (wyniki strażników aplikacji z `data/kontrole/*.json`): `zrodlo`, `nazwa`, `plik`, `zmierzono`, `waznosc_s`, `nieswieze`, `blad` (plik nieczytelny albo niebezpieczny), `kontrole[]` (`klucz`, `nazwa`, `stan` `ok`/`uwaga`/`blad`, `tekst`, `rada`, `od`) |
 | `zdrowie_dyskow` | `macierze` (`dostepne`, `powod`, `lista[]`: `nazwa`, `urzadzenie`, `stan`, `poziom`, `czlonkowie[]` (`urzadzenie`, `numer`, `uszkodzony`, `zapasowy`), `rozmiar_b`, `oczekiwane`, `dzialajace`, `mapa`, `zdegradowana`, `uszkodzone`, `operacja`, `postep_proc`, `pozostalo_min`, `predkosc_kb_s`, `bez_nadmiarowosci`, `ocena`) i `dyski` (`dostepne`, `powod`, `odczytano`, `lista[]`: `urzadzenie`, `typ`, `model`, `firmware`, `pojemnosc_b`, `dostepny`, `powod`, `zdrowie_ok`, `zuzycie_proc`, `zapas_proc`, `bledy_nosnika`, `ostrzezenie_krytyczne`, `temperatura_c`, `godziny_pracy`, `stan` `ok`/`uwaga`/`krytyczny`/`null` (dla dysku niesprawdzonego z braku czasu albo z przekroczonym czasem odczytu: ostatnia znana ocena, o ile była i nie wygasła), `ocena_z` (czas udanego odczytu, z którego pochodzi zachowana ocena; tylko przy ocenie zachowanej), `powody[]`) |
@@ -727,8 +735,8 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `GET /api/profil/powiadomienia` | (sesja) `dostepne`, `klucz_publiczny` (VAPID), `urzadzenia[]` (`id`, `nazwa`, `dodano`, `ostatnio`) |
 | `POST /api/profil/powiadomienia/subskrypcja` | (sesja) `{"subskrypcja": {endpoint, keys: {p256dh, auth}}, "nazwa"}` → `id`; adres musi należeć do usługi push Google, Mozilli, Apple albo Microsoft, urządzeń najwyżej 10 |
 | `POST /api/profil/powiadomienia/usun`, `POST /api/profil/powiadomienia/proba` | (sesja) usunięcie urządzenia `{"id"}`; próbne powiadomienie na wszystkie urządzenia → `wyslano`, `usunieto`, `bledy` |
-| `POST /api/akcje/przygotuj` | `{"serwer", "akcja", "cel"}` → `token`, `opis`, `skutek`, `ostrzezenia`, `ryzyko`, `ryzyko_opis`, `odwracalne` (`tak`/`nie`/`czesciowo`), `cofniecie`, `szczegoly`, `potwierdzenie_dodatkowe`, `wygasa_s` |
-| `POST /api/akcje/wykonaj` | `{"token", "haslo", "potwierdzenie"}` → `ok`, `komunikat`, `szczegoly` |
+| `POST /api/akcje/przygotuj` | `{"serwer", "akcja", "cel"}` → `token`, `opis`, `skutek`, `ostrzezenia`, `ryzyko`, `ryzyko_opis`, `odwracalne` (`tak`/`nie`/`czesciowo`), `cofniecie`, `szczegoly`, `krytyczne` (tekst skutku, gdy czynność dotyczy obiektu krytycznego dla serwera; ten sam tekst jest pierwszym ostrzeżeniem), `wygasa_s` (pola `potwierdzenie_dodatkowe` nie ma: od 11.10.2026 żadna czynność nie wymaga wpisania słowa) |
+| `POST /api/akcje/wykonaj` | `{"token", "haslo"}` (zalogowana strona nie podaje hasła; dawne pole `potwierdzenie` jest ignorowane) → `ok`, `komunikat`, `szczegoly` |
 | `POST /api/wewnetrzne/akcja` | tylko drugi serwer, treść podpisana HMAC; serwer naprawczy odmawia |
 | `OPTIONS *` | preflight CORS |
 
@@ -745,7 +753,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `uruchom-usluge` | `{"jednostka"}` | `*.service`, załadowana (także zamaskowana → odmowa z powodem), zatrzymana albo w awarii; usługi groźne przy uruchomieniu (np. powłoka roota, tryby ratunkowe, wyłączenie lub restart serwera) mają ostrzeżenie w oknie, bez odmowy | `systemctl start --no-block`, do 30 s czekania na `active` (usługa jednorazowa: `inactive` z wynikiem `success`); przy błędzie 12 ostatnich wierszy dziennika (`journalctl`, zamaskowane hasła) |
 | `wlacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `disabled`; `static`, `indirect`, `generated`, `transient`, `alias`, `linked`, zamaskowane → odmowa z powodem technicznym | `systemctl enable` (nie uruchamia usługi); sprawdzenie stanu pliku po zmianie |
 | `wylacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `enabled` albo `enabled-runtime`; usługa krytyczna: ostrzeżenie z opisem skutku | `systemctl disable` (`--runtime` dla `enabled-runtime`; nie zatrzymuje usługi); sprawdzenie stanu pliku po zmianie |
-| `zakoncz-pozostalosci` | `{"grupa"}` albo `{"wszystkie": true}` | jak w „Opis usług i porządek procesów”: tylko grupy-pozostałości i procesy, które wolno zakończyć; drugie potwierdzenie — słowo „zakończ”; jedna naraz | `SIGTERM` wszystkim naraz, po 10 s `SIGKILL`, przez `pidfd`, tylko część wspólna z podglądem |
+| `zakoncz-pozostalosci` | `{"grupa"}` albo `{"wszystkie": true}` | jak w „Opis usług i porządek procesów”: tylko grupy-pozostałości i procesy, które wolno zakończyć; jedna naraz | `SIGTERM` wszystkim naraz, po 10 s `SIGKILL`, przez `pidfd`, tylko część wspólna z podglądem |
 | `porzadek-procesow` | `{}` | tylko odczyt, bez tokenu; polecenie podpisane do drugiego serwera | grupy procesów z powiązaniem z sesjami (jak `POST /api/procesy/porzadek`) |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
@@ -753,14 +761,14 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | timer ma plik jednostki w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie zadania krytycznego: ostrzeżenie z opisem skutku, bez odmowy; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza piaskownicą usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
 | `utworz-konto` | `{"konto", "powloka"}` | nazwa wolna (konto, grupa i katalog domowy), bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` | `useradd --create-home --home-dir <katalog domów>/<konto> --user-group --shell` poza piaskownicą, sprawdzenie w `/etc/passwd`; odmowa, gdy w katalogu domów (`HOME` z `/etc/default/useradd`, domyślnie `/home`) jest już wpis o tej nazwie |
 | `zablokuj-konto`, `odblokuj-konto` | `{"konto"}` | konto istnieje; konto krytyczne (root, admin, agent, każde konto z UID 0, konta usług, konto łączące serwery) ma w oknie ostrzeżenie z opisem skutku, bez odmowy; stan jeszcze się nie zgadza | `chage --expiredate 0` albo `-1` poza piaskownicą, sprawdzenie daty wygaśnięcia w `/etc/shadow` |
-| `dodaj-konto-do-grupy`, `usun-konto-z-grupy` | `{"konto", "grupa"}` | konto istnieje (krytyczne: ostrzeżenie w oknie), grupa istnieje (grupy z wpisem w sudoers, np. `sudo`, `admin`, `wheel`, i konto krytyczne: ostrzeżenie o skutku, bez odmowy); dodanie: konto nie jest jeszcze członkiem i to nie jego grupa główna; usunięcie: konto jest członkiem dodatkowym; pozostałe grupy wrażliwe: wysokie ryzyko i wpisanie nazwy konta | `gpasswd --add` albo `--delete` poza piaskownicą, sprawdzenie w `/etc/group` |
-| `dodaj-regule-zapory` | `{"port", "protokol", "zrodlo", "interfejs", "komentarz"}` | zapora włączona; port 1–65535 albo zakres (z protokołem); źródło puste albo adres IP lub sieć; komentarz do 80 znaków bez apostrofu i znaków sterujących; interfejs nie zaczyna się od myślnika; źródło `0.0.0.0/0` albo `::/0` to „cały internet” (ryzyko wysokie); drugie potwierdzenie: numer portu | `ufw allow in [on interfejs] from źródło to any port port [proto protokół] [comment …]` poza piaskownicą; „taka reguła już istnieje” to odmowa |
-| `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła krytyczna (zakres albo lista portów z portem SSH z `sshd -T` lub diagnostyki, reguła bez portu, reguła na łączu `wg*`, łączu sieci prywatnej i WireGuard z ustawień) ma w oknie ostrzeżenie o skutku, bez odmowy; drugie potwierdzenie: „usuń regułę” | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
-| `usun-kontener` | `{"kontener"}` | jak niżej; kontener zatrzymany (`exited`, `created`, `dead`), także krytyczny (ostrzeżenie z opisem skutku); wpisanie nazwy kontenera | Docker przez gniazdo: `DELETE /containers/<nazwa>?v=0&force=0&link=0` (bez wolumenów i bez wymuszenia), potem sprawdzenie, że `GET /containers/<nazwa>/json` daje 404 |
+| `dodaj-konto-do-grupy`, `usun-konto-z-grupy` | `{"konto", "grupa"}` | konto istnieje (krytyczne: ostrzeżenie w oknie), grupa istnieje (grupy z wpisem w sudoers, np. `sudo`, `admin`, `wheel`, i konto krytyczne: ostrzeżenie o skutku, bez odmowy); dodanie: konto nie jest jeszcze członkiem i to nie jego grupa główna; usunięcie: konto jest członkiem dodatkowym; pozostałe grupy wrażliwe: wysokie ryzyko | `gpasswd --add` albo `--delete` poza piaskownicą, sprawdzenie w `/etc/group` |
+| `dodaj-regule-zapory` | `{"port", "protokol", "zrodlo", "interfejs", "komentarz"}` | zapora włączona; port 1–65535 albo zakres (z protokołem); źródło puste albo adres IP lub sieć; komentarz do 80 znaków bez apostrofu i znaków sterujących; interfejs nie zaczyna się od myślnika; źródło `0.0.0.0/0` albo `::/0` to „cały internet” (ryzyko wysokie) | `ufw allow in [on interfejs] from źródło to any port port [proto protokół] [comment …]` poza piaskownicą; „taka reguła już istnieje” to odmowa |
+| `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła krytyczna (zakres albo lista portów z portem SSH z `sshd -T` lub diagnostyki, reguła bez portu, reguła na łączu `wg*`, łączu sieci prywatnej i WireGuard z ustawień) ma w oknie ostrzeżenie o skutku, bez odmowy | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
+| `usun-kontener` | `{"kontener"}` | jak niżej; kontener zatrzymany (`exited`, `created`, `dead`), także krytyczny (ostrzeżenie z opisem skutku) | Docker przez gniazdo: `DELETE /containers/<nazwa>?v=0&force=0&link=0` (bez wolumenów i bez wymuszenia), potem sprawdzenie, że `GET /containers/<nazwa>/json` daje 404 |
 | `uruchom-maszyne` | `{"strefa"}` | tylko serwer z maszynami; strefa istnieje, ma wolne gniazdo i nie działa w niej maszyna uruchomiona z tej strony; jeden start naraz na strefę | pośrednik stref: `start` (tryb `praca`, czekanie na gniazdo do 2 s) w wątku w tle; odpowiedź od razu, wynik w dzienniku akcji (`wykonanie` z błędem albo `maszyna-gotowa`) |
-| `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; zatrzymanie każdego kontenera wymaga wpisania jego nazwy; kontener krytyczny (bazy danych, poczta, brama) ma ostrzeżenie z opisem skutku, wysokie ryzyko i restart bez wpisywania nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
+| `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; kontener krytyczny (bazy danych, poczta, brama) ma ostrzeżenie z opisem skutku, wysokie ryzyko i restart bez wpisywania nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
 | `przeladuj-caddy` | `{}` | usługa `danaco-caddy.service` albo `caddy.service` działa i ma plik ustawień w poleceniu; `caddy validate --config` na koncie usługi Caddy (nie roota) kończy się powodzeniem, przed opisem i jeszcze raz przed wykonaniem | `systemctl reload`, sprawdzenie, że usługa nadal jest aktywna |
-| `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt; drugie potwierdzenie: wpisanie nazwy serwera | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
+| `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
 | `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
@@ -768,11 +776,11 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `cofnij-zmiane-konfiguracji` | `{"commit"}` | tylko serwer naprawczy; zwykłe zatwierdzenie zmieniające wyłącznie `miejsce.json` i `tresc/*.md` jednego miejsca, jeszcze niecofnięte i nie będące cofnięciem | odwrócenie zmiany na bieżących plikach (konflikt z późniejszymi zmianami: odmowa), nowe zatwierdzenie ze stopką `Cofnieto`, złożenie z próbą jak przy zapisie |
 | `opublikuj-konfiguracje` | `{}` | tylko serwer naprawczy; `publikacja.wlaczona` | `git push <zdalne> HEAD:<galaz>` (bez wymuszania) |
 | `wdroz-konfiguracje-miejsca` | `{"miejsce"}` | dowolny serwer (drugi dostaje zmianę po publikacji); repozytorium na właściwej gałęzi, bez trwającej operacji git | `git pull --ff-only`, potem `danaco-code-cli zloz` z próbą; przy niepowodzeniu poprzednia konfiguracja złożona zostaje |
-| `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji; drugie potwierdzenie (wpisanie „cofnij”) | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
+| `wroc-wersje-code-cli` | `{}` albo `{"etap": "produkcja"}` | stan automatu ma poprzednią wersję produkcji | `danaco-code-cli wroc produkcja`, potem obowiązkowe `sprawdz produkcja` |
 | `przypnij-wersje-code-cli` | `{"wersja"}` | wersja jest tą, którą stan automatu ocenia jako przetestowaną i niewdrożoną (`przetestowana-mozna-wdrozyc`) | `danaco-code-cli przypnij produkcja <wersja>`, potem `sprawdz produkcja` (ręczne przypięcie, gdy automat tego nie zrobił) |
 
 Przepływ: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
-20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie potwierdzenia, hasła, ponowna
+20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie hasła, ponowna
 walidacja celu) → wpis w dzienniku (`akcja=… serwer=… cel=… zrodlo=… wynik=… zdarzenie=…`; błędne hasło `LOG_WARNING`,
 wykonanie `LOG_NOTICE`). Zdarzenia: `przygotuj`, `wykonanie` i `polecenie-podpisane` (polecenie między serwerami). Odmowy
 zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=odmowa:<kod>`; pola akcji i celu tylko wtedy, gdy
@@ -795,11 +803,13 @@ zamaskowany adres. Drugi krok: `POST /api/sesja/klucz {"logowanie", "odpowiedz"}
 po błędzie 2 s zwłoki). Wynik: `{"sesja", "bezczynnosc_s": 3600}` — klucz w pamięci
 usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …` i trzyma
 w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
-zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę), które
-w `wykonaj` podają hasło. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
+zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę) czytają stan i
+dziennik napraw bez sesji, a w `wykonaj` podają hasło właściciela. Profil, serwery, pliki, kosz, asystent i terminal zawsze wymagają sesji. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
 najwyżej co minutę po kliknięciu albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. Urządzenia: zalogowana
 strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `POST /api/profil/urzadzenie
-{"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem.
+{"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
+kodów i haseł nie widać w dzienniku. Odrzucone potwierdzenie tożsamości (`odmowa:klucz-niepoprawny`) zapisuje flagi uwierzytelniacza
+(`0x01` to sama obecność, `0x05` obecność i weryfikacja) oraz jego rodzaj (`platform`, `cross-platform` albo `nieznany`).
 
 **Profil i poczta**: profil właściciela (`profil`, domyślnie `<sekrety>/wlasciciel.json`, root
 0600): adres e-mail (na start z `email_wlasciciela`) i urządzenia z kluczami publicznymi. Widok strony `#/profil`
@@ -814,7 +824,7 @@ i sesja. Link z e-maila o blokadzie: `POST /api/sesja/reset/bilet {"bilet"}` (41
 po 24 h) daje logowanie wstępne zmiany hasła bez kodu. Logowanie wstępne zmiany hasła daje sesję wyłącznie przez
 `/api/sesja/reset` z nowym hasłem, nigdy samym kodem albo kluczem dostępu. Poczta (`poczta`): poczta firmowa `mail.danaco-group.pl:587`, STARTTLS, konto `noreply@danaco-group.pl`,
 hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
-(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo` (katalog sekretów pod katalogiem głównym serwera leży poza `/etc` i jest zapisywalny).
+(danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo -/etc/ssh/sshd_config.d` (hasło i ustawienia SSH przywracane ze wzorca; katalog sekretów pod katalogiem głównym serwera leży poza `/etc` i jest zapisywalny).
 
 **Brama HTTPS**: `gniazdo_bramy` (`/run/danaco-diagnostic/brama.sock`, 0660 root:`grupa_bramy` = caddy) — nasłuch
 przez gniazdo uniksowe, do którego łączy się tylko Caddy (witryna `diagnostyka.danaco-group.pl`, `reverse_proxy
@@ -898,7 +908,8 @@ idzie pod odpowiadającą ścieżkę na dysku, a nie pod pusty katalog `/danaco-
 wpisami są wykrywane.
 Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
 „Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza) albo
-„Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia; opróżniania całego kosza jednym kliknięciem nie ma.
+„Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia przyciskiem. „Opróżnij cały kosz” otwiera panel z ostrzeżeniem (liczba wpisów, także ukrytych przez filtry,
+i brak cofnięcia) oraz przyciskami „Opróżnij kosz na stałe” i „Anuluj”; słowa ani niczego innego nie trzeba przepisywać, a `POST /api/kosz/oproznij {"serwer"}` niczego takiego nie sprawdza.
 API: `POST /api/kosz/lista|rozmiar|przywroc|usun {"serwer",…}` (`przywroc`: `wpisy`, `konflikt` = `zapytaj`|`nowa-nazwa`|`zamien`;
 odpowiedź ma wynik osobno dla każdego wpisu: `przywrocono`, `konflikt`, `zniknal`, `blad`, `usunieto`); każda paczka to jeden wpis
 dziennika akcji (`kosz-przywroc`, `kosz-usun`) z liczbami `liczba`, `udane`, `nieudane` i listą `elementy` (wpis kosza, źródło, miejsce
@@ -1049,7 +1060,7 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
   (liczone w `pominiete`). Archiwum powstaje jako `.<nazwa>.danaco-pakowanie-*` i dopiero gotowe dostaje nazwę (rozszerzenie `.zip` jest
   dopisywane); archiwum zawsze należy do konta, na którym działa program (root), z prawami 0600, bo zawiera treść plików niezależnie od ich praw; pobranie przez stronę działa nadal, bo usługa jest rootem.
 
-danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
+Serwer, który nie jest serwerem naprawczym (dziś danaco-nexus), nie loguje i nie pokazuje stanu przeglądarce (odmowa `zrodlo-niedozwolone`). Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.
 
 **Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
@@ -1123,16 +1134,16 @@ jednym przyciskiem. Stan: klucze `authorized_keys` kont root, admin i agent (odc
 (uzgodnienia z drugim serwerem, odpowiedź SSH komputera właściciela w tunelu), ostatnie połączenie roota po SFTP z dziennika sshd
 (dyski sieciowe komputera) i liczba odblokowanych sesji Claude. Wzorzec zapisuje właściciel przyciskiem „Zapamiętaj obecny dostęp jako
 wzorzec” (plik `<sekrety>/wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze; tylko klucze publiczne i
-ustawienia; podgląd i słowo „klucze” przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
+ustawienia; podgląd skutków przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
 dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przywroc-klucze-ssh`, `uruchom-ponownie-tunel` i
 `usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Akcja `dodaj-klucz-ssh` dopisuje wklejony klucz publiczny na koniec pliku
 `authorized_keys` konta root, admin albo agent: jeden wiersz (do 4096 znaków, bez znaków sterujących), rozbiór własny i `ssh-keygen -l -f` na tej samej treści (odcisk musi być zgodny), odmowa dla
-klucza już obecnego; zapis atomowy z zachowaniem właściciela i praw, po zapisie sprawdzenie, że klucz jest w pliku (inaczej plik wraca do poprzedniej treści); wysokie ryzyko, wpisanie nazwy konta.
+klucza już obecnego; zapis atomowy z zachowaniem właściciela i praw, po zapisie sprawdzenie, że klucz jest w pliku (inaczej plik wraca do poprzedniej treści); wysokie ryzyko w oknie potwierdzenia.
 Klucz jest poza wzorcem, więc „Sprawdź dostęp” pokazuje go jako obcy do czasu zapamiętania wzorca. Stan niesie ścieżki (`plik`, `katalog_ssh` kont i `sshd.katalog`), z których strona robi elementy
 ścieżki: plik kluczy, katalog `.ssh`, katalog `sshd_config.d` i jego pliki otwierają się w eksploratorze i podglądzie. Przywracanie naprawia tylko różnice, zapisuje pliki
 atomowo (właściciel i prawa 600/700, 644 dla sshd), przed przeładowaniem sshd sprawdza `sshd -t`, używa `reload`, a przy błędzie
 przywraca poprzednią treść z pamięci operacji (bez kopii na dysku). Obcych kluczy nie usuwa; usuwa je wyłącznie `usun-obcy-klucz`
-(z osobnym słowem potwierdzenia „usuń klucz”; odmawia dla klucza ze wzorca, dla jedynego klucza konta, gdy po usunięciu nie zostałby żaden klucz ze wzorca
+(z własnym oknem o wysokim ryzyku; odmawia dla klucza ze wzorca, dla jedynego klucza konta, gdy po usunięciu nie zostałby żaden klucz ze wzorca
 i dla klucza użytego przy ostatnim logowaniu roota). Pliki kont są otwierane bez podążania za dowiązaniami symbolicznymi (katalog domowy, `.ssh`
 i `authorized_keys`, operacje względem deskryptora katalogu); dowiązanie kończy się czytelną odmową, bo usługa działa jako root. Tunel: `networkctl reload`, a gdy brak uzgodnienia —
 `ip link del` i ponowny `reload`; systemd-networkd nie jest restartowany. „Odblokuj Claude” nie istnieje celowo: odblokowanie sesji wymaga
@@ -1190,9 +1201,7 @@ dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, 
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
 „Oznacz jako wyłączony” i „Włącz kontrolę” na stronie serwera); wyłączony serwer nie jest odpytywany, nie daje alarmów ani
-e-maili, na pulpicie ma kafelek „Wyłączony”. Zdarzenia dziennika: `logowanie`, `kod-email`, `urzadzenie`, `wylogowanie`; kluczy,
-kodów i haseł nie widać w dzienniku. Odrzucone potwierdzenie tożsamości (`odmowa:klucz-niepoprawny`) zapisuje flagi uwierzytelniacza
-(`0x01` to sama obecność, `0x05` obecność i weryfikacja) oraz jego rodzaj (`platform`, `cross-platform` albo `nieznany`).
+e-maili, na pulpicie ma kafelek „Wyłączony”.
 
 **Akcje na innym serwerze**: hasło sprawdza tylko serwer naprawczy, a naprawy własnego serwera wykonuje on lokalnie. Po sprawdzeniu wysyła polecenie `{"akcja", "cel", "tryb": "przygotuj"|"wykonaj",
 "zlecil", "czas", "nonce"}` (JSON z posortowanymi kluczami) z nagłówkiem `X-Danaco-Diagnostic-Podpis: HMAC-SHA256(klucz, treść)` — HTTP przez
@@ -1228,7 +1237,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   Z zapytania zostaje tylko informacja o kampanii: `utm_*` albo, gdy ich brak, system reklamowy wskazany przez `gclid`, `gbraid`, `wbraid`
   („Google Ads”), `fbclid` („Facebook”) lub `msclkid` („Microsoft Ads”); wartości identyfikatorów nie są zapisywane. Odsyłacz
   `android-app://com.google.android.googlequicksearchbox` to wyszukiwarka Google.
-- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; do tego czasu nie jest wdrożona, opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
+- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; stan wdrożenia i opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
   do otwartej wizyty największy zmierzony czas każdej odsłony (identyfikator `i`, czas `c` w ms, najwyżej 2 godziny na odsłonę i nie
   więcej niż czas od wejścia na stronę). „Średni czas” liczy wtedy rzeczywisty czas także dla wizyt z jedną stroną; bez pomiaru zostaje
   odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Pomiar jest przyjmowany tylko z poprawnym `v`, liczbami zapisanymi cyframi (`[0-9]{1,12}`), nie później niż przerwa po końcu wizyty, w liczbie najwyżej `odsłony + 3` na wizytę i w sumie nie dłuższy niż wizyta z przerwą; pomiar z czasem większym od zera jest też dowodem przeglądarki, samo wejście `e=w&c=0` nim nie jest. Wpis, który nie daje się przetworzyć, jest pomijany i liczony w `bledne_wpisy`, nigdy nie wycofuje porcji.
@@ -1279,7 +1288,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 - **Przechowywanie**: wizyty i odsłony z pełnym IP najwyżej 90 dni (`retencja_dni`; usuwane całymi dniami razem z kopiami stron w pliku WAL), potem zostają dzienne agregaty (witryna, kraj, miasto, firma,
   źródło, urządzenie, system, przeglądarka, język, strony, wejścia, wyjścia, błędy, roboty) bezterminowo. Unikalni goście dla dni
   starszych niż 90 dni to suma dziennych liczb.
-- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `<sekrety>/search-console.json` (root 0600,
+- **Search Console** (tylko serwer naprawczy): konto usługi z pliku `/etc/danaco/secrets/api/google-search-console.json` (ustawienie `odwiedziny.search_console.klucz`; root, tylko do odczytu dla grupy,
   nigdy nie wypisywany); raz na dobę pobiera zapytania, strony, kraje i urządzenia (przy pierwszym uruchomieniu do 16 miesięcy wstecz,
   opóźnienie 3 dni, ostatnie 7 dni odświeżane). Właściwości: `sc-domain:danaco-nexus.pl`, `sc-domain:e-kancelaria.app`,
   `sc-domain:danaco-lex.pl`; danaco-group.pl wymaga dodania konta usługi jako użytkownika w Search Console.
@@ -1299,8 +1308,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 ### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
 Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
-w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-claude-code-config`, `danaco-code-cli-config`). Interfejs strony nie
-ma jeszcze zakładki (powstanie jako komponent na tym API); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-code-cli-config` i `danaco-mcp-config`; narzędzia wdrożenia i testów obsługiwane są dla dwóch pierwszych). Interfejs to widok `#/serwer/<serwer>/konfiguracja` (opis w rozdziale „Danaco Config”, część „Interfejs”); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
 `kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
 własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
 (np. `danaco-serwer-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.
@@ -1333,8 +1341,8 @@ treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfi
 systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
 
 ### Kody błędów
-`zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `potwierdzenie-niezgodne`, `cel-niedozwolony` (komunikat
-= powód), `cel-zmienil-sie`, `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
+`zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
+= powód), `cel-zmienil-sie`, `proces-zakonczony` (proces z listy zakończył się sam; okno zamiast błędu pokazuje informację i odświeża listę), `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
 `logowanie-wygaslo` (401: minął czas na drugi krok), `kod-zly`, `kod-niewazny`, `kod-limit`, `klucz-niepoprawny`,
 `poczta-niedostepna`, `dane-niepoprawne`, `nazwa-niepoprawna`, `adres-niepoprawny`, `konto-niepoprawne`,
@@ -1345,8 +1353,7 @@ systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, 
 
 ## Danaco Config (zaplecze zakładki)
 Zaplecze zakładki Danaco Config (temat Narzędzia): niezależny wykaz uruchomień Claude na obu serwerach, rejestr miejsc Code CLI jako dane,
-porównanie stanu faktycznego z konfiguracją, dane wersji Code CLI oraz odczyt i bezpieczny zapis konfiguracji miejsc. Interfejs (zakładka)
-powstaje jako komponent na tym API (etap 16 planu); moduły mają przedrostek `config_` (opis w `app/danaco_diagnostic/README.md`). Treści
+porównanie stanu faktycznego z konfiguracją, dane wersji Code CLI oraz odczyt i bezpieczny zapis konfiguracji miejsc. Interfejs (zakładka i widok repozytorium) jest zbudowany z komponentów na tym API (opis w części „Interfejs” niżej); moduły mają przedrostek `config_` (opis w `app/danaco_diagnostic/README.md`). Treści
 miejsc (tożsamość, zasady, instrukcje) program nie zawiera: właściciel wpisuje je w polach i sekcjach, a program je zapisuje w repozytorium.
 
 **Źródła prawdy.** Rejestr miejsc to pliki `danaco-<projekt>/<miejsce>/miejsce.json` i `tresc/*.md` w `<korzen>/danaco-code-cli-config`
@@ -1403,7 +1410,7 @@ Ograniczenie: przeszukiwane są tylko katalogi z ustawienia (domyślnie `/<serwe
 **Wersje Code CLI** (`config_wersje.py`). Dane z `stan-automatu.json` (format 1): wersje przedsionka i produkcji, poprzednia produkcja,
 wersje wycofane (`wycofane`), wynik automatu (`wdrozona`, `wycofana`, `blad`, `niezaliczona`, `aktualne`), ostatni test przedsionka z pozycjami do
 uwagi, ocena aktualizacji. „Zainstaluj” nie istnieje (automat wdraża po zaliczonym teście bez karencji); akcje: `wroc-wersje-code-cli` („Wróć do
-poprzedniej”, z drugim potwierdzeniem) i `przypnij-wersje-code-cli` (ręczne przypięcie przetestowanej wersji).
+poprzedniej”) i `przypnij-wersje-code-cli` (ręczne przypięcie przetestowanej wersji).
 
 **Odczyt i zapis konfiguracji miejsc.** Katalog opcji (`config_katalog.py`) składa listy wyboru z `opcje/` (modele z wersją minimalną i
 wysiłkami, narzędzia, serwery MCP, dalsze pliki `hooki.json`, `skille.json`, `terytorium.json` po ich dodaniu w etapie 7), z profili wzorcowych,
@@ -1425,6 +1432,22 @@ pozostałych serwerach miejsca: `git pull --ff-only` z repozytorium zdalnego i `
 domyślnie wyłączona (`danaco_config.publikacja.wlaczona`): włącza ją właściciel po ustawieniu `gh_config_dir` z poświadczeniami (pomocnik
 `gh auth git-credential`); bez niej zmiana zostaje na serwerze naprawczym, a wynik zapisu mówi o tym wprost.
 
+**Interfejs.** Zakładka `#/danaco-config[/<zakładka>]` (temat Narzędzia) ma sześć zakładek jako linki: Uruchomienia (przechwytywanie na serwerach, grupy z filtrami,
+szczegóły uruchomień poza rejestrem), Alarmy (karty z przejściem do alarmu `config:<klucz>:<poziom>`, kod w projektach, wyjątki), Raport, Wersje Code CLI (przyciski
+„Przypnij” i „Wróć do” z oknem potwierdzenia), Konfiguracja (miejsca z rejestru; `#/danaco-config/miejsce/<id>` pokazuje 15 elementów zgodności, pola, treść, konfigurację
+złożoną i historię, a `…/edycja` formularz z listami wyboru, kolejnością kont przyciskami ↑↓, kontrolą pól, wyborem autora wlasciciel/agent i podglądem) oraz Historia zmian
+(różnice zatwierdzenia, „Cofnij”, „Wypchnij zmiany”). Zapis, cofnięcie, publikacja i wdrożenie idą zawsze przez okno potwierdzenia (`/api/akcje/przygotuj` i `/wykonaj`);
+po zapisie okno oferuje krok „Wdróż na <serwer>” z `szczegoly.nastepne`. Widok repozytorium `#/serwer/<serwer>/konfiguracja[/<ścieżka>]` (parametry `karta=tresc|roznice|historia|edycja`
+i `rewizja=<skrót>`) ma drzewo plików, panel pliku z kartami (treść, różnice, historia, edycja), niezatwierdzone zmiany, historię repozytorium oraz wdrożenia i testy
+katalogów; edycja pokazuje kontrolę składni i ryzyka z `/api/konfiguracja/sprawdz`, a zatwierdzenie wymaga okna z wpisaniem ścieżki pliku (albo pełnego skrótu przy cofnięciu).
+Niepowodzenie wdrożenia i testów (`ok: false` z wyjściem) jest wynikiem do pokazania, nie błędem żądania. Różnice (`komponenty/roznice`) oznaczają dodanie i usunięcie
+znakiem oraz tekstem dla czytnika, nie tylko kolorem. Nie ma jeszcze tworzenia, usuwania i zmiany nazwy plików z interfejsu (API tworzenia nowego pliku działa).
+Komponenty: `zakladka-config`, `config-uruchomienia`, `config-alarmy`, `config-raport`, `config-wersje`, `config-miejsce`, `config-edycja`, `config-zmiany`,
+`repozytorium-konfiguracji`, `konfiguracja-drzewo`, `konfiguracja-plik`, `konfiguracja-historia`, `konfiguracja-edycja`, `konfiguracja-wdrozenie`, `roznice`,
+`rozwijany-blok`; logika bez DOM w `wspolne/{config-model,config-dane,config-akcje,elementy-config,konfiguracja-model,konfiguracja-dane,roznice-model}.js`.
+Testy: `testy/test_modele_js.py` (modele w Node), `testy/test_dane_config.py` (dane z prawdziwego zaplecza na próbnych repozytoriach), scenariusze przeglądarkowe
+`testy/test_danaco_config_przegladarka.py` i `testy/test_repozytorium_konfiguracji_przegladarka.py` (axe-core przy 1366 i 400 px).
+
 ## Asystent AI
 Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`
 (klasyfikacja poleceń: zmieniające i odczyt), `asystent_rozmowy.py` (historia rozmów na serwerze), `asystent_zalaczniki.py` (pliki dołączone do rozmowy), `asystent_mowa.py` i `mowa_google.py` (mowa),
@@ -1436,12 +1459,12 @@ na serwerze naprawczym i tylko przy `asystent.wlaczony`.
 Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne), zapisuje w katalogu roboczym instrukcję, ustawienia i
 `stan.json` (pełny stan wszystkich serwerów po zasłonięciu sekretów, do czytania przez asystenta), po czym startuje jednostkę
 `danaco-diagnostic-asystent-<port>` (`systemd-run`, jedna naraz na usługę) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
-`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje leżą w `/run/danaco-diagnostic/asystent` i znikają przy
-restarcie serwera (strona wtedy zaczyna rozmowę od nowa). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
+`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje Code CLI leżą w `data/asystent/konfiguracja` i przetrwają restart
+serwera (w `/run/danaco-diagnostic/asystent` jest tylko katalog roboczy pytania; rozdziały „Konto i uprawnienia” i „Pamięć rozmowy”). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
-**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-diagnostic/data/asystent/instrukcja.txt`).
+**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-services/danaco-diagnostic/data/asystent/instrukcja.txt`).
 Powstaje z domyślnej `app/asystent/instrukcja.txt` przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a po edycji działa od następnej rozmowy, bez wydania.
 To jedyne miejsce, w którym zmienia się sposób wypowiedzi asystenta (długość, szczegółowość, styl, także w rozmowie głosowej); późniejsza edycja z zakładki Danaco Config ma zmieniać właśnie ten plik.
 Program niczego nie skraca ani nie streszcza: tryb głosowy czyta na głos całą treść, którą model napisał (wtrącenia w trakcie pracy i odpowiedź końcową, w kolejności powstawania), po zamianie zapisu
@@ -1512,7 +1535,15 @@ zapasowo lokalnie: `faster-whisper` (`whisper-large-v3-turbo`) i Piper (`pl_PL-g
 bez uprawnień administratora. Nagranie (MediaRecorder, Opus 24 kb/s, do 60 s, około 180 KB) jest przed wysłaniem do Google zamieniane przez ffmpeg na
 PCM 16 kHz: lokalnie albo, przy ustawionym `asystent.mowa.ffmpeg_serwer`, na sąsiedzie przez SSH (`ssh_jako` konta sąsiada; nagranie idzie standardowym wejściem
 `-i pipe:0`, PCM wraca standardowym wyjściem, w tym samym limicie 60 s, a polecenie zdalne jest stałe i nie zawiera danych użytkownika; błąd połączenia daje
-komunikat w dzienniku i przejście na model lokalny). `danaco-diagnostic sprawdz` przy ustawionym `ffmpeg_serwer` sprawdza `command -v` na sąsiedzie, nie lokalnie. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
+komunikat w dzienniku i przejście na model lokalny). `danaco-diagnostic sprawdz` przy ustawionym `ffmpeg_serwer` sprawdza `command -v` na sąsiedzie, nie lokalnie.
+Zapasowa mowa lokalna (rozpoznawanie `faster-whisper` i Piper) na serwerze bez katalogu programów Danaco działa tak samo przez sąsiada: przy ustawionym
+`asystent.mowa.mowa_serwer` (na danaco-server `danaco-nexus`) usługa uruchamia programy przez SSH (`ssh_jako` konta sąsiada), a nie w jednostce lokalnej.
+Polecenie zdalne jest stałe i budują je wyłącznie ścieżki z ustawień i liczby: `timeout -k 5 <limit_czasu_s>` z interpreterem `python_rozpoznawania -I -c <treść mowa_rozpoznawanie.py>`
+albo z Piperem (`-q -m <glos> --sentence_silence 0.15 --length_scale <skala> -f -`); parametry i nagranie (rozpoznawanie) albo tekst (synteza) idą standardowym
+wejściem, wynik wraca standardowym wyjściem (wiersz JSON albo WAV), a treść pytania i nagrania nigdy nie trafia do argumentów. Programy na sąsiedzie działają na koncie `ssh_konto`
+(bez piaskownicy jednostki lokalnej, jak ffmpeg); `timeout` kończy je po limicie także po zerwaniu połączenia. Błąd połączenia (kod 255), brak programu (127) i limit czasu (124)
+trafiają do dziennika, a stronie zostaje zwykły komunikat; strona nie sprawdza sąsiada przy każdym zapytaniu (to osobne połączenie SSH), tylko `sprawdz`
+(`sprawdz` wykonuje jedno krótkie połączenie ze stałym poleceniem `test -e` dla czterech ścieżek: środowisko, model, Piper, głos). Na serwerze bez katalogu programów nic nie jest instalowane. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
 (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
 **Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-serwer-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
 trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), trasa `/api/asystent/plik` wymaga osobnego limitu
@@ -1579,7 +1610,7 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
   `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze tunelu danaco-vrack nie są odczytywane.
 - Strona otwarta z dysku ma źródło `null`, które API przyjmuje; stan i naprawy wymagają jednak ważnej sesji logowania, której klucz
   zna tylko karta, w której właściciel się zalogował.
-- Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do danaco-server z pominięciem hasła.
+- Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do pozostałych serwerów (dziś do danaco-nexus; serwer naprawczy takich poleceń nie przyjmuje) z pominięciem hasła.
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
 - Kod i ustawienia leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje).
 - Asystent AI działa na koncie z `asystent.uzytkownik` z pełnymi uprawnieniami (decyzja właściciela z 09.10.2026), więc jego możliwości są równe możliwościom tego konta: wysyła do Anthropic opis ekranu i wyniki poleceń (po zasłonięciu haseł, tokenów i kluczy), a operacje nieodwracalne wykonuje po potwierdzeniu w rozmowie; polecenia zmieniające są w dzienniku akcji. Tokeny kont Claude czyta tylko usługa (root).
@@ -1587,8 +1618,8 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
 ## Rozwiązywanie problemów
 | Objaw | Co sprawdzić |
 |---|---|
-| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.2:9180/api/zdrowie` (tunel danaco-vrack musi działać) |
+| strona pokazuje stan z pliku i wyłączone przyciski | `systemctl status danaco-diagnostic`; z komputera: `http://10.77.0.1:9180/api/zdrowie` (danaco-server, serwer naprawczy; tunel danaco-vrack musi działać) |
 | „Hasło właściciela nie jest ustawione” | ustaw hasło poleceniem `/haslo-ustaw` w sesji Claude |
 | usługa nie startuje | `journalctl -t danaco-diagnostic -n 30` (błąd w `ustawienia.json` wypisuje pole i powód) |
 | `index.html` się nie odświeża | `danaco-diagnostic sprawdz`; szablon `app/szablon/index.html` musi mieć miejsce na stan |
-| drugi serwer „nieosiągalny” | `danaco-diagnostic stan --zbiorczy`; zapasowa droga: `ssh danaco-server cat /run/danaco-diagnostic/stan.json` |
+| drugi serwer „nieosiągalny” | `danaco-diagnostic stan --zbiorczy`; zapasowa droga (z serwera naprawczego, dziś danaco-server): `ssh danaco-nexus cat /run/danaco-diagnostic/stan.json` |

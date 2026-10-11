@@ -11,7 +11,7 @@ export const OPISY = {
     odswiez: "Pobiera najnowszy stan z usługi od razu, bez czekania na następne odświeżenie. Niczego nie zmienia na serwerach.",
     panel: "Otwiera panel ze wszystkimi stronami: tematami, obszarami wybranego serwera i narzędziami.",
     wyloguj: "Wylogowuje ze strony. Ponowne wejście wymaga hasła właściciela.",
-    zaloguj: "Sprawdza hasło na serwerze danaco-nexus i otwiera stronę ze wszystkimi funkcjami.",
+    zaloguj: "Sprawdza hasło na serwerze naprawczym (tym, który wydaje polecenia) i otwiera stronę ze wszystkimi funkcjami.",
     kluczDostepu: "Potwierdza tożsamość Windows Hello na komputerze albo odciskiem palca w telefonie.",
     kodEmail: "Wysyła sześciocyfrowy kod na adres e-mail właściciela. Kod jest ważny 10 minut.",
     wrocDoHasla: "Wraca do wpisania hasła.",
@@ -37,13 +37,13 @@ export const OPISY = {
     wyczyscFiltr: "Usuwa filtr i wpisany tekst, żeby znów pokazać całą listę.",
     zamknij: "Zamyka okno bez wykonywania żadnej czynności.",
     anuluj: "Zamyka okno bez wykonania naprawy.",
-    przygotujPonownie: "Otwiera potwierdzenie tej samej naprawy od nowa. Samo otwarcie niczego nie zmienia — naprawa ruszy dopiero po wpisaniu hasła i zatwierdzeniu.",
+    przygotujPonownie: "Otwiera potwierdzenie tej samej naprawy od nowa. Samo otwarcie niczego nie zmienia — naprawa ruszy dopiero po zatwierdzeniu w oknie.",
     obszary: "Rozwija listę obszarów tego serwera: alarmy, procesor, pamięć, dyski, usługi i pozostałe.",
     dostepSprawdz: "Porównuje klucze logowania, ustawienia SSH i tunel z zapamiętanym wzorcem. Tylko odczyt: niczego nie zmienia na serwerze.",
     dostepPrzywroc: "Naprawia tylko to, co odbiega od wzorca: dopisuje brakujące klucze, przywraca pliki ustawień SSH i uruchamia tunel ponownie. Obcych kluczy nie usuwa. Przed zmianą pokaże dokładnie, co się zmieni, i poprosi o potwierdzenie.",
     dostepZapamietaj: "Zapisuje klucze logowania, ustawienia SSH i listę połączeń tunelu widoczne teraz jako wzorzec, do którego wraca „Przywróć dostęp”. Sam zapis niczego na serwerze nie zmienia.",
     dostepTunel: "Przeładowuje ustawienia sieci, a gdy to nie wystarczy, tworzy interfejs tunelu od nowa. Na chwilę przerywa połączenia przez tunel; strona i SSH z internetu działają dalej.",
-    dostepDodajKlucz: "Dopisuje wklejony klucz publiczny na końcu pliku authorized_keys wybranego konta. Klucz jest sprawdzany programem ssh-keygen przed zapisem. Wymaga potwierdzenia i wpisania nazwy konta.",
+    dostepDodajKlucz: "Dopisuje wklejony klucz publiczny na końcu pliku authorized_keys wybranego konta. Klucz jest sprawdzany programem ssh-keygen przed zapisem. Wymaga potwierdzenia w oknie z wysokim ryzykiem.",
     dostepUsunKlucz: "Usuwa ten klucz z pliku logowania konta. Kto się nim loguje, straci dostęp, a „Przywróć dostęp” go nie odtworzy. Wymaga osobnego potwierdzenia.",
   },
   karta: {
@@ -336,7 +336,7 @@ export const OPISY = {
   },
   naprawyRodzaje: {
     "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
-    "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie. Wymaga wpisania nazwy serwera.",
+    "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie.",
   },
   odwiedziny: {
     podwidoki: {
@@ -522,7 +522,7 @@ Object.assign(OPISY.kolumny.uslugi, {
 });
 
 Object.assign(OPISY.kolumny.sesje, {
-  stan: "Czy w sesji coś się dzieje. Aktywna: w ostatnich 10 minutach zapisała rozmowę albo zużywała procesor. Bezczynna: proces Claude działa, ale od podanego czasu nic się w nim nie dzieje; sesja czeka na użytkownika.",
+  stan: "Czy w sesji coś się dzieje. Aktywna: w ostatnich 30 minutach zapisała rozmowę albo zużywała procesor. Bezczynna: proces Claude działa, ale od podanego czasu nic się w nim nie dzieje; sesja czeka na użytkownika.",
 });
 
 OPISY.kolumny.porzadek = {
@@ -531,7 +531,7 @@ OPISY.kolumny.porzadek = {
   pamiec: "Ile pamięci RAM zajmują wszystkie procesy grupy razem i ile ich jest.",
   projekt: "Którego projektu dotyczy grupa.",
   waznosc: "Jak ważna jest grupa. Pozostałość można zakończyć.",
-  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o wpisanie słowa potwierdzenia. Procesów żywych sesji ani procesów krytycznych dla serwera nie obejmuje: te kończy się osobno, przyciskiem przy procesie.",
+  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o potwierdzenie w oknie. Procesów żywych sesji ani procesów krytycznych dla serwera nie obejmuje: te kończy się osobno, przyciskiem przy procesie.",
 };
 
 OPISY.stanyGrup = {
@@ -542,7 +542,7 @@ OPISY.stanyGrup = {
 };
 
 OPISY.stanySesjiClaude = {
-  aktywna: "Sesja jest aktywna: w ostatnich 10 minutach zapisała rozmowę albo jej proces zużywał procesor.",
+  aktywna: "Sesja jest aktywna: w ostatnich 30 minutach zapisała rozmowę albo jej proces zużywał procesor.",
   bezczynna: "Proces Claude działa, ale sesja od dłuższego czasu czeka na użytkownika.",
   zakonczona: "Procesu Claude tej sesji już nie ma.",
   ssh: "Grupę uruchomiło żywe połączenie SSH bez terminala: to pomocnik sesji Claude z innego serwera albo komputera. Dopóki połączenie trwa, grupa nie jest pozostałością.",

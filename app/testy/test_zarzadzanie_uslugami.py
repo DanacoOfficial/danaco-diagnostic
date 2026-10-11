@@ -12,7 +12,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from .podstawa import PrzypadekZKatalogiem
 from .test_akcje import PodstawaAkcji
 
-CADDY_ARGV = "/danaco/uslugi/caddy/caddy run --environ --config /etc/caddy/Caddyfile"
+CADDY_ARGV = "/danaco-nexus/danaco-services/caddy/app/caddy run --environ --config /etc/caddy/Caddyfile"
 
 
 def jednostka(nazwa: str, **pola: str) -> dict[str, str]:
@@ -260,9 +260,9 @@ class PodstawaUslug(PodstawaAkcji):
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         return self.systemd(argv, czas_s)
 
-    def wykonaj_akcje(self, akcja: str, nazwa: str = "danaco-x.service", **potwierdzenie: Any) -> dict[str, Any]:
+    def wykonaj_akcje(self, akcja: str, nazwa: str = "danaco-x.service") -> dict[str, Any]:
         token = self.przygotuj(akcja, {"jednostka": nazwa})["token"]
-        return self.wykonaj(token, **potwierdzenie)
+        return self.wykonaj(token)
 
 
 class TestZatrzymania(PodstawaUslug):
@@ -270,7 +270,7 @@ class TestZatrzymania(PodstawaUslug):
         przygotowanie = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"})
         self.assertEqual(przygotowanie["opis"], "Zatrzymać usługę danaco-x.service na serwerze danaco-nexus?")
         self.assertEqual((przygotowanie["ryzyko"], przygotowanie["odwracalne"]), ("srednie", "czesciowo"))
-        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(wynik["komunikat"], "Usługa danaco-x.service została zatrzymana.")
         self.assertIn(["systemctl", "stop", "danaco-x.service"], self.polecenia)
@@ -356,7 +356,7 @@ class TestOdmow(PodstawaUslug):
                 with self.subTest(nazwa=nazwa, akcja=akcja):
                     przygotowanie = self.przygotuj(akcja, {"jednostka": nazwa})
                     self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-                    self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+                    self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
                     self.assertTrue(przygotowanie["krytyczne"].endswith("."))
                     self.assertTrue(przygotowanie["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
         self.assertEqual([p for p in self.systemd.polecenia if p[1] in ("stop", "disable")], [])
@@ -432,7 +432,7 @@ class TestOdmow(PodstawaUslug):
         zatrzymanie_bramy = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "brama.service"})
         self.assertIn("wszystkie strony", zatrzymanie_bramy["krytyczne"])
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "brama.service"})
-        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.wykonaj(przygotowanie["token"])
         polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
@@ -608,15 +608,15 @@ class TestStartuPrzyStarcieSerwera(PodstawaUslug):
 class TestRestartuUslugKrytycznychZOpisemSkutku(PodstawaUslug):
     def setUp(self) -> None:
         super().setUp()
-        self.systemd.dodaj("danaco-caddy.service", ExecStart=f"{{ path=/danaco/uslugi/caddy/caddy ; argv[]={CADDY_ARGV} ; ignore_errors=no ; }}")
+        self.systemd.dodaj("danaco-caddy.service", ExecStart=f"{{ path=/danaco-nexus/danaco-services/caddy/app/caddy ; argv[]={CADDY_ARGV} ; ignore_errors=no ; }}")
 
     def test_restart_caddy_ma_opis_skutku_bez_wpisywania_nazwy_i_idzie_przez_zaplanowanie(self) -> None:
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertIn("wszystkie strony", przygotowanie["krytyczne"])
         self.assertTrue(przygotowanie["ostrzezenia"][0].startswith("Obiekt krytyczny dla serwera. "))
-        self.assertIn(["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.systemd.walidacje)
+        self.assertIn(["/danaco-nexus/danaco-services/caddy/app/caddy", "validate", "--config", "/etc/caddy/Caddyfile"], self.systemd.walidacje)
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("uruchomi się ponownie za chwilę", wynik["komunikat"])
         polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
@@ -628,7 +628,7 @@ class TestRestartuUslugKrytycznychZOpisemSkutku(PodstawaUslug):
         self.systemd.jednostki["danaco-caddy.service"]["User"] = "caddy"
         self.przygotuj(zu.RESTART, {"jednostka": "danaco-caddy.service"})
         self.assertIn(
-            ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups", "/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
+            ["setpriv", "--reuid", "caddy", "--regid", "caddy", "--init-groups", "/danaco-nexus/danaco-services/caddy/app/caddy", "validate", "--config", "/etc/caddy/Caddyfile"],
             self.systemd.walidacje,
         )
 
@@ -639,7 +639,7 @@ class TestRestartuUslugKrytycznychZOpisemSkutku(PodstawaUslug):
         self.assertIn("strony przestaną działać", ostrzezenie)
         self.assertIn("unrecognized directive", ostrzezenie)
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-        self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco/uslugi/caddy/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
+        self.assertEqual(self.systemd.walidacje[-1][-4:], ["/danaco-nexus/danaco-services/caddy/app/caddy", "validate", "--config", "/etc/caddy/Caddyfile"])
         self.wykonaj(przygotowanie["token"])
         self.assertTrue(any(p[0] == "systemd-run" for p in self.polecenia))
 
@@ -662,11 +662,11 @@ class TestRestartuUslugKrytycznychZOpisemSkutku(PodstawaUslug):
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertIn("została uruchomiona ponownie i działa", wynik["komunikat"])
 
-    def test_restart_diagnostyki_bez_wpisywania_nazwy(self) -> None:
+    def test_restart_diagnostyki_ma_niskie_ryzyko_bez_wpisywania_nazwy(self) -> None:
         self.systemd.dodaj("danaco-diagnostic.service")
         przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "danaco-diagnostic.service"})
         self.assertEqual(przygotowanie["ryzyko"], "niskie")
-        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
 
 
 class TestSpisuAkcji(unittest.TestCase):
@@ -680,7 +680,7 @@ class TestAkcjiUslugNaDrugimSerwerze(PodstawaUslug):
     def test_zatrzymanie_zdalne_przekazuje_dziennik_bledu(self) -> None:
         opis = {
             "ok": True, "opis": "Zatrzymać usługę danaco-x.service na serwerze danaco-server?", "skutek": "x", "ostrzezenia": ["x"], "ryzyko": "srednie",
-            "ryzyko_opis": "Średnie ryzyko — x", "odwracalne": "czesciowo", "cofniecie": "x", "szczegoly": [], "potwierdzenie_dodatkowe": None,
+            "ryzyko_opis": "Średnie ryzyko — x", "odwracalne": "czesciowo", "cofniecie": "x", "szczegoly": [],
         }
         self.sasiedzi.odpowiedzi = [opis, {"ok": False, "kod": "blad-wykonania", "komunikat": "Nie udało się.", "dziennik": ["wiersz"]}]
         token = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"}, serwer="danaco-server")["token"]

@@ -14,7 +14,7 @@ from typing import Any
 
 from . import fail2ban, krytyczne, ochrona_adresow, poza_piaskownica, porty_dockera
 from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -268,7 +268,6 @@ def przygotuj_dodanie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) 
         "wysokie" if wszystkie_adresy else "srednie", "otwarcie portu zwiększa powierzchnię ataku serwera." if wszystkie_adresy else "reguła zawęża ruch do wskazanego źródła albo interfejsu.",
         "tak", "Regułę usuwa się na tej stronie przyciskiem „Usuń regułę”.",
         [("Port", cel["port"]), ("Protokół", cel["protokol"]), ("Źródło", "cały internet" if cel["zrodlo"] in ZRODLA_CALY_INTERNET else (cel["zrodlo"] or "każdy adres")), ("Interfejs", cel["interfejs"] or "każdy"), ("Komentarz", cel["komentarz"] or "brak")],
-        potwierdzenie_wpisem(cel["port"], "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu"),
     )
 
 
@@ -322,7 +321,7 @@ def przygotuj_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) 
         skutek or ("blokada całej sieci może odciąć wielu użytkowników." if siec_cala else "zablokowany adres straci dostęp do wszystkich usług serwera."),
         "tak", "Regułę blokującą usuwa się na tej stronie przyciskiem „Usuń regułę”.",
         [("Adres", cel["adres"]), ("Komentarz", cel["komentarz"] or "brak")],
-        potwierdzenie_wpisem(cel["adres"], "Aby potwierdzić blokadę, wpisz adres"), skutek,
+        skutek,
     )
 
 
@@ -343,7 +342,6 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
             "wysokie", "otwarcie portu może wystawić usługę, która nie powinna być dostępna z zewnątrz.", "tak", "Regułę blokującą port można dodać z powrotem w terminalu serwera.",
             [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
              ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
-            potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"),
         )
     if regula["dzialanie"] in BLOKUJACE:
         return OpisAkcji(
@@ -351,7 +349,6 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
             "srednie", "adres znów będzie mógł łączyć się z usługami serwera.", "tak", "Adres można zablokować ponownie na tej stronie.",
             [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
              ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
-            potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"),
         )
     brama = regula["port"] is not None and regula["port"].isdigit() and int(regula["port"]) in PORTY_BRAMY
     ostrzezenia = ["Ruch dopuszczany tą regułą zostanie zablokowany od razu, o ile żadna inna reguła go nie przepuszcza."]
@@ -366,7 +363,7 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
         "tak", "Regułę można dodać z powrotem na tej stronie z tymi samymi parametrami.",
         [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
          ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
-        potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"), skutek,
+        skutek,
     )
 
 
