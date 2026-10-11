@@ -218,7 +218,7 @@ class TestAlarmow(PrzypadekZKatalogiem):
 
     def test_kosz_tylko_przy_pelnym_dysku(self) -> None:
         stan = stan_zdrowy()
-        stan["kosz"] = {"dostepne": True, "rozmiar_b": 40 * GIB, "nastepne_czyszczenie": "2026-10-04T00:00:00Z"}
+        stan["kosz"] = {"dostepne": True, "sciezka": "/danaco/kosz", "rozmiar_b": 40 * GIB, "nastepne_czyszczenie": "2026-10-04T00:00:00Z"}
         self.assertEqual(self.alarmy(stan), [])
         stan["dyski"] = [{"punkt": "/danaco", "uzycie_proc": 82.0, "inody_proc": 5.0, "wolne_b": 100 * GIB}]
         wynik = self.alarmy(stan)
