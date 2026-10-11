@@ -140,8 +140,9 @@ def zbuduj_repozytorium_nowe(katalog: Path, nowe: dict[str, dict[str, dict[str, 
     return korzen
 
 
-def atrapa_zastosuj_silnik(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Atrapa `config_zmiany.zastosuj_silnik` (interfejs z kontraktu: pliki i zmiany `silnik:<id>` → nowe pliki i różnice) dla kilku rodzajów
+def atrapa_zastosuj_silnik(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], silnik: dict[str, Any] | None = None,
+                           uklad: str = "nowy") -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Atrapa `config_zmiany.zastosuj_silnik` (pliki, zmiany `silnik:<id>`, sekcja `silnik` katalogu, układ → nowe pliki i różnice) dla kilku rodzajów
     pozycji: zmienna (`zmienne.json` `ustaw`, wartość tekstem), narzędzie (`narzedzia.json` `wbudowane`, alfabetycznie), ustawienie (ścieżka
     z kropkami w `ustawienia.json`), flaga (`flagi.json` `ustaw`; `--model` jest wyliczana, więc odrzucona)."""
     nowe = copy.deepcopy(pliki)
@@ -508,6 +509,50 @@ class TestDawnegoUkladu(PrzypadekZKatalogiem):
         self.assertEqual(szczegoly["pliki"]["miejsce.json"], szczegoly["pola"])
         self.assertEqual(szczegoly["pliki"]["zmienne.json"], {})
         self.assertNotIn(":", szczegoly["wersja"])
+
+
+def pozycja_silnika(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) -> dict[str, Any]:
+    rodzaj, nazwa = identyfikator.split(":", 1)
+    return {
+        "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "plik": plik, "sciezka": sciezka, "wyliczana": False, "zabronione": False, "powod": "",
+        "zakazane_wartosci": [], "edytowalna": True, "grupa": "proba", "decyzja": "ustawic", "co_robi": "Opis.", "polecam": "Zalecenie.", "dlaczego": "Powód.",
+        "typ": typ, "domyslna_silnika": "", "istnieje_w_wersji": True, "start": {"wlasciciel": None, "aplikacje": None},
+        "zrodlo_startu": {"wlasciciel": "zalecenie", "aplikacje": "zalecenie"}, **reszta,
+    }
+
+
+KATALOG_SILNIKA_PROBNY = {"format": 1, "wersja_silnika": "2.1.296", "pozycje": [
+    pozycja_silnika("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst"),
+    pozycja_silnika("narzedzie:Grep", "narzedzia.json", "wbudowane", "logiczny", znaczenie={"true": "dostępne", "false": "wyłączone"}),
+    pozycja_silnika("flaga:--model", "flagi.json", "ustaw.--model", "tekst", wyliczana=True, edytowalna=False,
+                    powod="Flagę wylicza składanie z pola model pliku miejsca."),
+]}
+
+
+class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
+    """Ta sama droga zapisu z `config_zmiany.zastosuj_silnik` i katalogiem silnika z `config_katalog.zbuduj` (bez atrapy)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        zaufany_katalog_testu(self)
+        self.s = SerwerNowegoUkladu(self.katalog)
+        plik = self.s.korzen / "danaco-code-cli-config" / "opcje" / "silnik.json"
+        plik.write_text(serializuj(KATALOG_SILNIKA_PROBNY), encoding="utf-8")
+        git(self.s.korzen, "add", "-A")
+        git(self.s.korzen, "commit", "--quiet", "-m", "Katalog silnika")
+
+    def test_zapis_dwoch_plikow_przez_katalog_silnika(self) -> None:
+        if not hasattr(config_zmiany, "zastosuj_silnik"):
+            self.skipTest("config_zmiany.zastosuj_silnik jeszcze nie istnieje")
+        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:zmienna:DISABLE_TELEMETRY": "1", "silnik:narzedzie:Grep": True}})
+        self.assertEqual(podglad["pliki_zmienione"], ["narzedzia.json", "zmienne.json"])
+        config_akcje.wykonaj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})
+        self.assertEqual(self.s.plik("zmienne.json"), serializuj({"ustaw": {"DISABLE_TELEMETRY": "1"}}))
+        self.assertEqual(json.loads(self.s.plik("narzedzia.json"))["wbudowane"], ["Bash", "Grep", "Read"])
+        self.assertIn("DISABLE_TELEMETRY=1", self.s.zlozony("zmienne.txt"))
+        with self.assertRaises(BladAkcji) as kontekst:
+            zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:flaga:--model": "claude-sonnet-5-5"}})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
 
 
 class TestDanychProbnych(PrzypadekZKatalogiem):

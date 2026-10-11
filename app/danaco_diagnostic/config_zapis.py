@@ -203,13 +203,13 @@ def usun_propozycje(u: Ustawienia, identyfikator: str) -> None:
         (_katalog_propozycji(u) / f"{identyfikator}.json").unlink()
 
 
-def _zastosuj_silnik(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Zmiany pozycji silnika (`silnik:<id>`) nałożone przez `config_zmiany.zastosuj_silnik` (sprawdzenie wobec katalogu silnika, blokady,
-    wartości zakazane); wynik musi zawierać wyłącznie pliki nowego układu będące obiektami."""
+def _zastosuj_silnik(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], silnik: dict[str, Any] | None) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Zmiany pozycji silnika (`silnik:<id>`) nałożone przez `config_zmiany.zastosuj_silnik` według sekcji `silnik` katalogu
+    (`config_katalog.zbuduj`: blokady, wartości zakazane, typy); wynik musi zawierać wyłącznie pliki nowego układu będące obiektami."""
     zastosuj = getattr(config_zmiany, "zastosuj_silnik", None)
     if zastosuj is None:
         raise BladAkcji("blad-wykonania", "Ta wersja usługi nie ma jeszcze zapisu pozycji silnika.")
-    nowe, roznice = zastosuj(copy.deepcopy(pliki), zmiany)
+    nowe, roznice = zastosuj(copy.deepcopy(pliki), zmiany, silnik, UKLAD_NOWY)
     if not isinstance(nowe, dict) or set(nowe) - set(PLIKI_NOWEGO_UKLADU) or not all(isinstance(d, dict) for d in nowe.values()):
         raise BladAkcji("blad-wykonania", "Zmiana pozycji silnika dała pliki spoza układu miejsca.")
     wynik = []
@@ -240,7 +240,7 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
         nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
         nowe = {**obraz, "miejsce.json": nowe_pola}
         if silnika:
-            nowe, roznice_silnika = _zastosuj_silnik(nowe, silnika)
+            nowe, roznice_silnika = _zastosuj_silnik(nowe, silnika, katalog.get("silnik"))
             roznice_pol = roznice_pol + roznice_silnika
         for nazwa in PLIKI_NOWEGO_UKLADU:
             if nowe.get(nazwa, {}) != obraz.get(nazwa, {}):
