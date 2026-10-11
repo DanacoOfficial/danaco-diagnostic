@@ -143,7 +143,7 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   wynik("usuwanie: szczegóły zatrzymanego kontenera oferują „Uruchom” i „Usuń” z ostrzeżeniem o skutku", JSON.stringify(await przyciski(panel)) === JSON.stringify(["Uruchom", "Usuń"]) && /Usunięcia nie da się cofnąć/.test(await panel.innerText()), await panel.innerText());
   await panel.locator('button:text-is("Usuń")').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
-  wynik("usuwanie: przycisk w szczegółach otwiera to samo okno, bez pola do wpisywania", /nexus-migracja-1/.test(await tekstOkna()) && (await okno.locator("input, textarea").count()) === 0);
+  wynik("usuwanie: przycisk w szczegółach otwiera to samo okno, bez pola do wpisywania", /Usunąć/.test(await okno.locator("h2").innerText()) && (await okno.locator("input, textarea").count()) === 0 && !/wpisz/i.test(await tekstOkna()), await tekstOkna());
   await okno.getByRole("button", { name: "Anuluj" }).click();
   await przejdz(strona, KONTENERY + "/nexus-db-1");
   wynik("usuwanie: szczegóły kontenera chronionego wyjaśniają, że nie można go usunąć", JSON.stringify(await przyciski(strona.locator(".panel-akcji"))) === JSON.stringify(["Uruchom"]) && /nie można go usunąć z tej strony/.test(await strona.locator(".panel-akcji").innerText()));

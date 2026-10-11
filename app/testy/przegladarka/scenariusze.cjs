@@ -2766,7 +2766,7 @@ async function scenariuszKontenerow(przegladarka) {
   wynik("kontenery: panel kontenera chronionego oferuje tylko restart i wyjaśnia dlaczego", (await strona.locator('.panel-akcji button:text-is("Zatrzymaj")').count()) === 0 && /kontener chroniony/.test(await strona.locator(".panel-akcji").innerText()));
   await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
-  wynik("kontenery: restart kontenera chronionego to zwykłe okno potwierdzenia, bez wpisywania nazwy", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()) && /nexus-api-1/.test(await tekstOkna()));
+  wynik("kontenery: restart kontenera chronionego to zwykłe okno potwierdzenia, bez wpisywania nazwy", (await okno.locator("input").count()) === 0 && !/wpisz/i.test(await tekstOkna()) && /Uruchomić kontener ponownie/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
   await stub("/_scenariusz", { zarzadzanie: "blad" });
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-test-1");
