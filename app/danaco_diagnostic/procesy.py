@@ -376,7 +376,9 @@ def _znajdz_sieroty(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proces]
 
 
 def _srednie_cpu_10min(p: Proces, teraz: float, stan: StanProcesow) -> float | None:
-    for czas, ticki in stan.migawki:
+    # Od najnowszej: pierwsza migawka sprzed co najmniej 9 minut daje okno blisko 10 minut (od najstarszej wychodziłoby do 13 minut, co rozmywałoby
+    # krótką pracę procesu, a od tej średniej zależy uznanie sesji Claude za bezczynną).
+    for czas, ticki in reversed(stan.migawki):
         if teraz - czas >= MIN_OKNO_SREDNIEJ_CPU_S:
             poprzednie = ticki.get(_klucz(p))
             if poprzednie is None or teraz <= czas:

@@ -224,6 +224,10 @@ class TestUstawien(PrzypadekZKatalogiem):
         plik.write_text("{", encoding="utf-8")
         with self.assertRaisesRegex(BladUstawien, "nie jest poprawnym JSON"):
             ustawienia.wczytaj(plik)
+        # Plik binarny (np. uszkodzony zapis) daje komunikat o ustawieniach, a nie surowy wyjątek dekodowania.
+        plik.write_bytes(b'{"serwer": "\xff\xfe"}')
+        with self.assertRaisesRegex(BladUstawien, "nie jest tekstem UTF-8"):
+            ustawienia.wczytaj(plik)
 
 
 class TestFfmpegSerwer(unittest.TestCase):

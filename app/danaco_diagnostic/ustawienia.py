@@ -1129,6 +1129,8 @@ def wczytaj(sciezka: Path | str = SCIEZKA_USTAWIEN) -> Ustawienia:
         tekst = Path(sciezka).read_text(encoding="utf-8")
     except OSError as blad:
         raise BladUstawien(f"Ustawienia: nie można odczytać pliku {sciezka} ({blad.strerror}).") from blad
+    except UnicodeDecodeError as blad:
+        raise BladUstawien(f"Ustawienia: plik {sciezka} nie jest tekstem UTF-8 (bajt {blad.start}).") from blad
     try:
         dane = json.loads(tekst)
     except json.JSONDecodeError as blad:

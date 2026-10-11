@@ -9,7 +9,7 @@ from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 
 from .podstawa import FalszywyZegar
 from .test_alarmy import stan_zdrowy
-from .test_zadania import TERAZ, PodstawaZadan, timer, usluga, znacznik
+from .test_zadania import TERAZ, PodstawaZadan, timer, usluga, usluga_sprzed, znacznik
 
 
 def zadanie(nazwa: str = "danaco-x.timer", **pola: Any) -> dict[str, Any]:
@@ -122,7 +122,7 @@ class TestAlarmowZeStanuSystemu(PodstawaZadan):
 
     def test_alarm_zaleglosci_znika_po_uruchomieniu(self) -> None:
         self.timery = [timer("danaco-x.timer", LastTriggerUSec=znacznik(86400 * 4))]
-        self.uslugi = [usluga("danaco-x.service")]
+        self.uslugi = [usluga_sprzed("danaco-x.service", 86400 * 4)]
         self.assertEqual([a["id"] for a in self.alarmy()], ["zadanie:danaco-x.timer:zaleglosc:ostrzezenie"])
         self.timery = [timer("danaco-x.timer", LastTriggerUSec=znacznik(60))]
         self.assertEqual(self.alarmy(), [])

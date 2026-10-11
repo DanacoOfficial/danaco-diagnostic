@@ -37,6 +37,12 @@ class TestSieci(PrzypadekZKatalogiem):
         self.assertEqual(po_nazwie["docker0"]["rola"], "kontenery")
         self.assertEqual(po_nazwie["br-abc"]["stan"], "wylaczony")
 
+    def test_tylko_petla_zwrotna_jest_pomijana_a_nie_kazda_nazwa_od_lo(self) -> None:
+        ip = [IP[0], {"ifname": "lo0-tunel", "flags": ["UP", "LOWER_UP"], "mtu": 1500, "operstate": "UP", "addr_info": []}]
+        interfejsy = siec._interfejsy(self.kontekst(wykonawca=lambda argv, czas_s: (0, json.dumps(ip))))
+        self.assertIn("lo0-tunel", [i["nazwa"] for i in interfejsy])
+        self.assertNotIn("lo", [i["nazwa"] for i in interfejsy])
+
     def test_peery_wireguard_z_nazwami(self) -> None:
         k = self.kontekst(wykonawca=self.wykonawca)
         stan = {"port": 51820, "peery": [

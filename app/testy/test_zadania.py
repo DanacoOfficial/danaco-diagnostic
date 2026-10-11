@@ -38,6 +38,12 @@ def usluga(nazwa: str, **pola: Any) -> dict[str, Any]:
     return wartosci
 
 
+def usluga_sprzed(nazwa: str, sekund: float, **pola: Any) -> dict[str, Any]:
+    """Usługa, której ostatni przebieg zakończył się `sekund` temu (zgodnie z ostatnim wyzwoleniem jej timera)."""
+    return usluga(nazwa, ExecMainStartTimestamp=znacznik(sekund), ExecMainExitTimestamp=znacznik(sekund - 10), InactiveExitTimestamp=znacznik(sekund),
+                  InactiveEnterTimestamp=znacznik(sekund - 10), **pola)
+
+
 def blok(w: dict[str, Any]) -> str:
     wiersze = []
     for klucz, wartosc in w.items():
@@ -246,6 +252,7 @@ class TestOdczytuZadan(PodstawaZadan):
         ]
         self.uslugi = [usluga(t["Unit"]) for t in self.timery]
         self.uslugi[3] = usluga("danaco-zle.service", ActiveState="failed", SubState="failed", Result="exit-code", ExecMainStatus="1")
+        self.uslugi[4] = usluga_sprzed("danaco-spozniony.service", 86400 * 4)
         nazwy = [z["zadanie"] for z in self.zbierz()["lista"]]
         self.assertEqual(nazwy, ["danaco-zle.timer", "danaco-spozniony.timer", "danaco-a.timer", "danaco-b.timer", "a-system.timer"])
 
@@ -356,11 +363,22 @@ class TestZaleglosci(PodstawaZadan):
         self.assertFalse(self.zalegle("10min", 0, LastTriggerUSec="@0", ActiveEnterTimestamp=znacznik(300)))
         self.assertTrue(self.zalegle("10min", 0, LastTriggerUSec="@0", ActiveEnterTimestamp=znacznik(5000)))
 
+    def test_swiezy_start_uslugi_z_innego_zrodla_niz_timer_nie_jest_zaleglosc(self) -> None:
+        # Usługę uruchomiła jednostka `.path` (ostatni start 10 min temu), a timer nie wyzwalał jej od 5 godzin.
+        self.timery = [timer("danaco-x.timer", TimersCalendar=[], TimersMonotonic=["{ OnUnitActiveUSec=1h ; next_elapse=1min }"], LastTriggerUSec=znacznik(5 * 3600))]
+        self.uslugi = [usluga("danaco-x.service", InactiveExitTimestamp=znacznik(600), ExecMainStartTimestamp=znacznik(600), ExecMainExitTimestamp=znacznik(590),
+                              InactiveEnterTimestamp=znacznik(590))]
+        self.assertFalse(self.zbierz()["lista"][0]["zalegle"])
+        self.uslugi = [usluga("danaco-x.service", InactiveExitTimestamp=znacznik(5 * 3600), ExecMainStartTimestamp=znacznik(5 * 3600),
+                              ExecMainExitTimestamp=znacznik(5 * 3600 - 10), InactiveEnterTimestamp=znacznik(5 * 3600 - 10))]
+        self.assertTrue(self.zbierz()["lista"][0]["zalegle"])
+
     def test_dzienne_zadanie_po_dwoch_dobach(self) -> None:
         self.timery = [timer("danaco-x.timer", LastTriggerUSec=znacznik(86400 * 1.5))]
         self.uslugi = [usluga("danaco-x.service")]
         self.assertFalse(self.zbierz()["lista"][0]["zalegle"])
         self.timery = [timer("danaco-x.timer", LastTriggerUSec=znacznik(86400 * 2.5))]
+        self.uslugi = [usluga_sprzed("danaco-x.service", 86400 * 2.5)]
         z = self.zbierz()["lista"][0]
         self.assertTrue(z["zalegle"])
         self.assertEqual(z["zalegle_od"], "2026-10-05T00:00:00Z")
@@ -372,7 +390,7 @@ class TestZaleglosci(PodstawaZadan):
 
     def test_zaleglosc_liczy_sie_w_podsumowaniu(self) -> None:
         self.timery = [timer("danaco-x.timer", LastTriggerUSec=znacznik(86400 * 5)), timer("danaco-y.timer")]
-        self.uslugi = [usluga("danaco-x.service"), usluga("danaco-y.service")]
+        self.uslugi = [usluga_sprzed("danaco-x.service", 86400 * 5), usluga("danaco-y.service")]
         self.assertEqual(self.zbierz()["zalegle"], 1)
 
 
