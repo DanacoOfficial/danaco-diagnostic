@@ -421,13 +421,12 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   }
   await przejdz(strona, "#/serwer/danaco-nexus/pamiec/procesy");
   const przyciskKrytycznego = strona.locator("#tabela-najwieksze tbody tr", { hasText: "systemd" }).first().locator("button", { hasText: "Zakończ" });
-  const komorka = przyciskKrytycznego.locator("xpath=ancestor::td[1]");
-  await komorka.scrollIntoViewIfNeeded();
+  await przyciskKrytycznego.scrollIntoViewIfNeeded();
   await strona.keyboard.press("Shift");
-  await komorka.focus();
+  await przyciskKrytycznego.focus();
   await strona.locator("#dymek").waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
   const opisKrytycznego = await przyciskKrytycznego.getAttribute("data-opis");
-  wynik("klawiatura: opis zakończenia procesu krytycznego w dymku po fokusie komórki", (await strona.locator("#dymek").isVisible()) && (await strona.locator("#dymek").innerText()).includes("proces krytyczny dla serwera"), opisKrytycznego);
+  wynik("klawiatura: opis zakończenia procesu krytycznego w dymku po fokusie przycisku", (await strona.locator("#dymek").isVisible()) && (await strona.locator("#dymek").innerText()).includes("proces krytyczny dla serwera"), opisKrytycznego);
   await przejdz(strona, "#/serwer/danaco-nexus/procesy");
   const wiszacy = strona.locator("#tabela-procesy tbody tr", { hasText: "tar" }).first();
   wynik("procesy: proces czekający na dysk ma przycisk „Zakończ” i plakietkę „Czeka na dysk”", (await wiszacy.locator("button", { hasText: "Zakończ" }).count()) === 1 && /Czeka na dysk/.test(await wiszacy.innerText()));
