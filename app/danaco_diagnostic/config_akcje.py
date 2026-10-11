@@ -7,19 +7,21 @@ dzienniku napraw. Treść zmiany nie jest częścią akcji: akcja wskazuje propo
 
 from typing import Any
 
-from . import config_zapis
-from .config_git import blokada_zapisu
+from . import config_polityka, config_zakres, config_zapis, config_zasoby
+from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 ZAPISZ = "zapisz-konfiguracje-miejsca"
+ZAPISZ_ZASOB = "zapisz-zasob-konfiguracji"
 COFNIJ = "cofnij-zmiane-konfiguracji"
 OPUBLIKUJ = "opublikuj-konfiguracje"
 WDROZ = "wdroz-konfiguracje-miejsca"
-AKCJE = (ZAPISZ, COFNIJ, OPUBLIKUJ, WDROZ)
-AKCJE_SERWERA_ZAPISU = (ZAPISZ, COFNIJ, OPUBLIKUJ)
+WDROZ_POLITYKE = "wdroz-polityke-serwera"
+AKCJE = (ZAPISZ, ZAPISZ_ZASOB, COFNIJ, OPUBLIKUJ, WDROZ, WDROZ_POLITYKE)
+AKCJE_SERWERA_ZAPISU = (ZAPISZ, ZAPISZ_ZASOB, COFNIJ, OPUBLIKUJ)
 MAKS_ZMIAN_W_OKNIE = 12
 MAKS_DLUGOSC_WARTOSCI = 80
 
@@ -33,6 +35,15 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
         if not isinstance(cel, dict) or set(cel) != {"commit"}:
             raise BladAkcji("zle-zadanie", "Zmianę do cofnięcia trzeba wskazać skrótem zatwierdzenia (commit).")
         return {"commit": cel["commit"] if isinstance(cel["commit"], str) else ""}
+    if akcja == ZAPISZ_ZASOB:
+        if not isinstance(cel, dict) or set(cel) != {"zakres", "propozycja"} or not isinstance(cel["zakres"], str) or cel["zakres"].partition("/")[0] not in config_zakres.RODZAJE:
+            raise BladAkcji("zle-zadanie", "Żądanie musi wskazać zakres zmiany (rodzaj/identyfikator) i przygotowaną propozycję.")
+        config_zapis.sprawdz_identyfikator_propozycji(cel["propozycja"])
+        return dict(cel)
+    if akcja == WDROZ_POLITYKE:
+        if not isinstance(cel, dict) or set(cel) != {"serwer"} or cel["serwer"] not in config_zakres.SERWERY:
+            raise BladAkcji("zle-zadanie", "Żądanie musi wskazać serwer: danaco-server albo danaco-nexus.")
+        return dict(cel)
     wymagane = {"miejsce", "propozycja"} if akcja == ZAPISZ else {"miejsce"}
     if not isinstance(cel, dict) or set(cel) != wymagane:
         raise BladAkcji("zle-zadanie", "Żądanie musi wskazać miejsce" + (" i przygotowaną propozycję zmiany." if akcja == ZAPISZ else "."))
@@ -65,6 +76,25 @@ def _zmiana_pola(roznica: dict[str, Any]) -> str:
     return f"{_pokaz(roznica['bylo'])}{f' (poziom: {poziom_bylo})' if ze_zmiana_poziomu else ''} → {_pokaz(roznica['jest'])}{f' (poziom: {poziom_jest})' if ze_zmiana_poziomu else ''}"
 
 
+def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    propozycja = config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"])
+    if config_zasoby.zakres(propozycja["rodzaj"], propozycja["zakres_id"]) != cel["zakres"]:
+        raise BladAkcji("zle-zadanie", "Propozycja dotyczy innej zmiany niż w żądaniu.")
+    if config_zakres.wersja_plikow(ustawienia, sorted(propozycja["pliki"])) != propozycja["baza"]:
+        raise BladAkcji("cel-zmienil-sie", "Pliki tej zmiany zmieniły się od przygotowania podglądu. Przygotuj podgląd ponownie.")
+    etykieta = config_zasoby.ETYKIETY_RODZAJOW[propozycja["rodzaj"]]
+    zmiany = [(r["etykieta"], _zmiana_pola(r)) for r in propozycja["roznice"][:MAKS_ZMIAN_W_OKNIE]]
+    ostrzezenia = ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji (z autorem zmiany) i od razu sprawdzona prawdziwym złożeniem dotkniętych miejsc; działa od następnego uruchomienia miejsca.",
+                   "Jeśli złożenie któregokolwiek miejsca się nie powiedzie, cała zmiana zostanie cofnięta, a poprzednia działająca konfiguracja zostaje.",
+                   "Drugi serwer dostaje zmianę po wysłaniu do repozytorium zdalnego, osobnym krokiem „wdroż”.", *propozycja.get("uwagi", [])]
+    return OpisAkcji(
+        f"Zapisać zmianę: {etykieta.lower()} {propozycja['zakres_id']}?", ostrzezenia, propozycja["ryzyko"]["poziom"], propozycja["ryzyko"]["powod"], "nie" if propozycja["rodzaj"] == "nowe-miejsce" else "tak",
+        "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie." if propozycja["rodzaj"] != "nowe-miejsce"
+        else "Założenia miejsca panel nie cofa (usuwanie plików wymaga osobnej zgody właściciela).",
+        [("Zakres", f"{etykieta}: {propozycja['zakres_id']}"), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), ("Pliki", ", ".join(propozycja["pliki"])[:300]), *zmiany],
+    )
+
+
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     serwer = ustawienia.serwer
     if akcja in AKCJE_SERWERA_ZAPISU:
@@ -86,6 +116,27 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem „wdroż”."],
             ryzyko["poziom"], ryzyko["powod"], "tak", "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie.",
             [("Miejsce", cel["miejsce"]), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), *zmiany],
+        )
+    if akcja == ZAPISZ_ZASOB:
+        return _opis_zapisu_zasobu(ustawienia, cel)
+    if akcja == WDROZ_POLITYKE:
+        return OpisAkcji(
+            f"Wdrożyć politykę serwera {cel['serwer']} do /etc/claude-code?",
+            ["Wdrożona zostanie zatwierdzona polityka z repozytorium konfiguracji: skrypt najpierw sprawdza ją (składnia, manifest hooków, wartości tajne), potem zapisuje i porównuje z repozytorium.",
+             "Polityka obowiązuje w każdej sesji każdego konta na tym serwerze, ale dopiero w sesjach uruchomionych po wdrożeniu."],
+            "wysokie", "polityka dotyczy wszystkich sesji na serwerze; błąd mógłby zablokować także sesje naprawcze, dlatego zmiana przeszła wdrożenie próbne przed zapisem.", "tak",
+            "Cofnięcie zmiany polityki w historii zmian i ponowne wdrożenie.",
+            [("Serwer", cel["serwer"]), ("Plik", config_polityka.sciezka_polityki(cel["serwer"]))],
+        )
+    if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
+        opis = config_zasoby.opis_cofniecia(ustawienia, cel["commit"])
+        return OpisAkcji(
+            f"Cofnąć zmianę {opis['commit']} ({config_zasoby.ETYKIETY_RODZAJOW[opis['rodzaj']].lower()} {opis['zakres']})?",
+            ["Pliki wrócą do stanu sprzed tej zmiany (nikt ich potem nie zmieniał), a dotknięte miejsca zostaną złożone z próbą Code CLI; gdy próba się nie powiedzie, cofnięcie samo się wycofa.",
+             "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
+            "srednie" if opis["rodzaj"] != "polityka-serwera" else "wysokie", "cofnięcie zmienia działanie dotkniętych miejsc od następnego uruchomienia.", "tak",
+            "Zapisz zmianę ponownie z żądaną treścią.",
+            [("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit('/', 1)[-1] for p in opis["pliki"])), ("Miejsca", ", ".join(opis["miejsca"]) or "brak")],
         )
     if akcja == COFNIJ:
         opis = config_zapis.opis_cofniecia(ustawienia, cel["commit"])
@@ -120,7 +171,17 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         _tylko_serwer_zapisu(ustawienia, akcja)
     if akcja == ZAPISZ:
         return config_zapis.zapisz(k, ustawienia, cel)
+    if akcja == ZAPISZ_ZASOB:
+        return config_zasoby.zapisz(k, ustawienia, cel)
+    if akcja == WDROZ_POLITYKE:
+        if cel["serwer"] != ustawienia.serwer:
+            raise BladAkcji("cel-niedozwolony", f"Politykę serwera {cel['serwer']} wdraża usługa działająca na tamtym serwerze.")
+        with blokada_zapisu(ustawienia):
+            sprawdz_stan_repozytorium(ustawienia, "", sciezki=[config_polityka.sciezka_polityki(cel["serwer"])])
+            return config_polityka.wdroz_polityke(k, ustawienia, cel["serwer"])
     if akcja == COFNIJ:
+        if config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
+            return config_zasoby.cofnij(k, ustawienia, cel)
         return config_zapis.cofnij(k, ustawienia, cel)
     if akcja == OPUBLIKUJ:
         with blokada_zapisu(ustawienia):

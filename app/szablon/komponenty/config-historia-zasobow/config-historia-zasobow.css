@@ -1,0 +1,16 @@
+@layer aplikacja {
+  .config-historia-zasobow-lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .config-historia-zasobow-zmiana { display: grid; gap: 6px; padding: 10px 14px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .config-historia-zasobow-naglowek { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; overflow-wrap: anywhere; }
+  .config-historia-zasobow-temat { color: var(--tekst-silny); font-weight: 600; }
+  .config-historia-zasobow-pliki { margin: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
+  .config-historia-zasobow-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .config-historia-zasobow-roznice {
+    max-height: 28rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .config-historia-zasobow-roznice:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    .config-historia-zasobow-zmiana { border-color: CanvasText; }
+  }
+}

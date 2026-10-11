@@ -27,6 +27,8 @@
   .config-code-cli-wartosci { display: flex; flex-wrap: wrap; gap: var(--odstep-1) var(--odstep-4); margin: 0; color: var(--tekst); font-size: 0.875rem; overflow-wrap: anywhere; }
   .config-code-cli-techniczna { color: var(--tekst-2); font: 0.75rem/1.5 var(--kroj-mono); }
   .config-code-cli-powod { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; font-style: italic; }
+  .config-code-cli-zrodlo { margin: 0; }
+  .config-code-cli-podpowiedz { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; }
   .config-code-cli-sterowanie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-3); }
   .config-code-cli-pole, .config-code-cli-lista {
     min-width: min(100%, 16rem); min-height: 36px; padding: var(--odstep-1) var(--odstep-3); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);

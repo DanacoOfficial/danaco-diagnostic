@@ -1,7 +1,9 @@
 """Historia zmian konfiguracji miejsc z gita: kto zmienił (właściciel czy agent), co, kiedy, czy zmianę cofnięto i czy panel może ją cofnąć.
 
 Autor wynika ze stopki `Zmienil:` zatwierdzenia utworzonego przez panel. Zatwierdzenia spoza panelu dostają autora „agent”, jeśli mają
-stopkę `Co-Authored-By: Claude`, a inaczej „poza-panelem” (zmiana wykonana ręcznie w repozytorium). Moduł tylko czyta repozytorium.
+stopkę `Co-Authored-By` agenta (`Danaco Code CLI`, dawniej `Claude`), a inaczej „poza-panelem” (zmiana wykonana ręcznie w repozytorium). Zatwierdzenie
+utworzone przez `git revert` (cofnięcie nieudanej próby zapisu) wskazuje cofniętą zmianę wierszem „This reverts commit …”, więc jest rozpoznawane jak
+cofnięcie. Moduł tylko czyta repozytorium.
 """
 
 import re
@@ -22,6 +24,8 @@ ROZDZIELNIK_REKORDU = "\x1e"
 ROZDZIELNIK_POLA = "\x1f"
 FORMAT = ROZDZIELNIK_REKORDU + ROZDZIELNIK_POLA.join(("%H", "%aI", "%an", "%s", "%B")) + ROZDZIELNIK_POLA
 WZOR_STOPKI = re.compile(r"^([A-Za-z-]+): (.+)$", re.MULTILINE)
+WZOR_COFNIECIA_GIT = re.compile(r"^This reverts commit ([0-9a-f]{40})", re.MULTILINE)
+WZOR_AUTORA_AGENTA = re.compile(r"^Co-Authored-By: (?:Claude|Danaco Code CLI)", re.MULTILINE | re.IGNORECASE)
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 
@@ -30,7 +34,7 @@ def autor_zmiany(tresc: str) -> str:
     zmienil = stopki.get(STOPKA_ZMIENIL)
     if zmienil in ("wlasciciel", "agent"):
         return zmienil
-    if re.search(r"^Co-Authored-By: Claude", tresc, re.MULTILINE | re.IGNORECASE):
+    if WZOR_AUTORA_AGENTA.search(tresc):
         return "agent"
     return "poza-panelem"
 
@@ -43,9 +47,11 @@ def _rekord(tekst: str) -> dict[str, Any] | None:
     lista = [p for p in pliki.splitlines() if p.strip()]
     miejsca = sorted({f"{m.group(1)}/{m.group(2)}" for p in lista if (m := WZOR_SCIEZKI_MIEJSCA.match(p))})
     stopki = dict(WZOR_STOPKI.findall(tresc))
+    cofniecie_gita = WZOR_COFNIECIA_GIT.search(tresc)
     return {
         "commit": pelny[:7], "pelny": pelny, "czas": czas, "temat": temat, "nazwa_autora": nazwa, "autor": autor_zmiany(tresc),
-        "miejsca": miejsca, "pliki": lista, "z_panelu": temat.startswith(PREFIKS_TEMATU), "cofnieto_commit": stopki.get(STOPKA_COFNIETO),
+        "miejsca": miejsca, "pliki": lista, "z_panelu": temat.startswith(PREFIKS_TEMATU),
+        "cofnieto_commit": stopki.get(STOPKA_COFNIETO) or (cofniecie_gita.group(1) if cofniecie_gita else None),
     }
 
 
@@ -101,8 +107,8 @@ def _repozytorium_istnieje(u: Ustawienia) -> bool:
 
 
 def _cofniete(u: Ustawienia) -> set[str]:
-    wyjscie = git_lub_blad(u, "log", "--max-count=500", f"--grep=^{STOPKA_COFNIETO}: ", "--format=%B", "HEAD")
-    return {m.group(1) for m in re.finditer(rf"^{STOPKA_COFNIETO}: ([0-9a-f]{{40}})$", wyjscie, re.MULTILINE)}
+    wyjscie = git_lub_blad(u, "log", "--max-count=500", f"--grep=^{STOPKA_COFNIETO}: ", "--grep=^This reverts commit ", "--format=%B", "HEAD")
+    return {m.group(1) for m in re.finditer(rf"^(?:{STOPKA_COFNIETO}: |This reverts commit )([0-9a-f]{{40}})\.?$", wyjscie, re.MULTILINE)}
 
 
 def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[bool, str | None]:
@@ -110,7 +116,7 @@ def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[
     if rekord["cofniete"]:
         return False, "zmiana została już cofnięta"
     if rekord["cofnieto_commit"]:
-        return False, "to zatwierdzenie samo cofa inną zmianę"
+        return False, "ta zmiana sama cofa inną zmianę; żeby ją przywrócić, zapisz konfigurację ponownie"
     rozebrane = [rozbierz_plik_miejsca(p) for p in rekord["pliki"]]
     if len(rekord["miejsca"]) != 1 or any(r is None for r in rozebrane) or len({r[2] for r in rozebrane if r is not None}) != 1:
         return False, "zmiana dotyczy więcej niż jednego miejsca albo plików spoza miejsc"
@@ -121,7 +127,7 @@ def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[
         return False, "zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu"
     nieusuwalne = [p.rpartition("/")[2] for p in rekord.get("utworzone", []) if uklad != UKLAD_NOWY or p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU]
     if nieusuwalne:
-        return False, f"zmiana utworzyła plik {', '.join(nieusuwalne)}, którego panel nie usuwa (miejsce.json albo plik dawnego układu)"
+        return False, f"zmiana utworzyła plik {', '.join(nieusuwalne)}, którego panel nie usuwa (plik miejsce.json, od którego zależy istnienie miejsca, albo plik dawnego układu)"
     return True, None
 
 
@@ -132,7 +138,7 @@ def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
     wyjscie = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", f"{KATALOG_KONFIGURACJI}/danaco-*/*", wzorce_literalne=False)
     rekord = _rekord(wyjscie.split(ROZDZIELNIK_REKORDU)[-1])
     if rekord is None or not rekord["pliki"]:
-        raise BladAkcji("cel-zmienil-sie", "To zatwierdzenie nie zmienia plików miejsc albo nie istnieje.")
+        raise BladAkcji("cel-zmienil-sie", "Ta zmiana nie dotyczy plików miejsc (może dotyczyć instrukcji, serwerów MCP albo zasad serwera — zajrzyj do historii tych zasobów) albo już jej nie ma.")
     roznice = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
     przyciete = len(roznice.encode("utf-8")) > MAKS_ROZMIAR_ROZNIC_B
     return {**rekord, "roznice": roznice.encode("utf-8")[:MAKS_ROZMIAR_ROZNIC_B].decode("utf-8", errors="ignore"), "przyciete": przyciete}

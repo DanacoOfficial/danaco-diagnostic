@@ -1,9 +1,10 @@
 """Katalog opcji i opis pól miejsca dla ekranu Danaco Config: co można zaznaczyć, z jakiej listy i w jakich granicach.
 
-Katalog opcji (`danaco-code-cli-config/opcje/`) zniesiono 11.10.2026: wartości pól technicznych pochodzą z listy rodzajów
-(`profile/`), z narzędzi MCP wpisanych w profilach, z modeli i narzędzi wbudowanych wymienionych w tym module, z kont systemu
-i z kont płatnika; ekran niczego nie wpisuje swobodnym tekstem (poza nazwą i częścią zmienną instrukcji). Hooki i skille są
-w profilu rodzaju, nie w pliku miejsca, więc nie są polami do wyboru. Moduł nie zapisuje niczego na dysk.
+Dwie części. (1) Pola pliku miejsca (`SCHEMAT`) z listami wyboru: modele (lista w module i modele użyte w miejscach), narzędzia wbudowane, konta
+systemu i konta płatnika, dziedziny programów; pole ma w opisie `uklady` (`nowy`, `dawny`), bo miejsce w nowym układzie ma inne pola niż w dawnym
+(rodzaje i narzędzia MCP dawnego układu pochodzą z katalogu `profile/`). (2) Pozycje konfiguracji Code CLI z katalogu
+`danaco-code-cli-config/opcje/code-cli.json` (`opis_code_cli`), wartości bieżące i startowe dla miejsca (`pola_code_cli_miejsca`). Moduł nie zapisuje
+niczego na dysk.
 """
 
 import json
@@ -11,7 +12,7 @@ import pwd
 from pathlib import Path
 from typing import Any
 
-from .config_rejestr import czytaj_json
+from .config_rejestr import czytaj_json, wczytaj_rejestr
 from .tokeny_kont import nazwy_kont
 from .ustawienia import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
 
@@ -20,7 +21,10 @@ ETYKIETY_TRYBOW = {
     "default": "pytania o zgodę", "acceptEdits": "edycje bez pytań", "plan": "tylko plan", "dontAsk": "bez pytań, tylko dozwolone narzędzia",
     "bypassPermissions": "bez pytań o zgodę",
 }
-URUCHOMIENIA = ("aplikacja-cli", "jednostka", "sesja-wlasciciela")
+# Wartości pola `uruchomienie` przyjmowane przez składanie konfiguracji (lista walidatora w `code-cli/konfiguracja_miejsca.py`).
+URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe", "sesja-wlasciciela", "aplikacja-cli")
+UKLAD_NOWY_POLA = ("nowy",)
+UKLAD_DAWNY_POLA = ("dawny",)
 ETAPY_WERSJI = ("produkcja", "przedsionek")
 POLITYKI = ("wlasna", "serwera")
 ZRODLA_TRESCI = ("repozytorium", "aplikacja")
@@ -35,9 +39,10 @@ OPISY_SEKCJI = {
 }
 MAKS_NAZWY = 80
 MAKS_DYNAMICZNE = 4000
+MAKS_OPISU = 1000
 MAKS_SEKCJI_ZNAKOW = 40_000
 POZIOMY_WYSILKU = ("low", "medium", "high", "xhigh", "max")
-MODELE = ("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5")
+MODELE = ("claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5")
 NARZEDZIA_WBUDOWANE = (
     "Agent", "AskUserQuestion", "Bash", "Edit", "Glob", "Grep", "LSP", "Monitor", "NotebookEdit", "Read", "Skill", "TaskCreate",
     "TaskGet", "TaskList", "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch", "Write",
@@ -51,37 +56,47 @@ def _pole(pole: str, etykieta: str, opis: str, typ: str, **reszta: Any) -> dict[
 # Opis pól pliku miejsca (docs/konfiguracja-code-cli.md, rozdz. 7). `zrodlo` wskazuje listę z `opcje` katalogu zwracanego przez `zbuduj`.
 SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("nazwa", "Nazwa", "Nazwa miejsca wyświetlana na ekranie.", "tekst", maks=MAKS_NAZWY),
-    _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje"),
+    _pole("opis", "Opis", "Do czego służy miejsce; widzi go tylko właściciel.", "tekst", maks=MAKS_OPISU, wielowierszowy=True, uklady=UKLAD_NOWY_POLA),
+    _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje", uklady=UKLAD_DAWNY_POLA),
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
-    _pole("uruchomienie", "Sposób uruchomienia", "Kto uruchamia Code CLI: aplikacja, jednostka systemd albo sesja właściciela.", "wybor", wartosci=URUCHOMIENIA),
+    _pole("uruchomienie", "Sposób uruchomienia", "Kto uruchamia Code CLI w tym miejscu: aplikacja, usługa, terminal, zadanie wsadowe albo sesja właściciela.", "wybor", wartosci=URUCHOMIENIA),
     _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo przedsionek.", "wybor", wartosci=ETAPY_WERSJI),
     _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji Code CLI.", "wybor", zrodlo="modele"),
-    _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza ustawienie z profilu wzorcowego.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),
+    _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza, że ustala go aplikacja albo domyślne ustawienie Code CLI.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),
     _pole("limity.czas_s", "Limit czasu (s)", "Najdłuższy czas jednej pracy.", "liczba", min=10, max=86400),
-    _pole("limity.kroki", "Limit kroków", "Największa liczba kroków modelu w jednej pracy.", "liczba", min=1, max=1000),
-    _pole("uprawnienia.tryb", "Tryb uprawnień", "Jak Code CLI pyta o zgodę na działania.", "wybor", wartosci=TRYBY_UPRAWNIEN, etykiety=ETYKIETY_TRYBOW),
-    _pole("narzedzia", "Narzędzia", "Narzędzia wbudowane dostępne modelowi.", "wielokrotny", zrodlo="narzedzia"),
-    _pole("narzedzia_mcp", "Narzędzia MCP", "Narzędzia serwerów MCP dostępne w miejscu (mcp__serwer__narzędzie); serwery dochodzą z rejestru.", "wielokrotny", zrodlo="narzedzia_mcp"),
-    _pole("agenci.wbudowani", "Wbudowani podagenci", "Czy Code CLI może używać wbudowanych typów podagentów.", "logiczny"),
-    _pole("agenci.rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz.", "liczba", min=1, max=1000),
+    _pole("limity.kroki", "Limit kroków", "Największa liczba kroków modelu w jednej pracy.", "liczba", min=1, max=1000, uklady=UKLAD_DAWNY_POLA),
+    _pole("limity.tury", "Limit tur", "Największa liczba tur (kroków) modelu w jednej pracy.", "liczba", min=1, max=100000, uklady=UKLAD_NOWY_POLA),
+    _pole("limity.podagenci_rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz; puste: bez limitu z miejsca.", "liczba", min=1, max=1000, uklady=UKLAD_NOWY_POLA),
+    _pole("uprawnienia.tryb", "Tryb uprawnień", "Jak Code CLI pyta o zgodę na działania.", "wybor", wartosci=TRYBY_UPRAWNIEN, etykiety=ETYKIETY_TRYBOW, uklady=UKLAD_DAWNY_POLA),
+    _pole("narzedzia", "Narzędzia", "Narzędzia wbudowane dostępne modelowi.", "wielokrotny", zrodlo="narzedzia", uklady=UKLAD_DAWNY_POLA),
+    _pole("narzedzia_mcp", "Narzędzia MCP", "Narzędzia serwerów MCP dostępne w miejscu (mcp__serwer__narzędzie); serwery dochodzą z rejestru.", "wielokrotny", zrodlo="narzedzia_mcp", uklady=UKLAD_DAWNY_POLA),
+    _pole("agenci.wbudowani", "Wbudowani podagenci", "Czy Code CLI może używać wbudowanych typów podagentów.", "logiczny", uklady=UKLAD_DAWNY_POLA),
+    _pole("agenci.rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz.", "liczba", min=1, max=1000, uklady=UKLAD_DAWNY_POLA),
     _pole("terytorium.zakres", "Zakres terytorium", "Projekt (własne granice) albo cały serwer.", "wybor", wartosci=ZAKRESY),
     _pole("terytorium.komputer", "Tunel do komputera", "Czy miejsce może łączyć się z komputerem właściciela.", "logiczny"),
     _pole("terytorium.zapis", "Katalogi do zapisu", "Katalogi, w których proces może zapisywać.", "wielokrotny", zrodlo="terytorium_zapis"),
     _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu.", "wielokrotny", zrodlo="terytorium_odczyt"),
     _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu.", "wielokrotny", zrodlo="terytorium_ukryte"),
     _pole("terytorium.siec", "Adresy sieciowe", "Adresy i porty dozwolone dla procesu.", "wielokrotny", zrodlo="terytorium_siec"),
-    _pole("izolacja.bwrap", "Piaskownica bwrap", "Czy Code CLI w tym miejscu działa w piaskownicy bwrap.", "logiczny"),
-    _pole("izolacja.ukryj_polityke_anthropic", "Ukryj politykę Anthropic", "Czy Code CLI w tym miejscu widzi pusty katalog /etc/claude-code zamiast polityki Anthropic (wtedy polityka zarządzana pochodzi z miejsca).", "logiczny"),
-    _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny"),
-    _pole("programy.dziedziny", "Dziedziny programów", "Dziedziny katalogu programów widoczne dla miejsca.", "wielokrotny", zrodlo="dziedziny_programow"),
-    _pole("konta", "Konta płatnika", "Konta Claude właściciela w kolejności użycia; po limicie uruchomienie przechodzi na następne.", "wielokrotny", zrodlo="konta_claude", kolejnosc=True),
+    _pole("izolacja.bwrap", "Piaskownica (bwrap)", "Czy Code CLI w tym miejscu działa w pełnej piaskownicy. „Nie” nie wyłącza osłony, którą daje ukrycie zasad zarządzanych poniżej: ona też korzysta z piaskownicy.", "logiczny"),
+    _pole("izolacja.ukryj_polityke_anthropic", "Ukryj zasady zarządzane dostawcy modelu", "Czy Code CLI w tym miejscu widzi pusty katalog /etc/claude-code zamiast zasad zarządzanych dostawcy modelu (wtedy zasady zarządzane pochodzą z samego miejsca). Wyłączenie przywraca zasady dostawcy w tym miejscu.", "logiczny"),
+    _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny", uklady=UKLAD_DAWNY_POLA),
+    _pole("programy.dziedziny", "Dziedziny programów", "Dziedziny katalogu programów widoczne dla miejsca.", "wielokrotny", zrodlo="dziedziny_programow", uklady=UKLAD_DAWNY_POLA),
+    _pole("konta", "Konta płatnika", "Konta Claude właściciela w kolejności użycia; po limicie uruchomienie przechodzi na następne.", "wielokrotny", zrodlo="konta_claude", kolejnosc=True, uklady=UKLAD_DAWNY_POLA),
+    _pole("konta_modelu", "Konta płatnika", "Konta Claude właściciela w kolejności użycia; po limicie uruchomienie przechodzi na następne.", "wielokrotny", zrodlo="konta_claude", kolejnosc=True, uklady=UKLAD_NOWY_POLA),
     _pole("pamiec.dni", "Pamięć sesji (dni)", "Jak długo Code CLI zachowuje sesje.", "liczba", min=1, max=365),
     _pole("pamiec.automatyczna", "Pamięć automatyczna", "Czy Code CLI zapisuje własne notatki między sesjami.", "logiczny"),
-    _pole("polityka", "Polityka zarządzana", "Własna polityka miejsca albo polityka serwera.", "wybor", wartosci=POLITYKI),
-    _pole("tresc.zrodlo", "Źródło instrukcji", "Instrukcja z plików miejsca albo zarządzana przez aplikację.", "wybor", wartosci=ZRODLA_TRESCI),
-    _pole("tresc.dynamiczne", "Część zmienna instrukcji", "Tekst po znaczniku granicy instrukcji; pola {konto}, {serwer}, {data} wypełnia aplikacja.", "tekst", maks=MAKS_DYNAMICZNE, wielowierszowy=True),
+    _pole("polityka", "Polityka zarządzana", "Własna polityka miejsca albo polityka serwera.", "wybor", wartosci=POLITYKI, uklady=UKLAD_DAWNY_POLA),
+    _pole("tresc.zrodlo", "Źródło instrukcji", "Instrukcja z plików miejsca albo zarządzana przez aplikację.", "wybor", wartosci=ZRODLA_TRESCI, uklady=UKLAD_DAWNY_POLA),
+    _pole("tresc.dynamiczne", "Część zmienna instrukcji", "Tekst po znaczniku granicy instrukcji; pola {konto}, {serwer}, {data} wypełnia aplikacja.", "tekst", maks=MAKS_DYNAMICZNE, wielowierszowy=True, uklady=UKLAD_DAWNY_POLA),
 )
+
+
+def pola_ukladu(uklad: str) -> tuple[str, ...]:
+    """Identyfikatory pól opisu, które dotyczą miejsca w podanym układzie (`nowy` albo `dawny`)."""
+    return tuple(p["pole"] for p in SCHEMAT if uklad in p.get("uklady", ("nowy", "dawny")))
+
 POLA_NIEEDYTOWALNE = {
     "programy.programy": "Pojedyncze programy wpisuje się w profilu rodzaju albo w pliku miejsca (pole programy).",
     "hooki": "Hooki wynikają z profilu rodzaju (klucz z_polityki_serwera), nie z pliku miejsca.",
@@ -104,8 +119,19 @@ def _lista_nazw(dane: Any) -> list[dict[str, Any]]:
     return wynik
 
 
-def _modele() -> list[dict[str, Any]]:
-    return [{"wartosc": m, "od_wersji": None, "wysilki": list(POZIOMY_WYSILKU)} for m in MODELE]
+def _modele(uzyte: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    """Modele do wyboru: lista modułu i modele, które miejsca mają już wpisane (żeby wartość z pliku nie była „spoza listy”)."""
+    nazwy = list(MODELE) + [m for m in dict.fromkeys(uzyte) if m not in MODELE]
+    return [{"wartosc": m, "od_wersji": None, "wysilki": list(POZIOMY_WYSILKU)} for m in nazwy]
+
+
+def _modele_miejsc(u: Ustawienia) -> tuple[str, ...]:
+    """Modele wpisane w `miejsce.json` miejsc z rejestru (puste, gdy rejestru nie da się odczytać)."""
+    try:
+        miejsca = wczytaj_rejestr(u).miejsca.values()
+    except OSError:
+        return ()
+    return tuple(sorted({m for w in miejsca for m in [(w.get("pola") or {}).get("model")] if isinstance(m, str) and m}))
 
 
 def _narzedzia_mcp(repozytorium: Path) -> list[dict[str, Any]]:
@@ -143,7 +169,7 @@ def opcje_katalogu(u: Ustawienia) -> dict[str, list[dict[str, Any]]]:
     """Wszystkie listy wyboru; każda ma klucz z `zrodlo` pola."""
     repozytorium = u.danaco_config.repozytorium
     opcje: dict[str, list[dict[str, Any]]] = {
-        "modele": _modele(),
+        "modele": _modele(_modele_miejsc(u)),
         "narzedzia": [{"wartosc": n} for n in NARZEDZIA_WBUDOWANE],
         "narzedzia_mcp": _narzedzia_mcp(repozytorium),
         "rodzaje": _rodzaje(repozytorium),
@@ -172,7 +198,7 @@ def opis_pol(opcje: dict[str, list[dict[str, Any]]], repozytorium: Path) -> list
         if wpis["typ"] in ("wybor", "wielokrotny") and not wpis["opcje"] and not wpis.get("pusty_dozwolony"):
             wpis["edytowalne"], wpis["powod"] = False, "Lista wyboru tego pola jest pusta."
         wynik.append(wpis)
-    wynik += [_pole(nazwa, nazwa, powod, "tekst", edytowalne=False, powod=powod) for nazwa, powod in POLA_NIEEDYTOWALNE.items()]
+    wynik += [_pole(nazwa, nazwa, powod, "tekst", edytowalne=False, powod=powod, uklady=UKLAD_DAWNY_POLA) for nazwa, powod in POLA_NIEEDYTOWALNE.items()]
     return wynik
 
 
@@ -182,8 +208,8 @@ def sekcje_opis() -> list[dict[str, str]]:
 
 # ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`opcje/code-cli.json`)
 
-# Plik katalogu: `opcje/code-cli.json`; dopóki repozytorium konfiguracji ma dawną nazwę, czytany jest `opcje/silnik.json` (okres przejściowy).
-PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json", Path("opcje") / "silnik.json")
+# Plik katalogu: `opcje/code-cli.json` (jedyne źródło; dawny zapas `opcje/silnik.json` nie jest już czytany).
+PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json",)
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
 PRZEDROSTEK_CODE_CLI = "code-cli:"
@@ -201,12 +227,13 @@ TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
 DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
 PROJEKT_WLASCICIELA = "wlasciciel"
 UKLAD_NOWY = "nowy"
-POWOD_DAWNEGO_UKLADU = "Miejsce czeka na przeniesienie do nowego układu."
+POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."
 POWOD_USTAWIA_CODE_CLI = "Wartość ustawia sam Code CLI; nie podaje się jej w konfiguracji miejsca."
-POWOD_BEZ_PLIKU = "Pozycja dotyczy szablonu rodzaju, nie plików miejsca; w nowym układzie nie jest ustawiana."
-POWOD_NIEEDYTOWALNA = "Pozycja oznaczona w katalogu Code CLI jako nieedytowalna."
+POWOD_BEZ_PLIKU = "Ta pozycja dotyczy dawnych szablonów miejsc; w obecnym układzie miejsc się jej nie ustawia."
+POWOD_NIEEDYTOWALNA = "Tej pozycji nie ustawia się w panelu."
+POWOD_WYLICZANA = "Tę wartość Code CLI tworzy z innego pola tego miejsca, więc ustawia się ją tam."
 # Pola katalogu przenoszone do opisu bez zmian (prosty opis dla właściciela i pomocnicze dane kontrolek); nazwy pól pozycji katalogu się nie zmieniają.
-POLA_OPISU_CODE_CLI = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji")
+POLA_OPISU_CODE_CLI = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji", "wielowierszowy")
 
 
 def adres_pola_code_cli(identyfikator: str) -> str:
@@ -242,8 +269,8 @@ def czesci_sciezki_polityki(sciezka_polityki: str) -> list[str]:
 
 
 def plik_katalogu_code_cli(repozytorium: Path) -> Path:
-    """Plik katalogu Code CLI w repozytorium: `opcje/code-cli.json`, a gdy go brak — dawny `opcje/silnik.json`; gdy nie ma żadnego, ścieżka nowego."""
-    return next((p for p in (repozytorium / w for w in PLIKI_KATALOGU_CODE_CLI) if p.is_file()), repozytorium / PLIKI_KATALOGU_CODE_CLI[0])
+    """Plik katalogu Code CLI w repozytorium: `opcje/code-cli.json` (ścieżka jest zwracana także wtedy, gdy pliku nie ma, żeby komunikat ją wskazał)."""
+    return repozytorium / PLIKI_KATALOGU_CODE_CLI[0]
 
 
 def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], dict[str, Any], str | None]:
@@ -272,13 +299,13 @@ def _powod_blokady(pozycja: dict[str, Any]) -> str | None:
     if pozycja.get("zabronione"):
         return powod or "Pozycja zabroniona w katalogu Code CLI."
     if pozycja.get("wyliczana"):
-        return powod or f"Wartość wylicza składanie z „{pozycja.get('plik')}: {pozycja.get('sciezka')}”; ustawia się ją przy tamtej pozycji."
+        return powod or POWOD_WYLICZANA
     if pozycja.get("plik") == BEZ_PLIKU:
         return powod or POWOD_BEZ_PLIKU
     if pozycja.get("plik") not in PLIKI_MIEJSCA:
-        return f"Pozycja wskazuje plik spoza układu miejsca: {pozycja.get('plik')}."
+        return "Tej pozycji nie da się zapisać w plikach miejsca."
     if pozycja.get("typ") not in TYPY_CODE_CLI:
-        return f"Pozycja ma nieobsługiwany typ: {pozycja.get('typ')}."
+        return "Panel nie umie jeszcze ustawiać pozycji tego rodzaju."
     if pozycja.get("decyzja") == "ustawia_silnik" and not pozycja.get("edytowalna"):
         return powod or POWOD_USTAWIA_CODE_CLI
     if pozycja.get("edytowalna") is not True:
@@ -329,6 +356,23 @@ def opis_pozycji_code_cli(pozycja: dict[str, Any]) -> dict[str, Any] | None:
     return opis
 
 
+def _dodaj_zrodla_wyliczanych(pola: list[dict[str, Any]]) -> None:
+    """Pozycji wyliczanej przez składanie dopisuje pole, przy którym się ją ustawia (`zrodlo_id`, `zrodlo_nazwa`): edytowalna pozycja z tym samym plikiem
+    i ścieżką albo z ich nadrzędną ścieżką (np. `limity` dla `limity.tury`), a jej powód dostaje nazwę pola, jeśli katalog nie podał własnego."""
+    edytowalne = [o for o in pola if o["edytowalne"] and not o["wyliczana"] and o["plik"] in PLIKI_MIEJSCA and o["rodzaj"] != "narzedzie"]
+    for opis in pola:
+        if not opis["wyliczana"] or opis["plik"] not in PLIKI_MIEJSCA:
+            continue
+        sciezka = opis["sciezka"]
+        kandydaci = [o for o in edytowalne if o["plik"] == opis["plik"] and (o["sciezka"] == sciezka or sciezka.startswith(o["sciezka"] + "."))]
+        if not kandydaci:
+            continue
+        zrodlo = max(kandydaci, key=lambda o: len(o["sciezka"]))
+        opis["zrodlo_id"], opis["zrodlo_nazwa"] = zrodlo["id"], zrodlo["nazwa"]
+        if opis["powod"] == POWOD_WYLICZANA:
+            opis["powod"] = f"Tę wartość Code CLI tworzy z pola „{zrodlo['nazwa']}”, więc ustawia się ją tam."
+
+
 def opis_code_cli(repozytorium: Path) -> dict[str, Any]:
     """Sekcja Code CLI katalogu: opisy pól `code-cli:<id>`, grupy w kolejności katalogu (z polskim `tytul` z pola `grupy` katalogu, gdy jest)
     i powód, gdy katalogu brak."""
@@ -347,6 +391,7 @@ def opis_code_cli(repozytorium: Path) -> dict[str, Any]:
             grupa["tytul"] = tytuly[identyfikator_grupy]
         grupa["liczba"] += 1
         grupa["edytowalne"] += int(opis["edytowalne"])
+    _dodaj_zrodla_wyliczanych(pola)
     if blad is None and not pola:
         blad = "Katalog Code CLI nie ma żadnej poprawnej pozycji."
     return {

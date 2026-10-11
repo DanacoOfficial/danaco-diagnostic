@@ -58,6 +58,24 @@ POLA_MIEJSCA_NOWEGO_UKLADU = (
     "nazwa", "opis", "serwery", "konto", "uruchomienie", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
     "konta_modelu", "pamiec", "jednostka", "szablon",
 )
+# Dokładna lista pól zagnieżdżonych `miejsce.json` według walidatora składania (`SCHEMAT_MIEJSCA`): pole spoza listy jest odrzucane już przy podglądzie,
+# a nie dopiero przez składanie (np. dawne `limity.kroki` i `agenci.rownolegle` ze starego edytora).
+PODPOLA_MIEJSCA_NOWEGO_UKLADU = {
+    "limity": ("czas_s", "tury", "podagenci_rownolegle"),
+    "terytorium": ("zakres", "zapis", "odczyt", "ukryte", "siec", "komputer", "maszyny"),
+    "izolacja": ("bwrap", "ukryj_polityke_anthropic"),
+    "pamiec": ("dni", "automatyczna"),
+    "jednostka": ("nazwy", "zainstaluj"),
+}
+
+
+def pole_poza_schematem_miejsca(pole: str) -> bool:
+    """Czy nazwa pola (z kropkami) nie należy do `miejsce.json` w nowym układzie: pole najwyższego poziomu spoza listy albo podpole spoza listy obiektu."""
+    czesci = str(pole).split(".")
+    if czesci[0] not in POLA_MIEJSCA_NOWEGO_UKLADU:
+        return True
+    dozwolone = PODPOLA_MIEJSCA_NOWEGO_UKLADU.get(czesci[0])
+    return dozwolone is not None and len(czesci) > 1 and czesci[1] not in dozwolone
 
 
 def rozbierz_miejsce(wartosc: Any) -> tuple[str, str]:
@@ -124,6 +142,14 @@ def wersja_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
         except OSError:
             tresc = b"nieczytelny"
         suma.update(nazwa.encode("utf-8") + b"\0" + hashlib.sha256(tresc).digest())
+    # Wejścia składania spoza katalogu miejsca (instrukcja i bloki, polityka serwera, rejestr MCP): zmiana któregokolwiek zmienia znacznik wersji.
+    pliki, _ = config_rejestr.wczytaj_pliki_miejsca(katalog, uklad)
+    for sciezka in config_rejestr.wejscia_skladania(u, pliki):
+        try:
+            tresc = (u.danaco_config.korzen / sciezka).read_bytes()
+        except OSError:
+            tresc = b"brak"
+        suma.update(sciezka.encode("utf-8") + b"\0" + hashlib.sha256(tresc).digest())
     return f"{zatwierdzenie}:{suma.hexdigest()[:16]}"
 
 
@@ -238,12 +264,12 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
     zmiany_code_cli = {p: w for p, w in (zmiany_pol or {}).items() if str(p).startswith(PRZEDROSTEK_CODE_CLI)}
     pliki: dict[str, str] = {}
     if uklad == UKLAD_NOWY:
-        obce = sorted(p for p in zwykle if p.split(".")[0] not in POLA_MIEJSCA_NOWEGO_UKLADU)
+        obce = sorted(p for p in zwykle if pole_poza_schematem_miejsca(p))
         if obce:
-            raise BladAkcji("zle-zadanie", f"Pola {', '.join(obce[:5])} nie należą do pliku miejsca w nowym układzie: ustaw je jako pozycje Code CLI.")
+            raise BladAkcji("zle-zadanie", f"Pola {', '.join(obce[:5])} nie należą do ustawień tego miejsca. Ustaw je w sekcji „Code CLI” albo w oknie instrukcji.")
         if zmiany_tresci:
-            raise BladAkcji("zle-zadanie", "W nowym układzie instrukcję ustawia plik instrukcja.json (pozycje Code CLI), nie sekcje treści.")
-        nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
+            raise BladAkcji("zle-zadanie", "Treść instrukcji tego miejsca zmienia się w oknie „Instrukcja”, nie w sekcjach treści.")
+        nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_NOWY)
         nowe = {**obraz, "miejsce.json": nowe_pola}
         if zmiany_code_cli or poziomy:
             nowe, roznice_code_cli = _zastosuj_code_cli(nowe, zmiany_code_cli, katalog.get("code_cli"), poziomy)
@@ -254,7 +280,7 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
         return pliki, roznice_pol, []
     if zmiany_code_cli or poziomy:
         raise BladAkcji("cel-niedozwolony", f"Pozycje Code CLI są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}.")
-    nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
+    nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_DAWNY)
     if roznice_pol:
         pliki[config_zmiany.NAZWA_PLIKU_MIEJSCA] = config_zmiany.serializuj_miejsce(nowe_pola)
     roznice_tresci = []
@@ -283,7 +309,7 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
-    zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki)
+    zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki, uklad=uklad)
     obecne = config_nakladka.aktualne_zlozone(u, projekt, miejsce)
     identyfikator = secrets.token_hex(16)
     propozycja = {
@@ -367,7 +393,7 @@ def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: s
             except FileNotFoundError:
                 st = None
             if st is not None and not stat.S_ISREG(st.st_mode):
-                raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} nie jest zwykłym plikiem (może być dowiązaniem), więc panel go nie zapisze.")
+                raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} jest dowiązaniem, a nie zwykłym plikiem, więc panel go nie zmieni. Zmienia się plik, na który wskazuje.")
             if tresc is None:
                 if st is None:
                     raise BladAkcji("cel-zmienil-sie", f"Plik {sciezka} już nie istnieje, więc nie ma czego usunąć. Odśwież widok i sprawdź historię zmian.")
@@ -439,32 +465,79 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
         raise
     pelny = git_lub_blad(u, "rev-parse", "HEAD").strip()
     skrot = pelny[:7]
+    if not _miejsce_na_tym_serwerze(u, projekt, miejsce, uklad):
+        # Miejsce działa tylko na drugim serwerze: tu nie ma czego składać, kontrolą jest wdrożenie na tamtym serwerze (`wdroz-konfiguracje-miejsca`).
+        return {"commit": skrot, "zlozono": False, "komunikat_skladania": "miejsce działa na innym serwerze: złożenie i próba nastąpią przy wdrożeniu tam"}
     try:
         kod, wyjscie = uruchom_poza_piaskownica(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", identyfikator], LIMIT_ZLOZENIA_S)
     except BladZrodla as blad:
         kod, wyjscie = 1, str(blad)
     if kod != 0:
         # Cofa się własne zatwierdzenie z jego skrótu, a nie „HEAD”: między zatwierdzeniem a próbą ktoś mógł dopisać kolejne.
-        odwrocenie = git(u, "revert", "--no-edit", pelny, tozsamosc=tozsamosc)
-        powod = ostatnie_wiersze(wyjscie)
-        cofniete = "Zmiana została cofnięta zatwierdzeniem odwracającym, poprzednia działająca konfiguracja złożona zostaje." if odwrocenie[0] == 0 else (
-            "UWAGA: nie udało się cofnąć zatwierdzenia automatycznie (" + ostatnie_wiersze(odwrocenie[1]) + "); cofnij je z historii zmian.")
-        raise BladAkcji("blad-wykonania", f"Konfiguracja nie przeszła próby Code CLI: {powod}. {cofniete}")
+        udane, opis = odwroc_zatwierdzenie(u, pelny, f"w {identyfikator}", tozsamosc)
+        cofniete = ("Zmiana została cofnięta, a poprzednia działająca konfiguracja zostaje." if udane
+                    else f"Nie udało się automatycznie cofnąć zmiany ({opis}). Cofnij ją w historii zmian.")
+        raise BladAkcji("blad-wykonania", f"Zmiana nie przeszła próby uruchomienia Code CLI. Powód: {ostatnie_wiersze(wyjscie)}. {cofniete}")
     return {"commit": skrot, "zlozono": True, "komunikat_skladania": ostatnie_wiersze(wyjscie, 1)}
+
+
+def _miejsce_na_tym_serwerze(u: Ustawienia, projekt: str, miejsce: str, uklad: str) -> bool:
+    """Czy miejsce jest przeznaczone dla tego serwera (pole `serwery` pliku miejsca; brak pola = każdy serwer)."""
+    try:
+        serwery = _wczytaj_pola(u, projekt, miejsce).get("serwery")
+    except BladAkcji:
+        return True
+    return not isinstance(serwery, list) or not serwery or u.serwer in serwery
+
+
+def odwroc_zatwierdzenie(u: Ustawienia, pelny: str, gdzie: str, tozsamosc: tuple[str, str]) -> tuple[bool, str]:
+    """Cofnięcie zatwierdzenia `pelny` nowym zatwierdzeniem z komunikatem panelu: prefiks panelu, polskie zdanie i stopka `Cofnieto: <pełny skrót>`,
+    dzięki czemu historia widzi cofnięcie jako zmianę panelu, a cofniętej zmiany nie oferuje do ponownego cofnięcia. Wynik: (udane, opis błędu)."""
+    kod, wyjscie = git(u, "revert", "--no-commit", pelny, tozsamosc=tozsamosc)
+    if kod != 0:
+        with contextlib.suppress(BladAkcji, BladZrodla):
+            git(u, "revert", "--abort")
+        return False, ostatnie_wiersze(wyjscie)
+    temat = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} {gdzie} (próba Code CLI nie przeszła)"
+    kod, wyjscie = git(u, "commit", "-m", _komunikat_zatwierdzenia(temat, "wlasciciel", {STOPKA_COFNIETO: pelny}), tozsamosc=tozsamosc)
+    if kod != 0:
+        with contextlib.suppress(BladAkcji, BladZrodla):
+            git(u, "revert", "--abort")
+        return False, ostatnie_wiersze(wyjscie)
+    return True, ""
 
 
 def publikuj(u: Ustawienia) -> dict[str, Any]:
     """Wypycha gałąź konfiguracji do repozytorium zdalnego; wynik opisuje, czy się udało (bez zgłaszania wyjątku, bo zmiana jest już zatwierdzona)."""
     publikacja = u.danaco_config.publikacja
     if not publikacja.wlaczona:
-        return {"opublikowano": False, "powod": "Publikacja jest wyłączona w ustawieniach (danaco_config.publikacja): drugi serwer nie dostanie zmiany, dopóki jej nie wypchniesz."}
+        return {"opublikowano": False, "powod": "Publikacja jest wyłączona w ustawieniach usługi, więc drugi serwer nie dostanie tej zmiany, dopóki jej nie włączy administrator."}
+    cudze = _cudze_niewyslane(u)
+    if cudze:
+        return {"opublikowano": False, "powod": f"Wśród niewysłanych zmian są zatwierdzenia spoza panelu ({len(cudze)}), których panel nie wysyła. Wyśle je administrator przy wydaniu."}
     try:
         kod, wyjscie = git(u, "push", publikacja.zdalne, f"HEAD:refs/heads/{publikacja.galaz}", siec=True)
     except BladZrodla as blad:
         return {"opublikowano": False, "powod": str(blad)}
     if kod != 0:
+        tekst = wyjscie.lower()
+        if "rejected" in tekst or "non-fast-forward" in tekst or "fetch first" in tekst:
+            return {"opublikowano": False, "powod": "Repozytorium zdalne ma nowsze zmiany niż ten serwer, więc wysłanie zostało odrzucone. Klony konfiguracji trzeba najpierw uzgodnić (robi to administrator)."}
         return {"opublikowano": False, "powod": ostatnie_wiersze(wyjscie)}
     return {"opublikowano": True, "powod": None}
+
+
+def _cudze_niewyslane(u: Ustawienia) -> list[str]:
+    """Tematy niewysłanych zatwierdzeń, które nie pochodzą z panelu (brak prefiksu panelu): panel nie wysyła cudzych zmian. Pusta lista, gdy nie ma
+    lokalnej kopii gałęzi zdalnej (nie ma z czym porównać) albo nie ma niewysłanych zatwierdzeń."""
+    publikacja = u.danaco_config.publikacja
+    try:
+        kod, wyjscie = git(u, "log", f"{publikacja.zdalne}/{publikacja.galaz}..HEAD", "--format=%s")
+    except BladZrodla:
+        return []
+    if kod != 0:
+        return []
+    return [t for t in wyjscie.splitlines() if t.strip() and not t.startswith(PREFIKS_TEMATU)]
 
 
 def _inne_serwery(u: Ustawienia, pola: dict[str, Any]) -> list[str]:
@@ -475,9 +548,10 @@ def _wynik_zapisu(u: Ustawienia, projekt: str, miejsce: str, zatwierdzenie: dict
     publikacja = publikuj(u)
     pola = _wczytaj_pola(u, projekt, miejsce)
     nastepne = [{"akcja": "wdroz-konfiguracje-miejsca", "serwer": s, "cel": {"miejsce": f"{projekt}/{miejsce}"}} for s in _inne_serwery(u, pola)] if publikacja["opublikowano"] else []
-    komunikat = f"Zapisano zmianę konfiguracji miejsca {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']}) i złożono ją z próbą Code CLI."
+    komunikat = f"Zapisano zmianę konfiguracji miejsca {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']})" + (
+        " i sprawdzono ją próbą uruchomienia Code CLI." if zatwierdzenie.get("zlozono", True) else ". Miejsce działa na innym serwerze, więc próba nastąpi przy wdrożeniu tam.")
     if not publikacja["opublikowano"]:
-        komunikat += f" Nie wypchnięto jej do repozytorium zdalnego: {publikacja['powod']}"
+        komunikat += f" Nie wysłano jej do repozytorium zdalnego, więc drugi serwer jej nie dostał: {publikacja['powod']}"
     return {
         "komunikat": komunikat,
         "szczegoly": {**zatwierdzenie, **publikacja, "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "nastepne": nastepne},
@@ -495,7 +569,7 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad))
         if uklad != propozycja.get("uklad", UKLAD_DAWNY) or wersja_miejsca(u, projekt, miejsce) != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
-        config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"])
+        config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"], uklad=uklad)
         zatwierdzenie = _zatwierdz_i_zloz(
             k, u, projekt, miejsce, uklad, propozycja["pliki"], _temat(f"{projekt}/{miejsce}", propozycja["roznice_pol"], propozycja["roznice_tresci"]),
             propozycja["autor"], {},
@@ -581,7 +655,7 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         pelny, projekt, miejsce, uklad, pliki, temat = _sprawdz_cofalnosc(u, cel["commit"])
         sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad))
         nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, uklad, pliki)
-        config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe)
+        config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe, uklad=uklad)
         tytul = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} w {projekt}/{miejsce}"
         zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
         wynik = _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, [], [])
@@ -611,13 +685,16 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         except BladZrodla as blad:
             raise BladAkcji("blad-wykonania", f"Pobranie konfiguracji: {blad}") from blad
         if kod != 0:
-            raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji (git pull --ff-only): {ostatnie_wiersze(wyjscie)}")
+            tekst = wyjscie.lower()
+            if "fast-forward" in tekst or "diverg" in tekst:
+                raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma w repozytorium zdalnym, więc nie da się pobrać zmian bez scalania. Klony trzeba najpierw uzgodnić (robi to administrator).")
+            raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z repozytorium zdalnego: {ostatnie_wiersze(wyjscie)}")
         try:
             kod, wyjscie = uruchom_poza_piaskownica(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", f"{projekt}/{miejsce}"], LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:
-            raise BladAkcji("blad-wykonania", f"Złożenie konfiguracji: {blad}") from blad
+            raise BladAkcji("blad-wykonania", f"Nie udało się złożyć konfiguracji: {blad}") from blad
         if kod != 0:
-            raise BladAkcji("blad-wykonania", f"Konfiguracja pobrana, ale nie przeszła złożenia z próbą; poprzednia konfiguracja złożona zostaje: {ostatnie_wiersze(wyjscie)}")
+            raise BladAkcji("blad-wykonania", f"Konfiguracja została pobrana, ale nie przeszła próby uruchomienia Code CLI; poprzednia działająca konfiguracja zostaje. Powód: {ostatnie_wiersze(wyjscie)}")
         return {"komunikat": f"Pobrano konfigurację i złożono miejsce {projekt}/{miejsce} na serwerze {u.serwer}.", "szczegoly": {"skladanie": ostatnie_wiersze(wyjscie, 1)}}
 
 

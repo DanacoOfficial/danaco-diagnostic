@@ -29,7 +29,11 @@ const PRAWDA_TEKSTEM = new Set(["1", "true", "tak", "yes", "on"]);
 
 const POZIOM_MIEJSCA = "miejsce";
 const POZIOM_POLITYKI = "polityka";
-const ETYKIETY_POZIOMOW = { miejsce: "miejsce", polityka: "polityka", oba: "miejsce i polityka (błąd)" };
+const ETYKIETY_POZIOMOW = { miejsce: "ustawienia miejsca", polityka: "zasada nadrzędna miejsca", oba: "w obu (do poprawy)" };
+/* Pozycje, których treść ma docelowo własne okno edycji (MCP, instrukcje): przy nich stoi podpowiedź, gdzie je zmieniać; pole zostaje edytowalne. Klucz: plik|ścieżka. */
+const EDYTORY_ZASOBOW = {
+  "narzedzia.json|mcp": "serwerów MCP", "narzedzia.json|programy": "serwerów MCP i programów", "instrukcja.json|podstawa": "instrukcji miejsca", "instrukcja.json|bloki": "instrukcji miejsca",
+};
 
 const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
@@ -153,12 +157,12 @@ function wartoscStartowa(p, dane) {
 }
 
 function powodBlokady(p, dane) {
-  if (p.zabronione) return p.powod || "Pozycja zabroniona w katalogu Code CLI.";
-  if (p.wyliczana) return p.powod || "Wartość wylicza składanie konfiguracji z innego pola; zmienia się ją przy polu źródłowym.";
-  if (p.edytowalne === false || p.edytowalna === false) return p.powod || "Pozycja nie jest edytowalna z panelu.";
-  if (!p.plik || p.plik === "-") return p.powod || "Pozycja nie ma miejsca w plikach konfiguracji miejsca.";
-  if (dane.uklad === "dawny") return "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.";
-  if (!dane.pliki || typeof dane.pliki !== "object") return "Zaplecze nie podało plików konfiguracji miejsca, więc pozycji Code CLI nie da się tu zmienić.";
+  if (p.zabronione) return p.powod || "Tej pozycji nie wolno ustawiać.";
+  if (p.wyliczana) return p.powod || "Tę wartość Code CLI tworzy z innego pola, więc ustawia się ją tam.";
+  if (p.edytowalne === false || p.edytowalna === false) return p.powod || "Tej pozycji nie ustawia się w panelu.";
+  if (!p.plik || p.plik === "-") return p.powod || "Ta pozycja nie ma miejsca w plikach tego miejsca.";
+  if (dane.uklad === "dawny") return "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać.";
+  if (!dane.pliki || typeof dane.pliki !== "object") return "Nie udało się odczytać plików tego miejsca, więc nie da się tu niczego zmienić.";
   return null;
 }
 
@@ -199,7 +203,7 @@ function bladWartosci(p, w) {
     try {
       json = JSON.parse(w);
     } catch (e) {
-      if (p.typ === "json") return "Błąd składni JSON: " + e.message;
+      if (p.typ === "json") return "Wpisana wartość ma błąd składni i nie da się jej odczytać (" + e.message + ").";
     }
   }
   for (const z of tablica(p.zakazane_wartosci)) {
@@ -276,8 +280,8 @@ function kontrolka(p, w, biezaca, blokada, idOpisu) {
   }
   const surowa = stanCodeCli.surowe.has(p.id) ? stanCodeCli.surowe.get(p.id) : tekstWartosci(p, w);
   const zmiana = (e) => ustaw(p, biezaca, e.target.value, e.target.value);
-  if (p.typ === "json") {
-    return [etykieta, h("textarea", Object.assign({ klasa: "config-code-cli-tekst-wielowierszowy", rows: "4", spellcheck: "false", wartosc: surowa, oninput: zmiana }, wspolne))];
+  if (p.typ === "json" || p.wielowierszowy === true) {
+    return [etykieta, h("textarea", Object.assign({ klasa: "config-code-cli-tekst-wielowierszowy", rows: p.typ === "json" ? "4" : "8", spellcheck: "false", wartosc: surowa, oninput: zmiana }, wspolne))];
   }
   return [etykieta, h("input", Object.assign({
     type: p.typ === "liczba" ? "number" : "text", klasa: "config-code-cli-pole", autocomplete: "off", spellcheck: "false", wartosc: surowa, oninput: zmiana,
@@ -290,14 +294,32 @@ function poziomWidok(p, poziom, blokada) {
   const docelowy = poziomDocelowy(p, poziom);
   const idPrzelacznika = idPozycji(p) + "-poziom";
   return [
-    h("span", { klasa: "config-code-cli-poziom" }, "Poziom: ", h("strong", null, ETYKIETY_POZIOMOW[poziom] || poziom),
+    h("span", { klasa: "config-code-cli-poziom" }, "Gdzie zapisane: ", h("strong", null, ETYKIETY_POZIOMOW[poziom] || poziom),
       docelowy !== (poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : POZIOM_MIEJSCA) || poziom === "oba" ? [" → ", h("strong", null, ETYKIETY_POZIOMOW[docelowy])] : null),
     h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|poziom|" + p.id, for: idPrzelacznika,
-      opis: "Pozycja na poziomie polityki zarządzanej (plik polityka.json) obowiązuje przed ustawieniami użytkownika i aplikacji. Przełączenie przenosi pozycję między plikami w jednej zmianie." },
-    h("input", { type: "checkbox", rola: "switch", id: idPrzelacznika, checked: docelowy === POZIOM_POLITYKI ? true : null, disabled: blokada ? true : null, "aria-label": "Na poziomie polityki: " + p.nazwa,
+      opis: "Zasada nadrzędna miejsca obowiązuje przed ustawieniami użytkownika i aplikacji, więc nie da się jej tam przesłonić. Przełączenie przenosi pozycję między ustawieniami miejsca a zasadami nadrzędnymi w jednej zmianie." },
+    h("input", { type: "checkbox", rola: "switch", id: idPrzelacznika, checked: docelowy === POZIOM_POLITYKI ? true : null, disabled: blokada ? true : null, "aria-label": "Jako zasada nadrzędna miejsca: " + p.nazwa,
       onchange: (e) => ustawPoziom(p, poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : poziom === "oba" ? null : POZIOM_MIEJSCA, e.target.checked ? POZIOM_POLITYKI : POZIOM_MIEJSCA) }),
-    h("span", null, "Na poziomie polityki")),
+    h("span", null, "Jako zasada nadrzędna miejsca")),
   ];
+}
+
+/* Pozycje bieżącej sekcji: identyfikator → grupa i ukrycie (do przejścia od pozycji wyliczanej do pola, przy którym się ją ustawia). */
+const indeksPozycji = new Map();
+
+function przejdzDoPozycji(id) {
+  const cel = indeksPozycji.get(id);
+  if (!cel) return;
+  stanCodeCli.otwarte.add(cel.grupa);
+  if (cel.ukryta) stanCodeCli.ukryte = true;
+  odswiezWidok();
+  setTimeout(() => {
+    const el = document.getElementById(idPozycji({ id }));
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    const kontrolka = el.querySelector("input, select, textarea");
+    if (kontrolka) kontrolka.focus();
+  }, 0);
 }
 
 function pozycjaWidok(x) {
@@ -323,6 +345,12 @@ function pozycjaWidok(x) {
       h("span", { klasa: "config-code-cli-techniczna" }, p.id)),
     poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
     blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
+    blokada && p.zrodlo_id && indeksPozycji.has(p.zrodlo_id) ? h("p", { klasa: "config-code-cli-zrodlo", klucz: "code-cli|zrodlo|" + p.id }, h("button", {
+      type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|zrodlo-przycisk|" + p.id, etykieta: "Przejdź do pola: " + p.zrodlo_nazwa,
+      opis: "Przewija do pola, przy którym ustawia się tę wartość.", onclick: () => przejdzDoPozycji(p.zrodlo_id),
+    }, "Przejdź do pola „" + p.zrodlo_nazwa + "”")) : null,
+    EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] ? h("p", { klasa: "config-code-cli-podpowiedz", klucz: "code-cli|edytor|" + p.id },
+      "Tę wartość można też zmienić w oknie edycji " + EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] + " w zakładce Danaco Config.") : null,
     p.start_uwaga ? h("p", { klasa: "config-code-cli-powod" }, p.start_uwaga) : null,
     h("div", { klasa: "config-code-cli-sterowanie" },
       kontrolka(p, w, biezaca, blokada, idOpisu),
@@ -444,6 +472,8 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
     p, biezaca: kat.zMiejsca && "wartosc" in p ? p.wartosc : wartoscBiezaca(p, dane), start: kat.zMiejsca && "start" in p ? p.start : wartoscStartowa(p, dane), blokada: powodBlokady(p, dane),
     poziom: poziomBiezacy(p, dane, kat.zMiejsca),
   }));
+  indeksPozycji.clear();
+  for (const x of pozycje) indeksPozycji.set(x.p.id, { grupa: x.p.grupa || "inne", ukryta: ukrytaDomyslnie(x.p) });
   const f = filtrListy(KLUCZ_FILTRA);
   const wzorzec = (f.tekst || "").trim();
   const widoczne = pozycje.filter((x) => pasuje(x, wzorzec, f));

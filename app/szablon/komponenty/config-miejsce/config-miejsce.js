@@ -86,7 +86,8 @@ export function widokMiejscaConfig(t) {
   const nazwa = (m.dane.pola || {}).nazwa || t.id;
   baza.h1 = nazwa;
   baza.tytul = nazwa;
-  baza.lead = "Miejsce " + t.id + ": " + ((m.dane.pola || {}).rodzaj || "bez rodzaju") + ", serwery: " + tablica((m.dane.pola || {}).serwery).join(", ") + ".";
+  const opisPol = m.dane.pola || {};
+  baza.lead = "Miejsce " + t.id + ": " + (opisPol.rodzaj || opisPol.uruchomienie || "bez określonego sposobu uruchomienia") + ", serwery: " + tablica(opisPol.serwery).join(", ") + ".";
   baza.akcjePasma.unshift(h("a", { klasa: "przycisk okno-przycisk przycisk-maly", href: adresMiejscaConfig(t.id, true), klucz: "config-miejsce|zmien", opis: "Otwiera formularz zmiany konfiguracji tego miejsca z podglądem i zapisem po potwierdzeniu." }, "Zmień konfigurację"));
   return Object.assign(baza, {
     tresc: [
@@ -95,7 +96,7 @@ export function widokMiejscaConfig(t) {
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
       katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
       katalog.dane ? sekcjaCodeCli(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
-      blokTresciMiejsca(m.dane),
+      m.dane.uklad === "dawny" ? blokTresciMiejsca(m.dane) : null,
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),
     ],

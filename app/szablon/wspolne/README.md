@@ -29,6 +29,8 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `uzgadnianie.js` | uzgadnianie drzewa DOM z zachowaniem fokusu, przewijania i podpowiedzi | administrator | tak |
 | `zarzadzanie.js` | wspólne dla obszarów zarządzania serwerem: odczyty, formularze i wstępy | administrator | tak |
 | `config-akcje.js` | konteksty okna potwierdzenia dla zapisu, cofnięcia, publikacji i wdrożenia konfiguracji miejsc | administrator | tak |
+| `config-zasoby-akcje.js` | konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca (instrukcje, MCP, polityka serwera, nowe miejsce) oraz kroki po zapisie | administrator | tak |
+| `config-zasoby-dane.js` | odczyty edytorów instrukcji, MCP, polityki, szablonów, historii i publikacji z pamięcią podręczną oraz podgląd zmiany | administrator | tak |
 | `config-dane.js` | odczyty Danaco Config z pamięcią podręczną (błąd odczytu nie wywołuje ponowień bez przycisku, w historii wygrywa ostatnie żądanie) i podgląd zapisu | administrator | tak |
 | `config-model.js` | logika bez DOM zakładki Danaco Config: trasy, statusy, filtry, formularz miejsca | administrator | tak |
 | `elementy-config.js` | wspólne elementy widoków Danaco Config: ładowanie, błąd pobierania, wiek danych, plakietki | administrator | tak |

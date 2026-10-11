@@ -47,6 +47,7 @@ DOZWOLONE_PLIKI_ZMIANY = re.compile(r"^(miejsce\.json|tresc/(?:tozsamosc|instruk
 STOPKA_ZMIENIL = "Zmienil"
 STOPKA_ZATWIERDZIL = "Zatwierdzil"
 STOPKA_COFNIETO = "Cofnieto"
+STOPKA_ZAKRES = "Zakres"
 PREFIKS_TEMATU = "Danaco Config: "
 
 
@@ -134,11 +135,13 @@ def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     return projekt, miejsce, UKLAD_NOWY if nowy else UKLAD_DAWNY, plik
 
 
-def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str) -> None:
-    """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwające scalanie albo przebudowa, zamek indeksu, ręczne zmiany w miejscu."""
+def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list[str] | None = None) -> None:
+    """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwająca operacja albo ręczne zmiany w plikach, które zapis zmienia.
+    W nowym układzie sprawdza tylko dziewięć plików miejsca (README i dodatkowe pliki nie blokują zapisu); `sciezki` zastępuje to listą ścieżek
+    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala (D-48, D-82)."""
     korzen = u.danaco_config.korzen
     if not (korzen / ".git").exists():
-        raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium git.")
+        raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium konfiguracji.")
     galaz = git_lub_blad(u, "symbolic-ref", "--short", "HEAD").strip()
     oczekiwana = u.danaco_config.publikacja.galaz
     if galaz != oczekiwana:
@@ -146,10 +149,14 @@ def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str) -> None:
     git_dir = korzen / ".git"
     for nazwa in ("MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD", "rebase-merge", "rebase-apply", "index.lock"):
         if (git_dir / nazwa).exists():
-            raise BladAkcji("cel-niedozwolony", f"W repozytorium konfiguracji trwa inna operacja git ({nazwa}). Dokończ ją albo przerwij, zanim zapiszesz zmianę.")
-    zmiany = git_lub_blad(u, "status", "--porcelain", "--", sciezka_miejsca).strip()
-    if zmiany:
-        raise BladAkcji("cel-niedozwolony", "W katalogu tego miejsca są niezatwierdzone zmiany plików (ktoś edytuje je ręcznie). Zatwierdź je albo cofnij, zanim zapiszesz zmianę z panelu.")
+            raise BladAkcji("cel-niedozwolony", "W repozytorium konfiguracji trwa inna operacja (scalanie, przebudowa albo zapis). Poczekaj na jej koniec i spróbuj ponownie.")
+    if sciezki is None:
+        sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if "-config/" in sciezka_miejsca else [sciezka_miejsca]
+    wiersze = [w for w in git_lub_blad(u, "status", "--porcelain", "--", *sciezki).splitlines() if w.strip()]
+    if any(not w.startswith("??") for w in wiersze):
+        raise BladAkcji("cel-niedozwolony", "Pliki tego zakresu zostały zmienione poza panelem i nie są jeszcze zatwierdzone. Odśwież widok, żeby zobaczyć aktualny stan.")
+    if wiersze:
+        raise BladAkcji("cel-niedozwolony", "Konfiguracja tego zakresu nie jest jeszcze zatwierdzona w repozytorium, więc zapis z panelu jest wstrzymany. Zostanie odblokowany po zatwierdzeniu konfiguracji przy wydaniu.")
 
 
 def wersja_sciezki(u: Ustawienia, sciezka: str) -> str | None:

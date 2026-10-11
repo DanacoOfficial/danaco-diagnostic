@@ -15,6 +15,7 @@ Nic tu nie zapisuje do repozytorium ani do magazynu.
 import contextlib
 import hashlib
 import json
+import posixpath
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -238,6 +239,52 @@ def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
     return dane if isinstance(dane, dict) else None
 
 
+SERWERY_MIEJSC = ("danaco-server", "danaco-nexus")
+
+
+def katalog_mcp(u: Ustawienia) -> Path:
+    """Katalog serwerów MCP w repozytorium konfiguracji: nowa nazwa `danaco-mcp-programs-config` (D-21) albo, do czasu zmiany nazwy, dotychczasowy
+    `danaco-mcp-config`; nazwa nie jest wpisana na stałe w kodzie panelu."""
+    for nazwa in ("danaco-mcp-programs-config", "danaco-mcp-config"):
+        if (u.danaco_config.korzen / nazwa).is_dir():
+            return u.danaco_config.korzen / nazwa
+    return u.danaco_config.korzen / "danaco-mcp-programs-config"
+
+
+def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[str]:
+    """Ścieżki (względem korzenia `danaco-config`) plików spoza katalogu miejsca, z których składanie czyta konfigurację miejsca: podstawa i bloki
+    instrukcji (z `<serwer>` rozwiniętym dla obu serwerów oraz z celem dowiązania), polityka zarządzana serwera przy `hooki.z_polityki_serwera`
+    i rejestr serwerów MCP przy narzędziach MCP. Dzięki nim zmiana instrukcji albo polityki unieważnia znacznik wersji i oznacza złożenie jako nieaktualne."""
+    korzen = u.danaco_config.korzen
+    wynik: list[str] = []
+
+    def dodaj(sciezka: str) -> None:
+        czysta = posixpath.normpath(sciezka)
+        if sciezka.startswith("/") or czysta.startswith("..") or czysta in wynik:
+            return
+        wynik.append(czysta)
+        plik = korzen / czysta
+        with contextlib.suppress(OSError, ValueError):
+            if plik.is_symlink():
+                cel = plik.resolve().relative_to(korzen.resolve()).as_posix()
+                if cel not in wynik:
+                    wynik.append(cel)
+
+    instrukcja = pliki.get("instrukcja.json") or {}
+    wskazane = ([instrukcja["podstawa"]] if isinstance(instrukcja.get("podstawa"), str) and instrukcja["podstawa"] else []) + [
+        b for b in (instrukcja.get("bloki") or []) if isinstance(b, str)]
+    serwery = [s for s in ((pliki.get("miejsce.json") or {}).get("serwery") or SERWERY_MIEJSC) if isinstance(s, str) and s in SERWERY_MIEJSC]
+    for sciezka in wskazane:
+        for serwer in (serwery if "<serwer>" in sciezka else [""]):
+            dodaj(sciezka.replace("<serwer>", serwer))
+    if (pliki.get("hooki.json") or {}).get("z_polityki_serwera") is True:
+        for serwer in serwery:
+            dodaj(f"danaco-code-cli-config/managed/{serwer}/managed-settings.json")
+    if (pliki.get("narzedzia.json") or {}).get("mcp"):
+        dodaj(f"{katalog_mcp(u).name}/serwery.tsv")
+    return wynik
+
+
 def nieaktualne_zlozenie(u: Ustawienia, miejsce: dict[str, Any], zlozone: dict[str, Any] | None) -> str | None:
     """Powód, dla którego konfiguracja złożona jest starsza niż pliki miejsca w repozytorium (zmiana niezłożona), albo `None`."""
     if zlozone is None or not zlozone.get("rewizja"):
@@ -245,6 +292,9 @@ def nieaktualne_zlozenie(u: Ustawienia, miejsce: dict[str, Any], zlozone: dict[s
     uklad = miejsce.get("uklad") or UKLAD_DAWNY
     sciezki = [katalog_miejsca_wzgledny(miejsce["projekt"], miejsce["miejsce"], uklad)]
     pola = miejsce.get("pola") or {}
+    if uklad == UKLAD_NOWY:
+        pliki, _ = wczytaj_pliki_miejsca(katalog_miejsca_w_ukladzie(u, miejsce["projekt"], miejsce["miejsce"], uklad), uklad)
+        sciezki += wejscia_skladania(u, {**pliki, "miejsce.json": pola or pliki["miejsce.json"]})
     # W układzie nowym miejsce nie dziedziczy z profilu wzorcowego, więc zmiana profilu nie unieważnia złożenia.
     if pola.get("rodzaj") and uklad == UKLAD_DAWNY:
         sciezki.append(f"danaco-code-cli-config/profile/{pola['rodzaj']}")

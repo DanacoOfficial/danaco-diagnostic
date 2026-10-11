@@ -14,8 +14,7 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
   — `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/{miejsce,zmienne,ustawienia,flagi,narzedzia,hooki,skille,instrukcja}.json`.
   Układ wprowadza równolegle inna sesja (2e61e2b8): składanie (`danaco-code-cli`), przeniesienie miejsc. NIE ruszamy
   `danaco-code-cli`, `miejsca.py`, `profil_prosty.py` ani plików w `/…/danaco-config`.
-- Katalog Code CLI: `/danaco-server/danaco-config/danaco-code-cli-config/opcje/code-cli.json` (format 1); dopóki repozytorium konfiguracji ma dawną nazwę pliku,
-  czytany jest `opcje/silnik.json` (nowa nazwa ma pierwszeństwo). Pole najwyższego poziomu `grupy` (`{identyfikator grupy: polski tytuł}`) daje tytuły grup.
+- Katalog Code CLI: `/danaco-server/danaco-config/danaco-code-cli-config/opcje/code-cli.json` (format 1; dawny zapas `opcje/silnik.json` nie jest już czytany). Pole najwyższego poziomu `grupy` (`{identyfikator grupy: polski tytuł}`) daje tytuły grup.
   Pozycja: `id` (`<rodzaj>:<nazwa>`), `rodzaj`, `nazwa`, `plik` (jeden z 8 plików albo `-`), `sciezka` (ścieżka z kropkami w tym pliku), `plik_polityki` i `sciezka_polityki` (ta sama pozycja w
   `polityka.json`: klucz ustawienia albo `env.<NAZWA>`; tylko ustawienia i zmienne),
   `wyliczana` (pole wyliczane przez składanie z innego pola — nie edytować tu, panel pokazuje je przy polu źródłowym),

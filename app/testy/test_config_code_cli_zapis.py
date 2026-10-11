@@ -356,10 +356,11 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         (self.s.magazyn / "sterowanie" / "proba-niezgodna").write_text("", encoding="utf-8")
         blad = self.odmowa(self.zapisz, self.podglad(ZMIANA_TRZECH_PLIKOW))
         self.assertEqual(blad.kod, "blad-wykonania")
-        self.assertIn("cofnięta zatwierdzeniem odwracającym", blad.komunikat)
+        self.assertIn("została cofnięta", blad.komunikat)
         self.assertEqual(self.s.stan_plikow(), przed)
         self.assertEqual(git(self.s.korzen, "status", "--porcelain"), "")
-        self.assertTrue(git(self.s.korzen, "log", "-1", "--format=%s").startswith("Revert"))
+        self.assertTrue(git(self.s.korzen, "log", "-1", "--format=%s").startswith("Danaco Config: cofnięcie zmiany"))
+        self.assertIn("Cofnieto: ", git(self.s.korzen, "log", "-1", "--format=%B"))
         self.assertNotIn("DISABLE_TELEMETRY", self.s.zlozony("zmienne.txt"))
 
     def test_blad_w_polowie_zapisu_przywraca_pliki_i_usuwa_nowe(self) -> None:

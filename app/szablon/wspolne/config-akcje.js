@@ -29,12 +29,27 @@ function faktyZmian(podglad) {
   return pola.concat(tresc);
 }
 
+/* Pola izolacji miejsca: wyłączenie któregoś zmienia ochronę miejsca, więc okno potwierdzenia mówi o tym wprost (zwykłym przyciskiem, bez wpisywania czegokolwiek). */
+const OSTRZEZENIA_IZOLACJI = {
+  "izolacja.ukryj_polityke_anthropic": "Po tej zmianie w tym miejscu obowiązują zasady zarządzane dostawcy modelu z katalogu /etc/claude-code, a nie tylko zasady Danaco. Zmienia to, co wolno modelowi. Zapisz, tylko jeśli tak ma być.",
+  "izolacja.bwrap": "Po tej zmianie miejsce przestaje działać w pełnej piaskownicy. Ograniczenia dostępu do plików zostają tylko tam, gdzie daje je usługa. Zapisz, tylko jeśli tak ma być.",
+};
+
+function ostrzezeniaZmian(podglad) {
+  const wynik = [];
+  for (const r of podglad.roznice_pol || []) {
+    const pole = r.pole in OSTRZEZENIA_IZOLACJI ? r.pole : r.plik === "miejsce.json" && r.sciezka in OSTRZEZENIA_IZOLACJI ? r.sciezka : null;
+    if (pole && (r.jest === false || r.jest === null || r.jest === undefined) && r.bylo === true && !wynik.includes(OSTRZEZENIA_IZOLACJI[pole])) wynik.push(OSTRZEZENIA_IZOLACJI[pole]);
+  }
+  return wynik;
+}
+
 export function kontekstZapisu(serwer, podglad) {
   return {
     serwer, akcja: "zapisz-konfiguracje-miejsca", tytulSukcesu: "Konfiguracja zapisana", tytulBledu: "Nie wykonano zmiany", cel: { miejsce: podglad.miejsce, propozycja: podglad.propozycja }, kicker: KICKER, tytul: "Zapisać zmianę konfiguracji miejsca?", przycisk: "Zapisz zmianę",
     fakty: [["Miejsce", podglad.miejsce], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "właściciel"]].concat(faktyZmian(podglad)),
     coSieStanie: ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji i od razu złożona z próbą Code CLI; działa od następnego uruchomienia miejsca."],
-    ryzyko: podglad.ryzyko, cofniecie: "Tak: w zakładce Historia zmian przycisk „Cofnij” przy tej zmianie.", ostrzezenia: [],
+    ryzyko: podglad.ryzyko, cofniecie: "Tak: w zakładce Historia zmian przycisk „Cofnij” przy tej zmianie.", ostrzezenia: ostrzezeniaZmian(podglad),
     poSukcesie: uniewaznijDaneConfig, nastepne: nastepneZWyniku,
   };
 }

@@ -118,10 +118,11 @@ class TestCofnieciaUtworzeniaPolityki(PodstawaCofniecia):
         (self.s.magazyn / "sterowanie" / "proba-niezgodna").write_text("", encoding="utf-8")
         blad = self.odmowa(zapis.cofnij, self.s.k, self.s.u, {"commit": commit})
         self.assertEqual(blad.kod, "blad-wykonania")
-        self.assertIn("cofnięta zatwierdzeniem odwracającym", blad.komunikat)
+        self.assertIn("została cofnięta", blad.komunikat)
         self.assertEqual(self.s.plik(POLITYKA), przed)
         self.assertEqual(git(self.s.korzen, "status", "--porcelain"), "")
-        self.assertTrue(git(self.s.korzen, "log", "-1", "--format=%s").startswith("Revert"))
+        self.assertTrue(git(self.s.korzen, "log", "-1", "--format=%s").startswith("Danaco Config: cofnięcie zmiany"))
+        self.assertIn("Cofnieto: ", git(self.s.korzen, "log", "-1", "--format=%B"))
 
     def test_pozniejsza_zmiana_polityki_blokuje_cofniecie_bez_utraty_pliku(self) -> None:
         pierwszy = self.zapisz({TELEMETRIA: "1"}, {TELEMETRIA: "polityka"})
@@ -200,3 +201,19 @@ class TestNakladkiZUsunietymPlikiem(PodstawaCofniecia):
         self.zatwierdz(POLITYKA, {"language": "polski"})
         zlozone = config_nakladka.zloz_kandydata(self.s.k, self.s.u, "diagnostic", "asystent", {POLITYKA: None})
         self.assertIn("polecenie.json", zlozone)
+
+
+class TestRozpoznaniaCofnieciaGita(PrzypadekZKatalogiem):
+    """Zatwierdzenie z `git revert` (cofnięcie nieudanej próby zapisu) jest w historii cofnięciem, a cofnięta zmiana nie jest już „do cofnięcia”."""
+
+    def test_wiersz_git_revert_wskazuje_cofnieta_zmiane(self) -> None:
+        cofnieta = "b" * 40
+        pola = ["a" * 40, "2026-10-11T10:00:00+00:00", "Danaco Config", 'Revert "Danaco Config: x"', f'Revert "Danaco Config: x"\n\nThis reverts commit {cofnieta}.\n',
+                "danaco-code-cli-config/danaco-lex-config/asystent/miejsce.json\n"]
+        rekord = config_historia._rekord(config_historia.ROZDZIELNIK_POLA.join(pola))
+        self.assertEqual(rekord["cofnieto_commit"], cofnieta)
+        self.assertEqual(config_historia._mozna_cofnac({**rekord, "cofniete": False, "utworzone": []})[0], False)
+
+    def test_autor_agenta_z_podpisem_danaco_code_cli(self) -> None:
+        self.assertEqual(config_historia.autor_zmiany("Zmiana\n\nCo-Authored-By: Danaco Code CLI <support@danaco-group.pl>\n"), "agent")
+        self.assertEqual(config_historia.autor_zmiany("Zmiana ręczna"), "poza-panelem")

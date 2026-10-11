@@ -143,9 +143,9 @@ async function scenariuszCodeCli(przegladarka) {
   await pole.fill("500000");
   wynik("liczba: poprawna wartość to jedna zmiana", /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)) && /Zmieniona/.test(await tekst(okno1)));
   const przelacznikOkna = okno1.locator('[data-klucz="code-cli|poziom|ustawienie:autoCompactWindow"] input');
-  wynik("poziom: pozycja z pliku miejsca ma poziom „miejsce” i wyłączony przełącznik polityki", /Poziom: miejsce/.test(await tekst(okno1)) && !(await przelacznikOkna.isChecked()));
+  wynik("poziom: pozycja z pliku miejsca ma poziom „miejsce” i wyłączony przełącznik polityki", /Gdzie zapisane: ustawienia miejsca/.test(await tekst(okno1)) && !(await przelacznikOkna.isChecked()));
   await przelacznikOkna.check();
-  wynik("poziom: włączenie przełącznika pokazuje przeniesienie do polityki, bez nowej zmiany", /Poziom: miejsce → polityka/.test(await tekst(okno1)) && /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)));
+  wynik("poziom: włączenie przełącznika pokazuje przeniesienie do polityki, bez nowej zmiany", /Gdzie zapisane: ustawienia miejsca → zasada nadrzędna miejsca/.test(await tekst(okno1)) && /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "podagenta");
   const agent = pozycja(strona, "narzedzie:Agent");
@@ -158,9 +158,9 @@ async function scenariuszCodeCli(przegladarka) {
   const ruch = pozycja(strona, "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC");
   await ruch.waitFor({ timeout: 5000 });
   const przelacznikRuchu = ruch.locator('[data-klucz="code-cli|poziom|zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] input');
-  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Poziom: polityka/.test(await tekst(ruch)) && /Bieżąca: 1/.test(await tekst(ruch)) && (await przelacznikRuchu.isChecked()));
+  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Gdzie zapisane: zasada nadrzędna miejsca/.test(await tekst(ruch)) && /Bieżąca: 1/.test(await tekst(ruch)) && (await przelacznikRuchu.isChecked()));
   await przelacznikRuchu.uncheck();
-  wynik("poziom: wyłączenie przełącznika przenosi zmienną do miejsca i liczy się jako zmiana", /Poziom: polityka → miejsce/.test(await tekst(ruch)) && /Zmiany Code CLI do sprawdzenia: 3\./.test(await stanZmian(strona)));
+  wynik("poziom: wyłączenie przełącznika przenosi zmienną do miejsca i liczy się jako zmiana", /Gdzie zapisane: zasada nadrzędna miejsca → ustawienia miejsca/.test(await tekst(ruch)) && /Zmiany Code CLI do sprawdzenia: 3\./.test(await stanZmian(strona)));
   await przelacznikRuchu.check();
   wynik("poziom: powrót do bieżącego poziomu znosi zmianę", !/→/.test(await tekst(ruch.locator(".config-code-cli-poziomy"))) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 

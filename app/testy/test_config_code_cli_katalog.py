@@ -118,16 +118,15 @@ class TestBrakuKatalogu(PodstawaCodeCli):
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("Brak katalogu Code CLI", kontekst.exception.komunikat)
 
-    def test_plik_katalogu_code_cli_a_dawny_plik_silnik(self) -> None:
+    def test_dawny_plik_silnik_nie_jest_czytany(self) -> None:
         self.zapisz_katalog(plik="silnik.json")
-        dawny = self.code_cli()
-        self.assertTrue(dawny["dostepny"], "dawna nazwa pliku jest czytana, gdy nowej nie ma")
-        self.assertTrue(dawny["plik"].endswith("opcje/silnik.json"))
+        bez_nowego = self.code_cli()
+        self.assertFalse(bez_nowego["dostepny"], "dawna nazwa pliku nie jest już zapasem katalogu")
+        self.assertTrue(bez_nowego["plik"].endswith("opcje/code-cli.json"))
         self.zapisz_katalog([POZYCJE[0]])
         nowy = self.code_cli()
-        self.assertTrue(nowy["plik"].endswith("opcje/code-cli.json"))
-        self.assertEqual(len(nowy["pola"]), 1, "nowa nazwa pliku ma pierwszeństwo przed dawną")
-        self.assertGreater(len(dawny["pola"]), 1)
+        self.assertTrue(nowy["dostepny"])
+        self.assertEqual(len(nowy["pola"]), 1)
 
     def test_bez_katalogu_w_wywolaniu_zmiana_jest_odrzucona(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:
@@ -562,6 +561,52 @@ class TestZmianCodeCli(PodstawaCodeCli):
         nowe, _ = cz.zastosuj_code_cli(self.pliki, zmiany, self.s)
         self.assertEqual(nowe["narzedzia.json"], {"wbudowane": ["Bash", "Read"]})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
+
+
+class TestPolUkladowIZrodel(PodstawaCodeCli):
+    def test_pola_ukladow_sa_rozdzielone(self) -> None:
+        nowe, dawne = set(ck.pola_ukladu("nowy")), set(ck.pola_ukladu("dawny"))
+        self.assertIn("limity.tury", nowe)
+        self.assertNotIn("limity.kroki", nowe)
+        self.assertIn("limity.kroki", dawne)
+        self.assertNotIn("limity.tury", dawne)
+        self.assertIn("nazwa", nowe & dawne)
+
+    def test_pole_dawnego_ukladu_jest_odrzucone_w_nowym(self) -> None:
+        katalog = ck.zbuduj(self.u)
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_pola({"nazwa": "x"}, {"limity.kroki": 5}, katalog["pola"], katalog["opcje"]["modele"], "nowy")
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        nowe, _ = cz.zastosuj_pola({"nazwa": "x"}, {"limity.tury": 5}, katalog["pola"], katalog["opcje"]["modele"], "nowy")
+        self.assertEqual(nowe["limity"], {"tury": 5})
+
+    def test_uruchomienie_ma_wartosci_walidatora_skladania(self) -> None:
+        pole = next(p for p in ck.zbuduj(self.u)["pola"] if p["pole"] == "uruchomienie")
+        wartosci = [o["wartosc"] for o in pole["opcje"]]
+        self.assertIn("usluga", wartosci)
+        self.assertNotIn("jednostka", wartosci)
+
+    def test_pozycja_wyliczana_wskazuje_pole_zrodlowe(self) -> None:
+        self.zapisz_katalog([
+            poz("pole_miejsca:limity", "miejsce.json", "limity", "json"),
+            poz("flaga:--max-turns", "miejsce.json", "limity.tury", "liczba", wyliczana=True, **ZABLOKOWANA),
+        ])
+        pola = {o["id"]: o for o in self.code_cli()["pola"]}
+        wyliczana = pola["flaga:--max-turns"]
+        self.assertEqual((wyliczana["zrodlo_id"], wyliczana["zrodlo_nazwa"]), ("pole_miejsca:limity", "limity"))
+        self.assertIn("„limity”", wyliczana["powod"])
+
+    def test_zasady_serwera_maja_te_same_blokady_co_miejsce(self) -> None:
+        self.zapisz_katalog()
+        code_cli = self.code_cli()
+        cz.sprawdz_polityke_serwera({"env": {"DISABLE_TELEMETRY": "1"}, "hooks": {}}, code_cli)
+        for ustawienia in ({"env": {"ANTHROPIC_API_KEY": "x"}}, {"env": {"CLAUDE_CODE_EXTRA_BODY": json.dumps({"system": "x"})}}):
+            with self.subTest(ustawienia=ustawienia), self.assertRaises(BladAkcji) as kontekst:
+                cz.sprawdz_polityke_serwera(ustawienia, code_cli)
+            self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        cz.sprawdz_polityke_serwera({"env": {"ANTHROPIC_API_KEY": "x"}}, code_cli, {"env": {"ANTHROPIC_API_KEY": "x"}})
+        with self.assertRaises(BladAkcji):
+            cz.sprawdz_polityke_serwera({}, None)
 
 
 @unittest.skipUnless(ck.plik_katalogu_code_cli(PRAWDZIWE_REPOZYTORIUM).is_file(), "brak katalogu Code CLI na tym serwerze")

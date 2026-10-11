@@ -41,7 +41,7 @@ class PodstawaKatalogu(PrzypadekZKatalogiem):
 class TestKatalogu(PodstawaKatalogu):
     def test_listy_z_modulu_profili_i_systemu(self) -> None:
         opcje = self.katalog_opcji["opcje"]
-        self.assertEqual([m["wartosc"] for m in opcje["modele"]], ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
+        self.assertEqual([m["wartosc"] for m in opcje["modele"]], ["claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5"])
         self.assertEqual([n["wartosc"] for n in opcje["narzedzia"]], list(ck.NARZEDZIA_WBUDOWANE))
         self.assertNotIn("mcp", opcje)
         self.assertEqual(opcje["narzedzia_mcp"], [])
