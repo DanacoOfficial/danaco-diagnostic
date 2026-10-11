@@ -682,10 +682,8 @@ def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], 
         raise BladPliku("nie-ma", f"Nie ma katalogu {plan['katalog']}. Wskaż istniejący katalog.")
     konflikt = kopiowanie.konflikt_z_parametrow(parametry)
     istnieje = plan["cel"]["typ"] is not None
-    krytyczny = plan["krytyczny"]
-    # Także przy „zachowaj obie”: nowa nazwa w katalogu konfiguracji (np. `sudoers.d`, `sshd_config.d/*.conf`) jest czytana tak samo jak stara.
-    if krytyczny is not None and parametry.get("potwierdzam_plik_krytyczny") != krytyczny:
-        raise BladPliku("plik-krytyczny", "Przywrócenie podmieni plik krytyczny dla serwera (konfiguracja systemu albo usługi). Wymaga dodatkowego potwierdzenia.")
+    # Plik krytyczny dla serwera (także przy „zachowaj obie”: nowa nazwa w `sudoers.d` czy `sshd_config.d` jest czytana tak samo jak stara) tylko ostrzega:
+    # okno przywracania opisuje skutek (`plan["krytyczny"]`), a właściciel zatwierdza je przyciskiem, bez dodatkowego warunku (R-08).
     if istnieje and konflikt == "zamien":
         if not plan["do_kosza"]:
             raise BladPliku("bez-kosza", f"{plan['cel']['sciezka']} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.")
