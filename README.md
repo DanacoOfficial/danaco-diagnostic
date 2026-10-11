@@ -1048,7 +1048,7 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
   (liczone w `pominiete`). Archiwum powstaje jako `.<nazwa>.danaco-pakowanie-*` i dopiero gotowe dostaje nazwę (rozszerzenie `.zip` jest
   dopisywane); archiwum zawsze należy do konta, na którym działa program (root), z prawami 0600, bo zawiera treść plików niezależnie od ich praw; pobranie przez stronę działa nadal, bo usługa jest rootem.
 
-danaco-server nie loguje i nie pokazuje stanu przeglądarce. Plik `index.html` nie zawiera danych serwerów — tylko adresy
+Serwer, który nie jest serwerem naprawczym (dziś danaco-nexus), nie loguje i nie pokazuje stanu przeglądarce (odmowa `zrodlo-niedozwolone`). Plik `index.html` nie zawiera danych serwerów — tylko adresy
 usługi.
 
 **Kopie zapasowe** (obszar `#/serwer/<serwer>/kopie`, moduł `kopie.py`): co 10 min odczyt `veeamconfig` (zadania, ostatnie
