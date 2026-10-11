@@ -403,3 +403,39 @@ def zapisz_dane(katalog: Path, teraz: float, tmp: Path) -> None:
         zapisz_json(katalog / "konfiguracja.json", dane_konfiguracji(None, teraz))
     finally:
         shutil.rmtree(robocze, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- miejsce w nowym układzie (sekcja Silnik)
+
+
+def dane_silnika(katalog: Path, teraz: float) -> dict[str, Any]:
+    """Odpowiedzi tras miejsca, podglądu i akcji zapisu dla miejsca w nowym układzie (`danaco-<projekt>-config/<miejsce>/`, osiem plików) oraz
+    odpowiedź miejsca w dawnym układzie (pozycje silnika tylko do odczytu), z prawdziwego kodu zaplecza na próbnych repozytoriach. Zmiany
+    pozycji silnika nakłada atrapa `config_zmiany.zastosuj_silnik` z testów zapisu, więc dane nie zależą od katalogu silnika serwera."""
+    from danaco_diagnostic import config_zmiany
+
+    from .test_config_silnik_zapis import atrapa_zastosuj_silnik
+
+    with mock.patch.object(eksplorator, "nazwy_zmienia_tylko_zaufany", return_value=True), \
+            mock.patch.object(config_zmiany, "zastosuj_silnik", atrapa_zastosuj_silnik, create=True):
+        return _dane_silnika(katalog, teraz)
+
+
+def _dane_silnika(katalog: Path, teraz: float) -> dict[str, Any]:
+    from .test_config_silnik_zapis import ID, ZMIANA_TRZECH_PLIKOW, SerwerNowegoUkladu
+
+    (katalog / "nowy").mkdir(parents=True)
+    (katalog / "dawny").mkdir(parents=True)
+    nowy = SerwerNowegoUkladu(katalog / "nowy", z_dawnym=True)
+    dawny = Serwer(katalog / "dawny", SERWER_ZAPISU)
+    zadanie = {"miejsce": ID, "pola": dict(ZMIANA_TRZECH_PLIKOW), "autor": "wlasciciel"}
+    miejsce_przed = config_zapis.szczegoly_miejsca(nowy.u, ID)
+    podglad = config_zapis.przygotuj_propozycje(nowy.k, nowy.u, {**zadanie, "baza": miejsce_przed["wersja"]})
+    cel = {"miejsce": ID, "propozycja": podglad["propozycja"]}
+    przygotowanie = _opis(config_akcje.przygotuj(nowy.k, nowy.u, config_akcje.ZAPISZ, cel))
+    wynik = _wynik_akcji(config_akcje.wykonaj(nowy.k, nowy.u, config_akcje.ZAPISZ, cel))
+    return normalizuj({
+        "stale": {"identyfikator": ID, "serwer_zapisu": SERWER_ZAPISU},
+        "miejsce": miejsce_przed, "podglad": {"zadanie": zadanie, "odpowiedz": podglad}, "przygotowanie": przygotowanie, "wynik": wynik,
+        "miejsce_po_zapisie": config_zapis.szczegoly_miejsca(nowy.u, ID), "miejsce_dawne": config_zapis.szczegoly_miejsca(dawny.u, ID),
+    }, teraz, [str(katalog)])

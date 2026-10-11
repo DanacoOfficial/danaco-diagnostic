@@ -508,3 +508,16 @@ class TestDawnegoUkladu(PrzypadekZKatalogiem):
         self.assertEqual(szczegoly["pliki"]["miejsce.json"], szczegoly["pola"])
         self.assertEqual(szczegoly["pliki"]["zmienne.json"], {})
         self.assertNotIn(":", szczegoly["wersja"])
+
+
+class TestDanychProbnych(PrzypadekZKatalogiem):
+    def test_dane_silnika_dla_interfejsu(self) -> None:
+        from . import dane_config
+
+        dane = dane_config.dane_silnika(self.katalog / "dane", 1_800_000_000.0)
+        self.assertEqual((dane["miejsce"]["uklad"], dane["miejsce_dawne"]["uklad"]), ("nowy", "dawny"))
+        self.assertEqual(dane["podglad"]["odpowiedz"]["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
+        self.assertTrue(dane["wynik"]["szczegoly"]["zlozono"])
+        self.assertEqual(dane["miejsce_po_zapisie"]["pliki"]["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
+        self.assertNotIn(str(self.katalog), json.dumps(dane, ensure_ascii=False))
+        self.assertEqual(dane, dane_config.dane_silnika(self.katalog / "dane-2", 1_800_000_000.0))
