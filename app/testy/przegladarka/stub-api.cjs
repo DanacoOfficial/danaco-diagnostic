@@ -23,7 +23,6 @@ let numerTokenu = 0;
 // Dostęp: gotowe odpowiedzi „sprawdź dostęp” (wariant wybiera scenariusz.dostep), zapisane z prawdziwego kodu i pilnowane przez test Pythona.
 const DOSTEP_PROBNY = JSON.parse(fs.readFileSync(path.join(__dirname, "dostep-probny.json"), "utf8"));
 const AKCJE_DOSTEPU = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz"];
-const AKCJE_Z_KLUCZAMI = ["zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "usun-obcy-klucz"];
 const akcjeTokenow = {};
 const celeTokenow = {};
 // Porządek procesów: odpowiedź trasy /api/procesy/porzadek zapisana przez test obok stanu (porzadek.json), z kształtem z kodu usługi.
@@ -591,7 +590,7 @@ function obslugaPoczty(zadanie, wynik, adres, cialo) {
     case "konto-usun":
       if (!konto) return bladPoczty(zadanie, wynik, 404, "konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.");
       if (chronione()) return;
-      if (cialo.potwierdzenie !== konto.adres) return bladPoczty(zadanie, wynik, 400, "potwierdzenie-niezgodne", "Wpisany adres nie zgadza się z adresem usuwanego konta.");
+      licznik.pocztaUsuniecia = (licznik.pocztaUsuniecia || []).concat([{ operacja: "konto-usun", pola: Object.keys(cialo).sort() }]);
       poczta.domeny.forEach((d) => { d.konta = d.konta.filter((k) => k.id !== konto.id); });
       return odpowiedz(zadanie, wynik, 200, { ok: true, id: konto.id, adres: konto.adres });
     case "domena-dodaj": {
@@ -603,7 +602,7 @@ function obslugaPoczty(zadanie, wynik, adres, cialo) {
     }
     case "domena-usun":
       if (!domena) return bladPoczty(zadanie, wynik, 404, "domena-nieznana", "Nie ma takiej domeny na serwerze pocztowym.");
-      if (cialo.potwierdzenie !== domena.nazwa) return bladPoczty(zadanie, wynik, 400, "potwierdzenie-niezgodne", "Wpisana nazwa nie zgadza się z nazwą usuwanej domeny.");
+      licznik.pocztaUsuniecia = (licznik.pocztaUsuniecia || []).concat([{ operacja: "domena-usun", pola: Object.keys(cialo).sort() }]);
       if (domena.konta.length) return bladPoczty(zadanie, wynik, 409, "domena-niepusta", "Domena ma jeszcze konta albo aliasy. Usuń je najpierw.");
       poczta.domeny = poczta.domeny.filter((d) => d.id !== domena.id);
       return odpowiedz(zadanie, wynik, 200, { ok: true, id: domena.id, nazwa: domena.nazwa });
@@ -656,19 +655,17 @@ function odpowiedz(zadanie, wynik, kod, tresc) {
 
 function przygotowanie(cialo) {
   const restartSerwera = cialo && cialo.akcja === "restart-serwera";
-  const zKluczami = cialo && AKCJE_Z_KLUCZAMI.includes(cialo.akcja);
   const token = "token-" + (++numerTokenu);
   akcjeTokenow[token] = cialo && cialo.akcja;
   celeTokenow[token] = cialo && cialo.cel;
   if (cialo && cialo.akcja === "zakoncz-pozostalosci") return przygotowaniePozostalosci(cialo, token);
   if (cialo && cialo.akcja === "usun-katalog") {
-    const nazwaKatalogu = cialo.cel.sciezka.split("/").pop();
     return {
       ok: true, token, opis: `Przenieść katalog ${cialo.cel.sciezka} do kosza na serwerze ${cialo.serwer}?`, skutek: "Katalog trafi do kosza.",
       ostrzezenia: ["Katalog razem z całą zawartością trafi do kosza serwera. Programy, które z niego korzystają, mogą przestać działać.", "Miejsce na dysku zwolni się dopiero po opróżnieniu kosza."],
       ryzyko: "wysokie", ryzyko_opis: "Wysokie ryzyko — w katalogu mogą być dane i konfiguracja używane przez działające programy.", odwracalne: "tak",
       cofniecie: "Do czasu czyszczenia kosza katalog można przywrócić w eksploratorze plików (Kosz).", szczegoly: [{ etykieta: "Katalog", wartosc: cialo.cel.sciezka }],
-      potwierdzenie_dodatkowe: { wpisz: nazwaKatalogu, tekst: "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę: " + nazwaKatalogu }, wygasa_s: scenariusz.wygasa_s,
+      wygasa_s: scenariusz.wygasa_s,
     };
   }
   const zatrzymanie = cialo && cialo.akcja === "zatrzymaj-usluge";
@@ -687,16 +684,6 @@ function przygotowanie(cialo) {
     szczegoly: zatrzymanie
       ? [{ etykieta: "Stan", wartosc: "działa" }, { etykieta: "Zatrzymają się razem z nią", wartosc: "danaco-worker-probny.service" }, { etykieta: "Witryny kierujące do niej ruch", wartosc: "panel.example.pl" }]
       : [{ etykieta: "Stan", wartosc: "dziala" }],
-    potwierdzenie_dodatkowe: cialo && cialo.akcja === "dodaj-regule-zapory" ? { wpisz: String(cialo.cel.port), tekst: "Aby potwierdzić otwarcie portu w zaporze, wpisz numer portu: " + cialo.cel.port }
-      : cialo && cialo.akcja === "usun-regule-zapory" ? { wpisz: "usuń regułę", tekst: "Aby potwierdzić usunięcie reguły zapory, wpisz słowa: usuń regułę" }
-      : cialo && (cialo.akcja === "zatrzymaj-kontener" || cialo.akcja === "usun-kontener" || (cialo.akcja === "restartuj-kontener" && cialo.cel.kontener === "nexus-api-1")) ? { wpisz: cialo.cel.kontener, tekst: "Aby potwierdzić operację na kontenerze, wpisz jego nazwę: " + cialo.cel.kontener }
-      : cialo && cialo.akcja === "zablokuj-adres-w-zaporze" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić blokadę, wpisz adres: " + cialo.cel.adres }
-      : cialo && cialo.akcja === "zdejmij-blokade-fail2ban" ? { wpisz: cialo.cel.adres, tekst: "Aby potwierdzić zdjęcie blokady, wpisz adres: " + cialo.cel.adres }
-      : cialo && ["usun-konto", "ustaw-haslo-konta", "dodaj-klucz-ssh"].includes(cialo.akcja) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić, wpisz nazwę konta: " + cialo.cel.konto }
-      : cialo && cialo.akcja === "dodaj-konto-do-grupy" && ["sudo", "docker"].includes(cialo.cel.grupa) ? { wpisz: cialo.cel.konto, tekst: "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta: " + cialo.cel.konto }
-      : restartSerwera ? { wpisz: "danaco-nexus", tekst: "Aby potwierdzić restart, wpisz nazwę serwera: danaco-nexus" }
-      : (cialo && cialo.akcja === "usun-obcy-klucz" ? { wpisz: "usuń klucz", tekst: "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz" }
-        : (zKluczami ? { wpisz: "klucze", tekst: "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze" } : null)),
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -710,7 +697,6 @@ function przygotowaniePozostalosci(cialo, token) {
     ryzyko: "niskie", ryzyko_opis: "Niskie ryzyko — to procesy po zakończonej sesji i nikt na nie nie czeka.", odwracalne: "nie", cofniecie: "Zakończonych procesów nie da się wznowić.",
     szczegoly: [{ etykieta: "Grupy", wartosc: grupy.map((g) => g.nazwa).join("; ") }, { etykieta: "Procesów razem", wartosc: `${procesy}, pamięć 520,0 MiB` },
       ...grupy.flatMap((g) => g.czlonkowie.map((c) => ({ etykieta: "PID " + c.pid, wartosc: c.nazwa + ", pamięć 90,0 MiB, działa od 16 godz." })))],
-    potwierdzenie_dodatkowe: { wpisz: "zakończ", tekst: `Aby potwierdzić zakończenie ${procesy} procesów, wpisz słowo: zakończ` },
     wygasa_s: scenariusz.wygasa_s,
   };
 }
@@ -1011,7 +997,7 @@ function odczytZarzadzania(cialo) {
 
 function wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja) {
   const cel = celeTokenow[cialo.token] || {};
-  licznik.bezpieczenstwo = { akcja, cel, potwierdzenie: cialo.potwierdzenie, pola: Object.keys(cialo).sort() };
+  licznik.bezpieczenstwo = { akcja, cel, pola: Object.keys(cialo).sort() };
   let komunikat = "Akcja została wykonana.";
   if (akcja === "zablokuj-adres-w-zaporze") {
     bezpieczenstwo.blokady.unshift({ adres: cel.adres, komentarz: cel.komentarz });
@@ -1040,12 +1026,12 @@ function wykonanie(zadanie, wynik, cialo) {
   const celAkcji = cialo && celeTokenow[cialo.token];
   if (s === "ok" && (AKCJE_BEZPIECZENSTWA.includes(akcja) || (akcja === "usun-regule-zapory" && celAkcji && String(celAkcji.regula).includes("| DENY IN |")))) return wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja);
   if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
-    licznik.wykonanieDostepu = { akcja, potwierdzenie: cialo.potwierdzenie };
+    licznik.wykonanieDostepu = { akcja, pola: Object.keys(cialo).sort() };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
   }
   if (s === "ok" && akcja === "usun-katalog") {
     const cel = celeTokenow[cialo.token];
-    (licznik.usunKatalog = licznik.usunKatalog || []).push({ cel, potwierdzenie: cialo.potwierdzenie });
+    (licznik.usunKatalog = licznik.usunKatalog || []).push({ cel, pola: Object.keys(cialo).sort() });
     usunieteKatalogi.add(cel.sciezka);
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: `Katalog ${cel.sciezka} trafił do kosza. Można go przywrócić z kosza przed jego najbliższym czyszczeniem.`, szczegoly: { sciezka: cel.sciezka } });
   }
@@ -1056,7 +1042,7 @@ function wykonanie(zadanie, wynik, cialo) {
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: `Proces został zakończony po prośbie o zakończenie (po 0,3 s).`, szczegoly: { pid: cel.pid, sygnal: "SIGTERM" } });
   }
   if (s === "ok" && akcja === "zakoncz-pozostalosci") {
-    licznik.zakonczPozostalosci = { cel: celeTokenow[cialo.token], potwierdzenie: cialo.potwierdzenie };
+    licznik.zakonczPozostalosci = { cel: celeTokenow[cialo.token], pola: Object.keys(cialo).sort() };
     return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Zakończono 11 procesów z 11 — PID 4100, 4101, 4200.", szczegoly: { grupy: 2, zakonczone: 11, po_prosbie: 10, silowo: 1, nadal_dzialaja: 0, pominiete: 0 } });
   }
   if (s === "ok") {
@@ -1539,8 +1525,7 @@ http.createServer((zadanie, wynik) => {
       }
       case "/api/kosz/oproznij": {
         licznik.oproznienia = (licznik.oproznienia || []).concat([cialo]);
-        const slowo = String((cialo && cialo.potwierdzenie) || "").normalize("NFC").trim().toLocaleLowerCase("pl");
-        if (slowo !== "opróżnij" || scenariusz.kosz === "oproznij-odmowa") return odpowiedz(zadanie, wynik, 400, { ok: false, kod: "potwierdzenie-niezgodne", komunikat: "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte." });
+        if (scenariusz.kosz === "oproznij-odmowa") return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "blad-wykonania", komunikat: "Serwer odmówił opróżnienia kosza — nic nie zostało usunięte." });
         const czesciowo = scenariusz.kosz === "oproznij-czesciowo";
         const obcieto = scenariusz.kosz === "oproznij-obcieto";
         const wyniki = (obcieto ? wpisyKosza.slice(0, -1) : wpisyKosza).map((w, i) => (czesciowo && i === 0

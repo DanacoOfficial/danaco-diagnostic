@@ -702,9 +702,9 @@ class TestKoszaWApi(PodstawaSerwera):
 
     def test_oproznienie_kosza_to_jeden_wpis_dziennika_z_ograniczona_lista(self) -> None:
         self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": f"/kosz/{n}", "status": "usunieto", "zrodlo": f"/x/{n}"} for n in range(700)], "obcieto": False}
-        status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "opróżnij"}, self.naglowki)
+        status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus"}, self.naglowki)
         self.assertEqual((status, len(dane["wyniki"])), (200, 700))
-        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-oproznij", {"potwierdzenie": "opróżnij"}))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-oproznij", {}))
         akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-oproznij" in tekst]
         self.assertEqual(len(akcje), 1)
         self.assertIn("wynik=ok", akcje[0])
@@ -713,7 +713,7 @@ class TestKoszaWApi(PodstawaSerwera):
 
     def test_oproznienie_pustego_kosza_tez_jest_w_dzienniku(self) -> None:
         self.usluga.pliki.json.return_value = {"wyniki": [], "obcieto": False}
-        status, _, _ = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "opróżnij"}, self.naglowki)
+        status, _, _ = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus"}, self.naglowki)
         self.assertEqual(status, 200)
         akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-oproznij" in tekst]
         self.assertEqual(len(akcje), 1)
@@ -723,7 +723,7 @@ class TestKoszaWApi(PodstawaSerwera):
 
     def test_oproznienie_przyciete_do_limitu_zapisuje_w_dzienniku_obcieto(self) -> None:
         self.usluga.pliki.json.return_value = {"wyniki": [{"wpis": "/kosz/1", "status": "usunieto", "zrodlo": "/x/1"}], "obcieto": True}
-        self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "opróżnij"}, self.naglowki)
+        self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus"}, self.naglowki)
         akcje = [tekst for _, tekst in self.wpisy if "akcja=kosz-oproznij" in tekst]
         self.assertEqual(len(akcje), 1)
         self.assertIn('"obcieto":true', akcje[0])
@@ -736,10 +736,16 @@ class TestKoszaWApi(PodstawaSerwera):
         self.assertNotIn("obcieto", akcje[0])
 
     def test_odmowa_oproznienia_trafia_do_dziennika_bez_liczby_wpisow(self) -> None:
-        self.usluga.pliki.json.side_effect = BladAkcji("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym.")
-        status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "tak"}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (400, "potwierdzenie-niezgodne"))
-        self.assertTrue(any("akcja=kosz-oproznij" in tekst and "wynik=blad:potwierdzenie-niezgodne" in tekst and "cel={}" in tekst for _, tekst in self.wpisy))
+        self.usluga.pliki.json.side_effect = BladAkcji("serwer-niedostepny", "Serwer nie odpowiada.")
+        status, _, dane = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus"}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (502, "serwer-niedostepny"))
+        self.assertTrue(any("akcja=kosz-oproznij" in tekst and "wynik=blad:serwer-niedostepny" in tekst and "cel={}" in tekst for _, tekst in self.wpisy))
+
+    def test_oproznienie_ignoruje_dawne_pole_potwierdzenia_z_wpisanym_slowem(self) -> None:
+        self.usluga.pliki.json.return_value = {"wyniki": [], "obcieto": False}
+        status, _, _ = self.json("POST", "/api/kosz/oproznij", {"serwer": "danaco-nexus", "potwierdzenie": "cokolwiek"}, self.naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:3], ("danaco-nexus", "kosz-oproznij", {}))
 
     def test_trasy_kosza_wymagaja_sesji(self) -> None:
         for sciezka in ("lista", "rozmiar", "przywroc", "usun", "oproznij"):

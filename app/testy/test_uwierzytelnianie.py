@@ -361,23 +361,23 @@ class TestLimituProb(PodstawaUwierzytelniania):
 class TestTokenow(PodstawaUwierzytelniania):
     def test_token_jest_jednorazowy_i_zwiazany_ze_zrodlem(self) -> None:
         u = self.uwierzytelnianie()
-        token = u.wydaj_token("danaco-nexus", "zakoncz-proces", {"pid": 5, "start": "9"}, "10.0.0.1", None)
+        token = u.wydaj_token("danaco-nexus", "zakoncz-proces", {"pid": 5, "start": "9"}, "10.0.0.1")
         self.assertEqual(self.kod(u.zuzyj_token, token, "10.0.0.2"), "token-niewazny")
         self.assertEqual(self.kod(u.zuzyj_token, token, "10.0.0.1"), "token-niewazny")
-        token = u.wydaj_token("danaco-nexus", "zakoncz-proces", {"pid": 5, "start": "9"}, "10.0.0.1", "danaco-nexus")
+        token = u.wydaj_token("danaco-nexus", "zakoncz-proces", {"pid": 5, "start": "9"}, "10.0.0.1")
         wpis = u.zuzyj_token(token, "10.0.0.1")
-        self.assertEqual((wpis.serwer, wpis.akcja, wpis.cel, wpis.potwierdzenie), ("danaco-nexus", "zakoncz-proces", '{"pid":5,"start":"9"}', "danaco-nexus"))
+        self.assertEqual((wpis.serwer, wpis.akcja, wpis.cel), ("danaco-nexus", "zakoncz-proces", '{"pid":5,"start":"9"}'))
         self.assertEqual(self.kod(u.zuzyj_token, token, "10.0.0.1"), "token-niewazny")
 
     def test_token_wygasa_po_120_sekundach(self) -> None:
         u = self.uwierzytelnianie()
-        token = u.wydaj_token("s", "a", {}, "z", None)
+        token = u.wydaj_token("s", "a", {}, "z")
         self.zegar.przesun(121)
         self.assertEqual(self.kod(u.zuzyj_token, token, "z"), "token-niewazny")
 
     def test_najwyzej_dwadziescia_aktywnych_tokenow(self) -> None:
         u = self.uwierzytelnianie()
-        tokeny = [u.wydaj_token("s", "a", {"n": n}, "z", None) for n in range(25)]
+        tokeny = [u.wydaj_token("s", "a", {"n": n}, "z") for n in range(25)]
         self.assertEqual(self.kod(u.zuzyj_token, tokeny[0], "z"), "token-niewazny")
         self.assertEqual(self.kod(u.zuzyj_token, tokeny[4], "z"), "token-niewazny")
         self.assertEqual(u.zuzyj_token(tokeny[24], "z").cel, '{"n":24}')

@@ -160,7 +160,7 @@ class TestAkcjiWersji(PodstawaWersji):
         opis = cw.przygotuj(self.k, self.u, cw.WROC, {"etap": "produkcja"})
         self.assertIn("2.1.289", opis.opis)
         self.assertEqual((opis.ryzyko, opis.odwracalne), ("srednie", "tak"))
-        self.assertFalse(getattr(opis, "potwierdzenie", None))
+        self.assertNotIn("potwierdzenie", opis._fields)
         self.assertIn(("Polecenie", "danaco-code-cli wroc produkcja"), opis.szczegoly)
 
     def test_cofniecie_uruchamia_wroc_i_kontrole_produkcji(self) -> None:

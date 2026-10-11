@@ -481,16 +481,14 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
 
 
 class TestKonczeniaSesji(PodstawaAkcjiSesji):
-    def test_zakonczenie_sesji_w_uzyciu_wymaga_wpisania_slowa(self) -> None:
+    def test_zakonczenie_sesji_w_uzyciu_ma_wysokie_ryzyko_i_nie_wymaga_wpisywania(self) -> None:
         pid = self.proces_claude(f"--resume={self.sesja}")
         cel = {"pid": pid, "start": porzadek_start(pid)}
         opis = self.przygotuj(sesje_claude.ZAKONCZ, cel)
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertIn("w użyciu", opis["skutek"])
-        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "zakończ")
-        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="tak"), "potwierdzenie-niezgodne")
-        opis = self.przygotuj(sesje_claude.ZAKONCZ, cel)
-        wynik = self.wykonaj(opis["token"], potwierdzenie="zakończ")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
+        wynik = self.wykonaj(opis["token"])
         self.assertIn("została zakończona", wynik["komunikat"])
         self.assertTrue(self.zniknal(pid))
 
@@ -499,7 +497,7 @@ class TestKonczeniaSesji(PodstawaAkcjiSesji):
         cel = {"pid": pid, "start": porzadek_start(pid)}
         with mock.patch.object(sesje, "czy_aktywna", return_value=False):
             opis = self.przygotuj(sesje_claude.ZAKONCZ, cel)
-        self.assertIsNone(opis["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertEqual(opis["ryzyko"], "srednie")
         self.assertEqual(self.kod_bledu(self.przygotuj, sesje_claude.ZAKONCZ, {"pid": os.getpid(), "start": porzadek_start(os.getpid())}), "cel-niedozwolony")
         self.assertEqual(self.kod_bledu(self.przygotuj, sesje_claude.ZAKONCZ, {"pid": pid, "start": "1"}), "cel-zmienil-sie")

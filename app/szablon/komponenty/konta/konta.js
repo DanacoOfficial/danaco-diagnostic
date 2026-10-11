@@ -45,10 +45,10 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   zablokujKonto: "Ustawia kontu datę wygaśnięcia w przeszłości, więc nie zaloguje się hasłem ani kluczem SSH. Trwające sesje nie są kończone. Wymaga potwierdzenia.",
   odblokujKonto: "Zdejmuje blokadę: konto znów loguje się tymi samymi hasłami i kluczami co wcześniej. Wymaga potwierdzenia.",
   zalozKonto: "Zakłada konto z własną grupą i katalogiem domowym, bez hasła i bez kluczy SSH. Wymaga potwierdzenia.",
-  dodajDoGrupy: "Dodaje wybrane konto do wybranej grupy. Zalogowane sesje zobaczą nowe uprawnienia po ponownym zalogowaniu. Wymaga potwierdzenia, a przy grupach o szerokich uprawnieniach także wpisania nazwy konta.",
+  dodajDoGrupy: "Dodaje wybrane konto do wybranej grupy. Zalogowane sesje zobaczą nowe uprawnienia po ponownym zalogowaniu. Wymaga potwierdzenia; przy grupach o szerokich uprawnieniach okno ostrzega o wysokim ryzyku.",
   usunZGrupy: "Usuwa wybrane konto z wybranej grupy dodatkowej. Wymaga potwierdzenia.",
-  usunKonto: "Usuwa konto z systemu. Katalog domowy trafia do kosza i można go stamtąd przywrócić. Wymaga potwierdzenia i wpisania nazwy konta.",
-  ustawHaslo: "Ustawia wpisane hasło wybranemu kontu. Hasło nie trafia do dziennika ani do adresu strony. Wymaga potwierdzenia i wpisania nazwy konta.",
+  usunKonto: "Usuwa konto z systemu. Katalog domowy trafia do kosza i można go stamtąd przywrócić. Wymaga potwierdzenia w oknie z wysokim ryzykiem.",
+  ustawHaslo: "Ustawia wpisane hasło wybranemu kontu. Hasło nie trafia do dziennika ani do adresu strony. Wymaga potwierdzenia w oknie z wysokim ryzykiem.",
   wybierzKontoHasla: "Przenosi to konto do formularza ustawiania hasła poniżej.",
 });
 

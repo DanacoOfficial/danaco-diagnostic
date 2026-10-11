@@ -416,7 +416,7 @@ class Ustawienia:
     uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
     uslugi_bez_zatrzymania: tuple[str, ...] = USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE
     uslugi_bez_uruchomienia: tuple[str, ...] = USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE
-    # Wzorce nazw kontenerów (bazy danych, poczta, brama), które można tylko uruchomić ponownie, i to po wpisaniu nazwy.
+    # Wzorce nazw kontenerów (bazy danych, poczta, brama), które można tylko uruchomić ponownie.
     kontenery_chronione: tuple[str, ...] = KONTENERY_CHRONIONE_DOMYSLNE
     zadania_chronione: tuple[str, ...] = ZADANIA_CHRONIONE_DOMYSLNE
     zapomniane: Zapomniane = field(default_factory=Zapomniane)

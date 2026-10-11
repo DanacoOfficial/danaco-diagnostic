@@ -1,6 +1,6 @@
 // Scenariusze paczki „procesy i dyski” w prawdziwej przeglądarce na serwerze próbnym API: pełna lista procesów na żądanie (wyszukiwanie po nazwie,
 // koncie i poleceniu, zasłonięte sekrety, wątki jądra, ucięcie, błąd z ponowieniem, zakończenie procesu z listy, strona szczegółów procesu spoza stanu),
-// pomiar katalogów w głąb z „Otwórz” i „Usuń do kosza” przy wierszu (potwierdzenie nazwą, ponowny pomiar po usunięciu), stan macierzy RAID
+// pomiar katalogów w głąb z „Otwórz” i „Usuń do kosza” przy wierszu (zwykłe okno potwierdzenia, ponowny pomiar po usunięciu), stan macierzy RAID
 // i dysków (sprawny serwer, zdegradowana macierz z alarmem oraz dyski, które przestały odpowiadać), telefon 400 px i axe-core.
 // Uruchomienie: node procesy-dyski.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
@@ -253,20 +253,17 @@ async function scenariuszPomiaruWGlab(przegladarka) {
 
   await wierszKatalogu(strona, "/kosz").locator("button", { hasText: "Usuń do kosza" }).click();
   const okno = strona.locator("#okno-akcji");
-  await okno.locator("#okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   let l = await licznik();
-  wynik("usuwanie: okno z wysokim ryzykiem i wpisaniem nazwy katalogu", l.ostatniePrzygotowanie.akcja === "usun-katalog" && l.ostatniePrzygotowanie.cel.sciezka === "/kosz"
-    && /Ryzyko wysokie/.test(await tekst(okno)) && /wpisz jego nazwę: kosz/.test(await tekst(okno)) && /Zmierzony rozmiar katalogu: 2,5\s*GiB/.test(await tekst(okno)), (await tekst(okno)).slice(0, 400));
-  await okno.locator("#okno-potwierdzenie").fill("inny");
-  await okno.locator("#okno-wykonaj").click();
-  wynik("usuwanie: zła nazwa nie wykonuje akcji", (await licznik()).wykonaj === 0 && /Wpisana nazwa nie zgadza się|nie zgadza/i.test(await tekst(okno.locator("#okno-blad"))), await tekst(okno.locator("#okno-blad")));
-  await okno.locator("#okno-potwierdzenie").fill("kosz");
+  wynik("usuwanie: okno z wysokim ryzykiem, bez pola do wpisywania nazwy katalogu", l.ostatniePrzygotowanie.akcja === "usun-katalog" && l.ostatniePrzygotowanie.cel.sciezka === "/kosz"
+    && /Ryzyko wysokie/.test(await tekst(okno)) && (await okno.locator("input, textarea").count()) === 0 && !/wpisz/i.test(await tekst(okno)) && /Zmierzony rozmiar katalogu: 2,5\s*GiB/.test(await tekst(okno)), (await tekst(okno)).slice(0, 400));
+  wynik("usuwanie: samo otwarcie okna nie wykonuje akcji", (await licznik()).wykonaj === 0);
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   wynik("usuwanie: komunikat po polsku o przeniesieniu do kosza", /Katalog \/kosz trafił do kosza\./.test(await tekst(okno)));
   await okno.locator("#okno-zamknij-koncowe").click();
   l = await licznik();
-  wynik("usuwanie: usługa dostała ścieżkę i wpisaną nazwę", l.usunKatalog && l.usunKatalog.length === 1 && l.usunKatalog[0].cel.sciezka === "/kosz" && l.usunKatalog[0].potwierdzenie === "kosz", JSON.stringify(l.usunKatalog));
+  wynik("usuwanie: usługa dostała ścieżkę i token, bez wpisanej nazwy", l.usunKatalog && l.usunKatalog.length === 1 && l.usunKatalog[0].cel.sciezka === "/kosz" && !l.usunKatalog[0].pola.includes("potwierdzenie"), JSON.stringify(l.usunKatalog));
   await strona.waitForFunction(() => !document.querySelector('[data-element-sciezki="/kosz"]') && document.querySelector('[data-element-sciezki="/projekty"]'), null, { timeout: 15000 });
   wynik("usuwanie: pomiar odświeża się sam i nie pokazuje usuniętego katalogu", (await wierszePomiaru(strona).count()) === 2);
   await zrzut(strona, "pomiar-1366", strona.locator("#tabela-pomiar"));
@@ -274,7 +271,7 @@ async function scenariuszPomiaruWGlab(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-server/dyski");
   await zmierz(strona, "/");
   await wierszKatalogu(strona, "/projekty").locator("button", { hasText: "Usuń do kosza" }).click();
-  await strona.locator("#okno-akcji #okno-potwierdzenie").waitFor({ timeout: 10000 });
+  await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("usuwanie: na drugim serwerze akcja idzie na danaco-server", (await licznik()).ostatniePrzygotowanie.serwer === "danaco-server");
   await strona.keyboard.press("Escape");
   wynik("pomiar: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));

@@ -181,10 +181,11 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
     def test_cofniecie_wersji_code_cli_bez_wpisywania_slowa(self) -> None:
         status, opis = self.przygotuj("wroc-wersje-code-cli", {})
         self.assertEqual(status, 200, opis)
-        self.assertFalse(opis.get("potwierdzenie_dodatkowe"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
+        self.assertEqual(wywolania(self.magazyn), ["zloz diagnostic/asystent"])
         status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual(status, 200, dane)
-        self.assertEqual(wywolania(self.magazyn)[1:],["--serwer danaco-nexus wroc produkcja", "--serwer danaco-nexus sprawdz produkcja"])
+        self.assertEqual(wywolania(self.magazyn)[1:], ["--serwer danaco-nexus wroc produkcja", "--serwer danaco-nexus sprawdz produkcja"])
 
     def test_publikacja_bez_wlaczenia_zwraca_powod(self) -> None:
         _, opis = self.przygotuj("opublikuj-konfiguracje", {})

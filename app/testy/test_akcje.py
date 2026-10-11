@@ -94,8 +94,8 @@ class PodstawaAkcji(PodstawaUwierzytelniania):
     def przygotuj(self, akcja: str, cel: dict[str, Any] | None = None, serwer: str = "danaco-nexus", zrodlo: str = "10.0.0.1") -> dict[str, Any]:
         return self.akcje.przygotuj({"serwer": serwer, "akcja": akcja, "cel": cel if cel is not None else {}}, zrodlo)
 
-    def wykonaj(self, token: str, haslo: str = HASLO_PROBNE, potwierdzenie: str | None = None, zrodlo: str = "10.0.0.1") -> dict[str, Any]:
-        return self.akcje.wykonaj({"token": token, "haslo": haslo, "potwierdzenie": potwierdzenie}, zrodlo)
+    def wykonaj(self, token: str, haslo: str = HASLO_PROBNE, zrodlo: str = "10.0.0.1") -> dict[str, Any]:
+        return self.akcje.wykonaj({"token": token, "haslo": haslo}, zrodlo)
 
     def kod_bledu(self, funkcja, *argumenty, **nazwane) -> str:
         with self.assertRaises(BladAkcji) as kontekst:
@@ -134,7 +134,7 @@ class TestProcesow(PodstawaAkcji):
         self.assertEqual(przygotowanie["ryzyko"], "srednie")
         self.assertEqual(przygotowanie["odwracalne"], "nie")
         self.assertTrue(przygotowanie["cofniecie"])
-        self.assertIsNone(przygotowanie["potwierdzenie_dodatkowe"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertIn("prośbę o zakończenie", przygotowanie["skutek"])
         etykiety = [s["etykieta"] for s in przygotowanie["szczegoly"]]
         self.assertTrue({"Polecenie", "Użytkownik", "Działa od", "Pamięć", "Należy do"} <= set(etykiety))
@@ -357,24 +357,26 @@ class TestRestartuSerwera(PodstawaAkcji):
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
 
-    def test_przygotowanie_wymaga_nazwy_serwera(self) -> None:
+    def test_przygotowanie_opisuje_skutki_bez_pola_do_wpisania(self) -> None:
         przygotowanie = self.przygotuj("restart-serwera")
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
-        self.assertEqual(przygotowanie["potwierdzenie_dodatkowe"]["wpisz"], "danaco-nexus")
-        self.assertIn("danaco-nexus", przygotowanie["potwierdzenie_dodatkowe"]["tekst"])
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertTrue(any("kontenery (2)" in o and "maszyny wirtualne z sesją (1)" in o for o in przygotowanie["ostrzezenia"]))
         self.assertEqual(przygotowanie["odwracalne"], "nie")
 
-    def test_zle_albo_brakujace_potwierdzenie_nie_restartuje(self) -> None:
-        for potwierdzenie in (None, "", "danaco-server", "DANACO-NEXUS"):
-            with self.subTest(potwierdzenie=potwierdzenie):
+    def test_wykonanie_nie_sprawdza_wpisanego_tekstu(self) -> None:
+        for dodatek in ({}, {"potwierdzenie": ""}, {"potwierdzenie": "cokolwiek"}):
+            with self.subTest(dodatek=dodatek):
+                self.polecenia.clear()
+                self.restart_zaplanowany = False
                 token = self.przygotuj("restart-serwera")["token"]
-                self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie=potwierdzenie), "potwierdzenie-niezgodne")
-        self.assertFalse(any(p[0] == "systemd-run" for p in self.polecenia))
+                wynik = self.akcje.wykonaj({"token": token, "haslo": HASLO_PROBNE, **dodatek}, "10.0.0.1")
+                self.assertIn("uruchomi się ponownie za 15 sekund", wynik["komunikat"])
+                self.assertTrue(any(p[0] == "systemd-run" for p in self.polecenia))
 
-    def test_poprawne_potwierdzenie_planuje_restart(self) -> None:
+    def test_restart_planuje_zegar_systemowy(self) -> None:
         token = self.przygotuj("restart-serwera")["token"]
-        wynik = self.wykonaj(token, potwierdzenie="danaco-nexus")
+        wynik = self.wykonaj(token)
         self.assertIn("uruchomi się ponownie za 15 sekund", wynik["komunikat"])
         polecenie = next(p for p in self.polecenia if p[0] == "systemd-run")
         self.assertEqual(polecenie[-2:], ["/usr/bin/systemctl", "reboot"])
@@ -385,16 +387,14 @@ class TestRestartuSerwera(PodstawaAkcji):
         self.restart_zaplanowany = True
         self.assertEqual(self.kod_bledu(self.przygotuj, "restart-serwera"), "cel-niedozwolony")
 
-    def test_zalogowany_restartuje_bez_hasla_ale_z_nazwa_serwera(self) -> None:
+    def test_zalogowany_restartuje_bez_hasla_i_bez_wpisywania(self) -> None:
         token = self.przygotuj("restart-serwera")["token"]
-        self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token}, "10.0.0.1", zalogowany=True), "potwierdzenie-niezgodne")
-        token = self.przygotuj("restart-serwera")["token"]
-        wynik = self.akcje.wykonaj({"token": token, "potwierdzenie": "danaco-nexus"}, "10.0.0.1", zalogowany=True)
+        wynik = self.akcje.wykonaj({"token": token}, "10.0.0.1", zalogowany=True)
         self.assertIn("uruchomi się ponownie za 15 sekund", wynik["komunikat"])
 
-    def test_zle_haslo_przy_poprawnym_potwierdzeniu_nie_restartuje(self) -> None:
+    def test_zle_haslo_nie_restartuje(self) -> None:
         token = self.przygotuj("restart-serwera")["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, haslo="zle-haslo-xx", potwierdzenie="danaco-nexus"), "zle-haslo")
+        self.assertEqual(self.kod_bledu(self.wykonaj, token, haslo="zle-haslo-xx"), "zle-haslo")
         self.assertFalse(any(p[0] == "systemd-run" for p in self.polecenia))
 
 
@@ -475,7 +475,7 @@ class TestPrzepływuIDziennika(PodstawaAkcji):
 class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):
     OPIS: ClassVar[dict[str, Any]] = {
         "ok": True, "opis": "Zakończyć proces node (PID 5) na serwerze danaco-server?", "skutek": "Proces dostanie prośbę.", "ostrzezenia": ["Proces dostanie prośbę."],
-        "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — x", "odwracalne": "nie", "cofniecie": "Nie.", "szczegoly": [], "potwierdzenie_dodatkowe": None,
+        "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — x", "odwracalne": "nie", "cofniecie": "Nie.", "szczegoly": [],
     }
 
     def test_opis_i_wykonanie_z_drugiego_serwera(self) -> None:
@@ -501,12 +501,14 @@ class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):
         self.sasiedzi.odpowiedzi = [{"ok": True, "cos": 1}]
         self.assertEqual(self.kod_bledu(self.przygotuj, "zwolnij-pamiec-podreczna", serwer="danaco-server"), "blad-wykonania")
 
-    def test_potwierdzenie_restartu_zdalnego_to_nazwa_zdalnego_serwera(self) -> None:
-        opis = {**self.OPIS, "opis": "Uruchomić ponownie cały serwer danaco-server?", "ryzyko": "wysokie", "potwierdzenie_dodatkowe": {"wpisz": "danaco-server", "tekst": "Wpisz danaco-server"}}
+    def test_restart_zdalny_nie_wymaga_wpisania_nazwy_serwera(self) -> None:
+        opis = {**self.OPIS, "opis": "Uruchomić ponownie cały serwer danaco-server?", "ryzyko": "wysokie"}
         self.sasiedzi.odpowiedzi = [opis, {"ok": True, "komunikat": "Serwer danaco-server uruchomi się ponownie.", "szczegoly": {}}]
-        token = self.przygotuj("restart-serwera", serwer="danaco-server")["token"]
-        self.assertEqual(self.kod_bledu(self.wykonaj, token, potwierdzenie="danaco-nexus"), "potwierdzenie-niezgodne")
-        self.assertEqual(len(self.sasiedzi.wyslane), 1)
+        przygotowanie = self.przygotuj("restart-serwera", serwer="danaco-server")
+        self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
+        wynik = self.wykonaj(przygotowanie["token"])
+        self.assertEqual(wynik["komunikat"], "Serwer danaco-server uruchomi się ponownie.")
+        self.assertEqual(len(self.sasiedzi.wyslane), 2)
 
 
 class TestPoleceniaPodpisanego(PodstawaAkcji):

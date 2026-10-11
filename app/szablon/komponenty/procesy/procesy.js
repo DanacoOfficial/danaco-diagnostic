@@ -246,7 +246,7 @@ function przyciskPozostalosci(g, ctx, duzy) {
   return przyciskAkcji({
     klucz: "porzadek|" + g.id + "|akcja", tekst: "Zakończ pozostałość", maly: !duzy, wSiatce: !duzy, wariant: duzy ? "przycisk-niebezpieczny" : null,
     dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ pozostałość: " + g.nazwa + ", " + ilosc(g.procesy, "proces", "procesy", "procesów"),
-    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże, co dokładnie zostanie zakończone (numery procesów i pamięć), a potem poprosi o wpisanie słowa potwierdzenia.",
+    opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże, co dokładnie zostanie zakończone (numery procesów i pamięć), a potem poprosi o potwierdzenie w oknie.",
     dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(g, ctx.nazwa)),
   });
 }
@@ -330,7 +330,7 @@ function blokPorzadku(ctx) {
     ? przyciskAkcji({
       klucz: "porzadek|wszystkie|akcja", tekst: "Zakończ wszystkie pozostałości (" + doZakonczenia.length + ")", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny",
       dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: "Zakończ wszystkie pozostałości po sesjach: " + ilosc(doZakonczenia.length, "grupa", "grupy", "grup"),
-      opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże listę wszystkich procesów pozostałości, a potem poprosi o wpisanie słowa potwierdzenia.",
+      opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : "Pokaże listę wszystkich procesów pozostałości, a potem poprosi o potwierdzenie w oknie.",
       dziala: () => otworzOknoAkcji(kontekstZakonczPozostalosci(null, ctx.nazwa)),
     }) : null;
   return blok(naglowek,

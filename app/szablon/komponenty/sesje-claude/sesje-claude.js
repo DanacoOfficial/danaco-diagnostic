@@ -60,7 +60,7 @@ Object.assign(OPISY.kolumny.sesje, {
   aktywnosc: "Kiedy sesja ostatnio coś zapisała albo zrobiła.",
   rozmiar: "Ile miejsca na dysku zajmują katalog sesji i transkrypt rozmowy.",
   pamiec: "Ile pamięci RAM zajmuje proces działającej sesji razem z programami, które uruchomiła.",
-  akcja: "Katalog otwiera pliki sesji w eksploratorze. Zakończ kończy proces sesji (sesja w użyciu wymaga wpisania słowa). Usuń przenosi zapisaną sesję do kosza.",
+  akcja: "Katalog otwiera pliki sesji w eksploratorze. Zakończ kończy proces sesji (sesja w użyciu ma w oknie wysokie ryzyko). Usuń przenosi zapisaną sesję do kosza.",
 });
 
 Object.assign(OPISY.kolumny.katalogiSesji, {
@@ -72,7 +72,7 @@ OPISY.sesjeClaude = { przyciski: {
   katalogSesji: "Otwiera katalog sesji w eksploratorze plików (opis, notatki robocze, transkrypt).",
   katalogProjektu: "Otwiera w eksploratorze plików katalog, w którym sesja pracowała.",
   usunSesje: "Przenosi katalog sesji i transkrypt rozmowy do kosza serwera. Tylko dla sesji, której proces nie działa. Wymaga potwierdzenia.",
-  zakonczSesje: "Kończy proces sesji: najpierw prośba o zakończenie, po 10 sekundach zakończenie siłą. Rozmowa zostaje zapisana. Sesja w użyciu wymaga wpisania słowa „zakończ”.",
+  zakonczSesje: "Kończy proces sesji: najpierw prośba o zakończenie, po 10 sekundach zakończenie siłą. Rozmowa zostaje zapisana. Sesja w użyciu ma w oknie wysokie ryzyko, bo zakończenie przerwie trwającą w niej pracę.",
   pokazOpis: "Pobiera opis sesji (README.md z katalogu sesji). Hasła i klucze są zasłonięte.",
   pokazPrzebieg: "Pobiera przebieg rozmowy: pytania, odpowiedzi i skrót wywołań narzędzi. Hasła i klucze są zasłonięte.",
   ponow: "Pobiera listę sesji z serwera jeszcze raz. Niczego nie zmienia na serwerze.",
@@ -204,7 +204,7 @@ function kontekstZakonczSesje(r) {
     coSieStanie: ["Proces sesji dostanie prośbę o zakończenie, a jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą.", "Rozmowa zostaje zapisana na dysku i można ją wznowić."],
     ryzyko: wUzyciu ? { poziom: "wysokie", powod: "W sesji właśnie trwa praca; zakończenie ją przerwie." } : { poziom: "srednie", powod: "Sesja czeka na użytkownika; zakończenie przerwie tylko jej oczekiwanie." },
     cofniecie: "Częściowo: proces się zakończy, ale rozmowę można wznowić poleceniem claude --resume.",
-    ostrzezenia: wUzyciu ? ["Sesja jest w użyciu. Żeby ją zakończyć, trzeba będzie wpisać słowo „zakończ”."] : [],
+    ostrzezenia: wUzyciu ? ["Sesja jest w użyciu: w ostatnich minutach trwała w niej praca, a zakończenie ją przerwie."] : [],
   };
 }
 
@@ -356,7 +356,7 @@ export function trescSesje(ctx) {
     statystyki: [
       { etykieta: "Działające sesje", wartosc: String(glowne.length), kontekst: "procesy Claude na tym serwerze" },
       { etykieta: "Bezczynne", wartosc: String(glowne.filter((x) => x.stan_sesji === "bezczynna").length), kontekst: "proces działa, sesja czeka", opis: OPISY.stanySesjiClaude.bezczynna },
-      { etykieta: "W użyciu", wartosc: String(procesy.filter((x) => x.blokada_rodzaj === "sesja-aktywna").length), opis: "Sesje, w których niedawno trwała praca. Zakończenie takiej sesji wymaga wpisania słowa „zakończ”." },
+      { etykieta: "W użyciu", wartosc: String(procesy.filter((x) => x.blokada_rodzaj === "sesja-aktywna").length), opis: "Sesje, w których niedawno trwała praca. Zakończenie takiej sesji przerwie trwającą w niej pracę, więc okno pokazuje wysokie ryzyko." },
       { etykieta: "Zapisane na dysku", wartosc: zapisane ? String(zapisane.length) : "—", kontekst: zapisane ? bajty(zapisane.reduce((a, s) => a + liczbaLub(s.rozmiar_b, 0), 0)) : null, opis: "Sesje zapisane w katalogach sesji kont i w katalogach konfiguracji Claude wszystkich kont tego serwera." },
       { etykieta: "Pamięć razem", wartosc: bajty(razem), slowna: true, opis: OPISY.kolumny.sesje.pamiec },
       ...(podsumowaniePorzadku(ctx.st) ? [{

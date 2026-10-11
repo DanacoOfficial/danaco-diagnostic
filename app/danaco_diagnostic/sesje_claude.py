@@ -25,7 +25,7 @@ from typing import Any
 from . import eksplorator, kosz_wpisy, porzadek, procesy, sesje, zakonczenie_grup
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa
 from .oczyszczanie import maskuj_tekst, oczysc_tekst
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .opisy_uslug import projekt_z_katalogu
 from .procesy import Proces
 from .ustawienia import Ustawienia
@@ -808,7 +808,6 @@ def _przygotuj_zakonczenie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, A
         "wysokie" if w_uzyciu else "srednie",
         "przerywa pracę, która właśnie trwa w sesji." if w_uzyciu else "sesja czeka na użytkownika; zakończenie przerwie tylko jej oczekiwanie.",
         "czesciowo", "Proces się zakończy, ale rozmowa zostaje na dysku: można ją wznowić poleceniem claude --resume.", szczegoly,
-        potwierdzenie_wpisem(zakonczenie_grup.SLOWO_POTWIERDZENIA, "Sesja jest w użyciu. Aby ją mimo to zakończyć, wpisz słowo") if w_uzyciu else None,
     )
 
 

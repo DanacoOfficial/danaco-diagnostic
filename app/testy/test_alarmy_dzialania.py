@@ -294,7 +294,7 @@ class TestAkcjiWyciszania(PodstawaAkcji):
 
     def test_wyciszenie_na_drugim_serwerze_idzie_poleceniem_podpisanym(self) -> None:
         self.sasiedzi.odpowiedzi.append({"ok": True, "opis": "Wyciszyć alarm?", "skutek": "", "ostrzezenia": [], "ryzyko": "niskie", "ryzyko_opis": "Niskie ryzyko — próba.",
-                                         "odwracalne": "tak", "cofniecie": "Tak.", "szczegoly": [], "potwierdzenie_dodatkowe": None})
+                                         "odwracalne": "tak", "cofniecie": "Tak.", "szczegoly": []})
         przygotowanie = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": "kopie:brak:krytyczny", "na": "rano"}, serwer="danaco-server")
         serwer, tresc, _ = self.sasiedzi.wyslane[0]
         self.assertEqual((serwer, tresc["akcja"], tresc["tryb"], tresc["cel"]), ("danaco-server", wyciszenia_alarmow.WYCISZ, "przygotuj", {"alarm": "kopie:brak:krytyczny", "na": "rano"}))

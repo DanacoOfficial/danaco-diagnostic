@@ -904,7 +904,7 @@ function blokBlokadyZWizyty(w) {
   else powod = powodBlokadyNapraw(serwer);
   const komentarz = skroconyTekst(("Wizyta: " + tekstLub(w.witryna, "")).replace(/'/g, ""), 80);
   return blok({ klucz: "odw-blokada", tytul: "Blokada adresu", klasaTytulu: "k-tytul-karty" },
-    h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Zapora serwera " + tekstLub(serwer, "—") + " odrzuci cały ruch przychodzący z tego adresu. Przed blokadą zobaczysz skutki i wpiszesz adres."),
+    h("p", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Zapora serwera " + tekstLub(serwer, "—") + " odrzuci cały ruch przychodzący z tego adresu. Przed blokadą zobaczysz skutki i zatwierdzisz ją w oknie potwierdzenia."),
     h("div", { klasa: "formularz-zarzadzania-przyciski", klucz: "odw|blokada|przyciski" },
       przyciskAkcji({
         klucz: "odw|blokada|zablokuj", tekst: "Zablokuj adres", maly: false, wariant: "przycisk-obrys", dostepna: !powod, powodBlokady: powod,

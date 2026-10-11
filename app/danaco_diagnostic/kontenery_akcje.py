@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from . import kontenery
 from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .oczyszczanie import oczysc_tekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -223,7 +223,7 @@ def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any
         f"Usunąć zatrzymany kontener {nazwa} z serwera {ustawienia.serwer}?", ostrzezenia, "srednie",
         "usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają.", "czesciowo",
         "Kontener można utworzyć od nowa z jego obrazu (dla projektu Docker Compose poleceniem docker compose up), ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.",
-        fakty, potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie kontenera, wpisz jego nazwę"),
+        fakty,
     )
 
 
@@ -262,12 +262,10 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         ostrzezenia.append(f"W tym samym projekcie działają: {', '.join(towarzysze[:6])}{' i inne' if len(towarzysze) > 6 else ''}. Mogą zależeć od tego kontenera.")
     if akcja == ZATRZYMAJ:
         return OpisAkcji(f"Zatrzymać kontener {nazwa} na serwerze {serwer}?", ostrzezenia + ["Po zatrzymaniu kontener nie wstanie sam, dopóki go nie uruchomisz."],
-                         "wysokie" if towarzysze else "srednie", "zatrzymanie przerywa pracę usługi w kontenerze.", "tak", "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty,
-                         potwierdzenie_wpisem(nazwa, "Aby potwierdzić zatrzymanie kontenera, wpisz jego nazwę"))
+                         "wysokie" if towarzysze else "srednie", "zatrzymanie przerywa pracę usługi w kontenerze.", "tak", "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty)
     return OpisAkcji(f"Uruchomić ponownie kontener {nazwa} na serwerze {serwer}?", ostrzezenia,
                      "wysokie" if towarzysze or chroniony else "srednie", "restart chronionego kontenera przerywa pracę usług, które z niego korzystają." if chroniony else "restart na chwilę przerywa pracę usługi w kontenerze.", "czesciowo",
-                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty,
-                     potwierdzenie_wpisem(nazwa, "Aby potwierdzić restart chronionego kontenera, wpisz jego nazwę") if chroniony else None)
+                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty)
 
 
 def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:

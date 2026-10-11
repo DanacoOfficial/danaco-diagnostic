@@ -20,7 +20,6 @@ import secrets
 import stat
 import subprocess
 import time
-import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -41,7 +40,6 @@ MAKS_WPISOW_AKCJI = 100
 MAKS_WPISOW_OPROZNIANIA = 50000
 PACZKA_OPROZNIANIA = 200
 MAKS_ELEMENTOW_W_DZIENNIKU = 500
-SLOWO_OPROZNIANIA = "opróżnij"
 MAKS_ROZMIARY = 40
 LIMIT_KOPIOWANIA_S = 3600
 LIMIT_USUWANIA_S = 600
@@ -891,19 +889,13 @@ def usun_z_kosza(parametry: dict[str, Any], glowny: Path | None) -> dict[str, An
     return {"wyniki": wyniki}
 
 
-def _slowo_potwierdzenia(tekst: Any) -> str:
-    return unicodedata.normalize("NFC", tekst).strip().casefold() if isinstance(tekst, str) else ""
-
-
-def oproznij(parametry: dict[str, Any], glowny: Path | None) -> dict[str, Any]:
-    """Usuwa na stałe wszystkie wpisy kosza jednym działaniem, po wpisaniu słowa `SLOWO_OPROZNIANIA`.
+def oproznij(glowny: Path | None) -> dict[str, Any]:
+    """Usuwa na stałe wszystkie wpisy kosza jednym działaniem; strona pyta o zgodę zwykłym oknem potwierdzenia, a zaplecze niczego nie przepisuje.
 
     Wpisy są usuwane paczkami po `PACZKA_OPROZNIANIA`: wpisy jednego katalogu kosza jednym `rm` w tym katalogu otwartym i sprawdzonym
     raz (`_usun_wpisy_katalogu`), a wynik każdego sprawdza istnienie wpisu. Wynik ma kształt wyniku `kosz-usun`, więc trafia do dziennika
     przez `wpis_dziennika_paczki`. Powyżej `MAKS_WPISOW_OPROZNIANIA` wpisów albo po upływie `LIMIT_OPROZNIANIA_S` już w czasie przeglądania drzewa kosza
     pozostałe wpisy zostają do kolejnego opróżnienia (`obcieto`)."""
-    if _slowo_potwierdzenia(parametry.get("potwierdzenie")) != SLOWO_OPROZNIANIA:
-        raise BladPliku("potwierdzenie-niezgodne", "Wpisane słowo nie zgadza się z wymaganym — nic nie zostało usunięte.")
     korzenie = znajdz_korzenie(glowny)
     if not korzenie:
         raise BladPliku("brak-kosza", "Na tym serwerze nie ma kosza.")
@@ -1019,7 +1011,7 @@ def wykonaj(operacja: str, parametry: Any, zasady: ZasadyKosza, wejscie: BinaryI
         if operacja == "kosz-usun":
             return usun_z_kosza(parametry, glowny_kosz)
         if operacja == "kosz-oproznij":
-            return oproznij(parametry, glowny_kosz)
+            return oproznij(glowny_kosz)
         raise BladPliku("operacja-nieznana", f"Nieznana operacja: {operacja}.")
     korzenie: list[Korzen] | None = None
     if isinstance(parametry, dict):

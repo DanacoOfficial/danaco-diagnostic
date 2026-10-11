@@ -112,13 +112,12 @@ class TestZmianPoczty(PodstawaPoczty):
         for tajne in ("Tajne-Haslo-Do-Zobaczenia-Raz", "Wpisane-Haslo-12345"):
             self.assertNotIn(tajne, wszystko)
 
-    def test_odmowa_jest_w_dzienniku_bez_potwierdzenia_i_hasla(self) -> None:
-        self.poczta.wykonaj.side_effect = BladAkcji("potwierdzenie-niezgodne", "Wpisany adres nie zgadza się.")
-        status, _, dane = self.json("POST", "/api/poczta/konto-usun", {"id": "j", "potwierdzenie": "cos-innego@example.pl", "haslo": "Sekret-Sekret-12"}, self.naglowki)
-        self.assertEqual((status, dane["kod"]), (400, "potwierdzenie-niezgodne"))
+    def test_odmowa_jest_w_dzienniku_bez_hasla(self) -> None:
+        self.poczta.wykonaj.side_effect = BladAkcji("konto-chronione", "To konto jest chronione.")
+        status, _, dane = self.json("POST", "/api/poczta/konto-usun", {"id": "j", "haslo": "Sekret-Sekret-12"}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (409, "konto-chronione"))
         wpis = self.dziennik_poczty()[0]
-        self.assertIn("wynik=blad:potwierdzenie-niezgodne", wpis)
-        self.assertNotIn("cos-innego", wpis)
+        self.assertIn("wynik=blad:konto-chronione", wpis)
         self.assertNotIn("Sekret-Sekret-12", json.dumps(self.wpisy))
 
     def test_wszystkie_zmiany_sa_dostepne_i_zapisywane(self) -> None:

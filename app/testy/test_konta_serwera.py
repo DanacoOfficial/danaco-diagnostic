@@ -197,7 +197,8 @@ class TestZakladaniaKonta(PodstawaKont):
     def test_opis_w_oknie_potwierdzenia(self) -> None:
         opis = self.przygotuj(ks.UTWORZ, self.CEL)
         self.assertEqual(opis["opis"], "Założyć konto nowy na serwerze danaco-nexus?")
-        self.assertEqual((opis["ryzyko"], opis["odwracalne"], opis["potwierdzenie_dodatkowe"]), ("niskie", "czesciowo", None))
+        self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("niskie", "czesciowo"))
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("bez hasła i bez kluczy SSH", opis["ostrzezenia"][0])
 
     def test_zalozenie_konta_poza_piaskownica(self) -> None:
@@ -297,17 +298,20 @@ class TestBlokowaniaKont(PodstawaKont):
 class TestGrupKont(PodstawaKont):
     def test_dodanie_do_zwyklej_grupy(self) -> None:
         opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "jan", "grupa": "druzyna"})
-        self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]), ("niskie", None))
+        self.assertEqual(opis["ryzyko"], "niskie")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
         wynik = self.wykonaj(opis["token"])
         self.assertEqual(wynik["komunikat"], "Konto jan zostało dodane do grupy druzyna.")
         self.assertIn(["gpasswd", "--add", "jan", "druzyna"], self.wewnetrzne())
         self.assertIn("druzyna", next(c for c in self.odczyt()["konta"] if c["nazwa"] == "jan")["grupy"])
 
-    def test_grupa_wrazliwa_wymaga_wpisania_nazwy_konta(self) -> None:
+    def test_grupa_wrazliwa_ma_wysokie_ryzyko_i_nie_wymaga_wpisywania(self) -> None:
         opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": "docker"})
         self.assertEqual(opis["ryzyko"], "wysokie")
-        self.assertEqual(opis["potwierdzenie_dodatkowe"]["wpisz"], "ola")
-        self.assertEqual(self.kod_bledu(self.wykonaj, opis["token"], potwierdzenie="inne"), "potwierdzenie-niezgodne")
+        self.assertNotIn("potwierdzenie_dodatkowe", opis)
+        self.assertIn("szerokich uprawnieniach", " ".join(opis["ostrzezenia"]))
+        wynik = self.wykonaj(opis["token"])
+        self.assertEqual(wynik["komunikat"], "Konto ola zostało dodane do grupy docker.")
 
     def test_grupy_z_sudoers_sa_calkowicie_zablokowane(self) -> None:
         for grupa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
@@ -326,11 +330,12 @@ class TestGrupKont(PodstawaKont):
         for nazwa in ("druzyna", "nieuzywana", "komentarz"):
             self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["zablokowana"]), (False, False), nazwa)
 
-    def test_pozostale_grupy_wrazliwe_wymagaja_wpisania_nazwy_konta(self) -> None:
+    def test_pozostale_grupy_wrazliwe_maja_wysokie_ryzyko_bez_wpisywania(self) -> None:
         for grupa in ("ekran", "kvm", "users", "lacznik", "docker"):
             with self.subTest(grupa=grupa):
                 opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": grupa})
-                self.assertEqual((opis["ryzyko"], opis["potwierdzenie_dodatkowe"]["wpisz"]), ("wysokie", "ola"))
+                self.assertEqual(opis["ryzyko"], "wysokie")
+                self.assertNotIn("potwierdzenie_dodatkowe", opis)
 
     def test_sudoers_dolaczony_dyrektywa_include_i_pliki_nieczytelne(self) -> None:
         zapisz(self.korzen, "etc/sudoers", SUDOERS.replace("@includedir /etc/sudoers.d", "#include /etc/dodatek"))
@@ -367,7 +372,7 @@ class TestKontaNaDrugimSerwerze(PodstawaKont):
     def test_akcja_idzie_do_drugiego_serwera_i_jest_zapisana_w_dzienniku(self) -> None:
         opis = {
             "ok": True, "opis": "Zablokować konto jan na serwerze danaco-server?", "skutek": "", "ostrzezenia": ["x"], "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — x",
-            "odwracalne": "tak", "cofniecie": "Odblokuj.", "szczegoly": [], "potwierdzenie_dodatkowe": None,
+            "odwracalne": "tak", "cofniecie": "Odblokuj.", "szczegoly": [],
         }
         self.sasiedzi.odpowiedzi = [opis, {"ok": True, "komunikat": "Konto jan zostało zablokowane.", "szczegoly": {}}]
         token = self.przygotuj(ks.ZABLOKUJ, {"konto": "jan"}, serwer="danaco-server")["token"]

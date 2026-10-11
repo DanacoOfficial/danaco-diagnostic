@@ -75,10 +75,12 @@ async function otworzOknoPrzyciskiem(strona, przycisk) {
   await przycisk.click();
   await okno(strona).locator("#okno-wykonaj").waitFor({ timeout: 8000 });
 }
-async function potwierdz(strona, tekst) {
-  const p = okno(strona).locator("#okno-potwierdzenie");
-  if (tekst !== null) await p.fill(tekst);
+async function potwierdz(strona) {
   await okno(strona).locator("#okno-wykonaj").click();
+}
+async function oknoBezWpisywania(strona) {
+  const o = okno(strona);
+  return (await o.locator("input, textarea").count()) === 0 && !/\bwpisz/i.test(await o.innerText());
 }
 async function zamknijPoSukcesie(strona) {
   await okno(strona).locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
@@ -112,11 +114,10 @@ async function scenariuszZaporyBlokada(przegladarka) {
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("blokada: okno dostaje akcję, adres i komentarz", przygotowanie.akcja === "zablokuj-adres-w-zaporze" && przygotowanie.serwer === "danaco-nexus"
     && JSON.stringify(przygotowanie.cel) === JSON.stringify({ adres: "203.0.113.50", komentarz: "atak z sieci" }), JSON.stringify(przygotowanie));
-  wynik("blokada: okno wymaga wpisania adresu", (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "203.0.113.50");
-  await potwierdz(strona, "203.0.113.5");
-  await strona.locator("#okno-blad-tekst").waitFor({ state: "visible", timeout: 5000 });
-  wynik("blokada: zły wpis niczego nie wykonuje", (await licznik()).wykonaj === 0);
-  await potwierdz(strona, "203.0.113.50");
+  wynik("blokada: okno nie wymaga wpisywania adresu, ma ryzyko i przyciski Zablokuj oraz Anuluj", await oknoBezWpisywania(strona) && /Ryzyko/.test(await okno(strona).innerText())
+    && (await okno(strona).locator("button", { hasText: "Anuluj" }).count()) === 1);
+  wynik("blokada: samo otwarcie okna niczego nie wykonuje", (await licznik()).wykonaj === 0);
+  await potwierdz(strona);
   const poczatek = Date.now();
   await zamknijPoSukcesie(strona);
   const wiersz = strona.locator("#tabela-zapora tbody tr", { hasText: "203.0.113.50" });
@@ -128,8 +129,8 @@ async function scenariuszZaporyBlokada(przegladarka) {
   wynik("blokada: formularz jest wyczyszczony po wykonaniu", wpisane === "203.0.113.50" || wpisane === "", wpisane);
 
   await otworzOknoPrzyciskiem(strona, wiersz.locator("button"));
-  wynik("blokada: zdjęcie blokady ma własny tytuł i słowa potwierdzenia", /Zdjąć blokadę zapory\?/.test(await okno(strona).locator("h2").innerText()) && (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "usuń regułę");
-  await potwierdz(strona, "usuń regułę");
+  wynik("blokada: zdjęcie blokady ma własny tytuł i nie wymaga wpisywania słów", /Zdjąć blokadę zapory\?/.test(await okno(strona).locator("h2").innerText()) && await oknoBezWpisywania(strona));
+  await potwierdz(strona);
   await zamknijPoSukcesie(strona);
   await strona.waitForFunction(() => !/203\.0\.113\.50/.test(document.querySelector("#tabela-zapora").textContent), null, { timeout: 4000 });
   wynik("blokada: po zdjęciu blokady reguła znika z tabeli od razu", true);
@@ -156,8 +157,8 @@ async function scenariuszFail2ban(przegladarka) {
   await otworzOknoPrzyciskiem(strona, klucz(strona, "fail2ban|sshd|203.0.113.7|zdejmij"));
   const zdjecie = (await licznik()).ostatniePrzygotowanie;
   wynik("fail2ban: zdjęcie blokady wskazuje więzienie i adres", zdjecie.akcja === "zdejmij-blokade-fail2ban" && JSON.stringify(zdjecie.cel) === JSON.stringify({ wiezienie: "sshd", adres: "203.0.113.7" }), JSON.stringify(zdjecie));
-  wynik("fail2ban: okno wymaga wpisania adresu", (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "203.0.113.7");
-  await potwierdz(strona, "203.0.113.7");
+  wynik("fail2ban: okno nie wymaga wpisywania adresu", await oknoBezWpisywania(strona));
+  await potwierdz(strona);
   await zamknijPoSukcesie(strona);
   await strona.waitForFunction(() => !/203\.0\.113\.7\b/.test(document.querySelector("#tabela-fail2ban").textContent), null, { timeout: 4000 });
   wynik("fail2ban: zdjęty adres znika z listy od razu, drugi zostaje", /2001:db8::5/.test(await tabela.innerText()));
@@ -257,10 +258,10 @@ async function scenariuszDostepu(przegladarka) {
   await otworzOknoPrzyciskiem(strona, dodaj);
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("dostęp: okno dostaje konto i wiersz klucza", przygotowanie.akcja === "dodaj-klucz-ssh" && przygotowanie.cel.konto === "agent" && przygotowanie.cel.klucz === KLUCZ_PUBLICZNY, JSON.stringify(przygotowanie));
-  wynik("dostęp: okno wymaga wpisania nazwy konta", (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "agent");
-  await potwierdz(strona, "agent");
+  wynik("dostęp: okno nie wymaga wpisywania nazwy konta", await oknoBezWpisywania(strona));
+  await potwierdz(strona);
   await zamknijPoSukcesie(strona);
-  wynik("dostęp: wykonanie dopisuje klucz do wskazanego konta", (await licznik()).bezpieczenstwo.akcja === "dodaj-klucz-ssh" && (await licznik()).bezpieczenstwo.potwierdzenie === "agent");
+  wynik("dostęp: wykonanie dopisuje klucz do wskazanego konta, bez pola z wpisanym słowem", (await licznik()).bezpieczenstwo.akcja === "dodaj-klucz-ssh" && !(await licznik()).bezpieczenstwo.pola.includes("potwierdzenie"));
   wynik("dostęp: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
@@ -279,11 +280,9 @@ async function scenariuszKont(przegladarka) {
   await otworzOknoPrzyciskiem(strona, klucz(strona, "konta|jan|usun"));
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("konta: usunięcie wskazuje konto i nie niesie sekretu", przygotowanie.akcja === "usun-konto" && JSON.stringify(przygotowanie.cel) === JSON.stringify({ konto: "jan" }) && !("sekret" in przygotowanie), JSON.stringify(przygotowanie));
-  wynik("konta: okno usuwania wymaga wpisania nazwy konta", (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "jan" && /Usunąć konto\?/.test(await okno(strona).locator("h2").innerText()));
-  await potwierdz(strona, "anna-kowalska");
-  await strona.locator("#okno-blad-tekst").waitFor({ state: "visible", timeout: 5000 });
-  wynik("konta: zła nazwa nie usuwa konta", (await licznik()).wykonaj === 0);
-  await potwierdz(strona, "jan");
+  wynik("konta: okno usuwania pyta o usunięcie konta i nie wymaga wpisywania jego nazwy", await oknoBezWpisywania(strona) && /Usunąć konto\?/.test(await okno(strona).locator("h2").innerText()));
+  wynik("konta: samo otwarcie okna nie usuwa konta", (await licznik()).wykonaj === 0);
+  await potwierdz(strona);
   await zamknijPoSukcesie(strona);
   await strona.waitForFunction(() => !/\bjan\b/.test(document.querySelector("#tabela-konta").textContent), null, { timeout: 4000 });
   wynik("konta: usunięte konto znika z listy od razu", (await wiersz("jan").count()) === 0);
@@ -314,11 +313,11 @@ async function scenariuszHasla(przegladarka) {
   const tekstOkna = await okno(strona).innerText();
   wynik("hasło: okno potwierdzenia nie pokazuje hasła", !tekstOkna.includes(HASLO));
   wynik("hasło: pola formularza są już puste", (await pole(strona, "nowe-haslo").inputValue()) === "" && (await pole(strona, "powtorz-haslo").inputValue()) === "");
-  wynik("hasło: okno wymaga wpisania nazwy konta", (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "anna-kowalska");
-  await potwierdz(strona, "anna-kowalska");
+  wynik("hasło: okno nie wymaga wpisywania nazwy konta", await oknoBezWpisywania(strona));
+  await potwierdz(strona);
   await zamknijPoSukcesie(strona);
   const wpis = (await licznik()).bezpieczenstwo;
-  wynik("hasło: wykonanie nie niesie hasła, tylko token i potwierdzenie", wpis.akcja === "ustaw-haslo-konta" && !wpis.pola.includes("sekret") && JSON.stringify(wpis).indexOf(HASLO) === -1, JSON.stringify(wpis));
+  wynik("hasło: wykonanie nie niesie hasła, tylko token", wpis.akcja === "ustaw-haslo-konta" && !wpis.pola.includes("sekret") && JSON.stringify(wpis).indexOf(HASLO) === -1, JSON.stringify(wpis));
   const pamiec = await strona.evaluate((haslo) => ({
     tekst: document.body.innerText.includes(haslo), html: document.documentElement.outerHTML.includes(haslo),
     magazyny: JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).includes(haslo),
@@ -343,8 +342,8 @@ async function scenariuszKartyWizyty(przegladarka) {
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("wizyta: blokada dostaje adres wizyty, serwer wizyty i komentarz z witryną", przygotowanie.akcja === "zablokuj-adres-w-zaporze" && przygotowanie.serwer === "danaco-nexus"
     && przygotowanie.cel.adres === "91.201.1.1" && przygotowanie.cel.komentarz === "Wizyta: danaco-nexus.pl", JSON.stringify(przygotowanie));
-  wynik("wizyta: okno wymaga wpisania adresu", (await okno(strona).locator("#okno-potwierdzenie").getAttribute("data-wymagane")) === "91.201.1.1");
-  await potwierdz(strona, "91.201.1.1");
+  wynik("wizyta: okno nie wymaga wpisywania adresu", await oknoBezWpisywania(strona));
+  await potwierdz(strona);
   await zamknijPoSukcesie(strona);
   wynik("wizyta: blokada wykonana", (await licznik()).bezpieczenstwo.cel.adres === "91.201.1.1");
   await strona.evaluate(() => { location.hash = "#/serwer/danaco-nexus/zapora"; });

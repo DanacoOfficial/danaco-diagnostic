@@ -96,7 +96,6 @@ STATUSY_BLEDOW = {
     "klucz-niepoprawny": HTTPStatus.FORBIDDEN,
     "poczta-niedostepna": HTTPStatus.SERVICE_UNAVAILABLE,
     "haslo-za-krotkie": HTTPStatus.BAD_REQUEST,
-    "potwierdzenie-niezgodne": HTTPStatus.BAD_REQUEST,
     "cel-niedozwolony": HTTPStatus.CONFLICT,
     "cel-zmienil-sie": HTTPStatus.CONFLICT,
     "akcja-nieznana": HTTPStatus.BAD_REQUEST,
@@ -872,8 +871,8 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **self._kosz_zmiana("kosz-usun", {"wpisy": zadanie.get("wpisy")}, serwer, LIMIT_PRZYWRACANIA_S)})
 
     def _kosz_oproznij(self) -> None:
-        zadanie, serwer = self._pliki_zalogowany("kosz")
-        self._json({"ok": True, **self._kosz_zmiana("kosz-oproznij", {"potwierdzenie": zadanie.get("potwierdzenie")}, serwer, LIMIT_PRZYWRACANIA_S)})
+        _, serwer = self._pliki_zalogowany("kosz")
+        self._json({"ok": True, **self._kosz_zmiana("kosz-oproznij", {}, serwer, LIMIT_PRZYWRACANIA_S)})
 
     def _pliki_pobierz(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1008,7 +1007,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **wynik})
 
     def _dziennik_poczty(self, operacja: str, cel: dict[str, Any], blad: BladAkcji | None) -> None:
-        """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła ani wpisane potwierdzenia."""
+        """Wpis o zmianie poczty; w celu są tylko adresy i identyfikatory, nigdy hasła."""
         if blad is None:
             dziennik.akcja("info", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         else:

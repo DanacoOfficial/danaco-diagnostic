@@ -17,7 +17,7 @@ from typing import Any
 
 from . import eksplorator, konta_serwera, kosz_wpisy, poza_piaskownica
 from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -165,7 +165,6 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              "Hasło trafia do systemu jednorazowo i nie jest zapisywane w dzienniku ani nigdzie wyświetlane."],
             "wysokie", "każdy, kto zna nowe hasło, może zalogować się na to konto.", "nie", "Hasła nie da się odczytać ani przywrócić. Kolejne hasło ustawia się tym samym przyciskiem.",
             [("Konto", nazwa), ("Powłoka", konto.powloka or "brak")],
-            potwierdzenie_wpisem(nazwa, "Aby potwierdzić ustawienie hasła, wpisz nazwę konta"),
         )
     with contextlib.ExitStack() as stos:
         konto, katalog_domowy = _sprawdz_usuniecie(k, ustawienia, nazwa, stos)
@@ -180,7 +179,6 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         "wysokie", "konto i jego uprawnienia przestaną istnieć, a pliki konta zostają tylko w koszu.", "czesciowo",
         "Katalog domowy można przywrócić z kosza w eksploratorze plików, ale samo konto trzeba założyć od nowa.",
         [("Konto", nazwa), ("Numer konta (UID)", str(konto.uid_liczba)), ("Katalog domowy", dom or "brak")],
-        potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie konta, wpisz nazwę konta"),
     )
 
 

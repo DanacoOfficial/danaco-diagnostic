@@ -20,7 +20,6 @@ import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.js";
 import { widokZadanie } from "../zadania/zadania.js";
-import { poleTekstowe } from "../../wspolne/zarzadzanie.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { widokCelStrony, widokStrony } from "../strony/strony.js";
 import { widokPulpit } from "../pulpit/pulpit.js";
@@ -385,21 +384,14 @@ function pasekZaznaczonychKosza(serwer) {
 }
 
 /* ---------- Kosz: opróżnianie jednym działaniem, przedrostek klas „kosz-oproznij-” ----------
-   Jedno działanie na cały kosz po wpisaniu słowa; na serwerze to jeden wpis w historii napraw (akcja kosz-oproznij). */
-const SLOWO_OPROZNIANIA_KOSZA = "opróżnij";
-
-function slowoOproznianiaZgodne(wpisane) {
-  return String(wpisane).normalize("NFC").trim().toLocaleLowerCase("pl") === SLOWO_OPROZNIANIA_KOSZA;
-}
-
+   Jedno działanie na cały kosz po zwykłym potwierdzeniu przyciskiem; na serwerze to jeden wpis w historii napraw (akcja kosz-oproznij). */
 async function oproznijKosz(serwer) {
   const kz = app.kosz;
-  const o = kz.oproznianie;
-  if (kz.zajete || !o || !slowoOproznianiaZgodne(o.slowo)) return;
+  if (kz.zajete || !kz.oproznianie) return;
   kz.zajete = "oproznij";
   kz.komunikat = null;
   odswiezWidok();
-  const w = await zapytaniePlikow("/api/kosz/oproznij", { serwer, potwierdzenie: o.slowo.normalize("NFC").trim() }, LIMIT_PRZYWRACANIA_MS);
+  const w = await zapytaniePlikow("/api/kosz/oproznij", { serwer }, LIMIT_PRZYWRACANIA_MS);
   kz.zajete = null;
   kz.oproznianie = null;
   kz.zaznaczone = new Set();
@@ -422,19 +414,16 @@ function panelOproznianiaKosza(serwer, d) {
   if (!o) {
     return h("p", { klasa: "przycisk-rzad", klucz: "kosz-oproznij-start" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: kz.zajete ? true : null,
-        opis: "Usuwa na stałe wszystko, co leży w koszu, jednym działaniem. Przed usunięciem trzeba wpisać słowo potwierdzenia.",
-        onclick: () => { kz.oproznianie = { slowo: "" }; odswiezWidok(); } }, "Opróżnij cały kosz"));
+        opis: "Usuwa na stałe wszystko, co leży w koszu, jednym działaniem. Przed usunięciem pokaże skutki i poprosi o potwierdzenie.",
+        onclick: () => { kz.oproznianie = {}; odswiezWidok(); } }, "Opróżnij cały kosz"));
   }
-  const zgodne = slowoOproznianiaZgodne(o.slowo);
   const liczba = (d.obcieto ? "ponad " : "") + ilosc(d.wpisy.length, "wpis", "wpisy", "wpisów");
   return h("form", { klasa: "kosz-oproznij-panel", klucz: "kosz-oproznij-panel", novalidate: true, autocomplete: "off", "aria-label": "Potwierdzenie opróżnienia kosza",
     onsubmit: (e) => { e.preventDefault(); oproznijKosz(serwer); } },
   h("p", { klasa: "kosz-oproznij-ostrzezenie", rola: "alert" }, "Opróżnisz cały kosz (w koszu: " + liczba + "). Wszystko zostanie usunięte na stałe, także wpisy ukryte przez filtry. Tego nie da się cofnąć."),
-  poleTekstowe({ klucz: "kosz-oproznij-slowo", etykieta: "Aby potwierdzić, wpisz słowo: " + SLOWO_OPROZNIANIA_KOSZA, wartosc: o.slowo, maks: 30,
-    zmiana: (v) => { o.slowo = v; odswiezWidok(); } }),
   h("div", { klasa: "przycisk-rzad", klucz: "kosz-oproznij-przyciski" },
-    h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "kosz-oproznij-wykonaj", "aria-disabled": zgodne && !trwa ? null : "true",
-      opis: zgodne ? null : "Wpisz słowo „" + SLOWO_OPROZNIANIA_KOSZA + "”, żeby odblokować usunięcie." }, trwa ? "Opróżniam…" : "Opróżnij kosz na stałe"),
+    h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "kosz-oproznij-wykonaj", "aria-disabled": trwa ? "true" : null,
+      opis: "Usuwa na stałe wszystkie wpisy kosza. Tego nie da się cofnąć." }, trwa ? "Opróżniam…" : "Opróżnij kosz na stałe"),
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: trwa ? true : null, onclick: () => { kz.oproznianie = null; odswiezWidok(); } }, "Anuluj")));
 }
 

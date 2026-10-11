@@ -41,13 +41,13 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     zrodlo: "Skąd ruch jest przepuszczany. „Anywhere” oznacza każdy adres.",
     komentarz: "Opis reguły zapisany przy jej dodaniu.",
     wersje: "Czy reguła działa dla adresów IPv4, IPv6 albo obu.",
-    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły obejmujące port SSH albo diagnostyki, reguły bez portu oraz reguły na łączach WireGuard i sieci prywatnej są chronione.",
+    akcja: "Usunięcie reguły wymaga potwierdzenia w oknie. Reguły obejmujące port SSH albo diagnostyki, reguły bez portu oraz reguły na łączach WireGuard i sieci prywatnej są chronione.",
   },
 });
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
-  usunRegule: "Usuwa regułę (razem z odpowiednikiem IPv6) z zapory. Ruch dopuszczany przez nią zostanie zablokowany. Wymaga potwierdzenia i wpisania słów „usuń regułę”.",
-  dodajRegule: "Dodaje regułę przepuszczającą ruch przychodzący. Wymaga potwierdzenia i wpisania numeru portu.",
+  usunRegule: "Usuwa regułę (razem z odpowiednikiem IPv6) z zapory. Ruch dopuszczany przez nią zostanie zablokowany. Wymaga potwierdzenia.",
+  dodajRegule: "Dodaje regułę przepuszczającą ruch przychodzący. Wymaga potwierdzenia.",
 });
 
 Object.assign(OPISY.zarzadzanie.pola, {
@@ -82,7 +82,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
   fail2ban: {
     adres: "Adres, który Fail2ban zablokował po serii nieudanych prób logowania albo innych naruszeń.",
     wiezienie: "Reguła Fail2ban, która zablokowała adres, np. sshd dla logowań przez SSH.",
-    akcja: "Zdjęcie blokady pozwala adresowi znowu się łączyć. „Zablokuj w zaporze” dodaje stałą blokadę w UFW. Oba działania wymagają potwierdzenia i wpisania adresu.",
+    akcja: "Zdjęcie blokady pozwala adresowi znowu się łączyć. „Zablokuj w zaporze” dodaje stałą blokadę w UFW. Oba działania wymagają potwierdzenia.",
   },
   dockerPorty: {
     kontener: "Kontener, który publikuje port na serwerze, wraz z projektem Compose.",
@@ -93,9 +93,9 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
 });
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
-  zablokujAdres: "Dodaje na początku zapory regułę odrzucającą cały ruch przychodzący z podanego adresu albo sieci. Nie obejmuje portów opublikowanych przez Docker. Wymaga potwierdzenia i wpisania adresu.",
-  zdejmijBlokade: "Usuwa regułę blokującą adres. Adres znów będzie mógł łączyć się z serwerem. Wymaga potwierdzenia i wpisania słów „usuń regułę”.",
-  zdejmijBlokadeFail2ban: "Zdejmuje blokadę Fail2ban z tego adresu w tym więzieniu. Wymaga potwierdzenia i wpisania adresu.",
+  zablokujAdres: "Dodaje na początku zapory regułę odrzucającą cały ruch przychodzący z podanego adresu albo sieci. Nie obejmuje portów opublikowanych przez Docker. Wymaga potwierdzenia.",
+  zdejmijBlokade: "Usuwa regułę blokującą adres. Adres znów będzie mógł łączyć się z serwerem. Wymaga potwierdzenia.",
+  zdejmijBlokadeFail2ban: "Zdejmuje blokadę Fail2ban z tego adresu w tym więzieniu. Wymaga potwierdzenia.",
   zablokujWZaporze: "Dodaje stałą blokadę tego adresu w zaporze UFW. Nie da się zablokować adresu, z którego łączysz się teraz, ani serwerów Danaco. Wymaga potwierdzenia.",
 });
 

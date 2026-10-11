@@ -45,26 +45,23 @@ function przygotowanie(d, cialo, scenariusz) {
   if (cialo.akcja === "usun-sesje-claude") {
     const opis = d.przygotowania[cialo.cel && cialo.cel.sesja];
     if (!opis) return [409, { ok: false, kod: "cel-niedozwolony", komunikat: "Sesja działa (proces Claude PID 7100). Najpierw ją zakończ, a potem usuń." }];
-    tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel, potwierdzenie: null });
+    tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel });
     return [200, Object.assign({ ok: true, token, wygasa_s: scenariusz.wygasa_s }, opis)];
   }
   const proces = d.procesy[String(cialo.cel && cialo.cel.pid)];
   if (!proces) return [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Ten proces już nie istnieje albo jego numer dostał inny program. Odśwież stronę." }];
-  const potwierdzenie = proces.w_uzyciu ? { wpisz: "zakończ", tekst: "Sesja jest w użyciu. Aby ją mimo to zakończyć, wpisz słowo: zakończ" } : null;
-  tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel, potwierdzenie: potwierdzenie && potwierdzenie.wpisz });
+  tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel });
   return [200, {
     ok: true, token, wygasa_s: scenariusz.wygasa_s,
     opis: "Zakończyć sesję Claude (PID " + cialo.cel.pid + ") na serwerze " + cialo.serwer + "?", skutek: proces.ostrzezenia.join(" "), ostrzezenia: proces.ostrzezenia,
     ryzyko: proces.w_uzyciu ? "wysokie" : "srednie", ryzyko_opis: proces.w_uzyciu ? "Wysokie ryzyko — przerywa pracę, która właśnie trwa w sesji." : "Średnie ryzyko — sesja czeka na użytkownika.",
     odwracalne: "czesciowo", cofniecie: "Proces się zakończy, ale rozmowa zostaje na dysku.", szczegoly: [{ etykieta: "Proces", wartosc: "ccd-cli (PID " + cialo.cel.pid + ")" }],
-    potwierdzenie_dodatkowe: potwierdzenie,
   }];
 }
 
 function wykonanie(l, cialo) {
   const wpis = tokeny.get(cialo.token);
   tokeny.delete(cialo.token);
-  if (wpis.potwierdzenie && cialo.potwierdzenie !== wpis.potwierdzenie) return [409, { ok: false, kod: "potwierdzenie-niezgodne", komunikat: "Wpisany tekst nie zgadza się z wymaganym — nic nie zostało zmienione." }];
   l.wykonania.push({ akcja: wpis.akcja, cel: wpis.cel, potwierdzenie: cialo.potwierdzenie || null });
   if (wpis.akcja === "usun-sesje-claude") {
     l.usuniete.push(wpis.cel.sesja);
