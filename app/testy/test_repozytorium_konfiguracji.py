@@ -513,10 +513,19 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
 
     def test_testy_pozostalych_katalogow_buduja_wlasciwe_polecenia(self) -> None:
         (self.korzen / "danaco-code-cli-config").mkdir(exist_ok=True)
-        with mock.patch.object(wdrozenie_konfiguracji, "_uruchom", return_value={"kod": 0, "wyjscie": "", "polecenie": "", "przekroczono_czas": False, "obcieto": False, "czas_s": 0}) as uruchom:
-            wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-code-cli-config", ["tests.test_deploy"])
+        self.zapisz_plik("danaco-code-cli-config/tests/run-tests.sh", "#!/bin/sh\n")
+        wynik_uruchomienia = {"kod": 0, "wyjscie": "", "polecenie": "", "przekroczono_czas": False, "obcieto": False, "czas_s": 0}
+        with mock.patch.object(wdrozenie_konfiguracji, "_uruchom", return_value=wynik_uruchomienia) as uruchom:
+            wdrozenie_konfiguracji.testy(str(self.korzen), "danaco-code-cli-config", ["tests.test_deploy", "standardy"])
+            wdrozenie_konfiguracji.testy(str(self.korzen), KATALOG, ["opisy", "hooki-i-straze"])
+            wdrozenie_konfiguracji.testy(str(self.korzen), KATALOG)
         polecenia = [wywolanie.args[0] for wywolanie in uruchom.call_args_list]
         self.assertEqual(polecenia[0], ["/usr/bin/python3", "-m", "unittest", "tests.test_deploy"])
+        self.assertEqual(polecenia[1], ["sh", str(self.korzen / "danaco-code-cli-config/tests/run-tests.sh")])
+        self.assertEqual(polecenia[2], [str(self.korzen / KATALOG / "tests/danaco-config-testy"), "opisy"])
+        self.assertEqual(polecenia[3], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
+        self.assertEqual(polecenia[4], [str(self.korzen / KATALOG / "tests/danaco-config-testy")])
+        self.assertEqual(polecenia[5], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
 
     def test_dawny_katalog_claude_code_config_jest_nieznany(self) -> None:
         with self.assertRaises(BladPliku) as kontekst:

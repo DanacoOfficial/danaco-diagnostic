@@ -1,0 +1,14 @@
+@layer aplikacja {
+  .config-zmiany-lista { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .config-zmiany-pozycja { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }
+  .config-zmiany-glowa { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .config-zmiany-skrot { padding: 1px 8px; border-radius: var(--promien-pola); background: var(--powierzchnia-chlodna); color: var(--tekst-silny); }
+  .config-zmiany-temat { margin: 0; color: var(--tekst-silny); font-weight: 600; overflow-wrap: anywhere; }
+  .config-zmiany-miejsca { margin: 0; }
+  .config-zmiany-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .config-zmiany-plik { margin: 8px 0 4px; }
+  .config-zmiany-dalej { display: flex; justify-content: center; padding-top: 12px; }
+  @media (forced-colors: active) {
+    .config-zmiany-pozycja { border-color: CanvasText; }
+  }
+}

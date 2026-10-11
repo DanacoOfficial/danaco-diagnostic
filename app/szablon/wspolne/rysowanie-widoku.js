@@ -19,6 +19,7 @@ import { pobierzSzczegolyZadania } from "../komponenty/zadania/zadania.js";
 import { pobierzHistorieAlarmowGdyPotrzebna } from "../komponenty/alarmy-dzialania/alarmy-dzialania.js";
 import { pobierzDziennikGdyPotrzebny } from "../komponenty/historia-napraw/historia-napraw.js";
 import { pobierzObszarZarzadzania } from "./zarzadzanie.js";
+import { pobierzDaneConfig } from "./config-dane.js";
 import { bezpiecznie } from "./rejestr-obszarow.js";
 import { kolejnoscSerwerow, wylaczony } from "./serwery.js";
 import { pobierzSzczegolyStronGdyPotrzebne } from "../komponenty/strony/strony.js";
@@ -115,6 +116,7 @@ export function rysujWidok(o) {
   pobierzDziennikiUslugGdyPotrzebne(t);
   pobierzPorzadekGdyPotrzebny(t);
   pobierzSesjeClaude(t);
+  pobierzDaneConfig(t);
 }
 
 export function odswiezWidok() {

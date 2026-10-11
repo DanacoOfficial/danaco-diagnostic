@@ -28,6 +28,7 @@ import sys
 import tempfile
 import time
 import zlib
+from urllib.parse import quote
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -35,6 +36,7 @@ from pathlib import Path
 
 from danaco_diagnostic.strona import wygeneruj
 
+from . import dane_config
 from .stan_probny import porzadek_probny, stan_zbiorczy, szczegoly_stron
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI
 
@@ -100,11 +102,15 @@ TRASY_STALE_BEZ_SERWERA = (
     "#/poczta", "#/poczta/konto/j", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/domena/e",
     "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1", "#/poczta/skrzynka/j/i1/m1",
     "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/danaco-nexus%3A1",
+    "#/danaco-config", "#/danaco-config/alarmy", "#/danaco-config/raport", "#/danaco-config/wersje", "#/danaco-config/konfiguracja", "#/danaco-config/historia",
+    "#/danaco-config/miejsce/diagnostic%2Fasystent", "#/danaco-config/miejsce/e-kancelaria%2Fasystent-klienta", "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja",
     "#/nie/ma/takiej",
 )
 TRASY_PLIKOW = (
     "pliki", "pliki/%2Fsrv%2Fdane", "pliki/%2Fsrv%2Fdane?plik=notatki.txt", "pliki/%2Fetc%2Fcaddy?plik=Caddyfile", "pliki/%2Fdanaco-nexus%2Fdanaco-trash",
     "edycja/%2Fetc%2Fhosts", "terminal",
+    "konfiguracja", f"konfiguracja/{quote(dane_config.PLIK_DOKUMENTACJI, safe='')}", f"konfiguracja/{quote(dane_config.PLIK_DOKUMENTACJI, safe='')}?karta=roznice",
+    f"konfiguracja/{quote(dane_config.PLIK_DOKUMENTACJI, safe='')}?karta=historia", f"konfiguracja/{quote(dane_config.PLIK_USTAWIEN, safe='')}?karta=edycja",
 )
 
 
@@ -502,8 +508,12 @@ def _srodowisko_wezla() -> tuple[str, dict[str, str]]:
     return wezel, srodowisko
 
 
-def przygotuj_katalog_roboczy(katalog: Path, port: int) -> None:
-    """Stan serwera próbnego i strony z jednej, stałej chwili: te same dane i terminy w każdym przebiegu."""
+DANE_WIDOKOW_KONFIGURACJI = re.compile(r"config|konfiguracja")
+
+
+def przygotuj_katalog_roboczy(katalog: Path, port: int, dane_konfiguracji: Path | None = None) -> None:
+    """Stan serwera próbnego i strony z jednej, stałej chwili: te same dane i terminy w każdym przebiegu; `dane_konfiguracji` to katalog z odpowiedziami
+    zakładki Danaco Config i repozytorium konfiguracji (liczone raz na przebieg), kopiowane obok stanu."""
     stan = stan_zbiorczy([f"http://127.0.0.1:{port}"], CZAS_STALY)
     zapis = {"stan.json": stan, "porzadek.json": porzadek_probny(CZAS_STALY), "szczegoly-stron.json": szczegoly_stron(CZAS_STALY)}
     for nazwa, tresc in zapis.items():
@@ -512,16 +522,19 @@ def przygotuj_katalog_roboczy(katalog: Path, port: int) -> None:
     martwy = stan_zbiorczy(["http://127.0.0.1:1"], CZAS_STALY)
     (katalog / "offline.html").write_text(wygeneruj(martwy, SZABLON, WERSJA_W_STRONIE), encoding="utf-8")
     (katalog / "widoki.json").write_text(json.dumps(zbierz_widoki(), ensure_ascii=False), encoding="utf-8")
+    if dane_konfiguracji is not None:
+        for nazwa in ("danaco-config.json", "konfiguracja.json"):
+            shutil.copy(dane_konfiguracji / nazwa, katalog / nazwa)
 
 
-def _uruchom_podzial(wezel: str, srodowisko: dict[str, str], katalog_roboczy: Path, numer: int, liczba: int) -> tuple[int, str]:
+def _uruchom_podzial(wezel: str, srodowisko: dict[str, str], katalog_roboczy: Path, numer: int, liczba: int, dane_konfiguracji: Path | None) -> tuple[int, str]:
     with socket.create_server(("127.0.0.1", 0)) as gniazdo:
         port = gniazdo.getsockname()[1]
         dziennik = katalog_roboczy / f"podzial-{numer}.log"
         # Strona każdego podziału zna port własnego serwera próbnego, więc pliki stanu i strony powstają w osobnym katalogu.
         katalog_podzialu = katalog_roboczy / f"podzial-{numer}"
         katalog_podzialu.mkdir()
-        przygotuj_katalog_roboczy(katalog_podzialu, port)
+        przygotuj_katalog_roboczy(katalog_podzialu, port, dane_konfiguracji)
         with dziennik.open("w", encoding="utf-8") as plik:
             deskryptor = gniazdo.fileno()
             proces = subprocess.Popen([wezel, str(SKRYPT_ZRZUTOW), str(katalog_podzialu), str(port), f"{numer}/{liczba}", str(deskryptor)], env=srodowisko,
@@ -565,7 +578,12 @@ def zrob_zrzuty(wyjscie: Path, procesy: int = DOMYSLNE_PROCESY_PRZEGLADARKI, wid
     raport = RaportZrzutow()
     with tempfile.TemporaryDirectory(prefix="danaco-zrzuty-") as katalog, ThreadPoolExecutor(max_workers=procesy) as wykonawca:
         katalog_roboczy = Path(katalog)
-        wyniki = list(wykonawca.map(lambda numer: _uruchom_podzial(wezel, srodowisko, katalog_roboczy, numer, procesy), range(1, procesy + 1)))
+        dane_konfiguracji = None
+        if not widoki or any(DANE_WIDOKOW_KONFIGURACJI.search(fragment) for fragment in widoki.split(",")):
+            dane_konfiguracji = katalog_roboczy / "dane-konfiguracji"
+            dane_konfiguracji.mkdir()
+            dane_config.zapisz_dane(dane_konfiguracji, CZAS_STALY.timestamp(), katalog_roboczy / "budowa-danych")
+        wyniki = list(wykonawca.map(lambda numer: _uruchom_podzial(wezel, srodowisko, katalog_roboczy, numer, procesy, dane_konfiguracji), range(1, procesy + 1)))
     raport.czas_s = time.monotonic() - poczatek
     for numer, (kod, dziennik) in enumerate(wyniki, start=1):
         if kod == KOD_BRAK_PRZEGLADARKI:

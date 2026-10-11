@@ -24,6 +24,10 @@ import { poleTekstowe } from "../../wspolne/zarzadzanie.js";
 import { kolejnoscSerwerow } from "../../wspolne/serwery.js";
 import { widokCelStrony, widokStrony } from "../strony/strony.js";
 import { widokPulpit } from "../pulpit/pulpit.js";
+import { widokZakladkiConfig } from "../zakladka-config/zakladka-config.js";
+import { widokMiejscaConfig } from "../config-miejsce/config-miejsce.js";
+import { widokEdycjiConfig } from "../config-edycja/config-edycja.js";
+import { widokKonfiguracji } from "../repozytorium-konfiguracji/repozytorium-konfiguracji.js";
 import { widokSerwer } from "../strona-serwera/strona-serwera.js";
 import { widokObszar } from "../strona-obszaru/strona-obszaru.js";
 import { widokAlarm, widokGrupa, widokKontener, widokMaszyna, widokProces, widokSesja, widokUsluga } from "../szczegoly/szczegoly.js";
@@ -509,6 +513,9 @@ export function zbudujWidok(t) {
     case "sesja": return widokSesja(t);
     case "alarm": return widokAlarm(t);
     case "grupa": return widokGrupa(t);
+    case "danaco-config": return widokZakladkiConfig(t);
+    case "danaco-config-miejsce": return widokMiejscaConfig(t);
+    case "danaco-config-edycja": return widokEdycjiConfig(t);
     case "pomoc": return widokPomoc(t);
     case "profil": return widokProfil();
     case "strony": return widokStrony();
@@ -522,6 +529,7 @@ export function zbudujWidok(t) {
     case "odwiedziny-wizyta": return widokWizytyOdwiedzin(t);
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
+    case "konfiguracja": return widokKonfiguracji(t);
     case "terminal": return widokTerminal(t);
     default: return widokBrak(t, t.serwer && !kolejnoscSerwerow().includes(t.serwer) ? "Serwera " + t.serwer + " nie ma w danych." : null);
   }

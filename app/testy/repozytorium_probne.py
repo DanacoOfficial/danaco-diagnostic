@@ -24,6 +24,9 @@ SKRYPT_TESTOW = """#!/bin/bash
 echo "testy $*"
 [ ! -e "$(dirname "$0")/niech-sie-nie-uda" ] || { echo "NIEZALICZONY wykaz"; exit 1; }
 """
+SKRYPT_TESTOW_HOOKOW = """#!/bin/sh
+echo "hooki"
+"""
 
 
 def operacja_poza_konfiguracja(operacja: str, parametry: Any, zasady: Any, wejscie: Any, wyjscie: Any) -> None:
@@ -55,6 +58,7 @@ class PrzypadekZRepozytorium(PrzypadekZKatalogiem):
             f"*\tskrypty\t{self.zywe}/skrypty\tdowiazanie", ""]))
         self.zapisz_plik(f"{KATALOG}/deploy/danaco-config-wdroz", SKRYPT_WDROZENIA, tryb=0o755)
         self.zapisz_plik(f"{KATALOG}/tests/danaco-config-testy", SKRYPT_TESTOW, tryb=0o755)
+        self.zapisz_plik(f"{KATALOG}/tests/danaco-hooki-testy", SKRYPT_TESTOW_HOOKOW, tryb=0o755)
         self.zapisz_plik(f"{KATALOG}/rules/zywy.conf", "a=1\n")
         self.zapisz_plik(f"{KATALOG}/rules/zwykly.conf", "x=1\ny=2\nz=3\n")
         self.zapisz_plik(f"{KATALOG}/rules/dane.json", '{"a": 1}\n')
