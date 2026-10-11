@@ -1,5 +1,5 @@
 // Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod,
-// raport miejsc, wersje Code CLI (powrót do poprzedniej z drugim potwierdzeniem, przypięcie), strona miejsca ze zgodnością, historia zmian z cofnięciem,
+// raport miejsc, wersje Code CLI (powrót do poprzedniej w oknie z przyciskiem, przypięcie), strona miejsca ze zgodnością, historia zmian z cofnięciem,
 // zmiana konfiguracji (formularz, kontrola pól, podgląd, zapis z potwierdzeniem i wdrożenie na drugim serwerze), stany błędu i pusty, telefon i axe-core.
 // Odpowiedzi API pochodzą z pliku danaco-config.json zapisanego z prawdziwego kodu zaplecza (testy/dane_config.py).
 // Uruchomienie: node danaco-config.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
@@ -28,8 +28,7 @@ async function otworzOknoAkcji(strona, przycisk) {
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
 }
 
-async function wykonajWOknie(strona, wpisz) {
-  if (wpisz) await strona.locator("#okno-potwierdzenie").fill(wpisz);
+async function wykonajWOknie(strona) {
   await strona.locator("#okno-wykonaj").click();
   await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
 }
@@ -137,16 +136,16 @@ async function scenariuszWersji(przegladarka) {
   await otworzOknoAkcji(strona, server.locator("button", { hasText: "Wróć do 2.1.289" }));
   const opis = await tekst(okno(strona));
   wynik("okno cofnięcia: opis i ryzyko, bez pola do wpisywania", /Wrócić na serwerze danaco-server/.test(opis) && /Ryzyko/.test(opis) && (await strona.locator("#okno-potwierdzenie").count()) === 0, opis.slice(0, 300));
-  await wykonajWOknie(strona, null);
+  await wykonajWOknie(strona);
   wynik("okno cofnięcia: wynik z komunikatem usługi", /Produkcja wróciła do wersji Code CLI 2\.1\.289/.test(await tekst(okno(strona))), await tekst(okno(strona)));
   await strona.locator("#okno-zamknij-koncowe").click();
   await otworzOknoAkcji(strona, nexus.locator("button", { hasText: "Przypnij 2.1.299" }));
   wynik("okno przypięcia: bez słowa potwierdzającego, ryzyko niskie", (await strona.locator("#okno-potwierdzenie").count()) === 0 && /niskie/i.test(await tekst(okno(strona))));
-  await wykonajWOknie(strona, null);
+  await wykonajWOknie(strona);
   wynik("okno przypięcia: wynik", /2\.1\.299 jest na produkcji/.test(await tekst(okno(strona))), await tekst(okno(strona)));
   await strona.locator("#okno-zamknij-koncowe").click();
   const l = await licznik();
-  const wykonania = l.config.wykonania.map((w) => w.akcja + ":" + w.serwer + ":" + (w.potwierdzenie || ""));
+  const wykonania = l.config.wykonania.map((w) => w.akcja + ":" + w.serwer + ":");
   wynik("wersje: do usługi poszły obie akcje z właściwymi serwerami", wykonania.includes("wroc-wersje-code-cli:danaco-server:") && wykonania.some((w) => w.startsWith("przypnij-wersje-code-cli:danaco-nexus")), JSON.stringify(wykonania));
   wynik("wersje: przygotowanie przypięcia niesie numer wersji", l.config.przygotowania.some((x) => x.akcja === "przypnij-wersje-code-cli" && x.cel.wersja === "2.1.299"));
   wynik("wersje: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -192,14 +191,14 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   const oknoZapisu = await tekst(okno(strona));
   wynik("okno zapisu: miejsce, autor i zmiany z wartościami", /diagnostic\/asystent/.test(oknoZapisu) && /Autor zmiany/.test(oknoZapisu) && /claude-opus-5-5 → claude-sonnet-5-5/.test(oknoZapisu) && /Treść: Styl/.test(oknoZapisu), oknoZapisu.slice(0, 400));
-  await wykonajWOknie(strona, null);
+  await wykonajWOknie(strona);
   const sukces = await tekst(okno(strona));
   wynik("okno zapisu: wynik z zatwierdzeniem, złożeniem i wypchnięciem", /Zapisano zmianę konfiguracji miejsca diagnostic\/asystent/.test(sukces) && /Zatwierdzenie/.test(sukces) && /Wypchnięto do repozytorium\s+tak/.test(sukces), sukces.slice(0, 500));
   wynik("okno zapisu: następny krok to wdrożenie na drugim serwerze", (await okno(strona).locator(".okno-naprawy-nastepne button", { hasText: "Wdróż na danaco-server" }).count()) === 1);
   await okno(strona).locator(".okno-naprawy-nastepne button", { hasText: "Wdróż na danaco-server" }).click();
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("okno wdrożenia: drugi serwer i miejsce", /danaco-server/.test(await tekst(okno(strona))) && /Pobrać konfigurację/.test(await tekst(okno(strona))));
-  await wykonajWOknie(strona, null);
+  await wykonajWOknie(strona);
   wynik("okno wdrożenia: wynik", /Pobrano konfigurację i złożono miejsce/.test(await tekst(okno(strona))));
   await strona.locator("#okno-zamknij-koncowe").click();
   const l2 = await licznik();
@@ -272,7 +271,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   await s.locator(".config-zmiany-pozycja").first().locator("button", { hasText: "Cofnij" }).click();
   await s.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("okno cofnięcia zmiany: miejsce i temat zmiany", /nexus\/obsluga-zapytan/.test(await tekst(okno(s))) && /Cofana zmiana/.test(await tekst(okno(s))));
-  await wykonajWOknie(s, null);
+  await wykonajWOknie(s);
   wynik("okno cofnięcia zmiany: wynik z komunikatem usługi", /Cofnięto zmianę/.test(await tekst(okno(s))), await tekst(okno(s)));
   await s.locator("#okno-zamknij-koncowe").click();
   await druga.kontekst.close();
@@ -287,7 +286,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   wynik("historia: powód blokady cofnięcia pokazany użytkownikowi", /więcej niż jednego miejsca/.test(await tekst(h.locator("#powiadomienia"))), await tekst(h.locator("#powiadomienia")));
   await h.locator("button", { hasText: "Wypchnij zmiany" }).click();
   await h.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
-  await wykonajWOknie(h, null);
+  await wykonajWOknie(h);
   wynik("historia: wypchnięcie zaległych zatwierdzeń przez okno potwierdzenia", /Wypchnięto konfigurację do repozytorium zdalnego/.test(await tekst(okno(h))));
   await h.locator("#okno-zamknij-koncowe").click();
   await dostepnosc(h, "historia zmian 1366 px");

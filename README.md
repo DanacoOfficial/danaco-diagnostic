@@ -1439,7 +1439,7 @@ złożoną i historię, a `…/edycja` formularz z listami wyboru, kolejnością
 (różnice zatwierdzenia, „Cofnij”, „Wypchnij zmiany”). Zapis, cofnięcie, publikacja i wdrożenie idą zawsze przez okno potwierdzenia (`/api/akcje/przygotuj` i `/wykonaj`);
 po zapisie okno oferuje krok „Wdróż na <serwer>” z `szczegoly.nastepne`. Widok repozytorium `#/serwer/<serwer>/konfiguracja[/<ścieżka>]` (parametry `karta=tresc|roznice|historia|edycja`
 i `rewizja=<skrót>`) ma drzewo plików, panel pliku z kartami (treść, różnice, historia, edycja), niezatwierdzone zmiany, historię repozytorium oraz wdrożenia i testy
-katalogów; edycja pokazuje kontrolę składni i ryzyka z `/api/konfiguracja/sprawdz`, a zatwierdzenie wymaga okna z wpisaniem ścieżki pliku (albo pełnego skrótu przy cofnięciu).
+katalogów; edycja pokazuje kontrolę składni i ryzyka z `/api/konfiguracja/sprawdz`, a zatwierdzenie przy ryzyku wymaga zaznaczenia pola „Rozumiem ryzyko” albo przycisku w oknie; niczego nie trzeba przepisywać.
 Niepowodzenie wdrożenia i testów (`ok: false` z wyjściem) jest wynikiem do pokazania, nie błędem żądania. Różnice (`komponenty/roznice`) oznaczają dodanie i usunięcie
 znakiem oraz tekstem dla czytnika, nie tylko kolorem. Nie ma jeszcze tworzenia, usuwania i zmiany nazwy plików z interfejsu (API tworzenia nowego pliku działa).
 Komponenty: `zakladka-config`, `config-uruchomienia`, `config-alarmy`, `config-raport`, `config-wersje`, `config-miejsce`, `config-edycja`, `config-zmiany`,

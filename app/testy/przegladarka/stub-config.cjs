@@ -74,15 +74,14 @@ function przygotowanie(cialo, scenariusz) {
   const opis = dane.przygotowania[cialo.akcja];
   if (scenariusz.config_przygotuj === "odmowa") return [409, { ok: false, kod: "cel-niedozwolony", komunikat: "Konfigurację zmienia się tylko na serwerze danaco-nexus, który prowadzi jej historię." }];
   const token = "config-token-" + (++numer);
-  tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel, serwer: cialo.serwer, potwierdzenie: opis.potwierdzenie_dodatkowe && opis.potwierdzenie_dodatkowe.wpisz });
+  tokeny.set(token, { akcja: cialo.akcja, cel: cialo.cel, serwer: cialo.serwer });
   return [200, Object.assign({ ok: true, token, wygasa_s: scenariusz.wygasa_s || 120 }, opis)];
 }
 
 function wykonanie(cialo, l, scenariusz) {
   const wpis = tokeny.get(cialo.token);
   tokeny.delete(cialo.token);
-  if (wpis.potwierdzenie && cialo.potwierdzenie !== wpis.potwierdzenie) return [409, { ok: false, kod: "potwierdzenie-niezgodne", komunikat: "Wpisany tekst nie zgadza się z wymaganym — nic nie zostało zmienione." }];
-  l.wykonania.push({ akcja: wpis.akcja, cel: wpis.cel, serwer: wpis.serwer, potwierdzenie: cialo.potwierdzenie || null });
+  l.wykonania.push({ akcja: wpis.akcja, cel: wpis.cel, serwer: wpis.serwer });
   if (scenariusz.config_wykonaj === "blad") return [409, { ok: false, kod: "blad-wykonania", komunikat: "Konfiguracja nie przeszła próby silnika: model spoza katalogu opcji. Zmiana została cofnięta zatwierdzeniem odwracającym." }];
   return [200, Object.assign({ ok: true }, dane.wyniki[wpis.akcja])];
 }
