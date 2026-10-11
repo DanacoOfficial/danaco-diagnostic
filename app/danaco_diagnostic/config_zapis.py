@@ -422,7 +422,11 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
         kod, wyjscie = 1, str(blad)
     if kod != 0:
         # Cofa się własne zatwierdzenie z jego skrótu, a nie „HEAD”: między zatwierdzeniem a próbą ktoś mógł dopisać kolejne.
-        odwrocenie = git(u, "revert", "--no-edit", pelny, tozsamosc=tozsamosc)
+        try:
+            odwrocenie = git(u, "revert", "--no-edit", pelny, tozsamosc=tozsamosc)
+        except (BladAkcji, BladZrodla) as blad:
+            # Git, który nie odpowiada (limit czasu) albo odmawia, nie może zastąpić komunikatu o nieudanej próbie wyjątkiem bez opisu.
+            odwrocenie = (1, str(blad))
         powod = ostatnie_wiersze(wyjscie)
         cofniete = "Zmiana została cofnięta zatwierdzeniem odwracającym, poprzednia działająca konfiguracja złożona zostaje." if odwrocenie[0] == 0 else (
             "UWAGA: nie udało się cofnąć zatwierdzenia automatycznie (" + ostatnie_wiersze(odwrocenie[1]) + "); cofnij je z historii zmian.")

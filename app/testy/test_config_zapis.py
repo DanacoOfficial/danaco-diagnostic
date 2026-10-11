@@ -307,6 +307,22 @@ class TestZapisu(PodstawaZapisu):
         self.assertEqual(self.stan_git(), "")
         self.assertEqual(git(self.zdalne, "rev-parse", "main").strip(), git(self.s.korzen, "rev-parse", "origin/main").strip())
 
+    def test_git_ktory_nie_odpowiada_przy_cofaniu_nie_zastepuje_komunikatu_wyjatkiem(self) -> None:
+        propozycja = self.podglad({"model": "claude-sonnet-5-5"})
+        self.s.sterowanie("proba-niezgodna")
+        prawdziwy_git = zapis.git
+
+        def git_bez_odpowiedzi(u: Any, *argumenty: str, **nazwane: Any) -> tuple[int, str]:
+            if argumenty and argumenty[0] == "revert":
+                raise zapis.BladZrodla("Git nie odpowiedział w wyznaczonym czasie")
+            return prawdziwy_git(u, *argumenty, **nazwane)
+
+        with mock.patch.object(zapis, "git", git_bez_odpowiedzi):
+            blad = self.odmowa(self.zapisz, propozycja)
+        self.assertEqual(blad.kod, "blad-wykonania")
+        self.assertIn("nie przeszła próby silnika", blad.komunikat)
+        self.assertIn("nie udało się cofnąć zatwierdzenia automatycznie", blad.komunikat)
+
     def test_cofniecie_po_nieudanej_probie_dotyczy_wlasnego_zatwierdzenia(self) -> None:
         propozycja = self.podglad({"model": "claude-sonnet-5-5"})
 
