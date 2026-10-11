@@ -1,7 +1,7 @@
 """Zamknięta lista akcji naprawczych: walidacja celu, opis dla okna potwierdzenia i wykonanie.
 
-Każda akcja przechodzi trzy kroki: `przygotuj` (opis, skutki, ryzyko i jednorazowy token), `wykonaj` (token, hasło,
-ewentualne drugie potwierdzenie, ponowna walidacja celu) i wpis w dzienniku. Akcje na drugim serwerze wykonuje on
+Każda akcja przechodzi trzy kroki: `przygotuj` (opis, skutki, ryzyko i jednorazowy token), `wykonaj` (token, hasło bez
+zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na drugim serwerze wykonuje on
 sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebie na żywych danych.
 """
 
@@ -37,8 +37,6 @@ AKCJE = (
 )
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy")
-POTWIERDZENIE_KLUCZY = {"wpisz": "klucze", "tekst": "Aby potwierdzić zmianę dostępu kluczami SSH, wpisz słowo: klucze"}
-POTWIERDZENIE_USUNIECIA_KLUCZA = {"wpisz": "usuń klucz", "tekst": "Aby potwierdzić usunięcie klucza, wpisz: usuń klucz"}
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
 SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
@@ -187,7 +185,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
 
 def _opis_przygotowania(
     opis: str, ostrzezenia: list[str], ryzyko: str, ryzyko_powod: str, odwracalne: str, cofniecie: str,
-    szczegoly: list[tuple[str, str]], potwierdzenie: dict[str, str] | None = None,
+    szczegoly: list[tuple[str, str]],
 ) -> dict[str, Any]:
     return {
         "opis": opis,
@@ -198,7 +196,6 @@ def _opis_przygotowania(
         "odwracalne": odwracalne,
         "cofniecie": cofniecie,
         "szczegoly": [{"etykieta": e, "wartosc": w} for e, w in szczegoly],
-        "potwierdzenie_dodatkowe": potwierdzenie,
     }
 
 
@@ -242,8 +239,7 @@ class Akcje:
             lokalnie = serwer == self.ustawienia.serwer
             with dane_zadania(zrodlo):
                 opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
-            potwierdzenie = (opis.get("potwierdzenie_dodatkowe") or {}).get("wpisz")
-            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, potwierdzenie, sekret)
+            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret)
         except BladAkcji as blad:
             self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
@@ -257,13 +253,10 @@ class Akcje:
 
     def wykonaj(self, zadanie: dict[str, Any], zrodlo: str, zalogowany: bool = False) -> dict[str, Any]:
         """Wykonuje przygotowaną naprawę; zalogowana strona nie podaje hasła, wywołanie bez sesji musi je podać."""
-        token_tekst, haslo, potwierdzenie = zadanie.get("token"), zadanie.get("haslo"), zadanie.get("potwierdzenie")
-        poprawne_typy = (
-            isinstance(token_tekst, str) and (potwierdzenie is None or isinstance(potwierdzenie, str))
-            and (isinstance(haslo, str) or (zalogowany and haslo is None))
-        )
+        token_tekst, haslo = zadanie.get("token"), zadanie.get("haslo")
+        poprawne_typy = isinstance(token_tekst, str) and (isinstance(haslo, str) or (zalogowany and haslo is None))
         if not poprawne_typy:
-            blad = _zle_zadanie("Żądanie musi zawierać token, hasło (bez zalogowania) i opcjonalnie potwierdzenie.")
+            blad = _zle_zadanie("Żądanie musi zawierać token i hasło (bez zalogowania).")
             dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise blad
         try:
@@ -273,8 +266,6 @@ class Akcje:
             raise
         cel = json.loads(token.cel)
         try:
-            if token.potwierdzenie is not None and potwierdzenie != token.potwierdzenie:
-                raise BladAkcji("potwierdzenie-niezgodne", "Wpisany tekst nie zgadza się z wymaganym — nic nie zostało zmienione.")
             if not zalogowany:
                 try:
                     self.uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
@@ -438,7 +429,7 @@ class Akcje:
     def _przygotuj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         tresc = {"akcja": akcja, "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly", "potwierdzenie_dodatkowe"))
+        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly"))
 
     def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         tresc = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
@@ -541,7 +532,7 @@ class Akcje:
             f"Zakończyć {liczba} ({nazwa_celu}) na serwerze {self.ustawienia.serwer}?",
             ostrzezenia, "niskie", powod_ryzyka, "nie",
             "Zakończonych procesów nie da się wznowić. Jeśli któryś był jednak potrzebny, trzeba uruchomić go od nowa.",
-            podglad["szczegoly"], zakonczenie_grup.potwierdzenie(len(plan.procesy)),
+            podglad["szczegoly"],
         )
 
     def _zakoncz_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -564,7 +555,7 @@ class Akcje:
                 p = zarzadzanie_uslugami.przygotuj(self._kontekst(), akcja, cel["jednostka"], self.ustawienia.serwer)
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
-            return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.potwierdzenie)
+            return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly)
         return przygotuj
 
     def _wykonanie_uslugi(self, akcja: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
@@ -881,7 +872,6 @@ class Akcje:
             "nie", f"Po potwierdzeniu nie da się już tego zatrzymać z tej strony (odliczanie trwa {OPOZNIENIE_RESTARTU_S} sekund).",
             [("Kontenery działające", str(kontenery_dzialajace)), ("Maszyny z sesją", str(maszyny_z_sesja)), ("Sesje Claude Code", str(sesje_claude)),
              ("Restart po aktualizacji", "czeka od " + (czas_lokalny(unix_z_iso(czeka["od"]), "%Y-%m-%d %H:%M") or "nieznanej chwili") if czeka["potrzebny"] else "nie jest potrzebny")],
-            {"wpisz": serwer, "tekst": f"Aby potwierdzić ponowne uruchomienie, wpisz nazwę serwera: {serwer}"},
         )
 
     def _restart_serwera(self) -> dict[str, Any]:
@@ -918,7 +908,7 @@ class Akcje:
             f"Zapamiętać obecny dostęp serwera {self.ustawienia.serwer} jako wzorzec?", ostrzezenia, "srednie",
             "wzorzec decyduje o tym, co przywracanie uzna za poprawny dostęp; sam zapis niczego na serwerze nie zmienia.",
             "czesciowo", "Poprzedni wzorzec zostaje zastąpiony; nowy wzorzec można w każdej chwili zapamiętać jeszcze raz z innego stanu.",
-            wiersze, POTWIERDZENIE_KLUCZY,
+            wiersze,
         )
 
     def _plan_dostepu(self, rodzaj: str | None) -> dict[str, list[str]]:
@@ -944,7 +934,6 @@ class Akcje:
             else "restart tunelu przerywa połączenia przez tunel tylko na chwilę.",
             "czesciowo", "Poprzednia treść zmienianych plików wraca na miejsce tylko przy błędzie w trakcie; potem cofa się je ręcznie albo zapamiętując wzorzec od nowa.",
             [(etykiety[k], " ".join(v)) for k, v in plan.items() if v],
-            POTWIERDZENIE_KLUCZY if zmienia_klucze else None,
         )
 
     def _przygotuj_przywrocenie_kluczy(self, _: dict[str, Any]) -> dict[str, Any]:
@@ -954,7 +943,7 @@ class Akcje:
             ["Brakujące klucze zostaną dopisane, opcje i prawa plików poprawione. Obcych kluczy to nie usuwa."],
             "srednie", "zmienia pliki authorized_keys, ale tylko do stanu uznanego wcześniej za poprawny.",
             "czesciowo", "Poprzednia treść plików wraca na miejsce tylko przy błędzie w trakcie zapisu.",
-            [("Zmiany", " ".join(plan["klucze"]))], POTWIERDZENIE_KLUCZY,
+            [("Zmiany", " ".join(plan["klucze"]))],
         )
 
     def _przygotuj_tunel(self, _: dict[str, Any]) -> dict[str, Any]:
@@ -994,7 +983,6 @@ class Akcje:
             f"Dodać klucz {etykieta_klucza(klucz)} do konta {cel['konto']}?", ostrzezenia,
             "wysokie", "klucz daje pełny dostęp do konta tym, którzy mają jego część prywatną.",
             "tak", "Klucz można usunąć w obszarze Dostęp („Usuń obcy klucz”), o ile nie należy do wzorca.", szczegoly,
-            {"wpisz": cel["konto"], "tekst": f"Aby potwierdzić dodanie klucza, wpisz nazwę konta: {cel['konto']}"},
         )
 
     def _przygotuj_usuniecie_obcego_klucza(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -1010,7 +998,7 @@ class Akcje:
                 "Klucza nie ma we wzorcu, więc „Przywróć dostęp” go nie odtworzy.",
             ],
             "wysokie", "odcina każdego, kto loguje się tym kluczem; klucz mógł być potrzebny i po prostu nie trafił do wzorca.",
-            "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly, POTWIERDZENIE_USUNIECIA_KLUCZA,
+            "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly,
         )
 
 

@@ -25,7 +25,6 @@ CZAS_SILY_S = 5.0
 WAZNOSC_PODGLADU_S = 600.0
 LIMIT_WIERSZY_PODGLADU = 60
 LIMIT_PIDOW_W_KOMUNIKACIE = 15
-SLOWO_POTWIERDZENIA = "zakończ"
 PLIK_PLANOW = "plany-pozostalosci.json"
 _BLOKADA_PLANOW = threading.Lock()
 
@@ -48,10 +47,6 @@ class Wynik:
     inny_program: list[Proces] = field(default_factory=list)
     nadal_dzialaja: list[Proces] = field(default_factory=list)
     odmowa: list[Proces] = field(default_factory=list)
-
-
-def potwierdzenie(liczba_procesow: int) -> dict[str, str]:
-    return {"wpisz": SLOWO_POTWIERDZENIA, "tekst": f"Aby potwierdzić zakończenie {liczba_z_nazwa(liczba_procesow, 'procesu', 'procesów', 'procesów')}, wpisz słowo: {SLOWO_POTWIERDZENIA}"}
 
 
 def _wczytaj_plany(k: Kontekst) -> dict[str, Any]:

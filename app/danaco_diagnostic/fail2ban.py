@@ -10,7 +10,7 @@ from typing import Any
 
 from . import poza_piaskownica
 from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -107,7 +107,6 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         ["Adres będzie mógł znowu próbować logowania. Jeśli nadal zachowuje się podejrzanie, Fail2ban zablokuje go ponownie po kolejnych nieudanych próbach."],
         "srednie", "adres, który wcześniej wyglądał na atakującego, odzyska dostęp.", "tak", "Adres można zablokować w zaporze na tej stronie albo poczekać, aż Fail2ban zablokuje go sam.",
         [("Adres", cel["adres"]), ("Więzienie", cel["wiezienie"])],
-        potwierdzenie_wpisem(cel["adres"], "Aby potwierdzić zdjęcie blokady, wpisz adres"),
     )
 
 

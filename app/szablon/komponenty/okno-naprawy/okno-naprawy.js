@@ -106,7 +106,6 @@ export const KOMUNIKATY_BLEDOW = {
   "bilet-niewazny": "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.",
   "token-niewazny": "Czas na potwierdzenie minął albo to potwierdzenie zostało już użyte. Otwórz naprawę jeszcze raz.",
   "sesja-wygasla": "Sesja wygasła. Zaloguj się ponownie.",
-  "potwierdzenie-niezgodne": "Wpisany tekst nie zgadza się z wymaganym. Przepisz go dokładnie.",
   "cel-niedozwolony": "Tej naprawy nie można wykonać dla wybranej pozycji.",
   "cel-zmienil-sie": "Od otwarcia okna stan serwera się zmienił i ta pozycja nie spełnia już warunków. Odśwież stronę i sprawdź listę.",
   "akcja-nieznana": "Usługa nie zna takiej naprawy. Odśwież stronę.",
@@ -206,8 +205,6 @@ function rysujOkno(faza, dane) {
     const fakty = faktySerwera.length
       ? [["Serwer", k.serwer]].concat(faktySerwera.map((x) => [x.etykieta, String(x.wartosc), x.etykieta === "Polecenie" ? "mono" : null]))
       : k.fakty;
-    const dodatkowe = odp && odp.potwierdzenie_dodatkowe && typeof odp.potwierdzenie_dodatkowe === "object" ? odp.potwierdzenie_dodatkowe : null;
-    const wymagaWpisania = dodatkowe ? String(dodatkowe.wpisz || "") : null;
     const klasaPrzycisku = poziom === "niskie" ? null : "przycisk-niebezpieczny";
     const pytanie = odp && typeof odp.opis === "string" && odp.opis ? odp.opis : null;
     const formularz = h("form", { id: "formularz-akcji", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); wykonajAkcje(); } },
@@ -218,12 +215,7 @@ function rysujOkno(faza, dane) {
           wierszOceny("Co się stanie", coSieStanie.map((t) => h("p", null, t)), "co"),
           wierszOceny("Ryzyko", [ryzykoPlakietka(poziom), h("p", null, powodRyzyka)], "ryzyko"),
           wierszOceny("Czy można cofnąć", h("p", null, odwracalne ? [h("strong", null, odwracalne + ". "), cofniecie] : cofniecie), "cofniecie")),
-        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null,
-        wymagaWpisania ? h("div", { klasa: "pole" },
-          h("label", { for: "okno-potwierdzenie" }, "Potwierdzenie dodatkowe"),
-          h("p", { klasa: "pole-podpowiedz", id: "okno-potwierdzenie-opis" }, String(dodatkowe.tekst || "Wpisz „" + wymagaWpisania + "”, żeby potwierdzić.")),
-          h("input", { id: "okno-potwierdzenie", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "okno-potwierdzenie-opis", "data-wymagane": wymagaWpisania })) : null,
-        h("p", { klasa: "pole-blad", id: "okno-blad", rola: "alert", hidden: dane && dane.blad ? null : true }, ikona("krytyczne"), h("span", { id: "okno-blad-tekst" }, dane && dane.blad ? dane.blad : ""))),
+        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null),
       h("div", { klasa: "okno-stopka" },
         h("span", { klasa: "okno-odliczanie", id: "okno-odliczanie" }),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"),
@@ -288,14 +280,6 @@ function uruchomOdliczanie() {
   OKNO.odliczanie = setInterval(aktualizuj, 1000);
 }
 
-function pokazBladPola(tekst) {
-  const blok0 = id("okno-blad");
-  const el = id("okno-blad-tekst");
-  if (!blok0 || !el) return;
-  el.textContent = tekst;
-  blok0.hidden = false;
-}
-
 export function bladZOdpowiedzi(odp) {
   if (!odp.siec) {
     return { komunikat: odp.przerwane ? "Usługa diagnostyki nie odpowiedziała na czas." : "Nie udało się połączyć z usługą diagnostyki.", pomoc: "Sprawdź połączenie z siecią prywatną i spróbuj ponownie." };
@@ -327,7 +311,7 @@ async function przygotujAkcje() {
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.token === "string") {
     OKNO.odpowiedz = odp.dane;
     rysujOkno("gotowe");
-    const pole = id(odp.dane.potwierdzenie_dodatkowe ? "okno-potwierdzenie" : "okno-wykonaj");
+    const pole = id("okno-wykonaj");
     if (pole) pole.focus();
     return;
   }
@@ -340,20 +324,10 @@ async function przygotujAkcje() {
 
 async function wykonajAkcje() {
   if (OKNO.zajete) return;
-  const poleWpisania = id("okno-potwierdzenie");
-  let potwierdzenie = null;
-  if (poleWpisania) {
-    potwierdzenie = poleWpisania.value.trim().normalize("NFC");
-    if (potwierdzenie !== poleWpisania.getAttribute("data-wymagane")) {
-      pokazBladPola(KOMUNIKATY_BLEDOW["potwierdzenie-niezgodne"]);
-      poleWpisania.focus();
-      return;
-    }
-  }
   const token = OKNO.odpowiedz && OKNO.odpowiedz.token;
   OKNO.zajete = true;
   rysujOkno("wykonywanie");
-  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token, potwierdzenie }, CZAS.limitAkcja);
+  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token }, CZAS.limitAkcja);
   OKNO.zajete = false;
   app.dziennik.pobrano = 0;
   for (const wpis of Object.values(app.dostep)) wpis.pobrano = 0;
@@ -382,22 +356,6 @@ async function wykonajAkcje() {
   }
   const b = bladZOdpowiedzi(odp);
   if (b.kod === "sesja-wygasla") { zamknijOkno(); wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]); return; }
-  if (b.kod === "potwierdzenie-niezgodne") {
-    const numer = OKNO.numer + 1;
-    OKNO.numer = numer;
-    const ponowne = await zadanieUslugi("/api/akcje/przygotuj", trescPrzygotowania(OKNO.kontekst));
-    if (numer !== OKNO.numer || !oknoAkcji.open) return;
-    if (ponowne.siec && ponowne.dane && ponowne.dane.ok === true && typeof ponowne.dane.token === "string") {
-      OKNO.odpowiedz = ponowne.dane;
-      rysujOkno("gotowe", { blad: b.komunikat });
-      const pole = id("okno-potwierdzenie");
-      if (pole) pole.focus();
-      return;
-    }
-    const b2 = bladZOdpowiedzi(ponowne);
-    rysujOkno("blad", b2);
-    return;
-  }
   if (b.kod === "token-niewazny") { rysujOkno("wygaslo"); const p = id("okno-ponow"); if (p) p.focus(); return; }
   rysujOkno("blad", b);
   const przycisk = id("okno-zamknij-koncowe");

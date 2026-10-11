@@ -209,7 +209,6 @@ class Przygotowanie:
     odwracalne: str
     cofniecie: str
     szczegoly: list[tuple[str, str]]
-    potwierdzenie: dict[str, str] | None = None
 
 
 def _pasuje(jednostka: str, wzorce: tuple[str, ...]) -> bool:
@@ -645,11 +644,9 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
     if stan != "dziala":
         ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — ponowne uruchomienie może przywrócić jej działanie.")
     ostrzezenia += zal_ostrzezenia
-    potwierdzenie = None
     if klasa == KLASA_BEZ_ZATRZYMANIA and jednostka != JEDNOSTKA_DIAGNOSTYKI:
         sprawdz_konfiguracje_caddy(k, w)
         ryzyko, powod = "wysokie", "to usługa, od której zależy działanie wielu stron albo całego serwera, a błąd przy starcie byłby od razu widoczny."
-        potwierdzenie = {"wpisz": jednostka, "tekst": f"Aby potwierdzić ponowne uruchomienie, wpisz nazwę usługi: {jednostka}"}
     elif stan != "dziala" or jednostka == JEDNOSTKA_DIAGNOSTYKI:
         ryzyko, powod = "niskie", "ponowne uruchomienie usługi, która i tak nie działa poprawnie, albo usługi tej strony."
     elif z.zatrzymaja_sie or z.witryny:
@@ -659,7 +656,7 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
     return Przygotowanie(
         f"Uruchomić ponownie usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
         "Ponowne uruchomienie nie usuwa danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
-        _fakty(w) + szczegoly, potwierdzenie,
+        _fakty(w) + szczegoly,
     )
 
 
@@ -705,7 +702,7 @@ def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any
     """Wykonuje działanie na jednostce po ponownym sprawdzeniu, że nadal jest dozwolone w jej aktualnym stanie."""
     w = _odczytaj_cel(k, jednostka)
     sprawdz_dozwolone(k.ustawienia, akcja, w)
-    # Ochrona, potwierdzenie i opóźniony restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
+    # Ochrona i opóźniony restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
     jednostka = w.get("Id") or jednostka
     if akcja == ZATRZYMAJ:
         return _zatrzymaj(k, jednostka, spij)

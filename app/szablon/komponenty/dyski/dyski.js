@@ -215,7 +215,7 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   zmierzGlebiej: "Mierzy podkatalogi tego katalogu tym samym pomiarem (du, niski priorytet, limit 90 sekund). Niczego nie zmienia na serwerze.",
   zmierzWyzej: "Mierzy katalog nadrzędny zmierzonego katalogu. Niczego nie zmienia na serwerze.",
   otworzZmierzony: "Otwiera ten katalog w eksploratorze plików serwera.",
-  usunZmierzony: "Przenosi katalog razem z zawartością do kosza serwera. Wymaga potwierdzenia wpisaniem nazwy katalogu. Do czasu czyszczenia kosza można go przywrócić.",
+  usunZmierzony: "Przenosi katalog razem z zawartością do kosza serwera. Wymaga potwierdzenia w oknie. Do czasu czyszczenia kosza można go przywrócić.",
 });
 
 function powodBlokadyPomiaru(ctx, w) {

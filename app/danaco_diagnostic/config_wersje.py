@@ -12,7 +12,7 @@ from typing import Any
 from .config_git import ostatnie_wiersze
 from .config_rejestr import stan_automatu
 from .kontekst import BladZrodla, Kontekst, unix_z_iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .poza_piaskownica import uruchom as uruchom_poza_piaskownica
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -153,7 +153,6 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             "srednie", "cofnięcie pomija wymóg testu przedsionka, a wycofana wersja nie wróci sama przy najbliższym przebiegu automatu.", "tak",
             f"Wersję {produkcja} przypnij ponownie przyciskiem „Przypnij” po zaliczonym teście przedsionka.",
             [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Poprzednia wersja", zasada["wersja"]), ("Polecenie", "danaco-code-cli wroc produkcja")],
-            potwierdzenie_wpisem("cofnij", "Aby potwierdzić cofnięcie produkcji, wpisz słowo"),
         )
     zasada = dane["akcje"]["przypnij"]
     if not zasada["dostepna"] or zasada["wersja"] != cel["wersja"]:

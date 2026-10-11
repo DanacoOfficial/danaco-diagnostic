@@ -425,7 +425,7 @@ export function widokSesja(t) {
     akcja: z ? null : panelAkcji(!mozna
       ? { blokada: tekstLub(x.blokada, "Tej sesji nie można zakończyć z tej strony."), zamiast: "Zakończ ją w aplikacji Claude." }
       : {
-        zdanie: wUzyciu ? "Sesja jest w użyciu: niedawno trwała w niej praca. Możesz ją mimo to zakończyć po wpisaniu słowa „zakończ”." : "Możesz zakończyć proces tej sesji. Rozmowę można później wznowić z zapisu.",
+        zdanie: wUzyciu ? "Sesja jest w użyciu: niedawno trwała w niej praca. Możesz ją mimo to zakończyć po potwierdzeniu w oknie z wysokim ryzykiem." : "Możesz zakończyć proces tej sesji. Rozmowę można później wznowić z zapisu.",
         ryzyko: wUzyciu ? { poziom: "wysokie", powod: "Zakończenie przerwie pracę, która właśnie trwa w sesji." } : ryzykoProcesu(p),
         cofniecie: "Częściowo: proces się zakończy, ale rozmowa zostaje zapisana na dysku.", przycisk, blokadaNapraw: ctx.blokada,
       }),

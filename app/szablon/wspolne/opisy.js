@@ -37,13 +37,13 @@ export const OPISY = {
     wyczyscFiltr: "Usuwa filtr i wpisany tekst, żeby znów pokazać całą listę.",
     zamknij: "Zamyka okno bez wykonywania żadnej czynności.",
     anuluj: "Zamyka okno bez wykonania naprawy.",
-    przygotujPonownie: "Otwiera potwierdzenie tej samej naprawy od nowa. Samo otwarcie niczego nie zmienia — naprawa ruszy dopiero po wpisaniu hasła i zatwierdzeniu.",
+    przygotujPonownie: "Otwiera potwierdzenie tej samej naprawy od nowa. Samo otwarcie niczego nie zmienia — naprawa ruszy dopiero po zatwierdzeniu w oknie.",
     obszary: "Rozwija listę obszarów tego serwera: alarmy, procesor, pamięć, dyski, usługi i pozostałe.",
     dostepSprawdz: "Porównuje klucze logowania, ustawienia SSH i tunel z zapamiętanym wzorcem. Tylko odczyt: niczego nie zmienia na serwerze.",
     dostepPrzywroc: "Naprawia tylko to, co odbiega od wzorca: dopisuje brakujące klucze, przywraca pliki ustawień SSH i uruchamia tunel ponownie. Obcych kluczy nie usuwa. Przed zmianą pokaże dokładnie, co się zmieni, i poprosi o potwierdzenie.",
     dostepZapamietaj: "Zapisuje klucze logowania, ustawienia SSH i listę połączeń tunelu widoczne teraz jako wzorzec, do którego wraca „Przywróć dostęp”. Sam zapis niczego na serwerze nie zmienia.",
     dostepTunel: "Przeładowuje ustawienia sieci, a gdy to nie wystarczy, tworzy interfejs tunelu od nowa. Na chwilę przerywa połączenia przez tunel; strona i SSH z internetu działają dalej.",
-    dostepDodajKlucz: "Dopisuje wklejony klucz publiczny na końcu pliku authorized_keys wybranego konta. Klucz jest sprawdzany programem ssh-keygen przed zapisem. Wymaga potwierdzenia i wpisania nazwy konta.",
+    dostepDodajKlucz: "Dopisuje wklejony klucz publiczny na końcu pliku authorized_keys wybranego konta. Klucz jest sprawdzany programem ssh-keygen przed zapisem. Wymaga potwierdzenia w oknie z wysokim ryzykiem.",
     dostepUsunKlucz: "Usuwa ten klucz z pliku logowania konta. Kto się nim loguje, straci dostęp, a „Przywróć dostęp” go nie odtworzy. Wymaga osobnego potwierdzenia.",
   },
   karta: {
@@ -336,7 +336,7 @@ export const OPISY = {
   },
   naprawyRodzaje: {
     "zwolnij-pamiec-podreczna": "Zapisze dane z pamięci na dysk i opróżni pamięć podręczną plików. Żaden program nie zostanie przerwany i nic nie zginie. Skutek: przez kilka minut serwer może pracować odrobinę wolniej, bo często używane pliki trzeba wczytać z dysku od nowa. Pamięć podręczna i tak jest oddawana programom automatycznie, więc zwykle nie ma potrzeby tego robić. Nie ma czego cofać. Ryzyko niskie. Wymaga potwierdzenia.",
-    "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie. Wymaga wpisania nazwy serwera.",
+    "restart-serwera": "Uruchomi cały serwer ponownie po 15 sekundach. Wszystkie usługi, kontenery, maszyny wirtualne i sesje Claude zostaną przerwane, a serwer będzie niedostępny przez kilka minut. Po starcie usługi uruchomią się same. Z tej strony nie da się tego cofnąć. Ryzyko wysokie.",
   },
   odwiedziny: {
     podwidoki: {
@@ -531,7 +531,7 @@ OPISY.kolumny.porzadek = {
   pamiec: "Ile pamięci RAM zajmują wszystkie procesy grupy razem i ile ich jest.",
   projekt: "Którego projektu dotyczy grupa.",
   waznosc: "Jak ważna jest grupa. Pozostałość można zakończyć.",
-  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o wpisanie słowa potwierdzenia. Procesy żywych sesji i chronionych usług nigdy nie są kończone.",
+  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o potwierdzenie w oknie. Procesy żywych sesji i chronionych usług nigdy nie są kończone.",
 };
 
 OPISY.stanyGrup = {

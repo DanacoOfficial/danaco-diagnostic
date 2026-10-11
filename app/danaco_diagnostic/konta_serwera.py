@@ -14,7 +14,7 @@ from typing import Any
 
 from . import dostep, poza_piaskownica
 from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
+from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -443,7 +443,6 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             f"Dodać konto {konto.nazwa} do grupy {grupa['nazwa']}?", ostrzezenia, "wysokie" if wrazliwa else "niskie",
             "grupa ma szerokie uprawnienia." if wrazliwa else "grupa daje tylko dostęp do plików i programów jej przypisanych.",
             "tak", "Przycisk „Usuń z grupy” cofa dodanie.", szczegoly,
-            potwierdzenie_wpisem(konto.nazwa, "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta") if wrazliwa else None,
         )
     return OpisAkcji(
         f"Usunąć konto {konto.nazwa} z grupy {grupa['nazwa']}?",
