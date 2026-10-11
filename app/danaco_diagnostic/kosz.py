@@ -21,6 +21,7 @@ ZNACZNIK_WPISU = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-")
 ROZMIAR_BLOKU_STAT = 512
 LIMIT_PRZEJSCIA_S = 60.0
 MAKS_GLEBOKOSC = 12
+MIN_PRZERWA_PO_ZMIANIE_S = 15.0
 NAZWA_CZASOMIERZA = "danaco-kosz-czysc.timer"
 
 
@@ -30,6 +31,8 @@ class StanKosza:
         self.wynik: dict[str, Any] | None = None
         self.zmierzono = 0.0
         self.watek: threading.Thread | None = None
+        # Ktoś zmienił kosz (przywrócił, usunął, opróżnił) po rozpoczęciu ostatniego pomiaru: kolejna próbka mierzy od nowa bez czekania na okres.
+        self.nieaktualny = False
 
 
 def czas_z_nazwy(nazwa: str) -> float | None:
@@ -109,6 +112,8 @@ def zmierz(kosz: Path) -> dict[str, Any]:
 
 
 def _odswiez(stan: StanKosza, kosz: Path) -> None:
+    with stan.blokada:
+        stan.nieaktualny = False
     try:
         wynik = zmierz(kosz)
         zmierzono = time.time()
@@ -143,12 +148,39 @@ def _nastepne_czyszczenie(k: Kontekst) -> str | None:
     return iso(termin) if termin is not None else None
 
 
+def oznacz_nieaktualny(k: Kontekst) -> None:
+    """Zmiana kosza bez czekania: kolejna próbka zmierzy go od nowa, ale nie częściej niż co `MIN_PRZERWA_PO_ZMIANIE_S` (zmiany seriami nie zapętlą pomiarów)."""
+    stan = k.pamiec("kosz", StanKosza)
+    with stan.blokada:
+        stan.nieaktualny = True
+
+
+def odswiez_teraz(k: Kontekst, limit_s: float = 3.0) -> None:
+    """Mierzy kosz po jego zmianie, nie czekając na okres pomiaru w tle: kończy trwający (mógł ruszyć przed zmianą) i uruchamia nowy, a czeka na
+    nie łącznie najwyżej `limit_s`. Duży kosz mierzy się dłużej: wtedy pomiar kończy się w tle, a kolejna próbka widzi `nieaktualny` i mierzy ponownie."""
+    stan = k.pamiec("kosz", StanKosza)
+    koniec = time.monotonic() + limit_s
+    with stan.blokada:
+        stan.nieaktualny = True
+        trwajacy = stan.watek if stan.watek is not None and stan.watek.is_alive() else None
+    if trwajacy is not None:
+        trwajacy.join(max(0.0, koniec - time.monotonic()))
+    with stan.blokada:
+        if stan.watek is not None and stan.watek.is_alive():
+            return
+        stan.watek = threading.Thread(target=_odswiez, args=(stan, k.ustawienia.kosz), name="kosz", daemon=True)
+        stan.watek.start()
+        nowy = stan.watek
+    nowy.join(max(0.0, koniec - time.monotonic()))
+
+
 def zbierz(k: Kontekst) -> dict[str, Any]:
-    """Ostatni zmierzony wynik; pomiar odświeża się w tle co `co_ile_s.kosz` sekund (pierwszy trwa chwilę)."""
+    """Ostatni zmierzony wynik; pomiar odświeża się w tle co `co_ile_s.kosz` sekund (pierwszy trwa chwilę) i po każdej zmianie kosza."""
     stan = k.pamiec("kosz", StanKosza)
     co_ile = k.ustawienia.co_ile_s["kosz"]
     with stan.blokada:
-        trzeba = stan.wynik is None or time.monotonic() - stan.zmierzono >= co_ile
+        wiek = time.monotonic() - stan.zmierzono
+        trzeba = stan.wynik is None or (stan.nieaktualny and wiek >= MIN_PRZERWA_PO_ZMIANIE_S) or wiek >= co_ile
         pracuje = stan.watek is not None and stan.watek.is_alive()
         if trzeba and not pracuje:
             stan.watek = threading.Thread(target=_odswiez, args=(stan, k.ustawienia.kosz), name="kosz", daemon=True)

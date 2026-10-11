@@ -585,6 +585,21 @@ class TestPoleceniaPodpisanego(PodstawaAkcji):
         self.assertEqual((self.katalog / "drop_odbiorcy").read_text(encoding="ascii"), "3\n")
         self.assertTrue(any("zlecenie=zlecenie:danaco-nexus" in t for _, t in self.wpisy))
 
+    def test_odswiezenie_kosza_na_zlecenie_mierzy_kosz_zbiera_stan_i_nie_trafia_do_dziennika_akcji(self) -> None:
+        akcje, _ = self.odbiorca()
+        odswiezone: list[str] = []
+        akcje.po_zmianie = odswiezone.append
+        (akcje.ustawienia.kosz / "wpis").mkdir(parents=True, exist_ok=True)
+        tresc, podpis = self.uw.podpisz({"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj"})
+        wynik = akcje.wykonaj_podpisane(tresc, podpis, "10.77.0.2")
+        self.assertEqual((wynik["ok"], odswiezone), (True, [akcje.ustawienia.serwer]))
+        stan = akcje.poprzednia["kosz"]
+        self.assertFalse(stan.nieaktualny)
+        self.assertIsNotNone(stan.wynik)
+        self.assertFalse(any("odswiez-stan-kosza" in t for _, t in self.wpisy))
+        tresc, podpis = self.uw.podpisz({"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "przygotuj"})
+        self.assertEqual(self.kod_bledu(akcje.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), "zle-zadanie")
+
     def test_odrzuca_zle_polecenia(self) -> None:
         akcje, _ = self.odbiorca()
         for tresc_wejsciowa, kod in (

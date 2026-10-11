@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, krytyczne, maszyny, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -34,9 +34,11 @@ AKCJE = (
     "zakoncz-proces", "zakoncz-pozostalosci", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
     "sprawdz-dostep", "porzadek-procesow", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
     "dodaj-klucz-ssh",
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE, "uruchom-maszyne",
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE, "uruchom-maszyne", "odswiez-stan-kosza",
 )
-AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow")
+# Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
+# (po zmianie kosza na drugim serwerze), żeby jego stan od razu pokazał nowy kosz.
+AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza")
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy")
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
 SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
@@ -182,6 +184,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
     **akcje_zarzadzania.WALIDATORY,
     "uruchom-maszyne": _cel_strefa,
+    "odswiez-stan-kosza": _cel_pusty,
 }
 
 
@@ -325,6 +328,18 @@ class Akcje:
             self._odswiez_stan_po_akcji(akcja, self.ustawienia.serwer)
         return {"ok": True, **wynik}
 
+    def odswiez_kosz(self, czekaj: bool = True) -> dict[str, Any]:
+        """Pomiar kosza tego serwera od razu, potem nowa próbka stanu (zmiana kosza nie przechodzi przez akcje, więc nikt inny tego nie zrobi).
+        Bez `czekaj` (pojedyncze usunięcie pliku do kosza) kosz tylko dostaje oznaczenie nieaktualnego i zmierzy go najbliższa próbka."""
+        k = Kontekst(self.ustawienia, self.poprzednia)
+        if not czekaj:
+            kosz.oznacz_nieaktualny(k)
+            return {"komunikat": "Kosz zostanie zmierzony ponownie."}
+        kosz.odswiez_teraz(k)
+        if self.po_zmianie is not None:
+            self.po_zmianie(self.ustawienia.serwer)
+        return {"komunikat": "Kosz zmierzony ponownie."}
+
     def _odswiez_stan_po_akcji(self, akcja: str, serwer: str) -> None:
         """Po udanej zmianie stan serwera, na którym ją wykonano, jest zbierany od razu (a nie przy następnej próbce w tle), więc odpowiedź
         na wykonanie wraca, gdy odczyt stanu już pokazuje nowy stan. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
@@ -430,6 +445,7 @@ class Akcje:
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._wykonaj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
             "uruchom-maszyne": self._uruchom_maszyne,
+            "odswiez-stan-kosza": lambda _: self.odswiez_kosz(),
         }[akcja]
         blokada = self._w_toku.get(akcja)
         if blokada is not None and not blokada.acquire(blocking=False):

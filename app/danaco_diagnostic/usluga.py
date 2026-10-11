@@ -46,6 +46,7 @@ NAZWA_PLIKU_SESJI = "sesje.json"
 MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S = 120
 PRZERWA_STRAZNIKA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
+LIMIT_ODSWIEZENIA_KOSZA_S = 20.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
 LIMIT_KONCZENIA_WATKOW_S = 5.0
 # Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
@@ -189,6 +190,19 @@ class Usluga:
                 self._ostatnia_probka = time.monotonic()
                 self._zbiorczy_json = self._html = None
         self.wyniki_maszyn.sprzatnij()
+
+    def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
+        """Przywrócenie, usunięcie z kosza, opróżnienie i usunięcie pliku do kosza idą przez eksplorator, nie przez akcje, a stan kosza mierzy się
+        co kilkanaście minut: ta zmiana każe serwerowi z koszem zmierzyć go od razu i zebrać nową próbkę (drugiemu serwerowi poleceniem podpisanym).
+        Pojedyncze usunięcie pliku (`czekaj` fałsz) nie wstrzymuje odpowiedzi: kosz jest tylko oznaczany jako nieaktualny."""
+        try:
+            if serwer == self.ustawienia.serwer:
+                self.akcje.odswiez_kosz(czekaj)
+            elif self.ustawienia.sasiad(serwer) is not None:
+                self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}, LIMIT_ODSWIEZENIA_KOSZA_S)
+                self._po_zmianie(serwer)
+        except Exception as blad:  # noqa: BLE001 — zmiana kosza już się udała; stan nadrobi próbka w tle
+            dziennik.blad_zrodla("odswiezenie-kosza", blad)
 
     def _po_zmianie(self, serwer: str) -> None:
         """Natychmiastowe odświeżenie stanu serwera, na którym wykonano akcję: lokalnego przez nową próbkę, drugiego przez świeży odczyt jego stanu
