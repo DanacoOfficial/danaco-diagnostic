@@ -137,6 +137,8 @@ STATUSY_BLEDOW = {
     "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
     "podglad-niedostepny": HTTPStatus.CONFLICT,
     "bez-kosza": HTTPStatus.CONFLICT,
+    "brak-kosza": HTTPStatus.CONFLICT,
+    "inny-dysk": HTTPStatus.CONFLICT,
     "kosz-tylko-odczyt": HTTPStatus.FORBIDDEN,
     "poza-koszem": HTTPStatus.BAD_REQUEST,
     "sciezka-w-koszu": HTTPStatus.CONFLICT,
