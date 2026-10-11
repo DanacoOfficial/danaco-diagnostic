@@ -95,7 +95,9 @@ CZASOWNIKI_ZMIANY = {
 }
 
 
-PREFIKS_MCP_PROGRAMOW = "mcp__danaco-programy__"
+# Serwer MCP z katalogiem programów nazywa się `danaco-programs` (miejsce Code CLI od 11.10.2026); dawna nazwa `danaco-programy` zostaje rozpoznawana,
+# bo kroki starych rozmów i instrukcja zapisana przez właściciela mogą ją jeszcze zawierać.
+PREFIKSY_MCP_PROGRAMOW = ("mcp__danaco-programs__", "mcp__danaco-programy__")
 OPISY_PROGRAMOW = {
     "opis": "Czytam opis programu", "szukaj": "Szukam programu w katalogu",
     "lista": "Przeglądam katalog programów", "dzialy": "Przeglądam katalog programów",
@@ -341,8 +343,8 @@ def opis_kroku(nazwa: str, wejscie: Any, znane: Iterable[str] = ()) -> tuple[str
         etykieta = "Szukam w internecie"
     elif nazwa == "ToolSearch":
         etykieta, szczegol = "Ładuję narzędzia", ""
-    elif nazwa.startswith(PREFIKS_MCP_PROGRAMOW):
-        etykieta = OPISY_PROGRAMOW.get(nazwa.removeprefix(PREFIKS_MCP_PROGRAMOW), "Korzystam z katalogu programów")
+    elif nazwa.startswith(PREFIKSY_MCP_PROGRAMOW):
+        etykieta = OPISY_PROGRAMOW.get(nazwa.split("__", 2)[2], "Korzystam z katalogu programów")
         szczegol = str(dane.get("polecenie") or dane.get("nazwa") or dane.get("zapytanie") or dane.get("dzial") or dane.get("strefa") or "")
     else:
         etykieta = "Sprawdzam"

@@ -595,6 +595,13 @@ function ustawieniaAsystentaCzas(sekundy) {
   return Number.isFinite(sekundy) ? dataGodzina(new Date(sekundy * 1000).toISOString(), Date.now()) : "—";
 }
 
+/* Code CLI sam usuwa zapis sesji po czasie z miejsca (cleanupPeriodDays), więc dłuższa pamięć z tego okna nie zadziała, dopóki miejsce tego nie zmieni. */
+function ustawieniaAsystentaGranicaPamieciModelu() {
+  const d = USTAWIENIA_ASYSTENTA.dane;
+  const granica = d && d.model ? d.model.pamiec_dni : null;
+  return Number.isInteger(granica) && d.ustawienia.pamiec_modelu_dni > granica ? " Miejsce Code CLI asystenta usuwa zapisy sesji po " + granica + " dniach, więc dłuższa pamięć zadziała dopiero po zmianie w konfiguracji miejsca." : "";
+}
+
 function ustawieniaAsystentaWidokHistorii() {
   const u = USTAWIENIA_ASYSTENTA;
   return [
@@ -604,7 +611,8 @@ function ustawieniaAsystentaWidokHistorii() {
       ustawieniaAsystentaLiczba("retencja_dni", "Przechowuj rozmowy przez", "dni", "Starsze rozmowy znikają razem z pamięcią modelu i załącznikami."),
       ustawieniaAsystentaLiczba("maks_rozmow", "Najwięcej zapamiętanych rozmów", "rozmów", "Po przekroczeniu limitu znikają najstarsze rozmowy."),
       ustawieniaAsystentaLiczba("pamiec_modelu_dni", "Pamięć modelu", "dni",
-        "Po tylu dniach bez użycia Code CLI usuwa zapis sesji rozmowy i asystent przestaje pamiętać jej kontekst; historia na stronie zostaje."),
+        "Po tylu dniach bez użycia usługa usuwa zapis sesji rozmowy i asystent przestaje pamiętać jej kontekst; historia na stronie zostaje."
+        + ustawieniaAsystentaGranicaPamieciModelu()),
       h("p", { klasa: "ustawienia-asystenta-uwaga", klucz: "ua|uwaga-pamiec" },
         "Zapis sesji modelu zawiera pełne, niezamaskowane wyniki poleceń uruchomionych przez asystenta, także fragmenty plików konfiguracyjnych. Leży w katalogu danych asystenta, "
         + "do którego dostęp ma tylko konto asystenta i root. Dłuższa pamięć oznacza więcej takich danych na dysku.")),

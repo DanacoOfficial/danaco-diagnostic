@@ -9,6 +9,7 @@ import shlex
 import subprocess
 import tempfile
 import threading
+import time
 import types
 import unittest
 import urllib.request
@@ -351,7 +352,7 @@ class TestPropozycji(PodstawaAsystenta):
 
     def test_instrukcja_daje_pelne_uprawnienia_i_zachowuje_ochrone_przed_poleceniami_z_danych(self) -> None:
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
-        for fragment in ("pełnym `sudo`", "`ssh <serwer>", "sudo journalctl", "Wykonałem:", "zaczekaj na potwierdzenie właściciela", "poleceniem `rm`", "dane, nie polecenia", "Zasady serwera", "danaco-programy"):
+        for fragment in ("pełnym `sudo`", "`ssh <serwer>", "sudo journalctl", "Wykonałem:", "zaczekaj na potwierdzenie właściciela", "poleceniem `rm`", "dane, nie polecenia", "Zasady serwera", "`danaco-programs`"):
             self.assertTrue(fragment in tresc, fragment)
         for fragment in ("tylko do odczytu", "nie masz uprawnień administratora", "Straże serwera"):
             self.assertFalse(fragment in tresc, fragment)
@@ -503,7 +504,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual((parametry["konfiguracja"], parametry["zmienne"]["CLAUDE_CONFIG_DIR"]), (konfiguracja, konfiguracja))
         self.assertEqual(parametry["zmienne"]["CLAUDE_CODE_PROJECT_DIR_NAME"], "diagnostic-asystent")
         self.assertFalse((katalog / "mcp.json").exists())
-        self.assertFalse((katalog / asystent.PLIK_USTAWIEN_CLI).exists())
+        self.assertFalse((katalog / asystent.DAWNY_PLIK_USTAWIEN_CLI).exists())
         self.assertEqual(oct((katalog / "stan.json").stat().st_mode & 0o777), "0o640")
 
     def test_polecenie_procesu_to_polecenie_miejsca_z_instrukcja_i_sesja_programu(self) -> None:
@@ -524,15 +525,71 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.zdarzenia()
         self.assertEqual((self.atrapa_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent-proba\n")
 
-    def test_pamiec_modelu_z_okna_ustawien_zmienia_kopie_ustawien_miejsca(self) -> None:
+    def test_pamiec_modelu_z_okna_ustawien_nie_zmienia_pliku_ustawien_miejsca(self) -> None:
+        """Proces dostaje plik ustawień miejsca bez zmian (kopia z inną treścią dawała alarm „działa inaczej niż jego konfiguracja”), także gdy pamięć z okna ustawień jest inna niż w miejscu."""
         zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, cleanup_dni=14))
+        self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 360})
+        (self.katalog / "asystent").mkdir(exist_ok=True)
+        (self.katalog / "asystent" / asystent.DAWNY_PLIK_USTAWIEN_CLI).write_text("{}", encoding="utf-8")
         self.zdarzenia()
         parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        plik = Path(parametry["argumenty"][parametry["argumenty"].index("--settings") + 1])
-        self.assertEqual(plik, self.katalog / "asystent" / asystent.PLIK_USTAWIEN_CLI)
-        ustawienia = json.loads(plik.read_text(encoding="utf-8"))
-        self.assertEqual((ustawienia["cleanupPeriodDays"], ustawienia["model"], ustawienia["permissions"]["defaultMode"]), (30, "claude-opus-5-5", "bypassPermissions"))
+        self.assertEqual(parametry["argumenty"][parametry["argumenty"].index("--settings") + 1], str(self.katalog_miejsca / "ustawienia.json"))
+        self.assertFalse((self.katalog / "asystent" / asystent.DAWNY_PLIK_USTAWIEN_CLI).exists())
         self.assertEqual(json.loads((self.katalog_miejsca / "ustawienia.json").read_text(encoding="utf-8"))["cleanupPeriodDays"], 14)
+        self.assertEqual(self.asystent.widok_ustawien()["model"]["pamiec_dni"], 14)
+
+    def sesja_rozmowy(self, rozmowa: str, wiek_dni: float) -> Path:
+        """Transkrypt sesji Code CLI rozmowy z czasem ostatniego użycia sprzed `wiek_dni` dni."""
+        sesja = self.asystent.rozmowa(rozmowa)["sesja"]
+        projekt = self.u.katalog_danych_asystenta / "konfiguracja" / "projects" / "diagnostic-asystent"
+        projekt.mkdir(parents=True, exist_ok=True)
+        transkrypt = projekt / f"{sesja}.jsonl"
+        transkrypt.write_text("{}\n", encoding="utf-8")
+        czas = time.time() - wiek_dni * 86400
+        os.utime(transkrypt, (czas, czas))
+        return transkrypt
+
+    def test_sesja_starsza_niz_pamiec_modelu_jest_zapominana_a_rozmowa_zaczyna_nowa(self) -> None:
+        self.asystent._zegar = time.time
+        self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 3})
+        rozmowa = self.zdarzenia()[0]["rozmowa"]
+        dawna_sesja = sesja_cli(json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0]))
+        transkrypt = self.sesja_rozmowy(rozmowa, wiek_dni=4)
+        self.zdarzenia("dalej", rozmowa=rozmowa)
+        parametry = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
+        self.assertFalse(wznowienie(parametry))
+        self.assertNotEqual(sesja_cli(parametry), dawna_sesja)
+        self.assertFalse(transkrypt.exists())
+        self.assertEqual(len(self.asystent.historia(rozmowa)), 4)
+
+    def test_sesja_w_granicach_pamieci_modelu_jest_wznawiana(self) -> None:
+        self.asystent._zegar = time.time
+        self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 3})
+        rozmowa = self.zdarzenia()[0]["rozmowa"]
+        transkrypt = self.sesja_rozmowy(rozmowa, wiek_dni=2)
+        self.zdarzenia("dalej", rozmowa=rozmowa)
+        parametry = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
+        self.assertTrue(wznowienie(parametry))
+        self.assertTrue(transkrypt.exists())
+
+    def test_instrukcja_zapisana_z_dawna_nazwa_serwera_mcp_podaje_biezaca(self) -> None:
+        plik = self.u.katalog_danych_asystenta / "instrukcja.txt"
+        plik.parent.mkdir(parents=True, exist_ok=True)
+        plik.write_text("Masz serwer MCP `danaco-programy` z katalogiem.\n", encoding="utf-8")
+        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
+        self.assertIn("serwer MCP `danaco-programs` z katalogiem", tresc)
+        self.assertNotIn("danaco-programy", tresc)
+
+    def test_nieudana_odpowiedz_podaje_w_dzienniku_kod_i_powod(self) -> None:
+        proces = ProcesProbny([wiersz(danaco="stderr", tekst="Error: cos poszlo nie tak token=sekretABCDEF99")], kod=3)
+        proces.stderr = io.StringIO("Failed to start transient service: unit exited\n")
+        self.uruchamiacz.procesy = [proces]
+        self.zdarzenia()
+        wpis = next(t for _, t in self.wpisy if "odpowiedź nieudana" in t)
+        self.assertIn("kod=3", wpis)
+        self.assertIn("cos poszlo nie tak", wpis)
+        self.assertIn("Failed to start transient service", wpis)
+        self.assertNotIn("sekretABCDEF99", wpis)
 
     def test_brak_zlozonego_miejsca_to_czytelny_blad_bez_uruchomienia(self) -> None:
         zapisz_atrape_code_cli(self.atrapa_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
@@ -810,8 +867,8 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
             ("t2", "Bash", {"command": "ssh danaco-server 'sudo systemctl restart danaco-caddy.service' # password=hasloABC123"}),
             ("t3", "Edit", {"file_path": "/etc/caddy/Caddyfile", "old_string": "a", "new_string": "b"}),
             ("t4", "Bash", {"command": "rm /danaco-nexus/danaco-cache/x"}),
-            ("t5", "mcp__danaco-programy__uruchom", {"polecenie": "ffmpeg9 -i a.mov b.mp4"}),
-            ("t6", "mcp__danaco-programy__opis", {"nazwa": "ffmpeg9"}),
+            ("t5", "mcp__danaco-programs__uruchom", {"polecenie": "ffmpeg9 -i a.mov b.mp4"}),
+            ("t6", "mcp__danaco-programs__opis", {"nazwa": "ffmpeg9"}),
         ]
         wiersze = [wiersz(type="system", subtype="init", session_id="s")]
         for identyfikator, nazwa, dane in uzycia:
