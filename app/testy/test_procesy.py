@@ -273,6 +273,20 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
             self.assertIsNone(self.ocen(601).krytycznosc)
             self.assertTrue(self.ocen(601).dozwolone)
 
+    def test_procesy_uslugi_danaco_srodowiska_da_sie_zakonczyc(self) -> None:
+        """Zrzut właściciela: przy procesach danaco-srodowiska (blender, sd-cpp, lektor) był napis „Usługa chroniona” zamiast przycisku."""
+        grupa = "/system.slice/danaco-srodowiska.service"
+        self.proc.dodaj(700, "srodowiska", ppid=1, argv=["srodowiska"], cgroup=grupa)
+        self.proc.dodaj(701, "blender", ppid=700, argv=["blender", "-b"], cgroup=grupa)
+        self.proc.dodaj(702, "sd-cpp", ppid=700, argv=["sd-cpp"], cgroup=grupa)
+        self.proc.dodaj(703, "python3", ppid=700, argv=["python3", "lektor_voxcpm.py"], cgroup=grupa)
+        for pid in (700, 701, 702, 703):
+            ocena = self.ocen(pid)
+            self.assertTrue(ocena.dozwolone, pid)
+            self.assertIsNone(ocena.niemozliwe, pid)
+        for pid in (701, 702, 703):
+            self.assertIsNone(self.ocen(pid).krytycznosc, pid)
+
     def test_aplikacje_menedzera_uzytkownika_sa_zwykle(self) -> None:
         uzytkownika = "/user.slice/user-1000.slice/user@1000.service"
         self.proc.dodaj(610, "systemd", ppid=1, argv=["/usr/lib/systemd/systemd", "--user"], cgroup=f"{uzytkownika}/init.scope")
