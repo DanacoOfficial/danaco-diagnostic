@@ -11,7 +11,7 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { tabela } from "../tabela/tabela.js";
 import { faktySzczegolow } from "../szczegoly/szczegoly.js";
 import { listaZmian } from "../config-zmiany/config-zmiany.js";
-import { sekcjaSilnika } from "../config-silnik/config-silnik.js";
+import { sekcjaCodeCli } from "../config-code-cli/config-code-cli.js";
 import { naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-config.js";
 
 function tabelaElementow(wiersz) {
@@ -65,7 +65,7 @@ function blokTresciMiejsca(dane) {
 
 function blokZlozonej(dane) {
   const z = dane.zlozone;
-  return blok({ klucz: "config-miejsce-zlozona", tytul: "Konfiguracja złożona", klasaTytulu: "k-tytul-karty", podtytul: "Pliki, które silnik faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
+  return blok({ klucz: "config-miejsce-zlozona", tytul: "Konfiguracja złożona", klasaTytulu: "k-tytul-karty", podtytul: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
     dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona jest nieaktualna: " + dane.nieaktualne, null) : null,
     z ? faktySzczegolow([
       ["Rewizja repozytorium", z.rewizja], ["Wersja Claude", z.wersja_claude], ["Do uzupełnienia", tablica(z.do_uzupelnienia).join(", ") || null], ["Zmienione pliki", tablica(z.zmienione_pliki).join(", ") || null],
@@ -94,7 +94,7 @@ export function widokMiejscaConfig(t) {
       r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
       katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
-      katalog.dane ? sekcjaSilnika(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
+      katalog.dane ? sekcjaCodeCli(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
       blokTresciMiejsca(m.dane),
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),

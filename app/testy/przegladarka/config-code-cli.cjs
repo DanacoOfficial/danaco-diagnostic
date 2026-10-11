@@ -1,8 +1,8 @@
-// Scenariusz sekcji „Silnik” na stronie miejsca Danaco Config w prawdziwej przeglądarce: grupy zwijane, wyszukiwarka, filtr, pozycje ukryte, kontrolki według typu,
+// Scenariusz sekcji „Code CLI” na stronie miejsca Danaco Config w prawdziwej przeglądarce: grupy zwijane, wyszukiwarka, filtr, pozycje ukryte, kontrolki według typu,
 // blokada z powodem, wartość startowa, kontrola zakresu i zakazanych wartości, podgląd zmian drogą `POST /api/danaco-config/podglad` i zapis przez okno potwierdzenia.
-// Odpowiedzi API pochodzą z serwera próbnego (danaco-config.json z testy/dane_config.py); gdy zaplecze nie podaje jeszcze klucza `silnik` katalogu albo `pliki`
-// i `uklad` miejsca, scenariusz dokłada je z pozycji poniżej (wybrane pozycje katalogu `opcje/silnik.json`). Podgląd zmian silnika jest odpowiadany tutaj.
-// Uruchomienie: node config-silnik.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
+// Odpowiedzi API pochodzą z serwera próbnego (danaco-config.json z testy/dane_config.py); gdy zaplecze nie podaje jeszcze klucza `code_cli` katalogu albo `pliki`
+// i `uklad` miejsca, scenariusz dokłada je z pozycji poniżej (wybrane pozycje katalogu `opcje/code-cli.json`). Podgląd zmian Code CLI jest odpowiadany tutaj.
+// Uruchomienie: node config-code-cli.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -35,14 +35,14 @@ const PLIKI = {
   "miejsce.json": {}, "zmienne.json": { ustaw: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
   "narzedzia.json": { wbudowane: ["Agent", "Bash"] }, "hooki.json": {}, "skille.json": {}, "instrukcja.json": {},
 };
-// Polskie tytuły grup z pola `grupy` katalogu (zaplecze podaje je jako `tytul` w `silnik.grupy`); grupa bez tytułu pokazuje się pod swoim identyfikatorem.
+// Polskie tytuły grup z pola `grupy` katalogu (zaplecze podaje je jako `tytul` w `code_cli.grupy`); grupa bez tytułu pokazuje się pod swoim identyfikatorem.
 const TYTULY_GRUP = { "Memory and context": "Ustawienia: pamięć i kontekst" };
-const WIDOCZNE =POZYCJE.filter((p) => !["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja)).length;
+const WIDOCZNE = POZYCJE.filter((p) => !["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja)).length;
 
-/* Pozycja katalogu w kształcie opisu pola z zaplecza (`config_katalog.opis_pozycji_silnika`). */
+/* Pozycja katalogu w kształcie opisu pola z zaplecza (`config_katalog.opis_pozycji_code_cli`). */
 function jakZaplecze(p) {
-  const powod = p.zabronione ? p.powod || "Pozycja zabroniona w katalogu silnika." : p.wyliczana ? p.powod || "Wartość wylicza składanie." : p.edytowalna ? null : p.powod || "Pozycja oznaczona w katalogu silnika jako nieedytowalna.";
-  const opis = { pole: "silnik:" + p.id, id: p.id, rodzaj: p.rodzaj, nazwa: p.nazwa, etykieta: p.nazwa, plik: p.plik, sciezka: p.sciezka, typ: p.typ, edytowalne: powod === null, powod,
+  const powod = p.zabronione ? p.powod || "Pozycja zabroniona w katalogu Code CLI." : p.wyliczana ? p.powod || "Wartość wylicza składanie." : p.edytowalna ? null : p.powod || "Pozycja oznaczona w katalogu Code CLI jako nieedytowalna.";
+  const opis = { pole: "code-cli:" + p.id, id: p.id, rodzaj: p.rodzaj, nazwa: p.nazwa, etykieta: p.nazwa, plik: p.plik, sciezka: p.sciezka, typ: p.typ, edytowalne: powod === null, powod,
     zabronione: p.zabronione, wyliczana: p.wyliczana, zakazane_wartosci: p.zakazane_wartosci, ukryta_domyslnie: ["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja), starty: p.start,
     co_robi: p.co_robi, polecam: p.polecam, dlaczego: p.dlaczego, grupa: p.grupa, decyzja: p.decyzja };
   if (p.typ === "wybor") opis.opcje = p.wartosci.map((w) => ({ wartosc: w, etykieta: w }));
@@ -52,7 +52,7 @@ function jakZaplecze(p) {
 
 /* Wartość pozycji w plikach próbnego miejsca (tak jak odczytuje ją zaplecze): narzędzie to obecność nazwy na liście, pozostałe to klucz pliku; brak = null. */
 function wartoscWPlikach(pole) {
-  const p = POZYCJE.find((x) => "silnik:" + x.id === pole);
+  const p = POZYCJE.find((x) => "code-cli:" + x.id === pole);
   if (!p) return null;
   const dane = PLIKI[p.plik] || {};
   if (p.rodzaj === "narzedzie") return Array.isArray(dane[p.sciezka]) ? dane[p.sciezka].includes(p.nazwa) : null;
@@ -60,28 +60,28 @@ function wartoscWPlikach(pole) {
   return wartosc === undefined ? null : wartosc;
 }
 
-/* Katalog silnika, gdy próbne repozytorium go nie ma; miejsce testowe w nowym układzie z plikami; podgląd zmian silnika w kształcie odpowiedzi zaplecza. */
-async function podlaczDaneSilnika(kontekst, podglady) {
+/* Katalog Code CLI, gdy próbne repozytorium go nie ma; miejsce testowe w nowym układzie z plikami; podgląd zmian Code CLI w kształcie odpowiedzi zaplecza. */
+async function podlaczDaneCodeCli(kontekst, podglady) {
   await kontekst.route(/\/api\/danaco-config\/(katalog|miejsce)(\?|$)/, async (trasa) => {
     const odp = await trasa.fetch();
     const dane = await odp.json();
     const adres = trasa.request().url();
-    if (dane.ok && /katalog/.test(adres) && !(dane.silnik && dane.silnik.dostepny)) {
+    if (dane.ok && /katalog/.test(adres) && !(dane.code_cli && dane.code_cli.dostepny)) {
       const grupy = [...new Set(POZYCJE.map((p) => p.grupa))].map((g) => ({ grupa: g, ...(TYTULY_GRUP[g] ? { tytul: TYTULY_GRUP[g] } : {}), liczba: POZYCJE.filter((p) => p.grupa === g).length }));
-      dane.silnik = { dostepny: true, powod: null, grupy, pola: POZYCJE.map(jakZaplecze), pominiete: 0 };
+      dane.code_cli = { dostepny: true, powod: null, grupy, pola: POZYCJE.map(jakZaplecze), pominiete: 0 };
     }
     if (dane.ok && /miejsce/.test(adres) && dane.id === ID) Object.assign(dane, { pliki: PLIKI, uklad: "nowy" });
     await trasa.fulfill({ response: odp, json: dane });
   });
   await kontekst.route(/\/api\/danaco-config\/podglad$/, async (trasa) => {
     const cialo = trasa.request().postDataJSON();
-    if (!cialo || !Object.keys(cialo.pola || {}).some((k) => k.startsWith("silnik:"))) return trasa.continue();
+    if (!cialo || !Object.keys(cialo.pola || {}).some((k) => k.startsWith("code-cli:"))) return trasa.continue();
     podglady.push(cialo);
     const odp = await trasa.fetch();
-    const roznice = Object.entries(cialo.pola).map(([pole, jest]) => ({ pole, etykieta: pole.replace(/^silnik:[^:]+:/, ""), bylo: wartoscWPlikach(pole), jest }));
+    const roznice = Object.entries(cialo.pola).map(([pole, jest]) => ({ pole, etykieta: pole.replace(/^code-cli:[^:]+:/, ""), bylo: wartoscWPlikach(pole), jest }));
     await trasa.fulfill({
       response: odp, status: 200, json: {
-        ok: true, miejsce: cialo.miejsce, propozycja: "propozycja-silnik", autor: cialo.autor, wygasa_s: 1800, ryzyko: { poziom: "srednie", powod: "Zmiana pozycji silnika działa od następnego uruchomienia miejsca." },
+        ok: true, miejsce: cialo.miejsce, propozycja: "propozycja-code-cli", autor: cialo.autor, wygasa_s: 1800, ryzyko: { poziom: "srednie", powod: "Zmiana pozycji Code CLI działa od następnego uruchomienia miejsca." },
         roznice_pol: roznice, roznice_tresci: [], do_uzupelnienia: [], elementy: {}, zlozone: {},
         roznice_zlozone: [{ plik: "ustawienia.json", rodzaj: "zmieniony", roznice: "@@ -1,3 +1,3 @@\n {\n-  \"autoCompactWindow\": 400000\n+  \"autoCompactWindow\": 500000\n }" }],
       },
@@ -90,104 +90,104 @@ async function podlaczDaneSilnika(kontekst, podglady) {
 }
 
 async function szukaj(strona, wzorzec) {
-  await strona.locator('[data-klucz="config-silnik|szukaj"]').fill(wzorzec);
+  await strona.locator('[data-klucz="config-code-cli|szukaj"]').fill(wzorzec);
 }
 
-const pozycja = (strona, id) => strona.locator(`li[data-klucz="silnik|pozycja|${id}"]`);
-const stanZmian = (strona) => tekst(strona.locator(".config-silnik-stan-zmian"));
+const pozycja = (strona, id) => strona.locator(`li[data-klucz="code-cli|pozycja|${id}"]`);
+const stanZmian = (strona) => tekst(strona.locator(".config-code-cli-stan-zmian"));
 
-async function scenariuszSilnika(przegladarka) {
+async function scenariuszCodeCli(przegladarka) {
   await ustaw();
   const kontekst0 = { podglady: [] };
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pulpit");
-  await podlaczDaneSilnika(kontekst, kontekst0.podglady);
+  await podlaczDaneCodeCli(kontekst, kontekst0.podglady);
   await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(ID));
-  const sekcja = strona.locator('section[data-klucz="blok|config-silnik"]');
+  const sekcja = strona.locator('section[data-klucz="blok|config-code-cli"]');
   await sekcja.waitFor({ timeout: 15000 });
-  wynik("silnik: sekcja na stronie miejsca z tytułem", /Silnik/.test(await tekst(sekcja.locator("h2, h3").first())));
-  wynik("silnik: pozycje nie_dotyczy i ustawia_silnik domyślnie ukryte", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-silnik-podsumowanie"))), await tekst(strona.locator(".config-silnik-podsumowanie")));
-  wynik("silnik: grupy zwinięte, bez pozycji w drzewie", (await strona.locator(".config-silnik-grupa").count()) >= 4 && (await strona.locator(".config-silnik-pozycja").count()) === 0);
-  wynik("silnik: tytuł grupy z katalogu po polsku", (await strona.locator(".config-silnik-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-silnik-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
-  await strona.locator(".config-silnik-tytul-grupy", { hasText: "Flagi cli" }).click();
+  wynik("code-cli: sekcja na stronie miejsca z tytułem", /Code CLI/.test(await tekst(sekcja.locator("h2, h3").first())));
+  wynik("code-cli: pozycje nie_dotyczy i ustawia_silnik domyślnie ukryte", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
+  wynik("code-cli: grupy zwinięte, bez pozycji w drzewie", (await strona.locator(".config-code-cli-grupa").count()) >= 4 && (await strona.locator(".config-code-cli-pozycja").count()) === 0);
+  wynik("code-cli: tytuł grupy z katalogu po polsku", (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
+  await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
   await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
-  wynik("silnik: rozwinięta grupa pokazuje swoje pozycje", (await strona.locator(".config-silnik-pozycja").count()) === 3);
+  wynik("code-cli: rozwinięta grupa pokazuje swoje pozycje", (await strona.locator(".config-code-cli-pozycja").count()) === 3);
   const zabroniona = pozycja(strona, "flaga:--bare");
-  wynik("silnik: pozycja zabroniona ma zablokowaną kontrolkę i powód", (await zabroniona.locator('input[type="checkbox"]').isDisabled()) && /wyłącza straże serwera/.test(await tekst(zabroniona)) && /Zablokowana/.test(await tekst(zabroniona)));
-  wynik("silnik: pozycja wyliczana zablokowana z powodem", (await pozycja(strona, "flaga:--add-dir").locator("input").isDisabled()) && /wylicza składanie/.test(await tekst(pozycja(strona, "flaga:--add-dir"))));
-  wynik("silnik: wybór jako lista z opcjami katalogu", (await pozycja(strona, "flaga:--input-format").locator("select option").allInnerTexts()).join(",") === "(nie ustawiono),text,stream-json");
+  wynik("code-cli: pozycja zabroniona ma zablokowaną kontrolkę i powód", (await zabroniona.locator('input[type="checkbox"]').isDisabled()) && /wyłącza straże serwera/.test(await tekst(zabroniona)) && /Zablokowana/.test(await tekst(zabroniona)));
+  wynik("code-cli: pozycja wyliczana zablokowana z powodem", (await pozycja(strona, "flaga:--add-dir").locator("input").isDisabled()) && /wylicza składanie/.test(await tekst(pozycja(strona, "flaga:--add-dir"))));
+  wynik("code-cli: wybór jako lista z opcjami katalogu", (await pozycja(strona, "flaga:--input-format").locator("select option").allInnerTexts()).join(",") === "(nie ustawiono),text,stream-json");
 
   await szukaj(strona, "streszczeniem");
   const okno1 = pozycja(strona, "ustawienie:autoCompactWindow");
   await okno1.waitFor({ timeout: 5000 });
   const opis = await tekst(okno1);
-  wynik("szukanie po prostym opisie: jedna pozycja w rozwiniętej grupie", (await strona.locator(".config-silnik-pozycja").count()) === 1);
+  wynik("szukanie po prostym opisie: jedna pozycja w rozwiniętej grupie", (await strona.locator(".config-code-cli-pozycja").count()) === 1);
   wynik("pozycja: trzy linie prostego opisu, nazwa techniczna, bieżąca i startowa", /Co to robi/.test(opis) && /Co polecam/.test(opis) && /Dlaczego/.test(opis) && /ustawienie:autoCompactWindow/.test(opis) && /Bieżąca: 400000/.test(opis) && /Startowa: 400000/.test(opis), opis.slice(0, 400));
   const pole = okno1.locator('input[type="number"]');
   wynik("liczba: pole liczby z granicami z katalogu", (await pole.getAttribute("min")) === "100000" && (await pole.getAttribute("max")) === "1000000");
   await pole.fill("50");
-  wynik("liczba: wartość poza zakresem pokazuje błąd i blokuje podgląd", /Najmniejsza dozwolona wartość to 100000/.test(await tekst(okno1)) && (await strona.locator('[data-klucz="silnik|podglad-przycisk"]').isDisabled()));
+  wynik("liczba: wartość poza zakresem pokazuje błąd i blokuje podgląd", /Najmniejsza dozwolona wartość to 100000/.test(await tekst(okno1)) && (await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').isDisabled()));
   await pole.fill("500000");
-  wynik("liczba: poprawna wartość to jedna zmiana", /Zmiany silnika do sprawdzenia: 1\./.test(await stanZmian(strona)) && /Zmieniona/.test(await tekst(okno1)));
+  wynik("liczba: poprawna wartość to jedna zmiana", /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)) && /Zmieniona/.test(await tekst(okno1)));
 
   await szukaj(strona, "podagenta");
   const agent = pozycja(strona, "narzedzie:Agent");
   await agent.waitFor({ timeout: 5000 });
   wynik("narzędzie: przełącznik włączony, bo nazwa jest na liście wbudowanych", await agent.locator('input[role="switch"]').isChecked());
   await agent.locator("button", { hasText: "Wartość startowa" }).click();
-  wynik("wartość startowa: dla miejsca aplikacji przełącznik wyłączony", !(await agent.locator('input[role="switch"]').isChecked()) && /Zmiany silnika do sprawdzenia: 2\./.test(await stanZmian(strona)));
+  wynik("wartość startowa: dla miejsca aplikacji przełącznik wyłączony", !(await agent.locator('input[role="switch"]').isChecked()) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "EXTRA_BODY");
   const extra = pozycja(strona, "zmienna:CLAUDE_CODE_EXTRA_BODY");
   await extra.waitFor({ timeout: 5000 });
   await extra.locator("input").fill('{"system": "x"}');
-  wynik("zakazana wartość: opis z katalogu i zablokowany podgląd", /blok tożsamości/.test(await tekst(extra.locator(".config-silnik-blad"))) && (await strona.locator('[data-klucz="silnik|podglad-przycisk"]').isDisabled()));
+  wynik("zakazana wartość: opis z katalogu i zablokowany podgląd", /blok tożsamości/.test(await tekst(extra.locator(".config-code-cli-blad"))) && (await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').isDisabled()));
   await extra.locator("input").fill("");
-  wynik("zakazana wartość: wyczyszczenie pola znosi zmianę", /Zmiany silnika do sprawdzenia: 2\./.test(await stanZmian(strona)));
+  wynik("zakazana wartość: wyczyszczenie pola znosi zmianę", /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "");
-  await strona.locator('[aria-label="Pozycje silnika"] button', { hasText: /^Do decyzji/ }).click();
-  wynik("filtr „Do decyzji”: dwie pozycje", /Pasujące pozycje: 2\./.test(await tekst(strona.locator(".config-silnik-podsumowanie"))));
-  await strona.locator('[aria-label="Pozycje silnika"] button', { hasText: /^Zmienione/ }).click();
-  const zmienione = await strona.locator(".config-silnik-pozycja").evaluateAll((l) => l.map((e) => e.getAttribute("data-klucz")));
-  wynik("filtr „Zmienione”: obie zmienione pozycje", zmienione.includes("silnik|pozycja|ustawienie:autoCompactWindow") && zmienione.includes("silnik|pozycja|narzedzie:Agent"), JSON.stringify(zmienione));
-  await strona.locator('[aria-label="Pozycje silnika"] button', { hasText: /^Wszystkie/ }).click();
-  await strona.locator("#config-silnik-ukryte").check();
-  wynik("przełącznik „Pokaż ukryte” pokazuje wszystkie pozycje", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-silnik-podsumowanie"))));
-  await strona.locator("#config-silnik-ukryte").uncheck();
-  wynik("silnik: brak poziomego przewijania", await bezNadmiaru(strona));
+  await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Do decyzji/ }).click();
+  wynik("filtr „Do decyzji”: dwie pozycje", /Pasujące pozycje: 2\./.test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
+  await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Zmienione/ }).click();
+  const zmienione = await strona.locator(".config-code-cli-pozycja").evaluateAll((l) => l.map((e) => e.getAttribute("data-klucz")));
+  wynik("filtr „Zmienione”: obie zmienione pozycje", zmienione.includes("code-cli|pozycja|ustawienie:autoCompactWindow") && zmienione.includes("code-cli|pozycja|narzedzie:Agent"), JSON.stringify(zmienione));
+  await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Wszystkie/ }).click();
+  await strona.locator("#config-code-cli-ukryte").check();
+  wynik("przełącznik „Pokaż ukryte” pokazuje wszystkie pozycje", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
+  await strona.locator("#config-code-cli-ukryte").uncheck();
+  wynik("code-cli: brak poziomego przewijania", await bezNadmiaru(strona));
 
-  await strona.locator('[data-klucz="silnik|podglad-przycisk"]').click();
-  await strona.locator("#config-silnik-podglad").waitFor({ timeout: 15000 });
+  await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').click();
+  await strona.locator("#config-code-cli-podglad").waitFor({ timeout: 15000 });
   const poslany = kontekst0.podglady[kontekst0.podglady.length - 1] || {};
-  const oczekiwane = { "silnik:ustawienie:autoCompactWindow": 500000, "silnik:narzedzie:Agent": false };
-  wynik("podgląd: do usługi poszły tylko zmiany silnika z adresem silnik:<id>", poslany.miejsce === ID && JSON.stringify(poslany.pola) === JSON.stringify(oczekiwane) && JSON.stringify(poslany.tresc) === "{}" && poslany.autor === "wlasciciel" && typeof poslany.baza === "string", JSON.stringify(poslany));
+  const oczekiwane = { "code-cli:ustawienie:autoCompactWindow": 500000, "code-cli:narzedzie:Agent": false };
+  wynik("podgląd: do usługi poszły tylko zmiany Code CLI z adresem code-cli:<id>", poslany.miejsce === ID && JSON.stringify(poslany.pola) === JSON.stringify(oczekiwane) && JSON.stringify(poslany.tresc) === "{}" && poslany.autor === "wlasciciel" && typeof poslany.baza === "string", JSON.stringify(poslany));
   const l1 = await licznik();
   wynik("podgląd: ta sama trasa co formularz zmiany (POST /api/danaco-config/podglad)", l1.config.odczyty.some((o) => o.nazwa === "podglad"), JSON.stringify(l1.config.odczyty.slice(-3)));
-  const podglad = await tekst(strona.locator("#config-silnik-podglad"));
+  const podglad = await tekst(strona.locator("#config-code-cli-podglad"));
   wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: średnie/.test(podglad) && !/srednie/.test(podglad) && /autoCompactWindow: 400000 → 500000/.test(podglad) && /Agent: tak → nie/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
-  await dostepnosc(strona, "sekcja silnika 1366 px");
-  await zrzut(strona, "danaco-config-silnik");
-  await strona.locator('[data-klucz="silnik|zapisz"]').click();
+  await dostepnosc(strona, "sekcja Code CLI 1366 px");
+  await zrzut(strona, "danaco-config-code-cli");
+  await strona.locator('[data-klucz="code-cli|zapisz"]').click();
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   const oknoZapisu = await tekst(okno(strona));
   wynik("okno zapisu: potwierdzenie przyciskiem, bez pola do wpisywania", /Zapisać zmianę konfiguracji miejsca/.test(oknoZapisu) && (await okno(strona).locator('input[type="text"], textarea').count()) === 0, oknoZapisu.slice(0, 300));
   await strona.locator("#okno-wykonaj").click();
   await strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 15000 });
   const l2 = await licznik();
-  wynik("zapis: akcja zapisz-konfiguracje-miejsca z propozycją podglądu", l2.config.wykonania.some((w) => w.akcja === "zapisz-konfiguracje-miejsca" && w.cel.propozycja === "propozycja-silnik"), JSON.stringify(l2.config.wykonania));
+  wynik("zapis: akcja zapisz-konfiguracje-miejsca z propozycją podglądu", l2.config.wykonania.some((w) => w.akcja === "zapisz-konfiguracje-miejsca" && w.cel.propozycja === "propozycja-code-cli"), JSON.stringify(l2.config.wykonania));
   await strona.locator("#okno-zamknij-koncowe").click();
-  await strona.locator(".config-silnik-stan-zmian").waitFor({ timeout: 10000 });
-  wynik("po zapisie sekcja bez niezapisanych zmian", /Brak zmian w pozycjach silnika/.test(await stanZmian(strona)));
-  wynik("silnik: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await strona.locator(".config-code-cli-stan-zmian").waitFor({ timeout: 10000 });
+  wynik("po zapisie sekcja bez niezapisanych zmian", /Brak zmian w pozycjach Code CLI/.test(await stanZmian(strona)));
+  wynik("code-cli: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
 
 async function scenariuszDawnegoUkladu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pulpit");
-  await podlaczDaneSilnika(kontekst, []);
+  await podlaczDaneCodeCli(kontekst, []);
   await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(DANE.stale.kancelaria));
-  const sekcja = strona.locator('section[data-klucz="blok|config-silnik"]');
+  const sekcja = strona.locator('section[data-klucz="blok|config-code-cli"]');
   await sekcja.waitFor({ timeout: 15000 });
   wynik("dawny układ: komunikat o przeniesieniu", /czeka na przeniesienie do nowego układu/.test(await tekst(sekcja)));
   await szukaj(strona, "streszczeniem");
@@ -198,16 +198,16 @@ async function scenariuszDawnegoUkladu(przegladarka) {
   await kontekst.close();
 }
 
-async function scenariuszTelefonuSilnika(przegladarka) {
+async function scenariuszTelefonuCodeCli(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pulpit", { szerokosc: 400, wysokosc: 860 });
-  await podlaczDaneSilnika(kontekst, []);
+  await podlaczDaneCodeCli(kontekst, []);
   await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(ID));
-  await strona.locator('section[data-klucz="blok|config-silnik"]').waitFor({ timeout: 15000 });
+  await strona.locator('section[data-klucz="blok|config-code-cli"]').waitFor({ timeout: 15000 });
   await szukaj(strona, "streszczeniem");
   await pozycja(strona, "ustawienie:autoCompactWindow").waitFor({ timeout: 5000 });
-  wynik("telefon 400 px: sekcja silnika bez poziomego przewijania", await bezNadmiaru(strona));
-  await zrzut(strona, "danaco-config-silnik-telefon");
+  wynik("telefon 400 px: sekcja Code CLI bez poziomego przewijania", await bezNadmiaru(strona));
+  await zrzut(strona, "danaco-config-code-cli-telefon");
   wynik("telefon: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -227,7 +227,7 @@ async function scenariuszTelefonuSilnika(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszSilnika, scenariuszDawnegoUkladu, scenariuszTelefonuSilnika };
+    const wszystkie = { scenariuszCodeCli, scenariuszDawnegoUkladu, scenariuszTelefonuCodeCli };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

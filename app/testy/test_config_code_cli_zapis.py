@@ -2,8 +2,8 @@
 pierwszeństwo nowego układu, zapis kilku plików jedną zmianą tą samą drogą co dotąd (podgląd, akcja, blokada, kandydat, złożenie z próbą, git),
 wycofanie przy błędzie, znacznik wersji obejmujący wszystkie pliki i odmowa zapisu przez dowiązania.
 
-Zmiany pozycji silnika nakłada `config_zmiany.zastosuj_silnik(pliki, zmiany) -> (pliki, roznice)`; testy drogi zapisu używają tu jej
-atrapy (`atrapa_zastosuj_silnik`), żeby sprawdzać zapis niezależnie od reguł katalogu silnika, które mają własne testy."""
+Zmiany pozycji Code CLI nakłada `config_zmiany.zastosuj_code_cli(pliki, zmiany) -> (pliki, roznice)`; testy drogi zapisu używają tu jej
+atrapy (`atrapa_zastosuj_code_cli`), żeby sprawdzać zapis niezależnie od reguł katalogu Code CLI, które mają własne testy."""
 
 import copy
 import json
@@ -148,9 +148,9 @@ def zbuduj_repozytorium_nowe(katalog: Path, nowe: dict[str, dict[str, dict[str, 
     return korzen
 
 
-def atrapa_zastosuj_silnik(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], silnik: dict[str, Any] | None = None,
+def atrapa_zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], code_cli: dict[str, Any] | None = None,
                            uklad: str = "nowy") -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Atrapa `config_zmiany.zastosuj_silnik` (pliki, zmiany `silnik:<id>`, sekcja `silnik` katalogu, układ → nowe pliki i różnice) dla kilku rodzajów
+    """Atrapa `config_zmiany.zastosuj_code_cli` (pliki, zmiany `code-cli:<id>`, sekcja `code_cli` katalogu, układ → nowe pliki i różnice) dla kilku rodzajów
     pozycji: zmienna (`zmienne.json` `ustaw`, wartość tekstem), narzędzie (`narzedzia.json` `wbudowane`, alfabetycznie), ustawienie (ścieżka
     z kropkami w `ustawienia.json`), flaga (`flagi.json` `ustaw`; `--model` jest wyliczana, więc odrzucona)."""
     nowe = copy.deepcopy(pliki)
@@ -229,7 +229,7 @@ class PodstawaNowegoUkladu(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         zaufany_katalog_testu(self)
-        atrapa = mock.patch.object(config_zmiany, "zastosuj_silnik", atrapa_zastosuj_silnik, create=True)
+        atrapa = mock.patch.object(config_zmiany, "zastosuj_code_cli", atrapa_zastosuj_code_cli, create=True)
         atrapa.start()
         self.addCleanup(atrapa.stop)
         self.s = SerwerNowegoUkladu(self.katalog, z_dawnym=self.Z_DAWNYM)
@@ -249,7 +249,7 @@ class PodstawaNowegoUkladu(PrzypadekZKatalogiem):
         return sorted(p for p in git(self.s.korzen, "show", "--name-only", "--format=", rewizja).splitlines() if p)
 
 
-ZMIANA_TRZECH_PLIKOW = {"nazwa": "Asystent diagnostyki", "silnik:zmienna:DISABLE_TELEMETRY": 1, "silnik:narzedzie:Grep": True}
+ZMIANA_TRZECH_PLIKOW = {"nazwa": "Asystent diagnostyki", "code-cli:zmienna:DISABLE_TELEMETRY": 1, "code-cli:narzedzie:Grep": True}
 
 
 class TestRejestruObuUkladow(PodstawaNowegoUkladu):
@@ -298,13 +298,13 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
 
     def test_zapis_trafia_do_nowego_ukladu_a_dawny_zostaje(self) -> None:
         dawny = (self.s.korzen / SCIEZKA_DAWNA / "miejsce.json").read_text(encoding="utf-8")
-        wynik = self.zapisz(self.podglad({"silnik:zmienna:DISABLE_TELEMETRY": "1"}))
+        wynik = self.zapisz(self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"}))
         self.assertIn("Zapisano", wynik["komunikat"])
         self.assertEqual(self.pliki_zatwierdzenia(), [f"{SCIEZKA_NOWA}/zmienne.json"])
         self.assertEqual((self.s.korzen / SCIEZKA_DAWNA / "miejsce.json").read_text(encoding="utf-8"), dawny)
 
     def test_zmiana_dawnego_katalogu_nie_uniewaznia_propozycji_nowego(self) -> None:
-        podglad = self.podglad({"silnik:zmienna:DISABLE_TELEMETRY": "1"})
+        podglad = self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
         (self.s.korzen / SCIEZKA_DAWNA / "tresc" / "styl.md").write_text("# Styl\n\nInaczej.\n", encoding="utf-8")
         git(self.s.korzen, "commit", "--quiet", "-am", "Ręczna zmiana dawnego katalogu")
         dawna = git(self.s.korzen, "rev-parse", "HEAD").strip()
@@ -321,7 +321,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         wynik = self.podglad(ZMIANA_TRZECH_PLIKOW)
         self.assertEqual(wynik["uklad"], "nowy")
         self.assertEqual(wynik["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
-        self.assertEqual([r["pole"] for r in wynik["roznice_pol"]], ["nazwa", "silnik:zmienna:DISABLE_TELEMETRY", "silnik:narzedzie:Grep"])
+        self.assertEqual([r["pole"] for r in wynik["roznice_pol"]], ["nazwa", "code-cli:zmienna:DISABLE_TELEMETRY", "code-cli:narzedzie:Grep"])
         self.assertEqual(wynik["ryzyko"]["poziom"], "srednie")
         self.assertIn("DISABLE_TELEMETRY=1", wynik["zlozone"]["zmienne.txt"])
         self.assertIn("Bash,Grep,Read", wynik["zlozone"]["polecenie.json"])
@@ -340,18 +340,18 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         self.assertFalse((self.s.katalog_miejsca() / "flagi.json").exists())
         self.assertEqual(git(self.s.korzen, "status", "--porcelain"), "")
         komunikat = git(self.s.korzen, "log", "-1", "--format=%B")
-        self.assertIn("silnik:zmienna:DISABLE_TELEMETRY", komunikat)
+        self.assertIn("code-cli:zmienna:DISABLE_TELEMETRY", komunikat)
         self.assertIn("Zmienil: agent", komunikat)
         self.assertIn("DISABLE_TELEMETRY=1", self.s.zlozony("zmienne.txt"))
         self.assertTrue(any(w.endswith(f"zloz {ID}") for w in wywolania(self.s.magazyn)))
 
-    def test_okno_akcji_pokazuje_pozycje_silnika(self) -> None:
+    def test_okno_akcji_pokazuje_pozycje_code_cli(self) -> None:
         podglad = self.podglad(ZMIANA_TRZECH_PLIKOW)
         opis = config_akcje.przygotuj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})
         self.assertIn("DISABLE_TELEMETRY", str(opis))
         self.assertIn("srednie", str(opis))
 
-    def test_nieudana_proba_silnika_cofa_wszystkie_pliki(self) -> None:
+    def test_nieudana_proba_code_cli_cofa_wszystkie_pliki(self) -> None:
         przed = self.s.stan_plikow()
         (self.s.magazyn / "sterowanie" / "proba-niezgodna").write_text("", encoding="utf-8")
         blad = self.odmowa(self.zapisz, self.podglad(ZMIANA_TRZECH_PLIKOW))
@@ -396,26 +396,26 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
 
     def test_kontrola_skladania_odrzuca_kandydata_bez_zmian_w_repozytorium(self) -> None:
         glowa = self.s.head()
-        blad = self.odmowa(self.podglad, {"silnik:flaga:--settings": "/tmp/x.json"})
+        blad = self.odmowa(self.podglad, {"code-cli:flaga:--settings": "/tmp/x.json"})
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertIn("wylicza składanie", blad.komunikat)
         self.assertEqual(self.s.head(), glowa)
         self.assertFalse((self.s.katalog_miejsca() / "flagi.json").exists())
 
-    def test_odmowa_funkcji_zmian_silnika_przechodzi_bez_zapisu(self) -> None:
-        blad = self.odmowa(self.podglad, {"silnik:flaga:--model": "claude-sonnet-5-5"})
+    def test_odmowa_funkcji_zmian_code_cli_przechodzi_bez_zapisu(self) -> None:
+        blad = self.odmowa(self.podglad, {"code-cli:flaga:--model": "claude-sonnet-5-5"})
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertIn("wyliczana", blad.komunikat)
 
-    def test_brak_funkcji_zmian_silnika(self) -> None:
-        with mock.patch.object(config_zmiany, "zastosuj_silnik", None, create=True):
-            self.assertEqual(self.odmowa(self.podglad, {"silnik:zmienna:DISABLE_TELEMETRY": "1"}).kod, "blad-wykonania")
+    def test_brak_funkcji_zmian_code_cli(self) -> None:
+        with mock.patch.object(config_zmiany, "zastosuj_code_cli", None, create=True):
+            self.assertEqual(self.odmowa(self.podglad, {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}).kod, "blad-wykonania")
 
     def test_odmowy_nowego_ukladu(self) -> None:
         self.assertEqual(self.odmowa(self.podglad, {"uprawnienia.tryb": "plan"}).kod, "zle-zadanie")
         self.assertEqual(self.odmowa(self.podglad, {}, tresc={"styl": "Krótko."}).kod, "zle-zadanie")
-        self.assertEqual(self.odmowa(self.podglad, {"silnik:narzedzie:Bash": True}).kod, "zle-zadanie")
-        self.assertEqual(self.odmowa(self.podglad, {"silnik:zmienna:X": "1"}, baza="zla").kod, "cel-zmienil-sie")
+        self.assertEqual(self.odmowa(self.podglad, {"code-cli:narzedzie:Bash": True}).kod, "zle-zadanie")
+        self.assertEqual(self.odmowa(self.podglad, {"code-cli:zmienna:X": "1"}, baza="zla").kod, "cel-zmienil-sie")
 
     def test_szczegoly_miejsca_nowego_ukladu(self) -> None:
         szczegoly = zapis.szczegoly_miejsca(self.s.u, ID)
@@ -439,7 +439,7 @@ class TestZnacznikaWersji(PodstawaNowegoUkladu):
         self.assertTrue(zapis.wersja_miejsca(self.s.u, "diagnostic", "asystent").startswith(self.s.head() + ":"))
 
     def test_zmiana_innego_pliku_miejsca_po_podgladzie_blokuje_zapis(self) -> None:
-        podglad = self.podglad({"silnik:zmienna:DISABLE_TELEMETRY": "1"})
+        podglad = self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
         (self.s.katalog_miejsca() / "skille.json").write_text('{"skille": ["standardy-nazewnictwa"]}\n', encoding="utf-8")
         git(self.s.korzen, "add", "-A")
         git(self.s.korzen, "commit", "--quiet", "-m", "Skille dopisane ręcznie")
@@ -449,12 +449,12 @@ class TestZnacznikaWersji(PodstawaNowegoUkladu):
         self.assertFalse((self.s.katalog_miejsca() / "zmienne.json").exists())
 
     def test_reczna_niezatwierdzona_zmiana_blokuje_zapis(self) -> None:
-        podglad = self.podglad({"silnik:zmienna:DISABLE_TELEMETRY": "1"})
+        podglad = self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
         (self.s.katalog_miejsca() / "hooki.json").write_text("{}\n", encoding="utf-8")
         self.assertEqual(self.odmowa(self.zapisz, podglad).kod, "cel-niedozwolony")
 
     def test_zmiana_ukladu_miejsca_po_podgladzie_blokuje_zapis(self) -> None:
-        propozycja = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:zmienna:A": "1"}})
+        propozycja = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:zmienna:A": "1"}})
         zapisana = zapis.wczytaj_propozycje(self.s.u, propozycja["propozycja"])
         self.assertEqual(zapisana["uklad"], "nowy")
         zapisana["uklad"] = "dawny"
@@ -467,7 +467,7 @@ class TestBezDowiazan(PodstawaNowegoUkladu):
         obcy = self.katalog / "obcy.json"
         obcy.write_text('{"ustaw": {}}\n', encoding="utf-8")
         (self.s.katalog_miejsca() / "zmienne.json").symlink_to(obcy)
-        self.assertEqual(self.odmowa(self.podglad, {"silnik:zmienna:DISABLE_TELEMETRY": "1"}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa(self.podglad, {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}).kod, "cel-niedozwolony")
         blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"zmienne.json": '{"ustaw": {"A": "1"}}\n'})
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertEqual(obcy.read_text(encoding="utf-8"), '{"ustaw": {}}\n')
@@ -489,7 +489,7 @@ class TestBezDowiazan(PodstawaNowegoUkladu):
 class TestHistoriiICofniecia(PodstawaNowegoUkladu):
     def test_historia_i_cofniecie_zmiany_istniejacych_plikow(self) -> None:
         przed = self.s.stan_plikow()
-        self.zapisz(self.podglad({"nazwa": "Asystent diagnostyki", "silnik:narzedzie:Grep": True, "silnik:ustawienie:permissions.defaultMode": "plan"}))
+        self.zapisz(self.podglad({"nazwa": "Asystent diagnostyki", "code-cli:narzedzie:Grep": True, "code-cli:ustawienie:permissions.defaultMode": "plan"}))
         zmiana = config_historia.historia(self.s.u, {"miejsce": ID, "limit": 5})["zmiany"][0]
         self.assertEqual((zmiana["miejsca"], zmiana["mozna_cofnac"]), ([ID], True))
         self.assertEqual(len(zmiana["pliki"]), 3)
@@ -499,19 +499,19 @@ class TestHistoriiICofniecia(PodstawaNowegoUkladu):
         self.assertFalse(config_historia.historia(self.s.u, {"miejsce": ID, "limit": 5})["zmiany"][1]["mozna_cofnac"])
 
     def test_zmiana_tworzaca_plik_nie_jest_cofana_z_panelu(self) -> None:
-        self.zapisz(self.podglad({"silnik:zmienna:DISABLE_TELEMETRY": "1"}))
+        self.zapisz(self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"}))
         blad = self.odmowa(zapis.cofnij, self.s.k, self.s.u, {"commit": self.s.head()})
         self.assertIn("usunęłoby plik zmienne.json", blad.komunikat)
 
 
 class TestDawnegoUkladu(PrzypadekZKatalogiem):
-    def test_pozycje_silnika_dawnego_miejsca_sa_tylko_do_odczytu(self) -> None:
+    def test_pozycje_code_cli_dawnego_miejsca_sa_tylko_do_odczytu(self) -> None:
         zaufany_katalog_testu(self)
         from .test_config_zapis import Serwer
 
         s = Serwer(self.katalog, "danaco-nexus")
         with self.assertRaises(BladAkcji) as kontekst:
-            zapis.przygotuj_propozycje(s.k, s.u, {"miejsce": ID, "pola": {"silnik:zmienna:DISABLE_TELEMETRY": "1"}})
+            zapis.przygotuj_propozycje(s.k, s.u, {"miejsce": ID, "pola": {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn(zapis.POWOD_DAWNEGO_UKLADU, kontekst.exception.komunikat)
         szczegoly = zapis.szczegoly_miejsca(s.u, ID)
@@ -521,7 +521,7 @@ class TestDawnegoUkladu(PrzypadekZKatalogiem):
         self.assertNotIn(":", szczegoly["wersja"])
 
 
-def pozycja_silnika(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) -> dict[str, Any]:
+def pozycja_code_cli(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) -> dict[str, Any]:
     rodzaj, nazwa = identyfikator.split(":", 1)
     return {
         "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "plik": plik, "sciezka": sciezka, "wyliczana": False, "zabronione": False, "powod": "",
@@ -531,44 +531,44 @@ def pozycja_silnika(identyfikator: str, plik: str, sciezka: str, typ: str, **res
     }
 
 
-KATALOG_SILNIKA_PROBNY = {"format": 1, "wersja_silnika": "2.1.296", "pozycje": [
-    pozycja_silnika("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst"),
-    pozycja_silnika("narzedzie:Grep", "narzedzia.json", "wbudowane", "logiczny", znaczenie={"true": "dostępne", "false": "wyłączone"}),
-    pozycja_silnika("ustawienie:autoCompactWindow", "ustawienia.json", "autoCompactWindow", "liczba", min=100000, max=1000000),
-    pozycja_silnika("flaga:--model", "flagi.json", "ustaw.--model", "tekst", wyliczana=True, edytowalna=False,
+KATALOG_CODE_CLI_PROBNY = {"format": 1, "wersja_silnika": "2.1.296", "pozycje": [
+    pozycja_code_cli("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst"),
+    pozycja_code_cli("narzedzie:Grep", "narzedzia.json", "wbudowane", "logiczny", znaczenie={"true": "dostępne", "false": "wyłączone"}),
+    pozycja_code_cli("ustawienie:autoCompactWindow", "ustawienia.json", "autoCompactWindow", "liczba", min=100000, max=1000000),
+    pozycja_code_cli("flaga:--model", "flagi.json", "ustaw.--model", "tekst", wyliczana=True, edytowalna=False,
                     powod="Flagę wylicza składanie z pola model pliku miejsca."),
 ]}
 
 
 class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
-    """Ta sama droga zapisu z `config_zmiany.zastosuj_silnik` i katalogiem silnika z `config_katalog.zbuduj` (bez atrapy)."""
+    """Ta sama droga zapisu z `config_zmiany.zastosuj_code_cli` i katalogiem Code CLI z `config_katalog.zbuduj` (bez atrapy)."""
 
     def setUp(self) -> None:
         super().setUp()
         zaufany_katalog_testu(self)
         self.s = SerwerNowegoUkladu(self.katalog)
-        plik = self.s.korzen / "danaco-code-cli-config" / "opcje" / "silnik.json"
-        plik.write_text(serializuj(KATALOG_SILNIKA_PROBNY), encoding="utf-8")
+        plik = self.s.korzen / "danaco-code-cli-config" / "opcje" / "code-cli.json"
+        plik.write_text(serializuj(KATALOG_CODE_CLI_PROBNY), encoding="utf-8")
         git(self.s.korzen, "add", "-A")
-        git(self.s.korzen, "commit", "--quiet", "-m", "Katalog silnika")
+        git(self.s.korzen, "commit", "--quiet", "-m", "Katalog Code CLI")
 
-    def test_zapis_dwoch_plikow_przez_katalog_silnika(self) -> None:
-        if not hasattr(config_zmiany, "zastosuj_silnik"):
-            self.skipTest("config_zmiany.zastosuj_silnik jeszcze nie istnieje")
-        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:zmienna:DISABLE_TELEMETRY": "1", "silnik:narzedzie:Grep": True}})
+    def test_zapis_dwoch_plikow_przez_katalog_code_cli(self) -> None:
+        if not hasattr(config_zmiany, "zastosuj_code_cli"):
+            self.skipTest("config_zmiany.zastosuj_code_cli jeszcze nie istnieje")
+        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:zmienna:DISABLE_TELEMETRY": "1", "code-cli:narzedzie:Grep": True}})
         self.assertEqual(podglad["pliki_zmienione"], ["narzedzia.json", "zmienne.json"])
         config_akcje.wykonaj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})
         self.assertEqual(self.s.plik("zmienne.json"), serializuj({"ustaw": {"DISABLE_TELEMETRY": "1"}}))
         self.assertEqual(json.loads(self.s.plik("narzedzia.json"))["wbudowane"], ["Bash", "Grep", "Read"])
         self.assertIn("DISABLE_TELEMETRY=1", self.s.zlozony("zmienne.txt"))
         with self.assertRaises(BladAkcji) as kontekst:
-            zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:flaga:--model": "claude-sonnet-5-5"}})
+            zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:flaga:--model": "claude-sonnet-5-5"}})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
 
 
-    def test_ryzyko_pozycji_silnika_w_polach_bezpieczenstwa_miejsca(self) -> None:
+    def test_ryzyko_pozycji_code_cli_w_polach_bezpieczenstwa_miejsca(self) -> None:
         def roznica(plik: str, sciezka: str) -> dict[str, Any]:
-            return {"pole": f"silnik:pole_miejsca:{sciezka}", "etykieta": sciezka, "plik": plik, "sciezka": sciezka, "bylo": None, "jest": "x"}
+            return {"pole": f"code-cli:pole_miejsca:{sciezka}", "etykieta": sciezka, "plik": plik, "sciezka": sciezka, "bylo": None, "jest": "x"}
 
         for sciezka in ("terytorium", "terytorium.zakres", "konto", "izolacja", "szablon", "wyjatek"):
             self.assertEqual(zapis.ryzyko_zmiany([roznica("miejsce.json", sciezka)])["poziom"], "srednie", sciezka)
@@ -582,8 +582,8 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         plik.write_text(serializuj({**json.loads(plik.read_text(encoding="utf-8")), "autoCompactWindow": 400000}), encoding="utf-8")
         git(self.s.korzen, "add", "-A")
         git(self.s.korzen, "commit", "--quiet", "-m", "Okno skracania w pliku miejsca")
-        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:ustawienie:autoCompactWindow": 500000}})
-        self.assertEqual([(r["pole"], r["bylo"], r["jest"]) for r in podglad["roznice_pol"]], [("silnik:ustawienie:autoCompactWindow", 400000, 500000)])
+        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:ustawienie:autoCompactWindow": 500000}})
+        self.assertEqual([(r["pole"], r["bylo"], r["jest"]) for r in podglad["roznice_pol"]], [("code-cli:ustawienie:autoCompactWindow", 400000, 500000)])
 
 
 class TestTrasHttp(PodstawaApiConfig):
@@ -591,7 +591,7 @@ class TestTrasHttp(PodstawaApiConfig):
 
     def setUp(self) -> None:
         super().setUp()
-        atrapa = mock.patch.object(config_zmiany, "zastosuj_silnik", atrapa_zastosuj_silnik, create=True)
+        atrapa = mock.patch.object(config_zmiany, "zastosuj_code_cli", atrapa_zastosuj_code_cli, create=True)
         atrapa.start()
         self.addCleanup(atrapa.stop)
         zapisz_miejsce_nowe(self.korzen / "danaco-code-cli-config", ID, copy.deepcopy(PLIKI_NOWEGO_MIEJSCA))
@@ -620,13 +620,13 @@ class TestTrasHttp(PodstawaApiConfig):
 
 
 class TestDanychProbnych(PrzypadekZKatalogiem):
-    def test_dane_silnika_dla_interfejsu(self) -> None:
+    def test_dane_code_cli_dla_interfejsu(self) -> None:
         from . import dane_config
 
-        dane = dane_config.dane_silnika(self.katalog / "dane", 1_800_000_000.0)
+        dane = dane_config.dane_code_cli(self.katalog / "dane", 1_800_000_000.0)
         self.assertEqual((dane["miejsce"]["uklad"], dane["miejsce_dawne"]["uklad"]), ("nowy", "dawny"))
         self.assertEqual(dane["podglad"]["odpowiedz"]["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
         self.assertTrue(dane["wynik"]["szczegoly"]["zlozono"])
         self.assertEqual(dane["miejsce_po_zapisie"]["pliki"]["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
         self.assertNotIn(str(self.katalog), json.dumps(dane, ensure_ascii=False))
-        self.assertEqual(dane, dane_config.dane_silnika(self.katalog / "dane-2", 1_800_000_000.0))
+        self.assertEqual(dane, dane_config.dane_code_cli(self.katalog / "dane-2", 1_800_000_000.0))

@@ -15,49 +15,49 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { widokRoznic } from "../roznice/roznice.js";
 
-/* ---------- Sekcja „Silnik” na stronie miejsca: pozycje katalogu silnika z prostym opisem, kontrolką i zapisem drogą podglądu ---------- */
-const KLUCZ_FILTRA = "config-silnik";
-const PRZEDROSTEK_POLA = "silnik:";
+/* ---------- Sekcja „Code CLI” na stronie miejsca: pozycje katalogu Code CLI z prostym opisem, kontrolką i zapisem drogą podglądu ---------- */
+const KLUCZ_FILTRA = "config-code-cli";
+const PRZEDROSTEK_POLA = "code-cli:";
 const UKRYTE_DECYZJE = new Set(["nie_dotyczy", "ustawia_silnik"]);
 const LIMIT_WYNIKOW = 60;
 const ETYKIETY_DECYZJI = {
   ustawic: ["info", "Do ustawienia"], domyslna: ["neutralna", "Domyślna"], nie_dotyczy: ["neutralna", "Nie dotyczy"], zabronione: ["krytyczne", "Zabronione"],
-  ustawia_silnik: ["neutralna", "Ustawia silnik"], do_decyzji: ["uwaga", "Do decyzji"],
+  ustawia_silnik: ["neutralna", "Ustawia Code CLI"], do_decyzji: ["uwaga", "Do decyzji"],
 };
 const OCENY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 const PRAWDA_TEKSTEM = new Set(["1", "true", "tak", "yes", "on"]);
 
-const stanSilnika = { miejsce: null, baza: null, zmiany: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function wyczyscZmiany() {
-  stanSilnika.zmiany.clear();
-  stanSilnika.surowe.clear();
-  for (const id of stanSilnika.numery.keys()) stanSilnika.numery.set(id, stanSilnika.numery.get(id) + 1);
-  Object.assign(stanSilnika, { podglad: null, trwaPodglad: false, bladPodgladu: null });
+  stanCodeCli.zmiany.clear();
+  stanCodeCli.surowe.clear();
+  for (const id of stanCodeCli.numery.keys()) stanCodeCli.numery.set(id, stanCodeCli.numery.get(id) + 1);
+  Object.assign(stanCodeCli, { podglad: null, trwaPodglad: false, bladPodgladu: null });
 }
 
-function przygotujStanSilnika(dane) {
-  if (stanSilnika.miejsce === dane.id && stanSilnika.baza === dane.wersja) return;
-  if (stanSilnika.miejsce !== dane.id) stanSilnika.otwarte.clear();
+function przygotujStanCodeCli(dane) {
+  if (stanCodeCli.miejsce === dane.id && stanCodeCli.baza === dane.wersja) return;
+  if (stanCodeCli.miejsce !== dane.id) stanCodeCli.otwarte.clear();
   wyczyscZmiany();
-  Object.assign(stanSilnika, { miejsce: dane.id, baza: dane.wersja });
+  Object.assign(stanCodeCli, { miejsce: dane.id, baza: dane.wersja });
 }
 
 function rowne(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-/* Katalog silnika z zaplecza (`config_katalog.opis_silnika`): `{dostepny, powod, grupy: [{grupa, liczba}], pola: [...]}`; przyjmuje też listę pozycji
-   albo `{pozycje}`. Pozycje z odpowiedzi miejsca (`dane.silnik`, lista z `wartosc` i `start` dla rodzaju miejsca) mają pierwszeństwo. */
-function katalogSilnika(katalog, dane) {
-  const s = katalog && katalog.silnik;
-  const zMiejsca = Array.isArray(dane.silnik);
-  const pozycje = zMiejsca ? dane.silnik : Array.isArray(s) ? s : tablica(s && (s.pola || s.pozycje));
+/* Katalog Code CLI z zaplecza (`config_katalog.opis_code_cli`): `{dostepny, powod, grupy: [{grupa, tytul, liczba}], pola: [...]}`; przyjmuje też listę pozycji
+   albo `{pozycje}`. Pozycje z odpowiedzi miejsca (`dane.code_cli`, lista z `wartosc` i `start` dla rodzaju miejsca) mają pierwszeństwo. */
+function katalogCodeCli(katalog, dane) {
+  const s = katalog && katalog.code_cli;
+  const zMiejsca = Array.isArray(dane.code_cli);
+  const pozycje = zMiejsca ? dane.code_cli : Array.isArray(s) ? s : tablica(s && (s.pola || s.pozycje));
   const tytuly = {};
   const grupy = s && !Array.isArray(s) ? s.grupy : null;
   if (Array.isArray(grupy)) for (const g of grupy) if (g && (g.id || g.grupa)) tytuly[g.id || g.grupa] = g.tytul || g.etykieta || g.id || g.grupa;
   if (grupy && !Array.isArray(grupy) && typeof grupy === "object") Object.assign(tytuly, grupy);
-  const niedostepny = s && !Array.isArray(s) && s.dostepny === false ? s.powod || "Katalog silnika jest niedostępny." : null;
+  const niedostepny = s && !Array.isArray(s) && s.dostepny === false ? s.powod || "Katalog Code CLI jest niedostępny." : null;
   return { jest: !!s || zMiejsca, niedostepny, zMiejsca, pozycje: pozycje.filter((p) => p && typeof p.id === "string"), tytuly };
 }
 
@@ -114,12 +114,12 @@ function wartoscStartowa(p, dane) {
 }
 
 function powodBlokady(p, dane) {
-  if (p.zabronione) return p.powod || "Pozycja zabroniona w katalogu silnika.";
+  if (p.zabronione) return p.powod || "Pozycja zabroniona w katalogu Code CLI.";
   if (p.wyliczana) return p.powod || "Wartość wylicza składanie konfiguracji z innego pola; zmienia się ją przy polu źródłowym.";
   if (p.edytowalne === false || p.edytowalna === false) return p.powod || "Pozycja nie jest edytowalna z panelu.";
   if (!p.plik || p.plik === "-") return p.powod || "Pozycja nie ma miejsca w plikach konfiguracji miejsca.";
-  if (dane.uklad === "dawny") return "Miejsce czeka na przeniesienie do nowego układu; pozycje silnika są tylko do odczytu.";
-  if (!dane.pliki || typeof dane.pliki !== "object") return "Zaplecze nie podało plików konfiguracji miejsca, więc pozycji silnika nie da się tu zmienić.";
+  if (dane.uklad === "dawny") return "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.";
+  if (!dane.pliki || typeof dane.pliki !== "object") return "Zaplecze nie podało plików konfiguracji miejsca, więc pozycji Code CLI nie da się tu zmienić.";
   return null;
 }
 
@@ -165,7 +165,7 @@ function bladWartosci(p, w) {
   }
   for (const z of tablica(p.zakazane_wartosci)) {
     if (!z || typeof z !== "object") continue;
-    if ("rowna" in z && String(w) === String(z.rowna)) return "Wartość zakazana: " + (z.opis || "katalog silnika jej nie dopuszcza.");
+    if ("rowna" in z && String(w) === String(z.rowna)) return "Wartość zakazana: " + (z.opis || "katalog Code CLI jej nie dopuszcza.");
     if ("wzorzec_json_klucz" in z && json && typeof json === "object" && !Array.isArray(json) && z.wzorzec_json_klucz in json) return "Wartość zakazana: " + (z.opis || "niedozwolony klucz " + z.wzorzec_json_klucz + ".");
   }
   return null;
@@ -181,36 +181,36 @@ function wartoscDoWyslania(p, w) {
 }
 
 function numer(id) {
-  return stanSilnika.numery.get(id) || 0;
+  return stanCodeCli.numery.get(id) || 0;
 }
 
 function ustaw(p, biezaca, wartosc, surowa) {
   if (surowa === undefined) {
-    stanSilnika.surowe.delete(p.id);
-    stanSilnika.numery.set(p.id, numer(p.id) + 1);
+    stanCodeCli.surowe.delete(p.id);
+    stanCodeCli.numery.set(p.id, numer(p.id) + 1);
   } else {
-    stanSilnika.surowe.set(p.id, surowa);
+    stanCodeCli.surowe.set(p.id, surowa);
   }
   const bezZmiany = surowa === undefined ? rowne(wartoscDoWyslania(p, wartosc), wartoscDoWyslania(p, biezaca)) : surowa === tekstWartosci(p, biezaca);
-  if (bezZmiany) stanSilnika.zmiany.delete(p.id);
-  else stanSilnika.zmiany.set(p.id, wartosc);
-  stanSilnika.podglad = null;
-  stanSilnika.bladPodgladu = null;
+  if (bezZmiany) stanCodeCli.zmiany.delete(p.id);
+  else stanCodeCli.zmiany.set(p.id, wartosc);
+  stanCodeCli.podglad = null;
+  stanCodeCli.bladPodgladu = null;
   odswiezWidok();
 }
 
 function idPozycji(p) {
-  return "config-silnik-" + p.id.replace(/[^a-z0-9]+/gi, "-");
+  return "config-code-cli-" + p.id.replace(/[^a-z0-9]+/gi, "-");
 }
 
 function kontrolka(p, w, biezaca, blokada, idOpisu) {
   const id = idPozycji(p) + "-wartosc";
-  const klucz = "silnik|kontrolka|" + p.id + "|" + numer(p.id);
+  const klucz = "code-cli|kontrolka|" + p.id + "|" + numer(p.id);
   const wspolne = { id, klucz, disabled: blokada ? true : null, "aria-describedby": idOpisu };
   const etykieta = h("label", { klasa: "tylko-czytnik", for: id }, "Wartość: " + p.nazwa);
   if (p.typ === "logiczny") {
     const wl = jakoLogiczna(w);
-    return h("label", { klasa: "config-silnik-przelacznik", klucz: "silnik|przelacznik|" + p.id, for: id },
+    return h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|przelacznik|" + p.id, for: id },
       h("input", Object.assign({ type: "checkbox", rola: "switch", checked: wl ? true : null, onchange: (e) => ustaw(p, biezaca, e.target.checked) }, wspolne)),
       h("span", null, w === null || w === undefined ? "Nie ustawiono" : wl ? "Włączone" : "Wyłączone"));
   }
@@ -218,17 +218,17 @@ function kontrolka(p, w, biezaca, blokada, idOpisu) {
     let opcje = opcjeWyboru(p);
     const tekst = w === null || w === undefined ? "" : String(w);
     if (tekst && !opcje.some((o) => o.wartosc === tekst)) opcje = opcje.concat({ wartosc: tekst, etykieta: tekst + " (spoza listy)" });
-    return [etykieta, h("select", Object.assign({ klasa: "config-silnik-lista", onchange: (e) => ustaw(p, biezaca, e.target.value === "" ? null : e.target.value) }, wspolne),
-      h("option", { value: "", selected: tekst === "" ? true : null, klucz: "silnik|op|" + p.id + "|" }, "(nie ustawiono)"),
-      opcje.map((o) => h("option", { value: o.wartosc, selected: o.wartosc === tekst ? true : null, klucz: "silnik|op|" + p.id + "|" + o.wartosc }, o.etykieta)))];
+    return [etykieta, h("select", Object.assign({ klasa: "config-code-cli-lista", onchange: (e) => ustaw(p, biezaca, e.target.value === "" ? null : e.target.value) }, wspolne),
+      h("option", { value: "", selected: tekst === "" ? true : null, klucz: "code-cli|op|" + p.id + "|" }, "(nie ustawiono)"),
+      opcje.map((o) => h("option", { value: o.wartosc, selected: o.wartosc === tekst ? true : null, klucz: "code-cli|op|" + p.id + "|" + o.wartosc }, o.etykieta)))];
   }
-  const surowa = stanSilnika.surowe.has(p.id) ? stanSilnika.surowe.get(p.id) : tekstWartosci(p, w);
+  const surowa = stanCodeCli.surowe.has(p.id) ? stanCodeCli.surowe.get(p.id) : tekstWartosci(p, w);
   const zmiana = (e) => ustaw(p, biezaca, e.target.value, e.target.value);
   if (p.typ === "json") {
-    return [etykieta, h("textarea", Object.assign({ klasa: "config-silnik-tekst-wielowierszowy", rows: "4", spellcheck: "false", wartosc: surowa, oninput: zmiana }, wspolne))];
+    return [etykieta, h("textarea", Object.assign({ klasa: "config-code-cli-tekst-wielowierszowy", rows: "4", spellcheck: "false", wartosc: surowa, oninput: zmiana }, wspolne))];
   }
   return [etykieta, h("input", Object.assign({
-    type: p.typ === "liczba" ? "number" : "text", klasa: "config-silnik-pole", autocomplete: "off", spellcheck: "false", wartosc: surowa, oninput: zmiana,
+    type: p.typ === "liczba" ? "number" : "text", klasa: "config-code-cli-pole", autocomplete: "off", spellcheck: "false", wartosc: surowa, oninput: zmiana,
     min: p.typ === "liczba" ? p.min ?? null : null, max: p.typ === "liczba" ? p.max ?? null : null, inputmode: p.typ === "liczba" ? "numeric" : null,
   }, wspolne))];
 }
@@ -236,37 +236,37 @@ function kontrolka(p, w, biezaca, blokada, idOpisu) {
 function pozycjaWidok(x) {
   const { p, biezaca, start, blokada } = x;
   const idOpisu = idPozycji(p) + "-opis";
-  const w = stanSilnika.zmiany.has(p.id) ? stanSilnika.zmiany.get(p.id) : biezaca;
-  const zmieniona = stanSilnika.zmiany.has(p.id);
+  const w = stanCodeCli.zmiany.has(p.id) ? stanCodeCli.zmiany.get(p.id) : biezaca;
+  const zmieniona = stanCodeCli.zmiany.has(p.id);
   const blad = zmieniona ? bladWartosci(p, w) : null;
   const decyzja = ETYKIETY_DECYZJI[p.decyzja];
-  return h("li", { klasa: ["config-silnik-pozycja", zmieniona && "config-silnik-pozycja-zmieniona"], klucz: "silnik|pozycja|" + p.id, id: idPozycji(p) },
-    h("div", { klasa: "config-silnik-naglowek-pozycji" },
-      h("span", { klasa: "config-silnik-nazwa" }, p.nazwa),
+  return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
+    h("div", { klasa: "config-code-cli-naglowek-pozycji" },
+      h("span", { klasa: "config-code-cli-nazwa" }, p.nazwa),
       decyzja ? plakietka(decyzja[0], decyzja[1], null) : null,
       zmieniona ? plakietka("info", "Zmieniona", "Zmiana czeka na podgląd i zapis.") : null,
       blokada ? plakietka("neutralna", "Zablokowana", null) : null),
-    h("dl", { klasa: "config-silnik-opis", id: idOpisu },
+    h("dl", { klasa: "config-code-cli-opis", id: idOpisu },
       h("div", null, h("dt", null, "Co to robi"), h("dd", null, p.co_robi || "Brak opisu.")),
       h("div", null, h("dt", null, "Co polecam"), h("dd", null, p.polecam || "Brak zalecenia.")),
       h("div", null, h("dt", null, "Dlaczego"), h("dd", null, p.dlaczego || "Brak uzasadnienia."))),
-    h("p", { klasa: "config-silnik-wartosci" },
+    h("p", { klasa: "config-code-cli-wartosci" },
       h("span", null, "Bieżąca: ", h("strong", null, pokazPozycje(p, biezaca))),
       h("span", null, "Startowa: ", h("strong", null, pokazPozycje(p, start))),
-      h("span", { klasa: "config-silnik-techniczna" }, p.id)),
-    blokada ? h("p", { klasa: "config-silnik-powod" }, blokada) : null,
-    p.start_uwaga ? h("p", { klasa: "config-silnik-powod" }, p.start_uwaga) : null,
-    h("div", { klasa: "config-silnik-sterowanie" },
+      h("span", { klasa: "config-code-cli-techniczna" }, p.id)),
+    blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
+    p.start_uwaga ? h("p", { klasa: "config-code-cli-powod" }, p.start_uwaga) : null,
+    h("div", { klasa: "config-code-cli-sterowanie" },
       kontrolka(p, w, biezaca, blokada, idOpisu),
       h("button", {
-        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "silnik|start|" + p.id, disabled: blokada || rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start)) ? true : null,
-        etykieta: "Wartość startowa: " + p.nazwa, opis: "Ustawia wartość startową z katalogu silnika dla tego rodzaju miejsca (brak wartości oznacza usunięcie klucza).", onclick: () => ustaw(p, biezaca, start),
+        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|start|" + p.id, disabled: blokada || rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start)) ? true : null,
+        etykieta: "Wartość startowa: " + p.nazwa, opis: "Ustawia wartość startową z katalogu Code CLI dla tego rodzaju miejsca (brak wartości oznacza usunięcie klucza).", onclick: () => ustaw(p, biezaca, start),
       }, "Wartość startowa"),
       h("button", {
-        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "silnik|usun|" + p.id, disabled: blokada || w === null || w === undefined ? true : null,
-        etykieta: "Usuń: " + p.nazwa, opis: "Usuwa klucz z pliku miejsca; silnik użyje wtedy swojej wartości domyślnej.", onclick: () => ustaw(p, biezaca, null),
+        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|usun|" + p.id, disabled: blokada || w === null || w === undefined ? true : null,
+        etykieta: "Usuń: " + p.nazwa, opis: "Usuwa klucz z pliku miejsca; Code CLI użyje wtedy swojej wartości domyślnej.", onclick: () => ustaw(p, biezaca, null),
       }, "Usuń")),
-    blad ? h("p", { klasa: "config-silnik-blad", rola: "alert" }, blad) : null);
+    blad ? h("p", { klasa: "config-code-cli-blad", rola: "alert" }, blad) : null);
 }
 
 function ukrytaDomyslnie(p) {
@@ -275,95 +275,95 @@ function ukrytaDomyslnie(p) {
 
 function pasuje(x, wzorzec, f) {
   const { p } = x;
-  if (!stanSilnika.ukryte && ukrytaDomyslnie(p) && !stanSilnika.zmiany.has(p.id)) return false;
+  if (!stanCodeCli.ukryte && ukrytaDomyslnie(p) && !stanCodeCli.zmiany.has(p.id)) return false;
   if (f.grupa === "do-decyzji" && p.decyzja !== "do_decyzji") return false;
-  if (f.grupa === "zmienione" && !stanSilnika.zmiany.has(p.id) && rowne(wartoscDoWyslania(p, x.biezaca), wartoscDoWyslania(p, x.start))) return false;
+  if (f.grupa === "zmienione" && !stanCodeCli.zmiany.has(p.id) && rowne(wartoscDoWyslania(p, x.biezaca), wartoscDoWyslania(p, x.start))) return false;
   if (!wzorzec) return true;
   return [p.nazwa, p.id, p.co_robi, p.polecam, p.dlaczego].some((t) => pasujeDoTekstu(t, wzorzec));
 }
 
 function grupaWidok(g, tytuly, rozwiniete) {
-  const klucz = "config-silnik-grupa|" + g.id;
-  const otwarta = rozwiniete || stanSilnika.otwarte.has(g.id);
-  const zmienione = g.pozycje.filter((x) => stanSilnika.zmiany.has(x.p.id)).length;
+  const klucz = "config-code-cli-grupa|" + g.id;
+  const otwarta = rozwiniete || stanCodeCli.otwarte.has(g.id);
+  const zmienione = g.pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id)).length;
   return h("details", {
-    klasa: "config-silnik-grupa", klucz, open: otwarta ? true : null,
+    klasa: "config-code-cli-grupa", klucz, open: otwarta ? true : null,
     ontoggle: (e) => {
       if (rozwiniete) return;
       const teraz = e.currentTarget.open;
-      if (teraz === stanSilnika.otwarte.has(g.id)) return;
-      if (teraz) stanSilnika.otwarte.add(g.id); else stanSilnika.otwarte.delete(g.id);
+      if (teraz === stanCodeCli.otwarte.has(g.id)) return;
+      if (teraz) stanCodeCli.otwarte.add(g.id); else stanCodeCli.otwarte.delete(g.id);
       odswiezWidok();
     },
   },
-  h("summary", { klasa: "config-silnik-tytul-grupy" }, h("span", null, tytulGrupy(g.id, tytuly)), h("span", { klasa: "config-silnik-licznik" }, ilosc(g.pozycje.length, "pozycja", "pozycje", "pozycji")),
+  h("summary", { klasa: "config-code-cli-tytul-grupy" }, h("span", null, tytulGrupy(g.id, tytuly)), h("span", { klasa: "config-code-cli-licznik" }, ilosc(g.pozycje.length, "pozycja", "pozycje", "pozycji")),
     zmienione ? plakietka("info", ilosc(zmienione, "zmiana", "zmiany", "zmian"), null) : null),
-  otwarta ? h("ul", { klasa: "config-silnik-lista-pozycji" }, g.pozycje.map(pozycjaWidok)) : null);
+  otwarta ? h("ul", { klasa: "config-code-cli-lista-pozycji" }, g.pozycje.map(pozycjaWidok)) : null);
 }
 
 function zmianyDoWyslania(pozycje) {
   const wynik = {};
-  for (const x of pozycje) if (stanSilnika.zmiany.has(x.p.id)) wynik[PRZEDROSTEK_POLA + x.p.id] = wartoscDoWyslania(x.p, stanSilnika.zmiany.get(x.p.id));
+  for (const x of pozycje) if (stanCodeCli.zmiany.has(x.p.id)) wynik[PRZEDROSTEK_POLA + x.p.id] = wartoscDoWyslania(x.p, stanCodeCli.zmiany.get(x.p.id));
   return wynik;
 }
 
-async function podgladZmianSilnika(dane, pola) {
-  Object.assign(stanSilnika, { trwaPodglad: true, bladPodgladu: null, podglad: null });
+async function podgladZmianCodeCli(dane, pola) {
+  Object.assign(stanCodeCli, { trwaPodglad: true, bladPodgladu: null, podglad: null });
   odswiezWidok();
   const odp = await przygotujPodglad({ miejsce: dane.id, pola, tresc: {}, autor: "wlasciciel", baza: dane.wersja });
-  stanSilnika.trwaPodglad = false;
+  stanCodeCli.trwaPodglad = false;
   if (odp.ok) {
-    stanSilnika.podglad = odp.dane;
-    stanSilnika.wygasaO = Date.now() + (odp.dane.wygasa_s || 1800) * 1000;
+    stanCodeCli.podglad = odp.dane;
+    stanCodeCli.wygasaO = Date.now() + (odp.dane.wygasa_s || 1800) * 1000;
   } else {
-    stanSilnika.bladPodgladu = odp;
+    stanCodeCli.bladPodgladu = odp;
   }
   odswiezWidok();
 }
 
-function blokPodgladuSilnika(podglad, serwerZapisu) {
+function blokPodgladuCodeCli(podglad, serwerZapisu) {
   const pliki = plikiRoznicZlozonych(podglad.roznice_zlozone);
   const doUzupelnienia = tablica(podglad.do_uzupelnienia);
-  const wygaslo = stanSilnika.wygasaO && Date.now() > stanSilnika.wygasaO;
+  const wygaslo = stanCodeCli.wygasaO && Date.now() > stanCodeCli.wygasaO;
   const ryzyko = podglad.ryzyko || {};
-  return h("div", { klasa: "config-silnik-podglad", klucz: "silnik|podglad", id: "config-silnik-podglad" },
+  return h("div", { klasa: "config-code-cli-podglad", klucz: "code-cli|podglad", id: "config-code-cli-podglad" },
     h("h3", { klasa: "k-etykieta" }, "Podgląd zmiany"),
-    h("p", { klasa: "config-silnik-ryzyko" }, plakietka(OCENY_RYZYKA[ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[ryzyko.poziom] || "nieznane"), null), " ", ryzyko.powod || ""),
-    h("ul", { klasa: "config-silnik-roznice" }, tablica(podglad.roznice_pol).map((r) => h("li", { klucz: "silnik|roznica|" + r.pole },
+    h("p", { klasa: "config-code-cli-ryzyko" }, plakietka(OCENY_RYZYKA[ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[ryzyko.poziom] || "nieznane"), null), " ", ryzyko.powod || ""),
+    h("ul", { klasa: "config-code-cli-roznice" }, tablica(podglad.roznice_pol).map((r) => h("li", { klucz: "code-cli|roznica|" + r.pole },
       h("strong", null, r.etykieta || r.pole), ": ", pokazWartosc(r.bylo), " → ", pokazWartosc(r.jest)))),
     doUzupelnienia.length ? komunikat("uwaga", "Do uzupełnienia przed uruchomieniem miejsca: " + doUzupelnienia.join(", ") + ".", null) : null,
-    pliki.map((pl, i) => rozwijanyBlok("config-silnik-roznica|" + pl.plik, [pl.plik, plakietka(pl.rodzaj === "zmieniony" ? "info" : "neutralna", pl.rodzaj, null)],
-      widokRoznic({ klucz: "silnik-" + pl.plik, etykieta: "Różnice w pliku " + pl.plik, wiersze: pl.wiersze }), i === 0)),
+    pliki.map((pl, i) => rozwijanyBlok("config-code-cli-roznica|" + pl.plik, [pl.plik, plakietka(pl.rodzaj === "zmieniony" ? "info" : "neutralna", pl.rodzaj, null)],
+      widokRoznic({ klucz: "code-cli-" + pl.plik, etykieta: "Różnice w pliku " + pl.plik, wiersze: pl.wiersze }), i === 0)),
     wygaslo ? komunikat("uwaga", "Podgląd wygasł po 30 minutach. Przygotuj go jeszcze raz.", null) : h("p", { klasa: "k-maly" }, "Podgląd jest ważny 30 minut. Zapis wymaga potwierdzenia w oknie."),
-    h("div", { klasa: "config-silnik-przyciski" }, h("button", {
-      type: "button", klasa: "przycisk okno-przycisk", klucz: "silnik|zapisz", disabled: wygaslo || !serwerZapisu ? true : null,
-      opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą silnika.",
+    h("div", { klasa: "config-code-cli-przyciski" }, h("button", {
+      type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|zapisz", disabled: wygaslo || !serwerZapisu ? true : null,
+      opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą Code CLI.",
       onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { poSukcesie: () => { wyczyscZmiany(); uniewaznijDaneConfig(); } })),
     }, "Zapisz zmianę…")));
 }
 
 function pasekDzialan(dane, pozycje, serwerZapisu) {
-  const liczba = stanSilnika.zmiany.size;
-  const bledne = pozycje.filter((x) => stanSilnika.zmiany.has(x.p.id) && bladWartosci(x.p, stanSilnika.zmiany.get(x.p.id))).length;
-  const mozna = liczba > 0 && bledne === 0 && !stanSilnika.trwaPodglad;
-  return [h("div", { klasa: "config-silnik-dzialania", klucz: "silnik|dzialania" },
-    h("p", { klasa: "config-silnik-stan-zmian", "aria-live": "polite" }, liczba ? "Zmiany silnika do sprawdzenia: " + liczba + "." + (bledne ? " Popraw " + ilosc(bledne, "pozycję", "pozycje", "pozycji") + " z błędem." : "") : "Brak zmian w pozycjach silnika."),
-    h("div", { klasa: "config-silnik-przyciski" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "silnik|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianSilnika(dane, zmianyDoWyslania(pozycje)) },
-        stanSilnika.trwaPodglad ? "Przygotowuję podgląd…" : "Podgląd zmian"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "silnik|odrzuc", disabled: liczba ? null : true, opis: "Odrzuca wszystkie niezapisane zmiany pozycji silnika.", onclick: () => { wyczyscZmiany(); odswiezWidok(); } }, "Odrzuć zmiany")),
-    stanSilnika.trwaPodglad ? ladowanie("Sprawdzam zmianę i składam konfigurację na próbę…", "config-silnik|ladowanie") : null,
-    stanSilnika.bladPodgladu ? komunikat("krytyczne", stanSilnika.bladPodgladu.blad, null) : null),
-  stanSilnika.podglad ? blokPodgladuSilnika(stanSilnika.podglad, serwerZapisu) : null];
+  const liczba = stanCodeCli.zmiany.size;
+  const bledne = pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id) && bladWartosci(x.p, stanCodeCli.zmiany.get(x.p.id))).length;
+  const mozna = liczba > 0 && bledne === 0 && !stanCodeCli.trwaPodglad;
+  return [h("div", { klasa: "config-code-cli-dzialania", klucz: "code-cli|dzialania" },
+    h("p", { klasa: "config-code-cli-stan-zmian", "aria-live": "polite" }, liczba ? "Zmiany Code CLI do sprawdzenia: " + liczba + "." + (bledne ? " Popraw " + ilosc(bledne, "pozycję", "pozycje", "pozycji") + " z błędem." : "") : "Brak zmian w pozycjach Code CLI."),
+    h("div", { klasa: "config-code-cli-przyciski" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianCodeCli(dane, zmianyDoWyslania(pozycje)) },
+        stanCodeCli.trwaPodglad ? "Przygotowuję podgląd…" : "Podgląd zmian"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "code-cli|odrzuc", disabled: liczba ? null : true, opis: "Odrzuca wszystkie niezapisane zmiany pozycji Code CLI.", onclick: () => { wyczyscZmiany(); odswiezWidok(); } }, "Odrzuć zmiany")),
+    stanCodeCli.trwaPodglad ? ladowanie("Sprawdzam zmianę i składam konfigurację na próbę…", "config-code-cli|ladowanie") : null,
+    stanCodeCli.bladPodgladu ? komunikat("krytyczne", stanCodeCli.bladPodgladu.blad, null) : null),
+  stanCodeCli.podglad ? blokPodgladuCodeCli(stanCodeCli.podglad, serwerZapisu) : null];
 }
 
-/* Sekcja „Silnik” ekranu miejsca. `dane` — odpowiedź `GET /api/danaco-config/miejsce` (`id`, `wersja`, `pliki`, `uklad`), `katalog` — odpowiedź katalogu opcji (klucz `silnik`). */
-export function sekcjaSilnika(dane, katalog, serwerZapisu) {
-  const kat = katalogSilnika(katalog, dane);
-  const podstawa = { klucz: "config-silnik", tytul: "Silnik", klasaTytulu: "k-tytul-karty", podtytul: "Każda pozycja konfiguracji silnika Code CLI dla tego miejsca: prosty opis, wartość bieżąca i startowa. Zmiany przechodzą przez podgląd i okno potwierdzenia." };
-  if (!kat.jest) return blok(podstawa, komunikat("info", "Zaplecze nie podaje jeszcze katalogu silnika.", null));
+/* Sekcja „Code CLI” ekranu miejsca. `dane` — odpowiedź `GET /api/danaco-config/miejsce` (`id`, `wersja`, `pliki`, `uklad`), `katalog` — odpowiedź katalogu opcji (klucz `code_cli`). */
+export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
+  const kat = katalogCodeCli(katalog, dane);
+  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Każda pozycja konfiguracji Code CLI dla tego miejsca: prosty opis, wartość bieżąca i startowa. Zmiany przechodzą przez podgląd i okno potwierdzenia." };
+  if (!kat.jest) return blok(podstawa, komunikat("info", "Zaplecze nie podaje jeszcze katalogu Code CLI.", null));
   if (kat.niedostepny && !kat.pozycje.length) return blok(podstawa, komunikat("uwaga", kat.niedostepny, null));
-  przygotujStanSilnika(dane);
+  przygotujStanCodeCli(dane);
   const pozycje = kat.pozycje.map((p) => ({
     p, biezaca: kat.zMiejsca && "wartosc" in p ? p.wartosc : wartoscBiezaca(p, dane), start: kat.zMiejsca && "start" in p ? p.start : wartoscStartowa(p, dane), blokada: powodBlokady(p, dane),
   }));
@@ -379,25 +379,25 @@ export function sekcjaSilnika(dane, katalog, serwerZapisu) {
     if (!grupy.has(g)) grupy.set(g, { id: g, pozycje: [] });
     grupy.get(g).pozycje.push(x);
   }
-  const zmienionych = pozycje.filter((x) => stanSilnika.zmiany.has(x.p.id) || !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start))).length;
+  const zmienionych = pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id) || !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start))).length;
   const doDecyzji = pozycje.filter((x) => x.p.decyzja === "do_decyzji").length;
   return blok(podstawa,
-    dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje silnika są tylko do odczytu.", null) : null,
-    h("div", { klasa: "config-silnik-filtry", klucz: "silnik|filtry" },
+    dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.", null) : null,
+    h("div", { klasa: "config-code-cli-filtry", klucz: "code-cli|filtry" },
       filtry({
-        klucz: KLUCZ_FILTRA, etykieta: "Pozycje silnika", listy: [], szukaj: "Szukaj pozycji silnika",
+        klucz: KLUCZ_FILTRA, etykieta: "Pozycje Code CLI", listy: [], szukaj: "Szukaj pozycji Code CLI",
         grupy: [
-          { wartosc: "wszystkie", tekst: "Wszystkie", liczba: pozycje.length, opis: "Wszystkie pozycje katalogu silnika." },
+          { wartosc: "wszystkie", tekst: "Wszystkie", liczba: pozycje.length, opis: "Wszystkie pozycje katalogu Code CLI." },
           { wartosc: "zmienione", tekst: "Zmienione", liczba: zmienionych, opis: "Pozycje z niezapisaną zmianą albo z wartością inną niż startowa." },
           { wartosc: "do-decyzji", tekst: "Do decyzji", liczba: doDecyzji, opis: "Pozycje, o których decyzję podejmuje właściciel." },
         ],
       }),
-      h("label", { klasa: "config-silnik-przelacznik", klucz: "silnik|ukryte", for: "config-silnik-ukryte" },
-        h("input", { type: "checkbox", rola: "switch", id: "config-silnik-ukryte", checked: stanSilnika.ukryte ? true : null, onchange: (e) => { stanSilnika.ukryte = e.target.checked; odswiezWidok(); } }),
+      h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|ukryte", for: "config-code-cli-ukryte" },
+        h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
         h("span", null, "Pokaż ukryte (" + ukrytych + ")"))),
-    h("p", { klasa: "config-silnik-podsumowanie", klucz: "silnik|podsumowanie", "aria-live": "polite" },
+    h("p", { klasa: "config-code-cli-podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
       widoczne.length ? "Pasujące pozycje: " + widoczne.length + (pokazane.length < widoczne.length ? ", pokazano pierwsze " + pokazane.length + " — zawęź wyszukiwanie." : ".")
         : "Żadna pozycja nie pasuje do filtra."),
-    h("div", { klasa: "config-silnik-grupy", klucz: "silnik|grupy" }, [...grupy.values()].map((g) => grupaWidok(g, kat.tytuly, rozwiniete))),
+    h("div", { klasa: "config-code-cli-grupy", klucz: "code-cli|grupy" }, [...grupy.values()].map((g) => grupaWidok(g, kat.tytuly, rozwiniete))),
     pasekDzialan(dane, pozycje, serwerZapisu));
 }

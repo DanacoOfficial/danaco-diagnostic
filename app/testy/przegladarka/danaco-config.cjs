@@ -239,7 +239,7 @@ async function scenariuszKonfliktuPodgladu(przegladarka) {
   await drugi.strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   await drugi.strona.locator("#okno-wykonaj").click();
   await drugi.strona.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("zapis nieudany: okno pokazuje powód z usługi i nie obiecuje wdrożenia", /nie przeszła próby silnika/.test(await tekst(okno(drugi.strona))) && (await okno(drugi.strona).locator(".okno-naprawy-nastepne").count()) === 0, await tekst(okno(drugi.strona)));
+  wynik("zapis nieudany: okno pokazuje powód z usługi i nie obiecuje wdrożenia", /nie przeszła próby Code CLI/.test(await tekst(okno(drugi.strona))) && (await okno(drugi.strona).locator(".okno-naprawy-nastepne").count()) === 0, await tekst(okno(drugi.strona)));
   await drugi.kontekst.close();
 }
 

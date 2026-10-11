@@ -54,16 +54,16 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje"),
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
-    _pole("uruchomienie", "Sposób uruchomienia", "Kto uruchamia silnik: aplikacja, jednostka systemd albo sesja właściciela.", "wybor", wartosci=URUCHOMIENIA),
-    _pole("wersja", "Wersja silnika", "Przypięcie, z którego miejsce bierze silnik: produkcja albo przedsionek.", "wybor", wartosci=ETAPY_WERSJI),
-    _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji silnika.", "wybor", zrodlo="modele"),
+    _pole("uruchomienie", "Sposób uruchomienia", "Kto uruchamia Code CLI: aplikacja, jednostka systemd albo sesja właściciela.", "wybor", wartosci=URUCHOMIENIA),
+    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo przedsionek.", "wybor", wartosci=ETAPY_WERSJI),
+    _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji Code CLI.", "wybor", zrodlo="modele"),
     _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza ustawienie z profilu wzorcowego.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),
     _pole("limity.czas_s", "Limit czasu (s)", "Najdłuższy czas jednej pracy.", "liczba", min=10, max=86400),
     _pole("limity.kroki", "Limit kroków", "Największa liczba kroków modelu w jednej pracy.", "liczba", min=1, max=1000),
-    _pole("uprawnienia.tryb", "Tryb uprawnień", "Jak silnik pyta o zgodę na działania.", "wybor", wartosci=TRYBY_UPRAWNIEN, etykiety=ETYKIETY_TRYBOW),
+    _pole("uprawnienia.tryb", "Tryb uprawnień", "Jak Code CLI pyta o zgodę na działania.", "wybor", wartosci=TRYBY_UPRAWNIEN, etykiety=ETYKIETY_TRYBOW),
     _pole("narzedzia", "Narzędzia", "Narzędzia wbudowane dostępne modelowi.", "wielokrotny", zrodlo="narzedzia"),
     _pole("narzedzia_mcp", "Narzędzia MCP", "Narzędzia serwerów MCP dostępne w miejscu (mcp__serwer__narzędzie); serwery dochodzą z rejestru.", "wielokrotny", zrodlo="narzedzia_mcp"),
-    _pole("agenci.wbudowani", "Wbudowani podagenci", "Czy silnik może używać wbudowanych typów podagentów.", "logiczny"),
+    _pole("agenci.wbudowani", "Wbudowani podagenci", "Czy Code CLI może używać wbudowanych typów podagentów.", "logiczny"),
     _pole("agenci.rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz.", "liczba", min=1, max=1000),
     _pole("terytorium.zakres", "Zakres terytorium", "Projekt (własne granice) albo cały serwer.", "wybor", wartosci=ZAKRESY),
     _pole("terytorium.komputer", "Tunel do komputera", "Czy miejsce może łączyć się z komputerem właściciela.", "logiczny"),
@@ -74,8 +74,8 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny"),
     _pole("programy.dziedziny", "Dziedziny programów", "Dziedziny katalogu programów widoczne dla miejsca.", "wielokrotny", zrodlo="dziedziny_programow"),
     _pole("konta", "Konta płatnika", "Konta Claude właściciela w kolejności użycia; po limicie uruchomienie przechodzi na następne.", "wielokrotny", zrodlo="konta_claude", kolejnosc=True),
-    _pole("pamiec.dni", "Pamięć sesji (dni)", "Jak długo silnik zachowuje sesje.", "liczba", min=1, max=365),
-    _pole("pamiec.automatyczna", "Pamięć automatyczna", "Czy silnik zapisuje własne notatki między sesjami.", "logiczny"),
+    _pole("pamiec.dni", "Pamięć sesji (dni)", "Jak długo Code CLI zachowuje sesje.", "liczba", min=1, max=365),
+    _pole("pamiec.automatyczna", "Pamięć automatyczna", "Czy Code CLI zapisuje własne notatki między sesjami.", "logiczny"),
     _pole("polityka", "Polityka zarządzana", "Własna polityka miejsca albo polityka serwera.", "wybor", wartosci=POLITYKI),
     _pole("tresc.zrodlo", "Źródło instrukcji", "Instrukcja z plików miejsca albo zarządzana przez aplikację.", "wybor", wartosci=ZRODLA_TRESCI),
     _pole("tresc.dynamiczne", "Część zmienna instrukcji", "Tekst po znaczniku granicy instrukcji; pola {konto}, {serwer}, {data} wypełnia aplikacja.", "tekst", maks=MAKS_DYNAMICZNE, wielowierszowy=True),
@@ -84,7 +84,7 @@ POLA_NIEEDYTOWALNE = {
     "programy.programy": "Pojedyncze programy wpisuje się w profilu rodzaju albo w pliku miejsca (pole programy).",
     "hooki": "Hooki wynikają z profilu rodzaju (klucz z_polityki_serwera), nie z pliku miejsca.",
     "skille": "Skille wiedzy i polecenia właściciela wynikają z profilu rodzaju, nie z pliku miejsca.",
-    "ustawienia": "Surowe ustawienia silnika nie są polem wyboru: zmienia je profil wzorcowy.",
+    "ustawienia": "Surowe ustawienia Code CLI nie są polem wyboru: zmienia je profil wzorcowy.",
     "zmienne": "Zmienne środowiska wynikają z profilu wzorcowego.",
     "wyjatek": "Wyjątek od zasady Code CLI zatwierdza właściciel w pliku miejsca.",
     "uprawnienia.potwierdzenia": "Sposób potwierdzania wynika z rodzaju miejsca.",
@@ -178,29 +178,30 @@ def sekcje_opis() -> list[dict[str, str]]:
     return [{"sekcja": s, "etykieta": OPISY_SEKCJI[s][0], "opis": OPISY_SEKCJI[s][1]} for s in SEKCJE_TRESCI]
 
 
-# ---------------------------------------------------------------- katalog silnika Code CLI (`opcje/silnik.json`)
+# ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`opcje/code-cli.json`)
 
-PLIK_KATALOGU_SILNIKA = Path("opcje") / "silnik.json"
-FORMAT_KATALOGU_SILNIKA = 1
-MAKS_KATALOGU_SILNIKA_B = 16 << 20
-PRZEDROSTEK_SILNIKA = "silnik:"
+# Plik katalogu: `opcje/code-cli.json`; dopóki repozytorium konfiguracji ma dawną nazwę, czytany jest `opcje/silnik.json` (okres przejściowy).
+PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json", Path("opcje") / "silnik.json")
+FORMAT_KATALOGU_CODE_CLI = 1
+MAKS_KATALOGU_CODE_CLI_B = 16 << 20
+PRZEDROSTEK_CODE_CLI = "code-cli:"
 PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
 BEZ_PLIKU = "-"
 SCIEZKA_CALEGO_PLIKU = "(cały plik)"
-TYPY_SILNIKA = ("logiczny", "wybor", "liczba", "tekst", "json")
+TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
 DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
 PROJEKT_WLASCICIELA = "wlasciciel"
 UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "Miejsce czeka na przeniesienie do nowego układu."
-POWOD_USTAWIA_SILNIK = "Wartość ustawia sam silnik Code CLI; nie podaje się jej w konfiguracji miejsca."
+POWOD_USTAWIA_CODE_CLI = "Wartość ustawia sam Code CLI; nie podaje się jej w konfiguracji miejsca."
 POWOD_BEZ_PLIKU = "Pozycja dotyczy szablonu rodzaju, nie plików miejsca; w nowym układzie nie jest ustawiana."
-POWOD_NIEEDYTOWALNA = "Pozycja oznaczona w katalogu silnika jako nieedytowalna."
-# Pola katalogu przenoszone do opisu bez zmian (prosty opis dla właściciela i pomocnicze dane kontrolek).
-POLA_OPISU_SILNIKA = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji")
+POWOD_NIEEDYTOWALNA = "Pozycja oznaczona w katalogu Code CLI jako nieedytowalna."
+# Pola katalogu przenoszone do opisu bez zmian (prosty opis dla właściciela i pomocnicze dane kontrolek); nazwy pól pozycji katalogu się nie zmieniają.
+POLA_OPISU_CODE_CLI = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji")
 
 
-def adres_pola_silnika(identyfikator: str) -> str:
-    return PRZEDROSTEK_SILNIKA + identyfikator
+def adres_pola_code_cli(identyfikator: str) -> str:
+    return PRZEDROSTEK_CODE_CLI + identyfikator
 
 
 def rodzaj_miejsca(projekt: str | None) -> str:
@@ -215,19 +216,24 @@ def czesci_sciezki(plik: str, sciezka: str) -> list[str]:
     return sciezka.split(".")
 
 
-def czytaj_katalog_silnika(repozytorium: Path) -> tuple[list[dict[str, Any]], dict[str, Any], str | None]:
-    """Pozycje katalogu silnika, metryka katalogu i powód, gdy katalogu nie da się użyć (wtedy lista jest pusta)."""
-    plik = repozytorium / PLIK_KATALOGU_SILNIKA
+def plik_katalogu_code_cli(repozytorium: Path) -> Path:
+    """Plik katalogu Code CLI w repozytorium: `opcje/code-cli.json`, a gdy go brak — dawny `opcje/silnik.json`; gdy nie ma żadnego, ścieżka nowego."""
+    return next((p for p in (repozytorium / w for w in PLIKI_KATALOGU_CODE_CLI) if p.is_file()), repozytorium / PLIKI_KATALOGU_CODE_CLI[0])
+
+
+def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], dict[str, Any], str | None]:
+    """Pozycje katalogu Code CLI, metryka katalogu i powód, gdy katalogu nie da się użyć (wtedy lista jest pusta)."""
+    plik = plik_katalogu_code_cli(repozytorium)
     try:
-        if plik.stat().st_size > MAKS_KATALOGU_SILNIKA_B:
-            return [], {}, f"Katalog silnika {plik} jest za duży."
+        if plik.stat().st_size > MAKS_KATALOGU_CODE_CLI_B:
+            return [], {}, f"Katalog Code CLI {plik} jest za duży."
         dane = json.loads(plik.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return [], {}, f"Brak katalogu silnika: {plik}."
+        return [], {}, f"Brak katalogu Code CLI: {plik}."
     except (OSError, ValueError) as blad:
-        return [], {}, f"Katalog silnika {plik} jest nieczytelny: {blad}."
-    if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_SILNIKA or not isinstance(dane.get("pozycje"), list):
-        return [], {}, f"Katalog silnika {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_SILNIKA} z listą pozycji)."
+        return [], {}, f"Katalog Code CLI {plik} jest nieczytelny: {blad}."
+    if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_CODE_CLI or not isinstance(dane.get("pozycje"), list):
+        return [], {}, f"Katalog Code CLI {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_CODE_CLI} z listą pozycji)."
     metryka = {k: dane.get(k) for k in ("wersja_silnika", "opis", "miejsca_wlasciciela")}
     # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.
     grupy = dane.get("grupy")
@@ -239,17 +245,17 @@ def _powod_blokady(pozycja: dict[str, Any]) -> str | None:
     """Powód, dla którego pozycji nie ustawia się w panelu, albo `None`, gdy jest edytowalna."""
     powod = pozycja.get("powod") if isinstance(pozycja.get("powod"), str) and pozycja.get("powod") else None
     if pozycja.get("zabronione"):
-        return powod or "Pozycja zabroniona w katalogu silnika."
+        return powod or "Pozycja zabroniona w katalogu Code CLI."
     if pozycja.get("wyliczana"):
         return powod or f"Wartość wylicza składanie z „{pozycja.get('plik')}: {pozycja.get('sciezka')}”; ustawia się ją przy tamtej pozycji."
     if pozycja.get("plik") == BEZ_PLIKU:
         return powod or POWOD_BEZ_PLIKU
     if pozycja.get("plik") not in PLIKI_MIEJSCA:
         return f"Pozycja wskazuje plik spoza układu miejsca: {pozycja.get('plik')}."
-    if pozycja.get("typ") not in TYPY_SILNIKA:
+    if pozycja.get("typ") not in TYPY_CODE_CLI:
         return f"Pozycja ma nieobsługiwany typ: {pozycja.get('typ')}."
     if pozycja.get("decyzja") == "ustawia_silnik" and not pozycja.get("edytowalna"):
-        return powod or POWOD_USTAWIA_SILNIK
+        return powod or POWOD_USTAWIA_CODE_CLI
     if pozycja.get("edytowalna") is not True:
         return powod or POWOD_NIEEDYTOWALNA
     return None
@@ -263,15 +269,15 @@ def _zakazane_wartosci(pozycja: dict[str, Any]) -> list[dict[str, Any]]:
     return wynik
 
 
-def opis_pozycji_silnika(pozycja: dict[str, Any]) -> dict[str, Any] | None:
-    """Opis pola `silnik:<id>` bez wartości miejsca albo `None` dla pozycji bez identyfikatora, pliku albo ścieżki."""
+def opis_pozycji_code_cli(pozycja: dict[str, Any]) -> dict[str, Any] | None:
+    """Opis pola `code-cli:<id>` bez wartości miejsca albo `None` dla pozycji bez identyfikatora, pliku albo ścieżki."""
     identyfikator, plik, sciezka = pozycja.get("id"), pozycja.get("plik"), pozycja.get("sciezka")
     if not all(isinstance(w, str) and w for w in (identyfikator, plik, sciezka)):
         return None
     typ = pozycja.get("typ")
     powod = _powod_blokady(pozycja)
     opis: dict[str, Any] = {
-        "pole": adres_pola_silnika(identyfikator), "id": identyfikator, "rodzaj": pozycja.get("rodzaj"),
+        "pole": adres_pola_code_cli(identyfikator), "id": identyfikator, "rodzaj": pozycja.get("rodzaj"),
         "nazwa": pozycja.get("nazwa") or identyfikator, "etykieta": pozycja.get("nazwa") or identyfikator,
         "plik": plik, "sciezka": sciezka, "typ": typ, "edytowalne": powod is None, "powod": powod,
         "zabronione": bool(pozycja.get("zabronione")), "wyliczana": bool(pozycja.get("wyliczana")),
@@ -279,7 +285,7 @@ def opis_pozycji_silnika(pozycja: dict[str, Any]) -> dict[str, Any] | None:
         "ukryta_domyslnie": pozycja.get("decyzja") in DECYZJE_UKRYTE,
         "starty": {r: (pozycja.get("start") or {}).get(r) for r in ("wlasciciel", "aplikacje")} if isinstance(pozycja.get("start"), dict) else {"wlasciciel": None, "aplikacje": None},
     }
-    for klucz in POLA_OPISU_SILNIKA:
+    for klucz in POLA_OPISU_CODE_CLI:
         if klucz in pozycja:
             opis[klucz] = pozycja[klucz]
     if typ == "wybor":
@@ -294,14 +300,14 @@ def opis_pozycji_silnika(pozycja: dict[str, Any]) -> dict[str, Any] | None:
     return opis
 
 
-def opis_silnika(repozytorium: Path) -> dict[str, Any]:
-    """Sekcja silnika katalogu: opisy pól `silnik:<id>`, grupy w kolejności katalogu (z polskim `tytul` z pola `grupy` katalogu, gdy jest)
+def opis_code_cli(repozytorium: Path) -> dict[str, Any]:
+    """Sekcja Code CLI katalogu: opisy pól `code-cli:<id>`, grupy w kolejności katalogu (z polskim `tytul` z pola `grupy` katalogu, gdy jest)
     i powód, gdy katalogu brak."""
-    pozycje, metryka, blad = czytaj_katalog_silnika(repozytorium)
+    pozycje, metryka, blad = czytaj_katalog_code_cli(repozytorium)
     tytuly = metryka.get("grupy") or {}
     pola, grupy, pominiete = [], {}, 0
     for pozycja in pozycje:
-        opis = opis_pozycji_silnika(pozycja)
+        opis = opis_pozycji_code_cli(pozycja)
         if opis is None:
             pominiete += 1
             continue
@@ -313,10 +319,10 @@ def opis_silnika(repozytorium: Path) -> dict[str, Any]:
         grupa["liczba"] += 1
         grupa["edytowalne"] += int(opis["edytowalne"])
     if blad is None and not pola:
-        blad = "Katalog silnika nie ma żadnej poprawnej pozycji."
+        blad = "Katalog Code CLI nie ma żadnej poprawnej pozycji."
     return {
-        "dostepny": blad is None, "powod": blad, "plik": str(repozytorium / PLIK_KATALOGU_SILNIKA),
-        "wersja_silnika": metryka.get("wersja_silnika"), "grupy": list(grupy.values()), "pola": pola, "pominiete": pominiete,
+        "dostepny": blad is None, "powod": blad, "plik": str(plik_katalogu_code_cli(repozytorium)),
+        "wersja_code_cli": metryka.get("wersja_silnika"), "grupy": list(grupy.values()), "pola": pola, "pominiete": pominiete,
     }
 
 
@@ -350,8 +356,8 @@ def _na_typ_pola(opis: dict[str, Any], surowa: Any) -> Any:
     return surowa
 
 
-def wartosc_pola_silnika(opis: dict[str, Any], pliki: dict[str, Any] | None) -> Any:
-    """Bieżąca wartość pozycji silnika odczytana z obrazu plików miejsca (`pliki`); `None` = pozycja nieustawiona (domyślna silnika).
+def wartosc_pola_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None) -> Any:
+    """Bieżąca wartość pozycji Code CLI odczytana z obrazu plików miejsca (`pliki`); `None` = pozycja nieustawiona (domyślna Code CLI).
 
     Narzędzie wbudowane to obecność nazwy na liście `wbudowane` (`None`, gdy listy nie ma), flaga logiczna to obecność klucza w `ustaw`,
     a ścieżka „(cały plik)” to cały plik (`None`, gdy pusty)."""
@@ -374,8 +380,8 @@ def wartosc_pola_silnika(opis: dict[str, Any], pliki: dict[str, Any] | None) -> 
     return _na_typ_pola(opis, wartosc)
 
 
-def pola_silnika_miejsca(silnik: dict[str, Any], miejsce: dict[str, Any]) -> list[dict[str, Any]]:
-    """Opisy pól silnika dla jednego miejsca: `wartosc` bieżąca z `pliki`, `start` dla rodzaju miejsca (sprawdzony jak zmiana; wartość
+def pola_code_cli_miejsca(code_cli: dict[str, Any], miejsce: dict[str, Any]) -> list[dict[str, Any]]:
+    """Opisy pól Code CLI dla jednego miejsca: `wartosc` bieżąca z `pliki`, `start` dla rodzaju miejsca (sprawdzony jak zmiana; wartość
     startowa niepasująca do pliku daje `start: None` i `start_uwaga`) oraz blokada wszystkich pozycji w miejscu dawnego układu."""
     from . import config_zmiany  # config_zmiany importuje ten moduł, więc odwołanie zwrotne dopiero w czasie wywołania.
 
@@ -383,15 +389,15 @@ def pola_silnika_miejsca(silnik: dict[str, Any], miejsce: dict[str, Any]) -> lis
     dawny = miejsce.get("uklad") != UKLAD_NOWY
     pliki = miejsce.get("pliki") or {}
     wynik = []
-    for opis in silnik.get("pola", []):
+    for opis in code_cli.get("pola", []):
         wpis = {k: v for k, v in opis.items() if k != "starty"}
         wpis["rodzaj_miejsca"] = rodzaj
-        wpis["wartosc"] = wartosc_pola_silnika(opis, pliki)
+        wpis["wartosc"] = wartosc_pola_code_cli(opis, pliki)
         wpis["start"], uwaga = config_zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))
         if wpis["start"] is not None and opis["edytowalne"]:
             # Start sprawdzony pełną drogą zmiany (reguły plików i blokady), żeby przycisk „Wartość startowa” nie kończył się odmową.
             try:
-                config_zmiany.zastosuj_silnik(pliki, {opis["pole"]: wpis["start"]}, silnik)
+                config_zmiany.zastosuj_code_cli(pliki, {opis["pole"]: wpis["start"]}, code_cli)
             except config_zmiany.BladAkcji as blad:
                 wpis["start"], uwaga = None, f"Wartość startowa z katalogu nie pasuje do plików miejsca: {blad.komunikat}"
         if uwaga:
@@ -403,9 +409,9 @@ def pola_silnika_miejsca(silnik: dict[str, Any], miejsce: dict[str, Any]) -> lis
 
 
 def zbuduj(u: Ustawienia) -> dict[str, Any]:
-    """Katalog opcji i opis pól dla ekranu (odczyt); pozycje silnika osobno w kluczu `silnik`."""
+    """Katalog opcji i opis pól dla ekranu (odczyt); pozycje Code CLI osobno w kluczu `code_cli`."""
     opcje = opcje_katalogu(u)
     return {
         "opcje": opcje, "pola": opis_pol(opcje, u.danaco_config.repozytorium), "sekcje": sekcje_opis(), "limity": {"sekcja_znakow": MAKS_SEKCJI_ZNAKOW},
-        "silnik": opis_silnika(u.danaco_config.repozytorium),
+        "code_cli": opis_code_cli(u.danaco_config.repozytorium),
     }

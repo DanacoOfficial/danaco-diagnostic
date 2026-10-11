@@ -202,7 +202,7 @@ function blokPodgladu(podglad, serwerZapisu) {
     wygaslo ? komunikat("uwaga", "Podgląd wygasł po 30 minutach. Przygotuj go jeszcze raz.", null) : h("p", { klasa: "k-maly" }, "Podgląd jest ważny 30 minut. Zapis wymaga potwierdzenia w oknie."),
     h("div", { klasa: "config-edycja-przyciski", klucz: "edycja|zapisz" },
       h("button", {
-        type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz|przycisk", opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą silnika.",
+        type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz|przycisk", opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą Code CLI.",
         onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
       }, "Zapisz zmianę…")));
 }
@@ -285,7 +285,7 @@ export function widokEdycjiConfig(t) {
 export function trescKonfiguracji(raport) {
   const miejsca = miejscaRejestru(raport.miejsca);
   return [
-    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą silnika; drugi serwer dostaje ją osobnym krokiem „Wdróż”." },
+    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą Code CLI; drugi serwer dostaje ją osobnym krokiem „Wdróż”." },
       komunikat("info", "Zapis konfiguracji działa na serwerze " + (raport.serwer_zapisu || "zapisu") + ", który prowadzi jej historię.", null),
       tabela({
         id: "tabela-config-konfiguracja", rejestr: "configKonfiguracja", etykieta: "Miejsca do zmiany konfiguracji",

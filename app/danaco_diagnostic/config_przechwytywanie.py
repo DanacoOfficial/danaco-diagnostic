@@ -4,7 +4,7 @@ Rozwiązanie ma dwie warstwy, bo żadna sama nie obejmuje wszystkich przypadków
 
 1. Zdarzenia jądra (konektor procesów, `NETLINK_CONNECTOR`, grupa `CN_IDX_PROC`): jądro wysyła zdarzenie przy każdym `exec`,
    więc nie ma okna próbkowania, w którym krótki proces mógłby zniknąć niezauważony. Zaraz po zdarzeniu usługa czyta
-   `/proc/<pid>/{exe,cmdline,…}`; proces kilkusekundowy żyje wtedy jeszcze setki milisekund (uruchomienie silnika Claude trwa
+   `/proc/<pid>/{exe,cmdline,…}`; proces kilkusekundowy żyje wtedy jeszcze setki milisekund (uruchomienie Code CLI trwa
    dłużej niż odczyt), a proces, który zniknął przed odczytem, jest liczony jako `bez_odczytu` w statystykach, żeby luka była widoczna.
    Zdarzenie `exit` dopisuje kod zakończenia.
 2. Okresowe przeglądanie `/proc` (domyślnie co 5 s) jako siatka bezpieczeństwa: łapie procesy z czasu, gdy usługa nie działała,

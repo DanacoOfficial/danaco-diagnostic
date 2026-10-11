@@ -405,24 +405,24 @@ def zapisz_dane(katalog: Path, teraz: float, tmp: Path) -> None:
         shutil.rmtree(robocze, ignore_errors=True)
 
 
-# ---------------------------------------------------------------- miejsce w nowym układzie (sekcja Silnik)
+# ---------------------------------------------------------------- miejsce w nowym układzie (sekcja Code CLI)
 
 
-def dane_silnika(katalog: Path, teraz: float) -> dict[str, Any]:
+def dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
     """Odpowiedzi tras miejsca, podglądu i akcji zapisu dla miejsca w nowym układzie (`danaco-<projekt>-config/<miejsce>/`, osiem plików) oraz
-    odpowiedź miejsca w dawnym układzie (pozycje silnika tylko do odczytu), z prawdziwego kodu zaplecza na próbnych repozytoriach. Zmiany
-    pozycji silnika nakłada atrapa `config_zmiany.zastosuj_silnik` z testów zapisu, więc dane nie zależą od katalogu silnika serwera."""
+    odpowiedź miejsca w dawnym układzie (pozycje Code CLI tylko do odczytu), z prawdziwego kodu zaplecza na próbnych repozytoriach. Zmiany
+    pozycji Code CLI nakłada atrapa `config_zmiany.zastosuj_code_cli` z testów zapisu, więc dane nie zależą od katalogu Code CLI serwera."""
     from danaco_diagnostic import config_zmiany
 
-    from .test_config_silnik_zapis import atrapa_zastosuj_silnik
+    from .test_config_code_cli_zapis import atrapa_zastosuj_code_cli
 
     with mock.patch.object(eksplorator, "nazwy_zmienia_tylko_zaufany", return_value=True), \
-            mock.patch.object(config_zmiany, "zastosuj_silnik", atrapa_zastosuj_silnik, create=True):
-        return _dane_silnika(katalog, teraz)
+            mock.patch.object(config_zmiany, "zastosuj_code_cli", atrapa_zastosuj_code_cli, create=True):
+        return _dane_code_cli(katalog, teraz)
 
 
-def _dane_silnika(katalog: Path, teraz: float) -> dict[str, Any]:
-    from .test_config_silnik_zapis import ID, ZMIANA_TRZECH_PLIKOW, SerwerNowegoUkladu
+def _dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
+    from .test_config_code_cli_zapis import ID, ZMIANA_TRZECH_PLIKOW, SerwerNowegoUkladu
 
     (katalog / "nowy").mkdir(parents=True)
     (katalog / "dawny").mkdir(parents=True)

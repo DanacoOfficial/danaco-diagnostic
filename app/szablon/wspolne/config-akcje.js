@@ -9,7 +9,7 @@ export function kontekstWdrozenia(serwer, miejsce) {
   return {
     serwer, akcja: "wdroz-konfiguracje-miejsca", tytulSukcesu: "Konfiguracja wdrożona", tytulBledu: "Nie wykonano zmiany", cel: { miejsce }, kicker: KICKER, tytul: "Wdrożyć konfigurację na tym serwerze?", przycisk: "Wdróż konfigurację",
     fakty: [["Serwer", serwer], ["Miejsce", miejsce]],
-    coSieStanie: ["Serwer pobierze zatwierdzenia konfiguracji (tylko dopisywanie, bez scalania) i złoży miejsce z próbą silnika."],
+    coSieStanie: ["Serwer pobierze zatwierdzenia konfiguracji (tylko dopisywanie, bez scalania) i złoży miejsce z próbą Code CLI."],
     ryzyko: { poziom: "niskie", powod: "Pobranie dopisuje zatwierdzenia, a poprzednia konfiguracja złożona wraca przy błędzie próby." },
     cofniecie: "Cofnięcie zmiany w historii konfiguracji i ponowne wdrożenie.", ostrzezenia: [], poSukcesie: uniewaznijDaneConfig,
   };
@@ -33,7 +33,7 @@ export function kontekstZapisu(serwer, podglad) {
   return {
     serwer, akcja: "zapisz-konfiguracje-miejsca", tytulSukcesu: "Konfiguracja zapisana", tytulBledu: "Nie wykonano zmiany", cel: { miejsce: podglad.miejsce, propozycja: podglad.propozycja }, kicker: KICKER, tytul: "Zapisać zmianę konfiguracji miejsca?", przycisk: "Zapisz zmianę",
     fakty: [["Miejsce", podglad.miejsce], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "właściciel"]].concat(faktyZmian(podglad)),
-    coSieStanie: ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji i od razu złożona z próbą silnika; działa od następnego uruchomienia miejsca."],
+    coSieStanie: ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji i od razu złożona z próbą Code CLI; działa od następnego uruchomienia miejsca."],
     ryzyko: podglad.ryzyko, cofniecie: "Tak: w zakładce Historia zmian przycisk „Cofnij” przy tej zmianie.", ostrzezenia: [],
     poSukcesie: uniewaznijDaneConfig, nastepne: nastepneZWyniku,
   };
@@ -43,7 +43,7 @@ export function kontekstCofniecia(serwer, zmiana) {
   return {
     serwer, akcja: "cofnij-zmiane-konfiguracji", tytulSukcesu: "Zmiana cofnięta", tytulBledu: "Nie wykonano zmiany", cel: { commit: zmiana.pelny }, kicker: KICKER, tytul: "Cofnąć zmianę konfiguracji?", przycisk: "Cofnij zmianę",
     fakty: [["Miejsce", (zmiana.miejsca || []).join(", ")], ["Cofana zmiana", zmiana.commit + ": " + zmiana.temat]],
-    coSieStanie: ["Pliki miejsca wrócą do stanu sprzed tej zmiany, a konfiguracja zostanie złożona z próbą silnika. Cofnięcie jest nowym zatwierdzeniem w historii."],
+    coSieStanie: ["Pliki miejsca wrócą do stanu sprzed tej zmiany, a konfiguracja zostanie złożona z próbą Code CLI. Cofnięcie jest nowym zatwierdzeniem w historii."],
     ryzyko: { poziom: "srednie", powod: "Cofnięcie zmienia działanie miejsca od następnego uruchomienia." }, cofniecie: "Tak: zapisz konfigurację ponownie z żądanymi wartościami.", ostrzezenia: [],
     poSukcesie: uniewaznijDaneConfig, nastepne: nastepneZWyniku,
   };

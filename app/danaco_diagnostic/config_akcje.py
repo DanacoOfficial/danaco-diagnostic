@@ -74,8 +74,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         ryzyko = config_zapis.ryzyko_zmiany(propozycja["roznice_pol"])
         return OpisAkcji(
             f"Zapisać zmianę konfiguracji miejsca {cel['miejsce']}?",
-            ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji (z autorem zmiany) i od razu złożona z próbą silnika; działa od następnego uruchomienia miejsca.",
-             "Jeśli próba silnika się nie powiedzie, zmiana zostanie cofnięta, a poprzednia działająca konfiguracja zostaje.",
+            ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji (z autorem zmiany) i od razu złożona z próbą Code CLI; działa od następnego uruchomienia miejsca.",
+             "Jeśli próba Code CLI się nie powiedzie, zmiana zostanie cofnięta, a poprzednia działająca konfiguracja zostaje.",
              "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem „wdroż”."],
             ryzyko["poziom"], ryzyko["powod"], "tak", "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie.",
             [("Miejsce", cel["miejsce"]), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), *zmiany],
@@ -84,7 +84,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         opis = config_zapis.opis_cofniecia(ustawienia, cel["commit"])
         return OpisAkcji(
             f"Cofnąć zmianę {opis['commit']} w miejscu {opis['miejsce']}?",
-            ["Pliki miejsca wrócą do stanu sprzed tej zmiany (późniejsze zmiany innych pól zostają), a konfiguracja zostanie złożona z próbą silnika.",
+            ["Pliki miejsca wrócą do stanu sprzed tej zmiany (późniejsze zmiany innych pól zostają), a konfiguracja zostanie złożona z próbą Code CLI.",
              "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
             "srednie", "cofnięcie zmienia działanie miejsca od następnego uruchomienia.", "tak", "Zapisz konfigurację ponownie z żądanymi wartościami.",
             [("Miejsce", opis["miejsce"]), ("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit("/", 1)[-1] for p in opis["pliki"]))],
@@ -98,7 +98,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         )
     return OpisAkcji(
         f"Pobrać konfigurację i złożyć miejsce {cel['miejsce']} na serwerze {serwer}?",
-        ["Serwer pobierze zatwierdzenia konfiguracji z repozytorium zdalnego (tylko dopisywanie, bez scalania) i złoży miejsce z próbą silnika.",
+        ["Serwer pobierze zatwierdzenia konfiguracji z repozytorium zdalnego (tylko dopisywanie, bez scalania) i złoży miejsce z próbą Code CLI.",
          "Jeśli złożenie się nie powiedzie, poprzednia działająca konfiguracja złożona zostaje."],
         "niskie", "pobranie dopisuje zatwierdzenia, a poprzednia konfiguracja złożona wraca przy błędzie próby.", "tak",
         "Cofnięcie zmiany w historii konfiguracji i ponowne wdrożenie.", [("Serwer", serwer), ("Miejsce", cel["miejsce"])],

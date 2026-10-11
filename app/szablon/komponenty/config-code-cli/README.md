@@ -1,0 +1,37 @@
+# config-code-cli
+
+## Cel
+Sekcja „Code CLI” na stronie miejsca Code CLI (`#/danaco-config/miejsce/<projekt>/<miejsce>`): każda pozycja katalogu Code CLI
+(`danaco-code-cli-config/opcje/code-cli.json`, a do czasu zmiany nazwy pliku w repozytorium konfiguracji `opcje/silnik.json`; podawana przez zaplecze w kluczu `code_cli`
+odpowiedzi katalogu opcji) z trzema liniami prostego opisu
+(„Co to robi”, „Co polecam”, „Dlaczego”), nazwą techniczną, wartością bieżącą i startową, kontrolką według `typ` (`logiczny` — przełącznik,
+`wybor` — lista, `liczba` — pole liczby z `min`/`max`, `tekst` — pole, `json` — pole wielowierszowe z kontrolą składni w przeglądarce),
+przyciskami „Wartość startowa” i „Usuń”. Pozycje zabronione, wyliczane, nieedytowalne i z miejsc w dawnym układzie mają kontrolkę zablokowaną z powodem.
+Grupy (`grupa`, z polskim tytułem `tytul` z pola `grupy` katalogu) są zwijane; wyszukiwarka przeszukuje nazwę i prosty opis; filtr „Wszystkie / Zmienione / Do decyzji”; pozycje z decyzją
+`nie_dotyczy` i `ustawia_silnik` (wartości pola `decyzja` katalogu) są ukryte, dopóki przełącznik „Pokaż ukryte” ich nie pokaże.
+
+Zmiany są zbierane jako `{ "code-cli:<id>": wartość }` (`null` = usuń klucz; `liczba` jako liczba, `logiczny` jako `true`/`false`, `json` jako tekst,
+który zaplecze parsuje) i wysyłane tą samą drogą co formularz `config-edycja`: `przygotujPodglad` (`POST /api/danaco-config/podglad`, pole `pola`),
+potem okno potwierdzenia `kontekstZapisu` (akcja `zapisz-konfiguracje-miejsca`). Podgląd pokazuje ryzyko (niskie, średnie, wysokie), wartości „było → będzie” i różnice
+złożonych plików.
+
+## Kto korzysta
+- Moduły importujące: `komponenty/config-miejsce/config-miejsce.js`.
+- Publiczny interfejs (eksporty): `sekcjaCodeCli(dane, katalog, serwerZapisu)` — `dane` to odpowiedź `GET /api/danaco-config/miejsce`
+  (`id`, `wersja`, `pliki`, `uklad`), `katalog` to odpowiedź `GET /api/danaco-config/katalog` (klucz `code_cli`).
+- Dane: katalog `code_cli` jako lista pozycji albo obiekt `{pozycje, grupy}`; pozycja: `id`, `rodzaj`, `nazwa`, `plik`, `sciezka`, `typ`,
+  `wartosci` albo `opcje`, `min`, `max`, `grupa`, `decyzja`, `co_robi`, `polecam`, `dlaczego`, `start` (`{wlasciciel, aplikacje}` albo wartość),
+  `zabronione`, `wyliczana`, `edytowalna`/`edytowalne`, `powod`, `zakazane_wartosci`, opcjonalnie `wartosc`. Wartość bieżąca pochodzi z `pliki[plik]`
+  po `sciezka` (narzędzia: obecność `nazwa` na liście `wbudowane`); bez `pliki` — z pola `wartosc` pozycji, a kontrolki są zablokowane.
+- Punkty styku: klasy z przedrostkiem `config-code-cli-` należą wyłącznie do tego komponentu; filtr i wyszukiwarka — komponent `filtry`
+  (klucz filtra `config-code-cli`), różnice — `roznice`, okno potwierdzenia — `okno-naprawy`, etykiety ryzyka — `ETYKIETY_RYZYKA` ze `wspolne/dla-obszarow.js`.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | administrator | tak |
+| `config-code-cli.css` | arkusz stylów komponentu (klasy z przedrostkiem komponentu) | administrator | tak |
+| `config-code-cli.js` | moduł ES komponentu | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta.

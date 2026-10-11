@@ -292,14 +292,14 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("Inny zapis konfiguracji", blad.komunikat)
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
 
-    def test_nieudana_proba_silnika_cofa_zmiane_i_zostawia_poprzednia_konfiguracje(self) -> None:
+    def test_nieudana_proba_code_cli_cofa_zmiane_i_zostawia_poprzednia_konfiguracje(self) -> None:
         propozycja = self.podglad({"model": "claude-sonnet-5-5"})
         przed_zlozone = self.s.zloz_zlozone("ustawienia.json")
         liczba_przed = int(git(self.s.korzen, "rev-list", "--count", "HEAD").strip())
         self.s.sterowanie("proba-niezgodna")
         blad = self.odmowa(self.zapisz, propozycja)
         self.assertEqual(blad.kod, "blad-wykonania")
-        self.assertIn("nie przeszła próby silnika", blad.komunikat)
+        self.assertIn("nie przeszła próby Code CLI", blad.komunikat)
         self.assertIn("cofnięta zatwierdzeniem odwracającym", blad.komunikat)
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
         self.assertEqual(self.s.zloz_zlozone("ustawienia.json"), przed_zlozone)

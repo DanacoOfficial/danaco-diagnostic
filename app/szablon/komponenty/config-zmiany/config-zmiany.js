@@ -43,7 +43,7 @@ function przyciskCofniecia(zmiana, serwerZapisu) {
   if (zmiana.cofnieto_commit) return plakietka("neutralna", "Cofnięcie", "To zatwierdzenie samo cofa zmianę " + zmiana.cofnieto_commit.slice(0, 7) + ".", "cofniecie|" + zmiana.commit);
   return przyciskAkcji({
     klucz: "zmiana|cofnij|" + zmiana.commit, tekst: "Cofnij", dostepna: zmiana.mozna_cofnac === true && !!serwerZapisu, maly: true, powodBlokady: zmiana.powod_blokady || "Brak serwera zapisu konfiguracji.",
-    opis: "Cofa tę zmianę nowym zatwierdzeniem i składa konfigurację z próbą silnika. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstCofniecia(serwerZapisu, zmiana)),
+    opis: "Cofa tę zmianę nowym zatwierdzeniem i składa konfigurację z próbą Code CLI. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstCofniecia(serwerZapisu, zmiana)),
   });
 }
 

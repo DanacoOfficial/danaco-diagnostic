@@ -1,4 +1,4 @@
-"""Katalog silnika Code CLI w Danaco Config: opisy pól `silnik:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
+"""Katalog pozycji Code CLI w Danaco Config: opisy pól `code-cli:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
 ośmiu plików miejsca (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
 
 import copy
@@ -76,7 +76,7 @@ def pliki_puste() -> dict[str, dict[str, Any]]:
     return {nazwa: {} for nazwa in ck.PLIKI_MIEJSCA}
 
 
-class PodstawaSilnika(PrzypadekZKatalogiem):
+class PodstawaCodeCli(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.korzen = zbuduj_repozytorium(self.katalog)
@@ -88,61 +88,73 @@ class PodstawaSilnika(PrzypadekZKatalogiem):
             "asystent": {"tokeny": str(tokeny)}, "sasiedzi": [],
         })
 
-    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None, **dodatkowe: Any) -> None:
-        zapisz_json(self.repozytorium / "opcje" / "silnik.json",
+    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None, plik: str = "code-cli.json", **dodatkowe: Any) -> None:
+        zapisz_json(self.repozytorium / "opcje" / plik,
                     {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje, **dodatkowe})
 
-    def silnik(self) -> dict[str, Any]:
-        return ck.zbuduj(self.u)["silnik"]
+    def code_cli(self) -> dict[str, Any]:
+        return ck.zbuduj(self.u)["code_cli"]
 
 
-class TestBrakuKatalogu(PodstawaSilnika):
+class TestBrakuKatalogu(PodstawaCodeCli):
     def test_brak_pliku_daje_pusta_sekcje_z_powodem(self) -> None:
         katalog = ck.zbuduj(self.u)
-        silnik = katalog["silnik"]
-        self.assertFalse(silnik["dostepny"])
-        self.assertIn("Brak katalogu silnika", silnik["powod"])
-        self.assertEqual((silnik["pola"], silnik["grupy"]), ([], []))
+        code_cli = katalog["code_cli"]
+        self.assertFalse(code_cli["dostepny"])
+        self.assertIn("Brak katalogu Code CLI", code_cli["powod"])
+        self.assertIn("code-cli.json", code_cli["powod"])
+        self.assertEqual((code_cli["pola"], code_cli["grupy"]), ([], []))
         self.assertTrue(katalog["pola"], "pola pliku miejsca bez zmian")
-        self.assertFalse(any(p["pole"].startswith("silnik:") for p in katalog["pola"]))
-        self.assertEqual(ck.pola_silnika_miejsca(silnik, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
+        self.assertFalse(any(p["pole"].startswith("code-cli:") for p in katalog["pola"]))
+        self.assertEqual(ck.pola_code_cli_miejsca(code_cli, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_silnik(pliki_puste(), {"silnik:zmienna:DISABLE_TELEMETRY": "1"}, silnik)
+            cz.zastosuj_code_cli(pliki_puste(), {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}, code_cli)
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("Brak katalogu silnika", kontekst.exception.komunikat)
+        self.assertIn("Brak katalogu Code CLI", kontekst.exception.komunikat)
+
+    def test_plik_katalogu_code_cli_a_dawny_plik_silnik(self) -> None:
+        self.zapisz_katalog(plik="silnik.json")
+        dawny = self.code_cli()
+        self.assertTrue(dawny["dostepny"], "dawna nazwa pliku jest czytana, gdy nowej nie ma")
+        self.assertTrue(dawny["plik"].endswith("opcje/silnik.json"))
+        self.zapisz_katalog([POZYCJE[0]])
+        nowy = self.code_cli()
+        self.assertTrue(nowy["plik"].endswith("opcje/code-cli.json"))
+        self.assertEqual(len(nowy["pola"]), 1, "nowa nazwa pliku ma pierwszeństwo przed dawną")
+        self.assertGreater(len(dawny["pola"]), 1)
 
     def test_bez_katalogu_w_wywolaniu_zmiana_jest_odrzucona(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_silnik(pliki_puste(), {"silnik:zmienna:DISABLE_TELEMETRY": "1"})
+            cz.zastosuj_code_cli(pliki_puste(), {"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
 
     def test_uszkodzony_i_obcy_format(self) -> None:
-        plik = self.repozytorium / "opcje" / "silnik.json"
+        plik = self.repozytorium / "opcje" / "code-cli.json"
         plik.parent.mkdir(parents=True, exist_ok=True)
         plik.write_text("{nie json", encoding="utf-8")
-        self.assertIn("nieczytelny", self.silnik()["powod"])
+        self.assertIn("nieczytelny", self.code_cli()["powod"])
         zapisz_json(plik, {"format": 2, "pozycje": []})
-        self.assertIn("nieznany format", self.silnik()["powod"])
+        self.assertIn("nieznany format", self.code_cli()["powod"])
         zapisz_json(plik, {"format": 1, "pozycje": [{"id": "bez-pliku"}, "tekst"]})
-        silnik = self.silnik()
-        self.assertFalse(silnik["dostepny"])
-        self.assertEqual(silnik["pominiete"], 1)
+        code_cli = self.code_cli()
+        self.assertFalse(code_cli["dostepny"])
+        self.assertEqual(code_cli["pominiete"], 1)
 
 
-class TestOpisowSilnika(PodstawaSilnika):
+class TestOpisowCodeCli(PodstawaCodeCli):
     def setUp(self) -> None:
         super().setUp()
         self.zapisz_katalog()
-        self.s = self.silnik()
+        self.s = self.code_cli()
         self.po_id = {o["id"]: o for o in self.s["pola"]}
 
     def test_opis_pola_z_kontraktu(self) -> None:
         self.assertTrue(self.s["dostepny"])
-        self.assertEqual(self.s["wersja_silnika"], "2.1.296")
+        self.assertEqual(self.s["wersja_code_cli"], "2.1.296")
         opis = self.po_id["ustawienie:alwaysThinkingEnabled"]
         for klucz in ("pole", "plik", "sciezka", "typ", "opcje", "edytowalne", "powod", "co_robi", "polecam", "dlaczego", "grupa", "decyzja", "zakazane_wartosci", "starty"):
             self.assertIn(klucz, opis)
-        self.assertEqual(opis["pole"], "silnik:ustawienie:alwaysThinkingEnabled")
+        self.assertEqual(opis["pole"], "code-cli:ustawienie:alwaysThinkingEnabled")
         self.assertEqual(opis["opcje"], [{"wartosc": "true", "etykieta": "włączone"}, {"wartosc": "false", "etykieta": "wyłączone"}])
         self.assertTrue(opis["edytowalne"])
         self.assertIsNone(opis["powod"])
@@ -153,7 +165,7 @@ class TestOpisowSilnika(PodstawaSilnika):
     def test_powody_blokad(self) -> None:
         self.assertEqual(self.po_id["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
         self.assertIn("miejsce.json: model", self.po_id["flaga:--model"]["powod"])
-        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_SILNIK)
+        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_CODE_CLI)
         self.assertEqual(self.po_id["pole_profilu:sklada"]["powod"], ck.POWOD_BEZ_PLIKU)
         for identyfikator in ("zmienna:ANTHROPIC_API_KEY", "flaga:--model", "zmienna:CLAUDE_CODE_ENTRYPOINT", "pole_profilu:sklada", "narzedzie:Artifact"):
             self.assertFalse(self.po_id[identyfikator]["edytowalne"], identyfikator)
@@ -170,16 +182,16 @@ class TestOpisowSilnika(PodstawaSilnika):
     def test_tytuly_grup_z_pola_grupy_katalogu(self) -> None:
         self.assertNotIn("tytul", self.s["grupy"][0], "katalog bez pola grupy nie daje tytułów")
         self.zapisz_katalog(grupy={"grupa-zmienna": "Zmienne środowiska", "hooki": "Ustawienia: hooki", "grupa-flaga": 7, "grupa-narzedzie": "  ", "nieużywana": "Bez pozycji"})
-        grupy = {g["grupa"]: g for g in self.silnik()["grupy"]}
+        grupy = {g["grupa"]: g for g in self.code_cli()["grupy"]}
         self.assertEqual((grupy["grupa-zmienna"]["tytul"], grupy["hooki"]["tytul"]), ("Zmienne środowiska", "Ustawienia: hooki"))
         self.assertNotIn("tytul", grupy["grupa-flaga"], "tytuł niebędący tekstem jest pomijany")
         self.assertNotIn("tytul", grupy["grupa-narzedzie"], "pusty tytuł jest pomijany")
         self.assertNotIn("nieużywana", grupy, "tytuł grupy bez pozycji nie tworzy grupy")
         self.zapisz_katalog(grupy=["to", "nie", "obiekt"])
-        self.assertNotIn("tytul", self.silnik()["grupy"][0])
+        self.assertNotIn("tytul", self.code_cli()["grupy"][0])
 
     def miejsce(self, projekt: str, pliki: dict[str, Any] | None = None, uklad: str = "nowy") -> dict[str, dict[str, Any]]:
-        pola = ck.pola_silnika_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
+        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
         return {p["id"]: p for p in pola}
 
     def test_start_dla_rodzaju_miejsca(self) -> None:
@@ -215,7 +227,7 @@ class TestOpisowSilnika(PodstawaSilnika):
         }
         for identyfikator, wartosc in oczekiwane.items():
             self.assertEqual(pola[identyfikator]["wartosc"], wartosc, identyfikator)
-        self.assertIsNone(self.miejsce("lynx")["narzedzie:Bash"]["wartosc"], "brak listy wbudowane = domyślna silnika")
+        self.assertIsNone(self.miejsce("lynx")["narzedzie:Bash"]["wartosc"], "brak listy wbudowane = domyślna Code CLI")
 
     def test_miejsce_dawnego_ukladu_tylko_do_odczytu(self) -> None:
         pola = self.miejsce("lynx", uklad="dawny")
@@ -224,15 +236,15 @@ class TestOpisowSilnika(PodstawaSilnika):
         self.assertEqual(pola["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
 
 
-class TestZmianSilnika(PodstawaSilnika):
+class TestZmianCodeCli(PodstawaCodeCli):
     def setUp(self) -> None:
         super().setUp()
         self.zapisz_katalog()
-        self.s = self.silnik()
+        self.s = self.code_cli()
         self.pliki = pliki_puste()
 
     def zastosuj(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        return cz.zastosuj_silnik(self.pliki if pliki is None else pliki, {f"silnik:{k}": v for k, v in zmiany.items()}, self.s)
+        return cz.zastosuj_code_cli(self.pliki if pliki is None else pliki, {f"code-cli:{k}": v for k, v in zmiany.items()}, self.s)
 
     def odmowa(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> BladAkcji:
         przed = copy.deepcopy(self.pliki if pliki is None else pliki)
@@ -244,7 +256,7 @@ class TestZmianSilnika(PodstawaSilnika):
     def test_zmienne_zawsze_tekstem(self) -> None:
         nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 45000, "zmienna:DISABLE_TELEMETRY": "1", "zmienna_ogolna:AUTOMODE_DECISION_LOG": "0"})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"API_TIMEOUT_MS": "45000", "DISABLE_TELEMETRY": "1", "AUTOMODE_DECISION_LOG": "0"}})
-        self.assertEqual(roznice[0], {"pole": "silnik:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "sciezka": "ustaw.API_TIMEOUT_MS", "bylo": None, "jest": 45000})
+        self.assertEqual(roznice[0], {"pole": "code-cli:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "sciezka": "ustaw.API_TIMEOUT_MS", "bylo": None, "jest": 45000})
         self.assertEqual(self.pliki, pliki_puste(), "wejście bez zmian")
         nowe, _ = self.zastosuj({"zmienna:API_TIMEOUT_MS": "120"})
         self.assertEqual(nowe["zmienne.json"]["ustaw"]["API_TIMEOUT_MS"], "120")
@@ -272,7 +284,7 @@ class TestZmianSilnika(PodstawaSilnika):
         self.pliki["ustawienia.json"] = {"permissions": {"defaultMode": "plan", "deny": ["Agent"]}}
         nowe, roznice = self.zastosuj({"ustawienie:permissions.defaultMode": None, "ustawienie:availableModels": None})
         self.assertEqual(nowe["ustawienia.json"], {"permissions": {"deny": ["Agent"]}})
-        self.assertEqual([r["pole"] for r in roznice], ["silnik:ustawienie:permissions.defaultMode"], "usunięcie nieobecnego klucza nie jest różnicą")
+        self.assertEqual([r["pole"] for r in roznice], ["code-cli:ustawienie:permissions.defaultMode"], "usunięcie nieobecnego klucza nie jest różnicą")
 
     def test_flagi_logiczna_i_tekst(self) -> None:
         nowe, _ = self.zastosuj({"flaga:--verbose": True, "flaga:--max-turns": 40})
@@ -292,7 +304,7 @@ class TestZmianSilnika(PodstawaSilnika):
             with self.subTest(zmiany=zmiany):
                 self.assertEqual(self.odmowa(zmiany).kod, "zle-zadanie")
         with self.assertRaises(BladAkcji):
-            cz.zastosuj_silnik(self.pliki, ["silnik:zmienna:DISABLE_TELEMETRY"], self.s)
+            cz.zastosuj_code_cli(self.pliki, ["code-cli:zmienna:DISABLE_TELEMETRY"], self.s)
 
     def test_json_tekstem_niewygladajacy_na_json_jest_napisem(self) -> None:
         nowe, _ = self.zastosuj({"pole_profilu:instrukcja_systemowa": "dopisz"})
@@ -301,7 +313,7 @@ class TestZmianSilnika(PodstawaSilnika):
     def test_blokady_z_powodem(self) -> None:
         for identyfikator, fragment in (
             ("zmienna:ANTHROPIC_API_KEY", "rozliczenie konsoli"), ("flaga:--model", "miejsce.json: model"),
-            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam silnik"), ("pole_profilu:sklada", "szablonu"), ("narzedzie:Artifact", "opuszczają serwer"),
+            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam Code CLI"), ("pole_profilu:sklada", "szablonu"), ("narzedzie:Artifact", "opuszczają serwer"),
             ("ustawienie:hooks", "hooki.json: dodatkowe"),
         ):
             with self.subTest(pozycja=identyfikator):
@@ -353,7 +365,7 @@ class TestZmianSilnika(PodstawaSilnika):
             zagniezdzone = [zagniezdzone]
         self.assertEqual(self.odmowa({"ustawienie:availableModels": zagniezdzone}).kod, "zle-zadanie")
         self.zastosuj({"ustawienie:availableModels": [[["claude-opus-5-5"]]]})
-        # Zakazany klucz ukryty w tekście zagnieżdżonym tak głęboko, że nie da się go sprawdzić, jest odrzucany (silnik czyta taki tekst bez trudu).
+        # Zakazany klucz ukryty w tekście zagnieżdżonym tak głęboko, że nie da się go sprawdzić, jest odrzucany (Code CLI czyta taki tekst bez trudu).
         ukryty = '{"system": "x", "a": ' + "[" * 9_000 + "]" * 9_000 + "}"
         self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": ukryty}).kod, "cel-niedozwolony")
 
@@ -412,7 +424,7 @@ class TestZmianSilnika(PodstawaSilnika):
         nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 30000})
         self.assertEqual((nowe, roznice), (self.pliki, []))
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_silnik(self.pliki, {"silnik:zmienna:API_TIMEOUT_MS": 5}, self.s, uklad="dawny")
+            cz.zastosuj_code_cli(self.pliki, {"code-cli:zmienna:API_TIMEOUT_MS": 5}, self.s, uklad="dawny")
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn(ck.POWOD_DAWNEGO_UKLADU, kontekst.exception.komunikat)
 
@@ -420,33 +432,33 @@ class TestZmianSilnika(PodstawaSilnika):
         self.odmowa({"zmienna:DISABLE_TELEMETRY": "1", "zmienna:ANTHROPIC_API_KEY": "sk"})
 
     def test_rozdzielenie_zmian(self) -> None:
-        pola, silnika = cz.rozdziel_zmiany({"model": "x", "silnik:flaga:--verbose": True})
-        self.assertEqual((pola, silnika), ({"model": "x"}, {"silnik:flaga:--verbose": True}))
+        pola, zmiany_code_cli = cz.rozdziel_zmiany({"model": "x", "code-cli:flaga:--verbose": True})
+        self.assertEqual((pola, zmiany_code_cli), ({"model": "x"}, {"code-cli:flaga:--verbose": True}))
 
     def test_start_przechodzi_zmiane(self) -> None:
-        pola = ck.pola_silnika_miejsca(self.s, {"projekt": "wlasciciel", "uklad": "nowy", "pliki": self.pliki})
+        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": "wlasciciel", "uklad": "nowy", "pliki": self.pliki})
         zmiany = {p["pole"]: p["start"] for p in pola if p["start"] is not None and p["edytowalne"]}
         self.assertGreaterEqual(len(zmiany), 5)
-        nowe, _ = cz.zastosuj_silnik(self.pliki, zmiany, self.s)
+        nowe, _ = cz.zastosuj_code_cli(self.pliki, zmiany, self.s)
         self.assertEqual(nowe["narzedzia.json"], {"wbudowane": ["Bash", "Read"]})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
 
 
-@unittest.skipUnless((PRAWDZIWE_REPOZYTORIUM / ck.PLIK_KATALOGU_SILNIKA).is_file(), "brak katalogu silnika na tym serwerze")
+@unittest.skipUnless(ck.plik_katalogu_code_cli(PRAWDZIWE_REPOZYTORIUM).is_file(), "brak katalogu Code CLI na tym serwerze")
 class TestPrawdziwegoKatalogu(unittest.TestCase):
     def test_wszystkie_pozycje_czytelne_i_kazda_edytowalna_da_sie_usunac(self) -> None:
-        silnik = ck.opis_silnika(PRAWDZIWE_REPOZYTORIUM)
-        self.assertTrue(silnik["dostepny"], silnik["powod"])
-        self.assertEqual(silnik["pominiete"], 0)
-        self.assertGreater(len(silnik["pola"]), 1000)
+        code_cli = ck.opis_code_cli(PRAWDZIWE_REPOZYTORIUM)
+        self.assertTrue(code_cli["dostepny"], code_cli["powod"])
+        self.assertEqual(code_cli["pominiete"], 0)
+        self.assertGreater(len(code_cli["pola"]), 1000)
         pliki = pliki_puste()
-        for opis in silnik["pola"]:
+        for opis in code_cli["pola"]:
             if opis["edytowalne"]:
                 with self.subTest(pozycja=opis["id"]):
-                    self.assertEqual(cz.zastosuj_silnik(pliki, {opis["pole"]: None}, silnik), (pliki, []))
+                    self.assertEqual(cz.zastosuj_code_cli(pliki, {opis["pole"]: None}, code_cli), (pliki, []))
         for projekt in ("wlasciciel", "lynx"):
-            pola = ck.pola_silnika_miejsca(silnik, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
+            pola = ck.pola_code_cli_miejsca(code_cli, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
             for opis in pola:
                 if opis["start"] is not None and opis["edytowalne"]:
                     with self.subTest(projekt=projekt, pozycja=opis["id"]):
-                        cz.zastosuj_silnik(pliki, {opis["pole"]: opis["start"]}, silnik)
+                        cz.zastosuj_code_cli(pliki, {opis["pole"]: opis["start"]}, code_cli)

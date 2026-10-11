@@ -96,7 +96,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
     nazwa = "ustawienia i ich źródła"
     if flagi.get("setting_sources") != "":
-        wynik[nazwa] = _niezgodny(nazwa, 'brak --setting-sources "": silnik czyta ustawienia kont, projektu i polityki serwera')
+        wynik[nazwa] = _niezgodny(nazwa, 'brak --setting-sources "": Code CLI czyta ustawienia kont, projektu i polityki serwera')
     else:
         wynik[nazwa] = _porownaj(nazwa, "plik ustawień", oczekiwane.get("ustawienia"), flagi.get("ustawienia"), "brak --settings")
 
@@ -117,7 +117,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
     nazwa = "serwery MCP"
     if not flagi.get("strict_mcp"):
-        wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: silnik czyta serwery MCP spoza miejsca")
+        wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: Code CLI czyta serwery MCP spoza miejsca")
     elif sorted(flagi.get("mcp_config", [])) != sorted(oczekiwane.get("mcp_config", [])):
         wynik[nazwa] = _niezgodny(nazwa, f"plik MCP: {flagi.get('mcp_config')!r} zamiast {oczekiwane.get('mcp_config')!r}")
     else:
@@ -156,7 +156,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "katalog konfiguracji i pamięć"
     katalog = zmienne.get("CLAUDE_CONFIG_DIR")
     if not katalog:
-        wynik[nazwa] = _niezgodny(nazwa, "brak CLAUDE_CONFIG_DIR: silnik używa katalogu ~/.claude konta")
+        wynik[nazwa] = _niezgodny(nazwa, "brak CLAUDE_CONFIG_DIR: Code CLI używa katalogu ~/.claude konta")
     elif PurePosixPath(katalog).name == ".claude" and oczekiwane_zmienne.get("CLAUDE_CONFIG_DIR") is None:
         wynik[nazwa] = _niezgodny(nazwa, f"katalog konfiguracji konta ({katalog}) zamiast własnego katalogu miejsca")
     else:
@@ -205,13 +205,13 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
 
 
 def sprawdz_binarke(u: dict[str, Any], magazyn: str, stan: dict[str, Any] | None, polecenie: dict[str, Any] | None) -> dict[str, Any]:
-    """Czy silnik pochodzi z magazynu Code CLI i czy ma wersję przypiętą etapowi miejsca (starszy proces to uwaga, nie niezgodność)."""
+    """Czy uruchamiany plik Code CLI pochodzi z magazynu Code CLI i czy ma wersję przypiętą etapowi miejsca (starszy proces to uwaga, nie niezgodność)."""
     binarka = u["binarka"]
     wynik: dict[str, Any] = {"zgodna": binarka["rodzaj"] == "code-cli", "rodzaj": binarka["rodzaj"], "sciezka": binarka["sciezka"], "wersja": binarka["wersja"], "uwaga": None}
     if not wynik["zgodna"]:
-        wynik["powod"] = f"silnik spoza magazynu Code CLI ({magazyn}): {binarka['sciezka']}"
+        wynik["powod"] = f"uruchamiany plik spoza magazynu Code CLI ({magazyn}): {binarka['sciezka']}"
         return wynik
-    wynik["powod"] = f"silnik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
+    wynik["powod"] = f"uruchamiany plik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
     etap = binarka.get("etap") or (str(polecenie["program"]).rsplit("claude-", 1)[-1] if polecenie and "claude-" in str(polecenie.get("program")) else None)
     przypieta = ((stan or {}).get(etap) or {}).get("wersja") if etap else None
     if przypieta and binarka["wersja"] and przypieta != binarka["wersja"]:
