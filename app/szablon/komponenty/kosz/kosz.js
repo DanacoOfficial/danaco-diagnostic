@@ -222,6 +222,7 @@ async function przywrocWpisyKosza(serwer, sciezki, konflikt) {
   kz.komunikat = w.ok ? (inne.length ? opis : null) : { ok: false, tekst: [opis.tekst, w.blad].filter(Boolean).join(" ") };
   odswiezWidok();
   pobierzKosz(serwer, true);
+  cyklTeraz();
   if (w.ok && konflikty.length) otworzOknoKonfliktow(serwer, konflikty);
 }
 
@@ -240,6 +241,7 @@ async function usunWpisyKosza(serwer, sciezki) {
     const opis = opisWynikuKosza(w.wyniki, "Usunięto z kosza na stałe");
     kz.komunikat = w.ok ? opis : { ok: false, tekst: [opis.tekst, w.blad].filter(Boolean).join(" ") };
     pobierzKosz(serwer, true);
+    cyklTeraz();
   } else if (w.blad) {
     kz.komunikat = { ok: false, tekst: w.blad };
   }
@@ -425,6 +427,7 @@ async function oproznijKosz(serwer) {
   }
   odswiezWidok();
   pobierzKosz(serwer, false);
+  cyklTeraz();
 }
 
 function panelOproznianiaKosza(serwer, d) {

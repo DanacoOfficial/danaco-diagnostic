@@ -1,7 +1,7 @@
 # kontenery
 
 ## Cel
-Obszar „Kontenery”: stan kontenerów, uruchamianie, zatrzymywanie, restart, dziennik oraz woluminy i katalogi.
+Obszar „Kontenery”: stan kontenerów, uruchamianie, zatrzymywanie, restart, wstrzymywanie i wznawianie, usuwanie (także działającego, po zatrzymaniu), dziennik oraz woluminy i katalogi.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/samouczek/samouczek.js`, `komponenty/szczegoly/szczegoly.js`, `wspolne/rejestr-obszarow.js`, `wspolne/zarzadzanie.js`.

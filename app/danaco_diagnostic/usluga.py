@@ -46,6 +46,7 @@ NAZWA_PLIKU_SESJI = "sesje.json"
 MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S = 120
 PRZERWA_STRAZNIKA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
+LIMIT_ODSWIEZENIA_KOSZA_S = 20.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
 LIMIT_KONCZENIA_WATKOW_S = 5.0
 # Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
@@ -79,6 +80,7 @@ class Usluga:
             dziennik.info(f"sesje logowania przeniesione po ponownym uruchomieniu: {wczytane}")
         self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
         self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
+        self.akcje.po_zmianie = self._po_zmianie
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
         self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
@@ -100,6 +102,7 @@ class Usluga:
         self._zatrzymaj = threading.Event()
         self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self._blokada = threading.Lock()
+        self._blokada_probki = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
         self._lokalny_json: bytes | None = None
         self._zbiorczy_json: bytes | None = None
@@ -185,20 +188,47 @@ class Usluga:
             return time.monotonic() - max(self._ostatnia_probka, self._ostatni_postep)
 
     def _probka(self) -> None:
-        k = Kontekst(self.ustawienia, self.poprzednia)
-        k.sasiedzi = self.sasiedzi.informacje()
-        k.sekcja_stron = self.monitor_stron.sekcja
-        k.postep = self._zglos_postep
-        stan = modul_stanu.zbierz_serwer(k, self.trend)
-        dyski_szczegoly.sprzatnij_okresowo(k)
-        tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
-        zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
-        with self._blokada:
-            self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
-            self._ostatnia_probka = time.monotonic()
+        with self._blokada_probki:
+            k = Kontekst(self.ustawienia, self.poprzednia)
+            k.sasiedzi = self.sasiedzi.informacje()
+            k.sekcja_stron = self.monitor_stron.sekcja
+            k.postep = self._zglos_postep
+            stan = modul_stanu.zbierz_serwer(k, self.trend)
+            dyski_szczegoly.sprzatnij_okresowo(k)
+            tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
+            zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
+            with self._blokada:
+                self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
+                self._ostatnia_probka = time.monotonic()
+                self._zbiorczy_json = self._html = None
         self.wyniki_maszyn.sprzatnij()
         # Wątki żądań HTTP giną, a ich areny malloc zatrzymują wolną pamięć: bez oddawania jej usługa rosła do limitu jednostki.
         pamiec_procesu.zwolnij_nieuzywana()
+
+    def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
+        """Przywrócenie, usunięcie z kosza, opróżnienie i usunięcie pliku do kosza idą przez eksplorator, nie przez akcje, a stan kosza mierzy się
+        co kilkanaście minut: ta zmiana każe serwerowi z koszem zmierzyć go od razu i zebrać nową próbkę (drugiemu serwerowi poleceniem podpisanym).
+        Pojedyncze usunięcie pliku (`czekaj` fałsz) nie wstrzymuje odpowiedzi: kosz jest tylko oznaczany jako nieaktualny."""
+        try:
+            if serwer == self.ustawienia.serwer:
+                self.akcje.odswiez_kosz(czekaj)
+            elif self.ustawienia.sasiad(serwer) is not None:
+                self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}, LIMIT_ODSWIEZENIA_KOSZA_S)
+                self._po_zmianie(serwer)
+        except Exception as blad:  # noqa: BLE001 — zmiana kosza już się udała; stan nadrobi próbka w tle
+            dziennik.blad_zrodla("odswiezenie-kosza", blad)
+
+    def _po_zmianie(self, serwer: str) -> None:
+        """Natychmiastowe odświeżenie stanu serwera, na którym wykonano akcję: lokalnego przez nową próbkę, drugiego przez świeży odczyt jego stanu
+        (on sam zebrał próbkę zaraz po wykonaniu). Bez tego widok pokazywałby stary stan do 10 s próbki plus 15 s odpytywania sąsiada."""
+        if serwer == self.ustawienia.serwer:
+            self._probka()
+            return
+        sasiad = self.ustawienia.sasiad(serwer)
+        if sasiad is not None and not sasiad.wylaczony:
+            self.sasiedzi.odswiez(sasiad)
+            with self._blokada:
+                self._zbiorczy_json = self._html = None
 
     def _petla_zbierania(self) -> None:
         while not self._zatrzymaj.is_set():

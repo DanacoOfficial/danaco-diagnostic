@@ -638,6 +638,8 @@ class Obsluga(BaseHTTPRequestHandler):
         if isinstance(wynik.get("punkt"), dict):
             cel["punkt"] = {k: wynik["punkt"].get(k) for k in ("id", "utworzono")}
         dziennik.akcja("info", akcja="pliki-" + operacja, serwer=serwer, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
+        if operacja == "usun" and not parametry.get("trwale"):
+            self.usluga.po_zmianie_kosza(serwer, czekaj=False)
         return wynik
 
     def _pliki_lista(self) -> None:
@@ -864,6 +866,7 @@ class Obsluga(BaseHTTPRequestHandler):
         if paczka is not None:
             dziennik.akcja(paczka["poziom"], akcja=operacja, serwer=serwer, cel=paczka["cel"], zrodlo=self.zrodlo(), wynik=paczka["wynik"],
                            zdarzenie="wykonanie", komunikat=paczka["komunikat"])
+            self.usluga.po_zmianie_kosza(serwer)
         return wynik
 
     def _kosz_przywroc(self) -> None:

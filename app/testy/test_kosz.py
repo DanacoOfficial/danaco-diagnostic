@@ -121,6 +121,37 @@ class TestKosza(PrzypadekZKatalogiem):
             kosz._odswiez(pusty, self.katalog / "kosz")
         self.assertFalse(pusty.wynik["dostepne"])
 
+    def test_zmiana_kosza_jest_widoczna_od_razu_a_nie_po_okresie_pomiaru(self) -> None:
+        oczekiwany = self.przygotuj()
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, "NextElapseUSecRealtime=@1791072000\n"))
+        kosz.zbierz(k)
+        k.pamiec("kosz", kosz.StanKosza).watek.join(10)
+        self.assertEqual(kosz.zbierz(k)["wpisy"], 3)
+        os.unlink(self.katalog / "kosz" / "etc" / "danaco" / "2026-10-02T21-07-24-1544421-55_ekran.xauth")
+        # Okres pomiaru (900 s) jeszcze nie minął, więc bez odświeżenia po zmianie stan zostaje stary.
+        self.assertEqual(kosz.zbierz(k)["wpisy"], 3)
+        kosz.odswiez_teraz(k, 5.0)
+        po = kosz.zbierz(k)
+        self.assertEqual(po["wpisy"], 2)
+        self.assertLess(po["rozmiar_b"], oczekiwany)
+
+    def test_zmiana_bez_czekania_mierzy_kosz_dopiero_po_przerwie(self) -> None:
+        self.przygotuj()
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, "NextElapseUSecRealtime=@1791072000\n"))
+        kosz.zbierz(k)
+        stan = k.pamiec("kosz", kosz.StanKosza)
+        stan.watek.join(10)
+        kosz.oznacz_nieaktualny(k)
+        przed = stan.watek
+        kosz.zbierz(k)
+        self.assertIs(stan.watek, przed)
+        self.assertTrue(stan.nieaktualny)
+        stan.zmierzono -= kosz.MIN_PRZERWA_PO_ZMIANIE_S + 1
+        kosz.zbierz(k)
+        self.assertIsNot(stan.watek, przed)
+        stan.watek.join(10)
+        self.assertFalse(stan.nieaktualny)
+
 
 if __name__ == "__main__":
     unittest.main()

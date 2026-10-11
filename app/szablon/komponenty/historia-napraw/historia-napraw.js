@@ -72,7 +72,7 @@ const NAZWY_AKCJI = {
   "asystent-instrukcja": "Zmiana instrukcji asystenta", "asystent-instrukcja-przywroc": "Przywrócenie instrukcji asystenta",
   "kosz-oproznij": "Opróżnienie kosza", "wstrzymaj-pakiet": "Wstrzymanie aktualizacji pakietu", "zdejmij-wstrzymanie-pakietu": "Zdjęcie wstrzymania aktualizacji pakietu",
   "usun-katalog": "Usunięcie katalogu do kosza",
-  "usun-kontener": "Usunięcie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
+  "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
   "zablokuj-adres-w-zaporze": "Zablokowanie adresu w zaporze", "zdejmij-blokade-fail2ban": "Zdjęcie blokady Fail2ban", "dodaj-klucz-ssh": "Dodanie klucza SSH",
   "usun-konto": "Usunięcie konta", "ustaw-haslo-konta": "Ustawienie hasła konta",
@@ -116,7 +116,7 @@ const OBSZARY_AKCJI = {
   "usun-sesje-claude": "sesje", "zakoncz-sesje-claude": "sesje", "kopie-punkt-montuj": "kopie", "kopie-punkt-odmontuj": "kopie", "kosz-usun": "kosz", "kosz-przywroc": "kosz",
   "kosz-oproznij": "kosz", "wstrzymaj-pakiet": "aktualizacje", "zdejmij-wstrzymanie-pakietu": "aktualizacje",
   "usun-katalog": "dyski",
-  "usun-kontener": "kontenery", "uruchom-maszyne": "maszyny", "pobierz-wyniki-maszyny": "maszyny",
+  "usun-kontener": "kontenery", "wstrzymaj-kontener": "kontenery", "wznow-kontener": "kontenery", "uruchom-maszyne": "maszyny", "pobierz-wyniki-maszyny": "maszyny",
   "wycisz-alarm": "alarmy", "zdejmij-wyciszenie-alarmu": "alarmy",
 };
 
