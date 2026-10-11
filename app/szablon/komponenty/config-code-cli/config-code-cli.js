@@ -55,7 +55,8 @@ function katalogCodeCli(katalog, dane) {
   const pozycje = zMiejsca ? dane.code_cli : Array.isArray(s) ? s : tablica(s && (s.pola || s.pozycje));
   const tytuly = {};
   const grupy = s && !Array.isArray(s) ? s.grupy : null;
-  if (Array.isArray(grupy)) for (const g of grupy) if (g && (g.id || g.grupa)) tytuly[g.id || g.grupa] = g.tytul || g.etykieta || g.id || g.grupa;
+  // Tytuł tylko tam, gdzie zaplecze go podało; grupa bez tytułu dostaje czytelną nazwę z identyfikatora (`tytulGrupy`).
+  if (Array.isArray(grupy)) for (const g of grupy) if (g && (g.id || g.grupa) && (g.tytul || g.etykieta)) tytuly[g.id || g.grupa] = g.tytul || g.etykieta;
   if (grupy && !Array.isArray(grupy) && typeof grupy === "object") Object.assign(tytuly, grupy);
   const niedostepny = s && !Array.isArray(s) && s.dostepny === false ? s.powod || "Katalog Code CLI jest niedostępny." : null;
   return { jest: !!s || zMiejsca, niedostepny, zMiejsca, pozycje: pozycje.filter((p) => p && typeof p.id === "string"), tytuly };

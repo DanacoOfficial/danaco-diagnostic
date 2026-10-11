@@ -42,7 +42,7 @@ function odczytConfig(nazwa, p, scenariusz, licznik) {
   }
   if (nazwa === "miejsce") {
     const m = dane.miejsca[p.get("id")];
-    if (m && scenariusz.config_poza_lista) return [200, Object.assign({ ok: true }, m, { pola: Object.assign({}, m.pola, { mcp: (m.pola.mcp || []).concat("stary-mcp") }) })];
+    if (m && scenariusz.config_poza_lista) return [200, Object.assign({ ok: true }, m, { pola: Object.assign({}, m.pola, { narzedzia_mcp: (m.pola.narzedzia_mcp || []).concat("stary-mcp") }) })];
     return m ? [200, Object.assign({ ok: true }, m)] : [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Miejsce " + p.get("id") + " nie istnieje w rejestrze. Odśwież stronę." }];
   }
   if (nazwa === "historia") {

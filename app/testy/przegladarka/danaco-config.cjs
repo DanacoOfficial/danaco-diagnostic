@@ -338,7 +338,7 @@ async function scenariuszStanow(przegladarka) {
   await bezKatalogu.kontekst.close();
   await ustaw({ config_poza_lista: true });
   const pozaListy = await otworz(przegladarka, adresMiejsca(ID, true));
-  const zestawMcp = pozaListy.strona.locator("fieldset", { has: pozaListy.strona.locator("legend", { hasText: "Serwery MCP" }) });
+  const zestawMcp = pozaListy.strona.locator("fieldset", { has: pozaListy.strona.locator("legend", { hasText: "Narzędzia MCP" }) });
   const staryMcp = zestawMcp.locator("label", { hasText: "stary-mcp (spoza listy opcji)" }).locator("input");
   await staryMcp.waitFor({ timeout: 15000 });
   const licznikZmian = () => tekst(pozaListy.strona.locator(".config-edycja-licznik"));
