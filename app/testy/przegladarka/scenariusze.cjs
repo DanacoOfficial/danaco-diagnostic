@@ -982,7 +982,7 @@ async function scenariuszKosza(przegladarka) {
   await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("RAPORT");
   wynik("kosz: szukanie po nazwie bez względu na wielkość liter", JSON.stringify(await nazwy()) === JSON.stringify(["raport.txt"]), JSON.stringify(await nazwy()));
   await strona.locator('input[aria-label="Szukaj po nazwie lub ścieżce"]').fill("");
-  await strona.locator('input[aria-label="Katalog źródłowy"]').fill("projekty/x");
+  await strona.locator('input[aria-label="Katalog źródłowy"]').fill("danaco-projects/x");
   wynik("kosz: filtr katalogu źródłowego", (await wiersze.count()) === 2);
   await strona.locator('input[aria-label="Usunięto od"]').fill("2099-01-01");
   wynik("kosz: filtr daty bez wyników pokazuje stan pusty", /Nic nie pasuje do filtrów/.test(await strona.locator("#widok").innerText()));

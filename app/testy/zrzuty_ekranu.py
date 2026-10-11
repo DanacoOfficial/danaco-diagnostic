@@ -103,7 +103,7 @@ TRASY_STALE_BEZ_SERWERA = (
     "#/nie/ma/takiej",
 )
 TRASY_PLIKOW = (
-    "pliki", "pliki/%2Fsrv%2Fdane", "pliki/%2Fsrv%2Fdane?plik=notatki.txt", "pliki/%2Fetc%2Fcaddy?plik=Caddyfile", "pliki/%2Fdanaco%2Fkosz",
+    "pliki", "pliki/%2Fsrv%2Fdane", "pliki/%2Fsrv%2Fdane?plik=notatki.txt", "pliki/%2Fetc%2Fcaddy?plik=Caddyfile", "pliki/%2Fdanaco-nexus%2Fdanaco-trash",
     "edycja/%2Fetc%2Fhosts", "terminal",
 )
 

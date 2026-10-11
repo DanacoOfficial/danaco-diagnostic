@@ -727,8 +727,8 @@ function wpisyDziennika() {
   ];
   const wyciszenia = scenariusz.dziennikAlarmy ? [
     { czas: czas(1), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "zadanie:danaco-aio-kopia.timer:blad:krytyczny", na: "rano" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-11 o 08:00: Kopia zapasowa nie została wykonana." },
-    { czas: czas(2), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco:krytyczny", na: "4h" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-10 o 18:00: Dysk /danaco jest zapełniony." },
-    { czas: czas(3), akcja: "zdejmij-wyciszenie-alarmu", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco:krytyczny" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Wyciszenie zdjęte. Powiadomienia o tym alarmie wróciły." },
+    { czas: czas(2), akcja: "wycisz-alarm", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco-nexus:krytyczny", na: "4h" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Alarm wyciszony do 2026-10-10 o 18:00: Dysk /danaco-nexus jest zapełniony." },
+    { czas: czas(3), akcja: "zdejmij-wyciszenie-alarmu", serwer: "danaco-nexus", cel: { alarm: "dysk:/danaco-nexus:krytyczny" }, zrodlo: "10.77.0.10", wynik: "ok", zdarzenie: "wykonanie", komunikat: "Wyciszenie zdjęte. Powiadomienia o tym alarmie wróciły." },
   ] : [];
   return [
     ...wyciszenia,
@@ -916,7 +916,7 @@ function pomiarProbny(cialo, rodzaj) {
   const trwa = pomiarKatalogu.wywolania < 2;
   const GIB = 1024 ** 3;
   const korzen = pomiarKatalogu.sciezka === "/" ? "" : pomiarKatalogu.sciezka;
-  const wpisy = [{ sciezka: korzen + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: korzen + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: korzen + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }]
+  const wpisy = [{ sciezka: korzen + "/danaco-projects", rozmiar_b: 6 * GIB }, { sciezka: korzen + "/danaco-trash", rozmiar_b: 2.5 * GIB }, { sciezka: korzen + "/danaco-cache", rozmiar_b: 0.5 * GIB }]
     .filter((w) => !usunieteKatalogi.has(w.sciezka));
   return {
     ok: true, id: pomiarKatalogu.id, sciezka: pomiarKatalogu.sciezka, trwa, przerwany: !trwa && pomiarKatalogu.sciezka === "/dlugi", razem_b: trwa ? null : 10 * GIB, bezposrednio_b: trwa ? null : 1 * GIB,
@@ -981,7 +981,7 @@ function historiaAlarmowProbna(serwer) {
   const wpis = (id, poziom, obszar, tekst, odMin, doMin) => ({ id, poziom, obszar, tekst, od: czas(odMin), do: czas(doMin) });
   const wpisy = {
     "danaco-nexus": [
-      wpis("dysk:/danaco:ostrzezenie", "ostrzezenie", "dysk", "Dysk /danaco jest zapełniony w 83% (zostało 90 GiB).", 300, 200),
+      wpis("dysk:/danaco-nexus:ostrzezenie", "ostrzezenie", "dysk", "Dysk /danaco-nexus jest zapełniony w 83% (zostało 90 GiB).", 300, 200),
       wpis("usluga:danaco-poczta.service:ostrzezenie", "ostrzezenie", "usluga", "Usługa danaco-poczta.service zatrzymała się z błędem.", 1500, 1480),
       wpis("zadanie:danaco-aio-kopia.timer:blad:krytyczny", "krytyczny", "zadanie", "Kopia zapasowa nie została wykonana.", 3000, 2900),
     ],

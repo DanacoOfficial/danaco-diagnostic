@@ -284,7 +284,7 @@ async function scenariuszTerminalaWKatalogu(przegladarka) {
 }
 
 async function scenariuszOdmowyKataloguTerminala(przegladarka) {
-  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/terminal?katalog=%2Fdanaco%2Fkosz");
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/terminal?katalog=%2Fdanaco-nexus%2Fdanaco-trash");
   await czekajNaTerminal(strona, "blad");
   wynik("terminal: odmowa katalogu (kosz) pokazuje powód usługi", /kosz jest tylko do odczytu/.test(await strona.locator(".terminal-stan").innerText()), await strona.locator(".terminal-stan").innerText());
   await strona.locator("button", { hasText: "Otwórz w katalogu domowym" }).click();
