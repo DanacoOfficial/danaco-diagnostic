@@ -20,6 +20,7 @@ from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
+from .test_config_api import PodstawaApiConfig
 from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zaufany_katalog_testu, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
@@ -116,6 +117,13 @@ print(f"{argumenty[1]}: zastosowane ({cel})")
 '''
 
 
+def zapisz_atrape_nowego_ukladu(sciezka: Path, magazyn: Path, repozytorium: Path) -> Path:
+    tresc = ATRAPA_NOWEGO_UKLADU.replace("__ARG_MAGAZYN__", repr(str(magazyn))).replace("__ARG_REPOZYTORIUM__", repr(str(repozytorium)))
+    sciezka.write_text(textwrap.dedent(tresc), encoding="utf-8")
+    sciezka.chmod(0o755)
+    return sciezka
+
+
 def serializuj(dane: dict[str, Any]) -> str:
     return json.dumps(dane, ensure_ascii=False, indent=2) + "\n"
 
@@ -187,10 +195,7 @@ class SerwerNowegoUkladu:
         zbuduj_magazyn(self.magazyn)
         dawne = {ID: {**copy.deepcopy(MIEJSCE_ASYSTENT), "nazwa": "Dawny asystent", "tresc": {"zrodlo": "repozytorium"}}} if z_dawnym else None
         self.korzen = zbuduj_repozytorium_nowe(katalog, {ID: copy.deepcopy(PLIKI_NOWEGO_MIEJSCA)}, dawne)
-        self.program = katalog / "danaco-code-cli"
-        self.program.write_text(textwrap.dedent(ATRAPA_NOWEGO_UKLADU.replace("__ARG_MAGAZYN__", repr(str(self.magazyn))).replace(
-            "__ARG_REPOZYTORIUM__", repr(str(self.korzen / "danaco-code-cli-config")))), encoding="utf-8")
-        self.program.chmod(0o755)
+        self.program = zapisz_atrape_nowego_ukladu(katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
         self.u: Ustawienia = z_slownika({
             "serwer": "danaco-nexus", "serwer_akcji": "danaco-nexus", "wyjscie": str(katalog / "wyjscie"), "sasiedzi": [], "email_wlasciciela": "wlasciciel@example.org",
             "danaco_config": {
@@ -553,6 +558,39 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         with self.assertRaises(BladAkcji) as kontekst:
             zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"silnik:flaga:--model": "claude-sonnet-5-5"}})
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+
+
+class TestTrasHttp(PodstawaApiConfig):
+    """Droga właściciela: sesja, odczyt miejsca, podgląd i zapis przez okno akcji na serwerze HTTP usługi, dla miejsca w nowym układzie."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        atrapa = mock.patch.object(config_zmiany, "zastosuj_silnik", atrapa_zastosuj_silnik, create=True)
+        atrapa.start()
+        self.addCleanup(atrapa.stop)
+        zapisz_miejsce_nowe(self.korzen / "danaco-code-cli-config", ID, copy.deepcopy(PLIKI_NOWEGO_MIEJSCA))
+        git(self.korzen, "add", "-A")
+        git(self.korzen, "commit", "--quiet", "-m", "Miejsce w nowym układzie")
+        zapisz_atrape_nowego_ukladu(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
+
+    def test_odczyt_podglad_i_zapis_przez_okno_akcji(self) -> None:
+        status, miejsce = self.get(f"/api/danaco-config/miejsce?id={ID}")
+        self.assertEqual(status, 200, miejsce)
+        self.assertEqual((miejsce["uklad"], miejsce["pliki"]["narzedzia.json"]["wbudowane"]), ("nowy", ["Bash", "Read"]))
+        status, podglad = self.post("/api/danaco-config/podglad", {"miejsce": ID, "pola": ZMIANA_TRZECH_PLIKOW, "baza": miejsce["wersja"]})
+        self.assertEqual(status, 200, podglad)
+        self.assertEqual(podglad["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
+        status, opis = self.post("/api/akcje/przygotuj", {"serwer": self.u.serwer, "akcja": config_akcje.ZAPISZ, "cel": {"miejsce": ID, "propozycja": podglad["propozycja"]}})
+        self.assertEqual(status, 200, opis)
+        status, wynik = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
+        self.assertEqual(status, 200, wynik)
+        katalog = self.korzen / SCIEZKA_NOWA
+        self.assertEqual((katalog / "zmienne.json").read_text(encoding="utf-8"), serializuj({"ustaw": {"DISABLE_TELEMETRY": "1"}}))
+        self.assertEqual(json.loads((katalog / "narzedzia.json").read_text(encoding="utf-8"))["wbudowane"], ["Bash", "Grep", "Read"])
+        self.assertEqual(git(self.korzen, "status", "--porcelain"), "")
+        status, po_zapisie = self.get(f"/api/danaco-config/miejsce?id={ID}")
+        self.assertNotEqual(po_zapisie["wersja"], miejsce["wersja"])
+        self.assertEqual(po_zapisie["historia"][0]["miejsca"], [ID])
 
 
 class TestDanychProbnych(PrzypadekZKatalogiem):
