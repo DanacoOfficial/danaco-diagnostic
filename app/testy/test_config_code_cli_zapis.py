@@ -593,6 +593,8 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         self.assertEqual((roznica["bylo"], roznica["jest"], roznica["poziom_bylo"], roznica["poziom_jest"], roznica["plik"], roznica["plik_bylo"]),
                          (400000, 500000, "miejsce", "polityka", "polityka.json", "ustawienia.json"))
         self.assertEqual(podglad["ryzyko"]["poziom"], "srednie")
+        okno = config_akcje.przygotuj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})
+        self.assertIn("400000 (poziom: miejsce) → 500000 (poziom: polityka)", str(okno), "okno potwierdzenia wymienia zmianę poziomu")
         config_akcje.wykonaj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})
         self.assertEqual(json.loads(self.s.plik("polityka.json")), {"autoCompactWindow": 500000})
         self.assertNotIn("autoCompactWindow", json.loads(self.s.plik("ustawienia.json")))

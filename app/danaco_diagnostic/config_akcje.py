@@ -58,6 +58,13 @@ def _tylko_serwer_zapisu(ustawienia: Ustawienia, akcja: str) -> None:
         raise BladAkcji("cel-niedozwolony", f"Konfigurację zmienia się tylko na serwerze {ustawienia.serwer_akcji}, który prowadzi jej historię; drugi serwer pobiera zmiany akcją „wdroż”.")
 
 
+def _zmiana_pola(roznica: dict[str, Any]) -> str:
+    """Wiersz okna potwierdzenia „było → będzie”; zmiana poziomu pozycji (miejsce, polityka) jest w nim wymieniona, bo sama wartość może się nie zmieniać."""
+    poziom_bylo, poziom_jest = roznica.get("poziom_bylo"), roznica.get("poziom_jest")
+    ze_zmiana_poziomu = poziom_bylo is not None and poziom_jest is not None and poziom_bylo != poziom_jest
+    return f"{_pokaz(roznica['bylo'])}{f' (poziom: {poziom_bylo})' if ze_zmiana_poziomu else ''} → {_pokaz(roznica['jest'])}{f' (poziom: {poziom_jest})' if ze_zmiana_poziomu else ''}"
+
+
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     serwer = ustawienia.serwer
     if akcja in AKCJE_SERWERA_ZAPISU:
@@ -69,7 +76,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
         if config_zapis.wersja_miejsca(ustawienia, projekt, miejsce) != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
-        zmiany = [(r["etykieta"], f"{_pokaz(r['bylo'])} → {_pokaz(r['jest'])}") for r in propozycja["roznice_pol"][:MAKS_ZMIAN_W_OKNIE]]
+        zmiany = [(r["etykieta"], _zmiana_pola(r)) for r in propozycja["roznice_pol"][:MAKS_ZMIAN_W_OKNIE]]
         zmiany += [(f"Treść: {r['etykieta']}", f"{r['znaki_bylo']} → {r['znaki_jest']} znaków") for r in propozycja["roznice_tresci"]]
         ryzyko = config_zapis.ryzyko_zmiany(propozycja["roznice_pol"])
         return OpisAkcji(
