@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import socket
+import sys
 import tempfile
 import time
 import unittest
@@ -97,7 +98,7 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
             zapisz_jsonl(projekty / "-srv" / f"{AGENT}.jsonl", [rekord("user", "Porządek w katalogach agenta", cwd="/danaco-server/danaco-projects/mapa", entrypoint="cli")])
         postarz(baza)
         with mock.patch.object(sesje_claude, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(sesje_claude, "_procesy_claude", return_value=[]), \
-                mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path("/bin/true"))), \
+                mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \
                 mock.patch.object(sesje_claude, "powod_aktywnosci", return_value=None), mock.patch.object(sesje_claude, "WPISY_NA_STRONE", 6):
             k = Kontekst(u)
             lista = sesje_claude.odczytaj_liste(k, None)
