@@ -522,7 +522,7 @@ Object.assign(OPISY.kolumny.uslugi, {
 });
 
 Object.assign(OPISY.kolumny.sesje, {
-  stan: "Czy w sesji coś się dzieje. Aktywna: w ostatnich 10 minutach zapisała rozmowę albo zużywała procesor. Bezczynna: proces Claude działa, ale od podanego czasu nic się w nim nie dzieje; sesja czeka na użytkownika.",
+  stan: "Czy w sesji coś się dzieje. Aktywna: w ostatnich 30 minutach zapisała rozmowę albo zużywała procesor. Bezczynna: proces Claude działa, ale od podanego czasu nic się w nim nie dzieje; sesja czeka na użytkownika.",
 });
 
 OPISY.kolumny.porzadek = {
@@ -542,7 +542,7 @@ OPISY.stanyGrup = {
 };
 
 OPISY.stanySesjiClaude = {
-  aktywna: "Sesja jest aktywna: w ostatnich 10 minutach zapisała rozmowę albo jej proces zużywał procesor.",
+  aktywna: "Sesja jest aktywna: w ostatnich 30 minutach zapisała rozmowę albo jej proces zużywał procesor.",
   bezczynna: "Proces Claude działa, ale sesja od dłuższego czasu czeka na użytkownika.",
   zakonczona: "Procesu Claude tej sesji już nie ma.",
   ssh: "Grupę uruchomiło żywe połączenie SSH bez terminala: to pomocnik sesji Claude z innego serwera albo komputera. Dopóki połączenie trwa, grupa nie jest pozostałością.",

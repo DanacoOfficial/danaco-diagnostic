@@ -21,9 +21,6 @@ from .kontekst import BladZrodla, Kontekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_tekst
 from .procesy import CLK_TCK, Proces
 
-# Sesja jest „aktywna”, gdy w ostatnich 10 minutach zapisała transkrypt albo jej proces zużywał procesor; dłuższa cisza oznacza,
-# że czeka na użytkownika. Krótszy próg myliłby czekanie na odpowiedź modelu z bezczynnością.
-SESJA_AKTYWNA_DO_S = 600
 # Średnie zużycie procesora grupy poniżej tego progu (w procentach jednego rdzenia) uznajemy za bezczynność: pusta przeglądarka
 # bez otwartej strony zużywa dziesiąte części procenta, a praca nad stroną co najmniej kilka procent.
 BEZCZYNNA_CPU_PROC = 0.5
@@ -248,8 +245,8 @@ def stan_zywej_sesji(k: Kontekst, proces: Proces, rekord: dict[str, Any] | None)
     ostatni = _ostatni_slad(rekord)
     teraz = k.teraz_unix()
     if ostatni is not None:
-        return STAN_AKTYWNA if teraz - ostatni < SESJA_AKTYWNA_DO_S else STAN_BEZCZYNNA
-    return STAN_AKTYWNA if teraz - proces.start_s < SESJA_AKTYWNA_DO_S else STAN_BEZCZYNNA
+        return STAN_AKTYWNA if teraz - ostatni < sesje.AKTYWNA_DO_S else STAN_BEZCZYNNA
+    return STAN_AKTYWNA if teraz - proces.start_s < sesje.AKTYWNA_DO_S else STAN_BEZCZYNNA
 
 
 @dataclass
@@ -708,7 +705,7 @@ def szczegoly_dla_strony(k: Kontekst, wynik: dict[str, Any], serwer: str) -> dic
         "serwer": serwer, "zebrano": iso(k.teraz_unix()), "grupy": grupy, "sesje": wynik["sesje"],
         "podsumowanie": podsumowanie(grupy),
         "progi": {
-            "sesja_aktywna_s": SESJA_AKTYWNA_DO_S, "min_obserwacja_s": MIN_OBSERWACJA_S, "min_wiek_pozostalosci_s": MIN_WIEK_POZOSTALOSCI_S,
+            "sesja_aktywna_s": sesje.AKTYWNA_DO_S, "min_obserwacja_s": MIN_OBSERWACJA_S, "min_wiek_pozostalosci_s": MIN_WIEK_POZOSTALOSCI_S,
             "bezczynna_cpu_proc": BEZCZYNNA_CPU_PROC,
         },
         "projekty": [{"id": projekt or None, "liczba": liczba} for projekt, liczba in projekty.items()],

@@ -274,7 +274,7 @@ sekretów) i ostatni ślad (czas zmiany `transkrypt.jsonl`). Stan sesji:
 
 | Stan | Znaczenie |
 |---|---|
-| aktywna | w ostatnich 10 minutach zapisała transkrypt albo jej proces zużywał procesor (ponad 0,5% w 10 minut) |
+| aktywna | w ostatnich 30 minutach zapisała transkrypt albo jej proces zużywał procesor (ponad 0,5% w 10 minut); ta sama definicja chroni proces przed zakończeniem (stała `sesje.AKTYWNA_DO_S`) |
 | bezczynna od X | proces Claude żyje, ale od X nie ma śladów pracy |
 | zakończona | procesu Claude już nie ma, a grupa została (rodzicem jest init albo menedżer usług konta) |
 | rozłączona | rodzicem grupy jest połączenie SSH bez terminala (`sshd-session: …@notty`) i bez żywego Claude |

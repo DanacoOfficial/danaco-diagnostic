@@ -535,6 +535,6 @@ def porzadek_probny(teraz: datetime | None = None) -> dict[str, Any]:
     return {
         "serwer": "danaco-nexus", "zebrano": _iso(teraz), "grupy": grupy, "sesje": [sesja_zywa, sesja_bezczynna],
         "podsumowanie": {"grupy": len(grupy), "pozostalosci": {"grupy": len(pozostalosci), "procesy": sum(g["procesy"] for g in pozostalosci), "pamiec_b": sum(g["pamiec_b"] for g in pozostalosci)}, "bezczynne": 3},
-        "progi": {"sesja_aktywna_s": 600, "min_obserwacja_s": 600, "min_wiek_pozostalosci_s": 900, "min_wiek_rozlaczonej_s": 21600, "bezczynna_cpu_proc": 0.5},
+        "progi": {"sesja_aktywna_s": 1800, "min_obserwacja_s": 600, "min_wiek_pozostalosci_s": 900, "min_wiek_rozlaczonej_s": 21600, "bezczynna_cpu_proc": 0.5},
         "projekty": [{"id": p or None, "liczba": n} for p, n in projekty.items()],
     }
