@@ -14,9 +14,10 @@ import shutil
 import threading
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
+from . import harmonogram
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
 from .oczyszczanie import oczysc_tekst
@@ -87,6 +88,9 @@ def _harmonogram(tekst: str) -> tuple[str | None, bool | None]:
     dni = "codziennie" if re.search(r"Every day", tekst) else ("w wybrane dni" if re.search(r"Days?:", tekst) else None)
     automatycznie = re.search(r"Run automatically:\s*(\w+)", tekst)
     opis = " o ".join(x for x in (dni, godzina.group(1) if godzina else None) if x) or None
+    if dni == "codziennie" and godzina:
+        # Godzina z agenta jest czasem serwera (UTC), a sesje i alarmy strona pokazuje po polsku: bez przeliczenia „o 22:00” nie zgadzało się z sesją „dziś 00:00”.
+        opis = harmonogram.opisz_kalendarz(f"*-*-* {int(godzina.group(1).split(':')[0]):02d}:{godzina.group(1).split(':')[1]}:00", harmonogram.strefa_serwera_z_plikow(), datetime.now(timezone.utc))
     return opis, (automatycznie.group(1).lower() == "enabled") if automatycznie else None
 
 
