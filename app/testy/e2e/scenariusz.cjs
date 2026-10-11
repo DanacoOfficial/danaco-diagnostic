@@ -122,8 +122,9 @@ async function eksplorator(strona, serwer) {
   const katalogProby = strona.locator(".tabela-plikow tr", { hasText: path.basename(PROBA) });
   await katalogProby.locator("button", { hasText: "Usuń" }).click();
   await katalogProby.locator("button.przycisk-niebezpieczny").click();
-  await strona.locator("button", { hasText: "Usuń na stałe" }).waitFor({ timeout: 30000 });
-  await strona.locator("button", { hasText: "Usuń na stałe" }).click();
+  // Poza koszem pierwszy przycisk już jest „Usuń trwale” (z ostrzeżeniem w wierszu); gdy strona dopiero zapytała, drugi klik potwierdza.
+  const trwale = strona.locator("button", { hasText: "Usuń trwale" });
+  if (await trwale.count()) await trwale.first().click();
   await czekajNaTekst(strona, /Usunięto na stałe/);
   const zniknal = await strona.waitForFunction((n) => !(document.querySelector(".tabela-plikow")?.textContent || "").includes(n), path.basename(PROBA), { timeout: 30000 }).then(() => true, () => false);
   wynik(serwer + ": usunięcie katalogu próbnego", zniknal);
