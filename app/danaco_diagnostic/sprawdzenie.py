@@ -14,6 +14,7 @@ from .asystent_miejsce import BladMiejsca
 from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
+from .mowa_zdalna import brakujace_pliki, mowa_zdalna
 from .sasiedzi import ssh_jako
 from .skladanie_interfejsu import zloz_szablon
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
@@ -22,7 +23,6 @@ from .uwierzytelnianie import Uwierzytelnianie
 
 MAKS_WIEK_STRONY_S = 180
 LIMIT_SPRAWDZENIA_ZDALNEGO_S = 15.0
-KATALOGI_PROGRAMU = ("app", "logs", "data")
 KATALOGI_Z_KODEM = ("app",)
 SKRYPT_POMIARU = Path("pomiar") / "o.js"
 
@@ -83,8 +83,7 @@ def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
 def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki: list[tuple[str, str]] = [("OK", f"Ustawienia wczytane (serwer {ust.serwer}, wyjście {ust.wyjscie}).")]
     k = Kontekst(ust)
-    for nazwa in KATALOGI_PROGRAMU:
-        katalog = ust.wyjscie / nazwa
+    for katalog in (ust.wyjscie / "app", ust.katalog_logow, ust.wyjscie / "data"):
         wyniki.append(("OK", f"Katalog {katalog} istnieje.") if katalog.is_dir() else ("BŁĄD", f"Brak katalogu {katalog}."))
     for nazwa in KATALOGI_Z_KODEM:
         if not (ust.wyjscie / nazwa).is_dir():
@@ -176,9 +175,26 @@ def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:
     if a.mowa.wlaczona:
         wyniki.append(("OK", "Klucz Google Cloud do mowy jest czytelny.") if _plik_niepusty(a.mowa.google_klucz) else ("UWAGA", f"Brak klucza Google Cloud ({a.mowa.google_klucz}); mowa działa tylko lokalnie (gorszy głos)."))
         wyniki.append(_ffmpeg(ust))
-        for opis, sciezka in (("Środowisko rozpoznawania mowy", a.mowa.python_rozpoznawania), ("Model rozpoznawania mowy", a.mowa.model_rozpoznawania), ("Program syntezy mowy (Piper)", a.mowa.piper), ("Głos syntezy", a.mowa.glos)):
-            wyniki.append(("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; zapasowa mowa lokalna nie będzie działać."))
+        wyniki.extend(_programy_mowy(ust))
     return wyniki
+
+
+def _programy_mowy(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Programy zapasowej mowy lokalnej: na tym serwerze albo, przy `asystent.mowa.mowa_serwer`, na sąsiedzie (jedno krótkie połączenie SSH)."""
+    m = ust.asystent.mowa
+    pozycje = (("Środowisko rozpoznawania mowy", m.python_rozpoznawania), ("Model rozpoznawania mowy", m.model_rozpoznawania),
+               ("Program syntezy mowy (Piper)", m.piper), ("Głos syntezy", m.glos))
+    if not m.mowa_serwer:
+        return [("OK", f"{opis}: {sciezka}.") if sciezka.exists() else ("UWAGA", f"{opis} ({sciezka}) nie istnieje; zapasowa mowa lokalna nie będzie działać.")
+                for opis, sciezka in pozycje]
+    zdalna = mowa_zdalna(ust)
+    if zdalna is None:
+        return [("UWAGA", f"Serwer mowy {m.mowa_serwer} nie ma na liście sąsiadów klucza ssh; zapasowa mowa lokalna nie będzie działać.")]
+    brakuje = brakujace_pliki(zdalna, [sciezka for _, sciezka in pozycje])
+    if brakuje is None:
+        return [("UWAGA", f"Nie udało się sprawdzić programów mowy na serwerze {zdalna.serwer} (brak połączenia SSH); zapasowa mowa lokalna może nie działać.")]
+    return [("UWAGA", f"{opis} ({sciezka}) nie istnieje na serwerze {zdalna.serwer}; zapasowa mowa lokalna nie będzie działać.") if sciezka in brakuje
+            else ("OK", f"{opis} na serwerze {zdalna.serwer}: {sciezka}.") for opis, sciezka in pozycje]
 
 
 def _ffmpeg(ust: Ustawienia) -> tuple[str, str]:

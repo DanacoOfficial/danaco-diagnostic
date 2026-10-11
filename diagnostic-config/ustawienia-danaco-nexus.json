@@ -1,6 +1,7 @@
 {
   "serwer": "danaco-nexus",
-  "wyjscie": "/danaco-nexus/danaco-diagnostic",
+  "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic",
+  "katalog_logow": "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production",
   "port": 9180,
   "nasluch": ["127.0.0.1", "10.77.0.2"],
   "serwer_akcji": "danaco-server",

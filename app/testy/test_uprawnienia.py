@@ -101,6 +101,16 @@ class TestPolityki(PrzypadekZKatalogiem):
         self.assertIn(str(self.katalog / "wyjscie"), zasady.wylaczone)
         self.assertIn(str(self.katalog / "kosz"), zasady.kosze)
 
+    def test_dziennik_akcji_poza_wyjsciem_tez_jest_wylaczony_ze_zmian_uprawnien(self) -> None:
+        from .podstawa import ustawienia_probne
+
+        logi = self.katalog / "logs" / "danaco-diagnostic" / "production"
+        zasady = u.Zasady.z_ustawien(ustawienia_probne(self.katalog, katalog_logow=str(logi)))
+        self.assertEqual(zasady.wylaczone, (str(self.katalog / "wyjscie"), str(logi)))
+        self.assertEqual(zasady.dziennik_cofania, str(logi))
+        w_wyjsciu = u.Zasady.z_ustawien(ustawienia_probne(self.katalog))
+        self.assertEqual(w_wyjsciu.wylaczone, (str(self.katalog / "wyjscie"),))
+
     def test_pominiecia_w_rekurencji(self) -> None:
         zasady = u.Zasady(wylaczone=("/srv/diagnostyka",))
         for nazwa, pelna in ((".ssh", "/srv/a/.ssh"), ("authorized_keys", "/srv/a/authorized_keys"), (".danaco-kosz", "/srv/a/.danaco-kosz"),

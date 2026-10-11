@@ -26,6 +26,7 @@ w `README.md` katalogu diagnostyki.
 | `asystent_mowa.py` | mowa asystenta: Google Cloud najpierw, zapasowo lokalnie (faster-whisper i Piper w osobnych jednostkach na koncie bez uprawnień administratora) | admin | tak |
 | `mowa_google.py` | klient Google Cloud Text-to-Speech (Chirp 3 HD) i Speech-to-Text na bibliotece standardowej; nagranie zamieniane przez ffmpeg na PCM lokalnie albo na sąsiednim serwerze | admin | tak |
 | `terminal.py` | terminal w przeglądarce: PTY z powłoką admina (`systemd-run --pty` na tym serwerze, `ssh -tt` na innych), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia | admin | tak |
+| `mowa_zdalna.py` | zapasowa mowa lokalna na sąsiednim serwerze przez SSH (`asystent.mowa.mowa_serwer`): stałe polecenia rozpoznawania i Pipera, kody błędów połączenia, sprawdzenie programów na sąsiedzie | admin | tak |
 | `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
 | `dziennik.py` | wpisy do dziennika systemowego (`danaco-diagnostic`) i dziennik akcji w `logs/` | admin | tak |

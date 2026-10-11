@@ -9,8 +9,8 @@ istnieje tylko w pamięci strony i nie łączy odsłon ani wizyt. Przy włączon
 
 ## Kto korzysta
 - Caddy na danaco-nexus i danaco-server ma serwować plik na każdej witrynie pod `/_o.js` (korzeń
-  `<katalog wyjścia>/app/pomiar`, czyli `/danaco-nexus/danaco-diagnostic/app/pomiar` i
-  `/danaco-server/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmować dane pod `/_o`
+  `<katalog wyjścia>/app/pomiar`, czyli `/danaco-nexus/danaco-services/danaco-diagnostic/app/pomiar` i
+  `/danaco-server/danaco-services/danaco-diagnostic/app/pomiar`, `Cache-Control: public, max-age=3600`) i przyjmować dane pod `/_o`
   odpowiedzią 204 (sendBeacon wysyła POST bez treści). **Stan na 11.10.2026**: brama (fragment `danaco-pomiar` w `witryny/00-pomiar.caddy`
   i `00-nexus-wspolne.caddy`) działa na danaco-server dla www.danaco-group.pl i danaco-lex.pl oraz na danaco-nexus dla danaco-nexus.pl i
   nexus.danaco-nexus.pl, a te strony ładują skrypt. e-kancelaria.app ma własny skrypt (ładowany po zgodzie na cookies analityczne) i nie ma

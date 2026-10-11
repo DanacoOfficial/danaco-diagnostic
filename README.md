@@ -28,7 +28,7 @@ miejsc Code CLI, pokazuje wersje Code CLI i pozwala zmieniać konfigurację miej
 | `README.md` | ten opis: cel, obsługa, instalacja, rozdział „Stan i API” | admin | tak |
 | `index.html` | strona diagnostyki bez danych serwerów, tylko z adresami usługi (tylko w katalogu usługi, nie w repozytorium) | `danaco-diagnostic.service` | nie (odtwarzany co minutę) |
 | `app/` | program: pakiet Pythona, szablon strony, skrypt pomiaru witryn, szablony plików systemowych, instalator, testy (opis: `app/README.md`) | admin | tak |
-| `logs/` | dziennik akcji naprawczych `akcje-RRRR-MM.jsonl` (opis: `logs/README.md`) | usługa | tak |
+| `logs/` | w repozytorium opis dziennika akcji naprawczych `akcje-RRRR-MM.jsonl` (`logs/README.md`); na serwerze dziennik leży w `/<serwer>/danaco-services/logs/danaco-diagnostic/production/` (ustawienie `katalog_logow`), poza katalogiem wyjścia | usługa | tak |
 | `data/` | dane usługi poza `app/`: historia dostępności stron i usług z 30 dni, lista celów drugiego serwera, baza statystyk odwiedzin i bazy lokalizacji IP w `data/odwiedziny/` (0700 root; opis: `data/README.md`) | instalator (katalogi), usługa (zawartość) | tak |
 
 Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień serwerów; instalator kopiuje je do
@@ -39,10 +39,12 @@ pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagn
 repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
 
 ## Sprzątanie
-W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html` i dopisuje
-do `logs/` (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-diagnostic`
-(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera (własny katalog pod
-katalogiem głównym serwera, nie katalog projektu); nikt go nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
+W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html`, a dopisuje
+do dziennika akcji (pliki starsze niż 400 dni usuwa przy starcie). Katalog wyjścia `/<serwer>/danaco-services/danaco-diagnostic`
+(danaco-nexus: `/danaco-nexus/…`, danaco-server: `/danaco-server/…`) to działająca usługa serwera: program w `app/`, stan i dane w `data/`,
+strona `index.html` i ten opis; leży w katalogu usług serwera, nie w katalogu projektu (projekt, repozytorium i wydania są na danaco-server
+w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osobno, w katalogu dzienników aplikacji:
+`/<serwer>/danaco-services/logs/danaco-diagnostic/production/`. Nikt tych katalogów nie czyści. Instalator usuwa dawną regułę tmpfiles z czasów wyjścia w `/danaco/wymiana`. Odinstalowanie:
 `app/danaco-diagnostic-zainstaluj --odinstaluj` (pliki systemowe trafiają do kosza, katalog wyjścia zostaje).
 
 ## Obsługa strony
@@ -543,12 +545,15 @@ app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
-1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `logs/README.md`, `data/README.md`
-   i `README.md` do katalogu wyjścia (domyślnie `/<serwer>/danaco-diagnostic` pod katalogiem głównym serwera;
+1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
+   do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
-   serwera wraca pod niego); działającą instalację z dawnego miejsca (wyjście `/<serwer>/danaco-services/danaco-diagnostic`,
-   katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi razem z danymi i dziennikiem akcji
-   (usługa stoi na czas przeniesienia i instalacji),
+   serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z etapu E5 przechodzi do katalogu usług) oraz `logs/README.md`
+   do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
+   innym `logs/` obok programu; w ustawieniach pole `katalog_logow`). Działającą instalację z dawnego miejsca (wyjście
+   `/<serwer>/danaco-diagnostic`, katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi
+   razem z danymi i dziennikiem akcji (usługa stoi na czas przeniesienia i instalacji; przeniesienie nie nadpisuje niczego,
+   przerwane kończy się przy kolejnym uruchomieniu, a ta sama opcja `--wyjscie <dawny katalog>` cofa je razem z dziennikiem akcji),
    ustawia właściciela root i prawa 0755/0644,
    a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
@@ -572,9 +577,10 @@ pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo i
 
 Zmiana ścieżki wyjścia: `app/danaco-diagnostic-wydanie wydaj --wyjscie <katalog>` (przez przedsionek; dotyczy
 danaco-nexus, bo drugi serwer zawsze ustala katalog sam pod własnym katalogiem głównym; instalator ma tę samą opcję).
-Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam żywe `ustawienia.json` (te z dowiązania w `/etc`,
-także gdy w nowym miejscu leży starszy plik; zmienia w nim tylko pole `wyjscie`), przestawia dowiązanie w `/etc` i odtwarza
-nakładkę i jednostkę. Poprzedni katalog wyjścia zostaje nietknięty (z dziennikiem akcji w `logs/`); po sprawdzeniu nowego miejsca usuń go przez `rm` (kosz).
+Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam dotychczasowy katalog wyjścia razem z danami (`data/`)
+i dziennikiem akcji (bez nadpisywania, ponawialnie), zmienia w żywych `ustawienia.json` pola `wyjscie` i `katalog_logow`
+i odtwarza nakładkę i jednostkę. Jeśli przeniesienie jest niemożliwe (inny system plików), dawny katalog zostaje nietknięty
+z komunikatem, a nowy powstaje pusty.
 
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
 dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
@@ -592,7 +598,7 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Klucz serwerów | `<sekrety>/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
 | Klucz powiadomień push | `<sekrety>/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
-| Dziennik | `journalctl -t danaco-diagnostic` oraz `<wyjscie>/logs/akcje-RRRR-MM.jsonl` |
+| Dziennik | `journalctl -t danaco-diagnostic` oraz `<katalog_logow>/akcje-RRRR-MM.jsonl` (`/<serwer>/danaco-services/logs/danaco-diagnostic/production`; bez pola `katalog_logow` `<wyjscie>/logs`) |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |
 
 ### Ustawienia (`ustawienia.json`)
@@ -601,7 +607,8 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | Pole | Znaczenie |
 |---|---|
 | `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (serwer naprawczy; wartości startowe wskazują danaco-server; ten sam serwer na wszystkich) |
-| `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia |
+| `wyjscie` | jedyne miejsce ścieżki katalogu wyjścia (program `app/`, dane `data/`, strona, opis); w układzie danaco-services `/<serwer>/danaco-services/danaco-diagnostic` |
+| `katalog_logow` | dziennik akcji naprawczych poza katalogiem wyjścia (domyślnie brak = `<wyjscie>/logs`); instalator wpisuje `/<serwer>/danaco-services/logs/danaco-diagnostic/production` i przenosi tam dotychczasowe pliki `akcje-*.jsonl`; starsza wersja programu nie zna tego pola (narzędzie wydań usuwa je przed cofnięciem) |
 | `port`, `nasluch` | port (9180; 8960 należy do Nexus One) i adresy IPv4 nasłuchu |
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
 | `sasiedzi` | pozostałe serwery Danaco: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto`; serwer naprawczy ma na liście wszystkie pozostałe, bez listy w kodzie programu |
@@ -619,7 +626,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `zapomniane` | `wiek_min_h`, `cpu_maks_proc`, `wzorce` (wyrażenia regularne) procesów prób |
 | `progi` | pary [ostrzeżenie, krytyczny] dla alarmów (`dysk_proc`, `inody_proc`, `pamiec_dostepna_proc`, `swap_proc`, `psi_*`, `obciazenie_na_watek`, `wymiana_strony_na_s`, `sasiad_brak_s`, `wg_uzgodnienie_s`) |
 | `co_ile_s` | `probka`, `strona`, `sasiedzi`, `kosz` |
-| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `code_cli` (polecenie miejsc Code CLI, domyślnie `/usr/local/sbin/danaco-code-cli`), `miejsce` (miejsce Code CLI asystenta, domyślnie `diagnostic/asystent`; program, model, wysiłek, limit kroków, MCP, zmienne, konto i limit czasu jednostki pochodzą z niego), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg` (polecenie programu), `ffmpeg_serwer` (nazwa sąsiada z listy `sasiedzi` z kluczem `ssh`, na którym działa `ffmpeg`; pusta = lokalnie; na serwerze bez narzędzi programy są tylko na danaco-nexus), `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
+| `asystent` | asystent AI (domyślnie wyłączony; tylko serwer naprawczy): `wlaczony`, `uzytkownik` (konto, na którym działa asystent; domyślnie `admin`, `root` jest odrzucane; ścieżki domowe, klucze, `sudo` i SSH pochodzą z tego konta), `code_cli` (polecenie miejsc Code CLI, domyślnie `/usr/local/sbin/danaco-code-cli`), `miejsce` (miejsce Code CLI asystenta, domyślnie `diagnostic/asystent`; program, model, wysiłek, limit kroków, MCP, zmienne, konto i limit czasu jednostki pochodzą z niego), `tokeny` (katalog plików z tokenami kont Claude właściciela, po jednym na plik; usługa czyta tylko ich nazwy i treść wybranego), `katalog_roboczy` (`/run/danaco-diagnostic/asystent`), `program` (nakładka uruchamiana na koncie asystenta), `mowa` (`wlaczona`, `uzytkownik` konto lokalnych programów mowy bez uprawnień administratora, `google_klucz` plik klucza API Google Cloud z Nexusa, `glos_domyslny`, `ffmpeg` (polecenie programu), `ffmpeg_serwer` (nazwa sąsiada z listy `sasiedzi` z kluczem `ssh`, na którym działa `ffmpeg`; pusta = lokalnie; na serwerze bez narzędzi programy są tylko na danaco-nexus), `mowa_serwer` (nazwa sąsiada jak wyżej, na którym działa zapasowa mowa lokalna: rozpoznawanie i Piper; pusta = na tym serwerze; ścieżki poniżej dotyczą wtedy sąsiada), `python_rozpoznawania`, `model_rozpoznawania`, `piper`, `glos`, `ukryte`, `limit_czasu_s` 90) |
 | `odwiedziny` | statystyki odwiedzin (domyślnie wyłączone): `wlaczone`, `katalog_danych` (domyślnie `<wyjscie>/data/odwiedziny`), `katalogi_dziennikow` (`/<serwer>/danaco-services/logs`), `konfiguracje_caddy` (`/etc/caddy/Caddyfile`), hierarchia domen: `witryny` (wzorce hostów grupy „witryny”: www.danaco-group.pl, e-kancelaria.app, danaco-lex.pl, danaco-nexus.pl, nexus.danaco-nexus.pl), `aliasy` (obiekt alias → host docelowy: przekierowania `www` i dawne domeny), `uslugi` (obiekt host → domena nadrzędna dla usług, których domeny nie widać w nazwie, np. nexus.mail.pl), `techniczne` (wzorce: autoconfig, autodiscover, mta-sts, api, mcp, diagnostyka), `zaparkowane`, `testowe` (wzorce adresów) i `etapy_testowe` (nazwy etapów dzienników) dla grupy „testowe”; host spoza tych list to usługa, `zmiany_zrodla` (lista obiektów `witryna`, `od`, `opis`: zmiany sposobu zbierania danych, np. Cloudflare przed e-kancelaria.app od 2026-10-07, pokazywane jako uwaga przy porównaniu okresów przez tę datę; wartości domyślne są w kodzie, a pliki startowe serwerów tych pól nie powtarzają, bo starsza wersja programu odrzuca nieznane pola), `przerwa_wizyty_min` (30), `retencja_dni` (90), `co_ile_s` (120), `geolokalizacja` (true), `search_console` (`klucz`, `wlasciwosci`, `uzupelnienie_dni` 486, `opoznienie_dni` 3; tylko serwer naprawczy), `adresy_wewnetrzne` (sieci i adresy ruchu własnego: domyślnie tunel 10.77.0.0/24 oraz publiczne IPv4 i IPv6 serwerów Danaco; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze), `pomijaj_adresy_logowania` (domyślnie true: adresy, z których właściciel zalogował się do diagnostyki w ostatnich 30 dniach, to ruch własny) |
 | `danaco_config` | zakładka Danaco Config (rozdział „Danaco Config”): `korzen` (repozytorium `danaco-config`, domyślnie `/<serwer>/danaco-config`), `magazyn` (magazyn Code CLI, `/<serwer>/danaco-services/code-cli`), `program` (`/usr/local/sbin/danaco-code-cli`), `katalogi_kodu` (katalogi z projektami do przeszukania, domyślnie `/<serwer>/danaco-projects`), `przechwytywanie` (wątek wychwytywania uruchomień Claude, domyślnie `true`), `co_ile_skanu_kodu_s` (6 h; 600 s – 7 dni), `retencja_dni` (dziennik uruchomień, 30; 1–365), `poziom_alarmow` (`krytyczny`, `ostrzezenie` — domyślnie, `informacja`, `wylaczone`: poziom alarmów zgodności i kodu; alarmy wersji Code CLI zostają krytyczne), `znaczniki_prob` (przedrostki katalogów konfiguracji prób `danaco-code-cli`), `publikacja` (`wlaczona` — domyślnie `false`, `zdalne` `origin`, `galaz` `main`, `gh_config_dir` — katalog konfiguracji `gh` z poświadczeniami do `git push`/`git pull`) |
 
@@ -1440,7 +1447,7 @@ serwera (w `/run/danaco-diagnostic/asystent` jest tylko katalog roboczy pytania;
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
-**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-diagnostic/data/asystent/instrukcja.txt`).
+**Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-services/danaco-diagnostic/data/asystent/instrukcja.txt`).
 Powstaje z domyślnej `app/asystent/instrukcja.txt` przy pierwszej rozmowie, wydanie programu go nie nadpisuje, a po edycji działa od następnej rozmowy, bez wydania.
 To jedyne miejsce, w którym zmienia się sposób wypowiedzi asystenta (długość, szczegółowość, styl, także w rozmowie głosowej); późniejsza edycja z zakładki Danaco Config ma zmieniać właśnie ten plik.
 Program niczego nie skraca ani nie streszcza: tryb głosowy czyta na głos całą treść, którą model napisał (wtrącenia w trakcie pracy i odpowiedź końcową, w kolejności powstawania), po zamianie zapisu
@@ -1511,7 +1518,15 @@ zapasowo lokalnie: `faster-whisper` (`whisper-large-v3-turbo`) i Piper (`pl_PL-g
 bez uprawnień administratora. Nagranie (MediaRecorder, Opus 24 kb/s, do 60 s, około 180 KB) jest przed wysłaniem do Google zamieniane przez ffmpeg na
 PCM 16 kHz: lokalnie albo, przy ustawionym `asystent.mowa.ffmpeg_serwer`, na sąsiedzie przez SSH (`ssh_jako` konta sąsiada; nagranie idzie standardowym wejściem
 `-i pipe:0`, PCM wraca standardowym wyjściem, w tym samym limicie 60 s, a polecenie zdalne jest stałe i nie zawiera danych użytkownika; błąd połączenia daje
-komunikat w dzienniku i przejście na model lokalny). `danaco-diagnostic sprawdz` przy ustawionym `ffmpeg_serwer` sprawdza `command -v` na sąsiedzie, nie lokalnie. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
+komunikat w dzienniku i przejście na model lokalny). `danaco-diagnostic sprawdz` przy ustawionym `ffmpeg_serwer` sprawdza `command -v` na sąsiedzie, nie lokalnie.
+Zapasowa mowa lokalna (rozpoznawanie `faster-whisper` i Piper) na serwerze bez katalogu programów Danaco działa tak samo przez sąsiada: przy ustawionym
+`asystent.mowa.mowa_serwer` (na danaco-server `danaco-nexus`) usługa uruchamia programy przez SSH (`ssh_jako` konta sąsiada), a nie w jednostce lokalnej.
+Polecenie zdalne jest stałe i budują je wyłącznie ścieżki z ustawień i liczby: `timeout -k 5 <limit_czasu_s>` z interpreterem `python_rozpoznawania -I -c <treść mowa_rozpoznawanie.py>`
+albo z Piperem (`-q -m <glos> --sentence_silence 0.15 --length_scale <skala> -f -`); parametry i nagranie (rozpoznawanie) albo tekst (synteza) idą standardowym
+wejściem, wynik wraca standardowym wyjściem (wiersz JSON albo WAV), a treść pytania i nagrania nigdy nie trafia do argumentów. Programy na sąsiedzie działają na koncie `ssh_konto`
+(bez piaskownicy jednostki lokalnej, jak ffmpeg); `timeout` kończy je po limicie także po zerwaniu połączenia. Błąd połączenia (kod 255), brak programu (127) i limit czasu (124)
+trafiają do dziennika, a stronie zostaje zwykły komunikat; strona nie sprawdza sąsiada przy każdym zapytaniu (to osobne połączenie SSH), tylko `sprawdz`
+(`sprawdz` wykonuje jedno krótkie połączenie ze stałym poleceniem `test -e` dla czterech ścieżek: środowisko, model, Piper, głos). Na serwerze bez katalogu programów nic nie jest instalowane. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
 (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
 **Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-serwer-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
 trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), trasa `/api/asystent/plik` wymaga osobnego limitu

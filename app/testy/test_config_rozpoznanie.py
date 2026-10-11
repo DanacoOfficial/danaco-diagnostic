@@ -8,7 +8,7 @@ from danaco_diagnostic import config_rozpoznanie as r
 
 MAGAZYN = "/danaco-nexus/danaco-services/code-cli"
 ZNACZNIKI = ("danaco-tester.", "danaco-proba-miejsca.")
-KATALOG_ASYSTENTA = "/danaco-nexus/danaco-diagnostic/data/asystent/konfiguracja"
+KATALOG_ASYSTENTA = "/danaco-nexus/danaco-services/danaco-diagnostic/data/asystent/konfiguracja"
 MIEJSCE = f"{MAGAZYN}/miejsca/diagnostic/asystent"
 ARGV_MIEJSCA = [
     f"{MAGAZYN}/bin/claude-produkcja", "-p", "--output-format", "stream-json", "--verbose", "--model", "claude-opus-5-5", "--effort", "medium",
@@ -20,7 +20,7 @@ ARGV_MIEJSCA = [
 def dane(**pola: Any) -> r.DaneProcesu:
     podstawa = r.DaneProcesu(
         pid=4321, ppid=1, start="9000", start_s=1_800_000_000.0, uid=1001, konto="admin", exe=f"{MAGAZYN}/wersje/2.1.296/claude", argv=ARGV_MIEJSCA,
-        cwd="/danaco-nexus/danaco-diagnostic", cgroup="/system.slice/danaco-diagnostic.service", zmienne={},
+        cwd="/danaco-nexus/danaco-services/danaco-diagnostic", cgroup="/system.slice/danaco-diagnostic.service", zmienne={},
     )
     return dataclasses.replace(podstawa, **pola)
 

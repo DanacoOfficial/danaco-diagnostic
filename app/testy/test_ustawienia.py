@@ -7,7 +7,7 @@ from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 
 from .podstawa import PrzypadekZKatalogiem
 
-MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-diagnostic"}
+MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic"}
 
 
 class TestUstawien(PrzypadekZKatalogiem):
@@ -22,9 +22,19 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertEqual(u.nasluch, ("127.0.0.1",))
         self.assertEqual(u.progi["dysk_proc"], (85, 95))
         self.assertEqual(u.co_ile_s["probka"], 10)
-        self.assertEqual(u.katalog_aplikacji, Path("/danaco-nexus/danaco-diagnostic/app"))
-        self.assertEqual(u.katalog_logow, Path("/danaco-nexus/danaco-diagnostic/logs"))
+        self.assertEqual(u.katalog_aplikacji, Path("/danaco-nexus/danaco-services/danaco-diagnostic/app"))
+        self.assertEqual(u.katalog_logow, Path("/danaco-nexus/danaco-services/danaco-diagnostic/logs"))
         self.assertTrue(u.serwer_wydaje_polecenia)
+
+    def test_dziennik_akcji_poza_katalogiem_programu(self) -> None:
+        logi = "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production"
+        u = z_slownika({**MINIMALNE, "katalog_logow": logi})
+        self.assertEqual(u.katalog_logow, Path(logi))
+        self.assertEqual(u.wyjscie, Path("/danaco-nexus/danaco-services/danaco-diagnostic"))
+        self.assertEqual(z_slownika({**MINIMALNE, "katalog_logow": None}).katalog_logow, Path("/danaco-nexus/danaco-services/danaco-diagnostic/logs"))
+        for zle in ("logs", "", 5):
+            with self.subTest(zle=zle), self.assertRaisesRegex(BladUstawien, "katalog_logow"):
+                z_slownika({**MINIMALNE, "katalog_logow": zle})
 
     def test_domyslne_sciezki_nexusa_1_0_wskazuja_uklad_etapow(self) -> None:
         u = z_slownika(MINIMALNE)
@@ -102,7 +112,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertFalse(strony.wlaczone)
         self.assertEqual((strony.co_ile_s, strony.potwierdzenia, strony.ponowienia, strony.certyfikat_dni_ostrzezenie), (120, 2, 2, 14))
         self.assertEqual(strony.poczta_porty_oczekiwane, (25, 465, 587, 993))
-        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-nexus/danaco-diagnostic/data"))
+        self.assertEqual(z_slownika(MINIMALNE).katalog_danych, Path("/danaco-nexus/danaco-services/danaco-diagnostic/data"))
 
     def test_strony_z_ustawien_nadpisan_i_celow_recznych(self) -> None:
         strony = z_slownika({**MINIMALNE, "strony": {
@@ -138,7 +148,7 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertFalse(u.odwiedziny.wlaczone)
         self.assertEqual(u.odwiedziny.retencja_dni, 90)
         self.assertEqual(u.odwiedziny.przerwa_wizyty_min, 30)
-        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-nexus/danaco-diagnostic/data/odwiedziny"))
+        self.assertEqual(u.katalog_odwiedzin, Path("/danaco-nexus/danaco-services/danaco-diagnostic/data/odwiedziny"))
         self.assertNotIn(u.katalog_aplikacji, u.katalog_odwiedzin.parents)
         self.assertIsNone(u.odwiedziny.search_console)
 
@@ -237,6 +247,38 @@ class TestFfmpegSerwer(unittest.TestCase):
         for sasiedzi in ([], [{**self.NEXUS, "ssh": None}], [{**self.NEXUS, "wylaczony": True}], [{**self.NEXUS, "serwer": "danaco-inny"}]):
             with self.subTest(sasiedzi=sasiedzi), self.assertRaisesRegex(BladUstawien, "ffmpeg_serwer"):
                 self.ustaw("danaco-nexus", sasiedzi)
+
+
+class TestSerweraMowyLokalnej(unittest.TestCase):
+    NEXUS = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+
+    def ustaw(self, mowa_serwer: object, sasiedzi: list[dict] | None = None):
+        return z_slownika({**MINIMALNE, "sasiedzi": [self.NEXUS] if sasiedzi is None else sasiedzi, "asystent": {"mowa": {"mowa_serwer": mowa_serwer}}})
+
+    def test_domyslnie_pusty_czyli_mowa_lokalna_na_tym_serwerze(self) -> None:
+        self.assertEqual(z_slownika(MINIMALNE).asystent.mowa.mowa_serwer, "")
+        self.assertEqual(self.ustaw("").asystent.mowa.mowa_serwer, "")
+
+    def test_serwer_z_listy_sasiadow_z_kluczem_ssh(self) -> None:
+        mowa = self.ustaw("danaco-nexus").asystent.mowa
+        self.assertEqual((mowa.mowa_serwer, mowa.ffmpeg_serwer), ("danaco-nexus", ""))
+
+    def test_niepoprawne_wartosci_sa_odrzucane(self) -> None:
+        for zla in (5, ["danaco-nexus"], "Zła Nazwa", "x;y"):
+            with self.subTest(zla=zla), self.assertRaisesRegex(BladUstawien, "mowa_serwer"):
+                self.ustaw(zla)
+
+    def test_serwer_spoza_listy_bez_ssh_albo_wylaczony_jest_odrzucany(self) -> None:
+        for sasiedzi in ([], [{**self.NEXUS, "ssh": None}], [{**self.NEXUS, "wylaczony": True}], [{**self.NEXUS, "serwer": "danaco-inny"}]):
+            with self.subTest(sasiedzi=sasiedzi), self.assertRaisesRegex(BladUstawien, "mowa_serwer"):
+                self.ustaw("danaco-nexus", sasiedzi)
+
+    def test_plik_startowy_danaco_server_kieruje_mowe_na_nexusa_a_nexus_liczy_lokalnie(self) -> None:
+        katalog = Path(__file__).resolve().parents[2] / "diagnostic-config"
+        serwer = z_slownika(json.loads((katalog / "ustawienia-danaco-server.json").read_text(encoding="utf-8")))
+        nexus = z_slownika(json.loads((katalog / "ustawienia-danaco-nexus.json").read_text(encoding="utf-8")))
+        self.assertEqual((serwer.asystent.mowa.mowa_serwer, serwer.asystent.mowa.ffmpeg_serwer), ("danaco-nexus", "danaco-nexus"))
+        self.assertEqual((nexus.asystent.mowa.mowa_serwer, nexus.asystent.mowa.ffmpeg_serwer), ("", ""))
 
 
 if __name__ == "__main__":

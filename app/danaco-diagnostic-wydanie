@@ -2,7 +2,8 @@
 """Wydania danaco-diagnostic: strażnik interfejsu → testy jednostkowe → wersja przyrostowa → testy przeglądarkowe i przedsionek
 z testem od początku do końca (równolegle) → produkcja; cofnięcie.
 
-Układ projektu (/<serwer>/danaco-projects/danaco-diagnostic; projekt leży na serwerze głównym, dziś danaco-server):
+Układ projektu (/danaco-server/danaco-projects/danaco-diagnostic; projekt leży tylko na danaco-server, a program działa w katalogu usług
+każdego serwera: /<serwer>/danaco-services/danaco-diagnostic/{app,data}, dziennik akcji w /<serwer>/danaco-services/logs/danaco-diagnostic/production):
   repositories/danaco-diagnostic/  repozytorium git; drzewa robocze w repositories/worktrees/ (main: wydania); wersja
                   powstaje z drzewa, z którego uruchomiono program
   releases/<wersja>/  wydanie z zatwierdzonego commita (git archive); pliki niezmienione od poprzedniej wersji są twardymi
@@ -15,7 +16,8 @@ Polecenia (konto admin; instalacja i przedsionek przez sudo):
                                                          strażnik interfejsu (zmiany od wersji z produkcji) → testy
                                                          jednostkowe → wersja → testy przeglądarkowe i przedsionek
                                                          (równolegle, oba muszą przejść) → produkcja (z --wyjscie
-                                                         usługa przechodzi do nowego katalogu na wszystkich serwerach)
+                                                         usługa przechodzi do nowego katalogu na tym serwerze; drugi serwer
+                                                         zawsze ustala swój katalog sam, w katalogu usług)
   danaco-diagnostic-wydanie cofnij [<wersja>]            produkcja wraca do poprzedniej (albo wskazanej) wersji
   danaco-diagnostic-wydanie lista                        wersje, wyniki testów i wersja na produkcji
 
@@ -45,9 +47,11 @@ from typing import IO, NoReturn
 
 REPOZYTORIUM = Path(__file__).resolve().parents[1]
 NAZWA_SERWERA = socket.gethostname().split(".")[0]
+# Projekt leży tylko na danaco-server (repozytorium, drzewa robocze, wydania, przedsionek), także gdy narzędzie uruchomiono na innym serwerze.
+SERWER_PROJEKTU = "danaco-server"
 # Katalog projektu: pierwszy nadrzędny z repositories/ i releases/ (drzewo robocze leży w repositories/worktrees/<nazwa>).
 PROJEKT = next((k for k in REPOZYTORIUM.parents if (k / "repositories").is_dir() and (k / "releases").is_dir()),
-               Path("/") / NAZWA_SERWERA / "danaco-projects" / "danaco-diagnostic")
+               Path("/") / SERWER_PROJEKTU / "danaco-projects" / "danaco-diagnostic")
 WERSJE = PROJEKT / "releases"
 PRZYWRACANIE = WERSJE / "rollback"
 PRZEDSIONEK = PROJEKT / "environments" / "staging"
@@ -356,7 +360,7 @@ def zainstaluj(wersja: Path, wyjscie: str | None = None) -> None:
         polecenie += ["--zdalnie", alias]
     wynik = subprocess.run(polecenie, capture_output=True, text=True)
     for wiersz in wynik.stdout.splitlines():
-        if wiersz.startswith("-- Program wdrożony") or wiersz.startswith("BŁĄD"):
+        if wiersz.startswith(("-- Program wdrożony", "-- Katalog wyjścia przeniesiony", "-- Dziennik akcji przeniesiony", "-- UWAGA", "BŁĄD")):
             print(wiersz)
     if wynik.returncode != 0:
         print(wynik.stderr[-3000:], file=sys.stderr)

@@ -1,0 +1,173 @@
+"""Układ danaco-services w instalatorze (tryb próbny `--korzen`): domyślne wyjście, dziennik akcji w katalogu dzienników,
+przeniesienie działającej instalacji z danymi (ponawialne, bez nadpisywania, odwracalne tą samą opcją `--wyjscie`)."""
+
+import json
+import os
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+from .podstawa import PrzypadekZKatalogiem
+
+APLIKACJA = Path(__file__).resolve().parents[1]
+KATALOG_GLOWNY_SERWERA = Path("/") / os.uname().nodename.split(".")[0]
+
+
+@unittest.skipUnless((KATALOG_GLOWNY_SERWERA / "danaco-services").is_dir(), "układ danaco-services wymaga katalogu głównego serwera Danaco")
+class TestUkladuDanacoServices(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.korzen = self.katalog / "korzen"
+        self.stare = self.korzen / "stare" / "danaco-diagnostic"
+        self.nowe = self.korzen / "nowe" / "danaco-services" / "danaco-diagnostic"
+        self.logi_nowe = self.korzen / "nowe" / "danaco-services" / "logs" / "danaco-diagnostic" / "production"
+
+    def instalator(self, *dodatkowe: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [str(APLIKACJA / "danaco-diagnostic-zainstaluj"), "--korzen", str(self.korzen), "--serwer", "nowy-serwer", "--wersja", "probna", *dodatkowe],
+            capture_output=True, text=True, timeout=180, check=False,
+        )
+
+    def zainstaluj(self, wyjscie: Path) -> subprocess.CompletedProcess:
+        wynik = self.instalator("--wyjscie", str(wyjscie))
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        return wynik
+
+    def ustawienia(self) -> dict:
+        zywe = next(self.korzen.rglob("secrets/danaco-diagnostic/ustawienia.json"))
+        return json.loads(zywe.read_text(encoding="utf-8"))
+
+    def zainstaluj_dawny_uklad(self) -> None:
+        self.zainstaluj(self.stare)
+        (self.stare / "data" / "odwiedziny" / "odwiedziny.sqlite").write_bytes(b"baza")
+        (self.stare / "data" / "strony-historia.json").write_text('{"strony": 1}', encoding="utf-8")
+        (self.stare / "logs" / "akcje-2026-10.jsonl").write_text('{"akcja": "restart"}\n', encoding="utf-8")
+
+    def test_wyjscie_w_katalogu_uslug_ma_dziennik_akcji_w_katalogu_dziennikow(self) -> None:
+        self.zainstaluj(self.nowe)
+        self.assertTrue((self.nowe / "app" / "danaco_diagnostic").is_dir())
+        self.assertTrue((self.nowe / "data" / "odwiedziny").is_dir())
+        self.assertFalse((self.nowe / "logs").exists())
+        self.assertTrue((self.logi_nowe / "README.md").is_file())
+        self.assertIn("danaco-diagnostic", (self.logi_nowe.parent / "README.md").read_text(encoding="utf-8"))
+        ustawienia = self.ustawienia()
+        self.assertEqual((ustawienia["wyjscie"], ustawienia["katalog_logow"]), (str(self.nowe), str(self.logi_nowe)))
+
+    def test_inne_wyjscie_trzyma_dziennik_obok_programu_bez_pola_w_ustawieniach(self) -> None:
+        self.zainstaluj(self.stare)
+        self.assertTrue((self.stare / "logs" / "README.md").is_file())
+        self.assertNotIn("katalog_logow", self.ustawienia())
+
+    def test_przeniesienie_dawnego_ukladu_zachowuje_dane_i_dziennik_akcji(self) -> None:
+        self.zainstaluj_dawny_uklad()
+        wynik = self.zainstaluj(self.nowe)
+        self.assertIn("Katalog wyjścia przeniesiony", wynik.stdout)
+        self.assertIn("Dziennik akcji przeniesiony", wynik.stdout)
+        self.assertFalse(self.stare.exists())
+        self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+        self.assertEqual((self.nowe / "data" / "strony-historia.json").read_text(encoding="utf-8"), '{"strony": 1}')
+        self.assertEqual((self.logi_nowe / "akcje-2026-10.jsonl").read_text(encoding="utf-8"), '{"akcja": "restart"}\n')
+        self.assertFalse((self.nowe / "logs").exists())
+        self.assertEqual(self.ustawienia()["katalog_logow"], str(self.logi_nowe))
+
+    def test_ponowne_uruchomienie_niczego_nie_przenosi_ani_nie_zmienia(self) -> None:
+        self.zainstaluj_dawny_uklad()
+        self.zainstaluj(self.nowe)
+        wynik = self.zainstaluj(self.nowe)
+        self.assertNotIn("przeniesion", wynik.stdout)
+        self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+        self.assertEqual((self.logi_nowe / "akcje-2026-10.jsonl").read_text(encoding="utf-8"), '{"akcja": "restart"}\n')
+
+    def test_ta_sama_opcja_wyjscie_z_dawnym_katalogiem_cofa_przeniesienie(self) -> None:
+        self.zainstaluj_dawny_uklad()
+        self.zainstaluj(self.nowe)
+        (self.logi_nowe / "akcje-2026-11.jsonl").write_text('{"akcja": "nowy"}\n', encoding="utf-8")
+        self.zainstaluj(self.stare)
+        self.assertFalse(self.nowe.exists())
+        self.assertFalse(self.logi_nowe.parent.exists())
+        self.assertEqual((self.stare / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+        self.assertEqual((self.stare / "logs" / "akcje-2026-10.jsonl").read_text(encoding="utf-8"), '{"akcja": "restart"}\n')
+        self.assertEqual((self.stare / "logs" / "akcje-2026-11.jsonl").read_text(encoding="utf-8"), '{"akcja": "nowy"}\n')
+        ustawienia = self.ustawienia()
+        self.assertEqual(ustawienia["wyjscie"], str(self.stare))
+        self.assertNotIn("katalog_logow", ustawienia)
+
+    def test_istniejacy_szkielet_nowego_katalogu_nie_blokuje_przeniesienia(self) -> None:
+        """Opis wdrożony z konfiguracji przed instalacją (`README.md`, `index.html`) nie może zostawić danych w dawnym katalogu."""
+        self.zainstaluj_dawny_uklad()
+        self.nowe.mkdir(parents=True)
+        (self.nowe / "README.md").write_text("opis z konfiguracji", encoding="utf-8")
+        self.zainstaluj(self.nowe)
+        self.assertFalse(self.stare.exists())
+        self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+        self.assertEqual((self.logi_nowe / "akcje-2026-10.jsonl").read_text(encoding="utf-8"), '{"akcja": "restart"}\n')
+        self.assertNotEqual((self.nowe / "README.md").read_text(encoding="utf-8"), "opis z konfiguracji")
+
+    def test_przeniesienie_przerwane_po_przeniesieniu_katalogu_konczy_sie_przy_nastepnym_uruchomieniu(self) -> None:
+        self.zainstaluj_dawny_uklad()
+        self.nowe.parent.mkdir(parents=True)
+        os.rename(self.stare, self.nowe)
+        self.zainstaluj(self.nowe)
+        self.assertEqual((self.logi_nowe / "akcje-2026-10.jsonl").read_text(encoding="utf-8"), '{"akcja": "restart"}\n')
+        self.assertFalse((self.nowe / "logs").exists())
+        self.assertEqual(self.ustawienia()["katalog_logow"], str(self.logi_nowe))
+
+    def test_konflikt_nazw_przerywa_przeniesienie_bez_nadpisania(self) -> None:
+        self.zainstaluj_dawny_uklad()
+        (self.nowe / "data" / "odwiedziny").mkdir(parents=True)
+        (self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").write_bytes(b"inna")
+        wynik = self.instalator("--wyjscie", str(self.nowe))
+        self.assertNotEqual(wynik.returncode, 0)
+        self.assertIn("odwiedziny.sqlite", wynik.stderr)
+        self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"inna")
+        self.assertEqual((self.stare / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+
+    def test_wdrozenie_zdalne_ustala_katalog_wyjscia_w_katalogu_uslug_drugiego_serwera(self) -> None:
+        """Polecenie wykonywane na drugim serwerze (tu: na tym) wybiera katalog usług, a nie dawny katalog główny serwera."""
+        tekst = (APLIKACJA / "danaco-diagnostic-zainstaluj").read_text(encoding="utf-8")
+        blok = re.search(r"^ZDALNE_WYJSCIE=.*?fi'$", tekst, re.S | re.M)
+        self.assertIsNotNone(blok)
+        wynik = subprocess.run(["bash", "-c", blok.group(0) + '\nbash -c "$ZDALNE_WYJSCIE"'], capture_output=True, text=True, timeout=30, check=False)
+        self.assertEqual(wynik.stdout.strip(), f"{KATALOG_GLOWNY_SERWERA}/danaco-services/danaco-diagnostic", wynik.stderr)
+
+    def test_instalator_zainstalowanej_kopii_odtwarza_katalog_dziennika_akcji(self) -> None:
+        """Uruchomienie z `<wyjscie>/app` (źródło równe wyjściu) nie kopiuje programu, ale dziennik akcji musi istnieć."""
+        self.zainstaluj(self.nowe)
+        for plik in self.logi_nowe.iterdir():
+            plik.unlink()
+        self.logi_nowe.rmdir()
+        wynik = subprocess.run([str(self.nowe / "app" / "danaco-diagnostic-zainstaluj"), "--korzen", str(self.korzen), "--serwer", "nowy-serwer", "--wyjscie", str(self.nowe)],
+                               capture_output=True, text=True, timeout=180, check=False)
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        self.assertTrue(self.logi_nowe.is_dir())
+
+    def test_odinstalowanie_z_katalogiem_usuwa_tez_dziennik_akcji_poza_programem(self) -> None:
+        self.zainstaluj(self.nowe)
+        wynik = self.instalator("--odinstaluj", "--z-katalogiem", "--wyjscie", str(self.nowe))
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        self.assertFalse(self.nowe.exists())
+        self.assertFalse(self.logi_nowe.parent.exists())
+
+
+class TestPlikowStartowychUkladu(unittest.TestCase):
+    def pliki(self) -> dict[str, dict]:
+        katalog = APLIKACJA.parent / "diagnostic-config"
+        return {p.stem.removeprefix("ustawienia-"): json.loads(p.read_text(encoding="utf-8")) for p in katalog.glob("ustawienia-*.json")}
+
+    def test_serwery_danaco_maja_program_w_katalogu_uslug_a_dziennik_akcji_w_katalogu_dziennikow(self) -> None:
+        for serwer in ("danaco-nexus", "danaco-server"):
+            with self.subTest(serwer=serwer):
+                dane = self.pliki()[serwer]
+                self.assertEqual(dane["wyjscie"], f"/{serwer}/danaco-services/danaco-diagnostic")
+                self.assertEqual(dane["katalog_logow"], f"/{serwer}/danaco-services/logs/danaco-diagnostic/production")
+
+    def test_zaden_plik_startowy_nie_wskazuje_dawnego_katalogu_glownego_serwera(self) -> None:
+        for serwer, dane in self.pliki().items():
+            with self.subTest(serwer=serwer):
+                self.assertNotRegex(dane["wyjscie"], r"^/danaco-(nexus|server|system|web|data)/danaco-diagnostic$")
+                self.assertTrue(dane["wyjscie"].endswith("/danaco-services/danaco-diagnostic"), dane["wyjscie"])
+
+
+if __name__ == "__main__":
+    unittest.main()

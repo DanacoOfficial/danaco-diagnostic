@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import sprawdzenie
+from danaco_diagnostic import mowa_zdalna, sprawdzenie
 from danaco_diagnostic.kontekst import Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_atrape_code_cli, zapisz_klucz
@@ -26,6 +26,17 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         self.assertIn(("BŁĄD", f"Brak katalogu {self.u.wyjscie / 'data'}."), self.wyniki())
         self.assertFalse(any("data/" in t for t in teksty), teksty)
         self.assertTrue(any(t.startswith("W app/ są pliki") or t.startswith("Pliki w app/") for t in teksty))
+
+    def test_dziennik_akcji_poza_programem_jest_sprawdzany_w_swoim_katalogu(self) -> None:
+        logi = self.katalog / "logs" / "danaco-diagnostic" / "production"
+        u = ustawienia_probne(self.katalog, katalog_logow=str(logi))
+        with mock.patch.object(sprawdzenie, "_nasluch", return_value=[]):
+            wyniki = sprawdzenie.sprawdz_instalacje(u)
+        self.assertIn(("BŁĄD", f"Brak katalogu {logi}."), wyniki)
+        self.assertNotIn(("OK", f"Katalog {u.wyjscie / 'logs'} istnieje."), wyniki)
+        logi.mkdir(parents=True)
+        with mock.patch.object(sprawdzenie, "_nasluch", return_value=[]):
+            self.assertIn(("OK", f"Katalog {logi} istnieje."), sprawdzenie.sprawdz_instalacje(u))
 
     def test_klucz_cudzego_wlasciciela_i_klucz_ze_zlymi_prawami(self) -> None:
         zapisz_klucz(self.katalog)
@@ -130,6 +141,42 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         polecenie = uruchom.call_args.args[0]
         self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2:], ["danaco-nexus", "command -v ffmpeg"])
+
+    def wyniki_mowy_zdalnej(self, wynik: object, sasiedzi: list[dict] | None = None) -> tuple[list[tuple[str, str]], mock.MagicMock]:
+        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+        mowa = {"mowa_serwer": "danaco-nexus", "python_rozpoznawania": "/n/python", "model_rozpoznawania": "/n/model", "piper": "/n/piper", "glos": "/n/g y.onnx"}
+        u = ustawienia_probne(self.katalog, asystent={"mowa": mowa}, sasiedzi=[sasiad] if sasiedzi is None else sasiedzi)
+        with mock.patch.object(mowa_zdalna.subprocess, "run", **({"side_effect": wynik} if isinstance(wynik, Exception) else {"return_value": wynik})) as uruchom:
+            return sprawdzenie._programy_mowy(u), uruchom
+
+    def test_programy_mowy_sa_sprawdzane_na_sasiedzie_jednym_poleceniem_a_nie_lokalnie(self) -> None:
+        wyniki, uruchom = self.wyniki_mowy_zdalnej(subprocess.CompletedProcess([], 0, stdout=b"", stderr=b""))
+        self.assertEqual([p for p, _ in wyniki], ["OK"] * 4)
+        self.assertIn("na serwerze danaco-nexus: /n/python", wyniki[0][1])
+        uruchom.assert_called_once()
+        polecenie = uruchom.call_args.args[0]
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[-2], "danaco-nexus")
+        self.assertEqual(polecenie[-1], "for p in /n/python /n/model /n/piper '/n/g y.onnx'; do [ -e \"$p\" ] || echo \"$p\"; done")
+
+    def test_brakujace_programy_mowy_na_sasiedzie_to_uwagi_z_nazwa_serwera(self) -> None:
+        wyniki, _ = self.wyniki_mowy_zdalnej(subprocess.CompletedProcess([], 0, stdout=b"/n/piper\n/n/g y.onnx\n", stderr=b""))
+        self.assertEqual([p for p, _ in wyniki], ["OK", "OK", "UWAGA", "UWAGA"])
+        self.assertIn("Piper", wyniki[2][1])
+        self.assertIn("nie istnieje na serwerze danaco-nexus", wyniki[2][1])
+
+    def test_brak_polaczenia_z_sasiadem_mowy_to_jedna_uwaga(self) -> None:
+        for wynik in (subprocess.CompletedProcess([], 255, stdout=b"", stderr=b""), subprocess.TimeoutExpired("ssh", 15), FileNotFoundError(2, "brak")):
+            with self.subTest(wynik=wynik):
+                wyniki, _ = self.wyniki_mowy_zdalnej(wynik)
+                self.assertEqual([p for p, _ in wyniki], ["UWAGA"])
+                self.assertIn("brak połączenia SSH", wyniki[0][1])
+
+    def test_programy_mowy_lokalnie_gdy_nie_ustawiono_serwera_mowy(self) -> None:
+        u = ustawienia_probne(self.katalog, asystent={"mowa": {"piper": str(self.katalog / "brak-pipera")}})
+        wyniki = sprawdzenie._programy_mowy(u)
+        self.assertEqual(len(wyniki), 4)
+        self.assertTrue(any(p == "UWAGA" and "Piper" in t and "nie istnieje;" in t for p, t in wyniki), wyniki)
 
     def test_ffmpeg_zdalny_brak_programu_i_brak_polaczenia_to_uwagi(self) -> None:
         wyniki, _ = self.wyniki_ffmpeg_zdalnego(subprocess.CompletedProcess([], 1, stdout=b"", stderr=b""))

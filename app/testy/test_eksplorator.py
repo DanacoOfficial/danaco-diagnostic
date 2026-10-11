@@ -278,10 +278,15 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
             self.assertEqual(self.kod(e.zmien_nazwe, self.k + "/c.txt", zla), "nazwa-niepoprawna")
         for chroniona in ("/", "/etc", "/danaco", "/danaco-projects", "/danaco-services", "/danaco-services/danaco-diagnostic", "/usr/lib", "/etc/ssh", "/var/lib",
                           "/danaco-nexus", "/danaco-nexus/danaco-services", "/danaco-nexus/danaco-trash", "/danaco-server/danaco-projects",
-                          "/danaco-nexus/danaco-services/danaco-diagnostic", "/danaco-server/danaco-services/caddy"):
+                          "/danaco-nexus/danaco-services/danaco-diagnostic", "/danaco-server/danaco-services/caddy",
+                          "/danaco-server/danaco-services/danaco-diagnostic/app", "/danaco-nexus/danaco-services/danaco-diagnostic/data",
+                          "/danaco-nexus/danaco-services/danaco-diagnostic/index.html", "/danaco-services/danaco-diagnostic/app",
+                          "/danaco-server/danaco-services/logs/danaco-diagnostic", "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production"):
             self.assertEqual(self.kod(e.zmien_nazwe, chroniona, "x"), "sciezka-chroniona")
             self.assertEqual(self.kod(e.usun, chroniona, e.ZasadyKosza(Path("/bin/true"))), "sciezka-chroniona")
-        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny"):
+        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny",
+                       "/danaco-nexus/danaco-services/danaco-diagnostic/data/odwiedziny", "/danaco-nexus/danaco-services/logs/danaco-lex/production",
+                       "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/akcje-2026-10.jsonl"):
             e._chroniona(zwykla)
 
     def test_usuwanie_tylko_przez_nakladke_kosza(self) -> None:

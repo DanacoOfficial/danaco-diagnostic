@@ -1,6 +1,6 @@
 {
   "serwer": "danaco-data",
-  "wyjscie": "/danaco-data/danaco-diagnostic",
+  "wyjscie": "/danaco-data/danaco-services/danaco-diagnostic",
   "port": 9180,
   "nasluch": [
     "127.0.0.1"
