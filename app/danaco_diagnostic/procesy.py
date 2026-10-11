@@ -30,7 +30,7 @@ ZMIENNE_SRODOWISKA = (
 # dotyczy tylko programu (pierwszego argumentu), żeby ścieżka Code CLI w argumentach innego programu nie robiła z niego sesji.
 WZOR_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude( |$)|^\S*/code-cli/(bin/claude-[a-z0-9-]+|wersje/[^/ ]+/claude)( |$))")
 WZOR_KONTENERA = re.compile(r"docker-([0-9a-f]{64})\.scope")
-WZOR_WERSJI = re.compile(r"^\d+(\.\d+)+$")
+WZOR_WERSJI = re.compile(r"^\d+(\.\d+)+(-[0-9a-f]+)?$")
 INTERPRETERY = re.compile(r"^(python[0-9.]*|node|nodejs|bash|sh|dash|ruby|perl|php|java)$")
 OKNO_SREDNIEJ_CPU_S = 600
 MIN_OKNO_SREDNIEJ_CPU_S = 540
@@ -180,6 +180,9 @@ def nazwa_procesu(comm: str, argv: list[str]) -> str:
             if argument in ("-c", "-e"):
                 return program
             if not argument.startswith("-"):
+                skrypt = argument.rstrip("/").rsplit("/", 2)
+                if len(skrypt) >= 2 and WZOR_WERSJI.match(skrypt[-1]):
+                    return f"{skrypt[-2]}/{skrypt[-1]}"
                 return f"{program} {argument.rsplit('/', 1)[-1]}"
     return program or comm
 
