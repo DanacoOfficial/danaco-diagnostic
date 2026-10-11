@@ -916,7 +916,7 @@ function pomiarProbny(cialo, rodzaj) {
   const trwa = pomiarKatalogu.wywolania < 2;
   const GIB = 1024 ** 3;
   const korzen = pomiarKatalogu.sciezka === "/" ? "" : pomiarKatalogu.sciezka;
-  const wpisy = [{ sciezka: korzen + "/danaco-projects", rozmiar_b: 6 * GIB }, { sciezka: korzen + "/danaco-trash", rozmiar_b: 2.5 * GIB }, { sciezka: korzen + "/danaco-cache", rozmiar_b: 0.5 * GIB }]
+  const wpisy = [{ sciezka: korzen + "/projekty", rozmiar_b: 6 * GIB }, { sciezka: korzen + "/kosz", rozmiar_b: 2.5 * GIB }, { sciezka: korzen + "/pamiec-podreczna", rozmiar_b: 0.5 * GIB }]
     .filter((w) => !usunieteKatalogi.has(w.sciezka));
   return {
     ok: true, id: pomiarKatalogu.id, sciezka: pomiarKatalogu.sciezka, trwa, przerwany: !trwa && pomiarKatalogu.sciezka === "/dlugi", razem_b: trwa ? null : 10 * GIB, bezposrednio_b: trwa ? null : 1 * GIB,
