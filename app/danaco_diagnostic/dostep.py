@@ -677,8 +677,9 @@ class Dostep:
             raise BladDostepu(f"{_opis_bledu(blad)} Zmiany w kluczach cofnięto.") from blad
         return wykonane
 
-    def sprawdz_obcy_klucz(self, nazwa_konta: str, odcisk: str) -> Klucz:
-        """Klucz z pliku konta, który nie należy do wzorca i który wolno usunąć; w przeciwnym razie odmowa z powodem."""
+    def _obcy_klucz_konta(self, nazwa_konta: str, odcisk: str) -> tuple[Klucz, set[str], set[str]]:
+        """Klucz z pliku konta, który nie należy do wzorca, oraz odciski kluczy wzorca i pozostałych kluczy konta; inaczej odmowa
+        z powodem (to nie jest obcy klucz, nie ma go albo konto jest niepoprawne)."""
         if nazwa_konta not in KONTA or not WZOR_ODCISKU.fullmatch(odcisk):
             raise BladDostepu("Konto albo odcisk klucza są niepoprawne.")
         wzorzec = self._wymagany_wzorzec()
@@ -692,25 +693,36 @@ class Dostep:
         we_wzorcu = {k.odcisk for k in wzorzec["konta"].get(nazwa_konta, [])}
         if odcisk in we_wzorcu:
             raise BladDostepu("Ten klucz należy do wzorca, więc nie jest obcy i nie zostanie usunięty.")
-        pozostale = {k.odcisk for k in stan.klucze if k.odcisk != odcisk}
-        if not pozostale:
-            raise BladDostepu("To jedyny klucz tego konta. Jego usunięcie odcięłoby konto, więc go nie usuwam.")
-        if we_wzorcu and not pozostale & we_wzorcu:
-            raise BladDostepu(f"Po usunięciu na koncie {nazwa_konta} nie zostałby żaden klucz ze wzorca, więc go nie usuwam. Najpierw przywróć klucze ze wzorca.")
-        if nazwa_konta == "root":
-            self._odmow_gdy_uzyty_przy_ostatnim_logowaniu_roota(odcisk)
-        return klucz
+        return klucz, we_wzorcu, {k.odcisk for k in stan.klucze if k.odcisk != odcisk}
 
-    def _odmow_gdy_uzyty_przy_ostatnim_logowaniu_roota(self, odcisk: str) -> None:
+    def sprawdz_obcy_klucz(self, nazwa_konta: str, odcisk: str) -> Klucz:
+        """Klucz z pliku konta, który nie należy do wzorca i który wolno usunąć. Skutki usunięcia (ostatni klucz konta, brak kluczy ze wzorca,
+        klucz używany przy ostatnim logowaniu roota) nie blokują akcji: opisuje je `ostrzezenia_usuniecia_klucza` w oknie potwierdzenia."""
+        return self._obcy_klucz_konta(nazwa_konta, odcisk)[0]
+
+    def ostrzezenia_usuniecia_klucza(self, nazwa_konta: str, odcisk: str) -> list[str]:
+        """Zdania o skutkach usunięcia obcego klucza dla okna potwierdzenia (puste, gdy nic szczególnego nie grozi)."""
+        _, we_wzorcu, pozostale = self._obcy_klucz_konta(nazwa_konta, odcisk)
+        ostrzezenia = []
+        if not pozostale:
+            ostrzezenia.append(f"To jedyny klucz konta {nazwa_konta}: po jego usunięciu nikt nie zaloguje się na to konto kluczem SSH.")
+        elif we_wzorcu and not pozostale & we_wzorcu:
+            ostrzezenia.append(f"Po usunięciu na koncie {nazwa_konta} nie zostanie żaden klucz ze wzorca. „Przywróć klucze SSH” dopisze je z powrotem.")
+        if nazwa_konta == "root":
+            ostrzezenia += self._ostrzezenie_o_uzyciu_klucza_roota(odcisk)
+        return ostrzezenia
+
+    def _ostrzezenie_o_uzyciu_klucza_roota(self, odcisk: str) -> list[str]:
         try:
             polaczenie = self._ostatnie_polaczenie_roota()
         except BladZrodla:
             polaczenie = None
         if polaczenie is None:
-            raise BladDostepu("Nie udało się sprawdzić dziennika połączeń, więc nie wiem, czy ten klucz jest używany do logowania na root. Nie usuwam go.")
+            return ["Nie udało się sprawdzić dziennika połączeń, więc nie wiadomo, czy ten klucz jest używany do logowania na root."]
         if polaczenie and polaczenie["odcisk"] == odcisk:
             kiedy = czas_lokalny(polaczenie["czas"], "%d.%m.%Y %H:%M")
-            raise BladDostepu(f"Tym kluczem zalogowano się na konto root przy ostatnim połączeniu ({kiedy}), więc jest używany. Nie usuwam go.")
+            return [f"Tym kluczem zalogowano się na konto root przy ostatnim połączeniu ({kiedy}): klucz jest używany, a jego usunięcie odetnie tę drogę logowania."]
+        return []
 
     def usun_obcy_klucz(self, nazwa_konta: str, odcisk: str) -> str:
         """Usuwa z pliku konta klucz spoza wzorca; zapis atomowy, z zachowaniem właściciela i praw pliku."""
