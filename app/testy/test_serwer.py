@@ -48,6 +48,7 @@ class FalszywaUsluga:
         self.lokalny: bytes | None = None
         self.zbiorczy: bytes | None = None
         self.html: bytes | None = None
+        self.zmiany_kosza: list[tuple[str, bool]] = []
         self.monitor_stron = FalszywyMonitorStron()
         self.sasiedzi = FalszywiSasiedziStron()
 
@@ -62,6 +63,10 @@ class FalszywaUsluga:
 
     def strona_html(self) -> bytes | None:
         return self.html
+
+    def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
+        """Zmiana kosza każe usłudze zmierzyć kosz i zebrać stan od razu; w teście warstwy HTTP wystarczy zapis wywołania."""
+        self.zmiany_kosza.append((serwer, czekaj))
 
 
 class PodstawaSerwera(PodstawaUwierzytelniania):

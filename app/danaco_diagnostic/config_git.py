@@ -151,7 +151,11 @@ def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list
         if (git_dir / nazwa).exists():
             raise BladAkcji("cel-niedozwolony", "W repozytorium konfiguracji trwa inna operacja (scalanie, przebudowa albo zapis). Poczekaj na jej koniec i spróbuj ponownie.")
     if sciezki is None:
-        sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if "-config/" in sciezka_miejsca else [sciezka_miejsca]
+        # Układ wynika z katalogu projektu (drugi człon ścieżki: `danaco-<projekt>-config` w nowym, `danaco-<projekt>` w dawnym); sam katalog repozytorium
+        # (`danaco-code-cli-config`, pierwszy człon) też kończy się na „-config”, więc nie wolno szukać tego ciągu w całej ścieżce.
+        czlony = sciezka_miejsca.split("/")
+        nowy = len(czlony) > 1 and czlony[1].endswith("-config")
+        sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if nowy else [sciezka_miejsca]
     wiersze = [w for w in git_lub_blad(u, "status", "--porcelain", "--", *sciezki).splitlines() if w.strip()]
     if any(not w.startswith("??") for w in wiersze):
         raise BladAkcji("cel-niedozwolony", "Pliki tego zakresu zostały zmienione poza panelem i nie są jeszcze zatwierdzone. Odśwież widok, żeby zobaczyć aktualny stan.")

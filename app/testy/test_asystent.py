@@ -1656,7 +1656,8 @@ class TestSzablonuStrony(unittest.TestCase):
         kod = self.kod_asystenta()
         for niebezpieczne in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", "DOMParser", "srcdoc"):
             self.assertNotIn(niebezpieczne, kod)
-        self.assertNotIn("href:", re.sub(r"href: \"#i-", "", kod), "odpowiedź modelu nie może tworzyć odnośników")
+        # Dozwolone są ikony (`#i-…`) i jedyny stały odnośnik okna ustawień do edycji miejsca w Danaco Config; jego adres składa program ze stałych, nie z odpowiedzi modelu.
+        self.assertNotIn("href:", re.sub(r"href: \"#i-|href: adresMiejscaConfig\(m\.miejsce, true\)", "", kod), "odpowiedź modelu nie może tworzyć odnośników")
 
     def test_etykiety_przyciskow_obejmuja_wszystkie_proponowane_naprawy(self) -> None:
         blok = re.search(r"const ASYST_ETYKIETY_NAPRAW = \{(.*?)\n\};", self.TRESC, re.DOTALL).group(1)

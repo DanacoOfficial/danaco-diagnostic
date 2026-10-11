@@ -88,7 +88,7 @@ class TestOdczytow(PodstawaApiConfig):
     def test_katalog(self) -> None:
         status, dane = self.get("/api/danaco-config/katalog")
         self.assertEqual(status, 200)
-        self.assertEqual([m["wartosc"] for m in dane["opcje"]["modele"]], ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
+        self.assertEqual([m["wartosc"] for m in dane["opcje"]["modele"]], ["claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5"])
         self.assertIn("model", [p["pole"] for p in dane["pola"]])
         self.assertEqual(len(dane["sekcje"]), 5)
 

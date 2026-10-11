@@ -221,7 +221,7 @@ class TestKoszaPoObiekcie(PodstawaAliasow):
         with self.drugi_punkt_montowania():
             zasady = self.zasady()
             cel = str(self.lustro_kosza / "plik")
-            self.assertEqual(_kod(e.zapisz, cel, b"x", None, None, zasady), "kosz-tylko-odczyt")
+            self.assertEqual(_kod(e.zapisz, cel, b"x", None, zasady), "kosz-tylko-odczyt")
             self.assertEqual(_kod(e.katalog, cel, zasady), "kosz-tylko-odczyt")
             self.assertEqual(_kod(e.zmien_nazwe, str(self.lustro_kosza / "stary"), "inny", zasady), "kosz-tylko-odczyt")
             self.assertEqual(_kod(e.usun, str(self.lustro_kosza / "stary"), zasady, True), "kosz-tylko-odczyt")
@@ -231,14 +231,14 @@ class TestKoszaPoObiekcie(PodstawaAliasow):
     def test_dowiazanie_do_kosza_jest_tylko_do_odczytu(self) -> None:
         os.symlink(self.kosz, self.katalog / "skrot")
         zasady = self.zasady()
-        self.assertEqual(_kod(e.zapisz, str(self.katalog / "skrot" / "plik"), b"x", None, None, zasady), "kosz-tylko-odczyt")
+        self.assertEqual(_kod(e.zapisz, str(self.katalog / "skrot" / "plik"), b"x", None, zasady), "kosz-tylko-odczyt")
         self.assertEqual(_kod(e.zmien_nazwe, str(self.katalog / "skrot" / "stary"), "inny", zasady), "kosz-tylko-odczyt")
 
     def test_zapis_przez_dowiazanie_do_pliku_w_koszu_jest_odrzucony(self) -> None:
         os.symlink(self.kosz / "stary", self.katalog / "do-starego")
         st = os.stat(self.kosz / "stary")
         wersja = e.wersja_pliku(st)
-        self.assertEqual(_kod(e.zapisz, str(self.katalog / "do-starego"), b"nowy", wersja, None, self.zasady()), "kosz-tylko-odczyt")
+        self.assertEqual(_kod(e.zapisz, str(self.katalog / "do-starego"), b"nowy", wersja, self.zasady()), "kosz-tylko-odczyt")
         self.assertEqual((self.kosz / "stary").read_text(), "x")
 
     def test_poza_koszem_rozpoznaje_alias_kosza(self) -> None:

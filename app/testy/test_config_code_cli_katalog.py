@@ -169,7 +169,7 @@ class TestOpisowCodeCli(PodstawaCodeCli):
 
     def test_powody_blokad(self) -> None:
         self.assertEqual(self.po_id["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
-        self.assertIn("miejsce.json: model", self.po_id["flaga:--model"]["powod"])
+        self.assertEqual(self.po_id["flaga:--model"]["powod"], ck.POWOD_WYLICZANA)
         self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_CODE_CLI)
         self.assertEqual(self.po_id["pole_profilu:sklada"]["powod"], ck.POWOD_BEZ_PLIKU)
         for identyfikator in ("zmienna:ANTHROPIC_API_KEY", "flaga:--model", "zmienna:CLAUDE_CODE_ENTRYPOINT", "pole_profilu:sklada", "narzedzie:Artifact"):
@@ -431,9 +431,9 @@ class TestZmianCodeCli(PodstawaCodeCli):
 
     def test_blokady_z_powodem(self) -> None:
         for identyfikator, fragment in (
-            ("zmienna:ANTHROPIC_API_KEY", "rozliczenie konsoli"), ("flaga:--model", "miejsce.json: model"),
-            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam Code CLI"), ("pole_profilu:sklada", "szablonu"), ("narzedzie:Artifact", "opuszczają serwer"),
-            ("ustawienie:hooks", "hooki.json: dodatkowe"),
+            ("zmienna:ANTHROPIC_API_KEY", "rozliczenie konsoli"), ("flaga:--model", "z innego pola tego miejsca"),
+            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam Code CLI"), ("pole_profilu:sklada", "dawnych szablonów"), ("narzedzie:Artifact", "opuszczają serwer"),
+            ("ustawienie:hooks", "z innego pola tego miejsca"),
         ):
             with self.subTest(pozycja=identyfikator):
                 blad = self.odmowa({identyfikator: "x" if identyfikator != "narzedzie:Artifact" else True})

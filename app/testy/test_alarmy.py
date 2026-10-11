@@ -3,7 +3,7 @@ import time
 import unittest
 from datetime import timedelta
 
-from danaco_diagnostic import alarmy
+from danaco_diagnostic import alarmy, historia_alarmow
 from danaco_diagnostic.kontekst import czas_trwania, iso, zakoncz_zdanie
 
 from .podstawa import PrzypadekZKatalogiem
@@ -264,8 +264,21 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(pierwszy, drugi)
         stan["dyski"][0]["uzycie_proc"] = 10.0
         self.assertEqual(alarmy.zbierz(k, stan), [])
+        # Historia uznaje alarm za miniony dopiero po karencji (chwilowy brak odczytu go nie zamyka, a po restarcie usługi początek wraca z pliku historii),
+        # więc nowy początek ma alarm, którego nie było dłużej niż karencja.
+        k.teraz = k.teraz + timedelta(seconds=historia_alarmow.KARENCJA_ZAKONCZENIA_S + 60)
+        self.assertEqual(alarmy.zbierz(k, stan), [])
         stan["dyski"][0]["uzycie_proc"] = 96.0
         self.assertNotEqual(alarmy.zbierz(k, stan)[0]["od"], pierwszy)
+
+    def test_poczatek_trwajacego_alarmu_wraca_z_historii_po_restarcie_uslugi(self) -> None:
+        stan = stan_zdrowy()
+        stan["dyski"] = [{"punkt": "/", "uzycie_proc": 96.0, "inody_proc": 1.0, "wolne_b": GIB}]
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))
+        pierwszy = alarmy.zbierz(k, stan)[0]["od"]
+        po_restarcie = self.kontekst(wykonawca=lambda argv, czas_s: (0, ""))
+        po_restarcie.teraz = k.teraz + timedelta(hours=3)
+        self.assertEqual(alarmy.zbierz(po_restarcie, stan)[0]["od"], pierwszy)
 
     def test_powiadomienia_z_dziennika(self) -> None:
         wiersze = [

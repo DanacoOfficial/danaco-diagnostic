@@ -278,10 +278,11 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("gałęzi robocza", self.odmowa(self.zapisz, propozycja).komunikat)
         git(self.s.korzen, "checkout", "--quiet", "main")
         (self.s.korzen / ".git" / "MERGE_HEAD").write_text(self.s.head() + "\n", encoding="utf-8")
-        self.assertIn("MERGE_HEAD", self.odmowa(self.zapisz, propozycja).komunikat)
+        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git (D-48, D-82): jeden opis dla trwającej operacji i zamka indeksu.
+        self.assertIn("trwa inna operacja", self.odmowa(self.zapisz, propozycja).komunikat)
         (self.s.korzen / ".git" / "MERGE_HEAD").unlink()
         (self.s.korzen / ".git" / "index.lock").write_text("", encoding="utf-8")
-        self.assertIn("index.lock", self.odmowa(self.zapisz, propozycja).komunikat)
+        self.assertIn("trwa inna operacja", self.odmowa(self.zapisz, propozycja).komunikat)
         (self.s.korzen / ".git" / "index.lock").unlink()
         self.zapisz(propozycja)
 
@@ -524,7 +525,7 @@ class TestWdrozeniaNaDrugimSerwerze(PodstawaZapisu):
         self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))
         drugi.sterowanie("proba-niezgodna")
         blad = self.odmowa(zapis.wdroz, drugi.k, drugi.u, {"miejsce": ID})
-        self.assertIn("poprzednia konfiguracja złożona zostaje", blad.komunikat)
+        self.assertIn("poprzednia działająca konfiguracja zostaje", blad.komunikat)
         self.assertEqual(drugi.zloz_zlozone("ustawienia.json"), przed)
 
     def test_brak_dostepu_do_repozytorium_zdalnego(self) -> None:
