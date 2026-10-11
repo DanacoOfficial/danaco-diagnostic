@@ -1,5 +1,6 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
+import { adresKonfiguracji } from "../../wspolne/trasy.js";
 import { czyZmieniona, opisRyzyka, proponowanyKomunikat, wymagaPotwierdzenia } from "../../wspolne/konfiguracja-model.js";
 import { zmienKonfiguracje } from "../../wspolne/konfiguracja-dane.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -19,7 +20,7 @@ function stanEdycji(serwer, sciezka, plik) {
   const biezacy = edycje.get(k);
   if (biezacy && biezacy.zmieniono_ns === plik.zmieniono_ns) return biezacy;
   const nowy = {
-    poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: proponowanyKomunikat(sciezka), testy: false, wdroz: false, potwierdzam: false, pomin: false,
+    poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false, potwierdzam: false, pomin: false,
     sprawdzenie: null, trwa: null, blad: null, kodBledu: null, ryzykaZapisu: null, wynik: null, nieaktualny: !!biezacy && czyZmieniona(biezacy.poczatek, biezacy.tresc),
   };
   edycje.set(k, nowy);
@@ -76,6 +77,8 @@ async function zapisz(serwer, sciezka, s) {
     wynikiZapisu.set(serwer + "|" + sciezka, r.dane);
     edycje.delete(serwer + "|" + sciezka);
     powiadom("Zapisano plik " + sciezka + " (zatwierdzenie " + String(r.dane.rewizja).slice(0, 7) + ").", "ok");
+    // Nowy plik istnieje już w repozytorium: dalej widać go jak każdy inny, a nie pusty formularz „nowego” pliku.
+    if (!cialo.zmieniono_ns) location.hash = adresKonfiguracji(serwer, sciezka);
   }
   odswiezWidok();
 }

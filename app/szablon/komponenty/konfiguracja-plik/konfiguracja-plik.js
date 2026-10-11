@@ -91,16 +91,24 @@ function zawartoscEdycji(serwer, sciezka) {
   return edytorPliku(serwer, sciezka, w.dane);
 }
 
+/* Edycja ścieżki, której nie ma na liście plików repozytorium, to nowy plik; edytor zaczyna od pustej treści, a zapis bez znacznika wersji go tworzy. */
+function zawartoscNowegoPliku(serwer, sciezka) {
+  return [komunikat("info", "Takiego pliku jeszcze nie ma. Powstanie dopiero po zapisie, razem z zatwierdzeniem w historii.", null),
+    edytorPliku(serwer, sciezka, { tresc: "", zmieniono_ns: null, nowy: true, ryzyka: [], testy: [], wdrozenie: false, katalog: null, niezatwierdzony: false })];
+}
+
 export function panelPliku(t) {
   const serwer = t.serwer;
   const sciezka = t.sciezka;
   const karta = KARTY_PLIKU.includes((t.parametry || {}).karta) ? t.parametry.karta : "tresc";
   const rewizja = (t.parametry || {}).rewizja || null;
+  const lista = karta === "edycja" && !rewizja ? odczytKonfiguracji(serwer, "pliki", { rewizja: "robocza" }, { maxWiekMs: 60000 }) : null;
+  const nowy = !!lista && !!lista.dane && !lista.dane.obcieto && !tablica(lista.dane.pliki).includes(sciezka);
   let tresc;
   if (karta === "roznice") tresc = zawartoscRoznic(serwer, sciezka, rewizja);
   else if (karta === "historia") tresc = historiaPliku(serwer, sciezka);
-  else if (karta === "edycja") tresc = rewizja ? komunikat("info", "Edytować można tylko bieżącą wersję pliku.", h("a", { href: adresKonfiguracji(serwer, sciezka, { karta: "edycja" }) }, "Przejdź do edycji")) : zawartoscEdycji(serwer, sciezka);
+  else if (karta === "edycja") tresc = rewizja ? komunikat("info", "Edytować można tylko bieżącą wersję pliku.", h("a", { href: adresKonfiguracji(serwer, sciezka, { karta: "edycja" }) }, "Przejdź do edycji")) : (nowy ? zawartoscNowegoPliku(serwer, sciezka) : zawartoscEdycji(serwer, sciezka));
   else tresc = zawartoscTresci(serwer, sciezka, rewizja);
-  return blok({ klucz: "konfiguracja-plik", tytul: sciezka, klasaTytulu: "k-tytul-karty konfiguracja-plik-sciezka", kicker: "Plik repozytorium" },
-    nawigacjaKartPliku(serwer, sciezka, karta, rewizja), h("div", { klasa: "konfiguracja-plik-tresc-karty", klucz: "plik|panel|" + karta }, tresc));
+  return blok({ klucz: "konfiguracja-plik", tytul: sciezka, klasaTytulu: "k-tytul-karty konfiguracja-plik-sciezka", kicker: nowy ? "Nowy plik repozytorium" : "Plik repozytorium" },
+    nowy ? null : nawigacjaKartPliku(serwer, sciezka, karta, rewizja), h("div", { klasa: "konfiguracja-plik-tresc-karty", klucz: "plik|panel|" + karta }, tresc));
 }
