@@ -1,0 +1,424 @@
+"""Katalog silnika Code CLI w Danaco Config: opisy pól `silnik:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
+ośmiu plików miejsca (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
+
+import copy
+import json
+import unittest
+from pathlib import Path
+from typing import Any
+
+from danaco_diagnostic import config_katalog as ck
+from danaco_diagnostic import config_zmiany as cz
+from danaco_diagnostic.ustawienia import z_slownika
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .podstawa import PrzypadekZKatalogiem
+from .pomoce_config import zapisz_json, zbuduj_repozytorium
+
+PRAWDZIWE_REPOZYTORIUM = Path("/danaco-server/danaco-config/danaco-code-cli-config")
+
+
+def poz(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) -> dict[str, Any]:
+    rodzaj, nazwa = identyfikator.split(":", 1)
+    wpis = {
+        "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "plik": plik, "sciezka": sciezka, "wyliczana": False, "zabronione": False,
+        "powod": "", "zakazane_wartosci": [], "edytowalna": True, "grupa": "grupa-" + rodzaj, "decyzja": "ustawic",
+        "co_robi": f"Co robi {nazwa}.", "polecam": "Ustawić", "dlaczego": "Bo tak.", "typ": typ, "domyslna_silnika": "",
+        "istnieje_w_wersji": True, "start": {"wlasciciel": None, "aplikacje": None}, "zrodlo_startu": {"wlasciciel": "zalecenie", "aplikacje": "zalecenie"},
+    }
+    wpis.update(reszta)
+    return wpis
+
+
+ZABLOKOWANA = {"edytowalna": False}
+POZYCJE = [
+    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"wlasciciel": "1", "aplikacje": "1"}),
+    poz("zmienna:API_TIMEOUT_MS", "zmienne.json", "ustaw.API_TIMEOUT_MS", "liczba", min=1, max=600000, start={"wlasciciel": None, "aplikacje": "30000"}),
+    poz("zmienna_ogolna:AUTOMODE_DECISION_LOG", "zmienne.json", "ustaw.AUTOMODE_DECISION_LOG", "wybor", wartosci=["1", "0"]),
+    poz("zmienna:CLAUDE_CODE_EXTRA_BODY", "zmienne.json", "ustaw.CLAUDE_CODE_EXTRA_BODY", "tekst",
+        zakazane_wartosci=[{"opis": "Pole „system” zastępuje blok tożsamości.", "wzorzec_json_klucz": "system"}]),
+    poz("zmienna_ogolna:NODE_TLS_REJECT_UNAUTHORIZED", "zmienne.json", "ustaw.NODE_TLS_REJECT_UNAUTHORIZED", "tekst",
+        zakazane_wartosci=[{"opis": "Wartość 0 wyłącza weryfikację TLS.", "rowna": "0"}]),
+    poz("zmienna:ANTHROPIC_API_KEY", "zmienne.json", "ustaw.ANTHROPIC_API_KEY", "tekst", zabronione=True, decyzja="zabronione",
+        powod="Klucz API przełączyłby sesję na rozliczenie konsoli.", **ZABLOKOWANA),
+    poz("zmienna:ANTHROPIC_MODEL", "miejsce.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
+    poz("zmienna:CLAUDE_CODE_ENTRYPOINT", "zmienne.json", "ustaw.CLAUDE_CODE_ENTRYPOINT", "tekst", decyzja="ustawia_silnik", **ZABLOKOWANA),
+    poz("ustawienie:permissions.defaultMode", "ustawienia.json", "permissions.defaultMode", "wybor",
+        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None}),
+    poz("ustawienie:alwaysThinkingEnabled", "ustawienia.json", "alwaysThinkingEnabled", "wybor", wartosci=["true", "false"],
+        znaczenie={"true": "włączone", "false": "wyłączone"}, decyzja="domyslna"),
+    poz("ustawienie:autoMode.classifyAllShell", "ustawienia.json", "autoMode.classifyAllShell", "logiczny", decyzja="nie_dotyczy"),
+    poz("ustawienie:skillListingBudgetFraction", "ustawienia.json", "skillListingBudgetFraction", "liczba", min=0, max=1),
+    poz("ustawienie:availableModels", "ustawienia.json", "availableModels", "json"),
+    poz("ustawienie:hooks", "hooki.json", "dodatkowe", "json", wyliczana=True, **ZABLOKOWANA),
+    poz("ustawienie:cleanupPeriodDays", "miejsce.json", "pamiec.dni", "liczba", wyliczana=True, min=0, max=1000, **ZABLOKOWANA),
+    poz("flaga:--verbose", "flagi.json", "ustaw.--verbose", "logiczny"),
+    poz("flaga:--max-turns", "flagi.json", "ustaw.--max-turns", "liczba", min=1, max=1000),
+    poz("flaga:--model", "miejsce.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
+    poz("narzedzie:Bash", "narzedzia.json", "wbudowane", "logiczny", start={"wlasciciel": True, "aplikacje": None}),
+    poz("narzedzie:Read", "narzedzia.json", "wbudowane", "logiczny", start={"wlasciciel": True, "aplikacje": True}),
+    poz("narzedzie:Artifact", "narzedzia.json", "wbudowane", "logiczny", zabronione=True, decyzja="zabronione", powod="Dane opuszczają serwer.", **ZABLOKOWANA),
+    poz("narzedzie:EndConversation", "narzedzia.json", "wbudowane", "logiczny", decyzja="ustawia_silnik", **ZABLOKOWANA),
+    poz("zdarzenie_hooka:SessionStart", "hooki.json", "dodatkowe.SessionStart", "json", grupa="hooki",
+        start={"wlasciciel": "danaco-sesja-hook", "aplikacje": None}),
+    poz("zdarzenie_hooka:Stop", "hooki.json", "dodatkowe.Stop", "json", grupa="hooki"),
+    poz("pole_profilu:zmienne", "zmienne.json", "ustaw", "json"),
+    poz("pole_profilu:argumenty", "flagi.json", "ustaw", "json"),
+    poz("pole_profilu:ustawienia", "ustawienia.json", "(cały plik)", "json"),
+    poz("pole_profilu:narzedzia_wbudowane", "narzedzia.json", "wbudowane", "json"),
+    poz("pole_profilu:sklada", "-", "(szablon)", "json", start={"wlasciciel": "prosty", "aplikacje": "prosty"}, **ZABLOKOWANA),
+    poz("pole_profilu:instrukcja_systemowa", "instrukcja.json", "sposob", "json", start={"wlasciciel": "zastap", "aplikacje": "dopisz"}),
+    poz("pole_miejsca:agenci", "skille.json", "agenci", "json", start={"wlasciciel": None, "aplikacje": "{\"wbudowani\":false,\"rownolegle\":1}"}),
+]
+
+
+def pliki_puste() -> dict[str, dict[str, Any]]:
+    return {nazwa: {} for nazwa in ck.PLIKI_MIEJSCA}
+
+
+class PodstawaSilnika(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.korzen = zbuduj_repozytorium(self.katalog)
+        self.repozytorium = self.korzen / "danaco-code-cli-config"
+        tokeny = self.katalog / "tokeny"
+        tokeny.mkdir()
+        self.u = z_slownika({
+            "serwer": "danaco-nexus", "wyjscie": str(self.katalog / "wyjscie"), "danaco_config": {"korzen": str(self.korzen)},
+            "asystent": {"tokeny": str(tokeny)}, "sasiedzi": [],
+        })
+
+    def zapisz_katalog(self, pozycje: list[dict[str, Any]] | None = None) -> None:
+        zapisz_json(self.repozytorium / "opcje" / "silnik.json", {"format": 1, "wersja_silnika": "2.1.296", "pozycje": POZYCJE if pozycje is None else pozycje})
+
+    def silnik(self) -> dict[str, Any]:
+        return ck.zbuduj(self.u)["silnik"]
+
+
+class TestBrakuKatalogu(PodstawaSilnika):
+    def test_brak_pliku_daje_pusta_sekcje_z_powodem(self) -> None:
+        katalog = ck.zbuduj(self.u)
+        silnik = katalog["silnik"]
+        self.assertFalse(silnik["dostepny"])
+        self.assertIn("Brak katalogu silnika", silnik["powod"])
+        self.assertEqual((silnik["pola"], silnik["grupy"]), ([], []))
+        self.assertTrue(katalog["pola"], "pola pliku miejsca bez zmian")
+        self.assertFalse(any(p["pole"].startswith("silnik:") for p in katalog["pola"]))
+        self.assertEqual(ck.pola_silnika_miejsca(silnik, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_silnik(pliki_puste(), {"silnik:zmienna:DISABLE_TELEMETRY": "1"}, silnik)
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertIn("Brak katalogu silnika", kontekst.exception.komunikat)
+
+    def test_bez_katalogu_w_wywolaniu_zmiana_jest_odrzucona(self) -> None:
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_silnik(pliki_puste(), {"silnik:zmienna:DISABLE_TELEMETRY": "1"})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+
+    def test_uszkodzony_i_obcy_format(self) -> None:
+        plik = self.repozytorium / "opcje" / "silnik.json"
+        plik.parent.mkdir(parents=True, exist_ok=True)
+        plik.write_text("{nie json", encoding="utf-8")
+        self.assertIn("nieczytelny", self.silnik()["powod"])
+        zapisz_json(plik, {"format": 2, "pozycje": []})
+        self.assertIn("nieznany format", self.silnik()["powod"])
+        zapisz_json(plik, {"format": 1, "pozycje": [{"id": "bez-pliku"}, "tekst"]})
+        silnik = self.silnik()
+        self.assertFalse(silnik["dostepny"])
+        self.assertEqual(silnik["pominiete"], 1)
+
+
+class TestOpisowSilnika(PodstawaSilnika):
+    def setUp(self) -> None:
+        super().setUp()
+        self.zapisz_katalog()
+        self.s = self.silnik()
+        self.po_id = {o["id"]: o for o in self.s["pola"]}
+
+    def test_opis_pola_z_kontraktu(self) -> None:
+        self.assertTrue(self.s["dostepny"])
+        self.assertEqual(self.s["wersja_silnika"], "2.1.296")
+        opis = self.po_id["ustawienie:alwaysThinkingEnabled"]
+        for klucz in ("pole", "plik", "sciezka", "typ", "opcje", "edytowalne", "powod", "co_robi", "polecam", "dlaczego", "grupa", "decyzja", "zakazane_wartosci", "starty"):
+            self.assertIn(klucz, opis)
+        self.assertEqual(opis["pole"], "silnik:ustawienie:alwaysThinkingEnabled")
+        self.assertEqual(opis["opcje"], [{"wartosc": "true", "etykieta": "włączone"}, {"wartosc": "false", "etykieta": "wyłączone"}])
+        self.assertTrue(opis["edytowalne"])
+        self.assertIsNone(opis["powod"])
+        liczba = self.po_id["ustawienie:skillListingBudgetFraction"]
+        self.assertEqual((liczba["min"], liczba["max"]), (0, 1))
+        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_EXTRA_BODY"]["zakazane_wartosci"][0]["wzorzec_json_klucz"], "system")
+
+    def test_powody_blokad(self) -> None:
+        self.assertEqual(self.po_id["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
+        self.assertIn("miejsce.json: model", self.po_id["flaga:--model"]["powod"])
+        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_SILNIK)
+        self.assertEqual(self.po_id["pole_profilu:sklada"]["powod"], ck.POWOD_BEZ_PLIKU)
+        for identyfikator in ("zmienna:ANTHROPIC_API_KEY", "flaga:--model", "zmienna:CLAUDE_CODE_ENTRYPOINT", "pole_profilu:sklada", "narzedzie:Artifact"):
+            self.assertFalse(self.po_id[identyfikator]["edytowalne"], identyfikator)
+
+    def test_grupy_i_ukryte_domyslnie(self) -> None:
+        grupy = {g["grupa"]: g for g in self.s["grupy"]}
+        self.assertEqual(list(grupy)[0], "grupa-zmienna")
+        self.assertEqual((grupy["hooki"]["liczba"], grupy["hooki"]["edytowalne"]), (2, 2))
+        self.assertEqual(sum(g["liczba"] for g in self.s["grupy"]), len(POZYCJE))
+        self.assertTrue(self.po_id["ustawienie:autoMode.classifyAllShell"]["ukryta_domyslnie"])
+        self.assertTrue(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["ukryta_domyslnie"])
+        self.assertFalse(self.po_id["narzedzie:Bash"]["ukryta_domyslnie"])
+
+    def miejsce(self, projekt: str, pliki: dict[str, Any] | None = None, uklad: str = "nowy") -> dict[str, dict[str, Any]]:
+        pola = ck.pola_silnika_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
+        return {p["id"]: p for p in pola}
+
+    def test_start_dla_rodzaju_miejsca(self) -> None:
+        wlasciciel, aplikacja = self.miejsce("wlasciciel"), self.miejsce("lynx")
+        self.assertEqual((wlasciciel["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"], aplikacja["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"]), ("wlasciciel", "aplikacje"))
+        self.assertEqual((wlasciciel["zmienna:API_TIMEOUT_MS"]["start"], aplikacja["zmienna:API_TIMEOUT_MS"]["start"]), (None, 30000))
+        self.assertEqual(wlasciciel["ustawienie:permissions.defaultMode"]["start"], "bypassPermissions")
+        self.assertEqual((wlasciciel["narzedzie:Bash"]["start"], aplikacja["narzedzie:Bash"]["start"]), (True, None))
+        self.assertEqual(aplikacja["pole_miejsca:agenci"]["start"], {"wbudowani": False, "rownolegle": 1})
+        self.assertEqual(wlasciciel["pole_profilu:instrukcja_systemowa"]["start"], "zastap")
+        self.assertNotIn("starty", wlasciciel["narzedzie:Bash"])
+
+    def test_start_niepasujacy_do_pliku_ma_uwage(self) -> None:
+        hook = self.miejsce("wlasciciel")["zdarzenie_hooka:SessionStart"]
+        self.assertIsNone(hook["start"])
+        self.assertIn("danaco-sesja-hook", hook["start_uwaga"])
+        self.assertNotIn("start_uwaga", self.miejsce("lynx")["zdarzenie_hooka:SessionStart"])
+
+    def test_wartosc_biezaca_z_plikow(self) -> None:
+        pliki = pliki_puste()
+        pliki["zmienne.json"] = {"ustaw": {"API_TIMEOUT_MS": "30000", "DISABLE_TELEMETRY": "1"}, "usun": ["X"]}
+        pliki["ustawienia.json"] = {"permissions": {"defaultMode": "plan"}, "alwaysThinkingEnabled": False, "autoMode": {"classifyAllShell": True}}
+        pliki["flagi.json"] = {"ustaw": {"--verbose": True, "--max-turns": "40"}}
+        pliki["narzedzia.json"] = {"wbudowane": ["Bash"]}
+        pliki["hooki.json"] = {"dodatkowe": {"Stop": [{"matcher": "", "polecenie": "/usr/local/sbin/danaco-sesja-hook"}]}}
+        pola = self.miejsce("lynx", pliki)
+        oczekiwane = {
+            "zmienna:API_TIMEOUT_MS": 30000, "zmienna:DISABLE_TELEMETRY": "1", "zmienna_ogolna:AUTOMODE_DECISION_LOG": None,
+            "ustawienie:permissions.defaultMode": "plan", "ustawienie:alwaysThinkingEnabled": "false", "ustawienie:autoMode.classifyAllShell": True,
+            "flaga:--verbose": True, "flaga:--max-turns": 40, "narzedzie:Bash": True, "narzedzie:Read": False,
+            "zdarzenie_hooka:Stop": [{"matcher": "", "polecenie": "/usr/local/sbin/danaco-sesja-hook"}], "zdarzenie_hooka:SessionStart": None,
+            "pole_profilu:ustawienia": pliki["ustawienia.json"], "pole_profilu:sklada": None,
+        }
+        for identyfikator, wartosc in oczekiwane.items():
+            self.assertEqual(pola[identyfikator]["wartosc"], wartosc, identyfikator)
+        self.assertIsNone(self.miejsce("lynx")["narzedzie:Bash"]["wartosc"], "brak listy wbudowane = domyślna silnika")
+
+    def test_miejsce_dawnego_ukladu_tylko_do_odczytu(self) -> None:
+        pola = self.miejsce("lynx", uklad="dawny")
+        self.assertFalse(any(p["edytowalne"] for p in pola.values()))
+        self.assertEqual(pola["zmienna:DISABLE_TELEMETRY"]["powod"], ck.POWOD_DAWNEGO_UKLADU)
+        self.assertEqual(pola["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
+
+
+class TestZmianSilnika(PodstawaSilnika):
+    def setUp(self) -> None:
+        super().setUp()
+        self.zapisz_katalog()
+        self.s = self.silnik()
+        self.pliki = pliki_puste()
+
+    def zastosuj(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        return cz.zastosuj_silnik(self.pliki if pliki is None else pliki, {f"silnik:{k}": v for k, v in zmiany.items()}, self.s)
+
+    def odmowa(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> BladAkcji:
+        przed = copy.deepcopy(self.pliki if pliki is None else pliki)
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj(zmiany, pliki)
+        self.assertEqual(self.pliki if pliki is None else pliki, przed, "odrzucenie nie zmienia wejścia")
+        return kontekst.exception
+
+    def test_zmienne_zawsze_tekstem(self) -> None:
+        nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 45000, "zmienna:DISABLE_TELEMETRY": "1", "zmienna_ogolna:AUTOMODE_DECISION_LOG": "0"})
+        self.assertEqual(nowe["zmienne.json"], {"ustaw": {"API_TIMEOUT_MS": "45000", "DISABLE_TELEMETRY": "1", "AUTOMODE_DECISION_LOG": "0"}})
+        self.assertEqual(roznice[0], {"pole": "silnik:zmienna:API_TIMEOUT_MS", "etykieta": "API_TIMEOUT_MS", "plik": "zmienne.json", "bylo": None, "jest": 45000})
+        self.assertEqual(self.pliki, pliki_puste(), "wejście bez zmian")
+        nowe, _ = self.zastosuj({"zmienna:API_TIMEOUT_MS": "120"})
+        self.assertEqual(nowe["zmienne.json"]["ustaw"]["API_TIMEOUT_MS"], "120")
+
+    def test_usun_w_zmiennych_zostaje(self) -> None:
+        self.pliki["zmienne.json"] = {"ustaw": {"DISABLE_TELEMETRY": "1"}, "usun": ["CLAUDE_CODE_OAUTH_TOKEN"]}
+        nowe, roznice = self.zastosuj({"zmienna:DISABLE_TELEMETRY": None})
+        self.assertEqual(nowe["zmienne.json"], {"ustaw": {}, "usun": ["CLAUDE_CODE_OAUTH_TOKEN"]})
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"]), ("1", None))
+
+    def test_ustawienia_sciezka_z_kropkami_wybor_logiczny_liczba_json(self) -> None:
+        nowe, roznice = self.zastosuj({
+            "ustawienie:permissions.defaultMode": "dontAsk", "ustawienie:alwaysThinkingEnabled": "false", "ustawienie:autoMode.classifyAllShell": True,
+            "ustawienie:skillListingBudgetFraction": 0.25, "ustawienie:availableModels": '["opus", "sonnet"]',
+        })
+        self.assertEqual(nowe["ustawienia.json"], {
+            "permissions": {"defaultMode": "dontAsk"}, "alwaysThinkingEnabled": False, "autoMode": {"classifyAllShell": True},
+            "skillListingBudgetFraction": 0.25, "availableModels": ["opus", "sonnet"],
+        })
+        self.assertEqual(len(roznice), 5)
+        nowe, _ = self.zastosuj({"ustawienie:availableModels": ["haiku"]})
+        self.assertEqual(nowe["ustawienia.json"]["availableModels"], ["haiku"])
+
+    def test_null_usuwa_klucz_zagniezdzony(self) -> None:
+        self.pliki["ustawienia.json"] = {"permissions": {"defaultMode": "plan", "deny": ["Agent"]}}
+        nowe, roznice = self.zastosuj({"ustawienie:permissions.defaultMode": None, "ustawienie:availableModels": None})
+        self.assertEqual(nowe["ustawienia.json"], {"permissions": {"deny": ["Agent"]}})
+        self.assertEqual([r["pole"] for r in roznice], ["silnik:ustawienie:permissions.defaultMode"], "usunięcie nieobecnego klucza nie jest różnicą")
+
+    def test_flagi_logiczna_i_tekst(self) -> None:
+        nowe, _ = self.zastosuj({"flaga:--verbose": True, "flaga:--max-turns": 40})
+        self.assertEqual(nowe["flagi.json"], {"ustaw": {"--verbose": True, "--max-turns": "40"}})
+        nowe, roznice = self.zastosuj({"flaga:--verbose": False}, nowe)
+        self.assertEqual(nowe["flagi.json"], {"ustaw": {"--max-turns": "40"}})
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"]), (True, None))
+
+    def test_zle_wartosci_wedlug_typu(self) -> None:
+        zle = [
+            {"ustawienie:autoMode.classifyAllShell": "tak"}, {"ustawienie:permissions.defaultMode": "root"}, {"zmienna:API_TIMEOUT_MS": 0},
+            {"zmienna:API_TIMEOUT_MS": "dużo"}, {"zmienna:API_TIMEOUT_MS": True}, {"ustawienie:skillListingBudgetFraction": 1.5},
+            {"zmienna:DISABLE_TELEMETRY": 1}, {"zmienna:DISABLE_TELEMETRY": "a\0b"}, {"ustawienie:availableModels": "[\"opus\""},
+            {"pole_profilu:ustawienia": "[1]"}, {"pole_profilu:zmienne": {"DISABLE_TELEMETRY": 1}}, {"nie:ma": 1},
+        ]
+        for zmiany in zle:
+            with self.subTest(zmiany=zmiany):
+                self.assertEqual(self.odmowa(zmiany).kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji):
+            cz.zastosuj_silnik(self.pliki, ["silnik:zmienna:DISABLE_TELEMETRY"], self.s)
+
+    def test_json_tekstem_niewygladajacy_na_json_jest_napisem(self) -> None:
+        nowe, _ = self.zastosuj({"pole_profilu:instrukcja_systemowa": "dopisz"})
+        self.assertEqual(nowe["instrukcja.json"], {"sposob": "dopisz"})
+
+    def test_blokady_z_powodem(self) -> None:
+        for identyfikator, fragment in (
+            ("zmienna:ANTHROPIC_API_KEY", "rozliczenie konsoli"), ("flaga:--model", "miejsce.json: model"),
+            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam silnik"), ("pole_profilu:sklada", "szablonu"), ("narzedzie:Artifact", "opuszczają serwer"),
+            ("ustawienie:hooks", "hooki.json: dodatkowe"),
+        ):
+            with self.subTest(pozycja=identyfikator):
+                blad = self.odmowa({identyfikator: "x" if identyfikator != "narzedzie:Artifact" else True})
+                self.assertEqual(blad.kod, "cel-niedozwolony")
+                self.assertIn(fragment, blad.komunikat)
+
+    def test_blokady_nie_do_obejscia_calym_obiektem(self) -> None:
+        for zmiany, fragment in (
+            ({"pole_profilu:zmienne": {"ANTHROPIC_API_KEY": "sk"}}, "ANTHROPIC_API_KEY"),
+            ({"pole_profilu:zmienne": {"CLAUDE_CODE_ENTRYPOINT": "cli"}}, "CLAUDE_CODE_ENTRYPOINT"),
+            ({"pole_profilu:argumenty": {"--model": "opus"}}, "--model"),
+            ({"pole_profilu:ustawienia": {"hooks": {}}}, "hooks"),
+            ({"pole_profilu:ustawienia": {"cleanupPeriodDays": 5}}, "cleanupPeriodDays"),
+            ({"pole_profilu:narzedzia_wbudowane": ["Artifact", "Bash"]}, "Artifact"),
+        ):
+            with self.subTest(zmiany=zmiany):
+                blad = self.odmowa(zmiany)
+                self.assertEqual(blad.kod, "cel-niedozwolony")
+                self.assertIn(fragment, blad.komunikat)
+
+    def test_istniejaca_wartosc_zablokowana_nie_blokuje_innych_zmian(self) -> None:
+        self.pliki["zmienne.json"] = {"ustaw": {"CLAUDE_CODE_ENTRYPOINT": "cli"}}
+        nowe, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"})
+        self.assertEqual(nowe["zmienne.json"]["ustaw"], {"CLAUDE_CODE_ENTRYPOINT": "cli", "DISABLE_TELEMETRY": "1"})
+
+    def test_zakazane_wartosci(self) -> None:
+        blad = self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": json.dumps({"system": "Jesteś…", "metadata": {}})})
+        self.assertEqual(blad.kod, "cel-niedozwolony")
+        self.assertIn("system", blad.komunikat)
+        self.assertIn("blok tożsamości", blad.komunikat)
+        nowe, _ = self.zastosuj({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"metadata": {"system": "zagnieżdżony"}}'})
+        self.assertIn("metadata", nowe["zmienne.json"]["ustaw"]["CLAUDE_CODE_EXTRA_BODY"])
+        self.assertEqual(self.odmowa({"zmienna_ogolna:NODE_TLS_REJECT_UNAUTHORIZED": "0"}).kod, "cel-niedozwolony")
+        nowe, _ = self.zastosuj({"zmienna_ogolna:NODE_TLS_REJECT_UNAUTHORIZED": "1"})
+        self.assertEqual(nowe["zmienne.json"]["ustaw"]["NODE_TLS_REJECT_UNAUTHORIZED"], "1")
+        self.assertEqual(self.odmowa({"pole_profilu:zmienne": {"CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa({"pole_profilu:zmienne": {"NODE_TLS_REJECT_UNAUTHORIZED": "0"}}).kod, "cel-niedozwolony")
+
+    def test_narzedzia_jako_lista_wbudowane(self) -> None:
+        self.pliki["narzedzia.json"] = {"wbudowane": ["Read"], "mcp": ["mcp__a__b"]}
+        nowe, roznice = self.zastosuj({"narzedzie:Bash": True})
+        self.assertEqual(nowe["narzedzia.json"], {"wbudowane": ["Bash", "Read"], "mcp": ["mcp__a__b"]})
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"]), (False, True))
+        nowe, _ = self.zastosuj({"narzedzie:Read": False, "narzedzie:Bash": None}, nowe)
+        self.assertEqual(nowe["narzedzia.json"]["wbudowane"], [])
+        nowe, _ = self.zastosuj({"pole_profilu:narzedzia_wbudowane": ["Read", "Bash"]})
+        self.assertEqual(nowe["narzedzia.json"]["wbudowane"], ["Bash", "Read"])
+        self.assertEqual(self.odmowa({"pole_profilu:narzedzia_wbudowane": ["Read", "Read"]}).kod, "zle-zadanie")
+
+    def test_brak_listy_narzedzi_rozwija_sie_do_edytowalnych(self) -> None:
+        nowe, roznice = self.zastosuj({"narzedzie:Bash": False})
+        self.assertEqual(nowe["narzedzia.json"]["wbudowane"], ["Read"])
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"]), (None, False))
+        nowe, _ = self.zastosuj({"narzedzie:Read": True})
+        self.assertEqual(nowe["narzedzia.json"]["wbudowane"], ["Bash", "Read"])
+
+    def test_hooki_z_polecenia_w_usr_local_sbin(self) -> None:
+        lista = [{"polecenie": "/usr/local/sbin/danaco-sesja-hook  --zdarzenie=start", "limit_s": 10}]
+        nowe, roznice = self.zastosuj({"zdarzenie_hooka:SessionStart": json.dumps(lista)})
+        oczekiwane = [{"matcher": "", "polecenie": "/usr/local/sbin/danaco-sesja-hook --zdarzenie=start", "limit_s": 10}]
+        self.assertEqual(nowe["hooki.json"], {"dodatkowe": {"SessionStart": oczekiwane}})
+        self.assertEqual(roznice[0]["jest"], oczekiwane)
+        nowe, _ = self.zastosuj({"zdarzenie_hooka:SessionStart": None}, nowe)
+        self.assertEqual(nowe["hooki.json"], {"dodatkowe": {}})
+
+    def test_hooki_odrzucone(self) -> None:
+        zle_polecenia = [
+            "/usr/bin/danaco-hook", "danaco-sesja-hook", "/usr/local/sbin/../bin/sh", "/usr/local/sbin/hook; rm -rf /",
+            "/usr/local/sbin/hook $(id)", "/usr/local/sbin/hook | tee x", "/usr/local/sbin/", "",
+        ]
+        for polecenie in zle_polecenia:
+            with self.subTest(polecenie=polecenie):
+                blad = self.odmowa({"zdarzenie_hooka:Stop": [{"matcher": "", "polecenie": polecenie}]})
+                self.assertEqual(blad.kod, "cel-niedozwolony")
+                self.assertIn("/usr/local/sbin/", blad.komunikat)
+        for wartosc in ({"polecenie": "/usr/local/sbin/a"}, [{"polecenie": "/usr/local/sbin/a", "limit_s": 0}],
+                        [{"polecenie": "/usr/local/sbin/a", "typ": "command"}], [{"polecenie": "/usr/local/sbin/a", "matcher": 5}], "danaco-sesja-hook"):
+            with self.subTest(wartosc=wartosc):
+                self.assertEqual(self.odmowa({"zdarzenie_hooka:Stop": wartosc}).kod, "zle-zadanie")
+
+    def test_caly_plik_ustawien(self) -> None:
+        self.pliki["ustawienia.json"] = {"availableModels": ["opus"]}
+        nowe, roznice = self.zastosuj({"pole_profilu:ustawienia": '{"permissions": {"defaultMode": "plan"}}'})
+        self.assertEqual(nowe["ustawienia.json"], {"permissions": {"defaultMode": "plan"}})
+        self.assertEqual(roznice[0]["bylo"], {"availableModels": ["opus"]})
+        nowe, _ = self.zastosuj({"pole_profilu:ustawienia": None}, nowe)
+        self.assertEqual(nowe["ustawienia.json"], {})
+
+    def test_ta_sama_wartosc_bez_roznicy_i_dawny_uklad(self) -> None:
+        self.pliki["zmienne.json"] = {"ustaw": {"API_TIMEOUT_MS": "30000"}}
+        nowe, roznice = self.zastosuj({"zmienna:API_TIMEOUT_MS": 30000})
+        self.assertEqual((nowe, roznice), (self.pliki, []))
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_silnik(self.pliki, {"silnik:zmienna:API_TIMEOUT_MS": 5}, self.s, uklad="dawny")
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertIn(ck.POWOD_DAWNEGO_UKLADU, kontekst.exception.komunikat)
+
+    def test_jedna_zla_zmiana_odrzuca_calosc(self) -> None:
+        self.odmowa({"zmienna:DISABLE_TELEMETRY": "1", "zmienna:ANTHROPIC_API_KEY": "sk"})
+
+    def test_rozdzielenie_zmian(self) -> None:
+        pola, silnika = cz.rozdziel_zmiany({"model": "x", "silnik:flaga:--verbose": True})
+        self.assertEqual((pola, silnika), ({"model": "x"}, {"silnik:flaga:--verbose": True}))
+
+    def test_start_przechodzi_zmiane(self) -> None:
+        pola = ck.pola_silnika_miejsca(self.s, {"projekt": "wlasciciel", "uklad": "nowy", "pliki": self.pliki})
+        zmiany = {p["pole"]: p["start"] for p in pola if p["start"] is not None and p["edytowalne"]}
+        self.assertGreaterEqual(len(zmiany), 5)
+        nowe, _ = cz.zastosuj_silnik(self.pliki, zmiany, self.s)
+        self.assertEqual(nowe["narzedzia.json"], {"wbudowane": ["Bash", "Read"]})
+        self.assertEqual(nowe["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
+
+
+@unittest.skipUnless((PRAWDZIWE_REPOZYTORIUM / ck.PLIK_KATALOGU_SILNIKA).is_file(), "brak katalogu silnika na tym serwerze")
+class TestPrawdziwegoKatalogu(unittest.TestCase):
+    def test_wszystkie_pozycje_czytelne_i_kazda_edytowalna_da_sie_usunac(self) -> None:
+        silnik = ck.opis_silnika(PRAWDZIWE_REPOZYTORIUM)
+        self.assertTrue(silnik["dostepny"], silnik["powod"])
+        self.assertEqual(silnik["pominiete"], 0)
+        self.assertGreater(len(silnik["pola"]), 1000)
+        pliki = pliki_puste()
+        for opis in silnik["pola"]:
+            if opis["edytowalne"]:
+                with self.subTest(pozycja=opis["id"]):
+                    self.assertEqual(cz.zastosuj_silnik(pliki, {opis["pole"]: None}, silnik), (pliki, []))
+        for projekt in ("wlasciciel", "lynx"):
+            pola = ck.pola_silnika_miejsca(silnik, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
+            for opis in pola:
+                if opis["start"] is not None and opis["edytowalne"]:
+                    with self.subTest(projekt=projekt, pozycja=opis["id"]):
+                        cz.zastosuj_silnik(pliki, {opis["pole"]: opis["start"]}, silnik)
