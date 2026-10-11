@@ -44,6 +44,16 @@ class TestUstawienPrzedsionka(unittest.TestCase):
             self.assertEqual(ustawienia.katalog_logow, Path(tmp) / "probny" / "wyjscie" / "logs")
             self.assertEqual(json.loads(produkcja.read_text(encoding="utf-8"))["katalog_logow"], "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production")
 
+    def test_kopia_testowa_nie_dostaje_dziennika_akcji_produkcji_z_pliku_startowego(self) -> None:
+        """Instalator wpisuje `katalog_logow` do ustawień produkcji; test sprzed instalacji nie może go przejąć z pliku startowego (zapis utworzyłby katalog produkcji)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            produkcja = Path(tmp) / "produkcja.json"
+            produkcja.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-diagnostic"}), encoding="utf-8")
+            with mock.patch.object(usluga_probna, "USTAWIENIA_PRODUKCYJNE", produkcja):
+                dane = usluga_probna.ustawienia_wersji()
+        self.assertNotIn("katalog_logow", dane)
+        self.assertIn("sasiedzi", dane)
+
 
 if __name__ == "__main__":
     unittest.main()

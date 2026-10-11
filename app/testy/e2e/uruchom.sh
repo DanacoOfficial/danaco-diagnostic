@@ -70,7 +70,7 @@ trap sprzatanie EXIT
 for alias in "${SERWERY[@]}"; do
 	ssh -o BatchMode=yes "$alias" "sudo -n install -d -m 0700 $ZDALNY"
 	tar -C "$APLIKACJA/.." --exclude='__pycache__' -c "${KOPIOWANE[@]}" | ssh -o BatchMode=yes "$alias" "sudo -n tar -x --no-same-owner -C $ZDALNY"
-	ssh -o BatchMode=yes "$alias" "sudo -n sh -c '$WYBOR_USTAWIEN; exec python3 -I -c \"\$0\" \"\$u\" \"\$1\"' 'import json,os,sys; d=json.load(open(sys.argv[1])); z=sys.argv[2]; s=next((p for p in (z+\"/diagnostic-config\", z+\"/app/diagnostic-config\") if os.path.isdir(p)), z)+\"/ustawienia-\"+d[\"serwer\"]+\".json\"; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else [])]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=z+\"/odwiedziny\"; json.dump(d,open(z+\"/ustawienia.json\",\"w\"))' $ZDALNY"
+	ssh -o BatchMode=yes "$alias" "sudo -n sh -c '$WYBOR_USTAWIEN; exec python3 -I -c \"\$0\" \"\$u\" \"\$1\"' 'import json,os,sys; d=json.load(open(sys.argv[1])); z=sys.argv[2]; s=next((p for p in (z+\"/diagnostic-config\", z+\"/app/diagnostic-config\") if os.path.isdir(p)), z)+\"/ustawienia-\"+d[\"serwer\"]+\".json\"; [d.setdefault(k,v) for k,v in (json.load(open(s)).items() if os.path.exists(s) else []) if k!=\"katalog_logow\"]; d.setdefault(\"odwiedziny\",{})[\"katalog_danych\"]=z+\"/odwiedziny\"; json.dump(d,open(z+\"/ustawienia.json\",\"w\"))' $ZDALNY"
 done
 
 sudo -n systemd-run --quiet --unit="$JEDNOSTKA" --collect --working-directory="$APLIKACJA" \

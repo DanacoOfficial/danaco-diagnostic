@@ -37,7 +37,9 @@ def ustawienia_wersji() -> dict:
     szablon = szablony / f"ustawienia-{dane['serwer']}.json"
     if szablon.is_file():
         for klucz, wartosc in json.loads(szablon.read_text(encoding="utf-8")).items():
-            dane.setdefault(klucz, wartosc)
+            # Dziennik akcji produkcji wpisuje instalator; z pliku startowego nie trafia do kopii testowej (jej zapis tworzyłby katalog produkcji).
+            if klucz != "katalog_logow":
+                dane.setdefault(klucz, wartosc)
     return dane
 
 
