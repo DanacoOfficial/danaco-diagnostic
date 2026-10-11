@@ -1,4 +1,4 @@
-"""Rejestr i zapis miejsc w nowym układzie `danaco-<projekt>-config/<miejsce>/` (osiem plików JSON): obraz miejsca z `pliki` i `uklad`,
+"""Rejestr i zapis miejsc w nowym układzie `danaco-<projekt>-config/<miejsce>/` (dziewięć plików JSON): obraz miejsca z `pliki` i `uklad`,
 pierwszeństwo nowego układu, zapis kilku plików jedną zmianą tą samą drogą co dotąd (podgląd, akcja, blokada, kandydat, złożenie z próbą, git),
 wycofanie przy błędzie, znacznik wersji obejmujący wszystkie pliki i odmowa zapisu przez dowiązania.
 
@@ -26,9 +26,9 @@ from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, 
 ID = "diagnostic/asystent"
 SCIEZKA_NOWA = "danaco-code-cli-config/danaco-diagnostic-config/asystent"
 SCIEZKA_DAWNA = "danaco-code-cli-config/danaco-diagnostic/asystent"
-PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
+PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 
-# Miejsce w nowym układzie: pięć plików, bez `zmienne.json`, `flagi.json` i `skille.json` (brak pliku = brak ustawień tej grupy).
+# Miejsce w nowym układzie: pięć plików, bez `zmienne.json`, `flagi.json`, `skille.json` i `polityka.json` (brak pliku = brak ustawień tej grupy).
 PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
     "miejsce.json": {
         "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "aplikacja",
@@ -42,7 +42,7 @@ PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
 }
 
 ATRAPA_NOWEGO_UKLADU = '''#!/usr/bin/env python3
-"""Atrapa danaco-code-cli dla miejsc w nowym układzie (danaco-<projekt>-config/<miejsce>/, osiem plików): zloz z próbą albo --bez-proby."""
+"""Atrapa danaco-code-cli dla miejsc w nowym układzie (danaco-<projekt>-config/<miejsce>/, dziewięć plików): zloz z próbą albo --bez-proby."""
 import hashlib, json, shutil, sys
 from pathlib import Path
 
@@ -481,8 +481,8 @@ class TestBezDowiazan(PodstawaNowegoUkladu):
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertEqual((prawdziwy / "narzedzia.json").read_text(encoding="utf-8"), przed)
 
-    def test_tylko_osiem_plikow_nowego_ukladu(self) -> None:
-        for sciezka in ("README.md", "tresc/styl.md", "../danaco-diagnostic/asystent/miejsce.json", "agenci/wykonawca.md"):
+    def test_tylko_dziewiec_plikow_nowego_ukladu(self) -> None:
+        for sciezka in ("README.md", "tresc/styl.md", "../danaco-diagnostic/asystent/miejsce.json", "agenci/wykonawca.md", "polityka.json.nowy", "polityka/polityka.json"):
             self.assertEqual(self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {sciezka: "x"}).kod, "cel-niedozwolony", sciezka)
 
 
@@ -532,9 +532,10 @@ def pozycja_code_cli(identyfikator: str, plik: str, sciezka: str, typ: str, **re
 
 
 KATALOG_CODE_CLI_PROBNY = {"format": 1, "wersja_silnika": "2.1.296", "pozycje": [
-    pozycja_code_cli("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst"),
+    pozycja_code_cli("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", plik_polityki="polityka.json", sciezka_polityki="env.DISABLE_TELEMETRY"),
     pozycja_code_cli("narzedzie:Grep", "narzedzia.json", "wbudowane", "logiczny", znaczenie={"true": "dostępne", "false": "wyłączone"}),
-    pozycja_code_cli("ustawienie:autoCompactWindow", "ustawienia.json", "autoCompactWindow", "liczba", min=100000, max=1000000),
+    pozycja_code_cli("ustawienie:autoCompactWindow", "ustawienia.json", "autoCompactWindow", "liczba", min=100000, max=1000000,
+                     plik_polityki="polityka.json", sciezka_polityki="autoCompactWindow"),
     pozycja_code_cli("flaga:--model", "flagi.json", "ustaw.--model", "tekst", wyliczana=True, edytowalna=False,
                     powod="Flagę wylicza składanie z pola model pliku miejsca."),
 ]}
@@ -576,6 +577,53 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
             self.assertEqual(zapis.ryzyko_zmiany([roznica("miejsce.json", sciezka)])["poziom"], "niskie", sciezka)
         self.assertEqual(zapis.ryzyko_zmiany([roznica("ustawienia.json", "autoCompactWindow")])["poziom"], "srednie")
         self.assertEqual(zapis.ryzyko_zmiany([roznica("zmienne.json", "ustaw.DISABLE_TELEMETRY")])["poziom"], "niskie")
+
+    def zatwierdz_plik_miejsca(self, nazwa: str, dane: dict[str, Any]) -> None:
+        (self.s.katalog_miejsca() / nazwa).write_text(serializuj(dane), encoding="utf-8")
+        git(self.s.korzen, "add", "-A")
+        git(self.s.korzen, "commit", "--quiet", "-m", f"Plik {nazwa} w miejscu")
+
+    def test_przeniesienie_pozycji_do_polityki_jednym_zatwierdzeniem(self) -> None:
+        ustawienia = {**json.loads(self.s.plik("ustawienia.json")), "autoCompactWindow": 400000}
+        self.zatwierdz_plik_miejsca("ustawienia.json", ustawienia)
+        poziom = {"code-cli:ustawienie:autoCompactWindow": "polityka"}
+        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:ustawienie:autoCompactWindow": 500000}, "poziomy": poziom})
+        self.assertEqual(podglad["pliki_zmienione"], ["polityka.json", "ustawienia.json"])
+        roznica = podglad["roznice_pol"][0]
+        self.assertEqual((roznica["bylo"], roznica["jest"], roznica["poziom_bylo"], roznica["poziom_jest"], roznica["plik"], roznica["plik_bylo"]),
+                         (400000, 500000, "miejsce", "polityka", "polityka.json", "ustawienia.json"))
+        self.assertEqual(podglad["ryzyko"]["poziom"], "srednie")
+        config_akcje.wykonaj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})
+        self.assertEqual(json.loads(self.s.plik("polityka.json")), {"autoCompactWindow": 500000})
+        self.assertNotIn("autoCompactWindow", json.loads(self.s.plik("ustawienia.json")))
+        self.assertEqual(sorted(p for p in git(self.s.korzen, "show", "--name-only", "--format=", "HEAD").splitlines() if p),
+                         [f"{SCIEZKA_NOWA}/polityka.json", f"{SCIEZKA_NOWA}/ustawienia.json"])
+        odczyt = zapis.szczegoly_miejsca(self.s.u, ID)
+        self.assertEqual(odczyt["pliki"]["polityka.json"], {"autoCompactWindow": 500000})
+        self.assertIn(":", odczyt["wersja"])
+
+    def test_zmiana_wartosci_zostaje_w_polityce_a_powrot_przenosi_z_powrotem(self) -> None:
+        self.zatwierdz_plik_miejsca("polityka.json", {"env": {"DISABLE_TELEMETRY": "1"}, "language": "polski"})
+        podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:zmienna:DISABLE_TELEMETRY": "0"}})
+        self.assertEqual(podglad["pliki_zmienione"], ["polityka.json"], "bez wskazanego poziomu pozycja zostaje tam, gdzie jest")
+        self.assertEqual(json.loads(zapis.wczytaj_propozycje(self.s.u, podglad["propozycja"])["pliki"]["polityka.json"]), {"env": {"DISABLE_TELEMETRY": "0"}, "language": "polski"})
+        powrot = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "poziomy": {"code-cli:zmienna:DISABLE_TELEMETRY": "miejsce"}})
+        self.assertEqual(powrot["pliki_zmienione"], ["polityka.json", "zmienne.json"], "poziom bez nowej wartości przenosi bieżącą wartość")
+        pliki = zapis.wczytaj_propozycje(self.s.u, powrot["propozycja"])["pliki"]
+        self.assertEqual(json.loads(pliki["zmienne.json"]), {"ustaw": {"DISABLE_TELEMETRY": "1"}})
+        self.assertEqual(json.loads(pliki["polityka.json"]), {"language": "polski"}, "pusty `env` znika razem z ostatnią zmienną")
+
+    def test_poziomy_odmowy(self) -> None:
+        def odmowa(zadanie: dict[str, Any]) -> BladAkcji:
+            with self.assertRaises(BladAkcji) as kontekst:
+                zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, **zadanie})
+            return kontekst.exception
+
+        self.assertEqual(odmowa({"pola": {"code-cli:narzedzie:Grep": True}, "poziomy": {"code-cli:narzedzie:Grep": "polityka"}}).kod, "cel-niedozwolony")
+        self.assertEqual(odmowa({"pola": {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}, "poziomy": {"code-cli:zmienna:DISABLE_TELEMETRY": "inny"}}).kod, "zle-zadanie")
+        self.assertEqual(odmowa({"poziomy": {"nazwa": "polityka"}}).kod, "zle-zadanie")
+        self.assertEqual(odmowa({"poziomy": ["code-cli:zmienna:DISABLE_TELEMETRY"]}).kod, "zle-zadanie")
+        self.assertEqual(odmowa({"pola": {"code-cli:flaga:--model": "x"}, "poziomy": {"code-cli:flaga:--model": "polityka"}}).kod, "cel-niedozwolony")
 
     def test_podglad_pokazuje_wartosc_z_pliku_jako_bylo(self) -> None:
         plik = self.s.katalog_miejsca() / "ustawienia.json"

@@ -1435,9 +1435,9 @@ repozytorium konfiguracji ma dawną nazwę pliku, czytany jest `opcje/silnik.jso
 Pozycja ma `id` w postaci `<rodzaj>:<nazwa>`, plik i ścieżkę w konfiguracji miejsca, `typ` (`logiczny`, `wybor`, `liczba`, `tekst`, `json`) z listą wartości albo
 zakresem, prosty opis dla właściciela (`co_robi`, `polecam`, `dlaczego`), grupę, decyzję, blokadę (`zabronione` z `powod`) i wartość startową osobno dla miejsc projektu
 `wlasciciel` oraz dla miejsc aplikacji. Adres pola w API i interfejsie to `code-cli:<id>` (np. `code-cli:zmienna:DISABLE_TELEMETRY`); opis pola (klucz `code_cli` odpowiedzi katalogu opcji) niesie plik,
-ścieżkę, typ, opcje, powód blokady, wartość startową i bieżącą. Konfiguracja miejsca w układzie nowym to osiem plików w katalogu
-`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`: `miejsce.json`, `zmienne.json`, `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`
-i `instrukcja.json` (schemat: `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
+ścieżkę, typ, opcje, powód blokady, wartość startową i bieżącą. Konfiguracja miejsca w układzie nowym to osiem plików i dziewiąty, opcjonalny w katalogu
+`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`: `miejsce.json`, `zmienne.json`, `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`,
+`instrukcja.json` i `polityka.json` (polityka zarządzana miejsca; brak pliku = pusta; schemat: `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
 zmienia tylko ten plik (wartości zmiennych zawsze tekstem; narzędzie wbudowane to nazwa na liście `wbudowane`; polecenia hooków wyłącznie z `/usr/local/sbin/`). Odrzucane są
 pozycje zabronione (61), pola wyliczane przez składanie z innego pola (35; np. `--model` z `model` w `miejsce.json`, pokazywane przy polu źródłowym), pozycje
 nieedytowalne (153) oraz wartości zakazane (`CLAUDE_CODE_EXTRA_BODY` z kluczem `system`, `NODE_TLS_REJECT_UNAUTHORIZED` równe `0`); odmowa niesie powód z katalogu
@@ -1446,7 +1446,13 @@ albo ustawiane przez Code CLI (decyzja `ustawia_silnik` w katalogu) są w interf
 zatwierdzenie, publikacja) i obejmuje wszystkie zmienione pliki miejsca. Miejsca w dawnym układzie (`danaco-<projekt>/<miejsce>/miejsce.json` z `tresc/`) pokazują pozycje
 Code CLI tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”; przeniesienie i składanie z nowego układu wprowadza osobna sesja (`2e61e2b8`).
 Moduły: `config_katalog.py`, `config_zmiany.py` (katalog i zmiany), `config_rejestr.py`, `config_nakladka.py`, `config_zapis.py` (obraz miejsca w pamięci, nakładka i zapis),
-komponent `config-code-cli` w `config-miejsce` (sekcja „Code CLI”: grupy, wyszukiwarka, filtr „zmienione / wszystkie”, przycisk „Wartość startowa”). Podgląd pokazuje ryzyko
+Poziom polityki: 905 pozycji katalogu (ustawienia i zmienne; pola `plik_polityki` i `sciezka_polityki`: klucz ustawienia albo `env.<NAZWA>`) może stać w pliku
+podstawowym (poziom „miejsce”) albo w `polityka.json` (poziom „polityka”), nigdy w obu. Wartość bieżąca to wartość z pliku podstawowego, a gdy jej tam nie ma — z polityki;
+zmiana zostaje w pliku, w którym pozycja jest (domyślnie w podstawowym), a pole `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}`) przenosi pozycję między
+plikami w jednej zmianie (bez nowej wartości przenosi bieżącą). Zablokowane pozycje i wartości zakazane są sprawdzane na obu poziomach, a zmiana polityki ma ocenę ryzyka „średnie”.
+Pola miejsca `izolacja.bwrap` i `izolacja.ukryj_polityke_anthropic` (miejsca właściciela mają to drugie ustawione) są polami formularza zmiany konfiguracji i zostają nietknięte przy
+zmianie innych pól. Składanie `polityka.json` w `danaco-code-cli` wprowadza druga sesja; do tego czasu próba Code CLI przy zapisie takiego pliku może zakończyć się odmową i cofnięciem zmiany.
+Komponent `config-code-cli` w `config-miejsce` (sekcja „Code CLI”: grupy, wyszukiwarka, filtr „zmienione / wszystkie”, przycisk „Wartość startowa”, poziom pozycji i przełącznik „Na poziomie polityki”). Podgląd pokazuje ryzyko
 (niskie, średnie, wysokie), wartości „było → będzie” z plików miejsca i różnice złożonych plików. Ocena ryzyka jest średnia także dla pozycji zapisanych w `miejsce.json` pod polami
 bezpieczeństwa (konto, terytorium, izolacja, szablon, wyjątek). Wartości JSON są ograniczone do 32 poziomów zagnieżdżenia; tekst zakazanej zmiennej, którego nie da się sprawdzić
 (zbyt głębokie zagnieżdżenie), jest odrzucany, a klucz zakazany w katalogu (np. `system`) jest rozpoznawany bez względu na wielkość liter.

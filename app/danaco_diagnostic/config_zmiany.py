@@ -2,7 +2,7 @@
 
 Moduł jest czysty (nie czyta ani nie zapisuje plików): dostaje pola miejsca, katalog z `config_katalog.zbuduj` i żądane zmiany,
 a zwraca nowe pola z listą różnic. Ostateczną kontrolę poprawności wykonuje `danaco-code-cli zloz` na kandydacie (`config_nakladka`).
-Pozycje Code CLI (`code-cli:<id>`) zmienia `zastosuj_code_cli` na obrazie ośmiu plików miejsca (`pliki`), według katalogu Code CLI.
+Pozycje Code CLI (`code-cli:<id>`) zmienia `zastosuj_code_cli` na obrazie dziewięciu plików miejsca (`pliki`), według katalogu Code CLI; pozycja z poziomem polityki jest w pliku podstawowym albo w `polityka.json`.
 """
 
 import copy
@@ -11,8 +11,10 @@ import re
 from typing import Any
 
 from .config_katalog import (
-    MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, PRZEDROSTEK_CODE_CLI, SCIEZKA_CALEGO_PLIKU, SEKCJE_TRESCI, UKLAD_NOWY,
-    czesci_sciezki, wartosc_pola_code_cli,
+    MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIK_POLITYKI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, POZIOM_MIEJSCA, POZIOM_OBU, POZIOM_POLITYKI, PRZEDROSTEK_CODE_CLI,
+    SCIEZKA_CALEGO_PLIKU, SEKCJE_TRESCI, UKLAD_NOWY,
+    czesci_sciezki, czesci_sciezki_polityki, poziom_pola_code_cli, sciezka_polityki_pozycji, wartosc_pola_code_cli, wartosc_podstawowa_code_cli,
+    wartosc_polityki_code_cli,
 )
 from .uwierzytelnianie import BladAkcji
 
@@ -394,7 +396,7 @@ def _narzedzia_domyslne(code_cli: dict[str, Any]) -> list[str]:
     return sorted(o["nazwa"] for o in code_cli.get("pola", []) if o.get("rodzaj") == "narzedzie" and o["edytowalne"] and o.get("istnieje_w_wersji") is not False)
 
 
-def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, code_cli: dict[str, Any]) -> None:
+def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, code_cli: dict[str, Any], poziom: str | None = None) -> None:
     plik, sciezka = opis["plik"], opis["sciezka"]
     dane = nowe.setdefault(plik, {})
     if opis.get("rodzaj") == "narzedzie" and plik == "narzedzia.json":
@@ -408,8 +410,38 @@ def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: A
     if sciezka == SCIEZKA_CALEGO_PLIKU:
         nowe[plik] = copy.deepcopy(wartosc) if wartosc is not None else {}
         return
+    if opis.get("sciezka_polityki"):
+        _nalozenie_z_poziomem(nowe, opis, wartosc, poziom)
+        return
     czesci = czesci_sciezki(plik, sciezka)
     _ustaw_w_pliku(dane, czesci, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+
+
+def _usun_z_polityki(nowe: dict[str, dict[str, Any]], czesci: list[str]) -> None:
+    """Usunięcie klucza z `polityka.json`; puste obiekty po drodze (np. `env` bez zmiennych) znikają razem z ostatnim kluczem."""
+    polityka = nowe.get(PLIK_POLITYKI)
+    if not isinstance(polityka, dict):
+        return
+    _ustaw_w_pliku(polityka, czesci, None)
+    for glebokosc in range(len(czesci) - 1, 0, -1):
+        rodzic = _wartosc_w(polityka, czesci[:glebokosc])
+        if not (isinstance(rodzic, dict) and not rodzic):
+            break
+        _ustaw_w_pliku(polityka, czesci[:glebokosc], None)
+
+
+def _nalozenie_z_poziomem(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, poziom: str | None) -> None:
+    """Pozycja z poziomem polityki: wartość trafia do pliku podstawowego (`miejsce`) albo do `polityka.json` (`polityka`) i znika z drugiego pliku, więc
+    nigdy nie jest w obu naraz. Bez wskazanego poziomu zostaje na bieżącym (domyślnie w pliku podstawowym); `None` usuwa klucz z obu plików."""
+    czesci = czesci_sciezki(opis["plik"], opis["sciezka"])
+    czesci_polityki = czesci_sciezki_polityki(opis["sciezka_polityki"])
+    docelowy = poziom or (POZIOM_POLITYKI if poziom_pola_code_cli(opis, nowe) == POZIOM_POLITYKI else POZIOM_MIEJSCA)
+    if wartosc is None or docelowy == POZIOM_MIEJSCA:
+        _ustaw_w_pliku(nowe.setdefault(opis["plik"], {}), czesci, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+        _usun_z_polityki(nowe, czesci_polityki)
+        return
+    _ustaw_w_pliku(nowe.setdefault(PLIK_POLITYKI, {}), czesci_polityki, copy.deepcopy(_do_pliku(opis, czesci, wartosc)))
+    _ustaw_w_pliku(nowe.setdefault(opis["plik"], {}), czesci, None)
 
 
 def _miejsce_surowe(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
@@ -426,6 +458,15 @@ def _miejsce_surowe(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
     return None
 
 
+def _miejsce_surowe_polityki(opis: dict[str, Any]) -> tuple[str, list[str]] | None:
+    """Miejsce w `polityka.json`, w którym pozycja zablokowana pojawiłaby się wpisana wprost: klucz ustawienia albo zmienna w `env`.
+    Sam obiekt `env` jest w polityce zwykłym pojemnikiem zmiennych (każda zmienna ma własną pozycję i własne blokady), więc nie jest tu blokowany."""
+    if opis.get("rodzaj") == "ustawienie" and opis["nazwa"] == "env":
+        return None
+    sciezka_polityki = sciezka_polityki_pozycji(opis.get("rodzaj"), opis["nazwa"])
+    return (PLIK_POLITYKI, czesci_sciezki_polityki(sciezka_polityki)) if sciezka_polityki else None
+
+
 def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], code_cli: dict[str, Any]) -> None:
     """Reguły plików po wszystkich zmianach (także zmian całych obiektów): blokady, wartości zakazane, zmienne tekstem, narzędzia, hooki."""
     for opis in code_cli.get("pola", []):
@@ -435,23 +476,29 @@ def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], code_
             if wartosc_pola_code_cli(opis, nowe) and not wartosc_pola_code_cli(opis, stare):
                 raise _odmowa(f"Narzędzia „{opis['nazwa']}” nie można włączyć: {opis['powod']}")
             continue
-        miejsce = _miejsce_surowe(opis)
-        if miejsce is None:
-            continue
-        plik, czesci = miejsce
-        bylo, jest = _wartosc_w(stare.get(plik), czesci), _wartosc_w(nowe.get(plik), czesci)
-        if jest is not None and jest != bylo:
-            raise _odmowa(f"Pozycji „{opis['etykieta']}” nie wpisuje się w {plik}: {opis['powod']}")
+        # Zablokowana pozycja nie może się pojawić wpisana wprost w żadnym z plików: w podstawowym ani w polityce zarządzanej.
+        miejsca = [m for m in (_miejsce_surowe(opis), _miejsce_surowe_polityki(opis)) if m is not None]
+        for plik, czesci in miejsca:
+            bylo, jest = _wartosc_w(stare.get(plik), czesci), _wartosc_w(nowe.get(plik), czesci)
+            if jest is not None and jest != bylo:
+                raise _odmowa(f"Pozycji „{opis['etykieta']}” nie wpisuje się w {plik}: {opis['powod']}")
     for opis in code_cli.get("pola", []):
         if opis.get("zakazane_wartosci") and opis["plik"] in PLIKI_MIEJSCA:
-            jest = wartosc_pola_code_cli(opis, nowe)
-            if jest != wartosc_pola_code_cli(opis, stare):
-                sprawdz_zakazane_wartosci(opis, jest)
+            for odczyt in (wartosc_podstawowa_code_cli, wartosc_polityki_code_cli):
+                jest = odczyt(opis, nowe)
+                if jest != odczyt(opis, stare):
+                    sprawdz_zakazane_wartosci(opis, jest)
+        if opis.get("sciezka_polityki") and poziom_pola_code_cli(opis, nowe) == POZIOM_OBU and poziom_pola_code_cli(opis, stare) != POZIOM_OBU:
+            raise _zle(f"Pozycja „{opis['etykieta']}” byłaby jednocześnie w {opis['plik']} i w {PLIK_POLITYKI}; ustaw ją na jednym poziomie (miejsca albo polityki).")
     zmienne, zmienne_stare = nowe.get("zmienne.json") or {}, stare.get("zmienne.json") or {}
     if zmienne.get("ustaw") != zmienne_stare.get("ustaw"):
         ustaw = zmienne.get("ustaw", {})
         if not isinstance(ustaw, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in ustaw.items()):
             raise _zle("Plik zmienne.json: „ustaw” musi być obiektem {NAZWA: tekst}; wartości zmiennych są zawsze tekstem.")
+    srodowisko_polityki, srodowisko_polityki_stare = (nowe.get(PLIK_POLITYKI) or {}).get("env"), (stare.get(PLIK_POLITYKI) or {}).get("env")
+    if srodowisko_polityki != srodowisko_polityki_stare and srodowisko_polityki is not None:
+        if not isinstance(srodowisko_polityki, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in srodowisko_polityki.items()):
+            raise _zle(f"Plik {PLIK_POLITYKI}: „env” musi być obiektem {{NAZWA: tekst}}; wartości zmiennych są zawsze tekstem.")
     narzedzia, narzedzia_stare = nowe.get("narzedzia.json") or {}, stare.get("narzedzia.json") or {}
     if narzedzia.get("wbudowane") != narzedzia_stare.get("wbudowane") and "wbudowane" in narzedzia:
         lista = narzedzia["wbudowane"]
@@ -471,13 +518,22 @@ def _sprawdz_pliki(stare: dict[str, Any], nowe: dict[str, dict[str, Any]], code_
                 dodatkowe[zdarzenie] = sprawdz_hooki(zdarzenie, lista)
 
 
-def zastosuj_code_cli(pliki: dict[str, Any], zmiany: Any, code_cli: dict[str, Any] | None = None, uklad: str = UKLAD_NOWY) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+def zastosuj_code_cli(pliki: dict[str, Any], zmiany: Any, code_cli: dict[str, Any] | None = None, uklad: str = UKLAD_NOWY,
+                      poziomy: Any = None) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Nowy obraz plików miejsca po zmianach `{"code-cli:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, sciezka, bylo, jest}`.
 
     `code_cli` to sekcja `code_cli` z `config_katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
-    `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane."""
+    `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane.
+
+    `poziomy` (`{"code-cli:<id>": "miejsce" | "polityka"}`) wskazuje, w którym pliku ma być pozycja z poziomem polityki: w podstawowym (`miejsce`) albo
+    w `polityka.json` (`polityka`). Pozycja bez wskazania zostaje tam, gdzie jest (domyślnie w podstawowym), a przeniesienie usuwa ją z drugiego pliku w tej samej
+    zmianie; pozycja o wskazanym poziomie bez nowej wartości jest przenoszona z bieżącą wartością. Różnica pozycji z poziomem polityki niesie dodatkowo
+    `poziom_bylo` i `poziom_jest`, a `plik` to plik, w którym pozycja jest po zmianie (`plik_bylo` — przed zmianą)."""
     if not isinstance(zmiany, dict):
         raise _zle("Zmiany pozycji Code CLI muszą być obiektem {\"code-cli:<id>\": wartość}.")
+    if poziomy is not None and not isinstance(poziomy, dict):
+        raise _zle("Poziomy pozycji muszą być obiektem {\"code-cli:<id>\": \"miejsce\" albo \"polityka\"}.")
+    poziomy = poziomy or {}
     if code_cli is None or not code_cli.get("dostepny"):
         raise _odmowa(f"Pozycji Code CLI nie można teraz zmienić: {(code_cli or {}).get('powod') or 'brak katalogu Code CLI.'}")
     if uklad != UKLAD_NOWY:
@@ -486,18 +542,35 @@ def zastosuj_code_cli(pliki: dict[str, Any], zmiany: Any, code_cli: dict[str, An
     stare = {nazwa: copy.deepcopy(dane) if isinstance(dane, dict) else {} for nazwa, dane in (pliki or {}).items()}
     nowe = copy.deepcopy(stare)
     roznice: list[dict[str, Any]] = []
-    for adres, surowa in zmiany.items():
+    for adres in [*zmiany, *(a for a in poziomy if a not in zmiany)]:
         opis = opisy.get(adres)
         if opis is None:
             raise _zle(f"Pozycja „{adres}” nie istnieje w katalogu Code CLI.")
         if not opis["edytowalne"]:
             raise _odmowa(f"Pozycja „{opis['etykieta']}” nie jest edytowalna: {opis['powod']}")
-        wartosc = sprawdz_wartosc_code_cli(opis, surowa)
-        sprawdz_zakazane_wartosci(opis, wartosc)
-        bylo = wartosc_pola_code_cli(opis, nowe)
-        _nalozenie(nowe, opis, wartosc, code_cli)
-        jest = wartosc_pola_code_cli(opis, nowe)
-        if bylo != jest:
-            roznice.append({"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "sciezka": opis["sciezka"], "bylo": bylo, "jest": jest})
+        poziom = poziomy.get(adres)
+        if poziom not in (None, POZIOM_MIEJSCA, POZIOM_POLITYKI):
+            raise _zle(f"Pozycja „{opis['etykieta']}”: poziom to „{POZIOM_MIEJSCA}” albo „{POZIOM_POLITYKI}”.")
+        if poziom == POZIOM_POLITYKI and not opis.get("sciezka_polityki"):
+            raise _odmowa(f"Pozycja „{opis['etykieta']}” nie ma poziomu polityki zarządzanej: ustawia się ją tylko w pliku {opis['plik']}.")
+        z_polityka = bool(opis.get("sciezka_polityki"))
+        bylo, poziom_bylo = wartosc_pola_code_cli(opis, nowe), poziom_pola_code_cli(opis, nowe)
+        if adres in zmiany:
+            wartosc = sprawdz_wartosc_code_cli(opis, zmiany[adres])
+            sprawdz_zakazane_wartosci(opis, wartosc)
+        elif bylo is None:
+            continue  # poziom wskazany dla pozycji nieustawionej: nie ma czego przenosić
+        else:
+            wartosc = sprawdz_wartosc_code_cli(opis, bylo)
+        _nalozenie(nowe, opis, wartosc, code_cli, poziom)
+        jest, poziom_jest = wartosc_pola_code_cli(opis, nowe), poziom_pola_code_cli(opis, nowe)
+        if bylo != jest or (z_polityka and poziom_bylo != poziom_jest):
+            roznica = {"pole": adres, "etykieta": opis["etykieta"], "plik": opis["plik"], "sciezka": opis["sciezka"], "bylo": bylo, "jest": jest}
+            if z_polityka:
+                roznica.update(
+                    plik=PLIK_POLITYKI if poziom_jest == POZIOM_POLITYKI else opis["plik"], plik_bylo=PLIK_POLITYKI if poziom_bylo in (POZIOM_POLITYKI, POZIOM_OBU) else opis["plik"],
+                    poziom_bylo=poziom_bylo, poziom_jest=poziom_jest,
+                )
+            roznice.append(roznica)
     _sprawdz_pliki(stare, nowe, code_cli)
     return nowe, roznice

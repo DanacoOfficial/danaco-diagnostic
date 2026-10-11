@@ -409,7 +409,7 @@ def zapisz_dane(katalog: Path, teraz: float, tmp: Path) -> None:
 
 
 def dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
-    """Odpowiedzi tras miejsca, podglądu i akcji zapisu dla miejsca w nowym układzie (`danaco-<projekt>-config/<miejsce>/`, osiem plików) oraz
+    """Odpowiedzi tras miejsca, podglądu i akcji zapisu dla miejsca w nowym układzie (`danaco-<projekt>-config/<miejsce>/`, dziewięć plików) oraz
     odpowiedź miejsca w dawnym układzie (pozycje Code CLI tylko do odczytu), z prawdziwego kodu zaplecza na próbnych repozytoriach. Zmiany
     pozycji Code CLI nakłada atrapa `config_zmiany.zastosuj_code_cli` z testów zapisu, więc dane nie zależą od katalogu Code CLI serwera."""
     from danaco_diagnostic import config_zmiany

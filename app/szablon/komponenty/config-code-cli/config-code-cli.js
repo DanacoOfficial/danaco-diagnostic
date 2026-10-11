@@ -27,10 +27,15 @@ const ETYKIETY_DECYZJI = {
 const OCENY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 const PRAWDA_TEKSTEM = new Set(["1", "true", "tak", "yes", "on"]);
 
-const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const POZIOM_MIEJSCA = "miejsce";
+const POZIOM_POLITYKI = "polityka";
+const ETYKIETY_POZIOMOW = { miejsce: "miejsce", polityka: "polityka", oba: "miejsce i polityka (błąd)" };
+
+const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function wyczyscZmiany() {
   stanCodeCli.zmiany.clear();
+  stanCodeCli.poziomy.clear();
   stanCodeCli.surowe.clear();
   for (const id of stanCodeCli.numery.keys()) stanCodeCli.numery.set(id, stanCodeCli.numery.get(id) + 1);
   Object.assign(stanCodeCli, { podglad: null, trwaPodglad: false, bladPodgladu: null });
@@ -90,18 +95,51 @@ function odczytajSciezke(obiekt, sciezka) {
   return biezacy;
 }
 
+/* Ścieżka pozycji w `polityka.json`: `env.<NAZWA>` to zmienna (nazwa jest jednym kluczem), reszta to klucz ustawienia z kropkami. */
+function wartoscWPolityce(p, dane) {
+  const polityka = dane.pliki && dane.pliki["polityka.json"];
+  if (!p.sciezka_polityki || !polityka || typeof polityka !== "object") return undefined;
+  if (p.sciezka_polityki.startsWith("env.")) {
+    const env = polityka.env;
+    return env && typeof env === "object" && Object.prototype.hasOwnProperty.call(env, p.sciezka_polityki.slice(4)) ? env[p.sciezka_polityki.slice(4)] : undefined;
+  }
+  return odczytajSciezke(polityka, p.sciezka_polityki);
+}
+
+function wartoscPodstawowa(p, dane) {
+  const tresc = dane.pliki[p.plik] || {};
+  if (p.rodzaj === "narzedzie" && p.plik === "narzedzia.json") {
+    const lista = odczytajSciezke(tresc, p.sciezka || "wbudowane");
+    return Array.isArray(lista) ? lista.includes(p.nazwa) : null;
+  }
+  const w = odczytajSciezke(tresc, p.sciezka);
+  return w === undefined ? null : w;
+}
+
 function wartoscBiezaca(p, dane) {
   const pliki = dane.pliki;
   if (pliki && typeof pliki === "object" && p.plik && p.plik !== "-") {
-    const tresc = pliki[p.plik] || {};
-    if (p.rodzaj === "narzedzie" && p.plik === "narzedzia.json") {
-      const lista = odczytajSciezke(tresc, p.sciezka || "wbudowane");
-      return Array.isArray(lista) ? lista.includes(p.nazwa) : null;
-    }
-    const w = odczytajSciezke(tresc, p.sciezka);
-    return w === undefined ? null : w;
+    const podstawowa = wartoscPodstawowa(p, dane);
+    if (podstawowa !== null) return podstawowa;
+    const zPolityki = wartoscWPolityce(p, dane);
+    return zPolityki === undefined ? null : zPolityki;
   }
   return p.wartosc === undefined ? null : p.wartosc;
+}
+
+/* Poziom, na którym pozycja jest dziś ustawiona: z odpowiedzi zaplecza (`poziom`) albo z plików miejsca; pozycja bez poziomu polityki nie ma poziomu. */
+function poziomBiezacy(p, dane, zMiejsca) {
+  if (!p.sciezka_polityki) return null;
+  if (zMiejsca && p.poziom) return p.poziom;
+  if (!dane.pliki || typeof dane.pliki !== "object") return POZIOM_MIEJSCA;
+  const wPolityce = wartoscWPolityce(p, dane) !== undefined;
+  if (!wPolityce) return POZIOM_MIEJSCA;
+  return wartoscPodstawowa(p, dane) !== null ? "oba" : POZIOM_POLITYKI;
+}
+
+/* Poziom po zapisie: wybrany przełącznikiem albo bieżący (pozycja „oba” zostaje na poziomie miejsca, bo zapis zostawia ją w jednym pliku). */
+function poziomDocelowy(p, biezacy) {
+  return stanCodeCli.poziomy.get(p.id) || (biezacy === POZIOM_POLITYKI ? POZIOM_POLITYKI : POZIOM_MIEJSCA);
 }
 
 function wartoscStartowa(p, dane) {
@@ -200,6 +238,19 @@ function ustaw(p, biezaca, wartosc, surowa) {
   odswiezWidok();
 }
 
+function maZmiane(id) {
+  return stanCodeCli.zmiany.has(id) || stanCodeCli.poziomy.has(id);
+}
+
+/* Przełącznik poziomu: wybór równy bieżącemu poziomowi nie jest zmianą (pozycja „oba” zawsze wymaga wyboru, bo zapis zostawia ją w jednym pliku). */
+function ustawPoziom(p, biezacy, docelowy) {
+  if (docelowy === biezacy) stanCodeCli.poziomy.delete(p.id);
+  else stanCodeCli.poziomy.set(p.id, docelowy);
+  stanCodeCli.podglad = null;
+  stanCodeCli.bladPodgladu = null;
+  odswiezWidok();
+}
+
 function idPozycji(p) {
   return "config-code-cli-" + p.id.replace(/[^a-z0-9]+/gi, "-");
 }
@@ -234,12 +285,27 @@ function kontrolka(p, w, biezaca, blokada, idOpisu) {
   }, wspolne))];
 }
 
+/* Wiersz poziomu pozycji, która ma odpowiednik w polityce zarządzanej miejsca: bieżący poziom, przełącznik „Na poziomie polityki” i podpowiedź. */
+function poziomWidok(p, poziom, blokada) {
+  const docelowy = poziomDocelowy(p, poziom);
+  const idPrzelacznika = idPozycji(p) + "-poziom";
+  return [
+    h("span", { klasa: "config-code-cli-poziom" }, "Poziom: ", h("strong", null, ETYKIETY_POZIOMOW[poziom] || poziom),
+      docelowy !== (poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : POZIOM_MIEJSCA) || poziom === "oba" ? [" → ", h("strong", null, ETYKIETY_POZIOMOW[docelowy])] : null),
+    h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|poziom|" + p.id, for: idPrzelacznika,
+      opis: "Pozycja na poziomie polityki zarządzanej (plik polityka.json) obowiązuje przed ustawieniami użytkownika i aplikacji. Przełączenie przenosi pozycję między plikami w jednej zmianie." },
+    h("input", { type: "checkbox", rola: "switch", id: idPrzelacznika, checked: docelowy === POZIOM_POLITYKI ? true : null, disabled: blokada ? true : null, "aria-label": "Na poziomie polityki: " + p.nazwa,
+      onchange: (e) => ustawPoziom(p, poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : poziom === "oba" ? null : POZIOM_MIEJSCA, e.target.checked ? POZIOM_POLITYKI : POZIOM_MIEJSCA) }),
+    h("span", null, "Na poziomie polityki")),
+  ];
+}
+
 function pozycjaWidok(x) {
-  const { p, biezaca, start, blokada } = x;
+  const { p, biezaca, start, blokada, poziom } = x;
   const idOpisu = idPozycji(p) + "-opis";
   const w = stanCodeCli.zmiany.has(p.id) ? stanCodeCli.zmiany.get(p.id) : biezaca;
-  const zmieniona = stanCodeCli.zmiany.has(p.id);
-  const blad = zmieniona ? bladWartosci(p, w) : null;
+  const zmieniona = maZmiane(p.id);
+  const blad = stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null;
   const decyzja = ETYKIETY_DECYZJI[p.decyzja];
   return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
     h("div", { klasa: "config-code-cli-naglowek-pozycji" },
@@ -255,6 +321,7 @@ function pozycjaWidok(x) {
       h("span", null, "Bieżąca: ", h("strong", null, pokazPozycje(p, biezaca))),
       h("span", null, "Startowa: ", h("strong", null, pokazPozycje(p, start))),
       h("span", { klasa: "config-code-cli-techniczna" }, p.id)),
+    poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
     blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
     p.start_uwaga ? h("p", { klasa: "config-code-cli-powod" }, p.start_uwaga) : null,
     h("div", { klasa: "config-code-cli-sterowanie" },
@@ -276,9 +343,9 @@ function ukrytaDomyslnie(p) {
 
 function pasuje(x, wzorzec, f) {
   const { p } = x;
-  if (!stanCodeCli.ukryte && ukrytaDomyslnie(p) && !stanCodeCli.zmiany.has(p.id)) return false;
+  if (!stanCodeCli.ukryte && ukrytaDomyslnie(p) && !maZmiane(p.id)) return false;
   if (f.grupa === "do-decyzji" && p.decyzja !== "do_decyzji") return false;
-  if (f.grupa === "zmienione" && !stanCodeCli.zmiany.has(p.id) && rowne(wartoscDoWyslania(p, x.biezaca), wartoscDoWyslania(p, x.start))) return false;
+  if (f.grupa === "zmienione" && !maZmiane(p.id) && rowne(wartoscDoWyslania(p, x.biezaca), wartoscDoWyslania(p, x.start))) return false;
   if (!wzorzec) return true;
   return [p.nazwa, p.id, p.co_robi, p.polecam, p.dlaczego].some((t) => pasujeDoTekstu(t, wzorzec));
 }
@@ -286,7 +353,7 @@ function pasuje(x, wzorzec, f) {
 function grupaWidok(g, tytuly, rozwiniete) {
   const klucz = "config-code-cli-grupa|" + g.id;
   const otwarta = rozwiniete || stanCodeCli.otwarte.has(g.id);
-  const zmienione = g.pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id)).length;
+  const zmienione = g.pozycje.filter((x) => maZmiane(x.p.id)).length;
   return h("details", {
     klasa: "config-code-cli-grupa", klucz, open: otwarta ? true : null,
     ontoggle: (e) => {
@@ -308,10 +375,17 @@ function zmianyDoWyslania(pozycje) {
   return wynik;
 }
 
-async function podgladZmianCodeCli(dane, pola) {
+/* Poziomy wysyłane do zaplecza: tylko pozycje, którym przełącznik zmienił poziom; pozycja bez nowej wartości jest przenoszona z bieżącą. */
+function poziomyDoWyslania(pozycje) {
+  const wynik = {};
+  for (const x of pozycje) if (stanCodeCli.poziomy.has(x.p.id)) wynik[PRZEDROSTEK_POLA + x.p.id] = stanCodeCli.poziomy.get(x.p.id);
+  return wynik;
+}
+
+async function podgladZmianCodeCli(dane, pola, poziomy) {
   Object.assign(stanCodeCli, { trwaPodglad: true, bladPodgladu: null, podglad: null });
   odswiezWidok();
-  const odp = await przygotujPodglad({ miejsce: dane.id, pola, tresc: {}, autor: "wlasciciel", baza: dane.wersja });
+  const odp = await przygotujPodglad(Object.assign({ miejsce: dane.id, pola, tresc: {}, autor: "wlasciciel", baza: dane.wersja }, Object.keys(poziomy).length ? { poziomy } : {}));
   stanCodeCli.trwaPodglad = false;
   if (odp.ok) {
     stanCodeCli.podglad = odp.dane;
@@ -331,7 +405,8 @@ function blokPodgladuCodeCli(podglad, serwerZapisu) {
     h("h3", { klasa: "k-etykieta" }, "Podgląd zmiany"),
     h("p", { klasa: "config-code-cli-ryzyko" }, plakietka(OCENY_RYZYKA[ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[ryzyko.poziom] || "nieznane"), null), " ", ryzyko.powod || ""),
     h("ul", { klasa: "config-code-cli-roznice" }, tablica(podglad.roznice_pol).map((r) => h("li", { klucz: "code-cli|roznica|" + r.pole },
-      h("strong", null, r.etykieta || r.pole), ": ", pokazWartosc(r.bylo), " → ", pokazWartosc(r.jest)))),
+      h("strong", null, r.etykieta || r.pole), ": ", pokazWartosc(r.bylo), r.poziom_bylo && r.poziom_bylo !== r.poziom_jest ? " (poziom: " + (ETYKIETY_POZIOMOW[r.poziom_bylo] || r.poziom_bylo) + ")" : "",
+      " → ", pokazWartosc(r.jest), r.poziom_jest && r.poziom_bylo !== r.poziom_jest ? " (poziom: " + (ETYKIETY_POZIOMOW[r.poziom_jest] || r.poziom_jest) + ")" : ""))),
     doUzupelnienia.length ? komunikat("uwaga", "Do uzupełnienia przed uruchomieniem miejsca: " + doUzupelnienia.join(", ") + ".", null) : null,
     pliki.map((pl, i) => rozwijanyBlok("config-code-cli-roznica|" + pl.plik, [pl.plik, plakietka(pl.rodzaj === "zmieniony" ? "info" : "neutralna", pl.rodzaj, null)],
       widokRoznic({ klucz: "code-cli-" + pl.plik, etykieta: "Różnice w pliku " + pl.plik, wiersze: pl.wiersze }), i === 0)),
@@ -344,13 +419,13 @@ function blokPodgladuCodeCli(podglad, serwerZapisu) {
 }
 
 function pasekDzialan(dane, pozycje, serwerZapisu) {
-  const liczba = stanCodeCli.zmiany.size;
+  const liczba = new Set([...stanCodeCli.zmiany.keys(), ...stanCodeCli.poziomy.keys()]).size;
   const bledne = pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id) && bladWartosci(x.p, stanCodeCli.zmiany.get(x.p.id))).length;
   const mozna = liczba > 0 && bledne === 0 && !stanCodeCli.trwaPodglad;
   return [h("div", { klasa: "config-code-cli-dzialania", klucz: "code-cli|dzialania" },
     h("p", { klasa: "config-code-cli-stan-zmian", "aria-live": "polite" }, liczba ? "Zmiany Code CLI do sprawdzenia: " + liczba + "." + (bledne ? " Popraw " + ilosc(bledne, "pozycję", "pozycje", "pozycji") + " z błędem." : "") : "Brak zmian w pozycjach Code CLI."),
     h("div", { klasa: "config-code-cli-przyciski" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianCodeCli(dane, zmianyDoWyslania(pozycje)) },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianCodeCli(dane, zmianyDoWyslania(pozycje), poziomyDoWyslania(pozycje)) },
         stanCodeCli.trwaPodglad ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "code-cli|odrzuc", disabled: liczba ? null : true, opis: "Odrzuca wszystkie niezapisane zmiany pozycji Code CLI.", onclick: () => { wyczyscZmiany(); odswiezWidok(); } }, "Odrzuć zmiany")),
     stanCodeCli.trwaPodglad ? ladowanie("Sprawdzam zmianę i składam konfigurację na próbę…", "config-code-cli|ladowanie") : null,
@@ -367,6 +442,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   przygotujStanCodeCli(dane);
   const pozycje = kat.pozycje.map((p) => ({
     p, biezaca: kat.zMiejsca && "wartosc" in p ? p.wartosc : wartoscBiezaca(p, dane), start: kat.zMiejsca && "start" in p ? p.start : wartoscStartowa(p, dane), blokada: powodBlokady(p, dane),
+    poziom: poziomBiezacy(p, dane, kat.zMiejsca),
   }));
   const f = filtrListy(KLUCZ_FILTRA);
   const wzorzec = (f.tekst || "").trim();
@@ -380,7 +456,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
     if (!grupy.has(g)) grupy.set(g, { id: g, pozycje: [] });
     grupy.get(g).pozycje.push(x);
   }
-  const zmienionych = pozycje.filter((x) => stanCodeCli.zmiany.has(x.p.id) || !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start))).length;
+  const zmienionych = pozycje.filter((x) => maZmiane(x.p.id) || !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start))).length;
   const doDecyzji = pozycje.filter((x) => x.p.decyzja === "do_decyzji").length;
   return blok(podstawa,
     dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.", null) : null,

@@ -20,9 +20,9 @@ const adresMiejsca = (id) => "#/danaco-config/miejsce/" + encodeURIComponent(id)
 const okno = (strona) => strona.locator("#okno-akcji");
 
 const POZYCJE = [
-  { id: "ustawienie:autoCompactWindow", rodzaj: "ustawienie", nazwa: "autoCompactWindow", plik: "ustawienia.json", sciezka: "autoCompactWindow", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "Memory and context", decyzja: "do_decyzji", co_robi: "Ustala, przy jakiej długości rozmowy program zastępuje jej starszą część streszczeniem.", polecam: "Twoja decyzja: w aplikacjach proponuję 400 tysięcy jednostek tekstu; u siebie bez zmiany", dlaczego: "Wcześniejsze skracanie obniża koszt, ale nie mamy pomiarów wpływu na jakość.", typ: "liczba", min: 100000, max: 1000000, start: { wlasciciel: null, aplikacje: "400000" } },
+  { id: "ustawienie:autoCompactWindow", rodzaj: "ustawienie", nazwa: "autoCompactWindow", plik: "ustawienia.json", sciezka: "autoCompactWindow", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "Memory and context", decyzja: "do_decyzji", co_robi: "Ustala, przy jakiej długości rozmowy program zastępuje jej starszą część streszczeniem.", polecam: "Twoja decyzja: w aplikacjach proponuję 400 tysięcy jednostek tekstu; u siebie bez zmiany", dlaczego: "Wcześniejsze skracanie obniża koszt, ale nie mamy pomiarów wpływu na jakość.", typ: "liczba", min: 100000, max: 1000000, start: { wlasciciel: null, aplikacje: "400000" }, plik_polityki: "polityka.json", sciezka_polityki: "autoCompactWindow" },
   { id: "flaga:--input-format", rodzaj: "flaga", nazwa: "--input-format", plik: "flagi.json", sciezka: "ustaw.--input-format", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "flagi-cli", decyzja: "domyslna", co_robi: "Wybiera sposób podawania pytań w sesji bez rozmowy: zwykły tekst albo strumień wiadomości.", polecam: "Zostawić jak jest", dlaczego: "Zwykły tekst wystarcza.", typ: "wybor", wartosci: ["text", "stream-json"], start: { wlasciciel: null, aplikacje: null } },
-  { id: "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", rodzaj: "zmienna", nazwa: "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", plik: "zmienne.json", sciezka: "ustaw.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "telemetria-i-prywatnosc", decyzja: "ustawic", co_robi: "Program wysyła do Anthropic dane niezbędne tylko pomocniczo: statystyki, raporty błędów, ankiety.", polecam: "Wyłączyć zbędny ruch do Anthropic", dlaczego: "Prywatność: jednym ustawieniem odcina wszystko poza rozmowami z modelem i logowaniem.", typ: "tekst", start: { wlasciciel: "1", aplikacje: "1" } },
+  { id: "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", rodzaj: "zmienna", nazwa: "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", plik: "zmienne.json", sciezka: "ustaw.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "telemetria-i-prywatnosc", decyzja: "ustawic", co_robi: "Program wysyła do Anthropic dane niezbędne tylko pomocniczo: statystyki, raporty błędów, ankiety.", polecam: "Wyłączyć zbędny ruch do Anthropic", dlaczego: "Prywatność: jednym ustawieniem odcina wszystko poza rozmowami z modelem i logowaniem.", typ: "tekst", start: { wlasciciel: "1", aplikacje: "1" }, plik_polityki: "polityka.json", sciezka_polityki: "env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" },
   { id: "zmienna:CLAUDE_CODE_EXTRA_BODY", rodzaj: "zmienna", nazwa: "CLAUDE_CODE_EXTRA_BODY", plik: "zmienne.json", sciezka: "ustaw.CLAUDE_CODE_EXTRA_BODY", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [{ opis: "Pole „system” zastępuje blok tożsamości; API odrzuca wtedy zapytania (429) i sesje nie startują.", wzorzec_json_klucz: "system" }], edytowalna: true, grupa: "model-effort-i-myslenie", decyzja: "domyslna", co_robi: "Dokleja własne dane do każdego zapytania wysyłanego do Anthropic.", polecam: "Zostawić jak jest — nie ustawiać", dlaczego: "Błędne użycie usuwa z zapytania blok tożsamości.", typ: "tekst", start: { wlasciciel: null, aplikacje: null } },
   { id: "flaga:--bare", rodzaj: "flaga", nazwa: "--bare", plik: "flagi.json", sciezka: "ustaw.--bare", wyliczana: false, zabronione: true, powod: "Pomija hooki, skille, MCP, pamięć i CLAUDE.md, więc wyłącza straże serwera i zasady Danaco.", zakazane_wartosci: [], edytowalna: false, grupa: "flagi-cli", decyzja: "zabronione", co_robi: "Uruchamia program w trybie minimalnym.", polecam: "Nie ustawiać — zakazane", dlaczego: "Wyłączyłoby straże serwera i zasady Danaco.", typ: "logiczny", start: { wlasciciel: null, aplikacje: null } },
   { id: "flaga:--add-dir", rodzaj: "flaga", nazwa: "--add-dir", plik: "skille.json", sciezka: "polecenia", wyliczana: true, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: false, grupa: "flagi-cli", decyzja: "ustawic", co_robi: "Daje programowi dostęp do dodatkowego katalogu z plikami.", polecam: "Nie ruszać — program ustawia to sam", dlaczego: "Katalog dodaje się samo.", typ: "tekst", start: { wlasciciel: "<katalog miejsca>/profil", aplikacje: "<katalog miejsca>/profil" } },
@@ -31,9 +31,10 @@ const POZYCJE = [
   { id: "zdarzenie_hooka:PostToolUseFailure", rodzaj: "zdarzenie_hooka", nazwa: "PostToolUseFailure", plik: "hooki.json", sciezka: "dodatkowe.PostToolUseFailure", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "hooki", decyzja: "do_decyzji", co_robi: "Skrypt uruchamia się po nieudanym użyciu narzędzia.", polecam: "Twoja decyzja", dlaczego: "Brakuje pomiaru.", typ: "json", start: { wlasciciel: null, aplikacje: null } },
   { id: "narzedzie:Agent", rodzaj: "narzedzie", nazwa: "Agent", plik: "narzedzia.json", sciezka: "wbudowane", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "narzedzia-wbudowane", decyzja: "ustawic", co_robi: "Pozwala modelowi powołać pomocnika (podagenta), który wykona część zadania osobno.", polecam: "Zostawić dostępne; w aplikacjach: wyłączyć", dlaczego: "Aplikacje pracują bez pomocników.", typ: "logiczny", start: { wlasciciel: true, aplikacje: false } },
 ];
+// Zmienna ruchu pomocniczego stoi na poziomie polityki (polityka.json), a okno skracania rozmowy w pliku ustawień miejsca.
 const PLIKI = {
-  "miejsce.json": {}, "zmienne.json": { ustaw: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
-  "narzedzia.json": { wbudowane: ["Agent", "Bash"] }, "hooki.json": {}, "skille.json": {}, "instrukcja.json": {},
+  "miejsce.json": {}, "zmienne.json": { ustaw: {} }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
+  "narzedzia.json": { wbudowane: ["Agent", "Bash"] }, "hooki.json": {}, "skille.json": {}, "instrukcja.json": {}, "polityka.json": { env: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } },
 };
 // Polskie tytuły grup z pola `grupy` katalogu (zaplecze podaje je jako `tytul` w `code_cli.grupy`); grupa bez tytułu pokazuje się pod swoim identyfikatorem.
 const TYTULY_GRUP = { "Memory and context": "Ustawienia: pamięć i kontekst" };
@@ -45,15 +46,24 @@ function jakZaplecze(p) {
   const opis = { pole: "code-cli:" + p.id, id: p.id, rodzaj: p.rodzaj, nazwa: p.nazwa, etykieta: p.nazwa, plik: p.plik, sciezka: p.sciezka, typ: p.typ, edytowalne: powod === null, powod,
     zabronione: p.zabronione, wyliczana: p.wyliczana, zakazane_wartosci: p.zakazane_wartosci, ukryta_domyslnie: ["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja), starty: p.start,
     co_robi: p.co_robi, polecam: p.polecam, dlaczego: p.dlaczego, grupa: p.grupa, decyzja: p.decyzja };
+  if (p.sciezka_polityki) Object.assign(opis, { plik_polityki: p.plik_polityki, sciezka_polityki: p.sciezka_polityki });
   if (p.typ === "wybor") opis.opcje = p.wartosci.map((w) => ({ wartosc: w, etykieta: w }));
   if (p.typ === "liczba") Object.assign(opis, { min: p.min, max: p.max });
   return opis;
+}
+
+/* Poziom pozycji w plikach próbnego miejsca: „polityka”, gdy zmienna jest w `env` pliku polityka.json; pozycje bez poziomu polityki nie mają poziomu (null). */
+function poziomWPlikach(pole) {
+  const p = POZYCJE.find((x) => "code-cli:" + x.id === pole);
+  if (!p || !p.sciezka_polityki) return null;
+  return p.sciezka_polityki.startsWith("env.") && p.sciezka_polityki.slice(4) in PLIKI["polityka.json"].env ? "polityka" : "miejsce";
 }
 
 /* Wartość pozycji w plikach próbnego miejsca (tak jak odczytuje ją zaplecze): narzędzie to obecność nazwy na liście, pozostałe to klucz pliku; brak = null. */
 function wartoscWPlikach(pole) {
   const p = POZYCJE.find((x) => "code-cli:" + x.id === pole);
   if (!p) return null;
+  if (poziomWPlikach(pole) === "polityka") return PLIKI["polityka.json"].env[p.sciezka_polityki.slice(4)];
   const dane = PLIKI[p.plik] || {};
   if (p.rodzaj === "narzedzie") return Array.isArray(dane[p.sciezka]) ? dane[p.sciezka].includes(p.nazwa) : null;
   const wartosc = p.sciezka.split(".").reduce((biezacy, klucz) => (biezacy && typeof biezacy === "object" && klucz in biezacy ? biezacy[klucz] : null), dane);
@@ -78,7 +88,11 @@ async function podlaczDaneCodeCli(kontekst, podglady) {
     if (!cialo || !Object.keys(cialo.pola || {}).some((k) => k.startsWith("code-cli:"))) return trasa.continue();
     podglady.push(cialo);
     const odp = await trasa.fetch();
-    const roznice = Object.entries(cialo.pola).map(([pole, jest]) => ({ pole, etykieta: pole.replace(/^code-cli:[^:]+:/, ""), bylo: wartoscWPlikach(pole), jest }));
+    const roznice = Object.entries(cialo.pola).map(([pole, jest]) => {
+      const poziomBylo = poziomWPlikach(pole);
+      return Object.assign({ pole, etykieta: pole.replace(/^code-cli:[^:]+:/, ""), bylo: wartoscWPlikach(pole), jest },
+        poziomBylo ? { poziom_bylo: poziomBylo, poziom_jest: (cialo.poziomy || {})[pole] || poziomBylo } : {});
+    });
     await trasa.fulfill({
       response: odp, status: 200, json: {
         ok: true, miejsce: cialo.miejsce, propozycja: "propozycja-code-cli", autor: cialo.autor, wygasa_s: 1800, ryzyko: { poziom: "srednie", powod: "Zmiana pozycji Code CLI działa od następnego uruchomienia miejsca." },
@@ -128,6 +142,10 @@ async function scenariuszCodeCli(przegladarka) {
   wynik("liczba: wartość poza zakresem pokazuje błąd i blokuje podgląd", /Najmniejsza dozwolona wartość to 100000/.test(await tekst(okno1)) && (await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').isDisabled()));
   await pole.fill("500000");
   wynik("liczba: poprawna wartość to jedna zmiana", /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)) && /Zmieniona/.test(await tekst(okno1)));
+  const przelacznikOkna = okno1.locator('[data-klucz="code-cli|poziom|ustawienie:autoCompactWindow"] input');
+  wynik("poziom: pozycja z pliku miejsca ma poziom „miejsce” i wyłączony przełącznik polityki", /Poziom: miejsce/.test(await tekst(okno1)) && !(await przelacznikOkna.isChecked()));
+  await przelacznikOkna.check();
+  wynik("poziom: włączenie przełącznika pokazuje przeniesienie do polityki, bez nowej zmiany", /Poziom: miejsce → polityka/.test(await tekst(okno1)) && /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "podagenta");
   const agent = pozycja(strona, "narzedzie:Agent");
@@ -135,6 +153,16 @@ async function scenariuszCodeCli(przegladarka) {
   wynik("narzędzie: przełącznik włączony, bo nazwa jest na liście wbudowanych", await agent.locator('input[role="switch"]').isChecked());
   await agent.locator("button", { hasText: "Wartość startowa" }).click();
   wynik("wartość startowa: dla miejsca aplikacji przełącznik wyłączony", !(await agent.locator('input[role="switch"]').isChecked()) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
+
+  await szukaj(strona, "NONESSENTIAL_TRAFFIC");
+  const ruch = pozycja(strona, "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC");
+  await ruch.waitFor({ timeout: 5000 });
+  const przelacznikRuchu = ruch.locator('[data-klucz="code-cli|poziom|zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] input');
+  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Poziom: polityka/.test(await tekst(ruch)) && /Bieżąca: 1/.test(await tekst(ruch)) && (await przelacznikRuchu.isChecked()));
+  await przelacznikRuchu.uncheck();
+  wynik("poziom: wyłączenie przełącznika przenosi zmienną do miejsca i liczy się jako zmiana", /Poziom: polityka → miejsce/.test(await tekst(ruch)) && /Zmiany Code CLI do sprawdzenia: 3\./.test(await stanZmian(strona)));
+  await przelacznikRuchu.check();
+  wynik("poziom: powrót do bieżącego poziomu znosi zmianę", !/→/.test(await tekst(ruch.locator(".config-code-cli-poziomy"))) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "EXTRA_BODY");
   const extra = pozycja(strona, "zmienna:CLAUDE_CODE_EXTRA_BODY");
@@ -160,11 +188,12 @@ async function scenariuszCodeCli(przegladarka) {
   await strona.locator("#config-code-cli-podglad").waitFor({ timeout: 15000 });
   const poslany = kontekst0.podglady[kontekst0.podglady.length - 1] || {};
   const oczekiwane = { "code-cli:ustawienie:autoCompactWindow": 500000, "code-cli:narzedzie:Agent": false };
+  wynik("podgląd: do usługi poszły poziomy tylko pozycji, którym przełącznik zmienił poziom", JSON.stringify(poslany.poziomy) === JSON.stringify({ "code-cli:ustawienie:autoCompactWindow": "polityka" }), JSON.stringify(poslany.poziomy));
   wynik("podgląd: do usługi poszły tylko zmiany Code CLI z adresem code-cli:<id>", poslany.miejsce === ID && JSON.stringify(poslany.pola) === JSON.stringify(oczekiwane) && JSON.stringify(poslany.tresc) === "{}" && poslany.autor === "wlasciciel" && typeof poslany.baza === "string", JSON.stringify(poslany));
   const l1 = await licznik();
   wynik("podgląd: ta sama trasa co formularz zmiany (POST /api/danaco-config/podglad)", l1.config.odczyty.some((o) => o.nazwa === "podglad"), JSON.stringify(l1.config.odczyty.slice(-3)));
   const podglad = await tekst(strona.locator("#config-code-cli-podglad"));
-  wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: średnie/.test(podglad) && !/srednie/.test(podglad) && /autoCompactWindow: 400000 → 500000/.test(podglad) && /Agent: tak → nie/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
+  wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: średnie/.test(podglad) && !/srednie/.test(podglad) && /autoCompactWindow: 400000 \(poziom: miejsce\) → 500000 \(poziom: polityka\)/.test(podglad) && /Agent: tak → nie/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
   await dostepnosc(strona, "sekcja Code CLI 1366 px");
   await zrzut(strona, "danaco-config-code-cli");
   await strona.locator('[data-klucz="code-cli|zapisz"]').click();

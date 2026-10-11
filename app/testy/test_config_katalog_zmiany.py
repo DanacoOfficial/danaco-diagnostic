@@ -91,6 +91,16 @@ class TestZmianPol(PodstawaKatalogu):
         self.assertEqual({r["pole"] for r in roznice}, {"model", "narzedzia", "limity.kroki", "agenci.wbudowani", "uprawnienia.tryb", "konta"})
         self.assertEqual(self.pola["model"], "claude-opus-5-5")
 
+    def test_izolacja_miejsca_jest_polem_do_pokazania_i_zmiany_bez_gubienia_sasiada(self) -> None:
+        opisy = {o["pole"]: o for o in self.opisy}
+        for pole in ("izolacja.bwrap", "izolacja.ukryj_polityke_anthropic"):
+            self.assertEqual((opisy[pole]["typ"], opisy[pole]["edytowalne"]), ("logiczny", True), pole)
+        self.pola["izolacja"] = {"ukryj_polityke_anthropic": True}
+        nowe, roznice = self.zastosuj({"izolacja.bwrap": True})
+        self.assertEqual(nowe["izolacja"], {"ukryj_polityke_anthropic": True, "bwrap": True})
+        self.assertEqual([(r["pole"], r["bylo"], r["jest"]) for r in roznice], [("izolacja.bwrap", None, True)])
+        self.assertEqual(self.pola["izolacja"], {"ukryj_polityke_anthropic": True}, "wejście nie jest zmieniane")
+
     def test_zmiana_do_tej_samej_wartosci_nie_jest_roznica(self) -> None:
         nowe, roznice = self.zastosuj({"model": "claude-opus-5-5", "pamiec.dni": 30})
         self.assertEqual((roznice, nowe), ([], self.pola))

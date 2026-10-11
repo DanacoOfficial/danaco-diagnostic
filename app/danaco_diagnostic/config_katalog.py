@@ -71,6 +71,8 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu.", "wielokrotny", zrodlo="terytorium_odczyt"),
     _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu.", "wielokrotny", zrodlo="terytorium_ukryte"),
     _pole("terytorium.siec", "Adresy sieciowe", "Adresy i porty dozwolone dla procesu.", "wielokrotny", zrodlo="terytorium_siec"),
+    _pole("izolacja.bwrap", "Piaskownica bwrap", "Czy Code CLI w tym miejscu działa w piaskownicy bwrap.", "logiczny"),
+    _pole("izolacja.ukryj_polityke_anthropic", "Ukryj politykę Anthropic", "Czy Code CLI w tym miejscu widzi pusty katalog /etc/claude-code zamiast polityki Anthropic (wtedy polityka zarządzana pochodzi z miejsca).", "logiczny"),
     _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny"),
     _pole("programy.dziedziny", "Dziedziny programów", "Dziedziny katalogu programów widoczne dla miejsca.", "wielokrotny", zrodlo="dziedziny_programow"),
     _pole("konta", "Konta płatnika", "Konta Claude właściciela w kolejności użycia; po limicie uruchomienie przechodzi na następne.", "wielokrotny", zrodlo="konta_claude", kolejnosc=True),
@@ -185,7 +187,14 @@ PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json", Path("opcje") / "sil
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
 PRZEDROSTEK_CODE_CLI = "code-cli:"
-PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
+PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
+PLIK_POLITYKI = "polityka.json"
+POZIOM_MIEJSCA = "miejsce"
+POZIOM_POLITYKI = "polityka"
+POZIOM_OBU = "oba"
+# Rodzaje pozycji, które mają odpowiednik w polityce zarządzanej miejsca: klucz ustawienia (`ustawienie`) albo zmienna w `env` (`zmienna`, `zmienna_ogolna`).
+RODZAJE_ZMIENNYCH = ("zmienna", "zmienna_ogolna")
+RODZAJE_Z_POLITYKA = ("ustawienie", *RODZAJE_ZMIENNYCH)
 BEZ_PLIKU = "-"
 SCIEZKA_CALEGO_PLIKU = "(cały plik)"
 TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
@@ -214,6 +223,22 @@ def czesci_sciezki(plik: str, sciezka: str) -> list[str]:
     if plik in ("zmienne.json", "flagi.json", "hooki.json"):
         return sciezka.split(".", 1)
     return sciezka.split(".")
+
+
+def sciezka_polityki_pozycji(rodzaj: Any, nazwa: Any) -> str | None:
+    """Ścieżka pozycji w `polityka.json`: klucz ustawienia albo `env.<NAZWA>` dla zmiennej; `None` dla rodzajów bez odpowiednika w polityce."""
+    if not isinstance(nazwa, str) or not nazwa:
+        return None
+    if rodzaj == "ustawienie":
+        return nazwa
+    return f"env.{nazwa}" if rodzaj in RODZAJE_ZMIENNYCH else None
+
+
+def czesci_sciezki_polityki(sciezka_polityki: str) -> list[str]:
+    """Ścieżka w `polityka.json` jako lista kluczy: `env.<NAZWA>` to klucz `env` i nazwa zmiennej (kropka w nazwie nie dzieli), klucz ustawienia dzieli się po kropkach."""
+    if sciezka_polityki.startswith("env."):
+        return ["env", sciezka_polityki[4:]]
+    return sciezka_polityki.split(".")
 
 
 def plik_katalogu_code_cli(repozytorium: Path) -> Path:
@@ -288,6 +313,10 @@ def opis_pozycji_code_cli(pozycja: dict[str, Any]) -> dict[str, Any] | None:
     for klucz in POLA_OPISU_CODE_CLI:
         if klucz in pozycja:
             opis[klucz] = pozycja[klucz]
+    # Poziom polityki (`polityka.json`) ma tylko pozycja, której `plik_polityki` i `sciezka_polityki` zgadzają się z jej rodzajem i nazwą (ustawienie albo zmienna).
+    sciezka_polityki = sciezka_polityki_pozycji(pozycja.get("rodzaj"), pozycja.get("nazwa"))
+    if sciezka_polityki and pozycja.get("plik_polityki") == PLIK_POLITYKI and pozycja.get("sciezka_polityki") == sciezka_polityki and plik in ("ustawienia.json", "zmienne.json"):
+        opis["plik_polityki"], opis["sciezka_polityki"] = PLIK_POLITYKI, sciezka_polityki
     if typ == "wybor":
         znaczenie = pozycja.get("znaczenie") if isinstance(pozycja.get("znaczenie"), dict) else {}
         opis["opcje"] = [{"wartosc": str(w), "etykieta": str(znaczenie.get(str(w), w))} for w in pozycja.get("wartosci") or [] if isinstance(w, (str, int, float))]
@@ -356,8 +385,33 @@ def _na_typ_pola(opis: dict[str, Any], surowa: Any) -> Any:
     return surowa
 
 
+def wartosc_polityki_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None) -> Any:
+    """Wartość pozycji w `polityka.json` (klucz ustawienia albo zmienna w `env`) w postaci kontrolki; `None`, gdy pozycja nie ma poziomu polityki albo nie jest w polityce."""
+    sciezka_polityki = opis.get("sciezka_polityki")
+    dane = (pliki or {}).get(PLIK_POLITYKI)
+    if not sciezka_polityki or not isinstance(dane, dict):
+        return None
+    return _na_typ_pola(opis, _wartosc_w_pliku(dane, czesci_sciezki_polityki(sciezka_polityki)))
+
+
+def poziom_pola_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None) -> str:
+    """Poziom, na którym pozycja jest ustawiona: `polityka` (tylko w `polityka.json`), `oba` (błąd walidacji składania: ta sama pozycja w obu plikach)
+    albo `miejsce` (w pliku podstawowym albo nieustawiona)."""
+    w_polityce = wartosc_polityki_code_cli(opis, pliki) is not None
+    if not w_polityce:
+        return POZIOM_MIEJSCA
+    return POZIOM_OBU if wartosc_podstawowa_code_cli(opis, pliki) is not None else POZIOM_POLITYKI
+
+
 def wartosc_pola_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None) -> Any:
-    """Bieżąca wartość pozycji Code CLI odczytana z obrazu plików miejsca (`pliki`); `None` = pozycja nieustawiona (domyślna Code CLI).
+    """Bieżąca wartość pozycji Code CLI odczytana z obrazu plików miejsca (`pliki`): z pliku podstawowego, a gdy tam jej nie ma — z `polityka.json`
+    (poziom polityki); `None` = pozycja nieustawiona (domyślna Code CLI)."""
+    wartosc = wartosc_podstawowa_code_cli(opis, pliki)
+    return wartosc if wartosc is not None else wartosc_polityki_code_cli(opis, pliki)
+
+
+def wartosc_podstawowa_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None) -> Any:
+    """Wartość pozycji w jej pliku podstawowym (poziom miejsca), bez polityki.
 
     Narzędzie wbudowane to obecność nazwy na liście `wbudowane` (`None`, gdy listy nie ma), flaga logiczna to obecność klucza w `ustaw`,
     a ścieżka „(cały plik)” to cały plik (`None`, gdy pusty)."""
@@ -393,6 +447,8 @@ def pola_code_cli_miejsca(code_cli: dict[str, Any], miejsce: dict[str, Any]) -> 
         wpis = {k: v for k, v in opis.items() if k != "starty"}
         wpis["rodzaj_miejsca"] = rodzaj
         wpis["wartosc"] = wartosc_pola_code_cli(opis, pliki)
+        if opis.get("sciezka_polityki"):
+            wpis["poziom"] = poziom_pola_code_cli(opis, pliki)
         wpis["start"], uwaga = config_zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))
         if wpis["start"] is not None and opis["edytowalne"]:
             # Start sprawdzony pełną drogą zmiany (reguły plików i blokady), żeby przycisk „Wartość startowa” nie kończył się odmową.

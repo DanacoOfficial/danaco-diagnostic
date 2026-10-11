@@ -1,9 +1,9 @@
 """Rejestr miejsc Code CLI jako dane: pliki miejsc z repozytorium `danaco-config`, konfiguracja złożona na tym serwerze, wyjątki i stan wersji.
 
 Miejsce leży w jednym z dwóch układów: nowym `danaco-<projekt>-config/<miejsce>/` (osiem plików JSON: `miejsce.json`, `zmienne.json`,
-`ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`, `instrukcja.json`; schemat w
-`dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`) albo dawnym `danaco-<projekt>/<miejsce>/` (`miejsce.json` i
-`tresc/*.md`). Obraz miejsca niesie `uklad`, `pliki` (wszystkie osiem plików, brak pliku = `{}`) i `pola` (= `miejsce.json`). Gdy to samo
+`ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`, `instrukcja.json` i dziewiąty, opcjonalny `polityka.json` z polityką
+zarządzaną miejsca; schemat w `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`) albo dawnym `danaco-<projekt>/<miejsce>/`
+(`miejsce.json` i `tresc/*.md`). Obraz miejsca niesie `uklad`, `pliki` (wszystkie dziewięć plików, brak pliku = `{}`) i `pola` (= `miejsce.json`). Gdy to samo
 miejsce jest w obu układach (okres przenoszenia), obowiązuje nowy.
 
 Źródła są te same, które wypisują `danaco-code-cli miejsca` i `danaco-code-cli polecenie` (pliki `miejsce.json`, `tresc/*.md`,
@@ -89,7 +89,7 @@ def katalog_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> Path:
 
 
 def wczytaj_pliki_miejsca(katalog: Path, uklad: str) -> tuple[dict[str, dict[str, Any]], list[str]]:
-    """Osiem plików miejsca jako obiekty (brak pliku = `{}`) i lista błędów odczytu. W układzie dawnym jest tylko `miejsce.json`, a pozostałe
+    """Dziewięć plików miejsca jako obiekty (brak pliku = `{}`) i lista błędów odczytu. W układzie dawnym jest tylko `miejsce.json`, a pozostałe
     pliki są puste: ich ustawienia wynikają tam z profilu wzorcowego."""
     pliki: dict[str, dict[str, Any]] = {nazwa: {} for nazwa in PLIKI_NOWEGO_UKLADU}
     bledy = []
@@ -134,7 +134,7 @@ def sekcje_miejsca(katalog: Path) -> dict[str, dict[str, Any]]:
 
 
 def wczytaj_miejsce_nowe(plik: Path) -> dict[str, Any]:
-    """Miejsce w układzie nowym: `pliki` z ośmiu plików katalogu, `pola` = `miejsce.json` (`None`, gdy ten plik jest nieczytelny); uszkodzony
+    """Miejsce w układzie nowym: `pliki` z dziewięciu plików katalogu, `pola` = `miejsce.json` (`None`, gdy ten plik jest nieczytelny); uszkodzony
     plik daje `blad`."""
     projekt = plik.parent.parent.name.removeprefix("danaco-").removesuffix("-config")
     nazwa = plik.parent.name

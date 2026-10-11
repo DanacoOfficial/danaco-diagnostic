@@ -9,14 +9,15 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
 `ustawia_silnik`), nazwa gałęzi i ścieżka dokumentu schematu w repozytorium głównym.
 
 ## Źródła (czytać przed pracą)
-- Docelowy układ konfiguracji miejsca (8 plików):
+- Docelowy układ konfiguracji miejsca (8 plików i dziewiąty, opcjonalny `polityka.json`):
   `/danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`
   — `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/{miejsce,zmienne,ustawienia,flagi,narzedzia,hooki,skille,instrukcja}.json`.
   Układ wprowadza równolegle inna sesja (2e61e2b8): składanie (`danaco-code-cli`), przeniesienie miejsc. NIE ruszamy
   `danaco-code-cli`, `miejsca.py`, `profil_prosty.py` ani plików w `/…/danaco-config`.
 - Katalog Code CLI: `/danaco-server/danaco-config/danaco-code-cli-config/opcje/code-cli.json` (format 1); dopóki repozytorium konfiguracji ma dawną nazwę pliku,
   czytany jest `opcje/silnik.json` (nowa nazwa ma pierwszeństwo). Pole najwyższego poziomu `grupy` (`{identyfikator grupy: polski tytuł}`) daje tytuły grup.
-  Pozycja: `id` (`<rodzaj>:<nazwa>`), `rodzaj`, `nazwa`, `plik` (jeden z 8 plików albo `-`), `sciezka` (ścieżka z kropkami w tym pliku),
+  Pozycja: `id` (`<rodzaj>:<nazwa>`), `rodzaj`, `nazwa`, `plik` (jeden z 8 plików albo `-`), `sciezka` (ścieżka z kropkami w tym pliku), `plik_polityki` i `sciezka_polityki` (ta sama pozycja w
+  `polityka.json`: klucz ustawienia albo `env.<NAZWA>`; tylko ustawienia i zmienne),
   `wyliczana` (pole wyliczane przez składanie z innego pola — nie edytować tu, panel pokazuje je przy polu źródłowym),
   `zabronione` + `powod` (blokada), `zakazane_wartosci` (np. `{"wzorzec_json_klucz": "system"}` dla `CLAUDE_CODE_EXTRA_BODY`,
   `{"rowna": "0"}`), `edytowalna`, `grupa`, `decyzja`, `co_robi` / `polecam` / `dlaczego` (prosty język dla właściciela),
@@ -44,7 +45,12 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
    - Pozycje `zabronione`, `wyliczana` i z `edytowalna: false` są odrzucane (`cel-niedozwolony`) z powodem z katalogu, także przy próbie wpisania ich
      wartości przez pozycję obejmującą cały obiekt albo plik; `zakazane_wartosci` odrzucane z opisem. Każdy plik po zmianie zapisywany w układzie
      `json.dumps(…, ensure_ascii=False, indent=2)` + `\n`.
-   - Różnica zmiany niesie `pole`, `etykieta`, `plik`, `sciezka`, `bylo` (wartość z plików miejsca przed zmianą) i `jest`.
+   - Różnica zmiany niesie `pole`, `etykieta`, `plik`, `sciezka`, `bylo` (wartość z plików miejsca przed zmianą) i `jest`; dla pozycji z poziomem
+     polityki także `poziom_bylo`, `poziom_jest` (`miejsce`, `polityka`, `oba`) i `plik_bylo` (`plik` to plik po zmianie).
+   - Poziom polityki: pozycja jest w pliku podstawowym (`miejsce`) albo w `polityka.json` (`polityka`), nigdy w obu. Wartość bieżąca to wartość z pliku
+     podstawowego, a gdy jej tam nie ma — z polityki. Zmiana zostaje w pliku, w którym pozycja jest (domyślnie w podstawowym); `poziomy`
+     (`{"code-cli:<id>": "miejsce" | "polityka"}`, osobne pole żądania podglądu) przenosi pozycję w jednej zmianie (bez nowej wartości — z bieżącą).
+     Zablokowane pozycje i wartości zakazane są sprawdzane w obu plikach; pozycja bez odpowiednika w polityce na poziomie `polityka` to `cel-niedozwolony`.
 4. **Zapis na dysk** (`config_nakladka`, `config_zapis`): istniejąca droga (podgląd → akcja z oknem → blokada → kandydat → `danaco-code-cli zloz`
    z próbą → zatwierdzenie git → publikacja) obejmuje wszystkie zmienione pliki katalogu miejsca w układzie nowym. Bez nowych dróg zapisu.
    Ryzyko podglądu jest średnie dla zmian w `ustawienia.json`, `hooki.json`, `narzedzia.json`, `flagi.json` i w polach bezpieczeństwa `miejsce.json`.

@@ -12,8 +12,12 @@ Grupy (`grupa`, z polskim tytułem `tytul` z pola `grupy` katalogu) są zwijane;
 
 Zmiany są zbierane jako `{ "code-cli:<id>": wartość }` (`null` = usuń klucz; `liczba` jako liczba, `logiczny` jako `true`/`false`, `json` jako tekst,
 który zaplecze parsuje) i wysyłane tą samą drogą co formularz `config-edycja`: `przygotujPodglad` (`POST /api/danaco-config/podglad`, pole `pola`),
-potem okno potwierdzenia `kontekstZapisu` (akcja `zapisz-konfiguracje-miejsca`). Podgląd pokazuje ryzyko (niskie, średnie, wysokie), wartości „było → będzie” i różnice
+potem okno potwierdzenia `kontekstZapisu` (akcja `zapisz-konfiguracje-miejsca`). Podgląd pokazuje ryzyko (niskie, średnie, wysokie), wartości „było → będzie” (z poziomem, gdy się zmienia) i różnice
 złożonych plików.
+
+Pozycja z odpowiednikiem w polityce zarządzanej miejsca (pola `plik_polityki`, `sciezka_polityki`; ustawienia i zmienne) pokazuje poziom („miejsce” albo „polityka”, odczytany z
+`pliki["polityka.json"]` lub z pola `poziom` zaplecza) i przełącznik „Na poziomie polityki”. Wybór poziomu innego niż bieżący jest zmianą (także bez nowej wartości) i idzie do zaplecza
+w polu `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}`); powrót do bieżącego poziomu znosi zmianę.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-miejsce/config-miejsce.js`.

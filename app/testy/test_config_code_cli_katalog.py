@@ -1,5 +1,5 @@
 """Katalog pozycji Code CLI w Danaco Config: opisy pól `code-cli:<id>`, wartości bieżące i startowe miejsca oraz zmiany pozycji na obrazie
-ośmiu plików miejsca (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
+dziewięciu plików miejsca z poziomem polityki (typy, blokady, wartości zakazane, narzędzia, hooki, usunięcie kluczy, brak katalogu)."""
 
 import copy
 import json
@@ -32,25 +32,31 @@ def poz(identyfikator: str, plik: str, sciezka: str, typ: str, **reszta: Any) ->
 
 ZABLOKOWANA = {"edytowalna": False}
 POZYCJE = [
-    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"wlasciciel": "1", "aplikacje": "1"}),
+    poz("zmienna:DISABLE_TELEMETRY", "zmienne.json", "ustaw.DISABLE_TELEMETRY", "tekst", start={"wlasciciel": "1", "aplikacje": "1"},
+        plik_polityki="polityka.json", sciezka_polityki="env.DISABLE_TELEMETRY"),
     poz("zmienna:API_TIMEOUT_MS", "zmienne.json", "ustaw.API_TIMEOUT_MS", "liczba", min=1, max=600000, start={"wlasciciel": None, "aplikacje": "30000"}),
     poz("zmienna_ogolna:AUTOMODE_DECISION_LOG", "zmienne.json", "ustaw.AUTOMODE_DECISION_LOG", "wybor", wartosci=["1", "0"]),
     poz("zmienna:CLAUDE_CODE_EXTRA_BODY", "zmienne.json", "ustaw.CLAUDE_CODE_EXTRA_BODY", "tekst",
-        zakazane_wartosci=[{"opis": "Pole „system” zastępuje blok tożsamości.", "wzorzec_json_klucz": "system"}]),
+        zakazane_wartosci=[{"opis": "Pole „system” zastępuje blok tożsamości.", "wzorzec_json_klucz": "system"}],
+        plik_polityki="polityka.json", sciezka_polityki="env.CLAUDE_CODE_EXTRA_BODY"),
     poz("zmienna_ogolna:NODE_TLS_REJECT_UNAUTHORIZED", "zmienne.json", "ustaw.NODE_TLS_REJECT_UNAUTHORIZED", "tekst",
-        zakazane_wartosci=[{"opis": "Wartość 0 wyłącza weryfikację TLS.", "rowna": "0"}]),
+        zakazane_wartosci=[{"opis": "Wartość 0 wyłącza weryfikację TLS.", "rowna": "0"}], plik_polityki="polityka.json", sciezka_polityki="env.NODE_TLS_REJECT_UNAUTHORIZED"),
     poz("zmienna:ANTHROPIC_API_KEY", "zmienne.json", "ustaw.ANTHROPIC_API_KEY", "tekst", zabronione=True, decyzja="zabronione",
-        powod="Klucz API przełączyłby sesję na rozliczenie konsoli.", **ZABLOKOWANA),
+        powod="Klucz API przełączyłby sesję na rozliczenie konsoli.", plik_polityki="polityka.json", sciezka_polityki="env.ANTHROPIC_API_KEY", **ZABLOKOWANA),
     poz("zmienna:ANTHROPIC_MODEL", "miejsce.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
     poz("zmienna:CLAUDE_CODE_ENTRYPOINT", "zmienne.json", "ustaw.CLAUDE_CODE_ENTRYPOINT", "tekst", decyzja="ustawia_silnik", **ZABLOKOWANA),
     poz("ustawienie:permissions.defaultMode", "ustawienia.json", "permissions.defaultMode", "wybor",
-        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None}),
+        wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None},
+        plik_polityki="polityka.json", sciezka_polityki="permissions.defaultMode"),
     poz("ustawienie:alwaysThinkingEnabled", "ustawienia.json", "alwaysThinkingEnabled", "wybor", wartosci=["true", "false"],
-        znaczenie={"true": "włączone", "false": "wyłączone"}, decyzja="domyslna"),
+        znaczenie={"true": "włączone", "false": "wyłączone"}, decyzja="domyslna", plik_polityki="polityka.json", sciezka_polityki="alwaysThinkingEnabled"),
     poz("ustawienie:autoMode.classifyAllShell", "ustawienia.json", "autoMode.classifyAllShell", "logiczny", decyzja="nie_dotyczy"),
     poz("ustawienie:skillListingBudgetFraction", "ustawienia.json", "skillListingBudgetFraction", "liczba", min=0, max=1),
     poz("ustawienie:availableModels", "ustawienia.json", "availableModels", "json"),
     poz("ustawienie:hooks", "hooki.json", "dodatkowe", "json", wyliczana=True, **ZABLOKOWANA),
+    poz("ustawienie:env", "zmienne.json", "ustaw", "json", wyliczana=True, **ZABLOKOWANA),
+    poz("pole_miejsca:uprawnienia", "ustawienia.json", "permissions.defaultMode", "wybor", wartosci=["default", "plan"],
+        plik_polityki="polityka.json", sciezka_polityki="uprawnienia"),
     poz("ustawienie:cleanupPeriodDays", "miejsce.json", "pamiec.dni", "liczba", wyliczana=True, min=0, max=1000, **ZABLOKOWANA),
     poz("flaga:--verbose", "flagi.json", "ustaw.--verbose", "logiczny"),
     poz("flaga:--max-turns", "flagi.json", "ustaw.--max-turns", "liczba", min=1, max=1000),
@@ -229,6 +235,32 @@ class TestOpisowCodeCli(PodstawaCodeCli):
             self.assertEqual(pola[identyfikator]["wartosc"], wartosc, identyfikator)
         self.assertIsNone(self.miejsce("lynx")["narzedzie:Bash"]["wartosc"], "brak listy wbudowane = domyślna Code CLI")
 
+    def test_poziom_polityki_w_opisie_i_wartosci_biezacej(self) -> None:
+        for identyfikator in ("zmienna:DISABLE_TELEMETRY", "ustawienie:permissions.defaultMode", "zmienna:ANTHROPIC_API_KEY"):
+            self.assertEqual(self.po_id[identyfikator]["plik_polityki"], "polityka.json", identyfikator)
+        self.assertEqual(self.po_id["zmienna:DISABLE_TELEMETRY"]["sciezka_polityki"], "env.DISABLE_TELEMETRY")
+        self.assertEqual(self.po_id["ustawienie:permissions.defaultMode"]["sciezka_polityki"], "permissions.defaultMode")
+        for identyfikator in ("pole_miejsca:uprawnienia", "flaga:--verbose", "narzedzie:Bash", "zmienna:API_TIMEOUT_MS"):
+            self.assertNotIn("sciezka_polityki", self.po_id[identyfikator], f"{identyfikator} nie ma poziomu polityki")
+        pliki = pliki_puste()
+        pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}, "permissions": {"defaultMode": "plan"}}
+        pola = self.miejsce("lynx", pliki)
+        self.assertEqual((pola["zmienna:DISABLE_TELEMETRY"]["wartosc"], pola["zmienna:DISABLE_TELEMETRY"]["poziom"]), ("1", "polityka"))
+        self.assertEqual((pola["ustawienie:permissions.defaultMode"]["wartosc"], pola["ustawienie:permissions.defaultMode"]["poziom"]), ("plan", "polityka"))
+        self.assertEqual(pola["ustawienie:alwaysThinkingEnabled"]["poziom"], "miejsce", "pozycja nieustawiona jest na poziomie miejsca")
+        self.assertNotIn("poziom", pola["flaga:--verbose"])
+        pliki["zmienne.json"] = {"ustaw": {"DISABLE_TELEMETRY": "0"}}
+        oba = self.miejsce("lynx", pliki)["zmienna:DISABLE_TELEMETRY"]
+        self.assertEqual((oba["wartosc"], oba["poziom"]), ("0", "oba"), "ta sama pozycja w obu plikach: wartość z pliku podstawowego i ostrzeżenie o poziomie")
+
+    def test_katalog_z_niezgodna_sciezka_polityki_nie_daje_poziomu_polityki(self) -> None:
+        niezgodne = [poz("zmienna:A", "zmienne.json", "ustaw.A", "tekst", plik_polityki="polityka.json", sciezka_polityki="env.B"),
+                     poz("zmienna:C", "zmienne.json", "ustaw.C", "tekst", plik_polityki="ustawienia.json", sciezka_polityki="env.C"),
+                     poz("flaga:--d", "flagi.json", "ustaw.--d", "logiczny", plik_polityki="polityka.json", sciezka_polityki="--d")]
+        self.zapisz_katalog(niezgodne)
+        for opis in self.code_cli()["pola"]:
+            self.assertNotIn("sciezka_polityki", opis, opis["id"])
+
     def test_miejsce_dawnego_ukladu_tylko_do_odczytu(self) -> None:
         pola = self.miejsce("lynx", uklad="dawny")
         self.assertFalse(any(p["edytowalne"] for p in pola.values()))
@@ -243,8 +275,96 @@ class TestZmianCodeCli(PodstawaCodeCli):
         self.s = self.code_cli()
         self.pliki = pliki_puste()
 
-    def zastosuj(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        return cz.zastosuj_code_cli(self.pliki if pliki is None else pliki, {f"code-cli:{k}": v for k, v in zmiany.items()}, self.s)
+    def zastosuj(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None, poziomy: dict[str, str] | None = None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        return cz.zastosuj_code_cli(self.pliki if pliki is None else pliki, {f"code-cli:{k}": v for k, v in zmiany.items()}, self.s,
+                                    poziomy={f"code-cli:{k}": v for k, v in poziomy.items()} if poziomy is not None else None)
+
+    def test_poziom_polityki_przenosi_pozycje_miedzy_plikami(self) -> None:
+        nowe, roznice = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"}, poziomy={"zmienna:DISABLE_TELEMETRY": "polityka"})
+        self.assertEqual((nowe["polityka.json"], nowe["zmienne.json"]), ({"env": {"DISABLE_TELEMETRY": "1"}}, {}))
+        self.assertEqual((roznice[0]["plik"], roznice[0]["plik_bylo"], roznice[0]["poziom_bylo"], roznice[0]["poziom_jest"]), ("polityka.json", "zmienne.json", "miejsce", "polityka"))
+        # Zmiana wartości bez wskazania poziomu zostaje w polityce, a „miejsce” przenosi pozycję z bieżącą wartością i czyści `env`.
+        po_zmianie, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "0"}, nowe)
+        self.assertEqual((po_zmianie["polityka.json"], po_zmianie["zmienne.json"]), ({"env": {"DISABLE_TELEMETRY": "0"}}, {}))
+        z_powrotem, roznice = self.zastosuj({}, nowe, poziomy={"zmienna:DISABLE_TELEMETRY": "miejsce"})
+        self.assertEqual((z_powrotem["polityka.json"], z_powrotem["zmienne.json"]), ({}, {"ustaw": {"DISABLE_TELEMETRY": "1"}}))
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"], roznice[0]["poziom_bylo"], roznice[0]["poziom_jest"]), ("1", "1", "polityka", "miejsce"))
+        usuniete, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": None}, nowe)
+        self.assertEqual((usuniete["polityka.json"], usuniete["zmienne.json"]), ({}, {}))
+        self.assertEqual(nowe["polityka.json"], {"env": {"DISABLE_TELEMETRY": "1"}}, "wejście nie jest zmieniane")
+
+    def test_poziom_polityki_ustawien_z_zagniezdzonym_kluczem(self) -> None:
+        pliki = pliki_puste()
+        pliki["ustawienia.json"] = {"permissions": {"defaultMode": "plan", "allow": ["Read"]}}
+        nowe, roznice = self.zastosuj({}, pliki, poziomy={"ustawienie:permissions.defaultMode": "polityka"})
+        self.assertEqual(nowe["polityka.json"], {"permissions": {"defaultMode": "plan"}})
+        self.assertEqual(nowe["ustawienia.json"], {"permissions": {"allow": ["Read"]}})
+        self.assertEqual((roznice[0]["bylo"], roznice[0]["jest"]), ("plan", "plan"))
+        wybor, _ = self.zastosuj({"ustawienie:alwaysThinkingEnabled": "false"}, poziomy={"ustawienie:alwaysThinkingEnabled": "polityka"})
+        self.assertEqual(wybor["polityka.json"], {"alwaysThinkingEnabled": False}, "wybór „false” trafia do pliku jako wartość logiczna")
+
+    def test_poziom_nieustawionej_pozycji_bez_wartosci_niczego_nie_zmienia(self) -> None:
+        nowe, roznice = self.zastosuj({}, poziomy={"zmienna:DISABLE_TELEMETRY": "polityka"})
+        self.assertEqual((nowe, roznice), (self.pliki, []))
+
+    def test_pozycja_nigdy_w_obu_plikach(self) -> None:
+        pliki = pliki_puste()
+        pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
+        # Całe zmienne zapisane jedną pozycją dałyby zmienną i w `zmienne.json`, i w polityce.
+        blad = self.odmowa({"pole_profilu:zmienne": {"DISABLE_TELEMETRY": "0"}}, pliki)
+        self.assertEqual(blad.kod, "zle-zadanie")
+        self.assertIn("jednocześnie", blad.komunikat)
+        # Istniejący konflikt nie blokuje innych zmian, a zmiana tej pozycji naprawia go (zostaje na jednym poziomie).
+        pliki["zmienne.json"] = {"ustaw": {"DISABLE_TELEMETRY": "0"}}
+        nowe, _ = self.zastosuj({"ustawienie:alwaysThinkingEnabled": "true"}, pliki)
+        self.assertEqual(nowe["polityka.json"], {"env": {"DISABLE_TELEMETRY": "1"}})
+        naprawione, _ = self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"}, pliki, poziomy={"zmienna:DISABLE_TELEMETRY": "miejsce"})
+        self.assertEqual((naprawione["zmienne.json"], naprawione["polityka.json"]), ({"ustaw": {"DISABLE_TELEMETRY": "1"}}, {}))
+
+    def test_polityka_nie_omija_blokad_ani_wartosci_zakazanych(self) -> None:
+        polityka = {"poziomy": {"zmienna:ANTHROPIC_API_KEY": "polityka"}}
+        self.assertEqual(self.odmowa({"zmienna:ANTHROPIC_API_KEY": "sk"}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}).kod, "cel-niedozwolony")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj({"zmienna:CLAUDE_CODE_EXTRA_BODY": '{"system": "x"}'}, poziomy={"zmienna:CLAUDE_CODE_EXTRA_BODY": "polityka"})
+        self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        self.assertEqual(polityka["poziomy"]["zmienna:ANTHROPIC_API_KEY"], "polityka")
+        # Pozycje zablokowane wpisane wprost do polityki całym obiektem (przez pozycję, która obejmuje inny plik) nie mają jak przejść, ale `env` w polityce jest dozwolony.
+        for wpis in ({"env": {"ANTHROPIC_API_KEY": "x"}}, {"env": {"NODE_TLS_REJECT_UNAUTHORIZED": "0"}}, {"hooks": {}}):
+            with self.subTest(wpis=wpis):
+                przed = copy.deepcopy(self.pliki)
+                przed["polityka.json"] = wpis
+                with self.assertRaises(BladAkcji):
+                    cz._sprawdz_pliki(self.pliki, przed, self.s)
+
+    def test_poziom_polityki_tylko_dla_pozycji_z_odpowiednikiem(self) -> None:
+        for zmiana, poziomy in (({"narzedzie:Bash": True}, {"narzedzie:Bash": "polityka"}), ({"flaga:--verbose": True}, {"flaga:--verbose": "polityka"}),
+                                ({"zmienna:API_TIMEOUT_MS": 1000}, {"zmienna:API_TIMEOUT_MS": "polityka"}), ({"pole_miejsca:uprawnienia": "plan"}, {"pole_miejsca:uprawnienia": "polityka"})):
+            with self.subTest(zmiana=zmiana):
+                with self.assertRaises(BladAkcji) as kontekst:
+                    self.zastosuj(zmiana, poziomy=poziomy)
+                self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj({"zmienna:DISABLE_TELEMETRY": "1"}, poziomy={"zmienna:DISABLE_TELEMETRY": "inny"})
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.zastosuj({}, poziomy={"zmienna:NIE_MA": "polityka"})
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji) as kontekst:
+            cz.zastosuj_code_cli(self.pliki, {}, self.s, poziomy=["x"])
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+
+    def test_wartosci_zmiennych_w_polityce_tylko_tekstem(self) -> None:
+        przed = copy.deepcopy(self.pliki)
+        nowe = copy.deepcopy(self.pliki)
+        nowe["polityka.json"] = {"env": {"X": 1}}
+        blad = None
+        try:
+            cz._sprawdz_pliki(przed, nowe, self.s)
+        except BladAkcji as wyjatek:
+            blad = wyjatek
+        self.assertIsNotNone(blad)
+        self.assertEqual(blad.kod, "zle-zadanie")
 
     def odmowa(self, zmiany: dict[str, Any], pliki: dict[str, Any] | None = None) -> BladAkcji:
         przed = copy.deepcopy(self.pliki if pliki is None else pliki)

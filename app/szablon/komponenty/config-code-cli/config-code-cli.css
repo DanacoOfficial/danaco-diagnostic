@@ -22,8 +22,10 @@
   .config-code-cli-opis div { display: grid; grid-template-columns: minmax(6.5rem, max-content) 1fr; gap: var(--odstep-3); }
   .config-code-cli-opis dt { color: var(--tekst-2); font-weight: 600; }
   .config-code-cli-opis dd { margin: 0; color: var(--tekst); overflow-wrap: anywhere; }
+  .config-code-cli-poziomy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-1) var(--odstep-4); margin: 0; color: var(--tekst); font-size: 0.875rem; }
+  .config-code-cli-poziom { overflow-wrap: anywhere; }
   .config-code-cli-wartosci { display: flex; flex-wrap: wrap; gap: var(--odstep-1) var(--odstep-4); margin: 0; color: var(--tekst); font-size: 0.875rem; overflow-wrap: anywhere; }
-  .config-code-cli-techniczna { color: var(--tekst-3); font: 0.75rem/1.5 var(--kroj-mono); }
+  .config-code-cli-techniczna { color: var(--tekst-2); font: 0.75rem/1.5 var(--kroj-mono); }
   .config-code-cli-powod { margin: 0; color: var(--tekst-2); font-size: 0.8125rem; font-style: italic; }
   .config-code-cli-sterowanie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-2) var(--odstep-3); }
   .config-code-cli-pole, .config-code-cli-lista {

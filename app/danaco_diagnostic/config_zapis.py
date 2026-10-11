@@ -45,9 +45,10 @@ MAKS_PROPOZYCJI = 20
 LIMIT_ZLOZENIA_S = 240.0
 WZOR_IDENTYFIKATORA_PROPOZYCJI = re.compile(r"^[0-9a-f]{32}\Z")
 WZOR_MIEJSCA = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)\Z")
-POLA_BEZPIECZENSTWA = ("uprawnienia.tryb", "terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec", "konto", "polityka", "rodzaj")
-# Pozycje Code CLI w tych plikach zmieniają uprawnienia, hooki, narzędzia albo flagi procesu, więc zmiana ma ryzyko średnie.
-PLIKI_BEZPIECZENSTWA_CODE_CLI =("ustawienia.json", "hooki.json", "narzedzia.json", "flagi.json")
+POLA_BEZPIECZENSTWA = ("uprawnienia.tryb", "terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec", "izolacja.bwrap", "izolacja.ukryj_polityke_anthropic", "konto", "polityka", "rodzaj")
+# Pozycje Code CLI w tych plikach zmieniają uprawnienia, hooki, narzędzia, flagi procesu albo politykę zarządzaną miejsca (`polityka.json`, także
+# przeniesienie pozycji do niej i z niej), więc zmiana ma ryzyko średnie.
+PLIKI_BEZPIECZENSTWA_CODE_CLI = ("ustawienia.json", "hooki.json", "narzedzia.json", "flagi.json", "polityka.json")
 POLA_MIEJSCA_BEZPIECZENSTWA = ("uprawnienia", "terytorium", "konto", "polityka", "rodzaj", "szablon", "izolacja", "wyjatek")
 PRZEDROSTEK_CODE_CLI = "code-cli:"
 POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
@@ -94,7 +95,7 @@ def _tresc_sekcji(u: Ustawienia, projekt: str, miejsce: str, sekcja: str) -> str
 
 
 def _obraz(u: Ustawienia, projekt: str, miejsce: str) -> tuple[str, dict[str, dict[str, Any]]]:
-    """Układ miejsca i jego pliki (osiem obiektów, brak pliku = `{}`); nieczytelny plik nowego układu to odmowa zmiany."""
+    """Układ miejsca i jego pliki (dziewięć obiektów, brak pliku = `{}`); nieczytelny plik nowego układu to odmowa zmiany."""
     uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
     if uklad == UKLAD_DAWNY:
         return uklad, {**{n: {} for n in PLIKI_NOWEGO_UKLADU}, "miejsce.json": _wczytaj_pola(u, projekt, miejsce)}
@@ -106,7 +107,7 @@ def _obraz(u: Ustawienia, projekt: str, miejsce: str) -> tuple[str, dict[str, di
 
 def wersja_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
     """Znacznik wersji miejsca do kontroli równoczesnej zmiany. Dawny układ: pełny skrót ostatniego zatwierdzenia katalogu miejsca. Nowy układ:
-    ten skrót i skrót treści wszystkich ośmiu plików (z brakiem pliku i dowiązaniem włącznie), więc zmiana dowolnego pliku miejsca, także
+    ten skrót i skrót treści wszystkich dziewięciu plików (z brakiem pliku i dowiązaniem włącznie), więc zmiana dowolnego pliku miejsca, także
     niezatwierdzona, zmienia znacznik."""
     uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
     zatwierdzenie = wersja_sciezki(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad)) or "brak"
@@ -136,7 +137,7 @@ def serializuj_plik(dane: dict[str, Any]) -> str:
 
 def szczegoly_miejsca(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
     """Pola, pliki miejsca z układem, pełna treść sekcji (tylko układ dawny), znacznik wersji, konfiguracja złożona na tym serwerze i ostatnie
-    zmiany jednego miejsca. `pliki` to osiem plików nowego układu (w dawnym tylko `miejsce.json`, reszta pusta), `bledy_plikow` — pliki
+    zmiany jednego miejsca. `pliki` to dziewięć plików nowego układu (w dawnym tylko `miejsce.json`, reszta pusta), `bledy_plikow` — pliki
     nowego układu, których nie da się odczytać (zapis jest wtedy wstrzymany)."""
     projekt, miejsce = rozbierz_miejsce(identyfikator)
     wersja = wersja_miejsca(u, projekt, miejsce)
@@ -204,13 +205,15 @@ def usun_propozycje(u: Ustawienia, identyfikator: str) -> None:
         (_katalog_propozycji(u) / f"{identyfikator}.json").unlink()
 
 
-def _zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], code_cli: dict[str, Any] | None) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+def _zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], code_cli: dict[str, Any] | None,
+                       poziomy: dict[str, Any] | None = None) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Zmiany pozycji Code CLI (`code-cli:<id>`) nałożone przez `config_zmiany.zastosuj_code_cli` według sekcji `code_cli` katalogu
-    (`config_katalog.zbuduj`: blokady, wartości zakazane, typy); wynik musi zawierać wyłącznie pliki nowego układu będące obiektami."""
+    (`config_katalog.zbuduj`: blokady, wartości zakazane, typy, poziom pliku podstawowego albo polityki); wynik musi zawierać wyłącznie pliki
+    nowego układu będące obiektami."""
     zastosuj = getattr(config_zmiany, "zastosuj_code_cli", None)
     if zastosuj is None:
         raise BladAkcji("blad-wykonania", "Ta wersja usługi nie ma jeszcze zapisu pozycji Code CLI.")
-    nowe, roznice = zastosuj(copy.deepcopy(pliki), zmiany, code_cli, UKLAD_NOWY)
+    nowe, roznice = zastosuj(copy.deepcopy(pliki), zmiany, code_cli, UKLAD_NOWY, **({"poziomy": poziomy} if poziomy else {}))
     if not isinstance(nowe, dict) or set(nowe) - set(PLIKI_NOWEGO_UKLADU) or not all(isinstance(d, dict) for d in nowe.values()):
         raise BladAkcji("blad-wykonania", "Zmiana pozycji Code CLI dała pliki spoza układu miejsca.")
     wynik = []
@@ -221,12 +224,14 @@ def _zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any],
 
 
 def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: dict[str, dict[str, Any]], zmiany_pol: Any, zmiany_tresci: Any,
-                 katalog: dict[str, Any]) -> tuple[dict[str, str], list[dict[str, Any]], list[dict[str, Any]]]:
+                 katalog: dict[str, Any], poziomy: Any = None) -> tuple[dict[str, str], list[dict[str, Any]], list[dict[str, Any]]]:
     """Nowe pełne pliki miejsca (tylko zmienione, ścieżki względem katalogu miejsca), różnice pól (z pozycjami Code CLI) i różnice treści.
-    Układ nowy: zmienione pliki spośród ośmiu w formacie `json.dumps(…, indent=2)`; układ dawny: plik miejsca jednym polem w wierszu i sekcje
-    treści, a pozycje Code CLI są tylko do odczytu."""
+    Układ nowy: zmienione pliki spośród dziewięciu w formacie `json.dumps(…, indent=2)`; układ dawny: plik miejsca jednym polem w wierszu i sekcje
+    treści, a pozycje Code CLI są tylko do odczytu. `poziomy` wskazuje dla pozycji Code CLI plik podstawowy albo `polityka.json`."""
     if zmiany_pol is not None and not isinstance(zmiany_pol, dict):
         raise BladAkcji("zle-zadanie", "Zmiany pól muszą być obiektem {pole: wartość}.")
+    if poziomy is not None and not (isinstance(poziomy, dict) and all(isinstance(k, str) and k.startswith(PRZEDROSTEK_CODE_CLI) for k in poziomy)):
+        raise BladAkcji("zle-zadanie", "Poziomy muszą być obiektem {\"code-cli:<id>\": \"miejsce\" albo \"polityka\"}.")
     if zmiany_tresci is not None and not isinstance(zmiany_tresci, dict):
         raise BladAkcji("zle-zadanie", "Zmiany treści muszą być obiektem {sekcja: tekst}.")
     zwykle = {p: w for p, w in (zmiany_pol or {}).items() if not str(p).startswith(PRZEDROSTEK_CODE_CLI)}
@@ -240,14 +245,14 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
             raise BladAkcji("zle-zadanie", "W nowym układzie instrukcję ustawia plik instrukcja.json (pozycje Code CLI), nie sekcje treści.")
         nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
         nowe = {**obraz, "miejsce.json": nowe_pola}
-        if zmiany_code_cli:
-            nowe, roznice_code_cli = _zastosuj_code_cli(nowe, zmiany_code_cli, katalog.get("code_cli"))
+        if zmiany_code_cli or poziomy:
+            nowe, roznice_code_cli = _zastosuj_code_cli(nowe, zmiany_code_cli, katalog.get("code_cli"), poziomy)
             roznice_pol = roznice_pol + roznice_code_cli
         for nazwa in PLIKI_NOWEGO_UKLADU:
             if nowe.get(nazwa, {}) != obraz.get(nazwa, {}):
                 pliki[nazwa] = serializuj_plik(nowe[nazwa])
         return pliki, roznice_pol, []
-    if zmiany_code_cli:
+    if zmiany_code_cli or poziomy:
         raise BladAkcji("cel-niedozwolony", f"Pozycje Code CLI są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}.")
     nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
     if roznice_pol:
@@ -273,7 +278,7 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
     baza = wersja_miejsca(u, projekt, miejsce)
     uklad, obraz = _obraz(u, projekt, miejsce)
     katalog = config_katalog.zbuduj(u)
-    pliki, roznice_pol, roznice_tresci = _pliki_zmian(u, projekt, miejsce, uklad, obraz, zadanie.get("pola"), zadanie.get("tresc"), katalog)
+    pliki, roznice_pol, roznice_tresci = _pliki_zmian(u, projekt, miejsce, uklad, obraz, zadanie.get("pola"), zadanie.get("tresc"), katalog, zadanie.get("poziomy"))
     if not pliki:
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
@@ -313,7 +318,8 @@ def _pole_miejsca_bezpieczenstwa(roznica: dict[str, Any]) -> bool:
 
 def ryzyko_zmiany(roznice_pol: list[dict[str, Any]]) -> dict[str, str]:
     dotkniete = [r["etykieta"] for r in roznice_pol if r["pole"] in POLA_BEZPIECZENSTWA]
-    z_code_cli = [r["etykieta"] for r in roznice_pol if r.get("plik") in PLIKI_BEZPIECZENSTWA_CODE_CLI or _pole_miejsca_bezpieczenstwa(r)]
+    z_code_cli = [r["etykieta"] for r in roznice_pol
+                  if r.get("plik") in PLIKI_BEZPIECZENSTWA_CODE_CLI or r.get("plik_bylo") in PLIKI_BEZPIECZENSTWA_CODE_CLI or _pole_miejsca_bezpieczenstwa(r)]
     if z_code_cli:
         return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, hooków, narzędzi albo flag Code CLI: " + ", ".join((dotkniete + z_code_cli)[:8]) + "."}
     if dotkniete:

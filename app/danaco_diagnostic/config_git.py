@@ -36,7 +36,8 @@ WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)
 WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-config)?/([a-z0-9-]+)/(.+)$")
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
-PLIKI_NOWEGO_UKLADU = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json")
+# Osiem plików miejsca i dziewiąty, opcjonalny `polityka.json` (polityka zarządzana miejsca); brak pliku = pusta zawartość.
+PLIKI_NOWEGO_UKLADU = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 # Pliki miejsca, które panel zmienia i cofa: wszystko inne w katalogu miejsca (README, dodatkowe pliki) zostaje poza panelem.
 DOZWOLONE_PLIKI_ZMIANY = re.compile(r"^(miejsce\.json|tresc/(?:tozsamosc|instrukcja|zasady|styl|produkt)\.md)$")
 STOPKA_ZMIENIL = "Zmienil"
@@ -115,7 +116,7 @@ def katalog_miejsca_wzgledny(projekt: str, miejsce: str, uklad: str = UKLAD_DAWN
 
 
 def plik_dozwolony(uklad: str, sciezka: str) -> bool:
-    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym osiem plików JSON miejsca, w dawnym
+    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym dziewięć plików JSON miejsca, w dawnym
     plik miejsca i sekcje treści."""
     return sciezka in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else bool(DOZWOLONE_PLIKI_ZMIANY.match(sciezka))
 
