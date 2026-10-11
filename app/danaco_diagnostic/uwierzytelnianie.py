@@ -55,6 +55,9 @@ WAZNOSC_WYZWANIA_S = 180
 # Prośby o reset hasła: limit na adres i wyższy łączny, żeby obcy adres nie zablokował resetu właścicielowi.
 LIMIT_RESETOW_ADRESU_NA_GODZINE = 3
 LIMIT_RESETOW_NA_GODZINE = 20
+# Błędne kody z e-maila liczone łącznie dla wszystkich logowań i próśb o reset: sześciocyfrowy kod ma milion wartości, a każda nowa
+# prośba o reset (bez hasła) daje kolejne próby, więc limit na pojedynczy kod nie chroni przed zgadywaniem rozłożonym na wiele próśb.
+LIMIT_BLEDNYCH_KODOW_NA_GODZINE = 15
 
 
 class BladAkcji(Exception):
@@ -127,6 +130,8 @@ class Uwierzytelnianie:
         self._sesje: OrderedDict[str, Sesja] = OrderedDict()
         self._wstepne: OrderedDict[str, LogowanieWstepne] = OrderedDict()
         self._resety: deque[tuple[float, str]] = deque()
+        # Osobno dla logowania (po haśle) i dla resetu hasła (bez hasła): obcy, który nie zna hasła, nie zablokuje kodów logowania właściciela.
+        self._bledne_kody: dict[bool, deque[float]] = {False: deque(), True: deque()}
         self.zwloka_po_bledzie_s = ZWLOKA_PO_BLEDZIE_S
         self.plik_blokady = ustawienia.profil.parent / NAZWA_PLIKU_BLOKADY
         self._stan_blokady: dict[str, Any] | None = None
@@ -288,13 +293,19 @@ class Uwierzytelnianie:
             raise BladAkcji("haslo-zablokowane", KOMUNIKAT_BLOKADY)
         raise BladAkcji("zle-haslo", "Nieprawidłowe hasło.")
 
-    def ustaw_haslo(self, nowe: Any) -> None:
-        """Nowe hasło właściciela przez moduł hasła (to samo hasło co /haslo w sesjach Claude); rozesłanie do
-        pozostałych serwerów idzie w tle — gdy się nie uda, ponawia je timer danaco-haslo-wyslij."""
+    def sprawdz_nowe_haslo(self, nowe: Any) -> Any:
+        """Odmowa `haslo-za-krotkie`, gdy nowe hasło nie spełnia wymagań modułu hasła; zwraca moduł. Wołane przed krokami, których nie
+        da się powtórzyć (wyzwanie klucza dostępu), żeby błąd w haśle nie unieważniał ich."""
         modul = self._modul_hasla()
         minimum = int(getattr(modul, "MIN_DLUGOSC", 8))
         if not isinstance(nowe, str) or len(nowe) < minimum or len(nowe) > MAKS_DLUGOSC_HASLA:
             raise BladAkcji("haslo-za-krotkie", f"Nowe hasło musi mieć od {minimum} do {MAKS_DLUGOSC_HASLA} znaków.")
+        return modul
+
+    def ustaw_haslo(self, nowe: Any) -> None:
+        """Nowe hasło właściciela przez moduł hasła (to samo hasło co /haslo w sesjach Claude); rozesłanie do
+        pozostałych serwerów idzie w tle — gdy się nie uda, ponawia je timer danaco-haslo-wyslij."""
+        modul = self.sprawdz_nowe_haslo(nowe)
         try:
             modul.zapisz(nowe, tylko_nowe=False)
         except Exception as blad:  # moduł innego zespołu; błąd zapisu nie może zatrzymać usługi
@@ -444,12 +455,19 @@ class Uwierzytelnianie:
                 return
             if wpis.kod_skrot is None or wpis.kod_wygasa <= self._zegar():
                 raise BladAkcji("kod-niewazny", "Kod wygasł albo nie został wysłany. Wyślij nowy kod.")
+            teraz = self._zegar()
+            bledne = self._bledne_kody[wpis.reset]
+            while bledne and teraz - bledne[0] > 3600:
+                bledne.popleft()
+            if len(bledne) >= LIMIT_BLEDNYCH_KODOW_NA_GODZINE:
+                raise BladAkcji("kod-limit", "Wpisano zbyt wiele błędnych kodów. Kody są wstrzymane na godzinę.")
             poprawny = isinstance(kod, str) and kod.strip().isascii() and kod.strip().isdigit() and hmac.compare_digest(
                 hashlib.sha256(kod.strip().encode("ascii")).digest(), wpis.kod_skrot,
             )
             if poprawny:
                 return
             wpis.proby_kodu += 1
+            bledne.append(teraz)
             if wpis.proby_kodu >= MAKS_PROB_KODU:
                 wpis.kod_skrot = None
         time.sleep(self.zwloka_po_bledzie_s)

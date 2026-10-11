@@ -281,6 +281,19 @@ class TestPrzywracania(PodstawaKosza):
         odlozone = [p for p in self.kosz.iterdir() if p.name.endswith("_plik.txt")]
         self.assertEqual([p.read_text(encoding="utf-8") for p in odlozone], ["obecny"])
 
+    def test_zamiana_gdy_obecny_zniknal_miedzy_sprawdzeniem_a_zamiana(self) -> None:
+        sciezka = self.zrodlo / "plik.txt"
+        sciezka.write_text("obecny", encoding="utf-8")
+        wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")
+
+        def znikniecie(*_argumenty: object, **_nazwane: object) -> None:
+            sciezka.unlink()
+            raise BladPliku("nie-ma", "Nie ma pliku.")
+
+        with mock.patch.object(eksplorator, "usun_wpis", side_effect=znikniecie):
+            self.assertEqual([w["status"] for w in self.przywroc(wpis, konflikt="zamien")], ["przywrocono"])
+        self.assertEqual(sciezka.read_text(encoding="utf-8"), "z kosza")
+
     def test_zamiana_odmowa_gdy_obecny_nie_trafilby_do_kosza(self) -> None:
         (self.zrodlo / "plik.txt").write_text("obecny", encoding="utf-8")
         wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")

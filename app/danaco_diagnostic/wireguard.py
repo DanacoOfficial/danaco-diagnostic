@@ -220,5 +220,8 @@ def odczytaj(interfejs: str) -> dict[str, Any] | None:
             raise
     except TimeoutError as blad:
         raise BladNetlink("Jądro nie odpowiedziało na zapytanie o WireGuard.") from blad
+    except OSError as blad:
+        # Brak uprawnień (EPERM), przepełniony bufor i inne błędy gniazda to błąd źródła, a nie awaria zbierania stanu.
+        raise BladNetlink(f"Zapytanie do jądra o WireGuard nie powiodło się ({blad.strerror or blad}).") from blad
     finally:
         gniazdo.close()

@@ -5,6 +5,7 @@ import socket
 import struct
 import subprocess
 import unittest
+import unittest.mock
 
 from danaco_diagnostic import wireguard
 from danaco_diagnostic.wireguard import atrybut, wiadomosc
@@ -82,6 +83,11 @@ class TestRozbioruWireGuard(unittest.TestCase):
 
     def test_urzadzenie_bez_peerow(self) -> None:
         self.assertEqual(wireguard.rozbierz_odpowiedz([_urzadzenie(0, [])]), {"port": None, "peery": []})
+
+    def test_brak_uprawnien_do_jadra_to_blad_zrodla(self) -> None:
+        with unittest.mock.patch.object(wireguard, "_identyfikator_rodziny", side_effect=PermissionError(1, "Operation not permitted")):
+            with self.assertRaises(wireguard.BladNetlink):
+                wireguard.odczytaj("wgtest")
 
     def test_wiadomosci_z_bufora_odrzuca_urwane(self) -> None:
         pelna = wiadomosc(16, 0, 1, 0, 1, atrybut(2, b"x\0"))

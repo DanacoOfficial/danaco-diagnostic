@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import secrets
@@ -21,6 +22,10 @@ from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 PUBLICZNY = "https://diagnostyka.example.pl"
 RP_ID = "diagnostyka.example.pl"
+
+
+def base64_url_dekoduj(tekst: str) -> bytes:
+    return base64.urlsafe_b64decode(tekst + "=" * (-len(tekst) % 4))
 
 
 def koduj_cbor(wartosc: Any) -> bytes:
@@ -249,6 +254,18 @@ class TestKluczyDostepu(PodstawaLogowania):
         token, odpowiedz = self.odpowiedz_logowania(urzadzenie, licznik=3)
         self.assertEqual(self.kod_bledu(self.logowanie.zaloguj_kluczem, {"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
         self.assertEqual(self.kod_bledu(self.logowanie.zaloguj_kluczem, {"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY), "logowanie-wygaslo")
+
+    def test_klucz_spoza_krzywej_to_odmowa_a_nie_awaria(self) -> None:
+        sesja = self.sesja_kodem()
+        opcje = self.logowanie.opcje_urzadzenia(sesja, "10.0.0.1", PUBLICZNY)["opcje"]
+        urzadzenie = Uwierzytelniacz()
+        odpowiedz = urzadzenie.utworz(opcje)
+        atestacja = cbor.dekoduj(base64_url_dekoduj(odpowiedz["attestationObject"]))
+        dane = bytearray(atestacja["authData"])
+        dane[-1] ^= 0xFF  # ostatni bajt współrzędnej y: punkt przestaje leżeć na krzywej
+        odpowiedz["attestationObject"] = b64url(koduj_cbor({"fmt": "none", "attStmt": {}, "authData": bytes(dane)}))
+        self.assertEqual(self.kod_bledu(self.logowanie.dodaj_urzadzenie, {"odpowiedz": odpowiedz}, sesja, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
+        self.assertEqual(self.profil.klucze(), [])
 
     def test_rejestracja_wymaga_wyzwania_i_adresu_publicznego(self) -> None:
         sesja = self.sesja_kodem()

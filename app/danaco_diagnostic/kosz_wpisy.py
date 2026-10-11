@@ -321,6 +321,7 @@ def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -
                 wpis["cel"] = os.readlink(element.path)
             except OSError:
                 wpis["cel"] = None
+        eksplorator._oczysc_wpis(wpis)
         wpisy.append(wpis)
     return {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto or pasuje > len(wpisy), "pasuje": pasuje, "szukaj": szukaj or None,
             "korzenie": [k.sciezka for k in korzenie],
@@ -886,6 +887,8 @@ def zastap_obecny(katalog: Katalog, nazwa: str, zasady: ZasadyKosza, tymczasowy:
     try:
         eksplorator.usun_wpis(katalog, nazwa, zasady)
     except BladPliku as blad:
+        if blad.kod == "nie-ma":
+            return  # obecny wpis zniknął między sprawdzeniem a zamianą: miejsce jest wolne, przywracanie może iść dalej
         if tymczasowy is not None:
             _usun_na_stale(tymczasowy)
         if blad.kod == "bez-kosza":

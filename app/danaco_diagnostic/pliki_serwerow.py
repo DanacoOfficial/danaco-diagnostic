@@ -116,7 +116,9 @@ class PlikiSerwerow:
         proces = self._uruchom(self.polecenie(serwer, operacja, limit_s), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
         assert proces.stdin is not None
         try:
-            proces.stdin.write(json.dumps(parametry, ensure_ascii=False).encode("utf-8") + b"\n")
+            # Czysty ASCII (\uXXXX): parametr ze znakiem zastępczym (np. „\udcff” z żądania) nie przerwie zapisu wyjątkiem kodowania,
+            # który zostawiłby uruchomiony proces bez czytelnika jego wyjścia.
+            proces.stdin.write(json.dumps(parametry).encode("ascii") + b"\n")
         except (BrokenPipeError, OSError):
             pass  # program zakończył się od razu; jego odmowa jest w kodzie wyjścia i na stderr
         return proces

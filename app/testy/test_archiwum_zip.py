@@ -91,6 +91,20 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
         with zipfile.ZipFile(self.katalog / "projekt.zip") as archiwum:
             self.assertEqual(archiwum.getinfo("projekt/README.txt").date_time[0], 1980)
 
+    def test_data_po_2107_nie_psuje_archiwum(self) -> None:
+        os.utime(self.zrodlo / "README.txt", (5_000_000_000, 5_000_000_000))
+        self.spakuj(self.k + "/projekt")
+        with zipfile.ZipFile(self.katalog / "projekt.zip") as archiwum:
+            self.assertEqual(archiwum.getinfo("projekt/README.txt").date_time[0], 2107)
+
+    def test_katalog_o_prawie_najdluzszej_nazwie_daje_archiwum_o_dozwolonej_nazwie(self) -> None:
+        nazwa = "ż" * 126
+        (self.katalog / nazwa).mkdir()
+        (self.katalog / nazwa / "a.txt").write_text("x", encoding="utf-8")
+        wynik = self.spakuj(self.k + "/" + nazwa)
+        self.assertLessEqual(len(os.path.basename(wynik["cel"]).encode("utf-8")), 255)
+        self.assertTrue(os.path.exists(wynik["cel"]))
+
     def test_archiwum_w_katalogu_zrodlowym_nie_zawiera_samego_siebie(self) -> None:
         self.spakuj(self.k + "/projekt", katalog=self.k + "/projekt", nazwa="kopia.zip")
         drugi = self.spakuj(self.k + "/projekt", katalog=self.k + "/projekt", nazwa="druga.zip")
