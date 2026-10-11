@@ -95,11 +95,11 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   zablokujAdres: "Dodaje na początku zapory regułę odrzucającą cały ruch przychodzący z podanego adresu albo sieci. Nie obejmuje portów opublikowanych przez Docker. Wymaga potwierdzenia i wpisania adresu.",
   zdejmijBlokade: "Usuwa regułę blokującą adres. Adres znów będzie mógł łączyć się z serwerem. Wymaga potwierdzenia i wpisania słów „usuń regułę”.",
   zdejmijBlokadeFail2ban: "Zdejmuje blokadę Fail2ban z tego adresu w tym więzieniu. Wymaga potwierdzenia i wpisania adresu.",
-  zablokujWZaporze: "Dodaje stałą blokadę tego adresu w zaporze UFW. Nie da się zablokować adresu, z którego łączysz się teraz, ani serwerów Danaco. Wymaga potwierdzenia.",
+  zablokujWZaporze: "Dodaje stałą blokadę tego adresu w zaporze UFW. Blokada adresu, z którego łączysz się teraz, albo serwerów Danaco ma w oknie ostrzeżenie o skutku. Wymaga potwierdzenia.",
 });
 
 Object.assign(OPISY.zarzadzanie.pola, {
-  adresBlokady: "Adres IP albo sieć w zapisie 203.0.113.0/24 (najwyżej /16 dla IPv4 i /48 dla IPv6). Nie da się zablokować adresu, z którego teraz łączysz się z serwerem, ani adresów serwerów Danaco, sieci prywatnej i pętli zwrotnej.",
+  adresBlokady: "Adres IP albo sieć w zapisie 203.0.113.0/24 (najwyżej /16 dla IPv4 i /48 dla IPv6). Blokada adresu, z którego teraz łączysz się z serwerem, adresów serwerów Danaco, sieci prywatnej albo pętli zwrotnej ma w oknie ostrzeżenie o skutku.",
   komentarzBlokady: "Krótki opis blokady, do 80 znaków, bez apostrofu.",
 });
 
@@ -215,7 +215,7 @@ function blokBlokadyAdresu(ctx, d) {
   let powod = ctx.blokada;
   if (!powod && !d.aktywna) powod = "Zapora jest wyłączona, więc blokada adresu niczego by nie zmieniła.";
   if (!powod) powod = powodBledowBlokady(adres, komentarz);
-  return blok({ klucz: "zapora-blokada", kicker: "Blokada", tytul: "Zablokuj adres", podtytul: "Zapora odrzuci cały ruch przychodzący z podanego adresu albo sieci, także do SSH i witryn. Nie da się zablokować adresu, z którego łączysz się teraz, serwerów Danaco ani sieci prywatnej." },
+  return blok({ klucz: "zapora-blokada", kicker: "Blokada", tytul: "Zablokuj adres", podtytul: "Zapora odrzuci cały ruch przychodzący z podanego adresu albo sieci, także do SSH i witryn. Blokada adresu, z którego łączysz się teraz, serwerów Danaco albo sieci prywatnej ma w oknie ostrzeżenie o skutku." },
     h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "zapora|formularz-blokady", onsubmit: (e) => { e.preventDefault(); } },
       poleTekstowe({ klucz: "adres-blokady", etykieta: "Adres IP albo sieć", wartosc: f.adres, maks: 43, opis: OPISY.zarzadzanie.pola.adresBlokady, zmiana: (v) => { f.adres = v; odswiezWidok(); } }),
       poleTekstowe({ klucz: "komentarz-blokady", etykieta: "Opis blokady", wartosc: f.komentarz, maks: 80, opis: OPISY.zarzadzanie.pola.komentarzBlokady, zmiana: (v) => { f.komentarz = v; odswiezWidok(); } }),
