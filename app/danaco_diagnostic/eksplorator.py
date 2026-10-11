@@ -44,19 +44,18 @@ LIMIT_SZUKANIA_S = 20.0
 POMIJANE_PRZY_SZUKANIU = frozenset({"/proc", "/sys", "/dev", "/run"})
 # Podgląd w przeglądarce: tylko typy, które przeglądarka pokaże bezpiecznie (bez HTML i SVG ze skryptami).
 TYPY_PODGLADU = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp", "application/pdf"})
-# Katalogi, których eksplorator nie usuwa i nie przemianowuje: każdy katalog najwyższego poziomu (/etc, /usr,
-# /danaco-nexus…), katalogi pod /usr, katalogi w katalogu głównym serwera Danaco (/danaco-nexus/danaco-services…) i
-# katalogi usług, a także poniższe katalogi systemu. Wpisy /danaco/… dotyczą serwerów w układzie sprzed przeprowadzki.
-CHRONIONE = frozenset({
+# Katalogi krytyczne dla serwera (najwyższego poziomu, pod /usr, główne katalogi Danaco i usług oraz poniższe); niczego nie blokują,
+# tylko ostrzegają przed usunięciem, przeniesieniem i zmianą nazwy. Wpisy /danaco/… to układ sprzed przeprowadzki.
+KATALOGI_KRYTYCZNE = frozenset({
     "/etc/ssh", "/etc/systemd", "/etc/danaco", "/etc/caddy", "/etc/sudoers.d", "/var/lib", "/var/log", "/boot/efi",
     "/root/.ssh", "/danaco/programy", "/danaco/uslugi", "/danaco/kosz",
 })
-CHRONIONE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*")
+KATALOGI_KRYTYCZNE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/danaco-services/*")
 # Katalog główny, od którego liczone są katalogi Danaco i /usr przy ochronie po obiekcie; zmieniany tylko w testach.
 KORZEN_SYSTEMU = "/"
 WZORZEC_KORZENIA_DANACO = "danaco-*"
 NAZWA_KATALOGU_USLUG = "danaco-services"
-# Szafka z narzędziami: chronione jest całe poddrzewo katalogu programów, bo grupa wykonawców programów może w nim zapisywać.
+# Szafka z narzędziami: krytyczne jest całe poddrzewo katalogu programów, bo grupa wykonawców programów może w nim zapisywać.
 NAZWA_KATALOGU_PROGRAMOW = "danaco-programs"
 MAKS_PRZODKOW = 4096
 FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
@@ -190,25 +189,22 @@ def nazwa_pliku(tekst: Any) -> str:
     return tekst
 
 
-def _pasuje_do_chronionych(s: str) -> bool:
-    # Pod /usr chronione jest wszystko; fnmatch dopasowuje „*” także do „/”, więc wzorce katalogów Danaco obejmują
+def _pasuje_do_krytycznych(s: str) -> bool:
+    # Pod /usr krytyczne jest wszystko; fnmatch dopasowuje „*” także do „/”, więc wzorce katalogów Danaco obejmują
     # tylko ścieżki o tej samej liczbie członów.
     if fnmatch.fnmatchcase(s, "/usr/*") or fnmatch.fnmatchcase(s, f"/danaco-*/{NAZWA_KATALOGU_PROGRAMOW}/*"):
         return True
-    return any(s.count("/") == w.count("/") and fnmatch.fnmatchcase(s, w) for w in CHRONIONE_WZORCE)
+    return any(s.count("/") == w.count("/") and fnmatch.fnmatchcase(s, w) for w in KATALOGI_KRYTYCZNE_WZORCE)
 
 
-def _odmowa_chronionej(p: str) -> BladPliku:
-    return BladPliku("sciezka-chroniona", f"Katalogu {p} nie można usunąć ani zmienić jego nazwy.")
+def _krytyczna_tekstowo(s: str) -> bool:
+    return s == "/" or s.count("/") == 1 or s in KATALOGI_KRYTYCZNE or _pasuje_do_krytycznych(s)
 
 
-def _chroniona_tekstowo(p: str) -> None:
-    """Ochrona po tekście ścieżki podanej i rzeczywistej (z rozwiniętymi dowiązaniami w katalogu nadrzędnym), więc
-    np. /lib/x86_64-linux-gnu (dowiązanie /lib → /usr/lib) jest chroniony tak samo jak /usr/lib/x86_64-linux-gnu.
-    Nie widzi aliasów tego samego dysku (montowania wiązane), dlatego nigdy nie jest jedynym sprawdzeniem."""
+def sciezka_krytyczna_tekstowo(p: str) -> bool:
+    """Czy ścieżka podana albo rzeczywista (dowiązania katalogu nadrzędnego rozwinięte) wskazuje wpis krytyczny; aliasów dysku nie widzi."""
     rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
-    if any(s == "/" or s.count("/") == 1 or s in CHRONIONE or _pasuje_do_chronionych(s) for s in (p, rzeczywista)):
-        raise _odmowa_chronionej(p)
+    return _krytyczna_tekstowo(p) or _krytyczna_tekstowo(rzeczywista)
 
 
 # Ochrona po obiekcie, nie po tekście ścieżki.
@@ -374,7 +370,7 @@ def _tozsamosc_wpisu(sciezka: str, podazaj: bool) -> Tozsamosc | None:
 
 def _tozsamosc_katalogu(sciezka: str) -> Tozsamosc | None:
     """Tożsamość katalogu albo None, gdy to nie katalog. Dowiązanie symboliczne nie jest katalogiem serwera Danaco (jak
-    `/danaco-cache` → `/danaco-server/danaco-cache` na danaco-server): jego cel jest chroniony jako wpis swojego katalogu."""
+    `/danaco-cache` → `/danaco-server/danaco-cache` na danaco-server): jego cel jest krytyczny jako wpis swojego katalogu."""
     try:
         st = os.lstat(sciezka)
     except OSError:
@@ -396,10 +392,10 @@ def _wpisy_katalogu(katalog: str) -> set[Tozsamosc]:
 
 
 @dataclass(frozen=True)
-class ZbiorChronionych:
+class ZbiorKrytycznych:
     """`korzenie_danaco`: katalogi główne serwera Danaco (`/danaco-nexus` i jego aliasy, np. `/danaco`); `uslugi`: ich katalogi usług;
-    `wpisy`: wpisy chronione jako takie (wszystko w katalogu głównym, bezpośrednio w katalogu serwera Danaco i w katalogu usług, katalogi
-    z `CHRONIONE`); `usr`: /usr, chroniony w całym poddrzewie, tak samo jak `programy` (katalogi programów z aliasami)."""
+    `wpisy`: wpisy krytyczne jako takie (wszystko w katalogu głównym, bezpośrednio w katalogu serwera Danaco i w katalogu usług, katalogi
+    z `KATALOGI_KRYTYCZNE`); `usr`: /usr, krytyczny w całym poddrzewie, tak samo jak `programy` (katalogi programów z aliasami)."""
 
     korzen: Tozsamosc | None
     korzenie_danaco: frozenset[Tozsamosc]
@@ -409,8 +405,8 @@ class ZbiorChronionych:
     programy: frozenset[Tozsamosc] = frozenset()
 
 
-def zbior_chronionych() -> ZbiorChronionych:
-    """Chronione obiekty tego serwera, wyznaczone z dysku w chwili wywołania (zbiór zależy od układu katalogów serwera)."""
+def zbior_krytycznych() -> ZbiorKrytycznych:
+    """Krytyczne obiekty tego serwera, wyznaczone z dysku w chwili wywołania (zbiór zależy od układu katalogów serwera)."""
     glowny = KORZEN_SYSTEMU
     wpisy = _wpisy_katalogu(glowny)
     korzenie_danaco: dict[Tozsamosc, str] = {}
@@ -434,18 +430,19 @@ def zbior_chronionych() -> ZbiorChronionych:
                          if t is not None)
     for sciezka in uslugi.values():
         wpisy |= _wpisy_katalogu(sciezka)
-    wpisy |= {t for t in (_tozsamosc_wpisu(c, False) for c in CHRONIONE) if t is not None}
-    return ZbiorChronionych(_tozsamosc_wpisu(glowny, True), frozenset(korzenie_danaco), frozenset(uslugi), frozenset(wpisy),
+    wpisy |= {t for t in (_tozsamosc_wpisu(c, False) for c in KATALOGI_KRYTYCZNE) if t is not None}
+    return ZbiorKrytycznych(_tozsamosc_wpisu(glowny, True), frozenset(korzenie_danaco), frozenset(uslugi), frozenset(wpisy),
                             _tozsamosc_wpisu(os.path.join(glowny, "usr"), True), programy)
 
 
-def obiekt_chroniony(katalog: int | str, st: os.stat_result) -> bool:
-    """Czy wpis `st` (`lstat`) w katalogu `katalog` (deskryptor albo ścieżka) jest chroniony, bez względu na ścieżkę, którą go otwarto."""
-    zbior = zbior_chronionych()
-    cel = tozsamosc(st)
-    if cel == zbior.korzen or cel in zbior.wpisy:
-        return True
-    przodkowie_wpisu = przodkowie(katalog)
+def obiekt_krytyczny(katalog: int | str, st: os.stat_result) -> bool:
+    """Czy wpis `st` (`lstat`) w katalogu `katalog` (deskryptor albo ścieżka) jest krytyczny dla serwera, bez względu na ścieżkę, którą go otwarto."""
+    zbior = zbior_krytycznych()
+    return tozsamosc(st) == zbior.korzen or tozsamosc(st) in zbior.wpisy or _katalog_krytyczny(zbior, przodkowie(katalog))
+
+
+def _katalog_krytyczny(zbior: ZbiorKrytycznych, przodkowie_wpisu: list[Tozsamosc]) -> bool:
+    """Czy sam katalog z wpisem (pierwszy z przodków) jest katalogiem głównym albo Danaco, albo leży w poddrzewie programów lub /usr."""
     rodzic = przodkowie_wpisu[0]
     if rodzic == zbior.korzen or rodzic in zbior.korzenie_danaco or rodzic in zbior.uslugi:
         return True
@@ -454,33 +451,55 @@ def obiekt_chroniony(katalog: int | str, st: os.stat_result) -> bool:
     return zbior.usr is not None and zbior.usr in przodkowie_wpisu
 
 
-def odmow_chronionemu(katalog: Katalog, nazwa: str) -> os.stat_result | None:
-    """Odmawia (`sciezka-chroniona`) zmiany wpisu chronionego tekstowo albo po obiekcie; zwraca `lstat` wpisu zrobiony na
-    deskryptorze katalogu, tym samym, na którym ma iść operacja, albo None, gdy wpisu nie ma."""
-    p = katalog.opis(nazwa)
-    _chroniona_tekstowo(p)
+def krytyczne_w_katalogu(p: str, nazwy: list[str]) -> set[str]:
+    """Nazwy wpisów katalogu `p`, które są krytyczne dla serwera (tekstowo i po obiekcie); zbiór krytycznych liczony raz dla całego katalogu."""
+    rzeczywisty = os.path.realpath(p)
     try:
-        st = os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
+        zbior, przod = zbior_krytycznych(), przodkowie(p)
+        caly = _katalog_krytyczny(zbior, przod)
+    except (OSError, BladPliku):
+        zbior, caly = None, False
+    wynik = set()
+    for nazwa in nazwy:
+        if caly or _krytyczna_tekstowo(os.path.join(p, nazwa)) or _krytyczna_tekstowo(os.path.join(rzeczywisty, nazwa)):
+            wynik.add(nazwa)
+            continue
+        try:
+            t = tozsamosc(os.lstat(os.path.join(p, nazwa)))
+        except OSError:
+            continue
+        if zbior is not None and (t == zbior.korzen or t in zbior.wpisy):
+            wynik.add(nazwa)
+    return wynik
+
+
+def wpis_katalogu(katalog: Katalog, nazwa: str) -> os.stat_result | None:
+    """`lstat` wpisu na deskryptorze katalogu, na którym ma iść operacja, albo None, gdy wpisu nie ma; nic nie odrzuca."""
+    p = katalog.opis(nazwa)
+    try:
+        return os.stat(nazwa, dir_fd=katalog.fd, follow_symlinks=False)
     except FileNotFoundError:
         return None
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
-    if obiekt_chroniony(katalog.fd, st):
-        raise _odmowa_chronionej(p)
-    return st
 
 
-def _chroniona(p: str) -> None:
-    """Odmowa dla ścieżki chronionej tekstowo albo po obiekcie. Wstępne sprawdzenie na ścieżce; operacje zmieniające
-    korzystają z `odmow_chronionemu` na otwartym katalogu nadrzędnym."""
-    _chroniona_tekstowo(p)
+def wpis_krytyczny(katalog: Katalog, nazwa: str, st: os.stat_result | None = None) -> bool:
+    """Czy wpis `nazwa` w otwartym katalogu jest krytyczny dla serwera, tekstowo albo po obiekcie (aliasy tego samego katalogu też)."""
+    if sciezka_krytyczna_tekstowo(katalog.opis(nazwa)):
+        return True
+    st = st if st is not None else wpis_katalogu(katalog, nazwa)
+    return st is not None and obiekt_krytyczny(katalog.fd, st)
+
+
+def sciezka_krytyczna(p: str) -> bool:
+    """Czy ścieżka wskazuje wpis krytyczny dla serwera, tekstowo albo po obiekcie. Wstępne sprawdzenie na ścieżce, do opisów i ostrzeżeń."""
+    if sciezka_krytyczna_tekstowo(p):
+        return True
     try:
-        st = os.lstat(p)
-        chroniony = obiekt_chroniony(os.path.dirname(p), st)
+        return obiekt_krytyczny(os.path.dirname(p), os.lstat(p))
     except (OSError, BladPliku):
-        return
-    if chroniony:
-        raise _odmowa_chronionej(p)
+        return False
 
 
 def odmow_kosza(katalog: Katalog, st: os.stat_result | None, zasady: ZasadyKosza | None) -> None:
@@ -554,7 +573,11 @@ def lista(p: str) -> dict[str, Any]:
     except OSError as blad:
         raise _odmowa_systemu(blad, p) from blad
     wpisy.sort(key=lambda w: (not (w["typ"] == "katalog" or w.get("cel_katalog")), w["nazwa"].casefold()))
-    return {"sciezka": p, "wpisy": wpisy[:MAKS_WPISOW], "razem": len(wpisy), "obcieto": len(wpisy) > MAKS_WPISOW}
+    widoczne = wpisy[:MAKS_WPISOW]
+    krytyczne = krytyczne_w_katalogu(p, [w["nazwa"] for w in widoczne])
+    for w in widoczne:
+        w["krytyczny"] = w["nazwa"] in krytyczne
+    return {"sciezka": p, "wpisy": widoczne, "razem": len(wpisy), "obcieto": len(wpisy) > MAKS_WPISOW}
 
 
 def _plik_zwykly(p: str) -> os.stat_result:
@@ -942,12 +965,11 @@ def _katalog_wpisu(stos: contextlib.ExitStack, p: str) -> Katalog:
 
 
 def zmien_nazwe(p: str, nowa: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
-    _chroniona_tekstowo(p)
     nowa_nazwa = nazwa_pliku(nowa)
     with contextlib.ExitStack() as stos:
         rodzic = _katalog_wpisu(stos, p)
         nazwa = os.path.basename(p)
-        st = odmow_chronionemu(rodzic, nazwa)
+        st = wpis_katalogu(rodzic, nazwa)
         odmow_kosza(rodzic, st, kosz)
         if st is None:
             raise BladPliku("nie-ma", f"Nie ma {p}.")
@@ -1112,7 +1134,7 @@ def usun_wpis(katalog: Katalog, nazwa: str, kosz: ZasadyKosza, *, trwale: bool =
     to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis. Katalog pod innym montowaniem tego samego dysku
     co kosz (alias `/danaco`) jest otwierany przez montowanie kosza, a nakładka zapisuje w koszu ścieżkę rzeczywistą."""
     p = sciezka or katalog.opis(nazwa)
-    st = odmow_chronionemu(katalog, nazwa)
+    st = wpis_katalogu(katalog, nazwa)
     odmow_kosza(katalog, st, kosz)
     if st is None:
         raise BladPliku("nie-ma", f"Nie ma {p}.")
@@ -1158,7 +1180,6 @@ def _usun_z_katalogu(katalog: Katalog, nazwa: str, st: os.stat_result, kosz: Zas
 
 def usun(p: str, kosz: ZasadyKosza, trwale: bool = False) -> dict[str, Any]:
     """`usun_wpis` dla ścieżki z żądania (katalog nadrzędny otwierany przez `otworz_katalog`)."""
-    _chroniona_tekstowo(p)
     with contextlib.ExitStack() as stos:
         return usun_wpis(_katalog_wpisu(stos, p), os.path.basename(p), kosz, trwale=trwale, sciezka=p)
 

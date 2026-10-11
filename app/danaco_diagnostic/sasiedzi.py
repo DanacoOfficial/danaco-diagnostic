@@ -54,7 +54,7 @@ class PolaczenieSsh:
     Każde osobne połączenie SSH zostawia w dzienniku drugiego serwera kilka wpisów (sshd, pam_unix, systemd-logind),
     a bez WireGuard sąsiad jest odpytywany przez SSH co 15 s. Jedno trwałe połączenie daje jeden taki zestaw wpisów
     na cały czas swojego trwania. Proces połączenia jest dzieckiem usługi, więc na liście procesów jest jej procesem
-    pomocniczym (chronionym przed zakończeniem ze strony).
+    pomocniczym (krytycznym dla serwera, ale możliwym do zakończenia ze strony).
     """
 
     def __init__(self, sasiad: Sasiad, katalog: Path) -> None:

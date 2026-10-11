@@ -49,48 +49,21 @@ WZORCE_ZAPOMNIANYCH_DOMYSLNE = (
     r"chrome.*--headless", "chromium", "playwright", "pytest", "sleep",
 )
 USLUGI_RESTART_DOMYSLNE = ("danaco-*.service",)
-# Minimum bezpieczeństwa: ustawienia mogą te listy tylko rozszerzać (`_z_minimum`).
-USLUGI_CHRONIONE_DOMYSLNE = (
-    "ssh.service", "sshd.service", "ssh@*.service", "dbus.service", "systemd-*.service", "docker.service",
-    "containerd.service", "danaco-srodowiska.service", "user@*.service", "networkd-dispatcher.service",
-    "NetworkManager.service", "networking.service", "wg-quick@*.service", "danaco-vrack*.service", "user-runtime-dir@*.service",
-)
-USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE = (
-    "danaco-caddy.service", "caddy.service", "danaco-diagnostic.service", "cron.service", "crond.service", "unbound.service",
-    "unbound-resolvconf.service", "ufw.service", "danaco-zapora-docker.service", "fail2ban.service", "getty@*.service",
-    "serial-getty@*.service", "veeamservice.service", "veeammaservice.service",
-)
-# Usługi, których nie wolno uruchomić, uruchomić ponownie ani włączyć przy starcie (zatrzymać i wyłączyć wolno): powłoka roota
-# bez logowania na konsoli, tryby ratunkowe, wyłączenie, uśpienie i ponowne uruchomienie serwera z pominięciem działania
-# „restart-serwera”, czyszczenie TPM i przywracanie ustawień fabrycznych.
-USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE = (
-    "debug-shell.service", "breakpoint-pre-*.service", "rescue.service", "emergency.service",
-    "systemd-poweroff.service", "systemd-reboot.service", "systemd-halt.service", "systemd-kexec.service", "systemd-soft-reboot.service",
-    "systemd-suspend.service", "systemd-suspend-then-hibernate.service", "systemd-hibernate.service", "systemd-hybrid-sleep.service",
-    "systemd-factory-reset*.service", "systemd-tpm2-clear.service", "systemd-pcrlock-*.service",
-)
-# Zadania zaplanowane, których nie wolno wyłączyć ze strony: ich brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych,
-# a właściciel nie zauważy tego od razu. Kosz (zapełniałby dysk), kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje
-# i sprzątanie systemu, strażnicy i kontrole Danaco oraz sama diagnostyka. Uruchomić zadanie można zawsze (poza ponownym
-# uruchomieniem serwera).
-ZADANIA_CHRONIONE_DOMYSLNE = (
-    "danaco-kosz-czysc.timer", "danaco-kosze.timer", "*kopia*", "*backup*", "veeam*", "*cert*",
-    "logrotate.timer", "apt-daily*.timer", "systemd-*.timer", "fstrim.timer",
-    "*kontrola*", "*straznik*", "*pilnuj*", "danaco-sesje-czysc.timer", "danaco-diagnostic*",
-)
 NAZWY_PEEROW_DOMYSLNE = {"10.77.0.1": "danaco-server", "10.77.0.2": "danaco-nexus", "10.77.0.10": "komputer"}
-KONTENERY_CHRONIONE_DOMYSLNE = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
 AUTOR_GIT_NAZWA_DOMYSLNA = "Danaco Admin"
 AUTOR_GIT_EMAIL_DOMYSLNY = "dnaharnowicz@naharnowicz.com.pl"
 KONFIGURACJA_GIT_POLA = {"katalog", "autor_nazwa", "autor_email"}
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
-    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zapomniane", "progi",
+    "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "zadania_chronione", "odwiedziny", "zarzadzanie_poczta", "asystent",
+    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
     "konfiguracje_claude", "danaco_config", "konfiguracja_git",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
+    # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
+    # a obiekty krytyczne rozpoznaje `krytyczne.py`. Pola przyjmowane bez znaczenia, instalator usuwa je z ustawień.
+    "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione",
 }
 GRUPY_STRON = ("witryny", "uslugi", "poczta", "testowe")
 GRUPY_STRON_DOMYSLNE: dict[str, tuple[str, ...]] = {
@@ -405,12 +378,6 @@ class Ustawienia:
     konfiguracje_claude: tuple[str, ...] = KONFIGURACJE_CLAUDE_DOMYSLNE
     siec: Siec = field(default_factory=Siec)
     uslugi_restart: tuple[str, ...] = USLUGI_RESTART_DOMYSLNE
-    uslugi_chronione: tuple[str, ...] = USLUGI_CHRONIONE_DOMYSLNE
-    uslugi_bez_zatrzymania: tuple[str, ...] = USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE
-    uslugi_bez_uruchomienia: tuple[str, ...] = USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE
-    # Wzorce nazw kontenerów (bazy danych, poczta, brama), które można tylko uruchomić ponownie, i to po wpisaniu nazwy.
-    kontenery_chronione: tuple[str, ...] = KONTENERY_CHRONIONE_DOMYSLNE
-    zadania_chronione: tuple[str, ...] = ZADANIA_CHRONIONE_DOMYSLNE
     zapomniane: Zapomniane = field(default_factory=Zapomniane)
     progi: dict[str, tuple[float, float]] = field(default_factory=lambda: dict(PROGI_DOMYSLNE))
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
@@ -580,11 +547,6 @@ def _adresy_sieci(dane: dict[str, Any], pole: str, domyslna: tuple[str, ...]) ->
         except ValueError:
             raise _blad(f"odwiedziny.{pole}", f"zawiera niepoprawny adres albo sieć: {wartosc}") from None
     return wartosci
-
-
-def _z_minimum(dane: dict[str, Any], pole: str, minimum: tuple[str, ...]) -> tuple[str, ...]:
-    """Lista ochrony: wartości domyślne (minimum bezpieczeństwa) i wzorce z pliku, bez powtórzeń."""
-    return tuple(dict.fromkeys((*minimum, *_lista_tekstow(dane, pole, ()))))
 
 
 def _liczba(dane: dict[str, Any], pole: str, domyslna: float, minimum: float, maksimum: float) -> float:
@@ -1136,11 +1098,6 @@ def z_slownika(dane: Any) -> Ustawienia:
         konfiguracje_claude=_wzorce_sciezek(dane, "konfiguracje_claude", KONFIGURACJE_CLAUDE_DOMYSLNE),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
-        uslugi_chronione=_z_minimum(dane, "uslugi_chronione", USLUGI_CHRONIONE_DOMYSLNE),
-        kontenery_chronione=_z_minimum(dane, "kontenery_chronione", KONTENERY_CHRONIONE_DOMYSLNE),
-        uslugi_bez_zatrzymania=_z_minimum(dane, "uslugi_bez_zatrzymania", USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE),
-        uslugi_bez_uruchomienia=_z_minimum(dane, "uslugi_bez_uruchomienia", USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE),
-        zadania_chronione=_z_minimum(dane, "zadania_chronione", ZADANIA_CHRONIONE_DOMYSLNE),
         zapomniane=_zapomniane(dane.get("zapomniane")),
         progi=_progi(dane.get("progi")),
         co_ile_s=_co_ile(dane.get("co_ile_s")),

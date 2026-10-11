@@ -94,7 +94,7 @@ class Zasady:
 
     def powod_ochrony(self, rodzic_fd: int, st: os.stat_result) -> str | None:
         """Powód odmowy dla wpisu `st` w otwartym katalogu `rodzic_fd`, ustalony po obiekcie, a nie po ścieżce."""
-        if eksplorator.obiekt_chroniony(rodzic_fd, st):
+        if eksplorator.obiekt_krytyczny(rodzic_fd, st):
             return "to katalog główny serwera albo usługi."
         if eksplorator.w_poddrzewie(rodzic_fd, st, self.tozsamosci_wylaczonych()):
             return "to kosz albo katalog usługi diagnostyki."
@@ -157,10 +157,8 @@ def sprawdz_polityke(p: str, zasady: Zasady) -> None:
         raise _odmowa_systemu(p, powod)
     if zasady._w_wylaczonych(p):
         raise _odmowa_systemu(p, "to kosz albo katalog usługi diagnostyki.")
-    try:
-        eksplorator._chroniona(p)
-    except BladPliku:
-        raise _odmowa_systemu(p, "to katalog główny serwera albo usługi.") from None
+    if eksplorator.sciezka_krytyczna(p):
+        raise _odmowa_systemu(p, "to katalog główny serwera albo usługi.")
 
 
 def konta_dozwolone() -> list[str]:

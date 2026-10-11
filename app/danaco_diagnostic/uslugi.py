@@ -6,7 +6,7 @@ import time
 from fnmatch import fnmatchcase
 from typing import Any
 
-from . import jednostki, opisy_uslug, zarzadzanie_uslugami
+from . import jednostki, krytyczne, opisy_uslug, zarzadzanie_uslugami
 from .dziennik import dziennik
 from .kontekst import BladPolecenia, BladZrodla, Kontekst, bezpiecznie, iso
 from .ustawienia import Ustawienia
@@ -48,8 +48,8 @@ def opis_wyniku(wynik: str | None, rodzaj_jednostki: str = "usługi") -> str:
     return OPISY_WYNIKU.get(wynik or "", OPIS_WYNIKU_NIEZNANEGO).format(rodzaj=rodzaj_jednostki)
 
 
-def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
-    return zarzadzanie_uslugami.restart_dozwolony(ustawienia, jednostka)
+def restart_dozwolony(jednostka: str) -> bool:
+    return zarzadzanie_uslugami.restart_dozwolony(jednostka)
 
 
 def czas_systemd(wartosc: str | None) -> str | None:
@@ -154,7 +154,8 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool, niewczytana: bool =
     stan = STANY_PO_POLSKU.get(w.get("ActiveState", ""), "zatrzymana")
     autostart = None if not w.get("UnitFileState") else w["UnitFileState"] in ("enabled", "enabled-runtime")
     nazwa = w["Id"]
-    akcje, blokady = zarzadzanie_uslugami.ocen_akcje(k.ustawienia, w)
+    akcje, blokady = zarzadzanie_uslugami.ocen_akcje(w)
+    krytyczna = krytyczne.usluga(nazwa)
     grupa = k.pamiec_grup.get(("usluga", nazwa))
     opis = opisy_uslug.opisz_usluge(nazwa, w.get("Description"), katalog_uslugi(w), w.get("UnitFileState") == "transient")
     return {
@@ -167,9 +168,11 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool, niewczytana: bool =
         "pid": _pid(w.get("MainPID")),
         "pamiec_b": grupa["pamiec_b"] if grupa and stan != "zatrzymana" else None,
         "restarty": int(w["NRestarts"]) if w.get("NRestarts", "").isdigit() else None,
-        "restart_dozwolony": restart_dozwolony(k.ustawienia, nazwa),
+        "restart_dozwolony": restart_dozwolony(nazwa),
         "akcje": akcje,
         "blokady": blokady,
+        "krytyczna": krytyczna is not None,
+        "skutki_krytyczne": None if krytyczna is None else {"zatrzymanie": krytyczna.zatrzymanie, "wylaczenie": krytyczna.wylaczenie, "restart": krytyczna.restart or None},
         "dodatkowa": dodatkowa,
         "niewczytana": niewczytana,
         "wlasna": _nasza_usluga(k.ustawienia, nazwa),

@@ -276,8 +276,8 @@ with open(plik, encoding="utf-8") as zrodlo:
 with open(szablon, encoding="utf-8") as zrodlo:
     brakujace = {k: v for k, v in json.load(zrodlo).items() if k not in dane}
 dane.update(brakujace)
-# Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm.
-wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki") if k in dane]
+# Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm; listy ochrony usług, kontenerów i zadań zniknęły (nic nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem).
+wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione") if k in dane]
 for klucz in wycofane:
     del dane[klucz]
 # Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli polecenie diagnostic/asystent).

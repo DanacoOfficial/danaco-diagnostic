@@ -197,12 +197,8 @@ def _probka_zawartosci(p: str) -> bytes | None:
         os.close(deskryptor)
 
 
-def _czy_chroniony(p: str) -> bool:
-    try:
-        eksplorator._chroniona(p)
-    except BladPliku:
-        return True
-    return False
+def _czy_krytyczny(p: str) -> bool:
+    return eksplorator.sciezka_krytyczna(p)
 
 
 def odczyt(parametry: dict[str, Any], korzenie: list[Korzen]) -> dict[str, Any]:
@@ -216,7 +212,7 @@ def odczyt(parametry: dict[str, Any], korzenie: list[Korzen]) -> dict[str, Any]:
         "wlasciciel": eksplorator._konto(st.st_uid), "uid": st.st_uid, "grupa": eksplorator._grupa(st.st_gid), "gid": st.st_gid,
         "prawa_tekst": stat.filemode(st.st_mode), "prawa_oktalnie": format(stat.S_IMODE(st.st_mode), "04o"),
         "dowiazania_twarde": st.st_nlink, "wezel": st.st_ino, "urzadzenie": str(st.st_dev),
-        "chroniony": _czy_chroniony(p), "kosz": w_koszu(p, korzenie) or w_koszu(os.path.realpath(p), korzenie),
+        "krytyczny": _czy_krytyczny(p), "kosz": w_koszu(p, korzenie) or w_koszu(os.path.realpath(p), korzenie),
         "system_plikow": _system_plikow(p, st),
     }
     if typ == "katalog":

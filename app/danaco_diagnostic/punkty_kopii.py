@@ -651,7 +651,7 @@ def _plan_przywracania(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[s
     nazwa_celu = eksplorator.nazwa_pliku(parametry["nazwa"]) if parametry.get("nazwa") else nazwa
     plan: dict[str, Any] = {
         "zrodlo": _opis_wpisu(zrodlo), "nazwa": nazwa, "punkt": {"id": wpis["id"], "utworzono": wpis.get("utworzono"), "rodzaj": wpis.get("rodzaj")},
-        "proponowany_katalog": proponowany, "katalog": katalog, "cel": None, "katalog_istnieje": None, "do_kosza": None, "chroniony": False, "krytyczny": None, "uwagi": [],
+        "proponowany_katalog": proponowany, "katalog": katalog, "cel": None, "katalog_istnieje": None, "do_kosza": None, "wpis_krytyczny": False, "krytyczny": None, "uwagi": [],
     }
     if stat.S_ISREG(st.st_mode) and st.st_mode & BITY_SPECJALNE:
         plan["uwagi"].append("Bity SUID i SGID tego pliku nie zostaną przywrócone.")
@@ -668,16 +668,13 @@ def _plan_przywracania(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[s
     plan["krytyczny"] = rodzaj_krytyczny(cel, stat.S_ISDIR(st.st_mode))
     if obecny is not None:
         plan["do_kosza"] = zasady.program is not None and os.access(zasady.program, os.X_OK) and zasady.do_kosza(cel)
-        try:
-            eksplorator._chroniona(cel)
-        except BladPliku:
-            plan["chroniony"] = True
+        plan["wpis_krytyczny"] = eksplorator.sciezka_krytyczna(cel)
     return plan
 
 
 def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], zasady: ZasadyKosza, korzenie_kosza: list) -> dict[str, Any]:
     """Kopiuje wpis z punktu do katalogu docelowego. Istniejący wpis o tej nazwie trafia do kosza (`konflikt` = `zamien`) albo kopia dostaje nową
-    nazwę (`nowa-nazwa`); bez kosza, w miejscu chronionym albo bez potwierdzenia pliku krytycznego nic nie jest zmieniane."""
+    nazwę (`nowa-nazwa`); bez kosza albo bez potwierdzenia pliku krytycznego nic nie jest zmieniane."""
     plan = _plan_przywracania(miejsca, wpis, parametry, zasady)
     if plan["katalog"] is None:
         raise BladPliku("brak-celu", "Nie wiadomo, gdzie przywrócić ten wpis. Wskaż katalog docelowy.")
@@ -690,8 +687,6 @@ def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], 
     if krytyczny is not None and parametry.get("potwierdzam_plik_krytyczny") != krytyczny:
         raise BladPliku("plik-krytyczny", "Przywrócenie podmieni plik krytyczny dla serwera (konfiguracja systemu albo usługi). Wymaga dodatkowego potwierdzenia.")
     if istnieje and konflikt == "zamien":
-        if plan["chroniony"]:
-            raise BladPliku("sciezka-chroniona", f"{plan['cel']['sciezka']} jest chroniony: nie można go zastąpić. Przywróć pod inną nazwą.")
         if not plan["do_kosza"]:
             raise BladPliku("bez-kosza", f"{plan['cel']['sciezka']} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.")
     zadanie = {"sciezka": plan["zrodlo"]["sciezka"], "katalog": plan["katalog"], "nazwa": parametry.get("nazwa") or plan["nazwa"], "konflikt": konflikt}

@@ -9,13 +9,11 @@ a historię przebiegów i dziennik pokazuje `zadania_szczegoly`.
 import json
 import re
 import signal
-from fnmatch import fnmatchcase
 from typing import Any
 
-from . import harmonogram
+from . import harmonogram, krytyczne
 from .jednostki import nazwa_jednostki_poprawna, odczytaj_wlasciwosci
 from .kontekst import BladPolecenia, Kontekst, bezpiecznie, czas_trwania, iso, unix_z_iso
-from .ustawienia import Ustawienia
 from .uslugi import opis_wyniku
 
 WLASCIWOSCI_TIMERA = (
@@ -37,8 +35,6 @@ KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 MNOZNIK_ZALEGLOSCI = 2.0
 MIN_ZAPAS_ZALEGLOSCI_S = 120.0
 LIMIT_POLECENIA_S = 20.0
-# Zadania, których uruchomienie z tej strony miałoby skutki poza samym zadaniem (ponowne uruchomienie albo wyłączenie serwera).
-ZADANIA_BEZ_URUCHAMIANIA = ("danaco-diagnostic-restart*", "*reboot*", "*poweroff*", "*shutdown*", "*halt*", "*kexec*")
 GRUPA_DANACO = "danaco"
 GRUPA_SYSTEMOWE = "systemowe"
 KATALOGI_WLASNYCH_JEDNOSTEK = ("/etc/systemd/system/", "/run/systemd/transient/", "/run/systemd/system/")
@@ -50,16 +46,15 @@ def zadanie_kopii(nazwa: str) -> bool:
     return nazwa not in ZADANIA_Z_NAZWA_KOPII_BEZ_DANYCH and WZOR_KOPII.search(nazwa) is not None
 
 
-def _pasuje(nazwa: str, wzorce: tuple[str, ...]) -> bool:
-    return any(fnmatchcase(nazwa, w) for w in wzorce)
+def zadanie_krytyczne(timer: str) -> bool:
+    """Zadanie, którego brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych (kosz, kopie, certyfikaty, system, kontrole): wyłączenie
+    dostaje w oknie potwierdzenia opis skutku, ale nie jest zablokowane."""
+    return krytyczne.zadanie(timer)
 
 
-def zadanie_chronione(ustawienia: Ustawienia, timer: str) -> bool:
-    return _pasuje(timer, ustawienia.zadania_chronione)
-
-
-def uruchomienie_zabronione(timer: str, usluga: str | None) -> bool:
-    return _pasuje(timer, ZADANIA_BEZ_URUCHAMIANIA) or (usluga is not None and _pasuje(usluga, ZADANIA_BEZ_URUCHAMIANIA))
+def uruchomienie_grozne(timer: str, usluga: str | None) -> bool:
+    """Zadanie, którego uruchomienie ma skutki poza samym zadaniem (ponowne uruchomienie albo wyłączenie serwera)."""
+    return krytyczne.zadanie_grozne_przy_uruchomieniu(timer, usluga)
 
 
 def nazwa_timera_poprawna(nazwa: Any) -> bool:
@@ -196,9 +191,9 @@ def _zadanie(k: Kontekst, t: dict[str, str], u: dict[str, str] | None, nastepne:
         "timer_awaria": t.get("ActiveState") == "failed",
         "autostart": stan_pliku in ("enabled", "enabled-runtime") if stan_pliku else None,
         "zmiana_mozliwa": stan_pliku in STANY_TIMERA_ZMIENNE,
-        "chronione": zadanie_chronione(k.ustawienia, nazwa),
-        "uruchom_mozliwe": usluga is not None and u is not None and u.get("LoadState") == "loaded" and not przebieg["dziala_teraz"]
-        and not uruchomienie_zabronione(nazwa, usluga),
+        "krytyczne": zadanie_krytyczne(nazwa),
+        "uruchomienie_grozne": uruchomienie_grozne(nazwa, usluga),
+        "uruchom_mozliwe": usluga is not None and u is not None and u.get("LoadState") == "loaded" and not przebieg["dziala_teraz"],
         "dziala_teraz": przebieg["dziala_teraz"],
         "ostatnie": ostatnie,
         "nastepne": iso(nastepne_uruchomienie) if aktywny else None,

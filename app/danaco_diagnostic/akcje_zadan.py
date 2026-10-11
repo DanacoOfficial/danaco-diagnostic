@@ -10,7 +10,7 @@ Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, czego piaskownic
 import time
 from typing import Any
 
-from . import jednostki, zadania
+from . import jednostki, krytyczne, zadania
 from .kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
 from .uwierzytelnianie import BladAkcji
 
@@ -23,6 +23,13 @@ POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--c
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0
 ODSTEP_SPRAWDZANIA_S = 0.5
 LIMIT_POLECENIA_S = 30.0
+SKUTEK_WYLACZENIA_KRYTYCZNEGO = (
+    "To zadanie pilnuje czegoś ważnego dla serwera (kosz, kopie zapasowe, certyfikaty, aktualizacje, rotacja dzienników, kontrole): "
+    "po wyłączeniu jego brak będzie po cichu pogarszał bezpieczeństwo albo groził utratą danych, a nic tego nie zasygnalizuje."
+)
+SKUTEK_GROZNEGO_URUCHOMIENIA = (
+    "To zadanie uruchamia ponownie albo wyłącza serwer (albo usługę tej strony): wszystkie połączenia, także z tą stroną, zostaną przerwane."
+)
 ETYKIETY_WYNIKU = {"sukces": "zakończone bez błędu", "blad": "zakończone błędem", "trwa": "trwa", "brak": "brak danych od startu serwera"}
 
 
@@ -66,15 +73,13 @@ def _szczegoly(z: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def _dane_przygotowania(opis: str, ostrzezenia: list[str], ryzyko: str, ryzyko_powod: str, odwracalne: str, cofniecie: str,
-                        szczegoly: list[tuple[str, str]]) -> dict[str, Any]:
+                        szczegoly: list[tuple[str, str]], krytyczne_skutek: str | None = None) -> dict[str, Any]:
     return {"opis": opis, "ostrzezenia": ostrzezenia, "ryzyko": ryzyko, "ryzyko_powod": ryzyko_powod, "odwracalne": odwracalne,
-            "cofniecie": cofniecie, "szczegoly": szczegoly}
+            "cofniecie": cofniecie, "szczegoly": szczegoly, "krytyczne": krytyczne_skutek}
 
 
 def _sprawdz_uruchomienie(z: dict[str, Any]) -> None:
     nazwa = zadania.nazwa_do_pokazania(z["zadanie"])
-    if zadania.uruchomienie_zabronione(z["zadanie"], z["usluga"]):
-        raise BladAkcji("cel-niedozwolony", "Tego zadania nie można uruchomić z tej strony: uruchamia ponownie albo wyłącza serwer.")
     if z["dziala_teraz"]:
         raise BladAkcji("cel-niedozwolony", f"Zadanie {nazwa} właśnie trwa. Poczekaj na jego koniec.")
     if not z["uruchom_mozliwe"]:
@@ -102,6 +107,13 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         if "kosz" in z["zadanie"]:
             ostrzezenia.append("Zadanie usuwa na stałe wpisy z kosza, które leżą w nim dłużej niż doba.")
         srednie = z["kopia"] or "kosz" in z["zadanie"]
+        if z["uruchomienie_grozne"]:
+            ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_GROZNEGO_URUCHOMIENIA))
+            return _dane_przygotowania(
+                f"Uruchomić teraz zadanie {nazwa}?", ostrzezenia, "wysokie", SKUTEK_GROZNEGO_URUCHOMIENIA,
+                "nie", "Uruchomionego zadania nie da się zatrzymać z tej strony, a jego skutków nie cofa żaden przycisk. Harmonogram się nie zmienia.",
+                _szczegoly(z), SKUTEK_GROZNEGO_URUCHOMIENIA,
+            )
         return _dane_przygotowania(
             f"Uruchomić teraz zadanie {nazwa}?", ostrzezenia, "srednie" if srednie else "niskie",
             "zadanie obciąża serwer albo usuwa dane." if srednie else "zadanie robi to samo, co i tak robi według harmonogramu.",
@@ -117,17 +129,20 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
             ["Zadanie zacznie uruchamiać się według harmonogramu i będzie włączane razem z serwerem."],
             "niskie", "zadanie wróci do swojego zwykłego rytmu.", "tak", "Możesz je w każdej chwili wyłączyć tym samym przyciskiem.", _szczegoly(z),
         )
-    if z["chronione"]:
-        raise BladAkcji("cel-niedozwolony", f"Zadania {nazwa} nie można wyłączyć z tej strony: jest chronione (kosz, kopie, certyfikaty, system, kontrole).")
     if not z["wlaczone"] and not z["autostart"]:
         raise BladAkcji("cel-niedozwolony", f"Zadanie {nazwa} jest już wyłączone.")
     ostrzezenia = [
         "Zadanie przestanie uruchamiać się samo, także po ponownym starcie serwera, dopóki go nie włączysz.",
         "Przebieg, który właśnie trwa, dokończy się normalnie.",
     ]
+    ryzyko, powod = "srednie", "to, co zadanie robiło automatycznie, przestanie się wykonywać."
+    if z["krytyczne"]:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_WYLACZENIA_KRYTYCZNEGO))
+        ryzyko, powod = "wysokie", SKUTEK_WYLACZENIA_KRYTYCZNEGO
     return _dane_przygotowania(
-        f"Wyłączyć zadanie {nazwa}?", ostrzezenia, "srednie", "to, co zadanie robiło automatycznie, przestanie się wykonywać.", "tak",
+        f"Wyłączyć zadanie {nazwa}?", ostrzezenia, ryzyko, powod, "tak",
         "Zadanie można włączyć z powrotem na jego stronie; nie traci ustawień ani historii.", _szczegoly(z),
+        SKUTEK_WYLACZENIA_KRYTYCZNEGO if z["krytyczne"] else None,
     )
 
 
@@ -187,8 +202,6 @@ def wykonaj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
             raise BladAkcji("blad-wykonania", f"Zadanie {nazwa} zostało włączone, ale timer nie wystartował. Sprawdź jego stan w systemie.")
         nastepne = f" Następne uruchomienie: {_kiedy(po['nastepne'])}." if po.get("nastepne") else ""
         return {"komunikat": f"Zadanie {nazwa} zostało włączone.{nastepne}", "szczegoly": {"jednostka": z["zadanie"], "stan": "active"}}
-    if z["chronione"]:
-        raise BladAkcji("cel-niedozwolony", f"Zadania {nazwa} nie można wyłączyć z tej strony: jest chronione.")
     if not z["wlaczone"] and not z["autostart"]:
         raise BladAkcji("cel-niedozwolony", f"Zadanie {nazwa} jest już wyłączone.")
     _zmien_timer(k, "disable", z["zadanie"])

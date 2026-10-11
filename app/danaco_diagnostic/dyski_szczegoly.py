@@ -2,7 +2,7 @@
 
 Pomiar katalogu bywa długi, więc działa jako osobna jednostka systemd z niskim priorytetem i limitem czasu, a wynik
 zapisuje do pliku w /run. Dzięki temu zostaje także wtedy, gdy zapytanie o niego idzie do drugiego serwera przez SSH.
-Usunięcie katalogu przechodzi przez te same zabezpieczenia co eksplorator plików (ochrona po obiekcie, tylko do kosza).
+Usunięcie katalogu przechodzi przez te same zabezpieczenia co eksplorator plików (tylko do kosza, nie punkty montowania); katalog krytyczny dla serwera nie jest chroniony, okno potwierdzenia ostrzega.
 """
 
 import contextlib
@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator, kosz_wpisy
+from . import eksplorator, kosz_wpisy, krytyczne
 from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -247,13 +247,12 @@ def _otworz_rodzica(stos: contextlib.ExitStack, sciezka: str) -> eksplorator.Kat
 
 
 def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, rodzic: eksplorator.Katalog, sciezka: str) -> eksplorator.ZasadyKosza:
-    """Odmawia, gdy katalog jest chroniony, jest punktem montowania, leży w koszu albo nie trafiłby do kosza; zwraca zasady kosza.
+    """Odmawia, gdy katalog jest punktem montowania, leży w koszu albo nie trafiłby do kosza; zwraca zasady kosza.
     Wszystko sprawdzane w otwartym katalogu nadrzędnym `rodzic`, w którym potem idzie usunięcie (`usun_wpis`)."""
     kosz = zasady_kosza(ustawienia)
     nazwa = os.path.basename(sciezka)
     try:
-        eksplorator._chroniona_tekstowo(sciezka)
-        st = eksplorator.odmow_chronionemu(rodzic, nazwa)
+        st = eksplorator.wpis_katalogu(rodzic, nazwa)
         eksplorator.odmow_kosza(rodzic, st, kosz)
     except eksplorator.BladPliku as blad:
         raise BladAkcji("cel-zmienil-sie" if blad.kod == "nie-ma" else "cel-niedozwolony", blad.komunikat) from blad
@@ -287,15 +286,17 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     with contextlib.ExitStack() as stos:
         _sprawdz_katalog_do_usuniecia(ustawienia, _otworz_rodzica(stos, sciezka), sciezka)
     nazwa = os.path.basename(sciezka)
+    skutek = krytyczne.SKUTEK_WPISU_PLIKOW if eksplorator.sciezka_krytyczna(sciezka) else None
     return OpisAkcji(
         f"Przenieść katalog {sciezka} do kosza na serwerze {ustawienia.serwer}?",
         [
+            *([krytyczne.ostrzezenie(skutek)] if skutek else []),
             "Katalog razem z całą zawartością trafi do kosza serwera. Programy, które z niego korzystają, mogą przestać działać.",
             "Miejsce na dysku zwolni się dopiero po opróżnieniu kosza: kosz czyści się sam, wpisy starsze niż doba znikają przy najbliższym czyszczeniu.",
         ],
-        "wysokie", "w katalogu mogą być dane i konfiguracja używane przez działające programy.",
+        "wysokie", skutek or "w katalogu mogą być dane i konfiguracja używane przez działające programy.",
         "tak", "Do czasu czyszczenia kosza katalog można przywrócić w eksploratorze plików (Kosz).", [("Katalog", sciezka)],
-        potwierdzenie_wpisem(nazwa, "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę"),
+        potwierdzenie_wpisem(nazwa, "Aby potwierdzić przeniesienie katalogu do kosza, wpisz jego nazwę"), skutek,
     )
 
 

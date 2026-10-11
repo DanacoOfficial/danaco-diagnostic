@@ -4,12 +4,12 @@ Działają jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako
 Konflikt nazwy w katalogu docelowym rozwiązuje się tak samo jak przy przywracaniu z kosza: `zapytaj` zwraca `status: konflikt`
 z proponowaną nazwą, `nowa-nazwa` dopisuje do nazwy czas operacji, `zamien` wysyła obecny wpis do kosza (gdy nakładka rm go tam
 nie przeniesie, nic nie jest zamieniane). Dowiązania są przenoszone i kopiowane jako dowiązania, kosz jest tylko do odczytu,
-a wpisów chronionych (katalogi systemowe i usług) ani punktów montowania nie da się przenieść. Przeniesienie na inny dysk to kopia
+a punktów montowania nie da się przenieść; wpisy krytyczne dla serwera (katalogi systemowe i usług) przenosi się po ostrzeżeniu w oknie potwierdzenia. Przeniesienie na inny dysk to kopia
 z porównaniem drzewa, a dopiero potem usunięcie źródła; zawartość innych montowań wewnątrz katalogu nie jest kopiowana.
 
 Katalog źródła i katalog docelowy są otwierane raz (`O_PATH|O_DIRECTORY|O_NOFOLLOW` po rozwiązaniu dowiązań) i wszystkie dalsze
 sprawdzenia oraz operacje (`renameat2`, `cp`, liczenie rozmiaru) idą przez ścieżki `/proc/<pid>/fd/<fd>/…`, które wskazują zawsze
-na ten sam otwarty katalog. Podmiana katalogu na dowiązanie po otwarciu nie przekieruje więc operacji. Sprawdzenia chronionych,
+na ten sam otwarty katalog. Podmiana katalogu na dowiązanie po otwarciu nie przekieruje więc operacji. Sprawdzenia
 kosza i „celu w źródle” liczone są na ścieżkach odczytanych z tych deskryptorów.
 """
 
@@ -123,7 +123,7 @@ def nazwa_z_parametrow(parametry: dict[str, Any], domyslna: str) -> str:
 
 
 def zrodlo_wpisu(stos: contextlib.ExitStack, parametry: dict[str, Any], korzenie: list[Korzen]) -> Wpis:
-    """Źródło z żądania: otwarte, poza koszem (sprawdzone na ścieżce odczytanej z deskryptora) i niebędące wpisem chronionym."""
+    """Źródło z żądania: otwarte, poza koszem (sprawdzone na ścieżce odczytanej z deskryptora) i i bez dodatkowych ograniczeń."""
     podane = eksplorator.sciezka(parametry.get("sciezka"))
     wpis = otworz_wpis(stos, podane)
     poza_koszem(podane, korzenie)
@@ -281,18 +281,16 @@ def _przenies_wpis(stos: contextlib.ExitStack, zrodlo: Wpis, miejsce: Miejsce, z
 
 
 def _potwierdz_zrodlo_przed_ruchem(zrodlo: Wpis) -> None:
-    """Tuż przed przeniesieniem źródło jest sprawdzane jeszcze raz na tym samym katalogu: nadal ten sam wpis i nadal niechroniony."""
-    obecny = eksplorator.odmow_chronionemu(zrodlo.katalog, zrodlo.nazwa)
+    """Tuż przed przeniesieniem źródło jest sprawdzane jeszcze raz na tym samym katalogu: nadal ten sam wpis."""
+    obecny = eksplorator.wpis_katalogu(zrodlo.katalog, zrodlo.nazwa)
     if obecny is None or not os.path.samestat(obecny, zrodlo.st):
         raise BladPliku("plik-zmieniony", f"{zrodlo.sciezka} zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
 
 
 def przenies(parametry: dict[str, Any], zasady: ZasadyKosza, korzenie: list[Korzen]) -> dict[str, Any]:
     termin = time.monotonic() + LIMIT_KOPIOWANIA_S
-    eksplorator._chroniona(eksplorator.sciezka(parametry.get("sciezka")))
     with contextlib.ExitStack() as stos:
         zrodlo = zrodlo_wpisu(stos, parametry, korzenie)
-        eksplorator.odmow_chronionemu(zrodlo.katalog, zrodlo.nazwa)
         sprawdz_punkt_montowania(zrodlo)
         katalog = katalog_docelowy(stos, parametry.get("katalog"), korzenie)
         nazwa = nazwa_z_parametrow(parametry, zrodlo.nazwa)

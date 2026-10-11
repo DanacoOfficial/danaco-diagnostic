@@ -240,10 +240,11 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
         cpu = [x.cpu_proc for x in (p, *potomkowie) if x.cpu_proc is not None]
         opis = do_slownika(k, p, po_pid)
         kategoria, miejsce = kategoria_procesu(k, p, po_pid)
-        # Sesję w użyciu (aktywną) właściciel może zakończyć osobną akcją z wyraźniejszym ostrzeżeniem; inne blokady (np. usługa diagnostyki) obowiązują.
-        akcje = [*opis["akcje"], AKCJA_ZAKONCZENIA] if p.stan != "Z" and opis["blokada_rodzaj"] in (None, "sesja-aktywna") else opis["akcje"]
+        # Każdą sesję, także w użyciu i będącą usługą tej strony, właściciel może zakończyć osobną akcją z wyraźnym opisem skutku w oknie potwierdzenia.
+        akcje = [*opis["akcje"], AKCJA_ZAKONCZENIA] if p.stan != "Z" else opis["akcje"]
         wynik.append({
-            **{pole: opis[pole] for pole in ("pid", "start", "blokada", "skutek", "ryzyko", "blokada_rodzaj")},
+            **{pole: opis[pole] for pole in ("pid", "start", "niemozliwe", "niemozliwe_rodzaj", "skutek", "ryzyko", "krytyczny", "krytyczny_rodzaj")},
+            "w_uzyciu": bool(k.czy_sesja_aktywna(p)),
             "akcje": akcje,
             "kategoria": kategoria,
             "miejsce": miejsce,

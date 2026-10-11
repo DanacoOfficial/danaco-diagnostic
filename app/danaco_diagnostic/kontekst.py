@@ -57,7 +57,7 @@ def polecenie_systemowe_z_bledami(argv: list[str], czas_s: float) -> tuple[int, 
 
 
 def sesja_uznana_za_aktywna(_: Any) -> bool:
-    """Bez informacji o sesjach każdą sesję Claude Code uznajemy za aktywną, czyli chronioną przed zakończeniem."""
+    """Bez informacji o sesjach każdą sesję Claude Code uznajemy za aktywną, czyli krytyczną (zakończenie z ostrzeżeniem)."""
     return True
 
 

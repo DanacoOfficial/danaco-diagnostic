@@ -1,6 +1,5 @@
 """Kontenery Docker: lista z API przez gniazdo uniksowe (stan, zdrowie, od kiedy); pamięć z grup procesów."""
 
-import fnmatch
 import http.client
 import json
 import os
@@ -8,9 +7,9 @@ import socket
 from pathlib import Path
 from typing import Any
 
+from . import krytyczne
 from .kontekst import Kontekst, bezpiecznie
 from .oczyszczanie import oczysc_polecenie
-from .ustawienia import Ustawienia
 
 GNIAZDO_DOCKERA = "/var/run/docker.sock"
 LIMIT_CZASU_S = 5.0
@@ -27,9 +26,9 @@ MAKS_DLUGOSC_SCIEZKI = 400
 RODZAJE_MONTOWAN = {"volume": "wolumin", "bind": "katalog", "tmpfs": "pamiec"}
 
 
-def chroniony(ustawienia: Ustawienia, nazwa: str) -> bool:
-    """Czy nazwa kontenera pasuje do wzorca z `kontenery_chronione` (bazy danych, poczta, brama): taki kontener można tylko uruchomić ponownie."""
-    return any(fnmatch.fnmatchcase(nazwa.lower(), wzorzec.lower()) for wzorzec in ustawienia.kontenery_chronione)
+def krytyczny(nazwa: str) -> bool:
+    """Czy nazwa kontenera wskazuje bazę danych, pocztę albo bramę (`krytyczne.KONTENERY_KRYTYCZNE`): okno potwierdzenia ostrzega wtedy o skutkach."""
+    return krytyczne.kontener(nazwa)
 
 
 class _PolaczenieUnixowe(http.client.HTTPConnection):
@@ -141,7 +140,7 @@ def zbierz(k: Kontekst, gniazdo: str = GNIAZDO_DOCKERA) -> dict[str, Any]:
         finally:
             polaczenie.close()
         for kontener in lista:
-            kontener["chroniony"] = chroniony(k.ustawienia, kontener["nazwa"])
+            kontener["krytyczny"] = krytyczny(kontener["nazwa"])
         k.nazwy_kontenerow = {w["Id"]: c["nazwa"] for w, c in zip(wpisy, lista, strict=True)}
         return {"dostepne": True, "powod": None, "lista": lista}
 

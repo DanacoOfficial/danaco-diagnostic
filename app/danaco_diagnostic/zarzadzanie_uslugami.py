@@ -1,14 +1,10 @@
-"""Zarządzanie jednostkami systemd ze strony: ochrona, dozwolone działania według stanu, zależności, dziennik i wykonanie.
+"""Zarządzanie jednostkami systemd ze strony: dozwolone działania według stanu, zależności, skutki, dziennik i wykonanie.
 
 Moduł operuje na nazwie jednostki i słowniku jej właściwości z `systemctl show`, a nie na liście usług ani na stronie,
-żeby korzystały z niego także inne rodzaje jednostek (np. timery). Ochrona ma dwa poziomy:
-- pełna (`uslugi_chronione`): usługi, których zatrzymanie, wyłączenie albo ponowne uruchomienie ze strony mogłoby odciąć
-  dostęp do serwera lub zepsuć system (SSH, systemd, dbus, sieć, Docker);
-- bez zatrzymania (`uslugi_bez_zatrzymania`): usługi, które wolno uruchomić ponownie (z ostrzeżeniem), ale nie wolno
-  zatrzymać ani wyłączyć, bo zniknęłaby sama strona albo witryny (Caddy, diagnostyka, cron, DNS).
-Osobno `uslugi_bez_uruchomienia`: usługi, których nie wolno uruchomić, uruchomić ponownie ani włączyć przy starcie
-(powłoka roota bez logowania, tryby ratunkowe, wyłączenie i uśpienie serwera, czyszczenie TPM); zatrzymać i wyłączyć je wolno.
-Wartości domyślne z `ustawienia.py` są minimum: ustawienia mogą listy tylko rozszerzać.
+żeby korzystały z niego także inne rodzaje jednostek (np. timery). Żadna usługa nie jest chroniona przed zatrzymaniem,
+wyłączeniem ani ponownym uruchomieniem (decyzja właściciela z 11.10.2026): usługa krytyczna dla serwera (`krytyczne.USLUGI_KRYTYCZNE`:
+SSH, systemd, Docker, Caddy, ta strona, bazy danych) dostaje w oknie potwierdzenia wyraźny opis skutku i ryzyko wysokie.
+Odmowa dotyczy wyłącznie tego, czego systemd i tak nie wykona: szablonu bez instancji, jednostki zamaskowanej albo niewczytanej.
 """
 
 import glob
@@ -18,11 +14,10 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from . import caddy_odczyt, caddy_walidacja, jednostki
+from . import caddy_odczyt, caddy_walidacja, jednostki, krytyczne
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, czas_lokalny
 from .oczyszczanie import oczysc_tekst
-from .ustawienia import USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE, USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, USLUGI_CHRONIONE_DOMYSLNE, Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
@@ -30,15 +25,13 @@ JEDNOSTKA_ZAPLANOWANEGO_RESTARTU = "danaco-diagnostic-restart-uslugi"
 OPOZNIENIE_RESTARTU_S = 2
 # Restart tych usług zrywa połączenie samej strony, więc idzie przez zaplanowanie z krótkim opóźnieniem.
 USLUGI_RESTARTOWANE_Z_OPOZNIENIEM = ("danaco-diagnostic.service", "danaco-caddy.service", "caddy.service")
+JEDNOSTKA_ZAPLANOWANEGO_ZATRZYMANIA = "danaco-diagnostic-stop-uslugi"
 RESTART = "restart-uslugi"
 ZATRZYMAJ = "zatrzymaj-usluge"
 URUCHOM = "uruchom-usluge"
 WLACZ = "wlacz-usluge-przy-starcie"
 WYLACZ = "wylacz-usluge-przy-starcie"
 AKCJE_USLUG = (RESTART, ZATRZYMAJ, URUCHOM, WLACZ, WYLACZ)
-
-KLASA_PELNA = "pelna"
-KLASA_BEZ_ZATRZYMANIA = "bez-zatrzymania"
 
 STANY_DZIALAJACE = ("active", "reloading", "activating")
 STANY_ZATRZYMANE = ("inactive", "failed")
@@ -60,109 +53,6 @@ STANY_PO_POLSKU = {
     "deactivating": "zatrzymuje", "inactive": "zatrzymana",
 }
 
-# Wzorce jednostek z opisem skutku: (wzorce, zatrzymanie, wyłączenie przy starcie, ponowne uruchomienie).
-POWODY_OCHRONY: tuple[tuple[tuple[str, ...], str, str, str], ...] = (
-    (
-        ("ssh.service", "sshd.service", "ssh@*.service"),
-        "Zatrzymanie odcięłoby dostęp do serwera (SSH).",
-        "Po następnym uruchomieniu serwera nie dałoby się do niego wejść (SSH).",
-        "Gdyby po ponownym uruchomieniu SSH nie wystartowało (np. po błędzie w ustawieniach), dostęp do serwera zostałby odcięty.",
-    ),
-    (
-        ("docker.service", "containerd.service"),
-        "Zatrzymanie wyłączyłoby wszystkie kontenery na serwerze.",
-        "Po następnym uruchomieniu serwera żaden kontener by nie wstał.",
-        "Ponowne uruchomienie przerwałoby wszystkie kontenery na serwerze.",
-    ),
-    (
-        ("danaco-srodowiska.service",),
-        "Zatrzymanie wyłączyłoby maszyny wirtualne i przerwało ich sesje.",
-        "Po następnym uruchomieniu serwera maszyny wirtualne by nie wstały.",
-        "Ponowne uruchomienie przerwałoby maszyny wirtualne i ich sesje.",
-    ),
-    (
-        ("user@*.service", "user-runtime-dir@*.service"),
-        "Zatrzymanie zamknęłoby sesję zalogowanego użytkownika.",
-        "Ta usługa nie ma ustawienia uruchamiania przy starcie.",
-        "Ponowne uruchomienie przerwałoby sesję zalogowanego użytkownika.",
-    ),
-    (
-        ("danaco-caddy.service", "caddy.service"),
-        "Zatrzymanie wyłączyłoby wszystkie strony na tym serwerze, także tę stronę.",
-        "Po następnym uruchomieniu serwera żadna strona by nie działała, także ta.",
-        "",
-    ),
-    (
-        ("danaco-diagnostic.service",),
-        "Zatrzymanie wyłączyłoby tę stronę i nie dałoby się jej uruchomić z niej samej.",
-        "Po następnym uruchomieniu serwera ta strona by nie wstała.",
-        "",
-    ),
-    (
-        ("cron.service", "crond.service"),
-        "Zatrzymanie wstrzymałoby wszystkie zadania wykonywane o stałych porach.",
-        "Po następnym uruchomieniu serwera zadania wykonywane o stałych porach by nie ruszyły.",
-        "",
-    ),
-    (
-        ("unbound.service", "unbound-resolvconf.service"),
-        "Zatrzymanie odcięłoby serwer od nazw domen (DNS), więc przestałyby działać połączenia po nazwie.",
-        "Po następnym uruchomieniu serwera nie działałyby nazwy domen (DNS).",
-        "",
-    ),
-    (
-        ("ufw.service", "danaco-zapora-docker.service"),
-        "Zatrzymanie wyłączyłoby zaporę sieciową i otworzyło serwer na ruch z internetu.",
-        "Po następnym uruchomieniu serwera zapora sieciowa by nie działała.",
-        "",
-    ),
-    (
-        ("fail2ban.service",),
-        "Zatrzymanie zdjęłoby blokady adresów, z których ktoś próbuje zgadywać hasła.",
-        "Po następnym uruchomieniu serwera blokowanie prób zgadywania haseł by nie działało.",
-        "",
-    ),
-    (
-        ("getty@*.service", "serial-getty@*.service"),
-        "Zatrzymanie odebrałoby awaryjne logowanie z konsoli serwera, potrzebne, gdy SSH nie działa.",
-        "Po następnym uruchomieniu serwera nie dałoby się zalogować z konsoli awaryjnej.",
-        "",
-    ),
-    (
-        ("veeamservice.service", "veeammaservice.service"),
-        "Zatrzymanie wstrzymałoby kopie zapasowe serwera.",
-        "Po następnym uruchomieniu serwera kopie zapasowe by się nie wykonywały.",
-        "",
-    ),
-)
-# Wzorce usług bez uruchomienia z powodem blokady uruchomienia, ponownego uruchomienia i włączenia przy starcie.
-POWODY_BEZ_URUCHOMIENIA: tuple[tuple[tuple[str, ...], str], ...] = (
-    (
-        ("debug-shell.service", "breakpoint-pre-*.service"),
-        "Ta usługa otwiera na konsoli serwera powłokę administratora bez logowania. Uruchomiona dałaby pełną władzę nad serwerem "
-        "każdemu, kto ma dostęp do konsoli, dlatego ze strony nie można jej uruchomić ani włączyć przy starcie.",
-    ),
-    (
-        ("rescue.service", "emergency.service"),
-        "To tryb ratunkowy systemu: uruchomiony przerwałby normalną pracę serwera i czekał na logowanie przy konsoli, "
-        "dlatego ze strony nie można go uruchomić.",
-    ),
-    (
-        ("systemd-poweroff.service", "systemd-reboot.service", "systemd-halt.service", "systemd-kexec.service", "systemd-soft-reboot.service",
-         "systemd-suspend.service", "systemd-suspend-then-hibernate.service", "systemd-hibernate.service", "systemd-hybrid-sleep.service"),
-        "Uruchomienie tej usługi wyłączyłoby, uśpiło albo uruchomiło ponownie cały serwer bez sprawdzeń i potwierdzeń. "
-        "Ponowne uruchomienie serwera jest osobnym działaniem na stronie serwera.",
-    ),
-)
-POWOD_BEZ_URUCHOMIENIA_DOMYSLNY = (
-    "Uruchomienie tej usługi mogłoby zmienić moduł bezpieczeństwa (TPM), przywrócić ustawienia fabryczne albo w inny sposób "
-    "zagrozić serwerowi, dlatego ze strony nie można jej uruchomić ani włączyć przy starcie."
-)
-POWOD_DOMYSLNY = (
-    "Zatrzymanie mogłoby odciąć dostęp do serwera albo zepsuć jego działanie.",
-    "Po następnym uruchomieniu serwera mogłoby go to odciąć albo zepsuć jego działanie.",
-    "Ponowne uruchomienie mogłoby zostawić ją niedziałającą i odciąć dostęp do serwera albo zepsuć jego działanie.",
-)
 POWODY_PLIKU_JEDNOSTKI = {
     "static": "To usługa wbudowana, bez ustawienia uruchamiania przy starcie: uruchamia ją system albo inna usługa, więc nie da się jej włączyć ani wyłączyć.",
     "indirect": "Ta usługa uruchamia się przez inną, powiązaną jednostkę i nie ma własnego ustawienia uruchamiania przy starcie.",
@@ -210,50 +100,11 @@ class Przygotowanie:
     cofniecie: str
     szczegoly: list[tuple[str, str]]
     potwierdzenie: dict[str, str] | None = None
+    krytyczne: str | None = None
 
 
 def _pasuje(jednostka: str, wzorce: tuple[str, ...]) -> bool:
     return any(fnmatchcase(jednostka, w) for w in wzorce)
-
-
-def _bez_powtorzen(*listy: tuple[str, ...]) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(w for lista in listy for w in lista))
-
-
-def chronione_pelnie(ustawienia: Ustawienia) -> tuple[str, ...]:
-    return _bez_powtorzen(USLUGI_CHRONIONE_DOMYSLNE, ustawienia.uslugi_chronione)
-
-
-def chronione_przed_zatrzymaniem(ustawienia: Ustawienia) -> tuple[str, ...]:
-    return _bez_powtorzen(USLUGI_BEZ_ZATRZYMANIA_DOMYSLNE, ustawienia.uslugi_bez_zatrzymania)
-
-
-def bez_uruchomienia(ustawienia: Ustawienia, jednostka: str) -> bool:
-    return _pasuje(jednostka, _bez_powtorzen(USLUGI_BEZ_URUCHOMIENIA_DOMYSLNE, ustawienia.uslugi_bez_uruchomienia))
-
-
-def _powod_bez_uruchomienia(jednostka: str) -> str:
-    return next((powod for wzorce, powod in POWODY_BEZ_URUCHOMIENIA if _pasuje(jednostka, wzorce)), POWOD_BEZ_URUCHOMIENIA_DOMYSLNY)
-
-
-def klasa_ochrony(ustawienia: Ustawienia, jednostka: str) -> str | None:
-    if _pasuje(jednostka, chronione_pelnie(ustawienia)):
-        return KLASA_PELNA
-    if _pasuje(jednostka, chronione_przed_zatrzymaniem(ustawienia)):
-        return KLASA_BEZ_ZATRZYMANIA
-    return None
-
-
-def jednostka_chroniona(ustawienia: Ustawienia, jednostka: str | None) -> bool:
-    """Czy zakończenie procesu tej jednostki ze strony jest zablokowane (obie klasy ochrony)."""
-    return jednostka is not None and klasa_ochrony(ustawienia, jednostka) is not None
-
-
-def _powod_ochrony(jednostka: str, rodzaj: int) -> str:
-    for wzorce, *powody in POWODY_OCHRONY:
-        if _pasuje(jednostka, wzorce) and powody[rodzaj]:
-            return powody[rodzaj]
-    return POWOD_DOMYSLNY[rodzaj]
 
 
 def nazwa_poprawna(jednostka: str) -> bool:
@@ -264,8 +115,9 @@ def szablon_bez_instancji(jednostka: str) -> bool:
     return "@." in jednostka
 
 
-def ocen_akcje(ustawienia: Ustawienia, w: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """Działania dostępne dla jednostki o właściwościach `w` oraz powody blokad tych, które mają sens dla jej stanu."""
+def ocen_akcje(w: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+    """Działania dostępne dla jednostki o właściwościach `w` oraz powody, dla których systemd nie wykona działania mającego sens dla jej stanu
+    (usługa zamaskowana, bez ustawienia uruchamiania przy starcie). Krytyczność usługi niczego tu nie odbiera: okno potwierdzenia opisuje skutki."""
     jednostka = w.get("Id", "")
     if not nazwa_poprawna(jednostka) or szablon_bez_instancji(jednostka):
         return [], {}
@@ -276,42 +128,22 @@ def ocen_akcje(ustawienia: Ustawienia, w: dict[str, str]) -> tuple[list[str], di
         return [], {URUCHOM: POWOD_ZAMASKOWANEJ, WLACZ: POWOD_ZAMASKOWANEJ}
     if ladowanie != "loaded":
         return [], {}
-    klasa = klasa_ochrony(ustawienia, jednostka)
     if aktywny in STANY_DZIALAJACE:
-        if klasa:
-            blokady[ZATRZYMAJ] = _powod_ochrony(jednostka, 0)
-        else:
-            akcje.append(ZATRZYMAJ)
+        akcje += [ZATRZYMAJ, RESTART]
     elif aktywny in STANY_ZATRZYMANE:
         akcje.append(URUCHOM)
-    if klasa == KLASA_PELNA:
-        if aktywny in STANY_DZIALAJACE:
-            blokady[RESTART] = _powod_ochrony(jednostka, 2)
-    elif aktywny in STANY_DZIALAJACE:
-        akcje.append(RESTART)
     if plik in ("enabled", "enabled-runtime"):
-        if klasa:
-            blokady[WYLACZ] = _powod_ochrony(jednostka, 1)
-        else:
-            akcje.append(WYLACZ)
+        akcje.append(WYLACZ)
     elif plik == "disabled":
         akcje.append(WLACZ)
     elif plik:
         blokady[WLACZ] = POWODY_PLIKU_JEDNOSTKI.get(plik, "Uruchamiania tej usługi przy starcie nie da się zmienić z tej strony.")
-    if bez_uruchomienia(ustawienia, jednostka):
-        for akcja in (URUCHOM, RESTART, WLACZ):
-            if akcja in akcje:
-                akcje.remove(akcja)
-                blokady[akcja] = _powod_bez_uruchomienia(jednostka)
     return akcje, blokady
 
 
-def restart_dozwolony(ustawienia: Ustawienia, jednostka: str) -> bool:
-    # Restart zatrzymanej usługi ją uruchamia, więc usługi bez uruchomienia są wyłączone także tutaj.
-    return (
-        nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka) and klasa_ochrony(ustawienia, jednostka) != KLASA_PELNA
-        and not bez_uruchomienia(ustawienia, jednostka)
-    )
+def restart_dozwolony(jednostka: str) -> bool:
+    # Restart zatrzymanej usługi ją uruchamia, więc dotyczy każdej poprawnej nazwy usługi, także krytycznej.
+    return nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka)
 
 
 # --- odczyt ----------------------------------------------------------------------------------
@@ -506,10 +338,20 @@ def sprawdz_konfiguracje_caddy(
         raise BladAkcji("cel-niedozwolony", f"Ustawienia Caddy zawierają błąd, więc {skutek}. {wynik['blad']['komunikat']}")
 
 
+def ostrzezenie_konfiguracji_caddy(k: Kontekst, w: dict[str, str]) -> str | None:
+    """Zdanie ostrzeżenia, gdy plik ustawień Caddy z jednostki ma błąd (po ponownym uruchomieniu usługa by nie wstała); None, gdy plik jest
+    poprawny albo jednostka nie jest rozpoznana jako Caddy. Ostrzeżenie niczego nie blokuje: decyzję podejmuje właściciel w oknie potwierdzenia."""
+    wynik = walidacja_caddy(k, w)
+    if wynik is None or wynik["poprawne"]:
+        return None
+    return f"Ustawienia Caddy zawierają błąd, więc po ponownym uruchomieniu usługa najprawdopodobniej nie wstanie i strony przestaną działać. {wynik['blad']['komunikat']}"
+
+
 # --- sprawdzenie, czy akcja ma sens ----------------------------------------------------------
 
 
-def sprawdz_dozwolone(ustawienia: Ustawienia, akcja: str, w: dict[str, str]) -> None:
+def sprawdz_dozwolone(akcja: str, w: dict[str, str]) -> None:
+    """Odmawia tylko wtedy, gdy działanie nie ma sensu albo systemd go nie wykona (szablon, jednostka zamaskowana lub nieistniejąca, stan inny niż zakłada działanie)."""
     jednostka = w.get("Id", "")
     if szablon_bez_instancji(jednostka):
         raise BladAkcji("cel-niedozwolony", POWOD_SZABLONU)
@@ -517,11 +359,8 @@ def sprawdz_dozwolone(ustawienia: Ustawienia, akcja: str, w: dict[str, str]) -> 
         raise BladAkcji("cel-niedozwolony", POWOD_ZAMASKOWANEJ)
     if w.get("LoadState") != "loaded":
         raise BladAkcji("cel-niedozwolony", f"Usługa {jednostka} nie istnieje na tym serwerze.")
-    akcje, blokady = ocen_akcje(ustawienia, w)
+    akcje, blokady = ocen_akcje(w)
     if akcja == RESTART:
-        if not restart_dozwolony(ustawienia, jednostka):
-            powod = _powod_bez_uruchomienia(jednostka) if bez_uruchomienia(ustawienia, jednostka) else _powod_ochrony(jednostka, 2)
-            raise BladAkcji("cel-niedozwolony", blokady.get(RESTART) or powod)
         return
     if akcja in akcje:
         return
@@ -569,17 +408,23 @@ def _ryzyko_zatrzymania(z: Zaleznosci) -> tuple[str, str]:
 def _przygotuj_zatrzymanie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
     z = zaleznosci(k, jednostka, w)
     ostrzezenia, szczegoly = _opis_zaleznosci(z, True)
+    wpis = krytyczne.usluga(jednostka)
     ostrzezenia = [
         "Usługa zostanie zatrzymana. Do czasu ręcznego uruchomienia nie będzie działać, a trwające połączenia z nią zostaną przerwane.",
         *ostrzezenia, *_ostrzezenia_wyzwalaczy(w),
     ]
+    if _pasuje(jednostka, USLUGI_RESTARTOWANE_Z_OPOZNIENIEM):
+        ostrzezenia.append("Zatrzymanie nastąpi za kilka sekund, żeby ta strona zdążyła pokazać wynik. Potem przestanie odpowiadać, a uruchomisz usługę z diagnostyki drugiego serwera albo na konsoli.")
     if w.get("UnitFileState") in ("enabled", "enabled-runtime"):
         ostrzezenia.append("Po następnym uruchomieniu serwera usługa wystartuje sama, bo jest włączona przy starcie.")
     ryzyko, powod = _ryzyko_zatrzymania(z)
+    if wpis is not None:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(wpis.zatrzymanie))
+        ryzyko, powod = "wysokie", "to usługa krytyczna dla serwera: " + wpis.zatrzymanie[0].lower() + wpis.zatrzymanie[1:]
     return Przygotowanie(
         f"Zatrzymać usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
         "Usługę można uruchomić z powrotem tym samym przyciskiem. Dane zapisane na dysku zostają, przepada tylko to, co usługa trzymała w pamięci.",
-        _fakty(w) + szczegoly,
+        _fakty(w) + szczegoly, krytyczne=wpis.zatrzymanie if wpis is not None else None,
     )
 
 
@@ -589,10 +434,15 @@ def _przygotuj_uruchomienie(k: Kontekst, serwer: str, jednostka: str, w: dict[st
         ostrzezenia.append("To usługa jednorazowa: wykona swoje zadanie i może od razu się zakończyć.")
     if _stan_po_polsku(w) == "awaria":
         ostrzezenia.append("Poprzednio zakończyła się błędem. Jeśli przyczyna nie zniknęła, uruchomienie znów się nie uda.")
+    groza = krytyczne.groza_uruchomienia(jednostka)
+    ryzyko, powod = "niskie", "uruchomienie usługi, która teraz nie działa, nie przerywa niczego innego."
+    if groza is not None:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(groza))
+        ryzyko, powod = "wysokie", groza
     return Przygotowanie(
-        f"Uruchomić usługę {jednostka} na serwerze {serwer}?", ostrzezenia, "niskie",
-        "uruchomienie usługi, która teraz nie działa, nie przerywa niczego innego.", "tak",
-        "Usługę można zatrzymać z powrotem tym samym przyciskiem.", _fakty(w),
+        f"Uruchomić usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "tak" if groza is None else "nie",
+        "Usługę można zatrzymać z powrotem tym samym przyciskiem." if groza is None else "Tego uruchomienia nie da się cofnąć przyciskiem na tej stronie.",
+        _fakty(w), krytyczne=groza,
     )
 
 
@@ -600,10 +450,14 @@ def _przygotuj_wlaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, 
     ostrzezenia = ["Usługa będzie uruchamiać się sama po każdym uruchomieniu serwera."]
     if _stan_po_polsku(w) != "dziala":
         ostrzezenia.append("Teraz usługa nadal pozostanie zatrzymana — uruchom ją osobno, jeśli ma działać od razu.")
+    groza = krytyczne.groza_uruchomienia(jednostka)
+    ryzyko, powod = "niskie", "zmiana dotyczy tylko następnego uruchomienia serwera i nie zmienia tego, co działa teraz."
+    if groza is not None:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie("Przy każdym starcie serwera uruchomi się usługa, która jest groźna. " + groza))
+        ryzyko, powod = "wysokie", groza
     return Przygotowanie(
-        f"Włączyć uruchamianie usługi {jednostka} przy starcie serwera {serwer}?", ostrzezenia, "niskie",
-        "zmiana dotyczy tylko następnego uruchomienia serwera i nie zmienia tego, co działa teraz.", "tak",
-        "Uruchamianie przy starcie można wyłączyć z powrotem tym samym przyciskiem.", _fakty(w),
+        f"Włączyć uruchamianie usługi {jednostka} przy starcie serwera {serwer}?", ostrzezenia, ryzyko, powod, "tak",
+        "Uruchamianie przy starcie można wyłączyć z powrotem tym samym przyciskiem.", _fakty(w), krytyczne=groza,
     )
 
 
@@ -611,6 +465,7 @@ def _przygotuj_wylaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str,
     z = zaleznosci(k, jednostka, w)
     ostrzezenia, szczegoly = _opis_zaleznosci(z, True)
     dziala = _stan_po_polsku(w) == "dziala"
+    wpis = krytyczne.usluga(jednostka)
     ostrzezenia = [
         "Usługa nie będzie uruchamiać się sama po uruchomieniu serwera." + (" Teraz nadal działa, aż do jego ponownego uruchomienia." if dziala else ""),
         *ostrzezenia,
@@ -621,23 +476,25 @@ def _przygotuj_wylaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str,
         ("srednie", "po ponownym uruchomieniu serwera usługa będzie niedziałająca, i łatwo to przeoczyć.") if dziala
         else ("niskie", "usługa już teraz nie działa, a zmiana dotyczy tylko następnego uruchomienia serwera.")
     )
+    if wpis is not None:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(wpis.wylaczenie))
+        ryzyko, powod = "wysokie", "to usługa krytyczna dla serwera: " + wpis.wylaczenie[0].lower() + wpis.wylaczenie[1:]
     return Przygotowanie(
         f"Wyłączyć uruchamianie usługi {jednostka} przy starcie serwera {serwer}?", ostrzezenia, ryzyko, powod, "tak",
         "Uruchamianie przy starcie można włączyć z powrotem tym samym przyciskiem.", _fakty(w) + szczegoly,
+        krytyczne=wpis.wylaczenie if wpis is not None else None,
     )
 
 
 def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
     stan = _stan_po_polsku(w)
-    klasa = klasa_ochrony(k.ustawienia, jednostka)
+    wpis = krytyczne.usluga(jednostka)
     z = zaleznosci(k, jednostka, w) if stan == "dziala" else Zaleznosci()
     zal_ostrzezenia, szczegoly = _opis_zaleznosci(z, False)
     ostrzezenia = [
         "Usługa zostanie zatrzymana i uruchomiona od nowa. W tym czasie (zwykle kilka sekund) nie będzie odpowiadać, "
         "a trwające połączenia z nią zostaną przerwane.",
     ]
-    if klasa == KLASA_BEZ_ZATRZYMANIA:
-        ostrzezenia.append(_powod_ochrony(jednostka, 0).replace("Zatrzymanie", "Gdyby usługa nie wstała po ponownym uruchomieniu, jej zatrzymanie", 1).rstrip(".") + ".")
     if jednostka == JEDNOSTKA_DIAGNOSTYKI:
         ostrzezenia.append("To usługa diagnostyki: ta strona na kilka sekund przestanie odpowiadać i odświeży się sama.")
     elif _pasuje(jednostka, USLUGI_RESTARTOWANE_Z_OPOZNIENIEM):
@@ -645,11 +502,15 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
     if stan != "dziala":
         ostrzezenia.append(f"Usługa nie działa teraz poprawnie (stan: {ETYKIETY_STANU.get(stan, stan)}) — ponowne uruchomienie może przywrócić jej działanie.")
     ostrzezenia += zal_ostrzezenia
-    potwierdzenie = None
-    if klasa == KLASA_BEZ_ZATRZYMANIA and jednostka != JEDNOSTKA_DIAGNOSTYKI:
-        sprawdz_konfiguracje_caddy(k, w)
-        ryzyko, powod = "wysokie", "to usługa, od której zależy działanie wielu stron albo całego serwera, a błąd przy starcie byłby od razu widoczny."
-        potwierdzenie = {"wpisz": jednostka, "tekst": f"Aby potwierdzić ponowne uruchomienie, wpisz nazwę usługi: {jednostka}"}
+    blad_caddy = ostrzezenie_konfiguracji_caddy(k, w) if wpis is not None else None
+    if blad_caddy:
+        ostrzezenia.insert(0, blad_caddy)
+    if wpis is not None and wpis.restart:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(wpis.restart))
+    if blad_caddy:
+        ryzyko, powod = "wysokie", "ustawienia Caddy mają błąd, więc po ponownym uruchomieniu strony mogą nie wrócić."
+    elif wpis is not None and jednostka != JEDNOSTKA_DIAGNOSTYKI:
+        ryzyko, powod = "wysokie", "to usługa krytyczna dla serwera, a błąd przy starcie byłby od razu widoczny."
     elif stan != "dziala" or jednostka == JEDNOSTKA_DIAGNOSTYKI:
         ryzyko, powod = "niskie", "ponowne uruchomienie usługi, która i tak nie działa poprawnie, albo usługi tej strony."
     elif z.zatrzymaja_sie or z.witryny:
@@ -659,7 +520,7 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
     return Przygotowanie(
         f"Uruchomić ponownie usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
         "Ponowne uruchomienie nie usuwa danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
-        _fakty(w) + szczegoly, potwierdzenie,
+        _fakty(w) + szczegoly, krytyczne=wpis.restart if wpis is not None and wpis.restart else None,
     )
 
 
@@ -678,7 +539,7 @@ def _odczytaj_cel(k: Kontekst, jednostka: str) -> dict[str, str]:
 
 def przygotuj(k: Kontekst, akcja: str, jednostka: str, serwer: str) -> Przygotowanie:
     w = _odczytaj_cel(k, jednostka)
-    sprawdz_dozwolone(k.ustawienia, akcja, w)
+    sprawdz_dozwolone(akcja, w)
     return PRZYGOTOWANIA[akcja](k, serwer, w.get("Id") or jednostka, w)
 
 
@@ -704,8 +565,8 @@ def _etykieta(w: dict[str, str]) -> str:
 def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any]:
     """Wykonuje działanie na jednostce po ponownym sprawdzeniu, że nadal jest dozwolone w jej aktualnym stanie."""
     w = _odczytaj_cel(k, jednostka)
-    sprawdz_dozwolone(k.ustawienia, akcja, w)
-    # Ochrona, potwierdzenie i opóźniony restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
+    sprawdz_dozwolone(akcja, w)
+    # Opóźnione zatrzymanie i restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
     jednostka = w.get("Id") or jednostka
     if akcja == ZATRZYMAJ:
         return _zatrzymaj(k, jednostka, spij)
@@ -717,6 +578,17 @@ def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any
 
 
 def _zatrzymaj(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
+    if _pasuje(jednostka, USLUGI_RESTARTOWANE_Z_OPOZNIENIEM):
+        kod, _ = k.uruchom([
+            "systemd-run", f"--unit={JEDNOSTKA_ZAPLANOWANEGO_ZATRZYMANIA}", f"--on-active={OPOZNIENIE_RESTARTU_S}", "--collect",
+            "/usr/bin/systemctl", "stop", jednostka,
+        ], 10.0)
+        if kod != 0:
+            raise BladAkcji("blad-wykonania", f"Nie udało się zaplanować zatrzymania usługi {jednostka}.")
+        return {
+            "komunikat": f"Usługa {jednostka} zatrzyma się za chwilę. Ta strona przestanie odpowiadać, dopóki usługa nie zostanie uruchomiona ponownie (z diagnostyki drugiego serwera albo na konsoli).",
+            "szczegoly": {"jednostka": jednostka},
+        }
     kod, _ = k.uruchom(["systemctl", "stop", jednostka], LIMIT_ZATRZYMANIA_S)
     if kod != 0:
         raise blad_z_dziennikiem(k, jednostka, f"Nie udało się zatrzymać usługi {jednostka}.")
@@ -749,8 +621,6 @@ def _uruchom(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
 
 def _restartuj(k: Kontekst, jednostka: str, w: dict[str, str], spij: Any) -> dict[str, Any]:
     przed = w.get("InvocationID", "")
-    if klasa_ochrony(k.ustawienia, jednostka) == KLASA_BEZ_ZATRZYMANIA and jednostka != JEDNOSTKA_DIAGNOSTYKI:
-        sprawdz_konfiguracje_caddy(k, w)
     if _pasuje(jednostka, USLUGI_RESTARTOWANE_Z_OPOZNIENIEM):
         kod, _ = k.uruchom([
             "systemd-run", f"--unit={JEDNOSTKA_ZAPLANOWANEGO_RESTARTU}", f"--on-active={OPOZNIENIE_RESTARTU_S}", "--collect",

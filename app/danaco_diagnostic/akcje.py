@@ -5,6 +5,7 @@ ewentualne drugie potwierdzenie, ponowna walidacja celu) i wpis w dzienniku. Akc
 sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebie na żywych danych.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -19,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, maszyny, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, krytyczne, maszyny, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -45,6 +46,7 @@ JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
 CZAS_PROSBY_O_KONIEC_S = 10.0
 CZAS_ZAKONCZENIA_SILA_S = 5.0
+OPOZNIENIE_WLASNEGO_KONCA_S = 2.0
 LIMIT_POLECENIA_ZDALNEGO_S = 150.0
 LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
 LIMIT_SPRAWDZENIA_DOSTEPU_S = 60.0
@@ -187,7 +189,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
 
 def _opis_przygotowania(
     opis: str, ostrzezenia: list[str], ryzyko: str, ryzyko_powod: str, odwracalne: str, cofniecie: str,
-    szczegoly: list[tuple[str, str]], potwierdzenie: dict[str, str] | None = None,
+    szczegoly: list[tuple[str, str]], potwierdzenie: dict[str, str] | None = None, krytyczne_skutek: str | None = None,
 ) -> dict[str, Any]:
     return {
         "opis": opis,
@@ -199,6 +201,7 @@ def _opis_przygotowania(
         "cofniecie": cofniecie,
         "szczegoly": [{"etykieta": e, "wartosc": w} for e, w in szczegoly],
         "potwierdzenie_dodatkowe": potwierdzenie,
+        "krytyczne": krytyczne_skutek,
     }
 
 
@@ -438,7 +441,7 @@ class Akcje:
     def _przygotuj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         tresc = {"akcja": akcja, "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
         odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly", "potwierdzenie_dodatkowe"))
+        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly", "potwierdzenie_dodatkowe"), ("krytyczne",))
 
     def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         tresc = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
@@ -459,7 +462,7 @@ class Akcje:
         procesy.zastosuj_ostatnie_powody(k, tabela)
         ocena = procesy.ocen_zakonczenie(k, proces, po_pid)
         if not ocena.dozwolone:
-            raise BladAkcji("cel-niedozwolony", ocena.blokada or "Tego procesu nie wolno zakończyć.")
+            raise BladAkcji("cel-niedozwolony", ocena.niemozliwe or "Tego procesu nie da się zakończyć.")
         return proces, ocena, po_pid
 
     def _przygotuj_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -467,11 +470,13 @@ class Akcje:
         proces, ocena, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
         z_pamiecia = procesy.odczytaj_proces(k, proces.pid, procesy.czas_rozruchu_s(k), {}, True)
         pamiec = bajty_tekst(z_pamiecia.pss_b) if z_pamiecia is not None else "nieznana"
-        ostrzezenia = [ocena.skutek] if ocena.skutek else []
+        ostrzezenia = [krytyczne.ostrzezenie(ocena.skutek)] if ocena.skutek and ocena.krytycznosc else ([ocena.skutek] if ocena.skutek else [])
         ostrzezenia.append(
             "Proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą "
             "i nie zdąży zapisać swoich danych."
         )
+        if ocena.krytycznosc == "diagnostyka":
+            ostrzezenia.append("Sygnał zostanie wysłany po chwili, żeby strona zdążyła pokazać wynik. Potem przestanie odpowiadać.")
         jednostka = procesy.jednostka_cgroup(proces.cgroup)
         if jednostka:
             odwracalnosc = (
@@ -493,6 +498,7 @@ class Akcje:
         return _opis_przygotowania(
             f"Zakończyć proces {proces.nazwa} (PID {proces.pid}) na serwerze {self.ustawienia.serwer}?",
             ostrzezenia, ocena.ryzyko, powod_ryzyka, "nie", odwracalnosc, szczegoly,
+            krytyczne_skutek=ocena.skutek if ocena.krytycznosc else None,
         )
 
     def _zakoncz_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -501,11 +507,34 @@ class Akcje:
             uchwyt = os.pidfd_open(cel["pid"])
         except OSError as blad:
             raise BladAkcji("cel-zmienil-sie", "Ten proces już nie istnieje. Odśwież stronę.") from blad
+        zamknij = True
         try:
-            proces, _, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
+            proces, ocena, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
+            if ocena.krytycznosc == "diagnostyka":
+                # Sygnał zabiłby usługę, zanim wyśle odpowiedź i wpis do dziennika napraw, więc idzie po chwili z osobnego wątku.
+                zamknij = False
+                threading.Timer(OPOZNIENIE_WLASNEGO_KONCA_S, self._wyslij_opoznione, args=(uchwyt, proces)).start()
+                return {
+                    "komunikat": (
+                        f"Proces {proces.nazwa} (PID {proces.pid}) dostanie sygnał zakończenia za chwilę. "
+                        "Strona diagnostyki tego serwera przestanie działać do ponownego uruchomienia usługi."
+                    ),
+                    "szczegoly": {"sygnal": None, "czas_s": 0.0},
+                }
             return _wyslij_sygnaly(uchwyt, proces)
         finally:
-            os.close(uchwyt)
+            if zamknij:
+                os.close(uchwyt)
+
+    @staticmethod
+    def _wyslij_opoznione(uchwyt: int, proces: Proces) -> None:
+        try:
+            _wyslij_sygnaly(uchwyt, proces)
+        except BladAkcji:
+            pass
+        finally:
+            with contextlib.suppress(OSError):
+                os.close(uchwyt)
 
     # --- pozostałości po sesjach ---------------------------------------------------------------
 
@@ -533,7 +562,7 @@ class Akcje:
         liczba = liczba_z_nazwa(len(plan.procesy), "proces", "procesy", "procesów")
         ostrzezenia = [
             "Każdy proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą i nie zapisze swoich danych.",
-            "Przed wykonaniem strona jeszcze raz sprawdzi, że to nadal te same procesy (numer i czas startu) i że nadal są pozostałością. Procesów żywej sesji ani chronionych usług nie ruszy.",
+            "Przed wykonaniem strona jeszcze raz sprawdzi, że to nadal te same procesy (numer i czas startu) i że nadal są pozostałością. Procesów żywej sesji ani procesów krytycznych dla serwera nie obejmie: te kończy się osobno, przyciskiem przy procesie.",
         ]
         powod_ryzyka = "to procesy po zakończonej sesji (koniec udowodniony) i nikt na nie nie czeka."
         nazwa_celu = plan.grupy[0]["nazwa"] if len(plan.grupy) == 1 else f"{len(plan.grupy)} grup"
@@ -564,7 +593,7 @@ class Akcje:
                 p = zarzadzanie_uslugami.przygotuj(self._kontekst(), akcja, cel["jednostka"], self.ustawienia.serwer)
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
-            return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.potwierdzenie)
+            return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.potwierdzenie, p.krytyczne)
         return przygotuj
 
     def _wykonanie_uslugi(self, akcja: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
@@ -756,6 +785,7 @@ class Akcje:
         dane = akcje_zadan.przygotuj(self._kontekst(), akcja, cel)
         return _opis_przygotowania(
             dane["opis"], dane["ostrzezenia"], dane["ryzyko"], dane["ryzyko_powod"], dane["odwracalne"], dane["cofniecie"], dane["szczegoly"],
+            krytyczne_skutek=dane.get("krytyczne"),
         )
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:

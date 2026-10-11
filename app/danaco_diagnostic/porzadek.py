@@ -498,7 +498,7 @@ def _grupa(
         "id": identyfikator, "rodzaj": rodzaj, "nazwa": nazwa, "opis": opis, "projekt": projekt,
         "waznosc": "pozostalosc" if pozostalosc else waznosc, "stan": stan, "stan_sesji": stan_sesji, "sesja": sesja,
         "od": iso(min((p.start_s for p in zywi), default=None)), "wiek_s": int(wiek_s), **_sumy(czlonkowie), **cpu,
-        "pozostalosc": pozostalosc, "powod": powod, "serwer_sesji": serwer_sesji, "mozna_zakonczyc": False, "blokada": None, "pominiete": 0,
+        "pozostalosc": pozostalosc, "powod": powod, "serwer_sesji": serwer_sesji, "mozna_zakonczyc": False, "powod_pominiecia": None, "pominiete": 0,
         "czlonkowie": [_czlonek(p) for p in najwieksze[:LIMIT_CZLONKOW_W_LISCIE]],
         "czlonkowie_wszyscy": [[p.pid, p.start] for p in najwieksze[:LIMIT_CZLONKOW_RAZEM]],
         "_procesy": zywi,
@@ -633,8 +633,8 @@ def _grupy_kontenerow(k: Kontekst, drzewo: Drzewo, kontenery: dict[str, dict[str
     return grupy
 
 
-def _powod_blokady_czlonka(p: Proces, grupa: dict[str, Any], sesje_: Sesje) -> str | None:
-    """Dlaczego członka grupy-pozostałości nie wolno kończyć mimo oceny grupy; ocena sesji liczona osobno dla każdego procesu."""
+def _powod_pominiecia_czlonka(p: Proces, grupa: dict[str, Any], sesje_: Sesje) -> str | None:
+    """Dlaczego członek grupy-pozostałości nie wchodzi do zbiorczego zakończenia mimo oceny grupy; ocena sesji liczona osobno dla każdego procesu."""
     if _chroniony_przez_srodowisko(p):
         return "Proces menedżera kontenerów albo usługi konta użytkownika (user@*.service) nigdy nie jest pozostałością."
     stan = sesje_.ocen(p).stan
@@ -646,24 +646,32 @@ def _powod_blokady_czlonka(p: Proces, grupa: dict[str, Any], sesje_: Sesje) -> s
 
 
 def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo, sesje_: Sesje) -> None:
-    """Dla pozostałości: które procesy wolno zakończyć (reguły pojedynczego procesu plus osobna ocena sesji każdego PID)."""
+    """Dla pozostałości: które procesy obejmie zbiorcze zakończenie. To selekcja pozostałości, a nie blokada: każdy proces można zakończyć osobno
+    przyciskiem przy nim. Zbiorcze zakończenie pomija proces żywej sesji i proces bez dowodu końca sesji (osobna ocena każdego PID), proces
+    z DANACO_ZOSTAW=1, proces, któremu sygnał nic nie zrobi, oraz proces krytyczny dla serwera (jego skutki opisuje dopiero okno osobnego zakończenia)."""
     if not grupa["pozostalosc"]:
         return
-    dozwolone, zablokowane = [], []
+    dozwolone: list[Proces] = []
+    pominiete: list[tuple[str | None, str | None]] = []
     for p in grupa["_procesy"]:
         ocena = procesy.ocen_zakonczenie(k, p, drzewo.po_pid)
-        if procesy.zmienne_procesu(k, p).get("DANACO_ZOSTAW") == "1":
-            ocena = procesy.Ocena("Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.", None, "niskie", "zostaw")
-        powod = _powod_blokady_czlonka(p, grupa, sesje_)
-        if powod is not None:
-            ocena = procesy.Ocena(powod, None, "niskie", "sesja")
-        (dozwolone if ocena.dozwolone and not p.claude else zablokowane).append((p, ocena))
+        powod, rodzaj = _powod_pominiecia_czlonka(p, grupa, sesje_), "sesja"
+        if powod is None and procesy.zmienne_procesu(k, p).get("DANACO_ZOSTAW") == "1":
+            powod, rodzaj = "Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.", "zostaw"
+        elif powod is None and not ocena.dozwolone:
+            powod, rodzaj = ocena.niemozliwe, ocena.rodzaj_niemozliwosci
+        elif powod is None and ocena.krytycznosc not in (None, "sesja-aktywna"):
+            powod, rodzaj = f"{ocena.skutek} Zakończ ten proces osobno, przyciskiem przy nim.", "krytyczny"
+        if powod is None and not p.claude:
+            dozwolone.append(p)
+        else:
+            pominiete.append((powod, rodzaj if powod is not None else None))
     grupa["mozna_zakonczyc"] = bool(dozwolone)
-    grupa["blokada"] = next((o.blokada for _, o in zablokowane if o.blokada), None) if zablokowane and not dozwolone else None
-    grupa["pominiete"] = len(zablokowane)
-    grupa["_do_zakonczenia"] = [p for p, _ in dozwolone]
-    if not dozwolone and all(o.rodzaj_blokady in ("sesja", "zostaw") for _, o in zablokowane):
-        grupa.update({"pozostalosc": False, "stan": "obserwowana", "waznosc": opisy_uslug.WAZNOSC_NARZEDZIE, "blokada": None, "mozna_zakonczyc": False})
+    grupa["powod_pominiecia"] = next((powod for powod, _ in pominiete if powod), None) if pominiete and not dozwolone else None
+    grupa["pominiete"] = len(pominiete)
+    grupa["_do_zakonczenia"] = dozwolone
+    if not dozwolone and all(rodzaj in ("sesja", "zostaw") for _, rodzaj in pominiete):
+        grupa.update({"pozostalosc": False, "stan": "obserwowana", "waznosc": opisy_uslug.WAZNOSC_NARZEDZIE, "powod_pominiecia": None, "mozna_zakonczyc": False})
 
 
 def oblicz(k: Kontekst, tabela: list[Proces] | None = None, uslugi: list[dict[str, Any]] | None = None, kontenery: list[dict[str, Any]] | None = None) -> dict[str, Any]:

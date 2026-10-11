@@ -212,12 +212,12 @@ def domena_dns(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 # --- zmiany kont -----------------------------------------------------------------------------------------
 
 
-def _konto(klient: KlientStalwart, identyfikator: str, dopuszczaj_administratora: bool = False) -> dict[str, Any]:
+def _konto(klient: KlientStalwart, identyfikator: str) -> dict[str, Any]:
+    """Konto do zmiany. Konto administracyjne, którego używa diagnostyka, nie jest odrzucane (decyzja właściciela z 11.10.2026): strona
+    konta ostrzega, że zmiana jego hasła, wyłączenie albo usunięcie odetnie diagnostykę od serwera pocztowego."""
     konta = klient.wywolaj([["x:Account/get", {"accountId": klient.konto_zarzadzania, "ids": [identyfikator]}]])[0].get("list") or []
     if not konta:
         raise _blad("konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.")
-    if not dopuszczaj_administratora and _administracyjne(konta[0], klient.uzytkownik, _adres_konta(klient, konta[0])):
-        raise _blad("konto-chronione", "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Zmienia się je w konsoli serwera.")
     return konta[0]
 
 

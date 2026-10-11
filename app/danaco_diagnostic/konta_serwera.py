@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import dostep, poza_piaskownica
+from . import dostep, krytyczne, poza_piaskownica
 from .kontekst import Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -170,21 +170,21 @@ def grupy_z_sudoers(k: Kontekst, gid_na_nazwe: dict[int, str]) -> set[str]:
 def wczytaj_grupy(k: Kontekst) -> list[dict[str, Any]]:
     """Grupy z `/etc/group` z oceną wrażliwości liczoną na bieżąco, nie tylko z listy nazw.
 
-    Wrażliwa jest grupa: z wpisem w sudoers (wtedy `zablokowana`: członkostwa nie zmienia się z tej strony, bo to jest nadanie roota),
-    będąca grupą główną konta chronionego, o GID poniżej 1000 albo z listy nazw o szerokich uprawnieniach."""
+    Wrażliwa jest grupa: z wpisem w sudoers (wtedy `uwaga` mówi, że to nadanie uprawnień administratora; zmiana członków nie jest blokowana),
+    będąca grupą główną konta krytycznego, o GID poniżej 1000 albo z listy nazw o szerokich uprawnieniach."""
     wiersze = [w for w in _wiersze_pliku(k.korzen / "etc/group") if len(w) >= 4 and w[2].isdigit()]
     gid_na_nazwe = {int(w[2]): w[0] for w in wiersze}
     sudo = grupy_z_sudoers(k, gid_na_nazwe)
-    glowne_chronionych = {c.gid_liczba for c in wszystkie_konta(k) if powod_ochrony(k.ustawienia, c.nazwa, c.uid_liczba)}
+    glowne_krytycznych = {c.gid_liczba for c in wszystkie_konta(k) if skutek_krytycznego_konta(k.ustawienia, c.nazwa, c.uid_liczba)}
     grupy = []
     for w in wiersze:
         nazwa, gid = w[0], int(w[2])
         powod = None
         if nazwa in sudo:
-            powod = f"Grupa {nazwa} daje uprawnienia administratora (wpis w sudoers), więc jej członków zmienia się tylko ręcznie na serwerze."
+            powod = f"Grupa {nazwa} daje uprawnienia administratora (wpis w sudoers): każdy jej członek może wykonywać polecenia jako root."
         czlonkowie = [c for c in w[3].split(",") if c]
-        wrazliwa = powod is not None or nazwa in GRUPY_WRAZLIWE or gid < GID_PIERWSZEJ_GRUPY_UZYTKOWNIKA or gid in glowne_chronionych
-        grupy.append({"nazwa": nazwa, "gid": gid, "czlonkowie": czlonkowie, "wrazliwa": wrazliwa, "zablokowana": powod is not None, "powod_blokady": powod})
+        wrazliwa = powod is not None or nazwa in GRUPY_WRAZLIWE or gid < GID_PIERWSZEJ_GRUPY_UZYTKOWNIKA or gid in glowne_krytycznych
+        grupy.append({"nazwa": nazwa, "gid": gid, "czlonkowie": czlonkowie, "wrazliwa": wrazliwa, "uwaga": powod})
     return grupy
 
 
@@ -200,15 +200,16 @@ def _powloki(k: Kontekst) -> list[str]:
     return sorted({w.strip() for w in tekst.splitlines() if w.strip().startswith("/")})
 
 
-def powod_ochrony(ustawienia: Ustawienia, nazwa: str, uid: int | None = None) -> str | None:
+def skutek_krytycznego_konta(ustawienia: Ustawienia, nazwa: str, uid: int | None = None) -> str | None:
+    """Zdanie o skutku zmiany dostępu do konta krytycznego dla serwera (okno potwierdzenia ostrzega, niczego nie blokuje); None dla zwykłego konta."""
     if uid == 0 and nazwa != "root":
-        return "Konto z identyfikatorem 0 ma uprawnienia administratora systemu, więc jest chronione."
+        return "Konto z identyfikatorem 0 ma uprawnienia administratora systemu: zmiana jego dostępu może odciąć administratora od serwera."
     if nazwa in KONTA_WLASCICIELA:
-        return "Konto właściciela serwera (root, admin, agent) jest chronione."
+        return "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają."
     if nazwa.startswith(PREFIKSY_KONT_USLUG):
-        return "Konto usługi Danaco jest chronione."
+        return "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików."
     if any(s.ssh_konto == nazwa for s in ustawienia.sasiedzi):
-        return "Przez to konto serwery łączą się ze sobą, więc jest chronione."
+        return "Przez to konto serwery łączą się ze sobą: zmiana jego dostępu przerwie łączność między serwerami."
     return None
 
 
@@ -225,15 +226,16 @@ def konto_uslugi() -> str | None:
         return None
 
 
-def powod_ochrony_usuniecia(ustawienia: Ustawienia, konto: KontoSerwera) -> str | None:
-    """Dlaczego konta nie wolno usunąć: konta właściciela i usług Danaco, konta systemowe (UID poniżej 1000) i konto usługi diagnostyki."""
+def skutek_usuniecia_konta(ustawienia: Ustawienia, konto: KontoSerwera) -> str | None:
+    """Zdanie o skutku usunięcia konta krytycznego: konta właściciela i usług Danaco, konta systemowego (UID poniżej 1000) albo konta,
+    na którym działa usługa diagnostyki. Okno potwierdzenia ostrzega o tym, usunięcia nie blokuje."""
     if konto.nazwa in KONTA_NIEUSUWALNE:
-        return f"Konto {konto.nazwa} jest kontem właściciela albo usługi Danaco, więc jest chronione i nie da się go usunąć."
+        return f"Konto {konto.nazwa} jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają."
     if not konto_uzytkownika(konto.uid_liczba):
-        return "Konta systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody) są chronione i nie da się ich usunąć."
+        return "To konto systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody): programy systemu mogą go potrzebować do pracy."
     if konto.nazwa == konto_uslugi():
-        return "Na tym koncie działa usługa diagnostyki, więc jego usunięcie wyłączyłoby tę stronę. Konto jest chronione."
-    return powod_ochrony(ustawienia, konto.nazwa, konto.uid_liczba)
+        return "Na tym koncie działa usługa diagnostyki, więc jego usunięcie wyłączy tę stronę."
+    return skutek_krytycznego_konta(ustawienia, konto.nazwa, konto.uid_liczba)
 
 
 def _zablokowane(pola: list[str] | None, dzis: int) -> bool:
@@ -298,11 +300,11 @@ def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
             "powloka_logowania": bool(c.powloka) and c.powloka not in POWLOKI_BEZ_LOGOWANIA, "zablokowane": _zablokowane(pola, dzis),
             "haslo": _stan_hasla(pola), "ostatnie_logowanie": logowanie, "ostatnie_logowanie_zrodlo": zrodlo,
             "klucze": _liczba_kluczy(k, c.dom), "klucze_w_obszarze_dostep": c.nazwa in dostep.KONTA,
-            "powod_ochrony": powod_ochrony(k.ustawienia, c.nazwa, c.uid_liczba), "powod_nieusuwalnosci": powod_ochrony_usuniecia(k.ustawienia, c),
+            "krytyczne": skutek_krytycznego_konta(k.ustawienia, c.nazwa, c.uid_liczba), "krytyczne_usuniecie": skutek_usuniecia_konta(k.ustawienia, c),
         })
     uzywane = {nazwa for c in konta for nazwa in c["grupy"]}
     # Wszystkie grupy systemowe są wrażliwe, ale lista na stronie ma pokazać tylko te, które ktoś zna i używa.
-    widoczne = [g for g in grupy if g["gid"] >= PIERWSZY_UID_UZYTKOWNIKA or g["zablokowana"] or g["nazwa"] in GRUPY_WRAZLIWE or g["nazwa"] in uzywane]
+    widoczne = [g for g in grupy if g["gid"] >= PIERWSZY_UID_UZYTKOWNIKA or g["uwaga"] or g["nazwa"] in GRUPY_WRAZLIWE or g["nazwa"] in uzywane]
     return {"konta": konta, "grupy": widoczne, "powloki": _powloki(k), "pobrano": iso(k.teraz_unix())}
 
 
@@ -342,11 +344,8 @@ def _znajdz_konto(k: Kontekst, nazwa: str) -> KontoSerwera:
 
 
 def _zmienne_konto(k: Kontekst, nazwa: str) -> KontoSerwera:
-    konto = _znajdz_konto(k, nazwa)
-    powod = powod_ochrony(k.ustawienia, nazwa, konto.uid_liczba)
-    if powod:
-        raise BladAkcji("cel-niedozwolony", powod)
-    return konto
+    """Konto do zmiany. Konto krytyczne (właściciela, usługi, systemowe) nie jest odrzucane: jego skutek opisuje okno potwierdzenia."""
+    return _znajdz_konto(k, nazwa)
 
 
 def katalog_domow(k: Kontekst) -> str:
@@ -381,8 +380,6 @@ def _grupa(k: Kontekst, nazwa: str) -> dict[str, Any]:
 def _sprawdz_grupe(k: Kontekst, akcja: str, cel: dict[str, Any]) -> tuple[KontoSerwera, dict[str, Any]]:
     konto = _zmienne_konto(k, cel["konto"])
     grupa = _grupa(k, cel["grupa"])
-    if grupa["zablokowana"]:
-        raise BladAkcji("cel-niedozwolony", grupa["powod_blokady"])
     nalezy = cel["konto"] in grupa["czlonkowie"]
     if akcja == DODAJ_DO_GRUPY:
         if grupa["gid"] == konto.gid_liczba:
@@ -418,14 +415,16 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             [("Konto", nazwa), ("Powłoka", cel["powloka"])],
         )
     if akcja in (ZABLOKUJ, ODBLOKUJ):
-        _sprawdz_blokade(k, akcja, nazwa)
+        konto = _sprawdz_blokade(k, akcja, nazwa)
+        krytyczne_konto = skutek_krytycznego_konta(k.ustawienia, nazwa, konto.uid_liczba)
         if akcja == ZABLOKUJ:
             return OpisAkcji(
                 f"Zablokować konto {nazwa} na serwerze {serwer}?",
-                ["Konto dostaje datę wygaśnięcia w przeszłości, więc nie zaloguje się ani hasłem, ani kluczem SSH.",
+                [*([krytyczne.ostrzezenie(krytyczne_konto)] if krytyczne_konto else []),
+                 "Konto dostaje datę wygaśnięcia w przeszłości, więc nie zaloguje się ani hasłem, ani kluczem SSH.",
                  "Sesje, które już trwają, nie są kończone, a procesy konta dalej działają."],
-                "srednie", "każdy, kto korzysta z tego konta, straci dostęp do serwera.", "tak", "Przycisk „Odblokuj” przywraca logowanie bez zmiany haseł i kluczy.",
-                [("Konto", nazwa)],
+                "wysokie" if krytyczne_konto else "srednie", krytyczne_konto or "każdy, kto korzysta z tego konta, straci dostęp do serwera.", "tak",
+                "Przycisk „Odblokuj” przywraca logowanie bez zmiany haseł i kluczy.", [("Konto", nazwa)], None, krytyczne_konto,
             )
         return OpisAkcji(
             f"Odblokować konto {nazwa} na serwerze {serwer}?",
@@ -435,20 +434,24 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     konto, grupa = _sprawdz_grupe(k, akcja, cel)
     wrazliwa = grupa["wrazliwa"]
     szczegoly = [("Konto", konto.nazwa), ("Grupa", grupa["nazwa"])]
+    krytyczny_skutek = grupa["uwaga"] or skutek_krytycznego_konta(k.ustawienia, konto.nazwa, konto.uid_liczba)
+    wstep = [krytyczne.ostrzezenie(krytyczny_skutek)] if krytyczny_skutek else []
     if akcja == DODAJ_DO_GRUPY:
-        ostrzezenia = [f"Konto zyska uprawnienia grupy {grupa['nazwa']}. Zalogowane sesje zobaczą je dopiero po ponownym zalogowaniu."]
+        ostrzezenia = [*wstep, f"Konto zyska uprawnienia grupy {grupa['nazwa']}. Zalogowane sesje zobaczą je dopiero po ponownym zalogowaniu."]
         if wrazliwa:
             ostrzezenia.append("To grupa o szerokich uprawnieniach (administrowanie systemem, urządzeniami albo kontenerami). Daje faktyczny dostęp administracyjny.")
         return OpisAkcji(
-            f"Dodać konto {konto.nazwa} do grupy {grupa['nazwa']}?", ostrzezenia, "wysokie" if wrazliwa else "niskie",
+            f"Dodać konto {konto.nazwa} do grupy {grupa['nazwa']}?", ostrzezenia, "wysokie" if wrazliwa or krytyczny_skutek else "niskie",
             "grupa ma szerokie uprawnienia." if wrazliwa else "grupa daje tylko dostęp do plików i programów jej przypisanych.",
             "tak", "Przycisk „Usuń z grupy” cofa dodanie.", szczegoly,
             potwierdzenie_wpisem(konto.nazwa, "Aby potwierdzić nadanie uprawnień administracyjnych, wpisz nazwę konta") if wrazliwa else None,
+            krytyczny_skutek,
         )
     return OpisAkcji(
         f"Usunąć konto {konto.nazwa} z grupy {grupa['nazwa']}?",
-        [f"Konto straci uprawnienia grupy {grupa['nazwa']}. Trwające sesje zachowują je do wylogowania."],
-        "srednie", "programy konta mogą przestać mieć dostęp do plików i urządzeń tej grupy.", "tak", "Przycisk „Dodaj do grupy” przywraca członkostwo.", szczegoly,
+        [*wstep, f"Konto straci uprawnienia grupy {grupa['nazwa']}. Trwające sesje zachowują je do wylogowania."],
+        "wysokie" if krytyczny_skutek else "srednie", "programy konta mogą przestać mieć dostęp do plików i urządzeń tej grupy.", "tak",
+        "Przycisk „Dodaj do grupy” przywraca członkostwo.", szczegoly, None, krytyczny_skutek,
     )
 
 

@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import NAZWA_USLUGI, zarzadzanie_uslugami
+from . import NAZWA_USLUGI, krytyczne
 from .kontekst import Kontekst, bajty_tekst, czas_trwania, iso, zaokraglij
 from .oczyszczanie import oczysc_polecenie
 
@@ -75,14 +75,18 @@ class Proces:
 
 @dataclass
 class Ocena:
-    blokada: str | None
+    """Ocena zakończenia procesu: `niemozliwe` ma tylko to, czego sygnał nie dosięgnie (wątek jądra, proces zakończony); każdy inny proces
+    wolno zakończyć. `krytycznosc` to rodzaj obiektu krytycznego dla serwera, a `skutek` zdanie o tym, co się stanie (do okna potwierdzenia)."""
+
+    niemozliwe: str | None
     skutek: str | None
     ryzyko: str
-    rodzaj_blokady: str | None = None
+    rodzaj_niemozliwosci: str | None = None
+    krytycznosc: str | None = None
 
     @property
     def dozwolone(self) -> bool:
-        return self.blokada is None
+        return self.niemozliwe is None
 
 
 class StanProcesow:
@@ -399,60 +403,75 @@ def _migawka_procesora(tabela: list[Proces], stan: StanProcesow) -> None:
 
 
 def czy_wlasna_usluga(p: Proces, po_pid: dict[int, Proces], wlasny_pid: int) -> bool:
-    """Czy proces jest tą usługą, jej przodkiem (np. systemd-run, powłoka) albo procesem pomocniczym."""
-    biezacy: Proces | None = p
-    for _ in range(64):
-        if biezacy is None or biezacy.pid <= 1:
-            break
-        if biezacy.pid == wlasny_pid:
-            return True
-        biezacy = po_pid.get(biezacy.ppid)
+    """Czy proces jest tą usługą albo jej przodkiem (np. systemd-run, powłoka): zakończenie takiego procesu wyłącza usługę. Potomek usługi
+    (terminal, program uruchomiony przez stronę) nią nie jest: jego zakończenie niczego nie wyłącza."""
+    if p.pid == wlasny_pid:
+        return True
     wlasny = po_pid.get(wlasny_pid)
-    while wlasny is not None and wlasny.pid > 1:
+    for _ in range(64):
+        if wlasny is None or wlasny.pid <= 1:
+            break
         if wlasny.pid == p.pid:
             return True
         wlasny = po_pid.get(wlasny.ppid)
     return False
 
 
-def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena:
-    """Czy proces wolno zakończyć z poziomu strony, co z tego wyniknie i jakie jest ryzyko (niskie/średnie/wysokie)."""
-    if p.jadro or p.pid == 2:
-        return Ocena("To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", None, "wysokie", "watek-jadra")
+def _krytycznosc_procesu(k: Kontekst, p: Proces, po_pid: dict[int, Proces], jednostka: str | None) -> tuple[str, str] | None:
+    """(rodzaj, zdanie skutku) dla procesu, którego zakończenie ma poważne skutki dla serwera, albo None dla zwykłego procesu."""
     if p.pid == 1:
-        return Ocena("To pierwszy proces systemu (systemd). Jego zakończenie zatrzymałoby cały serwer.", None, "wysokie", "pierwszy-proces")
-    jednostka = jednostka_cgroup(p.cgroup)
-    # Ocena bywa liczona poza procesem usługi (polecenie `stan`, akcja zlecona przez SSH),
-    # dlatego usługę rozpoznaje także jej jednostka.
-    if jednostka == JEDNOSTKA_DIAGNOSTYKI or czy_wlasna_usluga(p, po_pid, os.getpid()):
-        return Ocena(
-            "To usługa diagnostyki albo jej proces pomocniczy. Jej zakończenie wyłączyłoby tę stronę.", None, "wysokie", "diagnostyka",
+        return "pierwszy-proces", (
+            "To systemd (PID 1), menedżer całego systemu. System może zignorować sygnał zakończenia albo uruchomić menedżera od nowa, "
+            "a przy błędzie zatrzyma zarządzanie wszystkimi usługami i wymusi ponowne uruchomienie serwera."
         )
-    if zarzadzanie_uslugami.jednostka_chroniona(k.ustawienia, jednostka):
-        return Ocena(
-            f"Proces należy do chronionej usługi {jednostka} (dostęp do serwera, system albo kontenery). "
-            "Jej zakończenie mogłoby odciąć dostęp do serwera.",
-            None, "wysokie", "usluga-chroniona",
+    if czy_wlasna_usluga(p, po_pid, os.getpid()) or (jednostka == JEDNOSTKA_DIAGNOSTYKI and rola_procesu(p, po_pid) == "glowny-uslugi"):
+        return "diagnostyka", (
+            "To usługa diagnostyki albo proces, od którego ona zależy. Strona diagnostyki tego serwera przestanie działać do ponownego uruchomienia usługi "
+            "(z tej strony nie da się jej wtedy uruchomić; zrobisz to z diagnostyki drugiego serwera albo na konsoli)."
         )
+    if p.nazwa == "sshd" or p.comm == "sshd":
+        wpis = krytyczne.usluga("ssh.service")
+        if wpis is not None:
+            return "ssh", (wpis.proces_czesc or wpis.proces_glowny) if p.ppid != 1 else wpis.proces_glowny
+    wpis = krytyczne.usluga(jednostka)
+    if wpis is not None:
+        rola = rola_procesu(p, po_pid)
+        if rola == "glowny-uslugi":
+            return "usluga-krytyczna", wpis.proces_glowny
+        if wpis.proces_czesc is not None:
+            return "usluga-krytyczna", wpis.proces_czesc
+    if p.claude and k.czy_sesja_aktywna(p):
+        return "sesja-aktywna", (
+            "To sesja Claude Code, w której ostatnio trwała praca. Zakończenie przerwie tę pracę (odpowiedź i polecenia, które sesja wykonuje); "
+            "rozmowa zostaje zapisana na dysku i można ją wznowić."
+        )
+    return None
+
+
+def ocen_zakonczenie(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> Ocena:
+    """Co się stanie po zakończeniu procesu i jakie to ryzyko (niskie/średnie/wysokie). Wolno zakończyć każdy proces, któremu sygnał
+    w ogóle coś zrobi; proces krytyczny dla serwera dostaje opis skutku, który okno potwierdzenia pokazuje przed zakończeniem."""
+    if p.jadro or p.pid == 2:
+        return Ocena("To wątek jądra systemu, a nie zwykły program — sygnał go nie dosięgnie, więc nie da się go zakończyć.", None, "wysokie", "watek-jadra")
     if p.stan == "Z":
         return Ocena(
             "Ten proces już zakończył pracę (zombie), więc nie ma czego zamykać. Wpis zniknie z listy po zakończeniu "
             "programu nadrzędnego, który go uruchomił.",
             None, "niskie", "zombie",
         )
-    if "wiszacy" in p.powody:
-        return Ocena(
-            "Proces czeka na dysk lub urządzenie (stan D) i dopóki czeka, system nie pozwala go zakończyć. "
-            "Trzeba usunąć przyczynę: sprawdzić dysk albo udział sieciowy.",
-            None, "srednie", "stan-d",
+    jednostka = jednostka_cgroup(p.cgroup)
+    # Ocena bywa liczona poza procesem usługi (polecenie `stan`, akcja zlecona przez SSH),
+    # dlatego usługę rozpoznaje także jej jednostka.
+    krytyczny = _krytycznosc_procesu(k, p, po_pid, jednostka)
+    if krytyczny is not None:
+        return Ocena(None, krytyczny[1], "wysokie", krytycznosc=krytyczny[0])
+    skutek, ryzyko = _skutek_i_ryzyko(p, po_pid, jednostka)
+    if p.stan == "D" or "wiszacy" in p.powody:
+        skutek = (skutek + " " if skutek else "") + (
+            "Proces czeka na dysk lub urządzenie (stan D): sygnał zadziała dopiero wtedy, gdy oczekiwanie się skończy, więc zakończenie może potrwać."
         )
-    if p.claude and k.czy_sesja_aktywna(p):
-        return Ocena(
-            "To sesja Claude Code, w której ostatnio trwała praca. Jej zakończenie przerwałoby tę pracę — "
-            "zakończ ją w aplikacji Claude.",
-            None, "wysokie", "sesja-aktywna",
-        )
-    return Ocena(None, *_skutek_i_ryzyko(p, po_pid, jednostka))
+        ryzyko = "srednie" if ryzyko == "niskie" else ryzyko
+    return Ocena(None, skutek, ryzyko)
 
 
 def rola_procesu(p: Proces, po_pid: dict[int, Proces]) -> str:
@@ -500,7 +519,7 @@ def _skutek_i_ryzyko(p: Proces, po_pid: dict[int, Proces], jednostka: str | None
 
 
 def zakoncz_dozwolone(ocena: Ocena, p: Proces) -> list[str]:
-    return ["zakoncz-proces"] if ocena.dozwolone and p.stan != "Z" else []
+    return ["zakoncz-proces"] if ocena.dozwolone else []
 
 
 def _katalog_roboczy(cwd: str | None) -> str | None:
@@ -519,8 +538,8 @@ def do_slownika(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> dict[str, 
         "stan": p.stan, "od": iso(p.start_s), "wiek_s": int(max(k.teraz_unix() - p.start_s, 0)),
         "cpu_proc": zaokraglij(p.cpu_proc), "pamiec_b": p.pss_b, "swap_b": p.swap_b, "grupa": p.nazwa_grupy,
         "powod": next(iter(p.powody.values()), None), "skutek": ocena.skutek, "akcje": zakoncz_dozwolone(ocena, p),
-        "krytyczny": not ocena.dozwolone and p.stan != "Z", "blokada": ocena.blokada, "ryzyko": ocena.ryzyko,
-        "blokada_rodzaj": ocena.rodzaj_blokady, "rola": "zwykly" if p.jadro else rola_procesu(p, po_pid),
+        "krytyczny": ocena.krytycznosc is not None, "krytyczny_rodzaj": ocena.krytycznosc, "niemozliwe": ocena.niemozliwe, "ryzyko": ocena.ryzyko,
+        "niemozliwe_rodzaj": ocena.rodzaj_niemozliwosci, "rola": "zwykly" if p.jadro else rola_procesu(p, po_pid),
         "polecenie_pelne": oczysc_polecenie(p.argv, MAKS_POLECENIE_PELNE) if p.argv else p.polecenie,
         "katalog_roboczy": _katalog_roboczy(p.cwd), "ppid": p.ppid, "rodzic_nazwa": rodzic.nazwa if rodzic is not None else None,
         "watki": p.watki, "potomne": k.potomne.get(p.pid, 0), "cpu_10min_proc": zaokraglij(p.cpu_10min),

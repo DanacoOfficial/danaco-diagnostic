@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import eksplorator, kosz_wpisy, porzadek, procesy, sesje, zakonczenie_grup
+from . import eksplorator, kosz_wpisy, krytyczne, porzadek, procesy, sesje, zakonczenie_grup
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa
 from .oczyszczanie import maskuj_tekst, oczysc_tekst
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
@@ -769,18 +769,20 @@ def _proces_sesji(k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Oc
     procesy.zastosuj_ostatnie_powody(k, tabela)
     k.tabela_procesow = tabela
     ocena = procesy.ocen_zakonczenie(k, proces, po_pid)
-    if ocena.rodzaj_blokady not in (None, "sesja-aktywna"):
-        raise BladAkcji("cel-niedozwolony", ocena.blokada or "Tego procesu nie wolno zakończyć.")
+    if not ocena.dozwolone:
+        raise BladAkcji("cel-niedozwolony", ocena.niemozliwe or "Tego procesu nie da się zakończyć.")
     return proces, ocena, po_pid
 
 
 def _przygotuj_zakonczenie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
     proces, ocena, po_pid = _proces_sesji(k, cel["pid"], cel["start"])
-    w_uzyciu = ocena.rodzaj_blokady == "sesja-aktywna"
+    w_uzyciu = bool(k.czy_sesja_aktywna(proces))
     kategoria, miejsce = sesje.kategoria_procesu(k, proces, po_pid)
     nazwa = procesy.zmienne_procesu(k, proces).get("CLAUDE_CODE_SESSION_NAME")
     opis_sesji = f"sesję Claude „{nazwa}”" if nazwa else f"sesję Claude (PID {proces.pid})"
     ostrzezenia = []
+    if ocena.krytycznosc not in (None, "sesja-aktywna"):
+        ostrzezenia.append(krytyczne.ostrzezenie(ocena.skutek or ""))
     if w_uzyciu:
         ostrzezenia.append(
             "Sesja jest w użyciu: w ostatnich minutach trwała w niej praca. Zakończenie przerwie bieżącą odpowiedź i polecenia, które sesja "
@@ -809,6 +811,7 @@ def _przygotuj_zakonczenie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, A
         "przerywa pracę, która właśnie trwa w sesji." if w_uzyciu else "sesja czeka na użytkownika; zakończenie przerwie tylko jej oczekiwanie.",
         "czesciowo", "Proces się zakończy, ale rozmowa zostaje na dysku: można ją wznowić poleceniem claude --resume.", szczegoly,
         potwierdzenie_wpisem(zakonczenie_grup.SLOWO_POTWIERDZENIA, "Sesja jest w użyciu. Aby ją mimo to zakończyć, wpisz słowo") if w_uzyciu else None,
+        ocena.skutek if ocena.krytycznosc not in (None, "sesja-aktywna") else None,
     )
 
 

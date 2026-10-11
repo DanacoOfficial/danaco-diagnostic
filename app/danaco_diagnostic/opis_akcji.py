@@ -12,6 +12,7 @@ class OpisAkcji(NamedTuple):
     cofniecie: str
     szczegoly: list[tuple[str, str]]
     potwierdzenie: dict[str, str] | None = None
+    krytyczne: str | None = None
 
 
 def potwierdzenie_wpisem(slowo: str, zdanie: str) -> dict[str, str]:

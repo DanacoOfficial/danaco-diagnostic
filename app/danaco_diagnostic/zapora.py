@@ -1,6 +1,7 @@
 """Zapora UFW: lista reguł, dodawanie i usuwanie.
 
-Chronione są reguły, których usunięcie mogłoby odciąć właściciela od serwera. O ochronie decyduje to, czego dotyczy reguła, a nie jej
+Żadna reguła nie jest chroniona przed usunięciem (decyzja właściciela z 11.10.2026), ale usunięcie reguły, która mogłaby odciąć właściciela od serwera,
+dostaje w oknie potwierdzenia opis skutku i ryzyko wysokie. O krytyczności decyduje to, czego dotyczy reguła, a nie jej
 komentarz: zakres albo lista portów zawierająca port SSH (odczytany z `sshd -T`) lub port diagnostyki, reguła bez portu (cały ruch
 albo tylko źródło) oraz reguła na łączu WireGuard i łączu sieci prywatnej z ustawień. Wiersz IPv4 i jego odpowiednik IPv6 to jedna
 reguła: lista łączy je, a usunięcie kasuje oba wiersze od najwyższego numeru.
@@ -11,7 +12,7 @@ import re
 import threading
 from typing import Any
 
-from . import fail2ban, ochrona_adresow, poza_piaskownica, porty_dockera
+from . import fail2ban, krytyczne, ochrona_adresow, poza_piaskownica, porty_dockera
 from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -113,19 +114,20 @@ def porty_ssh(k: Kontekst) -> set[int]:
     return porty or {PORT_SSH_DOMYSLNY}
 
 
-def powod_ochrony(ustawienia: Ustawienia, regula: dict[str, Any], porty_sshd: set[int] | None = None) -> str | None:
+def skutek_krytycznej_reguly(ustawienia: Ustawienia, regula: dict[str, Any], porty_sshd: set[int] | None = None) -> str | None:
+    """Zdanie o skutku usunięcia reguły krytycznej dla dostępu do serwera (okno potwierdzenia ostrzega, usunięcia nie blokuje); None dla innej reguły."""
     if regula["dzialanie"] in BLOKUJACE:
         return None
     port, interfejs = regula["port"], regula["interfejs"] or ""
     if port is None:
-        return "Reguła bez wskazanego portu obejmuje cały ruch z łącza albo źródła, więc może przepuszczać SSH i diagnostykę. Jest chroniona."
+        return "Reguła bez wskazanego portu obejmuje cały ruch z łącza albo źródła, więc może przepuszczać SSH i diagnostykę: po jej usunięciu możesz stracić dostęp do serwera."
     if _zawiera_port(port, porty_sshd or {PORT_SSH_DOMYSLNY}):
-        return "Reguła obejmuje port SSH, więc jest chroniona: bez niej nie dałoby się połączyć z serwerem."
+        return "Reguła obejmuje port SSH: po jej usunięciu nie połączysz się z serwerem przez SSH."
     if _zawiera_port(port, {ustawienia.port}):
-        return "Reguła obejmuje port diagnostyki, więc jest chroniona: bez niej strona nie byłaby dostępna w sieci prywatnej."
+        return "Reguła obejmuje port diagnostyki: po jej usunięciu strona przestanie być dostępna w sieci prywatnej."
     laczadla_prywatne = {n for n in (ustawienia.siec.vrack, ustawienia.siec.wireguard) if n}
     if _zawiera_port(port, {PORT_WIREGUARD}) or interfejs.startswith(PREFIKS_LACZA_WIREGUARD) or interfejs in laczadla_prywatne:
-        return "Reguła dotyczy WireGuard albo sieci prywatnej serwerów, więc jest chroniona: bez niej serwery straciłyby ze sobą łączność."
+        return "Reguła dotyczy WireGuard albo sieci prywatnej serwerów: po jej usunięciu serwery stracą ze sobą łączność."
     return None
 
 
@@ -156,7 +158,7 @@ def odczytaj(k: Kontekst, _: dict[str, Any] | None = None) -> dict[str, Any]:
     status = _odczytaj_status(k)
     porty = porty_ssh(k)
     for regula in status["reguly"]:
-        regula["powod_ochrony"] = powod_ochrony(k.ustawienia, regula, porty)
+        regula["krytyczna"] = skutek_krytycznej_reguly(k.ustawienia, regula, porty)
         regula["cel_opis"], regula["zrodlo_opis"] = _czytelny_cel(regula["cel"]), _czytelne_zrodlo(regula["zrodlo"])
     return {
         **status, "domyslne": _domyslne(k), "fail2ban": fail2ban.odczytaj(k), "docker": porty_dockera.odczytaj(k), "pobrano": iso(k.teraz_unix()),
@@ -284,9 +286,6 @@ def _sprawdz_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -
     zakres = ochrona_adresow.siec(cel["adres"])
     if zakres is None:
         raise _bladz("Adres jest niepoprawny.")
-    powod = ochrona_adresow.powod_odmowy(k, ustawienia, zakres)
-    if powod:
-        raise BladAkcji("cel-niedozwolony", powod)
     if _blokada_adresu(status, zakres) is not None:
         raise BladAkcji("cel-niedozwolony", "Ten adres jest już zablokowany w zaporze.")
     return status, zakres
@@ -308,8 +307,10 @@ def polecenie_blokady(cel: dict[str, Any], status: dict[str, Any]) -> list[str]:
 
 def przygotuj_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
     _, zakres = _sprawdz_blokade(k, ustawienia, cel)
+    skutek = ochrona_adresow.skutek_blokady(k, ustawienia, zakres)
     siec_cala = zakres.num_addresses > 1
     ostrzezenia = [
+        *([krytyczne.ostrzezenie(skutek)] if skutek else []),
         "Zapora od razu odrzuci cały ruch przychodzący z tego adresu, także do SSH i do witryn. Reguła obowiązuje po restarcie serwera.",
         "Blokada nie obejmuje portów opublikowanych przez Docker: ruch do nich omija zaporę UFW.",
     ]
@@ -317,10 +318,11 @@ def przygotuj_blokade(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) 
         ostrzezenia.append(f"Blokada obejmuje całą sieć ({zakres.num_addresses} adresów), nie pojedynczy adres.")
     return OpisAkcji(
         f"Zablokować {'sieć' if siec_cala else 'adres'} {cel['adres']} w zaporze serwera {ustawienia.serwer}?", ostrzezenia,
-        "wysokie" if siec_cala else "srednie", "blokada całej sieci może odciąć wielu użytkowników." if siec_cala else "zablokowany adres straci dostęp do wszystkich usług serwera.",
+        "wysokie" if siec_cala or skutek else "srednie",
+        skutek or ("blokada całej sieci może odciąć wielu użytkowników." if siec_cala else "zablokowany adres straci dostęp do wszystkich usług serwera."),
         "tak", "Regułę blokującą usuwa się na tej stronie przyciskiem „Usuń regułę”.",
         [("Adres", cel["adres"]), ("Komentarz", cel["komentarz"] or "brak")],
-        potwierdzenie_wpisem(cel["adres"], "Aby potwierdzić blokadę, wpisz adres"),
+        potwierdzenie_wpisem(cel["adres"], "Aby potwierdzić blokadę, wpisz adres"), skutek,
     )
 
 
@@ -333,9 +335,7 @@ def _znajdz(status: dict[str, Any], cel: dict[str, Any]) -> dict[str, Any]:
 
 def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
     regula = _znajdz(_odczytaj_status(k), cel)
-    powod = powod_ochrony(ustawienia, regula, porty_ssh(k))
-    if powod:
-        raise BladAkcji("cel-niedozwolony", powod)
+    skutek = skutek_krytycznej_reguly(ustawienia, regula, porty_ssh(k))
     if regula["dzialanie"] in BLOKUJACE and regula["port"] is not None:
         return OpisAkcji(
             f"Zdjąć blokadę zapory: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}?",
@@ -357,13 +357,16 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
     ostrzezenia = ["Ruch dopuszczany tą regułą zostanie zablokowany od razu, o ile żadna inna reguła go nie przepuszcza."]
     if brama:
         ostrzezenia.append("To port bramy HTTPS (Caddy): po usunięciu reguły witryny przestaną być dostępne z internetu.")
+    if skutek:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(skutek))
     return OpisAkcji(
         f"Usunąć regułę zapory: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}?", ostrzezenia,
-        "wysokie" if brama else "srednie", "usunięcie reguły może odciąć usługę od użytkowników." if brama else "usługa korzystająca z tej reguły może przestać odpowiadać.",
+        "wysokie" if brama or skutek else "srednie",
+        skutek or ("usunięcie reguły może odciąć usługę od użytkowników." if brama else "usługa korzystająca z tej reguły może przestać odpowiadać."),
         "tak", "Regułę można dodać z powrotem na tej stronie z tymi samymi parametrami.",
         [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
          ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
-        potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"),
+        potwierdzenie_wpisem("usuń regułę", "Aby potwierdzić usunięcie reguły zapory, wpisz słowa"), skutek,
     )
 
 
@@ -391,9 +394,6 @@ def _wykonaj_dodanie(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
 
 def _wykonaj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     regula = _znajdz(_odczytaj_status(k), cel)
-    powod = powod_ochrony(ustawienia, regula, porty_ssh(k))
-    if powod:
-        raise BladAkcji("cel-niedozwolony", powod)
     for numer in sorted(regula["numery"], reverse=True):
         _uruchom_ufw(k, ["ufw", "--force", "delete", str(numer)], "Nie udało się usunąć reguły zapory.")
     if any(r["id"] == regula["id"] for r in _odczytaj_status(k)["reguly"]):

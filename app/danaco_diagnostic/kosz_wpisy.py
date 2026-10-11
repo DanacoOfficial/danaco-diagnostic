@@ -791,7 +791,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
     if eksplorator.w_poddrzewie(docelowy.fd, None, tozsamosci_koszy(korzenie)):
         raise odmowa_kosza
     if zamiana:
-        eksplorator.odmow_chronionemu(docelowy, nazwa_celu)
+        eksplorator.wpis_katalogu(docelowy, nazwa_celu)
     tymczasowy: str | None = None
     zrodlo_ruchu = w_koszu_wpis
     if sciezki_jednego_montowania(w_koszu_wpis, docelowy.dostep(), nazwa_celu) is None:

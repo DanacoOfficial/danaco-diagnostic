@@ -1,7 +1,7 @@
 """Zakończenie pozostałości: plan (które procesy i dlaczego), podgląd dla okna potwierdzenia i wysłanie sygnałów całej grupie naraz.
 
 Plan powstaje z tej samej oceny co lista na stronie (`porzadek.oblicz`), więc obejmuje wyłącznie grupy oznaczone jako pozostałość
-i tylko te procesy, które wolno zakończyć ze strony (reguły `procesy.ocen_zakonczenie`). Wykonanie powtarza ocenę na żywych
+i tylko te procesy, które wolno zakończyć ze strony (selekcja `porzadek.oblicz`: bez procesów żywych sesji, krytycznych dla serwera i takich, którym sygnał nic nie zrobi). Wykonanie powtarza ocenę na żywych
 danych i kończy część wspólną z podglądem, rozpoznając proces po numerze i czasie startu; numer użyty przez inny program jest pomijany.
 """
 
@@ -106,7 +106,7 @@ def zbuduj_plan(k: Kontekst, cel: dict[str, Any]) -> Plan:
                 widziane.add(p.pid)
                 plan.procesy.append(p)
     if not plan.procesy:
-        raise BladAkcji("cel-zmienil-sie", "Nie ma teraz takich pozostałości do zakończenia: grupa zniknęła, jej sesja wróciła do pracy albo procesy są chronione. Odśwież stronę.")
+        raise BladAkcji("cel-zmienil-sie", "Nie ma teraz takich pozostałości do zakończenia: grupa zniknęła, jej sesja wróciła do pracy albo procesy nie nadają się do zbiorczego zakończenia. Odśwież stronę.")
     return plan
 
 
@@ -131,7 +131,7 @@ def opis_podgladu(k: Kontekst, plan: Plan) -> dict[str, Any]:
         szczegoly.append(("Pozostałe procesy", f"jeszcze {len(plan.procesy) - LIMIT_WIERSZY_PODGLADU}, mniejsze od pokazanych"))
     pominiete = sum(g["pominiete"] for g in plan.grupy)
     if pominiete:
-        szczegoly.append(("Chronione, zostaną pominięte", liczba_z_nazwa(pominiete, "proces", "procesy", "procesów")))
+        szczegoly.append(("Pominięte w zbiorczym zakończeniu", liczba_z_nazwa(pominiete, "proces", "procesy", "procesów")))
     return {"szczegoly": szczegoly, "razem_b": razem}
 
 

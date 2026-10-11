@@ -119,8 +119,6 @@ class DodawanieSerwerow:
         sasiad = ustawienia.sasiad(nazwa) if isinstance(nazwa, str) else None
         if sasiad is None:
             raise BladAkcji("serwer-nieznany", "Tego serwera nie ma na liście.")
-        if nazwa in (ustawienia.serwer, ustawienia.serwer_akcji):
-            raise BladAkcji("serwer-chroniony", "Tego serwera nie można usunąć.")
         if not tylko_lista:
             if not sasiad.ssh:
                 raise BladAkcji("odinstalowanie-nieudane", f"Serwer {nazwa} nie ma dostępu SSH, więc programu nie można z niego usunąć.")

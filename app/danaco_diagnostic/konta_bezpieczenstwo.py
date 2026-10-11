@@ -1,8 +1,8 @@
 """Usunięcie konta użytkownika (katalog domowy trafia do kosza) i ustawienie jego hasła.
 
 Usuwanie: konto znika z /etc/passwd i /etc/group (`userdel` bez `-r`), a katalog domowy przenosi nakładka rm serwera do kosza, więc plików
-konta nie kasuje się nigdy. Chronione są konta właściciela i usług Danaco, wszystkie konta systemowe (identyfikator poniżej 1000) oraz konto,
-na którym działa usługa diagnostyki. Hasło przychodzi poza `cel` akcji (jako sekret żądania), więc nie trafia do dziennika ani do odpowiedzi;
+konta nie kasuje się nigdy. Konta właściciela i usług Danaco, konta systemowe (identyfikator poniżej 1000) oraz konto,
+na którym działa usługa diagnostyki nie są chronione: okno potwierdzenia opisuje skutek (decyzja właściciela z 11.10.2026). Hasło przychodzi poza `cel` akcji (jako sekret żądania), więc nie trafia do dziennika ani do odpowiedzi;
 do systemu idzie plikiem o prawach 0600 w katalogu stanu usługi (`chpasswd` czyta go z wejścia), nigdy argumentem polecenia.
 """
 
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator, konta_serwera, kosz_wpisy, poza_piaskownica
+from . import eksplorator, konta_serwera, kosz_wpisy, krytyczne, poza_piaskownica
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .ustawienia import Ustawienia
@@ -123,11 +123,6 @@ def _katalog_do_kosza(k: Kontekst, ustawienia: Ustawienia, konto: konta_serwera.
     zagniezdzone = [c.nazwa for c in konta_serwera.wszystkie_konta(k) if c.nazwa != konto.nazwa and _w_katalogu(c.dom, dom)]
     if zagniezdzone:
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} jest też katalogiem domowym konta {zagniezdzone[0]} albo go zawiera, więc ta strona go nie przeniesie do kosza.")
-    try:
-        eksplorator._chroniona_tekstowo(dom)
-        eksplorator.odmow_chronionemu(rodzic, nazwa)
-    except eksplorator.BladPliku as blad:
-        raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} leży w miejscu chronionym przed usuwaniem, więc konto nie zostanie usunięte. {blad.komunikat}") from blad
     kosz = zasady_kosza(ustawienia)
     if not (kosz.program is not None and os.access(kosz.program, os.X_OK) and kosz.do_kosza(rodzic.opis(nazwa))):
         raise BladAkcji("cel-niedozwolony", f"Katalog domowy {dom} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona nie usuwa kont bez kosza.")
@@ -136,9 +131,6 @@ def _katalog_do_kosza(k: Kontekst, ustawienia: Ustawienia, konto: konta_serwera.
 
 def _sprawdz_usuniecie(k: Kontekst, ustawienia: Ustawienia, nazwa: str, stos: contextlib.ExitStack) -> tuple[konta_serwera.KontoSerwera, KatalogDomowy | None]:
     konto = _znajdz_konto(k, nazwa)
-    powod = konta_serwera.powod_ochrony_usuniecia(ustawienia, konto)
-    if powod:
-        raise BladAkcji("cel-niedozwolony", powod)
     procesy = _procesy_konta(k, konto.uid_liczba)
     if procesy:
         raise BladAkcji("cel-niedozwolony", f"Konto {nazwa} ma uruchomione procesy ({procesy}). Zakończ je, zanim usuniesz konto.")
@@ -146,41 +138,42 @@ def _sprawdz_usuniecie(k: Kontekst, ustawienia: Ustawienia, nazwa: str, stos: co
 
 
 def _sprawdz_haslo(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> konta_serwera.KontoSerwera:
-    konto = _znajdz_konto(k, nazwa)
-    powod = konta_serwera.powod_ochrony(ustawienia, nazwa, konto.uid_liczba)
-    if not konta_serwera.konto_uzytkownika(konto.uid_liczba) and powod is None:
-        powod = "Konta systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody) są chronione i nie da się im ustawić hasła z tej strony."
-    if powod:
-        raise BladAkcji("cel-niedozwolony", powod)
-    return konto
+    """Konto, któremu ustawia się hasło. Konto krytyczne albo systemowe nie jest odrzucane: skutek opisuje okno potwierdzenia."""
+    return _znajdz_konto(k, nazwa)
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     nazwa, serwer = cel["konto"], ustawienia.serwer
     if akcja == USTAW_HASLO:
         konto = _sprawdz_haslo(k, ustawienia, nazwa)
+        skutek = konta_serwera.skutek_krytycznego_konta(ustawienia, nazwa, konto.uid_liczba)
+        if skutek is None and not konta_serwera.konto_uzytkownika(konto.uid_liczba):
+            skutek = "To konto systemowe (identyfikator poniżej 1000 albo od 65534, np. nobody): programy systemu mogą go potrzebować do pracy bez hasła."
         return OpisAkcji(
             f"Ustawić nowe hasło konta {nazwa} na serwerze {serwer}?",
-            ["Dotychczasowe hasło konta przestanie działać. Trwające sesje nie są kończone, a klucze SSH konta zostają bez zmian.",
+            [*([krytyczne.ostrzezenie(skutek)] if skutek else []),
+             "Dotychczasowe hasło konta przestanie działać. Trwające sesje nie są kończone, a klucze SSH konta zostają bez zmian.",
              "Hasło trafia do systemu jednorazowo i nie jest zapisywane w dzienniku ani nigdzie wyświetlane."],
             "wysokie", "każdy, kto zna nowe hasło, może zalogować się na to konto.", "nie", "Hasła nie da się odczytać ani przywrócić. Kolejne hasło ustawia się tym samym przyciskiem.",
             [("Konto", nazwa), ("Powłoka", konto.powloka or "brak")],
-            potwierdzenie_wpisem(nazwa, "Aby potwierdzić ustawienie hasła, wpisz nazwę konta"),
+            potwierdzenie_wpisem(nazwa, "Aby potwierdzić ustawienie hasła, wpisz nazwę konta"), skutek,
         )
     with contextlib.ExitStack() as stos:
         konto, katalog_domowy = _sprawdz_usuniecie(k, ustawienia, nazwa, stos)
     dom = katalog_domowy.dom if katalog_domowy else None
+    skutek = konta_serwera.skutek_usuniecia_konta(ustawienia, konto)
     ostrzezenia = [
+        *([krytyczne.ostrzezenie(skutek)] if skutek else []),
         "Konto zniknie z systemu: nie zaloguje się już ani hasłem, ani kluczem SSH.",
         f"Katalog domowy {dom} trafi do kosza i będzie można go przywrócić przed najbliższym czyszczeniem kosza (raz na dobę)." if dom
         else "Konto nie ma katalogu domowego, więc do kosza nic nie trafi.",
     ]
     return OpisAkcji(
         f"Usunąć konto {nazwa} z serwera {serwer}?", ostrzezenia,
-        "wysokie", "konto i jego uprawnienia przestaną istnieć, a pliki konta zostają tylko w koszu.", "czesciowo",
+        "wysokie", skutek or "konto i jego uprawnienia przestaną istnieć, a pliki konta zostają tylko w koszu.", "czesciowo",
         "Katalog domowy można przywrócić z kosza w eksploratorze plików, ale samo konto trzeba założyć od nowa.",
         [("Konto", nazwa), ("Numer konta (UID)", str(konto.uid_liczba)), ("Katalog domowy", dom or "brak")],
-        potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie konta, wpisz nazwę konta"),
+        potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie konta, wpisz nazwę konta"), skutek,
     )
 
 

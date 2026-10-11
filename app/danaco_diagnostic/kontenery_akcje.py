@@ -11,7 +11,7 @@ import time
 from typing import Any
 from urllib.parse import quote
 
-from . import kontenery
+from . import kontenery, krytyczne
 from .kontekst import Kontekst, iso
 from .opis_akcji import OpisAkcji, potwierdzenie_wpisem
 from .oczyszczanie import oczysc_tekst
@@ -37,6 +37,11 @@ MAKS_WIERSZY_DO_SZUKANIA = 3000
 MAKS_ODPOWIEDZ_B = 6 * 1024 * 1024
 MAKS_DLUGOSC_WIERSZA = 600
 MAKS_DLUGOSC_SZUKANIA = 100
+SKUTEK_ZATRZYMANIA_KRYTYCZNEGO = "To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i po zatrzymaniu stracą połączenie albo przestaną działać."
+SKUTEK_RESTARTU_KRYTYCZNEGO = "To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i na czas restartu stracą połączenie."
+SKUTEK_USUNIECIA_KRYTYCZNEGO = (
+    "To kontener krytyczny (baza danych, poczta albo brama): usunięcie odbierze innym usługom bazę, pocztę albo bramę do czasu ponownego utworzenia kontenera."
+)
 
 
 def _zapytanie(metoda: str, sciezka: str, czas_s: float) -> tuple[int, bytes]:
@@ -136,21 +141,11 @@ def _nazwa_kanoniczna(szczegoly: dict[str, Any]) -> str:
     return str(szczegoly.get("Name") or "").lstrip("/")
 
 
-def _chroniony(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any]) -> bool:
-    """Ochrona po nazwie z inspekcji i po celu z żądania: Docker rozwiązuje też pełny i krótki identyfikator oraz prefiks."""
-    kanoniczna = _nazwa_kanoniczna(szczegoly)
-    return kontenery.chroniony(ustawienia, nazwa) or (bool(kanoniczna) and kontenery.chroniony(ustawienia, kanoniczna))
-
-
-def _sprawdz_ochrone(ustawienia: Ustawienia, akcja: str, nazwa: str, szczegoly: dict[str, Any] | None = None) -> None:
-    if akcja not in (ZATRZYMAJ, USUN):
-        return
-    czynnosc = "Zatrzymanie" if akcja == ZATRZYMAJ else "Usunięcie"
-    if szczegoly is not None and not _nazwa_kanoniczna(szczegoly):
-        raise BladAkcji("cel-niedozwolony", f"Docker nie podał nazwy kontenera {nazwa}, więc nie da się sprawdzić, czy jest chroniony. {czynnosc} jest wstrzymane.")
-    if kontenery.chroniony(ustawienia, nazwa) or (szczegoly is not None and _chroniony(ustawienia, nazwa, szczegoly)):
-        skutek = "Zatrzymanie odcięłoby od niego inne usługi." if akcja == ZATRZYMAJ else "Usunięcie odebrałoby innym usługom bazę, pocztę albo bramę do czasu ponownego utworzenia kontenera."
-        raise BladAkcji("cel-niedozwolony", f"Kontener {nazwa} jest chroniony (baza danych, poczta albo brama), więc z tej strony można go tylko uruchomić ponownie. {skutek}")
+def _krytyczny(nazwa: str, szczegoly: dict[str, Any] | None = None) -> bool:
+    """Kontener krytyczny (baza danych, poczta, brama) po nazwie z żądania i po nazwie z inspekcji: Docker rozwiązuje też pełny i krótki
+    identyfikator oraz prefiks. Rozpoznanie służy tylko ostrzeżeniu w oknie potwierdzenia, niczego nie blokuje."""
+    kanoniczna = _nazwa_kanoniczna(szczegoly) if szczegoly is not None else ""
+    return kontenery.krytyczny(nazwa) or (bool(kanoniczna) and kontenery.krytyczny(kanoniczna))
 
 
 def _sprawdz_stan(akcja: str, nazwa: str, szczegoly: dict[str, Any]) -> None:
@@ -205,6 +200,7 @@ def _towarzysze(nazwa: str, szczegoly: dict[str, Any]) -> list[str]:
 
 def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any], fakty: list[tuple[str, str]], projekt: str | None) -> OpisAkcji:
     stan = szczegoly.get("State") or {}
+    skutek_krytyczny = SKUTEK_USUNIECIA_KRYTYCZNEGO if _krytyczny(nazwa, szczegoly) else None
     montowania = [m for m in kontenery.montowania(szczegoly) if m["rodzaj"] in ("wolumin", "katalog")]
     fakty = [*fakty, ("Stan", f"zatrzymany, kod wyjścia {stan.get('ExitCode')}" if isinstance(stan.get("ExitCode"), int) else "zatrzymany")]
     if montowania:
@@ -219,19 +215,19 @@ def _opis_usuniecia(ustawienia: Ustawienia, nazwa: str, szczegoly: dict[str, Any
         ostrzezenia.append(
             f"Kontener należy do projektu Docker Compose „{projekt}”. Kolejne wdrożenie albo `docker compose up` może utworzyć go od nowa z obrazu."
         )
+    if skutek_krytyczny:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(skutek_krytyczny))
     return OpisAkcji(
-        f"Usunąć zatrzymany kontener {nazwa} z serwera {ustawienia.serwer}?", ostrzezenia, "srednie",
-        "usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają.", "czesciowo",
+        f"Usunąć zatrzymany kontener {nazwa} z serwera {ustawienia.serwer}?", ostrzezenia, "wysokie" if skutek_krytyczny else "srednie",
+        skutek_krytyczny or "usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają.", "czesciowo",
         "Kontener można utworzyć od nowa z jego obrazu (dla projektu Docker Compose poleceniem docker compose up), ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.",
-        fakty, potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie kontenera, wpisz jego nazwę"),
+        fakty, potwierdzenie_wpisem(nazwa, "Aby potwierdzić usunięcie kontenera, wpisz jego nazwę"), skutek_krytyczny,
     )
 
 
 def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     nazwa = cel["kontener"]
-    _sprawdz_ochrone(ustawienia, akcja, nazwa)
     szczegoly = _inspekcja(nazwa)
-    _sprawdz_ochrone(ustawienia, akcja, nazwa, szczegoly)
     _sprawdz_stan(akcja, nazwa, szczegoly)
     polityka = ((szczegoly.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name") or "brak"
     porty = _porty_wystawione(szczegoly)
@@ -248,10 +244,10 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(f"Uruchomić kontener {nazwa} na serwerze {serwer}?", ["Kontener ruszy z tą samą konfiguracją, z jaką został utworzony."],
                          "niskie", "uruchamia kontener zatrzymany wcześniej.", "tak", "Przycisk „Zatrzymaj” kończy jego pracę.", fakty)
     towarzysze = _towarzysze(nazwa, szczegoly)
-    chroniony = _chroniony(ustawienia, nazwa, szczegoly)
+    krytyczny = _krytyczny(nazwa, szczegoly)
     ostrzezenia = ["Połączenia z kontenerem zostaną przerwane, a procesy w nim dostaną prośbę o zakończenie."]
-    if chroniony:
-        ostrzezenia.append("To kontener chroniony (baza danych, poczta albo brama): korzystają z niego inne usługi, które na czas restartu stracą połączenie.")
+    if krytyczny:
+        ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if akcja == ZATRZYMAJ else SKUTEK_RESTARTU_KRYTYCZNEGO))
     if porty:
         ostrzezenia.append("Usługi korzystające z wystawionych portów przestaną odpowiadać na czas przerwy.")
     if projekt:
@@ -262,12 +258,12 @@ def przygotuj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         ostrzezenia.append(f"W tym samym projekcie działają: {', '.join(towarzysze[:6])}{' i inne' if len(towarzysze) > 6 else ''}. Mogą zależeć od tego kontenera.")
     if akcja == ZATRZYMAJ:
         return OpisAkcji(f"Zatrzymać kontener {nazwa} na serwerze {serwer}?", ostrzezenia + ["Po zatrzymaniu kontener nie wstanie sam, dopóki go nie uruchomisz."],
-                         "wysokie" if towarzysze else "srednie", "zatrzymanie przerywa pracę usługi w kontenerze.", "tak", "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty,
-                         potwierdzenie_wpisem(nazwa, "Aby potwierdzić zatrzymanie kontenera, wpisz jego nazwę"))
+                         "wysokie" if towarzysze or krytyczny else "srednie", SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else "zatrzymanie przerywa pracę usługi w kontenerze.", "tak",
+                         "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", fakty,
+                         potwierdzenie_wpisem(nazwa, "Aby potwierdzić zatrzymanie kontenera, wpisz jego nazwę"), SKUTEK_ZATRZYMANIA_KRYTYCZNEGO if krytyczny else None)
     return OpisAkcji(f"Uruchomić ponownie kontener {nazwa} na serwerze {serwer}?", ostrzezenia,
-                     "wysokie" if towarzysze or chroniony else "srednie", "restart chronionego kontenera przerywa pracę usług, które z niego korzystają." if chroniony else "restart na chwilę przerywa pracę usługi w kontenerze.", "czesciowo",
-                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty,
-                     potwierdzenie_wpisem(nazwa, "Aby potwierdzić restart chronionego kontenera, wpisz jego nazwę") if chroniony else None)
+                     "wysokie" if towarzysze or krytyczny else "srednie", SKUTEK_RESTARTU_KRYTYCZNEGO if krytyczny else "restart na chwilę przerywa pracę usługi w kontenerze.", "czesciowo",
+                     "Kontener wraca do pracy sam po restarcie; przepada tylko to, co trzymał w pamięci.", fakty, None, SKUTEK_RESTARTU_KRYTYCZNEGO if krytyczny else None)
 
 
 def _poczekaj(nazwa: str, gotowy: Any) -> dict[str, Any]:
@@ -298,9 +294,7 @@ def _usun(nazwa: str, szczegoly: dict[str, Any]) -> dict[str, Any]:
 
 def wykonaj(_: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     nazwa = cel["kontener"]
-    _sprawdz_ochrone(ustawienia, akcja, nazwa)
     przed = _inspekcja(nazwa)
-    _sprawdz_ochrone(ustawienia, akcja, nazwa, przed)
     _sprawdz_stan(akcja, nazwa, przed)
     if akcja == USUN:
         return _usun(nazwa, przed)
