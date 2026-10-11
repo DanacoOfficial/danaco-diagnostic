@@ -15,7 +15,7 @@ przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji p
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `uruchom.sh` | uruchomienie: blokada `/run/lock/<jednostka>.lock` (drugie wydanie czeka na koniec pierwszego, zamiast przejąć jednostkę i port), kopia testowanej wersji na pozostałych serwerach (/tmp, z ustawieniami uzupełnionymi o nowe pola), usługa próbna jako jednostka systemd, scenariusz, sprzątanie (`DANACO_E2E_APLIKACJA`, `DANACO_E2E_KATALOG`, `DANACO_E2E_PORT` i `DANACO_E2E_JEDNOSTKA` dla prób poza wydaniem) | admin | tak |
+| `uruchom.sh` | uruchomienie: blokada `/run/lock/<jednostka>.lock` (drugie wydanie czeka na koniec pierwszego, zamiast przejąć jednostkę i port), kopia testowanej wersji na pozostałych serwerach (/tmp, z ustawieniami uzupełnionymi o nowe pola), usługa próbna jako jednostka systemd, scenariusz, sprzątanie (`DANACO_E2E_APLIKACJA`, `DANACO_E2E_KATALOG`, `DANACO_E2E_PORT` i `DANACO_E2E_JEDNOSTKA` dla prób poza wydaniem); z `DANACO_E2E_LEKKI=1` (`danaco-diagnostic-wydanie wydaj --bez-testow`) tylko lekka kontrola: bez kopii na drugie serwery i bez scenariusza, sprawdza, że próbna usługa wstaje, odpowiada na `/api/zdrowie` i podaje stronę (200) | admin | tak |
 | `usluga_probna.py` | usługa próbna z kopią ustawień produkcji, hasłem próbnym i pocztą do plików; operacje na plikach tego serwera wykonuje testowana wersja | admin | tak |
 | `scenariusz.cjs` | scenariusz Playwright | admin | tak |
 

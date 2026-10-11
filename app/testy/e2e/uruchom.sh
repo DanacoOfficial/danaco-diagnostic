@@ -38,6 +38,9 @@ chmod 0755 "$ROBOCZY"
 # Serwery z listy produkcji (niewyłączone, z dostępem SSH), na których test działa na plikach.
 mapfile -t SERWERY < <(sudo -n sh -c "$WYBOR_USTAWIEN; exec /usr/bin/python3 -I -c \"\$0\" \"\$u\"" "import json,sys; d=json.load(open(sys.argv[1])); print('\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))")
 ZDALNY="/tmp/danaco-przedsionek-$(basename "$ROBOCZY")"
+# Kontrola lekka (DANACO_E2E_LEKKI=1, `danaco-diagnostic-wydanie wydaj --bez-testow`): usługa próbna z kodu wersji wstaje, odpowiada na
+# /api/zdrowie i podaje stronę (200); bez kopii wersji na drugie serwery i bez scenariusza w przeglądarce.
+[ "${DANACO_E2E_LEKKI:-0}" != 1 ] || SERWERY=()
 
 sprzatanie() {
 	local alias proba=""
@@ -81,5 +84,36 @@ for _ in $(seq 1 120); do
 	fi
 	sleep 1
 done
+if [ "${DANACO_E2E_LEKKI:-0}" = 1 ]; then
+	# Wiersze „OK” i „BŁĄD” czyta `danaco-diagnostic-wydanie` tak samo jak ze scenariusza; kod wyjścia 1 przy każdym błędzie.
+	/usr/bin/python3 - "$PORT" <<'PY'
+import json
+import sys
+import urllib.request
+
+port, kod = sys.argv[1], 0
+
+
+def sprawdz(opis, ok, szczegoly=""):
+    global kod
+    print(("OK    " if ok else "BŁĄD ") + opis + (" — " + szczegoly if szczegoly else ""), flush=True)
+    kod = kod if ok else 1
+
+
+try:
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/zdrowie", timeout=10) as odpowiedz:
+        zdrowie = json.load(odpowiedz)
+        sprawdz("usługa próbna wstała i odpowiada na /api/zdrowie", odpowiedz.status == 200 and zdrowie.get("ok") is True, "wersja " + str(zdrowie.get("wersja_programu")))
+except Exception as blad:  # noqa: BLE001 — każdy błąd to wynik kontroli, nie awaria skryptu
+    sprawdz("usługa próbna wstała i odpowiada na /api/zdrowie", False, f"{type(blad).__name__}: {blad}")
+try:
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as odpowiedz:
+        sprawdz("strona główna daje 200 i ma treść", odpowiedz.status == 200 and len(odpowiedz.read(8192)) > 1000)
+except Exception as blad:  # noqa: BLE001
+    sprawdz("strona główna daje 200 i ma treść", False, f"{type(blad).__name__}: {blad}")
+sys.exit(kod)
+PY
+	exit $?
+fi
 NODE_PATH=${NODE_PATH:-/danaco-nexus/danaco-programs/kod/node/lib/node_modules} PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/danaco-nexus/danaco-cache/playwright} \
 	node "$APLIKACJA/testy/e2e/scenariusz.cjs" "$ROBOCZY" "$PORT" "$ZRZUTY"

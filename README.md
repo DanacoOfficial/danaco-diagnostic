@@ -540,7 +540,14 @@ Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (
 testy → wersja przyrostowa w `/danaco-server/danaco-projects/danaco-diagnostic/releases/<commit>` → przedsionek
 (`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`; testy i przedsionek idą przez SSH na danaco-nexus, gdzie jest
 Chromium) → instalacja na danaco-server
-i niewyłączonych serwerach → wpis w `releases/rollback/wydania.json`. Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij`. Bezpośrednie
+i niewyłączonych serwerach → kontrola produkcji → wpis w `releases/rollback/wydania.json`. Kontrola produkcji sprawdza na każdym serwerze, że usługa odpowiada
+na `/api/zdrowie` w nowej wersji i że strona daje 200; gdy instalator albo kontrola zgłosi błąd, produkcja od razu wraca do poprzedniej wersji (punkt
+przywracania, poprzednia produkcja zostaje do następnej zmiany), w rejestrze powstaje wpis `test: kontrola produkcji nieudana`, a na stronie diagnostyki
+każdego serwera pojawia się alarm krytyczny z e-mailem i powiadomieniem push (plik strażnika aplikacji `data/kontrole/wydanie.json`, zdejmowany
+przy następnym udanym wydaniu albo cofnięciu). `wydaj --bez-testow` (decyzja właściciela: jeden przebieg testów robi się osobno, przed commitem wydawanym na
+produkcję) pomija testy jednostkowe, przeglądarkowe i scenariusze przedsionka; zostają strażnik interfejsu, lekka kontrola przedsionka (próbna usługa
+z kodu wersji wstaje, `/api/zdrowie` odpowiada, strona daje 200; `testy/e2e/uruchom.sh` z `DANACO_E2E_LEKKI=1`), instalacja, kontrola produkcji i powrót z alarmem.
+Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij` (po nim ta sama kontrola produkcji). Bezpośrednie
 uruchomienie instalatora (niżej) służy do pierwszej instalacji i napraw.
 
 ```

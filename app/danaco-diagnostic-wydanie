@@ -12,13 +12,25 @@ każdego serwera: /<serwer>/danaco-services/danaco-diagnostic/{app,data}, dzienn
   environments/staging/  katalog roboczy próbnej usługi w czasie testu i wynik ostatniego testu (dziennik, zrzuty ekranu)
 
 Polecenia (konto admin; instalacja i przedsionek przez sudo):
-  danaco-diagnostic-wydanie wydaj [--bez-przegladarki] [--wyjscie <katalog>]
+  danaco-diagnostic-wydanie wydaj [--bez-przegladarki | --bez-testow] [--wyjscie <katalog>]
                                                          strażnik interfejsu (zmiany od wersji z produkcji) → testy
                                                          jednostkowe → wersja → testy przeglądarkowe i przedsionek
                                                          (równolegle, oba muszą przejść) → produkcja (z --wyjscie
                                                          usługa przechodzi do nowego katalogu na tym serwerze; drugi serwer
-                                                         zawsze ustala swój katalog sam, w katalogu usług)
-  danaco-diagnostic-wydanie cofnij [<wersja>]            produkcja wraca do poprzedniej (albo wskazanej) wersji
+                                                         zawsze ustala swój katalog sam, w katalogu usług) → kontrola
+                                                         produkcji na każdym serwerze (usługa odpowiada w nowej wersji,
+                                                         strona daje 200); przy błędzie instalacji albo kontroli produkcja
+                                                         od razu wraca do poprzedniej wersji (punktu przywracania), a w
+                                                         `data/kontrole/wydanie.json` serwerów zostaje alarm krytyczny
+                                                         --bez-testow: bez testów jednostkowych, przeglądarkowych i
+                                                         scenariuszy przedsionka; zostaje strażnik interfejsu, lekka
+                                                         kontrola przedsionka (próbna usługa z kodu wersji wstaje,
+                                                         /api/zdrowie odpowiada, strona daje 200), produkcja, kontrola
+                                                         produkcji i powrót z alarmem (jedyny przebieg testów robi się
+                                                         osobno, przed commitem wydawanym na produkcję)
+  danaco-diagnostic-wydanie cofnij [<wersja>]            produkcja wraca do poprzedniej (albo wskazanej) wersji; po
+                                                         cofnięciu ta sama kontrola produkcji (przy błędzie alarm, bez
+                                                         dalszego powrotu)
   danaco-diagnostic-wydanie lista                        wersje, wyniki testów i wersja na produkcji
 
 Produkcja to serwer, na którym uruchomiono narzędzie, i każdy niewyłączony sąsiad z jego ustawień, do którego jest dostęp SSH.
@@ -285,17 +297,17 @@ def testy_jednostkowe() -> None:
     info(wyjscie.splitlines()[-1])
 
 
-def uruchom_przedsionek(wersja: Path, wynik_testu: Path, dziennik: IO[str]) -> int:
-    """Kod wyjścia testu od początku do końca. Test działa na serwerze testów; na innym serwerze kod wersji jedzie tam,
-    a zrzuty ekranu wracają do `wynik_testu`."""
+def uruchom_przedsionek(wersja: Path, wynik_testu: Path, dziennik: IO[str], lekki: bool = False) -> int:
+    """Kod wyjścia testu od początku do końca (z `lekki` — samej kontroli, że próbna usługa wstaje i podaje stronę). Test działa na serwerze testów;
+    na innym serwerze kod wersji jedzie tam, a zrzuty ekranu wracają do `wynik_testu`."""
     if testy_na_tym_serwerze():
-        srodowisko = dict(os.environ, DANACO_E2E_APLIKACJA=str(wersja / "app"), DANACO_E2E_KATALOG=str(PRZEDSIONEK))
+        srodowisko = dict(os.environ, DANACO_E2E_APLIKACJA=str(wersja / "app"), DANACO_E2E_KATALOG=str(PRZEDSIONEK), **({"DANACO_E2E_LEKKI": "1"} if lekki else {}))
         return subprocess.run([str(wersja / "app" / "testy" / "e2e" / "uruchom.sh"), str(wynik_testu)], env=srodowisko,
                               stdout=dziennik, stderr=subprocess.STDOUT).returncode
     with kopia_na_serwerze_testow(wersja.name) as katalog:
         q = shlex.quote(katalog)
         kod = subprocess.run(polecenie_na_serwerze_testow(
-            f"mkdir -p {q}/staging {q}/ostatni-test && cd {q} && DANACO_E2E_APLIKACJA={q}/app DANACO_E2E_KATALOG={q}/staging "
+            f"mkdir -p {q}/staging {q}/ostatni-test && cd {q} && {'DANACO_E2E_LEKKI=1 ' if lekki else ''}DANACO_E2E_APLIKACJA={q}/app DANACO_E2E_KATALOG={q}/staging "
             f"{q}/app/testy/e2e/uruchom.sh {q}/ostatni-test"), stdout=dziennik, stderr=subprocess.STDOUT).returncode
         zrzuty = subprocess.run(polecenie_na_serwerze_testow(f"tar -C {q}/ostatni-test -c ."), capture_output=True)
         if zrzuty.returncode == 0:
@@ -304,19 +316,20 @@ def uruchom_przedsionek(wersja: Path, wynik_testu: Path, dziennik: IO[str]) -> i
     return kod
 
 
-def przedsionek(wersja: Path) -> bool:
-    """Próbna usługa z testowanej wersji i test od początku do końca na prawdziwych serwerach."""
+def przedsionek(wersja: Path, lekki: bool = False) -> bool:
+    """Próbna usługa z testowanej wersji i test od początku do końca na prawdziwych serwerach; z `lekki` tylko kontrola, że usługa wstaje,
+    odpowiada na `/api/zdrowie` i podaje stronę (200)."""
     wynik_testu = PRZEDSIONEK / "ostatni-test"
     if wynik_testu.exists():
         subprocess.run(["rm", "-r", "--", str(wynik_testu)], check=True)
     wynik_testu.mkdir(parents=True)
-    info(f"Przedsionek: test od początku do końca wersji {wersja.name}…")
+    info(f"Przedsionek: {'lekka kontrola' if lekki else 'test od początku do końca'} wersji {wersja.name}…")
     with (wynik_testu / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
-        kod = uruchom_przedsionek(wersja, wynik_testu, dziennik)
+        kod = uruchom_przedsionek(wersja, wynik_testu, dziennik, lekki)
     (wynik_testu / "README.md").write_text(f"""# environments/staging/ostatni-test — wynik ostatniego testu przedsionka
 
 ## Cel
-Wynik testu od początku do końca wersji {wersja.name}: dziennik sprawdzeń i zrzuty ekranu.
+Wynik {'lekkiej kontroli (próbna usługa wstaje, /api/zdrowie, strona 200)' if lekki else 'testu od początku do końca'} wersji {wersja.name}: dziennik sprawdzeń i zrzuty ekranu.
 
 ## Kto korzysta
 Właściciel i kolejne sesje (dlaczego wersja weszła albo nie weszła na produkcję).
@@ -350,7 +363,9 @@ def serwery_produkcji() -> list[str]:
     return [w for w in wynik.stdout.split() if w]
 
 
-def zainstaluj(wersja: Path, wyjscie: str | None = None) -> None:
+def zainstaluj(wersja: Path, wyjscie: str | None = None, przerwij: bool = True) -> bool:
+    """Instalacja wersji na tym serwerze i na serwerach produkcji. Gdy się nie uda: z `przerwij` koniec programu, bez niego wynik `False`
+    (wołający wraca wtedy do poprzedniej wersji)."""
     serwery = serwery_produkcji()
     info(f"Produkcja: wersja {wersja.name} na {NAZWA_SERWERA}" + (" i " + ", ".join(serwery) if serwery else "") + "…")
     polecenie = ["sudo", "-n", str(wersja / "app" / "danaco-diagnostic-zainstaluj"), "--wersja", wersja.name]
@@ -364,7 +379,117 @@ def zainstaluj(wersja: Path, wyjscie: str | None = None) -> None:
             print(wiersz)
     if wynik.returncode != 0:
         print(wynik.stderr[-3000:], file=sys.stderr)
-        blad(f"Instalacja wersji {wersja.name} nie powiodła się.")
+        if przerwij:
+            blad(f"Instalacja wersji {wersja.name} nie powiodła się.")
+        return False
+    return True
+
+
+# --- kontrola produkcji, powrót i alarm ---------------------------------------------------------------
+
+# Kod Pythona wykonywany jako root na serwerze produkcji (sys.argv: ustawienia, oczekiwana wersja): usługa odpowiada na /api/zdrowie w tej wersji
+# i podaje stronę (200, niepusta). Po restarcie usługa potrzebuje chwili na pierwszą próbkę, więc kontrola ponawia próby do ok. minuty.
+KONTROLA_PRODUKCJI = (
+    "import json,sys,time,urllib.request\n"
+    "d=json.load(open(sys.argv[1], encoding='utf-8')); port=d.get('port', 9180); oczekiwana=sys.argv[2]\n"
+    "def pobierz(sciezka):\n"
+    "    with urllib.request.urlopen('http://127.0.0.1:%s%s' % (port, sciezka), timeout=15) as o: return o.status, o.read(200000)\n"
+    "problemy=[]\n"
+    "for _ in range(12):\n"
+    "    problemy=[]\n"
+    "    try:\n"
+    "        status, tresc = pobierz('/api/zdrowie'); zdrowie=json.loads(tresc)\n"
+    "        if status != 200 or zdrowie.get('ok') is not True: problemy.append('/api/zdrowie nie potwierdza działania usługi')\n"
+    "        elif zdrowie.get('wersja_programu') != oczekiwana: problemy.append('działa wersja %s zamiast %s' % (zdrowie.get('wersja_programu'), oczekiwana))\n"
+    "    except Exception as blad: problemy.append('/api/zdrowie: %s' % type(blad).__name__)\n"
+    "    try:\n"
+    "        status, tresc = pobierz('/')\n"
+    "        if status != 200 or len(tresc) < 1000: problemy.append('strona zwraca %s' % status)\n"
+    "    except Exception as blad: problemy.append('strona: %s' % type(blad).__name__)\n"
+    "    if not problemy: break\n"
+    "    time.sleep(5)\n"
+    "print('; '.join(problemy)); sys.exit(1 if problemy else 0)"
+)
+# Wynik strażnika aplikacji `wydanie` w `data/kontrole/` serwera (format opisany w `app/danaco_diagnostic/kontrole_zewnetrzne.py`): stan `blad` daje
+# alarm krytyczny (e-mail i powiadomienie push z serwera naprawczego). Argumenty: ustawienia, treść pliku albo „-” (usunięcie pliku), usuwanie przez kosz.
+ZAPIS_ALARMU = (
+    "import json,os,subprocess,sys\n"
+    "d=json.load(open(sys.argv[1], encoding='utf-8')); katalog=os.path.join(d['wyjscie'], 'data', 'kontrole'); cel=os.path.join(katalog, 'wydanie.json')\n"
+    "if sys.argv[2] == '-':\n"
+    "    if os.path.lexists(cel):\n"
+    "        serwer='/'+d['serwer']; rm=next((p for p in (serwer+'/danaco-programs/bin/rm', serwer+'/danaco-services/trash-fs/app/bin/rm') if os.access(p, os.X_OK)), '/bin/rm')\n"
+    "        subprocess.run([rm, '-f', cel], check=True)\n"
+    "    sys.exit(0)\n"
+    "os.makedirs(katalog, exist_ok=True)\n"
+    "with open(cel + '.nowy', 'w', encoding='utf-8') as plik: plik.write(sys.argv[2])\n"
+    "os.chmod(cel + '.nowy', 0o644); os.replace(cel + '.nowy', cel)"
+)
+MAKS_TEKST_ALARMU = 450
+
+
+def na_serwerach_produkcji(kod: str, *argumenty: str) -> dict[str, subprocess.CompletedProcess[str]]:
+    """Kod Pythona jako root na tym serwerze i na każdym serwerze produkcji (przez SSH); wyniki według nazwy serwera (alias)."""
+    wyniki = {NAZWA_SERWERA: subprocess.run(na_ustawieniach(kod, *argumenty), capture_output=True, text=True)}
+    for alias in serwery_produkcji():
+        polecenie = " ".join(shlex.quote(czesc) for czesc in na_ustawieniach(kod, *argumenty))
+        wyniki[alias] = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", alias, polecenie], capture_output=True, text=True)
+    return wyniki
+
+
+def kontrola_produkcji(wersja: str) -> list[str]:
+    """Problemy produkcji po instalacji wersji `wersja` (pusta lista: wszystko działa) na tym serwerze i serwerach produkcji."""
+    info(f"Kontrola produkcji: wersja {wersja}…")
+    problemy = []
+    for serwer, wynik in na_serwerach_produkcji(KONTROLA_PRODUKCJI, wersja).items():
+        if wynik.returncode != 0:
+            problemy.append(f"{serwer}: {wynik.stdout.strip() or wynik.stderr.strip()[-200:] or 'brak odpowiedzi'}")
+    for problem in problemy:
+        print(f"BŁĄD kontroli produkcji — {problem}", file=sys.stderr)
+    if not problemy:
+        info("Kontrola produkcji: usługa odpowiada w tej wersji, a strona daje 200 na każdym serwerze.")
+    return problemy
+
+
+def zglos_alarm_wydania(tekst: str, rada: str) -> None:
+    """Alarm krytyczny „wydanie nie przeszło kontroli produkcji” na stronie diagnostyki każdego serwera (do następnego udanego wydania albo cofnięcia)."""
+    plik = {
+        "wersja": 1, "zrodlo": "wydanie", "nazwa": "Wydania programu diagnostycznego", "zmierzono": teraz(), "waznosc_s": 86400,
+        "kontrole": [{"klucz": "kontrola-produkcji", "nazwa": "Kontrola produkcji po wydaniu", "stan": "blad", "tekst": tekst[:MAKS_TEKST_ALARMU], "rada": rada, "od": teraz()}],
+    }
+    for serwer, wynik in na_serwerach_produkcji(ZAPIS_ALARMU, json.dumps(plik, ensure_ascii=False)).items():
+        if wynik.returncode != 0:
+            print(f"UWAGA: nie udało się zapisać alarmu na serwerze {serwer}: {wynik.stderr.strip()[-200:]}", file=sys.stderr)
+
+
+def zdejmij_alarm_wydania() -> None:
+    """Po udanym wydaniu albo cofnięciu stary alarm znika (plik trafia do kosza)."""
+    for serwer, wynik in na_serwerach_produkcji(ZAPIS_ALARMU, "-").items():
+        if wynik.returncode != 0:
+            print(f"UWAGA: nie udało się zdjąć alarmu wydania na serwerze {serwer}: {wynik.stderr.strip()[-200:]}", file=sys.stderr)
+
+
+def powrot_do_poprzedniej(poprzednia: dict | None, nieudana: str, powody: list[str]) -> bool:
+    """Produkcja wraca do wersji z punktu przywracania po nieudanym wydaniu `nieudana`; zapisuje alarm. `True`, gdy powrót się udał i jego kontrola przeszła."""
+    zgloszenie = f"Wydanie {nieudana} nie przeszło kontroli produkcji: {'; '.join(powody)}."
+    if poprzednia is None:
+        zglos_alarm_wydania(zgloszenie + " Nie ma poprzedniej wersji, do której można wrócić.", "Sprawdź usługę danaco-diagnostic na serwerach (journalctl -u danaco-diagnostic) i napraw ją ręcznie.")
+        return False
+    cel = WERSJE / poprzednia["wersja"]
+    info(f"Powrót produkcji do wersji {poprzednia['wersja']} (punkt przywracania)…")
+    udany = False
+    if cel.is_dir():
+        try:
+            przytnij_ustawienia(cel)
+            udany = zainstaluj(cel, przerwij=False) and not kontrola_produkcji(poprzednia["wersja"])
+        except SystemExit:
+            udany = False
+    else:
+        print(f"BŁĄD: brak katalogu poprzedniej wersji {cel}.", file=sys.stderr)
+    if udany:
+        zglos_alarm_wydania(zgloszenie + f" Produkcja wróciła do wersji {poprzednia['wersja']}.", f"Przyczynę wskazują dziennik wydania i journalctl -u danaco-diagnostic; wersja {nieudana} nie jest na produkcji.")
+    else:
+        zglos_alarm_wydania(zgloszenie + f" Powrót do wersji {poprzednia['wersja']} się nie udał.", "Produkcja wymaga ręcznej interwencji: danaco-diagnostic-wydanie cofnij, potem journalctl -u danaco-diagnostic na obu serwerach.")
+    return udany
 
 
 # Pola ustawień znane danej wersji: najwyższy poziom oraz zbiory `X_POLA` i `POLA_X` (pola zagnieżdżonego obiektu `x`; `POLA_STRON` dotyczy `strony`).
@@ -437,14 +562,16 @@ def wydaj(argumenty: argparse.Namespace) -> None:
     commit = git("rev-parse", "HEAD")
     wersja = git("rev-parse", "--short", "HEAD")
     kontrola_interfejsu()
-    testy_jednostkowe()
+    if not argumenty.bez_testow:
+        testy_jednostkowe()
     katalog = utworz_wersje(wersja)
     # Testy przeglądarkowe (z drzewa repozytorium, zgodnego z wersją) idą w tle w czasie przedsionka; produkcja dopiero, gdy przejdą oba.
+    # Z `--bez-testow` nie ma ani testów jednostkowych, ani przeglądarkowych, ani scenariuszy: przedsionek to tylko lekka kontrola wstania usługi.
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as tlo:
-        przegladarka = None if argumenty.bez_przegladarki else tlo.submit(testy, "przegladarkowe")
+        przegladarka = None if argumenty.bez_przegladarki or argumenty.bez_testow else tlo.submit(testy, "przegladarkowe")
         if przegladarka:
             info("Testy przeglądarkowe w tle…")
-        przedsionek_ok = przedsionek(katalog)
+        przedsionek_ok = przedsionek(katalog, lekki=argumenty.bez_testow)
         przegladarka_ok, wyjscie_przegladarki = przegladarka.result() if przegladarka else (True, "")
     if przegladarka:
         if przegladarka_ok:
@@ -461,8 +588,21 @@ def wydaj(argumenty: argparse.Namespace) -> None:
         odrzuc_wersje(katalog, "nie przeszła przedsionka")
         blad(("Testy przeglądarkowe i przedsionek nie przeszły" if not przegladarka_ok else "Przedsionek nie przeszedł")
              + f" — produkcja bez zmian. Wynik przedsionka: {PRZEDSIONEK / 'ostatni-test' / 'dziennik.txt'}")
-    zainstaluj(katalog, argumenty.wyjscie)
-    zapisz_produkcje(wersja, commit=commit, test="ok")
+    poprzednia = na_produkcji(rejestr())
+    problemy = [] if zainstaluj(katalog, argumenty.wyjscie, przerwij=False) else [f"instalacja wersji {wersja} nie powiodła się"]
+    problemy += kontrola_produkcji(wersja)
+    if problemy:
+        wrocono = powrot_do_poprzedniej(poprzednia, wersja, problemy)
+        wpisy = rejestr()
+        wpisy.append({"wersja": wersja, "commit": commit, "test": "kontrola produkcji nieudana", "czas": teraz(), "powody": problemy,
+                      "powrot_do": poprzednia["wersja"] if poprzednia and wrocono else None})
+        zapisz_rejestr(wpisy)
+        odrzuc_wersje(katalog, "nie przeszła kontroli produkcji")
+        blad(f"Wydanie {wersja} nie przeszło kontroli produkcji ({'; '.join(problemy)}). "
+             + (f"Produkcja wróciła do wersji {poprzednia['wersja']}; alarm krytyczny zapisano w data/kontrole/wydanie.json." if wrocono else
+                "Powrót do poprzedniej wersji się nie udał — produkcja wymaga ręcznej interwencji (alarm krytyczny zapisano)."))
+    zapisz_produkcje(wersja, commit=commit, test="bez-testow" if argumenty.bez_testow else "ok", kontrola_produkcji="ok")
+    zdejmij_alarm_wydania()
     usun_stare_wersje()
     opisz_wersje()
     info(f"Wydanie {wersja} na produkcji.")
@@ -486,6 +626,13 @@ def cofnij(argumenty: argparse.Namespace) -> None:
     zapisz_produkcje(cel, cofniecie_z=biezaca["wersja"] if biezaca else None)
     opisz_wersje()
     info(f"Produkcja wróciła do wersji {cel}.")
+    # Po cofnięciu ta sama kontrola co po wydaniu; przy błędzie alarm (dalej nie ma dokąd wracać z tego polecenia).
+    problemy = kontrola_produkcji(cel)
+    if problemy:
+        zglos_alarm_wydania(f"Po cofnięciu do wersji {cel} produkcja nie przeszła kontroli: {'; '.join(problemy)}.",
+                            "Sprawdź usługę danaco-diagnostic na serwerach (journalctl -u danaco-diagnostic).")
+        blad(f"Cofnięcie do wersji {cel}: kontrola produkcji zgłasza błędy ({'; '.join(problemy)}); alarm zapisano w data/kontrole/wydanie.json.")
+    zdejmij_alarm_wydania()
 
 
 def lista(_: argparse.Namespace) -> None:
@@ -502,8 +649,10 @@ def lista(_: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="danaco-diagnostic-wydanie", description="Wydania danaco-diagnostic: wersje, przedsionek, produkcja, cofnięcie.")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
-    p = polecenia.add_parser("wydaj", help="testy jednostkowe → wersja → testy przeglądarkowe i przedsionek → produkcja")
+    p = polecenia.add_parser("wydaj", help="testy jednostkowe → wersja → testy przeglądarkowe i przedsionek → produkcja → kontrola produkcji i powrót przy błędzie")
     p.add_argument("--bez-przegladarki", action="store_true", help="bez testów przeglądarkowych (tylko jednostkowe i przedsionek)")
+    p.add_argument("--bez-testow", action="store_true",
+                   help="bez testów jednostkowych, przeglądarkowych i scenariuszy; zostaje strażnik interfejsu, lekka kontrola przedsionka, produkcja i kontrola produkcji z powrotem przy błędzie")
     p.add_argument("--wyjscie", metavar="KATALOG", help="przeniesienie działającej usługi do nowego katalogu na wszystkich serwerach produkcji")
     p.set_defaults(funkcja=wydaj)
     p = polecenia.add_parser("cofnij", help="produkcja wraca do poprzedniej albo wskazanej wersji")
