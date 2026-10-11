@@ -795,8 +795,8 @@ zamaskowany adres. Drugi krok: `POST /api/sesja/klucz {"logowanie", "odpowiedz"}
 po błędzie 2 s zwłoki). Wynik: `{"sesja", "bezczynnosc_s": 3600}` — klucz w pamięci
 usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …` i trzyma
 w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
-zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę), które
-w `wykonaj` podają hasło. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
+zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę) czytają stan i
+dziennik napraw bez sesji, a w `wykonaj` podają hasło właściciela. Profil, serwery, pliki, kosz, asystent i terminal zawsze wymagają sesji. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
 najwyżej co minutę po kliknięciu albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. Urządzenia: zalogowana
 strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `POST /api/profil/urzadzenie
 {"odpowiedz", "nazwa"}`. Logowanie kodem i dodanie urządzenia wysyłają właścicielowi powiadomienie e-mailem.
