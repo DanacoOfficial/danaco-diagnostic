@@ -175,7 +175,7 @@ class TestProcesow(PodstawaAkcji):
         self.assertIn("usługa diagnostyki", kontekst.exception.komunikat)
 
     def test_zombie_nie_da_sie_zakonczyc_a_rodzic_tak(self) -> None:
-        zombie = subprocess.Popen(["true"])
+        zombie = subprocess.Popen([sys.executable, "-c", "pass"])
         self.dzieci.append(zombie)
         for _ in range(100):
             stat = stat_procesu(zombie.pid)

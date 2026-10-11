@@ -50,7 +50,7 @@ def tekst_do_czytania(tekst: str) -> str:
 
 class MowaAsystenta:
     def __init__(self, ustawienia: Callable[[], Ustawienia], dostepnosc: Callable[[], tuple[bool, str | None]], katalog_roboczy: Callable[[], Path],
-                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, fabryka_klienta: Callable[[Path, str, FfmpegZdalny | None], KlientGoogle] = KlientGoogle,
+                 uruchom: Callable[..., subprocess.Popen] = subprocess.Popen, fabryka_klienta: Callable[..., KlientGoogle] = KlientGoogle,
                  ustawienia_wlasciciela: Callable[[], UstawieniaWlasciciela] = lambda: DOMYSLNE) -> None:
         self._ustawienia = ustawienia
         self._ustawienia_wlasciciela = ustawienia_wlasciciela
@@ -79,7 +79,7 @@ class MowaAsystenta:
         zdalny = FfmpegZdalny(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh) if sasiad is not None and sasiad.ssh else None
         with self._blokada:
             if self._klient is None or self._klient[0] != (m.google_klucz, m.ffmpeg, zdalny):
-                self._klient = ((m.google_klucz, m.ffmpeg, zdalny), self._fabryka_klienta(m.google_klucz, m.ffmpeg, zdalny))
+                self._klient = ((m.google_klucz, m.ffmpeg, zdalny), self._fabryka_klienta(m.google_klucz, m.ffmpeg, ffmpeg_zdalny=zdalny))
             klient = self._klient[1]
         return klient if klient.dostepny() else None
 

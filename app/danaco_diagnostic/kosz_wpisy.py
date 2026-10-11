@@ -532,6 +532,15 @@ def _korzen_systemu_plikow(rzeczywisty: str, urzadzenie: int) -> str | None:
     return min(punkty, key=len) if punkty else None
 
 
+def korzen_dysku_danych(katalog: str) -> str | None:
+    """Punkt montowania dysku, na którym leży `katalog` (bez systemu plików `/` i systemów w pamięci), albo None."""
+    rzeczywisty = os.path.realpath(katalog)
+    try:
+        return _korzen_systemu_plikow(rzeczywisty, os.stat(rzeczywisty).st_dev)
+    except OSError:
+        return None
+
+
 def _sprzatnij_katalog_roboczy(punkt_fd: int) -> None:
     """Usuwa pusty katalog roboczy po operacji; niepusty (inna operacja trwa albo zostały pozostałości) i już usunięty zostają."""
     try:
