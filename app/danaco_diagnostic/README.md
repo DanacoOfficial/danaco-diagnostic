@@ -54,7 +54,7 @@ w `README.md` katalogu diagnostyki.
 | `tokeny_kont.py` | nazwy kont Claude właściciela (pliki tokenów w kolejności użycia), wspólne dla asystenta, samokontroli i zakładki Danaco Config | admin | tak |
 | `config_rozpoznanie.py` | rozpoznanie uruchomienia Claude z danych procesu: rodzaj binarki i wersja, flagi (także puste wartości), kategoria, miejsce z rejestru, zmienne środowiska bez sekretów | admin | tak |
 | `config_przechwytywanie.py` | niezależne wychwytywanie uruchomień Claude: zdarzenia jądra z konektora procesów (`exec`/`exit`) i przegląd `/proc` jako siatka bezpieczeństwa, tryby pracy i statystyki | admin | tak |
-| `config_uruchomienia.py` | dziennik uruchomień Claude (`data/danaco-config/uruchomienia/`, 0600): deduplikacja, scalanie z końcem procesu, retencja | admin | tak |
+| `config_uruchomienia.py` | dziennik uruchomień Claude (`data/danaco-config/uruchomienia/`, 0600): deduplikacja, odczyt przyrostowy od ostatniej pozycji pliku (bez parsowania całych dzienników), wspólne obiekty rekordów, scalanie z końcem procesu, retencja | admin | tak |
 | `config_rejestr.py` | rejestr miejsc Code CLI jako dane: pliki miejsc, sekcje treści, konfiguracja złożona z kontrolą skrótów, wyjątki, stan automatu, aktualność złożenia | admin | tak |
 | `config_zgodnosc.py` | porównanie uruchomienia z konfiguracją miejsca: piętnaście elementów profilu, binarka, wyjątki, status | admin | tak |
 | `config_kod.py` | okresowe przeszukiwanie kodu projektów: wywołania CLI, SDK i API, treść zaszyta w kodzie (`data/danaco-config/kod.json`) | admin | tak |
@@ -79,7 +79,8 @@ w `README.md` katalogu diagnostyki.
 | `strona.py` | `index.html` z szablonu i stanu, zapis atomowy | admin (obszar strony) | tak |
 | `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu | admin (obszar strony) | tak |
 | `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | admin | tak |
-| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, strażnik systemd | admin | tak |
+| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, strażnik systemd (zgłasza się, dopóki zbieranie robi postęp) | admin | tak |
+| `pamiec_procesu.py` | pamięć procesu usługi: dwie areny malloc (`M_ARENA_MAX`) i `malloc_trim` po każdej próbce, żeby wątki żądań HTTP nie rozdymały zasobu | admin | tak |
 | `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) | admin | tak |
 | `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) | admin | tak |
 | `klucze_dostepu.py` | rejestracja i sprawdzanie kluczy dostępu (Windows Hello, odcisk palca) | admin | tak |

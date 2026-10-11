@@ -533,6 +533,27 @@ Gałąź `funkcja-przywracanie-kopii` (start z `79286a6`), nie wdrożona. Opis d
   `wynikNaprawy` i `nazwaAkcji` służą też innym widokom (statystyka „Ostatnia naprawa”). Nowych klas poza `.historia-napraw-*` nie ma;
   pola wyboru i przyciski używają klas wspólnych (`pole`, `przycisk`, `link-strzalka`, `druga-linia`).
 
+## Naprawy funkcji (gałąź `naprawy-funkcji`, od `3232556`), 11.10.2026
+Zakres: błędy z dzienników usługi na obu serwerach z 3 dni, fałszywe alarmy i niepoprawne dane na stronie; sprawdzane na usłudze próbnej na
+danaco-nexus (kod gałęzi, kopia danych produkcji) i prawdziwym systemem. Bez wydania i bez zmian na produkcji.
+- Pamięć usługi (produkcja nexus dochodziła do limitu 768 MB zaraz po starcie, zbieranie trwało ponad 139 s przez pamięć zapasową). Przyczyny
+  zmierzone na kopii danych produkcji: `list(os.scandir())` płaskiego kosza (571 tys. wpisów po ok. 1,1 KB: ponad 600 MB) w `kosz.py` i `kosz_wpisy.py`;
+  raport Danaco Config parsujący co minutę dzienniki uruchomień obu dób w całości (66 MB JSON, ok. 500 MB szczytu) — teraz odczyt przyrostowy
+  i współdzielony (`config_raport.czytnik_uruchomien`, `config_uruchomienia.StanPliku`); areny malloc po wątku na żądanie HTTP (`pamiec_procesu.py`).
+  Zasób procesu 30 s po starcie na tych samych danych: 881 MB przed, ok. 100 MB po (123 MB po 3,5 min).
+- Dziennik uruchomień Claude: `rg`, `ugrep` i `bfs` (silnik uruchamia sam siebie pod tymi nazwami) to 70% wpisów, a nie uruchomienia Claude
+  (`config_rozpoznanie.narzedzie_wbudowane`; stare wpisy pomijane przy odczycie).
+- Danaco Config, `config:inaczej:*`: porównanie nie znało trybu nakładki (flagi wymuszone, `--settings`, zmienne niewidoczne w rekordzie lub zamaskowane,
+  katalog konta bez zmiany, kopia ustawień asystenta); z 12 miejsc „działa inaczej” na danaco-nexus zostało 0. Na danaco-server różnice są prawdziwe:
+  sesje z aplikacji używają pliku `ccd-cli/<wersja>-<skrót>` zamiast nakładki.
+- Alarmy i dane: „wiszący proces” dopiero po minucie w stanie D bez postępu odczytu i zapisu, bez wątków jądra; timer z `ExecCondition` (wynik
+  `exec-condition`) nie jest błędem; dysk kosza to najbliższy punkt montowania, nie `/`; ostatni udany pomiar kosza zostaje po przekroczeniu czasu;
+  `systemctl show` ponawiany raz; strażnik systemd reaguje na brak postępu zbierania, a nie na samą długość próbki.
+- Strona: wyłączony serwer nie wywołuje odczytów zarządzania ani sprawdzenia dostępu (scenariusz `scenariuszWylaczonegoSerwera`).
+- Nie zmieniono (fałszywe tropy lub poza zakresem): 404 kontenera między listą a odczytem (naprawione wcześniej w gałęzi, `c4138bc`), błędy `FfmpegZdalny`
+  (kod gałęzi poprawny, zdarzyło się na starszym wydaniu), `haslo-modul … claude-code/straze/haslo.py` (ustawienia startowe i odwołania do `claude-code`
+  prowadzi gałąź `naprawy-testy`), sieroty ssh/sudo (prawdziwe pozostałości po zakończonych sesjach).
+
 ## Następny krok
 Stan 09.10.2026 ok. 03:40 UTC: na produkcji obu serwerów `0fdbe6f` (przedsionek 42/42, `main` na GitHubie): asystent H z panelem bocznym
 i trybem głosowym, nowy nagłówek z panelem stron, okno Właściwości, terminal, odwiedziny po audycie (niepewni, hierarchia domen, ochrona
