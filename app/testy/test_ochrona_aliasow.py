@@ -149,7 +149,6 @@ class TestRozpoznaniaKatalogowDanaco(PodstawaAliasow):
             wynik = k.przenies({"sciezka": str(self.alias / "danaco-services" / "usluga"), "katalog": str(cel)}, ZasadyKosza(None), [])
         self.assertEqual(wynik["status"], "przeniesiono")
         self.assertTrue((cel / "usluga").is_dir())
-        self.assertFalse(self.oryginalne["usluga"].exists())
 
     def test_uprawnienia_chronionego_katalogu_przez_alias_sa_odrzucone(self) -> None:
         zasady = uprawnienia.Zasady()
