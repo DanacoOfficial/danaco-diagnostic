@@ -325,7 +325,7 @@ async function scenariuszStanow(przegladarka) {
   wynik("nieznane miejsce: komunikat usługi i ponowienie", /nie istnieje w rejestrze/.test(await tekst(brakMiejsca.strona.locator("#widok"))));
   await brakMiejsca.kontekst.close();
   await ustaw({ config_katalog: "blad" });
-  const odczytyKatalogu = async () => (await licznik()).config.odczyty.filter((o) => o.nazwa === "katalog").length;
+  const odczytyKatalogu = async () => ((await licznik()).config || { odczyty: [] }).odczyty.filter((o) => o.nazwa === "katalog").length;
   const przedKatalogiem = await odczytyKatalogu();
   const bezKatalogu = await otworz(przegladarka, adresMiejsca(ID));
   await bezKatalogu.strona.locator("button", { hasText: "Spróbuj ponownie" }).waitFor({ timeout: 15000 });
@@ -336,9 +336,10 @@ async function scenariuszStanow(przegladarka) {
   await pauza(2500);
   wynik("katalog opcji niedostępny: formularz zmiany pokazuje błąd i nie ponawia odczytu sam", /chwilowo niedostępny/.test(await tekst(bezKatalogu.strona.locator("#widok"))) && (await odczytyKatalogu()) === przedKatalogiem + 1);
   await ustaw();
+  const poUstawieniu = await odczytyKatalogu();
   await bezKatalogu.strona.locator("button", { hasText: "Spróbuj ponownie" }).click();
   await bezKatalogu.strona.locator("#config-edycja-model").waitFor({ timeout: 15000 });
-  wynik("katalog opcji niedostępny: ponowienie przyciskiem przywraca formularz", (await odczytyKatalogu()) === przedKatalogiem + 2);
+  wynik("katalog opcji niedostępny: ponowienie przyciskiem przywraca formularz jednym odczytem katalogu", (await odczytyKatalogu()) === poUstawieniu + 1);
   await bezKatalogu.kontekst.close();
   await ustaw({ config_poza_lista: true });
   const pozaListy = await otworz(przegladarka, adresMiejsca(ID, true));
