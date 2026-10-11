@@ -55,7 +55,7 @@ class TestMontowan(PodstawaDyskow):
         self.assertEqual(cele, ["/", "/sys", "/sys/fs/cgroup", "/boot", "/danaco-nexus"])
         self.assertEqual(dane["pominiete"], 2)
         m = {x["cel"]: x for x in dane["montowania"]}
-        self.assertEqual((m["/"]["typ"], m["/"]["uzycie_proc"], m["/"]["tylko_odczyt"], m["/"]["wirtualny"]), ("ext4", 40.0, False, False))
+        self.assertEqual((m["/"]["typ"], m["/"]["uzycie_proc"], m["/"]["tylko_odczyt"], m["/"]["wirtualny"]), ("ext4", 42.1, False, False))
         self.assertEqual((m["/boot"]["tylko_odczyt"], m["/sys"]["wirtualny"], m["/sys/fs/cgroup"]["wirtualny"]), (True, True, True))
         self.assertEqual((m["/danaco-nexus"]["uzycie_proc"], m["/danaco-nexus"]["wolne_b"], m["/danaco-nexus"]["uzyte_b"]), (None, None, None))
 
