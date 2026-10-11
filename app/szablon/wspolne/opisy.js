@@ -131,7 +131,7 @@ export const OPISY = {
       cpu: "Jaką część jednego rdzenia procesora proces zajmował w ostatnim pomiarze. 100% to pełne zajęcie jednego rdzenia.",
       od: "Od kiedy proces działa.",
       pid: "Numer procesu w systemie (PID). Przydaje się do rozpoznania procesu w dzienniku.",
-      akcja: "Przycisk kończy ten jeden proces. Każde zakończenie wymaga potwierdzenia, a procesy ważne dla systemu są chronione.",
+      akcja: "Przycisk kończy ten jeden proces. Każde zakończenie wymaga potwierdzenia. Przy procesie krytycznym dla serwera (np. sshd, systemd, ta strona, Caddy, baza danych) okno potwierdzenia mówi wprost, co się stanie; żaden proces nie jest zablokowany.",
       swap: "Ile danych procesu system przeniósł do pamięci zapasowej na dysku (swap). Pamięć RAM procesu pokazuje kolumna „Pamięć”.",
     },
     dyski: {
@@ -148,7 +148,7 @@ export const OPISY = {
       od: "Od kiedy usługa jest w obecnym stanie.",
       pamiec: "Ile pamięci RAM zajmuje cała usługa ze wszystkimi swoimi procesami.",
       restarty: "Ile razy system sam uruchomił usługę ponownie po błędzie. Duża liczba oznacza, że usługa wielokrotnie przestaje działać — sprawdź jej dziennik.",
-      akcja: "Przyciski zmieniają stan usługi: uruchamiają ją, zatrzymują albo uruchamiają od nowa. Wymagają potwierdzenia, a przed zatrzymaniem pokazują, co od usługi zależy. Usługi chronione, np. SSH, Caddy, systemd i Docker, nie dają się zatrzymać z tej strony.",
+      akcja: "Przyciski zmieniają stan usługi: uruchamiają ją, zatrzymują albo uruchamiają od nowa. Wymagają potwierdzenia, a przed zatrzymaniem pokazują, co od usługi zależy. Usługi krytyczne, np. SSH, Caddy, systemd i Docker, też można zatrzymać: okno potwierdzenia opisuje wtedy skutek, np. przerwane połączenia SSH albo wyłączone strony.",
     },
     kontenery: {
       nazwa: "Nazwa kontenera Docker, czyli programu uruchomionego w odizolowanym środowisku. Nazwa prowadzi do szczegółów kontenera.",
@@ -204,7 +204,7 @@ export const OPISY = {
       cpu: "Jaką część jednego rdzenia procesora sesja zajmowała w ostatnim pomiarze.",
       wersja: "Wersja programu Claude Code, w której działa sesja.",
       rodzaj: "Rodzaj sesji: zwykła sesja, podagent albo agent Nexusa.",
-      akcja: "Przycisk kończy proces sesji. Sesje, w których niedawno trwała praca, są chronione: zamknij je w aplikacji Claude.",
+      akcja: "Przycisk kończy proces sesji. Sesję, w której niedawno trwała praca, też można zakończyć: okno potwierdzenia ostrzega, że praca zostanie przerwana.",
     },
     katalogiSesji: {
       konto: "Konto, do którego należą zapisane sesje.",
@@ -470,7 +470,7 @@ export const OPISY = {
     uruchom: "Uruchamia zadanie od razu, poza harmonogramem. Zadanie działa pod nadzorem systemu, także gdy zamkniesz stronę. Wymaga potwierdzenia.",
     wlacz: "Włącza timer zadania: zadanie znów będzie uruchamiać się samo według harmonogramu. Wymaga potwierdzenia.",
     wylacz: "Wyłącza timer zadania: zadanie przestanie uruchamiać się samo, dopóki go nie włączysz. Wymaga potwierdzenia.",
-    chronione: "To zadanie jest chronione przed wyłączeniem ze strony, bo jego brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych: dotyczy kosza, kopii zapasowych, certyfikatów, rotacji dzienników, aktualizacji i sprzątania systemu oraz kontroli Danaco. Uruchomić je możesz.",
+    krytyczne: "To zadanie pilnuje czegoś ważnego dla serwera: jego brak po cichu pogarsza bezpieczeństwo albo grozi utratą danych (kosz, kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole Danaco). Możesz je wyłączyć: okno potwierdzenia opisze skutek.",
     trwa: "Zadanie właśnie działa. Wynik pojawi się, gdy się zakończy.",
     pokazSystemowe: "Pokazuje lub ukrywa zadania systemu operacyjnego i zainstalowanych programów. Niczego nie zmienia na serwerach.",
     stany: {
@@ -531,7 +531,7 @@ OPISY.kolumny.porzadek = {
   pamiec: "Ile pamięci RAM zajmują wszystkie procesy grupy razem i ile ich jest.",
   projekt: "Którego projektu dotyczy grupa.",
   waznosc: "Jak ważna jest grupa. Pozostałość można zakończyć.",
-  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o wpisanie słowa potwierdzenia. Procesy żywych sesji i chronionych usług nigdy nie są kończone.",
+  akcja: "Przycisk kończy procesy pozostałości. Najpierw pokaże, co dokładnie zostanie zakończone, i poprosi o wpisanie słowa potwierdzenia. Procesów żywych sesji ani procesów krytycznych dla serwera nie obejmuje: te kończy się osobno, przyciskiem przy procesie.",
 };
 
 OPISY.stanyGrup = {

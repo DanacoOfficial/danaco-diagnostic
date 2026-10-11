@@ -206,8 +206,8 @@ export function widokProces(t) {
       ["CPU teraz", procent(p.cpu_proc)], ["CPU średnio 10 min", procent(p.cpu_10min_proc)], ["Wątki", Number.isFinite(p.watki) ? String(p.watki) : null],
     ]),
     akcja: zywy ? panelAkcji(mozeZakonczyc(p)
-      ? { zdanie: "Możesz zakończyć ten proces. Najpierw system poprosi go o zamknięcie, a jeśli po 10 sekundach nadal działa, wymusi zakończenie.", ryzyko, cofniecie: "Nie. Zakończonego procesu nie da się przywrócić, a jego niezapisane dane przepadną.", przycisk, blokadaNapraw: ctx.blokada }
-      : { blokada: tekstLub(p.blokada, "Tego procesu nie można zakończyć z tej strony."), zamiast: p.blokada_rodzaj === "sesja-aktywna" ? "Zakończ sesję w aplikacji Claude." : (p.blokada_rodzaj === "stan-d" ? "Sprawdź dysk i zamontowane udziały sieciowe." : null) }) : null,
+      ? { zdanie: "Możesz zakończyć ten proces. Najpierw system poprosi go o zamknięcie, a jeśli po 10 sekundach nadal działa, wymusi zakończenie." + (p.krytyczny ? " To proces krytyczny dla serwera: okno potwierdzenia opisze skutek." : ""), ryzyko, cofniecie: "Nie. Zakończonego procesu nie da się przywrócić, a jego niezapisane dane przepadną.", przycisk, blokadaNapraw: ctx.blokada }
+      : { blokada: tekstLub(p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem."), zamiast: null }) : null,
     sekcje: [
       sekcjaSzczegolow("polecenie", "Polecenie uruchomienia", h("pre", { klasa: "blok-polecenia" }, tekstLub(p.polecenie_pelne, tekstLub(p.polecenie, "Polecenie nie jest znane."))),
         h("p", { klasa: "k-maly" }, "Hasła i klucze w poleceniu są zasłonięte znakami •••.")),
@@ -267,7 +267,7 @@ export function widokUsluga(t) {
       ["Stan", m[1]], ["Od kiedy", u.od ? dataGodzina(u.od) : null], ["Główny proces (PID)", Number.isFinite(u.pid) ? String(u.pid) : null],
       ["Pamięć", bajty(u.pamiec_b)], ["Restarty automatyczne", Number.isFinite(u.restarty) ? String(u.restarty) : null, OPISY.kolumny.uslugi.restarty],
       ["Uruchamiana przy starcie", ETYKIETY_PLIKU_USLUGI[u.plik_jednostki] || (u.autostart === true ? "tak" : (u.autostart === false ? "nie" : null))],
-      ["Zarządzanie stąd", Object.keys(blokadyUslugi(u)).some((a) => ["zatrzymaj-usluge", "restart-uslugi", "wylacz-usluge-przy-starcie"].includes(a)) ? "ograniczone (usługa chroniona)" : "pełne"],
+      ["Zarządzanie stąd", u.krytyczna ? "pełne (usługa krytyczna: przed zmianą zobaczysz jej skutki)" : "pełne"],
       ["Projekt", nazwaProjektu(u.projekt), OPISY.kolumny.uslugi.projekt], ["Ważność", WAZNOSCI[u.waznosc] ? WAZNOSCI[u.waznosc].haslo : null, OPISY.kolumny.uslugi.waznosc],
     ]),
     akcja: z ? null : panelUslugi(u, ctx),
@@ -409,7 +409,7 @@ export function widokSesja(t) {
   const p = procesSesji(x);
   const r = wierszSesjiClaude(t.serwer, null, x);
   const nowaAkcja = tablica(x.akcje).includes(AKCJA_ZAKONCZ_SESJE);
-  const wUzyciu = x.blokada_rodzaj === "sesja-aktywna";
+  const wUzyciu = x.w_uzyciu === true;
   const mozna = nowaAkcja || mozeZakonczyc(p);
   const rodzaj = RODZAJE_SESJI_CLAUDE[r.kategoria] || RODZAJE_SESJI_CLAUDE.inne;
   const przycisk = nowaAkcja ? przyciskiSesjiClaude(r, { duze: true, bezKatalogu: true })
@@ -423,7 +423,7 @@ export function widokSesja(t) {
       ["Pamięć", bajty(x.pamiec_b)], ["CPU", procent(x.cpu_proc)], ["Podprocesy", Number.isFinite(x.podprocesy) ? String(x.podprocesy) : null], ["PID", String(x.pid)],
     ]),
     akcja: z ? null : panelAkcji(!mozna
-      ? { blokada: tekstLub(x.blokada, "Tej sesji nie można zakończyć z tej strony."), zamiast: "Zakończ ją w aplikacji Claude." }
+      ? { blokada: tekstLub(x.niemozliwe, "Tej sesji nie da się zakończyć sygnałem."), zamiast: null }
       : {
         zdanie: wUzyciu ? "Sesja jest w użyciu: niedawno trwała w niej praca. Możesz ją mimo to zakończyć po wpisaniu słowa „zakończ”." : "Możesz zakończyć proces tej sesji. Rozmowę można później wznowić z zapisu.",
         ryzyko: wUzyciu ? { poziom: "wysokie", powod: "Zakończenie przerwie pracę, która właśnie trwa w sesji." } : ryzykoProcesu(p),

@@ -9,7 +9,6 @@ import { blok } from "../blok/blok.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import {
-  blokadaWKomorceZarzadzania,
   formularzZarzadzania,
   kontekstZarzadzania,
   poleTekstowe,
@@ -32,7 +31,7 @@ const FORMULARZ_NOWEGO_KONTA = { nazwa: "", powloka: "/bin/bash" };
 
 Object.assign(OPISY.zarzadzanie.kolumny, {
   konta: {
-    konto: "Nazwa konta, jego numer (UID) i grupa główna. Konta właściciela i usług Danaco są chronione: nie da się ich zablokować ani zmienić w grupach z tej strony.",
+    konto: "Nazwa konta, jego numer (UID) i grupa główna. Konta właściciela i usług Danaco są krytyczne dla serwera: można je zablokować, usunąć albo zmienić w grupach, a okno potwierdzenia opisze skutek.",
     stan: "Czy konto może się zalogować i jaką ma powłokę. Konto bez powłoki logowania służy tylko programom.",
     grupy: "Grupy dodatkowe konta. Grupy o szerokich uprawnieniach (administrowanie systemem, urządzeniami, kontenerami) są wyróżnione.",
     logowanie: "Kiedy i skąd konto zalogowało się ostatnio, według systemowego rejestru logowań.",
@@ -53,7 +52,7 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
 });
 
 Object.assign(OPISY.zarzadzanie.pola, {
-  kontoHasla: "Konto, któremu ma zostać ustawione hasło. Konta chronione nie są na liście.",
+  kontoHasla: "Konto, któremu ma zostać ustawione hasło. Przy koncie krytycznym (właściciela, usługi, systemowym) okno potwierdzenia opisze skutek.",
   noweHaslo: "Co najmniej 12 znaków, bez nazwy konta. Hasło idzie do usługi jednorazowo, w treści żądania, i nigdzie nie jest zapisywane.",
   powtorzHaslo: "To samo hasło jeszcze raz, żeby wykluczyć literówkę.",
   kontoKlucza: "Konto, do którego pliku authorized_keys zostanie dopisany klucz.",
@@ -67,7 +66,7 @@ const MIN_DLUGOSC_HASLA_KONTA = 12;
 Object.assign(OPISY.zarzadzanie.pola, {
   nazwaKonta: "Małe litery, cyfry, myślnik i podkreślenie; do 31 znaków. Nazwy zaczynające się od „danaco-” i „nexus-” są zarezerwowane dla kont usług.",
   powlokaKonta: "Program, który uruchamia się po zalogowaniu. „nologin” tworzy konto bez możliwości logowania.",
-  kontoGrupy: "Konto, którego członkostwo w grupie ma się zmienić. Konta chronione nie są na liście.",
+  kontoGrupy: "Konto, którego członkostwo w grupie ma się zmienić. Przy koncie krytycznym (właściciela, usługi, systemowym) okno potwierdzenia opisze skutek.",
   grupaKonta: "Grupa, do której konto ma zostać dodane albo z której ma zostać usunięte.",
 });
 
@@ -114,14 +113,10 @@ function przyciskWyboruKontaHasla(ctx, k) {
 
 function wierszeKont(ctx, konta, grupyWrazliwe) {
   return konta.map((k) => {
-    const lokalnieChronione = tekstLub(k.powod_ochrony, null);
-    const nieusuwalne = tekstLub(k.powod_nieusuwalnosci, null);
-    const akcja = lokalnieChronione
-      ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|ochrona", "Chronione", lokalnieChronione)
-      : h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "konta|" + k.nazwa + "|przyciski" },
-        k.zablokowane ? przyciskKonta(ctx, k, "odblokuj-konto", "Odblokuj", "odblokujKonto") : przyciskKonta(ctx, k, "zablokuj-konto", "Zablokuj", "zablokujKonto"),
-        przyciskWyboruKontaHasla(ctx, k),
-        nieusuwalne ? blokadaWKomorceZarzadzania("konta|" + k.nazwa + "|usun-ochrona", "Nie do usunięcia", nieusuwalne) : przyciskUsunieciaKonta(ctx, k));
+    const akcja = h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "konta|" + k.nazwa + "|przyciski" },
+      k.zablokowane ? przyciskKonta(ctx, k, "odblokuj-konto", "Odblokuj", "odblokujKonto") : przyciskKonta(ctx, k, "zablokuj-konto", "Zablokuj", "zablokujKonto"),
+      przyciskWyboruKontaHasla(ctx, k),
+      przyciskUsunieciaKonta(ctx, k));
     return {
       klucz: k.nazwa, klasa: k.zablokowane ? "tabela-problem" : null,
       komorki: {
@@ -172,7 +167,7 @@ function blokNowegoKonta(ctx, d) {
 }
 
 function blokGrupKont(ctx, d, konta) {
-  const zmienne = konta.filter((k) => !k.powod_ochrony);
+  const zmienne = konta;
   const grupy = tablica(d.grupy).filter((g) => g && typeof g.nazwa === "string").sort((a, b) => a.nazwa.localeCompare(b.nazwa));
   const f = formularzZarzadzania("grupy-konta|" + ctx.nazwa, { konto: "", grupa: "" });
   if (!zmienne.some((k) => k.nazwa === f.konto)) f.konto = zmienne.length ? zmienne[0].nazwa : "";
@@ -186,8 +181,7 @@ function blokGrupKont(ctx, d, konta) {
   if (!powodDodania && !grupa) powodDodania = "Brak grup do wyboru.";
   if (!powodDodania && nalezy) powodDodania = "Konto już należy do tej grupy.";
   if (!powodDodania && glowna) powodDodania = "To grupa główna konta.";
-  if (!powodDodania && grupa && grupa.zablokowana) powodDodania = tekstLub(grupa.powod_blokady, "Członków tej grupy zmienia się tylko ręcznie na serwerze.");
-  const powodUsuniecia = ctx.blokada || (grupa && grupa.zablokowana ? tekstLub(grupa.powod_blokady, "Członków tej grupy zmienia się tylko ręcznie na serwerze.") : null) || (!zmienne.length ? "Nie ma kont, których grupy można zmieniać z tej strony." : (!nalezy ? "Konto nie należy do tej grupy jako członek dodatkowy." : null));
+  const powodUsuniecia = ctx.blokada || (!zmienne.length ? "Nie ma kont, których grupy można zmieniać z tej strony." : (!nalezy ? "Konto nie należy do tej grupy jako członek dodatkowy." : null));
   const akcja = (nazwaAkcji, tekst, powod, opisRef, wariant) => przyciskAkcji({
     klucz: "konta|grupy|" + nazwaAkcji, tekst, maly: false, wariant, dostepna: !powod, powodBlokady: powod, etykietaDostepna: tekst + ": konto " + f.konto + ", grupa " + f.grupa,
     opis: powod ? "Niedostępne: " + powod : OPISY.zarzadzanie.przyciski[opisRef],
@@ -201,14 +195,14 @@ function blokGrupKont(ctx, d, konta) {
       }),
       poleWyboru({
         klucz: "grupa-konta", etykieta: "Grupa", wartosc: f.grupa, opis: OPISY.zarzadzanie.pola.grupaKonta,
-        opcje: grupy.length ? grupy.map((g) => [g.nazwa, g.nazwa + (g.zablokowana ? " (tylko ręcznie na serwerze)" : (g.wrazliwa ? " (szerokie uprawnienia)" : ""))]) : [["", "brak grup"]], zmiana: (v) => { f.grupa = v; odswiezWidok(); },
+        opcje: grupy.length ? grupy.map((g) => [g.nazwa, g.nazwa + (g.wrazliwa ? " (szerokie uprawnienia)" : "")]) : [["", "brak grup"]], zmiana: (v) => { f.grupa = v; odswiezWidok(); },
       }),
       akcja("dodaj-konto-do-grupy", "Dodaj do grupy", powodDodania, "dodajDoGrupy", "przycisk-obrys"),
       akcja("usun-konto-z-grupy", "Usuń z grupy", powodUsuniecia, "usunZGrupy", "przycisk-obrys")));
 }
 
 function blokHaslaKontaSystemu(ctx, konta) {
-  const zmienne = konta.filter((k) => !k.powod_ochrony);
+  const zmienne = konta;
   const f = formularzZarzadzania("haslo-konta|" + ctx.nazwa, FORMULARZ_HASLA_KONTA);
   if (!zmienne.some((k) => k.nazwa === f.konto)) f.konto = zmienne.length ? zmienne[0].nazwa : "";
   let powod = ctx.blokada;
@@ -256,7 +250,7 @@ export function trescKonta(ctx) {
       { etykieta: "Konta", wartosc: String(konta.length) },
       { etykieta: "Zablokowane", wartosc: String(zablokowane), plakietka: zablokowane ? plakietka("uwaga", "Zablokowane") : null },
       { etykieta: "Z logowaniem", wartosc: String(konta.filter((k) => k.powloka_logowania).length), kontekst: "mają powłokę" },
-      { etykieta: "Chronione", wartosc: String(konta.filter((k) => k.powod_ochrony).length), kontekst: "bez zmian z tej strony" },
+      { etykieta: "Krytyczne", wartosc: String(konta.filter((k) => k.krytyczne).length), kontekst: "właściciela, usług i systemowe" },
     ],
     tresc: [
       wstep, notatkaNapraw(ctx),

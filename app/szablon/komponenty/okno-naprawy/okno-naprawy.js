@@ -42,7 +42,8 @@ export function kontekstZakonczProces(p, serwer, nadrzedny) {
   coSieStanie.push("Najpierw system poprosi proces " + p.nazwa + " (PID " + p.pid + ") o zamknięcie. Jeśli po 10 sekundach nadal działa, zostanie zakończony siłą.");
   if (p.skutek) coSieStanie.push(p.skutek);
   return {
-    serwer, akcja: "zakoncz-proces", cel: { pid: p.pid, start: p.start }, tytul: nadrzedny ? "Zakończyć program nadrzędny?" : "Zakończyć proces?", przycisk: "Zakończ proces",
+    serwer, akcja: "zakoncz-proces", cel: { pid: p.pid, start: p.start }, tytul: nadrzedny ? "Zakończyć program nadrzędny?" : (p.krytyczny ? "Zakończyć krytyczny proces?" : "Zakończyć proces?"), przycisk: "Zakończ",
+    krytyczne: p.krytyczny && p.skutek ? p.skutek : null,
     fakty, coSieStanie, ryzyko,
     cofniecie: "Nie. Zakończonego procesu nie da się przywrócić, a jego niezapisane dane przepadną." + (wUsludze ? " Jeśli proces należy do usługi albo kontenera, system może uruchomić go ponownie sam, ale zależy to od ustawień tej usługi." : ""),
     ostrzezenia: [],
@@ -88,6 +89,7 @@ export function kontekstZatrzymajMaszyne(strefa, x, serwer) {
 }
 
 /* ---------- Okno potwierdzenia naprawy ---------- */
+const PREFIKS_KRYTYCZNEGO = "Obiekt krytyczny dla serwera. ";
 export const oknoAkcji = id("okno-akcji");
 
 export const OKNO = { kontekst: null, odpowiedz: null, zajete: false, wywolujacy: null, odliczanie: 0, wygasaO: 0, numer: 0 };
@@ -191,7 +193,7 @@ function rysujOkno(faza, dane) {
   let tresc;
   let stopka;
   if (faza === "przygotowanie") {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Przygotowuję naprawę i sprawdzam, czy jest dozwolona…"));
+    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Przygotowuję naprawę i opisuję jej skutki…"));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"));
   } else if (faza === "gotowe") {
     const poziom = poziomRyzyka(odp, k);
@@ -199,7 +201,8 @@ function rysujOkno(faza, dane) {
     const powodRyzyka = opisRyzyka ? pierwszaWielka(opisRyzyka) : (odp && odp.ryzyko === poziom ? "Ocena usługi diagnostyki." : k.ryzyko.powod);
     const cofniecie = odp && typeof odp.cofniecie === "string" && odp.cofniecie ? odp.cofniecie : k.cofniecie;
     const odwracalne = odp ? ETYKIETY_ODWRACALNOSCI[odp.odwracalne] : null;
-    const zSerwera = tablica(odp && odp.ostrzezenia).filter((x) => typeof x === "string" && x);
+    const krytyczne = odp && typeof odp.krytyczne === "string" && odp.krytyczne ? odp.krytyczne : (typeof k.krytyczne === "string" && k.krytyczne ? k.krytyczne : null);
+    const zSerwera = tablica(odp && odp.ostrzezenia).filter((x) => typeof x === "string" && x && !(krytyczne && x.startsWith(PREFIKS_KRYTYCZNEGO)));
     const coSieStanie = zSerwera.length ? zSerwera : k.coSieStanie;
     const ostrzezenia = (zSerwera.length ? [] : k.ostrzezenia).concat(k.dodatkowe || []);
     const faktySerwera = tablica(odp && odp.szczegoly).filter((x) => x && typeof x.etykieta === "string" && x.wartosc !== null && x.wartosc !== undefined);
@@ -213,6 +216,7 @@ function rysujOkno(faza, dane) {
     const formularz = h("form", { id: "formularz-akcji", novalidate: true, autocomplete: "off", onsubmit: (e) => { e.preventDefault(); wykonajAkcje(); } },
       h("div", { klasa: "okno-tresc" },
         pytanie ? h("p", { klasa: "okno-pytanie-w-tresci" }, h("strong", null, pytanie)) : null,
+        krytyczne ? h("p", { klasa: "okno-naprawy-krytyczne", klucz: "okno-krytyczne", rola: "alert" }, ikona("krytyczne"), h("span", null, h("strong", null, PREFIKS_KRYTYCZNEGO), krytyczne)) : null,
         h("dl", { klasa: "okno-fakty" }, fakty.filter((f) => f[1] !== null && f[1] !== undefined && f[1] !== "").map((f) => [h("dt", { klucz: "fakt|" + f[0] + "|t" }, f[0]), h("dd", { klasa: f[2] === "mono" ? "mono okno-mono" : null, klucz: "fakt|" + f[0] + "|d" }, f[1])])),
         h("dl", { klasa: "okno-naprawy-ocena-akcji" },
           wierszOceny("Co się stanie", coSieStanie.map((t) => h("p", null, t)), "co"),

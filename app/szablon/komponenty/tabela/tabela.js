@@ -98,7 +98,7 @@ document.addEventListener("keydown", (e) => {
 /* ---------- Tabela: priorytety kolumn, tryb kart na wąskim ekranie, nawigacja strzałkami ---------- */
 
 /* Fokus z klawiatury trafia na komórkę siatki, a nie na jej wnętrze, więc opis komórki obejmuje też opisy
-   wskaźników w środku (blokady procesów chronionych, plakietki stanów, pełne polecenia). */
+   wskaźników w środku (opis procesu bez sygnału, plakietki stanów, pełne polecenia). */
 function opisKomorki(td) {
   const wewnetrzne = Array.from(td.querySelectorAll("[data-opis]"))
     .filter((el) => !el.closest("button, a[href], input"))

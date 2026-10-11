@@ -179,6 +179,8 @@ function mozeBycPrzywrocony(t, w) {
   return !!kopia && t.sciezka !== kopia.katalog && (w.typ === "plik" || w.typ === "katalog" || w.typ === "dowiazanie");
 }
 
+const OSTRZEZENIE_WPISU_KRYTYCZNEGO = "Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
+
 function wierszPliku(t, w, tylkoOdczyt) {
   const pl = app.pliki;
   const sciezka = polaczSciezke(t.sciezka, w.nazwa);
@@ -190,7 +192,8 @@ function wierszPliku(t, w, tylkoOdczyt) {
     nazwa = h("span", { klasa: "przycisk-rzad", klucz: "nazwa-edycja" },
       polePlikow("nowa-nazwa|" + w.nazwa, pl.zmianaNazwy.nowa, (v) => { pl.zmianaNazwy.nowa = v; }, zatwierdz, () => { pl.zmianaNazwy = null; odswiezWidok(); }, "Nowa nazwa"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: zatwierdz }, "Zapisz"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zmianaNazwy = null; odswiezWidok(); } }, "Anuluj"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zmianaNazwy = null; odswiezWidok(); } }, "Anuluj"),
+      w.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-nazwa", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_WPISU_KRYTYCZNEGO) : null);
   } else if (katalogowy) {
     nazwa = h("a", { href: adresPlikow(t.serwer, sciezka), klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ikona(ik), h("span", null, w.nazwa));
   } else if (w.typ === "plik" || w.typ === "dowiazanie") {
@@ -210,7 +213,8 @@ function wierszPliku(t, w, tylkoOdczyt) {
     akcje = h("span", { klasa: "przycisk-rzad", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
         onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń")),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"),
+      w.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_WPISU_KRYTYCZNEGO) : null);
   } else {
     akcje = h("span", { klasa: "tabela-plikow-akcje", klucz: "akcje" },
       mozeBycEdytowany(w) ? h("a", { href: adresEdycji(t.serwer, sciezka), klasa: "link-akcji", "aria-label": "Edytuj " + w.nazwa }, "Edytuj") : null,

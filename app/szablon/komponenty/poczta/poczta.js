@@ -594,9 +594,10 @@ export function widokKontaPoczty(t) {
     { etykieta: "Stan", wartosc: k.administrator ? "Administrator" : (k.wylaczone ? "Wyłączone" : (k.limit_b && k.rozmiar_b >= 0.9 * k.limit_b ? "Prawie pełne" : "Aktywne")), slowna: true },
     { etykieta: "Utworzone", wartosc: dataGodzina(k.utworzono) || "—", slowna: true },
   ];
-  const zmiany = k.administrator
-    ? [komunikat("info", "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Jego ustawień nie zmienia się z tej strony.")]
-    : [blokHaslaKonta(k, f), blokLimituKonta(k, f), blokAliasowKonta(k, f), blokWylaczeniaKonta(k), blokUsunieciaKonta(k, f)];
+  const zmiany = [
+    k.administrator ? komunikat("krytyczne", "To konto administracyjne serwera pocztowego, którego używa diagnostyka. Zmiana jego hasła, wyłączenie albo usunięcie odetnie diagnostykę od serwera pocztowego: strona Poczta przestanie działać, dopóki konta nie naprawisz w konsoli serwera pocztowego.") : null,
+    blokHaslaKonta(k, f), blokLimituKonta(k, f), blokAliasowKonta(k, f), blokWylaczeniaKonta(k), blokUsunieciaKonta(k, f),
+  ];
   return Object.assign(baza, {
     statystyki: kafle,
     akcjePasma: [h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresSkrzynki(k.id), klucz: "poczta|konto|skrzynka", opis: "Pokazuje wiadomości z tej skrzynki, tylko do odczytu." }, "Otwórz skrzynkę")],

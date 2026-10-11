@@ -11,6 +11,8 @@
   .okno-naprawy-lista-ostrzezen { display: grid; gap: 8px; }
   .okno-naprawy-lista-ostrzezen li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); font-weight: 600; font-size: 0.875rem; }
   .okno-naprawy-lista-ostrzezen svg { margin-top: 3px; }
+  .okno-naprawy-krytyczne { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 14px; background: var(--krytyczne-tlo); color: var(--krytyczne); border: 1px solid var(--krytyczne-linia); font-size: 0.875rem; }
+  .okno-naprawy-krytyczne svg { flex: none; margin-top: 3px; }
   @media (max-width: 599px) {
     .okno-naprawy-ocena-wiersz { grid-template-columns: minmax(0, 1fr); }
   }

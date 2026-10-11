@@ -11,7 +11,7 @@ import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
-import { blokadaWKomorce, przyciskAkcji } from "../przycisk/przycisk.js";
+import { niemozliwoscWKomorce, przyciskAkcji } from "../przycisk/przycisk.js";
 import { notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { podsumowaniePorzadku } from "../procesy/procesy.js";
 import { plakietkaStanuSesji } from "../uslugi/uslugi.js";
@@ -91,7 +91,7 @@ export function nazwaSesji(x) {
 export function procesSesji(x) {
   return {
     pid: x.pid, start: x.start, nazwa: x.nazwa ? "sesja Claude " + x.nazwa : "sesja Claude (PID " + x.pid + ")", uzytkownik: x.konto, grupa: "sesja Claude",
-    pamiec_b: x.pamiec_b, od: x.od, akcje: x.akcje, blokada: x.blokada, blokada_rodzaj: x.blokada_rodzaj, skutek: x.skutek, ryzyko: x.ryzyko, polecenie: null, powod: null,
+    pamiec_b: x.pamiec_b, od: x.od, akcje: x.akcje, niemozliwe: x.niemozliwe, niemozliwe_rodzaj: x.niemozliwe_rodzaj, w_uzyciu: x.w_uzyciu, krytyczny: x.krytyczny, krytyczny_rodzaj: x.krytyczny_rodzaj, skutek: x.skutek, ryzyko: x.ryzyko, polecenie: null, powod: null,
   };
 }
 
@@ -126,7 +126,7 @@ export function tekstSesjiClaude(x) {
 function stanWierszaSesji(p) {
   if (!p) return "zapisana";
   if (p.stan_sesji === "bezczynna" || p.stan_sesji === "aktywna") return p.stan_sesji;
-  return p.blokada_rodzaj === "sesja-aktywna" ? "aktywna" : "bezczynna";
+  return p.w_uzyciu === true ? "aktywna" : "bezczynna";
 }
 
 export function wierszSesjiClaude(serwer, zapis, proces) {
@@ -199,7 +199,7 @@ function kontekstUsunSesje(r) {
 
 function kontekstZakonczSesje(r) {
   const p = r.proces;
-  const wUzyciu = p.blokada_rodzaj === "sesja-aktywna";
+  const wUzyciu = p.w_uzyciu === true;
   return {
     serwer: r.serwer, akcja: AKCJA_ZAKONCZ_SESJE, cel: { pid: p.pid, start: p.start }, kicker: "Sesje Claude", tytul: wUzyciu ? "Zakończyć sesję w użyciu?" : "Zakończyć sesję?", przycisk: "Zakończ sesję",
     fakty: [["Serwer", r.serwer], ["Sesja", r.tytul || "bez tytułu"], ["Konto", tekstLub(p.konto, null)], ["PID", String(p.pid)], ["Katalog roboczy", tekstLub(p.katalog_roboczy, null)]],
@@ -229,7 +229,7 @@ export function przyciskiSesjiClaude(r, opcje) {
       dziala: () => otworzOknoAkcji(kontekstZakonczSesje(r)),
     }));
   } else if (r.proces) {
-    lista.push(blokadaWKomorce(r.proces, "sesje-claude|" + r.klucz + "|blokada"));
+    lista.push(niemozliwoscWKomorce(r.proces, "sesje-claude|" + r.klucz + "|blokada"));
   } else if (r.zapis) {
     lista.push(przyciskAkcji({
       klucz: "sesje-claude|" + r.klucz + "|usun", tekst: o.duze ? "Usuń do kosza" : "Usuń", maly: !o.duze, wSiatce: !o.duze, wariant: o.duze ? "przycisk-niebezpieczny" : null,
@@ -358,7 +358,7 @@ export function trescSesje(ctx) {
     statystyki: [
       { etykieta: "Działające sesje", wartosc: String(glowne.length), kontekst: "procesy Claude na tym serwerze" },
       { etykieta: "Bezczynne", wartosc: String(glowne.filter((x) => x.stan_sesji === "bezczynna").length), kontekst: "proces działa, sesja czeka", opis: OPISY.stanySesjiClaude.bezczynna },
-      { etykieta: "W użyciu", wartosc: String(procesy.filter((x) => x.blokada_rodzaj === "sesja-aktywna").length), opis: "Sesje, w których niedawno trwała praca. Zakończenie takiej sesji wymaga wpisania słowa „zakończ”." },
+      { etykieta: "W użyciu", wartosc: String(procesy.filter((x) => x.w_uzyciu === true).length), opis: "Sesje, w których niedawno trwała praca. Zakończenie takiej sesji wymaga wpisania słowa „zakończ”." },
       { etykieta: "Zapisane na dysku", wartosc: zapisane ? String(zapisane.length) : "—", kontekst: zapisane ? bajty(zapisane.reduce((a, s) => a + liczbaLub(s.rozmiar_b, 0), 0)) : null, opis: "Sesje zapisane w katalogach sesji kont i w katalogach konfiguracji Claude wszystkich kont tego serwera." },
       { etykieta: "Pamięć razem", wartosc: bajty(razem), slowna: true, opis: OPISY.kolumny.sesje.pamiec },
       ...(podsumowaniePorzadku(ctx.st) ? [{
@@ -527,7 +527,7 @@ export function widokSesjiZapisanej(t, ctx) {
     ]),
     akcja: panelAkcji({
       zdanie: proces ? "Sesja działa. Możesz zakończyć jej proces; rozmowa zostanie zapisana i da się ją wznowić." : "Proces sesji nie działa. Możesz przejrzeć jej przebieg, wznowić ją albo usunąć do kosza.",
-      ryzyko: proces ? (proces.blokada_rodzaj === "sesja-aktywna" ? { poziom: "wysokie", powod: "W sesji niedawno trwała praca; zakończenie ją przerwie." } : { poziom: "srednie", powod: "Sesja czeka na użytkownika." }) : { poziom: "niskie", powod: "Usunięcie przenosi pliki sesji do kosza." },
+      ryzyko: proces ? (proces.w_uzyciu === true ? { poziom: "wysokie", powod: "W sesji niedawno trwała praca; zakończenie ją przerwie." } : { poziom: "srednie", powod: "Sesja czeka na użytkownika." }) : { poziom: "niskie", powod: "Usunięcie przenosi pliki sesji do kosza." },
       cofniecie: proces ? "Częściowo: rozmowę można wznowić poleceniem claude --resume." : "Tak, przed najbliższym czyszczeniem kosza.",
       przyciski: [przyciskiSesjiClaude(r, { duze: true, bezKatalogu: true })], blokadaNapraw: ctx.blokada,
     }),

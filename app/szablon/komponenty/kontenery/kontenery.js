@@ -198,9 +198,9 @@ Object.assign(OPISY.kolumny.kontenery, {
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
-  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia i wpisania nazwy kontenera. Kontenerów chronionych (bazy danych, poczta, brama) nie można zatrzymać z tej strony.",
-  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia, a przy kontenerze chronionym także wpisania jego nazwy.",
-  usunKontener: "Usuwa zatrzymany kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia i wpisania nazwy kontenera. Działającego ani chronionego kontenera nie można usunąć z tej strony.",
+  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia i wpisania nazwy kontenera. Zatrzymanie kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
+  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia. Restart kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
+  usunKontener: "Usuwa zatrzymany kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia i wpisania nazwy kontenera. Usunąć można tylko kontener zatrzymany.",
   odswiezMontowania: "Pobiera od Dockera listę woluminów i katalogów podłączonych do kontenerów jeszcze raz. Niczego nie zmienia.",
   pobierzDziennikKontenera: "Pobiera końcowe wiersze dziennika kontenera od Dockera. Hasła i tokeny są zasłonięte. Niczego nie zmienia.",
 });
@@ -317,10 +317,9 @@ export function sekcjaMontowanKontenera(ctx, c) {
 }
 
 function dostepneDzialaniaKontenera(c) {
-  if (c.chroniony && (c.stan === "dziala" || c.stan === "restartuje")) return ["restartuj-kontener"];
   if (c.stan === "dziala") return ["restartuj-kontener", "zatrzymaj-kontener"];
   if (c.stan === "restartuje") return ["zatrzymaj-kontener"];
-  if (c.stan === "zatrzymany") return c.chroniony ? ["uruchom-kontener"] : ["uruchom-kontener", "usun-kontener"];
+  if (c.stan === "zatrzymany") return ["uruchom-kontener", "usun-kontener"];
   return [];
 }
 
@@ -345,14 +344,12 @@ export function panelKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
   if (!akcje.length) return { blokada: "Kontener jest wstrzymany albo w nietypowym stanie, więc ta strona nie oferuje na nim działań.", zamiast: "Wznowienie wstrzymanego kontenera wykonuje się w terminalu serwera." };
   const dziala = c.stan === "dziala";
-  const chronionyZatrzymany = !!c.chroniony && c.stan === "zatrzymany";
-  const chroniony = !!c.chroniony && (dziala || c.stan === "restartuje");
+  const krytyczny = !!c.krytyczny;
   const mozeUsunac = akcje.includes("usun-kontener");
+  const dopisek = krytyczny ? " To kontener krytyczny (baza danych, poczta albo brama): okno potwierdzenia opisze skutek." : "";
   return {
-    zdanie: chroniony ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić ponownie, po wpisaniu jego nazwy."
-      : (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie."
-        : (mozeUsunac ? "Możesz uruchomić ten kontener albo usunąć go na dobre." : (chronionyZatrzymany ? "To kontener chroniony (baza danych, poczta albo brama): można go tylko uruchomić, nie można go usunąć z tej strony." : "Możesz uruchomić ten kontener."))),
-    ryzyko: chroniony ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i na czas restartu stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." }
+    zdanie: (dziala ? "Możesz zatrzymać ten kontener albo uruchomić go ponownie." : (mozeUsunac ? "Możesz uruchomić ten kontener albo usunąć go na dobre." : "Możesz uruchomić ten kontener.")) + dopisek,
+    ryzyko: krytyczny && (dziala || c.stan === "restartuje") ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i po jego zatrzymaniu albo restarcie stracą połączenie." } : dziala ? { poziom: "srednie", powod: "Zatrzymanie albo restart przerywa pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." }
       : (mozeUsunac ? { poziom: "srednie", powod: "Uruchomienie jest bezpieczne, ale usunięcie kasuje kontener razem z plikami zapisanymi tylko w nim." } : { poziom: "niskie", powod: "Uruchamia kontener zatrzymany wcześniej." }),
     cofniecie: dziala ? "Kontener można uruchomić z powrotem tym samym przyciskiem; dane w wolumenach zostają."
       : (mozeUsunac ? "Uruchomienie można cofnąć zatrzymaniem. Usunięcia nie da się cofnąć: kontener trzeba utworzyć od nowa z obrazu, a pliki zapisane tylko w nim przepadają." : "Kontener można zatrzymać z powrotem tym samym przyciskiem."),

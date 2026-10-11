@@ -9,7 +9,6 @@ import { komunikat } from "../komunikat/komunikat.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import {
-  blokadaWKomorceZarzadzania,
   formularzZarzadzania,
   kontekstZarzadzania,
   poleTekstowe,
@@ -41,7 +40,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     zrodlo: "Skąd ruch jest przepuszczany. „Anywhere” oznacza każdy adres.",
     komentarz: "Opis reguły zapisany przy jej dodaniu.",
     wersje: "Czy reguła działa dla adresów IPv4, IPv6 albo obu.",
-    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły obejmujące port SSH albo diagnostyki, reguły bez portu oraz reguły na łączach WireGuard i sieci prywatnej są chronione.",
+    akcja: "Usunięcie reguły wymaga dwóch potwierdzeń. Reguły obejmujące port SSH albo diagnostyki, reguły bez portu oraz reguły na łączach WireGuard i sieci prywatnej też można usunąć: okno potwierdzenia opisze wtedy, kogo to odetnie od serwera.",
   },
 });
 
@@ -55,7 +54,7 @@ Object.assign(OPISY.zarzadzanie.pola, {
   protokolReguly: "Protokół, którego dotyczy reguła. „Dowolny” obejmuje TCP i UDP.",
   zrodloReguly: "Adres IP albo sieć w zapisie 10.0.0.0/24, z której ruch ma być przepuszczany. Puste pole oznacza każdy adres.",
   interfejsReguly: "Nazwa interfejsu sieciowego, którego dotyczy reguła, np. eth0 albo danaco-vrack. Puste pole oznacza każdy interfejs.",
-  komentarzReguly: "Krótki opis reguły, do 80 znaków, bez apostrofu. Opis nie wpływa na to, czy reguła jest chroniona.",
+  komentarzReguly: "Krótki opis reguły, do 80 znaków, bez apostrofu. Opis nie wpływa na ocenę skutków usunięcia reguły.",
 });
 
 KONTEKSTY_ZARZADZANIA["dodaj-regule-zapory"] = {
@@ -145,7 +144,6 @@ export function ocenaObszaruZapora(ctx) {
 
 function wierszeZapory(ctx, reguly) {
   return reguly.map((r) => {
-    const chroniona = tekstLub(r.powod_ochrony, null);
     const wersje = [r.ipv4 ? "IPv4" : null, r.ipv6 ? "IPv6" : null].filter(Boolean).join(", ");
     const blokujaca = r.dzialanie === "DENY" || r.dzialanie === "REJECT";
     return {
@@ -156,9 +154,7 @@ function wierszeZapory(ctx, reguly) {
         zrodlo: { tresc: h("span", { klasa: "mono tabela-mono" }, r.zrodlo === "Anywhere" ? "Każdy adres" : ((r.zrodlo === "0.0.0.0/0" || r.zrodlo === "::/0") ? "Cały internet (" + r.zrodlo + ")" : r.zrodlo)), opis: r.zrodlo },
         komentarz: tekstLub(r.komentarz, "—"),
         wersje: wersje || "—",
-        akcja: chroniona
-          ? blokadaWKomorceZarzadzania("zapora|" + r.numery.join("-") + "|ochrona", "Chroniona", chroniona)
-          : przyciskAkcji({
+        akcja: przyciskAkcji({
             klucz: "zapora|" + r.numery.join("-") + "|usun", tekst: blokujaca ? "Zdejmij blokadę" : "Usuń regułę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
             etykietaDostepna: (blokujaca ? "Zdejmij blokadę zapory " : "Usuń regułę zapory ") + tekstLub(r.cel_opis, r.cel) + " " + tekstLub(r.zrodlo_opis, r.zrodlo) + " na serwerze " + ctx.nazwa,
             opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : (blokujaca ? OPISY.zarzadzanie.przyciski.zdejmijBlokade : OPISY.zarzadzanie.przyciski.usunRegule),
@@ -322,7 +318,7 @@ export function trescZapora(ctx) {
       { etykieta: "Zapora", wartosc: d.aktywna ? "Włączona" : "Wyłączona", slowna: true, plakietka: d.aktywna ? null : plakietka("uwaga", "Wyłączona") },
       { etykieta: "Reguły", wartosc: String(reguly.length) },
       { etykieta: "Ruch przychodzący", wartosc: nazwyPolityk[domyslne.incoming] || "—", slowna: true, kontekst: "bez pasującej reguły" },
-      { etykieta: "Chronione", wartosc: String(reguly.filter((r) => r.powod_ochrony).length), kontekst: "SSH, diagnostyka, sieć prywatna" },
+      { etykieta: "Krytyczne", wartosc: String(reguly.filter((r) => r.krytyczna).length), kontekst: "SSH, diagnostyka, sieć prywatna" },
       { etykieta: "Porty Dockera", wartosc: d.docker && d.docker.dostepny ? String(tablica(d.docker.porty).filter((p) => p.zasieg === "swiat").length) : "—", kontekst: "dostępne z internetu mimo UFW" },
     ],
     tresc: [

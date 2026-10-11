@@ -116,7 +116,7 @@ export function liczbaZadanZBledem(st) {
   return zadaniaZStanu(st).filter(bladZadania).length;
 }
 
-const OPIS_ZADANIA_BEZ_URUCHOMIENIA = "Tego zadania nie można uruchomić z tej strony: nie ma usługi do uruchomienia albo uruchamia ponownie lub wyłącza serwer.";
+const OPIS_ZADANIA_BEZ_URUCHOMIENIA = "Tego zadania nie można uruchomić z tej strony: nie ma usługi, którą można uruchomić.";
 
 function przyciskUruchomZadania(z, ctx, opcje) {
   const o = opcje || {};
@@ -137,9 +137,6 @@ function przyciskZmianyZadania(z, ctx) {
     return h("span", { klasa: "przycisk-blokada", klucz: "zadania|" + z.zadanie + "|zmiana-blokada", opis: powod }, ikona("blokada"), h("span", null, "Bez zmiany"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
   }
   if (z.wlaczone) {
-    if (z.chronione) {
-      return h("span", { klasa: "przycisk-blokada", klucz: "zadania|" + z.zadanie + "|chronione", opis: OPISY.zadania.chronione }, ikona("blokada"), h("span", null, "Chronione"), h("span", { klasa: "tylko-czytnik" }, ": " + OPISY.zadania.chronione));
-    }
     return przyciskAkcji({
       klucz: "zadania|" + z.zadanie + "|wylacz", tekst: "Wyłącz zadanie", maly: false, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
       etykietaDostepna: "Wyłącz zadanie " + nazwaZadania(z), opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zadania.wylacz,
@@ -337,7 +334,7 @@ export function widokZadanie(t) {
     skrot: kartaSkrotu([
       ["Timer", z.wlaczone ? "włączony" : "wyłączony", OPISY.zadania.stany[z.wlaczone ? "wlaczone" : "wylaczone"]],
       ["Ostatnie uruchomienie", z.ostatnie ? dataGodzina(z.ostatnie) : null], ["Wynik", m[1]], ["Czas trwania", Number.isFinite(z.czas_trwania_s) ? czasTrwaniaZadania(z.czas_trwania_s) : null],
-      ["Następne uruchomienie", z.nastepne ? dataGodzina(z.nastepne) : null], ["Ochrona", z.chronione ? "chronione przed wyłączeniem" : null, OPISY.zadania.chronione],
+      ["Następne uruchomienie", z.nastepne ? dataGodzina(z.nastepne) : null], ["Ważność dla serwera", z.krytyczne ? "krytyczne: przed wyłączeniem zobaczysz skutek" : null, OPISY.zadania.krytyczne],
     ]),
     akcja: zywe ? panelAkcji({
       zdanie: z.dziala_teraz ? "Zadanie właśnie trwa. Jego wynik pojawi się tu po zakończeniu." : "Możesz uruchomić zadanie od razu, poza harmonogramem, albo włączyć lub wyłączyć jego timer.",

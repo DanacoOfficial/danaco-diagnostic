@@ -12,6 +12,8 @@
   .tabela-plikow-nazwa svg { width: 18px; height: 18px; flex: none; color: var(--tekst-2); }
   .tabela-plikow-cel-dowiazania { display: block; margin-left: 28px; color: var(--tekst-2); font-size: 0.75rem; overflow-wrap: anywhere; }
   .tabela-plikow-akcje { display: inline-flex; gap: 14px; }
+  .tabela-plikow-krytyczny { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; padding: 8px 12px; background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia); font-size: 0.8125rem; font-weight: 600; text-align: left; white-space: normal; }
+  .tabela-plikow-krytyczny svg { flex: none; margin-top: 2px; }
   .tabela-plikow-kol-wybor { width: 2.5rem; text-align: center; }
   .tabela-plikow-kol-wybor input { width: 18px; height: 18px; accent-color: var(--przycisk-tlo); }
   .tabela-plikow tr.tabela-plikow-zaznaczony td { background: var(--powierzchnia-chlodna); }

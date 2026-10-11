@@ -120,8 +120,6 @@ export const KOLEJNOSC_DZIALAN_USLUG = ["uruchom-usluge", "restart-uslugi", "zat
 
 const DZIALANIA_USLUG_NA_LISCIE = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge"];
 
-const OPIS_USLUGI_CHRONIONEJ = "Tej usługi nie można uruchomić ponownie z tej strony: jest chroniona (np. SSH, systemd, Docker).";
-
 export const ETYKIETY_PLIKU_USLUGI = { enabled: "tak", "enabled-runtime": "tak (do ponownego uruchomienia serwera)", disabled: "nie", static: "nie (usługa wbudowana)", masked: "nie (usługa zamaskowana)", indirect: "nie (uruchamia ją inna jednostka)", generated: "nie (usługa utworzona przez system)" };
 
 function uslugiGlowne(st) {
@@ -134,16 +132,20 @@ export function akcjeUslugi(u) {
 
 export function blokadyUslugi(u) {
   if (u.blokady && typeof u.blokady === "object" && !Array.isArray(u.blokady)) return u.blokady;
-  return Array.isArray(u.akcje) || u.restart_dozwolony ? {} : { "restart-uslugi": OPIS_USLUGI_CHRONIONEJ };
+  return {};
 }
 
 export function ryzykoUslugi(u, akcja) {
   if (akcja === "uruchom-usluge" || akcja === "wlacz-usluge-przy-starcie") return { poziom: "niskie", powod: "Zmiana nie przerywa niczego, co teraz działa." };
+  if (u.krytyczna === true && u.skutki_krytyczne && akcja !== "uruchom-usluge" && akcja !== "wlacz-usluge-przy-starcie" && (akcja !== "restart-uslugi" || u.stan === "dziala")) {
+    const skutek = akcja === "zatrzymaj-usluge" ? u.skutki_krytyczne.zatrzymanie : (akcja === "wylacz-usluge-przy-starcie" ? u.skutki_krytyczne.wylaczenie : u.skutki_krytyczne.restart);
+    if (skutek && !(akcja === "restart-uslugi" && u.jednostka === "danaco-diagnostic.service")) return { poziom: "wysokie", powod: "To usługa krytyczna dla serwera: " + skutek };
+  }
   if (akcja === "wylacz-usluge-przy-starcie") return u.stan === "dziala" ? { poziom: "srednie", powod: "Po ponownym uruchomieniu serwera usługa nie wstanie, a łatwo to przeoczyć." } : { poziom: "niskie", powod: "Usługa już teraz nie działa, a zmiana dotyczy tylko następnego uruchomienia serwera." };
   if (akcja === "zatrzymaj-usluge") return { poziom: "srednie", powod: "Usługa przestanie odpowiadać, a jej użytkownicy zobaczą przerwę w działaniu." };
   if (u.stan !== "dziala") return { poziom: "niskie", powod: "Usługa i tak nie działa poprawnie, więc ponowne uruchomienie niczego nie zepsuje." };
   if (u.jednostka === "danaco-diagnostic.service") return { poziom: "niskie", powod: "To usługa tej strony. Strona straci połączenie na kilka sekund i połączy się sama." };
-  if (blokadyUslugi(u)["zatrzymaj-usluge"]) return { poziom: "wysokie", powod: "Od tej usługi zależy działanie stron albo całego serwera, a błąd przy starcie byłby od razu widoczny." };
+  if (u.krytyczna === true) return { poziom: "wysokie", powod: "Od tej usługi zależy działanie stron albo całego serwera, a błąd przy starcie byłby od razu widoczny." };
   return { poziom: "srednie", powod: "Usługa działa i może być w użyciu: na kilka sekund przestanie odpowiadać, a trwające połączenia zostaną przerwane." };
 }
 
@@ -163,7 +165,7 @@ function przyciskiUslugiNaLiscie(u, ctx) {
   const blokady = blokadyUslugi(u);
   const powod = blokady["restart-uslugi"] || blokady["zatrzymaj-usluge"] || blokady["uruchom-usluge"];
   if (!powod) return h("span", { klasa: "przyciszone", klucz: "uslugi|" + u.jednostka + "|brak" }, "—");
-  return h("span", { klasa: "przycisk-blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: powod }, ikona("blokada"), h("span", null, u.zamaskowana ? "Zamaskowana" : "Chroniona"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+  return h("span", { klasa: "przycisk-blokada", klucz: "uslugi|" + u.jednostka + "|blokada", opis: powod }, ikona("blokada"), h("span", null, u.zamaskowana ? "Zamaskowana" : "Bez zmiany"), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }
 
 export function ocenaObszaruUslugi(ctx) {

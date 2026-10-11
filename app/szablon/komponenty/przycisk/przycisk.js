@@ -30,26 +30,19 @@ export function przyciskAkcji(o) {
   }, o.ikona ? ikona(o.ikona) : null, o.tekst);
 }
 
-const ETYKIETY_BLOKADY = {
-  "watek-jadra": "Wątek jądra", "pierwszy-proces": "Proces systemu", diagnostyka: "Usługa tej strony", "usluga-chroniona": "Usługa chroniona",
-  zombie: "Zakończony", "stan-d": "Czeka na dysk", "sesja-aktywna": "Sesja w użyciu",
-};
+/* Procesy, którym sygnał nic nie zrobi: wątek jądra i proces już zakończony. Żaden inny proces nie jest zablokowany. */
+const ETYKIETY_NIEMOZLIWOSCI = { "watek-jadra": "Wątek jądra", zombie: "Zakończony" };
 
-function etykietaBlokady(p) {
-  if (p && ETYKIETY_BLOKADY[p.blokada_rodzaj]) return ETYKIETY_BLOKADY[p.blokada_rodzaj];
-  const t = String((p && p.blokada) || "").toLowerCase();
+function etykietaNiemozliwosci(p) {
+  if (p && ETYKIETY_NIEMOZLIWOSCI[p.niemozliwe_rodzaj]) return ETYKIETY_NIEMOZLIWOSCI[p.niemozliwe_rodzaj];
+  const t = String((p && p.niemozliwe) || "").toLowerCase();
   if (t.includes("wątek jądra")) return "Wątek jądra";
-  if (t.includes("pierwszy proces systemu")) return "Proces systemu";
-  if (t.includes("usługa diagnostyki") || t.includes("usługi diagnostyki")) return "Usługa tej strony";
-  if (t.includes("sesja claude") || t.includes("sesji claude")) return "Sesja w użyciu";
-  if (t.includes("chronionej usługi")) return "Usługa chroniona";
   if (t.includes("(zombie)")) return "Zakończony";
-  if (t.includes("(stan d)")) return "Czeka na dysk";
-  return "Chroniony";
+  return "Bez sygnału";
 }
 
-export function blokadaWKomorce(p, klucz) {
-  const powod = tekstLub(p && p.blokada, "Tego procesu nie można zakończyć z tej strony.");
+export function niemozliwoscWKomorce(p, klucz) {
+  const powod = tekstLub(p && p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem.");
   return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod },
-    ikona("blokada"), h("span", null, etykietaBlokady(p)), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
+    ikona("blokada"), h("span", null, etykietaNiemozliwosci(p)), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }

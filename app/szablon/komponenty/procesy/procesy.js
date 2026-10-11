@@ -23,7 +23,7 @@ import { filtrListy, filtry, pasujeDoTekstu, pustyPoFiltrze, zmienFiltr } from "
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.js";
-import { blokadaWKomorce, przyciskAkcji } from "../przycisk/przycisk.js";
+import { niemozliwoscWKomorce, przyciskAkcji } from "../przycisk/przycisk.js";
 import { ETYKIETY_RYZYKA, KATEGORIE_PROCESOW, ROLE_PROCESOW, komorkaGrupy, notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import {
   STANY_SESJI_CLAUDE,
@@ -61,8 +61,9 @@ function opisZakonczenia(p, nadrzedny) {
   const ryzyko = ryzykoProcesu(p);
   const cel = nadrzedny ? "program nadrzędny zakończonego procesu: " + p.nazwa + " (PID " + p.pid + ")" : "proces " + p.nazwa + " (PID " + p.pid + ")";
   let t = "Zakończy " + cel + ". Najpierw system poprosi go o zamknięcie, a jeśli po 10 sekundach nadal działa, wymusi zakończenie. ";
+  if (p.krytyczny) t += "To proces krytyczny dla serwera. ";
   if (p.skutek) t += p.skutek + " ";
-  t += "Niezapisane dane tego procesu przepadną, a zakończenia nie da się cofnąć. Ryzyko: " + ETYKIETY_RYZYKA[ryzyko.poziom] + ". Wymaga potwierdzenia.";
+  t += "Niezapisane dane tego procesu przepadną, a zakończenia nie da się cofnąć. Ryzyko: " + ETYKIETY_RYZYKA[ryzyko.poziom] + ". Wymaga potwierdzenia (przyciski „Zakończ” i „Anuluj”).";
   return t;
 }
 
@@ -73,7 +74,7 @@ export function mozeZakonczyc(p) {
 export function przyciskProcesu(p, ctx, nadrzedny, klucz, opcje) {
   const o = opcje || {};
   if (!Array.isArray(p.akcje)) return h("span", { klasa: "brak" }, "—");
-  if (!mozeZakonczyc(p)) return blokadaWKomorce(p, klucz);
+  if (!mozeZakonczyc(p)) return niemozliwoscWKomorce(p, klucz);
   return przyciskAkcji({
     klucz, tekst: o.tekst || (nadrzedny ? "Zakończ nadrzędny" : "Zakończ"), maly: o.maly !== false, wSiatce: o.wSiatce !== false,
     wariant: o.wariant, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
@@ -241,7 +242,7 @@ function kontekstZakonczPozostalosci(g, serwer) {
 function przyciskPozostalosci(g, ctx, duzy) {
   if (!g.pozostalosc) return h("span", { klasa: "brak" }, "—");
   if (!g.mozna_zakonczyc) {
-    return h("span", { klasa: "przycisk-blokada tabela-blokada", klucz: "porzadek|" + g.id + "|blokada", opis: tekstLub(g.blokada, "Procesów tej grupy nie można zakończyć z tej strony.") }, ikona("blokada"), "Chroniona");
+    return h("span", { klasa: "przycisk-blokada tabela-blokada", klucz: "porzadek|" + g.id + "|blokada", opis: tekstLub(g.powod_pominiecia, "Zbiorczo nie ma tu czego kończyć. Poszczególne procesy grupy kończysz osobno, przyciskiem przy procesie.") }, ikona("blokada"), "Tylko pojedynczo");
   }
   return przyciskAkcji({
     klucz: "porzadek|" + g.id + "|akcja", tekst: "Zakończ pozostałość", maly: !duzy, wSiatce: !duzy, wariant: duzy ? "przycisk-niebezpieczny" : null,

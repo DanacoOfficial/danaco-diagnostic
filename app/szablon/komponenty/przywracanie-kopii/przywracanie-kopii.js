@@ -240,7 +240,7 @@ async function wczytajPlanPrzywracania(katalog) {
     moje.plan = w.dane;
     if (!katalog) moje.katalog = w.dane.katalog || "";
     const istnieje = !!(w.dane.cel && w.dane.cel.typ);
-    const moznaZastapic = !!(w.dane.do_kosza && !w.dane.chroniony);
+    const moznaZastapic = !!w.dane.do_kosza;
     if (!istnieje) moje.konflikt = null;
     else if (moje.konflikt !== "zamien" && moje.konflikt !== "nowa-nazwa") moje.konflikt = moznaZastapic ? "zamien" : "nowa-nazwa";
     else if (moje.konflikt === "zamien" && !moznaZastapic) moje.konflikt = "nowa-nazwa";
@@ -315,14 +315,14 @@ function opisWpisuPrzywracania(w) {
 
 function wyborKonfliktuPrzywracania(plan) {
   const moje = prz;
-  const moznaZastapic = !!(plan.do_kosza && !plan.chroniony);
-  const powodBrakuZastapienia = plan.chroniony ? "Ten wpis jest chroniony, więc nie można go zastąpić." : "Na tym serwerze obecna wersja nie trafiłaby do kosza, więc nie zostanie zastąpiona.";
+  const moznaZastapic = !!plan.do_kosza;
+  const powodBrakuZastapienia = "Na tym serwerze obecna wersja nie trafiłaby do kosza, więc nie zostanie zastąpiona.";
   const opcja = (wartosc, tytul, opis, wylaczone) => h("label", { klasa: "przywracanie-kopii-opcja", klucz: "prz|konflikt|" + wartosc },
     h("input", { type: "radio", name: "prz-konflikt", value: wartosc, checked: moje.konflikt === wartosc ? true : null, disabled: wylaczone || moje.praca ? true : null, onchange: () => { moje.konflikt = wartosc; rysujPrzywracanie(); } }),
     h("span", null, h("strong", null, tytul), h("span", { klasa: "przyciszone" }, opis)));
   return h("fieldset", { klasa: "uprawnienia-sekcja", klucz: "prz|wybor" },
     h("legend", null, "Co zrobić z obecną wersją"),
-    opcja("zamien", "Zastąp ją wersją z kopii", moznaZastapic ? "Obecna wersja trafi do kosza serwera i będzie można ją stamtąd przywrócić." : powodBrakuZastapienia, !moznaZastapic),
+    opcja("zamien", "Zastąp ją wersją z kopii", moznaZastapic ? "Obecna wersja trafi do kosza serwera i będzie można ją stamtąd przywrócić." + (plan.wpis_krytyczny ? " Uwaga: to wpis krytyczny dla serwera (katalog systemowy albo usług Danaco), więc zastąpienie może uszkodzić system albo zatrzymać usługi." : "") : powodBrakuZastapienia, !moznaZastapic),
     opcja("nowa-nazwa", "Zachowaj obie", "Wersja z kopii dostanie nową nazwę z datą; obecna zostaje bez zmian."));
 }
 

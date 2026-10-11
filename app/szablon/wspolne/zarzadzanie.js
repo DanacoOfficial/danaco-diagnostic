@@ -1,5 +1,5 @@
 import { app } from "./stale.js";
-import { h, ikona } from "./drzewo-dom.js";
+import { h } from "./drzewo-dom.js";
 import { OPISY } from "./opisy.js";
 import { komunikat, pustyKomunikat } from "../komponenty/komunikat/komunikat.js";
 import { dziennikKontenera, pobierzDziennikKontenera, pobierzMontowania } from "../komponenty/kontenery/kontenery.js";
@@ -86,8 +86,4 @@ export function poleWyboru(o) {
     h("label", { for: idPola }, o.etykieta),
     h("select", { id: idPola, klucz: "zarz|wybor|" + o.klucz, opis: o.opis, onchange: (e) => o.zmiana(e.target.value) },
       o.opcje.map(([wartosc, tekst]) => h("option", { value: wartosc, selected: wartosc === o.wartosc ? true : null, klucz: "zarz|opcja|" + o.klucz + "|" + wartosc }, tekst))));
-}
-
-export function blokadaWKomorceZarzadzania(klucz, etykieta, powod) {
-  return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod }, ikona("blokada"), h("span", null, etykieta), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }

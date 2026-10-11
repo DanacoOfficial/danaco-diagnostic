@@ -444,7 +444,7 @@ function widokOgolne() {
   return [h("div", { klasa: "okno-tresc" },
     d.kosz ? komunikat("info", "To wpis z kosza, tylko do odczytu.") : null,
     d.kopia ? komunikat("info", "To wpis z kopii z " + etykietaKopii(d.kopia) + ", tylko do odczytu. Przywrócenie z kopii jest w zakładce Operacje.") : null,
-    d.chroniony && !d.kosz && !d.kopia ? komunikat("info", "Ten wpis jest chroniony: nie można go usunąć, przenieść ani zmienić jego nazwy.") : null,
+    d.krytyczny && !d.kosz && !d.kopia ? komunikat("uwaga", KOMUNIKAT_WPISU_KRYTYCZNEGO) : null,
     faktyWl(wiersze)), stopkaWl()];
 }
 
@@ -583,10 +583,10 @@ function sekcjaPrzywracaniaWl(d) {
 
 function sekcjaNazwyWl(d, op, tylko) {
   if (tylko) return null;
-  const zablokowane = d.chroniony || !!wl.praca;
+  const zablokowane = !!wl.praca;
   return sekcjaWl("nazwa", "Zmień nazwę",
     poleWl("wl|nowa-nazwa", "Nowa nazwa", op.nowaNazwa, (v) => { op.nowaNazwa = v; }, zmienNazweWl, zablokowane),
-    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "nazwa" ? "Chwileczkę…" : "Zmień nazwę", zmienNazweWl, "wl|zmien-nazwe", { obrys: false, wylaczony: d.chroniony })));
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "nazwa" ? "Chwileczkę…" : "Zmień nazwę", zmienNazweWl, "wl|zmien-nazwe", { obrys: false })));
 }
 
 function sekcjaMiejscaWl(d, op, tylko) {
@@ -597,7 +597,7 @@ function sekcjaMiejscaWl(d, op, tylko) {
       poleWl("wl|katalog-celu", "Katalog docelowy", op.katalogCelu, (v) => { op.katalogCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete),
       poleWl("wl|nazwa-celu", "Nazwa w katalogu docelowym", op.nazwaCelu, (v) => { op.nazwaCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete)),
     h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
-      przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś", () => przeniesLubKopiujWl("przenies"), "wl|przenies", { obrys: false, wylaczony: d.chroniony }),
+      przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś", () => przeniesLubKopiujWl("przenies"), "wl|przenies", { obrys: false }),
       przyciskMalyWl(wl.praca === "kopiuj" ? "Chwileczkę…" : "Kopiuj", () => przeniesLubKopiujWl("kopiuj"), "wl|kopiuj")));
 }
 
@@ -615,19 +615,21 @@ function sekcjaZipWl(d, op, tylko) {
     h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "zip" ? "Pakuję…" : "Spakuj", () => spakujWl(null), "wl|spakuj", { obrys: false })));
 }
 
+const KOMUNIKAT_WPISU_KRYTYCZNEGO = "Ten wpis jest krytyczny dla serwera (katalog systemowy albo katalog usług Danaco): jego usunięcie, przeniesienie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi, które z niego korzystają.";
+
 function sekcjaUsunieciaWl(d, op, tylko) {
   if (tylko) return null;
-  const zablokowane = d.chroniony;
   let tresc;
   if (op.usuwanie === "potwierdz" || op.usuwanie === "trwale") {
     const trwale = op.usuwanie === "trwale";
     tresc = [
+      d.krytyczny ? komunikat("krytyczne", KOMUNIKAT_WPISU_KRYTYCZNEGO) : null,
       komunikat("uwaga", trwale ? "Ten wpis nie trafi do kosza na tym serwerze, więc usunięcie będzie trwałe." : "Wpis „" + wl.nazwa + "” zostanie przeniesiony do kosza."),
       h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
         przyciskMalyWl(wl.praca === "usun" ? "Chwileczkę…" : (trwale ? "Usuń na stałe" : "Usuń do kosza"), () => usunWpisWl(trwale), "wl|usun-potwierdz", { obrys: false, niebezpieczny: true }),
         przyciskMalyWl("Anuluj", () => { op.usuwanie = null; rysujWlasciwosci(); }, "wl|usun-anuluj"))];
   } else {
-    tresc = h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Usuń do kosza", () => { op.usuwanie = "potwierdz"; op.komunikat = null; rysujWlasciwosci(); }, "wl|usun", { niebezpieczny: true, wylaczony: zablokowane }));
+    tresc = h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Usuń do kosza", () => { op.usuwanie = "potwierdz"; op.komunikat = null; rysujWlasciwosci(); }, "wl|usun", { niebezpieczny: true }));
   }
   return sekcjaWl("usun", "Usuń", tresc);
 }
@@ -663,7 +665,7 @@ function widokOperacji() {
   return [h("div", { klasa: "okno-tresc" },
     d.kosz ? komunikat("info", "To wpis z kosza, tylko do odczytu. Przywróć go, żeby zmieniać.") : null,
     d.kopia ? komunikat("info", "To wpis z kopii z " + etykietaKopii(d.kopia) + ", tylko do odczytu. Można go pobrać albo przywrócić na serwer.") : null,
-    d.chroniony && !d.kosz && !d.kopia ? komunikat("info", "Ten wpis jest chroniony: nie można go usunąć, przenieść ani zmienić jego nazwy. Można go skopiować i spakować.") : null,
+    d.krytyczny && !d.kosz && !d.kopia ? komunikat("uwaga", KOMUNIKAT_WPISU_KRYTYCZNEGO) : null,
     op.komunikat ? komunikatOperacjiWl(op.komunikat) : null,
     op.konflikt ? widokKonfliktuWl() : null,
     SEKCJE_OPERACJI_WL.map((sekcja) => sekcja(d, op, tylko))), stopkaWl(true)];
