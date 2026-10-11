@@ -13,6 +13,8 @@ Kolejność zapisu (każdy krok może zakończyć się odmową bez śladu w repo
 """
 
 import contextlib
+import copy
+import hashlib
 import json
 import os
 import re
@@ -24,9 +26,10 @@ from typing import Any
 
 from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
 from .config_git import (
-    DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, WZOR_COMMITU,
-    WZOR_SCIEZKI_MIEJSCA, blokada_zapisu,
-    git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, sprawdz_stan_repozytorium, uruchom_polaczone, wersja_sciezki,
+    PLIKI_NOWEGO_UKLADU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
+    WZOR_COMMITU, blokada_zapisu,
+    git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, plik_dozwolony, rozbierz_plik_miejsca, sprawdz_stan_repozytorium,
+    uruchom_polaczone, wersja_sciezki,
 )
 from .kontekst import BladZrodla, Kontekst, iso
 from .eksplorator import BladPliku
@@ -43,6 +46,16 @@ LIMIT_ZLOZENIA_S = 240.0
 WZOR_IDENTYFIKATORA_PROPOZYCJI = re.compile(r"^[0-9a-f]{32}\Z")
 WZOR_MIEJSCA = re.compile(r"^([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)\Z")
 POLA_BEZPIECZENSTWA = ("uprawnienia.tryb", "terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec", "konto", "polityka", "rodzaj")
+# Pozycje silnika w tych plikach zmieniają uprawnienia, hooki, narzędzia albo flagi procesu, więc zmiana ma ryzyko średnie.
+PLIKI_BEZPIECZENSTWA_SILNIKA = ("ustawienia.json", "hooki.json", "narzedzia.json", "flagi.json")
+PRZEDROSTEK_SILNIKA = "silnik:"
+POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
+# Pola najwyższego poziomu `miejsce.json` w układzie nowym (schemat konfiguracji miejsca); pozostałe pola dawnego pliku miejsca mają tam
+# swoje miejsce w innych plikach i ustawia się je jako pozycje silnika.
+POLA_MIEJSCA_NOWEGO_UKLADU = (
+    "nazwa", "opis", "serwery", "konto", "uruchomienie", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
+    "konta_modelu", "pamiec", "jednostka",
+)
 
 
 def rozbierz_miejsce(wartosc: Any) -> tuple[str, str]:
@@ -79,27 +92,72 @@ def _tresc_sekcji(u: Ustawienia, projekt: str, miejsce: str, sekcja: str) -> str
         return None
 
 
+def _obraz(u: Ustawienia, projekt: str, miejsce: str) -> tuple[str, dict[str, dict[str, Any]]]:
+    """Układ miejsca i jego pliki (osiem obiektów, brak pliku = `{}`); nieczytelny plik nowego układu to odmowa zmiany."""
+    uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
+    if uklad == UKLAD_DAWNY:
+        return uklad, {**{n: {} for n in PLIKI_NOWEGO_UKLADU}, "miejsce.json": _wczytaj_pola(u, projekt, miejsce)}
+    pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad), uklad)
+    if bledy:
+        raise BladAkcji("cel-niedozwolony", f"Pliki miejsca {projekt}/{miejsce} są nieczytelne: {'; '.join(bledy)}")
+    return uklad, pliki
+
+
+def wersja_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
+    """Znacznik wersji miejsca do kontroli równoczesnej zmiany. Dawny układ: pełny skrót ostatniego zatwierdzenia katalogu miejsca. Nowy układ:
+    ten skrót i skrót treści wszystkich ośmiu plików (z brakiem pliku i dowiązaniem włącznie), więc zmiana dowolnego pliku miejsca, także
+    niezatwierdzona, zmienia znacznik."""
+    uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
+    zatwierdzenie = wersja_sciezki(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad)) or "brak"
+    if uklad == UKLAD_DAWNY:
+        return zatwierdzenie
+    katalog = config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad)
+    suma = hashlib.sha256()
+    for nazwa in PLIKI_NOWEGO_UKLADU:
+        plik = katalog / nazwa
+        try:
+            tresc = b"dowiazanie" if plik.is_symlink() else plik.read_bytes()
+        except FileNotFoundError:
+            tresc = b"brak"
+        except OSError:
+            tresc = b"nieczytelny"
+        suma.update(nazwa.encode("utf-8") + b"\0" + hashlib.sha256(tresc).digest())
+    return f"{zatwierdzenie}:{suma.hexdigest()[:16]}"
+
+
+def serializuj_plik(dane: dict[str, Any]) -> str:
+    """Plik nowego układu miejsca w formacie repozytorium."""
+    return json.dumps(dane, ensure_ascii=False, indent=2) + "\n"
+
+
 # --- odczyt miejsca do edycji ---------------------------------------------------------------------------------------
 
 
 def szczegoly_miejsca(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
-    """Pola, pełna treść sekcji, znacznik wersji, konfiguracja złożona na tym serwerze i ostatnie zmiany jednego miejsca."""
+    """Pola, pliki miejsca z układem, pełna treść sekcji (tylko układ dawny), znacznik wersji, konfiguracja złożona na tym serwerze i ostatnie
+    zmiany jednego miejsca. `pliki` to osiem plików nowego układu (w dawnym tylko `miejsce.json`, reszta pusta), `bledy_plikow` — pliki
+    nowego układu, których nie da się odczytać (zapis jest wtedy wstrzymany)."""
     projekt, miejsce = rozbierz_miejsce(identyfikator)
+    wersja = wersja_miejsca(u, projekt, miejsce)
     pola = _wczytaj_pola(u, projekt, miejsce)
+    uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
+    pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad), uklad)
+    pliki["miejsce.json"] = pola
     sekcje = []
-    for opis in config_katalog.sekcje_opis():
+    for opis in config_katalog.sekcje_opis() if uklad == UKLAD_DAWNY else ():
         surowa = _tresc_sekcji(u, projekt, miejsce, opis["sekcja"])
         tresc = config_rejestr.tresc_sekcji(surowa) if surowa is not None else ""
         sekcje.append({**opis, "istnieje": surowa is not None, "tresc": tresc, "wypelniona": bool(tresc), "znaki": len(tresc)})
     zlozone = config_rejestr.stan_zlozony(u, projekt, miejsce)
     return {
-        "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "pola": pola, "sekcje": sekcje,
-        "wersja": wersja_sciezki(u, katalog_miejsca_wzgledny(projekt, miejsce)) or "brak",
+        "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "uklad": uklad, "pola": pola, "pliki": pliki, "bledy_plikow": bledy,
+        "powod_tylko_odczytu": POWOD_DAWNEGO_UKLADU if uklad == UKLAD_DAWNY else None, "sekcje": sekcje,
+        "wersja": wersja,
         "zlozone": None if zlozone is None else {
             "rewizja": zlozone["rewizja"], "wersja_claude": zlozone["wersja_claude"], "elementy": zlozone["elementy"],
             "do_uzupelnienia": zlozone["do_uzupelnienia"], "zmienione_pliki": zlozone["zmienione_pliki"],
         },
-        "nieaktualne": config_rejestr.nieaktualne_zlozenie(u, {"projekt": projekt, "miejsce": miejsce, "pola": pola}, zlozone),
+        "nieaktualne": config_rejestr.nieaktualne_zlozenie(u, {"projekt": projekt, "miejsce": miejsce, "uklad": uklad, "pola": pola}, zlozone),
         "historia": config_historia.historia(u, {"miejsce": f"{projekt}/{miejsce}", "limit": 10})["zmiany"],
     }
 
@@ -145,15 +203,55 @@ def usun_propozycje(u: Ustawienia, identyfikator: str) -> None:
         (_katalog_propozycji(u) / f"{identyfikator}.json").unlink()
 
 
-def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, pola: dict[str, Any], zmiany_pol: Any, zmiany_tresci: Any, katalog: dict[str, Any]) -> tuple[dict[str, str], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Nowe pełne pliki miejsca (tylko zmienione), różnice pól i różnice treści."""
-    nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(pola, zmiany_pol or {}, katalog["pola"], katalog["opcje"]["modele"])
+def _zastosuj_silnik(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Zmiany pozycji silnika (`silnik:<id>`) nałożone przez `config_zmiany.zastosuj_silnik` (sprawdzenie wobec katalogu silnika, blokady,
+    wartości zakazane); wynik musi zawierać wyłącznie pliki nowego układu będące obiektami."""
+    zastosuj = getattr(config_zmiany, "zastosuj_silnik", None)
+    if zastosuj is None:
+        raise BladAkcji("blad-wykonania", "Ta wersja usługi nie ma jeszcze zapisu pozycji silnika.")
+    nowe, roznice = zastosuj(copy.deepcopy(pliki), zmiany)
+    if not isinstance(nowe, dict) or set(nowe) - set(PLIKI_NOWEGO_UKLADU) or not all(isinstance(d, dict) for d in nowe.values()):
+        raise BladAkcji("blad-wykonania", "Zmiana pozycji silnika dała pliki spoza układu miejsca.")
+    wynik = []
+    for roznica in roznice:
+        pole = roznica.get("pole") or roznica.get("id")
+        wynik.append({**roznica, "pole": pole, "etykieta": roznica.get("etykieta") or roznica.get("nazwa") or pole, "bylo": roznica.get("bylo"), "jest": roznica.get("jest")})
+    return {**pliki, **nowe}, wynik
+
+
+def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: dict[str, dict[str, Any]], zmiany_pol: Any, zmiany_tresci: Any,
+                 katalog: dict[str, Any]) -> tuple[dict[str, str], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Nowe pełne pliki miejsca (tylko zmienione, ścieżki względem katalogu miejsca), różnice pól (z pozycjami silnika) i różnice treści.
+    Układ nowy: zmienione pliki spośród ośmiu w formacie `json.dumps(…, indent=2)`; układ dawny: plik miejsca jednym polem w wierszu i sekcje
+    treści, a pozycje silnika są tylko do odczytu."""
+    if zmiany_pol is not None and not isinstance(zmiany_pol, dict):
+        raise BladAkcji("zle-zadanie", "Zmiany pól muszą być obiektem {pole: wartość}.")
+    if zmiany_tresci is not None and not isinstance(zmiany_tresci, dict):
+        raise BladAkcji("zle-zadanie", "Zmiany treści muszą być obiektem {sekcja: tekst}.")
+    zwykle = {p: w for p, w in (zmiany_pol or {}).items() if not str(p).startswith(PRZEDROSTEK_SILNIKA)}
+    silnika = {p: w for p, w in (zmiany_pol or {}).items() if str(p).startswith(PRZEDROSTEK_SILNIKA)}
     pliki: dict[str, str] = {}
+    if uklad == UKLAD_NOWY:
+        obce = sorted(p for p in zwykle if p.split(".")[0] not in POLA_MIEJSCA_NOWEGO_UKLADU)
+        if obce:
+            raise BladAkcji("zle-zadanie", f"Pola {', '.join(obce[:5])} nie należą do pliku miejsca w nowym układzie: ustaw je jako pozycje silnika.")
+        if zmiany_tresci:
+            raise BladAkcji("zle-zadanie", "W nowym układzie instrukcję ustawia plik instrukcja.json (pozycje silnika), nie sekcje treści.")
+        nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
+        nowe = {**obraz, "miejsce.json": nowe_pola}
+        if silnika:
+            nowe, roznice_silnika = _zastosuj_silnik(nowe, silnika)
+            roznice_pol = roznice_pol + roznice_silnika
+        for nazwa in PLIKI_NOWEGO_UKLADU:
+            if nowe.get(nazwa, {}) != obraz.get(nazwa, {}):
+                pliki[nazwa] = serializuj_plik(nowe[nazwa])
+        return pliki, roznice_pol, []
+    if silnika:
+        raise BladAkcji("cel-niedozwolony", f"Pozycje silnika są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}.")
+    nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"])
     if roznice_pol:
         pliki[config_zmiany.NAZWA_PLIKU_MIEJSCA] = config_zmiany.serializuj_miejsce(nowe_pola)
     roznice_tresci = []
-    if zmiany_tresci is not None and not isinstance(zmiany_tresci, dict):
-        raise BladAkcji("zle-zadanie", "Zmiany treści muszą być obiektem {sekcja: tekst}.")
     for sekcja, surowa in (zmiany_tresci or {}).items():
         tresc = config_zmiany.sprawdz_tresc_sekcji(sekcja, surowa)
         istniejacy = _tresc_sekcji(u, projekt, miejsce, sekcja)
@@ -170,26 +268,27 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
     teraz = teraz if teraz is not None else time.time()
     projekt, miejsce = rozbierz_miejsce(zadanie.get("miejsce"))
     autor = _autor(zadanie.get("autor"))
-    pola = _wczytaj_pola(u, projekt, miejsce)
+    # Znacznik przed odczytem plików: zmiana pliku w trakcie podglądu da inny znacznik przy zapisie, więc nie przejdzie niezauważona.
+    baza = wersja_miejsca(u, projekt, miejsce)
+    uklad, obraz = _obraz(u, projekt, miejsce)
     katalog = config_katalog.zbuduj(u)
-    pliki, roznice_pol, roznice_tresci = _pliki_zmian(u, projekt, miejsce, pola, zadanie.get("pola"), zadanie.get("tresc"), katalog)
+    pliki, roznice_pol, roznice_tresci = _pliki_zmian(u, projekt, miejsce, uklad, obraz, zadanie.get("pola"), zadanie.get("tresc"), katalog)
     if not pliki:
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
-    baza = wersja_sciezki(u, katalog_miejsca_wzgledny(projekt, miejsce)) or "brak"
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
     zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki)
     obecne = config_nakladka.aktualne_zlozone(u, projekt, miejsce)
     identyfikator = secrets.token_hex(16)
     propozycja = {
-        "id": identyfikator, "miejsce": f"{projekt}/{miejsce}", "baza": baza, "autor": autor, "utworzono": iso(teraz), "wygasa": teraz + WAZNOSC_PROPOZYCJI_S,
+        "id": identyfikator, "miejsce": f"{projekt}/{miejsce}", "uklad": uklad, "baza": baza, "autor": autor, "utworzono": iso(teraz), "wygasa": teraz + WAZNOSC_PROPOZYCJI_S,
         "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "pliki": pliki,
     }
     _sprzatnij_propozycje(u, teraz)
     zapisz_atomowo(_katalog_propozycji(u) / f"{identyfikator}.json", json.dumps(propozycja, ensure_ascii=False), 0o600)
     odcisk = _odcisk(zlozone)
     return {
-        "propozycja": identyfikator, "miejsce": f"{projekt}/{miejsce}", "baza": baza, "autor": autor, "wygasa_s": WAZNOSC_PROPOZYCJI_S,
+        "propozycja": identyfikator, "miejsce": f"{projekt}/{miejsce}", "uklad": uklad, "pliki_zmienione": sorted(pliki), "baza": baza, "autor": autor, "wygasa_s": WAZNOSC_PROPOZYCJI_S,
         "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "ryzyko": ryzyko_zmiany(roznice_pol),
         "elementy": odcisk.get("elementy", {}), "do_uzupelnienia": odcisk.get("do_uzupelnienia", []),
         "zlozone": zlozone, "roznice_zlozone": config_nakladka.roznice_plikow(obecne, zlozone),
@@ -207,6 +306,9 @@ def _odcisk(zlozone: dict[str, str]) -> dict[str, Any]:
 
 def ryzyko_zmiany(roznice_pol: list[dict[str, Any]]) -> dict[str, str]:
     dotkniete = [r["etykieta"] for r in roznice_pol if r["pole"] in POLA_BEZPIECZENSTWA]
+    silnika = [r["etykieta"] for r in roznice_pol if r.get("plik") in PLIKI_BEZPIECZENSTWA_SILNIKA]
+    if silnika:
+        return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, hooków, narzędzi albo flag silnika: " + ", ".join((dotkniete + silnika)[:8]) + "."}
     if dotkniete:
         return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, terytorium albo konta miejsca: " + ", ".join(dotkniete) + "."}
     return {"poziom": "niskie", "powod": "zmiana nie dotyka uprawnień ani terytorium miejsca."}
@@ -220,13 +322,21 @@ def _tozsamosc(u: Ustawienia, autor: str) -> tuple[str, str]:
 
 
 def _zapisz_pliki(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> list[str]:
+    """Zapis plików miejsca w układzie, w którym miejsce obowiązuje; ścieżki zapisanych plików w repozytorium."""
+    zapisane: list[str] = []
+    _zapisz_pliki_w_ukladzie(u, projekt, miejsce, config_rejestr.uklad_miejsca(u, projekt, miejsce), pliki, zapisane, [])
+    return zapisane
+
+
+def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str], zapisane: list[str], utworzone: list[str]) -> None:
     """Zapis plików miejsca w katalogu otwartym raz, bez dowiązań: dowiązanie w drodze do pliku albo w miejscu pliku to odmowa,
-    więc zapis nie trafi do pliku poza repozytorium."""
-    katalog = config_rejestr.katalog_miejsca(u, projekt, miejsce)
+    więc zapis nie trafi do pliku poza repozytorium. Każdy plik jest zapisywany atomowo; `zapisane` i `utworzone` (ścieżki w repozytorium)
+    rosną w trakcie, więc przy błędzie w połowie wiadomo, co wycofać."""
+    katalog = config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad)
+    wzgledny = katalog_miejsca_wzgledny(projekt, miejsce, uklad)
     for sciezka in pliki:
-        if not DOZWOLONE_PLIKI_ZMIANY.match(sciezka):
+        if not plik_dozwolony(uklad, sciezka):
             raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka}.")
-    zapisane = []
     with contextlib.ExitStack() as stos:
         try:
             korzen = eksplorator.otworz_katalog(stos, str(katalog), rozwin_dowiazania=False)
@@ -242,8 +352,22 @@ def _zapisz_pliki(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, st
             if st is not None and not stat.S_ISREG(st.st_mode):
                 raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} nie jest zwykłym plikiem (może być dowiązaniem), więc panel go nie zapisze.")
             zapisz_atomowo_w_katalogu(fd, nazwa, tresc, stat.S_IMODE(st.st_mode) if st is not None else 0o644)
-            zapisane.append(f"{KATALOG_KONFIGURACJI}/danaco-{projekt}/{miejsce}/{sciezka}")
-    return zapisane
+            zapisane.append(f"{wzgledny}/{sciezka}")
+            if st is None:
+                utworzone.append(f"{wzgledny}/{sciezka}")
+
+
+def _wycofaj_zapis(u: Ustawienia, zapisane: list[str], utworzone: list[str]) -> None:
+    """Przywraca pliki sprzed nieudanego zapisu albo zatwierdzenia: zmienione z ostatniego zatwierdzenia, nowo utworzone są usuwane."""
+    istniejace = [p for p in zapisane if p not in utworzone]
+    with contextlib.suppress(BladAkcji, BladZrodla):
+        if zapisane:
+            git(u, "reset", "--quiet", "HEAD", "--", *zapisane)
+        if istniejace:
+            git(u, "checkout", "--", *istniejace)
+    for sciezka in utworzone:
+        with contextlib.suppress(OSError):
+            (u.danaco_config.korzen / sciezka).unlink()
 
 
 def _otworz_podkatalog(stos: contextlib.ExitStack, rodzic_fd: int, nazwa: str, sciezka: str) -> int:
@@ -275,17 +399,20 @@ def _komunikat_zatwierdzenia(temat: str, autor: str, stopki: dict[str, str]) -> 
     return "\n".join(wiersze) + "\n"
 
 
-def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str], temat: str, autor: str, stopki: dict[str, str]) -> dict[str, Any]:
-    """Zapis plików, zatwierdzenie i złożenie z próbą; przy niepowodzeniu próby zmiana jest cofnięta zatwierdzeniem odwracającym."""
+def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str], temat: str, autor: str,
+                      stopki: dict[str, str]) -> dict[str, Any]:
+    """Zapis plików, zatwierdzenie i złożenie z próbą; błąd przed zatwierdzeniem przywraca pliki, a niepowodzenie próby cofa zmianę
+    zatwierdzeniem odwracającym."""
     identyfikator = f"{projekt}/{miejsce}"
-    zapisane = _zapisz_pliki(u, projekt, miejsce, pliki)
     tozsamosc = _tozsamosc(u, autor)
+    zapisane: list[str] = []
+    utworzone: list[str] = []
     try:
+        _zapisz_pliki_w_ukladzie(u, projekt, miejsce, uklad, pliki, zapisane, utworzone)
         git_lub_blad(u, "add", "--", *zapisane)
         git_lub_blad(u, "commit", "-m", _komunikat_zatwierdzenia(temat, autor, stopki), "--", *zapisane, tozsamosc=tozsamosc)
-    except BladAkcji:
-        git(u, "reset", "--quiet", "HEAD", "--", *zapisane)
-        git(u, "checkout", "--", *zapisane)
+    except BaseException:
+        _wycofaj_zapis(u, zapisane, utworzone)
         raise
     pelny = git_lub_blad(u, "rev-parse", "HEAD").strip()
     skrot = pelny[:7]
@@ -341,13 +468,14 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     if f"{projekt}/{miejsce}" != cel["miejsce"]:
         raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
     with blokada_zapisu(u):
-        sciezka = katalog_miejsca_wzgledny(projekt, miejsce)
-        sprawdz_stan_repozytorium(u, sciezka)
-        if (wersja_sciezki(u, sciezka) or "brak") != propozycja["baza"]:
+        uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
+        sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad))
+        if uklad != propozycja.get("uklad", UKLAD_DAWNY) or wersja_miejsca(u, projekt, miejsce) != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
         config_nakladka.zloz_kandydata(k, u, projekt, miejsce, propozycja["pliki"])
         zatwierdzenie = _zatwierdz_i_zloz(
-            k, u, projekt, miejsce, propozycja["pliki"], _temat(f"{projekt}/{miejsce}", propozycja["roznice_pol"], propozycja["roznice_tresci"]), propozycja["autor"], {},
+            k, u, projekt, miejsce, uklad, propozycja["pliki"], _temat(f"{projekt}/{miejsce}", propozycja["roznice_pol"], propozycja["roznice_tresci"]),
+            propozycja["autor"], {},
         )
         usun_propozycje(u, propozycja["id"])
         return _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, propozycja["roznice_pol"], propozycja["roznice_tresci"])
@@ -356,8 +484,8 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
 # --- cofnięcie zmiany -------------------------------------------------------------------------------------------------
 
 
-def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, list[str], str]:
-    """Pełny skrót, projekt, miejsce, pliki i temat zatwierdzenia, które można cofnąć; inaczej odmowa z powodem."""
+def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, list[str], str]:
+    """Pełny skrót, projekt, miejsce, układ, pliki i temat zatwierdzenia, które można cofnąć; inaczej odmowa z powodem."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
     pelny = git_lub_blad(u, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}").strip()
@@ -367,22 +495,25 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, list[
     if len(rodzice) != 2:
         raise BladAkcji("cel-niedozwolony", "Cofnąć można tylko zwykłe zatwierdzenie (nie scalenie i nie pierwsze w historii).")
     pliki = [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", pelny).splitlines() if p]
-    miejsca = {m.groups() for p in pliki if (m := WZOR_SCIEZKI_MIEJSCA.match(p))}
-    if not pliki or len(miejsca) != 1 or any(not WZOR_SCIEZKI_MIEJSCA.match(p) for p in pliki):
+    rozebrane = [rozbierz_plik_miejsca(p) for p in pliki]
+    miejsca = {r[:3] for r in rozebrane if r is not None}
+    if not pliki or len(miejsca) != 1 or any(r is None for r in rozebrane):
         raise BladAkcji("cel-niedozwolony", "Z panelu można cofnąć tylko zmianę plików jednego miejsca. Pozostałe zmiany cofa się w repozytorium.")
-    projekt, miejsce = next(iter(miejsca))
-    if any(not DOZWOLONE_PLIKI_ZMIANY.match(p.split(f"danaco-{projekt}/{miejsce}/", 1)[1]) for p in pliki):
-        raise BladAkcji("cel-niedozwolony", "To zatwierdzenie zmienia pliki, których panel nie cofa (poza miejsce.json i treścią sekcji).")
+    projekt, miejsce, uklad = next(iter(miejsca))
+    if any(r is not None and not plik_dozwolony(uklad, r[3]) for r in rozebrane):
+        raise BladAkcji("cel-niedozwolony", "To zatwierdzenie zmienia pliki, których panel nie cofa (poza plikami konfiguracji miejsca i treścią sekcji).")
+    if uklad != config_rejestr.uklad_miejsca(u, projekt, miejsce):
+        raise BladAkcji("cel-niedozwolony", "Ta zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu. Ustaw wartości ponownie w panelu.")
     temat = git_lub_blad(u, "log", "-1", "--format=%s", pelny).strip()
     if temat.startswith(f"{PREFIKS_TEMATU}cofnięcie"):
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie samo cofa inną zmianę. Aby ją przywrócić, zapisz konfigurację ponownie.")
     cofniete = git_lub_blad(u, "log", "--format=%H", f"--grep=^{STOPKA_COFNIETO}: {pelny}", "HEAD").split()
     if cofniete:
         raise BladAkcji("cel-niedozwolony", "Ta zmiana została już cofnięta.")
-    return pelny, projekt, miejsce, pliki, temat
+    return pelny, projekt, miejsce, uklad, pliki, temat
 
 
-def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, miejsce: str, pliki: list[str]) -> dict[str, str]:
+def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, miejsce: str, uklad: str, pliki: list[str]) -> dict[str, str]:
     """Nowa treść plików po odwróceniu zmiany `pelny` na bieżących plikach; konflikt z późniejszymi zmianami kończy się odmową."""
     lista = git_lub_blad(u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{pelny}^", pelny, "--", *pliki)
     with config_nakladka.nakladka(u, projekt, miejsce, {}) as (kopia, _):
@@ -392,9 +523,10 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
         if kod != 0:
             raise BladAkcji("cel-niedozwolony", f"Zmiany nie da się cofnąć, bo późniejsze zmiany zmieniły te same wiersze: {ostatnie_wiersze(wyjscie)}")
         wynik = {}
+        katalog_kopii = kopia.parent / katalog_miejsca_wzgledny(projekt, miejsce, uklad)
         for sciezka in pliki:
-            wzgledna = sciezka.split(f"danaco-{projekt}/{miejsce}/", 1)[1]
-            plik = kopia / f"danaco-{projekt}" / miejsce / wzgledna
+            wzgledna = sciezka.removeprefix(katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/")
+            plik = katalog_kopii / wzgledna
             if not plik.is_file():
                 raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {wzgledna} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")
             wynik[wzgledna] = plik.read_text(encoding="utf-8")
@@ -402,18 +534,18 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
 
 
 def opis_cofniecia(u: Ustawienia, commit: Any) -> dict[str, Any]:
-    pelny, projekt, miejsce, pliki, temat = _sprawdz_cofalnosc(u, commit)
+    pelny, projekt, miejsce, _, pliki, temat = _sprawdz_cofalnosc(u, commit)
     return {"commit": pelny[:7], "pelny": pelny, "miejsce": f"{projekt}/{miejsce}", "pliki": pliki, "temat": temat}
 
 
 def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     with blokada_zapisu(u):
-        pelny, projekt, miejsce, pliki, temat = _sprawdz_cofalnosc(u, cel["commit"])
-        sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce))
-        nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, pliki)
+        pelny, projekt, miejsce, uklad, pliki, temat = _sprawdz_cofalnosc(u, cel["commit"])
+        sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce, uklad))
+        nowe = _pliki_po_cofnieciu(k, u, pelny, projekt, miejsce, uklad, pliki)
         config_nakladka.zloz_kandydata(k, u, projekt, miejsce, nowe)
         tytul = f"{PREFIKS_TEMATU}cofnięcie zmiany {pelny[:7]} w {projekt}/{miejsce}"
-        zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
+        zatwierdzenie = _zatwierdz_i_zloz(k, u, projekt, miejsce, uklad, nowe, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
         wynik = _wynik_zapisu(u, projekt, miejsce, zatwierdzenie, [], [])
         wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} w miejscu {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']}) i złożono konfigurację z próbą silnika." + (
             "" if wynik["szczegoly"]["opublikowano"] else f" Nie wypchnięto jej do repozytorium zdalnego: {wynik['szczegoly']['powod']}")
@@ -428,7 +560,11 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     projekt, miejsce = rozbierz_miejsce(cel["miejsce"])
     publikacja = u.danaco_config.publikacja
     with blokada_zapisu(u):
-        sprawdz_stan_repozytorium(u, katalog_miejsca_wzgledny(projekt, miejsce))
+        # Oba istniejące układy: pobranie może przenieść miejsce z dawnego do nowego. Brakującego katalogu git nie umie sprawdzić
+        # (ostrzeżenie zamiast pustego wyniku), a nie ma w nim czego sprawdzać.
+        sciezki = [s for s in (katalog_miejsca_wzgledny(projekt, miejsce, uklad) for uklad in (UKLAD_DAWNY, UKLAD_NOWY)) if (u.danaco_config.korzen / s).is_dir()]
+        for sciezka in sciezki or [katalog_miejsca_wzgledny(projekt, miejsce)]:
+            sprawdz_stan_repozytorium(u, sciezka)
         try:
             kod, wyjscie = git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
         except BladZrodla as blad:

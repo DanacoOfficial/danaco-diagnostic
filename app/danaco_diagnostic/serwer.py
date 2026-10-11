@@ -1282,7 +1282,7 @@ class Obsluga(BaseHTTPRequestHandler):
         """Podgląd zmiany konfiguracji miejsca: kontrola i złożenie kandydata bez zapisu; wynik niesie identyfikator propozycji dla akcji zapisu."""
         zadanie = self._zadanie_akcji("config-podglad", MAKS_TRESC_ASYSTENTA_B)
         self._wymagaj_sesji(aktywnosc=True)
-        cel = {"miejsce": str(zadanie.get("miejsce"))[:80], "pola": sorted(str(k)[:40] for k in zadanie.get("pola") or {})[:30] if isinstance(zadanie.get("pola"), dict) else [],
+        cel = {"miejsce": str(zadanie.get("miejsce"))[:80], "pola": sorted(str(k)[:100] for k in zadanie.get("pola") or {})[:30] if isinstance(zadanie.get("pola"), dict) else [],
                "sekcje": sorted(str(k)[:20] for k in zadanie.get("tresc") or {})[:10] if isinstance(zadanie.get("tresc"), dict) else []}
         try:
             wynik = self.usluga.config.podglad(zadanie)

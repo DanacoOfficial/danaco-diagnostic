@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .config_git import uruchom_polaczone
-from .config_rejestr import katalog_zlozony
+from .config_rejestr import katalog_miejsca, katalog_zlozony
 from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -33,7 +33,8 @@ MAKS_LINII_ROZNIC = 400
 
 @contextlib.contextmanager
 def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -> Iterator[tuple[Path, Path]]:
-    """Nakładka z podmienionymi plikami miejsca (ścieżki względem katalogu miejsca) i pusty magazyn próbny z przypięciami serwera."""
+    """Nakładka z podmienionymi plikami miejsca (ścieżki względem katalogu miejsca) i pusty magazyn próbny z przypięciami serwera.
+    Kopiowany jest katalog miejsca w układzie, w którym miejsce obowiązuje (`danaco-<projekt>-config/` w nowym, `danaco-<projekt>/` w dawnym)."""
     repozytorium = u.danaco_config.repozytorium
     tymczasowy = u.katalog_danych_config / "tmp"
     tymczasowy.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -42,7 +43,7 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str]) -
         os.chmod(korzen, 0o700)
         kopia = korzen / "konfiguracja" / "danaco-code-cli-config"
         kopia.mkdir(parents=True)
-        projekt_dir = f"danaco-{projekt}"
+        projekt_dir = katalog_miejsca(u, projekt, miejsce).parent.name
         for wpis in repozytorium.iterdir():
             if wpis.name != projekt_dir:
                 (kopia / wpis.name).symlink_to(wpis)

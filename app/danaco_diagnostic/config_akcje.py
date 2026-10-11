@@ -8,7 +8,7 @@ dzienniku napraw. Treść zmiany nie jest częścią akcji: akcja wskazuje propo
 from typing import Any
 
 from . import config_zapis
-from .config_git import blokada_zapisu, wersja_sciezki
+from .config_git import blokada_zapisu
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -67,7 +67,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         projekt, miejsce = config_zapis.rozbierz_miejsce(propozycja["miejsce"])
         if propozycja["miejsce"] != cel["miejsce"]:
             raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
-        if (wersja_sciezki(ustawienia, f"danaco-code-cli-config/danaco-{projekt}/{miejsce}") or "brak") != propozycja["baza"]:
+        if config_zapis.wersja_miejsca(ustawienia, projekt, miejsce) != propozycja["baza"]:
             raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
         zmiany = [(r["etykieta"], f"{_pokaz(r['bylo'])} → {_pokaz(r['jest'])}") for r in propozycja["roznice_pol"][:MAKS_ZMIAN_W_OKNIE]]
         zmiany += [(f"Treść: {r['etykieta']}", f"{r['znaki_bylo']} → {r['znaki_jest']} znaków") for r in propozycja["roznice_tresci"]]

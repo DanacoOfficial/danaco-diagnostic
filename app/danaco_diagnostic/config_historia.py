@@ -8,7 +8,8 @@ import re
 from typing import Any
 
 from .config_git import (
-    DOZWOLONE_PLIKI_ZMIANY, KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
+    KATALOG_KONFIGURACJI, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
+    katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
 )
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -54,12 +55,13 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAKS_LIMIT:
         raise BladAkcji("zle-zadanie", f"Limit musi być liczbą od 1 do {MAKS_LIMIT}.")
     miejsce = parametry.get("miejsce")
-    sciezka = f"{KATALOG_KONFIGURACJI}/danaco-*/*"
+    sciezki = [f"{KATALOG_KONFIGURACJI}/danaco-*/*"]
     if miejsce is not None:
         if not isinstance(miejsce, str) or not WZOR_MIEJSCA.match(miejsce):
             raise BladAkcji("zle-zadanie", "Miejsce trzeba wskazać w postaci projekt/miejsce.")
         projekt, nazwa = miejsce.split("/")
-        sciezka = f"{KATALOG_KONFIGURACJI}/danaco-{projekt}/{nazwa}"
+        # Historia miejsca obejmuje oba układy, więc zmiany sprzed przeniesienia do nowego układu zostają widoczne.
+        sciezki = [katalog_miejsca_wzgledny(projekt, nazwa, UKLAD_DAWNY), katalog_miejsca_wzgledny(projekt, nazwa, UKLAD_NOWY)]
     po = parametry.get("po")
     wersja = "HEAD"
     if po is not None:
@@ -68,7 +70,7 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
         wersja = f"{po}^"
     if not _repozytorium_istnieje(u):
         return {"zmiany": [], "dalej": None}
-    wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", f"--format={FORMAT}", "--name-only", "--", sciezka, wzorce_literalne=miejsce is not None)
+    wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", f"--format={FORMAT}", "--name-only", "--", *sciezki, wzorce_literalne=miejsce is not None)
     rekordy = [r for r in (_rekord(blok) for blok in wyjscie.split(ROZDZIELNIK_REKORDU) if blok.strip()) if r is not None]
     dalej = rekordy[limit - 1]["commit"] if len(rekordy) > limit else None
     rekordy = rekordy[:limit]
@@ -93,10 +95,10 @@ def _mozna_cofnac(rekord: dict[str, Any]) -> tuple[bool, str | None]:
         return False, "zmiana została już cofnięta"
     if rekord["cofnieto_commit"]:
         return False, "to zatwierdzenie samo cofa inną zmianę"
-    if len(rekord["miejsca"]) != 1 or not all(WZOR_SCIEZKI_MIEJSCA.match(p) for p in rekord["pliki"]):
+    rozebrane = [rozbierz_plik_miejsca(p) for p in rekord["pliki"]]
+    if len(rekord["miejsca"]) != 1 or any(r is None for r in rozebrane) or len({r[2] for r in rozebrane if r is not None}) != 1:
         return False, "zmiana dotyczy więcej niż jednego miejsca albo plików spoza miejsc"
-    prefiks = f"{KATALOG_KONFIGURACJI}/danaco-{rekord['miejsca'][0].split('/')[0]}/{rekord['miejsca'][0].split('/')[1]}/"
-    if any(not DOZWOLONE_PLIKI_ZMIANY.match(p.removeprefix(prefiks)) for p in rekord["pliki"]):
+    if any(r is not None and not plik_dozwolony(r[2], r[3]) for r in rozebrane):
         return False, "zmiana obejmuje pliki, których panel nie cofa"
     return True, None
 
