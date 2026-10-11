@@ -52,6 +52,20 @@ class TestPrzycinaniaUstawien(unittest.TestCase):
         self.assertIn("grupy", znane["strony"])
         self.assertIn("mowa", znane["asystent"])
         self.assertIn("odwiedziny", znane[""])
+        self.assertIn("katalog_logow", znane[""])
+        self.assertIn("mowa_serwer", znane["mowa"])
+
+    def test_cofniecie_do_wersji_sprzed_ukladu_danaco_services_usuwa_dziennik_akcji_i_serwer_mowy(self) -> None:
+        """Poprzednia wersja nie zna `katalog_logow` ani `asystent.mowa.mowa_serwer` i odrzuciłaby takie ustawienia przy starcie usługi."""
+        znane_dawne = {"": ["serwer", "wyjscie", "asystent"], "asystent": ["wlaczony", "mowa"], "mowa": ["glos", "ffmpeg_serwer"]}
+        zywe = {"serwer": "danaco-server", "wyjscie": "/danaco-server/danaco-services/danaco-diagnostic",
+                "katalog_logow": "/danaco-server/danaco-services/logs/danaco-diagnostic/production",
+                "asystent": {"wlaczony": True, "mowa": {"glos": "g", "ffmpeg_serwer": "danaco-nexus", "mowa_serwer": "danaco-nexus"}}}
+        wynik, usuniete = self.przytnij(zywe, znane_dawne)
+        self.assertEqual(usuniete, "asystent.mowa.mowa_serwer,katalog_logow")
+        self.assertNotIn("katalog_logow", wynik)
+        self.assertEqual(wynik["asystent"]["mowa"], {"glos": "g", "ffmpeg_serwer": "danaco-nexus"})
+        self.assertEqual(wynik["wyjscie"], "/danaco-server/danaco-services/danaco-diagnostic")
 
 
 if __name__ == "__main__":

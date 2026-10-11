@@ -3,6 +3,7 @@ przeniesienie działającej instalacji z danymi (ponawialne, bez nadpisywania, o
 
 import json
 import os
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -121,6 +122,14 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertIn("odwiedziny.sqlite", wynik.stderr)
         self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"inna")
         self.assertEqual((self.stare / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+
+    def test_wdrozenie_zdalne_ustala_katalog_wyjscia_w_katalogu_uslug_drugiego_serwera(self) -> None:
+        """Polecenie wykonywane na drugim serwerze (tu: na tym) wybiera katalog usług, a nie dawny katalog główny serwera."""
+        tekst = (APLIKACJA / "danaco-diagnostic-zainstaluj").read_text(encoding="utf-8")
+        blok = re.search(r"^ZDALNE_WYJSCIE=.*?fi'$", tekst, re.S | re.M)
+        self.assertIsNotNone(blok)
+        wynik = subprocess.run(["bash", "-c", blok.group(0) + '\nbash -c "$ZDALNE_WYJSCIE"'], capture_output=True, text=True, timeout=30, check=False)
+        self.assertEqual(wynik.stdout.strip(), f"{KATALOG_GLOWNY_SERWERA}/danaco-services/danaco-diagnostic", wynik.stderr)
 
     def test_instalator_zainstalowanej_kopii_odtwarza_katalog_dziennika_akcji(self) -> None:
         """Uruchomienie z `<wyjscie>/app` (źródło równe wyjściu) nie kopiuje programu, ale dziennik akcji musi istnieć."""
