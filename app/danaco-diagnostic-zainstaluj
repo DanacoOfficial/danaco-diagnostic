@@ -265,6 +265,8 @@ krok_synchronizacja() {
 		install -m 0644 "$ZRODLO/data/README.md" "$WYJSCIE/data/README.md"
 		install -D -m 0644 "$ZRODLO/data/kontrole/README.md" "$WYJSCIE/data/kontrole/README.md"
 		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
+	else
+		utworz_katalog_logow
 	fi
 	[ -n "$WERSJA" ] || WERSJA=$(wersja_z_repozytorium)
 	if [ -n "$WERSJA" ]; then printf '%s\n' "$WERSJA" >"$WYJSCIE/app/WERSJA"; fi

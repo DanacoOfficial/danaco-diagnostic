@@ -122,6 +122,17 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"inna")
         self.assertEqual((self.stare / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
 
+    def test_instalator_zainstalowanej_kopii_odtwarza_katalog_dziennika_akcji(self) -> None:
+        """Uruchomienie z `<wyjscie>/app` (źródło równe wyjściu) nie kopiuje programu, ale dziennik akcji musi istnieć."""
+        self.zainstaluj(self.nowe)
+        for plik in self.logi_nowe.iterdir():
+            plik.unlink()
+        self.logi_nowe.rmdir()
+        wynik = subprocess.run([str(self.nowe / "app" / "danaco-diagnostic-zainstaluj"), "--korzen", str(self.korzen), "--serwer", "nowy-serwer", "--wyjscie", str(self.nowe)],
+                               capture_output=True, text=True, timeout=180, check=False)
+        self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
+        self.assertTrue(self.logi_nowe.is_dir())
+
     def test_odinstalowanie_z_katalogiem_usuwa_tez_dziennik_akcji_poza_programem(self) -> None:
         self.zainstaluj(self.nowe)
         wynik = self.instalator("--odinstaluj", "--z-katalogiem", "--wyjscie", str(self.nowe))

@@ -1437,7 +1437,7 @@ http.createServer((zadanie, wynik) => {
         const wolno = cialo.sciezka.endsWith("notatki.txt") ? 1500 : 0;
         return setTimeout(() => odpowiedz(zadanie, wynik, 200, { ok: true, sciezka: cialo.sciezka, rekurencja: !!cialo.rekurencja, wpisy: liczby, zmieniono: liczby, bledy, liczba_bledow: bledy.length,
           pominiete: { dowiazania: 0, twarde_dowiazania: 0, inne_systemy: 0, chronione: 0, specjalne: 0, zbyt_gleboko: 0 }, niepelny: false, uwagi: [],
-          dziennik_cofania: "/danaco-nexus/danaco-services/danaco-diagnostic/logs/uprawnienia-cofanie-probne.jsonl",
+          dziennik_cofania: "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/uprawnienia-cofanie-probne.jsonl",
           bylo: { wlasciciel: przed.wlasciciel, grupa: przed.grupa, prawa: "0" + przed.oktalnie }, jest: { wlasciciel: jest.wlasciciel, grupa: jest.grupa, prawa: "0" + jest.oktalnie } }), wolno);
       }
       case "/api/pliki/szukaj": {
