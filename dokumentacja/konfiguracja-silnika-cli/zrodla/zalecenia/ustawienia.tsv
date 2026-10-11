@@ -1,0 +1,244 @@
+nazwa	decyzja	wartosc	wartosc_aplikacji	warstwa	zakres	uzasadnienie
+advisorModel	ustawic	fable	(nie ustawiać)	miejsce.ustawienia	fable|opus|sonnet|pełny identyfikator modelu	Narzędzie doradcy włączone u właściciela (obecnie fable we wszystkich miejscach wlasciciel/*), w aplikacjach wyłączone przez CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1. Odstępstwo od indeksu („nie włączać”): działająca konfiguracja właściciela.
+alwaysThinkingEnabled	domyslna			—	true|false	Myślenie adaptacyjne jest właściwe i działa dziś bez ustawienia; wyłączenie pogorszyłoby jakość.
+availableModels	domyslna			—	lista	Lista modeli blokowałaby m.in. haiku i modele wybierane przez miejsce (--model) albo podagentów; model wybiera pole miejsca, więc twarda lista nie jest potrzebna.
+availableModelsMatch	domyslna			polityka_zarzadzana	prefix|exact	Dopasowanie dokładne ma sens tylko z availableModels, którego nie ustawiamy.
+deniedModels	domyslna			polityka_zarzadzana	lista	Blokada modeli tylko w polityce zarządzanej; model każdego miejsca ustalają jego pola, więc blokada nie jest potrzebna.
+effortLevel	domyslna			miejsce.pole	low|medium|high|xhigh|max	Wysiłek ustawiają pola miejsca (flaga --effort, np. medium w diagnostic/asystent); klucz ustawień nie jest potrzebny.
+enforceAvailableModels	domyslna			—	true|false	Dotyczy wyłącznie listy availableModels, której nie ustawiamy.
+fallbackModel	domyslna			—	lista	Zapasowy model przy przeciążeniu nie jest przyjęty; ewentualny łańcuch dałoby się ustawić flagą --fallback-model w miejscu — bez pomiaru nie narzucamy.
+fastMode	ustawic	false	false	profil.ustawienia	true|false	Tryb szybki jest droższy; wyłączony jawnie w ustawieniach (zgodnie z CLAUDE_CODE_DISABLE_FAST_MODE=1 w profilach aplikacji), żeby /fast on nie włączył go przypadkiem.
+fastModePerSessionOptIn	domyslna			—	true|false	Bez znaczenia po wyłączeniu trybu szybkiego.
+language	ustawic	polish		polityka_zarzadzana	nazwa języka (np. polish)	Język odpowiedzi jako obrona w głąb obok instrukcji miejsca; obecnie w polityce zarządzanej i miejscach pilot/console. Sesje właściciela mają polski w instrukcji miejsca (polityki nie widzą).
+maxEffortLevel	ustawic	max	high	profil.ustawienia	low|medium|high|xhigh|max	Sufit wysiłku: aplikacje high (obecny profil asystent-aplikacji), agent-kodu ma max w swoim profilu; właściciel bez sufitu (max), bo świadomie używa wysokich poziomów. Odstępstwo od indeksu (xhigh).
+model	domyslna			miejsce.pole	alias lub pełny identyfikator modelu	Model wybiera pole miejsca i aplikacja (flaga --model), nie klucz ustawień.
+modelOverrides	nie_dotyczy			—	—	Mapowanie identyfikatorów na modele dostawców Bedrock/Vertex; używamy wyłącznie bezpośredniego API Anthropic.
+modelPicker	domyslna			—	JSON obiekt	Lista pozycji selektora /model to ustawienie interfejsu; zostaje wbudowana.
+modelPricing	domyslna			polityka_zarzadzana	JSON obiekt	Stawki do raportów kosztów tylko w polityce zarządzanej; rozliczenie idzie z subskrypcji, nie z naszych raportów.
+modelSettings	domyslna			—	JSON obiekt	Wysiłek i sufit dla modelu ustawiamy flagą --effort i maxEffortLevel; osobna mapa modeli niepotrzebna.
+outputStyle	domyslna			—	nazwa stylu	Instrukcja miejsca (--system-prompt-file) sama określa formę odpowiedzi; styl wyjścia nie jest używany.
+promptCacheTtl	ustawic	1h	1h	profil.ustawienia	5m|1h	Jawny 1 h dla głównej rozmowy: sesje robocze mają przerwy dłuższe niż 5 min, a rozmowy aplikacji są wznawiane (profil asystent-aplikacji już to ustawia).
+showThinkingSummaries	domyslna			—	true|false	Interfejs terminala; aplikacje czytają strumień stream-json, a właściciel nie wymaga zmiany.
+subagentPromptCacheTtl	ustawic	1h	1h	profil.ustawienia	5m|1h	Jawny 1 h dla podagentów, compaction i zadań pomocniczych — podagenci właściciela pracują z przerwami dłuższymi niż 5 min (w aplikacjach to samo robi CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL=1h).
+switchModelsOnFlag	ustawic	false	(nie ustawiać)	miejsce.ustawienia	true|false	U właściciela wyłączone (obecnie false w admin-aplikacja i admin-terminal): model nie przełącza się po cichu na starszy po oznaczeniu prośby. Odstępstwo od indeksu (true) wynika z obecnej, działającej konfiguracji; w aplikacjach zostaje domyślne true (ciągłość rozmowy w -p).
+ultracode	domyslna			—	true|false	Planowanie workflow przy każdym zadaniu podnosi koszt; nie włączamy (workflowy wyłączone przez disableWorkflows).
+allowManagedPermissionRulesOnly	domyslna			polityka_zarzadzana	true|false	Tylko polityka zarządzana; reguły uprawnień Danaco leżą w ustawieniach miejsc, więc blokada reguł spoza polityki zepsułaby je.
+autoMode	domyslna			—	JSON obiekt	Własne reguły klasyfikatora trybu auto (którego właściciel używa); wbudowane reguły wystarczają, a straże Danaco działają niezależnie od trybu. Można dodać, jeśli klasyfikator będzie blokował typowe czynności Danaco.
+autoMode.classifyAllShell	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+disableAutoMode	ustawic		disable	miejsce.ustawienia	disable	Właściciel używa trybu auto (w transkryptach 2026-09-27…10-11: 39 tur na danaco-server, 17 na nexusie), więc w sesjach właściciela tryb auto zostaje dostępny (bez klucza). W miejscach aplikacji wyłączyć: od 2.1.285 sesja -p bez trybu może wystartować w auto, a aplikacje ustawiają tryb flagą --permission-mode. Profil agent-kodu świadomie zdejmuje to ustawienie (null).
+permissions	ustawic	{"defaultMode":"bypassPermissions","allow":["mcp__danaco-programs__dzialy","mcp__danaco-programs__lista","mcp__danaco-programs__maszyna","mcp__danaco-programs__maszyny","mcp__danaco-programs__opis","mcp__danaco-programs__szukaj","mcp__danaco-programs__uruchom"],"deny":["Agent(claude)","Agent(general-purpose)","Agent(statusline-setup)","Agent(claude-code-guide)"]}	{"allow":["ToolSearch","WebSearch"]}	miejsce.ustawienia	JSON obiekt	Obiekt reguł i trybu: właściciel ma tryb bypassPermissions, listę allow narzędzi programów i zakazy odczytu sekretów (per miejsce) oraz zakaz wbudowanych agentów; aplikacje mają tylko allow ToolSearch/WebSearch (miejsca pilot dokładają narzędzia programów). Szczegóły w podkluczach permissions.*.
+useAutoModeDuringPlan	domyslna			—	true|false	Klasyfikator trybu auto także w trybie planowania; domyślne zachowanie silnika wystarcza (właściciel używa trybu auto, ale planowanie i tak nie wykonuje zmian).
+permissions.allow	ustawic	["mcp__danaco-programs__dzialy","mcp__danaco-programs__lista","mcp__danaco-programs__maszyna","mcp__danaco-programs__maszyny","mcp__danaco-programs__opis","mcp__danaco-programs__szukaj","mcp__danaco-programs__uruchom"]	["ToolSearch","WebSearch"]	miejsce.ustawienia	lista	Wstępnie akceptowane narzędzia: siedem narzędzi serwera MCP danaco-programs (obecnie wszędzie u właściciela), dodatkowo w admin-* odczytowe polecenia git/ls/rg/fd; aplikacje: ToolSearch i WebSearch.
+permissions.ask	domyslna			—	lista	W -p z --permission-prompts none pytanie oznacza odmowę, a właściciel pracuje w bypassPermissions — reguły ask nie są używane.
+permissions.deny	ustawic	["Agent(claude)","Agent(general-purpose)","Agent(statusline-setup)","Agent(claude-code-guide)"]		profil.ustawienia	lista	Blokady: cztery wbudowane agenty (Agent(claude), general-purpose, statusline-setup, claude-code-guide — ich prompty niosą angielską tożsamość Anthropic) w profilu, plus per miejsce zakaz odczytu sekretów i kluczy SSH oraz sudo rm/unlink/shred (agent, diagnostic). Miejsca z --tools bez Agent i tak nie mają tego narzędzia.
+permissions.additionalDirectories	domyslna			—	lista	Dodatkowe katalogi dodaje flaga --add-dir uruchamiacza (katalog profilu miejsca); klucz niepotrzebny.
+permissions.blockReadsOutsideWorkingDirectories	domyslna			—	true|false	Zablokowałoby odczyty poza katalogiem roboczym, a administracja serwerów i profil miejsca leżą poza nim.
+permissions.defaultMode	ustawic	bypassPermissions	(nie ustawiać)	miejsce.ustawienia	default|acceptEdits|plan|auto|dontAsk|bypassPermissions	Tryb startowy właściciela: bypassPermissions (obecnie we wszystkich miejscach wlasciciel/*); w aplikacjach tryb wymusza flaga --permission-mode (dontAsk lub bypassPermissions), która ma pierwszeństwo.
+permissions.disableBypassPermissionsMode	zabronione			—	disable	Wyłączyłoby bypassPermissions, na którym działają wszystkie sesje właściciela i miejsce diagnostic/asystent; start sesji by się nie powiódł lub wymusiłby pytania.
+skipAutoPermissionPrompt	domyslna			—	true|false	Komunikat przy pierwszym włączeniu trybu auto; właściciel już z trybu korzysta, więc komunikat i tak się nie powtarza. Bez zmiany.
+skipDangerousModePermissionPrompt	ustawic	true	(nie ustawiać)	miejsce.ustawienia	true|false	Pomija okno ostrzeżenia przy starcie w bypassPermissions (obecnie true u całego właściciela); bez tego sesje interaktywne czekałyby na potwierdzenie. Odstępstwo od indeksu („nie używać”): obecna, działająca konfiguracja. W aplikacjach (-p) okno nie występuje.
+sandbox	domyslna			—	JSON obiekt	Piaskownica Bash silnika nie jest włączana: aplikacje działają już w bwrap uruchamiacza, a sesje właściciela (bypassPermissions, sudo, ssh) nie zmieściłyby się w drugiej piaskownicy.
+sandbox.enabled	domyslna			—	true|false	Piaskownica Bash silnika wyłączona (patrz sandbox): izolację zapewnia bwrap uruchamiacza.
+sandbox.failIfUnavailable	domyslna			—	true|false	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. Bez włączonej piaskownicy twardy błąd nie ma zastosowania.
+sandbox.autoAllowBashIfSandboxed	domyslna			—	true|false	Działa tylko przy włączonej piaskownicy; zostaje domyślne true.
+sandbox.excludedCommands	domyslna			—	lista	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.allowUnsandboxedCommands	domyslna			—	true|false	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.filesystem	domyslna			—	JSON obiekt	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.filesystem.allowWrite	domyslna			—	lista	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.filesystem.denyWrite	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+sandbox.filesystem.denyRead	domyslna			—	lista	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. Odczyt sekretów ograniczają reguły permissions.deny i straże hooków.
+sandbox.filesystem.allowRead	domyslna			—	lista	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.filesystem.allowManagedReadPathsOnly	domyslna			polityka_zarzadzana	true|false	Dotyczy listy allowRead w piaskownicy, której nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+sandbox.filesystem.disabled	domyslna			—	true|false	Dotyczy piaskownicy silnika, której nie włączamy.
+sandbox.ignoreViolations	domyslna			—	JSON obiekt	Bez piaskownicy silnika nie ma naruszeń do wyciszania.
+sandbox.enableWeakerNestedSandbox	domyslna			—	true|false	Dotyczy piaskownicy silnika w kontenerze; nie włączamy piaskownicy.
+sandbox.enableWeakerNetworkIsolation	nie_dotyczy			—	—	Dotyczy wyłącznie macOS (TLS za pośrednikiem); serwery są na Linuksie.
+sandbox.allowAppleEvents	nie_dotyczy			—	—	Dotyczy wyłącznie macOS (Apple Events); serwery są na Linuksie.
+sandbox.ripgrep	domyslna			—	JSON obiekt	Ripgrep jest wbudowany w binarkę silnika; własna ścieżka niepotrzebna.
+sandbox.bwrapPath	domyslna			polityka_zarzadzana		bwrap jest w PATH (/usr/bin/bwrap), a piaskownicy silnika nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+sandbox.socatPath	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+sandbox.credentials	domyslna			—	JSON obiekt	Ochrona poświadczeń działa w piaskownicy silnika, której nie włączamy; sekrety chronią reguły deny, straże hooków i uruchamiacz.
+sandbox.credentials.files	domyslna			—	lista	Wymaga piaskownicy silnika; pliki sekretów chronią reguły permissions.deny i straże.
+sandbox.credentials.envVars	domyslna			—	lista	Wymaga piaskownicy silnika; środowisko sesji buduje uruchamiacz.
+sandbox.credentials.allowPlaintextInject	domyslna			—	true|false	Wymaga piaskownicy silnika; nie włączamy wstrzykiwania jawnych poświadczeń.
+sandbox.credentials.awsPairs	nie_dotyczy			—	—	Pary kluczy AWS — nie używamy AWS (tylko bezpośrednie API Anthropic).
+sandbox.credentials.sigv4	nie_dotyczy			—	—	Podpisy AWS SigV4 — nie używamy AWS.
+sandbox.network	domyslna			—	JSON obiekt	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.network.allowUnixSockets	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+sandbox.network.allowAllUnixSockets	domyslna			—	true|false	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.network.allowLocalBinding	nie_dotyczy			—	—	Dotyczy wyłącznie piaskownicy macOS.
+sandbox.network.allowMachLookup	nie_dotyczy			—	—	Dotyczy wyłącznie piaskownicy macOS (XPC).
+sandbox.network.allowedDomains	domyslna			—	lista	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.network.deniedDomains	domyslna			—	lista	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.network.strictAllowlist	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+sandbox.network.allowManagedDomainsOnly	domyslna			polityka_zarzadzana	true|false	Dotyczy listy domen piaskownicy silnika, której nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+sandbox.network.httpProxyPort	domyslna			—	liczba	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.network.socksProxyPort	domyslna			—	liczba	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+sandbox.network.tlsTerminate	domyslna			—	JSON obiekt	Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. 
+autoCompactEnabled	domyslna			—	true|false	Autokompakcja zostaje włączona; wyłączenie kończyłoby długie sesje błędem przepełnienia kontekstu.
+autoCompactWindow	ustawic		400000	profil.ustawienia	liczba tokenów 100000–1000000	Próg kompakcji wpływa na koszt i jakość długich sesji (domyślnie około 967 tys. tokenów dla Opusa 5.5); proponowane 400000 w aplikacjach, ale brak pomiaru — do decyzji właściciela, czy skracać także sesje własne (domyślnie bez zmiany).
+autoMemoryDirectory	domyslna			—	ścieżka	Katalog pamięci automatycznej zostaje domyślny (pamięć właściciela działa w katalogu projektu konta); w aplikacjach pamięć jest wyłączona.
+autoMemoryEnabled	ustawic	true	false	miejsce.pole	true|false	Pamięć automatyczna włączona u właściciela (pole pamiec.automatyczna miejsca), wyłączona w aplikacjach (hub, console) razem z CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 — dane użytkowników aplikacji nie trafiają do pamięci. Odstępstwo od indeksu (wyłączyć wszędzie): pamięć właściciela jest świadomie używana.
+bashOutputMaxChars	ustawic	60000	60000	profil.ustawienia	liczba znaków 4000–128000	Wyjście Bash inline 60000 znaków zamiast 30000 — mniej obcinanych logów budowania i diagnostyki; profil asystent-aplikacji już tak ustawia.
+claudeMd	domyslna			polityka_zarzadzana	tekst Markdown	Zasady Danaco trafiają przez instrukcję miejsca i hooki, nie przez CLAUDE.md organizacji.
+claudeMdExcludes	ustawic	["/danaco*/CLAUDE.md","**/danaco-user/*/CLAUDE.md","**/danaco-user/*/.claude/CLAUDE.md"]		polityka_zarzadzana	lista wzorców glob lub ścieżek	Pomija pliki CLAUDE.md spod /danaco*/ oraz z katalogów domowych kont — zasady serwera składa instrukcja miejsca, a nie CLAUDE.md. Obecnie w polityce zarządzanej i we wszystkich miejscach.
+env	ustawic	{"CLAUDE_CODE_STOP_HOOK_BLOCK_CAP":"1000000","CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH":"50000","DANACO_PRACA_DOMYSLNE_BLOKADY":"sleep,kopie,masowe"}		polityka_zarzadzana	JSON obiekt	Zmienne sesji z polityki zarządzanej (limit blokad hooka stop, długość opisów MCP, domyślne blokady pracy) oraz CLAUDE_CODE_TMPDIR na konto w miejscach właściciela; zmienne silnika ustawia dalej profil (zmienne).
+fileCheckpointingEnabled	domyslna			—	true|false	Punkty kontrolne plików zostają włączone; w -p są ignorowane, a właściciel ma gita.
+plansDirectory	domyslna			—	ścieżka względna	Katalog planów zostaje domyślny; plan mode nie jest centralnym elementem pracy.
+skillListingBudgetFraction	domyslna			—	liczba (0,1]	Lista skilli mieści się w domyślnym 1% okna kontekstu.
+skillListingMaxDescChars	domyslna			—	liczba	Limit opisu skilla zostaje domyślny (1536 znaków).
+taskOutputMaxChars	nie_dotyczy			—	—	Usunięte w 2.1.277 — brak w 2.1.296.
+askUserQuestionTimeout	domyslna			—	60s|5m|10m|never	Zapytanie do użytkownika ma czekać na odpowiedź (domyślnie never); w aplikacjach narzędzie jest usunięte przez --permission-prompts none.
+autoContinueAtUsageLimit	domyslna			—	true|false	Zachowanie terminala po limicie konta; sesje urwane na limicie przejmuje danaco-przejmij-sesje, więc zostaje domyślne.
+autoScrollEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+axScreenReader	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+bashEditDiffEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+companyAnnouncements	domyslna			—	lista	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+defaultShell	domyslna			—	bash|powershell	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+dialogExpiry	domyslna			—	60s|5m|10m|never	Czas na odpowiedź hosta na okno dialogowe (domyślnie 5 min); aplikacje działają z --permission-prompts none, więc okien nie ma.
+editorMode	domyslna			—	normal|vim	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+emojiCompletionEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+fileSuggestion	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+footerLinksRegexes	domyslna			—	lista	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+keybindingFlavor	nie_dotyczy			—	—	Przestarzałe od 2.1.261 i bez skutku.
+maxProseWidth	domyslna			—	liczba	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+prefersReducedMotion	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+promptSuggestionEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+respectGitignore	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+respondToBashCommands	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+showClearContextOnPlanAccept	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+showTurnDuration	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+spellcheck	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+spinnerTipsEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+spinnerTipsOverride	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+spinnerVerbs	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+statusLine	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+subagentStatusLine	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+syntaxHighlightingDisabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+terminalProgressBarEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+terminalTitleFromRename	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+theme	domyslna			—	auto|dark|light|light-daltonized|dark-daltonized|light-ansi|dark-ansi	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+timeFormat	ustawic	24-hour	(nie ustawiać)	miejsce.ustawienia	auto|12-hour|24-hour|24-hour-utc	Czas w interfejsie w formacie 24-godzinnym (obecnie w admin-aplikacja i admin-terminal); aplikacje nie pokazują czasu tury.
+timeZone	ustawic	Europe/Warsaw	(nie ustawiać)	miejsce.ustawienia	nazwa strefy IANA	Czasy w interfejsie w strefie Europe/Warsaw (obecnie w admin-aplikacja i admin-terminal).
+tui	domyslna			—	default|fullscreen	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+verbose	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+viewMode	domyslna			—	default|verbose|focus	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+vimInsertModeRemaps	domyslna			—	JSON obiekt	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+voice	nie_dotyczy			—	—	Dyktowanie głosowe wymaga mikrofonu; serwery nie mają urządzeń audio ani interfejsu graficznego.
+voiceEnabled	nie_dotyczy			—	—	Starsza forma dyktowania głosowego; serwery nie mają mikrofonu.
+wheelScrollAccelerationEnabled	domyslna			—	true|false	Ustawienie wyglądu lub zachowania terminala; sesje aplikacji działają w trybie -p bez terminala, a właściciel nie wymaga zmiany względem domyślnego — zostaje wartość domyślna.
+attribution	ustawic	{"commit":"Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>","pr":"Przygotowane w Danaco Code CLI"}		profil.ustawienia	JSON obiekt {commit, pr, sessionUrl} albo false	Podpis Danaco zamiast domyślnego „Co-Authored-By: Claude” i „Generated with Claude Code”: commit z Danaco Code CLI (support@danaco-group.pl), PR „Przygotowane w Danaco Code CLI”. Wartość obecna u całego właściciela; pomiar potwierdza podpis Danaco i brak noreply@anthropic.com. Miejsca aplikacji nie wykonują commitów (includeGitInstructions=false).
+includeCoAuthoredBy	nie_dotyczy			—	—	Przestarzałe, zastąpione przez attribution; nie ustawiamy.
+includeGitInstructions	ustawic	true	false	profil.ustawienia	true|false	U właściciela jawnie true: pomiar pokazał, że wyłączenie instrukcji git (także CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS) odbiera modelowi podpis Danaco z attribution. W aplikacjach false (obecny profil asystent-aplikacji) — nie robią commitów, mniej tokenów i brak migawki git status. Odstępstwo od indeksu (false w trybie Kod).
+prUrlTemplate	domyslna			—	szablon URL	Szablon linków PR nie jest potrzebny.
+attribution.commit	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+attribution.pr	domyslna			—	tekst	Pole składowe obiektu attribution — ustawiane razem z nim (wartość „Przygotowane w Danaco Code CLI”), osobnego wpisu nie dodajemy.
+attribution.sessionUrl	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+allowedHttpHookUrls	domyslna			—	lista	Hooki Danaco są poleceniami (command), nie żądaniami HTTP; lista adresów niepotrzebna.
+allowManagedHooksOnly	domyslna			polityka_zarzadzana	true|false	Zablokowałoby hooki spoza polityki (hooki miejsc i wtyczek); straże Danaco są w polityce i w profilach, więc ograniczenie bez potrzeby.
+disableAllHooks	zabronione			—	true|false	Wyłączyłoby wszystkie hooki, w tym straże kasowania, pakietów, sekretów i hooki sesji Danaco, na których opiera się praca serwerów.
+disableWorkflows	ustawic	true	true	profil.ustawienia	true|false	Dynamiczne workflowy (/batch, ultracode) wyłączone — koszt i brak potrzeby; właściciel nie ma narzędzia Workflow na liście narzędzi, aplikacje mają CLAUDE_CODE_DISABLE_WORKFLOWS=1.
+enableWorkflows	domyslna			—	true|false	Osobisty przełącznik; wyłączenie robi disableWorkflows.
+hooks	ustawic	źródło: managed/<serwer>/managed-settings.json (polityka serwera)		polityka_zarzadzana	JSON obiekt (zdarzenie → grupy hooków)	Hooki straży Danaco (PreToolUse: straże, praca, programy, jednokrotne testy; SessionStart, UserPromptSubmit, Stop, PostToolUse, PreCompact, SessionEnd…) pochodzą z managed-settings.json serwera; sesje właściciela dostają je przejęte do profilu (z_polityki_serwera). Treść różni się między serwerami, więc pełna lista leży w repozytorium.
+httpHookAllowedEnvVars	domyslna			—	lista	Hooki HTTP nie są używane.
+workflowKeywordTriggerEnabled	ustawic	false	false	profil.ustawienia	true|false	Słowo „ultracode” w wiadomości nie powinno uruchamiać workflowu; wyłączone razem z workflowami.
+workflowSizeGuideline	domyslna			—	small|medium|large	Bez znaczenia po wyłączeniu workflowów.
+disableBundledSkills	ustawic	true	true	profil.ustawienia	true|false	Wyłącza skille wbudowane silnika (angielskie instrukcje Anthropic, np. /simplify); obecnie true u całego właściciela, aplikacje mają CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1.
+disableSkillShellExecution	domyslna			—	true|false	Skille wiedzy Danaco z wtyczki miejsca nie wymagają wyłączania powłoki w skillach, a blokada mogłaby popsuć skille z blokami poleceń.
+skillOverrides	ustawic	{"design":"off","doctor":"off"}	(nie ustawiać)	profil.ustawienia	JSON obiekt nazwa skilla → on|name-only|user-invocable-only|off	Ukrywa skille design i doctor (obecnie u całego właściciela), mimo wyłączonych skilli wbudowanych; aplikacje nie ładują skilli wbudowanych.
+syncClaudeAiSkills	ustawic	false	false	profil.ustawienia	true|false	Sesje na tokenie OAuth nie powinny dociągać skilli z konta claude.ai (obcy kod i angielskie instrukcje); wyłączone jawnie.
+syncClaudeAiPlugins	ustawic	false	false	profil.ustawienia	true|false	Sesje na tokenie OAuth nie powinny dociągać wtyczek z konta claude.ai; obrona w głąb.
+allowedChannelPlugins	domyslna			polityka_zarzadzana	lista	Lista kanałów wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+blockedMarketplaces	domyslna			polityka_zarzadzana	lista	Blokada marketplace. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+channelsEnabled	domyslna			polityka_zarzadzana	true|false	Kanały. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+disableCommandPluginSources	domyslna			polityka_zarzadzana	true|false	Blokada źródeł poleceń wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+pluginSuggestionMarketplaces	domyslna			polityka_zarzadzana	lista	Sugestie wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+pluginTrustMessage	domyslna			polityka_zarzadzana		Komunikat zaufania do wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+strictKnownMarketplaces	domyslna			polityka_zarzadzana	lista	Lista dozwolonych marketplace. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+strictPluginOnlyCustomization	domyslna			polityka_zarzadzana		Wymuszenie wyłącznie wtyczek i zarządzanych. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+strictPluginOnlyCustomization.skills	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+strictPluginOnlyCustomization.agents	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+strictPluginOnlyCustomization.hooks	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+strictPluginOnlyCustomization.mcp	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+enabledPlugins	ustawic	{"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-sec-default@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-tips@builtin":false}	(nie ustawiać)	profil.ustawienia	JSON obiekt plugin@marketplace → true|false	Wyłącza dziesięć wbudowanych wtyczek silnika (cc-plugin-*@builtin: m.in. authoring, mermaid, telemetry, tips) — obecnie u całego właściciela; wtyczkę wiedzy miejsca ładuje --plugin-dir.
+extraKnownMarketplaces	domyslna			—	JSON obiekt	Dodatkowe marketplace nie są używane.
+pluginConfigs	domyslna			—	JSON obiekt	Wtyczka miejsca nie ma opcji wymagających zapisu.
+prependPlugins	domyslna			—	lista	Mechanizm modów organizacji nie jest używany.
+appendPlugins	domyslna			—	lista	Mechanizm modów organizacji nie jest używany.
+allowAllClaudeAiMcps	domyslna			polityka_zarzadzana	true|false	Konektory claude.ai są wyłączone (disableClaudeAiConnectors, ENABLE_CLAUDEAI_MCP_SERVERS=false), a plik managed-mcp.json nie jest wdrożony. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+allowClaudeInChromeWithManagedMcp	domyslna			polityka_zarzadzana	true|false	Serwery bez przeglądarki Chrome i bez managed-mcp.json. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+allowedMcpServers	domyslna			—	lista	Serwery MCP ogranicza już --strict-mcp-config z plikiem mcp.json miejsca; allowlista mogłaby zablokować serwery miejsc pilot i console.
+allowManagedMcpServersOnly	domyslna			polityka_zarzadzana	true|false	Serwery MCP ogranicza --strict-mcp-config. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+deniedMcpServers	domyslna			—	lista	--strict-mcp-config już odcina serwery spoza pliku mcp.json miejsca.
+disableClaudeAiConnectors	ustawic	true	true	profil.pole	true|false	Wyłącza konektory claude.ai (obcy dostęp do danych konta) we wszystkich miejscach; obecnie ustawiane z profilu (pole laczniki_claudeai=false).
+disabledMcpjsonServers	domyslna			—	lista	Pliki .mcp.json projektów nie są wczytywane (--strict-mcp-config).
+enableAllProjectMcpServers	domyslna			—	true|false	Nie włączamy automatycznie serwerów z .mcp.json projektów; --strict-mcp-config i tak je odcina.
+enabledMcpjsonServers	domyslna			—	lista	Pliki .mcp.json projektów nie są wczytywane (--strict-mcp-config).
+managedMcpServers	domyslna			polityka_zarzadzana	JSON obiekt	Serwery MCP miejsc podaje plik mcp.json (--mcp-config). Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+agent	domyslna			—	nazwa agenta	Sesje uruchamiają się jako główny wątek z instrukcją miejsca; nazwany agent nie jest potrzebny.
+crossSessionInbound	ustawic		refuse	profil.ustawienia	accept|hold|refuse	Aplikacje odrzucają wiadomości z innych sesji (jak profil asystent-aplikacji); sesje właściciela przyjmują je, bo narzędzie SendMessage i sesje agentów zespołu z nich korzystają.
+disableAgentView	ustawic		true	profil.ustawienia	true|false	Widok agentów i sesje w tle są wyłączone w aplikacjach (profil asystent-aplikacji); u właściciela bez zmian, bo sesjami zarządza uruchamiacz i danaco-przejmij-sesje.
+isolatePeerMachines	domyslna			—	true|false	Pytanie przed wiadomością do innej maszyny dotyczy sesji z Remote Control; nie używamy.
+processWrapper	domyslna			—	ścieżka lub polecenie	Procesy w tle nie wymagają opakowania; izolację daje bwrap uruchamiacza.
+teammateMode	domyslna			—	auto|tmux|iterm2|in-process	Zespoły agentów nie są używane (podagenci in-process).
+worktree	domyslna			—	JSON obiekt	Worktree tworzy właściciel i agenci poleceniami git (EnterWorktree); ustawienia domyślne wystarczają.
+worktree.baseRef	domyslna			—	fresh|head	Domyślnie fresh (origin/<gałąź domyślna>); zostaje.
+worktree.symlinkDirectories	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+worktree.sparsePaths	domyslna			—	lista	Worktree z pełnym drzewem; sparse checkout niepotrzebny.
+worktree.bgIsolation	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+agentPushNotifEnabled	domyslna			—	true|false	Powiadomienia aplikacji desktop lub urządzeń mobilnych; serwery nie mają interfejsu graficznego, a sesje są nadzorowane przez Console i Hub — zostaje domyślne.
+awaySummaryEnabled	domyslna			—	true|false	Powiadomienia aplikacji desktop lub urządzeń mobilnych; serwery nie mają interfejsu graficznego, a sesje są nadzorowane przez Console i Hub — zostaje domyślne.
+disableArtifact	nie_dotyczy			—	—	Przestarzałe, zastąpione przez enableArtifact.
+disableDeepLinkRegistration	ustawic	disable	disable	profil.ustawienia	disable	Silnik po pierwszym prompcie rejestruje obsługę claude-cli:// w systemie; na serwerze bez interfejsu graficznego to zbędny zapis w katalogu domowym konta. Wyłączona.
+disableDesktopLocalSessions	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+disableRemoteControl	ustawic		true	profil.ustawienia	true|false	Remote Control wysyła sesję przez serwery Anthropic i pozwala ją przejąć zdalnie; w aplikacjach wyłączone (jak profil asystent-aplikacji). U właściciela bez zmian — aplikacja Claude właściciela może go potrzebować.
+enableArtifact	ustawic	false	false	profil.ustawienia	true|false	Artifact publikuje na claude.ai; wyłączone jawnie (obrona w głąb obok CLAUDE_CODE_DISABLE_ARTIFACT=1 w aplikacjach).
+inputNeededNotifEnabled	domyslna			—	true|false	Powiadomienia aplikacji desktop lub urządzeń mobilnych; serwery nie mają interfejsu graficznego, a sesje są nadzorowane przez Console i Hub — zostaje domyślne.
+preferredNotifChannel	domyslna			—	auto|iterm2|iterm2_with_bell|kitty|ghostty|terminal_bell|notifications_disabled	Powiadomienia terminala nie dotyczą serwerów bez interfejsu graficznego.
+remote.defaultEnvironmentId	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+remoteControlAtStartup	domyslna			—	true|false	Bez znaczenia, gdy Remote Control wyłączone w aplikacjach; u właściciela połączenie nie startuje automatycznie.
+sshConfigs	domyslna			—	lista	Połączenia SSH aplikacji desktop; serwery łączą się przez ssh z kluczami serwerowymi.
+sshHostAllowlist	domyslna			polityka_zarzadzana	lista	Dozwolone hosty SSH aplikacji desktop; tylko polityka zarządzana, niepotrzebne.
+allowedProviders	domyslna			polityka_zarzadzana	lista	Dostawcę ogranicza już brak konfiguracji Bedrock/Vertex/Foundry (jej włączenie blokuje start); tylko polityka zarządzana, nie ustawiamy.
+apiKeyHelper	zabronione			—	polecenie powłoki	Polecenie klucza API przestawiłoby sesje z subskrypcji (OAuth) na rozliczenie kluczem API konsoli — wbrew zasadom Danaco.
+awsAuthRefresh	nie_dotyczy			—	—	Odświeżanie poświadczeń Bedrock — używamy wyłącznie bezpośredniego API Anthropic.
+awsCredentialExport	nie_dotyczy			—	—	Poświadczenia Bedrock z polecenia — używamy wyłącznie bezpośredniego API Anthropic.
+forceLoginMethod	domyslna			—	claudeai|console|gateway	Logowanie to subskrypcja z pliku poświadczeń kont; wymuszenie metody mogłoby zerwać start sesji, gdy plik jest odświeżany.
+forceLoginGatewayUrl	nie_dotyczy			—	—	Brama chmurowa — używamy wyłącznie bezpośredniego API Anthropic.
+forceLoginOrgUUID	domyslna			—	UUID lub lista UUID	Przypięcie do organizacji niepotrzebne przy kontach subskrypcyjnych właściciela.
+gatewayInternalNetworks	nie_dotyczy			—	—	Sieci wewnętrzne bramy chmurowej — bramy nie używamy.
+gcpAuthRefresh	nie_dotyczy			—	—	Odświeżanie poświadczeń Google Cloud/Vertex — używamy wyłącznie bezpośredniego API Anthropic.
+otelHeadersHelper	domyslna			—	polecenie powłoki	Telemetria OpenTelemetry jest wyłączona; polecenie nagłówków niepotrzebne.
+autoUpdatesChannel	domyslna			—	stable|latest	Autoaktualizacja wyłączona (DISABLE_AUTOUPDATER=1); wersje przypina danaco-code-cli.
+minimumVersion	domyslna			—	numer wersji	Aktualizacje wyłączone, a wersję przypina danaco-code-cli.
+requiredMaximumVersion	domyslna			polityka_zarzadzana	numer wersji	Wersję pilnuje danaco-code-cli (przedsionek → produkcja); tylko polityka zarządzana.
+requiredMinimumVersion	domyslna			polityka_zarzadzana	numer wersji	Wersję pilnuje danaco-code-cli (przedsionek → produkcja); tylko polityka zarządzana.
+browserExternalPageTools	domyslna			polityka_zarzadzana		Narzędzia na stronach zewnętrznych w panelu przeglądarki aplikacji desktop. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+disableBrowserExternalNavigation	domyslna			polityka_zarzadzana	true|false	Panel przeglądarki aplikacji desktop tylko do localhost. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+disableMobileSimulatorTools	domyslna			polityka_zarzadzana	true|false	Narzędzia symulatora iOS. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+cleanupPeriodDays	ustawic	30	30	miejsce.pole	liczba dni ≥ 1	Retencja transkryptów 30 dni (RODO i porządek); obecnie 30 we wszystkich miejscach, wartość z pola pamiec.dni miejsca.
+desktopSessionCleanupPeriodDays	domyslna			polityka_zarzadzana	liczba	Retencja sesji aplikacji desktop; sesje trzyma katalog sesji Danaco (48 h bez aktywności).
+feedbackDrafts	ustawic	off	off	profil.ustawienia	notify|quiet|off	Szkice opinii do Anthropic wyłączone (prywatność: brak ruchu nieistotnego do dostawcy).
+feedbackSurveyRate	ustawic	0	0	profil.ustawienia	liczba 0–1	Ankiety jakości sesji wyłączone (0) — prywatność i brak okien w -p; indeks klasyfikował jako „interfejs”, ale zasady środowiska wyłączają ankiety.
+skipWebFetchPreflight	domyslna			—	true|false	Sprawdzenie domeny przed WebFetch to zabezpieczenie; zostawiamy włączone.
+disableSideloadFlags	zabronione			polityka_zarzadzana	true|false	Odrzuciłoby flagi --mcp-config, --plugin-dir i --agents, na których uruchamiacz buduje każde miejsce (serwery MCP, wtyczka wiedzy, agenci właściciela).
+forceRemoteSettingsRefresh	domyslna			polityka_zarzadzana	true|false	Start sesji czekałby na ustawienia z serwera Anthropic, których nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+managedSourcesBehavior	domyslna			polityka_zarzadzana		Mamy jedno źródło zarządzane (managed-settings.json). Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+parentSettingsBehavior	domyslna			polityka_zarzadzana		Nie osadzamy silnika w hoście SDK z własną polityką. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+policyHelper	domyslna			polityka_zarzadzana	JSON obiekt	Polityka jest zwykłym plikiem managed-settings.json z repozytorium konfiguracji, bez programu liczącego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1).
+policyHelper.path	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+policyHelper.timeoutMs	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+policyHelper.refreshIntervalMs	nie_dotyczy			—	—	Brak w 2.1.296 (nazwa nie występuje w binarce) — pozycja pomijana.
+wslInheritsWindowsSettings	nie_dotyczy			—	—	Dotyczy WSL w systemie Windows; serwery są na Linuksie.
+autoConnectIde	domyslna			—	true|false	Łączenie z IDE — serwery nie mają IDE. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+autoInstallIdeExtension	domyslna			—	true|false	Instalacja rozszerzenia IDE — serwery nie mają IDE. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+claudeInChromeDefaultEnabled	domyslna			—	true|false	Integracja z Chrome — serwery nie mają przeglądarki użytkownika. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+copyFullResponse	domyslna			—	true|false	Zachowanie /copy w terminalu. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+copyOnSelect	domyslna			—	true|false	Kopiowanie zaznaczenia w terminalu. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+defaultToAgentsView	domyslna			—	true|false	Start w widoku agentów — wyłączony widok agentów. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+diffTool	domyslna			—	auto|terminal	Przeglądarka różnic działa tylko po połączeniu z IDE (klucz ~/.claude.json); serwery nie mają IDE.
+externalEditorContext	domyslna			—	true|false	Kontekst w edytorze zewnętrznym (Ctrl+G). Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+leftArrowOpensAgents	domyslna			—	true|false	Skrót strzałki do widoku agentów. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+permissionExplainerEnabled	nie_dotyczy			—	—	Usunięte w 2.1.257 — brak w 2.1.296.
+prStatusFooterEnabled	domyslna			—	true|false	Status PR w stopce terminala. Klucz konfiguracji globalnej (~/.claude.json) bez wpływu na tryb -p; zostaje domyślny.
+teammateDefaultModel	nie_dotyczy			—	—	Usunięte w 2.1.234 — brak w 2.1.296.

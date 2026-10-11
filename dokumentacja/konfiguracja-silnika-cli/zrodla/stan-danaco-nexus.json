@@ -1,0 +1,2176 @@
+{
+ "serwer": "danaco-nexus",
+ "polityka_zarzadzana": {
+  "hooks": {
+   "PreToolUse": [
+    {
+     "matcher": "*",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-straze-hook narzedzie",
+       "timeout": 15
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-praca-hook narzedzie",
+       "timeout": 15
+      }
+     ]
+    },
+    {
+     "matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs__uruchom)$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-programs-hook przed",
+       "timeout": 10
+      }
+     ]
+    },
+    {
+     "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook przed",
+       "timeout": 10
+      }
+     ]
+    },
+    {
+     "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-obowiazek-studia-hook przed",
+       "timeout": 20
+      }
+     ]
+    },
+    {
+     "matcher": "^Bash$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook przed",
+       "timeout": 30
+      }
+     ]
+    }
+   ],
+   "SessionStart": [
+    {
+     "matcher": "",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-jezyk-hook",
+       "timeout": 10
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook SessionStart",
+       "timeout": 30
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-praca-hook sesja",
+       "timeout": 10
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-secrets-hook",
+       "timeout": 10
+      }
+     ]
+    }
+   ],
+   "SubagentStart": [
+    {
+     "matcher": "",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-jezyk-hook",
+       "timeout": 10
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook SubagentStart",
+       "timeout": 30
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-secrets-hook",
+       "timeout": 10
+      }
+     ]
+    }
+   ],
+   "UserPromptSubmit": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-straze-hook prompt",
+       "timeout": 40
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook UserPromptSubmit",
+       "timeout": 30
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-praca-hook prompt",
+       "timeout": 15
+      }
+     ]
+    }
+   ],
+   "Stop": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook Stop",
+       "timeout": 30
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-praca-hook stop",
+       "timeout": 15
+      }
+     ]
+    }
+   ],
+   "StopFailure": [
+    {
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook StopFailure",
+       "timeout": 30
+      }
+     ]
+    }
+   ],
+   "PreCompact": [
+    {
+     "matcher": "",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook PreCompact",
+       "timeout": 30
+      }
+     ]
+    }
+   ],
+   "SessionEnd": [
+    {
+     "matcher": "",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-sesja-hook SessionEnd",
+       "timeout": 30
+      }
+     ]
+    }
+   ],
+   "PostToolUse": [
+    {
+     "matcher": "*",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-jezyk-hook",
+       "timeout": 5
+      }
+     ]
+    },
+    {
+     "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-po-zapisie-hook",
+       "timeout": 10
+      }
+     ]
+    },
+    {
+     "matcher": "^mcp__.*danaco-programs__(opis|maszyna)$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-programs-hook po",
+       "timeout": 10
+      }
+     ]
+    },
+    {
+     "matcher": "^Read$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook po",
+       "timeout": 10
+      },
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-obowiazek-studia-hook po",
+       "timeout": 10
+      }
+     ]
+    },
+    {
+     "matcher": "^Bash$",
+     "hooks": [
+      {
+       "type": "command",
+       "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook po",
+       "timeout": 15
+      }
+     ]
+    }
+   ]
+  },
+  "claudeMdExcludes": [
+   "/danaco*/CLAUDE.md",
+   "**/danaco-user/*/CLAUDE.md",
+   "**/danaco-user/*/.claude/CLAUDE.md"
+  ],
+  "env": {
+   "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
+   "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
+   "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+  },
+  "language": "polish"
+ },
+ "miejsca": {
+  "diagnostic/asystent": {
+   "zmienne": {
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+    "CLAUDE_CODE_DISABLE_CRON": "1",
+    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "MCP_TIMEOUT": "60000",
+    "MCP_TOOL_TIMEOUT": "600000",
+    "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
+    "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
+    "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
+    "DANACO_MIEJSCE": "diagnostic/asystent",
+    "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent",
+    "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10",
+    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"
+   },
+   "flagi": {
+    "--output-format": "stream-json",
+    "--verbose": true,
+    "--include-partial-messages": true,
+    "--permission-prompts": "none",
+    "--disable-slash-commands": true,
+    "--system-prompt-snapshot": "off",
+    "--model": "claude-opus-5-5",
+    "--effort": "medium",
+    "--setting-sources": "",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/ustawienia.json",
+    "--tools": "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
+    "--permission-mode": "bypassPermissions",
+    "--max-turns": "40",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/mcp.json",
+    "--strict-mcp-config": true
+   },
+   "flagi_wymuszone_aplikacji": {},
+   "ustawienia": {}
+  },
+  "nexus/kontrola-kont": {
+   "zmienne": {
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+    "CLAUDE_CODE_DISABLE_CRON": "1",
+    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "MCP_TIMEOUT": "60000",
+    "MCP_TOOL_TIMEOUT": "600000",
+    "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
+    "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
+    "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
+    "DANACO_MIEJSCE": "nexus/kontrola-kont",
+    "CLAUDE_CODE_PROJECT_DIR_NAME": "nexus-kontrola-kont",
+    "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
+    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"
+   },
+   "flagi": {
+    "--output-format": "json",
+    "--no-session-persistence": true,
+    "--disable-slash-commands": true,
+    "--system-prompt-snapshot": "off",
+    "--permission-prompts": "none",
+    "--model": "claude-opus-5-5",
+    "--setting-sources": "",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/kontrola-kont/ustawienia.json",
+    "--tools": "",
+    "--permission-mode": "dontAsk",
+    "--strict-mcp-config": true
+   },
+   "flagi_wymuszone_aplikacji": {},
+   "ustawienia": {}
+  },
+  "nexus/szybkie-pytanie": {
+   "zmienne": {
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+    "CLAUDE_CODE_DISABLE_CRON": "1",
+    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "MCP_TIMEOUT": "60000",
+    "MCP_TOOL_TIMEOUT": "600000",
+    "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
+    "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
+    "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
+    "DANACO_MIEJSCE": "nexus/szybkie-pytanie",
+    "CLAUDE_CODE_PROJECT_DIR_NAME": "nexus-szybkie-pytanie",
+    "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
+    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"
+   },
+   "flagi": {
+    "--output-format": "json",
+    "--no-session-persistence": true,
+    "--disable-slash-commands": true,
+    "--system-prompt-snapshot": "off",
+    "--permission-prompts": "none",
+    "--model": "claude-sonnet-5-5",
+    "--setting-sources": "",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/ustawienia.json",
+    "--tools": "",
+    "--permission-mode": "dontAsk",
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/instrukcja.txt",
+    "--strict-mcp-config": true
+   },
+   "flagi_wymuszone_aplikacji": {},
+   "ustawienia": {}
+  },
+  "nexus/tlumacz": {
+   "zmienne": {
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_WORKFLOWS": "1",
+    "CLAUDE_CODE_DISABLE_FAST_MODE": "1",
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL": "1",
+    "CLAUDE_CODE_DISABLE_ARTIFACT": "1",
+    "CLAUDE_CODE_DISABLE_CRON": "1",
+    "CLAUDE_CODE_STARTUP_FAILURE_RESULTS": "1",
+    "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1",
+    "MCP_TIMEOUT": "60000",
+    "MCP_TOOL_TIMEOUT": "600000",
+    "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
+    "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
+    "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
+    "DANACO_MIEJSCE": "nexus/tlumacz",
+    "CLAUDE_CODE_PROJECT_DIR_NAME": "nexus-tlumacz",
+    "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
+    "CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS": "1"
+   },
+   "flagi": {
+    "--output-format": "json",
+    "--no-session-persistence": true,
+    "--disable-slash-commands": true,
+    "--system-prompt-snapshot": "off",
+    "--permission-prompts": "none",
+    "--model": "claude-sonnet-5-5",
+    "--setting-sources": "",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/ustawienia.json",
+    "--tools": "",
+    "--permission-mode": "dontAsk",
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/instrukcja.txt",
+    "--strict-mcp-config": true
+   },
+   "flagi_wymuszone_aplikacji": {},
+   "ustawienia": {}
+  },
+  "wlasciciel/admin-aplikacja": {
+   "zmienne": {
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
+    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
+    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_MIEJSCE": "wlasciciel/admin-aplikacja",
+    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+   },
+   "flagi": {
+    "--strict-mcp-config": true,
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/mcp.json"
+   },
+   "flagi_wymuszone_aplikacji": {
+    "--setting-sources": "",
+    "--tools": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   },
+   "ustawienia": {
+    "hooks": {
+     "PreToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook narzedzie",
+         "timeout": 15
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook narzedzie",
+         "timeout": 15
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs__uruchom)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook przed",
+         "timeout": 20
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook przed",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook sesja",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "SubagentStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SubagentStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/zasady.md",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "UserPromptSubmit": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook prompt",
+         "timeout": 40
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook UserPromptSubmit",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook prompt",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "Stop": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook Stop",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook stop",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "StopFailure": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook StopFailure",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PreCompact": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook PreCompact",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionEnd": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionEnd",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PostToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 5
+        }
+       ]
+      },
+      {
+       "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-po-zapisie-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^mcp__.*danaco-programs__(opis|maszyna)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Read$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook po",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook po",
+         "timeout": 15
+        }
+       ]
+      }
+     ]
+    },
+    "env": {
+     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
+     "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
+     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
+    },
+    "claudeMdExcludes": [
+     "/danaco*/CLAUDE.md",
+     "**/danaco-user/*/CLAUDE.md",
+     "**/danaco-user/*/.claude/CLAUDE.md"
+    ],
+    "disableClaudeAiConnectors": true,
+    "disableBundledSkills": true,
+    "cleanupPeriodDays": 30,
+    "autoMemoryEnabled": true,
+    "permissions": {
+     "allow": [
+      "mcp__danaco-programs__dzialy",
+      "mcp__danaco-programs__lista",
+      "mcp__danaco-programs__maszyna",
+      "mcp__danaco-programs__maszyny",
+      "mcp__danaco-programs__opis",
+      "mcp__danaco-programs__szukaj",
+      "mcp__danaco-programs__uruchom",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(git fetch*)",
+      "Bash(ls*)",
+      "Bash(rg *)",
+      "Bash(fd *)"
+     ],
+     "deny": [
+      "Agent(claude)",
+      "Agent(general-purpose)",
+      "Agent(statusline-setup)",
+      "Agent(claude-code-guide)",
+      "Read(//root/.ssh/**)",
+      "Read(//danaco-server/danaco-user/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-user/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github_witryna)"
+     ],
+     "defaultMode": "bypassPermissions"
+    },
+    "enabledPlugins": {
+     "cc-plugin-plugin-authoring@builtin": false,
+     "cc-plugin-agents-md@builtin": false,
+     "cc-plugin-claude-test@builtin": false,
+     "cc-plugin-diff@builtin": false,
+     "cc-plugin-mermaid@builtin": false,
+     "cc-plugin-mods-guide@builtin": false,
+     "cc-plugin-responsive-mode@builtin": false,
+     "cc-plugin-sec-default@builtin": false,
+     "cc-plugin-telemetry@builtin": false,
+     "cc-plugin-tips@builtin": false
+    },
+    "skillOverrides": {
+     "design": "off",
+     "doctor": "off"
+    },
+    "attribution": {
+     "commit": "Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>",
+     "pr": "Przygotowane w Danaco Code CLI"
+    },
+    "skipDangerousModePermissionPrompt": true,
+    "advisorModel": "fable",
+    "switchModelsOnFlag": false,
+    "timeZone": "Europe/Warsaw",
+    "timeFormat": "24-hour"
+   }
+  },
+  "wlasciciel/admin-terminal": {
+   "zmienne": {
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
+    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
+    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_MIEJSCE": "wlasciciel/admin-terminal",
+    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+   },
+   "flagi": {
+    "--strict-mcp-config": true,
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/mcp.json"
+   },
+   "flagi_wymuszone_aplikacji": {
+    "--setting-sources": "",
+    "--tools": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   },
+   "ustawienia": {
+    "hooks": {
+     "PreToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook narzedzie",
+         "timeout": 15
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook narzedzie",
+         "timeout": 15
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs__uruchom)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook przed",
+         "timeout": 20
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook przed",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook sesja",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "SubagentStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SubagentStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/zasady.md",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "UserPromptSubmit": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook prompt",
+         "timeout": 40
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook UserPromptSubmit",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook prompt",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "Stop": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook Stop",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook stop",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "StopFailure": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook StopFailure",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PreCompact": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook PreCompact",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionEnd": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionEnd",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PostToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 5
+        }
+       ]
+      },
+      {
+       "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-po-zapisie-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^mcp__.*danaco-programs__(opis|maszyna)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Read$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook po",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook po",
+         "timeout": 15
+        }
+       ]
+      }
+     ]
+    },
+    "env": {
+     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
+     "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
+     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
+    },
+    "claudeMdExcludes": [
+     "/danaco*/CLAUDE.md",
+     "**/danaco-user/*/CLAUDE.md",
+     "**/danaco-user/*/.claude/CLAUDE.md"
+    ],
+    "disableClaudeAiConnectors": true,
+    "disableBundledSkills": true,
+    "cleanupPeriodDays": 30,
+    "autoMemoryEnabled": true,
+    "permissions": {
+     "allow": [
+      "mcp__danaco-programs__dzialy",
+      "mcp__danaco-programs__lista",
+      "mcp__danaco-programs__maszyna",
+      "mcp__danaco-programs__maszyny",
+      "mcp__danaco-programs__opis",
+      "mcp__danaco-programs__szukaj",
+      "mcp__danaco-programs__uruchom",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git branch*)",
+      "Bash(git fetch*)",
+      "Bash(ls*)",
+      "Bash(rg *)",
+      "Bash(fd *)"
+     ],
+     "deny": [
+      "Agent(claude)",
+      "Agent(general-purpose)",
+      "Agent(statusline-setup)",
+      "Agent(claude-code-guide)",
+      "Read(//root/.ssh/**)",
+      "Read(//danaco-server/danaco-user/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-user/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github_witryna)"
+     ],
+     "defaultMode": "bypassPermissions"
+    },
+    "enabledPlugins": {
+     "cc-plugin-plugin-authoring@builtin": false,
+     "cc-plugin-agents-md@builtin": false,
+     "cc-plugin-claude-test@builtin": false,
+     "cc-plugin-diff@builtin": false,
+     "cc-plugin-mermaid@builtin": false,
+     "cc-plugin-mods-guide@builtin": false,
+     "cc-plugin-responsive-mode@builtin": false,
+     "cc-plugin-sec-default@builtin": false,
+     "cc-plugin-telemetry@builtin": false,
+     "cc-plugin-tips@builtin": false
+    },
+    "skillOverrides": {
+     "design": "off",
+     "doctor": "off"
+    },
+    "attribution": {
+     "commit": "Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>",
+     "pr": "Przygotowane w Danaco Code CLI"
+    },
+    "skipDangerousModePermissionPrompt": true,
+    "advisorModel": "fable",
+    "switchModelsOnFlag": false,
+    "timeZone": "Europe/Warsaw",
+    "timeFormat": "24-hour"
+   }
+  },
+  "wlasciciel/agent-aplikacja": {
+   "zmienne": {
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
+    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
+    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_MIEJSCE": "wlasciciel/agent-aplikacja",
+    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+   },
+   "flagi": {
+    "--strict-mcp-config": true,
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/mcp.json"
+   },
+   "flagi_wymuszone_aplikacji": {
+    "--setting-sources": "",
+    "--tools": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   },
+   "ustawienia": {
+    "hooks": {
+     "PreToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook narzedzie",
+         "timeout": 15
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook narzedzie",
+         "timeout": 15
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs__uruchom)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook przed",
+         "timeout": 20
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook przed",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook sesja",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "SubagentStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SubagentStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/zasady.md",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "UserPromptSubmit": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook prompt",
+         "timeout": 40
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook UserPromptSubmit",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook prompt",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "Stop": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook Stop",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook stop",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "StopFailure": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook StopFailure",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PreCompact": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook PreCompact",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionEnd": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionEnd",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PostToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 5
+        }
+       ]
+      },
+      {
+       "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-po-zapisie-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^mcp__.*danaco-programs__(opis|maszyna)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Read$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook po",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook po",
+         "timeout": 15
+        }
+       ]
+      }
+     ]
+    },
+    "env": {
+     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
+     "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
+     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
+    },
+    "claudeMdExcludes": [
+     "/danaco*/CLAUDE.md",
+     "**/danaco-user/*/CLAUDE.md",
+     "**/danaco-user/*/.claude/CLAUDE.md"
+    ],
+    "disableClaudeAiConnectors": true,
+    "disableBundledSkills": true,
+    "cleanupPeriodDays": 30,
+    "autoMemoryEnabled": true,
+    "permissions": {
+     "allow": [
+      "mcp__danaco-programs__dzialy",
+      "mcp__danaco-programs__lista",
+      "mcp__danaco-programs__maszyna",
+      "mcp__danaco-programs__maszyny",
+      "mcp__danaco-programs__opis",
+      "mcp__danaco-programs__szukaj",
+      "mcp__danaco-programs__uruchom"
+     ],
+     "deny": [
+      "Agent(claude)",
+      "Agent(general-purpose)",
+      "Agent(statusline-setup)",
+      "Agent(claude-code-guide)",
+      "Read(//root/**)",
+      "Edit(//root/**)",
+      "Read(//danaco-server/danaco-user/admin/**)",
+      "Read(//danaco-nexus/danaco-user/admin/**)",
+      "Edit(//danaco-server/danaco-user/admin/**)",
+      "Edit(//danaco-nexus/danaco-user/admin/**)",
+      "Read(//danaco-server/danaco-user/agent/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-user/agent/.sekrety/**)",
+      "Read(//danaco-server/danaco-user/agent/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-user/agent/.ssh/serwery_ed25519)",
+      "Bash(sudo rm:*)",
+      "Bash(sudo /usr/bin/rm:*)",
+      "Bash(sudo /bin/rm:*)",
+      "Bash(sudo unlink:*)",
+      "Bash(sudo /usr/bin/unlink:*)",
+      "Bash(sudo shred:*)",
+      "Bash(sudo /usr/bin/shred:*)"
+     ],
+     "defaultMode": "bypassPermissions"
+    },
+    "enabledPlugins": {
+     "cc-plugin-plugin-authoring@builtin": false,
+     "cc-plugin-agents-md@builtin": false,
+     "cc-plugin-claude-test@builtin": false,
+     "cc-plugin-diff@builtin": false,
+     "cc-plugin-mermaid@builtin": false,
+     "cc-plugin-mods-guide@builtin": false,
+     "cc-plugin-responsive-mode@builtin": false,
+     "cc-plugin-sec-default@builtin": false,
+     "cc-plugin-telemetry@builtin": false,
+     "cc-plugin-tips@builtin": false
+    },
+    "skillOverrides": {
+     "design": "off",
+     "doctor": "off"
+    },
+    "attribution": {
+     "commit": "Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>",
+     "pr": "Przygotowane w Danaco Code CLI"
+    },
+    "skipDangerousModePermissionPrompt": true,
+    "advisorModel": "fable"
+   }
+  },
+  "wlasciciel/agent-terminal": {
+   "zmienne": {
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+    "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
+    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
+    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_MIEJSCE": "wlasciciel/agent-terminal",
+    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+   },
+   "flagi": {
+    "--strict-mcp-config": true,
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/mcp.json"
+   },
+   "flagi_wymuszone_aplikacji": {
+    "--setting-sources": "",
+    "--tools": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   },
+   "ustawienia": {
+    "hooks": {
+     "PreToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook narzedzie",
+         "timeout": 15
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook narzedzie",
+         "timeout": 15
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs__uruchom)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook przed",
+         "timeout": 20
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook przed",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook sesja",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "SubagentStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SubagentStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/zasady.md",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "UserPromptSubmit": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook prompt",
+         "timeout": 40
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook UserPromptSubmit",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook prompt",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "Stop": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook Stop",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook stop",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "StopFailure": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook StopFailure",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PreCompact": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook PreCompact",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionEnd": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionEnd",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PostToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 5
+        }
+       ]
+      },
+      {
+       "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-po-zapisie-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^mcp__.*danaco-programs__(opis|maszyna)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Read$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook po",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook po",
+         "timeout": 15
+        }
+       ]
+      }
+     ]
+    },
+    "env": {
+     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
+     "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
+     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
+    },
+    "claudeMdExcludes": [
+     "/danaco*/CLAUDE.md",
+     "**/danaco-user/*/CLAUDE.md",
+     "**/danaco-user/*/.claude/CLAUDE.md"
+    ],
+    "disableClaudeAiConnectors": true,
+    "disableBundledSkills": true,
+    "cleanupPeriodDays": 30,
+    "autoMemoryEnabled": true,
+    "permissions": {
+     "allow": [
+      "mcp__danaco-programs__dzialy",
+      "mcp__danaco-programs__lista",
+      "mcp__danaco-programs__maszyna",
+      "mcp__danaco-programs__maszyny",
+      "mcp__danaco-programs__opis",
+      "mcp__danaco-programs__szukaj",
+      "mcp__danaco-programs__uruchom"
+     ],
+     "deny": [
+      "Agent(claude)",
+      "Agent(general-purpose)",
+      "Agent(statusline-setup)",
+      "Agent(claude-code-guide)",
+      "Read(//root/**)",
+      "Edit(//root/**)",
+      "Read(//danaco-server/danaco-user/admin/**)",
+      "Read(//danaco-nexus/danaco-user/admin/**)",
+      "Edit(//danaco-server/danaco-user/admin/**)",
+      "Edit(//danaco-nexus/danaco-user/admin/**)",
+      "Read(//danaco-server/danaco-user/agent/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-user/agent/.sekrety/**)",
+      "Read(//danaco-server/danaco-user/agent/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-user/agent/.ssh/serwery_ed25519)",
+      "Bash(sudo rm:*)",
+      "Bash(sudo /usr/bin/rm:*)",
+      "Bash(sudo /bin/rm:*)",
+      "Bash(sudo unlink:*)",
+      "Bash(sudo /usr/bin/unlink:*)",
+      "Bash(sudo shred:*)",
+      "Bash(sudo /usr/bin/shred:*)"
+     ],
+     "defaultMode": "bypassPermissions"
+    },
+    "enabledPlugins": {
+     "cc-plugin-plugin-authoring@builtin": false,
+     "cc-plugin-agents-md@builtin": false,
+     "cc-plugin-claude-test@builtin": false,
+     "cc-plugin-diff@builtin": false,
+     "cc-plugin-mermaid@builtin": false,
+     "cc-plugin-mods-guide@builtin": false,
+     "cc-plugin-responsive-mode@builtin": false,
+     "cc-plugin-sec-default@builtin": false,
+     "cc-plugin-telemetry@builtin": false,
+     "cc-plugin-tips@builtin": false
+    },
+    "skillOverrides": {
+     "design": "off",
+     "doctor": "off"
+    },
+    "attribution": {
+     "commit": "Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>",
+     "pr": "Przygotowane w Danaco Code CLI"
+    },
+    "skipDangerousModePermissionPrompt": true,
+    "advisorModel": "fable"
+   }
+  },
+  "wlasciciel/diagnostic-terminal": {
+   "zmienne": {
+    "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS": "1",
+    "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
+    "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
+    "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
+    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
+    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_MIEJSCE": "wlasciciel/diagnostic-terminal",
+    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
+   },
+   "flagi": {
+    "--strict-mcp-config": true,
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/mcp.json"
+   },
+   "flagi_wymuszone_aplikacji": {
+    "--setting-sources": "",
+    "--tools": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   },
+   "ustawienia": {
+    "hooks": {
+     "PreToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook narzedzie",
+         "timeout": 15
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook narzedzie",
+         "timeout": 15
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs__uruchom)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook przed",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^(Bash|Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook przed",
+         "timeout": 20
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook przed",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook sesja",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "SubagentStart": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SubagentStart",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-secrets-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/zasady.md",
+         "timeout": 10
+        }
+       ]
+      }
+     ],
+     "UserPromptSubmit": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-straze-hook prompt",
+         "timeout": 40
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook UserPromptSubmit",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook prompt",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "Stop": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook Stop",
+         "timeout": 30
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-praca-hook stop",
+         "timeout": 15
+        }
+       ]
+      }
+     ],
+     "StopFailure": [
+      {
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook StopFailure",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PreCompact": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook PreCompact",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "SessionEnd": [
+      {
+       "matcher": "",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-sesja-hook SessionEnd",
+         "timeout": 30
+        }
+       ]
+      }
+     ],
+     "PostToolUse": [
+      {
+       "matcher": "*",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jezyk-hook",
+         "timeout": 5
+        }
+       ]
+      },
+      {
+       "matcher": "^(Write|Edit|MultiEdit|NotebookEdit)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-po-zapisie-hook",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^mcp__.*danaco-programs__(opis|maszyna)$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-programs-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Read$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-przegladu-hook po",
+         "timeout": 10
+        },
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-obowiazek-studia-hook po",
+         "timeout": 10
+        }
+       ]
+      },
+      {
+       "matcher": "^Bash$",
+       "hooks": [
+        {
+         "type": "command",
+         "command": "/usr/local/sbin/danaco-jednokrotne-testy-hook po",
+         "timeout": 15
+        }
+       ]
+      }
+     ]
+    },
+    "env": {
+     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
+     "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
+     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/diagnostic/tmp"
+    },
+    "claudeMdExcludes": [
+     "/danaco*/CLAUDE.md",
+     "**/danaco-user/*/CLAUDE.md",
+     "**/danaco-user/*/.claude/CLAUDE.md"
+    ],
+    "disableClaudeAiConnectors": true,
+    "disableBundledSkills": true,
+    "cleanupPeriodDays": 30,
+    "autoMemoryEnabled": true,
+    "permissions": {
+     "allow": [
+      "mcp__danaco-programs__dzialy",
+      "mcp__danaco-programs__lista",
+      "mcp__danaco-programs__maszyna",
+      "mcp__danaco-programs__maszyny",
+      "mcp__danaco-programs__opis",
+      "mcp__danaco-programs__szukaj",
+      "mcp__danaco-programs__uruchom"
+     ],
+     "deny": [
+      "Agent(claude)",
+      "Agent(general-purpose)",
+      "Agent(statusline-setup)",
+      "Agent(claude-code-guide)",
+      "Read(//root/**)",
+      "Edit(//root/**)",
+      "Read(//danaco-server/danaco-user/admin/**)",
+      "Read(//danaco-nexus/danaco-user/admin/**)",
+      "Edit(//danaco-server/danaco-user/admin/**)",
+      "Edit(//danaco-nexus/danaco-user/admin/**)",
+      "Read(//danaco-server/danaco-user/agent/**)",
+      "Read(//danaco-nexus/danaco-user/agent/**)",
+      "Edit(//danaco-server/danaco-user/agent/**)",
+      "Edit(//danaco-nexus/danaco-user/agent/**)",
+      "Read(//danaco-server/danaco-user/diagnostic/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-user/diagnostic/.sekrety/**)",
+      "Read(//danaco-server/danaco-user/diagnostic/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-user/diagnostic/.ssh/serwery_ed25519)",
+      "Bash(sudo rm:*)",
+      "Bash(sudo /usr/bin/rm:*)",
+      "Bash(sudo /bin/rm:*)",
+      "Bash(sudo unlink:*)",
+      "Bash(sudo /usr/bin/unlink:*)",
+      "Bash(sudo shred:*)",
+      "Bash(sudo /usr/bin/shred:*)"
+     ],
+     "defaultMode": "bypassPermissions"
+    },
+    "enabledPlugins": {
+     "cc-plugin-plugin-authoring@builtin": false,
+     "cc-plugin-agents-md@builtin": false,
+     "cc-plugin-claude-test@builtin": false,
+     "cc-plugin-diff@builtin": false,
+     "cc-plugin-mermaid@builtin": false,
+     "cc-plugin-mods-guide@builtin": false,
+     "cc-plugin-responsive-mode@builtin": false,
+     "cc-plugin-sec-default@builtin": false,
+     "cc-plugin-telemetry@builtin": false,
+     "cc-plugin-tips@builtin": false
+    },
+    "skillOverrides": {
+     "design": "off",
+     "doctor": "off"
+    },
+    "attribution": {
+     "commit": "Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>",
+     "pr": "Przygotowane w Danaco Code CLI"
+    },
+    "skipDangerousModePermissionPrompt": true
+   }
+  }
+ }
+}

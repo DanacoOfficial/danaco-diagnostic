@@ -1,0 +1,228 @@
+nazwa	decyzja	wartosc	wartosc_aplikacji	warstwa	zakres	uzasadnienie
+AGENT_PROXY_AUTH_TOKEN	nie_dotyczy			—	sekret (token)	Token pośrednika agenta z zdalnych sesji Anthropic (chmura); Danaco łączy się z API bezpośrednio. Sekret — nie wartościujemy.
+AGENT_PROXY_URL	nie_dotyczy			—	adres URL	Adres pośrednika agenta zdalnych sesji Anthropic; ustawienie przekierowałoby ruch silnika przez obcy proxy, a Danaco go nie używa.
+AI_AGENT	ustawia_silnik			—	napis	Silnik sam ustawia wartość (u nas np. claude-code_2-1-296_agent) i przekazuje ją podprocesom; nie nadpisujemy.
+ALACRITTY_LOG	nie_dotyczy			—	ścieżka	Zmienna emulatora terminala Alacritty, silnik używa jej tylko do rozpoznania terminala; na serwerach bez ekranu nie występuje.
+ALL_PROXY	domyslna			—	adres URL	Brak proxy wyjściowego na serwerach Danaco, więc nie ustawiamy; gdyby proxy się pojawił, silnik czyta przede wszystkim HTTPS_PROXY.
+APPDATA	nie_dotyczy			—	ścieżka Windows	Katalog danych Windows; serwery Danaco to Linux.
+APP_URL	nie_dotyczy			—	adres URL	Silnik rozpoznaje po niej platformę DigitalOcean App Platform (tylko do telemetrii); Danaco tam nie działa.
+AUTOMODE_DECISION_LOG	domyslna			—	1|0	Przy 1 silnik dopisuje decyzje trybu auto do pliku .automode_decisions.jsonl; właściciel używa trybu auto, ale zapis decyzji to narzędzie diagnostyczne — włączać doraźnie, gdy trzeba zbadać odmowy.
+AWS_ACCESS_KEY_ID	nie_dotyczy			—	sekret	Dane dostępowe AWS dla Bedrock; dostawca AWS jest wyłączony (włączenie blokuje start). Sekret — nie wartościujemy.
+AWS_DEFAULT_REGION	nie_dotyczy			—	nazwa regionu	Region AWS dla Bedrock; dostawcy AWS nie używamy.
+AWS_EXECUTION_ENV	nie_dotyczy			—	napis ustawiany przez AWS	Silnik rozpoznaje po niej AWS Lambda/ECS/Fargate (tylko telemetria); Danaco nie działa w AWS.
+AWS_LAMBDA_BENCHMARK_MODE	nie_dotyczy			—	napis	Znacznik trybu pomiarowego środowiska AWS Lambda; Danaco nie używa Lambdy.
+AWS_LAMBDA_FUNCTION_NAME	nie_dotyczy			—	napis	Rozpoznanie AWS Lambda do telemetrii; nie dotyczy serwerów Danaco.
+AWS_LOGIN_CACHE_DIRECTORY	nie_dotyczy			—	ścieżka	Katalog pamięci podręcznej logowania AWS (Bedrock); AWS jest wyłączone.
+AWS_PROFILE	nie_dotyczy			—	nazwa profilu	Profil AWS CLI dla Bedrock; dostawca AWS jest wyłączony.
+AWS_REGION	nie_dotyczy			—	nazwa regionu	Region AWS dla Bedrock; dostawca AWS jest wyłączony.
+AWS_SECRET_ACCESS_KEY	nie_dotyczy			—	sekret	Klucz tajny AWS dla Bedrock; dostawca wyłączony. Sekret — nie wartościujemy.
+AWS_SESSION_TOKEN	nie_dotyczy			—	sekret	Token sesji AWS dla Bedrock; dostawca wyłączony. Sekret — nie wartościujemy.
+AZURE_ADDITIONALLY_ALLOWED_TENANTS	nie_dotyczy			—	lista identyfikatorów	Wejście biblioteki Azure Identity dla Foundry; Azure jest wyłączony.
+AZURE_AUTHORITY_HOST	nie_dotyczy			—	adres URL	Wejście biblioteki Azure Identity dla Foundry; Azure jest wyłączony.
+AZURE_CLIENT_CERTIFICATE_PASSWORD	nie_dotyczy			—	sekret	Hasło certyfikatu klienta Azure; Azure wyłączony. Sekret — nie wartościujemy.
+AZURE_CLIENT_CERTIFICATE_PATH	nie_dotyczy			—	ścieżka	Certyfikat klienta Azure dla Foundry; Azure jest wyłączony.
+AZURE_CLIENT_ID	nie_dotyczy			—	identyfikator	Identyfikator aplikacji Azure dla Foundry; Azure jest wyłączony.
+AZURE_CLIENT_SECRET	nie_dotyczy			—	sekret	Sekret klienta Azure dla Foundry; Azure wyłączony. Sekret — nie wartościujemy.
+AZURE_CLIENT_SEND_CERTIFICATE_CHAIN	nie_dotyczy			—	true|false	Opcja biblioteki Azure Identity; Azure jest wyłączony.
+AZURE_FEDERATED_TOKEN_FILE	nie_dotyczy			—	ścieżka	Plik tokenu federacyjnego Azure (workload identity); Azure jest wyłączony.
+AZURE_FUNCTIONS_ENVIRONMENT	nie_dotyczy			—	napis	Silnik rozpoznaje po niej Azure Functions (telemetria); Danaco tam nie działa.
+AZURE_IDENTITY_DISABLE_MULTITENANTAUTH	nie_dotyczy			—	true|false	Opcja biblioteki Azure Identity; Azure jest wyłączony.
+AZURE_PASSWORD	nie_dotyczy			—	sekret	Hasło konta Azure; Azure wyłączony. Sekret — nie wartościujemy.
+AZURE_POD_IDENTITY_AUTHORITY_HOST	nie_dotyczy			—	adres URL	Opcja biblioteki Azure Identity w Kubernetes; Azure jest wyłączony.
+AZURE_REGIONAL_AUTHORITY_NAME	nie_dotyczy			—	napis	Opcja biblioteki Azure Identity; Azure jest wyłączony.
+AZURE_TENANT_ID	nie_dotyczy			—	identyfikator	Identyfikator dzierżawy Azure dla Foundry; Azure jest wyłączony.
+AZURE_TOKEN_CREDENTIALS	nie_dotyczy			—	napis	Wybór poświadczeń biblioteki Azure Identity; Azure jest wyłączony.
+AZURE_USERNAME	nie_dotyczy			—	napis	Nazwa użytkownika Azure dla Foundry; Azure jest wyłączony.
+BROWSER	domyslna			—	polecenie lub ścieżka	Silnik używa jej do otwarcia przeglądarki przy logowaniu; logowanie jest przez plik poświadczeń konta, a serwery nie mają ekranu, więc nie ustawiamy.
+BUF_BIGINT_DISABLE	nie_dotyczy			—	1	Opcja wewnętrznej biblioteki protobuf w pakiecie silnika; bez znaczenia dla konfiguracji.
+BUGHUNTER_DEV_BUNDLE_B64	nie_dotyczy			—	napis base64	Wewnętrzny mechanizm Anthropic do zdalnego polowania na błędy; nieużywany w Danaco.
+BUGHUNTER_FLEET_SIZE	nie_dotyczy			—	liczba	Wewnętrzny mechanizm Anthropic (flota zdalnych agentów); nieużywany w Danaco.
+BUILDKITE	nie_dotyczy			—	napis	Rozpoznanie CI Buildkite do telemetrii i kolorów; Danaco go nie używa.
+BUN_DISABLE_DYNAMIC_CHUNK_SIZE	nie_dotyczy			—	1	Opcja środowiska Bun, w który silnik jest skompilowany; bez wpływu na konfigurację Danaco.
+BUN_ENV	nie_dotyczy			—	napis	Zmienna środowiska uruchomieniowego Bun; nie jest ustawieniem silnika.
+BUN_INSPECT_NOTIFY	nie_dotyczy			—	adres	Zmienna debugera Bun; nieużywana.
+C9_PID	nie_dotyczy			—	liczba	Silnik rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco.
+C9_USER	nie_dotyczy			—	napis	Silnik rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco.
+CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR	nie_dotyczy			—	numer deskryptora ≥3	Przekazanie tokenu pośrednika w zdalnych sesjach Anthropic (CCR); Danaco z tego nie korzysta.
+CCR_ON_BRANCH_DEFAULT_GUARD	nie_dotyczy			—	observe|…	Strażnik gałęzi domyślnej w zdalnych sesjach Anthropic (teleport); Danaco z tego nie korzysta.
+CCR_SHR_SSE_HINTS	nie_dotyczy			—	1|0	Wskazówki SSE dla samodzielnie hostowanego runnera zdalnych sesji; Danaco ich nie uruchamia.
+CCR_SPAWN_TIMESTAMP_MS	nie_dotyczy			—	liczba ms	Znacznik czasu startu przekazywany przez zdalne środowisko Anthropic do pomiaru uruchomienia; ustawia host, nie my.
+CF_PAGES	nie_dotyczy			—	napis	Rozpoznanie Cloudflare Pages do telemetrii; Danaco na tej platformie nie uruchamia silnika.
+CHOKIDAR_INTERVAL	domyslna			—	liczba ms	Interwał odpytywania obserwatora plików (chokidar); ma sens tylko przy wymuszonym odpytywaniu, którego nie potrzebujemy.
+CHOKIDAR_USEPOLLING	domyslna			—	1|0|true|false	Wymusza odpytywanie zamiast inotify w obserwatorze plików; włączać tylko, gdy inotify zawodzi na montowaniu sieciowym — na dyskach lokalnych serwerów działa domyślnie.
+CIRCLECI	nie_dotyczy			—	napis	Rozpoznanie CI CircleCI (telemetria, kolory); Danaco go nie używa.
+CLOUDSDK_CONFIG	nie_dotyczy			—	ścieżka	Katalog konfiguracji gcloud dla Vertex; GCP jest wyłączony.
+CLOUD_ML_REGION	nie_dotyczy			—	nazwa regionu	Region Vertex AI; dostawca Vertex jest wyłączony.
+CLOUD_RUN_JOB	nie_dotyczy			—	napis	Rozpoznanie zadania Google Cloud Run przez bibliotekę uwierzytelniania; Danaco tam nie działa.
+CODER	nie_dotyczy			—	true|napis	Rozpoznanie środowiska zdalnego Coder (telemetria); nie dotyczy Danaco.
+CODER_WORKSPACE_NAME	nie_dotyczy			—	napis	Rozpoznanie środowiska zdalnego Coder (telemetria); nie dotyczy Danaco.
+CODESPACES	nie_dotyczy			—	true	Rozpoznanie GitHub Codespaces (telemetria); nie dotyczy Danaco.
+COMPUTER_USE_SWIFT_NODE_PATH	nie_dotyczy			—	ścieżka	Moduł sterowania komputerem tylko dla macOS (Swift); serwery Danaco to Linux.
+COMSPEC	nie_dotyczy			—	ścieżka	Powłoka Windows (cmd.exe); serwery Danaco to Linux.
+COREPACK_ENABLE_AUTO_PIN	ustawia_silnik			—	0|1	Silnik przy starcie sam ustawia 0, żeby Corepack nie dopisywał pola packageManager do package.json; nie nadpisujemy.
+CURSOR_TRACE_ID	nie_dotyczy			—	napis	Znacznik terminala edytora Cursor (rozpoznanie IDE); nie występuje na serwerach.
+DAYTONA_WS_ID	nie_dotyczy			—	napis	Rozpoznanie środowiska zdalnego Daytona (telemetria); nie dotyczy Danaco.
+DEBUG_AUTH	nie_dotyczy			—	napis	Włącza komunikaty diagnostyczne biblioteki google-auth przy wykrywaniu metadanych GCP; GCP jest wyłączony.
+DENO_DEPLOYMENT_ID	nie_dotyczy			—	napis	Rozpoznanie Deno Deploy (telemetria); nie dotyczy Danaco.
+DETECT_GCP_RETRIES	nie_dotyczy			—	liczba	Liczba prób wykrycia serwera metadanych GCP w bibliotece google-auth; GCP jest wyłączony.
+DEVPOD	nie_dotyczy			—	true	Rozpoznanie środowiska zdalnego DevPod (telemetria); nie dotyczy Danaco.
+DEVPOD_WORKSPACE_UID	nie_dotyczy			—	napis	Rozpoznanie środowiska zdalnego DevPod (telemetria); nie dotyczy Danaco.
+DISPLAY	domyslna			—	napis :numer	Używana do schowka i otwierania adresów w środowisku X11; serwery są bez ekranu, wartość pochodzi z otoczenia (np. wirtualny ekran studia), nie ustawiamy jej w profilu.
+DS_CHROMIUM_PATH	nie_dotyczy			—	ścieżka	Zmienna wbudowanego skryptu wykrywania systemu projektowego (Storybook + Playwright), nie ustawienie silnika; Danaco używa własnych programów w studiu.
+DYNO	nie_dotyczy			—	napis	Rozpoznanie Heroku (telemetria); nie dotyczy Danaco.
+ENABLE_ENHANCED_TELEMETRY_BETA	domyslna			—	1|0	Włącza rozszerzone śledzenie OpenTelemetry (beta); prywatność Danaco wymaga braku telemetrii, więc nie ustawiamy.
+FLY_APP_NAME	nie_dotyczy			—	napis	Rozpoznanie Fly.io (telemetria); nie dotyczy Danaco.
+FLY_MACHINE_ID	nie_dotyczy			—	napis	Rozpoznanie Fly.io (telemetria); nie dotyczy Danaco.
+FORCE_CODE_TERMINAL	nie_dotyczy			—	1	Wymusza uznanie terminala za obsługiwany przy integracji z IDE; integracji z IDE na serwerach nie używamy.
+FORCE_COLOR	domyslna			—	0|1|2|3	Wymusza kolory w wyjściu; sesje aplikacji (stream-json) i agenci serwerowi (-p) nie potrzebują kolorów, a terminal właściciela ustawia je sam.
+FUNCTION_NAME	nie_dotyczy			—	napis	Rozpoznanie Google Cloud Functions przez bibliotekę uwierzytelniania; Danaco tam nie działa.
+FUNCTION_TARGET	nie_dotyczy			—	napis	Rozpoznanie Google Cloud Functions przez bibliotekę uwierzytelniania; Danaco tam nie działa.
+GAE_MODULE_NAME	nie_dotyczy			—	napis	Rozpoznanie Google App Engine przez bibliotekę uwierzytelniania; Danaco tam nie działa.
+GAE_SERVICE	nie_dotyczy			—	napis	Rozpoznanie Google App Engine przez bibliotekę uwierzytelniania; Danaco tam nie działa.
+GCE_METADATA_HOST	nie_dotyczy			—	host	Adres serwera metadanych GCP dla biblioteki google-auth; GCP jest wyłączony.
+GCE_METADATA_IP	nie_dotyczy			—	adres IP	Adres serwera metadanych GCP dla biblioteki google-auth; GCP jest wyłączony.
+GCLOUD_PROJECT	nie_dotyczy			—	identyfikator projektu	Projekt GCP dla Vertex; GCP jest wyłączony.
+GH_ENTERPRISE_TOKEN	nie_dotyczy			—	sekret	Token GitHub Enterprise czytany przez gh i opakowanie gh w zdalnych sesjach; klucze GitHub Danaco są w /etc/danaco/secrets. Sekret — nie wartościujemy.
+GH_HOST	nie_dotyczy			—	host	Domyślny host narzędzia gh; Danaco używa github.com z konfiguracji gh konta.
+GH_TOKEN	nie_dotyczy			—	sekret	Token czytany przez narzędzie gh; poświadczenia GitHub są w ~/.config/gh/hosts.yml i /etc/danaco/secrets, nie w zmiennych sesji. Sekret — nie wartościujemy.
+GITHUB_ACTIONS	nie_dotyczy			—	true	Rozpoznanie GitHub Actions (telemetria, kolory); Danaco nie uruchamia silnika w Actions.
+GITHUB_ACTION_PATH	nie_dotyczy			—	ścieżka	Zmienna GitHub Actions dla akcji claude-code-action; nie dotyczy Danaco.
+GITHUB_ENTERPRISE_TOKEN	nie_dotyczy			—	sekret	Token GitHub Enterprise czytany przez gh; Danaco go nie używa. Sekret — nie wartościujemy.
+GITHUB_ENV	nie_dotyczy			—	ścieżka	Plik zmiennych środowiska GitHub Actions; nie dotyczy Danaco.
+GITHUB_EVENT_NAME	nie_dotyczy			—	napis	Nazwa zdarzenia GitHub Actions (claude-code-action); nie dotyczy Danaco.
+GITHUB_EVENT_PATH	nie_dotyczy			—	ścieżka	Plik zdarzenia GitHub Actions (claude-code-action); nie dotyczy Danaco.
+GITHUB_TOKEN	nie_dotyczy			—	sekret	Token czytany przez gh i Actions; poświadczenia GitHub Danaco są w /etc/danaco/secrets i konfiguracji gh. Sekret — nie wartościujemy.
+GITHUB_WORKSPACE	nie_dotyczy			—	ścieżka	Katalog roboczy GitHub Actions; nie dotyczy Danaco.
+GITLAB_CI	nie_dotyczy			—	true	Rozpoznanie GitLab CI (telemetria, kolory); Danaco go nie używa.
+GITPOD_WORKSPACE_ID	nie_dotyczy			—	napis	Rozpoznanie środowiska zdalnego Gitpod (telemetria); nie dotyczy Danaco.
+GIT_CONFIG_COUNT	domyslna			—	liczba	Standardowa zmienna gita (konfiguracja z otoczenia); silnik jej tylko przestrzega przy sprawdzaniu repozytoriów, konfigurację gita prowadzimy plikami, nie zmiennymi sesji.
+GIT_CONFIG_GLOBAL	domyslna			—	ścieżka	Standardowa zmienna gita wskazująca globalny plik konfiguracji; zostaje ~/.gitconfig konta, nie nadpisujemy.
+GIT_SSH_COMMAND	domyslna			—	polecenie	Standardowa zmienna gita; klucze SSH do GitHuba i serwerów wskazuje ~/.ssh/config, więc nie ustawiamy w sesji.
+GNOME_TERMINAL_SERVICE	nie_dotyczy			—	napis	Znacznik terminala GNOME (rozpoznanie terminala); ustawia emulator, na serwerach bez ekranu nie występuje.
+GOOGLE_APPLICATION_CREDENTIALS	nie_dotyczy			—	ścieżka	Plik poświadczeń konta usługi Google dla Vertex; Vertex jest wyłączony, a klucze Google są w /etc/danaco/secrets dla programów, nie dla silnika.
+GOOGLE_CLOUD_PROJECT	nie_dotyczy			—	identyfikator projektu	Projekt GCP dla Vertex (i rozpoznanie platformy w telemetrii); GCP jest wyłączony.
+GOOGLE_CLOUD_QUOTA_PROJECT	nie_dotyczy			—	identyfikator projektu	Projekt limitów GCP dla biblioteki google-auth; GCP jest wyłączony.
+GOOGLE_CLOUD_WORKSTATIONS	nie_dotyczy			—	true	Rozpoznanie Google Cloud Workstations (telemetria); nie dotyczy Danaco.
+GRACEFUL_FS_PLATFORM	nie_dotyczy			—	napis	Wewnętrzna opcja biblioteki graceful-fs w pakiecie; bez wpływu na konfigurację.
+GRPC_DEFAULT_SSL_ROOTS_FILE_PATH	nie_dotyczy			—	ścieżka	Zmienna biblioteki gRPC (zależność Google); silnik z niej nie korzysta w ścieżce Anthropic API.
+GRPC_EXPERIMENTAL_ENABLE_OUTLIER_DETECTION	nie_dotyczy			—	true|false	Zmienna biblioteki gRPC (zależność Google); bez wpływu na Anthropic API.
+GRPC_NODE_TRACE	nie_dotyczy			—	napis	Diagnostyka biblioteki gRPC; bez wpływu na Anthropic API.
+GRPC_NODE_USE_ALTERNATIVE_RESOLVER	nie_dotyczy			—	true|false	Opcja biblioteki gRPC; bez wpływu na Anthropic API.
+GRPC_NODE_VERBOSITY	nie_dotyczy			—	DEBUG|INFO|ERROR	Poziom komunikatów biblioteki gRPC; bez wpływu na Anthropic API.
+GRPC_SSL_CIPHER_SUITES	nie_dotyczy			—	lista szyfrów	Opcja biblioteki gRPC; bez wpływu na Anthropic API.
+GRPC_TRACE	nie_dotyczy			—	napis	Diagnostyka biblioteki gRPC; bez wpływu na Anthropic API.
+GRPC_VERBOSITY	nie_dotyczy			—	DEBUG|INFO|ERROR	Poziom komunikatów biblioteki gRPC; bez wpływu na Anthropic API.
+HOME	domyslna			—	ścieżka	Ustawia uruchamiacz/system na katalog domowy konta (/danaco-server/danaco-user/<konto>); stąd silnik czyta ~/.claude, ~/.ssh i ~/.config/gh — nie nadpisujemy.
+INK_SCREEN_READER	nie_dotyczy			—	1|0	Tryb czytnika ekranu interfejsu terminalowego; dotyczy tylko sesji z terminalem, nie aplikacji (stream-json).
+INTELLIJ_TERMINAL_COMMAND_BLOCKS	nie_dotyczy			—	napis	Znacznik terminala JetBrains (rozpoznanie IDE); nie występuje na serwerach.
+INTELLIJ_TERMINAL_COMMAND_BLOCKS_REWORKED	nie_dotyczy			—	napis	Znacznik terminala JetBrains (rozpoznanie IDE); nie występuje na serwerach.
+IS_SANDBOX	domyslna			—	1	Przy 1 silnik uznaje środowisko za piaskownicę: zdejmuje blokadę --dangerously-skip-permissions dla roota i zmienia ponawianie błędu 529. Sesje Danaco chodzą jako konta nie-root, więc niepotrzebne; nie obchodzimy blokady roota.
+JAVA_TOOL_OPTIONS	nie_dotyczy			—	opcje JVM	Zmienna JVM, którą silnik uznaje za niebezpieczną dla podprocesów; nie jest ustawieniem silnika i nie ustawiamy jej w sesjach.
+KITTY_WINDOW_ID	nie_dotyczy			—	liczba	Znacznik terminala Kitty (rozpoznanie terminala); ustawia emulator, nie dotyczy serwerów.
+KONSOLE_VERSION	nie_dotyczy			—	napis	Znacznik terminala Konsole (rozpoznanie terminala); ustawia emulator, nie dotyczy serwerów.
+KUBERNETES_SERVICE_HOST	nie_dotyczy			—	host	Silnik rozpoznaje po niej Kubernetes (telemetria) i traktuje adresy .svc.cluster.local jako sieć wewnętrzną; Danaco nie działa w Kubernetes.
+K_CONFIGURATION	nie_dotyczy			—	napis	Rozpoznanie Google Cloud Run przez bibliotekę uwierzytelniania; Danaco tam nie działa.
+K_SERVICE	nie_dotyczy			—	napis	Rozpoznanie Google Cloud Run (telemetria i biblioteka uwierzytelniania); Danaco tam nie działa.
+LOCALAPPDATA	nie_dotyczy			—	ścieżka Windows	Katalog danych Windows; serwery Danaco to Linux.
+METADATA_SERVER_DETECTION	nie_dotyczy			—	assume-present|bios-only|ping-only|none	Sposób wykrywania serwera metadanych GCP w bibliotece google-auth; GCP jest wyłączony.
+MSYSTEM	nie_dotyczy			—	napis	Środowisko MSYS/Git Bash w Windows; serwery Danaco to Linux.
+NETLIFY	nie_dotyczy			—	true	Rozpoznanie Netlify (telemetria); nie dotyczy Danaco.
+NODE	nie_dotyczy			—	ścieżka	Ścieżka pliku wykonywalnego Node używana przez skrypty npm; nie jest ustawieniem silnika (silnik jest skompilowany w Bun).
+NODE_CHANNEL_FD	nie_dotyczy			—	numer deskryptora	Deskryptor IPC ustawiany przez proces nadrzędny Node/Bun; nie konfigurujemy.
+NODE_CLUSTER_SCHED_POLICY	nie_dotyczy			—	rr|none	Zmienna modułu cluster; silnik z niego nie korzysta.
+NODE_DEBUG	nie_dotyczy			—	lista modułów	Diagnostyka modułów wewnętrznych środowiska uruchomieniowego (używana też przez bibliotekę gcp); nie ustawiamy w produkcji.
+NODE_ENV	domyslna			—	production|development	Przekazywana podprocesom, zmienia zachowanie aplikacji Node uruchamianych przez narzędzia; nie ustawiamy globalnie w profilu silnika, projekty ustawiają ją same.
+NODE_ENVC	nie_dotyczy			—	—	Artefakt rozpoznania napisów w binarce (NODE_ENV sklejone z kolejnym napisem), nie istnieje jako zmienna.
+NODE_EXTRA_CA_CERTS	domyslna			—	ścieżka do pliku PEM	Dodatkowy urząd certyfikacji dla ruchu silnika; Danaco łączy się bezpośrednio z API Anthropic, nie ma proxy z własnym CA (mitmproxy działa tylko w programach narzędziowych na nexusie).
+NODE_OPTIONS	domyslna			—	opcje Node	Trafia do każdego podprocesu Node i jest wektorem wstrzyknięcia kodu (silnik zalicza ją do niebezpiecznych); nie ustawiamy, silnik sam dopisuje limit pamięci tylko w sesjach zdalnych.
+NODE_REPL_EXTERNAL_MODULE	nie_dotyczy			—	ścieżka	Zmienna REPL środowiska Bun; silnik jej nie używa, a w podprocesach traktuje jako niebezpieczną.
+NODE_TEST_CONTEXT	nie_dotyczy			—	napis	Zmienna uruchamiacza testów Node; bez wpływu na silnik.
+NODE_TEST_WORKER_ID	nie_dotyczy			—	liczba	Zmienna uruchamiacza testów Node; bez wpływu na silnik.
+NODE_TLS_REJECT_UNAUTHORIZED	zabronione			—	nie ustawiać na 0	Wartość 0 wyłącza weryfikację certyfikatów TLS, a przez to połączenie niesie token OAuth subskrypcji; ustawienie jej jest niedopuszczalne.
+NODE_UNIQUE_ID	nie_dotyczy			—	liczba	Identyfikator procesu potomnego modułu cluster; ustawia środowisko uruchomieniowe.
+NODE_USE_ENV_PROXY	domyslna			—	1|0	Każe środowisku Node/Bun czytać HTTP(S)_PROXY przy wbudowanym fetch; serwery Danaco nie mają proxy wyjściowego, więc nie ustawiamy.
+NODE_USE_SYSTEM_CA	domyslna			—	1|0	Dodaje do zaufanych certyfikaty z systemu; domyślny zestaw wystarcza do API Anthropic, a system nie ma dodatkowego CA.
+OSTYPE	domyslna			—	napis	Zmienna powłoki (linux-gnu); silnik jej używa w skrypcie otoczki powłoki do rozpoznania Windows, ustawia ją powłoka.
+OTEL_EXPORTER_OTLP_ENDPOINT	domyslna			—	adres URL	Adres eksportu OpenTelemetry; telemetria Danaco jest wyłączona, a ustawienie adresu wysyłałoby dane poza serwer — nie ustawiamy.
+OTEL_EXPORTER_OTLP_HEADERS	domyslna			—	pary klucz=wartość	Nagłówki (często z tokenem) eksportu OpenTelemetry; telemetria wyłączona, nie ustawiamy.
+OTEL_EXPORTER_OTLP_INSECURE	domyslna			—	true|false	Eksport OpenTelemetry bez TLS; telemetria wyłączona, nie ustawiamy.
+OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE	nie_dotyczy			—	cumulative|delta|lowmemory	Opcja eksportu metryk OpenTelemetry; telemetria jest wyłączona.
+OTEL_EXPORTER_PROMETHEUS_HOST	nie_dotyczy			—	host	Adres eksportera Prometheus; telemetria jest wyłączona.
+OTEL_EXPORTER_PROMETHEUS_PORT	nie_dotyczy			—	port	Port eksportera Prometheus; telemetria jest wyłączona.
+OTEL_LOGS_EXPORT_INTERVAL	nie_dotyczy			—	liczba ms	Interwał eksportu logów OpenTelemetry; telemetria jest wyłączona.
+P4PORT	nie_dotyczy			—	host:port	Silnik rozpoznaje po niej system Perforce (typ repozytorium); Danaco używa gita.
+PATH	ustawic	{korzen}/danaco-services/claude-code/bin:{korzen}/danaco-services/trash-fs/app/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin		profil.zmienne	lista katalogów rozdzielona dwukropkami	Wartość dla danaco-server: katalog silnika i nakładka kosza rm muszą wyprzedzać ścieżki systemowe. Na danaco-nexus zamiast trash-fs/app/bin idzie {korzen}/danaco-programs/bin (dla konta diagnostic także .../danaco-programs/kod/python/srodowiska/narzedzia/bin); dziś ustawiane w konta/<konto>/ustawienia-<serwer>.json.
+PATHEXT	nie_dotyczy			—	lista rozszerzeń Windows	Zmienna Windows; serwery Danaco to Linux.
+PROJECT_DOMAIN	nie_dotyczy			—	napis	Silnik rozpoznaje po niej platformę Glitch (telemetria); nie dotyczy Danaco.
+RAILWAY_ENVIRONMENT_NAME	nie_dotyczy			—	napis	Rozpoznanie Railway (telemetria); nie dotyczy Danaco.
+RAILWAY_SERVICE_NAME	nie_dotyczy			—	napis	Rozpoznanie Railway (telemetria); nie dotyczy Danaco.
+RENDER	nie_dotyczy			—	true	Rozpoznanie platformy Render (telemetria); nie dotyczy Danaco.
+REPL_ID	nie_dotyczy			—	napis	Rozpoznanie Replit (telemetria); nie dotyczy Danaco.
+REPL_SLUG	nie_dotyczy			—	napis	Rozpoznanie Replit (telemetria); nie dotyczy Danaco.
+RUNNER_ENVIRONMENT	nie_dotyczy			—	github-hosted|self-hosted	Zmienna runnerów GitHub Actions odczytywana przez silnik; Danaco nie uruchamia silnika w Actions.
+RUNNER_OS	nie_dotyczy			—	napis	System runnera GitHub Actions (claude-code-action); nie dotyczy Danaco.
+SDK_NATIVE_BIN	nie_dotyczy			—	ścieżka	Wewnętrzna zmienna SDK do wskazania natywnego pliku wykonywalnego; sesje Danaco uruchamiają przypiętą binarkę przez uruchamiacz.
+SELF_HOSTED_RUNNER_BASE_DIR	nie_dotyczy			—	ścieżka	Parametr samodzielnie hostowanego runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_CLIENT_LABEL	nie_dotyczy			—	napis	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_CONFIGURE_GIT	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_CONFINE_REPO_SETTINGS	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_DEBUG_DIR	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_DEBUG_TOKEN_DIR	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic (katalog tokenów diagnostycznych); Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_DEFER_SHUTDOWN_MAX_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_DRAIN_GRACE_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_DRAIN_MARKER_FILE	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_DRAIN_WAIT_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_ENVIRONMENT_SECRET	nie_dotyczy			—	sekret	Sekret środowiska runnera zdalnych sesji Anthropic; Danaco go nie uruchamia. Sekret — nie wartościujemy.
+SELF_HOSTED_RUNNER_EXEC_PATH	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_HEALTH_PORT	nie_dotyczy			—	port	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_HOOKS_DIR	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic; hooki Danaco idą przez profil, nie przez runner.
+SELF_HOSTED_RUNNER_HOST_CONFIG_DIR	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic; konfigurację Danaco składa danaco-code-cli.
+SELF_HOSTED_RUNNER_HOST_CONFIG_SNAPSHOT	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic; konfigurację Danaco składa danaco-code-cli.
+SELF_HOSTED_RUNNER_IDLE_SHUTDOWN_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_LOCK_TO_ACCOUNT	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_LOG_FILE	nie_dotyczy			—	ścieżka	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_MAX_LIFETIME_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_POOL_SECRET	nie_dotyczy			—	sekret	Sekret puli runnerów zdalnych sesji Anthropic (przestarzały); Danaco go nie uruchamia. Sekret — nie wartościujemy.
+SELF_HOSTED_RUNNER_POST_SESSION_HOOK_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_PUSH_OUTCOME_ON_RELEASE	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic (wypychanie wyniku do gałęzi); Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_REMOVE_SESSION_STATE	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic; stan sesji Danaco prowadzą katalogi sesji.
+SELF_HOSTED_RUNNER_RETIRE_AT	nie_dotyczy			—	czas	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_SERVER_AUTO_MODE_LISTS	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_SESSION_IDLE_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_SESSION_STOP_GRACE_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_SIGKILL_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_STARTUP_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Parametr runnera zdalnych sesji Anthropic; Danaco go nie uruchamia.
+SELF_HOSTED_RUNNER_TRUST_WORKSPACE	nie_dotyczy			—	1|0	Parametr runnera zdalnych sesji Anthropic (zaufanie do katalogu roboczego); zaufanie w Danaco ustawia profil.
+SESSIONNAME	nie_dotyczy			—	napis	Zmienna sesji Windows (Console/RDP-Tcp); serwery Danaco to Linux.
+SESSION_INGRESS_URL	nie_dotyczy			—	adres URL	Adres wejścia sesji w usłudze zdalnych sesji Anthropic; sesje Danaco są lokalne.
+SHELL	domyslna			—	ścieżka	Silnik wybiera po niej powłokę narzędzia Bash; w sesjach ma zostać /bin/bash ustawiany przez system, nie nadpisujemy.
+SPACE_CREATOR_USER_ID	nie_dotyczy			—	napis	Silnik rozpoznaje po niej Hugging Face Spaces (telemetria); Danaco tam nie działa.
+SRT_DEBUG	domyslna			—	1	Włącza komunikaty diagnostyczne piaskownicy wbudowanej w silnik; sesje Danaco używają własnego bwrap, więc włączać tylko doraźnie przy diagnozie piaskownicy silnika.
+SSH_CLIENT	domyslna			—	ustawia sshd	Ustawia sshd; silnik po niej rozpoznaje sesję SSH (logowanie bez otwierania przeglądarki, inne podpowiedzi), więc nie ustawiamy ręcznie.
+SSH_CONNECTION	domyslna			—	ustawia sshd	Ustawia sshd; silnik po niej rozpoznaje sesję SSH (logowanie bez otwierania przeglądarki), więc nie ustawiamy ręcznie.
+SSH_TTY	domyslna			—	ustawia sshd	Ustawia sshd; silnik po niej rozpoznaje sesję SSH, więc nie ustawiamy ręcznie.
+SSL_CERT_FILE	domyslna			—	ścieżka do pliku PEM	Alternatywny plik zaufanych certyfikatów dla narzędzi i środowiska uruchomieniowego; zostaje systemowy zestaw, nie ma własnego CA.
+SWE_BENCH_INSTANCE_ID	nie_dotyczy			—	napis	Zmienna wewnętrznych testów porównawczych Anthropic (SWE-bench); nieużywana w Danaco.
+SWE_BENCH_RUN_ID	nie_dotyczy			—	napis	Zmienna wewnętrznych testów porównawczych Anthropic (SWE-bench); nieużywana w Danaco.
+SWE_BENCH_TASK_ID	nie_dotyczy			—	napis	Zmienna wewnętrznych testów porównawczych Anthropic (SWE-bench); nieużywana w Danaco.
+TERM	domyslna			—	napis terminala (np. xterm-256color)	Ustawia emulator lub tmux; silnik po niej dobiera obsługę kolorów i klawiszy w sesjach terminalowych, aplikacje bez TTY jej nie potrzebują.
+TERMINAL_EMULATOR	nie_dotyczy			—	napis	Znacznik terminali JetBrains (rozpoznanie IDE); ustawia emulator, nie dotyczy serwerów.
+TERMINATOR_UUID	nie_dotyczy			—	napis	Znacznik terminala Terminator (rozpoznanie terminala); nie dotyczy serwerów.
+TERM_PROGRAM	domyslna			—	napis	Ustawia terminal właściciela (np. vscode, iTerm); silnik używa tylko do rozpoznania terminala, nie ustawiamy.
+TEST_GRACEFUL_FS_GLOBAL_PATCH	nie_dotyczy			—	1	Opcja testowa biblioteki graceful-fs; bez wpływu na konfigurację.
+TILIX_ID	nie_dotyczy			—	napis	Znacznik terminala Tilix (rozpoznanie terminala); nie dotyczy serwerów.
+TMUX	domyslna			—	ustawia tmux	Ustawia tmux; silnik po niej rozpoznaje multiplekser (kolory, schowek), nie ustawiamy ręcznie.
+USER	domyslna			—	nazwa konta	Ustawia system lub uruchamiacz na nazwę konta (admin, agent, diagnostic); nie nadpisujemy.
+VERBOSE_SSR	nie_dotyczy			—	napis	Zmienna debugowania serwera Bun w kodzie wbudowanym; bez znaczenia dla silnika.
+VERCEL	nie_dotyczy			—	1	Rozpoznanie Vercel (telemetria); nie dotyczy Danaco.
+VSCODE_GIT_ASKPASS_MAIN	nie_dotyczy			—	ścieżka	Znacznik terminala VS Code (rozpoznanie IDE); nie występuje na serwerach.
+VTE_VERSION	nie_dotyczy			—	liczba	Znacznik terminali opartych na VTE (rozpoznanie terminala); ustawia emulator, nie dotyczy serwerów.
+WAYLAND_DISPLAY	nie_dotyczy			—	napis	Gniazdo Wayland dla schowka; serwery Danaco nie mają ekranu Wayland.
+WEBSITE_SITE_NAME	nie_dotyczy			—	napis	Rozpoznanie Azure App Service (telemetria); nie dotyczy Danaco.
+WEBSITE_SKU	nie_dotyczy			—	napis	Rozpoznanie Azure App Service (telemetria); nie dotyczy Danaco.
+WSL_DISTRO_NAME	nie_dotyczy			—	napis	Rozpoznanie WSL; serwery Danaco to natywny Linux.
+WT_SESSION	nie_dotyczy			—	napis (GUID)	Znacznik Windows Terminal (rozpoznanie terminala); serwery Danaco to Linux.
+XDG_CONFIG_HOME	domyslna			—	ścieżka	Standardowy katalog konfiguracji użytkownika (domyślnie ~/.config, gdzie leży konfiguracja gh); nie przenosimy.
+XDG_RUNTIME_DIR	domyslna			—	ścieżka prywatna 0700	Katalog gniazd demona w tle silnika (ustawia system, /run/user/<uid>); w razie problemów z gniazdami wskazuje go CLAUDE_CODE_TMPDIR ustawiany osobno, więc nie ustawiamy.
+XTERM_VERSION	nie_dotyczy			—	napis	Znacznik terminala xterm (rozpoznanie terminala); nie dotyczy serwerów.
+ZELLIJ	domyslna			—	ustawia zellij	Ustawia multiplekser Zellij; silnik po niej rozpoznaje multiplekser, nie ustawiamy ręcznie.

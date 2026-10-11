@@ -1,0 +1,20 @@
+--- a/danaco-serwer-config/deploy/manifest.tsv
++++ b/danaco-serwer-config/deploy/manifest.tsv
+@@ -223,6 +223,8 @@
+ nexus	hooks/obowiazek_studia.py	/usr/local/sbin/danaco-obowiazek-studia-hook	dowiazanie
+ nexus	hooks/jednokrotne_testy.py	/usr/local/sbin/danaco-jednokrotne-testy-hook	dowiazanie
+ nexus	hooks/po_zapisie.py	/usr/local/sbin/danaco-po-zapisie-hook	dowiazanie
++nexus	hooks/zgoda_uprawnien.py	/usr/local/sbin/danaco-zgoda-hook	dowiazanie
++nexus	hooks/zmiana_katalogu.py	/usr/local/sbin/danaco-katalog-hook	dowiazanie
+ nexus	hooks/danaco-praca/hooks/wejscie-hookow.sh	/usr/local/sbin/danaco-praca-hook	dowiazanie
+ nexus	hooks/server/danaco-zasady-hook	/usr/local/sbin/danaco-zasady-hook	dowiazanie
+ nexus	hooks/server/danaco-sesja-hook	/usr/local/sbin/danaco-sesja-hook	dowiazanie
+@@ -539,6 +541,8 @@
+ server	hooks/programs_hook.py	/usr/local/sbin/danaco-programs-hook	dowiazanie
+ server	hooks/jednokrotne_testy.py	/usr/local/sbin/danaco-jednokrotne-testy-hook	dowiazanie
+ server	hooks/po_zapisie.py	/usr/local/sbin/danaco-po-zapisie-hook	dowiazanie
++server	hooks/zgoda_uprawnien.py	/usr/local/sbin/danaco-zgoda-hook	dowiazanie
++server	hooks/zmiana_katalogu.py	/usr/local/sbin/danaco-katalog-hook	dowiazanie
+ server	hooks/danaco-praca/hooks/wejscie-hookow.sh	/usr/local/sbin/danaco-praca-hook	dowiazanie
+ server	hooks/server/danaco-sesja-hook	/usr/local/sbin/danaco-sesja-hook	dowiazanie
+ server	hooks/server/danaco-sesja-hook	/usr/local/bin/danaco-przejmij-sesje	dowiazanie

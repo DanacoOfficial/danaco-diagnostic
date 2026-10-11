@@ -1,0 +1,93 @@
+diff -ru a/danaco-code-cli-config/deploy/danaco-zarzadzane-wdroz b/danaco-code-cli-config/deploy/danaco-zarzadzane-wdroz
+--- a/danaco-code-cli-config/deploy/danaco-zarzadzane-wdroz
++++ b/danaco-code-cli-config/deploy/danaco-zarzadzane-wdroz
+@@ -4,7 +4,7 @@
+ # skilli zarządzanych. Instrukcji zarządzanej (/etc/claude-code/CLAUDE.md) już nie ma: zasady serwera i instrukcja właściciela
+ # należą do miejsca Code CLI (decyzja właściciela 11.10.2026), a manifest ma dla niej wiersz w trybie `brak` (plik ma nie
+ # istnieć; wdrożenie przenosi go do kosza). Hooki, straże i jednostki wdraża danaco-serwer-config/deploy/danaco-config-wdroz,
+-# serwery MCP kont - danaco-mcp-config/deploy/danaco-mcp-wdroz. Idempotentne: dowiązanie wskazujące już właściwy plik
++# serwery MCP kont - danaco-mcp-programs-config/deploy/danaco-mcp-wdroz. Idempotentne: dowiązanie wskazujące już właściwy plik
+ # i kopia o tej samej sumie SHA-256 zostają bez zmian.
+ #
+ #   sudo deploy/danaco-zarzadzane-wdroz              wdrożenie na bieżącym serwerze
+diff -ru a/danaco-serwer-config/bin/nexus/sbin/danaco-config-zgodnosc b/danaco-serwer-config/bin/nexus/sbin/danaco-config-zgodnosc
+--- a/danaco-serwer-config/bin/nexus/sbin/danaco-config-zgodnosc
++++ b/danaco-serwer-config/bin/nexus/sbin/danaco-config-zgodnosc
+@@ -2,7 +2,7 @@
+ """Strażnik zgodności konfiguracji danaco-nexus i danaco-server (uruchamiany na danaco-nexus).
+ 
+ Sprawdza, że repozytorium `danaco-config` (od 10.10.2026 jedno, z katalogami danaco-serwer-config,
+-danaco-code-cli-config i danaco-mcp-config) na obu serwerach stoi
++danaco-code-cli-config i danaco-mcp-programs-config) na obu serwerach stoi
+ na tym samym commicie co `main` na GitHubie i nie ma zmian lokalnych, oraz że kontrola wdrożenia każdego katalogu
+ (`--sprawdz`) na obu serwerach nie zgłasza różnic.
+ 
+@@ -36,7 +36,7 @@
+     "danaco-serwer-config": ("danaco-serwer-config", "deploy/danaco-config-wdroz --sprawdz"),
+     "danaco-code-cli-config": ("danaco-code-cli-config", "deploy/danaco-code-cli-wdroz --sprawdz"),
+     "danaco-code-cli-config-zarzadzane": ("danaco-code-cli-config", "deploy/danaco-zarzadzane-wdroz --sprawdz"),
+-    "danaco-mcp-config": ("danaco-mcp-config", "deploy/danaco-mcp-wdroz --sprawdz"),
++    "danaco-mcp-programs-config": ("danaco-mcp-programs-config", "deploy/danaco-mcp-wdroz --sprawdz"),
+ }
+ PLIK_KONTROLI = "/danaco-nexus/danaco-diagnostic/data/kontrole/danaco-config.json"
+ # Timer co 30 min; wynik ważny przez trzy przebiegi, żeby jeden nieudany przebieg nie dawał alarmu braku wyniku.
+diff -ru a/danaco-serwer-config/bin/nexus/sbin/danaco-konto b/danaco-serwer-config/bin/nexus/sbin/danaco-konto
+--- a/danaco-serwer-config/bin/nexus/sbin/danaco-konto
++++ b/danaco-serwer-config/bin/nexus/sbin/danaco-konto
+@@ -339,7 +339,7 @@
+     fi
+     echo "Zmieniono: $ZMIENIONO, błędów: $BLEDY."
+     [ "$BLEDY" -eq 0 ] || exit 3
+-    echo "Dalej: wymiana kluczy z drugim serwerem (danaco-konto wymien-klucze $KONTO), rejestracja MCP programów (danaco-mcp-config/deploy/danaco-mcp-wdroz --konta \"admin agent $KONTO\")."
++    echo "Dalej: wymiana kluczy z drugim serwerem (danaco-konto wymien-klucze $KONTO), rejestracja MCP programów (danaco-mcp-programs-config/deploy/danaco-mcp-wdroz --konta \"admin agent $KONTO\")."
+ }
+ 
+ komenda_usun() {
+diff -ru a/danaco-serwer-config/bin/server/sbin/danaco-konto b/danaco-serwer-config/bin/server/sbin/danaco-konto
+--- a/danaco-serwer-config/bin/server/sbin/danaco-konto
++++ b/danaco-serwer-config/bin/server/sbin/danaco-konto
+@@ -339,7 +339,7 @@
+     fi
+     echo "Zmieniono: $ZMIENIONO, błędów: $BLEDY."
+     [ "$BLEDY" -eq 0 ] || exit 3
+-    echo "Dalej: wymiana kluczy z drugim serwerem (danaco-konto wymien-klucze $KONTO), rejestracja MCP programów (danaco-mcp-config/deploy/danaco-mcp-wdroz --konta \"admin agent $KONTO\")."
++    echo "Dalej: wymiana kluczy z drugim serwerem (danaco-konto wymien-klucze $KONTO), rejestracja MCP programów (danaco-mcp-programs-config/deploy/danaco-mcp-wdroz --konta \"admin agent $KONTO\")."
+ }
+ 
+ komenda_usun() {
+diff -ru a/danaco-serwer-config/systemd/server/danaco-console-podglad.service.d/programy-mcp.conf b/danaco-serwer-config/systemd/server/danaco-console-podglad.service.d/programy-mcp.conf
+--- a/danaco-serwer-config/systemd/server/danaco-console-podglad.service.d/programy-mcp.conf
++++ b/danaco-serwer-config/systemd/server/danaco-console-podglad.service.d/programy-mcp.conf
+@@ -1,7 +1,7 @@
+ [Service]
+ # Programy i modele konsoli wołane są na danaco-nexus przez serwer MCP danaco-programs (10.10.2026). Przydział wskazuje,
+ # które programy katalogu konsola widzi; dostępność funkcji wynika z przydziału, nie z plików na danaco-server.
+-Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
++Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
+ Environment=DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
+ # Katalog zadań toru leży na dysku danych, nie w /tmp (tmpfs w pamięci): pliki wejściowe i wyniki programów bywają duże, a dowiązanie twarde z plików Operatora działa tylko w obrębie jednego systemu plików.
+ Environment=TMPDIR=/danaco-server/danaco-cache/accounts/admin/tmp
+diff -ru a/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/programy-mcp.conf b/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/programy-mcp.conf
+--- a/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/programy-mcp.conf
++++ b/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/programy-mcp.conf
+@@ -1,7 +1,7 @@
+ [Service]
+ # Programy i modele konsoli wołane są na danaco-nexus przez serwer MCP danaco-programs (10.10.2026). Przydział wskazuje,
+ # które programy katalogu konsola widzi; dostępność funkcji wynika z przydziału, nie z plików na danaco-server.
+-Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
++Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
+ Environment=DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
+ # Katalog zadań toru leży na dysku danych, nie w /tmp (tmpfs w pamięci): pliki wejściowe i wyniki programów bywają duże, a dowiązanie twarde z plików Operatora działa tylko w obrębie jednego systemu plików.
+ Environment=TMPDIR=/danaco-server/danaco-cache/accounts/admin/tmp
+diff -ru a/danaco-serwer-config/systemd/server/danaco-console.service.d/programy-mcp.conf b/danaco-serwer-config/systemd/server/danaco-console.service.d/programy-mcp.conf
+--- a/danaco-serwer-config/systemd/server/danaco-console.service.d/programy-mcp.conf
++++ b/danaco-serwer-config/systemd/server/danaco-console.service.d/programy-mcp.conf
+@@ -1,7 +1,7 @@
+ [Service]
+ # Programy i modele konsoli wołane są na danaco-nexus przez serwer MCP danaco-programs (10.10.2026). Przydział wskazuje,
+ # które programy katalogu konsola widzi; dostępność funkcji wynika z przydziału, nie z plików na danaco-server.
+-Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
++Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
+ Environment=DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
+ # Katalog zadań toru leży na dysku danych, nie w /tmp (tmpfs w pamięci): pliki wejściowe i wyniki programów bywają duże, a dowiązanie twarde z plików Operatora działa tylko w obrębie jednego systemu plików.
+ Environment=TMPDIR=/danaco-server/danaco-cache/accounts/admin/tmp

@@ -1,0 +1,32 @@
+--- a/danaco-serwer-config/diagnostic/server/ustawienia.json
++++ b/danaco-serwer-config/diagnostic/server/ustawienia.json
+@@ -336,5 +336,13 @@
+       "google_klucz": "/etc/danaco/secrets/danaco-diagnostic/google-api-key",
+       "ffmpeg_serwer": "danaco-nexus"
+     }
++  },
++  "danaco_config": {
++    "publikacja": {
++      "wlaczona": true,
++      "zdalne": "origin",
++      "galaz": "main",
++      "gh_config_dir": "/danaco-server/danaco-user/admin/.config/gh"
++    }
+   }
+ }
+--- a/danaco-serwer-config/diagnostic/nexus/ustawienia.json
++++ b/danaco-serwer-config/diagnostic/nexus/ustawienia.json
+@@ -208,5 +208,13 @@
+         "poziom_maks": "ostrzezenie"
+       }
+     ]
++  },
++  "danaco_config": {
++    "publikacja": {
++      "wlaczona": true,
++      "zdalne": "origin",
++      "galaz": "main",
++      "gh_config_dir": "/danaco-nexus/danaco-user/admin/.config/gh"
++    }
+   }
+ }

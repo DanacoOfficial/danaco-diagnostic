@@ -1,0 +1,228 @@
+nazwa	co_robi	polecam	dlaczego
+AGENT_PROXY_AUTH_TOKEN	Hasło dostępu do pośrednika w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+AGENT_PROXY_URL	Adres pośrednika, przez który zdalne sesje Anthropic wysyłałyby ruch programu.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+AI_AGENT	Program zapisuje tu swoją nazwę i wersję i przekazuje ją uruchamianym narzędziom.	Nie ruszać — program ustawia to sam	Wartość nadaje sam program; ręczna zmiana nic nie daje.
+ALACRITTY_LOG	Plik dziennika terminala Alacritty; program po nim tylko rozpoznaje terminal.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+ALL_PROXY	Adres pośrednika, przez który program mógłby łączyć się z internetem.	Zostawić jak jest	Serwery łączą się z internetem bezpośrednio, więc pośrednik nie jest potrzebny.
+APPDATA	Folder danych użytkownika w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+APP_URL	Po tej wartości program rozpoznaje platformę DigitalOcean.	Nie dotyczy naszych serwerów	Nie korzystamy z DigitalOcean.
+AUTOMODE_DECISION_LOG	Program zapisuje do pliku decyzje trybu automatycznego.	Zostawić jak jest	Przydaje się tylko doraźnie, gdy trzeba sprawdzić, czemu tryb auto czegoś odmówił.
+AWS_ACCESS_KEY_ID	Identyfikator dostępu do chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_DEFAULT_REGION	Domyślny region chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_EXECUTION_ENV	Po tej wartości program rozpoznaje, że działa w chmurze Amazon.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Amazon.
+AWS_LAMBDA_BENCHMARK_MODE	Znacznik trybu pomiarowego usługi Amazon Lambda.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_LAMBDA_FUNCTION_NAME	Nazwa funkcji w usłudze Amazon Lambda.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_LOGIN_CACHE_DIRECTORY	Folder z zapamiętanym logowaniem do chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_PROFILE	Nazwa profilu logowania do chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_REGION	Wskazuje region chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_SECRET_ACCESS_KEY	Tajne hasło dostępu do chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AWS_SESSION_TOKEN	Tymczasowe hasło dostępu do chmury Amazon.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+AZURE_ADDITIONALLY_ALLOWED_TENANTS	Lista dodatkowych organizacji dopuszczonych do logowania w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_AUTHORITY_HOST	Adres serwera logowania do chmury Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_CLIENT_CERTIFICATE_PASSWORD	Hasło do certyfikatu logowania w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_CLIENT_CERTIFICATE_PATH	Plik certyfikatu do logowania w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_CLIENT_ID	Identyfikator aplikacji w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_CLIENT_SECRET	Tajne hasło aplikacji w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_CLIENT_SEND_CERTIFICATE_CHAIN	Określa, czy przy logowaniu do chmury Microsoft wysyłać cały łańcuch certyfikatów.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_FEDERATED_TOKEN_FILE	Plik z hasłem dostępu do chmury Microsoft dla usług w kontenerach.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_FUNCTIONS_ENVIRONMENT	Po tej wartości program rozpoznaje, że działa w usłudze Microsoft Azure Functions.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Microsoft.
+AZURE_IDENTITY_DISABLE_MULTITENANTAUTH	Wyłącza logowanie do wielu organizacji w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_PASSWORD	Hasło konta w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_POD_IDENTITY_AUTHORITY_HOST	Adres serwera logowania Microsoft dla usług w kontenerach.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_REGIONAL_AUTHORITY_NAME	Region serwera logowania do chmury Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_TENANT_ID	Identyfikator organizacji w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_TOKEN_CREDENTIALS	Wybór sposobu logowania do chmury Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+AZURE_USERNAME	Nazwa konta w chmurze Microsoft.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Microsoft.
+BROWSER	Wskazuje przeglądarkę, którą program otwiera przy logowaniu.	Zostawić jak jest	Logujemy się plikiem z hasłem dostępu, a serwery nie mają ekranu.
+BUF_BIGINT_DISABLE	Wewnętrzna opcja biblioteki wbudowanej w program.	Nie dotyczy naszych serwerów	To drobiazg techniczny bez wpływu na naszą pracę.
+BUGHUNTER_DEV_BUNDLE_B64	Wewnętrzny mechanizm Anthropic do szukania błędów.	Nie dotyczy naszych serwerów	Nie używamy narzędzi Anthropic do szukania błędów.
+BUGHUNTER_FLEET_SIZE	Liczba zdalnych agentów w wewnętrznym mechanizmie Anthropic do szukania błędów.	Nie dotyczy naszych serwerów	Nie używamy narzędzi Anthropic do szukania błędów.
+BUILDKITE	Po tej wartości program rozpoznaje system budowania kodu Buildkite.	Nie dotyczy naszych serwerów	Nie korzystamy z Buildkite.
+BUN_DISABLE_DYNAMIC_CHUNK_SIZE	Opcja środowiska, w którym działa program.	Nie dotyczy naszych serwerów	To drobiazg techniczny bez wpływu na naszą pracę.
+BUN_ENV	Tryb pracy środowiska, w którym działa program.	Nie dotyczy naszych serwerów	To drobiazg techniczny bez wpływu na naszą pracę.
+BUN_INSPECT_NOTIFY	Adres do podglądu pracy środowiska uruchomieniowego, używany przy diagnozie błędów.	Nie dotyczy naszych serwerów	To narzędzie dla twórców programu.
+C9_PID	Po tej wartości program rozpoznaje edytor Amazon Cloud9.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+C9_USER	Po tej wartości program rozpoznaje edytor Amazon Cloud9.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR	Sposób przekazania hasła dostępu w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+CCR_ON_BRANCH_DEFAULT_GUARD	Zabezpieczenie głównej gałęzi kodu w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+CCR_SHR_SSE_HINTS	Podpowiedzi dla własnego uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+CCR_SPAWN_TIMESTAMP_MS	Czas startu zdalnej sesji Anthropic, ustawiany przez ich środowisko.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+CF_PAGES	Po tej wartości program rozpoznaje platformę Cloudflare Pages.	Nie dotyczy naszych serwerów	Nie uruchamiamy programu na Cloudflare Pages.
+CHOKIDAR_INTERVAL	Co ile milisekund program sprawdza, czy pliki się zmieniły, gdy włączone jest ciągłe sprawdzanie.	Zostawić jak jest	Ciągłe sprawdzanie jest wyłączone, więc to ustawienie nic nie zmienia.
+CHOKIDAR_USEPOLLING	Wymusza ciągłe odpytywanie o zmiany w plikach zamiast powiadomień systemu.	Zostawić jak jest	Na dyskach serwerów powiadomienia systemu działają dobrze; wymuszenie tylko obciążałoby serwer.
+CIRCLECI	Po tej wartości program rozpoznaje system budowania kodu CircleCI.	Nie dotyczy naszych serwerów	Nie korzystamy z CircleCI.
+CLOUDSDK_CONFIG	Folder ustawień narzędzia Google Cloud.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+CLOUD_ML_REGION	Region usługi modeli w chmurze Google.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+CLOUD_RUN_JOB	Po tej wartości program rozpoznaje zadanie w usłudze Google Cloud Run.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+CODER	Po tej wartości program rozpoznaje zdalne środowisko Coder.	Nie dotyczy naszych serwerów	Nie korzystamy z Coder.
+CODER_WORKSPACE_NAME	Nazwa przestrzeni roboczej w zdalnym środowisku Coder.	Nie dotyczy naszych serwerów	Nie korzystamy z Coder.
+CODESPACES	Po tej wartości program rozpoznaje środowisko GitHub Codespaces.	Nie dotyczy naszych serwerów	Nie korzystamy z GitHub Codespaces.
+COMPUTER_USE_SWIFT_NODE_PATH	Moduł sterowania komputerem, który działa tylko na komputerach Apple.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+COMSPEC	Ścieżka do wiersza poleceń Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+COREPACK_ENABLE_AUTO_PIN	Zapobiega samoczynnemu dopisywaniu informacji o menedżerze pakietów do plików projektu.	Nie ruszać — program ustawia to sam	Program sam wyłącza to dopisywanie przy starcie, żeby nie zmieniał plików projektów.
+CURSOR_TRACE_ID	Znacznik edytora Cursor, po którym program rozpoznaje edytor.	Nie dotyczy naszych serwerów	Serwery nie mają edytora Cursor.
+DAYTONA_WS_ID	Po tej wartości program rozpoznaje zdalne środowisko Daytona.	Nie dotyczy naszych serwerów	Nie korzystamy z Daytona.
+DEBUG_AUTH	Włącza dodatkowe komunikaty przy logowaniu do chmury Google.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+DENO_DEPLOYMENT_ID	Po tej wartości program rozpoznaje platformę Deno Deploy.	Nie dotyczy naszych serwerów	Nie korzystamy z Deno Deploy.
+DETECT_GCP_RETRIES	Liczba prób sprawdzenia, czy program działa w chmurze Google.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+DEVPOD	Po tej wartości program rozpoznaje zdalne środowisko DevPod.	Nie dotyczy naszych serwerów	Nie korzystamy z DevPod.
+DEVPOD_WORKSPACE_UID	Identyfikator przestrzeni roboczej w środowisku DevPod.	Nie dotyczy naszych serwerów	Nie korzystamy z DevPod.
+DISPLAY	Wskazuje ekran, którego program używa do schowka i otwierania adresów.	Nie ruszać — program ustawia to sam	Serwery nie mają ekranu; wartość pochodzi z otoczenia, np. z ekranu studia projektowego.
+DS_CHROMIUM_PATH	Ścieżka przeglądarki w skrypcie programu do projektowania wyglądu.	Nie dotyczy naszych serwerów	Do tego używamy własnych programów w studiu projektowym.
+DYNO	Po tej wartości program rozpoznaje platformę Heroku.	Nie dotyczy naszych serwerów	Nie korzystamy z Heroku.
+ENABLE_ENHANCED_TELEMETRY_BETA	Włącza rozszerzone zbieranie danych o pracy programu (wersja próbna).	Zostawić jak jest	Prywatność: dane o pracy na serwerach nie powinny wychodzić na zewnątrz.
+FLY_APP_NAME	Nazwa aplikacji na platformie Fly.io.	Nie dotyczy naszych serwerów	Nie korzystamy z Fly.io.
+FLY_MACHINE_ID	Identyfikator maszyny na platformie Fly.io.	Nie dotyczy naszych serwerów	Nie korzystamy z Fly.io.
+FORCE_CODE_TERMINAL	Wymusza uznanie terminala za obsługiwany przez wtyczkę do edytora.	Nie dotyczy naszych serwerów	Nie pracujemy w edytorach z wtyczką tego programu.
+FORCE_COLOR	Wymusza kolorowy tekst w wynikach programu.	Zostawić jak jest	Aplikacje i sesje bez rozmowy kolorów nie potrzebują, a terminal właściciela ustawia je sam.
+FUNCTION_NAME	Nazwa funkcji w usłudze Google Cloud Functions.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+FUNCTION_TARGET	Cel funkcji w usłudze Google Cloud Functions.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+GAE_MODULE_NAME	Nazwa modułu w usłudze Google App Engine.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+GAE_SERVICE	Nazwa usługi w Google App Engine.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+GCE_METADATA_HOST	Adres serwera z informacjami o maszynie w chmurze Google.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+GCE_METADATA_IP	Adres IP serwera z informacjami o maszynie w chmurze Google.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+GCLOUD_PROJECT	Nazwa projektu w chmurze Google.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+GH_ENTERPRISE_TOKEN	Hasło dostępu do firmowej wersji GitHub.	Nie dotyczy naszych serwerów	Do GitHuba logujemy się inaczej, plikiem konfiguracji konta.
+GH_HOST	Domyślny adres serwera GitHub dla narzędzia gh.	Nie dotyczy naszych serwerów	Używamy zwykłego github.com z ustawień konta.
+GH_TOKEN	Hasło dostępu do GitHub dla narzędzia gh.	Nie dotyczy naszych serwerów	Hasła GitHub trzymamy w zabezpieczonych plikach, nie w ustawieniach sesji.
+GITHUB_ACTIONS	Po tej wartości program rozpoznaje, że działa w automatyzacji GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+GITHUB_ACTION_PATH	Folder akcji w automatyzacji GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+GITHUB_ENTERPRISE_TOKEN	Hasło dostępu do firmowej wersji GitHub.	Nie dotyczy naszych serwerów	Nie używamy firmowej wersji GitHub.
+GITHUB_ENV	Plik z ustawieniami przekazywanymi między krokami automatyzacji GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+GITHUB_EVENT_NAME	Nazwa zdarzenia, które uruchomiło automatyzację GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+GITHUB_EVENT_PATH	Plik z opisem zdarzenia z automatyzacji GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+GITHUB_TOKEN	Hasło dostępu do GitHub.	Nie dotyczy naszych serwerów	Hasła GitHub trzymamy w zabezpieczonych plikach, nie w ustawieniach sesji.
+GITHUB_WORKSPACE	Folder roboczy automatyzacji GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+GITLAB_CI	Po tej wartości program rozpoznaje system budowania kodu GitLab.	Nie dotyczy naszych serwerów	Nie korzystamy z GitLab.
+GITPOD_WORKSPACE_ID	Identyfikator przestrzeni roboczej w środowisku Gitpod.	Nie dotyczy naszych serwerów	Nie korzystamy z Gitpod.
+GIT_CONFIG_COUNT	Liczba ustawień gita przekazanych przez środowisko zamiast pliku.	Zostawić jak jest	Ustawienia gita trzymamy w plikach konfiguracji, a nie w ustawieniach sesji.
+GIT_CONFIG_GLOBAL	Wskazuje plik ogólnych ustawień gita.	Zostawić jak jest	Zostaje zwykły plik ustawień gita na koncie; nie ma powodu go przenosić.
+GIT_SSH_COMMAND	Wskazuje, jak git ma łączyć się z serwerami przez SSH.	Zostawić jak jest	Klucze do GitHuba i serwerów są już wskazane w ustawieniach SSH konta.
+GNOME_TERMINAL_SERVICE	Znacznik terminala GNOME, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+GOOGLE_APPLICATION_CREDENTIALS	Plik z hasłem dostępu do usług chmury Google.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google dla programu; nasze klucze Google leżą w zabezpieczonym miejscu.
+GOOGLE_CLOUD_PROJECT	Nazwa projektu w chmurze Google.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+GOOGLE_CLOUD_QUOTA_PROJECT	Projekt w chmurze Google, na który liczone są limity.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+GOOGLE_CLOUD_WORKSTATIONS	Po tej wartości program rozpoznaje stanowisko Google Cloud Workstations.	Nie dotyczy naszych serwerów	Nie korzystamy z chmury Google.
+GRACEFUL_FS_PLATFORM	Wewnętrzna opcja biblioteki do obsługi plików wbudowanej w program.	Nie dotyczy naszych serwerów	To drobiazg techniczny bez wpływu na naszą pracę.
+GRPC_DEFAULT_SSL_ROOTS_FILE_PATH	Plik zaufanych certyfikatów biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_EXPERIMENTAL_ENABLE_OUTLIER_DETECTION	Próbna opcja biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_NODE_TRACE	Dodatkowe komunikaty diagnostyczne biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_NODE_USE_ALTERNATIVE_RESOLVER	Opcja biblioteki komunikacji Google dotycząca sposobu szukania adresów.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_NODE_VERBOSITY	Poziom szczegółowości komunikatów biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_SSL_CIPHER_SUITES	Lista metod szyfrowania biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_TRACE	Dodatkowe komunikaty diagnostyczne biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+GRPC_VERBOSITY	Poziom szczegółowości komunikatów biblioteki komunikacji Google.	Nie dotyczy naszych serwerów	Program łączy się z Anthropic inną drogą; ta biblioteka nie ma na to wpływu.
+HOME	Wskazuje katalog domowy konta, z którego program czyta swoje ustawienia i klucze.	Nie ruszać — program ustawia to sam	System ustawia go na katalog konta; zmiana odcięłaby program od jego ustawień i kluczy.
+INK_SCREEN_READER	Włącza tryb dla czytników ekranu w interfejsie terminalowym programu.	Nie dotyczy naszych serwerów	Dotyczy tylko rozmowy w terminalu, a nie aplikacji.
+INTELLIJ_TERMINAL_COMMAND_BLOCKS	Znacznik terminala edytorów JetBrains, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają edytorów JetBrains.
+INTELLIJ_TERMINAL_COMMAND_BLOCKS_REWORKED	Znacznik terminala edytorów JetBrains, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają edytorów JetBrains.
+IS_SANDBOX	Program uznaje środowisko za odizolowaną piaskownicę i znosi część zabezpieczeń dla konta administratora.	Zostawić jak jest	Sesje pracują na kontach bez uprawnień administratora, więc nie obchodzimy tego zabezpieczenia.
+JAVA_TOOL_OPTIONS	Opcje dla programów w języku Java; program uznaje je za ryzykowne dla uruchamianych narzędzi.	Nie dotyczy naszych serwerów	To nie jest ustawienie programu i nie ustawiamy go w sesjach.
+KITTY_WINDOW_ID	Znacznik terminala Kitty, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+KONSOLE_VERSION	Znacznik terminala Konsole, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+KUBERNETES_SERVICE_HOST	Po tej wartości program rozpoznaje, że działa w systemie Kubernetes.	Nie dotyczy naszych serwerów	Nie używamy Kubernetes.
+K_CONFIGURATION	Po tej wartości program rozpoznaje usługę Google Cloud Run.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+K_SERVICE	Nazwa usługi w Google Cloud Run.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+LOCALAPPDATA	Folder lokalnych danych użytkownika w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+METADATA_SERVER_DETECTION	Sposób sprawdzania, czy program działa w chmurze Google.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
+MSYSTEM	Znacznik środowiska Git Bash w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+NETLIFY	Po tej wartości program rozpoznaje platformę Netlify.	Nie dotyczy naszych serwerów	Nie korzystamy z Netlify.
+NODE	Ścieżka do środowiska Node używanego przez skrypty pakietów.	Nie dotyczy naszych serwerów	To nie jest ustawienie programu; program ma własne środowisko.
+NODE_CHANNEL_FD	Kanał łączności między procesami, ustawiany przez proces nadrzędny.	Nie dotyczy naszych serwerów	Ustawia go samo środowisko uruchomieniowe.
+NODE_CLUSTER_SCHED_POLICY	Sposób rozdzielania pracy między procesy w środowisku Node.	Nie dotyczy naszych serwerów	Program z tego nie korzysta.
+NODE_DEBUG	Włącza komunikaty diagnostyczne wewnętrznych modułów środowiska uruchomieniowego.	Nie dotyczy naszych serwerów	To narzędzie dla twórców, nie ustawiamy go na produkcji.
+NODE_ENV	Informuje uruchamiane aplikacje, czy to praca produkcyjna, czy rozwojowa.	Zostawić jak jest	Każdy projekt ustawia to sam; globalna wartość mogłaby zmienić działanie wielu aplikacji.
+NODE_ENVC	Błąd rozpoznania nazwy w programie; takie ustawienie w rzeczywistości nie istnieje.	Nie dotyczy naszych serwerów	To pozostałość po odczycie programu, nie prawdziwe ustawienie.
+NODE_EXTRA_CA_CERTS	Dodaje własny zaufany urząd certyfikacji do połączeń programu.	Zostawić jak jest	Program łączy się z Anthropic bezpośrednio, bez pośrednika z własnym certyfikatem.
+NODE_OPTIONS	Dodaje opcje do każdego uruchamianego programu w środowisku Node.	Zostawić jak jest	Można tak podstawić obcy kod do każdego uruchomionego programu; program sam dopisuje limity tam, gdzie trzeba.
+NODE_REPL_EXTERNAL_MODULE	Pozwala wczytać dodatkowy moduł do konsoli środowiska Node; program uznaje to za ryzykowne.	Nie dotyczy naszych serwerów	Program tego nie używa.
+NODE_TEST_CONTEXT	Znacznik uruchamiacza testów w środowisku Node.	Nie dotyczy naszych serwerów	Nie ma wpływu na program.
+NODE_TEST_WORKER_ID	Numer procesu pomocniczego uruchamiacza testów w środowisku Node.	Nie dotyczy naszych serwerów	Nie ma wpływu na program.
+NODE_TLS_REJECT_UNAUTHORIZED	Ustawione na 0 wyłącza sprawdzanie certyfikatów przy połączeniach szyfrowanych.	Nie ustawiać — zakazane	Połączenie niesie hasło dostępu do subskrypcji; bez sprawdzania certyfikatów ktoś mógłby je przechwycić.
+NODE_UNIQUE_ID	Identyfikator procesu pomocniczego, ustawiany przez środowisko uruchomieniowe.	Nie dotyczy naszych serwerów	Ustawia go samo środowisko uruchomieniowe.
+NODE_USE_ENV_PROXY	Każe środowisku uruchomieniowemu korzystać z adresu pośrednika zapisanego w ustawieniach.	Zostawić jak jest	Serwery łączą się z internetem bezpośrednio, więc pośrednik nie jest potrzebny.
+NODE_USE_SYSTEM_CA	Każe programowi ufać certyfikatom zainstalowanym w systemie.	Zostawić jak jest	Domyślny zestaw wystarcza do połączeń z Anthropic, a system nie ma dodatkowych urzędów.
+OSTYPE	Informuje o rodzaju systemu; ustawia go powłoka.	Nie ruszać — program ustawia to sam	Powłoka podaje tu poprawną wartość; program tylko ją odczytuje.
+OTEL_EXPORTER_OTLP_ENDPOINT	Adres, pod który program wysyłałby dane o swojej pracy do zewnętrznego narzędzia.	Zostawić jak jest	Prywatność: wysyłanie danych o pracy na serwerach poza serwer jest wyłączone.
+OTEL_EXPORTER_OTLP_HEADERS	Dodatkowe dane (często hasło dostępu) dołączane do wysyłki danych o pracy programu.	Zostawić jak jest	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
+OTEL_EXPORTER_OTLP_INSECURE	Pozwala wysyłać dane o pracy programu bez szyfrowania.	Zostawić jak jest	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
+OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE	Sposób liczenia pomiarów wysyłanych do zewnętrznego narzędzia monitorującego.	Nie dotyczy naszych serwerów	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
+OTEL_EXPORTER_PROMETHEUS_HOST	Adres, pod którym program udostępniałby pomiary swojej pracy narzędziu Prometheus.	Nie dotyczy naszych serwerów	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
+OTEL_EXPORTER_PROMETHEUS_PORT	Numer portu, pod którym program udostępniałby pomiary narzędziu Prometheus.	Nie dotyczy naszych serwerów	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
+OTEL_LOGS_EXPORT_INTERVAL	Co ile milisekund program wysyłałby dzienniki do zewnętrznego narzędzia.	Nie dotyczy naszych serwerów	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
+P4PORT	Po tej wartości program rozpoznaje system kontroli kodu Perforce.	Nie dotyczy naszych serwerów	Używamy gita, nie Perforce.
+PATH	Lista folderów, w których system szuka uruchamianych poleceń.	Ustawić: najpierw katalog silnika i kosza, potem foldery systemowe	Kosz musi wyprzedzać polecenia systemowe, inaczej kasowanie plików omijałoby kosz; na nexusie zamiast kosza idzie katalog programów Danaco.
+PATHEXT	Lista rozszerzeń plików uruchamialnych w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+PROJECT_DOMAIN	Po tej wartości program rozpoznaje platformę Glitch.	Nie dotyczy naszych serwerów	Nie korzystamy z Glitch.
+RAILWAY_ENVIRONMENT_NAME	Nazwa środowiska na platformie Railway.	Nie dotyczy naszych serwerów	Nie korzystamy z Railway.
+RAILWAY_SERVICE_NAME	Nazwa usługi na platformie Railway.	Nie dotyczy naszych serwerów	Nie korzystamy z Railway.
+RENDER	Po tej wartości program rozpoznaje platformę Render.	Nie dotyczy naszych serwerów	Nie korzystamy z Render.
+REPL_ID	Identyfikator projektu na platformie Replit.	Nie dotyczy naszych serwerów	Nie korzystamy z Replit.
+REPL_SLUG	Nazwa projektu na platformie Replit.	Nie dotyczy naszych serwerów	Nie korzystamy z Replit.
+RUNNER_ENVIRONMENT	Rodzaj maszyny, na której działa automatyzacja GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+RUNNER_OS	System maszyny, na której działa automatyzacja GitHub Actions.	Nie dotyczy naszych serwerów	Nie uruchamiamy tego programu w GitHub Actions.
+SDK_NATIVE_BIN	Wskazuje gotowy plik programu dla zestawu narzędzi programistycznych.	Nie dotyczy naszych serwerów	Sesje uruchamiamy własnym uruchamiaczem z przypiętą wersją programu.
+SELF_HOSTED_RUNNER_BASE_DIR	Folder bazowy własnego uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_CLIENT_LABEL	Etykieta klienta własnego uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_CONFIGURE_GIT	Czy uruchamiacz zdalnych sesji Anthropic ma sam ustawić gita.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_CONFINE_REPO_SETTINGS	Ograniczenie ustawień repozytorium w uruchamiaczu zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_DEBUG_DIR	Folder diagnostyczny uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_DEBUG_TOKEN_DIR	Folder z hasłami diagnostycznymi uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_DEFER_SHUTDOWN_MAX_MS	Jak długo uruchamiacz zdalnych sesji Anthropic może odkładać wyłączenie.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_DRAIN_GRACE_MS	Czas zwłoki przy opróżnianiu uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_DRAIN_MARKER_FILE	Plik znacznika opróżniania uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_DRAIN_WAIT_MS	Czas oczekiwania przy opróżnianiu uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_ENVIRONMENT_SECRET	Tajne hasło środowiska uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_EXEC_PATH	Ścieżka programu uruchamianego przez uruchamiacz zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_HEALTH_PORT	Port sprawdzania stanu uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_HOOKS_DIR	Folder skryptów strażnika uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_HOST_CONFIG_DIR	Folder ustawień komputera dla uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_HOST_CONFIG_SNAPSHOT	Czy uruchamiacz zdalnych sesji Anthropic ma zrobić migawkę ustawień komputera.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_IDLE_SHUTDOWN_MS	Po jakim czasie bezczynności uruchamiacz zdalnych sesji Anthropic się wyłącza.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_LOCK_TO_ACCOUNT	Przypisanie uruchamiacza zdalnych sesji Anthropic do jednego konta.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_LOG_FILE	Plik dziennika uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_MAX_LIFETIME_MS	Najdłuższy czas życia uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_POOL_SECRET	Tajne hasło puli uruchamiaczy zdalnych sesji Anthropic (przestarzałe).	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_POST_SESSION_HOOK_TIMEOUT_MS	Limit czasu skryptu uruchamianego po sesji w uruchamiaczu zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_PUSH_OUTCOME_ON_RELEASE	Czy uruchamiacz zdalnych sesji Anthropic ma wypchnąć wynik pracy do repozytorium.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_REMOVE_SESSION_STATE	Czy uruchamiacz zdalnych sesji Anthropic ma usuwać stan sesji.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_RETIRE_AT	Termin wycofania uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_SERVER_AUTO_MODE_LISTS	Listy trybu automatycznego uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_SESSION_IDLE_MS	Czas bezczynności sesji w uruchamiaczu zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_SESSION_STOP_GRACE_MS	Czas zwłoki przy zatrzymywaniu sesji w uruchamiaczu zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_SIGKILL_TIMEOUT_MS	Czas do wymuszonego zabicia procesu w uruchamiaczu zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_STARTUP_TIMEOUT_MS	Limit czasu startu uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_TRUST_WORKSPACE	Czy uruchamiacz zdalnych sesji Anthropic ma ufać katalogowi roboczemu.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SESSIONNAME	Nazwa sesji w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+SESSION_INGRESS_URL	Adres wejścia do zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nasze sesje działają na naszych serwerach.
+SHELL	Wskazuje powłokę, w której program uruchamia polecenia.	Nie ruszać — program ustawia to sam	System ustawia /bin/bash; zmiana mogłaby zepsuć uruchamianie poleceń w sesjach.
+SPACE_CREATOR_USER_ID	Po tej wartości program rozpoznaje platformę Hugging Face Spaces.	Nie dotyczy naszych serwerów	Nie uruchamiamy programu w Hugging Face Spaces.
+SRT_DEBUG	Włącza dodatkowe komunikaty piaskownicy wbudowanej w program.	Zostawić jak jest	Sesje używają własnej piaskownicy serwera; włączać tylko doraźnie przy szukaniu usterki.
+SSH_CLIENT	Informuje o komputerze, z którego ktoś połączył się przez SSH.	Nie ruszać — program ustawia to sam	Wartość nadaje system przy logowaniu; program po niej rozpoznaje, że to sesja zdalna.
+SSH_CONNECTION	Opisuje połączenie SSH, w którym działa sesja.	Nie ruszać — program ustawia to sam	Wartość nadaje system przy logowaniu; program po niej rozpoznaje, że to sesja zdalna.
+SSH_TTY	Wskazuje terminal połączenia SSH.	Nie ruszać — program ustawia to sam	Wartość nadaje system przy logowaniu; ręczne ustawianie nic nie daje.
+SSL_CERT_FILE	Wskazuje plik z zaufanymi certyfikatami dla narzędzi.	Zostawić jak jest	Zostaje zestaw certyfikatów systemu; nie mamy własnego urzędu certyfikacji.
+SWE_BENCH_INSTANCE_ID	Znacznik wewnętrznych testów porównawczych Anthropic.	Nie dotyczy naszych serwerów	Nie uczestniczymy w testach porównawczych Anthropic.
+SWE_BENCH_RUN_ID	Znacznik wewnętrznych testów porównawczych Anthropic.	Nie dotyczy naszych serwerów	Nie uczestniczymy w testach porównawczych Anthropic.
+SWE_BENCH_TASK_ID	Znacznik wewnętrznych testów porównawczych Anthropic.	Nie dotyczy naszych serwerów	Nie uczestniczymy w testach porównawczych Anthropic.
+TERM	Informuje o rodzaju terminala, żeby program dobrał kolory i klawisze.	Nie ruszać — program ustawia to sam	Wartość ustawia terminal lub tmux; aplikacje bez terminala jej nie potrzebują.
+TERMINAL_EMULATOR	Znacznik terminali JetBrains, po którym program je rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają edytorów JetBrains.
+TERMINATOR_UUID	Znacznik terminala Terminator, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+TERM_PROGRAM	Nazwa terminala właściciela (np. VS Code lub iTerm), po której program go rozpoznaje.	Nie ruszać — program ustawia to sam	Ustawia ją sam terminal; program używa jej tylko do rozpoznania terminala.
+TEST_GRACEFUL_FS_GLOBAL_PATCH	Opcja testowa biblioteki do obsługi plików wbudowanej w program.	Nie dotyczy naszych serwerów	To drobiazg techniczny bez wpływu na naszą pracę.
+TILIX_ID	Znacznik terminala Tilix, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+TMUX	Informuje, że sesja działa w programie tmux.	Nie ruszać — program ustawia to sam	Ustawia ją sam tmux; ręczne ustawianie nic nie daje.
+USER	Nazwa konta, na którym pracuje sesja (admin, agent albo diagnostic).	Nie ruszać — program ustawia to sam	Ustawia ją system przy logowaniu; zmiana pomyliłaby konta.
+VERBOSE_SSR	Włącza dodatkowe komunikaty serwera w środowisku Bun.	Nie dotyczy naszych serwerów	Nie ma znaczenia dla działania programu.
+VERCEL	Po tej wartości program rozpoznaje platformę Vercel.	Nie dotyczy naszych serwerów	Nie korzystamy z Vercel.
+VSCODE_GIT_ASKPASS_MAIN	Znacznik terminala VS Code, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Na serwerach nie pracujemy w VS Code.
+VTE_VERSION	Znacznik terminali opartych na bibliotece VTE, po którym program je rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+WAYLAND_DISPLAY	Wskazuje ekran Wayland, którego program używa do schowka.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu Wayland.
+WEBSITE_SITE_NAME	Nazwa strony w usłudze Azure App Service.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Microsoft.
+WEBSITE_SKU	Rodzaj planu w usłudze Azure App Service.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Microsoft.
+WSL_DISTRO_NAME	Po tej wartości program rozpoznaje Linuksa uruchomionego w Windows.	Nie dotyczy naszych serwerów	Nasze serwery to zwykły Linux.
+WT_SESSION	Znacznik terminala Windows, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
+XDG_CONFIG_HOME	Wskazuje folder ustawień użytkownika (domyślnie .config w katalogu konta).	Zostawić jak jest	Tam leżą m.in. ustawienia GitHuba; nie ma powodu ich przenosić.
+XDG_RUNTIME_DIR	Wskazuje folder na pliki robocze działającego programu, np. gniazda usług w tle.	Nie ruszać — program ustawia to sam	Ustawia go system; w razie kłopotów folder roboczy wskazujemy osobnym ustawieniem.
+XTERM_VERSION	Znacznik terminala xterm, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
+ZELLIJ	Informuje, że sesja działa w programie Zellij.	Nie ruszać — program ustawia to sam	Ustawia ją sam Zellij; ręczne ustawianie nic nie daje.

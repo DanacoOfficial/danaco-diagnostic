@@ -1,0 +1,2355 @@
+[
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--add-dir",
+  "postac": "--add-dir",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Add additional working directories for Claude to read and edit files. Grants file access; Claude Code doesn't discover most `.claude/` configuration from these directories. Validates that each path exists as a directory. You can't add most network paths, such as `\\\\server\\share`. To persist these directories across sessions, set `permissions.additionalDirectories` in settings",
+  "obecnie": {
+   "danaco-server": {
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/profil",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/profil",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/profil",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/profil",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/profil"
+   },
+   "danaco-nexus": {
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/profil",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/profil",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/profil",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/profil",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/profil"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--advisor",
+  "postac": "--advisor <model>",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Enable the server-side advisor tool for this session with a model alias, `fable`, `opus`, or `sonnet`, or a full model ID. Takes precedence over the `advisorModel` setting for the session. `fable` requires Fable access",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--agent",
+  "postac": "--agent",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Specify an agent for the current session (overrides the `agent` setting)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--agents",
+  "postac": "--agents",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Define custom subagents dynamically via JSON. Accepts the fields listed for CLI-defined subagents. With `--print`, the value can instead be the path to a JSON file holding the object; the file form requires Claude Code v2.1.281 or later. Claude Code validates the value at startup and exits on an invalid one; see `Invalid --agents configuration` for the message and for the flags and environment variable that skip the validation. Validation requires Claude Code v2.1.242 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--allow-dangerously-skip-permissions",
+  "postac": "--allow-dangerously-skip-permissions",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Add `bypassPermissions` to the `Shift+Tab` mode cycle without starting in it. Lets you begin in a different mode like `plan` and switch to `bypassPermissions` later. See permission modes",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--allowedTools",
+  "postac": "--allowedTools, --allowed-tools",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Tools that execute without prompting for permission. See permission rule syntax for pattern matching. To restrict which tools are available, use `--tools` instead. If you name one of the task-tracking tools here, Claude Code also opts the session in",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--append-subagent-system-prompt",
+  "postac": "--append-subagent-system-prompt",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Append custom text to the end of every subagent's system prompt, nested subagents included, apart from a forked subagent, which reuses the conversation's own prompt. Only applies in non-interactive mode with `-p`. Requires Claude Code v2.1.205 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--append-subagent-system-prompt-file",
+  "postac": "--append-subagent-system-prompt-file",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Load text from a file and append it to subagent system prompts. An alternative to `--append-subagent-system-prompt` for text too long to pass on the command line. The two flags can't be combined. Only applies in non-interactive mode with `-p`. Requires Claude Code v2.1.261 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--append-system-prompt",
+  "postac": "--append-system-prompt",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Append custom text to the end of the default system prompt",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--append-system-prompt-file",
+  "postac": "--append-system-prompt-file",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Load additional system prompt text from a file and append to the default prompt",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--ax-screen-reader",
+  "postac": "--ax-screen-reader",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Render screen-reader friendly output: flat text without decorative borders or animations. Forces the classic renderer, so the `tui` setting has no effect; attached background sessions still render fullscreen. Takes precedence over `CLAUDE_AX_SCREEN_READER` and the `axScreenReader` setting. Requires Claude Code v2.1.181 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--bare",
+  "postac": "--bare",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Minimal mode: skip auto-discovery of hooks, skills, custom commands, subagents, installed plugins, MCP servers, auto memory, and CLAUDE.md so scripted calls start faster. Skills in a directory you pass with `--add-dir` still load. Claude has access to Bash, file read, and file edit tools. Sets `CLAUDE_CODE_SIMPLE`. See bare mode",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--betas",
+  "postac": "--betas",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Beta headers to include in API requests (API key users only)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--bg",
+  "postac": "--bg, --background",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Start the session as a background agent and return immediately. Prints the session ID and management commands. Combine with `--exec` to run a shell command as a background job instead of a Claude session, or with `--agent` to run a specific subagent. Checks workspace trust for the directory before it starts. Can't be combined with `-p`/`--print`; see the error reference",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--channels",
+  "postac": "--channels",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "(Research preview) MCP servers whose channel notifications Claude should listen for in this session. Space-separated list of `plugin:<name>@<marketplace>` entries. Requires Anthropic authentication through claude.ai or a Console API key",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--chrome",
+  "postac": "--chrome",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Enable Chrome browser integration for web automation and testing",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--cloud",
+  "postac": "--cloud",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "With a task description, create a new cloud session. With a session ID (`session_...` or `cse_...`) or a claude.ai/code URL, queue a message into that existing session instead, with `-p`. See send a follow-up message.",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--continue",
+  "postac": "--continue, -c",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Load the most recent conversation in the current directory, including a background session that has finished; opening finished background sessions requires Claude Code v2.1.257 or later. Skips sessions created with `claude -p` or the Agent SDK, and sessions whose first prompt was `/loop`. `claude -p --continue` includes `-p`, SDK, and `/loop` sessions. Includes sessions that added this directory with `/add-dir`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--dangerously-load-development-channels",
+  "postac": "--dangerously-load-development-channels",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Enable channels that are not on the approved allowlist, for local development. Accepts `plugin:<name>@<marketplace>` and `server:<name>` entries. Prompts for confirmation",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--dangerously-skip-permissions",
+  "postac": "--dangerously-skip-permissions",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Skip permission prompts. Equivalent to `--permission-mode bypassPermissions`. See permission modes for what this does and does not skip. For sessions started with `--bg`, the mode persists when the supervisor restarts the session",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--debug",
+  "postac": "--debug",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Enable debug mode with optional category filtering, such as `--debug='mcp,startup'` or `--debug='!1p'`. The filter binds only in the `=` form; a space-separated filter enables debug mode without filtering",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--debug-file",
+  "postac": "--debug-file <path>",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Write debug logs to a specific file path. Implicitly enables debug mode. Takes precedence over `CLAUDE_CODE_DEBUG_LOGS_DIR`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--desktop",
+  "postac": "--desktop",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Open the Claude Desktop app on the current directory and exit without starting a session in the terminal. Add `--continue`, or `--resume` with a session ID, to open that session in Desktop instead. `--resume` here takes only a session ID, not a name or transcript path. Takes no prompt and no other flags except `--verbose` and the `--debug` flags, since the app starts the session itself. Available on macOS and x64 Windows when you're signed in with a Claude subscription. Requires Claude Code v2.1.285 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--disable-slash-commands",
+  "postac": "--disable-slash-commands",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Disable all skills and commands for this session",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": true,
+    "e-kancelaria/czat": true,
+    "e-kancelaria/kontrola-kont": true,
+    "e-kancelaria/lexarena-ocena": true,
+    "e-kancelaria/lexarena-runda": true,
+    "e-kancelaria/lexarena-skrypt": true,
+    "e-kancelaria/wyszukiwanie": true,
+    "lynx/ai": true,
+    "pilot/eadmin-core": true
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": true,
+    "nexus/kontrola-kont": true,
+    "nexus/szybkie-pytanie": true,
+    "nexus/tlumacz": true
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--disallowedTools",
+  "postac": "--disallowedTools, --disallowed-tools",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Deny rules. A bare tool name removes the matching tools from Claude's context: `\"Edit\"` removes Edit, `\"*\"` removes every tool, and `\"mcp__*\"` removes every MCP tool. A scoped rule such as `Bash(rm *)` leaves the tool available and denies only calls that match as written. A rule naming `EndConversation` can't remove it while any other tool remains",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--effort",
+  "postac": "--effort",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Set the effort level for the current session. Options: `low`, `medium`, `high`, `xhigh`, `max`, or `ultracode`. Available levels depend on the model. `ultracode` requests `xhigh` effort with ultracode turned on, and requires Claude Code v2.1.203 or later. Overrides the `modelSettings` and `effortLevel` settings for this session and does not persist",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "medium",
+    "e-kancelaria/analiza": "low",
+    "e-kancelaria/lexarena-ocena": "low",
+    "e-kancelaria/lexarena-runda": "low",
+    "e-kancelaria/lexarena-skrypt": "low"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "medium"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--enable-auto-mode",
+  "postac": "--enable-auto-mode",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Removed in v2.1.111. Auto mode is now in the `Shift+Tab` cycle by default; use `--permission-mode auto` to start in it",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--environment",
+  "postac": "--environment <environment-id>",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Create a new cloud session that runs on the self-hosted environment with the given ID. Environment IDs start with `ccpool_`. See `--environment` dispatch behavior for dispatch behavior and the flag combinations it rejects. Requires Claude Code v2.1.224 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--exclude-dynamic-system-prompt-sections",
+  "postac": "--exclude-dynamic-system-prompt-sections",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Move per-user context, such as the auto memory location, out of the system prompt and into the first user message. Improves prompt-cache reuse across different users and machines running the same task. Only applies with the default system prompt; ignored when `--system-prompt` or `--system-prompt-file` is set. Use with `-p` for scripted, multi-user workloads",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--exec",
+  "postac": "--exec",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Run a shell command as a PTY-backed background job instead of starting a Claude session. Use with `--bg` to launch from the shell",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--fallback-model",
+  "postac": "--fallback-model",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Enable automatic fallback to the specified model(s) when the primary model is overloaded or not available, for example a retired model. Accepts a comma-separated list tried in order. See Fallback model chains. To persist a chain across sessions, use the `fallbackModel` setting, which this flag overrides",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--fork-session",
+  "postac": "--fork-session",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "When resuming, create a new session ID instead of reusing the original (use with `--resume` or `--continue`)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--forward-subagent-text",
+  "postac": "--forward-subagent-text",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Emit subagent text and thinking blocks in the output stream as `assistant` and `user` messages with `parent_tool_use_id` set, so you can reconstruct each subagent's transcript. Without this flag, Claude Code omits the text and thinking blocks of a subagent that runs in the foreground. Requires `--print` and `--output-format stream-json`. Claude Code also forwards messages from nested subagents, setting `parent_tool_use_id` to the ID of the Agent or Skill tool call that started each one; this requires Claude Code v2.1.219 or later, and messages of subagents that a forked skill spawns, and of nested forked skills, require v2.1.275 or later. The `CLAUDE_CODE_FORWARD_SUBAGENT_TEXT` environment variable enables the same behavior. Requires Claude Code v2.1.211 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--from-pr",
+  "postac": "--from-pr",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Open the session picker filtered to sessions linked to a specific pull request. Accepts a PR number, a GitHub or GitHub Enterprise PR URL, a GitLab merge request URL, or a Bitbucket pull request URL. Sessions are linked automatically when Claude creates the pull request",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--ide",
+  "postac": "--ide",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Automatically connect to IDE on startup if exactly one valid IDE is available",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--init",
+  "postac": "--init",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Run Setup hooks with the `init` matcher before the session (print mode only)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--init-only",
+  "postac": "--init-only",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Run Setup and `SessionStart` hooks, then exit without starting a conversation",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--include-hook-events",
+  "postac": "--include-hook-events",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Include hook lifecycle events in the output stream. `SessionStart` and `Setup` hook events are always included and don't need this flag. Some hook events, such as `Notification`, `SessionEnd`, `PreCompact`, and `PostCompact`, never produce a `hook_started` event, even with this flag. For those events, Claude Code still emits `hook_progress` while a command hook that runs for more than a second produces output, and emits `hook_response` only when a hook that runs in the background finishes. Requires `--output-format stream-json`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--include-partial-messages",
+  "postac": "--include-partial-messages",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Include partial streaming events in output. Requires `--print` and `--output-format stream-json`",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": true,
+    "lynx/ai": true,
+    "pilot/eadmin-core": true
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": true
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--input-format",
+  "postac": "--input-format",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Specify input format for print mode (options: `text`, `stream-json`)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--json-schema",
+  "postac": "--json-schema",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Get validated JSON output matching a JSON Schema after the agent completes its workflow (print mode only). See structured outputs. Claude Code exits with an error on an invalid schema and accepts the `format` keyword as an annotation without client-side validation",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--maintenance",
+  "postac": "--maintenance",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Run Setup hooks with the `maintenance` matcher before the session (print mode only)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--max-budget-usd",
+  "postac": "--max-budget-usd",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Maximum dollar amount to spend on API calls before stopping (print mode only). Spend from subagents counts toward the cap. When you return to a conversation with `--continue` or `--resume`, totals restored from earlier runs don't count toward it. Once spend reaches the cap, spawning another subagent fails with `Budget limit reached`, and Claude Code stops background subagents that are still running; the cap-enforcement behaviors require Claude Code v2.1.217 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--max-turns",
+  "postac": "--max-turns",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Limit the number of agentic turns (print mode only). Exits with an error when the limit is reached. No limit by default. With `--input-format stream-json`, a message still queued when the limit ends a turn stays queued and starts a new turn with its own limit",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "40"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "40"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--mcp-config",
+  "postac": "--mcp-config",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Load MCP servers from JSON files or strings (space-separated). When you pass this flag with `-p`, Claude Code waits for still-pending servers to connect before running the first turn, up to the `MCP_TIMEOUT` startup timeout, 30 seconds by default; a server with a cached tool list skips the wait and connects on first use. The wait requires Claude Code v2.1.221 or later",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/miejsca/diagnostic/asystent/mcp.json",
+    "pilot/hub-czat": "/danaco-server/danaco-services/code-cli/miejsca/pilot/hub-czat/mcp.json",
+    "pilot/hub-eadmin": "/danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin/mcp.json",
+    "pilot/hub-eadmin-strumien": "/danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin-strumien/mcp.json",
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/mcp.json",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/mcp.json",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/mcp.json",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/mcp.json",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/mcp.json"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/mcp.json",
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/mcp.json",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/mcp.json",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/mcp.json",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/mcp.json",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/mcp.json"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--model",
+  "postac": "--model",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Sets the model for the current session with a model alias such as `sonnet`, `opus`, `haiku`, or `fable`, or a model's full name. Overrides the `model` setting and `ANTHROPIC_MODEL`",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "claude-opus-5-5",
+    "e-kancelaria/analiza": "claude-opus-5-5",
+    "e-kancelaria/czat": "claude-haiku-5-5",
+    "e-kancelaria/kontrola-kont": "claude-haiku-5-5",
+    "e-kancelaria/lexarena-ocena": "claude-opus-5-5",
+    "e-kancelaria/lexarena-runda": "claude-opus-5-5",
+    "e-kancelaria/lexarena-skrypt": "claude-opus-5-5",
+    "e-kancelaria/wyszukiwanie": "claude-sonnet-5-5",
+    "lynx/ai": "claude-opus-5-5",
+    "pilot/eadmin-core": "claude-opus-5-5"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "claude-opus-5-5",
+    "nexus/kontrola-kont": "claude-opus-5-5",
+    "nexus/szybkie-pytanie": "claude-sonnet-5-5",
+    "nexus/tlumacz": "claude-sonnet-5-5"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--name",
+  "postac": "--name, -n",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Set a display name for the session, shown in `/resume` and the terminal title. You can resume a named session with `claude --resume <name>`. In an interactive session, if another live session on this machine already uses the name, Claude Code applies a variant of it instead.   `/rename` changes the name mid-session and also shows it on the prompt bar",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--no-chrome",
+  "postac": "--no-chrome",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Disable Chrome browser integration for this session",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--no-session-persistence",
+  "postac": "--no-session-persistence",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Disable session persistence so sessions are not saved to disk and cannot be resumed. Print mode only. The `CLAUDE_CODE_SKIP_PROMPT_HISTORY` environment variable does the same in any mode",
+  "obecnie": {
+   "danaco-server": {
+    "e-kancelaria/analiza": true,
+    "e-kancelaria/czat": true,
+    "e-kancelaria/kontrola-kont": true,
+    "e-kancelaria/lexarena-ocena": true,
+    "e-kancelaria/lexarena-runda": true,
+    "e-kancelaria/lexarena-skrypt": true,
+    "e-kancelaria/wyszukiwanie": true
+   },
+   "danaco-nexus": {
+    "nexus/kontrola-kont": true,
+    "nexus/szybkie-pytanie": true,
+    "nexus/tlumacz": true
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--output-format",
+  "postac": "--output-format",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Specify output format for print mode (options: `text`, `json`, `stream-json`)",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "stream-json",
+    "e-kancelaria/analiza": "stream-json",
+    "e-kancelaria/czat": "json",
+    "e-kancelaria/kontrola-kont": "json",
+    "e-kancelaria/lexarena-ocena": "json",
+    "e-kancelaria/lexarena-runda": "json",
+    "e-kancelaria/lexarena-skrypt": "json",
+    "e-kancelaria/wyszukiwanie": "json",
+    "lynx/ai": "stream-json",
+    "pilot/eadmin-core": "stream-json"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "stream-json",
+    "nexus/kontrola-kont": "json",
+    "nexus/szybkie-pytanie": "json",
+    "nexus/tlumacz": "json"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--permission-mode",
+  "postac": "--permission-mode",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Begin in a specified permission mode. Accepts `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`, or `manual` as an alias for `default`. The `manual` alias selects the permission mode the UI labels Manual and requires Claude Code v2.1.200 or later; `claude --help` lists it in place of `default`, and both values work. Overrides `defaultMode` from settings files. Without this flag or `--dangerously-skip-permissions`, a new session starts in the permission mode described in which permission mode a session starts in, which also covers what a `-p` run starts in",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "bypassPermissions",
+    "e-kancelaria/analiza": "dontAsk",
+    "e-kancelaria/czat": "dontAsk",
+    "e-kancelaria/kontrola-kont": "dontAsk",
+    "e-kancelaria/lexarena-ocena": "dontAsk",
+    "e-kancelaria/lexarena-runda": "dontAsk",
+    "e-kancelaria/lexarena-skrypt": "dontAsk",
+    "e-kancelaria/wyszukiwanie": "dontAsk",
+    "lynx/ai": "dontAsk",
+    "pilot/eadmin-core": "bypassPermissions"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "bypassPermissions",
+    "nexus/kontrola-kont": "dontAsk",
+    "nexus/szybkie-pytanie": "dontAsk",
+    "nexus/tlumacz": "dontAsk"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--permission-prompt-tool",
+  "postac": "--permission-prompt-tool",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Specify an MCP tool to handle permission prompts in non-interactive mode. Claude Code waits for that tool's MCP server to connect before running the first turn, up to the `MCP_TIMEOUT` startup timeout, 30 seconds by default.   The prompt tool can't approve an MCP tool marked as requiring user interaction: Claude Code converts an `allow` result for one to a deny. This restriction requires Claude Code v2.1.199 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--permission-prompts",
+  "postac": "--permission-prompts",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Set who answers permission prompts in print mode. With the default `host`, Claude Code sends them to the Agent SDK host or the `--permission-prompt-tool` tool. Pass `none` when nobody can answer, and Claude Code denies them instead. See Turn off permission prompts in unattended runs. Requires Claude Code v2.1.259 or later",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "none",
+    "e-kancelaria/analiza": "none",
+    "e-kancelaria/czat": "none",
+    "e-kancelaria/kontrola-kont": "none",
+    "e-kancelaria/lexarena-ocena": "none",
+    "e-kancelaria/lexarena-runda": "none",
+    "e-kancelaria/lexarena-skrypt": "none",
+    "e-kancelaria/wyszukiwanie": "none",
+    "lynx/ai": "none",
+    "pilot/eadmin-core": "none"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "none",
+    "nexus/kontrola-kont": "none",
+    "nexus/szybkie-pytanie": "none",
+    "nexus/tlumacz": "none"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--plugin-dir",
+  "postac": "--plugin-dir",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Load a plugin from a directory or `.zip` archive, or several from a folder of plugins, for this session only. Each flag takes one path. Repeat the flag for more paths: `--plugin-dir A --plugin-dir B.zip`. Passing a folder of plugins requires Claude Code v2.1.265 or later",
+  "obecnie": {
+   "danaco-server": {
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka"
+   },
+   "danaco-nexus": {
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--plugin-url",
+  "postac": "--plugin-url",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Fetch a plugin `.zip` archive from a URL for this session only. Repeat the flag for multiple plugins, or pass space-separated URLs in a single quoted value",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--print",
+  "postac": "--print, -p",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Print response without interactive mode (see Agent SDK documentation for programmatic usage details). For `--resume` on a background session that is still running, see Resume a session",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--prompt-suggestions",
+  "postac": "--prompt-suggestions",
+  "kategoria": "flagi-cli",
+  "tylko_p": "tak",
+  "w_binarce": true,
+  "opis_en": "Emit a `prompt_suggestion` message with a predicted next user prompt after each turn that generates one; very short conversations can produce none. Requires `--print`, `--output-format stream-json`, and `--verbose`. See Prompt suggestions",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--ref",
+  "postac": "--ref <branch>",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "With `--environment`, base the new session's checkout on a named ref instead of local `HEAD`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--remote",
+  "postac": "--remote",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Deprecated alias for `--cloud`, including the existing-session form",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--remote-control",
+  "postac": "--remote-control, --rc",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Start an interactive session with Remote Control enabled so you can also control it from claude.ai or the Claude app. Optionally pass a name for the session",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--remote-control-session-name-prefix",
+  "postac": "--remote-control-session-name-prefix <prefix>",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Prefix for auto-generated Remote Control session names when no explicit name is set. Defaults to your machine's hostname, producing names like `myhost-graceful-unicorn`. Set `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX` for the same effect",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--replay-user-messages",
+  "postac": "--replay-user-messages",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Re-emit user messages from stdin back on stdout for acknowledgment. Requires `--input-format stream-json` and `--output-format stream-json`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--restricted",
+  "postac": "--restricted",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Start in restricted mode. Use it when an evaluation harness drives `claude` on a shared machine and Claude Code must not run commands or read that machine's user and project settings. Claude Code removes the built-in tools that run commands or code, and WebFetch, unless you name them individually in `--tools`, not through the `default` preset. It also confines the built-in file tools to the working directories, loads only managed settings and `--settings`, refuses `bypassPermissions`, and refuses to create cloud sessions. Requires Claude Code v2.1.248 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--resume",
+  "postac": "--resume, -r",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Resume a specific session by ID or name, or show an interactive picker to choose a session. In place of an ID, you can pass the absolute path to a session's `.jsonl` transcript file. The picker and name search include sessions that added this directory with `/add-dir`. When you pass a session ID, Claude Code searches the current project directory and its git worktrees, then every other project on this machine. Before v2.1.223, the ID search covered only the current project directory and its git worktrees. Background sessions appear in the picker marked with `bg`. Resuming one that is still running opens that session in this terminal through `claude attach`, and a prompt you pass on the command line goes to it as its next turn. Before v2.1.285, Claude Code refused and printed the `claude attach` command to run instead",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--safe-mode",
+  "postac": "--safe-mode",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Start with all customizations disabled to troubleshoot a broken configuration: CLAUDE.md, skills, plugins, hooks, MCP servers, custom commands and agents, output styles, workflows, custom themes, custom keybindings, status line and file-suggestion commands, LSP servers, and auto memory do not load. Authentication, model selection, built-in tools, and permissions work normally, which differs from `--bare`. Managed settings policy still applies, including policy-configured hooks, status line, and file-suggestion commands; managed plugins, managed skills, managed CLAUDE.md, and policy-configured MCP servers do not. Useful for checking whether a customization is what triggers automatic model fallback. Sets `CLAUDE_CODE_SAFE_MODE`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--session-id",
+  "postac": "--session-id",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Use a specific session ID for the conversation (must be a valid UUID)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--setting-sources",
+  "postac": "--setting-sources",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Comma-separated list of setting sources to load (`user`, `project`, `local`). See agent view and agent teams for the sessions you start from this one that inherit the list",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "",
+    "e-kancelaria/analiza": "",
+    "e-kancelaria/czat": "",
+    "e-kancelaria/kontrola-kont": "",
+    "e-kancelaria/lexarena-ocena": "",
+    "e-kancelaria/lexarena-runda": "",
+    "e-kancelaria/lexarena-skrypt": "",
+    "e-kancelaria/wyszukiwanie": "",
+    "lynx/ai": "",
+    "pilot/eadmin-core": "",
+    "wlasciciel/admin-aplikacja": "",
+    "wlasciciel/admin-terminal": "",
+    "wlasciciel/agent-aplikacja": "",
+    "wlasciciel/agent-terminal": "",
+    "wlasciciel/diagnostic-terminal": ""
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "",
+    "nexus/kontrola-kont": "",
+    "nexus/szybkie-pytanie": "",
+    "nexus/tlumacz": "",
+    "wlasciciel/admin-aplikacja": "",
+    "wlasciciel/admin-terminal": "",
+    "wlasciciel/agent-aplikacja": "",
+    "wlasciciel/agent-terminal": "",
+    "wlasciciel/diagnostic-terminal": ""
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--settings",
+  "postac": "--settings",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Path to a settings JSON file or an inline JSON string. Values you set here override the same keys in your `settings.json` files for this session. Keys you omit keep their file-based values. The file must be a regular file no larger than 2 MiB. See settings precedence",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/miejsca/diagnostic/asystent/ustawienia.json",
+    "e-kancelaria/analiza": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/analiza/ustawienia.json",
+    "e-kancelaria/czat": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/czat/ustawienia.json",
+    "e-kancelaria/kontrola-kont": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/kontrola-kont/ustawienia.json",
+    "e-kancelaria/lexarena-ocena": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/lexarena-ocena/ustawienia.json",
+    "e-kancelaria/lexarena-runda": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/lexarena-runda/ustawienia.json",
+    "e-kancelaria/lexarena-skrypt": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/lexarena-skrypt/ustawienia.json",
+    "e-kancelaria/wyszukiwanie": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/wyszukiwanie/ustawienia.json",
+    "lynx/ai": "/danaco-server/danaco-services/code-cli/miejsca/lynx/ai/ustawienia.json",
+    "pilot/eadmin-core": "/danaco-server/danaco-services/code-cli/miejsca/pilot/eadmin-core/ustawienia.json"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/ustawienia.json",
+    "nexus/kontrola-kont": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/kontrola-kont/ustawienia.json",
+    "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/ustawienia.json",
+    "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/ustawienia.json"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--strict-mcp-config",
+  "postac": "--strict-mcp-config",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Only use MCP servers from `--mcp-config`, ignoring all other MCP configurations. See Exclusive control with managed-mcp.json for what the flag does under a managed MCP file",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": true,
+    "e-kancelaria/analiza": true,
+    "e-kancelaria/czat": true,
+    "e-kancelaria/kontrola-kont": true,
+    "e-kancelaria/lexarena-ocena": true,
+    "e-kancelaria/lexarena-runda": true,
+    "e-kancelaria/lexarena-skrypt": true,
+    "e-kancelaria/wyszukiwanie": true,
+    "lynx/ai": true,
+    "pilot/eadmin-core": true,
+    "wlasciciel/admin-aplikacja": true,
+    "wlasciciel/admin-terminal": true,
+    "wlasciciel/agent-aplikacja": true,
+    "wlasciciel/agent-terminal": true,
+    "wlasciciel/diagnostic-terminal": true
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": true,
+    "nexus/kontrola-kont": true,
+    "nexus/szybkie-pytanie": true,
+    "nexus/tlumacz": true,
+    "wlasciciel/admin-aplikacja": true,
+    "wlasciciel/admin-terminal": true,
+    "wlasciciel/agent-aplikacja": true,
+    "wlasciciel/agent-terminal": true,
+    "wlasciciel/diagnostic-terminal": true
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--system-prompt",
+  "postac": "--system-prompt",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Replace the entire system prompt with custom text",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--system-prompt-file",
+  "postac": "--system-prompt-file",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Load system prompt from a file, replacing the default prompt",
+  "obecnie": {
+   "danaco-server": {
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/instrukcja.txt",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/instrukcja.txt",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/instrukcja.txt",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/instrukcja.txt",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/instrukcja.txt"
+   },
+   "danaco-nexus": {
+    "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/instrukcja.txt",
+    "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/instrukcja.txt",
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/instrukcja.txt",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/instrukcja.txt",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/instrukcja.txt",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/instrukcja.txt",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/instrukcja.txt"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--system-prompt-snapshot",
+  "postac": "--system-prompt-snapshot",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Pass `off` to rebuild the system prompt on every request instead of reusing the prompt recorded on the conversation's first request, for example while you iterate on `--append-system-prompt` text across `--continue` runs. Requires Claude Code v2.1.257 or later",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "off",
+    "e-kancelaria/analiza": "off",
+    "e-kancelaria/czat": "off",
+    "e-kancelaria/kontrola-kont": "off",
+    "e-kancelaria/lexarena-ocena": "off",
+    "e-kancelaria/lexarena-runda": "off",
+    "e-kancelaria/lexarena-skrypt": "off",
+    "e-kancelaria/wyszukiwanie": "off",
+    "lynx/ai": "off",
+    "pilot/eadmin-core": "off"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "off",
+    "nexus/kontrola-kont": "off",
+    "nexus/szybkie-pytanie": "off",
+    "nexus/tlumacz": "off"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--teleport",
+  "postac": "--teleport",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Resume a cloud session in your local terminal",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--teammate-mode",
+  "postac": "--teammate-mode",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Set how agent team teammates display: `in-process` (default), `auto`, `tmux`, or `iterm2`. Overrides the `teammateMode` setting for this session. See Choose a display mode",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--tmux",
+  "postac": "--tmux",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Create a tmux session for the worktree. Requires `--worktree`. Uses iTerm2 native panes when available; pass `--tmux=classic` for traditional tmux",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--tools",
+  "postac": "--tools",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Restrict which built-in tools Claude can use. Use `\"\"` to disable all, `\"default\"` for the default set, or tool names like `\"Bash,Edit,Read\"`. On macOS, Linux, and WSL, the default set leaves out `Glob` and `Grep`, as described under Glob tool behavior. If you name one of the task-tracking tools here, Claude Code also opts the session in. The flag doesn't affect MCP tools; to deny those too, use `--disallowedTools \"mcp__*\"`. A list that omits `EndConversation` doesn't remove it; `\"\"` removes it only when no MCP tools remain",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
+    "e-kancelaria/analiza": "Bash,Read,Write,Edit,Glob,Grep,TodoWrite,Skill,ToolSearch",
+    "e-kancelaria/czat": "",
+    "e-kancelaria/kontrola-kont": "",
+    "e-kancelaria/lexarena-ocena": "",
+    "e-kancelaria/lexarena-runda": "",
+    "e-kancelaria/lexarena-skrypt": "",
+    "e-kancelaria/wyszukiwanie": "",
+    "lynx/ai": "Read,Glob,Grep,WebSearch,ToolSearch",
+    "pilot/eadmin-core": "Read,Grep,Glob,Write,Edit,NotebookEdit,Bash",
+    "wlasciciel/admin-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/admin-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/agent-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/agent-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/diagnostic-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
+    "nexus/kontrola-kont": "",
+    "nexus/szybkie-pytanie": "",
+    "nexus/tlumacz": "",
+    "wlasciciel/admin-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/admin-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/agent-aplikacja": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/agent-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write",
+    "wlasciciel/diagnostic-terminal": "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,EnterWorktree,ExitPlanMode,ExitWorktree,Glob,Grep,Monitor,NotebookEdit,Read,SendMessage,Skill,TaskStop,TodoWrite,WebFetch,WebSearch,Write"
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--verbose",
+  "postac": "--verbose",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Enable verbose logging, shows full turn-by-turn output. Overrides the `viewMode` setting for this session",
+  "obecnie": {
+   "danaco-server": {
+    "diagnostic/asystent": true,
+    "e-kancelaria/analiza": true,
+    "lynx/ai": true,
+    "pilot/eadmin-core": true
+   },
+   "danaco-nexus": {
+    "diagnostic/asystent": true
+   }
+  }
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--version",
+  "postac": "--version, -v",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Output the version number",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "flaga",
+  "nazwa": "--worktree",
+  "postac": "--worktree, -w",
+  "kategoria": "flagi-cli",
+  "tylko_p": "",
+  "w_binarce": true,
+  "opis_en": "Start Claude in an isolated git worktree at `<repo>/.claude/worktrees/<name>`. If you don't give a name, Claude Code generates one. Pass `#<number>`, a GitHub pull request URL, or a GitLab merge request URL to fetch that PR or MR from `origin` and branch the worktree from it. Branching from a GitLab merge request requires Claude Code v2.1.233 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "SessionStart",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "start lub wznowienie sesji",
+  "zastosowanie_pl": "CLAUDE_ENV_FILE dla trwałych zmiennych Bash; hooki mcp_tool pomijane przy starcie i wznowieniu",
+  "matcher": "źródło: startup, resume, clear, compact, fork",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "Setup",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "--init-only, albo --init/--maintenance w -p",
+  "zastosowanie_pl": "jednorazowe przygotowanie w CI; hooki mcp_tool pomijane",
+  "matcher": "init, maintenance",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "InstructionsLoaded",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "wczytanie CLAUDE.md lub .claude/rules/*.md",
+  "zastosowanie_pl": "diagnostyka pamięci",
+  "matcher": "powód: session_start, nested_traversal, path_glob_match, include, compact",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "UserPromptSubmit",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "wysłanie promptu, przed modelem",
+  "zastosowanie_pl": "domyślny timeout 30 s; nie podmienia treści promptu",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (odrzuca prompt)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "UserPromptExpansion",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "rozwinięcie polecenia /skill w prompt",
+  "zastosowanie_pl": "wpisanie /skill omija PreToolUse — tu jest kontrola",
+  "matcher": "nazwa polecenia",
+  "blokuje_exit2": "tak (blokuje rozwinięcie)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "MessageDisplay",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "wyświetlanie tekstu odpowiedzi",
+  "zastosowanie_pl": "domyślny timeout 10 s; nie zmienia transkryptu",
+  "matcher": "brak",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PreToolUse",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "przed wywołaniem narzędzia",
+  "zastosowanie_pl": "precedencja deny > defer > ask > allow; timeout command/http/mcp_tool NIE blokuje",
+  "matcher": "nazwa narzędzia",
+  "blokuje_exit2": "tak (blokuje wywołanie)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PermissionRequest",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "potrzebna decyzja uprawnień",
+  "zastosowanie_pl": "odmowa tylko przez obiekt decision",
+  "matcher": "nazwa narzędzia",
+  "blokuje_exit2": "nie (exit 2 ignorowany)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PermissionDenied",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "odmowa w trybie auto",
+  "zastosowanie_pl": "dziennik odmów",
+  "matcher": "nazwa narzędzia",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PostToolUse",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "po udanym narzędziu",
+  "zastosowanie_pl": "narzędzie już się wykonało",
+  "matcher": "nazwa narzędzia",
+  "blokuje_exit2": "nie (stderr do modelu)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PostToolUseFailure",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "po nieudanym narzędziu",
+  "zastosowanie_pl": "—",
+  "matcher": "nazwa narzędzia",
+  "blokuje_exit2": "nie (stderr do modelu)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PostToolBatch",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "po partii równoległych wywołań",
+  "zastosowanie_pl": "przed kolejnym żądaniem do modelu",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (zatrzymuje pętlę)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "Notification",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "powiadomienie Claude Code",
+  "zastosowanie_pl": "efekty uboczne",
+  "matcher": "typ: permission_prompt, idle_prompt, auth_success, elicitation_*, agent_needs_input, agent_completed, quota_auto_resume_*",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "SubagentStart",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "start podagenta",
+  "zastosowanie_pl": "podagenci nie dziedziczą SessionStart",
+  "matcher": "typ agenta",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "SubagentStop",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "koniec podagenta",
+  "zastosowanie_pl": "Stop w frontmatterze agenta zamienia się na SubagentStop",
+  "matcher": "typ agenta",
+  "blokuje_exit2": "tak (podagent pracuje dalej)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "TaskCreated",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "tworzenie zadania TaskCreate",
+  "zastosowanie_pl": "—",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (cofa utworzenie)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "TaskCompleted",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "oznaczenie zadania jako ukończone",
+  "zastosowanie_pl": "—",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (nie ukończy)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "Stop",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "koniec odpowiedzi modelu",
+  "zastosowanie_pl": "limit 8 kolejnych kontynuacji (CLAUDE_CODE_STOP_HOOK_BLOCK_CAP); nie odpala przy przerwaniu przez użytkownika",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (model pracuje dalej)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "StopFailure",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "tura zakończona błędem API",
+  "zastosowanie_pl": "tylko dziennik",
+  "matcher": "typ błędu: rate_limit, overloaded, authentication_failed, billing_error, server_error, max_output_tokens…",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "TeammateIdle",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "członek zespołu agentów kończy pracę",
+  "zastosowanie_pl": "agent teams",
+  "matcher": "brak",
+  "blokuje_exit2": "tak",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "ConfigChange",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "zmiana pliku konfiguracji w trakcie sesji",
+  "zastosowanie_pl": "audyt zmian ustawień",
+  "matcher": "źródło: user_settings, project_settings, local_settings, policy_settings, skills",
+  "blokuje_exit2": "tak (poza policy_settings)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "CwdChanged",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "zmiana katalogu roboczego",
+  "zastosowanie_pl": "np. direnv",
+  "matcher": "brak",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "DirectoryAdded",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "dodanie katalogu /add-dir lub register_repo_root",
+  "zastosowanie_pl": "—",
+  "matcher": "slash_command, register_repo_root",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "FileChanged",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "zmiana obserwowanego pliku",
+  "zastosowanie_pl": "matcher buduje listę obserwowanych plików",
+  "matcher": "dosłowne nazwy plików (np. .envrc|.env)",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "WorktreeCreate",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "tworzenie worktree",
+  "zastosowanie_pl": "zastępuje domyślne git worktree",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (każdy kod ≠ 0)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "WorktreeRemove",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "usuwanie worktree",
+  "zastosowanie_pl": "—",
+  "matcher": "brak",
+  "blokuje_exit2": "tak (każdy kod ≠ 0)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PreCompact",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "przed kompakcją",
+  "zastosowanie_pl": "—",
+  "matcher": "manual, auto",
+  "blokuje_exit2": "tak (blokuje kompakcję)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PostCompact",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "po kompakcji",
+  "zastosowanie_pl": "diagnostyka cache",
+  "matcher": "manual, auto",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PreModelSwitch",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "przed zmianą modelu zleconą przez użytkownika lub klienta",
+  "zastosowanie_pl": "timeout BLOKUJE zmianę; ask poza /model = odmowa; tylko command/http/mcp_tool",
+  "matcher": "kanoniczna nazwa modelu docelowego",
+  "blokuje_exit2": "tak (blokuje zmianę)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "PostModelSwitch",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "po zmianie modelu (także automatycznej)",
+  "zastosowanie_pl": "rejestr fallbacku modelu",
+  "matcher": "kanoniczna nazwa modelu docelowego",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "SessionEnd",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "koniec sesji",
+  "zastosowanie_pl": "timeout CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS",
+  "matcher": "powód: clear, resume, logout, prompt_input_exit, other",
+  "blokuje_exit2": "nie",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "Elicitation",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "serwer MCP prosi o dane",
+  "zastosowanie_pl": "przy --permission-prompts none elicitation jest anulowana",
+  "matcher": "nazwa serwera MCP",
+  "blokuje_exit2": "tak (odrzuca)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zdarzenie_hooka",
+  "nazwa": "ElicitationResult",
+  "kategoria": "hooki",
+  "w_binarce": true,
+  "opis_pl": "po odpowiedzi na elicitation",
+  "zastosowanie_pl": "—",
+  "matcher": "nazwa serwera MCP",
+  "blokuje_exit2": "tak (decline)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Agent",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Spawns a subagent with its own context window to handle a task. With agent teams enabled, a call that carries a `name` can launch a teammate instead. See Agent tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Artifact",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Publishes an HTML or Markdown file as an artifact: a private, interactive page on claude.ai. You can share it with a public link, or inside your organization on Team and Enterprise plans, where public sharing requires an Owner to enable it. Requires a Pro, Max, Team, or Enterprise plan and `/login` authentication; see Availability",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "AskUserQuestion",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Asks multiple-choice questions to gather requirements or clarify ambiguity. Questions stay open until you answer them by default. See AskUserQuestion tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Bash",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Executes shell commands in your environment. See Bash tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "CronCreate",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Schedules a recurring or one-shot prompt within the current session. Tasks are session-scoped and restored on `--resume` or `--continue` if unexpired. See scheduled tasks",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "CronDelete",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Cancels a scheduled task by ID",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "CronList",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Lists all scheduled tasks in the session",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Edit",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Makes targeted edits to specific files. See Edit tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "EndConversation",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Ends the session, in rare cases of sustained abusive input or when you ask Claude to demonstrate the tool. Requires Claude Code v2.1.213 or later. See EndConversation tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "EnterPlanMode",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Switches to plan mode to design an approach before coding",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "EnterWorktree",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Creates an isolated git worktree and switches into it. Pass a `path` to switch into an existing worktree instead of creating a new one. On first entry the target may be a worktree of the current repository or, in a multi-repo workspace, of a repository nested inside it. Before v2.1.203, a nested repository's worktree was rejected. A `path` outside `.claude/worktrees/` prompts for your approval bef",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ExitPlanMode",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Presents a plan for approval and exits plan mode",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ExitWorktree",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Exits a worktree session and returns to the original directory. Not available to subagents that already run in their own working directory, such as with `isolation: worktree`",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Glob",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Finds files based on pattern matching. Absent by default on macOS, Linux, and WSL. See Glob tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Grep",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Searches for patterns in file contents. Absent by default on macOS, Linux, and WSL. See Grep tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ListAgents",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Lists the agents Claude can message with `SendMessage`: subagents in the session, agent team teammates, your other local Claude Code sessions, and, while this session is connected to Remote Control, your cloud sessions and your Remote Control sessions on other machines. Backs the `/list-agents` command. See cross-session messaging. Requires Claude Code v2.1.224 or later, and appears only in sessio",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ListMcpResourcesTool",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Lists resources exposed by connected MCP servers, leaving out MCP Apps UI resources, which are pages for a host application to render",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "LSP",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Code intelligence via language servers: jump to definitions, find references, report type errors and warnings. See LSP tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Monitor",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Runs a command in the background and feeds each output line back to Claude, so it can react to log entries, file changes, or polled status mid-conversation. Can also open a WebSocket and treat each incoming message as an event. See Monitor tool",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "NotebookEdit",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Modifies Jupyter notebook cells. See NotebookEdit tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "PowerShell",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Executes PowerShell commands natively. See PowerShell tool for availability",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "PushNotification",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Sends a desktop notification, and a phone push when Remote Control is connected, so a long-running task or scheduled task can reach you when you step away. Push delivery runs through Anthropic-hosted infrastructure, which is not accessible from Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform, or Microsoft Foundry",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Read",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Reads the contents of files. See Read tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ReadMcpResourceTool",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Reads a specific MCP resource by URI",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "RemoteTrigger",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Creates, updates, runs, and lists Routines on claude.ai. Backs the `/schedule` command. The `RemoteTrigger` input reference documents every action and the organization policies that remove the tool. Routines live on claude.ai and require a Pro, Max, Team, or Enterprise plan, so this tool is not accessible from Amazon Bedrock, Claude Platform on AWS, Google Cloud's Agent Platform, or Microsoft Foun",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ReportFindings",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Reports code-review findings as a structured list, with a file, summary, and failure scenario per finding, so Claude Code can render them instead of printing them as text. Claude calls it when active code-review instructions tell it to. Requires Claude Code v2.1.196 or later. As of v2.1.199, a finding can also carry an optional `category` slug, such as `correctness` or `test-coverage`, shown next ",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ScheduleWakeup",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Reschedules the next iteration of a self-paced `/loop`. Claude calls this at the end of each iteration to pick when the next one runs, between one minute and one hour out; you don't call it directly. To end the loop instead, Claude calls it with `stop: true`, which cancels the pending wakeup. The `stop` field requires Claude Code v2.1.202 or later. The pending wakeup appears in `session_crons` in ",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "SendFeedback",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Drafts a feedback report about Claude Code, covering a product problem or Claude's own behavior in the session, and queues it on your machine for you to review. Claude Code sends nothing until you choose to send the draft. See SendFeedback tool behavior. Requires Claude Code v2.1.238 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "SendMessage",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Sends a message to another agent: an agent team teammate, a subagent it resumes by agent ID or name, or one of your other Claude Code sessions, on this machine or beyond it. Messaging other sessions requires Claude Code v2.1.224 or later. Cross-session messaging covers which sessions Claude can reach, what a message looks like when it arrives, and how Claude gets a notice when another session goes",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "SendUserFile",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Sends files from the session to you with an optional caption, so a generated report, diagram, screenshot, or built artifact reaches your device instead of only being mentioned in the transcript. As of v2.1.196, the optional `display` input controls presentation: `render` opens the file inline in the client, `attach` shows a download card only, and when unset the client decides by file type. Availa",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ShareOnboardingGuide",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Uploads `ONBOARDING.md` and returns a share link teammates can open in Claude Code. Called from `/team-onboarding` after the guide is written. Available to claude.ai subscribers on Pro, Max, Team, and Enterprise plans",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Skill",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Executes a skill within the main conversation",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "SubagentHandback",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Delivers a subagent's final report to whichever conversation receives that subagent's result. Provided only in auto mode, to subagents that the Agent tool runs locally other than forks, and available in the terminal CLI, IDE extensions, cloud sessions, and the Agent SDK; the classifier reviews the report before it's delivered. Requires Claude Code v2.1.271 or later",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TaskCreate",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Creates a new task in the task list. Provided by default only on the models listed under Task tool availability, and on other models when you opt in",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TaskGet",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Retrieves full details for a specific task. Provided by default only on the models listed under Task tool availability, and on other models when you opt in",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TaskList",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Lists all tasks with their current status. Provided by default only on the models listed under Task tool availability, and on other models when you opt in",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TaskOutput",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Retrieves output from a background task. Deprecated in favor of `Read` on the task's output file path. When no task matches the ID, the error lists the running background agents by ID and description. Before v2.1.203, the error named only the missing ID",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TaskStop",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Stops a running background task by ID. It also accepts an agent-team teammate or a named background agent by agent ID or name. Before v2.1.198, it accepted only a background task ID. When no task matches the ID, the error lists the running background agents by ID and description, including agents that another agent spawned. Before v2.1.203, the error listed running teammates and named agents but n",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TaskUpdate",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Updates task status, dependencies, details, or deletes tasks. Provided by default only on the models listed under Task tool availability, and on other models when you opt in",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "TodoWrite",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Manages the session task checklist. Disabled by default in favor of `TaskCreate`, `TaskGet`, `TaskList`, and `TaskUpdate`. Set `CLAUDE_CODE_ENABLE_TASKS=0` to re-enable it in sessions that have the task-tracking tools",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "ToolSearch",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Searches for and loads deferred tools when tool search is enabled",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "WaitForMcpServers",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "nie",
+  "opis_en": "Waits for one or more MCP servers that are still connecting in the background, so a request can use their tools without restarting the session. Claude calls it when a needed server isn't connected yet. Only appears when tool search is disabled, since `ToolSearch` handles the wait when it's enabled",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "WebFetch",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Fetches content from a specified URL. See WebFetch tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "WebSearch",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Performs web searches. See WebSearch tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Workflow",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Runs a dynamic workflow: a script that orchestrates many subagents in the background and returns one consolidated result",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "narzedzie",
+  "nazwa": "Write",
+  "kategoria": "narzedzia-wbudowane",
+  "w_binarce": true,
+  "wymaga_zgody": "tak",
+  "opis_en": "Creates or overwrites files. See Write tool behavior",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "sklada",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "rodzaj składania profilu (prosty albo pełny katalog opcji)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "dziedziczy",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "profil nadrzędny, z którego pola są dziedziczone",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "skille",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "skille wiedzy dołączane jako wtyczka miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "polecenia",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "polecenia właściciela widoczne tylko po ukośniku",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "bez_skilli",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "skille, których silnik nie może zgłosić",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "narzedzia_mcp",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "narzędzia MCP dopuszczone w miejscu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "mcp_aplikacji",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "serwery MCP podawane przez aplikację, dopuszczone dla modelu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "mcp_tylko_z_miejsca",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "flaga --strict-mcp-config",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "laczniki_claudeai",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "łączniki claude.ai (ENABLE_CLAUDEAI_MCP_SERVERS, disableClaudeAiConnectors)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "narzedzia_wbudowane",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "lista narzędzi wbudowanych (--tools)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "instrukcja_systemowa",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "zastąpienie albo dopisanie instrukcji systemowej",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "instrukcja_przez",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "instrukcja przez flagę albo przez hook",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "podstawa_instrukcji",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "plik podstawy instrukcji systemowej",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "zrodla_ustawien",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "źródła ustawień (--setting-sources)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "skille_wbudowane",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "skille wbudowane silnika",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "wtyczki_aplikacji",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "wtyczki dokładane przez aplikację",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "hooki_pomijane",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "hooki serwera pomijane w miejscu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "zasady_dla_podagentow",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "zasady serwera podawane podagentom",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "z_polityki_serwera",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "klucze przejmowane z polityki zarządzanej serwera",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "zasady_serwera",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "zasady serwera w instrukcji miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "ustawienia",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "klucze ustawień silnika z profilu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "zmienne",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "zmienne środowiskowe silnika z profilu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "argumenty",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "dodatkowe flagi wywołania",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "agenci",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "agenci Danaco dołączani do wtyczki miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "agenci_katalog",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "katalog definicji agentów",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "programy",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "programy dopuszczone w serwerze danaco-programs",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "polityka",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "polityka zarządzana miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_profilu",
+  "nazwa": "nakladka",
+  "kategoria": "profil-rodzaju",
+  "w_binarce": null,
+  "opis_pl": "składanie jako nakładka na wywołanie aplikacji",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "nazwa",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "nazwa miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "rodzaj",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "profil rodzaju miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "serwery",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "serwery, na których miejsce działa",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "konto",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "konto systemowe sesji",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "uruchomienie",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "sposób uruchomienia",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "wersja",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "etap silnika (produkcja albo przedsionek)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "terytorium",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "katalogi i jednostki aplikacji miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "konta",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "kolejność kont modelu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "pamiec",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "pamięć i czas przechowywania sesji",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "polityka",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "polityka zarządzana miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "model",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "model główny",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "model_zapasowy",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "model zapasowy (--fallback-model)",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "wysilek",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "poziom wysiłku",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "wysilek_maks",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "najwyższy dopuszczalny wysiłek",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "limity",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "limity tur i kosztu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "uprawnienia",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "tryb uprawnień",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "narzedzia",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "narzędzia wbudowane miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "agenci",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "podagenci miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "reguly",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "reguły uprawnień zezwol i zabron",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "narzedzia_mcp",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "narzędzia MCP miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "maszyny",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "dostęp do maszyn wirtualnych",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "programy",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "programy dopuszczone w miejscu",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "strumien",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "tryb strumieniowy",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "tresc",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "części instrukcji i dopiski",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "jednostka_aplikacji",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "jednostki systemd aplikacji",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "ustawienia",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "klucze ustawień miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "zmienne",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "zmienne środowiskowe miejsca",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "pole_miejsca",
+  "nazwa": "wyjatek",
+  "kategoria": "plik-miejsca",
+  "w_binarce": null,
+  "opis_pl": "zatwierdzony przez właściciela wyjątek od zasady Code CLI, z powodem (docs/konfiguracja-code-cli.md, rozdz. 13)",
+  "obecnie": {}
+ }
+]

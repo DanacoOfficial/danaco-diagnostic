@@ -1,0 +1,26 @@
+{
+ "danaco-server": {
+  "miejsc": 19,
+  "wierszy": 1385,
+  "czynnosci": {
+   "ustawic": 1041,
+   "zmienic": 101,
+   "wg_miejsca": 131,
+   "decyzja_wlasciciela": 90,
+   "przejrzec": 22
+  },
+  "pozycji_unikalnych": 116
+ },
+ "danaco-nexus": {
+  "miejsc": 9,
+  "wierszy": 604,
+  "czynnosci": {
+   "ustawic": 448,
+   "zmienic": 59,
+   "wg_miejsca": 41,
+   "decyzja_wlasciciela": 40,
+   "przejrzec": 16
+  },
+  "pozycji_unikalnych": 103
+ }
+}
