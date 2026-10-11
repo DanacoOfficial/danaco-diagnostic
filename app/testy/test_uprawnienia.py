@@ -19,7 +19,7 @@ ZASADY = u.Zasady()
 
 def dozwolone_drzewo(prefiks: str):
     """Katalog próbny uchodzi za drzewo /srv (reguły ukrytych wpisów, kluczy SSH itd. dalej działają); reszta ścieżek jest oceniana prawdziwymi zasadami."""
-    oryginal = u.powod_odmowy
+    oryginal = u.ostrzezenie_skladnikow
     przedrostek = [c for c in prefiks.split("/") if c]
 
     def ocena(czesci: list[str]) -> str | None:
@@ -27,27 +27,23 @@ def dozwolone_drzewo(prefiks: str):
             return oryginal(["srv", *czesci[len(przedrostek):]])
         return oryginal(czesci)
 
-    return mock.patch.object(u, "powod_odmowy", ocena)
+    return mock.patch.object(u, "ostrzezenie_skladnikow", ocena)
 
 
 class TestPolityki(PrzypadekZKatalogiem):
-    def kod(self, sciezka: str, zasady: u.Zasady = ZASADY) -> str | None:
-        try:
-            u.sprawdz_polityke(sciezka, zasady)
-        except BladPliku as odmowa:
-            return odmowa.kod
-        return None
+    def ostrzezenia(self, sciezka: str, zasady: u.Zasady = ZASADY) -> list[str]:
+        return u.ostrzezenia_polityki(sciezka, zasady)
 
-    def test_systemowe_sciezki_sa_odrzucane(self) -> None:
+    def test_systemowe_sciezki_dostaja_ostrzezenie_zamiast_odmowy(self) -> None:
         for sciezka in ("/", "/etc", "/etc/passwd", "/usr/bin/ls", "/bin", "/sbin", "/lib/x", "/boot/grub", "/proc/1", "/sys", "/dev/null", "/run/x",
                         "/var/lib/x", "/var/log/syslog", "/var", "/var/www", "/root", "/root/x", "/snap/x", "/opt/x", "/danaco-nexus/danaco-services/x/y",
                         "/danaco-nexus/danaco-programs/x", "/danaco-nexus/danaco-trash/a", "/danaco-nexus/danaco-cache/x", "/danaco-server/danaco-config/x",
                         "/danaco-server/danaco-mail/x", "/danaco-nexus", "/danaco-nexus/danaco-projects", "/danaco-nexus/danaco-cloud", "/home",
                         "/srv", "/tmp"):
             with self.subTest(sciezka=sciezka):
-                self.assertEqual(self.kod(sciezka), "uprawnienia-systemowe")
+                self.assertEqual(len(self.ostrzezenia(sciezka)), 1)
 
-    def test_katalogi_kont_klucze_ssh_i_instrukcja_sa_odrzucane(self) -> None:
+    def test_katalogi_kont_klucze_ssh_i_instrukcja_dostaja_ostrzezenie(self) -> None:
         for sciezka in ("/danaco-nexus/danaco-user", "/danaco-nexus/danaco-user/admin", "/danaco-nexus/danaco-user/sessions",
                         "/danaco-nexus/danaco-user/admin/.ssh", "/danaco-nexus/danaco-user/admin/.ssh/id_ed25519",
                         "/danaco-nexus/danaco-user/admin/CLAUDE.md", "/home/agent", "/home/agent/.ssh", "/home/agent/.ssh/authorized_keys",
@@ -59,40 +55,38 @@ class TestPolityki(PrzypadekZKatalogiem):
                         "/danaco-nexus/danaco-user/admin/.profile", "/home/agent/.bashrc", "/home/agent/projekt/.git/config", "/home/agent/sekrety",
                         "/var/www/acme", "/var/www/acme/.well-known/x"):
             with self.subTest(sciezka=sciezka):
-                self.assertEqual(self.kod(sciezka), "uprawnienia-systemowe")
+                self.assertEqual(len(self.ostrzezenia(sciezka)), 1)
 
-    def test_drzewa_danych_sa_dozwolone(self) -> None:
+    def test_drzewa_danych_nie_maja_ostrzezenia(self) -> None:
         for sciezka in ("/danaco-nexus/danaco-projects/x", "/danaco-nexus/danaco-projects/x/kod/a.py", "/danaco-nexus/danaco-cloud/a/b",
                         "/danaco-nexus/danaco-user/admin/projekt", "/danaco-nexus/danaco-user/sessions/admin", "/danaco-server/danaco-user/agent/notatki",
                         "/danaco-server/danaco-projects/x", "/home/agent/plik", "/srv/dane", "/tmp/x", "/var/www/strona", "/danaco-nexus/danaco-user/admin/projekt/podkatalog/plik.py",
                         "/danaco-nexus/danaco-user/admin/danaco-nexus-1.0/kod/a.py", "/srv/dane/.ukryty"):
             with self.subTest(sciezka=sciezka):
-                self.assertIsNone(self.kod(sciezka))
+                self.assertEqual(self.ostrzezenia(sciezka), [])
 
-    def test_warianty_nazw_zakazanych_sa_odrzucane(self) -> None:
+    def test_warianty_nazw_zakazanych_dostaja_ostrzezenie(self) -> None:
         for sciezka in ("/danaco-nexus/danaco-user/admin/Klucze", "/danaco-nexus/danaco-user/admin/KLUCZE/x", "/danaco-nexus/danaco-user/admin/Sekrety",
                         "/danaco-nexus/danaco-user/admin/Secrets", "/danaco-nexus/danaco-user/admin/claude.md", "/danaco-nexus/danaco-user/admin/CLAUDE.MD",
                         "/danaco-nexus/danaco-user/admin/klucze.", "/home/agent/klucze ", "/home/agent/Klucze./x", "/srv/dane/.SSH/x", "/srv/dane/.Ssh",
                         "/srv/dane/Authorized_Keys/plik", "/srv/dane/authorized_keys2/x", "/srv/dane/a/AUTHORIZED_KEYS.bak/b", "/srv/dane/.DANACO-KOSZ/x",
                         "/danaco-nexus/danaco-user/admin/Kl\u0075cze", "/danaco-nexus/danaco-user/admin/sekrety.."):
             with self.subTest(sciezka=sciezka):
-                self.assertEqual(self.kod(sciezka), "uprawnienia-systemowe")
-        self.assertIsNone(self.kod("/danaco-nexus/danaco-user/admin/klucze-projektu/x"))
-        self.assertIsNone(self.kod("/srv/dane/authorized/x"))
+                self.assertEqual(len(self.ostrzezenia(sciezka)), 1)
+        self.assertEqual(self.ostrzezenia("/danaco-nexus/danaco-user/admin/klucze-projektu/x"), [])
+        self.assertEqual(self.ostrzezenia("/srv/dane/authorized/x"), [])
 
-    def test_komunikat_dla_wpisow_systemowych_tmp_i_kont(self) -> None:
+    def test_tresc_ostrzezenia_dla_wpisow_systemowych_tmp_i_kont(self) -> None:
         for sciezka, fragment in (("/tmp/.X11-unix", "/tmp"), ("/danaco-nexus/danaco-user/admin/.claude", "ukryty wpis konta"),
                                   ("/danaco-nexus/danaco-user/admin/klucze", "wpis konta"), ("/var/www/acme", "certyfikat")):
-            with self.assertRaises(BladPliku) as kontekst:
-                u.sprawdz_polityke(sciezka, ZASADY)
-            self.assertIn(fragment, kontekst.exception.komunikat, sciezka)
+            self.assertIn(fragment, self.ostrzezenia(sciezka)[0], sciezka)
 
-    def test_kosz_i_katalog_uslugi_sa_odrzucane(self) -> None:
+    def test_kosz_i_katalog_uslugi_dostaja_ostrzezenie(self) -> None:
         zasady = u.Zasady(wylaczone=("/srv/diagnostyka",), kosze=("/srv/kosz",))
         for sciezka in ("/srv/diagnostyka", "/srv/diagnostyka/app/x", "/srv/kosz/a/b"):
             with self.subTest(sciezka=sciezka):
-                self.assertEqual(self.kod(sciezka, zasady), "uprawnienia-systemowe")
-        self.assertIsNone(self.kod("/srv/diagnostyka-inna/x", zasady))
+                self.assertEqual(self.ostrzezenia(sciezka, zasady), [u.OSTRZEZENIE_KOSZ_USLUGA])
+        self.assertEqual(self.ostrzezenia("/srv/diagnostyka-inna/x", zasady), [])
 
     def test_zasady_z_ustawien_obejmuja_wyjscie_i_kosz(self) -> None:
         from .podstawa import ustawienia_probne
@@ -250,24 +244,35 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
     def test_brak_zmian_i_niepoprawne_dane(self) -> None:
         for parametry, kod in (({}, "brak-zmian"), ({"prawa": "9"}, "dane-niepoprawne"), ({"prawa": 644}, "dane-niepoprawne"),
-                               ({"setgid": "tak"}, "dane-niepoprawne"), ({"wlasciciel": "nie-ma-takiego"}, "konto-niedozwolone"),
-                               ({"grupa": "sudo"}, "konto-niedozwolone"), ({"acl": [{"dzialanie": "ustaw", "rodzaj": "konto", "nazwa": "sudo", "prawa": 9}]}, "dane-niepoprawne")):
+                               ({"setgid": "tak"}, "dane-niepoprawne"), ({"wlasciciel": "nie-ma-takiego"}, "konto-nieznane"),
+                               ({"grupa": "nie-ma-takiej-grupy"}, "konto-nieznane"), ({"acl": [{"dzialanie": "ustaw", "rodzaj": "konto", "nazwa": "sudo", "prawa": 9}]}, "dane-niepoprawne")):
             with self.subTest(parametry=parametry), self.assertRaises(BladPliku) as kontekst:
                 self.ustaw("plik.txt", **parametry)
             self.assertEqual(kontekst.exception.kod, kod)
 
-    def test_system_i_dowiazania_sa_odrzucane(self) -> None:
+    def test_konto_i_grupa_spoza_zalecanych_sa_przyjmowane_z_ostrzezeniem(self) -> None:
+        plan = u.plan_z_parametrow({"wlasciciel": "nobody", "grupa": "daemon"})
+        self.assertEqual(len(plan.ostrzezenia), 2)
+        self.assertTrue(plan.ostrzezenia[0].startswith("Konto nobody"))
+        self.assertTrue(plan.ostrzezenia[1].startswith("Grupa daemon"))
+        self.assertEqual(u.plan_z_parametrow({"wlasciciel": JA, "grupa": MOJA_GRUPA}).ostrzezenia, [])
+        self.assertNotIn("nobody", u.konta_dozwolone())
+        self.assertIn("nobody", u.konta_pozostale())
+
+    def test_dowiazania_sa_odrzucane_a_system_dostaje_ostrzezenie(self) -> None:
         os.symlink(self.k / "plik.txt", self.k / "link")
         with self.assertRaises(BladPliku) as kontekst:
             self.ustaw("link", prawa="777")
         self.assertEqual(kontekst.exception.kod, "uprawnienia-dowiazanie")
+        wynik = u.podglad({"sciezka": "/etc/passwd", "prawa": "644"}, ZASADY)
+        self.assertEqual(wynik["ostrzezenia"], [u.OSTRZEZENIE_SYSTEM])
         with self.assertRaises(BladPliku) as kontekst:
-            u.ustaw({"sciezka": "/etc/passwd", "prawa": "777"}, ZASADY)
-        self.assertEqual(kontekst.exception.kod, "uprawnienia-systemowe")
+            u.ustaw({"sciezka": "/etc/passwd", "prawa": "644"}, ZASADY)
+        self.assertEqual(kontekst.exception.kod, "brak-podgladu")
         self.assertEqual(self.tryb("plik.txt"), 0o644)
 
     def test_wlasciciel_i_grupa_idą_na_deskryptor(self) -> None:
-        with mock.patch.object(os, "fchown") as zmiana, mock.patch.object(u, "_identyfikator", lambda rodzaj, nazwa, tylko: 4242 if rodzaj == "konto" else 4243):
+        with mock.patch.object(os, "fchown") as zmiana, mock.patch.object(u, "_identyfikator", lambda rodzaj, nazwa, nadaje, ostrzezenia=None: 4242 if rodzaj == "konto" else 4243):
             wynik = self.ustaw("plik.txt", wlasciciel="root", grupa="root")
         zmiana.assert_called_once()
         self.assertEqual(zmiana.call_args.args[1:], (4242, 4243))
@@ -307,12 +312,15 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         opis = u.odczyt({"sciezki": [str(self.k / "pod")]}, ZASADY)["wpisy"][0]
         self.assertIsNone(opis["acl"]["domyslne"])
 
-    def test_odczyt_zbiorczy_z_odmowami(self) -> None:
+    def test_odczyt_zbiorczy_z_ostrzezeniami_i_odmowami(self) -> None:
         wynik = u.odczyt({"sciezki": [str(self.k / "pod"), "/etc/passwd", str(self.k / "brak")]}, ZASADY)
-        self.assertEqual([("odmowa" in w) for w in wynik["wpisy"]], [False, True, True])
+        self.assertEqual([("odmowa" in w) for w in wynik["wpisy"]], [False, False, True])
         self.assertEqual(wynik["wpisy"][0]["typ"], "katalog")
-        self.assertEqual(wynik["wpisy"][1]["odmowa"]["kod"], "uprawnienia-systemowe")
+        self.assertEqual(wynik["wpisy"][0]["ostrzezenia"], [])
+        self.assertEqual(wynik["wpisy"][1]["ostrzezenia"], [u.OSTRZEZENIE_SYSTEM])
         self.assertEqual(wynik["wpisy"][2]["odmowa"]["kod"], "nie-ma")
+        self.assertIn("nobody", wynik["konta_pozostale"])
+        self.assertEqual(set(wynik["konta"]) & set(wynik["konta_pozostale"]), set())
         for zle in (None, [], "x", [str(self.k)] * 201):
             with self.subTest(zle=zle), self.assertRaises(BladPliku):
                 u.odczyt({"sciezki": zle}, ZASADY)
@@ -366,6 +374,17 @@ class TestRekurencji(PrzypadekZKatalogiem):
         self.assertEqual(wynik["pominiete"], {"dowiazania": 1, "twarde_dowiazania": 0, "inne_systemy": 0, "chronione": 2, "specjalne": 1, "zbyt_gleboko": 0})
         self.assertEqual(self.tryb("a/plik.txt"), 0o644)
 
+    def test_cel_poza_drzewami_danych_obejmuje_takze_wpisy_chronione(self) -> None:
+        plan = u.plan_z_parametrow(self.parametry(zawartosc={"prawa_plikow": "600"}))
+        przejscie = u.Przejscie(plan, ZASADY, False, 1e18, pomijaj_chronione=False)
+        deskryptor, _ = u.otworz_cel(str(self.k))
+        try:
+            przejscie.cel(deskryptor, str(self.k))
+        finally:
+            os.close(deskryptor)
+        self.assertEqual(przejscie.pominiete["chronione"], 0)
+        self.assertEqual(przejscie.wpisy, {"pliki": 6, "katalogi": 4})
+
     def test_rozne_prawa_plikow_i_katalogow(self) -> None:
         podglad = u.podglad(self.parametry(zawartosc={"prawa_plikow": "640", "prawa_katalogow": "750", "setgid_katalogow": True}), ZASADY)
         wynik = self.ustaw_drzewo(self.parametry(zawartosc={"prawa_plikow": "640", "prawa_katalogow": "750", "setgid_katalogow": True},
@@ -414,7 +433,7 @@ class TestRekurencji(PrzypadekZKatalogiem):
 
         parametry = self.parametry(wlasciciel="root")
         podglad = u.podglad(parametry, ZASADY)
-        with mock.patch.object(os, "fchown", zmien), mock.patch.object(u, "_identyfikator", lambda rodzaj, nazwa, tylko: 4242):
+        with mock.patch.object(os, "fchown", zmien), mock.patch.object(u, "_identyfikator", lambda rodzaj, nazwa, nadaje, ostrzezenia=None: 4242):
             wynik = self.ustaw_drzewo({**parametry, "podglad_wpisow": sum(podglad["wpisy"].values())}, ZASADY)
         self.assertEqual(len(wywolania), 7)
         self.assertEqual(wynik["liczba_bledow"], 1)

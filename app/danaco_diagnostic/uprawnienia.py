@@ -1,11 +1,14 @@
 """Uprawnienia plików i katalogów w eksploratorze: właściciel, grupa, prawa, ACL, także dla zawartości katalogu.
 
 Operacje `uprawnienia-odczyt`, `uprawnienia-podglad` i `uprawnienia-ustaw` idą tym samym torem co reszta eksploratora
-(`danaco-diagnostic pliki …` jako root, na drugim serwerze przez SSH). Dotyczą wyłącznie drzew danych: projektów, chmury,
-katalogów kont, /home, /srv, /tmp i /var/www. Wszystko inne jest systemem i zostaje bez zmian. Ścieżka jest otwierana
-składnik po składniku bez podążania za dowiązaniami (dowiązanie w drodze lub na końcu to odmowa), a zmiany idą na
-deskryptorach, więc podmiana pliku w trakcie pracy niczego nie przekieruje. Rekurencja nie wchodzi w dowiązania ani na
-inne systemy plików i pomija ukryte klucze SSH, kosze i katalog usługi.
+(`danaco-diagnostic pliki …` jako root, na drugim serwerze przez SSH). Drzewa danych (projekty, chmura, katalogi kont, /home,
+/srv, /tmp, /var/www) są zwykłym miejscem pracy; zmiana poza nimi (system, klucze SSH, kosze, katalog usługi diagnostyki) nie jest
+blokowana: zaplecze zwraca ostrzeżenia ze skutkami (`ostrzezenia`), a strona pokazuje je w oknie podglądu przed zatwierdzeniem
+(decyzja właściciela: ostrzeżenie zamiast odmowy). Odmawiają tylko względy integralności: ścieżka jest otwierana składnik po
+składniku bez podążania za dowiązaniami (dowiązanie w drodze lub na końcu to odmowa), plik z kilkoma nazwami i plik specjalny nie
+są zmieniane, a zmiany idą na deskryptorach, więc podmiana pliku w trakcie pracy niczego nie przekieruje. Rekurencja nie wchodzi
+w dowiązania ani na inne systemy plików; wewnątrz drzew danych pomija ukryte klucze SSH, kosze i katalog usługi (liczy je jako
+pominięte), a gdy sam cel leży poza drzewami danych, obejmuje całą zawartość, bo właściciel potwierdził ostrzeżenie.
 """
 
 import contextlib
@@ -59,8 +62,9 @@ OPIS_PRAW = "rwx"
 
 @dataclass(frozen=True)
 class Zasady:
-    """`wylaczone`: katalogi, w których nic się nie zmienia (katalog usługi diagnostyki); `kosze`: katalogi koszy;
-    `dziennik_cofania`: katalog plików z listą zmienionych wpisów i ich stanem przed zmianą (None = bez dziennika, tylko testy)."""
+    """`wylaczone`: katalog usługi diagnostyki, `kosze`: katalogi koszy (zmiana w nich dostaje ostrzeżenie, a w rekurencji po drzewie
+    danych są pomijane); `dziennik_cofania`: katalog plików z listą zmienionych wpisów i ich stanem przed zmianą (None = bez dziennika,
+    tylko testy)."""
 
     wylaczone: tuple[str, ...] = ()
     kosze: tuple[str, ...] = ()
@@ -78,8 +82,8 @@ class Zasady:
         return cls(wylaczone=wylaczone, kosze=tuple(sorted(kosze)), dziennik_cofania=logi)
 
     def zabroniona_w_drzewie(self, nazwa: str, pelna: str) -> bool:
-        """Wpis, który rekurencja pomija: to samo, co odrzuca zasady dla celu (ukryte wpisy kont, klucze SSH, kosze, katalog usługi)."""
-        return powod_odmowy([c for c in pelna.split("/") if c]) is not None or self._w_wylaczonych(pelna)
+        """Wpis, który rekurencja po drzewie danych pomija: to, o czym zasady ostrzegają dla celu (ukryte wpisy kont, klucze SSH, kosze, katalog usługi)."""
+        return ostrzezenie_skladnikow([c for c in pelna.split("/") if c]) is not None or self._w_wylaczonych(pelna)
 
     def _w_wylaczonych(self, p: str) -> bool:
         rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
@@ -96,17 +100,29 @@ class Zasady:
                     continue
         return frozenset(wynik)
 
-    def powod_ochrony(self, rodzic_fd: int, st: os.stat_result) -> str | None:
-        """Powód odmowy dla wpisu `st` w otwartym katalogu `rodzic_fd`, ustalony po obiekcie, a nie po ścieżce."""
+    def ostrzezenie_obiektu(self, rodzic_fd: int, st: os.stat_result) -> str | None:
+        """Ostrzeżenie dla wpisu `st` w otwartym katalogu `rodzic_fd`, ustalone po obiekcie, a nie po ścieżce (alias katalogu
+        chronionego, np. montowanie wiązane, dostaje to samo ostrzeżenie co jego główna ścieżka)."""
         if eksplorator.obiekt_krytyczny(rodzic_fd, st):
-            return "to katalog główny serwera albo usługi."
+            return OSTRZEZENIE_KATALOG_SERWERA
         if eksplorator.w_poddrzewie(rodzic_fd, st, self.tozsamosci_wylaczonych()):
-            return "to kosz albo katalog usługi diagnostyki."
+            return OSTRZEZENIE_KOSZ_USLUGA
         return None
 
 
-def _odmowa_systemu(p: str, powod: str) -> BladPliku:
-    return BladPliku("uprawnienia-systemowe", f"{p}: {powod}")
+OSTRZEZENIE_KATALOG_GLOWNY = "To katalog główny systemu: zmiana jego praw albo właściciela, zwłaszcza z zawartością, może uniemożliwić start serwera i pracę usług."
+OSTRZEZENIE_SYSTEM = ("To plik lub katalog systemu (poza drzewami danych: projektami, chmurą, katalogami kont, /home, /srv, /tmp i /var/www): błędne prawa "
+                      "albo właściciel mogą uszkodzić system, zatrzymać usługi albo odciąć dostęp do serwera.")
+OSTRZEZENIE_KORZEN_DRZEWA = ("To katalog główny drzewa danych albo katalog konta: zmiana jego praw, zwłaszcza z zawartością, dotknie wszystkich projektów "
+                             "w środku i może odciąć konta od ich plików.")
+OSTRZEZENIE_KLUCZE_KOSZ = ("To klucze SSH albo kosz: zbyt otwarte prawa kluczy powodują, że sshd odrzuca logowanie kluczem, a zła zmiana w koszu "
+                           "może zepsuć przywracanie i czyszczenie.")
+OSTRZEZENIE_UKRYTY_WPIS_KONTA = "To ukryty wpis konta (konfiguracja, klucze, sekrety): zmiana jego praw może zepsuć programy konta albo ujawnić sekrety."
+OSTRZEZENIE_WPIS_KONTA = "To wpis konta (konfiguracja, sekrety, instrukcja): zmiana jego praw może zepsuć programy konta albo ujawnić sekrety."
+OSTRZEZENIE_TMP = "To wpis systemowy /tmp (gniazda i dane prywatne usług): zmiana jego praw może przerwać pracę usług."
+OSTRZEZENIE_CERTYFIKATY = "To katalog certyfikatów serwera WWW: zmiana jego praw może zatrzymać odnawianie certyfikatów i pracę stron."
+OSTRZEZENIE_KOSZ_USLUGA = "To kosz albo katalog usługi diagnostyki: zmiana jego praw może zatrzymać tę stronę albo zepsuć kosz serwera."
+OSTRZEZENIE_KATALOG_SERWERA = "To katalog główny serwera albo usług Danaco: zmiana jego praw, zwłaszcza z zawartością, może zatrzymać usługi serwera."
 
 
 def _norm(nazwa: str) -> str:
@@ -126,43 +142,43 @@ def _podzial(czesci: list[str]) -> tuple[str, list[str]] | None:
     return None
 
 
-def powod_odmowy(czesci: list[str]) -> str | None:
-    """Powód odmowy po polsku albo None. Reguły wyłącznie na składnikach ścieżki, bez dostępu do dysku. W katalogu konta
-    (`danaco-user/<konto>`, `/home/<konto>`) dozwolone są tylko katalogi projektów i `sessions`: żaden wpis z kropką na żadnej
-    głębokości, żadne `klucze`, `sekrety` ani `CLAUDE.md`."""
+def ostrzezenie_skladnikow(czesci: list[str]) -> str | None:
+    """Ostrzeżenie o skutkach zmiany praw po polsku albo None. Reguły wyłącznie na składnikach ścieżki, bez dostępu do dysku. W katalogu
+    konta (`danaco-user/<konto>`, `/home/<konto>`) zwykłym miejscem pracy są katalogi projektów i `sessions`: wpis z kropką na
+    dowolnej głębokości, `klucze`, `sekrety` i `CLAUDE.md` dostają ostrzeżenie."""
     if not czesci:
-        return "katalog główny systemu nie podlega zmianom uprawnień."
+        return OSTRZEZENIE_KATALOG_GLOWNY
     podzial = _podzial(czesci)
     if podzial is None:
-        return "to plik systemowy. Uprawnienia zmienisz tu tylko w terminalu."
+        return OSTRZEZENIE_SYSTEM
     drzewo, reszta = podzial
     konto = drzewo in ("danaco-user", "home")
     if len(reszta) < (2 if konto else 1):
-        return "to katalog główny drzewa danych albo katalog konta. Zmień uprawnienia wpisów w środku."
+        return OSTRZEZENIE_KORZEN_DRZEWA
     if any(_norm(c) in KATALOGI_ZABRONIONE or _norm(c).startswith(PREFIKS_KLUCZY_SSH) for c in czesci):
-        return "klucze SSH i kosz mają własne zasady dostępu."
+        return OSTRZEZENIE_KLUCZE_KOSZ
     if konto:
         pod = reszta[1:]
         if any(c.startswith(".") for c in pod):
-            return "to ukryty wpis konta (konfiguracja, klucze, sekrety). W katalogach kont zmieniasz tylko projekty."
+            return OSTRZEZENIE_UKRYTY_WPIS_KONTA
         if (drzewo == "home" or reszta[0] != "sessions") and (_norm(pod[0]) in KONTO_ZABRONIONE or not WZOR_PROJEKTU.match(pod[0])):
-            return "to wpis konta (konfiguracja, sekrety, instrukcja). W katalogach kont zmieniasz tylko projekty i sessions."
+            return OSTRZEZENIE_WPIS_KONTA
     if drzewo == "tmp" and (reszta[0].startswith(".") or any(c.startswith("systemd-private-") for c in reszta)):
-        return "to wpis systemowy /tmp (gniazda i dane prywatne usług)."
+        return OSTRZEZENIE_TMP
     if drzewo == "www" and reszta[0] == "acme":
-        return "to katalog certyfikatów serwera WWW."
+        return OSTRZEZENIE_CERTYFIKATY
     return None
 
 
-def sprawdz_polityke(p: str, zasady: Zasady) -> None:
-    """Odmowa dla wszystkiego poza drzewami danych. Nie dotyka dysku (poza rozwinięciem katalogu nadrzędnego)."""
-    powod = powod_odmowy([c for c in p.split("/") if c])
-    if powod is not None:
-        raise _odmowa_systemu(p, powod)
+def ostrzezenia_polityki(p: str, zasady: Zasady) -> list[str]:
+    """Ostrzeżenia dla ścieżki z żądania (najwyżej jedno: najważniejsze). Nie dotyka dysku (poza rozwinięciem katalogu nadrzędnego)."""
+    if (tekst := ostrzezenie_skladnikow([c for c in p.split("/") if c])) is not None:
+        return [tekst]
     if zasady._w_wylaczonych(p):
-        raise _odmowa_systemu(p, "to kosz albo katalog usługi diagnostyki.")
+        return [OSTRZEZENIE_KOSZ_USLUGA]
     if eksplorator.sciezka_krytyczna(p):
-        raise _odmowa_systemu(p, "to katalog główny serwera albo usługi.")
+        return [OSTRZEZENIE_KATALOG_SERWERA]
+    return []
 
 
 def konta_dozwolone() -> list[str]:
@@ -182,6 +198,18 @@ def grupy_dozwolone() -> list[str]:
              if e.gr_gid == 0 or (e.gr_gid != NIEUZYWANY_ID and (e.gr_gid >= MIN_UID or e.gr_name.startswith(PREFIKS_DANACO)
                                                                  or (e.gr_name not in GRUPY_UPRZYWILEJOWANE and zwykle.intersection(e.gr_mem))))}
     return sorted(nazwy, key=lambda n: (n != "root", n))
+
+
+def konta_pozostale() -> list[str]:
+    """Pozostałe istniejące konta (systemowe i techniczne): można je przypisać, a podgląd zmiany ostrzega o skutku."""
+    zalecane = set(konta_dozwolone())
+    return sorted({e.pw_name for e in pwd.getpwall()} - zalecane)
+
+
+def grupy_pozostale() -> list[str]:
+    """Pozostałe istniejące grupy (uprzywilejowane, systemowe i techniczne): można je przypisać, a podgląd zmiany ostrzega o skutku."""
+    zalecane = set(grupy_dozwolone())
+    return sorted({e.gr_name for e in grp.getgrall()} - zalecane)
 
 
 def _nazwa_konta(uid: int) -> str:
@@ -291,6 +319,7 @@ class Plan:
     podglad_wpisow: int | None
     oczekiwany: tuple[int, int] | None = None
     id_operacji: str | None = None
+    ostrzezenia: list[str] = field(default_factory=list)
 
     def dla_celu(self) -> ZmianaWpisu:
         return ZmianaWpisu(self.uid, self.gid, self.prawa, self.setgid)
@@ -423,12 +452,13 @@ def id_montowania(deskryptor: int) -> int | None:
     return None
 
 
-def otworz_cel(p: str, zasady: Zasady | None = None) -> tuple[int, os.stat_result]:
-    """Deskryptor celu (plik zwykły albo katalog) otwarty składnik po składniku bez podążania za dowiązaniami. Z `zasady`
+def otworz_cel(p: str, zasady: Zasady | None = None, ostrzezenia: list[str] | None = None) -> tuple[int, os.stat_result]:
+    """Deskryptor celu (plik zwykły albo katalog) otwarty składnik po składniku bez podążania za dowiązaniami. Z `zasady` i `ostrzezenia`
     ostatni składnik jest sprawdzany po obiekcie na katalogu, z którego zostanie otwarty, więc alias chronionego katalogu
-    (montowanie wiązane) jest odrzucany tak samo jak jego główna ścieżka."""
+    (montowanie wiązane) dostaje to samo ostrzeżenie co jego główna ścieżka (dopisane do `ostrzezenia`, bez odmowy)."""
     czesci = [c for c in p.split("/") if c]
     deskryptor = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    otwarty = os.fstat(deskryptor)
     try:
         for numer, nazwa in enumerate(czesci):
             ostatni = numer == len(czesci) - 1
@@ -442,8 +472,8 @@ def otworz_cel(p: str, zasady: Zasady | None = None) -> tuple[int, os.stat_resul
                 raise BladPliku("uprawnienia-rodzaj", f"{p}: uprawnienia zmieniam tylko plikom zwykłym i katalogom.")
             if ostatni and not katalog and st.st_nlink > 1:
                 raise _twarde_dowiazanie(p)
-            if ostatni and zasady is not None and (powod := zasady.powod_ochrony(deskryptor, st)) is not None:
-                raise _odmowa_systemu(p, powod)
+            if ostatni and zasady is not None and ostrzezenia is not None and (tekst := zasady.ostrzezenie_obiektu(deskryptor, st)) is not None:
+                ostrzezenia.append(tekst)
             flagi = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | (os.O_DIRECTORY if katalog else os.O_NONBLOCK)
             nowy = os.open(nazwa, flagi, dir_fd=deskryptor)
             os.close(deskryptor)
@@ -540,6 +570,7 @@ class Przejscie:
     niepelne: bool = False
     urzadzenie: int = 0
     montowanie: int | None = None
+    pomijaj_chronione: bool = True
 
     def _blad(self, sciezka: str, kod: str, opis: str) -> None:
         self.liczba_bledow += 1
@@ -613,7 +644,7 @@ class Przejscie:
                 self.pominiete["dowiazania"] += 1
             elif not katalog and not stat.S_ISREG(st.st_mode):
                 self.pominiete["specjalne"] += 1
-            elif self.zasady.zabroniona_w_drzewie(nazwa, pelna):
+            elif self.pomijaj_chronione and self.zasady.zabroniona_w_drzewie(nazwa, pelna):
                 self.pominiete["chronione"] += 1
             elif not katalog and st.st_nlink > 1:
                 self.pominiete["twarde_dowiazania"] += 1
@@ -665,19 +696,23 @@ def _logiczna(wartosc: Any, nazwa: str) -> bool | None:
     raise BladPliku("dane-niepoprawne", f"Pole {nazwa} musi być prawdą albo fałszem.")
 
 
-def _identyfikator(rodzaj: str, nazwa: str, tylko_dozwolone: bool) -> int:
-    dozwolone = konta_dozwolone() if rodzaj == "konto" else grupy_dozwolone()
-    if tylko_dozwolone and nazwa not in dozwolone:
-        raise BladPliku("konto-niedozwolone", f"{'Konto' if rodzaj == 'konto' else 'Grupa'} {nazwa} nie jest dostępna do przypisania.")
+def _identyfikator(rodzaj: str, nazwa: str, nadaje: bool, ostrzezenia: list[str] | None = None) -> int:
+    """UID konta albo GID grupy. Konto lub grupa, które się nadaje (`nadaje`), musi istnieć; spoza listy zalecanej (`konta_dozwolone`,
+    `grupy_dozwolone`) jest przyjmowane z ostrzeżeniem dopisanym do `ostrzezenia`. Wpis ACL usuwany po skasowanym koncie może mieć sam numer."""
     try:
-        return pwd.getpwnam(nazwa).pw_uid if rodzaj == "konto" else grp.getgrnam(nazwa).gr_gid
+        numer = pwd.getpwnam(nazwa).pw_uid if rodzaj == "konto" else grp.getgrnam(nazwa).gr_gid
     except KeyError:
-        if not tylko_dozwolone and nazwa.isascii() and nazwa.isdigit():
+        if not nadaje and nazwa.isascii() and nazwa.isdigit():
             return int(nazwa)
         raise BladPliku("konto-nieznane", f"Nie ma {'konta' if rodzaj == 'konto' else 'grupy'} {nazwa}.") from None
+    if nadaje and ostrzezenia is not None and nazwa not in (konta_dozwolone() if rodzaj == "konto" else grupy_dozwolone()):
+        ostrzezenia.append(f"Konto {nazwa} jest kontem systemowym albo technicznym spoza zalecanej listy: stanie się właścicielem wpisów, a programy systemu mogą od niego zależeć."
+                           if rodzaj == "konto" else
+                           f"Grupa {nazwa} jest grupą uprzywilejowaną, systemową albo techniczną: jej członkowie zyskają dostęp do zmienianych wpisów.")
+    return numer
 
 
-def _operacja_acl(dane: Any) -> OperacjaAcl:
+def _operacja_acl(dane: Any, ostrzezenia: list[str] | None = None) -> OperacjaAcl:
     if not isinstance(dane, dict) or dane.get("dzialanie") not in ("ustaw", "usun") or dane.get("rodzaj") not in ("konto", "grupa"):
         raise BladPliku("dane-niepoprawne", "Niepoprawny wpis ACL.")
     nazwa = dane.get("nazwa")
@@ -688,7 +723,7 @@ def _operacja_acl(dane: Any) -> OperacjaAcl:
     if ustaw and (not isinstance(prawa, int) or isinstance(prawa, bool) or not 0 <= prawa <= 7):
         raise BladPliku("dane-niepoprawne", "Prawa wpisu ACL to liczba od 0 do 7.")
     domyslne = _logiczna(dane.get("domyslne", False), "domyslne") or False
-    return OperacjaAcl(dane["dzialanie"], dane["rodzaj"], _identyfikator(dane["rodzaj"], nazwa, ustaw), prawa if ustaw else 0, domyslne)
+    return OperacjaAcl(dane["dzialanie"], dane["rodzaj"], _identyfikator(dane["rodzaj"], nazwa, ustaw, ostrzezenia), prawa if ustaw else 0, domyslne)
 
 
 def plan_z_parametrow(parametry: dict[str, Any]) -> Plan:
@@ -710,24 +745,26 @@ def plan_z_parametrow(parametry: dict[str, Any]) -> Plan:
             raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator wpisu z podglądu.")
     if identyfikator is not None and not (isinstance(identyfikator, str) and WZOR_ID_OPERACJI.match(identyfikator)):
         raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator operacji.")
+    ostrzezenia: list[str] = []
     plan = Plan(
-        uid=_identyfikator("konto", wlasciciel, True) if wlasciciel else None,
-        gid=_identyfikator("grupa", grupa, True) if grupa else None,
+        uid=_identyfikator("konto", wlasciciel, True, ostrzezenia) if wlasciciel else None,
+        gid=_identyfikator("grupa", grupa, True, ostrzezenia) if grupa else None,
         prawa=_prawa(parametry.get("prawa"), "prawa"), setgid=_logiczna(parametry.get("setgid"), "setgid"), rekurencja=rekurencja,
         prawa_plikow=_prawa(zawartosc.get("prawa_plikow"), "prawa_plikow") if rekurencja else None,
         prawa_katalogow=_prawa(zawartosc.get("prawa_katalogow"), "prawa_katalogow") if rekurencja else None,
         setgid_katalogow=_logiczna(zawartosc.get("setgid_katalogow"), "setgid_katalogow") if rekurencja else None,
-        acl=tuple(_operacja_acl(o) for o in operacje), podglad_wpisow=podglad,
-        oczekiwany=(ino, urzadzenie) if ino is not None and urzadzenie is not None else None, id_operacji=identyfikator)
+        acl=tuple(_operacja_acl(o, ostrzezenia) for o in operacje), podglad_wpisow=podglad,
+        oczekiwany=(ino, urzadzenie) if ino is not None and urzadzenie is not None else None, id_operacji=identyfikator, ostrzezenia=ostrzezenia)
     if plan.pusty():
         raise BladPliku("brak-zmian", "Nie wybrano żadnej zmiany.")
     return plan
 
 
-def _sciezka_celu(parametry: dict[str, Any], zasady: Zasady) -> str:
-    p = eksplorator.sciezka(parametry.get("sciezka"))
-    sprawdz_polityke(p, zasady)
-    return p
+def otworz_z_ostrzezeniami(p: str, zasady: Zasady) -> tuple[int, os.stat_result, list[str]]:
+    """Cel otwarty przez `otworz_cel` razem z ostrzeżeniem o jego miejscu: z ostrzeżenia po ścieżce albo, gdy go nie ma, po obiekcie (alias)."""
+    obiektowe: list[str] = []
+    deskryptor, st = otworz_cel(p, zasady, obiektowe)
+    return deskryptor, st, ostrzezenia_polityki(p, zasady) or obiektowe
 
 
 def _opis_wpisu(p: str, stan: Stan) -> dict[str, Any]:
@@ -751,7 +788,8 @@ def _opis_wpisu(p: str, stan: Stan) -> dict[str, Any]:
 
 
 def odczyt(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
-    """Uprawnienia podanych ścieżek oraz listy kont i grup do wyboru. Ścieżka odrzucona zasadami dostaje wpis z `odmowa`."""
+    """Uprawnienia podanych ścieżek oraz listy kont i grup do wyboru. Wpis poza zwykłym miejscem pracy ma `ostrzezenia` ze skutkami zmiany;
+    ścieżka, której nie da się bezpiecznie otworzyć (dowiązanie, plik specjalny, brak wpisu), dostaje wpis z `odmowa`."""
     sciezki = parametry.get("sciezki")
     if not isinstance(sciezki, list) or not 1 <= len(sciezki) <= MAKS_SCIEZEK:
         raise BladPliku("dane-niepoprawne", f"Podaj od 1 do {MAKS_SCIEZEK} ścieżek.")
@@ -759,21 +797,23 @@ def odczyt(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:
     for tekst in sciezki:
         try:
             p = eksplorator.sciezka(tekst)
-            sprawdz_polityke(p, zasady)
-            deskryptor, _ = otworz_cel(p, zasady)
+            deskryptor, _, ostrzezenia = otworz_z_ostrzezeniami(p, zasady)
             try:
-                wpisy.append(_opis_wpisu(p, wczytaj_stan(deskryptor)))
+                wpisy.append({**_opis_wpisu(p, wczytaj_stan(deskryptor)), "ostrzezenia": ostrzezenia})
             finally:
                 os.close(deskryptor)
         except BladPliku as odmowa:
             wpisy.append({"sciezka": tekst if isinstance(tekst, str) else "", "odmowa": {"kod": odmowa.kod, "komunikat": odmowa.komunikat}})
-    return {"wpisy": wpisy, "konta": konta_dozwolone(), "grupy": grupy_dozwolone()}
+    return {"wpisy": wpisy, "konta": konta_dozwolone(), "grupy": grupy_dozwolone(), "konta_pozostale": konta_pozostale(), "grupy_pozostale": grupy_pozostale()}
 
 
 def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple[Plan, Przejscie, str, int, Stan]:
-    p = _sciezka_celu(parametry, zasady)
+    p = eksplorator.sciezka(parametry.get("sciezka"))
     plan = plan_z_parametrow(parametry)
-    deskryptor, _ = otworz_cel(p, zasady)
+    deskryptor, _, ostrzezenia_celu = otworz_z_ostrzezeniami(p, zasady)
+    plan.ostrzezenia = list(dict.fromkeys([*ostrzezenia_celu, *plan.ostrzezenia]))
+    # Wewnątrz drzew danych rekurencja pomija wpisy chronione; cel poza nimi właściciel potwierdził po ostrzeżeniu, więc obejmuje całą zawartość.
+    pomijaj = not ostrzezenia_celu
     try:
         stan_przed = wczytaj_stan(deskryptor)
         if not stan_przed.katalog:
@@ -784,7 +824,7 @@ def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple
         if zmieniaj and plan.oczekiwany != (stan_przed.ino, stan_przed.dev):
             raise BladPliku("zmiana-w-trakcie", "Wpis został podmieniony od podglądu. Pokaż zmiany jeszcze raz.")
         if zmieniaj and plan.rekurencja:
-            sprawdzenie = Przejscie(plan, zasady, False, time.monotonic() + LIMIT_PODGLADU_S)
+            sprawdzenie = Przejscie(plan, zasady, False, time.monotonic() + LIMIT_PODGLADU_S, pomijaj_chronione=pomijaj)
             sprawdzenie.cel(deskryptor, p)
             if plan.podglad_wpisow is None:
                 raise BladPliku("brak-podgladu", "Zmianę zawartości katalogu poprzedza podgląd liczby wpisów.")
@@ -793,7 +833,7 @@ def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple
             if sum(sprawdzenie.wpisy.values()) > plan.podglad_wpisow * ZAPAS_PODGLADU + 50:
                 raise BladPliku("zmiana-drzewa", "Zawartość katalogu zmieniła się od podglądu. Policz zmiany jeszcze raz.")
         dziennik = DziennikCofania(zasady.dziennik_cofania, plan.id_operacji, {k: v for k, v in parametry.items() if k != "acl"} | {"acl": len(plan.acl)}) if zmieniaj else None
-        przejscie = Przejscie(plan, zasady, zmieniaj, time.monotonic() + czas, dziennik)
+        przejscie = Przejscie(plan, zasady, zmieniaj, time.monotonic() + czas, dziennik, pomijaj_chronione=pomijaj)
         try:
             przejscie.cel(deskryptor, p)
         except BaseException as blad:
@@ -810,7 +850,7 @@ def _przejdz(parametry: dict[str, Any], zasady: Zasady, zmieniaj: bool) -> tuple
 
 def _wynik(p: str, plan: Plan, przejscie: Przejscie) -> dict[str, Any]:
     return {"sciezka": p, "rekurencja": plan.rekurencja, "wpisy": przejscie.wpisy, "pominiete": przejscie.pominiete, "niepelny": przejscie.niepelne,
-            "uwagi": list(przejscie.uwagi.values())}
+            "uwagi": list(przejscie.uwagi.values()), "ostrzezenia": plan.ostrzezenia}
 
 
 def podglad(parametry: dict[str, Any], zasady: Zasady) -> dict[str, Any]:

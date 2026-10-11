@@ -151,6 +151,8 @@ async function wczytajUprawnienia() {
   else {
     u.konta = tablica(w.dane.konta);
     u.grupy = tablica(w.dane.grupy);
+    u.kontaPozostale = tablica(w.dane.konta_pozostale);
+    u.grupyPozostale = tablica(w.dane.grupy_pozostale);
     u.wpisy = tablica(w.dane.wpisy).filter((x) => !x.odmowa);
     u.odmowy = tablica(w.dane.wpisy).filter((x) => x.odmowa);
     if (jedenWpisUpr(u)) {

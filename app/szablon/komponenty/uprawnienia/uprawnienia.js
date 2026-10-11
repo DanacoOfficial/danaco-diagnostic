@@ -33,7 +33,7 @@ export function bityWpisu(w) { return { w: w.prawa.wlasciciel, g: w.prawa.grupa,
 
 export function nowyStanUprawnien(serwer, katalog, sciezki) {
   return {
-    serwer, katalog, sciezki, krok: "edycja", laduje: true, blad: null, wpisy: [], odmowy: [], konta: [], grupy: [],
+    serwer, katalog, sciezki, krok: "edycja", laduje: true, blad: null, wpisy: [], odmowy: [], konta: [], grupy: [], kontaPozostale: [], grupyPozostale: [],
     wlasciciel: "", grupa: "", zmienPrawa: false, prawa: { w: 6, g: 4, i: 4 }, setgid: "", rekurencja: false,
     zmienPliki: false, prawaPlikow: { w: 6, g: 4, i: 4 }, zmienKatalogi: false, prawaKatalogow: { w: 7, g: 5, i: 5 }, setgidKatalogow: "",
     acl: [], nowyAcl: [{ rodzaj: "konto", nazwa: "", prawa: 4 }, { rodzaj: "konto", nazwa: "", prawa: 4 }],
@@ -160,6 +160,12 @@ function odmowyUpr(u) {
   return u.odmowy.map((o) => komunikat("uwaga", (o.sciezka ? o.sciezka + ": " : "") + o.odmowa.komunikat));
 }
 
+/* Ostrzeżenia o miejscu zmiany (system, klucze SSH, kosze, katalog usługi): nie blokują, zatwierdza się je dopiero w podglądzie. */
+function ostrzezeniaWpisow(u) {
+  const teksty = new Set(u.wpisy.flatMap((w) => tablica(w.ostrzezenia)));
+  return Array.from(teksty, (t) => komunikat("uwaga", t));
+}
+
 export function stopkaUpr(...przyciski) {
   return h("div", { klasa: "okno-stopka" }, przyciski);
 }
@@ -175,9 +181,11 @@ function wyborUpr(klucz, etykieta, opcje, wartosc, zmiana, wylaczony) {
       opcje.map(([wart, tekst]) => h("option", { value: wart, selected: wart === wartosc ? true : null }, tekst))));
 }
 
-function opcjeKont(lista, obecne, bezZmian) {
-  const nazwy = obecne && !lista.includes(obecne) ? [obecne, ...lista] : lista;
-  return [...(bezZmian ? [["", "Bez zmian"]] : []), ...nazwy.map((n) => [n, n === obecne && !lista.includes(n) ? n + " (obecne)" : n])];
+/* Zalecane konta i grupy, a po nich pozostałe istniejące (systemowe): przypisanie ich nie jest blokowane, podgląd ostrzega o skutku. */
+function opcjeKont(lista, pozostale, obecne, bezZmian) {
+  const reszta = pozostale.filter((n) => !lista.includes(n));
+  const nazwy = obecne && !lista.includes(obecne) && !reszta.includes(obecne) ? [obecne, ...lista] : lista;
+  return [...(bezZmian ? [["", "Bez zmian"]] : []), ...nazwy.map((n) => [n, n === obecne && !lista.includes(n) ? n + " (obecne)" : n]), ...reszta.map((n) => [n, n + " (systemowe)"])];
 }
 
 function siatkaPraw(klucz, opis, bity, zmiana, wylaczona) {
@@ -220,7 +228,8 @@ function ostrzezeniaUpr(uwagi) {
 function sekcjaAcl(u, domyslne) {
   const nowy = u.nowyAcl[domyslne ? 1 : 0];
   const wiersze = wierszeAcl(u, domyslne);
-  const lista = nowy.rodzaj === "konto" ? u.konta : u.grupy;
+  const pozostale = nowy.rodzaj === "konto" ? u.kontaPozostale : u.grupyPozostale;
+  const lista = (nowy.rodzaj === "konto" ? u.konta : u.grupy).concat(pozostale);
   if (!lista.includes(nowy.nazwa)) nowy.nazwa = lista[0] || "";
   const klucz = "upr|acl" + (domyslne ? "d" : "");
   const tabela = wiersze.length ? h("div", { klasa: "tabela-plikow-ramka" }, h("table", { klasa: "tabela-plikow uprawnienia-tabela" },
@@ -238,7 +247,7 @@ function sekcjaAcl(u, domyslne) {
   const dodawanie = h("fieldset", { klasa: "uprawnienia-dodawanie" },
     h("legend", null, domyslne ? "Dodaj wpis domyślny" : "Dodaj wpis"),
     wyborUpr(klucz + "|rodzaj", "Dla", [["konto", "Konta"], ["grupa", "Grupy"]], nowy.rodzaj, (v) => { nowy.rodzaj = v; nowy.nazwa = ""; }),
-    wyborUpr(klucz + "|nazwa", nowy.rodzaj === "konto" ? "Konto" : "Grupa", lista.map((n) => [n, n]), nowy.nazwa, (v) => { nowy.nazwa = v; }),
+    wyborUpr(klucz + "|nazwa", nowy.rodzaj === "konto" ? "Konto" : "Grupa", lista.map((n) => [n, pozostale.includes(n) ? n + " (systemowe)" : n]), nowy.nazwa, (v) => { nowy.nazwa = v; }),
     h("div", { klasa: "uprawnienia-bity" }, BITY_PRAW.map(([bit, nazwa]) => przelacznikUpr(klucz + "|nowy|" + bit, nazwa, nowy.prawa & bit, (zaznaczony) => { nowy.prawa = zaznaczony ? nowy.prawa | bit : nowy.prawa & ~bit; }))),
     h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: klucz + "|dodaj", disabled: nowy.nazwa ? null : true, onclick: () => { ustawWpisAcl(u, nowy.rodzaj, nowy.nazwa, nowy.prawa, domyslne); rysujWlasciwosci(); } }, "Dodaj wpis"),
@@ -270,6 +279,7 @@ export function widokEdycjiUpr(u) {
   const obsluguje = jeden ? u.wpisy[0].acl.obsluga : true;
   const tresc = h("div", { klasa: "okno-tresc" },
     odmowyUpr(u),
+    ostrzezeniaWpisow(u),
     jeden
       ? h("dl", { klasa: "okno-fakty" }, h("dt", null, "Ścieżka"), h("dd", { klasa: "mono okno-mono" }, u.wpisy[0].sciezka), h("dt", null, "Obecnie"), h("dd", null, opisObecnych(u.wpisy[0])))
       : h("p", null, h("strong", null, "Zaznaczone: "), nazwy),
@@ -277,8 +287,8 @@ export function widokEdycjiUpr(u) {
       ? komunikat("uwaga", "Wpis ma bit setuid lub setgid. Nadanie zapisu grupie lub pozostałym go zdejmie: " + u.wpisy.filter((w) => w.typ === "plik" && (w.setuid || w.setgid)).map((w) => w.nazwa).join(", ") + ".") : null,
     h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Właściciel i grupa"),
       h("div", { klasa: "uprawnienia-dwa" },
-        wyborUpr("upr|wlasciciel", "Właściciel", opcjeKont(u.konta, jeden ? u.wpisy[0].wlasciciel : "", !jeden), u.wlasciciel, (v) => { u.wlasciciel = v; }),
-        wyborUpr("upr|grupa", "Grupa", opcjeKont(u.grupy, jeden ? u.wpisy[0].grupa : "", !jeden), u.grupa, (v) => { u.grupa = v; }))),
+        wyborUpr("upr|wlasciciel", "Właściciel", opcjeKont(u.konta, u.kontaPozostale, jeden ? u.wpisy[0].wlasciciel : "", !jeden), u.wlasciciel, (v) => { u.wlasciciel = v; }),
+        wyborUpr("upr|grupa", "Grupa", opcjeKont(u.grupy, u.grupyPozostale, jeden ? u.wpisy[0].grupa : "", !jeden), u.grupa, (v) => { u.grupa = v; }))),
     h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Prawa dostępu"),
       jeden ? null : przelacznikUpr("upr|zmien-prawa", "Zmień prawa wybranych wpisów", u.zmienPrawa, (z) => { u.zmienPrawa = z; }),
       jeden || u.zmienPrawa ? siatkaPraw("upr|prawa", "Prawa dostępu", u.prawa, (b) => { u.prawa = b; }, false) : null,
@@ -308,7 +318,8 @@ export function widokPodgladuUpr(u) {
   const rekurencja = u.podglad.some((x) => x.wynik && x.wynik.rekurencja);
   const niepelny = u.podglad.some((x) => x.wynik && x.wynik.niepelny);
   const sprawne = u.podglad.filter((x) => x.ok).length;
-  const pytanie = rekurencja ? (doZmiany ? "Zmienisz " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") + ". Sprawdź i potwierdź." : "Nic nie wymaga zmiany.") : (doZmiany ? "Sprawdź zmiany przed zapisem." : "Nic nie wymaga zmiany.");
+  const ostrzezenia = u.podglad.some((x) => x.wynik && tablica(x.wynik.ostrzezenia).length > 0);
+  const pytanie = rekurencja ? (doZmiany ? "Zmienisz " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") + ". Sprawdź i potwierdź." : "Nic nie wymaga zmiany.") : (doZmiany ? (ostrzezenia ? "Sprawdź zmiany i ostrzeżenia przed zapisem." : "Sprawdź zmiany przed zapisem.") : "Nic nie wymaga zmiany.");
   const karta = (x) => h("section", { klasa: "uprawnienia-karta", klucz: "upr|podglad|" + x.wpis.sciezka },
     h("h3", null, x.wpis.nazwa),
     x.ok ? [
@@ -316,6 +327,7 @@ export function widokPodgladuUpr(u) {
         h("dt", null, "Było"), h("dd", null, opisMigawki(x.wynik.bylo)), h("dt", null, "Będzie"), h("dd", null, opisMigawki(x.wynik.bedzie)),
         x.wynik.rekurencja ? [h("dt", null, "Zawartość"), h("dd", null, ilosc(x.wynik.wpisy.pliki, "plik", "pliki", "plików") + " i " + ilosc(x.wynik.wpisy.katalogi, "katalog", "katalogi", "katalogów") + ", do zmiany: " + (x.wynik.do_zmiany.pliki + x.wynik.do_zmiany.katalogi)),
           h("dt", null, "Pominięte"), h("dd", null, opisPominietychUpr(x.wynik.pominiete) || "nic")] : null),
+      tablica(x.wynik.ostrzezenia).map((t) => komunikat("uwaga", t)),
       ostrzezeniaUpr(x.wynik.uwagi)] : komunikat("krytyczne", x.blad));
   return [h("div", { klasa: "okno-tresc" },
     h("p", { klasa: "okno-pytanie-w-tresci" }, pytanie),
@@ -323,8 +335,8 @@ export function widokPodgladuUpr(u) {
     niepelny ? komunikat("uwaga", "Drzewo jest za duże, żeby policzyć je w całości. Zmień mniejszy katalog.") : null,
     u.blad ? komunikat("krytyczne", u.blad) : null),
   stopkaUpr(przyciskUpr("Wróć", () => { u.krok = "edycja"; u.podglad = null; rysujWlasciwosci(); }, { obrys: true }),
-    przyciskUpr(u.zajete ? "Zapisuję…" : (rekurencja ? "Zmień " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") : "Zapisz zmiany"), zastosujUprawnienia,
-      { niebezpieczny: rekurencja, wylaczony: u.zajete || !doZmiany || niepelny || !sprawne }))];
+    przyciskUpr(u.zajete ? "Zapisuję…" : (rekurencja ? "Zmień " + ilosc(doZmiany, "wpis", "wpisy", "wpisów") : (ostrzezenia ? "Zapisz mimo ostrzeżeń" : "Zapisz zmiany")), zastosujUprawnienia,
+      { niebezpieczny: rekurencja || ostrzezenia, wylaczony: u.zajete || !doZmiany || niepelny || !sprawne }))];
 }
 
 export function widokWynikuUpr(u) {
