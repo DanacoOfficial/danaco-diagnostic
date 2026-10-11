@@ -28,7 +28,7 @@ export const CZASY_WYCISZENIA_ALARMU = [
   { na: "1h", tekst: "1 godz.", opis: "1 godzinę" },
   { na: "4h", tekst: "4 godz.", opis: "4 godziny" },
   { na: "24h", tekst: "24 godz.", opis: "24 godziny" },
-  { na: "rano", tekst: "Do jutra rana", opis: "do jutra rana (do godziny 8:00)" },
+  { na: "rano", tekst: "Do rana", opis: "do najbliższej godziny 8:00 rano" },
 ];
 
 Object.assign(OPISY, {
