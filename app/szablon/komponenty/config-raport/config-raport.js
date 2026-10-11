@@ -77,13 +77,23 @@ function opisOdpoczynku(konto) {
   return plakietka("ok", "Dostępne", "Konto nie ma aktywnego limitu.");
 }
 
+const RODZAJE_LIMITU = { five_hour: "okno 5 godzin", seven_day: "okno tygodniowe" };
+
+/* Limit konta z asystenta to obiekt (rodzaj okna, status, zużycie w procentach), a nie tekst: wypisany wprost dałby „[object Object]”. */
+function opisLimitu(limit) {
+  if (!limit || typeof limit !== "object") return limit ? String(limit) : null;
+  const okno = RODZAJE_LIMITU[limit.rodzaj] || (limit.rodzaj ? String(limit.rodzaj) : "limit");
+  const zuzycie = Number.isFinite(limit.uzycie_proc) ? limit.uzycie_proc + "% zużycia" : (limit.status ? String(limit.status) : null);
+  return zuzycie ? okno + ": " + zuzycie : okno;
+}
+
 function blokKont(raport) {
   const konta = tablica(raport.konta_claude);
   return blok({ klucz: "config-konta-claude", tytul: "Konta Claude właściciela", klasaTytulu: "k-tytul-karty", podtytul: "Rotacja konta płatnika: uruchomienie przechodzi na następne konto, gdy poprzednie osiągnie limit." },
     tabela({
       id: "tabela-config-konta", rejestr: "configKonta", etykieta: "Konta Claude w rotacji",
       kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "limit", naglowek: "Limit", priorytet: 2 }],
-      wiersze: konta.map((k) => ({ klucz: k.nazwa, komorki: { konto: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, k.nazwa) }, stan: { tresc: opisOdpoczynku(k) }, limit: k.limit ? String(k.limit) : null } })),
+      wiersze: konta.map((k) => ({ klucz: k.nazwa, komorki: { konto: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, k.nazwa) }, stan: { tresc: opisOdpoczynku(k) }, limit: opisLimitu(k.limit) } })),
       pusty: "Strona nie zna żadnego konta Claude w rotacji.",
     }));
 }
