@@ -80,6 +80,7 @@ export function opisRodzajuZmiany(rodzaj) {
 export const RYZYKA_ZAPISU = {
   "na-zywo": { tekst: "Zmienia system od razu", poziom: "krytyczne" }, krytyczny: { tekst: "Plik krytyczny", poziom: "krytyczne" },
   sekret: { tekst: "Wygląda na sekret", poziom: "krytyczne" }, niezatwierdzone: { tekst: "Niezatwierdzone zmiany w pliku", poziom: "uwaga" },
+  "kontrola-pominieta": { tekst: "Zapis mimo błędu składni", poziom: "krytyczne" },
 };
 
 export function opisRyzyka(rodzaj) {
