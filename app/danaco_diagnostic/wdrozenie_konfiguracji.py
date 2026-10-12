@@ -57,6 +57,8 @@ NARZEDZIA = {
         skrypty_testow=(("standardy", "tests/run-tests.sh"), ("zarzadzane-wdroz", "tests/test_zarzadzane_wdroz.sh"))),
     # Rejestracja serwerów MCP na kontach: `--sprawdz` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--obszar`.
     "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-wdroz", ("--sprawdz",), (), False, (), None, ()),
+    # Ten sam katalog pod nową nazwą (D-21, `config_rejestr.katalog_mcp`): bez tego wpisu repozytorium nie pokazywało dla niego ani sprawdzenia, ani wdrożenia.
+    "danaco-mcp-programs-config": Narzedzia("deploy/danaco-mcp-wdroz", ("--sprawdz",), (), False, (), None, ()),
 }
 WZOR_TABLICY_TESTOW = re.compile(r"^WSZYSTKIE=\(([^)\n]*)\)", re.M)
 WZOR_NAZWY_TESTU = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
