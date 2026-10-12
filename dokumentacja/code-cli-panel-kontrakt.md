@@ -10,7 +10,7 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
 
 ## Źródła (czytać przed pracą)
 - Docelowy układ konfiguracji miejsca (8 plików i dziewiąty, opcjonalny `polityka.json`):
-  `/danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`
+  `/danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`
   — `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/{miejsce,zmienne,ustawienia,flagi,narzedzia,hooki,skille,instrukcja}.json`.
   Układ wprowadza równolegle inna sesja (2e61e2b8): składanie (`danaco-code-cli`), przeniesienie miejsc. NIE ruszamy
   `danaco-code-cli`, `miejsca.py`, `profil_prosty.py` ani plików w `/…/danaco-config`.

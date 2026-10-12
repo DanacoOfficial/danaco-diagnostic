@@ -2,7 +2,7 @@
 
 Miejsce leży w jednym z dwóch układów: nowym `danaco-<projekt>-config/<miejsce>/` (osiem plików JSON: `miejsce.json`, `zmienne.json`,
 `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`, `instrukcja.json` i dziewiąty, opcjonalny `polityka.json` z polityką
-zarządzaną miejsca; schemat w `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`) albo dawnym `danaco-<projekt>/<miejsce>/`
+zarządzaną miejsca; schemat w `dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`) albo dawnym `danaco-<projekt>/<miejsce>/`
 (`miejsce.json` i `tresc/*.md`). Obraz miejsca niesie `uklad`, `pliki` (wszystkie dziewięć plików, brak pliku = `{}`) i `pola` (= `miejsce.json`). Gdy to samo
 miejsce jest w obu układach (okres przenoszenia), obowiązuje nowy.
 

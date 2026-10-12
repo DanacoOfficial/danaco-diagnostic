@@ -1455,7 +1455,7 @@ zakresem, prosty opis dla właściciela (`co_robi`, `polecam`, `dlaczego`), grup
 `wlasciciel` oraz dla miejsc aplikacji. Adres pola w API i interfejsie to `code-cli:<id>` (np. `code-cli:zmienna:DISABLE_TELEMETRY`); opis pola (klucz `code_cli` odpowiedzi katalogu opcji) niesie plik,
 ścieżkę, typ, opcje, powód blokady, wartość startową i bieżącą. Konfiguracja miejsca w układzie nowym to osiem plików i dziewiąty, opcjonalny w katalogu
 `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`: `miejsce.json`, `zmienne.json`, `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`,
-`instrukcja.json` i `polityka.json` (polityka zarządzana miejsca; brak pliku = pusta; schemat: `dokumentacja/konfiguracja-silnika-cli/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
+`instrukcja.json` i `polityka.json` (polityka zarządzana miejsca; brak pliku = pusta; schemat: `dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`); każda pozycja żyje w dokładnie jednym z nich, a zmiana pola
 zmienia tylko ten plik (wartości zmiennych zawsze tekstem; narzędzie wbudowane to nazwa na liście `wbudowane`; polecenia hooków wyłącznie z `/usr/local/sbin/`). Odrzucane są
 pozycje zabronione (61), pola wyliczane przez składanie z innego pola (35; np. `--model` z `model` w `miejsce.json`, pokazywane przy polu źródłowym), pozycje
 nieedytowalne (153) oraz wartości zakazane (`CLAUDE_CODE_EXTRA_BODY` z kluczem `system`, `NODE_TLS_REJECT_UNAUTHORIZED` równe `0`); odmowa niesie powód z katalogu
