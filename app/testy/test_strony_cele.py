@@ -10,7 +10,7 @@ from .podstawa import PrzypadekZKatalogiem
 ADRES = "203.0.113.10"
 
 CADDYFILE = """
-(przedsionek) {
+(staging) {
 	header X-Robots-Tag noindex
 }
 www.przyklad.pl {
@@ -20,7 +20,7 @@ przyklad.pl, www.przyklad.com.pl {
 	redir https://www.przyklad.pl{uri} permanent
 }
 test.przyklad.pl {
-	import przedsionek
+	import staging
 	@z_zewnatrz {
 		not remote_ip 127.0.0.1/32
 		not path /api/*

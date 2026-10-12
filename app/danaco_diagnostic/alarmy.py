@@ -496,7 +496,7 @@ class Zbieracz:
             self.dodaj(alarm["poziom"], "strony", alarm["klucz"], alarm["tekst"], alarm.get("cel"), alarm.get("od"), alarm.get("rada"))
 
     def kontrole(self) -> None:
-        """Wyniki strażników aplikacji (`kontrole_zewnetrzne`): błąd kontroli to alarm krytyczny, uwaga to ostrzeżenie; plik
+        """Wyniki monitorów aplikacji (`kontrole_zewnetrzne`): błąd kontroli to alarm krytyczny, uwaga to ostrzeżenie; plik
         nieczytelny albo starszy niż jego ważność to alarm krytyczny, bo bez świeżego wyniku awaria aplikacji przeszłaby bez echa."""
         sekcja = _slownik(self.stan.get("kontrole"))
         if sekcja.get("dostepne") is False:
@@ -504,16 +504,16 @@ class Zbieracz:
         teraz = self.k.teraz_unix()
         for z in _lista(sekcja.get("zrodla")):
             zrodlo, nazwa = z["zrodlo"], z.get("nazwa") or z["zrodlo"]
-            rada_strazy = f"Sprawdź na tym serwerze zadanie strażnika, który zapisuje plik {z.get('plik')} (dziennik zadania pokaże przyczynę)."
+            rada_monitora = f"Sprawdź na tym serwerze zadanie monitora, który zapisuje plik {z.get('plik')} (dziennik zadania pokaże przyczynę)."
             if z.get("blad"):
                 self.dodaj("krytyczny", "kontrola", f"{zrodlo}:plik", f"Wynik kontroli {nazwa} jest nieczytelny ({z['blad']}), więc awarie {nazwa} nie są wykrywane.",
-                           zrodlo, rada=rada_strazy)
+                           zrodlo, rada=rada_monitora)
                 continue
             if z.get("nieswieze"):
                 od = z.get("zmierzono")
                 self.dodaj("krytyczny", "kontrola", f"{zrodlo}:brak-wyniku",
-                           f"Strażnik {nazwa} nie przysłał wyniku kontroli od {czas_trwania(teraz - _czas(od))}, więc awarie {nazwa} nie są wykrywane.",
-                           zrodlo, od, rada=rada_strazy)
+                           f"Monitor {nazwa} nie przysłał wyniku kontroli od {czas_trwania(teraz - _czas(od))}, więc awarie {nazwa} nie są wykrywane.",
+                           zrodlo, od, rada=rada_monitora)
                 continue
             for kontrola in z.get("kontrole") or []:
                 poziom = {"blad": "krytyczny", "uwaga": "ostrzezenie"}.get(kontrola["stan"])

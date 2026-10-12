@@ -11,7 +11,7 @@ import shlex
 from pathlib import Path
 from typing import Any
 
-from . import kontenery, poza_piaskownica
+from . import kontenery, poza_sandbox
 from .kontekst import Kontekst, iso
 
 LIMIT_CZASU_S = 5.0
@@ -149,7 +149,7 @@ def _odczytaj_odciecia(k: Kontekst) -> dict[str, Any]:
     interfejsy: dict[str, list[str]] = {}
     bledy = []
     for rodzina, program in POLECENIA_ZAPORY.items():
-        kod, tekst = poza_piaskownica.uruchom(k, [program, "-S", LANCUCH_DOCKER_USER], LIMIT_CZASU_S)
+        kod, tekst = poza_sandbox.uruchom(k, [program, "-S", LANCUCH_DOCKER_USER], LIMIT_CZASU_S)
         if kod != 0:
             interfejsy[rodzina] = []
             bledy.append((rodzina, kod))

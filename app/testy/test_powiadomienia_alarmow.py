@@ -215,10 +215,10 @@ class TestPushPrzyAlarmach(PodstawaPush):
 
 
 class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
-    """Alarmy stron i kontroli strażników są już potwierdzone u źródła: idą od razu, a po zniknięciu przychodzi „wraca do normy”."""
+    """Alarmy stron i kontroli monitorów są już potwierdzone u źródła: idą od razu, a po zniknięciu przychodzi „wraca do normy”."""
 
     STRONA = "strony:https:e-kancelaria.app:krytyczny"
-    KONTROLA = "kontrola:e-kancelaria:most:krytyczny"
+    KONTROLA = "kontrola:e-kancelaria:proxy:krytyczny"
 
     def stan_serwera(self, *alarmy, nieosiagalny=False) -> dict:
         return {"serwery": {
@@ -227,11 +227,11 @@ class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
         }}
 
     def test_alarm_kontroli_idzie_od_razu_pushem_i_e_mailem(self) -> None:
-        nowe = self.p.sprawdz(self.stan_serwera(self.alarm(self.KONTROLA, "e-kancelaria.app: Most analiz nie odpowiada.")))
+        nowe = self.p.sprawdz(self.stan_serwera(self.alarm(self.KONTROLA, "e-kancelaria.app: Proxy analiz nie odpowiada.")))
         self.assertEqual(nowe, ["danaco-server|" + self.KONTROLA])
         self.assertEqual(len(self.poczta_wyslane), 1)
         self.assertEqual(self.tresci_push()[0]["tytul"], "Alarm krytyczny: danaco-server")
-        self.assertEqual(self.tresci_push()[0]["tresc"], "e-kancelaria.app: Most analiz nie odpowiada.")
+        self.assertEqual(self.tresci_push()[0]["tresc"], "e-kancelaria.app: Proxy analiz nie odpowiada.")
 
     def test_inne_alarmy_nadal_czekaja_trzy_minuty(self) -> None:
         self.assertEqual(self.p.sprawdz(self.stan_serwera(self.alarm())), [])
@@ -264,12 +264,12 @@ class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
         tytuly = [t["tytul"] for t in self.tresci_push()]
         self.assertEqual(tytuly, ["Alarm krytyczny: danaco-server", "Alarm krytyczny: danaco-server"])
 
-    def test_nieswiezy_wynik_strazy_wstrzymuje_powrot_kontroli(self) -> None:
+    def test_nieswiezy_wynik_monitora_wstrzymuje_powrot_kontroli(self) -> None:
         brak = "kontrola:e-kancelaria:brak-wyniku:krytyczny"
         self.p.sprawdz(self.stan_serwera(self.alarm(self.KONTROLA)))
         for _ in range(3):
             self.zegar.przesun(120)
-            self.p.sprawdz(self.stan_serwera(self.alarm(brak, "Strażnik nie przysłał wyniku.")))
+            self.p.sprawdz(self.stan_serwera(self.alarm(brak, "Monitor nie przysłał wyniku.")))
         self.assertEqual(len(self.tresci_push()), 2)
         self.assertFalse(any(t["tytul"].startswith("Wraca do normy") for t in self.tresci_push()))
         for _ in range(4):
@@ -277,5 +277,5 @@ class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
             self.p.sprawdz(self.stan_serwera())
         powroty = "\n".join(t["tresc"] for t in self.tresci_push() if t["tytul"].startswith("Wraca do normy"))
         self.assertEqual(powroty.count("Minął alarm"), 2)
-        self.assertIn("Strażnik nie przysłał wyniku.", powroty)
+        self.assertIn("Monitor nie przysłał wyniku.", powroty)
         self.assertIn("Serwer nie ma udanej kopii zapasowej.", powroty)

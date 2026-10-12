@@ -3,12 +3,12 @@ aktualizacji i zadanie instalacji uruchamiane poza usługą.
 
 Lista poprawek pochodzi z symulacji `apt-get -s upgrade` (wiersze `Inst` są opisane w apt-get(8)), a nie z `apt list`,
 którego wyjście według samego apt nie ma stabilnego formatu. Symulacja nie zakłada blokad, więc nie przeszkadza
-instalacji ani automatycznym aktualizacjom. Symulacja idzie przez `systemd-run`, poza piaskownicą usługi: pod
+instalacji ani automatycznym aktualizacjom. Symulacja idzie przez `systemd-run`, poza sandboxem usługi: pod
 `ProtectSystem` i `PrivateTmp` apt przestaje stosować etapowe wydawanie (sprawdzone na danaco-nexus: 23 pakiety zamiast 17),
 więc lista pokazałaby jako gotowe pakiety, których `apt-get upgrade` na serwerze nie zainstaluje. Poprawka jest „bezpieczeństwa”,
 gdy jej wersja jest w archiwum `*-security` (także ESM). Pakiety wstrzymane przez stopniowe wydawanie Ubuntu (phased updates) apt pomija; ich wersje wynikają
 z drugiej symulacji z `APT::Get::Always-Include-Phased-Updates`. Symulacja liczy się raz na `CO_ILE_S` albo od razu,
-gdy zmieni się baza dpkg lub listy pakietów. Instalacja idzie osobnym zadaniem systemd poza piaskownicą usługi
+gdy zmieni się baza dpkg lub listy pakietów. Instalacja idzie osobnym zadaniem systemd poza sandboxem usługi
 (`ProtectSystem`, `PrivateTmp`), żeby nie przerwało jej ponowne uruchomienie usługi diagnostyki. Pakiety wstrzymane ręcznie
 (`apt-mark hold`) są odczytywane razem z listą poprawek, a historia instalacji pochodzi z dzienników apt
 (`var/log/apt/history.log` i jego obrotów) i jest pobierana na żądanie (`odczytaj_historie`).
@@ -28,7 +28,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
-from .kopie import POZA_PIASKOWNICA, liczba_z_parametru
+from .kopie import POZA_SANDBOX, liczba_z_parametru
 from .oczyszczanie import oczysc_tekst
 from .pliki import zapisz_atomowo
 from .ustawienia import Ustawienia
@@ -78,8 +78,8 @@ DZIALANIA_HISTORII = {
 POLECENIA_AUTOMATYCZNE_HISTORII = ("unattended-upgrade", "apt.systemd.daily")
 WZOR_WIERSZA_DZIENNIKA = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ (\w+) (.*)$")
 WZOR_ZAJETEJ_BLOKADY = re.compile(r"Could not get lock|Unable to acquire|[Ll]ock could not be acquired|Could not acquire", re.IGNORECASE)
-# Komunikat straży pakietów (/usr/local/sbin/danaco-straz-pakietow na danaco-nexus): nazwy odrzuconych pakietów są w następnym wierszu.
-WZOR_ODMOWY_STRAZY = re.compile(r"DANACO: ODMOWA instalacji nowych pakietów[^\n]*\n\s*(?P<pakiety>[^\n]*)")
+# Komunikat package-guard (hook apt i dpkg, program `/usr/local/sbin/danaco-straz-pakietow` na danaco-nexus): nazwy odrzuconych pakietów są w następnym wierszu.
+WZOR_ODMOWY_PACKAGE_GUARD = re.compile(r"DANACO: ODMOWA instalacji nowych pakietów[^\n]*\n\s*(?P<pakiety>[^\n]*)")
 ZNAKI_STERUJACE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]")
 POCZATEK_PRZEBIEGU = "Initial blacklist"
 NAGLOWEK_PAKIETOW_DO_AKTUALIZACJI = "Packages that will be upgraded:"
@@ -179,7 +179,7 @@ def _powod_bledu_apt(tekst: str) -> str:
 
 def _symulacja(wykonawca: Wykonawca, ze_wstrzymanymi: bool) -> str:
     opcje = ["-o", "APT::Get::Always-Include-Phased-Updates=true"] if ze_wstrzymanymi else []
-    kod, tekst = wykonawca([*POZA_PIASKOWNICA, "apt-get", "-s", "-q", "--with-new-pkgs", *opcje, "upgrade"], LIMIT_SYMULACJI_S)
+    kod, tekst = wykonawca([*POZA_SANDBOX, "apt-get", "-s", "-q", "--with-new-pkgs", *opcje, "upgrade"], LIMIT_SYMULACJI_S)
     if kod != 0:
         raise BladZrodla(_powod_bledu_apt(tekst))
     return tekst
@@ -191,7 +191,7 @@ def _bez_architektury(nazwa: str) -> str:
 
 def wstrzymane_recznie(wykonawca: Wykonawca) -> list[str] | None:
     """Pakiety wstrzymane przez `apt-mark hold` (posortowane); `None`, gdy apt nie podał listy."""
-    kod, tekst = wykonawca([*POZA_PIASKOWNICA, "apt-mark", "showhold"], LIMIT_POLECENIA_S)
+    kod, tekst = wykonawca([*POZA_SANDBOX, "apt-mark", "showhold"], LIMIT_POLECENIA_S)
     if kod != 0:
         return None
     return sorted({_bez_architektury(w.strip()) for w in tekst.splitlines() if w.strip()})
@@ -561,9 +561,9 @@ def wykonaj_zadanie(ustawienia: Ustawienia, rodzaj: str, polecenie: list[str] | 
         kod, przyczyna = 127, f"Nie udało się uruchomić polecenia {argv[0]} ({blad.strerror})."
     if kod != 0 and przyczyna is None:
         ogon = _ogon_pliku(dziennik_zadania, BAJTOW_DZIENNIKA_ZADANIA)
-        odmowa = WZOR_ODMOWY_STRAZY.search(ogon)
+        odmowa = WZOR_ODMOWY_PACKAGE_GUARD.search(ogon)
         if odmowa:
-            przyczyna = (f"Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: {odmowa['pakiety'].strip() or 'bez nazwy'}. "
+            przyczyna = (f"Package-guard serwera nie pozwolił zainstalować nowych pakietów: {odmowa['pakiety'].strip() or 'bez nazwy'}. "
                          "Nowy pakiet systemowy musi najpierw zatwierdzić właściciel serwera.")
         elif WZOR_ZAJETEJ_BLOKADY.search(ogon):
             przyczyna = KOMUNIKAT_ZAJETEGO_APT

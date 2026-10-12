@@ -3,7 +3,7 @@ pierwszeństwo nowego układu, zapis kilku plików jedną zmianą tą samą drog
 wycofanie przy błędzie, znacznik wersji obejmujący wszystkie pliki i odmowa zapisu przez dowiązania.
 
 Zmiany pozycji Code CLI nakłada `config_zmiany.zastosuj_code_cli(pliki, zmiany) -> (pliki, roznice)`; testy drogi zapisu używają tu jej
-atrapy (`atrapa_zastosuj_code_cli`), żeby sprawdzać zapis niezależnie od reguł katalogu Code CLI, które mają własne testy."""
+mocka (`mock_zastosuj_code_cli`), żeby sprawdzać zapis niezależnie od reguł katalogu Code CLI, które mają własne testy."""
 
 import copy
 import json
@@ -41,8 +41,8 @@ PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
                         "dopisek_wlasciciela": "", "dla_podagentow": True},
 }
 
-ATRAPA_NOWEGO_UKLADU = '''#!/usr/bin/env python3
-"""Atrapa danaco-code-cli dla miejsc w nowym układzie (danaco-<projekt>-config/<miejsce>/, dziewięć plików): zloz z próbą albo --bez-proby."""
+MOCK_NOWEGO_UKLADU = '''#!/usr/bin/env python3
+"""Mock danaco-code-cli dla miejsc w nowym układzie (danaco-<projekt>-config/<miejsce>/, dziewięć plików): zloz z próbą albo --bez-proby."""
 import hashlib, json, shutil, sys
 from pathlib import Path
 
@@ -117,8 +117,8 @@ print(f"{argumenty[1]}: zastosowane ({cel})")
 '''
 
 
-def zapisz_atrape_nowego_ukladu(sciezka: Path, magazyn: Path, repozytorium: Path) -> Path:
-    tresc = ATRAPA_NOWEGO_UKLADU.replace("__ARG_MAGAZYN__", repr(str(magazyn))).replace("__ARG_REPOZYTORIUM__", repr(str(repozytorium)))
+def zapisz_mock_nowego_ukladu(sciezka: Path, magazyn: Path, repozytorium: Path) -> Path:
+    tresc = MOCK_NOWEGO_UKLADU.replace("__ARG_MAGAZYN__", repr(str(magazyn))).replace("__ARG_REPOZYTORIUM__", repr(str(repozytorium)))
     sciezka.write_text(textwrap.dedent(tresc), encoding="utf-8")
     sciezka.chmod(0o755)
     return sciezka
@@ -148,9 +148,9 @@ def zbuduj_repozytorium_nowe(katalog: Path, nowe: dict[str, dict[str, dict[str, 
     return korzen
 
 
-def atrapa_zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], code_cli: dict[str, Any] | None = None,
+def mock_zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any], code_cli: dict[str, Any] | None = None,
                            uklad: str = "nowy") -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Atrapa `config_zmiany.zastosuj_code_cli` (pliki, zmiany `code-cli:<id>`, sekcja `code_cli` katalogu, układ → nowe pliki i różnice) dla kilku rodzajów
+    """Mock `config_zmiany.zastosuj_code_cli` (pliki, zmiany `code-cli:<id>`, sekcja `code_cli` katalogu, układ → nowe pliki i różnice) dla kilku rodzajów
     pozycji: zmienna (`zmienne.json` `ustaw`, wartość tekstem), narzędzie (`narzedzia.json` `wbudowane`, alfabetycznie), ustawienie (ścieżka
     z kropkami w `ustawienia.json`), flaga (`flagi.json` `ustaw`; `--model` jest wyliczana, więc odrzucona)."""
     nowe = copy.deepcopy(pliki)
@@ -187,7 +187,7 @@ def atrapa_zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str,
 
 
 class SerwerNowegoUkladu:
-    """Serwer próbny z miejscem `diagnostic/asystent` w nowym układzie (opcjonalnie także w dawnym), magazynem i atrapą składania."""
+    """Serwer próbny z miejscem `diagnostic/asystent` w nowym układzie (opcjonalnie także w dawnym), magazynem i mockiem składania."""
 
     def __init__(self, katalog: Path, z_dawnym: bool = False) -> None:
         self.katalog = katalog
@@ -195,7 +195,7 @@ class SerwerNowegoUkladu:
         zbuduj_magazyn(self.magazyn)
         dawne = {ID: {**copy.deepcopy(MIEJSCE_ASYSTENT), "nazwa": "Dawny asystent", "tresc": {"zrodlo": "repozytorium"}}} if z_dawnym else None
         self.korzen = zbuduj_repozytorium_nowe(katalog, {ID: copy.deepcopy(PLIKI_NOWEGO_MIEJSCA)}, dawne)
-        self.program = zapisz_atrape_nowego_ukladu(katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
+        self.program = zapisz_mock_nowego_ukladu(katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
         self.u: Ustawienia = z_slownika({
             "serwer": "danaco-nexus", "serwer_akcji": "danaco-nexus", "wyjscie": str(katalog / "wyjscie"), "sasiedzi": [], "email_wlasciciela": "wlasciciel@example.org",
             "danaco_config": {
@@ -229,9 +229,9 @@ class PodstawaNowegoUkladu(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         zaufany_katalog_testu(self)
-        atrapa = mock.patch.object(config_zmiany, "zastosuj_code_cli", atrapa_zastosuj_code_cli, create=True)
-        atrapa.start()
-        self.addCleanup(atrapa.stop)
+        mock_zmiany = mock.patch.object(config_zmiany, "zastosuj_code_cli", mock_zastosuj_code_cli, create=True)
+        mock_zmiany.start()
+        self.addCleanup(mock_zmiany.stop)
         self.s = SerwerNowegoUkladu(self.katalog, z_dawnym=self.Z_DAWNYM)
 
     def podglad(self, pola: dict[str, Any], **dodatkowe: Any) -> dict[str, Any]:
@@ -547,7 +547,7 @@ KATALOG_CODE_CLI_PROBNY = {"format": 1, "wersja_silnika": "2.1.296", "pozycje": 
 
 
 class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
-    """Ta sama droga zapisu z `config_zmiany.zastosuj_code_cli` i katalogiem Code CLI z `config_katalog.zbuduj` (bez atrapy)."""
+    """Ta sama droga zapisu z `config_zmiany.zastosuj_code_cli` i katalogiem Code CLI z `config_katalog.zbuduj` (bez mocka)."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -646,13 +646,13 @@ class TestTrasHttp(PodstawaApiConfig):
 
     def setUp(self) -> None:
         super().setUp()
-        atrapa = mock.patch.object(config_zmiany, "zastosuj_code_cli", atrapa_zastosuj_code_cli, create=True)
-        atrapa.start()
-        self.addCleanup(atrapa.stop)
+        mock_zmiany = mock.patch.object(config_zmiany, "zastosuj_code_cli", mock_zastosuj_code_cli, create=True)
+        mock_zmiany.start()
+        self.addCleanup(mock_zmiany.stop)
         zapisz_miejsce_nowe(self.korzen / "danaco-code-cli-config", ID, copy.deepcopy(PLIKI_NOWEGO_MIEJSCA))
         git(self.korzen, "add", "-A")
         git(self.korzen, "commit", "--quiet", "-m", "Miejsce w nowym układzie")
-        zapisz_atrape_nowego_ukladu(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
+        zapisz_mock_nowego_ukladu(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
 
     def test_odczyt_podglad_i_zapis_przez_okno_akcji(self) -> None:
         status, miejsce = self.get(f"/api/danaco-config/miejsce?id={ID}")

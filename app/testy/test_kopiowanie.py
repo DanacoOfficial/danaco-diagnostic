@@ -727,21 +727,21 @@ class TestWspolnegoMontowania(PodstawaKopiowania):
         self.assertTrue((self.cel / "katalog" / "glebiej" / "a.txt").exists())
 
     def test_wspolne_montowanie_z_innymi_katalogami_nie_przekierowuje_przeniesienia(self) -> None:
-        # Atrapa „wspólnego montowania” ma własne katalogi o tych samych nazwach: samestat odrzuca je i przenoszenie nie trafia do nich.
-        atrapa = self.katalog / "atrapa"
-        (atrapa / "zrodlo").mkdir(parents=True)
-        (atrapa / "cel").mkdir()
-        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie, "/", str(atrapa)), self.zrodlo_bind, self.cel_bind])
+        # Mock „wspólnego montowania” ma własne katalogi o tych samych nazwach: samestat odrzuca je i przenoszenie nie trafia do nich.
+        mock_montowania = self.katalog / "mock_montowania"
+        (mock_montowania / "zrodlo").mkdir(parents=True)
+        (mock_montowania / "cel").mkdir()
+        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie, "/", str(mock_montowania)), self.zrodlo_bind, self.cel_bind])
         self.assertTrue(wynik["miedzy_dyskami"])
-        self.assertEqual((os.listdir(atrapa / "zrodlo"), os.listdir(atrapa / "cel")), ([], []))
+        self.assertEqual((os.listdir(mock_montowania / "zrodlo"), os.listdir(mock_montowania / "cel")), ([], []))
         self.assertTrue((self.cel / "katalog").exists())
 
     def test_dowiazanie_na_drodze_do_katalogu_we_wspolnym_montowaniu_nie_jest_rozwijane(self) -> None:
-        atrapa = self.katalog / "atrapa"
-        atrapa.mkdir()
-        os.symlink(self.zrodlo, atrapa / "zrodlo")
-        os.symlink(self.cel, atrapa / "cel")
-        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie, "/", str(atrapa)), self.zrodlo_bind, self.cel_bind])
+        mock_montowania = self.katalog / "mock_montowania"
+        mock_montowania.mkdir()
+        os.symlink(self.zrodlo, mock_montowania / "zrodlo")
+        os.symlink(self.cel, mock_montowania / "cel")
+        wynik, _ = self.przenies_z_montowaniami([(self.urzadzenie, "/", str(mock_montowania)), self.zrodlo_bind, self.cel_bind])
         self.assertTrue(wynik["miedzy_dyskami"])
 
     def test_inne_urzadzenie_wspolnego_montowania_jest_pomijane(self) -> None:

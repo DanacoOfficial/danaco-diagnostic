@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from . import etapy_code_cli
 from .config_rejestr import NAZWA, czytaj_json, wczytaj_rejestr
 from .tokeny_kont import nazwy_kont
 from .ustawienia import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
@@ -26,7 +27,9 @@ ETYKIETY_TRYBOW = {
 URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe", "sesja-wlasciciela", "aplikacja-cli")
 UKLAD_NOWY_POLA = ("nowy",)
 UKLAD_DAWNY_POLA = ("dawny",)
-ETAPY_WERSJI = ("produkcja", "przedsionek")
+# Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy_code_cli.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
+ETAPY_WERSJI = (etapy_code_cli.NAZWA_ZAPISU[etapy_code_cli.PRODUKCJA], etapy_code_cli.NAZWA_ZAPISU[etapy_code_cli.STAGING])
+ETYKIETY_ETAPOW = {etapy_code_cli.NAZWA_ZAPISU[etapy_code_cli.STAGING]: "staging"}
 POLITYKI = ("wlasna", "serwera")
 ZRODLA_TRESCI = ("repozytorium", "aplikacja")
 ZAKRESY = ("projekt", "serwer")
@@ -69,7 +72,7 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
     _pole("uruchomienie", "Sposób uruchomienia", "Kto uruchamia Code CLI w tym miejscu: aplikacja, usługa, terminal, zadanie wsadowe albo sesja właściciela.", "wybor", wartosci=URUCHOMIENIA),
-    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo przedsionek.", "wybor", wartosci=ETAPY_WERSJI),
+    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo staging.", "wybor", wartosci=ETAPY_WERSJI, etykiety=ETYKIETY_ETAPOW),
     _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji Code CLI.", "wybor", zrodlo="modele"),
     _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza, że ustala go aplikacja albo domyślne ustawienie Code CLI.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),
     _pole("limity.czas_s", "Limit czasu (s)", "Najdłuższy czas jednej pracy.", "liczba", min=10, max=86400),
@@ -87,7 +90,7 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
     _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
     _pole("terytorium.siec", "Adresy sieciowe", "Adresy sieci dozwolone dla procesu: adres IP, sieć w zapisie CIDR (np. 10.0.0.0/8) albo localhost, link-local, multicast.", TYP_ADRESY, pusty_dozwolony=True),
-    _pole("izolacja.bwrap", "Piaskownica (bwrap)", "Czy Code CLI w tym miejscu działa w pełnej piaskownicy. „Nie” nie wyłącza osłony, którą daje ukrycie zasad zarządzanych poniżej: ona też korzysta z piaskownicy.", "logiczny"),
+    _pole("izolacja.bwrap", "Sandbox (bwrap)", "Czy Code CLI w tym miejscu działa w pełnym sandboxie. „Nie” nie wyłącza osłony, którą daje ukrycie zasad zarządzanych poniżej: ona też korzysta z sandboxu.", "logiczny"),
     _pole("izolacja.ukryj_polityke_anthropic", "Ukryj zasady zarządzane dostawcy modelu", "Czy Code CLI w tym miejscu widzi pusty katalog /etc/claude-code zamiast zasad zarządzanych dostawcy modelu (wtedy zasady zarządzane pochodzą z samego miejsca). Wyłączenie przywraca zasady dostawcy w tym miejscu.", "logiczny"),
     _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny", uklady=UKLAD_DAWNY_POLA),
     _pole("programy.dziedziny", "Dziedziny programów", "Dziedziny katalogu programów widoczne dla miejsca.", "wielokrotny", zrodlo="dziedziny_programow", uklady=UKLAD_DAWNY_POLA),
@@ -213,7 +216,7 @@ def sekcje_opis() -> list[dict[str, str]]:
 
 # ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`opcje/code-cli.json`)
 
-# Plik katalogu: `opcje/code-cli.json` (jedyne źródło; dawny zapas `opcje/silnik.json` nie jest już czytany).
+# Plik katalogu: `opcje/code-cli.json` (jedyne źródło; dawny plik zapasowy sprzed zmiany nazw nie jest już czytany).
 PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json",)
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
@@ -229,6 +232,8 @@ RODZAJE_Z_POLITYKA = ("ustawienie", *RODZAJE_ZMIENNYCH)
 BEZ_PLIKU = "-"
 SCIEZKA_CALEGO_PLIKU = "(cały plik)"
 TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
+# Wartość `ustawia_silnik` pola `decyzja` (i pola `domyslna_silnika` pozycji) to klucze danych katalogu `opcje/code-cli.json` w repozytorium konfiguracji;
+# ich nazwy zmienia etap konfiguracji Code CLI planu zmiany nazw, więc program czyta je w dotychczasowym brzmieniu.
 DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
 # Pozycje katalogu Code CLI, które w panelu są listą wyboru skilli z katalogu `skills/` (pole `lista_wyboru`: `skille` albo `polecenia`).
 KATALOG_SKILLI = "skills"
@@ -296,7 +301,9 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
         return [], {}, f"Katalog Code CLI {plik} jest nieczytelny: {blad}."
     if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_CODE_CLI or not isinstance(dane.get("pozycje"), list):
         return [], {}, f"Katalog Code CLI {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_CODE_CLI} z listą pozycji)."
-    metryka = {k: dane.get(k) for k in ("wersja_silnika", "opis", "miejsca_wlasciciela")}
+    # Wersja Code CLI katalogu: klucz `cli_version` (nazwa z planu zmiany nazw) albo dotychczasowy `wersja_silnika`.
+    metryka = {k: dane.get(k) for k in ("opis", "miejsca_wlasciciela")}
+    metryka["wersja_cli"] = dane.get("cli_version") or dane.get("wersja_silnika")
     # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.
     grupy = dane.get("grupy")
     metryka["grupy"] = {g: t.strip() for g, t in grupy.items() if isinstance(g, str) and isinstance(t, str) and t.strip()} if isinstance(grupy, dict) else {}
@@ -458,7 +465,7 @@ def opis_code_cli(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> d
         blad = "Katalog Code CLI nie ma żadnej poprawnej pozycji."
     return {
         "dostepny": blad is None, "powod": blad, "plik": str(plik_katalogu_code_cli(repozytorium)),
-        "wersja_code_cli": metryka.get("wersja_silnika"), "grupy": list(grupy.values()), "pola": pola, "pominiete": pominiete,
+        "wersja_code_cli": metryka.get("wersja_cli"), "grupy": list(grupy.values()), "pola": pola, "pominiete": pominiete,
     }
 
 

@@ -240,7 +240,7 @@ def _robot(ua: str) -> Robot | None:
     if not ua.strip() or ua.strip() == "-":
         return _BRAK_AGENTA
     if ua.strip() == "mozilla/5.0":
-        # Prawdziwa przeglądarka podaje po tym ciągu system i silnik; sam ciąg wpisują skrypty.
+        # Prawdziwa przeglądarka podaje po tym ciągu system i engine renderowania; sam ciąg wpisują skrypty.
         return _NIEPELNY_NAGLOWEK
     for fragment, robot in _ROBOTY:
         if fragment in ua:

@@ -34,7 +34,7 @@ ZAKAZANE_ZNAKI_SCIEZKI = re.compile(r"[\x00-\x1f'\"`$\\;&|<>]")
 MAKS_START_S = 900
 DOMYSLNA_BEZCZYNNOSC_S = 1800
 DOMYSLNA_SESJA_MAKS_S = 14400
-ZAPAS_STRAZNIKA_S = 120
+ZAPAS_AUTOMATYCZNEGO_ZAMYKANIA_S = 120
 
 
 class BladMaszyn(BladZrodla):
@@ -118,12 +118,12 @@ def _ocen_maszyne(ustawienia: Ustawienia, dziala: bool, sesja: dict[str, Any] | 
         return "uruchamia", None
     if not dziala:
         return "zatrzymana", "Sesja jest nadal otwarta, ale maszyna już nie działa. Zakończ sesję, żeby zwolnić gniazdo."
-    if bezczynna > limit_bezczynnosci + ZAPAS_STRAZNIKA_S:
+    if bezczynna > limit_bezczynnosci + ZAPAS_AUTOMATYCZNEGO_ZAMYKANIA_S:
         return "dziala", (
             f"Nikt nie korzysta z maszyny od {czas_trwania(bezczynna)}, a sesja powinna zostać zamknięta automatycznie po "
             f"{czas_trwania(limit_bezczynnosci)} bezczynności. Automatyczne zamykanie mogło nie zadziałać."
         )
-    if trwa > limit_sesji + ZAPAS_STRAZNIKA_S:
+    if trwa > limit_sesji + ZAPAS_AUTOMATYCZNEGO_ZAMYKANIA_S:
         return "dziala", (
             zakoncz_zdanie(f"Sesja trwa już {czas_trwania(trwa)}, a powinna zostać zamknięta automatycznie po {czas_trwania(limit_sesji)}")
             + " Automatyczne zamykanie mogło nie zadziałać."

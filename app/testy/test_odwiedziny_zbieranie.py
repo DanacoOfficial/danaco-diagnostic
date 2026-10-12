@@ -84,7 +84,7 @@ class TestKlasyfikacji(unittest.TestCase):
         self.assertEqual(grupa_witryny("test.example.pl", "produkcja", ust), GRUPA_TESTOWE)
         self.assertEqual(grupa_witryny("test-app.example.pl", None, ust), GRUPA_TESTOWE)
         self.assertEqual(grupa_witryny("www.test.example.pl", None, ust), GRUPA_TESTOWE)
-        self.assertEqual(grupa_witryny("example.pl", "przedsionek", ust), GRUPA_TESTOWE)
+        self.assertEqual(grupa_witryny("example.pl", "staging", ust), GRUPA_TESTOWE)
         self.assertEqual(grupa_witryny("app.example.pl", "test", ust), GRUPA_TESTOWE)
 
 

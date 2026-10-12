@@ -65,9 +65,9 @@ def polecenie_miejsca_probne(katalog_miejsca: Path, program: Path, konto: str = 
     }
 
 
-def zapisz_atrape_code_cli(katalog: Path, polecenie: dict[str, Any] | None = None, kod: int = 0, blad: str = "") -> Path:
-    """Atrapa polecenia `danaco-code-cli`: wypisuje zapisany wynik `polecenie` (albo komunikat na stderr z kodem wyjścia) i dopisuje argumenty
-    każdego wywołania do `wywolania.txt`. Kolejne wywołanie tej funkcji z tym samym katalogiem zmienia odpowiedź atrapy."""
+def zapisz_mock_code_cli(katalog: Path, polecenie: dict[str, Any] | None = None, kod: int = 0, blad: str = "") -> Path:
+    """Mock polecenia `danaco-code-cli`: wypisuje zapisany wynik `polecenie` (albo komunikat na stderr z kodem wyjścia) i dopisuje argumenty
+    każdego wywołania do `wywolania.txt`. Kolejne wywołanie tej funkcji z tym samym katalogiem zmienia odpowiedź mocka."""
     katalog.mkdir(parents=True, exist_ok=True)
     (katalog / "wynik.json").write_text(json.dumps(polecenie, ensure_ascii=False) if polecenie is not None else "", encoding="utf-8")
     (katalog / "blad.txt").write_text(blad, encoding="utf-8")

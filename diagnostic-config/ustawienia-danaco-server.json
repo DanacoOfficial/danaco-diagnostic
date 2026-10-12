@@ -86,7 +86,7 @@
       {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 995},
       {"typ": "poczta", "host": "mail.danaco-core.pl", "port": 4190},
       {"typ": "https", "nazwa": "e-kancelaria.app: API aplikacji", "adres": "https://e-kancelaria.app/api/health", "tresc": "\"status\":\"ok\"", "grupa": "uslugi"},
-      {"typ": "https", "nazwa": "e-kancelaria.app: most analiz (brama)", "adres": "https://e-kancelaria.app/silnik/stan", "tresc": "\"ok\": true", "grupa": "uslugi"},
+      {"typ": "https", "nazwa": "e-kancelaria.app: proxy analiz", "adres": "https://e-kancelaria.app/silnik/stan", "tresc": "\"ok\": true", "grupa": "uslugi"},
       {"typ": "https", "nazwa": "e-kancelaria.app: API Workera i baza D1", "adres": "https://api.e-kancelaria.app/health", "tresc": "\"db\":true", "grupa": "uslugi"},
       {"typ": "https", "nazwa": "e-kancelaria.app: cennik", "adres": "https://e-kancelaria.app/cennik", "grupa": "uslugi"},
       {"typ": "https", "nazwa": "e-kancelaria.app: przepisy", "adres": "https://e-kancelaria.app/przepisy", "grupa": "uslugi"}

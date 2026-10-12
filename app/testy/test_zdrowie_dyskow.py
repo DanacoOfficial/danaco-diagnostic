@@ -110,7 +110,7 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
         return {d["urzadzenie"]: d for d in self.zbierz()["dyski"]["lista"]}
 
     def cykle(self, liczba: int) -> list[list[dict[str, Any]]]:
-        """Kolejne odczyty dysków, każdy po upływie okresu zapamiętania poprzedniego, na zegarze sterowanym przez atrapę wykonawcy."""
+        """Kolejne odczyty dysków, każdy po upływie okresu zapamiętania poprzedniego, na zegarze sterowanym przez mock wykonawcy."""
         listy = []
         with mock.patch.object(zdrowie_dyskow, "time", SimpleNamespace(monotonic=lambda: self.zegar_s)):
             for _ in range(liczba):

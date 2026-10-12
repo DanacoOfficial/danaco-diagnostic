@@ -278,7 +278,7 @@ krok_prawa() {
 	# Reszta data/ (historia stron) należy do usługi: instalator zmienia tylko sam katalog i jego opis.
 	install -d -m 0755 "$WYJSCIE/data"
 	install -d -m 0700 "$WYJSCIE/data/odwiedziny"
-	# Wyniki strażników aplikacji (pliki JSON zapisywane przez root); usługa tylko je czyta.
+	# Wyniki monitorów aplikacji (pliki JSON zapisywane przez root); usługa tylko je czyta.
 	install -d -m 0755 "$WYJSCIE/data/kontrole"
 	if [ -z "$KORZEN" ]; then
 		chown -R root:root "$WYJSCIE/app" "$LOGI" "$WYJSCIE/README.md"

@@ -1,6 +1,6 @@
 """Cofnięcie zmiany, która UTWORZYŁA plik miejsca w nowym układzie (np. pierwszy zapis `polityka.json`): cofnięcie usuwa taki plik tym samym zapisem
 przez otwarty katalog miejsca i nowym zatwierdzeniem, a odmawia dla `miejsce.json`, dawnego układu i pliku zmienionego później. Testy używają prawdziwej
-funkcji zmian pozycji Code CLI (`config_zmiany.zastosuj_code_cli`) i katalogu Code CLI, a składanie robi atrapa `danaco-code-cli` z `test_config_code_cli_zapis`."""
+funkcji zmian pozycji Code CLI (`config_zmiany.zastosuj_code_cli`) i katalogu Code CLI, a składanie robi mock `danaco-code-cli` z `test_config_code_cli_zapis`."""
 
 import json
 from typing import Any

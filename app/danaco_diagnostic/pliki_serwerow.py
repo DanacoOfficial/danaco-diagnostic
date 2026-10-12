@@ -1,6 +1,6 @@
 """Eksplorator plików po stronie serwera naprawczego: zleca operacje (moduł eksplorator) na tym albo innym serwerze.
 
-Ten serwer: `systemd-run --pipe` uruchamia `danaco-diagnostic pliki <operacja> -` poza piaskownicą usługi (ProtectSystem=full
+Ten serwer: `systemd-run --pipe` uruchamia `danaco-diagnostic pliki <operacja> -` poza sandboxem usługi (ProtectSystem=full
 zablokowałby zapis w /etc i /usr). Inne serwery: osobne połączenie SSH (konto `ssh_konto`) i `sudo -n danaco-diagnostic
 pliki …`; trwałe połączenie odczytu stanu nie jest używane, bo usługa zamyka je, gdy działa tunel, także w trakcie
 operacji na pliku. Operacje tylko do odczytu po zerwanym połączeniu (kod 255) są ponawiane raz. Pobieranie idzie przez jednorazowy token (link otwierany w przeglądarce),
@@ -25,7 +25,7 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
-URUCHOM_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+URUCHOM_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
 ARGUMENT_PARAMETROW = "-"
 LIMIT_OPERACJI_S = 120
 LIMIT_TEKSTU_S = 60
@@ -93,7 +93,7 @@ class PlikiSerwerow:
         self._uruchom = uruchom
         self._blokada = threading.Lock()
         self._pobrania: OrderedDict[str, Pobranie] = OrderedDict()
-        # Program wykonujący operacje na tym serwerze; przedsionek podstawia tu testowaną wersję zamiast zainstalowanej.
+        # Program wykonujący operacje na tym serwerze; staging podstawia tu testowaną wersję zamiast zainstalowanej.
         self.program_lokalny: list[str] = [NAKLADKA]
         self.program_zdalny: list[str] = [NAKLADKA]
 
@@ -105,7 +105,7 @@ class PlikiSerwerow:
         argumenty = [self.grupa, operacja, ARGUMENT_PARAMETROW]
         if serwer == ustawienia.serwer:
             limit = [f"--property=RuntimeMaxSec={max(1, int(limit_s))}"] if limit_s is not None and operacja in OPERACJE_Z_LIMITEM_JEDNOSTKI else []
-            return [*URUCHOM_POZA_PIASKOWNICA, f"--description=danaco-diagnostic-{self.grupa}", *limit, *self.program_lokalny, *argumenty]
+            return [*URUCHOM_POZA_SANDBOX, f"--description=danaco-diagnostic-{self.grupa}", *limit, *self.program_lokalny, *argumenty]
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")

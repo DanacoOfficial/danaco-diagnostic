@@ -14,7 +14,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
 from danaco_diagnostic.ustawienia import Mowa
 
-from .podstawa import polecenie_miejsca_probne, zapisz_atrape_code_cli
+from .podstawa import polecenie_miejsca_probne, zapisz_mock_code_cli
 from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
@@ -32,7 +32,7 @@ class PodstawaApiAsystenta(PodstawaSerwera):
             (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
         (self.katalog / "claude").chmod(0o755)
         self.katalog_miejsca = self.katalog / "miejsce"
-        code_cli = zapisz_atrape_code_cli(self.katalog / "code-cli", polecenie_miejsca_probne(self.katalog_miejsca, self.katalog / "claude"))
+        code_cli = zapisz_mock_code_cli(self.katalog / "code-cli", polecenie_miejsca_probne(self.katalog_miejsca, self.katalog / "claude"))
         ustawienia_asystenta = UstawieniaAsystenta(
             wlaczony=True, code_cli=code_cli, tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
             mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", model_rozpoznawania=self.katalog / "model", google_klucz=self.katalog / "brak-klucza-google"),
@@ -250,13 +250,13 @@ class TestMowyWApi(PodstawaApiAsystenta):
         proces.wyjscie_binarne = json.dumps({"tekst": "Jak się ma serwer?"}).encode()
         self.uruchamiacz.procesy = [proces]
         status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFF-nagranie", naglowki={**self.naglowki, "Content-Type": "audio/webm"})
-        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?", "silnik": "lokalnie"}))
+        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?", "engine": "lokalnie"}))
         self.assertTrue(proces.stdin.getvalue().endswith(b"RIFF-nagranie"))
 
-    def test_rozpoznawanie_google_zwraca_silnik(self) -> None:
+    def test_rozpoznawanie_google_zwraca_engine(self) -> None:
         self.google.dostepny_ = True
         status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=b"RIFF-nagranie", naglowki={**self.naglowki, "Content-Type": "audio/webm"})
-        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?", "silnik": "google"}))
+        self.assertEqual((status, dane), (200, {"ok": True, "tekst": "Jak się ma serwer?", "engine": "google"}))
         self.assertEqual(self.uruchamiacz.uzyte, [])
 
     def test_glosy_i_domyslny_glos(self) -> None:

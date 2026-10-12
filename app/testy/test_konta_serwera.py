@@ -201,7 +201,7 @@ class TestZakladaniaKonta(PodstawaKont):
         self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("bez hasła i bez kluczy SSH", opis["ostrzezenia"][0])
 
-    def test_zalozenie_konta_poza_piaskownica(self) -> None:
+    def test_zalozenie_konta_poza_sandbox(self) -> None:
         wynik = self.wykonaj(self.przygotuj(ks.UTWORZ, self.CEL)["token"])
         self.assertIn("Konto nowy zostało założone", wynik["komunikat"])
         self.assertIn(["useradd", "--create-home", "--home-dir", "/home/nowy", "--user-group", "--shell", "/bin/bash", "nowy"], self.wewnetrzne())

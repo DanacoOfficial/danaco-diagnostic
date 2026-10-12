@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test od początku do końca wersji programu (przedsionek): usługa próbna z katalogu wersji (root, osobny port i katalog
+# Test od początku do końca wersji programu (staging): usługa próbna z katalogu wersji (root, osobny port i katalog
 # roboczy) + scenariusz Playwright na prawdziwych serwerach. Na pozostałych serwerach testowana wersja działa z kopii
 # w /tmp (z ustawieniami tamtego serwera uzupełnionymi o pola nowej wersji), więc cały test sprawdza nowy kod.
 # Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia konto admin z sudo; katalog roboczy, kopie na
@@ -28,16 +28,16 @@ BLOKADA=/run/lock/$JEDNOSTKA.lock
 [ -e "$BLOKADA" ] || (umask 000 && : >> "$BLOKADA")
 exec 9<"$BLOKADA"
 if ! flock -n 9; then
-	echo "Przedsionek ($JEDNOSTKA) jest zajęty przez inne wydanie — czekam na jego koniec…" >&2
-	flock -w 1800 9 || { echo "BŁĄD przedsionek ($JEDNOSTKA) zajęty dłużej niż 30 minut"; exit 1; }
+	echo "Staging ($JEDNOSTKA) jest zajęty przez inne wydanie — czekam na jego koniec…" >&2
+	flock -w 1800 9 || { echo "BŁĄD staging ($JEDNOSTKA) zajęty dłużej niż 30 minut"; exit 1; }
 fi
-# Katalog roboczy próbnej usługi: przedsionek projektu (przy wydaniu) albo katalog tymczasowy.
+# Katalog roboczy próbnej usługi: staging projektu (przy wydaniu) albo katalog tymczasowy.
 ROBOCZY=$(mktemp -d "${DANACO_E2E_KATALOG:-${TMPDIR:-/tmp}}/danaco-e2e.XXXXXX")
 chmod 0755 "$ROBOCZY"
 
 # Serwery z listy produkcji (niewyłączone, z dostępem SSH), na których test działa na plikach.
 mapfile -t SERWERY < <(sudo -n sh -c "$WYBOR_USTAWIEN; exec /usr/bin/python3 -I -c \"\$0\" \"\$u\"" "import json,sys; d=json.load(open(sys.argv[1])); print('\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))")
-ZDALNY="/tmp/danaco-przedsionek-$(basename "$ROBOCZY")"
+ZDALNY="/tmp/danaco-staging-$(basename "$ROBOCZY")"
 # Kontrola lekka (DANACO_E2E_LEKKI=1, `danaco-diagnostic-wydanie wydaj --bez-testow`): usługa próbna z kodu wersji wstaje, odpowiada na
 # /api/zdrowie i podaje stronę (200); bez kopii wersji na drugie serwery i bez scenariusza w przeglądarce.
 [ "${DANACO_E2E_LEKKI:-0}" != 1 ] || SERWERY=()

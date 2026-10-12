@@ -50,7 +50,7 @@ class Odwiedziny:
         self._pobieranie_gsc: Pobieranie | None = None
         self._blokada = threading.Lock()
         self._podreczne: dict[str, tuple[float, dict[str, Any]]] = {}
-        # Program wykonujący zapytania na drugim serwerze; przedsionek podstawia tu testowaną wersję zamiast zainstalowanej.
+        # Program wykonujący zapytania na drugim serwerze; staging podstawia tu testowaną wersję zamiast zainstalowanej.
         self.program_zdalny: list[str] = [NAKLADKA]
 
     # --- wątek zbierania -----------------------------------------------------------------------

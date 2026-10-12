@@ -1,19 +1,20 @@
 """Wersje Code CLI na serwerze dla zakładki Danaco Config: dane aktualizacji z `stan-automatu.json` i akcje „Wróć do poprzedniej” oraz
 ręczne przypięcie przetestowanej wersji.
 
-Automat (`danaco-code-cli automat`) pobiera, testuje na przedsionku i po zaliczonym teście od razu przypina produkcję, więc przycisku
-„Zainstaluj” nie ma: akcja `przypnij-wersje-code-cli` służy do ręcznego przypięcia wersji już przetestowanej na przedsionku, gdy
+Automat (`danaco-code-cli automat`) pobiera, testuje w środowisku staging i po zaliczonym teście od razu przypina produkcję, więc przycisku
+„Zainstaluj” nie ma: akcja `przypnij-wersje-code-cli` służy do ręcznego przypięcia wersji już przetestowanej w staging, gdy
 automat tego nie zrobił (stan `przetestowana-mozna-wdrozyc`). Pliku stanu moduł nie zmienia: zapisuje go wyłącznie `danaco-code-cli`.
 """
 
 import re
 from typing import Any
 
+from . import etapy_code_cli
 from .config_git import ostatnie_wiersze
 from .config_rejestr import stan_automatu
 from .kontekst import BladZrodla, Kontekst, unix_z_iso
 from .opis_akcji import OpisAkcji
-from .poza_piaskownica import uruchom as uruchom_poza_piaskownica
+from .poza_sandbox import uruchom as uruchom_poza_sandbox
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -31,7 +32,7 @@ LIMIT_PRZYPIECIA_S = 120.0
 
 
 def _wersja_etapu(stan: dict[str, Any], etap: str) -> str | None:
-    return (stan.get(etap) or {}).get("wersja")
+    return (etapy_code_cli.odczyt(stan, etap) or {}).get("wersja")
 
 
 def widok(u: Ustawienia, teraz_unix: float) -> dict[str, Any]:
@@ -42,31 +43,31 @@ def widok(u: Ustawienia, teraz_unix: float) -> dict[str, Any]:
     if stan.get("format") != FORMAT_STANU:
         return {"dostepne": False, "serwer": u.serwer, "powod": f"Nieznany format stanu automatu ({stan.get('format')}); program obsługuje format {FORMAT_STANU}."}
     ocena = stan.get("ocena") or {}
-    przedsionek = (stan.get("testy") or {}).get("przedsionek") or {}
-    produkcja = _wersja_etapu(stan, "produkcja")
+    staging = etapy_code_cli.odczyt(stan.get("testy"), etapy_code_cli.STAGING) or {}
+    produkcja = _wersja_etapu(stan, etapy_code_cli.PRODUKCJA)
     poprzednia = (stan.get("poprzednia_produkcja") or {}).get("wersja")
     zapisano = unix_z_iso(stan.get("zapisano"))
     wiek = None if zapisano is None else max(0.0, teraz_unix - zapisano)
-    bledne = [p for p in przedsionek.get("pozycje", []) if p.get("wynik") in ("blad", "uwaga")]
+    bledne = [p for p in staging.get("pozycje", []) if p.get("wynik") in ("blad", "uwaga")]
     wycofana_wczesniej = (stan.get("wycofane") or {}).get(ocena.get("wersja")) if ocena.get("wersja") else None
     return {
         "dostepne": True, "serwer": u.serwer, "format": stan["format"], "zapisano": stan.get("zapisano"), "nieswiezy": wiek is not None and wiek > MAKS_WIEK_STANU_S,
-        "dostepna": stan.get("dostepna"), "przedsionek": stan.get("przedsionek"), "produkcja": stan.get("produkcja"), "poprzednia_produkcja": stan.get("poprzednia_produkcja"),
+        "dostepna": stan.get("dostepna"), "staging": etapy_code_cli.odczyt(stan, etapy_code_cli.STAGING), "produkcja": etapy_code_cli.odczyt(stan, etapy_code_cli.PRODUKCJA), "poprzednia_produkcja": stan.get("poprzednia_produkcja"),
         "wycofane": stan.get("wycofane") or {}, "wymagana_kontrola_produkcji": stan.get("wymagana_kontrola_produkcji"), "automat": stan.get("automat"),
         "aktualizacja": {
             "kod": ocena.get("kod"), "tekst": ocena.get("tekst"), "wersja": ocena.get("wersja"), "alarm": bool(ocena.get("alarm")),
             "przetestowana": ocena.get("kod") == "przetestowana-mozna-wdrozyc", "mozna_przypiac": bool(ocena.get("mozna_wdrozyc")),
             "wycofana_wczesniej": wycofana_wczesniej, "przetestowana_od": ocena.get("produkcja_najwczesniej"),
         },
-        "test_przedsionka": None if not przedsionek else {
-            "wersja": przedsionek.get("wersja"), "czas": przedsionek.get("czas"), "czas_trwania_s": przedsionek.get("czas_trwania_s"), "wynik": przedsionek.get("wynik"),
-            "przyczyny": przedsionek.get("przyczyny") or [], "pozycje_do_uwagi": bledne, "liczba_pozycji": len(przedsionek.get("pozycje", [])),
+        "test_staging": None if not staging else {
+            "wersja": staging.get("wersja"), "czas": staging.get("czas"), "czas_trwania_s": staging.get("czas_trwania_s"), "wynik": staging.get("wynik"),
+            "przyczyny": staging.get("przyczyny") or [], "pozycje_do_uwagi": bledne, "liczba_pozycji": len(staging.get("pozycje", [])),
         },
         "akcje": {
             "wroc": {"dostepna": bool(poprzednia), "wersja": poprzednia, "powod": None if poprzednia else "Historia przypięć nie zawiera poprzedniej wersji produkcji."},
             "przypnij": {
                 "dostepna": bool(ocena.get("mozna_wdrozyc")), "wersja": ocena.get("wersja") if ocena.get("mozna_wdrozyc") else None,
-                "powod": None if ocena.get("mozna_wdrozyc") else "Nie ma wersji przetestowanej na przedsionku i niewdrożonej na produkcję.",
+                "powod": None if ocena.get("mozna_wdrozyc") else "Nie ma wersji przetestowanej w staging i niewdrożonej na produkcję.",
             },
         },
         "produkcja_wersja": produkcja,
@@ -87,16 +88,16 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
             "rada": "Sprawdź timer danaco-code-cli-automat.timer (systemctl list-timers) i dziennik jednostki danaco-code-cli-automat.",
         })
     if aktualizacja["kod"] in ("blad-automatu", "niezaliczona", "wycofana"):
-        przyczyny = automat.get("przyczyny") or (dane.get("test_przedsionka") or {}).get("przyczyny") or []
+        przyczyny = automat.get("przyczyny") or (dane.get("test_staging") or {}).get("przyczyny") or []
         opisy = {
             "blad-automatu": "Ostatni przebieg automatu wersji Code CLI zakończył się błędem; produkcja zostaje bez zmian.",
-            "niezaliczona": f"Test wersji Code CLI {aktualizacja['wersja']} na przedsionku nie został zaliczony; produkcja zostaje bez zmian.",
+            "niezaliczona": f"Test wersji Code CLI {aktualizacja['wersja']} w staging nie został zaliczony; produkcja zostaje bez zmian.",
             "wycofana": f"Wersja Code CLI {aktualizacja['wersja']} została wycofana awaryjnie i czeka na nowy test.",
         }
         wynik.append({
             "klucz": aktualizacja["kod"], "poziom": "krytyczny", "od": automat.get("czas") or dane["zapisano"],
             "tekst": opisy[aktualizacja["kod"]] + (" Przyczyny: " + "; ".join(str(p) for p in przyczyny[:3]) + "." if przyczyny else ""),
-            "rada": "Szczegóły testu są w zakładce Danaco Config › Wersje Code CLI. Po poprawce uruchom ręcznie test przedsionka (danaco-code-cli testuj przedsionek).",
+            "rada": "Szczegóły testu są w zakładce Danaco Config › Wersje Code CLI. Po poprawce uruchom ręcznie test staging (polecenie danaco-code-cli testuj przedsionek).",
         })
     elif aktualizacja["przetestowana"] and aktualizacja["mozna_przypiac"]:
         od = unix_z_iso(aktualizacja["przetestowana_od"])
@@ -104,7 +105,7 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
         if wiek is not None and wiek >= OSTRZEZENIE_NIEWDROZONEJ_S:
             wynik.append({
                 "klucz": "niewdrozona", "poziom": "krytyczny" if wiek >= ALARM_KRYTYCZNY_NIEWDROZONEJ_S else "ostrzezenie", "od": aktualizacja["przetestowana_od"],
-                "tekst": f"Wersja Code CLI {aktualizacja['wersja']} przeszła test na przedsionku, ale nie jest na produkcji od {int(wiek // 86400)} d.",
+                "tekst": f"Wersja Code CLI {aktualizacja['wersja']} przeszła test w staging, ale nie jest na produkcji od {int(wiek // 86400)} d.",
                 "rada": "Automat wdraża takie wersje sam. Przypnij ją ręcznie przyciskiem w zakładce Danaco Config › Wersje Code CLI albo sprawdź, dlaczego automat tego nie zrobił.",
             })
     if dane.get("wymagana_kontrola_produkcji"):
@@ -148,10 +149,10 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(
             f"Wrócić na serwerze {serwer} do poprzedniej wersji Code CLI {zasada['wersja']}?",
             [f"Produkcja przejdzie z wersji {produkcja} na {zasada['wersja']}: nowe uruchomienia miejsc użyją starszej wersji Code CLI, działające sesje zostają na swojej.",
-             f"Wersja {produkcja} zostanie oznaczona jako wycofana i wróci na produkcję dopiero po nowym, zaliczonym teście przedsionka.",
+             f"Wersja {produkcja} zostanie oznaczona jako wycofana i wróci na produkcję dopiero po nowym, zaliczonym teście staging.",
              "Po cofnięciu program uruchomi obowiązkową kontrolę produkcji."],
-            "srednie", "cofnięcie pomija wymóg testu przedsionka, a wycofana wersja nie wróci sama przy najbliższym przebiegu automatu.", "tak",
-            f"Wersję {produkcja} przypnij ponownie przyciskiem „Przypnij” po zaliczonym teście przedsionka.",
+            "srednie", "cofnięcie pomija wymóg testu staging, a wycofana wersja nie wróci sama przy najbliższym przebiegu automatu.", "tak",
+            f"Wersję {produkcja} przypnij ponownie przyciskiem „Przypnij” po zaliczonym teście staging.",
             [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Poprzednia wersja", zasada["wersja"]), ("Polecenie", "danaco-code-cli wroc produkcja")],
         )
     zasada = dane["akcje"]["przypnij"]
@@ -160,8 +161,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     return OpisAkcji(
         f"Przypiąć wersję Code CLI {cel['wersja']} do produkcji na serwerze {serwer}?",
         [f"Produkcja przejdzie z wersji {produkcja} na {cel['wersja']}: nowe uruchomienia miejsc użyją nowej wersji Code CLI.",
-         "Wersja przeszła test przedsionka; skrypt po przypięciu sprawdza produkcję i odmówi, jeśli kontrola przedsionka nie jest aktualna."],
-        "niskie", "wersja jest przetestowana na przedsionku, a poprzednia zostaje do cofnięcia.", "tak",
+         "Wersja przeszła test staging; skrypt po przypięciu sprawdza produkcję i odmówi, jeśli kontrola staging nie jest aktualna."],
+        "niskie", "wersja jest przetestowana w staging, a poprzednia zostaje do cofnięcia.", "tak",
         "Przycisk „Wróć do poprzedniej” przywraca poprzednią wersję produkcji.",
         [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Przypinana wersja", cel["wersja"]), ("Polecenie", f"danaco-code-cli przypnij produkcja {cel['wersja']}")],
     )
@@ -169,7 +170,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 def _uruchom(k: Kontekst, u: Ustawienia, argumenty: list[str], limit_s: float) -> tuple[int, str]:
     try:
-        return uruchom_poza_piaskownica(k, [str(u.danaco_config.program), "--serwer", u.serwer, *argumenty], limit_s)
+        return uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--serwer", u.serwer, *argumenty], limit_s)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", str(blad)) from blad
 

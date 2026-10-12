@@ -99,7 +99,7 @@ class TestOdstepstw(PodstawaZgodnosci):
     def test_brak_strict_mcp_i_inne_konto_i_klucz_api(self) -> None:
         argv = [a for a in self.argv_bez() if a != "--strict-mcp-config"]
         niezgodne = self.niezgodne(self.ocen(self.uruchomienie(argv=argv, konto="agent", uwierzytelnienie="klucz-api")))
-        self.assertEqual(sorted(niezgodne), ["konta i tokeny", "piaskownica", "serwery MCP"])
+        self.assertEqual(sorted(niezgodne), ["konta i tokeny", "sandbox", "serwery MCP"])
 
     def test_zmienne_znacznik_katalog_konfiguracji_i_podagenci(self) -> None:
         polecenie = json.loads((self.katalog_zlozony / "polecenie.json").read_text(encoding="utf-8"))
@@ -118,7 +118,7 @@ class TestOdstepstw(PodstawaZgodnosci):
     def test_plik_ustawien_zmieniony_poza_skladaniem_dotyka_hookow_i_skilli(self) -> None:
         self.zloz(zmien={"ustawienia.json": '{"hooks": {}}\n'})
         niezgodne = self.niezgodne(self.ocen(self.uruchomienie()))
-        self.assertEqual(sorted(niezgodne), ["hooki", "skille i wtyczki"])
+        self.assertEqual(sorted(niezgodne), ["hooki", "skille i pluginy"])
 
     def test_sprzecznosc_zmiennej_i_plikow_miejsca(self) -> None:
         polecenie = json.loads((self.katalog_zlozony / "polecenie.json").read_text(encoding="utf-8"))

@@ -17,14 +17,14 @@ from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_atrape, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
 SCIEZKA_MIEJSCA = "danaco-code-cli-config/danaco-diagnostic/asystent"
 
 
 class Serwer:
-    """Jeden serwer próbny: repozytorium `danaco-config`, magazyn Code CLI, atrapa programu i ustawienia."""
+    """Jeden serwer próbny: repozytorium `danaco-config`, magazyn Code CLI, mock programu i ustawienia."""
 
     def __init__(self, katalog: Path, nazwa: str, repozytorium: Path | None = None, sasiedzi: list[dict[str, Any]] | None = None, publikacja: bool = True) -> None:
         self.katalog = katalog
@@ -33,7 +33,7 @@ class Serwer:
         self.korzen = repozytorium or zbuduj_repozytorium(
             katalog, {ID: self.pola_poczatkowe()}, {ID: {"instrukcja": "Pracuj po polsku.", "zasady": "Nie ujawniaj sekretów."}},
         )
-        self.program = zapisz_atrape(katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
+        self.program = zapisz_mock(katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
         self.u: Ustawienia = z_slownika({
             "serwer": nazwa, "serwer_akcji": "danaco-nexus", "wyjscie": str(katalog / "wyjscie"), "sasiedzi": sasiedzi or [], "email_wlasciciela": "wlasciciel@example.org",
             "danaco_config": {
@@ -332,7 +332,7 @@ class TestZapisu(PodstawaZapisu):
             git(self.s.korzen, "commit", "--quiet", "-am", "Cudze zatwierdzenie w trakcie próby")
             return 1, "próba niezgodna"
 
-        with mock.patch.object(zapis, "uruchom_poza_piaskownica", proba_z_cudzym_zatwierdzeniem):
+        with mock.patch.object(zapis, "uruchom_poza_sandbox", proba_z_cudzym_zatwierdzeniem):
             blad = self.odmowa(self.zapisz, propozycja)
         self.assertIn("została cofnięta", blad.komunikat)
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")

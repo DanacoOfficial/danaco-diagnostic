@@ -146,7 +146,7 @@ class ObslugaBanneru(socketserver.BaseRequestHandler):
 
 
 class ZasobyDostepu:
-    """Konta, katalogi, atrapa poleceń systemu i gniazdo „sshd” w katalogu testu; dołączana do podstaw testów."""
+    """Konta, katalogi, mock poleceń systemu i gniazdo „sshd” w katalogu testu; dołączana do podstaw testów."""
 
     def setUp(self) -> None:
         super().setUp()  # type: ignore[misc]

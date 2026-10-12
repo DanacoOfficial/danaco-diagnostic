@@ -28,7 +28,9 @@ from .ustawienia import Ustawienia
 
 SEKCJE_TRESCI = ("tozsamosc", "instrukcja", "zasady", "styl", "produkt")
 NAZWA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-PLIK_STANU_AUTOMATU = "stan-automatu.json"
+# Plik stanu automatu aktualizacji w magazynie Code CLI: nowa nazwa z planu zmiany nazw pierwsza, dotychczasowa druga (czytane obie do zmiany w danaco-code-cli).
+PLIKI_STANU_AUTOMATU = ("autoupdate-state.json", "stan-automatu.json")
+PLIK_STANU_AUTOMATU = PLIKI_STANU_AUTOMATU[1]
 PLIK_WYJATKOW = "wyjatki.json"
 MAKS_ROZMIAR_JSON_B = 1 << 20
 LIMIT_GIT_S = 15.0
@@ -235,8 +237,11 @@ def stan_zlozony(u: Ustawienia, projekt: str, miejsce: str) -> dict[str, Any] | 
 
 
 def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
-    dane = czytaj_json(u.danaco_config.magazyn / PLIK_STANU_AUTOMATU)
-    return dane if isinstance(dane, dict) else None
+    for nazwa in PLIKI_STANU_AUTOMATU:
+        dane = czytaj_json(u.danaco_config.magazyn / nazwa)
+        if isinstance(dane, dict):
+            return dane
+    return None
 
 
 SERWERY_MIEJSC = ("danaco-server", "danaco-nexus")

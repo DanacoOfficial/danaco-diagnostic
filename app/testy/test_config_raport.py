@@ -226,8 +226,9 @@ class TestNaruszen(PodstawaRaportu):
 class TestSekcjiStanuIAlarmow(PodstawaRaportu):
     def test_sekcja_stanu_jest_krotka_i_zawiera_naruszenia(self) -> None:
         self.dodaj_obce()
-        zapisz_json(self.magazyn / "stan-automatu.json", stan_automatu_probny())
         k = self.kontekst(self.u)
+        # Sekcja liczy wiek stanu automatu od zegara kontekstu, więc stan jest zapisany względem niego (stały dzień w fiksturze starzeje się i daje „stan-nieswiezy”).
+        zapisz_json(self.magazyn / "stan-automatu.json", stan_automatu_probny(zapisano=cr.iso(k.teraz_unix() - 60)))
         sekcja = cr.sekcja_stanu(k)
         self.assertTrue(sekcja["dostepne"])
         self.assertEqual(sekcja["rejestr"], {"miejsc": 1, "blad": None})

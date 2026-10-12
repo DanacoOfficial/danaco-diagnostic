@@ -1,6 +1,6 @@
 """Konta użytkowników serwera: odczyt z /etc, zakładanie, blokowanie i grupy.
 
-Zmiany zapisują /etc/passwd, /etc/shadow i /etc/group, więc idą przez `poza_piaskownica`. Konto blokuje się datą
+Zmiany zapisują /etc/passwd, /etc/shadow i /etc/group, więc idą przez `poza_sandbox`. Konto blokuje się datą
 wygaśnięcia, bo wtedy nie zalogują się ani hasłem, ani kluczem SSH.
 """
 
@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import dostep, krytyczne, poza_piaskownica
+from . import dostep, krytyczne, poza_sandbox
 from .kontekst import Kontekst, iso
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -459,9 +459,9 @@ def _polecenie_grupy(akcja: str, cel: dict[str, Any]) -> list[str]:
 
 
 def _uruchom_zmiane(k: Kontekst, argv: list[str], opis: str) -> None:
-    kod, tekst = poza_piaskownica.uruchom(k, argv, LIMIT_POLECENIA_S)
+    kod, tekst = poza_sandbox.uruchom(k, argv, LIMIT_POLECENIA_S)
     if kod != 0:
-        raise BladAkcji("blad-wykonania", f"{opis} System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
+        raise BladAkcji("blad-wykonania", f"{opis} System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
 
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:

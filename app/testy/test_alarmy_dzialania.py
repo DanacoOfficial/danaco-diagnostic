@@ -516,7 +516,7 @@ class TestPowiadomienPrzyWyciszeniu(PrzypadekZKatalogiem):
         self.assertEqual(self.przesun_i_sprawdz(180, stan), [f"danaco-nexus|{ID_KOPII}"])
 
 
-class MostDoDrugiegoSerwera:
+class ProxyDoDrugiegoSerwera:
     """Zastępuje podpisane polecenie serwera naprawczego: akcja wykonuje się na `Akcje` drugiego serwera, na jego katalogu danych."""
 
     def __init__(self, cel: Akcje) -> None:
@@ -539,8 +539,8 @@ class TestWyciszeniaNaDwochSerwerach(PodstawaAkcji):
         katalog_drugiego.mkdir()
         self.u_drugiego = ustawienia_probne(katalog_drugiego, serwer="danaco-server", sasiedzi=[{"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:8960"]}])
         self.akcje_drugiego = Akcje(self.u_drugiego, self.uw, self.sasiedzi, wykonawca=self.wykonawca, sciezka_zrzutu_pamieci=str(katalog_drugiego / "drop_caches"))
-        self.most = MostDoDrugiegoSerwera(self.akcje_drugiego)
-        self.akcje.sasiedzi = self.most
+        self.proxy = ProxyDoDrugiegoSerwera(self.akcje_drugiego)
+        self.akcje.sasiedzi = self.proxy
         self.wyslane: list[EmailMessage] = []
         poczta = Poczta(UstawieniaPoczty("poczta.example.pl", 587, "noreply@example.pl", self.katalog / "h"), wyslij_smtp=self.wyslane.append)
         self.zegar_powiadomien = FalszywyZegar(time.time())
@@ -568,7 +568,7 @@ class TestWyciszeniaNaDwochSerwerach(PodstawaAkcji):
         self.stan_drugiego()
         przygotowanie = self.przygotuj(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "4h"}, serwer="danaco-server")
         self.wykonaj(przygotowanie["token"])
-        self.assertEqual([(s, t["akcja"], t["tryb"]) for s, t in self.most.wyslane], [("danaco-server", wyciszenia_alarmow.WYCISZ, "przygotuj"), ("danaco-server", wyciszenia_alarmow.WYCISZ, "wykonaj")])
+        self.assertEqual([(s, t["akcja"], t["tryb"]) for s, t in self.proxy.wyslane], [("danaco-server", wyciszenia_alarmow.WYCISZ, "przygotuj"), ("danaco-server", wyciszenia_alarmow.WYCISZ, "wykonaj")])
         teraz = time.time()
         self.assertEqual(set(wyciszenia_alarmow.aktywne(self.u_drugiego, teraz)), {ID_DYSKU})
         self.assertEqual(wyciszenia_alarmow.aktywne(self.u, teraz), {})

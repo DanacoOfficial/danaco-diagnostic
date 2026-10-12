@@ -1,4 +1,4 @@
-"""Polecenia wykonywane poza piaskownicą usługi.
+"""Polecenia wykonywane poza sandboxem usługi.
 
 Jednostka usługi ma `ProtectSystem=full`, więc /etc i /usr są dla niej tylko do odczytu, a konta, zapora i grupy
 zapisują właśnie tam. Polecenie uruchomione przez `systemd-run` działa w osobnej jednostce menedżera systemd, bez tych
@@ -8,13 +8,13 @@ i zapisuje go w dzienniku. Wynik zawiera także komunikaty błędów, bo to one 
 
 from .kontekst import Kontekst
 
-POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
+POLECENIE_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
 LIMIT_DOMYSLNY_S = 30.0
 
 
 def uruchom(k: Kontekst, argv: list[str], limit_s: float = LIMIT_DOMYSLNY_S) -> tuple[int, str]:
-    """Kod wyjścia i połączone wyjście (stdout oraz stderr) polecenia `argv` uruchomionego poza piaskownicą."""
-    return k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *POLECENIE_POZA_PIASKOWNICA, *argv], limit_s)
+    """Kod wyjścia i połączone wyjście (stdout oraz stderr) polecenia `argv` uruchomionego poza sandboxem."""
+    return k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *POLECENIE_POZA_SANDBOX, *argv], limit_s)
 
 
 def ostatni_wiersz(tekst: str, domyslny: str = "brak opisu błędu") -> str:

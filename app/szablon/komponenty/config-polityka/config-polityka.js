@@ -106,13 +106,13 @@ function dodajHook() {
 function blokHookow(dane) {
   const n = stanPolityki.nowyHook;
   const wiersze = Object.entries(stanPolityki.biezace.hooks).flatMap(([zdarzenie, grupy]) => grupy.flatMap((grupa, g) => tablica(grupa.hooks).map((hook, i) => ({ zdarzenie, g, i, matcher: grupa.matcher || "", polecenie: hook.command, limit: hook.timeout }))));
-  return blok({ klucz: "config-polityka-hooki", tytul: "Hooki polityki", klasaTytulu: "k-tytul-karty", podtytul: "Hooki chronione (straże i hooki sesji serwera) są zablokowane: nie można ich usunąć ani zmienić. Nowy hook musi być programem z /usr/local/sbin, który ma wiersz w manifeście serwera." },
+  return blok({ klucz: "config-polityka-hooki", tytul: "Hooki polityki", klasaTytulu: "k-tytul-karty", podtytul: "Hooki chronione (guardy i hooki sesji serwera) są zablokowane: nie można ich usunąć ani zmienić. Nowy hook musi być programem z /usr/local/sbin, który ma wiersz w manifeście serwera." },
     h("ul", { klasa: "config-polityka-hooki", klucz: "polityka|hooki|" + stanPolityki.numer }, wiersze.map((w) => {
       const zablokowany = chroniony(dane, w.polecenie);
       return h("li", { klasa: "config-polityka-hook", klucz: "polityka|hook|" + w.zdarzenie + "|" + w.g + "|" + w.i },
         h("strong", null, w.zdarzenie), w.matcher ? h("span", { klasa: "przyciszone" }, " (" + w.matcher + ")") : null, h("code", { klasa: "config-polityka-polecenie" }, w.polecenie),
         w.limit ? h("span", { klasa: "przyciszone" }, w.limit + " s") : null,
-        zablokowany ? plakietka("info", "chroniony", "Straż albo hook sesji serwera: nie można go usunąć.", null)
+        zablokowany ? plakietka("info", "chroniony", "Guard albo hook sesji serwera: nie można go usunąć.", null)
           : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", etykieta: "Usuń hook " + w.polecenie, opis: "Usuwa hook z polityki po zapisie.", onclick: () => usunHook(w.zdarzenie, w.g, w.i) }, "Usuń"));
     })),
     h("div", { klasa: "config-polityka-nowy", klucz: "polityka|nowy-hook|" + stanPolityki.numer },

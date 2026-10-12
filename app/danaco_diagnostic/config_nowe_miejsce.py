@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from . import config_zakres as z
+from . import etapy_code_cli
 from .config_git import PLIKI_NOWEGO_UKLADU
 from .config_zakres import KATALOG_CODE_CLI, KATALOG_PROMPT, SERWERY, Zmiana
 from .kontekst import Kontekst
@@ -20,7 +21,8 @@ from .uwierzytelnianie import BladAkcji
 
 KATALOG_SZABLONOW = f"{KATALOG_CODE_CLI}/szablony"
 URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe")
-ETAPY = ("produkcja", "przedsionek")
+# Etapy wersji w oknie założenia miejsca; do pliku miejsca trafia nazwa, którą przyjmuje składanie (`etapy_code_cli.NAZWA_ZAPISU`).
+ETAPY = (etapy_code_cli.PRODUKCJA, etapy_code_cli.STAGING)
 ZAKRESY = ("serwer", "projekt")
 WZOR_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}\Z")
 MAKS_NAZWY = 80
@@ -119,11 +121,12 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
             pwd.getpwnam(konto)
         except KeyError as blad:
             raise BladAkcji("zle-zadanie", f"Konta „{konto}” nie ma na serwerze {u.serwer}.") from blad
-    wersja = zadanie.get("wersja", "produkcja")
+    etap = etapy_code_cli.kanoniczny(zadanie.get("wersja", etapy_code_cli.PRODUKCJA))
     zakres = zadanie.get("zakres", "projekt")
     dni = zadanie.get("pamiec_dni", DOMYSLNA_PAMIEC_DNI)
-    if wersja not in ETAPY or zakres not in ZAKRESY or isinstance(dni, bool) or not isinstance(dni, int) or not 1 <= dni <= 365:
-        raise BladAkcji("zle-zadanie", "Wersja to produkcja albo przedsionek, zakres to serwer albo projekt, pamięć to liczba dni od 1 do 365.")
+    if etap is None or zakres not in ZAKRESY or isinstance(dni, bool) or not isinstance(dni, int) or not 1 <= dni <= 365:
+        raise BladAkcji("zle-zadanie", "Wersja to produkcja albo staging, zakres to serwer albo projekt, pamięć to liczba dni od 1 do 365.")
+    wersja = etapy_code_cli.NAZWA_ZAPISU[etap]
 
     szablon_pliki = {n: z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") for n in PLIKI_NOWEGO_UKLADU
                      if z.czytaj_tekst(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") is not None}

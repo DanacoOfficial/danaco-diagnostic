@@ -4,11 +4,11 @@ Polityka obowiązuje w każdej sesji każdego konta na serwerze (`/etc/claude-co
 1. Edytowalne są cztery klucze: `env`, `language`, `claudeMdExcludes` i `hooks`; innych kluczy panel nie dodaje (obecne zostają bez zmian).
 2. Pozycje zabronione w katalogu Code CLI (zmienne, ustawienia i ich zakazane wartości) są odrzucane także w polityce; zmienne nie przyjmują wartości
    wyglądających na sekret.
-3. Hooki: polecenie musi leżeć w `/usr/local/sbin` i mieć wiersz w manifeście `danaco-serwer-config`; hooki chronione (straże, hooki sesji, języka, sekretów
+3. Hooki: polecenie musi leżeć w `/usr/local/sbin` i mieć wiersz w manifeście `danaco-serwer-config`; hooki chronione (guardy, hooki sesji, języka, sekretów
    i pracy) nie mogą zniknąć ani zmienić zdarzenia, dopasowania lub polecenia. Lista chronionych programów jest daną (`managed/chronione-hooki.json`), a bez niej
    obowiązuje lista wbudowana.
 4. Przed zapisem kandydat przechodzi wdrożenie próbne `danaco-zarzadzane-wdroz --proba` (kontrola składni, manifestu hooków, wartości tajnych w `env` i testy
-   straży) w kopii próbnej repozytorium oraz złożenie miejsc, które przejmują politykę serwera.
+   guardów) w kopii próbnej repozytorium oraz złożenie miejsc, które przejmują politykę serwera.
 """
 
 import re
@@ -20,12 +20,13 @@ from . import config_katalog, config_proba, config_zakres as z, config_zmiany
 from .config_git import uruchom_polaczone
 from .config_zakres import KATALOG_CODE_CLI, SERWERY, Zmiana
 from .kontekst import BladZrodla, Kontekst
-from .poza_piaskownica import uruchom as uruchom_poza_piaskownica
+from .poza_sandbox import uruchom as uruchom_poza_sandbox
 from .repozytorium_konfiguracji import WZORZEC_SEKRETU
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 KLUCZE_EDYTOWALNE = ("env", "language", "claudeMdExcludes", "hooks")
+# Nazwy programów hooków w `/usr/local/sbin`; `danaco-straze-hook` to dotychczasowa nazwa hooka polityki (guard), którą zmienia dopiero etap hooków planu zmiany nazw.
 CHRONIONE_DOMYSLNE = (
     "danaco-straze-hook", "danaco-praca-hook", "danaco-sesja-hook", "danaco-jezyk-hook", "danaco-secrets-hook", "danaco-po-zapisie-hook",
     "danaco-programs-hook", "danaco-jednokrotne-testy-hook",
@@ -176,7 +177,7 @@ def _sprawdz_hooki(u: Ustawienia, serwer: str, hooki: Any, obecne: Any) -> dict[
     nowe = {(h["zdarzenie"], h["matcher"], h["polecenie"]) for h in _hooki_plaskie(hooki)}
     for h in _hooki_plaskie(obecne):
         if _program(h["polecenie"]) in chronione and (h["zdarzenie"], h["matcher"], h["polecenie"]) not in nowe:
-            raise BladAkcji("cel-niedozwolony", f"Hooka {_program(h['polecenie'])} (zdarzenie {h['zdarzenie']}) nie można usunąć ani zmienić: to straż albo hook sesji serwera.")
+            raise BladAkcji("cel-niedozwolony", f"Hooka {_program(h['polecenie'])} (zdarzenie {h['zdarzenie']}) nie można usunąć ani zmienić: to guard albo hook sesji serwera.")
     return hooki
 
 
@@ -254,20 +255,20 @@ def proba_wdrozenia(k: Kontekst, u: Ustawienia, serwer: str, pliki: dict[str, st
 
 
 def wdroz_polityke(k: Kontekst, u: Ustawienia, serwer: str) -> dict[str, Any]:
-    """Wdraża zatwierdzoną politykę serwera do `/etc/claude-code` (skrypt repozytorium jako root poza piaskownicą usługi), a potem sprawdza zgodność
+    """Wdraża zatwierdzoną politykę serwera do `/etc/claude-code` (skrypt repozytorium jako root poza sandboxem usługi), a potem sprawdza zgodność
     (`--sprawdz`, 0 różnic). Dotyczy serwera, na którym działa usługa."""
     if serwer != u.serwer:
         raise BladAkcji("cel-niedozwolony", f"Politykę serwera {serwer} wdraża usługa działająca na tym serwerze.")
     skrypt = str(u.danaco_config.korzen / WDROZENIE)
     try:
-        kod, wyjscie = uruchom_poza_piaskownica(k, ["/bin/bash", skrypt, "--serwer", serwer], LIMIT_WDROZENIA_S)
+        kod, wyjscie = uruchom_poza_sandbox(k, ["/bin/bash", skrypt, "--serwer", serwer], LIMIT_WDROZENIA_S)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Nie udało się wdrożyć polityki: {blad}") from blad
     if kod != 0:
         powod = " ".join(w.strip() for w in wyjscie.splitlines() if w.strip())[-500:]
         raise BladAkcji("blad-wykonania", f"Wdrożenie polityki nie powiodło się, poprzednia polityka zostaje (skrypt sprawdza zmianę przed zapisem). Powód: {powod}")
     try:
-        kod, wyjscie = uruchom_poza_piaskownica(k, ["/bin/bash", skrypt, "--serwer", serwer, "--sprawdz"], LIMIT_WDROZENIA_PROBNEGO_S)
+        kod, wyjscie = uruchom_poza_sandbox(k, ["/bin/bash", skrypt, "--serwer", serwer, "--sprawdz"], LIMIT_WDROZENIA_PROBNEGO_S)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Polityka wdrożona, ale nie udało się jej sprawdzić: {blad}") from blad
     if kod != 0:

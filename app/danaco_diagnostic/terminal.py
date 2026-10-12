@@ -1,6 +1,6 @@
 """Terminal w przeglądarce: powłoka konta `admin` na tym serwerze albo na innym serwerze z listy, na pseudoterminalu (PTY) usługi.
 
-Ten serwer: `systemd-run --pty` uruchamia `bash -l` jako `admin` w osobnej jednostce przejściowej, poza piaskownicą usługi
+Ten serwer: `systemd-run --pty` uruchamia `bash -l` jako `admin` w osobnej jednostce przejściowej, poza sandboxem usługi
 (ProtectSystem=full, brak NoNewPrivileges), więc `sudo` działa, a powłoka logowania czyta /etc/profile i profile.d (PATH, TMPDIR).
 Nie ma sesji PAM ani logind, więc procesy powłoki zostają w cgroupie jednostki (`runuser -l` przenosi je do session-N.scope, poza jednostkę):
 zamknięcie zatrzymuje całą jednostkę, także procesy, które powłoka zostawiła w tle. Inne serwery: `ssh -tt` kontem

@@ -372,16 +372,16 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
 
     def test_ten_serwer_czyta_bez_ssh(self) -> None:
         serwisy, wywolania = self.odczyt(FalszywyProces(0, b"{}"))
-        with mock.patch.object(zs, "szczegoly", return_value={"zadanie": "x.timer"}) as atrapa:
+        with mock.patch.object(zs, "szczegoly", return_value={"zadanie": "x.timer"}) as zastapienie:
             self.assertEqual(serwisy.szczegoly("danaco-nexus", "x.timer"), {"zadanie": "x.timer"})
-        atrapa.assert_called_once()
+        zastapienie.assert_called_once()
         self.assertEqual(wywolania, [])
 
 
 class TestPoleceniaPowloki(PrzypadekZKatalogiem):
-    def wywolaj(self, parametry: str, **atrapa: Any) -> tuple[int, str, str]:
+    def wywolaj(self, parametry: str, **zastapienie: Any) -> tuple[int, str, str]:
         wyjscie, bledy = io.StringIO(), io.StringIO()
-        with mock.patch.object(zs, "szczegoly", **atrapa), contextlib.redirect_stdout(wyjscie), contextlib.redirect_stderr(bledy):
+        with mock.patch.object(zs, "szczegoly", **zastapienie), contextlib.redirect_stdout(wyjscie), contextlib.redirect_stderr(bledy):
             kod = polecenia.polecenie_zadania_szczegoly(ustawienia_probne(self.katalog), argparse.Namespace(parametry=parametry))
         return kod, wyjscie.getvalue(), bledy.getvalue()
 

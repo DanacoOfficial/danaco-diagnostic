@@ -11,15 +11,15 @@ from .test_alarmy import stan_zdrowy
 TERAZ = datetime(2026, 10, 8, 12, 0, tzinfo=timezone.utc)
 
 
-def wynik_strazy(*kontrole: dict, zmierzono: float | None = None, waznosc_s: int = 300, zrodlo: str = "e-kancelaria") -> dict:
+def wynik_monitora(*kontrole: dict, zmierzono: float | None = None, waznosc_s: int = 300, zrodlo: str = "e-kancelaria") -> dict:
     return {"wersja": 1, "zrodlo": zrodlo, "nazwa": "e-kancelaria.app", "zmierzono": iso(zmierzono or TERAZ.timestamp() - 30),
             "waznosc_s": waznosc_s, "kontrole": list(kontrole)}
 
 
-def kontrola(klucz: str = "most", stan: str = "blad", **pola) -> dict:
-    return {"klucz": klucz, "nazwa": "Most analiz (127.0.0.1:3100)", "stan": stan,
-            "tekst": "Most analiz nie odpowiada na /stan od 2 prób z rzędu." if stan != "ok" else None,
-            "rada": "Sprawdź usługę ekancelaria-most.", "od": "2026-10-08T11:58:00Z", **pola}
+def kontrola(klucz: str = "proxy", stan: str = "blad", **pola) -> dict:
+    return {"klucz": klucz, "nazwa": "Proxy analiz (127.0.0.1:3100)", "stan": stan,
+            "tekst": "Proxy analiz nie odpowiada na /stan od 2 prób z rzędu." if stan != "ok" else None,
+            "rada": "Sprawdź usługę ekancelaria-analysis-proxy.", "od": "2026-10-08T11:58:00Z", **pola}
 
 
 class TestKontroliZewnetrznych(PrzypadekZKatalogiem):
@@ -45,17 +45,17 @@ class TestKontroliZewnetrznych(PrzypadekZKatalogiem):
         self.assertEqual(self.alarmy(), [])
 
     def test_blad_kontroli_to_alarm_krytyczny_a_uwaga_ostrzezenie(self) -> None:
-        self.zapisz(wynik_strazy(kontrola(), kontrola("kolejka", "uwaga", tekst="Kolejka rośnie."), kontrola("pdf", "ok")))
+        self.zapisz(wynik_monitora(kontrola(), kontrola("kolejka", "uwaga", tekst="Kolejka rośnie."), kontrola("pdf", "ok")))
         wynik = {a["id"]: a for a in self.alarmy()}
-        self.assertEqual(set(wynik), {"kontrola:e-kancelaria:most:krytyczny", "kontrola:e-kancelaria:kolejka:ostrzezenie"})
-        krytyczny = wynik["kontrola:e-kancelaria:most:krytyczny"]
-        self.assertEqual(krytyczny["tekst"], "e-kancelaria.app: Most analiz nie odpowiada na /stan od 2 prób z rzędu.")
-        self.assertEqual(krytyczny["rada"], "Sprawdź usługę ekancelaria-most.")
+        self.assertEqual(set(wynik), {"kontrola:e-kancelaria:proxy:krytyczny", "kontrola:e-kancelaria:kolejka:ostrzezenie"})
+        krytyczny = wynik["kontrola:e-kancelaria:proxy:krytyczny"]
+        self.assertEqual(krytyczny["tekst"], "e-kancelaria.app: Proxy analiz nie odpowiada na /stan od 2 prób z rzędu.")
+        self.assertEqual(krytyczny["rada"], "Sprawdź usługę ekancelaria-analysis-proxy.")
         self.assertEqual(krytyczny["od"], "2026-10-08T11:58:00Z")
         self.assertEqual(krytyczny["cel"], "e-kancelaria")
 
     def test_nieswiezy_wynik_to_alarm_krytyczny_bez_starych_kontroli(self) -> None:
-        self.zapisz(wynik_strazy(kontrola(), zmierzono=TERAZ.timestamp() - 600))
+        self.zapisz(wynik_monitora(kontrola(), zmierzono=TERAZ.timestamp() - 600))
         wynik = self.alarmy()
         self.assertEqual([a["id"] for a in wynik], ["kontrola:e-kancelaria:brak-wyniku:krytyczny"])
         self.assertIn("nie przysłał wyniku kontroli od 10 min", wynik[0]["tekst"])
@@ -63,11 +63,11 @@ class TestKontroliZewnetrznych(PrzypadekZKatalogiem):
     def test_plik_nieczytelny_albo_niebezpieczny_to_alarm_krytyczny(self) -> None:
         przypadki = {
             "zly.json": ("{nie json", 0o644),
-            "zapisywalny.json": (json.dumps(wynik_strazy(zrodlo="zapisywalny")), 0o666),
-            "inne-zrodlo.json": (json.dumps(wynik_strazy()), 0o644),
-            "zly-stan.json": (json.dumps(wynik_strazy(kontrola(stan="awaria"), zrodlo="zly-stan")), 0o644),
-            "zly-klucz.json": (json.dumps(wynik_strazy(kontrola("Zły klucz"), zrodlo="zly-klucz")), 0o644),
-            "waznosc.json": (json.dumps(wynik_strazy(waznosc_s=5, zrodlo="waznosc")), 0o644),
+            "zapisywalny.json": (json.dumps(wynik_monitora(zrodlo="zapisywalny")), 0o666),
+            "inne-zrodlo.json": (json.dumps(wynik_monitora()), 0o644),
+            "zly-stan.json": (json.dumps(wynik_monitora(kontrola(stan="awaria"), zrodlo="zly-stan")), 0o644),
+            "zly-klucz.json": (json.dumps(wynik_monitora(kontrola("Zły klucz"), zrodlo="zly-klucz")), 0o644),
+            "waznosc.json": (json.dumps(wynik_monitora(waznosc_s=5, zrodlo="waznosc")), 0o644),
         }
         for nazwa, (tresc, prawa) in przypadki.items():
             self.zapisz(tresc, nazwa, prawa)
@@ -77,15 +77,15 @@ class TestKontroliZewnetrznych(PrzypadekZKatalogiem):
         self.assertIn("zapisywalny dla grupy", wynik["zapisywalny"]["tekst"])
 
     def test_dowiazanie_i_obce_nazwy_sa_pomijane_albo_odrzucane(self) -> None:
-        self.zapisz(wynik_strazy(kontrola()), "cel.dane")
+        self.zapisz(wynik_monitora(kontrola()), "cel.dane")
         os.symlink(self.katalog_kontroli / "cel.dane", self.katalog_kontroli / "e-kancelaria.json")
-        self.zapisz(wynik_strazy(kontrola()), "Duze-Litery.json")
+        self.zapisz(wynik_monitora(kontrola()), "Duze-Litery.json")
         zrodla = kontrole_zewnetrzne.zbierz(self.k)["zrodla"]
         self.assertEqual([z["zrodlo"] for z in zrodla], ["e-kancelaria"])
         self.assertIsNotNone(zrodla[0]["blad"])
 
     def test_dlugi_tekst_jest_przyciety(self) -> None:
-        self.zapisz(wynik_strazy(kontrola(tekst="x" * 2000)))
+        self.zapisz(wynik_monitora(kontrola(tekst="x" * 2000)))
         tekst = kontrole_zewnetrzne.zbierz(self.k)["zrodla"][0]["kontrole"][0]["tekst"]
         self.assertEqual(len(tekst), kontrole_zewnetrzne.MAKS_TEKST)
         self.assertTrue(tekst.endswith("…"))

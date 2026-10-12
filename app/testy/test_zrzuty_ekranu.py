@@ -188,7 +188,7 @@ class TestListyWidokow(unittest.TestCase):
             self.assertIn(f"stan-nawigacja-{temat}", identyfikatory)
 
     def test_kazde_okno_dialogowe_ma_stan_w_zrzutach(self) -> None:
-        # Okna, których stan wymaga dłuższego scenariusza atrapy (konflikt nazw w koszu, zamontowana kopia, maszyna w strefie), są na razie
+        # Okna, których stan wymaga dłuższego scenariusza mocka (konflikt nazw w koszu, zamontowana kopia, maszyna w strefie), są na razie
         # świadomie pominięte.
         pominiete = {"okno-kosza", "okno-przywracania", "okno-wynikow-maszyny"}
         okna = set(re.findall(r'<dialog\b[^>]*\bid="([a-z0-9-]+)"', zloz_szablon(z.SZABLON)))

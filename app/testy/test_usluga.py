@@ -135,8 +135,8 @@ class TestUslugi(PodstawaUslugi):
         pierwszy = json.loads(self.pobierz(port, "/api/stan/lokalny")[2])["zebrano"]
         self.czekaj(lambda: json.loads(self.pobierz(port, "/api/stan/lokalny")[2])["zebrano"] != pierwszy, "kolejna próbka stanu")
 
-    def test_wolne_zbieranie_z_postepem_nie_zatrzymuje_straznika(self) -> None:
-        """Przeciążony serwer wydłuża próbkę ponad dwie minuty, ale każde zakończone polecenie to postęp: wiek dla strażnika liczy się od niego."""
+    def test_wolne_zbieranie_z_postepem_nie_zatrzymuje_watchdoga(self) -> None:
+        """Przeciążony serwer wydłuża próbkę ponad dwie minuty, ale każde zakończone polecenie to postęp: wiek dla watchdoga liczy się od niego."""
         usluga = self.nowa("a", wolny_port())
         with usluga._blokada:
             usluga._ostatnia_probka = time.monotonic() - 300

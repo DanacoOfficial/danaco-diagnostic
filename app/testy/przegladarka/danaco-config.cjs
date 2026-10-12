@@ -126,8 +126,8 @@ async function scenariuszWersji(przegladarka) {
   const server = strona.locator('section[data-klucz="blok|config-wersje-danaco-server"]');
   await nexus.waitFor({ timeout: 15000 });
   const tekstNexusa = await tekst(nexus);
-  wynik("wersje: produkcja, przedsionek i ocena aktualizacji", /Produkcja 2\.1\.296/.test(tekstNexusa) && /Przedsionek 2\.1\.299/.test(tekstNexusa) && /Przetestowana, można wdrożyć/.test(tekstNexusa), tekstNexusa.slice(0, 300));
-  wynik("wersje: wynik testu przedsionka z pozycją do uwagi", /Zaliczony z uwagami/.test(tekstNexusa) && /claude-haiku-5-5/.test(tekstNexusa));
+  wynik("wersje: produkcja, staging i ocena aktualizacji", /Produkcja 2\.1\.296/.test(tekstNexusa) && /Staging 2\.1\.299/.test(tekstNexusa) && /Przetestowana, można wdrożyć/.test(tekstNexusa), tekstNexusa.slice(0, 300));
+  wynik("wersje: wynik testu staging z pozycją do uwagi", /Zaliczony z uwagami/.test(tekstNexusa) && /claude-haiku-5-5/.test(tekstNexusa));
   wynik("wersje: przypięcie dostępne tylko tam, gdzie jest przetestowana wersja", (await nexus.locator("button", { hasText: "Przypnij 2.1.299" }).count()) === 1 && (await server.locator("button", { hasText: "Przypnij" }).count()) === 0);
   wynik("wersje: bez przycisku „Zainstaluj”, z wyjaśnieniem", (await strona.locator("button", { hasText: "Zainstaluj" }).count()) === 0 && /nie ma wersji do ręcznego przypięcia/i.test(await tekst(server)));
   wynik("wersje: powrót do poprzedniej z numerem wersji", (await server.locator("button", { hasText: "Wróć do 2.1.289" }).count()) === 1);

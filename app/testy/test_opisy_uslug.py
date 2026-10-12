@@ -96,6 +96,15 @@ class TestOpisowUslug(unittest.TestCase):
         self.assertEqual(opis.waznosc, WAZNOSC_NARZEDZIE)
         self.assertEqual(opisy_uslug.opisz_kontener("db", "sklep", None).projekt, "sklep")
 
+    def test_jednostki_staging_pod_dawna_i_nowa_nazwa_maja_ten_sam_opis(self) -> None:
+        def opis(nazwa: str):
+            return opisy_uslug.opisz_usluge(nazwa + ".service", "Techniczny opis angielski z jednostki")
+        for dawna, nowa in (("danaco-nexus-przedsionek", "danaco-nexus-staging"), ("danaco-nexus-home-przedsionek", "danaco-nexus-home-staging"),
+                            ("danaco-nexus-worker-przedsionek", "danaco-nexus-worker-staging")):
+            self.assertEqual(opis(dawna), opis(nowa), nowa)
+        self.assertIn("Wersja testowa (staging)", opis("danaco-nexus-worker-staging").tekst)
+        self.assertEqual(opisy_uslug.opisz_usluge("nexus-one@staging.service").waznosc, opisy_uslug.opisz_usluge("nexus-one@przedsionek.service").waznosc)
+
     def test_katalog_uslugi_z_workingdirectory_i_execstart(self) -> None:
         self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "/danaco-nexus/danaco-projects/x/kod"}), "/danaco-nexus/danaco-projects/x/kod")
         self.assertEqual(uslugi.katalog_uslugi({"WorkingDirectory": "!/srv/app"}), "/srv/app")

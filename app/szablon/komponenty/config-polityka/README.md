@@ -3,7 +3,7 @@
 ## Cel
 Okno „Polityka serwera” w zakładce Danaco Config: edycja polityki zarządzanej Code CLI serwera (`danaco-code-cli-config/managed/<serwer>/managed-settings.json`): zmienne środowiska,
 język odpowiedzi, wykluczenia plików CLAUDE.md i hooki (D-15, D-44, D-45). Zabezpieczenia: zmienne zabronione w katalogu Code CLI i wzorce sekretów są odrzucane, hooki chronione
-(straże i hooki sesji) są zablokowane, nowy hook musi mieć program z `/usr/local/sbin` i wiersz w manifeście, a przed zapisem polityka przechodzi wdrożenie próbne. Wdrożenie do
+(guardy i hooki sesji) są zablokowane, nowy hook musi mieć program z `/usr/local/sbin` i wiersz w manifeście, a przed zapisem polityka przechodzi wdrożenie próbne. Wdrożenie do
 `/etc/claude-code` jest osobnym krokiem z oknem potwierdzenia (jeden przycisk, D-48).
 
 ## Kto korzysta

@@ -358,7 +358,7 @@ export const OPISY = {
       witryny: "Strony firmowe i produktowe razem z ich aliasami (przekierowania www i dawne domeny): danaco-group.pl, e-kancelaria.app, danaco-lex.pl i danaco-nexus.pl. Tylko one wchodzą do liczb zbiorczych.",
       uslugi: "Usługi dla klientów: panele, chmury, poczta, konsole i tej strony diagnostyki.",
       wszystkie: "Witryny i usługi razem. Strony testowe, techniczne i zaparkowane nie są wliczane.",
-      testowe: "Strony testowe i przedsionki wydań; domyślnie ukryte, bo nie dotyczą klientów.",
+      testowe: "Strony testowe i środowiska staging wydań; domyślnie ukryte, bo nie dotyczą klientów.",
       techniczne: "Adresy techniczne: konfiguracja poczty (autoconfig, autodiscover, mta-sts), API, MCP i diagnostyka. Odwiedziny ludzi nic tu nie mówią.",
       zaparkowane: "Domeny zaparkowane, które nie pokazują żadnej treści.",
     },

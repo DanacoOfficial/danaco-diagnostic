@@ -3,8 +3,8 @@
 Moduł nie zna okna potwierdzenia ani dziennika akcji — robi to `akcje`, które wywołuje `waliduj_cel`, `przygotuj` (opis dla
 okna) i `wykonaj`. Uruchomienie idzie przez `systemctl start --no-block`, więc zadanie działa pod nadzorem systemd, niezależnie
 od tej usługi i sesji; wynik czytany jest przez chwilę, a dłuższe zadanie kończy się już bez czekania (wynik pokazuje strona).
-Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, czego piaskownica usługi (ProtectSystem=full) nie pozwala, więc
-`systemctl enable/disable` idzie przez `systemd-run` poza piaskownicą.
+Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, czego sandbox usługi (ProtectSystem=full) nie pozwala, więc
+`systemctl enable/disable` idzie przez `systemd-run` poza sandboxem.
 """
 
 import time
@@ -18,7 +18,7 @@ URUCHOM_TERAZ = "uruchom-zadanie-teraz"
 WLACZ = "wlacz-zadanie"
 WYLACZ = "wylacz-zadanie"
 AKCJE_ZADAN = (URUCHOM_TERAZ, WLACZ, WYLACZ)
-POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+POLECENIE_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
 # Tyle czeka na wynik krótkiego zadania; dłuższe zostaje w tle, a strona pokaże jego wynik po zakończeniu.
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0
 ODSTEP_SPRAWDZANIA_S = 0.5
@@ -182,7 +182,7 @@ def _uruchom(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
 
 
 def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
-    kod, _ = k.uruchom([*POLECENIE_POZA_PIASKOWNICA, "systemctl", polecenie, "--now", timer], LIMIT_POLECENIA_S)
+    kod, _ = k.uruchom([*POLECENIE_POZA_SANDBOX, "systemctl", polecenie, "--now", timer], LIMIT_POLECENIA_S)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"System nie wykonał polecenia „{polecenie}” dla zadania {zadania.nazwa_do_pokazania(timer)}.")
     if polecenie == "disable":
@@ -190,7 +190,7 @@ def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
         # inaczej strona zgłaszałaby, że zadanie „nadal jest włączone mimo polecenia wyłączenia”.
         _, stan_pliku = k.uruchom(["systemctl", "is-enabled", timer], LIMIT_POLECENIA_S)
         if stan_pliku.strip() == "enabled-runtime":
-            kod, _ = k.uruchom([*POLECENIE_POZA_PIASKOWNICA, "systemctl", "disable", "--runtime", timer], LIMIT_POLECENIA_S)
+            kod, _ = k.uruchom([*POLECENIE_POZA_SANDBOX, "systemctl", "disable", "--runtime", timer], LIMIT_POLECENIA_S)
             if kod != 0:
                 raise BladAkcji("blad-wykonania", f"System nie wyłączył zadania {zadania.nazwa_do_pokazania(timer)} do ponownego uruchomienia serwera.")
 

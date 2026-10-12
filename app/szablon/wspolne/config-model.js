@@ -3,7 +3,7 @@ export const KARTY_CONFIG = [
   { id: "uruchomienia", tekst: "Uruchomienia", opis: "Co naprawdę uruchomiono: każde użycie Claude na serwerach, także krótkie." },
   { id: "alarmy", tekst: "Alarmy", opis: "Miejsca działające inaczej niż konfiguracja, wywołania spoza rejestru i kod z zaszytą treścią." },
   { id: "raport", tekst: "Raport", opis: "Wszystkie miejsca z binarką, modelem, kontami i zgodnością z konfiguracją." },
-  { id: "wersje", tekst: "Wersje Code CLI", opis: "Wersje na serwerach, wynik testu przedsionka i powrót do poprzedniej." },
+  { id: "wersje", tekst: "Wersje Code CLI", opis: "Wersje na serwerach, wynik testu staging i powrót do poprzedniej." },
   { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana ustawień i treści miejsca z zatwierdzeniem w historii." },
   { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia MCP, polityka serwera, nowe miejsce i wysyłanie zmian na drugi serwer." },
   { id: "historia", tekst: "Historia zmian", opis: "Kto i kiedy zmienił konfigurację miejsc oraz cofnięcie zmiany." },
@@ -26,9 +26,9 @@ export const WYNIKI_ELEMENTU = {
 };
 
 const ELEMENTY_PROFILU = {
-  "instrukcja systemowa": "Instrukcja systemowa", "ustawienia i ich źródła": "Ustawienia i ich źródła", "tryb uprawnień": "Tryb uprawnień", piaskownica: "Piaskownica", narzędzia: "Narzędzia",
+  "instrukcja systemowa": "Instrukcja systemowa", "ustawienia i ich źródła": "Ustawienia i ich źródła", "tryb uprawnień": "Tryb uprawnień", sandbox: "Sandbox", narzędzia: "Narzędzia",
   "serwery MCP": "Serwery MCP", hooki: "Hooki", model: "Model", wysiłek: "Wysiłek", "zmienne środowiska": "Zmienne środowiska", "katalog konfiguracji i pamięć": "Katalog konfiguracji i pamięć",
-  "polityka zarządzana": "Polityka zarządzana", "skille i wtyczki": "Skille i wtyczki", "podagenci i orkiestracja": "Podagenci i orkiestracja", "konta i tokeny": "Konta i tokeny",
+  "polityka zarządzana": "Polityka zarządzana", "skille i pluginy": "Skille i pluginy", "podagenci i orkiestracja": "Podagenci i orkiestracja", "konta i tokeny": "Konta i tokeny",
 };
 
 export const ETYKIETY_KATEGORII = {
@@ -152,7 +152,7 @@ export function poziomOcenyWersji(aktualizacja) {
   return POZIOMY_OCENY_WERSJI[aktualizacja.kod] || "info";
 }
 
-export function wynikTestuPrzedsionka(test) {
+export function wynikTestuStaging(test) {
   if (!test) return { poziom: "neutralna", tekst: "Brak testu" };
   if (test.wynik === "zaliczony") return (test.pozycje_do_uwagi || []).length ? { poziom: "uwaga", tekst: "Zaliczony z uwagami" } : { poziom: "ok", tekst: "Zaliczony" };
   if (test.wynik === "niezaliczony") return { poziom: "krytyczne", tekst: "Niezaliczony" };

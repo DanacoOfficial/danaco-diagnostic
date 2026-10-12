@@ -186,7 +186,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
     def walidacja_caddy_z_dowiazaniem(self, wzgledna: str, cel: Path) -> list[str]:
         """Uruchamia sprawdzenie pliku Caddy w katalogu `k/a/b/caddy` (z kopią roboczą w `k/a/b/robocze`) i zwraca treść pliku
-        w kopii, jak widzi ją walidator; walidator jest atrapą, bo liczy się miejsce zapisu kopii."""
+        w kopii, jak widzi ją walidator; walidator jest mockiem, bo liczy się miejsce zapisu kopii."""
         korzen = self.katalog / "a" / "b" / "caddy"
         robocze = self.katalog / "a" / "b" / "robocze"
         robocze.mkdir(parents=True)
@@ -390,7 +390,7 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
         self.zegar = FalszywyZegar(100.0)
         return PlikiSerwerow(lambda: u, sasiedzi, zegar=self.zegar)
 
-    def test_polecenie_lokalne_poza_piaskownica_i_zdalne_przez_ssh_bez_danych_w_argumentach(self) -> None:
+    def test_polecenie_lokalne_poza_sandbox_i_zdalne_przez_ssh_bez_danych_w_argumentach(self) -> None:
         p = self.pliki()
         lokalne = p.polecenie("danaco-nexus", "lista")
         self.assertEqual(lokalne[:3], ["systemd-run", "--quiet", "--pipe"])

@@ -44,7 +44,7 @@ class TestGrupHostow(unittest.TestCase):
                 self.assertEqual((wynik, nadrzedna_witryny(host, wynik, ustawienia)), (grupa, nadrzedna))
 
     def test_etap_testowy_ma_pierwszenstwo_przed_pozostalymi_regulami(self) -> None:
-        self.assertEqual(grupa_witryny("e-kancelaria.app", "przedsionek", Odwiedziny()), GRUPA_TESTOWE)
+        self.assertEqual(grupa_witryny("e-kancelaria.app", "staging", Odwiedziny()), GRUPA_TESTOWE)
 
     def test_jawne_listy_w_ustawieniach_zmieniaja_klasyfikacje(self) -> None:
         ustawienia = Odwiedziny(witryny=("firma.pl",), aliasy={"stara.pl": "firma.pl"}, uslugi={"poczta.inna.pl": "firma.pl"}, techniczne=("hook.*",), zaparkowane=("parkowana.pl",))

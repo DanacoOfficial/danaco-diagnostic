@@ -505,7 +505,7 @@ class TestWykonaniaZadania(PodstawaZadania):
         self.wykonaj("sprawdz", "import sys; print('E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 123'); sys.exit(100)")
         self.assertEqual(self.wynik()["przyczyna"], "Trwa inna instalacja, spróbuj za kilka minut.")
 
-    def test_odmowa_strazy_pakietow_ma_komunikat_z_nazwami(self) -> None:
+    def test_odmowa_package_guard_ma_komunikat_z_nazwami(self) -> None:
         odmowa = (
             "\n" + "=" * 78 + "\n DANACO: ODMOWA instalacji nowych pakietów na dysku systemowym:\n   libnowa1 narzedzie \n" + "-" * 78 + "\n"
             "E: Sub-process /usr/local/sbin/danaco-straz-pakietow --apt returned an error code (1)\n"
@@ -514,7 +514,7 @@ class TestWykonaniaZadania(PodstawaZadania):
         self.wykonaj("wszystkie", f"import sys; sys.stderr.write({odmowa!r}); sys.exit(100)")
         self.assertEqual(
             self.wynik()["przyczyna"],
-            "Straż pakietów serwera nie pozwoliła zainstalować nowych pakietów: libnowa1 narzedzie. Nowy pakiet systemowy musi najpierw zatwierdzić właściciel serwera.",
+            "Package-guard serwera nie pozwolił zainstalować nowych pakietów: libnowa1 narzedzie. Nowy pakiet systemowy musi najpierw zatwierdzić właściciel serwera.",
         )
 
     def test_brak_programu(self) -> None:

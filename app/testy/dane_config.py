@@ -1,5 +1,5 @@
 """Dane próbne widoków Danaco Config i repozytorium konfiguracji w kształcie odpowiedzi usługi, liczone prawdziwym kodem zaplecza na próbnych
-repozytoriach git, magazynach Code CLI i dziennikach uruchomień (atrapa `danaco-code-cli` jak w testach zaplecza).
+repozytoriach git, magazynach Code CLI i dziennikach uruchomień (mock `danaco-code-cli` jak w testach zaplecza).
 
 Odpowiedzi trafiają do plików JSON czytanych przez serwer próbny API przeglądarkowych scenariuszy i zrzutów ekranu. Skróty rewizji, czasy zatwierdzeń,
 identyfikatory propozycji i ścieżki katalogu testu są po zebraniu zamieniane na stałe wartości, więc te same dane dają te same zrzuty."""
@@ -51,7 +51,8 @@ def _iso(teraz: float, wstecz: float) -> str:
 
 
 def stan_automatu(teraz: float, przetestowana: bool) -> dict[str, Any]:
-    """Stan automatu wersji w formacie 1; z wersją przetestowaną na przedsionku i niewdrożoną na produkcję albo bez aktualizacji."""
+    """Stan automatu wersji w formacie 1 z dotychczasowymi kluczami etapu (`przedsionek`, czytane obok nowego `staging`); z wersją przetestowaną w staging
+    i niewdrożoną na produkcję albo bez aktualizacji."""
     wersja = "2.1.299" if przetestowana else "2.1.296"
     stan: dict[str, Any] = {
         "format": 1, "serwer": SERWER_ZAPISU, "zapisano": _iso(teraz, 3600), "dostepna": {"wersja": wersja, "sprawdzono": _iso(teraz, 3600)},
@@ -61,7 +62,7 @@ def stan_automatu(teraz: float, przetestowana: bool) -> dict[str, Any]:
         "testy": {"przedsionek": {
             "etap": "przedsionek", "wersja": wersja, "czas": _iso(teraz, 31 * 3600 if przetestowana else 7100), "czas_trwania_s": 4.8, "wynik": "zaliczony", "przyczyny": [],
             "pozycje": [
-                {"grupa": "silnik", "nazwa": "wersja programu", "wynik": "ok", "opis": wersja},
+                {"grupa": "code-cli", "nazwa": "wersja programu", "wynik": "ok", "opis": wersja},
                 {"grupa": "model", "nazwa": "claude-haiku-5-5", "wynik": "uwaga", "opis": "jest tylko w katalogu opcji"},
             ],
         }},
@@ -69,7 +70,7 @@ def stan_automatu(teraz: float, przetestowana: bool) -> dict[str, Any]:
     }
     if przetestowana:
         stan["ocena"] = {
-            "kod": "przetestowana-mozna-wdrozyc", "tekst": "Wersja 2.1.299 przeszła test przedsionka i czeka na przypięcie", "mozna_wdrozyc": True, "alarm": False,
+            "kod": "przetestowana-mozna-wdrozyc", "tekst": "Wersja 2.1.299 przeszła test staging i czeka na przypięcie", "mozna_wdrozyc": True, "alarm": False,
             "wersja": wersja, "produkcja_najwczesniej": _iso(teraz, 30 * 3600),
         }
     return stan
@@ -411,13 +412,13 @@ def zapisz_dane(katalog: Path, teraz: float, tmp: Path) -> None:
 def dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
     """Odpowiedzi tras miejsca, podglądu i akcji zapisu dla miejsca w nowym układzie (`danaco-<projekt>-config/<miejsce>/`, dziewięć plików) oraz
     odpowiedź miejsca w dawnym układzie (pozycje Code CLI tylko do odczytu), z prawdziwego kodu zaplecza na próbnych repozytoriach. Zmiany
-    pozycji Code CLI nakłada atrapa `config_zmiany.zastosuj_code_cli` z testów zapisu, więc dane nie zależą od katalogu Code CLI serwera."""
+    pozycji Code CLI nakłada mock `config_zmiany.zastosuj_code_cli` z testów zapisu, więc dane nie zależą od katalogu Code CLI serwera."""
     from danaco_diagnostic import config_zmiany
 
-    from .test_config_code_cli_zapis import atrapa_zastosuj_code_cli
+    from .test_config_code_cli_zapis import mock_zastosuj_code_cli
 
     with mock.patch.object(eksplorator, "nazwy_zmienia_tylko_zaufany", return_value=True), \
-            mock.patch.object(config_zmiany, "zastosuj_code_cli", atrapa_zastosuj_code_cli, create=True):
+            mock.patch.object(config_zmiany, "zastosuj_code_cli", mock_zastosuj_code_cli, create=True):
         return _dane_code_cli(katalog, teraz)
 
 

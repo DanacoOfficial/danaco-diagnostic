@@ -118,7 +118,8 @@ class TestBrakuKatalogu(PodstawaCodeCli):
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("Brak katalogu Code CLI", kontekst.exception.komunikat)
 
-    def test_dawny_plik_silnik_nie_jest_czytany(self) -> None:
+    def test_dawny_plik_zapasowy_nie_jest_czytany(self) -> None:
+        # „silnik.json” to nazwa dawnego pliku zapasowego katalogu sprzed zmiany nazw; test dowodzi, że nie jest już źródłem.
         self.zapisz_katalog(plik="silnik.json")
         bez_nowego = self.code_cli()
         self.assertFalse(bez_nowego["dostepny"], "dawna nazwa pliku nie jest już zapasem katalogu")

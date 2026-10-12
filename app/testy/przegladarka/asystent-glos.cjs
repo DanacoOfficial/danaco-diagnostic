@@ -358,7 +358,7 @@ async function scenariuszWyciszeniaWCzasieCzytania(przegladarka) {
   await kontekst.close();
 }
 
-// Przeglądarka bez gestu użytkownika zostawia AudioContext wstrzymany; atrapa odtwarza to, dopóki ktoś nie kliknie albo nie naciśnie klawisza.
+// Przeglądarka bez gestu użytkownika zostawia AudioContext wstrzymany; mock odtwarza to, dopóki ktoś nie kliknie albo nie naciśnie klawisza.
 const SKRYPT_BLOKADY_DZWIEKU = () => {
   let gest = false;
   for (const zdarzenie of ["pointerdown", "keydown"]) window.addEventListener(zdarzenie, () => { gest = true; }, true);

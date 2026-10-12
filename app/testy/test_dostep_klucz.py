@@ -14,7 +14,7 @@ from .test_dostep import ADRESY_Z, PodstawaDostepu, ZasobyDostepu, odcisk, wiers
 
 
 class ZSshKeygen:
-    """Atrapa `ssh-keygen -l -f`: odcisk liczony z treści klucza w pliku, jak robi to program."""
+    """Mock `ssh-keygen -l -f`: odcisk liczony z treści klucza w pliku, jak robi to program."""
 
     odrzuc_ssh_keygen = False
     inny_odcisk = False

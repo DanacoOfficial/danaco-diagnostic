@@ -31,7 +31,7 @@ NIEZGODNOSC_FUSE = "FUSE version mismatch: got 318, expected 316\nAgent failed t
 
 
 class PodstawaPunktow(PodstawaKopiowania):
-    """Punkt kopii na zwykłych katalogach: montowania w systemie udaje lista, a agent Veeam i `umount` są atrapami."""
+    """Punkt kopii na zwykłych katalogach: montowania w systemie udaje lista, a agent Veeam i `umount` są mockami."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -44,13 +44,13 @@ class PodstawaPunktow(PodstawaKopiowania):
         self.sesje: dict[str, tuple[str, str]] = {ID_SESJI_KOPII: ("Backup", "Success")}
         self.umount = mock.Mock(side_effect=self._umount)
         self.tylko_do_odczytu = mock.Mock()
-        for atrapa in (mock.patch.object(punkty_kopii, "_montowania_pod", side_effect=self._montowania_pod),
+        for zastapienie in (mock.patch.object(punkty_kopii, "_montowania_pod", side_effect=self._montowania_pod),
                        mock.patch.object(punkty_kopii, "_wydziel_katalog_montazu", side_effect=self._wydziel),
                        mock.patch.object(punkty_kopii, "_tylko_do_odczytu", self.tylko_do_odczytu),
                        mock.patch.object(punkty_kopii, "wywolaj_veeamconfig", side_effect=self.agent),
                        mock.patch.object(punkty_kopii, "_umount", self.umount)):
-            atrapa.start()
-            self.addCleanup(atrapa.stop)
+            zastapienie.start()
+            self.addCleanup(zastapienie.stop)
 
     def _montowania_pod(self, katalog: str) -> list[str]:
         return sorted((m for m in self.montowania if punkty_kopii._w_katalogu(m, katalog)), key=len, reverse=True)

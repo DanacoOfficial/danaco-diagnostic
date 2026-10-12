@@ -888,7 +888,7 @@ export function ustawieniaAsystentaUruchom() {
   }
 }
 
-/* --- dyktowanie do pola (jak useDyktowanie.ts w Nexusie): nagranie, rozpoznanie tym samym silnikiem co rozmowa, tekst do poprawienia przed wysłaniem --- */
+/* --- dyktowanie do pola (jak useDyktowanie.ts w Nexusie): nagranie, rozpoznanie tym samym engine co rozmowa, tekst do poprawienia przed wysłaniem --- */
 function asystUstawDyktowanie(stan) {
   ASYST.dyktowanie.stan = stan;
   asystRysujSterowanie();

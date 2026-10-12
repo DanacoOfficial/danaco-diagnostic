@@ -1,7 +1,7 @@
 """Opróżnianie kosza, sesje i dzienniki kopii oraz wstrzymanie pakietów i historia instalacji w prawdziwej przeglądarce.
 
 Odpowiedzi odczytów serwera próbnego (starsze sesje kopii, dziennik sesji, historia apt) powstają tu z prawdziwego kodu usługi,
-na atrapie agenta Veeam i na prawdziwych plikach dziennika apt w katalogu tymczasowym, i trafiają do pliku obok stanu.
+na mocku agenta Veeam i na prawdziwych plikach dziennika apt w katalogu tymczasowym, i trafiają do pliku obok stanu.
 """
 
 import gzip
@@ -87,7 +87,7 @@ def zapisz_historie_apt(katalog: Path) -> None:
 
 
 def przygotuj_dane(katalog: Path) -> dict[str, Any]:
-    """Odczyty z prawdziwego kodu: sesje i dzienniki kopii na atrapie agenta, historia z plików dziennika apt."""
+    """Odczyty z prawdziwego kodu: sesje i dzienniki kopii na mocku agenta, historia z plików dziennika apt."""
     def agent(argv: list[str], _czas_s: float) -> tuple[int, str]:
         polecenie = argv[argv.index("veeamconfig"):]
         if polecenie[1:3] == ["session", "list"]:

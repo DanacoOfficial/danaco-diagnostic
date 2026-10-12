@@ -307,7 +307,7 @@ async function scenariuszPaneluStrumien(przegladarka) {
   wynik("panel: odpowiedź napływa strumieniem, a przycisk „Wyślij” ustępuje „Zatrzymaj”", await strona.locator("[data-asystent-wyslij]:visible").count() === 0);
   await strona.locator("[data-asystent-zatrzymaj]:visible").click();
   await strona.locator("[data-asystent-wyslij]:visible").waitFor({ timeout: 5000 });
-  // Powiadomienie usługi i zamknięcie strumienia docierają do atrapy chwilę po tym, jak strona odcięła odpowiedź.
+  // Powiadomienie usługi i zamknięcie strumienia docierają do mocka chwilę po tym, jak strona odcięła odpowiedź.
   let po = await licznik();
   for (let i = 0; i < 30 && !(po.asystent.zatrzymano === 1 && po.asystent.przerwano >= 1); i += 1) { await pauza(100); po = await licznik(); }
   wynik("panel: „Zatrzymaj” przerywa odpowiedź i powiadamia usługę", po.asystent.zatrzymano === 1 && po.asystent.przerwano >= 1);

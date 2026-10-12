@@ -12,7 +12,7 @@ import re
 import threading
 from typing import Any
 
-from . import fail2ban, krytyczne, ochrona_adresow, poza_piaskownica, porty_dockera
+from . import fail2ban, krytyczne, ochrona_adresow, poza_sandbox, porty_dockera
 from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -131,14 +131,14 @@ def skutek_krytycznej_reguly(ustawienia: Ustawienia, regula: dict[str, Any], por
 
 
 def _odczytaj_status(k: Kontekst) -> dict[str, Any]:
-    kod, tekst = poza_piaskownica.uruchom(k, ["ufw", "status", "numbered"], LIMIT_POLECENIA_S)
+    kod, tekst = poza_sandbox.uruchom(k, ["ufw", "status", "numbered"], LIMIT_POLECENIA_S)
     if kod != 0:
-        raise BladAkcji("blad-wykonania", f"Nie udało się odczytać reguł zapory. System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
+        raise BladAkcji("blad-wykonania", f"Nie udało się odczytać reguł zapory. System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
     return rozbierz_status(tekst)
 
 
 def _domyslne(k: Kontekst) -> dict[str, str]:
-    kod, tekst = poza_piaskownica.uruchom(k, ["ufw", "status", "verbose"], LIMIT_POLECENIA_S)
+    kod, tekst = poza_sandbox.uruchom(k, ["ufw", "status", "verbose"], LIMIT_POLECENIA_S)
     wynik: dict[str, str] = {}
     if kod != 0:
         return wynik
@@ -371,9 +371,9 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 
 def _uruchom_ufw(k: Kontekst, argv: list[str], opis: str) -> str:
-    kod, tekst = poza_piaskownica.uruchom(k, argv, LIMIT_POLECENIA_S)
+    kod, tekst = poza_sandbox.uruchom(k, argv, LIMIT_POLECENIA_S)
     if kod != 0:
-        raise BladAkcji("blad-wykonania", f"{opis} System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
+        raise BladAkcji("blad-wykonania", f"{opis} System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
     return tekst
 
 

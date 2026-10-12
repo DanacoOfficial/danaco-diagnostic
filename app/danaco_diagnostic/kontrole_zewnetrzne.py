@@ -1,6 +1,6 @@
-"""Wyniki kontroli przysyłane przez strażników aplikacji (np. e-kancelaria.app) przez pliki JSON w `data/kontrole/`.
+"""Wyniki kontroli przysyłane przez monitory aplikacji (np. e-kancelaria.app) przez pliki JSON w `data/kontrole/`.
 
-Strażnik aplikacji sprawdza to, czego nie widać z zewnątrz (usługi na pętli zwrotnej, kolejkę zadań, próbny bieg), sam
+Monitor aplikacji sprawdza to, czego nie widać z zewnątrz (usługi na pętli zwrotnej, kolejkę zadań, próbny bieg), sam
 potwierdza awarię kilkoma kolejnymi próbami i zapisuje atomowo plik `<źródło>.json`. Usługa czyta katalog przy każdej
 próbce: kontrola w stanie `blad` daje alarm krytyczny (a więc e-mail i push z serwera naprawczego), `uwaga` ostrzeżenie,
 a plik starszy niż jego `waznosc_s` — alarm krytyczny o braku wyniku. Pliki muszą należeć do roota (albo konta usługi)

@@ -53,11 +53,11 @@ def tekst_sekcji(tekst: str, tytul: str) -> str | None:
     return None
 
 
-ETAPY_APLIKACJI = {"staging": "przedsionek", "production": "produkcja"}
+ETAPY_APLIKACJI = {"staging": "staging", "production": "produkcja"}
 
 
 def miejsce_aplikacji(sciezka: str | None) -> str | None:
-    """Projekt, dla którego działa Code CLI aplikacji, z katalogu konfiguracji albo roboczego (np. „Nexus 1.0 (przedsionek)” dla katalogu etapu `staging`)."""
+    """Projekt, dla którego działa Code CLI aplikacji, z katalogu konfiguracji albo roboczego (np. „Nexus 1.0 (staging)” dla katalogu etapu `staging`)."""
     nazwa = nazwa_projektu(projekt_z_katalogu(sciezka))
     if nazwa is None or sciezka is None:
         return nazwa
@@ -231,7 +231,7 @@ def _program(p: Proces) -> str:
 
 
 def czesc_uruchamiacza(p: Proces, po_pid: dict[int, Proces]) -> bool:
-    """Aplikacja Claude uruchamia Code CLI w piaskownicy: program → `bwrap` → Code CLI. Piaskownica i Code CLI pod nią to ta sama sesja co program
+    """Aplikacja Claude uruchamia Code CLI w sandboxie: program → `bwrap` → Code CLI. Sandbox i Code CLI pod nim to ta sama sesja co program
     na górze, a nie podagenci: bez tego każda sesja miałaby na liście dwa dodatkowe wiersze „podagent”."""
     if not p.claude:
         return False

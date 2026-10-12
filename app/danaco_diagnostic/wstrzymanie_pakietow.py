@@ -2,7 +2,7 @@
 automatyczne aktualizacje, dopóki wstrzymanie nie zostanie zdjęte.
 
 Stan pakietu czytam z bazy dpkg (`dpkg-query`, pierwszy znak `db:Status-Abbrev` to `h` dla wstrzymanego), a zmianę wykonuje
-`apt-mark` poza piaskownicą usługi, bo zapisuje w `/var/lib/dpkg`. Zmiana jest odmawiana, gdy trwa instalacja albo inny program
+`apt-mark` poza sandboxem usługi, bo zapisuje w `/var/lib/dpkg`. Zmiana jest odmawiana, gdy trwa instalacja albo inny program
 trzyma blokadę apt.
 """
 
@@ -10,7 +10,7 @@ import re
 import threading
 from typing import Any
 
-from . import aktualizacje, poza_piaskownica
+from . import aktualizacje, poza_sandbox
 from .kontekst import BladZrodla, Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -86,9 +86,9 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     with _BLOKADA_ZMIAN:
         _sprawdz_mozliwosc(k, akcja, nazwa)
         polecenie = "hold" if akcja == WSTRZYMAJ else "unhold"
-        kod, tekst = poza_piaskownica.uruchom(k, ["apt-mark", polecenie, nazwa], LIMIT_ZMIANY_S)
+        kod, tekst = poza_sandbox.uruchom(k, ["apt-mark", polecenie, nazwa], LIMIT_ZMIANY_S)
         if kod != 0:
-            raise BladAkcji("blad-wykonania", f"Nie udało się zmienić wstrzymania pakietu {nazwa}. System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
+            raise BladAkcji("blad-wykonania", f"Nie udało się zmienić wstrzymania pakietu {nazwa}. System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
         if _stan_pakietu(k, nazwa)["wstrzymany"] != (akcja == WSTRZYMAJ):
             raise BladAkcji("blad-wykonania", f"System przyjął polecenie, ale stan wstrzymania pakietu {nazwa} się nie zmienił.")
     if akcja == WSTRZYMAJ:

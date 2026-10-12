@@ -80,7 +80,7 @@ class Kontekst:
     sekcja_stron: Callable[[], dict[str, Any]] | None = None
     czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
     zapisuje_historie_alarmow: bool = True
-    # Wołane po każdym zakończonym poleceniu i po każdej sekcji próbki: usługa wie dzięki temu, że wolne zbieranie nadal postępuje (strażnik systemd
+    # Wołane po każdym zakończonym poleceniu i po każdej sekcji próbki: usługa wie dzięki temu, że wolne zbieranie nadal postępuje (watchdog systemd
     # restartuje usługę dopiero przy braku postępu, a nie przy próbce wydłużonej przez przeciążony serwer).
     postep: Callable[[], None] = lambda: None
     # Adres, z którego właściciel zlecił bieżącą akcję, i sekret tej akcji (np. nowe hasło konta); sekret nie trafia do dziennika ani do wyświetlenia.

@@ -25,7 +25,7 @@ INTERFEJSY = [
 
 
 class PodstawaBlokad(PodstawaZarzadzania):
-    """Atrapa UFW z numeracją i walidacją pozycji jak w prawdziwym ufw: wiersze IPv4 przed IPv6, pozycja liczona wspólnie."""
+    """Mock UFW z numeracją i walidacją pozycji jak w prawdziwym ufw: wiersze IPv4 przed IPv6, pozycja liczona wspólnie."""
 
     def setUp(self) -> None:
         super().setUp()

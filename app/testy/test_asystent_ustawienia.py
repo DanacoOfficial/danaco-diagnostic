@@ -15,7 +15,7 @@ from danaco_diagnostic.asystent_ustawienia import (
 )
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import sesja_cli, wznowienie, zapisz_atrape_code_cli
+from .podstawa import sesja_cli, wznowienie, zapisz_mock_code_cli
 from .test_asystent import TAJNE_PYTANIE, PodstawaAsystenta, ProcesProbny, tekst_delta, wiersz
 
 POPRAWNA_INSTRUKCJA = "Mów krótko.\n" + ZNACZNIK_GRANICY + "\nKonto {konto}. {serwery}\nStan: {plik_stanu}\n{lista_napraw}\n"
@@ -121,7 +121,7 @@ class TestPlikuUstawien(PodstawaUstawien):
         self.assertEqual(self.asystent.widok_stanu()["model"], "claude-opus-5-5")
 
     def test_widok_ustawien_bez_miejsca_pokazuje_przyczyne(self) -> None:
-        zapisz_atrape_code_cli(self.atrapa_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
+        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
         widok = self.asystent.widok_ustawien()
         self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("diagnostic/asystent", "admin"))
         self.assertIn("brak konfiguracji złożonej", widok["model"]["blad"])

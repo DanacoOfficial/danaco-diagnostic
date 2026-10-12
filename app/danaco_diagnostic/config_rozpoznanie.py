@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
 
+from . import etapy_code_cli
 from .oczyszczanie import maskuj_tekst, oczysc_polecenie
 from .opisy_uslug import nazwa_projektu, projekt_z_katalogu
 from .procesy import jednostka_cgroup
@@ -22,7 +23,7 @@ NARZEDZIA_WBUDOWANE = frozenset({"rg", "ugrep", "bfs"})
 MAKS_ZMIENNYCH = 60
 MAKS_WARTOSCI_ZMIENNEJ = 200
 WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
-WZOR_BIN_ETAPU = re.compile(r"/bin/claude-(przedsionek|produkcja)$")
+WZOR_BIN_ETAPU = re.compile(r"/bin/claude-(" + "|".join(n for nazwy in etapy_code_cli.NAZWY_ETAPU.values() for n in nazwy) + r")$")
 WZOR_MIEJSCA_W_SCIEZCE = re.compile(r"/miejsca/([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)/[^/]+$")
 WZOR_IDENTYFIKATORA_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
 SUBPOLECENIA_BEZ_MODELU = {"doctor", "mcp", "update", "install", "config", "plugin", "plugins", "setup-token", "auth", "migrate-installer", "agents"}
@@ -119,7 +120,7 @@ def rodzaj_binarki(exe: str | None, argv: list[str], magazyn: str) -> str | None
         return "npm"
     if nazwa_exe in ("node", "nodejs", "bun") and len(argv) > 1 and "@anthropic-ai/claude-agent-sdk" in argv[1]:
         return "sdk"
-    if nazwa_exe != "claude" and not re.fullmatch(r"claude-(przedsionek|produkcja)", nazwa_programu) and nazwa_programu != "claude":
+    if nazwa_exe != "claude" and not etapy_code_cli.WZOR_PROGRAMU_ETAPU.fullmatch(nazwa_programu) and nazwa_programu != "claude":
         return None
     sciezka = exe or program
     if magazyn and (sciezka.startswith(magazyn.rstrip("/") + "/")):
@@ -141,7 +142,7 @@ def wersja_binarki(exe: str | None, argv: list[str]) -> str | None:
 def etap_binarki(argv: list[str]) -> str | None:
     """Etap przypięcia, jeśli program wywołano przez dowiązanie `bin/claude-<etap>` (po exe widać już tylko wersję)."""
     dopasowanie = WZOR_BIN_ETAPU.search(argv[0]) if argv else None
-    return dopasowanie.group(1) if dopasowanie else None
+    return etapy_code_cli.kanoniczny(dopasowanie.group(1)) if dopasowanie else None
 
 
 def _plik_albo_tresc(wartosc: str) -> str:

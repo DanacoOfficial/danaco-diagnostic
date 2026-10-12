@@ -2,7 +2,7 @@
 
 `veeamconfig` odpowiada kilka sekund, więc dane odświeża osobny wątek co `CO_ILE_S`, a próbka bierze ostatni wynik.
 Czasy w wyjściu veeamconfig są czasem lokalnym serwera („2026-10-06 22:00”). Przy nieudanej sesji wynik zawiera
-ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”). Wynik zawiera też punkty przywracania (`backup list`
+ostatni wiersz błędu z jej dziennika (np. „Snapshot overflow”). Wynik zawiera też restore points (`backup list`
 i `point list`, tylko odczyt), z których strona montuje podgląd w module punkty_kopii. veeamconfig łączy się z gniazdem
 /var/tmp/veeam/socket, którego usługa nie widzi (PrivateTmp), więc polecenia idą przez `systemd-run --pipe`.
 Moduł tylko czyta: nie uruchamia kopii i niczego nie zmienia w agencie. Starsze sesje i dziennik wybranej sesji strona pobiera
@@ -46,7 +46,7 @@ ROZDZIELACZ_ZADANIA = " - "
 BLEDY_OGOLNE = ("Failed to perform backup", "Processing finished with errors")
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
-POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "-E", "LC_ALL=C")
+POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "-E", "LC_ALL=C")
 
 
 class StanKopii:
@@ -129,7 +129,7 @@ def _retencja_dni(wykonaj: Wykonawca, nazwa: str) -> int | None:
 
 
 def punkty_przywracania(wykonaj: Wykonawca) -> list[dict[str, Any]] | None:
-    """Punkty przywracania wszystkich kopii, od najnowszego; `None`, gdy nie udało się odczytać listy kopii."""
+    """Restore points wszystkich kopii, od najnowszego; `None`, gdy nie udało się odczytać listy kopii."""
     kod, tekst = wykonaj(["veeamconfig", "backup", "list"], LIMIT_POLECENIA_S)
     if kod != 0:
         return None
@@ -155,9 +155,9 @@ def punkty_przywracania(wykonaj: Wykonawca) -> list[dict[str, Any]] | None:
     return punkty
 
 
-def zmierz(wykonaj_w_piaskownicy: Wykonawca) -> dict[str, Any]:
+def zmierz(wykonaj_poza_sandboxem: Wykonawca) -> dict[str, Any]:
     def wykonaj(argv: list[str], czas_s: float) -> tuple[int, str]:
-        return wykonaj_w_piaskownicy([*POZA_PIASKOWNICA, *argv], czas_s)
+        return wykonaj_poza_sandboxem([*POZA_SANDBOX, *argv], czas_s)
 
     kod, tekst = wykonaj(["veeamconfig", "job", "list"], LIMIT_POLECENIA_S)
     if kod != 0:
@@ -200,7 +200,7 @@ def _wykonawca_odczytu(k: Kontekst) -> Wykonawca:
         raise BladZrodla("Na tym serwerze nie ma agenta kopii Veeam.")
 
     def wykonaj(argv: list[str], czas_s: float) -> tuple[int, str]:
-        return k.wykonawca([*POZA_PIASKOWNICA, *argv], czas_s)
+        return k.wykonawca([*POZA_SANDBOX, *argv], czas_s)
 
     return wykonaj
 

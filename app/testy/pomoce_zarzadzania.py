@@ -1,19 +1,19 @@
-"""Wspólne pomoce testów obszarów zarządzania: rozpakowanie poleceń uruchamianych poza piaskownicą i podstawa z atrapą systemu."""
+"""Wspólne pomoce testów obszarów zarządzania: rozpakowanie poleceń uruchamianych poza sandboxem i podstawa z mockiem systemu."""
 
-from danaco_diagnostic.poza_piaskownica import POLECENIE_POZA_PIASKOWNICA
+from danaco_diagnostic.poza_sandbox import POLECENIE_POZA_SANDBOX
 
 from .test_akcje import PodstawaAkcji
 
 
 def polecenie_wewnetrzne(argv: list[str]) -> list[str]:
-    """Polecenie właściwe, bez opakowania w `sh -c` i `systemd-run` z `poza_piaskownica.uruchom`."""
-    if argv[:3] == ["sh", "-c", 'exec "$@" 2>&1'] and tuple(argv[4:4 + len(POLECENIE_POZA_PIASKOWNICA)]) == POLECENIE_POZA_PIASKOWNICA:
-        return argv[4 + len(POLECENIE_POZA_PIASKOWNICA):]
+    """Polecenie właściwe, bez opakowania w `sh -c` i `systemd-run` z `poza_sandbox.uruchom`."""
+    if argv[:3] == ["sh", "-c", 'exec "$@" 2>&1'] and tuple(argv[4:4 + len(POLECENIE_POZA_SANDBOX)]) == POLECENIE_POZA_SANDBOX:
+        return argv[4 + len(POLECENIE_POZA_SANDBOX):]
     return argv
 
 
 class PodstawaZarzadzania(PodstawaAkcji):
-    """Akcje z atrapą systemu: podklasa implementuje `symuluj` dla poleceń poza piaskownicą i dla pozostałych poleceń."""
+    """Akcje z mockiem systemu: podklasa implementuje `symuluj` dla poleceń poza sandboxem i dla pozostałych poleceń."""
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         wynik = self.symuluj(polecenie_wewnetrzne(argv))

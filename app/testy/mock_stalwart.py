@@ -1,4 +1,4 @@
-"""Atrapa API serwera pocztowego Stalwart do testów: JMAP w pamięci (domeny, konta, foldery, wiadomości) bez prawdziwego serwera."""
+"""Mock API serwera pocztowego Stalwart do testów: JMAP w pamięci (domeny, konta, foldery, wiadomości) bez prawdziwego serwera."""
 
 import base64
 import copy
@@ -15,7 +15,7 @@ STREFA_DNS = (
 )
 
 
-class AtrapaStalwart:
+class MockStalwart:
     HASLO = "haslo-administratora"
 
     def __init__(self) -> None:

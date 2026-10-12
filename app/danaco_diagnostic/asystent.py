@@ -2,7 +2,7 @@
 
 Code CLI działa według miejsca `diagnostic/asystent` z danaco-config: program, argumenty, zmienne i właściwości jednostki (konto, własna
 polityka na `/etc/claude-code`, limit czasu) podaje `danaco-code-cli polecenie <miejsce>`, a program dokłada instrukcję z okna ustawień i sesję.
-Proces pracuje w osobnej jednostce systemd uruchamianej tak jak powłoka terminala usługi: poza piaskownicą usługi, w środowisku powłoki
+Proces pracuje w osobnej jednostce systemd uruchamianej tak jak powłoka terminala usługi: poza sandboxem usługi, w środowisku powłoki
 logowania konta (domyślnie `admin`: pełne `sudo`, SSH na pozostałe serwery). Asystent diagnozuje i naprawia sam; każde polecenie zmieniające (Bash z efektem, Write, Edit, uruchomienie
 programu Danaco) trafia do dziennika akcji usługi. Tokeny kont Claude czyta tylko usługa i przekazuje je procesowi przez wejście, nie przez
 argumenty ani środowisko; treść rozmowy też idzie wejściem.
@@ -1103,9 +1103,9 @@ class Asystent:
             os.chown(plik, 0, pwd.getpwnam(uzytkownik).pw_gid)
 
     def polecenie_asystenta(self, katalog: Path, jednostka: tuple[str, ...]) -> list[str]:
-        """`systemd-run` procesu asystenta jak w terminalu usługi: powłoka logowania (`bash -l`), bez piaskownicy usługi.
+        """`systemd-run` procesu asystenta jak w terminalu usługi: powłoka logowania (`bash -l`), bez sandboxu usługi.
 
-        Konto, własną politykę na `/etc/claude-code` (hooki, straże i instrukcje serwera nie działają w procesie asystenta) i limit czasu daje
+        Konto, własną politykę na `/etc/claude-code` (hooki, guardy i instrukcje serwera nie działają w procesie asystenta) i limit czasu daje
         jednostka miejsca. Usługa dokłada katalog roboczy i czas zatrzymania, a limity pamięci i zadań tylko wtedy, gdy miejsce ich nie ustawia."""
         polecenie = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", f"--unit={self.nazwa_jednostki()}",
                      "--description=danaco-diagnostic: asystent", f"--setenv=LANG={JEZYK_ASYSTENTA}"]

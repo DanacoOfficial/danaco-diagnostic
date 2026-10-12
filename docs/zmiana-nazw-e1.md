@@ -8,8 +8,12 @@ Gałąź `nazwy-code-cli-config` (od `main` `bbc040f`). Plan: `/danaco-server/da
 |---|---|---|
 | 1 | Zatwierdzenie 100 zmian koordynatora: `konfiguracja-silnika-cli/` -> `danaco-code-cli-config/`, indeks i zmienne konfiguracji, generator katalogu | wykonany |
 | 2 | Archiwum paczki C i plik konfiguracji profilu LEX (metafory w nazwach) | wykonany |
+| 3 | Luki 1–2 panelu Danaco Config: wpisy terytorium (ścieżki, adresy) i listy wyboru skilli oraz poleceń | wykonany (testy jednostkowe; dowód w przeglądarce w kroku końcowym) |
+| 4 | Nazwy i teksty w kodzie, testach, README i danych programu (`app/`, `data/`, `diagnostic-config/`, `README.md`) | wykonany |
 
 ## Mapa nazw (stara -> nowa)
+
+### Pliki i katalogi (kroki 1–2)
 
 | Stara | Nowa | Funkcja |
 |---|---|---|
@@ -20,9 +24,55 @@ Gałąź `nazwy-code-cli-config` (od `main` `bbc040f`). Plan: `/danaco-server/da
 | `audyt-2026-10-11/okno-c-archiwum/` | `audyt-2026-10-11/batch-c-archive/` | archiwum zmian jednej paczki audytu (plan E1) |
 | `batch-c-archive/k03-lex-silnik-miejsce.conf` | `batch-c-archive/k03-lex-engine-profile.conf` | drop-in profilu silnika wyszukiwania LEX |
 
+### Kod programu (krok 4)
+
+| Stara | Nowa | Funkcja |
+|---|---|---|
+| `poza_piaskownica.py`, `POLECENIE_POZA_PIASKOWNICA`, `POZA_PIASKOWNICA`, `URUCHOM_POZA_PIASKOWNICA`, `uruchom_poza_piaskownica`, `wykonaj_w_piaskownicy` | `poza_sandbox.py`, `POLECENIE_POZA_SANDBOX`, `POZA_SANDBOX`, `URUCHOM_POZA_SANDBOX`, `uruchom_poza_sandbox`, `wykonaj_poza_sandboxem` | polecenia `systemd-run` poza sandboxem jednostki usługi (`ProtectSystem=full`) |
+| `MAKS_WIEK_PROBKI_DLA_STRAZNIKA_S`, `PRZERWA_STRAZNIKA_S`, „strażnik systemd” | `MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S`, `PRZERWA_WATCHDOGA_S`, „watchdog systemd” | `WatchdogSec` usługi (sd_notify) |
+| „strażnik aplikacji”, `rada_strazy`, `wynik_strazy` (testy) | „monitor aplikacji”, `rada_monitora`, `wynik_monitora` | proces aplikacji zapisujący wyniki kontroli do `data/kontrole/` |
+| `ZAPAS_STRAZNIKA_S` (`maszyny.py`) | `ZAPAS_AUTOMATYCZNEGO_ZAMYKANIA_S` | zapas czasu przed uznaniem, że automatyczne zamykanie sesji VM nie zadziałało |
+| `STRAZNIK_INTERFEJSU`, „strażnik interfejsu” (`app/danaco-diagnostic-wydanie`) | `WALIDATOR_INTERFEJSU`, „walidator interfejsu” (program `danaco-interface-validator`, a gdy go brak, dotychczasowy `danaco-straznik-interfejsu`) | sprawdzenie zgodności interfejsu ze standardem przed wydaniem |
+| `PRZEDSIONEK`, `przedsionek()`, `uruchom_przedsionek`, „przedsionek” w tekstach i testach | `STAGING`, `staging()`, `uruchom_staging`, „staging” | środowisko kontroli wersji przed produkcją |
+| „punkt przywracania” (wydanie) | „rollback” | poprzednia wersja produkcji, powrót jednym poleceniem |
+| „punkt przywracania” (Veeam), „Punkty przywracania” (UI) | „restore point”, „Restore points” | standardowy termin Veeam; w zdaniach także „wersja kopii (restore point)” |
+| `silnik` w odpowiedzi `POST /api/asystent/rozpoznaj` i w `asystent_mowa` | `engine` | nazwa engine rozpoznawania mowy (`google`, `lokalnie`) |
+| „silnik” w komentarzu o przeglądarce | „engine renderowania” | rendering engine |
+| „wtyczki” (zgodność, UI), opis `danaco-wtyczki-*` | „pluginy” | pluginy Claude Code |
+| „piaskownica” (element zgodności, UI) | „sandbox” | sandbox bwrap / jednostki |
+| „straż pakietów”, `WZOR_ODMOWY_STRAZY` | „package-guard”, `WZOR_ODMOWY_PACKAGE_GUARD` | hook apt i dpkg (P-20: guard) |
+| „straże” (hooki chronione) | „guardy” | hooki odrzucające polecenia (P-20: guard) |
+| `atrapa*`, `Atrapa*`, `zapisz_atrape*`, `kontekst_atrapy` (testy), `atrapa_stalwart.py` | `mock*`, `Mock*`, `zapisz_mock*`, `kontekst_mocka`, `mock_stalwart.py` | podstawiony obiekt w teście |
+| `MostDoDrugiegoSerwera` (test), klucz kontroli `most`, „Most analiz” (dane testowe), nazwa kontroli „most analiz (brama)” w `ustawienia-danaco-server.json` | `ProxyDoDrugiegoSerwera`, `proxy`, „Proxy analiz” | przekazywanie wywołań do drugiego serwera; kontrola proxy analizy |
+| `test_wydanie_straznik.py` | `test_wydanie_walidator.py` | testy walidatora interfejsu w narzędziu wydań |
+| `test_przedsionka` (odpowiedź panelu), `przedsionek` (wersje w raporcie), `wynikTestuPrzedsionka`, `testPrzedsionka` | `test_staging`, `staging`, `wynikTestuStaging`, `testStaging` | wynik testu i wersja staging w zakładce „Wersje Code CLI” |
+| etykieta pola `wersja` „przedsionek” | „staging” (wartość zapisana w pliku miejsca: dotychczasowa, patrz wyjątki) | przypięcie wersji Code CLI |
+
+Nowy moduł `app/danaco_diagnostic/etapy_code_cli.py` zbiera zgodność nazw etapów w danych `danaco-code-cli`: czyta nazwy nowe i dotychczasowe (`staging`/`przedsionek`, `production`/`produkcja`, `bin/claude-<etap>`), plik stanu `autoupdate-state.json` albo `stan-automatu.json` i klucz katalogu `cli_version` albo `wersja_silnika`; zapisuje w polu `wersja` miejsca nazwę, którą składanie przyjmuje dziś.
+
+## Rozstrzygnięcia
+
+- Luka 2: pozycja `skille` zniknęła z `POLA_NIEEDYTOWALNE` (dotyczyła tylko dawnego układu miejsca, w którym skille pochodzą z profilu rodzaju); skille i polecenia są listami wyboru w sekcji Code CLI (pozycje `pole_profilu:skille` i `pole_profilu:polecenia` pliku `skille.json`); w dawnym układzie pozostają tylko do odczytu z powodem układu.
+- Luka 1: sieć (`terytorium.siec`) to adresy IP, sieci CIDR i nazwy `localhost`, `link-local`, `multicast` (reguły walidatora składania), nie ścieżki; reszta pól (zapis, odczyt, ukryte) wymaga ścieżki bezwzględnej bez `..`, bez `//`, `/./`, końcowego `/` i spacji, bez powtórzeń; zakres `serwer` odrzuca niepuste wpisy.
+- „automat” (aktualizacja Code CLI), „orkiestracja”, „nakładka” (moduł `config_nakladka.py`) w tekście ciągłym zostają: nie należą do listy zakazanych określeń właściciela, a zmiana nazw modułów i jednostek leży w etapach E9 (Code CLI) i E3.
+- Nazwy mające zmienić etapy późniejsze (jednostki, hooki, skrypty, magazyn Code CLI) program czyta w dotychczasowym brzmieniu; tam, gdzie plan podaje nową nazwę (`staging`, `production`, `autoupdate-state.json`, `cli_version`, `danaco-interface-validator`), czyta też nową.
+
 ## Wyjątki (zostają z uzasadnieniem)
 
 | Co | Dlaczego |
 |---|---|
-| nazwy jednostek, kont i katalogów innych projektów (`danaco-lex-silnik`, `ekancelaria-silnik`, `ekancelaria-most*`, `danaco-nexus-*-przedsionek`, `danaco-wtyczki-synchronizacja`, `danaco-straz-pakietow`, `danaco-straznik-interfejsu`, `claude-przedsionek`) | rzeczywiste nazwy działające na serwerach; przemianowują je późniejsze etapy planu (E2 do E12); po ich wdrożeniu opisy w tym programie wymagają ponownej poprawki |
+| nazwy jednostek, kont i katalogów innych projektów (`danaco-lex-silnik`, `ekancelaria-silnik`, `ekancelaria-most*`, `danaco-nexus-*-przedsionek`, `danaco-wtyczki-synchronizacja`, `claude-przedsionek`) | rzeczywiste nazwy działające na serwerach; przemianowują je późniejsze etapy planu (E2 do E12); po ich wdrożeniu opisy w tym programie wymagają ponownej poprawki |
 | nazwa gałęzi `funkcja-silnik-panel` w dokumentach historycznych | nazwa gałęzi git, która istniała |
+| klucze danych katalogu `opcje/code-cli.json`: `ustawia_silnik` (wartość `decyzja`), `domyslna_silnika`, `wersja_silnika` (czytane obok `cli_version`) oraz `rodzaj: silnik` wyjątków w `miejsce.json` | żywe dane w `danaco-config`; zmienia je etap konfiguracji Code CLI (E9); panel czyta dotychczasowe brzmienie (fikstury testów tak samo) |
+| wartość `przedsionek` pola `wersja` miejsca, nazwa programu `bin/claude-przedsionek`, klucze `przedsionek` stanu automatu, podpolecenie `danaco-code-cli testuj przedsionek` | żywe dane i interfejs `danaco-code-cli`; panel czyta obie nazwy (moduł `etapy_code_cli.py`), a zapisuje dotychczasową do czasu zmiany składania (E9) |
+| `przedsionek` jako przyrostek nazw jednostek i hostów (`ETAPY_TESTOWE_DOMYSLNE`, `PRZYROSTKI_STAGING`, opisy jednostek `*-przedsionek`, nazwy w fiksturach testów) | rzeczywiste nazwy jednostek `danaco-nexus-*-przedsionek`; zmieniają je etapy jednostek (E11); program rozpoznaje już `*-staging` |
+| `danaco-straz-pakietow`, `danaco-straze-hook`, `danaco-straznik-interfejsu`, `hooki-i-straze` (obszar testów konfiguracji), `*straznik*` w `krytyczne.py`, `danaco-poczta-straznik`, `ekancelaria-alarm-*` | nazwy programów, hooków, obszarów testów i jednostek na serwerach; zmieniają je etapy hooków, jednostek i skryptów; po zmianie opisy i wzorce wymagają dopisania nowych nazw |
+| adres `/silnik/stan` (monitoring), prefiks `/silnik/` w `odwiedziny_zbieranie.py` | publiczne adresy URL (P-17) |
+| `silnik.json` w teście `test_dawny_plik_zapasowy_nie_jest_czytany` | nazwa dawnego pliku, którego nieczytanie sprawdza test |
+| `okno` (okno dialogowe interfejsu, okno restartów) | zwykłe użycie dosłowne, nie metafora |
+
+## Testy
+
+- Krok 3: `test_config_katalog_zmiany`, `test_config_code_cli_katalog`, `test_modele_js` (węzeł) — po poprawce dwóch oczekiwań testowych zielone (78 testów modułów konfiguracji, test węzła przeszedł w pierwszym przebiegu).
+- Krok 4: pełny przebieg jednostkowy `python3 -m testy.rownolegle jednostkowe`: 3716 testów w 598 grupach; 4 grupy nieudane: trzy z `test_uprawnienia*` (`os.setxattr` zwraca EINVAL w katalogu testowym, ten sam błąd na `main` `bbc040f`, środowiskowe) i `test_config_raport.TestSekcjiStanuIAlarmow` (fikstura z datą 10.10.2026 starzała się względem zegara usługi; poprawiona, moduł zielony).
+- Testy przeglądarkowe nie były uruchamiane w tym kroku (tylko na danaco-nexus, patrz „Dowody”).

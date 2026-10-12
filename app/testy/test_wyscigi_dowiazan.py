@@ -571,7 +571,7 @@ class TestKoszaPrzezDeskryptory(PodstawaKosza):
 
 
 class TestPrzywracaniaNaInnyDysk(PodstawaKosza):
-    """Brakujący katalog źródłowy wolno odtworzyć tylko na dysku kosza (atrapa dwóch systemów plików przez podmianę `st_dev`)."""
+    """Brakujący katalog źródłowy wolno odtworzyć tylko na dysku kosza (mock dwóch systemów plików przez podmianę `st_dev`)."""
 
     def urzadzenie(self, fd: int) -> int:
         return 1 if os.readlink(f"/proc/{os.getpid()}/fd/{fd}").startswith(str(self.kosz)) else 2

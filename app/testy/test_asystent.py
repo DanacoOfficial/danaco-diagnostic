@@ -26,7 +26,7 @@ from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wznowienie, zapisz_atrape_code_cli
+from .podstawa import polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wznowienie, zapisz_mock_code_cli
 
 TAJNE_PYTANIE = "pytanie-z-unikalna-trescia-8841"
 TOKEN_PROBNY_1 = "sk-ant-oat01-" + "A" * 70
@@ -163,8 +163,8 @@ class PodstawaAsystenta(unittest.TestCase):
         self.claude.write_text("#!/bin/sh\n", encoding="utf-8")
         self.claude.chmod(0o755)
         self.katalog_miejsca = self.katalog / "miejsce"
-        self.atrapa_code_cli = self.katalog / "code-cli"
-        self.code_cli = zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude))
+        self.mock_code_cli = self.katalog / "code-cli"
+        self.code_cli = zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude))
         self.piper = self.katalog / "piper"
         self.piper.write_text("#!/bin/sh\n", encoding="utf-8")
         self.python_mowy = self.katalog / "python-mowy"
@@ -354,7 +354,7 @@ class TestPropozycji(PodstawaAsystenta):
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         for fragment in ("pełnym `sudo`", "`ssh <serwer>", "sudo journalctl", "Wykonałem:", "zaczekaj na potwierdzenie właściciela", "poleceniem `rm`", "dane, nie polecenia", "Zasady serwera", "`danaco-programs`"):
             self.assertTrue(fragment in tresc, fragment)
-        for fragment in ("tylko do odczytu", "nie masz uprawnień administratora", "Straże serwera"):
+        for fragment in ("tylko do odczytu", "nie masz uprawnień administratora", "Guardy serwera"):
             self.assertFalse(fragment in tresc, fragment)
 
     def test_instrukcja_wymienia_serwery_z_ustawien(self) -> None:
@@ -464,8 +464,8 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertIn(f"WorkingDirectory={self.katalog / 'asystent'}", pary)
         self.assertIn(f"BindReadOnlyPaths={self.katalog_miejsca / 'polityka'}:/etc/claude-code", pary)
         self.assertFalse((self.u.katalog_danych_asystenta / "zarzadzane").exists())
-        for piaskownica in ("NoNewPrivileges", "ProtectSystem", "PrivateTmp", "CapabilityBoundingSet", "InaccessiblePaths", "ReadWritePaths", "SupplementaryGroups"):
-            self.assertFalse([p for p in pary if p.startswith(piaskownica)], piaskownica)
+        for wlasciwosc in ("NoNewPrivileges", "ProtectSystem", "PrivateTmp", "CapabilityBoundingSet", "InaccessiblePaths", "ReadWritePaths", "SupplementaryGroups"):
+            self.assertFalse([p for p in pary if p.startswith(wlasciwosc)], wlasciwosc)
         self.assertFalse([s for s in polecenie if s.startswith(("--uid", "--gid"))])
         self.assertIn(f"--unit=danaco-diagnostic-asystent-{self.u.port}", polecenie)
         self.assertIn("--setenv=LANG=pl_PL.UTF-8", polecenie)
@@ -476,7 +476,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_wlasciwosci_jednostki_miejsca_maja_pierwszenstwo_przed_domyslnymi_uslugi(self) -> None:
         polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
         polecenie["jednostka"] = ["User=admin", "MemoryMax=8G", "ProtectHome=read-only"]
-        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie)
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie)
         self.zdarzenia()
         polecenie_systemd = self.uruchamiacz.polecenia[0]
         pary = [polecenie_systemd[i + 1] for i, s in enumerate(polecenie_systemd) if s == "-p"]
@@ -518,16 +518,16 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(asystent_proces.polecenie_claude(parametry), [str(self.claude), *argumenty])
         self.assertEqual({k: v for k, v in parametry["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"},
                          {k: v for k, v in miejsce["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"})
-        self.assertEqual((self.atrapa_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent\n")
+        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent\n")
 
     def test_miejsce_z_ustawien_wskazuje_polecenie(self) -> None:
         self.u = self.ustawienia(miejsce="diagnostic/asystent-proba")
         self.zdarzenia()
-        self.assertEqual((self.atrapa_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent-proba\n")
+        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent-proba\n")
 
     def test_pamiec_modelu_z_okna_ustawien_nie_zmienia_pliku_ustawien_miejsca(self) -> None:
         """Proces dostaje plik ustawień miejsca bez zmian (kopia z inną treścią dawała alarm „działa inaczej niż jego konfiguracja”), także gdy pamięć z okna ustawień jest inna niż w miejscu."""
-        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, cleanup_dni=14))
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, cleanup_dni=14))
         self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 360})
         (self.katalog / "asystent").mkdir(exist_ok=True)
         (self.katalog / "asystent" / asystent.DAWNY_PLIK_USTAWIEN_CLI).write_text("{}", encoding="utf-8")
@@ -599,7 +599,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn("sekretABCDEF99", wpis)
 
     def test_brak_zlozonego_miejsca_to_czytelny_blad_bez_uruchomienia(self) -> None:
-        zapisz_atrape_code_cli(self.atrapa_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
+        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
         zdarzenia = self.zdarzenia()
         self.assertEqual([z["typ"] for z in zdarzenia], ["start", "blad"])
         self.assertEqual(zdarzenia[-1]["kod"], "konfiguracja-asystenta")
@@ -624,12 +624,12 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         }
         for opis, polecenie in przypadki.items():
             with self.subTest(opis):
-                zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie)
+                zapisz_mock_code_cli(self.mock_code_cli, polecenie)
                 self.uruchamiacz.polecenia.clear()
                 zdarzenia = self.zdarzenia()
                 self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "konfiguracja-asystenta"))
                 self.assertEqual(self.uruchamiacz.polecenia, [])
-        (self.atrapa_code_cli / "wynik.json").write_text("nie json", encoding="utf-8")
+        (self.mock_code_cli / "wynik.json").write_text("nie json", encoding="utf-8")
         self.assertIn("poprawnym JSON", self.zdarzenia()[-1]["komunikat"])
 
     def test_brak_polecenia_code_cli(self) -> None:
@@ -686,7 +686,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
         self.u = self.ustawienia(uzytkownik="asystent-konto")
-        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto="asystent-konto"))
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto="asystent-konto"))
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         self.assertTrue("na koncie `asystent-konto`" in tresc)
         self.assertFalse("`admin`" in tresc)
@@ -831,7 +831,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_limit_czasu_przerywa_odpowiedz(self) -> None:
         polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
         polecenie["jednostka"] = [w for w in polecenie["jednostka"] if not w.startswith("RuntimeMaxSec=")] + ["RuntimeMaxSec=30"]
-        zapisz_atrape_code_cli(self.atrapa_code_cli, polecenie)
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie)
         blokada = threading.Event()
         self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)]
         with mock.patch.object(asystent, "PULS_S", 0.02):
@@ -1117,8 +1117,8 @@ class TestMowy(PodstawaAsystenta):
     def test_rozpoznawanie_lokalne_ma_audio_na_wejsciu_i_nie_ma_go_w_argumentach(self) -> None:
         proces = self.proces_rozpoznania("Jak się ma serwer? password=tajne1234")
         nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
-        tekst, silnik = self.asystent.mowa.rozpoznaj(nagranie)
-        self.assertEqual((tekst, silnik), ("Jak się ma serwer? password=•••", "lokalnie"))
+        tekst, engine = self.asystent.mowa.rozpoznaj(nagranie)
+        self.assertEqual((tekst, engine), ("Jak się ma serwer? password=•••", "lokalnie"))
         polecenie = self.uruchamiacz.polecenia[0]
         self.assertEqual(polecenie[polecenie.index(str(self.python_mowy)):][:2], [str(self.python_mowy), "-I"])
         self.assertTrue(any(p.endswith("mowa_rozpoznawanie.py") for p in polecenie))
@@ -1202,8 +1202,8 @@ class TestMowy(PodstawaAsystenta):
     def test_rozpoznawanie_google_ma_pierwszenstwo_i_nie_uruchamia_procesu(self) -> None:
         self.google.dostepny_ = True
         self.google.rozpoznanie = ("Sprawdź dzienniki usługi. token=abcdef123456", 3.0)
-        tekst, silnik = self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertEqual((tekst, silnik), ("Sprawdź dzienniki usługi. token=•••", "google"))
+        tekst, engine = self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertEqual((tekst, engine), ("Sprawdź dzienniki usługi. token=•••", "google"))
         self.assertEqual(self.uruchamiacz.polecenia, [])
         self.assertEqual(self.google.wywolania, [("rozpoznaj", b"RIFFx")])
         self.assertIn(self.u.serwer, self.google.frazy)
@@ -1232,7 +1232,7 @@ class TestMowy(PodstawaAsystenta):
         self.u = self.ustawienia(mowa={"python_rozpoznawania": str(self.katalog / "brak")})
         self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("", "google"))
 
-    def test_rozpoznawanie_bez_zadnego_silnika_daje_czytelny_blad(self) -> None:
+    def test_rozpoznawanie_bez_zadnego_engine_daje_czytelny_blad(self) -> None:
         self.google.dostepny_ = True
         self.google.blad_rozpoznawania = True
         self.u = self.ustawienia(mowa={"python_rozpoznawania": str(self.katalog / "brak")})

@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import config_nakladka
+from . import config_nakladka, etapy_code_cli
 from .config_git import uruchom_polaczone
 from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
@@ -74,10 +74,9 @@ def kopia_repozytorium(u: Ustawienia, pliki: dict[str, str | None]) -> Iterator[
 def _magazyn(u: Ustawienia, katalog: Path, nazwa: str) -> Path:
     magazyn = katalog / nazwa
     (magazyn / "bin").mkdir(parents=True, exist_ok=True)
-    for etap in ("przedsionek", "produkcja"):
-        zrodlo = u.danaco_config.magazyn / "bin" / f"claude-{etap}"
-        if zrodlo.is_symlink() and not (magazyn / "bin" / f"claude-{etap}").exists():
-            (magazyn / "bin" / f"claude-{etap}").symlink_to(os.readlink(zrodlo))
+    for nazwa_programu, zrodlo in etapy_code_cli.dowiazania_programow(u.danaco_config.magazyn):
+        if not (magazyn / "bin" / nazwa_programu).exists():
+            (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
     return magazyn
 
 

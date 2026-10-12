@@ -103,7 +103,7 @@ function blokWersji(raport) {
   return blok({ klucz: "config-raport-wersje", tytul: "Wersje Code CLI na serwerach", klasaTytulu: "k-tytul-karty", link: { tekst: "Wersje Code CLI", adres: adresDanacoConfig("wersje") } },
     tabela({
       id: "tabela-config-raport-wersje", rejestr: "configRaportWersje", etykieta: "Wersje Code CLI na serwerach",
-      kolumny: [{ id: "serwer", naglowek: "Serwer", glowna: true }, { id: "produkcja", naglowek: "Produkcja" }, { id: "przedsionek", naglowek: "Przedsionek", priorytet: 2 }, { id: "stan", naglowek: "Aktualizacja" }],
+      kolumny: [{ id: "serwer", naglowek: "Serwer", glowna: true }, { id: "produkcja", naglowek: "Produkcja" }, { id: "staging", naglowek: "Staging", priorytet: 2 }, { id: "stan", naglowek: "Aktualizacja" }],
       wiersze: serwery.map((s) => {
         const w = (raport.wersje || {})[s] || {};
         return {
@@ -111,7 +111,7 @@ function blokWersji(raport) {
           komorki: {
             serwer: { tresc: h("span", { klasa: "tabela-nazwa-wiersza" }, s) },
             produkcja: w.dostepne ? ((w.produkcja || {}).wersja || null) : null,
-            przedsionek: w.dostepne ? ((w.przedsionek || {}).wersja || null) : null,
+            staging: w.dostepne ? ((w.staging || {}).wersja || null) : null,
             stan: { tresc: w.dostepne === false ? plakietka("neutralna", "Brak danych", w.powod || "Automat wersji nie zapisał stanu.") : (w.aktualizacja || {}).tekst || null, opis: w.zapisano ? "Stan automatu z " + czasZWiekiem(w.zapisano) + "." : null },
           },
         };

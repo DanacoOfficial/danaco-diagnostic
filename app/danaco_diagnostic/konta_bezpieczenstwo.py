@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator, konta_serwera, kosz_wpisy, krytyczne, poza_piaskownica
+from . import eksplorator, konta_serwera, kosz_wpisy, krytyczne, poza_sandbox
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -193,7 +193,7 @@ def _ustaw_haslo(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> dict[str, A
     try:
         with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
             plik.write(f"{nazwa}:{sekret}\n")
-        kod, tekst = poza_piaskownica.uruchom(k, ["sh", "-c", 'exec chpasswd < "$1"', "sh", sciezka], LIMIT_POLECENIA_S)
+        kod, tekst = poza_sandbox.uruchom(k, ["sh", "-c", 'exec chpasswd < "$1"', "sh", sciezka], LIMIT_POLECENIA_S)
     finally:
         try:
             with open(sciezka, "r+b") as plik:
@@ -202,7 +202,7 @@ def _ustaw_haslo(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> dict[str, A
             pass
         Path(sciezka).unlink(missing_ok=True)
     if kod != 0:
-        raise BladAkcji("blad-wykonania", f"Nie udało się ustawić hasła konta {nazwa}. System odpowiedział: {_ukryj(poza_piaskownica.ostatni_wiersz(tekst), sekret)}")
+        raise BladAkcji("blad-wykonania", f"Nie udało się ustawić hasła konta {nazwa}. System odpowiedział: {_ukryj(poza_sandbox.ostatni_wiersz(tekst), sekret)}")
     if konta_serwera._shadow(k).get(nazwa, [None, None])[1] == przed:
         raise BladAkcji("blad-wykonania", f"System przyjął polecenie, ale hasło konta {nazwa} się nie zmieniło.")
     return {"komunikat": f"Hasło konta {nazwa} zostało ustawione.", "szczegoly": {"konto": nazwa}}
@@ -215,9 +215,9 @@ def _usun_konto(k: Kontekst, ustawienia: Ustawienia, nazwa: str) -> dict[str, An
 
 
 def _usun_konto_i_dom(k: Kontekst, ustawienia: Ustawienia, nazwa: str, katalog_domowy: KatalogDomowy | None) -> dict[str, Any]:
-    kod, tekst = poza_piaskownica.uruchom(k, ["userdel", nazwa], LIMIT_POLECENIA_S)
+    kod, tekst = poza_sandbox.uruchom(k, ["userdel", nazwa], LIMIT_POLECENIA_S)
     if kod != 0:
-        raise BladAkcji("blad-wykonania", f"Nie udało się usunąć konta {nazwa}. System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
+        raise BladAkcji("blad-wykonania", f"Nie udało się usunąć konta {nazwa}. System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
     if any(c.nazwa == nazwa for c in konta_serwera.wszystkie_konta(k)):
         raise BladAkcji("blad-wykonania", f"System przyjął polecenie, ale konto {nazwa} nadal istnieje.")
     szczegoly = {"konto": nazwa, "katalog_domowy": katalog_domowy.dom if katalog_domowy else "brak"}

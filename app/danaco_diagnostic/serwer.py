@@ -683,7 +683,7 @@ class Obsluga(BaseHTTPRequestHandler):
         else:
             self._json({"ok": True, **self.usluga.pliki.json(serwer, operacja, {"sciezka": zadanie.get("sciezka")}, czas_s=czas_s)})
 
-    # --- punkty przywracania Veeam -----------------------------------------------------------------
+    # --- restore points Veeam -----------------------------------------------------------------
 
     def _punkt_odczyt(self, operacja: str) -> None:
         zadanie, serwer = self._pliki_zalogowany("kopie")
@@ -1136,8 +1136,8 @@ class Obsluga(BaseHTTPRequestHandler):
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_NAGRANIA_ASYSTENTA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
-        tekst, silnik = self.usluga.asystent.mowa.rozpoznaj(self.rfile.read(int(dlugosc)))
-        self._json({"ok": True, "tekst": tekst, "silnik": silnik})
+        tekst, engine = self.usluga.asystent.mowa.rozpoznaj(self.rfile.read(int(dlugosc)))
+        self._json({"ok": True, "tekst": tekst, "engine": engine})
 
     def _odrzuc_tresc(self, dlugosc: int) -> None:
         """Czyta i porzuca treść odrzuconego żądania, żeby klient dostał odpowiedź 413, a nie zerwanie połączenia przy dalszym wysyłaniu; przy bardzo dużej treści zamyka połączenie."""

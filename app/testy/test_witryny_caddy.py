@@ -161,7 +161,7 @@ class PodstawaWitryn(PrzypadekZKatalogiem):
     def kontekst_witryn(self, pliki: list[str] | None = None, **pola: Any) -> Kontekst:
         return Kontekst(ustawienia_probne(self.katalog, strony={"pliki_caddy": pliki if pliki is not None else self.pliki_caddy}), korzen=self.korzen, teraz=TERAZ, **pola)
 
-    def atrapa(self, host: str, teraz: float, prog_dni: int) -> dict[str, Any]:
+    def mock_certyfikatu(self, host: str, teraz: float, prog_dni: int) -> dict[str, Any]:
         return self.certyfikaty.get(host) or {"host": host, "stan": "ok", "komunikat": None, "wazny_do": "2027-01-01T00:00:00Z", "dni": 85, "wystawca": "Probny Urząd"}
 
 
@@ -190,7 +190,7 @@ class TestListyWitryn(PodstawaWitryn):
 
     def test_odczyt_dolacza_certyfikaty_do_witryn(self) -> None:
         self.certyfikaty["www.example.pl"] = {"host": "www.example.pl", "stan": "uwaga", "komunikat": None, "wazny_do": "2026-10-10T00:00:00Z", "dni": 2, "wystawca": "Inny"}
-        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
             dane = wc.odczytaj(self.kontekst_witryn())
         wpis = next(w for w in dane["witryny"] if "app.example.pl" in w["adresy"])
         self.assertEqual([(c["host"], c["stan"], c["dni"]) for c in wpis["certyfikaty"]], [("app.example.pl", "ok", 85), ("www.example.pl", "uwaga", 2)])
@@ -227,7 +227,7 @@ def sekcja_stron(host: str, dni: int, do: str, droga: str = "zewnatrz", serwer: 
 class TestCertyfikatowZWynikowStron(PodstawaWitryn):
     def test_certyfikat_z_wynikow_stron_bez_polaczenia_z_brama(self) -> None:
         stron = sekcja_stron("app.example.pl", 5, "2026-10-12T12:00:00Z")
-        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
             dane = wc.odczytaj(self.kontekst_witryn(sekcja_stron=lambda: stron))
         wpis = next(w for w in dane["witryny"] if "app.example.pl" in w["adresy"])
         pierwszy, drugi = wpis["certyfikaty"]
@@ -242,24 +242,24 @@ class TestCertyfikatowZWynikowStron(PodstawaWitryn):
 
     def test_cele_drugiego_serwera_sa_pomijane(self) -> None:
         stron = sekcja_stron("app.example.pl", 5, "2026-10-12T12:00:00Z", serwer="danaco-server")
-        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
             wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda: stron), ["app.example.pl"])
         self.assertEqual(wynik["app.example.pl"]["dni"], 85)
 
     def test_niedostepna_sekcja_stron_to_odczyt_z_bramy(self) -> None:
         for sekcja in ({"dostepne": False, "powod": "x"}, None, "zepsute"):
-            with self.subTest(sekcja=sekcja), mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+            with self.subTest(sekcja=sekcja), mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
                 wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda s=sekcja: s), ["app.example.pl"])
                 self.assertEqual(wynik["app.example.pl"]["dni"], 85)
 
     def test_blad_sekcji_stron_nie_przerywa_odczytu(self) -> None:
         def zepsuta() -> dict[str, Any]:
             raise RuntimeError("zepsute")
-        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
             self.assertEqual(wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=zepsuta), ["app.example.pl"])["app.example.pl"]["dni"], 85)
 
     def test_prog_ostrzezenia_z_ustawien_stron_trafia_do_odpowiedzi(self) -> None:
-        with mock.patch.object(wc, "sprawdz_certyfikat", self.atrapa):
+        with mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
             self.assertEqual(wc.odczytaj(self.kontekst_witryn())["prog_dni"], 14)
 
     def test_witryny_nie_zglaszaja_wlasnych_alarmow(self) -> None:
@@ -273,7 +273,7 @@ UNIT_CADDY = {"Id": "danaco-caddy.service", "LoadState": "loaded", "ActiveState"
 
 
 class PodstawaCaddy(PodstawaZarzadzania):
-    """Atrapa systemd i `caddy validate` dla przeładowania i sprawdzenia ustawień Caddy."""
+    """Mock systemd i `caddy validate` dla przeładowania i sprawdzenia ustawień Caddy."""
 
     def setUp(self) -> None:
         super().setUp()

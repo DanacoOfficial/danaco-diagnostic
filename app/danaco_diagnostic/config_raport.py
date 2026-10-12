@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from . import config_kod, config_wersje
+from . import config_kod, config_wersje, etapy_code_cli
 from .config_rejestr import Rejestr, czytaj_json, nieaktualne_zlozenie, stan_automatu, stan_zlozony, wczytaj_rejestr
 from .config_uruchomienia import RejestrUruchomien
 from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ZNACZNIK_USTALA_APLIKACJA, ocen_uruchomienie, pola_oceny
@@ -127,11 +127,11 @@ def _wiersz_rejestru(
     projekt, nazwa = miejsce["projekt"], miejsce["miejsce"]
     zlozone = stan_zlozony(u, projekt, nazwa)
     wyjatek = pola.get("wyjatek") if isinstance(pola.get("wyjatek"), dict) else None
-    etap = pola.get("wersja")
+    etap = etapy_code_cli.kanoniczny(pola.get("wersja")) or pola.get("wersja")
     wiersz: dict[str, Any] = {
         "id": miejsce["id"], "zrodlo": "rejestr", "projekt": projekt, "funkcja": pola.get("nazwa") or miejsce["id"], "serwer": u.serwer, "konto": pola.get("konto"),
         "rodzaj": pola.get("rodzaj"), "binarka": {
-            "etap": etap, "wersja_przypieta": ((stan or {}).get(etap) or {}).get("wersja") if etap else None, "wersja_zlozona": (zlozone or {}).get("wersja_claude"),
+            "etap": etap, "wersja_przypieta": (etapy_code_cli.odczyt(stan, etap) or {}).get("wersja") if etap else None, "wersja_zlozona": (zlozone or {}).get("wersja_claude"),
             "program": ((zlozone or {}).get("polecenie") or {}).get("program"),
         },
         "model": pola.get("model"), "wysilek": pola.get("wysilek"), "konta_claude": pola.get("konta") or [], "serwery": pola.get("serwery") or [],
@@ -334,7 +334,7 @@ def sekcja_stanu(k: Kontekst) -> dict[str, Any]:
     pamiec.sekcja = {
         "dostepne": True, "zebrano": rap["zebrano"], "rejestr": {"miejsc": rap["rejestr"]["miejsc"], "blad": rap["rejestr"]["blad"]},
         "przechwytywanie": rap["przechwytywanie"], "uruchomienia": rap["uruchomienia"], "naruszenia": rap["naruszenia"],
-        "wersje": {"dostepne": wersje["dostepne"], "produkcja": (wersje.get("produkcja") or {}).get("wersja"), "przedsionek": (wersje.get("przedsionek") or {}).get("wersja"),
+        "wersje": {"dostepne": wersje["dostepne"], "produkcja": (wersje.get("produkcja") or {}).get("wersja"), "staging": (wersje.get("staging") or {}).get("wersja"),
                    "aktualizacja": wersje.get("aktualizacja")} if wersje["dostepne"] else {"dostepne": False, "powod": wersje["powod"]},
     }
     pamiec.pobrano = teraz

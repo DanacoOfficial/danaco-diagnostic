@@ -1,4 +1,4 @@
-// Wspólne pomoce scenariuszy asystenta: serwer próbny API, otwieranie strony z atrapami mikrofonu i odtwarzania, pomiary i wynik sprawdzeń.
+// Wspólne pomoce scenariuszy asystenta: serwer próbny API, otwieranie strony z mockami mikrofonu i odtwarzania, pomiary i wynik sprawdzeń.
 // Argumenty procesu jak w asystent.cjs: <katalog-z-plikami> <port> [<fd-gniazda>]; DANACO_ZRZUTY wskazuje katalog na zrzuty ekranu.
 const fs = require("fs");
 const path = require("path");

@@ -63,20 +63,20 @@ test("naruszenia: sortowanie według wagi i serwera oraz liczniki, śmieci pomij
   assert.deepEqual(m.naruszeniaPosortowane(undefined), []);
 });
 
-test("wersje: poziom oceny i wynik testu przedsionka", () => {
+test("wersje: poziom oceny i wynik testu staging", () => {
   assert.equal(m.poziomOcenyWersji({ kod: "brak-aktualizacji" }), "ok");
   assert.equal(m.poziomOcenyWersji({ kod: "przetestowana-mozna-wdrozyc" }), "info");
   assert.equal(m.poziomOcenyWersji({ kod: "inny", alarm: true }), "krytyczne");
   assert.equal(m.poziomOcenyWersji(null), "neutralna");
-  assert.equal(m.wynikTestuPrzedsionka({ wynik: "zaliczony", pozycje_do_uwagi: [] }).tekst, "Zaliczony");
-  assert.equal(m.wynikTestuPrzedsionka({ wynik: "zaliczony", pozycje_do_uwagi: [{}] }).tekst, "Zaliczony z uwagami");
-  assert.equal(m.wynikTestuPrzedsionka({ wynik: "niezaliczony" }).poziom, "krytyczne");
-  assert.equal(m.wynikTestuPrzedsionka(null).tekst, "Brak testu");
+  assert.equal(m.wynikTestuStaging({ wynik: "zaliczony", pozycje_do_uwagi: [] }).tekst, "Zaliczony");
+  assert.equal(m.wynikTestuStaging({ wynik: "zaliczony", pozycje_do_uwagi: [{}] }).tekst, "Zaliczony z uwagami");
+  assert.equal(m.wynikTestuStaging({ wynik: "niezaliczony" }).poziom, "krytyczne");
+  assert.equal(m.wynikTestuStaging(null).tekst, "Brak testu");
 });
 
 test("binarka wiersza: faktyczna z oceny, złożona z rejestru, przechwycona", () => {
   assert.deepEqual(m.binarkaWiersza({ zgodnosc: { binarka: { rodzaj: "code-cli", wersja: "2.1.296" } }, binarka: { etap: "produkcja" } }), { rodzaj: "Code CLI", wersja: "2.1.296", etap: "produkcja" });
-  assert.deepEqual(m.binarkaWiersza({ zrodlo: "rejestr", zgodnosc: {}, binarka: { wersja_przypieta: "2.1.296", wersja_zlozona: "2.1.289", etap: "przedsionek" } }), { rodzaj: "Code CLI", wersja: "2.1.289", etap: "przedsionek" });
+  assert.deepEqual(m.binarkaWiersza({ zrodlo: "rejestr", zgodnosc: {}, binarka: { wersja_przypieta: "2.1.296", wersja_zlozona: "2.1.289", etap: "staging" } }), { rodzaj: "Code CLI", wersja: "2.1.289", etap: "staging" });
   assert.deepEqual(m.binarkaWiersza({ zgodnosc: {}, binarka: { rodzaj: "inna", wersja: "1.0.0" } }), { rodzaj: "Inna binarka", wersja: "1.0.0", etap: null });
 });
 

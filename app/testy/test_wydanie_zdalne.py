@@ -1,4 +1,4 @@
-"""Narzędzie wydań na serwerze innym niż serwer testów: testy i przedsionek idą przez SSH na danaco-nexus (tam jest Chromium)."""
+"""Narzędzie wydań na serwerze innym niż serwer testów: testy i staging idą przez SSH na danaco-nexus (tam jest Chromium)."""
 
 import contextlib
 import io
@@ -92,11 +92,11 @@ class TestNaInnymSerwerzeNizTestowy(unittest.TestCase):
         self.assertIn(KATALOG_ZDALNY, self.serwer.skrypty()[-1])
         self.assertIn("rm -r --", self.serwer.skrypty()[-1])
 
-    def test_przedsionek_zbiera_dziennik_i_zrzuty_ekranu_z_serwera_testow(self) -> None:
+    def test_staging_zbiera_dziennik_i_zrzuty_ekranu_z_serwera_testow(self) -> None:
         with TemporaryDirectory() as katalog:
             wynik = Path(katalog)
             with (wynik / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
-                kod = self.wydanie.uruchom_przedsionek(Path(katalog) / "83e5f3c", wynik, dziennik)
+                kod = self.wydanie.uruchom_staging(Path(katalog) / "83e5f3c", wynik, dziennik)
             self.assertEqual(kod, 0)
             self.assertEqual((wynik / "dziennik.txt").read_text(encoding="utf-8"), "OK logowanie\n")
             self.assertEqual((wynik / "e2e-pulpit.png").read_bytes(), b"PNG")
@@ -104,11 +104,11 @@ class TestNaInnymSerwerzeNizTestowy(unittest.TestCase):
         self.assertIn(f"DANACO_E2E_APLIKACJA={KATALOG_ZDALNY}/app", uruchomienie)
         self.assertIn(f"{KATALOG_ZDALNY}/app/testy/e2e/uruchom.sh {KATALOG_ZDALNY}/ostatni-test", uruchomienie)
 
-    def test_lekka_kontrola_przedsionka_ustawia_zmienna_na_serwerze_testow(self) -> None:
+    def test_lekka_kontrola_staging_ustawia_zmienna_na_serwerze_testow(self) -> None:
         with TemporaryDirectory() as katalog:
             wynik = Path(katalog)
             with (wynik / "dziennik.txt").open("w", encoding="utf-8") as dziennik:
-                self.wydanie.uruchom_przedsionek(Path(katalog) / "83e5f3c", wynik, dziennik, lekki=True)
+                self.wydanie.uruchom_staging(Path(katalog) / "83e5f3c", wynik, dziennik, lekki=True)
         uruchomienie = next(s for s in self.serwer.skrypty() if "uruchom.sh" in s)
         self.assertIn("DANACO_E2E_LEKKI=1 DANACO_E2E_APLIKACJA=", uruchomienie)
 
@@ -133,7 +133,7 @@ class TestNaSerwerzeTestowym(unittest.TestCase):
 
 class TestKatalogProjektu(unittest.TestCase):
     def test_poza_drzewem_projektu_katalog_jest_zawsze_projektem_na_danaco_server(self) -> None:
-        """Projekt (repozytorium, wydania, przedsionek) leży tylko na danaco-server, także gdy narzędzie uruchomiono na innym serwerze."""
+        """Projekt (repozytorium, wydania, staging) leży tylko na danaco-server, także gdy narzędzie uruchomiono na innym serwerze."""
         with TemporaryDirectory() as katalog:
             kopia = Path(katalog) / "app" / "danaco-diagnostic-wydanie"
             kopia.parent.mkdir()
@@ -159,7 +159,7 @@ class TestInstalacjiProdukcji(unittest.TestCase):
 
 
 class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
-    """Kontrola produkcji po instalacji, powrót do punktu przywracania i alarm (R-05) oraz opcja `--bez-testow` (Q-11)."""
+    """Kontrola produkcji po instalacji, rollback i alarm (R-05) oraz opcja `--bez-testow` (Q-11)."""
 
     def setUp(self) -> None:
         self.wydanie = _wydanie()
@@ -199,7 +199,7 @@ class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
         self.assertFalse(udany)
         self.assertIn("się nie udał", alarm.call_args.args[0])
 
-    def test_wydaj_bez_testow_pomija_testy_ma_lekki_przedsionek_i_przy_bledzie_kontroli_wraca(self) -> None:
+    def test_wydaj_bez_testow_pomija_testy_ma_lekki_staging_i_przy_bledzie_kontroli_wraca(self) -> None:
         w = self.wydanie
         argumenty = argparse_przestrzen(bez_testow=True, bez_przegladarki=False, wyjscie=None)
         with TemporaryDirectory() as katalog:
@@ -207,7 +207,7 @@ class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
             odpowiedzi_git = {"status": "", "rev-parse": "abc1234"}
             with mock.patch.object(w, "git", side_effect=lambda *a: odpowiedzi_git.get(a[0], "")), mock.patch.object(w, "kontrola_interfejsu"), \
                     mock.patch.object(w, "testy_jednostkowe") as jednostkowe, mock.patch.object(w, "testy") as przegladarkowe, \
-                    mock.patch.object(w, "utworz_wersje", return_value=Path(katalog) / "abc1234"), mock.patch.object(w, "przedsionek", return_value=True) as przedsionek, \
+                    mock.patch.object(w, "utworz_wersje", return_value=Path(katalog) / "abc1234"), mock.patch.object(w, "staging", return_value=True) as staging, \
                     mock.patch.object(w, "rejestr", return_value=[{"wersja": "aaaaaaa", "produkcja_od": "2026-10-11T00:00:00Z"}]), mock.patch.object(w, "zapisz_rejestr") as zapis, \
                     mock.patch.object(w, "zainstaluj", return_value=True), mock.patch.object(w, "kontrola_produkcji", return_value=["danaco-nexus: strona zwraca 503"]), \
                     mock.patch.object(w, "powrot_do_poprzedniej", return_value=True) as powrot, mock.patch.object(w, "odrzuc_wersje"), \
@@ -216,8 +216,8 @@ class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
                     w.wydaj(argumenty)
         jednostkowe.assert_not_called()
         przegladarkowe.assert_not_called()
-        przedsionek.assert_called_once()
-        self.assertTrue(przedsionek.call_args.kwargs["lekki"])
+        staging.assert_called_once()
+        self.assertTrue(staging.call_args.kwargs["lekki"])
         powrot.assert_called_once()
         self.assertEqual(zapis.call_args.args[0][-1]["test"], "kontrola produkcji nieudana")
 

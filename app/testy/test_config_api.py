@@ -7,7 +7,7 @@ from typing import Any
 from danaco_diagnostic.config_usluga import DanacoConfigUslugi
 from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_atrape, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
 from .test_config_wersje import stan as stan_automatu_probny
 from .test_serwer import PodstawaSerwera
 
@@ -26,7 +26,7 @@ class PodstawaApiConfig(PodstawaSerwera):
         self.magazyn = self.katalog / "code-cli"
         zbuduj_magazyn(self.magazyn)
         self.korzen = zbuduj_repozytorium(self.katalog, {ID: pola}, {ID: {"instrukcja": "Poufna instrukcja miejsca."}})
-        zapisz_atrape(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
+        zapisz_mock(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
         zapisz_json(self.magazyn / "stan-automatu.json", stan_automatu_probny())
         self.akcje.wykonawca = wykonawca_lokalny
         self.usluga.config = DanacoConfigUslugi(lambda: self.u, OdczytySerwerow(lambda: self.u), lambda: [])

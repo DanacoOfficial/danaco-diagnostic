@@ -22,7 +22,7 @@ otwiera się z dysku i działa bez serwera, a polityka treści zna skróty SHA-2
 - Nowy panel: katalog `komponenty/<nazwa>/` z plikami i `README.md`, wpis `<link>` (po komponentach, które rozszerza), kontener `data-komponent` albo
   wpis `<script type="module">`. Kontenerem nie może być element bez znacznika zamykającego (`<input>`): pole owija się w `<div data-komponent>`.
 - Moduły wspólne dla wielu komponentów leżą w `wspolne/`; ostatnim wpisem montującym jest `wspolne/uruchomienie.js`.
-- Strażnik interfejsu (`danaco-straznik-interfejsu`) sprawdza arkusze i punkt montowania; narzędzie wydań `danaco-diagnostic-wydanie wydaj` uruchamia go
+- Walidator interfejsu (program `danaco-straznik-interfejsu`) sprawdza arkusze i punkt montowania; narzędzie wydań `danaco-diagnostic-wydanie wydaj` uruchamia go
   przed testami (`wydanie <korzeń drzewa> <commit z produkcji>`), a naruszenie blokuje wydanie.
 
 ## Kto korzysta

@@ -11,8 +11,8 @@ odtwarza kolejność reguł dawnego, jednoplikowego arkusza. Zmianę wyglądu cu
 nie regułą na cudzej klasie.
 
 ## Kto korzysta
-`szablon/index.html` (wpisy montujące), `danaco_diagnostic/skladanie_interfejsu.py` (składanie w jedną stronę), strażnik interfejsu
-(`danaco-straznik-interfejsu`), testy przeglądarkowe.
+`szablon/index.html` (wpisy montujące), `danaco_diagnostic/skladanie_interfejsu.py` (składanie w jedną stronę), walidator interfejsu
+(program `danaco-straznik-interfejsu`), testy przeglądarkowe.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
@@ -32,7 +32,7 @@ nie regułą na cudzej klasie.
 | `config-raport/` | Zakładka „Raport” w Danaco Config: wszystkie miejsca obu serwerów w jednej tabeli. | administrator | tak |
 | `config-code-cli/` | Sekcja „Code CLI” na stronie miejsca Code CLI: pozycje katalogu Code CLI z prostym opisem, kontrolką, wartością startową i zapisem przez podgląd. | administrator | tak |
 | `config-uruchomienia/` | Zakładka „Uruchomienia” w Danaco Config: wychwytywanie uruchomień Claude, grupy z filtrami i szczegóły. | administrator | tak |
-| `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, przedsionek, przypięcie i powrót do wersji. | administrator | tak |
+| `config-wersje/` | Zakładka „Wersje Code CLI” w Danaco Config: produkcja, staging, przypięcie i powrót do wersji. | administrator | tak |
 | `config-zmiany/` | Zakładka „Historia zmian” w Danaco Config: autorzy, różnice zatwierdzeń, cofnięcie i wypchnięcie. | administrator | tak |
 | `config-zasoby/` | Karta „Instrukcje i polityka” w Danaco Config: powłoka z podkartami edytorów spoza katalogu miejsca. | administrator | tak |
 | `config-podglad-zasobu/` | Wspólny podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc i przycisk zapisu z oknem potwierdzenia. | administrator | tak |

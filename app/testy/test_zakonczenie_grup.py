@@ -40,9 +40,9 @@ class PodstawaPozostalosci(PodstawaAkcji):
         zalozenie = mock.patch.object(porzadek, "MIN_WIEK_POZOSTALOSCI_S", 0)
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
-        self.akcje._kontekst = self.kontekst_atrapy
+        self.akcje._kontekst = self.kontekst_mocka
 
-    def kontekst_atrapy(self, z_kontenerami: bool = False) -> Kontekst:
+    def kontekst_mocka(self, z_kontenerami: bool = False) -> Kontekst:
         k = Kontekst(self.u, self.akcje.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen, proc=self.proc.korzen)
         sesje.podlacz(k)
         return k
@@ -176,7 +176,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         grzeczny = self.uruchom()
         self.wpisz_w_proc(upart, "node", PLAYWRIGHT, ppid=1, srodowisko=MARTWY_WLASCICIEL)
         self.wpisz_w_proc(grzeczny, "chrome", CHROME, ppid=upart.pid)
-        k = self.kontekst_atrapy()
+        k = self.kontekst_mocka()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
         poczatek = time.monotonic()
         wynik = zakonczenie_grup.zakoncz_zestaw(k, plan.procesy, czas_prosby_s=0.6, czas_sily_s=3.0)
@@ -209,7 +209,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         pomocnik, chrome = self.przegladarka()
         zombie = self.uruchom()
         self.wpisz_w_proc(zombie, "node", PLAYWRIGHT, ppid=1, srodowisko=MARTWY_WLASCICIEL)
-        k = self.kontekst_atrapy()
+        k = self.kontekst_mocka()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
         zombie.kill()
         for _ in range(50):  # dziecko testu nie jest odbierane, więc zostaje zombie
@@ -228,7 +228,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
 
     def test_zniknieta_wczesniej_pozycja_nie_psuje_wyniku(self) -> None:
         pomocnik, chrome = self.przegladarka()
-        k = self.kontekst_atrapy()
+        k = self.kontekst_mocka()
         plan = zakonczenie_grup.zbuduj_plan(k, {"wszystkie": True})
         chrome.kill()
         chrome.wait()

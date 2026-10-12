@@ -9,7 +9,7 @@ from danaco_diagnostic import config_wersje as cw
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
-from .pomoce_config import wykonawca_lokalny, wywolania, zapisz_atrape, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import wykonawca_lokalny, wywolania, zapisz_mock, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
 
 TERAZ = datetime(2026, 10, 10, 12, 0, 0, tzinfo=timezone.utc).timestamp()
 
@@ -19,6 +19,7 @@ def iso(sekundy_temu: float) -> str:
 
 
 def stan(**nadpisania: Any) -> dict[str, Any]:
+    """Stan automatu z dotychczasowymi kluczami etapu (`przedsionek`); program czyta je obok nowych (`staging`, `production`)."""
     podstawa: dict[str, Any] = {
         "format": 1, "serwer": "danaco-nexus", "zapisano": iso(3600), "dostepna": {"wersja": "2.1.296", "sprawdzono": iso(3600)},
         "przedsionek": {"wersja": "2.1.296", "od": iso(7200)}, "produkcja": {"wersja": "2.1.296", "od": iso(7000)},
@@ -26,7 +27,7 @@ def stan(**nadpisania: Any) -> dict[str, Any]:
         "automat": {"czas": iso(3600), "wynik": "aktualne", "przyczyny": []},
         "testy": {"przedsionek": {
             "etap": "przedsionek", "wersja": "2.1.296", "czas": iso(7100), "czas_trwania_s": 4.8, "wynik": "zaliczony", "przyczyny": [],
-            "pozycje": [{"grupa": "silnik", "nazwa": "wersja programu", "wynik": "ok", "opis": "2.1.296"}, {"grupa": "model", "nazwa": "claude-haiku-5-5", "wynik": "uwaga", "opis": "tylko w katalogu"}],
+            "pozycje": [{"grupa": "code-cli", "nazwa": "wersja programu", "wynik": "ok", "opis": "2.1.296"}, {"grupa": "model", "nazwa": "claude-haiku-5-5", "wynik": "uwaga", "opis": "tylko w katalogu"}],
         }},
         "ocena": {"kod": "brak-aktualizacji", "tekst": "brak nowszej wersji", "mozna_wdrozyc": False, "alarm": False, "wersja": None, "produkcja_najwczesniej": None},
     }
@@ -46,7 +47,7 @@ class PodstawaWersji(PrzypadekZKatalogiem):
         self.magazyn = self.katalog / "code-cli"
         zbuduj_magazyn(self.magazyn)
         self.korzen = zbuduj_repozytorium(self.katalog)
-        self.program = zapisz_atrape(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
+        self.program = zapisz_mock(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
         self.u = ustawienia_probne(self.katalog, danaco_config={"korzen": str(self.korzen), "magazyn": str(self.magazyn), "program": str(self.program)})
 
     def zapisz_stan(self, dane: dict[str, Any]) -> None:
@@ -65,15 +66,25 @@ class TestWidoku(PodstawaWersji):
         self.zapisz_stan(stan())
         wynik = cw.widok(self.u, TERAZ)
         self.assertTrue(wynik["dostepne"])
-        self.assertEqual((wynik["produkcja"]["wersja"], wynik["przedsionek"]["wersja"], wynik["poprzednia_produkcja"]["wersja"]), ("2.1.296", "2.1.296", "2.1.289"))
+        self.assertEqual((wynik["produkcja"]["wersja"], wynik["staging"]["wersja"], wynik["poprzednia_produkcja"]["wersja"]), ("2.1.296", "2.1.296", "2.1.289"))
         self.assertEqual(wynik["aktualizacja"]["kod"], "brak-aktualizacji")
         self.assertFalse(wynik["aktualizacja"]["mozna_przypiac"])
         self.assertEqual(wynik["akcje"]["wroc"], {"dostepna": True, "wersja": "2.1.289", "powod": None})
         self.assertFalse(wynik["akcje"]["przypnij"]["dostepna"])
         self.assertFalse(wynik["nieswiezy"])
-        test = wynik["test_przedsionka"]
+        test = wynik["test_staging"]
         self.assertEqual((test["wynik"], test["liczba_pozycji"]), ("zaliczony", 2))
         self.assertEqual([p["nazwa"] for p in test["pozycje_do_uwagi"]], ["claude-haiku-5-5"])
+
+    def test_stan_z_nowymi_nazwami_etapu_i_pliku_daje_ten_sam_widok(self) -> None:
+        dotychczasowy = stan()
+        nowy = {k: v for k, v in dotychczasowy.items() if k not in ("przedsionek", "testy", "produkcja")}
+        nowy |= {"staging": dotychczasowy["przedsionek"], "production": dotychczasowy["produkcja"], "testy": {"staging": dotychczasowy["testy"]["przedsionek"]}}
+        self.zapisz_stan(dotychczasowy)
+        przed = cw.widok(self.u, TERAZ)
+        (self.magazyn / "stan-automatu.json").unlink()
+        zapisz_json(self.magazyn / "autoupdate-state.json", nowy)
+        self.assertEqual(cw.widok(self.u, TERAZ), przed)
 
     def test_przetestowana_wersja_i_wycofanie_wczesniej(self) -> None:
         self.zapisz_stan(stan_z_ocena("przetestowana-mozna-wdrozyc", mozna_wdrozyc=True, wersja="2.1.299", produkcja_najwczesniej=iso(5000)) | {"wycofane": {"2.1.299": iso(90000)}})
@@ -149,7 +160,7 @@ class TestAkcjiWersji(PodstawaWersji):
         self.assertEqual(cw.waliduj_cel(cw.WROC, {}), {"etap": "produkcja"})
         self.assertEqual(cw.waliduj_cel(cw.WROC, None), {"etap": "produkcja"})
         self.assertEqual(cw.waliduj_cel(cw.PRZYPNIJ, {"wersja": "2.1.299"}), {"wersja": "2.1.299"})
-        for cel in ({"etap": "przedsionek"}, {"x": 1}):
+        for cel in ({"etap": "staging"}, {"x": 1}):
             with self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.WROC, cel)
         for cel in ({"wersja": "2.1"}, {"wersja": "2.1.299; ls"}, {"wersja": "2.1.299\n"}, {"wersja": "--help"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):

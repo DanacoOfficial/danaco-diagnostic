@@ -1,14 +1,14 @@
 """Fail2ban: odczyt więzień z zablokowanymi adresami i zdjęcie blokady jednego adresu.
 
 Odczyt idzie przez `fail2ban-client status`; brak programu albo niedziałająca usługa to zwykły stan serwera (widok pokazuje powód),
-a nie błąd. Zdjęcie blokady przechodzi przez `poza_piaskownica`, tak jak inne zmiany zarządzania serwerem.
+a nie błąd. Zdjęcie blokady przechodzi przez `poza_sandbox`, tak jak inne zmiany zarządzania serwerem.
 """
 
 import ipaddress
 import re
 from typing import Any
 
-from . import poza_piaskownica
+from . import poza_sandbox
 from .kontekst import BladZrodla, Kontekst, iso
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -112,9 +112,9 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     _sprawdz_blokade(k, cel)
-    kod, tekst = poza_piaskownica.uruchom(k, ["fail2ban-client", "set", cel["wiezienie"], "unbanip", cel["adres"]], LIMIT_POLECENIA_S)
+    kod, tekst = poza_sandbox.uruchom(k, ["fail2ban-client", "set", cel["wiezienie"], "unbanip", cel["adres"]], LIMIT_POLECENIA_S)
     if kod != 0:
-        raise BladAkcji("blad-wykonania", f"Nie udało się zdjąć blokady. System odpowiedział: {poza_piaskownica.ostatni_wiersz(tekst)}")
+        raise BladAkcji("blad-wykonania", f"Nie udało się zdjąć blokady. System odpowiedział: {poza_sandbox.ostatni_wiersz(tekst)}")
     stan = odczytaj(k)
     wiezienie = next((w for w in stan["wiezienia"] if w["nazwa"] == cel["wiezienie"]), None)
     if wiezienie is not None and cel["adres"] in wiezienie["zablokowane"]:

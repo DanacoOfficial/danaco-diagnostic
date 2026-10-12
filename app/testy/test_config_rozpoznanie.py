@@ -30,7 +30,7 @@ def rozpoznaj(d: r.DaneProcesu) -> dict | None:
 
 
 class TestRodzajuBinarki(unittest.TestCase):
-    def test_rozpoznaje_rodzaje_silnika(self) -> None:
+    def test_rozpoznaje_rodzaje_binarki(self) -> None:
         przypadki = [
             (f"{MAGAZYN}/wersje/2.1.296/claude", [f"{MAGAZYN}/bin/claude-produkcja"], "code-cli"),
             ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", ["/danaco-nexus/danaco-user/admin/.claude/remote/ccd-cli/2.1.293", "--model", "x"], "aplikacja-claude"),
@@ -63,7 +63,9 @@ class TestRodzajuBinarki(unittest.TestCase):
         self.assertEqual(r.wersja_binarki("/x/ccd-cli/2.1.293-63201613aae3", []), "2.1.293")
         self.assertEqual(r.wersja_binarki("/x/claude-code/versions/2.1.100", []), "2.1.100")
         self.assertIsNone(r.wersja_binarki("/usr/local/bin/claude", ["claude"]))
-        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-przedsionek"]), "przedsionek")
+        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-przedsionek"]), "staging")
+        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-staging"]), "staging")
+        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-production"]), "produkcja")
         self.assertIsNone(r.etap_binarki(["claude"]))
 
     def test_usuniety_plik_binarki_jest_rozpoznany(self) -> None:

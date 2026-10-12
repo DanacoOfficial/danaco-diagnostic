@@ -7,7 +7,7 @@ from unittest import mock
 from danaco_diagnostic import mowa_zdalna, sprawdzenie
 from danaco_diagnostic.kontekst import Kontekst
 
-from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_atrape_code_cli, zapisz_klucz
+from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_mock_code_cli, zapisz_klucz
 
 
 class TestSamokontroli(PrzypadekZKatalogiem):
@@ -91,7 +91,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         claude.chmod(0o755)
         code_cli = self.katalog / "code-cli" / "danaco-code-cli"
         if not code_cli.exists():
-            zapisz_atrape_code_cli(code_cli.parent, polecenie_miejsca_probne(self.katalog / "miejsce", claude, konto="nobody"))
+            zapisz_mock_code_cli(code_cli.parent, polecenie_miejsca_probne(self.katalog / "miejsce", claude, konto="nobody"))
         dane = {"wlaczony": True, "code_cli": str(code_cli), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody",
                 "mowa": {"wlaczona": False}}
         (self.katalog / "dom" / ".ssh").mkdir(parents=True, exist_ok=True)
@@ -121,7 +121,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
             self.assertIn(("OK", f"Miejsce Code CLI diagnostic/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
             self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="admin")))
-            zapisz_atrape_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej\n")
+            zapisz_mock_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej\n")
             self.assertTrue(any(p == "BŁĄD" and "brak konfiguracji złożonej" in t for p, t in self.wyniki()))
 
     def test_root_nie_moze_byc_kontem_asystenta(self) -> None:
@@ -146,7 +146,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         claude.write_text("#!/bin/sh\n", encoding="utf-8")
         claude.chmod(0o755)
         code_cli = self.katalog / "code-cli" / "danaco-code-cli"
-        zapisz_atrape_code_cli(code_cli.parent, polecenie_miejsca_probne(self.katalog / "miejsce", claude, konto="nobody"))
+        zapisz_mock_code_cli(code_cli.parent, polecenie_miejsca_probne(self.katalog / "miejsce", claude, konto="nobody"))
         mowa = {"wlaczona": True, "ffmpeg": "ffmpeg", "ffmpeg_serwer": "danaco-nexus", "google_klucz": str(self.katalog / "brak-klucza")}
         dane = {"wlaczony": True, "code_cli": str(code_cli), "tokeny": str(tokeny), "program": [str(claude)], "uzytkownik": "nobody", "mowa": mowa}
         u = ustawienia_probne(self.katalog, asystent=dane, sasiedzi=[sasiad])

@@ -1,7 +1,7 @@
 // Scenariusze okna „Ustawienia asystenta”: otwarcie z menu „+” paska i z tematu Narzędzia, zakładki z klawiatury, Esc i powrót fokusu, model tylko do odczytu,
 // zapis ustawień (tempo trafia do żądania mowy, czytanie odpowiedzi tekstowych, odmowa wartości spoza zakresu), lista rozmów z otwarciem i usuwaniem pojedynczej
 // i wszystkich (z potwierdzeniem, odmowa przy trwającej odpowiedzi), instrukcja z walidacją, historią wersji i przywróceniem domyślnej, mikrofon w localStorage,
-// 400 px i axe-core. Dodatkowo blok kodu w odpowiedzi asystenta (asystMarkdown). Każdy scenariusz ustawia własny scenariusz atrapy i otwiera własną kartę.
+// 400 px i axe-core. Dodatkowo blok kodu w odpowiedzi asystenta (asystMarkdown). Każdy scenariusz ustawia własny scenariusz mocka i otwiera własną kartę.
 const p = require("./asystent-pomoce.cjs");
 
 const { wynik, licznik, ustaw, pauza, zrzut, zrodloAxe, naruszeniaAxe, otworz, PLUS_PASKA } = p;
@@ -192,7 +192,7 @@ async function scenariuszRozmowWUstawieniach(przegladarka) {
   await strona.waitForFunction((s) => document.querySelectorAll(s + " .ustawienia-asystenta-rozmowa").length === 1, OKNO, { timeout: 5000 });
   wynik("rozmowy: usunięcie otwartej rozmowy czyści panel i identyfikator w przeglądarce",
     (await strona.evaluate((k) => localStorage.getItem(k), KLUCZ_ROZMOWY)) === null && !/Dlaczego Caddy/.test(await strona.locator("#asystent-rozmowa").innerText()));
-  // Atrapa od nowa, bez zapisanych rozmów i bez trwającej odpowiedzi: usługa pozwala teraz usunąć wszystkie.
+  // Mock od nowa, bez zapisanych rozmów i bez trwającej odpowiedzi: usługa pozwala teraz usunąć wszystkie.
   await ustaw();
   await zamknijOkno(strona, () => strona.locator(`${OKNO} [data-klucz="ua|zamknij"]`).click());
   // Panel boczny jest otwarty od „Otwórz”, więc pytanie idzie z jego pola.

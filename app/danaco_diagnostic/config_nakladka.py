@@ -16,6 +16,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from . import etapy_code_cli
 from .config_git import UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
 from .config_rejestr import katalog_miejsca, katalog_zlozony
 from .kontekst import BladZrodla, Kontekst
@@ -79,10 +80,8 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
             _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
         magazyn = korzen / "magazyn"
         (magazyn / "bin").mkdir(parents=True)
-        for etap in ("przedsionek", "produkcja"):
-            zrodlo = u.danaco_config.magazyn / "bin" / f"claude-{etap}"
-            if zrodlo.is_symlink():
-                (magazyn / "bin" / f"claude-{etap}").symlink_to(os.readlink(zrodlo))
+        for nazwa_programu, zrodlo in etapy_code_cli.dowiazania_programow(u.danaco_config.magazyn):
+            (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
         yield kopia, magazyn
 
 

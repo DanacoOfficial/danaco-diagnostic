@@ -86,7 +86,7 @@ w `README.md` katalogu diagnostyki.
 | `strona.py` | `index.html` z szablonu i stanu, zapis atomowy | admin (obszar strony) | tak |
 | `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu | admin (obszar strony) | tak |
 | `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | admin | tak |
-| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, strażnik systemd (zgłasza się, dopóki zbieranie robi postęp) | admin | tak |
+| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) | admin | tak |
 | `pamiec_procesu.py` | pamięć procesu usługi: dwie areny malloc (`M_ARENA_MAX`) i `malloc_trim` po każdej próbce, żeby wątki żądań HTTP nie rozdymały zasobu | admin | tak |
 | `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) | admin | tak |
 | `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) | admin | tak |
@@ -114,12 +114,12 @@ w `README.md` katalogu diagnostyki.
 | `zarzadzanie_poczta.py` | operacje poczty na serwerze pocztowym (`danaco-diagnostic poczta …`): domeny, konta, aliasy, limity, hasła, rekordy DNS, podgląd skrzynek | admin | tak |
 | `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare | admin | tak |
 | `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) | admin | tak |
-| `kontrole_zewnetrzne.py` | wyniki strażników aplikacji z `data/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | admin | tak |
+| `kontrole_zewnetrzne.py` | wyniki monitorów aplikacji z `data/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) | admin | tak |
 | `dostep.py` | dostęp do serwera: klucze SSH, ustawienia sshd, tunel danaco-vrack i sesje Claude względem zapamiętanego wzorca (`wzorzec-dostepu.json`), przywracanie różnic | admin | tak |
 | `dostep_tunel.py` | tunel danaco-vrack (WireGuard w systemd-networkd): stan połączeń z drugim serwerem i komputerem właściciela, ponowne uruchomienie | admin | tak |
 | `klucze_ssh.py` | pliki `authorized_keys` i drop-iny sshd: rozbiór wierszy, odciski (bez treści kluczy), różnica ze wzorcem, atomowy zapis | admin | tak |
-| `kopie.py` | kopie zapasowe Veeam (tylko odczyt): zadania z retencją, sesje, ostatnia udana kopia, punkty przywracania, starsze sesje stronami i dziennik sesji na żądanie | admin | tak |
-| `punkty_kopii.py` | podgląd punktu przywracania Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w punkcie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) | admin | tak |
+| `kopie.py` | kopie zapasowe Veeam (tylko odczyt): zadania z retencją, sesje, ostatnia udana kopia, restore points, starsze sesje stronami i dziennik sesji na żądanie | admin | tak |
+| `punkty_kopii.py` | podgląd restore pointu Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w restore poincie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) | admin | tak |
 | `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów | admin | tak |
 | `harmonogram.py` | opis harmonogramu timera po polsku z `OnCalendar` i `On…USec` oraz okres między uruchomieniami | admin | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH | admin | tak |
@@ -127,13 +127,14 @@ w `README.md` katalogu diagnostyki.
 | `akcje_zadan.py` | akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie`: walidacja celu, opis okna, wykonanie | admin | tak |
 | `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału); alarmy stron i kontroli od razu, osobne powiadomienie „wraca do normy” | admin | tak |
 | `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń | admin | tak |
-| `poza_piaskownica.py` | polecenia wykonywane poza piaskownicą usługi (`systemd-run`), dla zmian w /etc | admin | tak |
+| `poza_sandbox.py` | polecenia wykonywane poza sandboxem usługi (`systemd-run`), dla zmian w /etc | admin | tak |
+| `etapy_code_cli.py` | etapy wersji Code CLI (staging, produkcja) w danych magazynu Code CLI: odczyt nowej i dotychczasowej nazwy etapu, nazwa zapisywana w pliku miejsca | admin | tak |
 | `opis_akcji.py` | kształt opisu akcji dla okna potwierdzenia w obszarach zarządzania | admin | tak |
 | `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) dla modułu `akcje` | admin | tak |
 | `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) | admin | tak |
 | `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy | admin | tak |
 | `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie, blokowanie adresu i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard; odczyt niesie sekcje Fail2ban i Dockera | admin | tak |
-| `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza piaskownicą, z kontrolą stanu w bazie dpkg i blokady apt) | admin | tak |
+| `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza sandboxem, z kontrolą stanu w bazie dpkg i blokady apt) | admin | tak |
 | `ochrona_adresow.py` | adresy, których nie wolno zablokować: źródło żądania, logowania właściciela, serwery Danaco (także nazwy rozwiązywane na IPv4 i IPv6), sieć prywatna, pętla zwrotna | admin | tak |
 | `fail2ban.py` | blokady Fail2ban: odczyt więzień z zablokowanymi adresami i zdjęcie blokady jednego adresu | admin | tak |
 | `porty_dockera.py` | porty działających kontenerów opublikowane przez Dockera i ich zasięg (omijają UFW) z uwzględnieniem odrzuceń w łańcuchu DOCKER-USER (`danaco-zapora-docker`) | admin | tak |

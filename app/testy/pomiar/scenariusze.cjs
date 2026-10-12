@@ -26,7 +26,7 @@ function wynik(nazwa, ok, szczegoly) {
 const pauza = (ms) => new Promise((rozwiaz) => setTimeout(rozwiaz, ms));
 const parametry = (zapis) => Object.fromEntries(new URL(zapis.url).searchParams.entries());
 
-// Kontekst z atrapą witryny: zapis.wywolania zbiera każde żądanie /_o, a odpowiedz nadaje kod odpowiedzi zbierania.
+// Kontekst z mockiem witryny: zapis.wywolania zbiera każde żądanie /_o, a odpowiedz nadaje kod odpowiedzi zbierania.
 async function otworz(przegladarka, opcje = {}) {
   const kontekst = await przegladarka.newContext({ viewport: { width: 800, height: 600 }, locale: "pl-PL" });
   const zapis = { wywolania: [], odpowiedz: 204 };

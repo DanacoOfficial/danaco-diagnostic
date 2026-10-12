@@ -108,7 +108,7 @@ def _zadania(teraz: datetime) -> dict[str, Any]:
     lista = [
         _zadanie("danaco-aio-kopia.timer", "Danaco: kopia zapasowa AIO", "codziennie o 21:15 UTC (23:15 w Polsce)", teraz, wynik="blad", wynik_systemd="exit-code", kod_wyjscia=3,
                  komunikat="program zadania zakończył pracę z błędem (kod wyjścia 3)", krytyczne=True),
-        _zadanie("danaco-wtyczki-synchronizacja.timer", "Danaco: synchronizacja wtyczek", "codziennie o 04:45 UTC (06:45 w Polsce)", teraz, zalegle=True,
+        _zadanie("danaco-wtyczki-synchronizacja.timer", "Danaco: synchronizacja pluginów", "codziennie o 04:45 UTC (06:45 w Polsce)", teraz, zalegle=True,
                  zalegle_od=_iso(teraz - timedelta(days=4)), ostatnie=_iso(teraz - timedelta(days=4))),
         _zadanie("danaco-nexus-seo-agregaty.timer", "Danaco Nexus: agregaty SEO", "co godzinę", teraz, wynik="trwa", dziala_teraz=True, uruchom_mozliwe=False,
                  zakonczono=None, czas_trwania_s=None, uruchomiono=_iso(teraz - timedelta(seconds=30))),
@@ -370,7 +370,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
                       sciezka_jednostki=sciezka, katalog_roboczy=None)
               for jednostka, opis, wlaczona, sciezka in (
                   ("mariadb.service", "MariaDB 11.8.3 database server", False, "/usr/lib/systemd/system/mariadb.service"),
-                  ("danaco-nexus-valkey-przedsionek.service", "Danaco Nexus: Valkey przedsionka", False, "/etc/systemd/system/danaco-nexus-valkey-przedsionek.service"),
+                  ("danaco-nexus-valkey-przedsionek.service", "Danaco Nexus: Valkey staging", False, "/etc/systemd/system/danaco-nexus-valkey-przedsionek.service"),
                   ("netavark-firewalld-reload.service", "Listen for the firewalld reload event and reapply all netavark firewall rules.", True, "/usr/lib/systemd/system/netavark-firewalld-reload.service"),
               )],
             _usluga("zablokowana-probna.service", "Usługa zamaskowana", "zatrzymana", teraz, autostart=False, dodatkowa=True, zamaskowana=True, plik_jednostki="masked", akcje=[],

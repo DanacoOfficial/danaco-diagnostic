@@ -15,7 +15,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const NAPRAWY = "#/serwer/danaco-nexus/naprawy";
 const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 const ZAKRES_HISTORII = "#widok .historia-napraw-filtry, #tabela-naprawy";
-// Identyfikatory akcji z atrapy dziennika: żaden nie może trafić na stronę.
+// Identyfikatory akcji z mocka dziennika: żaden nie może trafić na stronę.
 const IDENTYFIKATORY = ["asystent-polecenie", "sprawdz-dostep", "porzadek-procesow", "kosz-usun", "pliki-usun", "pliki-zapisz", "restart-uslugi", "zwolnij-pamiec-podreczna", "zakoncz-proces", "uruchom-zadanie-teraz"];
 let nieudane = 0;
 

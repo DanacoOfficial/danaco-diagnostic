@@ -9,7 +9,7 @@ pomijane. Każdy kanał (poczta, push) ma własny plik z wysłanymi alarmami obo
 nie wysyła ich ponownie, a awaria jednego kanału nie wstrzymuje drugiego. Push jest jedynym kanałem, który dociera,
 gdy nie działa serwer z pocztą właściciela. Nowy rodzaj alarmu krytycznego trafia do obu kanałów przez `_aktualne`.
 
-Alarmy stron i usług oraz kontroli strażników aplikacji źródło potwierdza samo kilkoma kolejnymi próbami, więc idą od razu,
+Alarmy stron i usług oraz kontroli monitorów aplikacji źródło potwierdza samo kilkoma kolejnymi próbami, więc idą od razu,
 bez `MIN_CZAS_TRWANIA_S`. Gdy taki alarm (albo brak łączności z serwerem) zniknie na cały czas karencji, właściciel dostaje
 osobne powiadomienie „wraca do normy”. Alarm serwera, z którym nie ma łączności, nie jest wtedy uznawany za miniony.
 
@@ -167,7 +167,7 @@ class PowiadomieniaAlarmow:
     @staticmethod
     def _bez_rozstrzygniecia(zbiorczy: dict[str, Any], wszystkie: dict[str, tuple[str, str, str | None]]) -> Callable[[str], bool]:
         """Czy brak alarmu nic nie mówi: serwer bez łączności (jego alarmów po prostu nie widać), alarmy stron zastąpione
-        alarmem zbiorczym tego samego serwera sprawdzającego albo kontrole strażnika, którego wynik jest nieświeży lub nieczytelny."""
+        alarmem zbiorczym tego samego serwera sprawdzającego albo kontrole monitora, którego wynik jest nieświeży lub nieczytelny."""
         serwery = zbiorczy.get("serwery") if isinstance(zbiorczy.get("serwery"), dict) else {}
         nieosiagalne = {s for s, w in serwery.items() if not isinstance(w, dict) or w.get("osiagalny") is False}
         ze_zbiorczym = {_serwer(k) for k in wszystkie if k.partition("|")[2].startswith(PREFIKS_ZBIORCZEGO_STRON)}

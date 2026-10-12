@@ -105,10 +105,10 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
 
 
 class TestPoleceniaPowloki(PrzypadekZKatalogiem):
-    def wywolaj(self, parametry: str, **atrapa: Any) -> tuple[int, str, str]:
+    def wywolaj(self, parametry: str, **zastapienie: Any) -> tuple[int, str, str]:
         wyjscie, bledy = io.StringIO(), io.StringIO()
         wejscie = io.TextIOWrapper(io.BytesIO(parametry.encode("utf-8") + b"\n"))
-        with mock.patch.object(oz, "odczytaj", **atrapa), mock.patch("sys.stdin", wejscie), contextlib.redirect_stdout(wyjscie), contextlib.redirect_stderr(bledy):
+        with mock.patch.object(oz, "odczytaj", **zastapienie), mock.patch("sys.stdin", wejscie), contextlib.redirect_stdout(wyjscie), contextlib.redirect_stderr(bledy):
             kod = polecenia.polecenie_zarzadzanie_odczyt(ustawienia_probne(self.katalog), argparse.Namespace(parametry="-"))
         return kod, wyjscie.getvalue(), bledy.getvalue()
 

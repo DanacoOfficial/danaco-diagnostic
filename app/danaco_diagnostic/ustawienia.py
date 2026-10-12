@@ -125,6 +125,7 @@ ZMIANY_ZRODLA_DOMYSLNE = (
      "więc liczby robotów i dowodów przeglądarki sprzed i po tej dacie nie są wprost porównywalne.", True),
 )
 TESTOWE_DOMYSLNE = ("test.*", "test-*", "*.test.*", "www.test.*")
+# „przedsionek” to dotychczasowy przyrostek nazw jednostek i hostów środowiska staging (np. `danaco-nexus-home-przedsionek`); po ich zmianie zostaje „staging”.
 ETAPY_TESTOWE_DOMYSLNE = ("test", "przedsionek", "staging", "previews", "pipeline", "budowa")
 # Publiczne adresy serwerów Danaco i sieć tunelu między nimi; zakresy prywatne i pętli zwrotnej są rozpoznawane zawsze.
 # Adresy IPv4 danaco-system, danaco-web i danaco-data pochodzą z `~/.ssh/config` (HostName); ich adresów IPv6 nie udało się odczytać.

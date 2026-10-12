@@ -2,7 +2,7 @@
 nazwy, usunięcie do kosza, pobranie i wysłanie pliku.
 
 Uruchamiane jako `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu wejścia, dalsze bajty to dane operacji) z uprawnieniami roota: na serwerze naprawczym
-przez `systemd-run` (poza piaskownicą usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON na stdout, odmowa to JSON
+przez `systemd-run` (poza sandboxem usługi), na pozostałych przez SSH z serwera naprawczego (`sudo -n`). Wynik to JSON na stdout, odmowa to JSON
 `{"kod", "komunikat"}` na stderr i kod wyjścia 2. O koszu decyduje nakładka rm serwera (`rm_kosz`), a operacje zmieniające
 działają na deskryptorach katalogów otwartych bez podążania za dowiązaniami.
 """

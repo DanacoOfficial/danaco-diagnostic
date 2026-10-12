@@ -20,7 +20,7 @@ from .stan_probny import stan_zbiorczy
 SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 ZASOBY = SZABLON.parent / "zasoby"
 # Limit 2 300 000 B (decyzja koordynatora, B2): pomiar E5 to 2 242 414 B; wzrost o 126 743 B
-# pochodzi z zakładki panelu Code CLI (gałąź funkcja-silnik-panel, zlecona przez właściciela).
+# pochodzi z zakładki panelu Code CLI (zlecona przez właściciela).
 LIMIT_ROZMIARU_B = 2_300_000
 STAN_PROBNY = {
     "wersja_kontraktu": 1,

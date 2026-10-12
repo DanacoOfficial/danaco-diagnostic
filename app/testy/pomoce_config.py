@@ -1,6 +1,6 @@
-"""Pomoce testów zakładki Danaco Config: próbne repozytorium konfiguracji z git, próbny magazyn Code CLI i atrapa polecenia `danaco-code-cli`.
+"""Pomoce testów zakładki Danaco Config: próbne repozytorium konfiguracji z git, próbny magazyn Code CLI i mock polecenia `danaco-code-cli`.
 
-Atrapa składa konfigurację miejsca według tej samej umowy plików co prawdziwy program (miejsce.json i sekcje tresc/ na wejściu, pliki
+Mock składa konfigurację miejsca według tej samej umowy plików co prawdziwy program (miejsce.json i sekcje tresc/ na wejściu, pliki
 złożone i odcisk.json z skrótami na wyjściu), odrzuca te same typy błędów (model spoza katalogu, brak instrukcji) i zachowuje się
 zależnie od plików sterujących w `magazyn/sterowanie/` (nieudana próba, nieudane cofnięcie, nieudana kontrola). Każde wywołanie trafia
 do `magazyn/wywolania.txt`, więc testy sprawdzają, co usługa uruchomiła.
@@ -17,7 +17,7 @@ from unittest import mock
 
 from danaco_diagnostic import config_rozpoznanie, eksplorator
 from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
-from danaco_diagnostic.poza_piaskownica import POLECENIE_POZA_PIASKOWNICA
+from danaco_diagnostic.poza_sandbox import POLECENIE_POZA_SANDBOX
 
 MODELE = [
     {"nazwa": "claude-opus-5-5", "od_wersji": "2.1.289", "wysilki": ["low", "medium", "high", "xhigh", "max"]},
@@ -58,8 +58,8 @@ def zaufany_katalog_testu(przypadek: unittest.TestCase) -> None:
 
 SZKIELET_SEKCJI = "# {nazwa}\n\n> Opis sekcji {nazwa}.\n"
 
-ATRAPA = '''#!/usr/bin/env python3
-"""Atrapa danaco-code-cli do testów usługi diagnostycznej (polecenia: zloz, wroc, przypnij, sprawdz)."""
+MOCK = '''#!/usr/bin/env python3
+"""Mock danaco-code-cli do testów usługi diagnostycznej (polecenia: zloz, wroc, przypnij, sprawdz)."""
 import hashlib, json, os, shutil, sys
 from pathlib import Path
 
@@ -147,7 +147,7 @@ if polecenie == "zloz":
     print(f"{argumenty[1]}: zastosowane ({cel})")
 elif polecenie in ("wroc", "przypnij", "sprawdz"):
     if (sterowanie / f"{polecenie}-niepowodzenie").exists():
-        blad(f"{polecenie} nie powiodło się (atrapa)")
+        blad(f"{polecenie} nie powiodło się (mock)")
     print(f"{polecenie} {' '.join(argumenty[1:])}: ok")
 else:
     blad("nieznane polecenie")
@@ -203,8 +203,8 @@ def zbuduj_magazyn(magazyn: Path, wersja_produkcji: str = "2.1.296") -> None:
         (magazyn / "bin" / f"claude-{etap}").symlink_to(f"../wersje/{wersja_produkcji}/claude")
 
 
-def zapisz_atrape(sciezka: Path, magazyn: Path, repozytorium: Path) -> Path:
-    tresc = ATRAPA.replace("__ARG_MAGAZYN__", repr(str(magazyn))).replace("__ARG_REPOZYTORIUM__", repr(str(repozytorium)))
+def zapisz_mock(sciezka: Path, magazyn: Path, repozytorium: Path) -> Path:
+    tresc = MOCK.replace("__ARG_MAGAZYN__", repr(str(magazyn))).replace("__ARG_REPOZYTORIUM__", repr(str(repozytorium)))
     sciezka.write_text(textwrap.dedent(tresc), encoding="utf-8")
     sciezka.chmod(0o755)
     return sciezka
@@ -219,8 +219,8 @@ def wykonawca_lokalny(argv: list[str], czas_s: float) -> tuple[int, str]:
     """Wykonawca poleceń `Kontekst` do testów: uruchamia polecenie bez `systemd-run` i bez powłoki, ze stdout i stderr w jednym tekście."""
     if argv[:4] == ["sh", "-c", 'exec "$@" 2>&1', "sh"]:
         argv = argv[4:]
-    if argv[: len(POLECENIE_POZA_PIASKOWNICA)] == list(POLECENIE_POZA_PIASKOWNICA):
-        argv = argv[len(POLECENIE_POZA_PIASKOWNICA):]
+    if argv[: len(POLECENIE_POZA_SANDBOX)] == list(POLECENIE_POZA_SANDBOX):
+        argv = argv[len(POLECENIE_POZA_SANDBOX):]
     wynik = subprocess.run(argv, capture_output=True, text=True, timeout=czas_s, env={**SRODOWISKO_POLECEN, "HOME": "/nonexistent"}, check=False)
     return wynik.returncode, wynik.stdout + wynik.stderr
 

@@ -57,21 +57,21 @@ const LICZNIK_ZDROWIA = () => {
 const SESJA = () => {
   try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ }
 };
-// Subskrypcja push podmieniona na atrapę, która przeżywa przeładowanie jak prawdziwa (stan w localStorage); uprawnienie do powiadomień jest „do zapytania”.
-const ATRAPA_PUSH = () => {
+// Subskrypcja push podmieniona na mock, który przeżywa przeładowanie jak prawdziwa (stan w localStorage); uprawnienie do powiadomień jest „do zapytania”.
+const MOCK_PUSH = () => {
   const odczytaj = () => {
-    if (!localStorage.getItem("atrapa-push")) return null;
+    if (!localStorage.getItem("mock-push")) return null;
     return {
       endpoint: "https://fcm.googleapis.com/fcm/send/probne-urzadzenie",
-      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem("atrapa-push"))).buffer },
+      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem("mock-push"))).buffer },
       toJSON() { return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }; },
-      async unsubscribe() { localStorage.removeItem("atrapa-push"); return true; },
+      async unsubscribe() { localStorage.removeItem("mock-push"); return true; },
     };
   };
   const podmien = (nazwa, funkcja) => Object.defineProperty(PushManager.prototype, nazwa, { value: funkcja, configurable: true });
   podmien("getSubscription", async () => odczytaj());
   podmien("subscribe", async (opcje) => {
-    localStorage.setItem("atrapa-push", JSON.stringify(Array.from(opcje.applicationServerKey)));
+    localStorage.setItem("mock-push", JSON.stringify(Array.from(opcje.applicationServerKey)));
     return odczytaj();
   });
   Object.defineProperty(Notification, "requestPermission", { value: async () => "granted", configurable: true });
@@ -85,7 +85,7 @@ async function otworz(przegladarka, opcje = {}) {
   await kontekst.addInitScript(SESJA);
   await kontekst.addInitScript(LICZNIK_ZDROWIA);
   if (opcje.push) {
-    await kontekst.addInitScript(ATRAPA_PUSH);
+    await kontekst.addInitScript(MOCK_PUSH);
     await kontekst.addInitScript((uprawnienie) => Object.defineProperty(Notification, "permission", { get: () => uprawnienie, configurable: true }), opcje.uprawnienie || "default");
   }
   if (opcje.aplikacja) await kontekst.addInitScript(() => { Object.defineProperty(navigator, "standalone", { value: true }); });

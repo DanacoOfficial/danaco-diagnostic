@@ -155,7 +155,7 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-claude-code-*", "claude", N, "Obsługa instalacji Claude Code na kontach serwera."),
     ("danaco-sesje-*", "claude", N, "Sprząta zapisy zakończonych sesji Claude Code."),
     ("danaco-sieroty-*", "claude", N, "Kończy procesy pozostawione po zamkniętych sesjach Claude Code."),
-    ("danaco-wtyczki-*", "claude", N, "Synchronizuje kopię wtyczek Claude Code."),
+    ("danaco-wtyczki-*", "claude", N, "Synchronizuje kopię pluginów Claude Code."),
     ("danaco-powiadom@*", "infrastruktura", N, "Wysyła powiadomienie o awarii wskazanej usługi; uruchamia się tylko w razie awarii."),
     ("danaco-kosz-czysc.service", "infrastruktura", N, "Opróżnia kosz serwera z wpisów starszych niż doba."),
     ("danaco-kosze.service", "infrastruktura", N, "Uzgadnia kosze serwera z katalogami projektów, żeby skasowane pliki trafiały do właściwego kosza."),
@@ -178,13 +178,15 @@ OPISY_NEXUSA_2: dict[str, str] = {
     "indeks-python": "Lokalny indeks pakietów Pythona używany przy budowie Nexusa 2.0.",
     "languagetool": "Sprawdzanie pisowni i gramatyki tekstów w bramce wydań Nexusa 2.0.",
     "postgres-ci": "Baza PostgreSQL do testów automatycznych (CI) Nexusa 2.0.",
-    "postgres-staging": "Baza PostgreSQL środowiska testowego (przedsionków) Nexusa 2.0.",
+    "postgres-staging": "Baza PostgreSQL środowiska testowego (staging) Nexusa 2.0.",
     "postgres-ci-cleanup": "Usuwa testowe bazy CI starsze niż 6 godzin.",
     "qdrant-staging": "Baza wiedzy Qdrant środowiska testowego Nexusa 2.0.",
     "runners-nft": "Reguły sieciowe, które odcinają wykonawców testów Nexusa od usług serwera.",
     "releases-intake-cleanup": "Sprząta porzucone przesyłki w skrzynce wydań Nexusa 2.0.",
 }
+# „przedsionek” to dotychczasowy przyrostek nazw jednostek środowiska staging; po zmianie nazw jednostek zostaje „staging”.
 PRZYROSTKI_SRODOWISK_TESTOWYCH = ("przedsionek", "staging", "ci", "cleanup")
+PRZYROSTKI_STAGING = ("-staging", "-przedsionek")
 
 
 def _skroc(tekst: str) -> str:
@@ -245,10 +247,12 @@ def nazwa_projektu(projekt: str | None) -> str | None:
 
 def _nexus_1(nazwa: str, opis_systemd: str | None) -> Opis | None:
     reszta = nazwa.removeprefix("danaco-nexus-").removesuffix(".service")
-    testowe = reszta.endswith("-przedsionek") or reszta == "przedsionek"
-    podstawa = reszta.removesuffix("-przedsionek") if reszta != "przedsionek" else ""
+    glowna_testowa = reszta in ("staging", "przedsionek")
+    przyrostek = next((p for p in PRZYROSTKI_STAGING if reszta.endswith(p)), None)
+    testowe = glowna_testowa or przyrostek is not None
+    podstawa = "" if glowna_testowa else reszta.removesuffix(przyrostek) if przyrostek else reszta
     waznosc, tekst = None, None
-    if reszta == "przedsionek":
+    if glowna_testowa:
         return Opis("nexus-1.0", N, "Środowisko testowe Nexusa (test.danaco-nexus.pl), na którym sprawdza się zmiany przed publikacją.")
     for skladnik, waznosc_skladnika, opis in SKLADNIKI_NEXUSA:
         if podstawa == skladnik:
@@ -257,7 +261,7 @@ def _nexus_1(nazwa: str, opis_systemd: str | None) -> Opis | None:
     if waznosc is None:
         waznosc, tekst = N, "Składnik Nexusa."
     if testowe:
-        return Opis("nexus-1.0", N, f"Wersja testowa (przedsionek): {tekst[0].lower() + tekst[1:]}")
+        return Opis("nexus-1.0", N, f"Wersja testowa (staging): {tekst[0].lower() + tekst[1:]}")
     return Opis("nexus-1.0", waznosc, tekst)
 
 
@@ -267,8 +271,8 @@ def opisz_usluge(jednostka: str, opis_systemd: str | None = None, katalog: str |
         if fnmatchcase(jednostka, wzorzec):
             return Opis(projekt, waznosc, tekst)
     if jednostka.startswith("nexus-one@"):
-        testowa = jednostka.startswith("nexus-one@przedsionek")
-        etap = "przedsionka (testowy)" if testowa else "produkcji"
+        testowa = jednostka.startswith(("nexus-one@staging", "nexus-one@przedsionek"))
+        etap = "staging (testowy)" if testowa else "produkcji"
         return Opis("nexus-1.0", N if testowa else P, f"Usługi Nexus One etapu {etap}: konta, synchronizacja i aktualizacje aplikacji.")
     if jednostka.startswith("danaco-nexus-2-powiadom@"):
         return Opis("nexus-2.0", N, "Wysyła powiadomienie o awarii wskazanej usługi Nexusa 2.0; uruchamia się tylko w razie awarii.")

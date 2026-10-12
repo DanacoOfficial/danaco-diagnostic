@@ -276,11 +276,11 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         u = ustawienia_probne(self.katalog)
         admin = os.getuid()
         asystent = str(u.katalog_danych_asystenta / "konfiguracja")
-        przedsionek = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/staging/nexus/data/claude-profil"
+        profil_staging = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/staging/nexus/data/claude-profil"
         proc.dodaj(10, "claude", argv=["/home/x/.claude/remote/ccd-cli/2.1.293", "--output-format", "stream-json"], uid=admin)
         proc.dodaj(11, "claude", ppid=10, argv=["/home/x/.claude/remote/ccd-cli/2.1.293"], uid=admin)
         proc.dodaj(12, "claude", argv=["/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja", "-p"], uid=admin, srodowisko={"CLAUDE_CONFIG_DIR": asystent})
-        proc.dodaj(13, "claude", argv=["/danaco-nexus/danaco-services/code-cli/wersje/2.1.289/claude"], uid=admin, srodowisko={"CLAUDE_CONFIG_DIR": przedsionek})
+        proc.dodaj(13, "claude", argv=["/danaco-nexus/danaco-services/code-cli/wersje/2.1.289/claude"], uid=admin, srodowisko={"CLAUDE_CONFIG_DIR": profil_staging})
         proc.dodaj(14, "claude", argv=["/usr/bin/claude"], uid=999999)
         k = self.kontekst(u, proc)
         tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
@@ -290,7 +290,7 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
             rodzaje = {pid: sesje.kategoria_procesu(k, po_pid[pid], po_pid) for pid in (10, 11, 12, 13, 14)}
         self.assertEqual(rodzaje, {
             10: ("wlasciciel-aplikacja", None), 11: ("podagent", None), 12: ("asystent", None),
-            13: ("aplikacja", "Nexus 1.0 (przedsionek)"), 14: ("inne", None),
+            13: ("aplikacja", "Nexus 1.0 (staging)"), 14: ("inne", None),
         })
         with mock.patch.object(sesje, "konto_z_logowaniem", return_value=True):
             self.assertEqual(sesje.kategoria_procesu(k, po_pid[14], po_pid), ("wlasciciel-terminal", None))
@@ -298,7 +298,7 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
     def test_miejsce_aplikacji_nazywa_etap_z_katalogu_etapow_nexusa(self) -> None:
         katalog = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/{}/nexus/data/claude-profil"
         self.assertEqual(sesje.miejsce_aplikacji(katalog.format("production")), "Nexus 1.0 (produkcja)")
-        self.assertEqual(sesje.miejsce_aplikacji(katalog.format("staging")), "Nexus 1.0 (przedsionek)")
+        self.assertEqual(sesje.miejsce_aplikacji(katalog.format("staging")), "Nexus 1.0 (staging)")
         self.assertEqual(sesje.miejsce_aplikacji("/danaco-nexus/danaco-projects/danaco-nexus-1.0/repositories/nexus"), "Nexus 1.0")
 
     def test_stan_sesji_ma_rodzaj_i_akcje_zakonczenia_takze_w_uzyciu(self) -> None:
@@ -311,8 +311,8 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
         self.assertEqual((wpis["kategoria"], wpis["w_uzyciu"], wpis["krytyczny_rodzaj"], wpis["niemozliwe"]), ("wlasciciel-aplikacja", True, "sesja-aktywna", None))
         self.assertEqual(wpis["akcje"], ["zakoncz-proces", sesje.AKCJA_ZAKONCZENIA])
 
-    def test_sesja_aplikacji_z_piaskownica_to_jeden_wiersz_rodzaju_aplikacja(self) -> None:
-        # Aplikacja Claude: interpreter z programem w pierwszym argumencie → bwrap → Code CLI. Piaskownica i Code CLI pod nią nie są podagentami.
+    def test_sesja_aplikacji_z_sandboxem_to_jeden_wiersz_rodzaju_aplikacja(self) -> None:
+        # Aplikacja Claude: interpreter z programem w pierwszym argumencie → bwrap → Code CLI. Sandbox i Code CLI pod nim nie są podagentami.
         proc = FalszywyProc(self.katalog)
         admin = os.getuid()
         claude = "/danaco-server/danaco-services/code-cli/wersje/2.1.296/claude"

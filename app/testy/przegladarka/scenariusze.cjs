@@ -727,23 +727,23 @@ async function scenariuszProfiluIResetu(przegladarka) {
 }
 
 // Aplikacja na telefon: manifest, service worker i sekcja „Telefon i powiadomienia”. Strona idzie z adresu http://127.0.0.1
-// (kontekst bezpieczny), bo z dysku skrypt powiadomień się nie zarejestruje; subskrypcję push podmienia atrapa, bo prawdziwa
+// (kontekst bezpieczny), bo z dysku skrypt powiadomień się nie zarejestruje; subskrypcję push podmienia mock, bo prawdziwa
 // wymaga usługi Google.
-const ATRAPA_PUSH = () => {
+const MOCK_PUSH = () => {
   // Subskrypcja przeżywa odświeżenie strony jak prawdziwa: stan trzyma localStorage.
   const odczytaj = () => {
-    if (!localStorage.getItem("atrapa-push")) return null;
+    if (!localStorage.getItem("mock-push")) return null;
     return {
       endpoint: "https://fcm.googleapis.com/fcm/send/probne-urzadzenie",
-      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem("atrapa-push"))).buffer },
+      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem("mock-push"))).buffer },
       toJSON() { return { endpoint: this.endpoint, expirationTime: null, keys: { p256dh: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8", auth: "BTBZMqHH6r4Tts7J_aSIgg" } }; },
-      async unsubscribe() { localStorage.removeItem("atrapa-push"); return true; },
+      async unsubscribe() { localStorage.removeItem("mock-push"); return true; },
     };
   };
   const podmien = (nazwa, funkcja) => Object.defineProperty(PushManager.prototype, nazwa, { value: funkcja, configurable: true });
   podmien("getSubscription", async () => odczytaj());
   podmien("subscribe", async (opcje) => {
-    localStorage.setItem("atrapa-push", JSON.stringify(Array.from(opcje.applicationServerKey)));
+    localStorage.setItem("mock-push", JSON.stringify(Array.from(opcje.applicationServerKey)));
     return odczytaj();
   });
   Object.defineProperty(Notification, "requestPermission", { value: async () => "granted", configurable: true });
@@ -775,7 +775,7 @@ async function scenariuszKluczaDostepu(przegladarka) {
 
 async function scenariuszTelefonu(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
-  await kontekst.addInitScript(ATRAPA_PUSH);
+  await kontekst.addInitScript(MOCK_PUSH);
   await strona.goto(STUB + "/#/profil");
   await strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
   const manifest = await (await fetch(STUB + "/manifest.webmanifest")).json();
@@ -968,7 +968,7 @@ async function scenariuszKosza(przegladarka) {
   const nazwy = async () => (await wiersze.locator(".tabela-plikow-kol-nazwa .tabela-plikow-nazwa").allInnerTexts()).map((x) => x.trim());
   wynik("kosz: lista wpisów, najnowsze usunięte na początku", JSON.stringify(await nazwy()) === JSON.stringify(["Caddyfile", "stary-projekt", "raport.txt", "dziennik-tygodnia.log"]), JSON.stringify(await nazwy()));
   const pierwszy = await wiersze.first().innerText();
-  // Wpis atrapy usunięto 3 godziny temu, więc tuż po północy czasu polskiego strona słusznie mówi „wczoraj”.
+  // Wpis mocka usunięto 3 godziny temu, więc tuż po północy czasu polskiego strona słusznie mówi „wczoraj”.
   const dzienPolski = (ms) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Warsaw" }).format(ms);
   const kiedyUsuniety = dzienPolski(Date.now() - 3 * 3600 * 1000) === dzienPolski(Date.now()) ? /dziś/ : /wczoraj/;
   wynik("kosz: skąd, kiedy, ile zajmuje i za ile zniknie", /\/etc\/caddy/.test(pierwszy) && kiedyUsuniety.test(pierwszy) && /4\sKiB/.test(pierwszy) && /za \d+ godz/.test(pierwszy), pierwszy.replace(/\s+/g, " "));
@@ -2219,7 +2219,7 @@ async function scenariuszDostepnosc(przegladarka) {
   }
 }
 
-/* ---------- Kopie zapasowe: punkty przywracania, podgląd kopii i przywracanie plików ---------- */
+/* ---------- Kopie zapasowe: restore points, podgląd kopii i przywracanie plików ---------- */
 
 const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
@@ -2260,9 +2260,9 @@ async function scenariuszKopiiPunktow(przegladarka) {
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   await strona.locator("#widok button", { hasText: "Przeglądaj" }).waitFor({ timeout: 8000 });
   const lista = await widok();
-  wynik("kopie: lista punktów z datą, rodzajem i stanem", /Punkty przywracania/.test(lista) && /Pełna/.test(lista) && /Sprawny/.test(lista) && /Kopia z/i.test(lista), lista.slice(0, 600));
+  wynik("kopie: lista punktów z datą, rodzajem i stanem", /Restore points/.test(lista) && /Pełna/.test(lista) && /Sprawny/.test(lista) && /Kopia z/i.test(lista), lista.slice(0, 600));
   wynik("kopie: uwaga o retencji (dziś 1 punkt, po 14 dniach 14)", /Dziś dostępny jest 1 punkt z \d+ \S+ 2026/.test(lista) && /po 14 dniach będzie ich 14/.test(lista) && /przechowywana 14 dni/.test(lista), lista.slice(0, 700));
-  await sprawdzAxe("punkty przywracania", "#widok");
+  await sprawdzAxe("restore points", "#widok");
 
   await zamontuj();
   await strona.locator(".eksplorator-pasek").waitFor({ timeout: 8000 });
@@ -2384,7 +2384,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await strona.locator("#widok button", { hasText: "Odmontuj kopię" }).click();
   await strona.locator("#widok").getByText("Odmontowano kopię", { exact: false }).waitFor({ timeout: 8000 });
   const poOdmontowaniu = await widok();
-  wynik("kopie: odmontowanie wraca do punktów, zostawia komunikat i pozwala montować znowu", /Punkty przywracania/.test(poOdmontowaniu) && (await strona.locator("#widok button", { hasText: "Przeglądaj" }).isEnabled()) && (await licznik()).odmontowania === 1, poOdmontowaniu.slice(0, 300));
+  wynik("kopie: odmontowanie wraca do punktów, zostawia komunikat i pozwala montować znowu", /Restore points/.test(poOdmontowaniu) && (await strona.locator("#widok button", { hasText: "Przeglądaj" }).isEnabled()) && (await licznik()).odmontowania === 1, poOdmontowaniu.slice(0, 300));
   wynik("kopie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -2455,7 +2455,7 @@ async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
   await offline.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/kopie"));
   await offline.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const tekst = (await offline.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
-  wynik("kopie: bez połączenia z usługą lista punktów jest widoczna, a przeglądanie wyłączone", /Punkty przywracania/.test(tekst) && /Dziś dostępny jest 1 punkt/.test(tekst) && (await offline.strona.locator("#widok button", { hasText: "Przeglądaj" }).count()) === 0
+  wynik("kopie: bez połączenia z usługą lista punktów jest widoczna, a przeglądanie wyłączone", /Restore points/.test(tekst) && /Dziś dostępny jest 1 punkt/.test(tekst) && (await offline.strona.locator("#widok button", { hasText: "Przeglądaj" }).count()) === 0
     && /dostępne, gdy strona ma połączenie z usługą diagnostyki/.test(tekst), tekst.slice(0, 500));
   wynik("kopie (bez połączenia): brak błędów skryptu", offline.bledy.length === 0, JSON.stringify(offline.bledy));
   await offline.kontekst.close();
@@ -3598,7 +3598,7 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
   await strona.locator("tbody a", { hasText: "Zapytanie ofertowe" }).click();
   await strona.locator(".poczta-wiadomosc-ramka").waitFor({ timeout: 8000 });
   const ramka = strona.locator(".poczta-wiadomosc-ramka");
-  wynik("skrzynka: treść HTML jest w piaskownicy bez skryptów", (await ramka.getAttribute("sandbox")) === "allow-popups allow-popups-to-escape-sandbox" && !/allow-scripts|allow-same-origin/.test(await ramka.getAttribute("sandbox")));
+  wynik("skrzynka: treść HTML jest w sandboxie bez skryptów", (await ramka.getAttribute("sandbox")) === "allow-popups allow-popups-to-escape-sandbox" && !/allow-scripts|allow-same-origin/.test(await ramka.getAttribute("sandbox")));
   const wnetrze = await (await ramka.elementHandle()).contentFrame();
   await wnetrze.locator("#tresc-html").waitFor({ timeout: 5000 });
   wynik("skrzynka: skrypt z wiadomości nie wykonał się, a obrazu z internetu nie pobrano", (await wnetrze.evaluate(() => window.hacked === undefined)) && (await strona.evaluate(() => window.xss === undefined && window.hacked === undefined)));
@@ -3625,7 +3625,7 @@ async function scenariuszSkrzynkiPoczty(przegladarka) {
   await czekajNaTekstPoczty(strona, /Wiadomości 1–11 z 11/);
   wynik("skrzynka: szukanie w folderze wraca na pierwszą stronę wyników", true);
   wynik("skrzynka: ułożenie bez poziomego przewijania", await bezPoziomegoPrzewijania(strona));
-  // Przeglądarka zgłasza w konsoli zablokowany skrypt i obraz z treści wiadomości: to oczekiwany skutek piaskownicy.
+  // Przeglądarka zgłasza w konsoli zablokowany skrypt i obraz z treści wiadomości: to oczekiwany skutek sandboxu.
   const nieoczekiwane = bledy.filter((b) => !/Blocked script execution|violates the following Content Security Policy|Refused to|Failed to execute 'postMessage'/.test(b));
   wynik("skrzynka: brak błędów skryptu poza zablokowanymi elementami wiadomości", nieoczekiwane.length === 0 && bledy.length >= 1, JSON.stringify(bledy));
   await kontekst.close();

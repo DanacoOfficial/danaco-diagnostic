@@ -32,7 +32,7 @@ function faktyZmian(podglad) {
 /* Pola izolacji miejsca: wyłączenie któregoś zmienia ochronę miejsca, więc okno potwierdzenia mówi o tym wprost (zwykłym przyciskiem, bez wpisywania czegokolwiek). */
 const OSTRZEZENIA_IZOLACJI = {
   "izolacja.ukryj_polityke_anthropic": "Po tej zmianie w tym miejscu obowiązują zasady zarządzane dostawcy modelu z katalogu /etc/claude-code, a nie tylko zasady Danaco. Zmienia to, co wolno modelowi. Zapisz, tylko jeśli tak ma być.",
-  "izolacja.bwrap": "Po tej zmianie miejsce przestaje działać w pełnej piaskownicy. Ograniczenia dostępu do plików zostają tylko tam, gdzie daje je usługa. Zapisz, tylko jeśli tak ma być.",
+  "izolacja.bwrap": "Po tej zmianie miejsce przestaje działać w pełnym sandboxie. Ograniczenia dostępu do plików zostają tylko tam, gdzie daje je usługa. Zapisz, tylko jeśli tak ma być.",
 };
 
 function ostrzezeniaZmian(podglad) {

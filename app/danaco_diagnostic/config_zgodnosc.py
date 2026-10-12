@@ -24,8 +24,8 @@ USTAWIENIA_Z_TRESCI = "(treść JSON)"
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
 MIEJSCE_ASYSTENTA = "diagnostic/asystent"
 ELEMENTY = (
-    "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "piaskownica", "narzędzia", "serwery MCP", "hooki", "model",
-    "wysiłek", "zmienne środowiska", "katalog konfiguracji i pamięć", "polityka zarządzana", "skille i wtyczki", "podagenci i orkiestracja",
+    "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "sandbox", "narzędzia", "serwery MCP", "hooki", "model",
+    "wysiłek", "zmienne środowiska", "katalog konfiguracji i pamięć", "polityka zarządzana", "skille i pluginy", "podagenci i orkiestracja",
     "konta i tokeny",
 )
 ZMIENNE_PODAGENTOW = (
@@ -175,7 +175,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "tryb uprawnień"
     wynik[nazwa] = _porownaj(nazwa, "tryb", oczekiwane.get("tryb_uprawnien"), flagi.get("tryb_uprawnien"), "brak --permission-mode: tryb domyślny z pytaniami o zgodę")
 
-    nazwa = "piaskownica"
+    nazwa = "sandbox"
     konto = pola.get("konto")
     if konto and u["konto"] != konto:
         wynik[nazwa] = _niezgodny(nazwa, f"proces działa na koncie {u['konto']} zamiast {konto}")
@@ -199,7 +199,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
         wynik[nazwa] = _zgodny(nazwa, "tylko serwery miejsca (--strict-mcp-config)")
 
     nietkniete = _ustawienia_nietkniete(zlozone)
-    for nazwa, opis in (("hooki", "hooki"), ("skille i wtyczki", "skille i wtyczki")):
+    for nazwa, opis in (("hooki", "hooki"), ("skille i pluginy", "skille i pluginy")):
         if nietkniete is None:
             wynik[nazwa] = _nieweryfikowalny(nazwa, "brak skrótów plików złożonych w odcisku")
         elif nietkniete:

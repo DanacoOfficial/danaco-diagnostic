@@ -6,10 +6,10 @@ na danaco-nexus i przeglądarka: logowanie, eksplorator plików na danaco-nexus 
 /tmp), podgląd, szukanie, zaznaczanie, kosz (katalog próbny usunięty do kosza, przeglądanie tylko do odczytu, przywrócenie pod nową
 nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco-nexus/danaco-cache` na danaco-nexus i w `/danaco-server/danaco-user` na danaco-server,
 bo /tmp jest od kosza wyłączony), kopie zapasowe, zakładka Odwiedziny (próbny dziennik Caddy), dodawanie serwera bez dostępu SSH, wylogowanie. To jest test
-przedsionka: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed produkcją.
+staging: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed produkcją.
 
 ## Kto korzysta
-`app/danaco-diagnostic-wydanie` (przedsionek), ręcznie konto admin.
+`app/danaco-diagnostic-wydanie` (staging), ręcznie konto admin.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

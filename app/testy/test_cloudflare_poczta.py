@@ -13,7 +13,7 @@ REGULA = "c" * 32
 ADRES = "d" * 32
 
 
-class AtrapaCloudflare:
+class MockCloudflare:
     def __init__(self) -> None:
         self.wywolania: list[tuple[str, str, Any, str]] = []
         self.brak_uprawnien = False
@@ -58,8 +58,8 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.addCleanup(katalog.cleanup)
         self.plik = Path(katalog.name) / "token"
         self.plik.write_text("tajny-token-cloudflare\n", encoding="utf-8")
-        self.atrapa = AtrapaCloudflare()
-        self.cf = CloudflarePoczta(self.plik, self.atrapa.transport)
+        self.mock_cloudflare = MockCloudflare()
+        self.cf = CloudflarePoczta(self.plik, self.mock_cloudflare.transport)
 
     def kod(self, funkcja, *argumenty) -> str:
         with self.assertRaises(BladAkcji) as kontekst:
@@ -73,14 +73,14 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.assertEqual([(r["adres"], r["cele"]) for r in strefa["reguly"]], [("kontakt@e-kancelaria.app", ["wlasciciel@example.pl"])])
         self.assertEqual((strefa["catch_all"]["akcja"], strefa["catch_all"]["wlaczona"]), ("drop", False))
         self.assertEqual([(a["email"], a["zweryfikowany"]) for a in wynik["adresy"]], [("wlasciciel@example.pl", True)])
-        self.assertTrue(all(w[3] == "tajny-token-cloudflare" for w in self.atrapa.wywolania))
+        self.assertTrue(all(w[3] == "tajny-token-cloudflare" for w in self.mock_cloudflare.wywolania))
         self.assertNotIn("tajny-token", json.dumps(wynik))
 
     def test_brak_tokenu_i_brak_uprawnien(self) -> None:
         self.plik.unlink()
         self.assertEqual(self.kod(self.cf.przeglad), "cloudflare-brak-tokenu")
         self.plik.write_text("token", encoding="utf-8")
-        self.atrapa.brak_uprawnien = True
+        self.mock_cloudflare.brak_uprawnien = True
         wynik = self.cf.przeglad()
         self.assertIn("uprawnień", wynik["strefy"][0]["blad"])
         self.assertEqual(wynik["adresy"], [])
@@ -89,7 +89,7 @@ class TestCloudflarePoczta(unittest.TestCase):
     def test_dodanie_reguly_przekazywania(self) -> None:
         wynik = self.cf.regula_dodaj(STREFA, "Biuro@E-Kancelaria.app", ["Wlasciciel@example.pl"], "")
         self.assertEqual(wynik["regula"]["adres"], "biuro@e-kancelaria.app")
-        metoda, sciezka, cialo, _ = self.atrapa.wywolania[-1]
+        metoda, sciezka, cialo, _ = self.mock_cloudflare.wywolania[-1]
         self.assertEqual((metoda, sciezka), ("POST", f"/zones/{STREFA}/email/routing/rules"))
         self.assertEqual(cialo["actions"], [{"type": "forward", "value": ["wlasciciel@example.pl"]}])
         self.assertEqual(cialo["matchers"], [{"type": "literal", "field": "to", "value": "biuro@e-kancelaria.app"}])
@@ -118,7 +118,7 @@ class TestCloudflarePoczta(unittest.TestCase):
         def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
             if sciezka.split("?")[0] == f"/zones/{STREFA}/email/routing":
                 return 403, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]}
-            return self.atrapa.transport(metoda, sciezka, tresc, token)
+            return self.mock_cloudflare.transport(metoda, sciezka, tresc, token)
         strefa = CloudflarePoczta(self.plik, transport).przeglad()["strefy"][0]
         self.assertEqual((strefa["routing"], strefa["blad"], len(strefa["reguly"])), (None, None, 1))
 
@@ -172,7 +172,7 @@ class TestCloudflarePoczta(unittest.TestCase):
         def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
             if metoda == "POST":
                 return 200, {"success": True, "result": None}
-            return self.atrapa.transport(metoda, sciezka, tresc, token)
+            return self.mock_cloudflare.transport(metoda, sciezka, tresc, token)
         cf = CloudflarePoczta(self.plik, transport)
         self.assertEqual(self.kod(cf.regula_dodaj, STREFA, "a@e-kancelaria.app", ["x@example.pl"], ""), "cloudflare-blad")
 
