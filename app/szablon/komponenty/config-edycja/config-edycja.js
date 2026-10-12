@@ -2,7 +2,7 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
 import {
-  bledyFormularza, grupujPola, liczbaZmian, miejscaRejestru, pokazWartosc, poczatkoweWartosci, pozycjaEtykieta, przelaczWartosc, wartosciSpozaListy, wysilkiModelu, zmianyFormularza,
+  TYPY_WPISOW, bladWpisu, bledyFormularza, grupujPola, liczbaZmian, miejscaRejestru, pokazWartosc, poczatkoweWartosci, pozycjaEtykieta, przelaczWartosc, wartosciSpozaListy, wysilkiModelu, zmianyFormularza,
 } from "../../wspolne/config-model.js";
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
 import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, przygotujPodglad, raportConfig, uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
@@ -20,7 +20,7 @@ import { naglowekConfig, polaczonyZUsluga } from "../zakladka-config/zakladka-co
 
 const ETYKIETA_SPOZA_LISTY = " (spoza listy opcji)";
 
-const stan = { id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stan = { id: null, baza: null, numer: 0, poczatek: null, biezace: null, numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function resetujEdycje() {
   stan.id = null;
@@ -29,7 +29,8 @@ function resetujEdycje() {
 function przygotujStan(id, dane, katalog) {
   if (stan.id === id && stan.baza === dane.wersja) return;
   const pocz = poczatkoweWartosci(dane, katalog);
-  Object.assign(stan, { id, baza: dane.wersja, numer: stan.numer + 1, poczatek: pocz, biezace: JSON.parse(JSON.stringify(pocz)), autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null });
+  // `wpisy`: tekst wpisany w polach dodawania wpisów terytorium, jeszcze niedodany do listy (nie jest częścią zmiany, dopóki nie zostanie dodany).
+  Object.assign(stan, { id, baza: dane.wersja, numer: stan.numer + 1, poczatek: pocz, biezace: Object.assign(JSON.parse(JSON.stringify(pocz)), { wpisy: {} }), numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null });
 }
 
 function zmiana() {
@@ -138,8 +139,50 @@ function poleWielokrotne(opis, blad) {
     opisPola(opis, blad));
 }
 
+function usunWpis(opis, wpis) {
+  ustawPole(opis.pole, tablica(stan.biezace.pola[opis.pole]).filter((w) => w !== wpis));
+}
+
+function dodajWpis(opis) {
+  const lista = tablica(stan.biezace.pola[opis.pole]);
+  const tekst = String(stan.biezace.wpisy[opis.pole] || "").trim();
+  if (bladWpisu(opis.typ, tekst, lista)) return;
+  stan.biezace.wpisy[opis.pole] = "";
+  stan.numeryWpisow[opis.pole] = (stan.numeryWpisow[opis.pole] || 0) + 1;
+  ustawPole(opis.pole, lista.concat(tekst));
+  setTimeout(() => { const pole = document.getElementById(idPola(opis.pole) + "-nowy"); if (pole) pole.focus(); }, 0);
+}
+
+/* Lista wpisów wpisywanych ręcznie (ścieżki i adresy terytorium): dodane wpisy z przyciskiem „Usuń” i pole dodawania; wpis sprawdza się przy wpisywaniu. */
+function poleWpisow(opis, blad) {
+  const id = idPola(opis.pole);
+  const lista = tablica(stan.biezace.pola[opis.pole]);
+  const oczekujacy = String(stan.biezace.wpisy[opis.pole] || "");
+  const numer = stan.numeryWpisow[opis.pole] || 0;
+  const mozna = oczekujacy.trim() !== "" && !bladWpisu(opis.typ, oczekujacy, lista);
+  const rodzaj = opis.typ === "adresy" ? "adres" : "ścieżka";
+  return h("fieldset", { klasa: "config-edycja-zestaw config-edycja-szerokie", klucz: "edycja|wpisy|" + stan.numer + "|" + opis.pole, "aria-describedby": opisyPowiazane(opis, blad) },
+    h("legend", null, opis.etykieta),
+    lista.length
+      ? h("ul", { klasa: "config-edycja-wpisy", "aria-label": opis.etykieta + ": dodane wpisy", klucz: "edycja|wpisy-lista|" + opis.pole },
+        lista.map((w) => h("li", { klucz: "edycja|wpis|" + opis.pole + "|" + w },
+          h("span", null, w),
+          h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Usuń wpis: " + w, opis: "Usuwa wpis z listy; zmiana wchodzi w życie dopiero po zapisie.", onclick: () => usunWpis(opis, w) }, "×"))))
+      : h("p", { klasa: "przyciszone", klucz: "edycja|wpisy-pusto|" + opis.pole }, "Lista jest pusta."),
+    h("div", { klasa: "config-edycja-dodawanie", klucz: "edycja|dodawanie|" + opis.pole },
+      h("label", { klasa: "tylko-czytnik", for: id + "-nowy" }, "Nowy wpis: " + opis.etykieta),
+      h("input", { type: "text", id: id + "-nowy", klucz: "edycja|nowy-wpis|" + stan.numer + "|" + opis.pole + "|" + numer, klasa: "config-edycja-nowy-wpis", autocomplete: "off", spellcheck: "false",
+        placeholder: opis.typ === "adresy" ? "np. 10.0.0.0/8" : "/danaco-server/danaco-projects/…", maxlength: "4096", wartosc: oczekujacy, "aria-invalid": blad ? "true" : null, "aria-describedby": opisyPowiazane(opis, blad),
+        oninput: (e) => { stan.biezace.wpisy[opis.pole] = e.target.value; zmiana(); },
+        onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); dodajWpis(opis); } } }),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: mozna ? null : true, klucz: "edycja|dodaj-wpis|" + opis.pole,
+        opis: "Dodaje wpisany " + rodzaj + " do listy; zmiana wchodzi w życie dopiero po zapisie.", onclick: () => dodajWpis(opis) }, "Dodaj")),
+    opisPola(opis, blad));
+}
+
 function poleFormularza(opis, bledy, katalog) {
   const blad = bledy[opis.pole] || null;
+  if (TYPY_WPISOW.includes(opis.typ)) return poleWpisow(opis, blad);
   if (opis.typ === "wielokrotny") return poleWielokrotne(opis, blad);
   if (opis.typ === "logiczny") return poleLogiczne(opis, blad);
   if (opis.typ === "wybor") return poleWyboruFormularza(opis, blad, katalog);

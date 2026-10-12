@@ -200,6 +200,43 @@ export function przelaczWartosc(biezaca, opcje, wartosc, zaznaczona, kolejnosc) 
   return wedlugKatalogu.concat(wartosciSpozaListy(opcje, nowa));
 }
 
+/* ---------- Wpisy terytorium (ścieżki i adresy sieciowe wpisywane ręcznie) ---------- */
+/* Kontrola po stronie ekranu odpowiada regułom usługi (`config_zmiany.py`: `powod_zlej_sciezki`, `powod_zlego_adresu`); ostatecznie wpis sprawdza usługa. */
+export const TYPY_WPISOW = ["sciezki", "adresy"];
+const ADRESY_SYMBOLICZNE = ["localhost", "link-local", "multicast"];
+const MAKS_DLUGOSCI_WPISU = 4096;
+
+export function bladSciezki(tekst) {
+  if (!tekst.startsWith("/")) return "Ścieżka musi być pełna, czyli zaczynać się od „/”.";
+  if (tekst.split("/").includes("..")) return "Ścieżka nie może zawierać „..”.";
+  if (/[\s\u0000-\u001f]/.test(tekst)) return "Ścieżka nie może zawierać spacji ani znaków sterujących.";
+  if (tekst === "/") return "Sam katalog główny „/” nie jest dozwolony; wskaż konkretny katalog.";
+  if (/\/\/|\/\.(\/|$)|\/$/.test(tekst)) return "Ścieżka musi być zapisana w postaci prostej: bez „//”, bez „/./” i bez „/” na końcu.";
+  return null;
+}
+
+function adresIp(tekst) {
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/.exec(tekst);
+  if (v4) return v4.slice(1, 5).every((c) => Number(c) <= 255) && (v4[5] === undefined || Number(v4[5]) <= 32);
+  const v6 = /^([0-9a-f:]+)(?:\/(\d{1,3}))?$/i.exec(tekst);
+  return !!v6 && (v6[1].match(/:/g) || []).length >= 2 && (v6[2] === undefined || Number(v6[2]) <= 128);
+}
+
+export function bladAdresu(tekst) {
+  if (ADRESY_SYMBOLICZNE.includes(tekst) || adresIp(tekst)) return null;
+  return "To nie jest adres IP, sieć w zapisie CIDR ani jedna z nazw: " + ADRESY_SYMBOLICZNE.join(", ") + ".";
+}
+
+/* Powód odmowy wpisu dla listy typu `sciezki` albo `adresy` (puste = można dodać); `lista` to wpisy już dodane. */
+export function bladWpisu(typ, tekst, lista) {
+  const wpis = String(tekst || "").trim();
+  if (!wpis) return "Wpisz wartość, którą chcesz dodać.";
+  if (wpis.length > MAKS_DLUGOSCI_WPISU) return "Wpis może mieć najwyżej " + MAKS_DLUGOSCI_WPISU + " znaków.";
+  const powod = typ === "sciezki" ? bladSciezki(wpis) : bladAdresu(wpis);
+  if (powod) return powod;
+  return (Array.isArray(lista) ? lista : []).includes(wpis) ? "Ten wpis jest już na liście." : null;
+}
+
 export function edytowalnePola(katalog) {
   return ((katalog && katalog.pola) || []).filter((p) => p.edytowalne !== false);
 }
@@ -232,7 +269,10 @@ export function zmianyFormularza(poczatek, biezace, katalog) {
     if (opis.typ === "tekst") nowe = znormalizujTekst(opis, nowe);
     if (opis.typ === "liczba") nowe = nowe === "" || nowe === undefined || nowe === null ? null : Number(nowe);
     if (nowe === undefined) nowe = null;
-    if (!rownaWartosc(stare === undefined ? null : stare, nowe, opis.kolejnosc)) pola[opis.pole] = nowe;
+    let poprzednie = stare === undefined ? null : stare;
+    // Lista wpisów bez pola w pliku i pusta lista to ten sam stan: pusta lista niczego nie zmienia.
+    if (TYPY_WPISOW.includes(opis.typ) && poprzednie === null && Array.isArray(nowe) && !nowe.length) poprzednie = nowe;
+    if (!rownaWartosc(poprzednie, nowe, opis.kolejnosc)) pola[opis.pole] = nowe;
   }
   const tresc = {};
   for (const sekcja of Object.keys(biezace.tresc)) {
@@ -262,6 +302,11 @@ export function bladPola(opis, wartosc, biezace, katalog) {
   if (opis.typ === "tekst" && typeof wartosc === "string" && wartosc.length > (opis.maks || 200)) return "Najwyżej " + (opis.maks || 200) + " znaków.";
   if (opis.typ === "tekst" && opis.pole === "nazwa" && !String(wartosc || "").trim()) return "Nazwa nie może być pusta.";
   if (opis.typ === "wielokrotny" && opis.wymagane && (!Array.isArray(wartosc) || !wartosc.length)) return "Zaznacz co najmniej jedną pozycję.";
+  if (TYPY_WPISOW.includes(opis.typ)) {
+    // Tekst wpisany w polu dodawania, ale niedodany do listy, zginąłby przy zapisie: blokuje podgląd, dopóki nie zostanie dodany albo wyczyszczony.
+    const oczekujacy = String(((biezace && biezace.wpisy) || {})[opis.pole] || "").trim();
+    if (oczekujacy) return bladWpisu(opis.typ, oczekujacy, wartosc) || "Wpisany tekst nie został dodany do listy. Wybierz „Dodaj” albo wyczyść pole.";
+  }
   if (opis.pole === "wysilek" && wartosc) {
     const dostepne = wysilkiModelu(katalog, biezace.pola.model);
     if (dostepne && !dostepne.includes(wartosc)) return "Ten wysiłek nie jest dostępny dla wybranego modelu.";
@@ -282,7 +327,7 @@ const GRUPY_POL = [
   { id: "podstawowe", tytul: "Podstawowe", pola: ["nazwa", "opis", "rodzaj", "serwery", "konto", "uruchomienie", "wersja"] },
   { id: "model", tytul: "Model i limity", pola: ["model", "wysilek", "limity.czas_s", "limity.tury", "limity.podagenci_rownolegle"] },
   { id: "uprawnienia", tytul: "Uprawnienia i narzędzia", pola: ["uprawnienia.tryb", "narzedzia", "narzedzia_mcp", "agenci.wbudowani", "agenci.rownolegle"] },
-  { id: "terytorium", tytul: "Terytorium i piaskownica", pola: ["terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec"] },
+  { id: "terytorium", tytul: "Terytorium i sandbox", pola: ["terytorium.zakres", "terytorium.komputer", "terytorium.zapis", "terytorium.odczyt", "terytorium.ukryte", "terytorium.siec"] },
   { id: "programy", tytul: "Programy Danaco", pola: ["programy.wszystkie", "programy.dziedziny"] },
   { id: "konta", tytul: "Konta, pamięć i polityka", pola: ["konta", "konta_modelu", "pamiec.dni", "pamiec.automatyczna", "polityka", "tresc.zrodlo", "tresc.dynamiczne"] },
 ];

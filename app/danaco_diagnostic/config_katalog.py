@@ -9,10 +9,11 @@ niczego na dysk.
 
 import json
 import pwd
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from .config_rejestr import czytaj_json, wczytaj_rejestr
+from .config_rejestr import NAZWA, czytaj_json, wczytaj_rejestr
 from .tokeny_kont import nazwy_kont
 from .ustawienia import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
 
@@ -37,6 +38,13 @@ OPISY_SEKCJI = {
     "styl": ("Styl", "Długość, ton i forma wypowiedzi."),
     "produkt": ("Produkt", "Opis produktu i kontekst, który model ma znać."),
 }
+# Wpisy terytorium (ścieżki do zapisu, odczytu i ukrycia oraz adresy sieciowe) wpisuje właściciel: gotowego katalogu wartości nie ma. Reguły wpisu są w
+# `config_zmiany` i odpowiadają walidatorowi składania (`code-cli/miejsca.py`: `_sciezka_poprawna`, `_siec_poprawna`).
+TYP_SCIEZKI = "sciezki"
+TYP_ADRESY = "adresy"
+ADRESY_SYMBOLICZNE = ("localhost", "link-local", "multicast")
+MAKS_WPISOW = 200
+MAKS_DLUGOSCI_WPISU = 4096
 MAKS_NAZWY = 80
 MAKS_DYNAMICZNE = 4000
 MAKS_OPISU = 1000
@@ -75,10 +83,10 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("agenci.rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz.", "liczba", min=1, max=1000, uklady=UKLAD_DAWNY_POLA),
     _pole("terytorium.zakres", "Zakres terytorium", "Projekt (własne granice) albo cały serwer.", "wybor", wartosci=ZAKRESY),
     _pole("terytorium.komputer", "Tunel do komputera", "Czy miejsce może łączyć się z komputerem właściciela.", "logiczny"),
-    _pole("terytorium.zapis", "Katalogi do zapisu", "Katalogi, w których proces może zapisywać.", "wielokrotny", zrodlo="terytorium_zapis"),
-    _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu.", "wielokrotny", zrodlo="terytorium_odczyt"),
-    _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu.", "wielokrotny", zrodlo="terytorium_ukryte"),
-    _pole("terytorium.siec", "Adresy sieciowe", "Adresy i porty dozwolone dla procesu.", "wielokrotny", zrodlo="terytorium_siec"),
+    _pole("terytorium.zapis", "Katalogi do zapisu", "Katalogi, w których proces może zapisywać. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
+    _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
+    _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
+    _pole("terytorium.siec", "Adresy sieciowe", "Adresy sieci dozwolone dla procesu: adres IP, sieć w zapisie CIDR (np. 10.0.0.0/8) albo localhost, link-local, multicast.", TYP_ADRESY, pusty_dozwolony=True),
     _pole("izolacja.bwrap", "Piaskownica (bwrap)", "Czy Code CLI w tym miejscu działa w pełnej piaskownicy. „Nie” nie wyłącza osłony, którą daje ukrycie zasad zarządzanych poniżej: ona też korzysta z piaskownicy.", "logiczny"),
     _pole("izolacja.ukryj_polityke_anthropic", "Ukryj zasady zarządzane dostawcy modelu", "Czy Code CLI w tym miejscu widzi pusty katalog /etc/claude-code zamiast zasad zarządzanych dostawcy modelu (wtedy zasady zarządzane pochodzą z samego miejsca). Wyłączenie przywraca zasady dostawcy w tym miejscu.", "logiczny"),
     _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny", uklady=UKLAD_DAWNY_POLA),
@@ -100,7 +108,6 @@ def pola_ukladu(uklad: str) -> tuple[str, ...]:
 POLA_NIEEDYTOWALNE = {
     "programy.programy": "Pojedyncze programy wpisuje się w profilu rodzaju albo w pliku miejsca (pole programy).",
     "hooki": "Hooki wynikają z profilu rodzaju (klucz z_polityki_serwera), nie z pliku miejsca.",
-    "skille": "Skille wiedzy i polecenia właściciela wynikają z profilu rodzaju, nie z pliku miejsca.",
     "ustawienia": "Surowe ustawienia Code CLI nie są polem wyboru: zmienia je profil wzorcowy.",
     "zmienne": "Zmienne środowiska wynikają z profilu wzorcowego.",
     "wyjatek": "Wyjątek od zasady Code CLI zatwierdza właściciel w pliku miejsca.",
@@ -178,8 +185,6 @@ def opcje_katalogu(u: Ustawienia) -> dict[str, list[dict[str, Any]]]:
         "konta_claude": [{"wartosc": n} for n in nazwy_kont(u.asystent.tokeny)],
         "dziedziny_programow": _dziedziny_programow(),
     }
-    for klucz in ("zapis", "odczyt", "ukryte", "siec"):
-        opcje[f"terytorium_{klucz}"] = []
     opcje["wysilki"] = [{"wartosc": w} for w in WYSILKI_ASYSTENTA if any(w in m["wysilki"] for m in opcje["modele"])]
     return opcje
 
@@ -225,6 +230,11 @@ BEZ_PLIKU = "-"
 SCIEZKA_CALEGO_PLIKU = "(cały plik)"
 TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
 DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
+# Pozycje katalogu Code CLI, które w panelu są listą wyboru skilli z katalogu `skills/` (pole `lista_wyboru`: `skille` albo `polecenia`).
+KATALOG_SKILLI = "skills"
+LISTY_SKILLI_CODE_CLI = {"pole_profilu:skille": "skille", "pole_profilu:polecenia": "polecenia"}
+MAKS_NAGLOWKA_SKILLA_B = 8192
+MAKS_OPISU_SKILLA = 200
 PROJEKT_WLASCICIELA = "wlasciciel"
 UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."
@@ -373,9 +383,60 @@ def _dodaj_zrodla_wyliczanych(pola: list[dict[str, Any]]) -> None:
             opis["powod"] = f"Tę wartość Code CLI tworzy z pola „{zrodlo['nazwa']}”, więc ustawia się ją tam."
 
 
-def opis_code_cli(repozytorium: Path) -> dict[str, Any]:
+def _naglowek_skilla(plik: Path) -> dict[str, str]:
+    """Pola `description` i `disable-model-invocation` z nagłówka (między wierszami „---”) pliku `SKILL.md`; pusty obiekt, gdy nagłówka brak lub plik jest nieczytelny."""
+    try:
+        with plik.open(encoding="utf-8") as otwarty:
+            wiersze = otwarty.read(MAKS_NAGLOWKA_SKILLA_B).splitlines()
+    except (OSError, UnicodeDecodeError):
+        return {}
+    if not wiersze or wiersze[0].strip() != "---":
+        return {}
+    wynik: dict[str, str] = {}
+    for wiersz in wiersze[1:]:
+        if wiersz.strip() == "---":
+            break
+        klucz, dwukropek, wartosc = wiersz.partition(":")
+        if dwukropek and klucz.strip() in ("description", "disable-model-invocation"):
+            wynik[klucz.strip()] = wartosc.strip().strip('"')
+    return wynik
+
+
+def skille_katalogu(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> dict[str, list[dict[str, Any]]]:
+    """Listy wyboru pól `skille` i `polecenia` z katalogu `skills/` repozytorium konfiguracji: polecenie właściciela (menu po ukośniku) to skill z nagłówkiem
+    `disable-model-invocation: true` (tak go tworzy `code-cli/generuj-skille-polecen.py`) albo skill wpisany na liście `polecenia` któregoś miejsca, reszta to
+    skille wiedzy. Pozycja: `{wartosc, etykieta, opis}`; katalog bez `SKILL.md` i dowiązania symboliczne są pomijane."""
+    korzen = repozytorium / KATALOG_SKILLI
+    wpisane = {n for n in polecenia_miejsc if isinstance(n, str)}
+    wynik: dict[str, list[dict[str, Any]]] = {"skille": [], "polecenia": []}
+    for katalog in sorted(korzen.iterdir()) if korzen.is_dir() else []:
+        plik = katalog / "SKILL.md"
+        if katalog.is_symlink() or not katalog.is_dir() or not NAZWA.match(katalog.name) or not plik.is_file():
+            continue
+        naglowek = _naglowek_skilla(plik)
+        opis = naglowek.get("description", "")
+        pozycja = {"wartosc": katalog.name, "etykieta": katalog.name, "opis": opis.split(". ")[0][:MAKS_OPISU_SKILLA]}
+        polecenie = naglowek.get("disable-model-invocation") == "true" or katalog.name in wpisane
+        wynik["polecenia" if polecenie else "skille"].append(pozycja)
+    return wynik
+
+
+def _dodaj_listy_skilli(pola: list[dict[str, Any]], repozytorium: Path, polecenia_miejsc: Iterable[str]) -> None:
+    """Pozycjom `skille` i `polecenia` (plik `skille.json`) dopisuje listę wyboru (`lista_wyboru`, `opcje`) z katalogu skilli; pusta lista wyboru blokuje pozycję."""
+    skille = skille_katalogu(repozytorium, polecenia_miejsc)
+    for opis in pola:
+        rodzaj = LISTY_SKILLI_CODE_CLI.get(opis["id"])
+        if rodzaj is None or not opis["edytowalne"]:
+            continue
+        if not skille[rodzaj]:
+            opis["edytowalne"], opis["powod"] = False, "Lista wyboru tej pozycji jest pusta: w katalogu skilli nie ma pasujących pozycji."
+            continue
+        opis["lista_wyboru"], opis["opcje"] = rodzaj, skille[rodzaj]
+
+
+def opis_code_cli(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> dict[str, Any]:
     """Sekcja Code CLI katalogu: opisy pól `code-cli:<id>`, grupy w kolejności katalogu (z polskim `tytul` z pola `grupy` katalogu, gdy jest)
-    i powód, gdy katalogu brak."""
+    i powód, gdy katalogu brak. `polecenia_miejsc` to nazwy z list `polecenia` w `skille.json` miejsc (źródło listy wyboru poleceń obok katalogu skilli)."""
     pozycje, metryka, blad = czytaj_katalog_code_cli(repozytorium)
     tytuly = metryka.get("grupy") or {}
     pola, grupy, pominiete = [], {}, 0
@@ -392,6 +453,7 @@ def opis_code_cli(repozytorium: Path) -> dict[str, Any]:
         grupa["liczba"] += 1
         grupa["edytowalne"] += int(opis["edytowalne"])
     _dodaj_zrodla_wyliczanych(pola)
+    _dodaj_listy_skilli(pola, repozytorium, polecenia_miejsc)
     if blad is None and not pola:
         blad = "Katalog Code CLI nie ma żadnej poprawnej pozycji."
     return {
@@ -514,5 +576,20 @@ def zbuduj(u: Ustawienia) -> dict[str, Any]:
     opcje = opcje_katalogu(u)
     return {
         "opcje": opcje, "pola": opis_pol(opcje, u.danaco_config.repozytorium), "sekcje": sekcje_opis(), "limity": {"sekcja_znakow": MAKS_SEKCJI_ZNAKOW},
-        "code_cli": opis_code_cli(u.danaco_config.repozytorium),
+        "code_cli": opis_code_cli(u.danaco_config.repozytorium, _polecenia_miejsc(u)),
     }
+
+
+def _polecenia_miejsc(u: Ustawienia) -> list[str]:
+    """Nazwy z list `polecenia` w plikach `skille.json` wszystkich miejsc rejestru (bez powtórzeń); pusta lista, gdy rejestru nie da się odczytać."""
+    try:
+        miejsca = wczytaj_rejestr(u).miejsca.values()
+    except OSError:
+        return []
+    nazwy: dict[str, None] = {}
+    for miejsce in miejsca:
+        lista = ((miejsce.get("pliki") or {}).get("skille.json") or {}).get("polecenia")
+        for nazwa in lista if isinstance(lista, list) else []:
+            if isinstance(nazwa, str):
+                nazwy[nazwa] = None
+    return list(nazwy)

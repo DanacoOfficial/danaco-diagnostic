@@ -10,6 +10,9 @@ przyciskami „Wartość startowa” i „Usuń”. Pozycje zabronione, wyliczan
 Grupy (`grupa`, z polskim tytułem `tytul` z pola `grupy` katalogu) są zwijane; wyszukiwarka przeszukuje nazwę i prosty opis; filtr „Wszystkie / Zmienione / Do decyzji”; pozycje z decyzją
 `nie_dotyczy` i `ustawia_silnik` (wartości pola `decyzja` katalogu) są ukryte, dopóki przełącznik „Pokaż ukryte” ich nie pokaże.
 
+Pozycje `skille` i `polecenia` (pole `lista_wyboru` z zaplecza, nazwy z katalogu `danaco-code-cli-config/skills/` i z list `polecenia` w `skille.json` miejsc) mają pola zaznaczenia
+z listy `opcje` zamiast surowego JSON; zapis idzie jako lista nazw (kolejność zaznaczania zostaje), a zaplecze odrzuca nazwy spoza katalogu skilli.
+
 Pozycja wyliczana przez składanie z innego pola (`zrodlo_id`, `zrodlo_nazwa` z zaplecza) ma przycisk „Przejdź do pola”, który otwiera grupę pola źródłowego i przewija do niego.
 Pozycje z treścią mającą własne okno edycji (serwery MCP, programy, instrukcja miejsca) mają podpowiedź, gdzie ją można też zmienić. Pozycja z flagą `wielowierszowy`
 (np. dopisek właściciela do instrukcji) dostaje pole wielowierszowe.

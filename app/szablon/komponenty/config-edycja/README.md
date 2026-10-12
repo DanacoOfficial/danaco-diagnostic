@@ -1,7 +1,9 @@
 # config-edycja
 
 ## Cel
-Zmiana konfiguracji miejsc Code CLI: lista miejsc do zmiany (zakładka „Konfiguracja”) i formularz miejsca (`#/danaco-config/miejsce/<projekt>/<miejsce>/edycja`). Wartości pól wybiera się z list i pól wyboru według katalogu opcji (pola techniczne nie przyjmują swobodnego tekstu), treść sekcji wpisuje właściciel. Przed zapisem usługa składa konfigurację na próbę (podgląd z ryzykiem, różnicami pól i złożonych plików), a sam zapis idzie przez okno potwierdzenia i kończy się zatwierdzeniem w historii z informacją, czy zmianę przygotował właściciel, czy agent. Po zapisie okno proponuje wdrożenie na drugim serwerze.
+Zmiana konfiguracji miejsc Code CLI: lista miejsc do zmiany (zakładka „Konfiguracja”) i formularz miejsca (`#/danaco-config/miejsce/<projekt>/<miejsce>/edycja`). Wartości pól wybiera się z list i pól wyboru według katalogu opcji (pola techniczne nie przyjmują swobodnego tekstu), treść sekcji wpisuje właściciel. Wyjątek to wpisy terytorium
+(katalogi do zapisu, odczytu i ukryte oraz adresy sieciowe): lista wpisów z polem dodawania i przyciskiem „Usuń”; wpis musi być pełną ścieżką bez „..” i bez powtórzeń (adres: IP, sieć
+CIDR albo `localhost`, `link-local`, `multicast`), a zapis idzie tą samą drogą podglądu i historii co pozostałe pola. Przed zapisem usługa składa konfigurację na próbę (podgląd z ryzykiem, różnicami pól i złożonych plików), a sam zapis idzie przez okno potwierdzenia i kończy się zatwierdzeniem w historii z informacją, czy zmianę przygotował właściciel, czy agent. Po zapisie okno proponuje wdrożenie na drugim serwerze.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`, `komponenty/kosz/kosz.js` (rozdzielnik widoków).

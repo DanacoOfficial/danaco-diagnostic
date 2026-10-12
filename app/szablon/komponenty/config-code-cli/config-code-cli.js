@@ -259,10 +259,38 @@ function idPozycji(p) {
   return "config-code-cli-" + p.id.replace(/[^a-z0-9]+/gi, "-");
 }
 
+/* Nazwy wybrane w pozycji z listą wyboru skilli: wartość z pliku to lista nazw; tekst JSON z listą też się liczy, reszta to brak wyboru. */
+function nazwyWybrane(w) {
+  if (Array.isArray(w)) return w.filter((n) => typeof n === "string");
+  if (typeof w !== "string") return [];
+  try {
+    return nazwyWybrane(JSON.parse(w));
+  } catch (e) {
+    return [];
+  }
+}
+
+/* Pozycje `skille` i `polecenia` (pole `lista_wyboru` z zaplecza): pola zaznaczenia z katalogu skilli zamiast surowego JSON; wybory spoza katalogu zostają widoczne do świadomego odznaczenia. */
+function listaWyboru(p, w, biezaca, blokada, idOpisu) {
+  const wybrane = nazwyWybrane(w);
+  const opcje = tablica(p.opcje).concat(wybrane.filter((n) => !tablica(p.opcje).some((o) => o.wartosc === n)).map((n) => ({ wartosc: n, etykieta: n + " (spoza katalogu)" })));
+  const przelacz = (nazwa, zaznaczona) => {
+    const nowa = zaznaczona ? wybrane.concat(nazwa) : wybrane.filter((n) => n !== nazwa);
+    ustaw(p, biezaca, !nowa.length && (biezaca === null || biezaca === undefined) ? null : nowa);
+  };
+  return h("fieldset", { klasa: "config-code-cli-wybor-skilli", id: idPozycji(p) + "-wartosc", klucz: "code-cli|wybor-skilli|" + p.id + "|" + numer(p.id), "aria-describedby": idOpisu },
+    h("legend", { klasa: "tylko-czytnik" }, "Wartość: " + p.nazwa),
+    h("div", { klasa: "config-code-cli-opcje-skilli" }, opcje.map((o) => h("label", { klasa: "config-code-cli-opcja-skilla", klucz: "code-cli|skill|" + p.id + "|" + o.wartosc, opis: o.opis || null },
+      h("input", { type: "checkbox", checked: wybrane.includes(o.wartosc) ? true : null, disabled: blokada ? true : null, onchange: (e) => przelacz(o.wartosc, e.target.checked) }),
+      h("span", null, o.etykieta || o.wartosc)))),
+    h("p", { klasa: "przyciszone", klucz: "code-cli|wybrano|" + p.id }, "Wybrano: " + wybrane.length + " z " + opcje.length + "."));
+}
+
 function kontrolka(p, w, biezaca, blokada, idOpisu) {
   const id = idPozycji(p) + "-wartosc";
   const klucz = "code-cli|kontrolka|" + p.id + "|" + numer(p.id);
   const wspolne = { id, klucz, disabled: blokada ? true : null, "aria-describedby": idOpisu };
+  if (p.lista_wyboru && tablica(p.opcje).length) return listaWyboru(p, w, biezaca, blokada, idOpisu);
   const etykieta = h("label", { klasa: "tylko-czytnik", for: id }, "Wartość: " + p.nazwa);
   if (p.typ === "logiczny") {
     const wl = jakoLogiczna(w);

@@ -59,12 +59,11 @@ class TestKatalogu(PodstawaKatalogu):
 
     def test_pola_bez_listy_wyboru_i_z_profilu_rodzaju_sa_nieedytowalne_z_powodem(self) -> None:
         po_nazwie = {p["pole"]: p for p in self.opisy}
-        for pole in ("hooki", "skille"):
-            self.assertFalse(po_nazwie[pole]["edytowalne"], pole)
-            self.assertIn("profilu rodzaju", po_nazwie[pole]["powod"])
-        for pole in ("terytorium.zapis", "terytorium.siec"):
-            self.assertFalse(po_nazwie[pole]["edytowalne"], pole)
-            self.assertEqual(po_nazwie[pole]["powod"], "Lista wyboru tego pola jest pusta.")
+        self.assertFalse(po_nazwie["hooki"]["edytowalne"])
+        self.assertIn("profilu rodzaju", po_nazwie["hooki"]["powod"])
+        for pole, typ in (("terytorium.zapis", "sciezki"), ("terytorium.odczyt", "sciezki"), ("terytorium.ukryte", "sciezki"), ("terytorium.siec", "adresy")):
+            self.assertEqual((po_nazwie[pole]["typ"], po_nazwie[pole]["edytowalne"]), (typ, True), pole)
+            self.assertNotIn("opcje", po_nazwie[pole], "wpisy terytorium nie mają listy wyboru")
         for pole in ("model", "narzedzia", "uprawnienia.tryb", "konta", "pamiec.dni", "tresc.dynamiczne"):
             self.assertTrue(po_nazwie[pole]["edytowalne"], pole)
         self.assertFalse(po_nazwie["zmienne"]["edytowalne"])
@@ -116,11 +115,58 @@ class TestZmianPol(PodstawaKatalogu):
                 self.assertEqual(self.odmowa(zmiany).kod, "zle-zadanie")
 
     def test_pola_nieedytowalne_sa_odrzucone_z_powodem(self) -> None:
-        for pole in ("hooki", "zmienne", "wyjatek", "terytorium.zapis"):
+        for pole in ("hooki", "zmienne", "wyjatek"):
             with self.subTest(pole=pole):
                 blad = self.odmowa({pole: []})
                 self.assertEqual(blad.kod, "cel-niedozwolony")
                 self.assertIn("nie jest teraz edytowalne", blad.komunikat)
+
+    def test_skille_nie_sa_juz_pozycja_nieedytowalna_pliku_miejsca(self) -> None:
+        self.assertNotIn("skille", {p["pole"] for p in self.opisy})
+
+    def test_sciezki_terytorium_zapis_przez_zmiane_pol(self) -> None:
+        self.pola["terytorium"] = {"zakres": "projekt", "komputer": False}
+        nowe, roznice = self.zastosuj({"terytorium.zapis": ["/danaco-server/danaco-projects/x", " /tmp/y "], "terytorium.siec": ["10.0.0.0/8", "localhost"]})
+        self.assertEqual(nowe["terytorium"]["zapis"], ["/danaco-server/danaco-projects/x", "/tmp/y"])
+        self.assertEqual(nowe["terytorium"]["siec"], ["10.0.0.0/8", "localhost"])
+        self.assertEqual({r["pole"] for r in roznice}, {"terytorium.zapis", "terytorium.siec"})
+
+    def test_pusta_lista_wpisow_przy_braku_pola_nie_jest_zmiana_a_przy_istniejacym_czysci(self) -> None:
+        self.pola["terytorium"] = {"zakres": "projekt", "komputer": False}
+        nowe, roznice = self.zastosuj({"terytorium.odczyt": []})
+        self.assertEqual((roznice, nowe), ([], self.pola))
+        self.pola["terytorium"]["odczyt"] = ["/opt/a"]
+        nowe, roznice = self.zastosuj({"terytorium.odczyt": []})
+        self.assertEqual(nowe["terytorium"]["odczyt"], [])
+        self.assertEqual([(r["pole"], r["bylo"], r["jest"]) for r in roznice], [("terytorium.odczyt", ["/opt/a"], [])])
+        nowe, _ = self.zastosuj({"terytorium.odczyt": None})
+        self.assertNotIn("odczyt", nowe["terytorium"])
+
+    def test_zle_wpisy_terytorium_sa_odrzucone_z_powodem(self) -> None:
+        self.pola["terytorium"] = {"zakres": "projekt", "komputer": False}
+        zle = {
+            "terytorium.zapis": [["wzgledna/sciezka"], ["/a/../b"], ["/a//b"], ["/a/b/"], ["/a/./b"], ["/"], ["/z spacja"], ["/a", "/a"], ["/a", " /a "], [""], ["  "], [5], "/a", ["/" + "x" * 5000]],
+            "terytorium.siec": [["nie-adres"], ["10.0.0.0/99"], ["10.0.0.1", "10.0.0.1"], ["http://x"], "localhost"],
+        }
+        for pole, listy in zle.items():
+            for lista in listy:
+                with self.subTest(pole=pole, lista=str(lista)[:40]):
+                    self.assertEqual(self.odmowa({pole: lista}).kod, "zle-zadanie")
+        self.assertIn("..", self.odmowa({"terytorium.ukryte": ["/a/../b"]}).komunikat)
+        self.assertIn("dwa razy", self.odmowa({"terytorium.zapis": ["/a", "/a"]}).komunikat)
+        self.assertIn("pełna", self.odmowa({"terytorium.zapis": ["a/b"]}).komunikat)
+
+    def test_za_wiele_wpisow_jest_odrzucone(self) -> None:
+        self.pola["terytorium"] = {"zakres": "projekt", "komputer": False}
+        self.assertEqual(self.odmowa({"terytorium.zapis": [f"/a/{n}" for n in range(ck.MAKS_WPISOW + 1)]}).kod, "zle-zadanie")
+
+    def test_zakres_serwer_nie_przyjmuje_wpisow_terytorium(self) -> None:
+        self.pola["terytorium"] = {"zakres": "serwer", "komputer": False}
+        blad = self.odmowa({"terytorium.zapis": ["/tmp/a"]})
+        self.assertEqual(blad.kod, "zle-zadanie")
+        self.assertIn("Zakres terytorium „serwer”", blad.komunikat)
+        nowe, _ = self.zastosuj({"terytorium.zakres": "projekt", "terytorium.zapis": ["/tmp/a"]})
+        self.assertEqual(nowe["terytorium"]["zakres"], "projekt")
 
     def test_zmiany_musza_byc_obiektem(self) -> None:
         with self.assertRaises(BladAkcji):

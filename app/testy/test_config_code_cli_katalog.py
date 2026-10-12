@@ -609,6 +609,73 @@ class TestPolUkladowIZrodel(PodstawaCodeCli):
             cz.sprawdz_polityke_serwera({}, None)
 
 
+class TestListWyboruSkilli(PodstawaCodeCli):
+    """Pozycje `skille` i `polecenia` są listami wyboru z katalogu `skills/`, a nie surowym JSON."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        skille = self.repozytorium / "skills"
+        for nazwa, naglowek in (
+            ("standard-a", 'description: "Wiedza A. Dalszy opis."'),
+            ("standard-b", 'description: "Wiedza B."'),
+            ("praca-on", 'description: "[Praca] Włącza pracę ciągłą. Reszta."\ndisable-model-invocation: true'),
+            ("praca-off", 'description: "[Praca] Wyłącza."\ndisable-model-invocation: true'),
+            ("reczne-polecenie", 'description: "Wpisane na liście poleceń miejsca."'),
+        ):
+            (skille / nazwa).mkdir(parents=True)
+            (skille / nazwa / "SKILL.md").write_text(f"---\nname: {nazwa}\n{naglowek}\n---\n\n# {nazwa}\n", encoding="utf-8")
+        (skille / "shared").mkdir()
+        (skille / "bez-pliku").mkdir()
+        self.zapisz_katalog([
+            poz("pole_profilu:skille", "skille.json", "skille", "json"),
+            poz("pole_profilu:polecenia", "skille.json", "polecenia", "json"),
+            poz("pole_profilu:bez_skilli", "skille.json", "bez_skilli", "json"),
+        ])
+
+    def test_listy_wyboru_z_katalogu_skilli_i_list_polecen_miejsc(self) -> None:
+        katalog = ck.skille_katalogu(self.repozytorium, ["reczne-polecenie", "nie-ma-katalogu"])
+        self.assertEqual([o["wartosc"] for o in katalog["skille"]], ["standard-a", "standard-b"])
+        self.assertEqual([o["wartosc"] for o in katalog["polecenia"]], ["praca-off", "praca-on", "reczne-polecenie"])
+        self.assertEqual(katalog["skille"][0]["opis"], "Wiedza A")
+        pola = {o["id"]: o for o in self.code_cli()["pola"]}
+        # Bez miejsc w rejestrze nazwa „reczne-polecenie” (skill bez nagłówka polecenia) jest zwykłym skillem wiedzy.
+        self.assertEqual([o["wartosc"] for o in pola["pole_profilu:skille"]["opcje"]], ["reczne-polecenie", "standard-a", "standard-b"])
+        self.assertEqual(pola["pole_profilu:skille"]["lista_wyboru"], "skille")
+        self.assertEqual([o["wartosc"] for o in pola["pole_profilu:polecenia"]["opcje"]], ["praca-off", "praca-on"])
+        self.assertTrue(pola["pole_profilu:polecenia"]["edytowalne"])
+        self.assertNotIn("lista_wyboru", pola["pole_profilu:bez_skilli"], "zakres tylko skille i polecenia")
+
+    def test_lista_polecen_z_miejsc_trafia_do_katalogu_panelu(self) -> None:
+        miejsce = self.repozytorium / "danaco-diagnostic-config" / "probne"
+        zapisz_json(miejsce / "miejsce.json", {"nazwa": "Próbne"})
+        zapisz_json(miejsce / "skille.json", {"skille": ["standard-a"], "polecenia": ["reczne-polecenie"]})
+        pola = {o["id"]: o for o in self.code_cli()["pola"]}
+        self.assertEqual([o["wartosc"] for o in pola["pole_profilu:polecenia"]["opcje"]], ["praca-off", "praca-on", "reczne-polecenie"])
+
+    def test_zapis_listy_wybranych_nazw_zachowuje_kolejnosc_i_odrzuca_obce(self) -> None:
+        s = self.code_cli()
+        nowe, roznice = cz.zastosuj_code_cli(pliki_puste(), {"code-cli:pole_profilu:skille": ["standard-b", "standard-a"]}, s)
+        self.assertEqual(nowe["skille.json"], {"skille": ["standard-b", "standard-a"]})
+        self.assertEqual(roznice[0]["jest"], ["standard-b", "standard-a"])
+        for zla in (["standard-a", "standard-a"], ["praca-on"], ["nie-ma"], "standard-a", [5], '["standard-a"]x'):
+            with self.subTest(zla=str(zla)), self.assertRaises(BladAkcji) as kontekst:
+                cz.zastosuj_code_cli(pliki_puste(), {"code-cli:pole_profilu:skille": zla}, s)
+            self.assertEqual(kontekst.exception.kod, "zle-zadanie")
+        tekst_json, _ = cz.zastosuj_code_cli(pliki_puste(), {"code-cli:pole_profilu:polecenia": '["praca-on"]'}, s)
+        self.assertEqual(tekst_json["skille.json"], {"polecenia": ["praca-on"]})
+        puste, _ = cz.zastosuj_code_cli({"skille.json": {"polecenia": ["praca-on"]}, **{k: {} for k in ck.PLIKI_MIEJSCA if k != "skille.json"}}, {"code-cli:pole_profilu:polecenia": None}, s)
+        self.assertEqual(puste["skille.json"], {})
+
+    def test_pusty_katalog_skilli_blokuje_pozycje_z_powodem(self) -> None:
+        for katalog in (self.repozytorium / "skills").iterdir():
+            if (katalog / "SKILL.md").is_file() and "praca" in katalog.name:
+                (katalog / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+        pola = {o["id"]: o for o in self.code_cli()["pola"]}
+        self.assertEqual(len(pola["pole_profilu:polecenia"]["opcje"]) if "opcje" in pola["pole_profilu:polecenia"] else 0, 0)
+        self.assertFalse(pola["pole_profilu:polecenia"]["edytowalne"])
+        self.assertIn("Lista wyboru tej pozycji jest pusta", pola["pole_profilu:polecenia"]["powod"])
+
+
 @unittest.skipUnless(ck.plik_katalogu_code_cli(PRAWDZIWE_REPOZYTORIUM).is_file(), "brak katalogu Code CLI na tym serwerze")
 class TestPrawdziwegoKatalogu(unittest.TestCase):
     def test_wszystkie_pozycje_czytelne_i_kazda_edytowalna_da_sie_usunac(self) -> None:

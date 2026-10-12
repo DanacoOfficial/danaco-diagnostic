@@ -15,6 +15,16 @@
   .config-edycja-kolejnosc { display: grid; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: pozycja; }
   .config-edycja-kolejnosc li { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 12px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
   .config-edycja-kolejnosc li > span:nth-child(2) { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--tekst-silny); }
+  .config-edycja-wpisy { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .config-edycja-wpisy li { display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 12px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
+  .config-edycja-wpisy li > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font: 600 0.875rem/1.5 var(--kroj-mono); color: var(--tekst-silny); }
+  .config-edycja-dodawanie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .config-edycja-nowy-wpis {
+    flex: 1 1 18rem; min-width: 0; padding: 10px 14px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia);
+    color: var(--tekst-silny); font: 400 0.875rem/1.5 var(--kroj-mono);
+  }
+  .config-edycja-nowy-wpis:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
+  .config-edycja-nowy-wpis[aria-invalid="true"] { border-color: var(--krytyczne); }
   .config-edycja-numer { color: var(--tekst-2); font-variant-numeric: tabular-nums; }
   .config-edycja-blad-pola { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--krytyczne); font-size: 0.8125rem; font-weight: 600; }
   .config-edycja-blad-pola svg { width: 14px; height: 14px; margin-top: 3px; flex: none; }
@@ -29,6 +39,6 @@
   }
   .config-edycja-plik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   @media (forced-colors: active) {
-    .config-edycja-zestaw, .config-edycja-tekst, .config-edycja-kolejnosc li { border-color: CanvasText; }
+    .config-edycja-zestaw, .config-edycja-tekst, .config-edycja-kolejnosc li, .config-edycja-wpisy li, .config-edycja-nowy-wpis { border-color: CanvasText; }
   }
 }

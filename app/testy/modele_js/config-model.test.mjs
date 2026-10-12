@@ -255,3 +255,41 @@ test("wartości spoza listy opcji: tylko zapisane i nieznane w katalogu", () => 
   assert.deepEqual(m.wartosciSpozaListy(undefined, ["x"]), ["x"]);
   assert.deepEqual(m.wartosciSpozaListy(OPCJE, null), []);
 });
+
+test("wpisy terytorium: ścieżka musi być pełna, prosta, bez „..” i bez powtórzeń", () => {
+  assert.equal(m.bladWpisu("sciezki", "/danaco-server/danaco-projects/x", []), null);
+  assert.equal(m.bladWpisu("sciezki", "  /tmp/a  ", ["/tmp/b"]), null);
+  for (const zle of ["", "  ", "wzgledna/a", "/a/../b", "/a//b", "/a/b/", "/a/./b", "/a/.", "/", "/z spacja", "/" + "x".repeat(5000)]) {
+    assert.notEqual(m.bladWpisu("sciezki", zle, []), null, JSON.stringify(zle.slice(0, 20)));
+  }
+  assert.match(m.bladWpisu("sciezki", "/a/../b", []), /\.\./);
+  assert.match(m.bladWpisu("sciezki", "/tmp/a", ["/tmp/a"]), /już na liście/);
+});
+
+test("wpisy terytorium: adres sieciowy to IP, sieć CIDR albo nazwa symboliczna", () => {
+  for (const dobry of ["10.0.0.0/8", "127.0.0.1", "192.168.1.10/24", "::1", "fe80::/10", "2001:db8::1/64", "localhost", "link-local", "multicast"]) {
+    assert.equal(m.bladWpisu("adresy", dobry, []), null, dobry);
+  }
+  for (const zly of ["nie-adres", "10.0.0.256", "10.0.0.0/33", "http://x", "1:2", "2001:db8::/129"]) {
+    assert.notEqual(m.bladWpisu("adresy", zly, []), null, zly);
+  }
+  assert.match(m.bladWpisu("adresy", "10.0.0.1", ["10.0.0.1"]), /już na liście/);
+});
+
+test("lista wpisów: brak pola w pliku i pusta lista to ta sama wartość, dodanie i usunięcie są zmianą", () => {
+  const katalog = { pola: [{ pole: "terytorium.zapis", typ: "sciezki", edytowalne: true, pusty_dozwolony: true }] };
+  const brak = { pola: { "terytorium.zapis": null }, tresc: {} };
+  assert.deepEqual(m.zmianyFormularza(brak, { pola: { "terytorium.zapis": [] }, tresc: {} }, katalog).pola, {});
+  assert.deepEqual(m.zmianyFormularza(brak, { pola: { "terytorium.zapis": ["/tmp/a"] }, tresc: {} }, katalog).pola, { "terytorium.zapis": ["/tmp/a"] });
+  const jest = { pola: { "terytorium.zapis": ["/tmp/a"] }, tresc: {} };
+  assert.deepEqual(m.zmianyFormularza(jest, { pola: { "terytorium.zapis": [] }, tresc: {} }, katalog).pola, { "terytorium.zapis": [] });
+});
+
+test("niedodany wpis blokuje podgląd z powodem, a poprawny dodany wpis nie jest błędem", () => {
+  const opis = { pole: "terytorium.zapis", typ: "sciezki", edytowalne: true, pusty_dozwolony: true };
+  assert.equal(m.bladPola(opis, ["/tmp/a"], { pola: {}, wpisy: {} }, {}), null);
+  assert.match(m.bladPola(opis, [], { pola: {}, wpisy: { "terytorium.zapis": "/tmp/b" } }, {}), /nie został dodany/);
+  assert.match(m.bladPola(opis, [], { pola: {}, wpisy: { "terytorium.zapis": "b" } }, {}), /pełna/);
+  assert.match(m.bladPola(opis, ["/tmp/b"], { pola: {}, wpisy: { "terytorium.zapis": "/tmp/b" } }, {}), /już na liście/);
+  assert.equal(m.bladPola(opis, [], { pola: {}, wpisy: { "terytorium.zapis": "  " } }, {}), null);
+});

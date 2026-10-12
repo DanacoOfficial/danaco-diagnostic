@@ -6,11 +6,14 @@ Pozycje Code CLI (`code-cli:<id>`) zmienia `zastosuj_code_cli` na obrazie dziewi
 """
 
 import copy
+import ipaddress
 import json
+import posixpath
 import re
 from typing import Any
 
 from .config_katalog import (
+    ADRESY_SYMBOLICZNE, MAKS_DLUGOSCI_WPISU, MAKS_WPISOW, TYP_ADRESY, TYP_SCIEZKI,
     MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIK_POLITYKI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, POZIOM_MIEJSCA, POZIOM_OBU, POZIOM_POLITYKI, PRZEDROSTEK_CODE_CLI,
     RODZAJE_ZMIENNYCH,
     SCIEZKA_CALEGO_PLIKU, SEKCJE_TRESCI, UKLAD_NOWY,
@@ -58,6 +61,57 @@ def _wartosci_opcji(opis: dict[str, Any]) -> list[str]:
     return [o["wartosc"] for o in opis.get("opcje", [])]
 
 
+def powod_zlej_sciezki(sciezka: str) -> str | None:
+    """Powód, dla którego wpis nie jest ścieżką terytorium, albo `None`: pełna (zaczyna się od „/”), bez „..” i spacji, bez powtórzonych ukośników, bez „.”,
+    bez końcowego „/” i nie sam korzeń; te same reguły co `_sciezka_poprawna` walidatora składania."""
+    if not sciezka.startswith("/"):
+        return "Ścieżka musi być pełna, czyli zaczynać się od „/”."
+    if ".." in sciezka.split("/"):
+        return "Ścieżka nie może zawierać „..”."
+    if re.search(r"[\s\x00-\x1f]", sciezka):
+        return "Ścieżka nie może zawierać spacji ani znaków sterujących."
+    if sciezka == "/":
+        return "Sam katalog główny „/” nie jest dozwolony; wskaż konkretny katalog."
+    if posixpath.normpath(sciezka) != sciezka:
+        return "Ścieżka musi być zapisana w postaci prostej: bez „//”, bez „/./” i bez „/” na końcu."
+    return None
+
+
+def powod_zlego_adresu(adres: str) -> str | None:
+    """Powód, dla którego wpis nie jest adresem sieciowym terytorium, albo `None`: adres IP, sieć CIDR albo nazwa symboliczna."""
+    if adres in ADRESY_SYMBOLICZNE:
+        return None
+    try:
+        ipaddress.ip_network(adres, strict=False)
+    except ValueError:
+        return f"To nie jest adres IP, sieć w zapisie CIDR ani jedna z nazw: {', '.join(ADRESY_SYMBOLICZNE)}."
+    return None
+
+
+def sprawdz_wpisy(opis: dict[str, Any], wartosc: Any) -> list[str]:
+    """Lista wpisów terytorium (ścieżki albo adresy) po sprawdzeniu: tekst bez białych znaków na brzegach, poprawna postać wpisu, bez powtórzeń."""
+    etykieta = opis["etykieta"]
+    if not isinstance(wartosc, list) or not all(isinstance(w, str) for w in wartosc):
+        raise _zle(f"Pole „{etykieta}” musi być listą wpisów tekstowych.")
+    if len(wartosc) > MAKS_WPISOW:
+        raise _zle(f"Pole „{etykieta}” może mieć najwyżej {MAKS_WPISOW} wpisów.")
+    sprawdzenie = powod_zlej_sciezki if opis["typ"] == TYP_SCIEZKI else powod_zlego_adresu
+    wynik: list[str] = []
+    for surowy in wartosc:
+        wpis = surowy.strip()
+        if not wpis:
+            raise _zle(f"Pole „{etykieta}”: wpis nie może być pusty.")
+        if len(wpis) > MAKS_DLUGOSCI_WPISU:
+            raise _zle(f"Pole „{etykieta}”: wpis może mieć najwyżej {MAKS_DLUGOSCI_WPISU} znaków.")
+        powod = sprawdzenie(wpis)
+        if powod:
+            raise _zle(f"Pole „{etykieta}”, wpis „{wpis[:120]}”: {powod}")
+        if wpis in wynik:
+            raise _zle(f"Pole „{etykieta}”: wpis „{wpis[:120]}” jest na liście dwa razy.")
+        wynik.append(wpis)
+    return wynik
+
+
 def sprawdz_wartosc(opis: dict[str, Any], wartosc: Any) -> Any:
     """Wartość pola zgodna z jego opisem (typ, lista wyboru, granice) albo `BladAkcji` z opisem po polsku."""
     pole, etykieta = opis["pole"], opis["etykieta"]
@@ -82,6 +136,8 @@ def sprawdz_wartosc(opis: dict[str, Any], wartosc: Any) -> Any:
         if isinstance(wartosc, bool) or not isinstance(wartosc, int) or not opis["min"] <= wartosc <= opis["max"]:
             raise _zle(f"Pole „{etykieta}” musi być liczbą całkowitą od {opis['min']} do {opis['max']}.")
         return wartosc
+    if opis["typ"] in (TYP_SCIEZKI, TYP_ADRESY):
+        return sprawdz_wpisy(opis, wartosc)
     dozwolone = _wartosci_opcji(opis)
     if opis["typ"] == "wybor":
         if not isinstance(wartosc, str) or wartosc not in dozwolone:
@@ -124,13 +180,19 @@ def zastosuj_pola(pola: dict[str, Any], zmiany: Any, opisy_pol: list[dict[str, A
             raise odmowa_nieedytowalnego(opis)
         wartosc = sprawdz_wartosc(opis, surowa)
         bylo = pobierz(nowe, sciezka)
-        if bylo == wartosc:
+        if bylo == wartosc or (bylo is None and wartosc == [] and opis["typ"] in (TYP_SCIEZKI, TYP_ADRESY)):
             continue
         if wartosc is None:
             _usun(nowe, sciezka)
         else:
             _ustaw(nowe, sciezka, wartosc)
         roznice.append({"pole": sciezka, "etykieta": opis["etykieta"], "bylo": bylo, "jest": wartosc})
+    terytorium = nowe.get("terytorium")
+    if roznice and isinstance(terytorium, dict) and terytorium.get("zakres") == "serwer":
+        # Walidator składania odrzuca wpisy terytorium przy zakresie „serwer”; tu ta sama odmowa pada przed podglądem.
+        niepuste = [o["etykieta"] for o in opisy_pol if o["typ"] in (TYP_SCIEZKI, TYP_ADRESY) and pobierz(nowe, o["pole"])]
+        if niepuste:
+            raise _zle(f"Zakres terytorium „serwer” nie ma własnych wpisów: opróżnij pola ({', '.join(niepuste)}) albo wybierz zakres „projekt”.")
     model = next((m for m in modele if m["wartosc"] == nowe.get("model")), None)
     if model is not None and nowe.get("wysilek") and nowe["wysilek"] not in model["wysilki"]:
         raise _zle(f"Wysiłek „{nowe['wysilek']}” nie jest dostępny dla modelu {nowe['model']}.")
@@ -260,6 +322,20 @@ def sprawdz_hooki(zdarzenie: str, lista: Any) -> list[dict[str, Any]]:
     return wynik
 
 
+def sprawdz_liste_skilli(opis: dict[str, Any], lista: Any) -> list[str]:
+    """Pozycja `skille` albo `polecenia`: lista różnych nazw z katalogu skilli (`opcje` pozycji), w kolejności podanej przez właściciela."""
+    etykieta = opis["etykieta"]
+    if not isinstance(lista, list) or not all(isinstance(n, str) for n in lista):
+        raise _zle(f"Pozycja „{etykieta}” musi być listą nazw wybranych z katalogu skilli.")
+    if len(set(lista)) != len(lista):
+        raise _zle(f"Pozycja „{etykieta}”: nazwy nie mogą się powtarzać.")
+    znane = {o["wartosc"] for o in opis.get("opcje", [])}
+    obce = [n for n in lista if n not in znane]
+    if obce:
+        raise _zle(f"Pozycja „{etykieta}”: nazwy spoza katalogu skilli: {', '.join(obce[:5])}.")
+    return list(lista)
+
+
 def _liczba(opis: dict[str, Any], wartosc: Any) -> int | float:
     etykieta = opis["etykieta"]
     if isinstance(wartosc, str):
@@ -314,6 +390,8 @@ def sprawdz_wartosc_code_cli(opis: dict[str, Any], wartosc: Any) -> Any:
             raise _zle(f"Pozycja „{etykieta}” nie jest wartością JSON.") from None
         if _jest_hookiem(opis):
             return sprawdz_hooki(opis["nazwa"], dane)
+        if opis.get("lista_wyboru"):
+            return sprawdz_liste_skilli(opis, dane)
         if opis["sciezka"] == SCIEZKA_CALEGO_PLIKU and not isinstance(dane, dict):
             raise _zle(f"Pozycja „{etykieta}” (cały plik {opis['plik']}) musi być obiektem JSON.")
         return dane

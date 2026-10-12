@@ -49,8 +49,14 @@
   .config-code-cli-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-3); }
   .config-code-cli-podglad { display: grid; gap: var(--odstep-3); padding: var(--odstep-3) var(--odstep-4); border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
   .config-code-cli-ryzyko { margin: 0; color: var(--tekst-silny); }
+  .config-code-cli-wybor-skilli { display: grid; gap: var(--odstep-2); min-width: 0; margin: 0; padding: var(--odstep-2) var(--odstep-3); border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
+  .config-code-cli-wybor-skilli p { margin: 0; font-size: 0.8125rem; }
+  .config-code-cli-opcje-skilli { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--odstep-1) var(--odstep-4); max-height: 18rem; overflow: auto; }
+  .config-code-cli-opcja-skilla { display: flex; align-items: center; gap: var(--odstep-2); min-height: 32px; color: var(--tekst-silny); font-size: 0.875rem; overflow-wrap: anywhere; }
+  .config-code-cli-opcja-skilla input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--przycisk-tlo); }
+  .config-code-cli-opcja-skilla input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .config-code-cli-roznice { display: grid; gap: var(--odstep-1); margin: 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }
   @media (forced-colors: active) {
-    .config-code-cli-grupa, .config-code-cli-pozycja, .config-code-cli-dzialania { border-color: CanvasText; }
+    .config-code-cli-grupa, .config-code-cli-pozycja, .config-code-cli-dzialania, .config-code-cli-wybor-skilli { border-color: CanvasText; }
   }
 }
