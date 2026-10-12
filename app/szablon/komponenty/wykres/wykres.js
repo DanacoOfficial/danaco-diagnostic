@@ -151,9 +151,18 @@ export function ocenaObszaruTrend(ctx) {
   return { poziom: "info", fakt: "Procesor najwyżej " + (procent(maksimum(p, "cpu_proc"), 0) || "—") + ", oczekiwanie do " + (procent(psi, 0) || "0%") };
 }
 
+/* Wykresy tylko pokazują pomiary; zarządza się tym, co je powoduje: procesami, usługami i kontenerami tego serwera. */
+function zarzadzanieTrendem(ctx) {
+  return blok({ klucz: "wykresy-zarzadzanie", tytul: "Co z tym zrobić", klasaTytulu: "k-tytul-karty", podtytul: "Wykresy niczego nie zmieniają. Przyczynę wysokiego zużycia znajdziesz i usuniesz w tych obszarach (z oknem ze skutkami przed każdą zmianą)." },
+      h("p", { klasa: "przycisk-rzad", klucz: "wykresy|linki" },
+        linkStrzalka("Procesy: zakończ proces", adresObszaru(ctx.nazwa, "procesy"), "wykresy|link-procesy"),
+        linkStrzalka("Usługi: zatrzymaj lub uruchom ponownie", adresObszaru(ctx.nazwa, "uslugi"), "wykresy|link-uslugi"),
+        linkStrzalka("Kontenery: zatrzymaj lub wstrzymaj", adresObszaru(ctx.nazwa, "kontenery"), "wykresy|link-kontenery")));
+}
+
 export function trescTrend(ctx) {
   const punkty = punktyGodziny(ctx.st);
-  if (punkty.length < 2) return { statystyki: [], tresc: [pustyKomunikat("Usługa zbiera dane do wykresów. Pierwsze wykresy pojawią się po kilku minutach pracy.", "info")] };
+  if (punkty.length < 2) return { statystyki: [], tresc: [pustyKomunikat("Usługa zbiera dane do wykresów. Pierwsze wykresy pojawią się po kilku minutach pracy.", "info"), zarzadzanieTrendem(ctx)] };
   const ram = punkty.map((p) => p.pamiec_uzyta_proc).filter((v) => Number.isFinite(v));
   const zmiana = ram.length >= 2 ? ram[ram.length - 1] - ram[0] : null;
   const psi = ["psi_cpu", "psi_pamiec", "psi_io"].map((k) => maksimum(punkty, k)).filter((v) => v !== null);
@@ -167,11 +176,6 @@ export function trescTrend(ctx) {
     ],
     tresc: [blok({ klucz: "wykresy", podtytul: "Jeden punkt na minutę. Najedź na wykres albo zaznacz go klawiszem Tab i użyj strzałek, żeby zobaczyć wartości z konkretnej minuty." },
       h("div", { klasa: "wykres-lista", klucz: "wykresy" }, wykresyGodziny(ctx, punkty))),
-    /* Wykresy tylko pokazują pomiary; zarządza się tym, co je powoduje: procesami, usługami i kontenerami tego serwera. */
-    blok({ klucz: "wykresy-zarzadzanie", tytul: "Co z tym zrobić", klasaTytulu: "k-tytul-karty", podtytul: "Wykresy niczego nie zmieniają. Przyczynę wysokiego zużycia znajdziesz i usuniesz w tych obszarach (z oknem ze skutkami przed każdą zmianą)." },
-      h("p", { klasa: "przycisk-rzad", klucz: "wykresy|linki" },
-        linkStrzalka("Procesy: zakończ proces", adresObszaru(ctx.nazwa, "procesy"), "wykresy|link-procesy"),
-        linkStrzalka("Usługi: zatrzymaj lub uruchom ponownie", adresObszaru(ctx.nazwa, "uslugi"), "wykresy|link-uslugi"),
-        linkStrzalka("Kontenery: zatrzymaj lub wstrzymaj", adresObszaru(ctx.nazwa, "kontenery"), "wykresy|link-kontenery")))],
+    zarzadzanieTrendem(ctx)],
   };
 }
