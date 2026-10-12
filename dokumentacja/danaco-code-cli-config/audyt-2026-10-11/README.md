@@ -18,7 +18,7 @@ Właściciel (raport końcowy), koordynator sesji 16aa8826, agenci workflow W1�
 | `wiadomosci-wlasciciela.md` | wiadomości właściciela z transkryptów e12d41a6 i 2e61e2b8 | admin (sesja 16aa8826) | tak |
 | `identyfikatory-agentow.txt` | identyfikatory sesji agentów W1–W7 i V1 przygotowane dla uruchomienia przez `claude -p`, które nie doszło do skutku (limit konta, 16:29); od 16:35 agenci są podagentami sesji koordynatora — plik nieużywany | admin (sesja 16aa8826) | nie |
 | `plan-naprawczy.md` | plan naprawczy N-nn scalony po A1 | koordynator | tak |
-| `okno-c-archiwum/` | materiały okna C przygotowane przez W2 (łatki K-05, K-14 wstrzymana, K-15, K-16 do wydania panelu, drop-in K-03, skrypt rotacji K-10), przeniesione z `danaco-serwer-config/okno-c/` przed commitem | W2, przeniósł V1 | tak |
+| `batch-c-archive/` | materiały okna C przygotowane przez W2 (łatki K-05, K-14 wstrzymana, K-15, K-16 do wydania panelu, drop-in K-03, skrypt rotacji K-10), przeniesione z `danaco-serwer-config/okno-c/` przed commitem | W2, przeniósł V1 | tak |
 | `raporty-agentow/` | raporty etapów `<agent>-<etap>.md` (A1, A2, B1, B2, C) | agenci workflow | tak |
 | `raport-koncowy.md` | raport końcowy dla właściciela | V1 | tak |
 

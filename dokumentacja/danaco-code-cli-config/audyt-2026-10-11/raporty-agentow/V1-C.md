@@ -10,7 +10,7 @@ Agent: V1, `claude-opus-5-5` (sesja 16aa8826). 11.10.2026 17:25–18:15 UTC. Bez
 | Kod W5 na klonie nexusa | 18 plików skopiowanych (bez `obowiazek_studia.py`, `studio_sesje.py` — nowsze w origin); sumy zgodne | [p] |
 | K-15 nazwa MCP | server: mv, łatka, drop-iny, MCP kont, 10 miejsc złożonych, restart 3 usług Console (active, 0 restartów, nowa ścieżka MCP, przydział bez zmian); nexus: mv, łatka, MCP kont, 9 miejsc złożonych | [p] |
 | Miejsca usług server | lex/asystent, lex-pl/silnik, lynx/ai, pilot/eadmin-core: próba zgodna; e-kancelaria ×4: próba niezgodna (brak `/var/lib/ekancelaria-silnik`, usunięty przez inną sesję) — przywrócona poprzednia wersja automatycznie | [p] |
-| `okno-c/` | przeniesione poza repozytorium (server → `audyt-2026-10-11/okno-c-archiwum/`, nexus → tmp konta admin), wiersz README usunięty | [p] |
+| `okno-c/` | przeniesione poza repozytorium (server → `audyt-2026-10-11/batch-c-archive/`, nexus → tmp konta admin), wiersz README usunięty | [p] |
 | Commit | `fcae991` (1031 plików) + scalenie `origin/main` `65e6f46` (konflikty: manifest — oba wiersze; README hooków — każda strona swój wiersz; `tests/hooki/README.md` — wersja origin, katalog ma pliki); push `a2b2379..65e6f46`, tylko własne commity | [p] |
 | Nexus | gałąź `lokalne-nexus-87b2ff5` (cudze commity zachowane), `reset --mixed origin/main`, 11 plików z commitu (wersje nowsze na serwerze), skille i testy usunięte w commicie przeniesione do tmp konta admin; drzewo = commit + gs/qpdf | [p] |
 | Wdrożenie | `danaco-config-wdroz --wdroz`, `--sprawdz`: server 380/0, nexus 317/0 | [p] |

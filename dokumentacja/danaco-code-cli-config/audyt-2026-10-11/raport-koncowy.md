@@ -13,7 +13,7 @@ Zamknięcie: V1 (jedyny weryfikator, `claude-opus-5-5`, sesja 16aa8826), ok. 18:
 | Przydział programów Console w nowym miejscu (K-14) | wymaga zmiany walidatora, która zmienia sesje Console; Console działa na dotychczasowym pliku | D-44, D-120 |
 | Przełączenie usług na nakładkę usług `claude-z-miejsca` (lex-pl, lex, e-kancelaria, Nexus) | brak równoważności z dzisiejszą piaskownicą (lex-pl), sprawy otwarte (lex), potrzebna zmiana kodu i wydanie (e-kancelaria, Nexus) | D-110, D-140, I-18 |
 | Wydanie panelu Diagnostic | jedno wydanie programu robi sesja d606bd24 (uzgodnienie); gałąź przekazana | D-104, D-110, D-112 |
-| Publikacja zmian panelu na danaco-nexus | włączenie po wydaniu panelu; łatka gotowa `okno-c-archiwum/k16-publikacja-panelu.patch` | D-15 |
+| Publikacja zmian panelu na danaco-nexus | włączenie po wydaniu panelu; łatka gotowa `batch-c-archive/k16-publikacja-panelu.patch` | D-15 |
 | Atrybucja jako jedna pozycja `attribution` (wariant A), nie dwie (nazwa, e-mail) | spełnia „pozycja w Diagnostic, nie w kodzie”; wariant pełny wymaga zmiany składania | D-35 |
 | Łata 28 bajtów w binarce i warunek w kodzie pobierania | bez zmian | D-76, D-134 |
 | Model wykonawców: wszyscy Sonnet 5-5; weryfikator = sesja koordynatora | limit tygodniowy konta admin (16:29, odnowienie 17.10 06:00) wyłączył agentów jako osobne procesy; podagenci tej sesji mają wymuszony Sonnet 5-5 (decyzja 15:10); Opus 4-8 niedostępny | D-66, D-107 |
