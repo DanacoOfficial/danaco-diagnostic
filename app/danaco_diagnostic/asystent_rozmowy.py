@@ -7,8 +7,11 @@ Okres przechowywania i liczbę rozmów ustawia właściciel (`asystent_ustawieni
 
 import json
 import os
+import random
 import re
 import shutil
+import stat
+import time
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -132,12 +135,43 @@ def wiek_sesji_cli_s(konfiguracja: Path, sesja: str, teraz: float) -> float | No
     return max(0.0, teraz - max(czasy)) if czasy else None
 
 
-def usun_sesje_cli(konfiguracja: Path, sesja: str) -> int:
-    """Usuwa od razu (bez kosza) transkrypt i pliki sesji Code CLI: zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
+def przenies_do_kosza(kosz: Path, sciezka: Path) -> None:
+    """Przenosi wpis do kosza serwera tak jak nakładka `rm`: pod `<kosz>/<katalog nadrzędny>/<znacznik>_<nazwa>`, na tym samym dysku (samo przemianowanie).
+
+    Dane asystenta leżą w katalogu usług, poza zakresem nakładki `rm` (ta skasowałaby je od razu), więc wpis trafia do kosza wprost. Katalogi kosza
+    powstają z prawami 0700, a przeniesiony wpis dostaje 0700 (katalog) albo 0600 (plik): transkrypty zawierają niezamaskowane wyniki poleceń i nie mogą
+    stać się czytelne dla grupy, która ma dostęp do reszty kosza. Dowiązanie w drodze do kosza jest odmową. `OSError` oznacza, że wpis nie został przeniesiony."""
+    rodzic = os.path.realpath(sciezka.parent)
+    flagi = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    zrodlowy = os.open(rodzic, flagi)
+    cel = os.open(kosz, flagi)
+    try:
+        for czlon in [c for c in rodzic.split("/") if c]:
+            try:
+                os.mkdir(czlon, 0o700, dir_fd=cel)
+            except FileExistsError:
+                pass
+            nowy = os.open(czlon, flagi, dir_fd=cel)
+            os.close(cel)
+            cel = nowy
+        nazwa = f"{time.strftime('%Y-%m-%dT%H-%M-%S', time.gmtime())}-{os.getpid()}-{random.randrange(100000)}_{sciezka.name}"
+        os.rename(sciezka.name, nazwa, src_dir_fd=zrodlowy, dst_dir_fd=cel)
+        stan = os.stat(nazwa, dir_fd=cel, follow_symlinks=False)
+        if not stat.S_ISLNK(stan.st_mode):  # dowiązania nie mają własnych praw; leżą w katalogach 0700
+            os.chmod(nazwa, 0o700 if stat.S_ISDIR(stan.st_mode) else 0o600, dir_fd=cel)
+    finally:
+        os.close(zrodlowy)
+        os.close(cel)
+
+
+def usun_sesje_cli(konfiguracja: Path, sesja: str, kosz: Path | None = None) -> int:
+    """Usuwa transkrypt i pliki sesji Code CLI. Z `kosz` (kosz serwera) wpisy idą do kosza (R-10) i znikają razem z nim po dobie; gdy przeniesienie się nie uda
+    (inny dysk, kosz zamknięty), wpis zostaje na miejscu, a powód trafia do dziennika. Bez `kosz` albo gdy katalogu kosza nie ma (serwer bez kosza) wpisy są
+    kasowane od razu. Pliki zawierają niezamaskowane wyniki poleceń, a właściciel usuwa rozmowę świadomie.
 
     Usuwane są tylko wpisy nazwane identyfikatorem sesji w znanych katalogach (we wszystkich katalogach projektów); dowiązanie jest usuwane
     jako dowiązanie, a katalog po drodze będący dowiązaniem przerywa usuwanie tego wpisu (konto asystenta mogłoby nim wskazać inne miejsce).
-    Zwraca liczbę usuniętych wpisów."""
+    Zwraca liczbę usuniętych (przeniesionych do kosza) wpisów."""
     if not WZOR_SESJI.match(sesja):
         return 0
     kandydaci = [sciezka for projekt in katalogi_projektow(konfiguracja) for sciezka in (projekt / f"{sesja}.jsonl", projekt / sesja)]
@@ -145,6 +179,7 @@ def usun_sesje_cli(konfiguracja: Path, sesja: str) -> int:
     katalog_zadan = konfiguracja / "todos"
     if katalog_zadan.is_dir() and not katalog_zadan.is_symlink():
         kandydaci += sorted(katalog_zadan.glob(f"{sesja}*.json"))
+    do_kosza = kosz is not None and kosz.is_dir()
     usuniete = 0
     for sciezka in kandydaci:
         if not os.path.lexists(sciezka):
@@ -153,7 +188,9 @@ def usun_sesje_cli(konfiguracja: Path, sesja: str) -> int:
             dziennik.ostrzezenie(f"asystent: pominięto usuwanie {sciezka}, bo w ścieżce jest dowiązanie")
             continue
         try:
-            if sciezka.is_dir() and not sciezka.is_symlink():
+            if do_kosza:
+                przenies_do_kosza(kosz, sciezka)
+            elif sciezka.is_dir() and not sciezka.is_symlink():
                 shutil.rmtree(sciezka)
             else:
                 sciezka.unlink()

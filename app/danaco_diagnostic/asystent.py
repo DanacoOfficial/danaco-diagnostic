@@ -853,7 +853,7 @@ class Asystent:
         konfiguracja = self.ustawienia().katalog_danych_asystenta / "konfiguracja"
         for identyfikator, sesja in rozmowy:
             self._zalaczniki().usun_rozmowe(identyfikator)
-            usun_sesje_cli(konfiguracja, sesja)
+            usun_sesje_cli(konfiguracja, sesja, kosz=self.ustawienia().kosz)
 
     def zapisz_rozmowy(self) -> None:
         """Zapisuje mapę rozmów bez przeterminowanych i nadmiarowych (ich załączniki i sesje Code CLI też znikają); błąd zapisu trafia do dziennika i nie przerywa odpowiedzi."""
@@ -933,7 +933,7 @@ class Asystent:
                 if self._aktywny is not None:
                     break
             if sesja not in zywe:
-                usun_sesje_cli(konfiguracja, sesja)
+                usun_sesje_cli(konfiguracja, sesja, kosz=self.ustawienia().kosz)
         return len(usuniete)
 
     def rozpocznij(self, zapytanie: Zapytanie) -> Przebieg:
@@ -1076,7 +1076,7 @@ class Asystent:
         wiek = wiek_sesji_cli_s(konfiguracja, str(stan_rozmowy["sesja"]), self._zegar())
         if wiek is None or wiek <= self.ustawienia_wlasciciela().pamiec_modelu_dni * 86400:
             return
-        usun_sesje_cli(konfiguracja, str(stan_rozmowy["sesja"]))
+        usun_sesje_cli(konfiguracja, str(stan_rozmowy["sesja"]), kosz=self.ustawienia().kosz)
         stan_rozmowy.update(sesja=str(uuid.uuid4()), rozpoczeta=False)
         self.zapisz_rozmowy()
 

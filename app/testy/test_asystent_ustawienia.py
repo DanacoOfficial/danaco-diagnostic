@@ -248,10 +248,10 @@ class TestRozmowWUstawieniach(PodstawaUstawien):
         oryginal = asystent.usun_sesje_cli
 
         # Między wyczyszczeniem mapy a przeglądem katalogu właściciel zadaje nowe pytanie: rozmowa z sesją `nowa_sesja` jest już w mapie.
-        def usun_i_zadaj_pytanie(konfiguracja, sesja):
+        def usun_i_zadaj_pytanie(konfiguracja, sesja, **opcje):
             if not self.asystent._rozmowy:
                 self.asystent._rozmowy["0123456789abcdef"] = {"sesja": nowa_sesja, "rozpoczeta": True, "zmieniona": 0.0, "wiadomosci": []}
-            return oryginal(konfiguracja, sesja)
+            return oryginal(konfiguracja, sesja, **opcje)
 
         with mock.patch.object(asystent, "usun_sesje_cli", usun_i_zadaj_pytanie):
             self.asystent.usun_wszystkie_rozmowy()

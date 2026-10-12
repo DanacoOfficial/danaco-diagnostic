@@ -631,7 +631,7 @@ function ustawieniaAsystentaListaRozmow() {
   return [
     h("ul", { klasa: "ustawienia-asystenta-lista", klucz: "ua|rozmowy", etykieta: "Zapamiętane rozmowy" }, u.rozmowy.map(ustawieniaAsystentaWierszRozmowy)),
     wszystkie
-      ? ustawieniaAsystentaPotwierdzenie("wszystkie", "Usunąć wszystkie zapamiętane rozmowy (" + u.rozmowy.length + ")? Znikną ich wiadomości, pamięć modelu i załączniki. Tego nie da się cofnąć.",
+      ? ustawieniaAsystentaPotwierdzenie("wszystkie", "Usunąć wszystkie zapamiętane rozmowy (" + u.rozmowy.length + ")? Znikną ich wiadomości i załączniki, a zapis sesji Code CLI (pamięć modelu) trafi do kosza serwera i zniknie z niego po dobie.",
         "Usuń wszystkie", () => ustawieniaAsystentaUsunRozmowy(null))
       : h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|wszystkie" },
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|usun-wszystkie", disabled: u.praca || u.rozmowy.some((r) => r.aktywna) ? true : null,
@@ -656,7 +656,7 @@ function ustawieniaAsystentaWierszRozmowy(r) {
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz, etykieta: "Usuń rozmowę: " + tytul, disabled: u.praca || r.aktywna ? true : null,
         opis: r.aktywna ? "Asystent odpowiada teraz w tej rozmowie; usunąć ją można po zakończeniu odpowiedzi." : null,
         onclick: () => ustawieniaAsystentaPokazPotwierdzenie({ rodzaj: "rozmowa", id: r.id, zrodlo: klucz }) }, "Usuń")),
-    potwierdzenie ? ustawieniaAsystentaPotwierdzenie("rozmowa", "Usunąć rozmowę „" + tytul + "”? Znikną jej wiadomości, pamięć modelu i załączniki. Tego nie da się cofnąć.",
+    potwierdzenie ? ustawieniaAsystentaPotwierdzenie("rozmowa", "Usunąć rozmowę „" + tytul + "”? Znikną jej wiadomości i załączniki, a zapis sesji Code CLI (pamięć modelu) trafi do kosza serwera i zniknie z niego po dobie.",
       "Usuń rozmowę", () => ustawieniaAsystentaUsunRozmowy(r.id)) : null);
 }
 
