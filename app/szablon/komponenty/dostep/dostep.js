@@ -74,7 +74,7 @@ const FORMULARZ_NOWEGO_KLUCZA = { konto: "", klucz: "" };
 
 const WZOR_KLUCZA_PUBLICZNEGO = /(?:^|\s)(?:ssh-|ecdsa-|sk-)[a-z0-9@.-]+\s+[A-Za-z0-9+/]{20,}={0,3}(?:\s|$)/;
 
-function kontekstDostepu(akcja, serwer, cel, fakty) {
+export function kontekstDostepu(akcja, serwer, cel, fakty) {
   return Object.assign({ serwer, akcja, cel: cel || {}, kicker: "Dostęp", tytulSukcesu: "Gotowe", tytulBledu: "Nie wykonano", fakty: fakty || [["Serwer", serwer]], ostrzezenia: [] }, KONTEKSTY_DOSTEPU[akcja]);
 }
 

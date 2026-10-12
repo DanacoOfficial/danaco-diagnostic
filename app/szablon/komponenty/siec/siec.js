@@ -14,13 +14,17 @@ import {
 import { h } from "../../wspolne/drzewo-dom.js";
 import { linkWiersza, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresSerwera } from "../../wspolne/trasy.js";
+import { adresObszaru, adresSerwera } from "../../wspolne/trasy.js";
 import { progi, stopien } from "../../wspolne/oceny.js";
 import { plakietka, plakietkaOceny } from "../plakietka/plakietka.js";
 import { tabelaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { ETYKIETY_OCENY_OBSZARU } from "../../wspolne/dla-obszarow.js";
+import { przyciskAkcji } from "../przycisk/przycisk.js";
+import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { kontekstDostepu } from "../dostep/dostep.js";
+import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 
 /* ---------- Sieć ---------- */
 const ETYKIETY_ROLI = { publiczny: "Internet", vrack: "Sieć vRack OVH", wireguard: "Tunel danaco-vrack", kontenery: "Kontenery", inne: "Inne" };
@@ -127,7 +131,14 @@ export function trescSiec(ctx) {
         kolumny: [{ id: "nazwa", naglowek: "Urządzenie", glowna: true }, { id: "uzgodnienie", naglowek: "Ostatnia łączność" }, { id: "adres", naglowek: "Adres", priorytet: 2 }, { id: "odebrano", naglowek: "Odebrano", liczba: true, priorytet: 3 }, { id: "wyslano", naglowek: "Wysłano", liczba: true, priorytet: 3 }],
         wiersze: wierszePeerow, pusty: "Tunel nie ma jeszcze żadnych połączonych urządzeń.",
       })
-      : pustyKomunikat("Tunel danaco-vrack nie jest jeszcze uruchomiony na tym serwerze. Do tego czasu strona i serwery łączą się zapasową drogą przez SSH.", "info"));
+      : pustyKomunikat("Tunel danaco-vrack nie jest jeszcze uruchomiony na tym serwerze. Do tego czasu strona i serwery łączą się zapasową drogą przez SSH.", "info"),
+    /* Zarządzanie tunelem: ta sama podpisana akcja co w obszarze Dostęp (okno ze skutkiem i przyciskiem, bez blokady). */
+    h("div", { klasa: "dostep-przyciski", klucz: "siec|tunel|przyciski" }, przyciskAkcji({
+      klucz: "siec|tunel|restart", tekst: "Uruchom tunel ponownie", maly: false, wariant: "przycisk-obrys",
+      dostepna: !ctx.blokada && wg.jest === true, powodBlokady: ctx.blokada || "Tunel danaco-vrack nie jest uruchomiony na tym serwerze.", opis: OPISY.przyciski.dostepTunel,
+      etykietaDostepna: "Uruchom tunel ponownie na serwerze " + ctx.nazwa,
+      dziala: () => otworzOknoAkcji(kontekstDostepu("uruchom-ponownie-tunel", ctx.nazwa)),
+    })));
   let blokMonitoringu = null;
   const mon = siec.monitoring_sieci;
   if (mon && typeof mon === "object" && Array.isArray(mon.sprawdzenia)) {
@@ -158,7 +169,9 @@ export function trescSiec(ctx) {
           id: "tabela-interfejsy", rejestr: "interfejsy", etykieta: "Połączenia sieciowe serwera", start: 6, krok: 20,
           kolumny: [{ id: "nazwa", naglowek: "Połączenie", glowna: true }, { id: "rola", naglowek: "Rola" }, { id: "stan", naglowek: "Stan" }, { id: "adresy", naglowek: "Adresy", priorytet: 2 }, { id: "mtu", naglowek: "Maks. pakiet (MTU)", liczba: true, priorytet: 4 }],
           wiersze: wierszeInt, pusty: "Brak danych o połączeniach sieciowych.",
-        }))),
+        })),
+        /* Połączeniami sieciowymi zarządza system, nie ta strona; ruchem do nich zarządza zapora. */
+        h("p", { klasa: "k-maly", klucz: "siec|zarzadzanie" }, "Karty i połączenia ustawia system, a nie ta strona. Ruchem do nich i z nich zarządzasz w zaporze: ", linkStrzalka("reguły zapory tego serwera", adresObszaru(ctx.nazwa, "zapora"), "siec|link-zapora"))),
       blokMonitoringu,
     ],
   };

@@ -3,6 +3,8 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
+import { adresUslugi } from "../../wspolne/trasy.js";
 import { blok } from "../blok/blok.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { jednostkaDziennikaZAdresu, uslugi, zapamietajJednostkeDziennika, zrodloWpisuDziennika } from "../uslugi/uslugi.js";
@@ -135,6 +137,16 @@ function stronicowanieDziennika(ctx, d, w) {
     h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "dziennik|odswiez", "aria-disabled": w.trwa ? "true" : null, opis: OPISY.zarzadzanie.przyciski.odswiezDziennik, onclick: () => { if (!w.trwa) pobierzDziennikSystemowy(ctx.nazwa, 1, null); } }, "Odśwież"));
 }
 
+/* Dziennik tylko pokazuje wpisy; zarządza się ich źródłem. Wybrana jednostka prowadzi do strony usługi (uruchomienie, zatrzymanie, restart z oknem ze skutkami),
+   a w tabeli każda nazwa usługi w kolumnie „Źródło” jest takim samym odnośnikiem. */
+function zarzadzanieZrodlem(ctx, f) {
+  const jednostka = f.jednostka.trim();
+  const znana = jednostka && uslugi(ctx.st).some((u) => u.jednostka === jednostka);
+  return h("p", { klasa: "k-maly", klucz: "dziennik|zarzadzanie" },
+    "Wpisów nie zmieniasz z tej strony, ale ich źródłem tak: ",
+    znana ? linkStrzalka("zarządzaj usługą " + jednostka, adresUslugi(ctx.nazwa, jednostka), "dziennik|link-usluga") : "kliknij nazwę usługi w kolumnie „Źródło” albo wpisz jej nazwę w filtrze.");
+}
+
 export function ocenaObszaruDzienniki() {
   return { poziom: "neutralna", fakt: "Dziennik systemowy: wpisy, filtry, szukanie" };
 }
@@ -152,7 +164,7 @@ export function trescDzienniki(ctx) {
       { etykieta: "Przedział", wartosc: dataGodzina(d.zakres && d.zakres.od) || "—", slowna: true, kontekst: "do " + (dataGodzina(d.zakres && d.zakres.do) || "—") },
     ] : [],
     tresc: [
-      blok({ klucz: "dzienniki-filtry", kicker: "Filtry", tytul: "Dziennik systemowy" }, formularzDziennika(ctx, f, w)),
+      blok({ klucz: "dzienniki-filtry", kicker: "Filtry", tytul: "Dziennik systemowy" }, formularzDziennika(ctx, f, w), zarzadzanieZrodlem(ctx, f)),
       blok({ klucz: "dzienniki-wpisy" },
         wstep,
         d ? [

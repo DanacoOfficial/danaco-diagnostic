@@ -5,6 +5,8 @@ import { dymek, pokazDymek, ukryjDymek } from "../dymek/dymek.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { blok } from "../blok/blok.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
+import { adresObszaru } from "../../wspolne/trasy.js";
+import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 
 /* ---------- Ostatnia godzina (wykresy) ---------- */
 export function ladnyMaks(wartosc, minimum, krok) {
@@ -164,6 +166,12 @@ export function trescTrend(ctx) {
       { etykieta: "Oczekiwanie najwyżej", wartosc: psi.length ? liczba(Math.max(...psi), 1) : null, jednostka: "%", opis: OPISY.wykresy.oczekiwanie },
     ],
     tresc: [blok({ klucz: "wykresy", podtytul: "Jeden punkt na minutę. Najedź na wykres albo zaznacz go klawiszem Tab i użyj strzałek, żeby zobaczyć wartości z konkretnej minuty." },
-      h("div", { klasa: "wykres-lista", klucz: "wykresy" }, wykresyGodziny(ctx, punkty)))],
+      h("div", { klasa: "wykres-lista", klucz: "wykresy" }, wykresyGodziny(ctx, punkty))),
+    /* Wykresy tylko pokazują pomiary; zarządza się tym, co je powoduje: procesami, usługami i kontenerami tego serwera. */
+    blok({ klucz: "wykresy-zarzadzanie", tytul: "Co z tym zrobić", klasaTytulu: "k-tytul-karty", podtytul: "Wykresy niczego nie zmieniają. Przyczynę wysokiego zużycia znajdziesz i usuniesz w tych obszarach (z oknem ze skutkami przed każdą zmianą)." },
+      h("p", { klasa: "przycisk-rzad", klucz: "wykresy|linki" },
+        linkStrzalka("Procesy: zakończ proces", adresObszaru(ctx.nazwa, "procesy"), "wykresy|link-procesy"),
+        linkStrzalka("Usługi: zatrzymaj lub uruchom ponownie", adresObszaru(ctx.nazwa, "uslugi"), "wykresy|link-uslugi"),
+        linkStrzalka("Kontenery: zatrzymaj lub wstrzymaj", adresObszaru(ctx.nazwa, "kontenery"), "wykresy|link-kontenery")))],
   };
 }
