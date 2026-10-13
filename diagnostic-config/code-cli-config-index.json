@@ -1,5 +1,5 @@
 {
- "opis": "Pełny wykaz konfiguracji silnika Code CLI dla serwerów Danaco: zmienne środowiskowe, klucze ustawień, flagi, zdarzenia hooków, narzędzia oraz pola profilu i miejsca. Każda pozycja ma fakty z indeksów walidatora i binarki, obecne wartości na obu serwerach i zalecenie Danaco.",
+ "opis": "Pełny wykaz konfiguracji Code CLI dla serwerów Danaco: zmienne środowiskowe, klucze ustawień, flagi, zdarzenia hooków, narzędzia oraz pola profilu i miejsca. Każda pozycja ma fakty z indeksów walidatora i binarki, obecne wartości na obu serwerach i zalecenie Danaco.",
  "wersja_silnika": "2.1.296",
  "serwery": [
   "danaco-server",
@@ -7,9 +7,9 @@
  ],
  "decyzje": {
   "ustawic": "ustawić wartość z pola wartosc w podanej warstwie",
-  "domyslna": "zostawić domyślną wartość silnika (nie ustawiać)",
+  "domyslna": "zostawić domyślną wartość Code CLI (nie ustawiać)",
   "nie_dotyczy": "nie dotyczy serwerów Danaco (inny dostawca, inna platforma, CI)",
-  "ustawia_silnik": "ustawia silnik albo uruchamiacz w czasie działania; nie ustawiać ręcznie",
+  "ustawia_silnik": "ustawia Code CLI albo uruchamiacz w czasie działania; nie ustawiać ręcznie",
   "zabronione": "nie wolno ustawiać (psuje sesje albo bezpieczeństwo)",
   "do_decyzji": "wymaga decyzji właściciela"
  },
@@ -118,7 +118,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt albo ścieżka pliku (z --print)",
-    "uzasadnienie": "Definicje podagentów powstają przy każdym żądaniu aplikacji (O17), więc podaje je aplikacja, nie profil; sesje właściciela używają agentów z wtyczki."
+    "uzasadnienie": "Definicje podagentów powstają przy każdym żądaniu aplikacji (O17), więc podaje je aplikacja, nie profil; sesje właściciela używają agentów z pluginy."
    }
   },
   {
@@ -262,7 +262,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Pomija hooki, skille, MCP, pamięć i CLAUDE.md, więc wyłącza straże serwera i zasady Danaco; według opisu zmiennej CLAUDE_CODE_SIMPLE nie czyta też tokenów OAuth, a Danaco loguje się subskrypcją."
+    "uzasadnienie": "Pomija hooki, skille, MCP, pamięć i CLAUDE.md, więc wyłącza guardy serwera i zasady Danaco; według opisu zmiennej CLAUDE_CODE_SIMPLE nie czyta też tokenów OAuth, a Danaco loguje się subskrypcją."
    }
   },
   {
@@ -298,7 +298,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Sesje uruchamia uruchamiacz w bwrap; zadania w tle zarządzane przez silnik nie są używane (widok agentów wyłączony w profilu aplikacji)."
+    "uzasadnienie": "Sesje uruchamia uruchamiacz w bwrap; zadania w tle zarządzane przez Code CLI nie są używane (widok agentów wyłączony w profilu aplikacji)."
    }
   },
   {
@@ -352,7 +352,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "opis zadania albo identyfikator sesji",
-    "uzasadnienie": "Tworzy sesję w chmurze Anthropic poza serwerami Danaco: kod i dane opuszczają serwer, a uruchamiacz, straże i profil miejsca jej nie obejmują."
+    "uzasadnienie": "Tworzy sesję w chmurze Anthropic poza serwerami Danaco: kod i dane opuszczają serwer, a uruchamiacz, guardy i profil miejsca jej nie obejmują."
    }
   },
   {
@@ -579,7 +579,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "identyfikator środowiska env_…",
-    "uzasadnienie": "Uruchamia sesję chmurową na zewnętrznym środowisku; uruchamiacz, straże i profil miejsca jej nie obejmują."
+    "uzasadnienie": "Uruchamia sesję chmurową na zewnętrznym środowisku; uruchamiacz, guardy i profil miejsca jej nie obejmują."
    }
   },
   {
@@ -597,7 +597,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Silnik ignoruje ją przy --system-prompt-file (sesje właściciela i miejsca z instrukcją z repozytorium); korzyść tylko dla domyślnego promptu wielu użytkowników."
+    "uzasadnienie": "Code CLI ignoruje ją przy --system-prompt-file (sesje właściciela i miejsca z instrukcją z repozytorium); korzyść tylko dla domyślnego promptu wielu użytkowników."
    }
   },
   {
@@ -883,7 +883,7 @@
     "wartosc_aplikacji": "40",
     "warstwa": "miejsce.pole",
     "zakres": "liczba całkowita ≥ 1",
-    "uzasadnienie": "Limit tur agenta w miejscach aplikacji z pola „limity.kroki” (np. 40 dla rozmów z narzędziami); po przekroczeniu silnik kończy błędem. Jednorazowe odpowiedzi mają limit czasu „limity.czas_s”."
+    "uzasadnienie": "Limit tur agenta w miejscach aplikacji z pola „limity.kroki” (np. 40 dla rozmów z narzędziami); po przekroczeniu Code CLI kończy błędem. Jednorazowe odpowiedzi mają limit czasu „limity.czas_s”."
    }
   },
   {
@@ -1169,27 +1169,27 @@
    "opis_en": "Load a plugin from a directory or `.zip` archive, or several from a folder of plugins, for this session only. Each flag takes one path. Repeat the flag for more paths: `--plugin-dir A --plugin-dir B.zip`. Passing a folder of plugins requires Claude Code v2.1.265 or later",
    "obecnie": {
     "danaco-server": {
-     "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
-     "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
-     "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
-     "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
-     "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka"
+     "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/plugin",
+     "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/plugin",
+     "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/plugin",
+     "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/plugin",
+     "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/plugin"
     },
     "danaco-nexus": {
-     "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
-     "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
-     "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
-     "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
-     "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka"
+     "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/plugin",
+     "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/plugin",
+     "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/plugin",
+     "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/plugin",
+     "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/plugin"
     }
    },
    "zalecenie": {
     "decyzja": "ustawic",
-    "wartosc": "<katalog miejsca>/wtyczka",
+    "wartosc": "<katalog miejsca>/plugin",
     "wartosc_aplikacji": "brak",
     "warstwa": "profil.pole",
     "zakres": "ścieżka katalogu albo .zip (powtarzalna)",
-    "uzasadnienie": "Ładuje wtyczkę miejsca ze skillami wiedzy i agentami z repozytorium (D5: dozwolone); składanie dodaje ją tylko przy niepustych polach „skille” lub „agenci”. Instalacja z /plugin i z marketplace pozostaje zakazana."
+    "uzasadnienie": "Ładuje plugin miejsca ze skillami wiedzy i agentami z repozytorium (D5: dozwolone); składanie dodaje ją tylko przy niepustych polach „skille” lub „agenci”. Instalacja z /plugin i z marketplace pozostaje zakazana."
    }
   },
   {
@@ -1207,7 +1207,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "adres .zip (powtarzalny)",
-    "uzasadnienie": "Pobiera wtyczkę z sieci; decyzja D5 dopuszcza tylko katalog z repozytorium, a instalacja spoza niego jest zakazana."
+    "uzasadnienie": "Pobiera plugin z sieci; decyzja D5 dopuszcza tylko katalog z repozytorium, a instalacja spoza niego jest zakazana."
    }
   },
   {
@@ -1387,7 +1387,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Wyłącza wszystkie dostosowania, w tym hooki profilu; sesje właściciela przejmują hooki do profilu (DANACO_BEZ_POLITYKI_ZARZADZANEJ), więc tryb ominąłby straże serwera."
+    "uzasadnienie": "Wyłącza wszystkie dostosowania, w tym hooki profilu; sesje właściciela przejmują hooki do profilu (DANACO_BEZ_POLITYKI_ZARZADZANEJ), więc tryb ominąłby guardy serwera."
    }
   },
   {
@@ -1489,7 +1489,7 @@
     "wartosc_aplikacji": "<katalog miejsca>/ustawienia.json",
     "warstwa": "flaga",
     "zakres": "ścieżka pliku JSON do 2 MiB albo JSON w tekście",
-    "uzasadnienie": "Silnik czyta tylko ostatnie --settings i niczego nie scala, więc w nakładkach scala je uruchamiacz (ustawienia aplikacji nad profilem, N7); w miejscach pełnych składanie podaje plik wprost."
+    "uzasadnienie": "Code CLI czyta tylko ostatnie --settings i niczego nie scala, więc w nakładkach scala je uruchamiacz (ustawienia aplikacji nad profilem, N7); w miejscach pełnych składanie podaje plik wprost."
    }
   },
   {
@@ -1589,7 +1589,7 @@
     "wartosc_aplikacji": "<katalog miejsca>/instrukcja.txt tylko gdy tresc.zrodlo=repozytorium; inaczej brak",
     "warstwa": "profil.pole",
     "zakres": "ścieżka pliku",
-    "uzasadnienie": "Podaje ją składanie, gdy profil ma instrukcja_systemowa=zastap (podstawa_instrukcji z zasadami serwera) albo miejsce pełne trzyma instrukcję w repozytorium; blok tożsamości w system[0] silnik zachowuje (pomiar 11.10)."
+    "uzasadnienie": "Podaje ją składanie, gdy profil ma instrukcja_systemowa=zastap (podstawa_instrukcji z zasadami serwera) albo miejsce pełne trzyma instrukcję w repozytorium; blok tożsamości w system[0] Code CLI zachowuje (pomiar 11.10)."
    }
   },
   {
@@ -1773,7 +1773,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Tylko wypisuje wersję; wersję silnika przypina danaco-code-cli, a wymuszanie jej w --version uruchamiacza odrzucono (N7)."
+    "uzasadnienie": "Tylko wypisuje wersję; wersję Code CLI przypina danaco-code-cli, a wymuszanie jej w --version uruchamiacza odrzucono (N7)."
    }
   },
   {
@@ -1867,7 +1867,7 @@
     "wartosc_aplikacji": "brak (Hub i Console jak właściciel)",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista nazw hooków danaco-*",
-    "uzasadnienie": "Straż promptów (w tym haseł), rejestr sesji i polecenia trybów pracy rozpoznawane po nazwie; hook może odrzucić prompt. Tak ma zostać. Źródłem jest polityka zarządzana serwera; sesje właściciela, Hub i Console przejmują hooki do profilu (z_polityki_serwera), miejsca pełne ich nie mają."
+    "uzasadnienie": "Guard promptów (w tym haseł), rejestr sesji i polecenia trybów pracy rozpoznawane po nazwie; hook może odrzucić prompt. Tak ma zostać. Źródłem jest polityka zarządzana serwera; sesje właściciela, Hub i Console przejmują hooki do profilu (z_polityki_serwera), miejsca pełne ich nie mają."
    }
   },
   {
@@ -1924,7 +1924,7 @@
     "wartosc_aplikacji": "brak (Hub i Console jak właściciel)",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista nazw hooków danaco-*",
-    "uzasadnienie": "Straż narzędzi (kasowanie przez kosz, pakiety, sekrety), blokady trybów, przydział programów i jednokrotne testy; hook blokuje wywołanie. Tak ma zostać; tylko na danaco-nexus dochodzą jeszcze danaco-obowiazek-przegladu-hook i danaco-obowiazek-studia-hook. Asystent diagnostyki i pilot/eadmin-core (miejsca pełne w bypassPermissions) działają bez tych straży. Źródłem jest polityka zarządzana serwera; sesje właściciela, Hub i Console przejmują hooki do profilu (z_polityki_serwera), miejsca pełne ich nie mają."
+    "uzasadnienie": "Guard narzędzi (kasowanie przez kosz, pakiety, sekrety), blokady trybów, przydział programów i jednokrotne testy; hook blokuje wywołanie. Tak ma zostać; tylko na danaco-nexus dochodzą jeszcze danaco-obowiazek-przegladu-hook i danaco-obowiazek-studia-hook. Asystent diagnostyki i pilot/eadmin-core (miejsca pełne w bypassPermissions) działają bez tych guardów. Źródłem jest polityka zarządzana serwera; sesje właściciela, Hub i Console przejmują hooki do profilu (z_polityki_serwera), miejsca pełne ich nie mają."
    }
   },
   {
@@ -1962,7 +1962,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista nazw hooków danaco-*",
-    "uzasadnienie": "Zdarzenie odmowy klasyfikatora w trybie auto, którego właściciel używa; model sam widzi odmowę i jej powód, a straże Danaco działają w PreToolUse niezależnie od trybu, więc osobny hook nie jest potrzebny (mógłby jedynie zapisywać odmowy do dziennika)."
+    "uzasadnienie": "Zdarzenie odmowy klasyfikatora w trybie auto, którego właściciel używa; model sam widzi odmowę i jej powód, a guardy Danaco działają w PreToolUse niezależnie od trybu, więc osobny hook nie jest potrzebny (mógłby jedynie zapisywać odmowy do dziennika)."
    }
   },
   {
@@ -2019,7 +2019,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista nazw hooków danaco-*",
-    "uzasadnienie": "Wywoływany przed kolejnym żądaniem do modelu po partii równoległych narzędzi; żadna straż Danaco go nie wymaga."
+    "uzasadnienie": "Wywoływany przed kolejnym żądaniem do modelu po partii równoległych narzędzi; żaden guard Danaco go nie wymaga."
    }
   },
   {
@@ -2038,7 +2038,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista nazw hooków danaco-*",
-    "uzasadnienie": "Powiadomienia silnika (pytania o zgodę, bezczynność) nie mają odbiorcy na serwerach bez interfejsu graficznego."
+    "uzasadnienie": "Powiadomienia Code CLI (pytania o zgodę, bezczynność) nie mają odbiorcy na serwerach bez interfejsu graficznego."
    }
   },
   {
@@ -2228,7 +2228,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista nazw hooków danaco-*",
-    "uzasadnienie": "Dodawanie katalogów (/add-dir) nie wymaga osobnej kontroli; terytorium sesji ogranicza piaskownica uruchamiacza."
+    "uzasadnienie": "Dodawanie katalogów (/add-dir) nie wymaga osobnej kontroli; terytorium sesji ogranicza sandbox uruchamiacza."
    }
   },
   {
@@ -2486,7 +2486,7 @@
     "wartosc_aplikacji": "wg miejsca",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Podstawowe narzędzie pracy na serwerach; kontrolują je straże PreToolUse. Miejsca aplikacji dostają je tylko tam, gdzie potrzebują poleceń (asystent diagnostyki, analiza e-kancelarii, pilot/eadmin-core)."
+    "uzasadnienie": "Podstawowe narzędzie pracy na serwerach; kontrolują je guardy PreToolUse. Miejsca aplikacji dostają je tylko tam, gdzie potrzebują poleceń (asystent diagnostyki, analiza e-kancelarii, pilot/eadmin-core)."
    }
   },
   {
@@ -2554,7 +2554,7 @@
     "wartosc_aplikacji": "wg miejsca",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Edycja plików w sesjach właściciela; po zapisie działa straż danaco-po-zapisie-hook. Miejsca aplikacji dostają je tylko tam, gdzie zmieniają pliki."
+    "uzasadnienie": "Edycja plików w sesjach właściciela; po zapisie działa guard danaco-po-zapisie-hook. Miejsca aplikacji dostają je tylko tam, gdzie zmieniają pliki."
    }
   },
   {
@@ -2571,7 +2571,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nie do ustawienia",
-    "uzasadnienie": "Silnik zostawia je mimo listy --tools i reguł deny (według opisu --tools i --disallowedTools); używa go tylko przy uporczywie obraźliwym wejściu, więc nie wymaga decyzji."
+    "uzasadnienie": "Code CLI zostawia je mimo listy --tools i reguł deny (według opisu --tools i --disallowedTools); używa go tylko przy uporczywie obraźliwym wejściu, więc nie wymaga decyzji."
    }
   },
   {
@@ -2707,7 +2707,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nie do ustawienia",
-    "uzasadnienie": "Pomocnicze narzędzie MCP dokładane przez silnik przy serwerach z zasobami; --tools nie obejmuje narzędzi MCP, a serwer danaco-programs zasobów nie udostępnia."
+    "uzasadnienie": "Pomocnicze narzędzie MCP dokładane przez Code CLI przy serwerach z zasobami; --tools nie obejmuje narzędzi MCP, a serwer danaco-programs zasobów nie udostępnia."
    }
   },
   {
@@ -2826,7 +2826,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nie do ustawienia",
-    "uzasadnienie": "Pomocnicze narzędzie MCP dokładane przez silnik przy serwerach z zasobami; --tools nie obejmuje narzędzi MCP, a serwer danaco-programs zasobów nie udostępnia."
+    "uzasadnienie": "Pomocnicze narzędzie MCP dokładane przez Code CLI przy serwerach z zasobami; --tools nie obejmuje narzędzi MCP, a serwer danaco-programs zasobów nie udostępnia."
    }
   },
   {
@@ -2911,7 +2911,7 @@
     "wartosc_aplikacji": "niedostępne",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Wznawianie podagentów po nazwie lub identyfikatorze; wymagane do pracy z agentami wtyczki. Miejsca aplikacji mają crossSessionInbound=refuse i nie mają tego narzędzia w katalogu."
+    "uzasadnienie": "Wznawianie podagentów po nazwie lub identyfikatorze; wymagane do pracy z agentami pluginy. Miejsca aplikacji mają crossSessionInbound=refuse i nie mają tego narzędzia w katalogu."
    }
   },
   {
@@ -2962,7 +2962,7 @@
     "wartosc_aplikacji": "wg miejsca",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Wywołuje skille wiedzy z wtyczki miejsca (pole profilu „skille”). Miejsca aplikacji dostają je tylko z własną wtyczką (np. analiza e-kancelarii)."
+    "uzasadnienie": "Wywołuje skille wiedzy z pluginy miejsca (pole profilu „skille”). Miejsca aplikacji dostają je tylko z własnym pluginem (np. analiza e-kancelarii)."
    }
   },
   {
@@ -2979,7 +2979,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nie do ustawienia",
-    "uzasadnienie": "Silnik dokłada podagentom tylko w trybie auto (klasyfikator sprawdza raport); dotyczy sesji właściciela przełączonych w tryb auto i profilu agent-kodu. Nie do ustawienia ręcznie."
+    "uzasadnienie": "Code CLI dokłada podagentom tylko w trybie auto (klasyfikator sprawdza raport); dotyczy sesji właściciela przełączonych w tryb auto i profilu agent-kodu. Nie do ustawienia ręcznie."
    }
   },
   {
@@ -3132,7 +3132,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nie do ustawienia",
-    "uzasadnienie": "Silnik dokłada je, gdy wyszukiwanie narzędzi jest wyłączone, aby poczekać na serwer MCP; serwery Danaco mają alwaysLoad, więc nie wymaga decyzji."
+    "uzasadnienie": "Code CLI dokłada je, gdy wyszukiwanie narzędzi jest wyłączone, aby poczekać na serwer MCP; serwery Danaco mają alwaysLoad, więc nie wymaga decyzji."
    }
   },
   {
@@ -3183,7 +3183,7 @@
     "wartosc_aplikacji": "niedostępne",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Uruchamia skrypty orkiestrujące wiele podagentów w tle. Narzędzie jest ustawialne z panelu (interpretacja I-03 planu; wcześniejsza blokada była zaleceniem agenta, nie decyzją właściciela). Wartość startowa: niedostępne, razem z disableWorkflows=true i CLAUDE_CODE_DISABLE_WORKFLOWS=1; zakaz agentów drugiego poziomu pilnuje osobna straż serwera."
+    "uzasadnienie": "Uruchamia skrypty orkiestrujące wiele podagentów w tle. Narzędzie jest ustawialne z panelu (interpretacja I-03 planu; wcześniejsza blokada była zaleceniem agenta, nie decyzją właściciela). Wartość startowa: niedostępne, razem z disableWorkflows=true i CLAUDE_CODE_DISABLE_WORKFLOWS=1; zakaz agentów drugiego poziomu pilnuje osobny guard serwera."
    }
   },
   {
@@ -3200,7 +3200,7 @@
     "wartosc_aplikacji": "wg miejsca",
     "warstwa": "profil.pole",
     "zakres": "nazwa na liście narzedzia_wbudowane (--tools) albo miejsce.narzedzia",
-    "uzasadnienie": "Tworzenie i nadpisywanie plików; po zapisie działa straż danaco-po-zapisie-hook. Miejsca aplikacji tylko tam, gdzie zapisują pliki."
+    "uzasadnienie": "Tworzenie i nadpisywanie plików; po zapisie działa guard danaco-po-zapisie-hook. Miejsca aplikacji tylko tam, gdzie zapisują pliki."
    }
   },
   {
@@ -3240,7 +3240,7 @@
    "nazwa": "skille",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "skille wiedzy dołączane jako wtyczka miejsca",
+   "opis_pl": "skille wiedzy dołączane jako plugin miejsca",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
@@ -3248,7 +3248,7 @@
     "wartosc_aplikacji": "[]",
     "warstwa": "profil.pole",
     "zakres": "lista nazw katalogów w skills/ z SKILL.md o zgodnym name; rozłączna z „polecenia” i „bez_skilli”; wymaga instrukcja_przez=flaga",
-    "uzasadnienie": "Skille wiedzy w wtyczce miejsca (--plugin-dir). Miejsca aplikacji nie mają skilli (wyjątek: własna wtyczka, np. analiza e-kancelarii)."
+    "uzasadnienie": "Skille wiedzy w wtyczce miejsca (--plugin-dir). Miejsca aplikacji nie mają skilli (wyjątek: własna plugin, np. analiza e-kancelarii)."
    }
   },
   {
@@ -3272,15 +3272,15 @@
    "nazwa": "bez_skilli",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "skille, których silnik nie może zgłosić",
+   "opis_pl": "skille, których Code CLI nie może zgłosić",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
-    "wartosc": "[\"bezpieczenstwo-wdrozenia\",\"budowa-skilli\",\"diagnostyka\",\"headless-i-osadzanie\",\"hooki\",\"instrukcja-systemowa-i-pamiec\",\"model-cache-i-koszty\",\"piaskownica-i-izolacja\",\"podagenci-i-zespoly\",\"serwery-mcp\",\"uprawnienia-i-tryby\",\"ustawienia-i-hierarchia\",\"wtyczki-i-marketplace\",\"zarzadzanie-flota\",\"zmienne-srodowiskowe\"]",
+    "wartosc": "[\"bezpieczenstwo-wdrozenia\",\"budowa-skilli\",\"diagnostyka\",\"headless-i-osadzanie\",\"hooki\",\"instrukcja-systemowa-i-pamiec\",\"model-cache-i-koszty\",\"piaskownica-i-izolacja\",\"podagenci-i-zespoly\",\"serwery-mcp\",\"uprawnienia-i-tryby\",\"ustawienia-i-hierarchia\",\"pluginy-i-marketplace\",\"zarzadzanie-flota\",\"zmienne-srodowiskowe\"]",
     "wartosc_aplikacji": "",
     "warstwa": "profil.pole",
     "zakres": "lista nazw skilli, rozłączna z „skille” i „polecenia”",
-    "uzasadnienie": "Skille wiedzy o konfiguracji silnika, których model sesji nie może zgłosić (zostają w repozytorium dla agentów konfigurujących). Ta sama lista w profilu aplikacja-wlasciciela."
+    "uzasadnienie": "Skille wiedzy o konfiguracji Code CLI, których model sesji nie może zgłosić (zostają w repozytorium dla agentów konfigurujących). Ta sama lista w profilu aplikacja-wlasciciela."
    }
   },
   {
@@ -3432,7 +3432,7 @@
    "nazwa": "skille_wbudowane",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "skille wbudowane silnika",
+   "opis_pl": "skille wbudowane Code CLI",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
@@ -3440,7 +3440,7 @@
     "wartosc_aplikacji": "false",
     "warstwa": "profil.pole",
     "zakres": "false (jedyna wartość z działaniem)",
-    "uzasadnienie": "false ustawia disableBundledSkills=true i CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1: skille dostarczone z silnikiem nie wchodzą do sesji, a Danaco ma własne."
+    "uzasadnienie": "false ustawia disableBundledSkills=true i CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1: skille dostarczone z Code CLI nie wchodzą do sesji, a Danaco ma własne."
    }
   },
   {
@@ -3448,7 +3448,7 @@
    "nazwa": "wtyczki_aplikacji",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "wtyczki dokładane przez aplikację",
+   "opis_pl": "pluginy dokładane przez aplikację",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
@@ -3456,7 +3456,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.pole",
     "zakres": "false (jedyna wartość z działaniem)",
-    "uzasadnienie": "false usuwa z wywołania aplikacji --plugin-dir ze ścieżki ~/.claude/remote/plugins, więc wtyczki wgrane przez aplikację Claude nie wchodzą do sesji (decyzja D5: wtyczki tylko z repozytorium). Dotyczy tylko nakładek."
+    "uzasadnienie": "false usuwa z wywołania aplikacji --plugin-dir ze ścieżki ~/.claude/remote/plugins, więc pluginy wgrane przez aplikację Claude nie wchodzą do sesji (decyzja D5: pluginy tylko z repozytorium). Dotyczy tylko nakładek."
    }
   },
   {
@@ -3528,14 +3528,14 @@
    "nazwa": "ustawienia",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "klucze ustawień silnika z profilu",
+   "opis_pl": "klucze ustawień Code CLI z profilu",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
     "wartosc": "{\"enabledPlugins\":{\"cc-plugin-plugin-authoring@builtin\":false,\"cc-plugin-agents-md@builtin\":false,\"cc-plugin-claude-test@builtin\":false,\"cc-plugin-diff@builtin\":false,\"cc-plugin-mermaid@builtin\":false,\"cc-plugin-mods-guide@builtin\":false,\"cc-plugin-responsive-mode@builtin\":false,\"cc-plugin-sec-default@builtin\":false,\"cc-plugin-telemetry@builtin\":false,\"cc-plugin-tips@builtin\":false},\"disableBundledSkills\":true,\"skillOverrides\":{\"design\":\"off\",\"doctor\":\"off\"},\"attribution\":{\"commit\":\"Co-Authored-By: Danaco Code CLI <support@danaco-group.pl>\",\"pr\":\"Przygotowane w Danaco Code CLI\"},\"permissions\":{\"deny\":[\"Agent(claude)\",\"Agent(general-purpose)\",\"Agent(statusline-setup)\",\"Agent(claude-code-guide)\"]}}",
     "wartosc_aplikacji": "{}",
     "warstwa": "profil.ustawienia",
-    "zakres": "JSON obiekt: klucze ustawień silnika, sprawdzane walidatorem; obiekty scalane, listy reguł uprawnień sumowane",
+    "zakres": "JSON obiekt: klucze ustawień Code CLI, sprawdzane walidatorem; obiekty scalane, listy reguł uprawnień sumowane",
     "uzasadnienie": "Profil rodzaju: Kontener ustawień profilu (obecna wartość profilu sesja-wlasciciela-prosta). Zawartość kluczy rozstrzyga paczka „ustawienia”; dla miejsc aplikacji ustawienia utwardzające siedzą w profilu asystent-aplikacji."
    }
   },
@@ -3544,7 +3544,7 @@
    "nazwa": "zmienne",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "zmienne środowiskowe silnika z profilu",
+   "opis_pl": "zmienne środowiskowe Code CLI z profilu",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
@@ -3567,7 +3567,7 @@
     "wartosc": "[]",
     "wartosc_aplikacji": "[\"-p\",\"--output-format\",\"stream-json\",\"--verbose\",\"--include-partial-messages\",\"--permission-prompts\",\"none\",\"--disable-slash-commands\",\"--system-prompt-snapshot\",\"off\"]",
     "warstwa": "profil.pole",
-    "zakres": "lista flag silnika (teksty), dopisywana do wywołania",
+    "zakres": "lista flag Code CLI (teksty), dopisywana do wywołania",
     "uzasadnienie": "Stałe flagi rodzaju. Sesje właściciela ich nie mają (flagi wynikają z pól sterujących), a rodzaje aplikacji niosą tryb -p i stream-json (wartość asystent-aplikacji; krotka-odpowiedz, agent-serwerowy i agent-kodu mają własne)."
    }
   },
@@ -3576,7 +3576,7 @@
    "nazwa": "agenci",
    "kategoria": "profil-rodzaju",
    "w_binarce": null,
-   "opis_pl": "agenci Danaco dołączani do wtyczki miejsca",
+   "opis_pl": "agenci Danaco dołączani do pluginy miejsca",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
@@ -3584,7 +3584,7 @@
     "wartosc_aplikacji": "[]",
     "warstwa": "profil.pole",
     "zakres": "lista nazw plików <nazwa>.md w katalogu z „agenci_katalog”",
-    "uzasadnienie": "Profil rodzaju: Podagenci Danaco dołączani do wtyczki miejsca. Miejsca aplikacji mają agenci.wbudowani=false i nie dostają agentów z wtyczki."
+    "uzasadnienie": "Profil rodzaju: Podagenci Danaco dołączani do pluginy miejsca. Miejsca aplikacji mają agenci.wbudowani=false i nie dostają agentów z pluginy."
    }
   },
   {
@@ -3648,7 +3648,7 @@
     "wartosc_aplikacji": "false",
     "warstwa": "profil.pole",
     "zakres": "true|false (brak pola = true)",
-    "uzasadnienie": "true składa profil jako nakładkę na wywołanie aplikacji albo terminala (model, narzędzia i uprawnienia wybiera aplikacja). false składa pełne wywołanie silnika; używają go asystent-aplikacji i rodzaje po nim dziedziczące."
+    "uzasadnienie": "true składa profil jako nakładkę na wywołanie aplikacji albo terminala (model, narzędzia i uprawnienia wybiera aplikacja). false składa pełne wywołanie Code CLI; używają go asystent-aplikacji i rodzaje po nim dziedziczące."
    }
   },
   {
@@ -3728,7 +3728,7 @@
     "wartosc_aplikacji": "aplikacja-cli",
     "warstwa": "miejsce.pole",
     "zakres": "sesja-wlasciciela|aplikacja-cli; sesja-wlasciciela wymaga polityka=serwera",
-    "uzasadnienie": "Sposób uruchomienia: sesje właściciela przez uruchamiacz sesji, aplikacje przez wywołanie silnika."
+    "uzasadnienie": "Sposób uruchomienia: sesje właściciela przez uruchamiacz sesji, aplikacje przez wywołanie Code CLI."
    }
   },
   {
@@ -3736,7 +3736,7 @@
    "nazwa": "wersja",
    "kategoria": "plik-miejsca",
    "w_binarce": null,
-   "opis_pl": "etap silnika (produkcja albo przedsionek)",
+   "opis_pl": "etap Code CLI (produkcja albo staging; zapis: przedsionek)",
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
@@ -3744,7 +3744,7 @@
     "wartosc_aplikacji": "produkcja",
     "warstwa": "miejsce.pole",
     "zakres": "produkcja|przedsionek",
-    "uzasadnienie": "Etap silnika: wersja produkcyjna po zaliczonym teście na przedsionku (N5); przedsionek tylko miejsce testowe."
+    "uzasadnienie": "Etap Code CLI: wersja produkcyjna po zaliczonym teście w staging (N5); wartość przedsionek (dotychczasowa nazwa staging) tylko miejsce testowe."
    }
   },
   {
@@ -3823,7 +3823,7 @@
     "wartosc": "brak",
     "wartosc_aplikacji": "claude-opus-5-5",
     "warstwa": "miejsce.pole",
-    "zakres": "niepusty tekst: ID modelu znanego silnikowi (claude-opus-5-5|claude-sonnet-5-5|claude-haiku-5-5)",
+    "zakres": "niepusty tekst: ID modelu znanego Code CLI (claude-opus-5-5|claude-sonnet-5-5|claude-haiku-5-5)",
     "uzasadnienie": "Pole zabronione w nakładkach (model ustala aplikacja albo terminal). W miejscach pełnych: Opus domyślnie, Sonnet dla szybkich pytań i tłumaczeń, Haiku dla prostych klasyfikacji; nieznany model kończy się błędem unrecognized_model."
    }
   },
@@ -4063,7 +4063,7 @@
     "wartosc": "{\"permissions\":{\"allow\":[\"Bash(git status*)\",\"Bash(git diff*)\",\"Bash(git log*)\",\"Bash(git show*)\",\"Bash(git branch*)\",\"Bash(git fetch*)\",\"Bash(ls*)\",\"Bash(rg *)\",\"Bash(fd *)\"],\"defaultMode\":\"bypassPermissions\",\"deny\":[\"Read(//root/.ssh/**)\",\"Read(//danaco-server/danaco-user/admin/.sekrety/**)\",\"Read(//danaco-nexus/danaco-user/admin/.sekrety/**)\",\"Read(//danaco-server/danaco-user/admin/.ssh/serwery_ed25519)\",\"Read(//danaco-nexus/danaco-user/admin/.ssh/serwery_ed25519)\",\"Read(//danaco-server/danaco-user/admin/.ssh/admin)\",\"Read(//danaco-nexus/danaco-user/admin/.ssh/admin)\",\"Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519)\",\"Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519)\",\"Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github)\",\"Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github)\",\"Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github_witryna)\",\"Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github_witryna)\"]},\"skipDangerousModePermissionPrompt\":true,\"advisorModel\":\"fable\",\"switchModelsOnFlag\":false,\"timeZone\":\"Europe/Warsaw\",\"timeFormat\":\"24-hour\"}",
     "wartosc_aplikacji": "{}",
     "warstwa": "miejsce.ustawienia",
-    "zakres": "JSON obiekt: klucze ustawień silnika dopisywane do ustawień profilu; listy allow/deny/ask się sumują",
+    "zakres": "JSON obiekt: klucze ustawień Code CLI dopisywane do ustawień profilu; listy allow/deny/ask się sumują",
     "uzasadnienie": "Plik miejsca: Wartość miejsca sesja-wlasciciela admin-terminal (ścieżki Read dopasować do konta agent i diagnostic). Niesie tryb bypassPermissions (N6) i zakaz czytania kluczy; zawartość kluczy rozstrzyga paczka „ustawienia”. Aplikacje nie mają ustawień w miejscu, tylko w profilu rodzaju."
    }
   },
@@ -4729,7 +4729,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Własne reguły klasyfikatora trybu auto (którego właściciel używa); wbudowane reguły wystarczają, a straże Danaco działają niezależnie od trybu. Można dodać, jeśli klasyfikator będzie blokował typowe czynności Danaco."
+    "uzasadnienie": "Własne reguły klasyfikatora trybu auto (którego właściciel używa); wbudowane reguły wystarczają, a guardy Danaco działają niezależnie od trybu. Można dodać, jeśli klasyfikator będzie blokował typowe czynności Danaco."
    }
   },
   {
@@ -5242,7 +5242,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Klasyfikator trybu auto także w trybie planowania; domyślne zachowanie silnika wystarcza (właściciel używa trybu auto, ale planowanie i tak nie wykonuje zmian)."
+    "uzasadnienie": "Klasyfikator trybu auto także w trybie planowania; domyślne zachowanie Code CLI wystarcza (właściciel używa trybu auto, ale planowanie i tak nie wykonuje zmian)."
    }
   },
   {
@@ -5886,7 +5886,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "piaskownica Bash CLI",
+   "opis_pl": "sandbox Bash CLI",
    "zastosowanie_pl": "Nexus ma własną (`bwrap` całego CLI, `agent/piaskownica.py:529-600`); zalecana druga warstwa w trybie Kod — rozdz. 3",
    "opis_en": "Isolate the Bash commands Claude runs from your filesystem and network with sandboxing. Turn the sandbox on with `enabled`, then narrow or widen what sandboxed commands can touch with the `filesystem`, `network`, and `credentials` sub-objects. The sandbox runs on macOS, Linux, and WSL2.",
    "nadpisania": "",
@@ -5897,7 +5897,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: aplikacje działają już w bwrap uruchamiacza, a sesje właściciela (bypassPermissions, sudo, ssh) nie zmieściłyby się w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: aplikacje działają już w bwrap uruchamiacza, a sesje właściciela (bypassPermissions, sudo, ssh) nie zmieściłyby się w drugiego sandboxu."
    }
   },
   {
@@ -5910,7 +5910,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "włącza piaskownicę Bash",
+   "opis_pl": "włącza sandbox Bash",
    "zastosowanie_pl": "`true` w trybie Kod (warstwa wewnętrzna) — po próbie zagnieżdżenia",
    "opis_en": "Turn on sandboxing for Bash commands. When you pick a mode in the `/sandbox` panel, Claude Code writes this key to `.claude/settings.local.json` for the current project; set it in `~/.claude/settings.json` to sandbox every project.",
    "nadpisania": "",
@@ -5921,7 +5921,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Piaskownica Bash silnika wyłączona (patrz sandbox): izolację zapewnia bwrap uruchamiacza."
+    "uzasadnienie": "Sandbox Bash Code CLI wyłączona (patrz sandbox): izolację zapewnia bwrap uruchamiacza."
    }
   },
   {
@@ -5934,7 +5934,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "twardy błąd, gdy piaskownica nie startuje",
+   "opis_pl": "twardy błąd, gdy sandbox nie startuje",
    "zastosowanie_pl": "`true` — spójne z zasadą Nexusa „bez `bwrap` konto klienta nie pracuje” (`runner.py:561-572`)",
    "opis_en": "Make Claude Code exit with an error at startup when `sandbox.enabled` is `true` but the sandbox can't start, because a dependency is missing or the platform is unsupported. Without this key, Claude Code runs commands unsandboxed. Managed deployments that require sandboxing as a security gate can use this setting.",
    "nadpisania": "",
@@ -5945,7 +5945,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. Bez włączonej piaskownicy twardy błąd nie ma zastosowania."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu. Bez włączonego sandboxu twardy błąd nie ma zastosowania."
    }
   },
   {
@@ -5958,7 +5958,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "auto-akceptacja Bash w piaskownicy",
+   "opis_pl": "auto-akceptacja Bash w sandboxie",
    "zastosowanie_pl": "`true` (domyślne) — pozwala zrezygnować z gołej reguły `Bash` w allow",
    "opis_en": "Let Claude Code run sandboxed Bash commands without a permission prompt. Commands that can't run in the sandbox still go through the regular permission flow, and `deny` rules and content-scoped `ask` rules such as `Bash(git push *)` still apply; a bare `Bash` ask rule is skipped for sandboxed commands. Set it to `false` to send sandboxed commands through the regular permission flow too, which the `/sandbox` **Mode** tab calls regular permissions mode.",
    "nadpisania": "",
@@ -5969,7 +5969,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Działa tylko przy włączonej piaskownicy; zostaje domyślne true."
+    "uzasadnienie": "Działa tylko przy włączonego sandboxu; zostaje domyślne true."
    }
   },
   {
@@ -5982,7 +5982,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "polecenia poza piaskownicą",
+   "opis_pl": "polecenia poza sandboxem",
    "zastosowanie_pl": "`[]` (pusto) przy trybie ścisłym",
    "opis_en": "Name commands that Claude Code runs outside the sandbox, such as tools that don't work under it. Each entry uses the same syntax as the content of a `Bash(...)` permission rule: an exact command, a prefix such as `docker *`, or a wildcard pattern. A pattern with no wildcard is an exact match, so `docker` matches only `docker` with no arguments.",
    "nadpisania": "",
@@ -5993,7 +5993,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6017,7 +6017,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6041,7 +6041,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6065,7 +6065,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6113,7 +6113,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy. Odczyt sekretów ograniczają reguły permissions.deny i straże hooków."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu. Odczyt sekretów ograniczają reguły permissions.deny i guardy hooków."
    }
   },
   {
@@ -6137,7 +6137,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6161,7 +6161,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Dotyczy listy allowRead w piaskownicy, której nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Dotyczy listy allowRead w sandboxie, której nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -6175,7 +6175,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "wyłącza warstwę plików",
-   "zastosowanie_pl": "nie — warstwa plików jest sensem drugiej piaskownicy",
+   "zastosowanie_pl": "nie — warstwa plików jest sensem drugiego sandboxu",
    "opis_en": "Skip filesystem isolation while keeping network isolation. Sandboxed commands get unrestricted read and write access to the host filesystem, and their network egress stays confined to `network.allowedDomains`. Use it when you sandbox to control where commands connect rather than what they write. Requires Claude Code v2.1.216 or later.",
    "nadpisania": "",
    "obecnie": {},
@@ -6185,7 +6185,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Dotyczy piaskownicy silnika, której nie włączamy."
+    "uzasadnienie": "Dotyczy sandboxu Code CLI, której nie włączamy."
    }
   },
   {
@@ -6209,7 +6209,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Bez piaskownicy silnika nie ma naruszeń do wyciszania."
+    "uzasadnienie": "Bez sandboxu Code CLI nie ma naruszeń do wyciszania."
    }
   },
   {
@@ -6233,7 +6233,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Dotyczy piaskownicy silnika w kontenerze; nie włączamy piaskownicy."
+    "uzasadnienie": "Dotyczy sandboxu Code CLI w kontenerze; nie włączamy sandboxu."
    }
   },
   {
@@ -6305,7 +6305,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Ripgrep jest wbudowany w binarkę silnika; własna ścieżka niepotrzebna."
+    "uzasadnienie": "Ripgrep jest wbudowany w binarkę Code CLI; własna ścieżka niepotrzebna."
    }
   },
   {
@@ -6329,7 +6329,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "bwrap jest w PATH (/usr/bin/bwrap), a piaskownicy silnika nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "bwrap jest w PATH (/usr/bin/bwrap), a sandboxu Code CLI nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -6377,7 +6377,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Ochrona poświadczeń działa w piaskownicy silnika, której nie włączamy; sekrety chronią reguły deny, straże hooków i uruchamiacz."
+    "uzasadnienie": "Ochrona poświadczeń działa w sandboxu Code CLI, której nie włączamy; sekrety chronią reguły deny, guardy hooków i uruchamiacz."
    }
   },
   {
@@ -6401,7 +6401,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Wymaga piaskownicy silnika; pliki sekretów chronią reguły permissions.deny i straże."
+    "uzasadnienie": "Wymaga sandboxu Code CLI; pliki sekretów chronią reguły permissions.deny i guardy."
    }
   },
   {
@@ -6425,7 +6425,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Wymaga piaskownicy silnika; środowisko sesji buduje uruchamiacz."
+    "uzasadnienie": "Wymaga sandboxu Code CLI; środowisko sesji buduje uruchamiacz."
    }
   },
   {
@@ -6449,7 +6449,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Wymaga piaskownicy silnika; nie włączamy wstrzykiwania jawnych poświadczeń."
+    "uzasadnienie": "Wymaga sandboxu Code CLI; nie włączamy wstrzykiwania jawnych poświadczeń."
    }
   },
   {
@@ -6521,7 +6521,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6559,7 +6559,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "wszystkie gniazda uniksowe",
-   "zastosowanie_pl": "`false` — w piaskownicy Nexusa jest gniazdo mostu MCP i pośrednika (`katalog_gniazda`)",
+   "zastosowanie_pl": "`false` — w sandboxie Nexusa jest gniazdo mostu MCP i pośrednika (`katalog_gniazda`)",
    "opis_en": "Let sandboxed commands connect to every Unix socket. On Linux and WSL2, the sandbox's seccomp filter blocks `socket(AF_UNIX, ...)` calls, so this is the only way to permit Unix sockets there. When the filter is missing, which `/sandbox` reports on its Dependencies tab, the sandbox doesn't block Unix-socket calls. See Set up Linux and WSL2 for where the filter comes from.",
    "nadpisania": "",
    "obecnie": {},
@@ -6569,7 +6569,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6593,7 +6593,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "—",
-    "uzasadnienie": "Dotyczy wyłącznie piaskownicy macOS."
+    "uzasadnienie": "Dotyczy wyłącznie sandboxu macOS."
    }
   },
   {
@@ -6617,7 +6617,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "—",
-    "uzasadnienie": "Dotyczy wyłącznie piaskownicy macOS (XPC)."
+    "uzasadnienie": "Dotyczy wyłącznie sandboxu macOS (XPC)."
    }
   },
   {
@@ -6641,7 +6641,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6665,7 +6665,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6713,7 +6713,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Dotyczy listy domen piaskownicy silnika, której nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Dotyczy listy domen sandboxu Code CLI, której nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -6737,7 +6737,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6761,7 +6761,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -6785,7 +6785,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Piaskownica Bash silnika nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiej piaskownicy."
+    "uzasadnienie": "Sandbox Bash Code CLI nie jest włączana: miejsca aplikacji uruchamia uruchamiacz w bwrap, a sesje właściciela (tryb bypassPermissions, sudo, ssh, systemd) przestałyby działać w drugiego sandboxu."
    }
   },
   {
@@ -7180,7 +7180,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Zmienne sesji z polityki zarządzanej (limit blokad hooka stop, długość opisów MCP, domyślne blokady pracy) oraz CLAUDE_CODE_TMPDIR na konto w miejscach właściciela; zmienne silnika ustawia dalej profil (zmienne)."
+    "uzasadnienie": "Zmienne sesji z polityki zarządzanej (limit blokad hooka stop, długość opisów MCP, domyślne blokady pracy) oraz CLAUDE_CODE_TMPDIR na konto w miejscach właściciela; zmienne Code CLI ustawia dalej profil (zmienne)."
    }
   },
   {
@@ -8545,7 +8545,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Zablokowałoby hooki spoza polityki (hooki miejsc i wtyczek); straże Danaco są w polityce i w profilach, więc ograniczenie bez potrzeby."
+    "uzasadnienie": "Zablokowałoby hooki spoza polityki (hooki miejsc i wtyczek); guardy Danaco są w polityce i w profilach, więc ograniczenie bez potrzeby."
    }
   },
   {
@@ -8569,7 +8569,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Wyłączyłoby wszystkie hooki, w tym straże kasowania, pakietów, sekretów i hooki sesji Danaco, na których opiera się praca serwerów."
+    "uzasadnienie": "Wyłączyłoby wszystkie hooki, w tym guardy kasowania, pakietów, sekretów i hooki sesji Danaco, na których opiera się praca serwerów."
    }
   },
   {
@@ -12268,7 +12268,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "JSON obiekt (zdarzenie → grupy hooków)",
-    "uzasadnienie": "Hooki straży Danaco (PreToolUse: straże, praca, programy, jednokrotne testy; SessionStart, UserPromptSubmit, Stop, PostToolUse, PreCompact, SessionEnd…) pochodzą z managed-settings.json serwera; sesje właściciela dostają je przejęte do profilu (z_polityki_serwera). Treść różni się między serwerami, więc pełna lista leży w repozytorium."
+    "uzasadnienie": "Hooki guardów Danaco (PreToolUse: guardy, praca, programy, jednokrotne testy; SessionStart, UserPromptSubmit, Stop, PostToolUse, PreCompact, SessionEnd…) pochodzą z managed-settings.json serwera; sesje właściciela dostają je przejęte do profilu (z_polityki_serwera). Treść różni się między serwerami, więc pełna lista leży w repozytorium."
    }
   },
   {
@@ -12379,7 +12379,7 @@
     "wartosc_aplikacji": "true",
     "warstwa": "profil.ustawienia",
     "zakres": "true|false",
-    "uzasadnienie": "Wyłącza skille wbudowane silnika (angielskie instrukcje Anthropic, np. /simplify); obecnie true u całego właściciela, aplikacje mają CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1."
+    "uzasadnienie": "Wyłącza skille wbudowane Code CLI (angielskie instrukcje Anthropic, np. /simplify); obecnie true u całego właściciela, aplikacje mają CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1."
    }
   },
   {
@@ -12403,7 +12403,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true|false",
-    "uzasadnienie": "Skille wiedzy Danaco z wtyczki miejsca nie wymagają wyłączania powłoki w skillach, a blokada mogłaby popsuć skille z blokami poleceń."
+    "uzasadnienie": "Skille wiedzy Danaco z pluginy miejsca nie wymagają wyłączania powłoki w skillach, a blokada mogłaby popsuć skille z blokami poleceń."
    }
   },
   {
@@ -12509,7 +12509,7 @@
    "min_wersja": "2.1.273",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "wtyczki z konta claude.ai",
+   "opis_pl": "pluginy z konta claude.ai",
    "zastosowanie_pl": "`false` — obrona w głąb (sesje na tokenie OAuth nie powinny dociągać wtyczek konta)",
    "opis_en": "Turn off the download of the plugins enabled for your claude.ai account. Claude Code downloads them into `~/.claude/plugins/synced/` at the start of terminal sessions where you sign in with your claude.ai account and in Cowork sessions, and loads each one as `<name>@synced`. Set `false` to stop that download and stop loading the plugins it already synced. Claude Code honors only `false`: `true` is the same as unset and doesn't turn syncing on where it's otherwise off. Requires Claude Code v2.1.273 or later.",
    "nadpisania": "",
@@ -12544,7 +12544,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Lista kanałów wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Lista kanałów wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12568,7 +12568,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Blokada marketplace. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Blokada marketplace. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12592,7 +12592,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Kanały. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Kanały. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12616,7 +12616,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Blokada źródeł poleceń wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Blokada źródeł poleceń wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12640,7 +12640,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Sugestie wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Sugestie wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12664,7 +12664,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Komunikat zaufania do wtyczek. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Komunikat zaufania do wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12688,7 +12688,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Lista dozwolonych marketplace. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Lista dozwolonych marketplace. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12701,7 +12701,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "tylko wtyczki i zarządzane",
+   "opis_pl": "tylko pluginy i zarządzane",
    "zastosowanie_pl": "tylko zarządzane",
    "opis_en": "Block skills, agents, hooks, and MCP servers from user and project sources, so they can come only from plugins or managed settings. Combine it with `strictKnownMarketplaces` to control the full customization supply chain: the marketplace allowlist controls which plugins users can install.",
    "nadpisania": "",
@@ -12712,7 +12712,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Wymuszenie wyłącznie wtyczek i zarządzanych. Danaco ładuje wtyczkę miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Wymuszenie wyłącznie wtyczek i zarządzanych. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -12821,7 +12821,7 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "włączone wtyczki",
+   "opis_pl": "włączone pluginy",
    "zastosowanie_pl": "przy wtyczce Nexusa: `--plugin-dir` + `enabledPlugins` — rozdz. 5",
    "opis_en": "Turn individual plugins on or off, keyed by `plugin-name@marketplace-name`. A plugin with no entry at any scope falls back to its `defaultEnabled` value. When you enable or disable a plugin with `/plugin` or `claude plugin enable`, Claude Code writes this key for you.",
    "nadpisania": "",
@@ -12957,7 +12957,7 @@
     "wartosc_aplikacji": "(nie ustawiać)",
     "warstwa": "profil.ustawienia",
     "zakres": "JSON obiekt plugin@marketplace → true|false",
-    "uzasadnienie": "Wyłącza dziesięć wbudowanych wtyczek silnika (cc-plugin-*@builtin: m.in. authoring, mermaid, telemetry, tips) — obecnie u całego właściciela; wtyczkę wiedzy miejsca ładuje --plugin-dir."
+    "uzasadnienie": "Wyłącza dziesięć wbudowanych wtyczek Code CLI (cc-plugin-*@builtin: m.in. authoring, mermaid, telemetry, tips) — obecnie u całego właściciela; plugin wiedzy miejsca ładuje --plugin-dir."
    }
   },
   {
@@ -13005,7 +13005,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Wtyczka miejsca nie ma opcji wymagających zapisu."
+    "uzasadnienie": "Plugin miejsca nie ma opcji wymagających zapisu."
    }
   },
   {
@@ -13672,7 +13672,7 @@
     "wartosc_aplikacji": "disable",
     "warstwa": "profil.ustawienia",
     "zakres": "disable",
-    "uzasadnienie": "Silnik po pierwszym prompcie rejestruje obsługę claude-cli:// w systemie; na serwerze bez interfejsu graficznego to zbędny zapis w katalogu domowym konta. Wyłączona."
+    "uzasadnienie": "Code CLI po pierwszym prompcie rejestruje obsługę claude-cli:// w systemie; na serwerze bez interfejsu graficznego to zbędny zapis w katalogu domowym konta. Wyłączona."
    }
   },
   {
@@ -14200,7 +14200,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "numer wersji",
-    "uzasadnienie": "Wersję pilnuje danaco-code-cli (przedsionek → produkcja); tylko polityka zarządzana."
+    "uzasadnienie": "Wersję pilnuje danaco-code-cli (staging → produkcja); tylko polityka zarządzana."
    }
   },
   {
@@ -14224,7 +14224,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "numer wersji",
-    "uzasadnienie": "Wersję pilnuje danaco-code-cli (przedsionek → produkcja); tylko polityka zarządzana."
+    "uzasadnienie": "Wersję pilnuje danaco-code-cli (staging → produkcja); tylko polityka zarządzana."
    }
   },
   {
@@ -14459,7 +14459,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Odrzuciłoby flagi --mcp-config, --plugin-dir i --agents, na których uruchamiacz buduje każde miejsce (serwery MCP, wtyczka wiedzy, agenci właściciela)."
+    "uzasadnienie": "Odrzuciłoby flagi --mcp-config, --plugin-dir i --agents, na których uruchamiacz buduje każde miejsce (serwery MCP, plugin wiedzy, agenci właściciela)."
    }
   },
   {
@@ -14531,7 +14531,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Nie osadzamy silnika w hoście SDK z własną polityką. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Nie osadzamy Code CLI w hoście SDK z własną polityką. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
    }
   },
   {
@@ -15170,7 +15170,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista wartości po przecinku",
-    "uzasadnienie": "Dopisuje własne wartości nagłówka anthropic-beta; silnik wysyła już potrzebne nagłówki, a nieznana wartość mogłaby skończyć się odrzuceniem zapytania."
+    "uzasadnienie": "Dopisuje własne wartości nagłówka anthropic-beta; Code CLI wysyła już potrzebne nagłówki, a nieznana wartość mogłaby skończyć się odrzuceniem zapytania."
    }
   },
   {
@@ -16010,7 +16010,7 @@
     "wartosc_aplikacji": "3",
     "warstwa": "profil.zmienne",
     "zakres": "liczba całkowita 0–15 (bez CLAUDE_CODE_RETRY_WATCHDOG)",
-    "uzasadnienie": "Domyślnie 10 ponowień z narastającym odstępem; w aplikacjach z pulą kont (rotacja po limicie) i użytkownikiem czekającym na odpowiedź krótsze ponawianie (propozycja 3) szybciej zgłosi błąd. Zmiana wymaga pomiaru, czy silnik przy limicie subskrypcji w ogóle ponawia, i decyzji właściciela, co ważniejsze: odporność czy szybkość błędu."
+    "uzasadnienie": "Domyślnie 10 ponowień z narastającym odstępem; w aplikacjach z pulą kont (rotacja po limicie) i użytkownikiem czekającym na odpowiedź krótsze ponawianie (propozycja 3) szybciej zgłosi błąd. Zmiana wymaga pomiaru, czy Code CLI przy limicie subskrypcji w ogóle ponawia, i decyzji właściciela, co ważniejsze: odporność czy szybkość błędu."
    }
   },
   {
@@ -16199,7 +16199,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy instalacji przez Homebrew lub WinGet; silnik jest przypięty w magazynie Code CLI na Linuksie."
+    "uzasadnienie": "Dotyczy instalacji przez Homebrew lub WinGet; Code CLI jest przypięty w magazynie Code CLI na Linuksie."
    }
   },
   {
@@ -16220,7 +16220,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka z argumentami (przedrostek argv)",
-    "uzasadnienie": "Uruchamia procesy silnika przez zewnętrzny launcher; sesje już zamyka bwrap w danaco-uruchamiacz-aplikacji, więc drugi launcher byłby zbędną warstwą."
+    "uzasadnienie": "Uruchamia procesy Code CLI przez zewnętrzny launcher; sesje już zamyka bwrap w danaco-uruchamiacz-aplikacji, więc drugi launcher byłby zbędną warstwą."
    }
   },
   {
@@ -16241,7 +16241,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy tylko własnego proxy pod ANTHROPIC_BASE_URL; przy bezpośrednim połączeniu domyślne zachowanie silnika nie wymaga zmiany."
+    "uzasadnienie": "Dotyczy tylko własnego proxy pod ANTHROPIC_BASE_URL; przy bezpośrednim połączeniu domyślne zachowanie Code CLI nie wymaga zmiany."
    }
   },
   {
@@ -16262,7 +16262,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Zmienna platform osadzających silnik; ignorowałaby ustawienia dostawcy i modelu z polityki zarządzanej oraz zmieniałaby domyślne wyłączanie telemetrii, więc nie ustawiamy jej w konfiguracji."
+    "uzasadnienie": "Zmienna platform osadzających Code CLI; ignorowałaby ustawienia dostawcy i modelu z polityki zarządzanej oraz zmieniałaby domyślne wyłączanie telemetrii, więc nie ustawiamy jej w konfiguracji."
    }
   },
   {
@@ -16346,7 +16346,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Tryb bezpieczny wyłącza hooki (straże kasowania, pakietów, sekretów), skille, CLAUDE.md, MCP i agentów, i jest dziedziczony przez procesy potomne, więc zdjąłby zabezpieczenia Danaco."
+    "uzasadnienie": "Tryb bezpieczny wyłącza hooki (guardy kasowania, pakietów, sekretów), skille, CLAUDE.md, MCP i agentów, i jest dziedziczony przez procesy potomne, więc zdjąłby zabezpieczenia Danaco."
    }
   },
   {
@@ -16503,8 +16503,8 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Instrukcje piaskownicy (sandbox) w kontekście — dodaje ~7172 zn tekstu do wiadomości z instrukcjami obsługi błędów piaskownicy ('Operation not permitted', ograniczenia sieciowe, ścieżki). Zmienia też opis narzędzia Bash (dodaje opcję dangerouslyDisableSandbox).",
-   "zastosowanie_pl": "Obsługa sesji z piaskownicą (sandbox). Gdy piaskownica jest aktywna, model musi wiedzieć jak obsłużyć odmowy. Bez piaskownicy: zbędne +7172 zn w kontekście.",
+   "opis_pl": "Instrukcje sandboxu (sandbox) w kontekście — dodaje ~7172 zn tekstu do wiadomości z instrukcjami obsługi błędów sandboxie ('Operation not permitted', ograniczenia sieciowe, ścieżki). Zmienia też opis narzędzia Bash (dodaje opcję dangerouslyDisableSandbox).",
+   "zastosowanie_pl": "Obsługa sesji z sandboxem (sandbox). Gdy sandbox jest aktywna, model musi wiedzieć jak obsłużyć odmowy. Bez sandboxu: zbędne +7172 zn w kontekście.",
    "opis_en": "Set to `1` to strip credentials from subprocess environments (Bash tool, hooks, MCP stdio servers): Anthropic and cloud provider credentials, any other variable that Claude Code recognizes as a credential, and credentials embedded in package registry URLs. The parent Claude process keeps these credentials for API calls, but child processes cannot read them, reducing exposure to prompt injection attacks that attempt to exfiltrate secrets via shell expansion. On v2.1.251 or later, the scrub also removes Claude Code's own configuration-store pointer variables (such as `CLAUDE_CONFIG_DIR`), so a child process cannot locate a relocated configuration directory. Leave the scrub unset if a subprocess needs these variables. On Linux, this also runs Bash subprocesses in an isolated PID namespace so they cannot read host process environments via `/proc`; as a side effect, `ps`, `pgrep`, and `kill` cannot see or signal host processes. `claude-code-action` sets this automatically when `allowed_non_write_users` is configured",
    "wersja_w_opisie": "2.1.251",
    "obecnie": {},
@@ -16514,7 +16514,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dodaje ~7172 znaków instrukcji piaskownicy do kontekstu i zmienia opis Bash, a na Linuksie izoluje przestrzeń PID (ps, pgrep i kill nie widzą procesów serwera), co psuje diagnostykę właściciela; izolację zapewnia już bwrap."
+    "uzasadnienie": "Dodaje ~7172 znaków instrukcji sandboxu do kontekstu i zmienia opis Bash, a na Linuksie izoluje przestrzeń PID (ps, pgrep i kill nie widzą procesów serwera), co psuje diagnostykę właściciela; izolację zapewnia już bwrap."
    }
   },
   {
@@ -16703,7 +16703,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba ms",
-    "uzasadnienie": "Silnik sam dobiera termin pierwszego bajtu (z dodatkiem na duże zapytania); stały limit groziłby fałszywymi zerwaniami przy dużych kontekstach."
+    "uzasadnienie": "Code CLI sam dobiera termin pierwszego bajtu (z dodatkiem na duże zapytania); stały limit groziłby fałszywymi zerwaniami przy dużych kontekstach."
    }
   },
   {
@@ -16755,8 +16755,8 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Automatyczna aktualizacja silnika — silnik normalnie sprawdza nową wersję i aktualizuje się sam.",
-   "zastosowanie_pl": "Przypięcie wersji silnika. Wymagane na serwerze z kontrolowanymi wersjami.",
+   "opis_pl": "Automatyczna aktualizacja Code CLI — Code CLI normalnie sprawdza nową wersję i aktualizuje się sam.",
+   "zastosowanie_pl": "Przypięcie wersji Code CLI. Wymagane na serwerze z kontrolowanymi wersjami.",
    "opis_en": "Set to `1` to disable automatic background updates. Manual `claude update` still works. Use `DISABLE_UPDATES` to block both",
    "wersja_w_opisie": "",
    "obecnie": {
@@ -16799,7 +16799,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "0|1",
-    "uzasadnienie": "Wersje silnika przypina danaco-code-cli (przedsionek, potem produkcja); automatyczna aktualizacja w tle zmieniłaby przypiętą wersję. Dziś ustawione we wszystkich miejscach obu serwerów."
+    "uzasadnienie": "Wersje Code CLI przypina danaco-code-cli (staging, potem produkcja); automatyczna aktualizacja w tle zmieniłaby przypiętą wersję. Dziś ustawione we wszystkich miejscach obu serwerów."
    }
   },
   {
@@ -16904,7 +16904,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "0|1",
-    "uzasadnienie": "Wyłącza ostrzeżenia o niestandardowej instalacji; silnik leży w magazynie /danaco-server/danaco-services/code-cli, nie w instalacji natywnej, więc ostrzeżenia byłyby stałym szumem. Dziś ustawione w konta/{agent,diagnostic}/ustawienia-*.json."
+    "uzasadnienie": "Wyłącza ostrzeżenia o niestandardowej instalacji; Code CLI leży w magazynie /danaco-server/danaco-services/code-cli, nie w instalacji natywnej, więc ostrzeżenia byłyby stałym szumem. Dziś ustawione w konta/{agent,diagnostic}/ustawienia-*.json."
    }
   },
   {
@@ -17870,7 +17870,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista zdolności rozdzielona przecinkami (np. effort,thinking)",
-    "uzasadnienie": "Zdolności własnego modelu z bramki; Danaco używa wyłącznie modeli znanych silnikowi, więc zdolności wykrywa on sam."
+    "uzasadnienie": "Zdolności własnego modelu z bramki; Danaco używa wyłącznie modeli znanych Code CLI, więc zdolności wykrywa on sam."
    }
   },
   {
@@ -17891,7 +17891,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "alias (fable|opus|sonnet) lub pełny identyfikator modelu",
-    "uzasadnienie": "Alias fable (potwierdzony w indeksie ustawień) wskazuje wersję wbudowaną w silnik 2.1.296; przypinanie identyfikatora zamroziłoby alias i wymagałoby ręcznej zmiany po każdej wersji silnika."
+    "uzasadnienie": "Alias fable (potwierdzony w indeksie ustawień) wskazuje wersję wbudowaną w Code CLI 2.1.296; przypinanie identyfikatora zamroziłoby alias i wymagałoby ręcznej zmiany po każdej wersji Code CLI."
    }
   },
   {
@@ -17954,7 +17954,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista zdolności rozdzielona przecinkami",
-    "uzasadnienie": "Zdolności przypiętego modelu Fable; modelu nie przypinamy, a silnik zna zdolności modeli wbudowanych."
+    "uzasadnienie": "Zdolności przypiętego modelu Fable; modelu nie przypinamy, a Code CLI zna zdolności modeli wbudowanych."
    }
   },
   {
@@ -17964,7 +17964,7 @@
    "typ": "tekst",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Domyślny model Haiku — szybki model używany przez silnik do wewnętrznych klasyfikacji, krótkich ocen i lekkich zadań (np. ocena czy zapamiętać, klasyfikacja pytania).",
+   "opis_pl": "Domyślny model Haiku — szybki model używany przez Code CLI do wewnętrznych klasyfikacji, krótkich ocen i lekkich zadań (np. ocena czy zapamiętać, klasyfikacja pytania).",
    "zastosowanie_pl": "Zmiana szybkiego modelu wewnętrznego. Przydatne gdy Haiku jest niedostępny lub chcesz inny model do wewnętrznych zadań.",
    "opis_en": "Model ID that the `haiku` alias resolves to, also used for background functionality. See Model configuration",
    "wersja_w_opisie": "",
@@ -17975,7 +17975,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "alias (fable|opus|sonnet) lub pełny identyfikator modelu",
-    "uzasadnienie": "Alias haiku obsługuje zadania tła silnika (klasyfikacje, tytuły); zostaje model z silnika 2.1.296. Identyfikatora Haiku nie potwierdzono w binarce, więc go nie wpisujemy."
+    "uzasadnienie": "Alias haiku obsługuje zadania tła Code CLI (klasyfikacje, tytuły); zostaje model z Code CLI 2.1.296. Identyfikatora Haiku nie potwierdzono w binarce, więc go nie wpisujemy."
    }
   },
   {
@@ -18080,7 +18080,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "alias (fable|opus|sonnet) lub pełny identyfikator modelu",
-    "uzasadnienie": "Alias opus (też dla opusplan) zostaje wersją z silnika; wersję produkcyjną wybieramy jawnie w polu model miejsca, nie przez przypięcie aliasu."
+    "uzasadnienie": "Alias opus (też dla opusplan) zostaje wersją z Code CLI; wersję produkcyjną wybieramy jawnie w polu model miejsca, nie przez przypięcie aliasu."
    }
   },
   {
@@ -18111,7 +18111,7 @@
    "typ": "tekst",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "ID modelu Opus — model identyfikowany w silniku jako 'Opus'. Używany przez podagentów gdy zażądany jest model Opus.",
+   "opis_pl": "ID modelu Opus — model identyfikowany w Code CLI jako 'Opus'. Używany przez podagentów gdy zażądany jest model Opus.",
    "zastosowanie_pl": "Zmiana mapowania nazwy 'Opus' na konkretny model (np. nowsza wersja Opus).",
    "opis_en": "Display name for the pinned Opus model in the `/model` picker. When not set, the row shows the model's name if Claude Code recognizes the pinned ID, and the pinned ID otherwise. See Model configuration",
    "wersja_w_opisie": "",
@@ -18164,7 +18164,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "alias (fable|opus|sonnet) lub pełny identyfikator modelu",
-    "uzasadnienie": "Alias sonnet zostaje wersją z silnika; podagenci właściciela dostają go przez CLAUDE_CODE_SUBAGENT_MODEL=sonnet, bez przypinania identyfikatora."
+    "uzasadnienie": "Alias sonnet zostaje wersją z Code CLI; podagenci właściciela dostają go przez CLAUDE_CODE_SUBAGENT_MODEL=sonnet, bez przypinania identyfikatora."
    }
   },
   {
@@ -18311,7 +18311,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba 1–100 (tylko obniża próg)",
-    "uzasadnienie": "Próg kompakcji dobrany przez silnik pod model wystarcza; wcześniejsza kompakcja zwiększa liczbę streszczeń i gubi szczegóły długich sesji, a w sesjach właściciela działa hook PreCompact, więc nie zmieniamy częstotliwości."
+    "uzasadnienie": "Próg kompakcji dobrany przez Code CLI pod model wystarcza; wcześniejsza kompakcja zwiększa liczbę streszczeń i gubi szczegóły długich sesji, a w sesjach właściciela działa hook PreCompact, więc nie zmieniamy częstotliwości."
    }
   },
   {
@@ -18374,7 +18374,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wymusza parametr effort dla nieznanych identyfikatorów (bramki LLM); Danaco używa modeli znanych silnikowi bezpośrednio przez API Anthropic."
+    "uzasadnienie": "Wymusza parametr effort dla nieznanych identyfikatorów (bramki LLM); Danaco używa modeli znanych Code CLI bezpośrednio przez API Anthropic."
    }
   },
   {
@@ -18384,8 +18384,8 @@
    "typ": "tekst_wieloliniowy",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Tekst dodawany na początek STANDARDOWEJ instrukcji systemowej. Działa tylko gdy silnik generuje instrukcję sam (bez --system-prompt-file). Gdy instrukcja jest zastąpiona przez --system-prompt-file, ten tekst nie ma się do czego dołączyć i jest ignorowany.",
-   "zastosowanie_pl": "Dodanie własnego tekstu na początek standardowej instrukcji silnika. NIE DZIAŁA w sesjach z --system-prompt-file (wszystkie sesje właściciela). Alternatywa: --append-system-prompt-file.",
+   "opis_pl": "Tekst dodawany na początek STANDARDOWEJ instrukcji systemowej. Działa tylko gdy Code CLI generuje instrukcję sam (bez --system-prompt-file). Gdy instrukcja jest zastąpiona przez --system-prompt-file, ten tekst nie ma się do czego dołączyć i jest ignorowany.",
+   "zastosowanie_pl": "Dodanie własnego tekstu na początek standardowej instrukcji Code CLI. NIE DZIAŁA w sesjach z --system-prompt-file (wszystkie sesje właściciela). Alternatywa: --append-system-prompt-file.",
    "opis_en": "",
    "wersja_w_opisie": "",
    "obecnie": {},
@@ -18405,8 +18405,8 @@
    "typ": "boolean_odwrotny",
    "domyslna": "1",
    "w_binarce": true,
-   "opis_pl": "Nagłówek rozliczeniowy dostawcy wstrzykiwany jako pierwszy blok system[0]. Zawiera wersję silnika (cc_version) i punkt wejścia (cc_entrypoint). Jest widoczny dla modelu jako tekst: 'x-anthropic-billing-header: cc_version=2.1.296.0d2; cc_entrypoint=sdk-cli;'",
-   "zastosowanie_pl": "Usunięcie oznaczeń dostawcy z kontekstu modelu. Przy wartości 0 model nie wie jaki silnik go uruchamia.",
+   "opis_pl": "Nagłówek rozliczeniowy dostawcy wstrzykiwany jako pierwszy blok system[0]. Zawiera wersję Code CLI (cc_version) i punkt wejścia (cc_entrypoint). Jest widoczny dla modelu jako tekst: 'x-anthropic-billing-header: cc_version=2.1.296.0d2; cc_entrypoint=sdk-cli;'",
+   "zastosowanie_pl": "Usunięcie oznaczeń dostawcy z kontekstu modelu. Przy wartości 0 model nie wie jaki Code CLI go uruchamia.",
    "opis_en": "Set to `0` to omit the attribution block, which carries the client version and a prompt fingerprint, from the start of the system prompt. Caching on a direct connection to the Anthropic API is unaffected either way. In some direct-connection setups, Claude Code keeps the block on auto mode classifier requests even when you set `0`. In System prompt attribution block, check which connections and credentials this covers. Before v2.1.181 the block included a per-request token on custom base URLs and Microsoft Foundry connections, so on those versions set it to `0` when your LLM gateway caches on the request body or forwards requests to a third-party provider, or when you connect to Microsoft Foundry directly",
    "wersja_w_opisie": "2.1.181",
    "obecnie": {
@@ -18445,7 +18445,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba tokenów 100000–1000000, zwykła liczba bez sufiksu k",
-    "uzasadnienie": "Kompakcja automatyczna zostaje włączona z oknem dobranym przez silnik; sztuczne zawężanie okna zmieniłoby moment streszczenia i rozjechało wskaźnik użycia kontekstu, a bez pomiaru nie ma podstaw do zmiany."
+    "uzasadnienie": "Kompakcja automatyczna zostaje włączona z oknem dobranym przez Code CLI; sztuczne zawężanie okna zmieniłoby moment streszczenia i rozjechało wskaźnik użycia kontekstu, a bez pomiaru nie ma podstaw do zmiany."
    }
   },
   {
@@ -18466,7 +18466,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "alias (fable|opus|sonnet) lub pełny identyfikator modelu",
-    "uzasadnienie": "Model klasyfikatora trybu automatycznego; w aplikacjach tryb auto jest wyłączony, a w sesjach właściciela (które używają trybu auto) silnik dobiera klasyfikator sam. Zmiana tylko, gdyby klasyfikator był za wolny lub za drogi."
+    "uzasadnienie": "Model klasyfikatora trybu automatycznego; w aplikacjach tryb auto jest wyłączony, a w sesjach właściciela (które używają trybu auto) Code CLI dobiera klasyfikator sam. Zmiana tylko, gdyby klasyfikator był za wolny lub za drogi."
    }
   },
   {
@@ -18487,7 +18487,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wybiera, kto sprawdza akcje trybu automatycznego (serwer czy klasyfikator silnika); właściciel używa trybu auto, a domyślny wybór silnika działa — bez zmiany."
+    "uzasadnienie": "Wybiera, kto sprawdza akcje trybu automatycznego (serwer czy klasyfikator Code CLI); właściciel używa trybu auto, a domyślny wybór Code CLI działa — bez zmiany."
    }
   },
   {
@@ -18508,7 +18508,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Tryb koordynatora zostawia modelowi tylko narzędzia delegacji i odcina Bash, Edit i MCP, co rozjeżdża hooki straży i zasady profilu; delegowanie sterują agenci profilu, nie ten tryb."
+    "uzasadnienie": "Tryb koordynatora zostawia modelowi tylko narzędzia delegacji i odcina Bash, Edit i MCP, co rozjeżdża hooki guardów i zasady profilu; delegowanie sterują agenci profilu, nie ten tryb."
    }
   },
   {
@@ -18621,7 +18621,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Automatyczne zapamiętywanie — silnik normalnie zapisuje pamięci do plików .md w katalogu pamięci projektu (auto memory). Ta zmienna wyłącza cały mechanizm.",
+   "opis_pl": "Automatyczne zapamiętywanie — Code CLI normalnie zapisuje pamięci do plików .md w katalogu pamięci projektu (auto memory). Ta zmienna wyłącza cały mechanizm.",
    "zastosowanie_pl": "Wyłączenie automatycznego zapisywania pamięci gdy pamięci zarządza się ręcznie lub innym mechanizmem.",
    "opis_en": "Set to `1` to disable auto memory. Set to `0` to force auto memory on even when `--bare` mode or `autoMemoryEnabled: false` would otherwise disable it. When disabled, Claude does not create or load auto memory files",
    "wersja_w_opisie": "",
@@ -18682,7 +18682,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Pliki CLAUDE.md — silnik normalnie szuka plików CLAUDE.md w katalogu roboczym, katalogu domowym i /etc/claude-code, wstrzykując ich treść do kontekstu jako instrukcje projektu/organizacji.",
+   "opis_pl": "Pliki CLAUDE.md — Code CLI normalnie szuka plików CLAUDE.md w katalogu roboczym, katalogu domowym i /etc/claude-code, wstrzykując ich treść do kontekstu jako instrukcje projektu/organizacji.",
    "zastosowanie_pl": "Wyłączenie ładowania instrukcji z plików CLAUDE.md. Przydatne gdy instrukcje podaje się wyłącznie przez --system-prompt-file i --append-system-prompt-file.",
    "opis_en": "Set to `1` to prevent loading any CLAUDE.md memory files into context, including user, project, and auto memory files",
    "wersja_w_opisie": "",
@@ -18737,7 +18737,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy limitu czasu monitu o usuwanie ścieżek krytycznych; usuwanie w Danaco przechodzi przez nakładkę rm z koszem i straż, a zmienna działa tylko z środowiska uruchamiającego, nie z env ustawień."
+    "uzasadnienie": "Dotyczy limitu czasu monitu o usuwanie ścieżek krytycznych; usuwanie w Danaco przechodzi przez nakładkę rm z koszem i guard, a zmienna działa tylko z środowiska uruchamiającego, nie z env ustawień."
    }
   },
   {
@@ -18747,7 +18747,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Eksperymentalne flagi beta — usuwa z zapytania API blok context_management (edits, clear_thinking), output_config (effort) i thinking (display). Silnik wysyła uproszczone zapytanie bez nowszych funkcji API.",
+   "opis_pl": "Eksperymentalne flagi beta — usuwa z zapytania API blok context_management (edits, clear_thinking), output_config (effort) i thinking (display). Code CLI wysyła uproszczone zapytanie bez nowszych funkcji API.",
    "zastosowanie_pl": "Kompatybilność z starszymi wersjami API. Wyłącza zarządzanie kontekstem i effort.",
    "opis_en": "Set to `1` to strip Anthropic-specific `anthropic-beta` request headers and beta tool-schema fields (such as `defer_loading` and `eager_input_streaming`) from API requests. Use this when a proxy gateway rejects requests with errors like \"Unexpected value(s) for the `anthropic-beta` header\" or \"Extra inputs are not permitted\". Standard fields (`name`, `description`, `input_schema`, `cache_control`) are preserved. MCP tool search is disabled and all MCP tools load upfront, even when you set `ENABLE_TOOL_SEARCH`. On Claude Code v2.1.227 or later, managed settings can keep tool search on. Disable pre-release capabilities covers where the override applies",
    "wersja_w_opisie": "2.1.227",
@@ -18829,7 +18829,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Remapowanie starych nazw modeli — silnik normalnie zamienia stare nazwy (np. claude-3-sonnet) na nowe. Ta zmienna wyłącza remapowanie.",
+   "opis_pl": "Remapowanie starych nazw modeli — Code CLI normalnie zamienia stare nazwy (np. claude-3-sonnet) na nowe. Ta zmienna wyłącza remapowanie.",
    "zastosowanie_pl": "Gdy chcesz użyć konkretnej starej nazwy modelu bez automatycznej zamiany.",
    "opis_en": "Set to `1` to prevent automatic remapping of Opus 4.0 and 4.1 to the current Opus version on the Anthropic API. Use when you intentionally want to pin an older model. The remap does not run on Amazon Bedrock, Google Cloud's Agent Platform, or Microsoft Foundry",
    "wersja_w_opisie": "",
@@ -18850,7 +18850,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Komunikat o niezapisanych pamięciach w trybie tylko do odczytu — silnik normalnie wyświetla ostrzeżenie gdy pamięci nie mogą być zapisane (np. brak uprawnień).",
+   "opis_pl": "Komunikat o niezapisanych pamięciach w trybie tylko do odczytu — Code CLI normalnie wyświetla ostrzeżenie gdy pamięci nie mogą być zapisane (np. brak uprawnień).",
    "zastosowanie_pl": "Wyciszenie ostrzeżeń w sesjach gdzie pamięć jest celowo tylko do odczytu.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -18924,7 +18924,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wyłączyłaby kontrolę rm -rf na wyniku podstawienia polecenia; to dodatkowe zabezpieczenie obok kosza i straży, więc zostaje włączone."
+    "uzasadnienie": "Wyłączyłaby kontrolę rm -rf na wyniku podstawienia polecenia; to dodatkowe zabezpieczenie obok kosza i guardów, więc zostaje włączone."
    }
   },
   {
@@ -18966,7 +18966,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dla nieznanych identyfikatorów modeli z bramek LLM; modele Danaco są znane silnikowi."
+    "uzasadnienie": "Dla nieznanych identyfikatorów modeli z bramek LLM; modele Danaco są znane Code CLI."
    }
   },
   {
@@ -19060,7 +19060,7 @@
    "typ": "tekst",
    "domyslna": "sdk-cli",
    "w_binarce": true,
-   "opis_pl": "Nazwa punktu wejścia silnika wyświetlana w nagłówku rozliczeniowym system[0]. Zmienia fragment cc_entrypoint= w nagłówku. Wpływa też na opis narzędzia AskUserQuestion (zmiana tekstu w zależności od kontekstu uruchomienia).",
+   "opis_pl": "Nazwa punktu wejścia Code CLI wyświetlana w nagłówku rozliczeniowym system[0]. Zmienia fragment cc_entrypoint= w nagłówku. Wpływa też na opis narzędzia AskUserQuestion (zmiana tekstu w zależności od kontekstu uruchomienia).",
    "zastosowanie_pl": "Nadanie nazwy kontekstowi uruchomienia. Ustawiany automatycznie przez launcher (sdk-cli, claude-desktop, github-action). Zmiana ręczna pozwala na własną identyfikację.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19071,7 +19071,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst (np. cli, sdk-cli, claude-desktop)",
-    "uzasadnienie": "Ustawia silnik albo uruchamiacz zależnie od trybu (sdk-cli w -p); przy CLAUDE_CODE_ATTRIBUTION_HEADER=0 nie trafia do system[0], a ręczna zmiana wpływałaby tylko na klasyfikację ruchu i opis AskUserQuestion."
+    "uzasadnienie": "Ustawia Code CLI albo uruchamiacz zależnie od trybu (sdk-cli w -p); przy CLAUDE_CODE_ATTRIBUTION_HEADER=0 nie trafia do system[0], a ręczna zmiana wpływałaby tylko na klasyfikację ruchu i opis AskUserQuestion."
    }
   },
   {
@@ -19144,7 +19144,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Wymuszanie aktualizacji instrukcji systemowej w trakcie trwającej rozmowy. Normalnie silnik ustala instrukcję na początku i nie zmienia jej. Ta zmienna pozwala na dynamiczne zmiany (np. po zmianie katalogu roboczego, załadowaniu nowych CLAUDE.md).",
+   "opis_pl": "Wymuszanie aktualizacji instrukcji systemowej w trakcie trwającej rozmowy. Normalnie Code CLI ustala instrukcję na początku i nie zmienia jej. Ta zmienna pozwala na dynamiczne zmiany (np. po zmianie katalogu roboczego, załadowaniu nowych CLAUDE.md).",
    "zastosowanie_pl": "Dynamiczne zmiany kontekstu w długich sesjach. Przydatne gdy sesja zmienia katalog roboczy i nowe CLAUDE.md powinny załadować się automatycznie.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19176,7 +19176,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba tokenów",
-    "uzasadnienie": "Koryguje okno kontekstu dla nieznanych identyfikatorów (bramki); modele Danaco są znane silnikowi i mają właściwe okno."
+    "uzasadnienie": "Koryguje okno kontekstu dla nieznanych identyfikatorów (bramki); modele Danaco są znane Code CLI i mają właściwe okno."
    }
   },
   {
@@ -19186,7 +19186,7 @@
    "typ": "liczba",
    "domyslna": "128000",
    "w_binarce": true,
-   "opis_pl": "Maksymalna liczba tokenów odpowiedzi — pole max_tokens w zapytaniu API. Silnik ma wewnętrzny limit 128000 — wyższe wartości są obcinane do 128000.",
+   "opis_pl": "Maksymalna liczba tokenów odpowiedzi — pole max_tokens w zapytaniu API. Code CLI ma wewnętrzny limit 128000 — wyższe wartości są obcinane do 128000.",
    "zastosowanie_pl": "Ograniczenie długości odpowiedzi. Niższa wartość = krótsze odpowiedzi, mniej tokenów, niższy koszt.",
    "opis_en": "Set the maximum number of output tokens for most requests. Defaults and caps vary by model; see max output tokens. Claude Code lowers a value above a model's cap to the cap. For a model ID Claude Code can't resolve to a model it knows, the default is 32000 and the cap is 128000. Increasing this value reduces the effective context window available before auto-compaction triggers",
    "wersja_w_opisie": "",
@@ -19207,7 +19207,7 @@
    "typ": "tekst_wieloliniowy",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Dodatkowy tekst dopisywany do instrukcji podagenta pamięci. Podagent pamięci to wewnętrzny agent silnika odpowiedzialny za ocenę i zapis pamięci.",
+   "opis_pl": "Dodatkowy tekst dopisywany do instrukcji podagenta pamięci. Podagent pamięci to wewnętrzny agent Code CLI odpowiedzialny za ocenę i zapis pamięci.",
    "zastosowanie_pl": "Dostrojenie zachowania podagenta pamięci — np. zmiana kryteriów co jest warte zapamiętania.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19228,7 +19228,7 @@
    "typ": "json_obiekt",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Nadpisanie zdolności modelu (JSON) — silnik wykrywa zdolności modelu (vision, thinking, tools). Ta zmienna nadpisuje wykryte zdolności.",
+   "opis_pl": "Nadpisanie zdolności modelu (JSON) — Code CLI wykrywa zdolności modelu (vision, thinking, tools). Ta zmienna nadpisuje wykryte zdolności.",
    "zastosowanie_pl": "Korekta zdolności modelu (np. gdy model obsługuje vision ale nie chcesz tego w sesji).",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19270,7 +19270,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Pamięć po turze — silnik po każdej odpowiedzi modelu uruchamia mechanizm zapamiętywania (ocena czy coś warto zapamiętać i zapis do pliku pamięci).",
+   "opis_pl": "Pamięć po turze — Code CLI po każdej odpowiedzi modelu uruchamia mechanizm zapamiętywania (ocena czy coś warto zapamiętać i zapis do pliku pamięci).",
    "zastosowanie_pl": "Agresywne zapamiętywanie: po każdej turze, nie tylko na wyraźną prośbę użytkownika.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19312,7 +19312,7 @@
    "typ": "json_tablica",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Tablica JSON ciągów tekstowych usuwanych z bloków promptu systemowego i opisów narzędzi. Silnik iteruje ciągi i zastępuje je pustym ciągiem (funkcja vke). NIE działa na blok tożsamości (wstrzykiwany osobną ścieżką XNn→Ays, poza obiegiem vke) ani na znacznik granicy dynamicznej (__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__). Po łacie binarki (treść tożsamości usunięta) ograniczenie bloku tożsamości jest nieistotne.",
+   "opis_pl": "Tablica JSON ciągów tekstowych usuwanych z bloków promptu systemowego i opisów narzędzi. Code CLI iteruje ciągi i zastępuje je pustym ciągiem (funkcja vke). NIE działa na blok tożsamości (wstrzykiwany osobną ścieżką XNn→Ays, poza obiegiem vke) ani na znacznik granicy dynamicznej (__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__). Po łacie binarki (treść tożsamości usunięta) ograniczenie bloku tożsamości jest nieistotne.",
    "zastosowanie_pl": "Czyszczenie wzmianek dostawcy z kontekstu modelu — opisów narzędzi i bloków promptu (nie tożsamości, która jest już czysta po łacie).",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19354,7 +19354,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Ciche przypomnienie po turze — silnik wstrzykuje tekst do kontekstu po każdej turze, niewidoczny dla użytkownika. Model dostaje dodatkową instrukcję bez wiedzy użytkownika.",
+   "opis_pl": "Ciche przypomnienie po turze — Code CLI wstrzykuje tekst do kontekstu po każdej turze, niewidoczny dla użytkownika. Model dostaje dodatkową instrukcję bez wiedzy użytkownika.",
    "zastosowanie_pl": "Wymuszanie zachowań modelu bez widocznych komunikatów. Treść przypomnienia ustawia SILENT_TURN_REMINDER_TEXT.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19365,7 +19365,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wstrzykuje modelowi przypomnienie po serii tur bez wiadomości do użytkownika (domyślnie o informowaniu go na bieżąco); przypomnienia do modelu prowadzą hooki straży Danaco, więc drugi mechanizm byłby zbędny."
+    "uzasadnienie": "Wstrzykuje modelowi przypomnienie po serii tur bez wiadomości do użytkownika (domyślnie o informowaniu go na bieżąco); przypomnienia do modelu prowadzą hooki guardów Danaco, więc drugi mechanizm byłby zbędny."
    }
   },
   {
@@ -19396,8 +19396,8 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Zastąpienie standardowej instrukcji systemowej krótszą wersją wbudowaną w silnik. Działa tylko bez --system-prompt-file — gdy instrukcja jest już zastąpiona plikiem, ta zmienna jest ignorowana.",
-   "zastosowanie_pl": "Skrócenie standardowej instrukcji silnika. NIE DZIAŁA z --system-prompt-file.",
+   "opis_pl": "Zastąpienie standardowej instrukcji systemowej krótszą wersją wbudowaną w Code CLI. Działa tylko bez --system-prompt-file — gdy instrukcja jest już zastąpiona plikiem, ta zmienna jest ignorowana.",
+   "zastosowanie_pl": "Skrócenie standardowej instrukcji Code CLI. NIE DZIAŁA z --system-prompt-file.",
    "opis_en": "Set to `1` to use a shorter system prompt and abbreviated tool descriptions on any model. Set to `0`, `false`, `no`, or `off` to opt out even on models where the experiment or server configuration would otherwise enable it. The full tool set, hooks, MCP servers, and CLAUDE.md discovery remain enabled",
    "wersja_w_opisie": "",
    "obecnie": {},
@@ -19417,7 +19417,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Propozycje skilli — silnik dodaje do system blok tekstu (~551 zn) z sekcją '# Saving skills' wyjaśniającą modelowi, że skille są tylko do odczytu i nie może ich tworzyć/zmieniać z poziomu sesji.",
+   "opis_pl": "Propozycje skilli — Code CLI dodaje do system blok tekstu (~551 zn) z sekcją '# Saving skills' wyjaśniającą modelowi, że skille są tylko do odczytu i nie może ich tworzyć/zmieniać z poziomu sesji.",
    "zastosowanie_pl": "Dodanie instrukcji zarządzania skillami do kontekstu. Przydatne gdy model próbuje tworzyć pliki skilli.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19428,7 +19428,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dodaje do instrukcji blok o zapisywaniu skilli (skille tylko do odczytu); skille wiedzy dostarcza wtyczka miejsca, więc ten blok to zbędny tekst w system[]."
+    "uzasadnienie": "Dodaje do instrukcji blok o zapisywaniu skilli (skille tylko do odczytu); skille wiedzy dostarcza plugin miejsca, więc ten blok to zbędny tekst w system[]."
    }
   },
   {
@@ -19533,7 +19533,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "liczba ≥ 0 (0 = bez limitu; domyślnie 8)",
-    "uzasadnienie": "Maksymalna liczba kolejnych blokad zakończenia tury przez hook Stop (opis z pomiarów mówi o znakach, ale w binarce to liczba blokad); hook straży pracy ma wymusić dokończenie, więc zostaje bardzo wysoka wartość, dziś ustawiona wszędzie i przejęta do profili sesji właściciela."
+    "uzasadnienie": "Maksymalna liczba kolejnych blokad zakończenia tury przez hook Stop (opis z pomiarów mówi o znakach, ale w binarce to liczba blokad); hook guarda pracy ma wymusić dokończenie, więc zostaje bardzo wysoka wartość, dziś ustawiona wszędzie i przejęta do profili sesji właściciela."
    }
   },
   {
@@ -19636,7 +19636,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "W binarce oznacza proces pod nadzorcą: po nieobsłużonym wyjątku silnik kończy się zamiast pracować dalej (opis z pomiarów o zatwierdzaniu akcji jest błędny). Nie mamy pomiaru, że nadzorca sesji z tego korzysta, więc bez zmiennej."
+    "uzasadnienie": "W binarce oznacza proces pod nadzorcą: po nieobsłużonym wyjątku Code CLI kończy się zamiast pracować dalej (opis z pomiarów o zatwierdzaniu akcji jest błędny). Nie mamy pomiaru, że nadzorca sesji z tego korzysta, więc bez zmiennej."
    }
   },
   {
@@ -19869,7 +19869,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Dołączanie TREŚCI pliku MEMORY.md do wiadomości. Normalnie silnik podaje tylko ścieżkę do pliku pamięci. Z tą zmienną wstrzykuje też zawartość MEMORY.md (~401 zn) jako blok system-reminder, żeby model miał pamięci od razu bez czytania pliku.",
+   "opis_pl": "Dołączanie TREŚCI pliku MEMORY.md do wiadomości. Normalnie Code CLI podaje tylko ścieżkę do pliku pamięci. Z tą zmienną wstrzykuje też zawartość MEMORY.md (~401 zn) jako blok system-reminder, żeby model miał pamięci od razu bez czytania pliku.",
    "zastosowanie_pl": "Oszczędność tury: model nie musi czytać MEMORY.md narzędziem Read, bo treść jest już w kontekście.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -19901,7 +19901,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "low|medium|high|xhigh|max",
-    "uzasadnienie": "Silnik ustawia ją w podprocesach Bash i hookach na bieżący poziom wysiłku (tylko do odczytu dla skryptów); nie ustawiamy."
+    "uzasadnienie": "Code CLI ustawia ją w podprocesach Bash i hookach na bieżący poziom wysiłku (tylko do odczytu dla skryptów); nie ustawiamy."
    }
   },
   {
@@ -19911,7 +19911,7 @@
    "typ": "json_obiekt",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Konfiguracja magazynów pamięci (JSON). Definiuje skąd silnik czyta i gdzie zapisuje pamięci. Pozwala na własne lokalizacje plików pamięci zamiast domyślnych.",
+   "opis_pl": "Konfiguracja magazynów pamięci (JSON). Definiuje skąd Code CLI czyta i gdzie zapisuje pamięci. Pozwala na własne lokalizacje plików pamięci zamiast domyślnych.",
    "zastosowanie_pl": "Własne źródła pamięci. Pozwala np. na współdzielenie pamięci między sesjami lub projektami.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -20321,7 +20321,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Silnik ustawia `1` w procesach potomnych (Bash, hooki, serwery MCP stdio); hooki Danaco mogą go odczytywać, ale nie ustawiamy go ręcznie."
+    "uzasadnienie": "Code CLI ustawia `1` w procesach potomnych (Bash, hooki, serwery MCP stdio); hooki Danaco mogą go odczytywać, ale nie ustawiamy go ręcznie."
    }
   },
   {
@@ -20781,7 +20781,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Silnik ustawia go sam przy aktywnym połączeniu Remote Control; u nas Remote Control nie jest używany, więc zmienna się nie pojawia."
+    "uzasadnienie": "Code CLI ustawia go sam przy aktywnym połączeniu Remote Control; u nas Remote Control nie jest używany, więc zmienna się nie pojawia."
    }
   },
   {
@@ -20823,7 +20823,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Silnik ustawia `1` w podprocesach Bash, Monitor i hooków. Uwaga: proces `claude` uruchomiony z Bash dziedziczy ją i nie zapisuje transkryptu (obejście: `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` tylko w tym uruchomieniu)."
+    "uzasadnienie": "Code CLI ustawia `1` w podprocesach Bash, Monitor i hooków. Uwaga: proces `claude` uruchomiony z Bash dziedziczy ją i nie zapisuje transkryptu (obejście: `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` tylko w tym uruchomieniu)."
    }
   },
   {
@@ -21031,13 +21031,13 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Domyślnie silnik kończy powłoki w tle przy krytycznym braku pamięci po 30 minutach bezczynności sesji; to dobre zabezpieczenie serwera, zostaje."
+    "uzasadnienie": "Domyślnie Code CLI kończy powłoki w tle przy krytycznym braku pamięci po 30 minutach bezczynności sesji; to dobre zabezpieczenie serwera, zostaje."
    }
   },
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_DISABLE_BUNDLED_SKILLS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -21081,7 +21081,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "0|1",
-    "uzasadnienie": "Usuwa wbudowane skille i przepływy silnika z kontekstu; skille Danaco idą z wtyczki. Dziś `1` w miejscach właściciela i aplikacji, ale nie w console/kanal-glowny i pilot/hub-* — zalecane wszędzie."
+    "uzasadnienie": "Usuwa wbudowane skille i przepływy Code CLI z kontekstu; skille Danaco idą z pluginy. Dziś `1` w miejscach właściciela i aplikacji, ale nie w console/kanal-glowny i pilot/hub-* — zalecane wszędzie."
    }
   },
   {
@@ -21247,7 +21247,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -21262,18 +21262,18 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "0|1",
-    "uzasadnienie": "Zapobiega automatycznej rejestracji oficjalnego składu wtyczek dostawcy (klonowanie z GitHuba przy pierwszym starcie nowego katalogu konfiguracji). Wtyczki Danaco ładujemy lokalnie przez `--plugin-dir`, a ruch nieistotny ma być wyłączony."
+    "uzasadnienie": "Zapobiega automatycznej rejestracji oficjalnego składu wtyczek dostawcy (klonowanie z GitHuba przy pierwszym starcie nowego katalogu konfiguracji). Plugin Danaco ładujemy lokalnie przez `--plugin-dir`, a ruch nieistotny ma być wyłączony."
    }
   },
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_DISABLE_POLICY_SKILLS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Skille z polityki zarządzanej (managed-settings.json → skills). Silnik normalnie ładuje skille z sekcji skills polityki zarządzanej i wstrzykuje je do kontekstu.",
-   "zastosowanie_pl": "Wyłączenie skilli dostawcy z polityki zarządzanej. Nie wpływa na skille z katalogu wtyczki (--plugin-dir).",
+   "opis_pl": "Skille z polityki zarządzanej (managed-settings.json → skills). Code CLI normalnie ładuje skille z sekcji skills polityki zarządzanej i wstrzykuje je do kontekstu.",
+   "zastosowanie_pl": "Wyłączenie skilli dostawcy z polityki zarządzanej. Nie wpływa na skille z katalogu pluginy (--plugin-dir).",
    "opis_en": "Set to `1` to skip loading skills from the system-wide managed skills directory. Useful for container or CI sessions that should not load operator-provisioned skills",
    "wersja_w_opisie": "",
    "obecnie": {
@@ -21503,7 +21503,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Odświeżenie wtyczek zmienia prompt systemowy w trakcie sesji i unieważnia pamięć podręczną promptu; wtyczki Danaco są stałe na czas sesji."
+    "uzasadnienie": "Odświeżenie wtyczek zmienia prompt systemowy w trakcie sesji i unieważnia pamięć podręczną promptu; pluginy Danaco są stałe na czas sesji."
    }
   },
   {
@@ -21587,7 +21587,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "0|1",
-    "uzasadnienie": "Lista `--tools` miejsc właściciela zawiera `TodoWrite`, ale bez `0` silnik daje narzędzia Task* zamiast niego, których na liście nie ma — sesja może nie mieć listy zadań. Trzeba sprawdzić w działającej sesji, czy `TodoWrite` jest dostępne."
+    "uzasadnienie": "Lista `--tools` miejsc właściciela zawiera `TodoWrite`, ale bez `0` Code CLI daje narzędzia Task* zamiast niego, których na liście nie ma — sesja może nie mieć listy zadań. Trzeba sprawdzić w działającej sesji, czy `TodoWrite` jest dostępne."
    }
   },
   {
@@ -21608,7 +21608,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Włącza narzędzia zadań na każdym modelu; bez niej silnik daje je tylko na wskazanych modelach. Wybór między Task* a TodoWrite reguluje `CLAUDE_CODE_ENABLE_TASKS`."
+    "uzasadnienie": "Włącza narzędzia zadań na każdym modelu; bez niej Code CLI daje je tylko na wskazanych modelach. Wybór między Task* a TodoWrite reguluje `CLAUDE_CODE_ENABLE_TASKS`."
    }
   },
   {
@@ -21776,7 +21776,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Włączałaby dyskowy zapis flag funkcji dostawcy mimo wyłączonej telemetrii oraz dokładała narzędzia Monitor i Advisor z instrukcją (ok. 2000 znaków); zachowanie silnika ma zależeć od naszej konfiguracji, nie od flag dostawcy."
+    "uzasadnienie": "Włączałaby dyskowy zapis flag funkcji dostawcy mimo wyłączonej telemetrii oraz dokładała narzędzia Monitor i Advisor z instrukcją (ok. 2000 znaków); zachowanie Code CLI ma zależeć od naszej konfiguracji, nie od flag dostawcy."
    }
   },
   {
@@ -21891,7 +21891,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Flaga wewnętrzna Gorse Plover — modyfikuje opis narzędzia Bash. Nazwa kodowa wewnętrznej funkcji silnika.",
+   "opis_pl": "Flaga wewnętrzna Gorse Plover — modyfikuje opis narzędzia Bash. Nazwa kodowa wewnętrznej funkcji Code CLI.",
    "zastosowanie_pl": "Flaga wewnętrzna — efekt na opis Bash.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -21902,7 +21902,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wewnętrzna flaga silnika zmieniająca opis narzędzia Bash; bez udokumentowanego skutku, więc zostaje domyślna."
+    "uzasadnienie": "Wewnętrzna flaga Code CLI zmieniająca opis narzędzia Bash; bez udokumentowanego skutku, więc zostaje domyślna."
    }
   },
   {
@@ -22248,7 +22248,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba ms",
-    "uzasadnienie": "Dotyczy czekania na łączące się serwery w pierwszej turze sesji nieinteraktywnej; `danaco-programs` ma `alwaysLoad`, więc silnik i tak na niego czeka."
+    "uzasadnienie": "Dotyczy czekania na łączące się serwery w pierwszej turze sesji nieinteraktywnej; `danaco-programs` ma `alwaysLoad`, więc Code CLI i tak na niego czeka."
    }
   },
   {
@@ -22290,7 +22290,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Silnik sam eksportuje ścieżkę gniazda skrzynki do hooków i Bash; nie ustawiać."
+    "uzasadnienie": "Code CLI sam eksportuje ścieżkę gniazda skrzynki do hooków i Bash; nie ustawiać."
    }
   },
   {
@@ -22311,7 +22311,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Silnik sam eksportuje token sesji do hooków i Bash; to sekret sesji, nie ustawiać ani nie zapisywać."
+    "uzasadnienie": "Code CLI sam eksportuje token sesji do hooków i Bash; to sekret sesji, nie ustawiać ani nie zapisywać."
    }
   },
   {
@@ -22422,7 +22422,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_PLUGIN_CACHE_DIR",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -22437,13 +22437,13 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Wtyczki Danaco ładują się lokalnie przez `--plugin-dir`, a katalog konfiguracji miejsca (`CLAUDE_CONFIG_DIR`) już wyznacza katalog wtyczek."
+    "uzasadnienie": "Plugin Danaco ładują się lokalnie przez `--plugin-dir`, a katalog konfiguracji miejsca (`CLAUDE_CONFIG_DIR`) już wyznacza katalog wtyczek."
    }
   },
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_PLUGIN_DIRS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -22458,13 +22458,13 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista ścieżek rozdzielona dwukropkami",
-    "uzasadnienie": "Wtyczki miejsca podajemy flagą `--plugin-dir` w poleceniu miejsca, a nie zmienną."
+    "uzasadnienie": "Plugin miejsca podajemy flagą `--plugin-dir` w poleceniu miejsca, a nie zmienną."
    }
   },
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -22485,7 +22485,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -22506,7 +22506,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_PLUGIN_PREFER_HTTPS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -22521,13 +22521,13 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy instalacji wtyczek ze skrótów GitHub; nie instalujemy wtyczek z GitHuba przez silnik."
+    "uzasadnienie": "Dotyczy instalacji wtyczek ze skrótów GitHub; nie instalujemy wtyczek z GitHuba przez Code CLI."
    }
   },
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_PLUGIN_SEED_DIR",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -22687,7 +22687,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Silnik ustawia ją w sesjach w chmurze; ręczne ustawienie dodaje blok z e-mailem użytkownika i zmienia parametry API. Nie ustawiać."
+    "uzasadnienie": "Code CLI ustawia ją w sesjach w chmurze; ręczne ustawienie dodaje blok z e-mailem użytkownika i zmienia parametry API. Nie ustawiać."
    }
   },
   {
@@ -22708,7 +22708,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Silnik ustawia ją tylko w sesjach w chmurze dostawcy; u nas nie występują."
+    "uzasadnienie": "Code CLI ustawia ją tylko w sesjach w chmurze dostawcy; u nas nie występują."
    }
   },
   {
@@ -22813,7 +22813,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Limity wywołań skryptów działają tylko z `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; blokady poleceń realizuje straż Danaco (hooki), więc osobna zmienna zbędna."
+    "uzasadnienie": "Limity wywołań skryptów działają tylko z `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; blokady poleceń realizuje guard Danaco (hooki), więc osobna zmienna zbędna."
    }
   },
   {
@@ -22855,7 +22855,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Silnik ustawia identyfikator sesji w podprocesach Bash, hookach i serwerach MCP; aktualizuje go przy `/clear`."
+    "uzasadnienie": "Code CLI ustawia identyfikator sesji w podprocesach Bash, hookach i serwerach MCP; aktualizuje go przy `/clear`."
    }
   },
   {
@@ -22876,7 +22876,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Nadaje nazwę wpisowi sesji w rejestrze silnika (odczytuje ją panel diagnostyki z procesów); uruchamiacz może ją ustawić doraźnie, ale nie jest wymagana."
+    "uzasadnienie": "Nadaje nazwę wpisowi sesji w rejestrze Code CLI (odczytuje ją panel diagnostyki z procesów); uruchamiacz może ją ustawić doraźnie, ale nie jest wymagana."
    }
   },
   {
@@ -22897,7 +22897,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka do bash lub zsh",
-    "uzasadnienie": "Silnik sam znajduje `bash` na serwerach; wskazanie powłoki jest zbędne."
+    "uzasadnienie": "Code CLI sam znajduje `bash` na serwerach; wskazanie powłoki jest zbędne."
    }
   },
   {
@@ -22907,8 +22907,8 @@
    "typ": "tekst",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Przedrostek powłoki — tekst dodawany przed każdym poleceniem Bash (np. ścieżka do piaskownicy). Przy ustawieniu na dowolną wartość silnik usuwa bloki z sekretami i narzędziami MCP z kontekstu (~3927 zn), traktując sesję jako sandboxowaną.",
-   "zastosowanie_pl": "Uruchamianie poleceń w piaskownicy. Efekt uboczny: usuwa kontekst MCP i sekretów.",
+   "opis_pl": "Przedrostek powłoki — tekst dodawany przed każdym poleceniem Bash (np. ścieżka do sandboxu). Przy ustawieniu na dowolną wartość Code CLI usuwa bloki z sekretami i narzędziami MCP z kontekstu (~3927 zn), traktując sesję jako sandboxowaną.",
+   "zastosowanie_pl": "Uruchamianie poleceń w sandboxie. Efekt uboczny: usuwa kontekst MCP i sekretów.",
    "opis_en": "Command prefix that wraps shell commands Claude Code spawns: Bash tool calls, hook commands, status line commands, and stdio MCP server startup commands. PowerShell hooks and exec-form hooks run without the prefix. Useful for logging or auditing. Setting a bare executable path such as `/path/to/logger.sh` runs each command as `/path/to/logger.sh '<command>'`. The wrapper receives the command line as a single shell-quoted argument in `$1`, so the wrapper must re-evaluate `$1` with a shell, for example `exec bash -c \"$1\"`. Treating `$1` as a bare executable path breaks stdio MCP servers that pass arguments such as `npx -y <package>`. For Bash tool calls, `$1` contains the full shell invocation Claude Code assembles, including environment setup, not only the command Claude ran",
    "wersja_w_opisie": "",
    "obecnie": {},
@@ -22918,7 +22918,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka skryptu",
-    "uzasadnienie": "Pomiar: przy dowolnej wartości silnik uznaje sesję za izolowaną i usuwa z kontekstu bloki sekretów i narzędzi MCP (ok. 3900 znaków), więc model traciłby instrukcje `danaco-programs`; izolację zapewnia `bwrap`."
+    "uzasadnienie": "Pomiar: przy dowolnej wartości Code CLI uznaje sesję za izolowaną i usuwa z kontekstu bloki sekretów i narzędzi MCP (ok. 3900 znaków), więc model traciłby instrukcje `danaco-programs`; izolację zapewnia `bwrap`."
    }
   },
   {
@@ -22939,7 +22939,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Tryb `--bare`: model traci większość narzędzi, hooki straży, skille i CLAUDE.md, a tokeny OAuth nie są czytane (logowanie subskrypcją przestaje działać). Nie wolno ustawiać."
+    "uzasadnienie": "Tryb `--bare`: model traci większość narzędzi, hooki guardów, skille i CLAUDE.md, a tokeny OAuth nie są czytane (logowanie subskrypcją przestaje działać). Nie wolno ustawiać."
    }
   },
   {
@@ -22970,7 +22970,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Flaga wewnętrzna Snappy Pelican — modyfikuje opis narzędzia Agent. Nazwa kodowa wewnętrznej funkcji silnika.",
+   "opis_pl": "Flaga wewnętrzna Snappy Pelican — modyfikuje opis narzędzia Agent. Nazwa kodowa wewnętrznej funkcji Code CLI.",
    "zastosowanie_pl": "Flaga wewnętrzna — efekt na opis Agent.",
    "opis_en": "",
    "wersja_w_opisie": "",
@@ -22981,7 +22981,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wewnętrzna flaga silnika zmieniająca opis narzędzia Agent; bez udokumentowanego skutku, więc zostaje domyślna."
+    "uzasadnienie": "Wewnętrzna flaga Code CLI zmieniająca opis narzędzia Agent; bez udokumentowanego skutku, więc zostaje domyślna."
    }
   },
   {
@@ -23027,7 +23027,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_SYNC_PLUGIN_INSTALL",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23042,13 +23042,13 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Czeka na instalację wtyczek ze składów; wtyczki Danaco są lokalne."
+    "uzasadnienie": "Czeka na instalację wtyczek ze składów; pluginy Danaco są lokalne."
    }
   },
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23069,7 +23069,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_SYNC_SKILLS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23090,7 +23090,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23111,7 +23111,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23229,7 +23229,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "miejsce.zmienne",
     "zakres": "ścieżka",
-    "uzasadnienie": "Katalog plików tymczasowych silnika to `$TMPDIR` konta, nie `/tmp` (zasada serwera); składa go `profil_prosty.py` dla miejsc właściciela i hubów. Miejsca aplikacji tej zmiennej dziś nie mają."
+    "uzasadnienie": "Katalog plików tymczasowych Code CLI to `$TMPDIR` konta, nie `/tmp` (zasada serwera); składa go `profil_prosty.py` dla miejsc właściciela i hubów. Miejsca aplikacji tej zmiennej dziś nie mają."
    }
   },
   {
@@ -23313,7 +23313,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wbudowany ripgrep działa w piaskownicy uruchamiacza; zamiennik przez API Node.js jest zbędny."
+    "uzasadnienie": "Wbudowany ripgrep działa w sandboxie uruchamiacza; zamiennik przez API Node.js jest zbędny."
    }
   },
   {
@@ -23485,7 +23485,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "CLAUDE_DISABLE_ADOPT",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23521,7 +23521,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Silnik ustawia ją dla hooków SessionStart, Setup, CwdChanged i FileChanged (czyta ją `danaco-sesja-hook`); nie ustawiać ręcznie."
+    "uzasadnienie": "Code CLI ustawia ją dla hooków SessionStart, Setup, CwdChanged i FileChanged (czyta ją `danaco-sesja-hook`); nie ustawiać ręcznie."
    }
   },
   {
@@ -23542,7 +23542,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Silnik ustawia ją w sesjach w tle jako katalog roboczy zadania; w zwykłych sesjach pliki tymczasowe idą do `$TMPDIR`."
+    "uzasadnienie": "Code CLI ustawia ją w sesjach w tle jako katalog roboczy zadania; w zwykłych sesjach pliki tymczasowe idą do `$TMPDIR`."
    }
   },
   {
@@ -23563,7 +23563,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba",
-    "uzasadnienie": "Silnik ustawia identyfikator swojego procesu w podprocesach (Bash, hooki); używa jej m.in. straż przed `pkill` na własny proces."
+    "uzasadnienie": "Code CLI ustawia identyfikator swojego procesu w podprocesach (Bash, hooki); używa jej m.in. guard przed `pkill` na własny proces."
    }
   },
   {
@@ -23611,7 +23611,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "DISABLE_DOCTOR_COMMAND",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23632,7 +23632,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "DISABLE_EXTRA_USAGE_COMMAND",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23653,7 +23653,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "DISABLE_INSTALL_GITHUB_APP_COMMAND",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23674,7 +23674,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "DISABLE_UPGRADE_COMMAND",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -23699,7 +23699,7 @@
    "typ": "tekst",
    "domyslna": "true",
    "w_binarce": true,
-   "opis_pl": "Serwery MCP z claude.ai — silnik normalnie ładuje łączniki MCP skonfigurowane na koncie claude.ai dostawcy.",
+   "opis_pl": "Serwery MCP z claude.ai — Code CLI normalnie ładuje łączniki MCP skonfigurowane na koncie claude.ai dostawcy.",
    "zastosowanie_pl": "Wyłączenie serwerów MCP dostawcy. Na własnym serwerze niepotrzebne i stanowią ryzyko.",
    "opis_en": "Set to `false` to stop Claude Code from fetching claude.ai MCP servers. Enabled by default for logged-in users. To disable per-project or per-org, set `disableClaudeAiConnectors` in settings instead",
    "wersja_w_opisie": "",
@@ -23739,7 +23739,7 @@
    "typ": "boolean",
    "domyslna": "",
    "w_binarce": true,
-   "opis_pl": "Narzędzie ToolSearch — odroczone ładowanie schematów narzędzi. Zamiast ładować schematy WSZYSTKICH narzędzi do kontekstu na starcie, silnik ładuje tylko nazwy, a model używa ToolSearch do pobrania pełnego schematu gdy potrzebuje. Drastycznie zmniejsza kontekst startowy przy wielu narzędziach MCP.",
+   "opis_pl": "Narzędzie ToolSearch — odroczone ładowanie schematów narzędzi. Zamiast ładować schematy WSZYSTKICH narzędzi do kontekstu na starcie, Code CLI ładuje tylko nazwy, a model używa ToolSearch do pobrania pełnego schematu gdy potrzebuje. Drastycznie zmniejsza kontekst startowy przy wielu narzędziach MCP.",
    "zastosowanie_pl": "Oszczędność kontekstu: schematy 30+ narzędzi MCP nie zajmują miejsca od startu. Model ładuje schemat dopiero gdy chce wywołać narzędzie.",
    "opis_en": "Controls MCP tool search. Unset, Claude Code defers all MCP tools by default. It still loads them upfront on Google Cloud's Agent Platform models earlier than the Claude 4.5 generation, on a Microsoft Foundry deployment hosted on Azure, and when `ANTHROPIC_BASE_URL` points to a non-first-party host. `true` always defers and sends the beta header, except on those same Agent Platform models and Microsoft Foundry deployments; requests fail on proxies that don't support `tool_reference`. `auto` loads upfront when tool definitions fit within 10% of context. `auto:N` sets a custom threshold, such as `auto:5` for 5%. `false` loads all tools upfront. A value you set yourself is ignored when `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` is set. Before v2.1.221, Claude Code disabled tool search for all models on Google Cloud's Agent Platform unless you set this variable to `true`",
    "wersja_w_opisie": "2.1.221",
@@ -23756,7 +23756,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "FORCE_AUTOUPDATE_PLUGINS",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -24130,7 +24130,7 @@
   {
    "rodzaj": "zmienna",
    "nazwa": "SLASH_COMMAND_TOOL_CHAR_BUDGET",
-   "kategoria": "skille-wtyczki-i-polecenia",
+   "kategoria": "skille-pluginy-i-polecenia",
    "typ": "",
    "domyslna": "",
    "w_binarce": true,
@@ -24187,7 +24187,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wbudowany `rg` jest dołączony do silnika i działa w piaskownicy bez zależności od pakietów systemowych (na serwerach nic się nie instaluje)."
+    "uzasadnienie": "Wbudowany `rg` jest dołączony do Code CLI i działa w sandboxie bez zależności od pakietów systemowych (na serwerach nic się nie instaluje)."
    }
   },
   {
@@ -24229,7 +24229,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "adres URL",
-    "uzasadnienie": "Adres pośrednika agenta zdalnych sesji Anthropic; ustawienie przekierowałoby ruch silnika przez obcy proxy, a Danaco go nie używa."
+    "uzasadnienie": "Adres pośrednika agenta zdalnych sesji Anthropic; ustawienie przekierowałoby ruch Code CLI przez obcy proxy, a Danaco go nie używa."
    }
   },
   {
@@ -24250,7 +24250,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Silnik sam ustawia wartość (u nas np. claude-code_2-1-296_agent) i przekazuje ją podprocesom; nie nadpisujemy."
+    "uzasadnienie": "Code CLI sam ustawia wartość (u nas np. claude-code_2-1-296_agent) i przekazuje ją podprocesom; nie nadpisujemy."
    }
   },
   {
@@ -24271,7 +24271,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Zmienna emulatora terminala Alacritty, silnik używa jej tylko do rozpoznania terminala; na serwerach bez ekranu nie występuje."
+    "uzasadnienie": "Zmienna emulatora terminala Alacritty, Code CLI używa jej tylko do rozpoznania terminala; na serwerach bez ekranu nie występuje."
    }
   },
   {
@@ -24292,7 +24292,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "adres URL",
-    "uzasadnienie": "Brak proxy wyjściowego na serwerach Danaco, więc nie ustawiamy; gdyby proxy się pojawił, silnik czyta przede wszystkim HTTPS_PROXY."
+    "uzasadnienie": "Brak proxy wyjściowego na serwerach Danaco, więc nie ustawiamy; gdyby proxy się pojawił, Code CLI czyta przede wszystkim HTTPS_PROXY."
    }
   },
   {
@@ -24334,7 +24334,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "adres URL",
-    "uzasadnienie": "Silnik rozpoznaje po niej platformę DigitalOcean App Platform (tylko do telemetrii); Danaco tam nie działa."
+    "uzasadnienie": "Code CLI rozpoznaje po niej platformę DigitalOcean App Platform (tylko do telemetrii); Danaco tam nie działa."
    }
   },
   {
@@ -24355,7 +24355,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1|0",
-    "uzasadnienie": "Przy 1 silnik dopisuje decyzje trybu auto do pliku .automode_decisions.jsonl; właściciel używa trybu auto, ale zapis decyzji to narzędzie diagnostyczne — włączać doraźnie, gdy trzeba zbadać odmowy."
+    "uzasadnienie": "Przy 1 Code CLI dopisuje decyzje trybu auto do pliku .automode_decisions.jsonl; właściciel używa trybu auto, ale zapis decyzji to narzędzie diagnostyczne — włączać doraźnie, gdy trzeba zbadać odmowy."
    }
   },
   {
@@ -24418,7 +24418,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis ustawiany przez AWS",
-    "uzasadnienie": "Silnik rozpoznaje po niej AWS Lambda/ECS/Fargate (tylko telemetria); Danaco nie działa w AWS."
+    "uzasadnienie": "Code CLI rozpoznaje po niej AWS Lambda/ECS/Fargate (tylko telemetria); Danaco nie działa w AWS."
    }
   },
   {
@@ -24754,7 +24754,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Silnik rozpoznaje po niej Azure Functions (telemetria); Danaco tam nie działa."
+    "uzasadnienie": "Code CLI rozpoznaje po niej Azure Functions (telemetria); Danaco tam nie działa."
    }
   },
   {
@@ -24922,7 +24922,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "polecenie lub ścieżka",
-    "uzasadnienie": "Silnik używa jej do otwarcia przeglądarki przy logowaniu; logowanie jest przez plik poświadczeń konta, a serwery nie mają ekranu, więc nie ustawiamy."
+    "uzasadnienie": "Code CLI używa jej do otwarcia przeglądarki przy logowaniu; logowanie jest przez plik poświadczeń konta, a serwery nie mają ekranu, więc nie ustawiamy."
    }
   },
   {
@@ -24943,7 +24943,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Opcja wewnętrznej biblioteki protobuf w pakiecie silnika; bez znaczenia dla konfiguracji."
+    "uzasadnienie": "Opcja wewnętrznej biblioteki protobuf w pakiecie Code CLI; bez znaczenia dla konfiguracji."
    }
   },
   {
@@ -25027,7 +25027,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Opcja środowiska Bun, w który silnik jest skompilowany; bez wpływu na konfigurację Danaco."
+    "uzasadnienie": "Opcja środowiska Bun, w który Code CLI jest skompilowany; bez wpływu na konfigurację Danaco."
    }
   },
   {
@@ -25048,7 +25048,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Zmienna środowiska uruchomieniowego Bun; nie jest ustawieniem silnika."
+    "uzasadnienie": "Zmienna środowiska uruchomieniowego Bun; nie jest ustawieniem Code CLI."
    }
   },
   {
@@ -25090,7 +25090,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba",
-    "uzasadnienie": "Silnik rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco."
+    "uzasadnienie": "Code CLI rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco."
    }
   },
   {
@@ -25111,7 +25111,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Silnik rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco."
+    "uzasadnienie": "Code CLI rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco."
    }
   },
   {
@@ -25153,7 +25153,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "observe|…",
-    "uzasadnienie": "Strażnik gałęzi domyślnej w zdalnych sesjach Anthropic (teleport); Danaco z tego nie korzysta."
+    "uzasadnienie": "Guard gałęzi domyślnej w zdalnych sesjach Anthropic (teleport); Danaco z tego nie korzysta."
    }
   },
   {
@@ -25216,7 +25216,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Rozpoznanie Cloudflare Pages do telemetrii; Danaco na tej platformie nie uruchamia silnika."
+    "uzasadnienie": "Rozpoznanie Cloudflare Pages do telemetrii; Danaco na tej platformie nie uruchamia Code CLI."
    }
   },
   {
@@ -25468,7 +25468,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Silnik przy starcie sam ustawia 0, żeby Corepack nie dopisywał pola packageManager do package.json; nie nadpisujemy."
+    "uzasadnienie": "Code CLI przy starcie sam ustawia 0, żeby Corepack nie dopisywał pola packageManager do package.json; nie nadpisujemy."
    }
   },
   {
@@ -25657,7 +25657,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Zmienna wbudowanego skryptu wykrywania systemu projektowego (Storybook + Playwright), nie ustawienie silnika; Danaco używa własnych programów w studiu."
+    "uzasadnienie": "Zmienna wbudowanego skryptu wykrywania systemu projektowego (Storybook + Playwright), nie ustawienie Code CLI; Danaco używa własnych programów w studiu."
    }
   },
   {
@@ -26014,7 +26014,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "true",
-    "uzasadnienie": "Rozpoznanie GitHub Actions (telemetria, kolory); Danaco nie uruchamia silnika w Actions."
+    "uzasadnienie": "Rozpoznanie GitHub Actions (telemetria, kolory); Danaco nie uruchamia Code CLI w Actions."
    }
   },
   {
@@ -26224,7 +26224,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba",
-    "uzasadnienie": "Standardowa zmienna gita (konfiguracja z otoczenia); silnik jej tylko przestrzega przy sprawdzaniu repozytoriów, konfigurację gita prowadzimy plikami, nie zmiennymi sesji."
+    "uzasadnienie": "Standardowa zmienna gita (konfiguracja z otoczenia); Code CLI jej tylko przestrzega przy sprawdzaniu repozytoriów, konfigurację gita prowadzimy plikami, nie zmiennymi sesji."
    }
   },
   {
@@ -26308,7 +26308,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Plik poświadczeń konta usługi Google dla Vertex; Vertex jest wyłączony, a klucze Google są w /etc/danaco/secrets dla programów, nie dla silnika."
+    "uzasadnienie": "Plik poświadczeń konta usługi Google dla Vertex; Vertex jest wyłączony, a klucze Google są w /etc/danaco/secrets dla programów, nie dla Code CLI."
    }
   },
   {
@@ -26413,7 +26413,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Zmienna biblioteki gRPC (zależność Google); silnik z niej nie korzysta w ścieżce Anthropic API."
+    "uzasadnienie": "Zmienna biblioteki gRPC (zależność Google); Code CLI z niej nie korzysta w ścieżce Anthropic API."
    }
   },
   {
@@ -26581,7 +26581,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Ustawia uruchamiacz/system na katalog domowy konta (/danaco-server/danaco-user/<konto>); stąd silnik czyta ~/.claude, ~/.ssh i ~/.config/gh — nie nadpisujemy."
+    "uzasadnienie": "Ustawia uruchamiacz/system na katalog domowy konta (/danaco-server/danaco-user/<konto>); stąd Code CLI czyta ~/.claude, ~/.ssh i ~/.config/gh — nie nadpisujemy."
    }
   },
   {
@@ -26665,7 +26665,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Przy 1 silnik uznaje środowisko za piaskownicę: zdejmuje blokadę --dangerously-skip-permissions dla roota i zmienia ponawianie błędu 529. Sesje Danaco chodzą jako konta nie-root, więc niepotrzebne; nie obchodzimy blokady roota."
+    "uzasadnienie": "Przy 1 Code CLI uznaje środowisko za sandbox: zdejmuje blokadę --dangerously-skip-permissions dla roota i zmienia ponawianie błędu 529. Sesje Danaco chodzą jako konta nie-root, więc niepotrzebne; nie obchodzimy blokady roota."
    }
   },
   {
@@ -26686,7 +26686,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "opcje JVM",
-    "uzasadnienie": "Zmienna JVM, którą silnik uznaje za niebezpieczną dla podprocesów; nie jest ustawieniem silnika i nie ustawiamy jej w sesjach."
+    "uzasadnienie": "Zmienna JVM, którą Code CLI uznaje za niebezpieczną dla podprocesów; nie jest ustawieniem Code CLI i nie ustawiamy jej w sesjach."
    }
   },
   {
@@ -26749,7 +26749,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "host",
-    "uzasadnienie": "Silnik rozpoznaje po niej Kubernetes (telemetria) i traktuje adresy .svc.cluster.local jako sieć wewnętrzną; Danaco nie działa w Kubernetes."
+    "uzasadnienie": "Code CLI rozpoznaje po niej Kubernetes (telemetria) i traktuje adresy .svc.cluster.local jako sieć wewnętrzną; Danaco nie działa w Kubernetes."
    }
   },
   {
@@ -26896,7 +26896,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Ścieżka pliku wykonywalnego Node używana przez skrypty npm; nie jest ustawieniem silnika (silnik jest skompilowany w Bun)."
+    "uzasadnienie": "Ścieżka pliku wykonywalnego Node używana przez skrypty npm; nie jest ustawieniem Code CLI (Code CLI jest skompilowany w Bun)."
    }
   },
   {
@@ -26938,7 +26938,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "rr|none",
-    "uzasadnienie": "Zmienna modułu cluster; silnik z niego nie korzysta."
+    "uzasadnienie": "Zmienna modułu cluster; Code CLI z niego nie korzysta."
    }
   },
   {
@@ -26980,7 +26980,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "production|development",
-    "uzasadnienie": "Przekazywana podprocesom, zmienia zachowanie aplikacji Node uruchamianych przez narzędzia; nie ustawiamy globalnie w profilu silnika, projekty ustawiają ją same."
+    "uzasadnienie": "Przekazywana podprocesom, zmienia zachowanie aplikacji Node uruchamianych przez narzędzia; nie ustawiamy globalnie w profilu Code CLI, projekty ustawiają ją same."
    }
   },
   {
@@ -27022,7 +27022,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka do pliku PEM",
-    "uzasadnienie": "Dodatkowy urząd certyfikacji dla ruchu silnika; Danaco łączy się bezpośrednio z API Anthropic, nie ma proxy z własnym CA (mitmproxy działa tylko w programach narzędziowych na nexusie)."
+    "uzasadnienie": "Dodatkowy urząd certyfikacji dla ruchu Code CLI; Danaco łączy się bezpośrednio z API Anthropic, nie ma proxy z własnym CA (mitmproxy działa tylko w programach narzędziowych na nexusie)."
    }
   },
   {
@@ -27043,7 +27043,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "opcje Node",
-    "uzasadnienie": "Trafia do każdego podprocesu Node i jest wektorem wstrzyknięcia kodu (silnik zalicza ją do niebezpiecznych); nie ustawiamy, silnik sam dopisuje limit pamięci tylko w sesjach zdalnych."
+    "uzasadnienie": "Trafia do każdego podprocesu Node i jest wektorem wstrzyknięcia kodu (Code CLI zalicza ją do niebezpiecznych); nie ustawiamy, Code CLI sam dopisuje limit pamięci tylko w sesjach zdalnych."
    }
   },
   {
@@ -27064,7 +27064,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Zmienna REPL środowiska Bun; silnik jej nie używa, a w podprocesach traktuje jako niebezpieczną."
+    "uzasadnienie": "Zmienna REPL środowiska Bun; Code CLI jej nie używa, a w podprocesach traktuje jako niebezpieczną."
    }
   },
   {
@@ -27085,7 +27085,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Zmienna uruchamiacza testów Node; bez wpływu na silnik."
+    "uzasadnienie": "Zmienna uruchamiacza testów Node; bez wpływu na Code CLI."
    }
   },
   {
@@ -27106,7 +27106,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba",
-    "uzasadnienie": "Zmienna uruchamiacza testów Node; bez wpływu na silnik."
+    "uzasadnienie": "Zmienna uruchamiacza testów Node; bez wpływu na Code CLI."
    }
   },
   {
@@ -27211,7 +27211,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Zmienna powłoki (linux-gnu); silnik jej używa w skrypcie otoczki powłoki do rozpoznania Windows, ustawia ją powłoka."
+    "uzasadnienie": "Zmienna powłoki (linux-gnu); Code CLI jej używa w skrypcie otoczki powłoki do rozpoznania Windows, ustawia ją powłoka."
    }
   },
   {
@@ -27379,7 +27379,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "host:port",
-    "uzasadnienie": "Silnik rozpoznaje po niej system Perforce (typ repozytorium); Danaco używa gita."
+    "uzasadnienie": "Code CLI rozpoznaje po niej system Perforce (typ repozytorium); Danaco używa gita."
    }
   },
   {
@@ -27400,7 +27400,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "lista katalogów rozdzielona dwukropkami",
-    "uzasadnienie": "Wartość dla danaco-server: katalog silnika i nakładka kosza rm muszą wyprzedzać ścieżki systemowe. Na danaco-nexus zamiast trash-fs/app/bin idzie {korzen}/danaco-programs/bin (dla konta diagnostic także .../danaco-programs/kod/python/srodowiska/narzedzia/bin); dziś ustawiane w konta/<konto>/ustawienia-<serwer>.json."
+    "uzasadnienie": "Wartość dla danaco-server: katalog Code CLI i nakładka kosza rm muszą wyprzedzać ścieżki systemowe. Na danaco-nexus zamiast trash-fs/app/bin idzie {korzen}/danaco-programs/bin (dla konta diagnostic także .../danaco-programs/kod/python/srodowiska/narzedzia/bin); dziś ustawiane w konta/<konto>/ustawienia-<serwer>.json."
    }
   },
   {
@@ -27442,7 +27442,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Silnik rozpoznaje po niej platformę Glitch (telemetria); nie dotyczy Danaco."
+    "uzasadnienie": "Code CLI rozpoznaje po niej platformę Glitch (telemetria); nie dotyczy Danaco."
    }
   },
   {
@@ -27568,7 +27568,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "github-hosted|self-hosted",
-    "uzasadnienie": "Zmienna runnerów GitHub Actions odczytywana przez silnik; Danaco nie uruchamia silnika w Actions."
+    "uzasadnienie": "Zmienna runnerów GitHub Actions odczytywana przez Code CLI; Danaco nie uruchamia Code CLI w Actions."
    }
   },
   {
@@ -28324,7 +28324,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Silnik wybiera po niej powłokę narzędzia Bash; w sesjach ma zostać /bin/bash ustawiany przez system, nie nadpisujemy."
+    "uzasadnienie": "Code CLI wybiera po niej powłokę narzędzia Bash; w sesjach ma zostać /bin/bash ustawiany przez system, nie nadpisujemy."
    }
   },
   {
@@ -28345,7 +28345,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Silnik rozpoznaje po niej Hugging Face Spaces (telemetria); Danaco tam nie działa."
+    "uzasadnienie": "Code CLI rozpoznaje po niej Hugging Face Spaces (telemetria); Danaco tam nie działa."
    }
   },
   {
@@ -28366,7 +28366,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Włącza komunikaty diagnostyczne piaskownicy wbudowanej w silnik; sesje Danaco używają własnego bwrap, więc włączać tylko doraźnie przy diagnozie piaskownicy silnika."
+    "uzasadnienie": "Włącza komunikaty diagnostyczne sandboxu wbudowanego w Code CLI; sesje Danaco używają własnego bwrap, więc włączać tylko doraźnie przy diagnozie sandboxu Code CLI."
    }
   },
   {
@@ -28387,7 +28387,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ustawia sshd",
-    "uzasadnienie": "Ustawia sshd; silnik po niej rozpoznaje sesję SSH (logowanie bez otwierania przeglądarki, inne podpowiedzi), więc nie ustawiamy ręcznie."
+    "uzasadnienie": "Ustawia sshd; Code CLI po niej rozpoznaje sesję SSH (logowanie bez otwierania przeglądarki, inne podpowiedzi), więc nie ustawiamy ręcznie."
    }
   },
   {
@@ -28408,7 +28408,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ustawia sshd",
-    "uzasadnienie": "Ustawia sshd; silnik po niej rozpoznaje sesję SSH (logowanie bez otwierania przeglądarki), więc nie ustawiamy ręcznie."
+    "uzasadnienie": "Ustawia sshd; Code CLI po niej rozpoznaje sesję SSH (logowanie bez otwierania przeglądarki), więc nie ustawiamy ręcznie."
    }
   },
   {
@@ -28429,7 +28429,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ustawia sshd",
-    "uzasadnienie": "Ustawia sshd; silnik po niej rozpoznaje sesję SSH, więc nie ustawiamy ręcznie."
+    "uzasadnienie": "Ustawia sshd; Code CLI po niej rozpoznaje sesję SSH, więc nie ustawiamy ręcznie."
    }
   },
   {
@@ -28534,7 +28534,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis terminala (np. xterm-256color)",
-    "uzasadnienie": "Ustawia emulator lub tmux; silnik po niej dobiera obsługę kolorów i klawiszy w sesjach terminalowych, aplikacje bez TTY jej nie potrzebują."
+    "uzasadnienie": "Ustawia emulator lub tmux; Code CLI po niej dobiera obsługę kolorów i klawiszy w sesjach terminalowych, aplikacje bez TTY jej nie potrzebują."
    }
   },
   {
@@ -28597,7 +28597,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Ustawia terminal właściciela (np. vscode, iTerm); silnik używa tylko do rozpoznania terminala, nie ustawiamy."
+    "uzasadnienie": "Ustawia terminal właściciela (np. vscode, iTerm); Code CLI używa tylko do rozpoznania terminala, nie ustawiamy."
    }
   },
   {
@@ -28660,7 +28660,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ustawia tmux",
-    "uzasadnienie": "Ustawia tmux; silnik po niej rozpoznaje multiplekser (kolory, schowek), nie ustawiamy ręcznie."
+    "uzasadnienie": "Ustawia tmux; Code CLI po niej rozpoznaje multiplekser (kolory, schowek), nie ustawiamy ręcznie."
    }
   },
   {
@@ -28702,7 +28702,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "napis",
-    "uzasadnienie": "Zmienna debugowania serwera Bun w kodzie wbudowanym; bez znaczenia dla silnika."
+    "uzasadnienie": "Zmienna debugowania serwera Bun w kodzie wbudowanym; bez znaczenia dla Code CLI."
    }
   },
   {
@@ -28912,7 +28912,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka prywatna 0700",
-    "uzasadnienie": "Katalog gniazd demona w tle silnika (ustawia system, /run/user/<uid>); w razie problemów z gniazdami wskazuje go CLAUDE_CODE_TMPDIR ustawiany osobno, więc nie ustawiamy."
+    "uzasadnienie": "Katalog gniazd demona w tle Code CLI (ustawia system, /run/user/<uid>); w razie problemów z gniazdami wskazuje go CLAUDE_CODE_TMPDIR ustawiany osobno, więc nie ustawiamy."
    }
   },
   {
@@ -28954,7 +28954,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ustawia zellij",
-    "uzasadnienie": "Ustawia multiplekser Zellij; silnik po niej rozpoznaje multiplekser, nie ustawiamy ręcznie."
+    "uzasadnienie": "Ustawia multiplekser Zellij; Code CLI po niej rozpoznaje multiplekser, nie ustawiamy ręcznie."
    }
   },
   {
@@ -29038,7 +29038,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "identyfikator sesji",
-    "uzasadnienie": "Silnik przekazuje nim wybór sesji do widoku agentów w tle przy ponownym uruchomieniu klienta; nie jest ustawieniem użytkownika."
+    "uzasadnienie": "Code CLI przekazuje nim wybór sesji do widoku agentów w tle przy ponownym uruchomieniu klienta; nie jest ustawieniem użytkownika."
    }
   },
   {
@@ -29122,7 +29122,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "daemon",
-    "uzasadnienie": "Demon oznacza nim sesje w tle (wymusza kolor i tryb terminala); wartość ustawia silnik przy starcie sesji."
+    "uzasadnienie": "Demon oznacza nim sesje w tle (wymusza kolor i tryb terminala); wartość ustawia Code CLI przy starcie sesji."
    }
   },
   {
@@ -29185,7 +29185,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka gniazda",
-    "uzasadnienie": "Gniazdo, przez które sesja w tle zgłasza się demonowi; tworzy je silnik przy starcie sesji i sam kasuje po odczycie."
+    "uzasadnienie": "Gniazdo, przez które sesja w tle zgłasza się demonowi; tworzy je Code CLI przy starcie sesji i sam kasuje po odczycie."
    }
   },
   {
@@ -29248,7 +29248,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "spare|inne źródło",
-    "uzasadnienie": "Demon podaje, skąd pochodzi sesja w tle (np. rezerwowa „spare”); wartość ustawia silnik."
+    "uzasadnienie": "Demon podaje, skąd pochodzi sesja w tle (np. rezerwowa „spare”); wartość ustawia Code CLI."
    }
   },
   {
@@ -29290,7 +29290,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Silnik przekazuje nim grupowanie sesji przy ponownym podłączeniu mostu Remote Control po restarcie procesu; usuwa je z potomków."
+    "uzasadnienie": "Code CLI przekazuje nim grupowanie sesji przy ponownym podłączeniu mostu Remote Control po restarcie procesu; usuwa je z potomków."
    }
   },
   {
@@ -29311,7 +29311,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Silnik wyłącza dopisanie historii po ponownym podłączeniu mostu Remote Control; ustawiane wewnętrznie przy relaunchu."
+    "uzasadnienie": "Code CLI wyłącza dopisanie historii po ponownym podłączeniu mostu Remote Control; ustawiane wewnętrznie przy relaunchu."
    }
   },
   {
@@ -29332,7 +29332,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Silnik ogranicza ponownie podłączony most Remote Control do ruchu wychodzącego; ustawiane wewnętrznie przy relaunchu."
+    "uzasadnienie": "Code CLI ogranicza ponownie podłączony most Remote Control do ruchu wychodzącego; ustawiane wewnętrznie przy relaunchu."
    }
   },
   {
@@ -29353,7 +29353,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "UUID konta",
-    "uzasadnienie": "Silnik przenosi identyfikator konta właściciela sesji mostu przy ponownym podłączeniu; to dane konta, nie do ręcznej konfiguracji."
+    "uzasadnienie": "Code CLI przenosi identyfikator konta właściciela sesji mostu przy ponownym podłączeniu; to dane konta, nie do ręcznej konfiguracji."
    }
   },
   {
@@ -29374,7 +29374,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "UUID organizacji",
-    "uzasadnienie": "Silnik przenosi identyfikator organizacji właściciela sesji mostu przy ponownym podłączeniu; dane konta ustawiane wewnętrznie."
+    "uzasadnienie": "Code CLI przenosi identyfikator organizacji właściciela sesji mostu przy ponownym podłączeniu; dane konta ustawiane wewnętrznie."
    }
   },
   {
@@ -29395,7 +29395,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba całkowita",
-    "uzasadnienie": "Numer sekwencji zdarzeń, od którego most Remote Control wznawia sesję po restarcie; ustawia silnik."
+    "uzasadnienie": "Numer sekwencji zdarzeń, od którego most Remote Control wznawia sesję po restarcie; ustawia Code CLI."
    }
   },
   {
@@ -29416,7 +29416,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "identyfikator sesji",
-    "uzasadnienie": "Identyfikator sesji mostu Remote Control, do której podłącza się proces po relaunchu; ustawia silnik."
+    "uzasadnienie": "Identyfikator sesji mostu Remote Control, do której podłącza się proces po relaunchu; ustawia Code CLI."
    }
   },
   {
@@ -29437,7 +29437,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tryb uprawnień (np. skip_all_permission_checks)",
-    "uzasadnienie": "Silnik przekazuje natywnemu hostowi Chrome tryb uprawnień zgodny z bieżącą sesją; serwery Danaco nie mają przeglądarki ani rozszerzenia."
+    "uzasadnienie": "Code CLI przekazuje natywnemu hostowi Chrome tryb uprawnień zgodny z bieżącą sesją; serwery Danaco nie mają przeglądarki ani rozszerzenia."
    }
   },
   {
@@ -29479,7 +29479,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nazwa agenta",
-    "uzasadnienie": "Silnik ustawia ją sam z flagi --agent i zapisuje w pliku sesji; agentów wybieramy flagą lub ustawieniem agent, nie tą zmienną."
+    "uzasadnienie": "Code CLI ustawia ją sam z flagi --agent i zapisuje w pliku sesji; agentów wybieramy flagą lub ustawieniem agent, nie tą zmienną."
    }
   },
   {
@@ -29542,7 +29542,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Silnik oznacza proces jako nośnik MCP mostu Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych."
+    "uzasadnienie": "Code CLI oznacza proces jako nośnik MCP mostu Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych."
    }
   },
   {
@@ -29626,7 +29626,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "zatwierdzony URL",
-    "uzasadnienie": "Podmienia serwer OAuth; silnik akceptuje tylko zatwierdzone adresy i inaczej zgłasza błąd, więc ręczne ustawienie grozi niemożnością logowania i odświeżenia tokena."
+    "uzasadnienie": "Podmienia serwer OAuth; Code CLI akceptuje tylko zatwierdzone adresy i inaczej zgłasza błąd, więc ręczne ustawienie grozi niemożnością logowania i odświeżenia tokena."
    }
   },
   {
@@ -29647,7 +29647,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "transient|ask",
-    "uzasadnienie": "Decyduje, czy zimny start usługi w tle jest tymczasowy, czy pyta użytkownika; zostaje domyślne zachowanie silnika, bo pytanie bez terminala by zawisło."
+    "uzasadnienie": "Decyduje, czy zimny start usługi w tle jest tymczasowy, czy pyta użytkownika; zostaje domyślne zachowanie Code CLI, bo pytanie bez terminala by zawisło."
    }
   },
   {
@@ -29899,7 +29899,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "win32|darwin|linux",
-    "uzasadnienie": "Aplikacja-gospodarz podaje platformę hosta przy zdalnym wykonaniu poleceń; serwery Danaco są na Linuksie, a silnik widzi to sam."
+    "uzasadnienie": "Aplikacja-gospodarz podaje platformę hosta przy zdalnym wykonaniu poleceń; serwery Danaco są na Linuksie, a Code CLI widzi to sam."
    }
   },
   {
@@ -29941,7 +29941,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba minut (domyślnie 75)",
-    "uzasadnienie": "Po tylu minutach bezczynności przy dużym kontekście silnik podpowiada „/clear”; sama wskazówka, bez wpływu na treść zapytań, więc zostaje domyślna."
+    "uzasadnienie": "Po tylu minutach bezczynności przy dużym kontekście Code CLI podpowiada „/clear”; sama wskazówka, bez wpływu na treść zapytań, więc zostaje domyślna."
    }
   },
   {
@@ -30109,7 +30109,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "token sesji",
-    "uzasadnienie": "Token dostępu sesji zdalnej (ingress), który silnik sam ustawia i który zastępuje inne uwierzytelnianie; ręczna wartość odetnie sesję od logowania OAuth."
+    "uzasadnienie": "Token dostępu sesji zdalnej (ingress), który Code CLI sam ustawia i który zastępuje inne uwierzytelnianie; ręczna wartość odetnie sesję od logowania OAuth."
    }
   },
   {
@@ -30130,7 +30130,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "bg",
-    "uzasadnienie": "Demon oznacza nią sesje w tle („bg”), co zmienia katalog roboczy i tryb pracy; ustawia silnik przy starcie sesji."
+    "uzasadnienie": "Demon oznacza nią sesje w tle („bg”), co zmienia katalog roboczy i tryb pracy; ustawia Code CLI przy starcie sesji."
    }
   },
   {
@@ -30172,7 +30172,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "czas w ms (epoka)",
-    "uzasadnienie": "Proces nadrzędny podaje moment uruchomienia, od którego silnik liczy czas startu w metrykach; ustawia uruchamiacz lub aplikacja."
+    "uzasadnienie": "Proces nadrzędny podaje moment uruchomienia, od którego Code CLI liczy czas startu w metrykach; ustawia uruchamiacz lub aplikacja."
    }
   },
   {
@@ -30256,7 +30256,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Zmienna testowa zezwalająca na prawdziwe zapytania sieciowe w środowisku testowym silnika; w pracy produkcyjnej nie ma zastosowania."
+    "uzasadnienie": "Zmienna testowa zezwalająca na prawdziwe zapytania sieciowe w środowisku testowym Code CLI; w pracy produkcyjnej nie ma zastosowania."
    }
   },
   {
@@ -30319,7 +30319,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "nazwa zespołu",
-    "uzasadnienie": "Silnik przenosi nazwę zespołu asystenta do nowego procesu przy relaunchu i sam usuwa zmienną po odczycie."
+    "uzasadnienie": "Code CLI przenosi nazwę zespołu asystenta do nowego procesu przy relaunchu i sam usuwa zmienną po odczycie."
    }
   },
   {
@@ -30550,7 +30550,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Zmienia katalog, z którego liczona jest nazwa wpisu i plik poświadczeń OAuth; przestawienie sprawi, że silnik nie znajdzie .credentials.json i sesja straci logowanie."
+    "uzasadnienie": "Zmienia katalog, z którego liczona jest nazwa wpisu i plik poświadczeń OAuth; przestawienie sprawi, że Code CLI nie znajdzie .credentials.json i sesja straci logowanie."
    }
   },
   {
@@ -30571,7 +30571,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka pliku z tokenem",
-    "uzasadnienie": "Wskazuje plik z tokenem wejścia sesji zdalnej, z którego silnik czyta uwierzytelnianie; ręczne ustawienie podmienia źródło tokenu."
+    "uzasadnienie": "Wskazuje plik z tokenem wejścia sesji zdalnej, z którego Code CLI czyta uwierzytelnianie; ręczne ustawienie podmienia źródło tokenu."
    }
   },
   {
@@ -30592,7 +30592,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba ms (domyślnie 30000)",
-    "uzasadnienie": "Po tylu ms bez pierwszego fragmentu strumienia silnik zapisuje ostrzeżenie „Slow first byte” w dzienniku; tylko diagnostyka."
+    "uzasadnienie": "Po tylu ms bez pierwszego fragmentu strumienia Code CLI zapisuje ostrzeżenie „Slow first byte” w dzienniku; tylko diagnostyka."
    }
   },
   {
@@ -30613,7 +30613,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Katalog TMPDIR w piaskownicy Bash silnika (domyślnie /tmp/claude); Danaco ustawia $TMPDIR przez uruchamiacz i bwrap, więc nie dublujemy."
+    "uzasadnienie": "Katalog TMPDIR w sandboxie Bash Code CLI (domyślnie /tmp/claude); Danaco ustawia $TMPDIR przez uruchamiacz i bwrap, więc nie dublujemy."
    }
   },
   {
