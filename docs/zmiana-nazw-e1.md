@@ -76,3 +76,33 @@ Nowy moduł `app/danaco_diagnostic/etapy_code_cli.py` zbiera zgodność nazw eta
 - Krok 3: `test_config_katalog_zmiany`, `test_config_code_cli_katalog`, `test_modele_js` (węzeł) — po poprawce dwóch oczekiwań testowych zielone (78 testów modułów konfiguracji, test węzła przeszedł w pierwszym przebiegu).
 - Krok 4: pełny przebieg jednostkowy `python3 -m testy.rownolegle jednostkowe`: 3716 testów w 598 grupach; 4 grupy nieudane: trzy z `test_uprawnienia*` (`os.setxattr` zwraca EINVAL w katalogu testowym, ten sam błąd na `main` `bbc040f`, środowiskowe) i `test_config_raport.TestSekcjiStanuIAlarmow` (fikstura z datą 10.10.2026 starzała się względem zegara usługi; poprawiona, moduł zielony).
 - Testy przeglądarkowe nie były uruchamiane w tym kroku (tylko na danaco-nexus, patrz „Dowody”).
+
+## Dowody luk 1–2
+
+Katalog `/danaco-server/danaco-projects/danaco-diagnostic/docs/dowody-zmiany-nazw/e1/`: `wyniki-luki.txt` (22 z 22 sprawdzeń), `dowod-zapisu-kopii.txt` (zapis tylko do kopii repozytorium konfiguracji w `$TMPDIR`, bez dotknięcia prawdziwego `danaco-config`), 12 zrzutów `zrzuty/luki-*.png`, skrypty instancji próbnej. Instancja próbna (port 9440–9449, jednostka `diag-proba-e1-*`) i jednostki zostały zatrzymane i usunięte; w `/run/diag-proba-e1` zostały puste katalogi (kasowanie `rmdir` zablokowane przez straż).
+
+## Rozmiar strony
+
+2 255 282 B (budżet 2 300 000 B).
+
+## Dostosowanie do zakresów W-* (stan z `docs/zmiana-nazw/W-*.md` przy zamykaniu E1)
+
+- W-B: czasomierz czyszczenia kosza (`danaco-kosz-czysc.timer`, skrypt `danaco-kosz-czysc`) czytany pod nową nazwą `danaco-trash-cleanup` i dotychczasową (`kosz.py`, `kosz_wpisy.py`; test w `test_kosz.py`, 78 testów zielonych).
+- Nie dostosowane, bo zakres jeszcze niewykonany albo nowa nazwa nie jest znana: tag dziennika `danaco-config-zgodnosc` (nowa `danaco-config-drift-check`), tag `danaco-srodowiska-kontrola` (nowy `danaco-vm-check`, W-D), wzorce `danaco-poczta*` i `*-przedsionek` (W-I), klucze kontroli szybkiej e-kancelarii `most`, `most-przepisy`, `silnik` (W-H, kontrakt zmieniany razem z diagnostic), dane próbne `stan_probny.py`. Do E13 (odczyt starych i nowych nazw w jednym kroku po wykonaniu tych zakresów).
+
+## Dokumentacja odświeżona
+
+`dokumentacja/rozbudowa.md` (sekcja „Następny krok”: stan 13.10.2026, produkcja `bbc040f`), `README.md` repozytorium (gałąź `funkcja-silnik-panel` wydana), `/danaco-server/danaco-projects/danaco-diagnostic/README.md` (ścieżka instalacji `/<serwer>/danaco-services/danaco-diagnostic`, staging).
+
+## Pozostałe trafienia (`rg -n -i 'silnik|most[^a-z]|przedsion|piaskown|straz|strażni|punkt[a-z]* przywrac|atrap' --glob '!releases'`)
+
+Po pracy 1119 trafień w 117 plikach (w `app/` 94 w 37 plikach, wszystkie z wyjątków powyżej: klucze danych, jednostki innych projektów, adresy `/silnik/`, `okno`, dosłowne `most` w sensie przyimka lub nazwy wyjątków). Poza `app/` głównie dokumenty:
+
+- `dokumentacja/danaco-code-cli-config/audyt-2026-10-11/**` (384), `przekazanie-sesji-*.md`, `plan-audytu-naprawy-i-zakonczenia.md`, `docs/audyt/e4.md`, `e5.md`: historyczne zapisy audytu z 11.10 i etapów napraw; zawierają cytaty właściciela i opisy zdarzeń z nazwami wtedy obowiązującymi, więc ich przeredagowanie fałszowałoby zapis (cytat „Nie używać … silnik”, nazwy gałęzi, jednostek, plików). Zostają jako dokumenty historyczne.
+- `diagnostic-config/code-cli-config-index.json` (klucze `ustawia_silnik`, `wersja_silnika`, `tryby_silnika`, wartość `przedsionek`, nazwa `ekancelaria-silnik`, `piaskownica-i-izolacja`, `wtyczki_aplikacji` oraz cytaty ścieżek `piaskownica.py` innego projektu) i `code-cli-config-variables.json` (73; nie przeredagowany): klucze danych czytane przez program lub nazwy cudzych plików; proza w indeksie poprawiona.
+- `dokumentacja/danaco-code-cli-config/zrodla/**` (210): skrypty `buduj-*.py` generujące katalog z kluczami danych (`ustawia_silnik`, `wersja_silnika`), pliki `stan-danaco-*.json` z danych źródłowych oraz tabele `zalecenia` i `paczki`, w których część prozy czeka na poprawę.
+- `dokumentacja/rozbudowa.md` (66): datowane wpisy historyczne (nazwy gałęzi, modułów i słowa wtedy używane).
+
+## Czego nie zrobiono
+
+Pozostała proza w `diagnostic-config/code-cli-config-variables.json`, `dokumentacja/danaco-code-cli-config/zrodla/**` (część) i dokumentach niehistorycznych w `dokumentacja/` nie została poprawiona: w trakcie pracy właściciel włączył blokadę pracy masowej (`/agent-edit-off`), która zabrania zamian seryjnych poza Edit plik po pliku, a odmowa jest granicą. Skrypt zamian (`$TMPDIR/nazwy.sed`) jest gotowy dla następnego wykonawcy po zdjęciu blokady. Jeden przebieg testów na commit; testy przeglądarkowe nie zostały powtórzone po poprawkach dokumentacji (zmiany tylko w dokumentach i w `kosz*.py`).
