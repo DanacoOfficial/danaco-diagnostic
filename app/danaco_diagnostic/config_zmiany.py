@@ -196,10 +196,38 @@ def zastosuj_pola(pola: dict[str, Any], zmiany: Any, opisy_pol: list[dict[str, A
         niepuste = [o["etykieta"] for o in opisy_pol if o["typ"] in (TYP_SCIEZKI, TYP_ADRESY) and pobierz(nowe, o["pole"])]
         if niepuste:
             raise _zle(f"Zakres terytorium „serwer” nie ma własnych wpisów: opróżnij pola ({', '.join(niepuste)}) albo wybierz zakres „projekt”.")
+    if uklad == "nowy" and nowe.get("wysilek") and not nowe.get("model"):
+        raise _zle("Wysiłek wymaga wybranego modelu: miejsce bez modelu dostaje model i wysiłek od aplikacji. Wybierz model albo wyczyść wysiłek.")
     model = next((m for m in modele if m["wartosc"] == nowe.get("model")), None)
     if model is not None and nowe.get("wysilek") and nowe["wysilek"] not in model["wysilki"]:
         raise _zle(f"Wysiłek „{nowe['wysilek']}” nie jest dostępny dla modelu {nowe['model']}.")
     return nowe, roznice
+
+
+ZMIENNA_PODAGENTOW = "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"
+
+
+def uzgodnij_pliki_z_polami(pliki: dict[str, dict[str, Any]], roznice_pol: list[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Pliki miejsca w nowym układzie po zmianie pól formularza i różnice dodatkowych zmian, które składanie wymaga wprowadzić razem z polem.
+
+    Składanie odrzuca (1) zmienną `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` w `zmienne.json` o wartości innej niż `limity.podagenci_rownolegle` oraz
+    (2) `usun_z_aplikacji` w `flagi.json` w miejscu z polem `model` (takie miejsce uruchamia Code CLI samo, bez flag od aplikacji). Bez uzgodnienia
+    pole „Podagenci równolegle” przyjmowało tylko wartość już wpisaną w zmiennej, a pole „Model” nie dawało się ustawić w miejscu z flagami od aplikacji."""
+    nowe = copy.deepcopy(pliki)
+    dodatkowe: list[dict[str, Any]] = []
+    zmienione = {r["pole"]: r["jest"] for r in roznice_pol}
+    podagenci = zmienione.get("limity.podagenci_rownolegle")
+    ustaw = nowe.get("zmienne.json", {}).get("ustaw")
+    if podagenci is not None and isinstance(ustaw, dict) and ZMIENNA_PODAGENTOW in ustaw and ustaw[ZMIENNA_PODAGENTOW] != str(podagenci):
+        dodatkowe.append({"pole": f"zmienne.json:ustaw.{ZMIENNA_PODAGENTOW}", "etykieta": f"Zmienna {ZMIENNA_PODAGENTOW} (zmieniana razem z polem „Podagenci równolegle”)",
+                          "bylo": ustaw[ZMIENNA_PODAGENTOW], "jest": str(podagenci)})
+        ustaw[ZMIENNA_PODAGENTOW] = str(podagenci)
+    flagi = nowe.get("flagi.json", {})
+    if zmienione.get("model") and isinstance(flagi.get("usun_z_aplikacji"), dict) and flagi["usun_z_aplikacji"]:
+        dodatkowe.append({"pole": "flagi.json:usun_z_aplikacji", "etykieta": "Flagi usuwane z wywołania aplikacji (miejsce z modelem uruchamia Code CLI samo)",
+                          "bylo": flagi["usun_z_aplikacji"], "jest": {}})
+        del flagi["usun_z_aplikacji"]
+    return nowe, dodatkowe
 
 
 def odmowa_nieedytowalnego(opis: dict[str, Any]) -> BladAkcji:

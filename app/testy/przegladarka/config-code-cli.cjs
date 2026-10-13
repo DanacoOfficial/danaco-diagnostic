@@ -119,7 +119,7 @@ async function scenariuszCodeCli(przegladarka) {
   const sekcja = strona.locator('section[data-klucz="blok|config-code-cli"]');
   await sekcja.waitFor({ timeout: 15000 });
   wynik("code-cli: sekcja na stronie miejsca z tytułem", /Code CLI/.test(await tekst(sekcja.locator("h2, h3").first())));
-  wynik("code-cli: pozycje nie_dotyczy i ustawia_silnik domyślnie ukryte", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
+  wynik("code-cli: wszystkie pozycje katalogu widoczne domyślnie (także nie_dotyczy i ustawia_silnik)", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
   wynik("code-cli: grupy zwinięte, bez pozycji w drzewie", (await strona.locator(".config-code-cli-grupa").count()) >= 4 && (await strona.locator(".config-code-cli-pozycja").count()) === 0);
   wynik("code-cli: tytuł grupy z katalogu po polsku", (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
   await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
@@ -179,6 +179,8 @@ async function scenariuszCodeCli(przegladarka) {
   const zmienione = await strona.locator(".config-code-cli-pozycja").evaluateAll((l) => l.map((e) => e.getAttribute("data-klucz")));
   wynik("filtr „Zmienione”: obie zmienione pozycje", zmienione.includes("code-cli|pozycja|ustawienie:autoCompactWindow") && zmienione.includes("code-cli|pozycja|narzedzie:Agent"), JSON.stringify(zmienione));
   await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Wszystkie/ }).click();
+  await strona.locator("#config-code-cli-ukryte").uncheck();
+  wynik("wyłączony przełącznik „Pokaż ukryte” chowa pozycje nie_dotyczy i ustawia_silnik", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
   await strona.locator("#config-code-cli-ukryte").check();
   wynik("przełącznik „Pokaż ukryte” pokazuje wszystkie pozycje", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
   await strona.locator("#config-code-cli-ukryte").uncheck();

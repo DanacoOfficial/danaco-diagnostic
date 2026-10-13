@@ -55,6 +55,25 @@ class TestOpisowUslug(unittest.TestCase):
             "danaco-kancelaria-web.service": ("e-kancelaria", WAZNOSC_PROJEKT),
             "danaco-group-strona.service": ("danaco-group", WAZNOSC_PROJEKT),
             "danaco-sesje-czysc.service": ("claude", WAZNOSC_NARZEDZIE),
+            # Nazwy jednostek po zmianie nazw (13.10.2026): ważność ma być taka sama jak dla dotychczasowych nazw.
+            "danaco-nexus-cloud.service": ("nexus-1.0", WAZNOSC_PROJEKT),
+            "danaco-nexus-cloud-cron.timer": ("nexus-1.0", WAZNOSC_NARZEDZIE),
+            "danaco-nexus-cloud-staging.service": ("nexus-1.0", WAZNOSC_NARZEDZIE),
+            "danaco-mail-server.service": ("poczta", WAZNOSC_PROJEKT),
+            "danaco-mail-certs.timer": ("poczta", WAZNOSC_NARZEDZIE),
+            "danaco-mail-cert.path": ("poczta", WAZNOSC_NARZEDZIE),
+            "danaco-mail-monitor.service": ("poczta", WAZNOSC_NARZEDZIE),
+            "danaco-mail-logs-cleanup.timer": ("poczta", WAZNOSC_NARZEDZIE),
+            "danaco-vm-broker.service": ("infrastruktura", WAZNOSC_SYSTEM),
+            "danaco-vm-check.timer": ("infrastruktura", WAZNOSC_NARZEDZIE),
+            "danaco-trash-cleanup.timer": ("infrastruktura", WAZNOSC_NARZEDZIE),
+            "danaco-sessions-cleanup.service": ("claude", WAZNOSC_NARZEDZIE),
+            "danaco-orphans-kill.timer": ("claude", WAZNOSC_NARZEDZIE),
+            "danaco-notify@danaco-nexus-api.service.service": ("infrastruktura", WAZNOSC_NARZEDZIE),
+            "danaco-console.service": ("infrastruktura", WAZNOSC_PROJEKT),
+            "danaco-console-preview.service": ("infrastruktura", WAZNOSC_NARZEDZIE),
+            "danaco-instytucje-search.service": ("infrastruktura", WAZNOSC_PROJEKT),
+            "danaco-lex-search-service.service": ("danaco-lex", WAZNOSC_PROJEKT),
         }
         for jednostka, oczekiwane in przypadki.items():
             with self.subTest(jednostka=jednostka):

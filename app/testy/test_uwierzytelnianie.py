@@ -236,8 +236,10 @@ class TestHasla(PodstawaUwierzytelniania):
     def test_zgodnosc_z_prawdziwym_modulem_hasla(self) -> None:
         kopia = self.katalog / "haslo_kopia.py"
         zrodlo = PRAWDZIWY_MODUL.read_text(encoding="utf-8")
-        self.assertIn('PLIK_SKROTU = "/etc/danaco/haslo/skrot"', zrodlo)
-        kopia.write_text(zrodlo.replace('PLIK_SKROTU = "/etc/danaco/haslo/skrot"', f'PLIK_SKROTU = "{self.katalog / "haslo" / "skrot"}"'), encoding="utf-8")
+        # Pomocnik hasła zapisuje ścieżkę skrótu dotychczasowo literałem albo (po zmianie nazw) z katalogu wybieranego między nową i dotychczasową nazwą.
+        wiersz = next((w for w in ('PLIK_SKROTU = "/etc/danaco/haslo/skrot"', 'PLIK_SKROTU = f"{KATALOG_HASLA}/skrot"') if w in zrodlo), None)
+        self.assertIsNotNone(wiersz, "pomocnik hasła ma inny zapis ścieżki skrótu")
+        kopia.write_text(zrodlo.replace(wiersz, f'PLIK_SKROTU = "{self.katalog / "haslo" / "skrot"}"'), encoding="utf-8")
         specyfikacja = importlib.util.spec_from_file_location("kopia_hasla", kopia)
         modul = importlib.util.module_from_spec(specyfikacja)
         specyfikacja.loader.exec_module(modul)

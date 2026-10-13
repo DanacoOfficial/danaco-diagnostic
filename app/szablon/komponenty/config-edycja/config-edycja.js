@@ -304,6 +304,11 @@ function katalogDlaUkladu(dane, uklad) {
   return Object.assign({}, dane, { pola: tablica(dane.pola).filter((p) => !p.uklady || p.uklady.includes(wybrany)) });
 }
 
+function liczbaPozycjiCodeCli(katalog) {
+  const s = katalog && katalog.code_cli;
+  return s && Array.isArray(s.pola) ? s.pola.length : 0;
+}
+
 export function widokEdycjiConfig(t) {
   const baza = naglowekConfig("Zmiana konfiguracji", null, [{ tekst: "Konfiguracja", adres: adresDanacoConfig("konfiguracja") }, { tekst: t.id }]);
   baza.kicker = "Miejsce Code CLI";
@@ -329,7 +334,8 @@ export function widokEdycjiConfig(t) {
     tresc: [
       m.dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona tego miejsca jest nieaktualna: " + m.dane.nieaktualne, null) : null,
       !serwerZapisu ? komunikat("uwaga", "Raport nie wskazał serwera zapisu konfiguracji, więc zapis jest wyłączony.", null) : null,
-      nowyUklad ? komunikat("info", "Tu zmieniasz podstawowe pola miejsca. Resztę (uprawnienia, narzędzia, hooki, zmienne, instrukcję) ustawisz w sekcji Code CLI na stronie miejsca.", null) : null,
+      nowyUklad ? komunikat("info", "Tu zmieniasz podstawowe pola miejsca. Resztę (uprawnienia, narzędzia, hooki, zmienne, ustawienia, flagi, instrukcję: " + liczbaPozycjiCodeCli(katalogCalosci.dane) + " pozycji) ustawisz w sekcji Code CLI na stronie miejsca.",
+        h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresMiejscaConfig(t.id), klucz: "config-edycja|do-code-cli", opis: "Otwiera stronę miejsca z sekcją Code CLI." }, "Przejdź do sekcji Code CLI")) : null,
       ...blokiPol(katalog, bledy), nowyUklad ? null : blokTresciSekcji(katalog, m.dane), blokDzialan(m.dane, katalog, zmiany, bledy, serwerZapisu),
     ],
   });

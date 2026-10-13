@@ -1460,7 +1460,7 @@ zmienia tylko ten plik (wartości zmiennych zawsze tekstem; narzędzie wbudowane
 pozycje zabronione (61), pola wyliczane przez składanie z innego pola (35; np. `--model` z `model` w `miejsce.json`, pokazywane przy polu źródłowym), pozycje
 nieedytowalne (153) oraz wartości zakazane (`CLAUDE_CODE_EXTRA_BODY` z kluczem `system`, `NODE_TLS_REJECT_UNAUTHORIZED` równe `0`); odmowa niesie powód z katalogu
 (`cel-niedozwolony`). Wartości startowe pochodzą z wyborów właściciela z 11.10.2026 (66 pozycji), pozostałe z zaleceń; pozycje oznaczone jako niedotyczące
-albo ustawiane przez Code CLI (decyzja `ustawia_silnik` w katalogu) są w interfejsie domyślnie ukryte. Zapis idzie istniejącą drogą (podgląd, okno potwierdzenia, blokada, kandydat, `danaco-code-cli zloz` z próbą,
+albo ustawiane przez Code CLI (decyzja `ustawia_silnik` w katalogu) są w interfejsie widoczne domyślnie (od 13.10.2026; przełącznik „Pokaż ukryte” je chowa). Zapis idzie istniejącą drogą (podgląd, okno potwierdzenia, blokada, kandydat, `danaco-code-cli zloz` z próbą,
 zatwierdzenie, publikacja) i obejmuje wszystkie zmienione pliki miejsca. Miejsca w dawnym układzie (`danaco-<projekt>/<miejsce>/miejsce.json` z `tresc/`) pokazują pozycje
 Code CLI tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”; przeniesienie i składanie z nowego układu wprowadza osobna sesja (`2e61e2b8`).
 Moduły: `config_katalog.py`, `config_zmiany.py` (katalog i zmiany), `config_rejestr.py`, `config_nakladka.py`, `config_zapis.py` (obraz miejsca w pamięci, nakładka i zapis),

@@ -8,7 +8,7 @@ odpowiedzi katalogu opcji) z trzema liniami prostego opisu
 `wybor` — lista, `liczba` — pole liczby z `min`/`max`, `tekst` — pole, `json` — pole wielowierszowe z kontrolą składni w przeglądarce),
 przyciskami „Wartość startowa” i „Usuń”. Pozycje zabronione, wyliczane, nieedytowalne i z miejsc w dawnym układzie mają kontrolkę zablokowaną z powodem.
 Grupy (`grupa`, z polskim tytułem `tytul` z pola `grupy` katalogu) są zwijane; wyszukiwarka przeszukuje nazwę i prosty opis; filtr „Wszystkie / Zmienione / Do decyzji”; pozycje z decyzją
-`nie_dotyczy` i `ustawia_silnik` (wartości pola `decyzja` katalogu) są ukryte, dopóki przełącznik „Pokaż ukryte” ich nie pokaże.
+`nie_dotyczy` i `ustawia_silnik` (wartości pola `decyzja` katalogu) są widoczne domyślnie (przełącznik „Pokaż ukryte” jest włączony); wyłączenie go chowa je. Podsumowanie pokazuje, ile pozycji katalogu można ustawić w miejscu, a ile ma blokadę z powodem.
 
 Pozycje `skille` i `polecenia` (pole `lista_wyboru` z zaplecza, nazwy z katalogu `danaco-code-cli-config/skills/` i z list `polecenia` w `skille.json` miejsc) mają pola zaznaczenia
 z listy `opcje` zamiast surowego JSON; zapis idzie jako lista nazw (kolejność zaznaczania zostaje), a zaplecze odrzuca nazwy spoza katalogu skilli.

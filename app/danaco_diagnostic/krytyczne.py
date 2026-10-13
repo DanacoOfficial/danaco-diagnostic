@@ -47,7 +47,7 @@ USLUGI_KRYTYCZNE: tuple[UslugaKrytyczna, ...] = (
         "Zakończenie głównego procesu Dockera zatrzyma wszystkie kontenery na serwerze (bazy danych, pocztę, bramy), dopóki usługa nie zostanie uruchomiona ponownie.",
     ),
     UslugaKrytyczna(
-        ("danaco-srodowiska.service",),
+        ("danaco-srodowiska.service", "danaco-vm-broker.service"),
         "Zatrzymanie wyłączy maszyny wirtualne i przerwie ich sesje; zawartość maszyn przepadnie.",
         "Po następnym uruchomieniu serwera maszyny wirtualne by nie wstały.",
         "Ponowne uruchomienie przerwie maszyny wirtualne i ich sesje.",
@@ -176,9 +176,9 @@ USLUGI_GROZNE_PRZY_URUCHOMIENIU: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 KONTENERY_KRYTYCZNE: tuple[str, ...] = ("*postgres*", "*mariadb*", "*mysql*", "*valkey*", "*redis*", "*stalwart*", "*caddy*", "*clamav*")
 ZADANIA_KRYTYCZNE: tuple[str, ...] = (
-    "danaco-kosz-czysc.timer", "danaco-kosze.timer", "*kopia*", "*backup*", "veeam*", "*cert*",
+    "danaco-kosz-czysc.timer", "danaco-kosze.timer", "danaco-trash-cleanup.timer", "danaco-trash-permissions.timer", "*kopia*", "*backup*", "veeam*", "*cert*",
     "logrotate.timer", "apt-daily*.timer", "systemd-*.timer", "fstrim.timer",
-    "*kontrola*", "*straznik*", "*pilnuj*", "danaco-sesje-czysc.timer", "danaco-diagnostic*",
+    "*kontrola*", "*-check*", "*monitor*", "*straznik*", "*pilnuj*", "danaco-sesje-czysc.timer", "danaco-sessions-cleanup.timer", "danaco-diagnostic*",
 )
 ZADANIA_GROZNE_PRZY_URUCHOMIENIU: tuple[str, ...] = ("danaco-diagnostic-restart*", "*reboot*", "*poweroff*", "*shutdown*", "*halt*", "*kexec*")
 

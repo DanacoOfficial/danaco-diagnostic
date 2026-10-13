@@ -271,6 +271,8 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
             raise BladAkcji("zle-zadanie", "Treść instrukcji tego miejsca zmienia się w oknie „Instrukcja”, nie w sekcjach treści.")
         nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_NOWY)
         nowe = {**obraz, "miejsce.json": nowe_pola}
+        nowe, roznice_uzgodnione = config_zmiany.uzgodnij_pliki_z_polami(nowe, roznice_pol)
+        roznice_pol = roznice_pol + roznice_uzgodnione
         if zmiany_code_cli or poziomy:
             nowe, roznice_code_cli = _zastosuj_code_cli(nowe, zmiany_code_cli, katalog.get("code_cli"), poziomy)
             roznice_pol = roznice_pol + roznice_code_cli

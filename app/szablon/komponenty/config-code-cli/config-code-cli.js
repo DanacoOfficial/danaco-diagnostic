@@ -35,7 +35,7 @@ const EDYTORY_ZASOBOW = {
   "narzedzia.json|mcp": "serwerów MCP", "narzedzia.json|programy": "serwerów MCP i programów", "instrukcja.json|podstawa": "instrukcji miejsca", "instrukcja.json|bloki": "instrukcji miejsca",
 };
 
-const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: true, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function wyczyscZmiany() {
   stanCodeCli.zmiany.clear();
@@ -516,6 +516,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   }
   const zmienionych = pozycje.filter((x) => maZmiane(x.p.id) || !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start))).length;
   const doDecyzji = pozycje.filter((x) => x.p.decyzja === "do_decyzji").length;
+  const zablokowanych = pozycje.filter((x) => x.blokada).length;
   return blok(podstawa,
     dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.", null) : null,
     h("div", { klasa: "config-code-cli-filtry", klucz: "code-cli|filtry" },
@@ -531,8 +532,8 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
         h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
         h("span", null, "Pokaż ukryte (" + ukrytych + ")"))),
     h("p", { klasa: "config-code-cli-podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
-      widoczne.length ? "Pasujące pozycje: " + widoczne.length + (pokazane.length < widoczne.length ? ", pokazano pierwsze " + pokazane.length + " — zawęź wyszukiwanie." : ".")
-        : "Żadna pozycja nie pasuje do filtra."),
+      (widoczne.length ? "Pasujące pozycje: " + widoczne.length + (pokazane.length < widoczne.length ? ", pokazano pierwsze " + pokazane.length + " — zawęź wyszukiwanie." : ".")
+        : "Żadna pozycja nie pasuje do filtra.") + " Z " + pozycje.length + " pozycji katalogu można tu ustawić " + (pozycje.length - zablokowanych) + ", a " + zablokowanych + " ma blokadę z podanym powodem."),
     h("div", { klasa: "config-code-cli-grupy", klucz: "code-cli|grupy" }, [...grupy.values()].map((g) => grupaWidok(g, kat.tytuly, rozwiniete))),
     pasekDzialan(dane, pozycje, serwerZapisu));
 }

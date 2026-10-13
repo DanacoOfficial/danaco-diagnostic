@@ -302,11 +302,13 @@ export function bladPola(opis, wartosc, biezace, katalog) {
   if (opis.typ === "tekst" && typeof wartosc === "string" && wartosc.length > (opis.maks || 200)) return "Najwyżej " + (opis.maks || 200) + " znaków.";
   if (opis.typ === "tekst" && opis.pole === "nazwa" && !String(wartosc || "").trim()) return "Nazwa nie może być pusta.";
   if (opis.typ === "wielokrotny" && opis.wymagane && (!Array.isArray(wartosc) || !wartosc.length)) return "Zaznacz co najmniej jedną pozycję.";
+  if (TYPY_WPISOW.includes(opis.typ) && Array.isArray(wartosc) && wartosc.length && biezace && biezace.pola && biezace.pola["terytorium.zakres"] === "serwer") return "Zakres „serwer” nie ma własnych wpisów: wybierz zakres „projekt” albo opróżnij listę.";
   if (TYPY_WPISOW.includes(opis.typ)) {
     // Tekst wpisany w polu dodawania, ale niedodany do listy, zginąłby przy zapisie: blokuje podgląd, dopóki nie zostanie dodany albo wyczyszczony.
     const oczekujacy = String(((biezace && biezace.wpisy) || {})[opis.pole] || "").trim();
     if (oczekujacy) return bladWpisu(opis.typ, oczekujacy, wartosc) || "Wpisany tekst nie został dodany do listy. Wybierz „Dodaj” albo wyczyść pole.";
   }
+  if (opis.pole === "wysilek" && wartosc && biezace && biezace.pola && biezace.pola.uruchomienie && !biezace.pola.model) return "Wysiłek wymaga wybranego modelu: najpierw wybierz model albo wyczyść wysiłek.";
   if (opis.pole === "wysilek" && wartosc) {
     const dostepne = wysilkiModelu(katalog, biezace.pola.model);
     if (dostepne && !dostepne.includes(wartosc)) return "Ten wysiłek nie jest dostępny dla wybranego modelu.";

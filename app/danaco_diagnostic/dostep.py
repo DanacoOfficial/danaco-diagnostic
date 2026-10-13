@@ -30,7 +30,8 @@ from .ustawienia import Ustawienia
 KONTA = ("root", "admin", "agent")
 KATALOG_SSHD = Path("/etc/ssh/sshd_config.d")
 KATALOG_ODBLOKOWAN = Path("/run/danaco-haslo")
-PLIK_SKROTU_HASLA = Path("/etc/danaco/haslo/skrot")
+# Katalog stanu hasła: nowa nazwa (`password`), a gdy jej nie ma, dotychczasowa (`haslo`) — tak samo wybiera go pomocnik hasła.
+PLIK_SKROTU_HASLA = next((Path(k) / "skrot" for k in ("/etc/danaco/password", "/etc/danaco/haslo") if Path(k).is_dir()), Path("/etc/danaco/haslo/skrot"))
 NAZWA_PLIKU_WZORCA = "wzorzec-dostepu.json"
 WERSJA_WZORCA = 1
 PORT_SSH = 22

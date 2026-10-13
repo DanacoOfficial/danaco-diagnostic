@@ -168,6 +168,27 @@ class TestZmianPol(PodstawaKatalogu):
         nowe, _ = self.zastosuj({"terytorium.zakres": "projekt", "terytorium.zapis": ["/tmp/a"]})
         self.assertEqual(nowe["terytorium"]["zakres"], "projekt")
 
+    def test_uzgodnienie_podagentow_i_flag_aplikacji_z_polami(self) -> None:
+        pliki = {"miejsce.json": {"model": "claude-opus-5-5"}, "zmienne.json": {"ustaw": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "20", "INNA": "1"}},
+                 "flagi.json": {"ustaw": {}, "usun_z_aplikacji": {"--plugin-dir": "/x/"}}}
+        roznice = [{"pole": "limity.podagenci_rownolegle", "jest": 5}, {"pole": "model", "jest": "claude-opus-5-5"}]
+        nowe, dodatkowe = cz.uzgodnij_pliki_z_polami(pliki, roznice)
+        self.assertEqual(nowe["zmienne.json"]["ustaw"], {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "5", "INNA": "1"})
+        self.assertNotIn("usun_z_aplikacji", nowe["flagi.json"])
+        self.assertEqual([r["bylo"] for r in dodatkowe], ["20", {"--plugin-dir": "/x/"}])
+        self.assertEqual(pliki["zmienne.json"]["ustaw"]["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"], "20")
+        # Bez zmiany pola albo bez wpisów do uzgodnienia nic się nie zmienia.
+        bez, brak = cz.uzgodnij_pliki_z_polami(pliki, [{"pole": "nazwa", "jest": "x"}])
+        self.assertEqual((bez, brak), (pliki, []))
+
+    def test_wysilek_bez_modelu_w_nowym_ukladzie_jest_odrzucony_z_powodem(self) -> None:
+        self.pola.update({"uruchomienie": "sesja-wlasciciela"})
+        self.pola.pop("model", None)
+        self.pola.pop("rodzaj", None)
+        blad = self.odmowa({"wysilek": "high"})
+        self.assertEqual(blad.kod, "zle-zadanie")
+        self.assertIn("Wysiłek wymaga wybranego modelu", blad.komunikat)
+
     def test_przejscie_na_zakres_serwer_usuwa_puste_pole_siec(self) -> None:
         self.pola["terytorium"] = {"zakres": "projekt", "komputer": False, "siec": ["10.0.0.0/8"]}
         nowe, _ = self.zastosuj({"terytorium.zakres": "serwer", "terytorium.siec": []})
