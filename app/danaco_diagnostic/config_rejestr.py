@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from . import git_repozytorium
-from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, katalog_miejsca_wzgledny
+from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
 from .eksplorator import BladPliku
 from .ustawienia import Ustawienia
 
@@ -78,7 +78,8 @@ def git(korzen: Path, *argumenty: str) -> str | None:
 
 
 def katalog_miejsca_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str) -> Path:
-    return u.danaco_config.repozytorium / (f"danaco-{projekt}-config" if uklad == UKLAD_NOWY else f"danaco-{projekt}") / miejsce
+    czlon = czlon_katalogu(projekt)
+    return u.danaco_config.repozytorium / (f"danaco-{czlon}-config" if uklad == UKLAD_NOWY else f"danaco-{czlon}") / miejsce
 
 
 def uklad_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
@@ -139,7 +140,7 @@ def sekcje_miejsca(katalog: Path) -> dict[str, dict[str, Any]]:
 def wczytaj_miejsce_nowe(plik: Path) -> dict[str, Any]:
     """Miejsce w układzie nowym: `pliki` z dziewięciu plików katalogu, `pola` = `miejsce.json` (`None`, gdy ten plik jest nieczytelny); uszkodzony
     plik daje `blad`."""
-    projekt = plik.parent.parent.name.removeprefix("danaco-").removesuffix("-config")
+    projekt = projekt_z_katalogu(plik.parent.parent.name)
     nazwa = plik.parent.name
     pliki, bledy = wczytaj_pliki_miejsca(plik.parent, UKLAD_NOWY)
     pola = None if any(b.startswith("miejsce.json:") for b in bledy) else pliki["miejsce.json"]
@@ -150,7 +151,7 @@ def wczytaj_miejsce_nowe(plik: Path) -> dict[str, Any]:
 
 
 def wczytaj_miejsce(u: Ustawienia, plik: Path) -> dict[str, Any]:
-    projekt = plik.parent.parent.name.removeprefix("danaco-")
+    projekt = projekt_z_katalogu(plik.parent.parent.name)
     nazwa = plik.parent.name
     wpis: dict[str, Any] = {"id": f"{projekt}/{nazwa}", "projekt": projekt, "miejsce": nazwa, "uklad": UKLAD_DAWNY, "pola": None, "blad": None,
                             "pliki": {n: {} for n in PLIKI_NOWEGO_UKLADU}}
@@ -192,7 +193,7 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
     rejestr = Rejestr(wyjatki=wczytaj_wyjatki(u))
     nowe: dict[str, dict[str, Any]] = {}
     for plik in sorted(repozytorium.glob("danaco-*-config/*/miejsce.json")):
-        projekt = plik.parent.parent.name.removeprefix("danaco-").removesuffix("-config")
+        projekt = projekt_z_katalogu(plik.parent.parent.name)
         if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():
             wpis = wczytaj_miejsce_nowe(plik)
             nowe[wpis["id"]] = wpis

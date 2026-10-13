@@ -116,8 +116,27 @@ def blokada_zapisu(u: Ustawienia) -> Iterator[None]:
         os.close(deskryptor)
 
 
+# Projekt `danaco-official` (Danaco Official) ma w nazwie przedrostek `danaco-`, więc jego katalogi to `danaco-official`
+# i `danaco-official-config`, a nie `danaco-danaco-official[-config]`: jedyny wyjątek od konwencji `danaco-<projekt>[-config]`
+# (zgodnie z `danaco-code-cli-config/code-cli/miejsca.py`).
+PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE = ("danaco-official",)
+
+
+def czlon_katalogu(projekt: str) -> str:
+    """Człon nazwy katalogu projektu między `danaco-` a `-config`: `lex-pl` → `lex-pl`, `danaco-official` → `official`."""
+    return projekt.removeprefix("danaco-") if projekt in PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE else projekt
+
+
+def projekt_z_katalogu(nazwa_katalogu: str) -> str:
+    """Nazwa projektu z nazwy katalogu `danaco-<czlon>[-config]`: `danaco-lex-pl` → `lex-pl`, `danaco-official-config` → `danaco-official`."""
+    czlon = nazwa_katalogu.removeprefix("danaco-").removesuffix("-config")
+    kandydat = f"danaco-{czlon}"
+    return kandydat if kandydat in PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE else czlon
+
+
 def katalog_miejsca_wzgledny(projekt: str, miejsce: str, uklad: str = UKLAD_DAWNY) -> str:
-    return f"{KATALOG_KONFIGURACJI}/danaco-{projekt}{'-config' if uklad == UKLAD_NOWY else ''}/{miejsce}"
+    czlon = czlon_katalogu(projekt)
+    return f"{KATALOG_KONFIGURACJI}/danaco-{czlon}{'-config' if uklad == UKLAD_NOWY else ''}/{miejsce}"
 
 
 def plik_dozwolony(uklad: str, sciezka: str) -> bool:

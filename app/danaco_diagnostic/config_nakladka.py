@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import etapy_code_cli
-from .config_git import UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
+from .config_git import czlon_katalogu, UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
 from .config_rejestr import katalog_miejsca, katalog_zlozony
 from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
@@ -57,9 +57,9 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
             if sasiad.name != repozytorium.name and not sasiad.name.startswith("."):
                 (korzen_kopii / sasiad.name).symlink_to(sasiad)
         if uklad == UKLAD_NOWY:
-            projekt_dir = f"danaco-{projekt}-config"
+            projekt_dir = f"danaco-{czlon_katalogu(projekt)}-config"
         elif uklad == UKLAD_DAWNY:
-            projekt_dir = f"danaco-{projekt}"
+            projekt_dir = f"danaco-{czlon_katalogu(projekt)}"
         else:
             projekt_dir = katalog_miejsca(u, projekt, miejsce).parent.name
         for wpis in repozytorium.iterdir():

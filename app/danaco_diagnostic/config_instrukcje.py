@@ -18,7 +18,7 @@ from .uwierzytelnianie import BladAkcji
 
 SPOSOBY = ("zastap", "dopisz")
 DROGI = ("flaga", "hook")
-PODSTAWA_WSPOLNA = f"{KATALOG_PROMPT}/wspolne/podstawa-sesji-wlasciciela.md"
+PODSTAWA_WSPOLNA = f"{KATALOG_PROMPT}/wspolne/podstawa-sesji-danaco-official.md"
 KATALOG_BLOKOW = f"{KATALOG_PROMPT}/wspolne"
 WZOR_BLOKU = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md\Z")
 MAKS_BLOKOW = 20

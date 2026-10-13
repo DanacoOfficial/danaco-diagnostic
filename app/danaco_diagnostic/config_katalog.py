@@ -24,7 +24,7 @@ ETYKIETY_TRYBOW = {
     "bypassPermissions": "bez pytań o zgodę",
 }
 # Wartości pola `uruchomienie` przyjmowane przez składanie konfiguracji (lista walidatora w `code-cli/konfiguracja_miejsca.py`).
-URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe", "sesja-wlasciciela", "aplikacja-cli")
+URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe", "sesja-danaco-official", "sesja-wlasciciela", "aplikacja-cli")
 UKLAD_NOWY_POLA = ("nowy",)
 UKLAD_DAWNY_POLA = ("dawny",)
 # Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy_code_cli.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
@@ -240,7 +240,9 @@ KATALOG_SKILLI = "skills"
 LISTY_SKILLI_CODE_CLI = {"pole_profilu:skille": "skille", "pole_profilu:polecenia": "polecenia"}
 MAKS_NAGLOWKA_SKILLA_B = 8192
 MAKS_OPISU_SKILLA = 200
-PROJEKT_WLASCICIELA = "wlasciciel"
+# Projekt sesji Danaco Official (dawniej „wlasciciel”). Po zmianie nazw F8.1 projekt nazywa się `danaco-official` (jedyny z przedrostkiem
+# `danaco-` w nazwie), katalog configu to `danaco-official-config`, a katalog magazynu `miejsca/danaco-official`.
+PROJEKT_WLASCICIELA = "danaco-official"
 UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."
 POWOD_USTAWIA_CODE_CLI = "Wartość ustawia sam Code CLI; nie podaje się jej w konfiguracji miejsca."

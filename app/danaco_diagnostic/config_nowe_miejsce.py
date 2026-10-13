@@ -13,7 +13,7 @@ from typing import Any
 
 from . import config_zakres as z
 from . import etapy_code_cli
-from .config_git import PLIKI_NOWEGO_UKLADU
+from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU
 from .config_zakres import KATALOG_CODE_CLI, KATALOG_PROMPT, SERWERY, Zmiana
 from .kontekst import Kontekst
 from .ustawienia import Ustawienia
@@ -105,7 +105,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     kat_szablonu = _szablony_katalog(u) / szablon
     if kat_szablonu.is_symlink() or not (kat_szablonu / "miejsce.json").is_file():
         raise BladAkcji("zle-zadanie", f"Szablonu „{szablon}” nie ma.")
-    if (korzen / KATALOG_CODE_CLI / f"danaco-{projekt}-config" / miejsce).exists() or (korzen / KATALOG_CODE_CLI / f"danaco-{projekt}" / miejsce).exists() \
+    if (korzen / KATALOG_CODE_CLI / f"danaco-{czlon_katalogu(projekt)}-config" / miejsce).exists() or (korzen / KATALOG_CODE_CLI / f"danaco-{projekt}" / miejsce).exists() \
             or (korzen / KATALOG_PROMPT / projekt / miejsce).exists():
         raise BladAkcji("cel-zmienil-sie", f"Miejsce {identyfikator} już istnieje. Wybierz inną nazwę.")
     nazwa = _tekst_pola(zadanie, "nazwa", "Nazwa miejsca", MAKS_NAZWY)
@@ -163,7 +163,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     szablon_pliki["instrukcja.json"] = instrukcja
     szablon_pliki["miejsce.json"] = nowe_miejsce
 
-    katalog_miejsca = f"{KATALOG_CODE_CLI}/danaco-{projekt}-config/{miejsce}"
+    katalog_miejsca = f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config/{miejsce}"
     pliki: dict[str, str | None] = {f"{katalog_miejsca}/{n}": z.serializuj(d) for n, d in szablon_pliki.items()}
     agenci_dir = kat_szablonu / "agenci"
     for plik in sorted(agenci_dir.glob("*.md")) if agenci_dir.is_dir() and not agenci_dir.is_symlink() else []:
@@ -174,7 +174,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     wiersze_miejsca = [_wiersz_tabeli(s[len(katalog_miejsca) + 1:], ROLE_PLIKOW.get(s.rsplit("/", 1)[-1], "agent miejsca"))
                        for s in sorted(pliki) if s.startswith(katalog_miejsca + "/")]
     pliki[f"{katalog_miejsca}/README.md"] = _readme_projektu(
-        f"danaco-{projekt}-config/{miejsce} — {nazwa}",
+        f"danaco-{czlon_katalogu(projekt)}-config/{miejsce} — {nazwa}",
         f"{opis or NIEZNANE}. Miejsce Code CLI założone w panelu Danaco Diagnostic z szablonu `{szablon}`.",
         f"Konto {konto} na serwerach: {', '.join(serwery)}; składanie `danaco-code-cli zloz {identyfikator}`; panel Danaco Diagnostic (zakładka Danaco Config).",
         [_wiersz_tabeli("README.md", "ten opis"), *wiersze_miejsca])
@@ -186,7 +186,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
 
     uwagi = []
     for katalog, szkielet, wiersz in (
-        (f"{KATALOG_CODE_CLI}/danaco-{projekt}-config", (f"danaco-{projekt}-config — miejsca Code CLI projektu {projekt}", "Miejsca Code CLI projektu; każde we własnym katalogu."),
+        (f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config", (f"danaco-{czlon_katalogu(projekt)}-config — miejsca Code CLI projektu {projekt}", "Miejsca Code CLI projektu; każde we własnym katalogu."),
          _wiersz_tabeli(f"{miejsce}/", f"miejsce {nazwa}")),
         (f"{KATALOG_PROMPT}/{projekt}", (f"danaco-system-prompt-config/{projekt} — instrukcje miejsc projektu {projekt}", "Treść instrukcji miejsc projektu."),
          _wiersz_tabeli(f"{miejsce}/", f"instrukcja miejsca {nazwa}")),

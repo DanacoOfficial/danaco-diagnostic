@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config_rejestr
-from .config_git import PLIKI_NOWEGO_UKLADU, wersja_sciezki
+from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -86,7 +86,7 @@ def sprawdz_sciezke(rodzaj: str, sciezka: str) -> None:
 
 
 def sciezka_miejsca(projekt: str, miejsce: str, plik: str) -> str:
-    return f"{KATALOG_CODE_CLI}/danaco-{projekt}-config/{miejsce}/{plik}"
+    return f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config/{miejsce}/{plik}"
 
 
 def czytaj_tekst(u: Ustawienia, sciezka: str) -> str | None:

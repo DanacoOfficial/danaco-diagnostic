@@ -201,7 +201,7 @@ class TestOpisowCodeCli(PodstawaCodeCli):
         return {p["id"]: p for p in pola}
 
     def test_start_dla_rodzaju_miejsca(self) -> None:
-        wlasciciel, aplikacja = self.miejsce("wlasciciel"), self.miejsce("lynx")
+        wlasciciel, aplikacja = self.miejsce("danaco-official"), self.miejsce("lynx")
         self.assertEqual((wlasciciel["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"], aplikacja["zmienna:API_TIMEOUT_MS"]["rodzaj_miejsca"]), ("wlasciciel", "aplikacje"))
         self.assertEqual((wlasciciel["zmienna:API_TIMEOUT_MS"]["start"], aplikacja["zmienna:API_TIMEOUT_MS"]["start"]), (None, 30000))
         self.assertEqual(wlasciciel["ustawienie:permissions.defaultMode"]["start"], "bypassPermissions")
@@ -211,7 +211,7 @@ class TestOpisowCodeCli(PodstawaCodeCli):
         self.assertNotIn("starty", wlasciciel["narzedzie:Bash"])
 
     def test_start_niepasujacy_do_pliku_ma_uwage(self) -> None:
-        hook = self.miejsce("wlasciciel")["zdarzenie_hooka:SessionStart"]
+        hook = self.miejsce("danaco-official")["zdarzenie_hooka:SessionStart"]
         self.assertIsNone(hook["start"])
         self.assertIn("danaco-sesja-hook", hook["start_uwaga"])
         self.assertNotIn("start_uwaga", self.miejsce("lynx")["zdarzenie_hooka:SessionStart"])
@@ -556,7 +556,7 @@ class TestZmianCodeCli(PodstawaCodeCli):
         self.assertEqual((pola, zmiany_code_cli), ({"model": "x"}, {"code-cli:flaga:--verbose": True}))
 
     def test_start_przechodzi_zmiane(self) -> None:
-        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": "wlasciciel", "uklad": "nowy", "pliki": self.pliki})
+        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": "danaco-official", "uklad": "nowy", "pliki": self.pliki})
         zmiany = {p["pole"]: p["start"] for p in pola if p["start"] is not None and p["edytowalne"]}
         self.assertGreaterEqual(len(zmiany), 5)
         nowe, _ = cz.zastosuj_code_cli(self.pliki, zmiany, self.s)
@@ -689,7 +689,7 @@ class TestPrawdziwegoKatalogu(unittest.TestCase):
             if opis["edytowalne"]:
                 with self.subTest(pozycja=opis["id"]):
                     self.assertEqual(cz.zastosuj_code_cli(pliki, {opis["pole"]: None}, code_cli), (pliki, []))
-        for projekt in ("wlasciciel", "lynx"):
+        for projekt in ("danaco-official", "lynx"):
             pola = ck.pola_code_cli_miejsca(code_cli, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
             for opis in pola:
                 if opis["start"] is not None and opis["edytowalne"]:
