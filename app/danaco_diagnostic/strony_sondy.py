@@ -181,9 +181,11 @@ def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik) -> None:
         wynik.kod = odpowiedz.status
         lokalizacja = odpowiedz.getheader("Location")
         wynik.lokalizacja = lokalizacja[:MAKS_LOKALIZACJA_ZNAKOW] if lokalizacja else None
+        # Treść czytana zawsze (do MAKS_TRESC_B), także bez szukanego tekstu: zamknięcie połączenia przed końcem odpowiedzi
+        # serwer zapisuje jako zerwanie („connection reset by peer”), co co minutę zaśmiecało dzienniki Caddy (punkt 49b).
+        tresc = odpowiedz.read(MAKS_TRESC_B)
         if cel.tresc:
-            tresc = odpowiedz.read(MAKS_TRESC_B).decode("utf-8", errors="replace")
-            wynik.tresc_znaleziona = cel.tresc in tresc
+            wynik.tresc_znaleziona = cel.tresc in tresc.decode("utf-8", errors="replace")
     except (OSError, http.client.HTTPException) as blad:
         wynik.blad = _blad_z_wyjatku(blad)
     finally:
