@@ -20,6 +20,8 @@ from .strony_cele import Cel
 from .ustawienia import Strony
 
 MAKS_TRESC_B = 128 * 1024
+# Odpowiedź doczytywana i odrzucana do końca, żeby nie zrywać połączenia; strumień bez końca przerywa ten limit albo limit czasu połączenia.
+MAKS_DOCZYTANIA_B = 8 * 1024 * 1024
 MAKS_LINIA_B = 4096
 # Adres przekierowania trafia do tekstu alarmu i do e-maila; dłuższy niż zwykły adres jest ucinany.
 MAKS_LOKALIZACJA_ZNAKOW = 300
@@ -181,11 +183,18 @@ def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik) -> None:
         wynik.kod = odpowiedz.status
         lokalizacja = odpowiedz.getheader("Location")
         wynik.lokalizacja = lokalizacja[:MAKS_LOKALIZACJA_ZNAKOW] if lokalizacja else None
-        # Treść czytana zawsze (do MAKS_TRESC_B), także bez szukanego tekstu: zamknięcie połączenia przed końcem odpowiedzi
-        # serwer zapisuje jako zerwanie („connection reset by peer”), co co minutę zaśmiecało dzienniki Caddy (punkt 49b).
+        # Odpowiedź czytana do końca (szukany tekst tylko w pierwszych MAKS_TRESC_B, resztę odrzucamy, najwyżej MAKS_DOCZYTANIA_B):
+        # zamknięcie połączenia przed końcem odpowiedzi serwer zapisuje jako zerwanie („connection reset by peer”, „broken pipe”),
+        # co przy stronach większych niż 128 KB (np. panel diagnostyki) co minutę zaśmiecało dzienniki Caddy (punkt 49b).
         tresc = odpowiedz.read(MAKS_TRESC_B)
         if cel.tresc:
             wynik.tresc_znaleziona = cel.tresc in tresc.decode("utf-8", errors="replace")
+        doczytane = len(tresc)
+        while doczytane < MAKS_DOCZYTANIA_B:
+            kawalek = odpowiedz.read(64 * 1024)
+            if not kawalek:
+                break
+            doczytane += len(kawalek)
     except (OSError, http.client.HTTPException) as blad:
         wynik.blad = _blad_z_wyjatku(blad)
     finally:
