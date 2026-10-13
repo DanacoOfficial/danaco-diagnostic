@@ -23,7 +23,8 @@ USTAWIENIA_Z_TRESCI = "(treść JSON)"
 # Do 11.10.2026 asystent programu diagnostycznego uruchamiał Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym;
 # dziś używa pliku miejsca bez zmian, a dawne uruchomienia z kopią zostają w dzienniku przez czas jego retencji, więc nadal są rozpoznawane.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
-MIEJSCE_ASYSTENTA = "diagnostic/asystent"
+# Asystent programu został przeniesiony do projektu danaco-official (F7.1, D7); dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
+MIEJSCA_ASYSTENTA = ("danaco-official/asystent", "diagnostic/asystent")
 ELEMENTY = (
     "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "sandbox", "narzędzia", "serwery MCP", "hooki", "model",
     "wysiłek", "zmienne środowiska", "katalog konfiguracji i pamięć", "polityka zarządzana", "skille i pluginy", "podagenci i orkiestracja",
@@ -168,7 +169,7 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     elif nakladka and flagi.get("ustawienia") == USTAWIENIA_Z_TRESCI:
         # Nakładka scala ustawienia miejsca z ustawieniami aplikacji w jedno `--settings` z treścią JSON; treści (mogą mieć tokeny) rekord nie zapisuje.
         wynik[nazwa] = _zgodny(nazwa, "ustawienia miejsca scalone z ustawieniami aplikacji (jedno --settings z treścią)")
-    elif miejsce.get("id") == MIEJSCE_ASYSTENTA and PurePosixPath(str(flagi.get("ustawienia") or "")).name == PLIK_USTAWIEN_ASYSTENTA:
+    elif miejsce.get("id") in MIEJSCA_ASYSTENTA and PurePosixPath(str(flagi.get("ustawienia") or "")).name == PLIK_USTAWIEN_ASYSTENTA:
         wynik[nazwa] = _zgodny(nazwa, "kopia ustawień miejsca z okresem pamięci modelu, zapisana przez asystenta w jego katalogu roboczym")
     else:
         wynik[nazwa] = _porownaj(nazwa, "plik ustawień", oczekiwane.get("ustawienia"), flagi.get("ustawienia"), "brak --settings")
