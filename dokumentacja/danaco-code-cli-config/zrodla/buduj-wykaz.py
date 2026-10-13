@@ -23,7 +23,7 @@ KATALOG_PACZEK = KATALOG / "paczki"
 KATALOG_ZALECEN = KATALOG / "zalecenia"
 POLA_ZALECENIA = ("nazwa", "decyzja", "wartosc", "wartosc_aplikacji", "warstwa", "zakres", "uzasadnienie")
 DECYZJE = ("ustawic", "domyslna", "nie_dotyczy", "ustawia_silnik", "zabronione", "do_decyzji")
-PREFIKS_SILNIKA = re.compile(r"^(CLAUDE|ANTHROPIC)_")
+PREFIKS_CODE_CLI = re.compile(r"^(CLAUDE|ANTHROPIC)_")
 
 POLA_PROFILU = {
     "sklada": "rodzaj składania profilu (prosty albo pełny katalog opcji)",
@@ -138,10 +138,10 @@ def fakty() -> list[dict]:
     wszystkie = sorted(set(zmienne_indeksu) | set(ze_specyfikacji) | process_env)
     for nazwa in wszystkie:
         wiersz, spec = zmienne_indeksu.get(nazwa, {}), ze_specyfikacji.get(nazwa, {})
-        silnika = bool(wiersz or spec or PREFIKS_SILNIKA.match(nazwa))
+        zmienna_code_cli = bool(wiersz or spec or PREFIKS_CODE_CLI.match(nazwa))
         pozycje.append({
-            "rodzaj": "zmienna" if silnika else "zmienna_ogolna", "nazwa": nazwa,
-            "kategoria": wiersz.get("kategoria") or spec.get("kategoria_spec") or ("spoza-indeksu" if silnika else "ogolne-srodowisko"),
+            "rodzaj": "zmienna" if zmienna_code_cli else "zmienna_ogolna", "nazwa": nazwa,
+            "kategoria": wiersz.get("kategoria") or spec.get("kategoria_spec") or ("spoza-indeksu" if zmienna_code_cli else "ogolne-srodowisko"),
             "typ": spec.get("typ", ""), "domyslna": spec.get("domyslna", ""),
             "w_binarce": nazwa in napisy, "opis_pl": spec.get("opis", ""), "zastosowanie_pl": spec.get("zastosowanie", ""),
             "opis_en": wiersz.get("opis_en", ""), "wersja_w_opisie": wiersz.get("wersja_w_opisie", ""),

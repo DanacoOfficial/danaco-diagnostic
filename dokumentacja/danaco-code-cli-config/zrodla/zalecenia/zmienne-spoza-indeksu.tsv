@@ -14,19 +14,19 @@ CLAUDE_BG_RV_AUTH	zabronione			—	sekret jednorazowy	Sekret uwierzytelniający 
 CLAUDE_BG_SOCKET_TOKENS_PATH	ustawia_silnik			—	ścieżka	Plik z tokenami gniazd (rvAuth, claimAuth), który demon przekazuje sesji potomnej zamiast ich wartości w środowisku; sesja czyta go raz i kasuje.
 CLAUDE_BG_SOURCE	ustawia_silnik			—	spare|inne źródło	Demon podaje, skąd pochodzi sesja w tle (np. rezerwowa „spare”); wartość ustawia Code CLI.
 CLAUDE_BG_TCC_DISCLAIMED	ustawia_silnik			—	1	Znacznik tylko dla macOS (zgody TCC) ustawiany przy ponownym uruchomieniu procesu; na Linuksie Danaco nie ma znaczenia.
-CLAUDE_BRIDGE_REATTACH_GROUPING	ustawia_silnik			—	tekst	Code CLI przekazuje nim grupowanie sesji przy ponownym podłączeniu mostu Remote Control po restarcie procesu; usuwa je z potomków.
-CLAUDE_BRIDGE_REATTACH_NO_BACKFILL	ustawia_silnik			—	1	Code CLI wyłącza dopisanie historii po ponownym podłączeniu mostu Remote Control; ustawiane wewnętrznie przy relaunchu.
+CLAUDE_BRIDGE_REATTACH_GROUPING	ustawia_silnik			—	tekst	Code CLI przekazuje nim grupowanie sesji przy ponownym podłączeniu kanału Remote Control po restarcie procesu; usuwa je z potomków.
+CLAUDE_BRIDGE_REATTACH_NO_BACKFILL	ustawia_silnik			—	1	Code CLI wyłącza dopisanie historii po ponownym podłączeniu kanału Remote Control; ustawiane wewnętrznie przy relaunchu.
 CLAUDE_BRIDGE_REATTACH_OUTBOUND_ONLY	ustawia_silnik			—	1	Code CLI ogranicza ponownie podłączone połączenie Remote Control do ruchu wychodzącego; ustawiane wewnętrznie przy relaunchu.
-CLAUDE_BRIDGE_REATTACH_OWNER_ACCT	ustawia_silnik			—	UUID konta	Code CLI przenosi identyfikator konta właściciela sesji mostu przy ponownym podłączeniu; to dane konta, nie do ręcznej konfiguracji.
-CLAUDE_BRIDGE_REATTACH_OWNER_ORG	ustawia_silnik			—	UUID organizacji	Code CLI przenosi identyfikator organizacji właściciela sesji mostu przy ponownym podłączeniu; dane konta ustawiane wewnętrznie.
+CLAUDE_BRIDGE_REATTACH_OWNER_ACCT	ustawia_silnik			—	UUID konta	Code CLI przenosi identyfikator konta właściciela sesji kanału Remote Control przy ponownym podłączeniu; to dane konta, nie do ręcznej konfiguracji.
+CLAUDE_BRIDGE_REATTACH_OWNER_ORG	ustawia_silnik			—	UUID organizacji	Code CLI przenosi identyfikator organizacji właściciela sesji kanału Remote Control przy ponownym podłączeniu; dane konta ustawiane wewnętrznie.
 CLAUDE_BRIDGE_REATTACH_SEQ	ustawia_silnik			—	liczba całkowita	Numer sekwencji zdarzeń, od którego połączenie Remote Control wznawia sesję po restarcie; ustawia Code CLI.
-CLAUDE_BRIDGE_REATTACH_SESSION	ustawia_silnik			—	identyfikator sesji	Identyfikator sesji mostu Remote Control, do której podłącza się proces po relaunchu; ustawia Code CLI.
+CLAUDE_BRIDGE_REATTACH_SESSION	ustawia_silnik			—	identyfikator sesji	Identyfikator sesji kanału Remote Control, do której podłącza się proces po relaunchu; ustawia Code CLI.
 CLAUDE_CHROME_PERMISSION_MODE	ustawia_silnik			—	tryb uprawnień (np. skip_all_permission_checks)	Code CLI przekazuje natywnemu hostowi Chrome tryb uprawnień zgodny z bieżącą sesją; serwery Danaco nie mają przeglądarki ani rozszerzenia.
 CLAUDE_CODE_ACCOUNT_UUID	ustawia_silnik			—	UUID konta	Aplikacja-gospodarz podaje identyfikator konta tam, gdzie nie ma zapisanego logowania (telemetria, metadane); u nas konto wynika z OAuth.
 CLAUDE_CODE_AGENT	ustawia_silnik			—	nazwa agenta	Code CLI ustawia ją sam z flagi --agent i zapisuje w pliku sesji; agentów wybieramy flagą lub ustawieniem agent, nie tą zmienną.
 CLAUDE_CODE_API_BASE_URL	zabronione			—	URL	Alternatywny adres bazowy API (obok ANTHROPIC_BASE_URL) także dla Files API; przekierowanie ruchu z tokenem OAuth poza api.anthropic.com narusza zasadę „tylko bezpośrednie API”.
 CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR	zabronione			—	numer deskryptora pliku	Przekazuje klucz API przez deskryptor pliku od aplikacji-gospodarza; Danaco używa subskrypcji OAuth, a klucz API wyłączyłby logowanie i rozliczenie subskrypcji.
-CLAUDE_CODE_BRIDGE_MCP_CARRIER	ustawia_silnik			—	1	Code CLI oznacza proces jako nośnik MCP mostu Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych.
+CLAUDE_CODE_BRIDGE_MCP_CARRIER	ustawia_silnik			—	1	Code CLI oznacza proces jako nośnik MCP kanału Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych.
 CLAUDE_CODE_BYOC_ENABLE_DATADOG	nie_dotyczy			—	0|1	Włącza Datadog w środowisku BYOC (zdalne wykonanie u klienta); nie używamy BYOC, a telemetria ma pozostać wyłączona.
 CLAUDE_CODE_CLASSIFIER_SUMMARY	domyslna			—	0|1	Wybiera, czy podsumowania klasyfikatora tła powstają modelem (llm) czy heurystyką; domyślnie heurystyka, która nie wywołuje dodatkowych zapytań.
 CLAUDE_CODE_CONTAINER_ID	ustawia_silnik			—	identyfikator kontenera	Środowisko zdalne podaje identyfikator kontenera (telemetria, kontrola właściciela katalogu tymczasowego); w sesjach lokalnych nieobecny.

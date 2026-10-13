@@ -165,7 +165,7 @@ MCP_PROTOCOL_NEGOTIATION	domyslna			—	auto|legacy	Sondowanie rewizji protokoł
 MCP_REMOTE_SERVER_CONNECTION_BATCH_SIZE	domyslna			—	liczba całkowita ≥ 1	Domyślnie 20 serwerów HTTP/SSE naraz; mamy ich kilka, więc bez zmiany.
 MCP_SDK_GENERATION	domyslna			—	v1|v2	Domyślnie działa środowisko v2; przypinanie `v1` wyłącza poprawki (np. sprawdzanie wystawcy OAuth), bez potrzeby.
 MCP_SERVER_CONNECTION_BATCH_SIZE	domyslna			—	liczba całkowita ≥ 1	Domyślnie 3 serwery stdio naraz; mamy ich kilka, więc bez zmiany.
-MCP_TIMEOUT	ustawic	60000		profil.zmienne	liczba ms 1000–600000	Limit czasu uruchomienia serwera MCP; w binarce domyślnie 30000 ms. 60000 daje zapas serwerom łączącym się przez sieć (mosty lex, `danaco-programs` przez SSH); zbyt niski limit usuwa narzędzia z sesji. Dziś 60000 w miejscach aplikacji.
+MCP_TIMEOUT	ustawic	60000		profil.zmienne	liczba ms 1000–600000	Limit czasu uruchomienia serwera MCP; w binarce domyślnie 30000 ms. 60000 daje zapas serwerom łączącym się przez sieć (serwery MCP i proxy LEX, `danaco-programs` przez SSH); zbyt niski limit usuwa narzędzia z sesji. Dziś 60000 w miejscach aplikacji.
 MCP_TOOL_TIMEOUT	ustawic	100000000	600000	profil.zmienne	liczba ms ≥ 1000	Całkowity czas wykonania narzędzia MCP. Właściciel i huby: zostaje domyślne ok. 28 h, bo `uruchom` ma limit do 24 h; wartość 600000 (10 min) dla profilu `asystent-aplikacji`, gdzie narzędzia są krótkie (dziś tak w miejscach aplikacji).
 SLASH_COMMAND_TOOL_CHAR_BUDGET	domyslna			—	liczba znaków	Budżet metadanych skilli to domyślnie 1% okna kontekstu; lista skilli Danaco mieści się w nim.
 TASK_MAX_OUTPUT_LENGTH	nie_dotyczy			—	liczba znaków	Usunięta w 2.1.277 razem z narzędziem TaskOutput; bez skutku.

@@ -106,3 +106,24 @@ Po pracy 1119 trafień w 117 plikach (w `app/` 94 w 37 plikach, wszystkie z wyj�
 ## Czego nie zrobiono
 
 Pozostała proza w `diagnostic-config/code-cli-config-variables.json`, `dokumentacja/danaco-code-cli-config/zrodla/**` (część) i dokumentach niehistorycznych w `dokumentacja/` nie została poprawiona: w trakcie pracy właściciel włączył blokadę pracy masowej (`/agent-edit-off`), która zabrania zamian seryjnych poza Edit plik po pliku, a odmowa jest granicą. Skrypt zamian (`$TMPDIR/nazwy.sed`) jest gotowy dla następnego wykonawcy po zdjęciu blokady. Jeden przebieg testów na commit; testy przeglądarkowe nie zostały powtórzone po poprawkach dokumentacji (zmiany tylko w dokumentach i w `kosz*.py`).
+
+## Proza i testy przeglądarkowe po kroku 4 (13.10, sesja d16dcb7a)
+
+Proza poprawiona plik po pliku (każde trafienie oceniane według funkcji; praca masowa była już dozwolona):
+
+| Plik | Zmiana |
+|---|---|
+| `diagnostic-config/code-cli-config-variables.json` | opis etapu wersji: „produkcja albo staging; w danych miejsca staging ma dotychczasową wartość „przedsionek”” |
+| `diagnostic-config/code-cli-config-index.json`, `zrodla/zalecenia/zmienne-spoza-indeksu.tsv` | „most(u) Remote Control” → „kanał(u) Remote Control” (zmienne `CLAUDE_*BRIDGE*`, 6 opisów); „gniazdo mostu MCP i pośrednika” → „gniazdo serwera MCP i vm-broker” |
+| `diagnostic-config/code-cli-config-index.json`, `zrodla/zalecenia/zmienne-narzedzia-agenci-sesje.tsv` | „mosty lex” → „serwery MCP i proxy LEX” |
+| `zrodla/buduj-katalog-code-cli.py` | 5 opisów zmiennych Danaco: „straż/straże” → „guard/guardy” (P-20) |
+| `zrodla/buduj-wykaz.py` | `PREFIKS_SILNIKA` → `PREFIKS_CODE_CLI`, zmienna `silnika` → `zmienna_code_cli` |
+| `zrodla/zasady-zalecen.md`, `schemat-konfiguracji-miejsca.md`, `schemat-drzewa-konfiguracji.md`, `podzial-pracy.md` | „straże” → „guardy”, „wtyczka miejsca” → „plugin miejsca”, „atrapa API” → „mock API” |
+
+Wzorzec kontrolny poprzedniego kroku (`\bmost[^a-z]`) pomijał odmiany („mostu”, „mosty”); dodano je do wyszukiwania: `\bmost(u|em|ów|y|ach|ami|om|ie|a)\b`.
+
+Zostają (wyjątki z tego pliku): klucze danych (`ustawia_silnik`, `wersja_silnika`, `tryby_silnika`, wartość `przedsionek`, kategorie `piaskownica-i-izolacja`, `wtyczki-i-marketplace`, `skille-wtyczki-i-polecenia`, `wtyczki_*`), nazwy katalogów `…/wtyczka` w migawkach stanu i paczkach, nazwy plików `opcje/silnik.json`, `wybor-zmiennych-silnika-cli.html`/`.json` oraz klucz `localStorage` strony wyboru (zmiana skasowałaby zapisane wybory właściciela), angielskie „most” (= większość) w opisach dostawcy, wzorzec `skrypty strażników` w regułach zamian generatora.
+
+Do przegenerowania w etapie E9 (repozytorium `danaco-config`, nie w tym etapie): `danaco-code-cli-config/opcje/code-cli.json` zawiera stare brzmienie 5 opisów z `buduj-katalog-code-cli.py` („straż serwera…”).
+
+Testy przeglądarkowe (brakujący krok E1): po krokach 1–4 nie były uruchamiane, a wersja `ef6f75d` trafiła na produkcję bez nich; 7 grup / 14 sprawdzeń nie przechodziło. Wszystkie były nieaktualne wobec zamierzonego, zatwierdzonego kodu (dowody: `96f756c` „Do rana”, `a2d9fdc` i `e1fd858` usuwanie działającego kontenera z oknem „Zatrzymać i usunąć…”, `f57bc52` 7. zakładka „Instrukcje i polityka”, `config_katalog.MODELE` 4 modele, brzmienie poziomów „ustawienia miejsca”/„zasada nadrzędna miejsca”, 4. flaga w grupie „Flagi cli”, potwierdzenie usunięcia rozmowy opisujące skutek). Poprawione tylko testy (`app/testy/przegladarka/*.cjs`), bez zmian kodu; sprawdzenia bezpieczeństwa zaostrzone (dokładne listy przycisków; pole wolnego tekstu liczone bez pól „dodaj wpis”; fokus na „Anuluj” i brak usunięcia przed potwierdzeniem zachowane).

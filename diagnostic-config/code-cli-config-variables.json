@@ -919,7 +919,7 @@
           "wartosc_biezaca": "admin"
         },
         "wersja": {
-          "opis": "Etap wersji Code CLI: produkcja (stabilna) lub przedsionek (staging; dotychczasowa nazwa etapu w danych miejsca).",
+          "opis": "Etap wersji Code CLI: produkcja (stabilna) albo staging; w danych miejsca staging ma dotychczasową wartość „przedsionek”.",
           "typ": "wybor",
           "wartosci": ["produkcja", "przedsionek"],
           "wartosc_biezaca": "produkcja"

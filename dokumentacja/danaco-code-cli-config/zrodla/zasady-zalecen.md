@@ -14,7 +14,7 @@ profili, miejsc, binarki ani niczego w `/danaco-server/danaco-config`. Nie wysy�
 - Konfiguracja warstwami: profil rodzaju `profile/<rodzaj>/profil.json` (pola `zmienne`, `ustawienia`, `argumenty`,
   pola sterujące) → plik miejsca (pola `zmienne`, `ustawienia`, model, wysiłek, reguły…) → złożone
   `miejsca/<projekt>/<miejsce>/{polecenie.json,ustawienia.json}` → polityka zarządzana serwera
-  `managed/<serwer>/managed-settings.json` (hooki straży, `env`). Sesje właściciela mają `DANACO_BEZ_POLITYKI_ZARZADZANEJ=1`
+  `managed/<serwer>/managed-settings.json` (hooki guardów, `env`). Sesje właściciela mają `DANACO_BEZ_POLITYKI_ZARZADZANEJ=1`
   (Code CLI nie widzi `/etc/claude-code`; hooki i zmienne przejęte do profilu).
 - Profile rodzajów: `sesja-wlasciciela-prosta` (terminal i aplikacja Claude właściciela, kont admin/agent),
   `sesja-wlasciciela-diagnostic`, `aplikacja-wlasciciela` i `aplikacja-wlasciciela-z-programami` (Hub, Console),

@@ -24,7 +24,7 @@ danaco-config/
 │   ├─ <projekt>/<miejsce>/instrukcja.md      treść instrukcji miejsca
 │   └─ wspolne/                               bloki współdzielone (zasady serwera, podstawa sesji właściciela)
 ├─ danaco-mcp-config/                         serwer MCP programów (docelowa nazwa: danaco-mcp-programs-config)
-└─ danaco-serwer-config/                      hooki (m.in. zgoda_uprawnien.py, zmiana_katalogu.py), straże, systemd, AppArmor, wdrożenie,
+└─ danaco-serwer-config/                      hooki (m.in. zgoda_uprawnien.py, zmiana_katalogu.py), guardy, systemd, AppArmor, wdrożenie,
                                               wykazy README, okno-c/ (zmiany przygotowane do okna restartów, do kosza po oknie)
 ```
 
@@ -64,7 +64,7 @@ danaco-config (repozytorium na serwerze; ten sam stan na obu serwerach)
 
 ```
 A1 AUDYT (tylko odczyt)  ─► raporty W1…W7, plan naprawczy
-A2 REALIZACJA            ─► własność plików: W1 dane i katalog · W2 infrastruktura · W3 i W4 panel · W5 kod i straże · W6 aplikacje · W7 dokumentacja
+A2 REALIZACJA            ─► własność plików: W1 dane i katalog · W2 infrastruktura · W3 i W4 panel · W5 kod i guardy · W6 aplikacje · W7 dokumentacja
 B1 WERYFIKACJA           ─► jedyny weryfikator (Opus 5-5): wykonanie wobec planu i rejestru decyzji
 B2 DEBUGOWANIE           ─► wyłącznie czytanie i poprawianie, bez testów
 C  ZAMKNIĘCIE            ─► jeden przebieg testów przed commitem · jeden commit · wydanie · raport końcowy

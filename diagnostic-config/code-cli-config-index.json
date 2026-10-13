@@ -6559,7 +6559,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "wszystkie gniazda uniksowe",
-   "zastosowanie_pl": "`false` — w sandboxie Nexusa jest gniazdo mostu MCP i pośrednika (`katalog_gniazda`)",
+   "zastosowanie_pl": "`false` — w sandboxie Nexusa jest gniazdo serwera MCP i vm-broker (`katalog_gniazda`)",
    "opis_en": "Let sandboxed commands connect to every Unix socket. On Linux and WSL2, the sandbox's seccomp filter blocks `socket(AF_UNIX, ...)` calls, so this is the only way to permit Unix sockets there. When the filter is missing, which `/sandbox` reports on its Dependencies tab, the sandbox doesn't block Unix-socket calls. See Set up Linux and WSL2 for where the filter comes from.",
    "nadpisania": "",
    "obecnie": {},
@@ -24084,7 +24084,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "profil.zmienne",
     "zakres": "liczba ms 1000–600000",
-    "uzasadnienie": "Limit czasu uruchomienia serwera MCP; w binarce domyślnie 30000 ms. 60000 daje zapas serwerom łączącym się przez sieć (mosty lex, `danaco-programs` przez SSH); zbyt niski limit usuwa narzędzia z sesji. Dziś 60000 w miejscach aplikacji."
+    "uzasadnienie": "Limit czasu uruchomienia serwera MCP; w binarce domyślnie 30000 ms. 60000 daje zapas serwerom łączącym się przez sieć (serwery MCP i proxy LEX, `danaco-programs` przez SSH); zbyt niski limit usuwa narzędzia z sesji. Dziś 60000 w miejscach aplikacji."
    }
   },
   {
@@ -29290,7 +29290,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "tekst",
-    "uzasadnienie": "Code CLI przekazuje nim grupowanie sesji przy ponownym podłączeniu mostu Remote Control po restarcie procesu; usuwa je z potomków."
+    "uzasadnienie": "Code CLI przekazuje nim grupowanie sesji przy ponownym podłączeniu kanału Remote Control po restarcie procesu; usuwa je z potomków."
    }
   },
   {
@@ -29311,7 +29311,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Code CLI wyłącza dopisanie historii po ponownym podłączeniu mostu Remote Control; ustawiane wewnętrznie przy relaunchu."
+    "uzasadnienie": "Code CLI wyłącza dopisanie historii po ponownym podłączeniu kanału Remote Control; ustawiane wewnętrznie przy relaunchu."
    }
   },
   {
@@ -29353,7 +29353,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "UUID konta",
-    "uzasadnienie": "Code CLI przenosi identyfikator konta właściciela sesji mostu przy ponownym podłączeniu; to dane konta, nie do ręcznej konfiguracji."
+    "uzasadnienie": "Code CLI przenosi identyfikator konta właściciela sesji kanału Remote Control przy ponownym podłączeniu; to dane konta, nie do ręcznej konfiguracji."
    }
   },
   {
@@ -29374,7 +29374,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "UUID organizacji",
-    "uzasadnienie": "Code CLI przenosi identyfikator organizacji właściciela sesji mostu przy ponownym podłączeniu; dane konta ustawiane wewnętrznie."
+    "uzasadnienie": "Code CLI przenosi identyfikator organizacji właściciela sesji kanału Remote Control przy ponownym podłączeniu; dane konta ustawiane wewnętrznie."
    }
   },
   {
@@ -29416,7 +29416,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "identyfikator sesji",
-    "uzasadnienie": "Identyfikator sesji mostu Remote Control, do której podłącza się proces po relaunchu; ustawia Code CLI."
+    "uzasadnienie": "Identyfikator sesji kanału Remote Control, do której podłącza się proces po relaunchu; ustawia Code CLI."
    }
   },
   {
@@ -29542,7 +29542,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1",
-    "uzasadnienie": "Code CLI oznacza proces jako nośnik MCP mostu Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych."
+    "uzasadnienie": "Code CLI oznacza proces jako nośnik MCP kanału Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych."
    }
   },
   {

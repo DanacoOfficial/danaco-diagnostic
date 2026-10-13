@@ -40,7 +40,7 @@ na obu serwerach te same; różnią się miejsca i ich obecne wartości.
 | `domyslna` | 475 | nie ustawiać, zostaje wartość Code CLI |
 | `nie_dotyczy` | 405 | nie dotyczy serwerów Danaco |
 | `ustawia_silnik` | 54 | ustawia Code CLI albo uruchamiacz w czasie działania |
-| `zabronione` | 61 | nie wolno ustawiać (psuje logowanie, straże, start sesji albo wysyła dane poza serwery) |
+| `zabronione` | 61 | nie wolno ustawiać (psuje logowanie, guardy, start sesji albo wysyła dane poza serwery) |
 | `do_decyzji` | 7 | czeka na decyzję właściciela — **nie wdrażać** do czasu decyzji |
 
 ## Pakiety
@@ -74,7 +74,7 @@ sprawdzenia, nie poleceniem do przepisania.
 2. Grupować zmiany po warstwie: najpierw profil rodzaju (obejmuje wiele miejsc), potem pojedyncze miejsca.
 3. Po każdej grupie `sudo danaco-code-cli zloz <projekt/miejsce>` dla każdego dotkniętego miejsca — złożenie robi próbę
    `system/init` i przy niezgodności samo przywraca poprzednią wersję.
-4. Kontrola prawdziwą drogą: dla sesji właściciela — pomiar zapytania przez atrapę API (`system[]`, narzędzia, atrybucja)
+4. Kontrola prawdziwą drogą: dla sesji właściciela — pomiar zapytania przez mock API (`system[]`, narzędzia, atrybucja)
    i jedna żywa sesja; dla miejsc aplikacji — wywołanie tak, jak robi to aplikacja (wynik, brak błędów startu).
 5. Bez commitów, wydań i zmian binarki; bez pozycji `do_decyzji`; bez wpisywania sekretów (tokeny i klucze tylko jako ścieżki do
    plików w `/etc/danaco/secrets`, i tylko tam, gdzie zalecenie tego wymaga).
@@ -83,7 +83,7 @@ sprawdzenia, nie poleceniem do przepisania.
 ## Pozycje wymagające kontroli przed wdrożeniem
 
 - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` — według binarki wyłącza też pobieranie flag funkcji i bootstrap konta; przed
-  wdrożeniem na wszystkie miejsca porównać `system/init` i zapytanie (atrapa API) z nią i bez niej.
+  wdrożeniem na wszystkie miejsca porównać `system/init` i zapytanie (mock API) z nią i bez niej.
 - `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` — polityka ma `50000`, ale sesje właściciela jej nie widzą (bwrap); sprawdzić, czy
   instrukcja serwera `danaco-programs` (~17 000 znaków) nie jest obcinana w sesjach właściciela.
 - `CLAUDE_CODE_SUBAGENT_MODEL=sonnet` z `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` — tylko sesje właściciela; sprawdzić żywym

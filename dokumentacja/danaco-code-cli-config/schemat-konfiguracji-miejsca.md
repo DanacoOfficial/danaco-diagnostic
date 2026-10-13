@@ -44,7 +44,7 @@ danaco-config/
     <projekt>/<miejsce>/instrukcja.md   treść instrukcji systemowej miejsca (podstawa)
     wspolne/<nazwa>.md                  bloki współdzielone (np. zasady serwera), wskazywane z instrukcja.json
   danaco-mcp-programs-config/           serwery MCP (dziś danaco-mcp-config) i przydziały programów
-  danaco-serwer-config/                 hooki, straże, zasady serwera, systemd
+  danaco-serwer-config/                 hooki, guardy, zasady serwera, systemd
 ```
 
 ## Pliki miejsca
@@ -147,7 +147,7 @@ w miejscach docelowych polityka leży w `polityka.json`, a podanie jej w obu mie
   "agenci_wbudowani": false
 }
 ```
-`skille` i `agenci` → wtyczka miejsca (`--plugin-dir`), `polecenia` → katalog `--add-dir`. Definicje agentów leżą w
+`skille` i `agenci` → plugin miejsca (`--plugin-dir`), `polecenia` → katalog `--add-dir`. Definicje agentów leżą w
 katalogu miejsca `agenci/<nazwa>.md` (jeśli są własne) albo w szablonie, z którego je skopiowano.
 
 ### `instrukcja.json` — instrukcja systemowa
