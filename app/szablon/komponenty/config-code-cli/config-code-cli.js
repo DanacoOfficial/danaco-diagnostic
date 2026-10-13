@@ -150,7 +150,9 @@ function wartoscStartowa(p, dane) {
   const s = p.starty && typeof p.starty === "object" ? p.starty : p.start;
   if (s && typeof s === "object" && !Array.isArray(s) && ("wlasciciel" in s || "aplikacje" in s)) {
     const projekt = String(dane.id || "").split("/")[0];
-    const w = s[projekt === "wlasciciel" ? "wlasciciel" : "aplikacje"];
+    // Klucze wartości startowej w katalogu to „wlasciciel” i „aplikacje”; projekt sesji Danaco Official nazywa się „danaco-official”
+    // (dawniej „wlasciciel”), reszta to projekty aplikacji.
+    const w = s[projekt === "danaco-official" || projekt === "wlasciciel" ? "wlasciciel" : "aplikacje"];
     return w === undefined ? null : w;
   }
   return s === undefined ? null : s;
