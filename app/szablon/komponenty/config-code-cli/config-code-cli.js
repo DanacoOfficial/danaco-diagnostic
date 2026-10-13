@@ -34,7 +34,7 @@ const EDYTORY_ZASOBOW = {
   "narzedzia.json|mcp": "serwerów MCP", "narzedzia.json|programy": "serwerów MCP i programów", "instrukcja.json|podstawa": "instrukcji miejsca", "instrukcja.json|bloki": "instrukcji miejsca",
 };
 
-const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), zwiniete: new Set(), ukryte: true, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), menu: null, ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function wyczyscZmiany() {
   stanCodeCli.zmiany.clear();
@@ -46,7 +46,7 @@ function wyczyscZmiany() {
 
 function przygotujStanCodeCli(dane) {
   if (stanCodeCli.miejsce === dane.id && stanCodeCli.baza === dane.wersja) return;
-  if (stanCodeCli.miejsce !== dane.id) stanCodeCli.zwiniete.clear();
+  if (stanCodeCli.miejsce !== dane.id) stanCodeCli.menu = null;
   wyczyscZmiany();
   Object.assign(stanCodeCli, { miejsce: dane.id, baza: dane.wersja });
 }
@@ -333,100 +333,6 @@ function poziomWidok(p, poziom, blokada) {
   ];
 }
 
-/* Pozycje bieżącej sekcji: identyfikator → grupa i ukrycie (do przejścia od pozycji wyliczanej do pola, przy którym się ją ustawia). */
-const indeksPozycji = new Map();
-
-function przejdzDoPozycji(id) {
-  const cel = indeksPozycji.get(id);
-  if (!cel) return;
-  stanCodeCli.zwiniete.delete(cel.grupa);
-  if (cel.ukryta) stanCodeCli.ukryte = true;
-  odswiezWidok();
-  setTimeout(() => {
-    const el = document.getElementById(idPozycji({ id }));
-    if (!el) return;
-    el.scrollIntoView({ block: "center" });
-    const kontrolka = el.querySelector("input, select, textarea");
-    if (kontrolka) kontrolka.focus();
-  }, 0);
-}
-
-function pozycjaWidok(x) {
-  const { p, biezaca, start, blokada, poziom } = x;
-  const idOpisu = idPozycji(p) + "-opis";
-  const w = stanCodeCli.zmiany.has(p.id) ? stanCodeCli.zmiany.get(p.id) : biezaca;
-  const zmieniona = maZmiane(p.id);
-  const blad = stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null;
-  const decyzja = ETYKIETY_DECYZJI[p.decyzja];
-  return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
-    h("div", { klasa: "config-code-cli-naglowek-pozycji" },
-      h("span", { klasa: "config-code-cli-nazwa" }, p.nazwa),
-      decyzja ? plakietka(decyzja[0], decyzja[1], null) : null,
-      zmieniona ? plakietka("info", "Zmieniona", "Zmiana czeka na podgląd i zapis.") : null,
-      blokada ? plakietka("neutralna", "Zablokowana", null) : null),
-    h("dl", { klasa: "config-code-cli-opis", id: idOpisu },
-      h("div", null, h("dt", null, "Co to robi"), h("dd", null, p.co_robi || "Brak opisu.")),
-      h("div", null, h("dt", null, "Co polecam"), h("dd", null, p.polecam || "Brak zalecenia.")),
-      h("div", null, h("dt", null, "Dlaczego"), h("dd", null, p.dlaczego || "Brak uzasadnienia."))),
-    h("p", { klasa: "config-code-cli-wartosci" },
-      h("span", null, "Bieżąca: ", h("strong", null, pokazPozycje(p, biezaca))),
-      h("span", null, "Startowa: ", h("strong", null, pokazPozycje(p, start))),
-      h("span", { klasa: "config-code-cli-techniczna" }, p.id)),
-    poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
-    blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
-    blokada && p.zrodlo_id && indeksPozycji.has(p.zrodlo_id) ? h("p", { klasa: "config-code-cli-zrodlo", klucz: "code-cli|zrodlo|" + p.id }, h("button", {
-      type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|zrodlo-przycisk|" + p.id, etykieta: "Przejdź do pola: " + p.zrodlo_nazwa,
-      opis: "Przewija do pola, przy którym ustawia się tę wartość.", onclick: () => przejdzDoPozycji(p.zrodlo_id),
-    }, "Przejdź do pola „" + p.zrodlo_nazwa + "”")) : null,
-    EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] ? h("p", { klasa: "config-code-cli-podpowiedz", klucz: "code-cli|edytor|" + p.id },
-      "Tę wartość można też zmienić w oknie edycji " + EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] + " w zakładce Danaco Config.") : null,
-    p.start_uwaga ? h("p", { klasa: "config-code-cli-powod" }, p.start_uwaga) : null,
-    h("div", { klasa: "config-code-cli-sterowanie" },
-      kontrolka(p, w, biezaca, blokada, idOpisu),
-      h("button", {
-        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|start|" + p.id, disabled: blokada || rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start)) ? true : null,
-        etykieta: "Wartość startowa: " + p.nazwa, opis: "Ustawia wartość startową z katalogu Code CLI dla tego rodzaju miejsca (brak wartości oznacza usunięcie klucza).", onclick: () => ustaw(p, biezaca, start),
-      }, "Wartość startowa"),
-      h("button", {
-        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|usun|" + p.id, disabled: blokada || w === null || w === undefined ? true : null,
-        etykieta: "Usuń: " + p.nazwa, opis: "Usuwa klucz z pliku miejsca; Code CLI użyje wtedy swojej wartości domyślnej.", onclick: () => ustaw(p, biezaca, null),
-      }, "Usuń")),
-    blad ? h("p", { klasa: "config-code-cli-blad", rola: "alert" }, blad) : null);
-}
-
-function ukrytaDomyslnie(p) {
-  return p.ukryta_domyslnie === true || UKRYTE_DECYZJE.has(p.decyzja);
-}
-
-function pasuje(x, wzorzec, f) {
-  const { p } = x;
-  if (!stanCodeCli.ukryte && ukrytaDomyslnie(p) && !maZmiane(p.id)) return false;
-  if (f.grupa === "do-decyzji" && p.decyzja !== "do_decyzji") return false;
-  if (f.grupa === "zmienione" && !maZmiane(p.id) && rowne(wartoscDoWyslania(p, x.biezaca), wartoscDoWyslania(p, x.start))) return false;
-  if (!wzorzec) return true;
-  return [p.nazwa, p.id, p.co_robi, p.polecam, p.dlaczego].some((t) => pasujeDoTekstu(t, wzorzec));
-}
-
-function grupaWidok(g, tytuly, rozwiniete) {
-  const klucz = "config-code-cli-grupa|" + g.id;
-  // Grupy są domyślnie rozwinięte: właściciel widzi od razu wszystkie pozycje miejsca; zwinięcie grupy zapamiętuje stan.
-  const otwarta = rozwiniete || !stanCodeCli.zwiniete.has(g.id);
-  const zmienione = g.pozycje.filter((x) => maZmiane(x.p.id)).length;
-  return h("details", {
-    klasa: "config-code-cli-grupa", klucz, open: otwarta ? true : null,
-    ontoggle: (e) => {
-      if (rozwiniete) return;
-      const teraz = e.currentTarget.open;
-      if (teraz === !stanCodeCli.zwiniete.has(g.id)) return;
-      if (teraz) stanCodeCli.zwiniete.delete(g.id); else stanCodeCli.zwiniete.add(g.id);
-      odswiezWidok();
-    },
-  },
-  h("summary", { klasa: "config-code-cli-tytul-grupy" }, h("span", null, tytulGrupy(g.id, tytuly)), h("span", { klasa: "config-code-cli-licznik" }, ilosc(g.pozycje.length, "pozycja", "pozycje", "pozycji")),
-    zmienione ? plakietka("info", ilosc(zmienione, "zmiana", "zmiany", "zmian"), null) : null),
-  otwarta ? h("ul", { klasa: "config-code-cli-lista-pozycji" }, g.pozycje.map(pozycjaWidok)) : null);
-}
-
 function zmianyDoWyslania(pozycje) {
   const wynik = {};
   for (const x of pozycje) if (stanCodeCli.zmiany.has(x.p.id)) wynik[PRZEDROSTEK_POLA + x.p.id] = wartoscDoWyslania(x.p, stanCodeCli.zmiany.get(x.p.id));
@@ -491,53 +397,222 @@ function pasekDzialan(dane, pozycje, serwerZapisu) {
   stanCodeCli.podglad ? blokPodgladuCodeCli(stanCodeCli.podglad, serwerZapisu) : null];
 }
 
+/* Pozycje bieżącej sekcji: identyfikator → grupa i ukrycie (do przejścia od pozycji wyliczanej do pola, przy którym się ją ustawia). */
+const indeksPozycji = new Map();
+
+function przejdzDoPozycji(id) {
+  const cel = indeksPozycji.get(id);
+  if (!cel) return;
+  stanCodeCli.menu = "grupa:" + cel.grupa;
+  if (cel.ukryta) stanCodeCli.ukryte = true;
+  odswiezWidok();
+  setTimeout(() => {
+    const el = document.getElementById(idPozycji({ id }));
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    const kontrolka = el.querySelector("input, select, textarea");
+    if (kontrolka) kontrolka.focus();
+  }, 0);
+}
+
+/* ---------- Menu: stałe widoki i grupy katalogu; każda pozycja jest zwartym wierszem formularza z opisem dla nas i skutkiem wybranej wartości ---------- */
+const MENU_STALE = [
+  { id: "uwaga", tekst: "Wymaga uwagi", opis: "Pozycje do Twojej decyzji i pozycje, których obecna wartość różni się od zalecanej." },
+  { id: "ustawione", tekst: "Ustawione w tym miejscu", opis: "Pozycje, które mają wartość w plikach tego miejsca albo w jego zasadzie nadrzędnej." },
+  { id: "zmienione", tekst: "Niezapisane zmiany", opis: "Pozycje zmienione w panelu, które czekają na zapis." },
+  { id: "wszystkie", tekst: "Wszystkie pozycje", opis: "Pełna lista pozycji Code CLI tego miejsca." },
+];
+
+function ustawiona(x) {
+  const w = x.biezaca;
+  return !(w === null || w === undefined || (x.p.rodzaj === "narzedzie" && w === false));
+}
+
+function rozniSieOdZalecanej(x) {
+  return !x.blokada && x.p.decyzja === "ustawic" && !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start));
+}
+
+function wymagaUwagi(x) {
+  return !x.blokada && (x.p.decyzja === "do_decyzji" || rozniSieOdZalecanej(x));
+}
+
+function grupaPozycji(x) {
+  return x.p.grupa || "inne";
+}
+
+function wMenu(x, menu) {
+  if (menu === "uwaga") return wymagaUwagi(x);
+  if (menu === "ustawione") return ustawiona(x) || maZmiane(x.p.id);
+  if (menu === "zmienione") return maZmiane(x.p.id);
+  if (menu === "wszystkie") return true;
+  return grupaPozycji(x) === String(menu).replace(/^grupa:/, "");
+}
+
+function ukrytaDomyslnie(p) {
+  return p.ukryta_domyslnie === true || UKRYTE_DECYZJE.has(p.decyzja);
+}
+
+function widocznaPozycjaCodeCli(x) {
+  return stanCodeCli.ukryte || !ukrytaDomyslnie(x.p) || maZmiane(x.p.id) || ustawiona(x);
+}
+
+function pasujeDoWzorca(x, wzorzec) {
+  const p = x.p;
+  return [p.nazwa, p.id, p.co_robi, p.polecam, p.dlaczego, p.dla_nas].some((t) => pasujeDoTekstu(t, wzorzec));
+}
+
+/* Skutek wybranej wartości z katalogu (`skutki`): przełącznik — `true`/`false`, wybór — klucz wartości, tekst i JSON — `ustawione`/`puste`. */
+function skutekWartosci(p, w) {
+  const s = p.skutki;
+  if (!s || typeof s !== "object") return null;
+  if (w === null || w === undefined || w === "") return s.puste || (p.typ === "logiczny" ? s.false : null) || null;
+  if (p.typ === "logiczny") return s[jakoLogiczna(w) ? "true" : "false"] || null;
+  if (p.typ === "wybor") return s[String(w)] || null;
+  if (p.typ === "liczba") return null;
+  return s.ustawione || null;
+}
+
+function krotko(t, n) {
+  const s = String(t || "");
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}
+
+/* Lista wyboru z opisem skutku przy każdej opcji (z `skutki` katalogu). */
+function opcjeZeSkutkiem(p) {
+  const s = p.skutki && typeof p.skutki === "object" ? p.skutki : {};
+  return Object.assign({}, p, { opcje: opcjeWyboru(p).map((o) => ({ wartosc: o.wartosc, etykieta: s[o.wartosc] ? o.etykieta + " — " + krotko(s[o.wartosc], 90) : o.etykieta })) });
+}
+
+function objasnienie(p, w, idOpisu) {
+  const s = p.skutki && typeof p.skutki === "object" ? p.skutki : null;
+  const skutek = skutekWartosci(p, w);
+  return h("div", { klasa: "config-code-cli-objasnienie", id: idOpisu },
+    p.dla_nas ? h("p", null, h("strong", null, "U nas: "), p.dla_nas) : null,
+    p.typ === "liczba" && s && (s.wiecej || s.mniej) ? h("p", null, h("strong", null, "Więcej: "), s.wiecej || "—", " ", h("strong", null, "Mniej: "), s.mniej || "—") : null,
+    skutek ? h("p", { klasa: "config-code-cli-skutek" }, h("strong", null, "Przy tej wartości: "), skutek) : null,
+    p.typ === "logiczny" && s && (s.true || s.false) && !skutek ? h("p", null, h("strong", null, "Włączone: "), s.true || "—", " ", h("strong", null, "Wyłączone: "), s.false || "—") : null,
+    !p.dla_nas && !s ? h("p", null, p.co_robi || "Brak opisu.") : null,
+    h("p", { klasa: "config-code-cli-zalecenie" }, h("strong", null, "Zalecenie: "), p.polecam || "brak", p.dlaczego ? " — " + p.dlaczego : ""));
+}
+
+function pozycjaWidok(x) {
+  const { p, biezaca, start, blokada, poziom } = x;
+  const idOpisu = idPozycji(p) + "-opis";
+  const w = stanCodeCli.zmiany.has(p.id) ? stanCodeCli.zmiany.get(p.id) : biezaca;
+  const zmieniona = maZmiane(p.id);
+  const blad = stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null;
+  const decyzja = ETYKIETY_DECYZJI[p.decyzja];
+  const jakZalecana = rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start));
+  return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona", blokada && "config-code-cli-pozycja-zablokowana"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
+    h("div", { klasa: "config-code-cli-wiersz" },
+      h("div", { klasa: "config-code-cli-etykieta" },
+        h("span", { klasa: "config-code-cli-co" }, p.co_robi || p.nazwa),
+        h("span", { klasa: "config-code-cli-nazwa" }, p.nazwa),
+        decyzja && p.decyzja !== "domyslna" ? plakietka(decyzja[0], decyzja[1], null) : null,
+        zmieniona ? plakietka("info", "Zmieniona", "Zmiana czeka na podgląd i zapis.") : null,
+        blokada ? plakietka("neutralna", "Zablokowana", null) : null),
+      h("div", { klasa: "config-code-cli-sterowanie" }, p.typ === "wybor" ? kontrolka(opcjeZeSkutkiem(p), w, biezaca, blokada, idOpisu) : kontrolka(p, w, biezaca, blokada, idOpisu)),
+      h("div", { klasa: "config-code-cli-zalecana" },
+        h("span", null, "Zalecane: ", h("strong", null, pokazPozycje(p, start))),
+        h("button", {
+          type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|start|" + p.id, disabled: blokada || jakZalecana ? true : null,
+          etykieta: "Ustaw zalecaną wartość: " + p.nazwa, opis: "Ustawia wartość zalecaną dla tego rodzaju miejsca (brak wartości oznacza usunięcie klucza).", onclick: () => ustaw(p, biezaca, start),
+        }, "Ustaw zalecaną"),
+        h("button", {
+          type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|usun|" + p.id, disabled: blokada || w === null || w === undefined ? true : null,
+          etykieta: "Usuń: " + p.nazwa, opis: "Usuwa klucz z pliku miejsca; Code CLI użyje wtedy swojej wartości domyślnej.", onclick: () => ustaw(p, biezaca, null),
+        }, "Usuń"))),
+    objasnienie(p, w, idOpisu),
+    poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
+    blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
+    blokada && p.zrodlo_id && indeksPozycji.has(p.zrodlo_id) ? h("p", { klasa: "config-code-cli-zrodlo", klucz: "code-cli|zrodlo|" + p.id }, h("button", {
+      type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|zrodlo-przycisk|" + p.id, etykieta: "Przejdź do pola: " + p.zrodlo_nazwa,
+      opis: "Przewija do pola, przy którym ustawia się tę wartość.", onclick: () => przejdzDoPozycji(p.zrodlo_id),
+    }, "Przejdź do pola „" + p.zrodlo_nazwa + "”")) : null,
+    EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] ? h("p", { klasa: "config-code-cli-podpowiedz", klucz: "code-cli|edytor|" + p.id },
+      "Tę wartość można też zmienić w oknie edycji " + EDYTORY_ZASOBOW[p.plik + "|" + p.sciezka] + " w zakładce Danaco Config.") : null,
+    p.start_uwaga ? h("p", { klasa: "config-code-cli-powod" }, p.start_uwaga) : null,
+    blad ? h("p", { klasa: "config-code-cli-blad", rola: "alert" }, blad) : null);
+}
+
+/* Zmiana wielu pozycji jednym kliknięciem (zalecane w grupie, włącz/wyłącz wszystkie): ta sama reguła co `ustaw`, jedno odświeżenie widoku. */
+function ustawWiele(pary) {
+  for (const [x, wartosc] of pary) {
+    stanCodeCli.surowe.delete(x.p.id);
+    stanCodeCli.numery.set(x.p.id, numer(x.p.id) + 1);
+    if (rowne(wartoscDoWyslania(x.p, wartosc), wartoscDoWyslania(x.p, x.biezaca))) stanCodeCli.zmiany.delete(x.p.id);
+    else stanCodeCli.zmiany.set(x.p.id, wartosc);
+  }
+  Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
+  odswiezWidok();
+}
+
+function akcjeGrupowe(lista) {
+  const edytowalne = lista.filter((x) => !x.blokada && !(x.p.lista_wyboru && tablica(x.p.opcje).length));
+  const doZalecanych = edytowalne.filter((x) => !rowne(wartoscDoWyslania(x.p, stanCodeCli.zmiany.has(x.p.id) ? stanCodeCli.zmiany.get(x.p.id) : x.biezaca), wartoscDoWyslania(x.p, x.start)));
+  const logiczne = edytowalne.filter((x) => x.p.typ === "logiczny");
+  const przycisk = (tekst, klucz, opis, pary) => h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|grupowo|" + klucz, disabled: pary.length ? null : true, opis, onclick: () => ustawWiele(pary) }, tekst + " (" + pary.length + ")");
+  return h("div", { klasa: "config-code-cli-akcje-grupowe", klucz: "code-cli|akcje-grupowe" },
+    przycisk("Ustaw zalecane", "zalecane", "Ustawia wartość zalecaną w każdej pokazanej pozycji, która ją ma inną.", doZalecanych.map((x) => [x, x.start])),
+    logiczne.length ? przycisk("Włącz wszystkie", "wlacz", "Włącza każdy pokazany przełącznik.", logiczne.map((x) => [x, true])) : null,
+    logiczne.length ? przycisk("Wyłącz wszystkie", "wylacz", "Wyłącza każdy pokazany przełącznik.", logiczne.map((x) => [x, false])) : null);
+}
+
+function menuWidok(pozycje, grupy, tytuly, aktywne) {
+  const przycisk = (id, tekst, opis, liczba, uwag) => h("button", {
+    type: "button", klasa: ["config-code-cli-menu-pozycja", aktywne === id && "config-code-cli-menu-aktywna"], klucz: "code-cli|menu|" + id, "aria-current": aktywne === id ? "true" : null, opis,
+    onclick: () => { stanCodeCli.menu = id; odswiezWidok(); },
+  }, h("span", null, tekst), h("span", { klasa: "config-code-cli-licznik" }, String(liczba)), uwag ? plakietka("uwaga", String(uwag), "Pozycje wymagające uwagi w tej grupie.") : null);
+  return h("nav", { klasa: "config-code-cli-menu", "aria-label": "Grupy ustawień Code CLI", klucz: "code-cli|menu" },
+    MENU_STALE.map((m) => przycisk(m.id, m.tekst, m.opis, pozycje.filter((x) => wMenu(x, m.id)).length, 0)),
+    h("p", { klasa: "config-code-cli-menu-naglowek" }, "Grupy"),
+    grupy.map((g) => przycisk("grupa:" + g.id, tytulGrupy(g.id, tytuly), "Pozycje grupy " + tytulGrupy(g.id, tytuly) + ".", g.pozycje.length, g.pozycje.filter(wymagaUwagi).length)));
+}
+
 /* Sekcja „Code CLI” ekranu miejsca. `dane` — odpowiedź `GET /api/danaco-config/miejsce` (`id`, `wersja`, `pliki`, `uklad`), `katalog` — odpowiedź katalogu opcji (klucz `code_cli`). */
 export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const kat = katalogCodeCli(katalog, dane);
-  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Każda pozycja konfiguracji Code CLI dla tego miejsca: prosty opis, wartość bieżąca i startowa. Zmiany przechodzą przez podgląd i okno potwierdzenia." };
+  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Ustawienia Code CLI tego miejsca: wybierz grupę z lewej, ustaw wartości w wierszach, na końcu jeden zapis wszystkich zmian." };
   if (!kat.jest) return blok(podstawa, komunikat("info", "Zaplecze nie podaje jeszcze katalogu Code CLI.", null));
   if (kat.niedostepny && !kat.pozycje.length) return blok(podstawa, komunikat("uwaga", kat.niedostepny, null));
   przygotujStanCodeCli(dane);
-  const pozycje = kat.pozycje.map((p) => ({
+  const wszystkie = kat.pozycje.map((p) => ({
     p, biezaca: kat.zMiejsca && "wartosc" in p ? p.wartosc : wartoscBiezaca(p, dane), start: kat.zMiejsca && "start" in p ? p.start : wartoscStartowa(p, dane), blokada: powodBlokady(p, dane),
     poziom: poziomBiezacy(p, dane, kat.zMiejsca),
   }));
   indeksPozycji.clear();
-  for (const x of pozycje) indeksPozycji.set(x.p.id, { grupa: x.p.grupa || "inne", ukryta: ukrytaDomyslnie(x.p) });
-  const f = filtrListy(KLUCZ_FILTRA);
-  const wzorzec = (f.tekst || "").trim();
-  const widoczne = pozycje.filter((x) => pasuje(x, wzorzec, f));
-  const ukrytych = pozycje.filter((x) => ukrytaDomyslnie(x.p)).length;
-  const rozwiniete = !!wzorzec || f.grupa !== "wszystkie";
-  // Bez limitu wyników: pokazane są wszystkie pasujące pozycje (katalog ma ponad 1000 pozycji na miejsce).
-  const pokazane = widoczne;
+  for (const x of wszystkie) indeksPozycji.set(x.p.id, { grupa: grupaPozycji(x), ukryta: ukrytaDomyslnie(x.p) });
+  const pozycje = wszystkie.filter(widocznaPozycjaCodeCli);
+  const ukrytych = wszystkie.length - pozycje.length;
   const grupy = new Map();
-  for (const x of pokazane) {
-    const g = x.p.grupa || "inne";
+  for (const x of pozycje) {
+    const g = grupaPozycji(x);
     if (!grupy.has(g)) grupy.set(g, { id: g, pozycje: [] });
     grupy.get(g).pozycje.push(x);
   }
-  const zmienionych = pozycje.filter((x) => maZmiane(x.p.id) || !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start))).length;
-  const doDecyzji = pozycje.filter((x) => x.p.decyzja === "do_decyzji").length;
-  const zablokowanych = pozycje.filter((x) => x.blokada).length;
+  const listaGrup = [...grupy.values()].sort((a, b) => tytulGrupy(a.id, kat.tytuly).localeCompare(tytulGrupy(b.id, kat.tytuly), "pl"));
+  if (!stanCodeCli.menu) stanCodeCli.menu = pozycje.some(wymagaUwagi) ? "uwaga" : "ustawione";
+  const f = filtrListy(KLUCZ_FILTRA);
+  const wzorzec = (f.tekst || "").trim();
+  const pokazane = wzorzec ? pozycje.filter((x) => pasujeDoWzorca(x, wzorzec)) : pozycje.filter((x) => wMenu(x, stanCodeCli.menu));
+  const tytulWidoku = wzorzec ? "Wyniki wyszukiwania" : (MENU_STALE.find((m) => m.id === stanCodeCli.menu) || {}).tekst || tytulGrupy(String(stanCodeCli.menu).replace(/^grupa:/, ""), kat.tytuly);
+  const zablokowanych = wszystkie.filter((x) => x.blokada).length;
   return blok(podstawa,
     dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.", null) : null,
-    h("div", { klasa: "config-code-cli-filtry", klucz: "code-cli|filtry" },
-      filtry({
-        klucz: KLUCZ_FILTRA, etykieta: "Pozycje Code CLI", listy: [], szukaj: "Szukaj pozycji Code CLI",
-        grupy: [
-          { wartosc: "wszystkie", tekst: "Wszystkie", liczba: pozycje.length, opis: "Wszystkie pozycje katalogu Code CLI." },
-          { wartosc: "zmienione", tekst: "Zmienione", liczba: zmienionych, opis: "Pozycje z niezapisaną zmianą albo z wartością inną niż startowa." },
-          { wartosc: "do-decyzji", tekst: "Do decyzji", liczba: doDecyzji, opis: "Pozycje, o których decyzję podejmuje właściciel." },
-        ],
-      }),
-      h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|ukryte", for: "config-code-cli-ukryte" },
-        h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
-        h("span", null, "Pokaż ukryte (" + ukrytych + ")"))),
     h("p", { klasa: "config-code-cli-podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
-      "Pozycji Code CLI w tym miejscu: " + pozycje.length + ((dane.pola || {}).konto ? " (konto " + dane.pola.konto + ")" : "") + ". "
-        + (widoczne.length ? "Pasujące pozycje: " + widoczne.length + "." : "Żadna pozycja nie pasuje do filtra.")
-        + " Można tu ustawić " + (pozycje.length - zablokowanych) + ", a " + zablokowanych + " ma blokadę z podanym powodem."),
-    h("div", { klasa: "config-code-cli-grupy", klucz: "code-cli|grupy" }, [...grupy.values()].map((g) => grupaWidok(g, kat.tytuly, rozwiniete))),
-    pasekDzialan(dane, pozycje, serwerZapisu));
+      "Pozycji Code CLI w tym miejscu: " + wszystkie.length + ((dane.pola || {}).konto ? " (konto " + dane.pola.konto + ")" : "") + ". "
+        + (pokazane.length ? "Pasujące pozycje: " + pokazane.length + "." : "Żadna pozycja nie pasuje.")
+        + " Można tu ustawić " + (wszystkie.length - zablokowanych) + ", a " + zablokowanych + " ma blokadę z podanym powodem."),
+    h("div", { klasa: "config-code-cli-uklad", klucz: "code-cli|uklad" },
+      menuWidok(pozycje, listaGrup, kat.tytuly, wzorzec ? null : stanCodeCli.menu),
+      h("div", { klasa: "config-code-cli-tresc", klucz: "code-cli|tresc" },
+        h("div", { klasa: "config-code-cli-filtry", klucz: "code-cli|filtry" },
+          filtry({ klucz: KLUCZ_FILTRA, etykieta: "Pozycje Code CLI", listy: [], szukaj: "Szukaj w opisach i nazwach", grupy: [] }),
+          h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|ukryte", for: "config-code-cli-ukryte" },
+            h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
+            h("span", null, "Pokaż pozycje, których u nas się nie ustawia (" + ukrytych + ")"))),
+        h("div", { klasa: "config-code-cli-naglowek-widoku", klucz: "code-cli|naglowek-widoku" }, h("h3", { klasa: "k-etykieta" }, tytulWidoku + " (" + pokazane.length + ")"), akcjeGrupowe(pokazane)),
+        pokazane.length ? h("ul", { klasa: "config-code-cli-lista-pozycji", klucz: "code-cli|lista|" + (wzorzec ? "szukaj" : stanCodeCli.menu) }, pokazane.map(pozycjaWidok))
+          : komunikat("info", stanCodeCli.menu === "uwaga" ? "Nic nie wymaga uwagi: każda pozycja do ustawienia ma wartość zalecaną." : "W tym widoku nie ma pozycji.", null),
+        pasekDzialan(dane, wszystkie, serwerZapisu))));
 }

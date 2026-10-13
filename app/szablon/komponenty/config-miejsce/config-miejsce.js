@@ -72,6 +72,26 @@ function blokZlozonej(dane) {
     ]) : komunikat("info", "Miejsce nie ma jeszcze konfiguracji złożonej na tym serwerze.", null));
 }
 
+/* Zakładki kont i miejsc konta: właściciel wybiera konto, potem jego miejsce (terminal, aplikacja…), i od razu ma konfigurację Code CLI tego miejsca. */
+const KOLEJNOSC_KONT = ["admin", "danaco-agent", "danaco-diagnostic"];
+
+function pasekKont(raport, id, kontoMiejsca) {
+  const konta = new Map();
+  for (const m of tablica(raport && raport.miejsca)) if (m && m.id && m.konto && !konta.has(m.id)) konta.set(m.id, m.konto);
+  if (kontoMiejsca && !konta.has(id)) konta.set(id, kontoMiejsca);
+  const biezace = konta.get(id);
+  if (!biezace) return null;
+  const pozycja = (k) => (KOLEJNOSC_KONT.includes(k) ? KOLEJNOSC_KONT.indexOf(k) : KOLEJNOSC_KONT.length);
+  const lista = [...new Set(konta.values())].sort((a, b) => pozycja(a) - pozycja(b) || a.localeCompare(b));
+  const miejscaKonta = (k) => [...konta].filter(([, kk]) => kk === k).map(([i]) => i)
+    .sort((a, b) => Number(b.endsWith("-terminal")) - Number(a.endsWith("-terminal")) || a.localeCompare(b));
+  const zakladka = (tekst, adres, aktywna, klucz) => h("a", { klasa: ["config-miejsce-zakladka", aktywna && "config-miejsce-zakladka-aktywna"], href: adres, "aria-current": aktywna ? "page" : null, klucz }, tekst);
+  return h("div", { klasa: "config-miejsce-konta", klucz: "config-miejsce|konta" },
+    h("nav", { klasa: "config-miejsce-zakladki", "aria-label": "Konta" }, lista.map((k) => zakladka(k, adresMiejscaConfig(miejscaKonta(k)[0]), k === biezace, "config-miejsce|konto|" + k))),
+    h("nav", { klasa: "config-miejsce-zakladki config-miejsce-zakladki-miejsc", "aria-label": "Miejsca konta " + biezace },
+      miejscaKonta(biezace).map((i) => zakladka(i.split("/").pop(), adresMiejscaConfig(i), i === id, "config-miejsce|miejsce|" + i))));
+}
+
 export function widokMiejscaConfig(t) {
   const baza = naglowekConfig(t.id, null, [{ tekst: "Raport", adres: adresDanacoConfig("raport") }, { tekst: t.id }]);
   baza.kicker = "Miejsce Code CLI";
@@ -92,10 +112,11 @@ export function widokMiejscaConfig(t) {
   return Object.assign(baza, {
     tresc: [
       m.blad ? komunikat("uwaga", m.blad + " Pokazuję dane sprzed chwili.", null) : null,
+      r.dane ? pasekKont(r.dane, t.id, (m.dane.pola || {}).konto) : null,
+      katalog.dane ? sekcjaCodeCli(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
       r.dane ? (wiersze.length ? wiersze.map(blokZgodnosci) : blok({ klucz: "config-miejsce-bez-uruchomien", tytul: "Zgodność", klasaTytulu: "k-tytul-karty" }, komunikat("info", "Raport nie zawiera tego miejsca: nie działa na serwerach z raportu i nie było uruchamiane.", null)))
         : ladowanie("Wczytuję zgodność miejsca…", "config-miejsce|zgodnosc"),
       katalog.dane ? blokKonfiguracji(m.dane, katalog) : blokKatalogOpcji(katalog),
-      katalog.dane ? sekcjaCodeCli(m.dane, katalog.dane, r.dane && r.dane.serwer_zapisu) : null,
       m.dane.uklad === "dawny" ? blokTresciMiejsca(m.dane) : null,
       blokZlozonej(m.dane),
       blok({ klucz: "config-miejsce-historia", tytul: "Ostatnie zmiany", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała historia", adres: adresDanacoConfig("historia") } }, listaZmian(m.dane.historia, r.dane && r.dane.serwer_zapisu, "Ta konfiguracja nie ma jeszcze zapisanych zmian.")),

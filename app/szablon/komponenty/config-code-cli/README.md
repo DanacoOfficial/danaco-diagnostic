@@ -2,18 +2,23 @@
 
 ## Cel
 Sekcja „Code CLI” na stronie miejsca Code CLI (`#/danaco-config/miejsce/<projekt>/<miejsce>`): każda pozycja katalogu Code CLI
-(`danaco-code-cli-config/opcje/code-cli.json`; podawana przez zaplecze w kluczu `code_cli`
-odpowiedzi katalogu opcji) z trzema liniami prostego opisu
-(„Co to robi”, „Co polecam”, „Dlaczego”), nazwą techniczną, wartością bieżącą i startową, kontrolką według `typ` (`logiczny` — przełącznik,
-`wybor` — lista, `liczba` — pole liczby z `min`/`max`, `tekst` — pole, `json` — pole wielowierszowe z kontrolą składni w przeglądarce),
-przyciskami „Wartość startowa” i „Usuń”. Pozycje zabronione, wyliczane, nieedytowalne i z miejsc w dawnym układzie mają kontrolkę zablokowaną z powodem.
-Grupy (`grupa`, z polskim tytułem `tytul` z pola `grupy` katalogu) są zwijane; wyszukiwarka przeszukuje nazwę i prosty opis; filtr „Wszystkie / Zmienione / Do decyzji”; pozycje z decyzją
-`nie_dotyczy` i `ustawia_silnik` (wartości pola `decyzja` katalogu) są widoczne domyślnie (przełącznik „Pokaż ukryte” jest włączony); wyłączenie go chowa je. Podsumowanie pokazuje, ile pozycji katalogu można ustawić w miejscu, a ile ma blokadę z powodem.
+(`danaco-code-cli-config/opcje/code-cli.json`; podawana przez zaplecze w kluczu `code_cli` odpowiedzi katalogu opcji) jako zwarty formularz do przejścia
+z góry na dół. Układ: z lewej menu (widoki „Wymaga uwagi” — pozycje do decyzji i z wartością inną niż zalecana, „Ustawione w tym miejscu”, „Niezapisane zmiany”,
+„Wszystkie pozycje”, potem grupy katalogu z polskim tytułem, liczbą pozycji i liczbą pozycji wymagających uwagi); z prawej pozycje wybranego widoku.
+Domyślny widok: „Wymaga uwagi”, gdy coś jej wymaga, inaczej „Ustawione w tym miejscu”; wyszukiwarka (nazwa, opisy) pokazuje trafienia ze wszystkich grup.
+
+Wiersz pozycji: opis po polsku (`co_robi`) i nazwa techniczna, kontrolka według `typ` (`logiczny` — przełącznik, `wybor` — lista z opisem skutku przy każdej
+opcji, `liczba` — pole z `min`/`max`, `tekst` — pole, `json` — pole wielowierszowe z kontrolą składni), wartość zalecana dla rodzaju miejsca z przyciskami
+„Ustaw zalecaną” i „Usuń”. Pod wierszem zawsze widoczne objaśnienie z katalogu: „U nas” (`dla_nas`), skutek wybranej wartości (`skutki`: `true`/`false`,
+klucze wartości wyboru, `wiecej`/`mniej`, `ustawione`/`puste`) i zalecenie (`polecam`, `dlaczego`). Nad listą akcje grupowe dla pokazanych pozycji:
+„Ustaw zalecane”, „Włącz wszystkie”, „Wyłącz wszystkie” (z liczbą pozycji). Pozycje zabronione, wyliczane, nieedytowalne i z miejsc w dawnym układzie mają
+kontrolkę zablokowaną z powodem. Pozycje z decyzją `nie_dotyczy` i `ustawia_silnik` są domyślnie schowane, chyba że mają wartość albo zmianę; przełącznik je pokazuje.
+Pasek z liczbą zmian, podglądem i zapisem jest przyklejony do dołu ekranu. Podsumowanie pokazuje, ile pozycji można ustawić, a ile ma blokadę z powodem.
 
 Pozycje `skille` i `polecenia` (pole `lista_wyboru` z zaplecza, nazwy z katalogu `danaco-code-cli-config/skills/` i z list `polecenia` w `skille.json` miejsc) mają pola zaznaczenia
 z listy `opcje` zamiast surowego JSON; zapis idzie jako lista nazw (kolejność zaznaczania zostaje), a zaplecze odrzuca nazwy spoza katalogu skilli.
 
-Pozycja wyliczana przez składanie z innego pola (`zrodlo_id`, `zrodlo_nazwa` z zaplecza) ma przycisk „Przejdź do pola”, który otwiera grupę pola źródłowego i przewija do niego.
+Pozycja wyliczana przez składanie z innego pola (`zrodlo_id`, `zrodlo_nazwa` z zaplecza) ma przycisk „Przejdź do pola”, który wybiera w menu grupę pola źródłowego i przewija do niego.
 Pozycje z treścią mającą własne okno edycji (serwery MCP, programy, instrukcja miejsca) mają podpowiedź, gdzie ją można też zmienić. Pozycja z flagą `wielowierszowy`
 (np. dopisek właściciela do instrukcji) dostaje pole wielowierszowe.
 

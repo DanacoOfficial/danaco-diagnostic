@@ -250,7 +250,9 @@ POWOD_BEZ_PLIKU = "Ta pozycja dotyczy dawnych szablonów miejsc; w obecnym ukła
 POWOD_NIEEDYTOWALNA = "Tej pozycji nie ustawia się w panelu."
 POWOD_WYLICZANA = "Tę wartość Code CLI tworzy z innego pola tego miejsca, więc ustawia się ją tam."
 # Pola katalogu przenoszone do opisu bez zmian (prosty opis dla właściciela i pomocnicze dane kontrolek); nazwy pól pozycji katalogu się nie zmieniają.
-POLA_OPISU_CODE_CLI = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji", "wielowierszowy")
+# `dla_nas` (co pozycja znaczy na naszych serwerach) i `skutki` (skutek każdej wartości: true/false, wartości wyboru, wiecej/mniej, ustawione/puste) to objaśnienia dla właściciela.
+POLA_OPISU_CODE_CLI = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji", "wielowierszowy",
+                       "dla_nas", "skutki")
 
 
 def adres_pola_code_cli(identyfikator: str) -> str:

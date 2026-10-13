@@ -20,7 +20,7 @@ const adresMiejsca = (id) => "#/danaco-config/miejsce/" + encodeURIComponent(id)
 const okno = (strona) => strona.locator("#okno-akcji");
 
 const POZYCJE = [
-  { id: "ustawienie:autoCompactWindow", rodzaj: "ustawienie", nazwa: "autoCompactWindow", plik: "ustawienia.json", sciezka: "autoCompactWindow", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "Memory and context", decyzja: "do_decyzji", co_robi: "Ustala, przy jakiej długości rozmowy program zastępuje jej starszą część streszczeniem.", polecam: "Twoja decyzja: w aplikacjach proponuję 400 tysięcy jednostek tekstu; u siebie bez zmiany", dlaczego: "Wcześniejsze skracanie obniża koszt, ale nie mamy pomiarów wpływu na jakość.", typ: "liczba", min: 100000, max: 1000000, start: { wlasciciel: null, aplikacje: "400000" }, plik_polityki: "polityka.json", sciezka_polityki: "autoCompactWindow" },
+  { id: "ustawienie:autoCompactWindow", rodzaj: "ustawienie", nazwa: "autoCompactWindow", plik: "ustawienia.json", sciezka: "autoCompactWindow", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "Memory and context", decyzja: "do_decyzji", co_robi: "Ustala, przy jakiej długości rozmowy program zastępuje jej starszą część streszczeniem.", polecam: "Twoja decyzja: w aplikacjach proponuję 400 tysięcy jednostek tekstu; u siebie bez zmiany", dlaczego: "Wcześniejsze skracanie obniża koszt, ale nie mamy pomiarów wpływu na jakość.", typ: "liczba", min: 100000, max: 1000000, start: { wlasciciel: null, aplikacje: "400000" }, dla_nas: "U nas decyduje, kiedy długa rozmowa w aplikacji zostaje streszczona.", skutki: { wiecej: "Streszczenie później: więcej pamięci rozmowy, wyższy koszt.", mniej: "Streszczenie wcześniej: niższy koszt, mniej szczegółów." }, plik_polityki: "polityka.json", sciezka_polityki: "autoCompactWindow" },
   { id: "flaga:--input-format", rodzaj: "flaga", nazwa: "--input-format", plik: "flagi.json", sciezka: "ustaw.--input-format", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "flagi-cli", decyzja: "domyslna", co_robi: "Wybiera sposób podawania pytań w sesji bez rozmowy: zwykły tekst albo strumień wiadomości.", polecam: "Zostawić jak jest", dlaczego: "Zwykły tekst wystarcza.", typ: "wybor", wartosci: ["text", "stream-json"], start: { wlasciciel: null, aplikacje: null } },
   { id: "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", rodzaj: "zmienna", nazwa: "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", plik: "zmienne.json", sciezka: "ustaw.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "telemetria-i-prywatnosc", decyzja: "ustawic", co_robi: "Program wysyła do Anthropic dane niezbędne tylko pomocniczo: statystyki, raporty błędów, ankiety.", polecam: "Wyłączyć zbędny ruch do Anthropic", dlaczego: "Prywatność: jednym ustawieniem odcina wszystko poza rozmowami z modelem i logowaniem.", typ: "tekst", start: { wlasciciel: "1", aplikacje: "1" }, plik_polityki: "polityka.json", sciezka_polityki: "env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC" },
   { id: "zmienna:CLAUDE_CODE_EXTRA_BODY", rodzaj: "zmienna", nazwa: "CLAUDE_CODE_EXTRA_BODY", plik: "zmienne.json", sciezka: "ustaw.CLAUDE_CODE_EXTRA_BODY", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [{ opis: "Pole „system” zastępuje blok tożsamości; API odrzuca wtedy zapytania (429) i sesje nie startują.", wzorzec_json_klucz: "system" }], edytowalna: true, grupa: "model-effort-i-myslenie", decyzja: "domyslna", co_robi: "Dokleja własne dane do każdego zapytania wysyłanego do Anthropic.", polecam: "Zostawić jak jest — nie ustawiać", dlaczego: "Błędne użycie usuwa z zapytania blok tożsamości.", typ: "tekst", start: { wlasciciel: null, aplikacje: null } },
@@ -29,7 +29,7 @@ const POZYCJE = [
   { id: "flaga:--ax-screen-reader", rodzaj: "flaga", nazwa: "--ax-screen-reader", plik: "flagi.json", sciezka: "ustaw.--ax-screen-reader", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "flagi-cli", decyzja: "nie_dotyczy", co_robi: "Wyświetla odpowiedzi prostym tekstem bez ramek i animacji.", polecam: "Nie dotyczy naszych serwerów", dlaczego: "Serwery nie mają ekranu graficznego.", typ: "logiczny", start: { wlasciciel: null, aplikacje: null } },
   { id: "narzedzie:EndConversation", rodzaj: "narzedzie", nazwa: "EndConversation", plik: "narzedzia.json", sciezka: "wbudowane", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: false, grupa: "narzedzia-wbudowane", decyzja: "ustawia_silnik", co_robi: "Pozwala modelowi zakończyć rozmowę, gdy rozmówca jest uporczywie obraźliwy.", polecam: "Nie ruszać — program ustawia to sam", dlaczego: "Program zostawia je zawsze.", typ: "logiczny", start: { wlasciciel: true, aplikacje: true } },
   { id: "zdarzenie_hooka:PostToolUseFailure", rodzaj: "zdarzenie_hooka", nazwa: "PostToolUseFailure", plik: "hooki.json", sciezka: "dodatkowe.PostToolUseFailure", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "hooki", decyzja: "do_decyzji", co_robi: "Skrypt uruchamia się po nieudanym użyciu narzędzia.", polecam: "Twoja decyzja", dlaczego: "Brakuje pomiaru.", typ: "json", start: { wlasciciel: null, aplikacje: null } },
-  { id: "narzedzie:Agent", rodzaj: "narzedzie", nazwa: "Agent", plik: "narzedzia.json", sciezka: "wbudowane", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "narzedzia-wbudowane", decyzja: "ustawic", co_robi: "Pozwala modelowi powołać pomocnika (podagenta), który wykona część zadania osobno.", polecam: "Zostawić dostępne; w aplikacjach: wyłączyć", dlaczego: "Aplikacje pracują bez pomocników.", typ: "logiczny", start: { wlasciciel: true, aplikacje: false } },
+  { id: "narzedzie:Agent", rodzaj: "narzedzie", nazwa: "Agent", plik: "narzedzia.json", sciezka: "wbudowane", wyliczana: false, zabronione: false, powod: "", zakazane_wartosci: [], edytowalna: true, grupa: "narzedzia-wbudowane", decyzja: "ustawic", co_robi: "Pozwala modelowi powołać pomocnika (podagenta), który wykona część zadania osobno.", polecam: "Zostawić dostępne; w aplikacjach: wyłączyć", dlaczego: "Aplikacje pracują bez pomocników.", typ: "logiczny", start: { wlasciciel: true, aplikacje: false }, dla_nas: "Pomocnicy modelu w sesjach.", skutki: { true: "Model może powołać pomocnika do części zadania.", false: "Model pracuje sam, bez pomocników." } },
 ];
 // Zmienna ruchu pomocniczego stoi na poziomie polityki (polityka.json), a okno skracania rozmowy w pliku ustawień miejsca.
 const PLIKI = {
@@ -45,7 +45,7 @@ function jakZaplecze(p) {
   const powod = p.zabronione ? p.powod || "Pozycja zabroniona w katalogu Code CLI." : p.wyliczana ? p.powod || "Wartość wylicza składanie." : p.edytowalna ? null : p.powod || "Pozycja oznaczona w katalogu Code CLI jako nieedytowalna.";
   const opis = { pole: "code-cli:" + p.id, id: p.id, rodzaj: p.rodzaj, nazwa: p.nazwa, etykieta: p.nazwa, plik: p.plik, sciezka: p.sciezka, typ: p.typ, edytowalne: powod === null, powod,
     zabronione: p.zabronione, wyliczana: p.wyliczana, zakazane_wartosci: p.zakazane_wartosci, ukryta_domyslnie: ["nie_dotyczy", "ustawia_silnik"].includes(p.decyzja), starty: p.start,
-    co_robi: p.co_robi, polecam: p.polecam, dlaczego: p.dlaczego, grupa: p.grupa, decyzja: p.decyzja };
+    co_robi: p.co_robi, polecam: p.polecam, dlaczego: p.dlaczego, grupa: p.grupa, decyzja: p.decyzja, ...(p.dla_nas ? { dla_nas: p.dla_nas } : {}), ...(p.skutki ? { skutki: p.skutki } : {}) };
   if (p.sciezka_polityki) Object.assign(opis, { plik_polityki: p.plik_polityki, sciezka_polityki: p.sciezka_polityki });
   if (p.typ === "wybor") opis.opcje = p.wartosci.map((w) => ({ wartosc: w, etykieta: w }));
   if (p.typ === "liczba") Object.assign(opis, { min: p.min, max: p.max });
@@ -119,16 +119,14 @@ async function scenariuszCodeCli(przegladarka) {
   const sekcja = strona.locator('section[data-klucz="blok|config-code-cli"]');
   await sekcja.waitFor({ timeout: 15000 });
   wynik("code-cli: sekcja na stronie miejsca z tytułem", /Code CLI/.test(await tekst(sekcja.locator("h2, h3").first())));
-  wynik("code-cli: wszystkie pozycje katalogu widoczne domyślnie (także nie_dotyczy i ustawia_silnik)", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
-  wynik("code-cli: grupy domyślnie rozwinięte, wszystkie pozycje w drzewie (punkt 11)", (await strona.locator(".config-code-cli-grupa").count()) >= 4 && (await strona.locator(".config-code-cli-pozycja").count()) === POZYCJE.length);
+  const menu = strona.locator('nav[aria-label="Grupy ustawień Code CLI"]');
   wynik("code-cli: podsumowanie podaje liczbę pozycji miejsca", new RegExp("Pozycji Code CLI w tym miejscu: " + POZYCJE.length).test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
-  wynik("code-cli: tytuł grupy z katalogu po polsku", (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
+  wynik("code-cli: menu z widokami i grupami po polsku", (await menu.locator("button", { hasText: "Wymaga uwagi" }).count()) === 1 && (await menu.locator("button", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await menu.locator("button", { hasText: "Memory and context" }).count()) === 0);
+  wynik("code-cli: domyślnie widok „Wymaga uwagi”: pozycja do decyzji jest, zabroniona nie", /Wymaga uwagi/.test(await tekst(menu.locator('button[aria-current="true"]'))) && (await pozycja(strona, "ustawienie:autoCompactWindow").count()) === 1 && (await pozycja(strona, "flaga:--bare").count()) === 0);
+  await menu.locator("button", { hasText: "Flagi cli" }).click();
   await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
-  await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
-  await pozycja(strona, "flaga:--bare").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  wynik("code-cli: zwinięcie grupy chowa jej pozycje", (await pozycja(strona, "flaga:--bare").count()) === 0);
-  await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
-  await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
+  wynik("code-cli: grupa z menu pokazuje tylko swoje pozycje", (await pozycja(strona, "ustawienie:autoCompactWindow").count()) === 0 && (await pozycja(strona, "flaga:--input-format").count()) === 1);
+  wynik("code-cli: pozycje, których u nas się nie ustawia, domyślnie schowane", (await pozycja(strona, "flaga:--ax-screen-reader").count()) === 0);
   const zabroniona = pozycja(strona, "flaga:--bare");
   wynik("code-cli: pozycja zabroniona ma zablokowaną kontrolkę i powód", (await zabroniona.locator('input[type="checkbox"]').isDisabled()) && /wyłącza guardy serwera/.test(await tekst(zabroniona)) && /Zablokowana/.test(await tekst(zabroniona)));
   wynik("code-cli: pozycja wyliczana zablokowana z powodem", (await pozycja(strona, "flaga:--add-dir").locator("input").isDisabled()) && /wylicza składanie/.test(await tekst(pozycja(strona, "flaga:--add-dir"))));
@@ -138,8 +136,8 @@ async function scenariuszCodeCli(przegladarka) {
   const okno1 = pozycja(strona, "ustawienie:autoCompactWindow");
   await okno1.waitFor({ timeout: 5000 });
   const opis = await tekst(okno1);
-  wynik("szukanie po prostym opisie: jedna pozycja w rozwiniętej grupie", (await strona.locator(".config-code-cli-pozycja").count()) === 1);
-  wynik("pozycja: trzy linie prostego opisu, nazwa techniczna, bieżąca i startowa", /Co to robi/.test(opis) && /Co polecam/.test(opis) && /Dlaczego/.test(opis) && /ustawienie:autoCompactWindow/.test(opis) && /Bieżąca: 400000/.test(opis) && /Startowa: 400000/.test(opis), opis.slice(0, 400));
+  wynik("szukanie po prostym opisie: jedna pozycja", (await strona.locator(".config-code-cli-pozycja").count()) === 1);
+  wynik("pozycja: opis po polsku, nazwa techniczna, „u nas”, skutki więcej/mniej, zalecana wartość i zalecenie", /streszczeniem/.test(opis) && /autoCompactWindow/.test(opis) && /U nas: U nas decyduje/.test(opis) && /Więcej: Streszczenie później/.test(opis) && /Mniej: Streszczenie wcześniej/.test(opis) && /Zalecane: 400000/.test(opis) && /Zalecenie: Twoja decyzja/.test(opis), opis.slice(0, 500));
   const pole = okno1.locator('input[type="number"]');
   wynik("liczba: pole liczby z granicami z katalogu", (await pole.getAttribute("min")) === "100000" && (await pole.getAttribute("max")) === "1000000");
   await pole.fill("50");
@@ -155,14 +153,15 @@ async function scenariuszCodeCli(przegladarka) {
   const agent = pozycja(strona, "narzedzie:Agent");
   await agent.waitFor({ timeout: 5000 });
   wynik("narzędzie: przełącznik włączony, bo nazwa jest na liście wbudowanych", await agent.locator('input[role="switch"]').isChecked());
-  await agent.locator("button", { hasText: "Wartość startowa" }).click();
-  wynik("wartość startowa: dla miejsca aplikacji przełącznik wyłączony", !(await agent.locator('input[role="switch"]').isChecked()) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
+  wynik("skutek: przy włączonym przełączniku opis skutku tej wartości", /Przy tej wartości: Model może powołać pomocnika/.test(await tekst(agent)));
+  await agent.locator("button", { hasText: "Ustaw zalecaną" }).click();
+  wynik("wartość zalecana: dla miejsca aplikacji przełącznik wyłączony, skutek nowej wartości", !(await agent.locator('input[role="switch"]').isChecked()) && /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)) && /Przy tej wartości: Model pracuje sam/.test(await tekst(agent)));
 
   await szukaj(strona, "NONESSENTIAL_TRAFFIC");
   const ruch = pozycja(strona, "zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC");
   await ruch.waitFor({ timeout: 5000 });
   const przelacznikRuchu = ruch.locator('[data-klucz="code-cli|poziom|zmienna:CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] input');
-  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Gdzie zapisane: zasada nadrzędna miejsca/.test(await tekst(ruch)) && /Bieżąca: 1/.test(await tekst(ruch)) && (await przelacznikRuchu.isChecked()));
+  wynik("poziom: zmienna z polityki pokazuje poziom „polityka”, wartość z polityki i włączony przełącznik", /Gdzie zapisane: zasada nadrzędna miejsca/.test(await tekst(ruch)) && (await ruch.locator("input.config-code-cli-pole").inputValue()) === "1" && (await przelacznikRuchu.isChecked()));
   await przelacznikRuchu.uncheck();
   wynik("poziom: wyłączenie przełącznika przenosi zmienną do miejsca i liczy się jako zmiana", /Gdzie zapisane: zasada nadrzędna miejsca → ustawienia miejsca/.test(await tekst(ruch)) && /Zmiany Code CLI do sprawdzenia: 3\./.test(await stanZmian(strona)));
   await przelacznikRuchu.check();
@@ -177,17 +176,18 @@ async function scenariuszCodeCli(przegladarka) {
   wynik("zakazana wartość: wyczyszczenie pola znosi zmianę", /Zmiany Code CLI do sprawdzenia: 2\./.test(await stanZmian(strona)));
 
   await szukaj(strona, "");
-  await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Do decyzji/ }).click();
-  wynik("filtr „Do decyzji”: dwie pozycje", /Pasujące pozycje: 2\./.test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
-  await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Zmienione/ }).click();
+  await menu.locator("button", { hasText: "Niezapisane zmiany" }).click();
   const zmienione = await strona.locator(".config-code-cli-pozycja").evaluateAll((l) => l.map((e) => e.getAttribute("data-klucz")));
-  wynik("filtr „Zmienione”: obie zmienione pozycje", zmienione.includes("code-cli|pozycja|ustawienie:autoCompactWindow") && zmienione.includes("code-cli|pozycja|narzedzie:Agent"), JSON.stringify(zmienione));
-  await strona.locator('[aria-label="Pozycje Code CLI"] button', { hasText: /^Wszystkie/ }).click();
-  await strona.locator("#config-code-cli-ukryte").uncheck();
-  wynik("wyłączony przełącznik „Pokaż ukryte” chowa pozycje nie_dotyczy i ustawia_silnik", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
+  wynik("widok „Niezapisane zmiany”: obie zmienione pozycje", zmienione.includes("code-cli|pozycja|ustawienie:autoCompactWindow") && zmienione.includes("code-cli|pozycja|narzedzie:Agent") && zmienione.length === 2, JSON.stringify(zmienione));
+  await menu.locator("button", { hasText: "Wszystkie pozycje" }).click();
+  wynik("widok „Wszystkie pozycje” bez pozycji, których u nas się nie ustawia", new RegExp("Pasujące pozycje: " + WIDOCZNE + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
   await strona.locator("#config-code-cli-ukryte").check();
-  wynik("przełącznik „Pokaż ukryte” pokazuje wszystkie pozycje", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
+  wynik("przełącznik pokazuje także pozycje, których u nas się nie ustawia", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
   await strona.locator("#config-code-cli-ukryte").uncheck();
+  await menu.locator("button", { hasText: "Flagi cli" }).click();
+  await pozycja(strona, "flaga:--input-format").waitFor({ timeout: 5000 });
+  const przyciskZalecanych = strona.locator('[data-klucz="code-cli|grupowo|zalecane"]');
+  wynik("akcje grupowe: przycisk „Ustaw zalecane” z liczbą pozycji", /Ustaw zalecane \(\d+\)/i.test(await tekst(przyciskZalecanych)));
   wynik("code-cli: brak poziomego przewijania", await bezNadmiaru(strona));
 
   await strona.locator('[data-klucz="code-cli|podglad-przycisk"]').click();
@@ -228,7 +228,7 @@ async function scenariuszDawnegoUkladu(przegladarka) {
   await szukaj(strona, "streszczeniem");
   const p = pozycja(strona, "ustawienie:autoCompactWindow");
   await p.waitFor({ timeout: 5000 });
-  wynik("dawny układ: kontrolka i przyciski zablokowane", (await p.locator('input[type="number"]').isDisabled()) && (await p.locator('input[role="switch"]').isDisabled()) && (await p.locator("button", { hasText: "Wartość startowa" }).isDisabled()));
+  wynik("dawny układ: kontrolka i przyciski zablokowane", (await p.locator('input[type="number"]').isDisabled()) && (await p.locator('input[role="switch"]').isDisabled()) && (await p.locator("button", { hasText: "Ustaw zalecaną" }).isDisabled()));
   wynik("dawny układ: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
