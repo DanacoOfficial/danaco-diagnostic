@@ -1,22 +1,22 @@
 {
-  "opis": "Zmienne sterujące silnikiem Code CLI 2.1.296. Każda pozycja jest edytowalna z panelu Diagnostic. Zmienne trafiają do profilu sesji jako zmienne środowiskowe procesu silnika.",
+  "opis": "Zmienne sterujące Code CLI 2.1.296. Każda pozycja jest edytowalna z panelu Diagnostic. Zmienne trafiają do profilu sesji jako zmienne środowiskowe procesu Code CLI.",
   "wersja_silnika": "2.1.296",
-  "zrodlo": "Ekstrakcja z binarki (process.env + flagi konfiguracji) i próba automatyczna w 4 rundach (2026-10-11). Każda zmienna przetestowana indywidualnie na atrapa API z porównaniem wzorcowym.",
+  "zrodlo": "Ekstrakcja z binarki (process.env + flagi konfiguracji) i próba automatyczna w 4 rundach (2026-10-11). Każda zmienna przetestowana indywidualnie na mocku API z porównaniem wzorcowym.",
   "kategorie": {
     "oznaczenia": {
       "nazwa": "Oznaczenia i atrybucja",
-      "opis": "Kontrola informacji o dostawcy silnika w kontekście modelu, commitach i wyjściu sesji",
+      "opis": "Kontrola informacji o dostawcy modelu w kontekście modelu, commitach i wyjściu sesji",
       "zmienne": {
         "CLAUDE_CODE_ATTRIBUTION_HEADER": {
-          "opis": "Nagłówek rozliczeniowy dostawcy wstrzykiwany jako pierwszy blok system[0]. Zawiera wersję silnika (cc_version) i punkt wejścia (cc_entrypoint). Jest widoczny dla modelu jako tekst: 'x-anthropic-billing-header: cc_version=2.1.296.0d2; cc_entrypoint=sdk-cli;'",
+          "opis": "Nagłówek rozliczeniowy dostawcy wstrzykiwany jako pierwszy blok system[0]. Zawiera wersję Code CLI (cc_version) i punkt wejścia (cc_entrypoint). Jest widoczny dla modelu jako tekst: 'x-anthropic-billing-header: cc_version=2.1.296.0d2; cc_entrypoint=sdk-cli;'",
           "typ": "boolean_odwrotny",
           "wartosci": {"0": "wyłączony — cały blok system[0] z nagłówkiem rozliczeniowym znika z kontekstu modelu", "1": "włączony — model widzi nagłówek z wersją i punktem wejścia"},
           "domyslna": "1",
-          "zastosowanie": "Usunięcie oznaczeń dostawcy z kontekstu modelu. Przy wartości 0 model nie wie jaki silnik go uruchamia.",
+          "zastosowanie": "Usunięcie oznaczeń dostawcy z kontekstu modelu. Przy wartości 0 model nie wie, jaki program go uruchamia.",
           "efekt_proba": "system: -60 zn, usunięta linia x-anthropic-billing-header"
         },
         "CLAUDE_CODE_ENTRYPOINT": {
-          "opis": "Nazwa punktu wejścia silnika wyświetlana w nagłówku rozliczeniowym system[0]. Zmienia fragment cc_entrypoint= w nagłówku. Wpływa też na opis narzędzia AskUserQuestion (zmiana tekstu w zależności od kontekstu uruchomienia).",
+          "opis": "Nazwa punktu wejścia Code CLI wyświetlana w nagłówku rozliczeniowym system[0]. Zmienia fragment cc_entrypoint= w nagłówku. Wpływa też na opis narzędzia AskUserQuestion (zmiana tekstu w zależności od kontekstu uruchomienia).",
           "typ": "tekst",
           "wartosci_przykladowe": {"sdk-cli": "standardowy CLI", "claude-desktop": "aplikacja desktopowa", "claude-code-github-action": "akcja GitHub", "1": "niestandardowa wartość"},
           "domyslna": "sdk-cli",
@@ -40,7 +40,7 @@
           "efekt_proba": "runtime (nie zmienia zapytania API)"
         },
         "CLAUDE_CODE_REMOVE_PROMPT_STRINGS": {
-          "opis": "Tablica JSON ciągów tekstowych usuwanych z bloków promptu systemowego i opisów narzędzi. Silnik iteruje ciągi i zastępuje je pustym ciągiem (funkcja vke). NIE działa na blok tożsamości (wstrzykiwany osobną ścieżką XNn→Ays, poza obiegiem vke) ani na znacznik granicy dynamicznej (__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__). Po łacie binarki (treść tożsamości usunięta) ograniczenie bloku tożsamości jest nieistotne.",
+          "opis": "Tablica JSON ciągów tekstowych usuwanych z bloków promptu systemowego i opisów narzędzi. Code CLI iteruje ciągi i zastępuje je pustym ciągiem (funkcja vke). NIE działa na blok tożsamości (wstrzykiwany osobną ścieżką XNn→Ays, poza obiegiem vke) ani na znacznik granicy dynamicznej (__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__). Po łacie binarki (treść tożsamości usunięta) ograniczenie bloku tożsamości jest nieistotne.",
           "typ": "json_tablica",
           "wartosci_przykladowe": {"[\"Claude\",\"Anthropic\"]": "usuwa nazwy dostawcy z opisów narzędzi i promptu", "[\"Claude Code\"]": "usuwa nazwę produktu"},
           "domyslna": "",
@@ -70,23 +70,23 @@
           "efekt_proba": "messages: -17838 zn (instrukcje MCP, skille, agenci, sekrety, maszyny)"
         },
         "CLAUDE_CODE_DISABLE_POLICY_SKILLS": {
-          "opis": "Skille z polityki zarządzanej (managed-settings.json → skills). Silnik normalnie ładuje skille z sekcji skills polityki zarządzanej i wstrzykuje je do kontekstu.",
+          "opis": "Skille z polityki zarządzanej (managed-settings.json → skills). Code CLI normalnie ładuje skille z sekcji skills polityki zarządzanej i wstrzykuje je do kontekstu.",
           "typ": "boolean",
           "wartosci": {"1": "wyłączone — skille z polityki nie trafiają do kontekstu", "0": "włączone"},
           "domyslna": "",
-          "zastosowanie": "Wyłączenie skilli dostawcy z polityki zarządzanej. Nie wpływa na skille z katalogu wtyczki (--plugin-dir).",
+          "zastosowanie": "Wyłączenie skilli dostawcy z polityki zarządzanej. Nie wpływa na skille z katalogu pluginu (--plugin-dir).",
           "efekt_proba": "runtime (wpływ na ładowanie, nie na pierwsze zapytanie)"
         },
         "CLAUDE_CODE_DISABLE_CLAUDE_MDS": {
-          "opis": "Pliki CLAUDE.md — silnik normalnie szuka plików CLAUDE.md w katalogu roboczym, katalogu domowym i /etc/claude-code, wstrzykując ich treść do kontekstu jako instrukcje projektu/organizacji.",
+          "opis": "Pliki CLAUDE.md — Code CLI normalnie szuka plików CLAUDE.md w katalogu roboczym, katalogu domowym i /etc/claude-code, wstrzykując ich treść do kontekstu jako instrukcje projektu/organizacji.",
           "typ": "boolean",
-          "wartosci": {"1": "wyłączone — silnik nie czyta żadnych CLAUDE.md", "0": "włączone"},
+          "wartosci": {"1": "wyłączone — Code CLI nie czyta żadnych CLAUDE.md", "0": "włączone"},
           "domyslna": "",
           "zastosowanie": "Wyłączenie ładowania instrukcji z plików CLAUDE.md. Przydatne gdy instrukcje podaje się wyłącznie przez --system-prompt-file i --append-system-prompt-file.",
-          "efekt_proba": "runtime (zmiana zachowania silnika przy ładowaniu)"
+          "efekt_proba": "runtime (zmiana zachowania Code CLI przy ładowaniu)"
         },
         "CLAUDE_CODE_SKILL_PROPOSALS": {
-          "opis": "Propozycje skilli — silnik dodaje do system blok tekstu (~551 zn) z sekcją '# Saving skills' wyjaśniającą modelowi, że skille są tylko do odczytu i nie może ich tworzyć/zmieniać z poziomu sesji.",
+          "opis": "Propozycje skilli — Code CLI dodaje do system blok tekstu (~551 zn) z sekcją '# Saving skills' wyjaśniającą modelowi, że skille są tylko do odczytu i nie może ich tworzyć/zmieniać z poziomu sesji.",
           "typ": "boolean",
           "wartosci": {"1": "włączone — model widzi instrukcję o skillach (+551 zn w system)", "0": "wyłączone"},
           "domyslna": "",
@@ -110,22 +110,22 @@
           "efekt_proba": "messages: +41 zn ('Token usage: 0/980000; 980000 remaining')"
         },
         "CLAUDE_CODE_APPEND_PROMPT_HEAD": {
-          "opis": "Tekst dodawany na początek STANDARDOWEJ instrukcji systemowej. Działa tylko gdy silnik generuje instrukcję sam (bez --system-prompt-file). Gdy instrukcja jest zastąpiona przez --system-prompt-file, ten tekst nie ma się do czego dołączyć i jest ignorowany.",
+          "opis": "Tekst dodawany na początek STANDARDOWEJ instrukcji systemowej. Działa tylko, gdy Code CLI generuje instrukcję sam (bez --system-prompt-file). Gdy instrukcja jest zastąpiona przez --system-prompt-file, ten tekst nie ma się do czego dołączyć i jest ignorowany.",
           "typ": "tekst_wieloliniowy",
           "domyslna": "",
-          "zastosowanie": "Dodanie własnego tekstu na początek standardowej instrukcji silnika. NIE DZIAŁA w sesjach z --system-prompt-file (wszystkie sesje właściciela). Alternatywa: --append-system-prompt-file.",
+          "zastosowanie": "Dodanie własnego tekstu na początek standardowej instrukcji Code CLI. NIE DZIAŁA w sesjach z --system-prompt-file (wszystkie sesje właściciela). Alternatywa: --append-system-prompt-file.",
           "efekt_proba": "NIE DZIAŁA z --system-prompt-file (potwierdzone testem 'test 01' — tekst nie pojawił się w system)"
         },
         "CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT": {
-          "opis": "Zastąpienie standardowej instrukcji systemowej krótszą wersją wbudowaną w silnik. Działa tylko bez --system-prompt-file — gdy instrukcja jest już zastąpiona plikiem, ta zmienna jest ignorowana.",
+          "opis": "Zastąpienie standardowej instrukcji systemowej krótszą wersją wbudowaną w Code CLI. Działa tylko bez --system-prompt-file — gdy instrukcja jest już zastąpiona plikiem, ta zmienna jest ignorowana.",
           "typ": "boolean",
-          "wartosci": {"1": "uproszczona instrukcja (wbudowana w silnik)", "0": "standardowa instrukcja"},
+          "wartosci": {"1": "uproszczona instrukcja (wbudowana w Code CLI)", "0": "standardowa instrukcja"},
           "domyslna": "",
-          "zastosowanie": "Skrócenie standardowej instrukcji silnika. NIE DZIAŁA z --system-prompt-file.",
+          "zastosowanie": "Skrócenie standardowej instrukcji Code CLI. NIE DZIAŁA z --system-prompt-file.",
           "efekt_proba": "NIE DZIAŁA z --system-prompt-file (potwierdzone testem — instrukcja bez zmian)"
         },
         "CLAUDE_CODE_FORCE_MID_CONVERSATION_SYSTEM": {
-          "opis": "Wymuszanie aktualizacji instrukcji systemowej w trakcie trwającej rozmowy. Normalnie silnik ustala instrukcję na początku i nie zmienia jej. Ta zmienna pozwala na dynamiczne zmiany (np. po zmianie katalogu roboczego, załadowaniu nowych CLAUDE.md).",
+          "opis": "Wymuszanie aktualizacji instrukcji systemowej w trakcie trwającej rozmowy. Normalnie Code CLI ustala instrukcję na początku i nie zmienia jej. Ta zmienna pozwala na dynamiczne zmiany (np. po zmianie katalogu roboczego, załadowaniu nowych CLAUDE.md).",
           "typ": "boolean",
           "wartosci": {"1": "włączone — instrukcja systemowa może się zmienić w trakcie sesji", "0": "wyłączone — instrukcja ustalona na starcie"},
           "domyslna": "",
@@ -133,15 +133,15 @@
           "efekt_proba": "runtime (nie zmienia pierwszego zapytania API)"
         },
         "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": {
-          "opis": "Instrukcje piaskownicy (sandbox) w kontekście — dodaje ~7172 zn tekstu do wiadomości z instrukcjami obsługi błędów piaskownicy ('Operation not permitted', ograniczenia sieciowe, ścieżki). Zmienia też opis narzędzia Bash (dodaje opcję dangerouslyDisableSandbox).",
+          "opis": "Instrukcje sandboxa w kontekście — dodaje ~7172 zn tekstu do wiadomości z instrukcjami obsługi błędów sandboxa ('Operation not permitted', ograniczenia sieciowe, ścieżki). Zmienia też opis narzędzia Bash (dodaje opcję dangerouslyDisableSandbox).",
           "typ": "boolean",
-          "wartosci": {"1": "włączone — model widzi instrukcje piaskownicy i może używać dangerouslyDisableSandbox", "0": "wyłączone"},
+          "wartosci": {"1": "włączone — model widzi instrukcje sandboxa i może używać dangerouslyDisableSandbox", "0": "wyłączone"},
           "domyslna": "",
-          "zastosowanie": "Obsługa sesji z piaskownicą (sandbox). Gdy piaskownica jest aktywna, model musi wiedzieć jak obsłużyć odmowy. Bez piaskownicy: zbędne +7172 zn w kontekście.",
+          "zastosowanie": "Obsługa sesji z sandboxem. Gdy sandbox jest aktywny, model musi wiedzieć, jak obsłużyć odmowy. Bez sandboxa: zbędne +7172 zn w kontekście.",
           "efekt_proba": "messages: +7172 zn (instrukcje sandbox, retry z dangerouslyDisableSandbox); narzędzia: zmiana opisu Bash"
         },
         "CLAUDE_COWORK_MEMORY_INDEX_CONTENT": {
-          "opis": "Dołączanie TREŚCI pliku MEMORY.md do wiadomości. Normalnie silnik podaje tylko ścieżkę do pliku pamięci. Z tą zmienną wstrzykuje też zawartość MEMORY.md (~401 zn) jako blok system-reminder, żeby model miał pamięci od razu bez czytania pliku.",
+          "opis": "Dołączanie TREŚCI pliku MEMORY.md do wiadomości. Normalnie Code CLI podaje tylko ścieżkę do pliku pamięci. Z tą zmienną wstrzykuje też zawartość MEMORY.md (~401 zn) jako blok system-reminder, żeby model miał pamięci od razu bez czytania pliku.",
           "typ": "boolean",
           "wartosci": {"1": "włączone — treść MEMORY.md w wiadomościach", "0": "wyłączone — tylko ścieżka"},
           "domyslna": "",
@@ -155,15 +155,15 @@
       "opis": "Kontrola systemu pamięci (auto memory, cowork memory, pamięć podagentów)",
       "zmienne": {
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": {
-          "opis": "Automatyczne zapamiętywanie — silnik normalnie zapisuje pamięci do plików .md w katalogu pamięci projektu (auto memory). Ta zmienna wyłącza cały mechanizm.",
+          "opis": "Automatyczne zapamiętywanie — Code CLI normalnie zapisuje pamięci do plików .md w katalogu pamięci projektu (auto memory). Ta zmienna wyłącza cały mechanizm.",
           "typ": "boolean",
-          "wartosci": {"1": "wyłączone — silnik nie zapisuje pamięci automatycznie", "0": "włączone"},
+          "wartosci": {"1": "wyłączone — Code CLI nie zapisuje pamięci automatycznie", "0": "włączone"},
           "domyslna": "",
           "zastosowanie": "Wyłączenie automatycznego zapisywania pamięci gdy pamięci zarządza się ręcznie lub innym mechanizmem.",
           "efekt_proba": "runtime"
         },
         "CLAUDE_CODE_POST_TURN_MEMORY": {
-          "opis": "Pamięć po turze — silnik po każdej odpowiedzi modelu uruchamia mechanizm zapamiętywania (ocena czy coś warto zapamiętać i zapis do pliku pamięci).",
+          "opis": "Pamięć po turze — Code CLI po każdej odpowiedzi modelu uruchamia mechanizm zapamiętywania (ocena czy coś warto zapamiętać i zapis do pliku pamięci).",
           "typ": "boolean",
           "wartosci": {"1": "włączone — po każdej turze sprawdzenie pamięci", "0": "wyłączone"},
           "domyslna": "",
@@ -171,7 +171,7 @@
           "efekt_proba": "runtime"
         },
         "CLAUDE_CODE_SILENT_TURN_REMINDER": {
-          "opis": "Ciche przypomnienie po turze — silnik wstrzykuje tekst do kontekstu po każdej turze, niewidoczny dla użytkownika. Model dostaje dodatkową instrukcję bez wiedzy użytkownika.",
+          "opis": "Ciche przypomnienie po turze — Code CLI wstrzykuje tekst do kontekstu po każdej turze, niewidoczny dla użytkownika. Model dostaje dodatkową instrukcję bez wiedzy użytkownika.",
           "typ": "boolean",
           "wartosci": {"1": "włączone — ciche przypomnienie po każdej turze", "0": "wyłączone"},
           "domyslna": "",
@@ -187,7 +187,7 @@
           "efekt_proba": "runtime"
         },
         "CLAUDE_CODE_DISABLE_MEMORY_RO_UNSAVED_NOTICE": {
-          "opis": "Komunikat o niezapisanych pamięciach w trybie tylko do odczytu — silnik normalnie wyświetla ostrzeżenie gdy pamięci nie mogą być zapisane (np. brak uprawnień).",
+          "opis": "Komunikat o niezapisanych pamięciach w trybie tylko do odczytu — Code CLI normalnie wyświetla ostrzeżenie gdy pamięci nie mogą być zapisane (np. brak uprawnień).",
           "typ": "boolean",
           "wartosci": {"1": "wyłączony — bez ostrzeżeń o niezapisanych pamięciach", "0": "włączony"},
           "domyslna": "",
@@ -203,14 +203,14 @@
           "efekt_proba": "runtime"
         },
         "CLAUDE_MEMORY_STORES": {
-          "opis": "Konfiguracja magazynów pamięci (JSON). Definiuje skąd silnik czyta i gdzie zapisuje pamięci. Pozwala na własne lokalizacje plików pamięci zamiast domyślnych.",
+          "opis": "Konfiguracja magazynów pamięci (JSON). Definiuje, skąd Code CLI czyta i gdzie zapisuje pamięci. Pozwala na własne lokalizacje plików pamięci zamiast domyślnych.",
           "typ": "json_obiekt",
           "domyslna": "",
           "zastosowanie": "Własne źródła pamięci. Pozwala np. na współdzielenie pamięci między sesjami lub projektami.",
           "efekt_proba": "runtime"
         },
         "CLAUDE_CODE_MEMORY_SUBAGENT_APPEND": {
-          "opis": "Dodatkowy tekst dopisywany do instrukcji podagenta pamięci. Podagent pamięci to wewnętrzny agent silnika odpowiedzialny za ocenę i zapis pamięci.",
+          "opis": "Dodatkowy tekst dopisywany do instrukcji podagenta pamięci. Podagent pamięci to wewnętrzny agent Code CLI odpowiedzialny za ocenę i zapis pamięci.",
           "typ": "tekst_wieloliniowy",
           "domyslna": "",
           "zastosowanie": "Dostrojenie zachowania podagenta pamięci — np. zmiana kryteriów co jest warte zapamiętania.",
@@ -255,7 +255,7 @@
           "efekt_proba": "narzędzia: +1 TodoWrite (przy wartości 0)"
         },
         "ENABLE_TOOL_SEARCH": {
-          "opis": "Narzędzie ToolSearch — odroczone ładowanie schematów narzędzi. Zamiast ładować schematy WSZYSTKICH narzędzi do kontekstu na starcie, silnik ładuje tylko nazwy, a model używa ToolSearch do pobrania pełnego schematu gdy potrzebuje. Drastycznie zmniejsza kontekst startowy przy wielu narzędziach MCP.",
+          "opis": "Narzędzie ToolSearch — odroczone ładowanie schematów narzędzi. Zamiast ładować schematy WSZYSTKICH narzędzi do kontekstu na starcie, Code CLI ładuje tylko nazwy, a model używa ToolSearch do pobrania pełnego schematu gdy potrzebuje. Drastycznie zmniejsza kontekst startowy przy wielu narzędziach MCP.",
           "typ": "boolean",
           "wartosci": {"1": "włączone — narzędzia MCP ładowane na żądanie przez ToolSearch", "0": "wyłączone — wszystkie schematy w kontekście od startu"},
           "domyslna": "",
@@ -320,7 +320,7 @@
       }
     },
     "tryby_silnika": {
-      "nazwa": "Tryby pracy silnika",
+      "nazwa": "Tryby pracy Code CLI",
       "opis": "Przełączniki zmieniające strukturę kontekstu i zestaw narzędzi. Każdy tryb drastycznie zmienia zachowanie sesji.",
       "zmienne": {
         "CLAUDE_CODE_COORDINATOR_MODE": {
@@ -348,11 +348,11 @@
           "efekt_proba": "messages: -4933 zn; narzędzia: -7 (usunięte wszystkie danaco-programs)"
         },
         "CLAUDE_CODE_SHELL_PREFIX": {
-          "opis": "Przedrostek powłoki — tekst dodawany przed każdym poleceniem Bash (np. ścieżka do piaskownicy). Przy ustawieniu na dowolną wartość silnik usuwa bloki z sekretami i narzędziami MCP z kontekstu (~3927 zn), traktując sesję jako sandboxowaną.",
+          "opis": "Przedrostek powłoki — tekst dodawany przed każdym poleceniem Bash (np. ścieżka do sandboxa). Przy ustawieniu na dowolną wartość Code CLI usuwa bloki z sekretami i narzędziami MCP z kontekstu (~3927 zn), traktując sesję jako sandboxowaną.",
           "typ": "tekst",
-          "wartosci_przykladowe": {"bwrap --ro-bind / / --dev /dev -- bash -c": "piaskownica bwrap", "firejail --quiet --": "piaskownica firejail"},
+          "wartosci_przykladowe": {"bwrap --ro-bind / / --dev /dev -- bash -c": "sandbox bwrap", "firejail --quiet --": "sandbox firejail"},
           "domyslna": "",
-          "zastosowanie": "Uruchamianie poleceń w piaskownicy. Efekt uboczny: usuwa kontekst MCP i sekretów.",
+          "zastosowanie": "Uruchamianie poleceń w sandboxie. Efekt uboczny: usuwa kontekst MCP i sekretów.",
           "efekt_proba": "messages: -3927 zn; narzędzia: -7 (usunięte MCP)"
         },
         "CLAUDE_CODE_REMOTE": {
@@ -394,7 +394,7 @@
           "efekt_proba": "parametry: -143 zn (usunięte thinking i output_config z body zapytania)"
         },
         "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": {
-          "opis": "Eksperymentalne flagi beta — usuwa z zapytania API blok context_management (edits, clear_thinking), output_config (effort) i thinking (display). Silnik wysyła uproszczone zapytanie bez nowszych funkcji API.",
+          "opis": "Eksperymentalne flagi beta — usuwa z zapytania API blok context_management (edits, clear_thinking), output_config (effort) i thinking (display). Code CLI wysyła uproszczone zapytanie bez nowszych funkcji API.",
           "typ": "boolean",
           "wartosci": {"1": "wyłączone — zapytanie bez beta, context_management, effort, thinking display", "0": "włączone"},
           "domyslna": "",
@@ -410,12 +410,12 @@
           "efekt_proba": "parametry: zmiana effort w output_config; narzędzia: zmiana opisu Agent (effort podagentów)"
         },
         "CLAUDE_CODE_MAX_OUTPUT_TOKENS": {
-          "opis": "Maksymalna liczba tokenów odpowiedzi — pole max_tokens w zapytaniu API. Silnik ma wewnętrzny limit 128000 — wyższe wartości są obcinane do 128000.",
+          "opis": "Maksymalna liczba tokenów odpowiedzi — pole max_tokens w zapytaniu API. Code CLI ma wewnętrzny limit 128000 — wyższe wartości są obcinane do 128000.",
           "typ": "liczba",
-          "wartosci_przykladowe": {"128000": "maksimum (silnik obcina wyższe)", "4096": "krótkie odpowiedzi", "64000": "połowa domyślnego"},
+          "wartosci_przykladowe": {"128000": "maksimum (Code CLI obcina wyższe)", "4096": "krótkie odpowiedzi", "64000": "połowa domyślnego"},
           "domyslna": "128000",
           "zastosowanie": "Ograniczenie długości odpowiedzi. Niższa wartość = krótsze odpowiedzi, mniej tokenów, niższy koszt.",
-          "efekt_proba": "parametry: zmiana max_tokens (testowane =1 → max_tokens:1, =4096 → max_tokens:4096; silnik obcina >128000 do 128000)"
+          "efekt_proba": "parametry: zmiana max_tokens (testowane =1 → max_tokens:1, =4096 → max_tokens:4096; Code CLI obcina >128000 do 128000)"
         },
         "CLAUDE_CODE_TETHER_LIVE": {
           "opis": "Strumieniowanie na żywo (live tether) — dodaje ~30 zn do parametrów zapytania API. Włącza strumieniowanie w czasie rzeczywistym zamiast buforowanego.",
@@ -464,7 +464,7 @@
     },
     "modele": {
       "nazwa": "Modele i podagenci",
-      "opis": "Konfiguracja modeli dla sesji głównej, podagentów i wewnętrznych zadań silnika",
+      "opis": "Konfiguracja modeli dla sesji głównej, podagentów i wewnętrznych zadań Code CLI",
       "zmienne": {
         "ANTHROPIC_MODEL": {
           "opis": "Model główny sesji — nadpisuje model z konfiguracji (z ustawień i profilu). Sesja używa tego modelu do wszystkich zapytań głównych.",
@@ -475,14 +475,14 @@
           "efekt_proba": "runtime (zmiana modelu w zapytaniu API)"
         },
         "ANTHROPIC_DEFAULT_HAIKU_MODEL": {
-          "opis": "Domyślny model Haiku — szybki model używany przez silnik do wewnętrznych klasyfikacji, krótkich ocen i lekkich zadań (np. ocena czy zapamiętać, klasyfikacja pytania).",
+          "opis": "Domyślny model Haiku — szybki model używany przez Code CLI do wewnętrznych klasyfikacji, krótkich ocen i lekkich zadań (np. ocena czy zapamiętać, klasyfikacja pytania).",
           "typ": "tekst",
           "domyslna": "",
           "zastosowanie": "Zmiana szybkiego modelu wewnętrznego. Przydatne gdy Haiku jest niedostępny lub chcesz inny model do wewnętrznych zadań.",
           "efekt_proba": "runtime"
         },
         "ANTHROPIC_DEFAULT_OPUS_MODEL_NAME": {
-          "opis": "ID modelu Opus — model identyfikowany w silniku jako 'Opus'. Używany przez podagentów gdy zażądany jest model Opus.",
+          "opis": "ID modelu Opus — model identyfikowany w Code CLI jako 'Opus'. Używany przez podagentów gdy zażądany jest model Opus.",
           "typ": "tekst",
           "domyslna": "",
           "zastosowanie": "Zmiana mapowania nazwy 'Opus' na konkretny model (np. nowsza wersja Opus).",
@@ -532,7 +532,7 @@
           "efekt_proba": "narzędzia: zmiana opisu Agent"
         },
         "CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP": {
-          "opis": "Remapowanie starych nazw modeli — silnik normalnie zamienia stare nazwy (np. claude-3-sonnet) na nowe. Ta zmienna wyłącza remapowanie.",
+          "opis": "Remapowanie starych nazw modeli — Code CLI normalnie zamienia stare nazwy (np. claude-3-sonnet) na nowe. Ta zmienna wyłącza remapowanie.",
           "typ": "boolean",
           "wartosci": {"1": "wyłączone — stare nazwy nie są zamieniane", "0": "włączone — stare nazwy remapowane na nowe"},
           "domyslna": "",
@@ -540,7 +540,7 @@
           "efekt_proba": "runtime"
         },
         "CLAUDE_CODE_MODEL_CAPABILITIES": {
-          "opis": "Nadpisanie zdolności modelu (JSON) — silnik wykrywa zdolności modelu (vision, thinking, tools). Ta zmienna nadpisuje wykryte zdolności.",
+          "opis": "Nadpisanie zdolności modelu (JSON) — Code CLI wykrywa zdolności modelu (vision, thinking, tools). Ta zmienna nadpisuje wykryte zdolności.",
           "typ": "json_obiekt",
           "wartosci_przykladowe": {"{\"vision\":false}": "wyłącza obsługę obrazów", "{\"thinking\":false}": "wyłącza myślenie"},
           "domyslna": "",
@@ -617,7 +617,7 @@
           "efekt_proba": "narzędzia: zmiana opisu WebFetch (czas cache)"
         },
         "CLAUDE_CODE_GORSE_PLOVER": {
-          "opis": "Flaga wewnętrzna Gorse Plover — modyfikuje opis narzędzia Bash. Nazwa kodowa wewnętrznej funkcji silnika.",
+          "opis": "Flaga wewnętrzna Gorse Plover — modyfikuje opis narzędzia Bash. Nazwa kodowa wewnętrznej funkcji Code CLI.",
           "typ": "boolean",
           "wartosci": {"1": "włączona", "0": "wyłączona"},
           "domyslna": "",
@@ -625,7 +625,7 @@
           "efekt_proba": "narzędzia: zmiana opisu Bash"
         },
         "CLAUDE_CODE_SNAPPY_PELICAN": {
-          "opis": "Flaga wewnętrzna Snappy Pelican — modyfikuje opis narzędzia Agent. Nazwa kodowa wewnętrznej funkcji silnika.",
+          "opis": "Flaga wewnętrzna Snappy Pelican — modyfikuje opis narzędzia Agent. Nazwa kodowa wewnętrznej funkcji Code CLI.",
           "typ": "boolean",
           "wartosci": {"1": "włączona", "0": "wyłączona"},
           "domyslna": "",
@@ -738,18 +738,18 @@
     },
     "operacyjne": {
       "nazwa": "Operacyjne",
-      "opis": "Zmienne operacyjne silnika: autoaktualizacja, telemetria, łączniki dostawcy",
+      "opis": "Zmienne operacyjne Code CLI: autoaktualizacja, telemetria, łączniki dostawcy",
       "zmienne": {
         "DISABLE_AUTOUPDATER": {
-          "opis": "Automatyczna aktualizacja silnika — silnik normalnie sprawdza nową wersję i aktualizuje się sam.",
+          "opis": "Automatyczna aktualizacja Code CLI — Code CLI normalnie sprawdza nową wersję i aktualizuje się sam.",
           "typ": "boolean",
-          "wartosci": {"1": "wyłączona — silnik nie aktualizuje się sam", "0": "włączona"},
+          "wartosci": {"1": "wyłączona — Code CLI nie aktualizuje się sam", "0": "włączona"},
           "domyslna": "",
-          "zastosowanie": "Przypięcie wersji silnika. Wymagane na serwerze z kontrolowanymi wersjami.",
+          "zastosowanie": "Przypięcie wersji Code CLI. Wymagane na serwerze z kontrolowanymi wersjami.",
           "efekt_proba": "runtime"
         },
         "ENABLE_CLAUDEAI_MCP_SERVERS": {
-          "opis": "Serwery MCP z claude.ai — silnik normalnie ładuje łączniki MCP skonfigurowane na koncie claude.ai dostawcy.",
+          "opis": "Serwery MCP z claude.ai — Code CLI normalnie ładuje łączniki MCP skonfigurowane na koncie claude.ai dostawcy.",
           "typ": "tekst",
           "wartosci": {"false": "wyłączone — bez łączników dostawcy", "true": "włączone"},
           "domyslna": "true",
@@ -774,17 +774,17 @@
     }
   },
   "blok_tozsamosci": {
-    "opis": "Blok tożsamości silnika — tekst w osobnym bloku system[] opisujący kim jest model. Silnik wstrzykuje go bezwarunkowo, niezależnie od REMOVE_PROMPT_STRINGS (osobna ścieżka kodu: XNn() → Ays()). Treść zależy od trybu sesji: interaktywna = 'You are Claude Code...', nieinteraktywna = 'You are a Claude agent...', z append-system-prompt = 'You are Claude Code... running within the Claude Agent SDK.'.",
+    "opis": "Blok tożsamości Code CLI — tekst w osobnym bloku system[] opisujący, kim jest model. Code CLI wstrzykuje go bezwarunkowo, niezależnie od REMOVE_PROMPT_STRINGS (osobna ścieżka kodu: XNn() → Ays()). Treść zależy od trybu sesji: interaktywna = 'You are Claude Code...', nieinteraktywna = 'You are a Claude agent...', z append-system-prompt = 'You are Claude Code... running within the Claude Agent SDK.'.",
     "stan": "usuniety",
     "metoda_usuniecia": "Łata binarki: trzy stałe tekstowe tożsamości (Dl, _m, bm) zastąpione spacjami o identycznej długości bajtowej (57, 94, 62 B) w obu wystąpieniach (sekcja danych binarnych i kod JS). Kopia oryginału: claude.przed-lata-tozsamosci. Łata nie zmienia rozmiaru pliku (257068216 B).",
-    "weryfikacja": "Test na atrapie API: blok system[] z tożsamością zawiera teraz same spacje (62 zn) zamiast tekstu Anthropic. Z ATTRIBUTION_HEADER=0 zapytanie ma: system[0]=spacje, system[1]=prompt własny.",
+    "weryfikacja": "Test na mocku API: blok system[] z tożsamością zawiera teraz same spacje (62 zn) zamiast tekstu Anthropic. Z ATTRIBUTION_HEADER=0 zapytanie ma: system[0]=spacje, system[1]=prompt własny.",
     "zmienne_wspierajace": {
       "CLAUDE_CODE_ATTRIBUTION_HEADER": "0 — usuwa nagłówek rozliczeniowy (system[0]), zostawiając tylko blok spacji i nasz prompt",
-      "CLAUDE_CODE_EXTRA_BODY": "{\"system\":[...]} — nadpisuje CAŁĄ tablicę system[] (włącznie z blokiem tożsamości) przez JS spread w ciele zapytania API. Pozwala na pełną kontrolę, ale zastępuje też treści dynamiczne silnika."
+      "CLAUDE_CODE_EXTRA_BODY": "{\"system\":[...]} — nadpisuje CAŁĄ tablicę system[] (włącznie z blokiem tożsamości) przez JS spread w ciele zapytania API. Pozwala na pełną kontrolę, ale zastępuje też treści dynamiczne Code CLI."
     }
   },
   "konfiguracja_systemowa": {
-    "opis": "Zmienne systemowe konfiguracji sesji Code CLI — pola profilu, miejsca i ustawień. Nie są zmiennymi środowiskowymi silnika (CLAUDE_CODE_*), tylko polami plików JSON, z których składana jest sesja. Wszystkie muszą być edytowalne z panelu Diagnostic.",
+    "opis": "Zmienne systemowe konfiguracji sesji Code CLI — pola profilu, miejsca i ustawień. Nie są zmiennymi środowiskowymi Code CLI (CLAUDE_CODE_*), tylko polami plików JSON, z których składana jest sesja. Wszystkie muszą być edytowalne z panelu Diagnostic.",
     "zrodlo": "profil.json (profil rodzaju sesji), miejsce.json (definicja stanowiska), ustawienia.json (złożone ustawienia sesji), managed-settings.json (polityka zarządzana serwera)",
     "warstwa_profilu": {
       "nazwa": "Profil rodzaju sesji",
@@ -792,7 +792,7 @@
       "plik": "profile/<rodzaj>/profil.json",
       "pola": {
         "skille": {
-          "opis": "Lista skilli wiedzy (wtyczki SKILL.md) ładowanych do sesji. Każdy skill to zbiór instrukcji dotyczących konkretnej dziedziny (nazewnictwo, interfejs, marka, redakcja). Model widzi je jako narzędzia Skill i może je wywoływać.",
+          "opis": "Lista skilli wiedzy (pliki SKILL.md) ładowanych do sesji. Każdy skill to zbiór instrukcji dotyczących konkretnej dziedziny (nazewnictwo, interfejs, marka, redakcja). Model widzi je jako narzędzia Skill i może je wywoływać.",
           "typ": "lista_tekstow",
           "wartosc_biezaca": ["budowanie-marki", "myslenie-koncepcyjne", "standard-interfejsu", "standard-redakcyjny-jezykowy", "standardy-nazewnictwa", "studio-projektowe", "weryfikatory-dyscypliny"],
           "zrodlo_listy": "katalog skills/ w repozytorium danaco-code-cli-config — każdy podkatalog z SKILL.md"
@@ -804,10 +804,10 @@
           "zrodlo_listy": "katalog skills/ w repozytorium — skille z nagłówkiem disable-model-invocation: true"
         },
         "bez_skilli": {
-          "opis": "Lista skilli wbudowanych w silnik, które profil ZABRANIA ładować. Model ich nie widzi i nie może wywoływać.",
+          "opis": "Lista skilli wbudowanych w Code CLI, które profil ZABRANIA ładować. Model ich nie widzi i nie może wywoływać.",
           "typ": "lista_tekstow",
           "wartosc_biezaca": ["bezpieczenstwo-wdrozenia", "budowa-skilli", "diagnostyka", "headless-i-osadzanie", "hooki", "instrukcja-systemowa-i-pamiec", "model-cache-i-koszty", "piaskownica-i-izolacja", "podagenci-i-zespoly", "serwery-mcp", "uprawnienia-i-tryby", "ustawienia-i-hierarchia", "wtyczki-i-marketplace", "zarzadzanie-flota", "zmienne-srodowiskowe"],
-          "zrodlo_listy": "wbudowane skille silnika Claude Code (widoczne w system/init)"
+          "zrodlo_listy": "wbudowane skille Code CLI (widoczne w system/init)"
         },
         "narzedzia_mcp": {
           "opis": "Lista narzędzi MCP dozwolonych w sesji (postać mcp__<serwer>__<narzędzie>). Serwery MCP spoza tej listy nie są ładowane. Narzędzia serwera spoza listy trafiają do reguł deny.",
@@ -821,7 +821,7 @@
           "wartosc_biezaca": []
         },
         "mcp_tylko_z_miejsca": {
-          "opis": "Wymuszenie --strict-mcp-config: silnik ładuje TYLKO serwery MCP z konfiguracji miejsca, ignorując serwery z ustawień użytkownika i aplikacji.",
+          "opis": "Wymuszenie --strict-mcp-config: Code CLI ładuje TYLKO serwery MCP z konfiguracji miejsca, ignorując serwery z ustawień użytkownika i aplikacji.",
           "typ": "boolean",
           "wartosc_biezaca": true
         },
@@ -831,13 +831,13 @@
           "wartosc_biezaca": false
         },
         "narzedzia_wbudowane": {
-          "opis": "Lista narzędzi wbudowanych w silnik, które sesja widzi. Wymusza --tools z dokładną listą. Narzędzia spoza listy nie istnieją dla modelu.",
+          "opis": "Lista narzędzi wbudowanych w Code CLI, które sesja widzi. Wymusza --tools z dokładną listą. Narzędzia spoza listy nie istnieją dla modelu.",
           "typ": "lista_tekstow",
           "wartosc_biezaca": ["Agent", "AskUserQuestion", "Bash", "Edit", "EnterPlanMode", "EnterWorktree", "ExitPlanMode", "ExitWorktree", "Glob", "Grep", "Monitor", "NotebookEdit", "Read", "SendMessage", "Skill", "TaskStop", "TodoWrite", "WebFetch", "WebSearch", "Write"],
-          "zrodlo_listy": "pełna lista narzędzi silnika (ok. 25 pozycji)"
+          "zrodlo_listy": "pełna lista narzędzi Code CLI (ok. 25 pozycji)"
         },
         "instrukcja_systemowa": {
-          "opis": "Sposób użycia instrukcji z pliku: 'zastap' = --system-prompt-file (zastępuje standardową instrukcję silnika), 'dopisz' = --append-system-prompt-file (dopisuje do standardowej).",
+          "opis": "Sposób użycia instrukcji z pliku: 'zastap' = --system-prompt-file (zastępuje standardową instrukcję Code CLI), 'dopisz' = --append-system-prompt-file (dopisuje do standardowej).",
           "typ": "wybor",
           "wartosci": ["zastap", "dopisz"],
           "wartosc_biezaca": "zastap"
@@ -848,18 +848,18 @@
           "wartosc_biezaca": "sesja-wlasciciela-prosta/podstawa.md"
         },
         "zrodla_ustawien": {
-          "opis": "Źródła ustawień, z których silnik czyta konfigurację. Pusta lista = silnik nie czyta ustawień user/project/local (wymuszenie --setting-sources '').",
+          "opis": "Źródła ustawień, z których Code CLI czyta konfigurację. Pusta lista = Code CLI nie czyta ustawień user/project/local (wymuszenie --setting-sources '').",
           "typ": "lista_tekstow",
           "wartosci_dozwolone": ["user", "project", "local"],
           "wartosc_biezaca": []
         },
         "skille_wbudowane": {
-          "opis": "Skille wbudowane w silnik (bundled skills). Wyłączenie ustawia CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1 i disableBundledSkills=true — silnik nie ładuje swoich skilli.",
+          "opis": "Skille wbudowane w Code CLI (bundled skills). Wyłączenie ustawia CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1 i disableBundledSkills=true — Code CLI nie ładuje swoich skilli.",
           "typ": "boolean",
           "wartosc_biezaca": false
         },
         "wtyczki_aplikacji": {
-          "opis": "Wtyczki wbudowane w aplikację (Claude Desktop). Wyłączenie usuwa --plugin-dir wskazujący na /.claude/remote/plugins/ — aplikacja nie dodaje swoich wtyczek.",
+          "opis": "Pluginy wbudowane w aplikację (Claude Desktop). Wyłączenie usuwa --plugin-dir wskazujący na /.claude/remote/plugins/ — aplikacja nie dodaje swoich pluginów.",
           "typ": "boolean",
           "wartosc_biezaca": false
         },
@@ -919,7 +919,7 @@
           "wartosc_biezaca": "admin"
         },
         "wersja": {
-          "opis": "Etap wersji silnika: produkcja (stabilna) lub przedsionek (testowa).",
+          "opis": "Etap wersji Code CLI: produkcja (stabilna) lub przedsionek (staging; dotychczasowa nazwa etapu w danych miejsca).",
           "typ": "wybor",
           "wartosci": ["produkcja", "przedsionek"],
           "wartosc_biezaca": "produkcja"
@@ -941,7 +941,7 @@
           "wartosc_biezaca": 30
         },
         "pamiec_automatyczna": {
-          "opis": "Automatyczne zapamiętywanie (autoMemoryEnabled) — silnik sam decyduje co zapamiętać.",
+          "opis": "Automatyczne zapamiętywanie (autoMemoryEnabled) — Code CLI sam decyduje co zapamiętać.",
           "typ": "boolean",
           "wartosc_biezaca": true
         },
@@ -960,7 +960,7 @@
     },
     "warstwa_ustawien": {
       "nazwa": "Ustawienia sesji (settings)",
-      "opis": "Pola z ustawienia.json złożonego ze źródeł: profil.json → ustawienia, miejsce.json → ustawienia, managed-settings.json. Kontrolują uprawnienia, hooki, wtyczki, atrybucję i zachowanie interfejsu.",
+      "opis": "Pola z ustawienia.json złożonego ze źródeł: profil.json → ustawienia, miejsce.json → ustawienia, managed-settings.json. Kontrolują uprawnienia, hooki, pluginy, atrybucję i zachowanie interfejsu.",
       "plik": "ustawienia.json (złożone automatycznie)",
       "pola": {
         "uprawnienia_tryb": {
@@ -990,7 +990,7 @@
           "wartosc_biezaca": "Przygotowane w Danaco Code CLI"
         },
         "wtyczki_wbudowane": {
-          "opis": "Wtyczki wbudowane w silnik (enabledPlugins). Mapa nazwa → true/false. Wyłączenie = wtyczka nie jest ładowana.",
+          "opis": "Pluginy wbudowane w Code CLI (enabledPlugins). Mapa nazwa → true/false. Wyłączenie = plugin nie jest ładowany.",
           "typ": "json_obiekt",
           "wartosc_biezaca": {
             "cc-plugin-plugin-authoring@builtin": false,
@@ -1006,7 +1006,7 @@
           }
         },
         "skille_nadpisane": {
-          "opis": "Nadpisania skilli wbudowanych (skillOverrides). Mapa nazwa → 'off'/'on'. Skille z 'off' nie są ładowane nawet gdy silnik je ma.",
+          "opis": "Nadpisania skilli wbudowanych (skillOverrides). Mapa nazwa → 'off'/'on'. Skille z 'off' nie są ładowane, nawet gdy Code CLI je ma.",
           "typ": "json_obiekt",
           "wartosc_biezaca": {"design": "off", "doctor": "off"}
         },
@@ -1021,7 +1021,7 @@
           "wartosc_biezaca": "fable"
         },
         "przelaczanie_modeli": {
-          "opis": "Automatyczne przełączanie modeli na flagę (switchModelsOnFlag). Silnik zmienia model w zależności od złożoności zadania.",
+          "opis": "Automatyczne przełączanie modeli na flagę (switchModelsOnFlag). Code CLI zmienia model w zależności od złożoności zadania.",
           "typ": "boolean",
           "wartosc_biezaca": false
         },
@@ -1037,7 +1037,7 @@
           "wartosc_biezaca": "24-hour"
         },
         "claude_md_wykluczone": {
-          "opis": "Wzorce ścieżek CLAUDE.md, które silnik ignoruje (claudeMdExcludes). Silnik nie czyta plików CLAUDE.md pasujących do tych wzorców.",
+          "opis": "Wzorce ścieżek CLAUDE.md, które Code CLI ignoruje (claudeMdExcludes). Code CLI nie czyta plików CLAUDE.md pasujących do tych wzorców.",
           "typ": "lista_tekstow",
           "wartosc_biezaca": ["/danaco*/CLAUDE.md", "**/danaco-user/*/CLAUDE.md", "**/danaco-user/*/.claude/CLAUDE.md"]
         }
@@ -1049,7 +1049,7 @@
       "plik": "managed/<serwer>/managed-settings.json",
       "pola": {
         "env_polityki": {
-          "opis": "Zmienne środowiskowe silnika ustawiane przez politykę zarządzaną (env). Nadpisują domyślne wartości silnika dla WSZYSTKICH sesji na serwerze.",
+          "opis": "Zmienne środowiskowe Code CLI ustawiane przez politykę zarządzaną (env). Nadpisują domyślne wartości Code CLI dla WSZYSTKICH sesji na serwerze.",
           "typ": "json_obiekt",
           "wartosc_biezaca": {
             "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
