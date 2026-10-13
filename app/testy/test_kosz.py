@@ -111,7 +111,8 @@ class TestKosza(PrzypadekZKatalogiem):
         self.assertEqual(len(polecenia), 1, "w okresie ważności systemd nie jest pytany ponownie")
         stan.termin = (stan.termin[0] - kosz.WAZNOSC_TERMINU_S - 1, stan.termin[1])
         self.assertEqual(kosz._nastepne_czyszczenie_z_pamieci(k, stan), pierwszy, "błąd odczytu zostawia ostatni znany termin")
-        self.assertEqual(len(polecenia), 2)
+        self.assertEqual(len(polecenia), 3, "po błędzie odczytu sprawdzane są obie nazwy czasomierza: nowa i dotychczasowa")
+        self.assertEqual([p[2] for p in polecenia[1:]], list(kosz.NAZWY_CZASOMIERZA))
 
     def test_nieudany_pomiar_zostawia_ostatni_udany_wynik(self) -> None:
         stan = kosz.StanKosza()

@@ -56,9 +56,9 @@ ZAPAS_MIEJSCA_B = 1024 ** 3
 WIEK_DOMYSLNY_MIN = 1440
 OKRES_CZYSZCZENIA_S = 86400
 MARGINES_CZYSZCZENIA_S = 60
-SKRYPT_CZYSZCZENIA = Path("/usr/local/sbin/danaco-kosz-czysc")
+SKRYPTY_CZYSZCZENIA = (Path("/usr/local/sbin/danaco-trash-cleanup"), Path("/usr/local/sbin/danaco-kosz-czysc"))
 PLIK_FSTAB = Path("/etc/fstab")
-NAZWA_CZASOMIERZA = "danaco-kosz-czysc.timer"
+NAZWY_CZASOMIERZA = ("danaco-trash-cleanup.timer", "danaco-kosz-czysc.timer")
 KATALOG_KOSZA_DYSKU = ".danaco-kosz"
 STREFA_NAZW = ZoneInfo("Europe/Warsaw")
 KONFLIKTY = ("zapytaj", "nowa-nazwa", "zamien")
@@ -191,20 +191,27 @@ def _typ(st: os.stat_result) -> str:
 
 def _wiek_wpisu_s() -> int:
     """Po ilu sekundach od wrzucenia wpis jest kasowany; wartość z samego skryptu czyszczenia, żeby nie rozjechała się z nim."""
-    try:
-        dopasowanie = re.search(r"^WIEK_MIN=(\d+)\s*$", SKRYPT_CZYSZCZENIA.read_text(encoding="utf-8"), re.M)
-    except (OSError, UnicodeDecodeError):
-        dopasowanie = None
-    return (int(dopasowanie.group(1)) if dopasowanie else WIEK_DOMYSLNY_MIN) * 60
+    for skrypt in SKRYPTY_CZYSZCZENIA:
+        try:
+            dopasowanie = re.search(r"^WIEK_MIN=(\d+)\s*$", skrypt.read_text(encoding="utf-8"), re.M)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if dopasowanie:
+            return int(dopasowanie.group(1)) * 60
+    return WIEK_DOMYSLNY_MIN * 60
 
 
 def nastepne_czyszczenie() -> int | None:
-    try:
-        wynik = subprocess.run(["systemctl", "show", NAZWA_CZASOMIERZA, "--timestamp=unix", "-p", "NextElapseUSecRealtime"],
-                               capture_output=True, text=True, timeout=5, check=False, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return termin_z_czasomierza(wynik.stdout) if wynik.returncode == 0 else None
+    for nazwa in NAZWY_CZASOMIERZA:
+        try:
+            wynik = subprocess.run(["systemctl", "show", nazwa, "--timestamp=unix", "-p", "NextElapseUSecRealtime"],
+                                   capture_output=True, text=True, timeout=5, check=False, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        termin = termin_z_czasomierza(wynik.stdout) if wynik.returncode == 0 else None
+        if termin is not None:
+            return termin
+    return None
 
 
 def termin_znikniecia(zmieniono: float, wiek_s: int, nastepne: int | None) -> int | None:

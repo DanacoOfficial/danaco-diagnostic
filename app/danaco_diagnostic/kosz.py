@@ -22,7 +22,8 @@ ROZMIAR_BLOKU_STAT = 512
 LIMIT_PRZEJSCIA_S = 60.0
 MAKS_GLEBOKOSC = 12
 MIN_PRZERWA_PO_ZMIANIE_S = 15.0
-NAZWA_CZASOMIERZA = "danaco-kosz-czysc.timer"
+# Czasomierz czyszczenia kosza: nowa nazwa (zakres W-B) i dotychczasowa; odczyt próbuje obu po kolei.
+NAZWY_CZASOMIERZA = ("danaco-trash-cleanup.timer", "danaco-kosz-czysc.timer")
 WAZNOSC_TERMINU_S = 300.0
 PONOWIENIE_TERMINU_S = 30.0
 
@@ -158,17 +159,18 @@ def _nastepne_czyszczenie_z_pamieci(k: Kontekst, stan: StanKosza) -> str | None:
 
 
 def _nastepne_czyszczenie(k: Kontekst) -> str | None:
-    try:
-        kod, tekst = k.uruchom(
-            ["systemctl", "show", NAZWA_CZASOMIERZA, "--timestamp=unix", "-p", "NextElapseUSecRealtime"], 5.0,
-        )
-    except BladZrodla as blad:
-        dziennik.blad_zrodla("kosz.czasomierz", blad)
-        return None
-    if kod != 0:
-        return None
-    termin = termin_z_czasomierza(tekst)
-    return iso(termin) if termin is not None else None
+    for nazwa in NAZWY_CZASOMIERZA:
+        try:
+            kod, tekst = k.uruchom(["systemctl", "show", nazwa, "--timestamp=unix", "-p", "NextElapseUSecRealtime"], 5.0)
+        except BladZrodla as blad:
+            dziennik.blad_zrodla("kosz.czasomierz", blad)
+            return None
+        if kod != 0:
+            continue
+        termin = termin_z_czasomierza(tekst)
+        if termin is not None:
+            return iso(termin)
+    return None
 
 
 def oznacz_nieaktualny(k: Kontekst) -> None:
