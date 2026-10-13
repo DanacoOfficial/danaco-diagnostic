@@ -27,7 +27,7 @@ from .klucze_ssh import Klucz, RoznicaKluczy
 from .kontekst import BladZrodla, czas_lokalny, czas_trwania, iso, polecenie_systemowe_z_bledami, unix_z_iso
 from .ustawienia import Ustawienia
 
-KONTA = ("root", "admin", "agent")
+KONTA = ("root", "admin", "danaco-agent")
 KATALOG_SSHD = Path("/etc/ssh/sshd_config.d")
 KATALOG_ODBLOKOWAN = Path("/run/danaco-haslo")
 # Katalog stanu hasła: nowa nazwa (`password`), a gdy jej nie ma, dotychczasowa (`haslo`) — tak samo wybiera go pomocnik hasła.

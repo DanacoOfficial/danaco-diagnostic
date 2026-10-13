@@ -152,7 +152,7 @@ class ZasobyDostepu:
         super().setUp()  # type: ignore[misc]
         self.uid, self.gid = os.getuid(), os.getgid()
         self.konta: dict[str, Konto] = {}
-        for nazwa in ("root", "admin", "agent"):
+        for nazwa in ("root", "admin", "danaco-agent"):
             dom = self.katalog / "domy" / nazwa
             (dom / ".ssh").mkdir(parents=True)
             os.chmod(dom, 0o750)
@@ -184,7 +184,7 @@ class ZasobyDostepu:
         if not hasattr(self, "u"):
             self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"]}])
         self.dostep = self.nowy_dostep()
-        for nazwa, linie in {"root": [wiersz_klucza(1, "pc-root", "restrict")], "admin": [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z)], "agent": [wiersz_klucza(3, "agent", ADRESY_Z)]}.items():
+        for nazwa, linie in {"root": [wiersz_klucza(1, "pc-root", "restrict")], "admin": [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z)], "danaco-agent": [wiersz_klucza(3, "danaco-agent", ADRESY_Z)]}.items():
             self.zapisz_klucze(nazwa, linie)
         (self.katalog / "skrot-dostepu").write_text("x", encoding="utf-8")
         (self.katalog / "odblokowania-dostepu").mkdir()
@@ -269,7 +269,7 @@ class TestWzorca(PodstawaDostepu):
         sciezka = self.dostep.plik_wzorca
         self.assertEqual(stat.S_IMODE(sciezka.stat().st_mode), 0o600)
         dane = json.loads(sciezka.read_text(encoding="utf-8"))
-        self.assertEqual(sorted(dane["konta"]), ["admin", "agent", "root"])
+        self.assertEqual(sorted(dane["konta"]), ["admin", "danaco-agent", "root"])
         self.assertEqual(list(dane["sshd"]["pliki"]), ["40-danaco-root-sftp.conf"])
         self.assertEqual(dane["sshd"]["jednostki"], ["ssh.socket"])
         self.assertEqual(dane["tunel"], {"interfejs": "danaco-vrack", "peery": ["danaco-server", "komputer"]})
@@ -299,7 +299,7 @@ class TestWzorca(PodstawaDostepu):
 
     def test_podglad_pokazuje_zmiany_wzgledem_poprzedniego_wzorca(self) -> None:
         self.dostep.zapamietaj()
-        self.zapisz_klucze("agent", [wiersz_klucza(3, "agent", ADRESY_Z), wiersz_klucza(7, "nowy-agent", ADRESY_Z)])
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(3, "danaco-agent", ADRESY_Z), wiersz_klucza(7, "nowy-agent", ADRESY_Z)])
         opisy = dict(self.dostep.podglad_wzorca()[0])
         self.assertIn("nowy-agent", opisy["Nowe klucze we wzorcu"])
 
@@ -330,7 +330,7 @@ class TestWzorca(PodstawaDostepu):
                 self.assertIn("uszkodzony", str(kontekst.exception))
 
     def test_zapamietanie_odmawia_gdy_komentarz_klucza_ma_znak_sterujacy(self) -> None:
-        self.zapisz_klucze("agent", [wiersz_klucza(3, "agent\x0cx", ADRESY_Z)])
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(3, "agent\x0cx", ADRESY_Z)])
         with self.assertRaises(BladDostepu) as kontekst:
             self.dostep.zapamietaj()
         self.assertIn("znaki sterujące", str(kontekst.exception))
@@ -368,7 +368,7 @@ class TestSprawdzenia(PodstawaDostepu):
         self.assertEqual(stany, {"pc": "ok", "tech": "brakuje"})
 
     def test_obcy_klucz_tylko_ostrzega_i_nie_wchodzi_do_naprawy(self) -> None:
-        self.zapisz_klucze("agent", [wiersz_klucza(3, "agent", ADRESY_Z), wiersz_klucza(9, "obcy")])
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(3, "danaco-agent", ADRESY_Z), wiersz_klucza(9, "obcy")])
         wynik = self.dostep.sprawdz()
         self.assertEqual(wynik["klucze"]["tekst"], "1 obcy klucz")
         self.assertEqual(wynik["klucze"]["poziom"], "uwaga")
@@ -376,15 +376,15 @@ class TestSprawdzenia(PodstawaDostepu):
 
     def test_zmienione_opcje_i_zle_prawa_sa_zglaszane(self) -> None:
         self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root")])
-        os.chmod(self.konta["agent"].plik_kluczy, 0o644)
+        os.chmod(self.konta["danaco-agent"].plik_kluczy, 0o644)
         wynik = self.dostep.sprawdz()
         self.assertIn("zmienione opcje", wynik["klucze"]["tekst"])
         self.assertIn("złe prawa", wynik["klucze"]["tekst"])
-        agent = next(k for k in wynik["klucze"]["konta"] if k["konto"] == "agent")
+        agent = next(k for k in wynik["klucze"]["konta"] if k["konto"] == "danaco-agent")
         self.assertIn("prawa 644 zamiast 600", agent["prawa"][0])
 
     def test_wynik_nie_zawiera_tresci_kluczy(self) -> None:
-        self.zapisz_klucze("agent", [wiersz_klucza(3, "agent", ADRESY_Z), wiersz_klucza(9, "obcy")])
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(3, "danaco-agent", ADRESY_Z), wiersz_klucza(9, "obcy")])
         tekst = json.dumps(self.dostep.sprawdz(), ensure_ascii=False)
         for numer in (1, 2, 3, 9):
             self.assertNotIn(tresc_klucza(numer), tekst)
@@ -497,19 +497,19 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
         self.assertEqual([p.name for p in plik.parent.iterdir()], ["authorized_keys"])
 
     def test_poprawia_prawa_katalogu_ssh_i_pliku_bez_zmiany_kluczy(self) -> None:
-        os.chmod(self.konta["agent"].katalog_ssh, 0o755)
-        os.chmod(self.konta["agent"].plik_kluczy, 0o664)
+        os.chmod(self.konta["danaco-agent"].katalog_ssh, 0o755)
+        os.chmod(self.konta["danaco-agent"].plik_kluczy, 0o664)
         wykonane = self.dostep.przywroc_klucze()
         self.assertEqual(len(wykonane), 1)
-        self.assertEqual(stat.S_IMODE(self.konta["agent"].katalog_ssh.stat().st_mode), 0o700)
-        self.assertEqual(stat.S_IMODE(self.konta["agent"].plik_kluczy.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.konta["danaco-agent"].katalog_ssh.stat().st_mode), 0o700)
+        self.assertEqual(stat.S_IMODE(self.konta["danaco-agent"].plik_kluczy.stat().st_mode), 0o600)
 
     def test_tworzy_brakujacy_plik_i_katalog_ssh(self) -> None:
-        self.konta["agent"].plik_kluczy.unlink()
-        self.konta["agent"].katalog_ssh.rmdir()
+        self.konta["danaco-agent"].plik_kluczy.unlink()
+        self.konta["danaco-agent"].katalog_ssh.rmdir()
         self.dostep.przywroc_klucze()
-        self.assertEqual(stat.S_IMODE(self.konta["agent"].katalog_ssh.stat().st_mode), 0o700)
-        self.assertEqual(self.odciski("agent"), {odcisk(3)})
+        self.assertEqual(stat.S_IMODE(self.konta["danaco-agent"].katalog_ssh.stat().st_mode), 0o700)
+        self.assertEqual(self.odciski("danaco-agent"), {odcisk(3)})
 
     def test_przywraca_opcje_klucza(self) -> None:
         self.zapisz_klucze("root", [wiersz_klucza(1, "pc-root")])
@@ -542,9 +542,9 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
 
     def test_domyslnie_obcy_klucz_nigdy_nie_znika(self) -> None:
         for _ in range(2):
-            self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy")])
+            self.zapisz_klucze("danaco-agent", [wiersz_klucza(9, "obcy")])
             self.dostep.przywroc_klucze()
-            self.assertEqual(self.odciski("agent"), {odcisk(3), odcisk(9)})
+            self.assertEqual(self.odciski("danaco-agent"), {odcisk(3), odcisk(9)})
 
 
     def test_bajty_spoza_utf8_w_komentarzu_przezywaja_przywrocenie(self) -> None:
@@ -565,7 +565,7 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
 
 
 class TestDowiazanWKontach(PodstawaDostepu):
-    """Konto (np. agent) nie może podstawić dowiązania, przez które usługa działająca jako root dotknęłaby cudzych plików."""
+    """Konto (np. danaco-agent) nie może podstawić dowiązania, przez które usługa działająca jako root dotknęłaby cudzych plików."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -576,7 +576,7 @@ class TestDowiazanWKontach(PodstawaDostepu):
         self.obcy_plik.write_text("root:x:0:0:tresc-obcego-pliku\n", encoding="utf-8")
         os.chmod(self.obcy_plik, 0o644)
         os.chmod(self.cel, 0o755)
-        self.agent = self.konta["agent"]
+        self.agent = self.konta["danaco-agent"]
 
     def zamien_ssh_na_dowiazanie(self) -> None:
         self.agent.plik_kluczy.unlink()
@@ -602,12 +602,12 @@ class TestDowiazanWKontach(PodstawaDostepu):
         self.zamien_ssh_na_dowiazanie()
         for nazwa, wywolanie in (
             ("sprawdz", self.dostep.sprawdz), ("przywroc_klucze", self.dostep.przywroc_klucze), ("przywroc_wszystko", self.dostep.przywroc_wszystko),
-            ("usun", lambda: self.dostep.usun_obcy_klucz("agent", odcisk(9))),
+            ("usun", lambda: self.dostep.usun_obcy_klucz("danaco-agent", odcisk(9))),
         ):
             with self.subTest(nazwa), self.assertRaises(BladDostepu) as kontekst:
                 wywolanie()
             self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
-            self.assertIn("agent", str(kontekst.exception))
+            self.assertIn("danaco-agent", str(kontekst.exception))
         self.sprawdz_nietkniety_cel()
 
     def test_plik_kluczy_bedacy_dowiazaniem_nie_jest_czytany_ani_poprawiany(self) -> None:
@@ -633,7 +633,7 @@ class TestDowiazanWKontach(PodstawaDostepu):
     def test_plik_kluczy_bedacy_dowiazaniem_nie_trafia_do_pliku_przy_usuwaniu_klucza(self) -> None:
         self.zamien_plik_na_dowiazanie()
         with self.assertRaises(BladDostepu):
-            self.dostep.usun_obcy_klucz("agent", odcisk(9))
+            self.dostep.usun_obcy_klucz("danaco-agent", odcisk(9))
         self.sprawdz_nietkniety_cel()
         self.assertTrue(self.agent.plik_kluczy.is_symlink())
 
@@ -643,13 +643,13 @@ class TestDowiazanWKontach(PodstawaDostepu):
             self.dostep.przywroc_klucze()
         self.assertIn("dowiązaniem symbolicznym", str(kontekst.exception))
         with self.assertRaises(OSError):
-            self.dostep._zapisz_klucze(self.agent, wiersz_klucza(3, "agent") + "\n")
+            self.dostep._zapisz_klucze(self.agent, wiersz_klucza(3, "danaco-agent") + "\n")
 
     def test_zapis_zastepuje_dowiazanie_zamiast_pisac_do_jego_celu(self) -> None:
         self.zamien_plik_na_dowiazanie()
-        self.dostep._zapisz_klucze(self.agent, wiersz_klucza(3, "agent", ADRESY_Z) + "\n")
+        self.dostep._zapisz_klucze(self.agent, wiersz_klucza(3, "danaco-agent", ADRESY_Z) + "\n")
         self.assertFalse(self.agent.plik_kluczy.is_symlink())
-        self.assertEqual(self.odciski("agent"), {odcisk(3)})
+        self.assertEqual(self.odciski("danaco-agent"), {odcisk(3)})
         self.sprawdz_nietkniety_cel()
 
     def test_brak_katalogu_ssh_przy_zwyklym_domu_nadal_tworzy_katalog(self) -> None:
@@ -678,20 +678,20 @@ class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
         self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2), odcisk(9)})
 
     def test_jedyny_klucz_konta_ma_ostrzezenie_i_da_sie_go_usunac(self) -> None:
-        self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy")])
-        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("agent", odcisk(9))
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(9, "obcy")])
+        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("danaco-agent", odcisk(9))
         self.assertEqual(len(ostrzezenia), 1)
         self.assertIn("jedyny klucz", ostrzezenia[0])
-        self.dostep.usun_obcy_klucz("agent", odcisk(9))
-        self.assertEqual(self.odciski("agent"), set())
+        self.dostep.usun_obcy_klucz("danaco-agent", odcisk(9))
+        self.assertEqual(self.odciski("danaco-agent"), set())
 
     def test_brak_kluczy_ze_wzorca_po_usunieciu_ma_ostrzezenie_i_da_sie_usunac(self) -> None:
-        self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy"), wiersz_klucza(8, "inny-obcy")])
-        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("agent", odcisk(9))
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(9, "obcy"), wiersz_klucza(8, "inny-obcy")])
+        ostrzezenia = self.dostep.ostrzezenia_usuniecia_klucza("danaco-agent", odcisk(9))
         self.assertEqual(len(ostrzezenia), 1)
         self.assertIn("nie zostanie żaden klucz ze wzorca", ostrzezenia[0])
-        self.dostep.usun_obcy_klucz("agent", odcisk(9))
-        self.assertEqual(self.odciski("agent"), {odcisk(8)})
+        self.dostep.usun_obcy_klucz("danaco-agent", odcisk(9))
+        self.assertEqual(self.odciski("danaco-agent"), {odcisk(8)})
 
     def test_zwykly_obcy_klucz_nie_ma_ostrzezen(self) -> None:
         self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("admin", odcisk(9)), [])
@@ -1051,11 +1051,11 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
 
     def test_okno_usuniecia_obcego_klucza_opisuje_skutek_zamiast_odmowy(self) -> None:
         # R-08: jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
-        self.zapisz_klucze("agent", [wiersz_klucza(9, "obcy")])
-        przygotowanie = self.przygotuj("usun-obcy-klucz", {"konto": "agent", "odcisk": odcisk(9)})
-        self.assertTrue(any("jedyny klucz konta agent" in tekst for tekst in przygotowanie["ostrzezenia"]))
+        self.zapisz_klucze("danaco-agent", [wiersz_klucza(9, "obcy")])
+        przygotowanie = self.przygotuj("usun-obcy-klucz", {"konto": "danaco-agent", "odcisk": odcisk(9)})
+        self.assertTrue(any("jedyny klucz konta danaco-agent" in tekst for tekst in przygotowanie["ostrzezenia"]))
         self.wykonaj(przygotowanie["token"])
-        self.assertNotIn(odcisk(9), self.odciski("agent"))
+        self.assertNotIn(odcisk(9), self.odciski("danaco-agent"))
 
     def test_zle_cele_usuniecia_klucza(self) -> None:
         for cel in (None, {}, {"konto": "admin"}, {"konto": "root", "odcisk": 5}, {"konto": "nikt", "odcisk": odcisk(9)},

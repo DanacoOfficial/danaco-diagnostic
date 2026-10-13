@@ -27,12 +27,12 @@ AKCJE = (UTWORZ, ZABLOKUJ, ODBLOKUJ, DODAJ_DO_GRUPY, USUN_Z_GRUPY)
 
 PIERWSZY_UID_UZYTKOWNIKA = 1000
 UID_NOBODY = 65534
-KONTA_WLASCICIELA = ("root", "admin", "agent")
-KONTA_NIEUSUWALNE = ("root", "admin", "agent", "danaco-nexus", "diagnostic")
+KONTA_WLASCICIELA = ("root", "admin", "danaco-agent")
+KONTA_NIEUSUWALNE = ("root", "admin", "danaco-agent", "danaco-nexus", "danaco-diagnostic")
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
 GRUPY_WRAZLIWE = frozenset({
-    "root", "sudo", "wheel", "admin", "adm", "shadow", "disk", "docker", "lxd", "kmem", "staff", "systemd-journal", "wlasciciel",
+    "root", "sudo", "wheel", "admin", "adm", "shadow", "disk", "docker", "lxd", "kmem", "staff", "systemd-journal", "wlasciciel", "danaco-official",
     "kvm", "libvirt", "programy-zapis", "ekran", "srodowiska-klienci",
 })
 GID_PIERWSZEJ_GRUPY_UZYTKOWNIKA = 1000
@@ -205,7 +205,7 @@ def skutek_krytycznego_konta(ustawienia: Ustawienia, nazwa: str, uid: int | None
     if uid == 0 and nazwa != "root":
         return "Konto z identyfikatorem 0 ma uprawnienia administratora systemu: zmiana jego dostępu może odciąć administratora od serwera."
     if nazwa in KONTA_WLASCICIELA:
-        return "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają."
+        return "To konto właściciela serwera (root, admin, danaco-agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają."
     if nazwa.startswith(PREFIKSY_KONT_USLUG):
         return "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików."
     if any(s.ssh_konto == nazwa for s in ustawienia.sasiedzi):

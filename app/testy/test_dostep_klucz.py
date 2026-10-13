@@ -37,11 +37,11 @@ class ZSshKeygen:
 
 class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
     def test_klucz_trafia_na_koniec_pliku_z_zachowaniem_prawa_i_poprzednich_wierszy(self) -> None:
-        przed = self.linie("agent")
-        komunikat = self.dostep.dodaj_klucz("agent", wiersz_klucza(9, "nowy-laptop", ADRESY_Z))
-        self.assertEqual(komunikat, "Dodano klucz nowy-laptop do konta agent.")
-        self.assertEqual(self.linie("agent"), [*przed, wiersz_klucza(9, "nowy-laptop", ADRESY_Z)])
-        self.assertEqual(oct(self.konta["agent"].plik_kluczy.stat().st_mode & 0o777), "0o600")
+        przed = self.linie("danaco-agent")
+        komunikat = self.dostep.dodaj_klucz("danaco-agent", wiersz_klucza(9, "nowy-laptop", ADRESY_Z))
+        self.assertEqual(komunikat, "Dodano klucz nowy-laptop do konta danaco-agent.")
+        self.assertEqual(self.linie("danaco-agent"), [*przed, wiersz_klucza(9, "nowy-laptop", ADRESY_Z)])
+        self.assertEqual(oct(self.konta["danaco-agent"].plik_kluczy.stat().st_mode & 0o777), "0o600")
 
     def test_klucz_widoczny_w_sprawdzeniu_jako_obcy_gdy_jest_wzorzec(self) -> None:
         self.dostep.zapamietaj()
@@ -50,12 +50,12 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
         self.assertEqual({k["etykieta"]: k["stan"] for k in klucze}["nowy"], "obcy")
 
     def test_plik_bez_konca_wiersza_i_brak_pliku(self) -> None:
-        self.konta["agent"].plik_kluczy.write_bytes(wiersz_klucza(3, "agent").encode())
-        self.dostep.dodaj_klucz("agent", wiersz_klucza(9, "nowy"))
-        self.assertEqual(self.linie("agent"), [wiersz_klucza(3, "agent"), wiersz_klucza(9, "nowy")])
-        self.konta["agent"].plik_kluczy.unlink()
-        self.dostep.dodaj_klucz("agent", wiersz_klucza(8, "pierwszy"))
-        self.assertEqual(self.linie("agent"), [wiersz_klucza(8, "pierwszy")])
+        self.konta["danaco-agent"].plik_kluczy.write_bytes(wiersz_klucza(3, "danaco-agent").encode())
+        self.dostep.dodaj_klucz("danaco-agent", wiersz_klucza(9, "nowy"))
+        self.assertEqual(self.linie("danaco-agent"), [wiersz_klucza(3, "danaco-agent"), wiersz_klucza(9, "nowy")])
+        self.konta["danaco-agent"].plik_kluczy.unlink()
+        self.dostep.dodaj_klucz("danaco-agent", wiersz_klucza(8, "pierwszy"))
+        self.assertEqual(self.linie("danaco-agent"), [wiersz_klucza(8, "pierwszy")])
 
     def test_klucz_jest_walidowany_przez_ssh_keygen_przed_dopisaniem(self) -> None:
         self.dostep.sprawdz_nowy_klucz("admin", wiersz_klucza(9, "nowy"))
@@ -89,7 +89,7 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
         self.assertIn("jest już w pliku konta admin", str(kontekst.exception))
         self.assertEqual(sum(1 for _ in self.linie("admin")), 2)
 
-    def test_tylko_konta_root_admin_agent(self) -> None:
+    def test_tylko_konta_root_admin_danaco_agent(self) -> None:
         for konto in ("jan", "../root", "", "root "):
             with self.subTest(konto=konto), self.assertRaises(BladDostepu):
                 self.dostep.dodaj_klucz(konto, wiersz_klucza(9, "nowy"))
@@ -107,10 +107,10 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
     def test_plik_jest_dowiazaniem_symbolicznym(self) -> None:
         cel = self.katalog / "cudzy-plik"
         cel.write_text("x\n", encoding="utf-8")
-        self.konta["agent"].plik_kluczy.unlink()
-        self.konta["agent"].plik_kluczy.symlink_to(cel)
+        self.konta["danaco-agent"].plik_kluczy.unlink()
+        self.konta["danaco-agent"].plik_kluczy.symlink_to(cel)
         with self.assertRaises(BladDostepu):
-            self.dostep.dodaj_klucz("agent", wiersz_klucza(9, "nowy"))
+            self.dostep.dodaj_klucz("danaco-agent", wiersz_klucza(9, "nowy"))
         self.assertEqual(cel.read_text(encoding="utf-8"), "x\n")
 
 
@@ -131,7 +131,7 @@ class TestPrawdziwegoSshKeygen(PodstawaDostepu):
     def test_prawdziwe_klucze_ed25519_i_rsa_sa_przyjmowane(self) -> None:
         for typ in ("ed25519", "rsa"):
             with self.subTest(typ=typ):
-                self.assertIn(f"probny-{typ}", self.dostep.dodaj_klucz("agent", self.wygeneruj(typ)))
+                self.assertIn(f"probny-{typ}", self.dostep.dodaj_klucz("danaco-agent", self.wygeneruj(typ)))
 
     def test_uszkodzony_klucz_jest_odrzucany_przez_ssh_keygen(self) -> None:
         wiersz = self.wygeneruj("ed25519")
@@ -139,7 +139,7 @@ class TestPrawdziwegoSshKeygen(PodstawaDostepu):
         blob = bytearray(base64.b64decode(tokeny[1]))
         uszkodzony = f"ssh-ed25519 {base64.b64encode(bytes(blob[:-8])).decode()} {tokeny[2]}"
         with self.assertRaises(BladDostepu):
-            self.dostep.dodaj_klucz("agent", uszkodzony)
+            self.dostep.dodaj_klucz("danaco-agent", uszkodzony)
 
     def test_odcisk_zgodny_z_naszym_rozbiorem(self) -> None:
         wiersz = self.wygeneruj("ed25519")
@@ -154,7 +154,7 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
         super().setUp()
         self.akcje.dostep = self.dostep
 
-    def cel(self, wiersz: str, konto: str = "agent") -> dict[str, Any]:
+    def cel(self, wiersz: str, konto: str = "danaco-agent") -> dict[str, Any]:
         return {"konto": konto, "klucz": wiersz}
 
     def test_opis_ostrzega_o_braku_ograniczenia_adresu_i_nie_wymaga_wpisywania(self) -> None:
@@ -163,7 +163,7 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
         self.assertNotIn("potwierdzenie_dodatkowe", opis)
         self.assertIn("z każdego adresu", " ".join(opis["ostrzezenia"]))
         wartosci = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
-        self.assertEqual((wartosci["Konto"], wartosci["Klucz"], wartosci["Odcisk"]), ("agent", "nowy", odcisk(9)))
+        self.assertEqual((wartosci["Konto"], wartosci["Klucz"], wartosci["Odcisk"]), ("danaco-agent", "nowy", odcisk(9)))
 
     def test_klucz_z_ograniczeniem_adresu_nie_dostaje_tego_ostrzezenia(self) -> None:
         opis = self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy", ADRESY_Z)))
@@ -171,14 +171,14 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
 
     def test_wykonanie_dopisuje_klucz_dopiero_po_zatwierdzeniu(self) -> None:
         token = self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))["token"]
-        self.assertNotIn(odcisk(9), self.odciski("agent"))
+        self.assertNotIn(odcisk(9), self.odciski("danaco-agent"))
         wynik = self.wykonaj(token)
-        self.assertEqual(wynik["komunikat"], "Dodano klucz nowy do konta agent.")
-        self.assertIn(odcisk(9), self.odciski("agent"))
+        self.assertEqual(wynik["komunikat"], "Dodano klucz nowy do konta danaco-agent.")
+        self.assertIn(odcisk(9), self.odciski("danaco-agent"))
 
     def test_zle_cele(self) -> None:
-        for cel in ({"konto": "jan", "klucz": wiersz_klucza(9, "a")}, {"konto": "agent"}, {"konto": "agent", "klucz": ""}, {"konto": "agent", "klucz": 5}, {"konto": "agent", "klucz": "x" * 5000},
-                    {"konto": "agent", "klucz": wiersz_klucza(9, "a"), "x": 1}, None):
+        for cel in ({"konto": "jan", "klucz": wiersz_klucza(9, "a")}, {"konto": "danaco-agent"}, {"konto": "danaco-agent", "klucz": ""}, {"konto": "danaco-agent", "klucz": 5}, {"konto": "danaco-agent", "klucz": "x" * 5000},
+                    {"konto": "danaco-agent", "klucz": wiersz_klucza(9, "a"), "x": 1}, None):
             with self.subTest(cel=str(cel)[:40]):
                 self.assertEqual(self.kod_bledu(self.przygotuj, "dodaj-klucz-ssh", cel), "zle-zadanie")
 
@@ -188,7 +188,7 @@ class TestAkcjiDodaniaKlucza(ZSshKeygen, ZasobyDostepu, PodstawaAkcji):
     def test_wpis_w_dzienniku_ma_klucz_publiczny_i_konto(self) -> None:
         self.wykonaj(self.przygotuj("dodaj-klucz-ssh", self.cel(wiersz_klucza(9, "nowy")))["token"])
         wpis = next(w for w in self.dziennik.ostatnie_akcje(10) if w["akcja"] == "dodaj-klucz-ssh" and w["zdarzenie"] == "wykonanie")
-        self.assertEqual((wpis["wynik"], wpis["cel"]["konto"]), ("ok", "agent"))
+        self.assertEqual((wpis["wynik"], wpis["cel"]["konto"]), ("ok", "danaco-agent"))
 
 
 class TestSciezekWStanie(PodstawaDostepu):
