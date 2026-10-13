@@ -231,8 +231,27 @@ def hosty_konfiguracji(konfiguracja: Konfiguracja) -> set[str]:
     return {r[1] for w in konfiguracja.witryny for a in w.adresy if (r := host_z_adresu(a)) is not None and r[0] != "http"}
 
 
-def cele_z_caddy(konfiguracja: Konfiguracja, serwer: str, adresy_wlasne: tuple[str, ...], ust: Strony) -> list[Cel]:
-    """Strony z konfiguracji Caddy (witryny https; bloki `http://` to tylko przekierowania pomocnicze), bez wyłączonych w ustawieniach."""
+def hosty_petli(tresc_hosts: str) -> frozenset[str]:
+    """Nazwy, które plik hosts tego serwera kieruje na adres pętli zwrotnej (127.0.0.0/8, ::1): witryny tylko dla procesów tego serwera
+    (np. brama Code CLI `brama.danaco`), z internetu z założenia nieosiągalne — nie są celami sprawdzania z zewnątrz."""
+    nazwy: set[str] = set()
+    for wiersz in tresc_hosts.splitlines():
+        czesci = wiersz.split("#", 1)[0].split()
+        if len(czesci) < 2:
+            continue
+        try:
+            petla = ipaddress.ip_address(czesci[0]).is_loopback
+        except ValueError:
+            continue
+        if petla:
+            nazwy.update(n.lower() for n in czesci[1:])
+    return frozenset(nazwy)
+
+
+def cele_z_caddy(konfiguracja: Konfiguracja, serwer: str, adresy_wlasne: tuple[str, ...], ust: Strony,
+                 hosty_lokalne: frozenset[str] = frozenset()) -> list[Cel]:
+    """Strony z konfiguracji Caddy (witryny https; bloki `http://` to tylko przekierowania pomocnicze), bez wyłączonych w ustawieniach
+    i bez nazw, które plik hosts serwera kieruje na pętlę zwrotną (`hosty_lokalne`, patrz `hosty_petli`)."""
     cele: dict[str, Cel] = {}
     for witryna in konfiguracja.witryny:
         for adres in witryna.adresy:
@@ -240,7 +259,7 @@ def cele_z_caddy(konfiguracja: Konfiguracja, serwer: str, adresy_wlasne: tuple[s
             if rozbity is None or rozbity[0] == "http" or rozbity[1] in cele:
                 continue
             host = rozbity[1]
-            if _pasuje(host, ust.wylaczone):
+            if _pasuje(host, ust.wylaczone) or host in hosty_lokalne:
                 continue
             oczekiwanie = oczekiwanie_witryny(witryna.dyrektywy, konfiguracja.fragmenty, host)
             cele[host] = _zastosuj_nadpisania(_cel_https(host, oczekiwanie, serwer, adresy_wlasne, ust), ust.nadpisania)

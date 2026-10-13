@@ -111,6 +111,17 @@ class MonitorStron:
             self._resolwer = (ust.resolwery, Resolwer(ust.resolwery))
         return self._resolwer[1]
 
+    plik_hosts = "/etc/hosts"
+
+    def _hosty_lokalne(self) -> frozenset[str]:
+        """Nazwy kierowane przez plik hosts na pętlę zwrotną (tylko dla procesów tego serwera); błąd odczytu = żadnych (sprawdza się wszystko jak dotąd)."""
+        try:
+            with open(self.plik_hosts, encoding="utf-8", errors="replace") as plik:
+                return strony_cele.hosty_petli(plik.read(1024 * 1024))
+        except OSError as blad:
+            dziennik.blad_zrodla("strony-hosts", blad)
+            return frozenset()
+
     def _adresy_wlasne(self, ustawienia: Ustawienia) -> tuple[str, ...]:
         """Publiczne adresy tego serwera z ustawień albo z interfejsu publicznego (adresy IPv4 i globalne IPv6)."""
         ust = ustawienia.strony
@@ -140,7 +151,7 @@ class MonitorStron:
             ostrzezenia.append("Nie udało się ustalić publicznych adresów tego serwera, więc nie sprawdzam zgodności DNS ani portów poczty.")
         konfiguracja = caddy_odczyt.wczytaj(list(ust.pliki_caddy))
         ostrzezenia.extend(f"Konfiguracja Caddy: {b}." for b in konfiguracja.bledy)
-        cele = strony_cele.cele_z_caddy(konfiguracja, ustawienia.serwer, adresy, ust)
+        cele = strony_cele.cele_z_caddy(konfiguracja, ustawienia.serwer, adresy, ust, self._hosty_lokalne())
         cele.extend(strony_cele.cele_dodatkowe(ustawienia.serwer, adresy, ust))
         if adresy:
             poczta, dns_ostrzezenia = strony_cele.cele_poczty_i_domen(

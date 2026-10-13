@@ -89,6 +89,18 @@ class TestOczekiwanychStanow(PrzypadekZKatalogiem):
         ust = Strony(wlaczone=True, **ustawienia)
         return {c.host: c for c in strony_cele.cele_z_caddy(konfiguracja(self.katalog), "danaco-nexus", (ADRES,), ust)}
 
+    def test_nazwy_z_hosts_na_petle_nie_sa_celami(self) -> None:
+        """Brama Code CLI `brama.danaco` (w hosts 127.0.0.1) dawała stały alarm krytyczny „brak w publicznym DNS” — witryny tylko lokalne są pomijane."""
+        hosts = "127.0.0.1 localhost\n127.0.1.1 danaco-nexus\n127.0.0.1 WWW.Przyklad.PL  # wpis lokalny\n::1 ip6-localhost przyklad.pl\n5.39.69.152 shop.przyklad.pl\nzle wiersze\n"
+        lokalne = strony_cele.hosty_petli(hosts)
+        self.assertEqual(lokalne, frozenset({"localhost", "danaco-nexus", "www.przyklad.pl", "ip6-localhost", "przyklad.pl"}))
+        ust = Strony(wlaczone=True)
+        cele = {c.host for c in strony_cele.cele_z_caddy(konfiguracja(self.katalog), "danaco-nexus", (ADRES,), ust, lokalne)}
+        self.assertNotIn("www.przyklad.pl", cele)
+        self.assertNotIn("przyklad.pl", cele)
+        self.assertIn("www.przyklad.com.pl", cele, "nazwy spoza wpisów pętli zostają celami")
+        self.assertIn("www.przyklad.pl", self.cele(), "bez wpisów hosts nic się nie zmienia")
+
     def test_zwykla_strona_oczekuje_200(self) -> None:
         cel = self.cele()["www.przyklad.pl"]
         self.assertEqual((cel.kody, cel.przekierowanie, cel.grupa, cel.rodzaj, cel.poziom_maks), ((200,), None, "witryny", "witryna", "krytyczny"))
