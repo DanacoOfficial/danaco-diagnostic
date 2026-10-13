@@ -2,7 +2,7 @@ nazwa	decyzja	wartosc	wartosc_aplikacji	warstwa	zakres	uzasadnienie
 BASH_DEFAULT_TIMEOUT_MS	domyslna			—	liczba ms 1000–600000	Domyślne 2 minuty dla polecenia na pierwszym planie wystarcza; dłuższe prace model uruchamia z własnym limitem albo w tle. Wartość powyżej 30 minut podniosłaby też limit poleceń w tle, więc nie ustawiamy.
 BASH_MAX_TIMEOUT_MS	domyslna			—	liczba ms	Domyślne 10 minut to sufit limitu, jaki model może podać dla jednego polecenia. Wartość powyżej 2 godzin podniosłaby także limit poleceń w tle, a długie zadania liczymy na nexusie przez `uruchom`.
 CCR_FORCE_BUNDLE	nie_dotyczy			—	0|1	Dotyczy `claude --cloud` (sesje w chmurze dostawcy); Danaco nie wysyła repozytoriów do chmury.
-CLAUDECODE	ustawia_silnik			—	1	Silnik ustawia `1` w procesach potomnych (Bash, hooki, serwery MCP stdio); hooki Danaco mogą go odczytywać, ale nie ustawiamy go ręcznie.
+CLAUDECODE	ustawia_silnik			—	1	Code CLI ustawia `1` w procesach potomnych (Bash, hooki, serwery MCP stdio); hooki Danaco mogą go odczytywać, ale nie ustawiamy go ręcznie.
 CLAUDE_AFK_COUNTDOWN_MS	domyslna			—	liczba ms	Odliczanie działa tylko przy włączonym automatycznym kontynuowaniu pytań (ustawienie `askUserQuestionTimeout`), którego nie włączamy.
 CLAUDE_AFK_TIMEOUT_MS	domyslna			—	liczba ms	Nie ustawiać: zmienna włącza automatyczne kontynuowanie bez odpowiedzi właściciela na pytanie `AskUserQuestion`, a ma służyć tylko pokazom i testom.
 CLAUDE_AGENT_SDK_DISABLE_BUILTIN_AGENTS	domyslna			—	0|1	Pomiar: zmienna nie zmieniła treści zapytania, bo wbudowani agenci są i tak zablokowani przez `permissions.deny`. Dziś `1` w miejscach aplikacji (profil/miejsce) można zostawić albo usunąć bez skutku.
@@ -23,9 +23,9 @@ CLAUDE_CODE_AUTO_BACKGROUND_WORKER_CHECKIN_SECONDS	nie_dotyczy			—	liczba s 1�
 CLAUDE_CODE_BASH_EDIT_DIFF	domyslna			—	0|1	Zapis różnic plików zmienionych przez polecenie Bash jest przydatny przy przeglądzie; domyślne działanie zostaje.
 CLAUDE_CODE_BG_TASKS_REPORT_RUNNING	domyslna			—	0|1	Domyślnie sesja nieinteraktywna zgłasza hostowi stan „działa” dopóki trwa praca w tle, czego potrzebuje aplikacja; wartość `0` zgłaszałaby bezczynność za wcześnie.
 CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE	zabronione			—	liczba	Przy wartości `1` blokuje start sesji; nie wolno ustawiać.
-CLAUDE_CODE_BRIDGE_SESSION_ID	ustawia_silnik			—	tekst	Silnik ustawia go sam przy aktywnym połączeniu Remote Control; u nas Remote Control nie jest używany, więc zmienna się nie pojawia.
+CLAUDE_CODE_BRIDGE_SESSION_ID	ustawia_silnik			—	tekst	Code CLI ustawia go sam przy aktywnym połączeniu Remote Control; u nas Remote Control nie jest używany, więc zmienna się nie pojawia.
 CLAUDE_CODE_BS_AS_CTRL_BACKSPACE	nie_dotyczy			—	0|1	Dotyczy rozpoznawania bajtu 0x08 w terminalach Windows/mintty; serwery to Linux.
-CLAUDE_CODE_CHILD_SESSION	ustawia_silnik			—	1	Silnik ustawia `1` w podprocesach Bash, Monitor i hooków. Uwaga: proces `claude` uruchomiony z Bash dziedziczy ją i nie zapisuje transkryptu (obejście: `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` tylko w tym uruchomieniu).
+CLAUDE_CODE_CHILD_SESSION	ustawia_silnik			—	1	Code CLI ustawia `1` w podprocesach Bash, Monitor i hooków. Uwaga: proces `claude` uruchomiony z Bash dziedziczy ją i nie zapisuje transkryptu (obejście: `CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1` tylko w tym uruchomieniu).
 CLAUDE_CODE_COORDINATOR_EXTRA_TOOLS	domyslna			—	JSON tablica	Dotyczy trybu koordynatora, którego nie włączamy; podagenci Danaco są uruchamiani zwykłym narzędziem Agent.
 CLAUDE_CODE_DISABLE_AGENT_VIEW	domyslna			profil.zmienne	0|1	Wyłącza `claude agents`, `--bg`, `/background` i nadzorcę uruchamianego na żądanie; na serwerach sesje prowadzi uruchamiacz, więc proponuję `1`. Brakuje informacji, czy właściciel używa sesji w tle z terminala.
 CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN	domyslna			—	0|1	Preferencja wyglądu terminala; wybór trybu zostaje przy ustawieniu `tui` właściciela.
@@ -34,15 +34,15 @@ CLAUDE_CODE_DISABLE_BACKGROUND_TASKS	domyslna			—	0|1	Właściciel korzysta z 
 CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_DEFAULT	nie_dotyczy			—	0|1	Dotyczy odpowiedzi Amazon Bedrock; dostawcą jest wyłącznie bezpośrednie API Anthropic.
 CLAUDE_CODE_DISABLE_BEDROCK_CONTENT_TYPE_GUARD	nie_dotyczy			—	0|1	Dotyczy odpowiedzi Amazon Bedrock; dostawcą jest wyłącznie bezpośrednie API Anthropic.
 CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF	domyslna			—	0|1	Dotyczy przekazywania pracy w tle między procesami sesji w tle (`--bg`); bez agent view nie ma zastosowania.
-CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP	domyslna			—	0|1	Domyślnie silnik kończy powłoki w tle przy krytycznym braku pamięci po 30 minutach bezczynności sesji; to dobre zabezpieczenie serwera, zostaje.
-CLAUDE_CODE_DISABLE_BUNDLED_SKILLS	ustawic	1		profil.zmienne	0|1	Usuwa wbudowane skille i przepływy silnika z kontekstu; skille Danaco idą z wtyczki. Dziś `1` w miejscach właściciela i aplikacji, ale nie w console/kanal-glowny i pilot/hub-* — zalecane wszędzie.
+CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP	domyslna			—	0|1	Domyślnie Code CLI kończy powłoki w tle przy krytycznym braku pamięci po 30 minutach bezczynności sesji; to dobre zabezpieczenie serwera, zostaje.
+CLAUDE_CODE_DISABLE_BUNDLED_SKILLS	ustawic	1		profil.zmienne	0|1	Usuwa wbudowane skille i przepływy Code CLI z kontekstu; skille Danaco idą z pluginu. Dziś `1` w miejscach właściciela i aplikacji, ale nie w console/kanal-glowny i pilot/hub-* — zalecane wszędzie.
 CLAUDE_CODE_DISABLE_CRON	ustawic	1		profil.zmienne	0|1	Zaplanowane zadania sesji (CronCreate) nie mają sensu w sesjach uruchamianych przez uruchamiacz, a zadania cykliczne prowadzą jednostki systemd. Dziś `1` w miejscach aplikacji; zalecane także u właściciela (narzędzia i tak nie ma na liście `--tools`).
 CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS	ustawic	1		profil.zmienne	0|1	Zdejmuje wbudowane typy Explore i Plan z opisu narzędzia Agent; właściciel używa własnych `danaco:planowanie` i `danaco:rozpoznanie-kodu`. Obecnie `1` we wszystkich miejscach właściciela.
 CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING	domyslna			—	0|1	Punkty kontrolne plików służą do `/rewind` i są lokalne (bez ruchu do dostawcy); sprzątaniem zajmuje się `cleanupPeriodDays`, więc zostaje domyślne.
 CLAUDE_CODE_DISABLE_MOUSE	domyslna			—	0|1	Preferencja terminala właściciela w trybie pełnoekranowym; aplikacje i sesje bez TUI jej nie dotyczą.
 CLAUDE_CODE_DISABLE_MOUSE_CLICKS	domyslna			—	0|1	Preferencja terminala właściciela w trybie pełnoekranowym; aplikacje i sesje bez TUI jej nie dotyczą.
 CLAUDE_CODE_DISABLE_NOTIFICATION_PRESENCE_CHECK	nie_dotyczy			—	0|1	Dotyczy narzędzia PushNotification (powiadomienia pulpitu i telefonu); serwery bez ekranu, narzędzia nie ma na liście `--tools`.
-CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL	ustawic	1		profil.zmienne	0|1	Zapobiega automatycznej rejestracji oficjalnego składu wtyczek dostawcy (klonowanie z GitHuba przy pierwszym starcie nowego katalogu konfiguracji). Wtyczki Danaco ładujemy lokalnie przez `--plugin-dir`, a ruch nieistotny ma być wyłączony.
+CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL	ustawic	1		profil.zmienne	0|1	Zapobiega automatycznej rejestracji oficjalnego składu wtyczek dostawcy (klonowanie z GitHuba przy pierwszym starcie nowego katalogu konfiguracji). PluginyDanaco ładujemy lokalnie przez `--plugin-dir`, a ruch nieistotny ma być wyłączony.
 CLAUDE_CODE_DISABLE_POLICY_SKILLS	ustawic	1		profil.zmienne	0|1	Wyłącza skille z sekcji `skills` polityki zarządzanej; skille Danaco pochodzą z wtyczek. Dziś `1` w prawie wszystkich miejscach — zostaje.
 CLAUDE_CODE_DISABLE_POWERSHELL_CMD_RM_DENY	nie_dotyczy			—	0|1	Dotyczy narzędzia PowerShell na Windows; serwery to Linux, a kasowanie i tak idzie przez kosz.
 CLAUDE_CODE_DISABLE_TERMINAL_TITLE	domyslna			—	0|1	Wyłączenie pominęłoby też żądanie małego modelu generującego tytuł sesji; nie sprawdzono, czy aplikacja i `danaco-przejmij-sesje` korzystają z tego tytułu, więc zostaje domyślne.
@@ -51,12 +51,12 @@ CLAUDE_CODE_DISABLE_WEB_FETCH	domyslna			—	0|1	O dostępności WebFetch decydu
 CLAUDE_CODE_DISABLE_WINDOWS_SHELL_LAUNCHER	nie_dotyczy			—	0|1	Dotyczy narzędzia PowerShell na Windows.
 CLAUDE_CODE_DISABLE_WORKFLOWS	ustawic	1		profil.zmienne	0|1	Narzędzie Workflow uruchamia wielu agentów równolegle poza polityką modelu podagentów (Sonnet) i limitem głębokości. Dziś `1` w miejscach aplikacji; zalecane także u właściciela (narzędzia nie ma na liście `--tools`).
 CLAUDE_CODE_ENABLE_AWAY_SUMMARY	domyslna			—	0|1	Podsumowanie po powrocie do sesji to dodatkowe wywołanie modelu w terminalu; nie wpływa na pracę aplikacji, domyślne zostaje.
-CLAUDE_CODE_ENABLE_BACKGROUND_PLUGIN_REFRESH	domyslna			—	0|1	Odświeżenie wtyczek zmienia prompt systemowy w trakcie sesji i unieważnia pamięć podręczną promptu; wtyczki Danaco są stałe na czas sesji.
+CLAUDE_CODE_ENABLE_BACKGROUND_PLUGIN_REFRESH	domyslna			—	0|1	Odświeżenie wtyczek zmienia prompt systemowy w trakcie sesji i unieważnia pamięć podręczną promptu; pluginy Danaco są stałe na czas sesji.
 CLAUDE_CODE_ENABLE_EXPERIMENTAL_ADVISOR_TOOL	domyslna			—	0|1	Eksperymentalny doradca to osobne zapytanie API przed decyzjami i ok. 2000 znaków instrukcji w kontekście; zwiększa koszt, nie włączamy (w miejscach aplikacji wyłączony przez `CLAUDE_CODE_DISABLE_ADVISOR_TOOL`).
 CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING	domyslna			—	0|1	Na bezpośrednim API Anthropic jest już domyślnie włączone; nie ma powodu ustawiać.
 CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION	ustawic	false		profil.zmienne	true|false	Podpowiedzi następnego polecenia to dodatkowe zapytania do modelu po każdej turze, zużywające limit subskrypcji bez pożytku na serwerach. Zmienna ma pierwszeństwo przed ustawieniem `promptSuggestionEnabled`.
-CLAUDE_CODE_ENABLE_TASKS	do_decyzji	0		profil.zmienne	0|1	Lista `--tools` miejsc właściciela zawiera `TodoWrite`, ale bez `0` silnik daje narzędzia Task* zamiast niego, których na liście nie ma — sesja może nie mieć listy zadań. Trzeba sprawdzić w działającej sesji, czy `TodoWrite` jest dostępne.
-CLAUDE_CODE_ENABLE_TODO_TOOLS	domyslna			—	0|1	Włącza narzędzia zadań na każdym modelu; bez niej silnik daje je tylko na wskazanych modelach. Wybór między Task* a TodoWrite reguluje `CLAUDE_CODE_ENABLE_TASKS`.
+CLAUDE_CODE_ENABLE_TASKS	do_decyzji	0		profil.zmienne	0|1	Lista `--tools` miejsc właściciela zawiera `TodoWrite`, ale bez `0` Code CLI daje narzędzia Task* zamiast niego, których na liście nie ma — sesja może nie mieć listy zadań. Trzeba sprawdzić w działającej sesji, czy `TodoWrite` jest dostępne.
+CLAUDE_CODE_ENABLE_TODO_TOOLS	domyslna			—	0|1	Włącza narzędzia zadań na każdym modelu; bez niej Code CLI daje je tylko na wskazanych modelach. Wybór między Task* a TodoWrite reguluje `CLAUDE_CODE_ENABLE_TASKS`.
 CLAUDE_CODE_EXIT_AFTER_STOP_DELAY	domyslna			—	liczba ms	Nie ustawiać: kończyłoby bezczynną sesję po zadanym czasie, a sesje aplikacji są długotrwałe (stream-json).
 CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS	domyslna			—	0|1	Zespoły agentów są eksperymentalne i domyślnie wyłączone; współbieżni „koledzy” obchodziliby politykę Sonneta i limit głębokości podagentów, nie włączamy.
 CLAUDE_CODE_FORCE_SESSION_PERSISTENCE	domyslna			—	0|1	Ustawiać tylko jednorazowo w poleceniu, gdy `claude` uruchamiany z Bash (dziedziczy `CLAUDE_CODE_CHILD_SESSION`) ma zapisać transkrypt; globalnie niepotrzebne.
@@ -64,13 +64,13 @@ CLAUDE_CODE_FORCE_STRIKETHROUGH	domyslna			—	0|1	Kosmetyka renderowania w term
 CLAUDE_CODE_FORCE_SYNC_OUTPUT	domyslna			—	0|1	Kosmetyka renderowania w terminalu; ustawiać tylko doraźnie.
 CLAUDE_CODE_FORK_SUBAGENT	ustawic	0		profil.zmienne	0|1	Tryb fork jest domyślnie włączony w sesjach interaktywnych, a podagent „fork” dziedziczy kontekst i model rodzica (`model: inherit`), czyli Opusa — wbrew zasadzie, że podagenci chodzą na Sonnecie. `0` zostawia tylko agentów z definicjami Danaco.
 CLAUDE_CODE_FORWARD_SUBAGENT_TEXT	domyslna			—	0|1	Wysyłałoby tekst i myślenie podagentów w strumieniu stream-json do aplikacji; aplikacje mają mieć tylko odpowiedź główną.
-CLAUDE_CODE_GB_DISK_CACHE_WHEN_TELEMETRY_OFF	domyslna			—	0|1	Włączałaby dyskowy zapis flag funkcji dostawcy mimo wyłączonej telemetrii oraz dokładała narzędzia Monitor i Advisor z instrukcją (ok. 2000 znaków); zachowanie silnika ma zależeć od naszej konfiguracji, nie od flag dostawcy.
+CLAUDE_CODE_GB_DISK_CACHE_WHEN_TELEMETRY_OFF	domyslna			—	0|1	Włączałaby dyskowy zapis flag funkcji dostawcy mimo wyłączonej telemetrii oraz dokładała narzędzia Monitor i Advisor z instrukcją (ok. 2000 znaków); zachowanie Code CLI ma zależeć od naszej konfiguracji, nie od flag dostawcy.
 CLAUDE_CODE_GIT_BASH_PATH	nie_dotyczy			—	ścieżka	Dotyczy tylko Windows.
 CLAUDE_CODE_GLOB_HIDDEN	domyslna			—	true|false	Domyślnie Glob zwraca także pliki ukryte (`.claude`, `.env.example`), co jest potrzebne przy pracy nad konfiguracją.
 CLAUDE_CODE_GLOB_NO_IGNORE	domyslna			—	true|false	Domyślnie Glob nie respektuje `.gitignore`, więc zwraca także pliki ignorowane; pełny widok jest potrzebny przy audytach konfiguracji.
 CLAUDE_CODE_GLOB_TIMEOUT_SECONDS	domyslna			—	liczba s	Domyślne 20 s wystarcza; przy ogromnych drzewach na nexusie lepiej zawęzić wzorzec niż podnosić limit.
 CLAUDE_CODE_GOAL_CHECKIN_MINUTES	domyslna			—	liczba minut 0–10080	Domyślne 30 minut przypomnień o celu przy pracy w tle jest rozsądne.
-CLAUDE_CODE_GORSE_PLOVER	domyslna			—	0|1	Wewnętrzna flaga silnika zmieniająca opis narzędzia Bash; bez udokumentowanego skutku, więc zostaje domyślna.
+CLAUDE_CODE_GORSE_PLOVER	domyslna			—	0|1	Wewnętrzna flaga Code CLI zmieniająca opis narzędzia Bash; bez udokumentowanego skutku, więc zostaje domyślna.
 CLAUDE_CODE_HIDE_CWD	nie_dotyczy			—	0|1	Ukrywa katalog roboczy w logo startowym terminala (pokazy ekranu); nie dotyczy.
 CLAUDE_CODE_IDE_HOST_OVERRIDE	nie_dotyczy			—	adres	Dotyczy rozszerzenia IDE; serwery nie mają IDE.
 CLAUDE_CODE_IDE_SKIP_VALID_CHECK	nie_dotyczy			—	0|1	Dotyczy rozszerzenia IDE; serwery nie mają IDE.
@@ -83,43 +83,43 @@ CLAUDE_CODE_MAX_TURNS	domyslna			—	liczba całkowita ≥ 1	Globalny limit tur 
 CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION	domyslna			—	liczba całkowita ≥ 1	Domyślne 200 wyszukiwań na sesję jest wystarczającym bezpiecznikiem.
 CLAUDE_CODE_MCP_ALLOWLIST_ENV	do_decyzji	1		profil.zmienne	0|1	Uruchamiałoby serwery MCP stdio z minimalnym środowiskiem (bez sekretów sesji), co poprawia bezpieczeństwo. Skrypty Danaco (`danaco-programs.py`) czytają `DANACO_*`, `HOME` i `XDG_CACHE_HOME`, więc trzeba je wpisać w `env` serwera w `mcp.json` i sprawdzić start.
 CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS	domyslna			—	liczba ms (0 = wyłączone)	Domyślnie wywołanie MCP trwające ponad 2 minuty przechodzi do zadania w tle i wynik wraca później; dla długich `uruchom` to właściwe, więc zostaje.
-CLAUDE_CODE_MCP_STARTUP_WAIT_MS	domyslna			—	liczba ms	Dotyczy czekania na łączące się serwery w pierwszej turze sesji nieinteraktywnej; `danaco-programs` ma `alwaysLoad`, więc silnik i tak na niego czeka.
+CLAUDE_CODE_MCP_STARTUP_WAIT_MS	domyslna			—	liczba ms	Dotyczy czekania na łączące się serwery w pierwszej turze sesji nieinteraktywnej; `danaco-programs` ma `alwaysLoad`, więc Code CLI i tak na niego czeka.
 CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT	ustawic	86400000		profil.zmienne	liczba ms (0 = wyłączone)	Serwer `danaco-programs` (stdio) nie wysyła powiadomień o postępie, a `uruchom` może trwać do 24 h (`limit_s` ≤ 86400), więc domyślne 30 minut bezczynności przerywałoby długie zadania. Zalecane w profilach z `danaco-programs`; w aplikacjach bez niego bez zmiennej.
-CLAUDE_CODE_MESSAGING_SOCKET	ustawia_silnik			—	ścieżka	Silnik sam eksportuje ścieżkę gniazda skrzynki do hooków i Bash; nie ustawiać.
-CLAUDE_CODE_MESSAGING_TOKEN	ustawia_silnik			—	tekst	Silnik sam eksportuje token sesji do hooków i Bash; to sekret sesji, nie ustawiać ani nie zapisywać.
+CLAUDE_CODE_MESSAGING_SOCKET	ustawia_silnik			—	ścieżka	Code CLI sam eksportuje ścieżkę gniazda skrzynki do hooków i Bash; nie ustawiać.
+CLAUDE_CODE_MESSAGING_TOKEN	ustawia_silnik			—	tekst	Code CLI sam eksportuje token sesji do hooków i Bash; to sekret sesji, nie ustawiać ani nie zapisywać.
 CLAUDE_CODE_NATIVE_CURSOR	domyslna			—	0|1	Preferencja terminala właściciela; nie wpływa na pracę.
 CLAUDE_CODE_NEW_INIT	domyslna			—	0|1	Dotyczy `/init` generującego CLAUDE.md i hooki; zasady Danaco dostarcza profil miejsca, nie `/init`.
 CLAUDE_CODE_NONBLOCKING_STDOUT	domyslna			—	0|1	Zabezpieczenie przed zawieszeniem terminala przy wstrzymanym panelu tmux lub zerwanym SSH; ustawiać doraźnie, gdy takie zawieszenia się zdarzają.
 CLAUDE_CODE_NO_FLICKER	domyslna			—	0|1	Wybór renderowania pełnoekranowego to preferencja terminala właściciela (ustawienie `tui`).
 CLAUDE_CODE_PERFORCE_MODE	nie_dotyczy			—	0|1	Dotyczy repozytoriów Perforce; Danaco używa Git.
-CLAUDE_CODE_PLUGIN_CACHE_DIR	domyslna			—	ścieżka	Wtyczki Danaco ładują się lokalnie przez `--plugin-dir`, a katalog konfiguracji miejsca (`CLAUDE_CONFIG_DIR`) już wyznacza katalog wtyczek.
-CLAUDE_CODE_PLUGIN_DIRS	domyslna			—	lista ścieżek rozdzielona dwukropkami	Wtyczki miejsca podajemy flagą `--plugin-dir` w poleceniu miejsca, a nie zmienną.
+CLAUDE_CODE_PLUGIN_CACHE_DIR	domyslna			—	ścieżka	PluginyDanaco ładują się lokalnie przez `--plugin-dir`, a katalog konfiguracji miejsca (`CLAUDE_CONFIG_DIR`) już wyznacza katalog wtyczek.
+CLAUDE_CODE_PLUGIN_DIRS	domyslna			—	lista ścieżek rozdzielona dwukropkami	Pluginy miejsca podajemy flagą `--plugin-dir` w poleceniu miejsca, a nie zmienną.
 CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Dotyczy klonowania składów wtyczek; nie używamy zewnętrznych składów.
 CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE	nie_dotyczy			—	0|1	Dotyczy odświeżania składów wtyczek; nie używamy zewnętrznych składów.
-CLAUDE_CODE_PLUGIN_PREFER_HTTPS	nie_dotyczy			—	0|1	Dotyczy instalacji wtyczek ze skrótów GitHub; nie instalujemy wtyczek z GitHuba przez silnik.
+CLAUDE_CODE_PLUGIN_PREFER_HTTPS	nie_dotyczy			—	0|1	Dotyczy instalacji wtyczek ze skrótów GitHub; nie instalujemy wtyczek z GitHuba przez Code CLI.
 CLAUDE_CODE_PLUGIN_SEED_DIR	nie_dotyczy			—	lista ścieżek	Dotyczy wstępnie wypełnionych katalogów wtyczek w obrazach kontenerów; nie używamy kontenerów dla sesji.
 CLAUDE_CODE_POWERSHELL_RESPECT_EXECUTION_POLICY	nie_dotyczy			—	0|1	Dotyczy narzędzia PowerShell na Windows.
 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS	domyslna			—	liczba ms	Domyślne 10 minut oczekiwania na pracę w tle po ostatniej turze w trybie `-p` jest rozsądne dla agentów serwerowych.
 CLAUDE_CODE_PROJECT_DIR_NAME	ustawic		<projekt>-<miejsce>	miejsce.zmienne	tekst bez ukośników	Wyznacza nazwę katalogu transkryptów miejsca aplikacji razem z `CLAUDE_CONFIG_DIR` (dziś np. `diagnostic-asystent`, `e-kancelaria-czat`). Sesje właściciela: nie ustawiać, bo `danaco-przejmij-sesje` szuka transkryptów w domyślnych katalogach.
 CLAUDE_CODE_QUESTION_EXTENDED	domyslna			—	0|1	Zmienia opis `AskUserQuestion` (dodatkowe pola); bez zmierzonej korzyści dla Danaco.
 CLAUDE_CODE_QUESTION_OPTIONAL_DESCRIPTIONS	domyslna			—	0|1	Zmienia schemat `AskUserQuestion` (opisy opcji opcjonalne); bez zmierzonej korzyści dla Danaco.
-CLAUDE_CODE_REMOTE	domyslna			—	0|1	Silnik ustawia ją w sesjach w chmurze; ręczne ustawienie dodaje blok z e-mailem użytkownika i zmienia parametry API. Nie ustawiać.
-CLAUDE_CODE_REMOTE_SESSION_ID	nie_dotyczy			—	tekst	Silnik ustawia ją tylko w sesjach w chmurze dostawcy; u nas nie występują.
+CLAUDE_CODE_REMOTE	domyslna			—	0|1	Code CLI ustawia ją w sesjach w chmurze; ręczne ustawienie dodaje blok z e-mailem użytkownika i zmienia parametry API. Nie ustawiać.
+CLAUDE_CODE_REMOTE_SESSION_ID	nie_dotyczy			—	tekst	Code CLI ustawia ją tylko w sesjach w chmurze dostawcy; u nas nie występują.
 CLAUDE_CODE_REMOTE_TOOLS_PIN_STORED_LOGIN	zabronione			—	0|1	Przypięcie zapamiętanego logowania narzędzi zdalnych blokuje start sesji; nie wolno ustawiać.
 CLAUDE_CODE_RESUME_INTERRUPTED_TURN	domyslna			—	0|1	Automatyczne wznawianie przerwanej tury mogłoby powtórzyć już wykonane operacje; wznowienia sesji (`--resume`, `danaco-przejmij-sesje`) robi właściciel świadomie.
 CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS	domyslna			—	liczba ms	Działa tylko z `CLAUDE_CODE_RESUME_INTERRUPTED_TURN`, którego nie włączamy.
 CLAUDE_CODE_RESUME_PROMPT	domyslna			—	tekst	Działa tylko z automatycznym wznawianiem przerwanej tury, którego nie włączamy.
-CLAUDE_CODE_SCRIPT_CAPS	domyslna			—	JSON obiekt	Limity wywołań skryptów działają tylko z `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; blokady poleceń realizuje straż Danaco (hooki), więc osobna zmienna zbędna.
+CLAUDE_CODE_SCRIPT_CAPS	domyslna			—	JSON obiekt	Limity wywołań skryptów działają tylko z `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; blokady poleceń realizuje guard Danaco (hooki), więc osobna zmienna zbędna.
 CLAUDE_CODE_SCROLL_SPEED	domyslna			—	liczba 0–20	Preferencja przewijania w terminalu właściciela.
-CLAUDE_CODE_SESSION_ID	ustawia_silnik			—	tekst	Silnik ustawia identyfikator sesji w podprocesach Bash, hookach i serwerach MCP; aktualizuje go przy `/clear`.
-CLAUDE_CODE_SESSION_NAME	domyslna			—	tekst	Nadaje nazwę wpisowi sesji w rejestrze silnika (odczytuje ją panel diagnostyki z procesów); uruchamiacz może ją ustawić doraźnie, ale nie jest wymagana.
-CLAUDE_CODE_SHELL	domyslna			—	ścieżka do bash lub zsh	Silnik sam znajduje `bash` na serwerach; wskazanie powłoki jest zbędne.
-CLAUDE_CODE_SHELL_PREFIX	zabronione			—	ścieżka skryptu	Pomiar: przy dowolnej wartości silnik uznaje sesję za izolowaną i usuwa z kontekstu bloki sekretów i narzędzi MCP (ok. 3900 znaków), więc model traciłby instrukcje `danaco-programs`; izolację zapewnia `bwrap`.
-CLAUDE_CODE_SIMPLE	zabronione			—	0|1	Tryb `--bare`: model traci większość narzędzi, hooki straży, skille i CLAUDE.md, a tokeny OAuth nie są czytane (logowanie subskrypcją przestaje działać). Nie wolno ustawiać.
+CLAUDE_CODE_SESSION_ID	ustawia_silnik			—	tekst	Code CLI ustawia identyfikator sesji w podprocesach Bash, hookach i serwerach MCP; aktualizuje go przy `/clear`.
+CLAUDE_CODE_SESSION_NAME	domyslna			—	tekst	Nadaje nazwę wpisowi sesji w rejestrze Code CLI (odczytuje ją panel diagnostyki z procesów); uruchamiacz może ją ustawić doraźnie, ale nie jest wymagana.
+CLAUDE_CODE_SHELL	domyslna			—	ścieżka do bash lub zsh	Code CLI sam znajduje `bash` na serwerach; wskazanie powłoki jest zbędne.
+CLAUDE_CODE_SHELL_PREFIX	zabronione			—	ścieżka skryptu	Pomiar: przy dowolnej wartości Code CLI uznaje sesję za izolowaną i usuwa z kontekstu bloki sekretów i narzędzi MCP (ok. 3900 znaków), więc model traciłby instrukcje `danaco-programs`; izolację zapewnia `bwrap`.
+CLAUDE_CODE_SIMPLE	zabronione			—	0|1	Tryb `--bare`: model traci większość narzędzi, hooki guardów, skille i CLAUDE.md, a tokeny OAuth nie są czytane (logowanie subskrypcją przestaje działać). Nie wolno ustawiać.
 CLAUDE_CODE_SKIP_PROMPT_HISTORY	zabronione			—	0|1	Wyłącza zapis transkryptu, więc sesja nie wraca w `--resume`, a `transkrypt.jsonl`, hooki sesji i `danaco-przejmij-sesje` tracą dane. Nie wolno ustawiać.
-CLAUDE_CODE_SNAPPY_PELICAN	domyslna			—	0|1	Wewnętrzna flaga silnika zmieniająca opis narzędzia Agent; bez udokumentowanego skutku, więc zostaje domyślna.
+CLAUDE_CODE_SNAPPY_PELICAN	domyslna			—	0|1	Wewnętrzna flaga Code CLI zmieniająca opis narzędzia Agent; bez udokumentowanego skutku, więc zostaje domyślna.
 CLAUDE_CODE_STARTUP_FAILURE_RESULTS	ustawic	1		profil.zmienne	0|1	Przy `--output-format stream-json` zapisuje wynik z przyczyną odmowy startu zamiast samego stderr, co ułatwia diagnozę aplikacji. Dziś `1` w miejscach aplikacji; zalecane także dla aplikacji właściciela.
-CLAUDE_CODE_SYNC_PLUGIN_INSTALL	nie_dotyczy			—	0|1	Czeka na instalację wtyczek ze składów; wtyczki Danaco są lokalne.
+CLAUDE_CODE_SYNC_PLUGIN_INSTALL	nie_dotyczy			—	0|1	Czeka na instalację wtyczek ze składów; pluginy Danaco są lokalne.
 CLAUDE_CODE_SYNC_PLUGIN_INSTALL_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Działa tylko z instalacją wtyczek ze składów; nie dotyczy.
 CLAUDE_CODE_SYNC_SKILLS	domyslna			—	0|1	Nie ustawiać: pobierałaby skille włączone na koncie claude.ai; skille Danaco idą z wtyczek.
 CLAUDE_CODE_SYNC_SKILLS_INSTALL_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Dotyczy synchronizacji skilli konta claude.ai, której nie używamy.
@@ -127,11 +127,11 @@ CLAUDE_CODE_SYNC_SKILLS_WAIT_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Dotyczy sync
 CLAUDE_CODE_SYNTAX_HIGHLIGHT	domyslna			—	true|false	Preferencja wyglądu różnic w terminalu właściciela.
 CLAUDE_CODE_TASK_LIST_ID	domyslna			—	tekst	Wspólna lista zadań między sesjami nie jest potrzebna; każda sesja ma własną listę i katalog sesji.
 CLAUDE_CODE_TEAM_TEARDOWN_PARK_TIMEOUT_MS	nie_dotyczy			—	liczba ms 1000–60000	Dotyczy zespołów agentów, których nie włączamy.
-CLAUDE_CODE_TMPDIR	ustawic	/<serwer>/danaco-cache/accounts/<konto>/tmp		miejsce.zmienne	ścieżka	Katalog plików tymczasowych silnika to `$TMPDIR` konta, nie `/tmp` (zasada serwera); składa go `profil_prosty.py` dla miejsc właściciela i hubów. Miejsca aplikacji tej zmiennej dziś nie mają.
+CLAUDE_CODE_TMPDIR	ustawic	/<serwer>/danaco-cache/accounts/<konto>/tmp		miejsce.zmienne	ścieżka	Katalog plików tymczasowych Code CLI to `$TMPDIR` konta, nie `/tmp` (zasada serwera); składa go `profil_prosty.py` dla miejsc właściciela i hubów. Miejsca aplikacji tej zmiennej dziś nie mają.
 CLAUDE_CODE_TMUX_TRUECOLOR	domyslna			—	dowolna niepusta wartość	Preferencja kolorów w terminalu właściciela; uwaga: `0` też włącza kolor.
 CLAUDE_CODE_USER_EMAIL	domyslna			—	tekst	Pomiar: nie zmienia treści zapytania; e-mail konta pochodzi z logowania subskrypcją.
 CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD	nie_dotyczy			—	0|1	Dostawca Google Cloud; dostawcą jest wyłącznie bezpośrednie API Anthropic, a włączenie blokuje start.
-CLAUDE_CODE_USE_NATIVE_FILE_SEARCH	domyslna			—	0|1	Wbudowany ripgrep działa w piaskownicy uruchamiacza; zamiennik przez API Node.js jest zbędny.
+CLAUDE_CODE_USE_NATIVE_FILE_SEARCH	domyslna			—	0|1	Wbudowany ripgrep działa w sandboxie uruchamiacza; zamiennik przez API Node.js jest zbędny.
 CLAUDE_CODE_USE_POWERSHELL_TOOL	nie_dotyczy			—	0|1	Dotyczy narzędzia PowerShell na Windows.
 CLAUDE_CODE_WEBFETCH_DEADLINE_MS	domyslna			—	liczba ms (0 = bez limitu)	Domyślne 5 minut na pobranie strony przez WebFetch jest wystarczające.
 CLAUDE_CODE_WEBSEARCH_CITATIONS	domyslna			—	0|1	Zmienia opis WebSearch (wymóg cytowania źródeł); cytowanie wymuszają zasady sesji, nie ta flaga.
@@ -140,9 +140,9 @@ CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS	nie_dotyczy			—	liczba 1–256	Doty
 CLAUDE_CODE_WORKFLOW_PREFIX_STAGGER_MS	nie_dotyczy			—	liczba ms	Dotyczy narzędzia Workflow, które jest wyłączone.
 CLAUDE_CONFIG_DIR	ustawic		<katalog konfiguracji miejsca>	miejsce.zmienne	ścieżka	Miejsca aplikacji mają osobny katalog konfiguracji (ustawienia, transkrypty, pamięć) składany przez `danaco-code-cli zloz`. Sesje właściciela: nie ustawiać, używają `~/.claude` konta.
 CLAUDE_DISABLE_ADOPT	domyslna			—	0|1	Dotyczy przenoszenia pracy w tle przy przejściu sesji do tła (`←`, `/background`); bez agent view nie ma zastosowania.
-CLAUDE_ENV_FILE	ustawia_silnik			—	ścieżka	Silnik ustawia ją dla hooków SessionStart, Setup, CwdChanged i FileChanged (czyta ją `danaco-sesja-hook`); nie ustawiać ręcznie.
-CLAUDE_JOB_DIR	ustawia_silnik			—	ścieżka	Silnik ustawia ją w sesjach w tle jako katalog roboczy zadania; w zwykłych sesjach pliki tymczasowe idą do `$TMPDIR`.
-CLAUDE_PID	ustawia_silnik			—	liczba	Silnik ustawia identyfikator swojego procesu w podprocesach (Bash, hooki); używa jej m.in. straż przed `pkill` na własny proces.
+CLAUDE_ENV_FILE	ustawia_silnik			—	ścieżka	Code CLI ustawia ją dla hooków SessionStart, Setup, CwdChanged i FileChanged (czyta ją `danaco-sesja-hook`); nie ustawiać ręcznie.
+CLAUDE_JOB_DIR	ustawia_silnik			—	ścieżka	Code CLI ustawia ją w sesjach w tle jako katalog roboczy zadania; w zwykłych sesjach pliki tymczasowe idą do `$TMPDIR`.
+CLAUDE_PID	ustawia_silnik			—	liczba	Code CLI ustawia identyfikator swojego procesu w podprocesach (Bash, hooki); używa jej m.in. guard przed `pkill` na własny proces.
 CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX	nie_dotyczy			—	tekst	Dotyczy nazw sesji Remote Control, którego nie używamy.
 CLAUDE_SUBAGENT_BG_SHELL_MAX_MS	nie_dotyczy			—	liczba ms	Brak w 2.1.296: usunięta w 2.1.260 i bez skutku.
 DISABLE_DOCTOR_COMMAND	domyslna			—	0|1	Skill `/doctor` należy do wbudowanych i znika wraz z `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1`; osobne ukrywanie jest zbędne.
@@ -169,4 +169,4 @@ MCP_TIMEOUT	ustawic	60000		profil.zmienne	liczba ms 1000–600000	Limit czasu ur
 MCP_TOOL_TIMEOUT	ustawic	100000000	600000	profil.zmienne	liczba ms ≥ 1000	Całkowity czas wykonania narzędzia MCP. Właściciel i huby: zostaje domyślne ok. 28 h, bo `uruchom` ma limit do 24 h; wartość 600000 (10 min) dla profilu `asystent-aplikacji`, gdzie narzędzia są krótkie (dziś tak w miejscach aplikacji).
 SLASH_COMMAND_TOOL_CHAR_BUDGET	domyslna			—	liczba znaków	Budżet metadanych skilli to domyślnie 1% okna kontekstu; lista skilli Danaco mieści się w nim.
 TASK_MAX_OUTPUT_LENGTH	nie_dotyczy			—	liczba znaków	Usunięta w 2.1.277 razem z narzędziem TaskOutput; bez skutku.
-USE_BUILTIN_RIPGREP	domyslna			—	0|1	Wbudowany `rg` jest dołączony do silnika i działa w piaskownicy bez zależności od pakietów systemowych (na serwerach nic się nie instaluje).
+USE_BUILTIN_RIPGREP	domyslna			—	0|1	Wbudowany `rg` jest dołączony do Code CLI i działa w sandboxie bez zależności od pakietów systemowych (na serwerach nic się nie instaluje).

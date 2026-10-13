@@ -1,12 +1,12 @@
 id	powod
-flaga:--bare	Wyłączyłaby straże serwera i zasady Danaco, a Code CLI przestałby się logować kontem subskrypcji. Ta zmiana jest zablokowana.
-flaga:--cloud	Uruchomiłaby sesję poza serwerami Danaco, a kod i dane opuściłyby serwer. Straże i ustawienia miejsca by jej nie objęły.
+flaga:--bare	Wyłączyłaby guardy serwera i zasady Danaco, a Code CLI przestałby się logować kontem subskrypcji. Ta zmiana jest zablokowana.
+flaga:--cloud	Uruchomiłaby sesję poza serwerami Danaco, a kod i dane opuściłyby serwer. Guardy i ustawienia miejsca by jej nie objęły.
 flaga:--dangerously-load-development-channels	Pozwoliłaby podłączyć kanały spoza zatwierdzonej listy. Danaco dopuszcza tylko serwery narzędzi z własnego przydziału.
-flaga:--environment	Uruchomiłaby sesję na zewnętrznym środowisku poza serwerami Danaco. Straże i ustawienia miejsca by jej nie objęły.
-flaga:--plugin-url	Pobrałaby wtyczkę z internetu. Dozwolone są tylko wtyczki z naszego repozytorium.
+flaga:--environment	Uruchomiłaby sesję na zewnętrznym środowisku poza serwerami Danaco. Guardy i ustawienia miejsca by jej nie objęły.
+flaga:--plugin-url	Pobrałby plugin z internetu. Dozwolone są tylko pluginy z naszego repozytorium.
 flaga:--remote	Uruchomiłaby sesję poza serwerami Danaco (stary odpowiednik opcji chmurowej). Kod i dane opuściłyby serwer.
 flaga:--remote-control	Pozwoliłaby sterować sesją z zewnętrznej aplikacji, poza kontrolą serwera. Zdalne sterowanie jest wyłączone w ustawieniach miejsc.
-flaga:--safe-mode	Wyłączyłaby wszystkie dodatki, także straże serwera. Praca bez straży jest niedozwolona.
+flaga:--safe-mode	Wyłączyłaby wszystkie dodatki, także guardy serwera. Praca bez guardów jest niedozwolona.
 flaga:--teleport	Wznowiłaby lokalnie sesję z chmury, czyli dane spoza kontroli serwera.
 narzedzie:Artifact	Opublikowałoby stronę w usłudze zewnętrznej, a dane opuściłyby serwer.
 narzedzie:PushNotification	Wysyłałoby powiadomienia przez zewnętrzną usługę, która jest u nas wyłączona.
@@ -14,9 +14,9 @@ narzedzie:RemoteTrigger	Tworzyłoby zadania w usłudze zewnętrznej, poza serwer
 narzedzie:SendFeedback	Wysyłałoby zgłoszenia do dostawcy modelu. Zgłoszenia i ruch nieistotny mają zostać wyłączone.
 narzedzie:ShareOnboardingGuide	Wysyłałoby przewodnik do zewnętrznej usługi, poza serwery Danaco. Przewodniki prowadzi dokumentacja w repozytoriach.
 ustawienie:permissions.disableBypassPermissionsMode	Wyłączyłoby tryb pracy bez pytań, na którym działają sesje właściciela i asystent diagnostyki. Sesja nie wystartowałaby albo ciągle pytałaby o zgodę.
-ustawienie:disableAllHooks	Wyłączyłoby wszystkie straże serwera (kasowanie, pakiety, sekrety, sesje), na których opiera się praca.
+ustawienie:disableAllHooks	Wyłączyłoby wszystkie guardy serwera (kasowanie, pakiety, sekrety, sesje), na których opiera się praca.
 ustawienie:apiKeyHelper	Przestawiłoby sesje z logowania subskrypcją na płatny klucz dostępu, wbrew zasadom Danaco.
-ustawienie:disableSideloadFlags	Odrzuciłoby dodatki doładowywane przy starcie (narzędzia, wtyczki, agentów), z których składane jest każde miejsce.
+ustawienie:disableSideloadFlags	Odrzuciłoby dodatki doładowywane przy starcie (narzędzia, pluginy, agentów), z których składane jest każde miejsce.
 zmienna:ANTHROPIC_API_KEY	Klucz dostępu miałby pierwszeństwo przed logowaniem subskrypcją i mógłby odciąć dostęp. Klucze nie trafiają do plików miejsc.
 zmienna:ANTHROPIC_AUTH_TOKEN	Podmieniłaby logowanie subskrypcją na inny klucz i mogłaby odciąć dostęp. Klucze nie trafiają do plików miejsc.
 zmienna:ANTHROPIC_AWS_API_KEY	Klucz innego dostawcy, którego Danaco nie używa. Sekret w pliku miejsca byłby zbędnym ryzykiem.
@@ -31,7 +31,7 @@ zmienna:CLAUDE_CODE_OAUTH_REFRESH_TOKEN	Klucz odświeżania logowania w pliku mi
 zmienna:CLAUDE_CODE_OAUTH_SCOPES	Zakres uprawnień logowania ustawia razem z kluczem wyłącznie mechanizm startu sesji. Błędna wartość zepsułaby odświeżanie logowania.
 zmienna:CLAUDE_CODE_OAUTH_TOKEN	Klucz logowania sesji podaje w czasie pracy mechanizm rotacji kont. Wpisany na stałe wyłączyłby rotację kont.
 zmienna:CLAUDE_CODE_RESTRICTED	Tryb ograniczony blokuje start sesji. Ta zmiana jest zablokowana zgodnie z Twoim wyborem z 11.10.
-zmienna:CLAUDE_CODE_SAFE_MODE	Tryb bezpieczny wyłącza straże serwera, skille, narzędzia i agentów, a zmiana przechodzi na procesy potomne. Zablokowana zgodnie z Twoim wyborem z 11.10.
+zmienna:CLAUDE_CODE_SAFE_MODE	Tryb bezpieczny wyłącza guardy serwera, skille, narzędzia i agentów, a zmiana przechodzi na procesy potomne. Zablokowana zgodnie z Twoim wyborem z 11.10.
 zmienna:CLAUDE_CODE_USE_ANTHROPIC_AWS	Przełączyłaby sesję na innego dostawcę zamiast bezpośredniego połączenia z subskrypcją. Bez konfiguracji tego dostawcy sesja by nie wystartowała.
 zmienna:CLAUDE_CODE_USE_BEDROCK	Przełączyłaby sesję na innego dostawcę zamiast bezpośredniego połączenia z subskrypcją. Bez konfiguracji tego dostawcy sesja by nie wystartowała.
 zmienna:CLAUDE_CODE_USE_FOUNDRY	Przełączyłaby sesję na innego dostawcę zamiast bezpośredniego połączenia z subskrypcją. Bez konfiguracji tego dostawcy sesja by nie wystartowała.
@@ -42,7 +42,7 @@ zmienna:CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT	Podmieniłaby instrukcję i opisy narz�
 zmienna:CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE	Przy wartości 1 blokuje start sesji. Nie wolno jej ustawiać.
 zmienna:CLAUDE_CODE_REMOTE_TOOLS_PIN_STORED_LOGIN	Blokuje start sesji. Nie wolno jej ustawiać.
 zmienna:CLAUDE_CODE_SHELL_PREFIX	Przy dowolnej wartości model traciłby część instrukcji o narzędziach serwera (około 3900 znaków). Izolację zapewnia osobny mechanizm serwera.
-zmienna:CLAUDE_CODE_SIMPLE	Włącza tryb uproszczony: model traci narzędzia, straże i zasady, a logowanie subskrypcją przestaje działać. Nie wolno jej ustawiać.
+zmienna:CLAUDE_CODE_SIMPLE	Włącza tryb uproszczony: model traci narzędzia, guardy i zasady, a logowanie subskrypcją przestaje działać. Nie wolno jej ustawiać.
 zmienna:CLAUDE_CODE_SKIP_PROMPT_HISTORY	Wyłączyłaby zapis rozmowy, więc sesji nie dałoby się wznowić ani przejąć. Nie wolno jej ustawiać.
 zmienna_ogolna:NODE_TLS_REJECT_UNAUTHORIZED	Wartość 0 wyłącza sprawdzanie certyfikatów i narażałaby dane logowania. Niedopuszczalna.
 zmienna:CLAUDE_BG_CLAIM_AUTH	Jednorazowy klucz, który generuje sam Code CLI. Ręczna wartość odcięłaby sesję od jej procesu pomocniczego.

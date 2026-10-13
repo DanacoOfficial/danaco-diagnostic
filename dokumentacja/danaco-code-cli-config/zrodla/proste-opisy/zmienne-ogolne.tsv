@@ -73,7 +73,7 @@ DYNO	Po tej wartości program rozpoznaje platformę Heroku.	Nie dotyczy naszych 
 ENABLE_ENHANCED_TELEMETRY_BETA	Włącza rozszerzone zbieranie danych o pracy programu (wersja próbna).	Zostawić jak jest	Prywatność: dane o pracy na serwerach nie powinny wychodzić na zewnątrz.
 FLY_APP_NAME	Nazwa aplikacji na platformie Fly.io.	Nie dotyczy naszych serwerów	Nie korzystamy z Fly.io.
 FLY_MACHINE_ID	Identyfikator maszyny na platformie Fly.io.	Nie dotyczy naszych serwerów	Nie korzystamy z Fly.io.
-FORCE_CODE_TERMINAL	Wymusza uznanie terminala za obsługiwany przez wtyczkę do edytora.	Nie dotyczy naszych serwerów	Nie pracujemy w edytorach z wtyczką tego programu.
+FORCE_CODE_TERMINAL	Wymusza uznanie terminala za obsługiwany przez plugin do edytora.	Nie dotyczy naszych serwerów	Nie pracujemy w edytorach z pluginem tego programu.
 FORCE_COLOR	Wymusza kolorowy tekst w wynikach programu.	Zostawić jak jest	Aplikacje i sesje bez rozmowy kolorów nie potrzebują, a terminal właściciela ustawia je sam.
 FUNCTION_NAME	Nazwa funkcji w usłudze Google Cloud Functions.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
 FUNCTION_TARGET	Cel funkcji w usłudze Google Cloud Functions.	Nie dotyczy naszych serwerów	Nie działamy w chmurze Google.
@@ -116,7 +116,7 @@ HOME	Wskazuje katalog domowy konta, z którego program czyta swoje ustawienia i 
 INK_SCREEN_READER	Włącza tryb dla czytników ekranu w interfejsie terminalowym programu.	Nie dotyczy naszych serwerów	Dotyczy tylko rozmowy w terminalu, a nie aplikacji.
 INTELLIJ_TERMINAL_COMMAND_BLOCKS	Znacznik terminala edytorów JetBrains, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają edytorów JetBrains.
 INTELLIJ_TERMINAL_COMMAND_BLOCKS_REWORKED	Znacznik terminala edytorów JetBrains, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają edytorów JetBrains.
-IS_SANDBOX	Program uznaje środowisko za odizolowaną piaskownicę i znosi część zabezpieczeń dla konta administratora.	Zostawić jak jest	Sesje pracują na kontach bez uprawnień administratora, więc nie obchodzimy tego zabezpieczenia.
+IS_SANDBOX	Program uznaje środowisko za odizolowany sandbox i znosi część zabezpieczeń dla konta administratora.	Zostawić jak jest	Sesje pracują na kontach bez uprawnień administratora, więc nie obchodzimy tego zabezpieczenia.
 JAVA_TOOL_OPTIONS	Opcje dla programów w języku Java; program uznaje je za ryzykowne dla uruchamianych narzędzi.	Nie dotyczy naszych serwerów	To nie jest ustawienie programu i nie ustawiamy go w sesjach.
 KITTY_WINDOW_ID	Znacznik terminala Kitty, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
 KONSOLE_VERSION	Znacznik terminala Konsole, po którym program go rozpoznaje.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
@@ -151,7 +151,7 @@ OTEL_EXPORTER_PROMETHEUS_HOST	Adres, pod którym program udostępniałby pomiary
 OTEL_EXPORTER_PROMETHEUS_PORT	Numer portu, pod którym program udostępniałby pomiary narzędziu Prometheus.	Nie dotyczy naszych serwerów	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
 OTEL_LOGS_EXPORT_INTERVAL	Co ile milisekund program wysyłałby dzienniki do zewnętrznego narzędzia.	Nie dotyczy naszych serwerów	Wysyłanie danych o pracy programu na zewnątrz jest wyłączone.
 P4PORT	Po tej wartości program rozpoznaje system kontroli kodu Perforce.	Nie dotyczy naszych serwerów	Używamy gita, nie Perforce.
-PATH	Lista folderów, w których system szuka uruchamianych poleceń.	Ustawić: najpierw katalog silnika i kosza, potem foldery systemowe	Kosz musi wyprzedzać polecenia systemowe, inaczej kasowanie plików omijałoby kosz; na nexusie zamiast kosza idzie katalog programów Danaco.
+PATH	Lista folderów, w których system szuka uruchamianych poleceń.	Ustawić: najpierw katalog Code CLI i kosza, potem foldery systemowe	Kosz musi wyprzedzać polecenia systemowe, inaczej kasowanie plików omijałoby kosz; na nexusie zamiast kosza idzie katalog programów Danaco.
 PATHEXT	Lista rozszerzeń plików uruchamialnych w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
 PROJECT_DOMAIN	Po tej wartości program rozpoznaje platformę Glitch.	Nie dotyczy naszych serwerów	Nie korzystamy z Glitch.
 RAILWAY_ENVIRONMENT_NAME	Nazwa środowiska na platformie Railway.	Nie dotyczy naszych serwerów	Nie korzystamy z Railway.
@@ -175,7 +175,7 @@ SELF_HOSTED_RUNNER_DRAIN_WAIT_MS	Czas oczekiwania przy opróżnianiu uruchamiacz
 SELF_HOSTED_RUNNER_ENVIRONMENT_SECRET	Tajne hasło środowiska uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
 SELF_HOSTED_RUNNER_EXEC_PATH	Ścieżka programu uruchamianego przez uruchamiacz zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
 SELF_HOSTED_RUNNER_HEALTH_PORT	Port sprawdzania stanu uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
-SELF_HOSTED_RUNNER_HOOKS_DIR	Folder skryptów strażnika uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
+SELF_HOSTED_RUNNER_HOOKS_DIR	Folder skryptów guarda uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
 SELF_HOSTED_RUNNER_HOST_CONFIG_DIR	Folder ustawień komputera dla uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
 SELF_HOSTED_RUNNER_HOST_CONFIG_SNAPSHOT	Czy uruchamiacz zdalnych sesji Anthropic ma zrobić migawkę ustawień komputera.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
 SELF_HOSTED_RUNNER_IDLE_SHUTDOWN_MS	Po jakim czasie bezczynności uruchamiacz zdalnych sesji Anthropic się wyłącza.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.
@@ -197,7 +197,7 @@ SESSIONNAME	Nazwa sesji w Windows.	Nie dotyczy naszych serwerów	Nasze serwery d
 SESSION_INGRESS_URL	Adres wejścia do zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nasze sesje działają na naszych serwerach.
 SHELL	Wskazuje powłokę, w której program uruchamia polecenia.	Nie ruszać — program ustawia to sam	System ustawia /bin/bash; zmiana mogłaby zepsuć uruchamianie poleceń w sesjach.
 SPACE_CREATOR_USER_ID	Po tej wartości program rozpoznaje platformę Hugging Face Spaces.	Nie dotyczy naszych serwerów	Nie uruchamiamy programu w Hugging Face Spaces.
-SRT_DEBUG	Włącza dodatkowe komunikaty piaskownicy wbudowanej w program.	Zostawić jak jest	Sesje używają własnej piaskownicy serwera; włączać tylko doraźnie przy szukaniu usterki.
+SRT_DEBUG	Włącza dodatkowe komunikaty sandboxu wbudowanego w program.	Zostawić jak jest	Sesje używają własnego sandboxu serwera; włączać tylko doraźnie przy szukaniu usterki.
 SSH_CLIENT	Informuje o komputerze, z którego ktoś połączył się przez SSH.	Nie ruszać — program ustawia to sam	Wartość nadaje system przy logowaniu; program po niej rozpoznaje, że to sesja zdalna.
 SSH_CONNECTION	Opisuje połączenie SSH, w którym działa sesja.	Nie ruszać — program ustawia to sam	Wartość nadaje system przy logowaniu; program po niej rozpoznaje, że to sesja zdalna.
 SSH_TTY	Wskazuje terminal połączenia SSH.	Nie ruszać — program ustawia to sam	Wartość nadaje system przy logowaniu; ręczne ustawianie nic nie daje.

@@ -968,8 +968,8 @@
   "typ": "boolean",
   "domyslna": "",
   "w_binarce": true,
-  "opis_pl": "Instrukcje piaskownicy (sandbox) w kontekście — dodaje ~7172 zn tekstu do wiadomości z instrukcjami obsługi błędów piaskownicy ('Operation not permitted', ograniczenia sieciowe, ścieżki). Zmienia też opis narzędzia Bash (dodaje opcję dangerouslyDisableSandbox).",
-  "zastosowanie_pl": "Obsługa sesji z piaskownicą (sandbox). Gdy piaskownica jest aktywna, model musi wiedzieć jak obsłużyć odmowy. Bez piaskownicy: zbędne +7172 zn w kontekście.",
+  "opis_pl": "Instrukcje sandboxu (sandbox) w kontekście — dodaje ~7172 zn tekstu do wiadomości z instrukcjami obsługi błędów sandboxu ('Operation not permitted', ograniczenia sieciowe, ścieżki). Zmienia też opis narzędzia Bash (dodaje opcję dangerouslyDisableSandbox).",
+  "zastosowanie_pl": "Obsługa sesji z sandboxem. Gdy sandbox jest aktywna, model musi wiedzieć jak obsłużyć odmowy. Bez sandboxu: zbędne +7172 zn w kontekście.",
   "opis_en": "Set to `1` to strip credentials from subprocess environments (Bash tool, hooks, MCP stdio servers): Anthropic and cloud provider credentials, any other variable that Claude Code recognizes as a credential, and credentials embedded in package registry URLs. The parent Claude process keeps these credentials for API calls, but child processes cannot read them, reducing exposure to prompt injection attacks that attempt to exfiltrate secrets via shell expansion. On v2.1.251 or later, the scrub also removes Claude Code's own configuration-store pointer variables (such as `CLAUDE_CONFIG_DIR`), so a child process cannot locate a relocated configuration directory. Leave the scrub unset if a subprocess needs these variables. On Linux, this also runs Bash subprocesses in an isolated PID namespace so they cannot read host process environments via `/proc`; as a side effect, `ps`, `pgrep`, and `kill` cannot see or signal host processes. `claude-code-action` sets this automatically when `allowed_non_write_users` is configured",
   "wersja_w_opisie": "2.1.251",
   "obecnie": {}
@@ -1124,8 +1124,8 @@
   "typ": "boolean",
   "domyslna": "",
   "w_binarce": true,
-  "opis_pl": "Automatyczna aktualizacja silnika — silnik normalnie sprawdza nową wersję i aktualizuje się sam.",
-  "zastosowanie_pl": "Przypięcie wersji silnika. Wymagane na serwerze z kontrolowanymi wersjami.",
+  "opis_pl": "Automatyczna aktualizacja Code CLI — Code CLI normalnie sprawdza nową wersję i aktualizuje się sam.",
+  "zastosowanie_pl": "Przypięcie wersji Code CLI. Wymagane na serwerze z kontrolowanymi wersjami.",
   "opis_en": "Set to `1` to disable automatic background updates. Manual `claude update` still works. Use `DISABLE_UPDATES` to block both",
   "wersja_w_opisie": "",
   "obecnie": {

@@ -160,7 +160,7 @@ function poleWpisow(opis, blad) {
   const oczekujacy = String(stan.biezace.wpisy[opis.pole] || "");
   const numer = stan.numeryWpisow[opis.pole] || 0;
   const mozna = oczekujacy.trim() !== "" && !bladWpisu(opis.typ, oczekujacy, lista);
-  const rodzaj = opis.typ === "adresy" ? "adres" : "ścieżka";
+  const rodzaj = opis.typ === "adresy" ? "wpisany adres" : "wpisaną ścieżkę";
   return h("fieldset", { klasa: "config-edycja-zestaw config-edycja-szerokie", klucz: "edycja|wpisy|" + stan.numer + "|" + opis.pole, "aria-describedby": opisyPowiazane(opis, blad) },
     h("legend", null, opis.etykieta),
     lista.length
@@ -176,7 +176,7 @@ function poleWpisow(opis, blad) {
         oninput: (e) => { stan.biezace.wpisy[opis.pole] = e.target.value; zmiana(); },
         onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); dodajWpis(opis); } } }),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: mozna ? null : true, klucz: "edycja|dodaj-wpis|" + opis.pole,
-        opis: "Dodaje wpisany " + rodzaj + " do listy; zmiana wchodzi w życie dopiero po zapisie.", onclick: () => dodajWpis(opis) }, "Dodaj")),
+        opis: "Dodaje " + rodzaj + " do listy; zmiana wchodzi w życie dopiero po zapisie.", onclick: () => dodajWpis(opis) }, "Dodaj")),
     opisPola(opis, blad));
 }
 
