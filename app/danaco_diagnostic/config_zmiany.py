@@ -511,8 +511,9 @@ def _ustaw_w_pliku(dane: dict[str, Any], czesci: list[str], wartosc: Any) -> Non
 
 
 def _narzedzia_domyslne(code_cli: dict[str, Any]) -> list[str]:
-    """Lista narzędzi wbudowanych, gdy plik jej nie ma (Code CLI daje wtedy wszystkie): edytowalne narzędzia katalogu istniejące w wersji."""
-    return sorted(o["nazwa"] for o in code_cli.get("pola", []) if o.get("rodzaj") == "narzedzie" and o["edytowalne"] and o.get("istnieje_w_wersji") is not False)
+    """Lista narzędzi wbudowanych, gdy plik jej nie ma (Code CLI daje wtedy wszystkie): edytowalne narzędzia katalogu istniejące w wersji
+    (bez narzędzi z decyzją `ustawia_silnik`, które Code CLI dodaje sam i które nie należą do listy wybieranej przez właściciela)."""
+    return sorted(o["nazwa"] for o in code_cli.get("pola", []) if o.get("rodzaj") == "narzedzie" and o["edytowalne"] and o.get("decyzja") != "ustawia_silnik" and o.get("istnieje_w_wersji") is not False)
 
 
 def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: Any, code_cli: dict[str, Any], poziom: str | None = None) -> None:

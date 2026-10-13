@@ -171,9 +171,11 @@ class TestOpisowCodeCli(PodstawaCodeCli):
     def test_powody_blokad(self) -> None:
         self.assertEqual(self.po_id["zmienna:ANTHROPIC_API_KEY"]["powod"], "Klucz API przełączyłby sesję na rozliczenie konsoli.")
         self.assertEqual(self.po_id["flaga:--model"]["powod"], ck.POWOD_WYLICZANA)
-        self.assertEqual(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"], ck.POWOD_USTAWIA_CODE_CLI)
+        # Pozycja z decyzją `ustawia_silnik` jest ustawialna (składanie z próbą rozstrzyga o przyjęciu wpisu), choć katalog oznacza ją jako nieedytowalną.
+        self.assertIsNone(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["powod"])
+        self.assertTrue(self.po_id["zmienna:CLAUDE_CODE_ENTRYPOINT"]["edytowalne"])
         self.assertEqual(self.po_id["pole_profilu:sklada"]["powod"], ck.POWOD_BEZ_PLIKU)
-        for identyfikator in ("zmienna:ANTHROPIC_API_KEY", "flaga:--model", "zmienna:CLAUDE_CODE_ENTRYPOINT", "pole_profilu:sklada", "narzedzie:Artifact"):
+        for identyfikator in ("zmienna:ANTHROPIC_API_KEY", "flaga:--model", "pole_profilu:sklada", "narzedzie:Artifact"):
             self.assertFalse(self.po_id[identyfikator]["edytowalne"], identyfikator)
 
     def test_grupy_i_ukryte_domyslnie(self) -> None:
@@ -433,7 +435,7 @@ class TestZmianCodeCli(PodstawaCodeCli):
     def test_blokady_z_powodem(self) -> None:
         for identyfikator, fragment in (
             ("zmienna:ANTHROPIC_API_KEY", "rozliczenie konsoli"), ("flaga:--model", "z innego pola tego miejsca"),
-            ("zmienna:CLAUDE_CODE_ENTRYPOINT", "sam Code CLI"), ("pole_profilu:sklada", "dawnych szablonów"), ("narzedzie:Artifact", "opuszczają serwer"),
+            ("pole_profilu:sklada", "dawnych szablonów"), ("narzedzie:Artifact", "opuszczają serwer"),
             ("ustawienie:hooks", "z innego pola tego miejsca"),
         ):
             with self.subTest(pozycja=identyfikator):
@@ -444,7 +446,6 @@ class TestZmianCodeCli(PodstawaCodeCli):
     def test_blokady_nie_do_obejscia_calym_obiektem(self) -> None:
         for zmiany, fragment in (
             ({"pole_profilu:zmienne": {"ANTHROPIC_API_KEY": "sk"}}, "ANTHROPIC_API_KEY"),
-            ({"pole_profilu:zmienne": {"CLAUDE_CODE_ENTRYPOINT": "cli"}}, "CLAUDE_CODE_ENTRYPOINT"),
             ({"pole_profilu:argumenty": {"--model": "opus"}}, "--model"),
             ({"pole_profilu:ustawienia": {"hooks": {}}}, "hooks"),
             ({"pole_profilu:ustawienia": {"cleanupPeriodDays": 5}}, "cleanupPeriodDays"),
@@ -560,6 +561,7 @@ class TestZmianCodeCli(PodstawaCodeCli):
         zmiany = {p["pole"]: p["start"] for p in pola if p["start"] is not None and p["edytowalne"]}
         self.assertGreaterEqual(len(zmiany), 5)
         nowe, _ = cz.zastosuj_code_cli(self.pliki, zmiany, self.s)
+        # Narzędzie z decyzją `ustawia_silnik` (EndConversation) nie wchodzi do listy domyślnej, którą zapis tworzy, gdy pliku z listą nie było.
         self.assertEqual(nowe["narzedzia.json"], {"wbudowane": ["Bash", "Read"]})
         self.assertEqual(nowe["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
 

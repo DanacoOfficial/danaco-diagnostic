@@ -303,6 +303,8 @@ class TestAlarmow(PrzypadekZKatalogiem):
         )
         alarmy.zbierz(k, stan_zdrowy())
         self.assertEqual(len(wywolania), 1)
+        # Dziennik czytany pod nową (`danaco-notify`) i dotychczasową (`danaco-powiadom`) nazwą skryptu powiadomień.
+        self.assertEqual([wywolania[0][i + 1] for i, a in enumerate(wywolania[0]) if a == "-t"], ["danaco-notify", "danaco-powiadom"])
 
     def test_powiadomienie_o_usludze_juz_uruchomionej_ponownie(self) -> None:
         wiersz = {"MESSAGE": "awaria: danaco-b.service (wynik: success); stan: systemctl status danaco-b.service", "__REALTIME_TIMESTAMP": "1790000000000000"}
