@@ -38,6 +38,7 @@ nie regułą na cudzej klasie.
 | `config-podglad-zasobu/` | Wspólny podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc i przycisk zapisu z oknem potwierdzenia. | administrator | tak |
 | `config-instrukcja/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
 | `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
+| `config-podagenci/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |
 | `config-polityka/` | Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki polityki zarządzanej z blokadami i wdrożeniem. | administrator | tak |
 | `config-nowe-miejsce/` | Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu. | administrator | tak |
 | `config-historia-zasobow/` | Historia zmian instrukcji, bloków, MCP, polityki i nowych miejsc z różnicami i cofaniem. | administrator | tak |

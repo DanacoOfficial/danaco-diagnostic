@@ -1301,6 +1301,8 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.programy()
         elif odczyt == "polityka-serwera":
             wynik = config.polityka(parametry.get("serwer"))
+        elif odczyt == "podagenci":
+            wynik = config.podagenci()
         elif odczyt == "szablony":
             wynik = config.szablony()
         elif odczyt == "publikacja":
@@ -1604,7 +1606,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
-                "historia-zasobow", "zmiana-zasobu")},
+                "historia-zasobow", "zmiana-zasobu", "podagenci")},
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,

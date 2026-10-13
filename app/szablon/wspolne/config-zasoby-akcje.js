@@ -5,7 +5,7 @@ import { otworzOknoAkcji } from "../komponenty/okno-naprawy/okno-naprawy.js";
 
 /* ---------- Danaco Config: konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca ---------- */
 const KICKER_ZASOBOW = "Danaco Config";
-const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca" };
+const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle" };
 
 function poZmianie() {
   uniewaznijZasoby();
@@ -29,7 +29,7 @@ export function nastepneZasobu(dane) {
       return { tekst: "Wdróż politykę na " + n.serwer, opis: "Pokazuje okno potwierdzenia wdrożenia polityki do /etc/claude-code.", dziala: () => otworzOknoAkcji(kontekstWdrozeniaPolityki(n.serwer)) };
     }
     if (n.akcja === "wdroz-konfiguracje-miejsca" && typeof n.cel.miejsce === "string") {
-      return { tekst: "Wdróż " + n.cel.miejsce + " na " + n.serwer, opis: "Przygotowuje pobranie zmiany na drugim serwerze i pokazuje okno potwierdzenia.", dziala: () => otworzOknoAkcji(kontekstWdrozenia(n.serwer, n.cel.miejsce)) };
+      return { tekst: typeof n.tekst === "string" ? n.tekst : "Wdróż " + n.cel.miejsce + " na " + n.serwer, opis: "Przygotowuje pobranie zmiany na drugim serwerze i pokazuje okno potwierdzenia.", dziala: () => otworzOknoAkcji(kontekstWdrozenia(n.serwer, n.cel.miejsce)) };
     }
     return null;
   }).filter(Boolean);

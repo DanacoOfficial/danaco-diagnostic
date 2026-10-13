@@ -11,7 +11,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_historia, config_instrukcje, config_katalog, config_mcp, config_nowe_miejsce, config_polityka, config_raport, config_zapis, config_zasoby
+from . import config_historia, config_instrukcje, config_katalog, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
 from .config_kod import SkanerKodu
 from .config_przechwytywanie import Przechwytywanie
 from .config_rejestr import wczytaj_wyjatki
@@ -111,6 +111,9 @@ class DanacoConfigUslugi:
 
     def polityka(self, serwer: Any) -> dict[str, Any]:
         return config_polityka.odczytaj_polityke(self._ustawienia(), serwer)
+
+    def podagenci(self) -> dict[str, Any]:
+        return config_podagenci.odczytaj_podagentow(self._ustawienia())
 
     def szablony(self) -> dict[str, Any]:
         return config_nowe_miejsce.lista_szablonow(self._ustawienia())

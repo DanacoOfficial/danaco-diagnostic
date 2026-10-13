@@ -4,15 +4,17 @@ import { trescHistoriiZasobow } from "../config-historia-zasobow/config-historia
 import { trescInstrukcji } from "../config-instrukcja/config-instrukcja.js";
 import { trescMcp } from "../config-mcp/config-mcp.js";
 import { trescNowegoMiejsca } from "../config-nowe-miejsce/config-nowe-miejsce.js";
+import { trescPodagentow } from "../config-podagenci/config-podagenci.js";
 import { trescPolityki } from "../config-polityka/config-polityka.js";
 import { trescPublikacji } from "../config-publikacja/config-publikacja.js";
 import { komunikat } from "../komunikat/komunikat.js";
 
-/* ---------- Karta „Instrukcje i polityka”: powłoka z podkartami edytorów treści instrukcji, narzędzi MCP, polityki serwera, nowych miejsc, historii i wysyłania zmian ---------- */
+/* ---------- Karta „Instrukcje i polityka”: powłoka z podkartami edytorów treści instrukcji, narzędzi MCP, polityki serwera, podagentów w tle, nowych miejsc, historii i wysyłania zmian ---------- */
 const PODKARTY = [
   { id: "instrukcja", tekst: "Instrukcje", opis: "Treść instrukcji miejsca, dopisek właściciela i bloki wspólne.", tresc: trescInstrukcji },
   { id: "mcp", tekst: "Narzędzia MCP", opis: "Serwery MCP, ich narzędzia i programy dostępne w sesji miejsca.", tresc: trescMcp },
   { id: "polityka", tekst: "Polityka serwera", opis: "Zmienne, język i hooki polityki zarządzanej serwera.", tresc: trescPolityki },
+  { id: "podagenci", tekst: "Podagenci w tle", opis: "Modele i limity podagentów uruchamianych w tle przez serwer MCP danaco-agents.", tresc: trescPodagentow },
   { id: "nowe", tekst: "Nowe miejsce", opis: "Założenie miejsca Code CLI z szablonu.", tresc: trescNowegoMiejsca },
   { id: "historia", tekst: "Historia", opis: "Zmiany instrukcji, narzędzi, polityki i nowych miejsc z cofaniem.", tresc: trescHistoriiZasobow },
   { id: "publikacja", tekst: "Wysyłanie na drugi serwer", opis: "Czy zmiany z panelu mogą dotrzeć na drugi serwer.", tresc: trescPublikacji },

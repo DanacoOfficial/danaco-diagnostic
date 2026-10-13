@@ -1,0 +1,13 @@
+@layer aplikacja {
+  .config-podagenci-tabela { width: 100%; border-collapse: collapse; margin: 0 0 12px; }
+  .config-podagenci-tabela th, .config-podagenci-tabela td { padding: 6px 12px 6px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
+  .config-podagenci-liczby { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 12px 16px; }
+  .config-podagenci-odczyt { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+  .config-podagenci-odczyt dt { font-weight: 600; color: var(--tekst-silny); }
+  .config-podagenci-odczyt dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+  .config-podagenci-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-podagenci-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  @media (forced-colors: active) {
+    .config-podagenci-tabela th, .config-podagenci-tabela td { border-color: CanvasText; }
+  }
+}

@@ -1,11 +1,14 @@
 """Czyste funkcje edytorów konfiguracji spoza katalogu miejsca: dozwolone ścieżki, treść z okna, kopia próbna z dowiązaniami, wykaz README, podstawa instrukcji."""
 
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
-from danaco_diagnostic import config_instrukcje, config_nowe_miejsce, config_polityka, config_proba, config_zakres, config_zapis
+from danaco_diagnostic import config_instrukcje, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 
@@ -91,6 +94,102 @@ class Polityka(unittest.TestCase):
 
     def test_program_z_polecenia(self) -> None:
         self.assertEqual(config_polityka._program("/usr/local/sbin/danaco-praca-hook prompt"), "danaco-praca-hook")
+
+
+PODAGENCI = {
+    "konta": ["admin", "danaco-agent"],
+    "przyrostki_miejsc": {"admin": "admin", "danaco-agent": "agent"},
+    "miejsca": {"ogolny": "danaco-official/podagent-ogolny-{konto}", "weryfikator": "danaco-official/podagent-weryfikator-{konto}"},
+    "modele": ["claude-sonnet-5-5", "claude-opus-5-5"],
+    "model_domyslny": {"ogolny": "claude-sonnet-5-5", "weryfikator": "claude-opus-5-5"},
+    "model_wymuszony": {"weryfikator": "claude-opus-5-5"},
+    "polecenie_code_cli": "/usr/local/sbin/danaco-code-cli",
+    "katalog_tokenow_kont": "/etc/danaco/secrets/api/model-accounts",
+    "limit_jednoczesnych": 8,
+    "czas_pracy_s": 7200,
+    "podglad_krokow": 12,
+}
+
+
+class Podagenci(unittest.TestCase):
+    """Edytor `agenci.json`: modele według typu, granice liczb, pola tylko do odczytu, zgodność modelu wymuszonego i ścieżka zapisu."""
+
+    def setUp(self) -> None:
+        self._katalog = tempfile.TemporaryDirectory()
+        korzen = Path(self._katalog.name)
+        plik = korzen / config_zakres.PLIK_PODAGENTOW
+        plik.parent.mkdir(parents=True)
+        plik.write_text(json.dumps(PODAGENCI), encoding="utf-8")
+        self.u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=korzen))
+        self._wersja = mock.patch.object(config_zakres, "wersja_plikow", return_value="baza-1")
+        self._wersja.start()
+
+    def tearDown(self) -> None:
+        self._wersja.stop()
+        self._katalog.cleanup()
+
+    def zbuduj(self, **zadanie):
+        return config_podagenci.zbuduj_podagentow(None, self.u, {"baza": "baza-1", **zadanie})
+
+    def test_odczyt_podaje_typy_modele_liczby_i_pola_tylko_do_odczytu(self) -> None:
+        dane = config_podagenci.odczytaj_podagentow(self.u)
+        self.assertEqual(dane["typy"], ["ogolny", "weryfikator"])
+        self.assertEqual(dane["modele"], ["claude-sonnet-5-5", "claude-opus-5-5"])
+        self.assertEqual(dane["liczby"], {"limit_jednoczesnych": 8, "czas_pracy_s": 7200, "podglad_krokow": 12})
+        self.assertIn("konta", dane["tylko_do_odczytu"])
+        self.assertEqual(dane["baza"], "baza-1")
+
+    def test_zmiana_modelu_domyslnego_i_limitu(self) -> None:
+        zm = self.zbuduj(model_domyslny={"ogolny": "claude-opus-5-5", "weryfikator": "claude-opus-5-5"}, limit_jednoczesnych=4)
+        nowe = json.loads(zm.pliki[config_zakres.PLIK_PODAGENTOW])
+        self.assertEqual(nowe["model_domyslny"]["ogolny"], "claude-opus-5-5")
+        self.assertEqual(nowe["limit_jednoczesnych"], 4)
+        self.assertEqual(nowe["konta"], PODAGENCI["konta"])
+        self.assertEqual(zm.miejsca, [])
+        self.assertEqual(len(zm.roznice), 2)
+
+    def test_brak_zmiany_daje_puste_pliki(self) -> None:
+        self.assertEqual(self.zbuduj(limit_jednoczesnych=8).pliki, {})
+
+    def test_odmowy(self) -> None:
+        zle = (
+            {"model_domyslny": {"ogolny": "inny-model", "weryfikator": "claude-opus-5-5"}},
+            {"model_domyslny": {"ogolny": "claude-sonnet-5-5"}},
+            {"model_wymuszony": {"nieznany": "claude-opus-5-5"}},
+            {"model_wymuszony": {"ogolny": "claude-opus-5-5"}},
+            {"limit_jednoczesnych": 0},
+            {"limit_jednoczesnych": True},
+            {"czas_pracy_s": "7200"},
+            {"konta": ["admin", "obce"]},
+            {"katalog_tokenow_kont": "/tmp"},
+            {"polecenie_code_cli": "/bin/sh"},
+        )
+        for zadanie in zle:
+            with self.assertRaises(BladAkcji, msg=zadanie):
+                self.zbuduj(**zadanie)
+
+    def test_pola_tylko_do_odczytu_to_cel_niedozwolony(self) -> None:
+        with self.assertRaises(BladAkcji) as blad:
+            self.zbuduj(miejsca={"ogolny": "inne/miejsce-{konto}"})
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+
+    def test_zmieniona_baza_to_odmowa(self) -> None:
+        with self.assertRaises(BladAkcji) as blad:
+            config_podagenci.zbuduj_podagentow(None, self.u, {"baza": "inna", "limit_jednoczesnych": 4})
+        self.assertEqual(blad.exception.kod, "cel-zmienil-sie")
+
+    def test_usuniecie_wymuszenia(self) -> None:
+        zm = self.zbuduj(model_wymuszony={})
+        self.assertEqual(json.loads(zm.pliki[config_zakres.PLIK_PODAGENTOW])["model_wymuszony"], {})
+
+    def test_miejsce_pobrania_z_pierwszego_konta_i_typu(self) -> None:
+        self.assertEqual(config_podagenci.miejsce_pobrania(self.u), "danaco-official/podagent-ogolny-admin")
+
+    def test_sciezka_dozwolona_tylko_dla_agenci_json(self) -> None:
+        config_zakres.sprawdz_sciezke("podagenci", config_zakres.PLIK_PODAGENTOW)
+        for zla in ("danaco-serwer-config/hooks/work-mode/supervisor.json", "danaco-serwer-config/hooks/work-mode/../agenci.json"):
+            with self.assertRaises(BladAkcji, msg=zla):
+                config_zakres.sprawdz_sciezke("podagenci", zla)
 
 
 class KopiaProbna(unittest.TestCase):
