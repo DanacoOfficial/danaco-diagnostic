@@ -196,6 +196,22 @@ class TestOpisowCodeCli(PodstawaCodeCli):
         self.zapisz_katalog(grupy=["to", "nie", "obiekt"])
         self.assertNotIn("tytul", self.code_cli()["grupy"][0])
 
+    def test_tematy_w_kolejnosci_katalogu_i_temat_pozycji(self) -> None:
+        """Menu panelu idzie po tematach katalogu w ich kolejności (z góry na dół); pozycja niesie swój `temat`, także w polach miejsca."""
+        self.assertEqual(self.code_cli()["tematy"], [], "katalog bez pola tematy daje pustą listę")
+        pozycje = [dict(POZYCJE[0], temat="model"), *POZYCJE[1:]]
+        self.zapisz_katalog(pozycje, tematy=[{"id": "model", "tytul": " Model, wysiłek i myślenie "}, {"id": "hooki", "tytul": "Hooki"}, {"id": 3, "tytul": "zły"},
+                                             {"id": "pusty", "tytul": " "}, "nie obiekt"])
+        s = self.code_cli()
+        self.assertEqual(s["tematy"], [{"id": "model", "tytul": "Model, wysiłek i myślenie"}, {"id": "hooki", "tytul": "Hooki"}])
+        po_id = {p["id"]: p for p in s["pola"]}
+        self.assertEqual(po_id[POZYCJE[0]["id"]]["temat"], "model")
+        self.assertNotIn("temat", po_id[POZYCJE[1]["id"]])
+        pola_miejsca = {p["id"]: p for p in ck.pola_code_cli_miejsca(s, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()})}
+        self.assertEqual(pola_miejsca[POZYCJE[0]["id"]]["temat"], "model")
+        self.zapisz_katalog(tematy={"to": "nie lista"})
+        self.assertEqual(self.code_cli()["tematy"], [])
+
     def miejsce(self, projekt: str, pliki: dict[str, Any] | None = None, uklad: str = "nowy") -> dict[str, dict[str, Any]]:
         pola = ck.pola_code_cli_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
         return {p["id"]: p for p in pola}

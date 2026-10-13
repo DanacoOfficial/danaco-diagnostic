@@ -4,8 +4,10 @@
 Sekcja „Code CLI” na stronie miejsca Code CLI (`#/danaco-config/miejsce/<projekt>/<miejsce>`): każda pozycja katalogu Code CLI
 (`danaco-code-cli-config/opcje/code-cli.json`; podawana przez zaplecze w kluczu `code_cli` odpowiedzi katalogu opcji) jako zwarty formularz do przejścia
 z góry na dół. Układ: z lewej menu (widoki „Wymaga uwagi” — pozycje do decyzji i z wartością inną niż zalecana, „Ustawione w tym miejscu”, „Niezapisane zmiany”,
-„Wszystkie pozycje”, potem grupy katalogu z polskim tytułem, liczbą pozycji i liczbą pozycji wymagających uwagi); z prawej pozycje wybranego widoku.
-Domyślny widok: „Wymaga uwagi”, gdy coś jej wymaga, inaczej „Ustawione w tym miejscu”; wyszukiwarka (nazwa, opisy) pokazuje trafienia ze wszystkich grup.
+„Wszystkie pozycje”, potem tematy katalogu (`tematy`, np. „Model, wysiłek i myślenie”, „Uprawnienia, piaskownica i bezpieczeństwo”) w kolejności z katalogu, z liczbą
+pozycji i liczbą pozycji wymagających uwagi; pozycja bez pola `temat` stoi w swojej grupie za tematami); z prawej pozycje wybranego widoku. Pozycja z blokadą
+nie ma przycisków zmiany — pod wierszem stoi powód.
+Domyślny widok: „Wymaga uwagi”, gdy coś jej wymaga, inaczej „Ustawione w tym miejscu”; wyszukiwarka (nazwa, opisy) pokazuje trafienia ze wszystkich tematów.
 
 Wiersz pozycji: opis po polsku (`co_robi`) i nazwa techniczna, kontrolka według `typ` (`logiczny` — przełącznik, `wybor` — lista z opisem skutku przy każdej
 opcji, `liczba` — pole z `min`/`max`, `tekst` — pole, `json` — pole wielowierszowe z kontrolą składni), wartość zalecana dla rodzaju miejsca z przyciskami
@@ -35,8 +37,8 @@ w polu `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}
 - Moduły importujące: `komponenty/config-miejsce/config-miejsce.js`.
 - Publiczny interfejs (eksporty): `sekcjaCodeCli(dane, katalog, serwerZapisu)` — `dane` to odpowiedź `GET /api/danaco-config/miejsce`
   (`id`, `wersja`, `pliki`, `uklad`), `katalog` to odpowiedź `GET /api/danaco-config/katalog` (klucz `code_cli`).
-- Dane: katalog `code_cli` jako lista pozycji albo obiekt `{pozycje, grupy}`; pozycja: `id`, `rodzaj`, `nazwa`, `plik`, `sciezka`, `typ`,
-  `wartosci` albo `opcje`, `min`, `max`, `grupa`, `decyzja`, `co_robi`, `polecam`, `dlaczego`, `start` (`{wlasciciel, aplikacje}` albo wartość),
+- Dane: katalog `code_cli` jako lista pozycji albo obiekt `{pozycje, grupy, tematy}` (`tematy`: `[{id, tytul}]` w kolejności menu); pozycja: `id`, `rodzaj`, `nazwa`, `plik`, `sciezka`, `typ`,
+  `wartosci` albo `opcje`, `min`, `max`, `grupa`, `temat`, `decyzja`, `co_robi`, `polecam`, `dlaczego`, `start` (`{wlasciciel, aplikacje}` albo wartość),
   `zabronione`, `wyliczana`, `edytowalna`/`edytowalne`, `powod`, `zakazane_wartosci`, opcjonalnie `wartosc`. Wartość bieżąca pochodzi z `pliki[plik]`
   po `sciezka` (narzędzia: obecność `nazwa` na liście `wbudowane`); bez `pliki` — z pola `wartosc` pozycji, a kontrolki są zablokowane.
 - Punkty styku: klasy z przedrostkiem `config-code-cli-` należą wyłącznie do tego komponentu; filtr i wyszukiwarka — komponent `filtry`

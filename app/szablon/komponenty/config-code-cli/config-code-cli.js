@@ -66,8 +66,15 @@ function katalogCodeCli(katalog, dane) {
   // Tytuł tylko tam, gdzie zaplecze go podało; grupa bez tytułu dostaje czytelną nazwę z identyfikatora (`tytulGrupy`).
   if (Array.isArray(grupy)) for (const g of grupy) if (g && (g.id || g.grupa) && (g.tytul || g.etykieta)) tytuly[g.id || g.grupa] = g.tytul || g.etykieta;
   if (grupy && !Array.isArray(grupy) && typeof grupy === "object") Object.assign(tytuly, grupy);
+  // Tematy katalogu (`tematy: [{id, tytul}]`): tytuł i miejsce w menu; pozycja z polem `temat` trafia do tematu, bez niego — do swojej grupy.
+  const kolejnosc = new Map();
+  for (const t of tablica(s && !Array.isArray(s) ? s.tematy : null)) {
+    if (!t || typeof t.id !== "string" || kolejnosc.has(t.id)) continue;
+    kolejnosc.set(t.id, kolejnosc.size);
+    if (t.tytul) tytuly[t.id] = t.tytul;
+  }
   const niedostepny = s && !Array.isArray(s) && s.dostepny === false ? s.powod || "Katalog Code CLI jest niedostępny." : null;
-  return { jest: !!s || zMiejsca, niedostepny, zMiejsca, pozycje: pozycje.filter((p) => p && typeof p.id === "string"), tytuly };
+  return { jest: !!s || zMiejsca, niedostepny, zMiejsca, pozycje: pozycje.filter((p) => p && typeof p.id === "string"), tytuly, kolejnosc };
 }
 
 function tytulGrupy(id, tytuly) {
@@ -437,7 +444,7 @@ function wymagaUwagi(x) {
 }
 
 function grupaPozycji(x) {
-  return x.p.grupa || "inne";
+  return x.p.temat || x.p.grupa || "inne";
 }
 
 function wMenu(x, menu) {
@@ -491,7 +498,7 @@ function objasnienie(p, w, idOpisu) {
     p.typ === "liczba" && s && (s.wiecej || s.mniej) ? h("p", null, h("strong", null, "Więcej: "), s.wiecej || "—", " ", h("strong", null, "Mniej: "), s.mniej || "—") : null,
     skutek ? h("p", { klasa: "config-code-cli-skutek" }, h("strong", null, "Przy tej wartości: "), skutek) : null,
     p.typ === "logiczny" && s && (s.true || s.false) && !skutek ? h("p", null, h("strong", null, "Włączone: "), s.true || "—", " ", h("strong", null, "Wyłączone: "), s.false || "—") : null,
-    !p.dla_nas && !s ? h("p", null, p.co_robi || "Brak opisu.") : null,
+    !p.dla_nas && !s && !p.co_robi ? h("p", null, "Brak opisu.") : null,
     h("p", { klasa: "config-code-cli-zalecenie" }, h("strong", null, "Zalecenie: "), p.polecam || "brak", p.dlaczego ? " — " + p.dlaczego : ""));
 }
 
@@ -514,11 +521,12 @@ function pozycjaWidok(x) {
       h("div", { klasa: "config-code-cli-sterowanie" }, p.typ === "wybor" ? kontrolka(opcjeZeSkutkiem(p), w, biezaca, blokada, idOpisu) : kontrolka(p, w, biezaca, blokada, idOpisu)),
       h("div", { klasa: "config-code-cli-zalecana" },
         h("span", null, "Zalecane: ", h("strong", null, pokazPozycje(p, start))),
-        h("button", {
+        // Pozycja z blokadą nie ma przycisków: nic w niej nie zmienisz, a powód blokady stoi pod wierszem.
+        blokada ? null : h("button", {
           type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|start|" + p.id, disabled: blokada || jakZalecana ? true : null,
           etykieta: "Ustaw zalecaną wartość: " + p.nazwa, opis: "Ustawia wartość zalecaną dla tego rodzaju miejsca (brak wartości oznacza usunięcie klucza).", onclick: () => ustaw(p, biezaca, start),
         }, "Ustaw zalecaną"),
-        h("button", {
+        blokada ? null : h("button", {
           type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|usun|" + p.id, disabled: blokada || w === null || w === undefined ? true : null,
           etykieta: "Usuń: " + p.nazwa, opis: "Usuwa klucz z pliku miejsca; Code CLI użyje wtedy swojej wartości domyślnej.", onclick: () => ustaw(p, biezaca, null),
         }, "Usuń"))),
@@ -565,14 +573,14 @@ function menuWidok(pozycje, grupy, tytuly, aktywne) {
   }, h("span", null, tekst), h("span", { klasa: "config-code-cli-licznik" }, String(liczba)), uwag ? plakietka("uwaga", String(uwag), "Pozycje wymagające uwagi w tej grupie.") : null);
   return h("nav", { klasa: "config-code-cli-menu", "aria-label": "Grupy ustawień Code CLI", klucz: "code-cli|menu" },
     MENU_STALE.map((m) => przycisk(m.id, m.tekst, m.opis, pozycje.filter((x) => wMenu(x, m.id)).length, 0)),
-    h("p", { klasa: "config-code-cli-menu-naglowek" }, "Grupy"),
-    grupy.map((g) => przycisk("grupa:" + g.id, tytulGrupy(g.id, tytuly), "Pozycje grupy " + tytulGrupy(g.id, tytuly) + ".", g.pozycje.length, g.pozycje.filter(wymagaUwagi).length)));
+    h("p", { klasa: "config-code-cli-menu-naglowek" }, "Tematy"),
+    grupy.map((g) => przycisk("grupa:" + g.id, tytulGrupy(g.id, tytuly), "Pozycje tematu " + tytulGrupy(g.id, tytuly) + ".", g.pozycje.length, g.pozycje.filter(wymagaUwagi).length)));
 }
 
 /* Sekcja „Code CLI” ekranu miejsca. `dane` — odpowiedź `GET /api/danaco-config/miejsce` (`id`, `wersja`, `pliki`, `uklad`), `katalog` — odpowiedź katalogu opcji (klucz `code_cli`). */
 export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const kat = katalogCodeCli(katalog, dane);
-  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Ustawienia Code CLI tego miejsca: wybierz grupę z lewej, ustaw wartości w wierszach, na końcu jeden zapis wszystkich zmian." };
+  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Ustawienia Code CLI tego miejsca: wybierz temat z lewej i przejdź go z góry na dół, ustaw wartości w wierszach, na końcu jeden zapis wszystkich zmian." };
   if (!kat.jest) return blok(podstawa, komunikat("info", "Zaplecze nie podaje jeszcze katalogu Code CLI.", null));
   if (kat.niedostepny && !kat.pozycje.length) return blok(podstawa, komunikat("uwaga", kat.niedostepny, null));
   przygotujStanCodeCli(dane);
@@ -590,7 +598,9 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
     if (!grupy.has(g)) grupy.set(g, { id: g, pozycje: [] });
     grupy.get(g).pozycje.push(x);
   }
-  const listaGrup = [...grupy.values()].sort((a, b) => tytulGrupy(a.id, kat.tytuly).localeCompare(tytulGrupy(b.id, kat.tytuly), "pl"));
+  // Menu w kolejności tematów katalogu (z góry na dół); grupy spoza listy tematów — za nimi, alfabetycznie.
+  const miejsceWMenu = (id) => (kat.kolejnosc.has(id) ? kat.kolejnosc.get(id) : Infinity);
+  const listaGrup = [...grupy.values()].sort((a, b) => miejsceWMenu(a.id) - miejsceWMenu(b.id) || tytulGrupy(a.id, kat.tytuly).localeCompare(tytulGrupy(b.id, kat.tytuly), "pl"));
   if (!stanCodeCli.menu) stanCodeCli.menu = pozycje.some(wymagaUwagi) ? "uwaga" : "ustawione";
   const f = filtrListy(KLUCZ_FILTRA);
   const wzorzec = (f.tekst || "").trim();
@@ -607,7 +617,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
       menuWidok(pozycje, listaGrup, kat.tytuly, wzorzec ? null : stanCodeCli.menu),
       h("div", { klasa: "config-code-cli-tresc", klucz: "code-cli|tresc" },
         h("div", { klasa: "config-code-cli-filtry", klucz: "code-cli|filtry" },
-          filtry({ klucz: KLUCZ_FILTRA, etykieta: "Pozycje Code CLI", listy: [], szukaj: "Szukaj w opisach i nazwach", grupy: [] }),
+          filtry({ klucz: KLUCZ_FILTRA, etykieta: "Pozycje Code CLI", listy: [], szukaj: "Szukaj w opisach", grupy: [] }),
           h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|ukryte", for: "config-code-cli-ukryte" },
             h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
             h("span", null, "Pokaż pozycje, których u nas się nie ustawia (" + ukrytych + ")"))),

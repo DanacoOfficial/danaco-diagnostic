@@ -250,9 +250,10 @@ POWOD_BEZ_PLIKU = "Ta pozycja dotyczy dawnych szablonów miejsc; w obecnym ukła
 POWOD_NIEEDYTOWALNA = "Tej pozycji nie ustawia się w panelu."
 POWOD_WYLICZANA = "Tę wartość Code CLI tworzy z innego pola tego miejsca, więc ustawia się ją tam."
 # Pola katalogu przenoszone do opisu bez zmian (prosty opis dla właściciela i pomocnicze dane kontrolek); nazwy pól pozycji katalogu się nie zmieniają.
-# `dla_nas` (co pozycja znaczy na naszych serwerach) i `skutki` (skutek każdej wartości: true/false, wartości wyboru, wiecej/mniej, ustawione/puste) to objaśnienia dla właściciela.
+# `dla_nas` (co pozycja znaczy na naszych serwerach) i `skutki` (skutek każdej wartości: true/false, wartości wyboru, wiecej/mniej, ustawione/puste) to objaśnienia dla właściciela;
+# `temat` (identyfikator z listy `tematy` katalogu) wyznacza pozycję menu panelu.
 POLA_OPISU_CODE_CLI = ("co_robi", "polecam", "dlaczego", "grupa", "decyzja", "domyslna_silnika", "opis_wartosci", "znaczenie", "istnieje_w_wersji", "wielowierszowy",
-                       "dla_nas", "skutki")
+                       "dla_nas", "skutki", "temat")
 
 
 def adres_pola_code_cli(identyfikator: str) -> str:
@@ -311,6 +312,10 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
     # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.
     grupy = dane.get("grupy")
     metryka["grupy"] = {g: t.strip() for g, t in grupy.items() if isinstance(g, str) and isinstance(t, str) and t.strip()} if isinstance(grupy, dict) else {}
+    # Tematy: uporządkowana lista [{id, tytul}] — kolejność, w jakiej panel pokazuje menu (z góry na dół); wpisy innego kształtu są pomijane.
+    tematy = dane.get("tematy")
+    metryka["tematy"] = [{"id": t["id"], "tytul": t["tytul"].strip()} for t in tematy if isinstance(t, dict) and isinstance(t.get("id"), str)
+                         and isinstance(t.get("tytul"), str) and t["tytul"].strip()] if isinstance(tematy, list) else []
     return [p for p in dane["pozycje"] if isinstance(p, dict)], metryka, None
 
 
@@ -469,7 +474,7 @@ def opis_code_cli(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> d
         blad = "Katalog Code CLI nie ma żadnej poprawnej pozycji."
     return {
         "dostepny": blad is None, "powod": blad, "plik": str(plik_katalogu_code_cli(repozytorium)),
-        "wersja_code_cli": metryka.get("wersja_cli"), "grupy": list(grupy.values()), "pola": pola, "pominiete": pominiete,
+        "wersja_code_cli": metryka.get("wersja_cli"), "grupy": list(grupy.values()), "tematy": metryka.get("tematy") or [], "pola": pola, "pominiete": pominiete,
     }
 
 
