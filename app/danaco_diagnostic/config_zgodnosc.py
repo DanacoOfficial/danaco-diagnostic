@@ -14,6 +14,7 @@ import fnmatch
 from pathlib import PurePosixPath
 from typing import Any
 
+from . import etapy_code_cli
 from .config_git import UKLAD_NOWY
 from .config_rozpoznanie import parsuj_flagi, wartosc_zmiennej_w_rekordzie, zmienna_widoczna
 
@@ -294,7 +295,8 @@ def sprawdz_binarke(u: dict[str, Any], magazyn: str, stan: dict[str, Any] | None
         return wynik
     wynik["powod"] = f"uruchamiany plik z magazynu Code CLI, wersja {binarka['wersja'] or 'nieznana'}"
     etap = binarka.get("etap") or (str(polecenie["program"]).rsplit("claude-", 1)[-1] if polecenie and "claude-" in str(polecenie.get("program")) else None)
-    przypieta = ((stan or {}).get(etap) or {}).get("wersja") if etap else None
+    # `etap` bywa nazwą kanoniczną (staging) albo dotychczasową z programu `claude-<etap>`; stan automatu czytamy pod obiema.
+    przypieta = (etapy_code_cli.odczyt(stan, etapy_code_cli.kanoniczny(etap) or etap) or {}).get("wersja") if etap else None
     if przypieta and binarka["wersja"] and przypieta != binarka["wersja"]:
         wynik["uwaga"] = f"proces działa na wersji {binarka['wersja']}, a przypięta do etapu {etap} jest {przypieta} (proces sprzed zmiany przypięcia)"
     return wynik

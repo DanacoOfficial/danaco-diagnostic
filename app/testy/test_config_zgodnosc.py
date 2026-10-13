@@ -2,6 +2,7 @@
 
 import copy
 import json
+import unittest
 
 from danaco_diagnostic import config_rejestr, config_rozpoznanie, config_zgodnosc as cz
 
@@ -66,6 +67,23 @@ class TestZgodnegoUruchomienia(PodstawaZgodnosci):
                                      {"produkcja": {"wersja": "2.1.299"}}, "danaco-nexus")
         self.assertEqual(ocena["status"], "zgodne")
         self.assertIn("sprzed zmiany przypięcia", ocena["binarka"]["uwaga"])
+
+
+class TestEtapuBinarki(unittest.TestCase):
+    """Etap staging jest rozpoznawany pod nową i dotychczasową nazwą zarówno w programie `claude-<etap>`, jak i w stanie automatu."""
+
+    def uwaga(self, etap: str | None, stan: dict, program: str | None = None) -> str | None:
+        uruchomienie = {"binarka": {"rodzaj": "code-cli", "sciezka": "/x/wersje/2.1.296/claude", "wersja": "2.1.296", "etap": etap}}
+        polecenie = {"program": program} if program else None
+        return cz.sprawdz_binarke(uruchomienie, "/x", stan, polecenie)["uwaga"]
+
+    def test_etap_staging_pod_obiema_nazwami_daje_uwage_o_starszym_procesie(self) -> None:
+        for etap in ("staging", "przedsionek"):
+            for stan in ({"przedsionek": {"wersja": "2.1.299"}}, {"staging": {"wersja": "2.1.299"}}):
+                with self.subTest(etap=etap, stan=list(stan)):
+                    self.assertIn("sprzed zmiany przypięcia", self.uwaga(etap, stan))
+        self.assertIn("sprzed zmiany przypięcia", self.uwaga(None, {"staging": {"wersja": "2.1.299"}}, "/x/bin/claude-przedsionek"))
+        self.assertIsNone(self.uwaga("staging", {"staging": {"wersja": "2.1.296"}}))
 
 
 class TestOdstepstw(PodstawaZgodnosci):
