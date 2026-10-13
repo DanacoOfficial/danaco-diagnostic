@@ -11,17 +11,17 @@ import { komunikat } from "../komunikat/komunikat.js";
 const SCIEZKA = "/api/danaco-config/podagenci";
 const stanPodagentow = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
-function kopia(x) {
+function kopiaPodagentow(x) {
   return JSON.parse(JSON.stringify(x));
 }
 
 function przygotuj(dane) {
   if (stanPodagentow.baza === dane.baza && stanPodagentow.poczatek) return;
   const poczatek = { model_domyslny: dane.model_domyslny, model_wymuszony: dane.model_wymuszony, ...dane.liczby };
-  Object.assign(stanPodagentow, { baza: dane.baza, numer: stanPodagentow.numer + 1, poczatek, biezace: kopia(poczatek), podglad: null, trwa: false, blad: null });
+  Object.assign(stanPodagentow, { baza: dane.baza, numer: stanPodagentow.numer + 1, poczatek, biezace: kopiaPodagentow(poczatek), podglad: null, trwa: false, blad: null });
 }
 
-function zmiana() {
+function zmianaPodagentow() {
   Object.assign(stanPodagentow, { podglad: null, blad: null });
   odswiezWidok();
 }
@@ -34,7 +34,7 @@ function zmienione() {
   return wynik;
 }
 
-async function podglad(dane) {
+async function podgladPodagentow(dane) {
   Object.assign(stanPodagentow, { trwa: true, blad: null, podglad: null });
   odswiezWidok();
   const odp = await podgladZasobu({ rodzaj: "podagenci", baza: dane.baza, autor: stanPodagentow.autor, ...zmienione() });
@@ -62,10 +62,10 @@ function blokModeli(dane) {
       h("thead", null, h("tr", null, h("th", { scope: "col" }, "Typ"), h("th", { scope: "col" }, "Model domyślny"), h("th", { scope: "col" }, "Model wymuszony"))),
       h("tbody", null, tablica(dane.typy).map((typ) => h("tr", { klucz: "podagenci|typ|" + typ },
         h("th", { scope: "row" }, typ),
-        h("td", null, wyborModelu("podagenci-domyslny-" + typ, "Model domyślny typu " + typ, b.model_domyslny[typ], modele, null, (w) => { b.model_domyslny[typ] = w; zmiana(); })),
+        h("td", null, wyborModelu("podagenci-domyslny-" + typ, "Model domyślny typu " + typ, b.model_domyslny[typ], modele, null, (w) => { b.model_domyslny[typ] = w; zmianaPodagentow(); })),
         h("td", null, wyborModelu("podagenci-wymuszony-" + typ, "Model wymuszony typu " + typ, b.model_wymuszony[typ] || "", modele, "(bez wymuszenia)", (w) => {
           if (w) b.model_wymuszony[typ] = w; else delete b.model_wymuszony[typ];
-          zmiana();
+          zmianaPodagentow();
         })))))));
 }
 
@@ -103,9 +103,9 @@ function formularz(dane, serwerZapisu) {
     blok({ klucz: "config-podagenci-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" },
       h("div", { klasa: "config-podagenci-przyciski", klucz: "podagenci|przyciski|" + stanPodagentow.numer },
         h("p", { klasa: "config-podagenci-zmiany", "aria-live": "polite" }, liczba ? "Zmienione ustawienia: " + liczba + "." : "Nic nie zmieniono."),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: liczba && !stanPodagentow.trwa ? null : true, opis: "Sprawdza modele i granice liczb; niczego nie zapisuje.", onclick: () => podglad(dane) },
+        h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: liczba && !stanPodagentow.trwa ? null : true, opis: "Sprawdza modele i granice liczb; niczego nie zapisuje.", onclick: () => podgladPodagentow(dane) },
           stanPodagentow.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
-        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczba ? null : true, opis: "Przywraca wartości z odczytu i odrzuca wpisane zmiany.", onclick: () => { stanPodagentow.poczatek = null; zmiana(); } }, "Odrzuć zmiany")),
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczba ? null : true, opis: "Przywraca wartości z odczytu i odrzuca wpisane zmiany.", onclick: () => { stanPodagentow.poczatek = null; zmianaPodagentow(); } }, "Odrzuć zmiany")),
       blokPodgladuZasobu(stanPodagentow, { serwerZapisu, klucz: "podagenci", tytul: "Podgląd zmiany podagentów", poSukcesie: () => { stanPodagentow.poczatek = null; } })),
   ];
 }
