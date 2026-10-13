@@ -92,11 +92,16 @@ function blokListy(raport) {
   const liczby = liczbyStatusow(wszystkie);
   const grupy = [{ wartosc: "wszystkie", tekst: "Wszystkie", liczba: liczby.wszystkie }].concat(Object.keys(STATUSY_ZGODNOSCI).filter((s) => liczby[s]).map((s) => ({ wartosc: s, tekst: STATUSY_ZGODNOSCI[s].tekst, liczba: liczby[s], opis: STATUSY_ZGODNOSCI[s].opis })));
   const serwery = serweryRaportu(raport);
-  const wiersze = sortujMiejsca(filtrujMiejsca(wszystkie, { grupa: f.grupa, serwer: f.serwer, tekst: f.tekst })).map(wierszMiejsca);
+  const wiersze = sortujMiejsca(filtrujMiejsca(wszystkie, { grupa: f.grupa, serwer: f.serwer, konto: f.konto, tekst: f.tekst })).map(wierszMiejsca);
+  // Wymiar „Konto”: miejsca każdego konta systemowego osobno (każde miejsce ma pełny katalog pozycji Code CLI).
+  const konta = [...new Set(wszystkie.map((m) => m.konto).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), "pl"));
+  const wymiarKont = konta.length > 1
+    ? [{ pole: "konto", etykieta: "Konto", opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie konta" }].concat(konta.map((k) => ({ wartosc: k, tekst: k + " (" + wszystkie.filter((m) => m.konto === k).length + ")" }))) }]
+    : [];
   return blok({ klucz: "config-uruchomienia", tytul: "Uruchomienia według miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Uruchomienia z ostatnich " + (((raport.serwery[serwery[0]] || {}).uruchomienia || {}).okno_dni || 30) + " dni, zebrane w grupy: miejsce z rejestru albo ten sam proces, konto i jednostka." },
     filtry({
       klucz: KLUCZ_FILTRU_URUCHOMIEN, etykieta: "Zgodność uruchomień", grupy, listy: [ID_TABELI_URUCHOMIEN], szukaj: "Szukaj miejsca, konta albo modelu",
-      wymiary: serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Oba serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : [],
+      wymiary: (serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Oba serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : []).concat(wymiarKont),
     }),
     tabelaStopniowa({
       id: ID_TABELI_URUCHOMIEN, rejestr: "configUruchomienia", etykieta: "Uruchomienia według miejsc", kolumny: kolumnyUruchomien(), wiersze, start: 15, krok: 15,

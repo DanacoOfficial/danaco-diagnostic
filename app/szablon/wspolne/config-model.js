@@ -75,6 +75,7 @@ export function filtrujMiejsca(miejsca, filtr) {
   const wzor = String(filtr.tekst || "").trim().toLowerCase();
   return miejsca.filter((m) => (!filtr.grupa || filtr.grupa === "wszystkie" || (m.zgodnosc && m.zgodnosc.status === filtr.grupa))
     && (!filtr.serwer || filtr.serwer === "wszystkie" || m.serwer === filtr.serwer)
+    && (!filtr.konto || filtr.konto === "wszystkie" || m.konto === filtr.konto)
     && (!wzor || tekstWiersza(m).includes(wzor)));
 }
 

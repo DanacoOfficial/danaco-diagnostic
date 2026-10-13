@@ -120,11 +120,15 @@ async function scenariuszCodeCli(przegladarka) {
   await sekcja.waitFor({ timeout: 15000 });
   wynik("code-cli: sekcja na stronie miejsca z tytułem", /Code CLI/.test(await tekst(sekcja.locator("h2, h3").first())));
   wynik("code-cli: wszystkie pozycje katalogu widoczne domyślnie (także nie_dotyczy i ustawia_silnik)", new RegExp("Pasujące pozycje: " + POZYCJE.length + "\\.").test(await tekst(strona.locator(".config-code-cli-podsumowanie"))), await tekst(strona.locator(".config-code-cli-podsumowanie")));
-  wynik("code-cli: grupy zwinięte, bez pozycji w drzewie", (await strona.locator(".config-code-cli-grupa").count()) >= 4 && (await strona.locator(".config-code-cli-pozycja").count()) === 0);
+  wynik("code-cli: grupy domyślnie rozwinięte, wszystkie pozycje w drzewie (punkt 11)", (await strona.locator(".config-code-cli-grupa").count()) >= 4 && (await strona.locator(".config-code-cli-pozycja").count()) === POZYCJE.length);
+  wynik("code-cli: podsumowanie podaje liczbę pozycji miejsca", new RegExp("Pozycji Code CLI w tym miejscu: " + POZYCJE.length).test(await tekst(strona.locator(".config-code-cli-podsumowanie"))));
   wynik("code-cli: tytuł grupy z katalogu po polsku", (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
+  await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
+  await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
+  await pozycja(strona, "flaga:--bare").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  wynik("code-cli: zwinięcie grupy chowa jej pozycje", (await pozycja(strona, "flaga:--bare").count()) === 0);
   await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
   await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
-  wynik("code-cli: rozwinięta grupa pokazuje swoje pozycje", (await strona.locator(".config-code-cli-pozycja").count()) === 4);
   const zabroniona = pozycja(strona, "flaga:--bare");
   wynik("code-cli: pozycja zabroniona ma zablokowaną kontrolkę i powód", (await zabroniona.locator('input[type="checkbox"]').isDisabled()) && /wyłącza guardy serwera/.test(await tekst(zabroniona)) && /Zablokowana/.test(await tekst(zabroniona)));
   wynik("code-cli: pozycja wyliczana zablokowana z powodem", (await pozycja(strona, "flaga:--add-dir").locator("input").isDisabled()) && /wylicza składanie/.test(await tekst(pozycja(strona, "flaga:--add-dir"))));

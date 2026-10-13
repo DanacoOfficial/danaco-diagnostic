@@ -36,6 +36,9 @@ test("liczby statusów i filtrowanie miejsc po statusie, serwerze i tekście", (
   assert.deepEqual(m.liczbyStatusow(MIEJSCA), { wszystkie: 4, zgodne: 1, "poza-rejestrem": 1, niezgodne: 1, "bez-uruchomien": 1 });
   assert.equal(m.filtrujMiejsca(MIEJSCA, { grupa: "niezgodne" }).length, 1);
   assert.equal(m.filtrujMiejsca(MIEJSCA, { serwer: "danaco-server" }).length, 2);
+  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "agent" }).length, 2, "filtr konta");
+  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "admin" })[0].id, "a/b");
+  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "wszystkie" }).length, 4);
   assert.equal(m.filtrujMiejsca(MIEJSCA, { tekst: "  HAIKU " })[0].id, "c/d");
   assert.equal(m.filtrujMiejsca(MIEJSCA, { grupa: "wszystkie", serwer: "wszystkie", tekst: "" }).length, 4);
   assert.equal(m.filtrujMiejsca(MIEJSCA, { tekst: "inna" })[0].funkcja, "Obce", "szukanie obejmuje rodzaj binarki");

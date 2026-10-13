@@ -19,7 +19,6 @@ import { widokRoznic } from "../roznice/roznice.js";
 const KLUCZ_FILTRA = "config-code-cli";
 const PRZEDROSTEK_POLA = "code-cli:";
 const UKRYTE_DECYZJE = new Set(["nie_dotyczy", "ustawia_silnik"]);
-const LIMIT_WYNIKOW = 60;
 const ETYKIETY_DECYZJI = {
   ustawic: ["info", "Do ustawienia"], domyslna: ["neutralna", "Domyślna"], nie_dotyczy: ["neutralna", "Nie dotyczy"], zabronione: ["krytyczne", "Zabronione"],
   ustawia_silnik: ["neutralna", "Ustawia Code CLI"], do_decyzji: ["uwaga", "Do decyzji"],
@@ -35,7 +34,7 @@ const EDYTORY_ZASOBOW = {
   "narzedzia.json|mcp": "serwerów MCP", "narzedzia.json|programy": "serwerów MCP i programów", "instrukcja.json|podstawa": "instrukcji miejsca", "instrukcja.json|bloki": "instrukcji miejsca",
 };
 
-const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), otwarte: new Set(), ukryte: true, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), zwiniete: new Set(), ukryte: true, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
 
 function wyczyscZmiany() {
   stanCodeCli.zmiany.clear();
@@ -47,7 +46,7 @@ function wyczyscZmiany() {
 
 function przygotujStanCodeCli(dane) {
   if (stanCodeCli.miejsce === dane.id && stanCodeCli.baza === dane.wersja) return;
-  if (stanCodeCli.miejsce !== dane.id) stanCodeCli.otwarte.clear();
+  if (stanCodeCli.miejsce !== dane.id) stanCodeCli.zwiniete.clear();
   wyczyscZmiany();
   Object.assign(stanCodeCli, { miejsce: dane.id, baza: dane.wersja });
 }
@@ -340,7 +339,7 @@ const indeksPozycji = new Map();
 function przejdzDoPozycji(id) {
   const cel = indeksPozycji.get(id);
   if (!cel) return;
-  stanCodeCli.otwarte.add(cel.grupa);
+  stanCodeCli.zwiniete.delete(cel.grupa);
   if (cel.ukryta) stanCodeCli.ukryte = true;
   odswiezWidok();
   setTimeout(() => {
@@ -410,15 +409,16 @@ function pasuje(x, wzorzec, f) {
 
 function grupaWidok(g, tytuly, rozwiniete) {
   const klucz = "config-code-cli-grupa|" + g.id;
-  const otwarta = rozwiniete || stanCodeCli.otwarte.has(g.id);
+  // Grupy są domyślnie rozwinięte: właściciel widzi od razu wszystkie pozycje miejsca; zwinięcie grupy zapamiętuje stan.
+  const otwarta = rozwiniete || !stanCodeCli.zwiniete.has(g.id);
   const zmienione = g.pozycje.filter((x) => maZmiane(x.p.id)).length;
   return h("details", {
     klasa: "config-code-cli-grupa", klucz, open: otwarta ? true : null,
     ontoggle: (e) => {
       if (rozwiniete) return;
       const teraz = e.currentTarget.open;
-      if (teraz === stanCodeCli.otwarte.has(g.id)) return;
-      if (teraz) stanCodeCli.otwarte.add(g.id); else stanCodeCli.otwarte.delete(g.id);
+      if (teraz === !stanCodeCli.zwiniete.has(g.id)) return;
+      if (teraz) stanCodeCli.zwiniete.delete(g.id); else stanCodeCli.zwiniete.add(g.id);
       odswiezWidok();
     },
   },
@@ -509,7 +509,8 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const widoczne = pozycje.filter((x) => pasuje(x, wzorzec, f));
   const ukrytych = pozycje.filter((x) => ukrytaDomyslnie(x.p)).length;
   const rozwiniete = !!wzorzec || f.grupa !== "wszystkie";
-  const pokazane = rozwiniete ? widoczne.slice(0, LIMIT_WYNIKOW) : widoczne;
+  // Bez limitu wyników: pokazane są wszystkie pasujące pozycje (katalog ma ponad 1000 pozycji na miejsce).
+  const pokazane = widoczne;
   const grupy = new Map();
   for (const x of pokazane) {
     const g = x.p.grupa || "inne";
@@ -534,8 +535,9 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
         h("input", { type: "checkbox", rola: "switch", id: "config-code-cli-ukryte", checked: stanCodeCli.ukryte ? true : null, onchange: (e) => { stanCodeCli.ukryte = e.target.checked; odswiezWidok(); } }),
         h("span", null, "Pokaż ukryte (" + ukrytych + ")"))),
     h("p", { klasa: "config-code-cli-podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
-      (widoczne.length ? "Pasujące pozycje: " + widoczne.length + (pokazane.length < widoczne.length ? ", pokazano pierwsze " + pokazane.length + " — zawęź wyszukiwanie." : ".")
-        : "Żadna pozycja nie pasuje do filtra.") + " Z " + pozycje.length + " pozycji katalogu można tu ustawić " + (pozycje.length - zablokowanych) + ", a " + zablokowanych + " ma blokadę z podanym powodem."),
+      "Pozycji Code CLI w tym miejscu: " + pozycje.length + ((dane.pola || {}).konto ? " (konto " + dane.pola.konto + ")" : "") + ". "
+        + (widoczne.length ? "Pasujące pozycje: " + widoczne.length + "." : "Żadna pozycja nie pasuje do filtra.")
+        + " Można tu ustawić " + (pozycje.length - zablokowanych) + ", a " + zablokowanych + " ma blokadę z podanym powodem."),
     h("div", { klasa: "config-code-cli-grupy", klucz: "code-cli|grupy" }, [...grupy.values()].map((g) => grupaWidok(g, kat.tytuly, rozwiniete))),
     pasekDzialan(dane, pozycje, serwerZapisu));
 }
