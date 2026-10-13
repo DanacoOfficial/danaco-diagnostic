@@ -89,7 +89,7 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("terytorium.zapis", "Katalogi do zapisu", "Katalogi, w których proces może zapisywać. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
     _pole("terytorium.odczyt", "Katalogi do odczytu", "Dodatkowe katalogi widoczne dla procesu. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
     _pole("terytorium.ukryte", "Katalogi ukryte", "Katalogi niewidoczne dla procesu. Wpisz pełną ścieżkę i dodaj ją do listy.", TYP_SCIEZKI, pusty_dozwolony=True),
-    _pole("terytorium.siec", "Adresy sieciowe", "Adresy sieci dozwolone dla procesu: adres IP, sieć w zapisie CIDR (np. 10.0.0.0/8) albo localhost, link-local, multicast.", TYP_ADRESY, pusty_dozwolony=True),
+    _pole("terytorium.siec", "Adresy sieciowe", "Adresy sieci dozwolone dla procesu: adres IP, sieć w zapisie CIDR (np. 10.0.0.0/8) albo localhost, link-local, multicast. Brak pola nie ogranicza ruchu, a pusta lista (po usunięciu ostatniego wpisu) odcina całą sieć.", TYP_ADRESY, pusty_dozwolony=True),
     _pole("izolacja.bwrap", "Sandbox (bwrap)", "Czy Code CLI w tym miejscu działa w pełnym sandboxie. „Nie” nie wyłącza osłony, którą daje ukrycie zasad zarządzanych poniżej: ona też korzysta z sandboxu.", "logiczny"),
     _pole("izolacja.ukryj_polityke_anthropic", "Ukryj zasady zarządzane dostawcy modelu", "Czy Code CLI w tym miejscu widzi pusty katalog /etc/claude-code zamiast zasad zarządzanych dostawcy modelu (wtedy zasady zarządzane pochodzą z samego miejsca). Wyłączenie przywraca zasady dostawcy w tym miejscu.", "logiczny"),
     _pole("programy.wszystkie", "Wszystkie programy", "Cały katalog programów Danaco zamiast wybranych dziedzin.", "logiczny", uklady=UKLAD_DAWNY_POLA),

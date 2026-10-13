@@ -189,6 +189,9 @@ def zastosuj_pola(pola: dict[str, Any], zmiany: Any, opisy_pol: list[dict[str, A
         roznice.append({"pole": sciezka, "etykieta": opis["etykieta"], "bylo": bylo, "jest": wartosc})
     terytorium = nowe.get("terytorium")
     if roznice and isinstance(terytorium, dict) and terytorium.get("zakres") == "serwer":
+        # Walidator składania odrzuca przy zakresie „serwer” także samo pole `siec` (nawet puste), więc po opróżnieniu listy pole znika.
+        if terytorium.get("siec") == []:
+            del terytorium["siec"]
         # Walidator składania odrzuca wpisy terytorium przy zakresie „serwer”; tu ta sama odmowa pada przed podglądem.
         niepuste = [o["etykieta"] for o in opisy_pol if o["typ"] in (TYP_SCIEZKI, TYP_ADRESY) and pobierz(nowe, o["pole"])]
         if niepuste:

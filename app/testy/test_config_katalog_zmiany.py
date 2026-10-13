@@ -168,6 +168,11 @@ class TestZmianPol(PodstawaKatalogu):
         nowe, _ = self.zastosuj({"terytorium.zakres": "projekt", "terytorium.zapis": ["/tmp/a"]})
         self.assertEqual(nowe["terytorium"]["zakres"], "projekt")
 
+    def test_przejscie_na_zakres_serwer_usuwa_puste_pole_siec(self) -> None:
+        self.pola["terytorium"] = {"zakres": "projekt", "komputer": False, "siec": ["10.0.0.0/8"]}
+        nowe, _ = self.zastosuj({"terytorium.zakres": "serwer", "terytorium.siec": []})
+        self.assertEqual(nowe["terytorium"], {"zakres": "serwer", "komputer": False})
+
     def test_zmiany_musza_byc_obiektem(self) -> None:
         with self.assertRaises(BladAkcji):
             cz.zastosuj_pola(self.pola, ["model"], self.opisy, self.modele)
