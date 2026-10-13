@@ -121,8 +121,9 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   const okno = strona.locator("#okno-akcji");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   wynik("usuwanie: zatrzymany kontener ma „Uruchom” i „Usuń”", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-migracja-1"))) === JSON.stringify(["Uruchom", "Usuń"]));
-  wynik("usuwanie: działający kontener nie ma „Usuń”", !(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-minio-1"))).includes("Usuń"));
-  wynik("usuwanie: kontener ciągle się restartujący nie ma „Usuń”", !(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-worker-1"))).includes("Usuń"));
+  // „Usuń” przy działającym i ciągle restartowanym kontenerze (a2d9fdc): okno „Zatrzymać i usunąć…”, kontener jest najpierw zatrzymywany (test_kontenery_akcje.py).
+  wynik("usuwanie: działający kontener ma „Usuń” obok „Zatrzymaj” i „Wstrzymaj”", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-minio-1"))) === JSON.stringify(["Uruchom ponownie", "Wstrzymaj", "Zatrzymaj", "Usuń"]), (await przyciski(wiersz(strona, "tabela-kontenery", "nexus-minio-1"))).join("|"));
+  wynik("usuwanie: kontener ciągle się restartujący ma „Zatrzymaj” i „Usuń”", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-worker-1"))) === JSON.stringify(["Zatrzymaj", "Usuń"]), (await przyciski(wiersz(strona, "tabela-kontenery", "nexus-worker-1"))).join("|"));
   wynik("usuwanie: zatrzymany kontener krytyczny ma „Uruchom” i „Usuń” jak każdy inny", JSON.stringify(await przyciski(wiersz(strona, "tabela-kontenery", "nexus-db-1"))) === JSON.stringify(["Uruchom", "Usuń"]));
 
   await wiersz(strona, "tabela-kontenery", "nexus-migracja-1").locator('button:text-is("Usuń")').click();
@@ -148,7 +149,7 @@ async function scenariuszUsuwaniaKontenera(przegladarka) {
   await przejdz(strona, KONTENERY + "/nexus-db-1");
   wynik("usuwanie: szczegóły kontenera krytycznego oferują „Uruchom” i „Usuń” oraz zapowiadają opis skutku", JSON.stringify(await przyciski(strona.locator(".panel-akcji"))) === JSON.stringify(["Uruchom", "Usuń"]) && /kontener krytyczny/.test(await strona.locator(".panel-akcji").innerText()));
   await przejdz(strona, KONTENERY + "/nexus-minio-1");
-  wynik("usuwanie: szczegóły działającego kontenera nie oferują usunięcia", !(await przyciski(strona.locator(".panel-akcji"))).includes("Usuń"));
+  wynik("usuwanie: szczegóły działającego kontenera oferują „Usuń” obok „Zatrzymaj” i „Wstrzymaj”", JSON.stringify(await przyciski(strona.locator(".panel-akcji"))) === JSON.stringify(["Uruchom ponownie", "Wstrzymaj", "Zatrzymaj", "Usuń"]), (await przyciski(strona.locator(".panel-akcji"))).join("|"));
   await stub("/_scenariusz", { przygotuj: "cel-niedozwolony" });
   await przejdz(strona, KONTENERY + "/nexus-migracja-1");
   await strona.locator('.panel-akcji button:text-is("Usuń")').click();

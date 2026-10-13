@@ -124,7 +124,7 @@ async function scenariuszCodeCli(przegladarka) {
   wynik("code-cli: tytuł grupy z katalogu po polsku", (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Ustawienia: pamięć i kontekst" }).count()) === 1 && (await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Memory and context" }).count()) === 0);
   await strona.locator(".config-code-cli-tytul-grupy", { hasText: "Flagi cli" }).click();
   await pozycja(strona, "flaga:--bare").waitFor({ timeout: 5000 });
-  wynik("code-cli: rozwinięta grupa pokazuje swoje pozycje", (await strona.locator(".config-code-cli-pozycja").count()) === 3);
+  wynik("code-cli: rozwinięta grupa pokazuje swoje pozycje", (await strona.locator(".config-code-cli-pozycja").count()) === 4);
   const zabroniona = pozycja(strona, "flaga:--bare");
   wynik("code-cli: pozycja zabroniona ma zablokowaną kontrolkę i powód", (await zabroniona.locator('input[type="checkbox"]').isDisabled()) && /wyłącza guardy serwera/.test(await tekst(zabroniona)) && /Zablokowana/.test(await tekst(zabroniona)));
   wynik("code-cli: pozycja wyliczana zablokowana z powodem", (await pozycja(strona, "flaga:--add-dir").locator("input").isDisabled()) && /wylicza składanie/.test(await tekst(pozycja(strona, "flaga:--add-dir"))));
@@ -195,7 +195,7 @@ async function scenariuszCodeCli(przegladarka) {
   const l1 = await licznik();
   wynik("podgląd: ta sama trasa co formularz zmiany (POST /api/danaco-config/podglad)", l1.config.odczyty.some((o) => o.nazwa === "podglad"), JSON.stringify(l1.config.odczyty.slice(-3)));
   const podglad = await tekst(strona.locator("#config-code-cli-podglad"));
-  wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: średnie/.test(podglad) && !/srednie/.test(podglad) && /autoCompactWindow: 400000 \(poziom: miejsce\) → 500000 \(poziom: polityka\)/.test(podglad) && /Agent: tak → nie/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
+  wynik("podgląd: ryzyko, zmiany pozycji i różnice złożonych plików", /Ryzyko: średnie/.test(podglad) && !/srednie/.test(podglad) && /autoCompactWindow: 400000 \(poziom: ustawienia miejsca\) → 500000 \(poziom: zasada nadrzędna miejsca\)/.test(podglad) && /Agent: tak → nie/.test(podglad) && /ustawienia\.json/.test(podglad), podglad.slice(0, 300));
   await dostepnosc(strona, "sekcja Code CLI 1366 px");
   await zrzut(strona, "danaco-config-code-cli");
   await strona.locator('[data-klucz="code-cli|zapisz"]').click();

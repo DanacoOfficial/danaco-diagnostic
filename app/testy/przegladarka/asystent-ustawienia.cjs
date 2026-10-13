@@ -164,8 +164,10 @@ async function scenariuszRozmowWUstawieniach(przegladarka) {
   await usun.click();
   const potwierdzenie = strona.locator(`${OKNO} .ustawienia-asystenta-potwierdzenie`);
   await potwierdzenie.waitFor({ state: "visible" });
-  wynik("rozmowy: usunięcie wymaga potwierdzenia, a fokus trafia na „Anuluj”", /Ile miejsca zostało na dysku\?.*nie da się cofnąć/s.test(await potwierdzenie.innerText())
-    && await strona.evaluate(() => document.activeElement.textContent === "Anuluj") && (await licznik()).asystent.usunieteRozmowy.length === 0);
+  // Potwierdzenie nazywa rozmowę i opisuje skutek usunięcia (wiadomości i załączniki znikają); fokus na „Anuluj”, nic nie usunięto przed potwierdzeniem.
+  wynik("rozmowy: usunięcie wymaga potwierdzenia, a fokus trafia na „Anuluj”", /Ile miejsca zostało na dysku\?.*Znikną jej wiadomości i załączniki/s.test(await potwierdzenie.innerText())
+    && await strona.evaluate(() => document.activeElement.textContent === "Anuluj") && (await licznik()).asystent.usunieteRozmowy.length === 0,
+    (await potwierdzenie.innerText()).replace(/\s+/g, " ").slice(0, 160));
   await strona.keyboard.press("Escape");
   wynik("rozmowy: Esc zamyka samo potwierdzenie, okno zostaje, a fokus wraca na „Usuń”",
     await potwierdzenie.count() === 0 && await strona.locator(OKNO).isVisible() && await strona.evaluate(() => /^Usuń rozmowę: Ile miejsca/.test(document.activeElement.getAttribute("aria-label") || "")));

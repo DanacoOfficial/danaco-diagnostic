@@ -146,7 +146,7 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
   await przelacznik.focus();
   await strona.keyboard.press("Enter");
   await przyciskCzasu(dysk, "4 godz.").waitFor({ state: "visible", timeout: 3000 });
-  wynik("klawisz Enter rozwija wybór czasu wyciszenia", JSON.stringify(await przyciski(dysk.locator(".alarmy-dzialania-czasy"))) === JSON.stringify(["1 godz.", "4 godz.", "24 godz.", "Do jutra rana"]));
+  wynik("klawisz Enter rozwija wybór czasu wyciszenia", JSON.stringify(await przyciski(dysk.locator(".alarmy-dzialania-czasy"))) === JSON.stringify(["1 godz.", "4 godz.", "24 godz.", "Do rana"]));
   await pauza(5500);
   wynik("odświeżenie stanu nie zwija rozwiniętego wyboru", await przyciskCzasu(dysk, "4 godz.").isVisible());
   await zrzut(strona, "menu-1366");
@@ -216,9 +216,9 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
   await przejdz(strona, adres);
   const sekcjaDzialan = sekcja(strona, "blok-alarm-dzialania");
   await sekcjaDzialan.waitFor({ timeout: 8000 });
-  wynik("szczegóły alarmu zadania: „Uruchom teraz” i cztery czasy wyciszenia", JSON.stringify(await przyciski(sekcjaDzialan)) === JSON.stringify(["Uruchom teraz", "1 godz.", "4 godz.", "24 godz.", "Do jutra rana"]), (await przyciski(sekcjaDzialan)).join("|"));
+  wynik("szczegóły alarmu zadania: „Uruchom teraz” i cztery czasy wyciszenia", JSON.stringify(await przyciski(sekcjaDzialan)) === JSON.stringify(["Uruchom teraz", "1 godz.", "4 godz.", "24 godz.", "Do rana"]), (await przyciski(sekcjaDzialan)).join("|"));
   const okno = strona.locator("#okno-akcji");
-  await przyciskCzasu(sekcjaDzialan, "Do jutra rana").click();
+  await przyciskCzasu(sekcjaDzialan, "Do rana").click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
   wynik("wyciszenie „do jutra rana” ze szczegółów idzie przez okno", przygotowanie.akcja === "wycisz-alarm" && przygotowanie.cel.alarm === ID_ZADANIA && przygotowanie.cel.na === "rano", JSON.stringify(przygotowanie));
@@ -353,7 +353,7 @@ async function scenariuszNazwDziennika(przegladarka) {
   await strona.locator("#tabela-naprawy tbody tr").first().waitFor({ timeout: 10000 });
   const tekst = (await strona.locator("#tabela-naprawy").innerText()).replace(/\s+/g, " ");
   wynik("dziennik napraw: nazwy akcji wyciszenia po polsku", /Wyciszenie alarmu/.test(tekst) && /Zdjęcie wyciszenia alarmu/.test(tekst), tekst.slice(0, 200));
-  wynik("dziennik napraw: cel pokazuje rodzaj, element i czas, bez identyfikatora technicznego", /Zadanie zaplanowane danaco-aio-kopia, na do jutra rana/.test(tekst) && /Dysk \/danaco-nexus, na 4 godziny/.test(tekst) && !/zadanie:danaco-aio-kopia/.test(tekst), tekst.slice(0, 300));
+  wynik("dziennik napraw: cel pokazuje rodzaj, element i czas, bez identyfikatora technicznego", /Zadanie zaplanowane danaco-aio-kopia, na do najbliższej godziny 8:00 rano/.test(tekst) && /Dysk \/danaco-nexus, na 4 godziny/.test(tekst) && !/zadanie:danaco-aio-kopia/.test(tekst), tekst.slice(0, 300));
   wynik("dziennik napraw: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }

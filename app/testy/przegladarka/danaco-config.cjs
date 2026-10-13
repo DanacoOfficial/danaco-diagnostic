@@ -42,7 +42,7 @@ async function scenariuszUruchomien(przegladarka) {
   const widok = await tekst(strona.locator("#widok"));
   wynik("uruchomienia: tytuł strony i nagłówek", (await strona.title()).includes("Danaco Config") && (await strona.locator("h1").innerText()) === "Danaco Config");
   const karty = await strona.locator(".zakladka-config-karta").allInnerTexts();
-  wynik("uruchomienia: sześć zakładek, bieżąca to Uruchomienia", karty.length === 6 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
+  wynik("uruchomienia: siedem zakładek, bieżąca to Uruchomienia", karty.length === 7 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
   wynik("uruchomienia: licznik alarmów na zakładce", (await tekst(strona.locator(".zakladka-config-karta", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
   const p = DANE.raport.podsumowanie;
   const statystyki = await tekst(strona.locator(".statystyki"));
@@ -163,8 +163,9 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.locator(`#tabela-config-konfiguracja a[href="${adresMiejsca(ID, true)}"]`).click();
   await strona.locator("#config-edycja-model").waitFor({ timeout: 15000 });
   wynik("formularz: pola z wartościami z miejsca", (await strona.locator("#config-edycja-model").inputValue()) === "claude-opus-5-5" && (await strona.locator("#config-edycja-limity-kroki").inputValue()) === "40");
-  wynik("formularz: lista modeli z katalogu opcji", (await strona.locator("#config-edycja-model option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5");
-  wynik("formularz: pola techniczne bez swobodnego tekstu (tylko nazwa i część zmienna)", (await strona.locator("input[type=text]").count()) === 1 && (await strona.locator("textarea").count()) >= 5);
+  wynik("formularz: lista modeli z katalogu opcji", (await strona.locator("#config-edycja-model option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-opus-4-8,claude-sonnet-5-5,claude-haiku-5-5");
+  // Pole tekstowe wolne tylko jedno (nazwa miejsca); pozostałe pola tekstowe to „dodaj wpis” list (część zmienna, klasa config-edycja-nowy-wpis), więc liczymy wyłącznie pola spoza tej klasy.
+  wynik("formularz: pola techniczne bez swobodnego tekstu (tylko nazwa i część zmienna)", (await strona.locator("input[type=text]:not(.config-edycja-nowy-wpis)").count()) === 1 && (await strona.locator("textarea").count()) >= 5);
   wynik("formularz: pola tylko do odczytu opisane z powodem", /12 pól|pól/.test(await tekst(blokK(strona, "config-edycja-tylko-odczyt"))));
   wynik("formularz: przycisk podglądu wyłączony bez zmian", (await strona.locator('button[data-klucz="edycja|podglad"]').isDisabled()) && /Nic nie zmieniono/.test(await tekst(strona.locator(".config-edycja-licznik"))));
   await strona.locator("#config-edycja-limity-czas-s").fill("5");
