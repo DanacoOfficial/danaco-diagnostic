@@ -24,7 +24,7 @@ profili, miejsc, binarki ani niczego w `/danaco-server/danaco-config`. Nie wysy�
   Gdy zalecenie dla nich jest inne niż dla sesji właściciela, wpisz je w kolumnie `wartosc_aplikacji`.
 - Uwierzytelnianie: subskrypcja (OAuth, `~/.claude/.credentials.json`), nie klucz API konsoli. Dostawca: wyłącznie
   bezpośrednie API Anthropic. Bedrock, Vertex, Foundry, Azure, AWS, GCP, Mantle — nie dotyczy (włączenie blokuje start).
-- Wersje Code CLI przypina `danaco-code-cli` (przedsionek → produkcja); autoaktualizacja wyłączona (`DISABLE_AUTOUPDATER=1`).
+- Wersje Code CLI przypina `danaco-code-cli` (staging → produkcja; w danych `danaco-code-cli` etap staging nosi dotąd nazwę przedsionek); autoaktualizacja wyłączona (`DISABLE_AUTOUPDATER=1`).
 - Serwery bez interfejsu graficznego; sesje uruchamia uruchamiacz (`danaco-uruchamiacz-aplikacji`) w `bwrap`.
 - Modele: główny wybiera aplikacja/miejsce (Opus); podagenci właściciela mają chodzić na Sonnecie.
 - Prywatność: telemetria, ankiety, zgłoszenia błędów i ruch nieistotny do dostawcy — wyłączone, chyba że wyłączenie psuje działanie.
@@ -54,7 +54,7 @@ profili, miejsc, binarki ani niczego w `/danaco-server/danaco-config`. Nie wysy�
   zalecenie z indeksu walidatora — traktuj jako główne źródło), `opis_en`, `obecnie` (wartości dziś ustawione na serwerach:
   `{serwer: {miejsce|polityka_zarzadzana: wartość}}`).
 - Możesz sprawdzać binarkę (`strings`, `grep -a -o` z kontekstem kilkuset znaków) i indeksy w
-  `/danaco-server/danaco-config/danaco-code-cli-config/code-cli/walidator-ustawien/indexes/`. Nie uruchamiaj silnika.
+  `/danaco-server/danaco-config/danaco-code-cli-config/code-cli/walidator-ustawien/indexes/`. Nie uruchamiaj Code CLI.
 - Wyjście: `zalecenia/<twoja-paczka>.tsv`, UTF-8, separator tabulator, nagłówek dokładnie:
   `nazwa	decyzja	wartosc	wartosc_aplikacji	warstwa	zakres	uzasadnienie`
   Jeden wiersz na **każdą** pozycję paczki (żadnej nie pomijaj, `nazwa` dokładnie jak w paczce). Bez tabulatorów i nowych

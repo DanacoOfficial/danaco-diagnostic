@@ -1,4 +1,4 @@
-"""Strona HTML do wyboru konfiguracji silnika Code CLI przez właściciela: każda zmienna z opisem, wartością domyślną,
+"""Strona HTML do wyboru konfiguracji Code CLI przez właściciela: każda zmienna z opisem, wartością domyślną,
 rekomendacją i miejscem na własny wybór (zgoda, domyślna, własna wartość, uwagi). Wybory zapisują się w przeglądarce
 i pobiera się je jako plik JSON. Strona jest samodzielna (dane wbudowane, bez zasobów z sieci). Wynik HTML na stdout.
 
@@ -19,7 +19,7 @@ KATEGORIE = json.loads(r'''{
  "podagenci-zespoly-i-zadania-w-tle": "Podagenci i zadania w tle", "telemetria-i-prywatnosc": "Telemetria i prywatność",
  "narzedzia-wbudowane": "Narzędzia wbudowane", "sesje-headless-i-osadzanie": "Sesje bez rozmowy i aplikacje",
  "interfejs-terminala-i-ide": "Interfejs terminala i IDE", "siec-proxy-i-niezawodnosc": "Sieć, proxy i ponawianie",
- "skille-wtyczki-i-polecenia": "Skille, wtyczki i polecenia", "mcp": "Serwery MCP", "cache-promptu": "Pamięć podręczna promptu",
+ "skille-wtyczki-i-polecenia": "Skille, pluginy i polecenia", "mcp": "Serwery MCP", "cache-promptu": "Pamięć podręczna promptu",
  "kontekst-kompakcja-i-wyjscie": "Kontekst, skracanie i wyjście", "uprawnienia-i-tryby": "Uprawnienia i tryby",
  "pamiec-i-claude-md": "Pamięć i pliki CLAUDE.md", "aktualizacje-i-instalacja": "Aktualizacje i instalacja",
  "bezpieczenstwo-i-izolacja": "Bezpieczeństwo i izolacja", "instrukcja-i-tozsamosc": "Instrukcja i tożsamość",
@@ -28,8 +28,8 @@ KATEGORIE = json.loads(r'''{
  "tryby_silnika": "Tryby Code CLI", "parametry_api": "Parametry zapytań API", "modele": "Modele", "opisy_narzedzi": "Opisy narzędzi i agentów",
  "sesja": "Sesja", "dostawca": "Dostawca modelu", "operacyjne": "Operacyjne",
  "spoza-indeksu": "Zmienne nieudokumentowane", "ogolne-srodowisko": "Zmienne ogólne środowiska",
- "Interface and terminal": "Ustawienia: interfejs", "Sandbox settings": "Ustawienia: piaskownica", "Model and responses": "Ustawienia: model",
- "Plugins and skills": "Ustawienia: wtyczki i skille", "Permission settings": "Ustawienia: uprawnienia",
+ "Interface and terminal": "Ustawienia: interfejs", "Sandbox settings": "Ustawienia: sandbox", "Model and responses": "Ustawienia: model",
+ "Plugins and skills": "Ustawienia: pluginy i skille", "Permission settings": "Ustawienia: uprawnienia",
  "Remote, desktop, and notifications": "Ustawienia: zdalne i powiadomienia", "Memory and context": "Ustawienia: pamięć i kontekst",
  "Global config settings": "Ustawienia: globalne", "Agents, sessions, and worktrees": "Ustawienia: agenci i sesje",
  "MCP": "Ustawienia: serwery MCP", "Authentication and providers": "Ustawienia: logowanie", "Hooks and automation": "Ustawienia: hooki",
@@ -106,7 +106,7 @@ STRONA = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wybór konfiguracji silnika Code CLI</title>
+<title>Wybór konfiguracji Code CLI</title>
 <style>
 :root {
   --wybor-tlo: #f4f5f7; --wybor-karta: #ffffff; --wybor-tekst: #1d2330; --wybor-tekst-slaby: #5b6475;
@@ -171,7 +171,7 @@ STRONA = r"""<!DOCTYPE html>
 </head>
 <body class="wybor-strona">
 <header class="wybor-naglowek">
-  <h1 class="wybor-tytul">Wybór konfiguracji silnika Code CLI __WERSJA__</h1>
+  <h1 class="wybor-tytul">Wybór konfiguracji Code CLI __WERSJA__</h1>
   <div class="wybor-pasek">
     <input class="wybor-pole-szukaj" id="wybor-szukaj" type="search" placeholder="Szukaj nazwy lub opisu">
     <select class="wybor-lista-rozwijana" id="wybor-kategoria"><option value="">Wszystkie kategorie</option></select>
@@ -244,7 +244,7 @@ STRONA = r"""<!DOCTYPE html>
     wierszFaktu(t, "Wartości", p.wartosci, true);
     wierszFaktu(t, "Domyślna", p.domyslna, true);
     wierszFaktu(t, "Teraz", p.obecnie || "nigdzie nieustawiona", true);
-    if (p.istnieje === false) wierszFaktu(t, "Uwaga", "brak w wersji silnika __WERSJA__");
+    if (p.istnieje === false) wierszFaktu(t, "Uwaga", "brak w wersji Code CLI __WERSJA__");
     wierszFaktu(t, "Z pomiarów", p.pomiar);
     szczegoly.appendChild(t);
     const r = el("div", "wybor-rekomendacja");

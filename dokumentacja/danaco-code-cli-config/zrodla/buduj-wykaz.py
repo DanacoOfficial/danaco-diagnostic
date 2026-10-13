@@ -1,4 +1,4 @@
-"""Wykaz konfiguracji silnika Code CLI: wszystkie zmienne środowiskowe, klucze ustawień, flagi, zdarzenia hooków,
+"""Wykaz konfiguracji Code CLI: wszystkie zmienne środowiskowe, klucze ustawień, flagi, zdarzenia hooków,
 narzędzia oraz pola profilu i miejsca, z faktami o każdej pozycji i obecnymi wartościami na obu serwerach.
 
 Etap `fakty`: składa pozycje i zapisuje paczki do opracowania zaleceń (`paczki/<nazwa>.tsv`).
@@ -28,9 +28,9 @@ PREFIKS_SILNIKA = re.compile(r"^(CLAUDE|ANTHROPIC)_")
 POLA_PROFILU = {
     "sklada": "rodzaj składania profilu (prosty albo pełny katalog opcji)",
     "dziedziczy": "profil nadrzędny, z którego pola są dziedziczone",
-    "skille": "skille wiedzy dołączane jako wtyczka miejsca",
+    "skille": "skille wiedzy dołączane jako plugin miejsca",
     "polecenia": "polecenia właściciela widoczne tylko po ukośniku",
-    "bez_skilli": "skille, których silnik nie może zgłosić",
+    "bez_skilli": "skille, których Code CLI nie może zgłosić",
     "narzedzia_mcp": "narzędzia MCP dopuszczone w miejscu",
     "mcp_aplikacji": "serwery MCP podawane przez aplikację, dopuszczone dla modelu",
     "mcp_tylko_z_miejsca": "flaga --strict-mcp-config",
@@ -40,16 +40,16 @@ POLA_PROFILU = {
     "instrukcja_przez": "instrukcja przez flagę albo przez hook",
     "podstawa_instrukcji": "plik podstawy instrukcji systemowej",
     "zrodla_ustawien": "źródła ustawień (--setting-sources)",
-    "skille_wbudowane": "skille wbudowane silnika",
-    "wtyczki_aplikacji": "wtyczki dokładane przez aplikację",
+    "skille_wbudowane": "skille wbudowane w Code CLI",
+    "wtyczki_aplikacji": "pluginy dokładane przez aplikację",
     "hooki_pomijane": "hooki serwera pomijane w miejscu",
     "zasady_dla_podagentow": "zasady serwera podawane podagentom",
     "z_polityki_serwera": "klucze przejmowane z polityki zarządzanej serwera",
     "zasady_serwera": "zasady serwera w instrukcji miejsca",
-    "ustawienia": "klucze ustawień silnika z profilu",
-    "zmienne": "zmienne środowiskowe silnika z profilu",
+    "ustawienia": "klucze ustawień Code CLI z profilu",
+    "zmienne": "zmienne środowiskowe Code CLI z profilu",
     "argumenty": "dodatkowe flagi wywołania",
-    "agenci": "agenci Danaco dołączani do wtyczki miejsca",
+    "agenci": "agenci Danaco dołączani do pluginu miejsca",
     "agenci_katalog": "katalog definicji agentów",
     "programy": "programy dopuszczone w serwerze danaco-programs",
     "polityka": "polityka zarządzana miejsca",
@@ -57,7 +57,7 @@ POLA_PROFILU = {
 }
 POLA_MIEJSCA = {
     "nazwa": "nazwa miejsca", "rodzaj": "profil rodzaju miejsca", "serwery": "serwery, na których miejsce działa",
-    "konto": "konto systemowe sesji", "uruchomienie": "sposób uruchomienia", "wersja": "etap silnika (produkcja albo przedsionek)",
+    "konto": "konto systemowe sesji", "uruchomienie": "sposób uruchomienia", "wersja": "etap wersji Code CLI (produkcja albo staging; w danych dotychczasowa nazwa przedsionek)",
     "terytorium": "katalogi i jednostki aplikacji miejsca", "konta": "kolejność kont modelu", "pamiec": "pamięć i czas przechowywania sesji",
     "polityka": "polityka zarządzana miejsca", "model": "model główny", "model_zapasowy": "model zapasowy (--fallback-model)",
     "wysilek": "poziom wysiłku", "wysilek_maks": "najwyższy dopuszczalny wysiłek", "limity": "limity tur i kosztu",
@@ -243,16 +243,16 @@ def scal(cel: Path) -> None:
         d = (p["zalecenie"] or {}).get("decyzja", "brak")
         decyzje[d] = decyzje.get(d, 0) + 1
     wykaz = {
-        "opis": "Pełny wykaz konfiguracji silnika Code CLI dla serwerów Danaco: zmienne środowiskowe, klucze ustawień, flagi, "
+        "opis": "Pełny wykaz konfiguracji Code CLI dla serwerów Danaco: zmienne środowiskowe, klucze ustawień, flagi, "
                 "zdarzenia hooków, narzędzia oraz pola profilu i miejsca. Każda pozycja ma fakty z indeksów walidatora i binarki, "
                 "obecne wartości na obu serwerach i zalecenie Danaco.",
         "wersja_silnika": WERSJA,
         "serwery": list(SERWERY),
         "decyzje": {
             "ustawic": "ustawić wartość z pola wartosc w podanej warstwie",
-            "domyslna": "zostawić domyślną wartość silnika (nie ustawiać)",
+            "domyslna": "zostawić domyślną wartość Code CLI (nie ustawiać)",
             "nie_dotyczy": "nie dotyczy serwerów Danaco (inny dostawca, inna platforma, CI)",
-            "ustawia_silnik": "ustawia silnik albo uruchamiacz w czasie działania; nie ustawiać ręcznie",
+            "ustawia_silnik": "ustawia Code CLI albo launcher w czasie działania; nie ustawiać ręcznie",
             "zabronione": "nie wolno ustawiać (psuje sesje albo bezpieczeństwo)",
             "do_decyzji": "wymaga decyzji właściciela",
         },

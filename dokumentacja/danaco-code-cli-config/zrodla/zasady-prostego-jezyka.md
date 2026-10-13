@@ -1,6 +1,6 @@
 # Zasady prostych opisów dla właściciela
 
-Właściciel wybiera konfigurację silnika Code CLI na stronie HTML. Dotychczasowe opisy pozycji były dla niego niezrozumiałe
+Właściciel wybiera konfigurację Code CLI na stronie HTML. Dotychczasowe opisy pozycji były dla niego niezrozumiałe
 (żargon, nazwy techniczne, angielskie terminy, wartości typu „1” bez wyjaśnienia). Piszesz dla każdej pozycji trzy krótkie
 teksty zwykłym językiem, tak jak tłumaczy się sprawę osobie, która zna swoją firmę i serwery, ale nie jest programistą.
 
@@ -29,11 +29,11 @@ wiersz, w tej samej kolejności). Bez tabulatorów i nowych linii w polach.
 
 - Po polsku, pełne znaki diakrytyczne, zdania proste.
 - Bez żargonu: nie pisz „flaga”, „zmienna środowiskowa”, „env”, „system[]”, „hook”, „MCP”, „OAuth”, „token”, „bwrap”,
-  „headless”, „stdio”, „cache”, „prompt”. Zamiast tego: „ustawienie”, „skrypt strażnika”, „połączenie z narzędziami Danaco”,
-  „logowanie do subskrypcji”, „hasło dostępu”, „piaskownica serwera”, „sesja bez rozmowy”, „pamięć podręczna”, „polecenie dla
+  „headless”, „stdio”, „cache”, „prompt”. Zamiast tego: „ustawienie”, „skrypt kontrolny”, „połączenie z narzędziami Danaco”,
+  „logowanie do subskrypcji”, „hasło dostępu”, „sandbox serwera”, „sesja bez rozmowy”, „pamięć podręczna”, „polecenie dla
   modelu”. Nazwy własne zostają (Claude, Anthropic, Amazon, Google, VS Code, GitHub, e-kancelaria, nexus).
 - Bez nazw innych zmiennych w tekście, chyba że naprawdę konieczne.
-- „Model” = sztuczna inteligencja odpowiadająca w sesji. „Program” albo „silnik” = Code CLI.
+- „Model” = sztuczna inteligencja odpowiadająca w sesji. „Program” = Code CLI.
 - Nie przepisuj dosłownie technicznego uzasadnienia — przetłumacz jego sens.
 - Treść merytoryczna musi się zgadzać z zaleceniem w paczce (pole `zalecenie`: `decyzja`, `wartosc`, `wartosc_aplikacji`,
   `uzasadnienie`) — nie zmieniasz decyzji, tylko ją objaśniasz. Jeśli zalecenie wydaje Ci się błędne, i tak piszesz zgodnie z nim,

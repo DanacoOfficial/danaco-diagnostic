@@ -117,8 +117,8 @@ POZYCJE_DANACO = (
     ("pole_miejsca", "opis", "miejsce.json", "opis", False, {"typ": "tekst"},
      "Krótki opis miejsca pokazywany w panelu.", "Opisać w jednym–dwóch zdaniach, do czego służy miejsce", "Opis pomaga odróżnić miejsca; nie wpływa na działanie sesji.", None, None),
     ("pole_miejsca", "izolacja_bwrap", "miejsce.json", "izolacja.bwrap", False, {"typ": "logiczny"},
-     "Uruchamia Code CLI w piaskownicy systemu (bwrap) z własnymi zasadami widoczności katalogów.",
-     "W aplikacjach i usługach: wyłączone; w sesjach właściciela: według izolacji miejsca", "Piaskownica ogranicza sesję, ale w usługach izolację zapewnia jednostka systemowa.", None, None),
+     "Uruchamia Code CLI w sandboxie systemu (bwrap) z własnymi zasadami widoczności katalogów.",
+     "W aplikacjach i usługach: wyłączone; w sesjach właściciela: według izolacji miejsca", "Sandbox ogranicza sesję, ale w usługach izolację zapewnia jednostka systemowa.", None, None),
     ("pole_miejsca", "izolacja_ukryj_polityke_anthropic", "miejsce.json", "izolacja.ukryj_polityke_anthropic", False, {"typ": "logiczny"},
      "Ukrywa przed sesją politykę zarządzaną dostawcy modelu z katalogu /etc/claude-code, żeby obowiązywały tylko ustawienia miejsca.",
      "W sesjach właściciela i usługach z własną polityką: włączone", "Zmiana tego pola zmienia, jakie zasady widzi sesja. Wyłączenie jest operacją o wysokim ryzyku.", "true", "true"),
@@ -155,7 +155,7 @@ ZAMIANY_POJEC = (
     (re.compile(r"(?<!zdalnym )\buruchamiaczu\b"), "nakładce Code CLI"),
     (re.compile(r"\buruchamiacza\b"), "nakładki Code CLI"),
     (re.compile(r"(?<!zdalnym )\b[Uu]ruchamiacz\b"), "nakładka Code CLI"),
-    (re.compile(r"skrypty strażników"), "skrypty straży serwera"),
+    (re.compile(r"skrypty strażników"), "skrypty guardów serwera"),
 )
 
 

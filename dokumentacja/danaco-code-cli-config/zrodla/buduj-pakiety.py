@@ -1,5 +1,5 @@
 """Pakiety pracy dla agentów konfigurujących serwery: dla każdego serwera i miejsca różnice między obecną wartością
-a zaleceniem z wykazu konfiguracji silnika Code CLI.
+a zaleceniem z wykazu konfiguracji Code CLI.
 
 Użycie: python3 -I buduj-pakiety.py <wykaz.json> <katalog-wyjsciowy>
 Wynik: `pakiet-<serwer>.tsv` (jeden wiersz na różnicę) i `pakiety-podsumowanie.json` (liczby dla dokumentu podziału pracy).

@@ -1,4 +1,4 @@
-"""Czytelny wykaz wszystkich zmiennych i ustawień silnika Code CLI (kategorie → pozycje: opis, typ, wartości, domyślna,
+"""Czytelny wykaz wszystkich zmiennych i ustawień Code CLI (kategorie → pozycje: opis, typ, wartości, domyślna,
 zalecenie, obecne ustawienie) z pełnego wykazu `code-cli-config-index.json`. Wynik JSON na stdout.
 
 Użycie: python3 -I buduj-czytelny-wykaz.py <code-cli-config-index.json> > <plik-wyjsciowy.json>
@@ -8,30 +8,30 @@ import sys
 from pathlib import Path
 
 RODZAJE = {
-    "zmienna": "zmienna środowiskowa", "zmienna_ogolna": "zmienna środowiskowa (ogólna, nie silnika)", "ustawienie": "klucz ustawień",
+    "zmienna": "zmienna środowiskowa", "zmienna_ogolna": "zmienna środowiskowa (ogólna, nie Code CLI)", "ustawienie": "klucz ustawień",
     "flaga": "flaga wywołania", "zdarzenie_hooka": "zdarzenie hooka", "narzedzie": "narzędzie wbudowane",
     "pole_profilu": "pole profilu rodzaju", "pole_miejsca": "pole pliku miejsca",
 }
 DECYZJE = {
     "ustawic": "ustawić", "domyslna": "zostawić domyślną", "nie_dotyczy": "nie dotyczy Danaco",
-    "ustawia_silnik": "ustawia sam silnik — nie ruszać", "zabronione": "zabronione — nie ustawiać", "do_decyzji": "do decyzji właściciela",
+    "ustawia_silnik": "ustawia sam Code CLI — nie ruszać", "zabronione": "zabronione — nie ustawiać", "do_decyzji": "do decyzji właściciela",
 }
 KATEGORIE = {
     "uwierzytelnianie-i-dostawcy": "Logowanie i dostawca modelu", "model-effort-i-myslenie": "Model, wysiłek i myślenie",
     "podagenci-zespoly-i-zadania-w-tle": "Podagenci, zespoły i zadania w tle", "telemetria-i-prywatnosc": "Telemetria i prywatność",
     "narzedzia-wbudowane": "Narzędzia wbudowane", "sesje-headless-i-osadzanie": "Sesje bez rozmowy i osadzanie w aplikacjach",
     "interfejs-terminala-i-ide": "Interfejs terminala i IDE", "siec-proxy-i-niezawodnosc": "Sieć, proxy i ponawianie",
-    "skille-wtyczki-i-polecenia": "Skille, wtyczki i polecenia", "mcp": "Serwery MCP", "cache-promptu": "Pamięć podręczna promptu",
+    "skille-wtyczki-i-polecenia": "Skille, pluginy i polecenia", "mcp": "Serwery MCP", "cache-promptu": "Pamięć podręczna promptu",
     "kontekst-kompakcja-i-wyjscie": "Kontekst, skracanie i wyjście", "uprawnienia-i-tryby": "Uprawnienia i tryby",
     "pamiec-i-claude-md": "Pamięć i pliki CLAUDE.md", "aktualizacje-i-instalacja": "Aktualizacje i instalacja",
     "bezpieczenstwo-i-izolacja": "Bezpieczeństwo i izolacja", "instrukcja-i-tozsamosc": "Instrukcja systemowa i tożsamość",
     "diagnostyka-i-logi": "Diagnostyka i dzienniki", "ustawienia-i-zarzadzanie": "Ustawienia i zarządzanie", "hooki": "Hooki",
     "oznaczenia": "Oznaczenia i atrybucja", "kontekst_modelu": "Treść kontekstu modelu", "pamiec": "Pamięć",
-    "narzedzia": "Narzędzia", "tryby_silnika": "Tryby silnika", "parametry_api": "Parametry zapytań API", "modele": "Modele",
+    "narzedzia": "Narzędzia", "tryby_silnika": "Tryby Code CLI", "parametry_api": "Parametry zapytań API", "modele": "Modele",
     "opisy_narzedzi": "Opisy narzędzi i agentów", "sesja": "Sesja", "dostawca": "Dostawca modelu", "operacyjne": "Operacyjne",
-    "spoza-indeksu": "Zmienne nieudokumentowane (czytane przez silnik)", "ogolne-srodowisko": "Zmienne ogólne środowiska",
-    "Interface and terminal": "Ustawienia: interfejs i terminal", "Sandbox settings": "Ustawienia: piaskownica",
-    "Model and responses": "Ustawienia: model i odpowiedzi", "Plugins and skills": "Ustawienia: wtyczki i skille",
+    "spoza-indeksu": "Zmienne nieudokumentowane (czytane przez Code CLI)", "ogolne-srodowisko": "Zmienne ogólne środowiska",
+    "Interface and terminal": "Ustawienia: interfejs i terminal", "Sandbox settings": "Ustawienia: sandbox",
+    "Model and responses": "Ustawienia: model i odpowiedzi", "Plugins and skills": "Ustawienia: pluginy i skille",
     "Permission settings": "Ustawienia: uprawnienia", "Remote, desktop, and notifications": "Ustawienia: zdalne, aplikacja i powiadomienia",
     "Memory and context": "Ustawienia: pamięć i kontekst", "Global config settings": "Ustawienia: konfiguracja globalna",
     "Agents, sessions, and worktrees": "Ustawienia: agenci, sesje i drzewa robocze", "MCP": "Ustawienia: serwery MCP",
@@ -96,8 +96,8 @@ def main() -> None:
         kategorie.setdefault(nazwa_kategorii, {})[klucz] = pozycja_czytelna(p)
     liczby = {k: len(v) for k, v in kategorie.items()}
     wynik = {
-        "opis": "Wszystkie zmienne i ustawienia silnika Code CLI 2.1.296 na serwerach Danaco. Przy każdej pozycji: co robi, typ, "
-                "możliwe wartości, wartość domyślna silnika, zalecana wartość dla sesji właściciela i dla aplikacji, gdzie ją ustawić, "
+        "opis": "Wszystkie zmienne i ustawienia Code CLI 2.1.296 na serwerach Danaco. Przy każdej pozycji: co robi, typ, "
+                "możliwe wartości, wartość domyślna Code CLI, zalecana wartość dla sesji właściciela i dla aplikacji, gdzie ją ustawić, "
                 "uzasadnienie i gdzie jest dziś ustawiona. Służy do ustalenia docelowej konfiguracji.",
         "wersja_silnika": wykaz["wersja_silnika"],
         "jak_czytac": {
