@@ -580,7 +580,7 @@ function menuWidok(pozycje, grupy, tytuly, aktywne) {
 /* Sekcja „Code CLI” ekranu miejsca. `dane` — odpowiedź `GET /api/danaco-config/miejsce` (`id`, `wersja`, `pliki`, `uklad`), `katalog` — odpowiedź katalogu opcji (klucz `code_cli`). */
 export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const kat = katalogCodeCli(katalog, dane);
-  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Ustawienia Code CLI tego miejsca: wybierz temat z lewej i przejdź go z góry na dół, ustaw wartości w wierszach, na końcu jeden zapis wszystkich zmian." };
+  const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Ustawienia Code CLI tego miejsca: wybierz temat w menu i przejdź go z góry na dół, ustaw wartości w wierszach, na końcu jeden zapis wszystkich zmian." };
   if (!kat.jest) return blok(podstawa, komunikat("info", "Zaplecze nie podaje jeszcze katalogu Code CLI.", null));
   if (kat.niedostepny && !kat.pozycje.length) return blok(podstawa, komunikat("uwaga", kat.niedostepny, null));
   przygotujStanCodeCli(dane);
