@@ -1387,7 +1387,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "flaga bez wartości",
-    "uzasadnienie": "Wyłącza wszystkie dostosowania, w tym hooki profilu; sesje właściciela przejmują hooki do profilu (DANACO_BEZ_POLITYKI_ZARZADZANEJ), więc tryb ominąłby guardy serwera."
+    "uzasadnienie": "Wyłącza wszystkie dostosowania, w tym hooki profilu; sesje właściciela przejmują hooki do profilu (DANACO_NO_MANAGED_POLICY), więc tryb ominąłby guardy serwera."
    }
   },
   {
@@ -3548,7 +3548,7 @@
    "obecnie": {},
    "zalecenie": {
     "decyzja": "ustawic",
-    "wartosc": "{\"DISABLE_AUTOUPDATER\":\"1\",\"CLAUDE_CODE_DISABLE_POLICY_SKILLS\":\"1\",\"DANACO_PRACA_BEZ_KONTEKSTU\":\"1\",\"CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION\":\"1\",\"CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS\":\"1\",\"DANACO_BEZ_POLITYKI_ZARZADZANEJ\":\"1\",\"CLAUDE_CODE_ATTRIBUTION_HEADER\":\"0\"}",
+    "wartosc": "{\"DISABLE_AUTOUPDATER\":\"1\",\"CLAUDE_CODE_DISABLE_POLICY_SKILLS\":\"1\",\"DANACO_WORK_NO_CONTEXT\":\"1\",\"CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION\":\"1\",\"CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS\":\"1\",\"DANACO_NO_MANAGED_POLICY\":\"1\",\"CLAUDE_CODE_ATTRIBUTION_HEADER\":\"0\"}",
     "wartosc_aplikacji": "{}",
     "warstwa": "profil.zmienne",
     "zakres": "JSON obiekt nazwa → tekst; nazwy WIELKIMI_LITERAMI",
@@ -4079,7 +4079,7 @@
     "wartosc": "",
     "wartosc_aplikacji": "",
     "warstwa": "—",
-    "zakres": "JSON obiekt nazwa → tekst; nazwy WIELKIMI_LITERAMI; zabronione ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR; zarezerwowane DANACO_MIEJSCE, CLAUDE_CONFIG_DIR, CLAUDE_CODE_PROJECT_DIR_NAME",
+    "zakres": "JSON obiekt nazwa → tekst; nazwy WIELKIMI_LITERAMI; zabronione ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR; zarezerwowane DANACO_PROFILE, CLAUDE_CONFIG_DIR, CLAUDE_CODE_PROJECT_DIR_NAME",
     "uzasadnienie": "Plik miejsca: Zmienne wspólne siedzą w profilu rodzaju; miejsce dopisuje wyjątek tylko wtedy, gdy jedno miejsce wymaga innej wartości. Sekretów i tokenów tu nie wpisujemy."
    }
   },
@@ -6161,7 +6161,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Dotyczy listy allowRead w sandboxie, której nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Dotyczy listy allowRead w sandboxie, której nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -6329,7 +6329,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "bwrap jest w PATH (/usr/bin/bwrap), a sandboxu Code CLI nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "bwrap jest w PATH (/usr/bin/bwrap), a sandboxu Code CLI nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -6713,7 +6713,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Dotyczy listy domen sandboxu Code CLI, której nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Dotyczy listy domen sandboxu Code CLI, której nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -7079,60 +7079,60 @@
      "polityka_zarzadzana": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
      },
      "console/kanal-glowny": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "pilot/hub-czat": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "pilot/hub-eadmin": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "pilot/hub-eadmin-strumien": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/admin-aplikacja": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/admin-terminal": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/agent-aplikacja": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/agent/tmp"
      },
      "wlasciciel/agent-terminal": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/agent/tmp"
      },
      "wlasciciel/diagnostic-terminal": {
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/diagnostic/tmp"
      }
     },
@@ -7140,43 +7140,43 @@
      "polityka_zarzadzana": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
      },
      "wlasciciel/admin-aplikacja": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/admin-terminal": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
      },
      "wlasciciel/agent-aplikacja": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
      },
      "wlasciciel/agent-terminal": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
      },
      "wlasciciel/diagnostic-terminal": {
       "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
       "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-      "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+      "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
       "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/diagnostic/tmp"
      }
     }
    },
    "zalecenie": {
     "decyzja": "ustawic",
-    "wartosc": "{\"CLAUDE_CODE_STOP_HOOK_BLOCK_CAP\":\"1000000\",\"CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH\":\"50000\",\"DANACO_PRACA_DOMYSLNE_BLOKADY\":\"sleep,kopie,masowe\"}",
+    "wartosc": "{\"CLAUDE_CODE_STOP_HOOK_BLOCK_CAP\":\"1000000\",\"CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH\":\"50000\",\"DANACO_WORK_DEFAULT_LOCKS\":\"sleep,kopie,masowe\"}",
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "JSON obiekt",
@@ -12544,7 +12544,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Lista kanałów wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Lista kanałów wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12568,7 +12568,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Blokada marketplace. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Blokada marketplace. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12592,7 +12592,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Kanały. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Kanały. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12616,7 +12616,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Blokada źródeł poleceń wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Blokada źródeł poleceń wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12640,7 +12640,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Sugestie wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Sugestie wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12664,7 +12664,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Komunikat zaufania do wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Komunikat zaufania do wtyczek. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12688,7 +12688,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "lista",
-    "uzasadnienie": "Lista dozwolonych marketplace. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Lista dozwolonych marketplace. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -12712,7 +12712,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Wymuszenie wyłącznie wtyczek i zarządzanych. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Wymuszenie wyłącznie wtyczek i zarządzanych. Danaco ładuje plugin miejsca przez --plugin-dir i nie używa marketplace. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -13077,7 +13077,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Konektory claude.ai są wyłączone (disableClaudeAiConnectors, ENABLE_CLAUDEAI_MCP_SERVERS=false), a plik managed-mcp.json nie jest wdrożony. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Konektory claude.ai są wyłączone (disableClaudeAiConnectors, ENABLE_CLAUDEAI_MCP_SERVERS=false), a plik managed-mcp.json nie jest wdrożony. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -13101,7 +13101,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Serwery bez przeglądarki Chrome i bez managed-mcp.json. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Serwery bez przeglądarki Chrome i bez managed-mcp.json. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -13149,7 +13149,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Serwery MCP ogranicza --strict-mcp-config. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Serwery MCP ogranicza --strict-mcp-config. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -13312,7 +13312,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Serwery MCP miejsc podaje plik mcp.json (--mcp-config). Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Serwery MCP miejsc podaje plik mcp.json (--mcp-config). Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14248,7 +14248,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Narzędzia na stronach zewnętrznych w panelu przeglądarki aplikacji desktop. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Narzędzia na stronach zewnętrznych w panelu przeglądarki aplikacji desktop. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14272,7 +14272,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Panel przeglądarki aplikacji desktop tylko do localhost. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Panel przeglądarki aplikacji desktop tylko do localhost. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14296,7 +14296,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Narzędzia symulatora iOS. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Narzędzia symulatora iOS. Serwery bez interfejsu graficznego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14483,7 +14483,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "true|false",
-    "uzasadnienie": "Start sesji czekałby na ustawienia z serwera Anthropic, których nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Start sesji czekałby na ustawienia z serwera Anthropic, których nie używamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14507,7 +14507,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Mamy jedno źródło zarządzane (managed-settings.json). Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Mamy jedno źródło zarządzane (managed-settings.json). Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14531,7 +14531,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "",
-    "uzasadnienie": "Nie osadzamy Code CLI w hoście SDK z własną polityką. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Nie osadzamy Code CLI w hoście SDK z własną polityką. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -14555,7 +14555,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "polityka_zarzadzana",
     "zakres": "JSON obiekt",
-    "uzasadnienie": "Polityka jest zwykłym plikiem managed-settings.json z repozytorium konfiguracji, bez programu liczącego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_BEZ_POLITYKI_ZARZADZANEJ=1)."
+    "uzasadnienie": "Polityka jest zwykłym plikiem managed-settings.json z repozytorium konfiguracji, bez programu liczącego. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1)."
    }
   },
   {
@@ -16745,7 +16745,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "1|true|yes|on",
-    "uzasadnienie": "Włącza tryb debug z zapisem do ~/.claude/debug w katalogu domowym; w diagnostyce użyć flagi --debug-file ze ścieżką w $DANACO_SESJA/robocze, a nie zmiennej w profilu."
+    "uzasadnienie": "Włącza tryb debug z zapisem do ~/.claude/debug w katalogu domowym; w diagnostyce użyć flagi --debug-file ze ścieżką w $DANACO_SESSION/robocze, a nie zmiennej w profilu."
    }
   },
   {

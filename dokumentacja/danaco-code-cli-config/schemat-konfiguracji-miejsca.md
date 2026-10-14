@@ -64,7 +64,7 @@ danaco-config/
   "terytorium": {"zakres": "serwer | projekt", "zapis": [], "odczyt": [], "ukryte": [], "komputer": false},
   "izolacja": {"bwrap": false, "ukryj_polityke_anthropic": true},
   "zrodla_ustawien": [],
-  "konta_modelu": ["konto-1"],
+  "konta_modelu": ["account-1"],
   "pamiec": {"dni": 30, "automatyczna": false},
   "jednostka": {"nazwy": ["danaco-lynx-ai.service"], "zainstaluj": true}
 }
@@ -132,7 +132,7 @@ a nakładka ma je wyciąć (wartość = przedrostek wartości do dopasowania alb
 }
 ```
 `z_polityki_serwera`: przejęcie hooków z `danaco-serwer-config` dla serwera; kod dopuszcza też obiekt (dawna forma „własna polityka” w szablonach zbudowanych z profili) —
-w miejscach docelowych polityka leży w `polityka.json`, a podanie jej w obu miejscach naraz jest błędem walidacji; `pomijane` → `DANACO_HOOKI_POMIJANE`;
+w miejscach docelowych polityka leży w `polityka.json`, a podanie jej w obu miejscach naraz jest błędem walidacji; `pomijane` → `DANACO_SKIPPED_HOOKS`;
 `dodatkowe`: zdarzenia z wykazu (33), polecenia wyłącznie z `/usr/local/sbin` lub repozytorium `danaco-serwer-config`.
 
 ### `skille.json` — skille, polecenia właściciela, agenci
@@ -193,8 +193,8 @@ Uzgodnione z sesją e12d41a6 (11.10). Każda z nich ma jedno źródło; podana w
 | `ustawienia.json` | `hooks`, `env` | `hooki.json`, `zmienne.json` |
 | `zmienne.json` | `ENABLE_CLAUDEAI_MCP_SERVERS` | `narzedzia.laczniki_claudeai` |
 | `zmienne.json` | `CLAUDE_CODE_DISABLE_BUNDLED_SKILLS` | `skille.skille_wbudowane` |
-| `zmienne.json` | `DANACO_HOOKI_POMIJANE` | `hooki.pomijane` |
-| `zmienne.json` | `DANACO_MIEJSCE` | identyfikator miejsca |
+| `zmienne.json` | `DANACO_SKIPPED_HOOKS` | `hooki.pomijane` |
+| `zmienne.json` | `DANACO_PROFILE` | identyfikator miejsca |
 | `zmienne.json` | `ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL` | `miejsce.model`, `miejsce.wysilek` |
 
 Pozycje zabronione całkowicie i wartości zakazane czyta walidator z katalogu `danaco-code-cli-config/opcje/code-cli.json` (`pozycje[]` z `zabronione: true` oraz `zakazane_wartosci`); katalog powstaje z

@@ -84,7 +84,7 @@ CLAUDE_ENABLE_BYTE_WATCHDOG_BEDROCK	nie_dotyczy			—	0|1	Dotyczy innego dostawc
 CLAUDE_ENABLE_STREAM_WATCHDOG	domyslna			—	0|1	Czuwik zdarzeń strumienia jest od 2.1.196 domyślnie włączony dla wszystkich dostawców; zostaje, aby zawieszone połączenia były zrywane i ponawiane.
 CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS	domyslna			—	liczba ms	Code CLI sam dobiera termin pierwszego bajtu (z dodatkiem na duże zapytania); stały limit groziłby fałszywymi zerwaniami przy dużych kontekstach.
 CLAUDE_STREAM_IDLE_TIMEOUT_MS	domyslna			—	liczba ms 300000–1800000	Po jawnym ustawieniu minimum to 300000 ms, a niższe wartości są cicho podnoszone; domyślne wartości czuwików wystarczają.
-DEBUG	domyslna			—	1|true|yes|on	Włącza tryb debug z zapisem do ~/.claude/debug w katalogu domowym; w diagnostyce użyć flagi --debug-file ze ścieżką w $DANACO_SESJA/robocze, a nie zmiennej w profilu.
+DEBUG	domyslna			—	1|true|yes|on	Włącza tryb debug z zapisem do ~/.claude/debug w katalogu domowym; w diagnostyce użyć flagi --debug-file ze ścieżką w $DANACO_SESSION/robocze, a nie zmiennej w profilu.
 DISABLE_AUTOUPDATER	ustawic	1		profil.zmienne	0|1	Wersje Code CLI przypina danaco-code-cli (staging, potem produkcja); automatyczna aktualizacja w tle zmieniłaby przypiętą wersję. Dziś ustawione we wszystkich miejscach obu serwerów.
 DISABLE_COST_WARNINGS	domyslna			—	0|1	Ostrzeżenia o kosztach dotyczą rozliczenia API; przy subskrypcji OAuth się nie pojawiają, więc nie ma czego wyciszać.
 DISABLE_ERROR_REPORTING	ustawic	1		profil.zmienne	dowolna niepusta wartość (0 i false też wyłączają)	Wyłącza wysyłanie raportów błędów do dostawcy; diagnostyka zostaje w naszych logach. Wartość 0 lub false też wyłącza.

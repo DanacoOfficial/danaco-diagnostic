@@ -62,9 +62,9 @@ diff -ru a/danaco-serwer-config/systemd/server/danaco-console-podglad.service.d/
  [Service]
  # Programy i modele konsoli wołane są na danaco-nexus przez serwer MCP danaco-programs (10.10.2026). Przydział wskazuje,
  # które programy katalogu konsola widzi; dostępność funkcji wynika z przydziału, nie z plików na danaco-server.
--Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
-+Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
- Environment=DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
+-Environment=DANACO_PROGRAMS_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
++Environment=DANACO_PROGRAMS_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
+ Environment=DANACO_PROGRAMS_ASSIGNMENT=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
  # Katalog zadań toru leży na dysku danych, nie w /tmp (tmpfs w pamięci): pliki wejściowe i wyniki programów bywają duże, a dowiązanie twarde z plików Operatora działa tylko w obrębie jednego systemu plików.
  Environment=TMPDIR=/danaco-server/danaco-cache/accounts/admin/tmp
 diff -ru a/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/programy-mcp.conf b/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/programy-mcp.conf
@@ -74,9 +74,9 @@ diff -ru a/danaco-serwer-config/systemd/server/danaco-console-studio.service.d/p
  [Service]
  # Programy i modele konsoli wołane są na danaco-nexus przez serwer MCP danaco-programs (10.10.2026). Przydział wskazuje,
  # które programy katalogu konsola widzi; dostępność funkcji wynika z przydziału, nie z plików na danaco-server.
--Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
-+Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
- Environment=DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
+-Environment=DANACO_PROGRAMS_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
++Environment=DANACO_PROGRAMS_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
+ Environment=DANACO_PROGRAMS_ASSIGNMENT=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
  # Katalog zadań toru leży na dysku danych, nie w /tmp (tmpfs w pamięci): pliki wejściowe i wyniki programów bywają duże, a dowiązanie twarde z plików Operatora działa tylko w obrębie jednego systemu plików.
  Environment=TMPDIR=/danaco-server/danaco-cache/accounts/admin/tmp
 diff -ru a/danaco-serwer-config/systemd/server/danaco-console.service.d/programy-mcp.conf b/danaco-serwer-config/systemd/server/danaco-console.service.d/programy-mcp.conf
@@ -86,8 +86,8 @@ diff -ru a/danaco-serwer-config/systemd/server/danaco-console.service.d/programy
  [Service]
  # Programy i modele konsoli wołane są na danaco-nexus przez serwer MCP danaco-programs (10.10.2026). Przydział wskazuje,
  # które programy katalogu konsola widzi; dostępność funkcji wynika z przydziału, nie z plików na danaco-server.
--Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
-+Environment=DANACO_PROGRAMY_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
- Environment=DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
+-Environment=DANACO_PROGRAMS_MCP=/danaco-server/danaco-config/danaco-mcp-config/danaco-programs.py
++Environment=DANACO_PROGRAMS_MCP=/danaco-server/danaco-config/danaco-mcp-programs-config/danaco-programs.py
+ Environment=DANACO_PROGRAMS_ASSIGNMENT=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json
  # Katalog zadań toru leży na dysku danych, nie w /tmp (tmpfs w pamięci): pliki wejściowe i wyniki programów bywają duże, a dowiązanie twarde z plików Operatora działa tylko w obrębie jednego systemu plików.
  Environment=TMPDIR=/danaco-server/danaco-cache/accounts/admin/tmp

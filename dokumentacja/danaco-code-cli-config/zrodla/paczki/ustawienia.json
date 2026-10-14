@@ -2315,60 +2315,60 @@
     "polityka_zarzadzana": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
     },
     "console/kanal-glowny": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "pilot/hub-czat": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "pilot/hub-eadmin": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "pilot/hub-eadmin-strumien": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "wlasciciel/admin-aplikacja": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "wlasciciel/admin-terminal": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "wlasciciel/agent-aplikacja": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/agent/tmp"
     },
     "wlasciciel/agent-terminal": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/agent/tmp"
     },
     "wlasciciel/diagnostic-terminal": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/diagnostic/tmp"
     }
    },
@@ -2376,36 +2376,36 @@
     "polityka_zarzadzana": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
     },
     "wlasciciel/admin-aplikacja": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
     },
     "wlasciciel/admin-terminal": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
     },
     "wlasciciel/agent-aplikacja": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
     },
     "wlasciciel/agent-terminal": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
     },
     "wlasciciel/diagnostic-terminal": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/diagnostic/tmp"
     }
    }

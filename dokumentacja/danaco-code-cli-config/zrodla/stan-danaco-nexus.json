@@ -246,7 +246,7 @@
   "env": {
    "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
    "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-   "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+   "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
   },
   "language": "polish"
  },
@@ -270,7 +270,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "diagnostic/asystent",
+    "DANACO_PROFILE": "diagnostic/asystent",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10",
@@ -315,7 +315,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "nexus/kontrola-kont",
+    "DANACO_PROFILE": "nexus/kontrola-kont",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "nexus-kontrola-kont",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -356,7 +356,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "nexus/szybkie-pytanie",
+    "DANACO_PROFILE": "nexus/szybkie-pytanie",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "nexus-szybkie-pytanie",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -398,7 +398,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "nexus/tlumacz",
+    "DANACO_PROFILE": "nexus/tlumacz",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "nexus-tlumacz",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -427,10 +427,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/admin-aplikacja",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/admin-aplikacja",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -696,7 +696,7 @@
     "env": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
     },
     "claudeMdExcludes": [
@@ -781,10 +781,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/admin-terminal",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/admin-terminal",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1050,7 +1050,7 @@
     "env": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/admin/tmp"
     },
     "claudeMdExcludes": [
@@ -1136,10 +1136,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/agent-aplikacja",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/agent-aplikacja",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1405,7 +1405,7 @@
     "env": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
     },
     "claudeMdExcludes": [
@@ -1483,10 +1483,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/agent-terminal",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/agent-terminal",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1752,7 +1752,7 @@
     "env": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/agent/tmp"
     },
     "claudeMdExcludes": [
@@ -1829,10 +1829,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/diagnostic-terminal",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/diagnostic-terminal",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -2098,7 +2098,7 @@
     "env": {
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-nexus/danaco-cache/accounts/diagnostic/tmp"
     },
     "claudeMdExcludes": [

@@ -698,7 +698,7 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   Strumień jako `text/event-stream` (sprawdzone przez prawdziwy Caddy bez buforowania). Propozycje napraw: blok ```akcja, walidowany tymi samymi
   walidatorami co żądania strony, lista jawna (bez kont, zapory, kluczy SSH i wzorca dostępu), przycisk otwiera zwykłe okno potwierdzenia.
   Mowa: faster-whisper `whisper-large-v3-turbo` (jak w Nexusie) i Piper `gosia`, zapas: `speechSynthesis`. Hook obowiązku opisu programów
-  z konfiguracji zarządzanej blokował `Bash` asystenta (wymaga narzędzia MCP) — proces ma `DANACO_KATALOG=/nieistnieje` (udokumentowany
+  z konfiguracji zarządzanej blokował `Bash` asystenta (wymaga narzędzia MCP) — proces ma `DANACO_CATALOG=/nieistnieje` (udokumentowany
   przełącznik hooka); do decyzji właściciela, czy tak zostaje. Brama (zmienione przez koordynatora, `danaco-serwer-config` 1095292): `Permissions-Policy` z `microphone=(self)`, trasa rozpoznawania 8 MB, pozostałe 64 KB; `ustawienia-danaco-nexus.json` włącza asystenta (instalator dopisuje pole do żywych ustawień). Limit rozmiaru strony
   w teście podniesiony do 1,4 MB (asystent dodaje ok. 59 KB).
   Weryfikacja na gałęzi: 1682 testy jednostkowe (w tym 76 asystenta i trasy API z atrapą procesu), ruff bez uwag, próba na żywo przez prawdziwy

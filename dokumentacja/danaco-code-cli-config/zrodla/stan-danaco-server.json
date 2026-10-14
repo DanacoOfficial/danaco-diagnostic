@@ -212,15 +212,15 @@
   "env": {
    "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
    "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-   "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+   "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
   }
  },
  "miejsca": {
   "console/kanal-glowny": {
    "zmienne": {
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
-    "DANACO_MIEJSCE": "console/kanal-glowny",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_PROFILE": "console/kanal-glowny",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -452,7 +452,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "language": "polish",
@@ -486,7 +486,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "diagnostic/asystent",
+    "DANACO_PROFILE": "diagnostic/asystent",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10",
@@ -531,7 +531,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/analiza",
+    "DANACO_PROFILE": "e-kancelaria/analiza",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-analiza",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -573,7 +573,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/czat",
+    "DANACO_PROFILE": "e-kancelaria/czat",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-czat",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -614,7 +614,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/kontrola-kont",
+    "DANACO_PROFILE": "e-kancelaria/kontrola-kont",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-kontrola-kont",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -655,7 +655,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/lexarena-ocena",
+    "DANACO_PROFILE": "e-kancelaria/lexarena-ocena",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-lexarena-ocena",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -697,7 +697,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/lexarena-runda",
+    "DANACO_PROFILE": "e-kancelaria/lexarena-runda",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-lexarena-runda",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -739,7 +739,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/lexarena-skrypt",
+    "DANACO_PROFILE": "e-kancelaria/lexarena-skrypt",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-lexarena-skrypt",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -781,7 +781,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "e-kancelaria/wyszukiwanie",
+    "DANACO_PROFILE": "e-kancelaria/wyszukiwanie",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "e-kancelaria-wyszukiwanie",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -822,7 +822,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "lynx/ai",
+    "DANACO_PROFILE": "lynx/ai",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "lynx-ai",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -864,7 +864,7 @@
     "CLAUDE_CODE_TOOL_MEMORY_LIMIT": "4G",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h",
     "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "8000",
-    "DANACO_MIEJSCE": "pilot/eadmin-core",
+    "DANACO_PROFILE": "pilot/eadmin-core",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "pilot-eadmin-core",
     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "1",
@@ -890,8 +890,8 @@
   "pilot/hub-czat": {
    "zmienne": {
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
-    "DANACO_MIEJSCE": "pilot/hub-czat",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_PROFILE": "pilot/hub-czat",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1125,7 +1125,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "language": "polish",
@@ -1153,8 +1153,8 @@
   "pilot/hub-eadmin": {
    "zmienne": {
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
-    "DANACO_MIEJSCE": "pilot/hub-eadmin",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_PROFILE": "pilot/hub-eadmin",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1388,7 +1388,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "language": "polish",
@@ -1416,8 +1416,8 @@
   "pilot/hub-eadmin-strumien": {
    "zmienne": {
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
-    "DANACO_MIEJSCE": "pilot/hub-eadmin-strumien",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_PROFILE": "pilot/hub-eadmin-strumien",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1651,7 +1651,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "language": "polish",
@@ -1683,10 +1683,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/admin-aplikacja",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/admin-aplikacja",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -1917,7 +1917,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "claudeMdExcludes": [
@@ -2003,10 +2003,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/admin-terminal",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/admin-terminal",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -2237,7 +2237,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/admin/tmp"
     },
     "claudeMdExcludes": [
@@ -2324,10 +2324,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/agent-aplikacja",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/agent-aplikacja",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -2558,7 +2558,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/agent/tmp"
     },
     "claudeMdExcludes": [
@@ -2637,10 +2637,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/agent-terminal",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/agent-terminal",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -2871,7 +2871,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/agent/tmp"
     },
     "claudeMdExcludes": [
@@ -2949,10 +2949,10 @@
     "CLAUDE_CODE_DISABLE_EXPLORE_PLAN_AGENTS": "1",
     "CLAUDE_CODE_DISABLE_POLICY_SKILLS": "1",
     "CLAUDE_CODE_SUPPRESS_SESSION_ATTRIBUTION": "1",
-    "DANACO_BEZ_POLITYKI_ZARZADZANEJ": "1",
-    "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
-    "DANACO_MIEJSCE": "wlasciciel/diagnostic-terminal",
-    "DANACO_PRACA_BEZ_KONTEKSTU": "1",
+    "DANACO_NO_MANAGED_POLICY": "1",
+    "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada",
+    "DANACO_PROFILE": "wlasciciel/diagnostic-terminal",
+    "DANACO_WORK_NO_CONTEXT": "1",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false"
    },
@@ -3183,7 +3183,7 @@
     "env": {
      "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
      "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-     "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe",
+     "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe",
      "CLAUDE_CODE_TMPDIR": "/danaco-server/danaco-cache/accounts/diagnostic/tmp"
     },
     "claudeMdExcludes": [

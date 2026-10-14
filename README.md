@@ -273,7 +273,7 @@ jako środowisko testowe), katalog z jednostki systemd (`WorkingDirectory` albo 
 kolumny „Ważność” i „Projekt” oraz filtry po obu.
 
 **Sesja procesu** (`porzadek.py`). Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code (`ccd-cli`). Identyfikator
-sesji pochodzi, w tej kolejności, z `--resume`/`--session-id` w wierszu poleceń, ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESJA`
+sesji pochodzi, w tej kolejności, z `--resume`/`--session-id` w wierszu poleceń, ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESSION`
 (z `/proc/<pid>/environ` czytane są tylko nazwane zmienne), z otwartego katalogu zadań sesji
 (`…/.claude/sesje/…/<identyfikator>/tasks`, odczyt `/proc/<pid>/fd` wymaga roota) i z dopasowania po nazwie albo czasie startu. Katalog
 sesji (`/danaco-nexus/danaco-user/sessions/<konto>/<data>-<id>/`) daje nazwę, cel (pierwszy wiersz sekcji „Cel” z `README.md`, z maskowaniem
@@ -680,7 +680,7 @@ grupy to suma PSS jej procesów; obejmuje też pliki zmapowane w pamięci, więc
 niż `docker stats`, które pomija pamięć podręczną plików.
 
 Klasyfikacja: **sieroty** — reguły skryptu `danaco-sieroty-ubij` (katalog roboczy usunięty albo w koszu; właściciel
-`CLAUDE_PID` już nie działa; bez `.service`, bez `DANACO_ZOSTAW=1`); **zombie** — stan `Z` (akcja na rodzicu);
+`CLAUDE_PID` już nie działa; bez `.service`, bez `DANACO_KEEP=1`); **zombie** — stan `Z` (akcja na rodzicu);
 **wiszące** — stan `D` w dwóch kolejnych próbkach; **zapomniane** — sesje logowania, wiek ≥ `wiek_min_h`, procesor ≤
 `cpu_maks_proc` przez 10 minut (liczone po 9 minutach działania usługi), polecenie pasuje do wzorców, nie sesja Claude i nie
 jej serwer MCP; **zatrzymane** — stan `T`.
@@ -1382,7 +1382,7 @@ umknąć). Odrzucone: `auditd` (pakiet spoza listy dozwolonych i zmiana `/etc/au
 programów do jądra, bez zysku względem konektora). Rekord uruchomienia: konto, binarka (rodzaj `code-cli`/`aplikacja-claude`/`standardowa`/`npm`/
 `sdk`/`inna`, wersja, etap), flagi (model, wysiłek, tryb uprawnień, `--setting-sources`, `--settings`, narzędzia, MCP, instrukcja), polecenie
 (sekrety zamaskowane), katalog roboczy, jednostka systemd, projekt, kategoria (`miejsce`, `asystent`, `wlasciciel-aplikacja`, `wlasciciel-terminal`,
-`aplikacja`, `podagent`, `proba`, `informacyjne`, `inne`), miejsce z rejestru (ze ścieżek plików złożonych i ze zmiennej `DANACO_MIEJSCE`,
+`aplikacja`, `podagent`, `proba`, `informacyjne`, `inne`), miejsce z rejestru (ze ścieżek plików złożonych i ze zmiennej `DANACO_PROFILE`,
 z oznaczeniem sprzeczności), zmienne środowiska z przedrostków `CLAUDE*`, `ANTHROPIC_`, `DANACO_`, `DISABLE_`, `MCP_` (bez nazw z TOKEN, KEY,
 SECRET, PASSWORD, CREDENTIAL), sposób uwierzytelnienia (`token-oauth`, `klucz-api`, `nieznane` — po samych nazwach zmiennych) i skrót
 polityki widzianej przez proces. Dziennik: `data/danaco-config/uruchomienia/RRRR-MM-DD.jsonl` (0600, katalog 0700; wiersze `start`
@@ -1660,7 +1660,7 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
 - Terminal to powłoka admina z sudo: dostęp ma tylko ważna sesja logowania, żądania wymagają `Origin` strony, terminal należy do sesji, która go otworzyła (inna sesja dostaje 404), a koniec sesji zamyka go w 2 s; treści sesji nie zapisuje nic, dziennik akcji ma tylko otwarcie i zamknięcie.
 - Stan nie zawiera sekretów: polecenia procesów są maskowane (`--token`, `--password`, adresy z hasłem, tokeny `sk-…`, `ghp_…`, długie ciągi
   base64 i szesnastkowe), a ze środowiska procesów czytane są tylko cztery nazwane zmienne (`CLAUDE_PID`, `CLAUDECODE`,
-  `CLAUDE_CODE_SESSION_NAME`, `DANACO_ZOSTAW`); klucze tunelu danaco-vrack nie są odczytywane.
+  `CLAUDE_CODE_SESSION_NAME`, `DANACO_KEEP`); klucze tunelu danaco-vrack nie są odczytywane.
 - Strona otwarta z dysku ma źródło `null`, które API przyjmuje; stan i naprawy wymagają jednak ważnej sesji logowania, której klucz
   zna tylko karta, w której właściciel się zalogował.
 - Konto `agent` ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do pozostałych serwerów (dziś do danaco-nexus; serwer naprawczy takich poleceń nie przyjmuje) z pominięciem hasła.

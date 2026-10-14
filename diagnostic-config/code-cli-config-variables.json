@@ -880,7 +880,7 @@
           "wartosc_biezaca": ["hooks", "env", "claudeMdExcludes"]
         },
         "hooki_pomijane": {
-          "opis": "Lista hooków, które profil wyłącza (DANACO_HOOKI_POMIJANE). Hook widzi tę zmienną i sam siebie pomija.",
+          "opis": "Lista hooków, które profil wyłącza (DANACO_SKIPPED_HOOKS). Hook widzi tę zmienną i sam siebie pomija.",
           "typ": "lista_tekstow",
           "wartosc_biezaca": ["danaco-jezyk-hook", "danaco-secrets-hook:zasada"]
         },
@@ -1054,7 +1054,7 @@
           "wartosc_biezaca": {
             "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "1000000",
             "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "50000",
-            "DANACO_PRACA_DOMYSLNE_BLOKADY": "sleep,kopie,masowe"
+            "DANACO_WORK_DEFAULT_LOCKS": "sleep,kopie,masowe"
           }
         },
         "hooki_polityki": {
@@ -1074,22 +1074,22 @@
       "opis": "Zmienne env ze wszystkich warstw złożone do pliku zmienne.txt i polecenie.json. Kolejność nadpisywania: zmienne_sterowania(profil) → profil.zmienne → miejsce.zmienne → znacznik miejsca.",
       "plik": "zmienne.txt / polecenie.json",
       "pola_specjalne": {
-        "DANACO_MIEJSCE": {
+        "DANACO_PROFILE": {
           "opis": "Identyfikator miejsca (projekt/nazwa) — wstawiany automatycznie, nie do edycji.",
           "typ": "tekst",
           "wartosc_biezaca": "wlasciciel/admin-aplikacja"
         },
-        "DANACO_HOOKI_POMIJANE": {
+        "DANACO_SKIPPED_HOOKS": {
           "opis": "Lista hooków pomijanych (generowane z pola hooki_pomijane profilu).",
           "typ": "tekst",
           "wartosc_biezaca": "danaco-jezyk-hook,danaco-secrets-hook:zasada"
         },
-        "DANACO_PRACA_BEZ_KONTEKSTU": {
+        "DANACO_WORK_NO_CONTEXT": {
           "opis": "Zmienna Danaco: hook danaco-praca-hook nie wstrzykuje kontekstu pracy (zadania, priorytety).",
           "typ": "boolean",
           "wartosc_biezaca": "1"
         },
-        "DANACO_BEZ_POLITYKI_ZARZADZANEJ": {
+        "DANACO_NO_MANAGED_POLICY": {
           "opis": "Zmienna Danaco: hook pominięcia polityki zarządzanej (managed-settings nie nadpisuje ustawień miejsca).",
           "typ": "boolean",
           "wartosc_biezaca": "1"

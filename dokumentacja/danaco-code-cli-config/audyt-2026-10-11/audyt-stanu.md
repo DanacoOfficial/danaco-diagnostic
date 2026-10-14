@@ -167,7 +167,7 @@ Każde miejsce ma katalog `poprzednia/` (kopia poprzedniego złożenia).
 Nadal istnieją (obie maszyny, identyczne): `danaco-code-cli-config/danaco-{console,diagnostic,e-kancelaria,lynx,nexus,pilot,wlasciciel}/`,
 `profile/` (8 rodzajów, 21 plików), `templates/` (czat, kod), `przydzialy/` (konsola.json), `danaco-console/programy-konsoli.json`.
 Nadal używane:
-- jednostki Console (`danaco-console`, `-podglad`, `-studio`) mają `DANACO_PROGRAMY_PRZYDZIAL=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json`;
+- jednostki Console (`danaco-console`, `-podglad`, `-studio`) mają `DANACO_PROGRAMS_ASSIGNMENT=/danaco-server/danaco-config/danaco-code-cli-config/danaco-console/programy-konsoli.json`;
 - produkcyjny panel Diagnostic czyta stary układ: `/danaco-server/danaco-diagnostic/app/danaco_diagnostic/config_rejestr.py:172` (`danaco-code-cli-config/danaco-{projekt}/{miejsce}`)
   i `:175` (`profile/<rodzaj>`) — nowy układ wejdzie z gałęzią `funkcja-silnik-panel` (niewydaną);
 - `ekancelaria-alarm.py` (patrz wyżej) i `nexus/kontrola-kont`.
@@ -188,7 +188,7 @@ Legenda: „Magazyn” = binarka `code-cli/…` (wersje/bin); „Miejsce” = z�
 
 | Powiązanie | Czym woła (ścieżka, plik:wiersz) | Magazyn | Miejsce | Stan usługi |
 |---|---|---|---|---|
-| `danaco-console`, `-podglad`, `-studio` (3 jednostki, Go) | binarka zawiera `/usr/local/sbin/danaco-code-cli`; `DANACO_MIEJSCE_KANALU_GLOWNEGO=console/kanal-glowny` (drop-in `miejsce-code-cli.conf`) | tak | tak (console/kanal-glowny, nakładka) | active (od 07:04) |
+| `danaco-console`, `-podglad`, `-studio` (3 jednostki, Go) | binarka zawiera `/usr/local/sbin/danaco-code-cli`; `DANACO_PROFILE_MAIN_CHANNEL=console/kanal-glowny` (drop-in `miejsce-code-cli.conf`) | tak | tak (console/kanal-glowny, nakładka) | active (od 07:04) |
 | `danaco-hub` | `…/danaco-pilot/environments/production/app/aplikacja/aplikacja/miejsce_code_cli.py:16` → `danaco-code-cli polecenie pilot/hub-{czat,eadmin,eadmin-strumien}` | tak | tak | active (od 15:01) |
 | `danaco-eadmin-core` | `…/app/eadmin-core/miejsce_code_cli.py:16` → `polecenie pilot/eadmin-core`; drop-in `50-danaco-miejsce-pilot-eadmin-core.conf` (BindReadOnlyPaths polityki) | tak | tak | active |
 | `danaco-lynx-ai` | `…/danaco-lynx/environments/production/app/ai/miejsce_code_cli.py:16` → `polecenie lynx/ai`; drop-in `50-danaco-miejsce-lynx-ai.conf` | tak | tak | active |

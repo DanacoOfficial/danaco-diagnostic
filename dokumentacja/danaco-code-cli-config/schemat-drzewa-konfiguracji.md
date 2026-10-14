@@ -55,7 +55,7 @@ danaco-config (repozytorium na serwerze; ten sam stan na obu serwerach)
 /<serwer>/danaco-services/code-cli/miejsca/<projekt>/<miejsce>/polecenie.json (+ pozostałe pliki wyniku)
    │
    ├─ sesja właściciela (aplikacja, terminal) ─► nakładka claude-nakladka ─┐
-   └─ usługa aplikacji ─► nakładka usług claude-z-miejsca (zmienna DANACO_MIEJSCE_USLUGI; po przełączeniu w oknie zamknięcia, dziś żadna usługa) ─┤
+   └─ usługa aplikacji ─► nakładka usług claude-z-miejsca (zmienna DANACO_PROFILE_SERVICE; po przełączeniu w oknie zamknięcia, dziś żadna usługa) ─┤
                                                                           ▼
                                     /<serwer>/danaco-services/code-cli/wersje/<wersja>/claude (binarka Code CLI, bez zmian)
 ```
