@@ -66,6 +66,24 @@ class Cennik(unittest.TestCase):
             kopia.write_text(json.dumps({"models": {}}), encoding="utf-8")
             self.assertEqual(costs.wczytaj_cennik(korzen, kopia)["zrodlo"], "wbudowany")
 
+    def test_cennik_w_kontrakcie_czesci_a_jest_czytany_i_daje_te_same_stawki(self) -> None:
+        a = {"version": 1, "unknown_model_rates": "sonnet-5-5", "models": {
+            "sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.10, "cache_creation": 4.0, "cache_creation_5m": 2.5},
+            "opus-5-5": {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_creation": 8.0, "cache_creation_5m": 5.0}}}
+        with TemporaryDirectory() as t:
+            korzen = Path(t) / "config"
+            plik = korzen / costs.SCIEZKA_CENNIKA
+            plik.parent.mkdir(parents=True)
+            plik.write_text(json.dumps(a), encoding="utf-8")
+            cennik = costs.wczytaj_cennik(korzen, Path(t) / "brak.json")
+        self.assertEqual((cennik["zrodlo"], cennik["default_model"]), ("danaco-config", "sonnet-5-5"))
+        wbudowany = costs.CENNIK_WBUDOWANY["models"]
+        for model in ("sonnet-5-5", "opus-5-5"):
+            for pole in costs.POLA_STAWKI:
+                self.assertEqual(cennik["models"][model][pole], wbudowany[model][pole], f"{model} {pole}")
+        usage = {"input_tokens": 1000, "output_tokens": 500, "cache_read_input_tokens": 10000, "cache_creation": {"ephemeral_1h_input_tokens": 2000}}
+        self.assertAlmostEqual(costs.koszt_odpowiedzi("opus-5-5", usage, cennik), costs.koszt_odpowiedzi("opus-5-5", usage, {"default_model": "opus-5-5", "models": wbudowany}), places=9)
+
     def test_kopia_robocza_cennika_zgadza_sie_z_wbudowanym_i_ma_adnotacje(self) -> None:
         kopia = json.loads((KATALOG_PROGRAMU / "diagnostic-config" / "cost-rates.json").read_text(encoding="utf-8"))
         self.assertTrue(costs._cennik_poprawny(kopia))
@@ -332,7 +350,7 @@ class AgregacjaEndToEnd(unittest.TestCase):
         tresc = kontrole_zewnetrzne._czytaj(plik)
         self.assertEqual(tresc["zrodlo"], "koszty")
         stany = {k["klucz"]: k["stan"] for k in tresc["kontrole"]}
-        self.assertEqual(sorted(stany.values()), ["blad"])
+        self.assertEqual(sorted(stany.values()), ["ok"])  # przekroczona wartość domyślna pracy nie jest alarmem (zob. `zuzycie_wobec_limitow`)
         for klucz in stany:
             self.assertRegex(klucz, kontrole_zewnetrzne.KLUCZ)
         self.assertGreater(wynik["razem_usd"], 0.1)
@@ -423,12 +441,15 @@ class LimityIAlarmy(unittest.TestCase):
         self.assertEqual([p["poziom"] for p in pozycje if p["zakres"] == "session"], ["ok"])
 
     def test_plik_alarmow_ma_poprawne_klucze_i_stany(self) -> None:
-        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(120.0), [self.agent(1, 25.0)], TERAZ)
+        # Alarm tylko dla agenta z własnym budżetem; sesja i zespół wobec wartości domyślnych są odniesieniem w widoku, bez alarmu.
+        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(120.0), [self.agent(1, 25.0, 20.0)], TERAZ)
         plik = costs.kontrole_alarmow(pozycje, {"alarmy": [{"id": "costs:last-account", "poziom": "uwaga", "tekst": "Zostało tylko jedno dostępne konto modelu."}]}, TERAZ)
         stany = {k["klucz"]: k["stan"] for k in plik["kontrole"]}
         self.assertEqual(plik["wersja"], 1)
         self.assertEqual(stany["costs-last-account"], "uwaga")
-        self.assertEqual(sorted(stany.values()), ["blad", "uwaga", "uwaga"])
+        self.assertEqual(sorted(stany.values()), ["blad", "uwaga"])
+        self.assertEqual(sorted(p["zakres"] for p in pozycje), ["agent", "session", "team"])
+        self.assertEqual([p["zakres"] for p in pozycje if p["alarm"]], ["agent"])
         for klucz in stany:
             self.assertRegex(klucz, r"^[a-z0-9][a-z0-9._-]{0,62}$")
 
@@ -454,7 +475,7 @@ class LimityIAlarmy(unittest.TestCase):
         self.assertEqual(poziomy["session:admin/abcdef12-0000"], "uwaga")
         ids = [a["id"] for a in wynik["alarmy"]]
         self.assertIn("costs:last-account", ids)
-        self.assertIn("costs:limit:session:admin/abcdef12-0000", ids)
+        self.assertNotIn("costs:limit:session:admin/abcdef12-0000", ids)  # sesja wobec wartości domyślnych: odniesienie w widoku, nie alarm
         self.assertEqual([s["id"] for s in wynik["sprawy"]], ["l1"])
 
     def test_sprawy_czytane_tolerancyjnie_z_listy_na_gorze_pliku(self) -> None:

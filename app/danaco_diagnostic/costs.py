@@ -92,6 +92,19 @@ def _cennik_poprawny(dane: Any) -> bool:
     return all(isinstance(m, dict) and all(isinstance(m.get(p), (int, float)) and not isinstance(m.get(p), bool) and m[p] >= 0 for p in POLA_STAWKI) for m in dane["models"].values())
 
 
+def _cennik_z_kontraktu_a(dane: Any) -> Any:
+    """Cennik w kształcie kontraktu części A (`cost-rates.json`: `unknown_model_rates`, stawki `cache_creation` = zapis 1 h i `cache_creation_5m`) → kształt wewnętrzny
+    (`default_model`, `cache_write_1h`, `cache_write_5m`). Inny kształt wraca bez zmian (kopia robocza, cennik wbudowany)."""
+    if not isinstance(dane, dict) or "default_model" in dane or not isinstance(dane.get("models"), dict):
+        return dane
+    modele = {}
+    for nazwa, m in dane["models"].items():
+        if not isinstance(m, dict):
+            return None
+        modele[nazwa] = {"input": m.get("input"), "output": m.get("output"), "cache_read": m.get("cache_read"), "cache_write_5m": m.get("cache_creation_5m"), "cache_write_1h": m.get("cache_creation")}
+    return {**dane, "default_model": dane.get("unknown_model_rates"), "models": modele}
+
+
 def kopia_robocza(nazwa: str) -> Path:
     """Plik z `diagnostic-config/`: w zainstalowanym programie leży obok pakietu (`app/diagnostic-config`), w repozytorium w jego korzeniu."""
     pakiet = Path(__file__).resolve()
@@ -112,7 +125,7 @@ def wczytaj_cennik(korzen_config: Path | None = None, kopia: Path | None = None)
         kandydaci.append(("danaco-config", korzen_config / SCIEZKA_CENNIKA))
     kandydaci.append(("kopia-robocza", kopia or kopia_robocza_cennika()))
     for zrodlo, sciezka in kandydaci:
-        dane = _czytaj_json(sciezka)
+        dane = _cennik_z_kontraktu_a(_czytaj_json(sciezka))
         if _cennik_poprawny(dane):
             return {"default_model": dane["default_model"], "models": dane["models"], "zrodlo": zrodlo}
     return {**CENNIK_WBUDOWANY, "zrodlo": "wbudowany"}
@@ -384,13 +397,15 @@ def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, A
     ostrzezenie = float(wartosci.get("warn_at") or PROG_OSTRZEZENIA)
     pozycje: list[dict[str, Any]] = []
 
-    def dodaj(zakres: str, identyfikator: str, etykieta: str, zuzycie: float, limit: Any) -> None:
+    def dodaj(zakres: str, identyfikator: str, etykieta: str, zuzycie: float, limit: Any, alarm: bool = False) -> None:
+        # `alarm`: limit obowiązuje tę pozycję naprawdę (własny budżet agenta). Wartości domyślne `praca-limit-on` i budżet zespołu dotyczą tylko prac uruchomionych z limitem,
+        # a transkrypty nie mówią, które to były — pokazujemy je w widoku jako odniesienie, bez alarmów (inaczej każda długa sesja byłaby „przekroczeniem”).
         if not isinstance(limit, (int, float)) or isinstance(limit, bool) or limit <= 0:
             return
         udzial = zuzycie / limit
         if udzial >= 0.5:
             pozycje.append({"id": f"{zakres}:{identyfikator}", "zakres": zakres, "etykieta": etykieta, "zuzycie_usd": round(zuzycie, 4), "limit_usd": limit, "udzial": round(udzial, 4),
-                            "poziom": poziom_limitu(udzial, ostrzezenie)})
+                            "poziom": poziom_limitu(udzial, ostrzezenie), "alarm": alarm})
 
     doba_wstecz = teraz_iso(teraz - 86400)
     for klucz, s in sesje.items():
@@ -399,7 +414,7 @@ def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, A
     zespoly: dict[str, float] = {}
     for a in agenci:
         limit = a["budzet_usd"] if a.get("budzet_usd") else wartosci.get("defaults.usd")
-        dodaj("agent", a["id"], f"Agent {a['nr']} ({a['typ']})", a["usd"], limit)
+        dodaj("agent", a["id"], f"Agent {a['nr']} ({a['typ']})", a["usd"], limit, alarm=bool(a.get("budzet_usd")))
         zespoly[f"{a['konto']}/{str(a.get('sesja') or '')[-8:]}"] = zespoly.get(f"{a['konto']}/{str(a.get('sesja') or '')[-8:]}", 0.0) + a["usd"]
     for klucz, suma in zespoly.items():
         dodaj("team", klucz, f"Zespół sesji {klucz.split('/', 1)[1]} ({klucz.split('/', 1)[0]})", suma, wartosci.get("team.usd"))
@@ -411,7 +426,7 @@ def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz
     """Plik monitora aplikacji `koszty` (format wersji 1 z `kontrole_zewnetrzne`): alarm krytyczny przy 100 % limitu, ostrzeżenie od progu (80 %), alarm ostatniego konta."""
     kontrole: list[dict[str, Any]] = []
     for p in pozycje:
-        if p["poziom"] == "ok":
+        if p["poziom"] == "ok" or not p.get("alarm"):
             continue
         klucz = re.sub(r"[^a-z0-9._-]+", "-", f"costs-limit-{p['zakres']}-{p['id'].split(':', 1)[1][:24]}".lower()).strip("-")[:62]
         kontrole.append({"klucz": klucz, "nazwa": f"Limit kosztu: {p['etykieta']}", "stan": "blad" if p["poziom"] == "krytyczne" else "uwaga",
@@ -559,5 +574,5 @@ def limity(dane: Path, konfiguracja: dict[str, Any] | None, korzen: Path = KORZE
     pozycje = zuzycie_wobec_limitow(wartosci, sesje, aktualny.get("agenci", []), chwila) if wartosci else []
     konta_wynik = konta_modelu(sciezka_stanu_kont(korzen), chwila)
     return {"konfiguracja": konfiguracja, "pozycje": pozycje, "alarmy": [*konta_wynik["alarmy"], *({"id": "costs:limit:" + p["id"], "poziom": p["poziom"], "tekst": f"{p['etykieta']}: {p['udzial'] * 100:.0f} % limitu"}
-                                                                                              for p in pozycje if p["poziom"] != "ok")],
+                                                                                              for p in pozycje if p["poziom"] != "ok" and p.get("alarm"))],
             "sprawy": sprawy_limitow(korzen / "danaco-cache" / "system" / "work-decisions"), "zaktualizowano": aktualny.get("zaktualizowano"), "stare": bool(aktualny.get("stare", not aktualny))}
