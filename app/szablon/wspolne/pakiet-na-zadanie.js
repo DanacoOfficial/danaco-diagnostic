@@ -36,9 +36,11 @@ export function ponowPakietNaZadanie(nazwa) {
   odswiezWidok();
 }
 
-function uruchomSkrypt(adres) {
+function uruchomSkrypt(adres, nazwa) {
   return new Promise((rozwiaz, odrzuc) => {
     const skrypt = document.createElement("script");
+    // Identyfikator odróżnia chwilowy skrypt pakietu od obcych wstawek (test danych zatrutych szuka skryptów bez identyfikatora).
+    skrypt.id = "pakiet-na-zadanie-" + nazwa;
     skrypt.src = adres;
     skrypt.onload = () => { skrypt.remove(); rozwiaz(); };
     skrypt.onerror = () => { skrypt.remove(); odrzuc(new Error("Przeglądarka odrzuciła pakiet widoku.")); };
@@ -56,7 +58,7 @@ export async function zaladujPakietNaZadanie(nazwa) {
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.kod === "string") {
     const adres = URL.createObjectURL(new Blob([odp.dane.kod], { type: "text/javascript" }));
     try {
-      await uruchomSkrypt(adres);
+      await uruchomSkrypt(adres, nazwa);
       nowy.api = globalThis.DanacoPakiety[nazwa](SYMBOLE_PAKIETOW);
     } catch (blad) {
       nowy.blad = "Nie udało się uruchomić widoku: " + blad.message;
