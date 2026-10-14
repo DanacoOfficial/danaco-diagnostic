@@ -68,3 +68,10 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 **Mechanizm:** wersja pliku do wykrywania konfliktu to `mtime-ctime-inode-rozmiar` (`eksplorator.wersja_pliku`); jakakolwiek zmiana pliku po otwarciu (także przez inną sesję agenta zapisującą instrukcje w tym samym repozytorium, a także operacje gita przepisujące plik z tą samą treścią) daje odmowę, a ponowne kliknięcie „Zapisz” bez ponownego otwarcia daje kolejną — stąd seria.
 **Nie ustalono:** który proces zmieniał pliki w tych minutach (dziennik nie zapisuje autora zmiany pliku).
 **Zostaje (propozycja):** (1) komunikat z różnicami między wersją otwartą a bieżącą i przycisk „Wczytaj bieżącą wersję” zamiast powtarzania zapisu; (2) wersja pliku repozytorium konfiguracji liczona z treści (skrót), żeby ponowny zapis tej samej treści nie dawał odmowy. Oba wymagają zmiany interfejsu i testu przeglądarkowego na danaco-nexus.
+
+## Z35 — rozjazd klonów repozytorium konfiguracji
+**Stan 14.10.2026:** HEAD repozytorium konfiguracji jest identyczny na obu serwerach: `04229a5f9b4a31e7893350b1de760e0b39b54c75` (`git rev-parse HEAD` na danaco-server i przez `ssh` na danaco-nexus), drzewa robocze czyste (`git status --short` puste). Rozjazdu nie ma — pozycja zamknięta odczytem.
+**Zostaje:** `wdroz-konfiguracje-miejsca` prawdziwą drogą z panelu (wymaga zalogowanej sesji) i alarm rozjazdu — faza F-B6.
+
+## Z10 — potwierdzenie przywracania do miejsc systemowych
+**Zamknięta:** zastąpiona oknem skutków R-08 w commitach `943399f` i `2db3a0c` (oba w `main`).
