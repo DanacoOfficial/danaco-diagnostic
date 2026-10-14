@@ -75,3 +75,17 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 
 ## Z10 — potwierdzenie przywracania do miejsc systemowych
 **Zamknięta:** zastąpiona oknem skutków R-08 w commitach `943399f` i `2db3a0c` (oba w `main`).
+
+## Z01 — przywracanie plików z kopii (etap 5): weryfikacja i staging
+**Stan:** kod jest w `main` od 09.10 (`d43ff41`, `94a984c`), na produkcji działa sześć tras `POST /api/kopie/punkt/{stan,montuj,odmontuj,przywroc/podglad,przywroc,porownaj}`. Status w `rozbudowa.md` poprawiony (Z11).
+
+**Pokrycie testami dziś:**
+- jednostkowe `test_punkty_kopii.py` — 78 testów w dziewięciu klasach (polecenia agenta, tylko do odczytu, montowanie, sprzątanie po bezczynności, ochrona punktu, przywracanie z podglądem, porównanie, stan bez montowania, pętla usługi), na zastępczym wykonawcy `veeamconfig`;
+- przeglądarkowe `scenariusze.cjs`, sekcja „Kopie zapasowe: restore points…” — 45 sprawdzeń „kopie: …” na atrapie API (lista punktów, uwaga o retencji, podgląd różnic, porównanie notatek, przywracanie z widoku pliku).
+
+**Brakuje (stąd Z01 nie jest zamknięte):** scenariusza w teście staging (`testy/e2e/scenariusz.cjs`, dziś 42 sprawdzenia bez przywracania), który wykona prawdziwy ciąg: montowanie punktu → podgląd → przywrócenie pliku do katalogu próbnego → porównanie treści → odmontowanie. Projekt scenariusza:
+1. usługa próbna (`usluga_probna.py`) podstawia wykonawcę `veeamconfig` zastępczym, który „montuje” punkt jako katalog w `<katalog_danych>/punkty-kopii/montaz/` z jednym plikiem i jego starszą wersją — bez dotykania prawdziwego agenta Veeam i bez `sudo`;
+2. scenariusz woła przez zalogowaną stronę `POST /api/kopie/punkt/montuj`, `.../przywroc/podglad`, `.../przywroc` i sprawdza treść przywróconego pliku w `/tmp/danaco-e2e-<czas>`;
+3. oczekiwana liczba sprawdzeń w `ostatni-test/dziennik.txt` = 42 + 5.
+Scenariusza nie dopisano w tej fazie: test staging uruchamia się tylko w narzędziu wydania (Chromium, `sudo`, `systemd-run` — danaco-nexus), więc nie dało się go sprawdzić przed commitem, a nieprzetestowany scenariusz mógłby zatrzymać wydanie.
+**Dowód z planu (`AD`: `punkt-przywroc` ok na obu serwerach):** nie wykonano — wymaga zalogowanej sesji właściciela i prawdziwego punktu kopii.

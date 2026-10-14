@@ -31,7 +31,7 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 | 2 | Profil właściciela: hasło, e-mail, reset przez e-mail, urządzenia | gotowe, wdrożone (`f691d00`) |
 | 3 | Serwery danaco-system, danaco-web, danaco-data i „Dodaj serwer” | gotowe; produkcja na danaco-nexus i danaco-server (VPS wyłączone) |
 | 4 | Eksplorator plików | gotowe; produkcja na danaco-nexus i danaco-server |
-| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; lista punktów, podgląd kopii i przywracanie plików zbudowane (gałąź `funkcja-przywracanie-kopii`, 09.10.2026), montowanie sprawdzone na prawdziwym punkcie na danaco-nexus 09.10 (libfuse 3.16.2 dla agenta Veeam); w `main` od 09.10 (`d43ff41`, `94a984c`) i na produkcji (trasy `/api/kopie/punkt/*`); scenariusz przywracania w staging: Z01 w „Następny krok” |
+| 5 | Kopie zapasowe i przywracanie | stan kopii i alarm gotowe; lista punktów, podgląd kopii i przywracanie plików zbudowane (gałąź `funkcja-przywracanie-kopii`, 09.10.2026), montowanie sprawdzone na prawdziwym punkcie na danaco-nexus 09.10 (libfuse 3.16.2 dla agenta Veeam); w `main` od 09.10 (`d43ff41`, `94a984c`) i na produkcji (trasy `/api/kopie/punkt/*`); pokrycie testami i brakujący scenariusz staging: `zamkniecie-zaleglosci-2026-10.md`, Z01 |
 
 ## Dziennik
 - 06.10.2026 ok. 19:20 UTC: repozytorium wysłane na GitHub (`main`, tag `danaco-diagnostic-v1.0.0`);
