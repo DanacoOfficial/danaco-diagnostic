@@ -1,13 +1,16 @@
 # szukaj
 
 ## Cel
-Wyszukiwanie po wszystkim (W10): lupa w nagłówku i skrót „/” otwierają okno z polem. Indeks powstaje w przeglądarce z danych już załadowanych (strony stałe, serwery × obszary,
-karty Danaco Config, miejsca z raportu Config); wynik to adres trasy. Bez nowej trasy API. Trafia wpis zawierający wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków).
+Wyszukiwanie i paleta poleceń (W10): lupa w nagłówku, skrót „/” i Ctrl+K (Cmd+K) otwierają okno z polem. Indeks powstaje w przeglądarce z danych już załadowanych (strony stałe, serwery × obszary,
+karty Danaco Config, miejsca z raportu Config) oraz poleceń: odświeżenie stanu, test połączeń, naprawa połączeń, synchronizacja konfiguracji, test tokenów GitHub (dla każdego serwera)
+i okno skrótów. Wynik to adres trasy albo polecenie; polecenia zmieniające serwer otwierają zwykłe okno skutków akcji (przygotuj → potwierdź → wykonaj). Trafia wpis zawierający
+wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków). Skróty: „?” — okno skrótów (`#okno-skrotow`), „g” i litera — przejście (p Pulpit, d Danaco Config,
+w Wydania, k Koszty, m Konta modelu, h Pomoc; obszary bieżącego serwera: n Centrum napraw, c Połączenia, a Automatyzacje, u Uwierzytelnienia, s Sesje Claude, r Naprawy).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/naglowek/naglowek.js` (`przygotujSzukanie`).
-- Publiczny interfejs (eksporty): `przygotujSzukanie`, `otworzSzukanie`, `indeksSzukania`, `szukaj`.
-- Punkty styku: kontener `<dialog data-komponent="szukaj" id="okno-szukaj">` w `index.html`, przycisk `#przycisk-szukaj` w `naglowek.html`; klasy z przedrostkiem `szukaj-`; kolory tylko ze zmiennych motywu.
+- Publiczny interfejs (eksporty): `przygotujSzukanie`, `otworzSzukanie`, `otworzSkroty`, `indeksSzukania`, `szukaj`.
+- Punkty styku: kontenery `<dialog data-komponent="szukaj" id="okno-szukaj">` i `<dialog id="okno-skrotow">` w `index.html`, przycisk `#przycisk-szukaj` w `naglowek.html`; klasy z przedrostkiem `szukaj-`; kolory tylko ze zmiennych motywu.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

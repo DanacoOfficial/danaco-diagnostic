@@ -2,8 +2,8 @@ import { app } from "./stale.js";
 import { liczbaLub } from "./formatowanie.js";
 import { id } from "./drzewo-dom.js";
 import { zaplanujDopasowanieTabel } from "../komponenty/tabela/tabela.js";
-import { adresPomocy, rozbierzAdres } from "./trasy.js";
-import { kopia, nawiguj, poZmianieAdresu, stanHistorii, zapiszMiejsce, zapiszMiejscePozniej } from "./historia-przegladarki.js";
+import { rozbierzAdres } from "./trasy.js";
+import { kopia, poZmianieAdresu, stanHistorii, zapiszMiejsce, zapiszMiejscePozniej } from "./historia-przegladarki.js";
 import { przygotujSprawdzanieWersji } from "../komponenty/nowa-wersja/nowa-wersja.js";
 import { przygotujPropozycjePowiadomien } from "../komponenty/propozycja-powiadomien/propozycja-powiadomien.js";
 import { przygotujInstalacjeAplikacji, zarejestrujSkryptPowiadomien } from "../komponenty/telefon/telefon.js";
@@ -79,14 +79,6 @@ function uruchom() {
     }
     if (a && a.getAttribute("href").startsWith("#/") && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) zapiszMiejsce();
   }, true);
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "?" || e.ctrlKey || e.altKey || e.metaKey) return;
-    const t = e.target;
-    if (t && t.matches && t.matches("input, textarea, select")) return;
-    if (document.querySelector("dialog[open]")) return;
-    e.preventDefault();
-    nawiguj(adresPomocy());
-  });
   const gora = id("gora");
   let czekaNaKlatke = false;
   window.addEventListener("scroll", () => {

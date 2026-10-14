@@ -162,6 +162,50 @@ async function scenariuszAutomatyzacji(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszPaletyISkrotow(przegladarka) {
+  const axe = zrodloAxe();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus");
+  await strona.keyboard.press("Control+k");
+  const paleta = strona.locator("#okno-szukaj");
+  await paleta.waitFor({ state: "visible", timeout: 5000 });
+  wynik("paleta: Ctrl+K otwiera „Szukaj i polecenia” z kursorem w polu", /Szukaj i polecenia/.test(await paleta.innerText()) && (await strona.evaluate(() => document.activeElement.id)) === "szukaj-pole");
+  await strona.locator("#szukaj-pole").fill("napraw połączenia nexus");
+  const pierwszy = paleta.locator(".szukaj-wynik").first();
+  wynik("paleta: polecenie naprawy połączeń w wynikach", /Polecenie: napraw połączenia — danaco-nexus/.test(await pierwszy.innerText()), await pierwszy.innerText());
+  if (axe) {
+    const naruszenia = await naruszeniaAxe(strona, axe, "#okno-szukaj");
+    wynik("paleta: axe bez naruszeń", naruszenia.length === 0, naruszenia.join(" | "));
+  }
+  await zrzut(strona, "paleta");
+  await strona.keyboard.press("Enter");
+  await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 8000 });
+  const p0 = (await licznik()).narzedzia.przygotowania;
+  wynik("paleta: Enter otwiera okno skutków akcji napraw-polaczenia (bez wykonania)", p0.length === 1 && (await licznik()).narzedzia.wykonania === 0, JSON.stringify(p0));
+  await strona.locator("#okno-akcji").getByRole("button", { name: "Anuluj" }).click();
+  await strona.locator("body").click({ position: { x: 5, y: 400 } });
+  await strona.keyboard.press("Shift+Slash");
+  const skroty = strona.locator("#okno-skrotow");
+  await skroty.waitFor({ state: "visible", timeout: 5000 });
+  const ts = await skroty.innerText();
+  wynik("skróty: „?” otwiera okno skrótów z Ctrl+K i „g c”", /Ctrl\+K/.test(ts) && /g c/.test(ts) && /Połączenia/.test(ts), ts.replace(/\s+/g, " ").slice(0, 200));
+  if (axe) {
+    const naruszenia = await naruszeniaAxe(strona, axe, "#okno-skrotow");
+    wynik("skróty: axe bez naruszeń", naruszenia.length === 0, naruszenia.join(" | "));
+  }
+  await zrzut(strona, "skroty");
+  await strona.keyboard.press("Escape");
+  await strona.keyboard.press("g");
+  await strona.keyboard.press("a");
+  await strona.waitForFunction(() => /automatyzacje$/.test(location.hash), null, { timeout: 5000 }).catch(() => {});
+  wynik("skróty: „g a” przechodzi do Automatyzacji bieżącego serwera", /#\/serwer\/danaco-nexus\/automatyzacje$/.test(await strona.evaluate(() => location.hash)), await strona.evaluate(() => location.hash));
+  await strona.keyboard.press("g");
+  await strona.keyboard.press("p");
+  await strona.waitForFunction(() => location.hash === "#/" || location.hash === "", null, { timeout: 5000 }).catch(() => {});
+  wynik("skróty: „g p” wraca na Pulpit", ["#/", ""].includes(await strona.evaluate(() => location.hash)));
+  wynik("paleta i skróty: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
   for (const [szerokosc, schemat, trasa, tabela] of [[1366, "light", POLACZENIA, "#tabela-polaczen"], [390, "light", POLACZENIA, "#tabela-polaczen"], [1366, "dark", POLACZENIA, "#tabela-polaczen"],
@@ -201,7 +245,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszAutomatyzacji, scenariuszTelefonuIDostepnosci };
+    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszTelefonuIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", polaczenia: null });

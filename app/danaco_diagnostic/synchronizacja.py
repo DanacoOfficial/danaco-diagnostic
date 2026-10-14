@@ -65,7 +65,8 @@ def _miejsca_do_zlozenia(u: Ustawienia) -> tuple[int, list[dict[str, str]]]:
 
 
 def _plan(u: Ustawienia, stan_pub: dict[str, Any], niezatwierdzone: int | None, do_zlozenia: list[dict[str, str]]) -> tuple[list[str], list[str]]:
-    """(kroki, przeszkody): co zrobi synchronizacja i co jej nie pozwala ruszyć."""
+    """(kroki, przeszkody): co zrobi synchronizacja i czego nie zrobi (powód do decyzji). Przeszkoda w wysyłaniu nie blokuje złożenia miejsc;
+    ręczne zmiany i rozjechana historia blokują pobieranie."""
     kroki: list[str] = []
     przeszkody: list[str] = []
     przed, za = stan_pub.get("przed"), stan_pub.get("za")
@@ -80,9 +81,9 @@ def _plan(u: Ustawienia, stan_pub: dict[str, Any], niezatwierdzone: int | None, 
             przeszkody.extend(stan_pub.get("powody") or ["Publikacja nie jest gotowa."])
         else:
             przeszkody.append(f"Ten serwer ma {przed} zatwierdzeń, których nie ma w GitHubie; wysyła je tylko serwer zapisu {u.serwer_akcji}.")
-    if za and not przed:
+    if za and not przed and not niezatwierdzone:
         kroki.append(f"Pobierz {za} nowych zatwierdzeń z GitHuba (bez scalania).")
-    if do_zlozenia or (za and not przed):
+    if do_zlozenia or (za and not przed and not niezatwierdzone):
         kroki.append("Złóż miejsca Code CLI, których pliki zmieniły się po ostatnim złożeniu" + (f" ({len(do_zlozenia)} teraz)" if do_zlozenia else "") + ".")
     return kroki, przeszkody
 
@@ -104,7 +105,7 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
     return {
         "serwer": u.serwer, "head": _head(u), "niezatwierdzone": niezatwierdzone, "publikacja": stan_pub, "pobrano": pobrano,
         "miejsca_zlozone": zlozone, "do_zlozenia": do_zlozenia, "plan": kroki, "przeszkody": przeszkody,
-        "zgodny": not kroki and not przeszkody,
+        "zgodny": not kroki and not przeszkody, "wymaga_decyzji": bool(przeszkody) and not kroki,
     }
 
 
@@ -118,8 +119,8 @@ def _stan_do_akcji(k: Kontekst) -> dict[str, Any]:
     stan = odczytaj(k, {"pobierz": True})
     if stan["pobrano"] != "ok":
         raise BladAkcji("blad-wykonania", f"Nie udało się pobrać stanu repozytorium zdalnego: {stan['pobrano']}")
-    if stan["przeszkody"]:
-        raise BladAkcji("cel-niedozwolony", " ".join(stan["przeszkody"]))
+    if not stan["plan"] and stan["przeszkody"]:
+        raise BladAkcji("cel-niedozwolony", "Nie ma kroku, który panel może wykonać: " + " ".join(stan["przeszkody"]))
     if not stan["plan"]:
         raise BladAkcji("cel-niedozwolony", f"Konfiguracja na serwerze {k.ustawienia.serwer} jest zgodna z GitHubem, a miejsca są złożone — nie ma czego synchronizować.")
     return stan
@@ -130,7 +131,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     head = stan["head"] or {}
     return OpisAkcji(
         f"Zsynchronizować konfigurację na serwerze {ustawienia.serwer}?",
-        [*stan["plan"], "Kroki idą po kolei; błąd zatrzymuje dalsze, a dziennik pokaże, co zrobiono.",
+        [*stan["plan"], *(f"Bez zmian (do decyzji): {p}" for p in stan["przeszkody"]), "Kroki idą po kolei; błąd zatrzymuje dalsze, a dziennik pokaże, co zrobiono.",
          "Złożenie miejsca z próbą: miejsce, które nie przejdzie próby Code CLI, zostaje przy poprzedniej działającej konfiguracji."],
         "srednie", "zmienia konfigurację Code CLI używaną przez nowe sesje tego serwera.", "czesciowo",
         f"Pobrane zatwierdzenia i złożenia można cofnąć zmianą po zmianie w Danaco Config › Historia zmian; punkt powrotu repozytorium: {head.get('commit') or '?'}.",
@@ -147,13 +148,14 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         stan = _stan_do_akcji(k)
         przed_pobraniem = (stan["head"] or {}).get("commit")
         dziennik.append(f"Stan: zatwierdzenie {przed_pobraniem}, przed GitHubem {stan['publikacja'].get('przed')}, za GitHubem {stan['publikacja'].get('za')}.")
+        dziennik.extend(f"Pominięto (do decyzji): {p}" for p in stan["przeszkody"])
         publikacja = u.danaco_config.publikacja
-        if stan["publikacja"].get("przed") and not stan["publikacja"].get("za"):
+        if any(k.startswith("Wyślij ") for k in stan["plan"]):
             wynik = config_zapis.publikuj(u)
             if not wynik["opublikowano"]:
                 raise BladAkcji("blad-wykonania", f"Wysłanie do GitHuba nie powiodło się: {wynik['powod']} Dziennik: " + " ".join(dziennik))
             dziennik.append(f"Wysłano {stan['publikacja']['przed']} zatwierdzeń do GitHuba.")
-        if stan["publikacja"].get("za") and not stan["publikacja"].get("przed"):
+        if any(k.startswith("Pobierz ") for k in stan["plan"]):
             kod, wyjscie = _git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
             if kod != 0:
                 raise BladAkcji("blad-wykonania", f"Pobranie zatwierdzeń nie powiodło się (bez scalania): {config_zapis.ostatnie_wiersze(wyjscie)} Dziennik: " + " ".join(dziennik))

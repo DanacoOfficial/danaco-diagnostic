@@ -8,8 +8,8 @@ export function kluczSynchronizacji(serwer) { return serwer + "|config-synchroni
 export function ocenaObszaruAutomatyzacje(ctx) {
   const d = wpisZarzadzania(kluczSynchronizacji(ctx.nazwa)).dane;
   if (!d) return { poziom: "neutralna", fakt: "Otwórz, aby sprawdzić synchronizację" };
-  if (tablica(d.przeszkody).length) return { poziom: "uwaga", fakt: "Synchronizacja konfiguracji wymaga decyzji" };
-  return d.zgodny ? { poziom: "ok", fakt: "Konfiguracja zgodna z GitHubem" } : { poziom: "uwaga", fakt: "Konfiguracja do synchronizacji" };
+  if (tablica(d.plan).length) return { poziom: "uwaga", fakt: "Konfiguracja do synchronizacji" };
+  return tablica(d.przeszkody).length ? { poziom: "uwaga", fakt: "Synchronizacja konfiguracji wymaga decyzji" } : { poziom: "ok", fakt: "Konfiguracja zgodna z GitHubem" };
 }
 
 export function trescAutomatyzacjeLadowanie(ctx) { return trescObszaruZPakietu(ctx, "trescAutomatyzacje", "Automatyzacje", "automatyzacje"); }

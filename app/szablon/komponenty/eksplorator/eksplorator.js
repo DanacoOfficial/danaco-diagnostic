@@ -146,7 +146,7 @@ function okruszkiSciezki(serwer, sciezka) {
     if (i > 0) linki.push(h("span", { klasa: "eksplorator-sciezka-separator", "aria-hidden": "true", klucz: "okr-sep|" + biezaca }, "/"));
     linki.push(i === czesci.length - 1 ? h("span", { klucz: "okr|" + biezaca, "aria-current": "page" }, c) : h("a", { href: adresPlikow(serwer, biezaca), klucz: "okr|" + biezaca }, c));
   });
-  return h("nav", { klasa: "eksplorator-sciezka", "aria-label": "Ścieżka", klucz: "sciezka-plikow" }, linki);
+  return h("nav", { klasa: "eksplorator-sciezka", "aria-label": "Ścieżka katalogu na serwerze", klucz: "sciezka-plikow" }, linki);
 }
 
 export function bladKopii(tekst) {

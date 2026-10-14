@@ -55,17 +55,25 @@ class TestOdczytuIAkcji(PrzypadekZKatalogiem):
         with mock.patch.object(synchronizacja, "odczytaj", return_value=stan), self.assertRaises(BladAkcji) as blad:
             synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
         self.assertIn("brak sieci", blad.exception.komunikat)
-        stan = {"pobrano": "ok", "przeszkody": [], "plan": []}
-        with mock.patch.object(synchronizacja, "odczytaj", return_value=stan), self.assertRaises(BladAkcji) as blad:
-            synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
-        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+        for stan in ({"pobrano": "ok", "przeszkody": [], "plan": []}, {"pobrano": "ok", "przeszkody": ["Publikacja jest wyłączona."], "plan": []}):
+            with mock.patch.object(synchronizacja, "odczytaj", return_value=stan), self.assertRaises(BladAkcji) as blad:
+                synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
+            self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+
+    def test_przeszkoda_wysylania_nie_blokuje_zlozenia(self) -> None:
+        kroki, przeszkody = synchronizacja._plan(self.k.ustawienia, publikacja(przed=2, gotowa=False, powody=["Publikacja jest wyłączona."]), 0, [{"miejsce": "a/b", "powod": "x"}])
+        self.assertEqual(len(kroki), 1)
+        self.assertTrue(kroki[0].startswith("Złóż miejsca"))
+        self.assertEqual(przeszkody, ["Publikacja jest wyłączona."])
+        kroki, _ = synchronizacja._plan(self.k.ustawienia, publikacja(za=2), 3, [])
+        self.assertEqual(kroki, [])
 
     def test_opis_przygotowania_z_planem_i_punktem_powrotu(self) -> None:
-        stan = {"pobrano": "ok", "przeszkody": [], "plan": ["Pobierz 1 nowych zatwierdzeń z GitHuba (bez scalania)."], "head": {"commit": "abc1234", "temat": "t"},
+        stan = {"pobrano": "ok", "przeszkody": ["Publikacja jest wyłączona."], "plan": ["Pobierz 1 nowych zatwierdzeń z GitHuba (bez scalania)."], "head": {"commit": "abc1234", "temat": "t"},
                 "publikacja": publikacja(za=1), "do_zlozenia": []}
         with mock.patch.object(synchronizacja, "odczytaj", return_value=stan):
             opis = synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
-        self.assertEqual(opis.ostrzezenia[0], stan["plan"][0])
+        self.assertEqual(opis.ostrzezenia[:2], [stan["plan"][0], "Bez zmian (do decyzji): Publikacja jest wyłączona."])
         self.assertIn("abc1234", opis.cofniecie)
 
 

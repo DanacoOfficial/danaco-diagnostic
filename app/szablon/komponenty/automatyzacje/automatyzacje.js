@@ -69,15 +69,16 @@ function wierszSynchronizacji(serwer, ctx) {
   const d = w.dane;
   const pub = (d && d.publikacja) || {};
   const przeszkody = tablica(d && d.przeszkody);
-  const [poziom, tekst] = !d ? ["neutralna", w.blad ? "Błąd odczytu" : "Sprawdzam…"] : (przeszkody.length ? ["uwaga", "Wymaga decyzji"] : (d.zgodny ? ["ok", "Zgodny"] : ["info", "Do synchronizacji"]));
+  const doZrobienia = !!d && tablica(d.plan).length > 0;
+  const [poziom, tekst] = !d ? ["neutralna", w.blad ? "Błąd odczytu" : "Sprawdzam…"] : (doZrobienia ? ["info", "Do synchronizacji"] : (przeszkody.length ? ["uwaga", "Wymaga decyzji"] : ["ok", "Zgodny"]));
   const blokada = kontekstSerwera(serwer).blokada;
   return { klucz: serwer, komorki: {
     serwer: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, serwer), d && d.head ? h("code", { klasa: "automatyzacje-commit" }, d.head.commit + " · " + d.head.temat) : null] },
     github: d ? (pub.przed === null || pub.za === null ? "brak porównania" : "+" + pub.przed + " / −" + pub.za) : null,
     miejsca: d ? { tresc: String(tablica(d.do_zlozenia).length) + " z " + d.miejsca_zlozone, opis: tablica(d.do_zlozenia).map((m) => m.miejsce + ": " + m.powod).join("; ") || "Wszystkie miejsca złożone z aktualnych plików." } : null,
-    stan: { tresc: [plakietka(poziom, tekst, przeszkody.join(" ") || (w.blad || null)), przeszkody.length ? h("span", { klasa: "automatyzacje-przeszkoda" }, przeszkody[0]) : null] },
+    stan: { tresc: [plakietka(poziom, tekst, przeszkody.join(" ") || (w.blad || null)), przeszkody.map((p, i) => h("span", { klasa: "automatyzacje-przeszkoda", klucz: "przeszkoda|" + i }, p))] },
     akcja: przyciskAkcji({
-      klucz: "automatyzacje|synchronizuj|" + serwer, tekst: "Synchronizuj", maly: true, wSiatce: true, dostepna: !!d && !blokada && !przeszkody.length && !d.zgodny,
+      klucz: "automatyzacje|synchronizuj|" + serwer, tekst: "Synchronizuj", maly: true, wSiatce: true, dostepna: doZrobienia && !blokada,
       powodBlokady: blokada || (!d ? "Stan jeszcze się wczytuje." : (przeszkody[0] || "Konfiguracja jest zgodna — nie ma czego synchronizować.")),
       etykietaDostepna: "Synchronizuj konfigurację na serwerze " + serwer, opis: "Wysłanie, pobranie i złożenie miejsc po kolei; najpierw okno skutków z planem.",
       dziala: () => otworzOknoAkcji(kontekstSynchronizacji(serwer, d)),
@@ -149,7 +150,7 @@ export function trescAutomatyzacje(ctx) {
       { etykieta: "Automatyzacje", wartosc: String(auto.length), opis: "Zadania Danaco z harmonogramem: naprawy, synchronizacje, kopie i kontrole." },
       { etykieta: "Wyłączone", wartosc: String(auto.filter((z) => !z.wlaczone).length) },
       { etykieta: "Z błędem", wartosc: String(auto.filter((z) => z.wynik === "blad").length) },
-      { etykieta: "Konfiguracja", wartosc: !d ? "—" : (d.zgodny ? "zgodna" : (tablica(d.przeszkody).length ? "decyzja" : "do synchronizacji")), slowna: true },
+      { etykieta: "Konfiguracja", wartosc: !d ? "—" : (tablica(d.plan).length ? "do synchronizacji" : (tablica(d.przeszkody).length ? "decyzja" : "zgodna")), slowna: true },
     ],
     tresc: [notatkaNapraw(ctx), blokSynchronizacji(ctx), blokHarmonogramu(ctx), !app.sesja ? ladowanie("Zaloguj się, żeby zobaczyć synchronizację.", "automatyzacje|sesja") : null],
   };

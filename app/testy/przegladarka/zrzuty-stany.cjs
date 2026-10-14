@@ -101,6 +101,7 @@ const STANY = [
   stan("okno-naprawy", SERWER + "/uslugi/danaco-nexus-api.service", { przygotuj: otworzOknoNaprawy }),
   stan("okno-wlasciwosci", SERWER + "/pliki/%2Fsrv%2Fdane", { przygotuj: otworzWlasciwosci }),
   stan("okno-szukaj", SERWER + "/uslugi", { przygotuj: otworzSzukanie }),
+  stan("okno-skrotow", SERWER + "/uslugi", { przygotuj: async (strona) => { await strona.keyboard.press("Shift+?"); await strona.locator("#okno-skrotow[open]").waitFor({ timeout: 5000 }); } }),
   stan("okno-zaznaczania", SERWER + "/uslugi", { przygotuj: otworzOknoZaznaczania }),
   stan("okno-edytora-niezapisane", SERWER + "/edycja/%2Fetc%2Fhosts", { przygotuj: zamknijEdytorZeZmianami }),
   stan("okno-ustawien-asystenta", SERWER + "/uslugi", { scenariusz: SCENARIUSZ_ASYSTENTA, przygotuj: otworzUstawieniaAsystenta }),

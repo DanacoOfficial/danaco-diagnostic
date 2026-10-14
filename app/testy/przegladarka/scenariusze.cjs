@@ -443,8 +443,11 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   const wiszacy = strona.locator("#tabela-procesy tbody tr", { hasText: "tar" }).first();
   wynik("procesy: proces czekający na dysk ma przycisk „Zakończ” i plakietkę „Czeka na dysk”", (await wiszacy.locator("button", { hasText: "Zakończ" }).count()) === 1 && /Czeka na dysk/.test(await wiszacy.innerText()));
   await strona.keyboard.press("Shift+?");
+  await strona.locator("#okno-skrotow").waitFor({ state: "visible", timeout: 5000 });
+  wynik("klawiatura: znak zapytania otwiera okno skrótów", /Skróty klawiszowe/.test(await strona.locator("#okno-skrotow").innerText()));
+  await strona.locator("#okno-skrotow a", { hasText: "Pełna pomoc" }).click();
   await czekajNaTytul(strona, /Jak czytać/);
-  wynik("klawiatura: znak zapytania otwiera pomoc", (await strona.evaluate(() => location.hash)) === "#/pomoc");
+  wynik("klawiatura: z okna skrótów do pełnej pomocy", (await strona.evaluate(() => location.hash)) === "#/pomoc");
   await strona.setViewportSize({ width: 820, height: 900 });
   await strona.locator("#przycisk-panelu").click();
   wynik("panel stron: przycisk otwiera panel ze wszystkimi stronami", await strona.locator("#panel-nawigacji").isVisible() && (await strona.locator("#przycisk-panelu").getAttribute("aria-expanded")) === "true");
