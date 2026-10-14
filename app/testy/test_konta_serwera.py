@@ -345,7 +345,7 @@ class TestGrupKont(PodstawaKont):
             self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["uwaga"]), (False, None), nazwa)
 
     def test_pozostale_grupy_wrazliwe_maja_wysokie_ryzyko_bez_wpisywania(self) -> None:
-        for grupa in ("danaco-xvfb", "kvm", "users", "lacznik", "docker"):
+        for grupa in ("ekran", "kvm", "users", "lacznik", "docker"):
             with self.subTest(grupa=grupa):
                 opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": grupa})
                 self.assertEqual(opis["ryzyko"], "wysokie")

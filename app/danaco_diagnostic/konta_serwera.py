@@ -30,7 +30,7 @@ UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "admin", "danaco-agent")
 # Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/konta.tsv` repozytorium konfiguracji (etap F5.1).
 KONTA_NIEUSUWALNE = (
-    "root", "admin", "danaco-agent", "danaco-nexus",
+    "root", "admin", "danaco-agent", "danaco-nexus", "danaco-diagnostic", "danaco-official-agent",
     "danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria",
     "danaco-pilot-mail-server", "danaco-pilot-aio", "danaco-pilot-mail", "danaco-pilot-lynx", "danaco-lex-database", "danaco-programs",
     "danaco-code-cli-model-accounts", "danaco-code-cli-brama",
@@ -39,7 +39,7 @@ PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
 GRUPY_WRAZLIWE = frozenset({
     "root", "sudo", "wheel", "admin", "adm", "shadow", "disk", "docker", "lxd", "kmem", "staff", "systemd-journal", "wlasciciel", "danaco-official",
-    "kvm", "libvirt", "danaco-programs-write", "danaco-xvfb", "danaco-vm-clients",
+    "kvm", "libvirt", "danaco-programs-write", "danaco-xvfb", "danaco-vm-clients", "programy-zapis", "ekran", "srodowiska-klienci",
 })
 GID_PIERWSZEJ_GRUPY_UZYTKOWNIKA = 1000
 PLIKI_SUDOERS = ("etc/sudoers", "etc/sudoers.d")
