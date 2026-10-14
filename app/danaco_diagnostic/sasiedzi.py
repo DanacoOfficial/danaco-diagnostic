@@ -229,6 +229,12 @@ class Sasiedzi:
                     self._polaczenia[serwer] = PolaczenieSsh(s, ustawienia.katalog_stanu / f"ssh-{s.ssh_konto}")
             self.ustawienia = ustawienia
 
+    def rozlacz(self, serwer: str) -> None:
+        """Kończy trwałe połączenie SSH z sąsiadem (naprawa połączeń); kolejne polecenie zestawi je od nowa."""
+        polaczenie = self._polaczenia.get(serwer)
+        if polaczenie is not None:
+            polaczenie.rozlacz()
+
     # --- stan ----------------------------------------------------------------------------------
 
     def stan(self, serwer: str) -> StanSasiada | None:

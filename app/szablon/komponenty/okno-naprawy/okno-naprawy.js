@@ -160,7 +160,7 @@ const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
   sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
   commit: "Zatwierdzenie", zlozono: "Złożono konfigurację", opublikowano: "Wypchnięto do repozytorium", powod: "Powód", komunikat_skladania: "Wynik składania", skladanie: "Wynik składania", wersja: "Wersja",
-  grupy: "Grupy", zakonczone: "Zakończone procesy", po_prosbie: "Po prośbie o zakończenie", silowo: "Zakończone siłą", nadal_dzialaja: "Nadal działają", pominiete: "Pominięte",
+  grupy: "Grupy", zakonczone: "Zakończone procesy", po_prosbie: "Po prośbie o zakończenie", silowo: "Zakończone siłą", nadal_dzialaja: "Nadal działają", pominiete: "Pominięte", naprawione: "Naprawione połączenia", bez_poprawy: "Bez poprawy",
 };
 
 const OPISY_SYGNALOW = { SIGTERM: "prośba o zamknięcie", SIGKILL: "wymuszone zakończenie" };

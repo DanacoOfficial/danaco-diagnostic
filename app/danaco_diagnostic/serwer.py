@@ -254,7 +254,7 @@ TRASY_DOWODOW = frozenset({
     ("GET", "/"), ("GET", "/api/zdrowie"), ("GET", "/api/stan"), ("GET", "/api/akcje/dziennik"), ("GET", "/api/strony/szczegoly"),
     ("GET", "/api/pakiet"), ("GET", "/api/profil"), ("GET", "/api/profil/powiadomienia"), ("GET", "/api/asystent/stan"),
     ("POST", "/api/sesja/aktywnosc"), ("POST", "/api/sesja/wyloguj"), ("POST", "/api/akcje/przygotuj"), ("POST", "/api/releases/check"),
-    ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"),
+    ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"), ("POST", "/api/polaczenia/testuj"),
 })
 PRZEDROSTKI_DOWODOW = ("/api/danaco-config/", "/api/orders/", "/api/costs/", "/api/releases/", "/api/odwiedziny/")
 
@@ -1561,6 +1561,15 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
         self._json({"ok": True, "serwer": serwer, "dostep": self.usluga.akcje.sprawdz_dostep(serwer)})
 
+    def _polaczenia_testuj(self) -> None:
+        """Test połączeń wskazanego serwera (SSH, sieć prywatna, tunel, usługi sieciowe, Danaco Too); sam odczyt, bez wpisu w dzienniku napraw."""
+        zadanie = self._zadanie_akcji("polaczenia")
+        self._wymagaj_sesji(aktywnosc=True)
+        serwer = zadanie.get("serwer")
+        if not isinstance(serwer, str):
+            raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
+        self._json({"ok": True, **self.usluga.akcje.testuj_polaczenia(serwer)})
+
     def _porzadek_procesow(self) -> None:
         """Grupy procesów z powiązaniem z sesjami wskazanego serwera; sam odczyt, więc nie przedłuża sesji logowania."""
         zadanie = self._zadanie_akcji("porzadek")
@@ -1718,6 +1727,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/serwery/wylacz"): self._wylacz_serwer,
             ("POST", "/api/dostep/sprawdz"): self._dostep_sprawdz,
             ("POST", "/api/procesy/porzadek"): self._porzadek_procesow,
+            ("POST", "/api/polaczenia/testuj"): self._polaczenia_testuj,
             ("GET", "/api/odwiedziny/witryny"): lambda: self._odwiedziny("witryny"),
             ("GET", "/api/odwiedziny/przeglad"): lambda: self._odwiedziny("przeglad"),
             ("GET", "/api/odwiedziny/wizyty"): lambda: self._odwiedziny("wizyty"),

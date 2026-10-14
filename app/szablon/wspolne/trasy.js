@@ -5,7 +5,7 @@ import { rozbierzTraseConfig } from "./config-model.js";
 import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
 
 /* ---------- Trasy: adresy w części # ---------- */
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
 
 export const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 

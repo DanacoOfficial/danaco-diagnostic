@@ -1,0 +1,162 @@
+// Narzędzia napraw w prawdziwej przeglądarce na serwerze próbnym API: obszar Połączenia (test na żywo, „Napraw wszystkie” przez okno skutków,
+// dziennik kroków i ponowny test), stan błędu testu, telefon i dostępność (axe). Każdy scenariusz otwiera własną kartę, a serwer próbny jest
+// zerowany przed każdym. Uruchomienie: node narzedzia-napraw.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+const { przejmij } = require("./kolejka.cjs");
+
+const [, , katalog, port, gniazdo] = process.argv;
+const STUB = `http://127.0.0.1:${port}`;
+const IGNOROWANE_BLEDY = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
+const KOD_BRAK_PRZEGLADARKI = 3;
+const POLACZENIA = "#/serwer/danaco-nexus/polaczenia";
+const ZNACZNIKI_AXE = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+let nieudane = 0;
+
+function wynik(nazwa, ok, szczegoly) {
+  console.log((ok ? "OK    " : "BŁĄD ") + nazwa + (szczegoly ? " — " + szczegoly : ""));
+  if (!ok) nieudane += 1;
+}
+const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
+const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
+const plik = (nazwa, trasa) => "file://" + path.join(katalog, nazwa) + (trasa || "");
+const pauza = (ms) => new Promise((r) => setTimeout(r, ms));
+async function zrzut(strona, nazwa) {
+  if (process.env.DANACO_ZRZUTY) await strona.screenshot({ path: path.join(process.env.DANACO_ZRZUTY, "narzedzia-" + nazwa + ".png"), fullPage: true });
+}
+
+function zrodloAxe() {
+  const kandydaci = [process.env.AXE_CORE, path.join(process.env.NODE_PATH || "", "axe-core", "axe.min.js"),
+    path.join(process.env.NODE_PATH || "", "@axe-core", "cli", "node_modules", "axe-core", "axe.min.js")];
+  for (const sciezka of kandydaci) if (sciezka && fs.existsSync(sciezka)) return fs.readFileSync(sciezka, "utf8");
+  return null;
+}
+
+async function otworz(przegladarka, trasa, opcje = {}) {
+  const szerokosc = opcje.szerokosc || 1366;
+  const kontekst = await przegladarka.newContext({ viewport: { width: szerokosc, height: szerokosc < 600 ? 800 : 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: opcje.schemat || "light" });
+  await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+  const strona = await kontekst.newPage();
+  const bledy = [];
+  strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
+  strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
+  await strona.goto(plik("zywa.html", trasa || "#/"));
+  await strona.mouse.move(4, 300);
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await czekajNaWidok(strona);
+  return { kontekst, strona, bledy };
+}
+const czekajNaWidok = (strona) => strona.waitForFunction(() => document.querySelector("#tytul-widoku") && !/wejscie-/.test(document.querySelector("#widok").className), null, { timeout: 8000 });
+const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+
+async function naruszeniaAxe(strona, axe, zakres) {
+  await strona.mouse.move(4, 300);
+  await pauza(400);
+  await strona.evaluate(axe);
+  return strona.evaluate(async ([znaczniki, selektor]) => (await window.axe.run({ include: [selektor] }, { runOnly: { type: "tag", values: znaczniki } }))
+    .violations.map((v) => v.id + " " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ")), [ZNACZNIKI_AXE, zakres]);
+}
+
+async function scenariuszPolaczen(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, POLACZENIA);
+  const tabela = strona.locator("#tabela-polaczen");
+  await tabela.waitFor({ timeout: 10000 });
+  const wiersze = tabela.locator("tbody tr");
+  wynik("połączenia: test na żywo przy wejściu, 8 połączeń w tabeli", (await wiersze.count()) === 8 && (await licznik()).narzedzia.testy === 1, String(await wiersze.count()));
+  const tunel = wiersze.filter({ hasText: "Tunel danaco-vrack" });
+  wynik("połączenia: niedziałający tunel ma stan, wynik i przycisk Napraw", /Nie działa/.test(await tunel.innerText()) && (await tunel.getByRole("button", { name: /Napraw: Tunel/ }).count()) === 1, await tunel.innerText());
+  const komputer = wiersze.filter({ hasText: "Komputer właściciela" });
+  wynik("połączenia: połączenie bez automatu ma radę zamiast przycisku", /WireGuard/.test(await komputer.innerText()) && (await komputer.getByRole("button").count()) === 0);
+  await zrzut(strona, "polaczenia-przed");
+  await strona.getByRole("button", { name: "Napraw wszystkie" }).click();
+  const okno = strona.locator("#okno-akcji");
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
+  const tekstOkna = await okno.innerText();
+  wynik("napraw wszystkie: okno skutków z ryzykiem, cofnięciem i listą napraw", /Naprawić 2 połączenia/.test(tekstOkna) && /Ryzyko średnie/i.test(tekstOkna) && /Czy można cofnąć/i.test(tekstOkna) && /Tunel danaco-vrack/.test(tekstOkna), tekstOkna.replace(/\s+/g, " ").slice(0, 1500));
+  const cele = (await licznik()).narzedzia.przygotowania;
+  wynik("napraw wszystkie: przygotowanie bez celu (wszystkie)", cele.length === 1 && JSON.stringify(cele[0]) === "{}", JSON.stringify(cele));
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  const poWykonaniu = await okno.innerText();
+  wynik("napraw wszystkie: wynik z dziennikiem kroków test → naprawa → ponowny test", /Naprawiono 2 połączenia/.test(poWykonaniu) && /Test: Tunel/.test(poWykonaniu) && /Naprawa \(/.test(poWykonaniu) && /Ponowny test/.test(poWykonaniu), poWykonaniu.slice(0, 500));
+  await zrzut(strona, "polaczenia-wynik");
+  await okno.locator("#okno-zamknij-koncowe").click();
+  await strona.waitForFunction(() => !/Nie działa/.test(document.querySelector("#tabela-polaczen").innerText), null, { timeout: 8000 }).catch(() => {});
+  const tekst = await strona.locator("#widok").innerText();
+  wynik("po naprawie: ponowny test strony i blok „Ostatnia naprawa” z dziennikiem", (await licznik()).narzedzia.testy === 2 && /Ostatnia naprawa/.test(tekst) && /Ponowny test: Tunel/.test(tekst) && !/Nie działa/.test(await tabela.innerText()), String((await licznik()).narzedzia.testy));
+  wynik("połączenia: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
+async function scenariuszBleduTestu(przegladarka) {
+  await stub("/_ustaw", { polaczenia: "blad" });
+  const { kontekst, strona } = await otworz(przegladarka, POLACZENIA);
+  await strona.getByText("Test się nie udał").waitFor({ timeout: 8000 });
+  const tekst = await strona.locator("#widok").innerText();
+  wynik("błąd testu: komunikat z powodem i radą, przycisk Napraw wszystkie niedostępny", /nie odpowiedział na polecenie/.test(tekst) && (await strona.getByRole("button", { name: "Napraw wszystkie" }).getAttribute("aria-disabled")) === "true", tekst.slice(0, 300));
+  await stub("/_ustaw", { polaczenia: "dziala" });
+  await strona.getByRole("button", { name: /Testuj ponownie/ }).click();
+  await strona.locator("#tabela-polaczen").waitFor({ timeout: 8000 });
+  wynik("błąd testu: „Testuj ponownie” pobiera wynik od nowa", !/Test się nie udał/.test(await strona.locator("#widok").innerText()));
+  await kontekst.close();
+}
+
+async function scenariuszTelefonuIDostepnosci(przegladarka) {
+  const axe = zrodloAxe();
+  for (const [szerokosc, schemat] of [[1366, "light"], [390, "light"], [1366, "dark"]]) {
+    const { kontekst, strona } = await otworz(przegladarka, POLACZENIA, { szerokosc, schemat });
+    await strona.locator("#tabela-polaczen").waitFor({ timeout: 10000 });
+    wynik(`połączenia ${szerokosc} px ${schemat}: bez przewijania w poziomie`, await bezNadmiaru(strona));
+    if (axe) {
+      const naruszenia = await naruszeniaAxe(strona, axe, "#widok");
+      wynik(`połączenia ${szerokosc} px ${schemat}: axe bez naruszeń`, naruszenia.length === 0, naruszenia.join(" | "));
+    }
+    if (szerokosc === 390) await zrzut(strona, "polaczenia-telefon");
+    await kontekst.close();
+  }
+}
+
+async function czekajNaSerwerProbny() {
+  for (let i = 0; i < 100; i += 1) {
+    try { await licznik(); return; } catch (_) { await pauza(100); }
+  }
+  throw new Error("serwer próbny nie odpowiada");
+}
+
+(async () => {
+  let przegladarka;
+  try {
+    przegladarka = await chromium.launch();
+  } catch (blad) {
+    console.log("POMIN  brak przeglądarki Chromium dla Playwright: " + String(blad.message).split("\n")[0]);
+    process.exitCode = KOD_BRAK_PRZEGLADARKI;
+    return;
+  }
+  const nasluch = gniazdo === undefined ? port : "fd:3";
+  const wejscia = gniazdo === undefined ? "inherit" : ["inherit", "inherit", "inherit", Number(gniazdo)];
+  const serwerProbny = spawn("node", [path.join(__dirname, "stub-api.cjs"), nasluch, path.join(katalog, "stan.json")], { stdio: wejscia });
+  const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
+  try {
+    await czekajNaSerwerProbny();
+    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszTelefonuIDostepnosci };
+    for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
+      if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
+      await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", polaczenia: null });
+      await stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
+      const poczatek = performance.now();
+      try {
+        await scenariusz(przegladarka);
+      } catch (blad) {
+        wynik(nazwa + ": scenariusz przerwany wyjątkiem", false, String(blad.stack).split("\n").slice(0, 6).join(" / "));
+      }
+      console.log(`CZAS  ${nazwa} ${((performance.now() - poczatek) / 1000).toFixed(1)} s`);
+    }
+  } finally {
+    serwerProbny.kill();
+    await przegladarka.close();
+  }
+  console.log(nieudane === 0 ? "\nWszystkie sprawdzenia przeszły." : `\nNieudane sprawdzenia: ${nieudane}.`);
+  process.exitCode = nieudane === 0 ? 0 : 1;
+})();
