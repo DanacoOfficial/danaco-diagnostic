@@ -74,10 +74,24 @@ REPOZYTORIUM = Path(__file__).resolve().parents[1]
 NAZWA_SERWERA = socket.gethostname().split(".")[0]
 # Projekt leży tylko na danaco-server (repozytorium, drzewa robocze, wydania, staging), także gdy narzędzie uruchomiono na innym serwerze.
 SERWER_PROJEKTU = "danaco-server"
-# Katalog projektu: pierwszy nadrzędny z repositories/ i releases/ (drzewo robocze leży w repositories/worktrees/<nazwa>).
-PROJEKT = next((k for k in REPOZYTORIUM.parents if (k / "repositories").is_dir() and (k / "releases").is_dir()),
-               Path("/") / SERWER_PROJEKTU / "danaco-projects" / "danaco-diagnostic")
-WERSJE = PROJEKT / "releases"
+
+
+def _uklad_projektu(repozytorium: Path) -> tuple[Path, Path]:
+    """Katalog projektu i magazyn wersji. Układ 12.2.1 (regulamin): drzewo wydań = <projekt>/repository (gałąź main),
+    wersje w environments/production/releases. Układ przejściowy (do przebudowy, pakiet luki-g4): drzewo robocze
+    repositories/worktrees/<nazwa>, wersje w releases/ projektu."""
+    if repozytorium.name == "repository" and (repozytorium.parent / "environments").is_dir():
+        return repozytorium.parent, repozytorium.parent / "environments" / "production" / "releases"
+    for k in repozytorium.parents:
+        if (k / "repositories").is_dir() and (k / "releases").is_dir():
+            return k, k / "releases"
+    domyslny = Path("/") / SERWER_PROJEKTU / "danaco-projects" / "danaco-diagnostic"
+    if (domyslny / "repository").is_dir():
+        return domyslny, domyslny / "environments" / "production" / "releases"
+    return domyslny, domyslny / "releases"
+
+
+PROJEKT, WERSJE = _uklad_projektu(REPOZYTORIUM)
 PRZYWRACANIE = WERSJE / "rollback"
 STAGING = PROJEKT / "environments" / "staging"
 REJESTR = PRZYWRACANIE / "wydania.json"
@@ -133,7 +147,7 @@ def rejestr() -> list[dict]:
 
 
 def zapisz_rejestr(wpisy: list[dict]) -> None:
-    PRZYWRACANIE.mkdir(exist_ok=True)
+    PRZYWRACANIE.mkdir(parents=True, exist_ok=True)
     tymczasowy = REJESTR.with_name(REJESTR.name + ".nowy")
     tymczasowy.write_text(json.dumps(wpisy, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tymczasowy, REJESTR)
@@ -158,7 +172,7 @@ def utworz_wersje(wersja: str) -> Path:
     if cel.is_dir():
         info(f"Wersja {wersja} już istnieje: {cel}")
         return cel
-    WERSJE.mkdir(exist_ok=True)
+    WERSJE.mkdir(parents=True, exist_ok=True)
     tymczasowy = WERSJE / f".{wersja}.nowa"
     if tymczasowy.exists():
         subprocess.run(["rm", "-r", "--", str(tymczasowy)], check=True)

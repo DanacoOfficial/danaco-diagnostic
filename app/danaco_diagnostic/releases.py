@@ -8,7 +8,8 @@ usługi, więc przeżywa jej restart, trzyma blokadę `flock` (jedno wydanie nar
 `releases/rollback/zadania/<id>.json` (katalog, który należy do konta wydań i nie jest wersją). Odpowiedź API jest asynchroniczna (`{id}`), a widok odpytuje
 `postep`. Po restarcie usługi stan wraca z tych plików i z `releases/rollback/wydania.json`.
 
-Moduł nie zna `Ustawienia`: wszystko liczy z katalogu projektu (`repositories/worktrees/main`, `releases`, `environments/staging`), więc testy działają na
+Moduł nie zna `Ustawienia`: wszystko liczy z katalogu projektu (`repository` i `environments/production/releases` w układzie
+12.2.1, dawniej `repositories/worktrees/main` i `releases`; `environments/staging`), więc testy działają na
 tymczasowym projekcie. Programy zewnętrzne (git, systemd-run, ssh, systemctl) uruchamia jedna funkcja `uruchom`, którą testy podmieniają.
 """
 
@@ -77,13 +78,23 @@ def projekt() -> Path:
     return Path(os.environ.get("DANACO_DIAGNOSTIC_PROJEKT", str(PROJEKT_DOMYSLNY)))
 
 
+def uklad_12_2_1(korzen: Path) -> bool:
+    """Układ regulaminu 12.2.1: repository/ (drzewo wydań na main) i environments/production/releases (wersje)."""
+    return (korzen / "repository").is_dir() and (korzen / "environments").is_dir()
+
+
+def wersje(korzen: Path) -> Path:
+    """Magazyn wersji: environments/production/releases (12.2.1) albo releases/ projektu (układ przejściowy)."""
+    return korzen / "environments" / "production" / "releases" if uklad_12_2_1(korzen) else korzen / "releases"
+
+
 def dostepny(korzen: Path) -> bool:
     """Projekt (repozytorium, wersje) istnieje tylko na danaco-server; na innym serwerze widok jest tylko informacją."""
-    return (korzen / "repositories").is_dir() and (korzen / "releases").is_dir()
+    return uklad_12_2_1(korzen) or ((korzen / "repositories").is_dir() and (korzen / "releases").is_dir())
 
 
 def drzewo(korzen: Path) -> Path:
-    return korzen / "repositories" / "worktrees" / "main"
+    return korzen / "repository" if uklad_12_2_1(korzen) else korzen / "repositories" / "worktrees" / "main"
 
 
 def narzedzie(korzen: Path) -> Path:
@@ -95,11 +106,11 @@ def opakowanie(korzen: Path) -> Path:
 
 
 def katalog_zadan(korzen: Path) -> Path:
-    return korzen / "releases" / "rollback" / "zadania"
+    return wersje(korzen) / "rollback" / "zadania"
 
 
 def plik_blokady(korzen: Path) -> Path:
-    return korzen / "releases" / NAZWA_BLOKADY
+    return wersje(korzen) / NAZWA_BLOKADY
 
 
 def teraz_iso() -> str:
@@ -135,7 +146,7 @@ def zapisz_json_atomowo(sciezka: Path, dane: Any) -> None:
 # --- rejestr wydań (releases/rollback/wydania.json) -------------------------------------------------------------------
 
 def rejestr(korzen: Path) -> list[dict[str, Any]]:
-    dane = _czytaj_json(korzen / "releases" / "rollback" / "wydania.json")
+    dane = _czytaj_json(wersje(korzen) / "rollback" / "wydania.json")
     return [w for w in dane if isinstance(w, dict) and isinstance(w.get("wersja"), str)] if isinstance(dane, list) else []
 
 
@@ -446,7 +457,7 @@ def kontrola(korzen: Path, dane: Path | None = None, rozmiar_strony: int | None 
     dodaj("drzewo", "Drzewo czyste", "ok" if kod == 0 and not status else "blad", "bez niezatwierdzonych zmian" if kod == 0 and not status else (f"{len(status.splitlines())} niezatwierdzonych zmian" if kod == 0 else "nie udało się odczytać repozytorium"))
     _, galaz = _git(korzen, "rev-parse", "--abbrev-ref", "HEAD")
     dodaj("galaz", "Gałąź main", "ok" if galaz == "main" else "blad", "HEAD jest na main" if galaz == "main" else f"HEAD jest na {galaz or '?'}")
-    wolne = shutil.disk_usage(korzen / "releases").free
+    wolne = shutil.disk_usage(wersje(korzen) if wersje(korzen).is_dir() else korzen).free
     dodaj("miejsce", "Miejsce na wersje", "ok" if wolne >= MIN_WOLNE_B else "blad", f"wolne {wolne // (1024 * 1024)} MiB")
     dodaj("blokada", "Blokada wydania", "uwaga" if blokada_zajeta(korzen) else "ok", "zajęta: trwa inne wydanie" if blokada_zajeta(korzen) else "wolna")
     kod_ssh, _, _ = uruchom(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERWER_ZDALNY, "true"], 12.0)

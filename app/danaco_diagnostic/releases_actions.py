@@ -94,7 +94,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             raise BladAkcji("cel-niedozwolony", "Nie ma poprzedniej wersji produkcji, do której można wrócić.")
         if produkcja and cel_wersja == produkcja["wersja"]:
             raise BladAkcji("cel-zmienil-sie", "Ta wersja jest już na produkcji.")
-        if not (korzen / "releases" / cel_wersja).is_dir():
+        if not (releases.wersje(korzen) / cel_wersja).is_dir():
             raise BladAkcji("cel-niedozwolony", f"Wersja {cel_wersja} została już usunięta z wydań, więc nie da się do niej wrócić.")
         return OpisAkcji(
             f"Cofnąć produkcję do wersji {cel_wersja}?",

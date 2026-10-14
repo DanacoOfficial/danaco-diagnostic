@@ -117,6 +117,43 @@ class Rejestr(ProjektProbny):
         self.assertEqual((pierwsza["wersja"], pierwsza["byla_na_produkcji"], pierwsza["test"]), ("3333333", False, "nieudany"))
 
 
+class UkladRegulaminu(unittest.TestCase):
+    """Układ katalogu projektu z regulaminu 12.2.1 (pakiet luki-g4): repository/ i environments/production/releases."""
+
+    def test_uklad_12_2_1_wskazuje_repository_i_wersje_produkcji(self) -> None:
+        with TemporaryDirectory() as t:
+            korzen = Path(t)
+            (korzen / "repository").mkdir()
+            (korzen / "environments" / "production" / "releases" / "rollback").mkdir(parents=True)
+            self.assertTrue(releases.dostepny(korzen))
+            self.assertEqual(releases.drzewo(korzen), korzen / "repository")
+            self.assertEqual(releases.wersje(korzen), korzen / "environments" / "production" / "releases")
+            self.assertEqual(releases.katalog_zadan(korzen), korzen / "environments" / "production" / "releases" / "rollback" / "zadania")
+
+    def test_uklad_przejsciowy_bez_zmian(self) -> None:
+        with TemporaryDirectory() as t:
+            korzen = Path(t)
+            (korzen / "repositories" / "worktrees" / "main").mkdir(parents=True)
+            (korzen / "releases").mkdir()
+            self.assertTrue(releases.dostepny(korzen))
+            self.assertEqual(releases.drzewo(korzen), korzen / "repositories" / "worktrees" / "main")
+            self.assertEqual(releases.wersje(korzen), korzen / "releases")
+
+    def test_narzedzie_wydan_rozpoznaje_oba_uklady(self) -> None:
+        narzedzie = SourceFileLoader("wydanie_uklad", str(KATALOG_APLIKACJI / "danaco-diagnostic-wydanie"))
+        modul = module_from_spec(spec_from_loader("wydanie_uklad", narzedzie))
+        narzedzie.exec_module(modul)
+        with TemporaryDirectory() as t:
+            nowy = Path(t) / "nowy"
+            (nowy / "repository").mkdir(parents=True)
+            (nowy / "environments").mkdir()
+            self.assertEqual(modul._uklad_projektu(nowy / "repository"), (nowy, nowy / "environments" / "production" / "releases"))
+            stary = Path(t) / "stary"
+            (stary / "repositories" / "worktrees" / "main").mkdir(parents=True)
+            (stary / "releases").mkdir()
+            self.assertEqual(modul._uklad_projektu(stary / "repositories" / "worktrees" / "main"), (stary, stary / "releases"))
+
+
 class StanEkranu(ProjektProbny):
     def test_stan_bez_gotowej_wersji_zaczyna_od_kontroli(self) -> None:
         wynik = releases.stan(self.korzen)
