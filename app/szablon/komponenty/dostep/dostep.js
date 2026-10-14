@@ -20,7 +20,7 @@ const POZIOMY_DOSTEPU = { ok: "W porządku", uwaga: "Uwaga", krytyczne: "Do napr
 
 const STANY_KLUCZA = { ok: ["ok", "W porządku"], brakuje: ["krytyczne", "Brakuje"], obcy: ["uwaga", "Obcy"], zmienione: ["krytyczne", "Zmienione opcje"], "bez-wzorca": ["neutralna", "Bez wzorca"] };
 
-const STANY_PLIKU_SSH = { ok: ["ok", "Zgodny"], brakuje: ["krytyczne", "Brakuje"], zmieniony: ["uwaga", "Zmieniony"], "spoza-wzorca": ["info", "Spoza wzorca"] };
+const STANY_PLIKU_SSH = { ok: ["ok", "Zgodny"], brakuje: ["krytyczne", "Brakuje"], zmieniony: ["uwaga", "Zmieniony"], "spoza-wzorca": ["info", "Spoza wzorca"], "bez-wzorca": ["neutralna", "Bez wzorca"] };
 
 const STANY_POLACZENIA_TUNELU = { ok: ["ok", "Działa"], stare: ["uwaga", "Stare"], brak: ["krytyczne", "Brak"] };
 

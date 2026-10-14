@@ -1,6 +1,7 @@
 """Testy przywracania dostępu: klucze SSH, ustawienia sshd, tunel i akcje. Wszystko na plikach w katalogu testu."""
 
 import base64
+import dataclasses
 import json
 import os
 import socketserver
@@ -420,6 +421,35 @@ class TestSprawdzenia(PodstawaDostepu):
         wynik = self.dostep.sprawdz()
         self.assertIn({"nazwa": "70-danaco-obcy.conf", "stan": "spoza-wzorca"}, wynik["sshd"]["pliki"])
         self.assertEqual(wynik["do_naprawy"], [])
+
+    def _dostep_z_config(self, pliki: dict[str, str]) -> Dostep:
+        """Dostęp bez zapamiętanego wzorca, ale z repozytorium danaco-config, którego manifest wskazuje podane pliki sshd tego serwera."""
+        korzen = self.katalog / "danaco-config"
+        (korzen / "danaco-serwer-config" / "deploy").mkdir(parents=True)
+        (korzen / "danaco-serwer-config" / "accounts").mkdir()
+        wiersze = []
+        for nazwa, tresc in pliki.items():
+            (korzen / "danaco-serwer-config" / "accounts" / nazwa).write_text(tresc, encoding="utf-8")
+            wiersze.append(f"{self.u.serwer.removeprefix('danaco-')}\taccounts/{nazwa}\t{self.sshd}/{nazwa}\tcopy")
+        (korzen / "danaco-serwer-config" / "deploy" / "manifest.tsv").write_text("\n".join(wiersze) + "\n", encoding="utf-8")
+        self.u = dataclasses.replace(self.u, danaco_config=dataclasses.replace(self.u.danaco_config, korzen=korzen))
+        return self.nowy_dostep()
+
+    def test_bez_wzorca_pliki_sshd_sa_porownane_z_danaco_config(self) -> None:
+        (self.katalog / "wzorzec-dostepu.json").unlink()
+        self.assertIsNone(self.dostep.wzorzec())
+        self.dostep = self._dostep_z_config({"40-danaco-root-sftp.conf": "PermitRootLogin prohibit-password\n", "70-danaco-nowy.conf": "X11Forwarding no\n"})
+        (self.sshd / "50-danaco-obcy.conf").write_text("Banner none\n", encoding="utf-8")
+        wynik = self.dostep.sprawdz()["sshd"]
+        stany = {p["nazwa"]: p["stan"] for p in wynik["pliki"]}
+        self.assertEqual(stany, {"40-danaco-root-sftp.conf": "ok", "50-danaco-obcy.conf": "spoza-wzorca", "70-danaco-nowy.conf": "brakuje"})
+        self.assertFalse(wynik["do_naprawy"])
+
+    def test_bez_wzorca_i_bez_danaco_config_pliki_sshd_maja_stan_bez_wzorca(self) -> None:
+        (self.katalog / "wzorzec-dostepu.json").unlink()
+        wynik = self.dostep.sprawdz()["sshd"]
+        self.assertEqual([p["stan"] for p in wynik["pliki"]], ["bez-wzorca"])
+        self.assertEqual(wynik["tekst"], "działa (bez wzorca)")
 
     def test_tunel_bez_uzgodnienia_z_serwerem_jest_krytyczny_a_komputer_tylko_informacja(self) -> None:
         self.dane_tunelu = {"port": 51820, "peery": [self.peer("10.77.0.1/32", 5000), self.peer("10.77.0.10/32", None)]}

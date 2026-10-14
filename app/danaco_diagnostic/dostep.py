@@ -46,6 +46,7 @@ KATALOG_ODBLOKOWAN = _katalog_odblokowan()
 # Katalog stanu hasła: nowa nazwa (`password`), a gdy jej nie ma, dotychczasowa (`haslo`) — tak samo wybiera go pomocnik hasła.
 PLIK_SKROTU_HASLA = next((Path(k) / "skrot" for k in ("/etc/danaco/password", "/etc/danaco/haslo") if Path(k).is_dir()), Path("/etc/danaco/haslo/skrot"))
 NAZWA_PLIKU_WZORCA = "wzorzec-dostepu.json"
+MANIFEST_CONFIG = "danaco-serwer-config/deploy/manifest.tsv"
 WERSJA_WZORCA = 1
 PORT_SSH = 22
 JEDNOSTKI_SSH = ("ssh.socket", "ssh.service", "sshd.service")
@@ -417,15 +418,46 @@ class Dostep:
             "do_naprawy": do_naprawy,
         }
 
+    def _pliki_sshd_z_config(self) -> dict[str, bytes]:
+        """Pliki sshd_config.d tego serwera z manifestu danaco-config (kolumna serwera, cel w katalogu ustawień sshd); pusty słownik, gdy repozytorium jest niedostępne."""
+        korzen = self.ustawienia.danaco_config.korzen
+        serwer = self.ustawienia.serwer.removeprefix("danaco-")
+        wynik: dict[str, bytes] = {}
+        try:
+            wiersze = (korzen / MANIFEST_CONFIG).read_text(encoding="utf-8").splitlines()
+            for wiersz in wiersze:
+                pola = wiersz.split("\t")
+                if len(pola) < 3 or pola[0] != serwer or pola[0].startswith("#"):
+                    continue
+                cel = Path(pola[2])
+                if cel.parent != self.katalog_sshd or not WZOR_NAZWY_PLIKU_SSHD.fullmatch(cel.name) or ZNACZNIK_PLIKU_DANACO not in cel.name.lower():
+                    continue
+                wynik[cel.name] = (korzen / "danaco-serwer-config" / pola[1]).read_bytes()
+        except (OSError, ValueError):
+            return {}
+        return wynik
+
     def _sekcja_sshd(self, wzorzec: dict[str, Any] | None) -> dict[str, Any]:
         biezace = self._pliki_sshd()
         jednostki = self._jednostki_biezace()
         skladnia_ok, blad = self._skladnia()
         nasluchuje = self._nasluchuje()
-        roznice = self._roznice_sshd(wzorzec, biezace, jednostki) if wzorzec else {"brakujace": [], "zmienione": [], "spoza": sorted(biezace), "jednostki": []}
+        z_config = None if wzorzec else self._pliki_sshd_z_config()
+        if wzorzec:
+            roznice = self._roznice_sshd(wzorzec, biezace, jednostki)
+            odniesienie = wzorzec["pliki"]
+        elif z_config:
+            # Wzorzec nie jest zapamiętany: pliki porównuje się z danaco-config (źródłem wdrożenia); naprawa nadal wymaga zapamiętanego wzorca.
+            odniesienie = {n: t.decode("utf-8", "surrogateescape") for n, t in z_config.items()}
+            roznice = {**self._roznice_sshd({"pliki": odniesienie, "jednostki": []}, biezace, jednostki), "jednostki": []}
+        else:
+            odniesienie = {}
+            roznice = {"brakujace": [], "zmienione": [], "spoza": [], "jednostki": []}
         pliki = [{"nazwa": n, "stan": "ok" if n not in roznice["brakujace"] and n not in roznice["zmienione"] else ("brakuje" if n in roznice["brakujace"] else "zmieniony")}
-                 for n in sorted(set(biezace) | set(wzorzec["pliki"] if wzorzec else ()))]
+                 for n in sorted(set(biezace) | set(odniesienie))]
         pliki = [p if p["nazwa"] not in roznice["spoza"] else {**p, "stan": "spoza-wzorca"} for p in pliki]
+        if not wzorzec and not z_config:
+            pliki = [{**p, "stan": "bez-wzorca"} for p in pliki]
         poziomy = []
         czesci: list[str] = []
         if not skladnia_ok:
@@ -441,7 +473,12 @@ class Dostep:
             poziomy.append("uwaga")
             czesci.append(_ilosc(len(roznice["brakujace"]) + len(roznice["zmienione"]), "plik ustawień odbiega od wzorca", "pliki ustawień odbiegają od wzorca", "plików ustawień odbiega od wzorca"))
         poziom = _ocena(poziomy)
-        tekst = ", ".join(czesci) if czesci else ("działa" if wzorzec else "działa (bez wzorca)")
+        if czesci:
+            tekst = ", ".join(czesci)
+        elif wzorzec:
+            tekst = "działa"
+        else:
+            tekst = "działa (zgodnie z danaco-config; wzorzec nie jest zapamiętany)" if z_config else "działa (bez wzorca)"
         do_naprawy = bool(wzorzec) and bool(roznice["brakujace"] or roznice["zmienione"] or roznice["jednostki"])
         return {
             "poziom": poziom, "tekst": tekst, "skladnia_ok": skladnia_ok, "blad_skladni": blad, "nasluchuje": nasluchuje,
