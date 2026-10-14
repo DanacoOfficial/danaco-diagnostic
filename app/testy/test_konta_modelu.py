@@ -23,7 +23,7 @@ SZABLON = Path(__file__).resolve().parents[1] / "szablon"
 
 
 class AtrapaPomocnika:
-    """`sudo -n danaco-model-accounts-admin …` bez sudo: zapisuje argumenty i wejście, zwraca odpowiedzi jak prawdziwy pomocnik."""
+    """`sudo -n danaco-official-accounts …` bez sudo: zapisuje argumenty i wejście, zwraca odpowiedzi jak prawdziwy pomocnik."""
 
     def __init__(self) -> None:
         self.wywolania: list[tuple[list[str], bytes | None]] = []
@@ -45,9 +45,9 @@ class AtrapaPomocnika:
             return 0, (TOKEN + "\n").encode(), b""
         if polecenie[:1] == ["set"]:
             if self.kod_set:
-                return self.kod_set, b"", b"danaco-model-accounts-admin: API odrzucilo token (HTTP 401)\n"
+                return self.kod_set, b"", b"danaco-official-accounts: API odrzucilo token (HTTP 401)\n"
             return 0, json.dumps({"name": "account-" + polecenie[1], "verified": {"http": 200, "org": "org-bbbb"},
-                                  "mirror": {"automatic": False, "message": "Na serwerze danaco-server wykonaj ręcznie: sudo danaco-model-accounts-admin set 2 --verify."}}).encode(), b""
+                                  "mirror": {"automatic": False, "message": "Na serwerze danaco-server wykonaj ręcznie: sudo danaco-official-accounts set 2 --verify."}}).encode(), b""
         if polecenie == ["check"]:
             return 0, b'{"ok": true}', b""
         return 2, b"", b"zle wywolanie"

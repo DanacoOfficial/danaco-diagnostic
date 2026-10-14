@@ -2,7 +2,7 @@
 
 Odczyt (`read_accounts`) łączy cztery źródła, z których żadne nie podaje panelowi tokenu:
 * `state.json` programu `danaco-model-accounts` (stan, zużycie 5 h i tygodnia, odnowienia; ten sam odczyt co karta kosztów),
-* pomocnik roota `danaco-model-accounts-admin list` przez `sudo -n` (metadane pliku tokenu: prefiks, 4 ostatnie znaki, długość, skrót,
+* pomocnik roota `danaco-official-accounts list` przez `sudo -n` (metadane pliku tokenu: prefiks, 4 ostatnie znaki, długość, skrót,
   skrócony identyfikator organizacji z pomiaru i grupa kont tej samej organizacji),
 * repozytorium konfiguracji: `config.json` (kolejność, próg, wiek stanu, interwał), `rules.json` (wyłączenie, rezerwa, przypięcie),
   `labels.json` (etykieta `@domena` albo adres),
@@ -35,7 +35,7 @@ PLIK_KONFIGURACJI = f"{KATALOG}/config.json"
 PLIK_REGUL = f"{KATALOG}/rules.json"
 PLIK_ETYKIET = f"{KATALOG}/labels.json"
 PLIKI = (PLIK_KONFIGURACJI, PLIK_REGUL, PLIK_ETYKIET)
-POMOCNIK = "/usr/local/sbin/danaco-model-accounts-admin"
+POMOCNIK = "/usr/local/sbin/danaco-official-accounts"
 SUDO = "/usr/bin/sudo"
 LIMIT_POMOCNIKA_S = 60.0
 WZOR_KONTA = re.compile(r"^(?:account|konto)-([1-9])\Z")
@@ -73,7 +73,7 @@ URUCHOM: Uruchamiacz = _uruchom
 
 
 def helper(argumenty: list[str], wejscie: bytes | None = None) -> tuple[int, bytes, str]:
-    """(kod, stdout, ostatni wiersz stderr) pomocnika `sudo -n danaco-model-accounts-admin …`. Token nigdy nie jest argumentem."""
+    """(kod, stdout, ostatni wiersz stderr) pomocnika `sudo -n danaco-official-accounts …`. Token nigdy nie jest argumentem."""
     kod, wyjscie, bledy = URUCHOM([SUDO, "-n", POMOCNIK, *argumenty], wejscie, LIMIT_POMOCNIKA_S)
     tekst = bledy.decode("utf-8", "replace").strip()
     return kod, wyjscie, _bez_tokenow(tekst.splitlines()[-1][:300]) if tekst else ""

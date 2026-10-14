@@ -4,7 +4,7 @@
   (ten sam pomocnik z limitem prób co przy edytorze hooków); dziennik akcji zapisuje przygotowanie, hasło i wykonanie z nazwą konta,
   bez wartości. Token wraca wyłącznie w polu `token` odpowiedzi tej akcji (nie w `komunikat` ani `szczegoly`, które trafiają do dziennika).
 * `model-account-token-set` — nowy token przychodzi jako sekret żądania (poza `cel`, więc nie trafia do dziennika), idzie na stdin
-  pomocnika `danaco-model-accounts-admin set N --verify` (kontrola jednym zapytaniem API, zapis atomowy root:admin 0640). Też po haśle.
+  pomocnika `danaco-official-accounts set N --verify` (kontrola jednym zapytaniem API, zapis atomowy root:admin 0640). Też po haśle.
 * `model-account-check` — pomiar wszystkich kont jednostką `danaco-model-accounts.service` (bez hasła, nic nie zmienia w tokenach).
 
 Akcje działają na serwerze strony (pomocnik jest na obu serwerach); drugi serwer dostaje token ręcznym krokiem opisanym w wyniku.
