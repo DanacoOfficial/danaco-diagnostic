@@ -27,3 +27,17 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 ## Z09 — poczta wysyłkowa: nadawca
 **Stan 14.10.2026:** nadawca ustalony — `noreply@danaco-group.pl` przez `mail.danaco-group.pl:587` (STARTTLS). Serwer poczty Stalwart działa na danaco-server (`danaco-mail-server.service` aktywna; nasłuch 25, 465, 587; API zarządzania 127.0.0.1:2580). Wysyła tylko serwer naprawczy; hasło nadawcy jest w pliku 0600 (`poczta.haslo`) w katalogu sekretów, wartość nie jest zapisana w repozytorium ani tutaj.
 **Dowód:** `ss -Hltn` na danaco-server pokazuje porty 25, 465, 587 i 127.0.0.1:2580; `getent hosts mail.danaco-group.pl` → 193.70.46.37; `diagnostic-config/ustawienia-danaco-server.json` (klucz `poczta`). Dawny opis „Stalwart na danaco-system” w `rozbudowa.md` poprawiony.
+
+## Z07 — pomiar czasu na stronie (`/_o.js`), faza 2
+**Stan 14.10.2026, kontrola na żywo (bez logowania):**
+
+| Witryna | `/_o.js` | Znacznik w stronie głównej |
+|---|---|---|
+| danaco-group.pl (przekierowanie na www) | 200, `text/javascript`, 11 393 B | tak (`<script src="/_o.js" defer>`) |
+| danaco-lex.pl | 200, 11 393 B | tak |
+| danaco-nexus.pl | 200, 11 393 B | tak |
+| nexus.danaco-nexus.pl | 200, 11 393 B | tak (2 trafienia) |
+| e-kancelaria.app | 200, 5 301 B (własny skrypt) | brak w HTML — ładowany po zgodzie na cookies analityczne (skrypt zaczyna się od komentarza o zgodzie) |
+
+**Dowód z planu:** `curl -s -L https://danaco-group.pl/ | grep -c _o.js` → 1 (bez `-L` strona odpowiada 301 na adres z `www`).
+**Nie sprawdzone:** odczyt pomiaru w statystykach obszaru „Strony” — wymaga zalogowanej sesji właściciela (przeglądanie statystyk jest za logowaniem). Wydania witryn są poza programem.
