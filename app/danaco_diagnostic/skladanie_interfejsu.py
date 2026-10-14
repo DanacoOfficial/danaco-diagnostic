@@ -27,7 +27,7 @@ KATALOGI_POZA_INTERFEJSEM = {"edytor", "terminal", "aplikacja", "zasoby"}
 
 # Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony, B5 planu części B).
 PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
-    "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js"),
+    "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js"),
     "hooki": ("komponenty/config-hooks/config-hooks.js",),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (

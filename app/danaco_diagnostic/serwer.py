@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, costs, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, costs, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -1370,6 +1370,27 @@ class Obsluga(BaseHTTPRequestHandler):
         dziennik.akcja("info", akcja="releases-check", zrodlo=self.zrodlo(), wynik="ok" if wynik["ok"] else "uwaga", zdarzenie="przygotuj")
         self._json({"ok": True, **wynik})
 
+    def _orders_odczyt(self, odczyt: str) -> None:
+        """Odczyty Centrum zleceń (zespoły, agenci, sprawy, szczegóły zlecenia, ogon przebiegu): wymagają sesji, ale jej nie przedłużają; stan agentów jest lokalny dla serwera strony."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = self._parametry_adresu()
+        cache = orders.CACHE
+        try:
+            if odczyt == "list":
+                wynik = orders.lista(cache, self.usluga.ustawienia.katalog_danych)
+            elif odczyt == "agents":
+                wynik = {"serwer": orders.SERWER, "agenci": orders.agenci(cache)}
+            elif odczyt == "decisions":
+                wynik = {"serwer": orders.SERWER, "sprawy": orders.sprawy(cache)}
+            elif odczyt == "details":
+                wynik = orders.szczegoly(cache, parametry.get("id", ""))
+            else:
+                wynik = orders.slad(cache, parametry.get("id", ""), parametry.get("nr"), parametry.get("since"))
+        except orders.BladZlecen as blad:
+            raise BladAkcji(blad.kod, blad.komunikat) from blad
+        wynik.setdefault("serwer", orders.SERWER)
+        self._json({"ok": True, **wynik})
+
     def _costs_odczyt(self, odczyt: str) -> None:
         """Odczyty ekranu Koszty (konta modelu, zużycie, limity): wymagają sesji; agregacja kosztów leży w pliku wyniku procesu `danaco-diagnostic-costs`."""
         self._wymagaj_sesji(aktywnosc=False)
@@ -1700,6 +1721,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
             ("POST", "/api/releases/check"): self._releases_kontrola,
             ("GET", "/api/pakiet"): self._pakiet_na_zadanie,
+            **{("GET", "/api/orders/" + o): partial(self._orders_odczyt, o) for o in ("list", "details", "agents", "decisions", "trace")},
             **{("GET", "/api/costs/" + o): partial(self._costs_odczyt, o) for o in ("accounts", "usage", "limits")},
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
