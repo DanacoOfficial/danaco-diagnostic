@@ -12,7 +12,7 @@ export const KARTY_CONFIG = [
 ];
 
 /* Podkarta „Instrukcji i polityki” do pokazania po przejściu z innej karty (np. z karty Hooki do polityki serwera); karta zasobów zużywa wpis raz. */
-export const zadaniePodkartyZasobow = { id: null };
+export const zadaniePodkartyZasobow = { id: null, rodzaj: null };
 
 export const STATUSY_ZGODNOSCI = {
   zgodne: { poziom: "ok", tekst: "Zgodne", opis: "Uruchomienia zgadzają się z konfiguracją miejsca." },

@@ -578,6 +578,22 @@ class TestPlikowWApi(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (409, "istnieje"))
 
 
+class TestKontroliSkladniWApi(PodstawaSerwera):
+    def test_kontrola_przed_zapisem_bez_zapisu_i_z_wierszem_bledu(self) -> None:
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        self.usluga.pliki = mock.Mock()
+        status, _, dane = self.json("POST", "/api/pliki/sprawdz", {"serwer": "danaco-nexus", "sciezka": "/etc/a.json", "tresc": "{\n  \"a\": 1,\n}\n"}, naglowki)
+        self.assertEqual(status, 200)
+        self.assertEqual((dane["kontrola"]["rodzaj"], dane["kontrola"]["ok"], dane["kontrola"]["wiersz"]), ("json", False, 2))
+        status, _, dane = self.json("POST", "/api/pliki/sprawdz", {"serwer": "danaco-server", "sciezka": "/etc/b.toml", "tresc": "a = 1\n"}, naglowki)
+        self.assertEqual((status, dane["kontrola"]["ok"]), (200, True))
+        self.usluga.pliki.json.assert_not_called()
+        status, _, dane = self.json("POST", "/api/pliki/sprawdz", {"serwer": "danaco-nexus", "sciezka": "/etc/a.json"}, naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
+        status, _, dane = self.json("POST", "/api/pliki/sprawdz", {"serwer": "danaco-nexus", "sciezka": "/etc/a.json", "tresc": "{}"}, {"Origin": "null"})
+        self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+
+
 class TestZadanWApi(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()

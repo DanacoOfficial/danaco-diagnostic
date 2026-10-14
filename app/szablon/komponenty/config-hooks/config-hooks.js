@@ -109,7 +109,8 @@ function hooksEmptyRules() {
   return h("div", { klasa: "config-hooks-pusto", klucz: "hooks|brak-regul" },
     h("p", { klasa: "config-hooks-pusto-tytul" }, "Nie ma jeszcze własnych reguł"),
     h("p", { klasa: "przyciszone" }, "Własna reguła działa od następnego zdarzenia, bez restartu sesji. Szablon zaczyna w trybie „Tylko dziennik”: zapisuje w dzienniku, co by zrobił, i niczego nie blokuje, dopóki go nie włączysz."),
-    h("div", { klasa: "config-hooks-rzad" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Dodaj regułę")),
+    h("div", { klasa: "config-hooks-rzad" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Dodaj regułę"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: hooksGoHistory, opis: "Historia zapisów reguł: różnice każdej zmiany i cofnięcie przez okno potwierdzenia." }, "Historia i cofanie")),
     h("ul", { klasa: "config-hooks-szablony" }, HOOKS_TEMPLATES.map((t) => h("li", { klucz: "hooks|szablon|" + t.id },
       h("button", { type: "button", klasa: "config-hooks-szablon-przycisk", onclick: () => hooksFromTemplate(t), opis: "Wypełnia formularz tym szablonem w trybie „Tylko dziennik”." },
         h("span", { klasa: "config-hooks-nazwa" }, t.name), h("span", { klasa: "przyciszone" }, t.opis))))));
@@ -118,6 +119,13 @@ function hooksEmptyRules() {
 /* ---------- Zainstalowane hooki (polityka zarządzana i miejsca) oraz wywołania z 24 godzin; tylko odczyt, zmiany w edytorach polityki i miejsca ---------- */
 function hooksGoPolicy() {
   zadaniePodkartyZasobow.id = "polityka";
+  nawiguj(adresDanacoConfig("zasoby"));
+}
+
+/* Historia zmian reguł (różnice każdego zapisu i cofnięcie przez okno potwierdzenia) w karcie „Instrukcje i polityka” › Historia z filtrem „Reguły hooków”. */
+function hooksGoHistory() {
+  zadaniePodkartyZasobow.id = "historia";
+  zadaniePodkartyZasobow.rodzaj = "hook-rules";
   nawiguj(adresDanacoConfig("zasoby"));
 }
 

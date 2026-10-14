@@ -206,6 +206,30 @@ async function scenariuszPaletyISkrotow(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszKontroliSkladni(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/edycja/" + encodeURIComponent("/etc/hosts"));
+  const pole = strona.locator(".cm-content");
+  await pole.waitFor({ timeout: 15000 });
+  await pole.click();
+  await strona.keyboard.press("Control+End");
+  await strona.keyboard.type("klucz: {{");
+  await strona.keyboard.press("Control+s");
+  const okno = strona.locator("#okno-edytora");
+  await okno.locator("#edytor-zapisz-potwierdz").waitFor({ timeout: 8000 });
+  const t = await okno.innerText();
+  wynik("edytor: błąd składni przed zapisem — okno z wierszem i komunikatem, zapis wstrzymany", /Zapisać plik z błędem składni\?/.test(t) && /wierszu 2/.test(t) && /niezamknięty nawias/.test(t)
+    && !((await licznik()).zapis), t.replace(/\s+/g, " ").slice(0, 300));
+  await zrzut(strona, "edytor-skladnia");
+  await okno.getByRole("button", { name: "Anuluj" }).click();
+  wynik("edytor: „Anuluj” zostawia zmiany niezapisane", !((await licznik()).zapis) && (await strona.locator(".edytor-niezapisane").count()) === 1);
+  await strona.keyboard.press("Control+s");
+  await okno.locator("#edytor-zapisz-potwierdz").click();
+  await strona.waitForFunction(() => /Zapisano/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("edytor: „Zapisz mimo błędu” zapisuje świadomie", /klucz: \{\{/.test((await licznik()).zapis.tresc));
+  wynik("edytor: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
   for (const [szerokosc, schemat, trasa, tabela] of [[1366, "light", POLACZENIA, "#tabela-polaczen"], [390, "light", POLACZENIA, "#tabela-polaczen"], [1366, "dark", POLACZENIA, "#tabela-polaczen"],
@@ -245,7 +269,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszTelefonuIDostepnosci };
+    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszKontroliSkladni, scenariuszTelefonuIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", polaczenia: null });

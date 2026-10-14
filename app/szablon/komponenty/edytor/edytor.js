@@ -110,6 +110,10 @@ async function zapiszEdycje(t) {
     return false;
   }
   const powody = [];
+  // Kontrola składni przed zapisem (analiza tekstu w usłudze, bez wykonania); błąd nie blokuje, ale wymaga świadomego potwierdzenia.
+  const kontrola = await zapytaniePlikow("/api/pliki/sprawdz", { serwer: t.serwer, sciezka: t.sciezka, tresc }, CZAS.limitStan * 2);
+  ed.kontrola = kontrola.ok ? kontrola.dane.kontrola : null;
+  if (ed.kontrola && ed.kontrola.ok === false) powody.push("skladnia");
   if (ed.dane.krytyczny) powody.push("krytyczny");
   if (ed.separator === "mieszane" && !ed.zgodaSeparator) powody.push("mieszane");
   if (powody.length) {
@@ -288,14 +292,17 @@ function rysujOknoEdytora() {
   if (pytanie) {
     oknoEdytora.replaceChildren(h("div", { klasa: "okno-wnetrze" },
       h("div", { klasa: "okno-naglowek" },
-        h("div", null, h("p", { klasa: "k-kicker" }, "Edytor"), h("h2", { id: "okno-edytora-tytul" }, pytanie.powody.includes("krytyczny") ? "Zapisać plik krytyczny?" : "Zapisać zmienione zakończenia wierszy?")),
+        h("div", null, h("p", { klasa: "k-kicker" }, "Edytor"), h("h2", { id: "okno-edytora-tytul" }, pytanie.powody.includes("skladnia") ? "Zapisać plik z błędem składni?" : (pytanie.powody.includes("krytyczny") ? "Zapisać plik krytyczny?" : "Zapisać zmienione zakończenia wierszy?"))),
         h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", onclick: () => rozstrzygnijZapis(false) }, ikona("zamknij"))),
       h("div", { klasa: "okno-tresc" },
+        pytanie.powody.includes("skladnia") && app.edycja.kontrola ? h("p", { klasa: "okno-pytanie-w-tresci", rola: "alert" }, "Kontrola składni (" + (app.edycja.kontrola.rodzaj || "kodowanie") + ") zgłosiła błąd"
+          + (app.edycja.kontrola.wiersz ? " w wierszu " + app.edycja.kontrola.wiersz + (app.edycja.kontrola.kolumna ? ", kolumna " + app.edycja.kontrola.kolumna : "") : "") + ": " + (app.edycja.kontrola.komunikat || "niepoprawna treść")
+          + ". Program, który czyta ten plik, może go nie wczytać.") : null,
         pytanie.powody.includes("krytyczny") ? h("p", { klasa: "okno-pytanie-w-tresci" }, nazwa + " wpływa na działanie serwera. Przed podmianą zmiana zostanie sprawdzona programem narzędziowym, a błędna będzie odrzucona.") : null,
         pytanie.powody.includes("mieszane") ? h("p", { klasa: "okno-pytanie-w-tresci" }, "Plik miał różne zakończenia wierszy. Zapis ujednolici je do LF.") : null),
       h("div", { klasa: "okno-stopka" },
         h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys", onclick: () => rozstrzygnijZapis(false) }, "Anuluj"),
-        h("button", { type: "button", klasa: pytanie.powody.includes("krytyczny") ? "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny" : "przycisk edytor-przycisk okno-przycisk", id: "edytor-zapisz-potwierdz", onclick: () => rozstrzygnijZapis(true) }, "Zapisz"))));
+        h("button", { type: "button", klasa: pytanie.powody.includes("krytyczny") || pytanie.powody.includes("skladnia") ? "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny" : "przycisk edytor-przycisk okno-przycisk", id: "edytor-zapisz-potwierdz", onclick: () => rozstrzygnijZapis(true) }, pytanie.powody.includes("skladnia") ? "Zapisz mimo błędu" : "Zapisz"))));
     return;
   }
   if (!wyjscie) { oknoEdytora.replaceChildren(); return; }

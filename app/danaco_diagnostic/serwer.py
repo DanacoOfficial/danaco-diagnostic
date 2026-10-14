@@ -23,7 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -678,6 +678,15 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("dane-niepoprawne", "Brak treści pliku.")
         parametry = {"sciezka": zadanie.get("sciezka"), "zmieniono_ns": zadanie.get("zmieniono_ns")}
         self._json({"ok": True, **self._pliki_zmiana("zapisz", parametry, serwer, tresc.encode("utf-8"))})
+
+    def _pliki_sprawdz(self) -> None:
+        """Kontrola składni treści przed zapisem w edytorze plików (JSON, YAML, TOML, Python, bash, sh): sama analiza tekstu, bez zapisu i bez
+        wykonania, więc liczy się tu, także dla pliku drugiego serwera (wynik zależy tylko od nazwy i treści)."""
+        zadanie, _ = self._pliki_zalogowany("pliki", MAKS_TRESC_ZAPISU_B)
+        tresc, sciezka = zadanie.get("tresc"), zadanie.get("sciezka")
+        if not isinstance(tresc, str) or not isinstance(sciezka, str):
+            raise BladAkcji("dane-niepoprawne", "Brak ścieżki albo treści pliku.")
+        self._json({"ok": True, "kontrola": kontrola_skladni.sprawdz(sciezka, tresc.encode("utf-8"))})
 
     def _pliki_katalog(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("pliki")
@@ -1681,6 +1690,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/pliki/lista"): self._pliki_lista,
             ("POST", "/api/pliki/tekst"): self._pliki_tekst,
             ("POST", "/api/pliki/zapisz"): self._pliki_zapisz,
+            ("POST", "/api/pliki/sprawdz"): self._pliki_sprawdz,
             ("POST", "/api/pliki/katalog"): self._pliki_katalog,
             ("POST", "/api/pliki/nazwa"): self._pliki_nazwa,
             ("POST", "/api/pliki/usun"): self._pliki_usun,

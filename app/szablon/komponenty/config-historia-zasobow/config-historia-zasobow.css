@@ -1,4 +1,5 @@
 @layer aplikacja {
+  .config-historia-zasobow-rodzaje { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
   .config-historia-zasobow-lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
   .config-historia-zasobow-zmiana { display: grid; gap: 6px; padding: 10px 14px; border: 1px solid var(--linia); background: var(--powierzchnia-chlodna); }
   .config-historia-zasobow-naglowek { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; overflow-wrap: anywhere; }

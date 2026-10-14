@@ -424,6 +424,23 @@ async function scenariuszHookow(przegladarka) {
   wynik("hooki: szablon wypełnia formularz w trybie „Tylko dziennik” z niezapisanymi zmianami",
     /Tylko dziennik/.test(formularz) && await strona.locator("#config-hooks-niezapisane").isVisible() && /git push --force/.test(formularz), formularz.slice(-600));
   await dostepnosc(strona, "karta hooki");
+  // Historia reguł: przejście do karty „Instrukcje i polityka” › Historia z filtrem „Reguły hooków”, różnice zapisu i cofnięcie przez okno.
+  await kontekst.route(/\/api\/danaco-config\/historia-zasobow(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, zmiany: [
+    { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "wlasciciel", zakres: "hook-rules/hooki", pliki: ["danaco-serwer-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
+    { commit: "b2c3d4e", pelny: "b2c3d4e".padEnd(40, "0"), temat: "Panel: narzędzia MCP — danaco-lex/agent", czas: "2026-10-14T17:00:00Z", autor: "wlasciciel", zakres: "mcp/danaco-lex/agent", pliki: ["danaco-mcp-config/serwery.tsv"], mozna_cofnac: true },
+  ] }) }));
+  await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "--- a/hook-rules.json\n+++ b/hook-rules.json\n+  \"id\": \"git-push-force\"\n", przyciete: false }) }));
+  await strona.getByRole("button", { name: "Historia i cofanie" }).click();
+  await strona.getByText("Panel: reguły hooków — git-push-force").waitFor({ timeout: 15000 });
+  const historia = await tekst(strona.locator("#widok"));
+  wynik("hooki: „Historia i cofanie” otwiera historię z filtrem „Reguły hooków”", (await strona.getByRole("button", { name: /^Reguły hooków \(1\)/ }).getAttribute("aria-pressed")) === "true"
+    && !/narzędzia MCP — danaco-lex/.test(historia), historia.slice(0, 400));
+  await strona.getByRole("button", { name: "Pokaż różnice" }).first().click();
+  await strona.locator(".config-historia-zasobow-roznice").waitFor({ timeout: 8000 });
+  wynik("hooki: historia pokazuje różnice zapisu i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator(".config-historia-zasobow-roznice"))) && (await strona.getByRole("button", { name: "Cofnij…" }).count()) === 1);
+  await strona.getByRole("button", { name: /^Wszystkie \(2\)/ }).click();
+  wynik("historia: filtr „Wszystkie” pokazuje zmiany wszystkich rodzajów", /narzędzia MCP — danaco-lex/.test(await tekst(strona.locator("#widok"))));
+  await dostepnosc(strona, "historia zmian z filtrem");
   wynik("hooki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }

@@ -27,6 +27,13 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   const { odpowiedz, licznik, scenariusz } = pomocnicy;
   licznik.narzedzia = licznik.narzedzia || { testy: 0, przygotowania: [], wykonania: 0 };
   const l = licznik.narzedzia;
+  if (adres === "/api/pliki/sprawdz") {
+    l.kontrole = (l.kontrole || 0) + 1;
+    const tresc = String((cialo && cialo.tresc) || "");
+    const blad = tresc.includes("{{");
+    odpowiedz(zadanie, wynik, 200, { ok: true, kontrola: blad ? { rodzaj: "yaml", ok: false, komunikat: "niezamknięty nawias klamrowy", wiersz: tresc.split("\n").findIndex((w) => w.includes("{{")) + 1 } : { rodzaj: null, ok: true } });
+    return true;
+  }
   if (adres === "/api/polaczenia/testuj") {
     l.testy += 1;
     if (scenariusz.polaczenia === "blad") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "serwer-niedostepny", komunikat: "Serwer danaco-server nie odpowiedział na polecenie." }) || true;
