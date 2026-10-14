@@ -832,6 +832,27 @@ class TestBramyPrzezGniazdo(PodstawaSerwera):
         self.serwer.server_close()
         self.assertFalse(self.gniazdo.exists())
 
+    def utworz_gniazdo_bez_roota(self, chown: mock.Mock) -> Path:
+        sciezka = self.katalog / "brama-bez-roota.sock"
+        with mock.patch.object(serwer.os, "geteuid", return_value=976), mock.patch.object(serwer.os, "chown", chown), \
+                mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=4242)):
+            gniazdo = serwer.SerwerHTTPGniazdo(sciezka, self.usluga, "caddy")
+        self.addCleanup(gniazdo.server_close)
+        return sciezka
+
+    def test_bez_roota_zmienia_tylko_grupe_i_daje_0660(self) -> None:
+        chown = mock.Mock()
+        sciezka = self.utworz_gniazdo_bez_roota(chown)
+        chown.assert_called_once_with(sciezka, -1, 4242)
+        self.assertEqual(sciezka.stat().st_mode & 0o777, 0o660)
+
+    def test_bez_roota_odmowa_chown_zostawia_0600_i_zapisuje_w_dzienniku(self) -> None:
+        with mock.patch.object(serwer.dziennik, "ostrzezenie") as ostrzezenie:
+            sciezka = self.utworz_gniazdo_bez_roota(mock.Mock(side_effect=PermissionError(1, "Operation not permitted")))
+        self.assertEqual(sciezka.stat().st_mode & 0o777, 0o600)
+        ostrzezenie.assert_called_once()
+        self.assertIn("grupy „caddy”", ostrzezenie.call_args.args[0])
+
 
 class TestAplikacjiIPowiadomien(PodstawaSerwera):
     """Pliki aplikacji instalowanej są jawne; trasy powiadomień wymagają sesji i działają na profilu właściciela."""

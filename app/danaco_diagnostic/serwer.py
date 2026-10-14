@@ -1839,9 +1839,18 @@ class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
             gid = grp.getgrnam(grupa).gr_gid
         except KeyError:
             gid = None
-        if gid is not None and os.geteuid() == 0:
-            os.chown(sciezka, 0, gid)
-        os.chmod(sciezka, 0o660 if gid is not None else 0o600)
+        grupa_ustawiona = False
+        if gid is not None:
+            try:
+                # Root ustawia też właściciela; proces bez roota zmienia tylko grupę (wolno, gdy należy do grupy lub ma CAP_CHOWN).
+                os.chown(sciezka, 0 if os.geteuid() == 0 else -1, gid)
+                grupa_ustawiona = True
+            except OSError as blad:
+                dziennik.ostrzezenie(f"Gniazdo bramy {sciezka}: nie udało się ustawić grupy „{grupa}” ({blad}); gniazdo zostaje 0600 "
+                                     "i Caddy nie ma do niego dostępu — dodaj konto usługi do grupy (SupplementaryGroups).")
+        elif grupa:
+            dziennik.ostrzezenie(f"Gniazdo bramy {sciezka}: grupa „{grupa}” nie istnieje; gniazdo zostaje 0600.")
+        os.chmod(sciezka, 0o660 if grupa_ustawiona else 0o600)
 
     def get_request(self) -> tuple[Any, Any]:
         polaczenie, _ = self.socket.accept()
