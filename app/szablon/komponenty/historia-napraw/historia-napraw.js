@@ -53,6 +53,7 @@ const NAZWY_AKCJI = {
   "terminal-otwarcie": "Otwarcie terminala", "terminal-zamkniecie": "Zamknięcie terminala",
   "zapamietaj-wzorzec-dostepu": "Zapamiętanie wzorca dostępu", "przywroc-dostep": "Przywrócenie dostępu", "przywroc-klucze-ssh": "Przywrócenie kluczy SSH",
   "uruchom-ponownie-tunel": "Ponowne uruchomienie tunelu", "usun-obcy-klucz": "Usunięcie obcego klucza",
+  "testuj-polaczenia": "Test połączeń", "napraw-polaczenia": "Naprawa połączeń",
   "utworz-konto": "Założenie konta", "zablokuj-konto": "Zablokowanie konta", "odblokuj-konto": "Odblokowanie konta", "dodaj-konto-do-grupy": "Dodanie konta do grupy", "usun-konto-z-grupy": "Usunięcie konta z grupy",
   "przeladuj-caddy": "Przeładowanie Caddy", "pomiar-katalogu": "Pomiar katalogu", "uruchom-kontener": "Uruchomienie kontenera", "zatrzymaj-kontener": "Zatrzymanie kontenera", "restartuj-kontener": "Ponowne uruchomienie kontenera",
   "dodaj-regule-zapory": "Dodanie reguły zapory", "usun-regule-zapory": "Usunięcie reguły zapory",
@@ -114,7 +115,7 @@ const AKCJE_SERWERA_HISTORII = ["dodanie-serwera", "wylaczenie-serwera", "wlacze
 
 const OBSZARY_AKCJI = {
   "zakoncz-proces": "procesy", "zakoncz-pozostalosci": "procesy", "porzadek-procesow": "procesy", "pomiar-katalogu": "dyski",
-  "sprawdz-dostep": "dostep", "zapamietaj-wzorzec-dostepu": "dostep", "przywroc-dostep": "dostep", "przywroc-klucze-ssh": "dostep", "uruchom-ponownie-tunel": "dostep", "usun-obcy-klucz": "dostep",
+  "sprawdz-dostep": "dostep", "zapamietaj-wzorzec-dostepu": "dostep", "przywroc-dostep": "dostep", "przywroc-klucze-ssh": "dostep", "uruchom-ponownie-tunel": "dostep", "usun-obcy-klucz": "dostep", "testuj-polaczenia": "polaczenia", "napraw-polaczenia": "polaczenia",
   "sprawdz-aktualizacje": "aktualizacje", "aktualizuj-bezpieczenstwa": "aktualizacje", "aktualizuj-wszystkie": "aktualizacje",
   "utworz-konto": "konta", "zablokuj-konto": "konta", "odblokuj-konto": "konta", "dodaj-konto-do-grupy": "konta", "usun-konto-z-grupy": "konta",
   "dodaj-regule-zapory": "zapora", "usun-regule-zapory": "zapora", "zablokuj-adres-w-zaporze": "zapora", "zdejmij-blokade-fail2ban": "zapora", "dodaj-klucz-ssh": "dostep",

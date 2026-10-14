@@ -396,7 +396,7 @@ class Akcje:
             return self.polaczenia_lokalnie()
         if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
             raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": polaczenia.AKCJA_TESTU, "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
+        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "testuj-polaczenia", "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
         return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
 
     def _plan_naprawy_polaczen(self, cel: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
