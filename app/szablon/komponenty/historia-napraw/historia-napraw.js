@@ -74,6 +74,8 @@ const NAZWY_AKCJI = {
   "usun-katalog": "Usunięcie katalogu do kosza",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
+  "run-order": "Zlecenie w kolejce silnika", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
+  "message-agent": "Wiadomość do agenta", "stop-all-agents": "Zatrzymanie agentów",
   "release-prepare": "Przygotowanie wersji do wydania", "release-run": "Wydanie wersji na produkcję", "release-rollback": "Cofnięcie produkcji do poprzedniej wersji", "push-main": "Push main do GitHuba", "releases-check": "Kontrola gotowości wydania",
   "zablokuj-adres-w-zaporze": "Zablokowanie adresu w zaporze", "zdejmij-blokade-fail2ban": "Zdjęcie blokady Fail2ban", "dodaj-klucz-ssh": "Dodanie klucza SSH",
   "usun-konto": "Usunięcie konta", "ustaw-haslo-konta": "Ustawienie hasła konta",
@@ -121,6 +123,7 @@ const OBSZARY_AKCJI = {
   "usun-katalog": "dyski",
   "usun-kontener": "kontenery", "wstrzymaj-kontener": "kontenery", "wznow-kontener": "kontenery", "uruchom-maszyne": "maszyny", "pobierz-wyniki-maszyny": "maszyny",
   "wycisz-alarm": "alarmy", "zdejmij-wyciszenie-alarmu": "alarmy",
+  "run-order": "sesje", "pause-order": "sesje", "resume-order": "sesje", "stop-order": "sesje", "takeover-order": "sesje", "message-agent": "sesje", "stop-all-agents": "sesje",
   "release-prepare": "aktualizacje", "release-run": "aktualizacje", "release-rollback": "aktualizacje", "push-main": "aktualizacje", "releases-check": "aktualizacje",
 };
 

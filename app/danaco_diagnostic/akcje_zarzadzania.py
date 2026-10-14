@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, releases_actions, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, releases_actions, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -24,6 +24,8 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(config_wersje.AKCJE, config_wersje),
     # F-B4: wydania z panelu (przygotuj, wydaj, cofnij, push main) — tylko na serwerze z projektem.
     **dict.fromkeys(releases_actions.AKCJE, releases_actions),
+    # F-B3: Centrum zleceń agentów (start do kolejki silnika, wstrzymanie, zatrzymanie, przejęcie, wiadomość, wyłącznik awaryjny).
+    **dict.fromkeys(orders_actions.AKCJE, orders_actions),
     # F-B2: edytor hooków (wyłącznik awaryjny i wznowienie reguły).
     **dict.fromkeys(config_hooks_akcje.AKCJE, config_hooks_akcje),
 }

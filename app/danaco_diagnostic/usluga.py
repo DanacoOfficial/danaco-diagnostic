@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import dyski_szczegoly, pamiec_procesu, punkty_kopii
+from . import dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
 from . import stan as modul_stanu
 from .akcje import Akcje
 from .aplikacja import Aplikacja
@@ -51,6 +51,7 @@ ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
 LIMIT_KONCZENIA_WATKOW_S = 5.0
 # Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
 CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S = 60
+CO_ILE_NADZOR_ZLECEN_S = 5
 # Odmontowanie przy zatrzymaniu mieści się w domyślnym TimeoutStopSec (90 s) razem z kończeniem wątków.
 LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S = 30.0
 
@@ -293,6 +294,16 @@ class Usluga:
                 dziennik.blad_zrodla("punkty-kopii", blad)
             self._zatrzymaj.wait(CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S)
 
+    def _petla_nadzoru_zlecen(self) -> None:
+        """Centrum zleceń (F-B3): co 5 s odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole."""
+        nadzor = orders_supervision.Nadzor(orders.CACHE, self.ustawienia.katalog_danych)
+        while not self._zatrzymaj.is_set():
+            try:
+                nadzor.krok()
+            except Exception as blad:  # noqa: BLE001 — błąd jednego przebiegu nie zatrzymuje nadzoru
+                dziennik.blad_zrodla("zlecenia-nadzor", blad)
+            self._zatrzymaj.wait(CO_ILE_NADZOR_ZLECEN_S)
+
     def _uruchom_watek(self, cel: Any, nazwa: str) -> threading.Thread:
         watek = threading.Thread(target=cel, name=nazwa, daemon=True)
         watek.start()
@@ -322,6 +333,7 @@ class Usluga:
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
+        self._uruchom_watek(self._petla_nadzoru_zlecen, "zlecenia-nadzor")
         self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
         self.odwiedziny.uruchom()
         self.config.uruchom()

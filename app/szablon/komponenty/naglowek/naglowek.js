@@ -8,6 +8,7 @@ import {
   adresDodawaniaSerwera,
   adresKonfiguracji,
   adresKosztow,
+  adresZlecen,
   adresObszaru,
   adresPlikow,
   adresPomocy,
@@ -62,7 +63,7 @@ function tematTrasy(t) {
   if (w === "brak") return null;
   if (w.startsWith("poczta")) return "poczta";
   if (w === "strony" || w === "cel-strony" || w.startsWith("odwiedziny")) return "witryny";
-  if (w === "pomoc" || w === "profil" || w === "konfiguracja" || w === "wydania" || w === "koszty" || w.startsWith("danaco-config")) return "narzedzia";
+  if (w === "pomoc" || w === "profil" || w === "konfiguracja" || w === "wydania" || w === "koszty" || w === "zlecenia" || w.startsWith("danaco-config")) return "narzedzia";
   if (w === "pliki" || w === "edycja") return "pliki";
   return TEMAT_OBSZARU[t.obszar] || "serwery";
 }
@@ -94,6 +95,7 @@ export function modelNawigacji() {
     pozycje: [
       poz("Wydania", "Wydanie, cofnięcie i push.", adresWydan(), t.widok === "wydania"),
       poz("Koszty", "Konta modelu i limity.", adresKosztow(), t.widok === "koszty"),
+      poz("Zlecenia", "Agenci w tle i zespoły.", adresZlecen(), t.widok === "zlecenia"),
     ],
   };
   model.serwery = {
