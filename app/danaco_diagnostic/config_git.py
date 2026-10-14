@@ -116,10 +116,11 @@ def blokada_zapisu(u: Ustawienia) -> Iterator[None]:
         os.close(deskryptor)
 
 
-# Projekt `danaco-official` (Danaco Official) ma w nazwie przedrostek `danaco-`, więc jego katalogi to `danaco-official`
-# i `danaco-official-config`, a nie `danaco-danaco-official[-config]`: jedyny wyjątek od konwencji `danaco-<projekt>[-config]`
-# (zgodnie z `danaco-code-cli-config/code-cli/miejsca.py`).
-PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE = ("danaco-official",)
+# Projekty `danaco-official` (Danaco Official) i `danaco-too` (Danaco Too) mają w nazwie przedrostek `danaco-`, więc ich katalogi
+# to `danaco-official[-config]` i `danaco-too[-config]`, a nie `danaco-danaco-…`: wyjątki od konwencji `danaco-<projekt>[-config]`
+# — ta sama lista co `miejsca.PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE` w `danaco-code-cli-config/code-cli/miejsca.py` (bez `danaco-too`
+# panel rejestrował miejsce jako `too/voice`, a uruchomienia przyznające się do `danaco-too/voice` trafiały poza rejestr).
+PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE = ("danaco-official", "danaco-too")
 
 
 def czlon_katalogu(projekt: str) -> str:
