@@ -19,7 +19,9 @@ export const ROZDZIALY_POMOCY = [
 
 const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadanie", kontenery: "kontener", maszyny: "maszyna", sesje: "sesja", alarmy: "alarm" };
 
-const GLEBOKOSC = { pulpit: 0, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+export const KARTY_KOSZTOW = ["konta", "zuzycie", "limity"];
+
+const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
 
 export function segment(t) {
   return encodeURIComponent(String(t));
@@ -46,6 +48,10 @@ export function adresAlarmu(n, a) { return adresObszaru(n, "alarmy") + "/" + seg
 export function adresGrupy(n, g) { return adresObszaru(n, "pamiec", "grupy") + "/" + segment(g.rodzaj + ":" + g.nazwa); }
 
 export function adresDanacoConfig(karta) { return "#/danaco-config" + (karta && karta !== "uruchomienia" ? "/" + karta : ""); }
+
+export function adresWydan() { return "#/wydania"; }
+
+export function adresKosztow(karta) { return "#/koszty" + (karta && karta !== "konta" ? "/" + karta : ""); }
 
 export function adresMiejscaConfig(identyfikator, edycja) { return "#/danaco-config/miejsce/" + segment(identyfikator) + (edycja ? "/edycja" : ""); }
 
@@ -142,6 +148,11 @@ function rozbierzTrase(hash) {
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
   if (cz[0] === "odwiedziny") return rozbierzOdwiedziny(cz, zapytanieAdresu, brak);
+  if (cz[0] === "wydania" && cz.length === 1) return { widok: "wydania", klucz: "wydania" };
+  if (cz[0] === "koszty" && cz.length <= 2) {
+    const karta = cz[1] || "konta";
+    return KARTY_KOSZTOW.includes(karta) ? { widok: "koszty", karta, klucz: "koszty|" + karta } : brak;
+  }
   if (cz[0] === "profil" && cz.length === 1) return { widok: "profil", klucz: "profil" };
   if (cz[0] === "strony" && cz.length === 1) return { widok: "strony", klucz: "strony" };
   if (cz[0] === "strony" && cz.length === 2) return { widok: "cel-strony", id: cz[1], klucz: "cel-strony|" + cz[1] };

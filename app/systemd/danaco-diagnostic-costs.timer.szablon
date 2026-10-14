@@ -1,0 +1,11 @@
+[Unit]
+Description=danaco-diagnostic: agregacja kosztów co 5 minut
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+Unit=danaco-diagnostic-costs.service
+
+[Install]
+WantedBy=timers.target

@@ -12,6 +12,7 @@ konto `admin` (instalacja, testy).
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
+| `danaco-diagnostic-release-job` | opakowanie zadania wydania z panelu (F-B4): blokada `flock`, stan zadania w `releases/rollback/zadania/<id>.json` i dziennik; uruchamia je panel przez `systemd-run --uid=admin` | admin | tak |
 | `danaco-diagnostic-wydanie` | wydania: wersja przyrostowa, staging z testem od początku do końca (z `--bez-testow` tylko lekka kontrola), produkcja, kontrola produkcji z powrotem do poprzedniej wersji i alarmem przy błędzie, cofnięcie (`wydaj`, `cofnij`, `lista`) | admin | tak |
 | `danaco-diagnostic-zainstaluj` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie | admin | tak |
 | `asystent/` | domyślna instrukcja systemowa asystenta AI (konfigurację Code CLI daje miejsce `diagnostic/asystent` w `danaco-config`) — opis w `asystent/README.md` | admin | tak |

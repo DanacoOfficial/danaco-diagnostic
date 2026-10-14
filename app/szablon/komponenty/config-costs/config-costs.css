@@ -1,0 +1,33 @@
+@layer aplikacja {
+  .config-costs-karty ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 16px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--linia-mocna); }
+  .config-costs-karta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--tekst-2); font-weight: 600; text-decoration: none; }
+  .config-costs-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
+  .config-costs-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
+  .config-costs-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
+  .config-costs-konta { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 16px; }
+  .config-costs-konto { border: 1px solid var(--linia); border-radius: var(--promien-karty); background: var(--powierzchnia); padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
+  .config-costs-konto-zajete { background: var(--powierzchnia-2); }
+  .config-costs-konto-naglowek { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .config-costs-konto-nazwa { margin: 0; font-size: 1rem; color: var(--tekst-silny); }
+  .config-costs-okno { display: grid; grid-template-columns: 5.5rem 1fr 3rem; gap: 10px; align-items: center; }
+  .config-costs-liczba { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .config-costs-filtry { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+  .config-costs-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .config-costs-tabela th, .config-costs-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); overflow-wrap: anywhere; }
+  .config-costs-tabela td.config-costs-liczba, .config-costs-tabela th.config-costs-liczba { text-align: right; }
+  .config-costs-limity { display: grid; margin: 0; padding: 0; list-style: none; }
+  .config-costs-limity li { display: grid; grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 2fr) minmax(7rem, auto) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+  .config-costs-limity li:last-child { border-bottom: 0; }
+  .config-costs-grupa { border: 1px solid var(--linia); border-radius: var(--promien-faktow); margin: 12px 0; padding: 8px 16px 16px; }
+  .config-costs-grupa legend { padding: 0 8px; font-weight: 600; color: var(--tekst-silny); }
+  .config-costs-pola { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 12px 16px; }
+  .config-costs-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-costs-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  @media (max-width: 700px) {
+    .config-costs-limity li { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) {
+    .config-costs-konto, .config-costs-grupa { border-color: CanvasText; }
+    .config-costs-tabela th, .config-costs-tabela td { border-color: CanvasText; }
+  }
+}

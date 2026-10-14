@@ -26,7 +26,15 @@ KATALOG_KOMPONENTOW = "komponenty"
 PLIKI_INTERFEJSU = {".html", ".css", ".js"}
 KATALOGI_POZA_INTERFEJSEM = {"edytor", "terminal", "aplikacja", "zasoby"}
 
+# Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony, B5 planu części B).
+PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
+    "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js"),
+}
+WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
+WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)
+
 _pamiec: dict[Path, tuple[tuple[tuple[str, int, int], ...], str]] = {}
+_pamiec_pakietow: dict[tuple[Path, str], tuple[tuple[tuple[str, int, int], ...], str]] = {}
 
 
 def _wewnatrz(korzen: Path, sciezka: Path) -> Path:
@@ -52,8 +60,10 @@ def zwez_css(css: str) -> str:
     return WZORZEC_PUSTYCH_WIERSZY.sub("\n", WZORZEC_WCIECIA_CSS.sub("", bez_komentarzy)).strip("\n")
 
 
-def zloz_modul_es(korzen: Path, wejscia: list[Path]) -> str:
-    """Treść modułów ES złożona w jeden skrypt: moduły w kolejności wczytywania, bez importów i słów `export`."""
+def zloz_modul_es(korzen: Path, wejscia: list[Path], pominiete: frozenset[Path] = frozenset(), wypisane: list[Path] | None = None) -> str:
+    """Treść modułów ES złożona w jeden skrypt: moduły w kolejności wczytywania, bez importów i słów `export`.
+
+    `pominiete` to moduły, które są już w innym skrypcie (nie trafiają do wyniku i nie są przeglądane w głąb); `wypisane` dostaje moduły wpisane do wyniku w kolejności."""
     zlozone: list[str] = []
     stan: dict[Path, str] = {}
 
@@ -62,6 +72,9 @@ def zloz_modul_es(korzen: Path, wejscia: list[Path]) -> str:
         if plik in stan:
             return
         stan[plik] = "w toku"
+        if plik in pominiete:
+            stan[plik] = "gotowy"
+            return
         tekst = _czytaj(korzen, plik)
         for import_ in WZORZEC_IMPORTU.finditer(tekst):
             odwiedz(plik.parent / import_.group(1))
@@ -72,10 +85,54 @@ def zloz_modul_es(korzen: Path, wejscia: list[Path]) -> str:
             raise ValueError(f"Szablon strony jest uszkodzony: nieobsługiwany import lub eksport w {plik.relative_to(korzen)}, wiersz {wiersz}.")
         stan[plik] = "gotowy"
         zlozone.append(tekst.strip("\n"))
+        if wypisane is not None:
+            wypisane.append(plik)
 
     for wejscie in wejscia:
         odwiedz(wejscie)
     return "\n\n".join(zlozone)
+
+
+def _zloz_glowny_program(korzen: Path, moduly: list[str]) -> tuple[str, list[Path]]:
+    wypisane: list[Path] = []
+    return zloz_modul_es(korzen, [korzen / m for m in moduly], wypisane=wypisane), wypisane
+
+
+def _importy_nazwane(korzen: Path, plik: Path) -> list[tuple[list[str], Path]]:
+    """Importy nazwane modułu: (nazwy, moduł źródłowy); `as` w importach pakietów nie jest obsługiwane."""
+    wynik = []
+    for trafienie in WZORZEC_IMPORTU_NAZWANEGO.finditer(_czytaj(korzen, plik)):
+        nazwy = [n.strip() for n in trafienie.group(1).split(",") if n.strip()]
+        if any(" as " in n for n in nazwy):
+            raise ValueError(f"Szablon strony jest uszkodzony: import z aliasem w pakiecie na żądanie ({plik.relative_to(korzen)}).")
+        wynik.append((nazwy, _wewnatrz(korzen, plik.parent / trafienie.group(2))))
+    return wynik
+
+
+def _wejscia_pakietu(korzen: Path, nazwa: str) -> list[Path]:
+    return [korzen / sciezka for sciezka in PAKIETY_NA_ZADANIE[nazwa] if (korzen / sciezka).is_file()]
+
+
+def _symbole_pakietu(korzen: Path, nazwa: str, glowne: set[Path]) -> tuple[list[str], list[Path]]:
+    """Nazwy z programu głównego, których potrzebuje pakiet (importy jego modułów z modułów programu), i moduły wchodzące do pakietu."""
+    wypisane: list[Path] = []
+    zloz_modul_es(korzen, _wejscia_pakietu(korzen, nazwa), pominiete=frozenset(glowne), wypisane=wypisane)
+    symbole: list[str] = []
+    for plik in wypisane:
+        for nazwy, zrodlo in _importy_nazwane(korzen, plik):
+            if zrodlo in glowne:
+                symbole += [n for n in nazwy if n not in symbole]
+    return symbole, wypisane
+
+
+def _tekst_pakietu(korzen: Path, nazwa: str, glowne: set[Path]) -> str:
+    symbole, wypisane = _symbole_pakietu(korzen, nazwa, glowne)
+    kod = zloz_modul_es(korzen, _wejscia_pakietu(korzen, nazwa), pominiete=frozenset(glowne))
+    wejscia = set(_wejscia_pakietu(korzen, nazwa))
+    wyeksportowane = [n for plik in wypisane if plik in wejscia for n in WZORZEC_NAZWY_EKSPORTU.findall(_czytaj(korzen, plik))]
+    przypisanie = "const { " + ", ".join(symbole) + " } = S;\n\n" if symbole else ""
+    return (f'(globalThis.DanacoPakiety = globalThis.DanacoPakiety || {{}})["{nazwa}"] = function (S) {{\n"use strict";\n\n{przypisanie}{kod}\n\n'
+            f'return {{ {", ".join(wyeksportowane)} }};\n}};\n')
 
 
 WZORZEC_IMPORTU_Z_NAZWAMI = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";[ \t]*\n?', re.MULTILINE)
@@ -171,7 +228,12 @@ def _zloz(index: Path) -> str:
             return f"<style>\n{css}\n</style>\n"
         tekst = WZORZEC_ARKUSZA.sub(styl, tekst)
     if moduly:
-        program = zloz_modul_es(korzen, [korzen / m for m in moduly])
+        program, wypisane = _zloz_glowny_program(korzen, moduly)
+        if "SYMBOLE_PAKIETOW" in program:
+            # Pakiety na żądanie dostają z programu głównego tylko nazwy, których potrzebują (rejestr wypełniany po załadowaniu wszystkich modułów).
+            symbole = sorted({n for nazwa in PAKIETY_NA_ZADANIE for n in _symbole_pakietu(korzen, nazwa, set(wypisane))[0]})
+            if symbole:
+                program += "\n\nObject.assign(SYMBOLE_PAKIETOW, { " + ", ".join(symbole) + " });"
         skrypt = f'<script id="program">\n(function () {{\n"use strict";\n\n{program}\n}})();\n</script>\n'
         if not WZORZEC_STANU.search(tekst):
             skrypt = ZNACZNIK_STANU + skrypt
@@ -199,6 +261,25 @@ def _odciski(korzen: Path) -> tuple[tuple[str, int, int], ...]:
                 continue
             wynik.append((str(plik), opis.st_size, opis.st_mtime_ns))
     return tuple(sorted(wynik))
+
+
+def zloz_pakiet(index: Path | str, nazwa: str) -> str:
+    """Pakiet na żądanie (`PAKIETY_NA_ZADANIE`): moduły spoza programu głównego jako funkcja `S => ({…})`, która dostaje z programu głównego potrzebne nazwy
+    (`SYMBOLE_PAKIETOW`). Strona pobiera go dopiero po wejściu na widok pakietu i uruchamia jako skrypt z adresu blob:; ciężar widoków, których nie otwarto,
+    nie wchodzi do strony głównej. Wynik jest pamiętany do zmiany któregoś z plików interfejsu."""
+    if nazwa not in PAKIETY_NA_ZADANIE:
+        raise KeyError(nazwa)
+    index = Path(index)
+    korzen = index.parent.resolve()
+    odciski = _odciski(korzen)
+    wpis = _pamiec_pakietow.get((index, nazwa))
+    if wpis is not None and wpis[0] == odciski:
+        return wpis[1]
+    moduly = WZORZEC_MODULU.findall(index.read_text(encoding="utf-8"))
+    _, wypisane = _zloz_glowny_program(korzen, moduly)
+    wynik = _tekst_pakietu(korzen, nazwa, set(wypisane))
+    _pamiec_pakietow[(index, nazwa)] = (odciski, wynik)
+    return wynik
 
 
 def zloz_szablon(index: Path | str) -> str:

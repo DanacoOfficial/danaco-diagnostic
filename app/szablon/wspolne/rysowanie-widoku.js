@@ -21,6 +21,7 @@ import { pobierzHistorieAlarmowGdyPotrzebna } from "../komponenty/alarmy-dzialan
 import { pobierzDziennikGdyPotrzebny } from "../komponenty/historia-napraw/historia-napraw.js";
 import { pobierzObszarZarzadzania } from "./zarzadzanie.js";
 import { pobierzDaneConfig } from "./config-dane.js";
+import { pobierzZPakietuNaZadanie } from "./pakiet-na-zadanie.js";
 import { bezpiecznie } from "./rejestr-obszarow.js";
 import { kolejnoscSerwerow, wylaczony } from "./serwery.js";
 import { pobierzSzczegolyStronGdyPotrzebne } from "../komponenty/strony/strony.js";
@@ -119,6 +120,7 @@ export function rysujWidok(o) {
   odswiezZywotnoscProcesow(t);
   pobierzSesjeClaude(t);
   pobierzDaneConfig(t);
+  pobierzZPakietuNaZadanie(t);
 }
 
 export function odswiezWidok() {

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "limits.schema.json",
+  "title": "Limity pracy agentów (hooks/work-mode/limits.json)",
+  "x-adnotacja": "KOPIA ROBOCZA części B (F-B5). Właścicielem schematu jest część A (hooks/work-mode/contracts/limits.schema.json w danaco-config). Panel czyta najpierw plik z danaco-config, a tę kopię tylko wtedy, gdy tamtego jeszcze nie ma; po dostarczeniu schematu przez część A usunąć tę kopię.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-title": "Sesja",
+      "properties": {
+        "max_usd": { "type": "number", "minimum": 1, "maximum": 1000, "default": 100, "x-title": "Koszt jednej sesji (USD)", "description": "Po przekroczeniu praca sesji zostaje zatrzymana, powstaje limit-raport.md i sprawa l1." },
+        "max_turns": { "type": "integer", "minimum": 10, "maximum": 5000, "default": 1500, "x-title": "Tury jednej sesji", "description": "Najwięcej odpowiedzi modelu w jednej sesji." }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-title": "Agent w tle",
+      "properties": {
+        "max_usd": { "type": "number", "minimum": 0.5, "maximum": 500, "default": 15, "x-title": "Koszt jednego agenta (USD)", "description": "Domyślny budżet agenta w tle, gdy zlecenie nie podaje własnego." },
+        "max_turns": { "type": "integer", "minimum": 5, "maximum": 2000, "default": 200, "x-title": "Tury jednego agenta", "description": "Domyślna liczba tur agenta w tle." }
+      }
+    },
+    "day": {
+      "type": "object",
+      "additionalProperties": false,
+      "x-title": "Doba",
+      "properties": {
+        "max_usd": { "type": "number", "minimum": 5, "maximum": 5000, "default": 800, "x-title": "Koszt doby (USD)", "description": "Łączny koszt wszystkich sesji i agentów w ciągu doby (UTC)." }
+      }
+    },
+    "warn_ratio": { "type": "number", "minimum": 0.5, "maximum": 0.99, "default": 0.8, "x-title": "Próg ostrzeżenia", "description": "Od jakiego udziału limitu panel pokazuje alarm (domyślnie 80 %); przy 100 % alarm jest krytyczny." }
+  }
+}

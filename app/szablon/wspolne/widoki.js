@@ -10,6 +10,7 @@ import { widokCelStrony, widokStrony } from "../komponenty/strony/strony.js";
 import { widokPulpit } from "../komponenty/pulpit/pulpit.js";
 import { widokZakladkiConfig } from "../komponenty/zakladka-config/zakladka-config.js";
 import { widokMiejscaConfig } from "../komponenty/config-miejsce/config-miejsce.js";
+import { widokZPakietuNaZadanie } from "./pakiet-na-zadanie.js";
 import { widokEdycjiConfig } from "../komponenty/config-edycja/config-edycja.js";
 import { widokKonfiguracji } from "../komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js";
 import { widokSerwer } from "../komponenty/strona-serwera/strona-serwera.js";
@@ -57,6 +58,9 @@ export function zbudujWidok(t) {
     case "sesja": return widokSesja(t);
     case "alarm": return widokAlarm(t);
     case "grupa": return widokGrupa(t);
+    // Widoki „Wydania” i „Koszty” są w pakiecie na żądanie (poza stroną główną): pobiera go pierwsze wejście na ich trasę.
+    case "wydania": return widokZPakietuNaZadanie(t, "widokWydania", { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." });
+    case "koszty": return widokZPakietuNaZadanie(t, "widokKoszty", { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." });
     case "danaco-config": return widokZakladkiConfig(t);
     case "danaco-config-miejsce": return widokMiejscaConfig(t);
     case "danaco-config-edycja": return widokEdycjiConfig(t);
