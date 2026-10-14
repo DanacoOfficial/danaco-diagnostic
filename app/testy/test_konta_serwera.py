@@ -1,6 +1,7 @@
 import struct
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from danaco_diagnostic import konta_serwera as ks
@@ -399,6 +400,17 @@ class TestKontaNaDrugimSerwerze(PodstawaKont):
             with self.subTest(cel=cel):
                 tresc, podpis = self.uw.podpisz({"akcja": ks.ZABLOKUJ, "cel": cel, "tryb": "przygotuj"})
                 self.assertEqual(self.kod_bledu(odbiorca.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), kod)
+
+
+class TestKontNieusuwalnych(PodstawaKont):
+    def test_konta_projektow_i_programow_z_wykazu_kont_sa_krytyczne_przy_usuwaniu(self) -> None:
+        for nazwa in ("danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria", "danaco-official-agent", "danaco-pilot-poczta", "danaco-programy", "danaco-code-cli-brama"):
+            with self.subTest(konto=nazwa):
+                konto = SimpleNamespace(nazwa=nazwa, uid_liczba=1010)
+                self.assertIn("jest kontem właściciela albo usługi Danaco", ks.skutek_usuniecia_konta(self.u,konto))
+
+    def test_zwykle_konto_uzytkownika_nie_jest_nieusuwalne(self) -> None:
+        self.assertIsNone(ks.skutek_usuniecia_konta(self.u,SimpleNamespace(nazwa="jan", uid_liczba=1005)))
 
 
 if __name__ == "__main__":
