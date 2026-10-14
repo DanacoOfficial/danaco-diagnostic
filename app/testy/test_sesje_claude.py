@@ -375,7 +375,7 @@ class PodstawaAkcjiSesji(PodstawaAkcji):
         for _ in range(250):
             try:
                 stan = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split(") ")[1]
-            except FileNotFoundError:  # proces zniknął między kolejnymi odczytami — to oczekiwany wynik
+            except (FileNotFoundError, ProcessLookupError):  # proces zniknął między odczytami albo w trakcie odczytu — oczekiwany wynik
                 return True
             if stan.startswith("Z"):
                 return True
