@@ -82,7 +82,7 @@ const NAZWY_AKCJI = {
   "config-podglad": "Podgląd konfiguracji miejsca", "zapisz-konfiguracje-miejsca": "Zapis konfiguracji miejsca", "cofnij-zmiane-konfiguracji": "Cofnięcie zmiany konfiguracji",
   "opublikuj-konfiguracje": "Publikacja konfiguracji", "wdroz-konfiguracje-miejsca": "Wdrożenie konfiguracji miejsca",
   "config-podglad-zasobu": "Podgląd zmiany instrukcji, narzędzi albo polityki", "zapisz-zasob-konfiguracji": "Zapis zmiany instrukcji, narzędzi, polityki albo nowego miejsca", "wdroz-polityke-serwera": "Wdrożenie polityki serwera",
-  "model-account-reveal": "Odsłonięcie tokenu konta modelu", "model-account-token-set": "Zapis nowego tokenu konta modelu", "model-account-check": "Pomiar kont modelu na żądanie",
+  "model-account-reveal": "Odsłonięcie tokenu konta modelu", "model-account-token-set": "Zapis nowego tokenu konta modelu (we wszystkich kopiach na obu serwerach)", "model-account-check": "Pomiar kont modelu na żądanie", "model-account-oauth-start": "Rozpoczęcie logowania OAuth po nowy token konta modelu", "model-account-oauth-finish": "Nowy token konta modelu przez logowanie OAuth (zapis w kopiach na obu serwerach)",
   "rules-kill-switch": "Wyłącznik awaryjny reguł hooków", "rule-resume": "Wznowienie reguły hooków", "config-hooki-validate": "Walidacja reguł hooków", "config-hooki-trial": "Próba reguły hooków na zdarzeniu", "config-hooki-trial-24h": "Próba reguły hooków na transkryptach 24 h",
   "wroc-wersje-code-cli": "Powrót do poprzedniej wersji Code CLI", "przypnij-wersje-code-cli": "Przypięcie wersji Code CLI",
 };
