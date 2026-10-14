@@ -78,12 +78,22 @@ done
 
 sudo -n systemd-run --quiet --unit="$JEDNOSTKA" --collect --working-directory="$APLIKACJA" \
 	-E PYTHONDONTWRITEBYTECODE=1 -E DANACO_E2E_ZDALNY="$ZDALNY" /usr/bin/python3 "$APLIKACJA/testy/e2e/usluga_probna.py" "$ROBOCZY" "$PORT"
+WSTALA=0
 for _ in $(seq 1 120); do
 	if /usr/bin/python3 -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:$PORT/', timeout=2)" 2>/dev/null; then
+		WSTALA=1
 		break
 	fi
+	# Usługa próbna padła przy starcie (np. brak pliku ustawień po zmianie nazwy): nie ma na co czekać.
+	systemctl is-active --quiet "$JEDNOSTKA" || break
 	sleep 1
 done
+if [ "$WSTALA" != 1 ]; then
+	# Bez tego scenariusz zgłaszał tylko „page.goto: net::ERR_CONNECTION_REFUSED”; przyczyna jest w dzienniku jednostki.
+	echo "BŁĄD usługa próbna ($JEDNOSTKA) nie wstała na porcie $PORT — ostatnie wpisy jej dziennika:"
+	sudo -n journalctl -q --no-pager -u "$JEDNOSTKA" --since "-3min" -n 25 -o cat 2>/dev/null | sed 's/^/      /' || true
+	exit 1
+fi
 if [ "${DANACO_E2E_LEKKI:-0}" = 1 ]; then
 	# Wiersze „OK” i „BŁĄD” czyta `danaco-diagnostic-wydanie` tak samo jak ze scenariusza; kod wyjścia 1 przy każdym błędzie.
 	/usr/bin/python3 - "$PORT" <<'PY'
