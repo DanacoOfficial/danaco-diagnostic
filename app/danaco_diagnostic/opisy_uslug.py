@@ -173,7 +173,7 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-config-drift-check*", "infrastruktura", N, "Porównuje repozytoria konfiguracji obu serwerów i zgłasza rozjazdy."),
     ("danaco-password-sync*", "infrastruktura", N, "Rozsyła stan wspólnego hasła właściciela na pozostałe serwery."),
     ("danaco-secrets-index*", "infrastruktura", N, "Odświeża wykaz sekretów obu serwerów (bez wartości)."),
-    ("danaco-code-cli-automat*", "claude", N, "Automat wersji Code CLI: pobiera najnowszą wersję, testuje ją na staging i po zaliczonym teście wdraża na produkcję."),
+    ("danaco-code-cli-auto-update*", "claude", N, "Automat wersji Code CLI: pobiera najnowszą wersję, testuje ją na staging i po zaliczonym teście wdraża na produkcję."),
     ("danaco-code-cli-*", "claude", N, "Obsługa Code CLI na serwerze."),
     ("danaco-docker-firewall.service", "infrastruktura", S, "Zapora chroniąca porty kontenerów."),
     ("danaco-xvfb.service", "infrastruktura", N, "Niewidoczny ekran, na którym działają programy wymagające okna."),
