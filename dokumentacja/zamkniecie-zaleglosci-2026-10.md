@@ -41,3 +41,16 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 
 **Dowód z planu:** `curl -s -L https://danaco-group.pl/ | grep -c _o.js` → 1 (bez `-L` strona odpowiada 301 na adres z `www`).
 **Nie sprawdzone:** odczyt pomiaru w statystykach obszaru „Strony” — wymaga zalogowanej sesji właściciela (przeglądanie statystyk jest za logowaniem). Wydania witryn są poza programem.
+
+## Z08 — powiadomienie push na telefon: scenariusz odbioru
+**Stan:** mechanizm jest wydany (Web Push, VAPID, osobny stan wysyłek od e-maila) i pokryty testami jednostkowymi (`test_powiadomienia_push.py`, `test_powiadomienia_alarmow.py`); odbioru na prawdziwym telefonie właściciela nikt nie sprawdził. Sprawdzić może tylko Danaco Official, bo wymaga urządzenia.
+
+**Scenariusz odbioru (około 5 minut):**
+1. Na telefonie otwórz `https://diagnostyka.danaco-group.pl`, zaloguj się (hasło i odcisk palca albo kod z e-maila).
+2. iPhone (iOS 16.4 lub nowszy): „Udostępnij” → „Dodaj do ekranu początkowego”, otwórz aplikację z ekranu początkowego (w przeglądarce powiadomienia nie działają). Android (Chrome): menu → „Zainstaluj aplikację”.
+3. W aplikacji: Profil → sekcja „Telefon i powiadomienia” → „Włącz powiadomienia na tym urządzeniu” → zezwól w oknie systemu.
+4. Dotknij „Wyślij próbne powiadomienie”. **Oczekiwane:** w ciągu kilku sekund powiadomienie na ekranie blokady.
+5. Dotknij powiadomienia. **Oczekiwane:** aplikacja otwiera się na stronie diagnostyki.
+6. W liście urządzeń widać ten telefon; „Usuń” kasuje subskrypcję (kolejna próbka nie dociera).
+
+**Potwierdzenie dla Danaco Official:** wynik kroków 4 i 5 (dotarło / nie dotarło, czas). Gdy nie dotarło: sprawdź, że urządzenie jest na liście (krok 6), a w dzienniku akcji nie ma błędu wysyłki. Dalszy kanał (Danaco Too) należy do części C.
