@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
-import { KARTY_KOSZTOW, adresKosztow, adresPulpitu } from "../../wspolne/trasy.js";
+import { KARTY_KOSZTOW, adresKontModelu, adresKosztow, adresPulpitu } from "../../wspolne/trasy.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -74,6 +74,7 @@ function trescKont() {
       ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
       d.stare ? komunikat("uwaga", "Stan kont modelu jest starszy niż pół godziny.", null) : null,
       h("div", { klasa: "config-costs-konta", klucz: "konta|karty" }, tablica(d.konta).map(kartaKonta)),
+      h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — tokeny, organizacje i reguły przełączania kont."),
       h("p", { klasa: "k-maly", klucz: "konta|stopka" }, ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "."),
     ];
   });

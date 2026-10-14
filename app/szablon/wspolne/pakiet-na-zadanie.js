@@ -11,7 +11,7 @@ import { komunikat } from "../komponenty/komunikat/komunikat.js";
    potrzebuje (`SYMBOLE_PAKIETOW`, wypełniany przy składaniu strony). Pakiet ładuje się raz na sesję strony, po wejściu na jego trasę. */
 export const SYMBOLE_PAKIETOW = {};
 const pakietyNaZadanie = new Map();
-const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania", koszty: "pobierzKoszty", zlecenia: "pobierzZlecenia" };
+const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania", koszty: "pobierzKoszty", zlecenia: "pobierzZlecenia", "konta-modelu": "pobierzKontaModelu" };
 const PAKIET_NARZEDZI = "narzedzia";
 
 function polaczonyPakiety() {
