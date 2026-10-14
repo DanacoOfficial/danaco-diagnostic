@@ -1,4 +1,4 @@
-"""Wiersz polecenia procesu asystenta z miejsca Code CLI (`danaco-code-cli polecenie <projekt>/<miejsce>`).
+"""Wiersz polecenia procesu asystenta z miejsca Code CLI (`danaco-code-cli command <projekt>/<miejsce>`).
 
 Program, argumenty, zmienne środowiska i właściwości jednostki pochodzą z konfiguracji złożonej miejsca w `danaco-config`
 (profil wzorcowy `asystent-aplikacji` z plikiem miejsca). Program diagnostyczny dokłada tylko to, co zależy od rozmowy: plik instrukcji
@@ -107,7 +107,7 @@ def _blad_danych(miejsce: str, opis: str) -> BladMiejsca:
 
 
 def z_danych(dane: Any, miejsce: str) -> PolecenieMiejsca:
-    """Sprawdza wynik `danaco-code-cli polecenie` i zwraca go jako `PolecenieMiejsca`."""
+    """Sprawdza wynik `danaco-code-cli command` i zwraca go jako `PolecenieMiejsca`."""
     if not isinstance(dane, dict):
         raise _blad_danych(miejsce, "wynik nie jest obiektem JSON")
     program, argumenty, zmienne, jednostka = dane.get("program"), dane.get("argumenty"), dane.get("zmienne"), dane.get("jednostka")

@@ -7,7 +7,7 @@ Kolejność zapisu (każdy krok może zakończyć się odmową bez śladu w repo
 2. zapis (`zapisz`): blokada zapisu, kontrola stanu repozytorium (gałąź, brak trwającej operacji git, brak ręcznych zmian w katalogu
    miejsca), zgodność znacznika wersji, ponowne złożenie kandydata na bieżących plikach, zapis plików, zatwierdzenie z autorem
    (właściciel albo agent) w stopce, złożenie konfiguracji z próbą Code CLI; gdy próba się nie powiedzie, zmiana jest cofnięta
-   zatwierdzeniem odwracającym, a poprzednia działająca konfiguracja złożona zostaje (przywraca ją `danaco-code-cli zloz`);
+   zatwierdzeniem odwracającym, a poprzednia działająca konfiguracja złożona zostaje (przywraca ją `danaco-code-cli render`);
 3. publikacja (`opublikuj`): wypchnięcie zatwierdzenia do repozytorium zdalnego, z którego drugi serwer pobiera konfigurację
    (`wdroz`); niepowodzenie publikacji nie cofa zmiany, tylko jest zgłoszone w wyniku.
 """

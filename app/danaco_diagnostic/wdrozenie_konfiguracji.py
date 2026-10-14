@@ -27,7 +27,7 @@ TRYBY = ("sprawdz", "wdroz")
 
 @dataclass(frozen=True)
 class Narzedzia:
-    """Polecenia katalogu względem jego głównego katalogu. `obszar`: wdrożenie przyjmuje `--obszar <plik>`. Testy: `przedrostek_testow`
+    """Polecenia katalogu względem jego głównego katalogu. `obszar`: wdrożenie przyjmuje `--area <plik>`. Testy: `przedrostek_testow`
     to interpreter (jeśli jest), `skrypt_testow` skrypt katalogu (jeśli jest), nazwy wybranych testów dochodzą jako argumenty
     w jednym uruchomieniu; `komplet_bez_nazw` pomija nazwy, gdy wybrano wszystkie. `skrypty_testow` to osobne zestawy katalogu
     (nazwa testu i jego skrypt), uruchamiane każdy własnym poleceniem `sh <skrypt>` i liczone do `nazwy_testow`."""
@@ -53,12 +53,12 @@ NARZEDZIA = {
         komplet_bez_nazw=True, skrypty_testow=(("hooki-i-straze", "tests/danaco-hooki-testy"),)),
     "danaco-code-cli-config": Narzedzia(
         "deploy/danaco-code-cli-deploy", ("--check",), ("--deploy",), False, ("/usr/bin/python3", "-m", "unittest"), None,
-        ("tests.test_managed_settings", "tests.test_repository", "tests.test_deploy", "tests.test_skills", "standardy", "zarzadzane-wdroz"),
-        skrypty_testow=(("standardy", "tests/run-tests.sh"), ("zarzadzane-wdroz", "tests/test_managed_deploy.sh"))),
-    # Rejestracja serwerów MCP na kontach: `--sprawdz` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--obszar`.
-    "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-deploy", ("--sprawdz",), (), False, (), None, ()),
+        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_managed_settings", "standardy", "managed-deploy"),
+        skrypty_testow=(("standardy", "tests/run-tests.sh"), ("managed-deploy", "tests/test_managed_deploy.sh"))),
+    # Rejestracja serwerów MCP na kontach: `--check` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--area`.
+    "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-deploy", ("--check",), (), False, (), None, ()),
     # Ten sam katalog pod nową nazwą (D-21, `config_rejestr.katalog_mcp`): bez tego wpisu repozytorium nie pokazywało dla niego ani sprawdzenia, ani wdrożenia.
-    "danaco-mcp-programs-config": Narzedzia("deploy/danaco-mcp-deploy", ("--sprawdz",), (), False, (), None, ()),
+    "danaco-mcp-programs-config": Narzedzia("deploy/danaco-mcp-deploy", ("--check",), (), False, (), None, ()),
 }
 WZOR_TABLICY_TESTOW = re.compile(r"^WSZYSTKIE=\(([^)\n]*)\)", re.M)
 WZOR_NAZWY_TESTU = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")

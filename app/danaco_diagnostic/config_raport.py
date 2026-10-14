@@ -189,7 +189,7 @@ def _naruszenia_uruchomien(u: Ustawienia, wiersze: list[dict[str, Any]], teraz: 
             wynik.append({
                 "klucz": f"inaczej:{w['id']}", "rodzaj": "inaczej", "poziom": poziom, "od": w["ostatnie_uzycie"], "liczba": w["uruchomienia"]["niezgodne"], "miejsce": w["id"],
                 "tekst": f"Miejsce {w['id']} ({w['funkcja']}) działa inaczej niż jego konfiguracja: " + "; ".join(w["zgodnosc"]["powody"][:3]) + ".",
-                "rada": "Sprawdź w zakładce Danaco Config › Raport (nazwa miejsca), które elementy się różnią; popraw uruchomienie albo złóż konfigurację (danaco-code-cli zloz).",
+                "rada": "Sprawdź w zakładce Danaco Config › Raport (nazwa miejsca), które elementy się różnią; popraw uruchomienie albo złóż konfigurację (danaco-code-cli render).",
             })
     poza = [w for w in wiersze if w["zgodnosc"]["status"] == "poza-rejestrem" and swieze(w)]
     if poza:

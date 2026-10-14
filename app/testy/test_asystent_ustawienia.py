@@ -121,7 +121,7 @@ class TestPlikuUstawien(PodstawaUstawien):
         self.assertEqual(self.asystent.widok_stanu()["model"], "claude-opus-5-5")
 
     def test_widok_ustawien_bez_miejsca_pokazuje_przyczyne(self) -> None:
-        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
+        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli render diagnostic/asystent)\n")
         widok = self.asystent.widok_ustawien()
         self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("diagnostic/asystent", "admin"))
         self.assertIn("brak konfiguracji złożonej", widok["model"]["blad"])

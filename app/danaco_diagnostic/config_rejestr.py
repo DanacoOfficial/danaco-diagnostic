@@ -6,7 +6,7 @@ zarządzaną miejsca; schemat w `dokumentacja/danaco-code-cli-config/schemat-kon
 (`miejsce.json` i `tresc/*.md`). Obraz miejsca niesie `uklad`, `pliki` (wszystkie dziewięć plików, brak pliku = `{}`) i `pola` (= `miejsce.json`). Gdy to samo
 miejsce jest w obu układach (okres przenoszenia), obowiązuje nowy.
 
-Źródła są te same, które wypisują `danaco-code-cli miejsca` i `danaco-code-cli polecenie` (pliki `miejsce.json`, `tresc/*.md`,
+Źródła są te same, które wypisują `danaco-code-cli command` (pliki `miejsce.json`, `tresc/*.md`,
 `odcisk.json`, `polecenie.json` w magazynie serwera); moduł czyta je wprost, bez uruchamiania polecenia, bo format jest umową
 opisaną w `danaco-code-cli-config/docs/konfiguracja-code-cli.md` (rozdz. 7 i 8), a odczyt nie wymaga ścieżek wykonywalnych.
 Nic tu nie zapisuje do repozytorium ani do magazynu.

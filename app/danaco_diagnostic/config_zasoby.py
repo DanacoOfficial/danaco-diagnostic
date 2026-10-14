@@ -159,7 +159,7 @@ def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str], zapisane: li
 
 
 def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[str], str | None, str]:
-    """Składa miejsca po kolei prawdziwym `zloz` (z próbą); zwraca złożone, pierwsze miejsce, które nie przeszło, i ostatnie wiersze jego wyjścia."""
+    """Składa miejsca po kolei prawdziwym `render` (z próbą); zwraca złożone, pierwsze miejsce, które nie przeszło, i ostatnie wiersze jego wyjścia."""
     zlozone: list[str] = []
     for miejsce in miejsca:
         try:

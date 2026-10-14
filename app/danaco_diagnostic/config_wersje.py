@@ -1,7 +1,7 @@
 """Wersje Code CLI na serwerze dla zakładki Danaco Config: dane aktualizacji z `stan-automatu.json` i akcje „Wróć do poprzedniej” oraz
 ręczne przypięcie przetestowanej wersji.
 
-Automat (`danaco-code-cli automat`) pobiera, testuje w środowisku staging i po zaliczonym teście od razu przypina produkcję, więc przycisku
+Automat (`danaco-code-cli auto-update`) pobiera, testuje w środowisku staging i po zaliczonym teście od razu przypina produkcję, więc przycisku
 „Zainstaluj” nie ma: akcja `przypnij-wersje-code-cli` służy do ręcznego przypięcia wersji już przetestowanej w staging, gdy
 automat tego nie zrobił (stan `przetestowana-mozna-wdrozyc`). Pliku stanu moduł nie zmienia: zapisuje go wyłącznie `danaco-code-cli`.
 """
@@ -97,7 +97,7 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
         wynik.append({
             "klucz": aktualizacja["kod"], "poziom": "krytyczny", "od": automat.get("czas") or dane["zapisano"],
             "tekst": opisy[aktualizacja["kod"]] + (" Przyczyny: " + "; ".join(str(p) for p in przyczyny[:3]) + "." if przyczyny else ""),
-            "rada": "Szczegóły testu są w zakładce Danaco Config › Wersje Code CLI. Po poprawce uruchom ręcznie test staging (polecenie danaco-code-cli testuj przedsionek).",
+            "rada": "Szczegóły testu są w zakładce Danaco Config › Wersje Code CLI. Po poprawce uruchom ręcznie test staging (polecenie danaco-code-cli test staging).",
         })
     elif aktualizacja["przetestowana"] and aktualizacja["mozna_przypiac"]:
         od = unix_z_iso(aktualizacja["przetestowana_od"])
@@ -113,7 +113,7 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
         wynik.append({
             "klucz": "wymagana-kontrola", "poziom": "ostrzezenie", "od": wymog.get("od"),
             "tekst": "Po awaryjnym cofnięciu wersji Code CLI produkcja czeka na kontrolę: " + str(wymog.get("powod") or "brak opisu") + ".",
-            "rada": "Uruchom kontrolę produkcji: danaco-code-cli sprawdz produkcja.",
+            "rada": "Uruchom kontrolę produkcji: danaco-code-cli check production.",
         })
     return wynik
 

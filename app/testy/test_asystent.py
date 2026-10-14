@@ -631,12 +631,12 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn("sekretABCDEF99", wpis)
 
     def test_brak_zlozonego_miejsca_to_czytelny_blad_bez_uruchomienia(self) -> None:
-        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)\n")
+        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli render diagnostic/asystent)\n")
         zdarzenia = self.zdarzenia()
         self.assertEqual([z["typ"] for z in zdarzenia], ["start", "blad"])
         self.assertEqual(zdarzenia[-1]["kod"], "konfiguracja-asystenta")
         self.assertIn("miejsce diagnostic/asystent", zdarzenia[-1]["komunikat"])
-        self.assertIn("brak konfiguracji złożonej (danaco-code-cli zloz diagnostic/asystent)", zdarzenia[-1]["komunikat"])
+        self.assertIn("brak konfiguracji złożonej (danaco-code-cli render diagnostic/asystent)", zdarzenia[-1]["komunikat"])
         self.assertNotIn("danaco-code-cli: diagnostic", zdarzenia[-1]["komunikat"])
         self.assertEqual(self.uruchamiacz.polecenia, [])
         self.assertIn("konfiguracja Code CLI niedostępna", "\n".join(t for _, t in self.wpisy))

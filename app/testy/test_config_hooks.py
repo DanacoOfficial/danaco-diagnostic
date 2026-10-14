@@ -213,7 +213,7 @@ class NieblokowalneCele(Podstawa):
         return self.ocena(rules=[regula(**zmiany)])
 
     def test_wzorzec_wymieniajacy_cel_chroniony_jest_odrzucony(self) -> None:
-        for wartosci in (["danaco-diagnostic-wydanie"], ["danaco-config-deploy"], ["danaco-code-cli"], ["danaco-zarzadzane-wdroz"], ["danaco-haslo"], ["/usr/local/sbin/x", "danaco-diagnostic"]):
+        for wartosci in (["danaco-diagnostic-wydanie"], ["danaco-config-deploy"], ["danaco-code-cli"], ["danaco-managed-deploy"], ["danaco-haslo"], ["/usr/local/sbin/x", "danaco-diagnostic"]):
             with self.subTest(wartosci):
                 self.assertIn("nieblokowalny", self.komunikaty(self.blokada(pattern={"type": "program", "values": wartosci})))
 
