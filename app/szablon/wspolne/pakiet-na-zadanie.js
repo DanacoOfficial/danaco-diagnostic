@@ -23,6 +23,17 @@ export function pakietNaZadanieGotowy(nazwa) {
   return wpis && wpis.api ? wpis.api : null;
 }
 
+export function pakietNaZadanieBlad(nazwa) {
+  const wpis = pakietyNaZadanie.get(nazwa);
+  return wpis && wpis.blad ? wpis.blad : null;
+}
+
+/* Ponowna próba po błędzie (przycisk w widoku): zapomina wpis pakietu i rysuje widok od nowa. */
+export function ponowPakietNaZadanie(nazwa) {
+  pakietyNaZadanie.delete(nazwa);
+  odswiezWidok();
+}
+
 function uruchomSkrypt(adres) {
   return new Promise((rozwiaz, odrzuc) => {
     const skrypt = document.createElement("script");
@@ -59,13 +70,13 @@ export async function zaladujPakietNaZadanie(nazwa) {
 }
 
 /* Widok z pakietu albo, do czasu jego załadowania, szkielet strony z komunikatem. */
-export function widokZPakietuNaZadanie(t, funkcja, opis) {
-  const api = pakietNaZadanieGotowy(PAKIET_NARZEDZI);
+export function widokZPakietuNaZadanie(t, funkcja, opis, pakiet = PAKIET_NARZEDZI) {
+  const api = pakietNaZadanieGotowy(pakiet);
   if (api) return api[funkcja](t);
-  if (polaczonyPakiety()) zaladujPakietNaZadanie(PAKIET_NARZEDZI);
-  const wpis = pakietyNaZadanie.get(PAKIET_NARZEDZI);
+  if (polaczonyPakiety()) zaladujPakietNaZadanie(pakiet);
+  const wpis = pakietyNaZadanie.get(pakiet);
   return {
-    tytul: opis.h1, okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: opis.h1 }], kicker: "Narzędzia · Program", h1: opis.h1, lead: opis.lead,
+    tytul: opis.h1, okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: opis.h1 }], kicker: opis.kicker || "Narzędzia · Program", h1: opis.h1, lead: opis.lead,
     tresc: [!polaczonyPakiety() ? komunikat("info", opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
       : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
   };

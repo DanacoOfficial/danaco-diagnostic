@@ -10,7 +10,7 @@ from unittest import mock
 from danaco_diagnostic import serwer
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.aplikacja import PLIKI as PLIKI_APLIKACJI
-from danaco_diagnostic.aplikacja import Aplikacja, pakiet_hookow
+from danaco_diagnostic.aplikacja import Aplikacja
 from danaco_diagnostic.dodawanie_serwerow import DodawanieSerwerow
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.logowanie import Logowanie
@@ -893,14 +893,8 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.assertEqual((status, naglowki["cache-control"]), (200, "no-cache"))
         self.assertIn(b"@xterm/xterm 6.0.0 (MIT)", licencje)
 
-    def test_pakiet_karty_hooki_jawny_z_etagiem_i_trescia_zlozona_z_szablonu(self) -> None:
-        status, naglowki, tresc = self.zapytanie("GET", "/config-hooks.js")
-        self.assertEqual(status, 200)
-        self.assertTrue(naglowki["content-type"].startswith("text/javascript"), naglowki["content-type"])
-        self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-cache", "nosniff"))
-        self.assertIn("window.DanacoConfigHooks = function (api)", tresc.decode("utf-8"))
-        self.assertEqual(tresc.decode("utf-8"), pakiet_hookow(KATALOG_APLIKACJI / "szablon"))
-        self.assertEqual(self.zapytanie("GET", "/config-hooks.js", naglowki={"If-None-Match": naglowki["etag"]})[0], 304)
+    def test_pakiet_karty_hooki_idzie_wylacznie_przez_api_pakiet_a_nie_osobny_adres(self) -> None:
+        self.assertEqual(self.zapytanie("GET", "/config-hooks.js")[0], 404)
 
     def test_limit_zapisu_jest_mniejszy_niz_limit_bramy(self) -> None:
         self.assertLess(serwer.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)

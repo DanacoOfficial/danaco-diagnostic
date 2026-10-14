@@ -11,7 +11,6 @@ from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
 from danaco_diagnostic import akcje_zarzadzania, config_akcje, config_hooks, config_hooks_akcje, config_zakres, hook_engine, skladanie_interfejsu, strona
-from danaco_diagnostic.aplikacja import Aplikacja, pakiet_hookow
 from danaco_diagnostic.hook_engine import FakeHookEngine
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -556,39 +555,34 @@ SZABLON_STRONY = Path(__file__).resolve().parents[1] / "szablon"
 class PakietKarty(unittest.TestCase):
     """Kod karty „Hooki” nie jest w stronie głównej: usługa składa go w pakiet ładowany na żądanie (budżet bajtów strony), a strona dostarcza mu funkcje w obiekcie `api`."""
 
-    def test_pakiet_bierze_ze_strony_dokladnie_te_nazwy_ktore_strona_mu_daje(self) -> None:
+    def test_karta_uzywa_jedynego_mechanizmu_pakietow_na_zadanie(self) -> None:
+        self.assertIn("hooki", skladanie_interfejsu.PAKIETY_NA_ZADANIE)
         ladowanie = (SZABLON_STRONY / "komponenty/config-hooks/config-hooks-ladowanie.js").read_text(encoding="utf-8")
-        cialo = re.search(r"function hooksApi\(\) \{\s*return \{(.*?)\};\s*\}", ladowanie, re.S).group(1)
-        dostarczane = {n.strip() for n in cialo.replace("\n", " ").split(",") if n.strip()}
-        self.assertEqual(skladanie_interfejsu.nazwy_zewnetrzne_pakietu(SZABLON_STRONY.resolve(), skladanie_interfejsu.PAKIET_HOOKOW), dostarczane)
+        self.assertIn('zaladujPakietNaZadanie("hooki")', ladowanie)
+        self.assertNotIn("fetch(", ladowanie)
+        self.assertFalse(hasattr(skladanie_interfejsu, "PAKIET_HOOKOW"))
 
-    def test_strona_glowna_ma_tylko_ladowanie_karty_a_nie_jej_kod(self) -> None:
+    def test_kod_karty_jest_w_pakiecie_a_nie_w_stronie_glownej(self) -> None:
         strona = skladanie_interfejsu.zloz_szablon(SZABLON_STRONY / "index.html")
-        self.assertIn("function hooksCardContent", strona)
-        for fragment in ("const hooksState", "function hooksCleanRule", ".config-hooks-przelacznik", "hooksValidate"):
+        pakiet = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "hooki")
+        for fragment in ("const hooksState", "function hooksCleanRule", "hooksValidate"):
             self.assertNotIn(fragment, strona)
+            self.assertIn(fragment, pakiet)
+        self.assertIn("function hooksCardContent", skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "config"))
 
     def test_pakiet_jest_jedna_fabryka_z_arkuszem_i_bez_eval_ani_elementu_style(self) -> None:
-        pakiet = pakiet_hookow(SZABLON_STRONY)
-        self.assertTrue(pakiet.startswith('(function () {\n"use strict";\nwindow.DanacoConfigHooks = function (api) {\nconst {'))
-        self.assertIn("return { hooksContent };", pakiet)
-        self.assertIn("adoptedStyleSheets", pakiet)
+        pakiet = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "hooki")
+        self.assertTrue(pakiet.startswith('(globalThis.DanacoPakiety = globalThis.DanacoPakiety || {})["hooki"] = function (S) {'))
+        self.assertIn("hooksContent", pakiet.rsplit("return {", 1)[1])
         self.assertNotIn("import ", pakiet)
         self.assertNotRegex(pakiet, r"(?m)^export ")
         for zakazane in ('createElement("style")', 'setAttribute("style"', "eval(", "new Function", "!important"):
             self.assertNotIn(zakazane, pakiet)
         self.assertLess(len(pakiet.encode("utf-8")), 80_000)
 
-    def test_hook_aplikacji_zwraca_tresc_i_skrot_etagu(self) -> None:
-        tresc, skrot = Aplikacja(SZABLON_STRONY.parent).hooki()
-        self.assertEqual(tresc.decode("utf-8"), pakiet_hookow(SZABLON_STRONY))
-        self.assertEqual(len(skrot), 64)
-
-    def test_polityka_tresci_zna_skrot_pakietu(self) -> None:
-        skrot_hookow = strona.skrot_hookow(SZABLON_STRONY)
-        self.assertRegex(skrot_hookow, r"^'sha256-[A-Za-z0-9+/=]{44}'$")
-        self.assertIn(skrot_hookow, strona.zbuduj_polityke(["http://127.0.0.1:9180"], "'sha256-a'", "'sha256-b'", None, None, skrot_hookow))
-        self.assertIsNone(strona.skrot_hookow(Path(tempfile.gettempdir()) / "nie-ma-szablonu"))
+    def test_polityka_tresci_nie_ma_osobnego_skrotu_pakietu_hookow(self) -> None:
+        self.assertFalse(hasattr(strona, "skrot_hookow"))
+        self.assertNotIn("sha256-hook", strona.zbuduj_polityke(["http://127.0.0.1:9180"], "'sha256-a'", "'sha256-b'", None, None))
 
     def test_okno_potwierdzenia_ma_pole_hasla_dla_strazy_krytycznych(self) -> None:
         strona_glowna = skladanie_interfejsu.zloz_szablon(SZABLON_STRONY / "index.html")

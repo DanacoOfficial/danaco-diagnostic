@@ -16,6 +16,11 @@ const otworzOknoNaprawy = async (strona) => {
   await strona.locator(".panel-akcji button", { hasText: "Uruchom ponownie" }).first().click();
   await strona.locator("#okno-akcji[open]").waitFor({ timeout: 8000 });
 };
+const otworzSzukanie = async (strona) => {
+  await strona.locator("#przycisk-szukaj").click();
+  await strona.locator("#szukaj-pole").fill("koszty");
+  await strona.locator("#okno-szukaj[open] .szukaj-wynik").first().waitFor({ timeout: 8000 });
+};
 const rozwinMenuOpisow = async (strona) => {
   await strona.locator("#widok .przycisk[data-opis]").first().hover();
   await strona.locator("#dymek").waitFor({ state: "visible", timeout: 5000 });
@@ -90,6 +95,7 @@ const STANY = [
   stan("blad-stanu", SERWER + "/procesor", { scenariusz: { stan: "blad" } }),
   stan("okno-naprawy", SERWER + "/uslugi/danaco-nexus-api.service", { przygotuj: otworzOknoNaprawy }),
   stan("okno-wlasciwosci", SERWER + "/pliki/%2Fsrv%2Fdane", { przygotuj: otworzWlasciwosci }),
+  stan("okno-szukaj", SERWER + "/uslugi", { przygotuj: otworzSzukanie }),
   stan("okno-edytora-niezapisane", SERWER + "/edycja/%2Fetc%2Fhosts", { przygotuj: zamknijEdytorZeZmianami }),
   stan("okno-ustawien-asystenta", SERWER + "/uslugi", { scenariusz: SCENARIUSZ_ASYSTENTA, przygotuj: otworzUstawieniaAsystenta }),
   stan("dymek-opisu", SERWER + "/uslugi/danaco-nexus-api.service", { przygotuj: rozwinMenuOpisow }),

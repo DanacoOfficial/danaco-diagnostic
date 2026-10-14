@@ -397,6 +397,12 @@ async function wykonajAkcje() {
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
     powiadom(odp.dane.komunikat || "Naprawa została wykonana.", "ok");
+    // „Zapisz i wdróż na oba” (`laczDalej`): po udanym zapisie od razu otwiera okno pierwszego następnego kroku (wdrożenie na drugim serwerze), bez klikania w wynik.
+    const dalej = OKNO.kontekst && OKNO.kontekst.laczDalej && typeof OKNO.kontekst.nastepne === "function" ? tablica(OKNO.kontekst.nastepne(odp.dane)) : [];
+    if (dalej.length) {
+      oknoAkcji.addEventListener("close", () => dalej[0].dziala(), { once: true });
+      zamknijOkno();
+    }
     // Serwer zebrał nowy stan przed odpowiedzią, więc widok pobiera go od razu; dwa późniejsze odczyty łapią zmiany, które ustalają się z opóźnieniem.
     cyklTeraz();
     setTimeout(() => cyklTeraz(), 1500);

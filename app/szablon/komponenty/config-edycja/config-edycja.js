@@ -247,7 +247,12 @@ function blokPodgladu(podglad, serwerZapisu) {
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz|przycisk", opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i złożona z próbą Code CLI.",
         onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
-      }, "Zapisz zmianę…")));
+      }, "Zapisz zmianę…"),
+      h("button", {
+        type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz-i-wdroz",
+        opis: "Zapisuje zmianę i po potwierdzeniu od razu otwiera okno wdrożenia na drugim serwerze: oba serwery dostają zmianę w jednej ścieżce.",
+        onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { przycisk: "Zapisz i wdróż na oba", laczDalej: true, poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
+      }, "Zapisz i wdróż na oba…")));
 }
 
 async function przygotujPodgladZmian(dane, zmiany) {

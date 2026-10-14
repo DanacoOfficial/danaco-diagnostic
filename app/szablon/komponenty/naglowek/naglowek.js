@@ -19,6 +19,7 @@ import {
   adresWydan,
 } from "../../wspolne/trasy.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
+import { przygotujSzukanie } from "../szukaj/szukaj.js";
 import { obszarPoId } from "../../wspolne/rejestr-obszarow.js";
 import { kolejnoscSerwerow, znacznikSerwera } from "../../wspolne/serwery.js";
 import { znacznikStron } from "../strony/strony.js";
@@ -158,4 +159,5 @@ export function przygotujPrzyciskiGorne() {
   odswiez.setAttribute("data-opis", OPISY.przyciski.odswiez);
   odswiez.onclick = () => { powiadom("Pobieram najnowszy stan…", "info"); app.dziennik.pobrano = 0; cyklTeraz(); };
   przygotujPanelNawigacji();
+  przygotujSzukanie();
 }

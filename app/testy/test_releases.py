@@ -562,7 +562,7 @@ class PakietNaZadanie(unittest.TestCase):
         self.assertIs(skladanie_interfejsu.zloz_pakiet(index, "narzedzia"), skladanie_interfejsu.zloz_pakiet(index, "narzedzia"))
 
     def test_strona_glowna_nie_rosnie_o_widoki_z_pakietu(self) -> None:
-        self.assertLess(len(self.strona.encode("utf-8")), 2_300_000 - 250_000, "strona z pustym stanem ma zapas na stan próbny z testu rozmiaru")
+        self.assertLess(len(self.strona.encode("utf-8")), 2_000_000 - 250_000, "strona z pustym stanem ma zapas na stan próbny z testu rozmiaru")
 
 
 class NarzedzieWydan(unittest.TestCase):

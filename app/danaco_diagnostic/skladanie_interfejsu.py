@@ -7,7 +7,6 @@ tu w jeden skrypt w kolejności wczytywania, jaką wyznacza specyfikacja ES: prz
 z `index.html`. Pliki modułów są zwykłymi modułami ES (importy i eksporty), więc działają też wczytane wprost przez przeglądarkę.
 """
 
-import json
 import re
 from pathlib import Path
 
@@ -29,6 +28,16 @@ KATALOGI_POZA_INTERFEJSEM = {"edytor", "terminal", "aplikacja", "zasoby"}
 # Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony, B5 planu części B).
 PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js"),
+    "hooki": ("komponenty/config-hooks/config-hooks.js",),
+    # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
+    "config": (
+        "komponenty/zakladka-config/zakladka-config.js", "komponenty/config-miejsce/config-miejsce.js", "komponenty/config-edycja/config-edycja.js",
+        "komponenty/config-uruchomienia/config-uruchomienia.js", "komponenty/config-alarmy/config-alarmy.js", "komponenty/config-raport/config-raport.js",
+        "komponenty/config-wersje/config-wersje.js", "komponenty/config-zmiany/config-zmiany.js", "komponenty/config-code-cli/config-code-cli.js",
+        "komponenty/config-podglad-zasobu/config-podglad-zasobu.js", "komponenty/config-instrukcja/config-instrukcja.js", "komponenty/config-mcp/config-mcp.js",
+        "komponenty/config-podagenci/config-podagenci.js", "komponenty/config-polityka/config-polityka.js", "komponenty/config-nowe-miejsce/config-nowe-miejsce.js",
+        "komponenty/config-historia-zasobow/config-historia-zasobow.js", "komponenty/config-publikacja/config-publikacja.js", "komponenty/config-zasoby/config-zasoby.js",
+    ),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)
@@ -94,8 +103,22 @@ def zloz_modul_es(korzen: Path, wejscia: list[Path], pominiete: frozenset[Path] 
 
 
 def _zloz_glowny_program(korzen: Path, moduly: list[str]) -> tuple[str, list[Path]]:
-    wypisane: list[Path] = []
-    return zloz_modul_es(korzen, [korzen / m for m in moduly], wypisane=wypisane), wypisane
+    """Program główny: moduły z `index.html` oraz moduły wspólne pakietów (każdy moduł ma dokładnie jedną kopię, więc jego stan jest jeden).
+
+    Moduł, który weszłoby do dwóch pakietów na żądanie, zostaje w programie głównym: pakiety zbudowane osobno powielałyby jego dane i stan."""
+    wejscia = [korzen / m for m in moduly]
+    while True:
+        wypisane: list[Path] = []
+        program = zloz_modul_es(korzen, wejscia, wypisane=wypisane)
+        liczniki: dict[Path, int] = {}
+        for nazwa in PAKIETY_NA_ZADANIE:
+            zloz_modul_es(korzen, _wejscia_pakietu(korzen, nazwa), pominiete=frozenset(wypisane), wypisane=(w := []))
+            for plik in w:
+                liczniki[plik] = liczniki.get(plik, 0) + 1
+        wspolne = [plik for plik, ile in liczniki.items() if ile > 1]
+        if not wspolne:
+            return program, wypisane
+        wejscia = wejscia + wspolne
 
 
 def _importy_nazwane(korzen: Path, plik: Path) -> list[tuple[list[str], Path]]:
@@ -133,65 +156,6 @@ def _tekst_pakietu(korzen: Path, nazwa: str, glowne: set[Path]) -> str:
     przypisanie = "const { " + ", ".join(symbole) + " } = S;\n\n" if symbole else ""
     return (f'(globalThis.DanacoPakiety = globalThis.DanacoPakiety || {{}})["{nazwa}"] = function (S) {{\n"use strict";\n\n{przypisanie}{kod}\n\n'
             f'return {{ {", ".join(wyeksportowane)} }};\n}};\n')
-
-
-WZORZEC_IMPORTU_Z_NAZWAMI = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";[ \t]*\n?', re.MULTILINE)
-
-
-class PakietNaZadanie:
-    """Opis pakietu ładowanego przez stronę dopiero przy pierwszym użyciu (karta „Hooki”): moduły ES i arkusz złożone w jeden skrypt-fabrykę.
-
-    Skrypt zawiera tylko własne moduły pakietu; to, co importują z reszty programu, dostaje od strony w obiekcie `api` (strona i pakiet działają w osobnych
-    zakresach, więc nic nie jest powielane). Arkusz trafia do strony przez konstruowany arkusz (`adoptedStyleSheets`), bo polityka treści zna tylko skrót skryptów."""
-
-    def __init__(self, adres: str, zmienna: str, moduly: tuple[str, ...], arkusze: tuple[str, ...], wejscie: str) -> None:
-        self.adres = adres
-        self.zmienna = zmienna
-        self.moduly = moduly
-        self.arkusze = arkusze
-        self.wejscie = wejscie
-
-
-def zloz_pakiet_na_zadanie(korzen: Path, pakiet: PakietNaZadanie) -> str:
-    """Tekst skryptu pakietu: `window.<zmienna> = function (api) { const {…} = api; …moduły…; return { <wejście> }; }` oraz wstawienie arkusza."""
-    wlasne = {_wewnatrz(korzen, korzen / m) for m in pakiet.moduly}
-    zewnetrzne: list[str] = []
-    ciala: list[str] = []
-    for modul in pakiet.moduly:
-        plik = _wewnatrz(korzen, korzen / modul)
-        tekst = _czytaj(korzen, plik)
-        for import_ in WZORZEC_IMPORTU_Z_NAZWAMI.finditer(tekst):
-            if _wewnatrz(korzen, plik.parent / import_.group(2)) not in wlasne:
-                zewnetrzne += [n.strip() for n in import_.group(1).split(",") if n.strip()]
-        tekst = WZORZEC_EKSPORTU.sub("", WZORZEC_IMPORTU.sub("", tekst))
-        reszta = WZORZEC_POZOSTALOSCI.search(tekst)
-        if reszta:
-            raise ValueError(f"Szablon strony jest uszkodzony: nieobsługiwany import lub eksport w {plik.relative_to(korzen)}, wiersz {tekst.count(chr(10), 0, reszta.start()) + 1}.")
-        ciala.append(tekst.strip("\n"))
-    arkusz = zwez_css("\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in pakiet.arkusze))
-    nazwy = ", ".join(sorted(dict.fromkeys(zewnetrzne)))
-    return (
-        f'(function () {{\n"use strict";\nwindow.{pakiet.zmienna} = function (api) {{\nconst {{ {nazwy} }} = api;\n'
-        f'const arkusz = new CSSStyleSheet();\narkusz.replaceSync({json.dumps(arkusz, ensure_ascii=False)});\n'
-        f'document.adoptedStyleSheets = [...document.adoptedStyleSheets, arkusz];\n\n' + "\n\n".join(ciala) + f"\n\nreturn {{ {pakiet.wejscie} }};\n}};\n}})();\n"
-    )
-
-
-def nazwy_zewnetrzne_pakietu(korzen: Path, pakiet: PakietNaZadanie) -> set[str]:
-    """Nazwy, które pakiet bierze z obiektu `api` strony (do kontroli zgodności z obiektem po stronie programu)."""
-    wlasne = {_wewnatrz(korzen, korzen / m) for m in pakiet.moduly}
-    wynik: set[str] = set()
-    for modul in pakiet.moduly:
-        plik = _wewnatrz(korzen, korzen / modul)
-        for import_ in WZORZEC_IMPORTU_Z_NAZWAMI.finditer(_czytaj(korzen, plik)):
-            if _wewnatrz(korzen, plik.parent / import_.group(2)) not in wlasne:
-                wynik |= {n.strip() for n in import_.group(1).split(",") if n.strip()}
-    return wynik
-
-
-PAKIET_HOOKOW = PakietNaZadanie(
-    "/config-hooks.js", "DanacoConfigHooks", ("wspolne/config-hooks-data.js", "komponenty/config-hooks/config-hooks.js"), ("komponenty/config-hooks/config-hooks.css",), "hooksContent",
-)
 
 
 def _fragment_komponentu(korzen: Path, nazwa: str) -> str | None:
