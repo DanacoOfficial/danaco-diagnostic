@@ -83,9 +83,22 @@ class PodstawaSasiadow(PrzypadekZKatalogiem):
         self.addCleanup(zalozenie.stop)
 
 
+_PODMIANA_ROOTA = mock.patch("danaco_diagnostic.sasiedzi.os.geteuid", return_value=0)
+
+
+def setUpModule() -> None:
+    """Testy dróg SSH działają jak usługa root (setpriv); gałąź usługi bez roota (sudo) ma osobny test."""
+    _PODMIANA_ROOTA.start()
+
+
+def tearDownModule() -> None:
+    _PODMIANA_ROOTA.stop()
+
+
 class TestBudowyPoleceniaSsh(unittest.TestCase):
     def test_setpriv_zamiast_runuser(self) -> None:
-        polecenie = ssh_jako("admin", "danaco-server", "cat /run/danaco-diagnostic/stan.json")
+        with mock.patch("danaco_diagnostic.sasiedzi.os.geteuid", return_value=0):
+            polecenie = ssh_jako("admin", "danaco-server", "cat /run/danaco-diagnostic/stan.json")
         self.assertEqual(
             polecenie,
             ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh",
@@ -93,8 +106,16 @@ class TestBudowyPoleceniaSsh(unittest.TestCase):
         )
         self.assertNotIn("runuser", polecenie)
 
+    def test_usluga_bez_roota_zmienia_konto_przez_sudo(self) -> None:
+        with mock.patch("danaco_diagnostic.sasiedzi.os.geteuid", return_value=1234):
+            polecenie = ssh_jako("admin", "danaco-nexus", "ffmpeg -version")
+        self.assertEqual(polecenie, ["sudo", "-n", "-u", "admin", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                                     "danaco-nexus", "ffmpeg -version"])
+        self.assertNotIn("setpriv", polecenie)
+
     def test_konto_i_polecenie_przechodza(self) -> None:
-        polecenie = ssh_jako("obce-konto", "alias", "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane")
+        with mock.patch("danaco_diagnostic.sasiedzi.os.geteuid", return_value=0):
+            polecenie = ssh_jako("obce-konto", "alias", "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane")
         self.assertEqual(polecenie[:6], ["setpriv", "--reuid", "obce-konto", "--regid", "obce-konto", "--init-groups"])
         self.assertEqual(polecenie[-2:], ["alias", "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane"])
 

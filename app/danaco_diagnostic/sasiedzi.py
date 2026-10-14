@@ -35,6 +35,16 @@ def _opcja_gniazda(gniazdo: Path) -> str:
     return 'ControlPath="' + str(gniazdo).replace("%", "%%") + '"'
 
 
+def jako_konto(konto: str) -> list[str]:
+    """Początek polecenia zmieniającego tożsamość na `konto`: setpriv dla roota, `sudo -n -u` dla usługi bez CAP_SETUID.
+
+    Usługa panelu działa na koncie bez CAP_SETUID/CAP_SETGID (zmiana konta wyłącznie przez sudo), więc setpriv kończyłby się
+    błędem „setresuid failed” (kod 127), który wyglądałby jak brak programu na serwerze."""
+    if os.geteuid() == 0:
+        return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups"]
+    return ["sudo", "-n", "-u", konto]
+
+
 def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = None, opcje: tuple[str, ...] = ()) -> list[str]:
     """Polecenie ssh uruchamiane jako `konto` przez setpriv zamiast runuser.
 
@@ -45,7 +55,7 @@ def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = Non
     (`PolaczenieSsh`), a gdy ono nie działa — osobnym połączeniem.
     """
     przez_gniazdo = ("-o", "ControlMaster=no", "-o", _opcja_gniazda(gniazdo)) if gniazdo is not None else ()
-    return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, *opcje, *przez_gniazdo, alias, *polecenie]
+    return [*jako_konto(konto), "ssh", *OPCJE_SSH, *opcje, *przez_gniazdo, alias, *polecenie]
 
 
 class PolaczenieSsh:
@@ -97,7 +107,7 @@ class PolaczenieSsh:
             os.chmod(self.katalog, 0o700)
             self.gniazdo.unlink(missing_ok=True)
             self._proces = subprocess.Popen(
-                ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups", "ssh", *OPCJE_SSH, *OPCJE_POLACZENIA_TRWALEGO,
+                [*jako_konto(konto), "ssh", *OPCJE_SSH, *OPCJE_POLACZENIA_TRWALEGO,
                  "-o", _opcja_gniazda(self.gniazdo), "-N", str(self.sasiad.ssh)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=SRODOWISKO_POLECEN,
             )
