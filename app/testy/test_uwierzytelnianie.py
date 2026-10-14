@@ -241,8 +241,9 @@ class TestHasla(PodstawaUwierzytelniania):
         wiersz = next((w for w in ('PLIK_SKROTU = "/etc/danaco/haslo/skrot"', 'PLIK_SKROTU = f"{KATALOG_HASLA}/skrot"') if w in zrodlo), None)
         self.assertIsNotNone(wiersz, "pomocnik hasła ma inny zapis ścieżki skrótu")
         kopia.write_text(zrodlo.replace(wiersz, f'PLIK_SKROTU = "{self.katalog / "haslo" / "skrot"}"'), encoding="utf-8")
-        # Pomocnik hasła importuje moduł list kont (konta_straz) i czyta konta.conf z własnego katalogu: kopia potrzebuje obu plików obok siebie.
-        for pomocniczy in ("konta_straz.py", "konta.conf"):
+        # Pomocnik hasła importuje moduł list kont (konta_straz) i znacznik sesji (session_marker, od P6.1 przebudowy)
+        # oraz czyta konta.conf z własnego katalogu: kopia potrzebuje tych plików obok siebie.
+        for pomocniczy in ("konta_straz.py", "session_marker.py", "konta.conf"):
             if (PRAWDZIWY_MODUL.parent / pomocniczy).exists():
                 shutil.copy2(PRAWDZIWY_MODUL.parent / pomocniczy, self.katalog / pomocniczy)
         specyfikacja = importlib.util.spec_from_file_location("kopia_hasla", kopia)
