@@ -101,7 +101,10 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await strona.waitForFunction(() => document.querySelectorAll("#tabela-uslugi-niewczytane tbody td.tabela-komorka-glowna a").length === 1, null, { timeout: 5000 });
   wynik("lista: szukanie obejmuje niewczytane", JSON.stringify(await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")) === JSON.stringify(["mariadb.service"]) && (await nazwyWTabeli(strona, "tabela-uslugi")).length === 0);
   await strona.locator(".pole-szukaj").fill("");
-  await strona.locator(".filtry > .filtry-grupa-przyciskow:first-child button", { hasText: "Działające" }).click();
+  await strona.locator(".filtry select.filtry-lista").first().evaluate((s) => {
+    s.value = [...s.options].find((x) => x.textContent.startsWith("Działające")).value;
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   await pauza(200);
   wynik("lista: filtr „Działające” ukrywa niewczytane z komunikatem i „Wyczyść filtr”", (await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")).length === 0
     && /Żadna usługa niewczytana nie pasuje do filtra/.test(await blok.innerText()) && (await blok.locator("button", { hasText: "Wyczyść filtr" }).count()) === 1);

@@ -7,6 +7,14 @@ const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const { przejmij } = require("./kolejka.cjs");
+// Zwarty pasek filtrów: wybór opcji listy rozwijanej po etykiecie (bez licznika w nawiasie); n — numer listy w pasku (0 = rodzaj/stan).
+const wybierzOpcjeFiltra = (strona, tekst, n = 0) => strona.locator(".filtry select.filtry-lista").nth(n).evaluate((s, t) => {
+  const opcja = [...s.options].find((x) => x.textContent.replace(/\s*\(\d+\)$/, "").trim() === t);
+  if (!opcja) throw new Error("Brak opcji filtra: " + t);
+  s.value = opcja.value;
+  s.dispatchEvent(new Event("change", { bubbles: true }));
+}, tekst);
+const etykietyOpcjiFiltra = (strona, n = 0) => strona.locator(".filtry select.filtry-lista").nth(n).evaluate((s) => [...s.options].map((x) => x.textContent.replace(/\s*\(\d+\)$/, "").trim()));
 
 const [, , katalog, port, gniazdo] = process.argv;
 const STUB = `http://127.0.0.1:${port}`;
@@ -178,7 +186,7 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("przejścia: okruszki prowadzą od pulpitu", okruszki.length === 2 && /pulpit/i.test(okruszki[0]) && /danaco-nexus/i.test(okruszki[1]), okruszki.join(" / "));
   await strona.locator(".kafelek-lista-obszarow a", { hasText: "Usługi" }).click();
   await czekajNaTytul(strona, /^Usługi$/);
-  await strona.locator('button[aria-pressed]', { hasText: "Działające" }).click();
+  await wybierzOpcjeFiltra(strona, "Działające");
   await strona.locator('[data-wiecej="tabela-uslugi"]').click();
   const wierszePrzed = await strona.locator("#tabela-uslugi tbody tr").count();
   const link = strona.locator("#tabela-uslugi a.tabela-nazwa-wiersza").nth(12);
@@ -194,7 +202,7 @@ async function scenariuszPrzejsc(przegladarka) {
   await strona.waitForTimeout(200);
   const po = await strona.evaluate(() => ({
     przewiniecie: Math.round(window.scrollY), wiersze: document.querySelectorAll("#tabela-uslugi tbody tr").length,
-    filtr: (document.querySelector('.filtry button[aria-pressed="true"]') || {}).textContent || "",
+    filtr: ((document.querySelector(".filtry select.filtry-lista") || {}).selectedOptions || [{ textContent: "" }])[0].textContent,
   }));
   wynik("wstecz: wraca przewinięcie, filtr i liczba pokazanych wierszy", Math.abs(po.przewiniecie - przewinieciePrzed) <= 2 && po.wiersze === wierszePrzed && /Działające/.test(po.filtr), JSON.stringify({ przewinieciePrzed, wierszePrzed, ...po }));
   await strona.goBack();
@@ -526,11 +534,11 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   await naZywo(strona);
   const tabela = strona.locator("#tabela-uslugi");
   const wiersz = (nazwa) => tabela.locator("tr", { has: strona.locator(`a:text-is("${nazwa}")`) });
-  const wybierzFiltr = async (tekst) => { await strona.locator(".filtry > .filtry-grupa-przyciskow:first-child button", { hasText: tekst }).click(); };
+  const wybierzFiltr = async (tekst) => { await wybierzOpcjeFiltra(strona, tekst); };
   const nazwy = async () => (await tabela.locator("tbody td.tabela-komorka-glowna a").allInnerTexts()).map((t) => t.trim());
   const szukaj = async (tekst) => { await strona.locator(".pole-szukaj").fill(tekst); };
 
-  const etykietyFiltrow = (await strona.locator(".filtry > .filtry-grupa-przyciskow:first-child button").allTextContents()).map((t) => t.replace(/\s*\(\d+\)$/, "").trim());
+  const etykietyFiltrow = await etykietyOpcjiFiltra(strona);
   wynik("usługi: filtry wszystkie, Danaco, działające, zatrzymane, z błędem", JSON.stringify(etykietyFiltrow) === JSON.stringify(["Wszystkie", "Danaco", "Działające", "Zatrzymane", "Z błędem"]), etykietyFiltrow.join(", "));
   await wybierzFiltr("Z błędem");
   wynik("usługi: filtr „Z błędem” pokazuje tylko usługi z błędem", JSON.stringify(await nazwy()) === JSON.stringify(["danaco-zapis-kontrola.service"]), (await nazwy()).join(", "));

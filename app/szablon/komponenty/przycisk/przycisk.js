@@ -18,7 +18,7 @@ export function przyciskAkcji(o) {
   const dostepna = o.dostepna === true;
   return h("button", {
     type: "button",
-    klasa: ["przycisk", o.maly !== false && "przycisk-maly", o.wariant || (o.maly !== false ? "przycisk-obrys" : null)],
+    klasa: ["przycisk", o.maly !== false && "przycisk-maly", o.wariant || (o.maly !== false ? "przycisk-obrys" : null), o.zwarty && o.ikona && "przycisk-zwarty"],
     klucz: o.klucz,
     tabindex: o.wSiatce ? "-1" : null,
     "aria-disabled": dostepna ? null : "true",
@@ -27,7 +27,7 @@ export function przyciskAkcji(o) {
     onclick: () => {
       if (dostepna) o.dziala(); else powiadom(o.powodBlokady || "Ta czynność jest teraz niedostępna.", "info");
     },
-  }, o.ikona ? ikona(o.ikona) : null, o.tekst);
+  }, o.ikona ? ikona(o.ikona) : null, o.zwarty && o.ikona ? h("span", { klasa: "tylko-czytnik" }, o.tekst) : o.tekst);
 }
 
 /* Procesy, którym sygnał nic nie zrobi: wątek jądra i proces już zakończony. Żaden inny proces nie jest zablokowany. */

@@ -187,12 +187,12 @@ const WIERSZE_DZIENNIKA_KONTENERA = [["50", "50 wierszy"], ["200", "200 wierszy"
 const FORMULARZ_DZIENNIKA_KONTENERA = { wiersze: "200", szukaj: "" };
 
 const DZIALANIA_KONTENEROW = {
-  "uruchom-kontener": { tekst: "Uruchom", etykieta: "Uruchom kontener ", opisRef: "uruchomKontener" },
-  "zatrzymaj-kontener": { tekst: "Zatrzymaj", etykieta: "Zatrzymaj kontener ", opisRef: "zatrzymajKontener" },
-  "restartuj-kontener": { tekst: "Uruchom ponownie", etykieta: "Uruchom ponownie kontener ", opisRef: "restartujKontener" },
-  "usun-kontener": { tekst: "Usuń", etykieta: "Usuń kontener ", opisRef: "usunKontener", niebezpieczne: true },
-  "wstrzymaj-kontener": { tekst: "Wstrzymaj", etykieta: "Wstrzymaj kontener ", opisRef: "wstrzymajKontener" },
-  "wznow-kontener": { tekst: "Wznów", etykieta: "Wznów kontener ", opisRef: "wznowKontener" },
+  "uruchom-kontener": { tekst: "Uruchom", etykieta: "Uruchom kontener ", opisRef: "uruchomKontener", ikona: "start" },
+  "zatrzymaj-kontener": { tekst: "Zatrzymaj", etykieta: "Zatrzymaj kontener ", opisRef: "zatrzymajKontener", ikona: "stop" },
+  "restartuj-kontener": { tekst: "Uruchom ponownie", etykieta: "Uruchom ponownie kontener ", opisRef: "restartujKontener", ikona: "odswiez" },
+  "usun-kontener": { tekst: "Usuń", etykieta: "Usuń kontener ", opisRef: "usunKontener", ikona: "kosz", niebezpieczne: true },
+  "wstrzymaj-kontener": { tekst: "Wstrzymaj", etykieta: "Wstrzymaj kontener ", opisRef: "wstrzymajKontener", ikona: "pauza" },
+  "wznow-kontener": { tekst: "Wznów", etykieta: "Wznów kontener ", opisRef: "wznowKontener", ikona: "start" },
 };
 
 Object.assign(OPISY.kolumny.kontenery, {
@@ -368,6 +368,7 @@ function przyciskKontenera(c, akcja, ctx, opcje) {
   const d = DZIALANIA_KONTENEROW[akcja];
   return przyciskAkcji({
     klucz: "kontenery|" + c.nazwa + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy, wariant: o.duzy ? (d.niebezpieczne ? "przycisk-niebezpieczny" : "przycisk-obrys") : null,
+    zwarty: o.zwarty, ikona: o.zwarty ? d.ikona : null,
     dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + c.nazwa + " na serwerze " + ctx.nazwa,
     opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski[d.opisRef],
     dziala: () => otworzOknoAkcji(kontekstZarzadzania(akcja, ctx.nazwa, { kontener: c.nazwa }, "Kontenery", [["Serwer", ctx.nazwa], ["Kontener", c.nazwa], ["Obraz", tekstLub(c.obraz, "—")]])),
@@ -377,7 +378,7 @@ function przyciskKontenera(c, akcja, ctx, opcje) {
 function przyciskiKontenera(c, ctx) {
   const akcje = dostepneDzialaniaKontenera(c);
   if (!akcje.length) return h("span", { klasa: "przyciszone", klucz: "kontenery|" + c.nazwa + "|brak", opis: "Kontener jest w stanie, w którym ta strona nie oferuje działań." }, "—");
-  return h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx)));
+  return h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "kontenery|" + c.nazwa + "|grupa" }, akcje.map((a) => przyciskKontenera(c, a, ctx, { zwarty: true })));
 }
 
 export function panelKontenera(c, ctx) {

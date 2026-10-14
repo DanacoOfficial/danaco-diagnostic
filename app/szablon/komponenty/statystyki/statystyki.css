@@ -1,11 +1,13 @@
 @layer aplikacja {
+  /* Liczniki obszaru w jednym zwartym wierszu (przewijanym w poziomie, gdy się nie mieszczą), żeby lista była widoczna od razu. */
   .statystyki {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: 24px clamp(20px, 2.5vw, 32px);
-    border-top: 1px solid var(--linia); border-bottom: 1px solid var(--linia); padding-block: 24px; margin-top: 32px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(7.5rem, 1fr); gap: 12px clamp(14px, 1.8vw, 24px); overflow-x: auto;
+    border-top: 1px solid var(--linia); border-bottom: 1px solid var(--linia); padding-block: 12px; margin-top: 16px; scrollbar-width: thin;
   }
-  .statystyki-statystyka { display: grid; gap: 8px; align-content: start; min-width: 0; color: inherit; text-decoration: none; --plakietka-wyrownanie: start; }
+  .statystyki-statystyka { display: grid; gap: 4px; align-content: start; min-width: 0; color: inherit; text-decoration: none; --plakietka-wyrownanie: start; }
+  .statystyki-statystyka .statystyki-k-liczba { font-size: clamp(1.375rem, 1.15rem + 0.7vw, 1.75rem); }
   .statystyki-statystyka .statystyki-k-liczba small { font: 600 0.9375rem/1 var(--kroj-tresci); color: var(--tekst-2); letter-spacing: 0; margin-left: 2px; }
-  .statystyki-statystyka .statystyki-k-liczba.statystyki-slowna { font-size: clamp(1.375rem, 1.2rem + 0.6vw, 1.75rem); line-height: 1.15; padding-top: 4px; }
+  .statystyki-statystyka .statystyki-k-liczba.statystyki-slowna { font-size: clamp(1.125rem, 1rem + 0.4vw, 1.375rem); line-height: 1.15; padding-top: 2px; }
   .statystyki-statystyka-link { position: relative; padding-right: 28px; }
   .statystyki-statystyka-link .statystyki-szewron { position: absolute; right: 0; top: 4px; width: 20px; height: 20px; color: var(--blue-700); transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
   .statystyki-statystyka-link:hover .statystyki-szewron, .statystyki-statystyka-link:focus-visible .statystyki-szewron { color: var(--brand-yellow); transform: translateX(4px); }

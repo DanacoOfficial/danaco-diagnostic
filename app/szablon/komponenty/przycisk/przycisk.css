@@ -22,6 +22,8 @@
   .przycisk-niebezpieczny { background: var(--niebezpieczny); border-color: var(--niebezpieczny); color: var(--na-niebezpiecznym); }
   .przycisk-niebezpieczny:hover { background: var(--niebezpieczny-najechany); border-color: var(--niebezpieczny-najechany); color: var(--na-niebezpiecznym); }
   .przycisk-maly { min-height: var(--przycisk-wysokosc-min, 36px); padding: 0 14px; font-size: 0.75rem; }
+  /* Zwarty przycisk w wierszu tabeli: sama ikona (tekst dla czytnika ekranu, opis w dymku), żeby kolumna działań nie rozpychała wiersza. */
+  .przycisk-zwarty { min-width: 36px; padding: 0 9px; gap: 0; }
   .przycisk-duzy { min-height: var(--przycisk-wysokosc-min, 64px); padding: 0 40px; font-size: 1rem; }
   .przycisk[aria-disabled="true"], .przycisk:disabled {
     background: var(--powierzchnia-chlodna); color: var(--tekst-3); border-color: var(--linia); cursor: not-allowed;

@@ -117,6 +117,9 @@ export const DZIALANIA_USLUG = {
   "wylacz-usluge-przy-starcie": { tekst: "Wyłącz przy starcie", tytul: "Wyłączyć uruchamianie przy starcie serwera?", etykieta: "Wyłącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera. Teraz nic nie zatrzymuje." },
 };
 
+// Ikony zwartych przycisków w wierszu listy (tekst zostaje dla czytnika ekranu i w dymku).
+const IKONY_DZIALAN_USLUG = { "uruchom-usluge": "start", "restart-uslugi": "odswiez", "zatrzymaj-usluge": "stop", "wlacz-usluge-przy-starcie": "plus", "wylacz-usluge-przy-starcie": "zamknij" };
+
 export const KOLEJNOSC_DZIALAN_USLUG = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge", "wlacz-usluge-przy-starcie", "wylacz-usluge-przy-starcie"];
 
 const DZIALANIA_USLUG_NA_LISCIE = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge"];
@@ -155,6 +158,7 @@ export function przyciskDzialaniaUslugi(u, akcja, ctx, opcje) {
   const d = DZIALANIA_USLUG[akcja];
   return przyciskAkcji({
     klucz: "uslugi|" + u.jednostka + "|" + akcja + (o.duzy ? "|duzy" : ""), tekst: d.tekst, maly: !o.duzy, wSiatce: !o.duzy && !o.dodatkowy, wariant: o.duzy && !o.glowny ? "przycisk-obrys" : null,
+    zwarty: o.zwarty, ikona: o.zwarty ? IKONY_DZIALAN_USLUG[akcja] : null,
     dostepna: !ctx.blokada, powodBlokady: ctx.blokada, etykietaDostepna: d.etykieta + u.jednostka, opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : d.opis(u),
     dziala: () => otworzOknoAkcji(kontekstAkcjiUslugi(akcja, u, ctx.nazwa)),
   });
@@ -162,7 +166,7 @@ export function przyciskDzialaniaUslugi(u, akcja, ctx, opcje) {
 
 function przyciskiUslugiNaLiscie(u, ctx) {
   const akcje = DZIALANIA_USLUG_NA_LISCIE.filter((a) => akcjeUslugi(u).includes(a));
-  if (akcje.length) return h("span", { klasa: "przycisk-grupa", klucz: "uslugi|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0 })));
+  if (akcje.length) return h("span", { klasa: "przycisk-grupa", klucz: "uslugi|" + u.jednostka + "|grupa" }, akcje.map((a, i) => przyciskDzialaniaUslugi(u, a, ctx, { dodatkowy: i > 0, zwarty: true })));
   const blokady = blokadyUslugi(u);
   const powod = blokady["restart-uslugi"] || blokady["zatrzymaj-usluge"] || blokady["uruchom-usluge"];
   if (!powod) return h("span", { klasa: "przyciszone", klucz: "uslugi|" + u.jednostka + "|brak" }, "—");
