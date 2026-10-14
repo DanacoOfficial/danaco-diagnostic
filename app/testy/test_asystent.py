@@ -425,13 +425,13 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_zwykla_odpowiedz_ma_koniec_z_propozycja(self) -> None:
         tekst = "Zalecam restart.\n\n" + BLOK_AKCJI
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(danaco="konto", nazwa="konto-1"), wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zalecam restart."), wynik_ok(tekst)])]
+        self.uruchamiacz.procesy = [ProcesProbny([wiersz(danaco="konto", nazwa="account-1"), wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zalecam restart."), wynik_ok(tekst)])]
         zdarzenia = self.zdarzenia(ekran={"trasa": "#/serwer/danaco-nexus", "tekst": "widok"})
         self.assertEqual([z["typ"] for z in zdarzenia if z["typ"] != "limit"], ["start", "konto", "tekst", "koniec"])
         koniec = zdarzenia[-1]
         self.assertEqual(koniec["tekst"], "Zalecam restart.")
         self.assertEqual(koniec["propozycje"][0]["akcja"], "restart-uslugi")
-        self.assertEqual(koniec["konto"], "konto-1")
+        self.assertEqual(koniec["konto"], "account-1")
         self.assertRegex(zdarzenia[0]["rozmowa"], r"^[0-9a-f]{16}$")
 
     def test_polecenie_nie_zawiera_tresci_rozmowy_ani_tokenu(self) -> None:
@@ -761,30 +761,30 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(zdarzenia[-1]["typ"], "koniec")
 
     def test_limit_konta_przelacza_na_nastepne_i_zapisuje_odpoczynek(self) -> None:
-        limit = ProcesProbny([wiersz(danaco="konto", nazwa="konto-1"), wiersz(type="result", subtype="error", is_error=True, result="Claude AI usage limit reached")])
+        limit = ProcesProbny([wiersz(danaco="konto", nazwa="account-1"), wiersz(type="result", subtype="error", is_error=True, result="Claude AI usage limit reached")])
         self.uruchamiacz.procesy = [limit, ProcesProbny(strumien_prosty("Dzięki drugiemu kontu."))]
         zdarzenia = self.zdarzenia()
-        self.assertEqual([z["nazwa"] for z in zdarzenia if z["typ"] == "konto"], ["konto-1", "konto-2"])
+        self.assertEqual([z["nazwa"] for z in zdarzenia if z["typ"] == "konto"], ["account-1", "account-2"])
         self.assertEqual(zdarzenia[-1]["typ"], "koniec")
         self.assertEqual(self.uruchamiacz.uzyte[1].stdin.getvalue().decode().split("\n")[1], TOKEN_PROBNY_2)
         widok = self.asystent.widok_stanu()
         odpoczynek = {k["nazwa"]: k["odpoczywa_do"] for k in widok["konta"]}
-        self.assertEqual(odpoczynek["konto-1"], 1000.0 + 30 * 60)
-        self.assertIsNone(odpoczynek["konto-2"])
+        self.assertEqual(odpoczynek["account-1"], 1000.0 + 30 * 60)
+        self.assertIsNone(odpoczynek["account-2"])
         self.zdarzenia()
         self.assertIn(TOKEN_PROBNY_2, self.uruchamiacz.uzyte[2].stdin.getvalue().decode())
 
     def test_odpoczynek_konca_sie_o_godzinie_odnowienia_limitu(self) -> None:
-        self.asystent.odsun_konto("konto-1", "limit", {"reset": 1000.0 + 7200})
+        self.asystent.odsun_konto("account-1", "limit", {"reset": 1000.0 + 7200})
         self.assertEqual(self.asystent.widok_stanu()["konta"][0]["odpoczywa_do"], 8200.0)
         self.zegar[0] = 9000.0
         self.assertIsNone(self.asystent.widok_stanu()["konta"][0]["odpoczywa_do"])
 
     def test_gdy_wszystkie_konta_odpoczywaja_dostaje_to_ktore_wroci_najwczesniej(self) -> None:
-        self.asystent.odsun_konto("konto-1", "limit", None)
-        self.asystent.odsun_konto("konto-2", "limit", {"reset": 1000.0 + 600})
+        self.asystent.odsun_konto("account-1", "limit", None)
+        self.asystent.odsun_konto("account-2", "limit", {"reset": 1000.0 + 600})
         self.asystent.odsun_konto("konto-10", "limit", {"reset": 1000.0 + 3600})
-        self.assertEqual(self.asystent.wybierz_konto([])[0], "konto-2")
+        self.assertEqual(self.asystent.wybierz_konto([])[0], "account-2")
 
     def test_wszystkie_konta_wyprobowane_daje_czytelny_blad(self) -> None:
         wynik_limitu = [wiersz(type="result", subtype="error", is_error=True, result="usage limit reached")]
@@ -991,7 +991,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_widok_stanu(self) -> None:
         widok = self.asystent.widok_stanu()
         self.assertTrue(widok["dostepny"])
-        self.assertEqual([k["nazwa"] for k in widok["konta"]], ["konto-1", "konto-2", "konto-10"])
+        self.assertEqual([k["nazwa"] for k in widok["konta"]], ["account-1", "account-2", "konto-10"])
         self.assertEqual(widok["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
         self.assertEqual(widok["limity"]["pytanie"], 4000)
         self.u = self.ustawienia(wlaczony=False)
