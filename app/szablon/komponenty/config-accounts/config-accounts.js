@@ -18,7 +18,7 @@ import { plakietka } from "../plakietka/plakietka.js";
    Nowy token powstaje przez logowanie OAuth: panel (akcja `model-account-oauth-start`) podaje adres logowania Anthropic, właściciel wkleja kod ze strony zwrotnej, a akcja
    `model-account-oauth-finish` (hasło) wymienia kod, sprawdza token i rozsyła go do wszystkich kopii na obu serwerach; token nie trafia do strony, tylko raport kopii. */
 const SCIEZKA = "/api/model-accounts";
-const SERWER_ZAPISU = "danaco-server";
+const SERWER_ZAPISU_KONT = "danaco-server";
 const KONTA_MODELU_KICKER = "Konta modelu";
 const CZAS_ODSLONIECIA_MS = 60000;
 // Rodzina tokenów składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów na commitach).
@@ -40,7 +40,7 @@ function kontaModeluPolaczony() {
 
 function serwerStrony() {
   const d = wpisZasobu(SCIEZKA).dane;
-  return (d && d.serwer) || SERWER_ZAPISU;
+  return (d && d.serwer) || SERWER_ZAPISU_KONT;
 }
 
 export function pobierzKontaModelu(t) {
@@ -216,7 +216,7 @@ function polaEtykiety(baza) {
       h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, bladEtykiety || (bezZmian ? "Bieżąca etykieta: " + (nowyToken.etykietaBazowa || "brak") + ". Zmień ją, jeśli to konto ma inny adres." : "Zmiana z „" + (nowyToken.etykietaBazowa || "brak") + "” na „" + (etykieta || "brak") + "”."))),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: bladEtykiety || bezZmian || stanEtykiety.trwa ? true : null, opis: "Pokazuje różnice w labels.json; zapis wymaga potwierdzenia z hasłem.", onclick: () => podgladEtykiety(baza) }, "Podgląd etykiety")),
-    blokPodgladuZasobu(stanEtykiety, { serwerZapisu: SERWER_ZAPISU, klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
+    blokPodgladuZasobu(stanEtykiety, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
       poSukcesie: () => { nowyToken.etykietaBazowa = nowyToken.etykieta.trim(); Object.assign(stanEtykiety, { podglad: null }); stanRegul.poczatek = null; odswiez(); } }));
 }
 
@@ -407,7 +407,7 @@ function formularzRegul(r) {
       h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: stanRegul.trwa ? true : null, opis: "Sprawdza wartości schematem i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladRegul(r) },
         stanRegul.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu.", onclick: () => { stanRegul.poczatek = null; zmieniono(); } }, "Odrzuć zmiany")),
-    blokPodgladuZasobu(stanRegul, { serwerZapisu: SERWER_ZAPISU, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
+    blokPodgladuZasobu(stanRegul, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
 }
 
 /* ---------- widok ---------- */

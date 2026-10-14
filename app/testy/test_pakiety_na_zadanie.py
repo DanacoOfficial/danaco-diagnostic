@@ -34,6 +34,15 @@ class PakietyNaZadanie(unittest.TestCase):
         powtorzone = sorted(n for n, ile in nazwy.items() if ile > 1)
         self.assertEqual(powtorzone, [])
 
+    def test_deklaracje_najwyzszego_poziomu_sa_unikalne_w_kazdym_pakiecie(self) -> None:
+        """Dwa komponenty jednego pakietu z tą samą stałą (np. `const SERWER_ZAPISU`) dają w przeglądarce SyntaxError całego pakietu,
+        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — wykrył to staging (U-B5)."""
+        deklaracje = re.compile(r"^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", re.M)
+        for nazwa, pakiet in self.pakiety.items():
+            with self.subTest(pakiet=nazwa):
+                wszystkie = deklaracje.findall(pakiet)
+                self.assertEqual(sorted({n for n in wszystkie if wszystkie.count(n) > 1}), [])
+
     def test_pakiety_nie_maja_importow_ani_zakazanych_konstrukcji(self) -> None:
         for nazwa, pakiet in self.pakiety.items():
             with self.subTest(pakiet=nazwa):
