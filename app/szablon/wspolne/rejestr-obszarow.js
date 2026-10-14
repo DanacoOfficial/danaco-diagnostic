@@ -19,7 +19,8 @@ import { ocenaObszaruKonta, trescKonta } from "../komponenty/konta/konta.js";
 import { ocenaObszaruZapora, trescZapora } from "../komponenty/zapora/zapora.js";
 import { ocenaObszaruDzienniki, trescDzienniki } from "../komponenty/dzienniki/dzienniki.js";
 import { ocenaObszaruWitryny, trescWitryny } from "../komponenty/witryny/witryny.js";
-import { ocenaObszaruDanacoToo, trescDanacoToo } from "../komponenty/danaco-too/danaco-too.js";
+import { ocenaObszaruDanacoToo, trescDanacoTooLadowanie } from "../komponenty/danaco-too/danaco-too-ladowanie.js";
+import { ocenaObszaruCentrumNapraw, trescCentrumNaprawLadowanie } from "../komponenty/centrum-napraw/centrum-napraw-ladowanie.js";
 
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
 export const OBSZARY = [
@@ -42,8 +43,9 @@ export const OBSZARY = [
   { id: "zapora", tytul: "Zapora", ocena: ocenaObszaruZapora, tresc: trescZapora, lead: null },
   { id: "dzienniki", tytul: "Dzienniki", ocena: ocenaObszaruDzienniki, tresc: trescDzienniki, lead: null },
   { id: "witryny", tytul: "Witryny", ocena: ocenaObszaruWitryny, tresc: trescWitryny, lead: null },
-  { id: "danaco-too", tytul: "Danaco Too", ocena: ocenaObszaruDanacoToo, tresc: trescDanacoToo, lead: null },
+  { id: "danaco-too", tytul: "Danaco Too", ocena: ocenaObszaruDanacoToo, tresc: trescDanacoTooLadowanie, lead: null },
   { id: "trend", tytul: "Ostatnia godzina", ocena: ocenaObszaruTrend, tresc: trescTrend, lead: null },
+  { id: "centrum-napraw", tytul: "Centrum napraw", ocena: ocenaObszaruCentrumNapraw, tresc: trescCentrumNaprawLadowanie, lead: "Problemy wykryte w stanie serwera z gotową naprawą: pojedynczo albo hurtem, zawsze przez okno skutków." },
   { id: "naprawy", tytul: "Naprawy", ocena: ocenaObszaruNaprawy, tresc: trescNaprawy, lead: null },
 ];
 

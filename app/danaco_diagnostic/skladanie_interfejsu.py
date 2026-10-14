@@ -30,6 +30,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js",
                    "komponenty/config-accounts/config-accounts.js"),
     "hooki": ("komponenty/config-hooks/config-hooks.js",),
+    # Obszary serwera ładowane po wejściu na nie: Danaco Too i Centrum napraw (ocena kafla zostaje w programie głównym, w plikach *-ladowanie.js).
+    "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js"),
     # Danaco Config: widoki zakładek, miejsca i edycji ze wszystkimi komponentami `config-*` (ładowane po wejściu na trasę `#/danaco-config…`).
     "config": (
         "komponenty/zakladka-config/zakladka-config.js", "komponenty/config-miejsce/config-miejsce.js", "komponenty/config-edycja/config-edycja.js",

@@ -80,18 +80,6 @@ async function zapytajToo() {
   odswiezWidok();
 }
 
-/* ---------- ocena kafla ---------- */
-export function ocenaObszaruDanacoToo(ctx) {
-  if (ctx.nazwa !== SERWER_TOO) return { poziom: "neutralna", fakt: "Danaco Too działa na danaco-server" };
-  const d = daneToo();
-  if (!d) return { poziom: "neutralna", fakt: "Otwórz, aby sprawdzić rdzeń Too" };
-  const glowna = tablica(d.jednostki).find((j) => j.jednostka === "danaco-too.service");
-  if (!d.zdrowie || !d.zdrowie.ok || !glowna || glowna.stan !== "active") return { poziom: "krytyczne", fakt: "Rdzeń Too nie odpowiada" };
-  const konta = d.rdzen && d.rdzen.modelAccounts;
-  if (konta && konta.mode === "zdegradowany") return { poziom: "uwaga", fakt: "Brak dostępnego konta modelu" };
-  return { poziom: "ok", fakt: "Rdzeń " + (d.zdrowie.version || "") + ", wydanie " + ((d.wydania && d.wydania.wersja) || "—") };
-}
-
 /* ---------- części widoku ---------- */
 function plakietkaJednostkiToo(j) {
   const [poziom, tekst] = STANY_JEDNOSTEK[j.stan] || ["neutralna", j.stan];

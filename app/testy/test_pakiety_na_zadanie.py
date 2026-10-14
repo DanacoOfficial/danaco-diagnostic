@@ -15,8 +15,17 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.strona = skladanie_interfejsu.zloz_szablon(INDEX)
         cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
-    def test_sa_dokladnie_trzy_pakiety_w_jednym_rejestrze(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia"])
+    def test_sa_dokladnie_cztery_pakiety_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary"])
+
+    def test_widoki_danaco_too_i_centrum_napraw_sa_w_pakiecie_a_ocena_kafla_w_stronie(self) -> None:
+        for fragment in ("function trescDanacoToo(", "function trescCentrumNapraw("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["obszary"])
+        for fragment in ("function ocenaObszaruDanacoToo(", "function ocenaObszaruCentrumNapraw(", "function propozycjeNapraw("):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
         self.assertFalse(hasattr(skladanie_interfejsu, "PAKIET_HOOKOW"))
 
     def test_kod_danaco_config_jest_w_pakiecie_a_nie_w_stronie_glownej(self) -> None:
