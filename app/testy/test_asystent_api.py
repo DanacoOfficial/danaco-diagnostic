@@ -88,7 +88,7 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
     def test_stan(self) -> None:
         status, naglowki, dane = self.json("GET", "/api/asystent/stan", None, self.naglowki)
         self.assertEqual(status, 200)
-        self.assertEqual((dane["dostepny"], dane["aktywny"], [k["nazwa"] for k in dane["konta"]]), (True, False, ["konto-1"]))
+        self.assertEqual((dane["dostepny"], dane["aktywny"], [k["nazwa"] for k in dane["konta"]]), (True, False, ["account-1"]))
         self.assertEqual(naglowki["cache-control"], "no-store")
 
     def test_strumien_zdarzen_z_propozycja_naprawy(self) -> None:
