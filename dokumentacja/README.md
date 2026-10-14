@@ -12,6 +12,7 @@ Właściciel i kolejni agenci pracujący nad danaco-diagnostic.
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
 | `rozbudowa.md` | plan i stan rozbudowy, dziennik zmian, punkt wznowienia przerwanej sesji | agent sesji | tak |
+| `zamkniecie-zaleglosci-2026-10.md` | diagnozy i dowody zamknięcia zaległości Z01–Z43 fazy F-B1 (pamięć usługi, pomiar `/_o.js`, push na telefon, poczta wysyłkowa, instrukcje) | agent sesji | tak |
 | `danaco-code-cli-config/` | pełna konfiguracja Code CLI: podział pracy na dwa serwery, pakiety, źródła wykazu | admin | tak |
 | `code-cli-panel-kontrakt.md` | kontrakt gałęzi `funkcja-silnik-panel`: pozycje Code CLI w zakładce Danaco Config (katalog `opcje/code-cli.json`, 8 plików miejsca, podział pracy agentów) | admin (sesja e12d41a6) | tak |
 
