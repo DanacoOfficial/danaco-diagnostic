@@ -7,6 +7,7 @@ tu w jeden skrypt w kolejności wczytywania, jaką wyznacza specyfikacja ES: prz
 z `index.html`. Pliki modułów są zwykłymi modułami ES (importy i eksporty), więc działają też wczytane wprost przez przeglądarkę.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -75,6 +76,65 @@ def zloz_modul_es(korzen: Path, wejscia: list[Path]) -> str:
     for wejscie in wejscia:
         odwiedz(wejscie)
     return "\n\n".join(zlozone)
+
+
+WZORZEC_IMPORTU_Z_NAZWAMI = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";[ \t]*\n?', re.MULTILINE)
+
+
+class PakietNaZadanie:
+    """Opis pakietu ładowanego przez stronę dopiero przy pierwszym użyciu (karta „Hooki”): moduły ES i arkusz złożone w jeden skrypt-fabrykę.
+
+    Skrypt zawiera tylko własne moduły pakietu; to, co importują z reszty programu, dostaje od strony w obiekcie `api` (strona i pakiet działają w osobnych
+    zakresach, więc nic nie jest powielane). Arkusz trafia do strony przez konstruowany arkusz (`adoptedStyleSheets`), bo polityka treści zna tylko skrót skryptów."""
+
+    def __init__(self, adres: str, zmienna: str, moduly: tuple[str, ...], arkusze: tuple[str, ...], wejscie: str) -> None:
+        self.adres = adres
+        self.zmienna = zmienna
+        self.moduly = moduly
+        self.arkusze = arkusze
+        self.wejscie = wejscie
+
+
+def zloz_pakiet_na_zadanie(korzen: Path, pakiet: PakietNaZadanie) -> str:
+    """Tekst skryptu pakietu: `window.<zmienna> = function (api) { const {…} = api; …moduły…; return { <wejście> }; }` oraz wstawienie arkusza."""
+    wlasne = {_wewnatrz(korzen, korzen / m) for m in pakiet.moduly}
+    zewnetrzne: list[str] = []
+    ciala: list[str] = []
+    for modul in pakiet.moduly:
+        plik = _wewnatrz(korzen, korzen / modul)
+        tekst = _czytaj(korzen, plik)
+        for import_ in WZORZEC_IMPORTU_Z_NAZWAMI.finditer(tekst):
+            if _wewnatrz(korzen, plik.parent / import_.group(2)) not in wlasne:
+                zewnetrzne += [n.strip() for n in import_.group(1).split(",") if n.strip()]
+        tekst = WZORZEC_EKSPORTU.sub("", WZORZEC_IMPORTU.sub("", tekst))
+        reszta = WZORZEC_POZOSTALOSCI.search(tekst)
+        if reszta:
+            raise ValueError(f"Szablon strony jest uszkodzony: nieobsługiwany import lub eksport w {plik.relative_to(korzen)}, wiersz {tekst.count(chr(10), 0, reszta.start()) + 1}.")
+        ciala.append(tekst.strip("\n"))
+    arkusz = zwez_css("\n".join(_czytaj(korzen, korzen / a).strip("\n") for a in pakiet.arkusze))
+    nazwy = ", ".join(sorted(dict.fromkeys(zewnetrzne)))
+    return (
+        f'(function () {{\n"use strict";\nwindow.{pakiet.zmienna} = function (api) {{\nconst {{ {nazwy} }} = api;\n'
+        f'const arkusz = new CSSStyleSheet();\narkusz.replaceSync({json.dumps(arkusz, ensure_ascii=False)});\n'
+        f'document.adoptedStyleSheets = [...document.adoptedStyleSheets, arkusz];\n\n' + "\n\n".join(ciala) + f"\n\nreturn {{ {pakiet.wejscie} }};\n}};\n}})();\n"
+    )
+
+
+def nazwy_zewnetrzne_pakietu(korzen: Path, pakiet: PakietNaZadanie) -> set[str]:
+    """Nazwy, które pakiet bierze z obiektu `api` strony (do kontroli zgodności z obiektem po stronie programu)."""
+    wlasne = {_wewnatrz(korzen, korzen / m) for m in pakiet.moduly}
+    wynik: set[str] = set()
+    for modul in pakiet.moduly:
+        plik = _wewnatrz(korzen, korzen / modul)
+        for import_ in WZORZEC_IMPORTU_Z_NAZWAMI.finditer(_czytaj(korzen, plik)):
+            if _wewnatrz(korzen, plik.parent / import_.group(2)) not in wlasne:
+                wynik |= {n.strip() for n in import_.group(1).split(",") if n.strip()}
+    return wynik
+
+
+PAKIET_HOOKOW = PakietNaZadanie(
+    "/config-hooks.js", "DanacoConfigHooks", ("wspolne/config-hooks-data.js", "komponenty/config-hooks/config-hooks.js"), ("komponenty/config-hooks/config-hooks.css",), "hooksContent",
+)
 
 
 def _fragment_komponentu(korzen: Path, nazwa: str) -> str | None:

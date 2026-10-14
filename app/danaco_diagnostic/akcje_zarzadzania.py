@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import config_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -22,10 +22,18 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(konta_bezpieczenstwo.AKCJE, konta_bezpieczenstwo),
     **dict.fromkeys(config_akcje.AKCJE, config_akcje),
     **dict.fromkeys(config_wersje.AKCJE, config_wersje),
+    # F-B2: edytor hooków (wyłącznik awaryjny i wznowienie reguły).
+    **dict.fromkeys(config_hooks_akcje.AKCJE, config_hooks_akcje),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret}
 AKCJE = tuple(MODULY)
 WALIDATORY: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}
+
+
+def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> bool:
+    """Czy wykonanie akcji z tym celem wymaga ponownego hasła w zalogowanej sesji (moduł akcji może udostępniać `wymaga_hasla`; domyślnie nie)."""
+    funkcja = getattr(MODULY.get(akcja), "wymaga_hasla", None)
+    return bool(funkcja and funkcja(ustawienia, akcja, cel))
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:

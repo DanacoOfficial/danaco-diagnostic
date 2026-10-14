@@ -25,7 +25,7 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("aktualizacje.py", "wykonaj_zadanie"), ("asystent.py", "_propozycja"), ("asystent.py", "zapisz_wpisy"),
     ("cloudflare_poczta.py", "_regula_widok"), ("historia_napraw.py", "_zamknij_serie"), ("historia_sciezki.py", "wpisy_dla_sciezki"),
     ("serwer.py", "_pliki_zmiana"), ("serwer.py", "_punkt_zmiana"), ("serwer.py", "_przeslij_pobranie"), ("serwer.py", "_kosz_zmiana"),
-    ("serwer.py", "_dziennik_poczty"), ("serwer.py", "_dziennik_asystenta"), ("serwer.py", "_dziennik_akcji"),
+    ("serwer.py", "_dziennik_poczty"), ("serwer.py", "_dziennik_asystenta"), ("serwer.py", "_dziennik_akcji"), ("serwer.py", "_config_hooki_zapis"),
 })
 
 
@@ -82,6 +82,7 @@ def nazwy_w_kodzie() -> set[str]:
     nazwy |= {"pliki-" + o for o in re.findall(r'_pliki_zmiana\("([a-z-]+)"', kod_serwera)}
     nazwy |= {"pliki-" + o for o in re.findall(r'partial\(self\._pliki_wpis, "([a-z-]+)", [A-Z_]+, True\)', kod_serwera)}
     nazwy |= {"kopie-" + o for o in re.findall(r'partial\(self\._punkt_zmiana, "([a-z-]+)"', kod_serwera)}
+    nazwy |= {"config-hooki-" + o for o in re.findall(r'partial\(self\._config_hooki_zapis, "([a-z0-9-]+)"', kod_serwera)}
     nazwy |= set(re.findall(r'(?:_dziennik_asystenta|_zmiana_asystenta|_kosz_zmiana)\("([a-z-]+)"', kod_serwera))
     nazwy |= set(re.findall(r'_przeslij_pobranie\([^,]+, "([a-z-]+)"\)', kod_serwera))
     nazwy |= {"poczta-" + o for o in (*serwer.OPERACJE_POCZTY_ZMIANY, *serwer.OPERACJE_ODCZYTU_CUDZEJ_POCZTY)}
