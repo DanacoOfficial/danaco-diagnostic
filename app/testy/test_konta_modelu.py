@@ -70,7 +70,7 @@ class Repozytorium(unittest.TestCase):
             "account-1": {"state": "ok", "util_5h": 0.2, "util_7d": 0.5, "reset_5h": 1_900_003_600, "reset_7d": 1_900_100_000, "checked_at": 1_900_000_000},
             "account-2": {"state": "replace", "http": 401, "checked_at": 1_900_000_000}}}), encoding="utf-8")
         self.cache = k / "cache"
-        agent = self.cache / "accounts/admin/agenci-w-tle/2026-10-14-aaaa/1"
+        agent = self.cache / "accounts/admin/agenci-w-tle/2026-10-14-aaaa/001"
         agent.mkdir(parents=True)
         (agent / "agent.json").write_text(json.dumps({"stan": "pracuje", "pid_runnera": os.getpid(), "konto_modelu": "account-1"}), encoding="utf-8")
         self.u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), serwer="danaco-server")
@@ -267,9 +267,9 @@ class AkcjeKontZHaslem(PodstawaAkcji):
 class Interfejs(unittest.TestCase):
     def test_widok_w_pakiecie_na_zadanie_a_nie_w_stronie_glownej(self) -> None:
         self.assertIn("komponenty/config-accounts/config-accounts.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
-        self.assertNotIn("widokKontModelu", zloz_szablon(SZABLON / "index.html"))
+        self.assertNotIn("kontekstOdsloniecia", zloz_szablon(SZABLON / "index.html"))
         pakiet = zloz_pakiet(SZABLON / "index.html", "narzedzia")
-        self.assertIn("widokKontModelu", pakiet)
+        self.assertIn("kontekstOdsloniecia", pakiet)
         self.assertIn("pobierzKontaModelu", pakiet)
 
     def test_arkusz_tylko_z_przedrostkiem_i_bez_important(self) -> None:
