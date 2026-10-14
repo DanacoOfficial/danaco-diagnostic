@@ -245,8 +245,12 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.assertEqual((wyniki["model"], wyniki["polityka zarządzana"], wyniki["konta i tokeny"], wyniki["ustawienia i ich źródła"]), ("zgodny",) * 4)
 
     def test_ukryj_polityke_anthropic_wymaga_polityki_miejsca_w_procesie(self) -> None:
-        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
+        # Pusta polityka miejsca przy ukrytej polityce serwera: brak pliku w procesie (pusty tmpfs) daje to samo co pusty plik.
+        self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
         self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
+        self.pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
+        self.zbuduj()
+        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
 
     def test_polityka_serwera_jest_nieweryfikowalna_a_polityka_json_wymaga_skrotu(self) -> None:
         self.pliki["miejsce.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": False}
@@ -274,6 +278,17 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.zbuduj()
         ocena = self.ocen(self.uruchomienie(argv=self.argv()))
         self.assertEqual((self.niezgodne(ocena), self.wyniki(ocena)["serwery MCP"]), ({}, "zgodny"))
+
+    def test_plik_mcp_aplikacji_jest_zgodny_tylko_dla_serwerow_aplikacji_miejsca(self) -> None:
+        """e-kancelaria/lexaipro: silnik dokłada własny plik serwera lex-baza-prawa obok plików miejsca."""
+        dodatkowy = ["--mcp-config", "/etc/danaco/secrets/aplikacja/mcp-lex.json"]
+        self.assertIn("plik MCP", self.niezgodne(self.ocen(self.uruchomienie(argv=self.argv(dodatkowy))))["serwery MCP"])
+        self.pliki["narzedzia.json"]["mcp_aplikacji"] = ["lex-baza-prawa"]
+        self.pliki["narzedzia.json"]["mcp"] = ["mcp__lex-baza-prawa"]
+        self.zbuduj()
+        ocena = self.ocen(self.uruchomienie(argv=self.argv(dodatkowy)))
+        self.assertEqual(self.wyniki(ocena)["serwery MCP"], "zgodny")
+        self.assertNotIn("serwery MCP", self.niezgodne(ocena))
 
     def test_zmienne_usuwane_przez_miejsce_nie_moga_byc_w_srodowisku_procesu(self) -> None:
         self.pliki["zmienne.json"] = {"ustaw": {}, "usun": ["ANTHROPIC_BASE_URL"]}

@@ -36,6 +36,12 @@ ZMIENNE_PODAGENTOW = (
 )
 PLIK_USTAWIEN = "ustawienia.json"
 PLIK_POLITYKI = "polityka/managed-settings.json"
+# Skróty SHA-256 pustej polityki miejsca (`{}` z końcem wiersza i bez): sesja z ukrytą polityką serwera (pusty tmpfs w miejscu katalogu
+# polityki) nie widzi wtedy żadnego pliku, co jest zgodne z pustą polityką miejsca.
+SKROTY_PUSTEJ_POLITYKI = frozenset({
+    "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+})
 ZNACZNIK_USTALA_APLIKACJA = "nie dotyczy: ustala aplikacja"
 ZNACZNIK_KATALOG_KONTA = "katalog konta bez zmiany"
 STATUSY_ALARMOWE = ("niezgodne", "poza-rejestrem")
@@ -142,6 +148,10 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "instrukcja systemowa"
     if nowy and zrodlo_tresci == "aplikacja":
         wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie ustawia instrukcji (instrukcja.json jest pusty): ustala ją aplikacja")
+    elif zrodlo_tresci == "aplikacja" and instrukcja is None:
+        # Dawny układ z `tresc.zrodlo: aplikacja` (np. e-kancelaria/kontrola-kont): konfiguracja złożona nie ma instrukcji, a aplikacja
+        # wysyła samo pytanie kontrolne; to ten sam przypadek co pusty instrukcja.json w nowym układzie, a nie odstępstwo od miejsca.
+        wynik[nazwa] = _nie_dotyczy(nazwa, "instrukcją zarządza aplikacja (tresc.zrodlo: aplikacja), a konfiguracja złożona nie ma własnej instrukcji")
     elif nowy and plik_instrukcji.get("przez") == "hook":
         wynik[nazwa] = _nieweryfikowalny(nazwa, "instrukcję dostarcza hook początku sesji, więc nie ma jej w wierszu polecenia; sprawdza ją próba miejsca w danaco-code-cli")
     elif instrukcja is None:
@@ -190,9 +200,18 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     wynik[nazwa] = _porownaj(nazwa, "narzędzia", oczekiwane.get("narzedzia"), flagi.get("narzedzia"), "brak --tools: pełny zestaw narzędzi wbudowanych")
 
     nazwa = "serwery MCP"
+    mcp_aplikacji = [s for s in (((miejsce.get("pliki") or {}).get("narzedzia.json") or {}).get("mcp_aplikacji") or []) if isinstance(s, str)]
     # Nowy układ: `--strict-mcp-config` wynika z `narzedzia.mcp_tylko_z_miejsca`, więc jego brak to niezgodność tylko wtedy, gdy miejsce flagi wymaga.
     if not flagi.get("strict_mcp") and (oczekiwane.get("strict_mcp") or not nowy):
         wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: Code CLI czyta serwery MCP spoza miejsca")
+    elif (
+        mcp_aplikacji
+        and set(oczekiwane.get("mcp_config", [])) <= set(flagi.get("mcp_config", []))
+        and set(flagi.get("mcp_config", [])) - set(oczekiwane.get("mcp_config", []))
+    ):
+        # Serwery hostowane przez aplikację (`narzedzia.json` › `mcp_aplikacji`) dostarcza aplikacja własnym plikiem konfiguracji MCP
+        # (e-kancelaria/lexaipro: lex-baza-prawa); miejsce je dopuszcza, więc dodatkowy plik obok plików miejsca nie jest odstępstwem.
+        wynik[nazwa] = _zgodny(nazwa, "serwery miejsca i serwery hostowane przez aplikację: " + ", ".join(mcp_aplikacji))
     elif sorted(flagi.get("mcp_config", [])) != sorted(oczekiwane.get("mcp_config", [])):
         wynik[nazwa] = _niezgodny(nazwa, f"plik MCP: {flagi.get('mcp_config')!r} zamiast {oczekiwane.get('mcp_config')!r}")
     elif not flagi.get("strict_mcp"):
@@ -248,8 +267,10 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "polityka zarządzana"
     if pola.get("polityka") == "wlasna":
         oczekiwany_skrot = (zlozone.get("skroty") or {}).get(PLIK_POLITYKI)
-        if u.get("polityka_skrot") is None:
+        if u.get("polityka_skrot") is None and oczekiwany_skrot not in SKROTY_PUSTEJ_POLITYKI:
             wynik[nazwa] = _niezgodny(nazwa, "proces nie widzi przesłoniętej polityki miejsca w /etc/claude-code")
+        elif u.get("polityka_skrot") is None:
+            wynik[nazwa] = _zgodny(nazwa, "polityka miejsca jest pusta, a polityka serwera ukryta: proces nie widzi żadnej polityki")
         elif oczekiwany_skrot and u["polityka_skrot"] != oczekiwany_skrot:
             wynik[nazwa] = _niezgodny(nazwa, "polityka widziana przez proces różni się od polityki miejsca")
         else:

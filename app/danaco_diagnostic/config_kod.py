@@ -31,6 +31,18 @@ POMIJANE_KATALOGI = {
     "testy", "tests", "test", "__tests__", "fixtures", "dokumentacja", "docs", "materialy", "materials", "klony", "galezie", "wersje",
     "releases", "backup", "kopie", "worktrees",
 }
+# Testy leżące obok kodu, rozpoznawane po nazwie pliku (`*.test.ts`, `*.spec.js`, `test_*.py`, `*_test.go`): katalogi testów są pomijane
+# wyżej, ale 14.10.2026 dziesięć z jedenastu „wywołań API” danaco-aio pochodziło z `ai.test.ts` i `audit.service.test.ts`.
+WZOR_PLIKU_TESTU = re.compile(r"^(?:test_.+\.py|.+_test\.(?:py|go)|.+\.(?:test|spec)\.(?:[cm]?js|jsx|ts|tsx))$")
+# Dane środowisk projektu (`environments/<środowisko>/data/…`) to treści aplikacji i użytkowników, nie kod projektu (np. skille
+# zsynchronizowane z kont w profilach Console, prototypy portalu z opisem flag w HTML).
+KATALOG_SRODOWISK = "environments"
+KATALOG_DANYCH_SRODOWISKA = "data"
+# Moduły samego programu diagnostycznego, które definiują wzorce detektora i listy flag Code CLI (nazwy flag, bez treści instrukcji
+# i bez wywołań): bez pominięcia detektor zgłaszał własny kod jako wywołania SDK i API oraz treść zaszytą w kodzie.
+PLIKI_DETEKTORA = (
+    "/app/danaco_diagnostic/config_kod.py", "/app/danaco_diagnostic/config_rozpoznanie.py", "/app/danaco_diagnostic/asystent_miejsce.py",
+)
 MAKS_ROZMIAR_PLIKU_B = 1 << 20
 MAKS_PLIKOW = 400_000
 LIMIT_CZASU_S = 900.0
@@ -49,8 +61,11 @@ WZORCE = (
     ("cli", re.compile(r"\b(?:NEXUS_CLAUDE_BIN|CLAUDE_BIN|CLAUDE_CLI_PATH|CLAUDE_CODE_PATH)\b"), None),
     ("sdk", re.compile(r"(?:claude[_-]agent[_-]sdk|@anthropic-ai/claude-code|claude[_-]code[_-]sdk)"), None),
     ("api", re.compile(r"(?:api\.anthropic\.com|^\s*from\s+anthropic\s+import|^\s*import\s+anthropic\b|@anthropic-ai/sdk|\bnew\s+Anthropic\(|\banthropic\.Anthropic\(|ANTHROPIC_API_KEY)"), None),
-    ("prompt", re.compile(r"--(?:append-)?system-prompt(?![-\w])"), None),
-    ("prompt", re.compile(r"""\b(?:system_prompt|systemPrompt|SYSTEM_PROMPT|SYSTEM_INSTRUCTION)\s*[:=]\s*(?:[rbf]{0,2}\"\"\"|[rbf]{0,2}["'`])"""), None),
+    # Sama nazwa flagi to nie treść: liczy się flaga z dosłowną wartością (co najmniej 20 znaków) w tym samym wierszu. Listy nazw flag,
+    # przekazanie zmiennej z treścią składaną z konfiguracji (Console: warstwy nakładki) i opis flagi w HTML nie są treścią w kodzie.
+    ("prompt", re.compile(r"""--(?:append-)?system-prompt(?![-\w])["'`]?(?:\s*,\s*|\s*=\s*|\s+)[rbf]{0,2}["'`](?!-)[^"'`\n]{20,}"""), None),
+    # Stała z treścią instrukcji (także `SYSTEM = (` z napisem w następnych wierszach, jak w asystencie LEX).
+    ("prompt", re.compile(r"""\b(?:system_prompt|systemPrompt|SYSTEM_PROMPT|SYSTEM_INSTRUCTION|SYSTEM)\s*[:=]\s*(?:[rbf]{0,2}\"\"\"|[rbf]{0,2}["'`]|\(\s*$)"""), None),
     ("model", re.compile(r"""(?:--model["'\s,=]+|\bmodel["']?\s*[:=]\s*["'`])claude-[a-z0-9.-]+"""), None),
 )
 PRZEDFILTR = ("claude", "anthropic", "system_prompt", "systemprompt")
@@ -89,6 +104,18 @@ def przejrzyj_plik(sciezka: Path) -> list[tuple[int, str, str]]:
                 wynik.append((numer, kategoria, linia.strip()))
                 break
     return wynik
+
+
+def katalog_pominiety(sciezka: Path) -> bool:
+    """Katalog, w który przeszukanie nie wchodzi: zależności, kopie, testy, dokumentacja oraz dane środowisk projektu."""
+    if sciezka.name in POMIJANE_KATALOGI:
+        return True
+    return sciezka.name == KATALOG_DANYCH_SRODOWISKA and len(sciezka.parts) >= 3 and sciezka.parts[-3] == KATALOG_SRODOWISK
+
+
+def plik_pominiety(sciezka: Path) -> bool:
+    """Plik pomijany mimo znanego rozszerzenia: test obok kodu albo moduł detektora programu diagnostycznego."""
+    return WZOR_PLIKU_TESTU.match(sciezka.name) is not None or str(sciezka).endswith(PLIKI_DETEKTORA)
 
 
 def projekt_z_sciezki(korzen: Path, sciezka: Path) -> str:
@@ -133,10 +160,10 @@ class SkanerKodu:
                         if wpis.is_symlink():
                             continue
                         if wpis.is_dir():
-                            if wpis.name not in POMIJANE_KATALOGI:
+                            if not katalog_pominiety(Path(wpis.path)):
                                 stos.append(Path(wpis.path))
                             continue
-                        if not wpis.is_file() or Path(wpis.name).suffix not in ROZSZERZENIA:
+                        if not wpis.is_file() or Path(wpis.name).suffix not in ROZSZERZENIA or plik_pominiety(Path(wpis.path)):
                             continue
                     except OSError:
                         continue

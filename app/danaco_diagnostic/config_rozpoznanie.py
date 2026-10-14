@@ -20,7 +20,10 @@ from .procesy import jednostka_cgroup
 PRZEDROSTKI_ZMIENNYCH = (b"CLAUDE", b"ANTHROPIC_", b"DANACO_", b"DISABLE_", b"MCP_")
 WZOR_SEKRETNEJ_ZMIENNEJ = re.compile(rb"TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|HEADER|BEARER|COOKIE|PRIVATE", re.IGNORECASE)
 NARZEDZIA_WBUDOWANE = frozenset({"rg", "ugrep", "bfs"})
-MAKS_ZMIENNYCH = 60
+# Profile miejsc mają po ok. 80 zmiennych z tych przedrostków (14.10.2026: sesja admin-desktop 80); przy limicie 60 rekord gubił
+# `DANACO_PROFILE` (63. w środowisku) i ocena zgłaszała „brak zmiennej”. Zmienne rozpoznania miejsca są zapisywane zawsze, poza limitem.
+MAKS_ZMIENNYCH = 160
+ZMIENNE_ZAWSZE_ZAPISYWANE = frozenset({"DANACO_PROFILE", "DANACO_MIEJSCE", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", "ANTHROPIC_MODEL"})
 MAKS_WARTOSCI_ZMIENNEJ = 200
 WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
 WZOR_BIN_ETAPU = re.compile(r"/bin/claude-(" + "|".join(n for nazwy in etapy_code_cli.NAZWY_ETAPU.values() for n in nazwy) + r")$")
@@ -83,9 +86,10 @@ def zmienne_z_environ(surowe: bytes) -> tuple[dict[str, str], str]:
         if not nazwa.startswith(PRZEDROSTKI_ZMIENNYCH):
             continue
         nazwy.add(nazwa)
-        if WZOR_SEKRETNEJ_ZMIENNEJ.search(nazwa) or len(zmienne) >= MAKS_ZMIENNYCH:
+        tekst = nazwa.decode("utf-8", errors="replace")
+        if WZOR_SEKRETNEJ_ZMIENNEJ.search(nazwa) or (len(zmienne) >= MAKS_ZMIENNYCH and tekst not in ZMIENNE_ZAWSZE_ZAPISYWANE):
             continue
-        zmienne[nazwa.decode("utf-8", errors="replace")] = wartosc_zmiennej_w_rekordzie(wartosc.decode("utf-8", errors="replace"))
+        zmienne[tekst] = wartosc_zmiennej_w_rekordzie(wartosc.decode("utf-8", errors="replace"))
     if b"ANTHROPIC_API_KEY" in nazwy or b"ANTHROPIC_AUTH_TOKEN" in nazwy:
         return zmienne, "klucz-api"
     if any(n.startswith(b"CLAUDE_CODE_OAUTH_TOKEN") for n in nazwy):

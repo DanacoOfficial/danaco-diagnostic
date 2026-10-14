@@ -130,8 +130,17 @@ class TestOdstepstw(PodstawaZgodnosci):
         self.assertIn("brak CLAUDE_CONFIG_DIR", self.niezgodne(self.ocen(self.uruchomienie(zmienne={"DANACO_PROFILE": "diagnostic/asystent"})))["katalog konfiguracji i pamięć"])
 
     def test_polityka_miejsca_musi_byc_widoczna_dla_procesu(self) -> None:
+        self.zloz(polityka='{"permissions": {"deny": ["WebFetch"]}}\n')
         self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
         self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
+
+    def test_pusta_polityka_miejsca_przy_ukrytej_polityce_serwera_jest_zgodna(self) -> None:
+        """Sesja z ukrytą polityką serwera (pusty tmpfs) nie widzi żadnego pliku polityki; przy pustej polityce miejsca to stan zamierzony."""
+        for tresc in ("{}\n", "{}"):
+            with self.subTest(tresc=tresc):
+                self.zloz(polityka=tresc)
+                self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
+                self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
 
     def test_plik_ustawien_zmieniony_poza_skladaniem_dotyka_hookow_i_skilli(self) -> None:
         self.zloz(zmien={"ustawienia.json": '{"hooks": {}}\n'})
@@ -155,6 +164,16 @@ class TestOdstepstw(PodstawaZgodnosci):
         argv = [*self.argv_bez(), "--system-prompt-file", "/x/instrukcja-aplikacji.txt"]
         wyniki = {e["element"]: e["wynik"] for e in self.ocen(self.uruchomienie(argv=argv))["elementy"]}
         self.assertEqual((wyniki["instrukcja systemowa"], wyniki["wysiłek"]), ("zgodny", "nie_dotyczy"))
+
+    def test_instrukcja_z_aplikacji_w_dawnym_ukladzie_bez_instrukcji_nie_dotyczy(self) -> None:
+        """Dawny układ z `tresc.zrodlo: aplikacja` (e-kancelaria/kontrola-kont): uruchomienie bez instrukcji nie jest odstępstwem."""
+        self.pola["tresc"] = {"zrodlo": "aplikacja"}
+        self.zloz()
+        wyniki = {e["element"]: e["wynik"] for e in self.ocen(self.uruchomienie())["elementy"]}
+        self.assertEqual(wyniki["instrukcja systemowa"], "nie_dotyczy")
+        self.pola["tresc"] = {"zrodlo": "repozytorium"}
+        self.zloz()
+        self.assertIn("brak własnej", self.niezgodne(self.ocen(self.uruchomienie(argv=self.argv_bez("--system-prompt-file"))))["instrukcja systemowa"])
 
 
 class TestStatusow(PodstawaZgodnosci):
