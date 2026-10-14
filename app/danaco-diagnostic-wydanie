@@ -89,7 +89,7 @@ KATALOGI_POZA_WERSJAMI = {"rollback"}
 ZACHOWYWANE_WERSJE = 10
 PYTHON = "/usr/bin/python3"
 # Walidator interfejsu: program `danaco-interface-validator` (nazwa z planu zmiany nazw) albo dotychczasowy `danaco-straznik-interfejsu`, który zostaje do czasu zmiany.
-WALIDATOR_INTERFEJSU = next((p for p in (Path("/usr/local/sbin/danaco-interface-validator"), Path("/usr/local/sbin/danaco-straznik-interfejsu")) if p.is_file()),
+WALIDATOR_INTERFEJSU = next((p for p in (Path("/usr/local/sbin/danaco-interface-guard"), Path("/usr/local/sbin/danaco-interface-validator"), Path("/usr/local/sbin/danaco-straznik-interfejsu")) if p.is_file()),
                             Path("/usr/local/sbin/danaco-straznik-interfejsu"))
 # Chromium, Playwright i środowisko testów przeglądarkowych są tylko na tym serwerze (programy Danaco działają wyłącznie na nim).
 SERWER_TESTOW = "danaco-nexus"
