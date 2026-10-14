@@ -60,4 +60,10 @@
   .ustawienia-asystenta-stan[data-rodzaj="ok"] { color: var(--ok); }
   .ustawienia-asystenta-stan[data-rodzaj="blad"] { color: var(--krytyczne); font-weight: 600; }
   .ustawienia-asystenta-pusto { margin: 0; padding: 16px; color: var(--tekst-2); }
+
+  .ustawienia-asystenta-diagnoza { display: grid; gap: var(--odstep-2); margin: 0; padding: 0; list-style: none; }
+  .ustawienia-asystenta-diagnoza-wiersz { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: var(--odstep-3); align-items: start; padding: var(--odstep-2) 0; border-bottom: 1px solid var(--linia); }
+  .ustawienia-asystenta-diagnoza-tresc { display: grid; gap: 2px; font-size: 0.875rem; overflow-wrap: anywhere; }
+  .ustawienia-asystenta-diagnoza-rada { color: var(--tekst-2); }
+  .ustawienia-asystenta-diagnoza-tytul { margin: var(--odstep-2) 0 0; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tekst-2); }
 }

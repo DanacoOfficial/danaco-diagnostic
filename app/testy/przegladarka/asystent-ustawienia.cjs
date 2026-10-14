@@ -52,8 +52,8 @@ async function scenariuszOknaUstawien(przegladarka) {
   await strona.locator(OKNO).waitFor({ state: "visible" });
   await strona.waitForFunction((s) => !document.querySelector(s + " .ladowanie-kolko"), OKNO, { timeout: 5000 });
   const karty = (await strona.locator(`${OKNO} [role="tab"]`).allInnerTexts()).map((t) => t.trim());
-  wynik("ustawienia: okno modalne z tytułem i pięcioma zakładkami", await strona.evaluate((s) => document.querySelector(s).matches(":modal"), OKNO)
-    && JSON.stringify(karty) === JSON.stringify(["Historia i pamięć", "Głos", "Mikrofon", "Instrukcja", "Model"]) && /Ustawienia asystenta/.test(await strona.locator(`${OKNO} h2`).innerText()), JSON.stringify(karty));
+  wynik("ustawienia: okno modalne z tytułem i sześcioma zakładkami", await strona.evaluate((s) => document.querySelector(s).matches(":modal"), OKNO)
+    && JSON.stringify(karty) === JSON.stringify(["Historia i pamięć", "Głos", "Mikrofon", "Instrukcja", "Model", "Diagnoza"]) && /Ustawienia asystenta/.test(await strona.locator(`${OKNO} h2`).innerText()), JSON.stringify(karty));
   wynik("ustawienia: fokus trafia na wybraną zakładkę", await strona.evaluate(() => document.activeElement.getAttribute("role") === "tab" && document.activeElement.getAttribute("aria-selected") === "true"));
   wynik("ustawienia: historia pokazuje wartości z usługi i ostrzeżenie o niezamaskowanych transkryptach",
     (await pole(strona, "retencja_dni").inputValue()) === "30" && (await pole(strona, "maks_rozmow").inputValue()) === "8" && (await pole(strona, "pamiec_modelu_dni").inputValue()) === "30"

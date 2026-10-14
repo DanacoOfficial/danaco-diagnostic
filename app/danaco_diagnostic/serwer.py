@@ -1103,6 +1103,11 @@ class Obsluga(BaseHTTPRequestHandler):
         self._wymagaj_sesji(aktywnosc=False)
         self._json(self.usluga.asystent.widok_stanu())
 
+    def _asystent_diagnoza(self) -> None:
+        """Diagnoza toru rozmowy (stan „Głos”): kontrole serwera bez modelu, w tym próbny start jednostki asystenta."""
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json(self.usluga.asystent.diagnoza())
+
     def _asystent_zapytanie(self) -> None:
         """Odpowiedź asystenta jako strumień zdarzeń (text/event-stream); kończy się zdarzeniem `koniec` albo `blad`."""
         zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
@@ -1717,6 +1722,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", "/api/odwiedziny/teraz"): lambda: self._odwiedziny("teraz"),
             ("GET", "/api/odwiedziny/google"): lambda: self._odwiedziny("google"),
             ("GET", "/api/asystent/stan"): self._asystent_stan,
+            ("GET", "/api/asystent/diagnoza"): self._asystent_diagnoza,
             ("GET", "/api/asystent/rozmowa"): self._asystent_rozmowa,
             ("POST", "/api/asystent/zapytanie"): self._asystent_zapytanie,
             ("POST", "/api/asystent/zatrzymaj"): self._asystent_zatrzymaj,

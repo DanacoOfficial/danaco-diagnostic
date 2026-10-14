@@ -181,6 +181,13 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   zdarzenie(wynik, { typ: "start", rozmowa });
   zdarzenie(wynik, { typ: "konto", nazwa: "konto-1" });
   zdarzenie(wynik, { typ: "limit", rodzaj: "seven_day", status: "allowed_warning", uzycie_proc: 97, reset: null });
+  if (scenariusz.asystent_odpowiedz === "nie-wystartowal") {
+    // Objaw z produkcji 14.10: proces asystenta kończy się kodem 200 (CHDIR), a usługa podaje konkretny powód zamiast „spróbuj jeszcze raz”.
+    zamkniete = true;
+    zdarzenie(wynik, { typ: "blad", kod: "asystent-nie-wystartowal", komunikat: "Asystent nie wystartował na serwerze: jednostka nie weszła do katalogu roboczego (WorkingDirectory): konto asystenta nie ma do niego dostępu albo go nie ma (kod 200). Twoje pytanie dotarło i zostało rozpoznane; ponowienie nie pomoże, dopóki administrator tego nie poprawi. Szczegóły: Ustawienia asystenta › Diagnoza." });
+    wynik.end();
+    return;
+  }
   if (scenariusz.asystent_odpowiedz === "dluga") {
     let n = 0;
     const zegar = setInterval(() => {
@@ -299,6 +306,19 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       }
       strumien(zadanie, wynik, naglowki, scenariusz, l, cialo || {});
       return true;
+    case "/api/asystent/diagnoza": {
+      const chdir = scenariusz.asystent_diagnoza === "chdir";
+      odpowiedz(zadanie, wynik, 200, { ok: true, stan: chdir ? "blad" : "ok", sprawdzono: Date.now() / 1000, kontrole: [
+        { klucz: "wlaczony", nazwa: "Asystent na tym serwerze", stan: "ok", opis: "Asystent jest włączony i ma konto do pracy.", rada: null },
+        { klucz: "miejsce", nazwa: "Konfiguracja Code CLI asystenta", stan: "ok", opis: "Miejsce danaco-official/asystent, konto danaco-agent.", rada: null },
+        chdir ? { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "blad", opis: "Proces asystenta nie wystartuje: jednostka nie weszła do katalogu roboczego (WorkingDirectory) (kod 200).", rada: "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — zgłoś go administratorowi (dziennik usługi danaco-diagnostic)." }
+          : { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "ok", opis: "Proces na koncie danaco-agent wchodzi do katalogu roboczego.", rada: null },
+        { klucz: "konta", nazwa: "Konta modelu", stan: "ok", opis: "Wolne konta: 2 z 5.", rada: null },
+        { klucz: "rozpoznawanie", nazwa: "Rozpoznawanie mowy (STT)", stan: "ok", opis: "Google", rada: null },
+        { klucz: "synteza", nazwa: "Czytanie odpowiedzi (TTS)", stan: "ok", opis: "Google", rada: null },
+      ] });
+      return true;
+    }
     case "/api/asystent/zatrzymaj":
       l.zatrzymano += 1;
       odpowiedz(zadanie, wynik, 200, { ok: true, zatrzymano: true });

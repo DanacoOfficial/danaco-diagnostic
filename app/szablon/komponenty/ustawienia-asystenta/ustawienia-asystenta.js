@@ -4,6 +4,7 @@ import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { uzgodnijZawartosc } from "../../wspolne/uzgadnianie.js";
 import { adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { plakietka } from "../plakietka/plakietka.js";
 import { oglos, powiadom } from "../powiadomienie/powiadomienie.js";
 import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import {
@@ -73,7 +74,7 @@ const USTAWIENIA_ASYSTENTA_NAZWY = {
   koniec_po_ciszy_min: "koniec rozmowy głosowej", pasek_na_wierzchu_automatycznie: "samoczynny pasek na wierzchu",
 };
 
-const USTAWIENIA_ASYSTENTA_ZAKLADKI = [["historia", "Historia i pamięć"], ["glos", "Głos"], ["mikrofon", "Mikrofon"], ["instrukcja", "Instrukcja"], ["model", "Model"]];
+const USTAWIENIA_ASYSTENTA_ZAKLADKI = [["historia", "Historia i pamięć"], ["glos", "Głos"], ["mikrofon", "Mikrofon"], ["instrukcja", "Instrukcja"], ["model", "Model"], ["diagnoza", "Diagnoza"]];
 
 const USTAWIENIA_ASYSTENTA_WYSILEK = { low: "niski", medium: "średni", high: "wysoki", xhigh: "bardzo wysoki", max: "najwyższy" };
 
@@ -93,6 +94,7 @@ const USTAWIENIA_ASYSTENTA_MIKROFON = { czulosc: 3, ciszaMs: ASYST_GLOS.koniecCi
 const USTAWIENIA_ASYSTENTA = {
   zakladka: "historia", zrodlo: null, laduje: false, blad: null, dane: null, rozmowy: null, bladRozmow: null, instrukcja: null, bladInstrukcji: null, szkic: null,
   bledyInstrukcji: [], konfliktInstrukcji: false, podglad: null, potwierdzenie: null, praca: null, komunikat: null, urzadzenia: null, mikrofon: null, odsluch: null, ostatniaCisza: 10,
+  diagnoza: { laduje: false, serwer: null, blad: null, przegladarka: null, proba: null },
 };
 
 const oknoUstawienAsystenta = id("ustawienia-asystenta");
@@ -510,6 +512,7 @@ function ustawieniaAsystentaZakladka(nazwa, fokus) {
   u.potwierdzenie = null;
   ustawieniaAsystentaRysuj();
   if (nazwa === "mikrofon") ustawieniaAsystentaWczytajUrzadzenia();
+  if (nazwa === "diagnoza") ustawieniaAsystentaDiagnozuj();
   if (fokus) oknoUstawienAsystenta.querySelector('[data-zakladka="' + nazwa + '"]').focus();
 }
 
@@ -526,6 +529,7 @@ function ustawieniaAsystentaTresc() {
   const u = USTAWIENIA_ASYSTENTA;
   if (u.zakladka === "mikrofon") return ustawieniaAsystentaWidokMikrofonu();
   if (u.zakladka === "instrukcja") return ustawieniaAsystentaWidokInstrukcji();
+  if (u.zakladka === "diagnoza") return ustawieniaAsystentaWidokDiagnozy();
   if (!u.dane) return u.blad ? ustawieniaAsystentaBlad(u.blad, ustawieniaAsystentaPobierzWidok) : ustawieniaAsystentaLadowanie("Wczytuję ustawienia…");
   if (u.zakladka === "historia") return ustawieniaAsystentaWidokHistorii();
   if (u.zakladka === "glos") return ustawieniaAsystentaWidokGlosu();
@@ -863,6 +867,104 @@ function ustawieniaAsystentaWidokModelu() {
       fakt("Limit czasu odpowiedzi", Number.isFinite(m.limit_czasu_s) ? wiek(m.limit_czasu_s) : null),
       fakt("Najwięcej kroków w odpowiedzi", m.maks_krokow),
       fakt("Konto systemowe asystenta", m.konto)),
+  ];
+}
+
+/* --- Diagnoza: cały tor rozmowy głosowej — przeglądarka (HTTPS, dostęp do mikrofonu, zgoda, próbne nagranie) i serwer (proces asystenta,
+   konta, rozpoznawanie i synteza mowy). Kontrole serwera nie wołają modelu: próbny start jednostki to `/bin/true` na koncie asystenta. --- */
+const USTAWIENIA_ASYSTENTA_POZIOMY = { ok: ["ok", "Działa"], uwaga: ["uwaga", "Uwaga"], blad: ["krytyczne", "Nie działa"] };
+
+async function ustawieniaAsystentaKontrolePrzegladarki() {
+  const wynik = [];
+  const dodaj = (klucz, nazwa, stan, opis, rada) => wynik.push({ klucz, nazwa, stan, opis, rada: rada || null });
+  dodaj("https", "Bezpieczne połączenie (HTTPS)", window.isSecureContext ? "ok" : "blad",
+    window.isSecureContext ? "Strona jest otwarta bezpiecznie, więc przeglądarka może udostępnić mikrofon." : "Strona nie jest otwarta przez HTTPS: przeglądarka blokuje mikrofon.",
+    window.isSecureContext ? null : "Otwórz panel pod adresem https://diagnostyka.danaco-group.pl.");
+  const api = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  dodaj("api", "Dostęp do mikrofonu w przeglądarce", api && typeof MediaRecorder !== "undefined" ? "ok" : "blad",
+    api ? (typeof MediaRecorder !== "undefined" ? "Przeglądarka umie nagrywać dźwięk." : "Przeglądarka nie umie nagrywać dźwięku (brak MediaRecorder).") : "Przeglądarka nie udostępnia mikrofonu tej stronie.",
+    api && typeof MediaRecorder !== "undefined" ? null : "Użyj aktualnej przeglądarki Chrome, Edge albo Safari.");
+  let zgoda = null;
+  try { zgoda = navigator.permissions ? (await navigator.permissions.query({ name: "microphone" })).state : null; } catch (_) { zgoda = null; }
+  dodaj("zgoda", "Zgoda na mikrofon", zgoda === "denied" ? "blad" : (zgoda === "granted" ? "ok" : "uwaga"),
+    zgoda === "granted" ? "Strona ma zgodę na mikrofon." : (zgoda === "denied" ? "Zgoda na mikrofon jest zablokowana dla tej strony." : "Przeglądarka zapyta o zgodę przy pierwszym nagraniu."),
+    zgoda === "denied" ? "Kliknij ikonę kłódki obok adresu strony i zezwól na mikrofon, potem odśwież stronę." : null);
+  return wynik;
+}
+
+async function ustawieniaAsystentaProbaMikrofonu() {
+  const d = USTAWIENIA_ASYSTENTA.diagnoza;
+  d.proba = { trwa: true };
+  ustawieniaAsystentaRysuj();
+  let strumien = null;
+  try {
+    strumien = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const kontekst = new AudioContext();
+    const analizator = kontekst.createAnalyser();
+    kontekst.createMediaStreamSource(strumien).connect(analizator);
+    const probki = new Float32Array(analizator.fftSize);
+    let szczyt = 0;
+    const koniec = performance.now() + 1500;
+    await new Promise((gotowe) => {
+      const krok = () => {
+        analizator.getFloatTimeDomainData(probki);
+        for (const x of probki) szczyt = Math.max(szczyt, Math.abs(x));
+        if (performance.now() < koniec) requestAnimationFrame(krok); else gotowe();
+      };
+      krok();
+    });
+    kontekst.close();
+    d.proba = { stan: szczyt > 0.01 ? "ok" : "uwaga", opis: szczyt > 0.01 ? "Mikrofon nagrywa (poziom szczytowy " + Math.min(100, Math.round(szczyt * 100)) + "%)." : "Mikrofon działa, ale przez 1,5 s był prawie cichy.",
+      rada: szczyt > 0.01 ? null : "Powiedz coś w trakcie próby albo wybierz inny mikrofon w zakładce Mikrofon." };
+  } catch (blad) {
+    d.proba = { stan: "blad", opis: asystBladMikrofonu(blad), rada: null };
+  } finally {
+    if (strumien) for (const sciezka of strumien.getTracks()) sciezka.stop();
+  }
+  d.przegladarka = await ustawieniaAsystentaKontrolePrzegladarki();
+  ustawieniaAsystentaRysuj();
+}
+
+async function ustawieniaAsystentaDiagnozuj() {
+  const d = USTAWIENIA_ASYSTENTA.diagnoza;
+  if (d.laduje) return;
+  d.laduje = true;
+  d.blad = null;
+  ustawieniaAsystentaRysuj();
+  const [przegladarka, serwer] = await Promise.all([ustawieniaAsystentaKontrolePrzegladarki(), ustawieniaAsystentaPobierz("/api/asystent/diagnoza")]);
+  d.przegladarka = przegladarka;
+  d.serwer = serwer.dane || null;
+  d.blad = serwer.dane ? null : serwer.blad;
+  d.laduje = false;
+  ustawieniaAsystentaRysuj();
+}
+
+function ustawieniaAsystentaWierszDiagnozy(k) {
+  const [poziom, tekst] = USTAWIENIA_ASYSTENTA_POZIOMY[k.stan] || USTAWIENIA_ASYSTENTA_POZIOMY.uwaga;
+  return h("li", { klasa: "ustawienia-asystenta-diagnoza-wiersz", klucz: "ua|diag|" + k.klucz, "data-stan": k.stan },
+    plakietka(poziom, tekst),
+    h("div", { klasa: "ustawienia-asystenta-diagnoza-tresc" },
+      h("strong", null, k.nazwa), h("span", null, k.opis), k.rada ? h("span", { klasa: "ustawienia-asystenta-diagnoza-rada" }, "Co zrobić: " + k.rada) : null));
+}
+
+function ustawieniaAsystentaWidokDiagnozy() {
+  const d = USTAWIENIA_ASYSTENTA.diagnoza;
+  const proba = d.proba && !d.proba.trwa ? [{ klucz: "proba", nazwa: "Próbne nagranie", stan: d.proba.stan, opis: d.proba.opis, rada: d.proba.rada }] : [];
+  const przegladarka = (d.przegladarka || []).concat(proba);
+  const serwer = d.serwer ? tablica(d.serwer.kontrole) : [];
+  return [
+    h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|diag-wstep" },
+      "Sprawdza po kolei cały tor rozmowy głosowej: przeglądarkę i mikrofon, rozpoznawanie mowy, start procesu asystenta na serwerze i czytanie odpowiedzi. Kontrole nie wysyłają pytania do modelu."),
+    h("p", { klasa: "ustawienia-asystenta-przyciski", klucz: "ua|diag-przyciski" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "ua|diag-sprawdz", disabled: d.laduje ? true : null, onclick: ustawieniaAsystentaDiagnozuj,
+        opis: "Powtarza wszystkie kontrole przeglądarki i serwera. Niczego nie zmienia." }, d.laduje ? "Sprawdzam…" : "Sprawdź ponownie"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|diag-mikrofon", disabled: d.proba && d.proba.trwa ? true : null,
+        onclick: ustawieniaAsystentaProbaMikrofonu, opis: "Włącza mikrofon na 1,5 s i mierzy poziom dźwięku; nagranie nie jest nigdzie wysyłane." }, d.proba && d.proba.trwa ? "Nagrywam 1,5 s…" : "Próbne nagranie")),
+    h("h3", { klasa: "ustawienia-asystenta-diagnoza-tytul", klucz: "ua|diag-t1" }, "Przeglądarka"),
+    przegladarka.length ? h("ul", { klasa: "ustawienia-asystenta-diagnoza", klucz: "ua|diag-p" }, przegladarka.map(ustawieniaAsystentaWierszDiagnozy)) : ustawieniaAsystentaLadowanie("Sprawdzam przeglądarkę…"),
+    h("h3", { klasa: "ustawienia-asystenta-diagnoza-tytul", klucz: "ua|diag-t2" }, "Serwer"),
+    d.blad ? ustawieniaAsystentaBlad(d.blad, ustawieniaAsystentaDiagnozuj)
+      : (serwer.length ? h("ul", { klasa: "ustawienia-asystenta-diagnoza", klucz: "ua|diag-s" }, serwer.map(ustawieniaAsystentaWierszDiagnozy)) : ustawieniaAsystentaLadowanie("Sprawdzam serwer…")),
   ];
 }
 
