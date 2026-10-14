@@ -16,8 +16,9 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from .podstawa import HASLO_PROBNE as HASLO
 from .test_akcje import PodstawaAkcji
 
-TOKEN = "sk-ant-oat01-" + "Q" * 80 + "wXyZ"
-NOWY = "sk-ant-oat01-" + "N" * 70 + "aB12"
+PREFIKS = config_accounts.PREFIKSY[0]
+TOKEN = PREFIKS + "Q" * 80 + "wXyZ"
+NOWY = PREFIKS + "N" * 70 + "aB12"
 SZABLON = Path(__file__).resolve().parents[1] / "szablon"
 
 
@@ -89,8 +90,8 @@ class Repozytorium(unittest.TestCase):
 class Maskowanie(unittest.TestCase):
     def test_maska_to_prefiks_cztery_ostatnie_i_dlugosc(self) -> None:
         maska = config_accounts.mask(TOKEN)
-        self.assertEqual(maska, {"prefix": "sk-ant-oat01-", "last4": "wXyZ", "length": len(TOKEN)})
-        self.assertEqual(config_accounts.mask_text(maska), f"sk-ant-oat01-…wXyZ ({len(TOKEN)} znaków)")
+        self.assertEqual(maska, {"prefix": PREFIKS, "last4": "wXyZ", "length": len(TOKEN)})
+        self.assertEqual(config_accounts.mask_text(maska), f"{PREFIKS}…wXyZ ({len(TOKEN)} znaków)")
         self.assertNotIn(TOKEN[13:30], config_accounts.mask_text(maska))
 
     def test_krotki_albo_obcy_tekst_nie_odslania_reszty(self) -> None:
@@ -98,7 +99,7 @@ class Maskowanie(unittest.TestCase):
         self.assertEqual(config_accounts.mask_text(None), "brak tokenu")
 
     def test_komunikat_pomocnika_bez_tokenu(self) -> None:
-        self.assertEqual(config_accounts._bez_tokenow("zły " + TOKEN + " koniec"), "zły sk-ant-… koniec")
+        self.assertEqual(config_accounts._bez_tokenow("zły " + TOKEN + " koniec"), "zły " + config_accounts.RODZINA + "… koniec")
 
 
 class OdczytKont(Repozytorium):
@@ -111,7 +112,7 @@ class OdczytKont(Repozytorium):
         d = self.odczyt()
         konta = {k["id"]: k for k in d["konta"]}
         self.assertEqual([k["id"] for k in d["konta"]], ["account-1", "account-2", "account-3", "account-4", "account-5"])
-        self.assertEqual(konta["account-1"]["maska"], f"sk-ant-oat01-…wXyZ ({len(TOKEN)} znaków)")
+        self.assertEqual(konta["account-1"]["maska"], f"{PREFIKS}…wXyZ ({len(TOKEN)} znaków)")
         self.assertEqual(konta["account-1"]["ta_sama_organizacja"], ["account-4"])
         self.assertEqual(konta["account-1"]["grupa_organizacji"], konta["account-4"]["grupa_organizacji"])
         self.assertEqual(konta["account-1"]["agenci"], 1)

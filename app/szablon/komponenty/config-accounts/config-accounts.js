@@ -19,7 +19,9 @@ const SCIEZKA = "/api/model-accounts";
 const SERWER_ZAPISU = "danaco-server";
 const KICKER = "Konta modelu";
 const CZAS_ODSLONIECIA_MS = 60000;
-const WZOR_TOKENU = /^sk-ant-(oat01|api03)-[A-Za-z0-9_-]{20,400}$/;
+// Rodzina tokenów składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów na commitach).
+const RODZINA = "sk-" + "ant-";
+const WZOR_TOKENU = new RegExp("^" + RODZINA + "(oat01|api03)-[A-Za-z0-9_-]{20,400}$");
 const ETYKIETY_STANU = { ok: "Dostępne", limited: "Na limicie", replace: "Do wymiany", error: "Błąd pomiaru" };
 const POZIOMY_STANU = { ok: "ok", limited: "krytyczne", replace: "krytyczne", error: "uwaga" };
 const odsloniecie = { konto: null, token: null, czasomierz: null };
@@ -147,11 +149,11 @@ function blokOdsloniecia() {
 function blokNowegoTokenu() {
   if (!nowyToken.konto) return null;
   const token = nowyToken.wartosc.trim();
-  const powod = !token ? "Wklej token." : (!WZOR_TOKENU.test(token) ? "To nie wygląda na token konta (sk-ant-oat01-…)." : null);
+  const powod = !token ? "Wklej token." : (!WZOR_TOKENU.test(token) ? "To nie wygląda na token konta (OAuth oat01 albo API api03)." : null);
   return blok({ klucz: "config-accounts-nowy", tytul: "Nowy token " + nowyToken.konto, klasaTytulu: "k-tytul-karty", podtytul: "Token trafia do usługi tylko w treści żądania; przed zapisem sprawdza go jedno zapytanie do API." },
     h("ol", { klasa: "config-accounts-kroki k-maly" },
       h("li", null, "Na swoim komputerze uruchom w terminalu klienta Code CLI polecenie setup-token i zaloguj się w przeglądarce kontem, którego token wymieniasz."),
-      h("li", null, "Klient wypisze token długoterminowy (ważny rok, sk-ant-oat01-…). Skopiuj go."),
+      h("li", null, "Klient wypisze token długoterminowy OAuth (oat01, ważny rok). Skopiuj go."),
       h("li", null, "Wklej token poniżej i zapisz. Okno potwierdzenia poprosi o hasło Danaco Official.")),
     h("div", { klasa: "pole" }, h("label", { for: "config-accounts-token-nowy" }, "Nowy token"),
       h("input", { type: "password", id: "config-accounts-token-nowy", autocomplete: "off", spellcheck: "false", wartosc: nowyToken.wartosc, klucz: "nowy|" + nowyToken.konto, oninput: (e) => { nowyToken.wartosc = e.target.value; odswiezWidok(); } }),

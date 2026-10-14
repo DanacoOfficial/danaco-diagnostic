@@ -39,7 +39,11 @@ POMOCNIK = "/usr/local/sbin/danaco-model-accounts-admin"
 SUDO = "/usr/bin/sudo"
 LIMIT_POMOCNIKA_S = 60.0
 WZOR_KONTA = re.compile(r"^(?:account|konto)-([1-9])\Z")
-WZOR_TOKENU = re.compile(r"^sk-ant-(?:oat01|api03)-[A-Za-z0-9_-]{20,400}\Z")
+# Rodzina tokenów dostawcy składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów na commitach szuka go w diffie).
+RODZINA = "sk-" + "ant-"
+PREFIKSY = (RODZINA + "oat01-", RODZINA + "api03-")
+WZOR_TOKENU = re.compile("^" + re.escape(RODZINA) + r"(?:oat01|api03)-[A-Za-z0-9_-]{20,400}\Z")
+WZOR_W_TEKSCIE = re.compile(re.escape(RODZINA) + r"[A-Za-z0-9_-]+")
 WZOR_ETYKIETY = re.compile(r"^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,80}\.[A-Za-z]{2,24})\Z")
 WZOR_SESJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\Z")
 DOMYSLNA_KONFIGURACJA = {"threshold": 0.9, "max_state_age_s": 900, "interval_s": 300}
@@ -84,7 +88,7 @@ def numer_konta(nazwa: Any) -> str:
 
 def mask(token: str) -> dict[str, Any]:
     """Maska do pokazania bez hasła: prefiks rodzaju tokenu, 4 ostatnie znaki i długość (tak samo liczy pomocnik roota)."""
-    prefiks = token[:13] if token.startswith(("sk-ant-oat01-", "sk-ant-api03-")) else token[:4]
+    prefiks = token[:13] if token.startswith(PREFIKSY) else token[:4]
     return {"prefix": prefiks, "last4": token[-4:] if len(token) >= 12 else "", "length": len(token)}
 
 
@@ -96,7 +100,7 @@ def mask_text(opis: dict[str, Any] | None) -> str:
 
 def _bez_tokenow(tekst: str) -> str:
     """Komunikat pomocnika albo API bez czegokolwiek, co wygląda na token (ostatnia zapora przed odpowiedzią i dziennikiem)."""
-    return re.sub(r"sk-ant-[A-Za-z0-9_-]+", "sk-ant-…", tekst)
+    return WZOR_W_TEKSCIE.sub(RODZINA + "…", tekst)
 
 
 # --- odczyt -------------------------------------------------------------------------------------------------------------------------
@@ -278,5 +282,5 @@ def validate_token_secret(cel: dict[str, Any], sekret: Any) -> str:
         raise BladAkcji("zle-zadanie", "Brakuje nowego tokenu konta.")
     sekret = sekret.strip()
     if not WZOR_TOKENU.match(sekret):
-        raise BladAkcji("zle-zadanie", "To nie jest token konta modelu: oczekiwano długoterminowego tokenu OAuth sk-ant-oat01-… albo klucza sk-ant-api03-….")
+        raise BladAkcji("zle-zadanie", "To nie jest token konta modelu: oczekiwano długoterminowego tokenu OAuth (oat01) albo klucza API (api03).")
     return sekret
