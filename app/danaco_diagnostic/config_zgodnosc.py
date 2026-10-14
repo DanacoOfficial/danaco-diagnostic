@@ -36,6 +36,12 @@ ZMIENNE_PODAGENTOW = (
 )
 PLIK_USTAWIEN = "ustawienia.json"
 PLIK_POLITYKI = "polityka/managed-settings.json"
+# Skróty SHA-256 pustej polityki miejsca (`{}` z końcem wiersza i bez): sesja z ukrytą polityką serwera (pusty tmpfs w miejscu katalogu
+# polityki) nie widzi wtedy żadnego pliku, co jest zgodne z pustą polityką miejsca.
+SKROTY_PUSTEJ_POLITYKI = frozenset({
+    "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+})
 ZNACZNIK_USTALA_APLIKACJA = "nie dotyczy: ustala aplikacja"
 ZNACZNIK_KATALOG_KONTA = "katalog konta bez zmiany"
 STATUSY_ALARMOWE = ("niezgodne", "poza-rejestrem")
@@ -142,6 +148,10 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "instrukcja systemowa"
     if nowy and zrodlo_tresci == "aplikacja":
         wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie ustawia instrukcji (instrukcja.json jest pusty): ustala ją aplikacja")
+    elif zrodlo_tresci == "aplikacja" and instrukcja is None:
+        # Dawny układ z `tresc.zrodlo: aplikacja` (np. e-kancelaria/kontrola-kont): konfiguracja złożona nie ma instrukcji, a aplikacja
+        # wysyła samo pytanie kontrolne; to ten sam przypadek co pusty instrukcja.json w nowym układzie, a nie odstępstwo od miejsca.
+        wynik[nazwa] = _nie_dotyczy(nazwa, "instrukcją zarządza aplikacja (tresc.zrodlo: aplikacja), a konfiguracja złożona nie ma własnej instrukcji")
     elif nowy and plik_instrukcji.get("przez") == "hook":
         wynik[nazwa] = _nieweryfikowalny(nazwa, "instrukcję dostarcza hook początku sesji, więc nie ma jej w wierszu polecenia; sprawdza ją próba miejsca w danaco-code-cli")
     elif instrukcja is None:
@@ -248,8 +258,10 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     nazwa = "polityka zarządzana"
     if pola.get("polityka") == "wlasna":
         oczekiwany_skrot = (zlozone.get("skroty") or {}).get(PLIK_POLITYKI)
-        if u.get("polityka_skrot") is None:
+        if u.get("polityka_skrot") is None and oczekiwany_skrot not in SKROTY_PUSTEJ_POLITYKI:
             wynik[nazwa] = _niezgodny(nazwa, "proces nie widzi przesłoniętej polityki miejsca w /etc/claude-code")
+        elif u.get("polityka_skrot") is None:
+            wynik[nazwa] = _zgodny(nazwa, "polityka miejsca jest pusta, a polityka serwera ukryta: proces nie widzi żadnej polityki")
         elif oczekiwany_skrot and u["polityka_skrot"] != oczekiwany_skrot:
             wynik[nazwa] = _niezgodny(nazwa, "polityka widziana przez proces różni się od polityki miejsca")
         else:

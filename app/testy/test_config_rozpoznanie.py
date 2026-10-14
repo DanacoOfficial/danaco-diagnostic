@@ -202,6 +202,16 @@ class TestZmiennych(unittest.TestCase):
         self.assertNotIn("haslo-w-adresie", str(zmienne))
         self.assertEqual(zmienne["CLAUDE_CONFIG_DIR"], "/x")
 
+    def test_zmienne_rozpoznania_miejsca_ponad_limitem_sa_zapisane(self) -> None:
+        """Sesja admin-desktop ma ok. 80 zmiennych z przedrostków; zmienna miejsca leży za limitem i nie może zginąć z rekordu."""
+        wypelniacze = [f"CLAUDE_CODE_X{i:03d}=1".encode() for i in range(r.MAKS_ZMIENNYCH + 20)]
+        surowe = b"\0".join([*wypelniacze, b"DANACO_PROFILE=danaco-official/admin-desktop", b"CLAUDE_CONFIG_DIR=/x", b"CLAUDE_CODE_ENTRYPOINT=sdk-ts"])
+        zmienne, _ = r.zmienne_z_environ(surowe)
+        self.assertEqual(zmienne["DANACO_PROFILE"], "danaco-official/admin-desktop")
+        self.assertEqual((zmienne["CLAUDE_CONFIG_DIR"], zmienne["CLAUDE_CODE_ENTRYPOINT"]), ("/x", "sdk-ts"))
+        self.assertEqual(len(zmienne), r.MAKS_ZMIENNYCH + 3)
+        self.assertGreaterEqual(r.MAKS_ZMIENNYCH, 100)
+
     def test_klucz_api(self) -> None:
         zmienne, uwierzytelnienie = r.zmienne_z_environ(b"ANTHROPIC_API_KEY=sk-x\0CLAUDE_CONFIG_DIR=/y")
         self.assertEqual((uwierzytelnienie, zmienne), ("klucz-api", {"CLAUDE_CONFIG_DIR": "/y"}))
