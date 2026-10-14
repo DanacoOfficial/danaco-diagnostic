@@ -3,6 +3,7 @@
 // Z <fd-gniazda> (gniazdo nasłuchujące na <port>, otwarte przez test) serwer próbny przejmuje to gniazdo zamiast wiązać port.
 // Kod wyjścia: 0 wszystko w porządku, 1 nieudane sprawdzenia, 3 brak przeglądarki (test Pythona jest wtedy pomijany).
 const { spawn } = require("child_process");
+const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -23,7 +24,7 @@ const KOD_BRAK_PRZEGLADARKI = 3;
 const SERWER = "danaco-nexus";
 const TRASY = [
   "#/", "#/serwer/danaco-nexus", "#/serwer/danaco-server",
-  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
+  ...["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "trend", "centrum-napraw", "naprawy"].map((o) => "#/serwer/danaco-nexus/" + o),
   "#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/pamiec/swap",
   "#/serwer/danaco-nexus/pamiec/grupy/" + encodeURIComponent("sesja:session-12.scope (admin)"),
   "#/serwer/danaco-nexus/procesy/7002-8002", "#/serwer/danaco-nexus/procesy/544015-545015",
@@ -400,7 +401,7 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi"));
   await naZywo(strona);
-  await strona.locator("#tabela-uslugi th").first().hover();
+  await strona.locator("#tabela-uslugi th:not(:has(input[type=checkbox]))").first().hover();
   await strona.waitForFunction(() => document.querySelector("#dymek") && !document.querySelector("#dymek").hidden, null, { timeout: 3000 });
   wynik("dymki: dymek po najechaniu na nagłówek kolumny", /usługi/i.test(await strona.locator("#dymek").innerText()));
   await strona.keyboard.press("Escape");
@@ -410,7 +411,10 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   await strona.locator('#tabela-uslugi [tabindex="0"]').focus();
   await strona.keyboard.press("ArrowDown");
   await strona.keyboard.press("ArrowRight");
-  wynik("siatka: strzałki przesuwają fokus i pokazują dymek", (await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"))).endsWith("|stan") && (await strona.locator("#dymek").isVisible()));
+  // Pierwsza kolumna to pole zaznaczania hurtowego, więc do kolumny stanu są dwa kroki w prawo.
+  if ((await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"))).endsWith("|jednostka")) await strona.keyboard.press("ArrowRight");
+  const kluczSiatki = await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"));
+  wynik("siatka: strzałki przesuwają fokus i pokazują dymek", kluczSiatki.endsWith("|stan") && (await strona.locator("#dymek").isVisible()), kluczSiatki + " dymek: " + (await strona.locator("#dymek").isVisible()));
   const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #gora button")].filter((b) => !b.closest("[data-opis]") && !b.closest("[data-opis-ref]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
   wynik("dymki: każdy przycisk ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
   wynik("dymki: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
@@ -1165,14 +1169,14 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
   const okno = strona.locator("#okno-akcji");
   const przyciski = [
     ["zakończ proces (szczegóły procesu)", "#/serwer/danaco-nexus/procesy/7001-8001", ".panel-akcji button"],
-    ["zakończ program nadrzędny (lista procesów)", "#/serwer/danaco-nexus/procesy", "#tabela-procesy button:text-is('Zakończ nadrzędny')"],
-    ["uruchom ponownie usługę (lista usług)", "#/serwer/danaco-nexus/uslugi", "#tabela-uslugi button:text-is('Uruchom ponownie')"],
-    ["zwolnienie pamięci (naprawy)", "#/serwer/danaco-nexus/naprawy", ".historia-napraw-karta button:text-is('Zwolnij pamięć podręczną')"],
+    ["zakończ program nadrzędny (lista procesów)", "#/serwer/danaco-nexus/procesy", "#tabela-procesy button:text-is('Zakończ nadrzędny'), #tabela-procesy button[data-tekst='Zakończ nadrzędny']"],
+    ["uruchom ponownie usługę (lista usług)", "#/serwer/danaco-nexus/uslugi", "#tabela-uslugi button:text-is('Uruchom ponownie'), #tabela-uslugi button[data-tekst='Uruchom ponownie']"],
+    ["zwolnienie pamięci (naprawy)", "#/serwer/danaco-nexus/naprawy", ".historia-napraw-karta button:text-is('Zwolnij pamięć podręczną'), .historia-napraw-karta button[data-tekst='Zwolnij pamięć podręczną']"],
     ["zatrzymanie maszyny (szczegóły maszyny)", "#/serwer/danaco-nexus/maszyny/windows-1", ".panel-akcji button"],
-    ["restart serwera (naprawy)", "#/serwer/danaco-nexus/naprawy", ".historia-napraw-karta button:text-is('Uruchom serwer ponownie')"],
-    ["uruchom zadanie teraz (lista zadań)", "#/serwer/danaco-nexus/zadania", "#tabela-zadania-danaco button:text-is('Uruchom teraz')"],
-    ["wyłącz zadanie (szczegóły zadania)", "#/serwer/danaco-nexus/zadania/danaco-haslo-wyslij.timer", ".panel-akcji button:text-is('Wyłącz zadanie')"],
-    ["włącz zadanie (szczegóły zadania)", "#/serwer/danaco-nexus/zadania/danaco-nexus-2-releases-intake.timer", ".panel-akcji button:text-is('Włącz zadanie')"],
+    ["restart serwera (naprawy)", "#/serwer/danaco-nexus/naprawy", ".historia-napraw-karta button:text-is('Uruchom serwer ponownie'), .historia-napraw-karta button[data-tekst='Uruchom serwer ponownie']"],
+    ["uruchom zadanie teraz (lista zadań)", "#/serwer/danaco-nexus/zadania", "#tabela-zadania-danaco button:text-is('Uruchom teraz'), #tabela-zadania-danaco button[data-tekst='Uruchom teraz']"],
+    ["wyłącz zadanie (szczegóły zadania)", "#/serwer/danaco-nexus/zadania/danaco-haslo-wyslij.timer", ".panel-akcji button:text-is('Wyłącz zadanie'), .panel-akcji button[data-tekst='Wyłącz zadanie']"],
+    ["włącz zadanie (szczegóły zadania)", "#/serwer/danaco-nexus/zadania/danaco-nexus-2-releases-intake.timer", ".panel-akcji button:text-is('Włącz zadanie'), .panel-akcji button[data-tekst='Włącz zadanie']"],
   ];
   for (const [nazwa, trasa, selektor] of przyciski) {
     await przejdz(strona, trasa);
@@ -1225,12 +1229,12 @@ async function scenariuszZadan(przegladarka) {
   await strona.getByRole("button", { name: "Ukryj zadania systemowe (4)" }).click();
   wynik("zadania: zadania systemowe można znów zwinąć", (await strona.locator("#tabela-zadania-systemowe").count()) === 0);
 
-  await strona.getByRole("button", { name: /Wymagają uwagi/ }).click();
+  await opcjaFiltra(strona, /Wymagają uwagi/).click();
   wynik("zadania: filtr „Wymagają uwagi” pokazuje błąd, spóźnienie i błąd systemowy (grupa systemowa sama się rozwija)",
     (await wiersze("tabela-zadania-danaco").count()) === 2 && (await wiersze("tabela-zadania-systemowe").count()) === 1, (await nazwyWierszy("tabela-zadania-danaco")).join(", "));
-  await strona.getByRole("button", { name: /^Danaco \(/ }).click();
+  await opcjaFiltra(strona, /^Danaco \(/).click();
   wynik("zadania: filtr „Danaco” ukrywa zadania systemowe", (await wiersze("tabela-zadania-danaco").count()) === 9 && (await strona.getByText("Zadania systemowe", { exact: true }).count()) === 0);
-  await strona.getByRole("button", { name: /^Wszystkie \(/ }).click();
+  await opcjaFiltra(strona, /^Wszystkie \(/).click();
   await strona.getByPlaceholder("Szukaj zadania").fill("kosz");
   await strona.waitForFunction(() => document.querySelectorAll("#tabela-zadania-danaco tbody tr:not(.tabela-wiersz-pusty)").length === 1);
   wynik("zadania: szukanie po nazwie zawęża listę", (await nazwyWierszy("tabela-zadania-danaco"))[0] === "danaco-kosz-czysc");
@@ -1352,20 +1356,20 @@ async function scenariuszDostepu(przegladarka) {
   };
   await strona.waitForFunction(() => /wzorzec nie jest jeszcze zapamiętany/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dostęp: bez wzorca strona mówi prosto, że wzorca nie ma", /Klucze logowania.*wzorzec nie jest jeszcze zapamiętany/.test(await widok()));
-  const przywroc = strona.locator('button:text-is("Przywróć dostęp")');
+  const przywroc = strona.locator('button:text-is("Przywróć dostęp"), button[data-tekst="Przywróć dostęp"]');
   wynik("dostęp: przycisk „Przywróć dostęp” jest wyłączony bez wzorca", (await przywroc.getAttribute("aria-disabled")) === "true");
   await przywroc.click({ force: true });
   wynik("dostęp: kliknięcie wyłączonego przycisku podaje powód", /Najpierw zapamiętaj obecny dostęp jako wzorzec/.test(await strona.locator("#powiadomienia").innerText()));
 
   await stub("/_scenariusz", { dostep: "roznice" });
-  await strona.locator('button:text-is("Sprawdź dostęp")').click();
+  await strona.locator('button:text-is("Sprawdź dostęp"), button[data-tekst="Sprawdź dostęp"]').click();
   await strona.waitForFunction(() => /1 brakuje/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const t = await widok();
   wynik("dostęp: stan w prostych słowach (klucze, tunel, komputer, dyski, sesje Claude)",
     /Klucze logowania.*1 brakuje, 1 obcy klucz/.test(t) && /Tunel między serwerami.*nie działa połączenie z danaco-server/.test(t) && /Komputer właściciela.*nie połączył się z tunelem/.test(t)
     && /Dyski sieciowe komputera.*ostatnie połączenie/.test(t) && /Sesje Claude.*hasło ustawione/.test(t), t.slice(0, 400));
   wynik("dostęp: tabela kluczy pokazuje brakujący i obcy klucz oraz przycisk usunięcia tylko dla obcego",
-    /Brakuje/.test(t) && /Obcy/.test(t) && (await strona.locator('button:text-is("Usuń obcy klucz")').count()) === 1);
+    /Brakuje/.test(t) && /Obcy/.test(t) && (await strona.locator('button:text-is("Usuń obcy klucz"), button[data-tekst="Usuń obcy klucz"]').count()) === 1);
   wynik("dostęp: odcisk jest skrócony, a treści klucza nie ma na stronie", !/ssh-ed25519 AAAA/.test(t) && /SHA256:[A-Za-z0-9+/]{4,}…/.test(t));
   wynik("dostęp: przycisk „Przywróć dostęp” jest duży i aktywny przy różnicach", (await przywroc.getAttribute("aria-disabled")) === null && (await przywroc.evaluate((e) => e.getBoundingClientRect().height)) >= 60);
 
@@ -1385,18 +1389,18 @@ async function scenariuszDostepu(przegladarka) {
   await czekajNaLicznik((l) => l.dostep > przed);
   wynik("dostęp: po naprawie stan jest sprawdzany ponownie", (await licznik()).dostep > przed, String((await licznik()).dostep) + " > " + przed);
 
-  await strona.locator('button:text-is("Usuń obcy klucz")').click();
+  await strona.locator('button:text-is("Usuń obcy klucz"), button[data-tekst="Usuń obcy klucz"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("dostęp: usunięcie obcego klucza ma osobne okno z ryzykiem, bez słowa do wpisania", /Usunąć obcy klucz/.test(await tekstOkna()) && !/wpisz/i.test(await tekstOkna()) && (await okno.locator("input").count()) === 0);
   await opisyOkna("obcy klucz");
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
-  await strona.locator('button:text-is("Zapamiętaj obecny dostęp jako wzorzec")').click();
+  await strona.locator('button:text-is("Zapamiętaj obecny dostęp jako wzorzec"), button[data-tekst="Zapamiętaj obecny dostęp jako wzorzec"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("dostęp: zapamiętanie wzorca ma własne okno potwierdzenia", /Zapamiętać obecny dostęp jako wzorzec/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
 
-  await strona.locator('button:text-is("Uruchom tunel ponownie")').click();
+  await strona.locator('button:text-is("Uruchom tunel ponownie"), button[data-tekst="Uruchom tunel ponownie"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("dostęp: restart tunelu nie wymaga wpisywania słowa", (await okno.locator("input").count()) === 0 && /Uruchomić tunel ponownie/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
@@ -1408,13 +1412,13 @@ async function scenariuszDostepu(przegladarka) {
   await stub("/_scenariusz", { dostep: "zgodny" });
   await przejdz(strona, "#/serwer/danaco-server/dostep");
   await strona.waitForFunction(() => /Dostęp serwera danaco-server/.test(document.querySelector("#widok").textContent) && /Zapamiętany/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  const zgodny = strona.locator('button:text-is("Przywróć dostęp")');
+  const zgodny = strona.locator('button:text-is("Przywróć dostęp"), button[data-tekst="Przywróć dostęp"]');
   wynik("dostęp: zgodny stan wyłącza przywracanie", (await zgodny.getAttribute("aria-disabled")) === "true" && /Klucze logowania.*w porządku/.test(await widok()));
   await zgodny.click({ force: true });
   wynik("dostęp: przycisk przy zgodnym stanie mówi, że nie ma czego przywracać", /nie ma czego przywracać/.test(await strona.locator("#powiadomienia").innerText()));
 
   await stub("/_scenariusz", { dostep: "blad" });
-  await strona.locator('button:text-is("Sprawdź dostęp")').click();
+  await strona.locator('button:text-is("Sprawdź dostęp"), button[data-tekst="Sprawdź dostęp"]').click();
   await strona.waitForFunction(() => /Nie udało się sprawdzić dostępu/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dostęp: błąd sprawdzenia pokazany po polsku, bez surowej odpowiedzi", /Nie udało się sprawdzić dostępu/.test(await widok()) && !/blad-wykonania/.test(await widok()));
   wynik("dostęp: każdy przycisk okien ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
@@ -2519,12 +2523,12 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: lista z kontami, grupami i liczbą kluczy", /root/.test(t) && /anna-kowalska/.test(t) && /UID 1005/.test(t) && /docker/.test(t) && /druzyna/.test(t), t.slice(0, 300));
   wynik("konta: konta właściciela i usług mają te same przyciski co inne, bez etykiety „Chronione”",
     !(await wiersz("root").innerText()).includes("Chronione") && !(await wiersz("danaco-nexus-2-languagetool").innerText()).includes("Chronione")
-    && (await wiersz("admin").locator('button:text-is("Zablokuj")').count()) === 1 && (await wiersz("admin").locator('button:text-is("Usuń konto")').count()) === 1 && (await wiersz("root").locator('button:text-is("Ustaw hasło")').count()) === 1);
-  wynik("konta: konto zablokowane ma plakietkę i przycisk odblokowania", (await wiersz("jan").innerText()).includes("Zablokowane") && (await wiersz("jan").locator('button:text-is("Odblokuj")').count()) === 1);
+    && (await wiersz("admin").locator('button:text-is("Zablokuj"), button[data-tekst="Zablokuj"]').count()) === 1 && (await wiersz("admin").locator('button:text-is("Usuń konto"), button[data-tekst="Usuń konto"]').count()) === 1 && (await wiersz("root").locator('button:text-is("Ustaw hasło"), button[data-tekst="Ustaw hasło"]').count()) === 1);
+  wynik("konta: konto zablokowane ma plakietkę i przycisk odblokowania", (await wiersz("jan").innerText()).includes("Zablokowane") && (await wiersz("jan").locator('button:text-is("Odblokuj"), button[data-tekst="Odblokuj"]').count()) === 1);
   wynik("konta: grupy o szerokich uprawnieniach są wyróżnione", (await wiersz("admin").locator(".konta-grupa.konta-grupa-wrazliwa").count()) === 2);
   wynik("konta: kolumna kluczy kieruje do obszaru Dostęp", (await wiersz("admin").locator('a[href$="/dostep"]').count()) === 1 && (await wiersz("anna-kowalska").locator('a[href$="/dostep"]').count()) === 0);
 
-  await wiersz("anna-kowalska").locator('button:text-is("Zablokuj")').click();
+  await wiersz("anna-kowalska").locator('button:text-is("Zablokuj"), button[data-tekst="Zablokuj"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("konta: blokada ma okno z pytaniem o konto", /Zablokować konto anna-kowalska/.test(await tekstOkna()) || /Wykonać akcję zablokuj-konto/.test(await tekstOkna()), await tekstOkna());
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
@@ -2540,8 +2544,8 @@ async function scenariuszKont(przegladarka) {
   const wybierz = async (etykieta, wartosc) => strona.getByLabel(etykieta, { exact: true }).selectOption(wartosc);
   await wybierz("Konto", "anna-kowalska");
   await wybierz("Grupa", "docker");
-  const dodaj = strona.locator('button:text-is("Dodaj do grupy")');
-  const usun = strona.locator('button:text-is("Usuń z grupy")');
+  const dodaj = strona.locator('button:text-is("Dodaj do grupy"), button[data-tekst="Dodaj do grupy"]');
+  const usun = strona.locator('button:text-is("Usuń z grupy"), button[data-tekst="Usuń z grupy"]');
   wynik("konta: konto już należące do grupy nie ma aktywnego „Dodaj do grupy”", (await dodaj.getAttribute("aria-disabled")) === "true" && (await usun.getAttribute("aria-disabled")) === null);
   await dodaj.click({ force: true });
   wynik("konta: kliknięcie wyłączonego przycisku podaje powód", /już należy do tej grupy/.test(await strona.locator("#powiadomienia").innerText()));
@@ -2562,7 +2566,7 @@ async function scenariuszKont(przegladarka) {
 
   const czyscPowiadomienia = () => strona.evaluate(() => document.querySelector("#powiadomienia").replaceChildren());
   const nazwa = strona.getByLabel("Nazwa konta", { exact: true });
-  const zaloz = strona.locator('button:text-is("Załóż konto")');
+  const zaloz = strona.locator('button:text-is("Załóż konto"), button[data-tekst="Załóż konto"]');
   wynik("konta: pusta nazwa blokuje zakładanie konta", (await zaloz.getAttribute("aria-disabled")) === "true");
   await nazwa.fill("Danaco-x");
   await czyscPowiadomienia();
@@ -2597,7 +2601,7 @@ async function scenariuszKont(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-nexus/dostep");
   await przejdz(strona, "#/serwer/danaco-server/konta");
   await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("konta: błąd pobrania pokazany po polsku z przyciskiem ponowienia", (await strona.locator('#widok button:text-is("Spróbuj ponownie")').count()) === 1 && !/serwer-niedostepny/.test(await widok()));
+  wynik("konta: błąd pobrania pokazany po polsku z przyciskiem ponowienia", (await strona.locator('#widok button:text-is("Spróbuj ponownie"), #widok button[data-tekst="Spróbuj ponownie"]').count()) === 1 && !/serwer-niedostepny/.test(await widok()));
   wynik("konta: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -2618,12 +2622,12 @@ async function scenariuszZapory(przegladarka) {
   wynik("zapora: lista reguł z działaniem, źródłem i komentarzem", /80\/tcp/.test(t) && /Przepuszcza/.test(t) && /Caddy HTTP/.test(t) && /Każdy adres/.test(t) && /198\.51\.100\.0\/24/.test(t), t.slice(0, 300));
   wynik("zapora: stan zapory i domyślna polityka w statystykach", /Włączona\s+zapora/i.test(t) && /Blokuje\s+ruch przychodzący/i.test(t) && /6\s+reguły/i.test(t), t.slice(0, 260));
   for (const cel of ["22/tcp", "51820/udp", "9180/tcp on danaco-vrack"]) {
-    wynik("zapora: reguła " + naLaczu(cel) + " ma przycisk usuwania i nie jest oznaczona jako chroniona", !(await wiersz(naLaczu(cel)).innerText()).includes("Chroniona") && (await wiersz(naLaczu(cel)).locator('button:text-is("Usuń regułę")').count()) === 1);
+    wynik("zapora: reguła " + naLaczu(cel) + " ma przycisk usuwania i nie jest oznaczona jako chroniona", !(await wiersz(naLaczu(cel)).innerText()).includes("Chroniona") && (await wiersz(naLaczu(cel)).locator('button:text-is("Usuń regułę"), button[data-tekst="Usuń regułę"]').count()) === 1);
   }
   wynik("zapora: opisy reguł są po polsku („na łączu”), bez angielskiego „on”", /na łączu danaco-vrack/.test(t) && !/ on danaco-vrack/.test(t));
-  wynik("zapora: każda reguła ma przycisk usunięcia albo zdjęcia blokady", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę"), #tabela-zapora button:text-is("Zdejmij blokadę")').count()) === (await strona.locator("#tabela-zapora tbody tr").count()));
+  wynik("zapora: każda reguła ma przycisk usunięcia albo zdjęcia blokady", (await strona.locator('#tabela-zapora button:text-is("Usuń regułę"), #tabela-zapora button[data-tekst="Usuń regułę"], #tabela-zapora button:text-is("Zdejmij blokadę"), button[data-tekst="Zdejmij blokadę"]').count()) === (await strona.locator("#tabela-zapora tbody tr").count()));
 
-  await wiersz("80/tcp").locator('button:text-is("Usuń regułę")').click();
+  await wiersz("80/tcp").locator('button:text-is("Usuń regułę"), button[data-tekst="Usuń regułę"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const usuwanie = (await licznik()).ostatniePrzygotowanie;
   wynik("zapora: usunięcie niesie numery wierszy i opis reguły", usuwanie.akcja === "usun-regule-zapory" && JSON.stringify(usuwanie.cel.numery) === "[2,9]" && /^80\/tcp \| ALLOW IN/.test(usuwanie.cel.regula), JSON.stringify(usuwanie));
@@ -2635,7 +2639,7 @@ async function scenariuszZapory(przegladarka) {
   await strona.keyboard.press("Escape");
 
   const port = strona.getByLabel("Port", { exact: true });
-  const dodaj = strona.locator('button:text-is("Dodaj regułę")');
+  const dodaj = strona.locator('button:text-is("Dodaj regułę"), button[data-tekst="Dodaj regułę"]');
   const sprobuj = async (powod) => {
     await czyscPowiadomienia();
     await dodaj.dispatchEvent("click");
@@ -2675,7 +2679,7 @@ async function scenariuszZapory(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-nexus/zapora");
   await strona.waitForFunction(() => /Zapora jest wyłączona/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   await strona.getByLabel("Port", { exact: true }).fill("8080");
-  wynik("zapora: wyłączona zapora blokuje dodawanie reguł", (await strona.locator('button:text-is("Dodaj regułę")').getAttribute("aria-disabled")) === "true" && /Wyłączona/.test(await widok()));
+  wynik("zapora: wyłączona zapora blokuje dodawanie reguł", (await strona.locator('button:text-is("Dodaj regułę"), button[data-tekst="Dodaj regułę"]').getAttribute("aria-disabled")) === "true" && /Wyłączona/.test(await widok()));
   wynik("zapora: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -2695,19 +2699,19 @@ async function scenariuszDziennikow(przegladarka) {
   wynik("dzienniki: kod HTML we wpisie jest tekstem, nie elementem", (await strona.locator("#tabela-dziennik img").count()) === 0 && /<img src=x onerror=window.__xss=1>/.test(await widok()) && (await strona.evaluate(() => window.__xss)) === undefined);
   wynik("dzienniki: plakietki poziomów i maskowana treść", (await strona.locator("#tabela-dziennik .plakietka-krytyczne").count()) > 0 && /password=•••/.test(await widok()));
 
-  await strona.locator('button:text-is("Starsze")').click();
+  await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
   await strona.waitForFunction(() => /Strona 2/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const druga = (await licznik()).ostatniOdczytZarzadzania;
   wynik("dzienniki: druga strona powtarza kotwicę czasu pierwszej", druga.parametry.strona === 2 && typeof druga.parametry.kotwica === "string", JSON.stringify(druga));
-  wynik("dzienniki: na drugiej stronie są wpisy i wolno wrócić", (await wiersze()) === 100 && (await strona.locator('button:text-is("Nowsze")').getAttribute("aria-disabled")) === null);
-  await strona.locator('button:text-is("Starsze")').click();
+  wynik("dzienniki: na drugiej stronie są wpisy i wolno wrócić", (await wiersze()) === 100 && (await strona.locator('button:text-is("Nowsze"), button[data-tekst="Nowsze"]').getAttribute("aria-disabled")) === null);
+  await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').click();
   await strona.waitForFunction(() => /Strona 3/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze")').getAttribute("aria-disabled")) === "true");
+  wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').getAttribute("aria-disabled")) === "true");
 
   await strona.getByLabel("Jednostka (puste: cały system)", { exact: true }).fill("ssh.service");
   await strona.getByLabel("Poziom", { exact: true }).selectOption("3");
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("próbny");
-  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
   await strona.waitForFunction(() => /Strona 1/.test(document.querySelector("#widok").textContent) && !/wpis próbny numer 1\b/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
   wynik("dzienniki: filtry jednostki, poziomu i tekstu idą do usługi", filtr.jednostka === "ssh.service" && filtr.poziom === 3 && filtr.szukaj === "próbny" && filtr.strona === 1, JSON.stringify(filtr));
@@ -2715,22 +2719,22 @@ async function scenariuszDziennikow(przegladarka) {
 
   await strona.getByLabel("Przedział czasu", { exact: true }).selectOption("dowolny");
   await czyscPowiadomienia();
-  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
   wynik("dzienniki: przedział dowolny bez początku jest odrzucony", /Podaj początek przedziału/.test(await strona.locator("#powiadomienia").innerText()));
   await strona.getByLabel("Od", { exact: true }).fill("2026-10-07T12:00");
   await strona.getByLabel("Do (puste: teraz)", { exact: true }).fill("2026-10-07T10:00");
   await czyscPowiadomienia();
-  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
   wynik("dzienniki: odwrócony przedział jest odrzucony", /wcześniejszy niż koniec/.test(await strona.locator("#powiadomienia").innerText()));
   await strona.getByLabel("Do (puste: teraz)", { exact: true }).fill("2026-10-07T13:00");
-  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
   await strona.waitForFunction(() => true);
   await strona.waitForTimeout(500);
   const zakres = (await licznik()).ostatniOdczytZarzadzania.parametry;
   wynik("dzienniki: przedział dowolny niesie daty w UTC", zakres.przedzial === "dowolny" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(zakres.od) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(zakres.do), JSON.stringify(zakres));
 
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("tego nie ma");
-  await strona.locator('button:text-is("Pokaż dziennik")').click();
+  await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
   await strona.waitForFunction(() => /Brak wpisów w tym przedziale/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dzienniki: pusty wynik ma komunikat", /Brak wpisów w tym przedziale/.test(await widok()));
   const bezOpisu = await bezOpisuWWidoku(strona);
@@ -2739,9 +2743,9 @@ async function scenariuszDziennikow(przegladarka) {
   await stub("/_scenariusz", { zarzadzanie: "blad" });
   await przejdz(strona, "#/serwer/danaco-server/dzienniki");
   await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("dzienniki: błąd pobrania ma komunikat po polsku i przycisk ponowienia", (await strona.locator('#widok button:text-is("Spróbuj ponownie")').count()) === 1);
+  wynik("dzienniki: błąd pobrania ma komunikat po polsku i przycisk ponowienia", (await strona.locator('#widok button:text-is("Spróbuj ponownie"), #widok button[data-tekst="Spróbuj ponownie"]').count()) === 1);
   await stub("/_scenariusz", { zarzadzanie: "ok" });
-  await strona.locator('#widok button:text-is("Spróbuj ponownie")').click();
+  await strona.locator('#widok button:text-is("Spróbuj ponownie"), #widok button[data-tekst="Spróbuj ponownie"]').click();
   await strona.waitForFunction(() => /wpis próbny numer/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dzienniki: ponowienie po błędzie pobiera wpisy", (await wiersze()) > 0);
   wynik("dzienniki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
@@ -2758,12 +2762,12 @@ async function scenariuszKontenerow(przegladarka) {
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   const wiersz = (nazwa) => strona.locator("#tabela-kontenery tbody tr").filter({ has: strona.locator(".tabela-nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
   await strona.waitForFunction(() => /nexus-minio-1/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("kontenery: działający kontener ma „Uruchom ponownie” i „Zatrzymaj”", (await wiersz("nexus-minio-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').count()) === 1);
-  wynik("kontenery: zatrzymany kontener ma „Uruchom” i „Usuń”", (await wiersz("nexus-migracja-1").locator('button:text-is("Uruchom")').count()) === 1 && (await wiersz("nexus-migracja-1").locator('button:text-is("Usuń")').count()) === 1 && (await wiersz("nexus-migracja-1").locator("button").count()) === 2);
-  wynik("kontenery: kontener krytyczny ma „Uruchom ponownie” i „Zatrzymaj” jak każdy inny", (await wiersz("nexus-api-1").locator('button:text-is("Uruchom ponownie")').count()) === 1 && (await wiersz("nexus-api-1").locator('button:text-is("Zatrzymaj")').count()) === 1);
-  wynik("kontenery: kontener ciągle restartujący się można zatrzymać albo usunąć", (await wiersz("nexus-worker-1").locator('button:text-is("Zatrzymaj")').count()) === 1 && (await wiersz("nexus-worker-1").locator('button:text-is("Usuń")').count()) === 1 && (await wiersz("nexus-worker-1").locator("button").count()) === 2, (await wiersz("nexus-worker-1").locator("button").allInnerTexts()).join("|"));
+  wynik("kontenery: działający kontener ma „Uruchom ponownie” i „Zatrzymaj”", (await wiersz("nexus-minio-1").locator('button:text-is("Uruchom ponownie"), button[data-tekst="Uruchom ponownie"]').count()) === 1 && (await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj"), button[data-tekst="Zatrzymaj"]').count()) === 1);
+  wynik("kontenery: zatrzymany kontener ma „Uruchom” i „Usuń”", (await wiersz("nexus-migracja-1").locator('button:text-is("Uruchom"), button[data-tekst="Uruchom"]').count()) === 1 && (await wiersz("nexus-migracja-1").locator('button:text-is("Usuń"), button[data-tekst="Usuń"]').count()) === 1 && (await wiersz("nexus-migracja-1").locator("button").count()) === 2);
+  wynik("kontenery: kontener krytyczny ma „Uruchom ponownie” i „Zatrzymaj” jak każdy inny", (await wiersz("nexus-api-1").locator('button:text-is("Uruchom ponownie"), button[data-tekst="Uruchom ponownie"]').count()) === 1 && (await wiersz("nexus-api-1").locator('button:text-is("Zatrzymaj"), button[data-tekst="Zatrzymaj"]').count()) === 1);
+  wynik("kontenery: kontener ciągle restartujący się można zatrzymać albo usunąć", (await wiersz("nexus-worker-1").locator('button:text-is("Zatrzymaj"), button[data-tekst="Zatrzymaj"]').count()) === 1 && (await wiersz("nexus-worker-1").locator('button:text-is("Usuń"), button[data-tekst="Usuń"]').count()) === 1 && (await wiersz("nexus-worker-1").locator("button").count()) === 2, (await wiersz("nexus-worker-1").locator("button").allInnerTexts()).join("|"));
   wynik("kontenery: strona nie twierdzi już, że kontenera nie da się zatrzymać", !/nie można zatrzymać ani uruchomić kontenera/.test(await widok()));
-  await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj")').click();
+  await wiersz("nexus-minio-1").locator('button:text-is("Zatrzymaj"), button[data-tekst="Zatrzymaj"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   const zatrzymanie = (await licznik()).ostatniePrzygotowanie;
   wynik("kontenery: zatrzymanie niesie nazwę kontenera i ma okno potwierdzenia", zatrzymanie.akcja === "zatrzymaj-kontener" && zatrzymanie.cel.kontener === "nexus-minio-1" && /Zatrzymać kontener/.test(await tekstOkna()), JSON.stringify(zatrzymanie));
@@ -2776,21 +2780,21 @@ async function scenariuszKontenerow(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-minio-1");
   await strona.waitForFunction(() => /wiersz kontenera numer 299/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const t = await widok();
-  wynik("kontenery: szczegóły mają przyciski w panelu i dziennik kontenera", /Co możesz zrobić/.test(t) && (await strona.locator('.panel-akcji button:text-is("Zatrzymaj")').count()) === 1 && (await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').count()) === 1);
+  wynik("kontenery: szczegóły mają przyciski w panelu i dziennik kontenera", /Co możesz zrobić/.test(t) && (await strona.locator('.panel-akcji button:text-is("Zatrzymaj"), .panel-akcji button[data-tekst="Zatrzymaj"]').count()) === 1 && (await strona.locator('.panel-akcji button:text-is("Uruchom ponownie"), .panel-akcji button[data-tekst="Uruchom ponownie"]').count()) === 1);
   wynik("kontenery: dziennik ma ostatnie wiersze, znaczek błędów i maskowanie", /wiersz kontenera numer 299/.test(t) && !/docker logs/.test(t) && (await strona.locator(".dziennik-zadania .tekst-uwaga").count()) > 0);
   const pierwszy = (await licznik()).ostatniOdczytZarzadzania;
   wynik("kontenery: pierwsze pobranie dziennika ma domyślne 200 wierszy", pierwszy.odczyt === "kontener-dziennik" && pierwszy.parametry.kontener === "nexus-minio-1" && pierwszy.parametry.wiersze === 200, JSON.stringify(pierwszy));
   await strona.getByLabel("Liczba wierszy", { exact: true }).selectOption("50");
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("numer 29");
-  await strona.locator('button:text-is("Pobierz dziennik")').click();
+  await strona.locator('button:text-is("Pobierz dziennik"), button[data-tekst="Pobierz dziennik"]').click();
   await strona.waitForFunction(() => !/numer 299\b/.test(document.querySelector("#widok").textContent) || /numer 290/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
   wynik("kontenery: liczba wierszy i szukany tekst idą do usługi", filtr.wiersze === 50 && filtr.szukaj === "numer 29", JSON.stringify(filtr));
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("tego nie ma");
-  await strona.locator('button:text-is("Pobierz dziennik")').click();
+  await strona.locator('button:text-is("Pobierz dziennik"), button[data-tekst="Pobierz dziennik"]').click();
   await strona.waitForFunction(() => /Żaden wiersz dziennika nie zawiera tego tekstu/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("kontenery: brak wyników ma komunikat", /Żaden wiersz dziennika nie zawiera tego tekstu/.test(await widok()));
-  await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').click();
+  await strona.locator('.panel-akcji button:text-is("Uruchom ponownie"), .panel-akcji button[data-tekst="Uruchom ponownie"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("kontenery: restart z panelu ma okno potwierdzenia", (await licznik()).ostatniePrzygotowanie.akcja === "restartuj-kontener" && /Uruchomić kontener ponownie/.test(await tekstOkna()));
   await okno.getByRole("button", { name: "Anuluj" }).click();
@@ -2798,11 +2802,11 @@ async function scenariuszKontenerow(przegladarka) {
   wynik("kontenery: każdy przycisk i pole ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
 
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-migracja-1");
-  wynik("kontenery: zatrzymany kontener oferuje uruchomienie", (await strona.locator('.panel-akcji button:text-is("Uruchom")').count()) === 1);
+  wynik("kontenery: zatrzymany kontener oferuje uruchomienie", (await strona.locator('.panel-akcji button:text-is("Uruchom"), .panel-akcji button[data-tekst="Uruchom"]').count()) === 1);
   await przejdz(strona, "#/serwer/danaco-nexus/kontenery/nexus-api-1");
   await strona.locator(".panel-akcji").waitFor({ timeout: 10000 });
-  wynik("kontenery: panel kontenera krytycznego oferuje zatrzymanie i zapowiada opis skutku", (await strona.locator('.panel-akcji button:text-is("Zatrzymaj")').count()) === 1 && /kontener krytyczny/.test(await strona.locator(".panel-akcji").innerText()));
-  await strona.locator('.panel-akcji button:text-is("Uruchom ponownie")').click();
+  wynik("kontenery: panel kontenera krytycznego oferuje zatrzymanie i zapowiada opis skutku", (await strona.locator('.panel-akcji button:text-is("Zatrzymaj"), .panel-akcji button[data-tekst="Zatrzymaj"]').count()) === 1 && /kontener krytyczny/.test(await strona.locator(".panel-akcji").innerText()));
+  await strona.locator('.panel-akcji button:text-is("Uruchom ponownie"), .panel-akcji button[data-tekst="Uruchom ponownie"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("kontenery: restart kontenera krytycznego pokazuje opis skutku, „Uruchom ponownie” i „Anuluj”, bez wpisywania nazwy",
     /Obiekt krytyczny dla serwera/.test(await tekstOkna()) && /przerwie połączenia/.test(await tekstOkna()) && (await okno.locator("input").count()) === 0 && (await okno.getByRole("button", { name: "Anuluj" }).count()) >= 1, await tekstOkna());
@@ -2834,18 +2838,18 @@ async function scenariuszWitryn(przegladarka) {
 
   wynik("witryny: znaczek strony nie mówi „W normie” przy wygasłym certyfikacie", /Witryny\s+Wymaga reakcji/.test(t) && !/Witryny\s+W normie/.test(t), t.slice(0, 200));
 
-  await strona.locator('.filtry button:has-text("Wygasają wkrótce")').click();
+  await opcjaFiltra(strona, "Wygasają wkrótce").click();
   wynik("witryny: filtr „Wygasają wkrótce”", (await wiersze().count()) === 2);
-  await strona.locator('.filtry button:has-text("Bez odczytu")').click();
+  await opcjaFiltra(strona, "Bez odczytu").click();
   wynik("witryny: filtr „Bez odczytu”", (await wiersze().count()) === 1 && /poczta\.example\.pl/.test(await wiersze().first().innerText()));
-  await strona.locator('.filtry button:has-text("Bez certyfikatu")').click();
+  await opcjaFiltra(strona, "Bez certyfikatu").click();
   wynik("witryny: filtr „Bez certyfikatu”", (await wiersze().count()) === 1 && /127\.0\.0\.1:8079/.test(await wiersze().first().innerText()));
-  await strona.locator('.filtry button:has-text("Wszystkie")').click();
+  await opcjaFiltra(strona, "Wszystkie").click();
   await strona.getByPlaceholder("Szukaj witryny").fill("zdrowa");
   wynik("witryny: szukanie po adresie", (await wiersze().count()) === 1);
   await strona.getByPlaceholder("Szukaj witryny").fill("");
 
-  await strona.locator('button:text-is("Przeładuj Caddy")').click();
+  await strona.locator('button:text-is("Przeładuj Caddy"), button[data-tekst="Przeładuj Caddy"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
   wynik("witryny: przeładowanie ma okno potwierdzenia", (await licznik()).ostatniePrzygotowanie.akcja === "przeladuj-caddy" && /Przeładować Caddy/.test(await tekstOkna()));
   await okno.locator("#okno-wykonaj").click();
@@ -2865,7 +2869,7 @@ async function scenariuszWitryn(przegladarka) {
   await stub("/_scenariusz", { zarzadzanie: "blad" });
   await przejdz(strona, "#/serwer/danaco-server/witryny");
   await strona.waitForFunction(() => /Brak połączenia SSH z serwerem danaco-server/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
-  wynik("witryny: błąd pobrania nie blokuje przycisku przeładowania", (await strona.locator('button:text-is("Przeładuj Caddy")').count()) === 1);
+  wynik("witryny: błąd pobrania nie blokuje przycisku przeładowania", (await strona.locator('button:text-is("Przeładuj Caddy"), button[data-tekst="Przeładuj Caddy"]').count()) === 1);
   wynik("witryny: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -2883,15 +2887,15 @@ async function scenariuszDyskow(przegladarka) {
   wynik("dyski: montowanie tylko do odczytu jest oznaczone", /Tylko odczyt/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/boot" }).innerText()));
   wynik("dyski: opcja noexec jest oznaczona", /Bez uruchamiania/.test(await strona.locator("#tabela-montowania tbody tr", { hasText: "/danaco-nexus" }).first().innerText()));
   wynik("dyski: pominięte montowania kontenerów są policzone", /29 montowań kontenerów i sesji jest pominiętych/.test(await widok()));
-  await strona.locator('.filtry button:has-text("Wirtualne")').click();
+  await opcjaFiltra(strona, "Wirtualne").click();
   wynik("dyski: filtr „Wirtualne” pokazuje sysfs i proc", (await montowania().count()) === 2 && /sysfs/.test(await widok()));
-  await strona.locator('.filtry button:has-text("Dyski i udziały")').click();
+  await opcjaFiltra(strona, "Dyski i udziały").click();
   await strona.getByPlaceholder("Szukaj montowania").fill("cifs");
   wynik("dyski: szukanie po typie systemu plików", (await montowania().count()) === 1);
   await strona.getByPlaceholder("Szukaj montowania").fill("");
 
   const katalog = strona.getByLabel("Katalog", { exact: true });
-  const zmierz = strona.locator('button:text-is("Zmierz katalog")');
+  const zmierz = strona.locator('button:text-is("Zmierz katalog"), button[data-tekst="Zmierz katalog"]');
   await katalog.fill("dane");
   await zmierz.dispatchEvent("click");
   wynik("dyski: ścieżka niebezwzględna jest odrzucona", /ścieżkę bezwzględną/.test(await strona.locator("#powiadomienia").innerText()) && (await licznik()).odczytyZarzadzania > 0);
@@ -2927,8 +2931,8 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   await strona.locator("#tabela-porzadek").waitFor({ timeout: 10000 });
   const wiersze = strona.locator("#tabela-porzadek tbody tr:not(.tabela-wiersz-pusty)");
   const tekstTabeli = async () => (await strona.locator("#tabela-porzadek").innerText()).replace(/\s+/g, " ");
-  const filtr = (nazwa) => strona.locator(".filtry button", { hasText: nazwa }).first();
-  const wymiar = (grupa, nazwa) => strona.getByRole("group", { name: grupa }).getByRole("button", { name: nazwa });
+  const filtr = (nazwa) => opcjaFiltra(strona, nazwa);
+  const wymiar = (grupa, nazwa) => opcjaFiltra(strona, nazwa, grupa);
   const okno = strona.locator("#okno-akcji");
   const tekstOkna = async () => (await okno.innerText()).replace(/\s+/g, " ");
   wynik("porządek: blok z listą grup i podsumowaniem pozostałości", /Pozostałości po sesjach: 3 grupy, 14 procesów/.test(await strona.locator("[data-lista=tabela-porzadek]").locator("xpath=ancestor::section[1]").innerText()));
@@ -3003,7 +3007,7 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   await strona.goto(plik("zywa.html", "#/serwer/danaco-nexus/uslugi"));
   await naZywo(strona);
   const wiersze = strona.locator("#tabela-uslugi tbody tr:not(.tabela-wiersz-pusty)");
-  const wymiar = (grupa, nazwa) => strona.getByRole("group", { name: grupa }).getByRole("button", { name: nazwa });
+  const wymiar = (grupa, nazwa) => opcjaFiltra(strona, nazwa, grupa);
   const naglowki = (await strona.locator("#tabela-uslugi thead").innerText()).replace(/\s+/g, " ").toLowerCase();
   wynik("usługi: kolumny ważności i projektu", /ważność/.test(naglowki) && /projekt/.test(naglowki), naglowki);
   await strona.locator("input.pole-szukaj").fill("ssh.service");

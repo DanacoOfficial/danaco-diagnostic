@@ -19,7 +19,8 @@ const ID = DANE.stale.identyfikator;
 const KANCELARIA = DANE.stale.kancelaria;
 const adresMiejsca = (id, edycja) => "#/danaco-config/miejsce/" + encodeURIComponent(id) + (edycja ? "/edycja" : "");
 const wiersze = (strona, tabela) => strona.locator("#" + tabela + " tbody tr");
-const filtr = (strona, grupa, wzorzec) => strona.locator(`[aria-label="${grupa}"] button`, { hasText: wzorzec });
+const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
+const filtr = (strona, grupa, wzorzec) => opcjaFiltra(strona, wzorzec, grupa);
 const okno = (strona) => strona.locator("#okno-akcji");
 const blokK = (strona, klucz) => strona.locator(`section[data-klucz="blok|${klucz}"]`);
 

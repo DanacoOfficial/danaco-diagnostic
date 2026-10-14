@@ -61,7 +61,8 @@ document.addEventListener("keydown", (e) => {
   const td = e.target.closest ? e.target.closest("td, th") : null;
   if (!td) return;
   const tabela = td.closest("table[data-siatka]");
-  if (!tabela || e.altKey || e.metaKey || (e.target.matches && e.target.matches("input, select, textarea"))) return;
+  // Pole zaznaczania (checkbox) nie używa strzałek, więc w siatce przesuwają one fokus jak z każdej innej komórki; pola tekstowe i listy zachowują strzałki.
+  if (!tabela || e.altKey || e.metaKey || (e.target.matches && e.target.matches("input:not([type=checkbox]), select, textarea"))) return;
   const wiersze = Array.from(tabela.rows).filter((w) => widoczneKomorki(w).length);
   const w = wiersze.indexOf(td.parentElement);
   if (w < 0) return;

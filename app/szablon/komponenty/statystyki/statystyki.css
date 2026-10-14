@@ -1,8 +1,8 @@
 @layer aplikacja {
-  /* Liczniki obszaru w jednym zwartym wierszu (przewijanym w poziomie, gdy się nie mieszczą), żeby lista była widoczna od razu. */
+  /* Liczniki obszaru zwarte: na szerokim ekranie w jednym wierszu, na węższym zawijane (bez przewijania w poziomie), żeby lista była widoczna od razu. */
   .statystyki {
-    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(7.5rem, 1fr); gap: 12px clamp(14px, 1.8vw, 24px); overflow-x: auto;
-    border-top: 1px solid var(--linia); border-bottom: 1px solid var(--linia); padding-block: 12px; margin-top: 16px; scrollbar-width: thin;
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 12px clamp(14px, 1.8vw, 24px);
+    border-top: 1px solid var(--linia); border-bottom: 1px solid var(--linia); padding-block: 12px; margin-top: 16px;
   }
   .statystyki-statystyka { display: grid; gap: 4px; align-content: start; min-width: 0; color: inherit; text-decoration: none; --plakietka-wyrownanie: start; }
   .statystyki-statystyka .statystyki-k-liczba { font-size: clamp(1.375rem, 1.15rem + 0.7vw, 1.75rem); }

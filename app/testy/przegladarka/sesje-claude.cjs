@@ -3,6 +3,7 @@
 // zakończenie sesji w użyciu zwykłym oknem potwierdzenia, opis i przebieg rozmowy ze stronami, polecenia przejęcia, błąd pobierania, 400 px i axe-core.
 // Uruchomienie: node sesje-claude.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
+const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -62,7 +63,7 @@ const wiersz = (strona, wzorzec) => strona.locator("#tabela-sesje tbody tr", { h
 async function czekajNaListe(strona) {
   await strona.locator("#tabela-sesje tbody tr", { hasText: "Pytanie numer 1 o porządek sesji" }).waitFor({ timeout: 15000 });
 }
-const filtr = (strona, grupa, wzorzec) => strona.locator(`[aria-label="${grupa}"] button`, { hasText: wzorzec });
+const filtr = (strona, grupa, wzorzec) => opcjaFiltra(strona, wzorzec, grupa);
 const bezNadmiaru = (strona) => strona.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 async function zrzut(strona, nazwa) {
   if (ZRZUTY) await strona.screenshot({ path: path.join(ZRZUTY, "sesje-claude-" + nazwa + ".png"), fullPage: true });

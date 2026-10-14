@@ -2,6 +2,7 @@
 // przeglądarce na serwerze próbnym API. Każdy scenariusz otwiera własną kartę, a serwer próbny jest zerowany przed każdym.
 // Uruchomienie: node alarmy-dzialania.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
+const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -165,7 +166,7 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
   wynik("wyciszony alarm jest widoczny z czasem końca", /Wyciszony do/.test(await dysk.innerText()));
   wynik("wyciszony alarm ma przycisk „Zdejmij wyciszenie” zamiast wyboru czasu", (await przyciski(dysk)).includes("Zdejmij wyciszenie") && (await dysk.locator("summary").count()) === 0);
   wynik("filtr „Wyciszone” pokazuje licznik i tylko wyciszone alarmy", await (async () => {
-    const filtr = strona.locator(".filtry button", { hasText: "Wyciszone (1)" });
+    const filtr = opcjaFiltra(strona, "Wyciszone (1)");
     await filtr.click();
     await pauza(200);
     return (await strona.locator("#widok li.alarm").count()) === 1 && /Programy stoją/.test(await strona.locator("#widok li.alarm").innerText());
@@ -181,7 +182,7 @@ async function scenariuszWyciszaniaAlarmu(przegladarka) {
   wynik("zdjęcie wyciszenia: wykonanie kończy się wynikiem w oknie", await potwierdzOkno(strona, "Wyciszenie zdjęte"));
   await zdejmij(ID_DYSKU);
   await strona.waitForFunction(() => !document.querySelector("#widok li.alarm .plakietka-neutralna"), null, { timeout: 12000 });
-  await strona.locator(".filtry button", { hasText: /^Wszystkie/ }).click();
+  await opcjaFiltra(strona, /^Wszystkie/).click();
   await dysk.waitFor({ timeout: 5000 });
   wynik("po zdjęciu wyciszenia alarm wraca do zwykłego widoku", (await dysk.locator("summary").count()) === 1);
 
