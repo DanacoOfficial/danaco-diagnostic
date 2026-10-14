@@ -55,6 +55,19 @@ class TestPowiadomienAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(len(self.p.sprawdz(self.stan(self.alarm(), nieosiagalny=True))), 2)
         self.assertEqual(self.plik.stat().st_mode & 0o777, 0o600)
 
+    def test_awaria_nexusa_widziana_z_serwera_naprawczego_idzie_e_mailem(self) -> None:
+        """Z05: serwer naprawczy (danaco-server) wysyła e-mail także wtedy, gdy to danaco-nexus przestał odpowiadać."""
+        stan = {"serwery": {
+            "danaco-nexus": {"osiagalny": False, "powod": "Brak połączenia z serwerem danaco-nexus."},
+            "danaco-server": {"osiagalny": True, "alarmy": []},
+        }}
+        self.assertEqual(self.p.sprawdz(stan), [])
+        self.zegar.przesun(180)
+        self.assertEqual(self.p.sprawdz(stan), ["danaco-nexus|brak-lacznosci"])
+        self.assertEqual(len(self.wyslane), 1)
+        self.assertEqual(self.wyslane[0]["To"], "wlasciciel@example.pl")
+        self.assertIn("danaco-nexus: Brak połączenia z serwerem danaco-nexus.", self.wyslane[0].get_body(("plain",)).get_content())
+
     def test_pomija_ostrzezenia_swieze_alarmy_i_wylaczone_serwery(self) -> None:
         self.assertEqual(self.sprawdz_po_czasie(self.stan(self.alarm(poziom="ostrzezenie"), wylaczony=True)), [])
         self.assertEqual(self.wyslane, [])
