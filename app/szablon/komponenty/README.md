@@ -93,6 +93,7 @@ nie regułą na cudzej klasie.
 | `pasek-wierzch/` | Pasek rozmowy głosowej w osobnym oknie zawsze na wierzchu (Document Picture-in-Picture). | administrator | tak |
 | `plakietka/` | Plakietka stanu z ikoną w kolorze poziomu (w normie, uwaga, krytyczne, informacja, neutralna). | administrator | tak |
 | `poczta/` | Obszar „Poczta”: domeny, konta, skrzynki, wiadomości i przekazywanie. | administrator | tak |
+| `uwierzytelnienia/` | Obszar „Uwierzytelnienia”: tokeny i klucze GitHub z testem ważności i stan tokenów kont modelu (bez wartości), z przejściem do odnowienia i przełączenia kont. | administrator | tak |
 | `polaczenia/` | Obszar „Połączenia”: test na żywo połączeń serwera (SSH, sieć prywatna, tunel, usługi sieciowe, Danaco Too z WebSocket) i naprawa jednym kliknięciem z dziennikiem kroków. | administrator | tak |
 | `pole/` | Pola formularzy: etykieta, pole tekstowe, lista wyboru, wyszukiwanie i podpowiedzi. | administrator | tak |
 | `pomin-do-tresci/` | Odnośnik pomijający nawigację dla czytników ekranu i klawiatury. | administrator | tak |

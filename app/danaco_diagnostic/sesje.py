@@ -226,6 +226,15 @@ def _rodzaj(p: Proces, po_pid: dict[int, Proces]) -> str:
     return "sesja"
 
 
+def osierocona(p: Proces, po_pid: dict[int, Proces], kategoria: str) -> bool:
+    """Sesja właściciela (terminal albo aplikacja), której proces stracił rodzica: połączenie SSH albo terminal się zerwał, a proces przejął
+    init albo menedżer usług konta. Taka sesja nikomu nie odpowiada — można ją zamknąć albo przejąć (wznowić) z innego terminala."""
+    if kategoria not in ("wlasciciel-terminal", "wlasciciel-aplikacja"):
+        return False
+    rodzic = po_pid.get(p.ppid)
+    return rodzic is None or rodzic.pid <= 1 or _program(rodzic) in ("systemd", "init")
+
+
 def _program(p: Proces) -> str:
     return os.path.basename(p.argv[0].split(" ", 1)[0]) if p.argv else p.comm
 
@@ -275,6 +284,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
             "wersja": wersja.group(1) if wersja else None,
             "podprocesy": len(potomkowie),
             "rodzaj": _rodzaj(p, po_pid),
+            "osierocona": osierocona(p, po_pid, kategoria),
             "ostatnia_aktywnosc": iso(_ostatni_slad(rekord)) if rekord else None,
         })
     wynik.sort(key=lambda s: (s["od"] or "", s["pid"]))

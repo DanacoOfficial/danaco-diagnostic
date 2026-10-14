@@ -4,6 +4,8 @@ import { adresPulpitu } from "./trasy.js";
 import { ladowanie } from "./elementy-config.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
 import { komunikat } from "../komponenty/komunikat/komunikat.js";
+import { bladPobierania } from "./elementy-config.js";
+import { h } from "./drzewo-dom.js";
 
 /* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony, B5 planu części B) ----------
    Strona jest jednym plikiem, a jej moduły dzielą jeden zakres, więc pakiet nie może być osobnym programem: usługa (`GET /api/pakiet`) składa z modułów widoku funkcję
@@ -87,4 +89,14 @@ export function pobierzZPakietuNaZadanie(t) {
   const funkcja = t && FUNKCJE_POBIERANIA[t.widok];
   const api = funkcja ? pakietNaZadanieGotowy(PAKIET_NARZEDZI) : null;
   if (api) api[funkcja](t);
+}
+
+/* Obszar serwera z pakietu „obszary” (Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia); do załadowania — komunikat, po błędzie — ponowienie. */
+export function trescObszaruZPakietu(ctx, funkcja, nazwa, klucz) {
+  const api = pakietNaZadanieGotowy("obszary");
+  if (api) return api[funkcja](ctx);
+  zaladujPakietNaZadanie("obszary");
+  const blad = pakietNaZadanieBlad("obszary");
+  return { tresc: [blad ? bladPobierania("Nie udało się wczytać obszaru " + nazwa + ": " + blad, () => ponowPakietNaZadanie("obszary"), klucz + "|pakiet-blad")
+    : h("div", { klucz: klucz + "|pakiet" }, ladowanie("Wczytuję obszar " + nazwa + "…", klucz + "|pakiet-ladowanie"))] };
 }

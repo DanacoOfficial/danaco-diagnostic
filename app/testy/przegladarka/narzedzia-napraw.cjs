@@ -103,15 +103,41 @@ async function scenariuszBleduTestu(przegladarka) {
   await kontekst.close();
 }
 
+async function scenariuszUwierzytelnien(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/serwer/danaco-nexus/uwierzytelnienia");
+  const tabela = strona.locator("#tabela-tokenow-github");
+  await tabela.waitFor({ timeout: 10000 });
+  wynik("uwierzytelnienia: lista tokenów bez testu („Nie testowano”)", (await tabela.locator("tbody tr").count()) === 3 && /Nie testowano/.test(await tabela.innerText()));
+  await strona.getByRole("button", { name: /Testuj ważność/ }).click();
+  await strona.waitForFunction(() => /Nieważny/.test(document.querySelector("#tabela-tokenow-github").innerText), null, { timeout: 8000 });
+  const t = await tabela.innerText();
+  wynik("uwierzytelnienia: test ważności — ważne, nieważny gh z odnowieniem w terminalu", /Ważny/.test(t) && /danaco-bot/.test(t) && (await tabela.locator('a:has-text("Odnów w terminalu")').count()) === 1, t.replace(/\s+/g, " ").slice(0, 400));
+  const odnow = decodeURIComponent(await tabela.locator('a:has-text("Odnów w terminalu")').getAttribute("href"));
+  wynik("uwierzytelnienia: odnowienie gh przez terminal (polecenie bez wykonania)", /terminal\?wstaw=gh[ +]auth[ +]refresh/.test(odnow), odnow);
+  wynik("uwierzytelnienia: wartości tokenów nie trafiają na stronę", !/ghp_|gho_|PRIVATE KEY/.test(await strona.locator("#widok").innerText()));
+  const konta = strona.locator("#tabela-kont-modelu-uwierzytelnienia");
+  await konta.waitFor({ timeout: 8000 });
+  const tk = await konta.innerText();
+  wynik("uwierzytelnienia: konta modelu ze stanem tokenu (dostępne, limit, błąd tokenu)", /Dostępne/.test(tk) && /Limit/.test(tk) && /Błąd tokenu/.test(tk), tk.replace(/\s+/g, " ").slice(0, 300));
+  wynik("uwierzytelnienia: przejście do odnowienia i przełączenia kont", (await strona.locator('a[href="#/konta-modelu"]').count()) >= 1);
+  await strona.getByRole("button", { name: "Zmierz konta" }).click();
+  await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 8000 });
+  wynik("uwierzytelnienia: pomiar kont przez okno skutków (model-account-check)", (await licznik()).ostatniePrzygotowanie.akcja === "model-account-check");
+  await zrzut(strona, "uwierzytelnienia");
+  wynik("uwierzytelnienia: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
+  await kontekst.close();
+}
+
 async function scenariuszTelefonuIDostepnosci(przegladarka) {
   const axe = zrodloAxe();
-  for (const [szerokosc, schemat] of [[1366, "light"], [390, "light"], [1366, "dark"]]) {
-    const { kontekst, strona } = await otworz(przegladarka, POLACZENIA, { szerokosc, schemat });
-    await strona.locator("#tabela-polaczen").waitFor({ timeout: 10000 });
-    wynik(`połączenia ${szerokosc} px ${schemat}: bez przewijania w poziomie`, await bezNadmiaru(strona));
+  for (const [szerokosc, schemat, trasa, tabela] of [[1366, "light", POLACZENIA, "#tabela-polaczen"], [390, "light", POLACZENIA, "#tabela-polaczen"], [1366, "dark", POLACZENIA, "#tabela-polaczen"],
+    [1366, "light", "#/serwer/danaco-nexus/uwierzytelnienia", "#tabela-tokenow-github"], [390, "dark", "#/serwer/danaco-nexus/uwierzytelnienia", "#tabela-tokenow-github"]]) {
+    const { kontekst, strona } = await otworz(przegladarka, trasa, { szerokosc, schemat });
+    await strona.locator(tabela).waitFor({ timeout: 10000 });
+    wynik(`${trasa} ${szerokosc} px ${schemat}: bez przewijania w poziomie`, await bezNadmiaru(strona));
     if (axe) {
       const naruszenia = await naruszeniaAxe(strona, axe, "#widok");
-      wynik(`połączenia ${szerokosc} px ${schemat}: axe bez naruszeń`, naruszenia.length === 0, naruszenia.join(" | "));
+      wynik(`${trasa} ${szerokosc} px ${schemat}: axe bez naruszeń`, naruszenia.length === 0, naruszenia.join(" | "));
     }
     if (szerokosc === 390) await zrzut(strona, "polaczenia-telefon");
     await kontekst.close();
@@ -140,7 +166,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszTelefonuIDostepnosci };
+    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszTelefonuIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", polaczenia: null });

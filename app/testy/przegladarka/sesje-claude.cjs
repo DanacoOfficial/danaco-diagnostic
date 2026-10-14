@@ -83,6 +83,32 @@ async function dostepnosc(strona, nazwa) {
   wynik(nazwa + ": dostępność (axe-core)", naruszenia.length === 0, naruszenia.join("; "));
 }
 
+/* ---------- Sesje do odzyskania: przerwana limitem konta z „Przejmij” (terminal z poleceniem przejęcia) i „Kopiuj polecenie” ---------- */
+
+async function scenariuszOdzyskania(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka);
+  await czekajNaListe(strona);
+  await filtr(strona, "Filtr według serwera", /^Wszystkie serwery/).click();
+  const w = wiersz(strona, "Praca przerwana na limicie konta");
+  await w.waitFor({ timeout: 8000 });
+  const t = await tekst(w);
+  const przejmij = w.locator("a", { hasText: "Przejmij" });
+  const adres = (await przejmij.count()) === 1 ? decodeURIComponent(await przejmij.getAttribute("href")) : "";
+  wynik("odzyskanie: sesja z błędem limitu ma stan „Przerwana limitem”", /Przerwana limitem/.test(t), t);
+  wynik("odzyskanie: „Przejmij” otwiera terminal serwera z poleceniem przejęcia", /#\/serwer\/danaco-server\/terminal/.test(adres) && /danaco-session-takeover[ +]aaaaaaaa[ +]--uruchom/.test(adres), adres);
+  wynik("odzyskanie: „Kopiuj” (polecenie przejęcia) przy sesji", (await w.locator("button", { hasText: "Kopiuj" }).count()) === 1);
+  const statystyka = await tekst(strona.locator(".statystyki-statystyka", { hasText: "Do odzyskania" }));
+  wynik("odzyskanie: statystyka „Do odzyskania”", /\b1\b/.test(statystyka), statystyka);
+  await filtr(strona, "Stan sesji", /^Przerwana limitem/).click();
+  const tylko = await wiersze(strona).allInnerTexts();
+  wynik("odzyskanie: filtr stanu „Przerwana limitem”", tylko.length === 1 && /Praca przerwana/.test(tylko[0]), tylko.join(" | ").slice(0, 300));
+  await dostepnosc(strona, "sesje do odzyskania");
+  await zrzut(strona, "odzyskanie");
+  wynik("odzyskanie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 /* ---------- Pełna lista, znaczniki szablonu, filtry ---------- */
 
 async function scenariuszListy(przegladarka) {
@@ -298,7 +324,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszListy, scenariuszTelefonu, scenariuszBleduPobierania, scenariuszKatalogu, scenariuszUsuniecia, scenariuszZakonczenia, scenariuszSzczegolow, scenariuszProcesuSesji };
+    const wszystkie = { scenariuszOdzyskania, scenariuszListy, scenariuszTelefonu, scenariuszBleduPobierania, scenariuszKatalogu, scenariuszUsuniecia, scenariuszZakonczenia, scenariuszSzczegolow, scenariuszProcesuSesji };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       const stanBazowy = JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8"));

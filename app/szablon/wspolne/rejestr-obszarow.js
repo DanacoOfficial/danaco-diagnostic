@@ -22,6 +22,7 @@ import { ocenaObszaruWitryny, trescWitryny } from "../komponenty/witryny/witryny
 import { ocenaObszaruDanacoToo, trescDanacoTooLadowanie } from "../komponenty/danaco-too/danaco-too-ladowanie.js";
 import { ocenaObszaruCentrumNapraw, trescCentrumNaprawLadowanie } from "../komponenty/centrum-napraw/centrum-napraw-ladowanie.js";
 import { ocenaObszaruPolaczenia, trescPolaczeniaLadowanie } from "../komponenty/polaczenia/polaczenia-ladowanie.js";
+import { ocenaObszaruUwierzytelnienia, trescUwierzytelnieniaLadowanie } from "../komponenty/uwierzytelnienia/uwierzytelnienia-ladowanie.js";
 
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
 export const OBSZARY = [
@@ -35,12 +36,13 @@ export const OBSZARY = [
   { id: "procesy", tytul: "Procesy", ocena: ocenaObszaruProcesy, tresc: trescProcesy, lead: null },
   { id: "maszyny", tytul: "Maszyny wirtualne", ocena: ocenaObszaruMaszyny, tresc: trescMaszyny, lead: null },
   { id: "siec", tytul: "Sieć", ocena: ocenaObszaruSiec, tresc: trescSiec, lead: null },
-  { id: "polaczenia", tytul: "Połączenia", ocena: ocenaObszaruPolaczenia, tresc: trescPolaczeniaLadowanie, lead: "Test na żywo wszystkich połączeń serwera i naprawa jednym kliknięciem: test → naprawa → ponowny test, z dziennikiem kroków." },
+  { id: "polaczenia", tytul: "Połączenia", ocena: ocenaObszaruPolaczenia, tresc: trescPolaczeniaLadowanie, lead: null },
   { id: "sesje", tytul: "Sesje Claude", ocena: ocenaObszaruSesje, tresc: trescSesje, lead: null },
   { id: "kosz", tytul: "Kosz", ocena: ocenaObszaruKosz, tresc: trescKosz, lead: null },
   { id: "kopie", tytul: "Kopie zapasowe", ocena: ocenaObszaruKopie, tresc: trescKopie, lead: null },
   { id: "aktualizacje", tytul: "Aktualizacje", ocena: ocenaObszaruAktualizacje, tresc: trescAktualizacje, lead: null },
   { id: "dostep", tytul: "Dostęp", ocena: ocenaObszaruDostep, tresc: trescDostep, lead: null },
+  { id: "uwierzytelnienia", tytul: "Uwierzytelnienia", ocena: ocenaObszaruUwierzytelnienia, tresc: trescUwierzytelnieniaLadowanie, lead: null },
   { id: "konta", tytul: "Konta", ocena: ocenaObszaruKonta, tresc: trescKonta, lead: null },
   { id: "zapora", tytul: "Zapora", ocena: ocenaObszaruZapora, tresc: trescZapora, lead: null },
   { id: "dzienniki", tytul: "Dzienniki", ocena: ocenaObszaruDzienniki, tresc: trescDzienniki, lead: null },

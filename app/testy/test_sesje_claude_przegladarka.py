@@ -29,6 +29,7 @@ W_UZYCIU = "6d66cf5f-fcac-4c65-9af2-1215149d8b26"
 DLUGA = "77777777-1111-4222-8333-777777777777"
 NEXUS = "88888888-1111-4222-8333-888888888888"
 AGENT = "99999999-1111-4222-8333-999999999999"
+LIMIT = "aaaaaaaa-1111-4222-8333-aaaaaaaaaaaa"
 SEKRET = "ghp_" + "B" * 36
 README_Z_CELEM = "# Sesja\n\n## Cel\nRozbudowa asystenta w Nexusie\n\n## Stan\nW toku: panel asystenta.\n"
 README_SZABLON = "# Sesja\n\n## Cel\n<!-- szablon: uzupełnij -->\n(cel sesji - uzupełnia agent)\n\n## Stan\n(co zrobione, co w toku)\n"
@@ -96,6 +97,11 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
                          [rekord("user", "Pytanie klienta Nexusa o fakturę", entrypoint="sdk-cli")])
         else:
             zapisz_jsonl(projekty / "-srv" / f"{AGENT}.jsonl", [rekord("user", "Porządek w katalogach agenta", cwd="/danaco-server/danaco-projects/mapa", entrypoint="cli")])
+            # Sesja przerwana limitem konta modelu (ostatnia odpowiedź to błąd 429): stan „Przerwana limitem” z „Przejmij” na liście.
+            limit = zapisz_jsonl(projekty / "-limit" / f"{LIMIT}.jsonl", [rekord("user", "Praca przerwana na limicie konta", cwd="/danaco-server/danaco-projects/mapa", entrypoint="cli"),
+                                                                       {"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": 429, "message": {"content": [{"type": "text", "text": "Usage limit reached"}]},
+                                                                        "timestamp": "2026-10-12T10:00:00Z"}])
+            _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-12-aaaaaaaa", limit, LIMIT, README_SZABLON, cwd="/danaco-server/danaco-projects/mapa")
         postarz(baza)
         with mock.patch.object(sesje_claude, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(sesje_claude, "_procesy_claude", return_value=[]), \
                 mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \

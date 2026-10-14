@@ -35,6 +35,25 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       podsumowanie: { razem: lista.length, dziala: lista.length - zle.length, nie_dziala: zle.length, do_naprawy: zle.filter((x) => x.naprawa).length } });
     return true;
   }
+  if (adres === "/api/model-accounts" && zadanie.method === "GET") {
+    const konto = (id, stan, u5, u7) => ({ id, etykieta: "@danaco-group.pl", stan, util_5h: u5, util_7d: u7, sprawdzono: new Date(Date.now() - 600000).toISOString(), wylaczone: false, maska: "sk-…abcd" });
+    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: new Date(Date.now() - 600000).toISOString(), stare: false,
+      konta: [konto("account-1", "ok", 12, 40), konto("account-2", "limited", 100, 98), konto("account-3", "invalid", null, null)] });
+    return true;
+  }
+  if (adres === "/api/zarzadzanie/odczyt" && cialo && cialo.odczyt === "tokeny-github") {
+    l.tokeny = (l.tokeny || 0) + 1;
+    const test = !!(cialo.parametry && cialo.parametry.test);
+    const t = (nazwa, sciezka, rodzaj, wynikTestu) => ({ nazwa, sciezka, rodzaj, zmieniono: "2026-10-01T10:00:00Z", test: test ? wynikTestu : null });
+    const tokeny = [
+      t("github.env", "/etc/danaco/secrets/api/github.env", "token klasyczny", { stan: "wazny", opis: "Token ważny.", login: "danaco-bot", zakresy: "repo, workflow", wygasa: null }),
+      t("servers/danaco-agent-danaco-lex", "/etc/danaco/secrets/servers/danaco-agent-danaco-lex/id_ed25519", "klucz SSH", { stan: "wazny", opis: "Klucz przyjęty przez GitHub.", login: "DanacoGroup/danaco-lex" }),
+      t("hosts.yml", "/danaco-server/danaco-user/admin/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
+    ];
+    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo.serwer, sprawdzono: test ? new Date().toISOString() : null, tokeny,
+      podsumowanie: { razem: 3, wazne: test ? 2 : 0, niewazne: test ? 1 : 0 } });
+    return true;
+  }
   if (adres === "/api/akcje/przygotuj" && cialo && cialo.akcja === "napraw-polaczenia") {
     l.przygotowania.push(cialo.cel);
     const token = "pol-" + (++numer);

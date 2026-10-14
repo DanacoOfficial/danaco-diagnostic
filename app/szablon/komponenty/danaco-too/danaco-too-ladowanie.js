@@ -1,8 +1,6 @@
-import { h } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { ladowanie, bladPobierania } from "../../wspolne/elementy-config.js";
-import { pakietNaZadanieBlad, pakietNaZadanieGotowy, ponowPakietNaZadanie, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
+import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 
 /* ---------- Danaco Too w programie głównym: ocena kafla z ostatnio pobranego stanu; widok obszaru (danaco-too.js) jest w pakiecie na żądanie „obszary”. ---------- */
 const SERWER_OCENY_TOO = "danaco-server";
@@ -19,11 +17,4 @@ export function ocenaObszaruDanacoToo(ctx) {
   return { poziom: "ok", fakt: "Rdzeń " + (d.zdrowie.version || "") + ", wydanie " + ((d.wydania && d.wydania.wersja) || "—") };
 }
 
-export function trescDanacoTooLadowanie(ctx) {
-  const api = pakietNaZadanieGotowy("obszary");
-  if (api) return api.trescDanacoToo(ctx);
-  zaladujPakietNaZadanie("obszary");
-  const blad = pakietNaZadanieBlad("obszary");
-  return { tresc: [blad ? bladPobierania("Nie udało się wczytać obszaru Danaco Too: " + blad, () => ponowPakietNaZadanie("obszary"), "danaco-too|pakiet-blad")
-    : h("div", { klucz: "danaco-too|pakiet" }, ladowanie("Wczytuję obszar Danaco Too…", "danaco-too|pakiet-ladowanie"))] };
-}
+export function trescDanacoTooLadowanie(ctx) { return trescObszaruZPakietu(ctx, "trescDanacoToo", "Danaco Too", "danaco-too"); }

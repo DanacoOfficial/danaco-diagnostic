@@ -1,13 +1,10 @@
 import { app } from "../../wspolne/stale.js";
-import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
-import { ladowanie, bladPobierania } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
-import { pakietNaZadanieBlad, pakietNaZadanieGotowy, ponowPakietNaZadanie, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
+import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { bladZOdpowiedzi, zadanieUslugi } from "../okno-naprawy/okno-naprawy.js";
 
-/* ---------- Połączenia w programie głównym: wynik ostatniego testu każdego serwera (POST /api/polaczenia/testuj), ocena kafla i ładowanie widoku
-   z pakietu na żądanie „obszary” (polaczenia.js). Test niczego nie zmienia na serwerze i nie trafia do dziennika napraw. ---------- */
+/* Połączenia: wynik testu (POST /api/polaczenia/testuj), ocena kafla, ładowanie widoku z pakietu „obszary” (README). */
 const LIMIT_TESTU_POLACZEN_MS = 70000;
 const testyPolaczen = new Map();
 
@@ -15,7 +12,6 @@ export function wynikTestuPolaczen(serwer) {
   return testyPolaczen.get(serwer) || { dane: null, trwa: false, blad: null, pobrano: 0 };
 }
 
-/** Test połączeń serwera; `wymus` — także gdy wynik już jest (przycisk „Testuj ponownie”, wynik naprawy). */
 export async function testujPolaczenia(serwer, wymus) {
   const w = wynikTestuPolaczen(serwer);
   if (w.trwa || (!wymus && w.pobrano) || app.tryb !== "na-zywo" || !app.sesja || !app.adres) return;
@@ -36,11 +32,4 @@ export function ocenaObszaruPolaczenia(ctx) {
   return { poziom, fakt: ilosc(zle.length, "połączenie nie działa", "połączenia nie działają", "połączeń nie działa"), znacznik: { tekst: String(zle.length), poziom, etykieta: ilosc(zle.length, "problem", "problemy", "problemów") } };
 }
 
-export function trescPolaczeniaLadowanie(ctx) {
-  const api = pakietNaZadanieGotowy("obszary");
-  if (api) return api.trescPolaczenia(ctx);
-  zaladujPakietNaZadanie("obszary");
-  const blad = pakietNaZadanieBlad("obszary");
-  return { tresc: [blad ? bladPobierania("Nie udało się wczytać obszaru Połączenia: " + blad, () => ponowPakietNaZadanie("obszary"), "polaczenia|pakiet-blad")
-    : h("div", { klucz: "polaczenia|pakiet" }, ladowanie("Wczytuję obszar Połączenia…", "polaczenia|pakiet-ladowanie"))] };
-}
+export function trescPolaczeniaLadowanie(ctx) { return trescObszaruZPakietu(ctx, "trescPolaczenia", "Połączenia", "polaczenia"); }

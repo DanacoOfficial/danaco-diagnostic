@@ -290,7 +290,7 @@ def tekst_pytania(rekord: dict[str, Any]) -> str | None:
 
 
 def _czytaj_metadane(sciezka: str, rozmiar: int) -> dict[str, Any]:
-    wynik: dict[str, Any] = {"cwd": None, "wejscie": None, "wersja": None, "pierwsze_pytanie": None, "tytul": None, "poczatek": None, "koniec": None}
+    wynik: dict[str, Any] = {"cwd": None, "wejscie": None, "wersja": None, "pierwsze_pytanie": None, "tytul": None, "poczatek": None, "koniec": None, "przerwanie": None}
     with open(sciezka, "rb") as plik:
         poczatek = plik.read(ODCZYT_KRANCA_B)
         if rozmiar > 2 * ODCZYT_KRANCA_B:
@@ -311,7 +311,27 @@ def _czytaj_metadane(sciezka: str, rozmiar: int) -> dict[str, Any]:
             wynik["tytul"] = rekord["customTitle"]
         if isinstance(rekord.get("timestamp"), str):
             wynik["koniec"] = rekord["timestamp"]
+        if rekord.get("type") == "assistant" and not rekord.get("isSidechain"):
+            wynik["przerwanie"] = przerwanie_rekordu(rekord)
     return wynik
+
+
+def przerwanie_rekordu(rekord: dict[str, Any]) -> dict[str, Any] | None:
+    """Ostatnia odpowiedź rozmowy jako błąd interfejsu modelu: limit konta (429 albo komunikat o limicie), odrzucone uwierzytelnienie
+    (401/403) albo inny błąd. Sesja z takim końcem urwała się nie z woli użytkownika i można ją wznowić albo przejąć innym kontem."""
+    if not rekord.get("isApiErrorMessage"):
+        return None
+    status = rekord.get("apiErrorStatus") if isinstance(rekord.get("apiErrorStatus"), int) else None
+    kod = rekord.get("apiErrorCode") if isinstance(rekord.get("apiErrorCode"), str) else None
+    tekst = json.dumps(rekord.get("message"), ensure_ascii=False)[:2000].lower()
+    if status == 429 or any(w in tekst for w in ("usage limit", "rate limit", "session limit", "weekly limit", "limit reached")):
+        rodzaj = "limit"
+    elif status in (401, 403):
+        rodzaj = "uwierzytelnienie"
+    else:
+        rodzaj = "blad-api"
+    return {"rodzaj": rodzaj, "status": status, "kod": oczysc_tekst(kod, 80) if kod else None,
+            "czas": rekord.get("timestamp") if isinstance(rekord.get("timestamp"), str) else None}
 
 
 def metadane_transkryptu(sciezka: str) -> dict[str, Any]:
@@ -454,6 +474,7 @@ def opisz(sesja: Sesja) -> dict[str, Any]:
         "rozmiar_b": rozmiar,
         "rozmiar_pelny": pelny,
         "zapis_aktywnej": isinstance(stan_zapisu, str) and stan_zapisu.startswith("aktywna"),
+        "przerwanie": najnowsze.get("przerwanie"),
     }
 
 

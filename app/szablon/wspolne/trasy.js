@@ -5,7 +5,7 @@ import { rozbierzTraseConfig } from "./config-model.js";
 import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
 
 /* ---------- Trasy: adresy w części # ---------- */
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
 
 export const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 
@@ -83,9 +83,9 @@ export function idAlarmu(a) {
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
 const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji" };
 
-/* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem (bez innych znaków powłoki). Terminal wstawia je do wiersza
-   poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
-const WZOR_POLECENIA_SESJI = /^danaco-session-takeover [A-Za-z0-9._-]{1,100}(?: --uruchom)?$/;
+/* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
+   powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
+const WZOR_POLECENIA_SESJI = /^(?:danaco-session-takeover [A-Za-z0-9._-]{1,100}(?: --uruchom)?|gh auth (?:status|refresh -h github\.com))$/;
 
 export const MAKS_DLUGOSC_SCIEZKI = 4096;
 

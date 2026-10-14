@@ -49,13 +49,19 @@ const STANY_SESJI_NA_LISCIE = {
   aktywna: { poziom: "ok", tekst: "Aktywna" },
   bezczynna: { poziom: "neutralna", tekst: "Bezczynna" },
   zapisana: { poziom: "info", tekst: "Zapisana", opis: "Proces sesji nie działa. Rozmowa jest zapisana na dysku: można ją przejrzeć, wznowić albo usunąć do kosza." },
+  osierocona: { poziom: "uwaga", tekst: "Osierocona", opis: "Proces działa, ale stracił terminal albo połączenie SSH. Zamknij go albo przejmij rozmowę." },
+  urwana: { poziom: "uwaga", tekst: "Urwana", opis: "Sesja była aktywna, a jej proces już nie działa. Rozmowę można przejąć." },
+  limit: { poziom: "uwaga", tekst: "Przerwana limitem", opis: "Ostatnia odpowiedź to błąd limitu konta modelu. Przejmij, żeby wznowić na koncie terminala." },
+  token: { poziom: "krytyczne", tekst: "Błąd uwierzytelnienia", opis: "Konto modelu odrzuciło token. Sprawdź obszar Uwierzytelnienia, potem przejmij rozmowę." },
 };
+/* Rozmowa urwana nie z woli użytkownika: „Przejmij” i „Kopiuj” na liście. */
+const STANY_DO_ODZYSKANIA = ["osierocona", "urwana", "limit", "token"];
 
 const ROLE_PRZEBIEGU = { pytanie: "Pytanie", odpowiedz: "Odpowiedź", narzedzie: "Narzędzie", wynik: "Wynik narzędzia", zdarzenie: "Zdarzenie" };
 
 Object.assign(OPISY.kolumny.sesje, {
   sesja: "Tytuł sesji (nazwa nadana w aplikacji, cel z opisu sesji albo pierwsze pytanie), a pod nim cel i katalog projektu. Tytuł prowadzi do szczegółów: opisu, przebiegu rozmowy i poleceń przejęcia.",
-  stan: "Aktywna: proces sesji działa i niedawno pracował. Bezczynna: proces działa, ale sesja czeka na użytkownika. Zapisana: procesu nie ma, rozmowa leży na dysku.",
+  stan: "Aktywna: proces sesji działa i niedawno pracował. Bezczynna: proces działa, ale sesja czeka na użytkownika. Zapisana: procesu nie ma, rozmowa leży na dysku. Osierocona, urwana, przerwana limitem, błąd uwierzytelnienia: można przejąć.",
   rodzaj: "Skąd jest sesja: aplikacja Claude albo terminal właściciela, podagent innej sesji, asystent diagnostyki, Code CLI aplikacji (z miejscem projektu) albo inne uruchomienie.",
   konto: "Konto systemowe, na którym działa albo zapisała się sesja.",
   serwer: "Serwer, na którym jest sesja.",
@@ -123,8 +129,14 @@ export function tekstSesjiClaude(x) {
   return !t || t.includes("<!--") || /^\(.*\)$/.test(t) ? null : t;
 }
 
-function stanWierszaSesji(p) {
-  if (!p) return "zapisana";
+function stanWierszaSesji(p, z) {
+  if (!p) {
+    const przerwanie = z && z.przerwanie && typeof z.przerwanie === "object" ? z.przerwanie.rodzaj : null;
+    if (przerwanie === "limit") return "limit";
+    if (przerwanie === "uwierzytelnienie") return "token";
+    return z && z.zapis_aktywnej === true ? "urwana" : "zapisana";
+  }
+  if (p.osierocona === true) return "osierocona";
   if (p.stan_sesji === "bezczynna" || p.stan_sesji === "aktywna") return p.stan_sesji;
   return p.w_uzyciu === true ? "aktywna" : "bezczynna";
 }
@@ -137,7 +149,7 @@ export function wierszSesjiClaude(serwer, zapis, proces) {
   return {
     serwer, zapis, proces, kategoria, katalogProjektu, tytul,
     klucz: serwer + "|" + (zapis ? "z:" + zapis.klucz : "p:" + proces.pid + ":" + proces.start),
-    stan: stanWierszaSesji(proces),
+    stan: stanWierszaSesji(proces, zapis),
     miejsce: tekstSesjiClaude((proces && proces.miejsce) || (zapis && zapis.miejsce)),
     konto: (zapis && zapis.konto) || (proces && proces.konto) || null,
     cel: tekstSesjiClaude(zapis && zapis.cel) || tekstSesjiClaude(proces && proces.cel),
@@ -161,12 +173,12 @@ function wierszeSesjiClaude() {
     }
     for (const p of procesy) if (!polaczone.has(p)) wynik.push(wierszSesjiClaude(serwer, null, p));
   }
-  const kolejnosc = { aktywna: 0, bezczynna: 1, zapisana: 2 };
+  const kolejnosc = { osierocona: 0, token: 1, limit: 2, urwana: 3, aktywna: 4, bezczynna: 5, zapisana: 6 };
   return wynik.sort((a, b) => kolejnosc[a.stan] - kolejnosc[b.stan] || String(b.ostatnia || "").localeCompare(String(a.ostatnia || "")));
 }
 
 function plakietkaWierszaSesji(r) {
-  if (r.proces && r.proces.stan_sesji) return plakietkaStanuSesji(r.proces.stan_sesji, r.proces.bezczynna_od_s);
+  if (r.proces && r.proces.stan_sesji && r.stan !== "osierocona") return plakietkaStanuSesji(r.proces.stan_sesji, r.proces.bezczynna_od_s);
   const s = STANY_SESJI_NA_LISCIE[r.stan];
   return plakietka(s.poziom, s.tekst, s.opis || OPISY.stanySesjiClaude[r.stan] || null);
 }
@@ -237,6 +249,17 @@ export function przyciskiSesjiClaude(r, opcje) {
       opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.sesjeClaude.przyciski.usunSesje,
       dziala: () => otworzOknoAkcji(kontekstUsunSesje(r)),
     }));
+  }
+  if (STANY_DO_ODZYSKANIA.includes(r.stan) && r.zapis && !o.bezPrzejecia) {
+    const przejecie = poleceniaPrzejecia(r.zapis).find((x) => x.klucz === "przejmij");
+    if (przejecie) {
+      lista.unshift(h("a", {
+        klasa: ["przycisk tabela-przycisk", !o.duze && "przycisk-maly"], href: adresTerminala(r.serwer, { katalog: przejecie.katalog, wstaw: przejecie.wstaw }), tabindex: o.duze ? null : "-1",
+        klucz: "sesje-claude|" + r.klucz + "|przejmij", "aria-label": "Przejmij sesję " + (r.tytul || "bez tytułu") + " w terminalu",
+        opis: "Otwiera terminal serwera " + r.serwer + " i wstawia polecenie przejęcia (" + przejecie.polecenie + ") bez wykonania; uruchamiasz je klawiszem Enter.",
+      }, ikona("terminal"), "Przejmij"));
+      lista.push(przyciskKopiuj(przejecie.polecenie, "sesje-claude|" + r.klucz + "|kopiuj", "Kopiuje do schowka polecenie przejęcia: " + przejecie.polecenie));
+    }
   }
   return lista.length ? h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "sesje-claude|" + r.klucz + "|akcje" }, lista) : h("span", { klasa: "brak" }, "—");
 }
@@ -399,6 +422,7 @@ export function trescSesje(ctx) {
       { etykieta: "Działające sesje", wartosc: String(glowne.length), kontekst: "procesy Claude na tym serwerze" },
       { etykieta: "Bezczynne", wartosc: String(glowne.filter((x) => x.stan_sesji === "bezczynna").length), kontekst: "proces działa, sesja czeka", opis: OPISY.stanySesjiClaude.bezczynna },
       { etykieta: "W użyciu", wartosc: String(procesy.filter((x) => x.w_uzyciu === true).length), opis: "Sesje, w których niedawno trwała praca. Zakończenie takiej sesji przerwie trwającą w niej pracę, więc okno pokazuje wysokie ryzyko." },
+      { etykieta: "Do odzyskania", wartosc: String(wszystkie.filter((r) => STANY_DO_ODZYSKANIA.includes(r.stan)).length), kontekst: "urwane, osierocone, limit, token" },
       { etykieta: "Zapisane na dysku", wartosc: zapisane ? String(zapisane.length) : "—", kontekst: zapisane ? bajty(zapisane.reduce((a, s) => a + liczbaLub(s.rozmiar_b, 0), 0)) : null, opis: "Sesje zapisane w katalogach sesji kont i w katalogach konfiguracji Claude wszystkich kont tego serwera." },
       { etykieta: "Pamięć razem", wartosc: bajty(razem), slowna: true, opis: OPISY.kolumny.sesje.pamiec },
       ...(podsumowaniePorzadku(ctx.st) ? [{
@@ -417,6 +441,8 @@ export function trescSesje(ctx) {
             { wartosc: "aktywna", tekst: "Aktywne", liczba: wszystkie.filter((r) => r.stan === "aktywna").length, opis: OPISY.stanySesjiClaude.aktywna },
             { wartosc: "bezczynna", tekst: "Bezczynne", liczba: wszystkie.filter((r) => r.stan === "bezczynna").length, opis: OPISY.stanySesjiClaude.bezczynna },
             { wartosc: "zapisana", tekst: "Zapisane", liczba: wszystkie.filter((r) => r.stan === "zapisana").length, opis: STANY_SESJI_NA_LISCIE.zapisana.opis },
+            ...STANY_DO_ODZYSKANIA.map((s) => ({ wartosc: s, tekst: STANY_SESJI_NA_LISCIE[s].tekst, liczba: wszystkie.filter((r) => r.stan === s).length, opis: STANY_SESJI_NA_LISCIE[s].opis }))
+              .filter((g) => g.liczba > 0 || f.grupa === g.wartosc),
           ],
         }),
         zs.pasek(),

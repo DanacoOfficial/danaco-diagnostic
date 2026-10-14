@@ -19,11 +19,11 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia", "obszary"])
 
     def test_widoki_danaco_too_i_centrum_napraw_sa_w_pakiecie_a_ocena_kafla_w_stronie(self) -> None:
-        for fragment in ("function trescDanacoToo(", "function trescCentrumNapraw(", "function trescPolaczenia("):
+        for fragment in ("function trescDanacoToo(", "function trescCentrumNapraw(", "function trescPolaczenia(", "function trescUwierzytelnienia("):
             with self.subTest(fragment=fragment):
                 self.assertNotIn(fragment, self.strona)
                 self.assertIn(fragment, self.pakiety["obszary"])
-        for fragment in ("function ocenaObszaruDanacoToo(", "function ocenaObszaruCentrumNapraw(", "function propozycjeNapraw(", "function ocenaObszaruPolaczenia(", "function testujPolaczenia("):
+        for fragment in ("function ocenaObszaruDanacoToo(", "function ocenaObszaruCentrumNapraw(", "function propozycjeNapraw(", "function ocenaObszaruPolaczenia(", "function testujPolaczenia(", "function ocenaObszaruUwierzytelnienia("):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.strona)
         self.assertFalse(hasattr(skladanie_interfejsu, "PAKIET_HOOKOW"))

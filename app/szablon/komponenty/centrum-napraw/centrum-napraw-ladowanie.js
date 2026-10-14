@@ -1,7 +1,5 @@
 import { bajty, ilosc, procent } from "../../wspolne/formatowanie.js";
-import { h } from "../../wspolne/drzewo-dom.js";
-import { ladowanie, bladPobierania } from "../../wspolne/elementy-config.js";
-import { pakietNaZadanieBlad, pakietNaZadanieGotowy, ponowPakietNaZadanie, zaladujPakietNaZadanie } from "../../wspolne/pakiet-na-zadanie.js";
+import { trescObszaruZPakietu } from "../../wspolne/pakiet-na-zadanie.js";
 import { akcjeUslugi, uslugi } from "../uslugi/uslugi.js";
 import { zadaniaZStanu, nazwaZadania } from "../zadania/zadania.js";
 import { kontenery, problemKontenera } from "../kontenery/kontenery.js";
@@ -77,11 +75,4 @@ export function ocenaObszaruCentrumNapraw(ctx) {
 }
 
 /* Widok obszaru z pakietu „obszary”; do czasu załadowania — komunikat ładowania (pakiet ładuje się raz na sesję strony). */
-export function trescCentrumNaprawLadowanie(ctx) {
-  const api = pakietNaZadanieGotowy("obszary");
-  if (api) return api.trescCentrumNapraw(ctx);
-  zaladujPakietNaZadanie("obszary");
-  const blad = pakietNaZadanieBlad("obszary");
-  return { tresc: [blad ? bladPobierania("Nie udało się wczytać Centrum napraw: " + blad, () => ponowPakietNaZadanie("obszary"), "centrum-napraw|pakiet-blad")
-    : h("div", { klucz: "centrum-napraw|pakiet" }, ladowanie("Wczytuję Centrum napraw…", "centrum-napraw|pakiet-ladowanie"))] };
-}
+export function trescCentrumNaprawLadowanie(ctx) { return trescObszaruZPakietu(ctx, "trescCentrumNapraw", "Centrum napraw", "centrum-napraw"); }
