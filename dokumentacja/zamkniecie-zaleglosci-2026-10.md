@@ -54,3 +54,17 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 6. W liście urządzeń widać ten telefon; „Usuń” kasuje subskrypcję (kolejna próbka nie dociera).
 
 **Potwierdzenie dla Danaco Official:** wynik kroków 4 i 5 (dotarło / nie dotarło, czas). Gdy nie dotarło: sprawdź, że urządzenie jest na liście (krok 6), a w dzienniku akcji nie ma błędu wysyłki. Dalszy kanał (Danaco Too) należy do części C.
+
+## Z40 — odmowa zapisu instrukcji `console/kanal-glowny` (13.10, 22:13Z i 22:15Z)
+**Przyczyna ustalona z dziennika akcji i stanu alarmów:** zapis przechodzi po stronie panelu (akcja `zapisz-zasob-konfiguracji` — „ok”), ale próba uruchomienia Code CLI po zmianie kończy się „Code CLI nie wysłał zdarzenia system/init”, więc panel cofa zmianę (odmowa `blad-wykonania`, poprzednia wersja zostaje). Ten sam objaw ma test wersji Code CLI 2.1.299 w staging (alarm krytyczny `config:wersje:niezaliczona:krytyczny` od 14.10 03:30Z): `console/kanal-glowny`, `danaco-official/agent-desktop`, `danaco-official/agent-terminal` — Code CLI w próbie nie wysyła `system/init`.
+**Wniosek:** to nie błąd zapisu instrukcji w panelu, tylko niezaliczona próba uruchomienia Code CLI (wersja 2.1.299 / środowisko próby); panel zachowuje się zgodnie z założeniem (cofnięcie z komunikatem). Poprawka leży poza programem: w Code CLI albo w jego bramie.
+**Dowód:** `GET /api/akcje/dziennik` (22:13:03Z, 22:15:37Z), `GET /api/stan` (alarm `config:wersje:niezaliczona:krytyczny`). Zapis instrukcji z panelu odzyska działanie po wycofaniu przypięcia wersji albo naprawie próby; nie sprawdzono ponownym zapisem (zapis zmienia konfigurację miejsca).
+
+## Z41 — „zmienione poza panelem” (13.10, 18:40Z)
+**Przyczyna:** zapis konfiguracji miejsca jest wstrzymany, gdy w katalogu miejsca w repozytorium konfiguracji są niezatwierdzone zmiany z zewnątrz (odmowa `cel-niedozwolony`). **Zmiana w tej fazie:** komunikat odmowy wymienia pliki i rodzaj zmiany (do 5), więc właściciel widzi, czego dotyczy odmowa. **Zostaje:** przycisk „zatwierdź i zapisz” (zatwierdzenie cudzych zmian z poziomu panelu wraz z różnicami) — wymaga decyzji, czy panel ma zatwierdzać cudze zmiany w repozytorium konfiguracji, i testu przeglądarkowego na danaco-nexus.
+
+## Z42 — `plik-zmieniony` 46× w 5 minut (13.10, 18:22–18:27Z)
+**Dane z dziennika:** wszystkie 46 odmów to `pliki-zapisz` na danaco-nexus, z jednego adresu właściciela, na plikach repozytorium konfiguracji (`danaco-code-cli-config/danaco-official/{diagnostic-terminal,agent-desktop,admin-desktop}/tresc/*.md`; najczęściej `diagnostic-terminal/tresc/instrukcja.md` 17×, `agent-desktop/tresc/tozsamosc.md` 14×).
+**Mechanizm:** wersja pliku do wykrywania konfliktu to `mtime-ctime-inode-rozmiar` (`eksplorator.wersja_pliku`); jakakolwiek zmiana pliku po otwarciu (także przez inną sesję agenta zapisującą instrukcje w tym samym repozytorium, a także operacje gita przepisujące plik z tą samą treścią) daje odmowę, a ponowne kliknięcie „Zapisz” bez ponownego otwarcia daje kolejną — stąd seria.
+**Nie ustalono:** który proces zmieniał pliki w tych minutach (dziennik nie zapisuje autora zmiany pliku).
+**Zostaje (propozycja):** (1) komunikat z różnicami między wersją otwartą a bieżącą i przycisk „Wczytaj bieżącą wersję” zamiast powtarzania zapisu; (2) wersja pliku repozytorium konfiguracji liczona z treści (skrót), żeby ponowny zapis tej samej treści nie dawał odmowy. Oba wymagają zmiany interfejsu i testu przeglądarkowego na danaco-nexus.
