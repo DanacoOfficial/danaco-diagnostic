@@ -74,6 +74,13 @@ class TestOpisowUslug(unittest.TestCase):
             "danaco-console-preview.service": ("infrastruktura", WAZNOSC_NARZEDZIE),
             "danaco-instytucje-search.service": ("infrastruktura", WAZNOSC_PROJEKT),
             "danaco-lex-search-service.service": ("danaco-lex", WAZNOSC_PROJEKT),
+            "danaco-postgresql-18.service": ("danaco-lex", WAZNOSC_SYSTEM),
+            "danaco-aio.service": ("danaco-group", WAZNOSC_PROJEKT),
+            "danaco-aio-backup.timer": ("danaco-group", WAZNOSC_NARZEDZIE),
+            "danaco-mcp.service": ("danaco-lex", WAZNOSC_PROJEKT),
+            "danaco-hub.service": ("infrastruktura", WAZNOSC_PROJEKT),
+            "ekancelaria-silnik.service": ("e-kancelaria", WAZNOSC_PROJEKT),
+            "ekancelaria-alarm.timer": ("e-kancelaria", WAZNOSC_NARZEDZIE),
         }
         for jednostka, oczekiwane in przypadki.items():
             with self.subTest(jednostka=jednostka):

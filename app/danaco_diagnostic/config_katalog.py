@@ -335,9 +335,9 @@ def _powod_blokady(pozycja: dict[str, Any]) -> str | None:
         return "Tej pozycji nie da się zapisać w plikach miejsca."
     if pozycja.get("typ") not in TYPY_CODE_CLI:
         return "Panel nie umie jeszcze ustawiać pozycji tego rodzaju."
-    if pozycja.get("decyzja") == "ustawia_silnik" and not pozycja.get("edytowalna"):
-        return powod or POWOD_USTAWIA_CODE_CLI
-    if pozycja.get("edytowalna") is not True:
+    # Pozycja z decyzją `ustawia_silnik` jest ustawialna jak każda inna: Code CLI zapisuje własną wartość w czasie pracy, ale wpis w pliku miejsca jest
+    # technicznie możliwy, a jego przyjęcie rozstrzyga składanie z próbą (podgląd). Pozycje, których składanie nie przyjmuje, dostają konkretny powód niżej.
+    if pozycja.get("edytowalna") is not True and pozycja.get("decyzja") != "ustawia_silnik":
         return powod or POWOD_NIEEDYTOWALNA
     return None
 

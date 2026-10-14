@@ -633,7 +633,7 @@ class Zbieracz:
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
             self.pamiec.powiadomienia_pobrano = teraz
             try:
-                kod, tekst = self.k.uruchom(["journalctl", "-t", "danaco-powiadom", "--since", "-24h", "-o", "json", "--no-pager"], 10.0)
+                kod, tekst = self.k.uruchom(["journalctl", "-t", "danaco-notify", "-t", "danaco-powiadom", "--since", "-24h", "-o", "json", "--no-pager"], 10.0)
             except BladZrodla as blad:
                 dziennik.blad_zrodla("alarmy.powiadomienia", blad)
                 kod, tekst = 1, ""
