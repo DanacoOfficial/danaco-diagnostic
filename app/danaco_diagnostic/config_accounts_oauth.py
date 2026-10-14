@@ -16,7 +16,7 @@ import re
 import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from .uwierzytelnianie import BladAkcji
@@ -35,8 +35,8 @@ WZOR_KODU = re.compile(r"^[A-Za-z0-9_~.-]{10,512}(?:#[A-Za-z0-9_-]{16,128})?\Z")
 class Przebieg:
     identyfikator: str
     konto: str
-    weryfikator: str
-    stan: str
+    weryfikator: str = field(repr=False)
+    stan: str = field(repr=False)
     utworzono: float
 
 
