@@ -1,0 +1,57 @@
+import re
+import unittest
+from pathlib import Path
+
+from danaco_diagnostic import skladanie_interfejsu
+
+INDEX = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
+
+
+class PakietyNaZadanie(unittest.TestCase):
+    """F-B6: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.strona = skladanie_interfejsu.zloz_szablon(INDEX)
+        cls.pakiety = {n: skladanie_interfejsu.zloz_pakiet(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
+
+    def test_sa_dokladnie_trzy_pakiety_w_jednym_rejestrze(self) -> None:
+        self.assertEqual(sorted(self.pakiety), ["config", "hooki", "narzedzia"])
+        self.assertFalse(hasattr(skladanie_interfejsu, "PAKIET_HOOKOW"))
+
+    def test_kod_danaco_config_jest_w_pakiecie_a_nie_w_stronie_glownej(self) -> None:
+        for fragment in ("function widokMiejscaConfig", "function widokEdycjiConfig", "function widokZakladkiConfig", "function trescUruchomien"):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["config"])
+        self.assertIn("widokZPakietuNaZadanie(t, \"widokZakladkiConfig\"", self.strona)
+
+    def test_kazda_funkcja_najwyzszego_poziomu_ma_jedna_kopie_w_programie_i_pakietach(self) -> None:
+        nazwy: dict[str, int] = {}
+        for tekst in (self.strona, *self.pakiety.values()):
+            for nazwa in set(re.findall(r"^(?:async )?function ([A-Za-z_$][\w$]*)\(", tekst, re.M)):
+                nazwy[nazwa] = nazwy.get(nazwa, 0) + 1
+        powtorzone = sorted(n for n, ile in nazwy.items() if ile > 1)
+        self.assertEqual(powtorzone, [])
+
+    def test_pakiety_nie_maja_importow_ani_zakazanych_konstrukcji(self) -> None:
+        for nazwa, pakiet in self.pakiety.items():
+            with self.subTest(pakiet=nazwa):
+                self.assertTrue(pakiet.startswith(f'(globalThis.DanacoPakiety = globalThis.DanacoPakiety || {{}})["{nazwa}"] = function (S) {{'))
+                self.assertNotRegex(pakiet, r"(?m)^(?:import|export) ")
+                for zakazane in ("eval(", "new Function", "!important", 'createElement("style")'):
+                    self.assertNotIn(zakazane, pakiet)
+
+    def test_strona_glowna_miesci_sie_w_budzecie_bajtow_planu(self) -> None:
+        # Strona żywa = szablon + zasoby i stan (na produkcji ok. 220 KB, pomiar 14.10: 2 039 171 B przy szablonie 1 818 836 B); cel planu < 2 000 000 B.
+        self.assertLess(len(self.strona.encode("utf-8")) + 230_000, 2_000_000)
+
+    def test_wyszukiwarka_i_laczenie_zapisu_z_wdrozeniem_sa_w_stronie(self) -> None:
+        for fragment in ("function indeksSzukania", "function szukaj(", 'id="przycisk-szukaj"', 'id="okno-szukaj"', "laczDalej"):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, self.strona)
+        self.assertIn("Zapisz i wdróż na oba", self.pakiety["config"])
+
+
+if __name__ == "__main__":
+    unittest.main()
