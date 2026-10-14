@@ -197,6 +197,20 @@ def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     return 1 if bledy else 0
 
 
+def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
+    """Agregacja kosztów w osobnym procesie (timer co 5 minut): transkrypty → `data/costs/`, alarmy → `data/kontrole/koszty.json`; wynik JSON z podsumowaniem."""
+    from . import config_limits, costs  # tylko to polecenie potrzebuje agregatora
+    try:
+        wartosci = config_limits.odczytaj_limity(ustawienia)["wartosci"]
+    except BladAkcji:
+        wartosci = {}
+    cennik = costs.wczytaj_cennik(ustawienia.danaco_config.korzen)
+    wynik = costs.agreguj(ustawienia.katalog_danych, cennik, wartosci_limitow=wartosci)
+    json.dump({"zaktualizowano": wynik["zaktualizowano"], "razem_usd": wynik["razem_usd"], "sesji": len(wynik["sesje"]), "cennik": wynik["cennik"]["zrodlo"]}, sys.stdout, ensure_ascii=False)
+    sys.stdout.write("\n")
+    return 0
+
+
 def zbuduj_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="danaco-diagnostic",
@@ -211,6 +225,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     strona.add_argument("--do", help="zapisz stronę w podanym pliku zamiast w katalogu wyjścia")
     polecenia.add_parser("wykonaj-podpisane", help="wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)")
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
+    polecenia.add_parser("koszty", help="agregacja kosztów sesji i agentów (transkrypty, limity, alarmy); uruchamia ją timer co 5 minut")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
                                        "kosz-lista", "kosz-rozmiar", "kosz-przywroc", "kosz-usun", "kosz-oproznij", *uprawnienia.OPERACJE, *wlasciwosci.OPERACJE, *punkty_kopii.OPERACJE,
@@ -245,6 +260,7 @@ POLECENIA = {
     "zarzadzanie-odczyt": polecenie_zarzadzanie_odczyt,
     "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,
+    "koszty": polecenie_koszty,
 }
 
 

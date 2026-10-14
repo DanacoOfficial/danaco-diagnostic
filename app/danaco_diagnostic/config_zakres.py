@@ -18,11 +18,13 @@ from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci")
+RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "limits")
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
 PLIK_PODAGENTOW = "danaco-serwer-config/hooks/work-mode/agenci.json"
+# Limity pracy agentów (koszt, tury, doba) wg schematu części A; czyta je silnik przy starcie sesji (F-B5).
+PLIK_LIMITOW = "danaco-serwer-config/hooks/work-mode/limits.json"
 SERWERY = ("danaco-server", "danaco-nexus")
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
@@ -54,6 +56,7 @@ DOZWOLONE = {
         re.compile(rf"^{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/README\.md\Z"),
     ),
     "podagenci": (re.compile("^" + re.escape(PLIK_PODAGENTOW) + r"\Z"),),
+    "limits": (re.compile("^" + re.escape(PLIK_LIMITOW) + r"\Z"),),
 }
 
 

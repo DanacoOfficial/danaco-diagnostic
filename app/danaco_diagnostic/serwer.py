@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, costs, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -1317,7 +1317,7 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.historia_zasobow({"limit": int(limit)} if limit is not None else {})
         self._json({"ok": True, **wynik})
 
-    # --- Wydania z panelu (F-B4) -----------------------------------------------------------------------
+    # --- Wydania z panelu (F-B4) i koszty (F-B5) -----------------------------------------------------------------------
 
     def _pakiet_na_zadanie(self) -> None:
         """Pakiet widoków poza stroną główną (budżet bajtów strony): kod funkcji składany z modułów interfejsu; wymaga sesji, ale jej nie przedłuża."""
@@ -1357,6 +1357,21 @@ class Obsluga(BaseHTTPRequestHandler):
             dziennik.akcja("ostrzezenie", akcja="releases-check", zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="przygotuj", komunikat=blad.komunikat)
             raise BladAkcji(blad.kod, blad.komunikat) from blad
         dziennik.akcja("info", akcja="releases-check", zrodlo=self.zrodlo(), wynik="ok" if wynik["ok"] else "uwaga", zdarzenie="przygotuj")
+        self._json({"ok": True, **wynik})
+
+    def _costs_odczyt(self, odczyt: str) -> None:
+        """Odczyty ekranu Koszty (konta modelu, zużycie, limity): wymagają sesji; agregacja kosztów leży w pliku wyniku procesu `danaco-diagnostic-costs`."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = self._parametry_adresu()
+        try:
+            if odczyt == "accounts":
+                wynik = costs.konta(self.usluga.ustawienia.katalog_danych)
+            elif odczyt == "usage":
+                wynik = costs.zuzycie(self.usluga.ustawienia.katalog_danych, parametry.get("group", "session"), parametry.get("from"), parametry.get("to"))
+            else:
+                wynik = costs.limity(self.usluga.ustawienia.katalog_danych, self.usluga.config.odczyt_limitow())
+        except costs.BladKosztow as blad:
+            raise BladAkcji(blad.kod, blad.komunikat) from blad
         self._json({"ok": True, **wynik})
 
     def _config_podglad_zasobu(self) -> None:
@@ -1650,10 +1665,11 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
                 "historia-zasobow", "zmiana-zasobu", "podagenci")},
-            # F-B4 wydania z panelu (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
+            # F-B4 wydania z panelu i F-B5 koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
             **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
             ("POST", "/api/releases/check"): self._releases_kontrola,
             ("GET", "/api/pakiet"): self._pakiet_na_zadanie,
+            **{("GET", "/api/costs/" + o): partial(self._costs_odczyt, o) for o in ("accounts", "usage", "limits")},
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,

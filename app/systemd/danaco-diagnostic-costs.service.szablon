@@ -1,0 +1,20 @@
+[Unit]
+Description=danaco-diagnostic: agregacja kosztów sesji i agentów (zużycie, limity, alarmy)
+Documentation=file:@WYJSCIE@/README.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/danaco-diagnostic koszty
+SyslogIdentifier=danaco-diagnostic-costs
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0022
+Nice=15
+IOSchedulingClass=idle
+# Agregacja jest strumieniowa i przyrostowa; limit chroni usługi serwera, gdy transkrypty urosną (mierzone w teście: ≤ 40 MB).
+MemoryMax=64M
+TasksMax=16
+TimeoutStartSec=300
+ProtectSystem=full
+ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/secrets/danaco-diagnostic
+PrivateTmp=yes
+LockPersonality=yes

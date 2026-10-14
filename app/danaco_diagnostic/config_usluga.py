@@ -11,7 +11,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_historia, config_instrukcje, config_katalog, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
+from . import config_historia, config_instrukcje, config_katalog, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
 from .config_kod import SkanerKodu
 from .config_przechwytywanie import Przechwytywanie
 from .config_rejestr import wczytaj_wyjatki
@@ -114,6 +114,13 @@ class DanacoConfigUslugi:
 
     def podagenci(self) -> dict[str, Any]:
         return config_podagenci.odczytaj_podagentow(self._ustawienia())
+
+    def odczyt_limitow(self) -> dict[str, Any]:
+        """Limity ze schematu części A do formularza i wskaźników zużycia; brak schematu albo nieczytelny plik to opis błędu zamiast wyjątku (ekran Koszty działa dalej)."""
+        try:
+            return config_limits.odczytaj_limity(self._ustawienia())
+        except BladAkcji as blad:
+            return {"blad": blad.komunikat, "pola": [], "wartosci": {}}
 
     def szablony(self) -> dict[str, Any]:
         return config_nowe_miejsce.lista_szablonow(self._ustawienia())

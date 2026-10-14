@@ -7,6 +7,7 @@ import {
   adresDanacoConfig,
   adresDodawaniaSerwera,
   adresKonfiguracji,
+  adresKosztow,
   adresObszaru,
   adresPlikow,
   adresPomocy,
@@ -61,7 +62,7 @@ function tematTrasy(t) {
   if (w === "brak") return null;
   if (w.startsWith("poczta")) return "poczta";
   if (w === "strony" || w === "cel-strony" || w.startsWith("odwiedziny")) return "witryny";
-  if (w === "pomoc" || w === "profil" || w === "konfiguracja" || w === "wydania" || w.startsWith("danaco-config")) return "narzedzia";
+  if (w === "pomoc" || w === "profil" || w === "konfiguracja" || w === "wydania" || w === "koszty" || w.startsWith("danaco-config")) return "narzedzia";
   if (w === "pliki" || w === "edycja") return "pliki";
   return TEMAT_OBSZARU[t.obszar] || "serwery";
 }
@@ -122,6 +123,7 @@ export function modelNawigacji() {
       poz("Pomoc", "Jak czytać tę stronę.", adresPomocy(), t.widok === "pomoc"),
       poz("Danaco Config", "Konfiguracja Code CLI, uruchomienia i wersje.", adresDanacoConfig(), String(t.widok).startsWith("danaco-config")),
       poz("Wydania", "Przedsionek i produkcja: wydanie, cofnięcie i push.", adresWydan(), t.widok === "wydania"),
+      poz("Koszty", "Zużycie kont modelu i limity pracy agentów.", adresKosztow(), t.widok === "koszty"),
       ...(serwer ? [poz("Repozytorium konfiguracji", "Pliki, historia i zmiany w danaco-config.", adresKonfiguracji(serwer), naSerwerze && t.widok === "konfiguracja")] : []),
       poz("Profil", "Hasło, e-mail i logowanie.", adresProfilu(), t.widok === "profil"),
       // Okno, nie strona: adres prowadzi do Pomocy tylko przy otwarciu w nowej karcie, a kliknięcie otwiera okno ustawień.

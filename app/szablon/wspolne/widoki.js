@@ -60,6 +60,7 @@ export function zbudujWidok(t) {
     case "grupa": return widokGrupa(t);
     // Widoki „Wydania” i „Koszty” są w pakiecie na żądanie (poza stroną główną): pobiera go pierwsze wejście na ich trasę.
     case "wydania": return widokZPakietuNaZadanie(t, "widokWydania", { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." });
+    case "koszty": return widokZPakietuNaZadanie(t, "widokKoszty", { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." });
     case "danaco-config": return widokZakladkiConfig(t);
     case "danaco-config-miejsce": return widokMiejscaConfig(t);
     case "danaco-config-edycja": return widokEdycjiConfig(t);

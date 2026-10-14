@@ -71,6 +71,8 @@ w `README.md` katalogu diagnostyki.
 | `config_proba.py` | kopia próbna całego repozytorium konfiguracji (dowiązania do katalogów najwyższego poziomu, kandydat jako prawdziwe pliki) i równoległe złożenie dotkniętych miejsc programem `danaco-code-cli` bez próby uruchomienia | admin | tak |
 | `config_instrukcje.py` | odczyt i budowa zmian treści instrukcji miejsca (podstawa, dopisek, sposób, bloki) oraz bloków wspólnych (zwykłe, dowiązania do zasad serwera, kopie generowane) | admin | tak |
 | `config_mcp.py` | odczyt serwerów MCP, ich narzędzi i katalogu programów oraz budowa zmiany przydziału `narzedzia.json` miejsca | admin | tak |
+| `costs.py` | koszty i limity (F-B5): cennik, koszt z `usage` bez powtórzeń po `message.id`, agregacja przyrostowa transkryptów (`data/costs/`), konta modelu z `state.json`, zużycie wobec limitów, sprawy `l1` i plik alarmów `kontrole/koszty.json` | admin | tak |
+| `config_limits.py` | edytor limitów pracy agentów (`danaco-serwer-config/hooks/work-mode/limits.json`) zbudowany ze schematu części A (rodzaj `limits` w potoku zapisu) | admin | tak |
 | `releases.py` | wydania z panelu (F-B4): stan, kontrola przed wydaniem, podgląd, zrzuty staging, postęp zadań i uruchamianie narzędzia wydań w jednostce systemd | admin | tak |
 | `releases_actions.py` | akcje `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków i uruchomienie zadania) | admin | tak |
 | `config_podagenci.py` | odczyt i budowa zmiany konfiguracji podagentów w tle (`danaco-serwer-config/hooks/work-mode/agenci.json`): modele według typu i limity w granicach, konta i miejsca tylko do odczytu | admin | tak |
