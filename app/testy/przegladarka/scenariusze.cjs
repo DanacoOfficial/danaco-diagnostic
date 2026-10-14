@@ -2998,10 +2998,10 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   const wymiar = (grupa, nazwa) => strona.getByRole("group", { name: grupa }).getByRole("button", { name: nazwa });
   const naglowki = (await strona.locator("#tabela-uslugi thead").innerText()).replace(/\s+/g, " ").toLowerCase();
   wynik("usługi: kolumny ważności i projektu", /ważność/.test(naglowki) && /projekt/.test(naglowki), naglowki);
-  await strona.locator("input[type=search]").fill("ssh.service");
+  await strona.locator("input.pole-szukaj").fill("ssh.service");
   const ssh = wiersze.first();
   wynik("usługi: SSH to system z opisem prostym językiem", /System/.test(await ssh.innerText()) && /Zdalne logowanie na serwer/.test(await ssh.innerText()), await ssh.innerText());
-  await strona.locator("input[type=search]").fill("");
+  await strona.locator("input.pole-szukaj").fill("");
   await wymiar("Filtr według projektu", /^Nexus 1\.0/).click();
   wynik("usługi: filtr projektu zostawia tylko usługi Nexusa 1.0", (await wiersze.count()) === 1 && /danaco-nexus-api\.service/.test(await wiersze.first().innerText()));
   await wymiar("Filtr według projektu", "Wszystkie projekty").click();
