@@ -22,6 +22,7 @@ import { ocenaObszaruWitryny, trescWitryny } from "../komponenty/witryny/witryny
 import { ocenaObszaruDanacoToo, trescDanacoTooLadowanie } from "../komponenty/danaco-too/danaco-too-ladowanie.js";
 import { ocenaObszaruCentrumNapraw, trescCentrumNaprawLadowanie } from "../komponenty/centrum-napraw/centrum-napraw-ladowanie.js";
 import { ocenaObszaruPolaczenia, trescPolaczeniaLadowanie } from "../komponenty/polaczenia/polaczenia-ladowanie.js";
+import { ocenaObszaruAutomatyzacje, trescAutomatyzacjeLadowanie } from "../komponenty/automatyzacje/automatyzacje-ladowanie.js";
 import { ocenaObszaruUwierzytelnienia, trescUwierzytelnieniaLadowanie } from "../komponenty/uwierzytelnienia/uwierzytelnienia-ladowanie.js";
 
 /* ---------- Rejestr obszarów (kolejność wiążąca) ---------- */
@@ -32,6 +33,7 @@ export const OBSZARY = [
   { id: "dyski", tytul: "Dyski", ocena: ocenaObszaruDyski, tresc: trescDyski, lead: null },
   { id: "uslugi", tytul: "Usługi", ocena: ocenaObszaruUslugi, tresc: trescUslugi, lead: null },
   { id: "zadania", tytul: "Zadania", ocena: ocenaObszaruZadania, tresc: trescZadania, lead: null },
+  { id: "automatyzacje", tytul: "Automatyzacje", ocena: ocenaObszaruAutomatyzacje, tresc: trescAutomatyzacjeLadowanie, lead: null },
   { id: "kontenery", tytul: "Kontenery", ocena: ocenaObszaruKontenery, tresc: trescKontenery, lead: null },
   { id: "procesy", tytul: "Procesy", ocena: ocenaObszaruProcesy, tresc: trescProcesy, lead: null },
   { id: "maszyny", tytul: "Maszyny wirtualne", ocena: ocenaObszaruMaszyny, tresc: trescMaszyny, lead: null },

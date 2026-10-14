@@ -20,8 +20,9 @@ import { widokDomenyPoczty, widokKontaPoczty, widokPoczta, widokSkrzynki } from 
 import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
-import { widokOdwiedziny, widokWizytyOdwiedzin } from "../komponenty/odwiedziny/odwiedziny.js";
 
+const OPIS_PAKIETU_ODWIEDZIN = { h1: "Odwiedziny", kicker: "Statystyki", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.",
+  bezPolaczenia: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." };
 const OPIS_PAKIETU_CONFIG = { h1: "Danaco Config", kicker: "Narzędzia · Code CLI", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." };
 
 /* ---------- Router widoków: adres w części # na widok strony ---------- */
@@ -75,8 +76,8 @@ export function zbudujWidok(t) {
     case "poczta-konto": return widokKontaPoczty(t);
     case "poczta-domena": return widokDomenyPoczty(t);
     case "poczta-skrzynka": return widokSkrzynki(t);
-    case "odwiedziny": return widokOdwiedziny(t);
-    case "odwiedziny-wizyta": return widokWizytyOdwiedzin(t);
+    case "odwiedziny": return widokZPakietuNaZadanie(t, "widokOdwiedziny", OPIS_PAKIETU_ODWIEDZIN);
+    case "odwiedziny-wizyta": return widokZPakietuNaZadanie(t, "widokWizytyOdwiedzin", OPIS_PAKIETU_ODWIEDZIN);
     case "pliki": return widokPliki(t);
     case "edycja": return widokEdycji(t);
     case "konfiguracja": return widokKonfiguracji(t);

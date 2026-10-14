@@ -37,35 +37,20 @@ import { odswiezWidok, rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
+import { adresOdwiedzin, GRUPY_ODWIEDZIN, KTO_ODWIEDZIN, OKRESY_ODWIEDZIN, POLA_FILTRU, przyciskCsv, zapiszPlikCsv } from "./odwiedziny-adresy.js";
 
 /* ---------- Odwiedziny: statystyki witryn i usług firmy oraz wyniki w Google ---------- */
-const OKRESY_ODWIEDZIN = [["dzis", "Dziś"], ["wczoraj", "Wczoraj"], ["7", "7 dni"], ["30", "30 dni"], ["90", "90 dni"], ["wlasny", "Własny"]];
-
-const GRUPY_ODWIEDZIN = [["witryny", "Witryny"], ["uslugi", "Usługi"], ["wszystkie", "Witryny i usługi"], ["testowe", "Testowe"], ["techniczne", "Techniczne"], ["zaparkowane", "Zaparkowane"]];
-
-const KTO_ODWIEDZIN = [["ludzie", "Ludzie"], ["niepewni", "Niepewni"], ["uzytkownicy", "Zalogowani"], ["roboty", "Roboty"], ["proby", "Próby"], ["wszyscy", "Wszyscy"]];
-
 const SEKCJE_HOSTOW = [["testowe", "Testowe"], ["techniczne", "Techniczne"], ["zaparkowane", "Zaparkowane"]];
 
 const NAZWY_GRUP_HOSTOW = { witryny: "witryna", aliasy: "alias", uslugi: "usługa", testowe: "testowy", techniczne: "techniczny", zaparkowane: "zaparkowany" };
 
 const PODWIDOKI_ODWIEDZIN = [["przeglad", "Przegląd"], ["wizyty", "Wizyty"], ["google", "Google"]];
 
-const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "" };
-
-const POLA_FILTRU = {
-  przeglad: ["okres", "od", "do", "grupa", "witryna"],
-  wizyty: ["okres", "od", "do", "grupa", "witryna", "kto", "q", "kraj", "miasto", "ip", "zrodlo", "sciezka", "strona"],
-  google: ["okres", "od", "do", "wlasciwosc"],
-};
-
 const WIERSZY_NA_STRONIE_WIZYT = 25;
 
 const ODSWIEZANIE_ODWIEDZIN_MS = 60000;
 
 const LIMIT_ODWIEDZIN_MS = 70000;
-
-const WZOR_DATY = /^\d{4}-\d{2}-\d{2}$/;
 
 let czasFiltruOdwiedzin = 0;
 
@@ -76,40 +61,6 @@ function otwarteOdwiedziny(klucz) {
 function ustawOtwarteOdwiedziny(klucz, wartosc) {
   if (!app.ui.odwOtwarte) app.ui.odwOtwarte = {};
   app.ui.odwOtwarte[klucz] = !!wartosc;
-}
-
-function filtrZAdresu(zapytanie) {
-  const p = new URLSearchParams(zapytanie || "");
-  const f = Object.assign({}, FILTR_PUSTY_ODWIEDZIN);
-  for (const klucz of Object.keys(FILTR_PUSTY_ODWIEDZIN)) {
-    const wartosc = (p.get(klucz) || "").trim().slice(0, 100);
-    if (wartosc) f[klucz] = wartosc;
-  }
-  if (!OKRESY_ODWIEDZIN.some((o) => o[0] === f.okres)) f.okres = FILTR_PUSTY_ODWIEDZIN.okres;
-  if (!GRUPY_ODWIEDZIN.some((g) => g[0] === f.grupa)) f.grupa = FILTR_PUSTY_ODWIEDZIN.grupa;
-  if (!KTO_ODWIEDZIN.some((k) => k[0] === f.kto)) f.kto = FILTR_PUSTY_ODWIEDZIN.kto;
-  if (!WZOR_DATY.test(f.od) || !WZOR_DATY.test(f.do)) { f.od = ""; f.do = ""; }
-  if (!/^[1-9]\d{0,3}$/.test(f.strona)) f.strona = "1";
-  return f;
-}
-
-export function adresOdwiedzin(podwidok, filtr, id) {
-  const p = new URLSearchParams();
-  for (const klucz of POLA_FILTRU[podwidok] || []) {
-    const wartosc = filtr ? String(filtr[klucz] || "") : "";
-    if (wartosc && wartosc !== FILTR_PUSTY_ODWIEDZIN[klucz]) p.set(klucz, wartosc);
-  }
-  if (podwidok !== "przeglad" && podwidok !== "wizyty" && podwidok !== "google") return "#/odwiedziny";
-  const sciezka = "#/odwiedziny" + (podwidok === "przeglad" ? "" : "/" + podwidok) + (id ? "/" + segment(id) : "");
-  const zapytanie = p.toString();
-  return zapytanie ? sciezka + "?" + zapytanie : sciezka;
-}
-
-export function rozbierzOdwiedziny(cz, zapytanie, brak) {
-  if (cz.length === 1) return { widok: "odwiedziny", podwidok: "przeglad", filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny|przeglad" };
-  if (cz.length === 2 && (cz[1] === "wizyty" || cz[1] === "google")) return { widok: "odwiedziny", podwidok: cz[1], filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny|" + cz[1] };
-  if (cz.length === 3 && cz[1] === "wizyty" && cz[2]) return { widok: "odwiedziny-wizyta", id: cz[2], filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny-wizyta|" + cz[2] };
-  return brak;
 }
 
 function zmienFiltrOdwiedzin(zmiana, zachowajStrone) {
@@ -321,35 +272,6 @@ function sterowanieOdwiedzin(t) {
 const LIMIT_WIZYT_W_EKSPORCIE = 5100;
 
 const WIZYT_NA_STRONE_EKSPORTU = 100;
-
-function komorkaCsv(wartosc) {
-  if (wartosc === null || wartosc === undefined) return "";
-  let tekst = String(wartosc);
-  if (typeof wartosc === "string" && /^[=+\-@\t\r]/.test(tekst)) tekst = "'" + tekst;
-  return /[";\r\n]/.test(tekst) ? '"' + tekst.replace(/"/g, '""') + '"' : tekst;
-}
-
-function tekstCsv(wiersze) {
-  return "\ufeff" + wiersze.map((w) => w.map(komorkaCsv).join(";")).join("\r\n") + "\r\n";
-}
-
-export function zapiszPlikCsv(nazwa, wiersze) {
-  const adres = URL.createObjectURL(new Blob([tekstCsv(wiersze)], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = adres;
-  a.download = nazwa;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(adres), 10000);
-}
-
-export function przyciskCsv(o) {
-  return h("button", {
-    type: "button", klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", klucz: o.klucz, disabled: o.wylaczony ? true : null, opis: o.opis, onclick: o.dziala,
-  }, o.tekst || "Pobierz CSV");
-}
 
 function czasWizytyCsv(sekundy) {
   const t = sekundy * 1000;

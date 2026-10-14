@@ -25,7 +25,7 @@ import { kolejnoscSerwerow, znacznikSerwera } from "../../wspolne/serwery.js";
 import { znacznikStron } from "../strony/strony.js";
 import { moznaZmieniacSerwery } from "../serwery-dodawanie/serwery-dodawanie.js";
 import { adresPoczty } from "../poczta/poczta.js";
-import { adresOdwiedzin } from "../odwiedziny/odwiedziny.js";
+import { adresOdwiedzin } from "../odwiedziny/odwiedziny-adresy.js";
 import {
   OPISY_OBSZAROW_PANELU,
   panelOtwarty,

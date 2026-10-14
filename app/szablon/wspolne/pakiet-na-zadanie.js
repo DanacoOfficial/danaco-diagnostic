@@ -79,7 +79,7 @@ export function widokZPakietuNaZadanie(t, funkcja, opis, pakiet = PAKIET_NARZEDZ
   const wpis = pakietyNaZadanie.get(pakiet);
   return {
     tytul: opis.h1, okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: opis.h1 }], kicker: opis.kicker || "Narzędzia · Program", h1: opis.h1, lead: opis.lead,
-    tresc: [!polaczonyPakiety() ? komunikat("info", opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
+    tresc: [!polaczonyPakiety() ? komunikat("info", opis.bezPolaczenia || opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
       : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
   };
 }
@@ -91,7 +91,7 @@ export function pobierzZPakietuNaZadanie(t) {
   if (api) api[funkcja](t);
 }
 
-/* Obszar serwera z pakietu „obszary” (Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia); do załadowania — komunikat, po błędzie — ponowienie. */
+/* Obszar serwera z pakietu „obszary” (Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia, Automatyzacje); do załadowania — komunikat, po błędzie — ponowienie. */
 export function trescObszaruZPakietu(ctx, funkcja, nazwa, klucz) {
   const api = pakietNaZadanieGotowy("obszary");
   if (api) return api[funkcja](ctx);

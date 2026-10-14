@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import config_accounts_akcje, config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, releases_actions, sesje_claude, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_accounts_akcje, config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, releases_actions, sesje_claude, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -30,6 +30,8 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(config_hooks_akcje.AKCJE, config_hooks_akcje),
     # Konta modelu: odsłonięcie, zapis i logowanie OAuth nowego tokenu (po haśle), pomiar kont na żądanie.
     **dict.fromkeys(config_accounts_akcje.AKCJE, config_accounts_akcje),
+    # Synchronizacja danaco-config serwer ↔ GitHub ↔ drugi serwer i złożenie miejsc Code CLI.
+    **dict.fromkeys(synchronizacja.AKCJE, synchronizacja),
 }
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret, config_accounts_akcje.SET: config_accounts_akcje.waliduj_sekret,

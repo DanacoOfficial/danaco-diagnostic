@@ -1,0 +1,73 @@
+import unittest
+from unittest import mock
+
+from danaco_diagnostic import synchronizacja
+from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+
+
+def publikacja(przed: int | None = 0, za: int | None = 0, zapisuje: bool = True, gotowa: bool = True, powody: list[str] | None = None) -> dict:
+    return {"przed": przed, "za": za, "ten_serwer_zapisuje": zapisuje, "gotowa": gotowa, "powody": powody or []}
+
+
+class TestPlanuSynchronizacji(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.u = ustawienia_probne(self.katalog)
+
+    def plan(self, pub: dict, niezatwierdzone: int | None = 0, do_zlozenia: list | None = None) -> tuple[list[str], list[str]]:
+        return synchronizacja._plan(self.u, pub, niezatwierdzone, do_zlozenia or [])
+
+    def test_zgodny_bez_krokow(self) -> None:
+        self.assertEqual(self.plan(publikacja()), ([], []))
+
+    def test_wyslanie_pobranie_i_zlozenie(self) -> None:
+        kroki, przeszkody = self.plan(publikacja(przed=2))
+        self.assertEqual((kroki, przeszkody), (["Wyślij 2 zatwierdzeń konfiguracji do GitHuba."], []))
+        kroki, _ = self.plan(publikacja(za=3), do_zlozenia=[{"miejsce": "danaco-lex/agent", "powod": "x"}])
+        self.assertEqual(kroki[0], "Pobierz 3 nowych zatwierdzeń z GitHuba (bez scalania).")
+        self.assertIn("(1 teraz)", kroki[1])
+
+    def test_przeszkody_reczne_zmiany_rozjazd_i_drugi_serwer(self) -> None:
+        self.assertIn("ręcznie zmienionych", self.plan(publikacja(), niezatwierdzone=4)[1][0])
+        self.assertIn("rozjechane", self.plan(publikacja(przed=1, za=1))[1][0])
+        self.assertIn("wysyła je tylko serwer zapisu", self.plan(publikacja(przed=1, zapisuje=False))[1][0])
+        self.assertEqual(self.plan(publikacja(przed=1, gotowa=False, powody=["Publikacja jest wyłączona."]))[1], ["Publikacja jest wyłączona."])
+
+
+class TestOdczytuIAkcji(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.k = Kontekst(ustawienia_probne(self.katalog))
+
+    def test_parametry_i_cel(self) -> None:
+        for parametry in ({"pobierz": "tak"}, {"inne": True}):
+            with self.subTest(parametry=parametry), self.assertRaises(BladAkcji):
+                synchronizacja.odczytaj(self.k, parametry)
+        self.assertEqual(synchronizacja.waliduj_cel(synchronizacja.SYNCHRONIZUJ, None), {})
+        with self.assertRaises(BladAkcji):
+            synchronizacja.waliduj_cel(synchronizacja.SYNCHRONIZUJ, {"krok": "x"})
+
+    def test_przygotowanie_odmawia_bez_pobrania_i_przy_zgodnym(self) -> None:
+        stan = {"pobrano": "brak sieci", "przeszkody": [], "plan": ["x"]}
+        with mock.patch.object(synchronizacja, "odczytaj", return_value=stan), self.assertRaises(BladAkcji) as blad:
+            synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
+        self.assertIn("brak sieci", blad.exception.komunikat)
+        stan = {"pobrano": "ok", "przeszkody": [], "plan": []}
+        with mock.patch.object(synchronizacja, "odczytaj", return_value=stan), self.assertRaises(BladAkcji) as blad:
+            synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+
+    def test_opis_przygotowania_z_planem_i_punktem_powrotu(self) -> None:
+        stan = {"pobrano": "ok", "przeszkody": [], "plan": ["Pobierz 1 nowych zatwierdzeń z GitHuba (bez scalania)."], "head": {"commit": "abc1234", "temat": "t"},
+                "publikacja": publikacja(za=1), "do_zlozenia": []}
+        with mock.patch.object(synchronizacja, "odczytaj", return_value=stan):
+            opis = synchronizacja.przygotuj(self.k, self.k.ustawienia, synchronizacja.SYNCHRONIZUJ, {})
+        self.assertEqual(opis.ostrzezenia[0], stan["plan"][0])
+        self.assertIn("abc1234", opis.cofniecie)
+
+
+if __name__ == "__main__":
+    unittest.main()

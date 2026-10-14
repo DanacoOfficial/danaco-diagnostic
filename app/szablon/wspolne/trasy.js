@@ -1,11 +1,11 @@
 import { app } from "./stale.js";
 import { zapamietajAdresStrony } from "./historia-przegladarki.js";
-import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny.js";
+import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
 import { rozbierzTraseConfig } from "./config-model.js";
 import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
 
 /* ---------- Trasy: adresy w części # ---------- */
-const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
+const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
 
 export const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
 

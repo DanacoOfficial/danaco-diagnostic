@@ -2,6 +2,7 @@
 // (przygotuj → token „pol-…” → wykonaj z dziennikiem kroków). Po udanej naprawie kolejny test zwraca wszystkie połączenia działające.
 // Warianty: scenariusz.polaczenia = "blad" (test kończy się błędem usługi), "dziala" (od początku wszystko działa).
 let naprawione = false;
+let synchronizowano = false;
 let numer = 0;
 const tokeny = new Set();
 
@@ -54,6 +55,33 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       podsumowanie: { razem: 3, wazne: test ? 2 : 0, niewazne: test ? 1 : 0 } });
     return true;
   }
+  if (adres === "/api/zarzadzanie/odczyt" && cialo && cialo.odczyt === "config-synchronizacja") {
+    l.synchronizacje = (l.synchronizacje || []).concat([{ serwer: cialo.serwer, pobierz: !!(cialo.parametry && cialo.parametry.pobierz) }]);
+    const nexus = cialo.serwer === "danaco-nexus";
+    const zgodny = !nexus || synchronizowano;
+    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo.serwer, head: { commit: zgodny ? "f00d123" : "abc1234", temat: "Panel: zmiana miejsca", czas: "2026-10-14T18:00:00Z" },
+      niezatwierdzone: 0, publikacja: { przed: 0, za: zgodny ? 0 : 2, gotowa: true, powody: [] }, pobrano: null, miejsca_zlozone: 12,
+      do_zlozenia: zgodny ? [] : [{ miejsce: "danaco-lex/agent", powod: "po złożeniu konfiguracji zmieniono pliki miejsca (2 zatwierdzeń): złóż ją ponownie" }],
+      plan: zgodny ? [] : ["Pobierz 2 nowych zatwierdzeń z GitHuba (bez scalania).", "Złóż miejsca Code CLI, których pliki zmieniły się po ostatnim złożeniu (1 teraz)."],
+      przeszkody: [], zgodny });
+    return true;
+  }
+  if (adres === "/api/akcje/przygotuj" && cialo && cialo.akcja === "synchronizuj-konfiguracje") {
+    const token = "syn-" + (++numer);
+    tokeny.add(token);
+    odpowiedz(zadanie, wynik, 200, { ok: true, token, opis: "Zsynchronizować konfigurację na serwerze " + cialo.serwer + "?", skutek: "",
+      ostrzezenia: ["Pobierz 2 nowych zatwierdzeń z GitHuba (bez scalania).", "Złóż miejsca Code CLI, których pliki zmieniły się po ostatnim złożeniu (1 teraz)."],
+      ryzyko: "srednie", ryzyko_opis: "Średnie ryzyko — zmienia konfigurację Code CLI używaną przez nowe sesje tego serwera.", odwracalne: "czesciowo",
+      cofniecie: "Pobrane zatwierdzenia i złożenia można cofnąć w Danaco Config › Historia zmian; punkt powrotu repozytorium: abc1234.", szczegoly: [], wygasa_s: 120 });
+    return true;
+  }
+  if (adres === "/api/akcje/wykonaj" && cialo && String(cialo.token).startsWith("syn-") && tokeny.has(cialo.token)) {
+    tokeny.delete(cialo.token);
+    synchronizowano = true;
+    odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Konfiguracja na serwerze danaco-nexus zsynchronizowana (zatwierdzenie f00d123).", szczegoly: { commit: "f00d123", poprzednio: "abc1234" },
+      wiersze: ["Stan: zatwierdzenie abc1234, przed GitHubem 0, za GitHubem 2.", "Pobrano 2 zatwierdzeń z GitHuba (poprzednio abc1234).", "Złożono: danaco-lex/agent."] });
+    return true;
+  }
   if (adres === "/api/akcje/przygotuj" && cialo && cialo.akcja === "napraw-polaczenia") {
     l.przygotowania.push(cialo.cel);
     const token = "pol-" + (++numer);
@@ -84,6 +112,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
 
 function zeruj() {
   naprawione = false;
+  synchronizowano = false;
   tokeny.clear();
 }
 

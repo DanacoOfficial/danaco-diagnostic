@@ -543,8 +543,8 @@ class AkcjeZHaslem(PodstawaAkcji):
 
     def test_liczba_akcji_panelu_wzrosla_z_59_do_61(self) -> None:
         # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
-        self.assertEqual(len(modul_akcji.AKCJE), 79)  # +2: testuj-polaczenia, napraw-polaczenia
-        self.assertEqual(len(set(modul_akcji.AKCJE)), 79)
+        self.assertEqual(len(modul_akcji.AKCJE), 80)  # +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje
+        self.assertEqual(len(set(modul_akcji.AKCJE)), 80)
         self.assertIn("rules-kill-switch", modul_akcji.AKCJE)
         self.assertIn("rule-resume", modul_akcji.AKCJE)
 

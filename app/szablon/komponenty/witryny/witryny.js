@@ -24,7 +24,7 @@ import {
   stanCeluStrony,
 } from "../strony/strony.js";
 import { faktySzczegolow } from "../szczegoly/szczegoly.js";
-import { adresOdwiedzin } from "../odwiedziny/odwiedziny.js";
+import { adresOdwiedzin } from "../odwiedziny/odwiedziny-adresy.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 

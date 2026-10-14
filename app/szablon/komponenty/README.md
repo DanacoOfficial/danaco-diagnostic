@@ -23,6 +23,7 @@ nie regułą na cudzej klasie.
 | `alarmy-dzialania/` | Wyciszanie alarmów, szybkie działania na alarmach, historia i informacje o wyciszeniach na pulpicie. | administrator | tak |
 | `asystent/` | Asystent AI: panel boczny, pływający pasek z polem pytania, dyktowaniem i rozmową głosową, rozmowa z modelem i jego propozycje napraw. | administrator | tak |
 | `asystent-plik-wejscie/` | Ukryte pole wyboru plików dla załączników rozmowy z asystentem. | administrator | tak |
+| `automatyzacje/` | Obszar „Automatyzacje”: synchronizacja danaco-config serwer ↔ GitHub ↔ drugi serwer ze złożeniem miejsc Code CLI jednym przyciskiem oraz automatyczne naprawy i synchronizacje z harmonogramem (włącz, wyłącz, uruchom teraz). | administrator | tak |
 | `baner/` | Baner nad treścią: brak połączenia, błąd usługi, nieaktualne dane, różne wersje strony i usługi. | administrator | tak |
 | `bez-javascriptu/` | Komunikat dla przeglądarki z wyłączonym JavaScriptem. | administrator | tak |
 | `blok/` | Blok treści z nagłówkiem, opisem i poleceniem do skopiowania; budulec widoków obszarów. | administrator | tak |
