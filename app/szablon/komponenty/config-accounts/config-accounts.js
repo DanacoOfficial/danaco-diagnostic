@@ -16,7 +16,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 /* ---------- Konta modelu: stan i zużycie kont, organizacje, etykiety, agenci, maska tokenu; podgląd tokenu i nowy token po haśle; reguły przełączania kont ----------
    Pełny token strona dostaje tylko z akcji `model-account-reveal` (okno potwierdzenia z hasłem Danaco Official) i trzyma go w pamięci przez minutę. */
 const SCIEZKA = "/api/model-accounts";
-const SERWER_ZAPISU = "danaco-server";
+const SERWER_ZAPISU_KONT = "danaco-server";
 const KONTA_MODELU_KICKER = "Konta modelu";
 const CZAS_ODSLONIECIA_MS = 60000;
 // Rodzina tokenów składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów na commitach).
@@ -34,7 +34,7 @@ function kontaModeluPolaczony() {
 
 function serwerStrony() {
   const d = wpisZasobu(SCIEZKA).dane;
-  return (d && d.serwer) || SERWER_ZAPISU;
+  return (d && d.serwer) || SERWER_ZAPISU_KONT;
 }
 
 export function pobierzKontaModelu(t) {
@@ -272,7 +272,7 @@ function formularzRegul(r) {
       h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: stanRegul.trwa ? true : null, opis: "Sprawdza wartości schematem i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladRegul(r) },
         stanRegul.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu.", onclick: () => { stanRegul.poczatek = null; zmieniono(); } }, "Odrzuć zmiany")),
-    blokPodgladuZasobu(stanRegul, { serwerZapisu: SERWER_ZAPISU, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
+    blokPodgladuZasobu(stanRegul, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
 }
 
 /* ---------- widok ---------- */

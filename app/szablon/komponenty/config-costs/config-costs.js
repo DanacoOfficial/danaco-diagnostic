@@ -13,7 +13,7 @@ import { miernik } from "../miernik/miernik.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
 /* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje silnik. ---------- */
-const SERWER_ZAPISU = "danaco-server";
+const SERWER_ZAPISU_LIMITOW = "danaco-server";
 const ETYKIETY_KART = { konta: "Konta", zuzycie: "Zużycie", limity: "Limity" };
 const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w tle"], ["model", "Modele"], ["account", "Konta systemowe"], ["project", "Projekty"]];
 const ZAKRESY_ZUZYCIA = [["1", "Dziś"], ["7", "7 dni"], ["30", "30 dni"]];
@@ -169,7 +169,7 @@ function formularzLimitow(konf) {
       h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: liczbaZmian && !stanLimitow.trwa ? null : true, opis: "Sprawdza wartości względem schematu i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladLimitow(konf) },
         stanLimitow.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu i odrzuca wpisane zmiany.", onclick: () => { stanLimitow.poczatek = null; Object.assign(stanLimitow, { podglad: null, blad: null }); odswiezWidok(); } }, "Odrzuć zmiany")),
-    blokPodgladuZasobu(stanLimitow, { serwerZapisu: SERWER_ZAPISU, klucz: "limity", tytul: "Podgląd zmiany limitów", poSukcesie: () => { stanLimitow.poczatek = null; } }));
+    blokPodgladuZasobu(stanLimitow, { serwerZapisu: SERWER_ZAPISU_LIMITOW, klucz: "limity", tytul: "Podgląd zmiany limitów", poSukcesie: () => { stanLimitow.poczatek = null; } }));
 }
 
 function blokZuzyciaWobecLimitow(d) {
