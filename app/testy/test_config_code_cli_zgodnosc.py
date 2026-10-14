@@ -245,8 +245,12 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.assertEqual((wyniki["model"], wyniki["polityka zarządzana"], wyniki["konta i tokeny"], wyniki["ustawienia i ich źródła"]), ("zgodny",) * 4)
 
     def test_ukryj_polityke_anthropic_wymaga_polityki_miejsca_w_procesie(self) -> None:
-        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
+        # Pusta polityka miejsca przy ukrytej polityce serwera: brak pliku w procesie (pusty tmpfs) daje to samo co pusty plik.
+        self.assertNotIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
         self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot="inny")))["polityka zarządzana"])
+        self.pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
+        self.zbuduj()
+        self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
 
     def test_polityka_serwera_jest_nieweryfikowalna_a_polityka_json_wymaga_skrotu(self) -> None:
         self.pliki["miejsce.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": False}
