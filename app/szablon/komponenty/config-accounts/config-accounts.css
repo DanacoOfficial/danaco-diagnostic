@@ -12,8 +12,8 @@
   .config-accounts-token { display: block; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-wrap: anywhere; user-select: all; }
   .config-accounts-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
   .config-accounts-tabela .config-accounts-przyciski { margin: 0; }
-  .config-accounts-etykieta-pole, .config-accounts-logowanie, .config-accounts-reczny { display: grid; gap: 12px; margin-block: 0 12px; }
-  .config-accounts-etykieta-pole { padding-bottom: 12px; border-bottom: 1px solid var(--linia); }
+  .config-accounts-logowanie, .config-accounts-reczny { display: grid; gap: 12px; margin-block: 0 12px; }
+  .config-accounts-etykieta-pole { display: grid; gap: 12px; margin-block: 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--linia); }
   .config-accounts-kroki { margin: 0 0 12px; padding-left: 1.25rem; }
   .config-accounts-kolejnosc { display: grid; margin: 0 0 16px; padding: 0; list-style: none; }
   .config-accounts-regula { display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto auto minmax(10rem, 1.5fr); gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linia); }
