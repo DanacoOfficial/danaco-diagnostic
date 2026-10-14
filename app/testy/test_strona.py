@@ -11,6 +11,7 @@ from pathlib import Path
 
 from danaco_diagnostic import strona
 from danaco_diagnostic import wersja_programu
+from danaco_diagnostic.aplikacja import pakiet_hookow
 from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.strona import MIEJSCE_NA_STAN, ZNACZNIK_WERSJI, Strona, osadz_json, wstaw_zasoby, wygeneruj, zbuduj_polityke
 
@@ -111,8 +112,9 @@ class TestGenerowania(unittest.TestCase):
         terminal = (SZABLON.parent / "terminal" / "terminal.js").read_bytes().decode("utf-8")
         polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
         skrypty = re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")
-        self.assertEqual(len(skrypty), 4)
-        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal), "blob:"])
+        hooki = pakiet_hookow(SZABLON.parent)
+        self.assertEqual(len(skrypty), 5)
+        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal), _skrot(hooki), "blob:"])
         self.assertNotIn("unsafe-inline", polityka)
         self.assertNotIn("unsafe-eval", polityka)
 
