@@ -39,6 +39,7 @@ from .asystent_ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaW
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
+from .konto_uslugi import polecenie_nakladki, srodowisko_nakladki, tryb_konta_uslugi, udostepnij
 from .mowa_google import KlientGoogle
 from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
 from .tokeny_kont import nazwy_kont
@@ -481,6 +482,14 @@ class Przebieg:
         proces = self._proces
         if proces is not None and proces.poll() is None:
             self._asystent.zatrzymaj_jednostke()
+            if tryb_konta_uslugi():
+                # sudo przekazuje SIGTERM poleceniu; SIGKILL zabiłby samo sudo i zostawił Code CLI bez rodzica.
+                proces.terminate()
+                try:
+                    proces.wait(timeout=10)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
             proces.kill()
 
     def zdarzenia(self) -> Iterator[dict[str, Any]]:
@@ -1053,6 +1062,10 @@ class Asystent:
         return f"{PREFIKS_JEDNOSTKI_ASYSTENTA}-{self.ustawienia().port}"
 
     def zatrzymaj_jednostke(self) -> None:
+        # W trybie konta usługi asystent nie ma jednostki panelu (zakres danaco-agent-* zakłada pomocnik sesji); proces kończy
+        # sygnał do sudo, które przekazuje go poleceniu (zatrzymaj_proces: terminate przed kill).
+        if tryb_konta_uslugi():
+            return
         self._polecenie(["systemctl", "stop", f"{self.nazwa_jednostki()}.service"], 15.0)
 
     def zapisz_wpisy(self, rozmowa: str, wpisy: list[dict[str, Any]]) -> None:
@@ -1118,6 +1131,8 @@ class Asystent:
             konto = pwd.getpwnam(ustawienia.asystent.uzytkownik)
             os.chown(konfiguracja, konto.pw_uid, konto.pw_gid)
         os.chmod(konfiguracja, 0o700)
+        if tryb_konta_uslugi():
+            udostepnij(konfiguracja, ustawienia.asystent.uzytkownik, katalog=True)
         przenies_dawny_projekt(konfiguracja, miejsce.nazwa_projektu)
         return konfiguracja
 
@@ -1165,6 +1180,8 @@ class Asystent:
             os.chown(katalog, konto.pw_uid, konto.pw_gid)
             przejmij_pozostalosci(katalog, konto.pw_uid, konto.pw_gid)
         os.chmod(katalog, 0o750)
+        if tryb_konta_uslugi():
+            udostepnij(katalog, uzytkownik, katalog=True)
         return katalog
 
     def _zapisz(self, plik: Path, tresc: str, uzytkownik: str, tryb: int) -> None:
@@ -1174,6 +1191,8 @@ class Asystent:
             cel.write(tresc)
         if moze_zmieniac_wlasciciela():
             os.chown(plik, 0, pwd.getpwnam(uzytkownik).pw_gid)
+        elif tryb_konta_uslugi():
+            udostepnij(plik, uzytkownik, katalog=False)
 
     def polecenie_asystenta(self, katalog: Path, jednostka: tuple[str, ...]) -> list[str]:
         """`systemd-run` procesu asystenta jak w terminalu usługi: powłoka logowania (`bash -l`), bez sandboxu usługi.
@@ -1192,12 +1211,36 @@ class Asystent:
         return [*polecenie, "/bin/bash", "-l", "-c", 'exec "$@"', "danaco-asystent", *self.program_asystenta(), "asystent", "-"]
 
     def uruchom_proces(self, wejscie: tuple[dict[str, Any], str, tuple[str, ...]], token: str) -> subprocess.Popen:
-        """Uruchamia proces asystenta; parametry i token idą dwoma wierszami standardowego wejścia."""
+        """Uruchamia proces asystenta; parametry i token idą dwoma wierszami standardowego wejścia.
+
+        W trybie konta usługi (P6.5) zamiast `systemd-run` panel woła nakładkę usług Code CLI na koncie miejsca przez sudo
+        (`polecenie_nakladki_asystenta`); strumień zdarzeń Code CLI przychodzi wprost na wyjście, pytanie idzie wejściem."""
         parametry, katalog, jednostka = wejscie
+        if tryb_konta_uslugi():
+            return self._uruchom_przez_nakladke(parametry, katalog, token)
         proces = self._uruchom(self.polecenie_asystenta(Path(katalog), jednostka), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
         try:
             assert proces.stdin is not None
             proces.stdin.write(json.dumps(parametry, ensure_ascii=False).encode("utf-8") + b"\n" + token.encode("utf-8") + b"\n")
+            proces.stdin.close()
+        except (BrokenPipeError, OSError):
+            pass
+        return proces
+
+    def polecenie_nakladki_asystenta(self, parametry: dict[str, Any]) -> list[str]:
+        """`sudo -n -u <konto miejsca> <magazyn>/bin/claude-z-miejsca-produkcja <argumenty>`: flagi miejsca nakładka i tak stawia
+        na początku (te same flagi aplikacji znikają), więc idzie pełna lista argumentów z instrukcją i sesją rozmowy."""
+        u = self.ustawienia()
+        return polecenie_nakladki(u.danaco_config.magazyn, u.asystent.uzytkownik, [str(a) for a in parametry["argumenty"]])
+
+    def _uruchom_przez_nakladke(self, parametry: dict[str, Any], katalog: str, token: str) -> subprocess.Popen:
+        u = self.ustawienia().asystent
+        srodowisko = srodowisko_nakladki({**SRODOWISKO_POLECEN, "LANG": JEZYK_ASYSTENTA}, u.miejsce, token, str(parametry["konfiguracja"]))
+        proces = self._uruchom(self.polecenie_nakladki_asystenta(parametry), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               env=srodowisko, cwd=katalog)
+        try:
+            assert proces.stdin is not None
+            proces.stdin.write(str(parametry["prompt"]).encode("utf-8"))
             proces.stdin.close()
         except (BrokenPipeError, OSError):
             pass

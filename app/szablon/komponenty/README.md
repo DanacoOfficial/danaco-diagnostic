@@ -114,6 +114,7 @@ nie regułą na cudzej klasie.
 | `samouczek/` | Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty. | administrator | tak |
 | `serwery-dodawanie/` | Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. | administrator | tak |
 | `sesje-claude/` | Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie. | administrator | tak |
+| `agenci-modelu/` | Agenci i konta modelu (P5.c): podagenci w tle, zapas kont modelu, znaczniki sesji miejsc, zakresy systemd i historia uruchomień. | administrator | tak |
 | `siec/` | Obszar „Sieć”: interfejsy, drogi i role. | administrator | tak |
 | `stan-polaczenia/` | Plakietka stanu połączenia w nagłówku. | administrator | tak |
 | `statystyki/` | Pasmo statystyk na stronie: liczby z podpisami i odnośnikami. | administrator | tak |
