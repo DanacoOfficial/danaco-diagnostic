@@ -39,6 +39,7 @@ nie regułą na cudzej klasie.
 | `config-instrukcja/` | Okno „Instrukcja”: treść podstawy, dopisek i bloki miejsca oraz edycja bloków wspólnych. | administrator | tak |
 | `config-mcp/` | Okno „Narzędzia MCP i programy”: wybór serwerów, narzędzi, dziedzin i programów miejsca. | administrator | tak |
 | `config-podagenci/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |
+| `config-hooks/` | Karta „Hooki” w Danaco Config: reguły hooków jako dane (lista z przełącznikami, formularz, podgląd różnic, próby, dziennik, wyłącznik awaryjny); kod ładowany na żądanie jako pakiet `/config-hooks.js`. | administrator | tak |
 | `config-polityka/` | Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki polityki zarządzanej z blokadami i wdrożeniem. | administrator | tak |
 | `config-nowe-miejsce/` | Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu. | administrator | tak |
 | `config-historia-zasobow/` | Historia zmian instrukcji, bloków, MCP, polityki i nowych miejsc z różnicami i cofaniem. | administrator | tak |

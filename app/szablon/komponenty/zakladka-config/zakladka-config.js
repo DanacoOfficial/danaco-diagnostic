@@ -14,9 +14,11 @@ import { trescWersji } from "../config-wersje/config-wersje.js";
 import { trescKonfiguracji } from "../config-edycja/config-edycja.js";
 import { trescHistorii } from "../config-zmiany/config-zmiany.js";
 import { trescZasobow } from "../config-zasoby/config-zasoby.js";
+import { hooksCardContent } from "../config-hooks/config-hooks-ladowanie.js";
 
 const TRESCI_KART = {
   uruchomienia: trescUruchomien, alarmy: trescAlarmow, raport: trescRaportu, wersje: trescWersji, konfiguracja: trescKonfiguracji, zasoby: trescZasobow, historia: trescHistorii,
+  hooki: hooksCardContent,
 };
 
 export function polaczonyZUsluga() {
@@ -84,7 +86,7 @@ export function widokZakladkiConfig(t) {
     return Object.assign(baza, { tresc: [nawigacja, zawartosc] });
   }
   return Object.assign(baza, {
-    statystyki: karta.id === "konfiguracja" || karta.id === "zasoby" || karta.id === "historia" ? null : statystykiRaportu(r.dane),
+    statystyki: karta.id === "konfiguracja" || karta.id === "zasoby" || karta.id === "historia" || karta.id === "hooki" ? null : statystykiRaportu(r.dane),
     skrot: skrotRaportu(r.dane),
     tresc: [
       nawigacja, ostrzezeniaSerwerow(r.dane), r.blad ? komunikat("uwaga", r.blad + " Pokazuję dane sprzed chwili.", null) : null,
