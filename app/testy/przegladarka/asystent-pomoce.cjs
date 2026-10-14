@@ -52,7 +52,8 @@ const SKRYPT_URZADZEN = () => {
   const mikrofon = { prosby: 0, odmowa: null, ton: null, otwarte: 0 };
   window.__mikrofon = mikrofon;
   const Kontekst = window.AudioContext || window.webkitAudioContext;
-  navigator.mediaDevices.getUserMedia = async () => {
+  // opcje.mikrofonPrzegladarki: zostaje prawdziwy getUserMedia (Chromium z --use-fake-device-for-media-stream daje wtedy własne urządzenie próbne).
+  if (!window.__mikrofonPrzegladarki) navigator.mediaDevices.getUserMedia = async () => {
     mikrofon.prosby += 1;
     if (mikrofon.odmowa) throw new DOMException("zablokowane", mikrofon.odmowa);
     // Strona zatrzymuje ścieżki strumienia przy kończeniu rozmowy, więc każde otwarcie mikrofonu dostaje świeży strumień.
@@ -97,6 +98,7 @@ async function otworz(przegladarka, opcje = {}) {
     viewport: { width: opcje.szerokosc || 1366, height: opcje.wysokosc || 900 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light", reducedMotion: opcje.ruch || "no-preference",
   });
   await kontekst.addInitScript(ODTWORZ_PAMIEC, PREFIKS_PAMIECI);
+  if (opcje.mikrofonPrzegladarki) await kontekst.addInitScript(() => { window.__mikrofonPrzegladarki = true; });
   if (!opcje.bezSesji) await kontekst.addInitScript(SKRYPT_URZADZEN);
   if (opcje.skrypt) await kontekst.addInitScript(opcje.skrypt);
   if (opcje.widok || opcje.zwiniety !== undefined || opcje.glos) {

@@ -580,6 +580,38 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertIn("serwer MCP `danaco-programs` z katalogiem", tresc)
         self.assertNotIn("danaco-programy", tresc)
 
+    def test_jednostka_bez_katalogu_roboczego_mowi_stronie_co_sie_stalo(self) -> None:
+        # Objaw z 14.10: rozmowa głosowa „nie działała”, a strona mówiła tylko „spróbuj jeszcze raz” — mowa była rozpoznana, proces nie wystartował.
+        self.uruchamiacz.procesy = [ProcesProbny([], kod=200)]
+        blad = next(z for z in self.zdarzenia() if z.get("typ") == "blad")
+        self.assertEqual(blad["kod"], "asystent-nie-wystartowal")
+        self.assertIn("katalogu roboczego", blad["komunikat"])
+        self.assertIn("Diagnoza", blad["komunikat"])
+
+    def test_diagnoza_proba_startu_ok_i_chdir(self) -> None:
+        with mock.patch.object(asystent.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
+            wynik = self.asystent.diagnoza()
+        kontrole = {k["klucz"]: k for k in wynik["kontrole"]}
+        self.assertEqual(kontrole["katalog"]["stan"], "ok")
+        argv = run.call_args.args[0]
+        self.assertIn("WorkingDirectory=" + str(self.katalog / "asystent"), argv)
+        self.assertEqual(argv[-1], "/bin/true")
+        self.assertEqual(kontrole["konta"]["stan"], "ok")
+        self.assertIn(kontrole["rozpoznawanie"]["stan"], ("ok", "blad"))
+        with mock.patch.object(asystent.subprocess, "run", return_value=subprocess.CompletedProcess([], 200, "", "")):
+            wynik = self.asystent.diagnoza()
+        kontrole = {k["klucz"]: k for k in wynik["kontrole"]}
+        self.assertEqual((kontrole["katalog"]["stan"], wynik["stan"]), ("blad", "blad"))
+        self.assertIn("kod 200", kontrole["katalog"]["opis"])
+        self.assertIn("nie mikrofonu", kontrole["katalog"]["rada"])
+
+    def test_diagnoza_wylaczonego_asystenta_nie_probuje_startu(self) -> None:
+        self.u = self.ustawienia(wlaczony=False)
+        with mock.patch.object(asystent.subprocess, "run") as run:
+            wynik = self.asystent.diagnoza()
+        run.assert_not_called()
+        self.assertEqual(wynik["kontrole"][0]["stan"], "blad")
+
     def test_jednostka_bez_wejscia_do_katalogu_roboczego_ma_w_dzienniku_opis_kodu_200(self) -> None:
         self.uruchamiacz.procesy = [ProcesProbny([], kod=200)]
         self.zdarzenia()

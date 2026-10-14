@@ -18,7 +18,7 @@ from .podstawa import polecenie_miejsca_probne, zapisz_mock_code_cli
 from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
-TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("GET", "/api/asystent/rozmowa?id=0123456789abcdef", None), ("POST", "/api/asystent/plik?nazwa=a.log", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
+TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("GET", "/api/asystent/diagnoza", None), ("GET", "/api/asystent/rozmowa?id=0123456789abcdef", None), ("POST", "/api/asystent/plik?nazwa=a.log", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
                  ("POST", "/api/asystent/mowa", {"tekst": "Dzień dobry."}))
 
 

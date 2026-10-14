@@ -44,6 +44,7 @@ from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
 from .tokeny_kont import nazwy_kont
 from .ustawienia import Asystent as UstawieniaAsystenta
 from .ustawienia import Ustawienia
+from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .uwierzytelnianie import BladAkcji
 
 MAKS_PYTANIA = 4000
@@ -588,8 +589,16 @@ class Przebieg:
         if tlumacz.wynik is None or tlumacz.wynik.get("is_error"):
             if tlumacz.blad_konta:
                 self._asystent.odsun_konto(konto, tlumacz.blad_konta, tlumacz.limit)
-            kod = "blad-asystenta"
-            yield {"typ": "blad", "kod": kod, "komunikat": "Asystent nie dokończył odpowiedzi. Spróbuj jeszcze raz za chwilę."}
+            if tlumacz.kod_wyjscia in KODY_WYJSCIA_JEDNOSTKI:
+                # Proces nie wystartował (np. CHDIR, brak konta): ponowienie nie pomoże, a właściciel ma wiedzieć, że mowa została rozpoznana poprawnie.
+                kod = "asystent-nie-wystartowal"
+                komunikat = (f"Asystent nie wystartował na serwerze: {KODY_WYJSCIA_JEDNOSTKI[tlumacz.kod_wyjscia]} (kod {tlumacz.kod_wyjscia}). "
+                             "Twoje pytanie dotarło i zostało rozpoznane; ponowienie nie pomoże, dopóki administrator tego nie poprawi. "
+                             "Szczegóły: Ustawienia asystenta › Diagnoza.")
+            else:
+                kod = "blad-asystenta"
+                komunikat = "Asystent nie dokończył odpowiedzi. Spróbuj jeszcze raz za chwilę."
+            yield {"typ": "blad", "kod": kod, "komunikat": komunikat}
             dziennik.ostrzezenie(f"asystent: odpowiedź nieudana rozmowa={self.rozmowa} konto={konto} blad_konta={tlumacz.blad_konta} nie_uruchomiono={tlumacz.nie_uruchomiono} "
                                  f"kod={tlumacz.kod_wyjscia} powod={tlumacz.powod_porazki()}")
             return
@@ -739,6 +748,62 @@ class Asystent:
             "ostatnie_konto": self._ostatnie_konto, "mowa": self.mowa.mozliwosci(), "ustawienia": self.ustawienia_wlasciciela().slownik(),
             "limity": {"pytanie": MAKS_PYTANIA, "tekst_ekranu": MAKS_TEKSTU_EKRANU, "nagranie_b": MAKS_NAGRANIA_B, "tekst_mowy": MAKS_TEKSTU_MOWY},
         }
+
+    # --- diagnoza głosu i asystenta (stan „Głos” w panelu) -------------------------------------------
+
+    def diagnoza(self) -> dict[str, Any]:
+        """Kontrole toru rozmowy po stronie serwera, bez modelu: włączenie, miejsce i konto, katalog roboczy z próbnym startem jednostki na koncie
+        miejsca (ten sam `systemd-run` co przy pytaniu, tylko `/bin/true`), konta, rozpoznawanie i synteza mowy. Każda kontrola ma `stan`
+        (`ok`, `uwaga`, `blad`), opis i radę „co zrobić”."""
+        wynik: list[dict[str, Any]] = []
+
+        def kontrola(klucz: str, nazwa: str, stan: str, opis: str, rada: str | None = None) -> None:
+            wynik.append({"klucz": klucz, "nazwa": nazwa, "stan": stan, "opis": opis, "rada": rada})
+
+        u = self.ustawienia()
+        dostepny, powod = self.dostepnosc()
+        kontrola("wlaczony", "Asystent na tym serwerze", "ok" if dostepny else "blad", "Asystent jest włączony i ma konto do pracy." if dostepny else str(powod),
+                 None if dostepny else "Włącz asystenta w ustawieniach usługi albo otwórz panel serwera, który wydaje polecenia.")
+        miejsce = None
+        if dostepny:
+            try:
+                miejsce = self.polecenie_miejsca()
+                kontrola("miejsce", "Konfiguracja Code CLI asystenta", "ok", f"Miejsce {miejsce.miejsce}, konto {miejsce.konto}.")
+            except BladMiejsca as blad:
+                kontrola("miejsce", "Konfiguracja Code CLI asystenta", "blad", blad.komunikat, "Popraw miejsce asystenta w Danaco Config (zakładka Konfiguracja).")
+        if miejsce is not None:
+            kontrola("katalog", "Start procesu asystenta", *self._proba_startu(u.asystent.katalog_roboczy, u.asystent.uzytkownik))
+        if dostepny:
+            teraz = self._zegar()
+            nazwy = nazwy_kont(u.asystent.tokeny)
+            with self._blokada:
+                wolne = [n for n in nazwy if self._przerwy.get(n, 0) <= teraz]
+            kontrola("konta", "Konta modelu", "ok" if wolne else "uwaga", f"Wolne konta: {len(wolne)} z {len(nazwy)}.",
+                     None if wolne else "Wszystkie konta odpoczywają po limicie; asystent odpowie po odnowieniu najbliższego konta (Koszty i limity).")
+        mowa = self.mowa.mozliwosci()
+        kontrola("rozpoznawanie", "Rozpoznawanie mowy (STT)", "ok" if mowa.get("rozpoznawanie") else "blad",
+                 ("Google" if mowa.get("google") else "model lokalny") if mowa.get("rozpoznawanie") else "Ani Google, ani model lokalny nie są dostępne.",
+                 None if mowa.get("rozpoznawanie") else "Sprawdź klucz Google mowy w ustawieniach usługi albo model lokalny rozpoznawania.")
+        kontrola("synteza", "Czytanie odpowiedzi (TTS)", "ok" if mowa.get("synteza") else "uwaga",
+                 ("Google" if mowa.get("google") else "głos lokalny") if mowa.get("synteza") else "Synteza mowy niedostępna: odpowiedzi będą tylko na ekranie.",
+                 None if mowa.get("synteza") else "Sprawdź klucz Google mowy albo głos lokalny.")
+        ogolny = "blad" if any(k["stan"] == "blad" for k in wynik) else ("uwaga" if any(k["stan"] == "uwaga" for k in wynik) else "ok")
+        return {"ok": True, "stan": ogolny, "kontrole": wynik, "sprawdzono": self._zegar()}
+
+    def _proba_startu(self, katalog: Path, uzytkownik: str) -> tuple[str, str, str | None]:
+        """Próbny start jednostki na koncie asystenta z jego katalogiem roboczym (`/bin/true`): ten sam błąd, który przy pytaniu kończy proces
+        kodem 200 (CHDIR) albo 217 (konto), wychodzi tu bez modelu i bez kosztu."""
+        try:
+            self.przygotuj_katalog(katalog, uzytkownik)
+            wynik = subprocess.run(["systemd-run", "--quiet", "--wait", "--collect", f"--unit={self.nazwa_jednostki()}-proba",
+                                    "-p", f"User={uzytkownik}", "-p", f"WorkingDirectory={katalog}", "/bin/true"],
+                                   capture_output=True, text=True, timeout=20, env=SRODOWISKO_POLECEN, check=False)
+        except (OSError, subprocess.SubprocessError, KeyError) as blad:
+            return "blad", f"Nie udało się sprawdzić startu: {zamaskuj(str(blad))}.", "Sprawdź uprawnienia usługi diagnostyki do uruchamiania jednostek."
+        if wynik.returncode == 0:
+            return "ok", f"Proces na koncie {uzytkownik} wchodzi do katalogu roboczego {katalog}.", None
+        opis = KODY_WYJSCIA_JEDNOSTKI.get(wynik.returncode, f"kod wyjścia {wynik.returncode}")
+        return "blad", f"Proces asystenta nie wystartuje: {opis} (kod {wynik.returncode}).", "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — zgłoś go administratorowi (dziennik usługi danaco-diagnostic)."
 
     # --- konta Claude --------------------------------------------------------------------------------
 
@@ -1041,7 +1106,7 @@ class Asystent:
         """Trwały katalog konfiguracji Claude Code asystenta (`konfiguracja/`, własność konta asystenta, 0700): sesje rozmów i stan Code CLI."""
         konfiguracja = ustawienia.katalog_danych_asystenta / "konfiguracja"
         konfiguracja.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if os.geteuid() == 0:
+        if moze_zmieniac_wlasciciela():
             konto = pwd.getpwnam(ustawienia.asystent.uzytkownik)
             os.chown(konfiguracja, konto.pw_uid, konto.pw_gid)
         os.chmod(konfiguracja, 0o700)
@@ -1087,7 +1152,7 @@ class Asystent:
 
     def przygotuj_katalog(self, katalog: Path, uzytkownik: str) -> Path:
         katalog.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if os.geteuid() == 0:
+        if moze_zmieniac_wlasciciela():
             konto = pwd.getpwnam(uzytkownik)
             os.chown(katalog, konto.pw_uid, konto.pw_gid)
             przejmij_pozostalosci(katalog, konto.pw_uid, konto.pw_gid)
@@ -1099,7 +1164,7 @@ class Asystent:
         with os.fdopen(os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, tryb), "w", encoding="utf-8") as cel:
             os.fchmod(cel.fileno(), tryb)
             cel.write(tresc)
-        if os.geteuid() == 0:
+        if moze_zmieniac_wlasciciela():
             os.chown(plik, 0, pwd.getpwnam(uzytkownik).pw_gid)
 
     def polecenie_asystenta(self, katalog: Path, jednostka: tuple[str, ...]) -> list[str]:

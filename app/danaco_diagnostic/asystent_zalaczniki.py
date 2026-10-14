@@ -12,6 +12,7 @@ import unicodedata
 from pathlib import Path
 
 from .dziennik import dziennik
+from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .uwierzytelnianie import BladAkcji
 
 MAKS_ZALACZNIKA_B = 5_000_000
@@ -78,7 +79,7 @@ class Zalaczniki:
         if len(istniejace) >= MAKS_ZALACZNIKOW_W_ROZMOWIE or sum(p.stat().st_size for p in istniejace) + len(tresc) > MAKS_BAJTOW_W_ROZMOWIE:
             raise BladAkcji("zalacznik-limit", "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.")
         numer = 1 + max((int(p.name[:2]) for p in istniejace if WZOR_NAZWY_ZALACZNIKA.match(p.name)), default=0)
-        konto = pwd.getpwnam(self._uzytkownik) if os.geteuid() == 0 else None
+        konto = pwd.getpwnam(self._uzytkownik) if moze_zmieniac_wlasciciela() else None
         for dir_ in (self._korzen, katalog):
             dir_.mkdir(exist_ok=True, mode=0o750)
             if konto is not None:

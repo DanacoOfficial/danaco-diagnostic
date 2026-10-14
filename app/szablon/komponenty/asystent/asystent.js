@@ -850,6 +850,15 @@ export function asystBladMikrofonu(blad) {
   return "Nie udało się uruchomić mikrofonu. Sprawdź uprawnienia przeglądarki i urządzenie wejściowe.";
 }
 
+/* Dlaczego rozmowa głosowa jest niedostępna (albo null): przycisk zostaje widoczny z tym powodem zamiast znikać bez słowa. */
+export function asystPowodBrakuGlosu() {
+  if (!ASYST.stan) return null;
+  if (!window.isSecureContext || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "Mikrofon działa tylko na stronie otwartej przez HTTPS (adres diagnostyka.danaco-group.pl).";
+  if (typeof MediaRecorder === "undefined") return "Ta przeglądarka nie umie nagrywać dźwięku. Użyj aktualnej przeglądarki Chrome, Edge albo Safari.";
+  if (!(ASYST.stan.mowa && ASYST.stan.mowa.rozpoznawanie)) return "Rozpoznawanie mowy jest niedostępne na serwerze (ani Google, ani model lokalny). Sprawdź Ustawienia asystenta › Diagnoza.";
+  return null;
+}
+
 export function asystMikrofonMozliwy() {
   return !!(ASYST.stan && ASYST.stan.mowa && ASYST.stan.mowa.rozpoznawanie && typeof MediaRecorder !== "undefined");
 }
@@ -891,12 +900,14 @@ export function asystRysujSterowanie() {
   } else if (dyktuje) {
     opis = "Niedostępne w trakcie dyktowania. Zakończ dyktowanie, żeby zacząć rozmowę głosową.";
   }
+  const powodBraku = moze ? null : asystPowodBrakuGlosu();
+  if (powodBraku) opis = "Rozmowa głosowa jest niedostępna: " + powodBraku;
   for (const przycisk of document.querySelectorAll("[data-asystent-glos]")) {
-    przycisk.hidden = !moze;
+    przycisk.hidden = !moze && !powodBraku;
     przycisk.setAttribute("aria-pressed", g.aktywna ? "true" : "false");
     przycisk.setAttribute("aria-label", etykieta);
     przycisk.setAttribute("data-opis", opis);
-    przycisk.setAttribute("aria-disabled", dyktuje ? "true" : "false");
+    przycisk.setAttribute("aria-disabled", dyktuje || powodBraku ? "true" : "false");
     if (g.faza) przycisk.setAttribute("data-faza", g.faza); else przycisk.removeAttribute("data-faza");
   }
   const wskaznik = id("asystent-wskaznik");
@@ -1526,6 +1537,8 @@ async function asystRozpoznajIWyslij(nagranie) {
 /* Przycisk rozmowy głosowej: przy czytaniu przerywa je i wraca do słuchania, w trakcie rozmowy ją kończy, poza nią zaczyna (i pokazuje okno głosowe). */
 export async function asystPrzelaczRozmoweGlosowa() {
   const g = ASYST.glos;
+  const powodBraku = !g.aktywna && !asystMikrofonMozliwy() ? asystPowodBrakuGlosu() : null;
+  if (powodBraku) { powiadom(powodBraku, "info"); return; }
   if (g.aktywna && g.faza === "mowi") { asystPrzerwijMowe(); asystSluchaj(); return; }
   g.czekaNaGest = false;
   if (g.aktywna) { asystZakonczRozmoweGlosowa(); return; }
@@ -1594,7 +1607,7 @@ export function asystZacznijZAdresuGdyGotowy() {
   const g = ASYST.glos;
   if (!g.startZAdresu || !asystDostepny()) return;
   g.startZAdresu = false;
-  if (!asystMikrofonMozliwy()) { powiadom(ASYST_BLEDY["mowa-wylaczona"], "info"); return; }
+  if (!asystMikrofonMozliwy()) { powiadom(asystPowodBrakuGlosu() || ASYST_BLEDY["mowa-wylaczona"], "info"); return; }
   if (g.aktywna) return;
   if (!asystDzwiekZablokowany()) { asystPrzelaczRozmoweGlosowa(); return; }
   g.czekaNaGest = true;

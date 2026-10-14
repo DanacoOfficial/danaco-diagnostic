@@ -392,7 +392,47 @@ async function scenariuszStartuZAdresu(przegladarka) {
   await kontekst.close();
 }
 
+// Diagnoza głosu z urządzeniem próbnym Chromium (--use-fake-device-for-media-stream): prawdziwy getUserMedia, poziom dźwięku z sygnału testowego,
+// kontrole serwera z atrapy usługi (start procesu asystenta kończy się kodem 200 jak na produkcji 14.10) i komunikat strony przy takim błędzie.
+async function scenariuszDiagnozyGlosuZUrzadzeniemProbnym() {
+  const { chromium } = require("playwright");
+  const przegladarkaProbna = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+  try {
+    await ustaw({ asystent_diagnoza: "chdir", asystent_odpowiedz: "nie-wystartowal" });
+    const { kontekst, strona, bledy } = await otworz(przegladarkaProbna, { przezHttp: true, mikrofonPrzegladarki: true, trasa: "#/serwer/danaco-nexus/uslugi" });
+    await kontekst.grantPermissions(["microphone"]);
+    await strona.locator("#przycisk-panelu").click();
+    await strona.locator("#panel-nawigacji a", { hasText: "Ustawienia asystenta" }).click();
+    await strona.locator("#ustawienia-asystenta").waitFor({ state: "visible" });
+    await strona.locator('#ustawienia-asystenta [role="tab"][data-zakladka="diagnoza"]').click();
+    await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|katalog"]').waitFor({ timeout: 8000 });
+    const start = strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|katalog"]');
+    wynik("diagnoza: start procesu asystenta „Nie działa” z kodem 200 i radą, że to nie mikrofon",
+      (await start.getAttribute("data-stan")) === "blad" && /kod 200/.test(await start.innerText()) && /nie mikrofonu/.test(await start.innerText()), await start.innerText());
+    wynik("diagnoza: przeglądarka — HTTPS (pochodzenie zaufane), dostęp do mikrofonu i zgoda działają",
+      (await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|https"]').getAttribute("data-stan")) === "ok"
+      && (await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|api"]').getAttribute("data-stan")) === "ok"
+      && (await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|zgoda"]').getAttribute("data-stan")) === "ok");
+    await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag-mikrofon"]').click();
+    await strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|proba"]').waitFor({ timeout: 10000 });
+    const proba = strona.locator('#ustawienia-asystenta [data-klucz="ua|diag|proba"]');
+    wynik("diagnoza: próbne nagranie z urządzenia próbnego Chromium mierzy dźwięk", (await proba.getAttribute("data-stan")) === "ok" && /Mikrofon nagrywa/.test(await proba.innerText()), await proba.innerText());
+    await zrzut(strona, "asystent-diagnoza-glosu");
+    await strona.keyboard.press("Escape");
+    const pole = strona.locator("#asystent-pole-pasek");
+    await pole.fill("Jak się ma serwer?");
+    await pole.press("Enter");
+    await strona.waitForFunction(() => /Asystent nie wystartował na serwerze/.test(document.body.innerText), null, { timeout: 10000 });
+    wynik("błąd startu asystenta: strona mówi, co się stało i gdzie jest diagnoza, zamiast „spróbuj jeszcze raz”",
+      /Ustawienia asystenta › Diagnoza/.test(await strona.locator("body").innerText()) && !/Spróbuj jeszcze raz za chwilę/.test(await strona.locator("#asystent-panel").innerText()));
+    wynik("diagnoza głosu: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
+    await kontekst.close();
+  } finally {
+    await przegladarkaProbna.close();
+  }
+}
+
 module.exports = {
   scenariusze: { scenariuszGlosuPelnego, scenariuszGlosuZPaskaIPigulki, scenariuszWyboruGlosu, scenariuszWtraceniaIWypelniacza, scenariuszPelnejTresciWMowie, scenariuszPrzerwaniaGlosem, scenariuszPrzerwaniaGlosemWTrakcieOdpowiedzi, scenariuszZatrzymaniaWFazach, scenariuszBrakuMikrofonuISyntezy,
-    scenariuszSkrotowIWyciszenia, scenariuszWyciszeniaWCzasieCzytania, scenariuszStartuZAdresu },
+    scenariuszSkrotowIWyciszenia, scenariuszWyciszeniaWCzasieCzytania, scenariuszStartuZAdresu, scenariuszDiagnozyGlosuZUrzadzeniemProbnym },
 };
