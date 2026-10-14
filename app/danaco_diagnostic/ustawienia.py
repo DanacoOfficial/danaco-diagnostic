@@ -294,8 +294,8 @@ class Mowa:
 class Asystent:
     """Asystent AI: Code CLI uruchamiany przez usługę według miejsca `miejsce` z danaco-config — program (przypięcie wersji), argumenty
     (model, wysiłek, narzędzia, MCP, limit kroków), zmienne i właściwości jednostki (konto, polityka, limit czasu) podaje polecenie
-    `code_cli polecenie <miejsce>`. Konto miejsca musi być równe `uzytkownik` (na razie `admin`: pełne `sudo` i SSH jak u właściciela;
-    ścieżki domowe, klucze i `sudo` pochodzą z tego konta). Katalog konfiguracji Claude Code (sesje rozmów) leży w `dane/asystent`.
+    `code_cli polecenie <miejsce>`. Konto miejsca musi być równe `uzytkownik` (ustawienie asystenta; wartość startowa `admin` ma pełne `sudo` i SSH jak
+    właściciel; ścieżki domowe, klucze i `sudo` pochodzą z tego konta, więc zmiana konta to zmiana tego ustawienia, nie kodu). Katalog konfiguracji Claude Code (sesje rozmów) leży w `dane/asystent`.
 
     `tokeny` to katalog plików z tokenami kont Claude właściciela (po jednym na plik); usługa czyta tylko ich nazwy,
     a token przekazuje procesowi asystenta przez wejście, nie przez argumenty ani zmienne środowiska."""

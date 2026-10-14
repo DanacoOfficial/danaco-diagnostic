@@ -28,7 +28,13 @@ AKCJE = (UTWORZ, ZABLOKUJ, ODBLOKUJ, DODAJ_DO_GRUPY, USUN_Z_GRUPY)
 PIERWSZY_UID_UZYTKOWNIKA = 1000
 UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "admin", "danaco-agent")
-KONTA_NIEUSUWALNE = ("root", "admin", "danaco-agent", "danaco-nexus", "danaco-diagnostic")
+# Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/konta.tsv` repozytorium konfiguracji (etap F5.1).
+KONTA_NIEUSUWALNE = (
+    "root", "admin", "danaco-agent", "danaco-nexus", "danaco-diagnostic", "danaco-official-agent",
+    "danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria",
+    "danaco-pilot-poczta", "danaco-pilot-aio", "danaco-pilot-mail", "danaco-pilot-lynx", "danaco-lex-baza", "danaco-programy",
+    "danaco-code-cli-model-accounts", "danaco-code-cli-brama",
+)
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
 GRUPY_WRAZLIWE = frozenset({

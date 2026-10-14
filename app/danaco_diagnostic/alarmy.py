@@ -48,6 +48,8 @@ RADY_PROCESOW = {
 
 # Komunikaty agenta Veeam po angielsku: w alarmie i e-mailu po polsku.
 BLEDY_KOPII = {"Snapshot overflow": "zabrakło miejsca na migawkę dysku w trakcie kopiowania"}
+# „The difference storage path [/ścieżka] not found”: katalog pamięci różnicowej (migawki) zniknął, np. po sprzątaniu pamięci podręcznej.
+WZOR_KATALOGU_ROZNICOWEGO = re.compile(r"difference storage path \[([^\]\n]+)\] not found", re.IGNORECASE)
 # Docker stop kończy kontener sygnałem TERM (kod 143) albo, po czasie, KILL (137); to zwykłe zatrzymanie, chyba że zabrakło pamięci.
 KODY_ZATRZYMANIA = (137, 143)
 
@@ -481,6 +483,12 @@ class Zbieracz:
             nieudana = f" Ostatnia próba ({kiedy}) nie udała się" + (f": {blad}." if blad else ".")
             if ostatnia.get("blad") == "Snapshot overflow":
                 rada = "Na czas kopii potrzeba więcej miejsca na migawkę dysku albo mniej zapisów na dysku. " + rada
+            brak_katalogu = WZOR_KATALOGU_ROZNICOWEGO.search(ostatnia.get("blad") or "")
+            if brak_katalogu:
+                blad = f"nie ma katalogu pamięci różnicowej kopii ({brak_katalogu.group(1)})"
+                nieudana = f" Ostatnia próba ({kiedy}) nie udała się: {blad}."
+                rada = (f"Agent Veeam nie tworzy katalogu pamięci różnicowej sam: utwórz katalog {brak_katalogu.group(1)} na dysku z wolnym miejscem "
+                        "(albo wskaż inny w ustawieniach zadania kopii) i sprawdź, czy nikt go nie sprząta. " + rada)
         if wiek is None or wiek > MAKS_WIEK_KOPII_S:
             od = f" od {czas_lokalny(unix_z_iso(udana), '%Y-%m-%d %H:%M')}" if udana else ""
             self.dodaj("krytyczny", "kopie", "brak", f"Serwer nie ma udanej kopii zapasowej{od}.{nieudana}", rada=rada)
@@ -625,7 +633,7 @@ class Zbieracz:
         if self.pamiec.powiadomienia_pobrano == 0.0 or teraz - self.pamiec.powiadomienia_pobrano >= ODSWIEZANIE_POWIADOMIEN_S:
             self.pamiec.powiadomienia_pobrano = teraz
             try:
-                kod, tekst = self.k.uruchom(["journalctl", "-t", "danaco-powiadom", "--since", "-24h", "-o", "json", "--no-pager"], 10.0)
+                kod, tekst = self.k.uruchom(["journalctl", "-t", "danaco-notify", "-t", "danaco-powiadom", "--since", "-24h", "-o", "json", "--no-pager"], 10.0)
             except BladZrodla as blad:
                 dziennik.blad_zrodla("alarmy.powiadomienia", blad)
                 kod, tekst = 1, ""

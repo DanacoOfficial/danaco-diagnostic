@@ -110,6 +110,18 @@ class TestAlarmowKopii(PrzypadekZKatalogiem):
         self.assertNotIn("Snapshot overflow", wynik[0]["tekst"])
         self.assertIn("migawkę", wynik[0]["rada"])
 
+    def test_brak_katalogu_pamieci_roznicowej_ma_polska_przyczyne_i_rade_z_katalogiem(self) -> None:
+        """Z02: błąd agenta „The difference storage path [..] not found” to alarm z nazwą brakującego katalogu, nie angielski komunikat."""
+        teraz = datetime.now(timezone.utc)
+        udana = (teraz - timedelta(hours=26)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        blad = "The difference storage path [/danaco-server/danaco-cache/backup-snapshots] not found"
+        nieudana = {"stan": "failed", "rozpoczeto": (teraz - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ"), "blad": blad}
+        wynik = self.alarmy_kopii(self.sekcja(nieudana, ostatnia_udana=udana))
+        self.assertEqual([a["poziom"] for a in wynik], ["ostrzezenie"])
+        self.assertIn("nie ma katalogu pamięci różnicowej kopii (/danaco-server/danaco-cache/backup-snapshots)", wynik[0]["tekst"])
+        self.assertNotIn("difference storage", wynik[0]["tekst"])
+        self.assertIn("utwórz katalog /danaco-server/danaco-cache/backup-snapshots", wynik[0]["rada"])
+
     def test_swieza_udana_kopia_i_nieudana_proba_to_ostrzezenie(self) -> None:
         teraz = datetime.now(timezone.utc)
         udana = (teraz - timedelta(hours=26)).strftime("%Y-%m-%dT%H:%M:%SZ")

@@ -17,7 +17,7 @@ BRAK_STREF = "Na tym serwerze nie ma maszyn wirtualnych (brak stref środowisk).
 MASZYNA_BEZ_SESJI = (
     "Maszyna działa, choć nie jest przypisana do żadnej sesji — prawdopodobnie została po nieudanym zamknięciu sesji. "
     "Przycisk na tej stronie jej nie zatrzyma, bo usługa maszyn wirtualnych kończy tylko sesje. Wyłączy ją ponowne "
-    "uruchomienie usługi danaco-srodowiska, które wykonuje administrator serwera."
+    "uruchomienie usługi danaco-srodowiska (po zmianie nazw także danaco-vm-broker), które wykonuje administrator serwera."
 )
 IDENTYFIKATOR_ZADANIA = "danaco-diagnostic"
 IDENTYFIKATOR_ZATRZYMANIA = "danaco-diagnostic-zatrzymanie"
@@ -71,7 +71,7 @@ def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel
     try:
         polaczenie = polaczenie_klasa(str(konfiguracja.gniazdo), czas_s)
     except FileNotFoundError as blad:
-        raise BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska) nie działa.") from blad
+        raise BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska albo danaco-vm-broker) nie działa.") from blad
     except PermissionError as blad:
         raise BladMaszyn("Brak dostępu do gniazda usługi maszyn wirtualnych.") from blad
     except (ConnectionRefusedError, TimeoutError, OSError) as blad:
