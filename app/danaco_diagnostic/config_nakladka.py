@@ -121,7 +121,7 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
     (surowy komunikat programu jest w zdaniu po słowie „Szczegóły”). `zewnetrzne` i `uklad`: jak w `nakladka`."""
     identyfikator = f"{projekt}/{miejsce}"
     with nakladka(u, projekt, miejsce, pliki, zewnetrzne, uklad) as (kopia, magazyn):
-        argv = [str(u.danaco_config.program), "--serwer", u.serwer, "--repozytorium", str(kopia), "--katalog", str(magazyn), "zloz", identyfikator, "--bez-proby"]
+        argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(kopia), "--store", str(magazyn), "render", identyfikator, "--no-trial"]
         try:
             kod, wyjscie = uruchom_polaczone(k, argv, LIMIT_SKLADANIA_S)
         except BladZrodla as blad:

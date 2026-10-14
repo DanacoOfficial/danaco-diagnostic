@@ -355,7 +355,7 @@ class TestTestowaniaIWdrazaniaPrzyZapisie(PodstawaKonfiguracji):
         self.assertEqual(wynik["testy"]["uruchomienia"][0]["wyjscie"].strip(), "testy")
         wdrozenie = wynik["wdrozenie"][0]
         self.assertEqual((wdrozenie["katalog"], wdrozenie["tryb"], wdrozenie["ok"], wdrozenie["kod"]), (KATALOG, "wdroz", True, 0))
-        self.assertEqual(wdrozenie["wyjscie"].strip(), "wdroz --wdroz --obszar rules/zwykly.conf")
+        self.assertEqual(wdrozenie["wyjscie"].strip(), "wdroz --deploy --area rules/zwykly.conf")
 
     def test_wybrane_testy_przekazywane_jako_argumenty(self) -> None:
         wynik = self.zapisz_pomyslnie(ZWYKLY, "x=1\ny=2\nz=33\n", testy=["wykaz", "sekrety"])
@@ -461,7 +461,7 @@ class TestCofania(PodstawaKonfiguracji):
 
     def test_cofniecie_z_wdrozeniem(self) -> None:
         wynik = self.wykonaj("cofnij", {"rewizja": self.git("rev-parse", "HEAD"), "wdroz": True})
-        self.assertEqual(wynik["wdrozenie"][0]["wyjscie"].strip(), "wdroz --wdroz --obszar rules/zwykly.conf")
+        self.assertEqual(wynik["wdrozenie"][0]["wyjscie"].strip(), "wdroz --deploy --area rules/zwykly.conf")
 
     def test_cofniecie_przywracajace_zepsuta_skladnie_albo_odrzucony_plik_krytyczny_jest_wycofywane(self) -> None:
         dane = f"{KATALOG}/rules/dane.json"
@@ -499,9 +499,9 @@ class TestCofania(PodstawaKonfiguracji):
 class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
     def test_sprawdzenie_i_wdrozenie_katalogu_z_obszarami(self) -> None:
         wynik = self.wykonaj("wdroz", {"katalog": KATALOG, "tryb": "sprawdz"})
-        self.assertEqual((wynik["ok"], wynik["wyjscie"].strip(), wynik["niezatwierdzone"]), (True, "wdroz --sprawdz", 0))
+        self.assertEqual((wynik["ok"], wynik["wyjscie"].strip(), wynik["niezatwierdzone"]), (True, "wdroz --check", 0))
         wynik = self.wykonaj("wdroz", {"katalog": KATALOG, "tryb": "wdroz", "obszary": ["rules/a", "systemd"]})
-        self.assertEqual(wynik["wyjscie"].strip(), "wdroz --wdroz --obszar rules/a --obszar systemd")
+        self.assertEqual(wynik["wyjscie"].strip(), "wdroz --deploy --area rules/a --area systemd")
 
     def test_zbyt_wiele_obszarow_to_odmowa_a_nie_wdrozenie_calego_katalogu(self) -> None:
         obszary = [f"rules/{numer}" for numer in range(wdrozenie_konfiguracji.MAKS_OBSZAROW + 1)]
@@ -522,26 +522,26 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
         self.assertEqual((wynik["ok"], wynik["kod"]), (False, 3))
 
     def test_katalog_bez_narzedzia_to_narzedzie_niedostepne(self) -> None:
-        os.remove(self.korzen / KATALOG / "deploy" / "danaco-config-wdroz")
+        os.remove(self.korzen / KATALOG / "deploy" / "danaco-config-deploy")
         self.assertEqual(self.kod("wdroz", {"katalog": KATALOG, "tryb": "sprawdz"}), "narzedzie-niedostepne")
 
     def test_narzedzie_bedace_dowiazaniem_poza_repozytorium_jest_odrzucane(self) -> None:
         obce = self.katalog / "obce.sh"
         obce.write_text("#!/bin/bash\ntouch " + str(self.katalog / "znacznik") + "\n")
         os.chmod(obce, 0o755)
-        os.remove(self.korzen / KATALOG / "deploy" / "danaco-config-wdroz")
-        os.symlink(obce, self.korzen / KATALOG / "deploy" / "danaco-config-wdroz")
+        os.remove(self.korzen / KATALOG / "deploy" / "danaco-config-deploy")
+        os.symlink(obce, self.korzen / KATALOG / "deploy" / "danaco-config-deploy")
         self.assertEqual(self.kod("wdroz", {"katalog": KATALOG, "tryb": "wdroz"}), "narzedzie-niedostepne")
         self.assertFalse((self.katalog / "znacznik").exists())
 
     def test_polecenie_trwajace_za_dlugo_jest_przerywane(self) -> None:
-        skrypt = self.korzen / KATALOG / "deploy" / "danaco-config-wdroz"
+        skrypt = self.korzen / KATALOG / "deploy" / "danaco-config-deploy"
         skrypt.write_text("#!/bin/bash\nsleep 30\n")
         wynik = wdrozenie_konfiguracji.wdroz(str(self.korzen), KATALOG, "wdroz", limit_s=0.5)
         self.assertEqual((wynik["ok"], wynik["przekroczono_czas"], wynik["kod"]), (False, True, None))
 
     def test_wyjscie_jest_obcinane_do_konca(self) -> None:
-        skrypt = self.korzen / KATALOG / "deploy" / "danaco-config-wdroz"
+        skrypt = self.korzen / KATALOG / "deploy" / "danaco-config-deploy"
         skrypt.write_text("#!/bin/bash\nseq 1 20000\n")
         wynik = wdrozenie_konfiguracji.wdroz(str(self.korzen), KATALOG, "wdroz")
         self.assertTrue(wynik["obcieto"])
@@ -567,13 +567,13 @@ class TestWdrozeniaITestowNaZadanie(PodstawaKonfiguracji):
         polecenia = [wywolanie.args[0] for wywolanie in uruchom.call_args_list]
         self.assertEqual(polecenia[0], ["/usr/bin/python3", "-m", "unittest", "tests.test_deploy"])
         self.assertEqual(polecenia[1], ["sh", str(self.korzen / "danaco-code-cli-config/tests/run-tests.sh")])
-        self.assertEqual(polecenia[2], [str(self.korzen / KATALOG / "tests/danaco-config-testy"), "opisy"])
+        self.assertEqual(polecenia[2], [str(self.korzen / KATALOG / "tests/danaco-config-tests"), "opisy"])
         self.assertEqual(polecenia[3], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
-        self.assertEqual(polecenia[4], [str(self.korzen / KATALOG / "tests/danaco-config-testy")])
+        self.assertEqual(polecenia[4], [str(self.korzen / KATALOG / "tests/danaco-config-tests")])
         self.assertEqual(polecenia[5], ["sh", str(self.korzen / KATALOG / "tests/danaco-hooki-testy")])
 
     def test_dostepne_testy_odpowiadaja_plikom_i_tablicy_skryptu(self) -> None:
-        self.zapisz_plik(f"{KATALOG}/tests/danaco-config-testy", "#!/bin/bash\nWSZYSTKIE=(wykaz opisy nowy-test)\n", tryb=0o755)
+        self.zapisz_plik(f"{KATALOG}/tests/danaco-config-tests", "#!/bin/bash\nWSZYSTKIE=(wykaz opisy nowy-test)\n", tryb=0o755)
         self.assertEqual(wdrozenie_konfiguracji.dostepne_testy(str(self.korzen), KATALOG), ["wykaz", "opisy", "hooki-i-straze", "nowy-test"])
         (self.korzen / KATALOG / "tests/danaco-hooki-testy").unlink()
         self.assertEqual(wdrozenie_konfiguracji.dostepne_testy(str(self.korzen), KATALOG), ["wykaz", "opisy", "nowy-test"])

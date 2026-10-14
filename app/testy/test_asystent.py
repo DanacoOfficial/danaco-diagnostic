@@ -518,12 +518,12 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(asystent_proces.polecenie_claude(parametry), [str(self.claude), *argumenty])
         self.assertEqual({k: v for k, v in parametry["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"},
                          {k: v for k, v in miejsce["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"})
-        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent\n")
+        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command diagnostic/asystent\n")
 
     def test_miejsce_z_ustawien_wskazuje_polecenie(self) -> None:
         self.u = self.ustawienia(miejsce="diagnostic/asystent-proba")
         self.zdarzenia()
-        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "polecenie diagnostic/asystent-proba\n")
+        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command diagnostic/asystent-proba\n")
 
     def test_pamiec_modelu_z_okna_ustawien_nie_zmienia_pliku_ustawien_miejsca(self) -> None:
         """Proces dostaje plik ustawień miejsca bez zmian (kopia z inną treścią dawała alarm „działa inaczej niż jego konfiguracja”), także gdy pamięć z okna ustawień jest inna niż w miejscu."""

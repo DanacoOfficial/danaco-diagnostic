@@ -32,7 +32,7 @@ CHRONIONE_DOMYSLNE = (
     "danaco-programs-hook", "danaco-jednokrotne-testy-hook",
 )
 PLIK_CHRONIONYCH = f"{KATALOG_CODE_CLI}/managed/chronione-hooki.json"
-WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-zarzadzane-wdroz"
+WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-managed-deploy"
 MANIFEST_SERWERA = "danaco-serwer-config/deploy/manifest.tsv"
 WZOR_ZMIENNEJ = re.compile(r"^[A-Z][A-Z0-9_]{0,99}\Z")
 WZOR_POLECENIA = re.compile(r"^(/usr/local/sbin/[a-z0-9][a-z0-9-]*)((?: [A-Za-z0-9._:=/@,+-]{1,120}){0,6})\Z")

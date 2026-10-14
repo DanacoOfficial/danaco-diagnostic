@@ -84,8 +84,8 @@ def zloz_miejsce(k: Kontekst, u: Ustawienia, kopia: Path, katalog_magazynow: Pat
     """Składa miejsce z kopii próbnej programem Code CLI (bez próby uruchomienia) i zwraca złożone pliki (tekst) albo zgłasza `BladAkcji` z powodem."""
     projekt, miejsce = identyfikator.split("/")
     magazyn = _magazyn(u, katalog_magazynow, f"{projekt}-{miejsce}")
-    argv = [str(u.danaco_config.program), "--serwer", u.serwer, "--repozytorium", str(kopia / "danaco-code-cli-config"), "--katalog", str(magazyn),
-            "zloz", identyfikator, "--bez-proby"]
+    argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(kopia / "danaco-code-cli-config"), "--store", str(magazyn),
+            "render", identyfikator, "--no-trial"]
     try:
         kod, wyjscie = uruchom_polaczone(k, argv, config_nakladka.LIMIT_SKLADANIA_S)
     except BladZrodla as blad:

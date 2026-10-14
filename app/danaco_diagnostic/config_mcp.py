@@ -1,7 +1,7 @@
 """Edytor przydziału serwerów MCP i programów miejsca (`narzedzia.json`) oraz odczyt list, z których wybiera właściciel.
 
 Źródła list: serwery MCP z rejestru `serwery.tsv` katalogu serwerów MCP (nazwa katalogu zależy od zmiany nazwy D-21 i jest wyszukiwana, nie wpisana na stałe)
-i serwery hostowane przez aplikację (`mcp_aplikacji` miejsc); narzędzia serwera z polecenia `danaco-code-cli mcp-serwery` (gdy program je zna), a inaczej z nazw
+i serwery hostowane przez aplikację (`mcp_aplikacji` miejsc); narzędzia serwera z polecenia `danaco-code-cli mcp-servers` (gdy program je zna), a inaczej z nazw
 już użytych w miejscach; programy i dziedziny z katalogu programów, który leży na danaco-nexus (na pozostałych serwerach panel prosi o niego nexus przez
 odczyt `config-programy`). Panel nie uruchamia serwerów MCP. Zapis dotyczy wyłącznie `narzedzia.json` jednego miejsca, a poprawność nazw narzędzi sprawdza
 składanie kandydata (`bledy_przydzialu`).
@@ -45,12 +45,12 @@ def _rejestr_serwerow(u: Ustawienia) -> list[dict[str, str]]:
 
 
 def _narzedzia_z_programu(k: Kontekst, u: Ustawienia) -> dict[str, list[str]] | None:
-    """Narzędzia serwerów z polecenia `danaco-code-cli mcp-serwery` (JSON `{"serwery": [{"nazwa", "narzedzia": [...]}]}`); `None`, gdy program tego nie umie."""
+    """Narzędzia serwerów z polecenia `danaco-code-cli mcp-servers` (JSON `{"serwery": [{"nazwa", "narzedzia": [...]}]}`); `None`, gdy program tego nie umie."""
     teraz = time.monotonic()
     if "narzedzia" in _pamiec and teraz - _pamiec["narzedzia"][0] < WAZNOSC_PAMIECI_S:
         return _pamiec["narzedzia"][1]
     try:
-        kod, wyjscie = k.uruchom([str(u.danaco_config.program), "--serwer", u.serwer, "mcp-serwery"], LIMIT_LISTY_NARZEDZI_S)
+        kod, wyjscie = k.uruchom([str(u.danaco_config.program), "--server", u.serwer, "mcp-servers"], LIMIT_LISTY_NARZEDZI_S)
         dane = json.loads(wyjscie) if kod == 0 else None
     except (BladZrodla, ValueError):
         dane = None

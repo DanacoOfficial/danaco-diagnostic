@@ -144,7 +144,7 @@ def wczytaj(code_cli: Path, miejsce: str, uruchom: Callable[..., subprocess.Comp
     if not WZOR_MIEJSCA.match(miejsce):
         raise _blad_danych(miejsce, "nazwa miejsca nie ma postaci projekt/miejsce")
     try:
-        wynik = uruchom([str(code_cli), "polecenie", miejsce], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+        wynik = uruchom([str(code_cli), "command", miejsce], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                         timeout=CZAS_POLECENIA_S, env={**SRODOWISKO_POLECEN, "LC_ALL": "C.UTF-8"}, check=False)
     except FileNotFoundError as blad:
         raise BladMiejsca(f"Na tym serwerze nie ma polecenia {code_cli}, z którego asystent bierze konfigurację Code CLI.", f"brak polecenia {code_cli}") from blad

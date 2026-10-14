@@ -56,8 +56,8 @@ class PrzypadekZRepozytorium(PrzypadekZKatalogiem):
             "nexus\taccounts/sudoers.d/admin\t/etc/sudoers.d/admin\tkopia",
             f"server\trules/tylko-server.conf\t{self.zywe}/ts.conf\tdowiazanie",
             f"*\tskrypty\t{self.zywe}/skrypty\tdowiazanie", ""]))
-        self.zapisz_plik(f"{KATALOG}/deploy/danaco-config-wdroz", SKRYPT_WDROZENIA, tryb=0o755)
-        self.zapisz_plik(f"{KATALOG}/tests/danaco-config-testy", SKRYPT_TESTOW, tryb=0o755)
+        self.zapisz_plik(f"{KATALOG}/deploy/danaco-config-deploy", SKRYPT_WDROZENIA, tryb=0o755)
+        self.zapisz_plik(f"{KATALOG}/tests/danaco-config-tests", SKRYPT_TESTOW, tryb=0o755)
         self.zapisz_plik(f"{KATALOG}/tests/danaco-hooki-testy", SKRYPT_TESTOW_HOOKOW, tryb=0o755)
         self.zapisz_plik(f"{KATALOG}/rules/zywy.conf", "a=1\n")
         self.zapisz_plik(f"{KATALOG}/rules/zwykly.conf", "x=1\ny=2\nz=3\n")

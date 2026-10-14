@@ -471,7 +471,7 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
         # Miejsce działa tylko na drugim serwerze: tu nie ma czego składać, kontrolą jest wdrożenie na tamtym serwerze (`wdroz-konfiguracje-miejsca`).
         return {"commit": skrot, "zlozono": False, "komunikat_skladania": "miejsce działa na innym serwerze: złożenie i próba nastąpią przy wdrożeniu tam"}
     try:
-        kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", identyfikator], LIMIT_ZLOZENIA_S)
+        kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", identyfikator], LIMIT_ZLOZENIA_S)
     except BladZrodla as blad:
         kod, wyjscie = 1, str(blad)
     if kod != 0:
@@ -696,7 +696,7 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
                 raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma w repozytorium zdalnym, więc nie da się pobrać zmian bez scalania. Klony trzeba najpierw uzgodnić (robi to administrator).")
             raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z repozytorium zdalnego: {ostatnie_wiersze(wyjscie)}")
         try:
-            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", f"{projekt}/{miejsce}"], LIMIT_ZLOZENIA_S)
+            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", f"{projekt}/{miejsce}"], LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:
             raise BladAkcji("blad-wykonania", f"Nie udało się złożyć konfiguracji: {blad}") from blad
         if kod != 0:

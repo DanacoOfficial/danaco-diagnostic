@@ -59,7 +59,7 @@ AKCJE_WSZYSTKIE = tuple(ETYKIETY_AKCJI)
 
 # Cele, których reguły `block` i `ask` nie mogą obejmować (B1.8): pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
 NIEBLOKOWALNE = {
-    "programy": ("danaco-haslo*", "danaco-password*", "danaco-diagnostic*", "danaco-config-deploy", "danaco-code-cli*", "danaco-zarzadzane-wdroz"),
+    "programy": ("danaco-haslo*", "danaco-password*", "danaco-diagnostic*", "danaco-config-deploy", "danaco-code-cli*", "danaco-managed-deploy", "danaco-zarzadzane-wdroz"),
     "teksty": ("/haslo", "127.0.0.1:9180", "hook-rules.json", "hook-rules.needs.json", "hook-rules/"),
 }
 # Dwanaście zdarzeń syntetycznych z listy nieblokowalnych; reguła `block`/`ask`, która by je objęła, jest odrzucana przy zapisie.

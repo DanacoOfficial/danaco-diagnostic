@@ -163,7 +163,7 @@ def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[
     zlozone: list[str] = []
     for miejsce in miejsca:
         try:
-            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
+            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:
             kod, wyjscie = 1, str(blad)
         if kod != 0:

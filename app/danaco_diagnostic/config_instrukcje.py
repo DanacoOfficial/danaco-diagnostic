@@ -3,7 +3,7 @@
 Instrukcja miejsca składa się z podstawy (plik Markdown w katalogu miejsca), bloków wspólnych i dopisku właściciela (`instrukcja.json`); składanie skleja je
 w `instrukcja.txt`. Okno zmienia treść podstawy, dopisek, sposób i drogę podania oraz listę bloków. Blok wspólny ma jeden z trzech rodzajów:
 zwykły plik (zapis wprost), dowiązanie do pliku zasad serwera (zapis pliku docelowego; dowiązania panel nie usuwa i nie zastępuje) albo plik generowany
-z dwóch źródeł (zapis źródeł i odtworzenie kopii generatorem `deploy/zloz-claude-md.py`, tak jak opisuje README bloków wspólnych).
+z dwóch źródeł (zapis źródeł i odtworzenie kopii generatorem `deploy/danaco-official-compose-instructions.py`, tak jak opisuje README bloków wspólnych).
 """
 
 import posixpath
@@ -32,7 +32,7 @@ GENEROWANE = {
         "instrukcja": f"{KATALOG_CODE_CLI}/managed/danaco-nexus/CLAUDE.md",
     },
 }
-GENERATOR = f"{KATALOG_CODE_CLI}/deploy/zloz-claude-md.py"
+GENERATOR = f"{KATALOG_CODE_CLI}/deploy/danaco-official-compose-instructions.py"
 
 
 def _rozbierz(identyfikator: Any) -> tuple[str, str]:

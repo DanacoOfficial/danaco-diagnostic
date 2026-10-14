@@ -356,7 +356,7 @@ for sciezka_sekcji in (("asystent",), ("asystent", "mowa")):
 wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione") if k in dane]
 for klucz in wycofane:
     del dane[klucz]
-# Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli polecenie diagnostic/asystent).
+# Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli command diagnostic/asystent).
 asystent = dane.get("asystent") if isinstance(dane.get("asystent"), dict) else {}
 wycofane_asystenta = [k for k in ("claude", "mcp_programy", "model", "wysilek", "limit_czasu_s", "maks_krokow") if k in asystent]
 for klucz in wycofane_asystenta:
