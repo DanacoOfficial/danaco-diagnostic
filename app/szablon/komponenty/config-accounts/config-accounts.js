@@ -17,7 +17,7 @@ import { plakietka } from "../plakietka/plakietka.js";
    Pełny token strona dostaje tylko z akcji `model-account-reveal` (okno potwierdzenia z hasłem Danaco Official) i trzyma go w pamięci przez minutę. */
 const SCIEZKA = "/api/model-accounts";
 const SERWER_ZAPISU = "danaco-server";
-const KICKER = "Konta modelu";
+const KONTA_MODELU_KICKER = "Konta modelu";
 const CZAS_ODSLONIECIA_MS = 60000;
 // Rodzina tokenów składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów na commitach).
 const RODZINA = "sk-" + "ant-";
@@ -28,7 +28,7 @@ const odsloniecie = { konto: null, token: null, czasomierz: null };
 const nowyToken = { konto: null, wartosc: "", blad: null };
 const stanRegul = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
-function polaczony() {
+function kontaModeluPolaczony() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
 }
 
@@ -38,7 +38,7 @@ function serwerStrony() {
 }
 
 export function pobierzKontaModelu(t) {
-  if (!t || t.widok !== "konta-modelu" || !polaczony()) return;
+  if (!t || t.widok !== "konta-modelu" || !kontaModeluPolaczony()) return;
   pobierzZasob(SCIEZKA, Date.now() - wpisZasobu(SCIEZKA).pobrano > 60000);
 }
 
@@ -46,7 +46,7 @@ function odswiez() {
   pobierzZasob(SCIEZKA, true);
 }
 
-function procent(u) {
+function kontaModeluProcent(u) {
   return Number.isFinite(u) ? liczba(u * 100, 0) + " %" : "—";
 }
 
@@ -63,7 +63,7 @@ function ukryjToken() {
 
 function kontekstOdsloniecia(konto) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, kicker: KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
+    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Token pojawi się w tym widoku z przyciskiem kopiowania na minutę."],
     ryzyko: { poziom: "wysokie", powod: "Pełny token daje dostęp do konta modelu." }, cofniecie: "Gdy token wyciekł, wymień go przyciskiem „Nowy token”.", ostrzezenia: [],
     poSukcesie: (dane) => {
@@ -78,7 +78,7 @@ function kontekstOdsloniecia(konto) {
 
 function kontekstNowegoTokenu(konto, token) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, kicker: KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
+    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
     fakty: [["Konto", konto]], coSieStanie: ["Pomocnik sprawdzi token jednym zapytaniem do API i zapisze go atomowo; nowy token działa od następnego zapytania."],
     ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: () => { odswiez(); },
@@ -87,7 +87,7 @@ function kontekstNowegoTokenu(konto, token) {
 
 function kontekstPomiaru() {
   return {
-    serwer: serwerStrony(), akcja: "model-account-check", cel: {}, kicker: KICKER, tytul: "Zmierzyć konta teraz?", przycisk: "Zmierz konta", tytulSukcesu: "Konta zmierzone", tytulBledu: "Pomiar się nie udał",
+    serwer: serwerStrony(), akcja: "model-account-check", cel: {}, kicker: KONTA_MODELU_KICKER, tytul: "Zmierzyć konta teraz?", przycisk: "Zmierz konta", tytulSukcesu: "Konta zmierzone", tytulBledu: "Pomiar się nie udał",
     fakty: [["Serwer", serwerStrony()]], coSieStanie: ["Po jednym minimalnym zapytaniu na konto; nowy stan, odnowienia i organizacje."],
     ryzyko: { poziom: "niskie", powod: "Pomiar niczego nie zmienia." }, cofniecie: "Nie wymaga cofania.", ostrzezenia: [], poSukcesie: () => { odswiez(); },
   };
@@ -110,7 +110,7 @@ function komorkaOrganizacji(k) {
 }
 
 function komorkaOkna(u, nazwa, konto) {
-  return h("div", { klasa: "config-accounts-okno" }, miernik({ wartosc: (u || 0) * 100, maks: 100, poziom: poziomZuzycia(u || 0), etykieta: nazwa + " konta " + konto, progi: [80] }), h("span", { klasa: "config-accounts-liczba" }, procent(u)));
+  return h("div", { klasa: "config-accounts-okno" }, miernik({ wartosc: (u || 0) * 100, maks: 100, poziom: poziomZuzycia(u || 0), etykieta: nazwa + " konta " + konto, progi: [80] }), h("span", { klasa: "config-accounts-liczba" }, kontaModeluProcent(u)));
 }
 
 function wierszKonta(k) {
@@ -173,7 +173,7 @@ function blokNowegoTokenu() {
 }
 
 /* ---------- reguły przełączania ---------- */
-function kopia(x) {
+function kontaModeluKopia(x) {
   return JSON.parse(JSON.stringify(x));
 }
 
@@ -181,7 +181,7 @@ function przygotujReguly(r) {
   if (stanRegul.baza === r.baza && stanRegul.poczatek) return;
   const poczatek = { order: r.order, threshold: r.threshold, max_state_age_s: r.max_state_age_s, interval_s: r.interval_s, disabled: r.disabled, reserved: r.reserved, pinned: r.pinned,
     labels: Object.fromEntries(r.order.map((k) => [k, r.labels[k] || ""])) };
-  Object.assign(stanRegul, { baza: r.baza, numer: stanRegul.numer + 1, poczatek, biezace: kopia(poczatek), podglad: null, trwa: false, blad: null });
+  Object.assign(stanRegul, { baza: r.baza, numer: stanRegul.numer + 1, poczatek, biezace: kontaModeluKopia(poczatek), podglad: null, trwa: false, blad: null });
 }
 
 function zmienioneReguly() {
@@ -294,7 +294,7 @@ export function widokKontModelu() {
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "konta|pomiar", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => otworzOknoAkcji(kontekstPomiaru()) }, "Zmierz teraz"),
     ],
   };
-  if (!polaczony()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!kontaModeluPolaczony()) return Object.assign(naglowek, { tresc: [komunikat("info", "Konta modelu są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
   const wpis = wpisZasobu(SCIEZKA);
   if (!wpis.dane) {
     return Object.assign(naglowek, { tresc: [wpis.blad ? bladPobierania(wpis.blad, odswiez, "konta|blad") : ladowanie("Wczytuję konta modelu…", "konta|ladowanie")] });
