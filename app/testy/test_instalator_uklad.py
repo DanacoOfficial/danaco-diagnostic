@@ -54,6 +54,18 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         ustawienia = self.ustawienia()
         self.assertEqual((ustawienia["wyjscie"], ustawienia["katalog_logow"]), (str(self.nowe), str(self.logi_nowe)))
 
+    def test_instalator_zaklada_jednostke_i_czasomierz_agregacji_kosztow(self) -> None:
+        wynik = self.zainstaluj(self.nowe)
+        systemd = self.korzen / "etc" / "systemd" / "system"
+        usluga = (systemd / "danaco-diagnostic-costs.service").read_text(encoding="utf-8")
+        czasomierz = (systemd / "danaco-diagnostic-costs.timer").read_text(encoding="utf-8")
+        self.assertIn("ExecStart=/usr/local/sbin/danaco-diagnostic koszty", usluga)
+        self.assertIn(f"Documentation=file:{self.nowe}/README.md", usluga)  # @WYJSCIE@ podstawione
+        self.assertNotIn("@WYJSCIE@", usluga)
+        self.assertIn("OnUnitActiveSec=5min", czasomierz)
+        self.assertIn("danaco-diagnostic-costs.timer", wynik.stdout)
+        self.assertEqual(oct((systemd / "danaco-diagnostic-costs.timer").stat().st_mode & 0o777), "0o644")
+
     def test_inne_wyjscie_trzyma_dziennik_obok_programu_bez_pola_w_ustawieniach(self) -> None:
         self.zainstaluj(self.stare)
         self.assertTrue((self.stare / "logs" / "README.md").is_file())

@@ -327,7 +327,7 @@ class AgregacjaEndToEnd(unittest.TestCase):
         odswiez.assert_called_once()
 
     def test_alarmy_trafiaja_do_pliku_monitora_akceptowanego_przez_program(self) -> None:
-        wynik = self.agreguj({"session.max_usd": 0.1, "day.max_usd": 100, "warn_ratio": 0.8})
+        wynik = self.agreguj({"defaults.usd": 0.1, "warn_at": 0.8})
         plik = self.dane / "kontrole" / "koszty.json"
         tresc = kontrole_zewnetrzne._czytaj(plik)
         self.assertEqual(tresc["zrodlo"], "koszty")
@@ -386,35 +386,44 @@ class KontaModelu(unittest.TestCase):
 
 
 class LimityIAlarmy(unittest.TestCase):
-    WARTOSCI = {"session.max_usd": 100, "day.max_usd": 800, "agent.max_usd": 15, "warn_ratio": 0.8}
+    # Pola kontraktu części A (`limits.json`): koszt jednej pracy, budżet zespołu ról, próg ostrzeżenia.
+    WARTOSCI = {"defaults.usd": 100, "team.usd": 30, "warn_at": 0.8}
 
     def sesje(self, usd: float) -> dict:
         return {"admin/abcdef12-0000": {**costs._pusta_sesja("admin", "sesja", "-p"), "usd": usd, "ostatni": "2026-10-14T08:00:00Z"}}
 
     def test_progi_80_i_100_procent(self) -> None:
         for usd, poziom in ((49.0, None), (79.9, "ok"), (80.0, "uwaga"), (99.99, "uwaga"), (100.0, "krytyczne"), (140.0, "krytyczne")):
-            pozycje = [p for p in costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(usd), {}, [], TERAZ) if p["zakres"] == "session"]
+            pozycje = [p for p in costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(usd), [], TERAZ) if p["zakres"] == "session"]
             self.assertEqual(pozycje[0]["poziom"] if pozycje else None, poziom, usd)
 
-    def test_doba_zawsze_na_liscie_a_stare_sesje_pomijane(self) -> None:
+    def test_stare_sesje_pomijane_a_bez_limitu_nic_nie_jest_porownywane(self) -> None:
         stara = {"admin/x": {**costs._pusta_sesja("admin", "sesja", "-p"), "usd": 99, "ostatni": "2026-10-10T08:00:00Z"}}
-        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, stara, {"2026-10-14": {"usd": 120.0}}, [], TERAZ)
-        self.assertEqual([p["zakres"] for p in pozycje], ["day"])
-        self.assertEqual(pozycje[0]["udzial"], 0.15)
+        self.assertEqual(costs.zuzycie_wobec_limitow(self.WARTOSCI, stara, [], TERAZ), [])
+        self.assertEqual(costs.zuzycie_wobec_limitow({"warn_at": 0.8}, self.sesje(500.0), [], TERAZ), [])
+
+    def agent(self, nr: int, usd: float, budzet: float | None = None) -> dict:
+        return {"id": f"admin/09ee9d16/{nr:03d}", "konto": "admin", "sesja": "2026-10-14-09ee9d16", "nr": nr, "typ": "rozpoznanie", "usd": usd, "budzet_usd": budzet}
 
     def test_agent_z_wlasnym_budzetem_ma_pierwszenstwo_przed_domyslnym(self) -> None:
-        agent = {"id": "admin/09ee9d16/003", "nr": 3, "typ": "rozpoznanie", "usd": 8.0, "budzet_usd": 10.0}
-        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, {}, {}, [agent], TERAZ)
+        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, {}, [self.agent(3, 8.0, 10.0)], TERAZ)
         p = next(p for p in pozycje if p["zakres"] == "agent")
         self.assertEqual((p["limit_usd"], p["poziom"]), (10.0, "uwaga"))
 
+    def test_zespol_sumuje_agentow_sesji_wobec_budzetu_zespolu(self) -> None:
+        agenci = [self.agent(1, 10.0), self.agent(2, 16.0)]
+        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, {}, agenci, TERAZ)
+        zespol = next(p for p in pozycje if p["zakres"] == "team")
+        self.assertEqual((zespol["id"], zespol["zuzycie_usd"], zespol["limit_usd"], zespol["poziom"]), ("team:admin/09ee9d16", 26.0, 30, "uwaga"))
+        self.assertEqual([p["zakres"] for p in pozycje if p["zakres"] == "agent"], [])  # 10 i 16 USD z 100 — poniżej połowy limitu pracy
+
     def test_zmienny_prog_ostrzezenia(self) -> None:
-        wartosci = {**self.WARTOSCI, "warn_ratio": 0.9}
-        pozycje = costs.zuzycie_wobec_limitow(wartosci, self.sesje(85.0), {}, [], TERAZ)
+        wartosci = {**self.WARTOSCI, "warn_at": 0.9}
+        pozycje = costs.zuzycie_wobec_limitow(wartosci, self.sesje(85.0), [], TERAZ)
         self.assertEqual([p["poziom"] for p in pozycje if p["zakres"] == "session"], ["ok"])
 
     def test_plik_alarmow_ma_poprawne_klucze_i_stany(self) -> None:
-        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(120.0), {"2026-10-14": {"usd": 700.0}}, [], TERAZ)
+        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(120.0), [self.agent(1, 25.0)], TERAZ)
         plik = costs.kontrole_alarmow(pozycje, {"alarmy": [{"id": "costs:last-account", "poziom": "uwaga", "tekst": "Zostało tylko jedno dostępne konto modelu."}]}, TERAZ)
         stany = {k["klucz"]: k["stan"] for k in plik["kontrole"]}
         self.assertEqual(plik["wersja"], 1)
@@ -516,52 +525,68 @@ class FormularzLimitow(unittest.TestCase):
 
     def test_pola_ze_schematu_a_nie_z_kodu_panelu(self) -> None:
         pola = config_limits.pola_schematu(json.loads(SCHEMAT_ROBOCZY.read_text(encoding="utf-8")))
-        self.assertEqual(sorted(pola), ["agent.max_turns", "agent.max_usd", "day.max_usd", "session.max_turns", "session.max_usd", "warn_ratio"])
-        self.assertEqual(pola["session.max_usd"]["grupa"], "Sesja")
+        self.assertEqual(sorted(pola), ["defaults.minutes", "defaults.tokens_m", "defaults.turns", "defaults.usd", "team.usd", "warn_at"])
+        self.assertEqual(pola["defaults.usd"]["grupa"], "Wartości domyślne pracy (praca-limit-on)")
+        self.assertEqual((pola["defaults.usd"]["type"], pola["defaults.usd"]["nullable"]), ("number", True))  # `"type": ["number", "null"]` to pole z „bez limitu”, nie pomijane
+        self.assertEqual((pola["defaults.turns"]["type"], pola["warn_at"]["nullable"]), ("integer", False))
 
-    def test_odczyt_pokazuje_wartosci_domyslne_i_jawne(self) -> None:
-        self.plik = {"version": 1, "session": {"max_usd": 40}}
+    PLIK_A = {"version": 1, "defaults": {"usd": 40, "turns": None, "minutes": 240, "tokens_m": None}, "team": {"usd": 30}, "warn_at": 0.8}
+
+    def test_odczyt_pokazuje_wartosci_jawne_i_pola_bez_limitu(self) -> None:
+        self.plik = json.loads(json.dumps(self.PLIK_A))
         odczyt = config_limits.odczytaj_limity(None)
         self.assertEqual(odczyt["schemat"], "kopia-robocza")
-        self.assertEqual(odczyt["wartosci"]["session.max_usd"], 40)
-        self.assertEqual(odczyt["wartosci"]["day.max_usd"], 800)
+        self.assertEqual(odczyt["wartosci"], {"defaults.usd": 40, "defaults.minutes": 240, "team.usd": 30, "warn_at": 0.8})  # null = bez limitu, nieobecne w wartościach efektywnych
         pola = {p["pole"]: p for p in odczyt["pola"]}
-        self.assertTrue(pola["session.max_usd"]["jawna"])
-        self.assertFalse(pola["day.max_usd"]["jawna"])
-        self.assertEqual((pola["session.max_usd"]["min"], pola["session.max_usd"]["max"]), (1, 1000))
+        self.assertTrue(pola["defaults.turns"]["jawna"])
+        self.assertIsNone(pola["defaults.turns"]["wartosc"])
+        self.assertEqual((pola["defaults.usd"]["min"], pola["defaults.usd"]["minWylacznie"], pola["defaults.usd"]["dopuszczaNull"]), (0, True, True))
+        self.assertEqual((pola["warn_at"]["min"], pola["warn_at"]["max"], pola["warn_at"]["maxWylacznie"]), (0, 1, True))
+        self.assertEqual(pola["defaults.usd"]["tytul"], "Koszt jednej pracy (USD)")
 
     def test_granice_ze_schematu(self) -> None:
         pola = config_limits.pola_schematu(json.loads(SCHEMAT_ROBOCZY.read_text(encoding="utf-8")))
         sprawdz = config_limits.sprawdz_wartosc
-        self.assertEqual(sprawdz("session.max_usd", pola["session.max_usd"], 1), 1)
-        self.assertEqual(sprawdz("session.max_usd", pola["session.max_usd"], 1000), 1000)
-        for pole, zla in (("session.max_usd", 0.99), ("session.max_usd", 1000.01), ("session.max_turns", 10.5), ("session.max_turns", 9), ("session.max_usd", "100"),
-                          ("session.max_usd", True), ("warn_ratio", 1.0), ("warn_ratio", 0.49), ("day.max_usd", None)):
+        self.assertEqual(sprawdz("defaults.usd", pola["defaults.usd"], 0.01), 0.01)
+        self.assertEqual(sprawdz("defaults.turns", pola["defaults.turns"], 1), 1)
+        self.assertIsNone(sprawdz("defaults.usd", pola["defaults.usd"], None))  # bez limitu
+        for pole, zla in (("defaults.usd", 0), ("defaults.usd", -5), ("defaults.usd", "100"), ("defaults.usd", True), ("defaults.turns", 1.5), ("defaults.turns", 0),
+                          ("warn_at", 1.0), ("warn_at", 0), ("warn_at", None), ("warn_at", True)):
             with self.assertRaises(BladAkcji, msg=f"{pole} {zla!r}"):
                 sprawdz(pole, pola[pole], zla)
+        self.assertEqual(sprawdz("warn_at", pola["warn_at"], 0.5), 0.5)
 
     def test_zmiana_daje_roznice_bylo_jest_i_nowy_plik(self) -> None:
-        self.plik = {"version": 1, "session": {"max_usd": 40}}
-        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "baza": "baza1", "session.max_usd": 60, "warn_ratio": 0.9})
+        self.plik = json.loads(json.dumps(self.PLIK_A))
+        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "baza": "baza1", "defaults.usd": 60, "warn_at": 0.9, "defaults.turns": 500})
         self.assertEqual(zmiana.rodzaj, "limits")
-        self.assertEqual({r["etykieta"]: (r["bylo"], r["jest"]) for r in zmiana.roznice}, {"Koszt jednej sesji (USD)": (40, 60), "Próg ostrzeżenia": (0.8, 0.9)})
+        self.assertEqual({r["etykieta"]: (r["bylo"], r["jest"]) for r in zmiana.roznice},
+                         {"Koszt jednej pracy (USD)": (40, 60), "Próg ostrzeżenia (ułamek limitu)": (0.8, 0.9), "Tury jednej pracy": (None, 500)})
         nowy = json.loads(zmiana.pliki[config_zakres.PLIK_LIMITOW])
-        self.assertEqual((nowy["session"]["max_usd"], nowy["warn_ratio"], nowy["version"]), (60, 0.9, 1))
+        self.assertEqual((nowy["defaults"]["usd"], nowy["defaults"]["turns"], nowy["warn_at"], nowy["version"]), (60, 500, 0.9, 1))
         self.assertEqual(zmiana.ryzyko["poziom"], "srednie")
 
+    def test_wyczyszczenie_pola_to_bez_limitu_zapisane_jako_null(self) -> None:
+        self.plik = json.loads(json.dumps(self.PLIK_A))
+        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "defaults.usd": None})
+        self.assertEqual([(r["bylo"], r["jest"]) for r in zmiana.roznice], [(40, None)])
+        self.assertIsNone(json.loads(zmiana.pliki[config_zakres.PLIK_LIMITOW])["defaults"]["usd"])
+        with self.assertRaises(BladAkcji):  # pole bez „null” w schemacie nie może być puste
+            config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "warn_at": None})
+
     def test_zmiana_nie_zmienia_innych_kluczy_pliku_a_te_same_wartosci_nie_daja_zmiany(self) -> None:
-        self.plik = {"version": 1, "session": {"max_usd": 40}, "wlasne": {"a": 1}}
-        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "session.max_usd": 40})
+        self.plik = {**json.loads(json.dumps(self.PLIK_A)), "wlasne": {"a": 1}}
+        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "defaults.usd": 40, "defaults.turns": None})
         self.assertEqual((zmiana.pliki, zmiana.roznice), ({}, []))
-        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "day.max_usd": 900})
+        zmiana = config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "team.usd": 45})
         self.assertEqual(json.loads(zmiana.pliki[config_zakres.PLIK_LIMITOW])["wlasne"], {"a": 1})
 
     def test_pole_spoza_schematu_i_przestarzala_baza_to_odmowa(self) -> None:
         with self.assertRaises(BladAkcji) as ctx:
-            config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "session.max_cos": 1})
+            config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "defaults.cos": 1})
         self.assertEqual(ctx.exception.kod, "cel-niedozwolony")
         with self.assertRaises(BladAkcji) as ctx:
-            config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "baza": "stara", "day.max_usd": 900})
+            config_limits.zbuduj_limity(None, None, {"rodzaj": "limits", "baza": "stara", "team.usd": 45})
         self.assertEqual(ctx.exception.kod, "cel-zmienil-sie")
 
     def test_schemat_z_danaco_config_ma_pierwszenstwo(self) -> None:
@@ -585,11 +610,12 @@ class FormularzLimitow(unittest.TestCase):
         with self.assertRaises(BladAkcji):
             config_zakres.sprawdz_sciezke("podagenci", config_zakres.PLIK_LIMITOW)
 
-    def test_kopia_robocza_schematu_ma_adnotacje_o_wlascicielu(self) -> None:
+    def test_kopia_schematu_ma_adnotacje_o_wlascicielu_i_pola_kontraktu_a(self) -> None:
         schemat = json.loads(SCHEMAT_ROBOCZY.read_text(encoding="utf-8"))
-        self.assertIn("KOPIA ROBOCZA", schemat["x-adnotacja"])
+        self.assertIn("KOPIA kontraktu", schemat["x-adnotacja"])
         self.assertFalse(schemat["additionalProperties"])
-        self.assertTrue(re.search(r"część A", schemat["x-adnotacja"]))
+        self.assertTrue(re.search(r"część[a-z]* A", schemat["x-adnotacja"]))
+        self.assertEqual(sorted(schemat["properties"]), ["defaults", "team", "version", "warn_at"])
 
 
 if __name__ == "__main__":

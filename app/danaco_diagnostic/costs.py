@@ -378,28 +378,31 @@ def poziom_limitu(udzial: float, ostrzezenie: float = PROG_OSTRZEZENIA) -> str:
     return "krytyczne" if udzial >= 1 else ("uwaga" if udzial >= ostrzezenie else "ok")
 
 
-def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, Any]], dni: dict[str, dict[str, Any]], agenci: list[dict[str, Any]], teraz: float) -> list[dict[str, Any]]:
-    """Pozycje „zużycie vs limit” dla sesji z ostatniej doby, bieżącej doby UTC i agentów w tle; tylko od połowy limitu (doba zawsze)."""
-    ostrzezenie = float(wartosci.get("warn_ratio") or PROG_OSTRZEZENIA)
+def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, Any]], agenci: list[dict[str, Any]], teraz: float) -> list[dict[str, Any]]:
+    """Pozycje „zużycie vs limit” dla sesji z ostatniej doby, zespołów ról i agentów w tle; tylko od połowy limitu. Klucze `wartosci` to pola kontraktu części A
+    (`limits.json`): `defaults.usd` (limit kosztu jednej pracy — sesji i agenta bez własnego budżetu), `team.usd` (budżet zespołu ról jednej sesji), `warn_at` (próg ostrzeżenia)."""
+    ostrzezenie = float(wartosci.get("warn_at") or PROG_OSTRZEZENIA)
     pozycje: list[dict[str, Any]] = []
 
-    def dodaj(zakres: str, identyfikator: str, etykieta: str, zuzycie: float, limit: Any, zawsze: bool = False) -> None:
+    def dodaj(zakres: str, identyfikator: str, etykieta: str, zuzycie: float, limit: Any) -> None:
         if not isinstance(limit, (int, float)) or isinstance(limit, bool) or limit <= 0:
             return
         udzial = zuzycie / limit
-        if udzial >= 0.5 or zawsze:
+        if udzial >= 0.5:
             pozycje.append({"id": f"{zakres}:{identyfikator}", "zakres": zakres, "etykieta": etykieta, "zuzycie_usd": round(zuzycie, 4), "limit_usd": limit, "udzial": round(udzial, 4),
                             "poziom": poziom_limitu(udzial, ostrzezenie)})
 
     doba_wstecz = teraz_iso(teraz - 86400)
     for klucz, s in sesje.items():
         if (s.get("ostatni") or "") >= doba_wstecz:
-            dodaj("session", klucz, f"Sesja {klucz.split('/', 1)[1][:8]} ({s['konto']})", s["usd"], wartosci.get("session.max_usd"))
-    dzis = teraz_iso(teraz)[:10]
-    dodaj("day", dzis, f"Doba {dzis} (UTC)", dni.get(dzis, {}).get("usd", 0.0), wartosci.get("day.max_usd"), zawsze=True)
+            dodaj("session", klucz, f"Sesja {klucz.split('/', 1)[1][:8]} ({s['konto']})", s["usd"], wartosci.get("defaults.usd"))
+    zespoly: dict[str, float] = {}
     for a in agenci:
-        limit = a["budzet_usd"] if a.get("budzet_usd") else wartosci.get("agent.max_usd")
+        limit = a["budzet_usd"] if a.get("budzet_usd") else wartosci.get("defaults.usd")
         dodaj("agent", a["id"], f"Agent {a['nr']} ({a['typ']})", a["usd"], limit)
+        zespoly[f"{a['konto']}/{str(a.get('sesja') or '')[-8:]}"] = zespoly.get(f"{a['konto']}/{str(a.get('sesja') or '')[-8:]}", 0.0) + a["usd"]
+    for klucz, suma in zespoly.items():
+        dodaj("team", klucz, f"Zespół sesji {klucz.split('/', 1)[1]} ({klucz.split('/', 1)[0]})", suma, wartosci.get("team.usd"))
     pozycje.sort(key=lambda p: p["udzial"], reverse=True)
     return pozycje[:MAKS_POZYCJI]
 
@@ -455,7 +458,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
         if _czytaj_json(katalog / f"day-{data}.json") != tresc:
             zapisz_json(katalog / f"day-{data}.json", tresc)
     wartosci = wartosci_limitow or {}
-    pozycje = zuzycie_wobec_limitow(wartosci, sesje, dni, agenci, teraz) if wartosci else []
+    pozycje = zuzycie_wobec_limitow(wartosci, sesje, agenci, teraz) if wartosci else []
     konta_modelu_wynik = konta_modelu(sciezka_stanu_kont(korzen), teraz)
     zapisz_json(dane / "kontrole" / "koszty.json", kontrole_alarmow(pozycje, konta_modelu_wynik, teraz))
     return wynik
@@ -553,8 +556,7 @@ def limity(dane: Path, konfiguracja: dict[str, Any] | None, korzen: Path = KORZE
     aktualny = _aktualny(dane, chwila)
     wartosci = (konfiguracja or {}).get("wartosci") or {}
     sesje = {s["id"]: s for s in aktualny.get("sesje", [])}
-    dni = {d: {"usd": v["usd"]} for d, v in (aktualny.get("dni") or {}).items()}
-    pozycje = zuzycie_wobec_limitow(wartosci, sesje, dni, aktualny.get("agenci", []), chwila) if wartosci else []
+    pozycje = zuzycie_wobec_limitow(wartosci, sesje, aktualny.get("agenci", []), chwila) if wartosci else []
     konta_wynik = konta_modelu(sciezka_stanu_kont(korzen), chwila)
     return {"konfiguracja": konfiguracja, "pozycje": pozycje, "alarmy": [*konta_wynik["alarmy"], *({"id": "costs:limit:" + p["id"], "poziom": p["poziom"], "tekst": f"{p['etykieta']}: {p['udzial'] * 100:.0f} % limitu"}
                                                                                               for p in pozycje if p["poziom"] != "ok")],

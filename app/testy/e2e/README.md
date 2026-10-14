@@ -22,5 +22,7 @@ staging: `danaco-diagnostic-wydanie wydaj` uruchamia go dla każdej wersji przed
 | `usluga_probna.py` | usługa próbna z kopią ustawień produkcji, hasłem próbnym i pocztą do plików; operacje na plikach tego serwera wykonuje testowana wersja; przy starcie wydaje konto próbne (rola „dowody”, tylko odczyt, najwyżej 24 h, ważne tylko w tej usłudze) i zapisuje jego klucz do pliku 0600 `konto-probne` konta testu | admin | tak |
 | `scenariusz.cjs` | scenariusz Playwright (własny scenariusz zamiast niego: `DANACO_E2E_SCENARIUSZ=<plik.cjs>` dla `uruchom.sh`, te same argumenty; konto próbne do dowodów i pomiarów kroków czyta klucz z `<katalog-roboczy>/konto-probne`, nigdy go nie wypisując) | admin | tak |
 
+| `dowody-funkcji.cjs` | dowód działania trzech funkcji (Centrum zleceń, Wydania, Koszty i limity) kontem próbnym: zrzuty w trzech układach (komputer jasny i ciemny, telefon), audyt axe-core WCAG 2.2 A/AA, odczyty API (kod i kształt, bez treści), wyłącznik awaryjny; wynik `dowody-<serwer>.json` obok zrzutów. Uruchomienie: `DANACO_E2E_SCENARIUSZ=<plik> DANACO_DOWODY_ETYKIETA=<serwer> uruchom.sh <katalog-na-zrzuty>`; dla usługi próbnej na drugim serwerze: `DANACO_DOWODY_ADRES=<adres tunelu>` | admin | tak |
+
 ## Sprzątanie
 Katalogi próbne kosza i ich wpisy w koszu test usuwa sam (także po przerwaniu, przez API strony). Po teście katalog roboczy usługi próbnej trafia do kosza, a katalogi próbne i kopie wersji w /tmp na serwerach są usuwane trwale (/tmp jest poza koszem). Nieudane usunięcie test zgłasza jako UWAGA.

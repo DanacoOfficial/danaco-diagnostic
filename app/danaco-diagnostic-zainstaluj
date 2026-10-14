@@ -111,6 +111,9 @@ USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
 KLUCZ=$(S "$KATALOG_SEKRETOW/klucz-serwerow")
 NAKLADKA=$(S /usr/local/sbin/danaco-diagnostic)
 JEDNOSTKA=$(S /etc/systemd/system/danaco-diagnostic.service)
+# Agregacja kosztów (Koszty i limity): jednostka jednorazowa i czasomierz co 5 minut; wynik czyta widok Zużycie.
+JEDNOSTKA_KOSZTOW=$(S /etc/systemd/system/danaco-diagnostic-costs.service)
+CZASOMIERZ_KOSZTOW=$(S /etc/systemd/system/danaco-diagnostic-costs.timer)
 TMPFILES=$(S /etc/tmpfiles.d/danaco-diagnostic.conf)
 
 wybierz_rm() {
@@ -586,9 +589,11 @@ krok_pliki_systemowe() {
 	local szablony="$WYJSCIE/app/systemd"
 	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.nakladka.szablon" "$NAKLADKA" 0755
 	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic.service.szablon" "$JEDNOSTKA" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.service.szablon" "$JEDNOSTKA_KOSZTOW" 0644
+	zainstaluj_plik_systemowy "$szablony/danaco-diagnostic-costs.timer.szablon" "$CZASOMIERZ_KOSZTOW" 0644
 	# Reguła tmpfiles chroniła dawne wyjście w /danaco/wymiana; po przeprowadzce katalogów nie jest potrzebna.
 	[ ! -e "$TMPFILES" ] || "$(wybierz_rm)" -f "$TMPFILES"
-	info "Pliki systemowe: $NAKLADKA, $JEDNOSTKA$([ -e "$TMPFILES" ] && echo ", $TMPFILES")."
+	info "Pliki systemowe: $NAKLADKA, $JEDNOSTKA, $JEDNOSTKA_KOSZTOW, $CZASOMIERZ_KOSZTOW$([ -e "$TMPFILES" ] && echo ", $TMPFILES")."
 }
 
 reguly_zapory() {
@@ -647,6 +652,12 @@ krok_uruchom() {
 	systemctl restart danaco-diagnostic.service
 	if czekaj_na_usluge; then
 		info "Usługa działa (danaco-diagnostic.service)."
+		# Czasomierz agregacji kosztów: pierwszy przebieg od razu (widok Zużycie czeka na wynik), kolejne co 5 minut. Błąd agregacji nie przerywa instalacji usługi.
+		if systemctl enable --now danaco-diagnostic-costs.timer >/dev/null 2>&1 && systemctl start --no-block danaco-diagnostic-costs.service; then
+			info "Agregacja kosztów: czasomierz danaco-diagnostic-costs.timer działa (co 5 minut), pierwszy przebieg uruchomiony."
+		else
+			info "UWAGA: nie udało się włączyć czasomierza agregacji kosztów (systemctl status danaco-diagnostic-costs.timer)."
+		fi
 	else
 		blad "Usługa nie odpowiada na /api/zdrowie. Dziennik: journalctl -u danaco-diagnostic -n 50"
 	fi
@@ -716,9 +727,10 @@ odinstaluj() {
 	local rm plik stary_port stary_interfejs
 	rm=$(wybierz_rm)
 	if [ -z "$KORZEN" ]; then
+		systemctl disable --now danaco-diagnostic-costs.timer 2>/dev/null || true
 		systemctl disable --now danaco-diagnostic.service 2>/dev/null || true
 	fi
-	for plik in "$JEDNOSTKA" "$NAKLADKA" "$TMPFILES"; do
+	for plik in "$JEDNOSTKA" "$JEDNOSTKA_KOSZTOW" "$CZASOMIERZ_KOSZTOW" "$NAKLADKA" "$TMPFILES"; do
 		[ ! -e "$plik" ] || "$rm" -f "$plik"
 	done
 	[ ! -d "$(dirname "$KLUCZ")" ] || "$rm" -rf "$(dirname "$KLUCZ")"

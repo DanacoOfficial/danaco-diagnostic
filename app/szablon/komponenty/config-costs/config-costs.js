@@ -145,14 +145,24 @@ async function podgladLimitow(konf) {
 
 function poleLimitu(p) {
   const id = "config-costs-" + p.pole.replace(".", "-");
-  const zakres = (p.min !== null && p.min !== undefined ? p.min : "") + (p.max !== null && p.max !== undefined ? " – " + p.max : "");
+  const ma = (v) => v !== null && v !== undefined;
+  const dolna = ma(p.min) ? (p.minWylacznie ? "więcej niż " : "od ") + p.min : "";
+  const gorna = ma(p.max) ? (p.maxWylacznie ? "mniej niż " : "do ") + p.max : "";
+  const zakres = [dolna, gorna].filter(Boolean).join(" ") || "bez granic";
+  const bezLimitu = p.dopuszczaNull ? " Puste pole = bez limitu." : "";
+  const aktualna = stanLimitow.biezace[p.pole];
   return h("div", { klasa: "pole", klucz: "limit|pole|" + p.pole },
     h("label", { for: id }, p.tytul),
     h("input", {
-      type: "number", id, min: p.min === null ? null : String(p.min), max: p.max === null ? null : String(p.max), step: p.typ === "integer" ? "1" : "any", klucz: "limit|wartosc|" + p.pole + "|" + stanLimitow.numer, wartosc: String(stanLimitow.biezace[p.pole]),
-      oninput: (e) => { const tekst = e.target.value.trim(); const n = Number(tekst); stanLimitow.biezace[p.pole] = tekst !== "" && Number.isFinite(n) ? n : tekst; Object.assign(stanLimitow, { podglad: null, blad: null }); },
+      type: "number", id, min: ma(p.min) && !p.minWylacznie ? String(p.min) : null, max: ma(p.max) && !p.maxWylacznie ? String(p.max) : null, step: p.typ === "integer" ? "1" : "any", klucz: "limit|wartosc|" + p.pole + "|" + stanLimitow.numer,
+      wartosc: ma(aktualna) ? String(aktualna) : "", placeholder: p.dopuszczaNull ? "bez limitu" : null,
+      oninput: (e) => {
+        const tekst = e.target.value.trim(); const n = Number(tekst);
+        stanLimitow.biezace[p.pole] = tekst === "" ? (p.dopuszczaNull ? null : "") : (Number.isFinite(n) ? n : tekst);
+        Object.assign(stanLimitow, { podglad: null, blad: null });
+      },
     }),
-    h("span", { klasa: "przyciszone k-maly" }, p.opis + " Zakres: " + zakres + (p.domyslna !== null && p.domyslna !== undefined ? " · domyślnie " + p.domyslna : "") + (p.jawna ? "" : " · wartość domyślna ze schematu")));
+    h("span", { klasa: "przyciszone k-maly" }, p.opis + " Zakres: " + zakres + "." + bezLimitu + (ma(p.domyslna) ? " Domyślnie " + p.domyslna + "." : "") + (p.jawna ? "" : " Wartość domyślna ze schematu.")));
 }
 
 function formularzLimitow(konf) {
@@ -174,7 +184,7 @@ function formularzLimitow(konf) {
 
 function blokZuzyciaWobecLimitow(d) {
   const pozycje = tablica(d.pozycje);
-  return blok({ klucz: "config-costs-wobec-limitow", tytul: "Zużycie wobec limitów", klasaTytulu: "k-tytul-karty", podtytul: "Sesje z ostatniej doby, bieżąca doba UTC i agenci w tle. Alarm od 80 %, krytyczny od 100 %." },
+  return blok({ klucz: "config-costs-wobec-limitow", tytul: "Zużycie wobec limitów", klasaTytulu: "k-tytul-karty", podtytul: "Sesje z ostatniej doby, zespoły ról i agenci w tle. Alarm od 80 %, krytyczny od 100 %." },
     !pozycje.length ? h("p", { klasa: "przyciszone" }, "Brak pozycji do pokazania (nic nie zbliża się do limitu albo agregacja jeszcze nie zapisała wyniku).")
       : h("ul", { klasa: "config-costs-limity", klucz: "limity|lista" }, pozycje.map((p) => h("li", { klucz: "limit|" + p.id },
         h("span", null, p.etykieta), miernik({ wartosc: Math.min(p.udzial, 1) * 100, maks: 100, poziom: p.poziom === "ok" ? "neutralne" : p.poziom, etykieta: p.etykieta, progi: [80] }),
