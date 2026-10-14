@@ -74,7 +74,7 @@ w `/danaco-server/danaco-projects/danaco-diagnostic`). Dziennik akcji leży osob
    raz: po każdym wydaniu przechodzi na nową wersję sama. Strona zna wersję programu, z której powstała, i co 30 s oraz przy
    powrocie na pierwszy plan porównuje ją z wersją usługi (`/api/zdrowie`). Gdy się różnią, przeładowuje się na ten sam adres
    `#/…` od razu, jeśli nic nie robisz. W trakcie edycji niezapisanego pliku, otwartego okna potwierdzenia, wysyłania, działającego
-   terminala i rozmowy z asystentem pokazuje „Jest nowa wersja programu” z przyciskiem „Odśwież teraz” i przeładowuje się
+   terminala, trwającej odpowiedzi asystenta, rozmowy głosowej i rozmowy niezapamiętanej (rozmowę zapamiętaną strona odtwarza po przeładowaniu, więc go nie wstrzymuje) pokazuje „Jest nowa wersja programu” z przyciskiem „Odśwież teraz” i przeładowuje się
    po zakończeniu czynności. Raz na wersję: jeśli po przeładowaniu strona nadal jest stara, zostaje sam komunikat.
 8. Powiadomienia push o alarmach: w profilu, sekcja „Telefon i powiadomienia” → „Włącz powiadomienia na tym urządzeniu”
    (na iPhonie tylko z aplikacji z ekranu początkowego), „Wyślij próbne powiadomienie”, lista urządzeń z przyciskiem

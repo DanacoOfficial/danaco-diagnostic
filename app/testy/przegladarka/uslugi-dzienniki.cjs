@@ -103,6 +103,9 @@ async function scenariuszUslugNiewczytanych(przegladarka) {
   await strona.locator(".pole-szukaj").fill("");
   await strona.locator(".filtry > .filtry-grupa-przyciskow:first-child button", { hasText: "Działające" }).click();
   await pauza(200);
+  const zapamietany = await strona.evaluate(() => { try { return JSON.parse(localStorage.getItem("danaco-diagnostic-filtry") || "{}"); } catch (_) { return {}; } });
+  wynik("filtry: wybór filtra zapisuje się w przeglądarce (wraca w nowej karcie i po ponownym wejściu)",
+    Object.entries(zapamietany).some(([k, v]) => /\|uslugi$/.test(k) && v && v.grupa === "dzialajace"), JSON.stringify(zapamietany).slice(0, 200));
   wynik("lista: filtr „Działające” ukrywa niewczytane z komunikatem i „Wyczyść filtr”", (await nazwyWTabeli(strona, "tabela-uslugi-niewczytane")).length === 0
     && /Żadna usługa niewczytana nie pasuje do filtra/.test(await blok.innerText()) && (await blok.locator("button", { hasText: "Wyczyść filtr" }).count()) === 1);
   await blok.locator("button", { hasText: "Wyczyść filtr" }).click();

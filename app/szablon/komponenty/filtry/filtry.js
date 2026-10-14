@@ -4,13 +4,45 @@ import { OPISY } from "../../wspolne/opisy.js";
 import { zapiszMiejscePozniej } from "../../wspolne/historia-przegladarki.js";
 import { rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 
-/* ---------- Filtry list ---------- */
+/* ---------- Filtry list ----------
+   Ustawienia filtrów każdej listy zapamiętuje przeglądarka (localStorage), więc wracają także w nowej karcie i po ponownym wejściu (dotąd tylko w historii karty). */
+const KLUCZ_PAMIECI_FILTROW = "danaco-diagnostic-filtry";
+const MAKS_ZAPAMIETANYCH_FILTROW = 120;
+
+function zapamietaneFiltry() {
+  try {
+    const w = JSON.parse(localStorage.getItem(KLUCZ_PAMIECI_FILTROW) || "{}");
+    return w && typeof w === "object" && !Array.isArray(w) ? w : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function zapamietajFiltr(klucz, f) {
+  try {
+    const w = zapamietaneFiltry();
+    delete w[klucz];
+    w[klucz] = f;
+    const klucze = Object.keys(w);
+    for (const k of klucze.slice(0, Math.max(0, klucze.length - MAKS_ZAPAMIETANYCH_FILTROW))) delete w[k];
+    localStorage.setItem(KLUCZ_PAMIECI_FILTROW, JSON.stringify(w));
+  } catch (_) {
+    // Przeglądarka bez pamięci lokalnej: filtr działa do odświeżenia strony.
+  }
+}
+
 export function filtrListy(klucz) {
-  return app.ui.filtry[klucz] || (app.ui.filtry[klucz] = { grupa: "wszystkie", tekst: "" });
+  if (!app.ui.filtry[klucz]) {
+    const z = zapamietaneFiltry()[klucz];
+    const poprawne = z && typeof z === "object" ? Object.fromEntries(Object.entries(z).filter(([, v]) => typeof v === "string" && v.length <= 200)) : {};
+    app.ui.filtry[klucz] = Object.assign({ grupa: "wszystkie", tekst: "" }, poprawne);
+  }
+  return app.ui.filtry[klucz];
 }
 
 export function zmienFiltr(klucz, listy, zmiana) {
   Object.assign(filtrListy(klucz), zmiana);
+  zapamietajFiltr(klucz, filtrListy(klucz));
   for (const l of listy) delete app.ui.listy[l];
   zapiszMiejscePozniej();
   rysujWidok({ nowaStrona: false });

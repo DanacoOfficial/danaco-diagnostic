@@ -1516,7 +1516,12 @@ async function asystRozpoznajIWyslij(nagranie) {
   try {
     tekst = await asystRozpoznaj(nagranie, kontroler);
     if (!g.aktywna || kontroler.signal.aborted) return;
-    if (tekst.length < 2) { asystSluchaj(); return; }
+    if (tekst.length < 2) {
+      // Nagranie doszło, ale nie było w nim słów: komunikat zamiast cichego powrotu do słuchania.
+      powiadom("Nie rozpoznałem słów w nagraniu. Powiedz jeszcze raz, wyraźnie i bliżej mikrofonu.", "info");
+      asystSluchaj();
+      return;
+    }
     // Przerwanie głosem tylko wycisza czytanie, więc poprzednia odpowiedź (np. naprawa) może jeszcze trwać; „Zatrzymaj” przerywa to oczekiwanie.
     if (ASYST.trwa) { asystUstawFazeGlosu("mysli"); oglos("Czekam, aż asystent skończy poprzednią odpowiedź."); }
     for (let czekano = 0; ASYST.trwa && g.aktywna && !kontroler.signal.aborted && czekano < ASYST_GLOS.maksOczekiwaniaMs; czekano += 50) await new Promise((r) => setTimeout(r, 50));

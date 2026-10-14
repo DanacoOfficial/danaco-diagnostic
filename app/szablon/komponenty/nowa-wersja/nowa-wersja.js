@@ -7,6 +7,7 @@ import { TERMINALE } from "../terminal/terminal.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { ASYST, asystWidok } from "../asystent/asystent.js";
 import { PASEK_WIERZCH } from "../pasek-wierzch/pasek-wierzch.js";
+import { ustawieniaAsystentaWartosc } from "../ustawienia-asystenta/ustawienia-asystenta.js";
 
 /* ---------- Nowa wersja programu ---------- */
 const WERSJA_STRONY = "{{WERSJA}}";
@@ -31,8 +32,10 @@ function czynnoscBlokujacaPrzeladowanie() {
   if (app.pliki.wysylanie || app.pliki.zajete || app.kosz.zajete || app.edycja.zapisywanie || app.profil.zajete || app.telefon.zajete || app.serwery.zajete || app.poczta.zajete || app.logowanieTrwa) return true;
   for (const ts of TERMINALE.mapa.values()) if (!ts.zakonczony && !ts.usuniety) return true;
   if (ASYST.trwa || ASYST.glos.faza || ASYST.glos.aktywna || PASEK_WIERZCH.okno || ASYST.mowca || ASYST.dyktowanie.stan !== "bezczynne" || (ASYST.audio && !ASYST.audio.paused && !ASYST.audio.ended)) return true;
-  // Rozmowa i załączniki żyją tylko w pamięci strony; pasek (rozwinięty lub zwinięty) rozmowy nie pokazuje, więc wtedy blokuje tylko niewysłane pytanie.
-  if (ASYST.zalaczniki.length || (ASYST.wiadomosci.length && asystWidok() !== "pasek")) return true;
+  // Załączniki żyją tylko w pamięci strony. Rozmowę zapamiętaną w usłudze (pamięć rozmów włączona, rozmowa ma identyfikator) strona odtwarza po przeładowaniu,
+  // więc wstrzymuje ono tylko rozmowę niezapamiętaną; inaczej otwarty panel asystenta blokował samoczynną aktualizację na stałe.
+  const zapamietana = !!(ASYST.rozmowa && ustawieniaAsystentaWartosc("pamietaj_rozmowy"));
+  if (ASYST.zalaczniki.length || (ASYST.wiadomosci.length && asystWidok() !== "pasek" && !zapamietana)) return true;
   if (["asystent-pole", "asystent-pole-pasek"].some((nazwa) => { const p = document.getElementById(nazwa); return p && p.value.trim(); })) return true;
   const pole = document.activeElement;
   return !!(pole && pole.matches && pole.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])") && pole.value);

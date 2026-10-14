@@ -10,11 +10,12 @@ import contextlib
 import os
 import pwd
 import re
+import stat
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from . import eksplorator, kopiowanie
+from . import acl_posix, eksplorator, kopiowanie
 from .eksplorator import BladPliku, ZasadyKosza
 from .kosz_wpisy import Korzen, znajdz_korzenie
 
@@ -40,13 +41,65 @@ def _konto(tekst: Any) -> pwd.struct_passwd:
         raise BladPliku("konto-nieznane", f"Na serwerze nie ma konta {tekst}.") from blad
 
 
+def _wykonanie_wedlug_acl(st: os.stat_result, acl: acl_posix.Acl, uid: int, grupy: set[int]) -> bool:
+    """Algorytm sprawdzania POSIX ACL dla prawa wykonania: właściciel, nazwane konto (z maską), grupy (z maską), pozostali."""
+    maska = acl.maska if acl.maska is not None else 7
+    if st.st_uid == uid:
+        return bool(acl.wlasciciel & 1)
+    if uid in acl.konta:
+        return bool(acl.konta[uid] & maska & 1)
+    pasujace = ([acl.grupa] if st.st_gid in grupy else []) + [prawa for gid, prawa in acl.grupy.items() if gid in grupy]
+    if pasujace:
+        return any(prawa & maska & 1 for prawa in pasujace)
+    return bool(acl.inni & 1)
+
+
+def _wejdzie_wedlug_praw(sciezka: str, konto: pwd.struct_passwd) -> bool:
+    """Prawo wykonania konta na każdym katalogu od korzenia do `sciezka`: bity właściciela, grupy i pozostałych albo lista POSIX ACL
+    (ten sam algorytm co jądro; root zawsze)."""
+    if konto.pw_uid == 0:
+        return True
+    grupy = set(os.getgrouplist(konto.pw_name, konto.pw_gid))
+    czesci = Path(sciezka).parts
+    for i in range(1, len(czesci) + 1):
+        biezacy = str(Path(*czesci[:i]))
+        try:
+            deskryptor = os.open(biezacy, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        except OSError:
+            return False
+        try:
+            st = os.fstat(deskryptor)
+            try:
+                acl = acl_posix.czytaj(deskryptor, "system.posix_acl_access")
+            except (acl_posix.AclNieobslugiwane, acl_posix.AclUszkodzone, OSError):
+                acl = None
+        finally:
+            os.close(deskryptor)
+        if acl is not None:
+            if not _wykonanie_wedlug_acl(st, acl, konto.pw_uid, grupy):
+                return False
+            continue
+        if st.st_uid == konto.pw_uid:
+            bit = stat.S_IXUSR
+        elif st.st_gid in grupy:
+            bit = stat.S_IXGRP
+        else:
+            bit = stat.S_IXOTH
+        if not st.st_mode & bit:
+            return False
+    return True
+
+
 def konto_wejdzie(sciezka: str, konto: pwd.struct_passwd) -> bool:
     """Czy konto może wejść do katalogu (prawo wykonania na nim i na każdym katalogu po drodze, z grupami konta).
 
-    Jako root: próba `chdir` w procesie potomnym, który przyjmuje tożsamość konta. Bez roota (tylko w testach) sprawdzany jest
-    wyłącznie dostęp własnego konta; o cudzym koncie program bez roota nie wie nic pewnego, więc go nie blokuje."""
+    Jako root: próba `chdir` w procesie potomnym, który przyjmuje tożsamość konta. Usługa na koncie bez roota (`danaco-diagnostic-service`,
+    od 14.10) nie zmieni tożsamości, więc ocenia prawa wykonania na każdym katalogu ścieżki według właściciela, grupy i bitów; katalogu
+    z listą POSIX ACL ocenia według niej. Własne konto — `os.access`."""
     if os.geteuid() != 0:
-        return konto.pw_uid != os.geteuid() or os.access(sciezka, os.X_OK)
+        if konto.pw_uid == os.geteuid():
+            return os.access(sciezka, os.X_OK)
+        return _wejdzie_wedlug_praw(sciezka, konto)
     pid = os.fork()
     if pid == 0:
         kod = 1
