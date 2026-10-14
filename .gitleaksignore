@@ -1,2 +1,29 @@
 # Fałszywy klucz OpenSSH w danych testowych (test_tokeny_github.py) — zatwierdzony wyjątek, decyzja Danaco Official 2026-10-14
 5e94a304178007d4d3a42d006fd7f7564f90f5c5:app/testy/test_tokeny_github.py:private-key:24
+# Starsze trafienia gitleaks w historii: dane testowe (testy zasłaniania sekretów, atrapy tokenów JWT) i atrybut aria-keyshortcuts — fałszywe alarmy, zatwierdzone decyzją Danaco Official 2026-10-14
+06f04352a713f0d6550ada9786f4f1f44a2fc479:app/szablon/index.html:generic-api-key:15396
+17fdad7879fcf463ff7beab9ccf37129e9595fba:app/testy/test_asystent.py:generic-api-key:584
+475c323186a634642b0208099b3ba708edc1b8e8:app/testy/test_odwiedziny_odpornosc.py:jwt:204
+4a01a8b94aacad7a1dabfef361bb8c871bdddc54:app/szablon/komponenty/ustawienia-asystenta/ustawienia-asystenta.js:generic-api-key:1214
+5a09025c05d5d634cbeb5c1bf1927dab8ce5fba1:app/testy/test_zarzadzanie_uslugami.py:generic-api-key:414
+5e0b80fcf469525dd518d86d1439489f7ac3329b:app/testy/test_procesy_lista.py:curl-auth-header:122
+775d7f68cd5eceebd4f6a638f881a74d53f6c234:app/testy/przegladarka/aktualizacja.cjs:generic-api-key:52
+7b1fcef3309829c133a2322598a810847ae790db:app/testy/przegladarka/asystent.cjs:generic-api-key:107
+7b1fcef3309829c133a2322598a810847ae790db:app/testy/test_asystent.py:generic-api-key:127
+7b1fcef3309829c133a2322598a810847ae790db:app/testy/test_asystent.py:jwt:158
+971f6e7cebca0664ed134e23d287f0caa2e3d0ae:app/testy/test_porzadek.py:generic-api-key:131
+97b9053afc1750aee8a92c841b6c8f2a64dcaa44:app/testy/przegladarka/asystent.cjs:generic-api-key:308
+99bef869871467c15cc3fc1060f9cf3c98d7f4e4:app/testy/test_asystent.py:generic-api-key:584
+a29808c4ae25bf4a3bd2aded7aebf6a3321bdf04:app/testy/test_oczyszczanie.py:curl-auth-header:86
+a29808c4ae25bf4a3bd2aded7aebf6a3321bdf04:app/testy/test_oczyszczanie.py:curl-auth-user:93
+a29808c4ae25bf4a3bd2aded7aebf6a3321bdf04:app/testy/test_oczyszczanie.py:generic-api-key:88
+add79831859bab99809c689feab8314b265cf9a9:app/testy/przegladarka/scenariusze.cjs:generic-api-key:575
+b68af4d3f77e486472a521da13bcdde898f8ccfe:app/testy/test_orders.py:generic-api-key:204
+b68af4d3f77e486472a521da13bcdde898f8ccfe:app/testy/test_orders.py:generic-api-key:69
+c32879ae3a9b3158c28686df3215205cd897a39b:diagnostyka/app/testy/test_oczyszczanie.py:aws-access-token:42
+c546dda0f774720399ffa1a1b6eb5f5c33755b8b:app/testy/test_odwiedziny_zbieranie.py:jwt:45
+e833bb1272b6f408ca87de3685504dd755686ce0:app/testy/test_asystent.py:generic-api-key:704
+efa0a28702d09dd885d6df1838ba2c6c85799225:app/testy/test_zadania_szczegoly.py:generic-api-key:128
+f173334218e581c54448eb9106eb70a304318af3:app/testy/test_asystent.py:generic-api-key:833
+f9001503701f1512f8564fde92cce8e7d55a1f17:app/testy/test_procesy_lista.py:curl-auth-header:128
+f9001503701f1512f8564fde92cce8e7d55a1f17:app/testy/test_procesy_lista.py:generic-api-key:86
