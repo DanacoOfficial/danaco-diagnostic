@@ -1,0 +1,2 @@
+# Fałszywy klucz OpenSSH w danych testowych (test_tokeny_github.py) — zatwierdzony wyjątek, decyzja Danaco Official 2026-10-14
+5e94a304178007d4d3a42d006fd7f7564f90f5c5:app/testy/test_tokeny_github.py:private-key:24
