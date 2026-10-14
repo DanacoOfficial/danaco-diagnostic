@@ -154,6 +154,23 @@ def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     return projekt, miejsce, UKLAD_NOWY if nowy else UKLAD_DAWNY, plik
 
 
+MAKS_PLIKOW_W_KOMUNIKACIE = 5
+RODZAJE_ZMIAN_ROBOCZYCH = {"M": "zmieniony", "A": "dodany", "D": "usunięty", "R": "przeniesiony", "C": "skopiowany", "T": "zmieniony typ", "U": "konflikt"}
+
+
+def opis_zmian_roboczych(wiersze: list[str]) -> str:
+    """Pliki z wyjścia `git status --porcelain` z rodzajem zmiany („tresc/styl.md (zmieniony)”), najwyżej `MAKS_PLIKOW_W_KOMUNIKACIE`;
+    właściciel widzi z komunikatu odmowy, co zmieniło się poza panelem, bez szukania tego w repozytorium."""
+    opisy = []
+    for wiersz in wiersze:
+        kod, _, reszta = wiersz.strip().partition(" ")
+        kod = kod[:1] or "M"
+        sciezka = reszta.split(" -> ")[-1].strip().strip('"')
+        opisy.append(f"{sciezka} ({RODZAJE_ZMIAN_ROBOCZYCH.get(kod, 'zmieniony')})")
+    reszta = len(opisy) - MAKS_PLIKOW_W_KOMUNIKACIE
+    return ", ".join(opisy[:MAKS_PLIKOW_W_KOMUNIKACIE]) + (f" i {reszta} innych" if reszta > 0 else "")
+
+
 def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list[str] | None = None) -> None:
     """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwająca operacja albo ręczne zmiany w plikach, które zapis zmienia.
     W nowym układzie sprawdza tylko dziewięć plików miejsca (README i dodatkowe pliki nie blokują zapisu); `sciezki` zastępuje to listą ścieżek
@@ -176,8 +193,10 @@ def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list
         nowy = len(czlony) > 1 and czlony[1].endswith("-config")
         sciezki = [f"{sciezka_miejsca}/{n}" for n in PLIKI_NOWEGO_UKLADU] if nowy else [sciezka_miejsca]
     wiersze = [w for w in git_lub_blad(u, "status", "--porcelain", "--", *sciezki).splitlines() if w.strip()]
-    if any(not w.startswith("??") for w in wiersze):
-        raise BladAkcji("cel-niedozwolony", "Pliki tego zakresu zostały zmienione poza panelem i nie są jeszcze zatwierdzone. Odśwież widok, żeby zobaczyć aktualny stan.")
+    zmienione = [w for w in wiersze if not w.startswith("??")]
+    if zmienione:
+        raise BladAkcji("cel-niedozwolony", f"Pliki tego zakresu zostały zmienione poza panelem i nie są jeszcze zatwierdzone: {opis_zmian_roboczych(zmienione)}. "
+                                            "Odśwież widok, żeby zobaczyć aktualny stan.")
     if wiersze:
         raise BladAkcji("cel-niedozwolony", "Konfiguracja tego zakresu nie jest jeszcze zatwierdzona w repozytorium, więc zapis z panelu jest wstrzymany. Zostanie odblokowany po zatwierdzeniu konfiguracji przy wydaniu.")
 

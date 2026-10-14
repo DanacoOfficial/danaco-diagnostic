@@ -265,6 +265,7 @@ class TestZapisu(PodstawaZapisu):
         plik.write_text("Niezatwierdzone.\n", encoding="utf-8")
         blad = self.odmowa(self.zapisz, propozycja)
         self.assertIn("zmienione poza panelem", blad.komunikat)
+        self.assertIn(f"{SCIEZKA_MIEJSCA}/tresc/styl.md (zmieniony)", blad.komunikat)
         self.assertEqual(plik.read_text(encoding="utf-8"), "Niezatwierdzone.\n")
 
     def test_zmiany_poza_katalogiem_miejsca_nie_blokuja_i_nie_trafiaja_do_zatwierdzenia(self) -> None:
