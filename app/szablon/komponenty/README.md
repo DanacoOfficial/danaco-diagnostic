@@ -47,6 +47,7 @@ nie regułą na cudzej klasie.
 | `config-nowe-miejsce/` | Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu. | administrator | tak |
 | `config-historia-zasobow/` | Historia zmian instrukcji, bloków, MCP, polityki i nowych miejsc z różnicami i cofaniem. | administrator | tak |
 | `config-publikacja/` | Stan wysyłania zmian konfiguracji na drugi serwer i powody blokady. | administrator | tak |
+| `danaco-too/` | Obszar „Danaco Too”: rdzeń i usługi, wydania, kolejka kont modelu i rotacja, urządzenia, dziennik, połączenie panelu z rdzeniem i rozmowa z asystentem Too. | administrator | tak |
 | `dostep/` | Obszar „Dostęp”: klucze SSH, ustawienia SSH i tunel do komputera. | administrator | tak |
 | `dymek/` | Dymki z opisami przy najechaniu i przy fokusie z klawiatury oraz opisy elementów z katalogu opisów. | administrator | tak |
 | `dyski/` | Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdrowie dysków. | administrator | tak |

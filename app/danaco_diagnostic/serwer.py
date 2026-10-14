@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, config_accounts, costs, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -1751,6 +1751,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("GET", "/api/orders/" + o): partial(self._orders_odczyt, o) for o in ("list", "details", "agents", "decisions", "trace")},
             **{("GET", "/api/costs/" + o): partial(self._costs_odczyt, o) for o in ("accounts", "usage", "limits")},
             ("GET", "/api/model-accounts"): self._konta_modelu_odczyt,
+            **danaco_too.trasy(self),  # Danaco Too: stan, akcje, rozmowa z asystentem (komponent danaco-too)
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,
