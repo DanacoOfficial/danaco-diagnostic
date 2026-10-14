@@ -11,7 +11,7 @@ ZNACZNIKI = ("danaco-tester.", "danaco-proba-miejsca.")
 KATALOG_ASYSTENTA = "/danaco-nexus/danaco-services/danaco-diagnostic/data/asystent/konfiguracja"
 MIEJSCE = f"{MAGAZYN}/profiles/diagnostic/asystent"
 ARGV_MIEJSCA = [
-    f"{MAGAZYN}/bin/claude-produkcja", "-p", "--output-format", "stream-json", "--verbose", "--model", "claude-opus-5-5", "--effort", "medium",
+    f"{MAGAZYN}/bin/danaco-official-engine-production", "-p", "--output-format", "stream-json", "--verbose", "--model", "claude-opus-5-5", "--effort", "medium",
     "--setting-sources", "", "--settings", f"{MIEJSCE}/ustawienia.json", "--tools", "Read,Edit,Bash", "--permission-mode", "bypassPermissions",
     "--mcp-config", f"{MIEJSCE}/mcp.json", "--strict-mcp-config", "--max-turns", "40",
 ]
@@ -32,7 +32,7 @@ def rozpoznaj(d: r.DaneProcesu) -> dict | None:
 class TestRodzajuBinarki(unittest.TestCase):
     def test_rozpoznaje_rodzaje_binarki(self) -> None:
         przypadki = [
-            (f"{MAGAZYN}/wersje/2.1.296/claude", [f"{MAGAZYN}/bin/claude-produkcja"], "code-cli"),
+            (f"{MAGAZYN}/wersje/2.1.296/claude", [f"{MAGAZYN}/bin/danaco-official-engine-production"], "code-cli"),
             ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", ["/danaco-nexus/danaco-users/admin/.claude/remote/ccd-cli/2.1.293", "--model", "x"], "aplikacja-claude"),
             ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.286", ["claude"], "standardowa"),
             ("/usr/local/bin/claude", ["claude", "-p"], "inna"),
@@ -44,7 +44,7 @@ class TestRodzajuBinarki(unittest.TestCase):
                 self.assertEqual(r.rodzaj_binarki(exe, argv, MAGAZYN), oczekiwany)
 
     def test_inne_procesy_nie_sa_uruchomieniem_claude(self) -> None:
-        self.assertIsNone(r.rodzaj_binarki("/usr/bin/python3", ["python3", f"{MAGAZYN}/bin/claude-przedsionek", "--version"], MAGAZYN))
+        self.assertIsNone(r.rodzaj_binarki("/usr/bin/python3", ["python3", f"{MAGAZYN}/bin/danaco-official-engine-staging", "--version"], MAGAZYN))
         self.assertIsNone(r.rodzaj_binarki("/usr/bin/bash", ["bash", "-c", "echo claude"], MAGAZYN))
         self.assertIsNone(r.rodzaj_binarki(None, [], MAGAZYN))
         self.assertIsNone(r.rodzaj_binarki("/usr/bin/vim", ["vim", "/etc/claude-code/CLAUDE.md"], MAGAZYN))
@@ -56,16 +56,16 @@ class TestRodzajuBinarki(unittest.TestCase):
             with self.subTest(argv=argv):
                 self.assertIsNone(r.rodzaj_binarki(exe, argv, MAGAZYN))
         self.assertIsNone(r.rodzaj_binarki("/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", ["ugrep", "x"], MAGAZYN))
-        self.assertEqual(r.rodzaj_binarki(exe, [f"{MAGAZYN}/bin/claude-produkcja", "-p"], MAGAZYN), "code-cli")
+        self.assertEqual(r.rodzaj_binarki(exe, [f"{MAGAZYN}/bin/danaco-official-engine-production", "-p"], MAGAZYN), "code-cli")
 
     def test_wersja_i_etap(self) -> None:
         self.assertEqual(r.wersja_binarki(f"{MAGAZYN}/wersje/2.1.296/claude", []), "2.1.296")
         self.assertEqual(r.wersja_binarki("/x/ccd-cli/2.1.293-63201613aae3", []), "2.1.293")
         self.assertEqual(r.wersja_binarki("/x/claude-code/versions/2.1.100", []), "2.1.100")
         self.assertIsNone(r.wersja_binarki("/usr/local/bin/claude", ["claude"]))
-        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-przedsionek"]), "staging")
-        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-staging"]), "staging")
-        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/claude-production"]), "produkcja")
+        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/danaco-official-engine-staging"]), "staging")
+        self.assertEqual(r.etap_binarki([f"{MAGAZYN}/bin/danaco-official-engine-production"]), "produkcja")
+        self.assertIsNone(r.etap_binarki([f"{MAGAZYN}/bin/claude-produkcja"]))
         self.assertIsNone(r.etap_binarki(["claude"]))
 
     def test_usuniety_plik_binarki_jest_rozpoznany(self) -> None:
@@ -138,7 +138,7 @@ class TestRozpoznaj(unittest.TestCase):
 
     def test_kategorie(self) -> None:
         przypadki = [
-            ("informacyjne", dict(argv=[f"{MAGAZYN}/bin/claude-produkcja", "--version"])),
+            ("informacyjne", dict(argv=[f"{MAGAZYN}/bin/danaco-official-engine-production", "--version"])),
             ("proba", dict(zmienne={"CLAUDE_CONFIG_DIR": "/run/danaco-proba-miejsca.abc/konfiguracja"}, argv=["claude", "-p"])),
             ("proba", dict(zmienne={"CLAUDE_CONFIG_DIR": "/run/danaco-tester.x/dom/konfiguracja"}, argv=["claude", "-p"])),
             ("podagent", dict(przodek_claude=True, argv=["claude", "-p"])),

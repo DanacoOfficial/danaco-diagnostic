@@ -26,7 +26,7 @@ MAKS_ZMIENNYCH = 160
 ZMIENNE_ZAWSZE_ZAPISYWANE = frozenset({"DANACO_PROFILE", "DANACO_MIEJSCE", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", "ANTHROPIC_MODEL"})
 MAKS_WARTOSCI_ZMIENNEJ = 200
 WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
-WZOR_BIN_ETAPU = re.compile(r"/bin/claude-(" + "|".join(n for nazwy in etapy_code_cli.NAZWY_ETAPU.values() for n in nazwy) + r")$")
+WZOR_BIN_ETAPU = re.compile(r"/bin/" + re.escape(etapy_code_cli.PRZEDROSTEK_PROGRAMU) + r"(" + "|".join(nazwy[0] for nazwy in etapy_code_cli.NAZWY_ETAPU.values()) + r")$")
 WZOR_MIEJSCA_W_SCIEZCE = re.compile(r"/profiles/([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)/[^/]+$")
 WZOR_IDENTYFIKATORA_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
 SUBPOLECENIA_BEZ_MODELU = {"doctor", "mcp", "update", "install", "config", "plugin", "plugins", "setup-token", "auth", "migrate-installer", "agents"}
@@ -144,7 +144,7 @@ def wersja_binarki(exe: str | None, argv: list[str]) -> str | None:
 
 
 def etap_binarki(argv: list[str]) -> str | None:
-    """Etap przypięcia, jeśli program wywołano przez dowiązanie `bin/claude-<etap>` (po exe widać już tylko wersję)."""
+    """Etap przypięcia, jeśli program wywołano przez dowiązanie `bin/danaco-official-engine-<etap>` (po exe widać już tylko wersję)."""
     dopasowanie = WZOR_BIN_ETAPU.search(argv[0]) if argv else None
     return etapy_code_cli.kanoniczny(dopasowanie.group(1)) if dopasowanie else None
 

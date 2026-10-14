@@ -60,7 +60,7 @@ class TestZgodnegoUruchomienia(PodstawaZgodnosci):
         self.assertTrue(ocena["binarka"]["zgodna"])
 
     def test_proces_starszej_wersji_jest_zgodny_z_uwaga(self) -> None:
-        zbuduj_magazyn_inny = self.magazyn / "bin" / "claude-produkcja"
+        zbuduj_magazyn_inny = self.magazyn / "bin" / "danaco-official-engine-production"
         zbuduj_magazyn_inny.unlink()
         zbuduj_magazyn_inny.symlink_to("../wersje/2.1.299/claude")
         ocena = cz.ocen_uruchomienie(self.uruchomienie(), {"diagnostic/asystent": self.miejsce()}, [], self.zlozone(), str(self.magazyn),
@@ -70,7 +70,7 @@ class TestZgodnegoUruchomienia(PodstawaZgodnosci):
 
 
 class TestEtapuBinarki(unittest.TestCase):
-    """Etap staging jest rozpoznawany pod nową i dotychczasową nazwą zarówno w programie `claude-<etap>`, jak i w stanie automatu."""
+    """Etap staging jest rozpoznawany w programie `danaco-official-engine-<etap>` i pod nową albo dotychczasową nazwą w stanie automatu."""
 
     def uwaga(self, etap: str | None, stan: dict, program: str | None = None) -> str | None:
         uruchomienie = {"binarka": {"rodzaj": "code-cli", "sciezka": "/x/wersje/2.1.296/claude", "wersja": "2.1.296", "etap": etap}}
@@ -82,7 +82,7 @@ class TestEtapuBinarki(unittest.TestCase):
             for stan in ({"przedsionek": {"wersja": "2.1.299"}}, {"staging": {"wersja": "2.1.299"}}):
                 with self.subTest(etap=etap, stan=list(stan)):
                     self.assertIn("sprzed zmiany przypięcia", self.uwaga(etap, stan))
-        self.assertIn("sprzed zmiany przypięcia", self.uwaga(None, {"staging": {"wersja": "2.1.299"}}, "/x/bin/claude-przedsionek"))
+        self.assertIn("sprzed zmiany przypięcia", self.uwaga(None, {"staging": {"wersja": "2.1.299"}}, "/x/bin/danaco-official-engine-staging"))
         self.assertIsNone(self.uwaga("staging", {"staging": {"wersja": "2.1.296"}}))
 
 
@@ -233,7 +233,7 @@ class TestTrybuNakladki(PodstawaZgodnosci):
         self.magazyn_tekst = str(self.magazyn)
         self.sciezka_miejsca = f"{self.magazyn_tekst}/profiles/{self.miejsce_nakladki}"
         self.polecenie = {
-            "miejsce": self.miejsce_nakladki, "program": f"{self.magazyn_tekst}/bin/claude-produkcja", "tryb": "nakladka",
+            "miejsce": self.miejsce_nakladki, "program": f"{self.magazyn_tekst}/bin/danaco-official-engine-production", "tryb": "nakladka",
             "argumenty": ["--strict-mcp-config", "--system-prompt-file", f"{self.sciezka_miejsca}/instrukcja.txt", "--mcp-config", f"{self.sciezka_miejsca}/mcp.json"],
             "zmienne": {"DANACO_PROFILE": self.miejsce_nakladki, "CLAUDE_CODE_ATTRIBUTION_HEADER": "0", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
                         "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada"},

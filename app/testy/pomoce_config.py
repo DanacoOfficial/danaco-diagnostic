@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import config_rozpoznanie, eksplorator
+from danaco_diagnostic import config_rozpoznanie, eksplorator, etapy_code_cli
 from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
 from danaco_diagnostic.poza_sandbox import POLECENIE_POZA_SANDBOX
 
@@ -115,7 +115,7 @@ if polecenie == "render":
         "mcp.json": json.dumps({"mcpServers": {n: {"args": [str(repozytorium.parent) + "/mcp"]} for n in pola["mcp"]}}) + "\\n",
         "zmienne.txt": f"DANACO_PROFILE={argumenty[1]}\\n",
         "polecenie.json": json.dumps({
-            "miejsce": argumenty[1], "program": str(katalog / "bin" / f"claude-{pola['wersja']}"),
+            "miejsce": argumenty[1], "program": str(katalog / "bin" / ("danaco-official-engine-" + {"produkcja": "production", "przedsionek": "staging"}.get(pola['wersja'], pola['wersja']))),
             "argumenty": ["-p", "--model", pola["model"], "--setting-sources", "", "--settings", str(cel / "ustawienia.json")],
             "zmienne": {"DANACO_PROFILE": argumenty[1]},
         }, ensure_ascii=False) + "\\n",
@@ -195,11 +195,16 @@ def zbuduj_repozytorium(katalog: Path, miejsca: dict[str, dict[str, Any]] | None
     return korzen
 
 
+def program_etapu(etap: str) -> str:
+    """Nazwa dowiązania etapu w `bin/` magazynu dla etapu nazwanego w danych dowolną ze znanych nazw."""
+    return etapy_code_cli.PRZEDROSTEK_PROGRAMU + etapy_code_cli.NAZWY_ETAPU[etapy_code_cli.kanoniczny(etap)][0]
+
+
 def zbuduj_magazyn(magazyn: Path, wersja_produkcji: str = "2.1.296") -> None:
     (magazyn / "bin").mkdir(parents=True, exist_ok=True)
     (magazyn / "sterowanie").mkdir(exist_ok=True)
     for etap in ("przedsionek", "produkcja"):
-        (magazyn / "bin" / f"claude-{etap}").symlink_to(f"../wersje/{wersja_produkcji}/claude")
+        (magazyn / "bin" / program_etapu(etap)).symlink_to(f"../wersje/{wersja_produkcji}/claude")
 
 
 def zapisz_mock(sciezka: Path, magazyn: Path, repozytorium: Path) -> Path:
@@ -232,7 +237,7 @@ def zloz_stan(magazyn: Path, projekt: str, miejsce: str, pola: dict[str, Any], z
     """Konfiguracja złożona miejsca w magazynie (jak po `zloz`); `zmien` nadpisuje treść wybranych plików już po policzeniu skrótów odcisku."""
     katalog = magazyn / "profiles" / projekt / miejsce
     identyfikator = f"{projekt}/{miejsce}"
-    program = str(magazyn / "bin" / f"claude-{pola['wersja']}")
+    program = str(magazyn / "bin" / program_etapu(pola['wersja']))
     ustawienia = str(katalog / "ustawienia.json")
     argumenty = ["-p", "--output-format", "stream-json", "--model", pola["model"]]
     if pola.get("wysilek"):

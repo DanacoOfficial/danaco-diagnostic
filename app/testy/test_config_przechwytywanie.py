@@ -278,7 +278,7 @@ class PodstawaPrzechwytywania(PrzypadekZKatalogiem):
         self.rejestr = RejestrUruchomien(lambda: self.u.katalog_danych_config, lambda: 30, zegar=self.zegar)
         self.przechwytywanie = cp.Przechwytywanie(lambda: self.u, self.rejestr, proc=self.proc.korzen, zegar=self.zegar, co_ile_skanu_s=0.05)
         self.exe = f"{MAGAZYN_TESTU}/wersje/2.1.296/claude"
-        self.argv = [f"{MAGAZYN_TESTU}/bin/claude-produkcja", "-p", "--model", "claude-opus-5-5", "--setting-sources", "", "--effort", "medium"]
+        self.argv = [f"{MAGAZYN_TESTU}/bin/danaco-official-engine-production", "-p", "--model", "claude-opus-5-5", "--setting-sources", "", "--effort", "medium"]
 
 
 class TestOdczytuProcesu(PodstawaPrzechwytywania):
