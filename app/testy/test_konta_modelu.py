@@ -1,5 +1,7 @@
 """Widok „Konta modelu”: maskowanie tokenów, odczyt bez tokenów, hasło do odsłonięcia i zapisu, walidacja reguł, atrapa pomocnika roota."""
 
+import base64
+import hashlib
 import json
 import os
 import tempfile
@@ -7,9 +9,10 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 from danaco_diagnostic import akcje as modul_akcji
-from danaco_diagnostic import akcje_zarzadzania, config_accounts, config_accounts_akcje, config_akcje, config_zakres, config_zasoby, skladanie_interfejsu
+from danaco_diagnostic import akcje_zarzadzania, config_accounts, config_accounts_akcje, config_accounts_oauth, config_akcje, config_zakres, config_zasoby, skladanie_interfejsu
 from danaco_diagnostic.skladanie_interfejsu import zloz_pakiet, zloz_szablon
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -28,6 +31,16 @@ class AtrapaPomocnika:
     def __init__(self) -> None:
         self.wywolania: list[tuple[list[str], bytes | None]] = []
         self.kod_set = 0
+        self.kopie = [
+            {"server": "danaco-server", "id": "zrodlo", "path": "/etc/danaco/secrets/api/model-accounts/account-2", "write": "ok", "restart": "nie dotyczy"},
+            {"server": "danaco-server", "id": "lex-assistant-env", "path": "/etc/danaco/secrets/danaco-lex/assistant.env", "write": "ok", "restart": "danaco-lex-assistant.service: ok"},
+            {"server": "danaco-nexus", "id": "zrodlo", "path": "/etc/danaco/secrets/api/model-accounts/account-2", "write": "ok", "restart": "nie dotyczy"}]
+        self.status_lustra = "ok"
+
+    def raport(self, numer: str) -> dict:
+        return {"name": "account-" + numer, "mask": {"prefix": PREFIKS, "last4": "aB12", "length": len(NOWY)}, "verified": {"http": 200, "org": "org-bbbb"},
+                "mirror": {"automatic": True, "server": "danaco-nexus", "status": self.status_lustra, "message": ""}, "copies": self.kopie,
+                "complete": self.status_lustra == "ok"}
 
     def __call__(self, argv: list[str], wejscie: bytes | None, limit_s: float) -> tuple[int, bytes, bytes]:
         self.wywolania.append((argv, wejscie))
@@ -46,8 +59,11 @@ class AtrapaPomocnika:
         if polecenie[:1] == ["set"]:
             if self.kod_set:
                 return self.kod_set, b"", b"danaco-official-accounts: API odrzucilo token (HTTP 401)\n"
-            return 0, json.dumps({"name": "account-" + polecenie[1], "verified": {"http": 200, "org": "org-bbbb"},
-                                  "mirror": {"automatic": False, "message": "Na serwerze danaco-server wykonaj ręcznie: sudo danaco-official-accounts set 2 --verify."}}).encode(), b""
+            return 0, json.dumps(self.raport(polecenie[1])).encode(), b""
+        if polecenie[:1] == ["oauth-finish"]:
+            if self.kod_set:
+                return self.kod_set, b"", b"danaco-official-accounts: wymiana kodu odrzucona (HTTP 400, invalid_grant); kod jest jednorazowy\n"
+            return 0, json.dumps(self.raport(polecenie[1])).encode(), b""
         if polecenie == ["check"]:
             return 0, b'{"ok": true}', b""
         return 2, b"", b"zle wywolanie"
@@ -226,13 +242,25 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         odpowiedz = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": "model-account-token-set", "cel": {"konto": "account-2"}, "sekret": NOWY}, "10.0.0.1")
         wynik = self.wykonaj_zalogowany(odpowiedz["token"], HASLO)
         argv, wejscie = self.pomocnik.wywolania[-1]
-        self.assertEqual(argv[3:], ["set", "2", "--verify"])
+        self.assertEqual(argv[3:], ["set", "2", "--verify", "--propagate"])
         self.assertEqual(wejscie, (NOWY + "\n").encode())
         self.assertNotIn(NOWY, " ".join(argv))
         self.assertNotIn(NOWY, json.dumps(wynik, ensure_ascii=False))
-        self.assertIn("ręcznie", wynik["komunikat"])
+        self.assertIn("zapisane kopie: 3 z 3", wynik["komunikat"])
+        self.assertTrue(wynik["szczegoly"]["kompletnie"])
+        self.assertEqual([k["id"] for k in wynik["szczegoly"]["kopie"]], ["zrodlo", "lex-assistant-env", "zrodlo"])
+        self.assertEqual(wynik["szczegoly"]["kopie"][1]["restart"], "danaco-lex-assistant.service: ok")
         dziennik = " ".join(w for _, w in self.wpisy) + "".join(p.read_text(encoding="utf-8") for p in (self.katalog / "logi").rglob("*") if p.is_file())
         self.assertNotIn(NOWY, dziennik)
+
+    def test_niekompletne_rozeslanie_jest_widoczne_w_wyniku(self) -> None:
+        self.pomocnik.status_lustra = "błąd"
+        self.pomocnik.kopie[1]["write"] = "błąd: PermissionError"
+        odpowiedz = self.akcje.przygotuj({"serwer": "danaco-nexus", "akcja": "model-account-token-set", "cel": {"konto": "account-2"}, "sekret": NOWY}, "10.0.0.1")
+        wynik = self.wykonaj_zalogowany(odpowiedz["token"], HASLO)
+        self.assertFalse(wynik["szczegoly"]["kompletnie"])
+        self.assertIn("niekompletny", wynik["komunikat"])
+        self.assertIn("drugi serwer: błąd", wynik["komunikat"])
 
     def test_odrzucony_token_nie_powtarza_wartosci(self) -> None:
         self.pomocnik.kod_set = 4
@@ -253,6 +281,9 @@ class AkcjeKontZHaslem(PodstawaAkcji):
     def test_akcje_z_haslem_nie_ida_do_drugiego_serwera(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-reveal", {"konto": "account-1"}, "danaco-server"), "cel-niedozwolony")
         self.assertIn("model-account-token-set", akcje_zarzadzania.TYLKO_LOKALNIE)
+        for akcja in ("model-account-oauth-start", "model-account-oauth-finish"):
+            self.assertIn(akcja, akcje_zarzadzania.TYLKO_LOKALNIE)
+        self.assertEqual(self.kod_bledu(self.przygotuj, "model-account-oauth-start", {"konto": "account-1"}, "danaco-server"), "cel-niedozwolony")
 
     def test_pomiar_bez_hasla(self) -> None:
         token = self.przygotuj("model-account-check", {})["token"]
@@ -265,6 +296,130 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         self.assertEqual(len(modul_akcji.AKCJE), len(set(modul_akcji.AKCJE)))
 
 
+class LogowanieOAuth(AkcjeKontZHaslem):
+    """Nowy token przez logowanie OAuth: PKCE w panelu, kod jako sekret żądania, wymiana i rozesłanie w pomocniku roota."""
+
+    KOD = "KodZeStronyLogowania_0123456789"
+
+    def setUp(self) -> None:
+        super().setUp()
+        config_accounts_oauth._PRZEBIEGI.clear()
+        self.addCleanup(config_accounts_oauth._PRZEBIEGI.clear)
+
+    def start(self, konto: str = "account-2") -> dict:
+        odpowiedz = self.przygotuj("model-account-oauth-start", {"konto": konto})
+        self.assertFalse(odpowiedz["wymaga_hasla"])
+        return self.akcje.wykonaj({"token": odpowiedz["token"]}, "10.0.0.1", zalogowany=True)
+
+    def zadanie_konca(self, przebieg: str, kod: str, konto: str = "account-2") -> dict:
+        return {"serwer": "danaco-nexus", "akcja": "model-account-oauth-finish", "cel": {"konto": konto, "przebieg": przebieg}, "sekret": kod}
+
+    def koniec(self, przebieg: str, kod: str, haslo: str | None = HASLO, konto: str = "account-2") -> dict:
+        odpowiedz = self.akcje.przygotuj(self.zadanie_konca(przebieg, kod, konto), "10.0.0.1")
+        self.assertTrue(odpowiedz["wymaga_hasla"])
+        self.assertNotIn(kod, json.dumps(odpowiedz, ensure_ascii=False))
+        return self.wykonaj_zalogowany(odpowiedz["token"], haslo)
+
+    def test_start_daje_adres_pkce_zgodny_z_przebiegiem_w_pamieci(self) -> None:
+        wynik = self.start()
+        adres = urlsplit(wynik["adres"])
+        zapytanie = {k: v[0] for k, v in parse_qs(adres.query).items()}
+        self.assertEqual((adres.scheme, adres.netloc, adres.path), ("https", "claude.com", "/cai/oauth/authorize"))
+        self.assertEqual(zapytanie["client_id"], "9d1c250a-e61b-44d9-88ed-5944d1962f5e")
+        self.assertEqual((zapytanie["response_type"], zapytanie["scope"], zapytanie["code_challenge_method"], zapytanie["code"]), ("code", "user:inference", "S256", "true"))
+        self.assertEqual(zapytanie["redirect_uri"], "https://platform.claude.com/oauth/code/callback")
+        przebieg = config_accounts_oauth._PRZEBIEGI[wynik["przebieg"]]
+        self.assertEqual(zapytanie["state"], przebieg.stan)
+        self.assertEqual(zapytanie["code_challenge"], base64.urlsafe_b64encode(hashlib.sha256(przebieg.weryfikator.encode()).digest()).rstrip(b"=").decode())
+        self.assertTrue(43 <= len(przebieg.weryfikator) <= 128)
+        self.assertNotIn(przebieg.weryfikator, json.dumps(wynik))
+        self.assertEqual(self.pomocnik.wywolania, [])
+
+    def test_dokonczenie_wymaga_hasla_i_wola_pomocnika_z_kodem_na_stdin(self) -> None:
+        przebieg = self.start()["przebieg"]
+        odpowiedz = self.akcje.przygotuj(self.zadanie_konca(przebieg, self.KOD), "10.0.0.1")
+        self.assertEqual(self.kod_bledu(self.wykonaj_zalogowany, odpowiedz["token"]), "haslo-wymagane")
+        self.assertEqual(self.pomocnik.wywolania, [])
+        wynik = self.koniec(przebieg, self.KOD + "#" + config_accounts_oauth._PRZEBIEGI[przebieg].stan)
+        argv, wejscie = self.pomocnik.wywolania[-1]
+        self.assertEqual(argv[3:], ["oauth-finish", "2"])
+        dane = json.loads(wejscie)
+        self.assertEqual(set(dane), {"code", "state", "verifier"})
+        self.assertTrue(dane["code"].startswith(self.KOD))
+        self.assertNotIn(dane["verifier"], " ".join(argv))
+        self.assertNotIn(self.KOD, " ".join(argv))
+        self.assertTrue(wynik["szczegoly"]["kompletnie"])
+        self.assertIn("zapisane kopie: 3 z 3", wynik["komunikat"])
+        self.assertEqual(config_accounts_oauth._PRZEBIEGI, {})
+
+    def test_wyniki_i_dziennik_bez_kodu_weryfikatora_i_tokenu(self) -> None:
+        wynik_startu = self.start()
+        weryfikator = config_accounts_oauth._PRZEBIEGI[wynik_startu["przebieg"]].weryfikator
+        wynik = self.koniec(wynik_startu["przebieg"], self.KOD)
+        tekst = json.dumps(wynik, ensure_ascii=False)
+        dziennik = " ".join(w for _, w in self.wpisy) + "".join(p.read_text(encoding="utf-8") for p in (self.katalog / "logi").rglob("*") if p.is_file())
+        for tajne in (self.KOD, weryfikator, NOWY, HASLO):
+            self.assertNotIn(tajne, tekst)
+            self.assertNotIn(tajne, dziennik)
+        self.assertIn("model-account-oauth-finish", dziennik)
+
+    def test_przebieg_jest_jednorazowy(self) -> None:
+        przebieg = self.start()["przebieg"]
+        self.koniec(przebieg, self.KOD)
+        self.assertEqual(self.kod_bledu(self.akcje.przygotuj, self.zadanie_konca(przebieg, self.KOD), "10.0.0.1"), "przebieg-wygasl")
+
+    def test_odrzucona_wymiana_zuzywa_przebieg_i_nie_powtarza_kodu(self) -> None:
+        przebieg = self.start()["przebieg"]
+        self.pomocnik.kod_set = 4
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.koniec(przebieg, self.KOD)
+        self.assertIn("invalid_grant", kontekst.exception.komunikat)
+        self.assertNotIn(self.KOD, kontekst.exception.komunikat)
+        self.assertEqual(config_accounts_oauth._PRZEBIEGI, {})
+
+    def test_przebieg_innego_konta_i_zle_cele(self) -> None:
+        przebieg = self.start("account-1")["przebieg"]
+        self.assertEqual(self.kod_bledu(self.akcje.przygotuj, self.zadanie_konca(przebieg, self.KOD, "account-2"), "10.0.0.1"), "zle-zadanie")
+        for cel in ({"konto": "account-1"}, {"konto": "account-1", "przebieg": "../x"}, {"konto": "account-1", "przebieg": 5}, {"konto": "account-1", "przebieg": przebieg, "x": 1}):
+            zadanie = self.zadanie_konca(przebieg, self.KOD, "account-1")
+            zadanie["cel"] = cel
+            self.assertEqual(self.kod_bledu(self.akcje.przygotuj, zadanie, "10.0.0.1"), "zle-zadanie")
+
+    def test_przebieg_wygasa(self) -> None:
+        przebieg = self.start()["przebieg"]
+        pozniej = config_accounts_oauth.TERAZ() + config_accounts_oauth.CZAS_PRZEBIEGU_S + 5
+        with mock.patch.object(config_accounts_oauth, "TERAZ", lambda: pozniej):
+            self.assertEqual(self.kod_bledu(self.akcje.przygotuj, self.zadanie_konca(przebieg, self.KOD), "10.0.0.1"), "przebieg-wygasl")
+
+    def test_nowy_start_tego_samego_konta_zastepuje_poprzedni_a_liczba_jest_ograniczona(self) -> None:
+        pierwszy = self.start("account-1")["przebieg"]
+        drugi = self.start("account-1")["przebieg"]
+        self.assertNotIn(pierwszy, config_accounts_oauth._PRZEBIEGI)
+        self.assertIn(drugi, config_accounts_oauth._PRZEBIEGI)
+        for i in range(config_accounts_oauth.MAKS_PRZEBIEGOW - 1):
+            nazwa = f"zapas-{i:08d}"
+            config_accounts_oauth._PRZEBIEGI[nazwa] = config_accounts_oauth.Przebieg(nazwa, f"inne-{i}", "v", "s", config_accounts_oauth.TERAZ())
+        with self.assertRaises(BladAkcji):
+            config_accounts_oauth.rozpocznij_przebieg("account-3")
+
+    def test_postac_kodu(self) -> None:
+        stan = "S" * 43
+        self.assertEqual(config_accounts_oauth.waliduj_kod("  " + self.KOD + "#" + stan + "\n"), self.KOD + "#" + stan)
+        self.assertEqual(config_accounts_oauth.waliduj_kod("https://platform.claude.com/oauth/code/callback?code=" + self.KOD + "&state=" + stan), self.KOD + "#" + stan)
+        for zly in (None, 5, "", "krotki", "kod z spacja 1234567890", self.KOD + "#", self.KOD + "#za-krotki", "a" * 600, "kod;rm -rf 1234567890"):
+            with self.assertRaises(BladAkcji) as kontekst:
+                config_accounts_oauth.waliduj_kod(zly)
+            if isinstance(zly, str) and len(zly) > 5:
+                self.assertNotIn(zly, kontekst.exception.komunikat)
+
+    def test_pomocnik_niedostepny_to_czytelny_blad(self) -> None:
+        przebieg = self.start()["przebieg"]
+        with mock.patch.object(config_accounts, "URUCHOM", lambda argv, wejscie, limit: (1, b"", b"sudo: a password is required\n")):
+            with self.assertRaises(BladAkcji) as kontekst:
+                self.koniec(przebieg, self.KOD)
+        self.assertIn("sudo", kontekst.exception.komunikat)
+
+
 class Interfejs(unittest.TestCase):
     def test_widok_w_pakiecie_na_zadanie_a_nie_w_stronie_glownej(self) -> None:
         self.assertIn("komponenty/config-accounts/config-accounts.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
@@ -272,6 +427,20 @@ class Interfejs(unittest.TestCase):
         pakiet = zloz_pakiet(SZABLON / "index.html", "narzedzia")
         self.assertIn("kontekstOdsloniecia", pakiet)
         self.assertIn("pobierzKontaModelu", pakiet)
+        for funkcja in ("kontekstStartuOauth", "kontekstKoncaOauth", "blokRaportuZapisu", "polaEtykiety"):
+            self.assertIn(funkcja, pakiet)
+        self.assertNotIn("kontekstStartuOauth", zloz_szablon(SZABLON / "index.html"))
+
+    def test_akcje_oauth_opisane_w_historii_napraw(self) -> None:
+        js = (SZABLON / "komponenty/historia-napraw/historia-napraw.js").read_text(encoding="utf-8")
+        for akcja in config_accounts_akcje.AKCJE:
+            self.assertIn(f'"{akcja}"', js)
+
+    def test_strona_nie_przechowuje_kodu_ani_tokenu_w_pamieci_trwalej(self) -> None:
+        js = (SZABLON / "komponenty/config-accounts/config-accounts.js").read_text(encoding="utf-8")
+        self.assertIn("sekret: kod", js)
+        self.assertNotIn("localStorage", js)
+        self.assertNotIn("sessionStorage", js)
 
     def test_arkusz_tylko_z_przedrostkiem_i_bez_important(self) -> None:
         css = (SZABLON / "komponenty/config-accounts/config-accounts.css").read_text(encoding="utf-8")

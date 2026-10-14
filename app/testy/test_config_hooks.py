@@ -542,9 +542,9 @@ class AkcjeZHaslem(PodstawaAkcji):
             self.assertEqual(self.kod_bledu(self.akcje.wykonaj, {"token": token, "haslo": HASLO}, "10.0.0.1", zalogowany=True), "haslo-zablokowane")
 
     def test_liczba_akcji_panelu_wzrosla_z_59_do_61(self) -> None:
-        # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) = 75.
-        self.assertEqual(len(modul_akcji.AKCJE), 75)
-        self.assertEqual(len(set(modul_akcji.AKCJE)), 75)
+        # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
+        self.assertEqual(len(modul_akcji.AKCJE), 77)
+        self.assertEqual(len(set(modul_akcji.AKCJE)), 77)
         self.assertIn("rules-kill-switch", modul_akcji.AKCJE)
         self.assertIn("rule-resume", modul_akcji.AKCJE)
 
