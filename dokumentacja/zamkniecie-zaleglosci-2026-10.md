@@ -23,3 +23,7 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 
 **Wniosek dla kontroli po wydaniu (F-B4):** próg ostrzeżenia i powrotu automatycznego liczyć od pamięci procesów (`anon` + jądro z `memory.stat`), nie od `MemoryCurrent`; pamięć podręczną plików pokazywać osobno.
 **Poza programem:** `MemoryMax=768 MiB` w jednostce usługi jest ustawieniem serwera (repozytorium konfiguracji); zmiana limitu nie należy do tej fazy.
+
+## Z09 — poczta wysyłkowa: nadawca
+**Stan 14.10.2026:** nadawca ustalony — `noreply@danaco-group.pl` przez `mail.danaco-group.pl:587` (STARTTLS). Serwer poczty Stalwart działa na danaco-server (`danaco-mail-server.service` aktywna; nasłuch 25, 465, 587; API zarządzania 127.0.0.1:2580). Wysyła tylko serwer naprawczy; hasło nadawcy jest w pliku 0600 (`poczta.haslo`) w katalogu sekretów, wartość nie jest zapisana w repozytorium ani tutaj.
+**Dowód:** `ss -Hltn` na danaco-server pokazuje porty 25, 465, 587 i 127.0.0.1:2580; `getent hosts mail.danaco-group.pl` → 193.70.46.37; `diagnostic-config/ustawienia-danaco-server.json` (klucz `poczta`). Dawny opis „Stalwart na danaco-system” w `rozbudowa.md` poprawiony.

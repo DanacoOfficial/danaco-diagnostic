@@ -17,8 +17,10 @@ podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
   urządzenia Windows Hello, zalogowane urządzenia.
 - Wykonuje jedna sesja, etap po etapie, z zapisem stanu na bieżąco.
 - Kod w repozytorium `DanacoGroup/danaco-diagnostic` (prywatne, GitHub tylko jako repozytorium).
-- Poczta: wysyłka z `noreply@danaco-group.pl` przez pocztę firmową (`mail.danaco-group.pl`, dziś Stalwart
-  „Danaco Hotmail” na danaco-system, docelowo danaco-server). Poczty Nexusa na danaco-nexus nie używać.
+- Poczta: wysyłka z `noreply@danaco-group.pl` przez pocztę firmową (`mail.danaco-group.pl:587`). Stan 14.10.2026: serwer
+  poczty Stalwart działa na danaco-server (usługa `danaco-mail-server`, porty 25, 465, 587, API zarządzania na 127.0.0.1:2580);
+  wysyła wyłącznie serwer naprawczy (danaco-server), a hasło nadawcy leży w pliku 0600 w katalogu sekretów (`poczta.haslo`).
+  Poczty Nexusa na danaco-nexus nie używać.
   Danaco Console też wysyła z tego konta; przy powrocie do tamtego projektu przepnie się na własną domenę.
 
 ## Etapy
