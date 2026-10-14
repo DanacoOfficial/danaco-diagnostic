@@ -1,4 +1,6 @@
-"""Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji (ustawienie `sesje`, np. /danaco-nexus/danaco-users/sessions)."""
+"""Sesje Claude Code i agentów: procesy z tabeli procesów oraz katalogi sesji (ustawienie `sesje` = katalog użytkowników serwera,
+np. /danaco-nexus/danaco-users; układ W3, P7.2: `<dom konta>/sessions/danaco-<projekt>/[<asystent>/]<data>-<id>/`, podagenci w tle
+w `podagenci/` katalogu sesji rodzica; domy w `danaco-users/<konto>` i `danaco-users/<grupa>/<konto>`)."""
 
 import json
 import os
@@ -33,6 +35,40 @@ MIN_CPU_AKTYWNEJ_PROC = 0.5
 MAKS_ROZBIEZNOSC_STARTU_S = 180
 # Czas „utworzono” w sesja.json jest obcięty do pełnej sekundy, a start procesu liczony z btime ma ułamek sekundy.
 TOLERANCJA_STARTU_S = 2
+WZOR_NAZWY_KATALOGU_SESJI = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$")
+WZOR_NAZWY_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+
+
+def katalogi_sesji_kont(korzen: Path, limit: int = 20000) -> list[tuple[str, Path]]:
+    """Pary (konto, katalog sesji) w układzie W3 (P7.2): domy `korzen/<konto>/sessions` i `korzen/<grupa>/<konto>/sessions`, w nich
+    `<projekt>/<data>-<id>`, `<projekt>/<asystent>/<data>-<id>` i podagenci `<…>/<data>-<id>/podagenci/<data>-<id>`. Dowiązania
+    pomijane (każdy katalog raz, pod ścieżką rzeczywistą); `limit` ogranicza liczbę wyników."""
+    def katalogi(sciezka: Path) -> list[Path]:
+        try:
+            return sorted(w for w in sciezka.iterdir() if w.is_dir() and not w.is_symlink())
+        except OSError:
+            return []
+
+    domy: list[Path] = []
+    for wpis in katalogi(korzen):
+        if (wpis / "sessions").is_dir():
+            domy.append(wpis)
+        else:
+            domy += [d for d in katalogi(wpis) if WZOR_NAZWY_KONTA.fullmatch(d.name) and (d / "sessions").is_dir()]
+    def sesja(katalog: Path) -> bool:
+        return WZOR_NAZWY_KATALOGU_SESJI.fullmatch(katalog.name) is not None or (katalog / "sesja.json").is_file()
+
+    wynik: list[tuple[str, Path]] = []
+    for dom in domy:
+        for projekt in katalogi(dom / "sessions"):
+            for wpis in katalogi(projekt):
+                # Katalog asystenta (bez sesja.json i bez nazwy <data>-<id>) jest kontenerem: sesje to jego podkatalogi.
+                for katalog in [wpis] if sesja(wpis) else [d for d in katalogi(wpis) if sesja(d)]:
+                    wynik.append((dom.name, katalog))
+                    wynik += [(dom.name, p) for p in katalogi(katalog / "podagenci") if sesja(p)]
+                    if len(wynik) >= limit:
+                        return wynik[:limit]
+    return wynik
 
 
 def tekst_sekcji(tekst: str, tytul: str) -> str | None:
@@ -133,16 +169,7 @@ def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
     if stan.pobrano and teraz - stan.pobrano < ODSWIEZANIE_KATALOGU_S:
         return stan.rekordy
     rekordy = []
-    try:
-        konta = sorted(w for w in k.ustawienia.sesje.iterdir() if w.is_dir())
-    except OSError:
-        konta = []
-    for konto in konta:
-        try:
-            katalogi = sorted(w for w in konto.iterdir() if w.is_dir())
-        except OSError:
-            continue
-        for katalog in katalogi:
+    for konto, katalog in katalogi_sesji_kont(k.ustawienia.sesje):
             try:
                 dane = json.loads((katalog / "sesja.json").read_text(encoding="utf-8"))
             except (OSError, ValueError):
@@ -150,7 +177,7 @@ def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
             if not isinstance(dane, dict):
                 dane = {}
             rekordy.append({
-                "konto": konto.name,
+                "konto": konto,
                 "katalog": str(katalog),
                 "identyfikator": dane.get("session_id"),
                 "nazwa": dane.get("nazwa"),

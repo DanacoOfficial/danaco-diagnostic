@@ -32,7 +32,8 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 # sesje jawnie, a te wartości obowiązują tylko przy ich braku.
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
-SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users" / "sessions"
+# Katalog użytkowników serwera: katalogi sesji leżą w domach kont (<dom>/sessions/danaco-<projekt>/…, P7.2, W3).
+SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users"
 # Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera (/etc/danaco/secrets/danaco-diagnostic, prawdziwy
 # katalog, bez dowiązań); serwer bez katalogu sekretów Danaco (dodany ze strony) trzyma je w /etc/danaco/danaco-diagnostic.
 # Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.

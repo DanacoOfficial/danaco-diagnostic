@@ -24,7 +24,7 @@ class TestSesji(PrzypadekZKatalogiem):
         self.sesje = self.katalog / "sesje"
 
     def sesja(self, konto: str, katalog: str, **pola) -> None:
-        sciezka = self.sesje / konto / katalog
+        sciezka = self.sesje / konto / "sessions" / "danaco-server" / katalog   # układ W3 (P7.2)
         sciezka.mkdir(parents=True)
         (sciezka / "sesja.json").write_text(json.dumps(pola), encoding="utf-8")
 
@@ -101,7 +101,7 @@ class TestSesji(PrzypadekZKatalogiem):
         proces.cpu_10min = 2.0
         self.assertTrue(sesje.czy_aktywna(k, proces))
         proces.cpu_10min = 0.1
-        transkrypt = self.sesje / "admin" / "2026-10-04-eeeeeeee" / "transkrypt.jsonl"
+        transkrypt = self.sesje / "admin" / "sessions" / "danaco-server" / "2026-10-04-eeeeeeee" / "transkrypt.jsonl"
         transkrypt.write_text("{}\n", encoding="utf-8")
         k.poprzednia.clear()
         self.assertTrue(sesje.czy_aktywna(k, proces))
