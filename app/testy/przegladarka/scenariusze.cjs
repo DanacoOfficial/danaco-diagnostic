@@ -2788,6 +2788,8 @@ async function scenariuszKontenerow(przegladarka) {
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("numer 29");
   await strona.locator('button:text-is("Pobierz dziennik"), button[data-tekst="Pobierz dziennik"]').click();
   await strona.waitForFunction(() => !/numer 299\b/.test(document.querySelector("#widok").textContent) || /numer 290/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
+  // Warunek wyżej bywa spełniony jeszcze przed wysłaniem zapytania (wiersz „numer 290” jest już na stronie), więc czekamy na samo zapytanie z filtrem.
+  for (const koniec = Date.now() + 8000; Date.now() < koniec && ((await licznik()).ostatniOdczytZarzadzania.parametry || {}).wiersze !== 50;) await new Promise((r) => setTimeout(r, 100));
   const filtr = (await licznik()).ostatniOdczytZarzadzania.parametry;
   wynik("kontenery: liczba wierszy i szukany tekst idą do usługi", filtr.wiersze === 50 && filtr.szukaj === "numer 29", JSON.stringify(filtr));
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("tego nie ma");
