@@ -245,6 +245,8 @@ class Akcje:
             if not dostepne:
                 raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
             lokalnie = serwer == self.ustawienia.serwer
+            if not lokalnie and akcja in akcje_zarzadzania.TYLKO_LOKALNIE:
+                raise BladAkcji("cel-niedozwolony", f"Tę akcję wykonuje się w panelu serwera {serwer} (wymaga tam ponownego hasła).")
             with dane_zadania(zrodlo):
                 opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
             token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret)
@@ -308,6 +310,8 @@ class Akcje:
             akcja, tryb = dane.get("akcja"), dane.get("tryb")
             if akcja not in AKCJE:
                 raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
+            if akcja in akcje_zarzadzania.TYLKO_LOKALNIE:
+                raise BladAkcji("cel-niedozwolony", "Ta akcja nie przechodzi kanałem podpisanym: wymaga hasła w panelu tego serwera.")
             cel = WALIDATORY_CELU[akcja](dane.get("cel"))
             if tryb not in ("przygotuj", "wykonaj") or (tryb == "przygotuj" and akcja in AKCJE_ODCZYTU):
                 raise _zle_zadanie("Nieznany tryb polecenia.")

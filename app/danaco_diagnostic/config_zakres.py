@@ -18,7 +18,7 @@ from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits")
+RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "model-accounts")
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
@@ -28,6 +28,8 @@ PLIK_LIMITOW = "danaco-serwer-config/hooks/work-mode/limits.json"
 # Reguły hooków edytowane w panelu (F-B2): plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
 PLIK_REGUL_HOOKOW = "danaco-serwer-config/hooks/work-mode/hook-rules.json"
 PLIK_POTRZEB_HOOKOW = "danaco-serwer-config/hooks/work-mode/hook-rules.needs.json"
+# Konta modelu (widok „Konta modelu”): kolejność, próg i interwały, reguły wyboru konta, etykiety kont.
+PLIKI_KONT_MODELU = tuple(f"danaco-serwer-config/model-accounts/{p}" for p in ("config.json", "rules.json", "labels.json"))
 SERWERY = ("danaco-server", "danaco-nexus")
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
@@ -61,6 +63,7 @@ DOZWOLONE = {
     "podagenci": (re.compile("^" + re.escape(PLIK_PODAGENTOW) + r"\Z"),),
     "limits": (re.compile("^" + re.escape(PLIK_LIMITOW) + r"\Z"),),
     "hook-rules": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in (PLIK_REGUL_HOOKOW, PLIK_POTRZEB_HOOKOW)),
+    "model-accounts": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in PLIKI_KONT_MODELU),
 }
 
 

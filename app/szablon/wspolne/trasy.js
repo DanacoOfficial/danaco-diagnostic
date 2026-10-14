@@ -21,7 +21,7 @@ const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadan
 
 export const KARTY_KOSZTOW = ["konta", "zuzycie", "limity"];
 
-const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
 
 export function segment(t) {
   return encodeURIComponent(String(t));
@@ -54,6 +54,8 @@ export function adresWydan() { return "#/wydania"; }
 export function adresZlecen() { return "#/zlecenia"; }
 
 export function adresKosztow(karta) { return "#/koszty" + (karta && karta !== "konta" ? "/" + karta : ""); }
+
+export function adresKontModelu() { return "#/konta-modelu"; }
 
 export function adresMiejscaConfig(identyfikator, edycja) { return "#/danaco-config/miejsce/" + segment(identyfikator) + (edycja ? "/edycja" : ""); }
 
@@ -152,6 +154,7 @@ function rozbierzTrase(hash) {
   if (cz[0] === "odwiedziny") return rozbierzOdwiedziny(cz, zapytanieAdresu, brak);
   if (cz[0] === "wydania" && cz.length === 1) return { widok: "wydania", klucz: "wydania" };
   if (cz[0] === "zlecenia" && cz.length === 1) return { widok: "zlecenia", klucz: "zlecenia" };
+  if (cz[0] === "konta-modelu" && cz.length === 1) return { widok: "konta-modelu", klucz: "konta-modelu" };
   if (cz[0] === "koszty" && cz.length <= 2) {
     const karta = cz[1] || "konta";
     return KARTY_KOSZTOW.includes(karta) ? { widok: "koszty", karta, klucz: "koszty|" + karta } : brak;

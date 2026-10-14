@@ -17,7 +17,7 @@ import stat
 import time
 from typing import Any
 
-from . import config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, eksplorator
+from . import config_accounts, config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, eksplorator
 from .config_git import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
@@ -31,6 +31,7 @@ from .uwierzytelnianie import BladAkcji
 ETYKIETY_RODZAJOW = {
     "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
     "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków", "limits": "Limity pracy",
+    "model-accounts": "Konta modelu",
 }
 DOMYSLNY_LIMIT_HISTORII = 30
 MAKS_LIMIT_HISTORII = 200
@@ -59,6 +60,8 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
         return config_limits.zbuduj_limity(k, u, zadanie)
     if rodzaj == "hook-rules":
         return config_hooks.build_hooks(k, u, zadanie)
+    if rodzaj == "model-accounts":
+        return config_accounts.build_accounts(k, u, zadanie)
     raise BladAkcji("zle-zadanie", f"Rodzaj zmiany to jeden z: {', '.join(z.RODZAJE)}.")
 
 

@@ -7,7 +7,7 @@ dzienniku napraw. Treść zmiany nie jest częścią akcji: akcja wskazuje propo
 
 from typing import Any
 
-from . import config_hooks, config_polityka, config_zakres, config_zapis, config_zasoby
+from . import config_accounts, config_hooks, config_polityka, config_zakres, config_zapis, config_zasoby
 from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
@@ -77,7 +77,12 @@ def _zmiana_pola(roznica: dict[str, Any]) -> str:
 
 
 def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> bool:
-    """Zapis i cofnięcie zmiany reguł hooków dotykającej straży krytycznej (`criticality: guard`) wymagają ponownego hasła Danaco Official."""
+    """Zapis i cofnięcie zmiany reguł hooków dotykającej straży krytycznej (`criticality: guard`) wymagają ponownego hasła Danaco Official;
+    zapis i cofnięcie reguł kont modelu (`model-accounts`) — zawsze."""
+    if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_accounts.RODZAJ}/"):
+        return True
+    if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) == f"{config_accounts.RODZAJ}/{config_accounts.IDENTYFIKATOR}":
+        return True
     if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_hooks.RODZAJ}/"):
         return config_hooks.proposal_requires_password(ustawienia, config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"]))
     if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) == f"{config_hooks.RODZAJ}/{config_hooks.IDENTYFIKATOR}":
@@ -101,7 +106,7 @@ def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcj
         "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie." if propozycja["rodzaj"] != "nowe-miejsce"
         else "Założenia miejsca panel nie cofa (usuwanie plików wymaga osobnej zgody właściciela).",
         [("Zakres", f"{etykieta}: {propozycja['zakres_id']}"), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), ("Pliki", ", ".join(propozycja["pliki"])[:300]), *zmiany],
-        wymaga_hasla=config_hooks.proposal_requires_password(ustawienia, propozycja),
+        wymaga_hasla=propozycja["rodzaj"] == config_accounts.RODZAJ or config_hooks.proposal_requires_password(ustawienia, propozycja),
     )
 
 
