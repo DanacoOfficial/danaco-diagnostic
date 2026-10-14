@@ -200,9 +200,18 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     wynik[nazwa] = _porownaj(nazwa, "narzędzia", oczekiwane.get("narzedzia"), flagi.get("narzedzia"), "brak --tools: pełny zestaw narzędzi wbudowanych")
 
     nazwa = "serwery MCP"
+    mcp_aplikacji = [s for s in (((miejsce.get("pliki") or {}).get("narzedzia.json") or {}).get("mcp_aplikacji") or []) if isinstance(s, str)]
     # Nowy układ: `--strict-mcp-config` wynika z `narzedzia.mcp_tylko_z_miejsca`, więc jego brak to niezgodność tylko wtedy, gdy miejsce flagi wymaga.
     if not flagi.get("strict_mcp") and (oczekiwane.get("strict_mcp") or not nowy):
         wynik[nazwa] = _niezgodny(nazwa, "brak --strict-mcp-config: Code CLI czyta serwery MCP spoza miejsca")
+    elif (
+        mcp_aplikacji
+        and set(oczekiwane.get("mcp_config", [])) <= set(flagi.get("mcp_config", []))
+        and set(flagi.get("mcp_config", [])) - set(oczekiwane.get("mcp_config", []))
+    ):
+        # Serwery hostowane przez aplikację (`narzedzia.json` › `mcp_aplikacji`) dostarcza aplikacja własnym plikiem konfiguracji MCP
+        # (e-kancelaria/lexaipro: lex-baza-prawa); miejsce je dopuszcza, więc dodatkowy plik obok plików miejsca nie jest odstępstwem.
+        wynik[nazwa] = _zgodny(nazwa, "serwery miejsca i serwery hostowane przez aplikację: " + ", ".join(mcp_aplikacji))
     elif sorted(flagi.get("mcp_config", [])) != sorted(oczekiwane.get("mcp_config", [])):
         wynik[nazwa] = _niezgodny(nazwa, f"plik MCP: {flagi.get('mcp_config')!r} zamiast {oczekiwane.get('mcp_config')!r}")
     elif not flagi.get("strict_mcp"):

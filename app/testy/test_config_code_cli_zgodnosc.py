@@ -279,6 +279,17 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         ocena = self.ocen(self.uruchomienie(argv=self.argv()))
         self.assertEqual((self.niezgodne(ocena), self.wyniki(ocena)["serwery MCP"]), ({}, "zgodny"))
 
+    def test_plik_mcp_aplikacji_jest_zgodny_tylko_dla_serwerow_aplikacji_miejsca(self) -> None:
+        """e-kancelaria/lexaipro: silnik dokłada własny plik serwera lex-baza-prawa obok plików miejsca."""
+        dodatkowy = ["--mcp-config", "/etc/danaco/secrets/aplikacja/mcp-lex.json"]
+        self.assertIn("plik MCP", self.niezgodne(self.ocen(self.uruchomienie(argv=self.argv(dodatkowy))))["serwery MCP"])
+        self.pliki["narzedzia.json"]["mcp_aplikacji"] = ["lex-baza-prawa"]
+        self.pliki["narzedzia.json"]["mcp"] = ["mcp__lex-baza-prawa"]
+        self.zbuduj()
+        ocena = self.ocen(self.uruchomienie(argv=self.argv(dodatkowy)))
+        self.assertEqual(self.wyniki(ocena)["serwery MCP"], "zgodny")
+        self.assertNotIn("serwery MCP", self.niezgodne(ocena))
+
     def test_zmienne_usuwane_przez_miejsce_nie_moga_byc_w_srodowisku_procesu(self) -> None:
         self.pliki["zmienne.json"] = {"ustaw": {}, "usun": ["ANTHROPIC_BASE_URL"]}
         self.zbuduj()
