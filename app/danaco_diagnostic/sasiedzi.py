@@ -35,12 +35,16 @@ def _opcja_gniazda(gniazdo: Path) -> str:
     return 'ControlPath="' + str(gniazdo).replace("%", "%%") + '"'
 
 
+def _dziala_jako_root() -> bool:
+    return os.geteuid() == 0
+
+
 def jako_konto(konto: str) -> list[str]:
     """Początek polecenia zmieniającego tożsamość na `konto`: setpriv dla roota, `sudo -n -u` dla usługi bez CAP_SETUID.
 
     Usługa panelu działa na koncie bez CAP_SETUID/CAP_SETGID (zmiana konta wyłącznie przez sudo), więc setpriv kończyłby się
     błędem „setresuid failed” (kod 127), który wyglądałby jak brak programu na serwerze."""
-    if os.geteuid() == 0:
+    if _dziala_jako_root():
         return ["setpriv", "--reuid", konto, "--regid", konto, "--init-groups"]
     return ["sudo", "-n", "-u", konto]
 
