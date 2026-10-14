@@ -295,8 +295,15 @@ async function kosz(strona, serwer) {
     await strona.locator("#serwer-nowy-nazwa").fill("e2e-proba");
     await strona.locator("#serwer-nowy-adres").fill("192.0.2.10");
     await strona.locator("#serwer-nowy-adres").press("Enter");
-    await strona.locator(".serwery-dodawanie-klucz-publiczny pre").waitFor({ timeout: 90000 });
-    wynik("dodawanie: serwer bez dostępu SSH pokazuje klucz do dopisania", /^ssh-/.test(await strona.locator(".serwery-dodawanie-klucz-publiczny pre").innerText()));
+    // Wynik próby to komunikat błędu SSH; klucz do dopisania pokazuje usługa tylko wtedy, gdy konto SSH serwera ma jakikolwiek klucz
+    // (konto bez kluczy w ~/.ssh nie ma czego pokazać — to stan środowiska, nie błąd wersji).
+    await strona.locator("[role=alert].pole-blad").first().waitFor({ timeout: 90000 });
+    wynik("dodawanie: serwer bez dostępu SSH kończy się komunikatem o logowaniu SSH", /SSH/.test(await strona.locator("[role=alert].pole-blad").first().innerText()));
+    if (await strona.locator(".serwery-dodawanie-klucz-publiczny pre").count()) {
+      wynik("dodawanie: pokazany klucz do dopisania jest kluczem publicznym", /^ssh-/.test(await strona.locator(".serwery-dodawanie-klucz-publiczny pre").innerText()));
+    } else {
+      console.log("UWAGA konto SSH serwera nie ma klucza w ~/.ssh — klucza do dopisania nie ma czego pokazać (sprawdza to test przeglądarkowy z kluczem próbnym)");
+    }
     await strona.screenshot({ path: path.join(zrzuty, "e2e-dodawanie.png"), fullPage: true });
     await strona.locator("#przycisk-wyloguj").click();
     await strona.locator("#logowanie-haslo").waitFor({ timeout: 30000 });

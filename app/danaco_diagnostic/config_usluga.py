@@ -11,7 +11,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_historia, config_instrukcje, config_katalog, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
+from . import config_historia, config_hooks, config_instrukcje, config_katalog, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
 from .config_kod import SkanerKodu
 from .config_przechwytywanie import Przechwytywanie
 from .config_rejestr import wczytaj_wyjatki
@@ -121,6 +121,32 @@ class DanacoConfigUslugi:
             return config_limits.odczytaj_limity(self._ustawienia())
         except BladAkcji as blad:
             return {"blad": blad.komunikat, "pola": [], "wartosci": {}}
+
+    # --- edytor hooków (F-B2): odczyty stanu i reguł, walidacja i próby przez CLI silnika ---
+
+    def hooki(self) -> dict[str, Any]:
+        return config_hooks.read_hooks(self._ustawienia())
+
+    def hooki_zasieg(self) -> dict[str, Any]:
+        return config_hooks.scope(self._ustawienia())
+
+    def hooki_dziennik(self, regula: str | None, od: str | None) -> dict[str, Any]:
+        return config_hooks.journal(self._ustawienia(), regula, od)
+
+    def hooki_powiadomienia(self, od: str | None) -> dict[str, Any]:
+        return config_hooks.notifications(self._ustawienia(), od)
+
+    def hooki_proba_24h_wynik(self, identyfikator: Any) -> dict[str, Any]:
+        return config_hooks.trial_24h_result(self._kontekst(), self._ustawienia(), identyfikator)
+
+    def hooki_walidacja(self, zadanie: dict[str, Any]) -> dict[str, Any]:
+        return config_hooks.validate(self._kontekst(), self._ustawienia(), zadanie)
+
+    def hooki_proba(self, zadanie: dict[str, Any]) -> dict[str, Any]:
+        return config_hooks.trial(self._kontekst(), self._ustawienia(), zadanie)
+
+    def hooki_proba_24h(self, zadanie: dict[str, Any]) -> dict[str, Any]:
+        return config_hooks.trial_24h(self._kontekst(), self._ustawienia(), zadanie)
 
     def szablony(self) -> dict[str, Any]:
         return config_nowe_miejsce.lista_szablonow(self._ustawienia())

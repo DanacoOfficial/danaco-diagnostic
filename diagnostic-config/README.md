@@ -27,6 +27,7 @@ z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji 
 | `ustawienia-danaco-data.json` | wartości startowe danaco-data (VPS bez sieci prywatnej; stan i naprawy przez SSH z serwera naprawczego) | admin | tak |
 | `ustawienia-nowy-serwer.json` | wartości startowe serwera dodanego ze strony (przycisk „Dodaj serwer”; serwer naprawczy dostaje od instalatora opcją `--serwer-akcji`); interfejs publiczny wykrywa instalator, kosz i sesje program wyznacza z katalogu głównego serwera (`/<serwer>/danaco-trash`, `/<serwer>/danaco-user/sessions`) | admin | tak |
 | `code-cli-config-variables.json` | specyfikacja 92 zmiennych Code CLI 2.1.296 z wynikami pomiarów (pierwsza wersja; część opisów poprawiona w wykazie) | admin | tak |
+| `hook-rules.schema.json` | kopia schematu reguł hooków (draft 2020-12) ze specyfikacji PB §B1.3, używana przez edytor hooków, gdy `danaco-config` nie ma jeszcze własnego pliku `hooks/work-mode/hook-rules.schema.json`; panel czyta najpierw plik z `danaco-config` | admin | tak |
 | `code-cli-config-index.json` | pełny wykaz konfiguracji Code CLI 2.1.296 (1178 pozycji: zmienne, klucze ustawień, flagi, hooki, narzędzia, pola profilu i miejsca) z obecnymi wartościami obu serwerów i zaleceniami Danaco; źródło interfejsu zmiennych w panelu | `dokumentacja/danaco-code-cli-config/zrodla/buduj-wykaz.py` | tak |
 
 ## Sprzątanie

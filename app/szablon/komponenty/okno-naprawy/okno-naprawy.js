@@ -104,6 +104,7 @@ export const KOMUNIKATY_BLEDOW = {
   "serwer-wylaczony": "Ten serwer jest oznaczony jako wyłączony, więc terminal jest niedostępny.",
   "zle-haslo": "Hasło jest nieprawidłowe. Wpisz je jeszcze raz.",
   "haslo-nieustawione": "Hasło właściciela nie jest jeszcze ustawione na serwerze.",
+  "haslo-wymagane": "Ta zmiana dotyka straży krytycznej, więc wymaga ponownego podania hasła Danaco Official. Otwórz zapis jeszcze raz i wpisz hasło.",
   "za-duzo-prob": "Było za dużo błędnych prób wpisania hasła, więc naprawy są chwilowo zablokowane.",
   "haslo-zablokowane": "Logowanie jest zablokowane po 5 błędnych hasłach. Ustaw nowe hasło linkiem z e-maila albo przez „Nie pamiętam hasła”.",
   "bilet-niewazny": "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.",
@@ -222,7 +223,10 @@ function rysujOkno(faza, dane) {
           wierszOceny("Co się stanie", coSieStanie.map((t) => h("p", null, t)), "co"),
           wierszOceny("Ryzyko", [ryzykoPlakietka(poziom), h("p", null, powodRyzyka)], "ryzyko"),
           wierszOceny("Czy można cofnąć", h("p", null, odwracalne ? [h("strong", null, odwracalne + ". "), cofniecie] : cofniecie), "cofniecie")),
-        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null),
+        ostrzezenia.length ? h("ul", { klasa: "okno-naprawy-lista-ostrzezen" }, ostrzezenia.map((t) => h("li", null, ikona("uwaga"), h("span", null, t)))) : null,
+        odp && odp.wymaga_hasla === true ? h("div", { klasa: "pole okno-naprawy-haslo", klucz: "okno-haslo" },
+          h("label", { for: "okno-haslo" }, "Hasło Danaco Official (straż krytyczna)"),
+          h("input", { type: "password", id: "okno-haslo", name: "haslo", autocomplete: "current-password", required: "", opis: "Ta zmiana dotyka straży krytycznej, więc wymaga ponownego podania hasła. Hasło nie jest nigdzie zapisywane." })) : null),
       h("div", { klasa: "okno-stopka" },
         h("span", { klasa: "okno-odliczanie", id: "okno-odliczanie" }),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"),
@@ -370,9 +374,12 @@ function procesJuzZakonczony(b) {
 async function wykonajAkcje() {
   if (OKNO.zajete) return;
   const token = OKNO.odpowiedz && OKNO.odpowiedz.token;
+  const polaHasla = id("okno-haslo");
+  const haslo = polaHasla ? polaHasla.value : null;
+  if (polaHasla && !haslo) { polaHasla.focus(); return; }
   OKNO.zajete = true;
   rysujOkno("wykonywanie");
-  const odp = await zadanieUslugi("/api/akcje/wykonaj", { token }, CZAS.limitAkcja);
+  const odp = await zadanieUslugi("/api/akcje/wykonaj", haslo ? { token, haslo } : { token }, CZAS.limitAkcja);
   OKNO.zajete = false;
   app.dziennik.pobrano = 0;
   for (const wpis of Object.values(app.dostep)) wpis.pobrano = 0;

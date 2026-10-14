@@ -7,7 +7,7 @@ dzienniku napraw. Treść zmiany nie jest częścią akcji: akcja wskazuje propo
 
 from typing import Any
 
-from . import config_polityka, config_zakres, config_zapis, config_zasoby
+from . import config_hooks, config_polityka, config_zakres, config_zapis, config_zasoby
 from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
@@ -76,6 +76,15 @@ def _zmiana_pola(roznica: dict[str, Any]) -> str:
     return f"{_pokaz(roznica['bylo'])}{f' (poziom: {poziom_bylo})' if ze_zmiana_poziomu else ''} → {_pokaz(roznica['jest'])}{f' (poziom: {poziom_jest})' if ze_zmiana_poziomu else ''}"
 
 
+def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> bool:
+    """Zapis i cofnięcie zmiany reguł hooków dotykającej straży krytycznej (`criticality: guard`) wymagają ponownego hasła Danaco Official."""
+    if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_hooks.RODZAJ}/"):
+        return config_hooks.proposal_requires_password(ustawienia, config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"]))
+    if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) == f"{config_hooks.RODZAJ}/{config_hooks.IDENTYFIKATOR}":
+        return config_hooks.commit_requires_password(ustawienia, cel["commit"])
+    return False
+
+
 def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
     propozycja = config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"])
     if config_zasoby.zakres(propozycja["rodzaj"], propozycja["zakres_id"]) != cel["zakres"]:
@@ -92,6 +101,7 @@ def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcj
         "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie." if propozycja["rodzaj"] != "nowe-miejsce"
         else "Założenia miejsca panel nie cofa (usuwanie plików wymaga osobnej zgody właściciela).",
         [("Zakres", f"{etykieta}: {propozycja['zakres_id']}"), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), ("Pliki", ", ".join(propozycja["pliki"])[:300]), *zmiany],
+        wymaga_hasla=config_hooks.proposal_requires_password(ustawienia, propozycja),
     )
 
 
@@ -137,6 +147,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             "srednie" if opis["rodzaj"] != "polityka-serwera" else "wysokie", "cofnięcie zmienia działanie dotkniętych miejsc od następnego uruchomienia.", "tak",
             "Zapisz zmianę ponownie z żądaną treścią.",
             [("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit('/', 1)[-1] for p in opis["pliki"])), ("Miejsca", ", ".join(opis["miejsca"]) or "brak")],
+            wymaga_hasla=wymaga_hasla(ustawienia, COFNIJ, cel),
         )
     if akcja == COFNIJ:
         opis = config_zapis.opis_cofniecia(ustawienia, cel["commit"])

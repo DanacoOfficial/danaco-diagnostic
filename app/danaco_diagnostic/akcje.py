@@ -190,7 +190,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
 
 def _opis_przygotowania(
     opis: str, ostrzezenia: list[str], ryzyko: str, ryzyko_powod: str, odwracalne: str, cofniecie: str,
-    szczegoly: list[tuple[str, str]], krytyczne_skutek: str | None = None,
+    szczegoly: list[tuple[str, str]], krytyczne_skutek: str | None = None, wymaga_hasla: bool = False,
 ) -> dict[str, Any]:
     return {
         "opis": opis,
@@ -202,6 +202,7 @@ def _opis_przygotowania(
         "cofniecie": cofniecie,
         "szczegoly": [{"etykieta": e, "wartosc": w} for e, w in szczegoly],
         "krytyczne": krytyczne_skutek,
+        "wymaga_hasla": wymaga_hasla,
     }
 
 
@@ -273,8 +274,12 @@ class Akcje:
             raise
         cel = json.loads(token.cel)
         try:
-            if not zalogowany:
+            # Straże krytyczne (edytor hooków) wymagają ponownego hasła także w zalogowanej sesji; hasło sprawdza ten sam pomocnik z limitem prób.
+            wymagane = token.serwer == self.ustawienia.serwer and akcje_zarzadzania.wymaga_hasla(self.ustawienia, token.akcja, cel)
+            if not zalogowany or wymagane:
                 try:
+                    if not isinstance(haslo, str):
+                        raise BladAkcji("haslo-wymagane", "Ta zmiana dotyka straży krytycznej, więc wymaga ponownego podania hasła Danaco Official.")
                     self.uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
                 except BladAkcji as blad:
                     self._zapisz("ostrzezenie", "haslo", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
@@ -286,7 +291,7 @@ class Akcje:
                 else:
                     wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
         except BladAkcji as blad:
-            if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione"):
+            if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione", "haslo-wymagane"):
                 self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
         self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])

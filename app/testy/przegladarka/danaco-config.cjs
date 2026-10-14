@@ -42,7 +42,7 @@ async function scenariuszUruchomien(przegladarka) {
   const widok = await tekst(strona.locator("#widok"));
   wynik("uruchomienia: tytuł strony i nagłówek", (await strona.title()).includes("Danaco Config") && (await strona.locator("h1").innerText()) === "Danaco Config");
   const karty = await strona.locator(".zakladka-config-karta").allInnerTexts();
-  wynik("uruchomienia: siedem zakładek, bieżąca to Uruchomienia", karty.length === 7 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
+  wynik("uruchomienia: osiem zakładek, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
   wynik("uruchomienia: licznik alarmów na zakładce", (await tekst(strona.locator(".zakladka-config-karta", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
   const p = DANE.raport.podsumowanie;
   const statystyki = await tekst(strona.locator(".statystyki"));

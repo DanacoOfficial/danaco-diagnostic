@@ -20,7 +20,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
-from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
+from .aplikacja import ADRES_EDYTORA, ADRES_HOOKOW, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import archiwum_zip, asystent, costs, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
@@ -90,6 +90,7 @@ STATUSY_BLEDOW = {
     "zle-haslo": HTTPStatus.FORBIDDEN,
     "haslo-nieustawione": HTTPStatus.CONFLICT,
     "haslo-zablokowane": HTTPStatus.LOCKED,
+    "haslo-wymagane": HTTPStatus.FORBIDDEN,
     "bilet-niewazny": HTTPStatus.GONE,
     "token-niewazny": HTTPStatus.FORBIDDEN,
     "sesja-wygasla": HTTPStatus.UNAUTHORIZED,
@@ -470,6 +471,9 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _terminal_pakiet(self) -> None:
         self._pakiet_strony(self.usluga.aplikacja.terminal, "terminal", "Terminal")
+
+    def _hooki_pakiet(self) -> None:
+        self._pakiet_strony(self.usluga.aplikacja.hooki, "hooki", "Karta Hooki")
 
     def _pakiet_strony(self, odczyt: Callable[[bool], tuple[bytes, str]], nazwa: str, tytul: str, licencje: bool = False) -> None:
         """Pakiet skryptu strony (edytor kodu, terminal): jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta
@@ -1304,6 +1308,16 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.polityka(parametry.get("serwer"))
         elif odczyt == "podagenci":
             wynik = config.podagenci()
+        elif odczyt == "hooki":
+            wynik = config.hooki()
+        elif odczyt == "hooki/scope":
+            wynik = config.hooki_zasieg()
+        elif odczyt == "hooki/journal":
+            wynik = config.hooki_dziennik(parametry.get("rule"), parametry.get("since"))
+        elif odczyt == "hooki/notifications":
+            wynik = config.hooki_powiadomienia(parametry.get("since"))
+        elif odczyt == "hooki/trial-24h":
+            wynik = config.hooki_proba_24h_wynik(parametry.get("id"))
         elif odczyt == "szablony":
             wynik = config.szablony()
         elif odczyt == "publikacja":
@@ -1385,6 +1399,23 @@ class Obsluga(BaseHTTPRequestHandler):
             dziennik.akcja("ostrzezenie", akcja="config-podglad-zasobu", cel=cel, zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="przygotuj", komunikat=blad.komunikat)
             raise
         dziennik.akcja("info", akcja="config-podglad-zasobu", cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="przygotuj")
+        self._json({"ok": True, **wynik})
+
+    def _config_hooki_zapis(self, nazwa: str) -> None:
+        """Walidacja reguł hooków i próby reguły (`validate`, `trial`, `trial-24h`): wywołują CLI silnika reguł, niczego nie zapisują w repozytorium konfiguracji."""
+        zdarzenie = "config-hooki-" + nazwa
+        zadanie = self._zadanie_akcji(zdarzenie, MAKS_TRESC_KONFIGURACJI_B)
+        self._wymagaj_sesji(aktywnosc=True)
+        config = self.usluga.config
+        wywolanie = {"validate": config.hooki_walidacja, "trial": config.hooki_proba, "trial-24h": config.hooki_proba_24h}[nazwa]
+        regula = zadanie.get("rule") if isinstance(zadanie.get("rule"), dict) else {}
+        cel = {"rodzaj": "hook-rules", "zakres": str(zadanie.get("rule_id") or regula.get("id") or "reguly")[:80] if nazwa != "validate" else "reguly"}
+        try:
+            wynik = wywolanie(zadanie)
+        except BladAkcji as blad:
+            dziennik.akcja("ostrzezenie", akcja=zdarzenie, cel=cel, zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="przygotuj", komunikat=blad.komunikat)
+            raise
+        dziennik.akcja("info", akcja=zdarzenie, cel=cel, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="przygotuj")
         self._json({"ok": True, **wynik})
 
     def _config_podglad(self) -> None:
@@ -1566,6 +1597,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", ADRES_LICENCJI_EDYTORA): self._edytor_licencje,
             ("GET", ADRES_TERMINALA): self._terminal_pakiet,
             ("GET", ADRES_LICENCJI_TERMINALA): self._terminal_licencje,
+            ("GET", ADRES_HOOKOW): self._hooki_pakiet,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,
@@ -1664,7 +1696,10 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
-                "historia-zasobow", "zmiana-zasobu", "podagenci")},
+                "historia-zasobow", "zmiana-zasobu", "podagenci", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h")},
+            ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
+            ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
+            ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),
             # F-B4 wydania z panelu i F-B5 koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
             **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
             ("POST", "/api/releases/check"): self._releases_kontrola,
