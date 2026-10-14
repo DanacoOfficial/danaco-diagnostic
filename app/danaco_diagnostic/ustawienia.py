@@ -495,6 +495,11 @@ def _sciezka(dane: dict[str, Any], pole: str, domyslna: Path | None = None) -> P
     return Path(wartosc)
 
 
+def _katalog_sesji(sciezka: Path) -> Path:
+    """Ustawienie `sesje` z dawną wartością `…/danaco-user/sessions` (przed P7.2) wskazuje katalog użytkowników serwera."""
+    return sciezka.parent if sciezka.name == "sessions" and sciezka.parent.name == "danaco-user" else sciezka
+
+
 def _sciezka_lub_nic(dane: dict[str, Any], pole: str, domyslna: Path | None) -> Path | None:
     wartosc = dane.get(pole, str(domyslna) if domyslna is not None else None)
     if wartosc is None:
@@ -1136,7 +1141,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         srodowiska_kod=_sciezka_lub_nic(dane, "srodowiska_kod", None),
         kosz=_sciezka(dane, "kosz", KOSZ_DOMYSLNY),
         rm_kosz=_sciezka_lub_nic(dane, "rm_kosz", None),
-        sesje=_sciezka(dane, "sesje", SESJE_DOMYSLNE),
+        sesje=_katalog_sesji(_sciezka(dane, "sesje", SESJE_DOMYSLNE)),
         konfiguracje_claude=_wzorce_sciezek(dane, "konfiguracje_claude", KONFIGURACJE_CLAUDE_DOMYSLNE),
         siec=_siec(dane.get("siec")),
         uslugi_restart=_lista_tekstow(dane, "uslugi_restart", USLUGI_RESTART_DOMYSLNE),
