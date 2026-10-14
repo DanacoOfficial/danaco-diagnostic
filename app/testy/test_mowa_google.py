@@ -201,7 +201,7 @@ class TestFfmpegZdalny(PodstawaKlienta):
         self.odpowiedzi = [{"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}]
         self.assertEqual(self.klient.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", 1.0))
         polecenie = self.polecenia[0]
-        self.assertEqual(polecenie[:5], ["sudo", "-n", "-u", "admin", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2], "danaco-nexus")
         self.assertEqual(polecenie[-1], "ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1")
         self.assertEqual(self.opcje[0]["input"], b"nagranie-webm")
