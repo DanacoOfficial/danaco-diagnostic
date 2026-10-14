@@ -81,7 +81,11 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji" };
+
+/* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem (bez innych znaków powłoki). Terminal wstawia je do wiersza
+   poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
+const WZOR_POLECENIA_SESJI = /^danaco-session-takeover [A-Za-z0-9._-]{1,100}(?: --uruchom)?$/;
 
 export const MAKS_DLUGOSC_SCIEZKI = 4096;
 
@@ -100,6 +104,7 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "jednostka") return /^[A-Za-z0-9:_.@\\-]{1,256}$/.test(w);
   if (rodzaj === "karta") return KARTY_PLIKU.includes(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
+  if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
   return false;
 }
 

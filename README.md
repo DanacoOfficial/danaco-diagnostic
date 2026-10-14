@@ -255,7 +255,7 @@ cel, katalog projektu, stan (aktywna, bezczynna, zapisana), rodzaj, konto, serwe
 liczone raz). Znaczniki i podpowiedzi szablonu README (`<!-- … -->`, wiersze w nawiasach) nie trafiają na stronę — zamiast nich „bez opisu”.
 Filtry: stan, serwer (domyślnie bieżący), konto, rodzaj i szukanie po tytule, celu i ścieżce. Strona sesji zapisanej
 (`#/serwer/<serwer>/sesje/<identyfikator>`): cel i stan pracy, ścieżki z odnośnikami do eksploratora (katalog sesji, projektu, transkryptu),
-polecenia przejęcia do skopiowania (`danaco-przejmij-sesje <id>`, `cd <projekt> && claude --resume <id>`), opis (README.md bez komentarzy,
+polecenia przejęcia do skopiowania (`danaco-session-takeover <id> --uruchom`, także przyciskiem „Przejmij w terminalu”, który otwiera terminal w katalogu projektu i wstawia polecenie bez wykonania, `cd <projekt> && claude --resume <id>`), opis (README.md bez komentarzy,
 z maskowaniem sekretów, odczyt `sesja-opis`) i przebieg rozmowy (odczyt `sesja-przebieg`: pytania, odpowiedzi, wywołania narzędzi skrótowo,
 wyniki skrócone do 400 znaków, maskowanie sekretów, strony po 60 wpisów liczone od pozycji w pliku w obie strony, okno najwyżej 4 MiB, wpis
 dłuższy pomijany z informacją). Strona wskazuje sesję kluczem (identyfikator albo `konto/katalog`), nigdy ścieżką.

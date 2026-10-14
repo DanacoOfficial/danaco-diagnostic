@@ -227,7 +227,7 @@ async function scenariuszSzczegolow(przegladarka) {
   const glowna = await tekst(strona.locator("#widok"));
   wynik("szczegóły: bez opisu zamiast znaczników szablonu", /Bez opisu/.test(glowna) && !/<!--|uzupełnia agent/.test(glowna));
   const przejecie = await tekst(strona.locator("section", { hasText: "Przejmij sesję" }).last());
-  wynik("szczegóły: polecenia przejęcia i wznowienia", przejecie.includes("danaco-przejmij-sesje 77777777") && przejecie.includes("claude --resume " + DLUGA) && przejecie.includes("cd /danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium"), przejecie);
+  wynik("szczegóły: polecenia przejęcia i wznowienia", przejecie.includes("danaco-session-takeover 77777777 --uruchom") && przejecie.includes("claude --resume " + DLUGA) && przejecie.includes("cd /danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium"), przejecie);
   wynik("szczegóły: linki do katalogu sesji i projektu w eksploratorze", (await strona.locator(`a[href="#/serwer/${SERWER}/pliki/${encodeURIComponent(zapisana(DLUGA).katalog_sesji)}"]`).count()) >= 1
     && (await strona.locator(`a[href="#/serwer/${SERWER}/pliki/${encodeURIComponent("/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")}"]`).count()) === 1);
 

@@ -4145,7 +4145,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await strona.goto(plik("zywa.html", "#/odwiedziny"));
   await naZywo(strona);
   await strona.locator("#tabela-odw-witryny").waitFor({ timeout: 8000 });
-  const wiersze = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+  const wiersze = (await strona.locator("#tabela-odw-witryny tbody tr").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   wynik("hierarchia: główna tabela ma tylko witryny z dziennikiem i domenę usług bez witryny", wiersze.length === 3 && /^danaco-nexus\.pl/.test(wiersze[0]) && /^e-kancelaria\.app/.test(wiersze[1]) && /^example\.org domena bez witryny, tylko usługi Usługi: 1\s*$/.test(wiersze[2]), wiersze.join(" || "));
   wynik("hierarchia: alias jest doliczony do witryny głównej i nie ma własnego wiersza", /razem z: www\.danaco-nexus\.pl/.test(wiersze[0]) && !wiersze.some((w) => /^www\.danaco-nexus\.pl/.test(w)) && /800/.test(wiersze[0]), wiersze[0]);
   wynik("hierarchia: usługi domeny są zwiniętym wierszem pod domeną", (await strona.locator("#tabela-odw-witryny details.odwiedziny-uslugi-domeny").count()) === 2 && (await strona.locator("#tabela-odw-witryny details.odwiedziny-uslugi-domeny[open]").count()) === 0);

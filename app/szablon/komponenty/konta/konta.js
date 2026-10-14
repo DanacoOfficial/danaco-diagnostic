@@ -19,6 +19,7 @@ import {
 import { ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Konta użytkowników serwera ---------- */
 ODCZYTY_OBSZAROW.konta = "konta";
@@ -111,6 +112,27 @@ function przyciskWyboruKontaHasla(ctx, k) {
   });
 }
 
+/* ---------- Zaznaczanie hurtowe kont: zablokuj, odblokuj, usuń (konta krytyczne — właściciela, usług i systemowe — tylko pojedynczo) ---------- */
+function zaznaczanieKont(serwer) {
+  const krytyczne = (el) => (el.dane.krytyczne ? "Konto krytyczne (właściciela, usługi albo systemowe) — tylko pojedynczo, z opisem skutku." : true);
+  return {
+    nazwa: "konta", etykieta: (k) => k.nazwa,
+    akcje: [
+      { id: "zablokuj", tekst: "Zablokuj", niszczaca: true, rownolegle: 3, tytul: "Zablokować zaznaczone konta?", przycisk: "Zablokuj konta", ryzyko: "srednie",
+        opis: "Blokuje logowanie zaznaczonych kont (data wygaśnięcia w przeszłości). Pliki i procesy kont zostają.", coSieStanie: ["Konta nie będą mogły się zalogować.", "Pliki, procesy i klucze kont zostają."],
+        cofniecie: "Tak: „Odblokuj”.", dostepnaDla: (el) => (el.dane.zablokowane ? "Konto jest już zablokowane." : krytyczne(el)),
+        wykonaj: (el) => wykonajNaprawe(serwer, "zablokuj-konto", { konto: el.dane.nazwa }) },
+      { id: "odblokuj", tekst: "Odblokuj", rownolegle: 3, tytul: "Odblokować zaznaczone konta?", przycisk: "Odblokuj konta", ryzyko: "niskie",
+        opis: "Przywraca logowanie zaznaczonych kont.", coSieStanie: ["Konta znów będą mogły się zalogować."], cofniecie: "Tak: „Zablokuj”.",
+        dostepnaDla: (el) => (el.dane.zablokowane ? true : "Konto nie jest zablokowane."), wykonaj: (el) => wykonajNaprawe(serwer, "odblokuj-konto", { konto: el.dane.nazwa }) },
+      { id: "usun", tekst: "Usuń", niszczaca: true, rownolegle: 1, tytul: "Usunąć zaznaczone konta?", przycisk: "Usuń konta", ryzyko: "wysokie",
+        opis: "Usuwa zaznaczone konta z serwera; katalogi domowe trafiają do kosza.", coSieStanie: ["Konta zostaną usunięte, a ich katalogi domowe przeniesione do kosza serwera.", "Działające procesy kont zostaną zakończone."],
+        cofniecie: "Częściowo: katalog domowy da się przywrócić z kosza, konto trzeba utworzyć od nowa.", dostepnaDla: krytyczne,
+        wykonaj: (el) => wykonajNaprawe(serwer, "usun-konto", { konto: el.dane.nazwa }) },
+    ],
+  };
+}
+
 function wierszeKont(ctx, konta, grupyWrazliwe) {
   return konta.map((k) => {
     const akcja = h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "konta|" + k.nazwa + "|przyciski" },
@@ -118,7 +140,7 @@ function wierszeKont(ctx, konta, grupyWrazliwe) {
       przyciskWyboruKontaHasla(ctx, k),
       przyciskUsunieciaKonta(ctx, k));
     return {
-      klucz: k.nazwa, klasa: k.zablokowane ? "tabela-problem" : null,
+      klucz: k.nazwa, dane: k, klasa: k.zablokowane ? "tabela-problem" : null,
       komorki: {
         konto: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, k.nazwa), drugaLinia("UID " + k.uid + " · grupa główna " + tekstLub(k.grupa_glowna, "—"), false, "Numer konta i jego grupa główna."),
           sciezkaPoprawna(k.dom) ? elementSciezki(ctx.nazwa, k.dom, { zwarty: true, etykieta: "katalog domowy konta " + k.nazwa, klucz: "konta" }) : null] },
@@ -256,7 +278,7 @@ export function trescKonta(ctx) {
       wstep, notatkaNapraw(ctx),
       blok({ klucz: "konta-lista" },
         tabela({
-          id: "tabela-konta", rejestr: "zarzadzanie", etykieta: "Konta użytkowników serwera",
+          id: "tabela-konta", rejestr: "zarzadzanie", etykieta: "Konta użytkowników serwera", zaznaczanie: zaznaczanieKont(ctx.nazwa),
           kolumny: [
             { id: "konto", naglowek: "Konto", glowna: true, opisRef: "zarzadzanie.kolumny.konta.konto" }, { id: "stan", naglowek: "Stan", opisRef: "zarzadzanie.kolumny.konta.stan" },
             { id: "grupy", naglowek: "Grupy", priorytet: 2, opisRef: "zarzadzanie.kolumny.konta.grupy" }, { id: "logowanie", naglowek: "Ostatnie logowanie", priorytet: 3, opisRef: "zarzadzanie.kolumny.konta.logowanie" },

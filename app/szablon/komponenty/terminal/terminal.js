@@ -163,6 +163,18 @@ async function terminalPolacz(ts) {
       // przywróconą powłokę za terminal w innym katalogu.
       const t = app.trasa;
       if (cialo.katalog && t && t.widok === "terminal" && t.serwer === ts.serwer && t.parametry && t.parametry.katalog === cialo.katalog) zmienParametryAdresu({ katalog: null });
+      // ?wstaw= (przejęcie sesji z karty sesji): polecenie trafia do wiersza poleceń bez Enter, gdy powłoka jest gotowa.
+      if (t && t.widok === "terminal" && t.serwer === ts.serwer && t.parametry && t.parametry.wstaw) {
+        const polecenie = t.parametry.wstaw;
+        zmienParametryAdresu({ wstaw: null });
+        let proby = 0;
+        const wstaw = () => {
+          proby += 1;
+          if (terminalDziala(ts)) { terminalWstaw(ts, polecenie); powiadom("Polecenie wstawione do terminala — sprawdź je i naciśnij Enter.", "info"); return; }
+          if (proby < 40 && !ts.usuniety) setTimeout(wstaw, 250);
+        };
+        setTimeout(wstaw, 250);
+      }
     } else if (r.siec && r.dane && r.dane.kod === "sesja-wygasla") {
       wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
       return;

@@ -60,7 +60,7 @@ MAKS_WIERSZY_SLADU = 200
 LIMIT_CZASU_POLECENIA_S = 30.0
 LIMIT_CZASU_STOP_S = 25.0
 CZAS_STOP_WSZYSTKICH_S = 20.0
-POLECENIE_PRZEJECIA = "danaco-przejmij-sesje --info"
+POLECENIE_PRZEJECIA = "danaco-session-takeover --info"
 
 _pamiec_agentow: dict[str, tuple[int, int, dict[str, Any]]] = {}
 

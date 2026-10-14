@@ -102,6 +102,46 @@ function zhPoleWiersza(s, el) {
   });
 }
 
+/* ---------- Akcje wspólne każdej listy: kopiowanie nazw i eksport CSV (bez skutków na serwerze, więc bez okna potwierdzenia) ---------- */
+function zhKomorkaCsv(w) {
+  let x = w === null || w === undefined ? "" : String(w);
+  if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;
+  return /[";\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x;
+}
+
+function zhPobierzCsv(s, wybrane) {
+  const naglowek = s.kolumnyCsv && s.kolumnyCsv.length ? s.kolumnyCsv : ["Pozycja"];
+  const wiersze = [naglowek].concat(wybrane.map((e) => (Array.isArray(e.wiersz) ? e.wiersz : [e.etykieta])));
+  const tekst = "\ufeff" + wiersze.map((w) => w.map(zhKomorkaCsv).join(";")).join("\r\n") + "\r\n";
+  const adres = URL.createObjectURL(new Blob([tekst], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = adres;
+  a.download = (s.nazwaPliku || "zaznaczone") + "-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(adres), 10000);
+  powiadom("Pobrano plik CSV: " + wybrane.length + " " + (wybrane.length === 1 ? "pozycja" : "pozycji") + ".", "ok");
+}
+
+async function zhKopiuj(wybrane) {
+  const tekst = wybrane.map((e) => (Array.isArray(e.wiersz) ? e.wiersz.join("\t") : e.etykieta)).join("\n");
+  try {
+    await navigator.clipboard.writeText(tekst);
+    powiadom("Skopiowano do schowka: " + wybrane.length + " " + (wybrane.length === 1 ? "pozycja" : "pozycji") + ".", "ok");
+  } catch (e) {
+    powiadom("Przeglądarka nie pozwoliła na zapis do schowka. Użyj „Pobierz CSV”.", "info");
+  }
+}
+
+function zhAkcjeWspolne(s) {
+  return [
+    { id: "kopiuj", tekst: "Kopiuj", wspolna: true, opis: "Kopiuje zaznaczone pozycje do schowka (wiersz pod wierszem, kolumny oddzielone tabulatorem). Niczego nie zmienia na serwerze.", zbiorczo: (w) => zhKopiuj(w) },
+    { id: "csv", tekst: "Pobierz CSV", wspolna: true, opis: "Zapisuje zaznaczone pozycje do pliku CSV (średniki, UTF-8) do otwarcia w arkuszu. Niczego nie zmienia na serwerze.", zbiorczo: (w) => zhPobierzCsv(s, w) },
+  ];
+}
+
 /* ---------- Pasek akcji hurtowych ---------- */
 function zhPowodNiedostepnosci(akcja, el) {
   if (typeof akcja.dostepnaDla !== "function") return null;
@@ -118,9 +158,9 @@ function zhPasek(s) {
     ? s.akcje.map((a) => {
       const pasujace = wybrane.filter((el) => !zhPowodNiedostepnosci(a, el)).length;
       return h("button", {
-        type: "button", klasa: ["przycisk", "przycisk-maly", a.niszczaca ? "przycisk-niebezpieczny" : "przycisk-obrys"], klucz: "zh-a|" + s.klucz + "|" + a.id,
+        type: "button", klasa: ["przycisk", "przycisk-maly", a.niszczaca ? "przycisk-niebezpieczny" : (a.wspolna ? "przycisk-obrys" : null)], klucz: "zh-a|" + s.klucz + "|" + a.id,
         "aria-disabled": pasujace ? null : "true", opis: a.opis + (pasujace < ile ? " Dotyczy " + pasujace + " z " + ile + " zaznaczonych." : ""),
-        onclick: () => { if (pasujace) zhOtworzPotwierdzenie(s, a); else powiadom("Żadna z zaznaczonych pozycji nie pozwala na: " + a.tekst.toLowerCase() + ".", "info"); },
+        onclick: () => { if (pasujace && typeof a.zbiorczo === "function") a.zbiorczo(wybrane.filter((el) => !zhPowodNiedostepnosci(a, el))); else if (pasujace) zhOtworzPotwierdzenie(s, a); else powiadom("Żadna z zaznaczonych pozycji nie pozwala na: " + a.tekst.toLowerCase() + ".", "info"); },
       }, a.ikona ? ikona(a.ikona) : null, a.tekst + (pasujace && pasujace < ile ? " (" + pasujace + ")" : ""));
     })
     : [];
@@ -128,9 +168,9 @@ function zhPasek(s) {
     h("span", { klasa: "zaznaczanie-hurtowe-licznik", "aria-live": "polite", klucz: "zh-l|" + s.klucz },
       ile ? "Zaznaczono " + ile + " z " + d.length : "Nic nie zaznaczono (" + d.length + " do wyboru)"),
     h("span", { klasa: "zaznaczanie-hurtowe-wybor", klucz: "zh-w|" + s.klucz },
-      h("button", { type: "button", klasa: "zaznaczanie-hurtowe-link", klucz: "zh-wsz|" + s.klucz, disabled: d.length && ile < d.length ? null : true, onclick: () => zhZaznaczWszystkie(s) }, "Zaznacz wszystkie"),
-      h("button", { type: "button", klasa: "zaznaczanie-hurtowe-link", klucz: "zh-odw|" + s.klucz, disabled: d.length ? null : true, onclick: () => zhOdwroc(s) }, "Odwróć"),
-      h("button", { type: "button", klasa: "zaznaczanie-hurtowe-link", klucz: "zh-wyc|" + s.klucz, disabled: ile ? null : true, onclick: () => zhWyczysc(s) }, "Wyczyść")),
+      h("button", { type: "button", klasa: "zaznaczanie-hurtowe-link", klucz: "zh-wsz|" + s.klucz, opis: "Zaznacza wszystkie pozycje tej listy po filtrach, także schowane pod „Pokaż kolejne”. Niczego nie zmienia na serwerze.", disabled: d.length && ile < d.length ? null : true, onclick: () => zhZaznaczWszystkie(s) }, "Zaznacz wszystkie"),
+      h("button", { type: "button", klasa: "zaznaczanie-hurtowe-link", klucz: "zh-odw|" + s.klucz, opis: "Odwraca zaznaczenie: zaznaczone pozycje odznacza, a pozostałe zaznacza. Niczego nie zmienia na serwerze.", disabled: d.length ? null : true, onclick: () => zhOdwroc(s) }, "Odwróć"),
+      h("button", { type: "button", klasa: "zaznaczanie-hurtowe-link", klucz: "zh-wyc|" + s.klucz, opis: "Czyści zaznaczenie tej listy. Niczego nie zmienia na serwerze.", disabled: ile ? null : true, onclick: () => zhWyczysc(s) }, "Wyczyść")),
     ile ? h("span", { klasa: "zaznaczanie-hurtowe-akcje", klucz: "zh-ak|" + s.klucz }, przyciski) : null);
 }
 
@@ -140,6 +180,8 @@ function zhOtworzPotwierdzenie(s, akcja) {
   ZH_OKNO.lista = s;
   ZH_OKNO.akcja = akcja;
   ZH_OKNO.pozycje = wybrane.filter((el) => !zhPowodNiedostepnosci(akcja, el));
+  // Kolejność ma znaczenie np. przy regułach zapory (numery przesuwają się po usunięciu, więc idą od najwyższego).
+  if (typeof akcja.kolejnosc === "function") ZH_OKNO.pozycje.sort(akcja.kolejnosc);
   ZH_OKNO.pominiete = wybrane.filter((el) => zhPowodNiedostepnosci(akcja, el)).map((el) => ({ el, powod: zhPowodNiedostepnosci(akcja, el) }));
   ZH_OKNO.wyniki = [];
   ZH_OKNO.przerwij = false;
@@ -277,8 +319,10 @@ export async function wykonajNaprawe(serwer, akcja, cel, dodatki) {
    z.pasek() — pasek nad tabelą; z.kolumna — definicja kolumny dla komponentu tabela; z.komorka(el) — pole wiersza; z.wybrane() — zaznaczone pozycje. */
 export function zaznaczanie(klucz, o) {
   const s = zhStanListy(klucz);
-  s.akcje = o.akcje || [];
+  s.akcje = (o.akcje || []).concat(zhAkcjeWspolne(s));
   s.etykietaListy = o.etykieta || "pozycje";
+  s.kolumnyCsv = o.kolumnyCsv || null;
+  s.nazwaPliku = o.nazwaPliku || String(klucz).replace(/[^A-Za-z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
   zhUstawElementy(s, o.elementy || []);
   return {
     pasek: () => zhPasek(s),

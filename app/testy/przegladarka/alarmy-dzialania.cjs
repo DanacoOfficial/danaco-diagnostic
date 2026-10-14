@@ -240,7 +240,8 @@ async function scenariuszSzczegolowAlarmu(przegladarka) {
 
 const wiersze = (strona) => strona.locator("#tabela-historia-alarmow tbody tr:not(.tabela-wiersz-pusty)");
 const tekstWiersza = (lokalizator) => lokalizator.evaluate((x) => x.textContent.replace(/\s+/g, " "));
-const kolumny = (strona) => strona.locator("#tabela-historia-alarmow thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()));
+// Kolumna wyboru (zaznaczanie hurtowe) nie ma tekstu nagłówka, więc kolumny liczy się od pierwszej z nazwą.
+const kolumny = (strona) => strona.locator("#tabela-historia-alarmow thead th").evaluateAll((l) => l.map((x) => x.textContent.trim()).filter(Boolean));
 async function czekajNaHistorie(strona) {
   await strona.locator("#tabela-historia-alarmow").waitFor({ timeout: 10000 });
 }

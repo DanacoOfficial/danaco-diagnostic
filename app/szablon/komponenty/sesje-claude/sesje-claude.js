@@ -3,7 +3,8 @@ import { bajty, dataGodzina, ilosc, liczba, liczbaLub, pobierz, tablica, tekstLu
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
-import { adresObszaru, adresPlikow, adresSesji, segment } from "../../wspolne/trasy.js";
+import { adresObszaru, adresPlikow, adresSesji, sciezkaPoprawna, segment } from "../../wspolne/trasy.js";
+import { adresTerminala } from "../terminal/terminal.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { tabelaStopniowa } from "../lista-stopniowa/lista-stopniowa.js";
 import { filtrListy, filtry, pasujeDoTekstu, wartoscWymiaru, zmienFiltr } from "../filtry/filtry.js";
@@ -22,6 +23,7 @@ import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { przyciskKopiuj } from "../poczta/poczta.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Sesje Claude: procesy ze stanu i sesje zapisane z odczytu „sesje-claude” wszystkich serwerów, przebieg, opis, przejęcie (przedrostek klas „sesje-claude-”) ---------- */
 const ODCZYT_SESJI_CLAUDE = "sesje-claude";
@@ -239,6 +241,44 @@ export function przyciskiSesjiClaude(r, opcje) {
   return lista.length ? h("span", { klasa: "przycisk-grupa tabela-grupa-akcji", klucz: "sesje-claude|" + r.klucz + "|akcje" }, lista) : h("span", { klasa: "brak" }, "—");
 }
 
+/* ---------- Zaznaczanie hurtowe sesji: usunięcie zapisanych do kosza i zakończenie bezczynnych procesów sesji (sesje w użyciu tylko pojedynczo) ---------- */
+function elementSesji(r) {
+  const moznaUsunac = !r.proces && !!r.zapis;
+  const moznaZakonczyc = !!(r.proces && tablica(r.proces.akcje).includes(AKCJA_ZAKONCZ_SESJE));
+  return {
+    id: r.klucz, etykieta: (r.tytul || "Sesja bez tytułu") + " · " + r.serwer + (r.konto ? " · " + r.konto : ""), dostepny: moznaUsunac || moznaZakonczyc,
+    powod: "Tej sesji nie da się teraz ani usunąć, ani zakończyć.", dane: { r },
+  };
+}
+
+function zaznaczanieSesji(elementy) {
+  return zaznaczanie("sesje-claude|zh", {
+    etykieta: "sesje Claude", elementy,
+    akcje: [
+      {
+        id: "usun", tekst: "Usuń do kosza", niszczaca: true, rownolegle: 3, tytul: "Usunąć zaznaczone sesje do kosza?", przycisk: "Usuń do kosza", pytanie: "Usunięcie sesji zapisanych",
+        opis: "Przenosi katalogi i transkrypty zaznaczonych zapisanych sesji do kosza serwera. Dotyczy tylko sesji, których proces nie działa.", ryzyko: "niskie",
+        coSieStanie: ["Katalog sesji i transkrypt rozmowy każdej sesji trafią do kosza serwera.", "Przed usunięciem usługa sprawdzi, że proces sesji nie działa i że sesja niczego nie zapisuje."],
+        cofniecie: "Tak, przed najbliższym czyszczeniem kosza: przywróć wpisy w obszarze Kosz.",
+        dostepnaDla: (el) => (!el.dane.r.proces && el.dane.r.zapis ? true : "Proces sesji działa — najpierw ją zakończ."),
+        wykonaj: (el) => wykonajNaprawe(el.dane.r.serwer, AKCJA_USUN_SESJE, { sesja: el.dane.r.zapis.klucz }),
+      },
+      {
+        id: "zakoncz", tekst: "Zakończ", niszczaca: true, rownolegle: 4, tytul: "Zakończyć zaznaczone sesje?", przycisk: "Zakończ sesje", pytanie: "Zakończenie procesów sesji",
+        opis: "Kończy procesy zaznaczonych sesji (prośba o zamknięcie, po 10 s siłą); rozmowy zostają zapisane i można je wznowić. Sesje w użyciu są pomijane.", ryzyko: "srednie",
+        coSieStanie: ["Proces każdej sesji dostanie prośbę o zakończenie, a po 10 sekundach — jeśli nadal działa — zostanie zakończony siłą.", "Rozmowy zostają zapisane na dysku i można je wznowić."],
+        cofniecie: "Częściowo: proces się zakończy, a rozmowę wznawia się z karty sesji (Przejmij sesję).",
+        dostepnaDla: (el) => {
+          const p = el.dane.r.proces;
+          if (!p || !tablica(p.akcje).includes(AKCJA_ZAKONCZ_SESJE)) return "Proces tej sesji nie działa albo nie da się go zakończyć.";
+          return p.w_uzyciu === true ? "Sesja w użyciu — zakończ ją pojedynczo, z opisem skutku." : true;
+        },
+        wykonaj: (el) => wykonajNaprawe(el.dane.r.serwer, AKCJA_ZAKONCZ_SESJE, { pid: el.dane.r.proces.pid, start: el.dane.r.proces.start }),
+      },
+    ],
+  });
+}
+
 function wierszTabeliSesji(r) {
   const z = r.zapis;
   const opisDrugiej = [r.cel, r.katalogProjektu ? "Katalog projektu: " + r.katalogProjektu : null].filter(Boolean).join(" ");
@@ -348,6 +388,8 @@ export function trescSesje(ctx) {
   const wszystkie = wierszeSesjiClaude();
   const widoczne = wszystkie.filter((r) => zgodnyZFiltremSesji(r, f));
   const naSerwerze = wszystkie.filter((r) => r.serwer === ctx.nazwa);
+  const elementySesji = widoczne.map(elementSesji);
+  const zs = zaznaczanieSesji(elementySesji);
   const wyczysc = h("button", {
     type: "button", klasa: "link-strzalka", opis: OPISY.przyciski.wyczyscFiltr,
     onclick: () => zmienFiltr(klucz, listy, { grupa: "wszystkie", tekst: "", serwer: "wszystkie", konto: "wszystkie", rodzaj: "wszystkie" }),
@@ -377,14 +419,15 @@ export function trescSesje(ctx) {
             { wartosc: "zapisana", tekst: "Zapisane", liczba: wszystkie.filter((r) => r.stan === "zapisana").length, opis: STANY_SESJI_NA_LISCIE.zapisana.opis },
           ],
         }),
+        zs.pasek(),
         h("div", { klucz: "lista|tabela-sesje", "data-lista": "tabela-sesje" }, tabelaStopniowa({
           id: "tabela-sesje", rejestr: "sesje", etykieta: "Sesje Claude Code", start: 15, krok: 30,
           kolumny: [
-            { id: "nazwa", naglowek: "Sesja", glowna: true, opisRef: "kolumny.sesje.sesja" }, { id: "stan", naglowek: "Stan" }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 2 },
+            zs.kolumna, { id: "nazwa", naglowek: "Sesja", glowna: true, opisRef: "kolumny.sesje.sesja" }, { id: "stan", naglowek: "Stan" }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 2 },
             { id: "aktywnosc", naglowek: "Ostatnia aktywność", priorytet: 2 }, { id: "konto", naglowek: "Konto", priorytet: 3 }, { id: "serwer", naglowek: "Serwer", priorytet: 4 },
             { id: "rozmiar", naglowek: "Na dysku", liczba: true, priorytet: 3 }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ],
-          wiersze: widoczne.map(wierszTabeliSesji),
+          wiersze: widoczne.map((r, i) => { const w = wierszTabeliSesji(r); w.komorki.wybor = zs.komorka(elementySesji[i]); return w; }),
           pusty: wszystkie.length ? ["Żadna sesja nie pasuje do filtra. ", wyczysc] : (naSerwerze.length ? "Brak sesji." : "Na tym serwerze nie ma sesji Claude."),
         }))),
       blok({ klucz: "katalogi-sesji", tytul: "Zapisane sesje według kont", klasaTytulu: "k-tytul-karty", opis: "Sesje zapisane na dysku tego serwera, policzone według kont (katalogi sesji i transkrypty w katalogach konfiguracji Claude)." },
@@ -412,7 +455,11 @@ function poleceniaPrzejecia(z) {
   const lista = [];
   const id = typeof z.identyfikator === "string" ? z.identyfikator : null;
   const nazwaKatalogu = z.katalog_sesji ? String(z.katalog_sesji).split("/").pop() : null;
-  if (z.katalog_sesji && (id || nazwaKatalogu)) lista.push({ klucz: "przejmij", opis: "Przenosi sesję na bieżące konto (gdy urwała się na limicie innego konta):", polecenie: "danaco-przejmij-sesje " + (id ? id.slice(0, 8) : nazwaKatalogu) });
+  if (z.katalog_sesji && (id || nazwaKatalogu)) {
+    const przejecie = "danaco-session-takeover " + (id ? id.slice(0, 8) : nazwaKatalogu) + " --uruchom";
+    const katalog = z.katalog_projektu && sciezkaPoprawna(String(z.katalog_projektu)) ? String(z.katalog_projektu) : null;
+    lista.push({ klucz: "przejmij", opis: "Przenosi sesję na konto terminala (gdy urwała się na limicie innego konta albo po zerwaniu połączenia) i od razu ją wznawia:", polecenie: przejecie, wstaw: przejecie, katalog });
+  }
   if (id) lista.push({ klucz: "wznow", opis: "Wznawia rozmowę w katalogu projektu:", polecenie: (z.katalog_projektu ? "cd " + cytujWPowloce(String(z.katalog_projektu)) + " && " : "") + "claude --resume " + id });
   return lista;
 }
@@ -424,7 +471,11 @@ function sekcjaPrzejecia(r) {
     h("p", { klasa: "k-maly" }, "Polecenia do wpisania w terminalu serwera " + r.serwer + " (strona ich nie uruchamia)."),
     polecenia.map((p) => h("div", { klucz: "przejecie|" + p.klucz },
       h("p", { klasa: "k-maly" }, p.opis),
-      h("div", { klasa: "sesje-claude-polecenie" }, h("code", null, p.polecenie), przyciskKopiuj(p.polecenie, "sesje-claude|kopiuj|" + p.klucz, "Kopiuje polecenie do schowka.")))));
+      h("div", { klasa: "sesje-claude-polecenie" }, h("code", null, p.polecenie), przyciskKopiuj(p.polecenie, "sesje-claude|kopiuj|" + p.klucz, "Kopiuje polecenie do schowka."),
+        p.wstaw ? h("a", {
+          klasa: "przycisk przycisk-maly przycisk-obrys", href: adresTerminala(r.serwer, { katalog: p.katalog, wstaw: p.wstaw }), klucz: "sesje-claude|terminal|" + p.klucz,
+          opis: "Otwiera terminal serwera " + r.serwer + (p.katalog ? " w katalogu projektu" : "") + " i wstawia to polecenie bez wykonania; uruchamiasz je klawiszem Enter.",
+        }, ikona("terminal"), "Przejmij w terminalu") : null))));
 }
 
 function sekcjaOpisuSesji(r) {

@@ -2,6 +2,7 @@ import { app } from "../../wspolne/stale.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { opisZRejestru } from "../dymek/dymek.js";
 import { brakDanych } from "../plakietka/plakietka.js";
+import { zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Tabele jako siatki obsługiwane strzałkami (komórki ukryte na wąskim ekranie są pomijane) ---------- */
 function celKomorki(td) {
@@ -114,7 +115,51 @@ function klasyKolumny(k) {
   return ["tabela-kol-p" + (k.priorytet || 1), k.liczba && "tabela-liczba", k.glowna && "tabela-komorka-glowna", k.akcja && "tabela-kol-akcja", k.szeroka && "tabela-szeroka", k.klasa];
 }
 
-export function tabela(o) {
+/* Tekst komórki do kopiowania i CSV: napis, liczba, węzeł, tablica albo obiekt `{ tresc }`. */
+export function tekstKomorkiTabeli(v) {
+  if (v === null || v === undefined || v === false) return "";
+  if (typeof v === "string" || typeof v === "number") return String(v);
+  if (v instanceof Node) return (v.textContent || "").replace(/\s+/g, " ").trim();
+  if (Array.isArray(v)) return v.map(tekstKomorkiTabeli).filter(Boolean).join(" ").trim();
+  if (typeof v === "object" && "tresc" in v) return tekstKomorkiTabeli(v.tresc);
+  return "";
+}
+
+/* Zaznaczanie hurtowe w każdej tabeli z co najmniej trzema wierszami, która nie ma własnego (kolumny „wybor”): kopiowanie i CSV zaznaczonych.
+   `o.zaznaczanie === false` wyłącza je dla tabel faktów; `o.zaznaczanie = { akcje, dostepny(dane) → true | powód, etykieta(dane), nazwa }` dodaje akcje
+   domenowe (wiersz niesie obiekt w `w.dane`); elementy liczone są z całej listy (także wierszy schowanych przez „Pokaż kolejne”). */
+function zaznaczanieOgolne(o) {
+  const wszystkie = o.wszystkieWiersze || o.wiersze;
+  const zo = o.zaznaczanie && typeof o.zaznaczanie === "object" ? o.zaznaczanie : {};
+  if (o.zaznaczanie === false || o.kolumny.some((k) => k.id === "wybor") || wszystkie.length < (zo.akcje ? 1 : 3)) return null;
+  const glowna = o.kolumny.find((k) => k.glowna) || o.kolumny[0];
+  const kolumny = o.kolumny.filter((k) => !k.akcja);
+  const elementy = wszystkie.map((w) => {
+    const wiersz = kolumny.map((k) => tekstKomorkiTabeli(w.komorki[k.id]));
+    const etykieta = (tekstKomorkiTabeli(w.komorki[glowna.id]) || String(w.klucz)).slice(0, 200);
+    const powod = typeof zo.dostepny === "function" && w.dane !== undefined ? zo.dostepny(w.dane) : true;
+    return { id: String(w.klucz), etykieta: zo.etykieta && w.dane !== undefined ? zo.etykieta(w.dane) : etykieta, wiersz, dane: w.dane,
+      dostepny: powod === true || powod === undefined || powod === null, powod: typeof powod === "string" ? powod : null };
+  });
+  const z = zaznaczanie("tabela|" + o.id, {
+    etykieta: zo.nazwa || o.etykieta || "pozycje", elementy, nazwaPliku: o.id, akcje: zo.akcje || [],
+    kolumnyCsv: kolumny.map((k) => (typeof k.naglowek === "string" ? k.naglowek : (k.etykieta || k.id))),
+  });
+  z.elementy = new Map(elementy.map((e) => [e.id, e]));
+  return z;
+}
+
+export function tabela(o0) {
+  const z = zaznaczanieOgolne(o0);
+  const o = z ? Object.assign({}, o0, {
+    kolumny: [z.kolumna].concat(o0.kolumny),
+    wiersze: o0.wiersze.map((w) => Object.assign({}, w, { komorki: Object.assign({}, w.komorki, { wybor: z.komorka(z.elementy.get(String(w.klucz))) }) })),
+  }) : o0;
+  const zbudowana = tabelaZbudowana(o);
+  return z ? h("div", { klucz: o.id + "|zh-tabela" }, z.pasek(), zbudowana) : zbudowana;
+}
+
+function tabelaZbudowana(o) {
   const refKolumny = (k) => k.opisRef || "kolumny." + o.rejestr + "." + k.id;
   const naglowek = h("thead", null, h("tr", { rola: "row", "aria-rowindex": "1" }, o.kolumny.map((k) => h("th", {
     scope: "col", rola: "columnheader", klasa: klasyKolumny(k), tabindex: "-1", klucz: o.id + "|g|" + k.id, opisRef: refKolumny(k),

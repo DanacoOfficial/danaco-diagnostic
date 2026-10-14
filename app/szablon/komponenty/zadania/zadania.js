@@ -39,6 +39,7 @@ import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Zadania zaplanowane (timery systemd) ---------- */
 const STANY_WYNIKU_ZADANIA = {
@@ -152,7 +153,7 @@ function przyciskZmianyZadania(z, ctx) {
 
 function wierszZadania(z, ctx) {
   return {
-    klucz: z.zadanie, klasa: bladZadania(z) ? "tabela-blad" : (problemZadania(z) ? "tabela-problem" : null),
+    klucz: z.zadanie, dane: z, klasa: bladZadania(z) ? "tabela-blad" : (problemZadania(z) ? "tabela-problem" : null),
     komorki: {
       zadanie: { tresc: [linkWiersza(nazwaZadania(z), adresZadania(ctx.nazwa, z.zadanie)), drugaLinia(tekstLub(z.opis, null))] },
       harmonogram: { tresc: tekstLub(z.harmonogram, "—"), opis: "Harmonogram zadania: " + tekstLub(z.harmonogram, "nieznany") + "." },
@@ -165,9 +166,35 @@ function wierszZadania(z, ctx) {
   };
 }
 
+/* ---------- Zaznaczanie hurtowe zadań: uruchom teraz, włącz, wyłącz dla wielu naraz ---------- */
+function zaznaczanieZadan(serwer) {
+  return {
+    nazwa: "zadania", etykieta: (z) => nazwaZadania(z),
+    dostepny: (z) => (z.uruchom_mozliwe || z.zmiana_mozliwa ? true : "Tego zadania nie da się uruchomić ani przełączyć z tej strony."),
+    akcje: [
+      { id: "uruchom", tekst: "Uruchom teraz", rownolegle: 2, tytul: "Uruchomić zaznaczone zadania teraz?", przycisk: "Uruchom teraz", pytanie: "Uruchomienie zadań poza harmonogramem — serwer " + serwer,
+        opis: "Uruchamia zaznaczone zadania od razu, poza harmonogramem.", ryzyko: (poz) => (poz.some((e) => e.dane.kopia) ? "srednie" : "niskie"),
+        coSieStanie: ["Każde zadanie ruszy od razu pod nadzorem systemu; dłuższe zostaną w tle, a wynik pojawi się na ich stronach.", "Harmonogramy się nie zmieniają."],
+        cofniecie: "Uruchomionego zadania nie da się zatrzymać z tej strony.",
+        dostepnaDla: (el) => (el.dane.dziala_teraz ? "Zadanie właśnie trwa." : (el.dane.uruchom_mozliwe ? true : OPIS_ZADANIA_BEZ_URUCHOMIENIA)),
+        wykonaj: (el) => wykonajNaprawe(serwer, "uruchom-zadanie-teraz", { jednostka: el.dane.zadanie }) },
+      { id: "wlacz", tekst: "Włącz", rownolegle: 3, tytul: "Włączyć zaznaczone zadania?", przycisk: "Włącz zadania", pytanie: "Włączenie zadań — serwer " + serwer,
+        opis: "Włącza zaznaczone zadania: będą uruchamiać się według harmonogramu, także po starcie serwera.", ryzyko: "niskie",
+        coSieStanie: ["Zadania zaczną uruchamiać się według harmonogramu i będą włączane razem z serwerem."], cofniecie: "Tak: „Wyłącz”.",
+        dostepnaDla: (el) => (!el.dane.zmiana_mozliwa ? "Zadania nie da się przełączyć." : (el.dane.wlaczone ? "Zadanie jest już włączone." : true)),
+        wykonaj: (el) => wykonajNaprawe(serwer, "wlacz-zadanie", { jednostka: el.dane.zadanie }) },
+      { id: "wylacz", tekst: "Wyłącz", niszczaca: true, rownolegle: 3, tytul: "Wyłączyć zaznaczone zadania?", przycisk: "Wyłącz zadania", pytanie: "Wyłączenie zadań — serwer " + serwer,
+        opis: "Wyłącza zaznaczone zadania: przestaną uruchamiać się same, także po starcie serwera.", ryzyko: "srednie",
+        coSieStanie: ["Zadania przestaną uruchamiać się same, dopóki ich nie włączysz.", "Przebiegi, które właśnie trwają, dokończą się normalnie."], cofniecie: "Tak: „Włącz”.",
+        dostepnaDla: (el) => (!el.dane.zmiana_mozliwa ? "Zadania nie da się przełączyć." : (!el.dane.wlaczone ? "Zadanie jest już wyłączone." : true)),
+        wykonaj: (el) => wykonajNaprawe(serwer, "wylacz-zadanie", { jednostka: el.dane.zadanie }) },
+    ],
+  };
+}
+
 function tabelaZadan(id0, etykieta, lista, ctx, pusty) {
   return h("div", { klucz: "lista|" + id0, "data-lista": id0 }, tabelaStopniowa({
-    id: id0, rejestr: "zadania", etykieta, start: 15, krok: 25,
+    id: id0, rejestr: "zadania", etykieta, start: 15, krok: 25, zaznaczanie: zaznaczanieZadan(ctx.nazwa),
     kolumny: [
       { id: "zadanie", naglowek: "Zadanie", glowna: true, opisRef: "zadania.kolumny.zadanie" }, { id: "harmonogram", naglowek: "Harmonogram", priorytet: 2, opisRef: "zadania.kolumny.harmonogram" },
       { id: "wynik", naglowek: "Wynik", opisRef: "zadania.kolumny.wynik" }, { id: "ostatnie", naglowek: "Ostatnio", priorytet: 2, opisRef: "zadania.kolumny.ostatnie" },

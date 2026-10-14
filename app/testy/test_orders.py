@@ -464,7 +464,7 @@ class AkcjeZlecen(Podstawa):
     def test_przejecie_zatrzymuje_i_zwraca_polecenie_bez_uruchamiania_go(self) -> None:
         _agent(self.cache, 1)
         wynik = orders_actions.wykonaj(None, self.ustawienia, "takeover-order", {"id": f"admin:{SESJA}"})
-        self.assertEqual(wynik["szczegoly"]["polecenia"], [f"danaco-przejmij-sesje --info admin:{SESJA}:1"])
+        self.assertEqual(wynik["szczegoly"]["polecenia"], [f"danaco-session-takeover --info admin:{SESJA}:1"])
         self.assertEqual(len(self.wywolania), 1)
         self.assertIn("zatrzymaj", self.wywolania[0])
 

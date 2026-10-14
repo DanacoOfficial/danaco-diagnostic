@@ -7,7 +7,9 @@ import { blok } from "../blok/blok.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
 import { alarmyPosortowane, kartaAlarmu } from "../alarm/alarm.js";
 import { OBSZARY_ALARMOW } from "../../wspolne/dla-obszarow.js";
-import { alarmyDzialaniaHistoria, wyciszenieAlarmu } from "../alarmy-dzialania/alarmy-dzialania.js";
+import { CZASY_WYCISZENIA_ALARMU, alarmyDzialaniaHistoria, wyciszenieAlarmu } from "../alarmy-dzialania/alarmy-dzialania.js";
+import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
+import { idAlarmu } from "../../wspolne/trasy.js";
 
 /* ---------- Alarmy ---------- */
 export function ocenaObszaruAlarmy(ctx) {
@@ -23,6 +25,29 @@ export function ocenaObszaruAlarmy(ctx) {
   };
 }
 
+/* ---------- Zaznaczanie hurtowe alarmów: wyciszenie na czas i zdjęcie wyciszenia dla wielu naraz ---------- */
+function elementAlarmu(a) {
+  return { id: idAlarmu(a), etykieta: tekstLub(a.tekst, "Alarm bez opisu.").slice(0, 160), dostepny: typeof a.id === "string" && !!a.id, powod: "Tego alarmu nie da się wyciszyć (brak stałego identyfikatora).", dane: a };
+}
+
+function zaznaczanieAlarmow(serwer, elementy) {
+  return zaznaczanie(serwer + "|zh-alarmy", {
+    etykieta: "alarmy", elementy,
+    akcje: CZASY_WYCISZENIA_ALARMU.map((c) => ({
+      id: "wycisz-" + c.na, tekst: "Wycisz: " + c.tekst, rownolegle: 4, tytul: "Wyciszyć zaznaczone alarmy?", przycisk: "Wycisz na " + c.opis, pytanie: "Wyciszenie alarmów na " + c.opis,
+      opis: "Wycisza zaznaczone alarmy na " + c.opis + ": zostają na liście, ale bez e-maili i powiadomień.", ryzyko: "srednie",
+      coSieStanie: ["Alarmy zostaną na liście z dopiskiem „wyciszony”.", "Do końca wyciszenia diagnostyka nie wyśle o nich e-maila ani powiadomienia na telefon."],
+      cofniecie: "Tak: „Zdejmij wyciszenie”, a samo wygasa o podanej godzinie.",
+      wykonaj: (el) => wykonajNaprawe(serwer, "wycisz-alarm", { alarm: el.dane.id, na: c.na }),
+    })).concat([{
+      id: "zdejmij", tekst: "Zdejmij wyciszenie", rownolegle: 4, tytul: "Zdjąć wyciszenie zaznaczonych alarmów?", przycisk: "Zdejmij wyciszenie", ryzyko: "niskie",
+      opis: "Zdejmuje wyciszenie: przy trwającym problemie wrócą e-maile i powiadomienia.", coSieStanie: ["Jeśli problem trwa, diagnostyka znów wyśle e-mail i powiadomienie."], cofniecie: "Tak: wycisz ponownie.",
+      dostepnaDla: (el) => (wyciszenieAlarmu(el.dane) ? true : "Alarm nie jest wyciszony."),
+      wykonaj: (el) => wykonajNaprawe(serwer, "zdejmij-wyciszenie-alarmu", { alarm: el.dane.id }),
+    }]),
+  });
+}
+
 export function trescAlarmy(ctx) {
   const lista = alarmyPosortowane(ctx.st);
   const klucz = ctx.nazwa + "|alarmy";
@@ -31,6 +56,8 @@ export function trescAlarmy(ctx) {
   const liczbaPoz = (p) => lista.filter((a) => a.poziom === p).length;
   const wyciszone = lista.filter((a) => wyciszenieAlarmu(a));
   const widoczne = lista.filter((a) => f.grupa === "wszystkie" || (f.grupa === "wyciszone" ? wyciszenieAlarmu(a) : a.poziom === f.grupa));
+  const elementyAlarmow = widoczne.map(elementAlarmu);
+  const za = zaznaczanieAlarmow(ctx.nazwa, elementyAlarmow);
   const najdluzej = lista.reduce((a, x) => (ms(x.od) !== null && (a === null || ms(x.od) < ms(a.od)) ? x : a), null);
   return {
     statystyki: [
@@ -50,11 +77,15 @@ export function trescAlarmy(ctx) {
         ],
       }) : null,
       lista.length
-        ? h("div", { klucz: "lista|lista-alarmow", "data-lista": "lista-alarmow" }, listaStopniowa({
+        ? h("div", { klucz: "lista|lista-alarmow", "data-lista": "lista-alarmow" }, widoczne.length ? za.pasek() : null, listaStopniowa({
           klucz: "lista-alarmow", elementy: widoczne, start: 10, krok: 20,
           buduj: (w, poprzednio) => (w.length
             ? h("ul", { klasa: "alarmy", klucz: "alarmy-lista" }, w.map((a, i) => {
               const el = kartaAlarmu(a, ctx.nazwa, ctx.st, { pozycja: i });
+              const pierwszy = el.firstChild;
+              const opakowanie = h("span", { klasa: "zaznaczanie-hurtowe-w-karcie" }, za.pole(elementAlarmu(a)));
+              el.insertBefore(opakowanie, pierwszy);
+              opakowanie.appendChild(pierwszy);
               if (poprzednio !== null && i >= poprzednio) el.classList.add("tabela-nowy-wiersz");
               return el;
             }))

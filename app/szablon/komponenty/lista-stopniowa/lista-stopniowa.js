@@ -59,6 +59,7 @@ export function tabelaStopniowa(o) {
   return listaStopniowa({
     klucz: o.id, elementy: o.wiersze, start: o.start, krok: o.krok,
     buduj: (widoczne, poprzednio) => tabela(Object.assign({}, o, {
+      wszystkieWiersze: o.wiersze,
       wiersze: widoczne.map((w, i) => (poprzednio !== null && i >= poprzednio ? Object.assign({}, w, { nowy: true }) : w)),
       wszystkich: o.wiersze.length,
     })),

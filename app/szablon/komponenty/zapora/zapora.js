@@ -19,6 +19,7 @@ import {
 import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Zapora UFW ---------- */
 ODCZYTY_OBSZAROW.zapora = "zapora";
@@ -139,12 +140,27 @@ export function ocenaObszaruZapora(ctx) {
   return { poziom: "ok", fakt: "Zapora włączona, " + ilosc(reguly.length, "reguła", "reguły", "reguł") };
 }
 
+/* ---------- Zaznaczanie hurtowe reguł zapory: usunięcie wielu reguł (od najwyższego numeru, bo numery niższych się nie przesuwają) ---------- */
+function zaznaczanieZapory(serwer) {
+  return {
+    nazwa: "reguły zapory", etykieta: (r) => tekstLub(r.cel_opis, r.cel) + " · " + tekstLub(r.zrodlo_opis, r.zrodlo) + " · " + (DZIALANIA_ZAPORY[r.dzialanie] || r.dzialanie),
+    akcje: [{
+      id: "usun", tekst: "Usuń reguły", niszczaca: true, rownolegle: 1, tytul: "Usunąć zaznaczone reguły zapory?", przycisk: "Usuń reguły", ryzyko: "wysokie",
+      opis: "Usuwa zaznaczone reguły zapory (także blokady adresów). Reguły idą od najwyższego numeru.",
+      coSieStanie: ["Zapora przestanie stosować zaznaczone reguły: zezwolenia znikną, a zablokowane adresy znów będą mogły się łączyć.", "Reguły dostępu przez tunel sieci prywatnej i SSH są chronione po stronie usługi."],
+      cofniecie: "Tak: regułę można dodać ponownie formularzem „Nowa reguła” albo blokadą adresu.",
+      kolejnosc: (a, b) => Math.max(...b.dane.numery) - Math.max(...a.dane.numery),
+      wykonaj: (el) => wykonajNaprawe(serwer, "usun-regule-zapory", { numery: el.dane.numery, regula: el.dane.id }),
+    }],
+  };
+}
+
 function wierszeZapory(ctx, reguly) {
   return reguly.map((r) => {
     const wersje = [r.ipv4 ? "IPv4" : null, r.ipv6 ? "IPv6" : null].filter(Boolean).join(", ");
     const blokujaca = r.dzialanie === "DENY" || r.dzialanie === "REJECT";
     return {
-      klucz: r.numery.join("-"),
+      klucz: r.numery.join("-"), dane: r,
       komorki: {
         regula: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, tekstLub(r.cel_opis, r.cel)), r.kierunek ? drugaLinia("ruch przychodzący", false, "Kierunek ruchu, którego dotyczy reguła.") : null] },
         dzialanie: { tresc: plakietka(r.dzialanie === "ALLOW" ? "ok" : "uwaga", DZIALANIA_ZAPORY[r.dzialanie] || r.dzialanie, "Co zapora robi z ruchem pasującym do reguły.") },
@@ -223,9 +239,23 @@ function blokBlokadyAdresu(ctx, d) {
       })));
 }
 
+function zaznaczanieFail2ban(serwer) {
+  return {
+    nazwa: "blokady Fail2ban", etykieta: (b) => b.adres + " · " + b.wiezienie,
+    akcje: [
+      { id: "zdejmij", tekst: "Zdejmij blokady", rownolegle: 3, tytul: "Zdjąć zaznaczone blokady Fail2ban?", przycisk: "Zdejmij blokady", ryzyko: "srednie",
+        opis: "Zdejmuje blokady Fail2ban zaznaczonych adresów.", coSieStanie: ["Adresy znów będą mogły łączyć się z usługami serwera; przy kolejnych błędach logowania Fail2ban zablokuje je ponownie."],
+        cofniecie: "Tak: „Zablokuj w zaporze” albo kolejna blokada Fail2ban.", wykonaj: (el) => wykonajNaprawe(serwer, "zdejmij-blokade-fail2ban", { wiezienie: el.dane.wiezienie, adres: el.dane.adres }) },
+      { id: "zablokuj", tekst: "Zablokuj w zaporze", niszczaca: true, rownolegle: 1, tytul: "Zablokować zaznaczone adresy w zaporze na stałe?", przycisk: "Zablokuj adresy", ryzyko: "srednie",
+        opis: "Dodaje stałą blokadę zaznaczonych adresów w zaporze UFW.", coSieStanie: ["Zapora odrzuci cały ruch przychodzący z tych adresów, także po wygaśnięciu blokady Fail2ban."],
+        cofniecie: "Tak: usuń regułę w tabeli zapory.", wykonaj: (el) => wykonajNaprawe(serwer, "zablokuj-adres-w-zaporze", { adres: el.dane.adres, komentarz: "Fail2ban: " + el.dane.wiezienie }) },
+    ],
+  };
+}
+
 function wierszeFail2ban(ctx, f2b) {
   return tablica(f2b.wiezienia).flatMap((j) => tablica(j.zablokowane).map((adres) => ({
-    klucz: j.nazwa + "|" + adres,
+    klucz: j.nazwa + "|" + adres, dane: { wiezienie: j.nazwa, adres },
     komorki: {
       adres: { tresc: h("span", { klasa: "tabela-nazwa-wiersza mono tabela-mono" }, adres) },
       wiezienie: j.nazwa,
@@ -251,7 +281,7 @@ function blokFail2ban(ctx, d) {
   const opisBloku = { klucz: "zapora-fail2ban", kicker: "Fail2ban", tytul: "Blokady Fail2ban", podtytul: "Adresy zablokowane na pewien czas po nieudanych próbach logowania." };
   if (!f2b.dostepny) return blok(opisBloku, komunikat("info", tekstLub(f2b.powod, "Nie udało się odczytać blokad Fail2ban.")));
   return blok(opisBloku, tabela({
-    id: "tabela-fail2ban", rejestr: "zarzadzanie", etykieta: "Adresy zablokowane przez Fail2ban",
+    id: "tabela-fail2ban", rejestr: "zarzadzanie", etykieta: "Adresy zablokowane przez Fail2ban", zaznaczanie: zaznaczanieFail2ban(ctx.nazwa),
     kolumny: [
       { id: "adres", naglowek: "Adres", glowna: true, opisRef: "zarzadzanie.kolumny.fail2ban.adres" }, { id: "wiezienie", naglowek: "Więzienie", opisRef: "zarzadzanie.kolumny.fail2ban.wiezienie" },
       { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.fail2ban.akcja" },
@@ -322,7 +352,7 @@ export function trescZapora(ctx) {
       wstep, notatkaNapraw(ctx),
       blok({ klucz: "zapora-lista" },
         tabela({
-          id: "tabela-zapora", rejestr: "zarzadzanie", etykieta: "Reguły zapory UFW",
+          id: "tabela-zapora", rejestr: "zarzadzanie", etykieta: "Reguły zapory UFW", zaznaczanie: zaznaczanieZapory(ctx.nazwa),
           kolumny: [
             { id: "regula", naglowek: "Reguła", glowna: true, opisRef: "zarzadzanie.kolumny.zapora.regula" }, { id: "dzialanie", naglowek: "Działanie", opisRef: "zarzadzanie.kolumny.zapora.dzialanie" },
             { id: "zrodlo", naglowek: "Źródło", opisRef: "zarzadzanie.kolumny.zapora.zrodlo" }, { id: "komentarz", naglowek: "Komentarz", priorytet: 3, opisRef: "zarzadzanie.kolumny.zapora.komentarz" },

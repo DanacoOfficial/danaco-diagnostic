@@ -24,6 +24,7 @@ import {
 import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW } from "../../wspolne/rejestry-zarzadzania.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
+import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 
 /* ---------- Kontenery ---------- */
 export const STANY_KONTENEROW = {
@@ -85,7 +86,7 @@ const KOLUMNY_KONTENEROW = [
 
 function wierszKontenera(c, ctx, bezProjektu) {
   return {
-    klucz: c.nazwa, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "tabela-blad" : "tabela-problem") : null,
+    klucz: c.nazwa, dane: c, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "tabela-blad" : "tabela-problem") : null,
     komorki: {
       nazwa: { tresc: [linkWiersza(c.nazwa, adresKontenera(ctx.nazwa, c.nazwa)), bezProjektu ? null : drugaLinia(c.projekt ? "projekt " + c.projekt : null, false, "Projekt (zestaw kontenerów), do którego należy kontener.")] },
       stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "tabela-pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych startów: " + c.restarty) : null] },
@@ -130,7 +131,7 @@ function blokiProjektowKontenerow(widoczne, ctx) {
       klucz: "kontenery-projekt-" + slug, tytul: g.projekt ? "Projekt " + g.projekt : "Kontenery bez projektu", klasaTytulu: "k-tytul-karty", podtytul: opisGrupyKontenerow(g),
       opis: g.projekt ? "Projekt Docker Compose: zestaw kontenerów uruchamianych razem z jednego pliku konfiguracji." : "Kontenery utworzone poza Docker Compose.",
     }, h("div", { klucz: "lista|tabela-kontenery-" + slug, "data-lista": "tabela-kontenery-" + slug }, tabela({
-      id: "tabela-kontenery-" + slug, rejestr: "kontenery", etykieta: g.projekt ? "Kontenery projektu " + g.projekt : "Kontenery bez projektu", kolumny: KOLUMNY_KONTENEROW,
+      id: "tabela-kontenery-" + slug, rejestr: "kontenery", etykieta: g.projekt ? "Kontenery projektu " + g.projekt : "Kontenery bez projektu", kolumny: KOLUMNY_KONTENEROW, zaznaczanie: zaznaczanieKontenerow(ctx.nazwa),
       wiersze: g.kontenery.map((c) => wierszKontenera(c, ctx, true)), pusty: "Brak kontenerów.",
     })));
   });
@@ -173,7 +174,7 @@ export function trescKontenery(ctx) {
     ],
     tresc: [notatkaNapraw(ctx), blok({ klucz: "kontenery" }, filtryKontenerow,
       projekty ? null : h("div", { klucz: "lista|tabela-kontenery", "data-lista": "tabela-kontenery" }, tabelaStopniowa({
-        id: "tabela-kontenery", rejestr: "kontenery", etykieta: "Kontenery Docker", start: 15, krok: 25, kolumny: KOLUMNY_KONTENEROW,
+        id: "tabela-kontenery", rejestr: "kontenery", etykieta: "Kontenery Docker", start: 15, krok: 25, kolumny: KOLUMNY_KONTENEROW, zaznaczanie: zaznaczanieKontenerow(ctx.nazwa),
         wiersze: widoczne.map((c) => wierszKontenera(c, ctx, false)), pusty: pustyPoFiltrzeTekst,
       }))),
     ...(projekty || []), blokMontowanKontenerow(ctx, new Set(wGrupie.map((c) => c.nazwa)), f.tekst)],
@@ -338,6 +339,28 @@ function dostepneDzialaniaKontenera(c) {
   if (c.stan === "wstrzymany") return ["wznow-kontener", "zatrzymaj-kontener", "usun-kontener"];
   if (c.stan === "zatrzymany") return ["uruchom-kontener", "usun-kontener"];
   return [];
+}
+
+/* ---------- Zaznaczanie hurtowe kontenerów: każde działanie z listy dla wielu kontenerów naraz ---------- */
+const SKUTKI_HURTOWE_KONTENEROW = {
+  "uruchom-kontener": ["Każdy kontener zostanie uruchomiony."], "zatrzymaj-kontener": ["Każdy kontener zostanie zatrzymany; jego usługi przestaną odpowiadać."],
+  "restartuj-kontener": ["Każdy kontener zostanie zatrzymany i uruchomiony od nowa; przez chwilę nie odpowiada."], "wstrzymaj-kontener": ["Procesy każdego kontenera zostaną zamrożone (pauza)."],
+  "wznow-kontener": ["Zamrożone kontenery wrócą do pracy."], "usun-kontener": ["Każdy kontener zostanie zatrzymany i usunięty; obraz i woluminy nazwane zostają."],
+};
+
+function zaznaczanieKontenerow(serwer) {
+  return {
+    nazwa: "kontenery", etykieta: (c) => c.nazwa,
+    dostepny: (c) => (dostepneDzialaniaKontenera(c).length ? true : "Kontener jest w stanie, w którym strona nie oferuje działań."),
+    akcje: Object.keys(DZIALANIA_KONTENEROW).map((a) => ({
+      id: a, tekst: DZIALANIA_KONTENEROW[a].tekst, niszczaca: a === "usun-kontener" || a === "zatrzymaj-kontener", rownolegle: 3,
+      tytul: DZIALANIA_KONTENEROW[a].tekst + " — zaznaczone kontenery", przycisk: DZIALANIA_KONTENEROW[a].tekst, pytanie: DZIALANIA_KONTENEROW[a].tekst + " na serwerze " + serwer,
+      opis: OPISY.zarzadzanie.przyciski[DZIALANIA_KONTENEROW[a].opisRef] || DZIALANIA_KONTENEROW[a].tekst, ryzyko: a === "usun-kontener" ? "wysokie" : (a === "uruchom-kontener" || a === "wznow-kontener" ? "niskie" : "srednie"),
+      coSieStanie: SKUTKI_HURTOWE_KONTENEROW[a], cofniecie: a === "usun-kontener" ? "Nie. Usunięty kontener trzeba utworzyć od nowa (np. docker compose up)." : "Tak: odwrotnym działaniem z tej samej listy.",
+      dostepnaDla: (el) => (dostepneDzialaniaKontenera(el.dane).includes(a) ? true : "Nie dotyczy kontenera w stanie „" + tekstLub(el.dane.stan, "?") + "”."),
+      wykonaj: (el) => wykonajNaprawe(serwer, a, { kontener: el.dane.nazwa }),
+    })),
+  };
 }
 
 function przyciskKontenera(c, akcja, ctx, opcje) {

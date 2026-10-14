@@ -250,7 +250,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, adresMiejsca(KANCELARIA));
   await strona.locator("#tabela-config-zgodnosc-danaco-server").waitFor({ timeout: 15000 });
-  const elementy = await wiersze(strona, "tabela-config-zgodnosc-danaco-server").allInnerTexts();
+  const elementy = (await wiersze(strona, "tabela-config-zgodnosc-danaco-server").allInnerTexts()).map((e) => e.trim());
   wynik("miejsce: piętnaście elementów profilu z wynikiem i powodem", elementy.length === 15 && elementy.some((e) => /Niezgodny/.test(e)) && elementy.some((e) => /Zgodny/.test(e)), "elementów: " + elementy.length);
   const powodModelu = elementy.find((e) => /^Model/.test(e)) || "";
   wynik("miejsce: powód niezgodności modelu", /claude-sonnet-5-5/.test(powodModelu) && /claude-haiku-5-5/.test(powodModelu), powodModelu);

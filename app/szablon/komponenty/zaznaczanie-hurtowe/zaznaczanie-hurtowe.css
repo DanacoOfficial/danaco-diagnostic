@@ -19,6 +19,7 @@
   .zaznaczanie-hurtowe-pole { width: 18px; height: 18px; margin: 0; accent-color: var(--granat); cursor: pointer; vertical-align: middle; }
   .zaznaczanie-hurtowe-pole:disabled { cursor: not-allowed; opacity: 0.45; }
   .zaznaczanie-hurtowe-pole-czesc { outline: 2px solid var(--zloto); outline-offset: 1px; }
+  .zaznaczanie-hurtowe-w-karcie { display: inline-flex; align-items: center; gap: var(--odstep-2); }
   .zaznaczanie-hurtowe-naglowek { display: inline-flex; align-items: center; }
   .zaznaczanie-hurtowe-kol { width: 2.75rem; text-align: center; }
   .zaznaczanie-hurtowe-lista { display: grid; gap: 4px; margin: 0; padding-left: 1.25rem; font-size: 0.875rem; overflow-wrap: anywhere; }
