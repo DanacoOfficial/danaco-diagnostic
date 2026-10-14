@@ -1,4 +1,4 @@
-"""Zakres zmiany konfiguracji spoza katalogu jednego miejsca: typ wspólny edytorów (instrukcje i bloki, narzędzia MCP, polityka serwera, nowe miejsce, podagenci w tle),
+"""Zakres zmiany konfiguracji spoza katalogu jednego miejsca: typ wspólny edytorów (instrukcje i bloki, narzędzia MCP, polityka serwera, nowe miejsce, podagenci w tle, reguły hooków),
 dozwolone ścieżki zapisu i odczyt plików repozytorium.
 
 Każdy edytor buduje `Zmiana` (nowe pełne pliki względem korzenia `danaco-config`, miejsca do złożenia, różnice dla okna potwierdzenia); wspólny potok
@@ -18,11 +18,14 @@ from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci")
+RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules")
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
 PLIK_PODAGENTOW = "danaco-serwer-config/hooks/work-mode/agenci.json"
+# Reguły hooków edytowane w panelu (F-B2): plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
+PLIK_REGUL_HOOKOW = "danaco-serwer-config/hooks/work-mode/hook-rules.json"
+PLIK_POTRZEB_HOOKOW = "danaco-serwer-config/hooks/work-mode/hook-rules.needs.json"
 SERWERY = ("danaco-server", "danaco-nexus")
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
@@ -54,6 +57,7 @@ DOZWOLONE = {
         re.compile(rf"^{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/README\.md\Z"),
     ),
     "podagenci": (re.compile("^" + re.escape(PLIK_PODAGENTOW) + r"\Z"),),
+    "hook-rules": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in (PLIK_REGUL_HOOKOW, PLIK_POTRZEB_HOOKOW)),
 }
 
 

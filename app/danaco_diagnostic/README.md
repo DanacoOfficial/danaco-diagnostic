@@ -72,6 +72,9 @@ w `README.md` katalogu diagnostyki.
 | `config_instrukcje.py` | odczyt i budowa zmian treści instrukcji miejsca (podstawa, dopisek, sposób, bloki) oraz bloków wspólnych (zwykłe, dowiązania do zasad serwera, kopie generowane) | admin | tak |
 | `config_mcp.py` | odczyt serwerów MCP, ich narzędzi i katalogu programów oraz budowa zmiany przydziału `narzedzia.json` miejsca | admin | tak |
 | `config_podagenci.py` | odczyt i budowa zmiany konfiguracji podagentów w tle (`danaco-serwer-config/hooks/work-mode/agenci.json`): modele według typu i limity w granicach, konta i miejsca tylko do odczytu | admin | tak |
+| `config_hooks.py` | edytor reguł hooków (`danaco-serwer-config/hooks/work-mode/hook-rules.json`): odczyt, walidacja schematem bez bibliotek, cele nieblokowalne, różnice reguł i tekstowe, ryzyko, plik potrzeb, próby przez CLI silnika, dziennik, stan wykonania, wyłącznik awaryjny i wznowienie reguły; rodzaj zmiany `hook-rules` w potoku `config_zasoby` | admin | tak |
+| `config_hooks_akcje.py` | akcje `rules-kill-switch` (wyłącznik awaryjny reguł na serwerze) i `rule-resume` (wznowienie reguły wyłączonej samoczynnie): walidacja celu, opis okna potwierdzenia, wykonanie | admin | tak |
+| `hook_engine.py` | adapter silnika reguł hooków z `danaco-config`: interfejs `RuleEngine`, wywołanie CLI `hook_rules.py` (`validate`, `trial`, `replay` w jednostce z limitem pamięci) i atrapa `FakeHookEngine` do testów; kontrakt wywołań w nagłówku modułu | admin | tak |
 | `config_polityka.py` | odczyt i budowa zmiany polityki zarządzanej serwera z blokadami (pozycje zabronione, sekrety, hooki chronione, manifest), wdrożenie próbne i wdrożenie do `/etc/claude-code` | admin | tak |
 | `config_nowe_miejsce.py` | lista szablonów i budowa zmiany zakładającej nowe miejsce z szablonu (pliki miejsca, podstawa instrukcji, README katalogów) | admin | tak |
 | `config_zasoby.py` | potok zapisu zmian zakresów spoza katalogu miejsca (podgląd, zapis bez dowiązań, zatwierdzenie ze stopką `Zakres`, złożenie dotkniętych miejsc z cofnięciem całości), historia, cofnięcie i stan publikacji | admin | tak |
@@ -84,8 +87,8 @@ w `README.md` katalogu diagnostyki.
 | `sasiedzi.py` | stan drugiego serwera (HTTP, zapasowo SSH przez jedno trwałe połączenie) i przekazywanie mu podpisanych poleceń | admin | tak |
 | `uwierzytelnianie.py` | hasło właściciela, limit prób, tokeny akcji, podpisy HMAC i nonce | admin | tak |
 | `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie | admin | tak |
-| `strona.py` | `index.html` z szablonu i stanu, zapis atomowy | admin (obszar strony) | tak |
-| `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu | admin (obszar strony) | tak |
+| `strona.py` | `index.html` z szablonu i stanu, zapis atomowy; polityka treści ze skrótami skryptu strony oraz pakietów edytora, terminala i karty „Hooki” | admin (obszar strony) | tak |
+| `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu oraz składanie pakietów ładowanych na żądanie (`PakietNaZadanie`, `PAKIET_HOOKOW`: moduły i arkusz karty „Hooki” w jedną fabrykę dostającą funkcje strony w obiekcie `api`) | admin (obszar strony) | tak |
 | `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń | admin | tak |
 | `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) | admin | tak |
 | `pamiec_procesu.py` | pamięć procesu usługi: dwie areny malloc (`M_ARENA_MAX`) i `malloc_trim` po każdej próbce, żeby wątki żądań HTTP nie rozdymały zasobu | admin | tak |
@@ -154,7 +157,7 @@ w `README.md` katalogu diagnostyki.
 | `dyski_szczegoly.py` | montowania (`findmnt`), pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd i akcja `usun-katalog` (zmierzony katalog do kosza, ochrona po obiekcie) | admin | tak |
 | `zdrowie_dyskow.py` | stan macierzy RAID (`/proc/mdstat`) i zdrowie dysków (`smartctl -j -a`, bez niego model i temperatura z sysfs), tylko odczyt; sekcja stanu `zdrowie_dyskow` i podstawa alarmów | admin | tak |
 | `procesy_lista.py` | pełna lista procesów na żądanie (odczyt `procesy-lista`): szukanie po nazwie, koncie, poleceniu i PID, wątki jądra na żądanie, polecenia z zasłoniętymi sekretami | admin | tak |
-| `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/` | admin | tak |
+| `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/`; pakiety edytora i terminala oraz pakiet karty „Hooki” (`/config-hooks.js`, składany z szablonu i pamiętany do zmiany plików) | admin | tak |
 | `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie | admin | tak |
 | `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony (bez plików technicznych i żądań z kodu strony), błędy, roboty, skanery, dowód przeglądarki mocny i słaby, czas na stronie z żądań pomiaru `/_o`, maskowanie identyfikatorów w ścieżkach, przeklasyfikowanie zapisanych wizyt, przebudowa dni z dzienników po zmianie wersji zbierania bez kasowania starszej historii | admin | tak |
 | `odwiedziny_domeny.py` | hierarchia domen: grupa hosta (witryny, aliasy, usługi, testowe, techniczne, zaparkowane) i domena nadrzędna z reguł i list w ustawieniach | admin | tak |

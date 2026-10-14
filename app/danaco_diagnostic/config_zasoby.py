@@ -17,7 +17,7 @@ import stat
 import time
 from typing import Any
 
-from . import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, eksplorator
+from . import config_hooks, config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, eksplorator
 from .config_git import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
@@ -30,7 +30,7 @@ from .uwierzytelnianie import BladAkcji
 
 ETYKIETY_RODZAJOW = {
     "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
-    "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle",
+    "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków",
 }
 DOMYSLNY_LIMIT_HISTORII = 30
 MAKS_LIMIT_HISTORII = 200
@@ -55,6 +55,8 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
         return config_nowe_miejsce.zbuduj_nowe_miejsce(k, u, zadanie)
     if rodzaj == "podagenci":
         return config_podagenci.zbuduj_podagentow(k, u, zadanie)
+    if rodzaj == "hook-rules":
+        return config_hooks.build_hooks(k, u, zadanie)
     raise BladAkcji("zle-zadanie", f"Rodzaj zmiany to jeden z: {', '.join(z.RODZAJE)}.")
 
 
@@ -200,10 +202,10 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         return wynik
     if not opublikowano:
         return wynik
-    if rodzaj == "podagenci":
+    if rodzaj in ("podagenci", "hook-rules"):
         # Plik nie jest wejściem składania: drugi serwer pobiera zmianę akcją wdrożenia jednego miejsca podagenta (jego złożenie od pliku nie zależy).
         miejsce = config_podagenci.miejsce_pobrania(u)
-        return [{"akcja": "wdroz-konfiguracje-miejsca", "serwer": s, "cel": {"miejsce": miejsce}, "tekst": f"Pobierz zmianę podagentów na {s}"}
+        return [{"akcja": "wdroz-konfiguracje-miejsca", "serwer": s, "cel": {"miejsce": miejsce}, "tekst": (f"Pobierz reguły hooków na {s}" if rodzaj == "hook-rules" else f"Pobierz zmianę podagentów na {s}")}
                 for s in serwery if miejsce and s != u.serwer and u.sasiad(s) is not None]
     for serwer in serwery:
         if serwer == u.serwer or u.sasiad(serwer) is None:
@@ -223,6 +225,8 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
         komunikat += f" i sprawdzono ją próbą uruchomienia Code CLI w miejscach: {', '.join(zatwierdzenie['zlozone_miejsca'])}."
     elif rodzaj == "podagenci":
         komunikat += ". Serwer MCP danaco-agents czyta ją przy każdym uruchomieniu podagenta, więc działa od razu na tym serwerze."
+    elif rodzaj == "hook-rules":
+        komunikat += ". Silnik reguł czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
     else:
         komunikat += ". Żadne miejsce nie działa na tym serwerze, więc próba nastąpi przy wdrożeniu na drugim."
     if not publikacja["opublikowano"]:
