@@ -10,10 +10,10 @@
   .config-orders-wiersz[aria-selected="true"] { background: var(--powierzchnia-2); box-shadow: inset 3px 0 0 var(--zloto-linia); }
   .config-orders-nazwa { font-weight: 600; color: var(--tekst-silny); }
   .config-orders-male { font-size: .75rem; color: var(--tekst-2); }
-  .config-orders-mono, .config-orders-przebieg { font-family: var(--kroj-mono); font-size: .8125rem; }
+  .config-orders-mono { font-family: var(--kroj-mono); font-size: .8125rem; }
   .config-orders-warunki { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
   .config-orders-warunki li { display: grid; grid-template-columns: 110px minmax(0, 1fr) 130px; gap: 12px; align-items: center; }
-  .config-orders-przebieg { margin: 0; padding: 12px 14px; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }
+  .config-orders-przebieg { font-family: var(--kroj-mono); font-size: .8125rem; margin: 0; padding: 12px 14px; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; }
   .config-orders-decyzja { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--linia); border-radius: var(--promien-faktow); }
   .config-orders-formularz { display: grid; gap: 14px; max-width: 880px; }
   .config-orders-formularz textarea, .config-orders-pole-tekstu { width: 100%; padding: 8px 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); font: inherit; }
