@@ -78,7 +78,7 @@ async function hooksRequest(path, body, limit) {
   return r.siec && r.dane && r.dane.ok === true ? { ok: true, dane: r.dane } : hooksFailure(r);
 }
 
-/* Walidacja bez zapisu: schemat, reguły panelu, silnik, różnice tekstowe, ryzyko i plik potrzeb. */
+/* Walidacja bez zapisu: schemat, reguły panelu, moduł oceny reguł, różnice tekstowe, ryzyko i plik potrzeb. */
 export function hooksValidate(body) {
   return hooksRequest(HOOKS_PATH + "/validate", body, HOOKS_VALIDATION_LIMIT_MS);
 }

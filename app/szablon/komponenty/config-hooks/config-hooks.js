@@ -443,7 +443,7 @@ function hooksPreviewPanel() {
     h("div", { id: "config-hooks-wyniki-walidacji", klucz: "hooks|walidacja", hidden: v ? null : true }, v ? [
       h("div", { klasa: "config-hooks-rzad" }, plakietka(v.ok ? "ok" : "krytyczne", v.ok ? "Walidacja poprawna" : "Błędy walidacji: " + tablica(v.bledy).length, null),
         plakietka(v.ryzyko.poziom === "niskie" ? "ok" : (v.ryzyko.poziom === "srednie" ? "uwaga" : "krytyczne"), "Ryzyko " + v.ryzyko.poziom, v.ryzyko.powod),
-        v.silnik && !v.silnik.dostepny ? plakietka("uwaga", "Silnik niedostępny", v.silnik.powod) : null, v.wymaga_hasla ? plakietka("uwaga", "Wymaga hasła", "Zmiana dotyka straży krytycznej.") : null),
+        v.engine && !v.engine.dostepny ? plakietka("uwaga", "Silnik niedostępny", v.engine.powod) : null, v.wymaga_hasla ? plakietka("uwaga", "Wymaga hasła", "Zmiana dotyka straży krytycznej.") : null),
       tablica(v.bledy).length ? h("ul", { klasa: "config-hooks-powody" }, v.bledy.map((b, i) => h("li", { klucz: "blad|" + i }, (b.path ? b.path + ": " : "") + b.message))) : null,
       tablica(v.ostrzezenia).length ? h("ul", { klasa: "config-hooks-powody" }, v.ostrzezenia.map((b, i) => h("li", { klucz: "ostrzezenie|" + i }, b))) : null] : null),
   ];
@@ -547,7 +547,7 @@ export function hooksContent(raport) {
     hooksBanner(data, raport),
     hooksStats(data),
     h("div", { klasa: "config-hooks-rzad", klucz: "hooks|narzedzia" },
-      !data.silnik.dostepny ? plakietka("uwaga", "Silnik reguł niedostępny", data.silnik.powod) : null,
+      !data.engine.dostepny ? plakietka("uwaga", "Silnik reguł niedostępny", data.engine.powod) : null,
       tablica(data.potrzeby && Object.keys(data.potrzeby.events || {})).length ? plakietka("uwaga", "Brakuje rejestracji hooka dla: " + Object.keys(data.potrzeby.events).join(", "), "Plik potrzeb prosi o rejestrację zdarzeń, których nie obsługuje zarejestrowany hook.") : null,
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly config-hooks-do-prawej", onclick: () => otworzOknoAkcji(hooksKillContext(raport, raport.serwer_zapisu || data.serwer, true)),
         opis: "Wyłącza wszystkie reguły z edytora na wskazanym serwerze; stałe zabezpieczenia działają dalej." }, "Wyłącz wszystkie")),

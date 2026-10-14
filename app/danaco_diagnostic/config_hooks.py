@@ -558,7 +558,7 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_e
     powody = {"wysokie": "zmiana dotyka straży krytycznej albo blokady bez zawężenia do narzędzia; błąd mógłby zatrzymać pracę sesji.",
               "srednie": "reguła blokuje albo pyta o zgodę przy wywołaniach narzędzi od następnego zdarzenia.", "niskie": "zmiana nie blokuje wywołań narzędzi."}
     return {
-        "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "silnik": silnik_stan,
+        "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "engine": silnik_stan,
         "roznice": rule_differences(stary.get("rules", []), nowy["rules"]),
         "diff": {PLIK_REGUL.rsplit("/", 1)[-1]: text_diff(stary_tekst, tekst_regul, "hook-rules.json"), PLIK_POTRZEB.rsplit("/", 1)[-1]: text_diff(stare_potrzeby, tekst_potrzeb, "hook-rules.needs.json")},
         "ryzyko": {"poziom": ryzyko, "powod": powody[ryzyko]}, "zmienione": [r.get("id") for r in zmienione],
@@ -570,7 +570,7 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_e
 def validate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
     """Trasa `validate`: ocena zmiany bez zapisu i bez propozycji (błędy nie są wyjątkiem, tylko częścią wyniku)."""
     ocena = evaluate(k, u, zadanie, silnik)
-    return {"ok": not ocena["bledy"], "bledy": ocena["bledy"], "ostrzezenia": ocena["ostrzezenia"], "silnik": ocena["silnik"], "roznice": ocena["roznice"], "diff": ocena["diff"],
+    return {"ok": not ocena["bledy"], "bledy": ocena["bledy"], "ostrzezenia": ocena["ostrzezenia"], "engine": ocena["engine"], "roznice": ocena["roznice"], "diff": ocena["diff"],
             "ryzyko": ocena["ryzyko"], "potrzeby": ocena["potrzeby"], "wymaga_hasla": ocena["wymaga_hasla"], "zmienione": ocena["zmienione"], "zmienia": ocena["zmienia"]}
 
 
@@ -580,8 +580,8 @@ def build_hooks(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hoo
     if ocena["bledy"]:
         pierwsze = "; ".join((f"{b['rule']}: " if b.get("rule") else "") + b["message"] for b in ocena["bledy"][:4])
         raise BladAkcji("walidacja-nieudana", f"Reguły nie przeszły walidacji ({len(ocena['bledy'])}): {pierwsze}")
-    if not ocena["silnik"]["dostepny"]:
-        raise BladAkcji("walidator-niedostepny", f"{ocena['silnik']['powod']} Zapis reguł bez walidacji silnika jest zablokowany.")
+    if not ocena["engine"]["dostepny"]:
+        raise BladAkcji("walidator-niedostepny", f"{ocena['engine']['powod']} Zapis reguł bez walidacji silnika jest zablokowany.")
     pliki: dict[str, str | None] = {}
     if ocena["zmienia"]:
         pliki[PLIK_REGUL] = ocena["tekst_regul"]
@@ -608,7 +608,7 @@ def read_hooks(u: Ustawienia) -> dict[str, Any]:
         "sciezka": PLIK_REGUL, "baza": z.wersja_plikow(u, [PLIK_REGUL, PLIK_POTRZEB]), "dokument": dokument, "schemat": schema(u), "stan": runtime_state(u),
         "zdarzenia": [{**e, "zarejestrowane": e["nazwa"] in rejestracje, "limit_s": rejestracje.get(e["nazwa"]), "akcje": list(dozwolone_akcje(e["nazwa"]))} for e in events(u)],
         "akcje": [{"id": a, "etykieta": ETYKIETY_AKCJI[a]} for a in AKCJE_WSZYSTKIE], "stale": list(STALE), "nieblokowalne": NIEBLOKOWALNE, "zmienne": list(ZMIENNE_ETYKIETY),
-        "silnik": {"dostepny": silnik, "powod": None if silnik else "Silnik reguł (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji."}, "serwer": u.serwer,
+        "engine": {"dostepny": silnik, "powod": None if silnik else "Silnik reguł (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji."}, "serwer": u.serwer,
         "ryzyko": {r.get("id"): risk(r) for r in dokument.get("rules", []) if isinstance(r, dict)}, "potrzeby": needs(dokument, rejestracje),
     }
 

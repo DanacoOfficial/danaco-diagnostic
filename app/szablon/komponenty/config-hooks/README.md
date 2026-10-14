@@ -5,7 +5,7 @@ Karta „Hooki” w zakładce Danaco Config: reguły hooków jako dane w pliku `
 (włączona / tylko dziennik / wyłączona, znacznik „auto” dla reguł wyłączonych samoczynnie), formularz reguły w siedmiu sekcjach (tożsamość, warunek, zwolnienie,
 warunki dodatkowe I/LUB, zakres z liczbą dotkniętych miejsc, akcja ze stanem, zabezpieczenia), podgląd JSON i różnic, próba na zdarzeniu przykładowym i na
 transkryptach z 24 godzin, dziennik trafień reguły oraz wyłącznik awaryjny. Zapis idzie istniejącym potokiem zmian spoza miejsca (podgląd → okno potwierdzenia →
-zatwierdzenie → publikacja → wdrożenie na drugim serwerze); zmiana straży krytycznej wymaga w oknie ponownego hasła Danaco Official. Stałe zabezpieczenia w kodzie
+zatwierdzenie → publikacja → wdrożenie na drugim serwerze); zmiana reguły krytycznej (guard) wymaga w oknie ponownego hasła Danaco Official. Stałe zabezpieczenia w kodzie
 hooków są pokazane tylko do odczytu.
 
 ## Kto korzysta

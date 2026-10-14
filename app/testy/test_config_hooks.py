@@ -191,7 +191,7 @@ class WalidacjaPanelu(Podstawa):
     def test_brak_silnika_nie_blokuje_podgladu_ale_blokuje_zapis(self) -> None:
         self.silnik.nie_dziala = True
         o = self.ocena(rules=[REGULA])
-        self.assertFalse(o["silnik"]["dostepny"])
+        self.assertFalse(o["engine"]["dostepny"])
         self.assertEqual(o["bledy"], [])
         with self.assertRaises(BladAkcji) as k:
             config_hooks.build_hooks(None, self.u, {"baza": "baza-1", "rules": [REGULA]})
@@ -325,7 +325,7 @@ class RoznicePodgladZapis(Podstawa):
         self.assertTrue(rejestracje["PreToolUse"] and rejestracje["Stop"])
         self.assertFalse(rejestracje["PostToolUse"])
         self.assertEqual(dane["ryzyko"], {"editor-trial": "srednie"})
-        self.assertFalse(dane["silnik"]["dostepny"])
+        self.assertFalse(dane["engine"]["dostepny"])
         self.assertEqual(len(dane["stale"]), 5)
         self.assertEqual(dane["stan"]["kill_switch"], {"active": False, "since": None, "by": None})
 
