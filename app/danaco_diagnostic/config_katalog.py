@@ -68,6 +68,9 @@ def _pole(pole: str, etykieta: str, opis: str, typ: str, **reszta: Any) -> dict[
 SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("nazwa", "Nazwa", "Nazwa miejsca wyświetlana na ekranie.", "tekst", maks=MAKS_NAZWY),
     _pole("opis", "Opis", "Do czego służy miejsce; widzi go tylko właściciel.", "tekst", maks=MAKS_OPISU, wielowierszowy=True, uklady=UKLAD_NOWY_POLA),
+    _pole("tozsamosc", "Tożsamość modelu", "Tekst, który Code CLI wstawia zamiast fabrycznego zdania o modelu i producencie "
+          "(„You are powered by the model named …”). Puste: zdanie fabryczne bez zmian.", "tekst", maks=MAKS_OPISU,
+          wielowierszowy=True, uklady=UKLAD_NOWY_POLA),
     _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje", uklady=UKLAD_DAWNY_POLA),
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
