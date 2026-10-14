@@ -26,7 +26,7 @@ def pliki_pelne(zmien: dict[str, dict[str, Any] | None] | None = None) -> dict[s
     pliki: dict[str, dict[str, Any]] = {
         "miejsce.json": {
             "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "terminal", "wersja": "produkcja",
-            "model": "claude-opus-5-5", "wysilek": "medium", "zrodla_ustawien": [], "konta_modelu": ["konto-1"], "terytorium": {"zakres": "serwer", "komputer": False},
+            "model": "claude-opus-5-5", "wysilek": "medium", "zrodla_ustawien": [], "konta_modelu": ["account-1"], "terytorium": {"zakres": "serwer", "komputer": False},
             "izolacja": {"bwrap": False, "ukryj_polityke_anthropic": True},
         },
         "ustawienia.json": {"permissions": {"defaultMode": "bypassPermissions"}},
@@ -108,7 +108,7 @@ def zloz_stan_nowy(magazyn: Path, projekt: str, miejsce: str, pliki: dict[str, d
         argumenty += ["--mcp-config", str(katalog / "mcp.json")]
     if pelne and narzedzia.get("mcp_tylko_z_miejsca"):
         argumenty.append("--strict-mcp-config")
-    zmienne = {"DANACO_MIEJSCE": identyfikator, "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>", "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10",
+    zmienne = {"DANACO_PROFILE": identyfikator, "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>", "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10",
                **(pliki.get("zmienne.json") or {}).get("ustaw", {})}
     polecenie: dict[str, Any] = {
         "miejsce": identyfikator, "program": str(magazyn / "bin" / f"claude-{m['wersja']}"), "argumenty": argumenty, "zmienne": zmienne,

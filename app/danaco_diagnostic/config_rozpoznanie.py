@@ -230,14 +230,14 @@ def parsuj_flagi(argv: list[str]) -> dict[str, Any]:
 
 
 def miejsce_z_uruchomienia(flagi: dict[str, Any], zmienne: dict[str, str], argv: list[str]) -> dict[str, Any]:
-    """Miejsce z rejestru, do którego uruchomienie się przyznaje: ze ścieżek plików złożonych (mocniejsze) i ze zmiennej `DANACO_MIEJSCE`."""
+    """Miejsce z rejestru, do którego uruchomienie się przyznaje: ze ścieżek plików złożonych (mocniejsze) i ze zmiennej `DANACO_PROFILE`."""
     sciezki = [flagi.get("ustawienia"), *flagi.get("mcp_config", []), (flagi.get("instrukcja") or {}).get("sciezka")]
     z_plikow = None
     for sciezka in sciezki:
         if isinstance(sciezka, str) and (dopasowanie := WZOR_MIEJSCA_W_SCIEZCE.search(sciezka)):
             z_plikow = f"{dopasowanie.group(1)}/{dopasowanie.group(2)}"
             break
-    zmienna = zmienne.get("DANACO_MIEJSCE")
+    zmienna = zmienne.get("DANACO_PROFILE")
     if zmienna is not None and not WZOR_IDENTYFIKATORA_MIEJSCA.match(zmienna):
         zmienna = None
     return {"id": z_plikow or zmienna, "z_plikow": z_plikow, "ze_zmiennej": zmienna, "sprzeczne": bool(z_plikow and zmienna and z_plikow != zmienna)}

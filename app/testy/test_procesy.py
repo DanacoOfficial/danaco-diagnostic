@@ -140,7 +140,7 @@ class TestTabeli(PrzypadekZKatalogiem):
         self.proc.dodaj(400, "2.1.286", argv=sesja_claude, start=1000)
         self.proc.dodaj(401, "sleep", argv=["sleep", "9"], start=2000, srodowisko={"CLAUDE_PID": "400", "CLAUDECODE": "1"})
         self.proc.dodaj(402, "sleep", argv=["sleep", "9"], start=2000, srodowisko={"CLAUDE_PID": "999", "CLAUDECODE": "1"})
-        self.proc.dodaj(403, "sleep", argv=["sleep", "9"], start=2000, srodowisko={"CLAUDE_PID": "999", "DANACO_ZOSTAW": "1"})
+        self.proc.dodaj(403, "sleep", argv=["sleep", "9"], start=2000, srodowisko={"CLAUDE_PID": "999", "DANACO_KEEP": "1"})
         self.proc.dodaj(404, "sleep", argv=["sleep", "9"], start=500, srodowisko={"CLAUDE_PID": "400"})
         _, wynik = self.zbierz()
         sieroty = {p["pid"]: p["powod"] for p in wynik["procesy"]["sieroty"]}
@@ -344,7 +344,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
     def test_procesy_usluki_srodowisk_nie_sa_zablokowane(self) -> None:
         """Procesy blendera, sd-cpp i lektora z usługi danaco-srodowiska.service (zrzut właściciela z 11.10.2026) kończą się zwykłym przyciskiem."""
         srodowiska = "/system.slice/danaco-srodowiska.service"
-        self.proc.dodaj(516, "danaco-srodowiska", ppid=1, argv=["/usr/bin/python3", "srodowiska.py"], cgroup=srodowiska)
+        self.proc.dodaj(516, "danaco-vm-broker", ppid=1, argv=["/usr/bin/python3", "srodowiska.py"], cgroup=srodowiska)
         self.proc.dodaj(517, "blender", ppid=516, argv=["blender", "-b"], cgroup=srodowiska)
         self.proc.dodaj(518, "lektor_voxcpm.py", ppid=516, argv=["python3", "lektor_voxcpm.py"], cgroup=srodowiska)
         for pid in (517, 518):

@@ -47,7 +47,7 @@ ETAPY = ("dostep", "instalacja", "polaczenie", "gotowe")
 # Instalator leży w katalogu programu z pola `wyjscie` ustawień serwera: w /etc/danaco/secrets/danaco-diagnostic,
 # a na serwerze bez katalogu sekretów w /etc/danaco/danaco-diagnostic (to samo miejsce wybiera instalator).
 POLECENIE_ODINSTALOWANIA = (
-    "sudo -n sh -c 'u=/etc/danaco/secrets/danaco-diagnostic/ustawienia.json; "
+    "sudo -n sh -c 'u=/etc/danaco/secrets/danaco-diagnostic/settings.json; "
     "[ -e \"$u\" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; "
     "w=$(/usr/bin/python3 -I -c \"import json,sys; print(json.load(open(sys.argv[1]))[\\\"wyjscie\\\"])\" \"$u\") || exit 1; "
     "exec \"$w/app/danaco-diagnostic-zainstaluj\" --odinstaluj --z-katalogiem'"

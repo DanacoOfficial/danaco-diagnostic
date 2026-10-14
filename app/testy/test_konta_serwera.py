@@ -345,7 +345,7 @@ class TestGrupKont(PodstawaKont):
             self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["uwaga"]), (False, None), nazwa)
 
     def test_pozostale_grupy_wrazliwe_maja_wysokie_ryzyko_bez_wpisywania(self) -> None:
-        for grupa in ("ekran", "kvm", "users", "lacznik", "docker"):
+        for grupa in ("danaco-xvfb", "kvm", "users", "lacznik", "docker"):
             with self.subTest(grupa=grupa):
                 opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": grupa})
                 self.assertEqual(opis["ryzyko"], "wysokie")
@@ -404,7 +404,7 @@ class TestKontaNaDrugimSerwerze(PodstawaKont):
 
 class TestKontNieusuwalnych(PodstawaKont):
     def test_konta_projektow_i_programow_z_wykazu_kont_sa_krytyczne_przy_usuwaniu(self) -> None:
-        for nazwa in ("danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria", "danaco-official-agent", "danaco-pilot-poczta", "danaco-programy", "danaco-code-cli-brama"):
+        for nazwa in ("danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria", "danaco-official-agent", "danaco-pilot-mail-server", "danaco-programs", "danaco-code-cli-brama"):
             with self.subTest(konto=nazwa):
                 konto = SimpleNamespace(nazwa=nazwa, uid_liczba=1010)
                 self.assertIn("jest kontem właściciela albo usługi Danaco", ks.skutek_usuniecia_konta(self.u,konto))

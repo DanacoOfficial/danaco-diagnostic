@@ -109,22 +109,22 @@ class TestMiejsca(unittest.TestCase):
     def test_miejsce_ze_sciezek_plikow_i_ze_zmiennej(self) -> None:
         flagi = r.parsuj_flagi(ARGV_MIEJSCA)
         self.assertEqual(r.miejsce_z_uruchomienia(flagi, {}, ARGV_MIEJSCA)["id"], "diagnostic/asystent")
-        wynik = r.miejsce_z_uruchomienia(r.parsuj_flagi(["claude", "-p"]), {"DANACO_MIEJSCE": "nexus/czat"}, [])
+        wynik = r.miejsce_z_uruchomienia(r.parsuj_flagi(["claude", "-p"]), {"DANACO_PROFILE": "nexus/czat"}, [])
         self.assertEqual((wynik["id"], wynik["z_plikow"], wynik["ze_zmiennej"]), ("nexus/czat", None, "nexus/czat"))
 
     def test_sprzecznosc_pliku_i_zmiennej_jest_oznaczona(self) -> None:
         flagi = r.parsuj_flagi(ARGV_MIEJSCA)
-        wynik = r.miejsce_z_uruchomienia(flagi, {"DANACO_MIEJSCE": "nexus/czat"}, [])
+        wynik = r.miejsce_z_uruchomienia(flagi, {"DANACO_PROFILE": "nexus/czat"}, [])
         self.assertTrue(wynik["sprzeczne"])
         self.assertEqual(wynik["id"], "diagnostic/asystent")
 
     def test_niepoprawna_zmienna_miejsca_jest_ignorowana(self) -> None:
-        self.assertIsNone(r.miejsce_z_uruchomienia(r.parsuj_flagi(["claude"]), {"DANACO_MIEJSCE": "../../etc"}, [])["id"])
+        self.assertIsNone(r.miejsce_z_uruchomienia(r.parsuj_flagi(["claude"]), {"DANACO_PROFILE": "../../etc"}, [])["id"])
 
 
 class TestRozpoznaj(unittest.TestCase):
     def test_pelny_rekord_miejsca(self) -> None:
-        rekord = rozpoznaj(dane(zmienne={"CLAUDE_CONFIG_DIR": "/x/konfiguracja", "DANACO_MIEJSCE": "diagnostic/asystent"}))
+        rekord = rozpoznaj(dane(zmienne={"CLAUDE_CONFIG_DIR": "/x/konfiguracja", "DANACO_PROFILE": "diagnostic/asystent"}))
         assert rekord is not None
         self.assertEqual(rekord["klucz"], "boot-1:4321:9000")
         self.assertEqual((rekord["konto"], rekord["tryb"], rekord["model"], rekord["wysilek"]), ("admin", "print", "claude-opus-5-5", "medium"))
@@ -185,10 +185,10 @@ class TestPoleceniaBezTresci(unittest.TestCase):
 class TestZmiennych(unittest.TestCase):
     def test_zmienne_bez_sekretow_i_sposob_uwierzytelnienia(self) -> None:
         surowe = b"\0".join([
-            b"PATH=/usr/bin", b"CLAUDE_CONFIG_DIR=/x", b"DANACO_MIEJSCE=a/b", b"CLAUDE_CODE_OAUTH_TOKEN=sekret-tokenu", b"MCP_TIMEOUT=60000", b"HOME=/root",
+            b"PATH=/usr/bin", b"CLAUDE_CONFIG_DIR=/x", b"DANACO_PROFILE=a/b", b"CLAUDE_CODE_OAUTH_TOKEN=sekret-tokenu", b"MCP_TIMEOUT=60000", b"HOME=/root",
         ])
         zmienne, uwierzytelnienie = r.zmienne_z_environ(surowe)
-        self.assertEqual(zmienne, {"CLAUDE_CONFIG_DIR": "/x", "DANACO_MIEJSCE": "a/b", "MCP_TIMEOUT": "60000"})
+        self.assertEqual(zmienne, {"CLAUDE_CONFIG_DIR": "/x", "DANACO_PROFILE": "a/b", "MCP_TIMEOUT": "60000"})
         self.assertEqual(uwierzytelnienie, "token-oauth")
         self.assertNotIn("sekret-tokenu", str(zmienne))
 

@@ -88,7 +88,7 @@ for flaga in pliki["flagi"].get("ustaw", {}):
 if "hooks" in pliki["ustawienia"] or "env" in pliki["ustawienia"]:
     blad(f"{argumenty[1]}: ustawienia.json: hooks i env należą do hooki.json i zmienne.json")
 cel = katalog / "miejsca" / projekt / nazwa
-zmienne = {**pliki["zmienne"].get("ustaw", {}), "DANACO_MIEJSCE": argumenty[1]}
+zmienne = {**pliki["zmienne"].get("ustaw", {}), "DANACO_PROFILE": argumenty[1]}
 wynik = {
     "ustawienia.json": json.dumps({**pliki["ustawienia"], "model": miejsce["model"]}, ensure_ascii=False, sort_keys=True) + "\\n",
     "zmienne.txt": "".join(f"{k}={v}\\n" for k, v in sorted(zmienne.items())),

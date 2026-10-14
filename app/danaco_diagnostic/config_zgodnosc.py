@@ -223,10 +223,10 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     roznice = [k for k, v in ogolne.items() if zmienne.get(k) != v]
     # Zmienne, które miejsce ma wyczyścić przed startem (`zmienne.json` › `usun`), nie mogą być w środowisku procesu.
     nieusuniete = sorted(k for k in polecenie.get("zmienne_usun") or [] if k in zmienne)
-    if zmienne.get("DANACO_MIEJSCE") is None:
-        wynik[nazwa] = _niezgodny(nazwa, "brak zmiennej DANACO_MIEJSCE: uruchomienie nie przyznaje się do miejsca")
+    if zmienne.get("DANACO_PROFILE") is None:
+        wynik[nazwa] = _niezgodny(nazwa, "brak zmiennej DANACO_PROFILE: uruchomienie nie przyznaje się do miejsca")
     elif u["miejsce"]["sprzeczne"]:
-        wynik[nazwa] = _niezgodny(nazwa, f"zmienna DANACO_MIEJSCE ({u['miejsce']['ze_zmiennej']}) sprzeczna z plikami konfiguracji ({u['miejsce']['z_plikow']})")
+        wynik[nazwa] = _niezgodny(nazwa, f"zmienna DANACO_PROFILE ({u['miejsce']['ze_zmiennej']}) sprzeczna z plikami konfiguracji ({u['miejsce']['z_plikow']})")
     elif roznice:
         wynik[nazwa] = _niezgodny(nazwa, "inne wartości zmiennych: " + ", ".join(sorted(roznice)[:6]))
     elif nieusuniete:

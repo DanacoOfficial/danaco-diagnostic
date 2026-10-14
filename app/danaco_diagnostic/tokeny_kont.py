@@ -10,7 +10,7 @@ def _klucz_naturalny(nazwa: str) -> list[Any]:
 
 
 def nazwy_kont(katalog: Path) -> list[str]:
-    """Nazwy kont Claude (plików z tokenami) w kolejności użycia (konto-2 przed konto-10); katalog czyta tylko usługa."""
+    """Nazwy kont Claude (plików z tokenami) w kolejności użycia (account-2 przed konto-10); katalog czyta tylko usługa."""
     try:
         pliki = [p for p in katalog.iterdir() if p.is_file() and not p.name.startswith(".") and p.stat().st_size > 0]
     except OSError:

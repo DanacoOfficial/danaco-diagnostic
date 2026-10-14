@@ -37,7 +37,7 @@ SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
 # Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
 KATALOG_SEKRETOW_SERWERA = Path("/etc/danaco/secrets/danaco-diagnostic")
 KATALOG_SEKRETOW = KATALOG_SEKRETOW_SERWERA if KATALOG_SEKRETOW_SERWERA.is_dir() else Path("/etc/danaco/danaco-diagnostic")
-SCIEZKA_USTAWIEN = KATALOG_SEKRETOW / "ustawienia.json"
+SCIEZKA_USTAWIEN = KATALOG_SEKRETOW / "settings.json"
 # Katalogi konfiguracji Claude Code (z podkatalogiem `projects`) poza domami kont: profile Code CLI aplikacji w katalogach
 # danych projektów, także ich podprofile kont. Wzorce glob, sprawdzane przy każdym odczycie listy sesji.
 KONFIGURACJE_CLAUDE_DOMYSLNE = tuple(
@@ -191,7 +191,7 @@ class ZarzadzaniePoczta:
     serwer: str
     adres_api: str = "http://127.0.0.1:2580"
     uzytkownik: str = "admin"
-    plik_hasla: Path = Path("/etc/danaco/secrets/danaco-mail/hotmail/admin.haslo")
+    plik_hasla: Path = Path("/etc/danaco/secrets/danaco-mail/hotmail/admin.password")
     plik_tokenu_cloudflare: Path = KATALOG_SEKRETOW / "cloudflare-poczta.token"
 
 

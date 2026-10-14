@@ -122,12 +122,12 @@ class TestOdstepstw(PodstawaZgodnosci):
     def test_zmienne_znacznik_katalog_konfiguracji_i_podagenci(self) -> None:
         polecenie = json.loads((self.katalog_zlozony / "polecenie.json").read_text(encoding="utf-8"))
         zmienne = {k: v for k, v in polecenie["zmienne"].items() if not v.startswith("<")}
-        zmienne.pop("DANACO_MIEJSCE")
+        zmienne.pop("DANACO_PROFILE")
         zmienne["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"] = "99"
         niezgodne = self.niezgodne(self.ocen(self.uruchomienie(zmienne=zmienne)))
-        self.assertIn("DANACO_MIEJSCE", niezgodne["zmienne środowiska"])
+        self.assertIn("DANACO_PROFILE", niezgodne["zmienne środowiska"])
         self.assertIn("CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS", niezgodne["podagenci i orkiestracja"])
-        self.assertIn("brak CLAUDE_CONFIG_DIR", self.niezgodne(self.ocen(self.uruchomienie(zmienne={"DANACO_MIEJSCE": "diagnostic/asystent"})))["katalog konfiguracji i pamięć"])
+        self.assertIn("brak CLAUDE_CONFIG_DIR", self.niezgodne(self.ocen(self.uruchomienie(zmienne={"DANACO_PROFILE": "diagnostic/asystent"})))["katalog konfiguracji i pamięć"])
 
     def test_polityka_miejsca_musi_byc_widoczna_dla_procesu(self) -> None:
         self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
@@ -141,7 +141,7 @@ class TestOdstepstw(PodstawaZgodnosci):
     def test_sprzecznosc_zmiennej_i_plikow_miejsca(self) -> None:
         polecenie = json.loads((self.katalog_zlozony / "polecenie.json").read_text(encoding="utf-8"))
         zmienne = {k: v for k, v in polecenie["zmienne"].items() if not v.startswith("<")}
-        zmienne["DANACO_MIEJSCE"] = "inny/projekt"
+        zmienne["DANACO_PROFILE"] = "inny/projekt"
         self.assertIn("sprzeczna", self.niezgodne(self.ocen(self.uruchomienie(zmienne=zmienne)))["zmienne środowiska"])
 
     def test_brak_konfiguracji_zlozonej_to_elementy_nieweryfikowalne(self) -> None:
@@ -216,8 +216,8 @@ class TestTrybuNakladki(PodstawaZgodnosci):
         self.polecenie = {
             "miejsce": self.miejsce_nakladki, "program": f"{self.magazyn_tekst}/bin/claude-produkcja", "tryb": "nakladka",
             "argumenty": ["--strict-mcp-config", "--system-prompt-file", f"{self.sciezka_miejsca}/instrukcja.txt", "--mcp-config", f"{self.sciezka_miejsca}/mcp.json"],
-            "zmienne": {"DANACO_MIEJSCE": self.miejsce_nakladki, "CLAUDE_CODE_ATTRIBUTION_HEADER": "0", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
-                        "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:zasada"},
+            "zmienne": {"DANACO_PROFILE": self.miejsce_nakladki, "CLAUDE_CODE_ATTRIBUTION_HEADER": "0", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                        "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:zasada"},
             "ustawienia": f"{self.sciezka_miejsca}/ustawienia.json",
             "aplikacja": {"flagi_wymuszone": {"--setting-sources": "", "--tools": self.NARZEDZIA}, "flagi_usuwane": {}},
         }
@@ -234,7 +234,7 @@ class TestTrybuNakladki(PodstawaZgodnosci):
     def uruchomienie_nakladki(self, **zmiany: object) -> dict:
         argv = [f"{self.magazyn_tekst}/wersje/2.1.296/claude", *self.polecenie["argumenty"], "--setting-sources=", f"--tools={self.NARZEDZIA}",
                 "--settings", "{\"hooks\":{}}", "--model", "claude-opus-5-5", "--permission-mode", "auto"]
-        zmienne = {"DANACO_MIEJSCE": self.miejsce_nakladki, "DANACO_HOOKI_POMIJANE": "danaco-jezyk-hook,danaco-secrets-hook:•••"}
+        zmienne = {"DANACO_PROFILE": self.miejsce_nakladki, "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:•••"}
         dane = config_rozpoznanie.DaneProcesu(
             pid=7000, ppid=1, start="70000", start_s=1_800_000_000.0, uid=1001, konto="admin", exe=f"{self.magazyn_tekst}/wersje/2.1.296/claude", argv=argv,
             cwd="/srv/projekt", cgroup="/user.slice/user-1001.slice/session-3.scope", zmienne=zmienne, uwierzytelnienie="nieznane",
@@ -271,7 +271,7 @@ class TestTrybuNakladki(PodstawaZgodnosci):
         self.assertEqual(self.niezgodne_nakladki(self.uruchomienie_nakladki(argv=argv)), ["narzędzia"])
 
     def test_zmienna_profilu_o_innej_wartosci_to_roznica(self) -> None:
-        zmienne = {"DANACO_MIEJSCE": self.miejsce_nakladki, "DANACO_HOOKI_POMIJANE": "inne"}
+        zmienne = {"DANACO_PROFILE": self.miejsce_nakladki, "DANACO_SKIPPED_HOOKS": "inne"}
         self.assertEqual(self.niezgodne_nakladki(self.uruchomienie_nakladki(zmienne=zmienne)), ["zmienne środowiska"])
 
     def test_katalog_konta_bez_zmiany_jest_zgodny_tylko_gdy_tak_mowi_profil(self) -> None:

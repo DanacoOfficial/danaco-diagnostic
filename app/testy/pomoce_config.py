@@ -37,7 +37,7 @@ MIEJSCE_ASYSTENT = {
     "limity": {"czas_s": 900, "kroki": 40},
     "uprawnienia": {"tryb": "bypassPermissions", "potwierdzenia": "rozmowa"},
     "narzedzia": ["Read", "Edit", "Write", "Glob", "Grep", "Bash"],
-    "mcp": ["danaco-programy"],
+    "mcp": ["danaco-programs"],
     "hooki": [],
     "skille": [],
     "agenci": {"wbudowani": False, "rownolegle": 10},
@@ -114,11 +114,11 @@ if polecenie == "zloz":
     pliki = {
         "ustawienia.json": json.dumps({"model": pola["model"], "uprawnienia": pola["uprawnienia"]["tryb"]}, ensure_ascii=False) + "\\n",
         "mcp.json": json.dumps({"mcpServers": {n: {"args": [str(repozytorium.parent) + "/mcp"]} for n in pola["mcp"]}}) + "\\n",
-        "zmienne.txt": f"DANACO_MIEJSCE={argumenty[1]}\\n",
+        "zmienne.txt": f"DANACO_PROFILE={argumenty[1]}\\n",
         "polecenie.json": json.dumps({
             "miejsce": argumenty[1], "program": str(katalog / "bin" / f"claude-{pola['wersja']}"),
             "argumenty": ["-p", "--model", pola["model"], "--setting-sources", "", "--settings", str(cel / "ustawienia.json")],
-            "zmienne": {"DANACO_MIEJSCE": argumenty[1]},
+            "zmienne": {"DANACO_PROFILE": argumenty[1]},
         }, ensure_ascii=False) + "\\n",
         "jednostka.conf": f"User={pola['konto']}\\n",
         "przydzial.json": json.dumps(pola.get("programy", {})) + "\\n",
@@ -244,7 +244,7 @@ def zloz_stan(magazyn: Path, projekt: str, miejsce: str, pola: dict[str, Any], z
     if pola["mcp"]:
         argumenty += ["--mcp-config", str(katalog / "mcp.json")]
     argumenty.append("--strict-mcp-config")
-    zmienne = {"DANACO_MIEJSCE": identyfikator, "CLAUDE_CODE_PROJECT_DIR_NAME": f"{projekt}-{miejsce}", "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
+    zmienne = {"DANACO_PROFILE": identyfikator, "CLAUDE_CODE_PROJECT_DIR_NAME": f"{projekt}-{miejsce}", "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>",
                "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "10"}
     pliki = {
         "ustawienia.json": "{}\n", "mcp.json": "{}\n", "zmienne.txt": "x=1\n", "jednostka.conf": f"User={pola['konto']}\n", "przydzial.json": "{}\n",

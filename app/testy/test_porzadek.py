@@ -132,7 +132,7 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         (katalog / "fd").mkdir()
         os.symlink(f"/home/admin/.claude/sesje/claude-1001/-projekt/{UUID_B}/tasks", katalog / "fd" / "3")
         os.symlink("/dev/null", katalog / "fd" / "4")
-        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESJA": "/danaco-nexus/danaco-user/sessions/admin/2026-10-07-cccccccc"})
+        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESSION": "/danaco-nexus/danaco-user/sessions/admin/2026-10-07-cccccccc"})
         self.dodaj(30, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A})
         _, wynik = self.policz()
         po_pid = {s["pid"]: s for s in wynik["sesje"]}
@@ -141,10 +141,10 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         self.assertEqual(po_pid[30]["id"], UUID_A)
 
     def test_srodowisko_procesu_czyta_tylko_nazwane_zmienne(self) -> None:
-        self.dodaj(10, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A, "DANACO_SESJA": "/s/x", "TAJNY_TOKEN": "tajne", "PATH": "/bin"})
+        self.dodaj(10, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A, "DANACO_SESSION": "/s/x", "TAJNY_TOKEN": "tajne", "PATH": "/bin"})
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
         proces = next(p for p in procesy.odczytaj_tabele(k) if p.pid == 10)
-        self.assertEqual(procesy.zmienne_procesu(k, proces), {"CLAUDE_CODE_SESSION_ID": UUID_A, "DANACO_SESJA": "/s/x"})
+        self.assertEqual(procesy.zmienne_procesu(k, proces), {"CLAUDE_CODE_SESSION_ID": UUID_A, "DANACO_SESSION": "/s/x"})
 
     def test_cel_sesji_z_readme_jest_maskowany_i_pomija_naglowek(self) -> None:
         self.sesja("2026-10-07-6d66cf5f", UUID_A, "S", readme="# Sesja X\n\n## Cel\n\nNaprawa logowania, token=abcdef1234567890abcdef1234567890ab.\n\n## Stan\nx\n")
@@ -260,10 +260,10 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertEqual((grupa_martwa["stan_sesji"], grupa_martwa["pozostalosc"]), ("zakonczona", True))
 
     def test_danaco_zostaw_chroni_cala_grupe_i_pojedyncze_procesy(self) -> None:
-        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={**MARTWY_WLASCICIEL, "DANACO_ZOSTAW": "1"})
+        self.przegladarka(40, ppid=1, wiek_s=16 * GODZINA, srodowisko={**MARTWY_WLASCICIEL, "DANACO_KEEP": "1"})
         self.przegladarka(70, ppid=1, wiek_s=16 * GODZINA, srodowisko=MARTWY_WLASCICIEL, pid_uchwytu=502)
         zostawiony = self.proc.korzen / "72" / "environ"
-        zostawiony.write_bytes(b"DANACO_ZOSTAW=1\0")
+        zostawiony.write_bytes(b"DANACO_KEEP=1\0")
         _, wynik = self.policz()
         chroniona = self.grupa(wynik, "przegladarka:40")
         self.assertEqual((chroniona["stan_sesji"], chroniona["pozostalosc"]), ("reczna", False))

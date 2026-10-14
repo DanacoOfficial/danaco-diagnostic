@@ -283,7 +283,7 @@ class PodstawaPrzechwytywania(PrzypadekZKatalogiem):
 
 class TestOdczytuProcesu(PodstawaPrzechwytywania):
     def test_odczyt_procesu_claude(self) -> None:
-        self.proc.dodaj_claude(200, self.exe, self.argv, uid=0, srodowisko={"DANACO_MIEJSCE": "a/b", "CLAUDE_CODE_OAUTH_TOKEN": "tajne", "HOME": "/root"}, cwd="/srv/x",
+        self.proc.dodaj_claude(200, self.exe, self.argv, uid=0, srodowisko={"DANACO_PROFILE": "a/b", "CLAUDE_CODE_OAUTH_TOKEN": "tajne", "HOME": "/root"}, cwd="/srv/x",
                                cgroup="/system.slice/e.service")
         self.proc.polityka(200, '{"a": 1}')
         rekord = self.przechwytywanie.odczytaj(200)

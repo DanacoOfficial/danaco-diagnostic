@@ -785,7 +785,7 @@ function kontaProbne() {
   }, pola);
   const wszystkie = [
       konto("root", 0, { grupa_glowna: "root", krytyczne_usuniecie: "Konto root jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
-      konto("admin", 1001, { grupy: ["docker", "sudo", "programy-zapis"], krytyczne_usuniecie: "Konto admin jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
+      konto("admin", 1001, { grupy: ["docker", "sudo", "danaco-programs-write"], krytyczne_usuniecie: "Konto admin jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
       konto("anna-kowalska", 1005, { grupy: ["docker", "druzyna"], klucze: 2, ostatnie_logowanie: iso0(60 * 30), ostatnie_logowanie_zrodlo: "198.51.100.7" }),
       konto("jan", 1006, { powloka: "/usr/sbin/nologin", powloka_logowania: false, zablokowane: true, haslo: "brak" }),
       konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, krytyczne: "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików.", krytyczne_usuniecie: "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików." }),
@@ -794,7 +794,7 @@ function kontaProbne() {
     konta: wszystkie.filter((k) => !bezpieczenstwo.usuniete.includes(k.nazwa)),
     grupy: [
       { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
-      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, uwaga: "Grupa sudo daje uprawnienia administratora (wpis w sudoers): każdy jej członek może wykonywać polecenia jako root." }, { nazwa: "programy-zapis", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
+      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, uwaga: "Grupa sudo daje uprawnienia administratora (wpis w sudoers): każdy jej członek może wykonywać polecenia jako root." }, { nazwa: "danaco-programs-write", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
     ],
     powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
   };

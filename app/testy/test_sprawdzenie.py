@@ -85,7 +85,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
     def wyniki(self, **asystent) -> list[tuple[str, str]]:
         tokeny = self.katalog / "tokeny"
         tokeny.mkdir(exist_ok=True)
-        (tokeny / "konto-1").write_text("x", encoding="utf-8")
+        (tokeny / "account-1").write_text("x", encoding="utf-8")
         claude = self.katalog / "claude"
         claude.write_text("#!/bin/sh\n", encoding="utf-8")
         claude.chmod(0o755)
@@ -141,7 +141,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
         tokeny = self.katalog / "tokeny"
         tokeny.mkdir(exist_ok=True)
-        (tokeny / "konto-1").write_text("x", encoding="utf-8")
+        (tokeny / "account-1").write_text("x", encoding="utf-8")
         claude = self.katalog / "claude"
         claude.write_text("#!/bin/sh\n", encoding="utf-8")
         claude.chmod(0o755)

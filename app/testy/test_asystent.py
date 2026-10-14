@@ -156,8 +156,8 @@ class PodstawaAsystenta(unittest.TestCase):
         self.katalog = Path(tmp.name)
         self.tokeny = self.katalog / "tokeny"
         self.tokeny.mkdir()
-        (self.tokeny / "konto-1").write_text(TOKEN_PROBNY_1 + "\n", encoding="utf-8")
-        (self.tokeny / "konto-2").write_text(TOKEN_PROBNY_2 + "\n", encoding="utf-8")
+        (self.tokeny / "account-1").write_text(TOKEN_PROBNY_1 + "\n", encoding="utf-8")
+        (self.tokeny / "account-2").write_text(TOKEN_PROBNY_2 + "\n", encoding="utf-8")
         (self.tokeny / "konto-10").write_text(TOKEN_PROBNY_2 + "\n", encoding="utf-8")
         self.claude = self.katalog / "claude"
         self.claude.write_text("#!/bin/sh\n", encoding="utf-8")
@@ -418,10 +418,10 @@ class TestTlumacza(unittest.TestCase):
 
 class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_kolejnosc_kont_jest_naturalna(self) -> None:
-        self.assertEqual(nazwy_kont(self.tokeny), ["konto-1", "konto-2", "konto-10"])
+        self.assertEqual(nazwy_kont(self.tokeny), ["account-1", "account-2", "konto-10"])
         (self.tokeny / ".ukryte").write_text("x", encoding="utf-8")
         (self.tokeny / "puste").write_text("", encoding="utf-8")
-        self.assertEqual(nazwy_kont(self.tokeny), ["konto-1", "konto-2", "konto-10"])
+        self.assertEqual(nazwy_kont(self.tokeny), ["account-1", "account-2", "konto-10"])
 
     def test_zwykla_odpowiedz_ma_koniec_z_propozycja(self) -> None:
         tekst = "Zalecam restart.\n\n" + BLOK_AKCJI
@@ -1559,11 +1559,11 @@ class TestProcesuAsystenta(unittest.TestCase):
         self.assertEqual((srodowisko["DISABLE_AUTOUPDATER"], srodowisko["LANG"], srodowisko["NO_COLOR"]), ("1", "pl_PL.UTF-8", "1"))
 
     def test_asystent_nie_dziedziczy_konfiguracji_serwera_claude_code(self) -> None:
-        srodowisko = asystent_proces.srodowisko_claude(3, {"CLAUDE_CONFIG_DIR": "/c"}, {"DANACO_PRACA_STAN": "x", "CLAUDE_CONFIG_DIR": "/obce", "CLAUDE_CODE_PROJECT_DIR_NAME": "obcy"})
+        srodowisko = asystent_proces.srodowisko_claude(3, {"CLAUDE_CONFIG_DIR": "/c"}, {"DANACO_WORK_STATE": "x", "CLAUDE_CONFIG_DIR": "/obce", "CLAUDE_CODE_PROJECT_DIR_NAME": "obcy"})
         self.assertEqual(srodowisko["CLAUDE_CONFIG_DIR"], "/c")
         self.assertNotIn("CLAUDE_CODE_PROJECT_DIR_NAME", srodowisko)
-        self.assertNotIn("DANACO_KATALOG", srodowisko)
-        self.assertNotIn("DANACO_SESJA_POMIN", srodowisko)
+        self.assertNotIn("DANACO_CATALOG", srodowisko)
+        self.assertNotIn("DANACO_SESSION_SKIP", srodowisko)
 
     def test_uruchomienie_przekazuje_token_potokiem_a_pytanie_wejsciem(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

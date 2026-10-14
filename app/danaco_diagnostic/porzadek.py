@@ -1,7 +1,7 @@
 """Porządek procesów: powiązanie z sesjami Claude Code, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność i pozostałości.
 
 Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code. Identyfikator sesji pochodzi z wiersza poleceń
-(`--resume`, `--session-id`), ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESJA` albo z otwartego katalogu zadań sesji
+(`--resume`, `--session-id`), ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESSION` albo z otwartego katalogu zadań sesji
 (`…/.claude/sesje/…/<identyfikator>/tasks`), a katalog sesji z `sesja.json`. Grupa jest pozostałością, gdy jej sesja się zakończyła
 albo rodzicem jest połączenie SSH bez Claude, a grupa działa dłużej niż `MIN_WIEK_POZOSTALOSCI_S`. Żywa sesja nigdy nie jest pozostałością.
 """
@@ -181,8 +181,8 @@ def _identyfikator_sesji(k: Kontekst, p: Proces, rekordy: list[dict[str, Any]]) 
         z_zmiennej = zmienne.get("CLAUDE_CODE_SESSION_ID", "")
         if WZOR_UUID.fullmatch(z_zmiennej):
             znaleziony = z_zmiennej
-        elif zmienne.get("DANACO_SESJA"):
-            nazwa_katalogu = os.path.basename(zmienne["DANACO_SESJA"].rstrip("/"))
+        elif zmienne.get("DANACO_SESSION"):
+            nazwa_katalogu = os.path.basename(zmienne["DANACO_SESSION"].rstrip("/"))
             znaleziony = next((r["identyfikator"] for r in rekordy if os.path.basename(r["katalog"]) == nazwa_katalogu and r["identyfikator"]), None)
     if znaleziony is None:
         znaleziony = _identyfikator_z_fd(k, p)
@@ -373,11 +373,11 @@ class Sesje:
             zywa = self.zywe[najwyzszy.pid]
             return Wlasnosc(zywa, zywa["stan"])
         zmienne = self._zmienne_lancucha(korzen)
-        if zmienne.get("DANACO_ZOSTAW") == "1":
-            return Wlasnosc(None, STAN_RECZNA, "Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.")
+        if zmienne.get("DANACO_KEEP") == "1":
+            return Wlasnosc(None, STAN_RECZNA, "Proces ma ustawione DANACO_KEEP=1, czyli właściciel kazał go zostawić.")
         uuid = zmienne.get("CLAUDE_CODE_SESSION_ID", "")
-        if not WZOR_UUID.fullmatch(uuid) and zmienne.get("DANACO_SESJA"):
-            nazwa_katalogu = os.path.basename(zmienne["DANACO_SESJA"].rstrip("/"))
+        if not WZOR_UUID.fullmatch(uuid) and zmienne.get("DANACO_SESSION"):
+            nazwa_katalogu = os.path.basename(zmienne["DANACO_SESSION"].rstrip("/"))
             uuid = next((r["identyfikator"] for r in self.rekordy if os.path.basename(r["katalog"]) == nazwa_katalogu and r["identyfikator"]), "")
         uuid = uuid if WZOR_UUID.fullmatch(uuid) else ""
         wlasciciel = zmienne.get("CLAUDE_PID", "")
@@ -569,7 +569,7 @@ def _grupy_sieroty(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[int])
         zmienne = procesy.zmienne_procesu(k, p)
         klucz = zmienne.get("CLAUDE_PID", "")
         if not klucz.isdigit():
-            klucz = (ocena.sesja or {}).get("id") or zmienne.get("CLAUDE_CODE_SESSION_ID") or os.path.basename(zmienne.get("DANACO_SESJA", "").rstrip("/")) or "nieznany"
+            klucz = (ocena.sesja or {}).get("id") or zmienne.get("CLAUDE_CODE_SESSION_ID") or os.path.basename(zmienne.get("DANACO_SESSION", "").rstrip("/")) or "nieznany"
         zbiory.setdefault((str(klucz), ocena.stan), []).append((p, ocena))
     grupy = []
     for (klucz, stan), wpisy in sorted(zbiory.items()):
@@ -646,7 +646,7 @@ def _powod_pominiecia_czlonka(p: Proces, grupa: dict[str, Any], sesje_: Sesje) -
 def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo, sesje_: Sesje) -> None:
     """Dla pozostałości: które procesy obejmie zbiorcze zakończenie. To selekcja pozostałości, a nie blokada: każdy proces można zakończyć osobno
     przyciskiem przy nim. Zbiorcze zakończenie pomija proces żywej sesji i proces bez dowodu końca sesji (osobna ocena każdego PID), proces
-    z DANACO_ZOSTAW=1, proces, któremu sygnał nic nie zrobi, oraz proces krytyczny dla serwera (jego skutki opisuje dopiero okno osobnego zakończenia)."""
+    z DANACO_KEEP=1, proces, któremu sygnał nic nie zrobi, oraz proces krytyczny dla serwera (jego skutki opisuje dopiero okno osobnego zakończenia)."""
     if not grupa["pozostalosc"]:
         return
     dozwolone: list[Proces] = []
@@ -654,8 +654,8 @@ def _oznacz_zakonczalnosc(k: Kontekst, grupa: dict[str, Any], drzewo: Drzewo, se
     for p in grupa["_procesy"]:
         ocena = procesy.ocen_zakonczenie(k, p, drzewo.po_pid)
         powod, rodzaj = _powod_pominiecia_czlonka(p, grupa, sesje_), "sesja"
-        if powod is None and procesy.zmienne_procesu(k, p).get("DANACO_ZOSTAW") == "1":
-            powod, rodzaj = "Proces ma ustawione DANACO_ZOSTAW=1, czyli właściciel kazał go zostawić.", "zostaw"
+        if powod is None and procesy.zmienne_procesu(k, p).get("DANACO_KEEP") == "1":
+            powod, rodzaj = "Proces ma ustawione DANACO_KEEP=1, czyli właściciel kazał go zostawić.", "zostaw"
         elif powod is None and not ocena.dozwolone:
             powod, rodzaj = ocena.niemozliwe, ocena.rodzaj_niemozliwosci
         elif powod is None and ocena.krytycznosc not in (None, "sesja-aktywna"):

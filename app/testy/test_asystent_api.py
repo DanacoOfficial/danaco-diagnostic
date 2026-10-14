@@ -27,7 +27,7 @@ class PodstawaApiAsystenta(PodstawaSerwera):
         super().setUp()
         tokeny = self.katalog / "tokeny"
         tokeny.mkdir()
-        (tokeny / "konto-1").write_text("sk-ant-oat01-" + "C" * 70, encoding="utf-8")
+        (tokeny / "account-1").write_text("sk-ant-oat01-" + "C" * 70, encoding="utf-8")
         for nazwa in ("claude", "piper", "python-mowy"):
             (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
         (self.katalog / "claude").chmod(0o755)

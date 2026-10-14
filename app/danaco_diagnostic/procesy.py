@@ -23,7 +23,7 @@ JEDNOSTKA_DIAGNOSTYKI = f"{NAZWA_USLUGI}.service"
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 PF_KTHREAD = 0x00200000
 ZMIENNE_SRODOWISKA = (
-    b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"CLAUDE_CODE_SESSION_ID", b"DANACO_SESJA", b"DANACO_ZOSTAW", b"SSH_CONNECTION",
+    b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"CLAUDE_CODE_SESSION_ID", b"DANACO_SESSION", b"DANACO_KEEP", b"SSH_CONNECTION",
     b"CLAUDE_CONFIG_DIR",
 )
 # Code CLI aplikacji startuje z dowiązania `code-cli/bin/claude-<miejsce>` (np. claude-produkcja) albo z pliku wersji; wzorzec
@@ -361,7 +361,7 @@ def _znajdz_sieroty(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proces]
         if przestrzen_hosta is None or _przestrzen_pid(k, p.pid) != przestrzen_hosta:
             continue
         zmienne = zmienne_procesu(k, p)
-        if zmienne.get("DANACO_ZOSTAW") == "1":
+        if zmienne.get("DANACO_KEEP") == "1":
             continue
         numer = numer_z_tekstu(zmienne.get("CLAUDE_PID"))
         if numer is not None:

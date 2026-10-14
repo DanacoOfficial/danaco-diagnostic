@@ -59,7 +59,7 @@ def polecenie_miejsca_probne(katalog_miejsca: Path, program: Path, konto: str = 
                       "--system-prompt-snapshot", "off", "--model", "claude-opus-5-5", "--effort", "medium", "--setting-sources", "",
                       "--settings", str(katalog_miejsca / "ustawienia.json"), "--tools", "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
                       "--permission-mode", "bypassPermissions", "--max-turns", "40", "--mcp-config", str(katalog_miejsca / "mcp.json"), "--strict-mcp-config"],
-        "zmienne": {"DISABLE_AUTOUPDATER": "1", "MCP_TIMEOUT": "60000", "DANACO_MIEJSCE": "diagnostic/asystent", "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent",
+        "zmienne": {"DISABLE_AUTOUPDATER": "1", "MCP_TIMEOUT": "60000", "DANACO_PROFILE": "diagnostic/asystent", "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent",
                     "CLAUDE_CONFIG_DIR": "<katalog konfiguracji miejsca>"},
         "jednostka": [f"User={konto}", f"BindReadOnlyPaths={katalog_miejsca / 'polityka'}:/etc/claude-code", "RuntimeMaxSec=930"],
     }
