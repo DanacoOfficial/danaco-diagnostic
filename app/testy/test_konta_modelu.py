@@ -195,7 +195,7 @@ class WalidacjaRegul(Repozytorium):
         self.assertIn("model-accounts", config_zasoby.ETYKIETY_RODZAJOW)
         config_zakres.sprawdz_sciezke("model-accounts", config_accounts.PLIK_REGUL)
         with self.assertRaises(BladAkcji):
-            config_zakres.sprawdz_sciezke("model-accounts", "danaco-serwer-config/model-accounts/../bin/x")
+            config_zakres.sprawdz_sciezke("model-accounts", "danaco-server-config/model-accounts/../bin/x")
         self.assertTrue(config_akcje.wymaga_hasla(self.u, config_akcje.ZAPISZ_ZASOB, {"zakres": "model-accounts/konta-modelu", "propozycja": "x"}))
         with mock.patch.object(config_akcje.config_zasoby, "zakres_zatwierdzenia", return_value="model-accounts/konta-modelu"):
             self.assertTrue(config_akcje.wymaga_hasla(self.u, config_akcje.COFNIJ, {"commit": "abcdef1"}))

@@ -7,7 +7,7 @@ dokładnie raz: wpisy asystenta o tym samym `message.id` to bloki jednej odpowie
 
 Agregacja (`agreguj`, polecenie `danaco-diagnostic koszty`, timer co 5 minut albo przy odczycie starszym niż 5 minut) działa w osobnym procesie, strumieniowo i
 przyrostowo po przesunięciach w plikach (≤ 40 MB pamięci); wynik to `data/costs/current.json` i `data/costs/day-<data>.json`. Cennik pochodzi z `cost-rates.json`
-(własność części A: najpierw `danaco-config/danaco-serwer-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
+(własność części A: najpierw `danaco-config/danaco-server-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
 cennik wbudowany); zgodność z CLI do centa jest testem.
 
 Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/kontrole/koszty.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
@@ -28,7 +28,7 @@ from typing import Any
 SERWER = socket.gethostname().split(".")[0]
 KORZEN_SERWERA = Path("/") / SERWER
 KONTA_TRANSKRYPTOW = ("admin", "danaco-agent", "danaco-diagnostic")
-SCIEZKA_CENNIKA = "danaco-serwer-config/hooks/work-mode/cost-rates.json"
+SCIEZKA_CENNIKA = "danaco-server-config/hooks/work-mode/cost-rates.json"
 PROG_OSTRZEZENIA = 0.8
 # Konto modelu z oknem 5 h albo 7 dni wykorzystanym w co najmniej 95 % nie liczy się jako wolne (brak zapasu na nową pracę).
 PROG_KONTA_WOLNEGO = 0.95

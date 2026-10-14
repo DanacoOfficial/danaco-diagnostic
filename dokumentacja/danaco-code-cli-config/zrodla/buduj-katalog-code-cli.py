@@ -252,7 +252,7 @@ def typ_i_wartosci(p: dict, zakres: str) -> dict:
     if p["rodzaj"] == "narzedzie":
         return {"typ": "logiczny", "znaczenie": {"true": "dostępne", "false": "wyłączone"}}
     if p["rodzaj"] == "zdarzenie_hooka":
-        return {"typ": "json", "opis_wartosci": "lista {matcher, polecenie, limit_s}; polecenia z /usr/local/sbin albo z repozytorium danaco-serwer-config"}
+        return {"typ": "json", "opis_wartosci": "lista {matcher, polecenie, limit_s}; polecenia z /usr/local/sbin albo z repozytorium danaco-server-config"}
     if p["rodzaj"] in ("pole_miejsca", "pole_profilu"):
         return {"typ": "json"}
     goly = zakres.strip().strip("`")

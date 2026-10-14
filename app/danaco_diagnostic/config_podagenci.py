@@ -1,4 +1,4 @@
-"""Edytor konfiguracji podagentów w tle (`danaco-serwer-config/hooks/work-mode/agenci.json`): modele i limity, które serwer MCP `danaco-agents`
+"""Edytor konfiguracji podagentów w tle (`danaco-server-config/hooks/work-mode/agenci.json`): modele i limity, które serwer MCP `danaco-agents`
 czyta przy każdym uruchomieniu podagenta.
 
 Zasady:

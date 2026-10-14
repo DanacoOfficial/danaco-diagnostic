@@ -1,4 +1,4 @@
-"""Edytor reguł hooków (`danaco-serwer-config/hooks/work-mode/hook-rules.json`): odczyt, walidacja, podgląd różnic, próby, stan wykonania i wyłącznik awaryjny.
+"""Edytor reguł hooków (`danaco-server-config/hooks/work-mode/hook-rules.json`): odczyt, walidacja, podgląd różnic, próby, stan wykonania i wyłącznik awaryjny.
 
 Reguły to dane w repozytorium `danaco-config`; ocenia je silnik `hook_rules.py` (osobna gałąź w `danaco-config`), a panel nie powtarza logiki oceny: schemat sprawdza tu,
 walidację spoza schematu, próbę na zdarzeniu i próbę na transkryptach wykonuje CLI silnika przez adapter `hook_engine`. Zapis idzie istniejącym potokiem zmian spoza
@@ -30,7 +30,7 @@ from .uwierzytelnianie import BladAkcji
 
 RODZAJ = "hook-rules"
 IDENTYFIKATOR = "hooki"
-KATALOG_HOOKOW = "danaco-serwer-config/hooks/work-mode"
+KATALOG_HOOKOW = "danaco-server-config/hooks/work-mode"
 PLIK_REGUL = z.PLIK_REGUL_HOOKOW
 PLIK_POTRZEB = z.PLIK_POTRZEB_HOOKOW
 PLIK_SCHEMATU = f"{KATALOG_HOOKOW}/hook-rules.schema.json"

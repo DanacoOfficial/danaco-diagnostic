@@ -1,9 +1,9 @@
 """Adapter silnika reguł hooków (`hook_rules.py` w `danaco-config`): jeden interfejs dla panelu, wywołanie CLI silnika i atrapa do testów.
 
-Silnik to osobny kod w `danaco-config` (`danaco-serwer-config/hooks/work-mode/scripts/hook_rules.py`); panel nie powtarza logiki oceny reguł, tylko woła jego CLI
+Silnik to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/scripts/hook_rules.py`); panel nie powtarza logiki oceny reguł, tylko woła jego CLI
 (zasada „jedna implementacja”). Kontrakt wywołań, który ten adapter zakłada (lista dla gałęzi silnika):
 
-* Polecenie: `python3 -I <korzen danaco-config>/danaco-serwer-config/hooks/work-mode/scripts/hook_rules.py <tryb> --input <plik.json>`; plik wejściowy jest zwykłym JSON
+* Polecenie: `python3 -I <korzen danaco-config>/danaco-server-config/hooks/work-mode/scripts/hook_rules.py <tryb> --input <plik.json>`; plik wejściowy jest zwykłym JSON
   (usługa nie przekazuje standardowego wejścia), wynik to jeden dokument JSON na standardowym wyjściu, kod wyjścia 0 = wynik poprawny, ≠ 0 = błąd silnika.
 * `validate`: wejście `{"document": <hook-rules.json>}`; wyjście `{"ok": bool, "errors": [{"rule": id|null, "path": tekst, "message": tekst}], "warnings": [tekst],
   "protected": {"events": 12, "blocked": 0}}` (walidacja spoza schematu: unikalność `id`, wyrażenia regularne, makierka akcji dla zdarzenia, manifest programów, limit czasu,
@@ -30,7 +30,7 @@ from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-SCIEZKA_SILNIKA = "danaco-serwer-config/hooks/work-mode/scripts/hook_rules.py"
+SCIEZKA_SILNIKA = "danaco-server-config/hooks/work-mode/scripts/hook_rules.py"
 LIMIT_WALIDACJI_S = 8.0
 LIMIT_PROBY_S = 5.0
 LIMIT_PROBY_24H_S = 40

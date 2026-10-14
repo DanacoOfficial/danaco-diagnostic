@@ -280,8 +280,8 @@ MAKS_TEKSTU_CODE_CLI = 20_000
 MAKS_LIMITU_HOOKA_S = 3600
 KATALOG_POLECEN_HOOKOW = "/usr/local/sbin/"
 KLUCZE_HOOKA = ("matcher", "polecenie", "limit_s")
-# Polecenie hooka: program z /usr/local/sbin albo z repozytorium danaco-serwer-config (jak w walidatorze składania, `HOOKI_KATALOGI`).
-PROGRAM_HOOKA = re.compile(r"^(?:/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*|/danaco-(?:server|nexus)/danaco-config/danaco-serwer-config/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*)$")
+# Polecenie hooka: program z /usr/local/sbin albo z repozytorium danaco-server-config (jak w walidatorze składania, `HOOKI_KATALOGI`).
+PROGRAM_HOOKA = re.compile(r"^(?:/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*|/danaco-(?:server|nexus)/danaco-config/danaco-server-config/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*)$")
 ARGUMENT_HOOKA = re.compile(r"^[A-Za-z0-9._:=,/@+%-]+$")
 POCZATKI_JSON = ("{", "[", '"')
 MAKS_GLEBOKOSCI_JSON = 32
@@ -342,7 +342,7 @@ def sprawdz_hooki(zdarzenie: str, lista: Any) -> list[dict[str, Any]]:
         if not czesci or not PROGRAM_HOOKA.match(czesci[0]) or ".." in polecenie or not all(ARGUMENT_HOOKA.match(a) for a in czesci[1:]):
             raise _odmowa(
                 f"Reakcja {numer} na zdarzenie „{zdarzenie}”: polecenie musi uruchamiać program z katalogu {KATALOG_POLECEN_HOOKOW} "
-                "albo z katalogu danaco-serwer-config w repozytorium konfiguracji; argumenty bez znaków specjalnych powłoki."
+                "albo z katalogu danaco-server-config w repozytorium konfiguracji; argumenty bez znaków specjalnych powłoki."
             )
         normalny: dict[str, Any] = {"matcher": matcher, "polecenie": " ".join(czesci)}
         if limit is not None:

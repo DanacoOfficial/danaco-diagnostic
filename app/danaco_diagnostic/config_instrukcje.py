@@ -28,7 +28,7 @@ ZAKRESY_GENERATORA = "konta,admin,agent,diagnostic"
 # i odtwarza kopię; lista odpowiada opisowi w `danaco-system-prompt-config/wspolne/README.md`.
 GENEROWANE = {
     "zasady-danaco-nexus.md": {
-        "zasady": "danaco-serwer-config/rules/nexus/serwer.md",
+        "zasady": "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
         "instrukcja": f"{KATALOG_CODE_CLI}/managed/danaco-nexus/CLAUDE.md",
     },
 }

@@ -16,17 +16,17 @@ class DozwoloneSciezki(unittest.TestCase):
     def test_instrukcja_tylko_w_katalogu_miejsca_i_jego_json(self) -> None:
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-system-prompt-config/wlasciciel/admin-terminal/instrukcja.md")
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-code-cli-config/danaco-wlasciciel-config/admin-terminal/instrukcja.json")
-        for zla in ("danaco-system-prompt-config/wspolne/zasady-danaco-server.md", "danaco-code-cli-config/danaco-wlasciciel-config/admin-terminal/miejsce.json",
+        for zla in ("danaco-server-config/rules/session-rules/danaco-server.md", "danaco-code-cli-config/danaco-wlasciciel-config/admin-terminal/miejsce.json",
                     "danaco-system-prompt-config/wlasciciel/../wspolne/x.md", "/etc/passwd"):
             with self.assertRaises(BladAkcji, msg=zla):
                 config_zakres.sprawdz_sciezke("instrukcja", zla)
 
     def test_blok_zna_jawna_liste_zrodel(self) -> None:
-        for dobra in ("danaco-system-prompt-config/wspolne/podstawa-sesji-wlasciciela.md", "danaco-serwer-config/rules/danaco-server.md", "danaco-serwer-config/rules/nexus/serwer.md",
+        for dobra in ("danaco-system-prompt-config/wspolne/podstawa-sesji-wlasciciela.md", "danaco-server-config/rules/session-rules/danaco-server.md", "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
                       "danaco-code-cli-config/managed/danaco-nexus/CLAUDE.md"):
             config_zakres.sprawdz_sciezke("blok", dobra)
         with self.assertRaises(BladAkcji):
-            config_zakres.sprawdz_sciezke("blok", "danaco-serwer-config/rules/inny.md")
+            config_zakres.sprawdz_sciezke("blok", "danaco-server-config/rules/inny.md")
 
     def test_polityka_tylko_dla_dwoch_serwerow(self) -> None:
         config_zakres.sprawdz_sciezke("polityka-serwera", "danaco-code-cli-config/managed/danaco-server/managed-settings.json")
@@ -62,8 +62,8 @@ class PodstawaInstrukcji(unittest.TestCase):
         self.assertEqual(config_instrukcje.cel_podstawy("wlasciciel", "admin-terminal", ""), "danaco-system-prompt-config/wlasciciel/admin-terminal/instrukcja.md")
 
     def test_serwer_w_sciezce_bloku_rozwija_sie_dla_obu_serwerow(self) -> None:
-        self.assertEqual(config_instrukcje._rozwin("danaco-system-prompt-config/wspolne/zasady-<serwer>.md"),
-                         ["danaco-system-prompt-config/wspolne/zasady-danaco-server.md", "danaco-system-prompt-config/wspolne/zasady-danaco-nexus.md"])
+        self.assertEqual(config_instrukcje._rozwin("danaco-server-config/rules/session-rules/<serwer>.md"),
+                         ["danaco-server-config/rules/session-rules/danaco-server.md", "danaco-server-config/rules/session-rules/danaco-nexus.md"])
         self.assertEqual(config_instrukcje._rozwin("a.md"), ["a.md"])
 
 
@@ -187,7 +187,7 @@ class Podagenci(unittest.TestCase):
 
     def test_sciezka_dozwolona_tylko_dla_agenci_json(self) -> None:
         config_zakres.sprawdz_sciezke("podagenci", config_zakres.PLIK_PODAGENTOW)
-        for zla in ("danaco-serwer-config/hooks/work-mode/supervisor.json", "danaco-serwer-config/hooks/work-mode/../agenci.json"):
+        for zla in ("danaco-server-config/hooks/work-mode/supervisor.json", "danaco-server-config/hooks/work-mode/../agenci.json"):
             with self.assertRaises(BladAkcji, msg=zla):
                 config_zakres.sprawdz_sciezke("podagenci", zla)
 

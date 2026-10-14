@@ -571,7 +571,7 @@ krok_klucz() {
 # Plik systemowy wpisany do wykazu danaco-config (deploy/manifest.tsv klonu serwera) ma tam jedyne źródło prawdy: instalator go nie
 # nadpisuje (inaczej szablon cofałby jednostkę do starszej wersji: konto usługi, grupy, ReadWritePaths). Serwer bez klonu
 # danaco-config (dodany ze strony) i tryb próbny (--korzen) instalują z szablonu jak dotąd.
-WYKAZ_CONFIG=${DANACO_DIAGNOSTIC_CONFIG_MANIFEST:-$KATALOG_SERWERA/danaco-config/danaco-serwer-config/deploy/manifest.tsv}
+WYKAZ_CONFIG=${DANACO_DIAGNOSTIC_CONFIG_MANIFEST:-$KATALOG_SERWERA/danaco-config/danaco-server-config/deploy/manifest.tsv}
 zarzadzany_przez_config() {
 	[ -z "$KORZEN" ] && [ -r "$WYKAZ_CONFIG" ] || return 1
 	awk -F'\t' -v cel="$1" '$1 !~ /^#/ && $3 == cel { z = 1 } END { exit !z }' "$WYKAZ_CONFIG"

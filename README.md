@@ -36,7 +36,7 @@ Repozytorium ma też katalog `diagnostic-config/` (wartości startowe ustawień 
 `ruff.toml` (reguły lintera) oraz `.gitignore` (pamięć podręczna Pythona); tych trzech instalator nie kopiuje. Żywe ustawienia, klucze i profil właściciela leżą poza
 katalogiem wyjścia, w katalogu sekretów serwera `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic` (root 0711,
 pliki 0600; na serwerze bez katalogu głównego Danaco `/etc/danaco/danaco-diagnostic`); kopia ustawień obu serwerów jest w
-repozytorium `danaco-serwer-config` (`diagnostic/<serwer>/`).
+repozytorium `danaco-server-config` (`diagnostic/<serwer>/`).
 
 ## Sprzątanie
 W repozytorium nic nie jest czyszczone automatycznie. W katalogu wyjścia usługa nadpisuje tylko `index.html`, a dopisuje
@@ -1319,10 +1319,10 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 
 ### Repozytorium konfiguracji (`/<serwer>/danaco-config`)
 Podgląd całych plików z różnicami gita, historia, edycja z zatwierdzeniem, cofnięcie i wdrożenie dla repozytorium konfiguracji, które każdy serwer ma
-w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-serwer-config`, `danaco-code-cli-config` i `danaco-mcp-config`; narzędzia wdrożenia i testów obsługiwane są dla dwóch pierwszych). Interfejs to widok `#/serwer/<serwer>/konfiguracja` (opis w rozdziale „Danaco Config”, część „Interfejs”); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
+w `/<serwer>/danaco-config` (jedno repozytorium z katalogami `danaco-server-config`, `danaco-code-cli-config` i `danaco-mcp-config`; narzędzia wdrożenia i testów obsługiwane są dla dwóch pierwszych). Interfejs to widok `#/serwer/<serwer>/konfiguracja` (opis w rozdziale „Danaco Config”, część „Interfejs”); moduły: `git_repozytorium.py` (wspólne operacje git), `repozytorium_konfiguracji.py` (operacje),
 `kontrola_skladni.py`, `wdrozenie_konfiguracji.py`. Operacje działają jako root na wskazanym serwerze (`danaco-diagnostic pliki konfig-<operacja> -`), każdy serwer ma
 własne repozytorium. Wszystkie żądania: `POST`, JSON, wymagają sesji, pole `serwer`; ścieżki plików są względne wobec katalogu repozytorium
-(np. `danaco-serwer-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.
+(np. `danaco-server-config/rules/serwer.md`). `secrets/`, `.git/` i pliki ignorowane przez git są niedostępne; ścieżki przez dowiązania symboliczne są odrzucane.
 
 | Trasa | Pola | Wynik |
 |---|---|---|
@@ -1599,7 +1599,7 @@ wejściem, wynik wraca standardowym wyjściem (wiersz JSON albo WAV), a treść 
 trafiają do dziennika, a stronie zostaje zwykły komunikat; strona nie sprawdza sąsiada przy każdym zapytaniu (to osobne połączenie SSH), tylko `sprawdz`
 (`sprawdz` wykonuje jedno krótkie połączenie ze stałym poleceniem `test -e` dla czterech ścieżek: środowisko, model, Piper, głos). Na serwerze bez katalogu programów nic nie jest instalowane. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
 (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
-**Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-serwer-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
+**Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-server-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
 trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), trasa `/api/asystent/plik` wymaga osobnego limitu
 co najmniej 5 MB (zmiana w tym repozytorium nie jest częścią tej gałęzi; bez niej brama odrzuca pliki większe niż 64 KB), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
 zostają przy 64 KB bramy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,

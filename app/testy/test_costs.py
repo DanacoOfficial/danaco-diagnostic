@@ -625,7 +625,7 @@ class FormularzLimitow(unittest.TestCase):
         self.assertIn("limits", config_zakres.RODZAJE)
         self.assertEqual(config_zasoby.ETYKIETY_RODZAJOW["limits"], "Limity pracy")
         config_zakres.sprawdz_sciezke("limits", config_zakres.PLIK_LIMITOW)
-        for zla in ("danaco-serwer-config/hooks/work-mode/agenci.json", "danaco-serwer-config/hooks/work-mode/../limits.json", "limits.json"):
+        for zla in ("danaco-server-config/hooks/work-mode/agenci.json", "danaco-server-config/hooks/work-mode/../limits.json", "limits.json"):
             with self.assertRaises(BladAkcji, msg=zla):
                 config_zakres.sprawdz_sciezke("limits", zla)
         with self.assertRaises(BladAkcji):

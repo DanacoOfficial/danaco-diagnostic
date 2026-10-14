@@ -23,8 +23,8 @@ from .podstawa import (
 )
 
 PRAWDZIWY_MODUL = next((Path(sciezka) for sciezka in (
-    "/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py", "/danaco-nexus/danaco-config/danaco-serwer-config/guards/haslo.py",
-) if Path(sciezka).exists()), Path("/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py"))
+    "/danaco-server/danaco-config/danaco-server-config/guards/haslo.py", "/danaco-nexus/danaco-config/danaco-server-config/guards/haslo.py",
+) if Path(sciezka).exists()), Path("/danaco-server/danaco-config/danaco-server-config/guards/haslo.py"))
 
 
 class PodstawaUwierzytelniania(PrzypadekZKatalogiem):

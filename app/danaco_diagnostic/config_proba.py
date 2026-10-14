@@ -3,7 +3,7 @@
 Kopia to katalog tymczasowy z dowiązaniami do wszystkich katalogów najwyższego poziomu `danaco-config`; ścieżki zmieniane przez kandydata są w niej
 prawdziwymi plikami (dowiązania na drodze do pliku zamieniają się w katalogi z dowiązaniami do zawartości), więc `danaco-code-cli --repository <kopia>/
 danaco-code-cli-config zloz <miejsce> --no-trial` widzi te same sąsiednie repozytoria co zastosowanie (`danaco-system-prompt-config`, serwery MCP,
-`danaco-serwer-config`) i składa konfigurację do osobnego magazynu próbnego. Nic nie zmienia ani w repozytorium, ani w konfiguracji złożonej serwera.
+`danaco-server-config`) i składa konfigurację do osobnego magazynu próbnego. Nic nie zmienia ani w repozytorium, ani w konfiguracji złożonej serwera.
 """
 
 import contextlib

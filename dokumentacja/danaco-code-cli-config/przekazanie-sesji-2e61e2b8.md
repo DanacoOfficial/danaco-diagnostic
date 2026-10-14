@@ -15,7 +15,7 @@ Tryb masowy blokuje `danaco-code-cli`, dopóki właściciel nie wpisze `/tryb ed
 ## Polecenie właściciela
 Wszystko na danaco-server i danaco-nexus woła Code CLI z magazynu `/<serwer>/danaco-services/code-cli`. Kolejność:
 1) przepięcie powiązań, 2) uruchamiacz zastąpiony nakładką w code-cli, 3) kontrola, 4) usunięcie Claude Code po zgodzie na listę.
-Konfiguracja w `danaco-config`: `danaco-code-cli-config`, `danaco-serwer-config`, `danaco-mcp-programs-config` (dziś `danaco-mcp-config`),
+Konfiguracja w `danaco-config`: `danaco-code-cli-config`, `danaco-server-config`, `danaco-mcp-programs-config` (dziś `danaco-mcp-config`),
 `danaco-system-prompt-config`; w `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/` pełna konfiguracja każdego miejsca,
 edytowalna z panelu Diagnostic. Słowo „silnik” zakazane — zawsze „Code CLI”. Commit i wydanie: JEDEN, „po całości” (decyzja właściciela).
 Bez commitów do tej pory. Podagenci: model sonnet, effort high.
@@ -42,7 +42,7 @@ Bez commitów do tej pory. Podagenci: model sonnet, effort high.
 ## Do zrobienia
 1. Kontrola: nowa sesja właściciela w aplikacji na obu serwerach przez nakładkę (proces z `claude-nakladka`, init jak przed).
 2. Wdrożenie `/haslo` z terminala właściciela (danaco-server; nexus analogicznie z `systemd/nexus/…`, bez AppArmor, + `--obszar accounts/nexus/environment`):
-   `sudo /danaco-server/danaco-config/danaco-serwer-config/deploy/danaco-config-wdroz --wdroz --obszar guards/haslo_gniazdo.py
+   `sudo /danaco-server/danaco-config/danaco-server-config/deploy/danaco-config-wdroz --wdroz --obszar guards/haslo_gniazdo.py
    --obszar systemd/server/danaco-haslo-gniazdo.socket --obszar systemd/server/danaco-haslo-gniazdo@.service
    --obszar systemd/server/wlaczone.tsv --obszar apparmor/server/danaco-agent-sesja` + `sudo apparmor_parser -r /etc/apparmor.d/danaco-agent-sesja`,
    potem `--sprawdz` = 0 różnic.
@@ -50,7 +50,7 @@ Bez commitów do tej pory. Podagenci: model sonnet, effort high.
 4. Faza 4 — lista do usunięcia (tylko po zgodzie właściciela, przez kosz albo na jego polecenie): stary układ `danaco-code-cli-config/danaco-<projekt>/`
    i `profile/`; miejsca złożone `e-kancelaria/kontrola-kont`, `lexarena-{runda,skrypt,ocena}`, `nexus/kontrola-kont` (po przejściu alarmu/Nexusa
    na `kontrola-kont/<serwer>.json`); `/usr/local/sbin/danaco-uruchamiacz-aplikacji` (oba), `code-cli/uruchamiacz-aplikacji`, `tests/test_uruchamiacz.py`;
-   `/danaco-*/danaco-services/claude-code` (oba), `/usr/local/bin/claude` (server); `danaco-serwer-config/claude-code/` (oba klony);
+   `/danaco-*/danaco-services/claude-code` (oba), `/usr/local/bin/claude` (server); `danaco-server-config/claude-code/` (oba klony);
    jednostki `danaco-claude-code-*` i `danaco-claude-aktualizacja.*` w `/etc/systemd/system`; `/usr/local/sbin/danaco-claude-code-pilnuj` (nexus);
    `code-cli/wersje/2.1.296/claude.przed-lata-tozsamosci`; `danaco-system-prompt-config/pilot/hub-czat/instrukcja.md` (nieużywany);
    `code-cli/bin/__pycache__/`; katalogi `code-cli-test-*` w `/danaco-server/danaco-cache/accounts/admin/tmp/`; opcje/silnik.json (zastąpiony code-cli.json).

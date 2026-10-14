@@ -43,8 +43,8 @@ async function scenariuszPrzegladu(przegladarka) {
     await strona.keyboard.press("Escape");
     return ok;
   })());
-  wynik("drzewo: katalog z liczbą plików i plik główny z oznaczeniem zmiany", /danaco-serwer-config\s*12/.test(await tekst(strona.locator(".konfiguracja-drzewo"))) && (await strona.locator('.konfiguracja-drzewo-plik[href$="README.md"] .konfiguracja-drzewo-zmiana').count()) === 1);
-  const katalogu = strona.locator(".konfiguracja-drzewo-katalog", { hasText: "danaco-serwer-config" });
+  wynik("drzewo: katalog z liczbą plików i plik główny z oznaczeniem zmiany", /danaco-server-config\s*12/.test(await tekst(strona.locator(".konfiguracja-drzewo"))) && (await strona.locator('.konfiguracja-drzewo-plik[href$="README.md"] .konfiguracja-drzewo-zmiana').count()) === 1);
+  const katalogu = strona.locator(".konfiguracja-drzewo-katalog", { hasText: "danaco-server-config" });
   wynik("drzewo: katalog zwinięty z aria-expanded", (await katalogu.getAttribute("aria-expanded")) === "false");
   await katalogu.click();
   wynik("drzewo: rozwinięcie pokazuje podkatalogi", (await katalogu.getAttribute("aria-expanded")) === "true" && (await strona.locator(".konfiguracja-drzewo-katalog", { hasText: /^\s*rules/ }).count()) === 1);
@@ -110,7 +110,7 @@ async function scenariuszPliku(przegladarka) {
   wynik("plik dowiązany do systemu: ryzyko „Zmienia system od razu” i plik na serwerze", /Zmienia system od razu/.test(zywy) && /zywy\.conf \(dowiązanie: zmiana działa od razu\)/.test(zywy), zywy.slice(0, 400));
   await naZywo.kontekst.close();
 
-  const brak = await otworzPlik(przegladarka, "danaco-serwer-config/nie-ma.md");
+  const brak = await otworzPlik(przegladarka, "danaco-server-config/nie-ma.md");
   await brak.strona.locator(".konfiguracja-plik-tresc-karty .komunikat").waitFor({ timeout: 10000 });
   wynik("brak pliku: komunikat zamiast pustej strony", /Takiego pliku nie ma w tej wersji/.test(await tekst(brak.strona.locator(".konfiguracja-plik-tresc-karty"))));
   await brak.kontekst.close();

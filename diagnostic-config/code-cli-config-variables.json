@@ -864,7 +864,7 @@
           "wartosc_biezaca": false
         },
         "zasady_serwera": {
-          "opis": "Dołączenie zasad serwera (rules/danaco-server.md) do instrukcji systemowej sesji. Zasady zawierają reguły katalogów, kasowania, pakietów, sekretów, wydań.",
+          "opis": "Dołączenie zasad serwera (rules/session-rules/danaco-server.md) do instrukcji systemowej sesji. Zasady zawierają reguły katalogów, kasowania, pakietów, sekretów, wydań.",
           "typ": "boolean",
           "wartosc_biezaca": true
         },

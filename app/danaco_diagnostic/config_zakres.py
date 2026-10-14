@@ -22,14 +22,14 @@ RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "pod
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
-PLIK_PODAGENTOW = "danaco-serwer-config/hooks/work-mode/agenci.json"
+PLIK_PODAGENTOW = "danaco-server-config/hooks/work-mode/agenci.json"
 # Limity pracy agentów (koszt, tury, doba) wg schematu części A; czyta je silnik przy starcie sesji (F-B5).
-PLIK_LIMITOW = "danaco-serwer-config/hooks/work-mode/limits.json"
+PLIK_LIMITOW = "danaco-server-config/hooks/work-mode/limits.json"
 # Reguły hooków edytowane w panelu (F-B2): plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
-PLIK_REGUL_HOOKOW = "danaco-serwer-config/hooks/work-mode/hook-rules.json"
-PLIK_POTRZEB_HOOKOW = "danaco-serwer-config/hooks/work-mode/hook-rules.needs.json"
+PLIK_REGUL_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.json"
+PLIK_POTRZEB_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
 # Konta modelu (widok „Konta modelu”): kolejność, próg i interwały, reguły wyboru konta, etykiety kont.
-PLIKI_KONT_MODELU = tuple(f"danaco-serwer-config/model-accounts/{p}" for p in ("config.json", "rules.json", "labels.json"))
+PLIKI_KONT_MODELU = tuple(f"danaco-server-config/model-accounts/{p}" for p in ("config.json", "rules.json", "labels.json"))
 SERWERY = ("danaco-server", "danaco-nexus")
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
@@ -40,8 +40,8 @@ KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
 
 # Źródła bloków generowanych i dowiązanych: jawna lista trzech plików poza `danaco-system-prompt-config` (zasady serwerów i instrukcja właściciela nexusa).
 ZRODLA_BLOKOW = (
-    "danaco-serwer-config/rules/danaco-server.md",
-    "danaco-serwer-config/rules/nexus/serwer.md",
+    "danaco-server-config/rules/session-rules/danaco-server.md",
+    "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
     f"{KATALOG_CODE_CLI}/managed/danaco-nexus/CLAUDE.md",
 )
 DOZWOLONE = {

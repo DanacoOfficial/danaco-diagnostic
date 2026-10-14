@@ -387,7 +387,7 @@ const HOOKI_ZAINSTALOWANE = {
   },
 };
 const HOOKI_REGULY = {
-  ok: true, sciezka: "danaco-serwer-config/hooks/work-mode/hook-rules.json", baza: "b1", dokument: { format: 1, rules: [] }, schemat: {}, stan: {},
+  ok: true, sciezka: "danaco-server-config/hooks/work-mode/hook-rules.json", baza: "b1", dokument: { format: 1, rules: [] }, schemat: {}, stan: {},
   zdarzenia: [{ nazwa: "PreToolUse", blokuje: true, zarejestrowane: true, limit_s: 15, akcje: ["block", "allow", "ask", "add_context", "run", "notify", "log"] },
     { nazwa: "SessionStart", blokuje: false, zarejestrowane: true, limit_s: 10, akcje: ["add_context", "run", "notify", "log"] }],
   akcje: [["block", "Zablokuj"], ["allow", "Zezwól"], ["ask", "Zapytaj"], ["add_context", "Dodaj kontekst"], ["run", "Uruchom"], ["notify", "Powiadom"], ["log", "Zapisz w dzienniku"]].map(([id, etykieta]) => ({ id, etykieta })),
@@ -426,7 +426,7 @@ async function scenariuszHookow(przegladarka) {
   await dostepnosc(strona, "karta hooki");
   // Historia reguł: przejście do karty „Instrukcje i polityka” › Historia z filtrem „Reguły hooków”, różnice zapisu i cofnięcie przez okno.
   await kontekst.route(/\/api\/danaco-config\/historia-zasobow(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, zmiany: [
-    { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "wlasciciel", zakres: "hook-rules/hooki", pliki: ["danaco-serwer-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
+    { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "wlasciciel", zakres: "hook-rules/hooki", pliki: ["danaco-server-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
     { commit: "b2c3d4e", pelny: "b2c3d4e".padEnd(40, "0"), temat: "Panel: narzędzia MCP — danaco-lex/agent", czas: "2026-10-14T17:00:00Z", autor: "wlasciciel", zakres: "mcp/danaco-lex/agent", pliki: ["danaco-mcp-config/serwery.tsv"], mozna_cofnac: true },
   ] }) }));
   await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "--- a/hook-rules.json\n+++ b/hook-rules.json\n+  \"id\": \"git-push-force\"\n", przyciete: false }) }));

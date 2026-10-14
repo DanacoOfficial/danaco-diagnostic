@@ -22,7 +22,7 @@
     "plik_hasla": "/etc/danaco/secrets/danaco-mail/hotmail/admin.password",
     "plik_tokenu_cloudflare": "/etc/danaco/secrets/danaco-diagnostic/cloudflare-mail.token"
   },
-  "haslo_modul": "/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py",
+  "haslo_modul": "/danaco-server/danaco-config/danaco-server-config/guards/haslo.py",
   "email_wlasciciela": "dnaharnowicz@danaco-group.pl",
   "poczta": {"serwer": "mail.danaco-group.pl", "port": 587, "nadawca": "noreply@danaco-group.pl", "plik_hasla": "/etc/danaco/secrets/danaco-diagnostic/mail.password"},
   "srodowiska_kod": null,

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://danaco-group.pl/schemas/hook-rules-1.json",
-  "$comment": "Kopia schematu ze specyfikacji PB §B1.3 (plan etapu 2, część B), trzymana w repozytorium panelu do czasu pojawienia się pliku danaco-serwer-config/hooks/work-mode/hook-rules.schema.json w danaco-config; panel czyta najpierw plik z danaco-config. Lista zdarzeń w $defs.event jest znacznikiem: panel podstawia nazwy z hooki-zdarzenia.tsv.",
+  "$comment": "Kopia schematu ze specyfikacji PB §B1.3 (plan etapu 2, część B), trzymana w repozytorium panelu do czasu pojawienia się pliku danaco-server-config/hooks/work-mode/hook-rules.schema.json w danaco-config; panel czyta najpierw plik z danaco-config. Lista zdarzeń w $defs.event jest znacznikiem: panel podstawia nazwy z hooki-zdarzenia.tsv.",
   "title": "Danaco hook rules",
   "type": "object",
   "required": ["format", "rules"],

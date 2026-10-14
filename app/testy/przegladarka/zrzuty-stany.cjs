@@ -59,7 +59,7 @@ const otworzUstawieniaAsystenta = async (strona) => {
 
 const MIEJSCE_CONFIG = "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja";
 const KONFIGURACJA = SERWER + "/konfiguracja";
-const PLIK_KRYTYCZNY = encodeURIComponent("danaco-serwer-config/accounts/sudoers.d/admin");
+const PLIK_KRYTYCZNY = encodeURIComponent("danaco-server-config/accounts/sudoers.d/admin");
 
 const przygotujPodgladConfig = async (strona) => {
   await strona.locator("#config-edycja-model").selectOption("claude-sonnet-5-5");

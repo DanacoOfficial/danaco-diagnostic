@@ -46,7 +46,7 @@ KATALOG_ODBLOKOWAN = _katalog_odblokowan()
 # Katalog stanu hasła: nowa nazwa (`password`), a gdy jej nie ma, dotychczasowa (`haslo`) — tak samo wybiera go pomocnik hasła.
 PLIK_SKROTU_HASLA = next((Path(k) / "skrot" for k in ("/etc/danaco/password", "/etc/danaco/haslo") if Path(k).is_dir()), Path("/etc/danaco/haslo/skrot"))
 NAZWA_PLIKU_WZORCA = "wzorzec-dostepu.json"
-MANIFEST_CONFIG = "danaco-serwer-config/deploy/manifest.tsv"
+MANIFEST_CONFIG = "danaco-server-config/deploy/manifest.tsv"
 WERSJA_WZORCA = 1
 PORT_SSH = 22
 JEDNOSTKI_SSH = ("ssh.socket", "ssh.service", "sshd.service")
@@ -432,7 +432,7 @@ class Dostep:
                 cel = Path(pola[2])
                 if cel.parent != self.katalog_sshd or not WZOR_NAZWY_PLIKU_SSHD.fullmatch(cel.name) or ZNACZNIK_PLIKU_DANACO not in cel.name.lower():
                     continue
-                wynik[cel.name] = (korzen / "danaco-serwer-config" / pola[1]).read_bytes()
+                wynik[cel.name] = (korzen / "danaco-server-config" / pola[1]).read_bytes()
         except (OSError, ValueError):
             return {}
         return wynik

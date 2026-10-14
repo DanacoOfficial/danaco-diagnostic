@@ -65,7 +65,7 @@ class TestDanychKonfiguracji(unittest.TestCase):
         })
         self.assertEqual(dane["zapisy"]["walidacja_nieudana"]["blad"]["status"], 422)
         self.assertTrue(dane["pliki_tresc"][dane["stale"]["dokumentacja"]]["robocza"]["niezatwierdzony"])
-        self.assertIn("danaco-serwer-config/rules/zwykly.conf", dane["pliki"]["pliki"])
+        self.assertIn("danaco-server-config/rules/zwykly.conf", dane["pliki"]["pliki"])
         self.assertTrue(all(w["rewizja"].isalnum() and len(w["rewizja"]) == 40 for w in dane["historie"][""]["wpisy"]))
         self.assertIn(f"{dane['stale']['ustawienia']}|HEAD|robocza|3", dane["roznice"])
         self.assertIn("/srv/proba/", dane["stan"]["korzen"])

@@ -44,7 +44,7 @@ danaco-config/
     <projekt>/<miejsce>/instrukcja.md   treść instrukcji systemowej miejsca (podstawa)
     wspolne/<nazwa>.md                  bloki współdzielone (np. zasady serwera), wskazywane z instrukcja.json
   danaco-mcp-programs-config/           serwery MCP (dziś danaco-mcp-config) i przydziały programów
-  danaco-serwer-config/                 hooki, guardy, zasady serwera, systemd
+  danaco-server-config/                 hooki, guardy, zasady serwera, systemd
 ```
 
 ## Pliki miejsca
@@ -131,9 +131,9 @@ a nakładka ma je wyciąć (wartość = przedrostek wartości do dopasowania alb
   }
 }
 ```
-`z_polityki_serwera`: przejęcie hooków z `danaco-serwer-config` dla serwera; kod dopuszcza też obiekt (dawna forma „własna polityka” w szablonach zbudowanych z profili) —
+`z_polityki_serwera`: przejęcie hooków z `danaco-server-config` dla serwera; kod dopuszcza też obiekt (dawna forma „własna polityka” w szablonach zbudowanych z profili) —
 w miejscach docelowych polityka leży w `polityka.json`, a podanie jej w obu miejscach naraz jest błędem walidacji; `pomijane` → `DANACO_SKIPPED_HOOKS`;
-`dodatkowe`: zdarzenia z wykazu (33), polecenia wyłącznie z `/usr/local/sbin` lub repozytorium `danaco-serwer-config`.
+`dodatkowe`: zdarzenia z wykazu (33), polecenia wyłącznie z `/usr/local/sbin` lub repozytorium `danaco-server-config`.
 
 ### `skille.json` — skille, polecenia właściciela, agenci
 ```json
@@ -156,7 +156,7 @@ katalogu miejsca `agenci/<nazwa>.md` (jeśli są własne) albo w szablonie, z kt
   "sposob": "zastap | dopisz",
   "przez": "flaga | hook",
   "podstawa": "danaco-system-prompt-config/wlasciciel/admin-aplikacja/instrukcja.md",
-  "bloki": ["danaco-system-prompt-config/wspolne/zasady-danaco-server.md"],
+  "bloki": ["danaco-server-config/rules/session-rules/danaco-server.md"],
   "dopisek_wlasciciela": "",
   "dla_podagentow": true
 }

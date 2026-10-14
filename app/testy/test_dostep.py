@@ -425,13 +425,13 @@ class TestSprawdzenia(PodstawaDostepu):
     def _dostep_z_config(self, pliki: dict[str, str]) -> Dostep:
         """Dostęp bez zapamiętanego wzorca, ale z repozytorium danaco-config, którego manifest wskazuje podane pliki sshd tego serwera."""
         korzen = self.katalog / "danaco-config"
-        (korzen / "danaco-serwer-config" / "deploy").mkdir(parents=True)
-        (korzen / "danaco-serwer-config" / "accounts").mkdir()
+        (korzen / "danaco-server-config" / "deploy").mkdir(parents=True)
+        (korzen / "danaco-server-config" / "accounts").mkdir()
         wiersze = []
         for nazwa, tresc in pliki.items():
-            (korzen / "danaco-serwer-config" / "accounts" / nazwa).write_text(tresc, encoding="utf-8")
+            (korzen / "danaco-server-config" / "accounts" / nazwa).write_text(tresc, encoding="utf-8")
             wiersze.append(f"{self.u.serwer.removeprefix('danaco-')}\taccounts/{nazwa}\t{self.sshd}/{nazwa}\tcopy")
-        (korzen / "danaco-serwer-config" / "deploy" / "manifest.tsv").write_text("\n".join(wiersze) + "\n", encoding="utf-8")
+        (korzen / "danaco-server-config" / "deploy" / "manifest.tsv").write_text("\n".join(wiersze) + "\n", encoding="utf-8")
         self.u = dataclasses.replace(self.u, danaco_config=dataclasses.replace(self.u.danaco_config, korzen=korzen))
         return self.nowy_dostep()
 

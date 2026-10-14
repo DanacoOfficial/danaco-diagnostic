@@ -15,7 +15,7 @@ from danaco_diagnostic.eksplorator import ZasadyKosza
 from .podstawa import PrzypadekZKatalogiem
 
 AUTOR = git_repozytorium.Autor("Danaco Admin", "wlasciciel@example.pl")
-KATALOG = "danaco-serwer-config"
+KATALOG = "danaco-server-config"
 SKRYPT_WDROZENIA = """#!/bin/bash
 echo "wdroz $*"
 [ ! -e "$(dirname "$0")/niech-sie-nie-uda" ] || exit 3

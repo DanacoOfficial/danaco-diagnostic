@@ -159,7 +159,7 @@ function operacjaZmieniajaca(operacja, cialo, scenariusz, licznik) {
   if (operacja === "wdroz") {
     licznik.konfiguracja.push({ operacja: "wdroz", katalog: cialo.katalog, tryb: cialo.tryb });
     const w = Object.assign({}, k.wdrozenia[cialo.tryb === "wdroz" ? "wdroz" : "sprawdz"]);
-    if (scenariusz.konfiguracja_wdroz === "nieudane" && cialo.tryb === "wdroz") Object.assign(w, { ok: false, kod: 3, wyjscie: "wdroz danaco-serwer-config\nBłąd: nie można zapisać pliku docelowego" });
+    if (scenariusz.konfiguracja_wdroz === "nieudane" && cialo.tryb === "wdroz") Object.assign(w, { ok: false, kod: 3, wyjscie: "wdroz danaco-server-config\nBłąd: nie można zapisać pliku docelowego" });
     return [200, Object.assign({ ok: true }, w)];
   }
   if (operacja === "testy") {

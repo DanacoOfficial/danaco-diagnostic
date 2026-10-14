@@ -46,7 +46,7 @@ class Narzedzia:
 # Lista testów to wzorzec: `dostepne_testy` zostawia z niej tylko testy, których pliki istnieją w repozytorium, i dopisuje testy z tablicy
 # `WSZYSTKIE=(…)` skryptu katalogu, bo układ katalogów testów zmienia się (11.10.2026 część testów usunięto, a nowe doszły).
 NARZEDZIA = {
-    "danaco-serwer-config": Narzedzia(
+    "danaco-server-config": Narzedzia(
         "deploy/danaco-config-deploy", ("--check",), ("--deploy",), True, (), "tests/danaco-config-tests",
         ("wykaz", "skladnia", "jednostki", "caddy", "zgodnosc", "proba", "sekrety", "stare-sciezki", "przeprowadzka", "zajetosc", "opisy",
          "konto", "hooki-i-straze"),

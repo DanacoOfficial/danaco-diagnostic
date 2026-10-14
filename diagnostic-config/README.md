@@ -11,7 +11,7 @@ z których instalator tworzy żywe ustawienia serwera przy pierwszej instalacji 
   i ustawia w nim pola `wyjscie`, `katalog_logow` (dziennik akcji w `/<serwer>/danaco-services/logs/danaco-diagnostic/production`) i `serwer`.
 - Usługa `danaco-diagnostic.service` — czyta żywe `ustawienia.json` przy starcie. Błąd w pliku wyłącza start usługi, a powód
   trafia do dziennika (`journalctl -t danaco-diagnostic`).
-- Właściciel — zmienia żywe ustawienia (progi alarmów, listy usług, adresy) przez repozytorium `danaco-serwer-config`
+- Właściciel — zmienia żywe ustawienia (progi alarmów, listy usług, adresy) przez repozytorium `danaco-server-config`
   (`diagnostic/<serwer>/ustawienia.json`, wdrożenie `deploy/danaco-config-wdroz`); zmiana działa po restarcie usługi.
 
 ## Wykaz

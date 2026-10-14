@@ -30,7 +30,7 @@ from .uwierzytelnianie import BladAkcji
 
 RODZAJ = "model-accounts"
 IDENTYFIKATOR = "konta-modelu"
-KATALOG = "danaco-serwer-config/model-accounts"
+KATALOG = "danaco-server-config/model-accounts"
 PLIK_KONFIGURACJI = f"{KATALOG}/config.json"
 PLIK_REGUL = f"{KATALOG}/rules.json"
 PLIK_ETYKIET = f"{KATALOG}/labels.json"

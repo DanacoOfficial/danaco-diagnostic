@@ -4,7 +4,7 @@ Polityka obowiązuje w każdej sesji każdego konta na serwerze (`/etc/claude-co
 1. Edytowalne są cztery klucze: `env`, `language`, `claudeMdExcludes` i `hooks`; innych kluczy panel nie dodaje (obecne zostają bez zmian).
 2. Pozycje zabronione w katalogu Code CLI (zmienne, ustawienia i ich zakazane wartości) są odrzucane także w polityce; zmienne nie przyjmują wartości
    wyglądających na sekret.
-3. Hooki: polecenie musi leżeć w `/usr/local/sbin` i mieć wiersz w manifeście `danaco-serwer-config`; hooki chronione (guardy, hooki sesji, języka, sekretów
+3. Hooki: polecenie musi leżeć w `/usr/local/sbin` i mieć wiersz w manifeście `danaco-server-config`; hooki chronione (guardy, hooki sesji, języka, sekretów
    i pracy) nie mogą zniknąć ani zmienić zdarzenia, dopasowania lub polecenia. Lista chronionych programów jest daną (`managed/chronione-hooki.json`), a bez niej
    obowiązuje lista wbudowana.
 4. Przed zapisem kandydat przechodzi wdrożenie próbne `danaco-managed-deploy --dry-run` (kontrola składni, manifestu hooków, wartości tajnych w `env` i testy
@@ -33,7 +33,7 @@ CHRONIONE_DOMYSLNE = (
 )
 PLIK_CHRONIONYCH = f"{KATALOG_CODE_CLI}/managed/chronione-hooki.json"
 WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-managed-deploy"
-MANIFEST_SERWERA = "danaco-serwer-config/deploy/manifest.tsv"
+MANIFEST_SERWERA = "danaco-server-config/deploy/manifest.tsv"
 WZOR_ZMIENNEJ = re.compile(r"^[A-Z][A-Z0-9_]{0,99}\Z")
 WZOR_POLECENIA = re.compile(r"^(/usr/local/sbin/[a-z0-9][a-z0-9-]*)((?: [A-Za-z0-9._:=/@,+-]{1,120}){0,6})\Z")
 WZOR_JEZYKA = re.compile(r"^[A-Za-z][A-Za-z -]{1,30}\Z")

@@ -1,8 +1,8 @@
-"""Edytor limitów pracy agentów (`danaco-serwer-config/hooks/work-mode/limits.json`) zbudowany ze schematu `limits.schema.json`.
+"""Edytor limitów pracy agentów (`danaco-server-config/hooks/work-mode/limits.json`) zbudowany ze schematu `limits.schema.json`.
 
 Właścicielem pliku i schematu jest część A: panel nie definiuje własnych pól. Formularz i walidacja granic powstają ze schematu (typ, `minimum`, `maximum`, `default`,
 `exclusiveMinimum`, `exclusiveMaximum`, `default`, `x-title`, `description`; typ może dopuszczać `null` („bez limitu”); zagnieżdżenie do jednego poziomu, pole to
-ścieżka z kropką, np. `defaults.usd`). Schemat czytany jest z `danaco-config` (`danaco-serwer-config/hooks/work-mode/contracts/limits.schema.json`), a gdy go tam nie ma —
+ścieżka z kropką, np. `defaults.usd`). Schemat czytany jest z `danaco-config` (`danaco-server-config/hooks/work-mode/contracts/limits.schema.json`), a gdy go tam nie ma —
 z kopii `diagnostic-config/limits.schema.json` (ten sam kontrakt części A, adnotacja w pliku). Zapis idzie wspólnym potokiem `zapisz-zasob-konfiguracji` (rodzaj `limits`): podgląd różnic „było → będzie”, okno skutków, commit, publikacja. Silnik części A czyta
 `limits.json` przy `SessionStart`, więc zmiana działa od następnej sesji; panel limitów nie egzekwuje.
 """
@@ -18,7 +18,7 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 SCIEZKA = z.PLIK_LIMITOW
-SCIEZKA_SCHEMATU = "danaco-serwer-config/hooks/work-mode/contracts/limits.schema.json"
+SCIEZKA_SCHEMATU = "danaco-server-config/hooks/work-mode/contracts/limits.schema.json"
 IDENTYFIKATOR = "limity"
 POLA_ZADANIA = {"rodzaj", "baza", "autor"}
 TYPY_PROSTE = ("number", "integer", "boolean", "string")

@@ -16,7 +16,7 @@ APLIKACJA = Path(__file__).resolve().parents[1]
 KATALOG_KONFIGURACJI = APLIKACJA.parent / "diagnostic-config"
 SERWER_NAPRAWCZY = "danaco-server"
 SERWERY_DANACO = {"danaco-nexus", "danaco-server", "danaco-system", "danaco-web", "danaco-data"}
-MODUL_HASLA_SERWERA = Path("/danaco-server/danaco-config/danaco-serwer-config/guards/haslo.py")
+MODUL_HASLA_SERWERA = Path("/danaco-server/danaco-config/danaco-server-config/guards/haslo.py")
 
 
 def pliki_startowe() -> dict[str, dict]:

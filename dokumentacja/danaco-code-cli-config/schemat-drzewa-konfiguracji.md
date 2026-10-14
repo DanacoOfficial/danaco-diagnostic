@@ -24,7 +24,7 @@ danaco-config/
 │   ├─ <projekt>/<miejsce>/instrukcja.md      treść instrukcji miejsca
 │   └─ wspolne/                               bloki współdzielone (zasady serwera, podstawa sesji właściciela)
 ├─ danaco-mcp-config/                         serwer MCP programów (docelowa nazwa: danaco-mcp-programs-config)
-└─ danaco-serwer-config/                      hooki (m.in. zgoda_uprawnien.py, zmiana_katalogu.py), guardy, systemd, AppArmor, wdrożenie,
+└─ danaco-server-config/                      hooki (m.in. zgoda_uprawnien.py, zmiana_katalogu.py), guardy, systemd, AppArmor, wdrożenie,
                                               wykazy README, okno-c/ (zmiany przygotowane do okna restartów, do kosza po oknie)
 ```
 
