@@ -43,6 +43,13 @@ class PakietyNaZadanie(unittest.TestCase):
                 wszystkie = deklaracje.findall(pakiet)
                 self.assertEqual(sorted({n for n in wszystkie if wszystkie.count(n) > 1}), [])
 
+    def test_kazda_deklaracja_najwyzszego_poziomu_jest_jedna_w_swoim_zakresie(self) -> None:
+        # Pakiet to jedna funkcja: dwie stałe o tej samej nazwie z dwóch komponentów dają SyntaxError i cały pakiet (np. Wydania, Zlecenia) nie startuje.
+        for nazwa, tekst in (("strona", self.strona), *self.pakiety.items()):
+            with self.subTest(zakres=nazwa):
+                deklaracje = re.findall(r"^(?:const|let|var|class|(?:async )?function\*?) +([A-Za-z_$][\w$]*)", tekst, re.M)
+                self.assertEqual(sorted({n for n in deklaracje if deklaracje.count(n) > 1}), [])
+
     def test_pakiety_nie_maja_importow_ani_zakazanych_konstrukcji(self) -> None:
         for nazwa, pakiet in self.pakiety.items():
             with self.subTest(pakiet=nazwa):
