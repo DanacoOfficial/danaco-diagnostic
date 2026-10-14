@@ -7,7 +7,9 @@ a plik starszy niż jego `waznosc_s` — alarm krytyczny o braku wyniku. Pliki m
 i nie mogą być zapisywalne dla grupy i innych, bo treść trafia do powiadomień właściciela.
 
 Format (wersja 1): `{"wersja": 1, "zrodlo", "nazwa", "zmierzono" (ISO UTC), "waznosc_s", "kontrole": [{"klucz", "nazwa",
-"stan": "ok"|"uwaga"|"blad", "tekst", "rada", "od"}]}`.
+"stan": "ok"|"uwaga"|"blad", "tekst", "rada", "od"}]}`. Wymagane są `klucz`, `nazwa`, `stan` i `tekst` dla stanu innego
+niż `ok`. Pola nieobowiązkowe (`rada`, `tekst` w stanie `ok`) można pominąć albo dać `null` lub pusty tekst — to znaczy „brak”,
+a nie błąd pliku. Kontrola `uwaga` albo `blad` bez opisu nadal czyni plik nieczytelnym (alarm krytyczny).
 """
 
 import json
@@ -43,7 +45,8 @@ def katalog(ustawienia: Ustawienia) -> Path:
 
 
 def _tekst(wartosc: Any, pole: str, maks: int, wymagany: bool = True) -> str | None:
-    if wartosc is None and not wymagany:
+    """Tekst po złączeniu białych znaków; pole nieobowiązkowe pominięte, `null` albo puste daje `None`."""
+    if not wymagany and (wartosc is None or (isinstance(wartosc, str) and not wartosc.strip())):
         return None
     if not isinstance(wartosc, str) or not wartosc.strip():
         raise BladPliku(f"pole {pole} musi być niepustym tekstem")

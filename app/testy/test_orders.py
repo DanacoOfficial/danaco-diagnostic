@@ -313,6 +313,17 @@ class Nadzor(Podstawa):
         self.assertIsNone(wynik["blad"])
         self.assertEqual([k["stan"] for k in wynik["kontrole"]], ["uwaga"])
 
+    def test_plik_stanu_ok_jest_czytelny_i_nie_daje_alarmu(self) -> None:
+        """U-B1: stan „ok” bez rady nie może dawać alarmu krytycznego „wynik kontroli nieczytelny”."""
+        _agent(self.cache, 1, stan="gotowy", pid_runnera=None, koszt_usd=1, budget_usd=10)
+        nadzor = orders_supervision.Nadzor(self.cache, self.dane)
+        self.assertTrue(nadzor.krok(TERAZ))
+        zapis = json.loads((self.dane / "kontrole" / "zlecenia.json").read_text())
+        self.assertNotEqual(zapis["kontrole"][0].get("rada"), "")
+        wynik = kontrole_zewnetrzne.wczytaj(self.dane / "kontrole" / "zlecenia.json", TERAZ)
+        self.assertIsNone(wynik["blad"])
+        self.assertEqual([(k["stan"], k["rada"]) for k in wynik["kontrole"]], [("ok", None)])
+
     def test_krok_zapisuje_tylko_przy_zmianie_i_odswieza_co_30_s(self) -> None:
         katalog = _agent(self.cache, 1)
         nadzor = orders_supervision.Nadzor(self.cache, self.dane)

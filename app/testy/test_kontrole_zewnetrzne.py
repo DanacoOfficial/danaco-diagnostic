@@ -76,6 +76,26 @@ class TestKontroliZewnetrznych(PrzypadekZKatalogiem):
         self.assertTrue(all(a["poziom"] == "krytyczny" and a["id"].endswith(":plik:krytyczny") for a in wynik.values()))
         self.assertIn("zapisywalny dla grupy", wynik["zapisywalny"]["tekst"])
 
+    def test_pola_nieobowiazkowe_puste_albo_pominiete_nie_daja_alarmu(self) -> None:
+        """U-B1: pusta albo pominięta rada i pusty tekst w stanie „ok” to brak pola, a nie nieczytelny plik."""
+        bez_rady = kontrola("pdf", "ok")
+        del bez_rady["rada"]
+        self.zapisz(wynik_monitora(kontrola("orders", "ok", rada="", tekst=""), kontrola("kolejka", "ok", rada="  "), bez_rady))
+        zrodlo = kontrole_zewnetrzne.zbierz(self.k)["zrodla"][0]
+        self.assertIsNone(zrodlo["blad"])
+        self.assertEqual([(k["stan"], k["tekst"], k["rada"]) for k in zrodlo["kontrole"]], [("ok", None, None)] * 3)
+        self.assertEqual(self.alarmy(), [])
+
+    def test_awaria_bez_opisu_nadal_daje_alarm_krytyczny(self) -> None:
+        self.zapisz(wynik_monitora(kontrola(tekst="", rada="")))
+        wynik = self.alarmy()
+        self.assertEqual([a["id"] for a in wynik], ["kontrola:e-kancelaria:plik:krytyczny"])
+        self.assertIn("pole tekst musi być niepustym tekstem", wynik[0]["tekst"])
+        self.zapisz(wynik_monitora(kontrola(rada="")))
+        wynik = self.alarmy()
+        self.assertEqual([(a["id"], a["rada"]) for a in wynik], [("kontrola:e-kancelaria:proxy:krytyczny", wynik[0]["rada"])])
+        self.assertEqual(wynik[0]["poziom"], "krytyczny")
+
     def test_dowiazanie_i_obce_nazwy_sa_pomijane_albo_odrzucane(self) -> None:
         self.zapisz(wynik_monitora(kontrola()), "cel.dane")
         os.symlink(self.katalog_kontroli / "cel.dane", self.katalog_kontroli / "e-kancelaria.json")

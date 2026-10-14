@@ -70,7 +70,7 @@ def kontrole(dane: dict[str, Any], teraz: float) -> list[dict[str, Any]]:
         wynik.append({"klucz": "orders-decision-" + "".join(c if c.isalnum() else "-" for c in s["id"].lower())[:40], "nazwa": "Sprawa czeka na Danaco Official", "stan": "uwaga",
                       "tekst": f"{s['tytul']} (sesja {str(s['sesja'] or '—')[:8]}).", "rada": "Rozstrzygnięcie wpisuje Danaco Official w oknie sesji (/nadzor-decyzje); panel w wersji 1 tylko pokazuje sprawę.", "od": od})
     if not wynik:
-        wynik.append({"klucz": "orders", "nazwa": "Centrum zleceń", "stan": "ok", "tekst": "Budżety poniżej 80 %, agenci robią postępy, nic nie czeka na rozstrzygnięcie.", "rada": "", "od": od})
+        wynik.append({"klucz": "orders", "nazwa": "Centrum zleceń", "stan": "ok", "tekst": "Budżety poniżej 80 %, agenci robią postępy, nic nie czeka na rozstrzygnięcie.", "rada": None, "od": od})
     return wynik[:MAKS_KONTROLI]
 
 
