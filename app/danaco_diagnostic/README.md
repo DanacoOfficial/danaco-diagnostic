@@ -181,6 +181,9 @@ w `README.md` katalogu diagnostyki.
 | `geolokalizacja.py` | kraj, miasto i dostawca dla adresu IP; miesięczne pobieranie baz DB-IP Lite z limitem czasu i rozpakowania oraz kontrolą poprawności | admin | tak |
 | `kraje.py` | polskie nazwy krajów (kody alfa-2 i alfa-3), języków i polskich miast | admin | tak |
 | `search_console.py` | Google Search Console kontem usługi (JWT RS256), pobieranie do bazy i zestawienia | admin | tak |
+| `config_accounts.py` | Widok „Konta modelu”: konta modelu Danaco Official, ich tokeny i reguły przełączania. | admin | tak |
+| `config_accounts_akcje.py` | Akcje widoku „Konta modelu”: odsłonięcie tokenu, zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie. | admin | tak |
+| `config_accounts_oauth.py` | Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania dostawcy modelu. | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`).

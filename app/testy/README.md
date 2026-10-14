@@ -77,6 +77,111 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_aktualizacja_przegladarka.py` | samoczynna aktualizacja strony i propozycja powiadomień w Chromium (scenariusze `przegladarka/aktualizacja.cjs`, wolny, tylko z `DANACO_TESTY_PRZEGLADARKA=1`) | admin | tak |
 | `przegladarka/` | scenariusze testu strony w przeglądarce (Playwright), w tym makieta „sprawdź dostęp” `dostep-probny.json` — opis w `przegladarka/README.md` | admin | tak |
 | `e2e/` | test od początku do końca na prawdziwych serwerach (staging) — opis w `e2e/README.md` | admin | tak |
+| `modele_js/` | podkatalog | admin | tak |
+| `test_akcje.py` | testy: akcje | admin | tak |
+| `test_akcje_zadan.py` | testy: akcje zadan | admin | tak |
+| `test_aktualizacje.py` | testy: aktualizacje | admin | tak |
+| `test_alarmy.py` | testy: alarmy | admin | tak |
+| `test_alarmy_zadan.py` | Cały tor: polecenia systemctl → stan zadań → alarmy; po udanym przebiegu alarm znika sam. | admin | tak |
+| `test_archiwum_zip.py` | testy: archiwum zip | admin | tak |
+| `test_asystent.py` | testy: asystent | admin | tak |
+| `test_asystent_api.py` | Trasy API asystenta: sesja i źródło żądania, strumień zdarzeń, limity rozmiaru, zatrzymanie oraz mowa. | admin | tak |
+| `test_asystent_polecenia.py` | Rozpoznawanie poleceń asystenta: odczyt czy zmiana, serwer docelowy i opisy kroków. | admin | tak |
+| `test_asystent_przegladarka.py` | Asystent AI w prawdziwej przeglądarce: panel, znaczek, strumień odpowiedzi, mowa (mikrofon i synteza z mockami), 400 px i axe-core. | admin | tak |
+| `test_asystent_ustawienia.py` | Ustawienia asystenta: zapis, odczyt, walidacja i uszkodzony plik, lista i usuwanie rozmów z sesją Code CLI i załącznikami, instrukcja z historią wersji. | admin | tak |
+| `test_asystent_ustawienia_api.py` | Trasy API okna „Ustawienia asystenta”: sesja i źródło żądania, odmowy, zapis ustawień, rozmowy, instrukcja i wpisy w dzienniku akcji. | admin | tak |
+| `test_asystent_zalaczniki.py` | Załączniki rozmowy z asystentem: nazwy, typy i rozmiary, zapis, limity, prawa plików i podanie ścieżek w pytaniu. | admin | tak |
+| `test_caddy_odczyt.py` | testy: caddy odczyt | admin | tak |
+| `test_cloudflare_poczta.py` | testy: cloudflare poczta | admin | tak |
+| `test_config_api.py` | Trasy API zakładki Danaco Config: sesja, odczyty (raport, katalog, miejsce, historia, zmiana, wersje), podgląd zmiany i akcje przez okno potwierdzenia. | admin | tak |
+| `test_config_katalog_zmiany.py` | Katalog opcji i opis pól miejsca oraz nakładanie zmian: wybór z list, granice, pola nieedytowalne, zapis plików w układzie repozytorium. | admin | tak |
+| `test_config_kod.py` | Przeszukiwanie kodu projektów: wywołania CLI, SDK i API, treść zaszyta w kodzie, pomijanie katalogów, wyjątki i naruszenia. | admin | tak |
+| `test_config_przechwytywanie.py` | Dziennik uruchomień Claude i przechwytywanie: rozbiór zdarzeń konektora jądra, odczyt procesu z /proc, tryby pracy, deduplikacja, retencja. | admin | tak |
+| `test_config_raport.py` | Raport miejsc serwera: wiersze rejestru i uruchomień spoza rejestru, zgodność, naruszenia, sekcja stanu, alarmy i łączenie raportów serwerów. | admin | tak |
+| `test_config_rejestr.py` | Rejestr miejsc jako dane: pliki miejsc, sekcje treści, konfiguracja złożona z kontrolą skrótów, wyjątki, stan automatu i aktualność złożenia. | admin | tak |
+| `test_config_rozpoznanie.py` | Rozpoznanie uruchomienia Claude z danych procesu: rodzaj binarki i wersja, flagi (także puste wartości), miejsce z rejestru, kategoria, sekrety w środowisku. | admin | tak |
+| `test_config_ustawienia.py` | Ustawienia zakładki Danaco Config (`danaco_config`): wartości domyślne, ścieżki pochodne i odrzucanie niepoprawnych pól. | admin | tak |
+| `test_config_wersje.py` | Wersje Code CLI w zakładce Danaco Config: dane aktualizacji ze stanu automatu, naruszenia do alarmów i akcje „Wróć do poprzedniej” oraz ręczne przypięcie. | admin | tak |
+| `test_config_zapis.py` | Zapis konfiguracji miejsca z panelu: propozycja i podgląd, zapis w git ze złożeniem i próbą, publikacja, cofnięcie, historia i wdrożenie na drugim serwerze. | admin | tak |
+| `test_config_zgodnosc.py` | Porównanie uruchomienia z konfiguracją miejsca: piętnaście elementów profilu, binarka, wyjątki i status uruchomienia. | admin | tak |
+| `test_dns_publiczny.py` | Serwer DNS na UDP (i TCP) w pętli zwrotnej, odpowiadający według funkcji `odpowiedz(zapytanie_udp, przez_tcp)`. | admin | tak |
+| `test_dodawanie_serwerow.py` | Odpowiedzi poleceń według fragmentu wywołania; każde wywołanie trafia na listę. | admin | tak |
+| `test_dostep.py` | testy: dostep | admin | tak |
+| `test_dyski_szczegoly.py` | testy: dyski szczegoly | admin | tak |
+| `test_dziennik_systemowy.py` | testy: dziennik systemowy | admin | tak |
+| `test_eksplorator.py` | Argumenty procesu widać w `ps`, w dzienniku `sudo` (SSH) i w opisie jednostki `systemd-run`, więc treść pliku musi iść stdin. | admin | tak |
+| `test_eksplorator_nazwy.py` | Nazwy plików spoza UTF-8 i bardzo długie nazwy w operacjach eksploratora (usterki wykryte na instancji próbnej 11.10.2026). | admin | tak |
+| `test_harmonogram.py` | testy: harmonogram | admin | tak |
+| `test_historia_sciezki.py` | testy: historia sciezki | admin | tak |
+| `test_instalator_serwer_akcji.py` | Opcja `--serwer-akcji` instalatora w trybie próbnym (`--korzen`): serwer naprawczy zadany z zewnątrz trafia tylko do nowo tworzonych ustawień. | admin | tak |
+| `test_jednostki.py` | testy: jednostki | admin | tak |
+| `test_kody_logowania.py` | Zgadywanie kodu z e-maila rozłożone na wiele prób oraz kolejność sprawdzeń przy zmianie zapomnianego hasła. | admin | tak |
+| `test_konta_modelu.py` | Widok „Konta modelu”: maskowanie tokenów, odczyt bez tokenów, hasło do odsłonięcia i zapisu, walidacja reguł, atrapa pomocnika roota. | admin | tak |
+| `test_konta_serwera.py` | testy: konta serwera | admin | tak |
+| `test_kontenery.py` | testy: kontenery | admin | tak |
+| `test_kontrole_zewnetrzne.py` | testy: kontrole zewnetrzne | admin | tak |
+| `test_kopie.py` | testy: kopie | admin | tak |
+| `test_kopie_punkty_api.py` | testy: kopie punkty api | admin | tak |
+| `test_kopiowanie.py` | Katalogi są otwierane raz; podmiana ich ścieżki na dowiązanie po otwarciu nie może przekierować operacji. | admin | tak |
+| `test_kosz.py` | testy: kosz | admin | tak |
+| `test_kosz_wpisy.py` | Układ danaco-server: kosz zapisuje `/danaco-user/x`, a `/danaco-user` to montowanie wiązane `/danaco-server/danaco-user`, które bywa odmontowane (wtedy jest pustym katalogiem na dysku systemowym). | admin | tak |
+| `test_logowanie.py` | Symulowane urządzenie z kluczem dostępu (jak Windows Hello): klucz EC P-256 i licznik podpisów. | admin | tak |
+| `test_mowa_google.py` | Klient Google Cloud do mowy: głosy, synteza, rozpoznawanie, błędy usługi i ffmpeg (bez sieci: żądania i program podstawione). | admin | tak |
+| `test_oczyszczanie.py` | Sekrety w formach, których nie wyłapywały wcześniejsze wzorce; to samo maskowanie stosuje asystent (`zamaskuj`). | admin | tak |
+| `test_odczyty_zarzadzania.py` | testy: odczyty zarzadzania | admin | tak |
+| `test_odwiedziny_api.py` | testy: odwiedziny api | admin | tak |
+| `test_odwiedziny_automaty.py` | testy: odwiedziny automaty | admin | tak |
+| `test_odwiedziny_godziny.py` | Kubełki godzinowe agregatów odwiedzin w dni zmiany czasu: godzina to zegar czasu polskiego, a nie liczba godzin od północy. | admin | tak |
+| `test_odwiedziny_klasyfikacja.py` | testy: odwiedziny klasyfikacja | admin | tak |
+| `test_odwiedziny_odpornosc.py` | testy: odwiedziny odpornosc | admin | tak |
+| `test_odwiedziny_zapytania.py` | testy: odwiedziny zapytania | admin | tak |
+| `test_odwiedziny_zbieranie.py` | testy: odwiedziny zbieranie | admin | tak |
+| `test_opisy_uslug.py` | testy: opisy uslug | admin | tak |
+| `test_pakiety_na_zadanie.py` | F-B6: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu. | admin | tak |
+| `test_pamiec_procesu.py` | testy: pamiec procesu | admin | tak |
+| `test_poczta_serwerow.py` | testy: poczta serwerow | admin | tak |
+| `test_pomiar.py` | Skrypt pomiaru czasu na stronie: zobowiązania prywatności sprawdzane na tekście skryptu, bez przeglądarki. | admin | tak |
+| `test_pomiar_przegladarka.py` | Skrypt pomiaru czasu na stronie w prawdziwej przeglądarce: scenariusze Playwright (wolne, więc tylko na życzenie). | admin | tak |
+| `test_porzadek.py` | testy: porzadek | admin | tak |
+| `test_powiadomienia_alarmow.py` | Push idzie tym samym mechanizmem co e-mail, ale niezależnie od niego: błąd jednego kanału nie wstrzymuje drugiego. | admin | tak |
+| `test_powiadomienia_push.py` | Strona odbiorcy: klucze, które przeglądarka wysyła w subskrypcji, i odszyfrowanie tego, co przyszło z usługi push. | admin | tak |
+| `test_procesy.py` | testy: procesy | admin | tak |
+| `test_punkty_kopii.py` | testy: punkty kopii | admin | tak |
+| `test_rownolegle.py` | testy: rownolegle | admin | tak |
+| `test_sasiedzi.py` | Udaje `ssh -N` z gniazdem sterującym: zakłada plik gniazda (chyba że `tworzy_gniazdo` = False — połączenie wciąż się zestawia) i działa do terminate(); ustawienie `kod` udaje samoistne zerwanie połączenia. Zamiast prawdziwego gniazda Unix jest zwykły plik, bo ścieżka katalogu tymczasowego testu … | admin | tak |
+| `test_service_worker.py` | Skrypt service workera aplikacji (push, kliknięcie w powiadomienie, strona braku połączenia) w Node.js, bez przeglądarki. | admin | tak |
+| `test_serwer.py` | testy: serwer | admin | tak |
+| `test_serwer_poczta.py` | testy: serwer poczta | admin | tak |
+| `test_sesje.py` | testy: sesje | admin | tak |
+| `test_siec.py` | testy: siec | admin | tak |
+| `test_skladanie_interfejsu.py` | Składanie interfejsu: zwężanie arkuszy komponentów w jednej stronie. | admin | tak |
+| `test_sprawdzenie.py` | testy: sprawdzenie | admin | tak |
+| `test_strona.py` | testy: strona | admin | tak |
+| `test_strona_przegladarka.py` | Strona w prawdziwej przeglądarce: scenariusze Playwright na serwerze próbnym API (wolne, więc tylko na życzenie). | admin | tak |
+| `test_strony.py` | Zaprogramowane odpowiedzi sondy: host → kolejne wyniki (ostatni powtarzany); host bez wpisu odpowiada poprawnie. | admin | tak |
+| `test_strony_cele.py` | testy: strony cele | admin | tak |
+| `test_strony_historia.py` | testy: strony historia | admin | tak |
+| `test_strony_sondy.py` | testy: strony sondy | admin | tak |
+| `test_system.py` | testy: system | admin | tak |
+| `test_trend_i_stanu.py` | testy: trend i stanu | admin | tak |
+| `test_uprawnienia.py` | testy: uprawnienia | admin | tak |
+| `test_uprawnienia_api.py` | testy: uprawnienia api | admin | tak |
+| `test_uprawnienia_bezpieczenstwo.py` | testy: uprawnienia bezpieczenstwo | admin | tak |
+| `test_usluga.py` | Dwie usługi na localhost jako danaco-nexus i danaco-server: odpytywanie stanu i polecenia podpisane po HTTP. | admin | tak |
+| `test_usluga_probna.py` | Usługa próbna testu e2e: asystent ma uruchamiać testowany kod, a nie program zainstalowany na produkcji. | admin | tak |
+| `test_uslugi.py` | Usługi z plikiem włączonym lub wyłączonym, których `list-units --all` nie zwraca, bo systemd ich nie trzyma w pamięci. | admin | tak |
+| `test_ustawienia.py` | testy: ustawienia | admin | tak |
+| `test_uwierzytelnianie.py` | testy: uwierzytelnianie | admin | tak |
+| `test_wireguard.py` | testy: wireguard | admin | tak |
+| `test_witryny_caddy.py` | Mock systemd i `caddy validate` dla przeładowania i sprawdzenia ustawień Caddy. | admin | tak |
+| `test_wlasciwosci.py` | Wpis katalogu, który wygląda, jakby leżał na innym urządzeniu. | admin | tak |
+| `test_wlasciwosci_api.py` | testy: wlasciwosci api | admin | tak |
+| `test_zadania.py` | testy: zadania | admin | tak |
+| `test_zadania_szczegoly.py` | testy: zadania szczegoly | admin | tak |
+| `test_zakonczenie_grup.py` | Prawdziwe procesy `sleep` z python -c, a ocena (drzewo, cgroup, wiek) z podrobionego /proc o tych samych numerach i czasach startu. | admin | tak |
+| `test_zapora.py` | testy: zapora | admin | tak |
+| `test_zarzadzanie_poczta.py` | testy: zarzadzanie poczta | admin | tak |
+| `test_zarzadzanie_uslugami.py` | testy: zarzadzanie uslugami | admin | tak |
 
 ## Sprzątanie
 Testy piszą wyłącznie do katalogów tymczasowych (`tempfile`), usuwanych po zakończeniu testu; procesy próbne są

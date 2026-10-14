@@ -61,6 +61,11 @@ Konto `admin` przy weryfikacji strony; test jest pomijany w środowisku bez prze
 | `aktualizacja.cjs` | scenariusze samoczynnej aktualizacji strony w Chromium: bezczynna strona po zmianie wersji w usłudze przeładowuje się na tę samą trasę, edytor z niezapisanym tekstem, okno potwierdzenia, działający terminal i rozmowa z asystentem (tekstowa i głosowa) tylko pokazują komunikat i przeładowują po zakończeniu, powrót na pierwszy plan (widoczność karty, `pageshow`, `focus`) uruchamia sprawdzenie, brak pętli przeładowań, service worker po aktualizacji, subskrypcja push po przeładowaniu, propozycja powiadomień w zainstalowanej aplikacji; uruchamia je `../test_aktualizacja_przegladarka.py` | admin | tak |
 | `zrzuty.cjs`, `zrzuty-stany.cjs`, `zrzuty-czas.cjs` | zrzuty ekranu widoków i stanów w stałych warunkach (uruchamia je `../zrzuty_ekranu.py`): przeglądarka, stany z oknami i panelami, stały zegar mocka API | admin | tak |
 | `service-worker.cjs` | test skryptu service workera (push, kliknięcie w powiadomienie, brak połączenia) w Node.js bez przeglądarki; uruchamia go `../test_service_worker.py` | admin | tak |
+| `config-code-cli.cjs` | Scenariusz sekcji „Code CLI” na stronie miejsca Danaco Config w prawdziwej przeglądarce: grupy zwijane, wyszukiwarka, filtr, pozycje ukryte, kontrolki według typu, | admin | tak |
+| `danaco-config.cjs` | Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod, | admin | tak |
+| `pomoce-config.cjs` | Wspólne pomoce przeglądarkowych scenariuszy Danaco Config i repozytorium konfiguracji: wynik sprawdzeń, serwer próbny, otwarcie strony z sesją, axe-core. | admin | tak |
+| `repozytorium-konfiguracji.cjs` | Scenariusze podglądu i edycji repozytorium konfiguracji w prawdziwej przeglądarce na serwerze próbnym API: stan i drzewo plików, plik z różnicami gita | admin | tak |
+| `stub-config.cjs` | Danaco Config i repozytorium konfiguracji w serwerze próbnym API: trasy GET /api/danaco-config/*, POST /api/danaco-config/podglad, POST /api/konfiguracja/* | admin | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; test pisze wyłącznie do katalogów tymczasowych usuwanych po zakończeniu.
