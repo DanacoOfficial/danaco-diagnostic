@@ -29,7 +29,7 @@ from .dziennik import dziennik
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
 from .strona import NAZWA_SZABLONU
-from .uwierzytelnianie import BladAkcji
+from .uwierzytelnianie import ROLA_DOWODY, BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
@@ -247,6 +247,22 @@ NAGLOWKI_STALE = (
 # Usługa słucha na pętli zwrotnej i w tunelu, nigdy za bramą HTTP. Za bramą adres źródłowy to
 # 127.0.0.1 (brama), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
 NAGLOWKI_POSREDNIKA = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
+# Konto próbne (rola „dowody”, decyzja 28): odczyt widoków do dowodów i zrzutów, pomiar kroków aż do okna potwierdzenia; bez wykonania
+# napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
+TRASY_DOWODOW = frozenset({
+    ("GET", "/"), ("GET", "/api/zdrowie"), ("GET", "/api/stan"), ("GET", "/api/akcje/dziennik"), ("GET", "/api/strony/szczegoly"),
+    ("GET", "/api/pakiet"), ("GET", "/api/profil"), ("GET", "/api/profil/powiadomienia"), ("GET", "/api/asystent/stan"),
+    ("POST", "/api/sesja/aktywnosc"), ("POST", "/api/sesja/wyloguj"), ("POST", "/api/akcje/przygotuj"), ("POST", "/api/releases/check"),
+    ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"),
+})
+PRZEDROSTKI_DOWODOW = ("/api/danaco-config/", "/api/orders/", "/api/costs/", "/api/releases/", "/api/odwiedziny/")
+
+
+def trasa_dla_dowodow(metoda: str, sciezka: str) -> bool:
+    """Czy konto próbne (rola „dowody”) może wywołać trasę: lista `TRASY_DOWODOW`, pliki strony i odczyty (GET) obszarów z `PRZEDROSTKI_DOWODOW`."""
+    if (metoda, sciezka) in TRASY_DOWODOW or (metoda == "GET" and sciezka in PLIKI_APLIKACJI):
+        return True
+    return metoda == "GET" and sciezka.startswith(PRZEDROSTKI_DOWODOW)
 
 
 def _blad_json(kod: str, komunikat: str, **dodatkowe: Any) -> tuple[HTTPStatus, bytes]:
@@ -1746,6 +1762,17 @@ class Obsluga(BaseHTTPRequestHandler):
     def _przez_posrednika(self) -> bool:
         return any(self.headers.get(naglowek) is not None for naglowek in NAGLOWKI_POSREDNIKA)
 
+    def _odmowa_konta_probnego(self, sciezka: str) -> bool:
+        """Konto próbne (rola „dowody”) dostaje 403 poza `trasa_dla_dowodow` i zawsze przez bramę; odmowa trafia do dziennika usługi bez klucza."""
+        klucz = self._klucz_sesji()
+        if klucz is None or self.usluga.uwierzytelnianie.rola_sesji(klucz) != ROLA_DOWODY:
+            return False
+        if not self.brama and trasa_dla_dowodow(self.command, sciezka):
+            return False
+        dziennik.ostrzezenie(f"konto próbne: odmowa {self.command} {sciezka}")
+        self._blad("brak-dostepu", "Konto próbne (dowody) tylko odczytuje widoki; ta czynność wymaga logowania właściciela.")
+        return True
+
     def _obsluz(self) -> None:
         sciezka = urlsplit(self.path).path
         if self._przez_posrednika() and not self.brama:
@@ -1761,6 +1788,8 @@ class Obsluga(BaseHTTPRequestHandler):
                 self._blad("zla-metoda", "Ta ścieżka nie obsługuje tej metody.")
             else:
                 self._blad("nie-ma", "Nie ma takiej strony.")
+            return
+        if self._odmowa_konta_probnego(sciezka):
             return
         try:
             obsluga()

@@ -5,6 +5,8 @@
 # Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia konto admin z sudo; katalog roboczy, kopie na
 # serwerach i jednostka systemd są usuwane na końcu.
 # Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
+# DANACO_E2E_SCENARIUSZ=<plik.cjs> uruchamia własny scenariusz zamiast scenariusz.cjs (te same argumenty; dowody i pomiary kontem próbnym
+# z pliku <katalog-roboczy>/konto-probne — klucz roli „dowody”, tylko odczyt, ważny do końca usługi próbnej, najwyżej 24 h).
 # Użycie: testy/e2e/uruchom.sh [katalog-na-zrzuty]
 set -euo pipefail
 # Domyślnie wersja zainstalowana: w katalogu usług serwera (/<serwer>/danaco-services/danaco-diagnostic), przed przeniesieniem
@@ -126,4 +128,4 @@ PY
 	exit $?
 fi
 NODE_PATH=${NODE_PATH:-/danaco-nexus/danaco-programs/kod/node/lib/node_modules} PLAYWRIGHT_BROWSERS_PATH=${PLAYWRIGHT_BROWSERS_PATH:-/danaco-nexus/danaco-cache/playwright} \
-	node "$APLIKACJA/testy/e2e/scenariusz.cjs" "$ROBOCZY" "$PORT" "$ZRZUTY"
+	node "${DANACO_E2E_SCENARIUSZ:-$APLIKACJA/testy/e2e/scenariusz.cjs}" "$ROBOCZY" "$PORT" "$ZRZUTY"

@@ -168,7 +168,18 @@ def main() -> int:
         # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (E2-14).
         for obiekt in (usluga.odwiedziny, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty):
             obiekt.program_zdalny = list(usluga.pliki.program_zdalny)
+    zapisz_konto_probne(katalog, usluga.uwierzytelnianie.wydaj_konto_probne())
     return usluga.uruchom()
+
+
+def zapisz_konto_probne(katalog: Path, klucz: str) -> None:
+    """Konto próbne panelu (decyzja 28): klucz sesji roli „dowody” (tylko odczyt, 24 h, tylko ta usługa próbna) w pliku 0600 konta
+    testu `<katalog>/konto-probne`. Klucz nie trafia do dziennika ani na wyjście; scenariusz wstawia go do `sessionStorage` strony."""
+    plik = katalog / "konto-probne"
+    deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
+        cel.write(klucz)
+    os.chown(plik, *wlasciciel(katalog))
 
 
 if __name__ == "__main__":

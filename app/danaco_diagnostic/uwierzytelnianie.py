@@ -45,6 +45,11 @@ WAZNOSC_NONCE_S = 120
 NAZWA_PLIKU_NONCE = "nonce"
 BEZCZYNNOSC_SESJI_S = 3600
 MAKS_SESJI = 10
+# Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt widoków, bez napraw i zapisów,
+# ważna bezwzględnie 24 h, wydawana wyłącznie usłudze bez bramy i adresu publicznego (staging, próba lokalna).
+ROLA_WLASCICIEL = "wlasciciel"
+ROLA_DOWODY = "dowody"
+WAZNOSC_KONTA_PROBNEGO_S = 24 * 3600
 WAZNOSC_LOGOWANIA_WSTEPNEGO_S = 300
 MAKS_LOGOWAN_WSTEPNYCH = 10
 WAZNOSC_KODU_S = 600
@@ -83,6 +88,7 @@ class Sesja:
     kod_email_skrot: bytes | None = None
     kod_email_wygasa: float = 0.0
     kod_email_proby: int = 0
+    rola: str = ROLA_WLASCICIEL
 
 
 @dataclass
@@ -494,6 +500,29 @@ class Uwierzytelnianie:
             self._sesje[klucz] = Sesja(zrodlo, teraz + BEZCZYNNOSC_SESJI_S, utworzono=self._zegar_unix(), ostatnio=self._zegar_unix(), opis=opis[:120])
         return klucz
 
+    def wydaj_konto_probne(self, zrodlo: str = "127.0.0.1") -> str:
+        """Klucz sesji konta próbnego (rola „dowody”, 24 h bez przedłużania). Tylko usługa bez bramy i bez adresu publicznego
+        (staging, próba lokalna): na produkcji odmawia, a żadna trasa HTTP ani polecenie programu tego nie wywołuje."""
+        u = self.ustawienia
+        if u.adres_publiczny or u.gniazdo_bramy or getattr(u, "port_bramy", None):
+            raise BladAkcji("brak-dostepu", "Konto próbne działa tylko w usłudze próbnej bez bramy i adresu publicznego (staging).")
+        klucz = secrets.token_urlsafe(32)
+        with self._blokada:
+            teraz = self._zegar()
+            for stary in [k for k, wpis in self._sesje.items() if wpis.wygasa <= teraz]:
+                del self._sesje[stary]
+            while len(self._sesje) >= MAKS_SESJI:
+                self._sesje.popitem(last=False)
+            self._sesje[klucz] = Sesja(zrodlo, teraz + WAZNOSC_KONTA_PROBNEGO_S, utworzono=self._zegar_unix(), ostatnio=self._zegar_unix(),
+                                       opis="Konto próbne (dowody, 24 h)", rola=ROLA_DOWODY)
+        return klucz
+
+    def rola_sesji(self, klucz: str | None) -> str | None:
+        """Rola ważnej sesji (`wlasciciel` albo `dowody`); `None`, gdy sesji nie ma albo wygasła."""
+        with self._blokada:
+            wpis = self._sesje.get(klucz) if isinstance(klucz, str) else None
+            return wpis.rola if wpis is not None and wpis.wygasa > self._zegar() else None
+
     def zapisz_sesje(self, plik: Path) -> int:
         """Ważne sesje do pliku 0600 przy zatrzymaniu usługi, żeby wdrożenie albo restart nie wylogowywały właściciela.
 
@@ -504,7 +533,7 @@ class Uwierzytelnianie:
             teraz = self._zegar()
             wpisy = [
                 {"klucz": k, "zrodlo": s.zrodlo, "wygasa": s.wygasa, "utworzono": s.utworzono, "ostatnio": s.ostatnio, "opis": s.opis}
-                for k, s in self._sesje.items() if s.wygasa > teraz
+                for k, s in self._sesje.items() if s.wygasa > teraz and s.rola == ROLA_WLASCICIEL
             ]
         if not wpisy:
             plik.unlink(missing_ok=True)
@@ -553,7 +582,9 @@ class Uwierzytelnianie:
                     del self._sesje[klucz]
                 raise BladAkcji("sesja-wygasla", "Zaloguj się, żeby zobaczyć stan serwerów.")
             if aktywnosc:
-                wpis.wygasa = teraz + BEZCZYNNOSC_SESJI_S
+                # Konto próbne wygasa bezwzględnie po 24 h; aktywność tylko odnotowuje czas.
+                if wpis.rola == ROLA_WLASCICIEL:
+                    wpis.wygasa = teraz + BEZCZYNNOSC_SESJI_S
                 wpis.ostatnio = self._zegar_unix()
 
     def sesja_wazna(self, klucz: str | None) -> bool:

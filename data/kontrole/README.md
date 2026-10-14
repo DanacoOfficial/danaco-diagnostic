@@ -13,7 +13,8 @@ a wynik starszy niż jego `waznosc_s` albo nieczytelny — alarm krytyczny o bra
 
 Format pliku (wersja 1): `{"wersja": 1, "zrodlo": "<nazwa pliku bez .json>", "nazwa": "<nazwa aplikacji>",
 "zmierzono": "RRRR-MM-DDTGG:MM:SSZ", "waznosc_s": 60–86400, "kontrole": [{"klucz": "a-z0-9._-", "nazwa", "stan":
-"ok"|"uwaga"|"blad", "tekst" (wymagany poza "ok"), "rada", "od"}]}`. Nazwa pliku: małe litery, cyfry i myślniki, `.json`.
+"ok"|"uwaga"|"blad", "tekst" (wymagany poza "ok"), "rada" (nieobowiązkowa), "od"}]}`. Pola nieobowiązkowe (`rada`, `tekst` przy „ok”) można pominąć albo dać `null` lub
+pusty tekst — to „brak”, nie błąd pliku. Nazwa pliku: małe litery, cyfry i myślniki, `.json`.
 Plik musi należeć do roota, mieć prawa bez zapisu dla grupy i innych (np. 0644) i najwyżej 64 KiB; dowiązania są odrzucane.
 
 ## Wykaz

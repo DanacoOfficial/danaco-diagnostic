@@ -1,6 +1,7 @@
 // Test od początku do końca na prawdziwych serwerach: logowanie hasłem i kodem z e-maila, eksplorator plików na
 // danaco-nexus i danaco-server (w katalogu próbnym /tmp/danaco-e2e-<czas>), kosz (usunięcie katalogu próbnego,
-// przeglądanie, przywrócenie, usunięcie z kosza na stałe), dodawanie serwera bez dostępu SSH, wylogowanie. Usługa próbna: testy/e2e/usluga_probna.py; uruchomienie całości: testy/e2e/uruchom.sh.
+// przeglądanie, przywrócenie, usunięcie z kosza na stałe), widoki Hooki, Centrum zleceń, Wydania i Koszty i limity (odczyt), dodawanie serwera
+// bez dostępu SSH, wylogowanie i konto próbne (rola „dowody”: odczyt widoku, odmowa plików, akcji i terminala). Usługa próbna: testy/e2e/usluga_probna.py; uruchomienie całości: testy/e2e/uruchom.sh.
 // Użycie: node scenariusz.cjs <katalog-roboczy-usługi> <port> <katalog-na-zrzuty>
 const fs = require("fs");
 const path = require("path");
@@ -253,6 +254,51 @@ async function kosz(strona, serwer) {
   }
 }
 
+// Widoki funkcji etapu B (F-B2…F-B5) tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
+const WIDOKI_FUNKCJI = [
+  { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: ".config-hooks" },
+  { adres: "#/zlecenia", h1: "Centrum zleceń", nazwa: "zlecenia", opis: "Centrum zleceń: stan agentów i zleceń" },
+  { adres: "#/wydania", h1: "Wydania", nazwa: "wydania", opis: "Wydania: stan wydań (na serwerze bez projektu informacja)" },
+  { adres: "#/koszty", h1: "Koszty i limity", nazwa: "koszty", opis: "Koszty i limity: konta modelu" },
+  { adres: "#/koszty/limity", h1: "Koszty i limity", nazwa: "koszty-limity", opis: "Koszty i limity: karta limitów" },
+];
+async function widokFunkcji(strona, w, przedrostek = "") {
+  await strona.evaluate((a) => { location.hash = a; }, w.adres);
+  await strona.waitForFunction((t) => (document.querySelector("#widok h1")?.textContent || "").trim() === t, w.h1, { timeout: 60000 });
+  // Treść widoków z pakietów na żądanie przychodzi po pobraniu pakietu i danych: koniec ładowania = brak elementu `.ladowanie`.
+  await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 90000 });
+  if (w.znacznik) await strona.locator("#widok " + w.znacznik).first().waitFor({ timeout: 60000 });
+  const krytyczne = await strona.locator("#widok .komunikat-krytyczne").allInnerTexts();
+  const tekst = (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
+  wynik(przedrostek + w.opis, krytyczne.length === 0, (krytyczne.join(" | ") || tekst).slice(0, 160));
+  await strona.screenshot({ path: path.join(zrzuty, "e2e-" + (przedrostek ? "konto-probne-" : "") + w.nazwa + ".png"), fullPage: true });
+}
+// Konto próbne panelu (decyzja 28): klucz sesji roli „dowody” z pliku 0600 usługi próbnej trafia tylko do sessionStorage strony, nigdy na wyjście.
+async function kontoProbne(przegladarka) {
+  const plik = path.join(katalog, "konto-probne");
+  if (!fs.existsSync(plik)) { wynik("konto próbne: usługa próbna zapisała klucz", false, "brak pliku konto-probne"); return; }
+  const klucz = fs.readFileSync(plik, "utf8").trim();
+  const kontekst = await przegladarka.newContext({ viewport: { width: 1440, height: 900 }, locale: "pl-PL" });
+  try {
+    await kontekst.addInitScript((k) => { sessionStorage.setItem("danaco-diagnostic-sesja", k); }, klucz);
+    const strona = await kontekst.newPage();
+    await strona.goto(ADRES + "/");
+    await strona.waitForFunction(() => /Na żywo/.test(document.querySelector("#stan-polaczenia")?.textContent || ""), null, { timeout: 60000 });
+    wynik("konto próbne: wejście bez hasła i kodu, pulpit na żywo", !(await strona.locator("#logowanie").isVisible()));
+    await widokFunkcji(strona, WIDOKI_FUNKCJI[1], "konto próbne: ");
+    const odmowy = await strona.evaluate(async (k) => {
+      const wyslij = async (sciezka, cialo) => {
+        const r = await fetch(sciezka, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + k }, body: JSON.stringify(cialo) });
+        return r.status + ":" + ((await r.json()).kod || "");
+      };
+      return [await wyslij("/api/pliki/lista", { serwer: "danaco-nexus", sciezka: "/etc" }), await wyslij("/api/akcje/wykonaj", { token: "x" }), await wyslij("/api/terminal/otworz", { serwer: "danaco-nexus", kolumny: 80, wiersze: 24 })];
+    }, klucz);
+    wynik("konto próbne: pliki, wykonanie akcji i terminal odmówione (403)", odmowy.every((o) => o === "403:brak-dostepu"), odmowy.join(", "));
+  } finally {
+    await kontekst.close();
+  }
+}
+
 (async () => {
   const przegladarka = await chromium.launch();
   const kontekst = await przegladarka.newContext({ viewport: { width: 1440, height: 900 }, locale: "pl-PL", acceptDownloads: true });
@@ -288,6 +334,7 @@ async function kosz(strona, serwer) {
     wynik("odwiedziny: trzy wizyty ludzi z dziennika próbnego, jedna z Google, żadnej niepewnej",
       liczbyOdwiedzin["Odwiedziny"] === "3" && liczbyOdwiedzin["Unikalni goście"] === "3" && liczbyOdwiedzin["Niepewni"] === "0", JSON.stringify(liczbyOdwiedzin));
     await strona.screenshot({ path: path.join(zrzuty, "e2e-odwiedziny.png"), fullPage: true });
+    for (const w of WIDOKI_FUNKCJI) await widokFunkcji(strona, w);
     await strona.evaluate(() => { location.hash = "#/odwiedziny/wizyty?grupa=wszystkie&okres=7"; });
     await strona.locator("#tabela-wizyty tbody tr").first().waitFor({ timeout: 60000 });
     wynik("odwiedziny: lista wizyt z adresami IP", (await strona.locator("#tabela-wizyty tbody tr").count()) === 3 && /203\.0\.113\./.test(await strona.locator("#tabela-wizyty").innerText()));
@@ -308,6 +355,7 @@ async function kosz(strona, serwer) {
     await strona.locator("#przycisk-wyloguj").click();
     await strona.locator("#logowanie-haslo").waitFor({ timeout: 30000 });
     wynik("wylogowanie", await strona.locator("#logowanie").isVisible());
+    await kontoProbne(przegladarka);
   } catch (blad) {
     wynik("scenariusz przerwany", false, String(blad.message).split("\n")[0]);
     await strona.screenshot({ path: path.join(zrzuty, "e2e-blad.png"), fullPage: true }).catch(() => {});
