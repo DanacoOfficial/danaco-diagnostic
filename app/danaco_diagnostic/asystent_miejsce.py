@@ -1,4 +1,4 @@
-"""Wiersz polecenia procesu asystenta z miejsca Code CLI (`danaco-code-cli polecenie <projekt>/<miejsce>`).
+"""Wiersz polecenia procesu asystenta z miejsca Code CLI (`danaco-code-cli command <projekt>/<miejsce>`).
 
 Program, argumenty, zmienne środowiska i właściwości jednostki pochodzą z konfiguracji złożonej miejsca w `danaco-config`
 (profil wzorcowy `asystent-aplikacji` z plikiem miejsca). Program diagnostyczny dokłada tylko to, co zależy od rozmowy: plik instrukcji
@@ -107,7 +107,7 @@ def _blad_danych(miejsce: str, opis: str) -> BladMiejsca:
 
 
 def z_danych(dane: Any, miejsce: str) -> PolecenieMiejsca:
-    """Sprawdza wynik `danaco-code-cli polecenie` i zwraca go jako `PolecenieMiejsca`."""
+    """Sprawdza wynik `danaco-code-cli command` i zwraca go jako `PolecenieMiejsca`."""
     if not isinstance(dane, dict):
         raise _blad_danych(miejsce, "wynik nie jest obiektem JSON")
     program, argumenty, zmienne, jednostka = dane.get("program"), dane.get("argumenty"), dane.get("zmienne"), dane.get("jednostka")
@@ -144,7 +144,7 @@ def wczytaj(code_cli: Path, miejsce: str, uruchom: Callable[..., subprocess.Comp
     if not WZOR_MIEJSCA.match(miejsce):
         raise _blad_danych(miejsce, "nazwa miejsca nie ma postaci projekt/miejsce")
     try:
-        wynik = uruchom([str(code_cli), "polecenie", miejsce], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
+        wynik = uruchom([str(code_cli), "command", miejsce], stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                         timeout=CZAS_POLECENIA_S, env={**SRODOWISKO_POLECEN, "LC_ALL": "C.UTF-8"}, check=False)
     except FileNotFoundError as blad:
         raise BladMiejsca(f"Na tym serwerze nie ma polecenia {code_cli}, z którego asystent bierze konfigurację Code CLI.", f"brak polecenia {code_cli}") from blad

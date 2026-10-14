@@ -159,11 +159,11 @@ def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str], zapisane: li
 
 
 def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[str], str | None, str]:
-    """Składa miejsca po kolei prawdziwym `zloz` (z próbą); zwraca złożone, pierwsze miejsce, które nie przeszło, i ostatnie wiersze jego wyjścia."""
+    """Składa miejsca po kolei prawdziwym `render` (z próbą); zwraca złożone, pierwsze miejsce, które nie przeszło, i ostatnie wiersze jego wyjścia."""
     zlozone: list[str] = []
     for miejsce in miejsca:
         try:
-            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--serwer", u.serwer, "zloz", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
+            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:
             kod, wyjscie = 1, str(blad)
         if kod != 0:

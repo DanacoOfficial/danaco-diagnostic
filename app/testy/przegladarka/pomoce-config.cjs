@@ -40,6 +40,7 @@ function pomoce(katalog, port) {
     const bledy = [];
     strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY.test(m.text())) bledy.push(m.text()); });
     strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
+    if (opcje.przedWejsciem) await opcje.przedWejsciem(kontekst);
     await strona.goto(plik("zywa.html", trasa));
     await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
     return { kontekst, strona, bledy };

@@ -30,7 +30,7 @@ class PodstawaApiConfig(PodstawaSerwera):
         zapisz_json(self.magazyn / "stan-automatu.json", stan_automatu_probny())
         self.akcje.wykonawca = wykonawca_lokalny
         self.usluga.config = DanacoConfigUslugi(lambda: self.u, OdczytySerwerow(lambda: self.u), lambda: [])
-        kod, wyjscie = wykonawca_lokalny([str(self.katalog / "danaco-code-cli"), "zloz", ID], 30)
+        kod, wyjscie = wykonawca_lokalny([str(self.katalog / "danaco-code-cli"), "render", ID], 30)
         self.assertEqual(kod, 0, wyjscie)
         self.sesja = self.zaloguj()
         self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.sesja}
@@ -182,10 +182,10 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
         status, opis = self.przygotuj("wroc-wersje-code-cli", {})
         self.assertEqual(status, 200, opis)
         self.assertNotIn("potwierdzenie_dodatkowe", opis)
-        self.assertEqual(wywolania(self.magazyn), ["zloz diagnostic/asystent"])
+        self.assertEqual(wywolania(self.magazyn), ["render diagnostic/asystent"])
         status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual(status, 200, dane)
-        self.assertEqual(wywolania(self.magazyn)[1:], ["--serwer danaco-nexus wroc produkcja", "--serwer danaco-nexus sprawdz produkcja"])
+        self.assertEqual(wywolania(self.magazyn)[1:], ["--server danaco-nexus rollback production", "--server danaco-nexus check production"])
 
     def test_publikacja_bez_wlaczenia_zwraca_powod(self) -> None:
         _, opis = self.przygotuj("opublikuj-konfiguracje", {})

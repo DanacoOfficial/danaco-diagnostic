@@ -1,8 +1,8 @@
 """Kopia próbna całego repozytorium konfiguracji do sprawdzania zmian spoza katalogu jednego miejsca (instrukcje, bloki, polityka serwera, nowe miejsce).
 
 Kopia to katalog tymczasowy z dowiązaniami do wszystkich katalogów najwyższego poziomu `danaco-config`; ścieżki zmieniane przez kandydata są w niej
-prawdziwymi plikami (dowiązania na drodze do pliku zamieniają się w katalogi z dowiązaniami do zawartości), więc `danaco-code-cli --repozytorium <kopia>/
-danaco-code-cli-config zloz <miejsce> --bez-proby` widzi te same sąsiednie repozytoria co zastosowanie (`danaco-system-prompt-config`, serwery MCP,
+prawdziwymi plikami (dowiązania na drodze do pliku zamieniają się w katalogi z dowiązaniami do zawartości), więc `danaco-code-cli --repository <kopia>/
+danaco-code-cli-config zloz <miejsce> --no-trial` widzi te same sąsiednie repozytoria co zastosowanie (`danaco-system-prompt-config`, serwery MCP,
 `danaco-serwer-config`) i składa konfigurację do osobnego magazynu próbnego. Nic nie zmienia ani w repozytorium, ani w konfiguracji złożonej serwera.
 """
 
@@ -84,8 +84,8 @@ def zloz_miejsce(k: Kontekst, u: Ustawienia, kopia: Path, katalog_magazynow: Pat
     """Składa miejsce z kopii próbnej programem Code CLI (bez próby uruchomienia) i zwraca złożone pliki (tekst) albo zgłasza `BladAkcji` z powodem."""
     projekt, miejsce = identyfikator.split("/")
     magazyn = _magazyn(u, katalog_magazynow, f"{projekt}-{miejsce}")
-    argv = [str(u.danaco_config.program), "--serwer", u.serwer, "--repozytorium", str(kopia / "danaco-code-cli-config"), "--katalog", str(magazyn),
-            "zloz", identyfikator, "--bez-proby"]
+    argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(kopia / "danaco-code-cli-config"), "--store", str(magazyn),
+            "render", identyfikator, "--no-trial"]
     try:
         kod, wyjscie = uruchom_polaczone(k, argv, config_nakladka.LIMIT_SKLADANIA_S)
     except BladZrodla as blad:

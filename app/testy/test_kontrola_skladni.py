@@ -9,7 +9,7 @@ class TestRodzajuKontroli(unittest.TestCase):
         przypadki = [
             ("a/b.json", b"{}", "json"), ("a/b.YAML", b"", "yaml"), ("b.yml", b"", "yaml"), ("b.toml", b"", "toml"), ("b.py", b"", "python"),
             ("b.sh", b"echo", "bash"), ("b.sh", b"#!/bin/sh\necho", "sh"), ("b.bash", b"echo", "bash"),
-            ("deploy/danaco-config-wdroz", b"#!/bin/bash\necho", "bash"), ("deploy/skrypt", b"#!/usr/bin/env bash\n", "bash"),
+            ("deploy/danaco-config-deploy", b"#!/bin/bash\necho", "bash"), ("deploy/skrypt", b"#!/usr/bin/env bash\n", "bash"),
             ("sbin/narzedzie", b"#!/usr/bin/python3\nimport os\n", "python"), ("sbin/narzedzie", b"#!/usr/bin/env python3\n", "python"),
             ("sbin/dash", b"#!/bin/dash\n", "sh"), ("README.md", b"# x", None), ("bez-rozszerzenia", b"zwykly tekst", None),
             (".gitignore", b"/secrets/\n", None), ("b.service", b"[Unit]", None), ("sbin/perl", b"#!/usr/bin/perl\n", None), ("p", b"#!\n", None),

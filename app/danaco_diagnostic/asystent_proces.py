@@ -20,7 +20,7 @@ MAKS_TOKENU_B = 512
 MAKS_BLEDU_B = 2000
 ZNACZNIK = "danaco"
 
-# Program, argumenty i zmienne Code CLI składa usługa z polecenia miejsca (`danaco-code-cli polecenie diagnostic/asystent`);
+# Program, argumenty i zmienne Code CLI składa usługa z polecenia miejsca (`danaco-code-cli command diagnostic/asystent`);
 # tu dochodzą tylko zmienne zależne od uruchomienia: deskryptor tokenu, język i wyłączenie kolorów.
 PREFIKSY_POMIJANE = ("CLAUDE", "ANTHROPIC", "AI_AGENT")
 POLA_PARAMETROW = ("katalog_roboczy", "konfiguracja", "program", "argumenty", "zmienne", "prompt")

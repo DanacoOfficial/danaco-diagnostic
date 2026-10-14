@@ -57,7 +57,7 @@ class Serwer:
             plik.unlink(missing_ok=True)
 
     def zloz(self) -> None:
-        kod, wyjscie = wykonawca_lokalny([str(self.program), "zloz", ID], 30)
+        kod, wyjscie = wykonawca_lokalny([str(self.program), "render", ID], 30)
         assert kod == 0, wyjscie
 
     def plik_miejsca(self) -> dict[str, Any]:
@@ -517,7 +517,7 @@ class TestWdrozeniaNaDrugimSerwerze(PodstawaZapisu):
         self.assertEqual(drugi.plik_miejsca()["model"], "claude-sonnet-5-5")
         self.assertEqual(drugi.head(), self.s.head())
         self.assertIn("claude-sonnet-5-5", drugi.zloz_zlozone("ustawienia.json"))
-        self.assertIn("zloz", " ".join(wywolania(drugi.magazyn)))
+        self.assertIn("render", " ".join(wywolania(drugi.magazyn)))
 
     def test_nieudana_proba_na_drugim_serwerze_zostawia_poprzednia_konfiguracje_zlozona(self) -> None:
         drugi = self.drugi()

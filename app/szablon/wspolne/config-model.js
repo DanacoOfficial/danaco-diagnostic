@@ -11,6 +11,9 @@ export const KARTY_CONFIG = [
   { id: "hooki", tekst: "Hooki", opis: "Reguły hooków jako dane: lista z przełącznikami, formularz, podgląd różnic, próba, dziennik i wyłącznik awaryjny." },
 ];
 
+/* Podkarta „Instrukcji i polityki” do pokazania po przejściu z innej karty (np. z karty Hooki do polityki serwera); karta zasobów zużywa wpis raz. */
+export const zadaniePodkartyZasobow = { id: null };
+
 export const STATUSY_ZGODNOSCI = {
   zgodne: { poziom: "ok", tekst: "Zgodne", opis: "Uruchomienia zgadzają się z konfiguracją miejsca." },
   niezgodne: { poziom: "krytyczne", tekst: "Działa inaczej", opis: "Co najmniej jeden element uruchomienia różni się od konfiguracji miejsca." },

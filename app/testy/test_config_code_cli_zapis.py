@@ -42,7 +42,7 @@ PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
 }
 
 MOCK_NOWEGO_UKLADU = '''#!/usr/bin/env python3
-"""Mock danaco-code-cli dla miejsc w nowym układzie (danaco-<projekt>-config/<miejsce>/, dziewięć plików): zloz z próbą albo --bez-proby."""
+"""Mock danaco-code-cli dla miejsc w nowym układzie (danaco-<projekt>-config/<miejsce>/, dziewięć plików): render z próbą albo --no-trial."""
 import hashlib, json, shutil, sys
 from pathlib import Path
 
@@ -52,9 +52,9 @@ repozytorium = Path(__ARG_REPOZYTORIUM__)
 katalog = MAGAZYN
 while argumenty and argumenty[0].startswith("--"):
     opcja, wartosc = argumenty.pop(0), argumenty.pop(0)
-    if opcja == "--repozytorium":
+    if opcja == "--repository":
         repozytorium = Path(wartosc)
-    elif opcja == "--katalog":
+    elif opcja == "--store":
         katalog = Path(wartosc)
 with open(MAGAZYN / "wywolania.txt", "a", encoding="utf-8") as plik:
     plik.write(" ".join(sys.argv[1:]) + "\\n")
@@ -65,7 +65,7 @@ def blad(tekst):
     sys.exit(1)
 
 
-if argumenty[0] != "zloz":
+if argumenty[0] != "render":
     blad("nieznane polecenie")
 projekt, nazwa = argumenty[1].split("/")
 zrodlo = repozytorium / f"danaco-{projekt}-config" / nazwa
@@ -204,7 +204,7 @@ class SerwerNowegoUkladu:
             },
         })
         self.k = Kontekst(self.u, wykonawca=wykonawca_lokalny)
-        kod, wyjscie = wykonawca_lokalny([str(self.program), "zloz", ID], 30)
+        kod, wyjscie = wykonawca_lokalny([str(self.program), "render", ID], 30)
         assert kod == 0, wyjscie
 
     def katalog_miejsca(self) -> Path:
@@ -326,7 +326,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         self.assertIn("DISABLE_TELEMETRY=1", wynik["zlozone"]["zmienne.txt"])
         self.assertIn("Bash,Grep,Read", wynik["zlozone"]["polecenie.json"])
         self.assertEqual((self.s.head(), self.s.stan_plikow()), (glowa, przed))
-        self.assertTrue(any("--bez-proby" in w for w in wywolania(self.s.magazyn)))
+        self.assertTrue(any("--no-trial" in w for w in wywolania(self.s.magazyn)))
 
     def test_zapis_jednym_zatwierdzeniem_w_formacie_repozytorium(self) -> None:
         wynik = self.zapisz(self.podglad(ZMIANA_TRZECH_PLIKOW, autor="agent"))
@@ -343,7 +343,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         self.assertIn("code-cli:zmienna:DISABLE_TELEMETRY", komunikat)
         self.assertIn("Zmienil: agent", komunikat)
         self.assertIn("DISABLE_TELEMETRY=1", self.s.zlozony("zmienne.txt"))
-        self.assertTrue(any(w.endswith(f"zloz {ID}") for w in wywolania(self.s.magazyn)))
+        self.assertTrue(any(w.endswith(f"render {ID}") for w in wywolania(self.s.magazyn)))
 
     def test_okno_akcji_pokazuje_pozycje_code_cli(self) -> None:
         podglad = self.podglad(ZMIANA_TRZECH_PLIKOW)

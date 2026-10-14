@@ -11,7 +11,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_historia, config_hooks, config_instrukcje, config_katalog, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
+from . import config_historia, config_hooki_zainstalowane, config_hooks, config_instrukcje, config_katalog, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby
 from .config_kod import SkanerKodu
 from .config_przechwytywanie import Przechwytywanie
 from .config_rejestr import wczytaj_wyjatki
@@ -132,6 +132,23 @@ class DanacoConfigUslugi:
 
     def hooki_dziennik(self, regula: str | None, od: str | None) -> dict[str, Any]:
         return config_hooks.journal(self._ustawienia(), regula, od)
+
+    def hooki_zainstalowane(self) -> dict[str, Any]:
+        """Hooki polityki i miejsc obu serwerów oraz wywołania z 24 godzin: na tym serwerze z transkryptów, na pozostałych odczytem zarządzania."""
+        u = self._ustawienia()
+        wynik = config_hooki_zainstalowane.zainstalowane(u)
+        statystyki: dict[str, Any] = {}
+        try:
+            statystyki[u.serwer] = config_hooki_zainstalowane.statystyki(self._kontekst())
+        except Exception as blad:  # noqa: BLE001 - brak statystyk nie może zablokować wykazu hooków
+            statystyki[u.serwer] = {"blad": str(blad)[:300]}
+        for sasiad in u.sasiedzi:
+            if sasiad.ssh and not sasiad.wylaczony and sasiad.serwer not in statystyki:
+                try:
+                    statystyki[sasiad.serwer] = self._odczyty.odczytaj(sasiad.serwer, "config-hooki-statystyki", None)
+                except (BladAkcji, BladZrodla) as blad:
+                    statystyki[sasiad.serwer] = {"blad": str(blad)[:300]}
+        return {**wynik, "statystyki": statystyki, "serwer": u.serwer}
 
     def hooki_powiadomienia(self, od: str | None) -> dict[str, Any]:
         return config_hooks.notifications(self._ustawienia(), od)

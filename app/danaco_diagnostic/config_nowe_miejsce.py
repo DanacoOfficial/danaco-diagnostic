@@ -176,7 +176,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     pliki[f"{katalog_miejsca}/README.md"] = _readme_projektu(
         f"danaco-{czlon_katalogu(projekt)}-config/{miejsce} — {nazwa}",
         f"{opis or NIEZNANE}. Miejsce Code CLI założone w panelu Danaco Diagnostic z szablonu `{szablon}`.",
-        f"Konto {konto} na serwerach: {', '.join(serwery)}; składanie `danaco-code-cli zloz {identyfikator}`; panel Danaco Diagnostic (zakładka Danaco Config).",
+        f"Konto {konto} na serwerach: {', '.join(serwery)}; składanie `danaco-code-cli render {identyfikator}`; panel Danaco Diagnostic (zakładka Danaco Config).",
         [_wiersz_tabeli("README.md", "ten opis"), *wiersze_miejsca])
     pliki[f"{KATALOG_PROMPT}/{projekt}/{miejsce}/README.md"] = _readme_projektu(
         f"danaco-system-prompt-config/{projekt}/{miejsce} — instrukcja miejsca {identyfikator}",

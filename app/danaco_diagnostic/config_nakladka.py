@@ -1,8 +1,8 @@
 """Kandydat konfiguracji miejsca sprawdzony przez `danaco-code-cli`, zanim cokolwiek trafi do repozytorium.
 
 Nakładka to tymczasowa kopia układu `danaco-code-cli-config`, w której katalog jednego miejsca jest prawdziwą kopią ze zmienionymi
-plikami, a wszystko inne dowiązaniem do repozytorium. `danaco-code-cli --repozytorium <nakładka> --katalog <magazyn próbny> zloz
-<miejsce> --bez-proby` składa wtedy konfigurację tak jak przy zastosowaniu (te same reguły walidacji, ten sam profil i katalog opcji),
+plikami, a wszystko inne dowiązaniem do repozytorium. `danaco-code-cli --repository <nakładka> --store <magazyn próbny> render
+<miejsce> --no-trial` składa wtedy konfigurację tak jak przy zastosowaniu (te same reguły walidacji, ten sam profil i katalog opcji),
 ale do osobnego magazynu, więc nic nie zmienia ani w repozytorium, ani w konfiguracji złożonej serwera. Wynik to złożone pliki, które
 ekran pokazuje jako podgląd („jak będzie wyglądał prompt i ustawienia”), albo komunikat błędu programu.
 """
@@ -121,7 +121,7 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
     (surowy komunikat programu jest w zdaniu po słowie „Szczegóły”). `zewnetrzne` i `uklad`: jak w `nakladka`."""
     identyfikator = f"{projekt}/{miejsce}"
     with nakladka(u, projekt, miejsce, pliki, zewnetrzne, uklad) as (kopia, magazyn):
-        argv = [str(u.danaco_config.program), "--serwer", u.serwer, "--repozytorium", str(kopia), "--katalog", str(magazyn), "zloz", identyfikator, "--bez-proby"]
+        argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(kopia), "--store", str(magazyn), "render", identyfikator, "--no-trial"]
         try:
             kod, wyjscie = uruchom_polaczone(k, argv, LIMIT_SKLADANIA_S)
         except BladZrodla as blad:

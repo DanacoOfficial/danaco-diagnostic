@@ -7,7 +7,7 @@ Polityka obowiązuje w każdej sesji każdego konta na serwerze (`/etc/claude-co
 3. Hooki: polecenie musi leżeć w `/usr/local/sbin` i mieć wiersz w manifeście `danaco-serwer-config`; hooki chronione (guardy, hooki sesji, języka, sekretów
    i pracy) nie mogą zniknąć ani zmienić zdarzenia, dopasowania lub polecenia. Lista chronionych programów jest daną (`managed/chronione-hooki.json`), a bez niej
    obowiązuje lista wbudowana.
-4. Przed zapisem kandydat przechodzi wdrożenie próbne `danaco-zarzadzane-wdroz --proba` (kontrola składni, manifestu hooków, wartości tajnych w `env` i testy
+4. Przed zapisem kandydat przechodzi wdrożenie próbne `danaco-managed-deploy --dry-run` (kontrola składni, manifestu hooków, wartości tajnych w `env` i testy
    guardów) w kopii próbnej repozytorium oraz złożenie miejsc, które przejmują politykę serwera.
 """
 
@@ -32,7 +32,7 @@ CHRONIONE_DOMYSLNE = (
     "danaco-programs-hook", "danaco-jednokrotne-testy-hook",
 )
 PLIK_CHRONIONYCH = f"{KATALOG_CODE_CLI}/managed/chronione-hooki.json"
-WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-zarzadzane-wdroz"
+WDROZENIE = f"{KATALOG_CODE_CLI}/deploy/danaco-managed-deploy"
 MANIFEST_SERWERA = "danaco-serwer-config/deploy/manifest.tsv"
 WZOR_ZMIENNEJ = re.compile(r"^[A-Z][A-Z0-9_]{0,99}\Z")
 WZOR_POLECENIA = re.compile(r"^(/usr/local/sbin/[a-z0-9][a-z0-9-]*)((?: [A-Za-z0-9._:=/@,+-]{1,120}){0,6})\Z")
@@ -232,7 +232,7 @@ def zbuduj_polityke(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zmia
 
 
 def proba_wdrozenia(k: Kontekst, u: Ustawienia, serwer: str, pliki: dict[str, str | None]) -> str:
-    """Wdrożenie próbne `danaco-zarzadzane-wdroz --proba` z kandydatem w kopii próbnej repozytorium (skrypt jest w niej prawdziwym plikiem, więc czyta
+    """Wdrożenie próbne `danaco-managed-deploy --dry-run` z kandydatem w kopii próbnej repozytorium (skrypt jest w niej prawdziwym plikiem, więc czyta
     kandydata, a nie repozytorium); bez roota i bez zmian w /etc. Zwraca ostatni wiersz wyjścia albo zgłasza odmowę z powodem."""
     skrypt = z.czytaj_tekst(u, WDROZENIE)
     if skrypt is None:
@@ -241,7 +241,7 @@ def proba_wdrozenia(k: Kontekst, u: Ustawienia, serwer: str, pliki: dict[str, st
         (kopia / WDROZENIE).chmod(0o755)
         with tempfile.TemporaryDirectory(prefix="proba.", dir=kopia.parent) as katalog_proby:
             try:
-                kod, wyjscie = uruchom_polaczone(k, ["/bin/bash", str(kopia / WDROZENIE), "--serwer", serwer, "--proba", katalog_proby], LIMIT_WDROZENIA_PROBNEGO_S)
+                kod, wyjscie = uruchom_polaczone(k, ["/bin/bash", str(kopia / WDROZENIE), "--server", serwer, "--dry-run", katalog_proby], LIMIT_WDROZENIA_PROBNEGO_S)
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", f"Nie udało się wykonać wdrożenia próbnego polityki: {blad}") from blad
     if kod != 0:
@@ -261,14 +261,14 @@ def wdroz_polityke(k: Kontekst, u: Ustawienia, serwer: str) -> dict[str, Any]:
         raise BladAkcji("cel-niedozwolony", f"Politykę serwera {serwer} wdraża usługa działająca na tym serwerze.")
     skrypt = str(u.danaco_config.korzen / WDROZENIE)
     try:
-        kod, wyjscie = uruchom_poza_sandbox(k, ["/bin/bash", skrypt, "--serwer", serwer], LIMIT_WDROZENIA_S)
+        kod, wyjscie = uruchom_poza_sandbox(k, ["/bin/bash", skrypt, "--server", serwer], LIMIT_WDROZENIA_S)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Nie udało się wdrożyć polityki: {blad}") from blad
     if kod != 0:
         powod = " ".join(w.strip() for w in wyjscie.splitlines() if w.strip())[-500:]
         raise BladAkcji("blad-wykonania", f"Wdrożenie polityki nie powiodło się, poprzednia polityka zostaje (skrypt sprawdza zmianę przed zapisem). Powód: {powod}")
     try:
-        kod, wyjscie = uruchom_poza_sandbox(k, ["/bin/bash", skrypt, "--serwer", serwer, "--sprawdz"], LIMIT_WDROZENIA_PROBNEGO_S)
+        kod, wyjscie = uruchom_poza_sandbox(k, ["/bin/bash", skrypt, "--server", serwer, "--check"], LIMIT_WDROZENIA_PROBNEGO_S)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Polityka wdrożona, ale nie udało się jej sprawdzić: {blad}") from blad
     if kod != 0:

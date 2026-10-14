@@ -1,7 +1,9 @@
 # config-hooks
 
 ## Cel
-Karta „Hooki” w zakładce Danaco Config: reguły hooków jako dane w pliku `hook-rules.json` (repozytorium `danaco-config`). Lista reguł z przełącznikami
+Karta „Hooki” w zakładce Danaco Config. Na górze, tylko do odczytu: zainstalowane hooki polityki zarządzanej i miejsc wybranego serwera (zdarzenie, dopasowanie, polecenie,
+limit, źródło, stan pominięcia w miejscu, opis po polsku) z przejściem do edytora polityki albo miejsca oraz wywołania hooków z 24 godzin według transkryptów. Niżej „Własne reguły”:
+reguły hooków jako dane w pliku `hook-rules.json` (repozytorium `danaco-config`). Lista reguł z przełącznikami
 (włączona / tylko dziennik / wyłączona, znacznik „auto” dla reguł wyłączonych samoczynnie), formularz reguły w siedmiu sekcjach (tożsamość, warunek, zwolnienie,
 warunki dodatkowe I/LUB, zakres z liczbą dotkniętych miejsc, akcja ze stanem, zabezpieczenia), podgląd JSON i różnic, próba na zdarzeniu przykładowym i na
 transkryptach z 24 godzin, dziennik trafień reguły oraz wyłącznik awaryjny. Zapis idzie istniejącym potokiem zmian spoza miejsca (podgląd → okno potwierdzenia →
@@ -11,8 +13,9 @@ hooków są pokazane tylko do odczytu.
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config` importuje tylko `config-hooks-ladowanie.js` (wpis `hooki` w `TRESCI_KART`); właściwy komponent ładuje się na żądanie (budżet bajtów strony głównej).
 - Publiczny interfejs (eksporty): `hooksCardContent(raport)` (ładowanie) i `hooksContent(raport)` (pakiet `hooki`).
-- Dane: `wspolne/config-hooks-data.js` — `GET /api/danaco-config/hooki` (oraz `/scope`, `/journal`, `/notifications`, `/trial-24h?id=`), `POST /api/danaco-config/hooki/validate|trial|trial-24h`,
+- Dane: `wspolne/config-hooks-data.js` — `GET /api/danaco-config/hooki` (oraz `/scope`, `/journal`, `/notifications`, `/trial-24h?id=`, `/zainstalowane`), szablony reguł `HOOKS_TEMPLATES` (stan „Tylko dziennik”), `POST /api/danaco-config/hooki/validate|trial|trial-24h`,
   `POST /api/danaco-config/podglad-zasobu` (rodzaj `hook-rules`), akcje `zapisz-zasob-konfiguracji`, `rules-kill-switch`, `rule-resume`.
+- Przejście do polityki serwera: `zadaniePodkartyZasobow` z `wspolne/config-model.js` (karta „Instrukcje i polityka” otwiera podkartę „Polityka serwera”).
 - Punkty styku: klasy z przedrostkiem `config-hooks-` należą wyłącznie do tego komponentu; kolory tylko ze zmiennych motywu.
 
 ## Wykaz

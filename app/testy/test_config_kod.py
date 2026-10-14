@@ -46,7 +46,7 @@ class TestPrzegladuPliku(PodstawaKodu):
         self.assertEqual(ck.przejrzyj_plik(self.plik("p/a.py", '"""Odpowiedź z claude -p --output-format json."""\n')), [])
 
     def test_wywolanie_przez_danaco_code_cli_jest_zgodne(self) -> None:
-        tresc = 'subprocess.run(["danaco-code-cli", "polecenie", "x/y"])\nsubprocess.run(["claude", "-p"])\n'
+        tresc = 'subprocess.run(["danaco-code-cli", "command", "x/y"])\nsubprocess.run(["claude", "-p"])\n'
         self.assertEqual(ck.przejrzyj_plik(self.plik("p/a.py", tresc)), [])
 
     def test_komentarze_i_pliki_bez_claude_sa_pomijane(self) -> None:

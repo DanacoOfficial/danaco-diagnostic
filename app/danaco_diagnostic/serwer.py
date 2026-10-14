@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
+from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
@@ -1334,6 +1335,8 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.hooki_dziennik(parametry.get("rule"), parametry.get("since"))
         elif odczyt == "hooki/notifications":
             wynik = config.hooki_powiadomienia(parametry.get("since"))
+        elif odczyt == "hooki/zainstalowane":
+            wynik = config.hooki_zainstalowane()
         elif odczyt == "hooki/trial-24h":
             wynik = config.hooki_proba_24h_wynik(parametry.get("id"))
         elif odczyt == "szablony":
@@ -1740,7 +1743,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
-                "historia-zasobow", "zmiana-zasobu", "podagenci", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h")},
+                "historia-zasobow", "zmiana-zasobu", "podagenci", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h", "hooki/zainstalowane")},
             ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
             ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
             ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),
@@ -1884,8 +1887,8 @@ class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
         grupa_ustawiona = False
         if gid is not None:
             try:
-                # Root ustawia też właściciela; proces bez roota zmienia tylko grupę (wolno, gdy należy do grupy lub ma CAP_CHOWN).
-                os.chown(sciezka, 0 if os.geteuid() == 0 else -1, gid)
+                # Root albo konto usługi z CAP_CHOWN ustawia też właściciela; bez tego proces zmienia tylko grupę (wolno, gdy do niej należy).
+                os.chown(sciezka, 0 if moze_zmieniac_wlasciciela() else -1, gid)
                 grupa_ustawiona = True
             except OSError as blad:
                 dziennik.ostrzezenie(f"Gniazdo bramy {sciezka}: nie udało się ustawić grupy „{grupa}” ({blad}); gniazdo zostaje 0600 "

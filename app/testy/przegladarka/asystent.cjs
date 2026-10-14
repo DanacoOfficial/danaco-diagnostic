@@ -828,7 +828,9 @@ async function scenariuszBezMowyINiedostepnego(przegladarka) {
   wynik("bez mowy: przycisk rozmowy głosowej i dyktowania są ukryte, tekst działa", await strona.locator("[data-asystent-tryb-glosowy]").isHidden() && await strona.locator("[data-asystent-glos]:visible, [data-asystent-dyktuj]:visible").count() === 0);
   await strona.locator("button[aria-label='Zamknij panel']").click();
   await strona.locator(PASEK).waitFor({ state: "visible" });
-  wynik("bez mowy: pasek zostaje z polem tekstowym bez przycisków głosowych", await strona.locator(POLE_PASKA).isVisible() && await strona.locator(GLOS_PASKA).isHidden() && await strona.locator(DYKTUJ_PASKA).isHidden());
+  // Przycisk rozmowy głosowej zostaje widoczny, ale wyłączony i z powodem w dymku (zamiast znikać bez słowa); dyktowanie jest ukryte.
+  wynik("bez mowy: pasek zostaje z polem tekstowym, a przycisk rozmowy mówi, dlaczego jest niedostępny", await strona.locator(POLE_PASKA).isVisible() && await strona.locator(DYKTUJ_PASKA).isHidden()
+    && (await strona.locator(GLOS_PASKA).getAttribute("aria-disabled")) === "true" && /niedostępna/.test(await strona.locator(GLOS_PASKA).getAttribute("data-opis") || ""));
   await kontekst.close();
   await ustaw({ asystent: "niedostepny" });
   ({ kontekst, strona } = await otworz(przegladarka));

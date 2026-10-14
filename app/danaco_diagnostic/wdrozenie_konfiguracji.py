@@ -27,7 +27,7 @@ TRYBY = ("sprawdz", "wdroz")
 
 @dataclass(frozen=True)
 class Narzedzia:
-    """Polecenia katalogu względem jego głównego katalogu. `obszar`: wdrożenie przyjmuje `--obszar <plik>`. Testy: `przedrostek_testow`
+    """Polecenia katalogu względem jego głównego katalogu. `obszar`: wdrożenie przyjmuje `--area <plik>`. Testy: `przedrostek_testow`
     to interpreter (jeśli jest), `skrypt_testow` skrypt katalogu (jeśli jest), nazwy wybranych testów dochodzą jako argumenty
     w jednym uruchomieniu; `komplet_bez_nazw` pomija nazwy, gdy wybrano wszystkie. `skrypty_testow` to osobne zestawy katalogu
     (nazwa testu i jego skrypt), uruchamiane każdy własnym poleceniem `sh <skrypt>` i liczone do `nazwy_testow`."""
@@ -47,18 +47,18 @@ class Narzedzia:
 # `WSZYSTKIE=(…)` skryptu katalogu, bo układ katalogów testów zmienia się (11.10.2026 część testów usunięto, a nowe doszły).
 NARZEDZIA = {
     "danaco-serwer-config": Narzedzia(
-        "deploy/danaco-config-wdroz", ("--sprawdz",), ("--wdroz",), True, (), "tests/danaco-config-testy",
+        "deploy/danaco-config-deploy", ("--check",), ("--deploy",), True, (), "tests/danaco-config-tests",
         ("wykaz", "skladnia", "jednostki", "caddy", "zgodnosc", "proba", "sekrety", "stare-sciezki", "przeprowadzka", "zajetosc", "opisy",
          "konto", "hooki-i-straze"),
         komplet_bez_nazw=True, skrypty_testow=(("hooki-i-straze", "tests/danaco-hooki-testy"),)),
     "danaco-code-cli-config": Narzedzia(
-        "deploy/danaco-code-cli-wdroz", ("--sprawdz",), ("--wdroz",), False, ("/usr/bin/python3", "-m", "unittest"), None,
-        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_ustawienia_zarzadzane", "standardy", "zarzadzane-wdroz"),
-        skrypty_testow=(("standardy", "tests/run-tests.sh"), ("zarzadzane-wdroz", "tests/test_zarzadzane_wdroz.sh"))),
-    # Rejestracja serwerów MCP na kontach: `--sprawdz` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--obszar`.
-    "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-wdroz", ("--sprawdz",), (), False, (), None, ()),
+        "deploy/danaco-code-cli-deploy", ("--check",), ("--deploy",), False, ("/usr/bin/python3", "-m", "unittest"), None,
+        ("tests.test_repository", "tests.test_deploy", "tests.test_skills", "tests.test_managed_settings", "standardy", "managed-deploy"),
+        skrypty_testow=(("standardy", "tests/run-tests.sh"), ("managed-deploy", "tests/test_managed_deploy.sh"))),
+    # Rejestracja serwerów MCP na kontach: `--check` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--area`.
+    "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-deploy", ("--check",), (), False, (), None, ()),
     # Ten sam katalog pod nową nazwą (D-21, `config_rejestr.katalog_mcp`): bez tego wpisu repozytorium nie pokazywało dla niego ani sprawdzenia, ani wdrożenia.
-    "danaco-mcp-programs-config": Narzedzia("deploy/danaco-mcp-wdroz", ("--sprawdz",), (), False, (), None, ()),
+    "danaco-mcp-programs-config": Narzedzia("deploy/danaco-mcp-deploy", ("--check",), (), False, (), None, ()),
 }
 WZOR_TABLICY_TESTOW = re.compile(r"^WSZYSTKIE=\(([^)\n]*)\)", re.M)
 WZOR_NAZWY_TESTU = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
@@ -131,7 +131,7 @@ def wdroz(korzen: str, katalog: Any, tryb: Any, obszary: list[str] | None = None
         for obszar in obszary:
             if not isinstance(obszar, str) or not obszar or obszar.startswith(("/", "-")) or ".." in obszar.split("/"):
                 raise BladPliku("dane-niepoprawne", "Niepoprawny obszar wdrożenia.")
-            argumenty += ["--obszar", obszar]
+            argumenty += ["--area", obszar]
     wynik = _uruchom([skrypt, *argumenty], os.path.join(korzen, katalog), limit_s)
     return {"katalog": katalog, "tryb": tryb, "ok": wynik["kod"] == 0, **wynik}
 

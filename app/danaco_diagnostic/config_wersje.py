@@ -1,7 +1,7 @@
 """Wersje Code CLI na serwerze dla zakładki Danaco Config: dane aktualizacji z `stan-automatu.json` i akcje „Wróć do poprzedniej” oraz
 ręczne przypięcie przetestowanej wersji.
 
-Automat (`danaco-code-cli automat`) pobiera, testuje w środowisku staging i po zaliczonym teście od razu przypina produkcję, więc przycisku
+Automat (`danaco-code-cli auto-update`) pobiera, testuje w środowisku staging i po zaliczonym teście od razu przypina produkcję, więc przycisku
 „Zainstaluj” nie ma: akcja `przypnij-wersje-code-cli` służy do ręcznego przypięcia wersji już przetestowanej w staging, gdy
 automat tego nie zrobił (stan `przetestowana-mozna-wdrozyc`). Pliku stanu moduł nie zmienia: zapisuje go wyłącznie `danaco-code-cli`.
 """
@@ -97,7 +97,7 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
         wynik.append({
             "klucz": aktualizacja["kod"], "poziom": "krytyczny", "od": automat.get("czas") or dane["zapisano"],
             "tekst": opisy[aktualizacja["kod"]] + (" Przyczyny: " + "; ".join(str(p) for p in przyczyny[:3]) + "." if przyczyny else ""),
-            "rada": "Szczegóły testu są w zakładce Danaco Config › Wersje Code CLI. Po poprawce uruchom ręcznie test staging (polecenie danaco-code-cli testuj przedsionek).",
+            "rada": "Szczegóły testu są w zakładce Danaco Config › Wersje Code CLI. Po poprawce uruchom ręcznie test staging (polecenie danaco-code-cli test staging).",
         })
     elif aktualizacja["przetestowana"] and aktualizacja["mozna_przypiac"]:
         od = unix_z_iso(aktualizacja["przetestowana_od"])
@@ -113,7 +113,7 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
         wynik.append({
             "klucz": "wymagana-kontrola", "poziom": "ostrzezenie", "od": wymog.get("od"),
             "tekst": "Po awaryjnym cofnięciu wersji Code CLI produkcja czeka na kontrolę: " + str(wymog.get("powod") or "brak opisu") + ".",
-            "rada": "Uruchom kontrolę produkcji: danaco-code-cli sprawdz produkcja.",
+            "rada": "Uruchom kontrolę produkcji: danaco-code-cli check production.",
         })
     return wynik
 
@@ -153,7 +153,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              "Po cofnięciu program uruchomi obowiązkową kontrolę produkcji."],
             "srednie", "cofnięcie pomija wymóg testu staging, a wycofana wersja nie wróci sama przy najbliższym przebiegu automatu.", "tak",
             f"Wersję {produkcja} przypnij ponownie przyciskiem „Przypnij” po zaliczonym teście staging.",
-            [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Poprzednia wersja", zasada["wersja"]), ("Polecenie", "danaco-code-cli wroc produkcja")],
+            [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Poprzednia wersja", zasada["wersja"]), ("Polecenie", "danaco-code-cli rollback production")],
         )
     zasada = dane["akcje"]["przypnij"]
     if not zasada["dostepna"] or zasada["wersja"] != cel["wersja"]:
@@ -164,13 +164,13 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
          "Wersja przeszła test staging; skrypt po przypięciu sprawdza produkcję i odmówi, jeśli kontrola staging nie jest aktualna."],
         "niskie", "wersja jest przetestowana w staging, a poprzednia zostaje do cofnięcia.", "tak",
         "Przycisk „Wróć do poprzedniej” przywraca poprzednią wersję produkcji.",
-        [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Przypinana wersja", cel["wersja"]), ("Polecenie", f"danaco-code-cli przypnij produkcja {cel['wersja']}")],
+        [("Serwer", serwer), ("Obecna produkcja", produkcja), ("Przypinana wersja", cel["wersja"]), ("Polecenie", f"danaco-code-cli pin production {cel['wersja']}")],
     )
 
 
 def _uruchom(k: Kontekst, u: Ustawienia, argumenty: list[str], limit_s: float) -> tuple[int, str]:
     try:
-        return uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--serwer", u.serwer, *argumenty], limit_s)
+        return uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, *argumenty], limit_s)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", str(blad)) from blad
 
@@ -181,20 +181,20 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         poprzednia = dane["akcje"]["wroc"]
         if not poprzednia["dostepna"]:
             raise BladAkcji("cel-niedozwolony", poprzednia["powod"])
-        kod, wyjscie = _uruchom(k, ustawienia, ["wroc", "produkcja"], LIMIT_COFNIECIA_S)
+        kod, wyjscie = _uruchom(k, ustawienia, ["rollback", "production"], LIMIT_COFNIECIA_S)
         if kod != 0:
             raise BladAkcji("blad-wykonania", f"Cofnięcie produkcji nie powiodło się: {ostatnie_wiersze(wyjscie)}")
-        kod_kontroli, kontrola = _uruchom(k, ustawienia, ["sprawdz", "produkcja"], LIMIT_COFNIECIA_S)
+        kod_kontroli, kontrola = _uruchom(k, ustawienia, ["check", "production"], LIMIT_COFNIECIA_S)
         if kod_kontroli != 0:
             raise BladAkcji("blad-wykonania", f"Produkcja wróciła do wersji {poprzednia['wersja']}, ale kontrola produkcji zgłasza uwagi: {ostatnie_wiersze(kontrola)}")
         return {"komunikat": f"Produkcja wróciła do wersji Code CLI {poprzednia['wersja']} i kontrola produkcji jest poprawna.", "szczegoly": {"wersja": poprzednia["wersja"]}}
     zasada = dane["akcje"]["przypnij"]
     if not zasada["dostepna"] or zasada["wersja"] != cel["wersja"]:
         raise BladAkcji("cel-zmienil-sie", f"Wersja {cel['wersja']} nie jest teraz gotowa do przypięcia. Odśwież stronę.")
-    kod, wyjscie = _uruchom(k, ustawienia, ["przypnij", "produkcja", cel["wersja"]], LIMIT_PRZYPIECIA_S)
+    kod, wyjscie = _uruchom(k, ustawienia, ["pin", "production", cel["wersja"]], LIMIT_PRZYPIECIA_S)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"Przypięcie wersji nie powiodło się: {ostatnie_wiersze(wyjscie)}")
-    kod_kontroli, kontrola = _uruchom(k, ustawienia, ["sprawdz", "produkcja"], LIMIT_COFNIECIA_S)
+    kod_kontroli, kontrola = _uruchom(k, ustawienia, ["check", "production"], LIMIT_COFNIECIA_S)
     if kod_kontroli != 0:
         raise BladAkcji("blad-wykonania", f"Wersja {cel['wersja']} jest przypięta, ale kontrola produkcji zgłasza uwagi: {ostatnie_wiersze(kontrola)}. Rozważ „Wróć do poprzedniej”.")
     return {"komunikat": f"Wersja Code CLI {cel['wersja']} jest na produkcji i kontrola produkcji jest poprawna.", "szczegoly": {"wersja": cel["wersja"]}}

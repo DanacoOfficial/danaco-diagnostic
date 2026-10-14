@@ -59,7 +59,7 @@ def zaufany_katalog_testu(przypadek: unittest.TestCase) -> None:
 SZKIELET_SEKCJI = "# {nazwa}\n\n> Opis sekcji {nazwa}.\n"
 
 MOCK = '''#!/usr/bin/env python3
-"""Mock danaco-code-cli do testów usługi diagnostycznej (polecenia: zloz, wroc, przypnij, sprawdz)."""
+"""Mock danaco-code-cli do testów usługi diagnostycznej (polecenia: render, rollback, pin, check)."""
 import hashlib, json, os, shutil, sys
 from pathlib import Path
 
@@ -70,9 +70,9 @@ katalog = MAGAZYN
 while argumenty and argumenty[0].startswith("--"):
     opcja = argumenty.pop(0)
     wartosc = argumenty.pop(0)
-    if opcja == "--repozytorium":
+    if opcja == "--repository":
         repozytorium = Path(wartosc)
-    elif opcja == "--katalog":
+    elif opcja == "--store":
         katalog = Path(wartosc)
 with open(MAGAZYN / "wywolania.txt", "a", encoding="utf-8") as plik:
     plik.write(" ".join(sys.argv[1:]) + "\\n")
@@ -89,7 +89,7 @@ def skrot(tresc):
 
 
 polecenie = argumenty[0]
-if polecenie == "zloz":
+if polecenie == "render":
     projekt, nazwa = argumenty[1].split("/")
     plik = repozytorium / f"danaco-{projekt}" / nazwa / "miejsce.json"
     if not plik.is_file():
@@ -107,7 +107,7 @@ if polecenie == "zloz":
                 sekcje[s] = tresc
     if pola.get("tresc", {}).get("zrodlo", "repozytorium") == "repozytorium" and not sekcje:
         blad(f"{argumenty[1]}: instrukcja pusta: żadna sekcja tresc/*.md nie ma treści (uzupełnia właściciel)")
-    if "--sprawdz" in argumenty:
+    if "--check" in argumenty:
         print(f"{argumenty[1]}: poprawne (8 plików, Claude 2.1.296 produkcja)")
         sys.exit(0)
     cel = katalog / "miejsca" / projekt / nazwa
@@ -145,7 +145,7 @@ if polecenie == "zloz":
         shutil.rmtree(cel)
     nowy.rename(cel)
     print(f"{argumenty[1]}: zastosowane ({cel})")
-elif polecenie in ("wroc", "przypnij", "sprawdz"):
+elif polecenie in ("rollback", "pin", "check"):
     if (sterowanie / f"{polecenie}-niepowodzenie").exists():
         blad(f"{polecenie} nie powiodło się (mock)")
     print(f"{polecenie} {' '.join(argumenty[1:])}: ok")

@@ -1,5 +1,5 @@
 // Scenariusze samoczynnej aktualizacji strony w prawdziwej przeglądarce na serwerze próbnym API: zmiana wersji programu w usłudze
-// przeładowuje bezczynną stronę na tę samą trasę, a w trakcie edycji, okna, terminala i rozmowy z asystentem tylko pokazuje komunikat;
+// przeładowuje bezczynną stronę na tę samą trasę, a w trakcie edycji, okna, terminala, trwającej odpowiedzi asystenta i rozmowy głosowej tylko pokazuje komunikat;
 // powrót na pierwszy plan uruchamia sprawdzenie, brak pętli przeładowań, service worker i subskrypcja powiadomień po aktualizacji,
 // propozycja powiadomień w zainstalowanej aplikacji.
 // Uruchomienie: node aktualizacja.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; katalog zawiera stan.json oraz strony zywa-a.html
@@ -263,10 +263,9 @@ async function scenariuszRozmowyZAsystentem(przegladarka) {
   const przed = await zablokowana(strona, "asystent (odpowiedź w toku)");
   await strona.locator("[data-asystent-zatrzymaj]:visible").click();
   await strona.locator("[data-asystent-wyslij]:visible").waitFor({ timeout: 5000 });
-  await pauza(3000);
-  wynik("asystent: otwarta rozmowa z odpowiedzią też wstrzymuje przeładowanie", (await pobraniaStrony()) === przed && (await komunikatWidoczny(strona)) && /Sprawdzam dalej/.test(await strona.locator("#asystent-rozmowa").innerText()));
-  await strona.locator("button[aria-label='Nowa rozmowa']").click();
-  await przeladowanoPo(strona, "asystent", przed);
+  // Rozmowa jest zapamiętana w usłudze (pamięć rozmów włączona), więc po zakończonej odpowiedzi nie wstrzymuje przeładowania: wraca po nim w panelu.
+  // Dawniej otwarta rozmowa blokowała je na stałe i właściciel widział tylko mały komunikat (zgłoszenie 14.10: „nie działa aktualizacja po wydaniu”).
+  await przeladowanoPo(strona, "asystent (rozmowa zapamiętana, odpowiedź zakończona)", przed);
   wynik("asystent: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }

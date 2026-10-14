@@ -172,18 +172,18 @@ class TestAkcjiWersji(PodstawaWersji):
         self.assertIn("2.1.289", opis.opis)
         self.assertEqual((opis.ryzyko, opis.odwracalne), ("srednie", "tak"))
         self.assertNotIn("potwierdzenie", opis._fields)
-        self.assertIn(("Polecenie", "danaco-code-cli wroc produkcja"), opis.szczegoly)
+        self.assertIn(("Polecenie", "danaco-code-cli rollback production"), opis.szczegoly)
 
     def test_cofniecie_uruchamia_wroc_i_kontrole_produkcji(self) -> None:
         wynik = self.wykonaj(cw.WROC, {})
         self.assertIn("2.1.289", wynik["komunikat"])
-        self.assertEqual(wywolania(self.magazyn), ["--serwer danaco-nexus wroc produkcja", "--serwer danaco-nexus sprawdz produkcja"])
+        self.assertEqual(wywolania(self.magazyn), ["--server danaco-nexus rollback production", "--server danaco-nexus check production"])
 
     def test_niepowodzenie_cofniecia_i_kontroli(self) -> None:
-        (self.magazyn / "sterowanie" / "wroc-niepowodzenie").write_text("", encoding="utf-8")
+        (self.magazyn / "sterowanie" / "rollback-niepowodzenie").write_text("", encoding="utf-8")
         self.assertIn("Cofnięcie produkcji nie powiodło się", self.odmowa(cw.WROC, {}).komunikat)
-        (self.magazyn / "sterowanie" / "wroc-niepowodzenie").unlink()
-        (self.magazyn / "sterowanie" / "sprawdz-niepowodzenie").write_text("", encoding="utf-8")
+        (self.magazyn / "sterowanie" / "rollback-niepowodzenie").unlink()
+        (self.magazyn / "sterowanie" / "check-niepowodzenie").write_text("", encoding="utf-8")
         self.assertIn("kontrola produkcji zgłasza uwagi", self.odmowa(cw.WROC, {}).komunikat)
 
     def test_cofniecie_bez_poprzedniej_wersji_jest_odrzucone(self) -> None:
@@ -200,7 +200,7 @@ class TestAkcjiWersji(PodstawaWersji):
         self.assertEqual(opis.ryzyko, "niskie")
         wynik = cw.wykonaj(self.k, self.u, cw.PRZYPNIJ, {"wersja": "2.1.299"})
         self.assertIn("2.1.299", wynik["komunikat"])
-        self.assertEqual(wywolania(self.magazyn), ["--serwer danaco-nexus przypnij produkcja 2.1.299", "--serwer danaco-nexus sprawdz produkcja"])
+        self.assertEqual(wywolania(self.magazyn), ["--server danaco-nexus pin production 2.1.299", "--server danaco-nexus check production"])
 
     def test_brak_stanu_automatu_blokuje_akcje(self) -> None:
         (self.magazyn / "stan-automatu.json").unlink()
