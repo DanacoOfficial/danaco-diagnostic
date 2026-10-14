@@ -101,9 +101,14 @@ function trescSerwerowPanelu(tm) {
   return h("div", { klasa: "panel-nawigacji-serwery", klucz: "serwery|siatka" }, wybor, tm.grupy.map((g) => grupaPanelu(g, "serwery|g|" + g.tytul)));
 }
 
+/* Temat z samym opisem może mieć dodatkowe pozycje (`pozycje`): lista linków pod opisem. */
+function listaPozycjiTematu(tm) {
+  return tm.pozycje && tm.pozycje.length ? h("ul", { klasa: "panel-nawigacji-lista", klucz: tm.id + "|pozycje" }, tm.pozycje.map((p) => h("li", { klucz: tm.id + "|p|" + p.adres }, linkPanelu(p)))) : null;
+}
+
 function trescTematuPanelu(tm) {
   if (tm.id === "serwery") return trescSerwerowPanelu(tm);
-  if (tm.opis) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis);
+  if (tm.opis) return [h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis), listaPozycjiTematu(tm)];
   if (!tm.grupy.length) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|brak" }, "Lista serwerów jeszcze się nie wczytała.");
   return h("div", { klasa: "panel-temat-grupy", klucz: tm.id + "|grupy" },
     tm.podpis ? h("p", { klasa: "panel-nawigacji-podpis" }, tm.podpis) : null,
@@ -127,7 +132,7 @@ export function rysujPanel(model) {
   licznikOpisowPanelu = 0;
   uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-nawigacji-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
     if (telefon && tm.opis) {
-      return h("div", { klasa: "panel-nawigacji-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }));
+      return h("div", { klasa: "panel-nawigacji-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }), listaPozycjiTematu(tm));
     }
     const otwarty = rozwiniete.has(tm.id);
     const idNaglowka = "panel-temat-" + tm.id;

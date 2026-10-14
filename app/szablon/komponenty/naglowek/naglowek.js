@@ -88,7 +88,14 @@ export function modelNawigacji() {
   const poz = (tekst, opis, adres, biezaca, znacznik) => ({ tekst, opis, adres, biezaca: !!biezaca, znacznik: znacznik || null });
   const obszar = (idObszaru) => poz(obszarPoId(idObszaru).tytul, OPISY_OBSZAROW_PANELU[idObszaru], adresObszaru(serwer, idObszaru), naSerwerze && t.widok === "obszar" && t.obszar === idObszaru);
   const model = {};
-  model.pulpit = { adres: adresPulpitu(), znacznik: null };
+  // Wydania i Koszty stoją w kolumnie Pulpitu: leży w rzędzie z szeroką kolumną Serwery, więc nie wydłuża panelu (kolumna Narzędzia wydłużałaby drugi rząd ponad okno 900 px).
+  model.pulpit = {
+    adres: adresPulpitu(), znacznik: null,
+    pozycje: [
+      poz("Wydania", "Wydanie, cofnięcie i push.", adresWydan(), t.widok === "wydania"),
+      poz("Koszty", "Konta modelu i limity.", adresKosztow(), t.widok === "koszty"),
+    ],
+  };
   model.serwery = {
     adres: serwer ? adresSerwera(serwer) : adresPulpitu(), znacznik: znacznikSerwerow(),
     wybor: kolejnoscSerwerow().map((n) => ({ nazwa: n, znacznik: znacznikSerwera(n), wybrany: n === serwer })),
@@ -122,8 +129,6 @@ export function modelNawigacji() {
     grupy: [{ tytul: null, pozycje: [
       poz("Pomoc", "Jak czytać tę stronę.", adresPomocy(), t.widok === "pomoc"),
       poz("Danaco Config", "Konfiguracja Code CLI, uruchomienia i wersje.", adresDanacoConfig(), String(t.widok).startsWith("danaco-config")),
-      poz("Wydania", "Przedsionek i produkcja: wydanie, cofnięcie i push.", adresWydan(), t.widok === "wydania"),
-      poz("Koszty", "Zużycie kont modelu i limity pracy agentów.", adresKosztow(), t.widok === "koszty"),
       ...(serwer ? [poz("Repozytorium konfiguracji", "Pliki, historia i zmiany w danaco-config.", adresKonfiguracji(serwer), naSerwerze && t.widok === "konfiguracja")] : []),
       poz("Profil", "Hasło, e-mail i logowanie.", adresProfilu(), t.widok === "profil"),
       // Okno, nie strona: adres prowadzi do Pomocy tylko przy otwarciu w nowej karcie, a kliknięcie otwiera okno ustawień.
