@@ -132,7 +132,7 @@ export function tabela(o) {
         tresc = tresc.tresc;
       }
       return opisKomorki(h("td", {
-        rola: "gridcell", klasa: klasyKolumny(k).concat(dodatkowe.klasa), tabindex: "-1", "data-etykieta": k.naglowek,
+        rola: "gridcell", klasa: klasyKolumny(k).concat(dodatkowe.klasa), tabindex: "-1", "data-etykieta": typeof k.naglowek === "string" ? k.naglowek : (k.etykieta || ""),
         klucz: o.id + "|" + w.klucz + "|" + k.id, opis: dodatkowe.opis, opisRef: dodatkowe.opis ? null : refKolumny(k),
       }, tresc === undefined || tresc === null ? brakDanych() : tresc));
     })))

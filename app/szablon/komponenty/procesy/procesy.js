@@ -37,6 +37,7 @@ import { formularzZarzadzania, pobierzOdczytZarzadzania, poleTekstowe, poleWybor
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zachowajTylkoZywe } from "../../wspolne/komunikacja.js";
+import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
 import { kontekstZakonczProces, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Procesy: ryzyko, opis zakończenia, przyciski, komórki ---------- */
@@ -257,6 +258,82 @@ export function pobierzPorzadekGdyPotrzebny(t) {
   });
 }
 
+/* ---------- Zaznaczanie hurtowe procesów: zakończenie wielu naraz (prośba SIGTERM, po 10 s SIGKILL), ochrona procesów krytycznych, podgląd drzewa ---------- */
+const POZIOMY_RYZYKA = ["niskie", "srednie", "wysokie"];
+
+export function elementProcesu(p, serwer, etykieta) {
+  const nazwa = (etykieta || tekstLub(p.nazwa, "proces")) + " (PID " + p.pid + ")";
+  let powod = null;
+  if (!mozeZakonczyc(p)) powod = tekstLub(p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem.");
+  else if (p.krytyczny) powod = "Proces krytyczny dla serwera — kończy się go tylko pojedynczo, przyciskiem przy procesie, z pełnym opisem skutku.";
+  return { id: p.pid + ":" + p.start, etykieta: nazwa, dostepny: !powod, powod, dane: { p, serwer } };
+}
+
+function drzewoProcesow(pozycje, wszystkie) {
+  const zaznaczone = new Set(pozycje.map((e) => e.dane.p.pid));
+  const potomkowie = (pid) => wszystkie.filter((x) => x && x.ppid === pid && x.pid !== pid);
+  const wezel = (p, glebokosc, klucz) => {
+    const dzieci = glebokosc < 3 ? potomkowie(p.pid) : [];
+    const brakujace = Math.max(0, liczbaLub(p.potomne, 0) - dzieci.length);
+    return h("li", { klucz },
+      h("span", null, tekstLub(p.nazwa, "proces") + " (PID " + p.pid + ")"),
+      glebokosc === 0 && p.ppid ? h("span", { klasa: "zaznaczanie-hurtowe-przyciszone" }, " ← rodzic: " + tekstLub(p.rodzic_nazwa, "?") + " (PID " + p.ppid + ")") : null,
+      glebokosc > 0 && zaznaczone.has(p.pid) ? h("span", { klasa: "zaznaczanie-hurtowe-przyciszone" }, " — też zaznaczony") : null,
+      dzieci.length || brakujace ? h("ul", { klasa: "zaznaczanie-hurtowe-drzewo" },
+        dzieci.slice(0, 8).map((d, i) => wezel(d, glebokosc + 1, klucz + "|" + i)),
+        dzieci.length > 8 || brakujace ? h("li", { klasa: "zaznaczanie-hurtowe-przyciszone" }, "+ " + (Math.max(0, dzieci.length - 8) + brakujace) + " potomnych spoza listy") : null) : null);
+  };
+  const korzenie = pozycje.map((e) => e.dane.p).filter((p) => !zaznaczone.has(p.ppid));
+  return [
+    h("h3", { klasa: "zaznaczanie-hurtowe-podtytul" }, "Drzewo procesów"),
+    h("ul", { klasa: "zaznaczanie-hurtowe-drzewo" }, korzenie.slice(0, 15).map((p, i) => wezel(p, 0, "d|" + i))),
+    h("p", { klasa: "zaznaczanie-hurtowe-przyciszone" }, "Procesy potomne nie są kończone razem z rodzicem przez stronę: zwykle kończą się same, gdy zniknie rodzic. Zaznacz je, jeśli mają zniknąć na pewno."),
+  ];
+}
+
+export function akcjaZakonczProcesy(serwer, wszystkie) {
+  return {
+    id: "zakoncz", tekst: "Zakończ", niszczaca: true, rownolegle: 4, tytul: "Zakończyć zaznaczone procesy?", przycisk: "Zakończ procesy", pytanie: "Zakończenie procesów na serwerze " + serwer,
+    opis: "Kończy zaznaczone procesy: najpierw prośba o zamknięcie (SIGTERM), po 10 s zakończenie siłą (SIGKILL). Procesy krytyczne są pomijane.",
+    ryzyko: (poz) => POZIOMY_RYZYKA[Math.max(0, ...poz.map((e) => POZIOMY_RYZYKA.indexOf(ryzykoProcesu(e.dane.p).poziom)))],
+    coSieStanie: ["Każdy proces dostanie prośbę o zamknięcie (SIGTERM); jeśli po 10 sekundach nadal działa, zostanie zakończony siłą (SIGKILL).",
+      "Sygnał idzie przez uchwyt procesu (pidfd), więc nie trafi w inny program o tym samym numerze.", "Procesy krytyczne dla serwera nie są objęte działaniem hurtowym."],
+    cofniecie: "Nie. Zakończonych procesów nie da się wznowić; usługa albo kontener wstanie sam tylko wtedy, gdy ma to ustawione.",
+    podglad: (poz) => drzewoProcesow(poz, wszystkie || poz.map((e) => e.dane.p)),
+    wykonaj: (el) => wykonajNaprawe(el.dane.serwer, "zakoncz-proces", { pid: el.dane.p.pid, start: el.dane.p.start }),
+  };
+}
+
+export function zaznaczanieProcesow(klucz, serwer, procesy, wszystkie, etykiety) {
+  return zaznaczanie(klucz, {
+    etykieta: "procesy", elementy: procesy.map((p, i) => elementProcesu(p, serwer, etykiety ? etykiety[i] : null)), akcje: [akcjaZakonczProcesy(serwer, wszystkie)],
+  });
+}
+
+function elementGrupy(g, serwer) {
+  return {
+    id: g.id, etykieta: tekstLub(g.nazwa, "grupa") + " (" + ilosc(liczbaLub(g.procesy, 0), "proces", "procesy", "procesów") + ", " + (bajty(g.pamiec_b) || "—") + ")",
+    dostepny: !!(g.pozostalosc && g.mozna_zakonczyc), dane: { g, serwer },
+    powod: g.pozostalosc ? tekstLub(g.powod_pominiecia, "Tę grupę kończy się pojedynczo, przy procesach.") : "To nie jest pozostałość po sesji — jej procesy kończy się w tabeli procesów.",
+  };
+}
+
+function zaznaczanieGrup(klucz, elementy) {
+  return zaznaczanie(klucz, {
+    etykieta: "grupy procesów", elementy,
+    akcje: [{
+      id: "zakoncz-pozostalosci", tekst: "Zakończ pozostałości", niszczaca: true, tytul: "Zakończyć zaznaczone pozostałości?", przycisk: "Zakończ pozostałości",
+      opis: "Kończy wszystkie procesy zaznaczonych grup pozostałych po zakończonych sesjach (SIGTERM, po 10 s SIGKILL).", ryzyko: "niskie",
+      coSieStanie: ["Dla każdej grupy usługa jeszcze raz sprawdzi, że to nadal pozostałość, i zakończy jej procesy (SIGTERM, po 10 s SIGKILL).", "Procesów żywej sesji nie ruszy."],
+      cofniecie: "Nie. Zakończonych procesów nie da się przywrócić.", rownolegle: 2,
+      wykonaj: async (el) => {
+        // Przygotowanie zapisuje plan grupy, więc każda grupa idzie osobnym przygotowaniem i wykonaniem.
+        return wykonajNaprawe(el.dane.serwer, "zakoncz-pozostalosci", { grupa: el.dane.g.id });
+      },
+    }],
+  });
+}
+
 function kontekstZakonczPozostalosci(g, serwer) {
   const wszystkie = !g;
   return {
@@ -358,6 +435,8 @@ function blokPorzadku(ctx) {
   const doZakonczenia = pozostalosci.filter((g) => g.mozna_zakonczyc);
   const procesyPozostalosci = pozostalosci.reduce((a, g) => a + liczbaLub(g.procesy, 0), 0);
   const pamiecPozostalosci = pozostalosci.reduce((a, g) => a + liczbaLub(g.pamiec_b, 0), 0);
+  const elementyGrup = widoczne.map((g) => elementGrupy(g, ctx.nazwa));
+  const zg = zaznaczanieGrup(ctx.nazwa + "|zh-porzadek", elementyGrup);
   const zbiorczo = doZakonczenia.length
     ? przyciskAkcji({
       klucz: "porzadek|wszystkie|akcja", tekst: "Zakończ wszystkie pozostałości (" + doZakonczenia.length + ")", maly: false, wSiatce: false, wariant: "przycisk-niebezpieczny",
@@ -382,14 +461,15 @@ function blokPorzadku(ctx) {
         { wartosc: "uslugi", tekst: "Usługi i kontenery", liczba: grupy.filter(FILTRY_PORZADKU.uslugi).length },
       ],
     }),
+    zg.pasek(),
     h("div", { klucz: "lista|tabela-porzadek", "data-lista": "tabela-porzadek" }, tabelaStopniowa({
       id: "tabela-porzadek", rejestr: "porzadek", etykieta: "Grupy procesów i ich sesje", start: 10, krok: 20,
       kolumny: [
-        { id: "grupa", naglowek: "Grupa i sesja", glowna: true, opisRef: "kolumny.porzadek.grupa" }, { id: "stan", naglowek: "Stan" },
+        zg.kolumna, { id: "grupa", naglowek: "Grupa i sesja", glowna: true, opisRef: "kolumny.porzadek.grupa" }, { id: "stan", naglowek: "Stan" },
         { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 }, { id: "waznosc", naglowek: "Ważność", priorytet: 3 }, { id: "projekt", naglowek: "Projekt", priorytet: 3 },
         { id: "akcja", naglowek: "Działanie", akcja: true },
       ],
-      wiersze: widoczne.map((g) => wierszGrupyProcesow(g, ctx)), pusty: grupy.length ? pustyPoFiltrze(klucz, listy, "Żadna grupa nie pasuje do filtra.") : "Brak grup procesów.",
+      wiersze: widoczne.map((g, i) => { const w = wierszGrupyProcesow(g, ctx); w.komorki.wybor = zg.komorka(elementyGrup[i]); return w; }), pusty: grupy.length ? pustyPoFiltrze(klucz, listy, "Żadna grupa nie pasuje do filtra.") : "Brak grup procesów.",
     })));
 }
 
@@ -427,6 +507,11 @@ export function trescProcesy(ctx) {
     w.komorki.rodzaj = { tresc: kat, opis: tekstLub(x.powod, OPISY.procesy[kategoria.id]) };
     return w;
   });
+  // Zakończony, nieodebrany (zombie) proces kończy się przez jego program nadrzędny, więc w zaznaczeniu stoi rodzic.
+  const celeUwagi = widoczne.map(({ kategoria, p: x }) => (kategoria.id === "zombie" ? (x.rodzic && typeof x.rodzic === "object" && x.rodzic.start !== undefined ? x.rodzic : null) : x));
+  const zu = zaznaczanieProcesow(klucz + "|zh", ctx.nazwa, celeUwagi.filter(Boolean), celeUwagi.filter(Boolean),
+    widoczne.filter((_, i) => celeUwagi[i]).map(({ kategoria, p: x }) => (kategoria.id === "zombie" ? "nadrzędny zakończonego " + tekstLub(x.nazwa, "procesu") + ": " + tekstLub(x.rodzic.nazwa, "proces") : null)));
+  wiersze.forEach((w, i) => { const c = celeUwagi[i]; w.komorki.wybor = c ? zu.komorka(elementProcesu(c, ctx.nazwa)) : h("span", { klasa: "brak" }, "—"); });
   const liczby = Object.fromEntries(KATEGORIE_PROCESOW.map((k) => [k.id, wszystkie.filter((x) => x.kategoria.id === k.id).length]));
   return {
     statystyki: [
@@ -445,10 +530,11 @@ export function trescProcesy(ctx) {
         klucz, listy, etykieta: "Rodzaj procesów",
         grupy: [{ wartosc: "wszystkie", tekst: "Wszystkie do przejrzenia", liczba: wszystkie.length }].concat(KATEGORIE_PROCESOW.map((k) => ({ wartosc: k.id, tekst: k.mnoga, liczba: liczby[k.id], opis: OPISY.procesy[k.id] }))),
       }),
+      zu.pasek(),
       h("div", { klucz: "lista|tabela-procesy", "data-lista": "tabela-procesy" }, tabelaStopniowa({
         id: "tabela-procesy", rejestr: "procesy", etykieta: "Procesy wymagające uwagi", start: 10, krok: 20,
         kolumny: [
-          { id: "proces", naglowek: "Proces", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", opisRef: "kolumny.procesy.rodzaj" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
+          zu.kolumna, { id: "proces", naglowek: "Proces", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", opisRef: "kolumny.procesy.rodzaj" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
           { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa" }, { id: "od", naglowek: "Od kiedy", priorytet: 3 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 },
           { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
@@ -526,9 +612,10 @@ export function procesZListy(serwer, idProcesu) {
   return d ? tablica(d.procesy).find((p) => p && typeof p === "object" && p.pid + "-" + p.start === idProcesu) || null : null;
 }
 
-function wierszeListyProcesow(ctx, procesy) {
+function wierszeListyProcesow(ctx, procesy, z) {
   return procesy.filter((p) => p && typeof p === "object" && Number.isFinite(p.pid) && p.start !== undefined && p.start !== null).map((p) => {
     const wiersz = wierszProcesu(p, ctx, ID_TABELI_LISTY_PROCESOW);
+    wiersz.komorki.wybor = z.komorka(elementProcesu(p, ctx.nazwa));
     wiersz.komorki.katalog = p.katalog_roboczy ? { tresc: elementSciezki(ctx.nazwa, p.katalog_roboczy, { zwarty: true, etykieta: "katalog roboczy procesu " + tekstLub(p.nazwa, "bez nazwy"), klucz: "procesy-lista" }) } : null;
     return wiersz;
   });
@@ -539,10 +626,12 @@ function tabelaListyProcesow(ctx, d) {
   const puste = d.razem
     ? ["Żaden proces nie pasuje do wyszukiwania. ", h("button", { type: "button", klasa: "link-strzalka", opis: OPISY.zarzadzanie.przyciski.wyczyscListeProcesow, onclick: () => wyczyscListeProcesow(ctx.nazwa) }, "Wyczyść wyszukiwanie")]
     : "Nie znaleziono żadnych procesów.";
-  return tabelaStopniowa({
+  const poprawne = tablica(d.procesy).filter((p) => p && typeof p === "object" && Number.isFinite(p.pid) && p.start !== undefined && p.start !== null);
+  const z = zaznaczanieProcesow(ctx.nazwa + "|zh-lista", ctx.nazwa, poprawne, poprawne);
+  return [z.pasek(), tabelaStopniowa({
     id: ID_TABELI_LISTY_PROCESOW, rejestr: "zarzadzanie", etykieta: "Procesy serwera " + ctx.nazwa + (szukano ? " pasujące do „" + szukano + "”" : ""), start: 25, krok: 50,
     kolumny: [
-      { id: "proces", naglowek: "Proces", glowna: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
+      z.kolumna, { id: "proces", naglowek: "Proces", glowna: true, opisRef: "zarzadzanie.kolumny.procesyLista.proces" },
       { id: "uzytkownik", naglowek: "Konto", priorytet: 2, opisRef: "zarzadzanie.kolumny.procesyLista.uzytkownik" },
       { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2, opisRef: "zarzadzanie.kolumny.procesyLista.pamiec" },
       { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa", opisRef: "zarzadzanie.kolumny.procesyLista.grupa" },
@@ -550,8 +639,8 @@ function tabelaListyProcesow(ctx, d) {
       { id: "katalog", naglowek: "Katalog roboczy", priorytet: 4, opisRef: "zarzadzanie.kolumny.procesyLista.katalog" },
       { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.procesyLista.akcja" },
     ],
-    wiersze: wierszeListyProcesow(ctx, tablica(d.procesy)), pusty: puste,
-  });
+    wiersze: wierszeListyProcesow(ctx, poprawne, z), pusty: puste,
+  })];
 }
 
 function wynikListyProcesow(ctx, w) {

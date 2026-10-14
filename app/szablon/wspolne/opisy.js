@@ -88,6 +88,7 @@ export const OPISY = {
     oom: "Ile razy od ostatniego uruchomienia serwera system musiał zamknąć jakiś program, bo skończyła się pamięć. Powinno być 0.",
   },
   kolumny: {
+    wspolne: { wybor: "Pole wyboru do działań hurtowych. Kliknięcie zaznacza wiersz, Shift z kliknięciem zaznacza zakres od poprzednio klikniętego wiersza, pole w nagłówku zaznacza albo czyści wszystkie pozycje listy po filtrach." },
     strony: {
       nazwa: "Nazwa strony lub usługi. Pod nazwą widać rodzaj i serwer, który ją obsługuje. Nazwa prowadzi do szczegółów: historii przerw i wykresu czasu odpowiedzi.",
       stan: "Czy strona lub usługa działa dla klientów. „Wymaga uwagi” znaczy, że działa, ale coś jest nie tak (np. certyfikat wygasa, odpowiedź jest bardzo wolna albo kod odpowiedzi jest inny niż zwykle).",
