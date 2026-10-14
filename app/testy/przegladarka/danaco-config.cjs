@@ -361,6 +361,72 @@ async function scenariuszStanow(przegladarka) {
   await zlyAdres.kontekst.close();
 }
 
+// Karta Hooki: zainstalowane hooki polityki i miejsca, wywołania z 24 h, pusty stan własnych reguł i szablon w trybie „Tylko dziennik”.
+const ZDARZENIA_HOOKOW = { PreToolUse: "Przed narzędziem", SessionStart: "Start sesji", CwdChanged: "Zmiana katalogu" };
+function hookProbny(zdarzenie, matcher, polecenie, limit, zrodlo, opis, pominiety) {
+  return { zdarzenie, zdarzenie_opis: ZDARZENIA_HOOKOW[zdarzenie], matcher, polecenie, program: polecenie.split(" ")[0].split("/").pop(), limit_s: limit, zrodlo, opis, pominiety: pominiety || null };
+}
+const POLITYKA_PROBNA = [
+  hookProbny("PreToolUse", "*", "/usr/local/sbin/danaco-guard-hook narzedzie", 15, "polityka", "Straż serwera: odrzuca polecenia niezgodne z zasadami."),
+  hookProbny("SessionStart", "", "/usr/local/sbin/danaco-language-hook", 10, "polityka", "Język: przypomina o pracy po polsku."),
+];
+const HOOKI_ZAINSTALOWANE = {
+  ok: true, serwer: "danaco-server", zdarzenia: ZDARZENIA_HOOKOW,
+  serwery: {
+    "danaco-server": { polityka: POLITYKA_PROBNA, blad_polityki: null, miejsca: [{ id: "official/admin-terminal", z_polityki: true, pomijane: ["danaco-language-hook"], hooki: [
+      { ...POLITYKA_PROBNA[0] }, { ...POLITYKA_PROBNA[1], pominiety: "pelny" },
+      hookProbny("CwdChanged", "", "/usr/local/sbin/danaco-directory-hook", 5, "miejsce", "Katalog roboczy: pilnuje zmiany katalogu sesji.")] }] },
+    "danaco-nexus": { polityka: [POLITYKA_PROBNA[0]], blad_polityki: null, miejsca: [] },
+  },
+  statystyki: {
+    "danaco-server": { serwer: "danaco-server", pliki: 12, czesciowe: false, grupy: [
+      { program: "danaco-guard-hook", zdarzenie: "PreToolUse", wywolania: 40, ok: 37, blokady: 3, bledy: 0, czas_ms_sredni: 18, czas_ms_maks: 70 },
+      { program: "danaco-language-hook", zdarzenie: "SessionStart", wywolania: 9, ok: 8, blokady: 0, bledy: 1, czas_ms_sredni: 12, czas_ms_maks: 30 }] },
+    "danaco-nexus": { blad: "Serwer nie odpowiada." },
+  },
+};
+const HOOKI_REGULY = {
+  ok: true, sciezka: "danaco-serwer-config/hooks/work-mode/hook-rules.json", baza: "b1", dokument: { format: 1, rules: [] }, schemat: {}, stan: {},
+  zdarzenia: [{ nazwa: "PreToolUse", blokuje: true, zarejestrowane: true, limit_s: 15, akcje: ["block", "allow", "ask", "add_context", "run", "notify", "log"] },
+    { nazwa: "SessionStart", blokuje: false, zarejestrowane: true, limit_s: 10, akcje: ["add_context", "run", "notify", "log"] }],
+  akcje: [["block", "Zablokuj"], ["allow", "Zezwól"], ["ask", "Zapytaj"], ["add_context", "Dodaj kontekst"], ["run", "Uruchom"], ["notify", "Powiadom"], ["log", "Zapisz w dzienniku"]].map(([id, etykieta]) => ({ id, etykieta })),
+  stale: [{ id: "kosz", nazwa: "Kasowanie tylko przez kosz" }], nieblokowalne: [], zmienne: ["tool", "command"], engine: { dostepny: true, powod: null }, serwer: "danaco-server", ryzyko: {}, potrzeby: null,
+};
+async function trasyHookow(kontekst) {
+  await kontekst.route(/\/api\/danaco-config\/hooki\/zainstalowane(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOOKI_ZAINSTALOWANE) }));
+  await kontekst.route(/\/api\/danaco-config\/hooki\/scope(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, miejsca: [], serwery: { "danaco-server": 39, "danaco-nexus": 30 } }) }));
+  await kontekst.route(/\/api\/danaco-config\/hooki\/journal(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, wpisy: [] }) }));
+  await kontekst.route(/\/api\/danaco-config\/hooki(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(HOOKI_REGULY) }));
+}
+
+async function scenariuszHookow(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/danaco-config/hooki", { przedWejsciem: trasyHookow });
+  await strona.getByText("Zainstalowane hooki").first().waitFor({ timeout: 20000 });
+  await strona.getByText("Nie ma jeszcze własnych reguł").waitFor({ timeout: 20000 });
+  const widok = await tekst(strona.locator("#widok"));
+  wynik("hooki: polityka serwera z poleceniem, limitem i opisem po polsku",
+    /danaco-guard-hook narzedzie/.test(widok) && /15 s/.test(widok) && /Straż serwera/.test(widok) && /Przed narzędziem/.test(widok), widok.slice(0, 400));
+  wynik("hooki: wywołania z 24 h z blokadami i błędami", /Wywołania w 24 h/.test(widok) && /40/.test(widok) && /18 ms/.test(widok));
+  await strona.locator("select").filter({ hasText: "official/admin-terminal" }).selectOption("official/admin-terminal");
+  await pauza(300);
+  const miejsce = await tekst(strona.locator("#widok"));
+  wynik("hooki: miejsce pokazuje hook pominięty i hook dodatkowy miejsca", /Pominięty/i.test(miejsce) && /danaco-directory-hook/.test(miejsce) && /Zmień w edytorze miejsca/i.test(miejsce), miejsce.slice(0, 1500));
+  await strona.getByRole("button", { name: "danaco-nexus", exact: true }).click();
+  await pauza(300);
+  wynik("hooki: drugi serwer z komunikatem o niedostępnych wywołaniach", /Serwer nie odpowiada/.test(await tekst(strona.locator("#widok"))));
+  wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator(".config-hooks-szablon-przycisk").count() >= 5);
+  await zrzut(strona, "hooki-zainstalowane");
+  await strona.locator(".config-hooks-szablon-przycisk", { hasText: "Wymuszony push w git" }).click();
+  await pauza(400);
+  const formularz = await tekst(strona.locator("#widok"));
+  wynik("hooki: szablon wypełnia formularz w trybie „Tylko dziennik” z niezapisanymi zmianami",
+    /Tylko dziennik/.test(formularz) && await strona.locator("#config-hooks-niezapisane").isVisible() && /git push --force/.test(formularz), formularz.slice(-600));
+  await dostepnosc(strona, "karta hooki");
+  wynik("hooki: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszTelefonu(przegladarka) {
   await ustaw();
   for (const trasa of ["#/danaco-config", "#/danaco-config/alarmy", "#/danaco-config/raport", "#/danaco-config/wersje", "#/danaco-config/konfiguracja", "#/danaco-config/historia", adresMiejsca(KANCELARIA), adresMiejsca(ID, true)]) {
@@ -393,7 +459,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszUruchomien, scenariuszAlarmowIRaportu, scenariuszWersji, scenariuszKonfiguracji, scenariuszKonfliktuPodgladu, scenariuszMiejscaIHistorii, scenariuszStanow, scenariuszTelefonu };
+    const wszystkie = { scenariuszUruchomien, scenariuszAlarmowIRaportu, scenariuszWersji, scenariuszKonfiguracji, scenariuszKonfliktuPodgladu, scenariuszMiejscaIHistorii, scenariuszStanow, scenariuszHookow, scenariuszTelefonu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));

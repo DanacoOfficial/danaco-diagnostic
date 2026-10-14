@@ -1,13 +1,15 @@
 import { h } from "../../wspolne/drzewo-dom.js";
-import { tablica } from "../../wspolne/formatowanie.js";
-import { serweryRaportu } from "../../wspolne/config-model.js";
+import { ilosc, tablica } from "../../wspolne/formatowanie.js";
+import { serweryRaportu, zadaniePodkartyZasobow } from "../../wspolne/config-model.js";
+import { nawiguj } from "../../wspolne/historia-przegladarki.js";
+import { adresDanacoConfig, adresMiejscaConfig } from "../../wspolne/trasy.js";
 import { podgladZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { kontekstZapisuZasobu } from "../../wspolne/config-zasoby-akcje.js";
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import {
   HOOKS_ACTION_LEVELS, HOOKS_AGENT_SCOPES, HOOKS_CONDITION_FIELDS, HOOKS_CONDITION_OPERATORS, HOOKS_NOTIFY_LEVELS, HOOKS_PATTERN_TYPES, HOOKS_SERVER_SCOPES, HOOKS_STATE_LABELS,
-  HOOKS_STATE_LEVELS, HOOKS_TRIAL_RESULTS, hooksEntry, hooksFetch, hooksFetchJournal, hooksFetchScope, hooksJournalEntry, hooksNewRule, hooksReadTrial24h, hooksRefreshAfterChange,
+  HOOKS_STATE_LEVELS, HOOKS_TEMPLATES, HOOKS_TRIAL_RESULTS, hooksEntry, hooksFetch, hooksFetchInstalled, hooksInstalledEntry, hooksFetchJournal, hooksFetchScope, hooksJournalEntry, hooksNewRule, hooksReadTrial24h, hooksRefreshAfterChange,
   hooksScopeEntry, hooksStartTrial24h, hooksTrialEvent, hooksValidate,
 } from "../../wspolne/config-hooks-data.js";
 import { blok } from "../blok/blok.js";
@@ -25,6 +27,7 @@ const hooksState = {
   base: null, version: 0, selected: null, rule: null, dirty: false, validation: null, preview: null, previewExpires: 0, busy: false, error: null,
   previewTab: "json", trialTab: "event", trial: { tool: "Bash", text: "", account: "", place: "", agent: "main", busy: false, result: null, error: null },
   trial24: { busy: false, result: null, error: null },
+  installed: { server: null, place: "" },
 };
 
 function hooksCopy(x) {
@@ -85,6 +88,113 @@ function hooksSelect(rule) {
   Object.assign(hooksState.trial, { result: null, error: null });
   Object.assign(hooksState.trial24, { result: null, error: null });
   odswiezWidok();
+}
+
+function hooksFromTemplate(template) {
+  const rule = Object.assign(hooksNewRule(), hooksCopy(template.rule), { id: template.id, name: template.name, description: template.opis, state: "log_only" });
+  Object.assign(hooksState, { selected: "", rule, dirty: true, validation: null, preview: null, error: null, version: hooksState.version + 1 });
+  Object.assign(hooksState.trial, { result: null, error: null });
+  Object.assign(hooksState.trial24, { result: null, error: null });
+  odswiezWidok();
+}
+
+function hooksTemplatePicker(key) {
+  return h("div", { klasa: "pole config-hooks-szablon", klucz: "hooks|szablon-pole|" + key }, h("select", { klucz: "hooks|szablon|" + key + "|" + hooksState.version, etykieta: "Nowa reguła z szablonu",
+    opis: "Wypełnia formularz gotową regułą w trybie „Tylko dziennik”; zapis nadal wymaga podglądu i potwierdzenia.",
+    onchange: (e) => { const t = HOOKS_TEMPLATES.find((x) => x.id === e.target.value); if (t) hooksFromTemplate(t); } },
+  h("option", { value: "" }, "Z szablonu…"), HOOKS_TEMPLATES.map((t) => h("option", { value: t.id }, t.name))));
+}
+
+function hooksEmptyRules() {
+  return h("div", { klasa: "config-hooks-pusto", klucz: "hooks|brak-regul" },
+    h("p", { klasa: "config-hooks-pusto-tytul" }, "Nie ma jeszcze własnych reguł"),
+    h("p", { klasa: "przyciszone" }, "Własna reguła działa od następnego zdarzenia, bez restartu sesji. Szablon zaczyna w trybie „Tylko dziennik”: zapisuje w dzienniku, co by zrobił, i niczego nie blokuje, dopóki go nie włączysz."),
+    h("div", { klasa: "config-hooks-rzad" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Dodaj regułę")),
+    h("ul", { klasa: "config-hooks-szablony" }, HOOKS_TEMPLATES.map((t) => h("li", { klucz: "hooks|szablon|" + t.id },
+      h("button", { type: "button", klasa: "config-hooks-szablon-przycisk", onclick: () => hooksFromTemplate(t), opis: "Wypełnia formularz tym szablonem w trybie „Tylko dziennik”." },
+        h("span", { klasa: "config-hooks-nazwa" }, t.name), h("span", { klasa: "przyciszone" }, t.opis))))));
+}
+
+/* ---------- Zainstalowane hooki (polityka zarządzana i miejsca) oraz wywołania z 24 godzin; tylko odczyt, zmiany w edytorach polityki i miejsca ---------- */
+function hooksGoPolicy() {
+  zadaniePodkartyZasobow.id = "polityka";
+  nawiguj(adresDanacoConfig("zasoby"));
+}
+
+function hooksInstalledRows(hooks, place) {
+  return h("table", { klasa: "config-hooks-tabela", klucz: "hooks|zainstalowane|" + (place || "polityka") },
+    h("thead", null, h("tr", null, ["Zdarzenie", "Dopasowanie", "Polecenie", "Limit", "Źródło", "Stan", "Opis"].map((t, i) => h("th", { scope: "col", klasa: i === 3 ? "config-hooks-liczba" : null }, t)))),
+    h("tbody", null, hooks.map((x, i) => h("tr", { klucz: "hooks|zainstalowany|" + i + "|" + x.polecenie },
+      h("td", { title: x.zdarzenie }, x.zdarzenie_opis),
+      h("td", { klasa: "config-hooks-mono" }, x.matcher || "wszystko"),
+      h("td", { klasa: "config-hooks-mono config-hooks-polecenie" }, x.polecenie),
+      h("td", { klasa: "config-hooks-liczba" }, x.limit_s == null ? "—" : x.limit_s + " s"),
+      h("td", null, x.zrodlo === "polityka" ? "Polityka serwera" : "Miejsce"),
+      h("td", null, x.pominiety === "pelny" ? plakietka("neutralna", "Pominięty", "Miejsce wyłącza ten hook przez DANACO_SKIPPED_HOOKS (hooki.json: pomijane).")
+        : x.pominiety === "czesciowy" ? plakietka("info", "Częściowo", "Miejsce wyłącza część zasad tego hooka (hooki.json: pomijane).") : plakietka("ok", "Działa", null)),
+      h("td", { klasa: "config-hooks-opis" }, x.opis)))));
+}
+
+function hooksInstalledSection(server, data) {
+  const s = data.serwery[server] || { polityka: [], miejsca: [] };
+  const place = s.miejsca.find((m) => m.id === hooksState.installed.place) || null;
+  const hooks = place ? place.hooki : s.polityka;
+  const change = place
+    ? h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresMiejscaConfig(place.id, true), opis: "Hooki miejsca (pomijane i dodatkowe) zmienia edytor miejsca; zapis idzie zwykłym podglądem i potwierdzeniem." }, "Zmień w edytorze miejsca")
+    : h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: hooksGoPolicy, opis: "Hooki polityki serwera, ich limity czasu i wyłączenie zmienia karta „Polityka serwera”." }, "Zmień w polityce serwera");
+  return [
+    h("div", { klasa: "config-hooks-rzad", klucz: "hooks|zainstalowane-pasek" },
+      h("div", { klasa: "config-hooks-segment", rola: "group", "aria-label": "Serwer", klucz: "hooks|zainstalowane-serwer" }, Object.keys(data.serwery).map((x) => h("button", {
+        type: "button", "aria-pressed": x === server ? "true" : "false", klucz: "hooks|zainstalowane-serwer|" + x,
+        onclick: () => { hooksState.installed.server = x; hooksState.installed.place = ""; odswiezWidok(); } }, x))),
+      h("div", { klasa: "pole config-hooks-pole-wyboru" }, h("label", { for: "config-hooks-miejsce" }, "Miejsce"),
+        h("select", { id: "config-hooks-miejsce", klucz: "hooks|zainstalowane-miejsce|" + server,
+          onchange: (e) => { hooksState.installed.place = e.target.value; odswiezWidok(); } },
+        h("option", { value: "", selected: place ? null : "" }, "Polityka serwera — " + ilosc(s.polityka.length, "hook", "hooki", "hooków") + ", wszystkie sesje"),
+        s.miejsca.map((m) => h("option", { value: m.id, selected: place && place.id === m.id ? "" : null }, m.id + " — " + ilosc(m.hooki.length, "hook", "hooki", "hooków") + (m.z_polityki ? "" : ", bez polityki serwera"))))),
+      h("span", { klasa: "config-hooks-do-prawej" }, change)),
+    s.blad_polityki ? komunikat("uwaga", "Nie udało się odczytać polityki serwera " + server + ": " + s.blad_polityki, null) : null,
+    place && !place.z_polityki ? komunikat("info", "To miejsce nie przejmuje hooków polityki serwera; działają w nim tylko hooki dodatkowe miejsca.", null) : null,
+    hooks.length ? hooksInstalledRows(hooks, place && place.id) : h("p", { klasa: "przyciszone", klucz: "hooks|zainstalowane-brak" }, "Brak hooków w tym miejscu."),
+  ];
+}
+
+function hooksStatsSection(server, data) {
+  const st = (data.statystyki || {})[server];
+  if (!st) return h("p", { klasa: "przyciszone", klucz: "hooks|wywolania-brak-serwera" }, "Serwer " + server + " nie przekazał wywołań hooków.");
+  if (st.blad) return komunikat("uwaga", "Wywołania hooków z " + server + " są niedostępne: " + st.blad, null);
+  const groups = tablica(st.grupy);
+  return [
+    h("p", { klasa: "przyciszone", klucz: "hooks|wywolania-opis" }, "Z transkryptów sesji z 24 godzin (" + st.pliki + " plików" + (st.czesciowe ? ", odczyt częściowy" : "") + "). Klient zapisuje wywołanie tylko wtedy, gdy hook coś zwrócił albo zablokował, więc liczby to dolna granica."),
+    groups.length ? h("table", { klasa: "config-hooks-tabela", klucz: "hooks|wywolania|" + server },
+      h("thead", null, h("tr", null, ["Program", "Zdarzenie", "Wywołania", "Blokady", "Błędy", "Średnio", "Najdłużej"].map((t, i) => h("th", { scope: "col", klasa: i >= 2 ? "config-hooks-liczba" : null }, t)))),
+      h("tbody", null, groups.map((g) => h("tr", { klucz: "hooks|wywolanie|" + g.program + "|" + g.zdarzenie },
+        h("td", { klasa: "config-hooks-mono" }, g.program), h("td", null, (data.zdarzenia || {})[g.zdarzenie] || g.zdarzenie),
+        h("td", { klasa: "config-hooks-liczba" }, String(g.wywolania)),
+        h("td", { klasa: "config-hooks-liczba" }, g.blokady ? plakietka("uwaga", String(g.blokady), "Hook zablokował narzędzie albo prompt.") : "0"),
+        h("td", { klasa: "config-hooks-liczba" }, g.bledy ? plakietka("krytyczne", String(g.bledy), "Hook zakończył się błędem (kod wyjścia inny niż 0 i 2).") : "0"),
+        h("td", { klasa: "config-hooks-liczba" }, g.czas_ms_sredni == null ? "—" : g.czas_ms_sredni + " ms"),
+        h("td", { klasa: "config-hooks-liczba" }, g.czas_ms_maks ? g.czas_ms_maks + " ms" : "—"))))) : h("p", { klasa: "przyciszone", klucz: "hooks|wywolania-puste" }, "Brak zapisanych wywołań hooków w ostatnich 24 godzinach."),
+  ];
+}
+
+function hooksInstalled() {
+  const entry = hooksInstalledEntry();
+  hooksFetchInstalled(false);
+  if (!entry.dane) {
+    return blok({ klucz: "config-hooks-zainstalowane", tytul: "Zainstalowane hooki", klasaTytulu: "k-tytul-karty" },
+      entry.blad ? bladPobierania(entry.blad, () => hooksFetchInstalled(true), "hooks|zainstalowane-blad") : ladowanie("Wczytuję zainstalowane hooki i wywołania z 24 godzin…", "hooks|zainstalowane-ladowanie"));
+  }
+  const data = entry.dane;
+  const servers = Object.keys(data.serwery);
+  const server = servers.includes(hooksState.installed.server) ? hooksState.installed.server : (servers.includes(data.serwer) ? data.serwer : servers[0]);
+  return [
+    blok({ klucz: "config-hooks-zainstalowane", tytul: "Zainstalowane hooki", klasaTytulu: "k-tytul-karty",
+      podtytul: "Hooki wbudowane w polityce zarządzanej serwera i w miejscach Code CLI: zdarzenie, dopasowanie, polecenie, limit czasu i źródło.",
+    },
+    hooksInstalledSection(server, data)),
+    blok({ klucz: "config-hooks-wywolania", tytul: "Wywołania w 24 h · " + server, klasaTytulu: "k-tytul-karty" }, hooksStatsSection(server, data)),
+  ];
 }
 
 function hooksSync(data) {
@@ -459,8 +569,9 @@ function hooksRulesList(data, raport) {
   const rules = tablica(data.dokument.rules);
   const auto = data.stan.auto_disabled || {};
   const counters = data.stan.counters || {};
-  return blok({ klucz: "config-hooks-lista", tytul: "Reguły", klasaTytulu: "k-tytul-karty",
-    akcja: h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Nowa reguła") },
+  return blok({ klucz: "config-hooks-lista", tytul: "Własne reguły", klasaTytulu: "k-tytul-karty",
+    akcja: rules.length ? h("div", { klasa: "config-hooks-rzad" }, hooksTemplatePicker("lista"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", onclick: () => hooksSelect(null), opis: "Otwiera pusty formularz nowej reguły." }, "Nowa reguła")) : null },
   rules.length ? h("table", { klasa: "config-hooks-tabela", klucz: "hooks|tabela" },
     h("thead", null, h("tr", null, ["Stan", "Nazwa", "Zdarzenie", "Akcja", "24 h"].map((t, i) => h("th", { scope: "col", klasa: i === 4 ? "config-hooks-liczba" : null }, t)))),
     h("tbody", null, rules.map((r) => {
@@ -473,7 +584,7 @@ function hooksRulesList(data, raport) {
       h("td", { klasa: "config-hooks-nazwa" }, r.name, " ", auto[r.id] ? plakietka("uwaga", "auto", "Wyłączona samoczynnie po błędach albo przekroczeniach czasu.") : null,
         auto[r.id] ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: (e) => { e.stopPropagation(); otworzOknoAkcji(hooksResumeContext(raport.serwer_zapisu, r.id)); } }, "Wznów") : null),
       h("td", null, r.event), h("td", null, hooksActionBadge(r, labels)), h("td", { klasa: "config-hooks-liczba" }, String((counters[r.id] || {}).hits_24h || 0)));
-    }))) : h("p", { klasa: "przyciszone", klucz: "hooks|brak-regul" }, "Plik reguł jest pusty."),
+    }))) : hooksEmptyRules(),
   h("h3", { klasa: "k-etykieta", klucz: "hooks|stale-tytul" }, "Stałe"),
   h("ul", { klasa: "config-hooks-stale", klucz: "hooks|stale" }, tablica(data.stale).map((s) => h("li", { klucz: "hooks|stala|" + s.id }, plakietka("neutralna", "Kod", "Zabezpieczenie w kodzie hooków; poza edytorem."), s.nazwa))));
 }
@@ -518,7 +629,7 @@ function hooksForm(data, raport) {
         akcja: rule ? plakietka(HOOKS_STATE_LEVELS[rule.state] || "neutralna", HOOKS_STATE_LABELS[rule.state] || rule.state, null) : null },
       rule ? h("form", { klasa: "config-hooks-formularz", novalidate: "", autocomplete: "off", onsubmit: (e) => e.preventDefault(), klucz: hooksKey("formularz") },
         hooksIdentity(data), hooksCondition(data), hooksRelease(), hooksExtraConditions(), hooksScope(), hooksAction(data), hooksSafeguards())
-        : h("p", { klasa: "przyciszone", klucz: "hooks|wybierz" }, "Wybierz regułę z listy albo dodaj nową."))),
+        : h("p", { klasa: "przyciszone", klucz: "hooks|wybierz" }, "Wybierz regułę z listy, dodaj nową albo zacznij od szablonu."))),
     rule ? h("div", { klasa: "config-hooks-dwa", klucz: "hooks|dwa" },
       blok({ klucz: "config-hooks-podglad", tytul: "Podgląd", klasaTytulu: "k-tytul-karty" }, hooksPreviewPanel()),
       blok({ klucz: "config-hooks-proba", tytul: "Próba", klasaTytulu: "k-tytul-karty" }, hooksTrialPanel())) : null,
@@ -539,11 +650,12 @@ export function hooksContent(raport) {
   const entry = hooksEntry();
   hooksFetch(false);
   hooksFetchScope(false);
-  if (!entry.dane) return [entry.blad ? bladPobierania(entry.blad, () => hooksFetch(true), "hooks|blad") : ladowanie("Wczytuję reguły hooków…", "hooks|ladowanie")];
+  if (!entry.dane) return [hooksInstalled(), entry.blad ? bladPobierania(entry.blad, () => hooksFetch(true), "hooks|blad") : ladowanie("Wczytuję reguły hooków…", "hooks|ladowanie")];
   const data = entry.dane;
   hooksSync(data);
   return [h("div", { klasa: "config-hooks", klucz: "hooks|korzen" },
-    komunikat("info", "Reguły to dane w pliku hook-rules.json: silnik czyta je przy każdym zdarzeniu, więc zapisana zmiana działa od następnego zdarzenia bez restartu sesji. Stałe zabezpieczenia w kodzie hooków zostają poza edytorem.", null),
+    hooksInstalled(),
+    komunikat("info", "Własne reguły to dane w pliku hook-rules.json: silnik czyta je przy każdym zdarzeniu, więc zapisana zmiana działa od następnego zdarzenia bez restartu sesji. Stałe zabezpieczenia w kodzie hooków zostają poza edytorem.", null),
     hooksBanner(data, raport),
     hooksStats(data),
     h("div", { klasa: "config-hooks-rzad", klucz: "hooks|narzedzia" },

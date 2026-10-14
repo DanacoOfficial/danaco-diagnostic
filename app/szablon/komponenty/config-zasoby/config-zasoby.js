@@ -1,5 +1,6 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { zadaniePodkartyZasobow } from "../../wspolne/config-model.js";
 import { trescHistoriiZasobow } from "../config-historia-zasobow/config-historia-zasobow.js";
 import { trescInstrukcji } from "../config-instrukcja/config-instrukcja.js";
 import { trescMcp } from "../config-mcp/config-mcp.js";
@@ -29,6 +30,10 @@ function nawigacja() {
 }
 
 export function trescZasobow(raport) {
+  if (zadaniePodkartyZasobow.id) {
+    stanZasobow.podkarta = zadaniePodkartyZasobow.id;
+    zadaniePodkartyZasobow.id = null;
+  }
   const podkarta = PODKARTY.find((k) => k.id === stanZasobow.podkarta) || PODKARTY[0];
   return [
     !raport.serwer_zapisu ? komunikat("uwaga", "Raport nie wskazał serwera zapisu konfiguracji, więc zapis jest wyłączony.", null) : null,

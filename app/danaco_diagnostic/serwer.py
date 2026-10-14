@@ -1335,6 +1335,8 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.hooki_dziennik(parametry.get("rule"), parametry.get("since"))
         elif odczyt == "hooki/notifications":
             wynik = config.hooki_powiadomienia(parametry.get("since"))
+        elif odczyt == "hooki/zainstalowane":
+            wynik = config.hooki_zainstalowane()
         elif odczyt == "hooki/trial-24h":
             wynik = config.hooki_proba_24h_wynik(parametry.get("id"))
         elif odczyt == "szablony":
@@ -1741,7 +1743,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
-                "historia-zasobow", "zmiana-zasobu", "podagenci", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h")},
+                "historia-zasobow", "zmiana-zasobu", "podagenci", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h", "hooki/zainstalowane")},
             ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
             ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
             ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),

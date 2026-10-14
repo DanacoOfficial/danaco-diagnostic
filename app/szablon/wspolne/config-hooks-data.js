@@ -58,6 +58,38 @@ export function hooksJournalEntry(rule) {
   return wpisZasobu(HOOKS_PATH + "/journal?rule=" + encodeURIComponent(rule));
 }
 
+/* Hooki zainstalowane w polityce zarządzanej i miejscach obu serwerów oraz ich wywołania z 24 godzin (tylko odczyt). */
+export function hooksFetchInstalled(force) {
+  return pobierzZasob(HOOKS_PATH + "/zainstalowane", force);
+}
+
+export function hooksInstalledEntry() {
+  return wpisZasobu(HOOKS_PATH + "/zainstalowane");
+}
+
+/* Szablony własnych reguł: każdy zaczyna w trybie „Tylko dziennik”, więc po zapisie tylko notuje, co by zrobił. */
+export const HOOKS_TEMPLATES = [
+  { id: "git-push-force", name: "Wymuszony push w git", opis: "Wymuszone wypchnięcie nadpisuje cudzą historię gałęzi.",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: wymuszony push", pattern: { type: "program_subcommand", values: ["git push --force*", "git push -f", "git push --force-with-lease*"] },
+      action: { type: "block", timeout_s: 5 } } },
+  { id: "skrypt-z-sieci", name: "Skrypt z sieci prosto do powłoki", opis: "curl albo wget przekazany wprost do sh lub bash uruchamia nieznany kod.",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: skrypt z sieci do powłoki", pattern: { type: "regex_text", regex: "(curl|wget)[^|;]*\\|\\s*(sudo\\s+)?(ba|z)?sh\\b" },
+      action: { type: "block", timeout_s: 5 } } },
+  { id: "chmod-777", name: "Prawa 777", opis: "chmod 777 daje zapis wszystkim kontom serwera.",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: chmod 777", pattern: { type: "program_subcommand", values: ["chmod 777*", "chmod -R 777*", "chmod a+rwx*"] },
+      action: { type: "block", timeout_s: 5 } } },
+  { id: "npm-globalnie", name: "Globalna instalacja npm", opis: "Pakiety globalne zmieniają system; programy instaluje się na danaco-nexus.",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: npm install -g", pattern: { type: "program_subcommand", values: ["npm install -g*", "npm i -g*", "npm install --global*"] },
+      action: { type: "ask", timeout_s: 5 } } },
+  { id: "docker-prune", name: "Czyszczenie Dockera", opis: "docker system prune usuwa zatrzymane kontenery, sieci i obrazy.",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: docker system prune", pattern: { type: "program_subcommand", values: ["docker system prune*", "docker volume prune*"] },
+      action: { type: "ask", timeout_s: 5 } } },
+  { id: "przekierowanie-etc", name: "Przekierowanie do /etc", opis: "Zapis do plików systemowych z pominięciem repozytorium konfiguracji.",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: zapis do /etc", pattern: { type: "redirect_to", values: ["/etc/*"] }, action: { type: "block", timeout_s: 5 } } },
+  { id: "sudo-powiadomienie", name: "Powiadomienie o sudo", opis: "Każde użycie sudo trafia do powiadomień (najwyżej raz na 10 minut).",
+    rule: { event: "PreToolUse", tool: "Bash", label: "{tool}: sudo", pattern: { type: "program", values: ["sudo"] }, action: { type: "notify", timeout_s: 5, level: "info", min_interval_s: 600 } } },
+];
+
 export function hooksFetchScope(force) {
   return pobierzZasob(HOOKS_PATH + "/scope", force);
 }
@@ -97,6 +129,6 @@ export function hooksReadTrial24h(id) {
 
 /* Po zapisie, wyłączniku albo wznowieniu odczyty karty są nieaktualne. */
 export function hooksRefreshAfterChange() {
-  for (const sciezka of [HOOKS_PATH, HOOKS_PATH + "/scope"]) wpisZasobu(sciezka).pobrano = 0;
+  for (const sciezka of [HOOKS_PATH, HOOKS_PATH + "/scope", HOOKS_PATH + "/zainstalowane"]) wpisZasobu(sciezka).pobrano = 0;
   odswiezWidok();
 }
