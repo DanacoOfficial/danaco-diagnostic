@@ -42,6 +42,24 @@ class TestPrzegladuPliku(PodstawaKodu):
                 znaleziska = ck.przejrzyj_plik(self.plik(f"p/{kategoria.strip()}{rozszerzenie}", linia + "\n"))
                 self.assertEqual([k for _, k, _ in znaleziska], [kategoria.strip()])
 
+    def test_nazwa_flagi_instrukcji_bez_dosłownej_tresci_nie_jest_trescia(self) -> None:
+        """Lista nazw flag, flaga ze zmienną (treść z konfiguracji) i opis flagi w HTML to nie instrukcja zaszyta w kodzie."""
+        przypadki = {
+            "lista.py": 'FLAGI = {"--system-prompt", "--append-system-prompt", "--agents"}\n',
+            "nakladka.go": 'return "--system-prompt", prompt, true\n',
+            "licencja.js": "const t = `<li>buduje argumenty (<code>--system-prompt</code> albo <code>--append-system-prompt</code>)</li>`\n",
+            "warunek.py": 'elif "--append-system-prompt-file" in wartosci or "--append-system-prompt" in wartosci:\n',
+        }
+        for nazwa, tresc in przypadki.items():
+            with self.subTest(plik=nazwa):
+                self.assertEqual(ck.przejrzyj_plik(self.plik(f"p/{nazwa}", "# system_prompt\n" + tresc)), [])
+
+    def test_flaga_z_dosłowną_trescia_i_stala_system_to_tresc(self) -> None:
+        tresc = '# system_prompt\nargs += ["--append-system-prompt", "Jesteś asystentem prawnym, odpowiadaj krótko"]\n'
+        self.assertEqual([k for _, k, _ in ck.przejrzyj_plik(self.plik("p/a.py", tresc))], ["prompt"])
+        tresc = '# system_prompt\ncmd = [BIN, "-p", q, "--append-system-prompt", SYSTEM]\nSYSTEM = (\n    "Jesteś Asystentem Danaco LEX"\n)\n'
+        self.assertEqual([(n, k) for n, k, _ in ck.przejrzyj_plik(self.plik("p/b.py", tresc))], [(3, "prompt")])
+
     def test_opis_claude_p_w_napisie_pythona_nie_jest_wywolaniem(self) -> None:
         self.assertEqual(ck.przejrzyj_plik(self.plik("p/a.py", '"""Odpowiedź z claude -p --output-format json."""\n')), [])
 
@@ -79,6 +97,19 @@ class TestPrzeszukania(PodstawaKodu):
         (self.projekty / "p" / "dowiazanie").symlink_to(self.projekty / "p" / "klony")
         self.plik("p/dobry.py", "import anthropic\n")
         self.assertEqual(self.projekt(self.skaner.skanuj(), "p")["pliki"], 1)
+
+    def test_testy_obok_kodu_dane_srodowisk_i_moduly_detektora_sa_pomijane(self) -> None:
+        for sciezka in (
+            "p/src/ai.test.ts", "p/src/audit.service.spec.js", "p/app/test_ai.py", "p/app/ai_test.go",
+            "p/environments/production/data/console/profile/u/skills/synced/x/evaluation.py",
+            "danaco-diagnostic/repositories/danaco-diagnostic/app/danaco_diagnostic/config_kod.py",
+        ):
+            self.plik(sciezka, "import anthropic\n")
+        self.plik("p/src/claude.service.ts", "const URL = 'https://api.anthropic.com/v1/messages'\n")
+        self.plik("p/environments/production/current/app.py", "import anthropic\n")
+        wynik = self.skaner.skanuj()
+        self.assertEqual(self.projekt(wynik, "p")["pliki"], 2)
+        self.assertNotIn("danaco-diagnostic", [p["projekt"] for p in wynik["projekty"]])
 
     def test_wyjatek_projektu_po_sciezce(self) -> None:
         self.plik("nexus-2/app/sdk.py", "from claude_agent_sdk import query\n")
