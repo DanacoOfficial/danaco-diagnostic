@@ -60,11 +60,13 @@ async function scenariuszOknaUstawien(przegladarka) {
     && /niezamaskowane wyniki poleceń/.test(await strona.locator(OKNO).innerText()));
   wynik("ustawienia: pusta lista rozmów ma komunikat", /Nie ma zapamiętanych rozmów/.test(await strona.locator(OKNO).innerText()));
   await strona.keyboard.press("End");
-  wynik("ustawienia: klawisz End przechodzi do ostatniej zakładki (Model) i przenosi na nią fokus",
-    (await karta(strona, "model").getAttribute("aria-selected")) === "true" && await strona.evaluate(() => document.activeElement.getAttribute("data-zakladka") === "model"));
+  wynik("ustawienia: klawisz End przechodzi do ostatniej zakładki (Diagnoza) i przenosi na nią fokus",
+    (await karta(strona, "diagnoza").getAttribute("aria-selected")) === "true" && await strona.evaluate(() => document.activeElement.getAttribute("data-zakladka") === "diagnoza"));
+  await strona.keyboard.press("ArrowLeft");
   const model = await strona.locator(`${OKNO} [role="tabpanel"]`).innerText();
   wynik("ustawienia: model i wysiłek są tylko do podglądu z wyjaśnieniem, gdzie się je zmienia",
     /claude-opus-5-5/.test(model) && /wysoki/.test(model) && /plik miejsca Code CLI/.test(model) && /diagnostic\/asystent/.test(model) && (await strona.locator(`${OKNO} [role="tabpanel"] input, ${OKNO} [role="tabpanel"] select`).count()) === 0, model.slice(0, 200));
+  await strona.keyboard.press("End");
   await strona.keyboard.press("ArrowRight");
   wynik("ustawienia: strzałka w prawo z ostatniej zakładki wraca do pierwszej", (await karta(strona, "historia").getAttribute("aria-selected")) === "true");
   const axe = zrodloAxe();
