@@ -11,7 +11,6 @@ from pathlib import Path
 
 from danaco_diagnostic import strona
 from danaco_diagnostic import wersja_programu
-from danaco_diagnostic.aplikacja import pakiet_hookow
 from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.strona import MIEJSCE_NA_STAN, ZNACZNIK_WERSJI, Strona, osadz_json, wstaw_zasoby, wygeneruj, zbuduj_polityke
 
@@ -22,6 +21,8 @@ SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 ZASOBY = SZABLON.parent / "zasoby"
 # Limit 2 300 000 B (decyzja koordynatora, B2): pomiar E5 to 2 242 414 B; wzrost o 126 743 B
 # pochodzi z zakładki panelu Code CLI (zlecona przez właściciela).
+# Limit dla strony z wyolbrzymionym stanem próbnym (ok. 480 KB stanu i zasobów); budżet strony z żywym stanem (< 2 000 000 B) pilnuje `LIMIT_STRONY_B` w releases.py
+# i test_pakiety_na_zadanie.py.
 LIMIT_ROZMIARU_B = 2_300_000
 STAN_PROBNY = {
     "wersja_kontraktu": 1,
@@ -112,9 +113,8 @@ class TestGenerowania(unittest.TestCase):
         terminal = (SZABLON.parent / "terminal" / "terminal.js").read_bytes().decode("utf-8")
         polityka = re.search(r'id="polityka-tresci" content="([^"]*)"', wygeneruj(STAN_PROBNY, SZABLON)).group(1)
         skrypty = re.search(r"script-src ([^;]*)", polityka).group(1).split(" ")
-        hooki = pakiet_hookow(SZABLON.parent)
-        self.assertEqual(len(skrypty), 5)
-        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal), _skrot(hooki), "blob:"])
+        self.assertEqual(len(skrypty), 4)
+        self.assertEqual(skrypty[1:], [_skrot(edytor), _skrot(terminal), "blob:"])
         self.assertNotIn("unsafe-inline", polityka)
         self.assertNotIn("unsafe-eval", polityka)
 

@@ -20,7 +20,7 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
-from .aplikacja import ADRES_EDYTORA, ADRES_HOOKOW, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
+from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import archiwum_zip, asystent, costs, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
@@ -471,9 +471,6 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _terminal_pakiet(self) -> None:
         self._pakiet_strony(self.usluga.aplikacja.terminal, "terminal", "Terminal")
-
-    def _hooki_pakiet(self) -> None:
-        self._pakiet_strony(self.usluga.aplikacja.hooki, "hooki", "Karta Hooki")
 
     def _pakiet_strony(self, odczyt: Callable[[bool], tuple[bytes, str]], nazwa: str, tytul: str, licencje: bool = False) -> None:
         """Pakiet skryptu strony (edytor kodu, terminal): jawny; polityka treści strony zna jego skrót, więc przeglądarka zawsze pyta
@@ -1597,7 +1594,6 @@ class Obsluga(BaseHTTPRequestHandler):
             ("GET", ADRES_LICENCJI_EDYTORA): self._edytor_licencje,
             ("GET", ADRES_TERMINALA): self._terminal_pakiet,
             ("GET", ADRES_LICENCJI_TERMINALA): self._terminal_licencje,
-            ("GET", ADRES_HOOKOW): self._hooki_pakiet,
             ("POST", "/api/akcje/przygotuj"): self._przygotuj,
             ("POST", "/api/akcje/wykonaj"): self._wykonaj,
             ("POST", "/api/sesja/zaloguj"): self._zaloguj,

@@ -8,7 +8,7 @@ instalowała go na nowo.
 import hashlib
 from pathlib import Path
 
-from . import skladanie_interfejsu, wersja_programu
+from . import wersja_programu
 
 KATALOG = Path("szablon") / "aplikacja"
 PLIK_EDYTORA = Path("szablon") / "edytor" / "edytor.js"
@@ -21,21 +21,7 @@ PLIK_TERMINALA = Path("szablon") / "terminal" / "terminal.js"
 ADRES_TERMINALA = "/terminal.js"
 PLIK_LICENCJI_TERMINALA = Path("szablon") / "terminal" / "licencje.txt"
 ADRES_LICENCJI_TERMINALA = "/terminal-licencje.txt"
-ADRES_HOOKOW = skladanie_interfejsu.PAKIET_HOOKOW.adres
 ZNACZNIK_WERSJI = "{{WERSJA}}"
-_pamiec_hookow: dict[Path, tuple[tuple[tuple[str, int, int], ...], str]] = {}
-
-
-def pakiet_hookow(katalog_szablonu: Path) -> str:
-    """Tekst pakietu karty „Hooki” złożony z modułów i arkusza szablonu; pamiętany do zmiany któregoś z plików (strona liczy z niego skrót polityki treści)."""
-    pakiet = skladanie_interfejsu.PAKIET_HOOKOW
-    pliki = [katalog_szablonu / p for p in (*pakiet.moduly, *pakiet.arkusze)]
-    odcisk = tuple((str(p), p.stat().st_size, p.stat().st_mtime_ns) for p in pliki)
-    wpis = _pamiec_hookow.get(katalog_szablonu)
-    if wpis is None or wpis[0] != odcisk:
-        wpis = (odcisk, skladanie_interfejsu.zloz_pakiet_na_zadanie(katalog_szablonu.resolve(), pakiet))
-        _pamiec_hookow[katalog_szablonu] = wpis
-    return wpis[1]
 
 
 PLIKI = {
@@ -67,12 +53,6 @@ class Aplikacja:
     def terminal(self, licencje: bool = False) -> tuple[bytes, str]:
         """Pakiet terminala (xterm.js) albo teksty licencji jego bibliotek; ładowany przez stronę dopiero przy otwarciu terminala."""
         tresc = (self.plik_licencji_terminala if licencje else self.plik_terminala).read_bytes()
-        return tresc, hashlib.sha256(tresc).hexdigest()
-
-    def hooki(self, licencje: bool = False) -> tuple[bytes, str]:
-        """Pakiet karty „Hooki” (moduły i arkusz złożone z szablonu), ładowany przez stronę dopiero po wejściu na tę kartę; treść i skrót SHA-256 do nagłówka ETag."""
-        del licencje
-        tresc = pakiet_hookow(self.katalog_szablonu).encode("utf-8")
         return tresc, hashlib.sha256(tresc).hexdigest()
 
     def odczytaj(self, sciezka: str) -> tuple[bytes, str] | None:

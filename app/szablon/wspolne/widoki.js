@@ -8,10 +8,7 @@ import { widokBrak } from "../komponenty/kosz/kosz.js";
 import { widokZadanie } from "../komponenty/zadania/zadania.js";
 import { widokCelStrony, widokStrony } from "../komponenty/strony/strony.js";
 import { widokPulpit } from "../komponenty/pulpit/pulpit.js";
-import { widokZakladkiConfig } from "../komponenty/zakladka-config/zakladka-config.js";
-import { widokMiejscaConfig } from "../komponenty/config-miejsce/config-miejsce.js";
 import { widokZPakietuNaZadanie } from "./pakiet-na-zadanie.js";
-import { widokEdycjiConfig } from "../komponenty/config-edycja/config-edycja.js";
 import { widokKonfiguracji } from "../komponenty/repozytorium-konfiguracji/repozytorium-konfiguracji.js";
 import { widokSerwer } from "../komponenty/strona-serwera/strona-serwera.js";
 import { widokObszar } from "../komponenty/strona-obszaru/strona-obszaru.js";
@@ -24,6 +21,8 @@ import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
 import { widokOdwiedziny, widokWizytyOdwiedzin } from "../komponenty/odwiedziny/odwiedziny.js";
+
+const OPIS_PAKIETU_CONFIG = { h1: "Danaco Config", kicker: "Narzędzia · Code CLI", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." };
 
 /* ---------- Router widoków: adres w części # na widok strony ---------- */
 function widokLadowania() {
@@ -61,9 +60,10 @@ export function zbudujWidok(t) {
     // Widoki „Wydania” i „Koszty” są w pakiecie na żądanie (poza stroną główną): pobiera go pierwsze wejście na ich trasę.
     case "wydania": return widokZPakietuNaZadanie(t, "widokWydania", { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." });
     case "koszty": return widokZPakietuNaZadanie(t, "widokKoszty", { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." });
-    case "danaco-config": return widokZakladkiConfig(t);
-    case "danaco-config-miejsce": return widokMiejscaConfig(t);
-    case "danaco-config-edycja": return widokEdycjiConfig(t);
+    // Danaco Config jest pakietem na żądanie „config”: kod zakładek, miejsca i edycji nie jest częścią strony głównej.
+    case "danaco-config": return widokZPakietuNaZadanie(t, "widokZakladkiConfig", OPIS_PAKIETU_CONFIG, "config");
+    case "danaco-config-miejsce": return widokZPakietuNaZadanie(t, "widokMiejscaConfig", OPIS_PAKIETU_CONFIG, "config");
+    case "danaco-config-edycja": return widokZPakietuNaZadanie(t, "widokEdycjiConfig", OPIS_PAKIETU_CONFIG, "config");
     case "pomoc": return widokPomoc(t);
     case "profil": return widokProfil();
     case "strony": return widokStrony();

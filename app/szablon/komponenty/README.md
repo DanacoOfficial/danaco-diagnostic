@@ -41,7 +41,7 @@ nie regułą na cudzej klasie.
 | `config-podagenci/` | Okno „Podagenci w tle”: modele i limity podagentów (`agenci.json`) z podglądem i zapisem; konta i miejsca tylko do odczytu. | administrator | tak |
 | `config-releases/` | Widok „Wydania” (`#/wydania`): kontrola, przygotowanie, podgląd, wydanie z kontrolą pamięci, cofnięcie jednym przyciskiem i push main po potwierdzeniu. | administrator | tak |
 | `config-costs/` | Widok „Koszty i limity” (`#/koszty`): konta modelu, zużycie sesji i agentów, limity ze schematu części A z alarmami 80 % / 100 %. | administrator | tak |
-| `config-hooks/` | Karta „Hooki” w Danaco Config: reguły hooków jako dane (lista z przełącznikami, formularz, podgląd różnic, próby, dziennik, wyłącznik awaryjny); kod ładowany na żądanie jako pakiet `/config-hooks.js`. | administrator | tak |
+| `config-hooks/` | Karta „Hooki” w Danaco Config: reguły hooków jako dane (lista z przełącznikami, formularz, podgląd różnic, próby, dziennik, wyłącznik awaryjny); kod ładowany na żądanie jako pakiet `hooki` (`GET /api/pakiet?nazwa=hooki`). | administrator | tak |
 | `config-polityka/` | Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki polityki zarządzanej z blokadami i wdrożeniem. | administrator | tak |
 | `config-nowe-miejsce/` | Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu. | administrator | tak |
 | `config-historia-zasobow/` | Historia zmian instrukcji, bloków, MCP, polityki i nowych miejsc z różnicami i cofaniem. | administrator | tak |
@@ -78,6 +78,7 @@ nie regułą na cudzej klasie.
 | `maszyny/` | Obszar „Maszyny wirtualne”: strefy, start w strefie i pobranie wyników przed zatrzymaniem. | administrator | tak |
 | `miernik/` | Miernik poziomu z progami: pasek wypełnienia w kolorze stanu. | administrator | tak |
 | `naglowek/` | Nagłówek aplikacji: logo, nawigacja główna, przyciski, stan połączenia i przewijanie. | administrator | tak |
+| `szukaj/` | Wyszukiwanie po wszystkim: lupa w nagłówku i skrót „/”, indeks z danych już załadowanych, wynik to adres trasy. | administrator | tak |
 | `naglowek-strony/` | Pasmo nagłówka strony: okruszki, tytuł, opis, akcje i karta „w skrócie”. | administrator | tak |
 | `nowa-wersja/` | Wykrywanie nowej wersji programu i przeładowanie strony. | administrator | tak |
 | `obszary/` | Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera. | administrator | tak |
