@@ -570,7 +570,7 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
 2. tworzy `<sekrety>/ustawienia.json` (0600) z wartości startowych serwera (istniejącego nie nadpisuje, dopisuje tylko
    nowe pola, `wyjscie` i `serwer`);
-3. na serwerze naprawczym generuje klucz serwerów `<sekrety>/klucz-serwerow` (0600), a przy `--zdalnie`
+3. na serwerze naprawczym generuje klucz serwerów `<sekrety>/servers-key` (0600), a przy `--zdalnie`
    wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostic` i jednostkę `danaco-diagnostic.service` (dawną regułę
    tmpfiles usuwa);
@@ -606,8 +606,8 @@ Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog se
 | Interpreter | `/usr/bin/python3`, tylko biblioteka standardowa |
 | Nasłuch | `127.0.0.1:9180` i adres serwera w tunelu danaco-vrack (`10.77.0.2` nexus, `10.77.0.1` server; `IP_FREEBIND`, więc działa przed powstaniem `danaco-vrack`); nigdy adresy publiczne ani vRack |
 | Ustawienia | `<sekrety>/ustawienia.json` (root 0600; `<sekrety>` = `/etc/danaco/secrets/danaco-diagnostic`, na serwerze bez katalogu sekretów `/etc/danaco/danaco-diagnostic`) |
-| Klucz serwerów | `<sekrety>/klucz-serwerow` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
-| Klucz powiadomień push | `<sekrety>/vapid.klucz` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
+| Klucz serwerów | `<sekrety>/servers-key` (0600, 64 znaki szesnastkowe, ten sam na obu serwerach) |
+| Klucz powiadomień push | `<sekrety>/vapid.key` (0600, klucz prywatny VAPID, tworzony przy pierwszym uruchomieniu usługi na serwerze naprawczym; jego wymiana unieważnia subskrypcje urządzeń). Subskrypcje urządzeń są w profilu `wlasciciel.json` (pole `powiadomienia`) |
 | Stan bieżący | `/run/danaco-diagnostic/stan.json` (stan lokalny), `trend.json`, `nonce`, `ssh-<konto>/<serwer>` (gniazdo trwałego połączenia zapasowej drogi SSH) |
 | Dziennik | `journalctl -t danaco-diagnostic` oraz `<katalog_logow>/akcje-RRRR-MM.jsonl` (`/<serwer>/danaco-services/logs/danaco-diagnostic/production`; bez pola `katalog_logow` `<wyjscie>/logs`) |
 | Rytm | próbka 10 s, `index.html` 60 s, drugi serwer 15 s, kosz 900 s, trend 60 punktów co 60 s |

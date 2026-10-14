@@ -111,7 +111,7 @@ class TestUslugi(PodstawaUslugi):
         usluga = self.nowa("a", port)
         shutil.copytree(PLIKI_APLIKACJI, usluga.ustawienia.katalog_aplikacji / "szablon" / "aplikacja")
         usluga.start()
-        klucz = usluga.ustawienia.profil.parent / "vapid.klucz"
+        klucz = usluga.ustawienia.profil.parent / "vapid.key"
         self.assertEqual(klucz.stat().st_mode & 0o777, 0o600)
         for sciezka in ("/manifest.webmanifest", "/service-worker.js", "/ikony/ikona-192.png"):
             self.assertEqual(self.pobierz(port, sciezka)[0], 200, sciezka)
@@ -125,7 +125,7 @@ class TestUslugi(PodstawaUslugi):
     def test_serwer_bez_poczty_nie_tworzy_klucza_powiadomien(self) -> None:
         usluga = self.nowa("b", wolny_port(), serwer="danaco-server", serwer_akcji="danaco-nexus")
         usluga.start()
-        self.assertFalse((usluga.ustawienia.profil.parent / "vapid.klucz").exists())
+        self.assertFalse((usluga.ustawienia.profil.parent / "vapid.key").exists())
         self.assertFalse(usluga.push.dostepne)
 
     def test_stan_jest_odswiezany_cyklicznie(self) -> None:

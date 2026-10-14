@@ -108,7 +108,7 @@ fi
 
 S() { echo "$KORZEN$1"; }
 USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
-KLUCZ=$(S "$KATALOG_SEKRETOW/klucz-serwerow")
+KLUCZ=$(S "$KATALOG_SEKRETOW/servers-key")
 NAKLADKA=$(S /usr/local/sbin/danaco-diagnostic)
 JEDNOSTKA=$(S /etc/systemd/system/danaco-diagnostic.service)
 # Agregacja kosztów (Koszty i limity): jednostka jednorazowa i czasomierz co 5 minut; wynik czyta widok Zużycie.

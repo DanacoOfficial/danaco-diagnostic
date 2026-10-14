@@ -880,7 +880,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.addCleanup(zalozenie.stop)
         self.usluga.aplikacja = Aplikacja(KATALOG_APLIKACJI)
         self.wyslane: list[tuple[str, dict[str, str], bytes]] = []
-        self.usluga.push = PowiadomieniaPush(self.usluga.logowanie.profil, KluczeVapid(self.katalog / "vapid.klucz"), lambda: None,
+        self.usluga.push = PowiadomieniaPush(self.usluga.logowanie.profil, KluczeVapid(self.katalog / "vapid.key"), lambda: None,
                                              transport=lambda adres, naglowki, tresc: self.wyslane.append((adres, naglowki, tresc)) or 201)
         self.usluga.push.przygotuj()
 

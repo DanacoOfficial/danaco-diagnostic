@@ -299,7 +299,7 @@ Do zrobienia w etapie 1, po kolei:
   `resvg` z SVG), service worker tylko dla push, kliknięcia w powiadomienie i strony „Brak połączenia” (bez pamięci podręcznej),
   Web Push na bibliotece `cryptography` (szyfrowanie aes128gcm z RFC 8291, wektor z dodatku A w testach; VAPID z RFC 8292) i
   push przy alarmach krytycznych tym samym mechanizmem co e-mail (osobny stan wysyłek każdego kanału). Klucz VAPID
-  `/etc/danaco/danaco-diagnostic/vapid.klucz` (0600) powstaje przy pierwszym uruchomieniu usługi na danaco-nexus; subskrypcje
+  `/etc/danaco/danaco-diagnostic/vapid.key` (0600) powstaje przy pierwszym uruchomieniu usługi na danaco-nexus; subskrypcje
   w profilu. Polityka treści w `<meta>` strony (generator) dostała `manifest-src 'self'`, `worker-src 'self'` i `img-src 'self'`;
   Caddy bez zmian (nie ustawia CSP). Adres subskrypcji musi należeć do usługi push Google, Mozilli, Apple albo Microsoft
   (żądanie wychodzi z serwera właściciela); po rozwiązaniu nazwy połączenie powstaje tylko z publicznym adresem IP

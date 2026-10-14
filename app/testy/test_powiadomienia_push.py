@@ -133,7 +133,7 @@ class TestSzyfrowania(PrzypadekZKatalogiem):
 
 class TestKluczyVapid(PrzypadekZKatalogiem):
     def test_klucz_powstaje_raz_w_pliku_0600_i_przezywa_ponowne_wczytanie(self) -> None:
-        plik = self.katalog / "vapid.klucz"
+        plik = self.katalog / "vapid.key"
         klucze = KluczeVapid(plik)
         publiczny = klucze.publiczny
         self.assertEqual(len(z_b64url(publiczny)), 65)
@@ -142,14 +142,14 @@ class TestKluczyVapid(PrzypadekZKatalogiem):
         self.assertNotIn(publiczny, plik.read_text(encoding="ascii"), "w pliku jest klucz prywatny, nie publiczny")
 
     def test_uszkodzony_plik_nie_jest_nadpisywany(self) -> None:
-        plik = self.katalog / "vapid.klucz"
+        plik = self.katalog / "vapid.key"
         plik.write_text("to nie jest klucz\n", encoding="ascii")
         with self.assertRaises(ValueError):
             KluczeVapid(plik).klucz()
         self.assertEqual(plik.read_text(encoding="ascii"), "to nie jest klucz\n")
 
     def test_podpis_jwt_es256_z_audience_ze_zrodla_uslugi_push(self) -> None:
-        klucze = KluczeVapid(self.katalog / "vapid.klucz")
+        klucze = KluczeVapid(self.katalog / "vapid.key")
         naglowek = klucze.naglowek_autoryzacji("https://updates.push.services.mozilla.com/wpush/v2/abc?x=1", "https://diagnostyka.example.pl", TERAZ)
         dane = sprawdz_naglowek_vapid(self, naglowek, "https://updates.push.services.mozilla.com/wpush/v2/abc?x=1", klucze, "https://diagnostyka.example.pl", TERAZ)
         self.assertEqual(dane["aud"], "https://updates.push.services.mozilla.com")
@@ -175,7 +175,7 @@ class PodstawaPush(PrzypadekZKatalogiem):
         super().setUp()
         self.zegar = FalszywyZegar(TERAZ)
         self.profil = Profil(self.katalog / "wlasciciel.json", "wlasciciel@example.pl")
-        self.klucze = KluczeVapid(self.katalog / "vapid.klucz")
+        self.klucze = KluczeVapid(self.katalog / "vapid.key")
         self.wyslane: list[tuple[str, dict[str, str], bytes]] = []
         self.statusy: dict[str, int | Exception] = {}
         self.push = PowiadomieniaPush(self.profil, self.klucze, lambda: "https://diagnostyka.example.pl", transport=self.transport, zegar=self.zegar)

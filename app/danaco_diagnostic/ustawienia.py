@@ -391,7 +391,7 @@ class Ustawienia:
     zapomniane: Zapomniane = field(default_factory=Zapomniane)
     progi: dict[str, tuple[float, float]] = field(default_factory=lambda: dict(PROGI_DOMYSLNE))
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
-    klucz_serwerow: Path = KATALOG_SEKRETOW / "klucz-serwerow"
+    klucz_serwerow: Path = KATALOG_SEKRETOW / "servers-key"
     katalog_stanu: Path = Path("/run/danaco-diagnostic")
     # Brama Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć).
     gniazdo_bramy: Path | None = None
@@ -1116,7 +1116,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         zapomniane=_zapomniane(dane.get("zapomniane")),
         progi=_progi(dane.get("progi")),
         co_ile_s=_co_ile(dane.get("co_ile_s")),
-        klucz_serwerow=_sciezka(dane, "klucz_serwerow", KATALOG_SEKRETOW / "klucz-serwerow"),
+        klucz_serwerow=_sciezka(dane, "klucz_serwerow", KATALOG_SEKRETOW / "servers-key"),
         katalog_stanu=_sciezka(dane, "katalog_stanu", Path("/run/danaco-diagnostic")),
         odwiedziny=_odwiedziny(dane.get("odwiedziny")),
         asystent=asystent,

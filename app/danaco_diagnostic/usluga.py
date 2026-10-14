@@ -95,7 +95,7 @@ class Usluga:
         self.wyniki_maszyn = WynikiMaszyn(lambda: self.ustawienia)
         self.config = DanacoConfigUslugi(lambda: self.ustawienia, self.odczyty, lambda: self.asystent.widok_stanu()["konta"])
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
-        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.klucz"), lambda: self.ustawienia.adres_publiczny)
+        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.key"), lambda: self.ustawienia.adres_publiczny)
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email, push=self.push)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
