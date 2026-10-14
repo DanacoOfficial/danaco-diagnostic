@@ -22,12 +22,13 @@ from urllib.parse import parse_qs, quote, urlsplit
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, historia_napraw, historia_sciezki, kopiowanie, kosz_wpisy, maszyny, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
+from .strona import NAZWA_SZABLONU
 from .uwierzytelnianie import BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
@@ -1316,6 +1317,48 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.historia_zasobow({"limit": int(limit)} if limit is not None else {})
         self._json({"ok": True, **wynik})
 
+    # --- Wydania z panelu (F-B4) -----------------------------------------------------------------------
+
+    def _pakiet_na_zadanie(self) -> None:
+        """Pakiet widoków poza stroną główną (budżet bajtów strony): kod funkcji składany z modułów interfejsu; wymaga sesji, ale jej nie przedłuża."""
+        self._wymagaj_sesji(aktywnosc=False)
+        nazwa = self._parametry_adresu().get("nazwa", "")
+        if nazwa not in skladanie_interfejsu.PAKIETY_NA_ZADANIE:
+            raise BladAkcji("zle-zadanie", "Nie znam takiego pakietu widoków.")
+        kod = skladanie_interfejsu.zloz_pakiet(self.usluga.ustawienia.katalog_aplikacji / NAZWA_SZABLONU, nazwa)
+        self._json({"ok": True, "nazwa": nazwa, "wersja": wersja_programu(), "kod": kod})
+
+    def _releases_odczyt(self, odczyt: str) -> None:
+        """Odczyty ekranu Wydania (stan, podgląd, zrzut ekranu z testu, postęp zadania): wymagają sesji, ale jej nie przedłużają; projekt leży tylko na danaco-server."""
+        self._wymagaj_sesji(aktywnosc=False)
+        parametry = self._parametry_adresu()
+        korzen = releases.projekt()
+        try:
+            if odczyt == "state":
+                wynik = releases.stan(korzen, self.usluga.ustawienia.katalog_danych)
+            elif odczyt == "preview":
+                wynik = releases.podglad(korzen, parametry.get("version"))
+            elif odczyt == "progress":
+                wynik = releases.postep(korzen, parametry.get("id", ""))
+            else:
+                obraz = releases.zrzut(korzen, parametry.get("version", ""), parametry.get("name", ""))
+                wynik = {"nazwa": parametry["name"], "typ": "image/png", "dane": base64.b64encode(obraz).decode("ascii")}
+        except releases.BladWydania as blad:
+            raise BladAkcji(blad.kod, blad.komunikat) from blad
+        self._json({"ok": True, **wynik})
+
+    def _releases_kontrola(self) -> None:
+        """Kontrola przed wydaniem (nic nie zmienia poza zapisem jej wyniku w katalogu danych usługi)."""
+        self._zadanie_akcji("releases-check")
+        self._wymagaj_sesji(aktywnosc=True)
+        try:
+            wynik = releases.kontrola(releases.projekt(), self.usluga.ustawienia.katalog_danych)
+        except releases.BladWydania as blad:
+            dziennik.akcja("ostrzezenie", akcja="releases-check", zrodlo=self.zrodlo(), wynik="odmowa:" + blad.kod, zdarzenie="przygotuj", komunikat=blad.komunikat)
+            raise BladAkcji(blad.kod, blad.komunikat) from blad
+        dziennik.akcja("info", akcja="releases-check", zrodlo=self.zrodlo(), wynik="ok" if wynik["ok"] else "uwaga", zdarzenie="przygotuj")
+        self._json({"ok": True, **wynik})
+
     def _config_podglad_zasobu(self) -> None:
         """Podgląd zmiany spoza katalogu miejsca (instrukcja, blok, narzędzia MCP, polityka serwera, nowe miejsce): kontrola i złożenie kandydata bez zapisu."""
         zadanie = self._zadanie_akcji("config-podglad-zasobu", MAKS_TRESC_KONFIGURACJI_B)
@@ -1607,6 +1650,10 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
                 "historia-zasobow", "zmiana-zasobu", "podagenci")},
+            # F-B4 wydania z panelu (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
+            **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
+            ("POST", "/api/releases/check"): self._releases_kontrola,
+            ("GET", "/api/pakiet"): self._pakiet_na_zadanie,
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,
             ("POST", "/api/terminal/otworz"): self._terminal_otworz,

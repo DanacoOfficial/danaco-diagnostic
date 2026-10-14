@@ -71,6 +71,8 @@ w `README.md` katalogu diagnostyki.
 | `config_proba.py` | kopia próbna całego repozytorium konfiguracji (dowiązania do katalogów najwyższego poziomu, kandydat jako prawdziwe pliki) i równoległe złożenie dotkniętych miejsc programem `danaco-code-cli` bez próby uruchomienia | admin | tak |
 | `config_instrukcje.py` | odczyt i budowa zmian treści instrukcji miejsca (podstawa, dopisek, sposób, bloki) oraz bloków wspólnych (zwykłe, dowiązania do zasad serwera, kopie generowane) | admin | tak |
 | `config_mcp.py` | odczyt serwerów MCP, ich narzędzi i katalogu programów oraz budowa zmiany przydziału `narzedzia.json` miejsca | admin | tak |
+| `releases.py` | wydania z panelu (F-B4): stan, kontrola przed wydaniem, podgląd, zrzuty staging, postęp zadań i uruchamianie narzędzia wydań w jednostce systemd | admin | tak |
+| `releases_actions.py` | akcje `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków i uruchomienie zadania) | admin | tak |
 | `config_podagenci.py` | odczyt i budowa zmiany konfiguracji podagentów w tle (`danaco-serwer-config/hooks/work-mode/agenci.json`): modele według typu i limity w granicach, konta i miejsca tylko do odczytu | admin | tak |
 | `config_polityka.py` | odczyt i budowa zmiany polityki zarządzanej serwera z blokadami (pozycje zabronione, sekrety, hooki chronione, manifest), wdrożenie próbne i wdrożenie do `/etc/claude-code` | admin | tak |
 | `config_nowe_miejsce.py` | lista szablonów i budowa zmiany zakładającej nowe miejsce z szablonu (pliki miejsca, podstawa instrukcji, README katalogów) | admin | tak |

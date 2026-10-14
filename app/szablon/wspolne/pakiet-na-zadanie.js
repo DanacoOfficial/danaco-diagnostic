@@ -1,0 +1,79 @@
+import { app } from "./stale.js";
+import { zadanieJson } from "./komunikacja.js";
+import { adresPulpitu } from "./trasy.js";
+import { ladowanie } from "./elementy-config.js";
+import { odswiezWidok } from "./rysowanie-widoku.js";
+import { komunikat } from "../komponenty/komunikat/komunikat.js";
+
+/* ---------- Pakiety na żądanie: widoki spoza strony głównej (budżet bajtów strony, B5 planu części B) ----------
+   Strona jest jednym plikiem, a jej moduły dzielą jeden zakres, więc pakiet nie może być osobnym programem: usługa (`GET /api/pakiet`) składa z modułów widoku funkcję
+   `S => ({ widoki… })`, a strona uruchamia ją jako skrypt z adresu blob: (dopuszczony w polityce treści) i podaje jej z programu głównego tylko nazwy, których pakiet
+   potrzebuje (`SYMBOLE_PAKIETOW`, wypełniany przy składaniu strony). Pakiet ładuje się raz na sesję strony, po wejściu na jego trasę. */
+export const SYMBOLE_PAKIETOW = {};
+const pakietyNaZadanie = new Map();
+const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania" };
+const PAKIET_NARZEDZI = "narzedzia";
+
+function polaczonyPakiety() {
+  return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
+}
+
+export function pakietNaZadanieGotowy(nazwa) {
+  const wpis = pakietyNaZadanie.get(nazwa);
+  return wpis && wpis.api ? wpis.api : null;
+}
+
+function uruchomSkrypt(adres) {
+  return new Promise((rozwiaz, odrzuc) => {
+    const skrypt = document.createElement("script");
+    skrypt.src = adres;
+    skrypt.onload = () => { skrypt.remove(); rozwiaz(); };
+    skrypt.onerror = () => { skrypt.remove(); odrzuc(new Error("Przeglądarka odrzuciła pakiet widoku.")); };
+    document.head.appendChild(skrypt);
+  });
+}
+
+export async function zaladujPakietNaZadanie(nazwa) {
+  const wpis = pakietyNaZadanie.get(nazwa);
+  // Po błędzie kolejna próba dopiero po 15 s, żeby ponowne rysowanie widoku nie powtarzało pobierania w pętli.
+  if ((wpis && (wpis.trwa || wpis.api || (wpis.blad && Date.now() - wpis.czas < 15000))) || !polaczonyPakiety()) return;
+  const nowy = { trwa: true, api: null, blad: null, czas: Date.now() };
+  pakietyNaZadanie.set(nazwa, nowy);
+  const odp = await zadanieJson(app.adres, "/api/pakiet?nazwa=" + encodeURIComponent(nazwa), { limit: 60000 });
+  if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.kod === "string") {
+    const adres = URL.createObjectURL(new Blob([odp.dane.kod], { type: "text/javascript" }));
+    try {
+      await uruchomSkrypt(adres);
+      nowy.api = globalThis.DanacoPakiety[nazwa](SYMBOLE_PAKIETOW);
+    } catch (blad) {
+      nowy.blad = "Nie udało się uruchomić widoku: " + blad.message;
+    } finally {
+      URL.revokeObjectURL(adres);
+    }
+  } else {
+    nowy.blad = "Nie udało się pobrać widoku z usługi diagnostyki.";
+  }
+  nowy.trwa = false;
+  nowy.czas = Date.now();
+  odswiezWidok();
+}
+
+/* Widok z pakietu albo, do czasu jego załadowania, szkielet strony z komunikatem. */
+export function widokZPakietuNaZadanie(t, funkcja, opis) {
+  const api = pakietNaZadanieGotowy(PAKIET_NARZEDZI);
+  if (api) return api[funkcja](t);
+  if (polaczonyPakiety()) zaladujPakietNaZadanie(PAKIET_NARZEDZI);
+  const wpis = pakietyNaZadanie.get(PAKIET_NARZEDZI);
+  return {
+    tytul: opis.h1, okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: opis.h1 }], kicker: "Narzędzia · Program", h1: opis.h1, lead: opis.lead,
+    tresc: [!polaczonyPakiety() ? komunikat("info", opis.h1 + " jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", null)
+      : (wpis && wpis.blad ? komunikat("krytyczne", wpis.blad, null) : ladowanie("Wczytuję widok…", "pakiet|ladowanie|" + funkcja))],
+  };
+}
+
+/* Pobranie danych widoku po wejściu na jego trasę (wołane przy każdym rysowaniu); bez załadowanego pakietu nic nie robi. */
+export function pobierzZPakietuNaZadanie(t) {
+  const funkcja = t && FUNKCJE_POBIERANIA[t.widok];
+  const api = funkcja ? pakietNaZadanieGotowy(PAKIET_NARZEDZI) : null;
+  if (api) api[funkcja](t);
+}

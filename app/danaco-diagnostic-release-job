@@ -1,0 +1,74 @@
+#!/usr/bin/python3
+"""Opakowanie zadania wydania uruchamiane przez panel w osobnej jednostce systemd (`systemd-run --uid=admin --unit=danaco-diagnostic-release-<id> --collect`).
+
+Użycie: danaco-diagnostic-release-job <id> <akcja> <katalog-zadan> <plik-blokady> -- <polecenie…>
+
+Opakowanie bierze blokadę wydań (`flock` na pliku blokady, jedno wydanie naraz, także względem terminala admin), uruchamia polecenie narzędzia wydań, przepisuje jego
+wyjście do `<katalog-zadan>/<id>.log` i na bieżąco zapisuje stan zadania w `<katalog-zadan>/<id>.json` (stan, etap, kod wyjścia, czasy). Jednostka leży poza cgroupem usługi
+panelu, więc przeżywa jej restart w kroku instalacji; panel odczytuje stan z tych plików. Kody wyjścia: kod polecenia, 75 przy zajętej blokadzie, 2 przy złym użyciu.
+"""
+
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+WZOR_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
+MAKS_ETAP = 300
+
+
+def teraz() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def zapisz(sciezka: Path, stan: dict) -> None:
+    deskryptor, nazwa = tempfile.mkstemp(dir=sciezka.parent, prefix=f".{sciezka.name}.")
+    with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
+        json.dump(stan, plik, ensure_ascii=False, indent=2)
+        plik.write("\n")
+    os.chmod(nazwa, 0o644)
+    os.replace(nazwa, sciezka)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 7 or argv[5] != "--" or not WZOR_ID.match(argv[1]):
+        print(__doc__, file=sys.stderr)
+        return 2
+    identyfikator, akcja, katalog, blokada, polecenie = argv[1], argv[2], Path(argv[3]), Path(argv[4]), argv[6:]
+    katalog.mkdir(parents=True, exist_ok=True)
+    plik_stanu, plik_logu = katalog / f"{identyfikator}.json", katalog / f"{identyfikator}.log"
+    stan = {"id": identyfikator, "akcja": akcja, "stan": "w-toku", "start": teraz(), "koniec": None, "kod": None, "etap": "Start zadania", "blad": None, "polecenie": polecenie[1:]}
+    deskryptor = os.open(blokada, os.O_RDWR | os.O_CREAT, 0o664)
+    try:
+        fcntl.flock(deskryptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        zapisz(plik_stanu, {**stan, "stan": "odrzucone", "koniec": teraz(), "kod": 75, "etap": "Blokada wydań jest zajęta: trwa inne wydanie.", "blad": "blokada zajęta"})
+        return 75
+    zapisz(plik_stanu, stan)
+    ostatni_blad = None
+    with plik_logu.open("w", encoding="utf-8") as log:
+        os.chmod(plik_logu, 0o644)
+        proces = subprocess.Popen(polecenie, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1, stdin=subprocess.DEVNULL)
+        assert proces.stdout is not None
+        for wiersz in proces.stdout:
+            log.write(wiersz)
+            log.flush()
+            tekst = wiersz.strip()
+            if tekst.startswith("BŁĄD"):
+                ostatni_blad = tekst[:MAKS_ETAP]
+            if tekst.startswith("--") or tekst.startswith("BŁĄD"):
+                stan["etap"] = tekst.removeprefix("-- ")[:MAKS_ETAP]
+                zapisz(plik_stanu, stan)
+        kod = proces.wait()
+    zapisz(plik_stanu, {**stan, "stan": "ok" if kod == 0 else "blad", "koniec": teraz(), "kod": kod, "blad": None if kod == 0 else (ostatni_blad or f"polecenie zakończyło się kodem {kod}")})
+    os.close(deskryptor)
+    return kod
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
