@@ -142,7 +142,8 @@ export const ASYST = {
   kontroler: null,
   zaznaczenie: "",
   konto: null,
-  szczegolyPaska: false,
+  szczegolyPaska: typeof localStorage !== "undefined" && localStorage.getItem("asystent-szczegoly") !== null ? localStorage.getItem("asystent-szczegoly") === "1" : !(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 640px)").matches),
+  zapisDuzy: typeof localStorage !== "undefined" && localStorage.getItem("asystent-zapis-duzy") === "1",
   zegarKontekstu: 0,
   ostatnieOgloszenie: "",
   ostatnieDrukowanePytanie: null,
@@ -475,14 +476,29 @@ export function asystZwinPasek(zwiniety, fokus) {
 
 export function asystPrzelaczSzczegolyPaska() {
   ASYST.szczegolyPaska = !ASYST.szczegolyPaska;
+  try { localStorage.setItem("asystent-szczegoly", ASYST.szczegolyPaska ? "1" : "0"); } catch (e) { /* bez pamięci przeglądarki */ }
+  asystRysujSzczegolyPaska();
+}
+
+/* „Powiększ zapis”: okno głosowe szersze, a zapis rozmowy zajmuje większą część ekranu (do czytania odpowiedzi). */
+export function asystPrzelaczZapisDuzy() {
+  ASYST.zapisDuzy = !ASYST.zapisDuzy;
+  if (ASYST.zapisDuzy) ASYST.szczegolyPaska = true;
+  try { localStorage.setItem("asystent-zapis-duzy", ASYST.zapisDuzy ? "1" : "0"); localStorage.setItem("asystent-szczegoly", ASYST.szczegolyPaska ? "1" : "0"); } catch (e) { /* bez pamięci przeglądarki */ }
   asystRysujSzczegolyPaska();
 }
 
 export function asystRysujSzczegolyPaska() {
   id("asystent-karta").classList.toggle("asystent-ze-szczegolami", ASYST.szczegolyPaska);
+  id("asystent-karta").classList.toggle("asystent-zapis-duzy", ASYST.szczegolyPaska && ASYST.zapisDuzy);
+  const duzy = id("asystent-przelacznik-zapisu");
+  if (duzy) {
+    duzy.setAttribute("aria-pressed", ASYST.szczegolyPaska && ASYST.zapisDuzy ? "true" : "false");
+    duzy.setAttribute("aria-label", ASYST.zapisDuzy ? "Zmniejsz zapis rozmowy" : "Powiększ zapis rozmowy");
+  }
   const przycisk = id("asystent-przelacznik-szczegolow");
   przycisk.setAttribute("aria-expanded", ASYST.szczegolyPaska ? "true" : "false");
-  przycisk.setAttribute("aria-label", ASYST.szczegolyPaska ? "Schowaj szczegóły" : "Pokaż szczegóły");
+  przycisk.setAttribute("aria-label", ASYST.szczegolyPaska ? "Zmniejsz okno (schowaj zapis)" : "Pokaż zapis rozmowy");
   przycisk.setAttribute("data-opis", ASYST.szczegolyPaska ? "Chowa transkrypcję i kontekst, zostawia sam pasek sterowania." : "Pokazuje ostatnie pytanie i odpowiedź oraz to, co asystent widzi na ekranie.");
 }
 

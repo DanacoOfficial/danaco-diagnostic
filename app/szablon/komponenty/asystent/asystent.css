@@ -162,9 +162,13 @@
   .asystent-kontekst dt { color: var(--tekst-2); }
   .asystent-kontekst dd { margin: 0; color: var(--tekst-silny); overflow-wrap: anywhere; }
   .asystent-kontekst dd code { font: 0.9em/1.4 var(--kroj-mono); }
-  @media (min-width: 641px) {
-    .asystent-przelacznik-szczegolow { display: none; }
-  }
+  .asystent-karta:not(.asystent-ze-szczegolami) .asystent-szczegoly { display: none; }
+  .asystent-przelacznik-szczegolow[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .asystent-karta:not(.asystent-ze-szczegolami) #asystent-przelacznik-zapisu { display: none; }
+  .asystent-karta.asystent-zapis-duzy { width: min(760px, calc(100vw - 16px)); }
+  .asystent-karta.asystent-zapis-duzy .asystent-transkrypcja { max-height: min(62vh, calc(100dvh - 18rem)); padding: 14px 16px; }
+  .asystent-karta.asystent-zapis-duzy .asystent-transkrypcja .asystent-wiadomosc { font-size: 0.9375rem; line-height: 1.6; }
+  .asystent-karta.asystent-zapis-duzy .asystent-kontekst { display: none; }
   @media (max-width: 900px) {
     body.asystent-panel-otwarty { padding-right: 0; }
     body.asystent-panel-otwarty .asystent-powiadomienia { right: 16px; }

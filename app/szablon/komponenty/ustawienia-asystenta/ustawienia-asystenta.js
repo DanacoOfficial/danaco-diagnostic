@@ -27,6 +27,7 @@ import {
   asystPolozenieBiezace,
   asystPrzelaczRozmoweGlosowa,
   asystPrzelaczSzczegolyPaska,
+  asystPrzelaczZapisDuzy,
   asystPrzelaczTryb,
   asystPrzelaczWyciszenie,
   asystPrzerwijMowe,
@@ -1367,6 +1368,7 @@ export function asystBudujOkno() {
     asystPrzyciskIkona("przypnij", "Przypnij w rogu", "Przenosi okno do kolejnego rogu ekranu: prawy dolny, lewy dolny, lewy górny, prawy górny.", asystPrzypnijWRogu, { "data-asystent-przypnij": "" }),
     asystPrzyciskIkona("na-wierzchu", "Pasek na wierzchu", PASEK_WIERZCH_OPIS, pasekWierzchPrzelacz, { "data-pasek-wierzch-przycisk": "", "aria-pressed": "false", "aria-keyshortcuts": "Control+Alt+P" }),
     asystPrzyciskIkona("szewron", "Pokaż szczegóły", "", asystPrzelaczSzczegolyPaska, { id: "asystent-przelacznik-szczegolow", klasa: "przycisk-ikona asystent-przycisk-ikona asystent-ikona asystent-przelacznik-szczegolow", "aria-expanded": "false", "aria-controls": "asystent-szczegoly" }),
+    asystPrzyciskIkona("szewron-podwojny", "Powiększ zapis rozmowy", "Rozciąga okno i zapis rozmowy na większą część ekranu, żeby wygodnie czytać odpowiedzi; drugie kliknięcie wraca do zwykłego rozmiaru.", asystPrzelaczZapisDuzy, { id: "asystent-przelacznik-zapisu", "aria-pressed": "false" }),
     asystPrzyciskIkona("panel", "Panel boczny", "Wraca do panelu z rozmową tekstową i pełną historią.", asystPrzelaczTryb),
     asystPrzyciskIkona("zamknij", "Zwiń do paska", "Chowa okno i zostawia pływający pasek; rozmowa głosowa trwa dalej. Escape robi to samo (w czasie czytania odpowiedzi najpierw je przerywa).", () => asystZmienWidok("pasek", true)));
   okno.replaceChildren(
