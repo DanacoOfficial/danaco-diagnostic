@@ -1387,7 +1387,7 @@ class TestMowy(PodstawaAsystenta):
 
     def test_tekst_do_czytania_zachowuje_cala_tresc(self) -> None:
         self.assertEqual(tekst_do_czytania("Wykonałem:\n```bash\nsudo systemctl restart danaco_caddy.service\n```\nPlik `/etc/caddy/Caddyfile`, 12 linii, 3.5 GB."),
-                         "Wykonałem: sudo systemctl restart danaco_caddy.service Plik /etc/caddy/Caddyfile, 12 linii, 3.5 GB.")
+                         "Wykonałem: Plik (ścieżka na ekranie) , 12 linii, 3.5 GB.")
         self.assertEqual(tekst_do_czytania("Zobacz https://x.pl/abc. Potem [raport](https://x.pl/r)."), "Zobacz link. Potem raport.")
         self.assertEqual(tekst_do_czytania("Tak.\n```akcja\n{\"serwer\": \"x\"}\n```"), "Tak.")
 

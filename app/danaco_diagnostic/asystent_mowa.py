@@ -43,6 +43,10 @@ def tekst_do_czytania(tekst: str) -> str:
     tekst = re.sub(r"```akcja.*", " ", tekst, flags=re.DOTALL)
     tekst = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", tekst)
     tekst = re.sub(r"https?://\S*[^\s.,;:!?)\]]", "link", tekst)
+    tekst = re.sub(r"```.*?```", " ", tekst, flags=re.DOTALL)
+    # Kod, ścieżki i nazwy techniczne w odwrotnych apostrofach nie są czytane (słuchać się ich nie da); zostaje krótkie „(szczegół na ekranie)”.
+    tekst = re.sub(r"`[^`\n]{25,}`", " (szczegół na ekranie) ", tekst)
+    tekst = re.sub(r"(?<![\w])/[\w.@-]+(?:/[\w.@<>-]+)+/?", " (ścieżka na ekranie) ", tekst)
     tekst = re.sub(r"```[\w-]*", " ", tekst).replace("`", "").replace("**", "").replace("__", "")
     tekst = tekst.replace("|", " ").replace("–", ", ").replace("—", ", ")
     return re.sub(r"\s+", " ", tekst).strip()
