@@ -655,7 +655,29 @@ function akcjeGrupowe(lista) {
   return h("div", { klasa: "config-code-cli-akcje-grupowe", klucz: "code-cli|akcje-grupowe" },
     przycisk("Ustaw zalecane", "zalecane", "Ustawia wartość zalecaną w każdej pokazanej pozycji, która ją ma inną.", doZalecanych.map((x) => [x, x.start])),
     logiczne.length ? przycisk("Włącz wszystkie", "wlacz", "Włącza każdy pokazany przełącznik.", logiczne.map((x) => [x, true])) : null,
-    logiczne.length ? przycisk("Wyłącz wszystkie", "wylacz", "Wyłącza każdy pokazany przełącznik.", logiczne.map((x) => [x, false])) : null);
+    logiczne.length ? przycisk("Wyłącz wszystkie", "wylacz", "Wyłącza każdy pokazany przełącznik.", logiczne.map((x) => [x, false])) : null,
+    blokadyGrupowe(lista));
+}
+
+/* Zablokuj / odblokuj wszystkie: przenosi każdą pokazaną pozycję z poziomem do zasad nadrzędnych miejsca (agent ani użytkownik ich nie przesłoni) albo z powrotem. */
+function blokadyGrupowe(lista) {
+  const zPoziomem = lista.filter((x) => x.poziom && !x.blokada);
+  if (!zPoziomem.length) return null;
+  const biezacy = (x) => x.poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : x.poziom === "oba" ? null : POZIOM_MIEJSCA;
+  const docelowy = (x) => poziomDocelowy(x.p, x.poziom);
+  const doZablokowania = zPoziomem.filter((x) => docelowy(x) !== POZIOM_POLITYKI);
+  const doOdblokowania = zPoziomem.filter((x) => docelowy(x) === POZIOM_POLITYKI);
+  const ustaw = (pary, cel) => {
+    for (const x of pary) { if (cel === biezacy(x)) stanCodeCli.poziomy.delete(x.p.id); else stanCodeCli.poziomy.set(x.p.id, cel); }
+    zapiszSzkic();
+    Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
+    odswiezWidok();
+  };
+  const przycisk = (tekst, klucz, opis, pary, cel) => h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|grupowo|" + klucz, disabled: pary.length ? null : true, opis, onclick: () => ustaw(pary, cel) }, tekst + " (" + pary.length + ")");
+  return [
+    przycisk("Zablokuj wszystkie", "zablokuj", "Ustawia każdą pokazaną pozycję jako zasadę nadrzędną miejsca: ani agent, ani ustawienia użytkownika jej nie zmienią.", doZablokowania, POZIOM_POLITYKI),
+    przycisk("Odblokuj wszystkie", "odblokuj", "Przenosi każdą pokazaną pozycję z zasad nadrzędnych z powrotem do zwykłych ustawień miejsca.", doOdblokowania, POZIOM_MIEJSCA),
+  ];
 }
 
 function menuWidok(pozycje, grupy, tytuly, aktywne) {
