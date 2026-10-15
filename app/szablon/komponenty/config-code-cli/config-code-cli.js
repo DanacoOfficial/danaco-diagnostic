@@ -439,6 +439,8 @@ async function podgladZmianCodeCli(dane, pola, poziomy) {
     stanCodeCli.bladPodgladu = odp;
   }
   odswiezWidok();
+  // Podgląd z przyciskiem zapisu pokazujemy od razu, bez szukania go na stronie.
+  requestAnimationFrame(() => { const el = document.getElementById("config-code-cli-podglad"); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); const z = el.querySelector("button:not([disabled])"); if (z) z.focus({ preventScroll: true }); } });
 }
 
 function blokPodgladuCodeCli(podglad, serwerZapisu) {
