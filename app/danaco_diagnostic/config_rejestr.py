@@ -276,6 +276,8 @@ def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[s
                 if cel not in wynik:
                     wynik.append(cel)
 
+    # Zmienne wspólne wszystkich miejsc składanie dokłada do każdego miejsca, więc ich zmiana też wymaga ponownego złożenia.
+    dodaj("danaco-code-cli-config/profile/zmienne-wspolne.json")
     instrukcja = pliki.get("instrukcja.json") or {}
     wskazane = ([instrukcja["podstawa"]] if isinstance(instrukcja.get("podstawa"), str) and instrukcja["podstawa"] else []) + [
         b for b in (instrukcja.get("bloki") or []) if isinstance(b, str)]

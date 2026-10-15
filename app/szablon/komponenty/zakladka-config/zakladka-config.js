@@ -7,6 +7,7 @@ import { pobierzRaport, raportConfig } from "../../wspolne/config-dane.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
 import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { trescUruchomien } from "../config-uruchomienia/config-uruchomienia.js";
 import { trescAlarmow } from "../config-alarmy/config-alarmy.js";
 import { trescRaportu } from "../config-raport/config-raport.js";
@@ -75,6 +76,27 @@ function ostrzezeniaSerwerow(raport) {
   return niedostepne.length ? h("div", { klasa: "komunikaty", klucz: "niedostepne" }, niedostepne.map(([serwer, powod]) => komunikat("uwaga", "Serwer " + serwer + " nie przekazał raportu: " + powod, null))) : null;
 }
 
+/* Przycisk „Złóż ponownie” dla każdego serwera: akcja synchronizacji (wysłanie zmian, pobranie na drugim serwerze, złożenie miejsc, których
+   instrukcje, bloki wspólne, zmienne wspólne albo ustawienia zmieniły się od ostatniego złożenia). Serwer zapisu idzie pierwszy, bo wysyła zmiany. */
+function pasekSkladania(raport) {
+  const akcyjny = app.stan && app.stan.serwer_akcji;
+  const serwery = serweryRaportu(raport).sort((a, b) => (b === akcyjny) - (a === akcyjny));
+  if (!serwery.length) return null;
+  const kontekst = (serwer) => ({
+    serwer, akcja: "synchronizuj-konfiguracje", cel: {}, kicker: "Danaco Config", tytul: "Złożyć ponownie konfigurację miejsc na serwerze " + serwer + "?", przycisk: "Złóż ponownie",
+    fakty: [["Serwer", serwer]],
+    coSieStanie: ["Usługa wyśle zatwierdzone zmiany na GitHuba (serwer zapisu) albo je pobierze (drugi serwer).",
+      "Potem złoży od nowa każde miejsce, którego instrukcja, bloki wspólne, zmienne wspólne albo ustawienia zmieniły się od ostatniego złożenia, z próbą uruchomienia Code CLI.",
+      "Miejsce, którego próba się nie powiedzie, zostaje przy poprzedniej działającej konfiguracji."],
+    ryzyko: { poziom: "srednie", powod: "Zmienia konfigurację Code CLI używaną przez nowe sesje (trwające sesje działają dalej po staremu)." },
+    cofniecie: "Częściowo: zmiany cofa się w Danaco Config › Historia zmian i składa ponownie.", ostrzezenia: [],
+  });
+  return h("div", { klasa: "config-code-cli-akcje-grupowe", klucz: "config|skladanie" },
+    h("span", null, "Instrukcje i ustawienia zmienione poza zapisem miejsca (bloki wspólne, zmienne wspólne): "),
+    serwery.map((s) => h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "config|skladanie|" + s,
+      opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekst(s)) }, "Złóż ponownie na " + s)));
+}
+
 export function widokZakladkiConfig(t) {
   const karta = KARTY_CONFIG.find((k) => k.id === t.karta) || KARTY_CONFIG[0];
   const baza = naglowekConfig("Danaco Config", "Czy Claude na serwerach działa tak, jak mówi jego konfiguracja, i zmiana tej konfiguracji z gotowych list wyboru.");
@@ -89,7 +111,7 @@ export function widokZakladkiConfig(t) {
     statystyki: karta.id === "konfiguracja" || karta.id === "zasoby" || karta.id === "historia" || karta.id === "hooki" ? null : statystykiRaportu(r.dane),
     skrot: skrotRaportu(r.dane),
     tresc: [
-      nawigacja, ostrzezeniaSerwerow(r.dane), r.blad ? komunikat("uwaga", r.blad + " Pokazuję dane sprzed chwili.", null) : null,
+      nawigacja, pasekSkladania(r.dane), ostrzezeniaSerwerow(r.dane), r.blad ? komunikat("uwaga", r.blad + " Pokazuję dane sprzed chwili.", null) : null,
       h("div", { klasa: "zakladka-config-tresc", klucz: "tresc|" + karta.id, id: "zakladka-config-panel" }, TRESCI_KART[karta.id](r.dane)),
     ],
   });
