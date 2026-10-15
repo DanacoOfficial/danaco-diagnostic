@@ -3,7 +3,7 @@
 Dwie części. (1) Pola pliku miejsca (`SCHEMAT`) z listami wyboru: modele (lista w module i modele użyte w miejscach), narzędzia wbudowane, konta
 systemu i konta płatnika, dziedziny programów; pole ma w opisie `uklady` (`nowy`, `dawny`), bo miejsce w nowym układzie ma inne pola niż w dawnym
 (rodzaje i narzędzia MCP dawnego układu pochodzą z katalogu `profile/`). (2) Pozycje konfiguracji Code CLI z katalogu
-`danaco-code-cli-config/opcje/code-cli.json` (`opis_code_cli`), wartości bieżące i startowe dla miejsca (`pola_code_cli_miejsca`). Moduł nie zapisuje
+`danaco-code-cli-config/options/code-cli.json` (`opis_code_cli`), wartości bieżące i startowe dla miejsca (`pola_code_cli_miejsca`). Moduł nie zapisuje
 niczego na dysk.
 """
 
@@ -214,10 +214,10 @@ def sekcje_opis() -> list[dict[str, str]]:
     return [{"sekcja": s, "etykieta": OPISY_SEKCJI[s][0], "opis": OPISY_SEKCJI[s][1]} for s in SEKCJE_TRESCI]
 
 
-# ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`opcje/code-cli.json`)
+# ---------------------------------------------------------------- katalog pozycji konfiguracji Code CLI (`options/code-cli.json`)
 
-# Plik katalogu: `opcje/code-cli.json` (jedyne źródło; dawny plik zapasowy sprzed zmiany nazw nie jest już czytany).
-PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json",)
+# Plik katalogu: `options/code-cli.json` (jedyne źródło; dawny plik zapasowy sprzed zmiany nazw nie jest już czytany).
+PLIKI_KATALOGU_CODE_CLI = (Path("options") / "code-cli.json",)
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
 PRZEDROSTEK_CODE_CLI = "code-cli:"
@@ -232,7 +232,7 @@ RODZAJE_Z_POLITYKA = ("ustawienie", *RODZAJE_ZMIENNYCH)
 BEZ_PLIKU = "-"
 SCIEZKA_CALEGO_PLIKU = "(cały plik)"
 TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
-# Wartość `ustawia_silnik` pola `decyzja` (i pola `domyslna_silnika` pozycji) to klucze danych katalogu `opcje/code-cli.json` w repozytorium konfiguracji;
+# Wartość `ustawia_silnik` pola `decyzja` (i pola `domyslna_silnika` pozycji) to klucze danych katalogu `options/code-cli.json` w repozytorium konfiguracji;
 # ich nazwy zmienia etap konfiguracji Code CLI planu zmiany nazw, więc program czyta je w dotychczasowym brzmieniu.
 DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
 # Pozycje katalogu Code CLI, które w panelu są listą wyboru skilli z katalogu `skills/` (pole `lista_wyboru`: `skille` albo `polecenia`).
@@ -289,7 +289,7 @@ def czesci_sciezki_polityki(sciezka_polityki: str) -> list[str]:
 
 
 def plik_katalogu_code_cli(repozytorium: Path) -> Path:
-    """Plik katalogu Code CLI w repozytorium: `opcje/code-cli.json` (ścieżka jest zwracana także wtedy, gdy pliku nie ma, żeby komunikat ją wskazał)."""
+    """Plik katalogu Code CLI w repozytorium: `options/code-cli.json` (ścieżka jest zwracana także wtedy, gdy pliku nie ma, żeby komunikat ją wskazał)."""
     return repozytorium / PLIKI_KATALOGU_CODE_CLI[0]
 
 
@@ -420,7 +420,7 @@ def _naglowek_skilla(plik: Path) -> dict[str, str]:
 
 def skille_katalogu(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> dict[str, list[dict[str, Any]]]:
     """Listy wyboru pól `skille` i `polecenia` z katalogu `skills/` repozytorium konfiguracji: polecenie właściciela (menu po ukośniku) to skill z nagłówkiem
-    `disable-model-invocation: true` (tak go tworzy `code-cli/generuj-skille-polecen.py`) albo skill wpisany na liście `polecenia` któregoś miejsca, reszta to
+    `disable-model-invocation: true` (tak go tworzy `code-cli/generate-command-skills.py`) albo skill wpisany na liście `polecenia` któregoś miejsca, reszta to
     skille wiedzy. Pozycja: `{wartosc, etykieta, opis}`; katalog bez `SKILL.md` i dowiązania symboliczne są pomijane."""
     korzen = repozytorium / KATALOG_SKILLI
     wpisane = {n for n in polecenia_miejsc if isinstance(n, str)}

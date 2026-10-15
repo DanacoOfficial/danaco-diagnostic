@@ -76,7 +76,7 @@ for n in ("profile", "zmienne", "ustawienia", "flagi", "narzedzia", "hooki", "sk
     p = zrodlo / f"{n}.json"
     pliki[n] = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
 miejsce = pliki["profile"]
-modele = {m["nazwa"] for m in json.loads((repozytorium / "opcje" / "modele.json").read_text(encoding="utf-8"))}
+modele = {m["nazwa"] for m in json.loads((repozytorium / "options" / "modele.json").read_text(encoding="utf-8"))}
 if miejsce.get("model") not in modele:
     blad(f"{argumenty[1]}: model {miejsce.get('model')!r} spoza katalogu opcji")
 for nazwa_zmiennej, wartosc in pliki["zmienne"].get("ustaw", {}).items():
@@ -553,7 +553,7 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         super().setUp()
         zaufany_katalog_testu(self)
         self.s = SerwerNowegoUkladu(self.katalog)
-        plik = self.s.korzen / "danaco-code-cli-config" / "opcje" / "code-cli.json"
+        plik = self.s.korzen / "danaco-code-cli-config" / "options" / "code-cli.json"
         plik.write_text(serializuj(KATALOG_CODE_CLI_PROBNY), encoding="utf-8")
         git(self.s.korzen, "add", "-A")
         git(self.s.korzen, "commit", "--quiet", "-m", "Katalog Code CLI")

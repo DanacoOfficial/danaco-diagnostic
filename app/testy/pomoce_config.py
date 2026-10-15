@@ -94,7 +94,7 @@ if polecenie == "render":
     if not plik.is_file():
         blad(f"brak pliku miejsca {plik}")
     pola = json.loads(plik.read_text(encoding="utf-8"))
-    modele = {m["nazwa"] for m in json.loads((repozytorium / "opcje" / "modele.json").read_text(encoding="utf-8"))}
+    modele = {m["nazwa"] for m in json.loads((repozytorium / "options" / "modele.json").read_text(encoding="utf-8"))}
     if pola["model"] not in modele:
         blad(f"{argumenty[1]}: model {pola['model']!r} spoza katalogu opcji")
     sekcje = {}
@@ -175,9 +175,9 @@ def zbuduj_repozytorium(katalog: Path, miejsca: dict[str, dict[str, Any]] | None
     """Próbne `danaco-config` z `danaco-code-cli-config` (opcje, profil, miejsca) jako repozytorium git na gałęzi main z jednym zatwierdzeniem."""
     korzen = katalog / "danaco-config"
     repozytorium = korzen / "danaco-code-cli-config"
-    zapisz_json(repozytorium / "opcje" / "modele.json", MODELE)
-    zapisz_json(repozytorium / "opcje" / "narzedzia.json", NARZEDZIA)
-    zapisz_json(repozytorium / "opcje" / "mcp" / "danaco-programy.json", {"type": "stdio", "command": "/usr/bin/python3", "args": ["{danaco_config}/mcp.py"]})
+    zapisz_json(repozytorium / "options" / "modele.json", MODELE)
+    zapisz_json(repozytorium / "options" / "narzedzia.json", NARZEDZIA)
+    zapisz_json(repozytorium / "options" / "mcp" / "danaco-programy.json", {"type": "stdio", "command": "/usr/bin/python3", "args": ["{danaco_config}/mcp.py"]})
     zapisz_json(repozytorium / "profile" / "asystent-aplikacji" / "profil.json", {"opis": "Rozmowa użytkownika aplikacji z modelem.", "argumenty": ["-p"], "ustawienia": {}})
     (repozytorium / "README.md").write_text("# konfiguracja\n", encoding="utf-8")
     for identyfikator, pola in (miejsca if miejsca is not None else {"diagnostic/asystent": MIEJSCE_ASYSTENT}).items():
