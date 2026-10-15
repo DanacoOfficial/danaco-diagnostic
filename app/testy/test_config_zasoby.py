@@ -23,7 +23,7 @@ class DozwoloneSciezki(unittest.TestCase):
 
     def test_blok_zna_jawna_liste_zrodel(self) -> None:
         for dobra in ("danaco-system-prompt-config/common/podstawa-sesji-wlasciciela.md", "danaco-server-config/rules/session-rules/danaco-server.md", "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
-                      "danaco-code-cli-config/managed/danaco-nexus/CLAUDE.md"):
+                      "danaco-code-cli-config/managed/danaco-nexus/danaco-official-instructions.md"):
             config_zakres.sprawdz_sciezke("blok", dobra)
         with self.assertRaises(BladAkcji):
             config_zakres.sprawdz_sciezke("blok", "danaco-server-config/rules/inny.md")

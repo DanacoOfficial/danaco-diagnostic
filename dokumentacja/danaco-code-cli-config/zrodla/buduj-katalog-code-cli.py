@@ -366,6 +366,11 @@ def main() -> None:
         if p["rodzaj"] == "zdarzenie_hooka" and p["nazwa"] in HOOKI_STARTOWE:
             # Hooki z punktu I-12 dodaje sesjom właściciela `hooki.json` (dodatkowe); start jest listą w zapisie JSON.
             start_wl = json.dumps(HOOKI_STARTOWE[p["nazwa"]], ensure_ascii=False, separators=(",", ":"))
+        if p["rodzaj"] == "ustawienie" and p["nazwa"] in ("permissions", "permissions.allow"):
+            # Reguły serwerów MCP (`mcp__…`) wylicza składanie z narzedzia.json (pole mcp), a walidator składania odrzuca je
+            # w ustawienia.json; start z takimi regułami kończyłby zapis z panelu odmową, więc pozycja zostaje bez startu.
+            start_wl = None if isinstance(start_wl, str) and "mcp__" in start_wl else start_wl
+            start_apl = None if isinstance(start_apl, str) and "mcp__" in start_apl else start_apl
         for kierunek in ("wlasciciel", "aplikacje"):
             # Uwaga właściciela opisująca zamiar (np. „domyslnie: nazwa sesji ma byc numerem id sesji”) nie jest wartością.
             wartosc = start_wl if kierunek == "wlasciciel" else start_apl

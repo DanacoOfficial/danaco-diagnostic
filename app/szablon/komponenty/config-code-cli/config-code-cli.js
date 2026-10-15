@@ -198,6 +198,16 @@ function opcjeWyboru(p) {
   return opcje.map((o) => (o && typeof o === "object" ? { wartosc: String(o.wartosc), etykieta: o.etykieta || String(o.wartosc) } : { wartosc: String(o), etykieta: String(o) }));
 }
 
+const LISTY_UPRAWNIEN = ["allow", "deny", "ask"];
+
+/* Reguły mcp__… wpisane w permissions (cały obiekt) albo w permissions.allow / .deny / .ask. */
+function regulyMcpWUprawnieniach(p, json) {
+  let listy = [];
+  if (p.id === "ustawienie:permissions" && json && typeof json === "object" && !Array.isArray(json)) listy = LISTY_UPRAWNIEN.map((k) => json[k]);
+  else if (LISTY_UPRAWNIEN.some((k) => p.id === "ustawienie:permissions." + k)) listy = [json];
+  return listy.filter(Array.isArray).flat().filter((r) => typeof r === "string" && r.startsWith("mcp__"));
+}
+
 function bladWartosci(p, w) {
   if (w === null || w === undefined) return null;
   if (p.typ === "liczba") {
@@ -214,6 +224,9 @@ function bladWartosci(p, w) {
       if (p.typ === "json") return "Wpisana wartość ma błąd składni i nie da się jej odczytać (" + e.message + ").";
     }
   }
+  // Reguły serwerów MCP (mcp__…) składanie wylicza samo z listy narzędzi miejsca i odrzuca je w ustawieniach, więc błąd widać od razu, nie przy zapisie.
+  const regulyMcp = regulyMcpWUprawnieniach(p, json);
+  if (regulyMcp.length) return "Zgód na narzędzia serwerów MCP (" + regulyMcp.slice(0, 3).join(", ") + (regulyMcp.length > 3 ? " i inne" : "") + ") nie wpisuje się tutaj: dopisują się same z listy w polu „Serwery MCP” (narzedzia_mcp). Usuń reguły zaczynające się od mcp__.";
   for (const z of tablica(p.zakazane_wartosci)) {
     if (!z || typeof z !== "object") continue;
     if ("rowna" in z && String(w) === String(z.rowna)) return "Wartość zakazana: " + (z.opis || "katalog Code CLI jej nie dopuszcza.");
@@ -435,8 +448,14 @@ function ustawiona(x) {
   return !(w === null || w === undefined || (x.p.rodzaj === "narzedzie" && w === false));
 }
 
+/* Brak wartości startowej w katalogu (`start` null) to brak zalecenia, a nie zalecenie usunięcia klucza: taka pozycja nie wymaga uwagi
+   i nie bierze udziału w „Ustaw zalecane” (inaczej przycisk czyściłby skille, polecenia czy instrukcję miejsca). */
+function maZalecana(start) {
+  return start !== null && start !== undefined;
+}
+
 function rozniSieOdZalecanej(x) {
-  return !x.blokada && x.p.decyzja === "ustawic" && !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start));
+  return !x.blokada && x.p.decyzja === "ustawic" && maZalecana(x.start) && !rowne(wartoscDoWyslania(x.p, x.biezaca), wartoscDoWyslania(x.p, x.start));
 }
 
 function wymagaUwagi(x) {
@@ -520,10 +539,10 @@ function pozycjaWidok(x) {
         blokada ? plakietka("neutralna", "Zablokowana", null) : null),
       h("div", { klasa: "config-code-cli-sterowanie" }, p.typ === "wybor" ? kontrolka(opcjeZeSkutkiem(p), w, biezaca, blokada, idOpisu) : kontrolka(p, w, biezaca, blokada, idOpisu)),
       h("div", { klasa: "config-code-cli-zalecana" },
-        h("span", null, "Zalecane: ", h("strong", null, pokazPozycje(p, start))),
+        h("span", null, "Zalecane: ", h("strong", null, maZalecana(start) ? pokazPozycje(p, start) : "(katalog nie podaje)")),
         // Pozycja z blokadą nie ma przycisków: nic w niej nie zmienisz, a powód blokady stoi pod wierszem.
         blokada ? null : h("button", {
-          type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|start|" + p.id, disabled: blokada || jakZalecana ? true : null,
+          type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|start|" + p.id, disabled: blokada || jakZalecana || !maZalecana(start) ? true : null,
           etykieta: "Ustaw zalecaną wartość: " + p.nazwa, opis: "Ustawia wartość zalecaną dla tego rodzaju miejsca (brak wartości oznacza usunięcie klucza).", onclick: () => ustaw(p, biezaca, start),
         }, "Ustaw zalecaną"),
         blokada ? null : h("button", {
@@ -557,7 +576,7 @@ function ustawWiele(pary) {
 
 function akcjeGrupowe(lista) {
   const edytowalne = lista.filter((x) => !x.blokada && !(x.p.lista_wyboru && tablica(x.p.opcje).length));
-  const doZalecanych = edytowalne.filter((x) => !rowne(wartoscDoWyslania(x.p, stanCodeCli.zmiany.has(x.p.id) ? stanCodeCli.zmiany.get(x.p.id) : x.biezaca), wartoscDoWyslania(x.p, x.start)));
+  const doZalecanych = edytowalne.filter((x) => maZalecana(x.start) && !rowne(wartoscDoWyslania(x.p, stanCodeCli.zmiany.has(x.p.id) ? stanCodeCli.zmiany.get(x.p.id) : x.biezaca), wartoscDoWyslania(x.p, x.start)));
   const logiczne = edytowalne.filter((x) => x.p.typ === "logiczny");
   const przycisk = (tekst, klucz, opis, pary) => h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|grupowo|" + klucz, disabled: pary.length ? null : true, opis, onclick: () => ustawWiele(pary) }, tekst + " (" + pary.length + ")");
   return h("div", { klasa: "config-code-cli-akcje-grupowe", klucz: "code-cli|akcje-grupowe" },

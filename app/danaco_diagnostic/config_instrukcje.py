@@ -29,7 +29,7 @@ ZAKRESY_GENERATORA = "konta,admin,agent,diagnostic"
 GENEROWANE = {
     "zasady-danaco-nexus.md": {
         "zasady": "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
-        "instrukcja": f"{KATALOG_CODE_CLI}/managed/danaco-nexus/CLAUDE.md",
+        "instrukcja": f"{KATALOG_CODE_CLI}/managed/danaco-nexus/danaco-official-instructions.md",
     },
 }
 GENERATOR = f"{KATALOG_CODE_CLI}/deploy/danaco-official-compose-instructions.py"

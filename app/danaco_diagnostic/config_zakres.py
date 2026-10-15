@@ -42,7 +42,7 @@ KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
 ZRODLA_BLOKOW = (
     "danaco-server-config/rules/session-rules/danaco-server.md",
     "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
-    f"{KATALOG_CODE_CLI}/managed/danaco-nexus/CLAUDE.md",
+    f"{KATALOG_CODE_CLI}/managed/danaco-nexus/danaco-official-instructions.md",
 )
 DOZWOLONE = {
     "instrukcja": (
