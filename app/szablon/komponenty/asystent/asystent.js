@@ -629,7 +629,7 @@ export function asystRysujRozmowe() {
   asystRysujTranskrypcje();
 }
 
-/* Okno głosowe pokazuje tylko ostatnią parę: pytanie i odpowiedź. Pełna historia zostaje w panelu bocznym. */
+/* Okno głosowe pokazuje tę samą rozmowę co panel czatu (ostatnie 40 wiadomości). */
 export function asystRysujTranskrypcje() {
   const miejsce = id("asystent-transkrypcja");
   const ostatnia = (rola) => ASYST.wiadomosci.filter((w) => w.rola === rola).slice(-1)[0];
@@ -639,8 +639,12 @@ export function asystRysujTranskrypcje() {
   const przyDole = ASYST.ostatnieDrukowanePytanie !== pytanie || miejsce.scrollHeight - miejsce.scrollTop - miejsce.clientHeight < 80;
   ASYST.ostatnieDrukowanePytanie = pytanie;
   const przewiniecie = miejsce.scrollTop;
-  miejsce.replaceChildren(...(pytanie && odpowiedz
-    ? [h("p", { klasa: "asystent-pytanie" }, h("span", { klasa: "k-etykieta" }, "Pytanie"), pytanie.tekst), asystZbudujWiadomosc(odpowiedz)]
+  // Ta sama rozmowa co w oknie czatu: ostatnie wiadomości obu stron (głosowe i pisane), od najstarszej.
+  const zapis = ASYST.wiadomosci.slice(-40);
+  miejsce.replaceChildren(...(pytanie || odpowiedz
+    ? zapis.map((w) => w.rola === "uzytkownik"
+      ? h("p", { klasa: "asystent-pytanie" }, h("span", { klasa: "k-etykieta" }, "Ty"), w.tekst)
+      : asystZbudujWiadomosc(w))
     : [h("p", { klasa: "asystent-pusto-krotko" }, "Naciśnij mikrofon i zadaj pytanie.")]));
   miejsce.scrollTop = przyDole ? miejsce.scrollHeight : przewiniecie;
 }
