@@ -453,6 +453,20 @@ def _dodaj_listy_skilli(pola: list[dict[str, Any]], repozytorium: Path, poleceni
         opis["lista_wyboru"], opis["opcje"] = rodzaj, skille[rodzaj]
 
 
+PLIK_ZMIENNYCH_WSPOLNYCH = Path("profile") / "zmienne-wspolne.json"
+
+
+def zmienne_wspolne(repozytorium: Path) -> dict[str, str]:
+    """Zmienne środowiska wspólne wszystkich miejsc (`profile/zmienne-wspolne.json`, pole `ustaw`); składanie dokłada je do `zmienne.json` każdego miejsca,
+    więc panel pokazuje je jako ustawione. Brak albo błąd pliku to brak zmiennych wspólnych (składanie samo zgłosi błąd pliku)."""
+    try:
+        dane = json.loads((repozytorium / PLIK_ZMIENNYCH_WSPOLNYCH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    ustaw = dane.get("ustaw") if isinstance(dane, dict) else None
+    return {k: v for k, v in ustaw.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(ustaw, dict) else {}
+
+
 def opis_code_cli(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> dict[str, Any]:
     """Sekcja Code CLI katalogu: opisy pól `code-cli:<id>`, grupy w kolejności katalogu (z polskim `tytul` z pola `grupy` katalogu, gdy jest)
     i powód, gdy katalogu brak. `polecenia_miejsc` to nazwy z list `polecenia` w `skille.json` miejsc (źródło listy wyboru poleceń obok katalogu skilli)."""
@@ -478,6 +492,7 @@ def opis_code_cli(repozytorium: Path, polecenia_miejsc: Iterable[str] = ()) -> d
     return {
         "dostepny": blad is None, "powod": blad, "plik": str(plik_katalogu_code_cli(repozytorium)),
         "wersja_code_cli": metryka.get("wersja_cli"), "grupy": list(grupy.values()), "tematy": metryka.get("tematy") or [], "pola": pola, "pominiete": pominiete,
+        "zmienne_wspolne": zmienne_wspolne(repozytorium),
     }
 
 
@@ -573,6 +588,12 @@ def pola_code_cli_miejsca(code_cli: dict[str, Any], miejsce: dict[str, Any]) -> 
         wpis = {k: v for k, v in opis.items() if k != "starty"}
         wpis["rodzaj_miejsca"] = rodzaj
         wpis["wartosc"] = wartosc_pola_code_cli(opis, pliki)
+        wspolna = (code_cli.get("zmienne_wspolne") or {}).get(opis["nazwa"]) if opis.get("rodzaj") in ("zmienna", "zmienna_ogolna") else None
+        if wspolna is not None:
+            # Zmienna wspólna wszystkich miejsc działa w tym miejscu, choć nie ma jej w plikach miejsca: panel pokazuje ją jako ustawioną.
+            wpis["wspolna"] = wspolna
+            if wpis["wartosc"] is None:
+                wpis["wartosc"] = _na_typ_pola(opis, wspolna)
         if opis.get("sciezka_polityki"):
             wpis["poziom"] = poziom_pola_code_cli(opis, pliki)
         wpis["start"], uwaga = config_zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))

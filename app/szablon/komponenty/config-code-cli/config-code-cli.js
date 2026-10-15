@@ -550,7 +550,9 @@ function pozycjaWidok(x) {
           etykieta: "Usuń: " + p.nazwa, opis: "Usuwa klucz z pliku miejsca; Code CLI użyje wtedy swojej wartości domyślnej.", onclick: () => ustaw(p, biezaca, null),
         }, "Usuń"))),
     objasnienie(p, w, idOpisu),
-    poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
+    p.wspolna !== undefined && p.wspolna !== null
+      ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|wspolna|" + p.id }, "Ustawiona dla wszystkich miejsc (zmienne wspólne, profile/zmienne-wspolne.json): ", h("strong", null, String(p.wspolna)), ". Zmiana tutaj nadpisze ją tylko w tym miejscu; zasadą nadrzędną miejsca być nie może.")
+      : poziom ? h("p", { klasa: "config-code-cli-poziomy", klucz: "code-cli|poziomy|" + p.id }, poziomWidok(p, poziom, blokada)) : null,
     blokada ? h("p", { klasa: "config-code-cli-powod" }, blokada) : null,
     blokada && p.zrodlo_id && indeksPozycji.has(p.zrodlo_id) ? h("p", { klasa: "config-code-cli-zrodlo", klucz: "code-cli|zrodlo|" + p.id }, h("button", {
       type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|zrodlo-przycisk|" + p.id, etykieta: "Przejdź do pola: " + p.zrodlo_nazwa,

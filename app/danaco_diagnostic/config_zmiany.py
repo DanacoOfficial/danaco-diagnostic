@@ -673,6 +673,8 @@ def zastosuj_code_cli(pliki: dict[str, Any], zmiany: Any, code_cli: dict[str, An
             raise _zle(f"Pozycja „{opis['etykieta']}”: wybierz zapis w ustawieniach miejsca („{POZIOM_MIEJSCA}”) albo w zasadach nadrzędnych miejsca („{POZIOM_POLITYKI}”).")
         if poziom == POZIOM_POLITYKI and not opis.get("sciezka_polityki"):
             raise _odmowa(f"Pozycja „{opis['etykieta']}” nie może być w zasadach nadrzędnych miejsca: ustawia się ją tylko w ustawieniach miejsca.")
+        if poziom == POZIOM_POLITYKI and opis["nazwa"] in (code_cli.get("zmienne_wspolne") or {}) and opis.get("rodzaj") in ("zmienna", "zmienna_ogolna"):
+            raise _odmowa(f"Zmienna „{opis['nazwa']}” jest ustawiona dla wszystkich miejsc (profile/zmienne-wspolne.json), więc nie może być zasadą nadrzędną miejsca: byłaby w dwóch plikach naraz. Zostaw ją w ustawieniach miejsca (wyłącz „Jako zasada nadrzędna miejsca”).")
         z_polityka = bool(opis.get("sciezka_polityki"))
         bylo, poziom_bylo = wartosc_pola_code_cli(opis, nowe), poziom_pola_code_cli(opis, nowe)
         if adres in zmiany:
