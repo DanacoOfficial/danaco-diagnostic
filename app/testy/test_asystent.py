@@ -520,6 +520,17 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
                          {k: v for k, v in miejsce["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"})
         self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command danaco-official/asystent\n")
 
+    def test_instrukcja_miejsca_zastepuje_a_instrukcja_programu_jest_dopisana(self) -> None:
+        miejsce = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        plik_miejsca = str(self.katalog_miejsca / "instrukcja.txt")
+        zapisz_mock_code_cli(self.mock_code_cli, {**miejsce, "argumenty": [*miejsce["argumenty"][:2], "--system-prompt-file", plik_miejsca, *miejsce["argumenty"][2:]]})
+        self.zdarzenia()
+        argumenty = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["argumenty"]
+        self.assertEqual(argumenty.count("--system-prompt-file"), 1)
+        self.assertEqual(argumenty[argumenty.index("--system-prompt-file") + 1], plik_miejsca)
+        self.assertEqual(argumenty[argumenty.index("--append-system-prompt-file") + 1], str(self.katalog / "asystent" / "instrukcja.txt"))
+        self.assertEqual(argumenty[:len(miejsce["argumenty"])], miejsce["argumenty"])
+
     def test_miejsce_z_ustawien_wskazuje_polecenie(self) -> None:
         self.u = self.ustawienia(miejsce="diagnostic/asystent-proba")
         self.zdarzenia()
@@ -645,7 +656,9 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_niepoprawne_polecenie_miejsca_to_blad_bez_uruchomienia(self) -> None:
         poprawne = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
         przypadki = {
-            "instrukcja z repozytorium": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "/x/instrukcja.txt"]},
+            "instrukcja względna": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "instrukcja.txt"]},
+            "instrukcja dwa razy": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "/x/a.txt", "--system-prompt-file", "/x/b.txt"]},
+            "instrukcja wprost": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt", "tekst"]},
             "zmienne bez wartości": {**poprawne, "zmienne": {**poprawne["zmienne"], "DANACO_INNE": "<do uzupełnienia>"}},
             "brak programu": {**poprawne, "program": str(self.katalog / "brak-claude")},
             "brak konta": {**poprawne, "jednostka": ["RuntimeMaxSec=930"]},

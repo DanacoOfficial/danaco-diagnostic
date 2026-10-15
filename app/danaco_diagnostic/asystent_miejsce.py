@@ -2,8 +2,9 @@
 
 Program, argumenty, zmienne środowiska i właściwości jednostki pochodzą z konfiguracji złożonej miejsca w `danaco-config`
 (profil wzorcowy `asystent-aplikacji` z plikiem miejsca). Program diagnostyczny dokłada tylko to, co zależy od rozmowy: plik instrukcji
-(instrukcją zarządza okno ustawień, `tresc.zrodlo: aplikacja`), identyfikator sesji i katalog konfiguracji Claude Code. Gdy polecenia
-miejsca nie da się pobrać, asystent nie startuje: nie ma drugiej, zapasowej konfiguracji w programie.
+z okna ustawień, identyfikator sesji i katalog konfiguracji Claude Code. Instrukcja miejsca w sposobie `zastap` przychodzi jako
+`--system-prompt-file`; wtedy instrukcja programu jest do niej dopisywana. Gdy polecenia miejsca nie da się pobrać, asystent nie
+startuje: nie ma drugiej, zapasowej konfiguracji w programie.
 """
 
 import json
@@ -24,7 +25,9 @@ PREFIKS_BLEDU_CODE_CLI = "danaco-code-cli: "
 ZMIENNA_KATALOGU_KONFIGURACJI = "CLAUDE_CONFIG_DIR"
 ZMIENNA_PROJEKTU = "CLAUDE_CODE_PROJECT_DIR_NAME"
 # Argumenty, które dokłada program; w poleceniu miejsca oznaczałyby drugie źródło instrukcji albo sesji.
-ARGUMENTY_PROGRAMU = ("--system-prompt-file", "--system-prompt", "--append-system-prompt", "--session-id", "--resume", "--continue")
+ARGUMENTY_PROGRAMU = ("--system-prompt", "--append-system-prompt", "--session-id", "--resume", "--continue")
+# Instrukcja miejsca złożona w sposobie `zastap`; program wyjmuje ją z argumentów i podaje sam przed swoją instrukcją.
+ARGUMENT_INSTRUKCJI_MIEJSCA = "--system-prompt-file"
 # Składanie ustawia RuntimeMaxSec jako limit odpowiedzi z profilu plus ten zapas na zakończenie procesu.
 ZAPAS_JEDNOSTKI_S = 30
 # Wartość może zawierać spacje (np. CapabilityBoundingSet=CAP_A CAP_B), ale nie nowy wiersz.
@@ -48,6 +51,7 @@ class PolecenieMiejsca:
     argumenty: tuple[str, ...]
     zmienne: tuple[tuple[str, str], ...]
     jednostka: tuple[str, ...]
+    instrukcja: str | None = None
 
     def argument(self, nazwa: str) -> str | None:
         """Wartość flagi z argumentów (`--model x` daje `x`); `None`, gdy flagi nie ma."""
@@ -121,16 +125,30 @@ def z_danych(dane: Any, miejsce: str) -> PolecenieMiejsca:
         raise _blad_danych(miejsce, "właściwości jednostki nie mają postaci Nazwa=wartość")
     sporne = sorted(set(argumenty) & set(ARGUMENTY_PROGRAMU))
     if sporne:
-        raise _blad_danych(miejsce, f"argumenty {', '.join(sporne)} ustawia program diagnostyczny (instrukcją zarządza okno ustawień, tresc.zrodlo: aplikacja)")
+        raise _blad_danych(miejsce, f"argumenty {', '.join(sporne)} ustawia program diagnostyczny (instrukcją programu zarządza okno ustawień)")
+    argumenty, instrukcja = _wyjmij_instrukcje(argumenty, miejsce)
     nieustawione = sorted(k for k, v in zmienne.items() if v.startswith("<") and k != ZMIENNA_KATALOGU_KONFIGURACJI)
     if nieustawione:
         raise _blad_danych(miejsce, f"zmienne bez wartości, których program nie ustawia: {', '.join(nieustawione)}")
-    wynik = PolecenieMiejsca(miejsce, program, tuple(argumenty), tuple(sorted(zmienne.items())), tuple(jednostka))
+    wynik = PolecenieMiejsca(miejsce, program, tuple(argumenty), tuple(sorted(zmienne.items())), tuple(jednostka), instrukcja)
     if not wynik.konto:
         raise _blad_danych(miejsce, "jednostka nie wskazuje konta (User=)")
     if not os.access(program, os.X_OK):
         raise BladMiejsca(f"Program Claude Code miejsca {miejsce} ({program}) nie istnieje albo nie jest wykonywalny.", f"polecenie miejsca {miejsce}: brak programu {program}")
     return wynik
+
+
+def _wyjmij_instrukcje(argumenty: list[str], miejsce: str) -> tuple[list[str], str | None]:
+    """Zdejmuje z argumentów `--system-prompt-file <ścieżka>` miejsca; plik czyta Code CLI na koncie miejsca, nie usługa."""
+    if ARGUMENT_INSTRUKCJI_MIEJSCA not in argumenty:
+        return argumenty, None
+    if argumenty.count(ARGUMENT_INSTRUKCJI_MIEJSCA) > 1:
+        raise _blad_danych(miejsce, f"argument {ARGUMENT_INSTRUKCJI_MIEJSCA} występuje więcej niż raz")
+    indeks = argumenty.index(ARGUMENT_INSTRUKCJI_MIEJSCA)
+    sciezka = argumenty[indeks + 1] if indeks + 1 < len(argumenty) else ""
+    if not os.path.isabs(sciezka):
+        raise _blad_danych(miejsce, f"argument {ARGUMENT_INSTRUKCJI_MIEJSCA} nie wskazuje bezwzględnej ścieżki pliku instrukcji")
+    return argumenty[:indeks] + argumenty[indeks + 2:], sciezka
 
 
 def _powod(tekst: str) -> str:

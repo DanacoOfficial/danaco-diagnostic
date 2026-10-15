@@ -1097,7 +1097,12 @@ class Asystent:
         (katalog / DAWNY_PLIK_USTAWIEN_CLI).unlink(missing_ok=True)
         konfiguracja = self.przygotuj_dane(ustawienia, miejsce)
         self._zapomnij_przeterminowana_sesje(stan_rozmowy, konfiguracja)
-        argumenty += ["--system-prompt-file", str(katalog / "instrukcja.txt"), "--resume" if stan_rozmowy["rozpoczeta"] else "--session-id", str(stan_rozmowy["sesja"])]
+        if miejsce.instrukcja:
+            # Sposób `zastap`: instrukcja miejsca zastępuje domyślną, a instrukcja programu (stan, naprawy) idzie po niej.
+            argumenty += ["--system-prompt-file", miejsce.instrukcja, "--append-system-prompt-file", str(katalog / "instrukcja.txt")]
+        else:
+            argumenty += ["--system-prompt-file", str(katalog / "instrukcja.txt")]
+        argumenty += ["--resume" if stan_rozmowy["rozpoczeta"] else "--session-id", str(stan_rozmowy["sesja"])]
         skrot = skrot_stanu(_dane_stanu(stan), zapytanie.ekran.get("trasa"))
         zalaczniki = self._zalaczniki().sciezki(rozmowa, zapytanie.zalaczniki)
         parametry = {
