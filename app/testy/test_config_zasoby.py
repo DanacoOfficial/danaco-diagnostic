@@ -22,7 +22,7 @@ class DozwoloneSciezki(unittest.TestCase):
                 config_zakres.sprawdz_sciezke("instrukcja", zla)
 
     def test_blok_zna_jawna_liste_zrodel(self) -> None:
-        for dobra in ("danaco-system-prompt-config/wspolne/podstawa-sesji-wlasciciela.md", "danaco-server-config/rules/session-rules/danaco-server.md", "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
+        for dobra in ("danaco-system-prompt-config/common/podstawa-sesji-wlasciciela.md", "danaco-server-config/rules/session-rules/danaco-server.md", "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
                       "danaco-code-cli-config/managed/danaco-nexus/CLAUDE.md"):
             config_zakres.sprawdz_sciezke("blok", dobra)
         with self.assertRaises(BladAkcji):
@@ -57,7 +57,7 @@ class PodstawaInstrukcji(unittest.TestCase):
     def test_wlasny_plik_zostaje_a_wspolny_jest_zastepowany_wlasnym(self) -> None:
         wlasny = "danaco-system-prompt-config/wlasciciel/admin-terminal/dopisek.md"
         self.assertEqual(config_instrukcje.cel_podstawy("wlasciciel", "admin-terminal", wlasny), wlasny)
-        self.assertEqual(config_instrukcje.cel_podstawy("wlasciciel", "admin-terminal", "danaco-system-prompt-config/wspolne/podstawa-sesji-wlasciciela.md"),
+        self.assertEqual(config_instrukcje.cel_podstawy("wlasciciel", "admin-terminal", "danaco-system-prompt-config/common/podstawa-sesji-wlasciciela.md"),
                          "danaco-system-prompt-config/wlasciciel/admin-terminal/instrukcja.md")
         self.assertEqual(config_instrukcje.cel_podstawy("wlasciciel", "admin-terminal", ""), "danaco-system-prompt-config/wlasciciel/admin-terminal/instrukcja.md")
 

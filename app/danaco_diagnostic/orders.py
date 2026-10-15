@@ -7,7 +7,7 @@
   zleceń, zespół to agenci jednej sesji (źródło `agenci`);
 - sprawy „czeka na Danaco Official”: `<cache>/system/work-decisions/*.json` (wersja 1: panel tylko pokazuje; rozstrzygnięcie w oknie sesji).
 
-Sterowanie nie powiela logiki silnika: zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia `agenci_w_tle.py` (`danaco-config/danaco-mcp-programs-config`) uruchamiane przez
+Sterowanie nie powiela logiki silnika: zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia `background_agents.py` (`danaco-config/danaco-mcp-programs-config`) uruchamiane przez
 `systemd-run --uid=<konto agenta>` (katalog agenta należy do konta sesji zlecającej). Start nowego zlecenia wymaga sesji Code CLI zlecającej (powiadomienie agenta głównego o wyniku,
 tryby `/agent-…`), więc panel zapisuje go jako pozycję kolejki dla silnika (`data/orders/queue/<id>.json`), a nie uruchamia podagenta sam. Moduł nie ma własnego stanu zlecenia.
 Programy zewnętrzne uruchamia jedna funkcja `uruchom`, którą testy podmieniają.
@@ -422,11 +422,11 @@ def slad(cache: Path, identyfikator_sesji: str, nr: Any, od: Any = None) -> dict
     return {"id": id_agenta(konto, sesja, numer), "zdarzenia": zdarzenia[-MAKS_WIERSZY_SLADU:], "przesuniecie": rozmiar}
 
 
-# --- silnik zespołu: wywołania funkcji agenci_w_tle ------------------------------------------------------------------------
+# --- silnik zespołu: wywołania funkcji background_agents ------------------------------------------------------------------------
 
 def silnik() -> Path | None:
-    """Plik modułu `agenci_w_tle.py` tego serwera (jest tam, gdzie leży `danaco-config`); `None`, gdy go nie ma."""
-    sciezka = Path(os.environ.get("DANACO_DIAGNOSTIC_SILNIK_AGENTOW", f"/{SERWER}/danaco-config/danaco-mcp-programs-config/agenci_w_tle.py"))
+    """Plik modułu `background_agents.py` tego serwera (jest tam, gdzie leży `danaco-config`); `None`, gdy go nie ma."""
+    sciezka = Path(os.environ.get("DANACO_DIAGNOSTIC_SILNIK_AGENTOW", f"/{SERWER}/danaco-config/danaco-mcp-programs-config/background_agents.py"))
     return sciezka if sciezka.is_file() else None
 
 
@@ -434,7 +434,7 @@ def polecenie_silnika(konto: str, polecenie: str, sesja: str, nr: int, *argument
     """Funkcja silnika (`lista|podglad|napisz|zatrzymaj|wstrzymaj|wznow`) na koncie agenta: `systemd-run --uid` daje te same prawa co sesja zlecająca, a jednostka jest jednorazowa."""
     plik = silnik()
     if plik is None:
-        raise BladZlecen("cel-niedozwolony", "Na tym serwerze nie ma silnika agentów w tle (agenci_w_tle.py).")
+        raise BladZlecen("cel-niedozwolony", "Na tym serwerze nie ma silnika agentów w tle (background_agents.py).")
     argv = ["systemd-run", f"--uid={konto}", f"--gid={konto}", "--pipe", "--wait", "--collect", "--quiet", "--property=WorkingDirectory=/", "--setenv=PYTHONDONTWRITEBYTECODE=1",
             "/usr/bin/python3", "-I", str(plik), polecenie, sesja, str(nr), *argumenty]
     kod, wyjscie, blad = uruchom(argv, czas_s)

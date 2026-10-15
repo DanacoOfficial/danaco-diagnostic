@@ -237,7 +237,7 @@ class Slad(Podstawa):
 class Silnik(Podstawa):
     def setUp(self) -> None:
         super().setUp()
-        self.plik = Path(self.cache).parent / "agenci_w_tle.py"
+        self.plik = Path(self.cache).parent / "background_agents.py"
         self.plik.write_text("# atrapa\n", encoding="utf-8")
         mock.patch.dict(os.environ, {"DANACO_DIAGNOSTIC_SILNIK_AGENTOW": str(self.plik)}).start()
         self.addCleanup(mock.patch.stopall)
@@ -342,7 +342,7 @@ class Nadzor(Podstawa):
 class AkcjeZlecen(Podstawa):
     def setUp(self) -> None:
         super().setUp()
-        self.plik = Path(self.cache).parent / "agenci_w_tle.py"
+        self.plik = Path(self.cache).parent / "background_agents.py"
         self.plik.write_text("# atrapa\n", encoding="utf-8")
         mock.patch.dict(os.environ, {"DANACO_DIAGNOSTIC_SILNIK_AGENTOW": str(self.plik)}).start()
         mock.patch.object(orders, "CACHE", self.cache).start()

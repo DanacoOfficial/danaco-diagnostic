@@ -50,7 +50,7 @@ DOZWOLONE = {
         re.compile(rf"^{KATALOG_MIEJSCA}/instrukcja\.json\Z"),
     ),
     "blok": (
-        re.compile(rf"^{KATALOG_PROMPT}/wspolne/{NAZWA}\.md\Z"),
+        re.compile(rf"^{KATALOG_PROMPT}/common/{NAZWA}\.md\Z"),
         *(re.compile("^" + re.escape(z) + r"\Z") for z in ZRODLA_BLOKOW),
     ),
     "mcp": (re.compile(rf"^{KATALOG_MIEJSCA}/narzedzia\.json\Z"),),

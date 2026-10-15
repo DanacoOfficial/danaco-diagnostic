@@ -134,7 +134,7 @@ def _koszt(agenci: list[dict[str, Any]]) -> str:
 
 def _wymagaj_silnika() -> None:
     if orders.silnik() is None:
-        raise BladAkcji("cel-niedozwolony", "Na tym serwerze nie ma silnika agentów w tle (agenci_w_tle.py).")
+        raise BladAkcji("cel-niedozwolony", "Na tym serwerze nie ma silnika agentów w tle (background_agents.py).")
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:

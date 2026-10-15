@@ -18,14 +18,14 @@ from .uwierzytelnianie import BladAkcji
 
 SPOSOBY = ("zastap", "dopisz")
 DROGI = ("flaga", "hook")
-PODSTAWA_WSPOLNA = f"{KATALOG_PROMPT}/wspolne/podstawa-sesji-danaco-official.md"
-KATALOG_BLOKOW = f"{KATALOG_PROMPT}/wspolne"
+PODSTAWA_WSPOLNA = f"{KATALOG_PROMPT}/common/danaco-official-session-base.md"
+KATALOG_BLOKOW = f"{KATALOG_PROMPT}/common"
 WZOR_BLOKU = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*\.md\Z")
 MAKS_BLOKOW = 20
 LIMIT_GENERATORA_S = 30.0
 ZAKRESY_GENERATORA = "konta,admin,agent,diagnostic"
 # Bloki odtwarzane generatorem z dwóch źródeł: nazwa pliku → źródła (zasady serwera z sekcjami i instrukcja właściciela). To kopie, więc zapis zmienia źródła
-# i odtwarza kopię; lista odpowiada opisowi w `danaco-system-prompt-config/wspolne/README.md`.
+# i odtwarza kopię; lista odpowiada opisowi w `danaco-system-prompt-config/common/README.md`.
 GENEROWANE = {
     "zasady-danaco-nexus.md": {
         "zasady": "danaco-server-config/rules/session-rules/danaco-nexus-source.md",

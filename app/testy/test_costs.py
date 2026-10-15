@@ -485,7 +485,7 @@ class LimityIAlarmy(unittest.TestCase):
             self.assertEqual([s["tytul"] for s in costs.sprawy_limitow(Path(t))], ["Limit"])
         self.assertEqual(costs.sprawy_limitow(Path("/nie/ma")), [])
 
-    def test_agenci_w_tle_z_agent_json(self) -> None:
+    def test_background_agents_z_agent_json(self) -> None:
         with TemporaryDirectory() as t:
             korzen = Path(t)
             for nr, koszt in (("001", 1.5), ("002", 7.25)):
@@ -493,7 +493,7 @@ class LimityIAlarmy(unittest.TestCase):
                 katalog.mkdir(parents=True)
                 (katalog / "agent.json").write_text(json.dumps({"nr": int(nr), "typ": "rozpoznanie", "opis": "R" + nr, "stan": "zakonczony", "koszt_usd": koszt, "tur": 12, "budget_usd": 20, "konto_modelu": "konto-3"}), encoding="utf-8")
             (korzen / "danaco-cache" / "accounts" / "admin" / "agenci-w-tle" / "09ee9d16-b1e7" / "003").mkdir()
-            agenci = costs.agenci_w_tle(korzen, ("admin",), time_teraz())
+            agenci = costs.background_agents(korzen, ("admin",), time_teraz())
         self.assertEqual([(a["nr"], a["usd"], a["budzet_usd"], a["konto_modelu"]) for a in agenci], [(2, 7.25, 20.0, "konto-3"), (1, 1.5, 20.0, "konto-3")])
 
 

@@ -2,7 +2,7 @@
 
 ## Cel
 Okno „Instrukcja” w zakładce Danaco Config: właściciel wpisuje treść podstawy instrukcji miejsca i dopisek, wybiera sposób i drogę podania oraz bloki wspólne miejsca (D-24, D-37, D-38),
-a w drugiej karcie edytuje bloki wspólne (`danaco-system-prompt-config/wspolne`). Blok zwykły zapisuje się wprost, blok będący dowiązaniem do zasad serwera zapisuje plik docelowy
+a w drugiej karcie edytuje bloki wspólne (`danaco-system-prompt-config/common`). Blok zwykły zapisuje się wprost, blok będący dowiązaniem do zasad serwera zapisuje plik docelowy
 (dowiązania panel nie usuwa), a blok generowany zapisuje dwa źródła i odtwarza kopię generatorem. Zmiana przechodzi podgląd (`config-podglad-zasobu`), okno potwierdzenia
 z jednym przyciskiem (D-48) i zapis z próbą złożenia wszystkich miejsc, które czytają zmieniany plik.
 
