@@ -210,6 +210,7 @@ function regulyMcpWUprawnieniach(p, json) {
 
 function bladWartosci(p, w) {
   if (w === null || w === undefined) return null;
+  if (prostyRodzaj(p) === "tekst" || prostyRodzaj(p) === "logiczny") return null;
   if (p.typ === "liczba") {
     const n = typeof w === "number" ? w : Number(String(w).trim());
     if (String(w).trim() === "" || !Number.isFinite(n)) return "Wpisz liczbę.";
@@ -251,6 +252,8 @@ function wartoscDoWyslania(p, w) {
   if (w === null || w === undefined) return null;
   if (p.typ === "liczba") return typeof w === "number" ? w : Number(String(w).trim());
   if (p.typ === "logiczny") return jakoLogiczna(w);
+  if (p.typ === "json" && prostyRodzaj(p) && typeof w !== "string") return JSON.stringify(w);
+  if (p.typ === "json" && prostyRodzaj(p) === "tekst") return JSON.stringify(w);
   if (p.typ === "json") return typeof w === "string" ? (zwyklyTekst(w) && !jestJson(w) ? JSON.stringify(w.trim()) : w) : JSON.stringify(w);
   return w;
 }
@@ -318,7 +321,31 @@ function listaWyboru(p, w, biezaca, blokada, idOpisu) {
     h("p", { klasa: "przyciszone", klucz: "code-cli|wybrano|" + p.id }, "Wybrano: " + wybrane.length + " z " + opcje.length + "."));
 }
 
+/* Pola JSON z prostą wartością pokazujemy zwykłą kontrolką: tak/nie jako przełącznik, napis jako pole tekstowe, lista napisów jako
+   „jedna pozycja w wierszu”. Rodzaj ustala bieżąca wartość z pliku; zapis zamienia ją z powrotem na JSON (wartoscDoWyslania). */
+const PROSTE_JSON = new Map();
+function prostyRodzaj(p, biezaca) {
+  if (p.typ !== "json") return null;
+  if (!PROSTE_JSON.has(p.id)) {
+    if (arguments.length < 2) return null;
+    const r = typeof biezaca === "boolean" ? "logiczny" : typeof biezaca === "string" ? "tekst"
+      : Array.isArray(biezaca) && biezaca.every((x) => typeof x === "string") ? "lista" : null;
+    PROSTE_JSON.set(p.id, r);
+  }
+  return PROSTE_JSON.get(p.id);
+}
+
 function kontrolka(p, w, biezaca, blokada, idOpisu) {
+  const prosty = prostyRodzaj(p, biezaca);
+  if (prosty === "logiczny" || prosty === "tekst") return kontrolka(Object.assign({}, p, { typ: prosty }), w, biezaca, blokada, idOpisu);
+  if (prosty === "lista") {
+    const idL = idPozycji(p) + "-wartosc";
+    const tekst = stanCodeCli.surowe.has(p.id) ? stanCodeCli.surowe.get(p.id) : (Array.isArray(w) ? w.join("\n") : (w == null ? "" : String(w)));
+    return [h("label", { klasa: "tylko-czytnik", for: idL }, "Wartość: " + p.nazwa),
+      h("textarea", { id: idL, klucz: "code-cli|kontrolka|" + p.id + "|" + numer(p.id), klasa: "config-code-cli-tekst-wielowierszowy", rows: String(Math.min(12, Math.max(3, tekst.split("\n").length))),
+        spellcheck: "false", wartosc: tekst, disabled: blokada ? true : null, "aria-describedby": idOpisu, oninput: (e) => ustaw(p, biezaca, e.target.value.split("\n").map((s) => s.trim()).filter(Boolean), e.target.value) }),
+      h("span", { klasa: "k-maly" }, "Jedna pozycja w wierszu.")];
+  }
   const id = idPozycji(p) + "-wartosc";
   const klucz = "code-cli|kontrolka|" + p.id + "|" + numer(p.id);
   const wspolne = { id, klucz, disabled: blokada ? true : null, "aria-describedby": idOpisu };
