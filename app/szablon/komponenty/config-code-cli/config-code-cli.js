@@ -294,6 +294,7 @@ function ustaw(p, biezaca, wartosc, surowa) {
   if (bezZmiany) stanCodeCli.zmiany.delete(p.id);
   else stanCodeCli.zmiany.set(p.id, wartosc);
   zapiszSzkic();
+  if (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id) stanCodeCli.bladPozycji = null;
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
   odswiezWidok();
@@ -427,8 +428,8 @@ function poziomyDoWyslania(pozycje) {
   return wynik;
 }
 
-async function podgladZmianCodeCli(dane, pola, poziomy) {
-  Object.assign(stanCodeCli, { trwaPodglad: true, bladPodgladu: null, podglad: null });
+async function podgladZmianCodeCli(dane, pola, poziomy, pozycje = []) {
+  Object.assign(stanCodeCli, { trwaPodglad: true, bladPodgladu: null, podglad: null, bladPozycji: null });
   odswiezWidok();
   const odp = await przygotujPodglad(Object.assign({ miejsce: dane.id, pola, tresc: {}, autor: "wlasciciel", baza: dane.wersja }, Object.keys(poziomy).length ? { poziomy } : {}));
   stanCodeCli.trwaPodglad = false;
@@ -437,6 +438,12 @@ async function podgladZmianCodeCli(dane, pola, poziomy) {
     stanCodeCli.wygasaO = Date.now() + (odp.dane.wygasa_s || 1800) * 1000;
   } else {
     stanCodeCli.bladPodgladu = odp;
+    // Odmowa wskazuje plik i klucz: znajdujemy zmienioną pozycję, pokazujemy przy niej powód i przewijamy do niej.
+    const tekst = String(odp.blad || "");
+    const winna = pozycje.find((x) => stanCodeCli.zmiany.has(x.p.id) && x.p.plik && tekst.includes(String(x.p.plik).split("/").pop()) && tekst.includes("(" + x.p.sciezka + ")"))
+      || pozycje.find((x) => stanCodeCli.zmiany.has(x.p.id) && x.p.sciezka && tekst.includes("(" + x.p.sciezka + ")"));
+    stanCodeCli.bladPozycji = winna ? { id: winna.p.id, tekst: tekst.replace(/^.*Szczegóły:\s*/, "") } : null;
+    if (winna) { odswiezWidok(); przejdzDoPozycji(winna.p.id); return; }
   }
   odswiezWidok();
   // Podgląd z przyciskiem zapisu pokazujemy od razu, bez szukania go na stronie.
@@ -472,7 +479,7 @@ function pasekDzialan(dane, pozycje, serwerZapisu) {
   return [h("div", { klasa: "config-code-cli-dzialania", klucz: "code-cli|dzialania" },
     h("p", { klasa: "config-code-cli-stan-zmian", "aria-live": "polite" }, liczba ? "Zmiany Code CLI do sprawdzenia: " + liczba + "." + (bledne ? " Popraw " + ilosc(bledne, "pozycję", "pozycje", "pozycji") + " z błędem." : "") : "Brak zmian w pozycjach Code CLI."),
     h("div", { klasa: "config-code-cli-przyciski" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianCodeCli(dane, zmianyDoWyslania(pozycje), poziomyDoWyslania(pozycje)) },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk", klucz: "code-cli|podglad-przycisk", disabled: mozna ? null : true, opis: "Sprawdza zmiany z katalogiem i składa konfigurację na próbę, niczego nie zapisując.", onclick: () => podgladZmianCodeCli(dane, zmianyDoWyslania(pozycje), poziomyDoWyslania(pozycje), pozycje) },
         stanCodeCli.trwaPodglad ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "code-cli|odrzuc", disabled: liczba ? null : true, opis: "Odrzuca wszystkie niezapisane zmiany pozycji Code CLI.", onclick: () => { wyczyscZmiany(); odswiezWidok(); } }, "Odrzuć zmiany")),
     stanCodeCli.trwaPodglad ? ladowanie("Sprawdzam zmianę i składam konfigurację na próbę…", "config-code-cli|ladowanie") : null,
@@ -589,7 +596,7 @@ function pozycjaWidok(x) {
   const idOpisu = idPozycji(p) + "-opis";
   const w = stanCodeCli.zmiany.has(p.id) ? stanCodeCli.zmiany.get(p.id) : biezaca;
   const zmieniona = maZmiane(p.id);
-  const blad = stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null;
+  const blad = (stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null) || (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id ? "Kontrola odrzuciła tę wartość: " + stanCodeCli.bladPozycji.tekst : null);
   const decyzja = ETYKIETY_DECYZJI[p.decyzja];
   const jakZalecana = rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start));
   return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona", blokada && "config-code-cli-pozycja-zablokowana"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
