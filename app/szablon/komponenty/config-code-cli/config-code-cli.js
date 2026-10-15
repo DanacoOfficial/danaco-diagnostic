@@ -221,7 +221,8 @@ function bladWartosci(p, w) {
     try {
       json = JSON.parse(w);
     } catch (e) {
-      if (p.typ === "json") return "Wpisana wartość ma błąd składni i nie da się jej odczytać (" + e.message + ").";
+      if (p.typ === "json" && zwyklyTekst(w)) json = w.trim();
+      else if (p.typ === "json") return "Wpisana wartość ma błąd składni i nie da się jej odczytać (" + e.message + "). Zwykły tekst wpisz bez nawiasów i cudzysłowów, listę jako [\"a\", \"b\"].";
     }
   }
   // Reguły serwerów MCP (mcp__…) składanie wylicza samo z listy narzędzi miejsca i odrzuca je w ustawieniach, więc błąd widać od razu, nie przy zapisie.
@@ -235,12 +236,22 @@ function bladWartosci(p, w) {
   return null;
 }
 
+/* Zwykły tekst w polu JSON (np. nazwa miejsca bez cudzysłowów) przyjmujemy jako napis: bez nawiasów, cudzysłowów i przecinków. */
+function zwyklyTekst(w) {
+  const s = String(w).trim();
+  return s !== "" && !/[\[\]{}",]/.test(s);
+}
+
+function jestJson(w) {
+  try { JSON.parse(w); return true; } catch (e) { return false; }
+}
+
 /* Wartość wysyłana do zaplecza: liczba jako liczba, JSON jako tekst (zaplecze go parsuje i sprawdza), reszta bez zmian. */
 function wartoscDoWyslania(p, w) {
   if (w === null || w === undefined) return null;
   if (p.typ === "liczba") return typeof w === "number" ? w : Number(String(w).trim());
   if (p.typ === "logiczny") return jakoLogiczna(w);
-  if (p.typ === "json") return typeof w === "string" ? w : JSON.stringify(w);
+  if (p.typ === "json") return typeof w === "string" ? (zwyklyTekst(w) && !jestJson(w) ? JSON.stringify(w.trim()) : w) : JSON.stringify(w);
   return w;
 }
 
