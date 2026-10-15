@@ -82,19 +82,25 @@ function pasekSkladania(raport) {
   const akcyjny = app.stan && app.stan.serwer_akcji;
   const serwery = serweryRaportu(raport).sort((a, b) => (b === akcyjny) - (a === akcyjny));
   if (!serwery.length) return null;
-  const kontekst = (serwer) => ({
-    serwer, akcja: "synchronizuj-konfiguracje", cel: {}, kicker: "Danaco Config", tytul: "Złożyć ponownie konfigurację miejsc na serwerze " + serwer + "?", przycisk: "Złóż ponownie",
+  const kontekst = (serwer, wszystkie) => ({
+    serwer, akcja: "synchronizuj-konfiguracje", cel: wszystkie ? { wszystkie: true } : {}, kicker: "Danaco Config",
+    tytul: (wszystkie ? "Złożyć wszystkie miejsca" : "Złożyć ponownie zmienione miejsca") + " na serwerze " + serwer + "?", przycisk: wszystkie ? "Złóż wszystkie" : "Złóż ponownie",
     fakty: [["Serwer", serwer]],
     coSieStanie: ["Usługa wyśle zatwierdzone zmiany na GitHuba (serwer zapisu) albo je pobierze (drugi serwer).",
-      "Potem złoży od nowa każde miejsce, którego instrukcja, bloki wspólne, zmienne wspólne albo ustawienia zmieniły się od ostatniego złożenia, z próbą uruchomienia Code CLI.",
+      wszystkie ? "Potem złoży od nowa każde miejsce tego serwera (także bez wykrytej zmiany), z próbą uruchomienia Code CLI; trwa to około sekundy na miejsce."
+        : "Potem złoży od nowa każde miejsce, którego instrukcja, bloki wspólne, zmienne wspólne albo ustawienia zmieniły się od ostatniego złożenia, z próbą uruchomienia Code CLI.",
       "Miejsce, którego próba się nie powiedzie, zostaje przy poprzedniej działającej konfiguracji."],
     ryzyko: { poziom: "srednie", powod: "Zmienia konfigurację Code CLI używaną przez nowe sesje (trwające sesje działają dalej po staremu)." },
     cofniecie: "Częściowo: zmiany cofa się w Danaco Config › Historia zmian i składa ponownie.", ostrzezenia: [],
   });
   return h("div", { klasa: "config-code-cli-akcje-grupowe", klucz: "config|skladanie" },
     h("span", null, "Instrukcje i ustawienia zmienione poza zapisem miejsca (bloki wspólne, zmienne wspólne): "),
-    serwery.map((s) => h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "config|skladanie|" + s,
-      opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekst(s)) }, "Złóż ponownie na " + s)));
+    serwery.map((s) => [
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "config|skladanie|" + s,
+        opis: "Wysyła albo pobiera zmiany i składa ponownie nieaktualne miejsca na serwerze " + s + "; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekst(s, false)) }, "Złóż ponownie na " + s),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "config|skladanie-wszystkie|" + s,
+        opis: "Składa od nowa wszystkie miejsca serwera " + s + ", także bez wykrytej zmiany; najpierw okno skutków.", onclick: () => otworzOknoAkcji(kontekst(s, true)) }, "Złóż wszystkie na " + s),
+    ]));
 }
 
 export function widokZakladkiConfig(t) {

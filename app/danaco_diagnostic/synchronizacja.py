@@ -49,8 +49,8 @@ def _niezatwierdzone(u: Ustawienia) -> int | None:
     return None if kod != 0 else sum(1 for w in wyjscie.splitlines() if w.strip())
 
 
-def _miejsca_do_zlozenia(u: Ustawienia) -> tuple[int, list[dict[str, str]]]:
-    """(liczba miejsc tego serwera ze złożoną konfiguracją, miejsca, w których pliki zmieniły się po złożeniu)."""
+def _miejsca_do_zlozenia(u: Ustawienia, wszystkie: bool = False) -> tuple[int, list[dict[str, str]]]:
+    """(liczba miejsc tego serwera ze złożoną konfiguracją, miejsca, w których pliki zmieniły się po złożeniu; z `wszystkie` — każde złożone miejsce)."""
     rejestr = wczytaj_rejestr(u)
     zlozone_razem, do_zlozenia = 0, []
     for identyfikator, miejsce in sorted(rejestr.miejsca.items()):
@@ -58,7 +58,7 @@ def _miejsca_do_zlozenia(u: Ustawienia) -> tuple[int, list[dict[str, str]]]:
         if zlozone is None:
             continue
         zlozone_razem += 1
-        powod = nieaktualne_zlozenie(u, miejsce, zlozone)
+        powod = "złożenie wszystkich miejsc na żądanie" if wszystkie else nieaktualne_zlozenie(u, miejsce, zlozone)
         if powod and len(do_zlozenia) < MAKS_MIEJSC:
             do_zlozenia.append({"miejsce": identyfikator, "powod": powod})
     return zlozone_razem, do_zlozenia
@@ -110,13 +110,19 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
-    if cel not in ({}, None):
-        raise BladAkcji("zle-zadanie", "Synchronizacja nie przyjmuje parametrów.")
-    return {}
+    if cel in ({}, None):
+        return {}
+    if isinstance(cel, dict) and set(cel) == {"wszystkie"} and isinstance(cel["wszystkie"], bool):
+        return {"wszystkie": True} if cel["wszystkie"] else {}
+    raise BladAkcji("zle-zadanie", "Synchronizacja przyjmuje tylko parametr wszystkie (prawda albo fałsz).")
 
 
-def _stan_do_akcji(k: Kontekst) -> dict[str, Any]:
+def _stan_do_akcji(k: Kontekst, wszystkie: bool = False) -> dict[str, Any]:
     stan = odczytaj(k, {"pobierz": True})
+    if wszystkie:
+        # Złożenie na żądanie: każde złożone miejsce tego serwera, także gdy panel nie wykrył zmiany jego plików.
+        _, stan["do_zlozenia"] = _miejsca_do_zlozenia(k.ustawienia, True)
+        stan["plan"], stan["przeszkody"] = _plan(k.ustawienia, stan["publikacja"], stan["niezatwierdzone"], stan["do_zlozenia"])
     if stan["pobrano"] != "ok":
         raise BladAkcji("blad-wykonania", f"Nie udało się pobrać stanu repozytorium zdalnego: {stan['pobrano']}")
     if not stan["plan"] and stan["przeszkody"]:
@@ -127,10 +133,10 @@ def _stan_do_akcji(k: Kontekst) -> dict[str, Any]:
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
-    stan = _stan_do_akcji(k)
+    stan = _stan_do_akcji(k, bool(cel.get("wszystkie")))
     head = stan["head"] or {}
     return OpisAkcji(
-        f"Zsynchronizować konfigurację na serwerze {ustawienia.serwer}?",
+        f"Zsynchronizować konfigurację i złożyć wszystkie miejsca na serwerze {ustawienia.serwer}?" if cel.get("wszystkie") else f"Zsynchronizować konfigurację na serwerze {ustawienia.serwer}?",
         [*stan["plan"], *(f"Bez zmian (do decyzji): {p}" for p in stan["przeszkody"]), "Kroki idą po kolei; błąd zatrzymuje dalsze, a dziennik pokaże, co zrobiono.",
          "Złożenie miejsca z próbą: miejsce, które nie przejdzie próby Code CLI, zostaje przy poprzedniej działającej konfiguracji."],
         "srednie", "zmienia konfigurację Code CLI używaną przez nowe sesje tego serwera.", "czesciowo",
@@ -145,7 +151,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     u = ustawienia
     dziennik: list[str] = []
     with blokada_zapisu(u):
-        stan = _stan_do_akcji(k)
+        stan = _stan_do_akcji(k, bool(cel.get("wszystkie")))
         przed_pobraniem = (stan["head"] or {}).get("commit")
         dziennik.append(f"Stan: zatwierdzenie {przed_pobraniem}, przed GitHubem {stan['publikacja'].get('przed')}, za GitHubem {stan['publikacja'].get('za')}.")
         dziennik.extend(f"Pominięto (do decyzji): {p}" for p in stan["przeszkody"])
@@ -160,7 +166,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
             if kod != 0:
                 raise BladAkcji("blad-wykonania", f"Pobranie zatwierdzeń nie powiodło się (bez scalania): {config_zapis.ostatnie_wiersze(wyjscie)} Dziennik: " + " ".join(dziennik))
             dziennik.append(f"Pobrano {stan['publikacja']['za']} zatwierdzeń z GitHuba (poprzednio {przed_pobraniem}).")
-        _, do_zlozenia = _miejsca_do_zlozenia(u)
+        _, do_zlozenia = _miejsca_do_zlozenia(u, bool(cel.get("wszystkie")))
         miejsca = [m["miejsce"] for m in do_zlozenia]
         if miejsca:
             zlozone, nieudane, powod = config_zasoby._zloz_miejsca(k, u, miejsca)
