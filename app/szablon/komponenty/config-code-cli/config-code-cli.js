@@ -42,13 +42,34 @@ function wyczyscZmiany() {
   stanCodeCli.surowe.clear();
   for (const id of stanCodeCli.numery.keys()) stanCodeCli.numery.set(id, stanCodeCli.numery.get(id) + 1);
   Object.assign(stanCodeCli, { podglad: null, trwaPodglad: false, bladPodgladu: null });
+  zapiszSzkic();
+}
+
+/* Szkic niezapisanych zmian przeżywa odświeżenie strony i restart panelu (localStorage, osobno dla miejsca i wersji). */
+function kluczSzkicu() { return "config-szkic|" + stanCodeCli.miejsce; }
+function zapiszSzkic() {
+  if (!stanCodeCli.miejsce) return;
+  try {
+    if (!stanCodeCli.zmiany.size && !stanCodeCli.poziomy.size) localStorage.removeItem(kluczSzkicu());
+    else localStorage.setItem(kluczSzkicu(), JSON.stringify({ baza: stanCodeCli.baza, zmiany: [...stanCodeCli.zmiany], poziomy: [...stanCodeCli.poziomy] }));
+  } catch (_) { /* brak miejsca lub zablokowany magazyn: szkic tylko w pamięci */ }
+}
+function wczytajSzkic() {
+  try {
+    const s = JSON.parse(localStorage.getItem(kluczSzkicu()) || "null");
+    if (!s || s.baza !== stanCodeCli.baza) return;
+    for (const [k, v] of s.zmiany || []) stanCodeCli.zmiany.set(k, v);
+    for (const [k, v] of s.poziomy || []) stanCodeCli.poziomy.set(k, v);
+  } catch (_) { /* uszkodzony szkic pomijamy */ }
 }
 
 function przygotujStanCodeCli(dane) {
   if (stanCodeCli.miejsce === dane.id && stanCodeCli.baza === dane.wersja) return;
   if (stanCodeCli.miejsce !== dane.id) stanCodeCli.menu = null;
+  stanCodeCli.miejsce = null;
   wyczyscZmiany();
   Object.assign(stanCodeCli, { miejsce: dane.id, baza: dane.wersja });
+  wczytajSzkic();
 }
 
 function rowne(a, b) {
@@ -272,6 +293,7 @@ function ustaw(p, biezaca, wartosc, surowa) {
   const bezZmiany = surowa === undefined ? rowne(wartoscDoWyslania(p, wartosc), wartoscDoWyslania(p, biezaca)) : surowa === tekstWartosci(p, biezaca);
   if (bezZmiany) stanCodeCli.zmiany.delete(p.id);
   else stanCodeCli.zmiany.set(p.id, wartosc);
+  zapiszSzkic();
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
   odswiezWidok();
@@ -285,6 +307,7 @@ function maZmiane(id) {
 function ustawPoziom(p, biezacy, docelowy) {
   if (docelowy === biezacy) stanCodeCli.poziomy.delete(p.id);
   else stanCodeCli.poziomy.set(p.id, docelowy);
+  zapiszSzkic();
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
   odswiezWidok();
@@ -610,6 +633,7 @@ function ustawWiele(pary) {
     if (rowne(wartoscDoWyslania(x.p, wartosc), wartoscDoWyslania(x.p, x.biezaca))) stanCodeCli.zmiany.delete(x.p.id);
     else stanCodeCli.zmiany.set(x.p.id, wartosc);
   }
+  zapiszSzkic();
   Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
   odswiezWidok();
 }
