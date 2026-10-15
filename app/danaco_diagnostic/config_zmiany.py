@@ -22,7 +22,7 @@ from .config_katalog import (
 )
 from .uwierzytelnianie import BladAkcji
 
-NAZWA_PLIKU_MIEJSCA = "miejsce.json"
+NAZWA_PLIKU_MIEJSCA = "profile.json"
 
 
 def _zle(opis: str) -> BladAkcji:

@@ -13,7 +13,7 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
   `/danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`
   — `danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/{miejsce,zmienne,ustawienia,flagi,narzedzia,hooki,skille,instrukcja}.json`.
   Układ wprowadza równolegle inna sesja (2e61e2b8): składanie (`danaco-code-cli`), przeniesienie miejsc. NIE ruszamy
-  `danaco-code-cli`, `miejsca.py`, `profil_prosty.py` ani plików w `/…/danaco-config`.
+  `danaco-code-cli`, `profiles.py`, `profil_prosty.py` ani plików w `/…/danaco-config`.
 - Katalog Code CLI: `/danaco-server/danaco-config/danaco-code-cli-config/opcje/code-cli.json` (format 1; dawny zapas `opcje/silnik.json` nie jest już czytany). Pole najwyższego poziomu `grupy` (`{identyfikator grupy: polski tytuł}`) daje tytuły grup.
   Pozycja: `id` (`<rodzaj>:<nazwa>`), `rodzaj`, `nazwa`, `plik` (jeden z 8 plików albo `-`), `sciezka` (ścieżka z kropkami w tym pliku), `plik_polityki` i `sciezka_polityki` (ta sama pozycja w
   `polityka.json`: klucz ustawienia albo `env.<NAZWA>`; tylko ustawienia i zmienne),
@@ -27,9 +27,9 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
   komponenty `app/szablon/komponenty/{config-miejsce,config-edycja,zakladka-config,…}`; testy `app/testy/` (`dane_config.py`).
 
 ## Kontrakt między modułami
-1. **Obraz miejsca w pamięci** (`config_rejestr`): obok dotychczasowego `pola` (= `miejsce.json`) miejsce ma `pliki`:
-   `{"miejsce.json": {...}, "zmienne.json": {...}, ..., "instrukcja.json": {...}}` — brak pliku = `{}`; `uklad`:
-   `"nowy"` (katalog `danaco-<projekt>-config/<miejsce>/`) albo `"dawny"` (`danaco-<projekt>/<miejsce>/miejsce.json` + `tresc/`).
+1. **Obraz miejsca w pamięci** (`config_rejestr`): obok dotychczasowego `pola` (= `profile.json`) miejsce ma `pliki`:
+   `{"profile.json": {...}, "zmienne.json": {...}, ..., "instrukcja.json": {...}}` — brak pliku = `{}`; `uklad`:
+   `"nowy"` (katalog `danaco-<projekt>-config/<miejsce>/`) albo `"dawny"` (`danaco-<projekt>/<miejsce>/profile.json` + `tresc/`).
    Miejsca w układzie dawnym pokazują pozycje Code CLI tylko do odczytu z powodem „miejsce czeka na przeniesienie do nowego układu”.
 2. **Adres pola Code CLI** w API i interfejsie: `code-cli:<id>` (np. `code-cli:zmienna:DISABLE_TELEMETRY`, `code-cli:narzedzie:TaskCreate`).
    Opis pola (z `config_katalog`, klucz `code_cli` odpowiedzi katalogu opcji) niesie `plik`, `sciezka`, `typ`, `opcje`, `edytowalne`, `powod`, prosty opis,
@@ -52,7 +52,7 @@ Nazewnictwo (polecenie właściciela z 11.10.2026): w tekstach widocznych, kodzi
      Zablokowane pozycje i wartości zakazane są sprawdzane w obu plikach; pozycja bez odpowiednika w polityce na poziomie `polityka` to `cel-niedozwolony`.
 4. **Zapis na dysk** (`config_nakladka`, `config_zapis`): istniejąca droga (podgląd → akcja z oknem → blokada → kandydat → `danaco-code-cli zloz`
    z próbą → zatwierdzenie git → publikacja) obejmuje wszystkie zmienione pliki katalogu miejsca w układzie nowym. Bez nowych dróg zapisu.
-   Ryzyko podglądu jest średnie dla zmian w `ustawienia.json`, `hooki.json`, `narzedzia.json`, `flagi.json` i w polach bezpieczeństwa `miejsce.json`.
+   Ryzyko podglądu jest średnie dla zmian w `ustawienia.json`, `hooki.json`, `narzedzia.json`, `flagi.json` i w polach bezpieczeństwa `profile.json`.
 5. **Interfejs**: w ekranie miejsca sekcja „Code CLI”: grupy (`grupa`, tytuł z `tytul`), wyszukiwarka, filtr „zmienione / wszystkie”, przy pozycji trzy linie
    prostego opisu, kontrolka wg `typ`, wartość bieżąca, przycisk „Wartość startowa”, blokada z powodem dla zabronionych; pozycje
    `decyzja` `nie_dotyczy` i `ustawia_silnik` domyślnie ukryte (filtr je pokazuje). Zapis tą samą drogą co pozostałe pola (podgląd, okno).

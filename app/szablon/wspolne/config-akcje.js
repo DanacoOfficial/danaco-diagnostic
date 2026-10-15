@@ -38,7 +38,7 @@ const OSTRZEZENIA_IZOLACJI = {
 function ostrzezeniaZmian(podglad) {
   const wynik = [];
   for (const r of podglad.roznice_pol || []) {
-    const pole = r.pole in OSTRZEZENIA_IZOLACJI ? r.pole : r.plik === "miejsce.json" && r.sciezka in OSTRZEZENIA_IZOLACJI ? r.sciezka : null;
+    const pole = r.pole in OSTRZEZENIA_IZOLACJI ? r.pole : r.plik === "profile.json" && r.sciezka in OSTRZEZENIA_IZOLACJI ? r.sciezka : null;
     if (pole && (r.jest === false || r.jest === null || r.jest === undefined) && r.bylo === true && !wynik.includes(OSTRZEZENIA_IZOLACJI[pole])) wynik.push(OSTRZEZENIA_IZOLACJI[pole]);
   }
   return wynik;

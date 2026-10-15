@@ -61,13 +61,13 @@ class Serwer:
         assert kod == 0, wyjscie
 
     def plik_miejsca(self) -> dict[str, Any]:
-        return json.loads((self.korzen / SCIEZKA_MIEJSCA / "miejsce.json").read_text(encoding="utf-8"))
+        return json.loads((self.korzen / SCIEZKA_MIEJSCA / "profile.json").read_text(encoding="utf-8"))
 
     def head(self) -> str:
         return git(self.korzen, "rev-parse", "HEAD").strip()
 
     def zloz_zlozone(self, nazwa: str) -> str:
-        return (self.magazyn / "miejsca" / "diagnostic" / "asystent" / nazwa).read_text(encoding="utf-8")
+        return (self.magazyn / "profiles" / "diagnostic" / "asystent" / nazwa).read_text(encoding="utf-8")
 
 
 class PodstawaZapisu(PrzypadekZKatalogiem):
@@ -118,7 +118,7 @@ class TestPodgladu(PodstawaZapisu):
         plik = self.s.u.katalog_danych_config / "propozycje" / f"{wynik['propozycja']}.json"
         self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o600)
         zapisana = zapis.wczytaj_propozycje(self.s.u, wynik["propozycja"])
-        self.assertEqual(set(zapisana["pliki"]), {"miejsce.json", "tresc/styl.md"})
+        self.assertEqual(set(zapisana["pliki"]), {"profile.json", "tresc/styl.md"})
         blad = self.odmowa(zapis.wczytaj_propozycje, self.s.u, wynik["propozycja"], time.time() + zapis.WAZNOSC_PROPOZYCJI_S + 5)
         self.assertEqual(blad.kod, "cel-zmienil-sie")
         self.assertEqual(self.odmowa(zapis.wczytaj_propozycje, self.s.u, "../../etc/passwd").kod, "zle-zadanie")
@@ -168,7 +168,7 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("Zmienil: wlasciciel", komunikat)
         self.assertIn("Zatwierdzil: wlasciciel", komunikat)
         self.assertEqual(git(self.s.korzen, "log", "-1", "--format=%an <%ae>").strip(), "Danaco Config (właściciel) <wlasciciel@example.org>")
-        self.assertEqual(git(self.s.korzen, "show", "--name-only", "--format=").split(), [f"{SCIEZKA_MIEJSCA}/miejsce.json", f"{SCIEZKA_MIEJSCA}/tresc/styl.md"])
+        self.assertEqual(git(self.s.korzen, "show", "--name-only", "--format=").split(), [f"{SCIEZKA_MIEJSCA}/profile.json", f"{SCIEZKA_MIEJSCA}/tresc/styl.md"])
 
     def test_autor_agent_w_stopce_i_w_tozsamosci(self) -> None:
         self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}, autor="agent"))
@@ -342,15 +342,15 @@ class TestZapisu(PodstawaZapisu):
     def test_zapis_pliku_tylko_z_dozwolonej_listy(self) -> None:
         blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"README.md": "x"})
         self.assertEqual(blad.kod, "cel-niedozwolony")
-        self.assertEqual(self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"../miejsce.json": "x"}).kod, "cel-niedozwolony")
+        self.assertEqual(self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"../profile.json": "x"}).kod, "cel-niedozwolony")
 
     def test_zapis_nie_idzie_przez_dowiazanie_w_miejscu_pliku_miejsca(self) -> None:
         obcy = self.katalog / "obcy.json"
         obcy.write_text("cudzy", encoding="utf-8")
-        plik = self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json"
+        plik = self.s.korzen / SCIEZKA_MIEJSCA / "profile.json"
         plik.unlink()
         os.symlink(obcy, plik)
-        blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"miejsce.json": "{}"})
+        blad = self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {"profile.json": "{}"})
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertEqual(obcy.read_text(encoding="utf-8"), "cudzy")
 
@@ -366,18 +366,18 @@ class TestZapisu(PodstawaZapisu):
         self.assertEqual((obca_tresc / "styl.md").read_text(encoding="utf-8"), "cudzy")
 
     def test_zapis_zachowuje_prawa_istniejacego_pliku_i_tworzy_nowy_plik_tresci(self) -> None:
-        plik = self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json"
+        plik = self.s.korzen / SCIEZKA_MIEJSCA / "profile.json"
         os.chmod(plik, 0o640)
-        zapisane = zapis._zapisz_pliki(self.s.u, "diagnostic", "asystent", {"miejsce.json": "{}\n", "tresc/styl.md": "Krótko."})
+        zapisane = zapis._zapisz_pliki(self.s.u, "diagnostic", "asystent", {"profile.json": "{}\n", "tresc/styl.md": "Krótko."})
         self.assertEqual(len(zapisane), 2)
         self.assertEqual((plik.read_text(encoding="utf-8"), stat.S_IMODE(plik.stat().st_mode)), ("{}\n", 0o640))
         self.assertEqual((self.s.korzen / SCIEZKA_MIEJSCA / "tresc" / "styl.md").read_text(encoding="utf-8"), "Krótko.")
 
     def test_plik_miejsca_zachowuje_uklad_repozytorium(self) -> None:
-        przed = (self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json").read_text(encoding="utf-8")
+        przed = (self.s.korzen / SCIEZKA_MIEJSCA / "profile.json").read_text(encoding="utf-8")
         self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}))
-        po = (self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json").read_text(encoding="utf-8")
-        roznica = git(self.s.korzen, "diff", "HEAD~1", "HEAD", "--numstat", "--", f"{SCIEZKA_MIEJSCA}/miejsce.json").split()
+        po = (self.s.korzen / SCIEZKA_MIEJSCA / "profile.json").read_text(encoding="utf-8")
+        roznica = git(self.s.korzen, "diff", "HEAD~1", "HEAD", "--numstat", "--", f"{SCIEZKA_MIEJSCA}/profile.json").split()
         self.assertEqual(roznica[:2], ["1", "1"])
         self.assertEqual(przed.replace("claude-opus-5-5", "claude-sonnet-5-5"), po)
 
@@ -448,7 +448,7 @@ class TestHistorii(PodstawaZapisu):
         self.assertEqual((pierwsza_zmiana["cofniete"], pierwsza_zmiana["mozna_cofnac"], pierwsza_zmiana["powod_blokady"]), (True, False, "zmiana została już cofnięta"))
         self.assertEqual(poczatkowa["miejsca"], [ID])
         self.assertEqual(pierwsza_zmiana["miejsca"], [ID])
-        self.assertEqual(druga["pliki"], [f"{SCIEZKA_MIEJSCA}/miejsce.json"])
+        self.assertEqual(druga["pliki"], [f"{SCIEZKA_MIEJSCA}/profile.json"])
 
     def test_filtr_miejsca_limit_i_stronicowanie(self) -> None:
         for dni in (10, 11, 12):

@@ -92,7 +92,7 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
 
 def _utworzone(u: Ustawienia, wersja: str, limit: int, sciezki: list[str], literalne: bool) -> dict[str, list[str]]:
     """Pliki, które zatwierdzenia z tego samego zakresu utworzyły (nie tylko zmieniły): `{pełny skrót: [ścieżki]}`. Cofnięcie zmiany, która utworzyła
-    plik, usuwa go, a panel robi to tylko dla plików ustawień nowego układu (nie `miejsce.json`), więc lista decyduje o możliwości cofnięcia."""
+    plik, usuwa go, a panel robi to tylko dla plików ustawień nowego układu (nie `profile.json`), więc lista decyduje o możliwości cofnięcia."""
     wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", "--diff-filter=A", f"--format={ROZDZIELNIK_REKORDU}%H", "--name-only", "--", *sciezki, wzorce_literalne=literalne)
     wynik: dict[str, list[str]] = {}
     for blok in wyjscie.split(ROZDZIELNIK_REKORDU):
@@ -127,7 +127,7 @@ def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[
         return False, "zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu"
     nieusuwalne = [p.rpartition("/")[2] for p in rekord.get("utworzone", []) if uklad != UKLAD_NOWY or p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU]
     if nieusuwalne:
-        return False, f"zmiana utworzyła plik {', '.join(nieusuwalne)}, którego panel nie usuwa (plik miejsce.json, od którego zależy istnienie miejsca, albo plik dawnego układu)"
+        return False, f"zmiana utworzyła plik {', '.join(nieusuwalne)}, którego panel nie usuwa (plik profile.json, od którego zależy istnienie miejsca, albo plik dawnego układu)"
     return True, None
 
 

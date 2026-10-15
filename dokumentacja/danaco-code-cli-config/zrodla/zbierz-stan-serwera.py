@@ -4,7 +4,7 @@ import json, sys
 from pathlib import Path
 
 SERWER = Path("/etc/hostname").read_text().strip()
-MAGAZYN = Path(f"/{SERWER}/danaco-services/code-cli/miejsca")
+MAGAZYN = Path(f"/{SERWER}/danaco-services/code-cli/profiles")
 POLITYKA = Path(f"/{SERWER}/danaco-config/danaco-code-cli-config/managed/{SERWER}/managed-settings.json")
 
 

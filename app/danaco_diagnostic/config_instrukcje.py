@@ -111,7 +111,7 @@ def odczytaj_instrukcje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
         "podstawa_tresc": z.czytaj_tekst(u, podstawa) if podstawa else "", "bloki": bloki, "dopisek": dane.get("dopisek_wlasciciela") or "",
         "dla_podagentow": dane.get("dla_podagentow"), "bloki_wskazane": [b for b in (dane.get("bloki") or []) if isinstance(b, str)], "bloki_dostepne": lista_blokow(u)["bloki"], "sposoby": list(SPOSOBY), "drogi": list(DROGI),
         "szablon_podstawy": z.czytaj_tekst(u, PODSTAWA_WSPOLNA), "zlozona": _tekst_zlozony(u, projekt, miejsce),
-        "serwery": (pliki["miejsce.json"].get("serwery") or list(SERWERY)),
+        "serwery": (pliki["profile.json"].get("serwery") or list(SERWERY)),
     }
 
 

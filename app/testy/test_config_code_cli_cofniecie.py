@@ -1,5 +1,5 @@
 """Cofnięcie zmiany, która UTWORZYŁA plik miejsca w nowym układzie (np. pierwszy zapis `polityka.json`): cofnięcie usuwa taki plik tym samym zapisem
-przez otwarty katalog miejsca i nowym zatwierdzeniem, a odmawia dla `miejsce.json`, dawnego układu i pliku zmienionego później. Testy używają prawdziwej
+przez otwarty katalog miejsca i nowym zatwierdzeniem, a odmawia dla `profile.json`, dawnego układu i pliku zmienionego później. Testy używają prawdziwej
 funkcji zmian pozycji Code CLI (`config_zmiany.zastosuj_code_cli`) i katalogu Code CLI, a składanie robi mock `danaco-code-cli` z `test_config_code_cli_zapis`."""
 
 import json
@@ -27,8 +27,8 @@ class PodstawaCofniecia(PrzypadekZKatalogiem):
         self.s = SerwerNowegoUkladu(self.katalog)
         plik = self.s.korzen / "danaco-code-cli-config" / "opcje" / "code-cli.json"
         plik.write_text(serializuj(KATALOG_CODE_CLI_PROBNY), encoding="utf-8")
-        self.zatwierdz("miejsce.json", {**PLIKI_NOWEGO_MIEJSCA["miejsce.json"], "izolacja": {"bwrap": False, "ukryj_polityke_anthropic": True}})
-        self.miejsce_przed = self.s.plik("miejsce.json")
+        self.zatwierdz("profile.json", {**PLIKI_NOWEGO_MIEJSCA["profile.json"], "izolacja": {"bwrap": False, "ukryj_polityke_anthropic": True}})
+        self.miejsce_przed = self.s.plik("profile.json")
 
     def zatwierdz(self, nazwa: str, dane: dict[str, Any]) -> None:
         (self.s.katalog_miejsca() / nazwa).write_text(serializuj(dane), encoding="utf-8")
@@ -86,8 +86,8 @@ class TestCofnieciaUtworzeniaPolityki(PodstawaCofniecia):
     def test_cofniecie_zachowuje_pole_ukryj_polityke_anthropic_i_nie_dotyka_miejsca(self) -> None:
         commit = self.zapisz({TELEMETRIA: "1"}, {TELEMETRIA: "polityka"})
         zapis.cofnij(self.s.k, self.s.u, {"commit": commit})
-        self.assertEqual(self.s.plik("miejsce.json"), self.miejsce_przed)
-        self.assertTrue(json.loads(self.s.plik("miejsce.json"))["izolacja"]["ukryj_polityke_anthropic"])
+        self.assertEqual(self.s.plik("profile.json"), self.miejsce_przed)
+        self.assertTrue(json.loads(self.s.plik("profile.json"))["izolacja"]["ukryj_polityke_anthropic"])
         szczegoly = zapis.szczegoly_miejsca(self.s.u, ID)
         self.assertEqual(szczegoly["pliki"][POLITYKA], {})
         self.assertTrue(szczegoly["pola"]["izolacja"]["ukryj_polityke_anthropic"])
@@ -102,7 +102,7 @@ class TestCofnieciaUtworzeniaPolityki(PodstawaCofniecia):
 
     def test_przeniesienie_pozycji_do_polityki_cofniecie_przywraca_pozycje_i_usuwa_plik(self) -> None:
         self.zatwierdz("ustawienia.json", {**json.loads(self.s.plik("ustawienia.json")), "autoCompactWindow": 400000})
-        przed = {n: self.s.plik(n) for n in ("ustawienia.json", "miejsce.json")}
+        przed = {n: self.s.plik(n) for n in ("ustawienia.json", "profile.json")}
         commit = self.zapisz({}, {OKNO: "polityka"})
         self.assertEqual(self.stan_git(), [f"A\t{SCIEZKA_NOWA}/{POLITYKA}", f"M\t{SCIEZKA_NOWA}/ustawienia.json"])
         self.assertNotIn("autoCompactWindow", json.loads(self.s.plik("ustawienia.json")))
@@ -142,18 +142,18 @@ class TestCofnieciaUtworzeniaPolityki(PodstawaCofniecia):
 
 class TestOdmowCofniecia(PodstawaCofniecia):
     def test_utworzenie_miejsca_z_miejsce_json_nie_jest_cofane(self) -> None:
-        zapisz_miejsce_nowe(self.s.korzen / "danaco-code-cli-config", "diagnostic/nowe", {"miejsce.json": {**PLIKI_NOWEGO_MIEJSCA["miejsce.json"], "nazwa": "Nowe"}, POLITYKA: {"language": "polski"}})
+        zapisz_miejsce_nowe(self.s.korzen / "danaco-code-cli-config", "diagnostic/nowe", {"profile.json": {**PLIKI_NOWEGO_MIEJSCA["profile.json"], "nazwa": "Nowe"}, POLITYKA: {"language": "polski"}})
         git(self.s.korzen, "add", "-A")
         git(self.s.korzen, "commit", "--quiet", "-m", "Nowe miejsce ręcznie")
         commit = self.s.head()
         zmiana = self.zmiana_w_historii(commit, "diagnostic/nowe")
         self.assertEqual(zmiana["miejsca"], ["diagnostic/nowe"])
         self.assertFalse(zmiana["mozna_cofnac"])
-        self.assertIn("miejsce.json", zmiana["powod_blokady"])
+        self.assertIn("profile.json", zmiana["powod_blokady"])
         blad = self.odmowa(zapis.cofnij, self.s.k, self.s.u, {"commit": commit})
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertIn("którego panel nie usuwa", blad.komunikat)
-        self.assertTrue((self.s.korzen / "danaco-code-cli-config" / "danaco-diagnostic-config" / "nowe" / "miejsce.json").exists())
+        self.assertTrue((self.s.korzen / "danaco-code-cli-config" / "danaco-diagnostic-config" / "nowe" / "profile.json").exists())
 
     def test_zmiana_nie_tworzaca_plikow_ma_pusta_liste_utworzonych(self) -> None:
         commit = self.zapisz({"code-cli:narzedzie:Grep": True})
@@ -163,12 +163,12 @@ class TestOdmowCofniecia(PodstawaCofniecia):
         self.assertNotIn("Plik do usunięcia", str(config_akcje.przygotuj(self.s.k, self.s.u, config_akcje.COFNIJ, {"commit": commit})))
 
     def test_zapis_nie_usuwa_miejsce_json_ani_plikow_spoza_listy(self) -> None:
-        self.assertNotIn("miejsce.json", PLIKI_USUWANE_PRZY_COFNIECIU)
+        self.assertNotIn("profile.json", PLIKI_USUWANE_PRZY_COFNIECIU)
         self.assertIn(POLITYKA, PLIKI_USUWANE_PRZY_COFNIECIU)
-        for sciezka in ("miejsce.json", "README.md", "tresc/styl.md"):
+        for sciezka in ("profile.json", "README.md", "tresc/styl.md"):
             blad = self.odmowa(zapis._zapisz_pliki_w_ukladzie, self.s.u, "diagnostic", "asystent", "nowy", {sciezka: None}, [], [])
             self.assertEqual(blad.kod, "cel-niedozwolony", sciezka)
-        self.assertTrue((self.s.katalog_miejsca() / "miejsce.json").exists())
+        self.assertTrue((self.s.katalog_miejsca() / "profile.json").exists())
 
     def test_usuniecie_nieistniejacego_pliku_to_zmiana_celu(self) -> None:
         blad = self.odmowa(zapis._zapisz_pliki_w_ukladzie, self.s.u, "diagnostic", "asystent", "nowy", {POLITYKA: None}, [], [])
@@ -209,7 +209,7 @@ class TestRozpoznaniaCofnieciaGita(PrzypadekZKatalogiem):
     def test_wiersz_git_revert_wskazuje_cofnieta_zmiane(self) -> None:
         cofnieta = "b" * 40
         pola = ["a" * 40, "2026-10-11T10:00:00+00:00", "Danaco Config", 'Revert "Danaco Config: x"', f'Revert "Danaco Config: x"\n\nThis reverts commit {cofnieta}.\n',
-                "danaco-code-cli-config/danaco-lex-config/asystent/miejsce.json\n"]
+                "danaco-code-cli-config/danaco-lex-config/asystent/profile.json\n"]
         rekord = config_historia._rekord(config_historia.ROZDZIELNIK_POLA.join(pola))
         self.assertEqual(rekord["cofnieto_commit"], cofnieta)
         self.assertEqual(config_historia._mozna_cofnac({**rekord, "cofniete": False, "utworzone": []})[0], False)

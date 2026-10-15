@@ -1,7 +1,7 @@
 """Zgodność uruchomienia i raport miejsca w nowym układzie `danaco-<projekt>-config/<miejsce>/` (dziewięć plików JSON): pola wyliczane z plików (`pola_oceny`),
 politykę własną daje `izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json`, instrukcja z `instrukcja.json`, źródła ustawień z `zrodla_ustawien`,
 `--strict-mcp-config` z `mcp_tylko_z_miejsca`, zmienne usuwane z `zmienne.json`, nakładka na wywołanie aplikacji (flagi wymuszone i plik ustawień) oraz wiersz raportu.
-Konfiguracja złożona jest budowana według `skladanie_miejsca.zloz_nowe` z `danaco-code-cli` (kształt `polecenie.json` i `odcisk.json`)."""
+Konfiguracja złożona jest budowana według `profile_assembly.zloz_nowe` z `danaco-code-cli` (kształt `polecenie.json` i `odcisk.json`)."""
 
 import copy
 import json
@@ -24,7 +24,7 @@ ELEMENTY_APLIKACJI = ("tryb uprawnień", "model", "wysiłek", "konta i tokeny")
 def pliki_pelne(zmien: dict[str, dict[str, Any] | None] | None = None) -> dict[str, dict[str, Any]]:
     """Miejsce z modelem (tryb pełny): flagi z `polecenie.json`, bez nakładki na aplikację. `zmien`: plik → nowa zawartość (`None` usuwa plik)."""
     pliki: dict[str, dict[str, Any]] = {
-        "miejsce.json": {
+        "profile.json": {
             "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "terminal", "wersja": "produkcja",
             "model": "claude-opus-5-5", "wysilek": "medium", "zrodla_ustawien": [], "konta_modelu": ["account-1"], "terytorium": {"zakres": "serwer", "komputer": False},
             "izolacja": {"bwrap": False, "ukryj_polityke_anthropic": True},
@@ -46,8 +46,8 @@ def pliki_nakladki(zmien: dict[str, dict[str, Any] | None] | None = None) -> dic
     """Miejsce bez modelu (nakładka na wywołanie aplikacji): model, wysiłek, tryb uprawnień i konta ustala aplikacja."""
     pliki = pliki_pelne()
     for pole in ("model", "wysilek", "konta_modelu"):
-        del pliki["miejsce.json"][pole]
-    pliki["miejsce.json"]["uruchomienie"] = "sesja-wlasciciela"
+        del pliki["profile.json"][pole]
+    pliki["profile.json"]["uruchomienie"] = "sesja-wlasciciela"
     for nazwa, dane in (zmien or {}).items():
         if dane is None:
             pliki.pop(nazwa, None)
@@ -58,7 +58,7 @@ def pliki_nakladki(zmien: dict[str, dict[str, Any] | None] | None = None) -> dic
 
 def elementy_odcisku(pliki: dict[str, dict[str, Any]], pelne: bool) -> dict[str, str]:
     """Opis elementów jak w `elementy_miejsca`: to, co ustala aplikacja, oznacza „nie dotyczy: ustala aplikacja”."""
-    miejsce, narzedzia, instrukcja = pliki["miejsce.json"], pliki.get("narzedzia.json", {}), pliki.get("instrukcja.json", {})
+    miejsce, narzedzia, instrukcja = pliki["profile.json"], pliki.get("narzedzia.json", {}), pliki.get("instrukcja.json", {})
     polityka = pliki.get("polityka.json") or {}
     return {
         "instrukcja systemowa": "zastępuje standardową: --system-prompt-file (100 znaków)" if instrukcja.get("podstawa") else "brak: ustala aplikacja",
@@ -81,9 +81,9 @@ def elementy_odcisku(pliki: dict[str, dict[str, Any]], pelne: bool) -> dict[str,
 
 def zloz_stan_nowy(magazyn: Path, projekt: str, miejsce: str, pliki: dict[str, dict[str, Any]]) -> Path:
     """Konfiguracja złożona miejsca z nowego układu w magazynie (jak po `zloz`): `polecenie.json` z `tryb` pelne albo nakladka, `odcisk.json` ze skrótami."""
-    katalog = magazyn / "miejsca" / projekt / miejsce
+    katalog = magazyn / "profiles" / projekt / miejsce
     identyfikator = f"{projekt}/{miejsce}"
-    m, narzedzia, instrukcja = pliki["miejsce.json"], pliki.get("narzedzia.json", {}), pliki.get("instrukcja.json", {})
+    m, narzedzia, instrukcja = pliki["profile.json"], pliki.get("narzedzia.json", {}), pliki.get("instrukcja.json", {})
     pelne = "model" in m
     ustawienia = str(katalog / "ustawienia.json")
     argumenty: list[str] = []
@@ -219,7 +219,7 @@ class TestPolOceny(PodstawaNowegoUkladuZgodnosci):
         for opis, zmien, ukryj, oczekiwana in przypadki:
             with self.subTest(opis):
                 self.pliki = pliki_pelne(zmien)
-                self.pliki["miejsce.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": ukryj}
+                self.pliki["profile.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": ukryj}
                 self.zbuduj()
                 self.assertEqual(cz.pola_oceny(self.miejsce())["polityka"], oczekiwana)
 
@@ -253,7 +253,7 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.assertIn("polityka zarządzana", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=None))))
 
     def test_polityka_serwera_jest_nieweryfikowalna_a_polityka_json_wymaga_skrotu(self) -> None:
-        self.pliki["miejsce.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": False}
+        self.pliki["profile.json"]["izolacja"] = {"bwrap": False, "ukryj_polityke_anthropic": False}
         self.zbuduj()
         self.assertEqual(self.wyniki(self.ocen(self.uruchomienie()))["polityka zarządzana"], "nieweryfikowalny")
         self.pliki["polityka.json"] = {"env": {"DISABLE_TELEMETRY": "1"}}
@@ -262,7 +262,7 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.assertIn("różni się", self.niezgodne(self.ocen(self.uruchomienie(polityka_skrot=skrot_tekstu("{}\n"))))["polityka zarządzana"])
 
     def test_zrodla_ustawien_miejsca_sa_oczekiwane_we_fladze(self) -> None:
-        self.pliki["miejsce.json"]["zrodla_ustawien"] = ["user", "project"]
+        self.pliki["profile.json"]["zrodla_ustawien"] = ["user", "project"]
         self.zbuduj()
         self.assertEqual(self.niezgodne(self.ocen(self.uruchomienie())), {})
         pusta = self.niezgodne(self.ocen(self.uruchomienie(argv=self.argv(zamien={"--setting-sources": ""}))))
@@ -301,12 +301,12 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
 
     def test_konta_modelu_decyduja_o_ocenie_kont_i_tokenow(self) -> None:
         self.assertEqual(self.wyniki(self.ocen(self.uruchomienie(uwierzytelnienie="klucz-api")))["konta i tokeny"], NIEZGODNY)
-        self.pliki["miejsce.json"]["konta_modelu"] = []
+        self.pliki["profile.json"]["konta_modelu"] = []
         self.zbuduj()
         self.assertEqual(self.wyniki(self.ocen(self.uruchomienie(uwierzytelnienie="klucz-api")))["konta i tokeny"], "nie_dotyczy")
 
     def test_wysilek_nieustawiony_to_nie_dotyczy(self) -> None:
-        del self.pliki["miejsce.json"]["wysilek"]
+        del self.pliki["profile.json"]["wysilek"]
         self.zbuduj()
         ocena = self.ocen(self.uruchomienie())
         self.assertEqual(self.wyniki(ocena)["wysiłek"], "nie_dotyczy")
@@ -380,7 +380,7 @@ class TestNakladkiNaAplikacje(PodstawaNowegoUkladuZgodnosci):
         self.assertIn("ustawienia i ich źródła", self.niezgodne(self.ocen(self.uruchomienie(argv=self.argv(bez=("--settings",))))))
 
     def test_nakladka_bez_zrodel_ustawien_w_miejscu_zostawia_je_aplikacji(self) -> None:
-        del self.pliki["miejsce.json"]["zrodla_ustawien"]
+        del self.pliki["profile.json"]["zrodla_ustawien"]
         self.zbuduj()
         self.assertEqual(self.polecenie()["aplikacja"]["flagi_wymuszone"], {"--tools": "Bash,Read"})
         ocena = self.ocen(self.uruchomienie(argv=[*self.argv(), "--setting-sources", "user,project"]))
@@ -434,7 +434,7 @@ class TestRaportuNowegoUkladu(PodstawaNowegoUkladuZgodnosci):
         self.assertEqual((wiersz["zgodnosc"]["status"], wiersz["uruchomienia"]["niezgodne"]), ("niezgodne", 1))
 
     def test_polityka_wiersza_bez_polityki_miejsca_to_polityka_serwera(self) -> None:
-        self.pliki["miejsce.json"]["izolacja"] = {"bwrap": False}
+        self.pliki["profile.json"]["izolacja"] = {"bwrap": False}
         self.zbuduj()
         wiersz = self.wiersz()
         self.assertEqual((wiersz["polityka"], wiersz["ukryj_polityke_anthropic"]), ("serwera", False))

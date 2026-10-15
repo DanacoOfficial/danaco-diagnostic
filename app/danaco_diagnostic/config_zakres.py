@@ -147,7 +147,7 @@ def sprawdz_tresc(tresc: Any, co: str) -> str:
 def miejsca_nowego_ukladu(u: Ustawienia) -> dict[str, dict[str, dict[str, Any]]]:
     """Miejsca nowego układu: `{projekt/miejsce: pliki}` (dziewięć plików JSON, brak pliku = `{}`); miejsca z nieczytelnymi plikami są pomijane."""
     wynik: dict[str, dict[str, dict[str, Any]]] = {}
-    for plik in sorted(u.danaco_config.repozytorium.glob("danaco-*-config/*/miejsce.json")):
+    for plik in sorted(u.danaco_config.repozytorium.glob("danaco-*-config/*/profile.json")):
         projekt = plik.parent.parent.name.removeprefix("danaco-").removesuffix("-config")
         if plik.is_symlink() or not WZOR_NAZWY.match(projekt) or not WZOR_NAZWY.match(plik.parent.name):
             continue
@@ -165,14 +165,14 @@ def miejsca_z_wejsciem(u: Ustawienia, sciezki: set[str]) -> list[str]:
 def _serwery_miejsca(miejsca: dict[str, dict[str, dict[str, Any]]], identyfikator: str, kandydat: dict[str, str | None] | None) -> list[str]:
     """Pole `serwery` miejsca: z pliku kandydata (miejsce zakładane albo zmieniane tą zmianą), inaczej z repozytorium; brak pola = oba serwery."""
     projekt, _, miejsce = identyfikator.partition("/")
-    tekst = (kandydat or {}).get(sciezka_miejsca(projekt, miejsce, "miejsce.json"))
+    tekst = (kandydat or {}).get(sciezka_miejsca(projekt, miejsce, "profile.json"))
     if tekst:
         try:
             serwery = json.loads(tekst).get("serwery")
         except (ValueError, AttributeError):
             serwery = None
     else:
-        serwery = (miejsca.get(identyfikator, {}).get("miejsce.json") or {}).get("serwery")
+        serwery = (miejsca.get(identyfikator, {}).get("profile.json") or {}).get("serwery")
     return [s for s in serwery if isinstance(s, str)] if isinstance(serwery, list) and serwery else list(SERWERY)
 
 

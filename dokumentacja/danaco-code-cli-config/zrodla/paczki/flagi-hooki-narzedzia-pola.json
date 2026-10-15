@@ -9,18 +9,18 @@
   "opis_en": "Add additional working directories for Claude to read and edit files. Grants file access; Claude Code doesn't discover most `.claude/` configuration from these directories. Validates that each path exists as a directory. You can't add most network paths, such as `\\\\server\\share`. To persist these directories across sessions, set `permissions.additionalDirectories` in settings",
   "obecnie": {
    "danaco-server": {
-    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/profil",
-    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/profil",
-    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/profil",
-    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/profil",
-    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/profil"
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/profil",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/profil",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/profil",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/profil",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/profil"
    },
    "danaco-nexus": {
-    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/profil",
-    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/profil",
-    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/profil",
-    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/profil",
-    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/profil"
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/profil",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/profil",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/profil",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/profil",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/profil"
    }
   }
  },
@@ -509,23 +509,23 @@
   "opis_en": "Load MCP servers from JSON files or strings (space-separated). When you pass this flag with `-p`, Claude Code waits for still-pending servers to connect before running the first turn, up to the `MCP_TIMEOUT` startup timeout, 30 seconds by default; a server with a cached tool list skips the wait and connects on first use. The wait requires Claude Code v2.1.221 or later",
   "obecnie": {
    "danaco-server": {
-    "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/miejsca/diagnostic/asystent/mcp.json",
-    "pilot/hub-czat": "/danaco-server/danaco-services/code-cli/miejsca/pilot/hub-czat/mcp.json",
-    "pilot/hub-eadmin": "/danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin/mcp.json",
-    "pilot/hub-eadmin-strumien": "/danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin-strumien/mcp.json",
-    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/mcp.json",
-    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/mcp.json",
-    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/mcp.json",
-    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/mcp.json",
-    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/mcp.json"
+    "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/profiles/diagnostic/asystent/mcp.json",
+    "pilot/hub-czat": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-czat/mcp.json",
+    "pilot/hub-eadmin": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin/mcp.json",
+    "pilot/hub-eadmin-strumien": "/danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-strumien/mcp.json",
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/mcp.json",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/mcp.json",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/mcp.json",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/mcp.json",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/mcp.json"
    },
    "danaco-nexus": {
-    "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/mcp.json",
-    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/mcp.json",
-    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/mcp.json",
-    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/mcp.json",
-    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/mcp.json",
-    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/mcp.json"
+    "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/profiles/diagnostic/asystent/mcp.json",
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/mcp.json",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/mcp.json",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/mcp.json",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/mcp.json",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/mcp.json"
    }
   }
  },
@@ -710,18 +710,18 @@
   "opis_en": "Load a plugin from a directory or `.zip` archive, or several from a folder of plugins, for this session only. Each flag takes one path. Repeat the flag for more paths: `--plugin-dir A --plugin-dir B.zip`. Passing a folder of plugins requires Claude Code v2.1.265 or later",
   "obecnie": {
    "danaco-server": {
-    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
-    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
-    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
-    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
-    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka"
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/wtyczka",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/wtyczka",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/wtyczka",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/wtyczka",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/wtyczka"
    },
    "danaco-nexus": {
-    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
-    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
-    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
-    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
-    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka"
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/wtyczka",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/wtyczka",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/wtyczka",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/wtyczka",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/wtyczka"
    }
   }
  },
@@ -894,22 +894,22 @@
   "opis_en": "Path to a settings JSON file or an inline JSON string. Values you set here override the same keys in your `settings.json` files for this session. Keys you omit keep their file-based values. The file must be a regular file no larger than 2 MiB. See settings precedence",
   "obecnie": {
    "danaco-server": {
-    "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/miejsca/diagnostic/asystent/ustawienia.json",
-    "e-kancelaria/analiza": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/analiza/ustawienia.json",
-    "e-kancelaria/czat": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/czat/ustawienia.json",
-    "e-kancelaria/kontrola-kont": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/kontrola-kont/ustawienia.json",
-    "e-kancelaria/lexarena-ocena": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/lexarena-ocena/ustawienia.json",
-    "e-kancelaria/lexarena-runda": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/lexarena-runda/ustawienia.json",
-    "e-kancelaria/lexarena-skrypt": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/lexarena-skrypt/ustawienia.json",
-    "e-kancelaria/wyszukiwanie": "/danaco-server/danaco-services/code-cli/miejsca/e-kancelaria/wyszukiwanie/ustawienia.json",
-    "lynx/ai": "/danaco-server/danaco-services/code-cli/miejsca/lynx/ai/ustawienia.json",
-    "pilot/eadmin-core": "/danaco-server/danaco-services/code-cli/miejsca/pilot/eadmin-core/ustawienia.json"
+    "diagnostic/asystent": "/danaco-server/danaco-services/code-cli/profiles/diagnostic/asystent/ustawienia.json",
+    "e-kancelaria/analiza": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/analiza/ustawienia.json",
+    "e-kancelaria/czat": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/czat/ustawienia.json",
+    "e-kancelaria/kontrola-kont": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/kontrola-kont/ustawienia.json",
+    "e-kancelaria/lexarena-ocena": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-ocena/ustawienia.json",
+    "e-kancelaria/lexarena-runda": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-runda/ustawienia.json",
+    "e-kancelaria/lexarena-skrypt": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/lexarena-skrypt/ustawienia.json",
+    "e-kancelaria/wyszukiwanie": "/danaco-server/danaco-services/code-cli/profiles/e-kancelaria/wyszukiwanie/ustawienia.json",
+    "lynx/ai": "/danaco-server/danaco-services/code-cli/profiles/lynx/ai/ustawienia.json",
+    "pilot/eadmin-core": "/danaco-server/danaco-services/code-cli/profiles/pilot/eadmin-core/ustawienia.json"
    },
    "danaco-nexus": {
-    "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/ustawienia.json",
-    "nexus/kontrola-kont": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/kontrola-kont/ustawienia.json",
-    "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/ustawienia.json",
-    "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/ustawienia.json"
+    "diagnostic/asystent": "/danaco-nexus/danaco-services/code-cli/profiles/diagnostic/asystent/ustawienia.json",
+    "nexus/kontrola-kont": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/kontrola-kont/ustawienia.json",
+    "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/szybkie-pytanie/ustawienia.json",
+    "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/tlumacz/ustawienia.json"
    }
   }
  },
@@ -972,20 +972,20 @@
   "opis_en": "Load system prompt from a file, replacing the default prompt",
   "obecnie": {
    "danaco-server": {
-    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/instrukcja.txt",
-    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/instrukcja.txt",
-    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/instrukcja.txt",
-    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/instrukcja.txt",
-    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/instrukcja.txt"
+    "wlasciciel/admin-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/instrukcja.txt",
+    "wlasciciel/admin-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/instrukcja.txt",
+    "wlasciciel/agent-aplikacja": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/instrukcja.txt",
+    "wlasciciel/agent-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/instrukcja.txt",
+    "wlasciciel/diagnostic-terminal": "/danaco-server/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/instrukcja.txt"
    },
    "danaco-nexus": {
-    "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/instrukcja.txt",
-    "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/instrukcja.txt",
-    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/instrukcja.txt",
-    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/instrukcja.txt",
-    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/instrukcja.txt",
-    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/instrukcja.txt",
-    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/instrukcja.txt"
+    "nexus/szybkie-pytanie": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/szybkie-pytanie/instrukcja.txt",
+    "nexus/tlumacz": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/tlumacz/instrukcja.txt",
+    "wlasciciel/admin-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/instrukcja.txt",
+    "wlasciciel/admin-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/instrukcja.txt",
+    "wlasciciel/agent-aplikacja": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/instrukcja.txt",
+    "wlasciciel/agent-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/instrukcja.txt",
+    "wlasciciel/diagnostic-terminal": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/instrukcja.txt"
    }
   }
  },

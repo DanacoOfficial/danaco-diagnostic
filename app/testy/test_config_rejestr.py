@@ -32,7 +32,7 @@ class TestWczytania(PodstawaRejestru):
 
     def test_brak_repozytorium_i_uszkodzony_plik_miejsca(self) -> None:
         self.assertIn("Brak repozytorium", cr.wczytaj_rejestr(ustawienia_probne(self.katalog, danaco_config={"korzen": str(self.katalog / "nie-ma")})).blad)
-        (self.korzen / "danaco-code-cli-config" / "danaco-diagnostic" / "asystent" / "miejsce.json").write_text("{nie json", encoding="utf-8")
+        (self.korzen / "danaco-code-cli-config" / "danaco-diagnostic" / "asystent" / "profile.json").write_text("{nie json", encoding="utf-8")
         miejsce = cr.wczytaj_rejestr(self.u).miejsca["diagnostic/asystent"]
         self.assertIsNone(miejsce["pola"])
         self.assertIn("nieczytelny", miejsce["blad"])
@@ -41,7 +41,7 @@ class TestWczytania(PodstawaRejestru):
         self.assertEqual(cr.tresc_sekcji("# Tytuł\n\n> opis\n\nTreść\n> cytat\nDruga\n"), "Treść\nDruga")
 
     def test_katalogi_o_niepoprawnej_nazwie_sa_pomijane(self) -> None:
-        zle = self.korzen / "danaco-code-cli-config" / "danaco-Zly" / "miejsce" / "miejsce.json"
+        zle = self.korzen / "danaco-code-cli-config" / "danaco-Zly" / "miejsce" / "profile.json"
         zapisz_json(zle, self.pola)
         self.assertEqual(list(cr.wczytaj_rejestr(self.u).miejsca), ["diagnostic/asystent"])
 
@@ -54,7 +54,7 @@ class TestWyjatkow(PodstawaRejestru):
             "tekst",
         ])
         self.pola["wyjatek"] = {"rodzaj": "element", "powod": "test", "zatwierdzono": "2026-10-10"}
-        (self.korzen / "danaco-code-cli-config" / "danaco-diagnostic" / "asystent" / "miejsce.json").write_text(json.dumps(self.pola), encoding="utf-8")
+        (self.korzen / "danaco-code-cli-config" / "danaco-diagnostic" / "asystent" / "profile.json").write_text(json.dumps(self.pola), encoding="utf-8")
         wyjatki = cr.wczytaj_rejestr(self.u).wyjatki
         self.assertEqual(sorted(w["nazwa"] for w in wyjatki), ["Asystent programu diagnostycznego", "Nexus 2.0"])
         nexus = next(w for w in wyjatki if w["nazwa"] == "Nexus 2.0")

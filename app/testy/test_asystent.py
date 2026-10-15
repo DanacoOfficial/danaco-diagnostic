@@ -518,7 +518,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(asystent_proces.polecenie_claude(parametry), [str(self.claude), *argumenty])
         self.assertEqual({k: v for k, v in parametry["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"},
                          {k: v for k, v in miejsce["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"})
-        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command diagnostic/asystent\n")
+        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command danaco-official/asystent\n")
 
     def test_miejsce_z_ustawien_wskazuje_polecenie(self) -> None:
         self.u = self.ustawienia(miejsce="diagnostic/asystent-proba")
@@ -631,12 +631,12 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn("sekretABCDEF99", wpis)
 
     def test_brak_zlozonego_miejsca_to_czytelny_blad_bez_uruchomienia(self) -> None:
-        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli render diagnostic/asystent)\n")
+        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej (danaco-code-cli render danaco-official/asystent)\n")
         zdarzenia = self.zdarzenia()
         self.assertEqual([z["typ"] for z in zdarzenia], ["start", "blad"])
         self.assertEqual(zdarzenia[-1]["kod"], "konfiguracja-asystenta")
-        self.assertIn("miejsce diagnostic/asystent", zdarzenia[-1]["komunikat"])
-        self.assertIn("brak konfiguracji złożonej (danaco-code-cli render diagnostic/asystent)", zdarzenia[-1]["komunikat"])
+        self.assertIn("miejsce danaco-official/asystent", zdarzenia[-1]["komunikat"])
+        self.assertIn("brak konfiguracji złożonej (danaco-code-cli render danaco-official/asystent)", zdarzenia[-1]["komunikat"])
         self.assertNotIn("danaco-code-cli: diagnostic", zdarzenia[-1]["komunikat"])
         self.assertEqual(self.uruchamiacz.polecenia, [])
         self.assertIn("konfiguracja Code CLI niedostępna", "\n".join(t for _, t in self.wpisy))
@@ -1658,7 +1658,7 @@ class TestUstawienDlaAsystenta(unittest.TestCase):
     def test_domyslnie_wylaczony(self) -> None:
         u = self.ustawienia()
         self.assertFalse(u.asystent.wlaczony)
-        self.assertEqual((u.asystent.uzytkownik, u.asystent.miejsce, str(u.asystent.code_cli)), ("admin", "diagnostic/asystent", "/usr/local/sbin/danaco-code-cli"))
+        self.assertEqual((u.asystent.uzytkownik, u.asystent.miejsce, str(u.asystent.code_cli)), ("admin", "danaco-official/asystent", "/usr/local/sbin/danaco-code-cli"))
         self.assertEqual(u.asystent.mowa.uzytkownik, "danaco-nexus")
         self.assertTrue(u.asystent.mowa.wlaczona)
 

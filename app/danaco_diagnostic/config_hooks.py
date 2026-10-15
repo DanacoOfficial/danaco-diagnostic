@@ -617,7 +617,7 @@ def scope(u: Ustawienia) -> dict[str, Any]:
     """Miejsca nowego układu z serwerami, na których działają (podstawa liczby „dotknie N miejsc” w formularzu zakresu)."""
     miejsca = []
     for identyfikator, pliki in sorted(z.miejsca_nowego_ukladu(u).items()):
-        serwery = (pliki.get("miejsce.json") or {}).get("serwery")
+        serwery = (pliki.get("profile.json") or {}).get("serwery")
         miejsca.append({"id": identyfikator, "serwery": [s for s in serwery if isinstance(s, str)] if isinstance(serwery, list) and serwery else list(z.SERWERY)})
     return {"miejsca": miejsca, "serwery": {s: sum(1 for m in miejsca if s in m["serwery"]) for s in z.SERWERY}}
 

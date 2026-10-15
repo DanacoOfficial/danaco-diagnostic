@@ -23,7 +23,7 @@ ETYKIETY_TRYBOW = {
     "default": "pytania o zgodę", "acceptEdits": "edycje bez pytań", "plan": "tylko plan", "dontAsk": "bez pytań, tylko dozwolone narzędzia",
     "bypassPermissions": "bez pytań o zgodę",
 }
-# Wartości pola `uruchomienie` przyjmowane przez składanie konfiguracji (lista walidatora w `code-cli/konfiguracja_miejsca.py`).
+# Wartości pola `uruchomienie` przyjmowane przez składanie konfiguracji (lista walidatora w `code-cli/profile_config.py`).
 URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe", "sesja-danaco-official", "sesja-wlasciciela", "aplikacja-cli")
 UKLAD_NOWY_POLA = ("nowy",)
 UKLAD_DAWNY_POLA = ("dawny",)
@@ -42,7 +42,7 @@ OPISY_SEKCJI = {
     "produkt": ("Produkt", "Opis produktu i kontekst, który model ma znać."),
 }
 # Wpisy terytorium (ścieżki do zapisu, odczytu i ukrycia oraz adresy sieciowe) wpisuje właściciel: gotowego katalogu wartości nie ma. Reguły wpisu są w
-# `config_zmiany` i odpowiadają walidatorowi składania (`code-cli/miejsca.py`: `_sciezka_poprawna`, `_siec_poprawna`).
+# `config_zmiany` i odpowiadają walidatorowi składania (`code-cli/profiles.py`: `_sciezka_poprawna`, `_siec_poprawna`).
 TYP_SCIEZKI = "sciezki"
 TYP_ADRESY = "adresy"
 ADRESY_SYMBOLICZNE = ("localhost", "link-local", "multicast")
@@ -139,7 +139,7 @@ def _modele(uzyte: tuple[str, ...] = ()) -> list[dict[str, Any]]:
 
 
 def _modele_miejsc(u: Ustawienia) -> tuple[str, ...]:
-    """Modele wpisane w `miejsce.json` miejsc z rejestru (puste, gdy rejestru nie da się odczytać)."""
+    """Modele wpisane w `profile.json` miejsc z rejestru (puste, gdy rejestru nie da się odczytać)."""
     try:
         miejsca = wczytaj_rejestr(u).miejsca.values()
     except OSError:
@@ -224,7 +224,7 @@ PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json",)
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
 PRZEDROSTEK_CODE_CLI = "code-cli:"
-PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
+PLIKI_MIEJSCA = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 PLIK_POLITYKI = "polityka.json"
 POZIOM_MIEJSCA = "miejsce"
 POZIOM_POLITYKI = "polityka"
@@ -244,7 +244,7 @@ LISTY_SKILLI_CODE_CLI = {"pole_profilu:skille": "skille", "pole_profilu:poleceni
 MAKS_NAGLOWKA_SKILLA_B = 8192
 MAKS_OPISU_SKILLA = 200
 # Projekt sesji Danaco Official (dawniej „wlasciciel”). Po zmianie nazw F8.1 projekt nazywa się `danaco-official` (jedyny z przedrostkiem
-# `danaco-` w nazwie), katalog configu to `danaco-official-config`, a katalog magazynu `miejsca/danaco-official`.
+# `danaco-` w nazwie), katalog configu to `danaco-official-config`, a katalog magazynu `profiles/danaco-official`.
 PROJEKT_WLASCICIELA = "danaco-official"
 UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."

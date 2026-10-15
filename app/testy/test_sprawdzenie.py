@@ -119,9 +119,9 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
 
     def test_miejsce_niezlozone_albo_z_innym_kontem_to_blad(self) -> None:
         with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
-            self.assertIn(("OK", f"Miejsce Code CLI diagnostic/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
+            self.assertIn(("OK", f"Miejsce Code CLI danaco-official/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
             self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="admin")))
-            zapisz_mock_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej\n")
+            zapisz_mock_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej\n")
             self.assertTrue(any(p == "BŁĄD" and "brak konfiguracji złożonej" in t for p, t in self.wyniki()))
 
     def test_root_nie_moze_byc_kontem_asystenta(self) -> None:

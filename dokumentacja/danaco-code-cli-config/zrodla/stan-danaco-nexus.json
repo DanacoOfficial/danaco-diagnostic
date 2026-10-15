@@ -286,11 +286,11 @@
     "--model": "claude-opus-5-5",
     "--effort": "medium",
     "--setting-sources": "",
-    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/ustawienia.json",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/profiles/diagnostic/asystent/ustawienia.json",
     "--tools": "Read,Edit,Write,Glob,Grep,Bash,WebSearch,ToolSearch",
     "--permission-mode": "bypassPermissions",
     "--max-turns": "40",
-    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/diagnostic/asystent/mcp.json",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/profiles/diagnostic/asystent/mcp.json",
     "--strict-mcp-config": true
    },
    "flagi_wymuszone_aplikacji": {},
@@ -329,7 +329,7 @@
     "--permission-prompts": "none",
     "--model": "claude-opus-5-5",
     "--setting-sources": "",
-    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/kontrola-kont/ustawienia.json",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/kontrola-kont/ustawienia.json",
     "--tools": "",
     "--permission-mode": "dontAsk",
     "--strict-mcp-config": true
@@ -370,10 +370,10 @@
     "--permission-prompts": "none",
     "--model": "claude-sonnet-5-5",
     "--setting-sources": "",
-    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/ustawienia.json",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/szybkie-pytanie/ustawienia.json",
     "--tools": "",
     "--permission-mode": "dontAsk",
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/szybkie-pytanie/instrukcja.txt",
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/szybkie-pytanie/instrukcja.txt",
     "--strict-mcp-config": true
    },
    "flagi_wymuszone_aplikacji": {},
@@ -412,10 +412,10 @@
     "--permission-prompts": "none",
     "--model": "claude-sonnet-5-5",
     "--setting-sources": "",
-    "--settings": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/ustawienia.json",
+    "--settings": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/tlumacz/ustawienia.json",
     "--tools": "",
     "--permission-mode": "dontAsk",
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/nexus/tlumacz/instrukcja.txt",
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/nexus/tlumacz/instrukcja.txt",
     "--strict-mcp-config": true
    },
    "flagi_wymuszone_aplikacji": {},
@@ -436,10 +436,10 @@
    },
    "flagi": {
     "--strict-mcp-config": true,
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/instrukcja.txt",
-    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/wtyczka",
-    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/profil",
-    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/mcp.json"
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/mcp.json"
    },
    "flagi_wymuszone_aplikacji": {
     "--setting-sources": "",
@@ -557,7 +557,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/zasady.md",
          "timeout": 10
         }
        ]
@@ -790,10 +790,10 @@
    },
    "flagi": {
     "--strict-mcp-config": true,
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/instrukcja.txt",
-    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/wtyczka",
-    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/profil",
-    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/mcp.json"
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/mcp.json"
    },
    "flagi_wymuszone_aplikacji": {
     "--setting-sources": "",
@@ -911,7 +911,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -1145,10 +1145,10 @@
    },
    "flagi": {
     "--strict-mcp-config": true,
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/instrukcja.txt",
-    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/wtyczka",
-    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/profil",
-    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/mcp.json"
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/mcp.json"
    },
    "flagi_wymuszone_aplikacji": {
     "--setting-sources": "",
@@ -1266,7 +1266,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/zasady.md",
          "timeout": 10
         }
        ]
@@ -1492,10 +1492,10 @@
    },
    "flagi": {
     "--strict-mcp-config": true,
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/instrukcja.txt",
-    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/wtyczka",
-    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/profil",
-    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/mcp.json"
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/mcp.json"
    },
    "flagi_wymuszone_aplikacji": {
     "--setting-sources": "",
@@ -1613,7 +1613,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -1838,10 +1838,10 @@
    },
    "flagi": {
     "--strict-mcp-config": true,
-    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/instrukcja.txt",
-    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/wtyczka",
-    "--add-dir": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/profil",
-    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/mcp.json"
+    "--system-prompt-file": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/instrukcja.txt",
+    "--plugin-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/wtyczka",
+    "--add-dir": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/profil",
+    "--mcp-config": "/danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/mcp.json"
    },
    "flagi_wymuszone_aplikacji": {
     "--setting-sources": "",
@@ -1959,7 +1959,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/zasady.md",
          "timeout": 10
         }
        ]

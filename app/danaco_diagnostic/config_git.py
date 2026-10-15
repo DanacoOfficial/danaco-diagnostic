@@ -37,13 +37,13 @@ WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
 # Osiem plików miejsca i dziewiąty, opcjonalny `polityka.json` (polityka zarządzana miejsca); brak pliku = pusta zawartość.
-PLIKI_NOWEGO_UKLADU = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
-# Pliki, które panel może USUNĄĆ przy cofnięciu zmiany, która je utworzyła (np. pierwszy zapis `polityka.json`): wszystkie poza `miejsce.json`. Składanie
-# (`wczytaj_nowe` w `danaco-code-cli`) wymaga tylko `miejsce.json`, a brakujący plik czyta jako pusty obiekt, czyli dokładnie stan sprzed utworzenia;
-# bez `miejsce.json` miejsce przestałoby istnieć w nowym układzie. Treść usuwanego pliku zostaje w zatwierdzeniu, które go utworzyło.
-PLIKI_USUWANE_PRZY_COFNIECIU = tuple(n for n in PLIKI_NOWEGO_UKLADU if n != "miejsce.json")
+PLIKI_NOWEGO_UKLADU = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
+# Pliki, które panel może USUNĄĆ przy cofnięciu zmiany, która je utworzyła (np. pierwszy zapis `polityka.json`): wszystkie poza `profile.json`. Składanie
+# (`wczytaj_nowe` w `danaco-code-cli`) wymaga tylko `profile.json`, a brakujący plik czyta jako pusty obiekt, czyli dokładnie stan sprzed utworzenia;
+# bez `profile.json` miejsce przestałoby istnieć w nowym układzie. Treść usuwanego pliku zostaje w zatwierdzeniu, które go utworzyło.
+PLIKI_USUWANE_PRZY_COFNIECIU = tuple(n for n in PLIKI_NOWEGO_UKLADU if n != "profile.json")
 # Pliki miejsca, które panel zmienia i cofa: wszystko inne w katalogu miejsca (README, dodatkowe pliki) zostaje poza panelem.
-DOZWOLONE_PLIKI_ZMIANY = re.compile(r"^(miejsce\.json|tresc/(?:tozsamosc|instrukcja|zasady|styl|produkt)\.md)$")
+DOZWOLONE_PLIKI_ZMIANY = re.compile(r"^(profile\.json|tresc/(?:tozsamosc|instrukcja|zasady|styl|produkt)\.md)$")
 STOPKA_ZMIENIL = "Zmienil"
 STOPKA_ZATWIERDZIL = "Zatwierdzil"
 STOPKA_COFNIETO = "Cofnieto"
@@ -118,7 +118,7 @@ def blokada_zapisu(u: Ustawienia) -> Iterator[None]:
 
 # Projekty `danaco-official` (Danaco Official) i `danaco-too` (Danaco Too) mają w nazwie przedrostek `danaco-`, więc ich katalogi
 # to `danaco-official[-config]` i `danaco-too[-config]`, a nie `danaco-danaco-…`: wyjątki od konwencji `danaco-<projekt>[-config]`
-# — ta sama lista co `miejsca.PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE` w `danaco-code-cli-config/code-cli/miejsca.py` (bez `danaco-too`
+# — ta sama lista co `miejsca.PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE` w `danaco-code-cli-config/code-cli/profiles.py` (bez `danaco-too`
 # panel rejestrował miejsce jako `too/voice`, a uruchomienia przyznające się do `danaco-too/voice` trafiały poza rejestr).
 PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE = ("danaco-official", "danaco-too")
 

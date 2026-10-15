@@ -334,7 +334,7 @@ class RoznicePodgladZapis(Podstawa):
             config_hooks.read_hooks(self.u)
 
     def test_zasieg_liczy_miejsca_na_serwerach(self) -> None:
-        miejsca = {"a/b": {"miejsce.json": {"serwery": ["danaco-nexus"]}}, "a/c": {"miejsce.json": {}}}
+        miejsca = {"a/b": {"profile.json": {"serwery": ["danaco-nexus"]}}, "a/c": {"profile.json": {}}}
         with mock.patch.object(config_zakres, "miejsca_nowego_ukladu", return_value=miejsca):
             self.assertEqual(config_hooks.scope(self.u)["serwery"], {"danaco-server": 1, "danaco-nexus": 2})
 

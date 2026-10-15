@@ -30,11 +30,11 @@ class TestZainstalowanych(unittest.TestCase):
         korzen = Path(self._katalog.name)
         zapisz(korzen / "danaco-code-cli-config/managed/danaco-server/managed-settings.json", POLITYKA)
         miejsce = korzen / "danaco-code-cli-config/danaco-official-config/admin-terminal"
-        zapisz(miejsce / "miejsce.json", {"serwery": ["danaco-server"]})
+        zapisz(miejsce / "profile.json", {"serwery": ["danaco-server"]})
         zapisz(miejsce / "hooki.json", {"z_polityki_serwera": True, "pomijane": ["danaco-language-hook", "danaco-secrets-hook:zasada"],
                                         "dodatkowe": {"CwdChanged": [{"matcher": "", "polecenie": "/usr/local/sbin/danaco-directory-hook", "limit_s": 5}]}})
         wlasne = korzen / "danaco-code-cli-config/danaco-lex-config/wlasne"
-        zapisz(wlasne / "miejsce.json", {})
+        zapisz(wlasne / "profile.json", {})
         zapisz(wlasne / "hooki.json", {"dodatkowe": {"Stop": [{"matcher": "", "polecenie": "/usr/local/sbin/inny-hook", "limit_s": 3}]}})
         self.u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=korzen, repozytorium=korzen / "danaco-code-cli-config"))
 

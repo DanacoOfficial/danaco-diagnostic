@@ -73,7 +73,7 @@ class TestRaportu(PodstawaRaportu):
         self.assertIn("własny: claude-opus-5-5", po_elemencie["model"]["powod"])
 
     def test_miejsce_bez_konfiguracji_zlozonej(self) -> None:
-        shutil.rmtree(self.magazyn / "miejsca")
+        shutil.rmtree(self.magazyn / "profiles")
         wiersz = self.wiersz(self.raport(), "diagnostic/asystent")
         self.assertIsNone(wiersz["zlozone"])
         self.assertIn("nie ma konfiguracji złożonej", wiersz["zgodnosc"]["powody"][0])
@@ -117,7 +117,7 @@ class TestRaportu(PodstawaRaportu):
 
     def test_miejsce_z_innego_serwera_pokazuje_sie_tylko_gdy_uruchomione_tutaj(self) -> None:
         self.pola["serwery"] = ["danaco-server"]
-        (self.korzen / "danaco-code-cli-config" / "danaco-diagnostic" / "asystent" / "miejsce.json").write_text(json.dumps(self.pola), encoding="utf-8")
+        (self.korzen / "danaco-code-cli-config" / "danaco-diagnostic" / "asystent" / "profile.json").write_text(json.dumps(self.pola), encoding="utf-8")
         self.assertEqual(self.raport()["miejsca"], [])
         self.dodaj()
         self.assertEqual(self.wiersz(self.raport(), "diagnostic/asystent")["zgodnosc"]["status"], "niezgodne")

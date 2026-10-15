@@ -145,7 +145,7 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
 
 
 def katalog_zlozony_w(magazyn: Path, projekt: str, miejsce: str) -> Path:
-    return magazyn / "miejsca" / projekt / miejsce
+    return magazyn / "profiles" / projekt / miejsce
 
 
 def aktualne_zlozone(u: Ustawienia, projekt: str, miejsce: str) -> dict[str, str]:

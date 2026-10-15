@@ -1,6 +1,6 @@
 """Pomoce testów zakładki Danaco Config: próbne repozytorium konfiguracji z git, próbny magazyn Code CLI i mock polecenia `danaco-code-cli`.
 
-Mock składa konfigurację miejsca według tej samej umowy plików co prawdziwy program (miejsce.json i sekcje tresc/ na wejściu, pliki
+Mock składa konfigurację miejsca według tej samej umowy plików co prawdziwy program (profile.json i sekcje tresc/ na wejściu, pliki
 złożone i odcisk.json z skrótami na wyjściu), odrzuca te same typy błędów (model spoza katalogu, brak instrukcji) i zachowuje się
 zależnie od plików sterujących w `magazyn/sterowanie/` (nieudana próba, nieudane cofnięcie, nieudana kontrola). Każde wywołanie trafia
 do `magazyn/wywolania.txt`, więc testy sprawdzają, co usługa uruchomiła.
@@ -91,7 +91,7 @@ def skrot(tresc):
 polecenie = argumenty[0]
 if polecenie == "render":
     projekt, nazwa = argumenty[1].split("/")
-    plik = repozytorium / f"danaco-{projekt}" / nazwa / "miejsce.json"
+    plik = repozytorium / f"danaco-{projekt}" / nazwa / "profile.json"
     if not plik.is_file():
         blad(f"brak pliku miejsca {plik}")
     pola = json.loads(plik.read_text(encoding="utf-8"))
@@ -110,7 +110,7 @@ if polecenie == "render":
     if "--check" in argumenty:
         print(f"{argumenty[1]}: poprawne (8 plików, Claude 2.1.296 produkcja)")
         sys.exit(0)
-    cel = katalog / "miejsca" / projekt / nazwa
+    cel = katalog / "profiles" / projekt / nazwa
     pliki = {
         "ustawienia.json": json.dumps({"model": pola["model"], "uprawnienia": pola["uprawnienia"]["tryb"]}, ensure_ascii=False) + "\\n",
         "mcp.json": json.dumps({"mcpServers": {n: {"args": [str(repozytorium.parent) + "/mcp"]} for n in pola["mcp"]}}) + "\\n",
@@ -185,7 +185,7 @@ def zbuduj_repozytorium(katalog: Path, miejsca: dict[str, dict[str, Any]] | None
         projekt, nazwa = identyfikator.split("/")
         katalog_miejsca = repozytorium / f"danaco-{projekt}" / nazwa
         katalog_miejsca.mkdir(parents=True, exist_ok=True)
-        (katalog_miejsca / "miejsce.json").write_text(serializuj_miejsce(pola), encoding="utf-8")
+        (katalog_miejsca / "profile.json").write_text(serializuj_miejsce(pola), encoding="utf-8")
         for sekcja in ("tozsamosc", "instrukcja", "zasady", "styl", "produkt"):
             tekst_sekcji = (tresc or {}).get(identyfikator, {}).get(sekcja)
             (katalog_miejsca / "tresc").mkdir(exist_ok=True)
@@ -231,7 +231,7 @@ def skrot_tekstu(tekst: str) -> str:
 
 def zloz_stan(magazyn: Path, projekt: str, miejsce: str, pola: dict[str, Any], zmien: dict[str, str] | None = None, polityka: str = "{}\n") -> Path:
     """Konfiguracja złożona miejsca w magazynie (jak po `zloz`); `zmien` nadpisuje treść wybranych plików już po policzeniu skrótów odcisku."""
-    katalog = magazyn / "miejsca" / projekt / miejsce
+    katalog = magazyn / "profiles" / projekt / miejsce
     identyfikator = f"{projekt}/{miejsce}"
     program = str(magazyn / "bin" / f"claude-{pola['wersja']}")
     ustawienia = str(katalog / "ustawienia.json")

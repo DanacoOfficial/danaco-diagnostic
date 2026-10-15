@@ -3687,7 +3687,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/console/kanal-glowny/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/console/kanal-glowny/zasady.md",
          "timeout": 10
         }
        ]
@@ -3719,7 +3719,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/console/kanal-glowny/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/console/kanal-glowny/zasady.md",
          "timeout": 10
         }
        ]
@@ -3909,7 +3909,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/pilot/hub-czat/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-czat/zasady.md",
          "timeout": 10
         }
        ]
@@ -3941,7 +3941,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/pilot/hub-czat/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-czat/zasady.md",
          "timeout": 10
         }
        ]
@@ -4131,7 +4131,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin/zasady.md",
          "timeout": 10
         }
        ]
@@ -4163,7 +4163,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin/zasady.md",
          "timeout": 10
         }
        ]
@@ -4353,7 +4353,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin-strumien/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-strumien/zasady.md",
          "timeout": 10
         }
        ]
@@ -4385,7 +4385,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/pilot/hub-eadmin-strumien/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/pilot/hub-eadmin-strumien/zasady.md",
          "timeout": 10
         }
        ]
@@ -4597,7 +4597,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/zasady.md",
          "timeout": 10
         }
        ]
@@ -4809,7 +4809,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -5021,7 +5021,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/zasady.md",
          "timeout": 10
         }
        ]
@@ -5233,7 +5233,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -5445,7 +5445,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-server/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -5916,7 +5916,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-aplikacja/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-aplikacja/zasady.md",
          "timeout": 10
         }
        ]
@@ -6163,7 +6163,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/admin-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/admin-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -6410,7 +6410,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-aplikacja/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-aplikacja/zasady.md",
          "timeout": 10
         }
        ]
@@ -6657,7 +6657,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/agent-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/agent-terminal/zasady.md",
          "timeout": 10
         }
        ]
@@ -6904,7 +6904,7 @@
        "hooks": [
         {
          "type": "command",
-         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/miejsca/wlasciciel/diagnostic-terminal/zasady.md",
+         "command": "/usr/local/sbin/danaco-zasady-miejsca-hook /danaco-nexus/danaco-services/code-cli/profiles/wlasciciel/diagnostic-terminal/zasady.md",
          "timeout": 10
         }
        ]

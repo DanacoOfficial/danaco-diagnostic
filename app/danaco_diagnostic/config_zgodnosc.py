@@ -4,7 +4,7 @@ Stan faktyczny pochodzi z procesu (flagi, zmienne, plik polityki widziany przez 
 miejsca (`polecenie.json`, `odcisk.json`) i z pliku miejsca. Wynik elementu: `zgodny`, `niezgodny`, `nie_dotyczy` albo
 `nieweryfikowalny` (z procesu nie da się tego ustalić — wtedy powód mówi, czym element sprawdza `danaco-code-cli`).
 
-Miejsce leży w dawnym układzie (`miejsce.json` z polami profilu i `tresc/`) albo w nowym (dziewięć plików: `miejsce.json`, `zmienne.json`,
+Miejsce leży w dawnym układzie (`profile.json` z polami profilu i `tresc/`) albo w nowym (dziewięć plików: `profile.json`, `zmienne.json`,
 `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`, `instrukcja.json` i opcjonalny `polityka.json`). `pola_oceny`
 sprowadza oba do jednego zestawu pól, tak jak robi to składanie (`pola_zgodne` w `danaco-code-cli`): politykę własną miejsca daje
 `izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json`, konta to `konta_modelu`, a źródło instrukcji wynika z `instrukcja.json`.
@@ -24,7 +24,7 @@ USTAWIENIA_Z_TRESCI = "(treść JSON)"
 # dziś używa pliku miejsca bez zmian, a dawne uruchomienia z kopią zostają w dzienniku przez czas jego retencji, więc nadal są rozpoznawane.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
 # Asystent programu został przeniesiony do projektu danaco-official (F7.1, D7); dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
-MIEJSCA_ASYSTENTA = ("danaco-official/asystent", "diagnostic/asystent")
+MIEJSCA_ASYSTENTA = ("danaco-official/asystent",)
 ELEMENTY = (
     "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "sandbox", "narzędzia", "serwery MCP", "hooki", "model",
     "wysiłek", "zmienne środowiska", "katalog konfiguracji i pamięć", "polityka zarządzana", "skille i pluginy", "podagenci i orkiestracja",

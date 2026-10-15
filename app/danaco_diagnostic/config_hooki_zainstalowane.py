@@ -102,7 +102,7 @@ def zainstalowane(u: Ustawienia) -> dict[str, Any]:
             polityka, blad = [], str(wyjatek)[:300]
         lista = []
         for identyfikator, pliki in miejsca.items():
-            if serwer not in ((pliki.get("miejsce.json") or {}).get("serwery") or SERWERY):
+            if serwer not in ((pliki.get("profile.json") or {}).get("serwery") or SERWERY):
                 continue
             hooki = pliki.get("hooki.json") or {}
             z_polityki = hooki.get("z_polityki_serwera") is True

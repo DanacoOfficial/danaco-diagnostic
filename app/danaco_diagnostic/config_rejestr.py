@@ -1,12 +1,12 @@
 """Rejestr miejsc Code CLI jako dane: pliki miejsc z repozytorium `danaco-config`, konfiguracja złożona na tym serwerze, wyjątki i stan wersji.
 
-Miejsce leży w jednym z dwóch układów: nowym `danaco-<projekt>-config/<miejsce>/` (osiem plików JSON: `miejsce.json`, `zmienne.json`,
+Miejsce leży w jednym z dwóch układów: nowym `danaco-<projekt>-config/<miejsce>/` (osiem plików JSON: `profile.json`, `zmienne.json`,
 `ustawienia.json`, `flagi.json`, `narzedzia.json`, `hooki.json`, `skille.json`, `instrukcja.json` i dziewiąty, opcjonalny `polityka.json` z polityką
 zarządzaną miejsca; schemat w `dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`) albo dawnym `danaco-<projekt>/<miejsce>/`
-(`miejsce.json` i `tresc/*.md`). Obraz miejsca niesie `uklad`, `pliki` (wszystkie dziewięć plików, brak pliku = `{}`) i `pola` (= `miejsce.json`). Gdy to samo
+(`profile.json` i `tresc/*.md`). Obraz miejsca niesie `uklad`, `pliki` (wszystkie dziewięć plików, brak pliku = `{}`) i `pola` (= `profile.json`). Gdy to samo
 miejsce jest w obu układach (okres przenoszenia), obowiązuje nowy.
 
-Źródła są te same, które wypisują `danaco-code-cli command` (pliki `miejsce.json`, `tresc/*.md`,
+Źródła są te same, które wypisują `danaco-code-cli command` (pliki `profile.json`, `tresc/*.md`,
 `odcisk.json`, `polecenie.json` w magazynie serwera); moduł czyta je wprost, bez uruchamiania polecenia, bo format jest umową
 opisaną w `danaco-code-cli-config/docs/konfiguracja-code-cli.md` (rozdz. 7 i 8), a odczyt nie wymaga ścieżek wykonywalnych.
 Nic tu nie zapisuje do repozytorium ani do magazynu.
@@ -84,7 +84,7 @@ def katalog_miejsca_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad:
 
 def uklad_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> str:
     """Układ, w którym miejsce obowiązuje: nowy, gdy katalog `danaco-<projekt>-config/<miejsce>/` ma plik miejsca, inaczej dawny."""
-    plik = katalog_miejsca_w_ukladzie(u, projekt, miejsce, UKLAD_NOWY) / "miejsce.json"
+    plik = katalog_miejsca_w_ukladzie(u, projekt, miejsce, UKLAD_NOWY) / "profile.json"
     return UKLAD_NOWY if plik.is_file() and not plik.is_symlink() else UKLAD_DAWNY
 
 
@@ -93,11 +93,11 @@ def katalog_miejsca(u: Ustawienia, projekt: str, miejsce: str) -> Path:
 
 
 def wczytaj_pliki_miejsca(katalog: Path, uklad: str) -> tuple[dict[str, dict[str, Any]], list[str]]:
-    """Dziewięć plików miejsca jako obiekty (brak pliku = `{}`) i lista błędów odczytu. W układzie dawnym jest tylko `miejsce.json`, a pozostałe
+    """Dziewięć plików miejsca jako obiekty (brak pliku = `{}`) i lista błędów odczytu. W układzie dawnym jest tylko `profile.json`, a pozostałe
     pliki są puste: ich ustawienia wynikają tam z profilu wzorcowego."""
     pliki: dict[str, dict[str, Any]] = {nazwa: {} for nazwa in PLIKI_NOWEGO_UKLADU}
     bledy = []
-    for nazwa in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else ("miejsce.json",):
+    for nazwa in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else ("profile.json",):
         plik = katalog / nazwa
         if plik.is_symlink():
             bledy.append(f"{nazwa}: plik jest dowiązaniem")
@@ -107,7 +107,7 @@ def wczytaj_pliki_miejsca(katalog: Path, uklad: str) -> tuple[dict[str, dict[str
                 raise ValueError("plik jest za duży")
             dane = json.loads(plik.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            if nazwa == "miejsce.json":
+            if nazwa == "profile.json":
                 bledy.append(f"{nazwa}: brak pliku")
             continue
         except (OSError, ValueError) as blad:
@@ -121,7 +121,7 @@ def wczytaj_pliki_miejsca(katalog: Path, uklad: str) -> tuple[dict[str, dict[str
 
 
 def katalog_zlozony(u: Ustawienia, projekt: str, miejsce: str) -> Path:
-    return u.danaco_config.magazyn / "miejsca" / projekt / miejsce
+    return u.danaco_config.magazyn / "profiles" / projekt / miejsce
 
 
 def sekcje_miejsca(katalog: Path) -> dict[str, dict[str, Any]]:
@@ -138,12 +138,12 @@ def sekcje_miejsca(katalog: Path) -> dict[str, dict[str, Any]]:
 
 
 def wczytaj_miejsce_nowe(plik: Path) -> dict[str, Any]:
-    """Miejsce w układzie nowym: `pliki` z dziewięciu plików katalogu, `pola` = `miejsce.json` (`None`, gdy ten plik jest nieczytelny); uszkodzony
+    """Miejsce w układzie nowym: `pliki` z dziewięciu plików katalogu, `pola` = `profile.json` (`None`, gdy ten plik jest nieczytelny); uszkodzony
     plik daje `blad`."""
     projekt = projekt_z_katalogu(plik.parent.parent.name)
     nazwa = plik.parent.name
     pliki, bledy = wczytaj_pliki_miejsca(plik.parent, UKLAD_NOWY)
-    pola = None if any(b.startswith("miejsce.json:") for b in bledy) else pliki["miejsce.json"]
+    pola = None if any(b.startswith("profile.json:") for b in bledy) else pliki["profile.json"]
     return {
         "id": f"{projekt}/{nazwa}", "projekt": projekt, "miejsce": nazwa, "uklad": UKLAD_NOWY, "pola": pola, "pliki": pliki, "sekcje": {},
         "blad": ("pliki miejsca nieczytelne: " + "; ".join(bledy)) if bledy else None,
@@ -164,7 +164,7 @@ def wczytaj_miejsce(u: Ustawienia, plik: Path) -> dict[str, Any]:
         wpis["sekcje"] = sekcje_miejsca(plik.parent)
         return wpis
     wpis["pola"] = pola
-    wpis["pliki"]["miejsce.json"] = pola
+    wpis["pliki"]["profile.json"] = pola
     wpis["sekcje"] = sekcje_miejsca(plik.parent)
     return wpis
 
@@ -192,13 +192,13 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
         return Rejestr(blad=f"Brak repozytorium konfiguracji Code CLI: {repozytorium}.")
     rejestr = Rejestr(wyjatki=wczytaj_wyjatki(u))
     nowe: dict[str, dict[str, Any]] = {}
-    for plik in sorted(repozytorium.glob("danaco-*-config/*/miejsce.json")):
+    for plik in sorted(repozytorium.glob("danaco-*-config/*/profile.json")):
         projekt = projekt_z_katalogu(plik.parent.parent.name)
         if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():
             wpis = wczytaj_miejsce_nowe(plik)
             nowe[wpis["id"]] = wpis
     miejsca: dict[str, dict[str, Any]] = {}
-    for plik in sorted(repozytorium.glob("danaco-*/*/miejsce.json")):
+    for plik in sorted(repozytorium.glob("danaco-*/*/profile.json")):
         projekt_dir = plik.parent.parent.name
         if projekt_dir.endswith("-config") or not (NAZWA.match(plik.parent.name) and NAZWA.match(projekt_dir.removeprefix("danaco-"))):
             continue
@@ -279,7 +279,7 @@ def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[s
     instrukcja = pliki.get("instrukcja.json") or {}
     wskazane = ([instrukcja["podstawa"]] if isinstance(instrukcja.get("podstawa"), str) and instrukcja["podstawa"] else []) + [
         b for b in (instrukcja.get("bloki") or []) if isinstance(b, str)]
-    serwery = [s for s in ((pliki.get("miejsce.json") or {}).get("serwery") or SERWERY_MIEJSC) if isinstance(s, str) and s in SERWERY_MIEJSC]
+    serwery = [s for s in ((pliki.get("profile.json") or {}).get("serwery") or SERWERY_MIEJSC) if isinstance(s, str) and s in SERWERY_MIEJSC]
     for sciezka in wskazane:
         for serwer in (serwery if "<serwer>" in sciezka else [""]):
             dodaj(sciezka.replace("<serwer>", serwer))
@@ -300,7 +300,7 @@ def nieaktualne_zlozenie(u: Ustawienia, miejsce: dict[str, Any], zlozone: dict[s
     pola = miejsce.get("pola") or {}
     if uklad == UKLAD_NOWY:
         pliki, _ = wczytaj_pliki_miejsca(katalog_miejsca_w_ukladzie(u, miejsce["projekt"], miejsce["miejsce"], uklad), uklad)
-        sciezki += wejscia_skladania(u, {**pliki, "miejsce.json": pola or pliki["miejsce.json"]})
+        sciezki += wejscia_skladania(u, {**pliki, "profile.json": pola or pliki["profile.json"]})
     # W układzie nowym miejsce nie dziedziczy z profilu wzorcowego, więc zmiana profilu nie unieważnia złożenia.
     if pola.get("rodzaj") and uklad == UKLAD_DAWNY:
         sciezki.append(f"danaco-code-cli-config/profile/{pola['rodzaj']}")

@@ -785,7 +785,7 @@
   },
   "konfiguracja_systemowa": {
     "opis": "Zmienne systemowe konfiguracji sesji Code CLI — pola profilu, miejsca i ustawień. Nie są zmiennymi środowiskowymi Code CLI (CLAUDE_CODE_*), tylko polami plików JSON, z których składana jest sesja. Wszystkie muszą być edytowalne z panelu Diagnostic.",
-    "zrodlo": "profil.json (profil rodzaju sesji), miejsce.json (definicja stanowiska), ustawienia.json (złożone ustawienia sesji), managed-settings.json (polityka zarządzana serwera)",
+    "zrodlo": "profil.json (profil rodzaju sesji), profile.json (definicja stanowiska), ustawienia.json (złożone ustawienia sesji), managed-settings.json (polityka zarządzana serwera)",
     "warstwa_profilu": {
       "nazwa": "Profil rodzaju sesji",
       "opis": "Plik profil.json w katalogu profile/<rodzaj>/ repozytorium danaco-code-cli-config. Określa jak składać sesję: jakie skille, narzędzia, agentów, instrukcje i ustawienia dać modelowi. Profil jest wspólny dla WSZYSTKICH miejsc danego rodzaju.",
@@ -899,8 +899,8 @@
     },
     "warstwa_miejsca": {
       "nazwa": "Definicja miejsca (stanowiska)",
-      "opis": "Plik miejsce.json w katalogu danaco-<projekt>/<nazwa>/ repozytorium danaco-code-cli-config. Określa parametry konkretnego stanowiska: konto, model, uprawnienia, pamięć, limity.",
-      "plik": "danaco-<projekt>/<nazwa>/miejsce.json",
+      "opis": "Plik profile.json w katalogu danaco-<projekt>/<nazwa>/ repozytorium danaco-code-cli-config. Określa parametry konkretnego stanowiska: konto, model, uprawnienia, pamięć, limity.",
+      "plik": "danaco-<projekt>/<nazwa>/profile.json",
       "pola": {
         "nazwa_wyswietlana": {
           "opis": "Czytelna nazwa miejsca wyświetlana w interfejsie (pole 'nazwa' w pliku).",
@@ -960,7 +960,7 @@
     },
     "warstwa_ustawien": {
       "nazwa": "Ustawienia sesji (settings)",
-      "opis": "Pola z ustawienia.json złożonego ze źródeł: profil.json → ustawienia, miejsce.json → ustawienia, managed-settings.json. Kontrolują uprawnienia, hooki, pluginy, atrybucję i zachowanie interfejsu.",
+      "opis": "Pola z ustawienia.json złożonego ze źródeł: profil.json → ustawienia, profile.json → ustawienia, managed-settings.json. Kontrolują uprawnienia, hooki, pluginy, atrybucję i zachowanie interfejsu.",
       "plik": "ustawienia.json (złożone automatycznie)",
       "pola": {
         "uprawnienia_tryb": {

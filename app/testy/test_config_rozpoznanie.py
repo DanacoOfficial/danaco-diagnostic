@@ -9,7 +9,7 @@ from danaco_diagnostic import config_rozpoznanie as r
 MAGAZYN = "/danaco-nexus/danaco-services/code-cli"
 ZNACZNIKI = ("danaco-tester.", "danaco-proba-miejsca.")
 KATALOG_ASYSTENTA = "/danaco-nexus/danaco-services/danaco-diagnostic/data/asystent/konfiguracja"
-MIEJSCE = f"{MAGAZYN}/miejsca/diagnostic/asystent"
+MIEJSCE = f"{MAGAZYN}/profiles/diagnostic/asystent"
 ARGV_MIEJSCA = [
     f"{MAGAZYN}/bin/claude-produkcja", "-p", "--output-format", "stream-json", "--verbose", "--model", "claude-opus-5-5", "--effort", "medium",
     "--setting-sources", "", "--settings", f"{MIEJSCE}/ustawienia.json", "--tools", "Read,Edit,Bash", "--permission-mode", "bypassPermissions",

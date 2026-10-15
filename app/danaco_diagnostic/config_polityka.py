@@ -100,7 +100,7 @@ def _zdarzenia_hookow(u: Ustawienia) -> list[str]:
 
 def _miejsca_polityki(u: Ustawienia, serwer: str) -> list[str]:
     return [i for i, pliki in z.miejsca_nowego_ukladu(u).items()
-            if (pliki["hooki.json"] or {}).get("z_polityki_serwera") is True and serwer in ((pliki["miejsce.json"] or {}).get("serwery") or SERWERY)]
+            if (pliki["hooki.json"] or {}).get("z_polityki_serwera") is True and serwer in ((pliki["profile.json"] or {}).get("serwery") or SERWERY)]
 
 
 def odczytaj_polityke(u: Ustawienia, serwer: Any) -> dict[str, Any]:

@@ -52,13 +52,13 @@ PLIKI_BEZPIECZENSTWA_CODE_CLI = ("ustawienia.json", "hooki.json", "narzedzia.jso
 POLA_MIEJSCA_BEZPIECZENSTWA = ("uprawnienia", "terytorium", "konto", "polityka", "rodzaj", "szablon", "izolacja", "wyjatek")
 PRZEDROSTEK_CODE_CLI = "code-cli:"
 POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
-# Pola najwyższego poziomu `miejsce.json` w układzie nowym (schemat konfiguracji miejsca); pozostałe pola dawnego pliku miejsca mają tam
+# Pola najwyższego poziomu `profile.json` w układzie nowym (schemat konfiguracji miejsca); pozostałe pola dawnego pliku miejsca mają tam
 # swoje miejsce w innych plikach i ustawia się je jako pozycje Code CLI.
 POLA_MIEJSCA_NOWEGO_UKLADU = (
     "nazwa", "opis", "serwery", "konto", "uruchomienie", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
     "konta_modelu", "pamiec", "jednostka", "szablon",
 )
-# Dokładna lista pól zagnieżdżonych `miejsce.json` według walidatora składania (`SCHEMAT_MIEJSCA`): pole spoza listy jest odrzucane już przy podglądzie,
+# Dokładna lista pól zagnieżdżonych `profile.json` według walidatora składania (`SCHEMAT_MIEJSCA`): pole spoza listy jest odrzucane już przy podglądzie,
 # a nie dopiero przez składanie (np. dawne `limity.kroki` i `agenci.rownolegle` ze starego edytora).
 PODPOLA_MIEJSCA_NOWEGO_UKLADU = {
     "limity": ("czas_s", "tury", "podagenci_rownolegle"),
@@ -70,7 +70,7 @@ PODPOLA_MIEJSCA_NOWEGO_UKLADU = {
 
 
 def pole_poza_schematem_miejsca(pole: str) -> bool:
-    """Czy nazwa pola (z kropkami) nie należy do `miejsce.json` w nowym układzie: pole najwyższego poziomu spoza listy albo podpole spoza listy obiektu."""
+    """Czy nazwa pola (z kropkami) nie należy do `profile.json` w nowym układzie: pole najwyższego poziomu spoza listy albo podpole spoza listy obiektu."""
     czesci = str(pole).split(".")
     if czesci[0] not in POLA_MIEJSCA_NOWEGO_UKLADU:
         return True
@@ -116,7 +116,7 @@ def _obraz(u: Ustawienia, projekt: str, miejsce: str) -> tuple[str, dict[str, di
     """Układ miejsca i jego pliki (dziewięć obiektów, brak pliku = `{}`); nieczytelny plik nowego układu to odmowa zmiany."""
     uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
     if uklad == UKLAD_DAWNY:
-        return uklad, {**{n: {} for n in PLIKI_NOWEGO_UKLADU}, "miejsce.json": _wczytaj_pola(u, projekt, miejsce)}
+        return uklad, {**{n: {} for n in PLIKI_NOWEGO_UKLADU}, "profile.json": _wczytaj_pola(u, projekt, miejsce)}
     pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad), uklad)
     if bledy:
         raise BladAkcji("cel-niedozwolony", f"Pliki miejsca {projekt}/{miejsce} są nieczytelne: {'; '.join(bledy)}")
@@ -163,14 +163,14 @@ def serializuj_plik(dane: dict[str, Any]) -> str:
 
 def szczegoly_miejsca(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
     """Pola, pliki miejsca z układem, pełna treść sekcji (tylko układ dawny), znacznik wersji, konfiguracja złożona na tym serwerze i ostatnie
-    zmiany jednego miejsca. `pliki` to dziewięć plików nowego układu (w dawnym tylko `miejsce.json`, reszta pusta), `bledy_plikow` — pliki
+    zmiany jednego miejsca. `pliki` to dziewięć plików nowego układu (w dawnym tylko `profile.json`, reszta pusta), `bledy_plikow` — pliki
     nowego układu, których nie da się odczytać (zapis jest wtedy wstrzymany)."""
     projekt, miejsce = rozbierz_miejsce(identyfikator)
     wersja = wersja_miejsca(u, projekt, miejsce)
     pola = _wczytaj_pola(u, projekt, miejsce)
     uklad = config_rejestr.uklad_miejsca(u, projekt, miejsce)
     pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad), uklad)
-    pliki["miejsce.json"] = pola
+    pliki["profile.json"] = pola
     sekcje = []
     for opis in config_katalog.sekcje_opis() if uklad == UKLAD_DAWNY else ():
         surowa = _tresc_sekcji(u, projekt, miejsce, opis["sekcja"])
@@ -269,8 +269,8 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
             raise BladAkcji("zle-zadanie", f"Pola {', '.join(obce[:5])} nie należą do ustawień tego miejsca. Ustaw je w sekcji „Code CLI” albo w oknie instrukcji.")
         if zmiany_tresci:
             raise BladAkcji("zle-zadanie", "Treść instrukcji tego miejsca zmienia się w oknie „Instrukcja”, nie w sekcjach treści.")
-        nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_NOWY)
-        nowe = {**obraz, "miejsce.json": nowe_pola}
+        nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["profile.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_NOWY)
+        nowe = {**obraz, "profile.json": nowe_pola}
         nowe, roznice_uzgodnione = config_zmiany.uzgodnij_pliki_z_polami(nowe, roznice_pol)
         roznice_pol = roznice_pol + roznice_uzgodnione
         if zmiany_code_cli or poziomy:
@@ -282,7 +282,7 @@ def _pliki_zmian(u: Ustawienia, projekt: str, miejsce: str, uklad: str, obraz: d
         return pliki, roznice_pol, []
     if zmiany_code_cli or poziomy:
         raise BladAkcji("cel-niedozwolony", f"Pozycje Code CLI są w tym miejscu tylko do odczytu: {POWOD_DAWNEGO_UKLADU}.")
-    nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["miejsce.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_DAWNY)
+    nowe_pola, roznice_pol = config_zmiany.zastosuj_pola(obraz["profile.json"], zwykle, katalog["pola"], katalog["opcje"]["modele"], UKLAD_DAWNY)
     if roznice_pol:
         pliki[config_zmiany.NAZWA_PLIKU_MIEJSCA] = config_zmiany.serializuj_miejsce(nowe_pola)
     roznice_tresci = []
@@ -339,9 +339,9 @@ def _odcisk(zlozone: dict[str, str]) -> dict[str, Any]:
 
 
 def _pole_miejsca_bezpieczenstwa(roznica: dict[str, Any]) -> bool:
-    """Pozycja Code CLI zapisana w `miejsce.json` pod polem bezpieczeństwa (konto, terytorium, izolacja, szablon, wyjątek): ten sam skutek co zmiana
+    """Pozycja Code CLI zapisana w `profile.json` pod polem bezpieczeństwa (konto, terytorium, izolacja, szablon, wyjątek): ten sam skutek co zmiana
     tego pola zwykłą drogą, więc ta sama ocena ryzyka."""
-    return roznica.get("plik") == "miejsce.json" and str(roznica.get("sciezka") or "").split(".")[0] in POLA_MIEJSCA_BEZPIECZENSTWA
+    return roznica.get("plik") == "profile.json" and str(roznica.get("sciezka") or "").split(".")[0] in POLA_MIEJSCA_BEZPIECZENSTWA
 
 
 def ryzyko_zmiany(roznice_pol: list[dict[str, Any]]) -> dict[str, str]:
@@ -372,7 +372,7 @@ def _zapisz_pliki(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, st
 def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str, pliki: dict[str, str | None], zapisane: list[str], utworzone: list[str]) -> None:
     """Zapis plików miejsca w katalogu otwartym raz, bez dowiązań: dowiązanie w drodze do pliku albo w miejscu pliku to odmowa,
     więc zapis nie trafi do pliku poza repozytorium. Każdy plik jest zapisywany atomowo; `zapisane` i `utworzone` (ścieżki w repozytorium)
-    rosną w trakcie, więc przy błędzie w połowie wiadomo, co wycofać. Wartość `None` usuwa plik (w układzie nowym każdy poza `miejsce.json`, przy cofnięciu
+    rosną w trakcie, więc przy błędzie w połowie wiadomo, co wycofać. Wartość `None` usuwa plik (w układzie nowym każdy poza `profile.json`, przy cofnięciu
     zmiany, która go utworzyła): usunięcie przez ten sam otwarty katalog co zapis, a ścieżka trafia do `zapisane`, więc zatwierdzenie obejmuje usunięcie,
     a błąd w połowie przywraca plik z ostatniego zatwierdzenia."""
     katalog = config_rejestr.katalog_miejsca_w_ukladzie(u, projekt, miejsce, uklad)
@@ -381,7 +381,7 @@ def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: s
         if not plik_dozwolony(uklad, sciezka):
             raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka}.")
         if tresc is None and (uklad != UKLAD_NOWY or sciezka not in PLIKI_USUWANE_PRZY_COFNIECIU):
-            raise BladAkcji("cel-niedozwolony", f"Panel nie usuwa pliku {sciezka}: w nowym układzie usuwa tylko pliki ustawień miejsca (nie miejsce.json), i to przy cofnięciu zmiany, która je utworzyła.")
+            raise BladAkcji("cel-niedozwolony", f"Panel nie usuwa pliku {sciezka}: w nowym układzie usuwa tylko pliki ustawień miejsca (nie profile.json), i to przy cofnięciu zmiany, która je utworzyła.")
     with contextlib.ExitStack() as stos:
         try:
             korzen = eksplorator.otworz_katalog(stos, str(katalog), rozwin_dowiazania=False)
@@ -615,7 +615,7 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, 
     nieusuwalne = [p for p in utworzone_pliki(u, pelny) if p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU or uklad != UKLAD_NOWY]
     if nieusuwalne:
         raise BladAkcji("cel-niedozwolony", f"Ta zmiana utworzyła plik {', '.join(p.rpartition('/')[2] for p in nieusuwalne)}, którego panel nie usuwa "
-                        "(miejsce.json określa istnienie miejsca, a w dawnym układzie panel nie usuwa żadnych plików). Takiej zmiany panel nie cofa.")
+                        "(profile.json określa istnienie miejsca, a w dawnym układzie panel nie usuwa żadnych plików). Takiej zmiany panel nie cofa.")
     temat = git_lub_blad(u, "log", "-1", "--format=%s", pelny).strip()
     if temat.startswith(f"{PREFIKS_TEMATU}cofnięcie"):
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie samo cofa inną zmianę. Aby ją przywrócić, zapisz konfigurację ponownie.")
@@ -651,7 +651,7 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
 
 def opis_cofniecia(u: Ustawienia, commit: Any) -> dict[str, Any]:
     pelny, projekt, miejsce, _, pliki, temat = _sprawdz_cofalnosc(u, commit)
-    # `usunie_pliki`: pliki, które cofnięcie usunie, bo cofana zmiana je utworzyła (po kontroli cofalności to pliki ustawień nowego układu, nie `miejsce.json`).
+    # `usunie_pliki`: pliki, które cofnięcie usunie, bo cofana zmiana je utworzyła (po kontroli cofalności to pliki ustawień nowego układu, nie `profile.json`).
     usunie = [p.rpartition("/")[2] for p in utworzone_pliki(u, pelny)]
     return {"commit": pelny[:7], "pelny": pelny, "miejsce": f"{projekt}/{miejsce}", "pliki": pliki, "temat": temat, "usunie_pliki": usunie}
 

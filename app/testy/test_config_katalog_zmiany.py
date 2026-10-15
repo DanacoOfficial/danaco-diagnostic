@@ -169,7 +169,7 @@ class TestZmianPol(PodstawaKatalogu):
         self.assertEqual(nowe["terytorium"]["zakres"], "projekt")
 
     def test_uzgodnienie_podagentow_i_flag_aplikacji_z_polami(self) -> None:
-        pliki = {"miejsce.json": {"model": "claude-opus-5-5"}, "zmienne.json": {"ustaw": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "20", "INNA": "1"}},
+        pliki = {"profile.json": {"model": "claude-opus-5-5"}, "zmienne.json": {"ustaw": {"CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "20", "INNA": "1"}},
                  "flagi.json": {"ustaw": {}, "usun_z_aplikacji": {"--plugin-dir": "/x/"}}}
         roznice = [{"pole": "limity.podagenci_rownolegle", "jest": 5}, {"pole": "model", "jest": "claude-opus-5-5"}]
         nowe, dodatkowe = cz.uzgodnij_pliki_z_polami(pliki, roznice)

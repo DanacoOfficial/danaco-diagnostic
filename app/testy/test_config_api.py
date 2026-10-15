@@ -58,7 +58,7 @@ class TestOchrony(PodstawaApiConfig):
         self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
         status, _, dane = self.json("POST", "/api/danaco-config/podglad", tresc, {"Origin": "http://zly.example", "Authorization": "Bearer " + self.sesja})
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
-        self.assertEqual(json.loads((self.korzen / "danaco-code-cli-config/danaco-diagnostic/asystent/miejsce.json").read_text(encoding="utf-8"))["model"], "claude-opus-5-5")
+        self.assertEqual(json.loads((self.korzen / "danaco-code-cli-config/danaco-diagnostic/asystent/profile.json").read_text(encoding="utf-8"))["model"], "claude-opus-5-5")
 
     def test_podglad_tylko_metoda_post_i_json(self) -> None:
         status, _, dane = self.json("GET", "/api/danaco-config/podglad", None, self.naglowki)
@@ -109,7 +109,7 @@ class TestOdczytow(PodstawaApiConfig):
         skrot = dane["zmiany"][0]["commit"]
         status, dane = self.get(f"/api/danaco-config/zmiana?commit={skrot}")
         self.assertEqual(status, 200)
-        self.assertIn("miejsce.json", dane["roznice"])
+        self.assertIn("profile.json", dane["roznice"])
         status, dane = self.get("/api/danaco-config/historia?limit=zero")
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
         status, dane = self.get("/api/danaco-config/zmiana?commit=xyz")
@@ -142,7 +142,7 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
         status, wynik = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual(status, 200, wynik)
         self.assertTrue(wynik["szczegoly"]["zlozono"])
-        self.assertEqual(json.loads((self.korzen / "danaco-code-cli-config/danaco-diagnostic/asystent/miejsce.json").read_text(encoding="utf-8"))["model"], "claude-sonnet-5-5")
+        self.assertEqual(json.loads((self.korzen / "danaco-code-cli-config/danaco-diagnostic/asystent/profile.json").read_text(encoding="utf-8"))["model"], "claude-sonnet-5-5")
         self.assertIn("Zmienil: wlasciciel", git(self.korzen, "log", "-1", "--format=%B"))
         tekst_dziennika = "\n".join(t for _, t in self.wpisy)
         self.assertIn("akcja=zapisz-konfiguracje-miejsca", tekst_dziennika)
@@ -174,7 +174,7 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
         self.assertIn(f"Cofnąć zmianę {skrot} w miejscu {ID}?", opis["opis"])
         status, wynik = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual(status, 200, wynik)
-        self.assertEqual(json.loads((self.korzen / "danaco-code-cli-config/danaco-diagnostic/asystent/miejsce.json").read_text(encoding="utf-8"))["pamiec"]["dni"], 30)
+        self.assertEqual(json.loads((self.korzen / "danaco-code-cli-config/danaco-diagnostic/asystent/profile.json").read_text(encoding="utf-8"))["pamiec"]["dni"], 30)
         status, dane = self.przygotuj("cofnij-zmiane-konfiguracji", {"commit": skrot})
         self.assertEqual((status, dane["kod"]), (409, "cel-niedozwolony"))
 

@@ -10,7 +10,7 @@ danaco-config/
 ├─ danaco-code-cli-config/
 │   ├─ danaco-<projekt>-config/<miejsce>/     [nowy] jedna konfiguracja modelu = jeden katalog
 │   │     projekty: wlasciciel (5 miejsc), diagnostic, e-kancelaria (4), lex, lex-pl, lynx, nexus (3), pilot (4), console
-│   │     w każdym miejscu: miejsce.json  zmienne.json  ustawienia.json  flagi.json  narzedzia.json
+│   │     w każdym miejscu: profile.json  zmienne.json  ustawienia.json  flagi.json  narzedzia.json
 │   │                       hooki.json  skille.json  instrukcja.json  [polityka.json]  [agenci/]  roznice-ze-startem.md
 │   ├─ kontrola-kont/<serwer>.json            [nowy] kontrola kont modeli (nie jest konfiguracją modelu)
 │   ├─ szablony/<szablon>/                    [nowy] wartości startowe dla nowego miejsca z panelu
@@ -19,7 +19,7 @@ danaco-config/
 │   ├─ managed/<serwer>/                      polityka zarządzana serwera (wdrażana do /etc/claude-code)
 │   ├─ konta/  skills/  agents/  commands/  templates/  sources/  docs/  deploy/  tests/
 │   ├─ profile/  przydzialy/                  [dawny]
-│   └─ danaco-<projekt>/<miejsce>/            [dawny] miejsce.json + tresc/
+│   └─ danaco-<projekt>/<miejsce>/            [dawny] profile.json + tresc/
 ├─ danaco-system-prompt-config/
 │   ├─ <projekt>/<miejsce>/instrukcja.md      treść instrukcji miejsca
 │   └─ wspolne/                               bloki współdzielone (zasady serwera, podstawa sesji właściciela)
@@ -32,10 +32,10 @@ danaco-config/
 
 ```
 danaco-<projekt>-config/<miejsce>/
-        miejsce.json ──────────┐  tożsamość, model, wysiłek, limity, terytorium, izolacja, konta modelu
+        profile.json ──────────┐  tożsamość, model, wysiłek, limity, terytorium, izolacja, konta modelu
         zmienne.json ──────────┤  zmienne środowiska Code CLI
         ustawienia.json ───────┤  klucze ustawień (plik --settings)
-        flagi.json ────────────┼─► danaco-code-cli zloz ─► /<serwer>/danaco-services/code-cli/miejsca/<projekt>/<miejsce>/
+        flagi.json ────────────┼─► danaco-code-cli zloz ─► /<serwer>/danaco-services/code-cli/profiles/<projekt>/<miejsce>/
         narzedzia.json ────────┤        (walidator + próba system/init;          polecenie.json  ustawienia.json  mcp.json
         hooki.json ────────────┤         przy niezgodności powrót                  instrukcja.txt  wtyczka/  przydzial.json
         skille.json ───────────┤         do poprzedniej wersji)                    odcisk.json
@@ -52,7 +52,7 @@ Panel Danaco Diagnostic → zakładka Danaco Config
 danaco-config (repozytorium na serwerze; ten sam stan na obu serwerach)
    │  danaco-code-cli zloz <projekt/miejsce>
    ▼
-/<serwer>/danaco-services/code-cli/miejsca/<projekt>/<miejsce>/polecenie.json (+ pozostałe pliki wyniku)
+/<serwer>/danaco-services/code-cli/profiles/<projekt>/<miejsce>/polecenie.json (+ pozostałe pliki wyniku)
    │
    ├─ sesja właściciela (aplikacja, terminal) ─► nakładka claude-nakladka ─┐
    └─ usługa aplikacji ─► nakładka usług claude-z-miejsca (zmienna DANACO_PROFILE_SERVICE; po przełączeniu w oknie zamknięcia, dziś żadna usługa) ─┤

@@ -231,7 +231,7 @@ class TestTrybuNakladki(PodstawaZgodnosci):
         super().setUp()
         self.miejsce_nakladki = "wlasciciel/admin-terminal"
         self.magazyn_tekst = str(self.magazyn)
-        self.sciezka_miejsca = f"{self.magazyn_tekst}/miejsca/{self.miejsce_nakladki}"
+        self.sciezka_miejsca = f"{self.magazyn_tekst}/profiles/{self.miejsce_nakladki}"
         self.polecenie = {
             "miejsce": self.miejsce_nakladki, "program": f"{self.magazyn_tekst}/bin/claude-produkcja", "tryb": "nakladka",
             "argumenty": ["--strict-mcp-config", "--system-prompt-file", f"{self.sciezka_miejsca}/instrukcja.txt", "--mcp-config", f"{self.sciezka_miejsca}/mcp.json"],
@@ -300,7 +300,7 @@ class TestTrybuNakladki(PodstawaZgodnosci):
 
     def test_asystent_diagnostyki_z_kopia_ustawien_miejsca_jest_zgodny(self) -> None:
         argv = [a for a in self.argv_asystenta()]
-        miejsce = {"id": "diagnostic/asystent", "pola": self.pola}
+        miejsce = {"id": "danaco-official/asystent", "pola": self.pola}
         uru = self.uruchomienie(argv=argv)
         ustawienia = [e for e in cz.elementy_zgodnosci(miejsce, self.zlozone(), uru) if e["element"] == "ustawienia i ich źródła"][0]
         self.assertEqual(ustawienia["wynik"], "zgodny", ustawienia["powod"])

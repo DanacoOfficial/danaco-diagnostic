@@ -26,11 +26,11 @@ from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, 
 ID = "diagnostic/asystent"
 SCIEZKA_NOWA = "danaco-code-cli-config/danaco-diagnostic-config/asystent"
 SCIEZKA_DAWNA = "danaco-code-cli-config/danaco-diagnostic/asystent"
-PLIKI_MIEJSCA = ("miejsce.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
+PLIKI_MIEJSCA = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 
 # Miejsce w nowym układzie: pięć plików, bez `zmienne.json`, `flagi.json`, `skille.json` i `polityka.json` (brak pliku = brak ustawień tej grupy).
 PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
-    "miejsce.json": {
+    "profile.json": {
         "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "aplikacja",
         "wersja": "produkcja", "model": "claude-opus-5-5", "wysilek": "medium", "pamiec": {"dni": 30, "automatyczna": False},
     },
@@ -69,13 +69,13 @@ if argumenty[0] != "render":
     blad("nieznane polecenie")
 projekt, nazwa = argumenty[1].split("/")
 zrodlo = repozytorium / f"danaco-{projekt}-config" / nazwa
-if not (zrodlo / "miejsce.json").is_file():
+if not (zrodlo / "profile.json").is_file():
     blad(f"brak miejsca w nowym układzie: {zrodlo}")
 pliki = {}
-for n in ("miejsce", "zmienne", "ustawienia", "flagi", "narzedzia", "hooki", "skille", "instrukcja"):
+for n in ("profile", "zmienne", "ustawienia", "flagi", "narzedzia", "hooki", "skille", "instrukcja"):
     p = zrodlo / f"{n}.json"
     pliki[n] = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else {}
-miejsce = pliki["miejsce"]
+miejsce = pliki["profile"]
 modele = {m["nazwa"] for m in json.loads((repozytorium / "opcje" / "modele.json").read_text(encoding="utf-8"))}
 if miejsce.get("model") not in modele:
     blad(f"{argumenty[1]}: model {miejsce.get('model')!r} spoza katalogu opcji")
@@ -87,7 +87,7 @@ for flaga in pliki["flagi"].get("ustaw", {}):
         blad(f"{argumenty[1]}: flagi.json: flagę {flaga} wylicza składanie")
 if "hooks" in pliki["ustawienia"] or "env" in pliki["ustawienia"]:
     blad(f"{argumenty[1]}: ustawienia.json: hooks i env należą do hooki.json i zmienne.json")
-cel = katalog / "miejsca" / projekt / nazwa
+cel = katalog / "profiles" / projekt / nazwa
 zmienne = {**pliki["zmienne"].get("ustaw", {}), "DANACO_PROFILE": argumenty[1]}
 wynik = {
     "ustawienia.json": json.dumps({**pliki["ustawienia"], "model": miejsce["model"]}, ensure_ascii=False, sort_keys=True) + "\\n",
@@ -220,7 +220,7 @@ class SerwerNowegoUkladu:
         return git(self.korzen, "rev-parse", "HEAD").strip()
 
     def zlozony(self, nazwa: str) -> str:
-        return (self.magazyn / "miejsca" / "diagnostic" / "asystent" / nazwa).read_text(encoding="utf-8")
+        return (self.magazyn / "profiles" / "diagnostic" / "asystent" / nazwa).read_text(encoding="utf-8")
 
 
 class PodstawaNowegoUkladu(PrzypadekZKatalogiem):
@@ -262,8 +262,8 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         self.assertEqual(miejsce["uklad"], "nowy")
         self.assertIsNone(miejsce["blad"])
         self.assertEqual(set(miejsce["pliki"]), set(PLIKI_MIEJSCA))
-        self.assertEqual(miejsce["pola"], PLIKI_NOWEGO_MIEJSCA["miejsce.json"])
-        self.assertIs(miejsce["pola"], miejsce["pliki"]["miejsce.json"])
+        self.assertEqual(miejsce["pola"], PLIKI_NOWEGO_MIEJSCA["profile.json"])
+        self.assertIs(miejsce["pola"], miejsce["pliki"]["profile.json"])
         self.assertEqual(miejsce["pliki"]["narzedzia.json"], PLIKI_NOWEGO_MIEJSCA["narzedzia.json"])
         self.assertEqual(miejsce["pliki"]["zmienne.json"], {})
         self.assertEqual(miejsce["sekcje"], {})
@@ -275,12 +275,12 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         u = z_slownika({"serwer": "danaco-nexus", "wyjscie": str(self.katalog / "wyjscie"), "danaco_config": {"korzen": str(self.katalog / "dawne" / "danaco-config"), "magazyn": str(self.s.magazyn)}})
         miejsce = config_rejestr.wczytaj_rejestr(u).miejsca["lynx/obsluga"]
         self.assertEqual(miejsce["uklad"], "dawny")
-        self.assertEqual(miejsce["pliki"]["miejsce.json"]["model"], MIEJSCE_ASYSTENT["model"])
-        self.assertTrue(all(miejsce["pliki"][n] == {} for n in PLIKI_MIEJSCA if n != "miejsce.json"))
+        self.assertEqual(miejsce["pliki"]["profile.json"]["model"], MIEJSCE_ASYSTENT["model"])
+        self.assertTrue(all(miejsce["pliki"][n] == {} for n in PLIKI_MIEJSCA if n != "profile.json"))
         self.assertTrue(miejsce["sekcje"]["tozsamosc"]["istnieje"])
 
     def test_dawne_i_nowe_miejsca_razem_bez_katalogu_config_jako_projektu(self) -> None:
-        zapisz_miejsce_nowe(self.s.korzen / "danaco-code-cli-config", "e-kancelaria/asystent-klienta", {"miejsce.json": {"nazwa": "Kancelaria", "model": "claude-opus-5-5"}})
+        zapisz_miejsce_nowe(self.s.korzen / "danaco-code-cli-config", "e-kancelaria/asystent-klienta", {"profile.json": {"nazwa": "Kancelaria", "model": "claude-opus-5-5"}})
         rejestr = config_rejestr.wczytaj_rejestr(self.s.u)
         self.assertEqual(sorted(rejestr.miejsca), ["diagnostic/asystent", "e-kancelaria/asystent-klienta"])
         self.assertEqual(rejestr.miejsca["e-kancelaria/asystent-klienta"]["projekt"], "e-kancelaria")
@@ -293,15 +293,15 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         self.assertIn("hooki.json", miejsce["blad"])
         self.assertIn("flagi.json: plik jest dowiązaniem", miejsce["blad"])
         self.assertEqual(miejsce["pola"]["nazwa"], "Asystent programu diagnostycznego")
-        (self.s.katalog_miejsca() / "miejsce.json").write_text("[]", encoding="utf-8")
+        (self.s.katalog_miejsca() / "profile.json").write_text("[]", encoding="utf-8")
         self.assertIsNone(config_rejestr.wczytaj_rejestr(self.s.u).miejsca[ID]["pola"])
 
     def test_zapis_trafia_do_nowego_ukladu_a_dawny_zostaje(self) -> None:
-        dawny = (self.s.korzen / SCIEZKA_DAWNA / "miejsce.json").read_text(encoding="utf-8")
+        dawny = (self.s.korzen / SCIEZKA_DAWNA / "profile.json").read_text(encoding="utf-8")
         wynik = self.zapisz(self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"}))
         self.assertIn("Zapisano", wynik["komunikat"])
         self.assertEqual(self.pliki_zatwierdzenia(), [f"{SCIEZKA_NOWA}/zmienne.json"])
-        self.assertEqual((self.s.korzen / SCIEZKA_DAWNA / "miejsce.json").read_text(encoding="utf-8"), dawny)
+        self.assertEqual((self.s.korzen / SCIEZKA_DAWNA / "profile.json").read_text(encoding="utf-8"), dawny)
 
     def test_zmiana_dawnego_katalogu_nie_uniewaznia_propozycji_nowego(self) -> None:
         podglad = self.podglad({"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
@@ -320,7 +320,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         glowa, przed = self.s.head(), self.s.stan_plikow()
         wynik = self.podglad(ZMIANA_TRZECH_PLIKOW)
         self.assertEqual(wynik["uklad"], "nowy")
-        self.assertEqual(wynik["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
+        self.assertEqual(wynik["pliki_zmienione"], ["narzedzia.json", "profile.json", "zmienne.json"])
         self.assertEqual([r["pole"] for r in wynik["roznice_pol"]], ["nazwa", "code-cli:zmienna:DISABLE_TELEMETRY", "code-cli:narzedzie:Grep"])
         self.assertEqual(wynik["ryzyko"]["poziom"], "srednie")
         self.assertIn("DISABLE_TELEMETRY=1", wynik["zlozone"]["zmienne.txt"])
@@ -331,11 +331,11 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
     def test_zapis_jednym_zatwierdzeniem_w_formacie_repozytorium(self) -> None:
         wynik = self.zapisz(self.podglad(ZMIANA_TRZECH_PLIKOW, autor="agent"))
         self.assertTrue(wynik["szczegoly"]["zlozono"])
-        self.assertEqual(self.pliki_zatwierdzenia(), [f"{SCIEZKA_NOWA}/{n}" for n in ("miejsce.json", "narzedzia.json", "zmienne.json")])
+        self.assertEqual(self.pliki_zatwierdzenia(), [f"{SCIEZKA_NOWA}/{n}" for n in ("narzedzia.json", "profile.json", "zmienne.json")])
         self.assertEqual(self.s.plik("zmienne.json"), serializuj({"ustaw": {"DISABLE_TELEMETRY": "1"}}))
         self.assertEqual(self.s.plik("narzedzia.json"), serializuj({**PLIKI_NOWEGO_MIEJSCA["narzedzia.json"], "wbudowane": ["Bash", "Grep", "Read"]}))
-        self.assertEqual(json.loads(self.s.plik("miejsce.json"))["nazwa"], "Asystent diagnostyki")
-        self.assertTrue(self.s.plik("miejsce.json").startswith('{\n  "nazwa": "Asystent diagnostyki",\n  "serwery": [\n'))
+        self.assertEqual(json.loads(self.s.plik("profile.json"))["nazwa"], "Asystent diagnostyki")
+        self.assertTrue(self.s.plik("profile.json").startswith('{\n  "nazwa": "Asystent diagnostyki",\n  "serwery": [\n'))
         self.assertEqual(self.s.plik("hooki.json"), serializuj(PLIKI_NOWEGO_MIEJSCA["hooki.json"]))
         self.assertFalse((self.s.katalog_miejsca() / "flagi.json").exists())
         self.assertEqual(git(self.s.korzen, "status", "--porcelain"), "")
@@ -423,7 +423,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         self.assertEqual(szczegoly["uklad"], "nowy")
         self.assertEqual(set(szczegoly["pliki"]), set(PLIKI_MIEJSCA))
         self.assertEqual(szczegoly["pliki"]["hooki.json"], PLIKI_NOWEGO_MIEJSCA["hooki.json"])
-        self.assertEqual(szczegoly["pola"], PLIKI_NOWEGO_MIEJSCA["miejsce.json"])
+        self.assertEqual(szczegoly["pola"], PLIKI_NOWEGO_MIEJSCA["profile.json"])
         self.assertEqual((szczegoly["sekcje"], szczegoly["bledy_plikow"], szczegoly["powod_tylko_odczytu"]), ([], [], None))
         self.assertTrue(szczegoly["wersja"].startswith(self.s.head() + ":"))
 
@@ -483,7 +483,7 @@ class TestBezDowiazan(PodstawaNowegoUkladu):
         self.assertEqual((prawdziwy / "narzedzia.json").read_text(encoding="utf-8"), przed)
 
     def test_tylko_dziewiec_plikow_nowego_ukladu(self) -> None:
-        for sciezka in ("README.md", "tresc/styl.md", "../danaco-diagnostic/asystent/miejsce.json", "agenci/wykonawca.md", "polityka.json.nowy", "polityka/polityka.json"):
+        for sciezka in ("README.md", "tresc/styl.md", "../danaco-diagnostic/asystent/profile.json", "agenci/wykonawca.md", "polityka.json.nowy", "polityka/polityka.json"):
             self.assertEqual(self.odmowa(zapis._zapisz_pliki, self.s.u, "diagnostic", "asystent", {sciezka: "x"}).kod, "cel-niedozwolony", sciezka)
 
 
@@ -521,7 +521,7 @@ class TestDawnegoUkladu(PrzypadekZKatalogiem):
         self.assertIn(zapis.POWOD_DAWNEGO_UKLADU, kontekst.exception.komunikat)
         szczegoly = zapis.szczegoly_miejsca(s.u, ID)
         self.assertEqual((szczegoly["uklad"], szczegoly["powod_tylko_odczytu"]), ("dawny", zapis.POWOD_DAWNEGO_UKLADU))
-        self.assertEqual(szczegoly["pliki"]["miejsce.json"], szczegoly["pola"])
+        self.assertEqual(szczegoly["pliki"]["profile.json"], szczegoly["pola"])
         self.assertEqual(szczegoly["pliki"]["zmienne.json"], {})
         self.assertNotIn(":", szczegoly["wersja"])
 
@@ -577,9 +577,9 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
             return {"pole": f"code-cli:pole_miejsca:{sciezka}", "etykieta": sciezka, "plik": plik, "sciezka": sciezka, "bylo": None, "jest": "x"}
 
         for sciezka in ("terytorium", "terytorium.zakres", "konto", "izolacja", "szablon", "wyjatek"):
-            self.assertEqual(zapis.ryzyko_zmiany([roznica("miejsce.json", sciezka)])["poziom"], "srednie", sciezka)
+            self.assertEqual(zapis.ryzyko_zmiany([roznica("profile.json", sciezka)])["poziom"], "srednie", sciezka)
         for sciezka in ("nazwa", "limity", "pamiec"):
-            self.assertEqual(zapis.ryzyko_zmiany([roznica("miejsce.json", sciezka)])["poziom"], "niskie", sciezka)
+            self.assertEqual(zapis.ryzyko_zmiany([roznica("profile.json", sciezka)])["poziom"], "niskie", sciezka)
         self.assertEqual(zapis.ryzyko_zmiany([roznica("ustawienia.json", "autoCompactWindow")])["poziom"], "srednie")
         self.assertEqual(zapis.ryzyko_zmiany([roznica("zmienne.json", "ustaw.DISABLE_TELEMETRY")])["poziom"], "niskie")
 
@@ -660,7 +660,7 @@ class TestTrasHttp(PodstawaApiConfig):
         self.assertEqual((miejsce["uklad"], miejsce["pliki"]["narzedzia.json"]["wbudowane"]), ("nowy", ["Bash", "Read"]))
         status, podglad = self.post("/api/danaco-config/podglad", {"miejsce": ID, "pola": ZMIANA_TRZECH_PLIKOW, "baza": miejsce["wersja"]})
         self.assertEqual(status, 200, podglad)
-        self.assertEqual(podglad["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
+        self.assertEqual(podglad["pliki_zmienione"], ["narzedzia.json", "profile.json", "zmienne.json"])
         status, opis = self.post("/api/akcje/przygotuj", {"serwer": self.u.serwer, "akcja": config_akcje.ZAPISZ, "cel": {"miejsce": ID, "propozycja": podglad["propozycja"]}})
         self.assertEqual(status, 200, opis)
         status, wynik = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
@@ -680,7 +680,7 @@ class TestDanychProbnych(PrzypadekZKatalogiem):
 
         dane = dane_config.dane_code_cli(self.katalog / "dane", 1_800_000_000.0)
         self.assertEqual((dane["miejsce"]["uklad"], dane["miejsce_dawne"]["uklad"]), ("nowy", "dawny"))
-        self.assertEqual(dane["podglad"]["odpowiedz"]["pliki_zmienione"], ["miejsce.json", "narzedzia.json", "zmienne.json"])
+        self.assertEqual(dane["podglad"]["odpowiedz"]["pliki_zmienione"], ["narzedzia.json", "profile.json", "zmienne.json"])
         self.assertTrue(dane["wynik"]["szczegoly"]["zlozono"])
         self.assertEqual(dane["miejsce_po_zapisie"]["pliki"]["zmienne.json"], {"ustaw": {"DISABLE_TELEMETRY": "1"}})
         self.assertNotIn(str(self.katalog), json.dumps(dane, ensure_ascii=False))

@@ -33,7 +33,7 @@ const POZYCJE = [
 ];
 // Zmienna ruchu pomocniczego stoi na poziomie polityki (polityka.json), a okno skracania rozmowy w pliku ustawień miejsca.
 const PLIKI = {
-  "miejsce.json": {}, "zmienne.json": { ustaw: {} }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
+  "profile.json": {}, "zmienne.json": { ustaw: {} }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
   "narzedzia.json": { wbudowane: ["Agent", "Bash"] }, "hooki.json": {}, "skille.json": {}, "instrukcja.json": {}, "polityka.json": { env: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } },
 };
 // Polskie tytuły grup z pola `grupy` katalogu (zaplecze podaje je jako `tytul` w `code_cli.grupy`); grupa bez tytułu pokazuje się pod swoim identyfikatorem.

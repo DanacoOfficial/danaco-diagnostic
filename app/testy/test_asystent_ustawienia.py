@@ -116,14 +116,14 @@ class TestPlikuUstawien(PodstawaUstawien):
         widok = self.asystent.widok_ustawien()
         self.assertEqual(widok["zakresy"]["tempo"], {"min": 0.75, "max": 1.5, "krok": 0.05})
         self.assertEqual(widok["zakresy"]["maks_rozmow"], {"min": 1, "max": 50})
-        self.assertEqual(widok["model"], {"miejsce": "diagnostic/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin", "pamiec_dni": 30})
+        self.assertEqual(widok["model"], {"miejsce": "danaco-official/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin", "pamiec_dni": 30})
         self.assertEqual(widok["domyslne"], DOMYSLNE.slownik())
         self.assertEqual(self.asystent.widok_stanu()["model"], "claude-opus-5-5")
 
     def test_widok_ustawien_bez_miejsca_pokazuje_przyczyne(self) -> None:
-        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: diagnostic/asystent: brak konfiguracji złożonej (danaco-code-cli render diagnostic/asystent)\n")
+        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej (danaco-code-cli render danaco-official/asystent)\n")
         widok = self.asystent.widok_ustawien()
-        self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("diagnostic/asystent", "admin"))
+        self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("danaco-official/asystent", "admin"))
         self.assertIn("brak konfiguracji złożonej", widok["model"]["blad"])
         self.assertNotIn("model", widok["model"])
         self.assertIn("konfiguracja Code CLI niedostępna", self.ostrzezenia())

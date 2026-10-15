@@ -43,7 +43,7 @@ POZYCJE = [
         zakazane_wartosci=[{"opis": "Wartość 0 wyłącza weryfikację TLS.", "rowna": "0"}], plik_polityki="polityka.json", sciezka_polityki="env.NODE_TLS_REJECT_UNAUTHORIZED"),
     poz("zmienna:ANTHROPIC_API_KEY", "zmienne.json", "ustaw.ANTHROPIC_API_KEY", "tekst", zabronione=True, decyzja="zabronione",
         powod="Klucz API przełączyłby sesję na rozliczenie konsoli.", plik_polityki="polityka.json", sciezka_polityki="env.ANTHROPIC_API_KEY", **ZABLOKOWANA),
-    poz("zmienna:ANTHROPIC_MODEL", "miejsce.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
+    poz("zmienna:ANTHROPIC_MODEL", "profile.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
     poz("zmienna:CLAUDE_CODE_ENTRYPOINT", "zmienne.json", "ustaw.CLAUDE_CODE_ENTRYPOINT", "tekst", decyzja="ustawia_silnik", **ZABLOKOWANA),
     poz("ustawienie:permissions.defaultMode", "ustawienia.json", "permissions.defaultMode", "wybor",
         wartosci=["default", "plan", "dontAsk", "bypassPermissions"], start={"wlasciciel": "bypassPermissions", "aplikacje": None},
@@ -57,10 +57,10 @@ POZYCJE = [
     poz("ustawienie:env", "zmienne.json", "ustaw", "json", wyliczana=True, **ZABLOKOWANA),
     poz("pole_miejsca:uprawnienia", "ustawienia.json", "permissions.defaultMode", "wybor", wartosci=["default", "plan"],
         plik_polityki="polityka.json", sciezka_polityki="uprawnienia"),
-    poz("ustawienie:cleanupPeriodDays", "miejsce.json", "pamiec.dni", "liczba", wyliczana=True, min=0, max=1000, **ZABLOKOWANA),
+    poz("ustawienie:cleanupPeriodDays", "profile.json", "pamiec.dni", "liczba", wyliczana=True, min=0, max=1000, **ZABLOKOWANA),
     poz("flaga:--verbose", "flagi.json", "ustaw.--verbose", "logiczny"),
     poz("flaga:--max-turns", "flagi.json", "ustaw.--max-turns", "liczba", min=1, max=1000),
-    poz("flaga:--model", "miejsce.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
+    poz("flaga:--model", "profile.json", "model", "tekst", wyliczana=True, **ZABLOKOWANA),
     poz("narzedzie:Bash", "narzedzia.json", "wbudowane", "logiczny", start={"wlasciciel": True, "aplikacje": None}),
     poz("narzedzie:Read", "narzedzia.json", "wbudowane", "logiczny", start={"wlasciciel": True, "aplikacje": True}),
     poz("narzedzie:Artifact", "narzedzia.json", "wbudowane", "logiczny", zabronione=True, decyzja="zabronione", powod="Dane opuszczają serwer.", **ZABLOKOWANA),
@@ -607,8 +607,8 @@ class TestPolUkladowIZrodel(PodstawaCodeCli):
 
     def test_pozycja_wyliczana_wskazuje_pole_zrodlowe(self) -> None:
         self.zapisz_katalog([
-            poz("pole_miejsca:limity", "miejsce.json", "limity", "json"),
-            poz("flaga:--max-turns", "miejsce.json", "limity.tury", "liczba", wyliczana=True, **ZABLOKOWANA),
+            poz("pole_miejsca:limity", "profile.json", "limity", "json"),
+            poz("flaga:--max-turns", "profile.json", "limity.tury", "liczba", wyliczana=True, **ZABLOKOWANA),
         ])
         pola = {o["id"]: o for o in self.code_cli()["pola"]}
         wyliczana = pola["flaga:--max-turns"]
@@ -666,7 +666,7 @@ class TestListWyboruSkilli(PodstawaCodeCli):
 
     def test_lista_polecen_z_miejsc_trafia_do_katalogu_panelu(self) -> None:
         miejsce = self.repozytorium / "danaco-diagnostic-config" / "probne"
-        zapisz_json(miejsce / "miejsce.json", {"nazwa": "Próbne"})
+        zapisz_json(miejsce / "profile.json", {"nazwa": "Próbne"})
         zapisz_json(miejsce / "skille.json", {"skille": ["standard-a"], "polecenia": ["reczne-polecenie"]})
         pola = {o["id"]: o for o in self.code_cli()["pola"]}
         self.assertEqual([o["wartosc"] for o in pola["pole_profilu:polecenia"]["opcje"]], ["praca-off", "praca-on", "reczne-polecenie"])

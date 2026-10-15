@@ -3,7 +3,7 @@
 Stan: obowiązujący, wdrożony 11.10.2026 (przełączenie składania miejsc na ten układ ok. 15:11). Powstał jako propozycja sesji 2e61e2b8 uzgodniona z sesją e12d41a6 jako format,
 w który piszą katalog opcji Code CLI i panel Diagnostic. Miejsce składa się z ośmiu plików obowiązkowych (`miejsce`, `zmienne`, `ustawienia`, `flagi`, `narzedzia`, `hooki`, `skille`,
 `instrukcja`) i opcjonalnego dziewiątego, `polityka.json`; do tego opcjonalny katalog `agenci/` i plik `roznice-ze-startem.md`.
-Zmiany schematu tylko w tym pliku; kod składania (`code-cli/miejsca.py`) i panel czytają go jako wzorzec. Rysunek drzewa i przepływu: `schemat-drzewa-konfiguracji.md`.
+Zmiany schematu tylko w tym pliku; kod składania (`code-cli/profiles.py`) i panel czytają go jako wzorzec. Rysunek drzewa i przepływu: `schemat-drzewa-konfiguracji.md`.
 
 ## Zasady
 
@@ -24,7 +24,7 @@ danaco-config/
   danaco-code-cli-config/
     danaco-<projekt>-config/            jeden katalog na projekt (wlasciciel, pilot, lynx, console, diagnostic,
       <miejsce>/                        e-kancelaria, lex-pl, lex, nexus); w nim jeden katalog na konfigurację modelu
-        miejsce.json
+        profile.json
         zmienne.json
         ustawienia.json
         flagi.json
@@ -49,7 +49,7 @@ danaco-config/
 
 ## Pliki miejsca
 
-### `miejsce.json` — tożsamość i uruchomienie
+### `profile.json` — tożsamość i uruchomienie
 ```json
 {
   "nazwa": "Sesja aplikacji konta admin",
@@ -201,7 +201,7 @@ Pozycje zabronione całkowicie i wartości zakazane czyta walidator z katalogu `
 `diagnostic-config/code-cli-config-index.json` (`zalecenie.decyzja == "zabronione"`). Dawny zapas `opcje/silnik.json` jest odcinany od kodu i do usunięcia w fazie 4. Wartość zakazana w dozwolonej
 pozycji: `CLAUDE_CODE_EXTRA_BODY` z kluczem `system` (blokuje start sesji przy logowaniu subskrypcją).
 
-## Wynik składania (`danaco-services/code-cli/miejsca/<projekt>/<miejsce>/`)
+## Wynik składania (`danaco-services/code-cli/profiles/<projekt>/<miejsce>/`)
 Bez zmian w nazwach: `polecenie.json` (program, argumenty, zmienne, usuń, flagi aplikacji), `ustawienia.json`, `mcp.json`,
 `instrukcja.txt`, `wtyczka/`, `profil/`, `przydzial.json`, `odcisk.json`. Nakładka w `code-cli` (zastępstwo uruchamiacza)
 czyta wyłącznie `polecenie.json`.
@@ -209,7 +209,7 @@ czyta wyłącznie `polecenie.json`.
 ## Mapowanie z obecnego układu
 | Dziś | Docelowo |
 |---|---|
-| `profile/<p>/profil.json` `zmienne`, `miejsce.json` `zmienne` | `zmienne.json` `ustaw` |
+| `profile/<p>/profil.json` `zmienne`, `profile.json` `zmienne` | `zmienne.json` `ustaw` |
 | `ustawienia` (profil i miejsce) | `ustawienia.json` |
 | `argumenty`, `sekcja_aplikacji` (flagi_wymuszone/usuwane) | `flagi.json` |
 | `narzedzia_wbudowane`, `narzedzia_mcp`, `mcp_*`, `laczniki_claudeai`, `programy` | `narzedzia.json` |

@@ -15,11 +15,11 @@ class TestZapisuKandydata(PodstawaZapisu):
     def test_plik_miejsca_bedacy_dowiazaniem_zostaje_zastapiony_a_cel_nietkniety(self) -> None:
         obcy = self.katalog / "obcy.json"
         obcy.write_text("cudzy", encoding="utf-8")
-        plik = self.s.korzen / SCIEZKA_MIEJSCA / "miejsce.json"
+        plik = self.s.korzen / SCIEZKA_MIEJSCA / "profile.json"
         plik.unlink()
         os.symlink(obcy, plik)
-        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {"miejsce.json": "{\"kandydat\": true}"}) as (kopia, _):
-            zapisany = self.kopia_miejsca(kopia) / "miejsce.json"
+        with config_nakladka.nakladka(self.s.u, "diagnostic", "asystent", {"profile.json": "{\"kandydat\": true}"}) as (kopia, _):
+            zapisany = self.kopia_miejsca(kopia) / "profile.json"
             self.assertFalse(zapisany.is_symlink())
             self.assertEqual(zapisany.read_text(encoding="utf-8"), "{\"kandydat\": true}")
         self.assertEqual(obcy.read_text(encoding="utf-8"), "cudzy")

@@ -16,7 +16,7 @@ class DozwoloneSciezki(unittest.TestCase):
     def test_instrukcja_tylko_w_katalogu_miejsca_i_jego_json(self) -> None:
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-system-prompt-config/wlasciciel/admin-terminal/instrukcja.md")
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-code-cli-config/danaco-wlasciciel-config/admin-terminal/instrukcja.json")
-        for zla in ("danaco-server-config/rules/session-rules/danaco-server.md", "danaco-code-cli-config/danaco-wlasciciel-config/admin-terminal/miejsce.json",
+        for zla in ("danaco-server-config/rules/session-rules/danaco-server.md", "danaco-code-cli-config/danaco-wlasciciel-config/admin-terminal/profile.json",
                     "danaco-system-prompt-config/wlasciciel/../wspolne/x.md", "/etc/passwd"):
             with self.assertRaises(BladAkcji, msg=zla):
                 config_zakres.sprawdz_sciezke("instrukcja", zla)
@@ -34,7 +34,7 @@ class DozwoloneSciezki(unittest.TestCase):
             config_zakres.sprawdz_sciezke("polityka-serwera", "danaco-code-cli-config/managed/inny/managed-settings.json")
 
     def test_nowe_miejsce_dziewiec_plikow_agenci_i_readme(self) -> None:
-        for dobra in ("danaco-code-cli-config/danaco-x-config/m/miejsce.json", "danaco-code-cli-config/danaco-x-config/m/polityka.json", "danaco-code-cli-config/danaco-x-config/m/agenci/a.md",
+        for dobra in ("danaco-code-cli-config/danaco-x-config/m/profile.json", "danaco-code-cli-config/danaco-x-config/m/polityka.json", "danaco-code-cli-config/danaco-x-config/m/agenci/a.md",
                       "danaco-code-cli-config/danaco-x-config/m/README.md", "danaco-code-cli-config/danaco-x-config/README.md", "danaco-system-prompt-config/x/m/instrukcja.md",
                       "danaco-system-prompt-config/x/README.md"):
             config_zakres.sprawdz_sciezke("nowe-miejsce", dobra)

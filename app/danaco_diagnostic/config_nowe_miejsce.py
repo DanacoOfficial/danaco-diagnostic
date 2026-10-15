@@ -31,7 +31,7 @@ DOMYSLNA_PAMIEC_DNI = 30
 NIEZNANE = "NIEZNANE — do decyzji"
 KOLEJNOSC_MIEJSCA = ("nazwa", "opis", "szablon", "serwery", "konto", "uruchomienie", "wersja")
 ROLE_PLIKOW = {
-    "miejsce.json": "tożsamość i uruchomienie miejsca", "zmienne.json": "zmienne środowiska Code CLI", "ustawienia.json": "ustawienia Code CLI",
+    "profile.json": "tożsamość i uruchomienie miejsca", "zmienne.json": "zmienne środowiska Code CLI", "ustawienia.json": "ustawienia Code CLI",
     "flagi.json": "flagi wiersza poleceń", "narzedzia.json": "narzędzia wbudowane, MCP i programy", "hooki.json": "hooki", "skille.json": "skille, polecenia i agenci",
     "instrukcja.json": "instrukcja systemowa", "polityka.json": "polityka zarządzana miejsca",
 }
@@ -44,9 +44,9 @@ def _szablony_katalog(u: Ustawienia):
 def lista_szablonow(u: Ustawienia) -> dict[str, Any]:
     wynik = []
     for katalog in sorted(_szablony_katalog(u).glob("*/")):
-        if katalog.is_symlink() or not katalog.is_dir() or not z.WZOR_NAZWY.match(katalog.name) or not (katalog / "miejsce.json").is_file():
+        if katalog.is_symlink() or not katalog.is_dir() or not z.WZOR_NAZWY.match(katalog.name) or not (katalog / "profile.json").is_file():
             continue
-        dane = z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{katalog.name}/miejsce.json")
+        dane = z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{katalog.name}/profile.json")
         wynik.append({
             "nazwa": katalog.name, "tytul": dane.get("nazwa") or katalog.name, "opis": dane.get("opis") or "", "uruchomienie": dane.get("uruchomienie"),
             "polityka": (katalog / "polityka.json").is_file(), "agenci": sorted(p.stem for p in (katalog / "agenci").glob("*.md")) if (katalog / "agenci").is_dir() else [],
@@ -103,7 +103,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     identyfikator = f"{projekt}/{miejsce}"
     korzen = u.danaco_config.korzen
     kat_szablonu = _szablony_katalog(u) / szablon
-    if kat_szablonu.is_symlink() or not (kat_szablonu / "miejsce.json").is_file():
+    if kat_szablonu.is_symlink() or not (kat_szablonu / "profile.json").is_file():
         raise BladAkcji("zle-zadanie", f"Szablonu „{szablon}” nie ma.")
     if (korzen / KATALOG_CODE_CLI / f"danaco-{czlon_katalogu(projekt)}-config" / miejsce).exists() or (korzen / KATALOG_CODE_CLI / f"danaco-{projekt}" / miejsce).exists() \
             or (korzen / KATALOG_PROMPT / projekt / miejsce).exists():
@@ -132,13 +132,13 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
                      if z.czytaj_tekst(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") is not None}
     if isinstance((szablon_pliki.get("hooki.json") or {}).get("z_polityki_serwera"), dict):
         raise BladAkcji("cel-niedozwolony", f"Szablon „{szablon}” ma hooki w przestarzałej formie (własna polityka w hooki.json). Popraw szablon przed założeniem miejsca.")
-    uruchomienie = zadanie.get("uruchomienie") or szablon_pliki["miejsce.json"].get("uruchomienie")
+    uruchomienie = zadanie.get("uruchomienie") or szablon_pliki["profile.json"].get("uruchomienie")
     if not isinstance(uruchomienie, str) or not z.WZOR_NAZWY.match(uruchomienie):
         raise BladAkcji("zle-zadanie", "Wybierz sposób uruchomienia miejsca.")
     if zadanie.get("uruchomienie") and uruchomienie not in URUCHOMIENIA:
         raise BladAkcji("zle-zadanie", f"Sposób uruchomienia to jeden z: {', '.join(URUCHOMIENIA)}.")
 
-    pierwotne = dict(szablon_pliki["miejsce.json"])
+    pierwotne = dict(szablon_pliki["profile.json"])
     nowe_miejsce = {"nazwa": nazwa, "opis": opis, "szablon": szablon, "serwery": serwery, "konto": konto, "uruchomienie": uruchomienie, "wersja": wersja}
     for klucz, wartosc in pierwotne.items():
         if klucz not in KOLEJNOSC_MIEJSCA:
@@ -161,7 +161,7 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
     instrukcja["podstawa"] = podstawa_sciezka
     instrukcja.setdefault("sposob", "dopisz")
     szablon_pliki["instrukcja.json"] = instrukcja
-    szablon_pliki["miejsce.json"] = nowe_miejsce
+    szablon_pliki["profile.json"] = nowe_miejsce
 
     katalog_miejsca = f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config/{miejsce}"
     pliki: dict[str, str | None] = {f"{katalog_miejsca}/{n}": z.serializuj(d) for n, d in szablon_pliki.items()}
