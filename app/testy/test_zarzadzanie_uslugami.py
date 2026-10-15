@@ -692,3 +692,32 @@ class TestAkcjiUslugNaDrugimSerwerze(PodstawaUslug):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWalidacjiCaddyBezRoota(unittest.TestCase):
+    """Usługa bez CAP_SETUID: sprawdzenie ustawień Caddy idzie odczytem przez `sudo -n danaco-diagnostic zarzadzanie-odczyt`, nie przez setpriv."""
+
+    def _jednostka(self):
+        return {"ExecStart": "{ path=/x/caddy ; argv[]=/x/caddy run --config /etc/caddy/Caddyfile ; }", "User": "caddy"}
+
+    def test_poprawne_przez_sudo(self):
+        import subprocess as sp
+        from unittest import mock
+        from danaco_diagnostic import zarzadzanie_uslugami as z
+        wynik = sp.CompletedProcess([], 0, stdout=b'{"poprawne": true, "plik_ustawien": "/etc/caddy/Caddyfile", "blad": null}', stderr=b"")
+        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False), mock.patch("subprocess.run", return_value=wynik) as run:
+            r = z.walidacja_caddy(mock.Mock(), self._jednostka())
+        self.assertTrue(r["poprawne"])
+        self.assertEqual(run.call_args.args[0][:2], ["sudo", "-n"])
+        self.assertIn("zarzadzanie-odczyt", run.call_args.args[0])
+
+    def test_blad_uruchomienia_nie_udaje_bledu_ustawien(self):
+        import subprocess as sp
+        from unittest import mock
+        from danaco_diagnostic import zarzadzanie_uslugami as z
+        from danaco_diagnostic.uwierzytelnianie import BladAkcji
+        wynik = sp.CompletedProcess([], 1, stdout=b"", stderr=b"sudo: a password is required")
+        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False), mock.patch("subprocess.run", return_value=wynik):
+            with self.assertRaises(BladAkcji) as k:
+                z.walidacja_caddy(mock.Mock(), self._jednostka())
+        self.assertIn("to nie jest błąd ustawień", k.exception.komunikat)

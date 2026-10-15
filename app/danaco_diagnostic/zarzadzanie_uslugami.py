@@ -8,7 +8,9 @@ Odmowa dotyczy wyłącznie tego, czego systemd i tak nie wykona: szablonu bez in
 """
 
 import glob
+import json
 import re
+import subprocess
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -313,12 +315,32 @@ def walidacja_caddy(k: Kontekst, w: dict[str, str]) -> dict[str, Any] | None:
     indeks = argv.index("--config") if "--config" in argv else -1
     if not argv or Path(argv[0]).name != "caddy" or indeks < 0 or indeks + 1 >= len(argv):
         return None
+    from . import sasiedzi  # leniwie: ten sam przełącznik root/usługa co drogi SSH (testy podstawiają go w testy/__init__.py)
+    if not sasiedzi._dziala_jako_root():
+        return _walidacja_caddy_jako_root(argv[indeks + 1])
     # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
     uzytkownik = w.get("User", "")
     przebranie = ["setpriv", "--reuid", uzytkownik, "--regid", uzytkownik, "--init-groups"] if uzytkownik and uzytkownik != "root" else []
     # Caddy wypisuje przyczynę błędu na stderr, a wykonawca poleceń zwraca tylko stdout.
     kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
     return {"poprawne": kod == 0, "plik_ustawien": argv[indeks + 1], "blad": None if kod == 0 else caddy_walidacja.opis_bledu(tekst, argv[indeks + 1])}
+
+
+def _walidacja_caddy_jako_root(plik_ustawien: str) -> dict[str, Any]:
+    """Usługa panelu działa bez CAP_SETUID, więc `setpriv` na konto Caddy kończyło się błędem „setresuid failed”, pokazywanym jako błąd ustawień.
+    Sprawdzenie idzie więc odczytem `caddy-sprawdzenie` przez dozwolone `sudo -n danaco-diagnostic zarzadzanie-odczyt` (jako root, ten sam kod)."""
+    from .kontekst import SRODOWISKO_POLECEN
+    from .zadania_szczegoly import NAKLADKA
+    zlecenie = json.dumps({"odczyt": "caddy-sprawdzenie", "parametry": {}}).encode("utf-8") + b"\n"
+    try:
+        wynik = subprocess.run(["sudo", "-n", NAKLADKA, "zarzadzanie-odczyt", "-"], input=zlecenie, capture_output=True, timeout=60, env=SRODOWISKO_POLECEN, check=False)
+        dane = json.loads(wynik.stdout) if wynik.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError) as blad:
+        raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić sprawdzenia ustawień Caddy: {blad}") from blad
+    if not isinstance(dane, dict) or "poprawne" not in dane:
+        powod = wynik.stderr.decode("utf-8", errors="replace").strip()[:300] or f"kod {wynik.returncode}"
+        raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić sprawdzenia ustawień Caddy (to nie jest błąd ustawień): {powod}")
+    return {"poprawne": bool(dane["poprawne"]), "plik_ustawien": dane.get("plik_ustawien") or plik_ustawien, "blad": dane.get("blad")}
 
 
 def sprawdz_konfiguracje_caddy(
