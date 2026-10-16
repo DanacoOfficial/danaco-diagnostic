@@ -1,6 +1,6 @@
 {
  "opis": "Pełny wykaz konfiguracji Code CLI dla serwerów Danaco: zmienne środowiskowe, klucze ustawień, flagi, zdarzenia hooków, narzędzia oraz pola profilu i miejsca. Każda pozycja ma fakty z indeksów walidatora i binarki, obecne wartości na obu serwerach i zalecenie Danaco.",
- "wersja_silnika": "2.1.296",
+ "wersja_silnika": "2.1.301",
  "serwery": [
   "danaco-server",
   "danaco-nexus"
@@ -21,16 +21,16 @@
    "pole_profilu": 28,
    "pole_miejsca": 28,
    "ustawienie": 243,
-   "zmienna": 494,
-   "zmienna_ogolna": 227
+   "zmienna": 520,
+   "zmienna_ogolna": 228
   },
   "decyzje": {
    "ustawic": 181,
-   "domyslna": 476,
-   "nie_dotyczy": 405,
-   "zabronione": 60,
-   "ustawia_silnik": 54,
-   "do_decyzji": 2
+   "domyslna": 488,
+   "nie_dotyczy": 411,
+   "zabronione": 61,
+   "ustawia_silnik": 59,
+   "do_decyzji": 5
   }
  },
  "pozycje": [
@@ -25116,6 +25116,27 @@
   },
   {
    "rodzaj": "zmienna_ogolna",
+   "nazwa": "CCR_AGENT_PROXY_STANDALONE_URL",
+   "kategoria": "ogolne-srodowisko",
+   "typ": "tekst (adres https://)",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Adres https:// własnego serwera pośredniczącego dla puli uruchamiaczy zdalnych sesji Anthropic; bez niego taka sesja nie startuje.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "nie_dotyczy",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "adres https://",
+    "uzasadnienie": "Dotyczy uruchamiaczy zdalnych sesji Anthropic (CCR) z własnym serwerem pośredniczącym; Danaco uruchamia Code CLI na własnych serwerach."
+   }
+  },
+  {
+   "rodzaj": "zmienna_ogolna",
    "nazwa": "CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR",
    "kategoria": "ogolne-srodowisko",
    "typ": "",
@@ -29085,6 +29106,27 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_AI_SESSIONS_SCOPE",
+   "kategoria": "spoza-indeksu",
+   "typ": "",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "W 2.1.301 nazwa występuje tylko jako tekst; Code CLI jej nie odczytuje.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "—",
+    "uzasadnienie": "W 2.1.301 brak odczytu tej zmiennej (tylko napis w binarce); do ponownego sprawdzenia przy kolejnej wersji."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_BG_AUTH_SNAPSHOT_PATH",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -29526,6 +29568,90 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_ARTIFACT_PUBLISH_EDITS",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1 (domyślnie włączone)",
+   "domyslna": "1",
+   "w_binarce": true,
+   "opis_pl": "Pozwala przy publikacji strony (Artifact) przesłać drobne poprawki pliku w tym samym wywołaniu zamiast osobnej edycji.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Domyślnie włączone; dotyczy tylko publikacji stron (Artifact)."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_ATTACHMENTS_BY_PATH",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Załączniki użytkownika są przekazywane ścieżką do pliku zamiast przesyłania treści; ustawia aplikacja osadzająca Code CLI.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "ustawia_silnik",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Ustawia aplikacja osadzająca (sposób dostarczania załączników); nie jest ustawieniem miejsca."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_ATTACHMENTS_IN_USER_DATA",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "W zdalnej sesji (CLAUDE_CODE_REMOTE_SESSION_ID) zapisuje załączniki w danych użytkownika.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "nie_dotyczy",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Działa tylko w zdalnej sesji Anthropic (CLAUDE_CODE_REMOTE_SESSION_ID)."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_AUTO_MODE_COMPACT_THREAD_RULE",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Ręczne nadpisanie przełącznika dostawcy tengu_projects_compact_thread_rule_enabled (reguła wątku projektu w trybie auto po kompakcji).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Nadpisuje przełącznik funkcji dostawcy; zostaje domyślne zachowanie."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_BRIDGE_MCP_CARRIER",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -29564,6 +29690,27 @@
     "warstwa": "—",
     "zakres": "0|1",
     "uzasadnienie": "Włącza Datadog w środowisku BYOC (zdalne wykonanie u klienta); nie używamy BYOC, a telemetria ma pozostać wyłączona."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_CCR_WORKER_SOCKET",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "W zdalnej sesji Anthropic otwiera strumień zdarzeń przez gniazdo procesu roboczego.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "nie_dotyczy",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Dotyczy procesów roboczych zdalnych sesji Anthropic (CCR)."
    }
   },
   {
@@ -29652,6 +29799,48 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_DAPPER_CUPCAKE",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1 (domyślnie włączone)",
+   "domyslna": "1",
+   "w_binarce": true,
+   "opis_pl": "Ręczne nadpisanie przełącznika dostawcy tengu_dapper_cupcake (domyślnie włączony).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Kryptonim przełącznika funkcji dostawcy; bez opisu, więc zostaje domyślny."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_DISABLE_FILE_MENTIONS",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Wyłącza wczytywanie treści plików wskazanych przez @ w wiadomości; pozostaje sama wzmianka o pliku.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Domyślnie Code CLI dołącza treść plików wskazanych przez @; wyłączenie nie daje korzyści na serwerach Danaco."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_DISABLE_PRECOMPACT_SKIP",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -29736,6 +29925,27 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_ENABLE_SHARE_BUNDLE",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Polecenie /share wysyła cały zapis sesji jako paczkę zamiast zwykłego wpisu.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "zabronione",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Wysyła cały zapis sesji na zewnątrz; zapisy sesji Danaco zostają na serwerach."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -29799,6 +30009,48 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_MESSAGE",
+   "kategoria": "spoza-indeksu",
+   "typ": "liczba całkowita ≥ 1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Najwięcej stron PDF czytanych narzędziem Read w jednej wiadomości (gdy limit jest włączony).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "liczba ≥ 1",
+    "uzasadnienie": "Limit stron PDF na wiadomość; bez potrzeby zmiany."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_TURN",
+   "kategoria": "spoza-indeksu",
+   "typ": "liczba całkowita ≥ 1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Najwięcej stron PDF czytanych narzędziem Read w jednej turze (gdy limit jest włączony).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "liczba ≥ 1",
+    "uzasadnienie": "Limit stron PDF na turę; bez potrzeby zmiany."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_FORCE_WINDOWS_CREDMAN",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -29837,6 +30089,27 @@
     "warstwa": "—",
     "zakres": "numer deskryptora pliku",
     "uzasadnienie": "Token bramy przekazywany deskryptorem od aplikacji-gospodarza; ręczne ustawienie podmienia uwierzytelnianie sesji i grozi utratą dostępu na subskrypcji."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_HIDE_REPLY_SERVER_NAME",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Przy awarii własnego serwera narzędzi aplikacji model nie podaje jego nazwy i nie prosi o ponowne połączenie; ustawia aplikacja osadzająca.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "ustawia_silnik",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Ustawia aplikacja osadzająca Code CLI dla własnego serwera narzędzi."
    }
   },
   {
@@ -29967,6 +30240,111 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_JIT_POLICY_AFTER_STARTUP",
+   "kategoria": "spoza-indeksu",
+   "typ": "liczba 1–100",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Poziom kompilacji JIT środowiska Bun ustawiany 10 s po starcie.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "1–100",
+    "uzasadnienie": "Strojenie JIT środowiska Bun; bez potrzeby zmiany."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_LAZY_ENV_GETTERS",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Zmienia sposób wewnętrznego odczytu zmiennych środowiskowych przez Code CLI (odczyt leniwy).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Mechanizm wewnętrzny Code CLI; bez wpływu na konfigurację miejsc."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_MCP_ALWAYS_LOAD_JOIN_BEFORE_INPUT",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Przed pierwszym wejściem użytkownika czeka na połączenie serwerów MCP oznaczonych alwaysLoad.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "do_decyzji",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Może zapewnić dostępność narzędzi MCP od pierwszej tury w miejscach z alwaysLoad, ale wydłuża start sesji."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_MCP_SERVE_INTERFACE_MIN_VERSION",
+   "kategoria": "spoza-indeksu",
+   "typ": "tekst (wersja)",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Najniższa wersja interfejsu podana przy uruchomieniu Code CLI jako serwera narzędzi (mcp serve); ustawia wywołujący.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "ustawia_silnik",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "wersja",
+    "uzasadnienie": "Ustawia proces wywołujący `mcp serve`; nie jest ustawieniem miejsca."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_MESSAGES_PROMPT_CACHE_TTL",
+   "kategoria": "spoza-indeksu",
+   "typ": "5m",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Wymusza 5-minutowy czas życia pamięci podręcznej promptu w zapytaniach.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "5m",
+    "uzasadnienie": "Wymuszenie 5 minut skraca pamięć podręczną promptu; domyślny wybór Code CLI jest korzystniejszy kosztowo."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_OAUTH_CLIENT_ID",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -30072,6 +30450,27 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_REMOTE_MCP_CONFIG",
+   "kategoria": "spoza-indeksu",
+   "typ": "ścieżka pliku",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Plik serwerów MCP dostarczany przez uruchamiacz zdalnej sesji (--mcp-config dostarczony przez hosta).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "nie_dotyczy",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "ścieżka",
+    "uzasadnienie": "Dostarcza uruchamiacz zdalnych sesji Anthropic; Danaco podaje serwery MCP przez konfigurację miejsca."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_REMOTE_MEMORY_DIR",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -30089,6 +30488,69 @@
     "warstwa": "—",
     "zakres": "ścieżka",
     "uzasadnienie": "Przekierowuje katalog pamięci sesji (MEMORY.md) w sesjach zdalnych; Danaco trzyma pamięć w układzie profilu miejsca, więc nie ustawiamy."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS",
+   "kategoria": "spoza-indeksu",
+   "typ": "liczba ms ≥ 1",
+   "domyslna": "bez limitu",
+   "w_binarce": true,
+   "opis_pl": "Najdłuższy łączny czas czekania na odnowienie limitu użycia (HTTP 429, limit odrzucony) przed przerwaniem zapytania.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "do_decyzji",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "liczba ms",
+    "uzasadnienie": "Domyślnie czekanie bez limitu; dla automatów i usług warto ustalić górną granicę, po której sesja kończy się błędem."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_SANDBOX_LEAVE_DENIES_TO_SRT_WIN",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Windows: wyłącza sprawdzanie ochrony plików Code CLI przez piaskownicę i zostawia odmowy zapisu narzędziu srt-win.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "nie_dotyczy",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Dotyczy tylko piaskownicy Windows."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_SANDBOX_LEAVE_PARENT_FOLDERS_ALONE",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Windows: piaskownica nie nadaje uprawnień grupy piaskownicy folderom nadrzędnym projektu i katalogu domowego.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "nie_dotyczy",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Dotyczy tylko piaskownicy Windows."
    }
   },
   {
@@ -30135,6 +30597,27 @@
   },
   {
    "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_SETTLE_TOUCHED_FILES",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Przed odpowiedzią ponownie sprawdza pliki odczytane w sesji (wymaga też przełącznika dostawcy).",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Działa razem z przełącznikiem funkcji dostawcy; zostaje domyślne zachowanie."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
    "nazwa": "CLAUDE_CODE_SLOW_OPERATION_THRESHOLD_MS",
    "kategoria": "spoza-indeksu",
    "typ": "",
@@ -30173,6 +30656,27 @@
     "warstwa": "—",
     "zakres": "czas w ms (epoka)",
     "uzasadnienie": "Proces nadrzędny podaje moment uruchomienia, od którego Code CLI liczy czas startu w metrykach; ustawia uruchamiacz lub aplikacja."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Wyłącza złagodzoną ocenę poleceń usuwania (rm) wbudowanych w polecenia powłoki, więc każde takie polecenie wymaga pytania o zgodę.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "do_decyzji",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Zaostrza zgody na rm w poleceniach powłoki; ma znaczenie tylko w miejscach z pytaniami o zgodę (nie w bypassPermissions); usuwanie i tak przechodzi przez kosz Danaco."
    }
   },
   {
@@ -30257,6 +30761,27 @@
     "warstwa": "—",
     "zakres": "0|1",
     "uzasadnienie": "Zmienna testowa zezwalająca na prawdziwe zapytania sieciowe w środowisku testowym Code CLI; w pracy produkcyjnej nie ma zastosowania."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_CODE_TRANSCRIPT_SLIM_TOOL_RESULTS",
+   "kategoria": "spoza-indeksu",
+   "typ": "0|1",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "W sesji SDK bez terminala zapisuje do zapisu sesji skrócone wyniki narzędzi.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "domyslna",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "0|1",
+    "uzasadnienie": "Dotyczy sesji SDK z adresem sdkUrl; zapisy sesji Danaco zostają pełne."
    }
   },
   {
@@ -30593,6 +31118,48 @@
     "warstwa": "—",
     "zakres": "liczba ms (domyślnie 30000)",
     "uzasadnienie": "Po tylu ms bez pierwszego fragmentu strumienia Code CLI zapisuje ostrzeżenie „Slow first byte” w dzienniku; tylko diagnostyka."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_SSH_DAEMON_CHILD",
+   "kategoria": "spoza-indeksu",
+   "typ": "tekst",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Oznacza proces uruchomiony przez usługę SSH aplikacji Claude (sesja z komputera przez SSH); ustawia aplikacja.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "ustawia_silnik",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "tekst",
+    "uzasadnienie": "Ustawia aplikacja przy sesjach przez SSH (droga Danaco Official z komputera); nie ustawiać w miejscu."
+   }
+  },
+  {
+   "rodzaj": "zmienna",
+   "nazwa": "CLAUDE_SSH_RUN_DIR",
+   "kategoria": "spoza-indeksu",
+   "typ": "ścieżka",
+   "domyslna": "",
+   "w_binarce": true,
+   "opis_pl": "Katalog roboczy usługi SSH aplikacji Claude dla sesji zdalnej; ustawia aplikacja.",
+   "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+   "opis_en": "",
+   "wersja_w_opisie": "2.1.301",
+   "obecnie": {},
+   "zalecenie": {
+    "decyzja": "ustawia_silnik",
+    "wartosc": "",
+    "wartosc_aplikacji": "",
+    "warstwa": "—",
+    "zakres": "ścieżka",
+    "uzasadnienie": "Ustawia aplikacja przy sesjach przez SSH; nie ustawiać w miejscu."
    }
   },
   {

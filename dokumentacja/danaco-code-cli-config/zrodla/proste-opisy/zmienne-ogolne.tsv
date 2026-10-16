@@ -43,6 +43,7 @@ BUN_ENV	Tryb pracy środowiska, w którym działa program.	Nie dotyczy naszych s
 BUN_INSPECT_NOTIFY	Adres do podglądu pracy środowiska uruchomieniowego, używany przy diagnozie błędów.	Nie dotyczy naszych serwerów	To narzędzie dla twórców programu.
 C9_PID	Po tej wartości program rozpoznaje edytor Amazon Cloud9.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
 C9_USER	Po tej wartości program rozpoznaje edytor Amazon Cloud9.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
+CCR_AGENT_PROXY_STANDALONE_URL	Adres własnego serwera pośredniczącego w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
 CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR	Sposób przekazania hasła dostępu w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
 CCR_ON_BRANCH_DEFAULT_GUARD	Zabezpieczenie głównej gałęzi kodu w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
 CCR_SHR_SSE_HINTS	Podpowiedzi dla własnego uruchamiacza zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie uruchamiamy zdalnych sesji Anthropic.

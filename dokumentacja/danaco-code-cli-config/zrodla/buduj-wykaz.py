@@ -17,7 +17,7 @@ KATALOG = Path(__file__).resolve().parent
 INDEKSY = Path("/danaco-server/danaco-config/danaco-code-cli-config/code-cli/walidator-ustawien/indexes")
 SPECYFIKACJA = Path("/danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/diagnostic-config/code-cli-config-variables.json")
 NAPISY_BINARKI = Path(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[1] == "fakty" else None
-WERSJA = "2.1.296"
+WERSJA = "2.1.301"
 SERWERY = ("danaco-server", "danaco-nexus")
 KATALOG_PACZEK = KATALOG / "paczki"
 KATALOG_ZALECEN = KATALOG / "zalecenia"

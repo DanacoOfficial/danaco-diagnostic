@@ -5,6 +5,7 @@ CLAUDE_AFTER_LAST_COMPACT	nie_dotyczy			—	0|1	Przy pobieraniu logów sesji zda
 CLAUDE_AGENTS_SELECT	ustawia_silnik			—	identyfikator sesji	Code CLI przekazuje nim wybór sesji do widoku agentów w tle przy ponownym uruchomieniu klienta; nie jest ustawieniem użytkownika.
 CLAUDE_AGENT_SDK_CLIENT_APP	ustawia_silnik			—	tekst (nazwa aplikacji)	Aplikacja osadzająca SDK podaje nazwę, która trafia do nagłówka User-Agent jako client-app/…; nie zmienia zachowania, a identyfikację ustawia uruchamiacz lub aplikacja.
 CLAUDE_AGENT_SDK_VERSION	ustawia_silnik			—	wersja SDK	Ustawia SDK Agent; wersja trafia do nagłówka User-Agent (agent-sdk/…), nie jest do ręcznej konfiguracji.
+CLAUDE_AI_SESSIONS_SCOPE	domyslna			—	—	W 2.1.301 brak odczytu tej zmiennej (tylko napis w binarce); do ponownego sprawdzenia przy kolejnej wersji.
 CLAUDE_BG_AUTH_SNAPSHOT_PATH	ustawia_silnik			—	ścieżka	Demon sesji w tle zapisuje migawkę uwierzytelnienia (token, zakresy) i podaje ścieżkę procesowi potomnemu, który ją odczytuje i kasuje; ręczne ustawienie nic nie daje.
 CLAUDE_BG_BACKEND	ustawia_silnik			—	daemon	Demon oznacza nim sesje w tle (wymusza kolor i tryb terminala); wartość ustawia Code CLI przy starcie sesji.
 CLAUDE_BG_CLAIM_AUTH	zabronione			—	sekret jednorazowy	Jednorazowy sekret, którym demon przejmuje wolną sesję rezerwową; generuje go demon, a ręczna wartość odetnie sesję od demona.
@@ -26,41 +27,64 @@ CLAUDE_CODE_ACCOUNT_UUID	ustawia_silnik			—	UUID konta	Aplikacja-gospodarz pod
 CLAUDE_CODE_AGENT	ustawia_silnik			—	nazwa agenta	Code CLI ustawia ją sam z flagi --agent i zapisuje w pliku sesji; agentów wybieramy flagą lub ustawieniem agent, nie tą zmienną.
 CLAUDE_CODE_API_BASE_URL	zabronione			—	URL	Alternatywny adres bazowy API (obok ANTHROPIC_BASE_URL) także dla Files API; przekierowanie ruchu z tokenem OAuth poza api.anthropic.com narusza zasadę „tylko bezpośrednie API”.
 CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR	zabronione			—	numer deskryptora pliku	Przekazuje klucz API przez deskryptor pliku od aplikacji-gospodarza; Danaco używa subskrypcji OAuth, a klucz API wyłączyłby logowanie i rozliczenie subskrypcji.
+CLAUDE_CODE_ARTIFACT_PUBLISH_EDITS	domyslna			—	0|1	Domyślnie włączone; dotyczy tylko publikacji stron (Artifact).
+CLAUDE_CODE_ATTACHMENTS_BY_PATH	ustawia_silnik			—	0|1	Ustawia aplikacja osadzająca (sposób dostarczania załączników); nie jest ustawieniem miejsca.
+CLAUDE_CODE_ATTACHMENTS_IN_USER_DATA	nie_dotyczy			—	0|1	Działa tylko w zdalnej sesji Anthropic (CLAUDE_CODE_REMOTE_SESSION_ID).
+CLAUDE_CODE_AUTO_MODE_COMPACT_THREAD_RULE	domyslna			—	0|1	Nadpisuje przełącznik funkcji dostawcy; zostaje domyślne zachowanie.
 CLAUDE_CODE_BRIDGE_MCP_CARRIER	ustawia_silnik			—	1	Code CLI oznacza proces jako nośnik MCP kanału Remote Control i sam zdejmuje znacznik w środowisku BYOC; nie dotyczy sesji lokalnych.
 CLAUDE_CODE_BYOC_ENABLE_DATADOG	nie_dotyczy			—	0|1	Włącza Datadog w środowisku BYOC (zdalne wykonanie u klienta); nie używamy BYOC, a telemetria ma pozostać wyłączona.
+CLAUDE_CODE_CCR_WORKER_SOCKET	nie_dotyczy			—	0|1	Dotyczy procesów roboczych zdalnych sesji Anthropic (CCR).
 CLAUDE_CODE_CLASSIFIER_SUMMARY	domyslna			—	0|1	Wybiera, czy podsumowania klasyfikatora tła powstają modelem (llm) czy heurystyką; domyślnie heurystyka, która nie wywołuje dodatkowych zapytań.
 CLAUDE_CODE_CONTAINER_ID	ustawia_silnik			—	identyfikator kontenera	Środowisko zdalne podaje identyfikator kontenera (telemetria, kontrola właściciela katalogu tymczasowego); w sesjach lokalnych nieobecny.
 CLAUDE_CODE_CUSTOM_OAUTH_URL	zabronione			—	zatwierdzony URL	Podmienia serwer OAuth; Code CLI akceptuje tylko zatwierdzone adresy i inaczej zgłasza błąd, więc ręczne ustawienie grozi niemożnością logowania i odświeżenia tokena.
 CLAUDE_CODE_DAEMON_COLD_START	domyslna			—	transient|ask	Decyduje, czy zimny start usługi w tle jest tymczasowy, czy pyta użytkownika; zostaje domyślne zachowanie Code CLI, bo pytanie bez terminala by zawisło.
+CLAUDE_CODE_DAPPER_CUPCAKE	domyslna			—	0|1	Kryptonim przełącznika funkcji dostawcy; bez opisu, więc zostaje domyślny.
+CLAUDE_CODE_DISABLE_FILE_MENTIONS	domyslna			—	0|1	Domyślnie Code CLI dołącza treść plików wskazanych przez @; wyłączenie nie daje korzyści na serwerach Danaco.
 CLAUDE_CODE_DISABLE_PRECOMPACT_SKIP	domyslna			—	0|1	Wyłącza optymalizację, która przy wznawianiu pomija wpisy transkryptu sprzed ostatniego kompaktowania; wyłączenie spowalnia wznawianie sesji, więc zostaje domyślne.
 CLAUDE_CODE_DONT_INHERIT_ENV	domyslna			—	0|1	Przy tworzeniu migawki powłoki uruchamia powłokę z pustym środowiskiem zamiast dziedziczonego; ryzyko braku PATH i zmiennych Danaco (TMPDIR, DANACO_*), więc nie ruszamy.
 CLAUDE_CODE_ENABLE_APPEND_SUBAGENT_PROMPT	domyslna			—	0|1	Odblokowuje wewnętrzne ustawienie dopisujące prompt do każdego podagenta; Danaco steruje podagentami definicjami i regułami, więc zostaje wyłączone.
 CLAUDE_CODE_ENABLE_PROXY_AUTH_HELPER	nie_dotyczy			—	0|1	Włącza pomocnika uwierzytelniania proxy z ustawień; serwery Danaco łączą się z API bez proxy z uwierzytelnianiem.
+CLAUDE_CODE_ENABLE_SHARE_BUNDLE	zabronione			—	0|1	Wysyła cały zapis sesji na zewnątrz; zapisy sesji Danaco zostają na serwerach.
 CLAUDE_CODE_ENHANCED_TELEMETRY_BETA	domyslna			—	0|1	Włącza rozszerzoną telemetrię OTEL (ślady); prywatność Danaco wymaga wyłączonej telemetrii, więc nie ustawiamy.
 CLAUDE_CODE_ENVIRONMENT_KIND	ustawia_silnik			—	byoc	Zdalne środowisko wykonawcze (BYOC) oznacza się nią sesję i zmienia zachowanie logowania i telemetrii; nie dotyczy sesji lokalnych Danaco.
 CLAUDE_CODE_ENVIRONMENT_RUNNER_VERSION	ustawia_silnik			—	wersja uruchamiacza	Uruchamiacz zdalny podaje swoją wersję, która trafia do nagłówka x-environment-runner-version; nasz uruchamiacz tego nie używa.
+CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_MESSAGE	domyslna			—	liczba ≥ 1	Limit stron PDF na wiadomość; bez potrzeby zmiany.
+CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_TURN	domyslna			—	liczba ≥ 1	Limit stron PDF na turę; bez potrzeby zmiany.
 CLAUDE_CODE_FORCE_WINDOWS_CREDMAN	nie_dotyczy			—	1	Wymusza Menedżera poświadczeń Windows; serwery Danaco działają na Linuksie.
 CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR	zabronione			—	numer deskryptora pliku	Token bramy przekazywany deskryptorem od aplikacji-gospodarza; ręczne ustawienie podmienia uwierzytelnianie sesji i grozi utratą dostępu na subskrypcji.
+CLAUDE_CODE_HIDE_REPLY_SERVER_NAME	ustawia_silnik			—	0|1	Ustawia aplikacja osadzająca Code CLI dla własnego serwera narzędzi.
 CLAUDE_CODE_HOST_AUTH_ENV_VAR	zabronione			—	nazwa zmiennej środowiskowej	Aplikacja-gospodarz podaje nazwę zmiennej z poświadczeniem; jej ustawienie uznaje uwierzytelnianie za zarządzane przez gospodarza i pomija zapisane logowanie OAuth.
 CLAUDE_CODE_HOST_AUTH_REFRESH_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Limit czasu odświeżenia poświadczenia żądanego od aplikacji-gospodarza SDK; nasze aplikacje nie odświeżają tokenów przez gospodarza.
 CLAUDE_CODE_HOST_PLATFORM	ustawia_silnik			—	win32|darwin|linux	Aplikacja-gospodarz podaje platformę hosta przy zdalnym wykonaniu poleceń; serwery Danaco są na Linuksie, a Code CLI widzi to sam.
 CLAUDE_CODE_HOVER_REST	ustawia_silnik			—	1	Demon ustawia ją w sesjach w tle, by przypiąć magazyn sesji wersji 5 z środowiska; nie jest ustawieniem użytkownika.
 CLAUDE_CODE_IDLE_THRESHOLD_MINUTES	domyslna			—	liczba minut (domyślnie 75)	Po tylu minutach bezczynności przy dużym kontekście Code CLI podpowiada „/clear”; sama wskazówka, bez wpływu na treść zapytań, więc zostaje domyślna.
 CLAUDE_CODE_IDLE_TOKEN_THRESHOLD	domyslna			—	liczba tokenów (domyślnie 100000)	Próg rozmiaru kontekstu, od którego po bezczynności pojawia się podpowiedź „/clear”; wyłącznie komunikat, zostaje domyślny.
+CLAUDE_CODE_JIT_POLICY_AFTER_STARTUP	domyslna			—	1–100	Strojenie JIT środowiska Bun; bez potrzeby zmiany.
+CLAUDE_CODE_LAZY_ENV_GETTERS	domyslna			—	0|1	Mechanizm wewnętrzny Code CLI; bez wpływu na konfigurację miejsc.
+CLAUDE_CODE_MCP_ALWAYS_LOAD_JOIN_BEFORE_INPUT	do_decyzji			—	0|1	Może zapewnić dostępność narzędzi MCP od pierwszej tury w miejscach z alwaysLoad, ale wydłuża start sesji.
+CLAUDE_CODE_MCP_SERVE_INTERFACE_MIN_VERSION	ustawia_silnik			—	wersja	Ustawia proces wywołujący `mcp serve`; nie jest ustawieniem miejsca.
+CLAUDE_CODE_MESSAGES_PROMPT_CACHE_TTL	domyslna			—	5m	Wymuszenie 5 minut skraca pamięć podręczną promptu; domyślny wybór Code CLI jest korzystniejszy kosztowo.
 CLAUDE_CODE_OAUTH_CLIENT_ID	zabronione			—	identyfikator klienta OAuth	Podmienia identyfikator klienta OAuth przy logowaniu i odświeżaniu; zły klient unieważnia logowanie subskrypcyjne.
 CLAUDE_CODE_ORGANIZATION_UUID	ustawia_silnik			—	UUID organizacji	Aplikacja-gospodarz lub zdalne środowisko podaje organizację dla metadanych i nagłówka X-Organization-Uuid; u nas wynika z zapisanego logowania.
 CLAUDE_CODE_RATE_LIMIT_TIER	ustawia_silnik			—	nazwa poziomu limitów	Demon wpisuje poziom limitów konta z migawki uwierzytelnienia do sesji potomnej; ręczne ustawienie zafałszowałoby informacje o koncie.
 CLAUDE_CODE_REFUSAL_FALLBACK_CATCH_ALL	domyslna			—	0|1	Po odmowie modelu pozwala przełączyć się na model zapasowy także dla kategorii bez wpisu w mapie; Danaco nie chce niejawnej zmiany modelu, zostaje domyślnie wyłączone.
 CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE	ustawia_silnik			—	self_hosted|inne	Uruchamiacz zdalny oznacza typ środowiska (np. self_hosted) i włącza synchronizację katalogu roboczego; nie dotyczy sesji lokalnych.
+CLAUDE_CODE_REMOTE_MCP_CONFIG	nie_dotyczy			—	ścieżka	Dostarcza uruchamiacz zdalnych sesji Anthropic; Danaco podaje serwery MCP przez konfigurację miejsca.
 CLAUDE_CODE_REMOTE_MEMORY_DIR	domyslna			—	ścieżka	Przekierowuje katalog pamięci sesji (MEMORY.md) w sesjach zdalnych; Danaco trzyma pamięć w układzie profilu miejsca, więc nie ustawiamy.
+CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS	do_decyzji			—	liczba ms	Domyślnie czekanie bez limitu; dla automatów i usług warto ustalić górną granicę, po której sesja kończy się błędem.
+CLAUDE_CODE_SANDBOX_LEAVE_DENIES_TO_SRT_WIN	nie_dotyczy			—	0|1	Dotyczy tylko piaskownicy Windows.
+CLAUDE_CODE_SANDBOX_LEAVE_PARENT_FOLDERS_ALONE	nie_dotyczy			—	0|1	Dotyczy tylko piaskownicy Windows.
 CLAUDE_CODE_SESSION_ACCESS_TOKEN	zabronione			—	token sesji	Token dostępu sesji zdalnej (ingress), który Code CLI sam ustawia i który zastępuje inne uwierzytelnianie; ręczna wartość odetnie sesję od logowania OAuth.
 CLAUDE_CODE_SESSION_KIND	ustawia_silnik			—	bg	Demon oznacza nią sesje w tle („bg”), co zmienia katalog roboczy i tryb pracy; ustawia Code CLI przy starcie sesji.
+CLAUDE_CODE_SETTLE_TOUCHED_FILES	domyslna			—	0|1	Działa razem z przełącznikiem funkcji dostawcy; zostaje domyślne zachowanie.
 CLAUDE_CODE_SLOW_OPERATION_THRESHOLD_MS	domyslna			—	liczba ms (domyślnie wyłączone)	Diagnostyczny próg zapisu wolnych operacji w dzienniku wydajności; wyłączony domyślnie i do pomiarów doraźnych, nie do stałej konfiguracji.
 CLAUDE_CODE_SPAWN_TIMESTAMP_MS	ustawia_silnik			—	czas w ms (epoka)	Proces nadrzędny podaje moment uruchomienia, od którego Code CLI liczy czas startu w metrykach; ustawia uruchamiacz lub aplikacja.
+CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT	do_decyzji			—	0|1	Zaostrza zgody na rm w poleceniach powłoki; ma znaczenie tylko w miejscach z pytaniami o zgodę (nie w bypassPermissions); usuwanie i tak przechodzi przez kosz Danaco.
 CLAUDE_CODE_SUBSCRIPTION_TYPE	ustawia_silnik			—	max|pro|team|enterprise	Demon wpisuje typ subskrypcji z migawki uwierzytelnienia do sesji potomnej; ręczne ustawienie zafałszowałoby informację o koncie.
 CLAUDE_CODE_TAGS	domyslna			—	tagi oddzielone przecinkami	Dodaje tagi do metadanych zdarzeń telemetrii; telemetria jest wyłączona, więc zmienna nic nie da.
 CLAUDE_CODE_TEE_SDK_STDOUT	ustawia_silnik			—	1	Uruchamiacz self-hosted włącza dublowanie wyjścia SDK do osobnego strumienia; nasz uruchamiacz tego trybu nie używa.
 CLAUDE_CODE_TEST_ALLOW_REAL_NETWORK	domyslna			—	0|1	Zmienna testowa zezwalająca na prawdziwe zapytania sieciowe w środowisku testowym Code CLI; w pracy produkcyjnej nie ma zastosowania.
+CLAUDE_CODE_TRANSCRIPT_SLIM_TOOL_RESULTS	domyslna			—	0|1	Dotyczy sesji SDK z adresem sdkUrl; zapisy sesji Danaco zostają pełne.
 CLAUDE_CODE_WORKER_EPOCH	ustawia_silnik			—	liczba całkowita	Numer „życia” pracownika chmurowego, podawany klientowi przy zdalnej rejestracji narzędzi; ustawia środowisko zdalne.
 CLAUDE_FORCE_DISPLAY_SURVEY	zabronione			—	0|1	Wymusza pokazanie ankiety zwrotnej; sprzeczne z polityką prywatności Danaco (ankiety wyłączone), narzędzie tylko do testów.
 CLAUDE_INTERNAL_ASSISTANT_TEAM_NAME	ustawia_silnik			—	nazwa zespołu	Code CLI przenosi nazwę zespołu asystenta do nowego procesu przy relaunchu i sam usuwa zmienną po odczycie.
@@ -77,5 +101,7 @@ CLAUDE_RUNNER_USE_GIT_PROXY	nie_dotyczy			—	1	Kieruje operacje git uruchamiacz
 CLAUDE_SECURESTORAGE_CONFIG_DIR	zabronione			—	ścieżka	Zmienia katalog, z którego liczona jest nazwa wpisu i plik poświadczeń OAuth; przestawienie sprawi, że Code CLI nie znajdzie .credentials.json i sesja straci logowanie.
 CLAUDE_SESSION_INGRESS_TOKEN_FILE	zabronione			—	ścieżka pliku z tokenem	Wskazuje plik z tokenem wejścia sesji zdalnej, z którego Code CLI czyta uwierzytelnianie; ręczne ustawienie podmienia źródło tokenu.
 CLAUDE_SLOW_FIRST_BYTE_MS	domyslna			—	liczba ms (domyślnie 30000)	Po tylu ms bez pierwszego fragmentu strumienia Code CLI zapisuje ostrzeżenie „Slow first byte” w dzienniku; tylko diagnostyka.
+CLAUDE_SSH_DAEMON_CHILD	ustawia_silnik			—	tekst	Ustawia aplikacja przy sesjach przez SSH (droga Danaco Official z komputera); nie ustawiać w miejscu.
+CLAUDE_SSH_RUN_DIR	ustawia_silnik			—	ścieżka	Ustawia aplikacja przy sesjach przez SSH; nie ustawiać w miejscu.
 CLAUDE_TMPDIR	domyslna			—	ścieżka	Katalog TMPDIR w sandboxie Bash Code CLI (domyślnie /tmp/claude); Danaco ustawia $TMPDIR przez uruchamiacz i bwrap, więc nie dublujemy.
 CLAUDE_TRUSTED_DEVICE_TOKEN	zabronione			—	token urządzenia	Token zaufanego urządzenia wymagany do sesji zdalnych, zapisywany przy logowaniu; ręczna wartość grozi utratą dostępu do funkcji wymagających zaufanego urządzenia.

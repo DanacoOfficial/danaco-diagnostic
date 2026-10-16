@@ -573,6 +573,19 @@
  },
  {
   "rodzaj": "zmienna_ogolna",
+  "nazwa": "CCR_AGENT_PROXY_STANDALONE_URL",
+  "kategoria": "ogolne-srodowisko",
+  "typ": "tekst (adres https://)",
+  "domyslna": "",
+  "w_binarce": true,
+  "opis_pl": "Adres https:// własnego serwera pośredniczącego dla puli uruchamiaczy zdalnych sesji Anthropic; bez niego taka sesja nie startuje.",
+  "zastosowanie_pl": "nowa w Code CLI 2.1.301 (nie ma jej w 2.1.296)",
+  "opis_en": "",
+  "wersja_w_opisie": "2.1.301",
+  "obecnie": {}
+ },
+ {
+  "rodzaj": "zmienna_ogolna",
   "nazwa": "CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR",
   "kategoria": "ogolne-srodowisko",
   "typ": "",

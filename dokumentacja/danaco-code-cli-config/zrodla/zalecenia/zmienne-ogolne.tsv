@@ -43,6 +43,7 @@ BUN_ENV	nie_dotyczy			—	napis	Zmienna środowiska uruchomieniowego Bun; nie je
 BUN_INSPECT_NOTIFY	nie_dotyczy			—	adres	Zmienna debugera Bun; nieużywana.
 C9_PID	nie_dotyczy			—	liczba	Code CLI rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco.
 C9_USER	nie_dotyczy			—	napis	Code CLI rozpoznaje po niej AWS Cloud9 (telemetria); nie dotyczy Danaco.
+CCR_AGENT_PROXY_STANDALONE_URL	nie_dotyczy			—	adres https://	Dotyczy uruchamiaczy zdalnych sesji Anthropic (CCR) z własnym serwerem pośredniczącym; Danaco uruchamia Code CLI na własnych serwerach.
 CCR_AGENT_PROXY_TOKEN_FILE_DESCRIPTOR	nie_dotyczy			—	numer deskryptora ≥3	Przekazanie tokenu pośrednika w zdalnych sesjach Anthropic (CCR); Danaco z tego nie korzysta.
 CCR_ON_BRANCH_DEFAULT_GUARD	nie_dotyczy			—	observe|…	Guard gałęzi domyślnej w zdalnych sesjach Anthropic (teleport); Danaco z tego nie korzysta.
 CCR_SHR_SSE_HINTS	nie_dotyczy			—	1|0	Wskazówki SSE dla samodzielnie hostowanego runnera zdalnych sesji; Danaco ich nie uruchamia.

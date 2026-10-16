@@ -5,6 +5,7 @@ CLAUDE_AFTER_LAST_COMPACT	Przy pobieraniu zapisu rozmowy z chmury program prosi 
 CLAUDE_AGENTS_SELECT	Program przekazuje tym ustawieniem wybór sesji do widoku sesji w tle po własnym ponownym uruchomieniu.	Nie ruszać — program ustawia to sam	To wewnętrzna wartość programu, nie ustawienie dla użytkownika.
 CLAUDE_AGENT_SDK_CLIENT_APP	Podaje nazwę aplikacji, która uruchamia program; trafia ona do informacji o kliencie wysyłanej do Anthropic.	Nie ruszać — program ustawia to sam	Nic nie zmienia w działaniu; nazwę ustawia nasz uruchamiacz albo sama aplikacja.
 CLAUDE_AGENT_SDK_VERSION	Zawiera numer wersji zestawu narzędzi, przez który aplikacja steruje programem; trafia do informacji o kliencie.	Nie ruszać — program ustawia to sam	Ustawia ją zestaw narzędzi aplikacji, ręczna zmiana jest niepotrzebna.
+CLAUDE_AI_SESSIONS_SCOPE	Nazwa zapisana w programie, której program jeszcze nie używa.	Nie ustawiać	Program na razie jej nie odczytuje.
 CLAUDE_BG_AUTH_SNAPSHOT_PATH	Wskazuje plik z chwilową kopią danych logowania, którą usługa w tle podaje uruchamianej sesji.	Nie ruszać — program ustawia to sam	Sesja odczytuje plik raz i go kasuje; ręczne ustawienie nic nie da.
 CLAUDE_BG_BACKEND	Oznacza sesję jako uruchomioną przez usługę w tle i zmienia sposób jej wyświetlania.	Nie ruszać — program ustawia to sam	Wartość nadaje Code CLI przy starcie sesji.
 CLAUDE_BG_CLAIM_AUTH	Jednorazowe hasło, którym usługa w tle przejmuje gotową, wolną sesję zapasową.	Nie ustawiać — zakazane	Hasło tworzy usługa w tle; wpisana ręcznie wartość odetnie sesję od tej usługi.
@@ -26,41 +27,64 @@ CLAUDE_CODE_ACCOUNT_UUID	Aplikacja uruchamiająca program podaje numer konta tam
 CLAUDE_CODE_AGENT	Zawiera nazwę wybranego pomocnika (agenta), z którym uruchomiono sesję.	Nie ruszać — program ustawia to sam	Pomocnika wybieramy przy uruchomieniu sesji lub w ustawieniach, a nie tą wartością.
 CLAUDE_CODE_API_BASE_URL	Zmienia adres, pod który program wysyła zapytania do Anthropic, także przy przesyłaniu plików.	Nie ustawiać — zakazane	Przekierowanie ruchu poza oficjalny adres Anthropic łamie naszą zasadę łączenia się tylko bezpośrednio.
 CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR	Pozwala aplikacji nadrzędnej przekazać programowi klucz dostępu do Anthropic.	Nie ustawiać — zakazane	Używamy subskrypcji; klucz wyłączyłby logowanie subskrypcją i zmienił sposób rozliczania kosztów.
+CLAUDE_CODE_ARTIFACT_PUBLISH_EDITS	Pozwala poprawiać publikowaną stronę drobnymi zmianami przy publikacji.	Zostawić domyślnie	Domyślne zachowanie jest dobre.
+CLAUDE_CODE_ATTACHMENTS_BY_PATH	Sposób przekazywania załączników przez aplikację.	Nie ustawiać ręcznie	Ustawia to aplikacja, która uruchamia program.
+CLAUDE_CODE_ATTACHMENTS_IN_USER_DATA	Miejsce zapisu załączników w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+CLAUDE_CODE_AUTO_MODE_COMPACT_THREAD_RULE	Przełącznik nowej reguły trybu automatycznego w projektach Anthropic.	Zostawić domyślnie	To przełącznik testowy dostawcy.
 CLAUDE_CODE_BRIDGE_MCP_CARRIER	Oznacza proces jako przenoszący połączenie z narzędziami przy zdalnym sterowaniu sesją.	Nie ruszać — program ustawia to sam	Dotyczy sesji zdalnych; w naszych sesjach lokalnych nie występuje.
 CLAUDE_CODE_BYOC_ENABLE_DATADOG	Włącza wysyłanie danych o działaniu do usługi Datadog w zdalnym środowisku uruchamianym u klienta.	Nie dotyczy naszych serwerów	Nie używamy takiego środowiska, a wysyłanie danych o użyciu ma pozostać wyłączone.
+CLAUDE_CODE_CCR_WORKER_SOCKET	Sposób łączności w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
 CLAUDE_CODE_CLASSIFIER_SUMMARY	Wybiera, czy krótkie podsumowania działań w tle pisze model, czy robi to prosta reguła programu.	Zostawić jak jest	Domyślna prosta reguła nie wysyła dodatkowych zapytań do modelu, więc nic nie kosztuje.
 CLAUDE_CODE_CONTAINER_ID	Zdalne środowisko podaje numer kontenera, w którym działa program.	Nie ruszać — program ustawia to sam	Ustawia je środowisko zdalne; w naszych sesjach lokalnych go nie ma.
 CLAUDE_CODE_CUSTOM_OAUTH_URL	Podmienia adres serwera, na którym program loguje się do konta Anthropic.	Nie ustawiać — zakazane	Program zaakceptuje tylko zatwierdzone adresy; zły adres zablokuje logowanie i odnawianie dostępu.
 CLAUDE_CODE_DAEMON_COLD_START	Decyduje, czy pierwsze uruchomienie usługi w tle jest tymczasowe, czy program pyta o zgodę.	Zostawić jak jest	Pytanie bez okna terminala zawiesiłoby sesję, więc zostaje zachowanie domyślne.
+CLAUDE_CODE_DAPPER_CUPCAKE	Przełącznik testowy dostawcy bez opisu.	Zostawić domyślnie	Dostawca nie opisał, co zmienia.
+CLAUDE_CODE_DISABLE_FILE_MENTIONS	Wyłącza dołączanie treści plików wskazanych znakiem @.	Zostawić domyślnie	Dołączanie plików przez @ jest przydatne.
 CLAUDE_CODE_DISABLE_PRECOMPACT_SKIP	Wyłącza przyspieszenie, które przy wznawianiu rozmowy pomija jej starsze fragmenty sprzed skrócenia.	Zostawić jak jest	Wyłączenie spowalniałoby wznawianie sesji bez żadnej korzyści.
 CLAUDE_CODE_DONT_INHERIT_ENV	Uruchamia powłokę poleceń z pustym otoczeniem, bez ustawień odziedziczonych po sesji.	Zostawić jak jest	Mogłoby zabraknąć ścieżek i naszych ustawień serwera, przez co polecenia przestałyby działać.
 CLAUDE_CODE_ENABLE_APPEND_SUBAGENT_PROMPT	Odblokowuje wewnętrzną możliwość dopisywania dodatkowych poleceń do każdego pomocnika uruchamianego przez model.	Zostawić jak jest	Pomocnikami sterujemy własnymi definicjami i regułami, więc ta możliwość ma zostać wyłączona.
 CLAUDE_CODE_ENABLE_PROXY_AUTH_HELPER	Włącza pomocnika, który loguje program do pośredniczącego serwera sieciowego.	Nie dotyczy naszych serwerów	Nasze serwery łączą się z Anthropic bez pośrednika wymagającego logowania.
+CLAUDE_CODE_ENABLE_SHARE_BUNDLE	Udostępnianie całego zapisu rozmowy poleceniem /share.	Nie włączać	Zapis sesji nie powinien wychodzić poza serwer.
 CLAUDE_CODE_ENHANCED_TELEMETRY_BETA	Włącza rozszerzone, testowe wysyłanie szczegółowych danych o działaniu programu.	Zostawić jak jest	Prywatność: wysyłanie danych o użyciu ma być wyłączone, więc tego nie włączamy.
 CLAUDE_CODE_ENVIRONMENT_KIND	Oznacza sesję jako uruchomioną w zdalnym środowisku klienta, co zmienia logowanie i wysyłanie danych.	Nie ruszać — program ustawia to sam	Dotyczy zdalnych środowisk; nasze sesje działają lokalnie na serwerach.
 CLAUDE_CODE_ENVIRONMENT_RUNNER_VERSION	Zdalny uruchamiacz podaje swoją wersję, która trafia do informacji o kliencie.	Nie ruszać — program ustawia to sam	Nasz uruchamiacz tego nie używa.
+CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_MESSAGE	Ile stron PDF program może przeczytać w jednej wiadomości.	Zostawić domyślnie	Domyślny limit wystarcza.
+CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_TURN	Ile stron PDF program może przeczytać w jednej turze.	Zostawić domyślnie	Domyślny limit wystarcza.
 CLAUDE_CODE_FORCE_WINDOWS_CREDMAN	Wymusza przechowywanie haseł w menedżerze poświadczeń systemu Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie, nie na Windows.
 CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR	Pozwala aplikacji nadrzędnej przekazać programowi hasło dostępu do bramy sieciowej.	Nie ustawiać — zakazane	Podmieniłoby logowanie sesji i groziło utratą dostępu na subskrypcji.
+CLAUDE_CODE_HIDE_REPLY_SERVER_NAME	Ukrywa nazwę wewnętrznego serwera aplikacji w komunikatach o błędzie.	Nie ustawiać ręcznie	Ustawia to aplikacja, która uruchamia program.
 CLAUDE_CODE_HOST_AUTH_ENV_VAR	Wskazuje, w którym ustawieniu aplikacja nadrzędna przekazuje programowi dane logowania.	Nie ustawiać — zakazane	Program uznałby logowanie za prowadzone przez aplikację i pominąłby zapisane logowanie subskrypcją.
 CLAUDE_CODE_HOST_AUTH_REFRESH_TIMEOUT_MS	Określa, jak długo program czeka na odnowienie danych logowania od aplikacji nadrzędnej.	Nie dotyczy naszych serwerów	Nasze aplikacje nie odnawiają logowania przez aplikację nadrzędną.
 CLAUDE_CODE_HOST_PLATFORM	Aplikacja nadrzędna podaje, na jakim systemie działa, gdy polecenia wykonuje zdalnie.	Nie ruszać — program ustawia to sam	Wszystkie nasze serwery działają na Linuksie i program widzi to sam.
 CLAUDE_CODE_HOVER_REST	Usługa w tle ustawia nim wewnętrzny sposób przechowywania sesji w tle.	Nie ruszać — program ustawia to sam	To wewnętrzna wartość usługi w tle, nie ustawienie dla użytkownika.
 CLAUDE_CODE_IDLE_THRESHOLD_MINUTES	Określa, po ilu minutach bezczynności przy dużej rozmowie program podpowie jej wyczyszczenie.	Zostawić jak jest	To tylko podpowiedź na ekranie; nie wpływa na treść ani koszt zapytań.
 CLAUDE_CODE_IDLE_TOKEN_THRESHOLD	Określa, od jakiej wielkości rozmowy po przerwie program podpowie jej wyczyszczenie.	Zostawić jak jest	To wyłącznie komunikat na ekranie, wartość domyślna wystarcza.
+CLAUDE_CODE_JIT_POLICY_AFTER_STARTUP	Ustawienie wydajności silnika programu po uruchomieniu.	Zostawić domyślnie	To strojenie wewnętrzne dostawcy.
+CLAUDE_CODE_LAZY_ENV_GETTERS	Wewnętrzny sposób odczytu zmiennych przez program.	Zostawić domyślnie	To ustawienie wewnętrzne dostawcy.
+CLAUDE_CODE_MCP_ALWAYS_LOAD_JOIN_BEFORE_INPUT	Czeka na stałe serwery MCP przed pierwszą wiadomością.	Do decyzji	Pewniejszy start narzędzi MCP kosztem dłuższego startu.
+CLAUDE_CODE_MCP_SERVE_INTERFACE_MIN_VERSION	Wersja zgodności przy pracy programu jako serwera narzędzi.	Nie ustawiać ręcznie	Ustawia to program wywołujący.
+CLAUDE_CODE_MESSAGES_PROMPT_CACHE_TTL	Skraca czas przechowywania pamięci podręcznej rozmowy do 5 minut.	Zostawić domyślnie	Dłuższy czas obniża koszt kolejnych wiadomości.
 CLAUDE_CODE_OAUTH_CLIENT_ID	Podmienia identyfikator aplikacji używany przy logowaniu do konta Anthropic.	Nie ustawiać — zakazane	Zły identyfikator unieważniłby logowanie subskrypcją i sesje przestałyby działać.
 CLAUDE_CODE_ORGANIZATION_UUID	Aplikacja nadrzędna lub zdalne środowisko podaje numer organizacji konta.	Nie ruszać — program ustawia to sam	U nas wynika on z zapisanego logowania.
 CLAUDE_CODE_RATE_LIMIT_TIER	Usługa w tle wpisuje do sesji poziom limitów konta, odczytany z danych logowania.	Nie ruszać — program ustawia to sam	Ręczna wartość pokazywałaby fałszywe informacje o koncie.
 CLAUDE_CODE_REFUSAL_FALLBACK_CATCH_ALL	Po odmowie modelu pozwala przełączyć się na model zapasowy także w sytuacjach, których nie przewidziano.	Zostawić jak jest	Nie chcemy niejawnej zmiany modelu w trakcie pracy, więc zostaje wyłączone.
 CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE	Zdalny uruchamiacz oznacza rodzaj środowiska i włącza synchronizację katalogu roboczego.	Nie ruszać — program ustawia to sam	Dotyczy środowisk zdalnych, a nie naszych sesji lokalnych.
+CLAUDE_CODE_REMOTE_MCP_CONFIG	Lista serwerów MCP podawana przez uruchamiacz zdalnych sesji Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
 CLAUDE_CODE_REMOTE_MEMORY_DIR	Przekierowuje katalog z notatkami pamięci modelu w sesjach zdalnych.	Zostawić jak jest	Pamięć trzymamy w ustalonym miejscu profilu sesji, więc nie dublujemy tego ustawienia.
+CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS	Jak długo program czeka, gdy skończy się limit użycia konta.	Do decyzji	Bez limitu automat może czekać godzinami.
+CLAUDE_CODE_SANDBOX_LEAVE_DENIES_TO_SRT_WIN	Ustawienie piaskownicy na Windows.	Nie dotyczy naszych serwerów	Serwery działają na Linuksie.
+CLAUDE_CODE_SANDBOX_LEAVE_PARENT_FOLDERS_ALONE	Ustawienie piaskownicy na Windows.	Nie dotyczy naszych serwerów	Serwery działają na Linuksie.
 CLAUDE_CODE_SESSION_ACCESS_TOKEN	Hasło dostępu zdalnej sesji do serwera Anthropic, które program ustawia sam i które zastępuje inne logowanie.	Nie ustawiać — zakazane	Ręczna wartość odcięłaby sesję od logowania subskrypcją.
 CLAUDE_CODE_SESSION_KIND	Oznacza sesję jako działającą w tle, co zmienia jej katalog roboczy i tryb pracy.	Nie ruszać — program ustawia to sam	Wartość nadaje Code CLI przy starcie sesji.
+CLAUDE_CODE_SETTLE_TOUCHED_FILES	Dodatkowe sprawdzanie plików używanych w rozmowie.	Zostawić domyślnie	Funkcja jest w fazie testów dostawcy.
 CLAUDE_CODE_SLOW_OPERATION_THRESHOLD_MS	Włącza zapisywanie w dzienniku operacji, które trwają dłużej niż podany czas.	Zostawić jak jest	To narzędzie do doraźnych pomiarów, a nie do stałej konfiguracji; domyślnie jest wyłączone.
 CLAUDE_CODE_SPAWN_TIMESTAMP_MS	Proces nadrzędny podaje chwilę uruchomienia programu, od której liczony jest czas startu.	Nie ruszać — program ustawia to sam	Ustawia go nasz uruchamiacz lub aplikacja, ręcznie nie trzeba.
+CLAUDE_CODE_STRICT_INLINE_SHELL_RM_PROMPT	Ostrzejsze pytanie o zgodę przy poleceniach usuwania plików.	Do decyzji	Większa ostrożność kosztem większej liczby pytań.
 CLAUDE_CODE_SUBSCRIPTION_TYPE	Usługa w tle wpisuje do sesji rodzaj subskrypcji odczytany z danych logowania.	Nie ruszać — program ustawia to sam	Ręczna wartość pokazywałaby fałszywe informacje o koncie.
 CLAUDE_CODE_TAGS	Dodaje etykiety do danych o użyciu wysyłanych do Anthropic.	Zostawić jak jest	Wysyłanie danych o użyciu mamy wyłączone, więc etykiety nic by nie zmieniły.
 CLAUDE_CODE_TEE_SDK_STDOUT	Zdalny uruchamiacz włącza kopiowanie wyników programu do osobnego strumienia.	Nie ruszać — program ustawia to sam	Nasz uruchamiacz nie używa tego trybu.
 CLAUDE_CODE_TEST_ALLOW_REAL_NETWORK	Pozwala testom programu wysyłać prawdziwe zapytania przez internet.	Zostawić jak jest	Ustawienie testowe, w codziennej pracy niepotrzebne.
+CLAUDE_CODE_TRANSCRIPT_SLIM_TOOL_RESULTS	Skraca wyniki narzędzi w zapisie sesji osadzonej.	Zostawić domyślnie	Pełny zapis ułatwia sprawdzanie sesji.
 CLAUDE_CODE_WORKER_EPOCH	Numer kolejnego „życia” pracownika w chmurze, podawany przy zdalnej rejestracji narzędzi.	Nie ruszać — program ustawia to sam	Ustawia je środowisko zdalne, nie nasze serwery.
 CLAUDE_FORCE_DISPLAY_SURVEY	Wymusza pokazanie ankiety z prośbą o opinię o programie.	Nie ustawiać — zakazane	Ankiety mamy wyłączone ze względu na prywatność; to ustawienie służy tylko do testów.
 CLAUDE_INTERNAL_ASSISTANT_TEAM_NAME	Program przenosi nazwę zespołu asystenta do nowego procesu przy własnym ponownym uruchomieniu.	Nie ruszać — program ustawia to sam	Program sam usuwa tę wartość po odczycie.
@@ -77,5 +101,7 @@ CLAUDE_RUNNER_USE_GIT_PROXY	Kieruje operacje na repozytoriach kodu w zdalnym uru
 CLAUDE_SECURESTORAGE_CONFIG_DIR	Zmienia katalog, z którego program odczytuje zapisane dane logowania do konta.	Nie ustawiać — zakazane	Program nie znalazłby pliku z logowaniem i sesja straciłaby dostęp do konta.
 CLAUDE_SESSION_INGRESS_TOKEN_FILE	Wskazuje plik z hasłem dostępu zdalnej sesji, z którego program czyta logowanie.	Nie ustawiać — zakazane	Podmieniłoby źródło logowania sesji i groziło utratą dostępu.
 CLAUDE_SLOW_FIRST_BYTE_MS	Po tylu milisekundach bez pierwszej części odpowiedzi modelu program zapisuje w dzienniku ostrzeżenie o wolnym starcie.	Zostawić jak jest	To tylko diagnostyka; domyślne 30 sekund wystarcza.
+CLAUDE_SSH_DAEMON_CHILD	Znacznik sesji otwartej z aplikacji na komputerze przez SSH.	Nie ustawiać ręcznie	Ustawia to aplikacja przy połączeniu.
+CLAUDE_SSH_RUN_DIR	Katalog roboczy połączenia z aplikacji przez SSH.	Nie ustawiać ręcznie	Ustawia to aplikacja przy połączeniu.
 CLAUDE_TMPDIR	Wskazuje katalog na pliki tymczasowe wewnątrz sandboxu, w której program wykonuje polecenia.	Zostawić jak jest	Katalog tymczasowy ustawia już nasz uruchamiacz i sandbox serwera, więc nie dublujemy.
 CLAUDE_TRUSTED_DEVICE_TOKEN	Hasło zaufanego urządzenia, wymagane do sesji zdalnych i zapisywane przy logowaniu.	Nie ustawiać — zakazane	Ręczna wartość mogłaby odciąć dostęp do funkcji wymagających zaufanego urządzenia.
