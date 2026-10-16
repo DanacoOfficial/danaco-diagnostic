@@ -37,11 +37,14 @@ WZOR_GLOSU = re.compile(r"^(?:google:[A-Za-z0-9-]{1,60}|lokalny:[A-Za-z0-9_.-]{1
 # Znaki sterujące poza tabulatorem i nowym wierszem nie mają miejsca w tekście instrukcji (np. NUL ucina plik w części narzędzi).
 WZOR_ZNAKOW_STERUJACYCH = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 TEMPO = (0.75, 1.5)
-ZAKRESY_LICZB = {"retencja_dni": (1, 365), "maks_rozmow": (1, 50), "pamiec_modelu_dni": (1, 365), "koniec_po_ciszy_min": (0, 120)}
+ZAKRESY_LICZB = {"retencja_dni": (1, 365), "maks_rozmow": (1, 50), "pamiec_modelu_dni": (1, 365), "koniec_po_ciszy_min": (0, 120), "glos_zdania_max": (1, 20)}
 OPISY_POL = {
     "pamietaj_rozmowy": "Pamiętanie rozmowy po przeładowaniu", "retencja_dni": "Czas przechowywania rozmów", "maks_rozmow": "Liczba zapamiętanych rozmów",
     "pamiec_modelu_dni": "Czas pamięci modelu", "glos": "Domyślny głos", "tempo": "Tempo mowy", "czytaj_odpowiedzi": "Czytanie odpowiedzi w trybie tekstowym",
     "wypelniacz": "Wypełniacz „Odpowiem za moment.”", "koniec_po_ciszy_min": "Koniec rozmowy głosowej po ciszy", "pasek_na_wierzchu_automatycznie": "Pasek na wierzchu otwierany automatycznie",
+    "glos_zdania_max": "Najdłuższa odpowiedź głosowa", "glos_bez_sciezek": "Bez ścieżek plików i nazw poleceń w odpowiedzi głosowej",
+    "glos_bez_kodu": "Bez kodu w odpowiedzi głosowej", "glos_bez_list": "Bez list i tabel w odpowiedzi głosowej",
+    "glos_szczegoly_na_prosbe": "Szczegóły w odpowiedzi głosowej tylko na prośbę",
 }
 
 
@@ -59,12 +62,29 @@ class UstawieniaWlasciciela:
     wypelniacz: bool = True
     koniec_po_ciszy_min: int = 0
     pasek_na_wierzchu_automatycznie: bool = True
+    glos_zdania_max: int = 4
+    glos_bez_sciezek: bool = True
+    glos_bez_kodu: bool = True
+    glos_bez_list: bool = True
+    glos_szczegoly_na_prosbe: bool = True
 
     def slownik(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
 
 
 DOMYSLNE = UstawieniaWlasciciela()
+
+
+def regula_glosowa(u: UstawieniaWlasciciela) -> str:
+    """Wskazówka dla modelu przy pytaniu zadanym głosem, złożona z ustawień właściciela (zakładka „Głos”)."""
+    zakazy = [opis for wlaczone, opis in ((u.glos_bez_sciezek, "ścieżek plików i nazw poleceń"), (u.glos_bez_kodu, "kodu"), (u.glos_bez_list, "list i tabel")) if wlaczone]
+    zdania = "w jednym krótkim zdaniu" if u.glos_zdania_max == 1 else f"w najwyżej {u.glos_zdania_max} krótkich zdaniach"
+    tekst = f"Pytanie zadano głosem i odpowiedź zostanie przeczytana na głos: odpowiedz {zdania}"
+    if zakazy:
+        tekst += ", bez " + ", ".join(zakazy)
+    if u.glos_szczegoly_na_prosbe:
+        tekst += "; szczegóły podaj tylko na prośbę"
+    return tekst + "."
 POLA = tuple(pole.name for pole in dataclasses.fields(UstawieniaWlasciciela))
 
 

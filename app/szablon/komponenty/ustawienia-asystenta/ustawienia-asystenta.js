@@ -67,12 +67,15 @@ import { PASEK_WIERZCH_OPIS, pasekWierzchDostepny, pasekWierzchPrzelacz, pasekWi
 const USTAWIENIA_ASYSTENTA_DOMYSLNE = {
   pamietaj_rozmowy: true, retencja_dni: 30, maks_rozmow: 8, pamiec_modelu_dni: 30, glos: "", tempo: 1, czytaj_odpowiedzi: false, wypelniacz: true,
   koniec_po_ciszy_min: 0, pasek_na_wierzchu_automatycznie: true,
+  glos_zdania_max: 4, glos_bez_sciezek: true, glos_bez_kodu: true, glos_bez_list: true, glos_szczegoly_na_prosbe: true,
 };
 
 const USTAWIENIA_ASYSTENTA_NAZWY = {
   pamietaj_rozmowy: "powrót do ostatniej rozmowy", retencja_dni: "czas przechowywania rozmów", maks_rozmow: "liczba zapamiętanych rozmów", pamiec_modelu_dni: "czas pamięci modelu",
   glos: "domyślny głos", tempo: "tempo mowy", czytaj_odpowiedzi: "czytanie odpowiedzi na pytania pisane", wypelniacz: "wypełniacz „Odpowiem za moment.”",
   koniec_po_ciszy_min: "koniec rozmowy głosowej", pasek_na_wierzchu_automatycznie: "samoczynny pasek na wierzchu",
+  glos_zdania_max: "najdłuższa odpowiedź głosowa", glos_bez_sciezek: "bez ścieżek i poleceń", glos_bez_kodu: "bez kodu", glos_bez_list: "bez list i tabel",
+  glos_szczegoly_na_prosbe: "szczegóły tylko na prośbę",
 };
 
 const USTAWIENIA_ASYSTENTA_ZAKLADKI = [["historia", "Historia i pamięć"], ["glos", "Głos"], ["mikrofon", "Mikrofon"], ["instrukcja", "Instrukcja"], ["model", "Model"], ["diagnoza", "Diagnoza"]];
@@ -701,6 +704,12 @@ function ustawieniaAsystentaWidokGlosu() {
         mowa ? "Odpowiedź na pytanie wpisane w pole jest też czytana na głos, zdanie po zdaniu. Esc przerywa samo czytanie, a „Zatrzymaj” — czytanie razem z odpowiedzią." : "Niedostępne: na tym serwerze nie działa czytanie na głos.", !mowa),
       ustawieniaAsystentaPrzelacznik("wypelniacz", "Mów „Odpowiem za moment.”, gdy odpowiedź się opóźnia",
         "W rozmowie głosowej, gdy asystent pracuje dłużej niż 4,5 s, zanim powie pierwsze zdanie.")),
+    ustawieniaAsystentaSekcja("odpowiedzi-glosowe", "Odpowiedzi na pytania zadane głosem",
+      ustawieniaAsystentaLiczba("glos_zdania_max", "Najdłuższa odpowiedź", "zdań", "Ile krótkich zdań najwyżej może mieć odpowiedź czytana na głos. Obowiązuje od następnego pytania."),
+      ustawieniaAsystentaPrzelacznik("glos_bez_sciezek", "Nie czytaj ścieżek plików ani nazw poleceń", "Asystent opisuje je słowami zamiast odczytywać znak po znaku."),
+      ustawieniaAsystentaPrzelacznik("glos_bez_kodu", "Nie czytaj kodu", "Fragmenty kodu i konfiguracji pomija w odpowiedzi głosowej."),
+      ustawieniaAsystentaPrzelacznik("glos_bez_list", "Bez list i tabel", "Odpowiedź głosowa jest zwykłym tekstem w zdaniach."),
+      ustawieniaAsystentaPrzelacznik("glos_szczegoly_na_prosbe", "Szczegóły tylko na prośbę", "Asystent mówi wniosek, a szczegóły podaje, gdy o nie poprosisz.")),
     h("fieldset", { klasa: "ustawienia-asystenta-sekcja", klucz: "ua|s|koniec" }, h("legend", null, "Koniec rozmowy głosowej"),
       h("label", { klasa: "ustawienia-asystenta-przelacznik", klucz: "ua|p|koniec-reczny" },
         h("input", { type: "radio", name: "ustawienia-asystenta-koniec", klucz: "ua|pole|koniec-reczny", checked: cisza ? null : true, onchange: () => ustawieniaAsystentaZapisz({ koniec_po_ciszy_min: 0 }) }),
