@@ -49,6 +49,16 @@ def jako_konto(konto: str) -> list[str]:
     return ["sudo", "-n", "-u", konto]
 
 
+def ssh_do(sasiad: Sasiad, *polecenie: str, gniazdo: Path | None = None, opcje: tuple[str, ...] = (), alias: str | None = None) -> list[str]:
+    """Polecenie ssh do sąsiada: z `ssh_konfiguracja` na koncie usługi z `-F` (konto i klucz z pliku, który utrzymuje ekran Dostępy), bez niej
+    jako `ssh_konto` (dawna droga, `~/.ssh/config` tego konta)."""
+    cel = alias or str(sasiad.ssh)
+    if sasiad.ssh_konfiguracja:
+        przez_gniazdo = ("-o", "ControlMaster=no", "-o", _opcja_gniazda(gniazdo)) if gniazdo is not None else ()
+        return ["ssh", "-F", sasiad.ssh_konfiguracja, *OPCJE_SSH, *opcje, *przez_gniazdo, cel, *polecenie]
+    return ssh_jako(sasiad.ssh_konto, cel, *polecenie, gniazdo=gniazdo, opcje=opcje)
+
+
 def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = None, opcje: tuple[str, ...] = ()) -> list[str]:
     """Polecenie ssh uruchamiane jako `konto` przez setpriv zamiast runuser.
 
@@ -105,13 +115,18 @@ class PolaczenieSsh:
     def _uruchom(self) -> subprocess.Popen[bytes] | None:
         konto = self.sasiad.ssh_konto
         try:
-            uzytkownik = pwd.getpwnam(konto)
             self.katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
-            os.chown(self.katalog, uzytkownik.pw_uid, uzytkownik.pw_gid)
+            if self.sasiad.ssh_konfiguracja:
+                # ssh działa na koncie usługi: katalog gniazda zostaje jej (0700), konto `ssh_konto` jest tylko kontem po stronie sąsiada.
+                poczatek = ["ssh", "-F", self.sasiad.ssh_konfiguracja]
+            else:
+                uzytkownik = pwd.getpwnam(konto)
+                os.chown(self.katalog, uzytkownik.pw_uid, uzytkownik.pw_gid)
+                poczatek = [*jako_konto(konto), "ssh"]
             os.chmod(self.katalog, 0o700)
             self.gniazdo.unlink(missing_ok=True)
             self._proces = subprocess.Popen(
-                [*jako_konto(konto), "ssh", *OPCJE_SSH, *OPCJE_POLACZENIA_TRWALEGO,
+                [*poczatek, *OPCJE_SSH, *OPCJE_POLACZENIA_TRWALEGO,
                  "-o", _opcja_gniazda(self.gniazdo), "-N", str(self.sasiad.ssh)],
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=SRODOWISKO_POLECEN,
             )
@@ -293,7 +308,7 @@ class Sasiedzi:
         poczatek = time.monotonic()
         try:
             wynik = subprocess.run(
-                ssh_jako(sasiad.ssh_konto, sasiad.ssh, POLECENIE_STANU_SSH, gniazdo=gniazdo),
+                ssh_do(sasiad, POLECENIE_STANU_SSH, gniazdo=gniazdo),
                 capture_output=True, timeout=LIMIT_STANU_SSH_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False,
             )
             if wynik.returncode != 0 or len(wynik.stdout) > MAKS_ODPOWIEDZ_B:
@@ -372,7 +387,7 @@ class Sasiedzi:
         gniazdo = self._gniazdo(sasiad)
         try:
             wynik = subprocess.run(
-                ssh_jako(sasiad.ssh_konto, alias, POLECENIE_AKCJI_SSH, gniazdo=gniazdo),
+                ssh_do(sasiad, POLECENIE_AKCJI_SSH, gniazdo=gniazdo, alias=alias),
                 input=wejscie.encode("utf-8"), capture_output=True, timeout=czas_s, env=SRODOWISKO_POLECEN, check=False,
             )
         except subprocess.TimeoutExpired as blad:

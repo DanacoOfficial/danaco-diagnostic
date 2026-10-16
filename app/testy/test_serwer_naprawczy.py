@@ -51,7 +51,10 @@ class TestPlikowStartowychSerwerow(PrzypadekZKatalogiem):
         sasiedzi = {s["serwer"]: s for s in serwery[SERWER_NAPRAWCZY]["sasiedzi"]}
         self.assertEqual(set(sasiedzi), SERWERY_DANACO - {SERWER_NAPRAWCZY})
         for nazwa, sasiad in sasiedzi.items():
-            self.assertEqual((sasiad["ssh"], sasiad["ssh_konto"]), (nazwa, "admin"), nazwa)
+            self.assertEqual(sasiad["ssh"], nazwa)
+            self.assertTrue(sasiad["ssh_konto"], nazwa)
+            if not sasiad.get("wylaczony"):
+                self.assertEqual(sasiad["ssh_konto"], "danaco-diagnostic-remote", "konto techniczne automatu panelu (ekran Dostępy)")
 
     def test_sasiedzi_serwera_naprawczego_maja_te_same_wpisy_co_na_danaco_nexus(self) -> None:
         serwery = pliki_serwerow()

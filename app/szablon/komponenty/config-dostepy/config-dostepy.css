@@ -1,0 +1,24 @@
+@layer aplikacja {
+  .config-dostepy-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
+  .config-dostepy-przewijanie { overflow-x: auto; }
+  .config-dostepy-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; margin-block: 12px; }
+  .config-dostepy-tabela th, .config-dostepy-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
+  .config-dostepy-tabela tbody th { display: grid; gap: 4px; justify-items: start; }
+  .config-dostepy-tabela code { overflow-wrap: anywhere; }
+  .config-dostepy-etykieta { font-weight: 600; color: var(--tekst-silny); }
+  .config-dostepy-wybory { display: grid; gap: 10px; margin-block: 0 12px; }
+  .config-dostepy-wybor { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+  .config-dostepy-wybor > span { display: grid; gap: 2px; }
+  .config-dostepy-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+  .config-dostepy-roznice { display: grid; grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 12px 0; }
+  .config-dostepy-roznice dd { margin: 0; overflow-wrap: anywhere; }
+  .config-dostepy-tabela input[type="text"] { width: 100%; min-width: 10rem; }
+  .config-dostepy-dopisz { padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-x: auto; white-space: pre; font-size: .8125rem; }
+  .config-dostepy-konta ul { margin: 8px 0 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+  @media (max-width: 700px) {
+    .config-dostepy-roznice { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) {
+    .config-dostepy-tabela th, .config-dostepy-tabela td { border-color: CanvasText; }
+  }
+}

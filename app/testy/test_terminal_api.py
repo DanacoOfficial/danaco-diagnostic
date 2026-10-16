@@ -21,6 +21,7 @@ from danaco_diagnostic.usluga import Usluga
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
+from .podstawa import model_dostepow_probny
 from .test_serwer import PodstawaSerwera
 
 # Dostęp do katalogu sprawdza się kontem, które uruchamia test (próba z tożsamością innego konta wymaga roota).
@@ -80,7 +81,7 @@ class PodstawaApiTerminala(PodstawaSerwera):
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
         self.polecenia: list[list[str]] = []
-        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i, k: (["/bin/sh"], None),
+        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i, k, c=None: (["/bin/sh"], None),
                                           uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, "")))
         self.addCleanup(self.usluga.terminale.zatrzymaj)
         self.sesja = self.zaloguj()
@@ -170,7 +171,7 @@ class TestOtwierania(PodstawaApiTerminala):
 
     def test_wylaczony_serwer_to_409(self) -> None:
         u = dataclasses.replace(self.u, sasiedzi=(Sasiad("danaco-web", (), "danaco-web", "admin", True),))
-        self.usluga.terminale = Terminale(lambda: u, self.uw, self.zegar)
+        self.usluga.terminale = Terminale(lambda: u, self.uw, self.zegar, model_dostepow=model_dostepow_probny)
         status, _, dane = self.json("POST", "/api/terminal/otworz", {"serwer": "danaco-web", "kolumny": 100, "wiersze": 30}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (409, "serwer-wylaczony"))
 
@@ -200,8 +201,9 @@ class TestKataloguStartowegoWApi(PodstawaApiTerminala):
         self.usluga.pliki = mock.Mock()
         self.usluga.pliki.json.side_effect = operacja
         self.wybrane: list[str | None] = []
-        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i, k: (self.wybrane.append(k) or ["/bin/sh"], None),
-                                          uruchom_polecenie=lambda argv, limit: (0, ""), sprawdz_katalog=functools.partial(Usluga._katalog_terminala, self.usluga))
+        self.usluga.terminale = Terminale(lambda: self.u, self.uw, self.zegar, polecenie=lambda s, i, k, c=None: (self.wybrane.append(k) or ["/bin/sh"], None),
+                                          uruchom_polecenie=lambda argv, limit: (0, ""), sprawdz_katalog=functools.partial(Usluga._katalog_terminala, self.usluga),
+                                          model_dostepow=model_dostepow_probny)
 
     def otworz_w(self, katalog: Any) -> tuple[int, dict[str, Any]]:
         status, _, dane = self.json("POST", "/api/terminal/otworz", {"serwer": "danaco-nexus", "kolumny": 100, "wiersze": 30, "katalog": katalog}, self.naglowki)
@@ -212,7 +214,7 @@ class TestKataloguStartowegoWApi(PodstawaApiTerminala):
         self.assertEqual((status, dane["katalog"]), (200, str(self.katalog / "projekt")), dane)
         self.assertEqual(self.wybrane, [str(self.katalog / "projekt")])
         self.assertEqual(self.usluga.pliki.json.call_args.args[:2], ("danaco-nexus", katalog_terminala.OPERACJA))
-        self.assertEqual(self.usluga.pliki.json.call_args.args[2]["konto"], "admin")
+        self.assertEqual(self.usluga.pliki.json.call_args.args[2]["konto"], model_dostepow_probny().terminal.konto)
 
     def test_odmowy_maja_kody_http_nie_otwieraja_terminala_i_trafiaja_do_dziennika(self) -> None:
         (self.katalog / "plik.txt").write_text("x")

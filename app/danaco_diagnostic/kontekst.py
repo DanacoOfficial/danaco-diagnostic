@@ -86,6 +86,8 @@ class Kontekst:
     # Adres, z którego właściciel zlecił bieżącą akcję, i sekret tej akcji (np. nowe hasło konta); sekret nie trafia do dziennika ani do wyświetlenia.
     zrodlo_zadania: str | None = None
     sekret_zadania: str | None = field(default=None, repr=False)
+    # Polecenie podpisane do drugiego serwera w trakcie akcji (`Sasiedzi.wyslij_polecenie`): serwer, treść, limit czasu → odpowiedź; brak poza akcjami.
+    polecenie_sasiada: Callable[[str, dict[str, Any], float], dict[str, Any]] | None = None
 
     def pamiec[T](self, klucz: str, fabryka: Callable[[], T]) -> T:
         if klucz not in self.poprzednia:

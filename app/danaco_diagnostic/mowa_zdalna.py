@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .kontekst import SRODOWISKO_POLECEN
-from .sasiedzi import ssh_jako
+from .sasiedzi import Sasiad, ssh_do
 from .ustawienia import Mowa, Ustawienia
 
 KOD_BLEDU_SSH = 255
@@ -30,13 +30,14 @@ class MowaZdalna:
     serwer: str
     konto: str
     ssh: str
+    konfiguracja: str | None = None
 
 
 def mowa_zdalna(ustawienia: Ustawienia) -> MowaZdalna | None:
     """Serwer z `asystent.mowa.mowa_serwer`, gdy ma na liście sąsiadów klucz `ssh`; bez ustawienia mowa działa lokalnie."""
     nazwa = ustawienia.asystent.mowa.mowa_serwer
     sasiad = ustawienia.sasiad(nazwa) if nazwa else None
-    return MowaZdalna(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh) if sasiad is not None and sasiad.ssh and not sasiad.wylaczony else None
+    return MowaZdalna(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh, sasiad.ssh_konfiguracja) if sasiad is not None and sasiad.ssh and not sasiad.wylaczony else None
 
 
 def _z_limitem(m: Mowa, *polecenie: str) -> str:
@@ -54,7 +55,7 @@ def polecenie_syntezy(m: Mowa, tempo: float) -> str:
 
 
 def polecenie_ssh(zdalny: MowaZdalna, polecenie: str) -> list[str]:
-    return ssh_jako(zdalny.konto, zdalny.ssh, polecenie)
+    return ssh_do(Sasiad(zdalny.serwer, (), zdalny.ssh, zdalny.konto, ssh_konfiguracja=zdalny.konfiguracja), polecenie)
 
 
 def opis_bledu(zdalny: MowaZdalna, kod: int) -> str | None:

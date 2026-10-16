@@ -3,6 +3,7 @@
 import argparse
 import functools
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -242,6 +243,22 @@ def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     return 0
 
 
+def polecenie_dostep_komputera(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """ProxyCommand połączenia Danaco Official z komputerem: kontrola pc-access.tsv przed każdym połączeniem, potem trasa z modelu (stdin/stdout ssh)."""
+    from . import dostepy_akcje
+    from .uwierzytelnianie import BladAkcji
+
+    try:
+        mozna, powod, polaczenie = dostepy_akcje.dostep_do_komputera(ustawienia)
+    except BladAkcji as blad:
+        mozna, powod, polaczenie = False, blad.komunikat, None
+    if not mozna or polaczenie is None or not polaczenie.trasa:
+        print(f"danaco-diagnostic: odmowa połączenia z komputerem: {powod or 'brak programu trasy w modelu dostępów'}", file=sys.stderr)
+        return 1
+    os.execv(polaczenie.trasa, [polaczenie.trasa, argumenty.host, argumenty.port])
+    return 1
+
+
 def zbuduj_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="danaco-diagnostic",
@@ -277,6 +294,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     odwiedziny = polecenia.add_parser("odwiedziny", help="zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)")
     odwiedziny.add_argument("zestawienie", choices=("witryny", "przeglad", "wizyty", "wizyta", "teraz"))
     odwiedziny.add_argument("parametry", choices=("-",), help="myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia")
+    komputer = polecenia.add_parser("dostep-komputera", help="ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów")
+    komputer.add_argument("host")
+    komputer.add_argument("port")
     asystent = polecenia.add_parser("asystent", help="proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run")
     asystent.add_argument("parametry", choices=("-",), help="myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim")
     return parser
@@ -296,6 +316,7 @@ POLECENIA = {
     "aktualizuj": polecenie_aktualizuj,
     "odwiedziny": polecenie_odwiedziny,
     "koszty": polecenie_koszty,
+    "dostep-komputera": polecenie_dostep_komputera,
 }
 
 

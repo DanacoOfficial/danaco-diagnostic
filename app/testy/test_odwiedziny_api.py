@@ -151,7 +151,7 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
         ), serwer="danaco-server")
         self.ust_nexus = ustawienia_probne(self.katalog / "serwer-a", odwiedziny={
             "wlaczone": True, "katalog_danych": str(self.katalog / "serwer-a" / "dane"), "geolokalizacja": False,
-        }, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}])
+        }, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}])
         self.usluga.odwiedziny = Odwiedziny(lambda: self.ust_nexus, zegar=lambda: TERAZ)
         self.sesja = self.zaloguj()
         self.zdalnie = self.uruchom_zalozenie(mock.patch.object(Odwiedziny, "_zdalnie", autospec=True, side_effect=self.drugi_serwer))
@@ -210,7 +210,7 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
     def test_wylaczony_serwer_nie_jest_pytany(self) -> None:
         self.ust_nexus = ustawienia_probne(self.katalog / "serwer-a", odwiedziny={
             "wlaczone": True, "katalog_danych": str(self.katalog / "serwer-a" / "dane"), "geolokalizacja": False,
-        }, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "wylaczony": True}])
+        }, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin", "wylaczony": True}])
         status, dane = self.zapytanie_api("przeglad", {"okres": "dzis", "grupa": "wszystkie"}, self.sesja)
         self.assertEqual((status, dane["ludzie"]["wizyty"]), (200, 5))
         self.zdalnie.assert_not_called()
@@ -246,7 +246,7 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertEqual((ust.katalog_odwiedzin / adresy_wlasciciela.NAZWA_PLIKU).stat().st_mode & 0o777, 0o600)
 
     def test_fasada_dolacza_adresy_wlasciciela_do_zapytania_drugiego_serwera(self) -> None:
-        ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}], odwiedziny={"wlaczone": True})
+        ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}], odwiedziny={"wlaczone": True})
         adresy_wlasciciela.dopisz(ust.katalog_odwiedzin, "178.43.1.1", time.time())
         fasada = Odwiedziny(lambda: ust, zegar=lambda: TERAZ)
         wynik = subprocess.CompletedProcess([], 0, stdout=json.dumps({"ok": True, "razem": 0, "wizyty": []}).encode(), stderr=b"")
@@ -257,7 +257,7 @@ class TestPolecenia(PodstawaOdwiedzinApi):
         self.assertNotIn("178.43.1.1", " ".join(uruchom.call_args.args[0]))
 
     def test_blad_ssh_i_zla_odpowiedz_to_serwer_niedostepny(self) -> None:
-        ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}])
+        ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}])
         fasada = Odwiedziny(lambda: ust, zegar=lambda: TERAZ)
         for wynik, wyjatek in ((subprocess.CompletedProcess([], 255, stdout=b"", stderr=b"x"), None), (subprocess.CompletedProcess([], 1, stdout=json.dumps({"ok": False, "komunikat": "Coś nie tak."}).encode(), stderr=b""), None),
                                (None, subprocess.TimeoutExpired("ssh", 45))):

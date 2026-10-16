@@ -344,14 +344,14 @@ class TestPozostalosci(PodstawaPorzadku):
     def test_nazwa_serwera_ssh_z_rozwiazanego_aliasu(self) -> None:
         def wykonawca(argv, czas_s):
             return (0, "user admin\nhostname 193.70.46.37\nport 22\n") if "-G" in argv else (1, "")
-        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}]), self.proc, wykonawca=wykonawca)
+        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}]), self.proc, wykonawca=wykonawca)
         self.assertEqual(porzadek._nazwa_hosta(k, "193.70.46.37"), "danaco-server")
         self.assertEqual(porzadek._nazwa_hosta(k, "10.77.0.1"), "danaco-server")
         self.assertEqual(porzadek._nazwa_hosta(k, "203.0.113.5"), "203.0.113.5")
 
     def test_nazwa_serwera_z_adresow_interfejsow_sasiada(self) -> None:
         """Połączenie SSH sąsiada przychodzi z adresu sieci vRack (10.10.0.1), którego nie ma w ustawieniach, a który jest w jego stanie."""
-        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}]), self.proc,
+        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}]), self.proc,
                           wykonawca=lambda argv, czas_s: (1, ""))
         k.sasiedzi = {"danaco-server": {"adresy": ["193.70.46.37", "10.10.0.1", "10.77.0.1"]}}
         self.assertEqual(porzadek._nazwa_hosta(k, "10.10.0.1"), "danaco-server")

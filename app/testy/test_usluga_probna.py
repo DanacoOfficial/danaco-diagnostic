@@ -24,7 +24,7 @@ class TestUstawienStaging(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             produkcja = Path(tmp) / "produkcja.json"
             produkcja.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic", "serwer_akcji": "danaco-server",
-                                             "sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}]}), encoding="utf-8")
+                                             "sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}]}), encoding="utf-8")
             with mock.patch.object(usluga_probna, "USTAWIENIA_PRODUKCYJNE", produkcja):
                 plik = usluga_probna.przygotuj(Path(tmp) / "probny", 19195)
             dane = json.loads(plik.read_text(encoding="utf-8"))
@@ -37,7 +37,7 @@ class TestUstawienStaging(unittest.TestCase):
             produkcja = Path(tmp) / "produkcja.json"
             produkcja.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic",
                                              "katalog_logow": "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production",
-                                             "sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server"}]}), encoding="utf-8")
+                                             "sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}]}), encoding="utf-8")
             with mock.patch.object(usluga_probna, "USTAWIENIA_PRODUKCYJNE", produkcja):
                 plik = usluga_probna.przygotuj(Path(tmp) / "probny", 19195)
             ustawienia = wczytaj(plik)

@@ -52,7 +52,7 @@ class TestUstawien(PrzypadekZKatalogiem):
     def test_sasiedzi_i_adresy(self) -> None:
         u = z_slownika({
             **MINIMALNE, "adresy_strony": ["http://127.0.0.1:8960/"],
-            "sasiedzi": [{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}],
+            "sasiedzi": [{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}],
         })
         self.assertEqual(u.adresy_strony, ("http://127.0.0.1:8960",))
         self.assertEqual(u.sasiad("danaco-server").ssh_konto, "admin")

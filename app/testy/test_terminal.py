@@ -13,7 +13,7 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.terminal import Terminale
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, model_dostepow_probny, ustawienia_probne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania, zaloguj
 
 POWLOKA = ["/bin/sh"]
@@ -74,7 +74,7 @@ class PodstawaTerminala(PodstawaUwierzytelniania):
         self.zegar_terminali = FalszywyZegar(5000.0)
         self.polecenia: list[list[str]] = []
         self.terminale = Terminale(lambda: self.u, self.uw, self.zegar_terminali,
-                                   polecenie=lambda serwer, identyfikator, katalog: (POWLOKA, "danaco-diagnostic-terminal-" + identyfikator),
+                                   polecenie=lambda serwer, identyfikator, katalog, konsola=None: (POWLOKA, "danaco-diagnostic-terminal-" + identyfikator),
                                    uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, "")))
         self.addCleanup(self.terminale.zatrzymaj)
         self.sesja = zaloguj(self.uw)
@@ -495,7 +495,7 @@ class TestSprzatania(PodstawaTerminala):
 
     def test_pozostalosci_po_poprzednim_uruchomieniu_sa_zatrzymywane(self) -> None:
         wyjscie = "danaco-diagnostic-terminal-18999-aaa.service loaded active running x\ndanaco-diagnostic-terminal-18999-bbb.service loaded failed failed x\ndanaco-diagnostic-terminal-9180-ccc.service loaded active running x\ninny.service loaded active running y\n"
-        terminale = Terminale(lambda: self.u, self.uw, polecenie=lambda s, i, k: (POWLOKA, None),
+        terminale = Terminale(lambda: self.u, self.uw, polecenie=lambda s, i, k, c=None: (POWLOKA, None),
                               uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, wyjscie if argv[1] == "list-units" else "")))
         self.assertEqual(terminale.zakoncz_pozostalosci(), 2)
         self.assertEqual([a for a in self.polecenia if a[1] == "stop"], [["systemctl", "stop", "danaco-diagnostic-terminal-18999-aaa.service"], ["systemctl", "stop", "danaco-diagnostic-terminal-18999-bbb.service"]])
@@ -531,6 +531,8 @@ class TestDziennikaAkcji(PodstawaTerminala):
 
 
 class TestPolecenTerminala(PrzypadekZKatalogiem):
+    """Polecenie terminala z modelu dostępów: konto i konsole z modelu, drugi serwer przez ssh Danaco Official w jednostce konta właściciela."""
+
     def setUp(self) -> None:
         super().setUp()
         self.u = ustawienia_probne(self.katalog, sasiedzi=[
@@ -538,25 +540,71 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
             {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True},
             {"serwer": "danaco-bez-ssh", "adresy": ["http://10.77.0.9:9180"]},
         ])
-        self.terminale = Terminale(lambda: self.u, mock.Mock())
+        self.model = model_dostepow_probny()
+        self.terminale = Terminale(lambda: self.u, mock.Mock(), model_dostepow=lambda: self.model)
 
-    def test_ten_serwer_dziala_w_jednostce_przejsciowej_konta_admin(self) -> None:
+    def test_ten_serwer_dziala_w_jednostce_przejsciowej_konta_z_modelu(self) -> None:
         argv, jednostka = self.terminale.polecenie_terminala("danaco-nexus", "abc123")
         self.assertEqual(jednostka, "danaco-diagnostic-terminal-18999-abc123")
         self.assertEqual(argv[:2], ["systemd-run", "--pty"])
         self.assertIn("--unit=danaco-diagnostic-terminal-18999-abc123", argv)
         self.assertEqual(argv[-2:], ["/bin/bash", "-l"])
-        self.assertIn("User=admin", argv)
+        self.assertIn(f"User={self.model.terminal.konto}", argv)
+        self.assertNotIn("User=admin", argv)
         self.assertNotIn("runuser", argv)
         self.assertIn("--setenv=LANG=pl_PL.UTF-8", argv)
         self.assertNotIn("sudo", argv)
 
-    def test_inny_serwer_dziala_przez_ssh_z_wymuszonym_pty(self) -> None:
+    def test_konto_terminala_pochodzi_z_modelu(self) -> None:
+        self.model = model_dostepow_probny(konto="operator")
+        argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc")
+        self.assertIn("User=operator", argv)
+        self.assertEqual(self.terminale.konto_terminala("danaco-nexus"), "operator")
+        self.assertEqual(self.terminale.konto_terminala("danaco-server"), "operator", "na drugim serwerze ten sam login")
+
+    def test_wybrana_konsola_i_odmowa_wylaczonej(self) -> None:
+        argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc", konsola="pwsh")
+        self.assertEqual(argv[-4:], ["/usr/bin/env", "pwsh", "-NoLogo", "-Login"])
+        argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc", konsola="node")
+        self.assertEqual(argv[-2:], ["/usr/bin/env", "node"])
+        for konsola in ("python", "nie-ma"):
+            with self.subTest(konsola=konsola), self.assertRaises(BladAkcji) as kontekst:
+                self.terminale.polecenie_terminala("danaco-nexus", "abc", konsola=konsola)
+            self.assertEqual(kontekst.exception.kod, "terminal-niedostepny")
+
+    def test_inny_serwer_dziala_przez_ssh_wlasciciela_w_jednostce_jego_konta(self) -> None:
         argv, jednostka = self.terminale.polecenie_terminala("danaco-server", "abc123")
-        self.assertIsNone(jednostka)
-        self.assertEqual(argv[:6], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups"])
-        self.assertIn("-tt", argv)
-        self.assertEqual(argv[-1], "danaco-server")
+        self.assertEqual(jednostka, "danaco-diagnostic-terminal-18999-abc123")
+        self.assertEqual(argv[:2], ["systemd-run", "--pty"])
+        self.assertIn(f"User={self.model.wlasciciel.konto}", argv)
+        self.assertNotIn("User=root", argv)
+        ssh = argv[argv.index("/usr/bin/ssh"):]
+        self.assertEqual(ssh[:3], ["/usr/bin/ssh", "-F", self.model.pliki.ssh_config_wlasciciela_wdrozony])
+        self.assertIn("-tt", ssh)
+        self.assertEqual(ssh[-2:], ["danaco-server", "/bin/bash -l"])
+        self.assertNotIn("setpriv", argv)
+        self.assertNotIn("admin", " ".join(argv))
+
+    def test_wylaczony_terminal_lokalny_albo_zdalny_jest_odmowa(self) -> None:
+        self.model = model_dostepow_probny(lokalny=False)
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.terminale.polecenie_terminala("danaco-nexus", "abc")
+        self.assertEqual(kontekst.exception.kod, "terminal-niedostepny")
+        self.model = model_dostepow_probny(zdalny=False)
+        self.terminale.polecenie_terminala("danaco-nexus", "abc")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.terminale.polecenie_terminala("danaco-server", "abc")
+        self.assertEqual(kontekst.exception.kod, "terminal-niedostepny")
+
+    def test_bez_modelu_dostepow_terminal_bierze_wartosci_startowe(self) -> None:
+        terminale = Terminale(lambda: self.u, mock.Mock())
+        with mock.patch("danaco_diagnostic.dostepy.tekst_modelu", return_value=None):
+            argv, _ = terminale.polecenie_terminala("danaco-nexus", "abc")
+        self.assertIn("User=danaco-official", argv, "konto terminala z diagnostic-config/dostepy.json")
+        with mock.patch("danaco_diagnostic.dostepy.tekst_modelu", return_value=None), mock.patch("danaco_diagnostic.dostepy_akcje.KANDYDACI_STARTOWI", ()):
+            with self.assertRaises(BladAkcji) as kontekst:
+                terminale.polecenie_terminala("danaco-nexus", "abc")
+        self.assertEqual(kontekst.exception.kod, "dostepy-niedostepne")
 
     def test_wylaczony_nieznany_i_bez_ssh_serwer_jest_odrzucony(self) -> None:
         for serwer, kod in (("danaco-web", "serwer-wylaczony"), ("nie-ma-takiego", "serwer-nieznany"), ("danaco-bez-ssh", "serwer-nieznany")):
@@ -566,6 +614,11 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
         with self.assertRaises(BladAkcji) as kontekst:
             self.terminale.otworz("danaco-web", 100, 30, "klucz", "10.0.0.1")
         self.assertEqual(kontekst.exception.kod, "serwer-wylaczony")
+
+    def test_niepoprawny_identyfikator_konsoli_jest_odrzucony_przed_startem(self) -> None:
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.terminale.otworz("danaco-nexus", 100, 30, "klucz", "10.0.0.1", konsola="../bash")
+        self.assertEqual(kontekst.exception.kod, "zle-zadanie")
 
 
 class TestKataloguStartowego(PodstawaTerminala):
@@ -586,21 +639,23 @@ class TestKataloguStartowego(PodstawaTerminala):
                 raise self.odmowa
             return "/rzeczywista" + sciezka
 
-        def polecenie(serwer: str, identyfikator: str, katalog: str | None) -> tuple[list[str], str | None]:
+        def polecenie(serwer: str, identyfikator: str, katalog: str | None, konsola: str | None = None) -> tuple[list[str], str | None]:
             self.wywolania.append(katalog)
             return POWLOKA, None
 
+        self.model = model_dostepow_probny(konto="operator-lokalny")
         self.z_katalogiem = Terminale(lambda: self.u, self.uw, self.zegar_terminali, polecenie=polecenie,
-                                      uruchom_polecenie=lambda argv, limit: (0, ""), sprawdz_katalog=sprawdz)
+                                      uruchom_polecenie=lambda argv, limit: (0, ""), sprawdz_katalog=sprawdz, model_dostepow=lambda: self.model)
         self.addCleanup(self.z_katalogiem.zatrzymaj)
 
     def test_katalog_jest_sprawdzany_na_serwerze_terminala_kontem_terminala(self) -> None:
         wynik = self.z_katalogiem.otworz("danaco-nexus", 100, 30, self.sesja, "10.0.0.1", "/srv/dane")
         self.assertEqual(wynik["katalog"], "/rzeczywista/srv/dane")
-        self.assertEqual(self.sprawdzenia, [("danaco-nexus", "/srv/dane", "admin")])
+        # Konto sprawdzenia to konto terminala z modelu dostępów, na obu serwerach to samo.
+        self.assertEqual(self.sprawdzenia, [("danaco-nexus", "/srv/dane", "operator-lokalny")])
         self.assertEqual(self.wywolania, ["/rzeczywista/srv/dane"])
         self.z_katalogiem.otworz("danaco-server", 100, 30, self.sesja, "10.0.0.1", "/home/operator")
-        self.assertEqual(self.sprawdzenia[-1], ("danaco-server", "/home/operator", "operator"))
+        self.assertEqual(self.sprawdzenia[-1], ("danaco-server", "/home/operator", "operator-lokalny"))
         wpis = next(tekst for _, tekst in self.wpisy if "akcja=terminal-otwarcie" in tekst)
         self.assertIn('"katalog":"/rzeczywista/srv/dane"', wpis)
 
@@ -621,8 +676,8 @@ class TestKataloguStartowego(PodstawaTerminala):
         self.assertEqual((self.sprawdzenia, self.wywolania), ([], []))
 
     def test_niepoprawna_odpowiedz_sprawdzenia_jest_bledem(self) -> None:
-        terminale = Terminale(lambda: self.u, self.uw, self.zegar_terminali, polecenie=lambda s, i, k: (POWLOKA, None),
-                              sprawdz_katalog=lambda s, p, k: "/a\nrm -rf /")
+        terminale = Terminale(lambda: self.u, self.uw, self.zegar_terminali, polecenie=lambda s, i, k, c=None: (POWLOKA, None),
+                              sprawdz_katalog=lambda s, p, k: "/a\nrm -rf /", model_dostepow=lambda: self.model)
         self.addCleanup(terminale.zatrzymaj)
         self.assertEqual(self.kod(terminale.otworz, "danaco-nexus", 100, 30, self.sesja, "10.0.0.1", "/srv"), "blad-wykonania")
 
@@ -634,7 +689,8 @@ class TestPolecenTerminalaZKatalogiem(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}])
-        self.terminale = Terminale(lambda: self.u, mock.Mock())
+        self.model = model_dostepow_probny()
+        self.terminale = Terminale(lambda: self.u, mock.Mock(), model_dostepow=lambda: self.model)
 
     def test_ten_serwer_dostaje_katalog_roboczy_jednostki_doslownie(self) -> None:
         argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc", "/srv/dane 100%")
@@ -643,14 +699,15 @@ class TestPolecenTerminalaZKatalogiem(PrzypadekZKatalogiem):
         argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc")
         self.assertIn("WorkingDirectory=~", argv)
 
-    def test_inny_serwer_dostaje_cd_z_cytowana_sciezka_przed_powloka_logowania(self) -> None:
+    def test_inny_serwer_dostaje_cd_z_cytowana_sciezka_przed_konsola(self) -> None:
         import shlex
         katalog = "/srv/x'; touch /tmp/zle; echo '$(id)`id`"
         argv, _ = self.terminale.polecenie_terminala("danaco-server", "abc", katalog)
         self.assertEqual(argv[-2], "danaco-server")
         slowa = shlex.split(argv[-1])
         self.assertEqual(slowa[:3], ["cd", "--", katalog])
-        self.assertEqual(slowa[3:], ["&&", "exec", "${SHELL:-/bin/bash}", "-l"])
+        self.assertEqual(slowa[3:], ["&&", "exec", "/bin/bash", "-l"])
+        self.assertIn("WorkingDirectory=~", argv)
 
     def test_katalog_ze_znakiem_sterujacym_nie_trafia_do_polecenia(self) -> None:
         for serwer in ("danaco-nexus", "danaco-server"):

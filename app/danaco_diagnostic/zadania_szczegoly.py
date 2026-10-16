@@ -16,7 +16,7 @@ from typing import Any
 from . import jednostki, zadania
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
 from .oczyszczanie import oczysc_tekst
-from .sasiedzi import ssh_jako
+from .sasiedzi import ssh_do
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -232,7 +232,7 @@ class ZadaniaSerwerow:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh or sasiad.wylaczony:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście albo jest wyłączony.")
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "zadania-szczegoly", json.dumps({"zadanie": timer})]))
+        polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "zadania-szczegoly", json.dumps({"zadanie": timer})]))
         try:
             wynik = self._uruchom(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
         except subprocess.TimeoutExpired as blad:

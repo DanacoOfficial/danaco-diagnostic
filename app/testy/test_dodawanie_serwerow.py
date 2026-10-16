@@ -46,7 +46,7 @@ class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
         def zmien(nowe: Ustawienia) -> None:
             self.ustawienia = nowe
             self.zmiany.append(nowe)
-        return DodawanieSerwerow(lambda: self.ustawienia, zmien, self.plik, Path("/instalator"), wykonaj=polecenia, czekaj=lambda _: None)
+        return DodawanieSerwerow(lambda: self.ustawienia, zmien, self.plik, Path("/instalator"), konto_ssh="admin", wykonaj=polecenia, czekaj=lambda _: None)
 
     def czekaj_na_koniec(self, d: DodawanieSerwerow) -> dict[str, Any]:
         koniec = time.monotonic() + 5
@@ -176,7 +176,7 @@ class TestAktualizacjiSasiadow(PrzypadekZKatalogiem):
     def test_dodany_i_usuniety_sasiad(self) -> None:
         stare = ustawienia_probne(self.katalog, sasiedzi=[SASIAD_SERVER])
         sasiedzi = Sasiedzi(stare, Uwierzytelnianie(stare))
-        nowe = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-backup", "adresy": [], "ssh": "admin@1.2.3.4"}])
+        nowe = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-backup", "adresy": [], "ssh": "admin@1.2.3.4", "ssh_konto": "admin"}])
         sasiedzi.aktualizuj(nowe)
         self.assertIsNone(sasiedzi.stan("danaco-server"))
         self.assertIsNotNone(sasiedzi.stan("danaco-backup"))

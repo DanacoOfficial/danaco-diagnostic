@@ -99,7 +99,7 @@ class Usluga:
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email, push=self.push)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
-                                           ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj")
+                                           ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj", konto_ssh=lambda: self.ustawienia.konto_dodawania_serwerow)
         self._zatrzymaj = threading.Event()
         self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self._blokada = threading.Lock()

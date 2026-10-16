@@ -74,7 +74,7 @@ class PodstawaZapisu(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         zaufany_katalog_testu(self)
-        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}])
+        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
         self.zdalne = self.katalog / "zdalne.git"
         subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(self.zdalne)], check=True)
         git(self.s.korzen, "remote", "add", "origin", str(self.zdalne))

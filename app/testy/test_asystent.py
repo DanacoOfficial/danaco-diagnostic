@@ -469,6 +469,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertFalse([s for s in polecenie if s.startswith(("--uid", "--gid"))])
         self.assertIn(f"--unit=danaco-diagnostic-asystent-{self.u.port}", polecenie)
         self.assertIn("--setenv=LANG=pl_PL.UTF-8", polecenie)
+        self.assertIn("--setenv=SHELL=/bin/bash", polecenie, "ProxyCommand ssh działa mimo powłoki nologin konta asystenta")
         self.assertTrue({"RuntimeMaxSec=930", "MemoryMax=4G", "TasksMax=1024", "TimeoutStopSec=10"} <= pary)
         self.assertEqual(len([p for p in pary if p.startswith("RuntimeMaxSec=")]), 1)
         self.assertEqual(polecenie[-8:], ["/bin/bash", "-l", "-c", 'exec "$@"', "danaco-asystent", "/opt/program", "asystent", "-"])
@@ -1671,17 +1672,19 @@ class TestUstawienDlaAsystenta(unittest.TestCase):
     def test_domyslnie_wylaczony(self) -> None:
         u = self.ustawienia()
         self.assertFalse(u.asystent.wlaczony)
-        self.assertEqual((u.asystent.uzytkownik, u.asystent.miejsce, str(u.asystent.code_cli)), ("admin", "danaco-official/asystent", "/usr/local/sbin/danaco-code-cli"))
+        self.assertEqual((u.asystent.uzytkownik, u.asystent.miejsce, str(u.asystent.code_cli)), ("", "danaco-official/asystent", "/usr/local/sbin/danaco-code-cli"))
         self.assertEqual(u.asystent.mowa.uzytkownik, "danaco-nexus-agent")
         self.assertTrue(u.asystent.mowa.wlaczona)
 
-    def test_odrzuca_konto_roota_i_zle_wartosci(self) -> None:
+    def test_odrzuca_zle_wartosci_a_przyjmuje_roota_z_ekranu_dostepow(self) -> None:
         from danaco_diagnostic.ustawienia import BladUstawien
-        for dane in (dict(uzytkownik="root"), dict(uzytkownik="Zły Użytkownik"), dict(miejsce="asystent"), dict(miejsce="../x/y"), dict(nieznane=1), dict(model="claude-opus-5-5"),
+        for dane in (dict(uzytkownik="Zły Użytkownik"), dict(wlaczony=True, uzytkownik=""), dict(miejsce="asystent"), dict(miejsce="../x/y"), dict(nieznane=1), dict(model="claude-opus-5-5"),
                      dict(wysilek="medium"), dict(claude="/opt/claude"), dict(code_cli="względna"), dict(mowa={"x": 1}), dict(mowa={"uzytkownik": "root"}),
                      dict(mowa={"glos_domyslny": 5}), dict(ukryte=[]), dict(wlaczony="tak")):
             with self.assertRaises(BladUstawien, msg=str(dane)):
                 self.ustawienia(**dane)
+        # Danaco Official: asystent może działać jako root (decyzja 16.10.2026, ekran Dostępy); konto asystenta nie ma wartości domyślnej.
+        self.assertEqual(self.ustawienia(wlaczony=True, uzytkownik="root").asystent.uzytkownik, "root")
 
     def test_wartosci_z_pliku(self) -> None:
         u = self.ustawienia(wlaczony=True, miejsce="diagnostic/asystent-proba", code_cli="/opt/danaco-code-cli", mowa={"limit_czasu_s": 30})

@@ -199,7 +199,7 @@ class TestUslugi(PodstawaUslugi):
         self.assertEqual([w.name for w in watki if w.is_alive()], [])
 
     def test_zatrzymanie_zamyka_trwale_polaczenia_z_sasiadem(self) -> None:
-        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"], "ssh": "danaco-server"}])
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"], "ssh": "danaco-server", "ssh_konto": "admin"}])
         with mock.patch("danaco_diagnostic.sasiedzi.PolaczenieSsh.zamknij") as zamknij:
             usluga.zatrzymaj()
         zamknij.assert_called_once_with()

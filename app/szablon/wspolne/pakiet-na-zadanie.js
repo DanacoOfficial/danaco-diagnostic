@@ -13,7 +13,7 @@ import { h } from "./drzewo-dom.js";
    potrzebuje (`SYMBOLE_PAKIETOW`, wypełniany przy składaniu strony). Pakiet ładuje się raz na sesję strony, po wejściu na jego trasę. */
 export const SYMBOLE_PAKIETOW = {};
 const pakietyNaZadanie = new Map();
-const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania", koszty: "pobierzKoszty", zlecenia: "pobierzZlecenia", "konta-modelu": "pobierzKontaModelu" };
+const FUNKCJE_POBIERANIA = { wydania: "pobierzWydania", koszty: "pobierzKoszty", zlecenia: "pobierzZlecenia", "konta-modelu": "pobierzKontaModelu", dostepy: "pobierzDostepy" };
 const PAKIET_NARZEDZI = "narzedzia";
 
 function polaczonyPakiety() {

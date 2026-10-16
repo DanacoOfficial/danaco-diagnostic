@@ -26,7 +26,7 @@ w `README.md` katalogu diagnostyki.
 | `asystent_ustawienia.py` | ustawienia asystenta zmieniane w oknie „Ustawienia asystenta” (`data/asystent/ustawienia-asystenta.json`, 0600) i instrukcja systemowa z historią 20 wersji | admin | tak |
 | `asystent_mowa.py` | mowa asystenta: Google Cloud najpierw, zapasowo lokalnie (faster-whisper i Piper w osobnych jednostkach na koncie bez uprawnień administratora) | admin | tak |
 | `mowa_google.py` | klient Google Cloud Text-to-Speech (Chirp 3 HD) i Speech-to-Text na bibliotece standardowej; nagranie zamieniane przez ffmpeg na PCM lokalnie albo na sąsiednim serwerze | admin | tak |
-| `terminal.py` | terminal w przeglądarce: PTY z powłoką admina (`systemd-run --pty` na tym serwerze, `ssh -tt` na innych), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia | admin | tak |
+| `terminal.py` | terminal w przeglądarce: PTY z konsolą z modelu dostępów na koncie z modelu (`systemd-run --pty` na tym serwerze; na drugim `ssh -tt` z kluczem Danaco Official w jednostce roota), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia | admin | tak |
 | `mowa_zdalna.py` | zapasowa mowa lokalna na sąsiednim serwerze przez SSH (`asystent.mowa.mowa_serwer`): stałe polecenia rozpoznawania i Pipera, kody błędów połączenia, sprawdzenie programów na sąsiedzie | admin | tak |
 | `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia | admin | tak |
 | `kontekst.py` | kontekst zbierania, uruchamianie poleceń bez powłoki, pomocnicze formatowanie (czas, rozmiary, liczby po polsku) | admin | tak |
@@ -183,6 +183,10 @@ w `README.md` katalogu diagnostyki.
 | `kraje.py` | polskie nazwy krajów (kody alfa-2 i alfa-3), języków i polskich miast | admin | tak |
 | `search_console.py` | Google Search Console kontem usługi (JWT RS256), pobieranie do bazy i zestawienia | admin | tak |
 | `config_accounts.py` | Widok „Konta modelu”: konta modelu Danaco Official, ich tokeny i reguły przełączania. | admin | tak |
+| `dostepy.py` | model dostępów z danaco-config (`danaco-server-config/diagnostic/dostepy.json`): terminal, asystent, konta techniczne, automaty, klucze wynikające z modelu; walidacja schematu, w kodzie żadnych nazw kont | admin | tak |
+| `dostepy_skutki.py` | skutki modelu w plikach danaco-config (konta, rejestr i pliki kluczy, authorized_keys, sudoers, AllowUsers, manifest, ssh_config Danaco Official, wpisy w ustawieniach programów); czysta funkcja treści | admin | tak |
+| `dostepy_klucze.py` | klucze SSH modelu na serwerze źródłowym: założenie pary (0600, bez nadpisywania) i klucz publiczny z odciskiem | admin | tak |
+| `dostepy_akcje.py` | ekran „Dostępy”: odczyt, podgląd (rodzaj `dostepy`), akcje `dostepy-klucze`, `zapisz-dostepy` (hasło, klucze po obu stronach, jedno zatwierdzenie) i `wdroz-dostepy` (kroki z modelu) | admin | tak |
 | `config_accounts_akcje.py` | Akcje widoku „Konta modelu”: odsłonięcie tokenu, zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie. | admin | tak |
 | `config_accounts_oauth.py` | Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania dostawcy modelu. | admin | tak |
 

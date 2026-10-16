@@ -73,7 +73,7 @@ class PodstawaSesjiClaude(PrzypadekZKatalogiem):
         self.proc = FalszywyProc(self.katalog)
         self.dom_admina = self.katalog / "dom-admin"
         self.profil = self.katalog / "projekty" / "danaco-nexus-1.0" / "environments" / "production" / "nexus" / "data" / "claude-profil"
-        self.u = ustawienia_probne(self.katalog, konfiguracje_claude=[str(self.katalog / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
+        self.u = ustawienia_probne(self.katalog, asystent={"uzytkownik": "admin"}, konfiguracje_claude=[str(self.katalog / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
         zalozenie = mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[("admin", str(self.dom_admina)), ("bez-domu", "/"), ("brak", str(self.katalog / "nie-ma"))])
         zalozenie.start()
         self.addCleanup(zalozenie.stop)

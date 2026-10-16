@@ -39,6 +39,8 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
         if not isinstance(cel, dict) or set(cel) != {"zakres", "propozycja"} or not isinstance(cel["zakres"], str) or cel["zakres"].partition("/")[0] not in config_zakres.RODZAJE:
             raise BladAkcji("zle-zadanie", "Żądanie musi wskazać zakres zmiany (rodzaj/identyfikator) i przygotowaną propozycję.")
         config_zapis.sprawdz_identyfikator_propozycji(cel["propozycja"])
+        if cel["zakres"].partition("/")[0] == "dostepy":
+            raise BladAkcji("zle-zadanie", "Dostępy zapisuje akcja „zapisz-dostepy” (z kluczami i hasłem), nie ogólny zapis zasobu.")
         return dict(cel)
     if akcja == WDROZ_POLITYKE:
         if not isinstance(cel, dict) or set(cel) != {"serwer"} or cel["serwer"] not in config_zakres.SERWERY:
@@ -81,7 +83,7 @@ def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> boo
     zapis i cofnięcie reguł kont modelu (`model-accounts`) — zawsze."""
     if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_accounts.RODZAJ}/"):
         return True
-    if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) == f"{config_accounts.RODZAJ}/{config_accounts.IDENTYFIKATOR}":
+    if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) in (f"{config_accounts.RODZAJ}/{config_accounts.IDENTYFIKATOR}", "dostepy/dostepy"):
         return True
     if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_hooks.RODZAJ}/"):
         return config_hooks.proposal_requires_password(ustawienia, config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"]))

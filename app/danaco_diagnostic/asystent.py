@@ -1182,7 +1182,9 @@ class Asystent:
         Konto, własną politykę na `/etc/claude-code` (hooki, guardy i instrukcje serwera nie działają w procesie asystenta) i limit czasu daje
         jednostka miejsca. Usługa dokłada katalog roboczy i czas zatrzymania, a limity pamięci i zadań tylko wtedy, gdy miejsce ich nie ustawia."""
         polecenie = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", f"--unit={self.nazwa_jednostki()}",
-                     "--description=danaco-diagnostic: asystent", f"--setenv=LANG={JEZYK_ASYSTENTA}"]
+                     "--description=danaco-diagnostic: asystent", f"--setenv=LANG={JEZYK_ASYSTENTA}",
+                     # Konto asystenta ma powłokę nologin, a ssh uruchamia ProxyCommand (komputer właściciela) przez $SHELL, który systemd ustawia z passwd.
+                     "--setenv=SHELL=/bin/bash"]
         ustawione = {w.partition("=")[0] for w in jednostka}
         domyslne = [w for w in (f"RuntimeMaxSec={LIMIT_CZASU_DOMYSLNY_S + ZAPAS_ZATRZYMANIA_S}", f"MemoryMax={PAMIEC_ASYSTENTA}", f"TasksMax={ZADANIA_ASYSTENTA}")
                     if w.partition("=")[0] not in ustawione]

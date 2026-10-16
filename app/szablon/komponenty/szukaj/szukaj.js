@@ -1,7 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import {
-  adresDanacoConfig, adresDodawaniaSerwera, adresKontModelu, adresKosztow, adresMiejscaConfig, adresObszaru, adresPomocy, adresProfilu, adresPulpitu, adresStron, adresWydan,
+  adresDanacoConfig, adresDodawaniaSerwera, adresDostepow, adresKontModelu, adresKosztow, adresMiejscaConfig, adresObszaru, adresPomocy, adresProfilu, adresPulpitu, adresStron, adresWydan,
 } from "../../wspolne/trasy.js";
 import { KARTY_CONFIG, miejscaRejestru } from "../../wspolne/config-model.js";
 import { raportConfig } from "../../wspolne/config-dane.js";
@@ -57,6 +57,7 @@ export function indeksSzukania() {
     wpis("Wydania", "Przedsionek i produkcja, wydanie z panelu, cofnięcie", adresWydan()),
     wpis("Koszty i limity", "Zużycie kont modelu, limity pracy agentów, alarmy", adresKosztow()),
     wpis("Konta modelu", "Tokeny kont, organizacje, reguły przełączania", adresKontModelu()),
+    wpis("Dostępy", "Terminal i asystent panelu, konsole, konta techniczne automatów, klucze SSH", adresDostepow()),
     wpis("Pomoc", "Jak czytać tę stronę", adresPomocy()),
     wpis("Profil", "Hasło, e-mail i logowanie", adresProfilu()),
     wpis("Strony i witryny", "Cele stron, odwiedziny", adresStron()),

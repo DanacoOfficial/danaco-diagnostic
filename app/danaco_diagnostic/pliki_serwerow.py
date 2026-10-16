@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import IO, Any
 
 from .kontekst import SRODOWISKO_POLECEN
-from .sasiedzi import Sasiedzi, ssh_jako
+from .sasiedzi import Sasiedzi, ssh_do
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -109,7 +109,7 @@ class PlikiSerwerow:
         sasiad = ustawienia.sasiad(serwer)
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
-        return ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, *argumenty]))
+        return ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, *argumenty]))
 
     def _proces(self, serwer: str, operacja: str, parametry: dict[str, Any], limit_s: float | None = None) -> subprocess.Popen:
         """Uruchamia operację i wysyła jej parametry jako pierwszy wiersz wejścia; dalsze bajty wejścia to dane operacji."""

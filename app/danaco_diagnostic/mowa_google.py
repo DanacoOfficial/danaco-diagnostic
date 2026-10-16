@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .kontekst import SRODOWISKO_POLECEN
-from .sasiedzi import ssh_jako
+from .sasiedzi import Sasiad, ssh_do
 
 ADRES_TTS = "https://texttospeech.googleapis.com/v1"
 ADRES_STT = "https://speech.googleapis.com/v1/speech:recognize"
@@ -53,6 +53,8 @@ class FfmpegZdalny:
     serwer: str
     konto: str
     ssh: str
+    # Plik ssh_config połączeń panelu z sąsiadem (`Sasiad.ssh_konfiguracja`): z nim ssh idzie na koncie usługi z `-F`, bez zmiany konta.
+    konfiguracja: str | None = None
 
 
 def polecenie_ffmpeg_zdalne(ffmpeg: str) -> str:
@@ -143,7 +145,7 @@ class KlientGoogle:
             raise BladGoogle("Google Cloud nie zwrócił dźwięku.") from blad
 
     def _pcm_16k_zdalnie(self, nagranie: bytes, zdalny: FfmpegZdalny) -> bytes:
-        polecenie = ssh_jako(zdalny.konto, zdalny.ssh, polecenie_ffmpeg_zdalne(self._ffmpeg))
+        polecenie = ssh_do(Sasiad(zdalny.serwer, (), zdalny.ssh, zdalny.konto, ssh_konfiguracja=zdalny.konfiguracja), polecenie_ffmpeg_zdalne(self._ffmpeg))
         try:
             wynik = self._uruchom(polecenie, input=nagranie, capture_output=True, timeout=LIMIT_FFMPEG_S, check=False, env=SRODOWISKO_POLECEN)
         except subprocess.TimeoutExpired as blad:

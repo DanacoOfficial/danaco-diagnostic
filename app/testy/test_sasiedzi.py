@@ -65,7 +65,7 @@ class PodstawaSasiadow(PrzypadekZKatalogiem):
         zapisz_klucz(self.katalog)
         self.u = ustawienia_probne(
             self.katalog,
-            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}],
+            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}],
         )
         self.uw = Uwierzytelnianie(self.u)
         self.sasiedzi = Sasiedzi(self.u, self.uw)

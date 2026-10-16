@@ -170,7 +170,7 @@ export function akcjeSerwera(nazwa) {
   const otwartyTerminal = terminalSerwera(nazwa);
   const terminal = h("a", {
     klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresTerminala(nazwa), klucz: "terminal-serwera|" + nazwa,
-    opis: "Otwiera terminal z powłoką konta admin na serwerze " + nazwa + " i samouczek podstawowych poleceń.",
+    opis: "Otwiera terminal na serwerze " + nazwa + " (konto z ekranu Dostępy) i samouczek podstawowych poleceń.",
   }, ikona("terminal"), otwartyTerminal && !otwartyTerminal.zakonczony ? "Terminal (otwarty)" : "Terminal");
   if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki, terminal];
   const jestWylaczony = wylaczony(pobierz(app.stan, "serwery", nazwa));

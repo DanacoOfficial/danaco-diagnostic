@@ -34,7 +34,7 @@ class PodstawaApiAsystenta(PodstawaSerwera):
         self.katalog_miejsca = self.katalog / "miejsce"
         code_cli = zapisz_mock_code_cli(self.katalog / "code-cli", polecenie_miejsca_probne(self.katalog_miejsca, self.katalog / "claude"))
         ustawienia_asystenta = UstawieniaAsystenta(
-            wlaczony=True, code_cli=code_cli, tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
+            wlaczony=True, uzytkownik="admin", code_cli=code_cli, tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
             mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", model_rozpoznawania=self.katalog / "model", google_klucz=self.katalog / "brak-klucza-google"),
         )
         (self.katalog / "model").mkdir()

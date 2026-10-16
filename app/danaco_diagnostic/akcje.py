@@ -525,6 +525,7 @@ class Akcje:
     def _kontekst(self, z_kontenerami: bool = False) -> Kontekst:
         k = Kontekst(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen)
         k.zrodlo_zadania, k.sekret_zadania = ZRODLO_ZADANIA.get(), SEKRET_ZADANIA.get()
+        k.polecenie_sasiada = self.sasiedzi.wyslij_polecenie
         sesje.podlacz(k)
         if z_kontenerami:
             kontenery.zbierz(k)

@@ -21,7 +21,7 @@ const SZCZEGOLY_OBSZARU = { procesy: "proces", uslugi: "usluga", zadania: "zadan
 
 export const KARTY_KOSZTOW = ["konta", "zuzycie", "limity"];
 
-const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
+const GLEBOKOSC = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3 };
 
 export function segment(t) {
   return encodeURIComponent(String(t));
@@ -56,6 +56,7 @@ export function adresZlecen() { return "#/zlecenia"; }
 export function adresKosztow(karta) { return "#/koszty" + (karta && karta !== "konta" ? "/" + karta : ""); }
 
 export function adresKontModelu() { return "#/konta-modelu"; }
+export function adresDostepow() { return "#/dostepy"; }
 
 export function adresMiejscaConfig(identyfikator, edycja) { return "#/danaco-config/miejsce/" + segment(identyfikator) + (edycja ? "/edycja" : ""); }
 
@@ -81,7 +82,7 @@ export function idAlarmu(a) {
 
 /* Parametry adresu widoku (część po „?”): tylko znane nazwy i tylko poprawne wartości. Inne widoki i paczki linkują przez nie do
    konkretnego elementu (np. ?plik= w eksploratorze, ?katalog= w terminalu); widok czyta je z `t.parametry`. */
-const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji" };
+const PARAMETRY_ADRESU = { katalog: "sciezka", plik: "nazwa", jednostka: "jednostka", karta: "karta", rewizja: "rewizja", wstaw: "polecenie-sesji", konsola: "konsola" };
 
 /* ?wstaw= w terminalu: wyłącznie polecenie przejęcia sesji z identyfikatorem albo stałe polecenie odnowienia logowania gh (bez innych znaków
    powłoki). Terminal wstawia je do wiersza poleceń bez Enter, więc odnośnik nie może sam niczego uruchomić. */
@@ -105,6 +106,8 @@ export function parametrPoprawny(rodzaj, w) {
   if (rodzaj === "karta") return KARTY_PLIKU.includes(w);
   if (rodzaj === "rewizja") return /^[0-9a-f]{7,40}$/.test(w);
   if (rodzaj === "polecenie-sesji") return WZOR_POLECENIA_SESJI.test(w);
+  // Konsola terminala: identyfikator z modelu dostępów (bash, pwsh, node…); usługa sprawdza, czy jest włączona.
+  if (rodzaj === "konsola") return /^[a-z0-9][a-z0-9-]{0,62}$/.test(w);
   return false;
 }
 
@@ -160,6 +163,7 @@ function rozbierzTrase(hash) {
   if (cz[0] === "wydania" && cz.length === 1) return { widok: "wydania", klucz: "wydania" };
   if (cz[0] === "zlecenia" && cz.length === 1) return { widok: "zlecenia", klucz: "zlecenia" };
   if (cz[0] === "konta-modelu" && cz.length === 1) return { widok: "konta-modelu", klucz: "konta-modelu" };
+  if (cz[0] === "dostepy" && cz.length === 1) return { widok: "dostepy", klucz: "dostepy" };
   if (cz[0] === "koszty" && cz.length <= 2) {
     const karta = cz[1] || "konta";
     return KARTY_KOSZTOW.includes(karta) ? { widok: "koszty", karta, klucz: "koszty|" + karta } : brak;

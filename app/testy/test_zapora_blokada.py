@@ -363,7 +363,7 @@ class TestNazwSerwerow(PodstawaBlokad):
 
     def test_alias_ssh_sasiada_jest_zamieniany_na_host(self) -> None:
         self.hosty_ssh = {"danaco-server": "198.51.100.88"}
-        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}])
+        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
         self.assertIn("serwera Danaco", self.odmowa("198.51.100.88"))
         self.hosty_ssh = {"danaco-server": "serwer2.example.pl"}
         with mock.patch.object(oa, "_rozwiaz", return_value=["198.51.100.99"]):
@@ -398,7 +398,7 @@ class TestNazwSerwerow(PodstawaBlokad):
             self.assertIn("Nie udało się ustalić", self.odmowa("203.0.113.9"))
 
     def test_alias_ssh_bez_odpowiedzi_ostrzega(self) -> None:
-        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server"}])
+        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
         self.assertIn("Nie udało się ustalić adresów serwerów Danaco (nazwa: danaco-server)", self.odmowa("203.0.113.9"))
 
     def test_adresy_zapisane_liczbowo_nie_wymagaja_resolvera(self) -> None:

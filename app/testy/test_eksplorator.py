@@ -384,7 +384,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
 class TestPlikowSerwerow(PrzypadekZKatalogiem):
     def pliki(self) -> PlikiSerwerow:
-        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "admin@137.74.41.149"}])
+        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "admin@137.74.41.149", "ssh_konto": "admin"}])
         sasiedzi = mock.Mock()
         sasiedzi.gniazdo.return_value = None
         self.zegar = FalszywyZegar(100.0)

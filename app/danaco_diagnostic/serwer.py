@@ -23,7 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -202,6 +202,8 @@ STATUSY_BLEDOW = {
     "terminal-zamkniety": HTTPStatus.GONE,
     "terminal-zajety": HTTPStatus.CONFLICT,
     "terminal-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
+    "dostepy-niedostepne": HTTPStatus.SERVICE_UNAVAILABLE,
+    "dodawanie-wylaczone": HTTPStatus.CONFLICT,
     "kopia-tylko-odczyt": HTTPStatus.FORBIDDEN,
     "poza-punktem": HTTPStatus.FORBIDDEN,
     "polecenie-zabronione": HTTPStatus.FORBIDDEN,
@@ -1439,6 +1441,11 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji(blad.kod, blad.komunikat) from blad
         self._json({"ok": True, **wynik})
 
+    def _dostepy_odczyt(self) -> None:
+        """Ekran „Dostępy”: pola wyboru modelu dostępów, konsole, automaty, konta techniczne i stan kluczy (bez kluczy prywatnych)."""
+        self._wymagaj_sesji(aktywnosc=False)
+        self._json({"ok": True, **dostepy_akcje.odczyt(self.usluga.ustawienia)})
+
     def _konta_modelu_odczyt(self) -> None:
         """Widok „Konta modelu”: stan, organizacje, maski tokenów (bez tokenów — pełny token daje tylko akcja z hasłem) i reguły przełączania kont."""
         self._wymagaj_sesji(aktywnosc=False)
@@ -1500,7 +1507,7 @@ class Obsluga(BaseHTTPRequestHandler):
         serwer = zadanie.get("serwer")
         try:
             wynik = self.usluga.terminale.otworz(serwer, zadanie.get("kolumny"), zadanie.get("wiersze"), self._klucz_sesji(), self.zrodlo(),
-                                                zadanie.get("katalog"))
+                                                zadanie.get("katalog"), zadanie.get("konsola"))
         except BladAkcji as blad:
             katalog = zadanie.get("katalog")
             dziennik.akcja("ostrzezenie", akcja="terminal-otwarcie", serwer=serwer if isinstance(serwer, str) else None, zrodlo=self.zrodlo(),
@@ -1774,6 +1781,7 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("GET", "/api/orders/" + o): partial(self._orders_odczyt, o) for o in ("list", "details", "agents", "decisions", "trace")},
             **{("GET", "/api/costs/" + o): partial(self._costs_odczyt, o) for o in ("accounts", "usage", "limits")},
             ("GET", "/api/model-accounts"): self._konta_modelu_odczyt,
+            ("GET", "/api/dostepy"): self._dostepy_odczyt,
             **danaco_too.trasy(self),  # Danaco Too: stan, akcje, rozmowa z asystentem (komponent danaco-too)
             ("POST", "/api/danaco-config/podglad"): self._config_podglad,
             ("POST", "/api/danaco-config/podglad-zasobu"): self._config_podglad_zasobu,

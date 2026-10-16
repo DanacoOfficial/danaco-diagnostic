@@ -43,6 +43,37 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       podsumowanie: { razem: lista.length, dziala: lista.length - zle.length, nie_dziala: zle.length, do_naprawy: zle.filter((x) => x.naprawa).length } });
     return true;
   }
+  if (adres === "/api/dostepy" && zadanie.method === "GET") {
+    const konsola = (id, etykieta, polecenie, wlaczona, dostepna_tutaj) => ({ id, etykieta, polecenie, wlaczona, dostepna_tutaj });
+    const automat = (id, etykieta, konto_zrodla, konto) => ({ id, etykieta, opis: "Połączenie automatu " + etykieta + ".", konto_zrodla, konto, kierunki: [["danaco-server", "danaco-nexus"], ["danaco-nexus", "danaco-server"]] });
+    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", serwer_zapisu: "danaco-nexus", ten_serwer_zapisuje: true, zrodlo: "wartosci-startowe", plik: "danaco-server-config/diagnostic/dostepy.json",
+      baza: "baza-dostepow-1", zapisany: false, wlasciciel: { nazwa: "Danaco Official", konto: "danaco-official" },
+      serwery: [{ nazwa: "danaco-server", adres_vrack: "10.10.0.1" }, { nazwa: "danaco-nexus", adres_vrack: "10.10.0.2" }],
+      wybory: { terminal: { lokalny: true, zdalny: true, konto: "danaco-official", konsola_domyslna: "bash", konsole: { bash: true, pwsh: true, python: false } },
+        asystent: { konto: "danaco-diagnostic-agent", bez_hasla: true, drugi_serwer: true, komputer: true }, automaty: { diagnostic: "danaco-diagnostic-remote", password: "danaco-password-remote" } },
+      konsole: [konsola("bash", "bash", ["/bin/bash", "-l"], true, true), konsola("pwsh", "PowerShell", ["/usr/bin/pwsh", "-NoLogo", "-Login"], true, false), konsola("python", "Python", ["/usr/bin/python3"], false, true)],
+      konta_techniczne: [{ nazwa: "danaco-diagnostic-remote", uid: 1062, opis: "panel diagnostic", serwery: ["danaco-server", "danaco-nexus"], sudo: ["/usr/local/sbin/danaco-diagnostic pliki *"] },
+        { nazwa: "danaco-password-remote", uid: 1063, opis: "danaco-password send", serwery: ["danaco-server", "danaco-nexus"], sudo: [] }],
+      automaty: [automat("diagnostic", "Panel danaco-diagnostic", "danaco-diagnostic-service", "danaco-diagnostic-remote"), automat("password", "danaco-password send", "root", "danaco-password-remote")],
+      klucze: [{ id: "danaco-official-danaco-nexus-danaco-server", zrodlo: "danaco-nexus", cel: "danaco-server", konto: "root", wlasciciel: "root", opis: "Danaco Official", stan: "do-wygenerowania" },
+        { id: "danaco-diagnostic-remote-danaco-nexus-danaco-server", zrodlo: "danaco-nexus", cel: "danaco-server", konto: "danaco-diagnostic-remote", wlasciciel: "danaco-diagnostic-remote", opis: "panel", stan: "jest" }],
+      plik_polecen: "danaco-server-config/accounts/remote-commands.tsv",
+      polecenia: [{ serwer: "oba", konto: "danaco-password-remote", wzorzec: "sudo -n /usr/local/sbin/danaco-password receive", opis: "odbiór stanu hasła" }],
+      dostep_komputera: [{ serwer: "danaco-server", pozycja: "danaco-diagnostic-agent", dostep: "tak" }, { serwer: "danaco-nexus", pozycja: "danaco-diagnostic-agent", dostep: null }],
+      konta_komputera: { klucz: "danaco-agent-danaco-official-pc", acl_odczytana: false, konta: [
+        { serwer: "danaco-nexus", konto: "danaco-agent", rodzaj: "tozsamosc", dostep: "tak", acl: null }, { serwer: "danaco-nexus", konto: "danaco-core-harvey", rodzaj: "projekt", dostep: null, acl: null, dorazne: [{ sesja: "s-probna", wygasa: "2026-10-16T18:00:00Z" }] },
+        { serwer: "danaco-nexus", konto: "danaco-diagnostic-agent", rodzaj: "asystent", dostep: "tak", acl: null, asystent: true }] },
+      komputer_dopisz: ['from="10.77.0.1,10.77.0.2" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIprobny danaco-agent@danaco-official-pc'] });
+    return true;
+  }
+  if (adres === "/api/danaco-config/podglad-zasobu" && cialo && cialo.rodzaj === "dostepy") {
+    l.dostepyPodglad = cialo;
+    odpowiedz(zadanie, wynik, 200, { ok: true, propozycja: "a".repeat(32), rodzaj: "dostepy", zakres: "dostepy", miejsca: [], miejsca_sprawdzone: [], wygasa_s: 1800, autor: "wlasciciel",
+      pliki_zmienione: ["danaco-server-config/diagnostic/dostepy.json", "danaco-server-config/accounts/ssh/keys.tsv"], baza: "b", serwery: ["danaco-server", "danaco-nexus"],
+      roznice: [{ etykieta: "Terminal: konsola python", bylo: false, jest: true }, { etykieta: "Klucz danaco-official-danaco-nexus-danaco-server", bylo: null, jest: "do wygenerowania na danaco-nexus" }],
+      ryzyko: { poziom: "wysokie", powod: "dostęp root" }, uwagi: ["Klucz danaco-official-danaco-nexus-danaco-server powstanie przy zapisie na serwerze danaco-nexus."], roznice_zlozone: {} });
+    return true;
+  }
   if (adres === "/api/model-accounts" && zadanie.method === "GET") {
     const konto = (id, stan, u5, u7) => ({ id, etykieta: "@danaco-group.pl", stan, util_5h: u5, util_7d: u7, sprawdzono: new Date(Date.now() - 600000).toISOString(), wylaczone: false, maska: "sk-…abcd" });
     odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: new Date(Date.now() - 600000).toISOString(), stare: false,

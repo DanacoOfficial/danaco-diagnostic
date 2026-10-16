@@ -92,7 +92,7 @@ class _Sprzet:
     def __init__(self, katalog: Path, teraz: float) -> None:
         self.teraz = teraz
         self.miejsca, self.tresc = _miejsca_i_tresc()
-        sasiad = [{"serwer": DRUGI_SERWER, "adresy": ["http://10.77.0.1:8960"], "ssh": DRUGI_SERWER}]
+        sasiad = [{"serwer": DRUGI_SERWER, "adresy": ["http://10.77.0.1:8960"], "ssh": DRUGI_SERWER, "ssh_konto": "admin"}]
         katalog_a, katalog_b = katalog / "nexus", katalog / "server"
         for k in (katalog_a, katalog_b):
             k.mkdir(parents=True)

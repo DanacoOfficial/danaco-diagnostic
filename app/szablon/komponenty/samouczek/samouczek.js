@@ -26,6 +26,7 @@ import {
   terminalZamknijNaZyczenie,
 } from "../terminal/terminal.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
+import { pobierzZasob, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 
 /* ---------- Samouczek: polecenia ogólne i właściwe dla serwera ---------- */
 export function terminalCytuj(tekst) {
@@ -151,6 +152,16 @@ function terminalSamouczek(ts, st) {
     h("div", { klasa: "samouczek-lista" }, grupy));
 }
 
+/* Wybór konsoli dla nowego terminala: włączone konsole z modelu dostępów (GET /api/dostepy); wybór trafia do adresu (?konsola=) i do otwarcia terminala. */
+function wyborKonsoli(t) {
+  pobierzZasob("/api/dostepy", false);
+  const d = wpisZasobu("/api/dostepy").dane;
+  const konsole = d && Array.isArray(d.konsole) ? d.konsole.filter((k) => k.wlaczona) : [];
+  if (konsole.length < 2) return [];
+  return konsole.map((k) => h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", klucz: "konsola|" + k.id,
+    opis: "Otwiera nowy terminal z konsolą " + k.etykieta + " (" + k.polecenie.join(" ") + ").", onclick: () => { zmienParametryAdresu({ konsola: k.id }); terminalNowy(t.serwer); } }, k.etykieta));
+}
+
 export function widokTerminal(t) {
   const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }, { tekst: "Terminal" }];
   const baza = { tytul: "Terminal · " + t.serwer, okruszki: okr, kicker: t.serwer, h1: "Terminal", lead: null };
@@ -162,7 +173,7 @@ export function widokTerminal(t) {
   przygotujTerminal(t);
   const ts = terminalSerwera(t.serwer);
   const st = stanSerweraPoNazwie(t.serwer);
-  baza.lead = "Powłoka konta admin na serwerze " + t.serwer + ", z uprawnieniami roota przez sudo. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
+  baza.lead = "Konsola na serwerze " + t.serwer + ", na koncie z ekranu Dostępy. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
   if (!ts) return Object.assign(baza, { tresc: [] });
   if (ts.pakiet === "blad") {
     return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "przycisk-rzad terminal-rzad-przyciskow" },
@@ -172,13 +183,15 @@ export function widokTerminal(t) {
   const zakonczony = ts.stan === "zamkniety" || ts.stan === "blad" || ts.stan === "przejety";
   const pasek = h("div", { klasa: "terminal-pasek", klucz: "terminal-pasek" },
     h("div", { klasa: "terminal-stan", klucz: "terminal-stan", rola: "status" }, plakietka(poziom, tekstStanu, null), ts.komunikat ? h("span", { klasa: "terminal-komunikat" }, ts.komunikat) : null,
-      ts.katalog && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-katalog" }, "Katalog startowy: " + ts.katalog) : null),
+      ts.katalog && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-katalog" }, "Katalog startowy: " + ts.katalog) : null,
+      ts.konsola && ts.id ? h("span", { klasa: "terminal-komunikat", klucz: "terminal-konsola" }, "Konsola: " + ts.konsola) : null),
     h("div", { klasa: "przycisk-rzad terminal-rzad-przyciskow", klucz: "terminal-przyciski" },
       h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", disabled: ts.instancja ? null : true, opis: "Kopiuje do schowka tekst zaznaczony w terminalu (Ctrl+Shift+C).", onclick: () => terminalKopiuj(ts) }, "Kopiuj"),
       h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", disabled: terminalDziala(ts) ? null : true, opis: "Wkleja do terminala tekst ze schowka (Ctrl+Shift+V).", onclick: () => terminalWklej(ts) }, "Wklej"),
       zakonczony
         ? h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-maly", opis: "Otwiera nową powłokę na tym serwerze.", onclick: () => terminalNowy(t.serwer) }, "Otwórz nowy terminal")
         : null,
+      ...(zakonczony ? wyborKonsoli(t) : []),
       zakonczony && t.parametry && t.parametry.katalog
         ? h("button", { type: "button", klasa: "przycisk terminal-przycisk przycisk-obrys przycisk-maly", opis: "Otwiera nową powłokę w katalogu domowym konta zamiast w katalogu z odnośnika.", onclick: () => { zmienParametryAdresu({ katalog: null }); terminalNowy(t.serwer); } }, "Otwórz w katalogu domowym")
         : null,

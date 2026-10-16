@@ -75,9 +75,9 @@ function terminalZapamietaj() {
   } catch (_) { /* bez pamięci karty terminal nie wróci po odświeżeniu strony */ }
 }
 
-function nowyTerminal(serwer, zapamietany, katalog) {
+function nowyTerminal(serwer, zapamietany, katalog, konsola) {
   return {
-    serwer, id: zapamietany || null, katalog: zapamietany ? null : (katalog || null), stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
+    serwer, id: zapamietany || null, katalog: zapamietany ? null : (katalog || null), konsola: zapamietany ? null : (konsola || null), stan: "start", komunikat: null, pakiet: null, instancja: null, polaczony: false, odtwarzanie: !!zapamietany,
     wyslane: 0, odebrane: 0, oczekujace: new Uint8Array(0), zsynchronizowany: false, wstrzymany: 0, wysylanie: false, kontroler: null, zakonczony: false, usuniety: false, czasRozmiaru: 0,
   };
 }
@@ -137,7 +137,7 @@ export function przygotujTerminal(t) {
   if (!t || t.widok !== "terminal" || !terminalDostepny()) return;
   let ts = terminalSerwera(t.serwer);
   if (!ts) {
-    ts = nowyTerminal(t.serwer, terminalPamiec()[t.serwer], t.parametry && t.parametry.katalog);
+    ts = nowyTerminal(t.serwer, terminalPamiec()[t.serwer], t.parametry && t.parametry.katalog, t.parametry && t.parametry.konsola);
     TERMINALE.mapa.set(t.serwer, ts);
   }
   if (ts.pakiet === null) {
@@ -153,7 +153,7 @@ async function terminalPolacz(ts) {
     ts.stan = "laczenie";
     ts.komunikat = null;
     const rozmiar = ts.instancja.rozmiar();
-    const cialo = Object.assign({ serwer: ts.serwer, kolumny: rozmiar.kolumny, wiersze: rozmiar.wiersze }, ts.katalog ? { katalog: ts.katalog } : {});
+    const cialo = Object.assign({ serwer: ts.serwer, kolumny: rozmiar.kolumny, wiersze: rozmiar.wiersze }, ts.katalog ? { katalog: ts.katalog } : {}, ts.konsola ? { konsola: ts.konsola } : {});
     const r = await zadanieJson(app.adres, "/api/terminal/otworz", { metoda: "POST", cialo, limit: CZAS.limitAkcja });
     if (ts.usuniety) return;
     if (r.siec && r.dane && r.dane.ok === true && typeof r.dane.id === "string") {

@@ -31,7 +31,7 @@ from .uwierzytelnianie import BladAkcji
 ETYKIETY_RODZAJOW = {
     "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
     "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków", "limits": "Limity pracy",
-    "model-accounts": "Konta modelu",
+    "model-accounts": "Konta modelu", "dostepy": "Dostępy",
 }
 DOMYSLNY_LIMIT_HISTORII = 30
 MAKS_LIMIT_HISTORII = 200
@@ -62,6 +62,10 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
         return config_hooks.build_hooks(k, u, zadanie)
     if rodzaj == "model-accounts":
         return config_accounts.build_accounts(k, u, zadanie)
+    if rodzaj == "dostepy":
+        from . import dostepy_akcje  # dostepy_akcje korzysta z potoku tego modułu
+
+        return dostepy_akcje.zbuduj_zmiane(k, u, zadanie)
     raise BladAkcji("zle-zadanie", f"Rodzaj zmiany to jeden z: {', '.join(z.RODZAJE)}.")
 
 
@@ -173,7 +177,7 @@ def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[
 
 
 def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str, pliki: dict[str, str], miejsca: list[str], temat: str, autor: str,
-                     stopki: dict[str, str]) -> dict[str, Any]:
+                     stopki: dict[str, str], kontrola: Any = None) -> dict[str, Any]:
     """Zapis plików, zatwierdzenie i złożenie dotkniętych miejsc; błąd przed zatwierdzeniem przywraca pliki, a miejsce, które nie przeszło próby, cofa całe zatwierdzenie
     i składa ponownie miejsca złożone wcześniej."""
     tozsamosc = config_zapis._tozsamosc(u, autor)
@@ -181,6 +185,9 @@ def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str
     utworzone: list[str] = []
     try:
         zapisz_pliki_repozytorium(u, pliki, zapisane, utworzone)
+        if kontrola is not None:
+            # Kontrola zapisanych plików przed zatwierdzeniem (np. testy rejestru kluczy); odmowa przywraca pliki.
+            kontrola()
         git_lub_blad(u, "add", "--", *zapisane)
         git_lub_blad(u, "commit", "-m", config_zapis._komunikat_zatwierdzenia(temat, autor, {STOPKA_ZAKRES: zakres(rodzaj, identyfikator), **stopki}), "--", *zapisane, tozsamosc=tozsamosc)
     except BaseException:
@@ -205,6 +212,10 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         if opublikowano and identyfikator != u.serwer and u.sasiad(identyfikator) is not None:
             wynik.append({"akcja": "wdroz-polityke-serwera", "serwer": identyfikator, "cel": {"serwer": identyfikator}})
         return wynik
+    if rodzaj == "dostepy":
+        # Skutki w systemie wdraża każdy serwer osobno: najpierw ten, drugi dopiero po publikacji (pobiera zmianę pierwszym krokiem wdrożenia).
+        return [{"akcja": "wdroz-dostepy", "serwer": s, "cel": {}, "tekst": f"Wdróż dostępy na {s}"}
+                for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
     if not opublikowano:
         return wynik
     if rodzaj in ("podagenci", "hook-rules", "limits"):
@@ -235,6 +246,8 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
         komunikat += ". Silnik czyta limity przy starcie sesji, więc nowe wartości dostanie następna sesja."
     elif rodzaj == "hook-rules":
         komunikat += ". Silnik reguł czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
+    elif rodzaj == "dostepy":
+        komunikat += ". Na serwerach nic się jeszcze nie zmieniło: skutki wdraża akcja „Wdróż dostępy”, osobno na każdym serwerze."
     else:
         komunikat += ". Żadne miejsce nie działa na tym serwerze, więc próba nastąpi przy wdrożeniu na drugim."
     if not publikacja["opublikowano"]:

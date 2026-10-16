@@ -13,7 +13,7 @@ from typing import Any
 
 from . import aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
-from .sasiedzi import ssh_jako
+from .sasiedzi import ssh_do
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 from .zadania_szczegoly import NAKLADKA, _odmowa
@@ -78,7 +78,7 @@ class OdczytySerwerow:
             raise BladAkcji("zle-zadanie", "Nieznany odczyt.")
         # Parametry (szukany tekst, nazwa kontenera) idą na standardowe wejście: argumenty trafiłyby do dziennika sudo i na listę procesów.
         zlecenie = json.dumps({"odczyt": nazwa, "parametry": parametry}, ensure_ascii=False).encode("utf-8") + b"\n"
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "zarzadzanie-odczyt", ARGUMENT_PARAMETROW]))
+        polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "zarzadzanie-odczyt", ARGUMENT_PARAMETROW]))
         try:
             wynik = self._uruchom(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, input=zlecenie, check=False)
         except subprocess.TimeoutExpired as blad:

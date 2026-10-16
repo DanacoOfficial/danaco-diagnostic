@@ -80,7 +80,7 @@ class MowaAsystenta:
         ustawienia = self._ustawienia()
         m = ustawienia.asystent.mowa
         sasiad = ustawienia.sasiad(m.ffmpeg_serwer) if m.ffmpeg_serwer else None
-        zdalny = FfmpegZdalny(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh) if sasiad is not None and sasiad.ssh else None
+        zdalny = FfmpegZdalny(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh, sasiad.ssh_konfiguracja) if sasiad is not None and sasiad.ssh else None
         with self._blokada:
             if self._klient is None or self._klient[0] != (m.google_klucz, m.ffmpeg, zdalny):
                 self._klient = ((m.google_klucz, m.ffmpeg, zdalny), self._fabryka_klienta(m.google_klucz, m.ffmpeg, ffmpeg_zdalny=zdalny))

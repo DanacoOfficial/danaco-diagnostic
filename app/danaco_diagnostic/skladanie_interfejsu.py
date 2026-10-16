@@ -28,7 +28,7 @@ KATALOGI_POZA_INTERFEJSEM = {"edytor", "terminal", "aplikacja", "zasoby"}
 # Pakiety na żądanie: widoki, które strona pobiera dopiero po wejściu na ich trasę (poza stroną główną; budżet bajtów strony, B5 planu części B).
 PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js",
-                   "komponenty/config-accounts/config-accounts.js", "komponenty/odwiedziny/odwiedziny.js"),
+                   "komponenty/config-accounts/config-accounts.js", "komponenty/config-dostepy/config-dostepy.js", "komponenty/odwiedziny/odwiedziny.js"),
     "hooki": ("komponenty/config-hooks/config-hooks.js",),
     # Obszary serwera ładowane po wejściu na nie: Danaco Too, Centrum napraw, Połączenia, Uwierzytelnienia i Automatyzacje (ocena kafla zostaje w programie głównym, w plikach *-ladowanie.js).
     "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/polaczenia/polaczenia.js",

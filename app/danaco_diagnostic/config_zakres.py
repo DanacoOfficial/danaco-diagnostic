@@ -18,7 +18,7 @@ from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "model-accounts")
+RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "model-accounts", "dostepy")
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
@@ -64,6 +64,25 @@ DOZWOLONE = {
     "limits": (re.compile("^" + re.escape(PLIK_LIMITOW) + r"\Z"),),
     "hook-rules": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in (PLIK_REGUL_HOOKOW, PLIK_POTRZEB_HOOKOW)),
     "model-accounts": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in PLIKI_KONT_MODELU),
+    # Ekran Dostępy (`dostepy_skutki`): model, ustawienia i ssh_config panelu, konta, rejestr i pliki kluczy, sudoers i dostęp SSH serwerów, manifest
+    # wdrożenia, straże kont, programy i jednostki automatów oraz profil miejsca asystenta. Katalogu secrets/ żaden wzorzec nie obejmuje.
+    "dostepy": tuple(re.compile(w) for w in (
+        r"^danaco-server-config/diagnostic/dostepy\.json\Z",
+        r"^danaco-server-config/diagnostic/[a-z0-9-]+/(?:ustawienia\.json|ssh_config(?:-[a-z0-9-]+)?)\Z",
+        r"^danaco-server-config/accounts/accounts\.tsv\Z",
+        r"^danaco-server-config/accounts/remote-commands\.tsv\Z",
+        r"^danaco-server-config/accounts/ssh/pc-access\.tsv\Z",
+        r"^danaco-server-config/accounts/ssh/(?:networks|hosts)\.tsv\Z",
+        r"^danaco-server-config/accounts/ssh/(?:keys|authorized-keys)\.tsv\Z",
+        r"^danaco-server-config/accounts/ssh/keys/[a-z0-9-]+\.pub\Z",
+        r"^danaco-server-config/accounts/[a-z0-9-]+/sudoers\.d/[a-z0-9-]+\Z",
+        r"^danaco-server-config/accounts/[a-z0-9-]+/ssh/sshd_config\.d/[0-9a-z-]+\.conf\Z",
+        r"^danaco-server-config/deploy/manifest\.tsv\Z",
+        r"^danaco-server-config/guards/accounts\.conf\Z",
+        r"^danaco-server-config/bin/[a-z0-9-]+\Z",
+        r"^danaco-server-config/systemd/[a-z0-9-]+/[a-z0-9-]+/[a-z0-9.-]+\.service\Z",
+        rf"^{KATALOG_MIEJSCA}/profile\.json\Z",
+    )),
 }
 
 

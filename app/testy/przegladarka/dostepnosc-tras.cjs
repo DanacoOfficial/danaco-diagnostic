@@ -19,7 +19,7 @@ const TRASY = [
   "#/serwer/danaco-nexus/zadania/danaco-aio-kopia.timer", "#/serwer/danaco-nexus/maszyny/linux-1", "#/serwer/danaco-nexus/sesje/7101-8101",
   "#/serwer/danaco-nexus/alarmy/" + encodeURIComponent("usluga:danaco-zapis-kontrola.service:ostrzezenie"), "#/serwer/danaco-nexus/pliki/" + encodeURIComponent("/srv/dane"),
   "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/strony", "#/poczta", "#/profil", "#/dodaj-serwer", "#/pomoc", "#/pomoc/slowniczek",
-  "#/wydania", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/danaco-config", "#/nie/ma/takiej",
+  "#/wydania", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/dostepy", "#/danaco-config", "#/nie/ma/takiej",
 ];
 const TRASY_TELEFONU = ["#/", "#/serwer/danaco-nexus", "#/serwer/danaco-nexus/polaczenia", "#/serwer/danaco-nexus/automatyzacje", "#/serwer/danaco-nexus/uwierzytelnienia",
   "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/centrum-napraw", "#/wydania", "#/danaco-config"];

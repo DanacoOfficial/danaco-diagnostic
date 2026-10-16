@@ -19,6 +19,15 @@ HASLO_PROBNE = "probne-haslo-123"
 PRZESTRZEN_HOSTA = "pid:[4026531836]"
 
 
+def model_dostepow_probny(**terminal: Any) -> Any:
+    """Model dostępów z wartości startowych programu (`diagnostic-config/dostepy.json`) ze zmienionymi polami terminala."""
+    from danaco_diagnostic import dostepy, dostepy_akcje
+
+    dane = json.loads(dostepy_akcje._tekst_startowy())
+    dane["terminal"].update(terminal)
+    return dostepy.z_danych(dane)
+
+
 def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
     dane: dict[str, Any] = {
         "serwer": "danaco-nexus",
@@ -44,6 +53,10 @@ def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
         },
     }
     dane.update(nadpisania)
+    asystent = dane.get("asystent")
+    if isinstance(asystent, dict) and asystent.get("wlaczony") and "uzytkownik" not in asystent:
+        # Konto asystenta nie ma wartości domyślnej w programie (ustawia je ekran Dostępy); testy podają konto próbne jawnie.
+        dane["asystent"] = {**asystent, "uzytkownik": "admin"}
     return z_slownika(dane)
 
 

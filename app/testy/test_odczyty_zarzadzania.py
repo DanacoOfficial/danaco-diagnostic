@@ -46,7 +46,7 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
 
         ustawienia = ustawienia_probne(self.katalog, sasiedzi=[
             {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "admin@danaco-server", "ssh_konto": "admin"},
-            {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "admin@x", "wylaczony": True}, {"serwer": "bez-ssh", "adresy": ["http://10.77.0.9:8960"]},
+            {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "admin@x", "ssh_konto": "admin", "wylaczony": True}, {"serwer": "bez-ssh", "adresy": ["http://10.77.0.9:8960"]},
         ])
         return oz.OdczytySerwerow(lambda: ustawienia, uruchom), wywolania
 

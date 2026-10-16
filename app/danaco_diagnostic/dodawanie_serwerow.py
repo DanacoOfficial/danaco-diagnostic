@@ -19,7 +19,7 @@ from typing import Any
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
 from .pliki import zapisz_atomowo
-from .sasiedzi import POLECENIE_STANU_SSH, ssh_jako
+from .sasiedzi import POLECENIE_STANU_SSH, ssh_do, ssh_jako
 from .ustawienia import NAZWA_SERWERA, Ustawienia, z_slownika
 from .uwierzytelnianie import BladAkcji
 
@@ -77,13 +77,15 @@ def _ostatni_blad(wyjscie: str) -> str:
 class DodawanieSerwerow:
     def __init__(
         self, ustawienia: Callable[[], Ustawienia], zmien_ustawienia: Callable[[Ustawienia], None], plik_ustawien: Path,
-        instalator: Path, konto_ssh: str = "admin", wykonaj: Wykonaj = _wykonaj, czekaj: Callable[[float], None] = time.sleep,
+        instalator: Path, konto_ssh: str | Callable[[], str | None] | None = None, wykonaj: Wykonaj = _wykonaj, czekaj: Callable[[float], None] = time.sleep,
     ) -> None:
+        """`konto_ssh` to konto tego serwera, którym panel łączy się z nowym serwerem (tekst albo funkcja czytająca je z ustawień); bez konta
+        dodawanie i odinstalowanie serwerów ze strony jest wyłączone (konto nie ma wartości domyślnej w kodzie)."""
         self._ustawienia = ustawienia
         self._zmien_ustawienia = zmien_ustawienia
         self.plik_ustawien = plik_ustawien
         self.instalator = instalator
-        self.konto_ssh = konto_ssh
+        self._konto_ssh = konto_ssh
         self._wykonaj = wykonaj
         self._czekaj = czekaj
         self._blokada = threading.Lock()
@@ -97,7 +99,16 @@ class DodawanieSerwerow:
         with self._blokada:
             return None if self._stan is None else dict(self._stan)
 
+    @property
+    def konto_ssh(self) -> str:
+        konto = self._konto_ssh() if callable(self._konto_ssh) else self._konto_ssh
+        if not konto:
+            raise BladAkcji("dodawanie-wylaczone", "Dodawanie i usuwanie serwerów ze strony jest wyłączone: w ustawieniach nie ma konta połączeń nowych serwerów "
+                                                   "(konto_dodawania_serwerow). Serwer dodaje się wtedy ręcznie.")
+        return konto
+
     def rozpocznij(self, tresc: Any, zrodlo: str) -> dict[str, Any]:
+        self.konto_ssh  # noqa: B018 — odmowa przed czymkolwiek, gdy dodawanie jest wyłączone
         nazwa, adres, konto = self._sprawdz_dane(tresc)
         with self._blokada:
             if self._stan is not None and self._stan["wynik"] == "trwa":
@@ -111,6 +122,7 @@ class DodawanieSerwerow:
         return stan
 
     def usun(self, tresc: Any, zrodlo: str) -> None:
+        self.konto_ssh  # noqa: B018 — odinstalowanie idzie tym samym kontem co dodawanie
         """Odinstalowuje program z serwera i zdejmuje go z listy; `"tylko_lista": true` pomija odinstalowanie
         (np. gdy serwer już nie istnieje albo nie odpowiada)."""
         nazwa = tresc.get("nazwa") if isinstance(tresc, dict) else None
@@ -122,7 +134,7 @@ class DodawanieSerwerow:
         if not tylko_lista:
             if not sasiad.ssh:
                 raise BladAkcji("odinstalowanie-nieudane", f"Serwer {nazwa} nie ma dostępu SSH, więc programu nie można z niego usunąć.")
-            kod, wyjscie = self._wykonaj(ssh_jako(sasiad.ssh_konto, sasiad.ssh, POLECENIE_ODINSTALOWANIA), LIMIT_INSTALACJI_S)
+            kod, wyjscie = self._wykonaj(ssh_do(sasiad, POLECENIE_ODINSTALOWANIA), LIMIT_INSTALACJI_S)
             if kod != 0:
                 komunikat = "Brak połączenia SSH z serwerem." if kod == 255 else _ostatni_blad(wyjscie)
                 dziennik.akcja("ostrzezenie", akcja="usuniecie-serwera", serwer=nazwa, zrodlo=zrodlo, wynik="blad", zdarzenie="wykonanie",

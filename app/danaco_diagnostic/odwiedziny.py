@@ -23,7 +23,7 @@ from .kontekst import SRODOWISKO_POLECEN
 from .odwiedziny_baza import Baza, polaczenie_odczytu
 from .odwiedziny_baza import NAZWA_PLIKU as NAZWA_BAZY
 from .odwiedziny_zbieranie import Zbieracz
-from .sasiedzi import ssh_jako
+from .sasiedzi import ssh_do
 from .search_console import Pobieranie, sprawdz_parametry, zestawienie
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -129,7 +129,7 @@ class Odwiedziny:
             # Drugi serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
             parametry = {**parametry, "adresy_wlasciciela": modul_adresow.wczytaj(ustawienia.katalog_odwiedzin)}
         # Parametry idą pierwszym wierszem standardowego wejścia: argumenty widać w dzienniku sudo i na liście procesów, a zawierają adresy właściciela i frazy z filtrów.
-        polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, "-"]))
+        polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, "-"]))
         wejscie = (json.dumps(parametry, ensure_ascii=False) + "\n").encode("utf-8")
         try:
             wynik = subprocess.run(polecenie, input=wejscie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, check=False)

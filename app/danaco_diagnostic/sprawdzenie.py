@@ -16,7 +16,7 @@ from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .mowa_zdalna import brakujace_pliki, mowa_zdalna
-from .sasiedzi import ssh_jako
+from .sasiedzi import ssh_do
 from .skladanie_interfejsu import zloz_szablon
 from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
 from .ustawienia import Ustawienia
@@ -223,7 +223,7 @@ def _ffmpeg(ust: Ustawienia) -> tuple[str, str]:
     sasiad = ust.sasiad(m.ffmpeg_serwer)
     if sasiad is None or not sasiad.ssh:
         return "UWAGA", f"Serwer ffmpeg {m.ffmpeg_serwer} nie ma na liście sąsiadów klucza ssh; rozpoznawanie przez Google nie zadziała."
-    polecenie = ssh_jako(sasiad.ssh_konto, sasiad.ssh, "command -v " + shlex.quote(m.ffmpeg))
+    polecenie = ssh_do(sasiad, "command -v " + shlex.quote(m.ffmpeg))
     try:
         wynik = subprocess.run(polecenie, capture_output=True, timeout=LIMIT_SPRAWDZENIA_ZDALNEGO_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
     except (OSError, subprocess.TimeoutExpired):

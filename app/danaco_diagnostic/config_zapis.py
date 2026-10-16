@@ -676,25 +676,30 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
 # --- wdrożenie na drugim serwerze --------------------------------------------------------------------------------------
 
 
+def pobierz_konfiguracje(u: Ustawienia) -> None:
+    """`git pull --ff-only` z repozytorium zdalnego publikacji (wołający trzyma blokadę zapisu); rozjechane klony to odmowa bez scalania."""
+    publikacja = u.danaco_config.publikacja
+    try:
+        kod, wyjscie = git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
+    except BladZrodla as blad:
+        raise BladAkcji("blad-wykonania", f"Pobranie konfiguracji: {blad}") from blad
+    if kod != 0:
+        tekst = wyjscie.lower()
+        if "fast-forward" in tekst or "diverg" in tekst:
+            raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma w repozytorium zdalnym, więc nie da się pobrać zmian bez scalania. Klony trzeba najpierw uzgodnić (robi to administrator).")
+        raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z repozytorium zdalnego: {ostatnie_wiersze(wyjscie)}")
+
+
 def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
     """Pobiera zmiany konfiguracji (`git pull --ff-only`) i składa miejsce na tym serwerze; błąd składania zostawia poprzednią konfigurację złożoną."""
     projekt, miejsce = rozbierz_miejsce(cel["miejsce"])
-    publikacja = u.danaco_config.publikacja
     with blokada_zapisu(u):
         # Oba istniejące układy: pobranie może przenieść miejsce z dawnego do nowego. Brakującego katalogu git nie umie sprawdzić
         # (ostrzeżenie zamiast pustego wyniku), a nie ma w nim czego sprawdzać.
         sciezki = [s for s in (katalog_miejsca_wzgledny(projekt, miejsce, uklad) for uklad in (UKLAD_DAWNY, UKLAD_NOWY)) if (u.danaco_config.korzen / s).is_dir()]
         for sciezka in sciezki or [katalog_miejsca_wzgledny(projekt, miejsce)]:
             sprawdz_stan_repozytorium(u, sciezka)
-        try:
-            kod, wyjscie = git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
-        except BladZrodla as blad:
-            raise BladAkcji("blad-wykonania", f"Pobranie konfiguracji: {blad}") from blad
-        if kod != 0:
-            tekst = wyjscie.lower()
-            if "fast-forward" in tekst or "diverg" in tekst:
-                raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma w repozytorium zdalnym, więc nie da się pobrać zmian bez scalania. Klony trzeba najpierw uzgodnić (robi to administrator).")
-            raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z repozytorium zdalnego: {ostatnie_wiersze(wyjscie)}")
+        pobierz_konfiguracje(u)
         try:
             kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", f"{projekt}/{miejsce}"], LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:

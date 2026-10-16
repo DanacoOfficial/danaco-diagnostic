@@ -59,7 +59,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -142,12 +142,17 @@ class BladUstawien(Exception):
 
 @dataclass(frozen=True)
 class Sasiad:
+    """Drugi serwer. `ssh_konto` to konto, którym panel łączy się z nim przez SSH (bez wartości domyślnej: wybiera je ekran Dostępy i zapisuje
+    w ustawieniach). Z `ssh_konfiguracja` (plik ssh_config z kontem i kluczem połączenia) ssh działa na koncie usługi z `-F` tego pliku, bez zmiany
+    konta; bez niego — dawna droga: ssh na koncie `ssh_konto` z jego `~/.ssh/config`."""
+
     serwer: str
     adresy: tuple[str, ...]
     ssh: str | None = None
-    ssh_konto: str = "admin"
+    ssh_konto: str = ""
     # Serwer wyłączony celowo: zostaje na liście, ale nie jest odpytywany i nie daje alarmów.
     wylaczony: bool = False
+    ssh_konfiguracja: str | None = None
 
 
 @dataclass(frozen=True)
@@ -294,14 +299,15 @@ class Mowa:
 class Asystent:
     """Asystent AI: Code CLI uruchamiany przez usługę według miejsca `miejsce` z danaco-config — program (przypięcie wersji), argumenty
     (model, wysiłek, narzędzia, MCP, limit kroków), zmienne i właściwości jednostki (konto, polityka, limit czasu) podaje polecenie
-    `code_cli polecenie <miejsce>`. Konto miejsca musi być równe `uzytkownik` (ustawienie asystenta; wartość startowa `admin` ma pełne `sudo` i SSH jak
-    właściciel; ścieżki domowe, klucze i `sudo` pochodzą z tego konta, więc zmiana konta to zmiana tego ustawienia, nie kodu). Katalog konfiguracji Claude Code (sesje rozmów) leży w `dane/asystent`.
+    `code_cli polecenie <miejsce>`. Konto miejsca musi być równe `uzytkownik` (ustawienie asystenta bez wartości domyślnej: wybiera je ekran Dostępy,
+    także `root` dla Danaco Official; ścieżki domowe, klucze i `sudo` pochodzą z tego konta, więc zmiana konta to zmiana tego ustawienia, nie kodu).
+    Katalog konfiguracji Claude Code (sesje rozmów) leży w `dane/asystent`.
 
     `tokeny` to katalog plików z tokenami kont Claude właściciela (po jednym na plik); usługa czyta tylko ich nazwy,
     a token przekazuje procesowi asystenta przez wejście, nie przez argumenty ani zmienne środowiska."""
 
     wlaczony: bool = False
-    uzytkownik: str = "admin"
+    uzytkownik: str = ""
     code_cli: Path = CODE_CLI_DOMYSLNY
     miejsce: str = MIEJSCE_ASYSTENTA_DOMYSLNE
     tokeny: Path = TOKENY_ASYSTENTA_DOMYSLNE
@@ -405,6 +411,8 @@ class Ustawienia:
     odwiedziny: Odwiedziny = field(default_factory=Odwiedziny)
     asystent: Asystent = field(default_factory=Asystent)
     danaco_config: DanacoConfig = field(default_factory=DanacoConfig)
+    # Konto tego serwera, którym panel łączy się z dodawanym serwerem (instalacja zdalna); brak = dodawanie serwerów ze strony wyłączone.
+    konto_dodawania_serwerow: str | None = None
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -688,8 +696,8 @@ def _sasiedzi(dane: Any) -> tuple[Sasiad, ...]:
         raise _blad("sasiedzi", "musi być listą")
     wynik = []
     for wpis in dane:
-        if not isinstance(wpis, dict) or set(wpis) - {"serwer", "adresy", "ssh", "ssh_konto", "wylaczony"}:
-            raise _blad("sasiedzi", "ma niepoprawny wpis (dozwolone: serwer, adresy, ssh, ssh_konto, wylaczony)")
+        if not isinstance(wpis, dict) or set(wpis) - {"serwer", "adresy", "ssh", "ssh_konto", "ssh_konfiguracja", "wylaczony"}:
+            raise _blad("sasiedzi", "ma niepoprawny wpis (dozwolone: serwer, adresy, ssh, ssh_konto, ssh_konfiguracja, wylaczony)")
         if not isinstance(wpis.get("wylaczony", False), bool):
             raise _blad("sasiedzi.wylaczony", "musi być wartością true albo false")
         serwer = _tekst(wpis, "serwer")
@@ -698,11 +706,17 @@ def _sasiedzi(dane: Any) -> tuple[Sasiad, ...]:
         adresy = wpis.get("adresy", [])
         if not isinstance(adresy, list):
             raise _blad("sasiedzi.adresy", "musi być listą adresów")
+        ssh = _tekst_lub_nic(wpis, "ssh", None)
+        # Konto połączenia nie ma wartości domyślnej: sąsiad z aliasem ssh musi je podać (ekran Dostępy), sąsiad bez ssh go nie potrzebuje.
+        ssh_konto = _tekst(wpis, "ssh_konto") if ssh is not None else (_tekst_lub_nic(wpis, "ssh_konto", None) or "")
+        if ssh_konto and not WZOR_UZYTKOWNIKA.match(ssh_konto):
+            raise _blad("sasiedzi.ssh_konto", f"zawiera niepoprawną nazwę konta „{ssh_konto}”")
         wynik.append(Sasiad(
             serwer=serwer,
             adresy=tuple(_adres_url("sasiedzi.adresy", a) for a in adresy),
-            ssh=_tekst_lub_nic(wpis, "ssh", None),
-            ssh_konto=_tekst(wpis, "ssh_konto", "admin"),
+            ssh=ssh,
+            ssh_konto=ssh_konto,
+            ssh_konfiguracja=str(_sciezka_lub_nic(wpis, "ssh_konfiguracja", None)) if wpis.get("ssh_konfiguracja") is not None else None,
             wylaczony=wpis.get("wylaczony", False),
         ))
     return tuple(wynik)
@@ -991,9 +1005,11 @@ def _asystent(dane: Any) -> Asystent:
     domyslny = Asystent()
     if not isinstance(dane.get("wlaczony", False), bool):
         raise _blad("asystent.wlaczony", "musi być wartością true albo false")
-    uzytkownik = _tekst(dane, "uzytkownik", domyslny.uzytkownik)
-    if not WZOR_UZYTKOWNIKA.match(uzytkownik) or uzytkownik == "root":
-        raise _blad("asystent.uzytkownik", "musi być nazwą konta, na którym działa asystent (nie root)")
+    uzytkownik = _tekst_lub_nic(dane, "uzytkownik", None) or ""
+    if uzytkownik and not WZOR_UZYTKOWNIKA.match(uzytkownik):
+        raise _blad("asystent.uzytkownik", "musi być nazwą konta, na którym działa asystent")
+    if dane.get("wlaczony", False) and not uzytkownik:
+        raise _blad("asystent.uzytkownik", "musi wskazać konto włączonego asystenta (ustawia je ekran Dostępy)")
     miejsce = _tekst(dane, "miejsce", domyslny.miejsce)
     if not WZOR_MIEJSCA_CODE_CLI.match(miejsce):
         raise _blad("asystent.miejsce", "musi być nazwą miejsca Code CLI w postaci projekt/miejsce")
@@ -1085,6 +1101,9 @@ def z_slownika(dane: Any) -> Ustawienia:
         raise _blad("email_wlasciciela", "musi być adresem e-mail")
     sasiedzi = _sasiedzi(dane.get("sasiedzi"))
     asystent = _asystent(dane.get("asystent"))
+    konto_dodawania = _tekst_lub_nic(dane, "konto_dodawania_serwerow", None)
+    if konto_dodawania is not None and not WZOR_UZYTKOWNIKA.match(konto_dodawania):
+        raise _blad("konto_dodawania_serwerow", "musi być nazwą konta albo null")
     for pole, serwer_mowy in (("ffmpeg_serwer", asystent.mowa.ffmpeg_serwer), ("mowa_serwer", asystent.mowa.mowa_serwer)):
         if serwer_mowy and not any(s.serwer == serwer_mowy and s.ssh and not s.wylaczony for s in sasiedzi):
             raise _blad(f"asystent.mowa.{pole}", f"wskazuje serwer „{serwer_mowy}”, którego nie ma na liście sąsiadów z kluczem ssh albo jest wyłączony")
@@ -1122,6 +1141,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         asystent=asystent,
         danaco_config=_danaco_config(dane.get("danaco_config")),
         konfiguracja_git=_konfiguracja_git(dane.get("konfiguracja_git")),
+        konto_dodawania_serwerow=konto_dodawania,
     )
 
 
