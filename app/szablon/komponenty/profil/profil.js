@@ -77,6 +77,33 @@ function zmienHasloWProfilu() {
   });
 }
 
+/* Wielkość tekstu całej strony: ustawienie tej przeglądarki (wszystkie rozmiary w stylach są w rem, więc skalują się razem). */
+const KLUCZ_WIELKOSCI_TEKSTU = "danaco-diagnostic-wielkosc-tekstu";
+const WIELKOSCI_TEKSTU = [["90", "Mniejszy (90%)"], ["100", "Standardowy (100%)"], ["112.5", "Większy (112,5%)"], ["125", "Duży (125%)"], ["137.5", "Bardzo duży (137,5%)"]];
+
+function wielkoscTekstu() {
+  try { const w = localStorage.getItem(KLUCZ_WIELKOSCI_TEKSTU); if (WIELKOSCI_TEKSTU.some(([v]) => v === w)) return w; } catch (_) { /* bez pamięci przeglądarki */ }
+  return "100";
+}
+
+export function zastosujWielkoscTekstu(wartosc) {
+  const w = wartosc || wielkoscTekstu();
+  document.documentElement.style.fontSize = w === "100" ? "" : w + "%";
+  if (wartosc) { try { localStorage.setItem(KLUCZ_WIELKOSCI_TEKSTU, wartosc); } catch (_) { /* bez pamięci przeglądarki */ } }
+}
+zastosujWielkoscTekstu();
+
+function blokWygladu() {
+  const biezaca = wielkoscTekstu();
+  return blok({ klucz: "profil-wyglad", tytul: "Wygląd" },
+    h("div", { klasa: "profil-formularz-profilu", klucz: "profil|form|wyglad" },
+      h("label", { for: "profil-wielkosc-tekstu" }, "Wielkość tekstu"),
+      h("select", { id: "profil-wielkosc-tekstu", klucz: "profil|wielkosc-tekstu", "aria-describedby": "profil-wielkosc-tekstu-opis",
+        onchange: (e) => { zastosujWielkoscTekstu(e.target.value); odswiezWidok(); } },
+        WIELKOSCI_TEKSTU.map(([v, opis]) => h("option", { value: v, selected: v === biezaca ? true : null, klucz: "wt|" + v }, opis))),
+      h("p", { klasa: "przyciszone", id: "profil-wielkosc-tekstu-opis" }, "Powiększa albo zmniejsza cały tekst strony i okna asystenta. Działa od razu i zostaje zapamiętane w tej przeglądarce.")));
+}
+
 export function widokProfil() {
   const pr = app.profil;
   pobierzProfil(false);
@@ -113,6 +140,7 @@ export function widokProfil() {
     s.biezaca ? null : przyciskProfilu("sesja-" + s.id, "Wyloguj", () => dzialanieProfilu("sesje", "/api/profil/sesja/wyloguj", { id: s.id }, () => "Urządzenie wylogowane."), { obrys: true, maly: true, opis: OPISY.przyciski.wylogujSesje }))));
   return Object.assign(naglowek, {
     tresc: [
+      blokWygladu(),
       blok({ klucz: "profil-haslo", tytul: "Hasło" }, formularzHasla),
       blok({ klucz: "profil-email", tytul: "Adres e-mail" }, formularzEmail),
       blok({ klucz: "profil-urzadzenia", tytul: "Urządzenia do logowania" }, listaUrzadzen, komunikatProfilu("urzadzenia"),
