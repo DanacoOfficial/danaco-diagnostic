@@ -404,7 +404,7 @@ class TestKontaNaDrugimSerwerze(PodstawaKont):
 
 class TestKontNieusuwalnych(PodstawaKont):
     def test_konta_projektow_i_programow_z_wykazu_kont_sa_krytyczne_przy_usuwaniu(self) -> None:
-        for nazwa in ("danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria", "danaco-official-agent", "danaco-pilot-mail-server", "danaco-programs", "danaco-code-cli-brama"):
+        for nazwa in ("danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria", "danaco-official-agent", "danaco-pilot-mail-server", "danaco-programs", "danaco-code-cli-gateway"):
             with self.subTest(konto=nazwa):
                 konto = SimpleNamespace(nazwa=nazwa, uid_liczba=1010)
                 self.assertIn("jest kontem właściciela albo usługi Danaco", ks.skutek_usuniecia_konta(self.u,konto))

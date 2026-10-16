@@ -33,7 +33,7 @@ KONTA_NIEUSUWALNE = (
     "root", "admin", "danaco-agent", "danaco-nexus", "danaco-diagnostic", "danaco-official-agent",
     "danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria",
     "danaco-pilot-mail-server", "danaco-pilot-aio", "danaco-pilot-mail", "danaco-pilot-lynx", "danaco-lex-database", "danaco-programs",
-    "danaco-code-cli-model-accounts", "danaco-code-cli-brama",
+    "danaco-code-cli-model-accounts", "danaco-code-cli-gateway",
 )
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")
