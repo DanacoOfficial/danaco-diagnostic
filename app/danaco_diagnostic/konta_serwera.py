@@ -30,9 +30,9 @@ UID_NOBODY = 65534
 KONTA_WLASCICIELA = ("root", "admin", "danaco-agent")
 # Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/accounts.tsv` repozytorium konfiguracji (etap F5.1).
 KONTA_NIEUSUWALNE = (
-    "root", "admin", "danaco-agent", "danaco-nexus", "danaco-diagnostic", "danaco-official-agent",
-    "danaco-pilot", "danaco-hub", "danaco-console", "danaco-e-kancelaria",
-    "danaco-pilot-mail-server", "danaco-pilot-aio", "danaco-pilot-mail", "danaco-pilot-lynx", "danaco-lex-database", "danaco-programs",
+    "root", "admin", "danaco-agent", "danaco-nexus-agent", "danaco-diagnostic", "danaco-official-agent",
+    "danaco-pilot-agent", "danaco-core-harvey", "danaco-hub", "danaco-console-agent", "danaco-e-kancelaria",
+    "danaco-pilot-mail-server", "danaco-aio-agent", "danaco-pilot-mail", "danaco-lynx-agent", "danaco-lex-database", "danaco-programs",
     "danaco-code-cli-model-accounts", "danaco-code-cli-gateway",
 )
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")

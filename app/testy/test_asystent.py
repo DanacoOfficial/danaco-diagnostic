@@ -1168,7 +1168,7 @@ class TestMowy(PodstawaAsystenta):
         self.assertEqual(polecenie[polecenie.index(str(self.python_mowy)):][:2], [str(self.python_mowy), "-I"])
         self.assertTrue(any(p.endswith("mowa_rozpoznawanie.py") for p in polecenie))
         self.assertIn(f"--unit=danaco-diagnostic-mowa-rozpoznawanie-{self.u.port}", polecenie)
-        self.assertIn("--uid=danaco-nexus", polecenie)
+        self.assertIn("--uid=danaco-nexus-agent", polecenie)
         self.assertNotIn(b"nagranie-probne", " ".join(polecenie).encode())
         wejscie = proces.stdin.getvalue()
         self.assertEqual(json.loads(wejscie.split(b"\n")[0])["jezyk"], "pl")
@@ -1413,7 +1413,7 @@ class TestMowy(PodstawaAsystenta):
         ukryte = next(w for w in wlasciwosci if w.startswith("InaccessiblePaths="))
         for sciezka in (*self.u.asystent.mowa.ukryte, self.u.asystent.tokeny):
             self.assertIn(f"-{sciezka}", ukryte)
-        self.assertEqual((polecenie[polecenie.index("--unit=danaco-diagnostic-mowa-probna")], f"--uid={self.u.asystent.mowa.uzytkownik}" in polecenie, f"--gid={self.u.asystent.mowa.uzytkownik}" in polecenie), ("--unit=danaco-diagnostic-mowa-probna", True, True))
+        self.assertEqual((polecenie[polecenie.index("--unit=danaco-diagnostic-mowa-probna")], f"--uid={self.u.asystent.mowa.uzytkownik}" in polecenie, f"--gid={self.u.asystent.mowa.uzytkownik}" in polecenie), ("--unit=danaco-diagnostic-mowa-probna", True, False))
         self.assertEqual(polecenie[-2:], ["/opt/program", "arg"])
         self.assertNotIn("--uid=root", polecenie)
 
@@ -1529,7 +1529,7 @@ class TestMowyNaSasiedzie(PodstawaAsystenta):
         self.assertEqual(self.asystent.mowa._zdalna(), None)
         self.proces(json.dumps({"tekst": "x", "czas_nagrania_s": 1.0}).encode())
         self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertIn("--uid=danaco-nexus", self.polecenie_zdalne())
+        self.assertIn("--uid=danaco-nexus-agent", self.polecenie_zdalne())
 
     def test_google_ma_pierwszenstwo_przed_mowa_na_sasiedzie(self) -> None:
         self.google.dostepny_ = True
@@ -1672,7 +1672,7 @@ class TestUstawienDlaAsystenta(unittest.TestCase):
         u = self.ustawienia()
         self.assertFalse(u.asystent.wlaczony)
         self.assertEqual((u.asystent.uzytkownik, u.asystent.miejsce, str(u.asystent.code_cli)), ("admin", "danaco-official/asystent", "/usr/local/sbin/danaco-code-cli"))
-        self.assertEqual(u.asystent.mowa.uzytkownik, "danaco-nexus")
+        self.assertEqual(u.asystent.mowa.uzytkownik, "danaco-nexus-agent")
         self.assertTrue(u.asystent.mowa.wlaczona)
 
     def test_odrzuca_konto_roota_i_zle_wartosci(self) -> None:

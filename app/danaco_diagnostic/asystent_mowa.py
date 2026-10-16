@@ -269,7 +269,7 @@ class MowaAsystenta:
             "InaccessiblePaths=" + " ".join(f"-{sciezka}" for sciezka in (*u.mowa.ukryte, u.tokeny)),
         ]
         polecenie = ["systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", f"--unit={jednostka}", f"--description=danaco-diagnostic: {jednostka}",
-                     f"--uid={u.mowa.uzytkownik}", f"--gid={u.mowa.uzytkownik}"]
+                     f"--uid={u.mowa.uzytkownik}"]  # grupa: główna grupa konta (po zmianie nazwy konta grupa ma dawną nazwę)
         for wlasciwosc in wlasciwosci:
             polecenie += ["-p", wlasciwosc]
         return [*polecenie, *program]

@@ -273,7 +273,7 @@ class Mowa:
     przy ustawionym `mowa_serwer` uruchamia je przez SSH sąsiad (bez jednostki lokalnej), a serwer bez programów Danaco niczego nie instaluje."""
 
     wlaczona: bool = True
-    uzytkownik: str = "danaco-nexus"
+    uzytkownik: str = "danaco-nexus-agent"
     ukryte: tuple[Path, ...] = (ETAPY_NEXUSA_1_0 / "production" / "nexus", ETAPY_NEXUSA_1_0 / "staging" / "nexus", Path("/danaco-nexus/danaco-user"), Path("/root"))
     google_klucz: Path = KLUCZ_GOOGLE_DOMYSLNY
     glos_domyslny: str = ""

@@ -50,7 +50,7 @@ OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
 DRZEWA_DANACO = frozenset({"danaco-projects", "danaco-cloud", "danaco-user"})
 KONTO_ZABRONIONE = frozenset({"klucze", "sekrety", "secrets", "claude.md"})
 WZOR_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-KONTO_USLUG_KLIENTOW = "danaco-nexus"
+KONTO_USLUG_KLIENTOW = "danaco-nexus-agent"
 PREFIKS_DANACO = "danaco-"
 GRUPY_UPRZYWILEJOWANE = frozenset({"sudo", "adm", "docker", "shadow", "disk", "lxd", "staff", "wheel", "kmem", "tty", "video", "input", "render", "kvm",
                                    "sgx", "clock", "crontab", "systemd-journal", "systemd-network", "systemd-resolve", "polkitd", "messagebus"})

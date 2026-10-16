@@ -214,7 +214,7 @@ def _potomkowie(korzen: Proces, dzieci: dict[int, list[Proces]]) -> list[Proces]
 
 
 def _rodzaj(p: Proces, po_pid: dict[int, Proces]) -> str:
-    if p.uzytkownik == "danaco-nexus" or "danaco-nexus" in p.cgroup:
+    if p.uzytkownik == "danaco-nexus-agent" or "danaco-nexus" in p.cgroup:
         return "nexus"
     biezacy = po_pid.get(p.ppid)
     for _ in range(64):
