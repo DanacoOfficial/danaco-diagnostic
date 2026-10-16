@@ -4,7 +4,7 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
-from . import config_accounts_akcje, config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, releases_actions, sesje_claude, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
+from . import config_accounts_akcje, config_akcje, config_hooks_akcje, config_wersje, dyski_szczegoly, fail2ban, konta_bezpieczenstwo, konta_serwera, kontenery_akcje, orders_actions, releases_actions, danaco_code_cli_sessions, synchronizacja, witryny_caddy, wstrzymanie_pakietow, wyciszenia_alarmow, zapora
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
@@ -14,7 +14,7 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(zapora.AKCJE, zapora),
     **dict.fromkeys(kontenery_akcje.AKCJE, kontenery_akcje),
     **dict.fromkeys(witryny_caddy.AKCJE, witryny_caddy),
-    **dict.fromkeys(sesje_claude.AKCJE, sesje_claude),
+    **dict.fromkeys(danaco_code_cli_sessions.AKCJE, danaco_code_cli_sessions),
     **dict.fromkeys(wstrzymanie_pakietow.AKCJE, wstrzymanie_pakietow),
     **dict.fromkeys(dyski_szczegoly.AKCJE, dyski_szczegoly),
     **dict.fromkeys(wyciszenia_alarmow.AKCJE, wyciszenia_alarmow),

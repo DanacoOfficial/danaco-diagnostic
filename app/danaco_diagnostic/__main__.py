@@ -189,6 +189,37 @@ def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) 
     return kod
 
 
+def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
+    """Tryb próbny usuwania sesji Code CLI (jako root): wykaz tego, co akcja `usun-sesje-claude` pozwoliłaby przenieść do kosza; nic nie zmienia."""
+    from . import danaco_code_cli_sessions
+    wynik = danaco_code_cli_sessions.proba_usuniecia(Kontekst(ustawienia))
+    if argumenty.json:
+        json.dump(wynik, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+        return 0
+    print(f"Serwer {wynik['serwer']}, {wynik['zebrano']}: tryb próbny usuwania sesji Code CLI (nic nie zostało usunięte).")
+    print(f"Dawny katalog sesji z ustawień: {wynik['katalog_sesji_ustawien']}")
+    print(f"Katalogi chronione (domy kont i katalogi asystentów): {len(wynik['chronione'])}")
+    for wpis in wynik["chronione"]:
+        print(f"  {wpis['sciezka']}  [{wpis['konto']}]")
+    sciezki = [s for w in wynik["do_usuniecia"] for s in w["sciezki"]]
+    katalogi = [w for w in wynik["do_usuniecia"] if w["katalog_sesji"]]
+    print(f"Do usunięcia byłoby: {len(wynik['do_usuniecia'])} sesji, {len(sciezki)} ścieżek (sesji z katalogiem sesji: {len(katalogi)}).")
+    for wpis in wynik["do_usuniecia"] if argumenty.all else katalogi:
+        print(f"  {wpis['klucz']}  [{wpis['konto']}]")
+        for sciezka in wpis["sciezki"]:
+            print(f"      {sciezka}")
+    if not argumenty.all:
+        print("  (sesje z samym transkryptem pominięte w wykazie; pełny wykaz: --all)")
+    print(f"Zablokowane teraz: {len(wynik['zablokowane'])}")
+    for wpis in wynik["zablokowane"]:
+        print(f"  {wpis['klucz']}  [{wpis['konto']}]: {wpis['powod']}")
+    print(f"Odrzucone jako niebędące sesją: {len(wynik['odrzucone'])}")
+    for wpis in wynik["odrzucone"]:
+        print(f"  {wpis['sciezka']}: {wpis['powod']}")
+    return 0
+
+
 def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     bledy = 0
     for poziom, tekst in sprawdz_instalacje(ustawienia):
@@ -225,6 +256,9 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     strona.add_argument("--do", help="zapisz stronę w podanym pliku zamiast w katalogu wyjścia")
     polecenia.add_parser("wykonaj-podpisane", help="wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)")
     polecenia.add_parser("sprawdz", help="samokontrola instalacji")
+    proba = polecenia.add_parser("code-cli-sessions-dry-run", help="tryb próbny usuwania sesji Code CLI: co trafiłoby do kosza, co jest chronione; nic nie zmienia")
+    proba.add_argument("--json", action="store_true", help="pełny wynik jako JSON")
+    proba.add_argument("--all", action="store_true", help="wypisz także sesje z samym transkryptem")
     polecenia.add_parser("koszty", help="agregacja kosztów sesji i agentów (transkrypty, limity, alarmy); uruchamia ją timer co 5 minut")
     pliki = polecenia.add_parser("pliki", help="operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)")
     pliki.add_argument("operacja", choices=("lista", "tekst", "zapisz", "katalog", "nazwa", "usun", "pobierz", "wyslij", "szukaj",
@@ -254,6 +288,7 @@ POLECENIA = {
     "strona": polecenie_strona,
     "wykonaj-podpisane": polecenie_wykonaj_podpisane,
     "sprawdz": polecenie_sprawdz,
+    "code-cli-sessions-dry-run": polecenie_code_cli_sessions_dry_run,
     "pliki": polecenie_pliki,
     "poczta": polecenie_poczta,
     "zadania-szczegoly": polecenie_zadania_szczegoly,

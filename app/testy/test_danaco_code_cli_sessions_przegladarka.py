@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import akcje, eksplorator, sesje_claude
+from danaco_diagnostic import akcje, eksplorator, danaco_code_cli_sessions
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.strona import wygeneruj
 
 from .podstawa import ustawienia_probne
 from .stan_probny import stan_zbiorczy, szczegoly_stron
-from .test_sesje_claude import postarz, rekord, zapisz_jsonl
+from .test_danaco_code_cli_sessions import postarz, rekord, zapisz_jsonl
 from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
 
 SCENARIUSZE_SESJI = Path(__file__).resolve().parent / "przegladarka" / "sesje-claude.cjs"
@@ -69,7 +69,7 @@ def _strony_przebiegu(k: Kontekst, klucz: str) -> dict[str, Any]:
         nazwa = f"{kierunek}|{'' if od is None else od}"
         if nazwa in strony:
             continue
-        strona = sesje_claude.odczytaj_przebieg(k, {"sesja": klucz, "kierunek": kierunek, **({} if od is None else {"od": od})})
+        strona = danaco_code_cli_sessions.odczytaj_przebieg(k, {"sesja": klucz, "kierunek": kierunek, **({} if od is None else {"od": od})})
         strony[nazwa] = strona
         if strona["jest_wczesniej"]:
             do_odczytu.append(("wstecz", strona["poczatek"]))
@@ -103,18 +103,18 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
                                                                         "timestamp": "2026-10-12T10:00:00Z"}])
             _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-12-aaaaaaaa", limit, LIMIT, README_SZABLON, cwd="/danaco-server/danaco-projects/mapa")
         postarz(baza)
-        with mock.patch.object(sesje_claude, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(sesje_claude, "_procesy_claude", return_value=[]), \
-                mock.patch.object(sesje_claude, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \
-                mock.patch.object(sesje_claude, "powod_aktywnosci", return_value=None), mock.patch.object(sesje_claude, "WPISY_NA_STRONE", 6):
+        with mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(danaco_code_cli_sessions, "_procesy_claude", return_value=[]), \
+                mock.patch.object(danaco_code_cli_sessions, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \
+                mock.patch.object(danaco_code_cli_sessions, "powod_aktywnosci", return_value=None), mock.patch.object(danaco_code_cli_sessions, "WPISY_NA_STRONE", 6):
             k = Kontekst(u)
-            lista = sesje_claude.odczytaj_liste(k, None)
+            lista = danaco_code_cli_sessions.odczytaj_liste(k, None)
             wyniki["listy"][serwer] = lista
             for sesja in lista["sesje"]:
                 klucz = sesja["klucz"]
-                wyniki["opisy"][klucz] = sesje_claude.odczytaj_opis(k, {"sesja": klucz})
+                wyniki["opisy"][klucz] = danaco_code_cli_sessions.odczytaj_opis(k, {"sesja": klucz})
                 wyniki["przebiegi"][klucz] = _strony_przebiegu(k, klucz)
                 if klucz != W_UZYCIU:
-                    wyniki["przygotowania"][klucz] = akcje._opis_przygotowania(*sesje_claude.przygotuj(k, u, sesje_claude.USUN, {"sesja": klucz}))
+                    wyniki["przygotowania"][klucz] = akcje._opis_przygotowania(*danaco_code_cli_sessions.przygotuj(k, u, danaco_code_cli_sessions.USUN, {"sesja": klucz}))
     return wyniki
 
 

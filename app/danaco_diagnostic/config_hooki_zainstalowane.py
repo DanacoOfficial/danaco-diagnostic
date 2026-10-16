@@ -18,7 +18,7 @@ import time
 from datetime import datetime
 from typing import Any
 
-from . import config_polityka, sesje_claude, config_zakres as z
+from . import config_polityka, danaco_code_cli_sessions, config_zakres as z
 from .config_zakres import SERWERY
 from .kontekst import Kontekst, iso
 from .ustawienia import Ustawienia
@@ -179,8 +179,8 @@ def statystyki(k: Kontekst, _parametry: Any = None, teraz: float | None = None) 
     grupy: dict[tuple[str, str], dict[str, Any]] = {}
     pliki = przyciete = 0
     czesciowe = False
-    for korzen in sesje_claude.korzenie_konfiguracji(k):
-        for _identyfikator, sciezka in sesje_claude._transkrypty(korzen):
+    for korzen in danaco_code_cli_sessions.korzenie_konfiguracji(k):
+        for _identyfikator, sciezka in danaco_code_cli_sessions._transkrypty(korzen):
             try:
                 if os.stat(sciezka, follow_symlinks=False).st_mtime < od:
                     continue

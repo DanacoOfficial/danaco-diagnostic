@@ -37,6 +37,12 @@ AKCJE = (USUN, ZAKONCZ)
 WZOR_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 WZOR_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 WZOR_KATALOGU_SESJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+# Nazwa katalogu sesji, jaką nadaje hook sesji: `<RRRR-MM-DD>-<pierwsze 8 znaków identyfikatora>`. Inny katalog nie jest sesją,
+# nawet gdy leży tam, gdzie sesje (15.10.2026 wykaz uznał za sesje domy kont, katalogi grup tożsamości i `admin/klucze`).
+WZOR_NAZWY_SESJI = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$")
+# Katalogi grup tożsamości w danaco-user (zakłada i kontroluje je danaco-account): grupują domy kont, nie są ani kontem, ani sesją.
+GRUPY_TOZSAMOSCI = ("danaco-official", "danaco-code-cli", "danaco-vm-remote")
+KATALOG_SESJI_KONTA = "sessions"
 ETYKIETY_KATEGORII = {
     "wlasciciel-aplikacja": "aplikacja Claude", "wlasciciel-terminal": "terminal", "podagent": "podagent", "asystent": "asystent diagnostyki",
     "aplikacja": "Code CLI aplikacji", "inne": "inne uruchomienie",
@@ -87,6 +93,8 @@ class Sesja:
     identyfikator: str | None = None
     katalog_sesji: str | None = None
     dane_sesji: dict[str, Any] = field(default_factory=dict)
+    # Ścieżka rzeczywista katalogu, w którym odnaleziono katalog sesji (dawny `<sesje>/<konto>` albo `<dom>/sessions/<projekt>[/<asystent>]`).
+    rodzic_sesji: str | None = None
     korzen: Korzen | None = None
     # Sesja przejęta z innego konta ma transkrypt w katalogach konfiguracji obu kont.
     korzenie: list[Korzen] = field(default_factory=list)
@@ -194,18 +202,90 @@ def _wpisy(katalog: str, limit: int) -> list[os.DirEntry[str]]:
         return []
 
 
-def _katalogi_sesji(u: Ustawienia) -> list[Sesja]:
-    wynik = []
+def domy_kont(konta: list[tuple[str, str]]) -> dict[str, str]:
+    """Ścieżki rzeczywiste katalogów chronionych → konto: domy z `getent passwd` i katalogi asystentów w katalogach grup tożsamości
+    (`danaco-code-cli/danaco-lex` bez wpisu w passwd); wszystkie zakłada i kontroluje danaco-account."""
+    domy: dict[str, str] = {}
+    for konto, dom in konta:
+        if dom.startswith("/") and dom != "/" and os.path.isdir(dom):
+            domy.setdefault(os.path.realpath(dom), konto)
+    for grupa in sorted({os.path.dirname(d) for d in domy if os.path.basename(os.path.dirname(d)) in GRUPY_TOZSAMOSCI}):
+        for wpis in _wpisy(grupa, MAKS_SESJI):
+            if wpis.is_dir(follow_symlinks=False) and WZOR_KONTA.fullmatch(wpis.name):
+                domy.setdefault(os.path.realpath(wpis.path), wpis.name)
+    return domy
+
+
+def powod_ochrony(sciezka: str, domy: dict[str, str]) -> str | None:
+    """Dlaczego wpisu nie wolno usunąć jako części sesji: to katalog grupy tożsamości albo dom konta (katalog asystentów), zawiera taki
+    katalog albo leży bezpośrednio w nim (`klucze`, `sessions`, `node_modules` domu). Sprawdzane po ścieżce rzeczywistej."""
+    rzeczywista = os.path.realpath(sciezka)
+    if os.path.basename(rzeczywista) in GRUPY_TOZSAMOSCI:
+        return f"{sciezka} to katalog grupy tożsamości (zarządza nim danaco-account), a nie sesja."
+    # Drzewo sesji (`sessions/`, `sessions/<projekt>/`, `sessions/<projekt>/<asystent>/`, dawne `sessions/<konto>/`) zostaje: do kosza idą
+    # wyłącznie katalogi pojedynczych sesji w nim, żeby kolejne sesje miały gdzie się zapisać.
+    czlony = rzeczywista.split("/")
+    if KATALOG_SESJI_KONTA in czlony[-3:] and not WZOR_NAZWY_SESJI.fullmatch(czlony[-1]):
+        return f"{sciezka} to katalog drzewa sesji (sessions/ albo jego podkatalog projektu), a nie pojedyncza sesja."
+    for dom, konto in domy.items():
+        if rzeczywista == dom:
+            return f"{sciezka} to katalog domowy konta {konto} (zarządza nim danaco-account), a nie sesja."
+        if dom.startswith(rzeczywista.rstrip("/") + "/"):
+            return f"{sciezka} zawiera katalog domowy konta {konto}, więc nie jest sesją."
+        if os.path.dirname(rzeczywista) == dom:
+            return f"{sciezka} leży bezpośrednio w katalogu domowym konta {konto} (konfiguracja konta), a nie w katalogu sesji."
+    return None
+
+
+def powod_odrzucenia_katalogu(sciezka: str, domy: dict[str, str]) -> str | None:
+    """Katalog sesji ma nazwę nadaną przez hook sesji i nie jest katalogiem chronionym."""
+    if not WZOR_NAZWY_SESJI.fullmatch(os.path.basename(sciezka)):
+        return f"{sciezka} nie ma nazwy katalogu sesji (<RRRR-MM-DD>-<identyfikator>), więc nie jest sesją."
+    return powod_ochrony(sciezka, domy)
+
+
+def _katalogi_sesji(u: Ustawienia, domy: dict[str, str]) -> tuple[list[Sesja], list[dict[str, str]]]:
+    """Katalogi sesji z dawnego wspólnego katalogu `<sesje>/<konto>/<data>-<id>/` i z układu W3 (P7.2)
+    `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/` (jak `katalogi_sesji` hooka sesji; podagenci leżą w katalogu rodzica).
+    Drugi wynik to katalogi odrzucone z powodem (pokazuje je tryb próbny)."""
+    wynik: list[Sesja] = []
+    odrzucone: list[dict[str, str]] = []
+    widziane: set[str] = set()
+
+    def dodaj(katalog: os.DirEntry[str], konto: str) -> None:
+        powod = powod_odrzucenia_katalogu(katalog.path, domy)
+        if powod:
+            odrzucone.append({"sciezka": katalog.path, "konto": konto, "powod": powod})
+            return
+        rzeczywista = os.path.realpath(katalog.path)
+        if rzeczywista in widziane:
+            return
+        widziane.add(rzeczywista)
+        dane = _wczytaj_json(os.path.join(katalog.path, "sesja.json"))
+        identyfikator = dane.get("session_id") if isinstance(dane.get("session_id"), str) and WZOR_UUID.fullmatch(dane["session_id"]) else None
+        wynik.append(Sesja(identyfikator or f"{konto}/{katalog.name}", konto, identyfikator, katalog.path, dane,
+                           rodzic_sesji=os.path.dirname(rzeczywista)))
+
     for konto in _wpisy(str(u.sesje), MAKS_SESJI):
         if not konto.is_dir(follow_symlinks=False) or not WZOR_KONTA.fullmatch(konto.name):
             continue
         for katalog in _wpisy(konto.path, MAKS_SESJI):
-            if not katalog.is_dir(follow_symlinks=False) or not WZOR_KATALOGU_SESJI.fullmatch(katalog.name):
+            if katalog.is_dir(follow_symlinks=False):
+                dodaj(katalog, konto.name)
+    for dom, konto in sorted(domy.items()):
+        for projekt in _wpisy(os.path.join(dom, KATALOG_SESJI_KONTA), MAKS_SESJI):
+            if not projekt.is_dir(follow_symlinks=False) or not WZOR_KATALOGU_SESJI.fullmatch(projekt.name):
                 continue
-            dane = _wczytaj_json(os.path.join(katalog.path, "sesja.json"))
-            identyfikator = dane.get("session_id") if isinstance(dane.get("session_id"), str) and WZOR_UUID.fullmatch(dane["session_id"]) else None
-            wynik.append(Sesja(identyfikator or f"{konto.name}/{katalog.name}", konto.name, identyfikator, katalog.path, dane))
-    return wynik
+            for wpis in _wpisy(projekt.path, MAKS_SESJI):
+                if not wpis.is_dir(follow_symlinks=False):
+                    continue
+                if WZOR_NAZWY_SESJI.fullmatch(wpis.name):
+                    dodaj(wpis, konto)
+                elif WZOR_KATALOGU_SESJI.fullmatch(wpis.name):
+                    for katalog in _wpisy(wpis.path, MAKS_SESJI):
+                        if katalog.is_dir(follow_symlinks=False) and WZOR_NAZWY_SESJI.fullmatch(katalog.name):
+                            dodaj(katalog, konto)
+    return wynik, odrzucone
 
 
 def _transkrypty(korzen: Korzen) -> Iterator[tuple[str, str]]:
@@ -221,7 +301,15 @@ def _transkrypty(korzen: Korzen) -> Iterator[tuple[str, str]]:
 
 def zbierz_sesje(k: Kontekst, tabela: list[Proces] | None = None) -> tuple[list[Sesja], list[Korzen]]:
     """Sesje zapisane: katalog sesji i transkrypty o tym samym identyfikatorze to jedna sesja."""
-    po_kluczu = {s.klucz: s for s in _katalogi_sesji(k.ustawienia)}
+    sesje_, korzenie, _ = _zbierz(k, domy_kont(_konta_systemu()), tabela)
+    return sesje_, korzenie
+
+
+def _zbierz(k: Kontekst, domy: dict[str, str], tabela: list[Proces] | None) -> tuple[list[Sesja], list[Korzen], list[dict[str, str]]]:
+    katalogi, odrzucone = _katalogi_sesji(k.ustawienia, domy)
+    po_kluczu: dict[str, Sesja] = {}
+    for s in katalogi:
+        po_kluczu.setdefault(s.klucz, s)
     korzenie = korzenie_konfiguracji(k, tabela)
     for korzen in korzenie:
         for identyfikator, sciezka in _transkrypty(korzen):
@@ -237,7 +325,7 @@ def zbierz_sesje(k: Kontekst, tabela: list[Proces] | None = None) -> tuple[list[
             obok = sciezka.removesuffix(".jsonl")
             if _katalog_bez_dowiazania(obok):
                 sesja.katalogi_transkryptow.append(obok)
-    return list(po_kluczu.values()), korzenie
+    return list(po_kluczu.values()), korzenie, odrzucone
 
 
 def klucz_sesji(wartosc: Any) -> str:
@@ -246,7 +334,7 @@ def klucz_sesji(wartosc: Any) -> str:
         return wartosc
     if isinstance(wartosc, str) and wartosc.count("/") == 1:
         konto, katalog = wartosc.split("/")
-        if WZOR_KONTA.fullmatch(konto) and WZOR_KATALOGU_SESJI.fullmatch(katalog) and katalog not in (".", ".."):
+        if WZOR_KONTA.fullmatch(konto) and WZOR_NAZWY_SESJI.fullmatch(katalog):
             return wartosc
     raise BladAkcji("zle-zadanie", "Sesję trzeba wskazać identyfikatorem albo katalogiem sesji (konto/katalog).")
 
@@ -727,22 +815,32 @@ def zasady_kosza(ustawienia: Ustawienia) -> eksplorator.ZasadyKosza:
 
 
 def _w_korzeniach(sciezka: str, sesja: Sesja, ustawienia: Ustawienia, rodzic: str | None = None) -> bool:
-    """Katalog sesji leży bezpośrednio w katalogu sesji swojego konta, a transkrypt i jego katalog — w katalogu projektu
-    w `projects` jednego z katalogów konfiguracji, w których znaleziono sesję (sprawdzane po ścieżce rzeczywistej katalogu nadrzędnego;
-    przy usuwaniu to ścieżka otwartego katalogu `rodzic`, żeby sprawdzenie dotyczyło tego samego katalogu, na którym idzie operacja)."""
-    otwarty = rodzic is not None
+    """Katalog sesji leży bezpośrednio w katalogu, w którym go odnaleziono (dawny katalog sesji konta albo katalog projektu w `sessions`
+    domu konta), a transkrypt i jego katalog — w katalogu projektu w `projects` jednego z katalogów konfiguracji, w których znaleziono
+    sesję (sprawdzane po ścieżce rzeczywistej katalogu nadrzędnego; przy usuwaniu to ścieżka otwartego katalogu `rodzic`, żeby
+    sprawdzenie dotyczyło tego samego katalogu, na którym idzie operacja; podmiana członu na dowiązanie po planie zmienia tę ścieżkę)."""
     rodzic = rodzic or os.path.realpath(os.path.dirname(sciezka))
     if sciezka == sesja.katalog_sesji:
-        # Otwarty katalog konta nie może być dowiązaniem: ścieżka rozwijana od nowa poszłaby za podmianą, a nie za otwartym katalogiem.
-        konto = os.path.join(os.path.realpath(str(ustawienia.sesje)), sesja.konto) if otwarty else os.path.realpath(os.path.join(str(ustawienia.sesje), sesja.konto))
-        return rodzic == konto
+        return sesja.rodzic_sesji is not None and rodzic == sesja.rodzic_sesji
     return any(os.path.dirname(rodzic) == os.path.join(r.katalog, "projects") for r in sesja.korzenie)
 
 
-def powod_aktywnosci(k: Kontekst, sesja: Sesja) -> str | None:
+def powod_odmowy_sciezki(sciezka: str, sesja: Sesja, domy: dict[str, str]) -> str | None:
+    """Ostatnia zapora przed koszem niezależna od tego, skąd wzięła się sesja: katalog sesji musi mieć nazwę katalogu sesji, a żadna ścieżka
+    nie może być domem konta, katalogiem grupy tożsamości ani wpisem leżącym bezpośrednio w domu konta."""
+    if sciezka == sesja.katalog_sesji:
+        return powod_odrzucenia_katalogu(sciezka, domy)
+    return powod_ochrony(sciezka, domy)
+
+
+def _zywe_sesje(k: Kontekst, tabela: list[Proces] | None = None) -> dict[Any, dict[str, Any]]:
+    tabela = procesy.odczytaj_tabele(k, z_pamiecia=False) if tabela is None else tabela
+    return porzadek.Sesje(k, porzadek.Drzewo.z_tabeli(tabela)).zywe
+
+
+def powod_aktywnosci(k: Kontekst, sesja: Sesja, zywe: dict[Any, dict[str, Any]] | None = None) -> str | None:
     """Dlaczego sesji nie wolno teraz usunąć: działa jej proces Claude albo przed chwilą coś zapisała."""
-    tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
-    zywe = porzadek.Sesje(k, porzadek.Drzewo.z_tabeli(tabela)).zywe
+    zywe = _zywe_sesje(k) if zywe is None else zywe
     for opis in zywe.values():
         if (sesja.identyfikator and opis["id"] == sesja.identyfikator) or (sesja.katalog_sesji and opis["katalog"] == sesja.katalog_sesji):
             return f"Sesja działa (proces Claude PID {opis['pid']}). Najpierw ją zakończ, a potem usuń."
@@ -752,22 +850,58 @@ def powod_aktywnosci(k: Kontekst, sesja: Sesja) -> str | None:
     return None
 
 
+def _sprawdz_sciezki(sesja: Sesja, ustawienia: Ustawienia, domy: dict[str, str], kosz: eksplorator.ZasadyKosza) -> list[str]:
+    sciezki = sesja.sciezki
+    if not sciezki:
+        raise BladAkcji("cel-zmienil-sie", "Ta sesja nie ma już plików na dysku. Odśwież listę sesji.")
+    ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
+    for sciezka in sciezki:
+        powod = powod_odmowy_sciezki(sciezka, sesja, domy)
+        if powod:
+            raise BladAkcji("cel-niedozwolony", f"{powod} Ta strona go nie usunie.")
+        if not _w_korzeniach(sciezka, sesja, ustawienia):
+            raise BladAkcji("cel-niedozwolony", f"{sciezka} leży poza katalogami sesji i konfiguracji Claude, więc ta strona go nie usunie.")
+        if not (ma_kosz and kosz.do_kosza(sciezka)):
+            raise BladAkcji("cel-niedozwolony", f"{sciezka} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona usuwa sesje tylko do kosza.")
+    return sciezki
+
+
 def _plan_usuniecia(k: Kontekst, ustawienia: Ustawienia, klucz: str) -> tuple[Sesja, dict[str, Any], list[str]]:
     sesja = znajdz(k, klucz)
     powod = powod_aktywnosci(k, sesja)
     if powod:
         raise BladAkcji("cel-niedozwolony", powod)
-    sciezki = sesja.sciezki
-    if not sciezki:
-        raise BladAkcji("cel-zmienil-sie", "Ta sesja nie ma już plików na dysku. Odśwież listę sesji.")
-    kosz = zasady_kosza(ustawienia)
-    ma_kosz = kosz.program is not None and os.access(kosz.program, os.X_OK)
-    for sciezka in sciezki:
-        if not _w_korzeniach(sciezka, sesja, ustawienia):
-            raise BladAkcji("cel-niedozwolony", f"{sciezka} leży poza katalogami sesji i konfiguracji Claude, więc ta strona go nie usunie.")
-        if not (ma_kosz and kosz.do_kosza(sciezka)):
-            raise BladAkcji("cel-niedozwolony", f"{sciezka} nie trafiłby do kosza na serwerze {ustawienia.serwer}, a ta strona usuwa sesje tylko do kosza.")
+    sciezki = _sprawdz_sciezki(sesja, ustawienia, domy_kont(_konta_systemu()), zasady_kosza(ustawienia))
     return sesja, opisz(sesja), sciezki
+
+
+def proba_usuniecia(k: Kontekst) -> dict[str, Any]:
+    """Tryb próbny akcji `usun-sesje-claude` dla wszystkich sesji naraz: które sesje strona pozwoliłaby usunąć i jakie ścieżki trafiłyby
+    do kosza, których teraz nie (z powodem), oraz katalogi odrzucone jako niebędące sesją. Niczego nie usuwa ani nie zmienia."""
+    u = k.ustawienia
+    tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
+    domy = domy_kont(_konta_systemu())
+    lista, korzenie, odrzucone = _zbierz(k, domy, tabela)
+    zywe = _zywe_sesje(k, tabela)
+    kosz = zasady_kosza(u)
+    do_usuniecia, zablokowane = [], []
+    for sesja in sorted(lista, key=lambda s: (s.konto, s.klucz)):
+        wpis = {"klucz": sesja.klucz, "konto": sesja.konto, "katalog_sesji": sesja.katalog_sesji, "sciezki": sesja.sciezki}
+        try:
+            powod = powod_aktywnosci(k, sesja, zywe)
+            if powod:
+                raise BladAkcji("cel-niedozwolony", powod)
+            _sprawdz_sciezki(sesja, u, domy, kosz)
+        except BladAkcji as blad:
+            zablokowane.append({**wpis, "powod": blad.komunikat})
+            continue
+        do_usuniecia.append(wpis)
+    return {
+        "serwer": u.serwer, "zebrano": iso(time.time()), "katalog_sesji_ustawien": str(u.sesje),
+        "chronione": [{"sciezka": d, "konto": n} for d, n in sorted(domy.items())],
+        "korzenie": [{"katalog": r.katalog, "konto": r.konto, "rodzaj": r.rodzaj} for r in korzenie],
+        "do_usuniecia": do_usuniecia, "zablokowane": zablokowane, "odrzucone": odrzucone,
+    }
 
 
 ETYKIETY_SCIEZEK = (("katalog_sesji", "Katalog sesji"), ("transkrypty", "Transkrypt"), ("katalogi_transkryptow", "Pliki transkryptu"))
@@ -877,7 +1011,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     )
 
 
-def _usun_do_kosza(sciezka: str, sesja: Sesja, ustawienia: Ustawienia, kosz: eksplorator.ZasadyKosza) -> None:
+def _usun_do_kosza(sciezka: str, sesja: Sesja, ustawienia: Ustawienia, kosz: eksplorator.ZasadyKosza, domy: dict[str, str]) -> None:
     """Katalog nadrzędny jest otwierany raz: sprawdzenie, że leży w katalogach sesji i konfiguracji Claude, i przeniesienie wpisu do kosza
     dotyczą tego samego katalogu, więc zamiana jego członu na dowiązanie po planie nie skieruje usunięcia do cudzego katalogu."""
     with contextlib.ExitStack() as stos:
@@ -889,6 +1023,8 @@ def _usun_do_kosza(sciezka: str, sesja: Sesja, ustawienia: Ustawienia, kosz: eks
             raise
         if not _w_korzeniach(sciezka, sesja, ustawienia, rodzic.rzeczywista):
             raise BladAkcji("cel-zmienil-sie", f"{sciezka} leży teraz poza katalogami sesji i konfiguracji Claude, więc ta strona go nie usunie.")
+        if powod := powod_ochrony(os.path.join(rodzic.rzeczywista, os.path.basename(sciezka)), domy):
+            raise BladAkcji("cel-niedozwolony", f"{powod} Ta strona go nie usunie.")
         eksplorator.usun_wpis(rodzic, os.path.basename(sciezka), kosz, sciezka=sciezka)
 
 
@@ -897,10 +1033,11 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         return _zakoncz(k, cel)
     sesja, opis, sciezki = _plan_usuniecia(k, ustawienia, cel["sesja"])
     kosz = zasady_kosza(ustawienia)
+    domy = domy_kont(_konta_systemu())
     usuniete = []
     for sciezka in sciezki:
         try:
-            _usun_do_kosza(sciezka, sesja, ustawienia, kosz)
+            _usun_do_kosza(sciezka, sesja, ustawienia, kosz, domy)
         except eksplorator.BladPliku as blad:
             juz = f" Do kosza trafiły już: {', '.join(usuniete)}." if usuniete else ""
             raise BladAkcji("blad-wykonania", f"Nie udało się przenieść {sciezka} do kosza: {blad.komunikat}{juz}") from blad

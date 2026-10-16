@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import dyski_szczegoly, eksplorator, konta_bezpieczenstwo, kosz_wpisy, sesje_claude
+from danaco_diagnostic import dyski_szczegoly, eksplorator, konta_bezpieczenstwo, kosz_wpisy, danaco_code_cli_sessions
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -618,7 +618,7 @@ class TestZasadSerwera(PodstawaKosza):
     def test_usuwanie_z_pomiaru_konta_i_sesji_dostaje_reguly_z_koszami(self) -> None:
         """Bez tożsamości koszy `odmow_kosza` nie widzi kosza, a usunięcie przez próbkę nie sprawdzi, że wpis trafił do kosza."""
         ustawienia = ustawienia_probne(self.katalog, rm_kosz=str(self.nakladka))
-        for modul in (dyski_szczegoly, konta_bezpieczenstwo, sesje_claude):
+        for modul in (dyski_szczegoly, konta_bezpieczenstwo, danaco_code_cli_sessions):
             with self.subTest(modul=modul.__name__):
                 zasady = modul.zasady_kosza(ustawienia)
                 self.assertEqual(zasady.program, self.nakladka)

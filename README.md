@@ -245,10 +245,10 @@ pokazują), wynik (Wykonano, Wykonano częściowo, Odmowa, Błąd), cel i źród
 
 ### Sesje Claude (obszar „Sesje Claude”)
 
-Pełny obraz sesji obu serwerów w jednej tabeli (`sesje_claude.py`, odczyt `sesje-claude` na każdym serwerze, na drugim przez SSH).
+Pełny obraz sesji obu serwerów w jednej tabeli (`danaco_code_cli_sessions.py`, odczyt `sesje-claude` na każdym serwerze, na drugim przez SSH).
 Procesy Claude wszystkich kont pochodzą ze stanu serwera (`sesje.claude[]`, z rodzajem: aplikacja Claude i terminal właściciela, podagent,
 asystent diagnostyki, Code CLI aplikacji z miejscem projektu — rozpoznawany po programie `code-cli/bin/claude-*` — i inne). Sesje zapisane
-to katalogi sesji kont (`<sesje>/<konto>/<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
+to katalogi sesji (dawny wspólny `<sesje>/<konto>/<data>-<id>/` i układ W3 `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
 kont z `passwd`, konfiguracja asystenta, profile z `konfiguracje_claude` i `CLAUDE_CONFIG_DIR` działających procesów (czytane jako root).
 Sesja zapisana i jej proces (ten sam identyfikator) to jeden wiersz: tytuł (tytuł nadany w aplikacji, nazwa, cel z README, pierwsze pytanie),
 cel, katalog projektu, stan (aktywna, bezczynna, zapisana), rodzaj, konto, serwer, ostatnia aktywność, rozmiar na dysku (twarde dowiązania
@@ -259,6 +259,7 @@ polecenia przejęcia do skopiowania (`danaco-session-takeover <id> --uruchom`, t
 z maskowaniem sekretów, odczyt `sesja-opis`) i przebieg rozmowy (odczyt `sesja-przebieg`: pytania, odpowiedzi, wywołania narzędzi skrótowo,
 wyniki skrócone do 400 znaków, maskowanie sekretów, strony po 60 wpisów liczone od pozycji w pliku w obie strony, okno najwyżej 4 MiB, wpis
 dłuższy pomijany z informacją). Strona wskazuje sesję kluczem (identyfikator albo `konto/katalog`), nigdy ścieżką.
+Usuwanie do kosza (`usun-sesje-claude`) obejmuje wyłącznie katalogi pojedynczych sesji o nazwie `<RRRR-MM-DD>-<8 znaków identyfikatora>` i ich transkrypty. Chronione są domy kont z `passwd`, katalogi asystentów i grup tożsamości (`danaco-official`, `danaco-code-cli`, `danaco-vm-remote`; zarządza nimi danaco-account), wpisy leżące bezpośrednio w domu konta i samo drzewo `sessions/` z katalogami projektów, żeby kolejne sesje miały gdzie się zapisać (zabezpieczenie po zdarzeniu z 15.10.2026, gdy ustawienie `sesje` wskazywało `danaco-user`). Tryb próbny bez zmian na dysku: `sudo danaco-diagnostic code-cli-sessions-dry-run [--json] [--all]` — sesje do usunięcia ze ścieżkami, zablokowane z powodem, katalogi odrzucone jako niebędące sesją i lista katalogów chronionych.
 
 ### Opis usług i porządek procesów (powiązanie z sesjami)
 Strona odpowiada na pytania „co to jest, do którego projektu należy, czy to ważne i czy ktoś jeszcze tego używa”.

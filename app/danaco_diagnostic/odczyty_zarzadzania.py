@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, sesje_claude, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
+from . import aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_jako
 from .ustawienia import Ustawienia
@@ -27,9 +27,9 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     "montowania": dyski_szczegoly.odczytaj_montowania,
     "pomiar-start": dyski_szczegoly.rozpocznij_pomiar,
     "pomiar-wynik": dyski_szczegoly.odczytaj_wynik_pomiaru,
-    "sesje-claude": sesje_claude.odczytaj_liste,
-    "sesja-opis": sesje_claude.odczytaj_opis,
-    "sesja-przebieg": sesje_claude.odczytaj_przebieg,
+    "sesje-claude": danaco_code_cli_sessions.odczytaj_liste,
+    "sesja-opis": danaco_code_cli_sessions.odczytaj_opis,
+    "sesja-przebieg": danaco_code_cli_sessions.odczytaj_przebieg,
     witryny_caddy.CADDY_SPRAWDZENIE: witryny_caddy.sprawdz_ustawienia,
     "strona-sprawdzenie": strony_na_zadanie.sprawdz_teraz,
     "kopie-sesje": kopie.odczytaj_sesje,

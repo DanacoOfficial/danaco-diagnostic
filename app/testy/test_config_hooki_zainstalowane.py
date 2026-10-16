@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import config_hooki_zainstalowane as hz
-from danaco_diagnostic import sesje_claude
+from danaco_diagnostic import danaco_code_cli_sessions
 
 POLITYKA = {"hooks": {
     "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "/usr/local/sbin/danaco-guard-hook narzedzie", "timeout": 15}]}],
@@ -96,7 +96,7 @@ class TestStatystyk(unittest.TestCase):
         stary.write_text(self.wpis("hook_success", "/usr/local/sbin/danaco-work-hook stop", "Stop", 10) + "\n", encoding="utf-8")
         os.utime(stary, (self.teraz - 3 * 86400, self.teraz - 3 * 86400))
         k = SimpleNamespace(ustawienia=SimpleNamespace(serwer="danaco-server"))
-        with mock.patch.object(sesje_claude, "korzenie_konfiguracji", return_value=[sesje_claude.Korzen(str(self.korzen), "admin", "dom")]):
+        with mock.patch.object(danaco_code_cli_sessions, "korzenie_konfiguracji", return_value=[danaco_code_cli_sessions.Korzen(str(self.korzen), "admin", "dom")]):
             wynik = hz.statystyki(k, None, self.teraz)
         grupy = {(g["program"], g["zdarzenie"]): g for g in wynik["grupy"]}
         self.assertEqual(set(grupy), {("danaco-guard-hook", "PreToolUse"), ("danaco-post-write-hook", "PostToolUse")})
@@ -104,7 +104,7 @@ class TestStatystyk(unittest.TestCase):
         self.assertEqual((straz["wywolania"], straz["ok"], straz["blokady"], straz["bledy"], straz["czas_ms_sredni"], straz["czas_ms_maks"]), (2, 1, 1, 0, 20, 30))
         self.assertEqual((grupy[("danaco-post-write-hook", "PostToolUse")]["bledy"], grupy[("danaco-post-write-hook", "PostToolUse")]["blokady"]), (1, 1))
         self.assertEqual((wynik["pliki"], wynik["czesciowe"], wynik["serwer"]), (1, False, "danaco-server"))
-        with mock.patch.object(sesje_claude, "korzenie_konfiguracji", side_effect=AssertionError("drugi odczyt bez pamięci")):
+        with mock.patch.object(danaco_code_cli_sessions, "korzenie_konfiguracji", side_effect=AssertionError("drugi odczyt bez pamięci")):
             self.assertIs(hz.statystyki(k, None, self.teraz + 10), wynik)
 
 
