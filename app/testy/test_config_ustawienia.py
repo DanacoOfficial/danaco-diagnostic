@@ -1,6 +1,7 @@
 """Ustawienia zakładki Danaco Config (`danaco_config`): wartości domyślne, ścieżki pochodne i odrzucanie niepoprawnych pól."""
 
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
@@ -33,6 +34,21 @@ class TestUstawienConfig(unittest.TestCase):
         self.assertEqual((c.korzen, c.magazyn, c.katalogi_kodu), (Path("/x/danaco-config"), Path("/x/code-cli"), (Path("/x/projekty"), Path("/y"))))
         self.assertEqual((c.przechwytywanie, c.retencja_dni, c.poziom_alarmow), (False, 7, "informacja"))
         self.assertEqual((c.publikacja.wlaczona, c.publikacja.zdalne, c.publikacja.gh_config_dir), (True, "github", Path("/x/gh")))
+
+    def test_klucz_ssh_publikacji_to_poswiadczenia_i_git_ssh_command(self) -> None:
+        u = ustawienia(publikacja={"wlaczona": True, "klucz_ssh": "/etc/danaco/secrets/klucz repo"})
+        c = u.danaco_config
+        self.assertEqual((c.publikacja.klucz_ssh, c.publikacja.poswiadczenia), (Path("/etc/danaco/secrets/klucz repo"), True))
+        self.assertFalse(ustawienia(publikacja={"wlaczona": True}).danaco_config.publikacja.poswiadczenia)
+        with self.assertRaises(BladUstawien):
+            ustawienia(publikacja={"klucz_ssh": "wzgledny"})
+        from danaco_diagnostic import config_git
+        wywolania = []
+        with mock.patch.object(config_git.git_repozytorium, "otworz_repozytorium", return_value=object()), mock.patch.object(config_git.git_repozytorium, "uruchom", side_effect=lambda *a, **k: wywolania.append(k) or mock.Mock(returncode=0, stdout=b"", stderr=b"")):
+            config_git.git(u, "push", "origin", "HEAD:refs/heads/main", siec=True)
+        self.assertEqual(wywolania[0]["srodowisko"]["GIT_SSH_COMMAND"],
+                         "ssh -i '/etc/danaco/secrets/klucz repo' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes")
+        self.assertIn("core.sshCommand=ssh", wywolania[0]["ustawienia"], "core.sshCommand z repozytorium nadal pominięte (środowisko ma pierwszeństwo)")
 
     def test_niepoprawne_wartosci_sa_odrzucone(self) -> None:
         zle = [

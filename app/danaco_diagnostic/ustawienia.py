@@ -102,7 +102,7 @@ DANACO_CONFIG_POLA = {
     "korzen", "magazyn", "program", "katalogi_kodu", "przechwytywanie", "co_ile_skanu_kodu_s", "retencja_dni", "poziom_alarmow",
     "znaczniki_prob", "publikacja",
 }
-PUBLIKACJA_POLA = {"wlaczona", "zdalne", "galaz", "gh_config_dir"}
+PUBLIKACJA_POLA = {"wlaczona", "zdalne", "galaz", "gh_config_dir", "klucz_ssh"}
 POZIOMY_ALARMOW_CONFIG = ("krytyczny", "ostrzezenie", "informacja", "wylaczone")
 WZOR_NAZWY_GIT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$")
 WZOR_UZYTKOWNIKA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
@@ -326,6 +326,12 @@ class Publikacja:
     galaz: str = "main"
     # Katalog konfiguracji `gh` z poświadczeniami konta, które może pisać do repozytorium (pomocnik `gh auth git-credential`).
     gh_config_dir: Path | None = None
+    # Klucz SSH repozytorium zdalnego (klucz wdrożeniowy z zapisem), czytelny dla konta usługi: dla zdalnego adresu ssh (git@github.com:…).
+    klucz_ssh: Path | None = None
+
+    @property
+    def poswiadczenia(self) -> bool:
+        return self.gh_config_dir is not None or self.klucz_ssh is not None
 
 
 @dataclass(frozen=True)
@@ -1040,7 +1046,7 @@ def _publikacja(dane: Any) -> Publikacja:
             raise _blad(f"danaco_config.publikacja.{pole}", "musi być nazwą zdalnego repozytorium albo gałęzi git")
     return Publikacja(
         wlaczona=dane.get("wlaczona", False), zdalne=_tekst(dane, "zdalne", domyslna.zdalne), galaz=_tekst(dane, "galaz", domyslna.galaz),
-        gh_config_dir=_sciezka_lub_nic(dane, "gh_config_dir", None),
+        gh_config_dir=_sciezka_lub_nic(dane, "gh_config_dir", None), klucz_ssh=_sciezka_lub_nic(dane, "klucz_ssh", None),
     )
 
 

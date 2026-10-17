@@ -4,12 +4,14 @@ Wszystkie polecenia idą przez wspólny moduł `git_repozytorium` (jedno miejsce
 repozytorium z filtrami, sterownikami scalania albo programami różnic w `.git/config` jest odrzucane, a git dostaje konfigurację tylko z wiersza
 poleceń (bez haków, monitora systemu plików i zewnętrznych programów różnic). Wyjście zawiera stdout i stderr, bo to stderr tłumaczy odmowę gita.
 Polecenia sieciowe (`push`, `pull`) dodatkowo zastępują pomocnika poświadczeń z `.git/config` i program podawania haseł; poświadczenia GitHuba
-(`gh auth git-credential`) idą wyłącznie z katalogu konfiguracji `gh` z ustawienia `danaco_config.publikacja.gh_config_dir`.
+(`gh auth git-credential`) idą wyłącznie z katalogu konfiguracji `gh` z ustawienia `danaco_config.publikacja.gh_config_dir`, a klucz SSH (zdalne
+`git@…`) wyłącznie z ustawienia `danaco_config.publikacja.klucz_ssh` (GIT_SSH_COMMAND; `core.sshCommand` z repozytorium jest pomijane).
 """
 
 import contextlib
 import fcntl
 import os
+import shlex
 import re
 from collections.abc import Iterator
 
@@ -101,9 +103,15 @@ def git(u: Ustawienia, *argumenty: str, limit_s: float = LIMIT_GIT_S, tozsamosc:
     if siec:
         ustawienia = USTAWIENIA_SIECI
         gh = u.danaco_config.publikacja.gh_config_dir
+        srodowisko = {}
         if gh:
             ustawienia += (f"credential.helper={POMOCNIK_POSWIADCZEN_GH}",)
-            srodowisko = {"GH_CONFIG_DIR": str(gh)}
+            srodowisko["GH_CONFIG_DIR"] = str(gh)
+        klucz = u.danaco_config.publikacja.klucz_ssh
+        if klucz:
+            # GIT_SSH_COMMAND ma pierwszeństwo przed core.sshCommand (git-config(1)); host sprawdzany w /etc/ssh/ssh_known_hosts, bez pytań.
+            srodowisko["GIT_SSH_COMMAND"] = f"ssh -i {shlex.quote(str(klucz))} -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+        srodowisko = srodowisko or None
     autor = git_repozytorium.Autor(*tozsamosc) if tozsamosc else git_repozytorium.Autor("Danaco Config", "noreply@danaco-group.pl")
     with contextlib.ExitStack() as stos:
         try:

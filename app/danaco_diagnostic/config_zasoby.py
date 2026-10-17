@@ -512,8 +512,8 @@ def stan_publikacji(u: Ustawienia) -> dict[str, Any]:
     powody = []
     if not publikacja.wlaczona:
         powody.append("Publikacja jest wyłączona w ustawieniach usługi.")
-    elif publikacja.gh_config_dir is None:
-        powody.append("Brak katalogu z poświadczeniami do wysyłania zmian (ustawienie gh_config_dir).")
+    elif not publikacja.poswiadczenia:
+        powody.append("Brak poświadczeń do wysyłania zmian (ustawienie klucz_ssh albo gh_config_dir).")
     if za:
         powody.append(f"Repozytorium zdalne ma {za} nowszych zatwierdzeń niż ten serwer, więc wysłanie zostałoby odrzucone.")
     if cudze:
@@ -522,6 +522,6 @@ def stan_publikacji(u: Ustawienia) -> dict[str, Any]:
         powody.append("Nie da się porównać tego serwera z repozytorium zdalnym (brak lokalnej kopii gałęzi zdalnej).")
     return {
         "serwer": u.serwer, "serwer_zapisu": u.serwer_akcji, "ten_serwer_zapisuje": u.serwer_wydaje_polecenia, "wlaczona": publikacja.wlaczona, "zdalne": publikacja.zdalne,
-        "galaz": publikacja.galaz, "poswiadczenia": publikacja.gh_config_dir is not None, "przed": przed, "za": za, "cudze_niewyslane": len(cudze), "powody": powody,
-        "gotowa": publikacja.wlaczona and publikacja.gh_config_dir is not None and not za and not cudze and przed is not None,
+        "galaz": publikacja.galaz, "poswiadczenia": publikacja.poswiadczenia, "przed": przed, "za": za, "cudze_niewyslane": len(cudze), "powody": powody,
+        "gotowa": publikacja.wlaczona and publikacja.poswiadczenia and not za and not cudze and przed is not None,
     }
