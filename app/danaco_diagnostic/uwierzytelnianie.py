@@ -169,7 +169,9 @@ class Uwierzytelnianie:
     def dostepnosc(self) -> tuple[bool, str | None, str | None]:
         """(możliwe, powód dla właściciela, kod błędu) — czy ten serwer może teraz przyjąć akcję z hasłem."""
         if not self.ustawienia.serwer_wydaje_polecenia:
-            return False, f"Naprawy wymagają połączenia z serwerem {self.ustawienia.serwer_akcji}.", "akcje-niedostepne"
+            # Naprawy przyjmuje jeden serwer (serwer akcji); panel tego serwera tylko je pokazuje. Połączenie z serwerem akcji działa niezależnie od tego.
+            return False, (f"Naprawy wykonuje panel serwera {self.ustawienia.serwer_akcji}; panel serwera {self.ustawienia.serwer} "
+                           f"tylko je pokazuje. Otwórz panel serwera {self.ustawienia.serwer_akcji}, aby coś naprawić."), "akcje-niedostepne"
         try:
             wczytaj, _ = self._funkcje_hasla()
             zapis = wczytaj()
