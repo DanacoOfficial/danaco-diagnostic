@@ -42,7 +42,6 @@ from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
 from .mowa_google import KlientGoogle
 from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
 from .tokeny_kont import nazwy_kont
-from .ustawienia import Asystent as UstawieniaAsystenta
 from .ustawienia import Ustawienia
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .uwierzytelnianie import BladAkcji

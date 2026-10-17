@@ -9,6 +9,7 @@ import json
 import os
 import stat
 import subprocess
+import time
 import unittest
 from typing import Any
 from unittest import mock
@@ -728,6 +729,54 @@ class TestWdrozenia(PodstawaRepozytorium):
             dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.WDROZ, {})
         self.assertIn("nie wyszlo", blad.exception.komunikat)
         self.assertEqual(len(blad.exception.dodatkowe["kroki"]), 1)
+
+    def zdalne_wdrozenie(self, wynik: dict[str, Any]) -> Any:
+        def sasiad(serwer: str, tresc: dict[str, Any], limit: float) -> dict[str, Any]:
+            self.zdalne.append((serwer, tresc))
+            return wynik
+        return sasiad
+
+    def test_zastosowanie_wdraza_ten_serwer_potem_drugi(self) -> None:
+        self.k.polecenie_sasiada = self.zdalne_wdrozenie({"ok": True, "komunikat": "ok", "szczegoly": {"kroki": [{"opis": "Zdalny krok", "wynik": "ok"}]}})
+        with mock.patch.object(dostepy_akcje, "sprawdz_program", lambda sciezka: None):
+            wynik = dostepy_akcje._zastosuj(self.k, self.u, {})
+        self.assertEqual([(s["serwer"], s["stan"]) for s in wynik["szczegoly"]["serwery"]], [("danaco-nexus", "ok"), ("danaco-server", "ok")])
+        self.assertEqual(self.zdalne, [("danaco-server", {"akcja": dostepy_akcje.WDROZ, "cel": {}, "tryb": "wykonaj"})])
+        self.assertEqual(len(wynik["szczegoly"]["serwery"][0]["kroki"]), 6, "kroki tego serwera widoczne w postępie")
+        self.assertEqual(wynik["szczegoly"]["serwery"][1]["kroki"], [{"opis": "Zdalny krok", "wynik": "ok"}])
+        self.assertFalse(wynik["szczegoly"]["zapisano"])
+
+    def test_blad_na_tym_serwerze_nie_rusza_drugiego(self) -> None:
+        self.program.write_text("#!/bin/sh\necho nie wyszlo\nexit 3\n", encoding="utf-8")
+        self.k.polecenie_sasiada = self.zdalne_wdrozenie({"ok": True})
+        with mock.patch.object(dostepy_akcje, "sprawdz_program", lambda sciezka: None), self.assertRaises(BladAkcji) as blad:
+            dostepy_akcje._zastosuj(self.k, self.u, {})
+        self.assertEqual(self.zdalne, [])
+        self.assertIn("Bez zmian zostały: danaco-server", blad.exception.komunikat)
+        self.assertEqual([(s["serwer"], s["stan"]) for s in blad.exception.dodatkowe["serwery"]], [("danaco-nexus", "blad"), ("danaco-server", "pominiety")])
+
+    def test_odmowa_drugiego_serwera_jest_bledem_zastosowania(self) -> None:
+        self.k.polecenie_sasiada = self.zdalne_wdrozenie({"ok": False, "komunikat": "krok sshd", "szczegoly": {"kroki": [{"opis": "sshd", "wynik": "blad"}]}})
+        with mock.patch.object(dostepy_akcje, "sprawdz_program", lambda sciezka: None), self.assertRaises(BladAkcji) as blad:
+            dostepy_akcje._zastosuj(self.k, self.u, {})
+        self.assertIn("danaco-server: krok sshd", blad.exception.komunikat)
+        self.assertEqual(blad.exception.dodatkowe["serwery"][1]["kroki"], [{"opis": "sshd", "wynik": "blad"}])
+
+    def test_zastosowanie_w_tle_wraca_od_razu_a_odczyt_pokazuje_wynik(self) -> None:
+        self.k.polecenie_sasiada = self.zdalne_wdrozenie({"ok": True, "szczegoly": {"kroki": []}})
+        self.assertEqual(dostepy_akcje.waliduj_cel(dostepy_akcje.ZASTOSUJ, {}), {})
+        with self.assertRaises(BladAkcji):
+            dostepy_akcje.waliduj_cel(dostepy_akcje.ZASTOSUJ, {"serwer": "x"})
+        with mock.patch.object(dostepy_akcje, "sprawdz_program", lambda sciezka: None):
+            wynik = dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.ZASTOSUJ, {})
+            self.assertTrue(wynik["szczegoly"]["w_tle"])
+            for _ in range(200):
+                stan = dostepy_akcje.stan_zadania()
+                if stan and stan["stan"] != "trwa":
+                    break
+                time.sleep(0.05)
+        self.assertEqual((stan["id"], stan["stan"]), (wynik["szczegoly"]["zadanie"], "ok"), stan)
+        self.assertEqual(dostepy_akcje.odczyt(self.u)["zadanie"]["serwery"][1]["serwer"], "danaco-server")
 
     def test_program_musi_byc_plikiem_roota_bez_zapisu_dla_innych(self) -> None:
         with self.assertRaises(BladAkcji):

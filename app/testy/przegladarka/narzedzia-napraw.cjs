@@ -131,33 +131,46 @@ async function scenariuszUwierzytelnien(przegladarka) {
 async function scenariuszDostepow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/dostepy");
   await strona.getByRole("heading", { name: "Terminal panelu" }).waitFor({ timeout: 10000 });
-  const tekst = await strona.locator("#widok").innerText();
-  wynik("dostępy: terminal, asystent, automaty i klucze z odczytu", ["Terminal panelu", "Asystent panelu", "Automaty", "Klucze SSH z modelu", "danaco-diagnostic-remote", "Do wygenerowania"].every((x) => tekst.includes(x)), tekst.replace(/\s+/g, " ").slice(0, 300));
+  const widok = strona.locator("#widok");
+  const tekst = await widok.innerText();
+  const calosc = await widok.textContent();
+  wynik("dostępy: karty terminala, asystenta, komputera i automatów z odczytu", ["Terminal panelu", "Asystent panelu", "Komputer właściciela", "Automaty", "Klucze SSH", "Polecenia kont technicznych"].every((x) => tekst.includes(x)) && calosc.includes("danaco-diagnostic-remote"), tekst.replace(/\s+/g, " ").slice(0, 300));
   wynik("dostępy: model startowy jest zaznaczony jako niezapisany", /nie ma jeszcze modelu dostępów/.test(tekst));
-  wynik("dostępy: żadne pole nie podsuwa konta admin", !/\badmin\b/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 200));
-  wynik("dostępy: komputer właściciela — stan pc-access i wiersz do dopisania", /bez wpisu|brak wpisu/.test(tekst) && /administrators_authorized_keys/.test(tekst) && /danaco-agent@danaco-official-pc/.test(tekst) && /z pola asystenta/.test(tekst) && /doraźnie/.test(tekst));
+  wynik("dostępy: żadne pole nie podsuwa konta admin", !/\badmin\b/.test(calosc), calosc.replace(/\s+/g, " ").slice(0, 200));
+  wynik("dostępy: komputer właściciela — konta, wiersz do dopisania, karta asystenta i doraźnie", /administrators_authorized_keys/.test(tekst) && /danaco-agent@danaco-official-pc/.test(calosc) && /z karty asystenta/.test(tekst) && /doraźnie/.test(tekst));
+  wynik("dostępy: wynik ostatniego zastosowania z etapami i błędem", /Zastosowanie przerwane/.test(tekst) && /Kontrola: 2 różnice/.test(tekst) && /Zapis w danaco-config/.test(tekst), tekst.replace(/\s+/g, " ").slice(0, 400));
+  await zrzut(strona, "dostepy-start");
+  wynik("dostępy: bez zmian nie ma paska zmian", !(await strona.getByRole("region", { name: "Zmiany dostępów" }).count()));
   await strona.getByRole("checkbox", { name: "Konsola Python włączona" }).check();
-  await strona.getByRole("button", { name: "Podgląd zmian" }).click();
-  await strona.getByRole("button", { name: "Zapisz dostępy…" }).waitFor({ timeout: 8000 });
+  const zastosuj = strona.getByRole("button", { name: "Zastosuj…" });
+  await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
   const podglad = (await licznik()).narzedzia.dostepyPodglad;
-  wynik("dostępy: podgląd wysyła tylko zmienione pola wyboru", JSON.stringify(podglad.zmiany) === JSON.stringify({ terminal: { konsole: { bash: true, pwsh: true, python: true } } }) && podglad.baza === "baza-dostepow-1" && !("polecenia" in podglad), JSON.stringify(podglad));
-  await strona.getByRole("combobox", { name: "Dostęp do komputera: danaco-core-harvey na danaco-nexus" }).selectOption("tak");
+  wynik("dostępy: podgląd liczy się sam i wysyła tylko zmienione pola", JSON.stringify(podglad.zmiany) === JSON.stringify({ terminal: { konsole: { bash: true, pwsh: true, python: true } } }) && podglad.baza === "baza-dostepow-1" && !("polecenia" in podglad), JSON.stringify(podglad));
+  await strona.getByRole("radiogroup", { name: "Dostęp do komputera: danaco-core-harvey na danaco-nexus" }).getByRole("radio", { name: "stały" }).check();
+  await strona.getByText("Polecenia kont technicznych", { exact: true }).click();
   await strona.getByRole("button", { name: "Dodaj polecenie" }).click();
   await strona.getByRole("textbox", { name: "Wzorzec polecenia 2" }).fill("true");
   await strona.getByRole("textbox", { name: "Opis polecenia 2" }).fill("sonda");
-  await strona.getByRole("button", { name: "Podgląd zmian" }).click();
-  await strona.getByRole("button", { name: "Zapisz dostępy…" }).waitFor({ timeout: 8000 });
+  for (let i = 0; i < 40; i++) {
+    const p = (await licznik()).narzedzia.dostepyPodglad;
+    if (p && (p.polecenia || []).length === 2 && p.polecenia[1].opis === "sonda") break;
+    await strona.waitForTimeout(200);
+  }
   const zPoleceniami = (await licznik()).narzedzia.dostepyPodglad;
   wynik("dostępy: nowe polecenie konta technicznego trafia do podglądu", JSON.stringify(zPoleceniami.polecenia) === JSON.stringify([
     { serwer: "oba", konto: "danaco-password-remote", wzorzec: "sudo -n /usr/local/sbin/danaco-password receive", opis: "odbiór stanu hasła" },
     { serwer: "oba", konto: "danaco-diagnostic-remote", wzorzec: "true", opis: "sonda" }]), JSON.stringify(zPoleceniami.polecenia));
   wynik("dostępy: przełącznik konta do komputera trafia do podglądu", JSON.stringify(zPoleceniami.konta_komputera) === JSON.stringify({ "danaco-nexus/danaco-core-harvey": "tak" }), JSON.stringify(zPoleceniami.konta_komputera));
-  const tekstPodgladu = await strona.locator("#widok").innerText();
-  wynik("dostępy: podgląd pokazuje ryzyko, różnice i klucze do wygenerowania", /Ryzyko: wysokie/.test(tekstPodgladu) && /do wygenerowania na danaco-nexus/.test(tekstPodgladu));
-  await strona.getByRole("button", { name: "Zapisz dostępy…" }).click();
+  await zastosuj.waitFor({ timeout: 8000 });
+  const pasek = strona.getByRole("region", { name: "Zmiany dostępów" });
+  const tekstPaska = (await pasek.innerText()) + (await pasek.textContent());
+  wynik("dostępy: pasek zmian pokazuje liczbę zmian, ryzyko i skutki", /3 zmiany/.test(tekstPaska) && /ryzyko wysokie/.test(tekstPaska) && /do wygenerowania na danaco-nexus/.test(tekstPaska), tekstPaska.replace(/\s+/g, " ").slice(0, 300));
+  await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
+  await zrzut(strona, "dostepy-zmiany");
+  await zastosuj.click();
   await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 8000 });
   const l = await licznik();
-  wynik("dostępy: zapis przez okno skutków akcją zapisz-dostepy z propozycją", l.ostatniePrzygotowanie.akcja === "zapisz-dostepy" && l.ostatniePrzygotowanie.cel.propozycja === "a".repeat(32), JSON.stringify(l.ostatniePrzygotowanie));
+  wynik("dostępy: jedno okno z hasłem — akcja zastosuj-dostepy z propozycją", l.ostatniePrzygotowanie.akcja === "zastosuj-dostepy" && l.ostatniePrzygotowanie.cel.propozycja === "a".repeat(32), JSON.stringify(l.ostatniePrzygotowanie));
   await zrzut(strona, "dostepy");
   wynik("dostępy: brak błędów konsoli", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();

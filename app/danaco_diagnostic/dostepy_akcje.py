@@ -7,6 +7,8 @@
   (ten serwer: `dostepy_klucze`; drugi: akcja `dostepy-klucze` kanałem podpisanym), skutki są budowane ponownie z kluczami publicznymi, potem jedno
   zatwierdzenie (stopka `Zakres: dostepy/dostepy`), złożenie dotkniętych miejsc Code CLI i publikacja; następne kroki to `wdroz-dostepy` na każdym serwerze;
 * `wdroz-dostepy` (każdy serwer osobno, po haśle) — kroki `wdrozenie` z modelu: pobranie konfiguracji, konta techniczne, pliki z manifestu, klucze.
+* `zastosuj-dostepy` (serwer zapisu, jedno hasło) — zapis (gdy jest zmiana), wdrożenie na tym serwerze, a po udanych kontrolach na pozostałych
+  serwerach modelu, kolejno (kanałem podpisanym `wdroz-dostepy`); błąd zatrzymuje kolejne serwery;
 * `dostepy-klucze` — założenie brakujących kluczy tego serwera i zwrot kluczy publicznych (bez hasła: sam klucz niczego nie otwiera, dopóki
   nie trafi do rejestru zapisem po haśle).
 """
@@ -16,7 +18,9 @@ import os
 import pwd
 import shutil
 import stat
+import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +28,7 @@ from . import acl_posix, config_zakres as z, config_zapis, config_zasoby, dostep
 from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .opis_akcji import OpisAkcji
+from .dziennik import dziennik
 from .poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -33,9 +38,12 @@ IDENTYFIKATOR = "dostepy"
 KLUCZE = "dostepy-klucze"
 ZAPISZ = "zapisz-dostepy"
 WDROZ = "wdroz-dostepy"
-AKCJE = (KLUCZE, ZAPISZ, WDROZ)
-LOKALNE = (ZAPISZ,)
-WYMAGAJA_HASLA = (ZAPISZ, WDROZ)
+ZASTOSUJ = "zastosuj-dostepy"
+AKCJE = (KLUCZE, ZAPISZ, WDROZ, ZASTOSUJ)
+LOKALNE = (ZAPISZ, ZASTOSUJ)
+WYMAGAJA_HASLA = (ZAPISZ, WDROZ, ZASTOSUJ)
+# Wdrożenie drugiego serwera kanałem podpisanym: kroki modelu (każdy do LIMIT_KROKU_WDROZENIA_S) z zapasem na pobranie konfiguracji.
+LIMIT_WDROZENIA_ZDALNEGO_S = 1800.0
 LIMIT_KLUCZY_ZDALNYCH_S = 120.0
 LIMIT_KROKU_WDROZENIA_S = 600.0
 PLIK_STARTOWY = "dostepy.json"
@@ -211,6 +219,8 @@ def odczyt(u: Ustawienia) -> dict[str, Any]:
              "acl": (konto in acl) if acl is not None and serwer == u.serwer else None} for serwer, konto, rodzaj in konta_do_komputera(m, czytaj)]} if kk else None,
         # Komputer właściciela: serwer tam nie pisze; ekran pokazuje wiersz wspólnego klucza do dopisania w administrators_authorized_keys.
         "komputer_dopisz": _wiersz_komputera(m, czytaj, rozwin),
+        # Ostatnie zastosowanie (zapis i wdrożenie po kolei w tle): stan, etap, wynik każdego serwera; strona odpytuje odczyt, póki trwa.
+        "zadanie": stan_zadania(),
     }
 
 
@@ -306,6 +316,13 @@ def zbuduj_zmiane(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmia
 def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
     if akcja == KLUCZE:
         return dostepy_klucze.waliduj_klucze(cel)
+    if akcja == ZASTOSUJ:
+        if not isinstance(cel, dict) or set(cel) - {"propozycja"}:
+            raise BladAkcji("zle-zadanie", "Zastosowanie dostępów przyjmuje tylko przygotowany podgląd (propozycja) albo nic (ponowne wdrożenie).")
+        if cel.get("propozycja") is None:
+            return {}
+        config_zapis.sprawdz_identyfikator_propozycji(cel["propozycja"])
+        return {"propozycja": cel["propozycja"]}
     if akcja == ZAPISZ:
         if not isinstance(cel, dict) or set(cel) != {"propozycja"}:
             raise BladAkcji("zle-zadanie", "Zapis dostępów wskazuje przygotowany podgląd (propozycja).")
@@ -339,6 +356,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(f"Przygotować klucze SSH dostępów na serwerze {ustawienia.serwer}?", ["Brakujące pary kluczy powstaną w katalogu sekretów; istniejące zostają."],
                          "niskie", "klucz niczego nie otwiera, dopóki nie trafi do rejestru zapisem po haśle.", "tak", "Usunięcie pliku klucza.",
                          [("Klucze", ", ".join(x["id"] for x in cel["klucze"])[:300])])
+    if akcja == ZASTOSUJ:
+        return _opis_zastosowania(ustawienia, cel)
     if akcja == ZAPISZ:
         if not ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("cel-niedozwolony", f"Dostępy zapisuje się na serwerze {ustawienia.serwer_akcji}, który prowadzi historię konfiguracji.")
@@ -362,6 +381,142 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         "wysokie", "zmienia konta, sudo i klucze SSH tego serwera.", "tak", "Cofnięcie zmiany dostępów w historii i ponowne wdrożenie.",
         [("Serwer", ustawienia.serwer)], wymaga_hasla=True,
     )
+
+
+def _kolejnosc_serwerow(u: Ustawienia, m: d.Model) -> list[str]:
+    """Serwery wdrożenia: najpierw ten (zapisuje i sprawdza), potem pozostałe w kolejności modelu."""
+    return [u.serwer, *[s for s in m.serwery if s != u.serwer]] if u.serwer in m.serwery else list(m.serwery)
+
+
+def _opis_zastosowania(u: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    if not u.serwer_wydaje_polecenia:
+        raise BladAkcji("cel-niedozwolony", f"Dostępy zapisuje się na serwerze {u.serwer_akcji}, który prowadzi historię konfiguracji.")
+    if cel.get("propozycja"):
+        propozycja = _propozycja(u, cel["propozycja"])
+        if z.wersja_plikow(u, sorted(propozycja["pliki"])) != propozycja["baza"]:
+            raise BladAkcji("cel-zmienil-sie", "Pliki tej zmiany zmieniły się od przygotowania podglądu. Przygotuj podgląd ponownie.")
+        m, _ = _model_propozycji(propozycja)
+        zmiany = [(r["etykieta"], f"{r['bylo']} → {r['jest']}") for r in propozycja["roznice"][:16]]
+        ryzyko = propozycja["ryzyko"]
+        uwagi = list(propozycja.get("uwagi", []))
+    else:
+        m, zmiany, ryzyko, uwagi = d.wczytaj(u), [], {"poziom": "wysokie", "powod": "zmienia konta, sudo i klucze SSH serwerów."}, []
+    serwery = _kolejnosc_serwerow(u, m)
+    return OpisAkcji(
+        "Zastosować dostępy?" if cel.get("propozycja") else "Wdrożyć dostępy ponownie?",
+        [*(["Brakujące klucze powstaną na swoich serwerach, a zmiana trafi do danaco-config jednym zatwierdzeniem."] if cel.get("propozycja") else []),
+         f"Potem wdrożenie po kolei: {' → '.join(serwery)}. Każdy serwer kończy się kontrolą; gdy coś się nie uda, następne serwery zostają bez zmian.",
+         *uwagi],
+        ryzyko["poziom"], ryzyko["powod"], "tak", "Danaco Config › Historia zmian: „Cofnij” przy tej zmianie, potem ponowne zastosowanie.",
+        [("Serwery", " → ".join(serwery)), *zmiany], wymaga_hasla=True,
+    )
+
+
+# Zastosowanie trwa dłużej niż jedno żądanie strony (wdrożenie na dwóch serwerach), więc działa w wątku usługi, a stan postępu czyta odczyt
+# (`zadanie` w GET /api/dostepy). Jedno zastosowanie naraz; stan ostatniego zostaje do następnego (po restarcie usługi znika).
+_BLOKADA_ZADANIA = threading.Lock()
+_ZADANIE: dict[str, Any] = {}
+
+
+def stan_zadania() -> dict[str, Any] | None:
+    with _BLOKADA_ZADANIA:
+        if not _ZADANIE:
+            return None
+        kopia = json.loads(json.dumps(_ZADANIE))
+    return kopia
+
+
+def _zmien_zadanie(**pola: Any) -> None:
+    with _BLOKADA_ZADANIA:
+        _ZADANIE.update(pola)
+
+
+def _zastosuj(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
+    """Zapis (gdy jest propozycja), potem wdrożenie na tym serwerze i kolejno na pozostałych. Stan każdego etapu trafia do `_ZADANIE` na bieżąco."""
+    zapis = None
+    if cel.get("propozycja"):
+        _zmien_zadanie(etap="zapis")
+        zapis = _zapisz(k, u, cel)
+        _zmien_zadanie(zapis={"stan": "ok", "zatwierdzenie": (zapis.get("szczegoly") or {}).get("zatwierdzenie")})
+    m = d.wczytaj(u)
+    kolejnosc = _kolejnosc_serwerow(u, m)
+    serwery: list[dict[str, Any]] = [{"serwer": s, "stan": "czeka", "kroki": []} for s in kolejnosc]
+    _zmien_zadanie(serwery=serwery)
+
+    def stop(wpis: dict[str, Any], blad: BladAkcji) -> BladAkcji:
+        with _BLOKADA_ZADANIA:
+            wpis.update(stan="blad", komunikat=blad.komunikat, biezacy=None)
+            if not wpis["kroki"]:
+                wpis["kroki"] = list(blad.dodatkowe.get("kroki", []))
+            for inny in serwery:
+                if inny["stan"] == "czeka":
+                    inny["stan"] = "pominiety"
+        pominiete = [x["serwer"] for x in serwery if x["stan"] == "pominiety"]
+        tekst = (f"Zapisano zmianę, ale wdrożenie zatrzymało się na serwerze {wpis['serwer']}: {blad.komunikat}" if zapis else
+                 f"Wdrożenie zatrzymało się na serwerze {wpis['serwer']}: {blad.komunikat}")
+        if pominiete:
+            tekst += f" Bez zmian zostały: {', '.join(pominiete)}."
+        return BladAkcji("blad-wykonania", tekst, serwery=serwery, pominiete=pominiete, zapisano=zapis is not None)
+
+    for wpis in serwery:
+        serwer = wpis["serwer"]
+        _zmien_zadanie(etap=serwer)
+        with _BLOKADA_ZADANIA:
+            wpis["stan"] = "trwa"
+        if serwer == u.serwer:
+            try:
+                _wdroz(k, u, wpis)
+            except BladAkcji as blad:
+                raise stop(wpis, blad) from blad
+        else:
+            if k.polecenie_sasiada is None or u.sasiad(serwer) is None:
+                raise stop(wpis, BladAkcji("serwer-niedostepny", f"Panel nie ma połączenia z serwerem {serwer}."))
+            with _BLOKADA_ZADANIA:
+                wpis["biezacy"] = "Kroki wdrożenia na tym serwerze (wynik po zakończeniu)"
+            try:
+                odpowiedz = k.polecenie_sasiada(serwer, {"akcja": WDROZ, "cel": {}, "tryb": "wykonaj"}, LIMIT_WDROZENIA_ZDALNEGO_S)
+            except BladAkcji as blad:
+                raise stop(wpis, blad) from blad
+            szczegoly = odpowiedz.get("szczegoly") if isinstance(odpowiedz, dict) and isinstance(odpowiedz.get("szczegoly"), dict) else {}
+            with _BLOKADA_ZADANIA:
+                wpis["kroki"] = [x for x in szczegoly.get("kroki", []) if isinstance(x, dict)][:50]
+            if not isinstance(odpowiedz, dict) or not odpowiedz.get("ok"):
+                raise stop(wpis, BladAkcji("blad-wykonania", str(odpowiedz.get("komunikat", "brak odpowiedzi")) if isinstance(odpowiedz, dict) else "brak odpowiedzi"))
+        with _BLOKADA_ZADANIA:
+            wpis.update(stan="ok", biezacy=None)
+    komunikat = ("Zapisano i wdrożono dostępy" if zapis else "Wdrożono dostępy") + f" na serwerach: {', '.join(kolejnosc)}."
+    return {"komunikat": komunikat, "szczegoly": {**(zapis["szczegoly"] if zapis else {}), "serwery": serwery, "zapisano": zapis is not None}}
+
+
+def _zastosuj_w_tle(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
+    """Startuje zastosowanie w wątku i od razu wraca; wynik (i wpis w dzienniku akcji) pojawia się po zakończeniu."""
+    identyfikator = uuid.uuid4().hex[:12]
+    with _BLOKADA_ZADANIA:
+        if _ZADANIE.get("stan") == "trwa":
+            raise BladAkcji("cel-zajety", "Poprzednie zastosowanie dostępów jeszcze trwa. Poczekaj na jego wynik.")
+        _ZADANIE.clear()
+        _ZADANIE.update(id=identyfikator, stan="trwa", etap="start", od=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), do=None,
+                        zapis={"stan": "trwa"} if cel.get("propozycja") else None, serwery=[], komunikat=None)
+
+    def praca() -> None:
+        try:
+            wynik = _zastosuj(k, u, cel)
+            _zmien_zadanie(stan="ok", etap=None, komunikat=wynik["komunikat"])
+            dziennik.akcja("uwaga", zdarzenie="wykonanie", akcja=ZASTOSUJ, serwer=u.serwer, wynik="ok", komunikat=wynik["komunikat"], zadanie=identyfikator)
+        except BladAkcji as blad:
+            with _BLOKADA_ZADANIA:
+                if (_ZADANIE.get("zapis") or {}).get("stan") == "trwa":
+                    _ZADANIE["zapis"] = {"stan": "blad"}
+                _ZADANIE.update(stan="blad", etap=None, komunikat=blad.komunikat)
+            dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", akcja=ZASTOSUJ, serwer=u.serwer, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat, zadanie=identyfikator)
+        except Exception as blad:  # noqa: BLE001 — wątek nie może zginąć po cichu: stan zadania mówi, co się stało
+            _zmien_zadanie(stan="blad", etap=None, komunikat=f"Nieoczekiwany błąd zastosowania: {type(blad).__name__}.")
+            dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", akcja=ZASTOSUJ, serwer=u.serwer, wynik="blad", komunikat=repr(blad)[:300], zadanie=identyfikator)
+        finally:
+            _zmien_zadanie(do=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+    threading.Thread(target=praca, name=f"dostepy-{identyfikator}", daemon=True).start()
+    return {"komunikat": "Zastosowanie dostępów ruszyło. Postęp i wynik pokaże ekran Dostępy.", "szczegoly": {"zadanie": identyfikator, "w_tle": True}}
 
 
 def _klucze_do_zalozenia(k: Kontekst, u: Ustawienia, m: d.Model, brakujace: list[d.Klucz]) -> dict[str, dostepy_skutki.KluczPubliczny]:
@@ -456,8 +611,15 @@ def sprawdz_program(sciezka: str) -> None:
         raise BladAkcji("cel-niedozwolony", f"Program wdrożenia {sciezka} musi być plikiem roota bez prawa zapisu dla innych.")
 
 
-def _wdroz(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
-    kroki: list[dict[str, Any]] = []
+def _wdroz(k: Kontekst, u: Ustawienia, postep: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Kroki `wdrozenie` z modelu na tym serwerze. `postep` (wpis serwera w zadaniu zastosowania) dostaje bieżący krok i listę kroków na żywo."""
+    kroki: list[dict[str, Any]] = postep["kroki"] if postep is not None else []
+
+    def biezacy(opis: str | None) -> None:
+        if postep is not None:
+            with _BLOKADA_ZADANIA:
+                postep["biezacy"] = opis
+
     m: d.Model | None = None
     with blokada_zapisu(u):
         try:
@@ -466,6 +628,7 @@ def _wdroz(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
             if not plan:
                 raise BladAkcji("zle-zadanie", "Model dostępów nie ma kroków wdrożenia (pole wdrozenie).")
             for krok in plan:
+                biezacy(krok.opis)
                 poczatek = time.monotonic()
                 if krok.pobierz:
                     config_zapis.pobierz_konfiguracje(u)
@@ -506,6 +669,8 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
                 "szczegoly": {"klucze": {i: {"linia": kl.linia, "odcisk": kl.odcisk} for i, kl in klucze.items()}}}
     if akcja == ZAPISZ:
         return _zapisz(k, ustawienia, cel)
+    if akcja == ZASTOSUJ:
+        return _zastosuj_w_tle(k, ustawienia, cel)
     return _wdroz(k, ustawienia)
 
 

@@ -23,8 +23,9 @@ Trasa `#/dostepy` (menu Narzędzia › Dostępy, wyszukiwarka „Dostępy”). K
 | Polecenia kont technicznych | tabela `remote-commands.tsv`: serwer (oba/serwer), konto, wzorzec, opis; dodawanie i usuwanie wierszy | plik poleceń ForceCommand i sudoers kont technicznych (z wierszy `sudo -n …`) |
 | Klucze SSH z modelu | tylko odczyt: id, kierunek, konto celu, stan (w rejestrze / do wygenerowania) | — |
 | Komputer właściciela | przełącznik stałego dostępu kont do wspólnego klucza komputera (konta z `accounts.tsv` według rodzaju; konto asystenta „z pola asystenta”; ACL na dysku do porównania); dostęp doraźny po `/haslo` tylko do odczytu (znacznik „doraźnie”, sesja, wygaśnięcie); wiersz wspólnego klucza do dopisania w `administrators_authorized_keys` (serwer tam nie pisze) | `pc-access.tsv` (ACL ustawia generator kluczy przy wdrożeniu) |
-| Podgląd zmiany | ryzyko, różnice, uwagi (klucze do wygenerowania, wycofywane, konta bez bloku Match), lista plików | przycisk „Zapisz dostępy…” (okno potwierdzenia, hasło Danaco Official) |
-| Wdrożenie na serwerach | „Wdróż dostępy na <serwer>…” | akcja `wdroz-dostepy` na tym serwerze |
+| Pasek zmian (przypięty na dole) | liczba zmian, ryzyko, „Co się zmieni” (różnice, uwagi, pliki); podgląd liczy się sam 0,6 s po ostatniej zmianie pola | „Zastosuj…”: jedno okno z hasłem Danaco Official → akcja `zastosuj-dostepy`; „Odrzuć” |
+| Postęp i wynik | etapy: zapis w danaco-config → ten serwer → drugi serwer, z bieżącym krokiem i listą kroków; strona odpytuje odczyt co 2 s, póki trwa | — |
+| Bez zmian | „Wdróż ponownie na <serwery>…” | `zastosuj-dostepy` bez propozycji |
 
 W terminalu po zamknięciu powłoki są przyciski włączonych konsol. Wybór trafia do adresu (`?konsola=`) i do `POST /api/terminal/otworz`. Bez wyboru otwiera się konsola domyślna z modelu.
 
@@ -116,18 +117,25 @@ ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <kont
    - tylko dozwolone ścieżki (`config_zakres.DOZWOLONE["dostepy"]`, bez `secrets/`);
    - próba miejsca asystenta;
    - propozycja ważna 30 min; kluczy nie zakłada.
-3. **Zapis** akcja `zapisz-dostepy` (serwer zapisu konfiguracji, zawsze ponowne hasło):
+3. **Zastosowanie** akcja `zastosuj-dostepy` (serwer zapisu konfiguracji, jedno hasło): działa w wątku usługi i od razu wraca; stan (`zadanie`: etap, wynik
+   każdego serwera, kroki) zwraca odczyt. Kolejno: zapis (jak niżej, gdy jest propozycja), wdrożenie na tym serwerze, a po jego powodzeniu na pozostałych
+   serwerach modelu (`wdroz-dostepy` kanałem podpisanym). Błąd zatrzymuje kolejne serwery (stan „bez zmian”). Jedno zastosowanie naraz; stan ostatniego
+   zostaje do następnego, a po restarcie usługi znika (wynik zostaje w dzienniku akcji).
+   Akcje `zapisz-dostepy` i `wdroz-dostepy` zostają jako kroki składowe (drugi serwer dostaje `wdroz-dostepy`).
+
+   **Zapis** (`zapisz-dostepy`, serwer zapisu konfiguracji, zawsze po haśle):
    - brakujące klucze powstają na swoich serwerach źródłowych;
    - jeśli konta technicznego jeszcze nie ma, klucz należy do roota do kroku kluczy wdrożenia;
    - skutki są budowane ponownie, a pliki zapisane;
    - `kontrole` z modelu (`tests/ssh-keys`); niepowodzenie przywraca pliki;
    - jedno zatwierdzenie (`Zakres: dostepy/dostepy`), złożenie miejsca asystenta, publikacja.
-4. **Wdrożenie** akcja `wdroz-dostepy` na każdym serwerze osobno, z hasłem. Kolejność kroków:
+4. **Wdrożenie** (`wdroz-dostepy`) na jednym serwerze. Kroki z modelu (start):
    1. pobranie konfiguracji;
    2. `danaco-account create` kont technicznych tego serwera;
    3. krok kluczy (brakujące klucze, właściciel = konto techniczne);
    4. `danaco-config-deploy --deploy` (sudoers, sshd, polecenia, ustawienia, straże);
-   5. `danaco-ssh-keys-deploy --deploy`.
+   5. `danaco-ssh-keys-deploy --deploy`;
+   6. kontrola `danaco-ssh-keys-deploy --check` (różnice = błąd, drugi serwer zostaje bez zmian).
 
    Program kroku musi być plikiem roota bez prawa zapisu dla innych.
 
