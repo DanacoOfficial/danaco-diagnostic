@@ -1338,6 +1338,8 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.polityka(parametry.get("serwer"))
         elif odczyt == "podagenci":
             wynik = config.podagenci()
+        elif odczyt == "zmienne-danaco":
+            wynik = config.zmienne_danaco()
         elif odczyt == "hooki":
             wynik = config.hooki()
         elif odczyt == "hooki/scope":
@@ -1770,7 +1772,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/asystent/instrukcja/przywroc"): self._asystent_instrukcja_przywroc,
             **{("GET", "/api/danaco-config/" + o): partial(self._config_odczyt, o) for o in (
                 "raport", "katalog", "miejsce", "historia", "zmiana", "wersje", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "szablony", "publikacja",
-                "historia-zasobow", "zmiana-zasobu", "podagenci", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h", "hooki/zainstalowane")},
+                "historia-zasobow", "zmiana-zasobu", "podagenci", "zmienne-danaco", "hooki", "hooki/scope", "hooki/journal", "hooki/notifications", "hooki/trial-24h", "hooki/zainstalowane")},
             ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
             ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
             ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),

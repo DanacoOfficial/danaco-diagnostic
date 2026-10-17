@@ -5,7 +5,7 @@ import { otworzOknoAkcji } from "../komponenty/okno-naprawy/okno-naprawy.js";
 
 /* ---------- Danaco Config: konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca ---------- */
 const KICKER_ZASOBOW = "Danaco Config";
-const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle", "hook-rules": "reguł hooków", limits: "limitów pracy", dostepy: "dostępów" };
+const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle", "hook-rules": "reguł hooków", limits: "limitów pracy", dostepy: "dostępów", "zmienne-danaco": "zmiennych Danaco" };
 
 function poZmianie() {
   uniewaznijZasoby();
@@ -21,12 +21,24 @@ export function kontekstWdrozeniaPolityki(serwer) {
   };
 }
 
+export function kontekstZastosowaniaZmiennych(serwer) {
+  return {
+    serwer, akcja: "zastosuj-zmienne-danaco", tytulSukcesu: "Zmienne zastosowane", tytulBledu: "Nie wykonano zmiany", cel: { serwer }, kicker: KICKER_ZASOBOW, tytul: "Zastosować zmienne Danaco?", przycisk: "Zastosuj zmienne",
+    fakty: [["Serwer", serwer]],
+    coSieStanie: ["Serwer pobierze zatwierdzone zmienne; brama zostanie uruchomiona ponownie tylko wtedy, gdy rejestr jest nowszy niż jej proces."],
+    ryzyko: { poziom: "srednie", powod: "Ponowne uruchomienie bramy na kilka sekund wstrzymuje zapytania do modelu." }, cofniecie: "Cofnięcie zmiany w historii i ponowne zastosowanie.", ostrzezenia: [], poSukcesie: poZmianie,
+  };
+}
+
 /* Kroki wskazane przez usługę po udanym zapisie: wdrożenie miejsca na drugim serwerze albo wdrożenie polityki; każdy przechodzi okno potwierdzenia. */
 export function nastepneZasobu(dane) {
   const lista = dane && dane.szczegoly && Array.isArray(dane.szczegoly.nastepne) ? dane.szczegoly.nastepne : [];
   return lista.filter((n) => n && typeof n.serwer === "string" && n.cel).map((n) => {
     if (n.akcja === "wdroz-polityke-serwera") {
       return { tekst: "Wdróż politykę na " + n.serwer, opis: "Pokazuje okno potwierdzenia wdrożenia polityki do /etc/claude-code.", dziala: () => otworzOknoAkcji(kontekstWdrozeniaPolityki(n.serwer)) };
+    }
+    if (n.akcja === "zastosuj-zmienne-danaco") {
+      return { tekst: typeof n.tekst === "string" ? n.tekst : "Zastosuj zmienne na " + n.serwer, opis: "Pokazuje okno potwierdzenia pobrania zmiennych i ponownego uruchomienia bramy.", dziala: () => otworzOknoAkcji(kontekstZastosowaniaZmiennych(n.serwer)) };
     }
     if (n.akcja === "wdroz-konfiguracje-miejsca" && typeof n.cel.miejsce === "string") {
       return { tekst: typeof n.tekst === "string" ? n.tekst : "Wdróż " + n.cel.miejsce + " na " + n.serwer, opis: "Przygotowuje pobranie zmiany na drugim serwerze i pokazuje okno potwierdzenia.", dziala: () => otworzOknoAkcji(kontekstWdrozenia(n.serwer, n.cel.miejsce)) };

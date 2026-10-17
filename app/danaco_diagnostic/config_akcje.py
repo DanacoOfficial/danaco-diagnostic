@@ -7,7 +7,7 @@ dzienniku napraw. Treść zmiany nie jest częścią akcji: akcja wskazuje propo
 
 from typing import Any
 
-from . import config_accounts, config_hooks, config_polityka, config_zakres, config_zapis, config_zasoby
+from . import config_accounts, config_hooks, config_polityka, config_zakres, config_zapis, config_zasoby, config_zmienne_danaco
 from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
 from .kontekst import Kontekst
 from .opis_akcji import OpisAkcji
@@ -20,7 +20,8 @@ COFNIJ = "cofnij-zmiane-konfiguracji"
 OPUBLIKUJ = "opublikuj-konfiguracje"
 WDROZ = "wdroz-konfiguracje-miejsca"
 WDROZ_POLITYKE = "wdroz-polityke-serwera"
-AKCJE = (ZAPISZ, ZAPISZ_ZASOB, COFNIJ, OPUBLIKUJ, WDROZ, WDROZ_POLITYKE)
+ZASTOSUJ_ZMIENNE = "zastosuj-zmienne-danaco"
+AKCJE = (ZAPISZ, ZAPISZ_ZASOB, COFNIJ, OPUBLIKUJ, WDROZ, WDROZ_POLITYKE, ZASTOSUJ_ZMIENNE)
 AKCJE_SERWERA_ZAPISU = (ZAPISZ, ZAPISZ_ZASOB, COFNIJ, OPUBLIKUJ)
 MAKS_ZMIAN_W_OKNIE = 12
 MAKS_DLUGOSC_WARTOSCI = 80
@@ -42,7 +43,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
         if cel["zakres"].partition("/")[0] == "dostepy":
             raise BladAkcji("zle-zadanie", "Dostępy zapisuje akcja „zapisz-dostepy” (z kluczami i hasłem), nie ogólny zapis zasobu.")
         return dict(cel)
-    if akcja == WDROZ_POLITYKE:
+    if akcja in (WDROZ_POLITYKE, ZASTOSUJ_ZMIENNE):
         if not isinstance(cel, dict) or set(cel) != {"serwer"} or cel["serwer"] not in config_zakres.SERWERY:
             raise BladAkcji("zle-zadanie", "Żądanie musi wskazać serwer: danaco-server albo danaco-nexus.")
         return dict(cel)
@@ -145,6 +146,15 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             "Cofnięcie zmiany polityki w historii zmian i ponowne wdrożenie.",
             [("Serwer", cel["serwer"]), ("Plik", config_polityka.sciezka_polityki(cel["serwer"]))],
         )
+    if akcja == ZASTOSUJ_ZMIENNE:
+        return OpisAkcji(
+            f"Zastosować zmienne Danaco na serwerze {cel['serwer']}?",
+            ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania); programy Code CLI czytają rejestr zmiennych przy każdym uruchomieniu.",
+             "Jeśli rejestr jest nowszy niż działająca brama (danaco-code-cli-gateway), brama zostanie uruchomiona ponownie: zapytania do modelu w toku mogą zostać przerwane, sesje je ponowią."],
+            "srednie", "ponowne uruchomienie bramy na kilka sekund wstrzymuje zapytania do modelu ze wszystkich sesji serwera.", "tak",
+            "Cofnięcie zmiany zmiennych w historii zmian i ponowne zastosowanie.",
+            [("Serwer", cel["serwer"]), ("Rejestr", config_zmienne_danaco.PLIK_ZMIENNYCH)],
+        )
     if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
         opis = config_zasoby.opis_cofniecia(ustawienia, cel["commit"])
         return OpisAkcji(
@@ -197,6 +207,10 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         with blokada_zapisu(ustawienia):
             sprawdz_stan_repozytorium(ustawienia, "", sciezki=[config_polityka.sciezka_polityki(cel["serwer"])])
             return config_polityka.wdroz_polityke(k, ustawienia, cel["serwer"])
+    if akcja == ZASTOSUJ_ZMIENNE:
+        if cel["serwer"] != ustawienia.serwer:
+            raise BladAkcji("cel-niedozwolony", f"Zmienne Danaco na serwerze {cel['serwer']} stosuje usługa działająca na tamtym serwerze.")
+        return config_zmienne_danaco.zastosuj(k, ustawienia)
     if akcja == COFNIJ:
         if config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
             return config_zasoby.cofnij(k, ustawienia, cel)

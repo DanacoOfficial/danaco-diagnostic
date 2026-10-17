@@ -39,7 +39,7 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
         "komponenty/config-uruchomienia/config-uruchomienia.js", "komponenty/config-alarmy/config-alarmy.js", "komponenty/config-raport/config-raport.js",
         "komponenty/config-wersje/config-wersje.js", "komponenty/config-zmiany/config-zmiany.js", "komponenty/config-code-cli/config-code-cli.js",
         "komponenty/config-podglad-zasobu/config-podglad-zasobu.js", "komponenty/config-instrukcja/config-instrukcja.js", "komponenty/config-mcp/config-mcp.js",
-        "komponenty/config-podagenci/config-podagenci.js", "komponenty/config-polityka/config-polityka.js", "komponenty/config-nowe-miejsce/config-nowe-miejsce.js",
+        "komponenty/config-podagenci/config-podagenci.js", "komponenty/config-zmienne-danaco/config-zmienne-danaco.js", "komponenty/config-polityka/config-polityka.js", "komponenty/config-nowe-miejsce/config-nowe-miejsce.js",
         "komponenty/config-historia-zasobow/config-historia-zasobow.js", "komponenty/config-publikacja/config-publikacja.js", "komponenty/config-zasoby/config-zasoby.js",
     ),
 }

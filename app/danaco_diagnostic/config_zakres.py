@@ -18,7 +18,7 @@ from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "model-accounts", "dostepy")
+RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "model-accounts", "dostepy", "zmienne-danaco")
 KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
@@ -30,6 +30,9 @@ PLIK_REGUL_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.json"
 PLIK_POTRZEB_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
 # Konta modelu (widok „Konta modelu”): kolejność, próg i interwały, reguły wyboru konta, etykiety kont.
 PLIKI_KONT_MODELU = tuple(f"danaco-server-config/model-accounts/{p}" for p in ("config.json", "rules.json", "labels.json"))
+# Rejestr zmiennych Danaco Code CLI i zasady wydań (zamrożenie wersji): edytor „Zmienne Danaco” (`config_zmienne_danaco`).
+PLIK_ZMIENNYCH_DANACO = f"{KATALOG_CODE_CLI}/code-cli/danaco-code-cli-variables.json"
+PLIK_ZASAD_WYDAN = f"{KATALOG_CODE_CLI}/code-cli/zasady-wydan.json"
 SERWERY = ("danaco-server", "danaco-nexus")
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
@@ -64,6 +67,7 @@ DOZWOLONE = {
     "limits": (re.compile("^" + re.escape(PLIK_LIMITOW) + r"\Z"),),
     "hook-rules": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in (PLIK_REGUL_HOOKOW, PLIK_POTRZEB_HOOKOW)),
     "model-accounts": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in PLIKI_KONT_MODELU),
+    "zmienne-danaco": tuple(re.compile("^" + re.escape(p) + r"\Z") for p in (PLIK_ZMIENNYCH_DANACO, PLIK_ZASAD_WYDAN)),
     # Ekran Dostępy (`dostepy_skutki`): model, ustawienia i ssh_config panelu, konta, rejestr i pliki kluczy, sudoers i dostęp SSH serwerów, manifest
     # wdrożenia, straże kont, programy i jednostki automatów oraz profil miejsca asystenta. Katalogu secrets/ żaden wzorzec nie obejmuje.
     "dostepy": tuple(re.compile(w) for w in (

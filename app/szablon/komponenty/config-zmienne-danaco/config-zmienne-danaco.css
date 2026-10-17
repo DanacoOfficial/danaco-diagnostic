@@ -1,0 +1,18 @@
+@layer aplikacja {
+  .config-zmienne-tabela { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  .config-zmienne-tabela th, .config-zmienne-tabela td { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linia); overflow-wrap: anywhere; }
+  .config-zmienne-tabela th[scope="row"] { min-width: 16rem; }
+  .config-zmienne-wartosc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .config-zmienne-wartosc input[type="text"], .config-zmienne-wartosc input[type="number"] { min-width: 12rem; }
+  .config-zmienne-domyslna { white-space: nowrap; }
+  .config-zmienne-filtr { max-width: 24rem; }
+  .config-zmienne-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .config-zmienne-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  @media (max-width: 760px) {
+    .config-zmienne-tabela thead { display: none; }
+    .config-zmienne-tabela tr, .config-zmienne-tabela th, .config-zmienne-tabela td { display: block; }
+  }
+  @media (forced-colors: active) {
+    .config-zmienne-tabela th, .config-zmienne-tabela td { border-color: CanvasText; }
+  }
+}

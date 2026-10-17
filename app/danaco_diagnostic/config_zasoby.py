@@ -17,7 +17,7 @@ import stat
 import time
 from typing import Any
 
-from . import config_accounts, config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, eksplorator
+from . import config_accounts, config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, config_zmienne_danaco, eksplorator
 from .config_git import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
@@ -31,7 +31,7 @@ from .uwierzytelnianie import BladAkcji
 ETYKIETY_RODZAJOW = {
     "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
     "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków", "limits": "Limity pracy",
-    "model-accounts": "Konta modelu", "dostepy": "Dostępy",
+    "model-accounts": "Konta modelu", "dostepy": "Dostępy", "zmienne-danaco": "Zmienne Danaco",
 }
 DOMYSLNY_LIMIT_HISTORII = 30
 MAKS_LIMIT_HISTORII = 200
@@ -62,6 +62,8 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
         return config_hooks.build_hooks(k, u, zadanie)
     if rodzaj == "model-accounts":
         return config_accounts.build_accounts(k, u, zadanie)
+    if rodzaj == config_zmienne_danaco.RODZAJ:
+        return config_zmienne_danaco.zbuduj_zmiane(k, u, zadanie)
     if rodzaj == "dostepy":
         from . import dostepy_akcje  # dostepy_akcje korzysta z potoku tego modułu
 
@@ -216,6 +218,10 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         # Skutki w systemie wdraża każdy serwer osobno: najpierw ten, drugi dopiero po publikacji (pobiera zmianę pierwszym krokiem wdrożenia).
         return [{"akcja": "wdroz-dostepy", "serwer": s, "cel": {}, "tekst": f"Wdróż dostępy na {s}"}
                 for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
+    if rodzaj == config_zmienne_danaco.RODZAJ:
+        # Programy czytają rejestr przy uruchomieniu; krok na każdym serwerze pobiera zmianę i uruchamia bramę ponownie, gdy rejestr jest nowszy niż jej proces.
+        return [{"akcja": "zastosuj-zmienne-danaco", "serwer": s, "cel": {"serwer": s}, "tekst": f"Zastosuj zmienne na {s}"}
+                for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
     if not opublikowano:
         return wynik
     if rodzaj in ("podagenci", "hook-rules", "limits"):
@@ -246,6 +252,8 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
         komunikat += ". Silnik czyta limity przy starcie sesji, więc nowe wartości dostanie następna sesja."
     elif rodzaj == "hook-rules":
         komunikat += ". Silnik reguł czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
+    elif rodzaj == config_zmienne_danaco.RODZAJ:
+        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu; bramę uruchamia ponownie krok „Zastosuj zmienne”."
     elif rodzaj == "dostepy":
         komunikat += ". Na serwerach nic się jeszcze nie zmieniło: skutki wdraża akcja „Wdróż dostępy”, osobno na każdym serwerze."
     else:
