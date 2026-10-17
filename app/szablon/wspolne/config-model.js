@@ -314,7 +314,7 @@ export function bladPola(opis, wartosc, biezace, katalog) {
     const oczekujacy = String(((biezace && biezace.wpisy) || {})[opis.pole] || "").trim();
     if (oczekujacy) return bladWpisu(opis.typ, oczekujacy, wartosc) || "Wpisany tekst nie został dodany do listy. Wybierz „Dodaj” albo wyczyść pole.";
   }
-  if (opis.pole === "wysilek" && wartosc && biezace && biezace.pola && biezace.pola.uruchomienie && !biezace.pola.model) return "Wysiłek wymaga wybranego modelu: najpierw wybierz model albo wyczyść wysiłek.";
+  if (opis.pole === "wysilek" && wartosc && biezace && biezace.pola && !biezace.pola.rodzaj && !biezace.pola.model) return "Wysiłek wymaga wybranego modelu: najpierw wybierz model albo wyczyść wysiłek.";
   if (opis.pole === "wysilek" && wartosc) {
     const dostepne = wysilkiModelu(katalog, biezace.pola.model);
     if (dostepne && !dostepne.includes(wartosc)) return "Ten wysiłek nie jest dostępny dla wybranego modelu.";
