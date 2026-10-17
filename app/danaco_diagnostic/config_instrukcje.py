@@ -103,12 +103,13 @@ def odczytaj_instrukcje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
         if not isinstance(wskazanie, str):
             continue
         for sciezka in _rozwin(wskazanie):
-            plik = u.danaco_config.korzen / sciezka
+            plik = u.danaco_config.korzen / z.zrodlo_miejsca(projekt, miejsce, sciezka)
             bloki.append({"wskazanie": wskazanie, "sciezka": sciezka, "istnieje": plik.is_file(), "dowiazanie": plik.is_symlink()})
     return {
-        "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "baza": z.wersja_plikow(u, [sciezka_json, cel]),
+        "id": f"{projekt}/{miejsce}", "projekt": projekt, "miejsce": miejsce, "baza": z.wersja_plikow(u, [sciezka_json, z.zrodlo_miejsca(projekt, miejsce, cel)]),
+        "zrodla_konta": z.zrodlo_miejsca(projekt, miejsce, "") or None,
         "sposob": dane.get("sposob"), "przez": dane.get("przez"), "podstawa": podstawa, "podstawa_zapis": cel, "wspolna_podstawa": bool(podstawa) and podstawa != cel,
-        "podstawa_tresc": z.czytaj_tekst(u, podstawa) if podstawa else "", "bloki": bloki, "dopisek": dane.get("dopisek_wlasciciela") or "",
+        "podstawa_tresc": z.czytaj_tekst(u, z.zrodlo_miejsca(projekt, miejsce, podstawa)) if podstawa else "", "bloki": bloki, "dopisek": dane.get("dopisek_wlasciciela") or "",
         "dla_podagentow": dane.get("dla_podagentow"), "bloki_wskazane": [b for b in (dane.get("bloki") or []) if isinstance(b, str)], "bloki_dostepne": lista_blokow(u)["bloki"], "sposoby": list(SPOSOBY), "drogi": list(DROGI),
         "szablon_podstawy": z.czytaj_tekst(u, PODSTAWA_WSPOLNA), "zlozona": _tekst_zlozony(u, projekt, miejsce),
         "serwery": (pliki["profile.json"].get("serwery") or list(SERWERY)),
@@ -208,6 +209,12 @@ def zbuduj_instrukcje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zm
         if not isinstance(lista, list) or len(lista) > MAKS_BLOKOW or len(set(lista)) != len(lista):
             raise BladAkcji("zle-zadanie", f"Bloki to lista różnych ścieżek (najwyżej {MAKS_BLOKOW}).")
         nowe["bloki"] = [_sprawdz_blok_w_liscie(u, b) for b in lista]
+        # Konto składa się wyłącznie ze swoich źródeł: blok dopisany z listy wspólnej trafia do konta jako kopia (bez późniejszego dociągania).
+        for wskazanie in nowe["bloki"]:
+            for sciezka in _rozwin(wskazanie):
+                kopia = z.zrodlo_miejsca(projekt, miejsce, sciezka)
+                if kopia != sciezka and z.czytaj_tekst(u, kopia) is None:
+                    pliki[kopia] = z.czytaj_tekst(u, sciezka) or ""
         roznice.append({"etykieta": "Bloki wspólne", "bylo": stare.get("bloki") or [], "jest": nowe["bloki"]})
         zmiana_ustawien = True
     if "dopisek" in zadanie and zadanie["dopisek"] is not None:
@@ -219,7 +226,7 @@ def zbuduj_instrukcje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zm
         tekst = z.sprawdz_tresc(zadanie["podstawa_tresc"], "Treść instrukcji")
         cel = biezaca["podstawa_zapis"]
         if tekst.strip() != (biezaca["podstawa_tresc"] or "").strip():
-            pliki[cel] = tekst
+            pliki[z.zrodlo_miejsca(projekt, miejsce, cel)] = tekst
             if stare.get("podstawa") != cel:
                 nowe["podstawa"] = cel
             roznice.append({"etykieta": "Treść instrukcji (podstawa)", "bylo": _znaki(biezaca["podstawa_tresc"]), "jest": _znaki(tekst)})

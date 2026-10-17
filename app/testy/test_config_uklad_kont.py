@@ -38,6 +38,16 @@ class UkladKont(unittest.TestCase):
         self.assertIsNone(config_git.rozbierz_plik_miejsca("danaco-users-config/danaco-inny-config/zmienne.json"))
         self.assertEqual(config_rejestr.katalog_miejsca_w_ukladzie(self.u, "lynx", "ai", config_git.UKLAD_NOWY), self.korzen / "danaco-users-config" / "danaco-lynx-agent-config")
 
+    def test_sciezki_plikow_i_zrodel_konta(self) -> None:
+        self.assertEqual(config_zakres.sciezka_miejsca("lynx", "ai", "instrukcja.json"), "danaco-users-config/danaco-lynx-agent-config/instrukcja.json")
+        self.assertEqual(config_zakres.sciezka_miejsca("nexus", "agent", "instrukcja.json"), "danaco-code-cli-config/danaco-nexus-config/agent/instrukcja.json")
+        self.assertEqual(config_zakres.zrodlo_miejsca("lynx", "ai", "danaco-system-prompt-config/lynx/ai/instrukcja.md"),
+                         "danaco-users-config/danaco-lynx-agent-config/zrodla/danaco-system-prompt-config/lynx/ai/instrukcja.md")
+        self.assertEqual(config_zakres.zrodlo_miejsca("nexus", "agent", "danaco-system-prompt-config/x.md"), "danaco-system-prompt-config/x.md")
+        config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/zrodla/danaco-system-prompt-config/lynx/ai/instrukcja.md")
+        with self.assertRaises(Exception):
+            config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/zrodla/danaco-code-cli-config/skills/x/SKILL.md")
+
     def test_zakres_dopuszcza_pliki_konta(self) -> None:
         config_zakres.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/narzedzia.json")
         config_zakres.sprawdz_sciezke("mcp", "danaco-code-cli-config/danaco-nexus-config/agent/narzedzia.json")

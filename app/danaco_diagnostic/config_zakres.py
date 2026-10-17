@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import config_rejestr
+from . import config_git, config_rejestr
 from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -51,6 +51,8 @@ ZRODLA_BLOKOW = (
 DOZWOLONE = {
     "instrukcja": (
         re.compile(rf"^{KATALOG_INSTRUKCJI}/[a-z0-9-]+\.md\Z"),
+        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/zrodla/{KATALOG_PROMPT}/(?:{NAZWA}/)+{NAZWA}\.md\Z"),
+        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/zrodla/danaco-server-config/rules/session-rules/{NAZWA}\.md\Z"),
         re.compile(rf"^{KATALOG_MIEJSCA}/instrukcja\.json\Z"),
     ),
     "blok": (
@@ -123,7 +125,17 @@ def sprawdz_sciezke(rodzaj: str, sciezka: str) -> None:
 
 
 def sciezka_miejsca(projekt: str, miejsce: str, plik: str) -> str:
+    konto = config_git.katalog_konta(projekt, miejsce)
+    if konto:
+        return f"{config_git.KATALOG_KONT}/{konto}/{plik}"
     return f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config/{miejsce}/{plik}"
+
+
+def zrodlo_miejsca(projekt: str, miejsce: str, sciezka: str) -> str:
+    """Plik wejścia składania wskazany ścieżką `danaco-config` (podstawa instrukcji, blok): dla miejsca w układzie kont kopia w źródłach konta
+    (`danaco-users-config/<konto>-config/zrodla/<ścieżka>`), bo konto składa się wyłącznie z nich; inaczej ta sama ścieżka."""
+    konto = config_git.katalog_konta(projekt, miejsce)
+    return f"{config_git.KATALOG_KONT}/{konto}/zrodla/{sciezka}" if konto else sciezka
 
 
 def czytaj_tekst(u: Ustawienia, sciezka: str) -> str | None:
@@ -178,12 +190,27 @@ def miejsca_nowego_ukladu(u: Ustawienia) -> dict[str, dict[str, dict[str, Any]]]
         pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(plik.parent, "nowy")
         if not bledy:
             wynik[f"{projekt}/{plik.parent.name}"] = pliki
+    # Układ kont (`danaco-users-config/<konto>-config`): identyfikator z pola `miejsce`; konto ma pierwszeństwo przed dawnym katalogiem projektu.
+    for identyfikator, katalog in config_git.odswiez_konta(u.danaco_config.korzen).items():
+        sciezka = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog
+        if (sciezka / "profile.json").is_symlink():
+            continue
+        pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(sciezka, "nowy")
+        if not bledy:
+            wynik[identyfikator] = pliki
     return wynik
 
 
 def miejsca_z_wejsciem(u: Ustawienia, sciezki: set[str]) -> list[str]:
     """Miejsca nowego układu, których składanie czyta którykolwiek z plików `sciezki` (według `config_rejestr.wejscia_skladania`)."""
-    return [i for i, pliki in miejsca_nowego_ukladu(u).items() if sciezki & set(config_rejestr.wejscia_skladania(u, pliki))]
+    wynik = []
+    for identyfikator, pliki in miejsca_nowego_ukladu(u).items():
+        projekt, _, miejsce = identyfikator.partition("/")
+        # Konto czyta wejścia ze swoich źródeł: zmiana pliku wspólnego go nie dotyczy, zmiana kopii w źródłach — tak.
+        wejscia = {zrodlo_miejsca(projekt, miejsce, s) for s in config_rejestr.wejscia_skladania(u, pliki)}
+        if sciezki & wejscia:
+            wynik.append(identyfikator)
+    return wynik
 
 
 def _serwery_miejsca(miejsca: dict[str, dict[str, dict[str, Any]]], identyfikator: str, kandydat: dict[str, str | None] | None) -> list[str]:
