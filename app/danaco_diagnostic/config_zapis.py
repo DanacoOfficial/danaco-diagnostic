@@ -24,12 +24,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
+from . import config_git, config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
 from .config_git import (
     PLIKI_NOWEGO_UKLADU, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
     WZOR_COMMITU, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, plik_dozwolony, rozbierz_plik_miejsca, sprawdz_stan_repozytorium,
-    uruchom_polaczone, wersja_sciezki,
+    uruchom_polaczone, usuwalny_przy_cofnieciu, wersja_sciezki,
 )
 from .kontekst import BladZrodla, Kontekst, iso
 from .eksplorator import BladPliku
@@ -311,6 +311,12 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
         raise BladAkcji("zle-zadanie", "Zmiana niczego nie zmienia: wartości są takie same jak obecne.")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != baza:
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
+    if config_git.katalog_konta(projekt, miejsce):
+        # Konto składa się wyłącznie ze swoich źródeł: pliki, które składanie zacznie czytać po tej zmianie (nowy skill, serwer MCP),
+        # dochodzą do tej samej zmiany jako kopie w sources/ (tylko brakujące; istniejących kopii panel sam nie odświeża).
+        with config_nakladka.nakladka(u, projekt, miejsce, pliki, uklad=uklad) as (kopia, _):
+            brakujace = config_nakladka.brakujace_zrodla(k, u, kopia, f"{projekt}/{miejsce}")
+        pliki.update({f"sources/{sciezka}": tresc for sciezka, tresc in brakujace.items()})
     zlozone = config_nakladka.zloz_kandydata(k, u, projekt, miejsce, pliki, uklad=uklad)
     obecne = config_nakladka.aktualne_zlozone(u, projekt, miejsce)
     identyfikator = secrets.token_hex(16)
@@ -380,7 +386,7 @@ def _zapisz_pliki_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: s
     for sciezka, tresc in pliki.items():
         if not plik_dozwolony(uklad, sciezka):
             raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka}.")
-        if tresc is None and (uklad != UKLAD_NOWY or sciezka not in PLIKI_USUWANE_PRZY_COFNIECIU):
+        if tresc is None and not usuwalny_przy_cofnieciu(uklad, sciezka):
             raise BladAkcji("cel-niedozwolony", f"Panel nie usuwa pliku {sciezka}: w nowym układzie usuwa tylko pliki ustawień miejsca (nie profile.json), i to przy cofnięciu zmiany, która je utworzyła.")
     with contextlib.ExitStack() as stos:
         try:
@@ -612,7 +618,8 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, 
         raise BladAkcji("cel-niedozwolony", "To zatwierdzenie zmienia pliki, których panel nie cofa (poza plikami konfiguracji miejsca i treścią sekcji).")
     if uklad != config_rejestr.uklad_miejsca(u, projekt, miejsce):
         raise BladAkcji("cel-niedozwolony", "Ta zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu. Ustaw wartości ponownie w panelu.")
-    nieusuwalne = [p for p in utworzone_pliki(u, pelny) if p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU or uklad != UKLAD_NOWY]
+    nieusuwalne = [p for p in utworzone_pliki(u, pelny)
+                   if not usuwalny_przy_cofnieciu(uklad, p.removeprefix(katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/"))]
     if nieusuwalne:
         raise BladAkcji("cel-niedozwolony", f"Ta zmiana utworzyła plik {', '.join(p.rpartition('/')[2] for p in nieusuwalne)}, którego panel nie usuwa "
                         "(profile.json określa istnienie miejsca, a w dawnym układzie panel nie usuwa żadnych plików). Takiej zmiany panel nie cofa.")
@@ -641,7 +648,7 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
             wzgledna = sciezka.removeprefix(katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/")
             plik = katalog_kopii / wzgledna
             if not plik.is_file():
-                if uklad == UKLAD_NOWY and wzgledna in PLIKI_USUWANE_PRZY_COFNIECIU:
+                if usuwalny_przy_cofnieciu(uklad, wzgledna):
                     wynik[wzgledna] = None
                     continue
                 raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {wzgledna} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")

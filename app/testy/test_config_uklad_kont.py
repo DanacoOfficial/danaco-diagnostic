@@ -45,8 +45,19 @@ class UkladKont(unittest.TestCase):
                          "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
         self.assertEqual(config_zakres.zrodlo_miejsca("nexus", "agent", "danaco-system-prompt-config/x.md"), "danaco-system-prompt-config/x.md")
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
+        # Kopie w źródłach konta są dozwolone przy każdym rodzaju zmiany (panel dopisuje brakujące), inne pliki konta — nie.
+        config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-code-cli-config/skills/x/SKILL.md")
         with self.assertRaises(Exception):
-            config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-code-cli-config/skills/x/SKILL.md")
+            config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/inny.json")
+        with self.assertRaises(Exception):
+            config_zakres.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/sources/../x")
+
+    def test_pliki_zrodel_konta_w_zapisie_i_cofaniu(self) -> None:
+        self.assertTrue(config_git.plik_dozwolony(config_git.UKLAD_NOWY, "sources/danaco-code-cli-config/skills/x/SKILL.md"))
+        self.assertFalse(config_git.plik_dozwolony(config_git.UKLAD_NOWY, "sources/../profile.json"))
+        self.assertFalse(config_git.plik_dozwolony(config_git.UKLAD_DAWNY, "sources/x"))
+        self.assertTrue(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "sources/a/b.md"))
+        self.assertFalse(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "profile.json"))
 
     def test_zakres_dopuszcza_pliki_konta(self) -> None:
         config_zakres.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/narzedzia.json")

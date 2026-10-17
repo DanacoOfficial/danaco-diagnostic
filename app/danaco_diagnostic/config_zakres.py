@@ -48,6 +48,8 @@ ZRODLA_BLOKOW = (
     "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
     f"{KATALOG_CODE_CLI}/managed/danaco-nexus/danaco-official-instructions.md",
 )
+# Kopie wejść składania w źródłach kont, dopisywane przez panel do zmiany miejsca konta (tylko brakujące); dozwolone przy każdym rodzaju zmiany.
+WZOR_ZRODLA_KONTA = re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/sources/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\Z")
 DOZWOLONE = {
     "instrukcja": (
         re.compile(rf"^{KATALOG_INSTRUKCJI}/[a-z0-9-]+\.md\Z"),
@@ -124,7 +126,7 @@ def sprawdz_nazwe(wartosc: Any, co: str) -> str:
 def sprawdz_sciezke(rodzaj: str, sciezka: str) -> None:
     """Odmowa, gdy plik nie należy do listy dozwolonych dla rodzaju zmiany (bez `..`, bez ścieżek bezwzględnych)."""
     czesci = sciezka.split("/")
-    if sciezka.startswith("/") or ".." in czesci or "" in czesci or not any(w.match(sciezka) for w in DOZWOLONE.get(rodzaj, ())):
+    if sciezka.startswith("/") or ".." in czesci or "" in czesci or not any(w.match(sciezka) for w in (*DOZWOLONE.get(rodzaj, ()), WZOR_ZRODLA_KONTA)):
         raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pliku {sciezka} w tej zmianie.")
 
 

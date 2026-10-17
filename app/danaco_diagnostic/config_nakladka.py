@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import etapy_code_cli
+from . import config_git, etapy_code_cli
 from .config_git import czlon_katalogu, UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
 from .config_rejestr import katalog_miejsca, katalog_zlozony
 from .kontekst import BladZrodla, Kontekst
@@ -53,9 +53,31 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
         korzen_kopii = korzen / "konfiguracja"
         kopia = korzen_kopii / "danaco-code-cli-config"
         kopia.mkdir(parents=True)
+        konto = config_git.katalog_konta(projekt, miejsce) if uklad != UKLAD_DAWNY else None
         for sasiad in repozytorium.parent.iterdir():
-            if sasiad.name != repozytorium.name and not sasiad.name.startswith("."):
+            if sasiad.name != repozytorium.name and not sasiad.name.startswith(".") and not (konto and sasiad.name == config_git.KATALOG_KONT):
                 (korzen_kopii / sasiad.name).symlink_to(sasiad)
+        if konto:
+            # Układ kont: katalog konta kopiowany w całości (z sources/), pozostałe konta jako dowiązania; pliki kandydata trafiają do kopii konta.
+            konta_kopii = korzen_kopii / config_git.KATALOG_KONT
+            konta_kopii.mkdir()
+            for wpis in (repozytorium.parent / config_git.KATALOG_KONT).iterdir():
+                if wpis.name == konto:
+                    shutil.copytree(wpis, konta_kopii / konto, symlinks=True)
+                else:
+                    (konta_kopii / wpis.name).symlink_to(wpis)
+            for wpis in repozytorium.iterdir():
+                (kopia / wpis.name).symlink_to(wpis)
+            for sciezka, tresc in pliki.items():
+                _zapisz_plik_kandydata(konta_kopii / konto, repozytorium.parent / config_git.KATALOG_KONT / konto, sciezka, tresc)
+            for sciezka, tresc in (zewnetrzne or {}).items():
+                _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
+            magazyn = korzen / "magazyn"
+            (magazyn / "bin").mkdir(parents=True)
+            for nazwa_programu, zrodlo in etapy_code_cli.dowiazania_programow(u.danaco_config.magazyn):
+                (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
+            yield kopia, magazyn
+            return
         if uklad == UKLAD_NOWY:
             projekt_dir = f"danaco-{czlon_katalogu(projekt)}-config"
         elif uklad == UKLAD_DAWNY:
@@ -142,6 +164,29 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
         if not wynik:
             raise BladAkcji("blad-wykonania", "Kontrola nie dała żadnego pliku konfiguracji.")
         return wynik
+
+
+def brakujace_zrodla(k: Kontekst, u: Ustawienia, repozytorium_kopii: Path, identyfikator: str) -> dict[str, str]:
+    """Pliki, których źródła konta (`<konto>-config/sources/`) nie mają, a składanie po zmianie będzie czytać (nowy skill, serwer MCP, blok):
+    ścieżka względem `sources/` → treść z `danaco-config`. Tylko brakujące: kopie, które już są, zostają bez zmian (nic nie jest dociągane samo)."""
+    argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(repozytorium_kopii), "account-sources", identyfikator, "--check"]
+    try:
+        kod, wyjscie = uruchom_polaczone(k, argv, LIMIT_SKLADANIA_S)
+    except BladZrodla as blad:
+        raise BladAkcji("blad-wykonania", f"Nie udało się sprawdzić źródeł konta {identyfikator}: {blad}") from blad
+    if kod not in (0, 1):
+        powod = " ".join(w.strip().removeprefix("danaco-code-cli: ") for w in wyjscie.splitlines() if w.strip())[:600]
+        raise BladAkcji("cel-niedozwolony", f"Źródeł konta {identyfikator} nie da się sprawdzić po tej zmianie: {powod or 'program zakończył się błędem'}")
+    wynik: dict[str, str] = {}
+    for wiersz in wyjscie.splitlines():
+        rodzaj, _, sciezka = wiersz.partition("\t")
+        if rodzaj != "brak" or not sciezka or sciezka.startswith("/") or ".." in sciezka.split("/"):
+            continue
+        try:
+            wynik[sciezka] = (u.danaco_config.korzen / sciezka).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as blad:
+            raise BladAkcji("cel-niedozwolony", f"Plik {sciezka} potrzebny kontu {identyfikator} jest nieczytelny jako tekst: {blad}") from blad
+    return wynik
 
 
 def katalog_zlozony_w(magazyn: Path, projekt: str, miejsce: str) -> Path:

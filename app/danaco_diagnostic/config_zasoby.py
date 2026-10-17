@@ -17,7 +17,7 @@ import stat
 import time
 from typing import Any
 
-from . import config_accounts, config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres as z, config_zapis, config_zmienne_danaco, eksplorator
+from . import config_accounts, config_git, config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_nakladka, config_polityka, config_proba, config_zakres as z, config_zapis, config_zmienne_danaco, eksplorator
 from .config_git import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
@@ -80,6 +80,23 @@ def _temat(rodzaj: str, identyfikator: str, roznice: list[dict[str, Any]]) -> st
     return f"{PREFIKS_TEMATU}{ETYKIETY_RODZAJOW[rodzaj].lower()} {identyfikator} — {etykiety}"
 
 
+def _brakujace_zrodla_kont(k: Kontekst, u: Ustawienia, pliki: dict[str, str], miejsca: list[str]) -> dict[str, str]:
+    """Kopie w źródłach kont (`danaco-users-config/<konto>-config/sources/…`) plików, które składanie miejsc kont zacznie czytać po zmianie;
+    tylko brakujące (istniejących kopii panel sam nie odświeża)."""
+    wynik: dict[str, str] = {}
+    for miejsce in miejsca:
+        projekt, _, nazwa = miejsce.partition("/")
+        konto = config_git.katalog_konta(projekt, nazwa)
+        if not konto:
+            continue
+        with config_proba.kopia_repozytorium(u, pliki) as (kopia, _):
+            for sciezka, tresc in config_nakladka.brakujace_zrodla(k, u, kopia / "danaco-code-cli-config", miejsce).items():
+                wynik[f"{config_git.KATALOG_KONT}/{konto}/sources/{sciezka}"] = tresc
+    for sciezka in wynik:
+        z.sprawdz_sciezke("mcp", sciezka)
+    return wynik
+
+
 def _proba(k: Kontekst, u: Ustawienia, pliki: dict[str, str | None], kandydat: dict[str, str | None], miejsca: list[str], polityka: str | None) -> tuple[dict[str, dict[str, str]], str | None]:
     zlozone = config_proba.proba_miejsc(k, u, {**pliki, **kandydat}, z.lokalne(u, miejsca, {k_: v for k_, v in pliki.items() if v is not None}))
     return zlozone, (config_polityka.proba_wdrozenia(k, u, polityka, pliki) if polityka else None)
@@ -101,6 +118,10 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], pr
         z.sprawdz_sciezke(zm.rodzaj, sciezka)
     baza = z.wersja_plikow(u, sorted(pliki))
     lokalne = z.lokalne(u, zm.miejsca, pliki)
+    dopisane = _brakujace_zrodla_kont(k, u, pliki, zm.miejsca)
+    if dopisane:
+        pliki.update(dopisane)
+        baza = z.wersja_plikow(u, sorted(pliki))
     zlozone, wdrozenie = _proba(k, u, pliki, zm.kandydat, zm.miejsca, zm.polityka_serwera)
     identyfikator = secrets.token_hex(16)
     serwery = zm.serwery or z.serwery_miejsc(u, zm.miejsca, pliki)

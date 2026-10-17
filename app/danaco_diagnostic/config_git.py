@@ -175,10 +175,23 @@ def katalog_miejsca_wzgledny(projekt: str, miejsce: str, uklad: str = UKLAD_DAWN
     return f"{KATALOG_KONFIGURACJI}/danaco-{czlon}{'-config' if uklad == UKLAD_NOWY else ''}/{miejsce}"
 
 
+def plik_zrodla_konta(sciezka: str) -> bool:
+    """Plik źródeł konta (`sources/…` względem katalogu konta): kopia wejścia składania dopisywana przez panel, gdy zmiana jej wymaga."""
+    czesci = sciezka.split("/")
+    return len(czesci) > 1 and czesci[0] == "sources" and ".." not in czesci and "" not in czesci
+
+
 def plik_dozwolony(uklad: str, sciezka: str) -> bool:
-    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym dziewięć plików JSON miejsca, w dawnym
-    plik miejsca i sekcje treści."""
-    return sciezka in PLIKI_NOWEGO_UKLADU if uklad == UKLAD_NOWY else bool(DOZWOLONE_PLIKI_ZMIANY.match(sciezka))
+    """Czy panel zmienia i cofa plik `sciezka` (względem katalogu miejsca) w danym układzie: w nowym dziewięć plików JSON miejsca i źródła konta
+    (`sources/…`), w dawnym plik miejsca i sekcje treści."""
+    if uklad == UKLAD_NOWY:
+        return sciezka in PLIKI_NOWEGO_UKLADU or plik_zrodla_konta(sciezka)
+    return bool(DOZWOLONE_PLIKI_ZMIANY.match(sciezka))
+
+
+def usuwalny_przy_cofnieciu(uklad: str, sciezka: str) -> bool:
+    """Plik, który cofnięcie zmiany może usunąć (zmiana go utworzyła): pliki ustawień nowego układu i kopie w źródłach konta."""
+    return uklad == UKLAD_NOWY and (sciezka in PLIKI_USUWANE_PRZY_COFNIECIU or plik_zrodla_konta(sciezka))
 
 
 def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
