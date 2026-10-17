@@ -36,6 +36,38 @@ WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)
 WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-config)?/([a-z0-9-]+)/(.+)$")
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
+# Układ kont (decyzja Danaco Official 17.10.2026): konfiguracja konta w `danaco-users-config/<konto>-config/` (te same pliki co układ nowy);
+# identyfikator miejsca `projekt/miejsce` podaje pole `miejsce` w `profile.json`. Indeks czyta katalogi przy każdym odświeżeniu (`odswiez_konta`).
+KATALOG_KONT = "danaco-users-config"
+WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/(danaco-[a-z0-9-]+-config)/(.+)$")
+_konta: dict[str, str] = {}
+_korzen_kont: list[str] = []
+
+
+def odswiez_konta(korzen: "os.PathLike[str] | str") -> dict[str, str]:
+    """Identyfikator miejsca → katalog konta (`danaco-<konto>-config`) z `danaco-users-config/*/profile.json`."""
+    import json
+    from pathlib import Path
+
+    wynik: dict[str, str] = {}
+    for plik in sorted((Path(korzen) / KATALOG_KONT).glob("danaco-*-config/profile.json")):
+        try:
+            dane = json.loads(plik.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(dane, dict) and isinstance(dane.get("miejsce"), str) and isinstance(dane.get("konto"), str) and dane["konto"] + "-config" == plik.parent.name:
+            wynik.setdefault(dane["miejsce"], plik.parent.name)
+    _konta.clear()
+    _konta.update(wynik)
+    _korzen_kont[:] = [str(korzen)]
+    return dict(wynik)
+
+
+def katalog_konta(projekt: str, miejsce: str) -> str | None:
+    """Katalog konta miejsca (`danaco-<konto>-config`) albo `None`, gdy miejsce nie leży w układzie kont."""
+    if not _konta and _korzen_kont:
+        odswiez_konta(_korzen_kont[0])
+    return _konta.get(f"{projekt}/{miejsce}")
 # Osiem plików miejsca i dziewiąty, opcjonalny `polityka.json` (polityka zarządzana miejsca); brak pliku = pusta zawartość.
 PLIKI_NOWEGO_UKLADU = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 # Pliki, które panel może USUNĄĆ przy cofnięciu zmiany, która je utworzyła (np. pierwszy zapis `polityka.json`): wszystkie poza `profile.json`. Składanie
@@ -136,6 +168,9 @@ def projekt_z_katalogu(nazwa_katalogu: str) -> str:
 
 
 def katalog_miejsca_wzgledny(projekt: str, miejsce: str, uklad: str = UKLAD_DAWNY) -> str:
+    konto = katalog_konta(projekt, miejsce) if uklad == UKLAD_NOWY else None
+    if konto:
+        return f"{KATALOG_KONT}/{konto}"
     czlon = czlon_katalogu(projekt)
     return f"{KATALOG_KONFIGURACJI}/danaco-{czlon}{'-config' if uklad == UKLAD_NOWY else ''}/{miejsce}"
 
@@ -148,6 +183,15 @@ def plik_dozwolony(uklad: str, sciezka: str) -> bool:
 
 def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     """Projekt, miejsce, układ i ścieżka pliku względem katalogu miejsca dla ścieżki z repozytorium albo `None` poza katalogami miejsc."""
+    konto = WZOR_PLIKU_KONTA.match(sciezka)
+    if konto is not None:
+        if not _konta and _korzen_kont:
+            odswiez_konta(_korzen_kont[0])
+        identyfikator = next((i for i, k in _konta.items() if k == konto.group(1)), None)
+        if identyfikator is None:
+            return None
+        projekt, _, miejsce = identyfikator.partition("/")
+        return projekt, miejsce, UKLAD_NOWY, konto.group(2)
     dopasowanie = WZOR_PLIKU_MIEJSCA.match(sciezka)
     if dopasowanie is None:
         return None

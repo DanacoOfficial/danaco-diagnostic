@@ -22,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import dostepy as d
+from . import config_git, dostepy as d
 from .uwierzytelnianie import BladAkcji
 
 NAGLOWEK_KLUCZY = ("id", "typ", "odcisk", "konto", "plik_prywatny", "cel", "komentarz", "stan", "uwagi")
@@ -599,7 +599,8 @@ def zbuduj(m: d.Model, tekst_modelu: str, czytaj: Czytaj, publiczne: dict[str, K
         _wpisy_automatu(m, a, p)
     _wpisy_asystenta(m, p, uwagi)
     pliki = p.zmienione()
-    miejsca = sorted({f"{x.group(1)}/{x.group(2)}" for x in (WZOR_PLIKU_MIEJSCA.match(s) for s in pliki) if x})
+    miejsca = sorted({f"{x.group(1)}/{x.group(2)}" for x in (WZOR_PLIKU_MIEJSCA.match(s) for s in pliki) if x}
+                     | {f"{r[0]}/{r[1]}" for r in (config_git.rozbierz_plik_miejsca(s) for s in pliki if s.startswith(config_git.KATALOG_KONT + "/")) if r})
     return Skutki(pliki, brakujace, potrzebne, wycofane, miejsca, sorted(s for s, t in p.poczatkowe.items() if t is not None), uwagi)
 
 

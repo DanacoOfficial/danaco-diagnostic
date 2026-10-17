@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import git_repozytorium
+from . import config_git, git_repozytorium
 from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
 from .eksplorator import BladPliku
 from .ustawienia import Ustawienia
@@ -78,6 +78,11 @@ def git(korzen: Path, *argumenty: str) -> str | None:
 
 
 def katalog_miejsca_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str) -> Path:
+    if uklad == UKLAD_NOWY:
+        config_git.odswiez_konta(u.danaco_config.korzen)
+        konto = config_git.katalog_konta(projekt, miejsce)
+        if konto:
+            return u.danaco_config.korzen / config_git.KATALOG_KONT / konto
     czlon = czlon_katalogu(projekt)
     return u.danaco_config.repozytorium / (f"danaco-{czlon}-config" if uklad == UKLAD_NOWY else f"danaco-{czlon}") / miejsce
 
@@ -137,11 +142,14 @@ def sekcje_miejsca(katalog: Path) -> dict[str, dict[str, Any]]:
     return wynik
 
 
-def wczytaj_miejsce_nowe(plik: Path) -> dict[str, Any]:
+def wczytaj_miejsce_nowe(plik: Path, identyfikator: str | None = None) -> dict[str, Any]:
     """Miejsce w układzie nowym: `pliki` z dziewięciu plików katalogu, `pola` = `profile.json` (`None`, gdy ten plik jest nieczytelny); uszkodzony
-    plik daje `blad`."""
-    projekt = projekt_z_katalogu(plik.parent.parent.name)
-    nazwa = plik.parent.name
+    plik daje `blad`. W układzie kont identyfikator podaje pole `miejsce` (przekazane jako `identyfikator`)."""
+    if identyfikator:
+        projekt, _, nazwa = identyfikator.partition("/")
+    else:
+        projekt = projekt_z_katalogu(plik.parent.parent.name)
+        nazwa = plik.parent.name
     pliki, bledy = wczytaj_pliki_miejsca(plik.parent, UKLAD_NOWY)
     pola = None if any(b.startswith("profile.json:") for b in bledy) else pliki["profile.json"]
     return {
@@ -192,11 +200,17 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
         return Rejestr(blad=f"Brak repozytorium konfiguracji Code CLI: {repozytorium}.")
     rejestr = Rejestr(wyjatki=wczytaj_wyjatki(u))
     nowe: dict[str, dict[str, Any]] = {}
+    for identyfikator, katalog in config_git.odswiez_konta(u.danaco_config.korzen).items():
+        plik = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog / "profile.json"
+        if not plik.is_symlink():
+            wpis = wczytaj_miejsce_nowe(plik, identyfikator)
+            wpis["konto_katalog"] = f"{config_git.KATALOG_KONT}/{katalog}"
+            nowe[wpis["id"]] = wpis
     for plik in sorted(repozytorium.glob("danaco-*-config/*/profile.json")):
         projekt = projekt_z_katalogu(plik.parent.parent.name)
         if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():
             wpis = wczytaj_miejsce_nowe(plik)
-            nowe[wpis["id"]] = wpis
+            nowe.setdefault(wpis["id"], wpis)
     miejsca: dict[str, dict[str, Any]] = {}
     for plik in sorted(repozytorium.glob("danaco-*/*/profile.json")):
         projekt_dir = plik.parent.parent.name
