@@ -313,7 +313,7 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], te
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę.")
     if config_git.katalog_konta(projekt, miejsce):
         # Konto składa się wyłącznie ze swoich źródeł: pliki, które składanie zacznie czytać po tej zmianie (nowy skill, serwer MCP),
-        # dochodzą do tej samej zmiany jako kopie w sources/ (tylko brakujące; istniejących kopii panel sam nie odświeża).
+        # dochodzą do tej samej zmiany jako kopie w sources/ (brakujące i o innej treści niż w danaco-config).
         with config_nakladka.nakladka(u, projekt, miejsce, pliki, uklad=uklad) as (kopia, _):
             brakujace = config_nakladka.brakujace_zrodla(k, u, kopia, f"{projekt}/{miejsce}")
         pliki.update({f"sources/{sciezka}": tresc for sciezka, tresc in brakujace.items()})

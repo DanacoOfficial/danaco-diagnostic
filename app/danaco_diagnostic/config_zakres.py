@@ -50,7 +50,7 @@ ZRODLA_BLOKOW = (
     "danaco-server-config/rules/session-rules/danaco-nexus-source.md",
     f"{KATALOG_CODE_CLI}/managed/danaco-nexus/danaco-official-instructions.md",
 )
-# Kopie wejść składania w źródłach kont, dopisywane przez panel do zmiany miejsca konta (tylko brakujące); dozwolone przy każdym rodzaju zmiany.
+# Kopie wejść składania w źródłach kont, dopisywane przez panel do zmiany miejsca konta (brakujące i o innej treści niż wzór); dozwolone przy każdym rodzaju zmiany.
 WZOR_ZRODLA_KONTA = re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\Z")
 DOZWOLONE = {
     "instrukcja": (

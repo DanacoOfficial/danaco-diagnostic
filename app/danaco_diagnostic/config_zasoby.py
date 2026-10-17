@@ -82,7 +82,7 @@ def _temat(rodzaj: str, identyfikator: str, roznice: list[dict[str, Any]]) -> st
 
 def _brakujace_zrodla_kont(k: Kontekst, u: Ustawienia, pliki: dict[str, str], miejsca: list[str]) -> dict[str, str]:
     """Kopie w źródłach kont (`danaco-users-config/<konto>-config/sources/…`) plików, które składanie miejsc kont zacznie czytać po zmianie;
-    tylko brakujące (istniejących kopii panel sam nie odświeża)."""
+    brakujące i o innej treści niż plik w danaco-config (odświeżane, żeby zmiana doszła do sesji konta)."""
     wynik: dict[str, str] = {}
     for miejsce in miejsca:
         projekt, _, nazwa = miejsce.partition("/")
