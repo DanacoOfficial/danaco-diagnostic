@@ -71,11 +71,11 @@ function poleWartosciZmiennej(z) {
   const b = stanZmiennych.biezace[z.nazwa];
   const id = "zmienna-" + z.nazwa;
   const typPola = z.typ === "liczba" ? "number" : "text";
-  return h("div", { klasa: "config-zmienne-wartosc", klucz: "zmienne|wartosc|" + z.nazwa + "|" + stanZmiennych.numer },
+  return h("div", { klasa: "config-zmienne-danaco-wartosc", klucz: "zmienne|wartosc|" + z.nazwa + "|" + stanZmiennych.numer },
     h("input", { type: typPola, id, "aria-label": "Wartość " + z.nazwa, step: z.typ === "liczba" ? "any" : null, disabled: b.domyslna && z.typ !== "wersja" ? true : null,
       placeholder: z.typ === "wersja" ? "bez zamrożenia" : z.typ === "lista" ? "pozycje po przecinku" : null, wartosc: b.tekst,
       oninput: (e) => { b.tekst = e.target.value; if (z.typ === "wersja") b.domyslna = e.target.value.trim() === ""; Object.assign(stanZmiennych, { podglad: null, blad: null }); } }),
-    z.typ === "wersja" ? null : h("label", { klasa: "config-zmienne-domyslna" },
+    z.typ === "wersja" ? null : h("label", { klasa: "config-zmienne-danaco-domyslna" },
       h("input", { type: "checkbox", checked: b.domyslna ? true : null, onchange: (e) => {
         b.domyslna = e.target.checked;
         if (b.domyslna) b.tekst = tekstWartosciZmiennej(z.domyslna);
@@ -94,12 +94,12 @@ function wierszZmiennej(z) {
 function tabelaZmiennych(dane) {
   const f = stanZmiennych.filtr.trim().toLowerCase();
   const lista = tablica(dane.zmienne).filter((z) => !f || (z.nazwa + " " + z.program + " " + z.opis).toLowerCase().includes(f));
-  return blok({ klucz: "config-zmienne-tabela", tytul: "Zmienne (" + lista.length + ")", klasaTytulu: "k-tytul-karty",
+  return blok({ klucz: "config-zmienne-danaco-tabela", tytul: "Zmienne (" + lista.length + ")", klasaTytulu: "k-tytul-karty",
     podtytul: "Pole „domyślna” zostawia wartość wbudowaną w program. Typ wartości sprawdza usługa przy podglądzie." },
-    h("div", { klasa: "pole config-zmienne-filtr" },
+    h("div", { klasa: "pole config-zmienne-danaco-filtr" },
       h("label", { for: "zmienne-filtr" }, "Szukaj"),
       h("input", { type: "search", id: "zmienne-filtr", wartosc: stanZmiennych.filtr, oninput: (e) => { stanZmiennych.filtr = e.target.value; odswiezWidok(); } })),
-    h("table", { klasa: "config-zmienne-tabela", klucz: "zmienne|tabelaZmiennych|" + stanZmiennych.numer },
+    h("table", { klasa: "config-zmienne-danaco-tabela", klucz: "zmienne|tabelaZmiennych|" + stanZmiennych.numer },
       h("thead", null, h("tr", null, h("th", { scope: "col" }, "Zmienna"), h("th", { scope: "col" }, "Opis i skutek"), h("th", { scope: "col" }, "Domyślna"), h("th", { scope: "col" }, "Wartość"))),
       h("tbody", null, lista.map(wierszZmiennej))));
 }
@@ -111,8 +111,8 @@ function formularzZmiennych(dane, serwerZapisu) {
     komunikat("info", "Programy Code CLI czytają te zmienne przy każdym uruchomieniu, a brama przy starcie. Po zapisie krok „Zastosuj zmienne” pobiera zmianę na każdym serwerze i w razie potrzeby uruchamia bramę ponownie.", null),
     tabelaZmiennych(dane),
     blok({ klucz: "config-zmienne-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" },
-      h("div", { klasa: "config-zmienne-przyciski", klucz: "zmienne|przyciski|" + stanZmiennych.numer },
-        h("p", { klasa: "config-zmienne-zmiany", "aria-live": "polite" }, liczba ? "Zmienione zmienne: " + liczba + "." : "Nic nie zmieniono."),
+      h("div", { klasa: "config-zmienne-danaco-przyciski", klucz: "zmienne|przyciski|" + stanZmiennych.numer },
+        h("p", { klasa: "config-zmienne-danaco-zmiany", "aria-live": "polite" }, liczba ? "Zmienione zmienne: " + liczba + "." : "Nic nie zmieniono."),
         h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: liczba && !stanZmiennych.trwa ? null : true, opis: "Sprawdza typy wartości; niczego nie zapisuje.", onclick: () => podgladZmiennych(dane) },
           stanZmiennych.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczba ? null : true, opis: "Przywraca wartości z odczytu i odrzuca wpisane zmiany.", onclick: () => { stanZmiennych.poczatek = null; zmianaZmiennych(); } }, "Odrzuć zmiany")),
