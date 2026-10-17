@@ -149,11 +149,13 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if akcja == ZASTOSUJ_ZMIENNE:
         return OpisAkcji(
             f"Zastosować zmienne Danaco na serwerze {cel['serwer']}?",
-            ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania); programy Code CLI czytają rejestr zmiennych przy każdym uruchomieniu.",
-             "Jeśli rejestr jest nowszy niż działający pośrednik kont modelu (danaco-code-cli-gateway), pośrednik zostanie uruchomiony ponownie: zapytania do modelu w toku mogą zostać przerwane, sesje je ponowią."],
-            "srednie", "ponowne uruchomienie pośrednika kont modelu na kilka sekund wstrzymuje zapytania do modelu ze wszystkich sesji serwera.", "tak",
-            "Cofnięcie zmiany zmiennych w historii zmian i ponowne zastosowanie.",
-            [("Serwer", cel["serwer"]), ("Rejestr", config_zmienne_danaco.PLIK_ZMIENNYCH)],
+            ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania) i uruchomi danaco-code-cli apply-variables: harmonogram i włączenie "
+             "automatu wersji, przejęcie kopii aplikacji, składanie po zmianie oraz ponowne uruchomienie jednostek wskazanych w polu „wykonanie” zmienionych zmiennych.",
+             *([f"Polecenie trafi na serwer {cel['serwer']} kanałem panelu z serwera {serwer}; brak połączenia da alarm."] if cel["serwer"] != serwer else []),
+             "Ponowne uruchomienie jednostki (np. pośrednika kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
+            "srednie", "apply-variables przełącza jednostki systemd i może ponownie uruchomić pośrednika kont modelu na kilka sekund.", "tak",
+            "Cofnięcie zmiany zmiennych w historii zmian (zastosuje się samo).",
+            [("Serwer", cel["serwer"]), ("Rejestr", config_zmienne_danaco.PLIK_ZMIENNYCH), ("Zasady wydań", config_zmienne_danaco.PLIK_ZASAD)],
         )
     if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
         opis = config_zasoby.opis_cofniecia(ustawienia, cel["commit"])
@@ -208,9 +210,13 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
             sprawdz_stan_repozytorium(ustawienia, "", sciezki=[config_polityka.sciezka_polityki(cel["serwer"])])
             return config_polityka.wdroz_polityke(k, ustawienia, cel["serwer"])
     if akcja == ZASTOSUJ_ZMIENNE:
-        if cel["serwer"] != ustawienia.serwer:
-            raise BladAkcji("cel-niedozwolony", f"Zmienne Danaco na serwerze {cel['serwer']} stosuje usługa działająca na tamtym serwerze.")
-        return config_zmienne_danaco.zastosuj(k, ustawienia)
+        if cel["serwer"] == ustawienia.serwer:
+            return config_zmienne_danaco.zastosuj(k, ustawienia)
+        # Drugi serwer: polecenie idzie kanałem panelu do usługi tamtego serwera, a wynik (także brak połączenia, alarm) zostaje zapisany tutaj.
+        wpis = config_zmienne_danaco.zastosuj_na_serwerze(k, ustawienia, cel["serwer"])
+        if wpis["stan"] != "ok":
+            raise BladAkcji("blad-wykonania", wpis["komunikat"])
+        return {"komunikat": wpis["komunikat"], "wiersze": wpis.get("wiersze", []), "szczegoly": {"serwer": cel["serwer"]}}
     if akcja == COFNIJ:
         if config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
             return config_zasoby.cofnij(k, ustawienia, cel)

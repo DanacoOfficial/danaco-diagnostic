@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from .dziennik import dziennik
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 NAZWA_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
@@ -68,9 +67,6 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     # a obiekty krytyczne rozpoznaje `krytyczne.py`. Pola przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione",
 }
-# Zgodność do wdrożenia 17.10.2026; usunąć po wdrożeniu. Dawne nazwy pól połączenia z Caddy: wartość przechodzi do nowego pola
-# (gdy w pliku jest już nowe pole, ono wygrywa), a dziennik dostaje ostrzeżenie.
-DAWNE_KLUCZE = {"gniazdo_bramy": "gniazdo_caddy", "grupa_bramy": "grupa_caddy", "port_bramy": "port_caddy"}
 GRUPY_STRON = ("witryny", "uslugi", "poczta", "testowe")
 GRUPY_STRON_DOMYSLNE: dict[str, tuple[str, ...]] = {
     "testowe": ("test.*", "test-*", "*.test.*"),
@@ -1077,28 +1073,9 @@ def _danaco_config(dane: Any) -> DanacoConfig:
     )
 
 
-def _przenies_dawne_klucze(dane: dict[str, Any]) -> dict[str, Any]:
-    """Dawne nazwy pól z `DAWNE_KLUCZE` przechodzą na nowe; nowe pole w pliku ma pierwszeństwo przed dawnym."""
-    if not any(dawny in dane for dawny in DAWNE_KLUCZE):
-        return dane
-    dane = dict(dane)
-    for dawny, nowy in DAWNE_KLUCZE.items():
-        if dawny not in dane:
-            continue
-        wartosc = dane.pop(dawny)
-        przedrostek = nowy.split("_")[0] + "_*"
-        if nowy in dane:
-            dziennik.ostrzezenie(f"Ustawienia: dawny klucz ustawień: {przedrostek} → {nowy} (pominięty, bo plik ma już {nowy}).")
-        else:
-            dane[nowy] = wartosc
-            dziennik.ostrzezenie(f"Ustawienia: dawny klucz ustawień: {przedrostek} → {nowy}.")
-    return dane
-
-
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
-    dane = _przenies_dawne_klucze(dane)
     nieznane = set(dane) - POLA_NAJWYZSZEGO_POZIOMU
     if nieznane:
         raise BladUstawien(f"Ustawienia: nieznane pola: {', '.join(sorted(nieznane))}.")

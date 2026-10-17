@@ -11,7 +11,7 @@ import threading
 import time
 from typing import Any
 
-from . import config_kod, config_wersje, etapy_code_cli
+from . import config_kod, config_wersje, config_zmienne_danaco, etapy_code_cli
 from .config_rejestr import Rejestr, czytaj_json, nieaktualne_zlozenie, stan_automatu, stan_zlozony, wczytaj_rejestr
 from .config_uruchomienia import RejestrUruchomien
 from .config_zgodnosc import ELEMENTY, STATUSY_ALARMOWE, ZNACZNIK_USTALA_APLIKACJA, ocen_uruchomienie, pola_oceny
@@ -299,6 +299,7 @@ def raport_serwera(u: Ustawienia, teraz: float | None = None, z_git: bool = Fals
     przechwytywanie = {k: v for k, v in statystyki_przechwytywania(u).items() if k != "zywe"}
     naruszenia = _naruszenia_uruchomien(u, wiersze, teraz) + _naruszenia_kodu(u, kod) + _naruszenia_przechwytywania(przechwytywanie)
     naruszenia += [{**n, "klucz": f"wersje:{n['klucz']}", "rodzaj": "wersje", "liczba": 1} for n in config_wersje.naruszenia(u, teraz)]
+    naruszenia += config_zmienne_danaco.naruszenia(u)
     naruszenia.sort(key=lambda n: (POZIOMY[n["poziom"]], n["klucz"]))
     return {
         "serwer": u.serwer, "zebrano": iso(teraz), "rejestr": {"miejsc": len(rejestr.miejsca), "blad": rejestr.blad, "wyjatki": rejestr.wyjatki},

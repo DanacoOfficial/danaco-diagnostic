@@ -4,7 +4,9 @@
   .config-zmienne-danaco-tabela th[scope="row"] { min-width: 16rem; }
   .config-zmienne-danaco-wartosc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .config-zmienne-danaco-wartosc input[type="text"], .config-zmienne-danaco-wartosc input[type="number"] { min-width: 12rem; }
-  .config-zmienne-danaco-domyslna { white-space: nowrap; }
+  .config-zmienne-danaco-domyslna, .config-zmienne-danaco-przelacznik { white-space: nowrap; }
+  .config-zmienne-danaco-wartosc select { min-width: 12rem; }
+  .config-zmienne-danaco-blad { color: var(--tekst-silny); font-weight: 600; }
   .config-zmienne-danaco-filtr { max-width: 24rem; }
   .config-zmienne-danaco-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
   .config-zmienne-danaco-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }

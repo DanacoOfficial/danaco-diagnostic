@@ -240,8 +240,9 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         return [{"akcja": "wdroz-dostepy", "serwer": s, "cel": {}, "tekst": f"Wdróż dostępy na {s}"}
                 for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
     if rodzaj == config_zmienne_danaco.RODZAJ:
-        # Programy czytają rejestr przy uruchomieniu; krok na każdym serwerze pobiera zmianę i uruchamia ponownie pośrednika kont modelu, gdy rejestr jest nowszy niż jego proces.
-        return [{"akcja": "zastosuj-zmienne-danaco", "serwer": s, "cel": {"serwer": s}, "tekst": f"Zastosuj zmienne na {s}"}
+        # Krok na każdym serwerze (pobranie zmiany i danaco-code-cli apply-variables) rusza sam po zapisie (`_po_zapisie`); tu zostaje ponowienie, wysyłane
+        # przez ten serwer (`przez`), który przekazuje je drugiemu kanałem panelu i zapisuje wynik (alarm braku połączenia).
+        return [{"akcja": "zastosuj-zmienne-danaco", "serwer": s, "przez": u.serwer, "cel": {"serwer": s}, "tekst": f"Zastosuj zmienne na {s}"}
                 for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
     if not opublikowano:
         return wynik
@@ -274,7 +275,7 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
     elif rodzaj == "hook-rules":
         komunikat += ". Silnik reguł czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
     elif rodzaj == config_zmienne_danaco.RODZAJ:
-        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu; pośrednika kont modelu uruchamia ponownie krok „Zastosuj zmienne”."
+        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu, a skutki w systemie (jednostki, ponowne uruchomienia z pola „wykonanie”) wykonuje danaco-code-cli apply-variables."
     elif rodzaj == "dostepy":
         komunikat += ". Na serwerach nic się jeszcze nie zmieniło: skutki wdraża akcja „Wdróż dostępy”, osobno na każdym serwerze."
     else:
@@ -303,7 +304,28 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         _proba(k, u, pliki, propozycja.get("kandydat") or {}, propozycja["miejsca"], propozycja.get("polityka_serwera"))
         zatwierdzenie = zatwierdz_i_zloz(k, u, propozycja["rodzaj"], propozycja["zakres_id"], pliki, lokalne, propozycja["temat"], propozycja["autor"], {})
         config_zapis.usun_propozycje(u, propozycja["id"])
-        return _wynik(u, propozycja["rodzaj"], propozycja["zakres_id"], zatwierdzenie, propozycja["miejsca"], propozycja["serwery"], propozycja["roznice"], pliki)
+        wynik = _wynik(u, propozycja["rodzaj"], propozycja["zakres_id"], zatwierdzenie, propozycja["miejsca"], propozycja["serwery"], propozycja["roznice"], pliki)
+    # Poza blokadą zapisu: krok zastosowania na tym serwerze bierze ją sam (pobranie zmiany na drugim serwerze).
+    return _po_zapisie(k, u, propozycja["rodzaj"], wynik)
+
+
+def _po_zapisie(k: Kontekst, u: Ustawienia, rodzaj: str, wynik: dict[str, Any]) -> dict[str, Any]:
+    """Zmienne Danaco (decyzja Danaco Official 17.10.2026: skutek wykonuje się sam, od razu na obu serwerach): po zatwierdzeniu i publikacji krok
+    `zastosuj-zmienne-danaco` rusza bez osobnego kliknięcia — najpierw ten serwer, potem drugi kanałem panelu. Wynik każdego serwera trafia do okna
+    (`wiersze`, `szczegoly.zastosowanie`), nieudany — do alarmu, a krok „następny” zostaje tylko dla serwerów, na których się nie udało."""
+    if rodzaj != config_zmienne_danaco.RODZAJ:
+        return wynik
+    szczegoly = wynik["szczegoly"]
+    wyniki = config_zmienne_danaco.zastosuj_na_serwerach(k, u, bool(szczegoly.get("opublikowano")))
+    nieudane = sorted(w["serwer"] for w in wyniki if w["stan"] != "ok")
+    szczegoly["zastosowanie"] = wyniki
+    szczegoly["nastepne"] = [n for n in szczegoly.get("nastepne") or [] if n.get("akcja") != config_zmienne_danaco.AKCJA_ZASTOSOWANIA or n.get("serwer") in nieudane]
+    opisy = {"ok": "zastosowano", "blad": "NIE zastosowano", "pominiety": "pominięto"}
+    wynik["wiersze"] = ([f"{w['serwer']}: {opisy.get(w['stan'], w['stan'])} — {w['komunikat']}" for w in wyniki]
+                        + [x for w in wyniki for x in w.get("wiersze") or []])[:60]
+    wynik["komunikat"] += (" Zastosowano od razu na obu serwerach." if not nieudane else
+                           f" Zastosowanie nie powiodło się albo zostało pominięte na: {', '.join(nieudane)} (alarm; ponów krokiem „Zastosuj zmienne”).")
+    return wynik
 
 
 # --- historia i cofanie -------------------------------------------------------------------------------------------------------
@@ -466,7 +488,7 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         zatwierdzenie = zatwierdz_i_zloz(k, u, rodzaj, identyfikator, nowe, lokalne, tytul, "wlasciciel", {STOPKA_COFNIETO: pelny})
         wynik = _wynik(u, rodzaj, identyfikator, zatwierdzenie, miejsca, z.serwery_miejsc(u, miejsca) if rodzaj != "polityka-serwera" else [identyfikator], [], nowe)
         wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} ({temat}). " + wynik["komunikat"]
-        return wynik
+    return _po_zapisie(k, u, rodzaj, wynik)
 
 
 # --- stan publikacji -----------------------------------------------------------------------------------------------------------

@@ -16,21 +16,6 @@ class TestUstawien(PrzypadekZKatalogiem):
         with self.assertRaisesRegex(BladUstawien, "port_caddy"):
             z_slownika({**MINIMALNE, "port_caddy": 9182})
 
-    def test_dawne_klucze_przechodza_na_nowe_z_ostrzezeniem(self) -> None:
-        from danaco_diagnostic.dziennik import dziennik
-        wpisy: list[str] = []
-        dziennik.ustaw_odbiorce(lambda _poziom, tekst: wpisy.append(tekst))
-        self.addCleanup(dziennik.ustaw_odbiorce, None)
-        dawne = {nowy: dawny for dawny, nowy in ustawienia.DAWNE_KLUCZE.items()}
-        u = z_slownika({**MINIMALNE, dawne["gniazdo_caddy"]: "/run/x.sock", dawne["grupa_caddy"]: "www", dawne["port_caddy"]: None})
-        self.assertEqual((u.gniazdo_caddy, u.grupa_caddy), (Path("/run/x.sock"), "www"))
-        self.assertIn("Ustawienia: dawny klucz ustawień: gniazdo_* → gniazdo_caddy.", wpisy)
-        self.assertFalse(any(dawny in w for w in wpisy for dawny in ustawienia.DAWNE_KLUCZE))
-        u = z_slownika({**MINIMALNE, dawne["gniazdo_caddy"]: "/run/stare.sock", "gniazdo_caddy": "/run/nowe.sock"})
-        self.assertEqual(u.gniazdo_caddy, Path("/run/nowe.sock"))
-        with self.assertRaisesRegex(BladUstawien, "port_caddy"):
-            z_slownika({**MINIMALNE, dawne["port_caddy"]: 9182})
-
     def test_wartosci_domyslne(self) -> None:
         u = z_slownika(MINIMALNE)
         self.assertEqual(u.port, 9180)

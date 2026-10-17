@@ -21,12 +21,14 @@ export function kontekstWdrozeniaPolityki(serwer) {
   };
 }
 
-export function kontekstZastosowaniaZmiennych(serwer) {
+/* Ponowienie kroku zastosowania zmiennych dla serwera; `przez` (serwer zapisu) przekazuje je drugiemu serwerowi kanałem panelu i zapisuje wynik (alarm). */
+export function kontekstZastosowaniaZmiennych(serwer, przez) {
+  const kanal = typeof przez === "string" && przez ? przez : serwer;
   return {
-    serwer, akcja: "zastosuj-zmienne-danaco", tytulSukcesu: "Zmienne zastosowane", tytulBledu: "Nie wykonano zmiany", cel: { serwer }, kicker: KICKER_ZASOBOW, tytul: "Zastosować zmienne Danaco?", przycisk: "Zastosuj zmienne",
+    serwer: kanal, akcja: "zastosuj-zmienne-danaco", tytulSukcesu: "Zmienne zastosowane", tytulBledu: "Nie wykonano zmiany", cel: { serwer }, kicker: KICKER_ZASOBOW, tytul: "Zastosować zmienne Danaco?", przycisk: "Zastosuj zmienne",
     fakty: [["Serwer", serwer]],
-    coSieStanie: ["Serwer pobierze zatwierdzone zmienne; pośrednik kont modelu zostanie uruchomiony ponownie tylko wtedy, gdy rejestr jest nowszy niż jego proces."],
-    ryzyko: { poziom: "srednie", powod: "Ponowne uruchomienie pośrednika kont modelu na kilka sekund wstrzymuje zapytania do modelu." }, cofniecie: "Cofnięcie zmiany w historii i ponowne zastosowanie.", ostrzezenia: [], poSukcesie: poZmianie,
+    coSieStanie: ["Serwer pobierze zatwierdzone zmienne i uruchomi danaco-code-cli apply-variables: włączenie i harmonogram jednostek oraz ponowne uruchomienia wskazane w polu „wykonanie”."],
+    ryzyko: { poziom: "srednie", powod: "Ponowne uruchomienie jednostki (np. pośrednika kont modelu) na kilka sekund wstrzymuje jej pracę." }, cofniecie: "Cofnięcie zmiany w historii (zastosuje się samo).", ostrzezenia: [], poSukcesie: poZmianie,
   };
 }
 
@@ -38,7 +40,7 @@ export function nastepneZasobu(dane) {
       return { tekst: "Wdróż politykę na " + n.serwer, opis: "Pokazuje okno potwierdzenia wdrożenia polityki do /etc/claude-code.", dziala: () => otworzOknoAkcji(kontekstWdrozeniaPolityki(n.serwer)) };
     }
     if (n.akcja === "zastosuj-zmienne-danaco") {
-      return { tekst: typeof n.tekst === "string" ? n.tekst : "Zastosuj zmienne na " + n.serwer, opis: "Pokazuje okno potwierdzenia pobrania zmiennych i ponownego uruchomienia pośrednika kont modelu.", dziala: () => otworzOknoAkcji(kontekstZastosowaniaZmiennych(n.serwer)) };
+      return { tekst: typeof n.tekst === "string" ? n.tekst : "Zastosuj zmienne na " + n.serwer, opis: "Zastosowanie po zapisie nie udało się na tym serwerze: pokazuje okno ponowienia (pobranie zmiany i apply-variables).", dziala: () => otworzOknoAkcji(kontekstZastosowaniaZmiennych(n.serwer, n.przez)) };
     }
     if (n.akcja === "wdroz-konfiguracje-miejsca" && typeof n.cel.miejsce === "string") {
       return { tekst: typeof n.tekst === "string" ? n.tekst : "Wdróż " + n.cel.miejsce + " na " + n.serwer, opis: "Przygotowuje pobranie zmiany na drugim serwerze i pokazuje okno potwierdzenia.", dziala: () => otworzOknoAkcji(kontekstWdrozenia(n.serwer, n.cel.miejsce)) };
