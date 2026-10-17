@@ -614,7 +614,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"
         wspolny = "danaco-agent-danaco-official-pc"
         plik.write_text(plik.read_text(encoding="utf-8") + f"nexus\tdanaco-official\t{wspolny}\thaslo\twlasciciel\t2026-10-17\n"
-                        f"nexus\tdanaco-core-harvey\t{wspolny}\tnie\twlasciciel\t2026-10-17\n", encoding="utf-8")
+                        f"nexus\tdanaco-harvey-agent\t{wspolny}\tnie\twlasciciel\t2026-10-17\n", encoding="utf-8")
         wazny = [{"sesja": "s1", "wygasa": "2999-01-01T00:00:00Z"}]
         with mock.patch.object(dostepy_akcje, "_dorazne", return_value=[]):
             mozna, powod, _ = dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")
@@ -622,7 +622,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
             self.assertIn("tylko po /haslo", powod)
         with mock.patch.object(dostepy_akcje, "_dorazne", return_value=wazny):
             self.assertTrue(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0])
-            self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-core-harvey")[0], "dostep=nie odmawia mimo pliku doraźnego")
+            self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-harvey-agent")[0], "dostep=nie odmawia mimo pliku doraźnego")
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-agent")[0], "bez wiersza nie ma dostępu doraźnego")
         with mock.patch.object(dostepy_akcje, "_dorazne", return_value=[{"sesja": "s1", "wygasa": "2000-01-01T00:00:00Z"}]):
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0], "wygasły dostęp doraźny")

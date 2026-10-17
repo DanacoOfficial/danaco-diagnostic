@@ -146,7 +146,7 @@ async function scenariuszDostepow(przegladarka) {
   await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
   const podglad = (await licznik()).narzedzia.dostepyPodglad;
   wynik("dostępy: podgląd liczy się sam i wysyła tylko zmienione pola", JSON.stringify(podglad.zmiany) === JSON.stringify({ terminal: { konsole: { bash: true, pwsh: true, python: true } } }) && podglad.baza === "baza-dostepow-1" && !("polecenia" in podglad), JSON.stringify(podglad));
-  await strona.getByRole("radiogroup", { name: "Dostęp do komputera: danaco-core-harvey na danaco-nexus" }).getByRole("radio", { name: "stały" }).check();
+  await strona.getByRole("radiogroup", { name: "Dostęp do komputera: danaco-harvey-agent na danaco-nexus" }).getByRole("radio", { name: "stały" }).check();
   await strona.getByText("Polecenia kont technicznych", { exact: true }).click();
   await strona.getByRole("button", { name: "Dodaj polecenie" }).click();
   await strona.getByRole("textbox", { name: "Wzorzec polecenia 2" }).fill("true");
@@ -160,7 +160,7 @@ async function scenariuszDostepow(przegladarka) {
   wynik("dostępy: nowe polecenie konta technicznego trafia do podglądu", JSON.stringify(zPoleceniami.polecenia) === JSON.stringify([
     { serwer: "oba", konto: "danaco-password-remote", wzorzec: "sudo -n /usr/local/sbin/danaco-password receive", opis: "odbiór stanu hasła" },
     { serwer: "oba", konto: "danaco-diagnostic-remote", wzorzec: "true", opis: "sonda" }]), JSON.stringify(zPoleceniami.polecenia));
-  wynik("dostępy: przełącznik konta do komputera trafia do podglądu", JSON.stringify(zPoleceniami.konta_komputera) === JSON.stringify({ "danaco-nexus/danaco-core-harvey": "tak" }), JSON.stringify(zPoleceniami.konta_komputera));
+  wynik("dostępy: przełącznik konta do komputera trafia do podglądu", JSON.stringify(zPoleceniami.konta_komputera) === JSON.stringify({ "danaco-nexus/danaco-harvey-agent": "tak" }), JSON.stringify(zPoleceniami.konta_komputera));
   await zastosuj.waitFor({ timeout: 8000 });
   const pasek = strona.getByRole("region", { name: "Zmiany dostępów" });
   const tekstPaska = (await pasek.innerText()) + (await pasek.textContent());

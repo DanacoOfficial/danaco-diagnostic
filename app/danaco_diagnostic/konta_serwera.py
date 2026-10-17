@@ -31,9 +31,9 @@ KONTA_WLASCICIELA = ("root", "danaco-official", "danaco-agent")
 # Konta właściciela i usług Danaco; konta projektów, programów i tożsamości z wykazu `accounts/accounts.tsv` repozytorium konfiguracji (etap F5.1).
 KONTA_NIEUSUWALNE = (
     "root", "danaco-official", "danaco-agent", "danaco-nexus-agent", "danaco-diagnostic", "danaco-official-agent",
-    "danaco-pilot-agent", "danaco-core-harvey", "danaco-hub", "danaco-console-agent", "danaco-e-kancelaria",
-    "danaco-pilot-mail-server", "danaco-aio-agent", "danaco-pilot-mail", "danaco-lynx-agent", "danaco-lex-database", "danaco-programs",
-    "danaco-code-cli-model-accounts", "danaco-code-cli-gateway",
+    "danaco-pilot-agent", "danaco-harvey-agent", "danaco-hub", "danaco-console-agent", "danaco-e-kancelaria",
+    "danaco-mail-gateway", "danaco-aio-agent", "danaco-pilot-mail", "danaco-lynx-agent", "danaco-lex-database", "danaco-programs",
+    "danaco-code-cli-worker", "danaco-code-cli-proxy",
 )
 PREFIKSY_KONT_USLUG = ("danaco-", "nexus-")
 WZOR_NAZWY = re.compile(r"^[a-z_][a-z0-9_-]{0,30}$")

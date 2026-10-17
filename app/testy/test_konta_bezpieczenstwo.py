@@ -19,7 +19,7 @@ from .podstawa import ustawienia_probne
 from .test_konta_serwera import PodstawaKont, zapisz
 
 HASLO = "Nowe-Haslo-Testowe-77"
-PASSWD_DODATKOWE = "danaco-agent:x:1002:1002::/home/danaco-agent:/bin/bash\ndanaco-diagnostic:x:1050:1050::/home/danaco-diagnostic:/bin/bash\ndanaco-nexus:x:1060:1060::/nonexistent:/usr/sbin/nologin\n"
+PASSWD_DODATKOWE = "danaco-agent:x:1002:1002::/home/danaco-agent:/bin/bash\ndanaco-diagnostic:x:1050:1050::/home/danaco-diagnostic:/bin/bash\ndanaco-nexus-agent:x:1060:1060::/nonexistent:/usr/sbin/nologin\n"
 
 
 class PodstawaUsuwania(PodstawaKont):
@@ -116,7 +116,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
     def test_konta_krytyczne_maja_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
         oczekiwane = {
             "root": "właściciela albo usługi Danaco", "danaco-official": "właściciela albo usługi Danaco", "danaco-agent": "właściciela albo usługi Danaco",
-            "danaco-nexus": "właściciela albo usługi Danaco", "danaco-diagnostic": "właściciela albo usługi Danaco", "danaco-usluga": "konto usługi Danaco",
+            "danaco-nexus-agent": "właściciela albo usługi Danaco", "danaco-diagnostic": "właściciela albo usługi Danaco", "danaco-usluga": "konto usługi Danaco",
             "lacznik": "serwery łączą się", "daemon": "poniżej 1000",
         }
         for konto, fragment in oczekiwane.items():
