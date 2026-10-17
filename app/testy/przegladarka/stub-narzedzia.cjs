@@ -72,7 +72,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
   if (adres === "/api/danaco-config/podglad-zasobu" && cialo && cialo.rodzaj === "dostepy") {
     l.dostepyPodglad = cialo;
     odpowiedz(zadanie, wynik, 200, { ok: true, propozycja: "a".repeat(32), rodzaj: "dostepy", zakres: "dostepy", miejsca: [], miejsca_sprawdzone: [], wygasa_s: 1800, autor: "wlasciciel",
-      pliki_zmienione: ["danaco-server-config/diagnostic/dostepy.json", "danaco-server-config/accounts/ssh/keys.tsv"], baza: "b", serwery: ["danaco-server", "danaco-nexus"],
+      pliki_zmienione: ["danaco-server-config/diagnostic/dostepy.json", "danaco-users-config/ssh/keys.tsv"], baza: "b", serwery: ["danaco-server", "danaco-nexus"],
       roznice: [{ etykieta: "Terminal: konsola python", bylo: false, jest: true }, { etykieta: "Klucz danaco-official-danaco-nexus-danaco-server", bylo: null, jest: "do wygenerowania na danaco-nexus" }],
       ryzyko: { poziom: "wysokie", powod: "dostęp root" }, uwagi: ["Klucz danaco-official-danaco-nexus-danaco-server powstanie przy zapisie na serwerze danaco-nexus."], roznice_zlozone: {} });
     return true;

@@ -77,6 +77,10 @@ DOZWOLONE = {
         r"^danaco-server-config/diagnostic/dostepy\.json\Z",
         r"^danaco-server-config/diagnostic/[a-z0-9-]+/(?:ustawienia\.json|ssh_config(?:-[a-z0-9-]+)?)\Z",
         r"^danaco-server-config/accounts/accounts\.tsv\Z",
+        # Rejestry kont i kluczy w układzie kont (danaco-users-config, 17.10.2026).
+        r"^danaco-users-config/accounts\.tsv\Z",
+        r"^danaco-users-config/ssh/(?:pc-access|networks|hosts|keys|authorized-keys)\.tsv\Z",
+        r"^danaco-users-config/ssh/keys/[a-z0-9-]+\.pub\Z",
         r"^danaco-server-config/accounts/remote-commands\.tsv\Z",
         r"^danaco-server-config/accounts/ssh/pc-access\.tsv\Z",
         r"^danaco-server-config/accounts/ssh/(?:networks|hosts)\.tsv\Z",

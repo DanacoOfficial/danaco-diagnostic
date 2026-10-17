@@ -55,10 +55,10 @@ def ustawienia_serwera(serwer: str, inny: str) -> str:
 def pliki_repozytorium() -> dict[str, str]:
     """Najmniejszy układ plików danaco-config, których dotyka model startowy."""
     pliki = {
-        f"{P}/accounts/accounts.tsv": "# Wykaz kont\nserver\tdanaco-agent\t1002\t1006\tdanaco-official\tDanaco Agent\ttozsamosc\treczne\n",
-        f"{P}/accounts/ssh/keys.tsv": "# Rejestr kluczy\nid\ttyp\todcisk\tkonto\tplik_prywatny\tcel\tkomentarz\tstan\tuwagi\n"
+        "danaco-users-config/accounts.tsv": "# Wykaz kont\nserver\tdanaco-agent\t1002\t1006\tdanaco-official\tDanaco Agent\ttozsamosc\treczne\n",
+        "danaco-users-config/ssh/keys.tsv": "# Rejestr kluczy\nid\ttyp\todcisk\tkonto\tplik_prywatny\tcel\tkomentarz\tstan\tuwagi\n"
                                       "danaco-agent-danaco-server\tssh-ed25519\tSHA256:x\tnexus:danaco-agent\t/etc/danaco/secrets/servers/danaco-agent-danaco-server\tsesje\tdanaco-agent@danaco-server\tzostaje\t\n",
-        f"{P}/accounts/ssh/authorized-keys.tsv": "# Autoryzacje\nserwer\tkonto\tid\topcje\nserver\tdanaco-agent\tdanaco-agent-danaco-server\tno-X11-forwarding\n",
+        "danaco-users-config/ssh/authorized-keys.tsv": "# Autoryzacje\nserwer\tkonto\tid\topcje\nserver\tdanaco-agent\tdanaco-agent-danaco-server\tno-X11-forwarding\n",
         f"{P}/deploy/manifest.tsv": "# server\trepository file\tserver file\tmode (link or copy)\nnexus\tdiagnostic/nexus/ssh_config\t/etc/danaco/diagnostic/ssh_config\tcopy\n",
         f"{P}/guards/accounts.conf": "# Konta w decyzjach straży\nzawsze_odblokowane: danaco-pilot\n#\nkonto_ssh_hasla: admin\n",
         f"{P}/bin/danaco-official-accounts": '#!/usr/bin/python3\nKONTO_POLACZEN = "admin"  # konto połączeń\n',
@@ -66,9 +66,9 @@ def pliki_repozytorium() -> dict[str, str]:
         "danaco-users-config/danaco-diagnostic-agent-config/profile.json": json.dumps({"miejsce": "code-cli/danaco-diagnostic-agent", "konto": "danaco-agent", "zawsze_odblokowane": False,
                                                                                       "terytorium": {"komputer": False}}, indent=2) + "\n",
         f"{P}/accounts/remote-commands.tsv": "# Polecenia kont technicznych\n" + POLECENIA,
-        f"{P}/accounts/ssh/networks.tsv": "nazwa\tadresy\topis\nvrack\t10.10.0.0/24\tvRack\nvrack-danaco-server\t10.10.0.1\tserver\nvrack-danaco-nexus\t10.10.0.2\tnexus\n"
+        "danaco-users-config/ssh/networks.tsv": "nazwa\tadresy\topis\nvrack\t10.10.0.0/24\tvRack\nvrack-danaco-server\t10.10.0.1\tserver\nvrack-danaco-nexus\t10.10.0.2\tnexus\n"
                                           "danaco-vrack-serwery\t10.77.0.1,10.77.0.2\ttunel\n",
-        f"{P}/accounts/ssh/hosts.tsv": "alias\tadres\thostkeyalias\tinne_nazwy\topis\ndanaco-server\t{siec:vrack-danaco-server}\tdanaco-server\t\tserver\n"
+        "danaco-users-config/ssh/hosts.tsv": "alias\tadres\thostkeyalias\tinne_nazwy\topis\ndanaco-server\t{siec:vrack-danaco-server}\tdanaco-server\t\tserver\n"
                                        "danaco-nexus\t{siec:vrack-danaco-nexus}\tdanaco-nexus\t\tnexus\ndanaco-official-pc\t10.77.0.10\tdanaco-official-pc\tkomputer\tkomputer\n",
     }
     for katalog, serwer, inny in (("server", "danaco-server", "danaco-nexus"), ("nexus", "danaco-nexus", "danaco-server")):
@@ -186,44 +186,44 @@ class TestSkutkow(unittest.TestCase):
     def test_bez_kluczy_publicznych_skutki_nie_zawieraja_kluczy_tylko_liste_brakujacych(self) -> None:
         s = zbuduj(self.m, self.pliki)
         self.assertEqual(len(s.brakujace), len(dostepy.klucze_modelu(self.m)))
-        self.assertNotIn("danaco-diagnostic-service", s.pliki.get(f"{P}/accounts/ssh/keys.tsv", self.pliki[f"{P}/accounts/ssh/keys.tsv"]))
+        self.assertNotIn("danaco-diagnostic-service", s.pliki.get("danaco-users-config/ssh/keys.tsv", self.pliki["danaco-users-config/ssh/keys.tsv"]))
         self.assertFalse([p for p in s.pliki if p.endswith(".pub")])
 
     def test_konta_techniczne_w_wykazie_kont(self) -> None:
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
-        wiersze = s.pliki[f"{P}/accounts/accounts.tsv"].splitlines()
+        wiersze = s.pliki["danaco-users-config/accounts.tsv"].splitlines()
         self.assertIn("nexus\tdanaco-diagnostic-remote\t1062\t1062\t\twejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; "
                       "decyzja Danaco Official 16.10.2026: automaty bez konta admin i danaco-agent)\tprogram\t"
                       "dom=/danaco-nexus/danaco-services/danaco-diagnostic/remote,mechaniczny,ssh-wymuszone", wiersze, "wiersz jak na gałęzi admin-konta-techniczne")
         self.assertEqual([w.split("\t")[0] for w in wiersze if "\tdanaco-e-kancelaria-mon-remote\t" in w], ["server"])
-        self.assertIn("server\tdanaco-agent\t1002", s.pliki[f"{P}/accounts/accounts.tsv"])
+        self.assertIn("server\tdanaco-agent\t1002", s.pliki["danaco-users-config/accounts.tsv"])
 
     def test_istniejacy_wiersz_konta_i_rownowazne_sudoers_zostaja(self) -> None:
         pliki = dict(self.pliki)
         stan = {**pliki, **zbuduj(self.m, pliki, wszystkie_klucze(self.m)).pliki}
-        konta = stan[f"{P}/accounts/accounts.tsv"].replace("decyzja Danaco Official 16.10.2026: automaty", "opis z sesji kont: automaty")
-        stan[f"{P}/accounts/accounts.tsv"] = konta
+        konta = stan["danaco-users-config/accounts.tsv"].replace("decyzja Danaco Official 16.10.2026: automaty", "opis z sesji kont: automaty")
+        stan["danaco-users-config/accounts.tsv"] = konta
         sudoers = f"{P}/accounts/nexus/sudoers.d/danaco-password-remote"
         stan[sudoers] = ("# z gałęzi kont\nCmnd_Alias HASLO = /usr/local/sbin/danaco-password receive\n"
                          "danaco-password-remote ALL=(root) NOPASSWD: HASLO\n")
         s = zbuduj(self.m, stan, wszystkie_klucze(self.m))
-        self.assertNotIn(f"{P}/accounts/accounts.tsv", s.pliki, "opis i dom konta prowadzą sesje kont")
+        self.assertNotIn("danaco-users-config/accounts.tsv", s.pliki, "opis i dom konta prowadzą sesje kont")
         self.assertNotIn(sudoers, s.pliki, "Cmnd_Alias z tymi samymi poleceniami nie jest przepisywany")
-        stan[f"{P}/accounts/accounts.tsv"] = konta.replace("nexus\tdanaco-password-remote\t1063\t1063", "nexus\tdanaco-password-remote\t1070\t1070")
+        stan["danaco-users-config/accounts.tsv"] = konta.replace("nexus\tdanaco-password-remote\t1063\t1063", "nexus\tdanaco-password-remote\t1070\t1070")
         with self.assertRaises(BladAkcji):
             zbuduj(self.m, stan, wszystkie_klucze(self.m))
 
     def test_rejestr_kluczy_pliki_publiczne_i_autoryzacje(self) -> None:
         publiczne = wszystkie_klucze(self.m)
         s = zbuduj(self.m, self.pliki, publiczne)
-        rejestr = {w.split("\t")[0]: w.split("\t") for w in s.pliki[f"{P}/accounts/ssh/keys.tsv"].splitlines() if "\t" in w}
+        rejestr = {w.split("\t")[0]: w.split("\t") for w in s.pliki["danaco-users-config/ssh/keys.tsv"].splitlines() if "\t" in w}
         wiersz = rejestr["danaco-official-danaco-server-danaco-nexus"]
         self.assertEqual(wiersz[1:5], ["ssh-ed25519", publiczne["danaco-official-danaco-server-danaco-nexus"].odcisk, "server:danaco-official",
                                        "/etc/danaco/secrets/servers/danaco-official-danaco-server-danaco-nexus"])
         self.assertEqual((wiersz[6], wiersz[7]), ("danaco-official@danaco-server-danaco-nexus", "zostaje"))
         self.assertIn(dostepy.ZNACZNIK_EKRANU, wiersz[8])
-        self.assertEqual(s.pliki[f"{P}/accounts/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub"], publiczne["danaco-official-danaco-server-danaco-nexus"].linia + "\n")
-        autoryzacje = s.pliki[f"{P}/accounts/ssh/authorized-keys.tsv"].splitlines()
+        self.assertEqual(s.pliki[f"danaco-users-config/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub"], publiczne["danaco-official-danaco-server-danaco-nexus"].linia + "\n")
+        autoryzacje = s.pliki["danaco-users-config/ssh/authorized-keys.tsv"].splitlines()
         self.assertIn('nexus\tdanaco-official\tdanaco-official-danaco-server-danaco-nexus\tfrom="{siec:vrack-danaco-server}",no-agent-forwarding,no-X11-forwarding,no-port-forwarding', autoryzacje)
         self.assertIn('nexus\tdanaco-diagnostic-remote\tdanaco-diagnostic-remote-danaco-server-danaco-nexus\trestrict,from="{siec:vrack-danaco-server}"', autoryzacje)
         self.assertEqual(rejestr["danaco-diagnostic-remote-danaco-nexus-danaco-server"][3], "nexus:danaco-diagnostic-remote")
@@ -243,10 +243,10 @@ class TestSkutkow(unittest.TestCase):
         bez = dostepy.z_danych(dostepy.zastosuj_wybory(self.m, {"automaty": {"password": ""}, "asystent": {"komputer": False}}))
         s = zbuduj(bez, stan, publiczne)
         self.assertEqual(sorted(s.wycofane), ["danaco-password-remote-danaco-nexus-danaco-server", "danaco-password-remote-danaco-server-danaco-nexus"])
-        autoryzacje = s.pliki[f"{P}/accounts/ssh/authorized-keys.tsv"]
+        autoryzacje = s.pliki["danaco-users-config/ssh/authorized-keys.tsv"]
         self.assertNotIn("danaco-password-", autoryzacje)
         self.assertNotIn("danaco-official-pc", autoryzacje)
-        stany = {w.split("\t")[0]: w.split("\t")[7] for w in s.pliki[f"{P}/accounts/ssh/keys.tsv"].splitlines() if "\t" in w and not w.startswith("id\t")}
+        stany = {w.split("\t")[0]: w.split("\t")[7] for w in s.pliki["danaco-users-config/ssh/keys.tsv"].splitlines() if "\t" in w and not w.startswith("id\t")}
         self.assertEqual(stany["danaco-password-remote-danaco-server-danaco-nexus"], "do-usuniecia")
         self.assertEqual(stany["danaco-agent-danaco-server"], "zostaje", "klucza spoza ekranu generator nie rusza")
 
@@ -321,7 +321,7 @@ class TestSkutkow(unittest.TestCase):
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
         for sciezka in s.pliki:
             config_zakres.sprawdz_sciezke("dostepy", sciezka)
-        for zla in (f"{P}/secrets/x", f"{P}/accounts/../secrets/x", "/etc/passwd", f"{P}/accounts/ssh/keys/../../x.pub"):
+        for zla in (f"{P}/secrets/x", f"{P}/accounts/../secrets/x", "/etc/passwd", f"danaco-users-config/ssh/keys/../../x.pub"):
             with self.subTest(zla=zla), self.assertRaises(BladAkcji):
                 config_zakres.sprawdz_sciezke("dostepy", zla)
 
@@ -339,14 +339,14 @@ class TestSkutkow(unittest.TestCase):
 
     def test_zajety_numer_konta_to_odmowa(self) -> None:
         pliki = dict(self.pliki)
-        pliki[f"{P}/accounts/accounts.tsv"] += "nexus\tktos-inny\t1063\t1063\t\tinne\tprogram\tdom=/x\n"
+        pliki["danaco-users-config/accounts.tsv"] += "nexus\tktos-inny\t1063\t1063\t\tinne\tprogram\tdom=/x\n"
         with self.assertRaises(BladAkcji) as blad:
             zbuduj(self.m, pliki, wszystkie_klucze(self.m))
         self.assertIn("1063", blad.exception.komunikat)
 
     def test_obcy_klucz_o_tym_samym_id_z_innym_odciskiem_to_odmowa(self) -> None:
         pliki = dict(self.pliki)
-        pliki[f"{P}/accounts/ssh/keys.tsv"] += "danaco-config-remote-danaco-server-danaco-nexus\tssh-ed25519\tSHA256:inny\tserver:root\t/x\tręczny\tk\tzostaje\t\n"
+        pliki["danaco-users-config/ssh/keys.tsv"] += "danaco-config-remote-danaco-server-danaco-nexus\tssh-ed25519\tSHA256:inny\tserver:root\t/x\tręczny\tk\tzostaje\t\n"
         with self.assertRaises(BladAkcji):
             zbuduj(self.m, pliki, wszystkie_klucze(self.m))
 
@@ -355,11 +355,11 @@ class TestSkutkow(unittest.TestCase):
         monitor = "e-kancelaria-monitor-danaco-nexus-danaco-server"
         wiersz = f"{monitor}\tssh-ed25519\t{publiczne[monitor].odcisk}\tnexus:root\t/etc/danaco/secrets/servers/{monitor}\ttunel\te-kancelaria-monitor@danaco-nexus-danaco-server\tzmiana-komentarza\tdawniej e-kancelaria-monitor-danaco-server"
         pliki = dict(self.pliki)
-        pliki[f"{P}/accounts/ssh/keys.tsv"] += wiersz + "\n"
+        pliki["danaco-users-config/ssh/keys.tsv"] += wiersz + "\n"
         s = zbuduj(self.m, pliki, publiczne)
-        self.assertIn(wiersz + "\n", s.pliki[f"{P}/accounts/ssh/keys.tsv"])
-        self.assertNotIn(f"{P}/accounts/ssh/keys/{monitor}.pub", s.pliki)
-        self.assertIn(f"server\tdanaco-e-kancelaria-mon-remote\t{monitor}\t", s.pliki[f"{P}/accounts/ssh/authorized-keys.tsv"])
+        self.assertIn(wiersz + "\n", s.pliki["danaco-users-config/ssh/keys.tsv"])
+        self.assertNotIn(f"danaco-users-config/ssh/keys/{monitor}.pub", s.pliki)
+        self.assertIn(f"server\tdanaco-e-kancelaria-mon-remote\t{monitor}\t", s.pliki["danaco-users-config/ssh/authorized-keys.tsv"])
 
     def test_polecenia_kont_technicznych_z_ekranu(self) -> None:
         nowe = dostepy.sprawdz_polecenia(self.m, [
@@ -390,37 +390,37 @@ class TestSkutkow(unittest.TestCase):
 
     def test_pc_access_pozycja_asystenta(self) -> None:
         s = dostepy_skutki.zbuduj(self.m, dostepy_skutki.serializuj_model(self.m.surowe), self.pliki.get, wszystkie_klucze(self.m), None, "2026-10-16")
-        tekst = s.pliki[f"{P}/accounts/ssh/pc-access.tsv"]
+        tekst = s.pliki["danaco-users-config/ssh/pc-access.tsv"]
         self.assertEqual(tekst.splitlines(), ["serwer\tkonto\tklucz\tdostep\tzmienil\tkiedy",
                                               "server\tdanaco-diagnostic-agent\tdanaco-agent-danaco-official-pc\ttak\twlasciciel\t2026-10-16",
                                               "nexus\tdanaco-diagnostic-agent\tdanaco-agent-danaco-official-pc\ttak\twlasciciel\t2026-10-16"])
         bez = dostepy.z_danych(dostepy.zastosuj_wybory(self.m, {"asystent": {"komputer": False}}))
         druga = dostepy_skutki.zbuduj(bez, dostepy_skutki.serializuj_model(bez.surowe), {**self.pliki, **s.pliki}.get, wszystkie_klucze(self.m), None, "2026-10-17")
-        self.assertIn("server\tdanaco-diagnostic-agent\tdanaco-agent-danaco-official-pc\tnie\twlasciciel\t2026-10-17", druga.pliki[f"{P}/accounts/ssh/pc-access.tsv"])
+        self.assertIn("server\tdanaco-diagnostic-agent\tdanaco-agent-danaco-official-pc\tnie\twlasciciel\t2026-10-17", druga.pliki["danaco-users-config/ssh/pc-access.tsv"])
         trzecia = dostepy_skutki.zbuduj(self.m, dostepy_skutki.serializuj_model(self.m.surowe), {**self.pliki, **s.pliki}.get, wszystkie_klucze(self.m), None, "2026-10-18")
-        self.assertNotIn(f"{P}/accounts/ssh/pc-access.tsv", trzecia.pliki, "bez zmiany wartości data zostaje")
+        self.assertNotIn("danaco-users-config/ssh/pc-access.tsv", trzecia.pliki, "bez zmiany wartości data zostaje")
 
     def test_przelacznik_kont_do_wspolnego_klucza_komputera(self) -> None:
         klucz = "danaco-agent-danaco-official-pc"
         s = dostepy_skutki.zbuduj(self.m, dostepy_skutki.serializuj_model(self.m.surowe), self.pliki.get, wszystkie_klucze(self.m), None, "2026-10-16",
                                   {("server", "danaco-agent"): "tak", ("nexus", "danaco-agent"): "haslo"})
-        self.assertIn(f"server\tdanaco-agent\t{klucz}\ttak\twlasciciel\t2026-10-16", s.pliki[f"{P}/accounts/ssh/pc-access.tsv"].splitlines())
-        self.assertIn(f"nexus\tdanaco-agent\t{klucz}\thaslo\twlasciciel\t2026-10-16", s.pliki[f"{P}/accounts/ssh/pc-access.tsv"].splitlines())
+        self.assertIn(f"server\tdanaco-agent\t{klucz}\ttak\twlasciciel\t2026-10-16", s.pliki["danaco-users-config/ssh/pc-access.tsv"].splitlines())
+        self.assertIn(f"nexus\tdanaco-agent\t{klucz}\thaslo\twlasciciel\t2026-10-16", s.pliki["danaco-users-config/ssh/pc-access.tsv"].splitlines())
 
     def test_odwolanie_do_sieci_spoza_networks_tsv_to_odmowa(self) -> None:
         pliki = dict(self.pliki)
-        pliki[f"{P}/accounts/ssh/networks.tsv"] = "nazwa\tadresy\topis\nvrack\t10.10.0.0/24\tvRack\n"
+        pliki["danaco-users-config/ssh/networks.tsv"] = "nazwa\tadresy\topis\nvrack\t10.10.0.0/24\tvRack\n"
         with self.assertRaises(BladAkcji) as blad:
             zbuduj(self.m, pliki, wszystkie_klucze(self.m))
         self.assertIn("networks.tsv", blad.exception.komunikat)
-        del pliki[f"{P}/accounts/ssh/networks.tsv"]
+        del pliki["danaco-users-config/ssh/networks.tsv"]
         with self.assertRaises(BladAkcji):
             zbuduj(self.m, pliki, wszystkie_klucze(self.m))
 
     def test_rejestry_sieci_i_hostow(self) -> None:
-        sieci = dostepy_skutki.czytaj_sieci(self.pliki[f"{P}/accounts/ssh/networks.tsv"])
+        sieci = dostepy_skutki.czytaj_sieci(self.pliki["danaco-users-config/ssh/networks.tsv"])
         self.assertEqual(dostepy_skutki.rozwin_sieci('from="{siec:danaco-vrack-serwery}"', sieci), 'from="10.77.0.1,10.77.0.2"')
-        hosty = dostepy_skutki.czytaj_hosty(self.pliki[f"{P}/accounts/ssh/hosts.tsv"])
+        hosty = dostepy_skutki.czytaj_hosty(self.pliki["danaco-users-config/ssh/hosts.tsv"])
         self.assertEqual(hosty["komputer"], ("10.77.0.10", "danaco-official-pc", ("danaco-official-pc", "komputer")))
 
     def test_roznice_wyborow(self) -> None:
@@ -554,10 +554,10 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertIn("Zakres: dostepy/dostepy", tresc)
         pliki = git(self.korzen, "show", "--name-only", "--format=", "HEAD").split()
         self.assertIn(dostepy.PLIK_MODELU, pliki)
-        self.assertIn(f"{P}/accounts/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub", pliki)
+        self.assertIn(f"danaco-users-config/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub", pliki)
         self.assertEqual([n["akcja"] for n in wynik["szczegoly"]["nastepne"]], ["wdroz-dostepy"])
         self.assertEqual(len(self.kontrole), 1)
-        self.assertIn(f"?? {P}/accounts/ssh/keys/", self.kontrole[0], "kontrola widzi zapisane, jeszcze niezatwierdzone pliki")
+        self.assertIn("?? danaco-users-config/ssh/keys/", self.kontrole[0], "kontrola widzi zapisane, jeszcze niezatwierdzone pliki")
         self.assertEqual(dostepy_akcje.odczyt(self.u)["zrodlo"], "repozytorium")
         self.assertTrue(all(k["stan"] == "jest" for k in dostepy_akcje.odczyt(self.u)["klucze"]))
         druga = self.podglad(zmiany={"automaty": {"password": ""}})
@@ -591,7 +591,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         mozna, powod, polaczenie = dostepy_akcje.dostep_do_komputera(self.u, asystent)
         self.assertEqual((mozna, powod, polaczenie.trasa), (True, "", "/usr/local/sbin/danaco-pc-route"))
         self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-agent")[0], "bez wiersza w pc-access.tsv nie ma dostępu")
-        plik = self.korzen / P / "accounts" / "ssh" / "pc-access.tsv"
+        plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"
         plik.write_text(plik.read_text(encoding="utf-8").replace(f"nexus\t{asystent}\tdanaco-agent-danaco-official-pc\ttak",
                                                                  f"nexus\t{asystent}\tdanaco-agent-danaco-official-pc\tnie"), encoding="utf-8")
         mozna, powod, _ = dostepy_akcje.dostep_do_komputera(self.u, asystent)
@@ -599,7 +599,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertIn("dostep=nie", powod)
         self.assertEqual([x["dostep"] for x in dostepy_akcje.odczyt(self.u)["dostep_komputera"]], ["tak", "nie"])
         self.assertEqual(dostepy_akcje.odczyt(self.u)["komputer_dopisz"], [], "bez pliku wspólnego klucza w rejestrze nie ma czego dopisać")
-        (self.korzen / P / "accounts" / "ssh" / "keys" / "danaco-agent-danaco-official-pc.pub").write_text(
+        (self.korzen / "danaco-users-config" / "ssh" / "keys" / "danaco-agent-danaco-official-pc.pub").write_text(
             "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIwspolny danaco-agent@danaco-official-pc\n", encoding="utf-8")
         self.assertEqual(len(dostepy_akcje.odczyt(self.u)["komputer_dopisz"]), 1, "jeden wspólny klucz (D10), adresy rozwinięte z networks.tsv")
         self.assertTrue(all(w.startswith('from="10.77.0.1,10.77.0.2" ssh-ed25519 ') for w in dostepy_akcje.odczyt(self.u)["komputer_dopisz"]))
@@ -608,7 +608,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         # klucze-grupy: dostep=haslo — tylko po /haslo (plik D11), dostep=nie — nigdy, także z plikiem doraźnym.
         with mock.patch.object(config_zasoby.config_zapis, "publikuj", return_value={"opublikowano": False, "powod": "test"}):
             dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.ZAPISZ, {"propozycja": self.podglad()["propozycja"]})
-        plik = self.korzen / P / "accounts" / "ssh" / "pc-access.tsv"
+        plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"
         wspolny = "danaco-agent-danaco-official-pc"
         plik.write_text(plik.read_text(encoding="utf-8") + f"nexus\tdanaco-official\t{wspolny}\thaslo\twlasciciel\t2026-10-17\n"
                         f"nexus\tdanaco-core-harvey\t{wspolny}\tnie\twlasciciel\t2026-10-17\n", encoding="utf-8")
@@ -640,7 +640,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         # klucze-ssh 4.5a + D13: wszystkie konta używają wspólnego klucza, o dostępie decyduje para (konto, klucz).
         with mock.patch.object(config_zasoby.config_zapis, "publikuj", return_value={"opublikowano": False, "powod": "test"}):
             dostepy_akcje.wykonaj(self.k, self.u, dostepy_akcje.ZAPISZ, {"propozycja": self.podglad()["propozycja"]})
-        plik = self.korzen / P / "accounts" / "ssh" / "pc-access.tsv"
+        plik = self.korzen / "danaco-users-config" / "ssh" / "pc-access.tsv"
         wspolny = "danaco-agent-danaco-official-pc"
         asystent = "danaco-diagnostic-agent"
         plik.write_text(plik.read_text(encoding="utf-8") + f"nexus\tdanaco-official\t{wspolny}\tnie\twlasciciel\t2026-10-16\n", encoding="utf-8")
