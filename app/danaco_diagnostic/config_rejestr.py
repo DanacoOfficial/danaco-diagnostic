@@ -260,6 +260,8 @@ def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
 
 
 SERWERY_MIEJSC = ("danaco-server", "danaco-nexus")
+# Rejestr serwerów MCP w katalogu serwerów MCP (`danaco-mcp-programs-config/servers.tsv`; tak nazywa go składanie, `account_sources.py`).
+PLIK_REJESTRU_MCP = "servers.tsv"
 
 
 def katalog_mcp(u: Ustawienia) -> Path:
@@ -303,7 +305,7 @@ def wejscia_skladania(u: Ustawienia, pliki: dict[str, dict[str, Any]]) -> list[s
         for serwer in serwery:
             dodaj(f"danaco-code-cli-config/managed/{serwer}/managed-settings.json")
     if (pliki.get("narzedzia.json") or {}).get("mcp"):
-        dodaj(f"{katalog_mcp(u).name}/serwery.tsv")
+        dodaj(f"{katalog_mcp(u).name}/{PLIK_REJESTRU_MCP}")
     return wynik
 
 

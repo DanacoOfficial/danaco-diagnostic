@@ -59,8 +59,9 @@ def _sprawdz_blok_w_liscie(u: Ustawienia, sciezka: Any) -> str:
     if not isinstance(sciezka, str) or not sciezka.endswith(".md"):
         raise BladAkcji("zle-zadanie", "Blok instrukcji to ścieżka pliku Markdown.")
     czysta = posixpath.normpath(sciezka)
-    if czysta != sciezka or sciezka.startswith("/") or ".." in sciezka.split("/") or not sciezka.startswith(f"{KATALOG_PROMPT}/"):
-        raise BladAkcji("zle-zadanie", f"Blok {sciezka} musi leżeć w katalogu instrukcji ({KATALOG_PROMPT}).")
+    w_katalogu = sciezka.startswith(f"{KATALOG_PROMPT}/") or sciezka.startswith(f"{z.KATALOG_ZASAD_SERWERA}/")
+    if czysta != sciezka or sciezka.startswith("/") or ".." in sciezka.split("/") or not w_katalogu:
+        raise BladAkcji("zle-zadanie", f"Blok {sciezka} musi leżeć w katalogu instrukcji ({KATALOG_PROMPT}) albo zasad serwera ({z.KATALOG_ZASAD_SERWERA}).")
     for rozwinieta in _rozwin(sciezka):
         if z.czytaj_tekst(u, rozwinieta) is None:
             raise BladAkcji("zle-zadanie", f"Blok {rozwinieta} nie istnieje.")

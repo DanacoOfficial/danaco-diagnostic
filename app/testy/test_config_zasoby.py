@@ -66,6 +66,30 @@ class PodstawaInstrukcji(unittest.TestCase):
                          ["danaco-server-config/rules/session-rules/danaco-server.md", "danaco-server-config/rules/session-rules/danaco-nexus.md"])
         self.assertEqual(config_instrukcje._rozwin("a.md"), ["a.md"])
 
+    def test_blok_w_liscie_moze_byc_zasadami_serwera(self) -> None:
+        """Konta danaco-official i danaco-agent mają w `bloki` zasady serwera (`session-rules/<serwer>.md`); lista z takim blokiem nie może być odrzucana."""
+        with mock.patch.object(config_instrukcje.z, "czytaj_tekst", return_value="zasady"):
+            for dobra in ("danaco-server-config/rules/session-rules/<serwer>.md", "danaco-server-config/rules/session-rules/danaco-server.md",
+                          "danaco-system-prompt-config/common/background-agents.md"):
+                self.assertEqual(config_instrukcje._sprawdz_blok_w_liscie(None, dobra), dobra)
+            for zla in ("danaco-server-config/rules/inny.md", "danaco-code-cli-config/managed/danaco-nexus/danaco-official-instructions.md", "/etc/x.md",
+                        "danaco-system-prompt-config/../x.md", "danaco-system-prompt-config/common/plik.txt"):
+                with self.assertRaises(BladAkcji, msg=zla):
+                    config_instrukcje._sprawdz_blok_w_liscie(None, zla)
+
+
+class RejestrSerwerowMcp(unittest.TestCase):
+    def test_czyta_servers_tsv_z_katalogu_serwerow_mcp(self) -> None:
+        """Rejestr nazywa się `servers.tsv` (tak jak w składaniu); dawna nazwa `serwery.tsv` dawała pustą listę i odrzucanie narzędzi MCP w oknie."""
+        from danaco_diagnostic import config_mcp
+        with tempfile.TemporaryDirectory() as katalog:
+            korzen = Path(katalog)
+            (korzen / "danaco-mcp-programs-config").mkdir()
+            (korzen / "danaco-mcp-programs-config" / "servers.tsv").write_text(
+                "# nazwa\tplik\ndanaco-programs\tdanaco-programs.py\ndanaco-agents\tdanaco-agents.py\n", encoding="utf-8")
+            u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=korzen))
+            self.assertEqual([s["nazwa"] for s in config_mcp._rejestr_serwerow(u)], ["danaco-programs", "danaco-agents"])
+
 
 class WykazReadme(unittest.TestCase):
     def test_wiersz_trafia_na_koniec_tabeli_wykazu(self) -> None:
@@ -80,7 +104,7 @@ class WykazReadme(unittest.TestCase):
 
 class PolaMiejsca(unittest.TestCase):
     def test_dokladna_lista_pol_zagniezdzonych(self) -> None:
-        for dobre in ("limity.tury", "limity.podagenci_rownolegle", "izolacja.bwrap", "pamiec.dni", "nazwa", "terytorium.zapis"):
+        for dobre in ("limity.tury", "limity.podagenci_rownolegle", "izolacja.bwrap", "pamiec.dni", "nazwa", "terytorium.zapis", "tozsamosc"):
             self.assertFalse(config_zapis.pole_poza_schematem_miejsca(dobre), dobre)
         for zle in ("limity.kroki", "agenci.rownolegle", "izolacja.cos", "uprawnienia.tryb"):
             self.assertTrue(config_zapis.pole_poza_schematem_miejsca(zle), zle)

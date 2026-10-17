@@ -41,6 +41,8 @@ WZOR_NAZWY = re.compile(rf"^{NAZWA}\Z")
 # Katalog miejsca: układ projektów albo układ kont (`danaco-users-config/<konto>-config`, decyzja Danaco Official 17.10.2026).
 KATALOG_MIEJSCA = rf"(?:{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/{NAZWA}|danaco-users-config/danaco-{NAZWA}-config(?:/{NAZWA})?)"
 KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
+# Zasady serwera jako blok instrukcji konta: `instrukcja.json` → `bloki` wskazuje `…/session-rules/<serwer>.md` (podstawia składanie) albo plik jednego serwera.
+KATALOG_ZASAD_SERWERA = "danaco-server-config/rules/session-rules"
 
 # Źródła bloków generowanych i dowiązanych: jawna lista trzech plików poza `danaco-system-prompt-config` (zasady serwerów i instrukcja właściciela nexusa).
 ZRODLA_BLOKOW = (

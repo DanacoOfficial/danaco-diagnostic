@@ -56,7 +56,7 @@ POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
 # swoje miejsce w innych plikach i ustawia się je jako pozycje Code CLI.
 POLA_MIEJSCA_NOWEGO_UKLADU = (
     "nazwa", "opis", "serwery", "konto", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
-    "konta_modelu", "pamiec", "jednostka", "szablon",
+    "konta_modelu", "pamiec", "jednostka", "szablon", "tozsamosc",
 )
 # Dokładna lista pól zagnieżdżonych `profile.json` według walidatora składania (`SCHEMAT_MIEJSCA`): pole spoza listy jest odrzucane już przy podglądzie,
 # a nie dopiero przez składanie (np. dawne `limity.kroki` i `agenci.rownolegle` ze starego edytora).
