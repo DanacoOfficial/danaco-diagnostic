@@ -31,7 +31,7 @@ PROGI_DOMYSLNE: dict[str, tuple[float, float]] = {
 # sesje jawnie, a te wartości obowiązują tylko przy ich braku.
 KATALOG_SERWERA = Path("/") / socket.gethostname().split(".")[0]
 KOSZ_DOMYSLNY = KATALOG_SERWERA / "danaco-trash"
-SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-user" / "sessions"
+SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users" / "sessions"
 # Ustawienia, klucze i profil właściciela leżą w katalogu sekretów serwera (/etc/danaco/secrets/danaco-diagnostic, prawdziwy
 # katalog, bez dowiązań); serwer bez katalogu sekretów Danaco (dodany ze strony) trzyma je w /etc/danaco/danaco-diagnostic.
 # Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
@@ -279,7 +279,7 @@ class Mowa:
 
     wlaczona: bool = True
     uzytkownik: str = "danaco-nexus-agent"
-    ukryte: tuple[Path, ...] = (ETAPY_NEXUSA_1_0 / "production" / "nexus", ETAPY_NEXUSA_1_0 / "staging" / "nexus", Path("/danaco-nexus/danaco-user"), Path("/root"))
+    ukryte: tuple[Path, ...] = (ETAPY_NEXUSA_1_0 / "production" / "nexus", ETAPY_NEXUSA_1_0 / "staging" / "nexus", Path("/danaco-nexus/danaco-users"), Path("/root"))
     google_klucz: Path = KLUCZ_GOOGLE_DOMYSLNY
     glos_domyslny: str = ""
     ffmpeg: str = "ffmpeg"

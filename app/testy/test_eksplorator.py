@@ -283,7 +283,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
                           "/danaco-nexus/danaco-services/danaco-diagnostic/index.html", "/danaco-services/danaco-diagnostic/app",
                           "/danaco-server/danaco-services/logs/danaco-diagnostic", "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production"):
             self.assertTrue(e.sciezka_krytyczna(krytyczna), krytyczna)
-        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-user/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny",
+        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-users/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny",
                        "/danaco-nexus/danaco-services/danaco-diagnostic/data/odwiedziny", "/danaco-nexus/danaco-services/logs/danaco-lex/production",
                        "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/akcje-2026-10.jsonl"):
             self.assertFalse(e.sciezka_krytyczna(zwykla), zwykla)
@@ -335,15 +335,15 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertTrue((self.katalog / "b.txt").exists())
         self.assertEqual(e.usun(self.k + "/b.txt", zakres, trwale=True)["kosz"], False)
         self.assertFalse((self.katalog / "b.txt").exists())
-        wyjatki = e.ZasadyKosza(nakladka, wyjatki=("/tmp", "/danaco-user/*/tmp"))
+        wyjatki = e.ZasadyKosza(nakladka, wyjatki=("/tmp", "/danaco-users/*/tmp"))
         self.assertFalse(wyjatki.do_kosza("/tmp/x/y"))
-        self.assertFalse(wyjatki.do_kosza("/danaco-user/admin/tmp/plik"))
-        self.assertTrue(wyjatki.do_kosza("/danaco-user/admin/praca/plik"))
-        dysk = e.ZasadyKosza(nakladka, zakres=("/danaco-user|/srv/dysk/user",), wyjatki=("/danaco-user/*/tmp",))
+        self.assertFalse(wyjatki.do_kosza("/danaco-users/admin/tmp/plik"))
+        self.assertTrue(wyjatki.do_kosza("/danaco-users/admin/praca/plik"))
+        dysk = e.ZasadyKosza(nakladka, zakres=("/danaco-users|/srv/dysk/user",), wyjatki=("/danaco-users/*/tmp",))
         self.assertFalse(dysk.do_kosza("/srv/dysk/user/admin/tmp"))
         self.assertTrue(dysk.do_kosza("/srv/dysk/user/admin/praca"))
         self.assertFalse(dysk.do_kosza("/srv/dysk/user"))
-        self.assertFalse(dysk.do_kosza("/danaco-user"))
+        self.assertFalse(dysk.do_kosza("/danaco-users"))
 
     def test_pobranie_z_naglowkiem(self) -> None:
         wyjscie = io.BytesIO()
@@ -562,7 +562,7 @@ ZAKRES=(
 )
 WYJATKI=()
   case "$WIDOK" in
-    /danaco-user/*/tmp | /danaco-user/*/tmp/*) POMIN=1 ;;
+    /danaco-users/*/tmp | /danaco-users/*/tmp/*) POMIN=1 ;;
   esac
 """
 

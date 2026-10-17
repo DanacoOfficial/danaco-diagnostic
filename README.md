@@ -277,7 +277,7 @@ kolumny „Ważność” i „Projekt” oraz filtry po obu.
 sesji pochodzi, w tej kolejności, z `--resume`/`--session-id` w wierszu poleceń, ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESSION`
 (z `/proc/<pid>/environ` czytane są tylko nazwane zmienne), z otwartego katalogu zadań sesji
 (`…/.claude/sesje/…/<identyfikator>/tasks`, odczyt `/proc/<pid>/fd` wymaga roota) i z dopasowania po nazwie albo czasie startu. Katalog
-sesji (`/danaco-nexus/danaco-user/sessions/<konto>/<data>-<id>/`) daje nazwę, cel (pierwszy wiersz sekcji „Cel” z `README.md`, z maskowaniem
+sesji (`/danaco-nexus/danaco-users/sessions/<konto>/<data>-<id>/`) daje nazwę, cel (pierwszy wiersz sekcji „Cel” z `README.md`, z maskowaniem
 sekretów) i ostatni ślad (czas zmiany `transkrypt.jsonl`). Stan sesji:
 
 | Stan | Znaczenie |
@@ -912,9 +912,9 @@ wiązanymi jednego dysku, jak widoki /danaco-trash i /danaco-projects na danaco-
 przy innym dysku kopią z kontrolą miejsca i porównaniem drzewa, dopiero potem usunięciem z kosza; brakujące katalogi
 nadrzędne należą do właściciela wpisu (grupa i jej prawa z najbliższego istniejącego katalogu, gdy ma bit setgid, inaczej 0755),
 właściciel i prawa wpisu zostają. Wiele zaznaczonych wpisów strona wysyła paczkami (do 100 wpisów i 12 kB na żądanie).
-Kosz zapisuje ścieżki w „widoku” nakładki rm (na danaco-server `/danaco-user` to montowanie wiązane `/danaco-server/danaco-user`, według
-tablicy `ZAKRES`); gdy takiego widoku nie ma jako działającego montowania (po restarcie, odmontowaniu `danaco-user.mount`), przywrócenie
-idzie pod odpowiadającą ścieżkę na dysku, a nie pod pusty katalog `/danaco-user` na dysku systemowym, dzięki czemu konflikty z istniejącymi
+Kosz zapisuje ścieżki w „widoku” nakładki rm (na danaco-server `/danaco-users` to montowanie wiązane `/danaco-server/danaco-users`, według
+tablicy `ZAKRES`); gdy takiego widoku nie ma jako działającego montowania (po restarcie, odmontowaniu `danaco-users.mount`), przywrócenie
+idzie pod odpowiadającą ścieżkę na dysku, a nie pod pusty katalog `/danaco-users` na dysku systemowym, dzięki czemu konflikty z istniejącymi
 wpisami są wykrywane.
 Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
 „Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza) albo
@@ -944,14 +944,14 @@ niemożliwy do otwarcia bezpiecznie ma `odmowa`, a wpis poza zwykłym miejscem p
 pominięte oznacza „bez zmian”; wymagana jest co najmniej jedna zmiana. Wykonuje je `danaco-diagnostic pliki
 uprawnienia-odczyt|uprawnienia-podglad|uprawnienia-ustaw '<JSON>'` jako root, na drugim serwerze przez ten sam SSH co reszta
 eksploratora (serwer docelowy musi mieć wersję programu z tą funkcją).
-- Zakres: zwykłym miejscem pracy są drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-user/<konto>/*`,
+- Zakres: zwykłym miejscem pracy są drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-users/<konto>/*`,
 `/home/<konto>/*`, `/srv/*`, `/tmp/*` i `/var/www/*` (strony WWW mają tam własnych właścicieli, a to dane, nie system). Zmiana poza nimi
 nie jest blokowana (decyzja właściciela, R-08): odczyt i podgląd zwracają `ostrzezenia` ze skutkami, a strona pokazuje je w oknie przed
 zatwierdzeniem. Ostrzeżenie dostają: system (`/`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`,
 `/var` poza `/var/www`, `/root`, `/snap`, `/opt`, `/danaco-*/danaco-services`, `-programs`, `-cache`, `-trash`, `-config`, `-mail`…), katalogi
 główne drzew, katalogi krytyczne eksploratora (`sciezka_krytyczna`), katalog usługi diagnostyki (`wyjscie` z ustawień), kosze,
-`.ssh` i `authorized_keys*`. W katalogu konta (`danaco-user/<konto>`, `/home/<konto>`) zwykłe są katalogi projektów (nazwa
-zaczyna się od litery lub cyfry, poza `klucze`, `sekrety`, `secrets` i `CLAUDE.md`) oraz `danaco-user/sessions`; wpis z kropką na
+`.ssh` i `authorized_keys*`. W katalogu konta (`danaco-users/<konto>`, `/home/<konto>`) zwykłe są katalogi projektów (nazwa
+zaczyna się od litery lub cyfry, poza `klucze`, `sekrety`, `secrets` i `CLAUDE.md`) oraz `danaco-users/sessions`; wpis z kropką na
 dowolnej głębokości (`.claude`, `.config`, `.bashrc`, `.profile`, `.erlang.cookie`, `.env`, `.git`…) dostaje ostrzeżenie. W `/tmp` ostrzega
 wpis z kropką na najwyższym poziomie (`.X11-unix`, `.ICE-unix`) i `systemd-private-*` na każdej głębokości, w `/var/www` katalog `acme`.
 Rekurencja po drzewie danych pomija takie wpisy (liczone jako `pominiete.chronione`); gdy sam cel leży poza drzewami danych, obejmuje całą

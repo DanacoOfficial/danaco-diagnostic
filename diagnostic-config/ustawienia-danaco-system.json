@@ -14,7 +14,7 @@
   "srodowiska_kod": null,
   "kosz": "/danaco-system/danaco-trash",
   "rm_kosz": "/danaco-system/danaco-programs/bin/rm",
-  "sesje": "/danaco-system/danaco-user/sessions",
+  "sesje": "/danaco-system/danaco-users/sessions",
   "siec": {
     "publiczny": "ens3",
     "vrack": null,

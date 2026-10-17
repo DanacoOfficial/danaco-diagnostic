@@ -158,7 +158,7 @@ Do zrobienia w etapie 1, po kolei:
   `/api/pliki/zapisz`. Sprawdzone na żywo bez strony: lista, katalog, zapis, odczyt, usunięcie na nexus (także z
   piaskownicy jak w usłudze, zapis w /etc), wysłanie, pobranie, zmiana nazwy i usunięcie do kosza na danaco-web.
 - Uwaga: nakładka rm na danaco-server kasuje od razu pliki spoza swojego zakresu (/danaco-projects,
-  /danaco-config/repositories, /danaco-user, /danaco-cloud) — to zasada tamtego serwera.
+  /danaco-config/repositories, /danaco-users, /danaco-cloud) — to zasada tamtego serwera.
 
 - 06.10 ok. 22:50 UTC, decyzja właściciela: trzy VPS zostają (przywrócone: revert `c113e6e`, ponowna instalacja,
   sąsiedzi w ustawieniach nexus); „Usuń serwer” na stronie odinstalowuje program z serwera i zdejmuje go z listy
@@ -415,9 +415,9 @@ potem weryfikuje ją osobny agent Opus 5.5; sesja główna scala do `main` i wyd
   idzie przez wspólne montowanie (`przemianuj_z_obejsciem_exdev`). Bez katalogu roboczego kopia wprost do celu tylko przy celu i
   przodkach niezapisywalnych dla innych (inaczej `katalog-niebezpieczny`).
 - Przedsionek 09.10.2026 (kosz na danaco-server, „przywrócenie pod nową nazwą”, `#okno-kosza[open]` nie pojawiło się): przyczyna to nie
-  kod Właściwości. Montowanie wiązane `/danaco-user` → `/danaco-server/danaco-user` (fstab `bind,nofail`) było nieaktywne od 08.10 03:39
-  UTC (`danaco-user.mount` „Deactivated”); `/danaco-user` było zwykłym katalogiem na `/`, więc przywrócenie wpisu zapisanego jako
-  `/danaco-user/x` nie widziało konfliktu (`lexists` fałszywe), bez pytania odtworzyło katalog na dysku systemowym, a test czekał na okno,
+  kod Właściwości. Montowanie wiązane `/danaco-users` → `/danaco-server/danaco-users` (fstab `bind,nofail`) było nieaktywne od 08.10 03:39
+  UTC (`danaco-users.mount` „Deactivated”); `/danaco-users` było zwykłym katalogiem na `/`, więc przywrócenie wpisu zapisanego jako
+  `/danaco-users/x` nie widziało konfliktu (`lexists` fałszywe), bez pytania odtworzyło katalog na dysku systemowym, a test czekał na okno,
   które się nie otworzyło. Zainstalowana wersja produkcyjna zachowuje się tak samo. Poprawka: `ZasadyKosza.sciezka_na_dysku` zamienia
   widok na ścieżkę na dysku (z `ZAKRES` `widok|dysk`), gdy widok nie jest tym samym katalogiem co dysk.
 - Miejsce na „Otwórz terminal tutaj” (osobna gałąź): zakładka Operacje składa się z listy funkcji sekcji (`SEKCJE_OPERACJI_WL`), więc nowa
@@ -566,7 +566,7 @@ Katalog programu na każdym serwerze to `/<serwer>/danaco-services/danaco-diagno
 drzewa robocze, wydania, staging) jest tylko na danaco-server w `/danaco-server/danaco-projects/danaco-diagnostic`. Zmiana nazw według
 `docs/plan-zmiany-nazw.md`: etap E1 (nazwy w programie, pola ścieżek terytorium i listy wyboru skilli w panelu Danaco Config) jest w `main`
 (gałąź `nazwy-code-cli-config` scalona, plik postępu `docs/zmiana-nazw-e1.md`). Gałąź `konta-danaco-nazwy` jest scalona w `main`. Do osobnej decyzji pozostają: niestabilne scenariusze
-„konto poczty: wyłączenie” i „strony: … trwającą przerwę” oraz montowanie `/danaco-user` na danaco-server (decyzja właściciela: uruchomić albo usunąć wpis
+„konto poczty: wyłączenie” i „strony: … trwającą przerwę” oraz montowanie `/danaco-users` na danaco-server (decyzja właściciela: uruchomić albo usunąć wpis
 z `/etc/fstab`); pomiar `/_o.js` nie jest dołączony na stronach witryn (repozytoria witryn). Operacje eksploratora oparte na ścieżkach zostały poprawione
 (sekcje o wyścigach z dowiązaniami niżej).
 
@@ -631,8 +631,8 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
 - 08.10.2026 ok. 01:40 UTC, sesja `3010488f`: wydanie `7fd6668` (odwiedziny, Search Console, logowanie twarzą) na obu serwerach,
   przedsionek 42/42. Wydanie z `--bez-przegladarki`, bo testy przeglądarkowe przy równoległych testach kilku agentów przekraczały
   czas (`HeadersTimeoutError` atrapy API); ten sam commit przeszedł je osobno. Poprawione testy zależne od otoczenia: kosz w
-  przeglądarce liczy „dziś/wczoraj” w czasie polskim, przedsionek przyjmuje `/danaco-user` jako tę samą ścieżkę co
-  `/danaco-server/danaco-user`. Archiwum dzienników danaco-nexus.pl z 19–28.09 przeniesione z danaco-server na nexus
+  przeglądarce liczy „dziś/wczoraj” w czasie polskim, przedsionek przyjmuje `/danaco-users` jako tę samą ścieżkę co
+  `/danaco-server/danaco-users`. Archiwum dzienników danaco-nexus.pl z 19–28.09 przeniesione z danaco-server na nexus
   (`*.access-z-serwera-przed-2026-09-29.log.gz`) i wczytane. Token Cloudflare Email Routing dla funkcji D wystawiony
   (`/etc/danaco/danaco-diagnostic/cloudflare-poczta.token`).
 
@@ -722,7 +722,7 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
 - 09.10.2026, sesja `3c1783df`: wydanie `0fdbe6f` (przedsionek 42/42) z gałęziami `funkcja-odwiedziny-dokladnosc`, `funkcja-naglowek`,
   `funkcja-wlasciwosci`, `funkcja-terminal`, `funkcja-asystent-glos` (każda po niezależnej weryfikacji Opus, od jednej do trzech rund).
   Pierwsze dwie próby wydania przerwały: niestabilny test kosza (liczył wiersze przed odświeżeniem listy), w przedsionku przywracanie z
-  kosza na danaco-server (nieaktywne montowanie `/danaco-user` — przywracanie zamienia teraz ścieżkę widoku na ścieżkę na dysku), test
+  kosza na danaco-server (nieaktywne montowanie `/danaco-users` — przywracanie zamienia teraz ścieżkę widoku na ścieżkę na dysku), test
   kolorów wymuszonych asystenta (`waitForFunction` z tekstem blokowany przez CSP, błąd był połykany) i dane próbne E2E odwiedzin (bez
   pobrania zasobów strony wizyty są teraz „niepewne”). Przy scalaniu nagłówka koordynator zgubił rejestrację `scenariuszNaglowka`
   (wstawienie po ostatnim elemencie listy bez przecinka) — przywrócona. Limit rozmiaru strony w teście: 1,5 MB.

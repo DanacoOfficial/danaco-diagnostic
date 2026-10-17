@@ -5,7 +5,7 @@ Stan na ok. 16:20 UTC (transkrypty do ok. 16:05). Zakres: sesje e12d41a6 i 2e61e
 ## Jak czytać dowody
 
 - Wszystkie godziny są w UTC (jak w transkryptach). Dziennik systemowy podaje te same godziny.
-- `E12:N` = `/danaco-server/danaco-user/sessions/admin/2026-10-11-e12d41a6/transkrypt.jsonl`, wiersz N. `2E6:N` = to samo dla sesji `2026-10-11-2e61e2b8`. `16A:N` = sesja `2026-10-11-16aa8826`. `E0B:N` = sesja `2026-10-11-e0b86ef0` (spoza wskazanych źródeł, użyta tylko do ustalenia początku przerwy). Numer N to numer wiersza w pliku JSONL (liczony od 1); w nawiasie godzina zdarzenia.
+- `E12:N` = `/danaco-server/danaco-users/sessions/admin/2026-10-11-e12d41a6/transkrypt.jsonl`, wiersz N. `2E6:N` = to samo dla sesji `2026-10-11-2e61e2b8`. `16A:N` = sesja `2026-10-11-16aa8826`. `E0B:N` = sesja `2026-10-11-e0b86ef0` (spoza wskazanych źródeł, użyta tylko do ustalenia początku przerwy). Numer N to numer wiersza w pliku JSONL (liczony od 1); w nawiasie godzina zdarzenia.
 - `AG:<id>` = transkrypt podagenta `transkrypt-pliki/subagents/agent-<id>.jsonl` w katalogu danej sesji (bez numerów wierszy; przywołany jest jego końcowy raport albo błędy narzędzi z podaną godziną).
 - `DZ` = `journalctl -t danaco-haslo` (wartości sekretów nie występują w dzienniku ani w tym rejestrze). `GIT` = polecenia tylko do odczytu wykonane przy tworzeniu rejestru (`git status`, `git log`, `git worktree list`, wyszukiwanie w plikach konfiguracji).
 - W kolumnie „przyczyna źródłowa”: „ustalone” = potwierdzone wynikiem w transkrypcie lub w systemie; „hipoteza” = wniosek bez rozstrzygającego testu.

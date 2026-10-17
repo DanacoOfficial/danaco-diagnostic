@@ -10,7 +10,7 @@
 +      "wlaczona": true,
 +      "zdalne": "origin",
 +      "galaz": "main",
-+      "gh_config_dir": "/danaco-server/danaco-user/admin/.config/gh"
++      "gh_config_dir": "/danaco-server/danaco-users/admin/.config/gh"
 +    }
    }
  }
@@ -26,7 +26,7 @@
 +      "wlaczona": true,
 +      "zdalne": "origin",
 +      "galaz": "main",
-+      "gh_config_dir": "/danaco-nexus/danaco-user/admin/.config/gh"
++      "gh_config_dir": "/danaco-nexus/danaco-users/admin/.config/gh"
 +    }
    }
  }

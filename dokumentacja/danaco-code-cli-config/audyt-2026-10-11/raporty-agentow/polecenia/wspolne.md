@@ -13,7 +13,7 @@ Katalog bazowy: `K=/danaco-server/danaco-projects/danaco-diagnostic/repositories
 4. Bez commitów w `danaco-config`, bez push, bez wydań. W worktree panelu (`/danaco-server/danaco-projects/danaco-diagnostic/repositories/worktrees/silnik-panel`) też bez commitów (commit robi V1 w etapie C). Bez `git stash`.
 5. Kasowanie tylko `rm` kosza (bez sudo). `sudo rm`, `unlink`, `find -delete` — zakazane. Faza 4 (lista usunięć) jest WSTRZYMANA.
 6. Pliki edytujesz pojedynczo (Edit/Write); żadnych pętli/skryptów zapisujących wiele plików; generatory piszą na stdout.
-7. Pliki roota: `ssh -F /danaco-server/danaco-user/admin/.ssh/config admin@danaco-server 'sudo -n …'` (nexus: `admin@danaco-nexus`).
+7. Pliki roota: `ssh -F /danaco-server/danaco-users/admin/.ssh/config admin@danaco-server 'sudo -n …'` (nexus: `admin@danaco-nexus`).
    Zmiany w `/etc`, jednostkach, AppArmor — tylko przez repozytorium i `danaco-config-wdroz` (po wdrożeniu `--sprawdz` = 0 różnic).
 8. Odmowa straży lub trybu = stop tego kroku i wpis w raporcie. Żadnego obchodzenia (zmienne w ścieżkach, przepisywanie pod wzorce).
 9. Binarka Code CLI, `code-cli/wersje/*`, dowiązania startu sesji (`ccd-cli`, `~/.local/bin/claude`, `bin/claude-*`, `claude-nakladka`) — bez zmian.

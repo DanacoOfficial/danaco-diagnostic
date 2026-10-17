@@ -1039,7 +1039,7 @@
         "claude_md_wykluczone": {
           "opis": "Wzorce ścieżek CLAUDE.md, które Code CLI ignoruje (claudeMdExcludes). Code CLI nie czyta plików CLAUDE.md pasujących do tych wzorców.",
           "typ": "lista_tekstow",
-          "wartosc_biezaca": ["/danaco*/CLAUDE.md", "**/danaco-user/*/CLAUDE.md", "**/danaco-user/*/.claude/CLAUDE.md"]
+          "wartosc_biezaca": ["/danaco*/CLAUDE.md", "**/danaco-users/*/CLAUDE.md", "**/danaco-users/*/.claude/CLAUDE.md"]
         }
       }
     },
@@ -1065,7 +1065,7 @@
         "claude_md_wykluczone_polityki": {
           "opis": "Wzorce CLAUDE.md ignorowane przez politykę serwera (claudeMdExcludes).",
           "typ": "lista_tekstow",
-          "wartosc_biezaca": ["/danaco*/CLAUDE.md", "**/danaco-user/*/CLAUDE.md", "**/danaco-user/*/.claude/CLAUDE.md"]
+          "wartosc_biezaca": ["/danaco*/CLAUDE.md", "**/danaco-users/*/CLAUDE.md", "**/danaco-users/*/.claude/CLAUDE.md"]
         }
       }
     },

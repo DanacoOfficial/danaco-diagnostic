@@ -129,8 +129,8 @@ class ZasadyKosza:
                    bez_symlinkow="realpath -s" in tekst)
 
     def sciezka_na_dysku(self, p: str) -> str:
-        """Ścieżka widoku zapisana w koszu (np. `/danaco-user/x`) na ścieżkę na dysku (`/danaco-server/danaco-user/x`), gdy montowanie
-        wiązane widoku zniknęło (po restarcie, odmontowaniu) i `/danaco-user` jest zwykłym katalogiem na dysku systemowym. Przywrócenie
+        """Ścieżka widoku zapisana w koszu (np. `/danaco-users/x`) na ścieżkę na dysku (`/danaco-server/danaco-users/x`), gdy montowanie
+        wiązane widoku zniknęło (po restarcie, odmontowaniu) i `/danaco-users` jest zwykłym katalogiem na dysku systemowym. Przywrócenie
         pod ścieżkę widoku wylądowałoby wtedy na złym dysku i omijało konflikty z istniejącymi wpisami. Gdy widok działa, ścieżka zostaje."""
         for para in self.zakres or ():
             widok, _, dysk = para.partition("|")

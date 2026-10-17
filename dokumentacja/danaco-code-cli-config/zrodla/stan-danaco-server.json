@@ -205,8 +205,8 @@
   },
   "claudeMdExcludes": [
    "/danaco*/CLAUDE.md",
-   "**/danaco-user/*/CLAUDE.md",
-   "**/danaco-user/*/.claude/CLAUDE.md"
+   "**/danaco-users/*/CLAUDE.md",
+   "**/danaco-users/*/.claude/CLAUDE.md"
   ],
   "language": "polish",
   "env": {
@@ -458,8 +458,8 @@
     "language": "polish",
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "cleanupPeriodDays": 30,
     "autoMemoryEnabled": false,
@@ -1131,8 +1131,8 @@
     "language": "polish",
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "cleanupPeriodDays": 30,
     "autoMemoryEnabled": false,
@@ -1394,8 +1394,8 @@
     "language": "polish",
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "cleanupPeriodDays": 30,
     "autoMemoryEnabled": false,
@@ -1657,8 +1657,8 @@
     "language": "polish",
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "cleanupPeriodDays": 30,
     "autoMemoryEnabled": false,
@@ -1922,8 +1922,8 @@
     },
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "disableClaudeAiConnectors": true,
     "disableBundledSkills": true,
@@ -1954,18 +1954,18 @@
       "Agent(statusline-setup)",
       "Agent(claude-code-guide)",
       "Read(//root/.ssh/**)",
-      "Read(//danaco-server/danaco-user/admin/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-user/admin/.sekrety/**)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/serwery_ed25519)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/admin)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/admin)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github_witryna)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github_witryna)"
+      "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
      ],
      "defaultMode": "bypassPermissions"
     },
@@ -2242,8 +2242,8 @@
     },
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "disableClaudeAiConnectors": true,
     "disableBundledSkills": true,
@@ -2274,18 +2274,18 @@
       "Agent(statusline-setup)",
       "Agent(claude-code-guide)",
       "Read(//root/.ssh/**)",
-      "Read(//danaco-server/danaco-user/admin/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-user/admin/.sekrety/**)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/serwery_ed25519)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/admin)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/admin)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github)",
-      "Read(//danaco-server/danaco-user/admin/.ssh/id_ed25519_github_witryna)",
-      "Read(//danaco-nexus/danaco-user/admin/.ssh/id_ed25519_github_witryna)"
+      "Read(//danaco-server/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/admin/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/admin)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github)",
+      "Read(//danaco-server/danaco-users/admin/.ssh/id_ed25519_github_witryna)",
+      "Read(//danaco-nexus/danaco-users/admin/.ssh/id_ed25519_github_witryna)"
      ],
      "defaultMode": "bypassPermissions"
     },
@@ -2563,8 +2563,8 @@
     },
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "disableClaudeAiConnectors": true,
     "disableBundledSkills": true,
@@ -2587,14 +2587,14 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-user/admin/**)",
-      "Read(//danaco-nexus/danaco-user/admin/**)",
-      "Edit(//danaco-server/danaco-user/admin/**)",
-      "Edit(//danaco-nexus/danaco-user/admin/**)",
-      "Read(//danaco-server/danaco-user/agent/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-user/agent/.sekrety/**)",
-      "Read(//danaco-server/danaco-user/agent/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-user/agent/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
+      "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/agent/.ssh/serwery_ed25519)",
       "Bash(sudo rm:*)",
       "Bash(sudo /usr/bin/rm:*)",
       "Bash(sudo /bin/rm:*)",
@@ -2876,8 +2876,8 @@
     },
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "disableClaudeAiConnectors": true,
     "disableBundledSkills": true,
@@ -2900,14 +2900,14 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-user/admin/**)",
-      "Read(//danaco-nexus/danaco-user/admin/**)",
-      "Edit(//danaco-server/danaco-user/admin/**)",
-      "Edit(//danaco-nexus/danaco-user/admin/**)",
-      "Read(//danaco-server/danaco-user/agent/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-user/agent/.sekrety/**)",
-      "Read(//danaco-server/danaco-user/agent/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-user/agent/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
+      "Read(//danaco-server/danaco-users/agent/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/agent/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/agent/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/agent/.ssh/serwery_ed25519)",
       "Bash(sudo rm:*)",
       "Bash(sudo /usr/bin/rm:*)",
       "Bash(sudo /bin/rm:*)",
@@ -3188,8 +3188,8 @@
     },
     "claudeMdExcludes": [
      "/danaco*/CLAUDE.md",
-     "**/danaco-user/*/CLAUDE.md",
-     "**/danaco-user/*/.claude/CLAUDE.md"
+     "**/danaco-users/*/CLAUDE.md",
+     "**/danaco-users/*/.claude/CLAUDE.md"
     ],
     "disableClaudeAiConnectors": true,
     "disableBundledSkills": true,
@@ -3212,18 +3212,18 @@
       "Agent(claude-code-guide)",
       "Read(//root/**)",
       "Edit(//root/**)",
-      "Read(//danaco-server/danaco-user/admin/**)",
-      "Read(//danaco-nexus/danaco-user/admin/**)",
-      "Edit(//danaco-server/danaco-user/admin/**)",
-      "Edit(//danaco-nexus/danaco-user/admin/**)",
-      "Read(//danaco-server/danaco-user/agent/**)",
-      "Read(//danaco-nexus/danaco-user/agent/**)",
-      "Edit(//danaco-server/danaco-user/agent/**)",
-      "Edit(//danaco-nexus/danaco-user/agent/**)",
-      "Read(//danaco-server/danaco-user/diagnostic/.sekrety/**)",
-      "Read(//danaco-nexus/danaco-user/diagnostic/.sekrety/**)",
-      "Read(//danaco-server/danaco-user/diagnostic/.ssh/serwery_ed25519)",
-      "Read(//danaco-nexus/danaco-user/diagnostic/.ssh/serwery_ed25519)",
+      "Read(//danaco-server/danaco-users/admin/**)",
+      "Read(//danaco-nexus/danaco-users/admin/**)",
+      "Edit(//danaco-server/danaco-users/admin/**)",
+      "Edit(//danaco-nexus/danaco-users/admin/**)",
+      "Read(//danaco-server/danaco-users/agent/**)",
+      "Read(//danaco-nexus/danaco-users/agent/**)",
+      "Edit(//danaco-server/danaco-users/agent/**)",
+      "Edit(//danaco-nexus/danaco-users/agent/**)",
+      "Read(//danaco-server/danaco-users/diagnostic/.sekrety/**)",
+      "Read(//danaco-nexus/danaco-users/diagnostic/.sekrety/**)",
+      "Read(//danaco-server/danaco-users/diagnostic/.ssh/serwery_ed25519)",
+      "Read(//danaco-nexus/danaco-users/diagnostic/.ssh/serwery_ed25519)",
       "Bash(sudo rm:*)",
       "Bash(sudo /usr/bin/rm:*)",
       "Bash(sudo /bin/rm:*)",

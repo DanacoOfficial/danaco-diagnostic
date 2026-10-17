@@ -113,7 +113,7 @@ GRPC_NODE_VERBOSITY	nie_dotyczy			—	DEBUG|INFO|ERROR	Poziom komunikatów bibli
 GRPC_SSL_CIPHER_SUITES	nie_dotyczy			—	lista szyfrów	Opcja biblioteki gRPC; bez wpływu na Anthropic API.
 GRPC_TRACE	nie_dotyczy			—	napis	Diagnostyka biblioteki gRPC; bez wpływu na Anthropic API.
 GRPC_VERBOSITY	nie_dotyczy			—	DEBUG|INFO|ERROR	Poziom komunikatów biblioteki gRPC; bez wpływu na Anthropic API.
-HOME	domyslna			—	ścieżka	Ustawia uruchamiacz/system na katalog domowy konta (/danaco-server/danaco-user/<konto>); stąd Code CLI czyta ~/.claude, ~/.ssh i ~/.config/gh — nie nadpisujemy.
+HOME	domyslna			—	ścieżka	Ustawia uruchamiacz/system na katalog domowy konta (/danaco-server/danaco-users/<konto>); stąd Code CLI czyta ~/.claude, ~/.ssh i ~/.config/gh — nie nadpisujemy.
 INK_SCREEN_READER	nie_dotyczy			—	1|0	Tryb czytnika ekranu interfejsu terminalowego; dotyczy tylko sesji z terminalem, nie aplikacji (stream-json).
 INTELLIJ_TERMINAL_COMMAND_BLOCKS	nie_dotyczy			—	napis	Znacznik terminala JetBrains (rozpoznanie IDE); nie występuje na serwerach.
 INTELLIJ_TERMINAL_COMMAND_BLOCKS_REWORKED	nie_dotyczy			—	napis	Znacznik terminala JetBrains (rozpoznanie IDE); nie występuje na serwerach.

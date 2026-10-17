@@ -16,7 +16,7 @@
   "srodowiska_kod": "/danaco-nexus/danaco-services/vm-broker",
   "kosz": "/danaco-nexus/danaco-trash",
   "rm_kosz": "/danaco-nexus/danaco-programs/bin/rm",
-  "sesje": "/danaco-nexus/danaco-user/sessions",
+  "sesje": "/danaco-nexus/danaco-users/sessions",
   "siec": {
     "publiczny": "enp6s0",
     "vrack": "enp7s0",

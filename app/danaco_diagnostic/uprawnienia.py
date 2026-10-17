@@ -47,7 +47,7 @@ SPECJALNE = 0o7000
 BIT_SETGID = 0o2000
 BITY_WYKONANIA_JAKO_WLASCICIEL = 0o6000
 OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
-DRZEWA_DANACO = frozenset({"danaco-projects", "danaco-cloud", "danaco-user"})
+DRZEWA_DANACO = frozenset({"danaco-projects", "danaco-cloud", "danaco-users"})
 KONTO_ZABRONIONE = frozenset({"klucze", "sekrety", "secrets", "claude.md"})
 WZOR_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 KONTO_USLUG_KLIENTOW = "danaco-nexus-agent"
@@ -144,7 +144,7 @@ def _podzial(czesci: list[str]) -> tuple[str, list[str]] | None:
 
 def ostrzezenie_skladnikow(czesci: list[str]) -> str | None:
     """Ostrzeżenie o skutkach zmiany praw po polsku albo None. Reguły wyłącznie na składnikach ścieżki, bez dostępu do dysku. W katalogu
-    konta (`danaco-user/<konto>`, `/home/<konto>`) zwykłym miejscem pracy są katalogi projektów i `sessions`: wpis z kropką na
+    konta (`danaco-users/<konto>`, `/home/<konto>`) zwykłym miejscem pracy są katalogi projektów i `sessions`: wpis z kropką na
     dowolnej głębokości, `klucze`, `sekrety` i `CLAUDE.md` dostają ostrzeżenie."""
     if not czesci:
         return OSTRZEZENIE_KATALOG_GLOWNY
@@ -152,7 +152,7 @@ def ostrzezenie_skladnikow(czesci: list[str]) -> str | None:
     if podzial is None:
         return OSTRZEZENIE_SYSTEM
     drzewo, reszta = podzial
-    konto = drzewo in ("danaco-user", "home")
+    konto = drzewo in ("danaco-users", "home")
     if len(reszta) < (2 if konto else 1):
         return OSTRZEZENIE_KORZEN_DRZEWA
     if any(_norm(c) in KATALOGI_ZABRONIONE or _norm(c).startswith(PREFIKS_KLUCZY_SSH) for c in czesci):

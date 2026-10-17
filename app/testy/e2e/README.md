@@ -4,7 +4,7 @@
 Sprawdza wersję programu tak, jak użyje jej właściciel: próbna usługa (port 9195, próbne hasło, kod e-mail do pliku)
 na danaco-nexus i przeglądarka: logowanie, eksplorator plików na danaco-nexus i danaco-server (w katalogu próbnym w
 /tmp), podgląd, szukanie, zaznaczanie, kosz (katalog próbny usunięty do kosza, przeglądanie tylko do odczytu, przywrócenie pod nową
-nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco-nexus/danaco-cache` na danaco-nexus i w `/danaco-server/danaco-user` na danaco-server,
+nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco-nexus/danaco-cache` na danaco-nexus i w `/danaco-server/danaco-users` na danaco-server,
 bo /tmp jest od kosza wyłączony), kopie zapasowe, zakładka Odwiedziny (próbny dziennik Caddy), widoki funkcji etapu B tylko do odczytu (Hooki w Danaco
 Config, Centrum zleceń, Wydania, Koszty i limity z kartą limitów: tytuł, koniec ładowania bez komunikatu krytycznego, zrzut `e2e-<widok>.png`),
 dodawanie serwera bez dostępu SSH, wylogowanie oraz konto próbne (decyzja 28: sesja roli „dowody” z pliku `<katalog-roboczy>/konto-probne`,

@@ -161,7 +161,7 @@ def katalogi_projektow(korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = K
     """Katalogi `projects` z transkryptami: (konto, rodzaj źródła, katalog) dla sesji kont i profili agentów w tle."""
     wynik: list[tuple[str, str, Path]] = []
     for konto in konta:
-        wynik.append((konto, "sesja", korzen / "danaco-user" / konto / ".claude" / "projects"))
+        wynik.append((konto, "sesja", korzen / "danaco-users" / konto / ".claude" / "projects"))
         profile = korzen / "danaco-cache" / "accounts" / konto / "agenci-w-tle"
         try:
             wynik += [(konto, "agent", p / "profil-cli" / "projects") for p in sorted(profile.glob("*")) if (p / "profil-cli" / "projects").is_dir()]

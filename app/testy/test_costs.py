@@ -244,7 +244,7 @@ class UkladKatalogow(unittest.TestCase):
     def test_wykrywanie_transkryptow_sesji_podagentow_i_profili_agentow(self) -> None:
         with TemporaryDirectory() as t:
             korzen = Path(t)
-            projekty = korzen / "danaco-user" / "danaco-official" / ".claude" / "projects" / "-danaco-server"
+            projekty = korzen / "danaco-users" / "danaco-official" / ".claude" / "projects" / "-danaco-server"
             (projekty / "sid1" / "subagents").mkdir(parents=True)
             (projekty / "sid1.jsonl").write_text("", encoding="utf-8")
             (projekty / "sid1" / "subagents" / "agent-x.jsonl").write_text("", encoding="utf-8")
@@ -263,7 +263,7 @@ class AgregacjaEndToEnd(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.korzen = Path(self._tmp.name) / "serwer"
         self.dane = Path(self._tmp.name) / "dane"
-        projekty = self.korzen / "danaco-user" / "danaco-official" / ".claude" / "projects" / "-danaco-server"
+        projekty = self.korzen / "danaco-users" / "danaco-official" / ".claude" / "projects" / "-danaco-server"
         (projekty / "sid1" / "subagents").mkdir(parents=True)
         (projekty / "sid1.jsonl").write_text(odpowiedz("m1", 1000, i=2000, cr=100_000, cw1h=20_000) + odpowiedz("m1", 2000, i=2000, cr=100_000, cw1h=20_000)
                                              + odpowiedz("m2", 500, model="claude-opus-5-5", ts="2026-10-13T23:00:00Z"), encoding="utf-8")

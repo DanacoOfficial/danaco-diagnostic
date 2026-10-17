@@ -5,8 +5,8 @@
 > Sonnet 5-5 i Opus 4-8 z effort medium (polecenie z 11.10 16:10). Sekcja „Do zrobienia” opisuje zadania sprzed tej daty.
 
 Przejęcie: `danaco-przejmij-sesje 2e61e2b8` (pełne polecenie wznowienia wypisze narzędzie). Szczegóły sesji:
-`/danaco-server/danaco-user/sessions/admin/2026-10-11-2e61e2b8/README.md` i `robocze/`.
-Pracę wykonuje się przez `ssh -F /danaco-server/danaco-user/admin/.ssh/config admin@danaco-server|danaco-nexus 'sudo -n …'`
+`/danaco-server/danaco-users/sessions/admin/2026-10-11-2e61e2b8/README.md` i `robocze/`.
+Pracę wykonuje się przez `ssh -F /danaco-server/danaco-users/admin/.ssh/config admin@danaco-server|danaco-nexus 'sudo -n …'`
 (w sesji aplikacji `sudo` nie działa — bwrap, no-new-privs). Zapis do `danaco-config` wymaga sesji odblokowanej `/haslo`
 (nowa sesja = nowe odblokowanie z terminala właściciela:
 `read -rsp 'Haslo: ' HASLO && echo && printf '%s' "$HASLO" | sudo /usr/local/sbin/danaco-haslo odblokuj <id-sesji>; unset HASLO`).
@@ -36,7 +36,7 @@ Bez commitów do tej pory. Podagenci: model sonnet, effort high.
   `SubagentHandback` (diagnostic/asystent, pilot/eadmin-core, lynx/ai, e-kancelaria/analiza); `CLAUDE_CODE_SUBAGENT_MODEL=claude-sonnet-5-5`
   (FORCE=1), limit 1000 tur w wlasciciel/* (decyzja właściciela).
 - Naprawa `/haslo` (pomocnik przez gniazdo `/run/danaco-haslo-gniazdo`, systemd socket) — w repozytorium, NIEWDROŻONA.
-- Plan zmiany nazwy MCP: `/danaco-server/danaco-user/sessions/admin/2026-10-11-2e61e2b8/robocze/plan-danaco-mcp-programs-config.md`
+- Plan zmiany nazwy MCP: `/danaco-server/danaco-users/sessions/admin/2026-10-11-2e61e2b8/robocze/plan-danaco-mcp-programs-config.md`
   (dokumentacja już z nową nazwą — przełączyć w tej samej dobie; stała `KATALOG_SERWEROW_MCP` w `profil_prosty.py`).
 
 ## Do zrobienia

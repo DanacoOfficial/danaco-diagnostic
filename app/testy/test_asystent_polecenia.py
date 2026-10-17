@@ -11,7 +11,7 @@ class TestRozpoznaniaZmian(unittest.TestCase):
     def test_odczyty_stanu_nie_sa_zmianami(self) -> None:
         for polecenie in (
             "sudo journalctl -u danaco-diagnostic -n 50 --no-pager", "systemctl status caddy.service", "sudo systemctl list-units --failed", "df -h && free -m",
-            "cat /etc/fstab | grep danaco-user", "journalctl -n 5 2>&1 | tail -3", "ps aux | grep -v grep | head", "docker ps -a", "docker logs --tail 50 kontener",
+            "cat /etc/fstab | grep danaco-users", "journalctl -n 5 2>&1 | tail -3", "ps aux | grep -v grep | head", "docker ps -a", "docker logs --tail 50 kontener",
             "docker compose ps", "sed -n 1,5p /etc/hosts", "find /var/log -name '*.log' -mtime -1", "curl -s -o /dev/null -w '%{http_code}' https://x.pl",
             "ip -s link", "ss -tlnp", "git -C /x status", "caddy validate --config /etc/caddy/Caddyfile", "jq '.serwery' /run/x/stan.json", "cd /var/log && ls -la",
             "timeout 20 ssh -o BatchMode=yes danaco-server 'sudo journalctl -n 5 --no-pager | tail'", "echo gotowe > /dev/null", "uname -a; uptime",

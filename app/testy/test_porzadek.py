@@ -132,7 +132,7 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         (katalog / "fd").mkdir()
         os.symlink(f"/home/admin/.claude/sesje/claude-1001/-projekt/{UUID_B}/tasks", katalog / "fd" / "3")
         os.symlink("/dev/null", katalog / "fd" / "4")
-        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESSION": "/danaco-nexus/danaco-user/sessions/admin/2026-10-07-cccccccc"})
+        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESSION": "/danaco-nexus/danaco-users/sessions/admin/2026-10-07-cccccccc"})
         self.dodaj(30, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A})
         _, wynik = self.policz()
         po_pid = {s["pid"]: s for s in wynik["sesje"]}

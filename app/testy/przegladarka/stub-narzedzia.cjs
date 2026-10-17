@@ -87,7 +87,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     const tokeny = [
       t("github.env", "/etc/danaco/secrets/api/github.env", "token klasyczny", { stan: "wazny", opis: "Token ważny.", login: "danaco-bot", zakresy: "repo, workflow", wygasa: null }),
       t("servers/danaco-agent-danaco-lex", "/etc/danaco/secrets/servers/danaco-agent-danaco-lex/id_ed25519", "klucz SSH", { stan: "wazny", opis: "Klucz przyjęty przez GitHub.", login: "DanacoGroup/danaco-lex" }),
-      t("hosts.yml", "/danaco-server/danaco-user/admin/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
+      t("hosts.yml", "/danaco-server/danaco-users/admin/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
     ];
     odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo.serwer, sprawdzono: test ? new Date().toISOString() : null, tokeny,
       podsumowanie: { razem: 3, wazne: test ? 2 : 0, niewazne: test ? 1 : 0 } });

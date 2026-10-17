@@ -353,13 +353,13 @@ class TestPrzywracania(PodstawaKosza):
 
 
 class TestWidokuKoszaBezMontowania(PodstawaKosza):
-    """Układ danaco-server: kosz zapisuje `/danaco-user/x`, a `/danaco-user` to montowanie wiązane `/danaco-server/danaco-user`, które
+    """Układ danaco-server: kosz zapisuje `/danaco-users/x`, a `/danaco-users` to montowanie wiązane `/danaco-server/danaco-users`, które
     bywa odmontowane (wtedy jest pustym katalogiem na dysku systemowym)."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.widok = self.katalog / "danaco-user"
-        self.dysk = self.katalog / "serwer" / "danaco-user"
+        self.widok = self.katalog / "danaco-users"
+        self.dysk = self.katalog / "serwer" / "danaco-users"
         self.dysk.mkdir(parents=True)
         self.zasady = ZasadyKosza(self.nakladka, zakres=(f"{self.widok}|{self.dysk}",))
 
@@ -395,7 +395,7 @@ class TestWidokuKoszaBezMontowania(PodstawaKosza):
         self.assertEqual(zasady.sciezka_na_dysku(str(self.widok)), str(self.dysk))
         self.assertEqual(zasady.sciezka_na_dysku(f"{self.widok}-inny/a"), f"{self.widok}-inny/a")
         self.assertEqual(zasady.sciezka_na_dysku(str(self.katalog / "bez-pary" / "a")), str(self.katalog / "bez-pary" / "a"))
-        self.assertEqual(ZasadyKosza(None).sciezka_na_dysku("/danaco-user/x"), "/danaco-user/x")
+        self.assertEqual(ZasadyKosza(None).sciezka_na_dysku("/danaco-users/x"), "/danaco-users/x")
         self.widok.rmdir()
         os.symlink(self.dysk, self.widok)
         self.assertEqual(zasady.sciezka_na_dysku(f"{self.widok}/a"), f"{self.widok}/a")

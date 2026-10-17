@@ -498,7 +498,7 @@ def _grupa_porzadku(identyfikator: str, rodzaj: str, nazwa: str, stan: str, tera
 def porzadek_probny(teraz: datetime | None = None) -> dict[str, Any]:
     """Odpowiedź trasy porządku procesów w kształcie z `porzadek.szczegoly_dla_strony`, z przypadkami brzegowymi dla strony."""
     teraz = teraz or datetime.now(timezone.utc)
-    sesja_zywa = {"id": "6d66cf5f-fcac-4c65-9af2-1215149d8b26", "nazwa": "Rozbudowa asystenta", "cel": "Rozbudowa asystenta w Nexusie", "konto": "admin", "katalog": "/danaco-nexus/danaco-user/sessions/admin/2026-10-07-6d66cf5f",
+    sesja_zywa = {"id": "6d66cf5f-fcac-4c65-9af2-1215149d8b26", "nazwa": "Rozbudowa asystenta", "cel": "Rozbudowa asystenta w Nexusie", "konto": "admin", "katalog": "/danaco-nexus/danaco-users/sessions/admin/2026-10-07-6d66cf5f",
                   "stan": "aktywna", "ostatnia_aktywnosc": _iso(teraz), "bezczynna_od_s": None, "pid": 7100, "start": "8100"}
     sesja_bezczynna = {**sesja_zywa, "id": "aaaaaaaa-1111-4222-8333-444444444444", "nazwa": "stara-sesja", "cel": None, "stan": "bezczynna", "bezczynna_od_s": 3 * 3600 + 120, "pid": 7101, "start": "8101"}
     sesja_martwa = {**sesja_zywa, "id": "cccccccc-1111-4222-8333-555555555555", "nazwa": "Przejęcie sesji danaco-server", "cel": "Przejęcie urwanej sesji", "stan": "zakonczona",

@@ -10,15 +10,15 @@ Stan na 2026-10-11 ok. 16:20 UTC. Sporządzony przez podagenta rejestru (tylko o
 
 | Skrót | Plik |
 |---|---|
-| E12 | /danaco-server/danaco-user/sessions/admin/2026-10-11-e12d41a6/transkrypt.jsonl |
-| 2E6 | /danaco-server/danaco-user/sessions/admin/2026-10-11-2e61e2b8/transkrypt.jsonl (do wiersza ~1350 treść wspólna z E12) |
-| E0B | /danaco-server/danaco-user/sessions/admin/2026-10-11-e0b86ef0/transkrypt.jsonl (sesja nadrzędna, 03:46–10:22) |
-| 4F2 | /danaco-server/danaco-user/sessions/admin/2026-10-10-4f274094/transkrypt.jsonl (10.10 22:52 – 11.10 02:23) |
-| D60 | /danaco-server/danaco-user/sessions/admin/2026-10-10-d606bd24/transkrypt.jsonl |
-| E02 | /danaco-server/danaco-user/sessions/admin/2026-10-11-e02c37f8/transkrypt.jsonl (równoległa sesja: program diagnostic) |
-| 16A | /danaco-server/danaco-user/sessions/admin/2026-10-11-16aa8826/transkrypt.jsonl (bieżąca; „kol.” = załącznik kolejki) |
+| E12 | /danaco-server/danaco-users/sessions/admin/2026-10-11-e12d41a6/transkrypt.jsonl |
+| 2E6 | /danaco-server/danaco-users/sessions/admin/2026-10-11-2e61e2b8/transkrypt.jsonl (do wiersza ~1350 treść wspólna z E12) |
+| E0B | /danaco-server/danaco-users/sessions/admin/2026-10-11-e0b86ef0/transkrypt.jsonl (sesja nadrzędna, 03:46–10:22) |
+| 4F2 | /danaco-server/danaco-users/sessions/admin/2026-10-10-4f274094/transkrypt.jsonl (10.10 22:52 – 11.10 02:23) |
+| D60 | /danaco-server/danaco-users/sessions/admin/2026-10-10-d606bd24/transkrypt.jsonl |
+| E02 | /danaco-server/danaco-users/sessions/admin/2026-10-11-e02c37f8/transkrypt.jsonl (równoległa sesja: program diagnostic) |
+| 16A | /danaco-server/danaco-users/sessions/admin/2026-10-11-16aa8826/transkrypt.jsonl (bieżąca; „kol.” = załącznik kolejki) |
 | WYB | /danaco-server/danaco-cloud/from-owner/wybory-zmiennych-silnika-cli-2026-10-11-1534.json |
-| PAM | /danaco-server/danaco-user/admin/.claude/projects/-danaco-server-danaco-projects-danaco-diagnostic-repositories/memory/ (+ `...-danaco-projects/memory/`, `...-danaco-projects-e-kancelaria-app/memory/`) |
+| PAM | /danaco-server/danaco-users/admin/.claude/projects/-danaco-server-danaco-projects-danaco-diagnostic-repositories/memory/ (+ `...-danaco-projects/memory/`, `...-danaco-projects-e-kancelaria-app/memory/`) |
 | DOK | /danaco-server/danaco-projects/danaco-diagnostic/repositories/danaco-diagnostic/dokumentacja/danaco-code-cli-config/ (`podzial-pracy.md`, `schemat-konfiguracji-miejsca.md`, `przekazanie-sesji-e12d41a6.md`, `przekazanie-sesji-2e61e2b8.md`) |
 | PLAN | danaco-nexus: /danaco-nexus/danaco-projects/wdrozenie-code-cli/plan-wykonawczy-code-cli.md (+ `przekazanie.md`) — ŹRÓDŁO WTÓRNE: uzgodnienia 09–10.10 zapisane przez koordynatora; pierwotne wypowiedzi są w sesjach nexusa (3c1783df, dd6fe5d0, 0e4d633b, 606d4e65, 912e1268), których nie czytano |
 | ZW | /danaco-server/danaco-config/danaco-code-cli-config/code-cli/zasady-wydan.json |
@@ -75,7 +75,7 @@ Stan na 2026-10-11 ok. 16:20 UTC. Sporządzony przez podagenta rejestru (tylko o
 | D-23 | 2026-10-09 | Nexus 2.0 to jedyny świadomy wyjątek od zasady Code CLI (Agent SDK/API); nie przepisywać planu jego architektury; panel pokazuje go jako zatwierdzony wyjątek. | PLAN §3.7 R6 (wtórne) | Nexus 2.0 | obowiązuje |
 | D-24 | 2026-10-09 | R7: treść miejsc (tożsamość, zasady, instrukcje) wpisuje właściciel w oknie Diagnostic; agent tworzy tylko pola i sekcje z opisem. Stan: commit 2c0712a „Podstawa instrukcji bez sekcji Tożsamość”. | PLAN §3.7 R7 (wtórne); git danaco-config | wszystkie miejsca | obowiązuje |
 | D-25 | 2026-10-09 | Terytorium (piaskownica): każde miejsce z sudo, ale w granicach swojego terytorium; szerokie (cały serwer) mają: danaco-diagnostic, core, pilot, aio, eadmin, hub, console-lite i sesje właściciela; pozostałe (Nexus 1.0, e-kancelaria, LEX.pl, DanacoLex, Lynx AI) własne; tunel do komputera właściciela: na start żaden projekt, tylko sesje właściciela; zakres regulowany w panelu; sesje właściciela bez pytań o zgodę. | PLAN §3.2 U1–U4 (wtórne) | terytorium miejsc | obowiązuje |
-| D-26 | 2026-10-11 01:37:22 | „katalogi sesji są [...] wszędzie [...] chcę widzieć tylko i wyłącznie w jednym miejscu katalogi sesji”; usuwanie po 48 h. | 4F2:L6387 | katalogi sesji | obowiązuje (zasady serwera: `/danaco-server/danaco-user/sessions/<konto>/`) |
+| D-26 | 2026-10-11 01:37:22 | „katalogi sesji są [...] wszędzie [...] chcę widzieć tylko i wyłącznie w jednym miejscu katalogi sesji”; usuwanie po 48 h. | 4F2:L6387 | katalogi sesji | obowiązuje (zasady serwera: `/danaco-server/danaco-users/sessions/<konto>/`) |
 | D-27 | 2026-10-11 01:17:39 | „Dokończyć kwestię katalogu sekrety żeby już nie było żadnych dowiązań i to natychmiast” (sekrety w `/etc/danaco/secrets`, konsumenci wskazują pliki wprost, żadnych dowiązań). | 4F2:L4431 | sekrety | obowiązuje |
 | D-28 | 2026-10-11 04:14:17 (04:56:30) | Zakres kont: sesje właściciela `admin`, `agent` i `diagnostic`, terminal i aplikacja. „Konta admin i diagnostic, terminal i aplikacja — a co z agent?”; „czy masz juz wykonane uzytkownika agent?!”. Stan: `danaco-wlasciciel-config/{admin-aplikacja,admin-terminal,agent-aplikacja,agent-terminal,diagnostic-terminal}`. | E0B:L874, L1230, L1249; PLAN K1 | miejsca właściciela | obowiązuje |
 | D-29 | 2026-10-11 13:42–14:53 | USTALENIA TECHNICZNE sesji (nie decyzje właściciela, wiążące dla zgodności kodu): schemat 8 plików miejsca + opcjonalny `polityka.json`; każda pozycja w dokładnie jednym pliku; brak dziedziczenia (profile → szablony); pozycje wyliczane przez składanie zabronione w plikach surowych; pola katalogu `id, rodzaj, nazwa, plik, sciezka, zabronione, powod, zakazane_wartosci` nie zmieniać bez wiadomości do 2e61e2b8; `zrodla_ustawien` zamiast `--setting-sources`; tryb uprawnień tylko `ustawienia.permissions.defaultMode`. | DOK schemat-konfiguracji-miejsca.md; 2E6:L1714, L1736 | składanie, walidator, panel | wiążące technicznie do zmiany przez właściciela |

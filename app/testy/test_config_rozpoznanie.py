@@ -33,7 +33,7 @@ class TestRodzajuBinarki(unittest.TestCase):
     def test_rozpoznaje_rodzaje_binarki(self) -> None:
         przypadki = [
             (f"{MAGAZYN}/wersje/2.1.296/claude", [f"{MAGAZYN}/bin/claude-produkcja"], "code-cli"),
-            ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", ["/danaco-nexus/danaco-user/admin/.claude/remote/ccd-cli/2.1.293", "--model", "x"], "aplikacja-claude"),
+            ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", ["/danaco-nexus/danaco-users/admin/.claude/remote/ccd-cli/2.1.293", "--model", "x"], "aplikacja-claude"),
             ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.286", ["claude"], "standardowa"),
             ("/usr/local/bin/claude", ["claude", "-p"], "inna"),
             ("/usr/bin/node", ["node", "/srv/app/node_modules/@anthropic-ai/claude-code/cli.js"], "npm"),
@@ -143,7 +143,7 @@ class TestRozpoznaj(unittest.TestCase):
             ("proba", dict(zmienne={"CLAUDE_CONFIG_DIR": "/run/danaco-tester.x/dom/konfiguracja"}, argv=["claude", "-p"])),
             ("podagent", dict(przodek_claude=True, argv=["claude", "-p"])),
             ("asystent", dict(zmienne={"CLAUDE_CONFIG_DIR": KATALOG_ASYSTENTA}, argv=["claude", "-p"])),
-            ("wlasciciel-aplikacja", dict(exe="/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", argv=["/danaco-nexus/danaco-user/admin/.claude/remote/ccd-cli/2.1.293"])),
+            ("wlasciciel-aplikacja", dict(exe="/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", argv=["/danaco-nexus/danaco-users/admin/.claude/remote/ccd-cli/2.1.293"])),
             ("wlasciciel-terminal", dict(exe="/usr/local/bin/claude", argv=["claude"], cgroup="/user.slice/user-1001.slice/session-3.scope", konto_z_logowaniem=True)),
             ("aplikacja", dict(exe="/usr/local/bin/claude", argv=["claude", "-p"], cgroup="/system.slice/e-kancelaria.service")),
             ("inne", dict(exe="/usr/local/bin/claude", argv=["claude", "-p"], cgroup="/user.slice/user-1001.slice/session-3.scope")),

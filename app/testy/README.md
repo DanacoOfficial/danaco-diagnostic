@@ -125,7 +125,7 @@ od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s p
 | `test_kopie_punkty_api.py` | testy: kopie punkty api | admin | tak |
 | `test_kopiowanie.py` | Katalogi są otwierane raz; podmiana ich ścieżki na dowiązanie po otwarciu nie może przekierować operacji. | admin | tak |
 | `test_kosz.py` | testy: kosz | admin | tak |
-| `test_kosz_wpisy.py` | Układ danaco-server: kosz zapisuje `/danaco-user/x`, a `/danaco-user` to montowanie wiązane `/danaco-server/danaco-user`, które bywa odmontowane (wtedy jest pustym katalogiem na dysku systemowym). | admin | tak |
+| `test_kosz_wpisy.py` | Układ danaco-server: kosz zapisuje `/danaco-users/x`, a `/danaco-users` to montowanie wiązane `/danaco-server/danaco-users`, które bywa odmontowane (wtedy jest pustym katalogiem na dysku systemowym). | admin | tak |
 | `test_logowanie.py` | Symulowane urządzenie z kluczem dostępu (jak Windows Hello): klucz EC P-256 i licznik podpisów. | admin | tak |
 | `test_mowa_google.py` | Klient Google Cloud do mowy: głosy, synteza, rozpoznawanie, błędy usługi i ffmpeg (bez sieci: żądania i program podstawione). | admin | tak |
 | `test_oczyszczanie.py` | Sekrety w formach, których nie wyłapywały wcześniejsze wzorce; to samo maskowanie stosuje asystent (`zamaskuj`). | admin | tak |

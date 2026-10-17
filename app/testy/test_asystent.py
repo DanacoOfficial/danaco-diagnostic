@@ -737,7 +737,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertTrue("na koncie `asystent-konto`" in tresc)
         self.assertFalse("`admin`" in tresc)
         zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__), Path(asystent_miejsce.__file__)))
-        self.assertFalse('"admin"' in zrodlo_modulow or "/danaco-user/admin" in zrodlo_modulow)
+        self.assertFalse('"admin"' in zrodlo_modulow or "/danaco-users/admin" in zrodlo_modulow)
         self.zdarzenia()
         self.assertIn("User=asystent-konto", self.uruchamiacz.polecenia[0])
 

@@ -5,7 +5,7 @@
 > `/tryb edit off` i `sleep off` wygasły wraz z sesją. Wydanie panelu nastąpi po zamknięciu workflow (jedno wydanie po całości); produkcja do tego czasu to wersja wskazana poniżej.
 
 Wznowienie: `danaco-przejmij-sesje e12d41a6` (polecenie wypisze `--resume` i katalog). Sesja w bwrap: `sudo` nie działa —
-pliki roota i polecenia z sudo przez `ssh -F /danaco-server/danaco-user/admin/.ssh/config admin@danaco-server` (stamtąd `ssh danaco-nexus`).
+pliki roota i polecenia z sudo przez `ssh -F /danaco-server/danaco-users/admin/.ssh/config admin@danaco-server` (stamtąd `ssh danaco-nexus`).
 Blokady właściciela aktywne: `/tryb edit off` (skrypty zapisujące pliki w pętli odrzucane — generatory piszą na stdout, instalacja
 po jednym serwerze), `/tryb sleep off`. Agenci: Sonnet, effort high (polecenie właściciela), najwyżej 8 naraz.
 

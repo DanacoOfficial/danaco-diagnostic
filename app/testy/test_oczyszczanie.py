@@ -54,7 +54,7 @@ class TestOczyszczania(unittest.TestCase):
         sciezka = "/danaco-nexus/danaco-programs/kod/python/srodowiska/narzedzia/bin/python3"
         self.assertEqual(oczysc_polecenie([sciezka, "/danaco-nexus/danaco-services/claude/danaco-plugin/mcp/danaco-programy.py"]),
                          f"{sciezka} /danaco-nexus/danaco-services/claude/danaco-plugin/mcp/danaco-programy.py")
-        wersja = "/danaco-nexus/danaco-user/admin/.claude/remote/ccd-cli/2.1.286"
+        wersja = "/danaco-nexus/danaco-users/admin/.claude/remote/ccd-cli/2.1.286"
         self.assertEqual(oczysc_polecenie([wersja, "--resume=6d66cf5f-fcac-4c65-9af2-1215149d8b26"]), f"{wersja} --resume=6d66cf5f-fcac-4c65-9af2-1215149d8b26")
 
     def test_skraca_do_200_znakow(self) -> None:
