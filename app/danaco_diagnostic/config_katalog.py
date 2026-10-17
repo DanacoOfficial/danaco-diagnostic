@@ -23,8 +23,6 @@ ETYKIETY_TRYBOW = {
     "default": "pytania o zgodę", "acceptEdits": "edycje bez pytań", "plan": "tylko plan", "dontAsk": "bez pytań, tylko dozwolone narzędzia",
     "bypassPermissions": "bez pytań o zgodę",
 }
-# Wartości pola `uruchomienie` przyjmowane przez składanie konfiguracji (lista walidatora w `code-cli/profile_config.py`).
-URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe", "sesja-danaco-official", "sesja-wlasciciela", "aplikacja-cli")
 UKLAD_NOWY_POLA = ("nowy",)
 UKLAD_DAWNY_POLA = ("dawny",)
 # Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy_code_cli.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
@@ -74,7 +72,6 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje", uklady=UKLAD_DAWNY_POLA),
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
-    _pole("uruchomienie", "Sposób uruchomienia", "Kto uruchamia Code CLI w tym miejscu: aplikacja, usługa, terminal, zadanie wsadowe albo sesja właściciela.", "wybor", wartosci=URUCHOMIENIA),
     _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo staging.", "wybor", wartosci=ETAPY_WERSJI, etykiety=ETYKIETY_ETAPOW),
     _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji Code CLI.", "wybor", zrodlo="modele"),
     _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza, że ustala go aplikacja albo domyślne ustawienie Code CLI.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),

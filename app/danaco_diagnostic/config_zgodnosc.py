@@ -93,7 +93,7 @@ def oczekiwane_flagi(polecenie: dict[str, Any]) -> dict[str, Any]:
 
 def pola_oceny(miejsce: dict[str, Any]) -> dict[str, Any]:
     """Pola miejsca w jednej postaci dla obu układów. Układ nowy dostaje pola dawnego profilu wyliczone z jego plików (jak przy składaniu):
-    `rodzaj` (z `uruchomienie`), `konta` (z `konta_modelu`), `polityka` (`wlasna`, gdy jest `izolacja.ukryj_polityke_anthropic` albo niepusty
+    `konta` (z `konta_modelu`), `polityka` (`wlasna`, gdy jest `izolacja.ukryj_polityke_anthropic` albo niepusty
     `polityka.json`, inaczej `serwera`) i `tresc.zrodlo` (`aplikacja`, gdy `instrukcja.json` niczego nie podaje). Pole `izolacja` zostaje nietknięte."""
     pola = dict(miejsce.get("pola") or {})
     if miejsce.get("uklad") != UKLAD_NOWY:
@@ -103,7 +103,7 @@ def pola_oceny(miejsce: dict[str, Any]) -> dict[str, Any]:
     wlasna = bool((pola.get("izolacja") or {}).get("ukryj_polityke_anthropic")) or bool(pliki.get("polityka.json"))
     ma_instrukcje = bool(instrukcja.get("podstawa") or instrukcja.get("bloki") or str(instrukcja.get("dopisek_wlasciciela") or "").strip())
     pola.update({
-        "rodzaj": pola.get("uruchomienie"), "konta": list(pola.get("konta_modelu") or []), "polityka": "wlasna" if wlasna else "serwera",
+        "konta": list(pola.get("konta_modelu") or []), "polityka": "wlasna" if wlasna else "serwera",
         "tresc": {"zrodlo": "repozytorium" if ma_instrukcje else "aplikacja"},
     })
     return pola

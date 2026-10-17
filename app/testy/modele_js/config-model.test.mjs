@@ -298,6 +298,6 @@ test("niedodany wpis blokuje podgląd z powodem, a poprawny dodany wpis nie jest
   assert.match(m.bladPola(opis, ["/tmp/a"], { pola: { "terytorium.zakres": "serwer" }, wpisy: {} }, {}), /Zakres „serwer” nie ma własnych wpisów/);
   assert.equal(m.bladPola(opis, ["/tmp/a"], { pola: { "terytorium.zakres": "projekt" }, wpisy: {} }, {}), null);
   const wysilek = { pole: "wysilek", typ: "wybor" };
-  assert.match(m.bladPola(wysilek, "high", { pola: { uruchomienie: "sesja-wlasciciela" }, wpisy: {} }, {}), /Wysiłek wymaga wybranego modelu/);
+  assert.match(m.bladPola(wysilek, "high", { pola: {}, wpisy: {} }, {}), /Wysiłek wymaga wybranego modelu/);
   assert.equal(m.bladPola(wysilek, "high", { pola: { rodzaj: "agent" }, wpisy: {} }, {}), null);
 });

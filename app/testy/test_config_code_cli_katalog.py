@@ -599,11 +599,9 @@ class TestPolUkladowIZrodel(PodstawaCodeCli):
         nowe, _ = cz.zastosuj_pola({"nazwa": "x"}, {"limity.tury": 5}, katalog["pola"], katalog["opcje"]["modele"], "nowy")
         self.assertEqual(nowe["limity"], {"tury": 5})
 
-    def test_uruchomienie_ma_wartosci_walidatora_skladania(self) -> None:
-        pole = next(p for p in ck.zbuduj(self.u)["pola"] if p["pole"] == "uruchomienie")
-        wartosci = [o["wartosc"] for o in pole["opcje"]]
-        self.assertIn("usluga", wartosci)
-        self.assertNotIn("jednostka", wartosci)
+    def test_pole_uruchomienie_wycofane(self) -> None:
+        """17.10.2026: pole `uruchomienie` usunięte z miejsc i z walidatora składania."""
+        self.assertNotIn("uruchomienie", [p["pole"] for p in ck.zbuduj(self.u)["pola"]])
 
     def test_pozycja_wyliczana_wskazuje_pole_zrodlowe(self) -> None:
         self.zapisz_katalog([

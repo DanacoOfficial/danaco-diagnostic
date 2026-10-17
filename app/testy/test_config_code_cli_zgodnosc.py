@@ -204,7 +204,7 @@ class TestPolOceny(PodstawaNowegoUkladuZgodnosci):
         miejsce = self.miejsce()
         przed = copy.deepcopy(miejsce)
         pola = cz.pola_oceny(miejsce)
-        self.assertEqual((pola["rodzaj"], pola["konta"], pola["polityka"], pola["tresc"]), ("terminal", ["account-1"], "wlasna", {"zrodlo": "repozytorium"}))
+        self.assertEqual((pola.get("rodzaj"), pola["konta"], pola["polityka"], pola["tresc"]), (None, ["account-1"], "wlasna", {"zrodlo": "repozytorium"}))
         self.assertEqual(pola["izolacja"], {"bwrap": False, "ukryj_polityke_anthropic": True}, "pole izolacji zostaje nietknięte")
         self.assertEqual(miejsce, przed, "pola_oceny nie zmienia miejsca")
 
@@ -416,7 +416,7 @@ class TestRaportuNowegoUkladu(PodstawaNowegoUkladuZgodnosci):
     def test_wiersz_miejsca_ma_pola_z_plikow_nowego_ukladu(self) -> None:
         self.dodaj()
         wiersz = self.wiersz()
-        self.assertEqual((wiersz["zrodlo"], wiersz["uklad"], wiersz["rodzaj"], wiersz["konta_claude"]), ("rejestr", "nowy", "terminal", ["account-1"]))
+        self.assertEqual((wiersz["zrodlo"], wiersz["uklad"], wiersz["rodzaj"], wiersz["konta_claude"]), ("rejestr", "nowy", None, ["account-1"]))
         self.assertEqual((wiersz["model"], wiersz["wysilek"], wiersz["konto"], wiersz["tresc_zrodlo"]), ("claude-opus-5-5", "medium", "admin", "repozytorium"))
         self.assertEqual((wiersz["polityka"], wiersz["ukryj_polityke_anthropic"]), ("wlasna", True))
         self.assertEqual((wiersz["zgodnosc"]["status"], len(wiersz["zgodnosc"]["elementy"])), ("zgodne", 15))
@@ -447,7 +447,7 @@ class TestRaportuNowegoUkladu(PodstawaNowegoUkladuZgodnosci):
         self.zbuduj()
         self.dodaj()
         wiersz = self.wiersz()
-        self.assertEqual((wiersz["zgodnosc"]["status"], wiersz["rodzaj"], wiersz["konta_claude"], wiersz["model"]), ("zgodne", "sesja-wlasciciela", [], None))
+        self.assertEqual((wiersz["zgodnosc"]["status"], wiersz["rodzaj"], wiersz["konta_claude"], wiersz["model"]), ("zgodne", None, [], None))
 
     def test_dawny_uklad_w_raporcie_ma_uklad_dawny_i_polityke_z_pola(self) -> None:
         from .pomoce_config import MIEJSCE_ASYSTENT, zbuduj_repozytorium, zloz_stan

@@ -107,7 +107,7 @@ export function widokMiejscaConfig(t) {
   baza.h1 = nazwa;
   baza.tytul = nazwa;
   const opisPol = m.dane.pola || {};
-  baza.lead = "Miejsce " + t.id + ": " + (opisPol.rodzaj || opisPol.uruchomienie || "bez określonego sposobu uruchomienia") + ", serwery: " + tablica(opisPol.serwery).join(", ") + ".";
+  baza.lead = "Miejsce " + t.id + ": " + (opisPol.rodzaj || opisPol.nazwa || "bez opisu") + ", serwery: " + tablica(opisPol.serwery).join(", ") + ".";
   baza.akcjePasma.unshift(h("a", { klasa: "przycisk okno-przycisk przycisk-maly", href: adresMiejscaConfig(t.id, true), klucz: "config-miejsce|zmien", opis: "Otwiera formularz zmiany konfiguracji tego miejsca z podglądem i zapisem po potwierdzeniu." }, "Zmień konfigurację"));
   baza.akcjePasma.push(...przyciskiSkladania(tablica(opisPol.serwery)));
   return Object.assign(baza, {

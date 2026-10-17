@@ -20,7 +20,6 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 KATALOG_SZABLONOW = f"{KATALOG_CODE_CLI}/szablony"
-URUCHOMIENIA = ("aplikacja", "terminal", "usluga", "wsadowe")
 # Etapy wersji w oknie założenia miejsca; do pliku miejsca trafia nazwa, którą przyjmuje składanie (`etapy_code_cli.NAZWA_ZAPISU`).
 ETAPY = (etapy_code_cli.PRODUKCJA, etapy_code_cli.STAGING)
 ZAKRESY = ("serwer", "projekt")
@@ -29,9 +28,9 @@ MAKS_NAZWY = 80
 MAKS_OPISU = 1000
 DOMYSLNA_PAMIEC_DNI = 30
 NIEZNANE = "NIEZNANE — do decyzji"
-KOLEJNOSC_MIEJSCA = ("nazwa", "opis", "szablon", "serwery", "konto", "uruchomienie", "wersja")
+KOLEJNOSC_MIEJSCA = ("nazwa", "opis", "szablon", "serwery", "konto", "wersja")
 ROLE_PLIKOW = {
-    "profile.json": "tożsamość i uruchomienie miejsca", "zmienne.json": "zmienne środowiska Code CLI", "ustawienia.json": "ustawienia Code CLI",
+    "profile.json": "tożsamość miejsca", "zmienne.json": "zmienne środowiska Code CLI", "ustawienia.json": "ustawienia Code CLI",
     "flagi.json": "flagi wiersza poleceń", "narzedzia.json": "narzędzia wbudowane, MCP i programy", "hooki.json": "hooki", "skille.json": "skille, polecenia i agenci",
     "instrukcja.json": "instrukcja systemowa", "polityka.json": "polityka zarządzana miejsca",
 }
@@ -48,10 +47,10 @@ def lista_szablonow(u: Ustawienia) -> dict[str, Any]:
             continue
         dane = z.czytaj_obiekt_json(u, f"{KATALOG_SZABLONOW}/{katalog.name}/profile.json")
         wynik.append({
-            "nazwa": katalog.name, "tytul": dane.get("nazwa") or katalog.name, "opis": dane.get("opis") or "", "uruchomienie": dane.get("uruchomienie"),
+            "nazwa": katalog.name, "tytul": dane.get("nazwa") or katalog.name, "opis": dane.get("opis") or "",
             "polityka": (katalog / "polityka.json").is_file(), "agenci": sorted(p.stem for p in (katalog / "agenci").glob("*.md")) if (katalog / "agenci").is_dir() else [],
         })
-    return {"szablony": wynik, "uruchomienia": list(URUCHOMIENIA), "etapy": list(ETAPY), "zakresy": list(ZAKRESY), "serwery": list(SERWERY),
+    return {"szablony": wynik, "etapy": list(ETAPY), "zakresy": list(ZAKRESY), "serwery": list(SERWERY),
             "projekty": sorted({i.split("/")[0] for i in z.miejsca_nowego_ukladu(u)}), "pamiec_dni": DOMYSLNA_PAMIEC_DNI}
 
 
@@ -132,14 +131,9 @@ def zbuduj_nowe_miejsce(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> 
                      if z.czytaj_tekst(u, f"{KATALOG_SZABLONOW}/{szablon}/{n}") is not None}
     if isinstance((szablon_pliki.get("hooki.json") or {}).get("z_polityki_serwera"), dict):
         raise BladAkcji("cel-niedozwolony", f"Szablon „{szablon}” ma hooki w przestarzałej formie (własna polityka w hooki.json). Popraw szablon przed założeniem miejsca.")
-    uruchomienie = zadanie.get("uruchomienie") or szablon_pliki["profile.json"].get("uruchomienie")
-    if not isinstance(uruchomienie, str) or not z.WZOR_NAZWY.match(uruchomienie):
-        raise BladAkcji("zle-zadanie", "Wybierz sposób uruchomienia miejsca.")
-    if zadanie.get("uruchomienie") and uruchomienie not in URUCHOMIENIA:
-        raise BladAkcji("zle-zadanie", f"Sposób uruchomienia to jeden z: {', '.join(URUCHOMIENIA)}.")
 
     pierwotne = dict(szablon_pliki["profile.json"])
-    nowe_miejsce = {"nazwa": nazwa, "opis": opis, "szablon": szablon, "serwery": serwery, "konto": konto, "uruchomienie": uruchomienie, "wersja": wersja}
+    nowe_miejsce = {"nazwa": nazwa, "opis": opis, "szablon": szablon, "serwery": serwery, "konto": konto, "wersja": wersja}
     for klucz, wartosc in pierwotne.items():
         if klucz not in KOLEJNOSC_MIEJSCA:
             nowe_miejsce[klucz] = wartosc

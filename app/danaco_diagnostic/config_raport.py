@@ -121,7 +121,7 @@ def _uruchomienie_do_raportu(u: dict[str, Any], ocena: dict[str, Any]) -> dict[s
 def _wiersz_rejestru(
     u: Ustawienia, miejsce: dict[str, Any], grupa: list[tuple[dict[str, Any], dict[str, Any]]], teraz: float, stan: dict[str, Any] | None, z_git: bool, zywe: set[str],
 ) -> dict[str, Any]:
-    # Pola obu układów w jednej postaci (nowy układ: rodzaj z `uruchomienie`, konta z `konta_modelu`, polityka z izolacji i `polityka.json`).
+    # Pola obu układów w jednej postaci (nowy układ: konta z `konta_modelu`, polityka z izolacji i `polityka.json`).
     pola = pola_oceny(miejsce)
     izolacja = (miejsce["pola"] or {}).get("izolacja") or {}
     projekt, nazwa = miejsce["projekt"], miejsce["miejsce"]

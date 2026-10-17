@@ -30,7 +30,6 @@ MIEJSCE_ASYSTENT = {
     "rodzaj": "asystent-aplikacji",
     "serwery": ["danaco-nexus", "danaco-server"],
     "konto": "admin",
-    "uruchomienie": "aplikacja-cli",
     "wersja": "produkcja",
     "model": "claude-opus-5-5",
     "wysilek": "medium",

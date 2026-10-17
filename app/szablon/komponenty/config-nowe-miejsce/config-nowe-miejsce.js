@@ -12,7 +12,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 const SZCZEGOLY_POLA = "/api/danaco-config/szablony";
 
 function pustyFormularz() {
-  return { szablon: "", projekt: "", miejsce: "", nazwa: "", opis: "", serwery: ["danaco-server"], konto: "", uruchomienie: "", wersja: "", zakres: "", pamiec_dni: "" };
+  return { szablon: "", projekt: "", miejsce: "", nazwa: "", opis: "", serwery: ["danaco-server"], konto: "", wersja: "", zakres: "", pamiec_dni: "" };
 }
 
 const stanNowegoMiejsca = { f: pustyFormularz(), autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, numer: 0 };
@@ -31,7 +31,7 @@ async function przygotujPodgladNowegoMiejsca() {
   odswiezWidok();
   const f = stanNowegoMiejsca.f;
   const odp = await podgladZasobu({ rodzaj: "nowe-miejsce", szablon: f.szablon, projekt: f.projekt.trim(), miejsce: f.miejsce.trim(), nazwa: f.nazwa, opis: f.opis, serwery: f.serwery, konto: f.konto.trim(),
-    ...(f.uruchomienie ? { uruchomienie: f.uruchomienie } : {}), ...(f.wersja ? { wersja: f.wersja } : {}), ...(f.zakres ? { zakres: f.zakres } : {}),
+    ...(f.wersja ? { wersja: f.wersja } : {}), ...(f.zakres ? { zakres: f.zakres } : {}),
     ...(String(f.pamiec_dni).trim() ? { pamiec_dni: Number(f.pamiec_dni) } : {}), autor: stanNowegoMiejsca.autor });
   stanNowegoMiejsca.trwa = false;
   if (odp.ok) {
@@ -64,7 +64,7 @@ function wyborSzablonu(dane) {
     h("div", { klasa: "config-nowe-miejsce-szablony", klucz: "nowe|szablony", rola: "radiogroup", "aria-label": "Szablon miejsca" }, dane.szablony.map((s) => h("label", { klasa: "config-nowe-miejsce-szablon", klucz: "nowe|szablon|" + s.nazwa },
       h("input", { type: "radio", name: "config-nowe-miejsce-szablon", checked: stanNowegoMiejsca.f.szablon === s.nazwa ? true : null, onchange: () => { stanNowegoMiejsca.f.szablon = s.nazwa; stanNowegoMiejsca.f.uruchomienie = ""; zmianaNowegoMiejsca(); } }),
       h("span", null, h("strong", null, s.tytul), h("span", { klasa: "przyciszone" }, " (" + s.nazwa + ")"), h("br"), s.opis || "Szablon bez opisu.",
-        h("span", { klasa: "config-nowe-miejsce-znaczniki" }, s.uruchomienie ? plakietka("neutralna", "uruchomienie: " + s.uruchomienie, null) : null, s.polityka ? plakietka("info", "ma politykę miejsca", null) : null,
+        h("span", { klasa: "config-nowe-miejsce-znaczniki" }, s.polityka ? plakietka("info", "ma politykę miejsca", null) : null,
           s.agenci.length ? plakietka("info", "agenci: " + s.agenci.length, null) : null))))));
 }
 
@@ -79,7 +79,7 @@ function formularzNowegoMiejsca(dane, serwerZapisu) {
         h("datalist", { id: "config-nowe-miejsce-projekty" }, tablica(dane.projekty).map((p) => h("option", { value: p, klucz: "nowe|p|" + p }))),
         poleTekstuNowegoMiejsca("miejsce", "Miejsce", "Nazwa katalogu miejsca, np. asystent.", null), poleTekstuNowegoMiejsca("nazwa", "Nazwa", "Czytelna nazwa wyświetlana w panelu.", null),
         poleTekstuNowegoMiejsca("opis", "Opis", "Do czego służy miejsce (do README).", null), poleTekstuNowegoMiejsca("konto", "Konto systemowe", "Konto, na którym działa sesja miejsca; musi istnieć na wybranym serwerze.", null),
-        poleWyboruNowegoMiejsca("uruchomienie", "Sposób uruchomienia", dane.uruchomienia, "(z szablonu)"), poleWyboruNowegoMiejsca("wersja", "Wersja Code CLI", dane.etapy, "(produkcja)"), poleWyboruNowegoMiejsca("zakres", "Terytorium miejsca", dane.zakresy, "(z szablonu, a bez niego: projekt)"),
+        poleWyboruNowegoMiejsca("wersja", "Wersja Code CLI", dane.etapy, "(produkcja)"), poleWyboruNowegoMiejsca("zakres", "Terytorium miejsca", dane.zakresy, "(z szablonu, a bez niego: projekt)"),
         poleTekstuNowegoMiejsca("pamiec_dni", "Pamięć sesji (dni)", "Puste: wartość z szablonu, a bez niej " + dane.pamiec_dni + " dni.", { liczba: true })),
       h("fieldset", { klasa: "config-nowe-miejsce-zestaw", klucz: "nowe|serwery|" + stanNowegoMiejsca.numer }, h("legend", null, "Serwery"),
         dane.serwery.map((s) => h("label", { klasa: "config-nowe-miejsce-opcja", klucz: "nowe|serwer|" + s },

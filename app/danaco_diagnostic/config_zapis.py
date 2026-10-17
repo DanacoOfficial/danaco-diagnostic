@@ -55,7 +55,7 @@ POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
 # Pola najwyższego poziomu `profile.json` w układzie nowym (schemat konfiguracji miejsca); pozostałe pola dawnego pliku miejsca mają tam
 # swoje miejsce w innych plikach i ustawia się je jako pozycje Code CLI.
 POLA_MIEJSCA_NOWEGO_UKLADU = (
-    "nazwa", "opis", "serwery", "konto", "uruchomienie", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
+    "nazwa", "opis", "serwery", "konto", "wersja", "model", "wysilek", "limity", "terytorium", "izolacja", "zrodla_ustawien",
     "konta_modelu", "pamiec", "jednostka", "szablon",
 )
 # Dokładna lista pól zagnieżdżonych `profile.json` według walidatora składania (`SCHEMAT_MIEJSCA`): pole spoza listy jest odrzucane już przy podglądzie,
