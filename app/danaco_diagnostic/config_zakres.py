@@ -51,8 +51,8 @@ ZRODLA_BLOKOW = (
 DOZWOLONE = {
     "instrukcja": (
         re.compile(rf"^{KATALOG_INSTRUKCJI}/[a-z0-9-]+\.md\Z"),
-        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/zrodla/{KATALOG_PROMPT}/(?:{NAZWA}/)+{NAZWA}\.md\Z"),
-        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/zrodla/danaco-server-config/rules/session-rules/{NAZWA}\.md\Z"),
+        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/sources/{KATALOG_PROMPT}/(?:{NAZWA}/)+{NAZWA}\.md\Z"),
+        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/sources/danaco-server-config/rules/session-rules/{NAZWA}\.md\Z"),
         re.compile(rf"^{KATALOG_MIEJSCA}/instrukcja\.json\Z"),
     ),
     "blok": (
@@ -133,9 +133,9 @@ def sciezka_miejsca(projekt: str, miejsce: str, plik: str) -> str:
 
 def zrodlo_miejsca(projekt: str, miejsce: str, sciezka: str) -> str:
     """Plik wejścia składania wskazany ścieżką `danaco-config` (podstawa instrukcji, blok): dla miejsca w układzie kont kopia w źródłach konta
-    (`danaco-users-config/<konto>-config/zrodla/<ścieżka>`), bo konto składa się wyłącznie z nich; inaczej ta sama ścieżka."""
+    (`danaco-users-config/<konto>-config/sources/<ścieżka>`), bo konto składa się wyłącznie z nich; inaczej ta sama ścieżka."""
     konto = config_git.katalog_konta(projekt, miejsce)
-    return f"{config_git.KATALOG_KONT}/{konto}/zrodla/{sciezka}" if konto else sciezka
+    return f"{config_git.KATALOG_KONT}/{konto}/sources/{sciezka}" if konto else sciezka
 
 
 def czytaj_tekst(u: Ustawienia, sciezka: str) -> str | None:
