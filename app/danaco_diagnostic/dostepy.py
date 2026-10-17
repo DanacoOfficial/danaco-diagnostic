@@ -161,6 +161,9 @@ class PolaczenieKomputera:
     pomocnik: str = ""
     # Nazwa sieci z networks.tsv z adresami serwerów w tunelu (from= kluczy asystenta); bez niej adresy wprost z `adresy_zrodel`.
     siec_zrodel: str = ""
+    # Plik ustawień, który pomocnik czyta jako konto łączące się z komputerem (ProxyCommand nie działa jako usługa panelu, a ustawienia
+    # w katalogu sekretów czyta tylko ona): jawna kopia z danaco-config, np. /etc/danaco/diagnostic/ustawienia.json. Puste = domyślne ustawienia programu.
+    ustawienia_pomocnika: str = ""
 
     def zrodla_from(self) -> str:
         return f"{{siec:{self.siec_zrodel}}}" if self.siec_zrodel else ",".join(self.adresy_zrodel)
@@ -406,7 +409,7 @@ def _asystent(dane: Any) -> Asystent:
     polaczenie = None
     if dane.get("polaczenie_komputera") is not None:
         p = _slownik(dane["polaczenie_komputera"], "asystent.polaczenie_komputera",
-                     {"alias", "adres", "konto", "cel_klucza", "adresy_zrodel", "trasa", "pozycja", "pomocnik", "siec_zrodel"}, {"alias", "konto"})
+                     {"alias", "adres", "konto", "cel_klucza", "adresy_zrodel", "trasa", "pozycja", "pomocnik", "siec_zrodel", "ustawienia_pomocnika"}, {"alias", "konto"})
         zrodla = p.get("adresy_zrodel", [])
         if not isinstance(zrodla, list) or not all(isinstance(a, str) and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?\Z", a) for a in zrodla):
             raise _blad("asystent.polaczenie_komputera.adresy_zrodel", "musi być listą adresów IPv4")
@@ -419,7 +422,8 @@ def _asystent(dane: Any) -> Asystent:
                                          _tekst(p, "cel_klucza", "asystent.polaczenie_komputera", WZOR_ID, pusty=True), tuple(zrodla),
                                          _sciezka_bezwzgledna(p, "trasa", "asystent.polaczenie_komputera") if p.get("trasa") else "",
                                          _tekst(p, "pozycja", "asystent.polaczenie_komputera", WZOR_UZYTKOWNIKA, pusty=True),
-                                         _sciezka_bezwzgledna(p, "pomocnik", "asystent.polaczenie_komputera") if p.get("pomocnik") else "", siec_zrodel)
+                                         _sciezka_bezwzgledna(p, "pomocnik", "asystent.polaczenie_komputera") if p.get("pomocnik") else "", siec_zrodel,
+                                         _sciezka_bezwzgledna(p, "ustawienia_pomocnika", "asystent.polaczenie_komputera") if p.get("ustawienia_pomocnika") else "")
         if polaczenie.pomocnik and not polaczenie.trasa:
             raise _blad("asystent.polaczenie_komputera", "z pomocnikiem kontroli wymaga też programu trasy (trasa)")
     komputer = _flaga(dane, "komputer", "asystent")

@@ -105,7 +105,8 @@
       "trasa": "/usr/local/sbin/danaco-pc-route",
       "pomocnik": "/usr/local/sbin/danaco-diagnostic",
       "siec_zrodel": "danaco-vrack-serwery",
-      "cel_klucza": "danaco-official-pc"
+      "cel_klucza": "danaco-official-pc",
+      "ustawienia_pomocnika": "/etc/danaco/diagnostic/ustawienia.json"
     },
     "wpisy": [
       {

@@ -428,7 +428,8 @@ def tresc_ssh_config_wlasciciela(m: d.Model, s: d.Serwer, sciezka: str, p: _Plik
                     f"    IdentityFile {m.sciezka_klucza(m.konta_komputera.klucz)}", "    IdentitiesOnly yes", "    BatchMode yes"]
         if pk.pomocnik:
             # Przed każdym połączeniem pomocnik sprawdza pc-access.tsv (dostep=nie to odmowa), potem uruchamia trasę do komputera.
-            wiersze.append(f"    ProxyCommand {pk.pomocnik} dostep-komputera %h %p")
+            ustawienia = f" --ustawienia {pk.ustawienia_pomocnika}" if pk.ustawienia_pomocnika else ""
+            wiersze.append(f"    ProxyCommand {pk.pomocnik}{ustawienia} dostep-komputera %h %p")
     return _zloz(wiersze)
 
 

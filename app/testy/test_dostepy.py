@@ -284,7 +284,7 @@ class TestSkutkow(unittest.TestCase):
                       "    IdentityFile /etc/danaco/secrets/servers/danaco-diagnostic-agent-danaco-server-danaco-nexus\n", tekst)
         self.assertIn("Match host danaco-official-pc,komputer\n    HostName 10.77.0.10\n    HostKeyAlias danaco-official-pc\n    User Użytkownik\n"
                       "    IdentityFile /etc/danaco/secrets/servers/danaco-agent-danaco-official-pc\n", tekst)
-        self.assertIn("    ProxyCommand /usr/local/sbin/danaco-diagnostic dostep-komputera %h %p\n", tekst)
+        self.assertIn("    ProxyCommand /usr/local/sbin/danaco-diagnostic --ustawienia /etc/danaco/diagnostic/ustawienia.json dostep-komputera %h %p\n", tekst)
         self.assertNotIn("Host danaco-server\n", tekst)
 
     def test_wpisy_w_ustawieniach_programow(self) -> None:
