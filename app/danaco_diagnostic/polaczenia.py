@@ -2,7 +2,7 @@
 
 Sprawdzane połączenia: SSH do drugiego serwera (świeże połączenie, bez gniazda trwałego), sieć prywatna do drugiego serwera
 (`/api/zdrowie` jego usługi), tunel WireGuard, komputer właściciela w tunelu, serwer SSH tego serwera, rozwiązywanie nazw,
-GitHub przez HTTPS, brama Caddy oraz — na serwerze z rdzeniem — Danaco Too: API, WebSocket lokalny i publiczny (`/ws` odpowiada
+GitHub przez HTTPS, Caddy oraz — na serwerze z rdzeniem — Danaco Too: API, WebSocket lokalny i publiczny (`/ws` odpowiada
 wyzwaniem `auth.challenge`; test nie loguje się jako urządzenie i nie wysyła niczego poza zamknięciem połączenia).
 
 Każde połączenie ma co najwyżej jedną naprawę z listy `NAPRAWY`; wykonuje ją moduł `akcje` (akcja `napraw-polaczenia`), który ma dostęp
@@ -66,7 +66,7 @@ NAPRAWY: dict[str, tuple[str, str, str]] = {
         "Uruchamia ponownie usługę rozwiązywania nazw (systemd-resolved).", "niskie", "Restartu nie trzeba cofać.",
     ),
     "caddy-przeladuj": (
-        "Przeładowuje ustawienia bramy Caddy (bez przerywania działających połączeń).", "niskie", "Przeładowania nie trzeba cofać.",
+        "Przeładowuje ustawienia Caddy (bez przerywania działających połączeń).", "niskie", "Przeładowania nie trzeba cofać.",
     ),
     "too-restart": (
         "Uruchamia ponownie rdzeń Danaco Too (danaco-too.service); otwarte połączenia klientów wznowią się same.",
@@ -352,7 +352,7 @@ def testuj(ustawienia: Ustawienia, sondy: Sondy | None = None, tylko: str | None
     caddy = _jednostka_caddy(sondy)
     if caddy:
         zadania.append(("caddy", lambda: _zmierz(
-            Wynik("caddy", "Usługi sieciowe", "Brama HTTPS (Caddy)", f"{caddy}, port 443"), lambda: _test_jednostki_i_portu(sondy, caddy, "127.0.0.1", 443), "caddy-przeladuj")))
+            Wynik("caddy", "Usługi sieciowe", "Serwer HTTPS (Caddy)", f"{caddy}, port 443"), lambda: _test_jednostki_i_portu(sondy, caddy, "127.0.0.1", 443), "caddy-przeladuj")))
     if _stan_jednostki(sondy, JEDNOSTKA_TOO)[0] == "loaded":
         host, port = ADRES_RDZENIA_TOO
         zadania.append(("too-api", lambda: _zmierz(Wynik("too-api", "Danaco Too", "Rdzeń Danaco Too (API)", f"{host}:{port}/api/zdrowie"), lambda: _test_api_too(sondy), "too-restart")))

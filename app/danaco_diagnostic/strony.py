@@ -342,10 +342,10 @@ class MonitorStron:
         if w["potwierdzony"] == "blad":
             tekst = f"{rodzaj} {cel.nazwa} nie działa od {czas_trwania(teraz - od)} (sprawdzono {skad}). {opis_powodu}"
             rada = (f"Sprawdź usługę poczty na serwerze {cel.serwer}." if cel.typ == "poczta"
-                    else f"Sprawdź, czy serwer {cel.serwer} działa oraz czy działa na nim brama Caddy i usługa tej strony.")
+                    else f"Sprawdź, czy serwer {cel.serwer} działa oraz czy działa na nim Caddy i usługa tej strony.")
         else:
             tekst = f"{rodzaj} {cel.nazwa} wymaga uwagi (sprawdzono {skad}). {opis_powodu}"
-            rada = ("Certyfikat powinien odnowić się sam. Jeśli ostrzeżenie nie znika, sprawdź bramę Caddy na serwerze " + cel.serwer + "."
+            rada = ("Certyfikat powinien odnowić się sam. Jeśli ostrzeżenie nie znika, sprawdź Caddy na serwerze " + cel.serwer + "."
                     if w["certyfikat_dni"] is not None and w["certyfikat_dni"] < 30 else f"Sprawdź stronę na serwerze {cel.serwer}.")
         return {"poziom": w["poziom_alarmu"], "klucz": cel.id, "tekst": tekst.strip(), "cel": cel.id, "od": iso(od), "rada": rada, "serwer": cel.serwer, "nazwa": cel.nazwa}
 
@@ -365,7 +365,7 @@ class MonitorStron:
             wynik.append({
                 "poziom": "krytyczny", "klucz": f"serwer-{serwer}", "cel": serwer, "od": lista[0]["od"], "serwer": serwer, "nazwa": serwer,
                 "tekst": f"Nie działają strony i usługi serwera {serwer} ({len(lista)}): {', '.join(nazwy)}" + (f" i jeszcze {reszta}." if reszta else "."),
-                "rada": f"Sprawdź, czy serwer {serwer} działa i czy działają na nim brama Caddy oraz usługi stron.",
+                "rada": f"Sprawdź, czy serwer {serwer} działa i czy działają na nim Caddy oraz usługi stron.",
             })
         return wynik
 

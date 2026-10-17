@@ -13902,7 +13902,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "ogranicza dostawców API na maszynie",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "List the services a machine may reach Claude through, such as the Anthropic API, Amazon Bedrock, or an LLM gateway. A session on a provider that isn't listed is refused at startup, at login, and when it next contacts the API, so switching to an unlisted provider mid-session is refused too. The refusal message names what selected the provider and the steps to continue. Requires Claude Code v2.1.285 or later.",
    "nadpisania": "",
    "obecnie": {},
@@ -13926,7 +13926,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "własne polecenie generujące poświadczenie",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Run your own command to produce the credential Claude Code sends with model requests. Claude Code runs the command through the system shell, `/bin/sh` on macOS and Linux and `cmd` on Windows, and sends its output as both the `X-Api-Key` and `Authorization: Bearer` headers. Use it for dynamic or rotating credentials, such as short-lived tokens fetched from a vault.",
    "nadpisania": "",
    "obecnie": {},
@@ -13950,7 +13950,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "odświeżanie poświadczeń Bedrock",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Run your own command, such as `aws sso login`, to refresh the credentials in your `.aws` directory when the ones Claude Code has for Amazon Bedrock stop working. Claude Code checks the current credentials against STS first and runs the command only when that check fails, then reads the refreshed `.aws` directory.",
    "nadpisania": "",
    "obecnie": {},
@@ -13974,7 +13974,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "poświadczenia Bedrock z polecenia",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Run your own command that prints AWS credentials as JSON, so Claude Code can call Amazon Bedrock with credentials that don't live in your `.aws` directory. Claude Code accepts the `aws sts` output shape and the flat `aws configure export-credentials` shape, and scopes the credentials to its own Bedrock client, so the shell commands Claude runs still see your ambient credentials.",
    "nadpisania": "",
    "obecnie": {},
@@ -13998,7 +13998,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "wymuszona metoda logowania",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Restrict which kind of account people can log in with. Set `\"claudeai\"` to allow only claude.ai accounts, `\"console\"` to allow only Claude Console accounts, or `\"gateway\"` to send people to a cloud gateway instead of a first-party login. Administrators set it in managed settings and pair it with `forceLoginOrgUUID` to keep developers' claude.ai logins inside one organization. If you set it to `\"claudeai\"` or `\"console\"` in any settings file, Claude Code also stops offering the keyless Console sign-in in the sessions that file applies to.",
    "nadpisania": "",
    "obecnie": {},
@@ -14021,8 +14021,8 @@
    "min_wersja": "",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "adres bramy logowania",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "opis_pl": "adres pośredniego serwera logowania",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Set the gateway URL the `/login` Cloud gateway screen connects to, so people reach your cloud gateway without typing its address. The screen has no URL field: with this key set, it shows your gateway URL and connects when the person presses Enter; without it, it tells them to contact their IT administrator.",
    "nadpisania": "",
    "obecnie": {},
@@ -14032,7 +14032,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "—",
-    "uzasadnienie": "Brama chmurowa — używamy wyłącznie bezpośredniego API Anthropic."
+    "uzasadnienie": "Pośredni serwer API w chmurze — używamy wyłącznie bezpośredniego API Anthropic."
    }
   },
   {
@@ -14046,7 +14046,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "przypięcie logowania do organizacji",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "From a managed source, require claude.ai account logins to belong to one Anthropic organization, given as a single UUID, or to any of several organizations, given as an array. From any settings file, Claude Code also uses a single UUID to pre-select that organization during a claude.ai or Claude Console login, and pre-selects nothing for an array. If you set the key in any settings file, Claude Code also stops offering the keyless Console sign-in in the sessions that file applies to and creates an API key instead.",
    "nadpisania": "",
    "obecnie": {},
@@ -14069,8 +14069,8 @@
    "min_wersja": "2.1.268",
    "usuniety_w": "",
    "w_binarce": true,
-   "opis_pl": "sieci wewnętrzne bramy",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "opis_pl": "sieci wewnętrzne pośredniego serwera API",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Declare the public IPv4 blocks that your organization numbers its internal network from, so `/login` accepts a cloud gateway there. Requires Claude Code v2.1.268 or later.",
    "nadpisania": "",
    "obecnie": {},
@@ -14080,7 +14080,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "—",
-    "uzasadnienie": "Sieci wewnętrzne bramy chmurowej — bramy nie używamy."
+    "uzasadnienie": "Sieci wewnętrzne pośredniego serwera API w chmurze — takiego serwera nie używamy."
    }
   },
   {
@@ -14094,7 +14094,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "odświeżanie poświadczeń Google Cloud",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Run your own command to refresh Google Cloud Application Default Credentials when Claude Code finds they've expired or can't be loaded, so Google Cloud's Agent Platform requests keep working without you re-authenticating by hand.",
    "nadpisania": "",
    "obecnie": {},
@@ -14118,7 +14118,7 @@
    "usuniety_w": "",
    "w_binarce": true,
    "opis_pl": "rotujące nagłówki OTel z polecenia",
-   "zastosowanie_pl": "dostawcy chmurowi, bramy i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
+   "zastosowanie_pl": "dostawcy chmurowi, pośrednie serwery API i logowanie interaktywne — Nexus nie korzysta (temat kont pominięty na polecenie właściciela)",
    "opis_en": "Run your own command to generate the headers Claude Code sends with OpenTelemetry exports, for backends whose tokens rotate. Claude Code runs it at startup and periodically after that, and expects a JSON object of string header values on stdout.",
    "nadpisania": "",
    "obecnie": {},
@@ -15632,7 +15632,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "ścieżka",
-    "uzasadnienie": "Certyfikat klienta mTLS; Danaco łączy się z api.anthropic.com bez mTLS i bez bramy."
+    "uzasadnienie": "Certyfikat klienta mTLS; Danaco łączy się z api.anthropic.com bez mTLS i bez pośredniego serwera API."
    }
   },
   {
@@ -15863,7 +15863,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Zapasowe zapytanie bez strumienia po urwanym strumieniu pomaga przy bezpośrednim API; wyłączać tylko przy bramie dublującej wykonanie narzędzi, której nie ma."
+    "uzasadnienie": "Zapasowe zapytanie bez strumienia po urwanym strumieniu pomaga przy bezpośrednim API; wyłączać tylko przy pośrednim serwerze API dublującym wykonanie narzędzi, której nie ma."
    }
   },
   {
@@ -15905,7 +15905,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Pobieranie listy modeli z bramy działa tylko przy ANTHROPIC_BASE_URL wskazującym bramę, a ten adres jest zabroniony."
+    "uzasadnienie": "Pobieranie listy modeli z pośredniego serwera API działa tylko przy ANTHROPIC_BASE_URL wskazującym pośredni serwer API, a ten adres jest zabroniony."
    }
   },
   {
@@ -15968,7 +15968,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba ms (cyfry, domyślnie 3000)",
-    "uzasadnienie": "Limit czasu odkrywania modeli bramy; bez bramy i bez CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY nie ma zastosowania."
+    "uzasadnienie": "Limit czasu odkrywania modeli pośredniego serwera API; bez takiego serwera i bez CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY nie ma zastosowania."
    }
   },
   {
@@ -16388,7 +16388,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy innego dostawcy (Claude Platform on AWS (brama podpisująca żądania)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
+    "uzasadnienie": "Dotyczy innego dostawcy (Claude Platform on AWS (pośredni serwer API podpisujący żądania)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
    }
   },
   {
@@ -16430,7 +16430,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy innego dostawcy (Amazon Bedrock (brama LLM)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
+    "uzasadnienie": "Dotyczy innego dostawcy (Amazon Bedrock (pośredni serwer API)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
    }
   },
   {
@@ -16451,7 +16451,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy innego dostawcy (Microsoft Foundry (brama LLM)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
+    "uzasadnienie": "Dotyczy innego dostawcy (Microsoft Foundry (pośredni serwer API)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
    }
   },
   {
@@ -16472,7 +16472,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy innego dostawcy (Amazon Bedrock Mantle (brama LLM)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
+    "uzasadnienie": "Dotyczy innego dostawcy (Amazon Bedrock Mantle (pośredni serwer API)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
    }
   },
   {
@@ -16493,7 +16493,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dotyczy innego dostawcy (Google Vertex AI (brama LLM)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
+    "uzasadnienie": "Dotyczy innego dostawcy (Google Vertex AI (pośredni serwer API)), którego Danaco nie używa; włączenie dostawcy jest zabronione, więc zmienna nic nie robi."
    }
   },
   {
@@ -17807,7 +17807,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "alias (fable|opus|sonnet) lub pełny identyfikator modelu",
-    "uzasadnienie": "Dodaje własny wpis do listy /model (bramki, niestandardowe modele); Danaco łączy się bezpośrednio z API Anthropic i wybiera model polem miejsca, więc wpis jest zbędny."
+    "uzasadnienie": "Dodaje własny wpis do listy /model (pośrednie serwery API, niestandardowe modele); Danaco łączy się bezpośrednio z API Anthropic i wybiera model polem miejsca, więc wpis jest zbędny."
    }
   },
   {
@@ -17870,7 +17870,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "lista zdolności rozdzielona przecinkami (np. effort,thinking)",
-    "uzasadnienie": "Zdolności własnego modelu z bramki; Danaco używa wyłącznie modeli znanych Code CLI, więc zdolności wykrywa on sam."
+    "uzasadnienie": "Zdolności własnego modelu z pośredniego serwera API; Danaco używa wyłącznie modeli znanych Code CLI, więc zdolności wykrywa on sam."
    }
   },
   {
@@ -18374,7 +18374,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Wymusza parametr effort dla nieznanych identyfikatorów (bramki LLM); Danaco używa modeli znanych Code CLI bezpośrednio przez API Anthropic."
+    "uzasadnienie": "Wymusza parametr effort dla nieznanych identyfikatorów (pośrednie serwery API); Danaco używa modeli znanych Code CLI bezpośrednio przez API Anthropic."
    }
   },
   {
@@ -18758,7 +18758,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Obcina nagłówki beta i pola schematu narzędzi (w pomiarze: context_management, effort, thinking display), więc pogorszyłaby zarządzanie kontekstem i wysiłkiem; przeznaczona dla bramek odrzucających nagłówki, których tu nie ma."
+    "uzasadnienie": "Obcina nagłówki beta i pola schematu narzędzi (w pomiarze: context_management, effort, thinking display), więc pogorszyłaby zarządzanie kontekstem i wysiłkiem; przeznaczona dla pośrednich serwerów API odrzucających nagłówki, których tu nie ma."
    }
   },
   {
@@ -18945,7 +18945,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Pomija parametr thinking tylko dla zgodności z bramkami; na Opusie 5.5 i Sonnecie 5.5 myślenia i tak nie da się wyłączyć, a pominięcie parametru może zaburzyć wysiłek. Sterowanie wysiłkiem jest w polu wysiłku miejsca."
+    "uzasadnienie": "Pomija parametr thinking tylko dla zgodności z pośrednimi serwerami API; na Opusie 5.5 i Sonnecie 5.5 myślenia i tak nie da się wyłączyć, a pominięcie parametru może zaburzyć wysiłek. Sterowanie wysiłkiem jest w polu wysiłku miejsca."
    }
   },
   {
@@ -18966,7 +18966,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Dla nieznanych identyfikatorów modeli z bramek LLM; modele Danaco są znane Code CLI."
+    "uzasadnienie": "Dla nieznanych identyfikatorów modeli z pośrednich serwerów API; modele Danaco są znane Code CLI."
    }
   },
   {
@@ -19176,7 +19176,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "liczba tokenów",
-    "uzasadnienie": "Koryguje okno kontekstu dla nieznanych identyfikatorów (bramki); modele Danaco są znane Code CLI i mają właściwe okno."
+    "uzasadnienie": "Koryguje okno kontekstu dla nieznanych identyfikatorów (pośrednie serwery API); modele Danaco są znane Code CLI i mają właściwe okno."
    }
   },
   {
@@ -19239,7 +19239,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "wzorzec=zdolność,-zdolność; ...",
-    "uzasadnienie": "W binarce to mapa zdolności per identyfikator (wzorzec=zdolność,-zdolność rozdzielane średnikami), nie JSON; służy do korekty nieznanych modeli z bramek, a Danaco ich nie używa."
+    "uzasadnienie": "W binarce to mapa zdolności per identyfikator (wzorzec=zdolność,-zdolność rozdzielane średnikami), nie JSON; służy do korekty nieznanych modeli z pośrednich serwerów API, a Danaco ich nie używa."
    }
   },
   {
@@ -19693,7 +19693,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Bramka funkcji synchronizacji wątków na żywo dla połączeń pierwszej strony, nie strumieniowania odpowiedzi (opis z pomiarów jest nieścisły); bez zastosowania w Danaco."
+    "uzasadnienie": "Warunek włączenia funkcji synchronizacji wątków na żywo dla połączeń pierwszej strony, nie strumieniowania odpowiedzi (opis z pomiarów jest nieścisły); bez zastosowania w Danaco."
    }
   },
   {
@@ -19985,7 +19985,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "0|1",
-    "uzasadnienie": "Pomija nagłówek beta przeplatanego myślenia tylko dla bramek, które go nie znają; bezpośrednie API Anthropic go obsługuje, więc myślenie między wywołaniami narzędzi zostaje."
+    "uzasadnienie": "Pomija nagłówek beta przeplatanego myślenia tylko dla pośrednich serwerów API, które go nie znają; bezpośrednie API Anthropic go obsługuje, więc myślenie między wywołaniami narzędzi zostaje."
    }
   },
   {
@@ -30088,7 +30088,7 @@
     "wartosc_aplikacji": "",
     "warstwa": "—",
     "zakres": "numer deskryptora pliku",
-    "uzasadnienie": "Token bramy przekazywany deskryptorem od aplikacji-gospodarza; ręczne ustawienie podmienia uwierzytelnianie sesji i grozi utratą dostępu na subskrypcji."
+    "uzasadnienie": "Token pośredniego serwera API przekazywany deskryptorem od aplikacji-gospodarza; ręczne ustawienie podmienia uwierzytelnianie sesji i grozi utratą dostępu na subskrypcji."
    }
   },
   {

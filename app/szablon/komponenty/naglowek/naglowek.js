@@ -121,7 +121,7 @@ export function modelNawigacji() {
       poz("Odwiedziny", "Ilu gości i skąd przychodzą.", adresOdwiedzin("przeglad"), t.widok === "odwiedziny" && t.podwidok === "przeglad"),
       poz("Wizyty", "Pojedyncze wizyty i eksport.", adresOdwiedzin("wizyty"), (t.widok === "odwiedziny" && t.podwidok === "wizyty") || t.widok === "odwiedziny-wizyta"),
       poz("Google", "Wyniki wyszukiwania Google.", adresOdwiedzin("google"), t.widok === "odwiedziny" && t.podwidok === "google"),
-      ...(serwer ? [Object.assign(obszar("witryny"), { tekst: "Witryny Caddy", opis: "Brama HTTPS i witryny serwera." })] : [])] }],
+      ...(serwer ? [Object.assign(obszar("witryny"), { tekst: "Witryny Caddy", opis: "Caddy i witryny serwera." })] : [])] }],
   };
   model.poczta = { adres: adresPoczty(), znacznik: null };
   model.bezpieczenstwo = {

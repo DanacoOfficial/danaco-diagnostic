@@ -322,14 +322,14 @@ class Usluga:
             if (pozostalosci := self.terminale.zakoncz_pozostalosci()):
                 dziennik.info(f"zatrzymane terminale po poprzednim uruchomieniu usługi: {pozostalosci}")
         nasluchy = [(adres, self.ustawienia.port, False) for adres in self.ustawienia.nasluch]
-        for adres, port, brama in nasluchy:
-            serwer = SerwerHTTP((adres, port), self, brama=brama)
+        for adres, port, przez_caddy in nasluchy:
+            serwer = SerwerHTTP((adres, port), self, przez_caddy=przez_caddy)
             self._serwery.append(serwer)
             self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}:{port}")
-        if self.ustawienia.gniazdo_bramy:
-            gniazdo = SerwerHTTPGniazdo(self.ustawienia.gniazdo_bramy, self, self.ustawienia.grupa_bramy)
+        if self.ustawienia.gniazdo_caddy:
+            gniazdo = SerwerHTTPGniazdo(self.ustawienia.gniazdo_caddy, self, self.ustawienia.grupa_caddy)
             self._serwery.append(gniazdo)
-            self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-brama-gniazdo")
+            self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-caddy-gniazdo")
         self._uruchom_watek(self._petla_zbierania, "zbieranie")
         self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
         self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")

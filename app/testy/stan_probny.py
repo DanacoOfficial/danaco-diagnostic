@@ -176,7 +176,7 @@ def alarm_strony(teraz: datetime) -> dict[str, Any]:
     return {
         "id": "strony:https:e-kancelaria.app:krytyczny", "poziom": "krytyczny", "obszar": "strony", "od": _iso(teraz - timedelta(minutes=14)), "cel": "https:e-kancelaria.app",
         "tekst": "Strona e-kancelaria.app nie działa od 14 min (sprawdzono z zewnątrz). Serwer odmówił połączenia — usługa na tym porcie nie działa.",
-        "rada": "Sprawdź, czy serwer danaco-server działa oraz czy działa na nim brama Caddy i usługa tej strony.",
+        "rada": "Sprawdź, czy serwer danaco-server działa oraz czy działa na nim Caddy i usługa tej strony.",
     }
 
 
@@ -248,7 +248,7 @@ def _sekcja_stron_pelna(teraz: datetime, serwer: str) -> dict[str, Any]:
     alarmy = [] if serwer == "danaco-server" else [{
         "poziom": "krytyczny", "klucz": "https:e-kancelaria.app", "cel": "https:e-kancelaria.app", "od": _iso(teraz - timedelta(minutes=14)), "serwer": inny, "nazwa": "e-kancelaria.app",
         "tekst": "Strona e-kancelaria.app nie działa od 14 min (sprawdzono z zewnątrz). Serwer odmówił połączenia — usługa na tym porcie nie działa.",
-        "rada": "Sprawdź, czy serwer danaco-server działa oraz czy działa na nim brama Caddy i usługa tej strony."}]
+        "rada": "Sprawdź, czy serwer danaco-server działa oraz czy działa na nim Caddy i usługa tej strony."}]
     return {"dostepne": True, "zmierzono": _iso(teraz - timedelta(seconds=30)), "co_ile_s": 120, "adresy_wlasne": ["203.0.113.10"], "cele": [*wlasne, *cudze], "wyniki": wyniki,
             "alarmy": alarmy, "ostrzezenia": []}
 
@@ -358,7 +358,7 @@ def serwer_naprawczy(teraz: datetime) -> dict[str, Any]:
             _usluga("danaco-kosz-czysc.service", "Czyszczenie kosza", "zatrzymana", teraz, od=_iso(teraz - timedelta(hours=2)), autostart=False,
                     zakonczono=_iso(teraz - timedelta(hours=2)), kod_wyjscia=0, wyzwalacze=["danaco-kosz-czysc.timer"], typ="oneshot", restart_polityka="no"),
             _usluga("danaco-poczta.service", "Danaco: poczta", "uruchamia", teraz, pod_stan="start", od=_iso(teraz - timedelta(seconds=5)), restarty=4),
-            _usluga("danaco-caddy.service", "Brama HTTPS", "dziala", teraz, pamiec_b=90 * MIB, krytyczna=True,
+            _usluga("danaco-caddy.service", "Serwer HTTPS (Caddy)", "dziala", teraz, pamiec_b=90 * MIB, krytyczna=True,
                     skutki_krytyczne={"zatrzymanie": "Zatrzymanie wyłączy wszystkie strony na tym serwerze, także stronę diagnostyki.",
                                       "wylaczenie": "Po następnym uruchomieniu serwera żadna strona by nie działała, także strona diagnostyki.",
                                       "restart": "Na kilka sekund przestaną działać wszystkie strony na tym serwerze, także strona diagnostyki."}),

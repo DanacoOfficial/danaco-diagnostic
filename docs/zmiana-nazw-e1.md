@@ -43,7 +43,7 @@ Gałąź `nazwy-code-cli-config` (od `main` `bbc040f`). Plan: `/danaco-server/da
 | „straż pakietów”, `WZOR_ODMOWY_STRAZY` | „package-guard”, `WZOR_ODMOWY_PACKAGE_GUARD` | hook apt i dpkg (P-20: guard) |
 | „straże” (hooki chronione) | „guardy” | hooki odrzucające polecenia (P-20: guard) |
 | `atrapa*`, `Atrapa*`, `zapisz_atrape*`, `kontekst_atrapy` (testy), `atrapa_stalwart.py` | `mock*`, `Mock*`, `zapisz_mock*`, `kontekst_mocka`, `mock_stalwart.py` | podstawiony obiekt w teście |
-| `MostDoDrugiegoSerwera` (test), klucz kontroli `most`, „Most analiz” (dane testowe), nazwa kontroli „most analiz (brama)” w `ustawienia-danaco-server.json` | `ProxyDoDrugiegoSerwera`, `proxy`, „Proxy analiz” | przekazywanie wywołań do drugiego serwera; kontrola proxy analizy |
+| `MostDoDrugiegoSerwera` (test), klucz kontroli `most`, „Most analiz” (dane testowe), nazwa kontroli „most analiz” (z dawnym dopiskiem) w `ustawienia-danaco-server.json` | `ProxyDoDrugiegoSerwera`, `proxy`, „Proxy analiz” | przekazywanie wywołań do drugiego serwera; kontrola proxy analizy |
 | `test_wydanie_straznik.py` | `test_wydanie_walidator.py` | testy walidatora interfejsu w narzędziu wydań |
 | `test_przedsionka` (odpowiedź panelu), `przedsionek` (wersje w raporcie), `wynikTestuPrzedsionka`, `testPrzedsionka` | `test_staging`, `staging`, `wynikTestuStaging`, `testStaging` | wynik testu i wersja staging w zakładce „Wersje Code CLI” |
 | etykieta pola `wersja` „przedsionek” | „staging” (wartość zapisana w pliku miejsca: dotychczasowa, patrz wyjątki) | przypięcie wersji Code CLI |

@@ -392,7 +392,7 @@ class TestOdmow(PodstawaUslug):
         self.assertEqual(wynik["komunikat"], "Usługa ssh.service została zatrzymana.")
         self.assertIn(["systemctl", "stop", "ssh.service"], self.polecenia)
 
-    def test_zatrzymanie_wlasnej_uslugi_i_bramy_idzie_przez_zaplanowanie(self) -> None:
+    def test_zatrzymanie_wlasnej_uslugi_i_caddy_idzie_przez_zaplanowanie(self) -> None:
         for nazwa in ("danaco-diagnostic.service", "danaco-caddy.service"):
             self.systemd.dodaj(nazwa)
             with self.subTest(nazwa=nazwa):
@@ -425,13 +425,13 @@ class TestOdmow(PodstawaUslug):
         self.systemd.dodaj("ssh.service")
         self.systemd.aliasy["sshd.service"] = "ssh.service"
         self.systemd.dodaj("danaco-caddy.service")
-        self.systemd.aliasy["brama.service"] = "danaco-caddy.service"
+        self.systemd.aliasy["https.service"] = "danaco-caddy.service"
         przez_alias = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "sshd.service"})
         self.assertIn("przez SSH", przez_alias["krytyczne"])
         self.assertIn("Zatrzymać usługę ssh.service", przez_alias["opis"])
-        zatrzymanie_bramy = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "brama.service"})
-        self.assertIn("wszystkie strony", zatrzymanie_bramy["krytyczne"])
-        przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "brama.service"})
+        zatrzymanie_przez_alias = self.przygotuj(zu.ZATRZYMAJ, {"jednostka": "https.service"})
+        self.assertIn("wszystkie strony", zatrzymanie_przez_alias["krytyczne"])
+        przygotowanie = self.przygotuj(zu.RESTART, {"jednostka": "https.service"})
         self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.wykonaj(przygotowanie["token"])

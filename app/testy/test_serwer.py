@@ -382,7 +382,7 @@ class TestPost(PodstawaSerwera):
         self.assertEqual((status, dane["kod"]), (409, "haslo-nieustawione"))
 
 
-class TestBramy(PodstawaSerwera):
+class TestPrzezCaddy(PodstawaSerwera):
     PUBLICZNY = "https://diagnostyka.example.pl"
 
     def setUp(self) -> None:
@@ -396,7 +396,7 @@ class TestBramy(PodstawaSerwera):
         self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)
         self.usluga.zbiorczy = b'{"serwery":{}}'
         self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
-        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga, brama=True)
+        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga, przez_caddy=True)
         self.port = self.serwer.server_address[1]
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
@@ -407,7 +407,7 @@ class TestBramy(PodstawaSerwera):
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", TestPost.PRZYGOTUJ)
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
 
-    def test_adres_klienta_z_naglowka_bramy(self) -> None:
+    def test_adres_klienta_z_naglowka_caddy(self) -> None:
         klient = {"Origin": self.PUBLICZNY, "X-Forwarded-For": "203.0.113.5"}
         sesja = self.zaloguj(klient)
         self.assertTrue(any("zrodlo=203.0.113.5" in t for _, t in self.wpisy))
@@ -423,7 +423,7 @@ class TestBramy(PodstawaSerwera):
     def test_klucz_dostepu_tylko_pod_adresem_publicznym(self) -> None:
         sesja = self.zaloguj({"Origin": self.PUBLICZNY, "X-Forwarded-For": "203.0.113.5"})
         z_pliku = {"Origin": "null", "X-Forwarded-For": "203.0.113.5", "Authorization": "Bearer " + sesja}
-        # Przez bramę Origin „null” (plik z dysku albo obca strona w ramce sandbox) jest odrzucany od razu.
+        # Przez Caddy Origin „null” (plik z dysku albo obca strona w ramce sandbox) jest odrzucany od razu.
         status, _, dane = self.json("POST", "/api/profil/urzadzenie/opcje", {}, z_pliku)
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
         status, _, dane = self.json("POST", "/api/profil/urzadzenie/opcje", {}, {**z_pliku, "Origin": self.PUBLICZNY})
@@ -505,7 +505,7 @@ class TestPolaczen(PodstawaSerwera):
 
 
 class TestPosrednika(PodstawaSerwera):
-    def test_zadanie_przez_brame_http_jest_odrzucane(self) -> None:
+    def test_zadanie_przez_posrednika_http_jest_odrzucane(self) -> None:
         self.usluga.zbiorczy = b'{"serwery":{}}'
         for naglowek, wartosc in (("X-Forwarded-For", "203.0.113.7"), ("Forwarded", "for=203.0.113.7"), ("Via", "1.1 Caddy")):
             with self.subTest(naglowek=naglowek):
@@ -514,11 +514,11 @@ class TestPosrednika(PodstawaSerwera):
                 self.assertNotIn("access-control-allow-origin", naglowki)
         self.assertEqual(self.zapytanie("GET", "/api/stan")[0], 200)
 
-    def test_post_bez_origin_przez_brame_nie_uchodzi_za_lokalny(self) -> None:
+    def test_post_bez_origin_przez_posrednika_nie_uchodzi_za_lokalny(self) -> None:
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", {"akcja": "x"}, naglowki={"X-Forwarded-For": "203.0.113.7"})
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
 
-    def test_preflight_przez_brame_bez_naglowkow_cors(self) -> None:
+    def test_preflight_przez_posrednika_bez_naglowkow_cors(self) -> None:
         status, naglowki, _ = self.zapytanie("OPTIONS", "/api/stan", naglowki={"Origin": "null", "X-Forwarded-For": "203.0.113.7"})
         self.assertEqual(status, 403)
         self.assertNotIn("access-control-allow-origin", naglowki)
@@ -810,15 +810,15 @@ class TestNarzedziLokalnychBezSesji(PodstawaSerwera):
         self.usluga.dodawanie.ustaw_wylaczony.assert_not_called()
 
 
-class TestBramyPrzezGniazdo(PodstawaSerwera):
-    """Brama przez gniazdo uniksowe: te same zasady co brama na porcie, gniazdo niedostępne dla innych kont."""
+class TestCaddyPrzezGniazdo(PodstawaSerwera):
+    """Caddy przez gniazdo uniksowe: te same zasady co nasłuch dla Caddy na porcie, gniazdo niedostępne dla innych kont."""
 
     PUBLICZNY = "https://diagnostyka.example.pl"
 
     def setUp(self) -> None:
         super().setUp()
         self.zatrzymaj()
-        self.gniazdo = self.katalog / "brama.sock"
+        self.gniazdo = self.katalog / "caddy.sock"
         self.serwer = serwer.SerwerHTTPGniazdo(self.gniazdo, self.usluga, "grupa-ktorej-nie-ma")
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
@@ -836,7 +836,7 @@ class TestBramyPrzezGniazdo(PodstawaSerwera):
         finally:
             polaczenie.close()
 
-    def test_gniazdo_dostepne_tylko_dla_wlasciciela_i_zasady_bramy(self) -> None:
+    def test_gniazdo_dostepne_tylko_dla_wlasciciela_i_zasady_caddy(self) -> None:
         self.assertEqual(self.gniazdo.stat().st_mode & 0o777, 0o600)
         status, dane = self.zapytanie_gniazdem("GET", "/api/zdrowie", {})
         self.assertEqual((status, dane["ok"]), (200, True))
@@ -849,7 +849,7 @@ class TestBramyPrzezGniazdo(PodstawaSerwera):
         self.assertFalse(self.gniazdo.exists())
 
     def utworz_gniazdo_bez_roota(self, chown: mock.Mock) -> Path:
-        sciezka = self.katalog / "brama-bez-roota.sock"
+        sciezka = self.katalog / "caddy-bez-roota.sock"
         with mock.patch.object(serwer.os, "geteuid", return_value=976), mock.patch.object(serwer.os, "chown", chown), \
                 mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=4242)):
             gniazdo = serwer.SerwerHTTPGniazdo(sciezka, self.usluga, "caddy")
@@ -933,7 +933,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
     def test_pakiet_karty_hooki_idzie_wylacznie_przez_api_pakiet_a_nie_osobny_adres(self) -> None:
         self.assertEqual(self.zapytanie("GET", "/config-hooks.js")[0], 404)
 
-    def test_limit_zapisu_jest_mniejszy_niz_limit_bramy(self) -> None:
+    def test_limit_zapisu_jest_mniejszy_niz_limit_caddy(self) -> None:
         self.assertLess(serwer.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)
 
     def test_pakiet_edytora_dla_strony_z_dozwolonego_zrodla_ma_naglowki_cors(self) -> None:

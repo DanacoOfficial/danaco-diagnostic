@@ -1,8 +1,8 @@
-"""Witryny Caddy: lista z plików konfiguracji, daty ważności certyfikatów i przeładowanie bramy.
+"""Witryny Caddy: lista z plików konfiguracji, daty ważności certyfikatów i przeładowanie Caddy.
 
 Witryny czyta `caddy_odczyt` z plików `pliki_caddy` z ustawień (tych samych, z których `strony` ustala cele sprawdzania). Ważność
 certyfikatu bierze się z wyniku sprawdzania stron, gdy ten serwer już go ma; w pozostałych przypadkach (i na drugim serwerze, gdzie odczyt
-robi osobny proces) z handshake TLS z lokalną bramą (SNI witryny), czyli z certyfikatu, który Caddy faktycznie podaje klientom. Alarmy o
+robi osobny proces) z handshake TLS z lokalnym Caddy (SNI witryny), czyli z certyfikatu, który Caddy faktycznie podaje klientom. Alarmy o
 certyfikatach zgłasza wyłącznie `strony`. Przeładowanie poprzedza `caddy validate` na koncie usługi Caddy, nie roota; to samo sprawdzenie
 bez przeładowania daje odczyt `caddy-sprawdzenie`. Domeny witryny i adres do otwarcia w przeglądarce służą stronie do przejść do
 monitoringu strony i odwiedzin domeny.
@@ -28,7 +28,7 @@ PRZELADUJ = "przeladuj-caddy"
 AKCJE = (PRZELADUJ,)
 JEDNOSTKI_CADDY = ("danaco-caddy.service", "caddy.service")
 WLASCIWOSCI_CADDY = ("Id", "LoadState", "ActiveState", "SubState", "User", "ExecStart")
-ADRES_BRAMY = ("127.0.0.1", 443)
+ADRES_CADDY = ("127.0.0.1", 443)
 LIMIT_HANDSHAKE_S = 2.0
 LIMIT_PRZELADOWANIA_S = 40.0
 MAKS_ROWNOLEGLYCH = 8
@@ -96,10 +96,10 @@ def _handshake(host: str) -> bytes:
     kontekst = ssl.create_default_context()
     kontekst.check_hostname = False
     kontekst.verify_mode = ssl.CERT_NONE
-    with socket.create_connection(ADRES_BRAMY, timeout=LIMIT_HANDSHAKE_S) as gniazdo, kontekst.wrap_socket(gniazdo, server_hostname=host) as tls:
+    with socket.create_connection(ADRES_CADDY, timeout=LIMIT_HANDSHAKE_S) as gniazdo, kontekst.wrap_socket(gniazdo, server_hostname=host) as tls:
         der = tls.getpeercert(binary_form=True)
     if not der:
-        raise OSError("brama nie podała certyfikatu")
+        raise OSError("Caddy nie podał certyfikatu")
     return der
 
 
@@ -113,7 +113,7 @@ def sprawdz_certyfikat(host: str, teraz: float, prog_dni: int) -> dict[str, Any]
     try:
         dane = odczytaj_certyfikat_der(_handshake(host))
     except (OSError, ssl.SSLError, ValueError, IndexError, UnicodeDecodeError) as blad:
-        return {"host": host, "stan": "blad", "komunikat": f"Brama nie podała certyfikatu ({type(blad).__name__}).", "wazny_do": None, "dni": None, "wystawca": None}
+        return {"host": host, "stan": "blad", "komunikat": f"Caddy nie podał certyfikatu ({type(blad).__name__}).", "wazny_do": None, "dni": None, "wystawca": None}
     dni = int((dane["wazny_do"] - teraz) // 86400)
     return {"host": host, "stan": _stan_waznosci(dni, prog_dni), "komunikat": None, "wazny_do": iso(dane["wazny_do"]), "dni": dni, "wystawca": dane["wystawca"]}
 
@@ -199,7 +199,7 @@ def _wyniki_stron(k: Kontekst, hosty: list[str], teraz: float, prog_dni: int) ->
         return {}
     try:
         sekcja = k.sekcja_stron()
-    except Exception as blad:  # noqa: BLE001 — brak wyników stron oznacza tylko własny odczyt z bramy
+    except Exception as blad:  # noqa: BLE001 — brak wyników stron oznacza tylko własny odczyt z Caddy
         dziennik.blad_zrodla("witryny-wyniki-stron", blad)
         return {}
     if not isinstance(sekcja, dict) or sekcja.get("dostepne") is False:
@@ -255,7 +255,7 @@ def _jednostka_caddy(k: Kontekst) -> dict[str, str]:
 
 
 def sprawdz_ustawienia(k: Kontekst, parametry: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Odczyt `caddy-sprawdzenie`: `caddy validate` plików bramy bez przeładowania, z czytelnym opisem błędu (plik, wiersz, komunikat)."""
+    """Odczyt `caddy-sprawdzenie`: `caddy validate` plików Caddy bez przeładowania, z czytelnym opisem błędu (plik, wiersz, komunikat)."""
     waliduj_cel(CADDY_SPRAWDZENIE, parametry)
     w = _jednostka_caddy(k)
     wynik = zarzadzanie_uslugami.walidacja_caddy(k, w)
@@ -267,7 +267,7 @@ def sprawdz_ustawienia(k: Kontekst, parametry: dict[str, Any] | None = None) -> 
 def _walidacja(k: Kontekst, w: dict[str, str]) -> None:
     if "--config" not in zarzadzanie_uslugami._argumenty_uruchomienia(w):
         raise BladAkcji("cel-niedozwolony", "Nie znaleziono pliku ustawień Caddy w jednostce usługi, więc nie da się ich sprawdzić przed przeładowaniem.")
-    zarzadzanie_uslugami.sprawdz_konfiguracje_caddy(k, w, "przeładowanie zostało wstrzymane, a brama dalej działa na poprzednich ustawieniach", wymagane=True)
+    zarzadzanie_uslugami.sprawdz_konfiguracje_caddy(k, w, "przeładowanie zostało wstrzymane, a Caddy dalej działa na poprzednich ustawieniach", wymagane=True)
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:

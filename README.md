@@ -212,7 +212,7 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Dodaj do grupy, Usuń z grupy | `gpasswd`; konto krytyczne (właściciela, usługi, systemowe) i grupy wrażliwe (także z wpisem w sudoers) mają w oknie opis skutku | niskie albo wysokie (grupy `sudo`, `docker`, `adm` i podobne), usunięcie średnie | tak: drugi z tych przycisków |
 | Dodaj regułę (obszar Zapora) | `ufw allow in …` z portem, protokołem, źródłem, interfejsem i komentarzem | średnie, wysokie przy regule bez źródła i interfejsu (także ze źródłem obejmującym cały internet) | tak: usunięcie reguły |
 | Usuń regułę (obszar Zapora) | `ufw --force delete` dla wiersza IPv4 i IPv6 reguły; reguły obejmujące port SSH albo diagnostyki, reguły bez portu i reguły na łączach WireGuard i sieci prywatnej są krytyczne: okno opisuje skutek usunięcia, ale ich nie blokuje | średnie, wysokie dla portów 80 i 443 | tak: dodanie reguły z tymi samymi parametrami |
-| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie, wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest krytyczny (baza, poczta, brama: okno opisuje skutek, bez blokady) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
+| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie, wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest krytyczny (baza, poczta, serwer HTTPS: okno opisuje skutek, bez blokady) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
 | Przeładuj Caddy (obszar Witryny) | `caddy validate` na koncie usługi Caddy, potem `systemctl reload`; przy błędzie w plikach niczego nie przeładowuje | niskie | częściowo: poprzednich ustawień nie przywraca żaden przycisk |
 
 Żadnego procesu nie blokuje lista chronionych: właściciel może zakończyć każdy proces na każdym serwerze. Procesy krytyczne
@@ -531,9 +531,9 @@ Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (
 Katalog `app/pomiar/` zawiera skrypt `o.js`, który witryny firmy (www.danaco-group.pl, danaco-lex.pl, e-kancelaria.app,
 danaco-nexus.pl, nexus.danaco-nexus.pl) ładują z własnej domeny pod `/_o.js`. Skrypt mierzy czas widoczności karty i
 przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic przy GPC albo Do Not Track i działa tylko na
-liście hostów wpisanej w pliku. Dane idą pod `/_o` w parametrach adresu, a brama Caddy odpowiada 204, więc trafiają do
+liście hostów wpisanej w pliku. Dane idą pod `/_o` w parametrach adresu, a Caddy odpowiada 204, więc trafiają do
 dzienników dostępu razem z adresem IP i danymi przeglądarki. Instalator wdraża katalog razem z `app/` (prawa 0755 i 0644),
-a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format parametrów: `app/pomiar/README.md`; brama Caddy
+a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format parametrów: `app/pomiar/README.md`; obsługa w Caddy
 (`/_o.js` i `/_o`) jest konfigurowana poza programem, w plikach Caddy obu serwerów.
 
 ## Instalacja i aktualizacja
@@ -712,7 +712,7 @@ Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-C
 | `POST /api/asystent/zapytanie` | (sesja) `{"pytanie", "rozmowa"?, "glos"?, "zalaczniki"?, "ekran": {"trasa", "tytul", "tekst", "zaznaczenie", "okno"}}`, najwyżej 60 000 B; odpowiedź `text/event-stream`: zdarzenia `start`, `konto`, `limit`, `narzedzie` (`opis`, w rozmowie głosowej krótkie `mowa`), `tekst`, `nowa-sesja`, `puls` i na końcu `koniec` (`tekst`, `propozycje[]`: `serwer`, `akcja`, `cel`, `powod`) albo `blad` (`kod`, `komunikat`); 409 `asystent-zajety`, 503 `asystent-niedostepny` |
 | `GET /api/asystent/rozmowa?id=<16 znaków hex>` | (sesja, nie przedłuża jej) historia rozmowy do odtworzenia panelu: `rozmowa` (identyfikator albo `null`, gdy rozmowa jest nieznana, zapomniana lub starsza niż okres przechowywania z ustawień), `wiadomosci[]` (`rola` `uzytkownik`: `tekst`, `zalaczniki`; `rola` `asystent`: `tekst`, `wtracenia`, `kroki`, `propozycje`, `blad`, `kod`); 400 `zle-zadanie` przy złym identyfikatorze |
 | `POST /api/asystent/zatrzymaj` | (sesja) przerywa trwającą odpowiedź → `zatrzymano` |
-| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (brama: 8 MB) → `tekst`, `engine` (`google` albo `lokalnie`); 409 `mowa-zajeta`, 502 `mowa-blad` |
+| `POST /api/asystent/rozpoznaj` | (sesja) treść = nagranie (`audio/webm`, `audio/mp4`, `audio/ogg`, `audio/wav`), najwyżej 7 000 000 B (Caddy: 8 MB) → `tekst`, `engine` (`google` albo `lokalnie`); 409 `mowa-zajeta`, 502 `mowa-blad` |
 | `POST /api/asystent/plik?nazwa=…&rozmowa=…` | (sesja) treść = bajty pliku (obraz do 5 MB albo tekst UTF-8 do 1 MB; typ po rozszerzeniu i zawartości) → `nazwa` zapisanego pliku, `rodzaj`, `rozmiar`, `rozmowa`; 415 `zalacznik-niedozwolony`, 413 `zalacznik-za-duzy`, 429 `zalacznik-limit` |
 | `GET /api/asystent/glosy` | (sesja, nie przedłuża jej) `dostepna`, `glosy[]` (`id`, `nazwa`: Google `google:pl-PL-Chirp3-HD-…`, zapasowo `lokalny:…`), `glos_domyslny` |
 | `POST /api/asystent/mowa` | (sesja) `{"tekst", "glos"?, "tempo"?}` (tempo 0,5–2,0; bez tempa obowiązuje tempo z ustawień właściciela) → dźwięk (`audio/mpeg` z Google albo `audio/wav` z Piper, tempo przez `--length_scale`); 502 `mowa-blad` |
@@ -775,7 +775,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła krytyczna (zakres albo lista portów z portem SSH z `sshd -T` lub diagnostyki, reguła bez portu, reguła na łączu `wg*`, łączu sieci prywatnej i WireGuard z ustawień) ma w oknie ostrzeżenie o skutku, bez odmowy | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
 | `usun-kontener` | `{"kontener"}` | jak niżej; kontener zatrzymany (`exited`, `created`, `dead`), także krytyczny (ostrzeżenie z opisem skutku) | Docker przez gniazdo: `DELETE /containers/<nazwa>?v=0&force=0&link=0` (bez wolumenów i bez wymuszenia), potem sprawdzenie, że `GET /containers/<nazwa>/json` daje 404 |
 | `uruchom-maszyne` | `{"strefa"}` | tylko serwer z maszynami; strefa istnieje, ma wolne gniazdo i nie działa w niej maszyna uruchomiona z tej strony; jeden start naraz na strefę | pośrednik stref: `start` (tryb `praca`, czekanie na gniazdo do 2 s) w wątku w tle; odpowiedź od razu, wynik w dzienniku akcji (`wykonanie` z błędem albo `maszyna-gotowa`) |
-| `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; kontener krytyczny (bazy danych, poczta, brama) ma ostrzeżenie z opisem skutku, wysokie ryzyko i restart bez wpisywania nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
+| `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; kontener krytyczny (bazy danych, poczta, serwer HTTPS) ma ostrzeżenie z opisem skutku, wysokie ryzyko i restart bez wpisywania nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
 | `przeladuj-caddy` | `{}` | usługa `danaco-caddy.service` albo `caddy.service` działa i ma plik ustawień w poleceniu; `caddy validate --config` na koncie usługi Caddy (nie roota) kończy się powodzeniem, przed opisem i jeszcze raz przed wykonaniem | `systemctl reload`, sprawdzenie, że usługa nadal jest aktywna |
 | `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
@@ -812,7 +812,7 @@ zamaskowany adres. Drugi krok: `POST /api/sesja/klucz {"logowanie", "odpowiedz"}
 po błędzie 2 s zwłoki). Wynik: `{"sesja", "bezczynnosc_s": 3600}` — klucz w pamięci
 usługi, związany z adresem, najwyżej 10 aktywnych. Strona wysyła go w nagłówku `Authorization: Bearer …` i trzyma
 w `sessionStorage` karty. Bez ważnej sesji `GET /api/stan`, `GET /api/akcje/dziennik`, `przygotuj` i `wykonaj`
-zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez bramę) czytają stan i
+zwracają 401 `sesja-wygasla`; wyjątek: narzędzia lokalne (127.0.0.1 bez nagłówka `Origin`, nie przez Caddy) czytają stan i
 dziennik napraw bez sesji, a w `wykonaj` podają hasło właściciela. Profil, serwery, pliki, kosz, asystent i terminal zawsze wymagają sesji. Ważność przedłużają `przygotuj`, `wykonaj` i `POST /api/sesja/aktywnosc` (strona wysyła go
 najwyżej co minutę po kliknięciu albo klawiszu); `POST /api/sesja/wyloguj` kończy sesję. Urządzenia: zalogowana
 strona pod adresem publicznym — `POST /api/profil/urzadzenie/opcje`, potem `POST /api/profil/urzadzenie
@@ -835,11 +835,11 @@ po 24 h) daje logowanie wstępne zmiany hasła bez kodu. Logowanie wstępne zmia
 hasło w `plik_hasla` (root 0600); wiadomości w wersji tekstowej i HTML z logo (`wiadomosci.py`). Poczty Nexusa
 (danaco-nexus.pl) program nie używa. Jednostka ma `ReadWritePaths=-/etc/danaco/danaco-diagnostic -/etc/danaco/haslo -/etc/ssh/sshd_config.d` (hasło i ustawienia SSH przywracane ze wzorca; katalog sekretów pod katalogiem głównym serwera leży poza `/etc` i jest zapisywalny).
 
-**Brama HTTPS**: `gniazdo_bramy` (`/run/danaco-diagnostic/brama.sock`, 0660 root:`grupa_bramy` = caddy) — nasłuch
+**Wejście z Caddy**: `gniazdo_caddy` (`/run/danaco-diagnostic/caddy.sock`, 0660 root:`grupa_caddy` = caddy) — nasłuch
 przez gniazdo uniksowe, do którego łączy się tylko Caddy (witryna `diagnostyka.danaco-group.pl`, `reverse_proxy
-unix//run/danaco-diagnostic/brama.sock`); inne procesy tego serwera nie podadzą fałszywego `X-Forwarded-For`.
-Dawny nasłuch `port_bramy` (127.0.0.1:9182) jest wycofany: ustawienia przyjmują już tylko `null`. Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
-`Origin` (przez bramę bez `null`), bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
+unix//run/danaco-diagnostic/caddy.sock`); inne procesy tego serwera nie podadzą fałszywego `X-Forwarded-For`.
+Dawny nasłuch `port_caddy` (127.0.0.1:9182) jest wycofany: ustawienia przyjmują już tylko `null`. Adres klienta z `X-Forwarded-For` (Caddy podmienia go na adres połączenia), wymagany
+`Origin` (przez Caddy bez `null`), bez wyjątku dla narzędzi lokalnych; `/api/stan/lokalny` i `/api/wewnetrzne/akcja` zamknięte. Rekord DNS
 `diagnostyka A 5.39.69.152` w strefie OVH danaco-group.pl.
 
 **Dodawanie serwerów** (widok `#/dodaj-serwer`, przycisk „Dodaj serwer” na pulpicie; tylko serwer naprawczy):
@@ -931,7 +931,7 @@ z `..` albo z dowiązaniem w drodze są odrzucane (`poza-koszem`), a kosz jest d
 od wrzucenia (wiek ze skryptu `danaco-kosz-czysc`, godzina z `danaco-kosz-czysc.timer`). Kto usunął — nie da się ustalić,
 bo nakładka nie zapisuje metadanych, więc strony tego nie pokazuje.
 Szukanie w katalogu (`POST /api/pliki/szukaj`), zaznaczanie kilku plików (pobranie albo usunięcie), podgląd obrazów i PDF. Każda zmiana i pobranie trafiają do dziennika akcji (`pliki-<operacja>`). Na serwerze dodanym
-przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Brama Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB = 12 000 000 B); limit usługi dla zapisu to 11 000 000 B, więc odmowę zawsze daje usługa z czytelnym komunikatem.
+przyciskiem „Dodaj serwer” nie ma pola `rm_kosz`, więc usuwanie jest tam zawsze trwałe, po osobnym potwierdzeniu. Caddy przepuszcza większą treść tylko dla `/api/pliki/wyslij` (4 GB) i `/api/pliki/zapisz` (12 MB = 12 000 000 B); limit usługi dla zapisu to 11 000 000 B, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 
 **Uprawnienia plików i katalogów** (przycisk „Uprawnienia” przy wpisie eksploratora i „Uprawnienia zaznaczonych”, okno na
 stronie, moduły `uprawnienia.py`, `acl_posix.py` i `podglady_uprawnien.py`): zmiana właściciela (konto), grupy, praw (odczyt, zapis,
@@ -1249,7 +1249,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   Z zapytania zostaje tylko informacja o kampanii: `utm_*` albo, gdy ich brak, system reklamowy wskazany przez `gclid`, `gbraid`, `wbraid`
   („Google Ads”), `fbclid` („Facebook”) lub `msclkid` („Microsoft Ads”); wartości identyfikatorów nie są zapisywane. Odsyłacz
   `android-app://com.google.android.googlequicksearchbox` to wyszukiwarka Google.
-- **Czas na stronie**: po wdrożeniu bramy Caddy (`/_o.js` i odpowiedź 204 na `/_o`; stan wdrożenia i opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
+- **Czas na stronie**: po wdrożeniu obsługi w Caddy (`/_o.js` i odpowiedź 204 na `/_o`; stan wdrożenia i opis: `app/pomiar/README.md`) zbieracz czyta wpisy `/_o` i dolicza
   do otwartej wizyty największy zmierzony czas każdej odsłony (identyfikator `i`, czas `c` w ms, najwyżej 2 godziny na odsłonę i nie
   więcej niż czas od wejścia na stronę). „Średni czas” liczy wtedy rzeczywisty czas także dla wizyt z jedną stroną; bez pomiaru zostaje
   odstęp między pierwszą a ostatnią odsłoną (tylko wizyty z co najmniej dwiema stronami). Pomiar jest przyjmowany tylko z poprawnym `v`, liczbami zapisanymi cyframi (`[0-9]{1,12}`), nie później niż przerwa po końcu wizyty, w liczbie najwyżej `odsłony + 3` na wizytę i w sumie nie dłuższy niż wizyta z przerwą; pomiar z czasem większym od zera jest też dowodem przeglądarki, samo wejście `e=w&c=0` nim nie jest. Wpis, który nie daje się przetworzyć, jest pomijany i liczony w `bledne_wpisy`, nigdy nie wycofuje porcji.
@@ -1348,7 +1348,7 @@ treść pliku; nieudane wdrożenie zostawia zatwierdzenie (wynik jest w odpowied
 „Cofnięta rewizja: <skrót>”; odmowa dla scaleń, pierwszej rewizji, rewizji spoza gałęzi, zmian w indeksie i niezatwierdzonych zmian w cofanych plikach, a konflikt
 (`konflikt-cofniecia`) niczego nie zostawia. Odmowy: `konfiguracja-niedostepna`, `rewizja-niepoprawna`, `rewizja-nieznana`, `operacja-git-w-toku`, `galaz-odlaczona`,
 `robocze-zmiany`, `cofniecie-niemozliwe`, `zmiana-w-trakcie` (druga zmiana w toku), `narzedzie-niedostepne`, `git-blad`, `dowiazanie` oraz kody eksploratora. Zapis, cofnięcie
-i wdrożenie trafiają do dziennika akcji jako `pliki-zapisz` z polami celu `rodzaj` (`zapis`, `cofniecie`, `wdrozenie`), `repozytorium`, `rewizja` i `wdrozenie`. Brama Caddy ogranicza
+i wdrożenie trafiają do dziennika akcji jako `pliki-zapisz` z polami celu `rodzaj` (`zapis`, `cofniecie`, `wdrozenie`), `repozytorium`, `rewizja` i `wdrozenie`. Caddy ogranicza
 treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfiguracja/zapisz` obok `/api/pliki/zapisz` w `diagnostyka.caddy`. Git działa bez haków, monitora
 systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
 
@@ -1511,7 +1511,7 @@ Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne),
 `danaco-diagnostic-asystent-<port>` (`systemd-run`, jedna naraz na usługę) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
 `text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje Code CLI leżą w `data/asystent/konfiguracja` i przetrwają restart
 serwera (w `/run/danaco-diagnostic/asystent` jest tylko katalog roboczy pytania; rozdziały „Konto i uprawnienia” i „Pamięć rozmowy”). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
-(`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby brama nie zerwała połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
+(`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby Caddy nie zerwał połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
 
 **Instrukcja systemowa i sposób wypowiedzi.** Instrukcja to zwykły plik tekstowy `<wyjscie>/data/asystent/instrukcja.txt` (na produkcji `/danaco-server/danaco-services/danaco-diagnostic/data/asystent/instrukcja.txt`).
@@ -1600,10 +1600,10 @@ wejściem, wynik wraca standardowym wyjściem (wiersz JSON albo WAV), a treść 
 trafiają do dziennika, a stronie zostaje zwykły komunikat; strona nie sprawdza sąsiada przy każdym zapytaniu (to osobne połączenie SSH), tylko `sprawdz`
 (`sprawdz` wykonuje jedno krótkie połączenie ze stałym poleceniem `test -e` dla czterech ścieżek: środowisko, model, Piper, głos). Na serwerze bez katalogu programów nic nie jest instalowane. Wybór głosu zapamiętuje przeglądarka. Stan rozmowy ogłasza jeden region `aria-live`, a okno głosowe pokazuje go też słowami
 (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
-**Wymagania bramy HTTPS** (`diagnostyka.caddy`, repozytorium `danaco-server-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
+**Wymagania wobec Caddy** (`diagnostyka.caddy`, repozytorium `danaco-server-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
 trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), trasa `/api/asystent/plik` wymaga osobnego limitu
-co najmniej 5 MB (zmiana w tym repozytorium nie jest częścią tej gałęzi; bez niej brama odrzuca pliki większe niż 64 KB), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
-zostają przy 64 KB bramy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,
+co najmniej 5 MB (zmiana w tym repozytorium nie jest częścią tej gałęzi; bez niej Caddy odrzuca pliki większe niż 64 KB), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
+zostają przy 64 KB w Caddy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,
 więc Caddy przekazuje ją bez buforowania. Polityka treści strony ma tylko jeden wpis dla asystenta: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
 
 ## Terminal w przeglądarce
@@ -1615,7 +1615,7 @@ Moduł `terminal.py`, pakiet strony `szablon/terminal/` (xterm.js 6.0.0, `@xterm
 
 **Transport.** Wyjście to strumień `text/event-stream` (`POST /api/terminal/wyjscie`, bajty w base64 z numerem pierwszego bajtu), wejście i zmiana rozmiaru
 to osobne żądania POST. Wybrano ten wzorzec zamiast WebSocket, bo serwer HTTP usługi (`http.server`) nie obsługuje WebSocket, a strumień zdarzeń asystenta
-przechodzi przez Caddy bez zmian w bramie (Caddy sam nie buforuje `text/event-stream`, bez limitu czasu odpowiedzi; wejście mieści się w 64 KB bramy,
+przechodzi przez Caddy bez zmian w jego ustawieniach (Caddy sam nie buforuje `text/event-stream`, bez limitu czasu odpowiedzi; wejście mieści się w 64 KB w Caddy,
 usługa przyjmuje do 32 KiB bajtów na żądanie). Wejście niesie położenie w strumieniu bajtów, więc powtórzone żądanie nie wpisuje znaków drugi raz (deskryptor PTY jest nieblokujący: zapis częściowy od razu liczy się do `przyjete`, a gdy powłoka nie czyta wejścia, usługa odpowiada w kilka sekund 409 `terminal-zajety` z liczbą przyjętych bajtów; zmiana rozmiaru nie czeka na zapis); Ctrl+C przy zapchanym PTY: strona porzuca niewysłaną resztę wklejenia, a usługa (tylko ten serwer) wysyła SIGINT do grupy pierwszoplanowej terminala powłoki, odczytanej z procesów jednostki (`cgroup.procs`, `/proc/<pid>/stat`); przy `ssh -tt` terminal jest po drugiej stronie połączenia, więc znak przerwania idzie zwykłą kolejką wejścia i dociera, gdy PTY znów przyjmuje dane; zdarzenie `start` niesie koniec bufora (`do`), a strona odfiltrowuje odpowiedzi xterm.js na zapytania z przetwarzanej powtórki (atrybuty urządzenia, położenie kursora, tryby DEC, kolory), nie ruszając wpisanych znaków (odpowiedzi na zapytania terminala z odtwarzanego ekranu nie trafiają do powłoki) ani wejścia przed `start`;
 wyjście wznawia się od bajtu, który strona ma (bufor 256 KiB; przy większej luce strona wstawia „[pominięto część wyniku]”). Nowy strumień tego samego
 terminala zastępuje poprzedni (drugie okno przeglądarki). Strona trzyma terminal przy przejściu do innych widoków i po odświeżeniu (identyfikator w pamięci karty,
@@ -1632,7 +1632,7 @@ sshd wysyła SIGHUP do powłoki i jej zadań (bash przekazuje go dalej; procesy 
 Wszystkie polecenia samouczka sprawdzono na danaco-nexus i danaco-server (tylko odczyt).
 
 **Limity** (stałe w `terminal.py`): 3 terminale na sesję i 6 ogółem (jeden właściciel, dwa urządzenia); zamknięcie po 60 min bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane; decyzja koordynatora z 08.10), po 120 s bez
-połączenia strony (uśpiony komputer, restart bramy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
+połączenia strony (uśpiony komputer, restart Caddy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
 Wpisywanie i zmiana rozmiaru przedłużają sesję logowania jak inne czynności strony, samo czytanie wyjścia nie.
 
 **Katalog startowy.** `#/serwer/<serwer>/terminal?katalog=<ścieżka>` (działanie „Otwórz w terminalu” elementu ścieżki) otwiera powłokę w tym katalogu.
@@ -1656,7 +1656,7 @@ Entera (znacznik „zmienia” oznacza polecenia zmieniające stan). Grupa „Na
 **Klawiatura i schowek:** Ctrl+Shift+C / Ctrl+Insert kopiuje, Ctrl+Shift+V / Shift+Insert wkleja, przyciski „Kopiuj” i „Wklej”, klawisze pomocnicze (Esc, Tab, Ctrl+C, Ctrl+D, Ctrl+L, strzałki) dla telefonu.
 **Polityka treści strony:** pakiet terminala ma własny skrót w `script-src`, a style xterm.js trafiają do arkuszy konstruowanych w cieniu DOM (`szablon/terminal/zrodlo/zbuduj.mjs` zamienia trzy
 elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa się, gdy nowa wersja ma inne liczby tych miejsc).
-**Brama Caddy:** bez zmian. Gdyby zerwania połączeń zdarzały się przy bezczynności, dopisać `flush_interval -1` w `reverse_proxy` (dziś niepotrzebne, strumień ma znak życia co 15 s).
+**Caddy:** bez zmian. Gdyby zerwania połączeń zdarzały się przy bezczynności, dopisać `flush_interval -1` w `reverse_proxy` (dziś niepotrzebne, strumień ma znak życia co 15 s).
 
 ## Bezpieczeństwo i ryzyka
 - Terminal to powłoka admina z sudo: dostęp ma tylko ważna sesja logowania, żądania wymagają `Origin` strony, terminal należy do sesji, która go otworzyła (inna sesja dostaje 404), a koniec sesji zamyka go w 2 s; treści sesji nie zapisuje nic, dziennik akcji ma tylko otwarcie i zamknięcie.
@@ -1669,7 +1669,7 @@ elementy `style` i jedno `setAttribute("style")` biblioteki; budowa przerywa si�
   Zamknięcie tej drogi wymaga zawężenia sudo agenta (decyzja właściciela).
 - Konto próbne panelu (decyzja Danaco Official 28): sesja roli „dowody” do dowodów kliknięciem, zrzutów i pomiaru kroków bez logowania właściciela.
   Wydaje ją wyłącznie usługa próbna stagingu (`testy/e2e/usluga_probna.py`, plik 0600 `<katalog-roboczy>/konto-probne` konta testu); na usłudze
-  z bramą albo adresem publicznym (produkcja) `wydaj_konto_probne` odmawia, a żadna trasa HTTP ani polecenie programu jej nie wywołuje.
+  z gniazdem Caddy albo adresem publicznym (produkcja) `wydaj_konto_probne` odmawia, a żadna trasa HTTP ani polecenie programu jej nie wywołuje.
   Klucz działa tylko z adresu, dla którego go wydano (127.0.0.1), wygasa bezwzględnie po 24 h albo z końcem usługi próbnej, nie przechodzi przez
   restart i nie trafia do dziennika. Rola ma tylko trasy z `serwer.TRASY_DOWODOW` (strona, stan, odczyty Danaco Config, zleceń, kosztów, wydań
   i odwiedzin, okno potwierdzenia bez wykonania); pliki, terminal, asystent, zarządzanie, profil (zapis) i wykonanie akcji dostają 403 `brak-dostepu`.

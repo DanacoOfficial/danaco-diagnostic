@@ -51,7 +51,7 @@ CLAUDE_CODE_ENVIRONMENT_RUNNER_VERSION	ustawia_silnik			—	wersja uruchamiacza	
 CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_MESSAGE	domyslna			—	liczba ≥ 1	Limit stron PDF na wiadomość; bez potrzeby zmiany.
 CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_TURN	domyslna			—	liczba ≥ 1	Limit stron PDF na turę; bez potrzeby zmiany.
 CLAUDE_CODE_FORCE_WINDOWS_CREDMAN	nie_dotyczy			—	1	Wymusza Menedżera poświadczeń Windows; serwery Danaco działają na Linuksie.
-CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR	zabronione			—	numer deskryptora pliku	Token bramy przekazywany deskryptorem od aplikacji-gospodarza; ręczne ustawienie podmienia uwierzytelnianie sesji i grozi utratą dostępu na subskrypcji.
+CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR	zabronione			—	numer deskryptora pliku	Token pośredniego serwera API przekazywany deskryptorem od aplikacji-gospodarza; ręczne ustawienie podmienia uwierzytelnianie sesji i grozi utratą dostępu na subskrypcji.
 CLAUDE_CODE_HIDE_REPLY_SERVER_NAME	ustawia_silnik			—	0|1	Ustawia aplikacja osadzająca Code CLI dla własnego serwera narzędzi.
 CLAUDE_CODE_HOST_AUTH_ENV_VAR	zabronione			—	nazwa zmiennej środowiskowej	Aplikacja-gospodarz podaje nazwę zmiennej z poświadczeniem; jej ustawienie uznaje uwierzytelnianie za zarządzane przez gospodarza i pomija zapisane logowanie OAuth.
 CLAUDE_CODE_HOST_AUTH_REFRESH_TIMEOUT_MS	nie_dotyczy			—	liczba ms	Limit czasu odświeżenia poświadczenia żądanego od aplikacji-gospodarza SDK; nasze aplikacje nie odświeżają tokenów przez gospodarza.

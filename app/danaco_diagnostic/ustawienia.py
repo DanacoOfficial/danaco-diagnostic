@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .dziennik import dziennik
+
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 NAZWA_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 
@@ -57,8 +59,8 @@ KONFIGURACJA_GIT_POLA = {"katalog", "autor_nazwa", "autor_email"}
 POLA_NAJWYZSZEGO_POZIOMU = {
     "serwer", "wyjscie", "katalog_logow", "port", "nasluch", "serwer_akcji", "adresy_strony", "sasiedzi", "haslo_modul",
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
-    "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_bramy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
-    "rm_kosz", "gniazdo_bramy", "grupa_bramy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
+    "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
+    "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
     "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
@@ -66,6 +68,9 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     # a obiekty krytyczne rozpoznaje `krytyczne.py`. Pola przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione",
 }
+# Zgodność do wdrożenia 17.10.2026; usunąć po wdrożeniu. Dawne nazwy pól połączenia z Caddy: wartość przechodzi do nowego pola
+# (gdy w pliku jest już nowe pole, ono wygrywa), a dziennik dostaje ostrzeżenie.
+DAWNE_KLUCZE = {"gniazdo_bramy": "gniazdo_caddy", "grupa_bramy": "grupa_caddy", "port_bramy": "port_caddy"}
 GRUPY_STRON = ("witryny", "uslugi", "poczta", "testowe")
 GRUPY_STRON_DOMYSLNE: dict[str, tuple[str, ...]] = {
     "testowe": ("test.*", "test-*", "*.test.*"),
@@ -399,9 +404,9 @@ class Ustawienia:
     co_ile_s: dict[str, int] = field(default_factory=lambda: dict(CO_ILE_DOMYSLNE))
     klucz_serwerow: Path = KATALOG_SEKRETOW / "servers-key"
     katalog_stanu: Path = Path("/run/danaco-diagnostic")
-    # Brama Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć).
-    gniazdo_bramy: Path | None = None
-    grupa_bramy: str = "caddy"
+    # Wejście Caddy przez gniazdo uniksowe (tylko grupa Caddy może się połączyć).
+    gniazdo_caddy: Path | None = None
+    grupa_caddy: str = "caddy"
     adres_publiczny: str | None = None
     email_wlasciciela: str | None = None
     poczta: Poczta | None = None
@@ -1072,9 +1077,28 @@ def _danaco_config(dane: Any) -> DanacoConfig:
     )
 
 
+def _przenies_dawne_klucze(dane: dict[str, Any]) -> dict[str, Any]:
+    """Dawne nazwy pól z `DAWNE_KLUCZE` przechodzą na nowe; nowe pole w pliku ma pierwszeństwo przed dawnym."""
+    if not any(dawny in dane for dawny in DAWNE_KLUCZE):
+        return dane
+    dane = dict(dane)
+    for dawny, nowy in DAWNE_KLUCZE.items():
+        if dawny not in dane:
+            continue
+        wartosc = dane.pop(dawny)
+        przedrostek = nowy.split("_")[0] + "_*"
+        if nowy in dane:
+            dziennik.ostrzezenie(f"Ustawienia: dawny klucz ustawień: {przedrostek} → {nowy} (pominięty, bo plik ma już {nowy}).")
+        else:
+            dane[nowy] = wartosc
+            dziennik.ostrzezenie(f"Ustawienia: dawny klucz ustawień: {przedrostek} → {nowy}.")
+    return dane
+
+
 def z_slownika(dane: Any) -> Ustawienia:
     if not isinstance(dane, dict):
         raise BladUstawien("Ustawienia: plik musi zawierać obiekt JSON.")
+    dane = _przenies_dawne_klucze(dane)
     nieznane = set(dane) - POLA_NAJWYZSZEGO_POZIOMU
     if nieznane:
         raise BladUstawien(f"Ustawienia: nieznane pola: {', '.join(sorted(nieznane))}.")
@@ -1088,9 +1112,9 @@ def z_slownika(dane: Any) -> Ustawienia:
     nasluch = _lista_tekstow(dane, "nasluch", ("127.0.0.1",))
     adresy_strony = _lista_tekstow(dane, "adresy_strony", (f"http://127.0.0.1:{port}",))
     wyjscie = _sciezka(dane, "wyjscie")
-    if dane.get("port_bramy") is not None:
-        # Wycofane 07.10.2026: brama na porcie TCP przyjmowała X-Forwarded-For od każdego procesu lokalnego.
-        raise _blad("port_bramy", "jest wycofany; bramę ustawia się polem gniazdo_bramy")
+    if dane.get("port_caddy") is not None:
+        # Wycofane 07.10.2026: nasłuch dla Caddy na porcie TCP przyjmował X-Forwarded-For od każdego procesu lokalnego.
+        raise _blad("port_caddy", "jest wycofany; połączenie z Caddy ustawia się polem gniazdo_caddy")
     adres_publiczny = _tekst_lub_nic(dane, "adres_publiczny", None)
     if adres_publiczny is not None:
         adres_publiczny = _adres_url("adres_publiczny", adres_publiczny)
@@ -1108,8 +1132,8 @@ def z_slownika(dane: Any) -> Ustawienia:
         if serwer_mowy and not any(s.serwer == serwer_mowy and s.ssh and not s.wylaczony for s in sasiedzi):
             raise _blad(f"asystent.mowa.{pole}", f"wskazuje serwer „{serwer_mowy}”, którego nie ma na liście sąsiadów z kluczem ssh albo jest wyłączony")
     return Ustawienia(
-        gniazdo_bramy=_sciezka_lub_nic(dane, "gniazdo_bramy", None),
-        grupa_bramy=_tekst(dane, "grupa_bramy", "caddy"),
+        gniazdo_caddy=_sciezka_lub_nic(dane, "gniazdo_caddy", None),
+        grupa_caddy=_tekst(dane, "grupa_caddy", "caddy"),
         adres_publiczny=adres_publiczny,
         email_wlasciciela=email,
         poczta=_poczta(dane.get("poczta")),

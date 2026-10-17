@@ -11,10 +11,25 @@ MINIMALNE = {"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services
 
 
 class TestUstawien(PrzypadekZKatalogiem):
-    def test_wycofany_port_bramy(self) -> None:
-        self.assertIsNotNone(z_slownika({**MINIMALNE, "port_bramy": None}))
-        with self.assertRaisesRegex(BladUstawien, "port_bramy"):
-            z_slownika({**MINIMALNE, "port_bramy": 9182})
+    def test_wycofany_port_caddy(self) -> None:
+        self.assertIsNotNone(z_slownika({**MINIMALNE, "port_caddy": None}))
+        with self.assertRaisesRegex(BladUstawien, "port_caddy"):
+            z_slownika({**MINIMALNE, "port_caddy": 9182})
+
+    def test_dawne_klucze_przechodza_na_nowe_z_ostrzezeniem(self) -> None:
+        from danaco_diagnostic.dziennik import dziennik
+        wpisy: list[str] = []
+        dziennik.ustaw_odbiorce(lambda _poziom, tekst: wpisy.append(tekst))
+        self.addCleanup(dziennik.ustaw_odbiorce, None)
+        dawne = {nowy: dawny for dawny, nowy in ustawienia.DAWNE_KLUCZE.items()}
+        u = z_slownika({**MINIMALNE, dawne["gniazdo_caddy"]: "/run/x.sock", dawne["grupa_caddy"]: "www", dawne["port_caddy"]: None})
+        self.assertEqual((u.gniazdo_caddy, u.grupa_caddy), (Path("/run/x.sock"), "www"))
+        self.assertIn("Ustawienia: dawny klucz ustawień: gniazdo_* → gniazdo_caddy.", wpisy)
+        self.assertFalse(any(dawny in w for w in wpisy for dawny in ustawienia.DAWNE_KLUCZE))
+        u = z_slownika({**MINIMALNE, dawne["gniazdo_caddy"]: "/run/stare.sock", "gniazdo_caddy": "/run/nowe.sock"})
+        self.assertEqual(u.gniazdo_caddy, Path("/run/nowe.sock"))
+        with self.assertRaisesRegex(BladUstawien, "port_caddy"):
+            z_slownika({**MINIMALNE, dawne["port_caddy"]: 9182})
 
     def test_wartosci_domyslne(self) -> None:
         u = z_slownika(MINIMALNE)
@@ -201,14 +216,14 @@ class TestUstawien(PrzypadekZKatalogiem):
         self.assertTrue(glowny.serwer_wydaje_polecenia)
         self.assertFalse(odczyt.serwer_wydaje_polecenia)
         self.assertEqual(glowny.adres_publiczny, "https://diagnostyka.danaco-group.pl")
-        self.assertIsNotNone(glowny.gniazdo_bramy)
+        self.assertIsNotNone(glowny.gniazdo_caddy)
         self.assertIsNotNone(glowny.haslo_modul)
         self.assertEqual((glowny.asystent.wlaczony, glowny.asystent.uzytkownik), (True, "diagnostic"))
         self.assertEqual({s.serwer for s in glowny.sasiedzi}, {"danaco-nexus", "danaco-system", "danaco-web", "danaco-data"})
         self.assertEqual([(s.serwer, s.wylaczony) for s in odczyt.sasiedzi],
                          [("danaco-server", False), ("danaco-system", True), ("danaco-web", True), ("danaco-data", True)])
-        # Serwer odczytu nie ma strony publicznej, hasła, asystenta, poczty ani powiadomień; jego brama Caddy nie podaje strony.
-        self.assertEqual((odczyt.adres_publiczny, odczyt.gniazdo_bramy, odczyt.haslo_modul, odczyt.poczta, odczyt.email_wlasciciela), (None,) * 5)
+        # Serwer odczytu nie ma strony publicznej, hasła, asystenta, poczty ani powiadomień; jego Caddy nie podaje strony.
+        self.assertEqual((odczyt.adres_publiczny, odczyt.gniazdo_caddy, odczyt.haslo_modul, odczyt.poczta, odczyt.email_wlasciciela), (None,) * 5)
         self.assertFalse(odczyt.asystent.wlaczony)
         self.assertIn("diagnostyka.danaco-group.pl", odczyt.strony.wylaczone)
 

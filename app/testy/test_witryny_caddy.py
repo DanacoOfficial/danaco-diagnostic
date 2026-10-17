@@ -110,7 +110,7 @@ class TestPolaczeniaTls(PrzypadekZKatalogiem):
         gniazdo = socket.create_server(("127.0.0.1", 0))
         self.addCleanup(gniazdo.close)
         threading.Thread(target=self._obsluz, args=(gniazdo, kontekst), daemon=True).start()
-        zalozenie = mock.patch.object(wc, "ADRES_BRAMY", ("127.0.0.1", gniazdo.getsockname()[1]))
+        zalozenie = mock.patch.object(wc, "ADRES_CADDY", ("127.0.0.1", gniazdo.getsockname()[1]))
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
 
@@ -135,11 +135,11 @@ class TestPolaczeniaTls(PrzypadekZKatalogiem):
         wygasly = wc.sprawdz_certyfikat("app.example.pl", dt.datetime(2026, 11, 3, 12, tzinfo=dt.timezone.utc).timestamp(), 14)
         self.assertEqual((wygasly["stan"], wygasly["dni"]), ("krytyczne", -4))
 
-    def test_brama_nie_odpowiada(self) -> None:
-        with mock.patch.object(wc, "ADRES_BRAMY", ("127.0.0.1", 1)):
+    def test_caddy_nie_odpowiada(self) -> None:
+        with mock.patch.object(wc, "ADRES_CADDY", ("127.0.0.1", 1)):
             wynik = wc.sprawdz_certyfikat("app.example.pl", TERAZ.timestamp(), 14)
         self.assertEqual((wynik["stan"], wynik["dni"]), ("blad", None))
-        self.assertIn("Brama nie podała certyfikatu", wynik["komunikat"])
+        self.assertIn("Caddy nie podał certyfikatu", wynik["komunikat"])
 
 
 def zapisz_konfiguracje(korzen: Any) -> list[str]:
@@ -225,7 +225,7 @@ def sekcja_stron(host: str, dni: int, do: str, droga: str = "zewnatrz", serwer: 
 
 
 class TestCertyfikatowZWynikowStron(PodstawaWitryn):
-    def test_certyfikat_z_wynikow_stron_bez_polaczenia_z_brama(self) -> None:
+    def test_certyfikat_z_wynikow_stron_bez_polaczenia_z_caddy(self) -> None:
         stron = sekcja_stron("app.example.pl", 5, "2026-10-12T12:00:00Z")
         with mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
             dane = wc.odczytaj(self.kontekst_witryn(sekcja_stron=lambda: stron))
@@ -246,7 +246,7 @@ class TestCertyfikatowZWynikowStron(PodstawaWitryn):
             wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda: stron), ["app.example.pl"])
         self.assertEqual(wynik["app.example.pl"]["dni"], 85)
 
-    def test_niedostepna_sekcja_stron_to_odczyt_z_bramy(self) -> None:
+    def test_niedostepna_sekcja_stron_to_odczyt_z_caddy(self) -> None:
         for sekcja in ({"dostepne": False, "powod": "x"}, None, "zepsute"):
             with self.subTest(sekcja=sekcja), mock.patch.object(wc, "sprawdz_certyfikat", self.mock_certyfikatu):
                 wynik = wc.sprawdz_certyfikaty(self.kontekst_witryn(sekcja_stron=lambda s=sekcja: s), ["app.example.pl"])
@@ -346,7 +346,7 @@ class TestPrzeladowania(PodstawaCaddy):
         self.assertEqual(self.kod_bledu(self.przygotuj, wc.PRZELADUJ), "cel-niedozwolony")
 
     def test_program_nierozpoznany_jako_caddy_to_odmowa_nie_poprawne_ustawienia(self) -> None:
-        self.jednostki["danaco-caddy.service"]["ExecStart"] = "{ path=/usr/local/bin/brama ; argv[]=/usr/local/bin/brama run --config /etc/caddy/Caddyfile ; ignore_errors=no }"
+        self.jednostki["danaco-caddy.service"]["ExecStart"] = "{ path=/usr/local/bin/serwer-https ; argv[]=/usr/local/bin/serwer-https run --config /etc/caddy/Caddyfile ; ignore_errors=no }"
         self.assertEqual(self.kod_bledu(self.przygotuj, wc.PRZELADUJ), "cel-niedozwolony")
         self.assertFalse(any("validate" in a for a in self.polecenia))
         self.assertFalse(hasattr(self, "polecenia_przeladowania"))

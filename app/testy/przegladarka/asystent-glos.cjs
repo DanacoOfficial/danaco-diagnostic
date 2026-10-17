@@ -109,13 +109,13 @@ async function scenariuszWtraceniaIWypelniacza(przegladarka) {
   for (let i = 0; i < 100 && (await licznik()).asystent.mowa.length < 6; i += 1) await pauza(100);
   await pauza(600);
   let l = (await licznik()).asystent;
-  const oczekiwane = "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.";
+  const oczekiwane = "Sprawdzam dzienniki usługi Caddy, bo serwer HTTPS zgłasza błąd. Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. Caddy ma tymczasowe błędy połączenia z serwerem aplikacji. Zrestartowałem ją i teraz działa poprawnie.";
   const wyslana = await strona.evaluate(() => window.__wyslanaMowa);
   wynik("wtrącenia: na głos idą kolejno wtrącenia modelu i odpowiedź, każde zdanie raz", wyslana.join(" ") === oczekiwane && JSON.stringify([...l.mowa].sort()) === JSON.stringify([...wyslana].sort()), JSON.stringify({ wyslana, usluga: l.mowa }));
   wynik("wtrącenia: w mowie nie ma gotowych etykiet kroków", l.mowa.every((t) => !/^(Sprawdzam dzienniki|Sprawdzam usługi|Wprowadzam|Czytam)\.?$/.test(t)));
   wynik("wtrącenia: wypełniacz nie pada, gdy zdanie padło przed 4,5 s", !l.mowa.includes(WYPELNIACZ));
   const transkrypcja = await strona.locator("#asystent-transkrypcja").innerText();
-  wynik("wtrącenia: te same wtrącenia są na ekranie jako tekst, a etykiety kroków tylko jako wskaźnik", /Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd\./.test(transkrypcja) && /Dziennik pokazuje błąd połączenia/.test(transkrypcja) && /Co sprawdziłem \(2\)/.test(transkrypcja), transkrypcja.slice(0, 300));
+  wynik("wtrącenia: te same wtrącenia są na ekranie jako tekst, a etykiety kroków tylko jako wskaźnik", /Sprawdzam dzienniki usługi Caddy, bo serwer HTTPS zgłasza błąd\./.test(transkrypcja) && /Dziennik pokazuje błąd połączenia/.test(transkrypcja) && /Co sprawdziłem \(2\)/.test(transkrypcja), transkrypcja.slice(0, 300));
   await zrzut(strona, "asystent-1366-okno-kroki");
   await zakonczRozmowe(strona);
   await kontekst.close();

@@ -51,10 +51,10 @@ def _skrypt_pomiaru(ust: Ustawienia) -> tuple[str, str]:
     try:
         tryb = plik.stat().st_mode
     except OSError:
-        return ("BŁĄD", f"Brak skryptu pomiaru ({plik}); witryny dostają go z bramy Caddy pod /_o.js.")
+        return ("BŁĄD", f"Brak skryptu pomiaru ({plik}); witryny dostają go od Caddy pod /_o.js.")
     if not tryb & stat.S_IROTH:
-        return ("BŁĄD", f"Skrypt pomiaru ({plik}) nie jest czytelny dla innych, więc brama Caddy go nie poda.")
-    return ("OK", "Skrypt pomiaru jest na miejscu i czytelny dla bramy Caddy.")
+        return ("BŁĄD", f"Skrypt pomiaru ({plik}) nie jest czytelny dla innych, więc Caddy go nie poda.")
+    return ("OK", "Skrypt pomiaru jest na miejscu i czytelny dla Caddy.")
 
 
 def _korzen_dysku_danych(ust: Ustawienia) -> list[tuple[str, str]]:

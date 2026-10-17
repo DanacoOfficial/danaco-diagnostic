@@ -2,7 +2,7 @@
 
 ## Cel
 Obszar serwera „Połączenia”: test na żywo wszystkich połączeń serwera (SSH i sieć prywatna do drugiego serwera, tunel WireGuard, komputer właściciela,
-serwer SSH, DNS, GitHub, brama Caddy, Danaco Too: API, WebSocket lokalny i publiczny) z wynikiem i czasem, „Napraw wszystkie” jednym kliknięciem
+serwer SSH, DNS, GitHub, Caddy, Danaco Too: API, WebSocket lokalny i publiczny) z wynikiem i czasem, „Napraw wszystkie” jednym kliknięciem
 i naprawa pojedyncza. Naprawa idzie akcją `napraw-polaczenia` (przygotuj → okno skutków → wykonaj): usługa testuje, naprawia z zamkniętej listy
 (`danaco_diagnostic/polaczenia.py`, `NAPRAWY`), testuje ponownie i oddaje dziennik kroków, który widok pokazuje w bloku „Ostatnia naprawa”.
 

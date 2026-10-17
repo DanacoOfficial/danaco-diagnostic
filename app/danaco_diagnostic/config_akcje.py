@@ -150,8 +150,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(
             f"Zastosować zmienne Danaco na serwerze {cel['serwer']}?",
             ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania); programy Code CLI czytają rejestr zmiennych przy każdym uruchomieniu.",
-             "Jeśli rejestr jest nowszy niż działająca brama (danaco-code-cli-gateway), brama zostanie uruchomiona ponownie: zapytania do modelu w toku mogą zostać przerwane, sesje je ponowią."],
-            "srednie", "ponowne uruchomienie bramy na kilka sekund wstrzymuje zapytania do modelu ze wszystkich sesji serwera.", "tak",
+             "Jeśli rejestr jest nowszy niż działający pośrednik kont modelu (danaco-code-cli-gateway), pośrednik zostanie uruchomiony ponownie: zapytania do modelu w toku mogą zostać przerwane, sesje je ponowią."],
+            "srednie", "ponowne uruchomienie pośrednika kont modelu na kilka sekund wstrzymuje zapytania do modelu ze wszystkich sesji serwera.", "tak",
             "Cofnięcie zmiany zmiennych w historii zmian i ponowne zastosowanie.",
             [("Serwer", cel["serwer"]), ("Rejestr", config_zmienne_danaco.PLIK_ZMIENNYCH)],
         )

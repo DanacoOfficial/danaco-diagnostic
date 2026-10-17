@@ -102,7 +102,7 @@ USLUGI_SYSTEMOWE: tuple[tuple[str, str, str, str], ...] = (
     ("wg-quick@*.service", "system", S, "Tunel WireGuard łączący serwery."),
     ("unbound*.service", "system", S, "Lokalny serwer nazw domen (DNS)."),
     ("fail2ban.service", "system", S, "Blokuje adresy, z których ktoś próbuje odgadnąć hasła."),
-    ("caddy.service", "infrastruktura", S, "Brama HTTPS serwera: przyjmuje ruch z internetu i kieruje go do stron i usług."),
+    ("caddy.service", "infrastruktura", S, "Serwer HTTPS (Caddy): przyjmuje ruch z internetu i kieruje go do stron i usług."),
     ("console-setup.service", "system", S, "Ustawia czcionkę i układ klawiatury konsoli."),
     ("keyboard-setup.service", "system", S, "Ustawia układ klawiatury konsoli."),
     ("setvtrgb.service", "system", S, "Ustawia kolory konsoli."),
@@ -143,7 +143,7 @@ SKLADNIKI_NEXUSA: tuple[tuple[str, str, str], ...] = (
 
 REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-diagnostic*", "diagnostyka", S, "Ta strona diagnostyczna: zbiera stan serwera i wykonuje naprawy."),
-    ("danaco-caddy.service", "infrastruktura", S, "Brama HTTPS serwera: przyjmuje ruch z internetu i kieruje go do stron i usług."),
+    ("danaco-caddy.service", "infrastruktura", S, "Serwer HTTPS (Caddy): przyjmuje ruch z internetu i kieruje go do stron i usług."),
     ("danaco-srodowiska.service", "infrastruktura", S, "Pośrednik maszyn wirtualnych (stref środowisk): uruchamia i pilnuje ich sesji."),
     ("danaco-srodowiska-*", "infrastruktura", N, "Kontrola maszyn wirtualnych i ich obrazów dysków."),
     ("danaco-ekran.service", "infrastruktura", N, "Niewidoczny ekran, na którym działają programy wymagające okna."),
@@ -224,7 +224,7 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
 
 OPISY_NEXUSA_2: dict[str, str] = {
     "indeks-python": "Lokalny indeks pakietów Pythona używany przy budowie Nexusa 2.0.",
-    "languagetool": "Sprawdzanie pisowni i gramatyki tekstów w bramce wydań Nexusa 2.0.",
+    "languagetool": "Sprawdzanie pisowni i gramatyki tekstów w kontroli wydań Nexusa 2.0.",
     "postgres-ci": "Baza PostgreSQL do testów automatycznych (CI) Nexusa 2.0.",
     "postgres-staging": "Baza PostgreSQL środowiska testowego (staging) Nexusa 2.0.",
     "postgres-ci-cleanup": "Usuwa testowe bazy CI starsze niż 6 godzin.",

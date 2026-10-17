@@ -199,7 +199,7 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   }
   if (scenariusz.asystent_odpowiedz === "praca") {
     // Wtrącenia modelu między narzędziami (jak na czacie): zdanie, narzędzie, zdanie, narzędzie, odpowiedź.
-    opoznione(100, () => zdarzenie(wynik, { typ: "tekst", t: "Sprawdzam dzienniki usługi Caddy, bo brama zgłasza błąd. " }));
+    opoznione(100, () => zdarzenie(wynik, { typ: "tekst", t: "Sprawdzam dzienniki usługi Caddy, bo serwer HTTPS zgłasza błąd. " }));
     opoznione(150, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam dzienniki: sudo journalctl -u danaco-caddy -n 100" }));
     opoznione(300, () => zdarzenie(wynik, { typ: "tekst", t: "Dziennik pokazuje błąd połączenia, sprawdzam stan usługi. " }));
     opoznione(350, () => zdarzenie(wynik, { typ: "narzedzie", opis: "Sprawdzam usługi: ssh danaco-server 'systemctl status caddy'" }));
@@ -210,7 +210,7 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   }
   if (scenariusz.asystent_odpowiedz === "dluga-tresc") {
     // Wtrącenia i długa odpowiedź z Markdownem, adresami, kodem, nazwami plików i blokiem akcji, strumieniowane małymi kawałkami.
-    const wtracenia = ["Sprawdzam usługę **Caddy** w pliku `danaco_diagnostic.service`, bo brama zgłasza błąd. ", "Dziennik pokazuje błąd certyfikatu pod adresem https://diagnostyka.example.pl/stan, więc sprawdzam termin ważności. "];
+    const wtracenia = ["Sprawdzam usługę **Caddy** w pliku `danaco_diagnostic.service`, bo serwer HTTPS zgłasza błąd. ", "Dziennik pokazuje błąd certyfikatu pod adresem https://diagnostyka.example.pl/stan, więc sprawdzam termin ważności. "];
     const akapit = "Certyfikat wygasł 3 października, a odnowienie przez `certbot_odnow` nie ruszyło, bo plik /etc/caddy/Caddyfile ma błąd w linii 12. ";
     const bezKropek = Array.from({ length: 150 }, (_, n) => "krok numer " + (n + 1)).join(", ");
     const odpowiedz = "## Podsumowanie\n\nZnalazłem trzy problemy:\n\n- Certyfikat wygasł 3 października 2026, godz. 14:05.\n- Plik /etc/caddy/Caddyfile ma błąd w linii 12.\n- Usługa danaco-caddy.service restartowała się 4 razy.\n\n"

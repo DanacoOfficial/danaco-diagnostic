@@ -32,8 +32,8 @@ function wynikNarzedzia(dane) {
 async function zapytanie(serwer, operacja, cialo, limit) {
   const r = await zadanieJson(app.adres, "/api/konfiguracja/" + operacja, { metoda: "POST", cialo: Object.assign({ serwer }, cialo || {}), limit });
   if (r.siec && r.dane && (r.dane.ok === true || wynikNarzedzia(r.dane))) return { ok: true, dane: r.dane };
-  // Odpowiedź bramy HTTPS (nie usługi): bez wpisu w konfiguracji Caddy przyjmuje ona żądania tylko do 64 KB, więc większy plik nie dociera do usługi.
-  if (r.siec && r.status === 413) return { ok: false, kod: "za-duzy-dla-bramy", blad: "Brama HTTPS odrzuciła ten plik jako za duży: bez osobnego wpisu w konfiguracji Caddy przyjmuje żądania do 64 KB. Limit dla zapisu plików konfiguracji ustawia się w konfiguracji Caddy serwera." };
+  // Odpowiedź Caddy (nie usługi): bez wpisu w konfiguracji Caddy przyjmuje ona żądania tylko do 64 KB, więc większy plik nie dociera do usługi.
+  if (r.siec && r.status === 413) return { ok: false, kod: "za-duzy-dla-caddy", blad: "Serwer HTTPS (Caddy) odrzucił ten plik jako za duży: bez osobnego wpisu w konfiguracji Caddy przyjmuje żądania do 64 KB. Limit dla zapisu plików konfiguracji ustawia się w konfiguracji Caddy serwera." };
   const b = bladZOdpowiedzi(r);
   if (b.kod === "sesja-wygasla") wylogujLokalnie(KOMUNIKATY_BLEDOW["sesja-wygasla"]);
   return { ok: false, blad: b.komunikat + (b.pomoc ? " " + b.pomoc : ""), kod: b.kod || null };

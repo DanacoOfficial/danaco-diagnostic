@@ -41,10 +41,10 @@ MAKS_ODPOWIEDZ_B = 6 * 1024 * 1024
 MAKS_DLUGOSC_WIERSZA = 600
 MAKS_DLUGOSC_SZUKANIA = 100
 OSTRZEZENIE_PRZERWANIA = "Połączenia z kontenerem zostaną przerwane, a procesy w nim dostaną prośbę o zakończenie."
-SKUTEK_ZATRZYMANIA_KRYTYCZNEGO ="To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i po zatrzymaniu stracą połączenie albo przestaną działać."
-SKUTEK_RESTARTU_KRYTYCZNEGO = "To kontener krytyczny (baza danych, poczta albo brama): inne usługi korzystają z niego i na czas restartu stracą połączenie."
+SKUTEK_ZATRZYMANIA_KRYTYCZNEGO ="To kontener krytyczny (baza danych, poczta albo serwer HTTPS): inne usługi korzystają z niego i po zatrzymaniu stracą połączenie albo przestaną działać."
+SKUTEK_RESTARTU_KRYTYCZNEGO = "To kontener krytyczny (baza danych, poczta albo serwer HTTPS): inne usługi korzystają z niego i na czas restartu stracą połączenie."
 SKUTEK_USUNIECIA_KRYTYCZNEGO = (
-    "To kontener krytyczny (baza danych, poczta albo brama): usunięcie odbierze innym usługom bazę, pocztę albo bramę do czasu ponownego utworzenia kontenera."
+    "To kontener krytyczny (baza danych, poczta albo serwer HTTPS): usunięcie odbierze innym usługom bazę, pocztę albo serwer HTTPS do czasu ponownego utworzenia kontenera."
 )
 
 
@@ -146,7 +146,7 @@ def _nazwa_kanoniczna(szczegoly: dict[str, Any]) -> str:
 
 
 def _krytyczny(nazwa: str, szczegoly: dict[str, Any] | None = None) -> bool:
-    """Kontener krytyczny (baza danych, poczta, brama) po nazwie z żądania i po nazwie z inspekcji: Docker rozwiązuje też pełny i krótki
+    """Kontener krytyczny (baza danych, poczta, serwer HTTPS) po nazwie z żądania i po nazwie z inspekcji: Docker rozwiązuje też pełny i krótki
     identyfikator oraz prefiks. Rozpoznanie służy tylko ostrzeżeniu w oknie potwierdzenia, niczego nie blokuje."""
     kanoniczna = _nazwa_kanoniczna(szczegoly) if szczegoly is not None else ""
     return kontenery.krytyczny(nazwa) or (bool(kanoniczna) and kontenery.krytyczny(kanoniczna))

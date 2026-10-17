@@ -195,7 +195,7 @@ class TestZmiennych(unittest.TestCase):
     def test_nazwy_i_wartosci_sekretow_nie_trafiaja_do_rekordu(self) -> None:
         surowe = b"\0".join([
             b"ANTHROPIC_CUSTOM_HEADERS=Authorization: Bearer abcdef123456", b"CLAUDE_CODE_CLIENT_KEY_PASSPHRASE=haslo-do-klucza",
-            b"ANTHROPIC_BASE_URL=https://uzytkownik:haslo-w-adresie@brama.example/v1", b"CLAUDE_CONFIG_DIR=/x",
+            b"ANTHROPIC_BASE_URL=https://uzytkownik:haslo-w-adresie@proxy.example/v1", b"CLAUDE_CONFIG_DIR=/x",
         ])
         zmienne, _ = r.zmienne_z_environ(surowe)
         self.assertEqual(list(zmienne), ["ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR"])

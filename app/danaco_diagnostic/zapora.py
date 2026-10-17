@@ -28,7 +28,7 @@ MAKS_DLUGOSC_KOMENTARZA = 80
 PORT_SSH_DOMYSLNY = 22
 PORT_WIREGUARD = 51820
 PREFIKS_LACZA_WIREGUARD = "wg"
-PORTY_BRAMY = (80, 443)
+PORTY_CADDY = (80, 443)
 ZRODLA_CALY_INTERNET = ("0.0.0.0/0", "::/0")
 PRZEDROSTEK_PORTU = r"\d{1,5}(?::\d{1,5})?(?:,\d{1,5}(?::\d{1,5})?)*"
 WZOR_WIERSZA = re.compile(
@@ -349,16 +349,16 @@ def przygotuj_usuniecie(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]
             [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
              ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],
         )
-    brama = regula["port"] is not None and regula["port"].isdigit() and int(regula["port"]) in PORTY_BRAMY
+    wejscie_caddy = regula["port"] is not None and regula["port"].isdigit() and int(regula["port"]) in PORTY_CADDY
     ostrzezenia = ["Ruch dopuszczany tą regułą zostanie zablokowany od razu, o ile żadna inna reguła go nie przepuszcza."]
-    if brama:
-        ostrzezenia.append("To port bramy HTTPS (Caddy): po usunięciu reguły witryny przestaną być dostępne z internetu.")
+    if wejscie_caddy:
+        ostrzezenia.append("To port serwera HTTPS (Caddy): po usunięciu reguły witryny przestaną być dostępne z internetu.")
     if skutek:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(skutek))
     return OpisAkcji(
         f"Usunąć regułę zapory: {_czytelny_cel(regula['cel'])} {_od_zrodla(regula['zrodlo'])}?", ostrzezenia,
-        "wysokie" if brama or skutek else "srednie",
-        skutek or ("usunięcie reguły może odciąć usługę od użytkowników." if brama else "usługa korzystająca z tej reguły może przestać odpowiadać."),
+        "wysokie" if wejscie_caddy or skutek else "srednie",
+        skutek or ("usunięcie reguły może odciąć usługę od użytkowników." if wejscie_caddy else "usługa korzystająca z tej reguły może przestać odpowiadać."),
         "tak", "Regułę można dodać z powrotem na tej stronie z tymi samymi parametrami.",
         [("Reguła", _czytelny_cel(regula["cel"])), ("Działanie", regula["dzialanie"]), ("Źródło", _czytelne_zrodlo(regula["zrodlo"])), ("Komentarz", regula["komentarz"] or "brak"),
          ("Wiersze na liście", ", ".join(str(n) for n in regula["numery"]))],

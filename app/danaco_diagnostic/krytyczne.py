@@ -41,10 +41,10 @@ USLUGI_KRYTYCZNE: tuple[UslugaKrytyczna, ...] = (
     ),
     UslugaKrytyczna(
         ("docker.service", "containerd.service"),
-        "Zatrzymanie wyłączy wszystkie kontenery na serwerze (bazy danych, pocztę, bramy).",
+        "Zatrzymanie wyłączy wszystkie kontenery na serwerze (bazy danych, pocztę, serwery HTTPS).",
         "Po następnym uruchomieniu serwera żaden kontener by nie wstał.",
         "Ponowne uruchomienie przerwie wszystkie kontenery na serwerze.",
-        "Zakończenie głównego procesu Dockera zatrzyma wszystkie kontenery na serwerze (bazy danych, pocztę, bramy), dopóki usługa nie zostanie uruchomiona ponownie.",
+        "Zakończenie głównego procesu Dockera zatrzyma wszystkie kontenery na serwerze (bazy danych, pocztę, serwery HTTPS), dopóki usługa nie zostanie uruchomiona ponownie.",
     ),
     UslugaKrytyczna(
         ("danaco-srodowiska.service", "danaco-vm-broker.service"),

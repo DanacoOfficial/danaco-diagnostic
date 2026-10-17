@@ -5,5 +5,5 @@ Podkarta „Zmienne Danaco” karty „Instrukcje i polityka”: rejestr zmienny
 
 - Każda zmienna: nazwa, program, typ, opis, skutek zmiany, wartość domyślna i pole wartości z przełącznikiem „domyślna” (`null` w rejestrze).
 - Dane: `GET /api/danaco-config/zmienne-danaco`, `POST /api/danaco-config/podglad-zasobu` (rodzaj `zmienne-danaco`, pole `zmienne`: nazwa → wartość albo `null`),
-  akcje `zapisz-zasob-konfiguracji` i `zastosuj-zmienne-danaco` (na każdym serwerze: pobranie zmiany i ponowne uruchomienie bramy, gdy rejestr jest nowszy niż jej proces).
+  akcje `zapisz-zasob-konfiguracji` i `zastosuj-zmienne-danaco` (na każdym serwerze: pobranie zmiany i ponowne uruchomienie pośrednika kont modelu, gdy rejestr jest nowszy niż jego proces).
 - Usługa sprawdza typ względem wartości domyślnej (`liczba`, `tekst`, `lista`, numer wersji) i nie zakłada nowych zmiennych.

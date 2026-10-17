@@ -171,7 +171,7 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
         self.assertEqual([w["rola"] for w in self.usluga.asystent.historia(rozmowa)], ["uzytkownik", "asystent"])
         self.assertFalse(self.usluga.asystent.widok_stanu()["aktywny"])
 
-    def test_limit_rozmiaru_zapytania_miesci_sie_w_granicy_bramy(self) -> None:
+    def test_limit_rozmiaru_zapytania_miesci_sie_w_granicy_caddy(self) -> None:
         self.assertLess(serwer_limit(), 64 * 1024)
         duze = {"pytanie": "a", "ekran": {"tekst": "ł" * 14000, "okno": "ł" * 3000, "zaznaczenie": "ł" * 1000, "trasa": "#/" + "a" * 280, "tytul": "t" * 200}}
         self.assertLess(len(json.dumps(duze, ensure_ascii=False).encode("utf-8")), serwer_limit())
@@ -240,8 +240,8 @@ class TestZalacznikowWApi(PodstawaApiAsystenta):
         status, dane = self.wyslij("a.txt", b"x", naglowki={"Origin": "http://zly.example", "Authorization": "Bearer " + self.sesja})
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
 
-    def test_limit_pliku_miesci_sie_w_granicy_bramy_dla_nagran(self) -> None:
-        self.assertLess(asystent_zalaczniki.MAKS_ZALACZNIKA_B, 8_000_000, "trasa wymaga w bramie limitu co najmniej tak dużego jak trasa nagrań (8 MB)")
+    def test_limit_pliku_miesci_sie_w_granicy_caddy_dla_nagran(self) -> None:
+        self.assertLess(asystent_zalaczniki.MAKS_ZALACZNIKA_B, 8_000_000, "trasa wymaga w Caddy limitu co najmniej tak dużego jak trasa nagrań (8 MB)")
 
 
 class TestMowyWApi(PodstawaApiAsystenta):
@@ -277,7 +277,7 @@ class TestMowyWApi(PodstawaApiAsystenta):
 
     def test_rozpoznawanie_odrzuca_puste_i_za_duze_nagranie(self) -> None:
         self.assertEqual(asystent.MAKS_NAGRANIA_B, serwer_modul.MAKS_NAGRANIA_ASYSTENTA_B)
-        self.assertLess(asystent.MAKS_NAGRANIA_B, 8_000_000, "limit bramy dla tej trasy to 8 MB")
+        self.assertLess(asystent.MAKS_NAGRANIA_B, 8_000_000, "limit Caddy dla tej trasy to 8 MB")
         with mock.patch.object(serwer_modul, "MAKS_NAGRANIA_ASYSTENTA_B", 100):
             for tresc in (b"", b"x" * 101):
                 status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=tresc, naglowki={**self.naglowki, "Content-Type": "audio/webm"})

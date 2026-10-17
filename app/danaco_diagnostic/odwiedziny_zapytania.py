@@ -396,7 +396,7 @@ NAZWY_TYPOW_ZRODEL = {
 NAZWY_URZADZEN = {"komputer": "Komputer", "telefon": "Telefon", "tablet": "Tablet", "inne": "Inne"}
 OPISY_KODOW_HTTP = {
     "200": "ukryty plik z odpowiedzią zastępczą", "400": "złe żądanie", "401": "brak logowania", "403": "brak dostępu", "404": "nie znaleziono", "405": "niedozwolona metoda", "408": "przekroczony czas żądania",
-    "410": "usunięte", "413": "za duże żądanie", "429": "za dużo żądań", "500": "błąd serwera", "502": "błąd bramy", "503": "usługa niedostępna", "504": "brama bez odpowiedzi",
+    "410": "usunięte", "413": "za duże żądanie", "429": "za dużo żądań", "500": "błąd serwera", "502": "błąd serwera pośredniczącego", "503": "usługa niedostępna", "504": "serwer pośredniczący bez odpowiedzi",
 }
 
 

@@ -204,9 +204,9 @@ apiKeyHelper	Uruchamia własne polecenie, które podaje klucz do rozliczania prz
 awsAuthRefresh	Odświeża dane logowania do chmury Amazona.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
 awsCredentialExport	Pobiera dane logowania do chmury Amazona z polecenia.	Nie dotyczy naszych serwerów	Nie korzystamy z Amazona.
 forceLoginMethod	Wymusza jeden sposób logowania do programu.	Zostawić jak jest	Logujemy się abonamentem z plików kont; wymuszenie sposobu mogłoby zerwać start sesji przy odświeżaniu pliku.
-forceLoginGatewayUrl	Wskazuje adres bramy chmurowej, przez którą program ma się logować.	Nie dotyczy naszych serwerów	Nie używamy bramy chmurowej.
+forceLoginGatewayUrl	Wskazuje adres pośredniego serwera API w chmurze, przez który program ma się logować.	Nie dotyczy naszych serwerów	Nie używamy pośredniego serwera API w chmurze.
 forceLoginOrgUUID	Przypina logowanie do wskazanej organizacji.	Zostawić jak jest	Niepotrzebne przy kontach abonamentowych właściciela.
-gatewayInternalNetworks	Wskazuje sieci wewnętrzne, w których wolno używać bramy chmurowej.	Nie dotyczy naszych serwerów	Nie używamy bramy chmurowej.
+gatewayInternalNetworks	Wskazuje sieci wewnętrzne, w których wolno używać pośredniego serwera API w chmurze.	Nie dotyczy naszych serwerów	Nie używamy pośredniego serwera API w chmurze.
 gcpAuthRefresh	Odświeża dane logowania do chmury Google.	Nie dotyczy naszych serwerów	Korzystamy wyłącznie bezpośrednio z Anthropic, nie z chmury Google.
 otelHeadersHelper	Podaje zmienne nagłówki do wysyłania danych o działaniu programu do systemu monitoringu.	Zostawić jak jest	Wysyłanie takich danych jest wyłączone, więc nagłówki są niepotrzebne.
 autoUpdatesChannel	Wybiera kanał samoczynnych aktualizacji programu.	Zostawić jak jest	Samoczynne aktualizacje są wyłączone, a wersje przypina nasze narzędzie danaco-code-cli.

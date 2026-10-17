@@ -687,7 +687,7 @@ function asystObsluzZdarzenie(w, z) {
   }
 }
 
-/* Brama przed usługą przepuszcza żądania do 64 KB, więc tekst ekranu jest skracany, aż całość się zmieści. */
+/* Caddy przed usługą przepuszcza żądania do 64 KB, więc tekst ekranu jest skracany, aż całość się zmieści. */
 function asystTrescZapytania(pytanie, glos, zalaczniki) {
   const ekran = zrzutEkranu();
   const zbuduj = () => JSON.stringify({ pytanie, rozmowa: ASYST.rozmowa, glos, ekran, zalaczniki });

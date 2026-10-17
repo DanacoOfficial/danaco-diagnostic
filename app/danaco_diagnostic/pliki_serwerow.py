@@ -31,7 +31,7 @@ LIMIT_OPERACJI_S = 120
 LIMIT_TEKSTU_S = 60
 WAZNOSC_TOKENU_S = 60
 MAKS_TOKENOW = 20
-MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza brama Caddy (request_body max_size 4GB)
+MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza Caddy (request_body max_size 4GB)
 KOD_ODMOWY = 2
 OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "katalog-terminala", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
                                  "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj",

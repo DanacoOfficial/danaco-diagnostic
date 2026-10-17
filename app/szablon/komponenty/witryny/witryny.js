@@ -41,12 +41,12 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
   witryny: {
     witryna: "Adresy, pod którymi Caddy obsługuje witrynę, i plik konfiguracji, w którym jest zapisana.",
     cel: "Co Caddy robi z ruchem do witryny: przekazuje go do usługi (podany adres), serwuje pliki, odpowiada stałą treścią albo przekierowuje.",
-    certyfikat: "Do kiedy ważny jest certyfikat, który Caddy podaje klientom tej witryny. Odczytany z połączenia z bramą, więc to ten sam certyfikat, który widzi przeglądarka.",
+    certyfikat: "Do kiedy ważny jest certyfikat, który Caddy podaje klientom tej witryny. Odczytany z połączenia z Caddy, więc to ten sam certyfikat, który widzi przeglądarka.",
   },
 });
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
-  przeladujCaddy: "Sprawdza pliki ustawień poleceniem caddy validate na koncie usługi Caddy i dopiero wtedy każe bramie wczytać je od nowa, bez przerywania połączeń. Przy błędzie w plikach niczego nie przeładowuje. Wymaga potwierdzenia.",
+  przeladujCaddy: "Sprawdza pliki ustawień poleceniem caddy validate na koncie usługi Caddy i dopiero wtedy każe Caddy wczytać je od nowa, bez przerywania połączeń. Przy błędzie w plikach niczego nie przeładowuje. Wymaga potwierdzenia.",
 });
 
 KONTEKSTY_ZARZADZANIA["przeladuj-caddy"] = {
@@ -120,7 +120,7 @@ export function trescWitryny(ctx) {
   const w = wpisZarzadzania(ctx.nazwa + "|witryny");
   const d = w.dane;
   const { wstep } = wstepZarzadzania(ctx, "witryny", { bezPolaczenia: "Witryny są dostępne, gdy strona ma połączenie z usługą diagnostyki.", ladowanie: "Pobieram witryny i certyfikaty…" });
-  const przeladowanie = blok({ klucz: "witryny-przeladowanie", kicker: "Brama HTTPS", tytul: "Ustawienia Caddy" }, h("div", { klasa: "dostep-przyciski", klucz: "witryny|przyciski" }, witrynyLinkiPrzyciskSprawdzenia(ctx), przyciskPrzeladowaniaCaddy(ctx)),
+  const przeladowanie = blok({ klucz: "witryny-przeladowanie", kicker: "Serwer HTTPS", tytul: "Ustawienia Caddy" }, h("div", { klasa: "dostep-przyciski", klucz: "witryny|przyciski" }, witrynyLinkiPrzyciskSprawdzenia(ctx), przyciskPrzeladowaniaCaddy(ctx)),
     witrynyLinkiWynikSprawdzenia(ctx));
   if (!d) return { statystyki: [], tresc: [wstep, notatkaNapraw(ctx), przeladowanie] };
   const { witryny, certyfikaty, wygasajace, najblizsze, prog } = daneWitryn(ctx) || { witryny: [], certyfikaty: [], wygasajace: [], najblizsze: null, prog: PROG_WYGASANIA_CERTYFIKATU_DNI };
@@ -138,7 +138,7 @@ export function trescWitryny(ctx) {
   return {
     statystyki: [
       { etykieta: "Witryny", wartosc: String(witryny.length) },
-      { etykieta: "Certyfikaty", wartosc: String(certyfikaty.length), kontekst: "odczytane z bramy" },
+      { etykieta: "Certyfikaty", wartosc: String(certyfikaty.length), kontekst: "odczytane z Caddy" },
       {
         etykieta: "Najbliższe wygaśnięcie", wartosc: najblizsze === null ? null : (najblizsze < 0 ? "Wygasł" : String(najblizsze)), jednostka: najblizsze === null || najblizsze < 0 ? null : "dni",
         slowna: najblizsze !== null && najblizsze < 0, kontekst: najblizsze !== null && najblizsze < 0 ? ilosc(-najblizsze, "dzień", "dni", "dni") + " temu" : null,
@@ -154,7 +154,7 @@ export function trescWitryny(ctx) {
           grupy: [
             { wartosc: "wszystkie", tekst: "Wszystkie", liczba: witryny.length },
             { wartosc: "wygasajace", tekst: "Wygasają wkrótce", liczba: witryny.filter(filtr.wygasajace).length, opis: "Pokazuje witryny z certyfikatem, który wygasa w ciągu " + prog + " dni albo już wygasł." },
-            { wartosc: "bez-odczytu", tekst: "Bez odczytu", liczba: witryny.filter(filtr["bez-odczytu"]).length, opis: "Pokazuje witryny, których certyfikatu nie udało się odczytać z bramy." },
+            { wartosc: "bez-odczytu", tekst: "Bez odczytu", liczba: witryny.filter(filtr["bez-odczytu"]).length, opis: "Pokazuje witryny, których certyfikatu nie udało się odczytać z Caddy." },
             { wartosc: "bez-certyfikatu", tekst: "Bez certyfikatu", liczba: witryny.filter(filtr["bez-certyfikatu"]).length, opis: "Pokazuje witryny, które działają po HTTP albo mają adres, którego certyfikatu nie da się sprawdzić." },
           ],
         }),
@@ -254,7 +254,7 @@ function witrynyLinkiWynikSprawdzenia(ctx) {
   } else if (d) {
     const b = d.blad && typeof d.blad === "object" ? d.blad : {};
     const miejsce = sciezkaPoprawna(b.plik) ? elementSciezki(ctx.nazwa, b.plik, { rodzaj: "plik", etykieta: "plik z błędem w ustawieniach Caddy", klucz: "witryny-blad-caddy" }) : null;
-    tresc = komunikat("krytyczne", "Ustawienia Caddy zawierają błąd, więc przeładowanie zostanie wstrzymane, a brama działa dalej na poprzednich ustawieniach.", [
+    tresc = komunikat("krytyczne", "Ustawienia Caddy zawierają błąd, więc przeładowanie zostanie wstrzymane, a Caddy działa dalej na poprzednich ustawieniach.", [
       h("p", { klucz: "opis" }, b.wiersz ? h("strong", null, "Wiersz " + b.wiersz + (b.opis ? ": " : ".")) : null, b.opis ? zKropka(b.opis) : (b.wiersz ? null : "Przyczynę podaje komunikat Caddy poniżej.")),
       miejsce,
       b.tekst_caddy ? h("pre", { klasa: "blok-polecenia", klucz: "tekst", tabindex: "0", rola: "region", "aria-label": "Komunikat Caddy" }, b.tekst_caddy) : null,
@@ -286,7 +286,7 @@ export function witrynyLinkiPrzyciskTeraz(e) {
 export function witrynyLinkiPrzejsciaCelu(c) {
   if (c.typ !== "https") return [];
   return [
-    kolejnoscSerwerow().includes(c.serwer) ? witrynyLinkiOdnosnik({ klucz: "witryny-caddy", adres: adresObszaru(c.serwer, "witryny"), tekst: "Witryny Caddy", etykieta: "Witryny Caddy na serwerze " + c.serwer, opis: "Przechodzi do witryn bramy Caddy na serwerze " + c.serwer + ": pliki konfiguracji, certyfikaty i sprawdzenie ustawień." }) : null,
+    kolejnoscSerwerow().includes(c.serwer) ? witrynyLinkiOdnosnik({ klucz: "witryny-caddy", adres: adresObszaru(c.serwer, "witryny"), tekst: "Witryny Caddy", etykieta: "Witryny Caddy na serwerze " + c.serwer, opis: "Przechodzi do witryn Caddy na serwerze " + c.serwer + ": pliki konfiguracji, certyfikaty i sprawdzenie ustawień." }) : null,
     WITRYNY_LINKI_HOST.test(c.host || "") ? witrynyLinkiOdnosnik({ klucz: "odwiedziny", adres: adresOdwiedzin("przeglad", { witryna: c.host.toLowerCase() }), tekst: "Odwiedziny", etykieta: "Odwiedziny domeny " + c.host, opis: OPISY.zarzadzanie.przyciski.odwiedzinyWitryny }) : null,
   ];
 }

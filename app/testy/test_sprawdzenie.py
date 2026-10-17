@@ -69,7 +69,7 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         with mock.patch.object(sprawdzenie.kosz_wpisy, "korzen_dysku_danych", return_value=None):
             self.assertEqual(sprawdzenie._korzen_dysku_danych(self.u), [])
 
-    def test_skrypt_pomiaru_musi_byc_czytelny_dla_bramy(self) -> None:
+    def test_skrypt_pomiaru_musi_byc_czytelny_dla_caddy(self) -> None:
         plik = self.u.katalog_aplikacji / "pomiar" / "o.js"
         self.assertEqual(sprawdzenie._skrypt_pomiaru(self.u)[0], "BŁĄD")
         plik.parent.mkdir()

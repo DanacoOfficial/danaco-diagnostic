@@ -51,7 +51,7 @@ CLAUDE_CODE_ENVIRONMENT_RUNNER_VERSION	Zdalny uruchamiacz podaje swoją wersję,
 CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_MESSAGE	Ile stron PDF program może przeczytać w jednej wiadomości.	Zostawić domyślnie	Domyślny limit wystarcza.
 CLAUDE_CODE_FILE_READ_MAX_PDF_PAGES_PER_TURN	Ile stron PDF program może przeczytać w jednej turze.	Zostawić domyślnie	Domyślny limit wystarcza.
 CLAUDE_CODE_FORCE_WINDOWS_CREDMAN	Wymusza przechowywanie haseł w menedżerze poświadczeń systemu Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie, nie na Windows.
-CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR	Pozwala aplikacji nadrzędnej przekazać programowi hasło dostępu do bramy sieciowej.	Nie ustawiać — zakazane	Podmieniłoby logowanie sesji i groziło utratą dostępu na subskrypcji.
+CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR	Pozwala aplikacji nadrzędnej przekazać programowi hasło dostępu do pośredniego serwera API.	Nie ustawiać — zakazane	Podmieniłoby logowanie sesji i groziło utratą dostępu na subskrypcji.
 CLAUDE_CODE_HIDE_REPLY_SERVER_NAME	Ukrywa nazwę wewnętrznego serwera aplikacji w komunikatach o błędzie.	Nie ustawiać ręcznie	Ustawia to aplikacja, która uruchamia program.
 CLAUDE_CODE_HOST_AUTH_ENV_VAR	Wskazuje, w którym ustawieniu aplikacja nadrzędna przekazuje programowi dane logowania.	Nie ustawiać — zakazane	Program uznałby logowanie za prowadzone przez aplikację i pominąłby zapisane logowanie subskrypcją.
 CLAUDE_CODE_HOST_AUTH_REFRESH_TIMEOUT_MS	Określa, jak długo program czeka na odnowienie danych logowania od aplikacji nadrzędnej.	Nie dotyczy naszych serwerów	Nasze aplikacje nie odnawiają logowania przez aplikację nadrzędną.

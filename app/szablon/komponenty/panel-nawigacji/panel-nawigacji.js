@@ -28,7 +28,7 @@ export const OPISY_OBSZAROW_PANELU = {
   konta: "Konta systemowe i grupy.",
   zapora: "Stan zapory i jej reguły.",
   dzienniki: "Dziennik systemowy z filtrami.",
-  witryny: "Brama HTTPS i witryny serwera.",
+  witryny: "Caddy i witryny serwera.",
 };
 
 const PANEL_TELEFON = window.matchMedia("(max-width: 767px)");

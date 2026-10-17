@@ -313,7 +313,7 @@ class TestPracyPrzezApi(PodstawaApiTerminala):
         status, _, dane = self.json("POST", "/api/terminal/wejscie", {"id": identyfikator, "o": 0, "d": base64.b64encode(b"x" * (terminal.MAKS_WEJSCIE_B + 1)).decode()}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
         duze = base64.b64encode(b"x" * terminal.MAKS_WEJSCIE_B).decode()
-        self.assertLess(len(json.dumps({"id": identyfikator, "o": 0, "d": duze})), 64 * 1024, "pełne wejście musi mieścić się w limicie bramy Caddy")
+        self.assertLess(len(json.dumps({"id": identyfikator, "o": 0, "d": duze})), 64 * 1024, "pełne wejście musi mieścić się w limicie Caddy")
         status, _, dane = self.json("POST", "/api/terminal/wejscie", {"id": identyfikator, "o": 0, "d": "A" * 61_000}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
 

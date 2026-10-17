@@ -27,7 +27,7 @@ RODZAJE_MONTOWAN = {"volume": "wolumin", "bind": "katalog", "tmpfs": "pamiec"}
 
 
 def krytyczny(nazwa: str) -> bool:
-    """Czy nazwa kontenera wskazuje bazę danych, pocztę albo bramę (`krytyczne.KONTENERY_KRYTYCZNE`): okno potwierdzenia ostrzega wtedy o skutkach."""
+    """Czy nazwa kontenera wskazuje bazę danych, pocztę albo serwer HTTPS (`krytyczne.KONTENERY_KRYTYCZNE`): okno potwierdzenia ostrzega wtedy o skutkach."""
     return krytyczne.kontener(nazwa)
 
 

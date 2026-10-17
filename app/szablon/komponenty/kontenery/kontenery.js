@@ -205,8 +205,8 @@ Object.assign(OPISY.kolumny.kontenery, {
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
-  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia. Zatrzymanie kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
-  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia. Restart kontenera krytycznego (baza danych, poczta, brama) ma w oknie potwierdzenia opis skutku.",
+  zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia. Zatrzymanie kontenera krytycznego (baza danych, poczta, serwer HTTPS) ma w oknie potwierdzenia opis skutku.",
+  restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia. Restart kontenera krytycznego (baza danych, poczta, serwer HTTPS) ma w oknie potwierdzenia opis skutku.",
   usunKontener: "Usuwa kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Działający kontener jest najpierw zatrzymywany (prośba o zakończenie, po 10 sekundach wymuszenie). Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia, a okno potwierdzenia opisuje skutki.",
   wstrzymajKontener: "Zamraża programy w kontenerze bez ich zamykania; zajęta pamięć zostaje. Przycisk „Wznów” przywraca pracę od miejsca wstrzymania. Wymaga potwierdzenia.",
   wznowKontener: "Odmraża wstrzymany kontener: programy w nim ruszają od miejsca, w którym zostały wstrzymane. Wymaga potwierdzenia.",
@@ -387,7 +387,7 @@ export function panelKontenera(c, ctx) {
   const dziala = c.stan === "dziala";
   const wstrzymany = c.stan === "wstrzymany";
   const krytyczny = !!c.krytyczny;
-  const dopisek = krytyczny ? " To kontener krytyczny (baza danych, poczta albo brama): okno potwierdzenia opisze skutek." : "";
+  const dopisek = krytyczny ? " To kontener krytyczny (baza danych, poczta albo serwer HTTPS): okno potwierdzenia opisze skutek." : "";
   const zdanie = dziala ? "Możesz wstrzymać, zatrzymać albo uruchomić ponownie ten kontener, a także usunąć go (zostanie najpierw zatrzymany)."
     : (wstrzymany ? "Kontener jest wstrzymany: możesz go wznowić, zatrzymać albo usunąć." : "Możesz uruchomić ten kontener albo usunąć go na dobre.");
   const usuniecie = "Usunięcia nie da się cofnąć: kontener trzeba utworzyć od nowa z obrazu, a pliki zapisane tylko w nim przepadają.";

@@ -131,7 +131,7 @@ naruszona/dotyczy | proponowana naprawa | zgodność z rejestrem (tak / wariant)
 | A1-6 | W6 Sonnet 5-5 | Kod projektów, które wołają Code CLI: lex (`asystent.py`), lex-pl (`petla.py` `PROGRAM_CLAUDE`), e-kancelaria (`serwer.py:971`, `alarm_ekancelaria.py:44`, gałąź `funkcja-code-cli-miejsce`), Nexus 1.0 (`NEXUS_CLAUDE_BIN`, `nexus-cli.sh:87`, `config.py`), pilot (`mcp-eadmin.json:18`, hub), lynx-ai, console (`programy-konsoli.json`, PATH): jak przejść na miejsca bez wydań, co wymaga kodu |
 | A1-7 | W7 Sonnet 5-5 | Dokumentacja i porządek: README (standard katalogów) we wszystkich dotkniętych katalogach, `code-cli-config/README.md`, wykazy `/usr/local/{s,}bin`, `/etc/systemd/system`; dokumenty w `dokumentacja/danaco-code-cli-config/` (aktualność, „silnik” w tekstach); rejestr błędów (`audyt-2026-10-11/rejestr-bledow.md`) — uzupełnienie i reguły procesu |
 
-**Bramka A1 → A2 (koordynator):** scalenie raportów w tabelę „Plan naprawczy” (sekcja 6: ID N-nn, zadanie, właściciel, decyzje),
+**Warunek przejścia A1 → A2 (koordynator):** scalenie raportów w tabelę „Plan naprawczy” (sekcja 6: ID N-nn, zadanie, właściciel, decyzje),
 odrzucenie lub zamiana pozycji sprzecznych z rejestrem, ostateczna lista fazy 4 → jedno pytanie do właściciela (zgoda na
 listę). A2 rusza bez czekania na odpowiedź; faza 4 czeka.
 

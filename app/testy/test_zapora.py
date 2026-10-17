@@ -293,7 +293,7 @@ class TestUsunieciaReguly(PodstawaZapory):
         self.assertEqual(numery, sorted(numery, reverse=True))
         self.assertEqual(len(numery), len(cel["numery"]))
 
-    def test_port_bramy_ma_wysokie_ryzyko(self) -> None:
+    def test_port_caddy_ma_wysokie_ryzyko(self) -> None:
         self.assertEqual(self.przygotuj(z.USUN, self.cel("443/tcp"))["ryzyko"], "wysokie")
 
     def test_regula_z_komentarzem_ssh_na_innym_porcie_jest_usuwalna(self) -> None:

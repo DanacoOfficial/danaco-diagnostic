@@ -349,7 +349,7 @@ def sprawdz_konfiguracje_caddy(
     """Przed ponownym uruchomieniem Caddy sprawdza jego plik ustawień: z błędem usługa by nie wstała, a strony zniknęłyby.
 
     Gdy program nie jest rozpoznany jako Caddy albo nie ma w poleceniu pliku ustawień, sprawdzenie jest pominięte; przy `wymagane`
-    pominięcie jest odmową, bo operacja bez sprawdzenia mogłaby zepsuć działającą bramę."""
+    pominięcie jest odmową, bo operacja bez sprawdzenia mogłaby zepsuć działający Caddy."""
     wynik = walidacja_caddy(k, w)
     if wynik is None:
         if wymagane:

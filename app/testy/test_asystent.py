@@ -1006,7 +1006,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
             self.asystent.dodaj_zalacznik(None, "a.log", b"x")
         self.assertEqual(blad.exception.kod, "asystent-niedostepny")
 
-    def test_bramka_init_ostrzega_o_innym_modelu_i_serwerze_mcp_bez_polaczenia(self) -> None:
+    def test_kontrola_init_ostrzega_o_innym_modelu_i_serwerze_mcp_bez_polaczenia(self) -> None:
         init = wiersz(type="system", subtype="init", session_id="s", model="claude-sonnet-5", mcp_servers=[{"name": "danaco-programy", "status": "failed"}, {"name": "inny", "status": "connected"}])
         self.uruchamiacz.procesy = [ProcesProbny([init, tekst_delta("Gotowe."), wynik_ok("Gotowe.")])]
         self.zdarzenia()
@@ -1015,7 +1015,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertIn("serwer MCP danaco-programy ma stan failed", wpisy)
         self.assertNotIn("serwer MCP inny", wpisy)
 
-    def test_bramka_init_milczy_gdy_model_i_mcp_sa_poprawne(self) -> None:
+    def test_kontrola_init_milczy_gdy_model_i_mcp_sa_poprawne(self) -> None:
         init = wiersz(type="system", subtype="init", session_id="s", model="claude-opus-5-5", mcp_servers=[{"name": "danaco-programy", "status": "connected"}])
         self.uruchamiacz.procesy = [ProcesProbny([init, tekst_delta("Gotowe."), wynik_ok("Gotowe.")])]
         self.zdarzenia()

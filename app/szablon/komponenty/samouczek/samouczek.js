@@ -111,7 +111,7 @@ function terminalGrupySamouczka(st) {
     { etykieta: "Zajęte miejsce", polecenie: "df -h" }, { etykieta: "Zajęte i-węzły", polecenie: "df -ih" }, { etykieta: "Urządzenia blokowe", polecenie: "lsblk" },
     { etykieta: "Największe katalogi", polecenie: "sudo du -xh --max-depth=1 / | sort -h | tail -15" }] });
   grupy.push({ id: "siec", tytul: "Sieć", pozycje: [
-    { etykieta: "Adresy interfejsów", polecenie: "ip -br address" }, { etykieta: "Nasłuchujące porty", polecenie: "sudo ss -tulpn" }, { etykieta: "Trasa i brama", polecenie: "ip route" },
+    { etykieta: "Adresy interfejsów", polecenie: "ip -br address" }, { etykieta: "Nasłuchujące porty", polecenie: "sudo ss -tulpn" }, { etykieta: "Trasy sieciowe", polecenie: "ip route" },
     { etykieta: "Sprawdź połączenie", polecenie: "ping -c 3 1.1.1.1" }, { etykieta: "Nagłówki strony", polecenie: "curl -sI https://adres" }, { etykieta: "Zapytanie DNS", polecenie: "dig +short domena" },
     { etykieta: "Reguły zapory", polecenie: "sudo ufw status numbered" }].concat(tunele) });
   if (kontenerySa) {

@@ -19,7 +19,7 @@ function polaczenia(serwer, wszystkieDzialaja) {
     p("sshd", "Usługi sieciowe", "Serwer SSH tego serwera", "port 22", "ok", "port odpowiada", 1.1, null),
     p("dns", "Usługi sieciowe", "Rozwiązywanie nazw", "github.com", "ok", "github.com → 1 adr.", 11.8, null),
     p("github", "Usługi sieciowe", "GitHub (HTTPS)", "api.github.com:443", "ok", "api.github.com: HTTP 200", 43.4, null),
-    p("caddy", "Usługi sieciowe", "Brama HTTPS (Caddy)", "danaco-caddy.service, port 443", "ok", "usługa działa, port 443: port odpowiada", 0.2, null),
+    p("caddy", "Usługi sieciowe", "Serwer HTTPS (Caddy)", "danaco-caddy.service, port 443", "ok", "usługa działa, port 443: port odpowiada", 0.2, null),
   ].map((x) => Object.assign(x, { serwer }));
 }
 

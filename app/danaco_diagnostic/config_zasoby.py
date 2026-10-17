@@ -240,7 +240,7 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         return [{"akcja": "wdroz-dostepy", "serwer": s, "cel": {}, "tekst": f"Wdróż dostępy na {s}"}
                 for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
     if rodzaj == config_zmienne_danaco.RODZAJ:
-        # Programy czytają rejestr przy uruchomieniu; krok na każdym serwerze pobiera zmianę i uruchamia bramę ponownie, gdy rejestr jest nowszy niż jej proces.
+        # Programy czytają rejestr przy uruchomieniu; krok na każdym serwerze pobiera zmianę i uruchamia ponownie pośrednika kont modelu, gdy rejestr jest nowszy niż jego proces.
         return [{"akcja": "zastosuj-zmienne-danaco", "serwer": s, "cel": {"serwer": s}, "tekst": f"Zastosuj zmienne na {s}"}
                 for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
     if not opublikowano:
@@ -274,7 +274,7 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
     elif rodzaj == "hook-rules":
         komunikat += ". Silnik reguł czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
     elif rodzaj == config_zmienne_danaco.RODZAJ:
-        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu; bramę uruchamia ponownie krok „Zastosuj zmienne”."
+        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu; pośrednika kont modelu uruchamia ponownie krok „Zastosuj zmienne”."
     elif rodzaj == "dostepy":
         komunikat += ". Na serwerach nic się jeszcze nie zmieniło: skutki wdraża akcja „Wdróż dostępy”, osobno na każdym serwerze."
     else:

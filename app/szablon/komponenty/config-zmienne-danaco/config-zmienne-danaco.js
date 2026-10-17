@@ -108,7 +108,7 @@ function formularzZmiennych(dane, serwerZapisu) {
   przygotujZmienne(dane);
   const liczba = Object.keys(zmienioneZmienne(dane)).length;
   return [
-    komunikat("info", "Programy Code CLI czytają te zmienne przy każdym uruchomieniu, a brama przy starcie. Po zapisie krok „Zastosuj zmienne” pobiera zmianę na każdym serwerze i w razie potrzeby uruchamia bramę ponownie.", null),
+    komunikat("info", "Programy Code CLI czytają te zmienne przy każdym uruchomieniu, a pośrednik kont modelu przy starcie. Po zapisie krok „Zastosuj zmienne” pobiera zmianę na każdym serwerze i w razie potrzeby uruchamia ponownie pośrednika.", null),
     tabelaZmiennych(dane),
     blok({ klucz: "config-zmienne-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" },
       h("div", { klasa: "config-zmienne-danaco-przyciski", klucz: "zmienne|przyciski|" + stanZmiennych.numer },

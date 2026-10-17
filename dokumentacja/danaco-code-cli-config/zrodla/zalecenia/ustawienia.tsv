@@ -204,9 +204,9 @@ apiKeyHelper	zabronione			—	polecenie powłoki	Polecenie klucza API przestawi�
 awsAuthRefresh	nie_dotyczy			—	—	Odświeżanie poświadczeń Bedrock — używamy wyłącznie bezpośredniego API Anthropic.
 awsCredentialExport	nie_dotyczy			—	—	Poświadczenia Bedrock z polecenia — używamy wyłącznie bezpośredniego API Anthropic.
 forceLoginMethod	domyslna			—	claudeai|console|gateway	Logowanie to subskrypcja z pliku poświadczeń kont; wymuszenie metody mogłoby zerwać start sesji, gdy plik jest odświeżany.
-forceLoginGatewayUrl	nie_dotyczy			—	—	Brama chmurowa — używamy wyłącznie bezpośredniego API Anthropic.
+forceLoginGatewayUrl	nie_dotyczy			—	—	Pośredni serwer API w chmurze — używamy wyłącznie bezpośredniego API Anthropic.
 forceLoginOrgUUID	domyslna			—	UUID lub lista UUID	Przypięcie do organizacji niepotrzebne przy kontach subskrypcyjnych właściciela.
-gatewayInternalNetworks	nie_dotyczy			—	—	Sieci wewnętrzne bramy chmurowej — bramy nie używamy.
+gatewayInternalNetworks	nie_dotyczy			—	—	Sieci wewnętrzne pośredniego serwera API w chmurze — takiego serwera nie używamy.
 gcpAuthRefresh	nie_dotyczy			—	—	Odświeżanie poświadczeń Google Cloud/Vertex — używamy wyłącznie bezpośredniego API Anthropic.
 otelHeadersHelper	domyslna			—	polecenie powłoki	Telemetria OpenTelemetry jest wyłączona; polecenie nagłówków niepotrzebne.
 autoUpdatesChannel	domyslna			—	stable|latest	Autoaktualizacja wyłączona (DISABLE_AUTOUPDATER=1); wersje przypina danaco-code-cli.

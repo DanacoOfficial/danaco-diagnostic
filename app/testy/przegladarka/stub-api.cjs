@@ -871,7 +871,7 @@ function witrynyProbne() {
       witryna(["http://127.0.0.1:8079"], "Caddyfile", "odpowiedz", null, []),
       witryna(["app.example.pl", "www.example.pl"], "aplikacja.caddy", "proxy", "127.0.0.1:8100", [cert("app.example.pl", 9), cert("www.example.pl", 71)]),
       Object.assign(witryna(["stara.example.pl"], "stara.caddy", "pliki", null, [cert("stara.example.pl", -3)]), { katalog: "/srv/dane/projekt" }),
-      witryna(["poczta.example.pl"], "poczta.caddy", "przekierowanie", null, [cert("poczta.example.pl", 0, { stan: "blad", dni: null, wazny_do: null, wystawca: null, komunikat: "Brama nie podała certyfikatu (TimeoutError)." })]),
+      witryna(["poczta.example.pl"], "poczta.caddy", "przekierowanie", null, [cert("poczta.example.pl", 0, { stan: "blad", dni: null, wazny_do: null, wystawca: null, komunikat: "Caddy nie podał certyfikatu (TimeoutError)." })]),
       witryna(["zdrowa.example.pl"], "zdrowa.caddy", "proxy", "unix//run/zdrowa.sock", [cert("zdrowa.example.pl", 81)]),
     ],
     pobrano: iso0(0), prog_dni: 14,

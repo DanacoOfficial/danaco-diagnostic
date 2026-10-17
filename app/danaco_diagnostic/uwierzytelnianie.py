@@ -46,7 +46,7 @@ NAZWA_PLIKU_NONCE = "nonce"
 BEZCZYNNOSC_SESJI_S = 3600
 MAKS_SESJI = 10
 # Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt widoków, bez napraw i zapisów,
-# ważna bezwzględnie 24 h, wydawana wyłącznie usłudze bez bramy i adresu publicznego (staging, próba lokalna).
+# ważna bezwzględnie 24 h, wydawana wyłącznie usłudze bez gniazda Caddy i adresu publicznego (staging, próba lokalna).
 ROLA_WLASCICIEL = "wlasciciel"
 ROLA_DOWODY = "dowody"
 WAZNOSC_KONTA_PROBNEGO_S = 24 * 3600
@@ -503,11 +503,11 @@ class Uwierzytelnianie:
         return klucz
 
     def wydaj_konto_probne(self, zrodlo: str = "127.0.0.1") -> str:
-        """Klucz sesji konta próbnego (rola „dowody”, 24 h bez przedłużania). Tylko usługa bez bramy i bez adresu publicznego
+        """Klucz sesji konta próbnego (rola „dowody”, 24 h bez przedłużania). Tylko usługa bez gniazda Caddy i bez adresu publicznego
         (staging, próba lokalna): na produkcji odmawia, a żadna trasa HTTP ani polecenie programu tego nie wywołuje."""
         u = self.ustawienia
-        if u.adres_publiczny or u.gniazdo_bramy or getattr(u, "port_bramy", None):
-            raise BladAkcji("brak-dostepu", "Konto próbne działa tylko w usłudze próbnej bez bramy i adresu publicznego (staging).")
+        if u.adres_publiczny or u.gniazdo_caddy or getattr(u, "port_caddy", None):
+            raise BladAkcji("brak-dostepu", "Konto próbne działa tylko w usłudze próbnej bez gniazda Caddy i adresu publicznego (staging).")
         klucz = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()

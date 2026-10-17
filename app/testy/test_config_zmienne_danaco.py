@@ -38,7 +38,7 @@ class ZmienneDanaco(unittest.TestCase):
         wpisy = {w["nazwa"]: w for w in odczyt["zmienne"]}
         self.assertEqual(wpisy["DANACO_CODE_CLI_GATEWAY_PORT"]["efektywna"], 18480)
         self.assertFalse(wpisy["DANACO_CODE_CLI_GATEWAY_PORT"]["jawna"])
-        self.assertTrue(wpisy["DANACO_CODE_CLI_GATEWAY_PORT"]["brama"])
+        self.assertTrue(wpisy["DANACO_CODE_CLI_GATEWAY_PORT"]["posrednik"])
         self.assertEqual(wpisy["DANACO_CODE_CLI_HISTORY_LIMIT"]["efektywna"], 300)
 
     def test_kontrola_typow(self) -> None:
@@ -72,9 +72,9 @@ class ZmienneDanaco(unittest.TestCase):
         self.assertIsNone(json.loads(zm.pliki[zd.PLIK_ZASAD])[zd.ZAMROZENIE])
         self.assertEqual(json.loads(zm.pliki[zd.PLIK_ZASAD])["opis"], "zasady")
 
-    def test_zmienna_bramy_podnosi_uwagi_o_ponownym_uruchomieniu(self) -> None:
+    def test_zmienna_posrednika_podnosi_uwagi_o_ponownym_uruchomieniu(self) -> None:
         zm = zd.zbuduj_zmiane(None, None, {"rodzaj": zd.RODZAJ, "zmienne": {"DANACO_CODE_CLI_GATEWAY_EXCLUDING_STATUS_CODES": [401, 403]}})
-        self.assertTrue(any("Brama" in u for u in zm.uwagi))
+        self.assertTrue(any("Pośrednik kont modelu" in u for u in zm.uwagi))
 
     def test_odmowy(self) -> None:
         with self.assertRaises(BladAkcji):
@@ -112,7 +112,7 @@ class ZakresIAkcje(unittest.TestCase):
         self.assertTrue(all(k["akcja"] == "zastosuj-zmienne-danaco" for k in kroki))
         self.assertEqual([k["serwer"] for k in config_zasoby._nastepne(u, zd.RODZAJ, [], ["danaco-server", "danaco-nexus"], zd.IDENTYFIKATOR, False)], ["danaco-server"])
 
-    def test_zastosowanie_uruchamia_brame_tylko_gdy_rejestr_nowszy(self) -> None:
+    def test_zastosowanie_uruchamia_posrednika_tylko_gdy_rejestr_nowszy(self) -> None:
         plik = mock.Mock()
         plik.stat.return_value = SimpleNamespace(st_mtime=1000.0)
         korzen = mock.MagicMock()
@@ -120,11 +120,11 @@ class ZakresIAkcje(unittest.TestCase):
         u = SimpleNamespace(serwer="danaco-server", serwer_wydaje_polecenia=True, danaco_config=SimpleNamespace(korzen=korzen))
         with mock.patch.object(zd, "blokada_zapisu"), mock.patch.object(zd, "uruchom_poza_sandbox") as uruchom:
             uruchom.return_value = (0, "@2000\n")
-            self.assertEqual(zd.zastosuj(None, u)["szczegoly"]["brama"], "aktualna")
+            self.assertEqual(zd.zastosuj(None, u)["szczegoly"]["posrednik"], "aktualny")
             uruchom.return_value = None
             uruchom.side_effect = [(0, "@500\n"), (0, ""), (0, "active\n")]
-            self.assertEqual(zd.zastosuj(None, u)["szczegoly"]["brama"], "uruchomiona ponownie")
-            self.assertEqual(uruchom.call_args_list[-2].args[1], ["systemctl", "try-restart", zd.USLUGA_BRAMY])
+            self.assertEqual(zd.zastosuj(None, u)["szczegoly"]["posrednik"], "uruchomiony ponownie")
+            self.assertEqual(uruchom.call_args_list[-2].args[1], ["systemctl", "try-restart", zd.USLUGA_POSREDNIKA])
 
 
 if __name__ == "__main__":

@@ -51,7 +51,7 @@ PREFIKS_JEDNOSTKI = "danaco-diagnostic-terminal-"
 MAKS_NA_SESJE = 3
 MAKS_OGOLEM = 6
 # Zamknięcie po godzinie bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane tylko dlatego, że nikt nie pisze); ponowne połączenie strony ma dwie minuty
-# (uśpiony komputer, restart bramy), potem proces jest kończony; dobowy limit nie pozwala zostawić powłoki roota na wiele dni.
+# (uśpiony komputer, restart Caddy), potem proces jest kończony; dobowy limit nie pozwala zostawić powłoki roota na wiele dni.
 BEZCZYNNOSC_S = 3600
 PONOWNE_POLACZENIE_S = 120
 MAKS_CZAS_S = 12 * 3600

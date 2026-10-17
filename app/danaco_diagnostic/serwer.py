@@ -34,21 +34,21 @@ from .uwierzytelnianie import ROLA_DOWODY, BladAkcji
 
 MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
-# Brama Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
+# Caddy przepuszcza w tej trasie 12 MB (12 000 000 B); limit usługi jest mniejszy, więc odmowę zawsze daje usługa z czytelnym komunikatem.
 MAKS_TRESC_ZAPISU_B = 11 * 1000 * 1000
-# Brama Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
-# nagranie do rozpoznania ma w bramie osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie brama.
+# Caddy przepuszcza w trasach asystenta pytania i mowy 64 KB (65 536 B), więc pytanie z opisem ekranu musi się w tym zmieścić;
+# nagranie do rozpoznania ma w Caddy osobny limit 8 MB (8 000 000 B), a usługa przyjmuje mniej, żeby odmowę dawała ona, a nie Caddy.
 MAKS_TRESC_ASYSTENTA_B = 60 * 1000
-# Podgląd zmiany treści instrukcji, bloków i polityki serwera: ta sama granica bramy (64 KB); największy blok wspólny (zasady nexusa) ma 37 KB.
+# Podgląd zmiany treści instrukcji, bloków i polityki serwera: ta sama granica Caddy (64 KB); największy blok wspólny (zasady nexusa) ma 37 KB.
 MAKS_TRESC_KONFIGURACJI_B = 60 * 1000
 # Katalog startowy terminala w dzienniku odmów: tyle, ile pomieści ścieżka systemu (dłuższy i tak zostaje odrzucony).
 MAKS_KATALOG_W_DZIENNIKU = 4096
 # Pakowanie zaznaczonych: do dziennika akcji trafia początek listy nazw i ich liczba.
 MAKS_NAZW_W_DZIENNIKU = 50
-# Wpisanie do terminala: do 32 KiB bajtów w base64 w JSON, czyli poniżej 64 KB bramy Caddy.
+# Wpisanie do terminala: do 32 KiB bajtów w base64 w JSON, czyli poniżej granicy 64 KB w Caddy.
 MAKS_TRESC_TERMINALA_B = 60 * 1000
 MAKS_NAGRANIA_ASYSTENTA_B = asystent.MAKS_NAGRANIA_B
-# Plik dołączony do rozmowy z asystentem: do 5 MB; trasa wymaga w bramie Caddy osobnego limitu treści (jak nagranie), bo pozostałe mają 64 KB.
+# Plik dołączony do rozmowy z asystentem: do 5 MB; trasa wymaga w Caddy osobnego limitu treści (jak nagranie), bo pozostałe mają 64 KB.
 MAKS_ZALACZNIKA_ASYSTENTA_B = MAKS_ZALACZNIKA_B
 MAKS_ODRZUCANEJ_TRESCI_B = 3 * MAKS_ZALACZNIKA_B
 LIMIT_WYSYLANIA_S = 600
@@ -247,8 +247,8 @@ NAGLOWKI_STALE = (
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
 )
-# Usługa słucha na pętli zwrotnej i w tunelu, nigdy za bramą HTTP. Za bramą adres źródłowy to
-# 127.0.0.1 (brama), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
+# Usługa słucha na pętli zwrotnej i w tunelu, nigdy za serwerem pośredniczącym HTTP. Za nim adres źródłowy to
+# 127.0.0.1 (serwer pośredniczący), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
 NAGLOWKI_POSREDNIKA = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
 # Konto próbne (rola „dowody”, decyzja 28): odczyt widoków do dowodów i zrzutów, pomiar kroków aż do okna potwierdzenia; bez wykonania
 # napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
@@ -316,12 +316,12 @@ class Obsluga(BaseHTTPRequestHandler):
         return self.server.usluga  # type: ignore[attr-defined]
 
     @property
-    def brama(self) -> bool:
-        """Żądanie przyszło przez bramę HTTPS (Caddy) z internetu — bez wyjątków dla narzędzi lokalnych."""
-        return bool(getattr(self.server, "brama", False))
+    def przez_caddy(self) -> bool:
+        """Żądanie przyszło przez Caddy z internetu — bez wyjątków dla narzędzi lokalnych."""
+        return bool(getattr(self.server, "przez_caddy", False))
 
     def zrodlo(self) -> str:
-        if self.brama:
+        if self.przez_caddy:
             # Caddy zastępuje X-Forwarded-For od klienta własnym wpisem z adresem połączenia.
             pierwszy = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
             return pierwszy or "nieznany"
@@ -392,10 +392,10 @@ class Obsluga(BaseHTTPRequestHandler):
         """POST z przeglądarki wymaga dozwolonego Origin; bez Origin wolno tylko z 127.0.0.1 (curl, testy)."""
         origin = self.headers.get("Origin")
         if origin is None:
-            if self.brama or self.zrodlo() != "127.0.0.1":
+            if self.przez_caddy or self.zrodlo() != "127.0.0.1":
                 raise BladAkcji("zrodlo-niedozwolone", "To żądanie nie pochodzi ze strony diagnostyki.")
-        elif origin not in self._zrodla_strony() or (self.brama and origin == "null"):
-            # „null” wysyła plik otwarty z dysku, ale też obca strona w ramce z sandbox — przez bramę go nie przyjmujemy.
+        elif origin not in self._zrodla_strony() or (self.przez_caddy and origin == "null"):
+            # „null” wysyła plik otwarty z dysku, ale też obca strona w ramce z sandbox — przez Caddy go nie przyjmujemy.
             raise BladAkcji("zrodlo-niedozwolone", "To żądanie pochodzi z niedozwolonej strony.")
 
     # --- sesja logowania ------------------------------------------------------------------------
@@ -409,7 +409,7 @@ class Obsluga(BaseHTTPRequestHandler):
         """True przy ważnej sesji; False tylko dla narzędzi lokalnych (127.0.0.1 bez Origin i bez sesji).
         Każde inne żądanie bez ważnej sesji kończy się odmową `sesja-wygasla`."""
         klucz = self._klucz_sesji()
-        if not self.brama and klucz is None and self.headers.get("Origin") is None and self.zrodlo() == "127.0.0.1":
+        if not self.przez_caddy and klucz is None and self.headers.get("Origin") is None and self.zrodlo() == "127.0.0.1":
             return False
         if not self.usluga.ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", f"Logowanie i podgląd stanu działają przez serwer {self.usluga.ustawienia.serwer_akcji}.")
@@ -433,7 +433,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _stan(self, lokalny: bool) -> None:
         if lokalny:
-            if self.brama or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+            if self.przez_caddy or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
                 raise BladAkcji("zrodlo-niedozwolone", "Stan tego serwera odczytuje tylko drugi serwer.")
         else:
             self._zalogowany(aktywnosc=False)
@@ -457,7 +457,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, "szczegoly": szczegoly})
 
     def _strony_szczegoly_lokalne(self) -> None:
-        if self.brama or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
+        if self.przez_caddy or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
             raise BladAkcji("zrodlo-niedozwolone", "Szczegóły stron tego serwera odczytuje tylko drugi serwer.")
         self._json({"ok": True, "serwer": self.usluga.ustawienia.serwer, "szczegoly": self.usluga.monitor_stron.szczegoly(self._id_celu_stron())}, cors=False)
 
@@ -1803,11 +1803,11 @@ class Obsluga(BaseHTTPRequestHandler):
         return any(self.headers.get(naglowek) is not None for naglowek in NAGLOWKI_POSREDNIKA)
 
     def _odmowa_konta_probnego(self, sciezka: str) -> bool:
-        """Konto próbne (rola „dowody”) dostaje 403 poza `trasa_dla_dowodow` i zawsze przez bramę; odmowa trafia do dziennika usługi bez klucza."""
+        """Konto próbne (rola „dowody”) dostaje 403 poza `trasa_dla_dowodow` i zawsze przez Caddy; odmowa trafia do dziennika usługi bez klucza."""
         klucz = self._klucz_sesji()
         if klucz is None or self.usluga.uwierzytelnianie.rola_sesji(klucz) != ROLA_DOWODY:
             return False
-        if not self.brama and trasa_dla_dowodow(self.command, sciezka):
+        if not self.przez_caddy and trasa_dla_dowodow(self.command, sciezka):
             return False
         dziennik.ostrzezenie(f"konto próbne: odmowa {self.command} {sciezka}")
         self._blad("brak-dostepu", "Konto próbne (dowody) tylko odczytuje widoki; ta czynność wymaga logowania właściciela.")
@@ -1815,10 +1815,10 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _obsluz(self) -> None:
         sciezka = urlsplit(self.path).path
-        if self._przez_posrednika() and not self.brama:
+        if self._przez_posrednika() and not self.przez_caddy:
             self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez pośrednika HTTP.", cors=False)
             return
-        if self.brama and sciezka == "/api/wewnetrzne/akcja":
+        if self.przez_caddy and sciezka == "/api/wewnetrzne/akcja":
             self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
             return
         trasy = self._trasy()
@@ -1846,7 +1846,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._obsluz()
 
     def do_OPTIONS(self) -> None:
-        naglowki = [] if self._przez_posrednika() and not self.brama else self._naglowki_cors()
+        naglowki = [] if self._przez_posrednika() and not self.przez_caddy else self._naglowki_cors()
         if not naglowki:
             self._blad("zrodlo-niedozwolone", "To źródło nie ma dostępu do API.", cors=False)
             return
@@ -1868,9 +1868,9 @@ class SerwerHTTP(ThreadingHTTPServer):
     allow_reuse_address = True
     request_queue_size = 32
 
-    def __init__(self, adres: tuple[str, int], usluga: Any, brama: bool = False) -> None:
+    def __init__(self, adres: tuple[str, int], usluga: Any, przez_caddy: bool = False) -> None:
         self.usluga = usluga
-        self.brama = brama
+        self.przez_caddy = przez_caddy
         self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
         super().__init__(adres, Obsluga)
 
@@ -1897,15 +1897,15 @@ class SerwerHTTP(ThreadingHTTPServer):
 
 
 class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
-    """Brama przez gniazdo uniksowe: łączy się tylko Caddy (gniazdo 0660, grupa Caddy), więc nagłówkowi
-    X-Forwarded-For z bramy można ufać — proces lokalny bez tej grupy nie podszyje się pod adres z internetu."""
+    """Wejście Caddy przez gniazdo uniksowe: łączy się tylko Caddy (gniazdo 0660, grupa Caddy), więc nagłówkowi
+    X-Forwarded-For od Caddy można ufać — proces lokalny bez tej grupy nie podszyje się pod adres z internetu."""
 
     daemon_threads = True
     request_queue_size = 32
 
     def __init__(self, sciezka: Path, usluga: Any, grupa: str) -> None:
         self.usluga = usluga
-        self.brama = True
+        self.przez_caddy = True
         self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
         sciezka.unlink(missing_ok=True)
         super().__init__(str(sciezka), Obsluga)
@@ -1921,15 +1921,15 @@ class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
                 os.chown(sciezka, 0 if moze_zmieniac_wlasciciela() else -1, gid)
                 grupa_ustawiona = True
             except OSError as blad:
-                dziennik.ostrzezenie(f"Gniazdo bramy {sciezka}: nie udało się ustawić grupy „{grupa}” ({blad}); gniazdo zostaje 0600 "
+                dziennik.ostrzezenie(f"Gniazdo Caddy {sciezka}: nie udało się ustawić grupy „{grupa}” ({blad}); gniazdo zostaje 0600 "
                                      "i Caddy nie ma do niego dostępu — dodaj konto usługi do grupy (SupplementaryGroups).")
         elif grupa:
-            dziennik.ostrzezenie(f"Gniazdo bramy {sciezka}: grupa „{grupa}” nie istnieje; gniazdo zostaje 0600.")
+            dziennik.ostrzezenie(f"Gniazdo Caddy {sciezka}: grupa „{grupa}” nie istnieje; gniazdo zostaje 0600.")
         os.chmod(sciezka, 0o660 if grupa_ustawiona else 0o600)
 
     def get_request(self) -> tuple[Any, Any]:
         polaczenie, _ = self.socket.accept()
-        return polaczenie, ("brama", 0)
+        return polaczenie, ("caddy", 0)
 
     def process_request(self, request: Any, client_address: Any) -> None:
         if not self._limit.acquire(blocking=False):

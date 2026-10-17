@@ -121,7 +121,7 @@ OPISY_NAPRAW = {
     "uruchom-kontener": '{"kontener": "nazwa kontenera ze stanu"} — uruchomienie zatrzymanego kontenera',
     "zatrzymaj-kontener": '{"kontener": "nazwa kontenera ze stanu"} — zatrzymanie kontenera',
     "restartuj-kontener": '{"kontener": "nazwa kontenera ze stanu"} — ponowne uruchomienie kontenera',
-    "przeladuj-caddy": "{} — przeładowanie ustawień bramy Caddy po sprawdzeniu ich poprawności",
+    "przeladuj-caddy": "{} — przeładowanie ustawień Caddy po sprawdzeniu ich poprawności",
 }
 def przejmij_pozostalosci(katalog: Path, uid: int, gid: int) -> None:
     """Przekazuje kontu asystenta wpisy katalogu roboczego należące do innego konta (np. po zmianie `asystent.uzytkownik`
@@ -634,7 +634,7 @@ def limit_czasu(miejsce: PolecenieMiejsca) -> int:
 
 
 def sprawdz_init(init: dict[str, Any], oczekiwany_model: str | None) -> None:
-    """Bramka zdarzenia `system/init`: model spoza listy `availableModels` CLI zastępuje po cichu domyślnym, a serwer MCP bez połączenia to brak katalogu programów."""
+    """Kontrola zdarzenia `system/init`: model spoza listy `availableModels` CLI zastępuje po cichu domyślnym, a serwer MCP bez połączenia to brak katalogu programów."""
     model = init.get("model")
     if isinstance(model, str) and oczekiwany_model and model != oczekiwany_model:
         dziennik.ostrzezenie(f"asystent: proces działa na modelu {zamaskuj(model)}, a ustawienia wskazują {zamaskuj(oczekiwany_model)}")

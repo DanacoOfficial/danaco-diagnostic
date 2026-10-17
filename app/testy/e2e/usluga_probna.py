@@ -119,7 +119,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
         "serwer_akcji": dane["serwer"],
         # Dziennik akcji próby zostaje w jej katalogu: produkcyjny (katalog_logow) nie dostaje wpisów z testu.
         "wyjscie": str(katalog / "wyjscie"), "katalog_logow": None, "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
-        "port_bramy": None, "gniazdo_bramy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
+        "port_caddy": None, "gniazdo_caddy": None, "adres_publiczny": None, "haslo_modul": str(modul), "katalog_stanu": str(katalog / "stan"),
         "profil": str(katalog / "wlasciciel.json"), "email_wlasciciela": "wlasciciel@example.invalid",
         "poczta": {"serwer": "poczta.example.invalid", "port": 587, "nadawca": "noreply@example.invalid", "plik_hasla": str(katalog / "brak")},
     })

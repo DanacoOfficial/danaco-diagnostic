@@ -1,4 +1,4 @@
-"""Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez bramy i adresu publicznego."""
+"""Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez gniazda Caddy i adresu publicznego."""
 
 from danaco_diagnostic import serwer
 from danaco_diagnostic.uwierzytelnianie import BEZCZYNNOSC_SESJI_S, ROLA_DOWODY, ROLA_WLASCICIEL, WAZNOSC_KONTA_PROBNEGO_S, BladAkcji
@@ -8,8 +8,8 @@ from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 
 class KontoProbneUwierzytelnianie(PodstawaUwierzytelniania):
-    def test_odmowa_na_usludze_z_adresem_publicznym_albo_brama(self) -> None:
-        for ustawienia in ({"adres_publiczny": "https://diagnostyka.example.pl"}, {"gniazdo_bramy": str(self.katalog / "brama.sock")}):
+    def test_odmowa_na_usludze_z_adresem_publicznym_albo_gniazdem_caddy(self) -> None:
+        for ustawienia in ({"adres_publiczny": "https://diagnostyka.example.pl"}, {"gniazdo_caddy": str(self.katalog / "caddy.sock")}):
             with self.subTest(ustawienia=ustawienia), self.assertRaises(BladAkcji) as kontekst:
                 self.uwierzytelnianie(**ustawienia).wydaj_konto_probne()
             self.assertEqual(kontekst.exception.kod, "brak-dostepu")
