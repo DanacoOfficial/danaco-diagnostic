@@ -11,7 +11,7 @@ każdego serwera: /<serwer>/danaco-services/danaco-diagnostic/{app,data}, dzienn
   releases/rollback/  wydania.json: która wersja, kiedy i z jakim wynikiem testu była na produkcji
   environments/staging/  katalog roboczy próbnej usługi w czasie testu i wynik ostatniego testu (dziennik, zrzuty ekranu)
 
-Polecenia (konto admin; instalacja i staging przez sudo):
+Polecenia (konto danaco-official, dawne admin; instalacja i staging przez sudo):
   danaco-diagnostic-wydanie wydaj [--bez-przegladarki | --bez-testow] [--wyjscie <katalog>]
                                                          walidator interfejsu (zmiany od wersji z produkcji) → testy
                                                          jednostkowe → wersja → testy przeglądarkowe i staging
@@ -889,7 +889,7 @@ def main() -> None:
     polecenia.add_parser("opisz", help="odświeża wykaz w releases/README.md").set_defaults(funkcja=lambda _: opisz_wersje())
     argumenty = parser.parse_args()
     if os.geteuid() == 0:
-        blad("Uruchamiaj z konta admin (sudo jest wołane tam, gdzie trzeba).")
+        blad("Uruchamiaj z konta danaco-official (dawne admin; sudo jest wołane tam, gdzie trzeba).")
     argumenty.funkcja(argumenty)
 
 

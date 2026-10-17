@@ -537,7 +537,7 @@ a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format par
 (`/_o.js` i `/_o`) jest konfigurowana poza programem, w plikach Caddy obu serwerów.
 
 ## Instalacja i aktualizacja
-Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto admin, czyste repozytorium):
+Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto danaco-official, dawne admin, czyste repozytorium):
 testy → wersja przyrostowa w `/danaco-server/danaco-projects/danaco-diagnostic/releases/<commit>` → staging
 (`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`; testy i staging idą przez SSH na danaco-nexus, gdzie jest
 Chromium) → instalacja na danaco-server
