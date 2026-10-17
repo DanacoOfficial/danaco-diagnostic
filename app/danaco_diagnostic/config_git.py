@@ -39,7 +39,7 @@ UKLAD_DAWNY = "dawny"
 # Układ kont (decyzja Danaco Official 17.10.2026): konfiguracja konta w `danaco-users-config/<konto>-config/` (te same pliki co układ nowy);
 # identyfikator miejsca `projekt/miejsce` podaje pole `miejsce` w `profile.json`. Indeks czyta katalogi przy każdym odświeżeniu (`odswiez_konta`).
 KATALOG_KONT = "danaco-users-config"
-WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/(danaco-[a-z0-9-]+-config)/(.+)$")
+WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/(danaco-[a-z0-9-]+-config(?:/[a-z0-9-]+)?)/(.+)$")
 _konta: dict[str, str] = {}
 _korzen_kont: list[str] = []
 
@@ -50,13 +50,17 @@ def odswiez_konta(korzen: "os.PathLike[str] | str") -> dict[str, str]:
     from pathlib import Path
 
     wynik: dict[str, str] = {}
-    for plik in sorted((Path(korzen) / KATALOG_KONT).glob("danaco-*-config/profile.json")):
+    kont = Path(korzen) / KATALOG_KONT
+    # Jedna konfiguracja w katalogu konta albo kilka zastosowań w jego podkatalogach (`<konto>-config/<zastosowanie>/`, bez `sources/`).
+    pliki = list(kont.glob("danaco-*-config/profile.json")) + [p for p in kont.glob("danaco-*-config/*/profile.json") if p.parent.name != "sources"]
+    for plik in sorted(pliki):
         try:
             dane = json.loads(plik.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(dane, dict) and isinstance(dane.get("miejsce"), str) and isinstance(dane.get("konto"), str) and dane["konto"] + "-config" == plik.parent.name:
-            wynik.setdefault(dane["miejsce"], plik.parent.name)
+        katalog_konta = plik.parent if plik.parent.parent == kont else plik.parent.parent
+        if isinstance(dane, dict) and isinstance(dane.get("miejsce"), str) and isinstance(dane.get("konto"), str) and dane["konto"] + "-config" == katalog_konta.name:
+            wynik.setdefault(dane["miejsce"], str(plik.parent.relative_to(kont)))
     _konta.clear()
     _konta.update(wynik)
     _korzen_kont[:] = [str(korzen)]
@@ -200,11 +204,14 @@ def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     if konto is not None:
         if not _konta and _korzen_kont:
             odswiez_konta(_korzen_kont[0])
-        identyfikator = next((i for i, k in _konta.items() if k == konto.group(1)), None)
-        if identyfikator is None:
+        # Najdłuższy pasujący katalog konfiguracji (zastosowanie w podkatalogu konta ma pierwszeństwo przed samym katalogiem konta).
+        reszta = sciezka[len(KATALOG_KONT) + 1:]
+        trafienia = sorted(((k, i) for i, k in _konta.items() if reszta.startswith(k + "/")), key=lambda x: len(x[0]), reverse=True)
+        if not trafienia:
             return None
+        katalog, identyfikator = trafienia[0]
         projekt, _, miejsce = identyfikator.partition("/")
-        return projekt, miejsce, UKLAD_NOWY, konto.group(2)
+        return projekt, miejsce, UKLAD_NOWY, reszta[len(katalog) + 1:]
     dopasowanie = WZOR_PLIKU_MIEJSCA.match(sciezka)
     if dopasowanie is None:
         return None

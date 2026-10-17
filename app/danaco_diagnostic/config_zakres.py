@@ -39,7 +39,7 @@ MAKS_MIEJSC_W_ZAKRESIE = 12
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 WZOR_NAZWY = re.compile(rf"^{NAZWA}\Z")
 # Katalog miejsca: układ projektów albo układ kont (`danaco-users-config/<konto>-config`, decyzja Danaco Official 17.10.2026).
-KATALOG_MIEJSCA = rf"(?:{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/{NAZWA}|danaco-users-config/danaco-{NAZWA}-config)"
+KATALOG_MIEJSCA = rf"(?:{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/{NAZWA}|danaco-users-config/danaco-{NAZWA}-config(?:/{NAZWA})?)"
 KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
 
 # Źródła bloków generowanych i dowiązanych: jawna lista trzech plików poza `danaco-system-prompt-config` (zasady serwerów i instrukcja właściciela nexusa).
@@ -49,12 +49,12 @@ ZRODLA_BLOKOW = (
     f"{KATALOG_CODE_CLI}/managed/danaco-nexus/danaco-official-instructions.md",
 )
 # Kopie wejść składania w źródłach kont, dopisywane przez panel do zmiany miejsca konta (tylko brakujące); dozwolone przy każdym rodzaju zmiany.
-WZOR_ZRODLA_KONTA = re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/sources/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\Z")
+WZOR_ZRODLA_KONTA = re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\Z")
 DOZWOLONE = {
     "instrukcja": (
         re.compile(rf"^{KATALOG_INSTRUKCJI}/[a-z0-9-]+\.md\Z"),
-        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/sources/{KATALOG_PROMPT}/(?:{NAZWA}/)+{NAZWA}\.md\Z"),
-        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/sources/danaco-server-config/rules/session-rules/{NAZWA}\.md\Z"),
+        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/{KATALOG_PROMPT}/(?:{NAZWA}/)+{NAZWA}\.md\Z"),
+        re.compile(rf"^danaco-users-config/danaco-{NAZWA}-config/(?:{NAZWA}/)?sources/danaco-server-config/rules/session-rules/{NAZWA}\.md\Z"),
         re.compile(rf"^{KATALOG_MIEJSCA}/instrukcja\.json\Z"),
     ),
     "blok": (

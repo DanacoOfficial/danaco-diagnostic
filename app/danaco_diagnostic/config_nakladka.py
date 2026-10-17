@@ -61,9 +61,10 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
             # Układ kont: katalog konta kopiowany w całości (z sources/), pozostałe konta jako dowiązania; pliki kandydata trafiają do kopii konta.
             konta_kopii = korzen_kopii / config_git.KATALOG_KONT
             konta_kopii.mkdir()
+            katalog_konta = konto.split("/")[0]  # zastosowanie w podkatalogu konta: kopiowany cały katalog konta
             for wpis in (repozytorium.parent / config_git.KATALOG_KONT).iterdir():
-                if wpis.name == konto:
-                    shutil.copytree(wpis, konta_kopii / konto, symlinks=True)
+                if wpis.name == katalog_konta:
+                    shutil.copytree(wpis, konta_kopii / katalog_konta, symlinks=True)
                 else:
                     (konta_kopii / wpis.name).symlink_to(wpis)
             for wpis in repozytorium.iterdir():
