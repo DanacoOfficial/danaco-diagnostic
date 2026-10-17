@@ -77,7 +77,7 @@ def pliki_repozytorium() -> dict[str, str]:
                                                                              "danaco-diagnostic-service ALL=(admin) NOPASSWD: DANACO_DIAGNOSTIC_SSH\n")
         pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/26-danaco-remote.conf"] = (
             "AllowUsers danaco-diagnostic-remote\n\nMatch User danaco-diagnostic-remote\n    ForceCommand /usr/local/sbin/danaco-remote-command\n\n"
-            "Match User danaco-e-kancelaria-mon-remote\n    ForceCommand /usr/sbin/nologin\n")
+            "Match User danaco-ekancelaria-mon-remote\n    ForceCommand /usr/sbin/nologin\n")
         pliki[f"{P}/diagnostic/{katalog}/ustawienia.json"] = ustawienia_serwera(serwer, inny)
         pliki[f"{P}/diagnostic/{katalog}/ssh_config"] = f"Host {inny}\n    HostName 10.10.0.9\n    User danaco-agent\n    IdentityFile /etc/danaco/secrets/servers/danaco-agent-{inny}\n"
     return pliki
@@ -99,7 +99,7 @@ class TestModelu(unittest.TestCase):
         self.assertEqual([k.id for k in m.terminal.konsole if k.wlaczona], ["bash", "pwsh", "node"])
         self.assertEqual({a.id: a.konto for a in m.automaty}, {
             "diagnostic": "danaco-diagnostic-remote", "password": "danaco-password-remote", "official-accounts": "danaco-official-accounts-remote",
-            "drift-check": "danaco-config-remote", "e-kancelaria-monitor": "danaco-e-kancelaria-mon-remote"})
+            "drift-check": "danaco-config-remote", "e-kancelaria-monitor": "danaco-ekancelaria-mon-remote"})
         self.assertNotIn('"admin"', json.dumps(STARTOWY))
         self.assertTrue(all(len(k.nazwa) <= 32 for k in m.konta_techniczne), "nazwa konta Linuksa ma najwyżej 32 znaki")
 
@@ -110,7 +110,7 @@ class TestModelu(unittest.TestCase):
                                                                                             "danaco-diagnostic-remote", "danaco-nexus", "danaco-diagnostic-remote"))
         self.assertEqual(k.opcje, 'restrict,from="{siec:vrack-danaco-server}"', "polecenie wymusza sshd (ForceCommand), nie command=; adres z networks.tsv")
         monitor = klucze["e-kancelaria-monitor-danaco-nexus-danaco-server"]
-        self.assertEqual((monitor.wlasciciel, monitor.cel_konto), ("root", "danaco-e-kancelaria-mon-remote"))
+        self.assertEqual((monitor.wlasciciel, monitor.cel_konto), ("root", "danaco-ekancelaria-mon-remote"))
         self.assertEqual(monitor.opcje, 'restrict,port-forwarding,permitopen="127.0.0.1:3500",permitopen="127.0.0.1:8792",from="{siec:vrack-danaco-nexus}"')
         self.assertEqual(len([i for i in klucze if i.startswith("e-kancelaria-monitor-")]), 1)
 
@@ -195,7 +195,7 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn("nexus\tdanaco-diagnostic-remote\t1062\t1062\t\twejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; "
                       "decyzja Danaco Official 16.10.2026: automaty bez konta admin i danaco-agent)\tprogram\t"
                       "dom=/danaco-nexus/danaco-services/danaco-diagnostic/remote,mechaniczny,ssh-wymuszone", wiersze, "wiersz jak na gałęzi admin-konta-techniczne")
-        self.assertEqual([w.split("\t")[0] for w in wiersze if "\tdanaco-e-kancelaria-mon-remote\t" in w], ["server"])
+        self.assertEqual([w.split("\t")[0] for w in wiersze if "\tdanaco-ekancelaria-mon-remote\t" in w], ["server"])
         self.assertIn("server\tdanaco-agent\t1002", s.pliki["danaco-users-config/accounts.tsv"])
 
     def test_istniejacy_wiersz_konta_i_rownowazne_sudoers_zostaja(self) -> None:
@@ -261,19 +261,19 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn("danaco-password-remote ALL=(root) NOPASSWD: /usr/local/sbin/danaco-password receive\n", sudoers)
         self.assertIn("danaco-official-accounts-remote ALL=(root) NOPASSWD: /usr/local/sbin/danaco-official-accounts apply [1-9]\n",
                       s.pliki[f"{P}/accounts/server/sudoers.d/danaco-official-accounts-remote"], "re:[1-9] jako klasa znaków sudoers")
-        self.assertNotIn(f"{P}/accounts/nexus/sudoers.d/danaco-e-kancelaria-mon-remote", s.pliki, "konto bez poleceń sudo nie dostaje pliku")
+        self.assertNotIn(f"{P}/accounts/nexus/sudoers.d/danaco-ekancelaria-mon-remote", s.pliki, "konto bez poleceń sudo nie dostaje pliku")
         manifest = s.pliki[f"{P}/deploy/manifest.tsv"].splitlines()
         self.assertIn("nexus\taccounts/nexus/sudoers.d/danaco-password-remote\t/etc/sudoers.d/danaco-password-remote\tcopy", manifest)
         self.assertIn("server\tdiagnostic/server/ssh_config-danaco-official\t/etc/danaco/diagnostic/ssh_config-danaco-official\tcopy", manifest)
         self.assertEqual(len(manifest), len(set(manifest)))
         zdalne = s.pliki[f"{P}/accounts/server/ssh/sshd_config.d/26-danaco-remote.conf"].splitlines()
-        self.assertEqual(zdalne[0], "AllowUsers danaco-diagnostic-remote danaco-password-remote danaco-official-accounts-remote danaco-config-remote danaco-e-kancelaria-mon-remote")
+        self.assertEqual(zdalne[0], "AllowUsers danaco-diagnostic-remote danaco-password-remote danaco-official-accounts-remote danaco-config-remote danaco-ekancelaria-mon-remote")
         self.assertEqual(zdalne[2], "Match User danaco-diagnostic-remote,danaco-password-remote,danaco-official-accounts-remote,danaco-config-remote")
-        self.assertIn("Match User danaco-e-kancelaria-mon-remote", zdalne, "konto tunelu ma własny blok bez ForceCommand danaco-remote-command")
+        self.assertIn("Match User danaco-ekancelaria-mon-remote", zdalne, "konto tunelu ma własny blok bez ForceCommand danaco-remote-command")
         self.assertNotIn("danaco-official", zdalne[0].split())
         allow = s.pliki[f"{P}/accounts/server/ssh/sshd_config.d/20-danaco-access.conf"].splitlines()[1].split()
         self.assertEqual(allow, ["AllowUsers", "admin", "danaco-agent", "danaco-official", "danaco-diagnostic-agent"])
-        self.assertNotIn("danaco-e-kancelaria-mon-remote", s.pliki[f"{P}/accounts/nexus/ssh/sshd_config.d/26-danaco-remote.conf"].splitlines()[0], "monitor tylko na danaco-server")
+        self.assertNotIn("danaco-ekancelaria-mon-remote", s.pliki[f"{P}/accounts/nexus/ssh/sshd_config.d/26-danaco-remote.conf"].splitlines()[0], "monitor tylko na danaco-server")
 
     def test_ssh_config_wlasciciela(self) -> None:
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
@@ -300,7 +300,7 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn("konto_ssh_hasla: danaco-password-remote\n", s.pliki[f"{P}/guards/accounts.conf"])
         self.assertIn("zawsze_odblokowane: danaco-pilot\n", s.pliki[f"{P}/guards/accounts.conf"])
         self.assertIn('KONTO_POLACZEN = "danaco-official-accounts-remote"  # konto połączeń\n', s.pliki[f"{P}/bin/danaco-official-accounts"], "komentarz zostaje")
-        self.assertIn("Environment=MONITOR_SSH_UZYTKOWNIK=danaco-e-kancelaria-mon-remote", s.pliki[f"{P}/systemd/nexus/danaco-e-kancelaria/danaco-e-kancelaria-external-monitor.service"])
+        self.assertIn("Environment=MONITOR_SSH_UZYTKOWNIK=danaco-ekancelaria-mon-remote", s.pliki[f"{P}/systemd/nexus/danaco-e-kancelaria/danaco-e-kancelaria-external-monitor.service"])
         self.assertIn("danaco-diagnostic-service ALL=(danaco-diagnostic-agent) NOPASSWD: DANACO_DIAGNOSTIC_ASYSTENT", s.pliki[f"{P}/accounts/server/sudoers.d/danaco-diagnostic-service"])
         profil = json.loads(s.pliki["danaco-users-config/danaco-diagnostic-agent-config/profile.json"])
         self.assertEqual((profil["konto"], profil["zawsze_odblokowane"], profil["terytorium"]["komputer"]), ("danaco-diagnostic-agent", True, True))
@@ -359,7 +359,7 @@ class TestSkutkow(unittest.TestCase):
         s = zbuduj(self.m, pliki, publiczne)
         self.assertIn(wiersz + "\n", s.pliki["danaco-users-config/ssh/keys.tsv"])
         self.assertNotIn(f"danaco-users-config/ssh/keys/{monitor}.pub", s.pliki)
-        self.assertIn(f"server\tdanaco-e-kancelaria-mon-remote\t{monitor}\t", s.pliki["danaco-users-config/ssh/authorized-keys.tsv"])
+        self.assertIn(f"server\tdanaco-ekancelaria-mon-remote\t{monitor}\t", s.pliki["danaco-users-config/ssh/authorized-keys.tsv"])
 
     def test_polecenia_kont_technicznych_z_ekranu(self) -> None:
         nowe = dostepy.sprawdz_polecenia(self.m, [
@@ -528,7 +528,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertEqual((d["zrodlo"], d["zapisany"], d["serwer"]), ("wartosci-startowe", False, "danaco-nexus"))
         self.assertEqual(d["wybory"]["automaty"]["diagnostic"], "danaco-diagnostic-remote")
         self.assertTrue(all(k["stan"] == "do-wygenerowania" for k in d["klucze"]))
-        self.assertIn("danaco-e-kancelaria-mon-remote", [k["nazwa"] for k in d["konta_techniczne"]])
+        self.assertIn("danaco-ekancelaria-mon-remote", [k["nazwa"] for k in d["konta_techniczne"]])
 
     def test_podglad_pokazuje_klucze_do_wygenerowania_i_nic_nie_zapisuje(self) -> None:
         wynik = self.podglad(zmiany={"terminal": {"konsole": {"python": True}}})

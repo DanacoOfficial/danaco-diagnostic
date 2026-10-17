@@ -164,7 +164,7 @@ Kroki:
 4. Dopisanie wspólnego klucza `danaco-agent@danaco-official-pc` na komputerze, jeśli go tam jeszcze nie ma (właściciel, PowerShell jako administrator).
 
 ## 6. Do decyzji i do uzgodnienia
-- **Nazwa konta monitora:** `danaco-e-kancelaria-mon-remote` (30 znaków). Potwierdzone przez konta-straznik-readme; jest już na gałęzi `admin-konta-techniczne` (ec7067f3).
+- **Nazwa konta monitora:** `danaco-ekancelaria-mon-remote` (29 znaków; tak nazywa się konto w danaco-users-config/accounts.tsv i na danaco-server).
 - **`networks.tsv` i `hosts.tsv`** jeszcze nie ma w danaco-config (dopisuje je klucze-grupy w etapie 2); bez nich podgląd odmawia, bo opcje kluczy odwołują się do sieci.
 - **ACL wspólnego klucza B** ustawia generator `danaco-ssh-keys-deploy` (etap 2 klucze-grupy); straż `pc_admin_connect` czyta `pc-access.tsv` po kolumnach serwer, konto, klucz (też etap 2).
 - **Asystent jako `danaco-diagnostic-agent` (D13):**

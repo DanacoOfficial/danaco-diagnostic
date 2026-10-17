@@ -199,7 +199,7 @@
       ]
     },
     {
-      "nazwa": "danaco-e-kancelaria-mon-remote",
+      "nazwa": "danaco-ekancelaria-mon-remote",
       "uid": 1066,
       "opis": "monitor e-kancelarii z danaco-nexus: tylko tunel do portow strony i API (G8)",
       "dom": "/{serwer}/danaco-services/danaco-e-kancelaria-monitor/remote",
@@ -289,7 +289,7 @@
       "opis": "Tunel z danaco-nexus do strony i API e-kancelarii na danaco-server.",
       "konto_zrodla": "root",
       "przedrostek_klucza": "e-kancelaria-monitor",
-      "konto": "danaco-e-kancelaria-mon-remote",
+      "konto": "danaco-ekancelaria-mon-remote",
       "kierunki": [
         [
           "danaco-nexus",
