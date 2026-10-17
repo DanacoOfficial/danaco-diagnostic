@@ -324,7 +324,7 @@ class TestSkutkow(unittest.TestCase):
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
         for sciezka in s.pliki:
             config_zakres.sprawdz_sciezke("dostepy", sciezka)
-        for zla in (f"{P}/secrets/x", f"{P}/accounts/../secrets/x", "/etc/passwd", f"danaco-users-config/ssh/keys/../../x.pub"):
+        for zla in (f"{P}/secrets/x", f"{P}/accounts/../secrets/x", "/etc/passwd", "danaco-users-config/ssh/keys/../../x.pub"):
             with self.subTest(zla=zla), self.assertRaises(BladAkcji):
                 config_zakres.sprawdz_sciezke("dostepy", zla)
 
