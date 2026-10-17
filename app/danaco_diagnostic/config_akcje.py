@@ -152,8 +152,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania) i uruchomi danaco-code-cli apply-variables: harmonogram i włączenie "
              "automatu wersji, przejęcie kopii aplikacji, składanie po zmianie oraz ponowne uruchomienie jednostek wskazanych w polu „wykonanie” zmienionych zmiennych.",
              *([f"Polecenie trafi na serwer {cel['serwer']} kanałem panelu z serwera {serwer}; brak połączenia da alarm."] if cel["serwer"] != serwer else []),
-             "Ponowne uruchomienie jednostki (np. pośrednika kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
-            "srednie", "apply-variables przełącza jednostki systemd i może ponownie uruchomić pośrednika kont modelu na kilka sekund.", "tak",
+             "Ponowne uruchomienie jednostki (np. proxy kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
+            "srednie", "apply-variables przełącza jednostki systemd i może ponownie uruchomić proxy kont modelu na kilka sekund.", "tak",
             "Cofnięcie zmiany zmiennych w historii zmian (zastosuje się samo).",
             [("Serwer", cel["serwer"]), ("Rejestr", config_zmienne_danaco.PLIK_ZMIENNYCH), ("Zasady wydań", config_zmienne_danaco.PLIK_ZASAD)],
         )

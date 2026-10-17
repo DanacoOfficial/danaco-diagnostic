@@ -40,7 +40,7 @@ w `README.md` katalogu diagnostyki.
 | `jednostki.py` | wspólne dla usług i zadań zaplanowanych: poprawność nazwy jednostki systemd (według rodzaju), odczyt `systemctl show` i czekanie na stan | admin | tak |
 | `zarzadzanie_uslugami.py` | ochrona usług, działania według stanu, zależności, dziennik i wykonanie akcji na jednostkach systemd | admin | tak |
 | `kontenery.py` | kontenery Docker (API przez gniazdo) | admin | tak |
-| `maszyny.py` | strefy środowisk: stan, uruchomienie (start w tle, jeden na strefę), pobranie wyników i zatrzymanie gniazda przez pośrednika | admin | tak |
+| `maszyny.py` | strefy środowisk: stan, uruchomienie (start w tle, jeden na strefę), pobranie wyników i zatrzymanie gniazda przez brokera stref | admin | tak |
 | `wyniki_maszyn.py` | pobranie wyników maszyny uruchomionej z tej strony: archiwum w `data/wyniki-maszyn/` i jednorazowy link | admin | tak |
 | `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci | admin | tak |
 | `wireguard.py` | odczyt interfejsu WireGuard przez generic netlink (bez narzędzia `wg`, bez kluczy) | admin | tak |

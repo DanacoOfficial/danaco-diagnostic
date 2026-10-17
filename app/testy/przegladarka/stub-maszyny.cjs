@@ -1,6 +1,6 @@
 // Woluminy kontenerów i wyniki maszyn wirtualnych w serwerze próbnym API: odczyt „kontenery-montowania” (montowania wyliczone z kontenerów
 // stanu) oraz pobranie wyników maszyny (POST /api/maszyny/wyniki wydaje jednorazowy token, GET /api/maszyny/wyniki/plik?t=… oddaje archiwum).
-// Warianty: scenariusz.maszyny_wyniki = "blad" (odmowa pośrednika), "wolne" (odpowiedź po 700 ms); scenariusz.montowania = "blad" (odczyt kończy się błędem).
+// Warianty: scenariusz.maszyny_wyniki = "blad" (odmowa brokera), "wolne" (odpowiedź po 700 ms); scenariusz.montowania = "blad" (odczyt kończy się błędem).
 const ARCHIWUM = Buffer.concat([Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0x03]), Buffer.from("wyniki próbne")]);
 const tokeny = new Map();
 let numer = 0;

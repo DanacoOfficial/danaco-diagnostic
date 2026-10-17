@@ -129,7 +129,7 @@ class TestUruchomieniaMaszyny(PodstawaMaszyn):
             self.przygotuj("uruchom-maszyne", {"strefa": "linux"})
         self.assertEqual(kontekst.exception.komunikat, maszyny.BRAK_STREF)
 
-    def test_niedostepny_posrednik_to_blad_wykonania(self) -> None:
+    def test_niedostepny_broker_to_blad_wykonania(self) -> None:
         maszyny.odczytaj_strefy.side_effect = maszyny.BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska) nie działa.")
         self.assertEqual(self.kod_bledu(self.przygotuj, "uruchom-maszyne", {"strefa": "linux"}), "blad-wykonania")
 

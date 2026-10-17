@@ -57,7 +57,7 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 
 ## Z40 — odmowa zapisu instrukcji `console/kanal-glowny` (13.10, 22:13Z i 22:15Z)
 **Przyczyna ustalona z dziennika akcji i stanu alarmów:** zapis przechodzi po stronie panelu (akcja `zapisz-zasob-konfiguracji` — „ok”), ale próba uruchomienia Code CLI po zmianie kończy się „Code CLI nie wysłał zdarzenia system/init”, więc panel cofa zmianę (odmowa `blad-wykonania`, poprzednia wersja zostaje). Ten sam objaw ma test wersji Code CLI 2.1.299 w staging (alarm krytyczny `config:wersje:niezaliczona:krytyczny` od 14.10 03:30Z): `console/kanal-glowny`, `danaco-official/agent-desktop`, `danaco-official/agent-terminal` — Code CLI w próbie nie wysyła `system/init`.
-**Wniosek:** to nie błąd zapisu instrukcji w panelu, tylko niezaliczona próba uruchomienia Code CLI (wersja 2.1.299 / środowisko próby); panel zachowuje się zgodnie z założeniem (cofnięcie z komunikatem). Poprawka leży poza programem: w Code CLI albo w pośredniku kont modelu.
+**Wniosek:** to nie błąd zapisu instrukcji w panelu, tylko niezaliczona próba uruchomienia Code CLI (wersja 2.1.299 / środowisko próby); panel zachowuje się zgodnie z założeniem (cofnięcie z komunikatem). Poprawka leży poza programem: w Code CLI albo w proxy kont modelu.
 **Dowód:** `GET /api/akcje/dziennik` (22:13:03Z, 22:15:37Z), `GET /api/stan` (alarm `config:wersje:niezaliczona:krytyczny`). Zapis instrukcji z panelu odzyska działanie po wycofaniu przypięcia wersji albo naprawie próby; nie sprawdzono ponownym zapisem (zapis zmienia konfigurację miejsca).
 
 ## Z41 — „zmienione poza panelem” (13.10, 18:40Z)

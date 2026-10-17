@@ -22,7 +22,7 @@ def strefa(**pola):
 
 
 @contextlib.contextmanager
-def bez_kodu_posrednika():
+def bez_kodu_brokera():
     """Usuwa z pamięci moduły usługi maszyn, żeby test sprawdzał prawdziwe wczytywanie z `srodowiska_kod`."""
     with mock.patch.dict(sys.modules), mock.patch.object(sys, "path", list(sys.path)):
         for nazwa in [n for n in sys.modules if n == "srodowiska" or n.startswith("srodowiska.")]:
@@ -77,17 +77,17 @@ class TestMaszyn(PrzypadekZKatalogiem):
         self.assertEqual(wynik, {"dostepne": True, "powod": None, "strefy": []})
         dziennik.blad_zrodla.assert_not_called()
 
-    def test_niedostepny_posrednik_daje_sekcje_niedostepna(self) -> None:
+    def test_niedostepny_broker_daje_sekcje_niedostepna(self) -> None:
         k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog)))
         with mock.patch("danaco_diagnostic.maszyny.zapytaj", side_effect=BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska) nie działa.")):
             wynik = maszyny.zbierz(k)
         self.assertEqual((wynik["dostepne"], wynik["strefy"]), (False, []))
         self.assertIn("nie działa", wynik["powod"])
 
-    def test_brak_kodu_posrednika_nie_przerywa_oceny_maszyn(self) -> None:
+    def test_brak_kodu_brokera_nie_przerywa_oceny_maszyn(self) -> None:
         ustawienia = ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog))
         opis = strefa(sesje=[{**SESJA, "bezczynna_s": 5000}], maszyny={"1": "działa", "2": "zatrzymana"})
-        with bez_kodu_posrednika():
+        with bez_kodu_brokera():
             wynik = maszyny.opisz_strefe(ustawienia, 1_790_000_000.0, opis)["maszyny"]
         self.assertTrue(wynik[0]["podejrzenie_zawieszenia"])
         self.assertIn("Nikt nie korzysta z maszyny od", wynik[0]["powod_podejrzenia"])
@@ -102,15 +102,15 @@ class TestMaszyn(PrzypadekZKatalogiem):
         with mock.patch("danaco_diagnostic.maszyny._moduly", side_effect=ValueError("zły plik")):
             self.assertEqual(maszyny.katalogi_stref(k.ustawienia), {})
 
-    def test_zapytanie_bez_kodu_posrednika_to_czytelny_blad(self) -> None:
+    def test_zapytanie_bez_kodu_brokera_to_czytelny_blad(self) -> None:
         ustawienia = ustawienia_probne(self.katalog, srodowiska_kod=str(self.katalog))
-        with bez_kodu_posrednika(), self.assertRaises(BladMaszyn) as kontekst:
+        with bez_kodu_brokera(), self.assertRaises(BladMaszyn) as kontekst:
             maszyny.zapytaj(ustawienia, {"op": "strefy"}, 1.0)
         self.assertEqual(str(kontekst.exception), "Nie udało się wczytać kodu usługi maszyn wirtualnych.")
 
 
 class FalszywePolaczenie:
-    """Połączenie z pośrednikiem stref, które zapisuje wysłany nagłówek i oddaje zadane ramki odpowiedzi."""
+    """Połączenie z brokerem stref, które zapisuje wysłany nagłówek i oddaje zadane ramki odpowiedzi."""
 
     wyslane: ClassVar[list[dict]] = []
     ramki_odpowiedzi: ClassVar[list[dict]] = []
@@ -150,7 +150,7 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
         self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "koniec", "strefa": "linux", "wymus": True, "gniazdo": 1, "zadanie": "danaco-diagnostic-zatrzymanie"}])
 
     def test_zatrzymanie_nie_idzie_jako_wlasciciel_maszyny_uruchomionej_ze_strony(self) -> None:
-        """Pośrednik kończy najpierw sesję pytającego właściciela bez względu na gniazdo; zatrzymanie cudzej maszyny nie może trafić we własną."""
+        """Broker kończy najpierw sesję pytającego właściciela bez względu na gniazdo; zatrzymanie cudzej maszyny nie może trafić we własną."""
         self.odpowiedz(ok=True, wynik={"zakonczono": True, "gniazdo": 2})
         maszyny.zatrzymaj(self.k, "linux", 2)
         self.assertNotEqual(FalszywePolaczenie.wyslane[0]["zadanie"], maszyny.IDENTYFIKATOR_ZADANIA)
@@ -173,13 +173,13 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
             maszyny.zatrzymaj(self.k, "linux", 1)
         self.assertIn("nie potwierdziła zatrzymania", str(kontekst.exception))
 
-    def test_odmowa_posrednika(self) -> None:
+    def test_odmowa_brokera(self) -> None:
         self.odpowiedz(ok=False, blad="trwa kilka sesji — wskaż gniazdo (--gniazdo N)")
         with self.assertRaises(BladMaszyn) as kontekst:
             maszyny.zatrzymaj(self.k, "linux", 1)
         self.assertEqual(str(kontekst.exception), "trwa kilka sesji — wskaż gniazdo (--gniazdo N)")
 
-    def test_przerwana_odpowiedz_posrednika_to_blad_maszyn(self) -> None:
+    def test_przerwana_odpowiedz_brokera_to_blad_maszyn(self) -> None:
         modul = type(sys)("falszywy_protokol")
         modul.BladProtokolu = type("BladProtokolu", (Exception,), {})
 
@@ -194,7 +194,7 @@ class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):
             maszyny.zatrzymaj(self.k, "linux", 1)
         self.assertIn("przerwała odpowiedź", str(kontekst.exception))
 
-    def test_gniazdo_zero_nie_trafia_do_posrednika(self) -> None:
+    def test_gniazdo_zero_nie_trafia_do_brokera(self) -> None:
         with self.assertRaises(BladMaszyn):
             maszyny.zatrzymaj(self.k, "linux", 0)
         self.moduly.assert_not_called()
@@ -254,7 +254,7 @@ class TestUruchomieniaMaszyny(PrzypadekZKatalogiem):
         self.assertEqual(maszyny.uruchom(self.k, "linux")["sesja"]["gniazdo"], 2)
         self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "start", "strefa": "linux", "tryb": "praca", "czekaj_s": maszyny.CZEKANIE_NA_GNIAZDO_S, "zadanie": "danaco-diagnostic"}])
 
-    def test_odmowa_posrednika_gdy_strefa_zajeta(self) -> None:
+    def test_odmowa_brokera_gdy_strefa_zajeta(self) -> None:
         self.odpowiedz(ok=False, blad="strefa linux jest zajęta (gniazdo 1: admin, trwa 30 s); spróbuj ponownie później")
         with self.assertRaises(BladMaszyn) as kontekst:
             maszyny.uruchom(self.k, "linux")
@@ -300,7 +300,7 @@ class TestWynikowMaszyny(PrzypadekZKatalogiem):
         self.assertEqual(opis["plikow"], 3)
         self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "pobierz", "strefa": "linux", "sciezki": ["wyniki"], "zadanie": "danaco-diagnostic"}])
 
-    def test_odmowa_posrednika_i_odpowiedz_bez_opisu(self) -> None:
+    def test_odmowa_brokera_i_odpowiedz_bez_opisu(self) -> None:
         FalszywePolaczenie.ramki_odpowiedzi = [{"typ": "koniec", "ok": False, "blad": "brak Twojej sesji w strefie linux — zacznij od operacji start"}]
         with tempfile.TemporaryFile() as plik, self.assertRaises(BladMaszyn) as kontekst:
             maszyny.pobierz_wyniki(self.k, "linux", ["wyniki"], plik)
@@ -334,15 +334,15 @@ class TestStartowWTle(unittest.TestCase):
         starty.rozpocznij("linux", lambda: None).join(5)
 
 
-@unittest.skipUnless(__import__("os").path.exists("/run/danaco-srodowiska/api.sock"), "brak pośrednika stref na tym serwerze")
-class TestNaZywoPosrednika(PrzypadekZKatalogiem):
-    def test_stan_stref_z_prawdziwego_posrednika(self) -> None:
+@unittest.skipUnless(__import__("os").path.exists("/run/danaco-srodowiska/api.sock"), "brak brokera stref na tym serwerze")
+class TestNaZywoBrokera(PrzypadekZKatalogiem):
+    def test_stan_stref_z_prawdziwego_brokera(self) -> None:
         k = self.kontekst(ustawienia_probne(self.katalog, srodowiska_kod="/danaco-nexus/danaco-services/vm-broker"))
         wynik = maszyny.zbierz(k)
         if wynik["dostepne"] is False and "Brak dostępu" in (wynik["powod"] or ""):
-            self.skipTest("konto testu nie ma dostępu do gniazda pośrednika")
+            self.skipTest("konto testu nie ma dostępu do gniazda brokera")
         self.assertTrue(wynik["dostepne"], wynik["powod"])
-        # Pośrednik dopuszcza nowe strefy (np. studio-projektowe-*); test pilnuje tylko stref stałych.
+        # Broker dopuszcza nowe strefy (np. studio-projektowe-*); test pilnuje tylko stref stałych.
         self.assertLessEqual({"android", "linux", "windows"}, {s["strefa"] for s in wynik["strefy"]})
         for strefa_wpis in wynik["strefy"]:
             self.assertEqual(len(strefa_wpis["maszyny"]), strefa_wpis["gniazda"])

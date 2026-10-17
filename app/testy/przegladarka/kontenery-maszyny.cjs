@@ -310,7 +310,7 @@ async function scenariuszWynikowMaszyny(przegladarka) {
   await modal.locator("#wyniki-maszyny-sciezki").fill("brak.txt");
   await modal.locator('button:text-is("Pobierz wyniki"), button[data-tekst="Pobierz wyniki"]').click();
   await modal.locator(".pole-blad").waitFor({ timeout: 5000 });
-  wynik("wyniki: odmowa pośrednika jest pokazana w oknie, a okno zostaje otwarte", /nie znaleziono żadnej ze wskazanych ścieżek/.test(await tekstModalu()) && await modal.evaluate((e) => e.open) && !/Zatrzymaj/.test(await tekstModalu()));
+  wynik("wyniki: odmowa brokera jest pokazana w oknie, a okno zostaje otwarte", /nie znaleziono żadnej ze wskazanych ścieżek/.test(await tekstModalu()) && await modal.evaluate((e) => e.open) && !/Zatrzymaj/.test(await tekstModalu()));
   wynik("wyniki: z karty „Pobierz wyniki” okno nie zawiera przycisku zatrzymania", JSON.stringify(await przyciski(modal.locator(".okno-stopka"))) === JSON.stringify(["Zamknij", "Pobierz wyniki"]));
   await strona.keyboard.press("Escape");
   await wierszLinuxa.locator('button:text-is("Pobierz wyniki"), button[data-tekst="Pobierz wyniki"]').waitFor({ timeout: 3000 });

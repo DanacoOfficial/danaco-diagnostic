@@ -33,7 +33,7 @@ Stan: **wdrożone** (w `main`, na produkcji lub w kolejce wydania), **zamknięte
 | Ustalenie 11 (kompetencje agentów w panelu Danaco Config) | 2026-10-12 | wdrożone częściowo | edytory: model, effort, instrukcje, MCP, polityka, limity (rodzaj `limits` zgodny z kontraktem A od `2cfa04e`), konta modelu; luki Z31–Z33 (sudo, konfiguracje asystentów, konto przy wdrożeniu) → blokada: zależą od F4.2 i P13 |
 | F4.2 (asystent Pilota w Hubie), F4.4 | 2026-10-13 | decyzja | zadania aplikacji Hub/Console, poza panelem |
 | Nexus: `/run/danaco-nexus-gniazda` i `-sockets`, P10.5, P11.16 | 2026-10-14 | decyzja | okno i decyzje przebudowy katalogów |
-| Test wersji Code CLI 2.1.299 / `system/init` (Z40) | 2026-10-13 | blokada | poza programem (Code CLI i pośrednik kont modelu); opis w `zamkniecie-zaleglosci-2026-10.md` |
+| Test wersji Code CLI 2.1.299 / `system/init` (Z40) | 2026-10-13 | blokada | poza programem (Code CLI i proxy kont modelu); opis w `zamkniecie-zaleglosci-2026-10.md` |
 | Z41 „zatwierdź i zapisz”, Z42 odmowy `plik-zmieniony` | 2026-10-13 | decyzja | czy panel ma zatwierdzać cudze zmiany w danaco-config |
 | Z08 powiadomienie push | 2026-10-07 | blokada | wymaga telefonu Danaco Official (scenariusz w dokumencie zamknięcia) |
 | Z01 scenariusz przywracania z kopii na staging | 2026-10-06 | decyzja | dokument zamknięcia: brak scenariusza; ryzyko dla wydań, dopisać razem z oknem kopii |

@@ -107,7 +107,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         f"Zapisać nowy token konta {konto} na serwerze {serwer}?",
         ["Przed zapisem pomocnik sprawdzi token jednym zapytaniem do API: token odrzucony (401/403) nie zostanie zapisany.",
          "Poprzedni token zostanie zastąpiony w źródle i we wszystkich kopiach z rejestru konsumentów (asystent diagnostic, asystent Lex wraz z jego restartem) na tym serwerze i na drugim.",
-         "Pośrednik kont modelu i program pomiaru czytają plik przy każdym użyciu, więc nowy token działa od następnego zapytania; wynik poda każdą kopię osobno."],
+         "Proxy kont modelu i program pomiaru czytają plik przy każdym użyciu, więc nowy token działa od następnego zapytania; wynik poda każdą kopię osobno."],
         "wysokie", "błędny albo cudzy token odetnie to konto od pracy do czasu wymiany.", "czesciowo",
         "Poprzedniego tokenu panel nie przechowuje: przywraca się go, zapisując go ponownie tym samym przyciskiem.",
         [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:admin 0640)")], wymaga_hasla=True)

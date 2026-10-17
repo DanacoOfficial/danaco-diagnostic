@@ -385,14 +385,14 @@ class TestMaszyn(PodstawaAkcji):
         self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("cel-niedozwolony", maszyny.BRAK_STREF))
         maszyny.odczytaj_strefy.assert_not_called()
 
-    def test_niedostepny_posrednik(self) -> None:
+    def test_niedostepny_broker(self) -> None:
         maszyny.odczytaj_strefy.side_effect = BladMaszyn("Usługa maszyn wirtualnych (danaco-srodowiska) nie działa.")
         with self.assertRaises(BladAkcji) as kontekst:
             self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         self.assertIn("danaco-srodowiska", kontekst.exception.komunikat)
 
-    def test_posrednik_zatrzymal_inne_gniazdo(self) -> None:
+    def test_broker_zatrzymal_inne_gniazdo(self) -> None:
         token = self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})["token"]
         maszyny.zatrzymaj.side_effect = lambda k, strefa, gniazdo: {"zakonczono": True, "gniazdo": 2}
         self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")

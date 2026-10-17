@@ -127,7 +127,7 @@ def _opis_bledu_sieci(blad: BaseException) -> str:
 
 
 def http_get(adres: str, sciezka: str, limit_s: float = LIMIT_HTTP_S) -> tuple[int | None, Any, str]:
-    """Kod odpowiedzi, treść JSON (albo None) i opis; bez pośredników i bez przekierowań."""
+    """Kod odpowiedzi, treść JSON (albo None) i opis; bez proxy i bez przekierowań."""
     czesci = urlsplit(adres)
     klasa = http.client.HTTPSConnection if czesci.scheme == "https" else http.client.HTTPConnection
     polaczenie = klasa(czesci.hostname or "", czesci.port, timeout=limit_s)

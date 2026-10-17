@@ -504,8 +504,8 @@ class TestPolaczen(PodstawaSerwera):
         self.assertEqual(status, 200)
 
 
-class TestPosrednika(PodstawaSerwera):
-    def test_zadanie_przez_posrednika_http_jest_odrzucane(self) -> None:
+class TestProxy(PodstawaSerwera):
+    def test_zadanie_przez_proxy_http_jest_odrzucane(self) -> None:
         self.usluga.zbiorczy = b'{"serwery":{}}'
         for naglowek, wartosc in (("X-Forwarded-For", "203.0.113.7"), ("Forwarded", "for=203.0.113.7"), ("Via", "1.1 Caddy")):
             with self.subTest(naglowek=naglowek):
@@ -514,11 +514,11 @@ class TestPosrednika(PodstawaSerwera):
                 self.assertNotIn("access-control-allow-origin", naglowki)
         self.assertEqual(self.zapytanie("GET", "/api/stan")[0], 200)
 
-    def test_post_bez_origin_przez_posrednika_nie_uchodzi_za_lokalny(self) -> None:
+    def test_post_bez_origin_przez_proxy_nie_uchodzi_za_lokalny(self) -> None:
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", {"akcja": "x"}, naglowki={"X-Forwarded-For": "203.0.113.7"})
         self.assertEqual((status, dane["kod"]), (403, "zrodlo-niedozwolone"))
 
-    def test_preflight_przez_posrednika_bez_naglowkow_cors(self) -> None:
+    def test_preflight_przez_proxy_bez_naglowkow_cors(self) -> None:
         status, naglowki, _ = self.zapytanie("OPTIONS", "/api/stan", naglowki={"Origin": "null", "X-Forwarded-For": "203.0.113.7"})
         self.assertEqual(status, 403)
         self.assertNotIn("access-control-allow-origin", naglowki)

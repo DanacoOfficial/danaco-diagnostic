@@ -28,7 +28,7 @@ export function kontekstZastosowaniaZmiennych(serwer, przez) {
     serwer: kanal, akcja: "zastosuj-zmienne-danaco", tytulSukcesu: "Zmienne zastosowane", tytulBledu: "Nie wykonano zmiany", cel: { serwer }, kicker: KICKER_ZASOBOW, tytul: "Zastosować zmienne Danaco?", przycisk: "Zastosuj zmienne",
     fakty: [["Serwer", serwer]],
     coSieStanie: ["Serwer pobierze zatwierdzone zmienne i uruchomi danaco-code-cli apply-variables: włączenie i harmonogram jednostek oraz ponowne uruchomienia wskazane w polu „wykonanie”."],
-    ryzyko: { poziom: "srednie", powod: "Ponowne uruchomienie jednostki (np. pośrednika kont modelu) na kilka sekund wstrzymuje jej pracę." }, cofniecie: "Cofnięcie zmiany w historii (zastosuje się samo).", ostrzezenia: [], poSukcesie: poZmianie,
+    ryzyko: { poziom: "srednie", powod: "Ponowne uruchomienie jednostki (np. proxy kont modelu) na kilka sekund wstrzymuje jej pracę." }, cofniecie: "Cofnięcie zmiany w historii (zastosuje się samo).", ostrzezenia: [], poSukcesie: poZmianie,
   };
 }
 

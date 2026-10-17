@@ -233,7 +233,7 @@ def hosty_konfiguracji(konfiguracja: Konfiguracja) -> set[str]:
 
 def hosty_petli(tresc_hosts: str) -> frozenset[str]:
     """Nazwy, które plik hosts tego serwera kieruje na adres pętli zwrotnej (127.0.0.0/8, ::1): witryny tylko dla procesów tego serwera
-    (np. adres dawnego pośrednika sanityzującego na nexusie, do usunięcia), z internetu z założenia nieosiągalne — nie są celami sprawdzania z zewnątrz."""
+    (np. adres dawnego proxy sanityzującego na nexusie, do usunięcia), z internetu z założenia nieosiągalne — nie są celami sprawdzania z zewnątrz."""
     nazwy: set[str] = set()
     for wiersz in tresc_hosts.splitlines():
         czesci = wiersz.split("#", 1)[0].split()

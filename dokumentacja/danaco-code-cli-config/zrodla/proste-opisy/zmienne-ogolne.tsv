@@ -1,9 +1,9 @@
 nazwa	co_robi	polecam	dlaczego
-AGENT_PROXY_AUTH_TOKEN	Hasło dostępu do pośrednika w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
-AGENT_PROXY_URL	Adres pośrednika, przez który zdalne sesje Anthropic wysyłałyby ruch programu.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+AGENT_PROXY_AUTH_TOKEN	Hasło dostępu do proxy w zdalnych sesjach Anthropic.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
+AGENT_PROXY_URL	Adres proxy, przez które zdalne sesje Anthropic wysyłałyby ruch programu.	Nie dotyczy naszych serwerów	Nie korzystamy ze zdalnych sesji Anthropic.
 AI_AGENT	Program zapisuje tu swoją nazwę i wersję i przekazuje ją uruchamianym narzędziom.	Nie ruszać — program ustawia to sam	Wartość nadaje sam program; ręczna zmiana nic nie daje.
 ALACRITTY_LOG	Plik dziennika terminala Alacritty; program po nim tylko rozpoznaje terminal.	Nie dotyczy naszych serwerów	Serwery nie mają ekranu ani tego terminala.
-ALL_PROXY	Adres pośrednika, przez który program mógłby łączyć się z internetem.	Zostawić jak jest	Serwery łączą się z internetem bezpośrednio, więc pośrednik nie jest potrzebny.
+ALL_PROXY	Adres proxy, przez które program mógłby łączyć się z internetem.	Zostawić jak jest	Serwery łączą się z internetem bezpośrednio, więc proxy nie jest potrzebne.
 APPDATA	Folder danych użytkownika w Windows.	Nie dotyczy naszych serwerów	Nasze serwery działają na Linuksie.
 APP_URL	Po tej wartości program rozpoznaje platformę DigitalOcean.	Nie dotyczy naszych serwerów	Nie korzystamy z DigitalOcean.
 AUTOMODE_DECISION_LOG	Program zapisuje do pliku decyzje trybu automatycznego.	Zostawić jak jest	Przydaje się tylko doraźnie, gdy trzeba sprawdzić, czemu tryb auto czegoś odmówił.
@@ -134,14 +134,14 @@ NODE_CLUSTER_SCHED_POLICY	Sposób rozdzielania pracy między procesy w środowis
 NODE_DEBUG	Włącza komunikaty diagnostyczne wewnętrznych modułów środowiska uruchomieniowego.	Nie dotyczy naszych serwerów	To narzędzie dla twórców, nie ustawiamy go na produkcji.
 NODE_ENV	Informuje uruchamiane aplikacje, czy to praca produkcyjna, czy rozwojowa.	Zostawić jak jest	Każdy projekt ustawia to sam; globalna wartość mogłaby zmienić działanie wielu aplikacji.
 NODE_ENVC	Błąd rozpoznania nazwy w programie; takie ustawienie w rzeczywistości nie istnieje.	Nie dotyczy naszych serwerów	To pozostałość po odczycie programu, nie prawdziwe ustawienie.
-NODE_EXTRA_CA_CERTS	Dodaje własny zaufany urząd certyfikacji do połączeń programu.	Zostawić jak jest	Program łączy się z Anthropic bezpośrednio, bez pośrednika z własnym certyfikatem.
+NODE_EXTRA_CA_CERTS	Dodaje własny zaufany urząd certyfikacji do połączeń programu.	Zostawić jak jest	Program łączy się z Anthropic bezpośrednio, bez proxy z własnym certyfikatem.
 NODE_OPTIONS	Dodaje opcje do każdego uruchamianego programu w środowisku Node.	Zostawić jak jest	Można tak podstawić obcy kod do każdego uruchomionego programu; program sam dopisuje limity tam, gdzie trzeba.
 NODE_REPL_EXTERNAL_MODULE	Pozwala wczytać dodatkowy moduł do konsoli środowiska Node; program uznaje to za ryzykowne.	Nie dotyczy naszych serwerów	Program tego nie używa.
 NODE_TEST_CONTEXT	Znacznik uruchamiacza testów w środowisku Node.	Nie dotyczy naszych serwerów	Nie ma wpływu na program.
 NODE_TEST_WORKER_ID	Numer procesu pomocniczego uruchamiacza testów w środowisku Node.	Nie dotyczy naszych serwerów	Nie ma wpływu na program.
 NODE_TLS_REJECT_UNAUTHORIZED	Ustawione na 0 wyłącza sprawdzanie certyfikatów przy połączeniach szyfrowanych.	Nie ustawiać — zakazane	Połączenie niesie hasło dostępu do subskrypcji; bez sprawdzania certyfikatów ktoś mógłby je przechwycić.
 NODE_UNIQUE_ID	Identyfikator procesu pomocniczego, ustawiany przez środowisko uruchomieniowe.	Nie dotyczy naszych serwerów	Ustawia go samo środowisko uruchomieniowe.
-NODE_USE_ENV_PROXY	Każe środowisku uruchomieniowemu korzystać z adresu pośrednika zapisanego w ustawieniach.	Zostawić jak jest	Serwery łączą się z internetem bezpośrednio, więc pośrednik nie jest potrzebny.
+NODE_USE_ENV_PROXY	Każe środowisku uruchomieniowemu korzystać z adresu proxy zapisanego w ustawieniach.	Zostawić jak jest	Serwery łączą się z internetem bezpośrednio, więc proxy nie jest potrzebne.
 NODE_USE_SYSTEM_CA	Każe programowi ufać certyfikatom zainstalowanym w systemie.	Zostawić jak jest	Domyślny zestaw wystarcza do połączeń z Anthropic, a system nie ma dodatkowych urzędów.
 OSTYPE	Informuje o rodzaju systemu; ustawia go powłoka.	Nie ruszać — program ustawia to sam	Powłoka podaje tu poprawną wartość; program tylko ją odczytuje.
 OTEL_EXPORTER_OTLP_ENDPOINT	Adres, pod który program wysyłałby dane o swojej pracy do zewnętrznego narzędzia.	Zostawić jak jest	Prywatność: wysyłanie danych o pracy na serwerach poza serwer jest wyłączone.

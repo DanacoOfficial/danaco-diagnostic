@@ -249,7 +249,7 @@ NAGLOWKI_STALE = (
 )
 # Usługa słucha na pętli zwrotnej i w tunelu, nigdy za serwerem pośredniczącym HTTP. Za nim adres źródłowy to
 # 127.0.0.1 (serwer pośredniczący), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
-NAGLOWKI_POSREDNIKA = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
+NAGLOWKI_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
 # Konto próbne (rola „dowody”, decyzja 28): odczyt widoków do dowodów i zrzutów, pomiar kroków aż do okna potwierdzenia; bez wykonania
 # napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
 TRASY_DOWODOW = frozenset({
@@ -1799,8 +1799,8 @@ class Obsluga(BaseHTTPRequestHandler):
             **{("GET", sciezka): lambda sciezka=sciezka: self._plik_aplikacji(sciezka) for sciezka in PLIKI_APLIKACJI},
         }
 
-    def _przez_posrednika(self) -> bool:
-        return any(self.headers.get(naglowek) is not None for naglowek in NAGLOWKI_POSREDNIKA)
+    def _przez_proxy(self) -> bool:
+        return any(self.headers.get(naglowek) is not None for naglowek in NAGLOWKI_PROXY)
 
     def _odmowa_konta_probnego(self, sciezka: str) -> bool:
         """Konto próbne (rola „dowody”) dostaje 403 poza `trasa_dla_dowodow` i zawsze przez Caddy; odmowa trafia do dziennika usługi bez klucza."""
@@ -1815,8 +1815,8 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _obsluz(self) -> None:
         sciezka = urlsplit(self.path).path
-        if self._przez_posrednika() and not self.przez_caddy:
-            self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez pośrednika HTTP.", cors=False)
+        if self._przez_proxy() and not self.przez_caddy:
+            self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez proxy HTTP.", cors=False)
             return
         if self.przez_caddy and sciezka == "/api/wewnetrzne/akcja":
             self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
@@ -1846,7 +1846,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._obsluz()
 
     def do_OPTIONS(self) -> None:
-        naglowki = [] if self._przez_posrednika() and not self.przez_caddy else self._naglowki_cors()
+        naglowki = [] if self._przez_proxy() and not self.przez_caddy else self._naglowki_cors()
         if not naglowki:
             self._blad("zrodlo-niedozwolone", "To źródło nie ma dostępu do API.", cors=False)
             return

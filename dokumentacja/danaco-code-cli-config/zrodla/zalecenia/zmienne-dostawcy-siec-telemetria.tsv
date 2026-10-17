@@ -97,8 +97,8 @@ DISABLE_TELEMETRY	ustawic	1		profil.zmienne	dowolna niepusta wartość (0 i fals
 DISABLE_UPDATES	ustawic	1		profil.zmienne	0|1	Dodatkowo blokuje ręczne claude update i claude install, więc nikt nie zmieni przypiętej binarki poza danaco-code-cli; skrypty Danaco z tych poleceń nie korzystają.
 DO_NOT_TRACK	domyslna			—	0|1	Ma ten sam skutek co DISABLE_TELEMETRY (już ustawione), a dziedziczyłyby go też programy uruchamiane przez Bash; zbędny duplikat.
 ENABLE_BETA_TRACING_DETAILED	domyslna			—	0|1	Szczegółowe śledzenie beta z treścią w atrybutach spanów, wymaga BETA_TRACING_ENDPOINT i listy dozwolonych organizacji; sprzeczne z prywatnością.
-HTTPS_PROXY	domyslna			—	URL proxy	Serwery łączą się z internetem bezpośrednio; proxy odziedziczone z konta przepuściłoby przez pośrednika token OAuth. Nie ustawiać w profilach (mitmproxy na nexusie służy tylko do analiz ruchu).
-HTTP_PROXY	domyslna			—	URL proxy	Serwery łączą się z internetem bezpośrednio; proxy odziedziczone z konta przepuściłoby przez pośrednika token OAuth. Nie ustawiać w profilach (mitmproxy na nexusie służy tylko do analiz ruchu).
+HTTPS_PROXY	domyslna			—	URL proxy	Serwery łączą się z internetem bezpośrednio; proxy odziedziczone z konta przepuściłoby przez proxy token OAuth. Nie ustawiać w profilach (mitmproxy na nexusie służy tylko do analiz ruchu).
+HTTP_PROXY	domyslna			—	URL proxy	Serwery łączą się z internetem bezpośrednio; proxy odziedziczone z konta przepuściłoby przez proxy token OAuth. Nie ustawiać w profilach (mitmproxy na nexusie służy tylko do analiz ruchu).
 MCP_OAUTH_CALLBACK_PORT	domyslna			—	numer portu 1–65535	Stały port zwrotny OAuth dla dodawania serwerów MCP z gotowymi poświadczeniami; serwery MCP Danaco są zdefiniowane w konfiguracji z kluczami z /etc/danaco/secrets, bez logowania OAuth przez przeglądarkę.
 NO_PROXY	domyslna			—	lista domen i adresów	Bez proxy lista wyjątków jest zbędna; ustawiać dopiero razem z proxy, z wyjątkiem dla adresów lokalnych.
 OTEL_ATTRIBUTE_VALUE_LENGTH_LIMIT	nie_dotyczy			—	liczba znaków	Strojenie eksportu OpenTelemetry; OTel jest wyłączony (brak CLAUDE_CODE_ENABLE_TELEMETRY), więc zmienna nie ma żadnego skutku.

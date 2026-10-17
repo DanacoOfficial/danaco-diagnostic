@@ -157,7 +157,7 @@ class TestPrzygotowaniaWynikow(PodstawaWynikow):
             self.wyniki.przygotuj("linux", 2, ["a"], "10.0.0.1")
         self.assertEqual(kontekst.exception.komunikat, maszyny.BRAK_STREF)
 
-    def test_zle_sciezki_to_zle_zadanie_bez_zapytania_do_posrednika(self) -> None:
+    def test_zle_sciezki_to_zle_zadanie_bez_zapytania_do_brokera(self) -> None:
         for sciezki in (None, [], ["../x"], ["x;y"]):
             with self.subTest(sciezki=sciezki), self.assertRaises(BladAkcji) as kontekst:
                 self.wyniki.przygotuj("linux", 2, sciezki, "10.0.0.1")

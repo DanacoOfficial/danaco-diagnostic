@@ -121,7 +121,7 @@ function blokKontToo(d, ctx) {
       ? "Tryb: " + (zRdzenia.mode === "zdegradowany" ? "zdegradowany (brak dostępnego konta)" : "normalny") + " · dostępne " + zRdzenia.available + " z " + zRdzenia.total + " · przełączeń w ciągu doby: " + zRdzenia.switches24h
       : "Kolejka z pomiaru kont (połącz panel z Too, aby zobaczyć przełączenia rdzenia).",
     akcja: przyciskAkcji({ klucz: "danaco-too-pomiar", tekst: "Zmierz konta teraz", dostepna: ctx.nazwa === SERWER_TOO && !formularz.trwa, powodBlokady: "Trwa inne działanie.",
-      opis: "Uruchamia pomiar wykorzystania kont; rotacja w rdzeniu i w pośredniku kont modelu od razu korzysta ze świeżego stanu.", dziala: () => akcjaToo("pomiar-kont") }) },
+      opis: "Uruchamia pomiar wykorzystania kont; rotacja w rdzeniu i w proxy kont modelu od razu korzysta ze świeżego stanu.", dziala: () => akcjaToo("pomiar-kont") }) },
     kolejka.length ? h("ul", { klasa: "danaco-too-lista", klucz: "danaco-too-kolejka" }, kolejka.map((k, i) =>
       h("li", { klasa: "danaco-too-wiersz", klucz: "danaco-too-k|" + k.account },
         h("span", { klasa: "danaco-too-nazwa" }, (i + 1) + ". " + k.account), plakietka(k.state === "ok" ? "ok" : (k.state === "limited" ? "uwaga" : "neutralna"), ETYKIETY_KONT[k.state] || k.state),

@@ -303,7 +303,7 @@ Do zrobienia w etapie 1, po kolei:
   w profilu. Polityka treści w `<meta>` strony (generator) dostała `manifest-src 'self'`, `worker-src 'self'` i `img-src 'self'`;
   Caddy bez zmian (nie ustawia CSP). Adres subskrypcji musi należeć do usługi push Google, Mozilli, Apple albo Microsoft
   (żądanie wychodzi z serwera właściciela); po rozwiązaniu nazwy połączenie powstaje tylko z publicznym adresem IP
-  (ochrona przed rekordem DNS wskazującym sieć wewnętrzną), przekierowania i zmienne pośrednika są pomijane. Nie sprawdzono: dostarczenia na prawdziwy telefon (brak subskrypcji właściciela) ani
+  (ochrona przed rekordem DNS wskazującym sieć wewnętrzną), przekierowania i zmienne proxy są pomijane. Nie sprawdzono: dostarczenia na prawdziwy telefon (brak subskrypcji właściciela) ani
   logowania odciskiem w zainstalowanej aplikacji (pierwsza próba po wydaniu).
 
 ## Nowe funkcje — plan zatwierdzony przez właściciela 07.10.2026
@@ -1109,12 +1109,12 @@ Etap 5, punkt (2) z projektu wyżej (przywracanie plików z punktu kopii) zbudow
   filtra wraca z „Wstecz”), karta na projekt Docker Compose z liczbami, kontenery bez projektu na końcu. (3) Woluminy: nowy odczyt `kontenery-montowania` (osobno od
   stanu, żeby nie powiększać go o dane, których strona nie potrzebuje przy każdym odświeżeniu; na drugim serwerze przez `zarzadzanie-odczyt`) z `kontenery.montowania`;
   blok „Woluminy i katalogi kontenerów” pod listą i sekcja w karcie kontenera z elementem ścieżki P0 (zwarty w tabeli), czyli „Otwórz w eksploratorze” dla każdej ścieżki.
-  Szukany tekst listy dopasowuje też kontener, ścieżkę i miejsce w kontenerze, a filtr grupy zawęża montowania. (4) Maszyny: `uruchom-maszyne` (pośrednik, operacja
+  Szukany tekst listy dopasowuje też kontener, ścieżkę i miejsce w kontenerze, a filtr grupy zawęża montowania. (4) Maszyny: `uruchom-maszyne` (broker, operacja
   `start` w trybie `praca`, czekanie na gniazdo do 2 s; start w wątku w tle, jeden na strefę, wynik w dzienniku akcji), pola `wolne_gniazda` i `akcje` strefy oraz
   `uruchomiona_stad` i `mozna_pobrac_wyniki` maszyny w stanie; pobranie wyników `POST /api/maszyny/wyniki` + `GET /api/maszyny/wyniki/plik?t=…` (`wyniki_maszyn.py`:
   archiwum tar.gz w `data/wyniki-maszyn/`, jednorazowy link na 120 s) i okno „Zanim zatrzymasz maszynę” z ostrzeżeniem, polem ścieżek, „Pobierz wyniki” i „Zatrzymaj bez
-  pobierania”. Decyzja: wszystko idzie przez pośrednika stref tym samym protokołem gniazda, którego używa polecenie `danaco-srodowisko` (jak dotychczasowe zatrzymanie),
-  a nie przez wywołanie polecenia w podprocesie. Ograniczenie pośrednika: operacje na maszynie wykonuje tylko właściciel sesji (konto/zadanie), więc usługa (root,
+  pobierania”. Decyzja: wszystko idzie przez brokera stref tym samym protokołem gniazda, którego używa polecenie `danaco-srodowisko` (jak dotychczasowe zatrzymanie),
+  a nie przez wywołanie polecenia w podprocesie. Ograniczenie brokera: operacje na maszynie wykonuje tylko właściciel sesji (konto/zadanie), więc usługa (root,
   zadanie `danaco-diagnostic`) pobiera wyniki tylko z maszyn uruchomionych z tej strony; dla cudzych maszyn okno zatrzymania podaje polecenie właściciela
   (`danaco-srodowisko <strefa> pobierz … --do …`), a karta uruchomionej maszyny podaje polecenie pracy `sudo danaco-srodowisko --zadanie danaco-diagnostic …`.
   Nie zrobiono: uruchamiania i zatrzymywania całego projektu Compose, powłoki w kontenerze, dysku maszyn (pozycje audytu spoza P4). (5) Standard interfejsu: blok styli

@@ -1,7 +1,7 @@
-"""Strefy środowisk (maszyny wirtualne): stan z pośrednika stref i zatrzymanie gniazda.
+"""Strefy środowisk (maszyny wirtualne): stan z brokera stref i zatrzymanie gniazda.
 
-Rozmowa z pośrednikiem idzie jego protokołem (`srodowiska.protokol.Polaczenie`) przez gniazdo uniksowe; rolę
-usługi (administrator) ustala pośrednik z konta procesu, więc nie przekazujemy żadnych poświadczeń.
+Rozmowa z brokerem idzie jego protokołem (`srodowiska.protokol.Polaczenie`) przez gniazdo uniksowe; rolę
+usługi (administrator) ustala broker z konta procesu, więc nie przekazujemy żadnych poświadczeń.
 """
 
 import re
@@ -38,7 +38,7 @@ ZAPAS_AUTOMATYCZNEGO_ZAMYKANIA_S = 120
 
 
 class BladMaszyn(BladZrodla):
-    """Pośrednik stref odmówił albo nie odpowiada."""
+    """Broker stref odmówił albo nie odpowiada."""
 
 
 def _moduly(ustawienia: Ustawienia) -> tuple[Any, Any]:
@@ -66,7 +66,7 @@ def katalogi_stref(ustawienia: Ustawienia) -> dict[str, str]:
 
 def zapytaj(ustawienia: Ustawienia, naglowek: dict[str, Any], czas_s: float, cel: BinaryIO | None = None,
             zadanie: str = IDENTYFIKATOR_ZADANIA) -> Any:
-    """Jedno żądanie do pośrednika; dane odpowiedzi (archiwum wyników) trafiają do `cel`."""
+    """Jedno żądanie do brokera; dane odpowiedzi (archiwum wyników) trafiają do `cel`."""
     konfiguracja, polaczenie_klasa = _moduly(ustawienia)
     try:
         polaczenie = polaczenie_klasa(str(konfiguracja.gniazdo), czas_s)
@@ -132,7 +132,7 @@ def _ocen_maszyne(ustawienia: Ustawienia, dziala: bool, sesja: dict[str, Any] | 
 
 
 def _uruchomiona_stad(sesja: dict[str, Any] | None) -> bool:
-    """Sesję uruchomioną z tej strony rozpoznaje identyfikator zadania; tylko jej wyniki usługa może pobrać od pośrednika."""
+    """Sesję uruchomioną z tej strony rozpoznaje identyfikator zadania; tylko jej wyniki usługa może pobrać od brokera."""
     return sesja is not None and sesja.get("zadanie") == IDENTYFIKATOR_ZADANIA
 
 
@@ -191,9 +191,9 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
 def zatrzymaj(k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
     """Wymusza koniec sesji w gnieździe strefy (zatrzymanie maszyny i usunięcie jej warstwy).
 
-    Pośrednik kończy wyłącznie sesje: dla gniazda bez sesji odpowiada `{"sesja": null}` i niczego nie zatrzymuje,
-    więc taka odpowiedź jest błędem, a nie sukcesem. Gniazdo 0 pośrednik rozumie jako „dowolne” i zakończyłby
-    jedyną sesję strefy, nawet w innym gnieździe — dlatego numer musi być dodatni. Pośrednik najpierw kończy sesję pytającego
+    Broker kończy wyłącznie sesje: dla gniazda bez sesji odpowiada `{"sesja": null}` i niczego nie zatrzymuje,
+    więc taka odpowiedź jest błędem, a nie sukcesem. Gniazdo 0 broker rozumie jako „dowolne” i zakończyłby
+    jedyną sesję strefy, nawet w innym gnieździe — dlatego numer musi być dodatni. Broker najpierw kończy sesję pytającego
     właściciela, bez względu na gniazdo, więc zatrzymanie idzie pod osobnym identyfikatorem zadania: inaczej prośba o cudze
     gniazdo zatrzymałaby maszynę uruchomioną z tej strony.
     """
@@ -213,14 +213,14 @@ def zatrzymaj(k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
 
 
 def odczytaj_strefy(k: Kontekst) -> dict[str, Any]:
-    """Surowy opis stref z pośrednika (walidacja akcji); BladMaszyn, gdy usługa nie odpowiada."""
+    """Surowy opis stref z brokera (walidacja akcji); BladMaszyn, gdy usługa nie odpowiada."""
     return zapytaj(k.ustawienia, {"op": "strefy"}, LIMIT_STANU_S)
 
 
 def uruchom(k: Kontekst, strefa: str) -> dict[str, Any]:
     """Zakłada sesję w wolnym gnieździe strefy (maszyna startuje z czystego wzorca) i czeka, aż będzie gotowa.
 
-    Pośrednik nie dopuszcza kolejki dłuższej niż `CZEKANIE_NA_GNIAZDO_S`: gdy strefa jest zajęta, odpowiada odmową zamiast czekać.
+    Broker nie dopuszcza kolejki dłuższej niż `CZEKANIE_NA_GNIAZDO_S`: gdy strefa jest zajęta, odpowiada odmową zamiast czekać.
     """
     odpowiedz = zapytaj(
         k.ustawienia, {"op": "start", "strefa": strefa, "tryb": "praca", "czekaj_s": CZEKANIE_NA_GNIAZDO_S}, LIMIT_STARTU_S,
@@ -233,7 +233,7 @@ def uruchom(k: Kontekst, strefa: str) -> dict[str, Any]:
 
 def sciezki_wynikow(surowe: Any) -> list[str]:
     """Ścieżki wyników z żądania strony: lista niepustych tekstów bez `..` i znaków powłoki. Ścieżki bezwzględne przechodzą, bo strefa
-    Android przyjmuje je w dozwolonych katalogach urządzenia; resztę zasad (katalog pracy, prefiksy) sprawdza pośrednik strefy."""
+    Android przyjmuje je w dozwolonych katalogach urządzenia; resztę zasad (katalog pracy, prefiksy) sprawdza broker strefy."""
     if not isinstance(surowe, list) or not 1 <= len(surowe) <= MAKS_SCIEZEK_WYNIKOW:
         raise BladMaszyn(f"Podaj od 1 do {MAKS_SCIEZEK_WYNIKOW} ścieżek, po jednej w wierszu.")
     wynik: list[str] = []

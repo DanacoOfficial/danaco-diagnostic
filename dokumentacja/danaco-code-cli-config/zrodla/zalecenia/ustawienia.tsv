@@ -52,7 +52,7 @@ sandbox.filesystem.allowManagedReadPathsOnly	domyslna			polityka_zarzadzana	true
 sandbox.filesystem.disabled	domyslna			—	true|false	Dotyczy sandboxu Code CLI, której nie włączamy.
 sandbox.ignoreViolations	domyslna			—	JSON obiekt	Bez sandboxu Code CLI nie ma naruszeń do wyciszania.
 sandbox.enableWeakerNestedSandbox	domyslna			—	true|false	Dotyczy sandboxu Code CLI w kontenerze; nie włączamy sandboxu.
-sandbox.enableWeakerNetworkIsolation	nie_dotyczy			—	—	Dotyczy wyłącznie macOS (TLS za pośrednikiem); serwery są na Linuksie.
+sandbox.enableWeakerNetworkIsolation	nie_dotyczy			—	—	Dotyczy wyłącznie macOS (TLS za proxy); serwery są na Linuksie.
 sandbox.allowAppleEvents	nie_dotyczy			—	—	Dotyczy wyłącznie macOS (Apple Events); serwery są na Linuksie.
 sandbox.ripgrep	domyslna			—	JSON obiekt	Ripgrep jest wbudowany w binarkę Code CLI; własna ścieżka niepotrzebna.
 sandbox.bwrapPath	domyslna			polityka_zarzadzana		bwrap jest w PATH (/usr/bin/bwrap), a sandboxu Code CLI nie włączamy. Nie ustawiamy; sesje właściciela i tak nie widzą polityki zarządzanej (DANACO_NO_MANAGED_POLICY=1).

@@ -424,13 +424,13 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   i katalogi”; ścieżka każdego woluminu i katalogu ma element ścieżki z „Otwórz w eksploratorze”.
 
 #### Maszyny wirtualne
-- Strefy i gniazda czyta usługa od pośrednika `danaco-srodowiska` (ten sam protokół gniazda uniksowego, którego używa polecenie `danaco-srodowisko`; żadnych maszyn nie stawia
-  się obok pośrednika). Sesje założone z tej strony mają identyfikator zadania `danaco-diagnostic` i należą do konta usługi (root); tylko ich właściciel może
-  na nich wykonywać operacje pośrednika, więc tylko takie maszyny usługa uruchamia, obsługuje i pobiera z nich wyniki. Zatrzymanie (`koniec` z wymuszeniem i numerem
-  gniazda) idzie pod identyfikatorem `danaco-diagnostic-zatrzymanie`: pośrednik najpierw kończy sesję pytającego właściciela bez względu na gniazdo, więc pod
+- Strefy i gniazda czyta usługa od brokera `danaco-srodowiska` (ten sam protokół gniazda uniksowego, którego używa polecenie `danaco-srodowisko`; żadnych maszyn nie stawia
+  się obok brokera). Sesje założone z tej strony mają identyfikator zadania `danaco-diagnostic` i należą do konta usługi (root); tylko ich właściciel może
+  na nich wykonywać operacje brokera, więc tylko takie maszyny usługa uruchamia, obsługuje i pobiera z nich wyniki. Zatrzymanie (`koniec` z wymuszeniem i numerem
+  gniazda) idzie pod identyfikatorem `danaco-diagnostic-zatrzymanie`: broker najpierw kończy sesję pytającego właściciela bez względu na gniazdo, więc pod
   `danaco-diagnostic` zatrzymanie cudzej maszyny trafiłoby w maszynę uruchomioną z tej strony.
 - Uruchomienie (`uruchom-maszyne`, przycisk „Uruchom maszynę” w nagłówku strefy i na stronie zatrzymanej maszyny): `start` w trybie `praca` z czekaniem na gniazdo najwyżej
-  2 s (zajęta strefa daje odmowę zamiast kolejki). Start trwa do kilku minut, więc usługa odpowiada od razu, a pośrednika pyta wątek w tle (jeden naraz na strefę); maszyna
+  2 s (zajęta strefa daje odmowę zamiast kolejki). Start trwa do kilku minut, więc usługa odpowiada od razu, a brokera pyta wątek w tle (jeden naraz na strefę); maszyna
   pojawia się na liście jako „Uruchamia się”, a potem „Działa”. Nieudany start trafia do dziennika akcji jako błąd (`wykonanie`), udany jako wpis `maszyna-gotowa`. Pracę
   w uruchomionej maszynie prowadzi się z terminala: `sudo danaco-srodowisko --zadanie danaco-diagnostic <strefa> shell|ssh '…'` (strona podaje polecenie na karcie maszyny).
 - Wyniki przed zatrzymaniem: dla maszyny uruchomionej z tej strony (`uruchomiona_stad`, `mozna_pobrac_wyniki`) przyciski „Zatrzymaj maszynę” i „Pobierz wyniki”.
@@ -438,7 +438,7 @@ serwerze odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt
   przyciskami „Pobierz wyniki”, „Zatrzymaj bez pobierania” i „Anuluj”; po pobraniu przycisk zatrzymania zmienia nazwę na „Zatrzymaj maszynę” i prowadzi do zwykłego
   potwierdzenia zatrzymania. Maszyna cudzej sesji zatrzymuje się od razu, a okno potwierdzenia podaje polecenie, którym jej właściciel pobierze wyniki
   (`danaco-srodowisko <strefa> pobierz <ścieżki> --do <katalog>`).
-- Pobranie: `POST /api/maszyny/wyniki` (`{"serwer","strefa","gniazdo","sciezki"}`, sesja wymagana) prosi pośrednika o `pobierz` i zapisuje archiwum tar.gz na chwilę w
+- Pobranie: `POST /api/maszyny/wyniki` (`{"serwer","strefa","gniazdo","sciezki"}`, sesja wymagana) prosi brokera o `pobierz` i zapisuje archiwum tar.gz na chwilę w
   `data/wyniki-maszyn/`; odpowiedź niesie jednorazowy token (120 s, ten sam adres) do `GET /api/maszyny/wyniki/plik?t=…`, po którym plik znika. Do 4 niepobranych archiwów
   naraz, jedno zbieranie naraz; osierocone pliki starsze niż 10 minut usuwa kolejne pobranie. Ścieżki: 1–20, bez ścieżek bezwzględnych (poza Androidem), `..` i znaków
   specjalnych powłoki. Każde pobranie, także odmowa, trafia do dziennika akcji (`pobierz-wyniki-maszyny`).
@@ -625,7 +625,7 @@ Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa n
 | `adresy_strony` | adresy, pod którymi strona szuka usługi (kolejność: lokalny, nexus, server); są też dozwolonymi źródłami CORS |
 | `sasiedzi` | pozostałe serwery Danaco: `serwer`, `adresy` (HTTP przez tunel danaco-vrack), `ssh` (alias zapasowy), `ssh_konto`; serwer naprawczy ma na liście wszystkie pozostałe, bez listy w kodzie programu |
 | `haslo_modul` | plik `haslo.py` (tylko serwer naprawczy; `null` na pozostałych serwerach) |
-| `srodowiska_kod` | kod pośrednika maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
+| `srodowiska_kod` | kod brokera maszyn wirtualnych (`null` tam, gdzie nie ma stref) |
 | `kosz`, `sesje` | katalogi kosza i sesji Claude |
 | `konfiguracje_claude` | wzorce glob katalogów konfiguracji Claude Code poza domami kont (profile Code CLI aplikacji); domyślnie `<katalog serwera>/danaco-projects/*/environments/*/*/data/claude-profil[/konta/*]` (etapy Nexusa 1.0 i 2.0) oraz `<katalog serwera>/danaco-projects/*/*/*/*/dane/claude-profil[/konta/*]` |
 | `konfiguracja_git` | repozytorium konfiguracji pokazywane i zmieniane ze strony: `katalog` (domyślnie `/<serwer>/danaco-config`), `autor_nazwa` (domyślnie „Danaco Admin”) i `autor_email` (domyślnie adres właściciela) — autor każdego zatwierdzenia zrobionego ze strony |
@@ -765,7 +765,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `zakoncz-pozostalosci` | `{"grupa"}` albo `{"wszystkie": true}` | jak w „Opis usług i porządek procesów”: tylko grupy-pozostałości i procesy, które wolno zakończyć; jedna naraz | `SIGTERM` wszystkim naraz, po 10 s `SIGKILL`, przez `pidfd`, tylko część wspólna z podglądem |
 | `porzadek-procesow` | `{}` | tylko odczyt, bez tokenu; polecenie podpisane do drugiego serwera | grupy procesów z powiązaniem z sesjami (jak `POST /api/procesy/porzadek`) |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
-| `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (pośrednik kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | pośrednik stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
+| `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (broker kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | broker stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
 | `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | timer istnieje, ma załadowaną usługę, usługa nie trwa teraz, zadanie nie uruchamia ponownie ani nie wyłącza serwera (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`) | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |
 | `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | timer ma plik jednostki w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie zadania krytycznego: ostrzeżenie z opisem skutku, bez odmowy; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza sandboxem usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
 | `utworz-konto` | `{"konto", "powloka"}` | nazwa wolna (konto, grupa i katalog domowy), bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` | `useradd --create-home --home-dir <katalog domów>/<konto> --user-group --shell` poza sandboxem, sprawdzenie w `/etc/passwd`; odmowa, gdy w katalogu domów (`HOME` z `/etc/default/useradd`, domyślnie `/home`) jest już wpis o tej nazwie |
@@ -774,7 +774,7 @@ CORS: dozwolone `Origin`: `null` (plik z dysku) i adresy z `adresy_strony` (dla 
 | `dodaj-regule-zapory` | `{"port", "protokol", "zrodlo", "interfejs", "komentarz"}` | zapora włączona; port 1–65535 albo zakres (z protokołem); źródło puste albo adres IP lub sieć; komentarz do 80 znaków bez apostrofu i znaków sterujących; interfejs nie zaczyna się od myślnika; źródło `0.0.0.0/0` albo `::/0` to „cały internet” (ryzyko wysokie) | `ufw allow in [on interfejs] from źródło to any port port [proto protokół] [comment …]` poza sandboxem; „taka reguła już istnieje” to odmowa |
 | `usun-regule-zapory` | `{"numery", "regula"}` | numery i opis reguły zgadzają się z bieżącą listą (zmiana listy: „stan się zmienił”); reguła krytyczna (zakres albo lista portów z portem SSH z `sshd -T` lub diagnostyki, reguła bez portu, reguła na łączu `wg*`, łączu sieci prywatnej i WireGuard z ustawień) ma w oknie ostrzeżenie o skutku, bez odmowy | `ufw --force delete` dla każdego numeru od najwyższego, sprawdzenie, że reguły nie ma na liście |
 | `usun-kontener` | `{"kontener"}` | jak niżej; kontener zatrzymany (`exited`, `created`, `dead`), także krytyczny (ostrzeżenie z opisem skutku) | Docker przez gniazdo: `DELETE /containers/<nazwa>?v=0&force=0&link=0` (bez wolumenów i bez wymuszenia), potem sprawdzenie, że `GET /containers/<nazwa>/json` daje 404 |
-| `uruchom-maszyne` | `{"strefa"}` | tylko serwer z maszynami; strefa istnieje, ma wolne gniazdo i nie działa w niej maszyna uruchomiona z tej strony; jeden start naraz na strefę | pośrednik stref: `start` (tryb `praca`, czekanie na gniazdo do 2 s) w wątku w tle; odpowiedź od razu, wynik w dzienniku akcji (`wykonanie` z błędem albo `maszyna-gotowa`) |
+| `uruchom-maszyne` | `{"strefa"}` | tylko serwer z maszynami; strefa istnieje, ma wolne gniazdo i nie działa w niej maszyna uruchomiona z tej strony; jeden start naraz na strefę | broker stref: `start` (tryb `praca`, czekanie na gniazdo do 2 s) w wątku w tle; odpowiedź od razu, wynik w dzienniku akcji (`wykonanie` z błędem albo `maszyna-gotowa`) |
 | `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; kontener krytyczny (bazy danych, poczta, serwer HTTPS) ma ostrzeżenie z opisem skutku, wysokie ryzyko i restart bez wpisywania nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
 | `przeladuj-caddy` | `{}` | usługa `danaco-caddy.service` albo `caddy.service` działa i ma plik ustawień w poleceniu; `caddy validate --config` na koncie usługi Caddy (nie roota) kończy się powodzeniem, przed opisem i jeszcze raz przed wykonaniem | `systemctl reload`, sprawdzenie, że usługa nadal jest aktywna |
 | `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
@@ -1208,7 +1208,7 @@ w czasie wyciszenia, nie dał po restarcie usługi wiadomości „Wróciło do n
 **Powiadomienia push** (`powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
 treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
 12 h), żądanie HTTPS z serwera naprawczego do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
-odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i pośrednika). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
+odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i proxy). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
 dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski

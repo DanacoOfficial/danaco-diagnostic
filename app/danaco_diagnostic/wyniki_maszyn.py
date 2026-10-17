@@ -1,6 +1,6 @@
 """Pobranie wyników z maszyny wirtualnej uruchomionej z tej strony.
 
-Pośrednik stref oddaje wyniki jako archiwum tar.gz, a zbieranie ich z maszyny trwa, więc strona robi to w dwóch krokach: najpierw usługa
+Broker stref oddaje wyniki jako archiwum tar.gz, a zbieranie ich z maszyny trwa, więc strona robi to w dwóch krokach: najpierw usługa
 zapisuje archiwum na chwilę w katalogu danych i wydaje jednorazowy link, potem przeglądarka pobiera plik tym linkiem (jak w eksploratorze).
 Archiwum znika po pobraniu albo po upływie ważności linku.
 """

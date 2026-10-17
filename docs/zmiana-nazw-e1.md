@@ -114,7 +114,7 @@ Proza poprawiona plik po pliku (każde trafienie oceniane według funkcji; praca
 | Plik | Zmiana |
 |---|---|
 | `diagnostic-config/code-cli-config-variables.json` | opis etapu wersji: „produkcja albo staging; w danych miejsca staging ma dotychczasową wartość „przedsionek”” |
-| `diagnostic-config/code-cli-config-index.json`, `zrodla/zalecenia/zmienne-spoza-indeksu.tsv` | „most(u) Remote Control” → „kanał(u) Remote Control” (zmienne `CLAUDE_*BRIDGE*`, 6 opisów); „gniazdo mostu MCP i pośrednika” → „gniazdo serwera MCP i vm-broker” |
+| `diagnostic-config/code-cli-config-index.json`, `zrodla/zalecenia/zmienne-spoza-indeksu.tsv` | „most(u) Remote Control” → „kanał(u) Remote Control” (zmienne `CLAUDE_*BRIDGE*`, 6 opisów); „gniazdo mostu MCP i (dawna nazwa vm-broker)” → „gniazdo serwera MCP i vm-broker” |
 | `diagnostic-config/code-cli-config-index.json`, `zrodla/zalecenia/zmienne-narzedzia-agenci-sesje.tsv` | „mosty lex” → „serwery MCP i proxy LEX” |
 | `zrodla/buduj-katalog-code-cli.py` | 5 opisów zmiennych Danaco: „straż/straże” → „guard/guardy” (P-20) |
 | `zrodla/buduj-wykaz.py` | `PREFIKS_SILNIKA` → `PREFIKS_CODE_CLI`, zmienna `silnika` → `zmienna_code_cli` |

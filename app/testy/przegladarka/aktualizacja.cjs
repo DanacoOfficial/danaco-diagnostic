@@ -160,7 +160,7 @@ async function scenariuszBezPetli(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   const przed = await pobraniaStrony();
-  // Usługa podaje wersję c, ale serwuje stronę nadal ze starą wersją (np. pośrednik trzyma stary plik): jedna próba, potem tylko komunikat.
+  // Usługa podaje wersję c, ale serwuje stronę nadal ze starą wersją (np. proxy trzyma stary plik): jedna próba, potem tylko komunikat.
   await wydaj("wydanie-c", "zywa-a.html");
   await sygnalPowrotu(strona);
   wynik("pętla: pierwsze przeładowanie następuje", await czekajNaPobranieStrony(przed + 1));

@@ -2,7 +2,7 @@
 (`zasady-wydan.json`: `DANACO_CODE_CLI_STAGING_GRACE_MINUTES`, `DANACO_CODE_CLI_PRODUCTION_AFTER_PASSED_TEST`, `DANACO_CODE_CLI_ROLLBACK_POINT`,
 `DANACO_CODE_CLI_VERSION_FREEZE`).
 
-Rejestr jest jedynym źródłem wartości, które programy Code CLI (`danaco-code-cli`, uruchamiacze, przestrzeń sesji, pośrednik kont modelu) czytały dotąd jako stałe w kodzie.
+Rejestr jest jedynym źródłem wartości, które programy Code CLI (`danaco-code-cli`, uruchamiacze, przestrzeń sesji, proxy kont modelu) czytały dotąd jako stałe w kodzie.
 Każda zmienna ma w rejestrze `wartosc` (`null` = wartość domyślna programu), `domyslna`, `typ` (`liczba`, `tekst`, `lista`, `przelacznik`), program, opis, skutek zmiany
 oraz pola maszynowe: `wykonanie` (`brak`, `restart:<jednostka>`, `apply`), `zakladka` (grupa w oknie), opcjonalnie `zakres` [min, max], `wartosci` (lista dozwolonych)
 i `sprawdzenie` (`systemd-analyze calendar`). Zasady wydań mają wartości jako klucze najwyższego poziomu `zasady-wydan.json`, a opis dla panelu w `opisy_zmiennych` tego pliku.
@@ -46,7 +46,7 @@ PLIK_STANU_CODE_CLI = "apply-variables.json"
 PLIK_WYNIKU_PANELU = "zastosowanie-zmiennych-danaco.json"
 SPRAWDZENIE_KALENDARZA = "systemd-analyze calendar"
 # Kolejność zakładek okna; zakładki spoza listy idą za nimi alfabetycznie.
-ZAKLADKI = ("Code CLI / Wersje", "Code CLI / Pośrednik kont modelu", "Code CLI / Sesje", "Code CLI / Usługi", "Code CLI / Miejsca", "Code CLI / Limity czasu",
+ZAKLADKI = ("Code CLI / Wersje", "Code CLI / Proxy kont modelu", "Code CLI / Sesje", "Code CLI / Usługi", "Code CLI / Miejsca", "Code CLI / Limity czasu",
             "Code CLI / Inne")
 # Dawne klucze zasad wydań (do 17.10.2026): czytane, gdy pliku nie przepisano jeszcze na nowe klucze; zapis panelu je usuwa.
 DAWNE_KLUCZE_ZASAD = {"karencja_przedsionka_min": "DANACO_CODE_CLI_STAGING_GRACE_MINUTES", "produkcja_po_zaliczonym_tescie": "DANACO_CODE_CLI_PRODUCTION_AFTER_PASSED_TEST",
@@ -83,7 +83,7 @@ def _zakladka(nazwa: str, opis: dict[str, Any]) -> str:
     if "TIMEOUT" in nazwa:
         return "Code CLI / Limity czasu"
     if "danaco-code-cli-gateway" in program:
-        return "Code CLI / Pośrednik kont modelu"
+        return "Code CLI / Proxy kont modelu"
     if nazwa.startswith("DANACO_CODE_SESSIONS_") or ("launcher" in program and "official" not in program) or "session" in program:
         return "Code CLI / Sesje"
     if "danaco-official-launcher" in program:

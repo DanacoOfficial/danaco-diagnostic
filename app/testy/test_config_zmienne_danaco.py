@@ -11,13 +11,13 @@ from unittest import mock
 from danaco_diagnostic import config_akcje, config_zakres, config_zasoby, config_zmienne_danaco as zd
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-POSREDNIK = "restart:danaco-code-cli-gateway.service"
+PROXY = "restart:danaco-code-cli-gateway.service"
 REJESTR = {"opis": "rejestr", "format": 1, "zmienne": {
     "DANACO_CODE_CLI_GATEWAY_PORT": {"wartosc": None, "domyslna": 18480, "typ": "liczba", "program": "danaco-code-cli-gateway", "opis": "port", "skutek": "restart",
-                                     "wykonanie": POSREDNIK, "zakladka": "Code CLI / Pośrednik kont modelu", "zakres": [1024, 65535]},
+                                     "wykonanie": PROXY, "zakladka": "Code CLI / Proxy kont modelu", "zakres": [1024, 65535]},
     "DANACO_CODE_CLI_HISTORY_LIMIT": {"wartosc": 300, "domyslna": 200, "typ": "liczba", "program": "danaco-code-cli", "opis": "historia", "skutek": "od razu", "wykonanie": "brak"},
     "DANACO_CODE_CLI_GATEWAY_EXCLUDING_STATUS_CODES": {"wartosc": None, "domyslna": [401, 403, 429], "typ": "lista", "program": "danaco-code-cli-gateway", "opis": "kody", "skutek": "",
-                                                       "wykonanie": POSREDNIK},
+                                                       "wykonanie": PROXY},
     "DANACO_CODE_CLI_PRODUCT_NAME": {"wartosc": None, "domyslna": "Danaco Code CLI", "typ": "tekst", "program": "danaco-code-cli-launcher", "opis": "nazwa", "skutek": ""},
     "DANACO_CODE_CLI_SESSION_GATEWAY_CONNECT_TIMEOUT_SECONDS": {"wartosc": None, "domyslna": 1.0, "typ": "liczba", "program": "danaco-code-cli-session-namespace", "opis": "t", "skutek": ""},
     "DANACO_CODE_CLI_AUTO_UPDATE_ENABLED": {"wartosc": None, "domyslna": True, "typ": "przelacznik", "program": "danaco-code-cli apply-variables", "opis": "automat",

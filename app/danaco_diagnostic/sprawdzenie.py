@@ -128,7 +128,7 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     if ust.serwer_wydaje_polecenia:
         wyniki.extend(_haslo(ust))
     if ust.srodowiska_kod is not None:
-        wyniki.append(("OK", f"Kod pośrednika maszyn: {ust.srodowiska_kod}.") if ust.srodowiska_kod.is_dir() else ("BŁĄD", f"Brak katalogu {ust.srodowiska_kod}."))
+        wyniki.append(("OK", f"Kod brokera maszyn: {ust.srodowiska_kod}.") if ust.srodowiska_kod.is_dir() else ("BŁĄD", f"Brak katalogu {ust.srodowiska_kod}."))
     wyniki.extend(_nasluch(k, ust))
     if ust.asystent.wlaczony and ust.serwer_wydaje_polecenia:
         wyniki.extend(_asystent(ust))

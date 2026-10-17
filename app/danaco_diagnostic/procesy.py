@@ -397,7 +397,7 @@ def _znajdz_zapomniane(k: Kontekst, tabela: list[Proces], po_pid: dict[int, Proc
     for p in tabela:
         if p.jadro or p.stan == "Z" or p.pid in wykluczone or ".service" in p.cgroup or ".scope" not in p.cgroup:
             continue
-        # Kontenery i maszyny też mają cgroup .scope, ale prowadzi je Docker albo pośrednik stref;
+        # Kontenery i maszyny też mają cgroup .scope, ale prowadzi je Docker albo broker stref;
         # ich bezczynny proces nie jest pozostałością po próbie.
         if p.rodzaj_grupy in ("kontener", "maszyna"):
             continue

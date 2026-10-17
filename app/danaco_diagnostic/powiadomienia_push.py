@@ -207,7 +207,7 @@ def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes, *, adres_ip_
     """POST do usługi push; zwraca kod odpowiedzi (także błędów HTTP). Błąd sieci przechodzi jako wyjątek.
 
     Przekierowania nie są wykonywane (mogłyby wskazać adres spoza dozwolonych usług), a połączenie powstaje tylko z publicznym
-    adresem IP. Zmienne pośrednika (https_proxy) są pomijane, bo pośrednik ominąłby sprawdzenie adresu."""
+    adresem IP. Zmienne proxy (https_proxy) są pomijane, bo proxy ominęłoby sprawdzenie adresu."""
     czesci = urllib.parse.urlsplit(adres)
     if czesci.scheme not in ("http", "https") or not czesci.hostname:
         raise ValueError("Adres subskrypcji nie jest adresem http(s).")
