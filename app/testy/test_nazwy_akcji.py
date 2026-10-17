@@ -26,6 +26,8 @@ MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
     ("cloudflare_poczta.py", "_regula_widok"), ("historia_napraw.py", "_zamknij_serie"), ("historia_sciezki.py", "wpisy_dla_sciezki"),
     ("serwer.py", "_pliki_zmiana"), ("serwer.py", "_punkt_zmiana"), ("serwer.py", "_przeslij_pobranie"), ("serwer.py", "_kosz_zmiana"),
     ("serwer.py", "_dziennik_poczty"), ("serwer.py", "_dziennik_asystenta"), ("serwer.py", "_dziennik_akcji"), ("serwer.py", "_config_hooki_zapis"),
+    # Zastosowanie dostępów: stałe WDROZ i ZASTOSUJ modułu (kanał podpisany do drugiego serwera i wpis dziennika z wątku w tle).
+    ("dostepy_akcje.py", "_zastosuj"), ("dostepy_akcje.py", "praca"),
 })
 
 

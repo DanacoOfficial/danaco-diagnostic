@@ -14,7 +14,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import config_akcje, config_zakres, config_zasoby, dostepy, dostepy_akcje, dostepy_klucze, dostepy_skutki
+from danaco_diagnostic import config_akcje, config_git, config_zakres, config_zasoby, dostepy, dostepy_akcje, dostepy_klucze, dostepy_skutki
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -222,7 +222,7 @@ class TestSkutkow(unittest.TestCase):
                                        "/etc/danaco/secrets/servers/danaco-official-danaco-server-danaco-nexus"])
         self.assertEqual((wiersz[6], wiersz[7]), ("danaco-official@danaco-server-danaco-nexus", "zostaje"))
         self.assertIn(dostepy.ZNACZNIK_EKRANU, wiersz[8])
-        self.assertEqual(s.pliki[f"danaco-users-config/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub"], publiczne["danaco-official-danaco-server-danaco-nexus"].linia + "\n")
+        self.assertEqual(s.pliki["danaco-users-config/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub"], publiczne["danaco-official-danaco-server-danaco-nexus"].linia + "\n")
         autoryzacje = s.pliki["danaco-users-config/ssh/authorized-keys.tsv"].splitlines()
         self.assertIn('nexus\tdanaco-official\tdanaco-official-danaco-server-danaco-nexus\tfrom="{siec:vrack-danaco-server}",no-agent-forwarding,no-X11-forwarding,no-port-forwarding', autoryzacje)
         self.assertIn('nexus\tdanaco-diagnostic-remote\tdanaco-diagnostic-remote-danaco-server-danaco-nexus\trestrict,from="{siec:vrack-danaco-server}"', autoryzacje)
@@ -304,8 +304,11 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn("danaco-diagnostic-service ALL=(danaco-diagnostic-agent) NOPASSWD: DANACO_DIAGNOSTIC_ASYSTENT", s.pliki[f"{P}/accounts/server/sudoers.d/danaco-diagnostic-service"])
         profil = json.loads(s.pliki["danaco-users-config/danaco-diagnostic-agent-config/profile.json"])
         self.assertEqual((profil["konto"], profil["zawsze_odblokowane"], profil["terytorium"]["komputer"]), ("danaco-diagnostic-agent", True, True))
-        # Identyfikator miejsca z pola „miejsce” profilu konta (układ danaco-users-config, `config_git.rozbierz_plik_miejsca`).
-        self.assertEqual(s.miejsca, ["code-cli/danaco-diagnostic-agent"])
+        # Identyfikator miejsca z indeksu kont (pole „miejsce” profilu konta, `config_git.rozbierz_plik_miejsca`); indeks jest wspólny dla procesu,
+        # więc test podaje go sam zamiast czytać repozytorium serwera.
+        plik = "danaco-users-config/danaco-diagnostic-agent-config/profile.json"
+        with mock.patch.dict(config_git._konta, {"code-cli/danaco-diagnostic-agent": config_git.WZOR_PLIKU_KONTA.match(plik).group(1)}, clear=True):
+            self.assertEqual(zbuduj(self.m, self.pliki, wszystkie_klucze(self.m)).miejsca, ["code-cli/danaco-diagnostic-agent"])
 
     def test_ustawienia_bez_sekcji_asystenta_sa_pominiete_z_uwaga(self) -> None:
         pliki = dict(self.pliki)
@@ -554,7 +557,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertIn("Zakres: dostepy/dostepy", tresc)
         pliki = git(self.korzen, "show", "--name-only", "--format=", "HEAD").split()
         self.assertIn(dostepy.PLIK_MODELU, pliki)
-        self.assertIn(f"danaco-users-config/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub", pliki)
+        self.assertIn("danaco-users-config/ssh/keys/danaco-official-danaco-server-danaco-nexus.pub", pliki)
         self.assertEqual([n["akcja"] for n in wynik["szczegoly"]["nastepne"]], ["wdroz-dostepy"])
         self.assertEqual(len(self.kontrole), 1)
         self.assertIn("?? danaco-users-config/ssh/keys/", self.kontrole[0], "kontrola widzi zapisane, jeszcze niezatwierdzone pliki")
