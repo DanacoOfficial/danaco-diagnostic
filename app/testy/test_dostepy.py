@@ -63,7 +63,8 @@ def pliki_repozytorium() -> dict[str, str]:
         f"{P}/guards/accounts.conf": "# Konta w decyzjach straży\nzawsze_odblokowane: danaco-pilot\n#\nkonto_ssh_hasla: admin\n",
         f"{P}/bin/danaco-official-accounts": '#!/usr/bin/python3\nKONTO_POLACZEN = "admin"  # konto połączeń\n',
         f"{P}/systemd/nexus/danaco-e-kancelaria/danaco-e-kancelaria-external-monitor.service": "[Service]\nEnvironment=MONITOR_SSH_UZYTKOWNIK=danaco-agent\n",
-        "danaco-code-cli-config/danaco-official-config/asystent/profile.json": json.dumps({"konto": "danaco-agent", "zawsze_odblokowane": False, "terytorium": {"komputer": False}}, indent=2) + "\n",
+        "danaco-users-config/danaco-diagnostic-agent-config/profile.json": json.dumps({"miejsce": "code-cli/danaco-diagnostic-agent", "konto": "danaco-agent", "zawsze_odblokowane": False,
+                                                                                      "terytorium": {"komputer": False}}, indent=2) + "\n",
         f"{P}/accounts/remote-commands.tsv": "# Polecenia kont technicznych\n" + POLECENIA,
         f"{P}/accounts/ssh/networks.tsv": "nazwa\tadresy\topis\nvrack\t10.10.0.0/24\tvRack\nvrack-danaco-server\t10.10.0.1\tserver\nvrack-danaco-nexus\t10.10.0.2\tnexus\n"
                                           "danaco-vrack-serwery\t10.77.0.1,10.77.0.2\ttunel\n",
@@ -301,10 +302,10 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn('KONTO_POLACZEN = "danaco-official-accounts-remote"  # konto połączeń\n', s.pliki[f"{P}/bin/danaco-official-accounts"], "komentarz zostaje")
         self.assertIn("Environment=MONITOR_SSH_UZYTKOWNIK=danaco-e-kancelaria-mon-remote", s.pliki[f"{P}/systemd/nexus/danaco-e-kancelaria/danaco-e-kancelaria-external-monitor.service"])
         self.assertIn("danaco-diagnostic-service ALL=(danaco-diagnostic-agent) NOPASSWD: DANACO_DIAGNOSTIC_ASYSTENT", s.pliki[f"{P}/accounts/server/sudoers.d/danaco-diagnostic-service"])
-        profil = json.loads(s.pliki["danaco-code-cli-config/danaco-official-config/asystent/profile.json"])
+        profil = json.loads(s.pliki["danaco-users-config/danaco-diagnostic-agent-config/profile.json"])
         self.assertEqual((profil["konto"], profil["zawsze_odblokowane"], profil["terytorium"]["komputer"]), ("danaco-diagnostic-agent", True, True))
-        # Identyfikator miejsca jak w `config_zakres.miejsca_nowego_ukladu` (katalog danaco-official-config → official/asystent).
-        self.assertEqual(s.miejsca, ["official/asystent"])
+        # Identyfikator miejsca z pola „miejsce” profilu konta (układ danaco-users-config, `config_git.rozbierz_plik_miejsca`).
+        self.assertEqual(s.miejsca, ["code-cli/danaco-diagnostic-agent"])
 
     def test_ustawienia_bez_sekcji_asystenta_sa_pominiete_z_uwaga(self) -> None:
         pliki = dict(self.pliki)

@@ -115,19 +115,19 @@
         "wartosc": "konto"
       },
       {
-        "plik": "danaco-code-cli-config/danaco-official-config/asystent/profile.json",
+        "plik": "danaco-users-config/{konto}-config/profile.json",
         "format": "json",
         "sciezka": "konto",
         "wartosc": "konto"
       },
       {
-        "plik": "danaco-code-cli-config/danaco-official-config/asystent/profile.json",
+        "plik": "danaco-users-config/{konto}-config/profile.json",
         "format": "json",
         "sciezka": "zawsze_odblokowane",
         "wartosc": "bez_hasla"
       },
       {
-        "plik": "danaco-code-cli-config/danaco-official-config/asystent/profile.json",
+        "plik": "danaco-users-config/{konto}-config/profile.json",
         "format": "json",
         "sciezka": "terytorium.komputer",
         "wartosc": "komputer"

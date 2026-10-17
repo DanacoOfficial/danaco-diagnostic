@@ -18,7 +18,7 @@ Trasa `#/dostepy` (menu Narzędzia › Dostępy, wyszukiwarka „Dostępy”). K
 | Blok | Pola | Co zmienia |
 |---|---|---|
 | Terminal panelu | ☐ terminal na tym serwerze, ☐ terminal na drugim serwerze, konto terminala, konsole (☐ włączona, znacznik „Tutaj: jest/brak”), konsola domyślna | `terminal.*` w modelu; terminal czyta model przy każdym otwarciu |
-| Asystent panelu | konto asystenta, ☐ pełne uprawnienia bez `/haslo`, ☐ dostęp do drugiego serwera, ☐ stały dostęp do komputera właściciela | `asystent.*`; wpisy (ustawienia panelu, profil miejsca `danaco-official/asystent`, RunAs w sudoers usługi); klucz konta asystenta na drugi serwer; wiersze konta asystenta ze wspólnym kluczem w `pc-access.tsv` |
+| Asystent panelu | konto asystenta, ☐ pełne uprawnienia bez `/haslo`, ☐ dostęp do drugiego serwera, ☐ stały dostęp do komputera właściciela | `asystent.*`; wpisy (ustawienia panelu, profil konta `danaco-users-config/<konto asystenta>-config/profile.json`, RunAs w sudoers usługi); klucz konta asystenta na drugi serwer; wiersze konta asystenta ze wspólnym kluczem w `pc-access.tsv` |
 | Automaty | lista kont technicznych dla każdego automatu (albo „bez konta” — ustawienia programu bez zmian) | `automaty[].konto`; klucze konta technicznego; wpisy w ustawieniach programu |
 | Polecenia kont technicznych | tabela `remote-commands.tsv`: serwer (oba/serwer), konto, wzorzec, opis; dodawanie i usuwanie wierszy | plik poleceń ForceCommand i sudoers kont technicznych (z wierszy `sudo -n …`) |
 | Klucze SSH z modelu | tylko odczyt: id, kierunek, konto celu, stan (w rejestrze / do wygenerowania) | — |

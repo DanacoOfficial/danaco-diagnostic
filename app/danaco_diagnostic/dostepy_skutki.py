@@ -19,7 +19,7 @@ import copy
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from . import config_git, dostepy as d
@@ -566,6 +566,8 @@ def _wpisy_asystenta(m: d.Model, p: _Pliki, uwagi: list[str]) -> None:
     for w in m.asystent.wpisy:
         if w.wartosc not in wartosci:
             raise BladAkcji("zle-zadanie", f"Model dostępów: wpis asystenta nie może zapisywać wartości „{w.wartosc}”.")
+        # `{konto}` = konto asystenta: konfiguracja konta leży w danaco-users-config/<konto>-config (układ kont 17.10.2026).
+        w = replace(w, plik=w.plik.replace("{konto}", m.asystent.konto))
         for sciezka, _ in _pliki_wpisu(m, w):
             if _bez_obiektu_json(p, w, sciezka):
                 uwagi.append(f"{sciezka}: brak sekcji „{w.sciezka.split('.')[0]}” (asystent nie jest tam skonfigurowany); wpis {w.sciezka} pominięty.")
