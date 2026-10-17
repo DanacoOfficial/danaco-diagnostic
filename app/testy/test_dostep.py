@@ -40,9 +40,9 @@ def odcisk(numer: int) -> str:
 
 class TestKluczySsh(unittest.TestCase):
     def test_rozbior_wiersza_z_opcjami_z_cudzyslowem_i_komentarzem_ze_spacjami(self) -> None:
-        klucz = klucze_ssh.rozbierz_wiersz(wiersz_klucza(1, "techniczny admin@danaco-nexus", 'from="1.2.3.4,10.0.0.0/24",no-agent-forwarding'))
+        klucz = klucze_ssh.rozbierz_wiersz(wiersz_klucza(1, "techniczny danaco-official@danaco-nexus", 'from="1.2.3.4,10.0.0.0/24",no-agent-forwarding'))
         assert klucz is not None
-        self.assertEqual(klucz.komentarz, "techniczny admin@danaco-nexus")
+        self.assertEqual(klucz.komentarz, "techniczny danaco-official@danaco-nexus")
         self.assertEqual(klucz.nazwy_opcji, ["from", "no-agent-forwarding"])
         self.assertTrue(klucz.ogranicza_adres)
         self.assertEqual(klucz.odcisk, odcisk(1))
@@ -153,7 +153,7 @@ class ZasobyDostepu:
         super().setUp()  # type: ignore[misc]
         self.uid, self.gid = os.getuid(), os.getgid()
         self.konta: dict[str, Konto] = {}
-        for nazwa in ("root", "admin", "danaco-agent"):
+        for nazwa in ("root", "danaco-official", "danaco-agent"):
             dom = self.katalog / "domy" / nazwa
             (dom / ".ssh").mkdir(parents=True)
             os.chmod(dom, 0o750)
@@ -185,7 +185,7 @@ class ZasobyDostepu:
         if not hasattr(self, "u"):
             self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"]}])
         self.dostep = self.nowy_dostep()
-        for nazwa, linie in {"root": [wiersz_klucza(1, "pc-root", "restrict")], "admin": [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z)], "danaco-agent": [wiersz_klucza(3, "danaco-agent", ADRESY_Z)]}.items():
+        for nazwa, linie in {"root": [wiersz_klucza(1, "pc-root", "restrict")], "danaco-official": [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z)], "danaco-agent": [wiersz_klucza(3, "danaco-agent", ADRESY_Z)]}.items():
             self.zapisz_klucze(nazwa, linie)
         (self.katalog / "skrot-dostepu").write_text("x", encoding="utf-8")
         (self.katalog / "odblokowania-dostepu").mkdir()
@@ -270,7 +270,7 @@ class TestWzorca(PodstawaDostepu):
         sciezka = self.dostep.plik_wzorca
         self.assertEqual(stat.S_IMODE(sciezka.stat().st_mode), 0o600)
         dane = json.loads(sciezka.read_text(encoding="utf-8"))
-        self.assertEqual(sorted(dane["konta"]), ["admin", "danaco-agent", "root"])
+        self.assertEqual(sorted(dane["konta"]), ["danaco-agent", "danaco-official", "root"])
         self.assertEqual(list(dane["sshd"]["pliki"]), ["40-danaco-root-sftp.conf"])
         self.assertEqual(dane["sshd"]["jednostki"], ["ssh.socket"])
         self.assertEqual(dane["tunel"], {"interfejs": "danaco-vrack", "peery": ["danaco-server", "komputer"]})
@@ -292,11 +292,11 @@ class TestWzorca(PodstawaDostepu):
         wiersze, ostrzezenia = self.dostep.podglad_wzorca()
         opisy = dict(wiersze)
         self.assertIn("pc-root", opisy["Klucze konta root"])
-        self.assertIn("tech", opisy["Klucze konta admin"])
+        self.assertIn("tech", opisy["Klucze konta danaco-official"])
         self.assertEqual(opisy["Pliki ustawień SSH"], "40-danaco-root-sftp.conf")
         self.assertEqual(len(ostrzezenia), 1)
         self.assertIn("pc", ostrzezenia[0])
-        self.assertIn("admin", ostrzezenia[0])
+        self.assertIn("danaco-official", ostrzezenia[0])
 
     def test_podglad_pokazuje_zmiany_wzgledem_poprzedniego_wzorca(self) -> None:
         self.dostep.zapamietaj()
@@ -360,12 +360,12 @@ class TestSprawdzenia(PodstawaDostepu):
         self.assertEqual(claude["poziom"], "info")
 
     def test_brakujacy_klucz_jest_krytyczny_i_do_naprawy(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         wynik = self.dostep.sprawdz()
         self.assertEqual(wynik["klucze"]["tekst"], "1 brakuje")
         self.assertEqual(wynik["poziom"], "krytyczne")
         self.assertEqual(wynik["do_naprawy"], ["klucze"])
-        stany = {k["etykieta"]: k["stan"] for konto in wynik["klucze"]["konta"] if konto["konto"] == "admin" for k in konto["klucze"]}
+        stany = {k["etykieta"]: k["stan"] for konto in wynik["klucze"]["konta"] if konto["konto"] == "danaco-official" for k in konto["klucze"]}
         self.assertEqual(stany, {"pc": "ok", "tech": "brakuje"})
 
     def test_obcy_klucz_tylko_ostrzega_i_nie_wchodzi_do_naprawy(self) -> None:
@@ -510,18 +510,18 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
         self.dostep.zapamietaj()
 
     def test_dodaje_brakujacy_klucz_i_zostawia_obcy(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc"), wiersz_klucza(9, "obcy")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc"), wiersz_klucza(9, "obcy")])
         wykonane = self.dostep.przywroc_klucze()
-        self.assertEqual(wykonane, ["Konto admin: dodano klucz tech."])
-        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2), odcisk(9)})
+        self.assertEqual(wykonane, ["Konto danaco-official: dodano klucz tech."])
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1), odcisk(2), odcisk(9)})
         self.assertEqual(self.dostep.sprawdz()["klucze"]["tekst"], "1 obcy klucz")
 
     def test_zapis_zachowuje_wlasciciela_i_prawa_600(self) -> None:
-        os.chmod(self.konta["admin"].plik_kluczy, 0o640)
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
-        os.chmod(self.konta["admin"].plik_kluczy, 0o640)
+        os.chmod(self.konta["danaco-official"].plik_kluczy, 0o640)
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
+        os.chmod(self.konta["danaco-official"].plik_kluczy, 0o640)
         self.dostep.przywroc_klucze()
-        plik = self.konta["admin"].plik_kluczy
+        plik = self.konta["danaco-official"].plik_kluczy
         self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o600)
         self.assertEqual((plik.stat().st_uid, plik.stat().st_gid), (self.uid, self.gid))
         self.assertEqual([p.name for p in plik.parent.iterdir()], ["authorized_keys"])
@@ -553,20 +553,20 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
 
     def test_blad_zapisu_drugiego_konta_cofa_zmiany_pierwszego(self) -> None:
         self.zapisz_klucze("root", [wiersz_klucza(5, "inny-root")])
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         przed_root = self.konta["root"].plik_kluczy.read_bytes()
         oryginal = self.dostep._zapisz_klucze
         wywolania: list[str] = []
 
         def zapis(konto: Konto, tresc: str) -> None:
             wywolania.append(konto.nazwa)
-            if konto.nazwa == "admin":
+            if konto.nazwa == "danaco-official":
                 raise OSError(28, "Brak miejsca")
             oryginal(konto, tresc)
 
         with mock.patch.object(self.dostep, "_zapisz_klucze", zapis), self.assertRaises(BladDostepu) as kontekst:
             self.dostep.przywroc_klucze()
-        self.assertEqual(wywolania, ["root", "admin"])
+        self.assertEqual(wywolania, ["root", "danaco-official"])
         self.assertIn("cofnięto", str(kontekst.exception))
         self.assertEqual(self.konta["root"].plik_kluczy.read_bytes(), przed_root)
 
@@ -578,7 +578,7 @@ class TestPrzywracaniaKluczy(PodstawaDostepu):
 
 
     def test_bajty_spoza_utf8_w_komentarzu_przezywaja_przywrocenie(self) -> None:
-        sciezka = self.konta["admin"].plik_kluczy
+        sciezka = self.konta["danaco-official"].plik_kluczy
         sciezka.write_bytes((wiersz_klucza(1, "pc") + "\n").encode() + wiersz_klucza(9, "obcy").encode() + b" \xff\xfe\n")
         self.dostep.przywroc_klucze()
         self.assertIn(b"obcy \xff\xfe\n", sciezka.read_bytes())
@@ -693,19 +693,19 @@ class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
     def setUp(self) -> None:
         super().setUp()
         self.dostep.zapamietaj()
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z), wiersz_klucza(9, "obcy")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z), wiersz_klucza(9, "obcy")])
 
     def test_usuwa_tylko_wskazany_obcy_klucz(self) -> None:
-        komunikat = self.dostep.usun_obcy_klucz("admin", odcisk(9))
+        komunikat = self.dostep.usun_obcy_klucz("danaco-official", odcisk(9))
         self.assertIn("obcy", komunikat)
-        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
-        self.assertEqual(stat.S_IMODE(self.konta["admin"].plik_kluczy.stat().st_mode), 0o600)
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1), odcisk(2)})
+        self.assertEqual(stat.S_IMODE(self.konta["danaco-official"].plik_kluczy.stat().st_mode), 0o600)
 
     def test_odmawia_dla_klucza_ze_wzorca(self) -> None:
         with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.usun_obcy_klucz("admin", odcisk(1))
+            self.dostep.usun_obcy_klucz("danaco-official", odcisk(1))
         self.assertIn("należy do wzorca", str(kontekst.exception))
-        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2), odcisk(9)})
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1), odcisk(2), odcisk(9)})
 
     def test_jedyny_klucz_konta_ma_ostrzezenie_i_da_sie_go_usunac(self) -> None:
         self.zapisz_klucze("danaco-agent", [wiersz_klucza(9, "obcy")])
@@ -724,7 +724,7 @@ class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
         self.assertEqual(self.odciski("danaco-agent"), {odcisk(8)})
 
     def test_zwykly_obcy_klucz_nie_ma_ostrzezen(self) -> None:
-        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("admin", odcisk(9)), [])
+        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("danaco-official", odcisk(9)), [])
 
     def zapisz_logowanie_roota(self, numer: int) -> None:
         self.wynik_dziennika = (0, f"{int(TERAZ) - 600}.1 danaco-nexus sshd-session[1]: Accepted publickey for root from 203.0.113.5 port 5000 ssh2: ED25519 {odcisk(numer)}\n")
@@ -756,19 +756,19 @@ class TestUsuwaniaObcegoKlucza(PodstawaDostepu):
 
     def test_logowanie_roota_nie_dotyczy_klucza_z_innego_konta(self) -> None:
         self.zapisz_logowanie_roota(9)
-        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("admin", odcisk(9)), [])
-        self.dostep.usun_obcy_klucz("admin", odcisk(9))
-        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
+        self.assertEqual(self.dostep.ostrzezenia_usuniecia_klucza("danaco-official", odcisk(9)), [])
+        self.dostep.usun_obcy_klucz("danaco-official", odcisk(9))
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1), odcisk(2)})
 
     def test_odmawia_dla_nieznanego_klucza_i_zlych_danych(self) -> None:
-        for konto, odc in (("admin", odcisk(7)), ("nikt", odcisk(9)), ("admin", "SHA256:za-krotki")):
+        for konto, odc in (("danaco-official", odcisk(7)), ("nikt", odcisk(9)), ("danaco-official", "SHA256:za-krotki")):
             with self.subTest(konto=konto, odcisk=odc), self.assertRaises(BladDostepu):
                 self.dostep.usun_obcy_klucz(konto, odc)
 
     def test_bez_wzorca_nie_usuwa_niczego(self) -> None:
         self.dostep.plik_wzorca.unlink()
         with self.assertRaises(BladBrakuWzorca):
-            self.dostep.usun_obcy_klucz("admin", odcisk(9))
+            self.dostep.usun_obcy_klucz("danaco-official", odcisk(9))
 
 
 class TestPrzywracaniaSshd(PodstawaDostepu):
@@ -961,9 +961,9 @@ class TestPrzywracaniaCalosci(PodstawaDostepu):
         self.dostep.zapamietaj()
 
     def test_naprawia_tylko_roznice(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         wynik = self.dostep.przywroc_wszystko()
-        self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
+        self.assertEqual(wynik["wiersze"], ["Konto danaco-official: dodano klucz tech."])
         self.assertIn("1 zmiana", wynik["komunikat"])
         self.assertEqual([p for p in self.polecenia_dostepu if p[0] in ("networkctl", "ip")], [])
 
@@ -982,7 +982,7 @@ class TestPrzywracaniaCalosci(PodstawaDostepu):
         self.assertIn("Nie było czego przywracać", wynik["komunikat"])
 
     def test_blad_jednego_kroku_nie_wstrzymuje_pozostalych(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         (self.sshd / "40-danaco-root-sftp.conf").unlink()
         self.skladnia = (255, "Bad configuration option: Zly\n")
         with self.assertRaises(BladDostepu) as kontekst:
@@ -991,13 +991,13 @@ class TestPrzywracaniaCalosci(PodstawaDostepu):
         self.assertIn("Przywrócono część dostępu", komunikat)
         self.assertIn("dodano klucz tech", komunikat)
         self.assertIn("ustawienia SSH", komunikat)
-        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1), odcisk(2)})
 
     def test_plan_opisuje_to_co_zostanie_zmienione(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         (self.sshd / "40-danaco-root-sftp.conf").unlink()
         plan = self.dostep.plan()
-        self.assertEqual(plan["klucze"], ["Konto admin: dodać klucz tech."])
+        self.assertEqual(plan["klucze"], ["Konto danaco-official: dodać klucz tech."])
         self.assertEqual(plan["sshd"], ["Dodać plik ustawień sshd 40-danaco-root-sftp.conf."])
         self.assertEqual(plan["tunel"], [])
 
@@ -1027,15 +1027,15 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertEqual(self.kod_bledu(self.akcje.sprawdz_dostep, "danaco-xyz"), "serwer-nieznany")
 
     def test_przywrocenie_kluczy_nie_wymaga_wpisywania_i_zmienia_dopiero_po_wykonaniu(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         przygotowanie = self.przygotuj("przywroc-klucze-ssh")
         self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
         self.assertIn("tech", przygotowanie["szczegoly"][0]["wartosc"])
-        self.assertEqual(self.odciski("admin"), {odcisk(1)})
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1)})
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertTrue(wynik["ok"])
-        self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
-        self.assertEqual(self.odciski("admin"), {odcisk(1), odcisk(2)})
+        self.assertEqual(wynik["wiersze"], ["Konto danaco-official: dodano klucz tech."])
+        self.assertEqual(self.odciski("danaco-official"), {odcisk(1), odcisk(2)})
         wpis = self.dziennik.ostatnie_akcje(1)[0]
         self.assertEqual((wpis["akcja"], wpis["wynik"]), ("przywroc-klucze-ssh", "ok"))
 
@@ -1051,7 +1051,7 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertIn("zapamiętaj", kontekst.exception.komunikat)
 
     def test_przywrocenie_calosci_pokazuje_plan_w_szczegolach(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc")])
         przygotowanie = self.przygotuj("przywroc-dostep")
         self.assertEqual(przygotowanie["ryzyko"], "srednie")
         self.assertEqual([s["etykieta"] for s in przygotowanie["szczegoly"]], ["Klucze logowania"])
@@ -1069,15 +1069,15 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertIn("Wzorzec dostępu zapamiętany", wynik["komunikat"])
 
     def test_usuniecie_obcego_klucza_ma_wysokie_ryzyko_i_nie_wymaga_wpisywania(self) -> None:
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z), wiersz_klucza(9, "obcy")])
-        cel = {"konto": "admin", "odcisk": odcisk(9)}
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc"), wiersz_klucza(2, "tech", ADRESY_Z), wiersz_klucza(9, "obcy")])
+        cel = {"konto": "danaco-official", "odcisk": odcisk(9)}
         przygotowanie = self.przygotuj("usun-obcy-klucz", cel)
         self.assertEqual(przygotowanie["ryzyko"], "wysokie")
         self.assertEqual(przygotowanie["odwracalne"], "nie")
         self.assertNotIn("potwierdzenie_dodatkowe", przygotowanie)
-        self.assertIn(odcisk(9), self.odciski("admin"))
+        self.assertIn(odcisk(9), self.odciski("danaco-official"))
         self.wykonaj(przygotowanie["token"])
-        self.assertNotIn(odcisk(9), self.odciski("admin"))
+        self.assertNotIn(odcisk(9), self.odciski("danaco-official"))
 
     def test_okno_usuniecia_obcego_klucza_opisuje_skutek_zamiast_odmowy(self) -> None:
         # R-08: jedyny klucz konta nie jest blokowany, tylko opisany w ostrzeżeniach okna (`ostrzezenia_usuniecia_klucza`).
@@ -1088,13 +1088,13 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.assertNotIn(odcisk(9), self.odciski("danaco-agent"))
 
     def test_zle_cele_usuniecia_klucza(self) -> None:
-        for cel in (None, {}, {"konto": "admin"}, {"konto": "root", "odcisk": 5}, {"konto": "nikt", "odcisk": odcisk(9)},
-                    {"konto": "admin", "odcisk": "SHA256:../x"}, {"konto": "admin", "odcisk": odcisk(9), "x": 1}):
+        for cel in (None, {}, {"konto": "danaco-official"}, {"konto": "root", "odcisk": 5}, {"konto": "nikt", "odcisk": odcisk(9)},
+                    {"konto": "danaco-official", "odcisk": "SHA256:../x"}, {"konto": "danaco-official", "odcisk": odcisk(9), "x": 1}):
             with self.subTest(cel=cel):
                 self.assertEqual(self.kod_bledu(self.przygotuj, "usun-obcy-klucz", cel), "zle-zadanie")
 
     def test_usuniecie_klucza_ze_wzorca_jest_odrzucone_przy_przygotowaniu(self) -> None:
-        self.assertEqual(self.kod_bledu(self.przygotuj, "usun-obcy-klucz", {"konto": "admin", "odcisk": odcisk(1)}), "blad-wykonania")
+        self.assertEqual(self.kod_bledu(self.przygotuj, "usun-obcy-klucz", {"konto": "danaco-official", "odcisk": odcisk(1)}), "blad-wykonania")
 
     def test_tunel_ponowne_uruchomienie(self) -> None:
         przygotowanie = self.przygotuj("uruchom-ponownie-tunel")
@@ -1118,11 +1118,11 @@ class TestAkcjiDostepu(ZasobyDostepu, PodstawaAkcji):
         self.sasiedzi.odpowiedzi += [
             {"ok": True, "opis": "x", "skutek": "x", "ostrzezenia": [], "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — x", "odwracalne": "czesciowo",
              "cofniecie": "x", "szczegoly": []},
-            {"ok": True, "komunikat": "Dostęp przywrócony (1 zmiana).", "szczegoly": {}, "wiersze": ["Konto admin: dodano klucz tech."]},
+            {"ok": True, "komunikat": "Dostęp przywrócony (1 zmiana).", "szczegoly": {}, "wiersze": ["Konto danaco-official: dodano klucz tech."]},
         ]
         przygotowanie = self.przygotuj("przywroc-dostep", serwer="danaco-server")
         wynik = self.wykonaj(przygotowanie["token"])
-        self.assertEqual(wynik["wiersze"], ["Konto admin: dodano klucz tech."])
+        self.assertEqual(wynik["wiersze"], ["Konto danaco-official: dodano klucz tech."])
 
 
 def _ksztalt(wartosc: Any) -> Any:
@@ -1138,7 +1138,7 @@ class TestMakietyStrony(PodstawaDostepu):
     def test_makieta_przegladarkowa_ma_ten_sam_ksztalt_co_prawdziwe_sprawdzenie(self) -> None:
         makieta = json.loads((Path(__file__).parent / "przegladarka" / "dostep-probny.json").read_text(encoding="utf-8"))
         self.dostep.zapamietaj()
-        self.zapisz_klucze("admin", [wiersz_klucza(1, "pc"), wiersz_klucza(9, "obcy")])
+        self.zapisz_klucze("danaco-official", [wiersz_klucza(1, "pc"), wiersz_klucza(9, "obcy")])
         prawdziwe = self.dostep.sprawdz()
         wzor = makieta["roznice"]
         self.assertEqual(sorted(prawdziwe), sorted(wzor))

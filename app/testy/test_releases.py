@@ -314,7 +314,7 @@ class UruchomieniePrzezSystemd(ProjektProbny):
             wynik = releases.uruchom_zadanie(self.korzen, "release-run", ["install-version", "abc1234", "--require-main"])
         argv = wywolania[0]
         self.assertEqual(argv[0], "systemd-run")
-        self.assertIn("--uid=admin", argv)
+        self.assertIn("--uid=danaco-official", argv)
         self.assertIn("--collect", argv)
         self.assertIn(f"--unit={wynik['jednostka']}", argv)
         self.assertTrue(wynik["jednostka"].startswith("danaco-diagnostic-release-"))

@@ -1,9 +1,9 @@
 #!/usr/bin/python3
-"""Opakowanie zadania wydania uruchamiane przez panel w osobnej jednostce systemd (`systemd-run --uid=admin --unit=danaco-diagnostic-release-<id> --collect`).
+"""Opakowanie zadania wydania uruchamiane przez panel w osobnej jednostce systemd (`systemd-run --uid=danaco-official --unit=danaco-diagnostic-release-<id> --collect`).
 
 Użycie: danaco-diagnostic-release-job <id> <akcja> <katalog-zadan> <plik-blokady> -- <polecenie…>
 
-Opakowanie bierze blokadę wydań (`flock` na pliku blokady, jedno wydanie naraz, także względem terminala admin), uruchamia polecenie narzędzia wydań, przepisuje jego
+Opakowanie bierze blokadę wydań (`flock` na pliku blokady, jedno wydanie naraz, także względem terminala danaco-official), uruchamia polecenie narzędzia wydań, przepisuje jego
 wyjście do `<katalog-zadan>/<id>.log` i na bieżąco zapisuje stan zadania w `<katalog-zadan>/<id>.json` (stan, etap, kod wyjścia, czasy). Jednostka leży poza cgroupem usługi
 panelu, więc przeżywa jej restart w kroku instalacji; panel odczytuje stan z tych plików. Kody wyjścia: kod polecenia, 75 przy zajętej blokadzie, 2 przy złym użyciu.
 """

@@ -97,7 +97,7 @@ class LiczenieZTranskryptow(unittest.TestCase):
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.katalog = Path(self._tmp.name)
-        self.opis = {"konto": "admin", "zrodlo": "sesja", "sesja": "s1", "podagent": False, "projekt": "-p"}
+        self.opis = {"konto": "danaco-official", "zrodlo": "sesja", "sesja": "s1", "podagent": False, "projekt": "-p"}
 
     def przetworz(self, agregator: costs.Agregator, plik: Path, opis: dict | None = None) -> None:
         agregator.przetworz_plik(plik, opis or self.opis)
@@ -108,7 +108,7 @@ class LiczenieZTranskryptow(unittest.TestCase):
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
         sesje, _ = a.migawka()
-        s = sesje["admin/s1"]
+        s = sesje["danaco-official/s1"]
         self.assertEqual((s["tury"], s["tokeny"]["o"], s["tokeny"]["i"]), (2, 40, 200))
         self.assertAlmostEqual(s["usd"], (200 * 2 + 40 * 10) / 1e6, places=9)
 
@@ -120,7 +120,7 @@ class LiczenieZTranskryptow(unittest.TestCase):
         plik.write_text("".join(wiersze), encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
-        self.assertGreater(naiwnie, a.migawka()[0]["admin/s1"]["usd"] * 2)
+        self.assertGreater(naiwnie, a.migawka()[0]["danaco-official/s1"]["usd"] * 2)
 
     def test_przyrostowo_tyle_samo_co_za_jednym_razem(self) -> None:
         wiersze = [odpowiedz(f"m{n}", 10 + n, cr=500 * n, ts=f"2026-10-1{n % 2 + 3}T08:00:00Z") for n in range(1, 9)]
@@ -137,8 +137,8 @@ class LiczenieZTranskryptow(unittest.TestCase):
             self.przetworz(a2, czesciowo, {**self.opis, "sesja": "x"})
         s1, d1 = a1.migawka()
         s2, d2 = a2.migawka()
-        self.assertAlmostEqual(s1["admin/x"]["usd"], s2["admin/x"]["usd"], places=9)
-        self.assertEqual(s1["admin/x"]["tury"], s2["admin/x"]["tury"])
+        self.assertAlmostEqual(s1["danaco-official/x"]["usd"], s2["danaco-official/x"]["usd"], places=9)
+        self.assertEqual(s1["danaco-official/x"]["tury"], s2["danaco-official/x"]["tury"])
         self.assertEqual({d: round(v["usd"], 9) for d, v in d1.items()}, {d: round(v["usd"], 9) for d, v in d2.items()})
 
     def test_niedokonczony_wiersz_czeka_na_nowa_linie(self) -> None:
@@ -147,23 +147,23 @@ class LiczenieZTranskryptow(unittest.TestCase):
         plik.write_text(odpowiedz("m1", 10) + pelny[:-1], encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
-        self.assertEqual(a.migawka()[0]["admin/s1"]["tury"], 1)
+        self.assertEqual(a.migawka()[0]["danaco-official/s1"]["tury"], 1)
         with plik.open("a", encoding="utf-8") as f:
             f.write("\n")
         self.przetworz(a, plik)
-        self.assertEqual(a.migawka()[0]["admin/s1"]["tury"], 2)
+        self.assertEqual(a.migawka()[0]["danaco-official/s1"]["tury"], 2)
 
     def test_ostatnia_odpowiedz_liczy_sie_w_migawce_ale_nie_w_stanie_trwalym(self) -> None:
         plik = self.katalog / "s1.jsonl"
         plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 20), encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
-        self.assertEqual(a.migawka()[0]["admin/s1"]["tury"], 2)
-        self.assertEqual(a.sesje["admin/s1"]["tury"], 1)
+        self.assertEqual(a.migawka()[0]["danaco-official/s1"]["tury"], 2)
+        self.assertEqual(a.sesje["danaco-official/s1"]["tury"], 1)
         with plik.open("a", encoding="utf-8") as f:
             f.write(odpowiedz("m3", 5))
         self.przetworz(a, plik)
-        self.assertEqual(a.migawka()[0]["admin/s1"]["tury"], 3)
+        self.assertEqual(a.migawka()[0]["danaco-official/s1"]["tury"], 3)
 
     def test_podagenci_wchodza_do_kosztu_sesji(self) -> None:
         glowny, sub = self.katalog / "s1.jsonl", self.katalog / "agent-a1.jsonl"
@@ -172,7 +172,7 @@ class LiczenieZTranskryptow(unittest.TestCase):
         a = costs.Agregator(CENNIK)
         self.przetworz(a, glowny)
         self.przetworz(a, sub, {**self.opis, "podagent": True})
-        s = a.migawka()[0]["admin/s1"]
+        s = a.migawka()[0]["danaco-official/s1"]
         self.assertEqual(s["tury"], 2)
         self.assertEqual(s["sub_tury"], 1)
         self.assertAlmostEqual(s["sub_usd"], (100 * 2 + 50 * 10) / 1e6, places=9)
@@ -184,14 +184,14 @@ class LiczenieZTranskryptow(unittest.TestCase):
                         + "{nie json \"assistant\"\n" + odpowiedz("m1", 10, model="<synthetic>") + odpowiedz("m2", 10), encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
-        self.assertEqual(a.migawka()[0]["admin/s1"]["tury"], 1)
+        self.assertEqual(a.migawka()[0]["danaco-official/s1"]["tury"], 1)
 
     def test_model_nieznany_jest_oznaczony_w_sesji(self) -> None:
         plik = self.katalog / "s1.jsonl"
         plik.write_text(odpowiedz("m1", 10, model="claude-weird-9"), encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
-        self.assertEqual(list(a.migawka()[0]["admin/s1"]["modele"]), ["inny:weird-9"])
+        self.assertEqual(list(a.migawka()[0]["danaco-official/s1"]["modele"]), ["inny:weird-9"])
 
     def test_doby_wedlug_znacznika_czasu_odpowiedzi(self) -> None:
         plik = self.katalog / "s1.jsonl"
@@ -229,30 +229,30 @@ class LiczenieZTranskryptow(unittest.TestCase):
         finally:
             tracemalloc.stop()
         self.assertLess(szczyt, 40 * 1024 * 1024)
-        self.assertEqual(a.migawka()[0]["admin/s1"]["tury"], 20_000)
+        self.assertEqual(a.migawka()[0]["danaco-official/s1"]["tury"], 20_000)
 
     def test_przycinanie_usuwa_stare_sesje_i_nieistniejace_pliki(self) -> None:
         a = costs.Agregator(CENNIK)
-        a.sesje = {"admin/stara": {**costs._pusta_sesja("admin", "sesja", "-p"), "ostatni": "2026-01-01T00:00:00Z"}, "admin/nowa": {**costs._pusta_sesja("admin", "sesja", "-p"), "ostatni": "2026-10-13T00:00:00Z"}}
+        a.sesje = {"danaco-official/stara": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "ostatni": "2026-01-01T00:00:00Z"}, "danaco-official/nowa": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "ostatni": "2026-10-13T00:00:00Z"}}
         a.dni = {"2026-01-01": costs._pusty_dzien(), "2026-10-13": costs._pusty_dzien()}
         a.pliki = {str(self.katalog / "brak.jsonl"): {"offset": 5, "otwarta": None}}
         a.przytnij(TERAZ)
-        self.assertEqual((list(a.sesje), list(a.dni), a.pliki), (["admin/nowa"], ["2026-10-13"], {}))
+        self.assertEqual((list(a.sesje), list(a.dni), a.pliki), (["danaco-official/nowa"], ["2026-10-13"], {}))
 
 
 class UkladKatalogow(unittest.TestCase):
     def test_wykrywanie_transkryptow_sesji_podagentow_i_profili_agentow(self) -> None:
         with TemporaryDirectory() as t:
             korzen = Path(t)
-            projekty = korzen / "danaco-user" / "admin" / ".claude" / "projects" / "-danaco-server"
+            projekty = korzen / "danaco-user" / "danaco-official" / ".claude" / "projects" / "-danaco-server"
             (projekty / "sid1" / "subagents").mkdir(parents=True)
             (projekty / "sid1.jsonl").write_text("", encoding="utf-8")
             (projekty / "sid1" / "subagents" / "agent-x.jsonl").write_text("", encoding="utf-8")
-            profil = korzen / "danaco-cache" / "accounts" / "admin" / "agenci-w-tle" / "sesja9" / "profil-cli" / "projects" / "-p"
+            profil = korzen / "danaco-cache" / "accounts" / "danaco-official" / "agenci-w-tle" / "sesja9" / "profil-cli" / "projects" / "-p"
             profil.mkdir(parents=True)
             (profil / "aid.jsonl").write_text("", encoding="utf-8")
             katalogi = costs.katalogi_projektow(korzen)
-            self.assertEqual([(k, r) for k, r, _ in katalogi], [("admin", "sesja"), ("admin", "agent")])
+            self.assertEqual([(k, r) for k, r, _ in katalogi], [("danaco-official", "sesja"), ("danaco-official", "agent")])
             pliki = costs.transkrypty(katalogi[0][2])
             self.assertEqual([(p.name, s, sub) for p, s, sub in pliki], [("sid1.jsonl", "sid1", False), ("agent-x.jsonl", "sid1", True)])
 
@@ -263,7 +263,7 @@ class AgregacjaEndToEnd(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.korzen = Path(self._tmp.name) / "serwer"
         self.dane = Path(self._tmp.name) / "dane"
-        projekty = self.korzen / "danaco-user" / "admin" / ".claude" / "projects" / "-danaco-server"
+        projekty = self.korzen / "danaco-user" / "danaco-official" / ".claude" / "projects" / "-danaco-server"
         (projekty / "sid1" / "subagents").mkdir(parents=True)
         (projekty / "sid1.jsonl").write_text(odpowiedz("m1", 1000, i=2000, cr=100_000, cw1h=20_000) + odpowiedz("m1", 2000, i=2000, cr=100_000, cw1h=20_000)
                                              + odpowiedz("m2", 500, model="claude-opus-5-5", ts="2026-10-13T23:00:00Z"), encoding="utf-8")
@@ -281,7 +281,7 @@ class AgregacjaEndToEnd(unittest.TestCase):
 
     def test_sesja_ma_koszt_z_dedupikacja_i_podagentami(self) -> None:
         wynik = self.agreguj()
-        sesja = next(s for s in wynik["sesje"] if s["id"] == "admin/sid1")
+        sesja = next(s for s in wynik["sesje"] if s["id"] == "danaco-official/sid1")
         self.assertAlmostEqual(sesja["usd"], self.oczekiwany_koszt_sesji(), places=4)
         self.assertEqual(sesja["tury"], 3)
         self.assertAlmostEqual(wynik["razem_usd"], self.oczekiwany_koszt_sesji(), places=4)
@@ -315,13 +315,13 @@ class AgregacjaEndToEnd(unittest.TestCase):
         self.agreguj()
         with mock.patch.object(costs, "odswiez_w_tle"):
             sesje = costs.zuzycie(self.dane, "session", "2026-10-13", "2026-10-14", TERAZ)
-            self.assertEqual(sesje["pozycje"][0]["id"], "admin/sid1")
+            self.assertEqual(sesje["pozycje"][0]["id"], "danaco-official/sid1")
             self.assertAlmostEqual(sesje["razem_usd"], self.oczekiwany_koszt_sesji(), places=4)
             dni = costs.zuzycie(self.dane, "day", "2026-10-13", "2026-10-14", TERAZ)
             self.assertEqual([p["id"] for p in dni["pozycje"]], ["2026-10-14", "2026-10-13"])
             modele = costs.zuzycie(self.dane, "model", "2026-10-13", "2026-10-14", TERAZ)
             self.assertEqual({p["id"] for p in modele["pozycje"]}, {"sonnet-5-5", "opus-5-5"})
-            self.assertEqual(costs.zuzycie(self.dane, "account", "2026-10-13", "2026-10-14", TERAZ)["pozycje"][0]["id"], "admin")
+            self.assertEqual(costs.zuzycie(self.dane, "account", "2026-10-13", "2026-10-14", TERAZ)["pozycje"][0]["id"], "danaco-official")
             self.assertEqual(costs.zuzycie(self.dane, "project", "2026-10-13", "2026-10-14", TERAZ)["pozycje"][0]["id"], "-danaco-server")
 
     def test_zakres_dat_i_grupa_sa_walidowane(self) -> None:
@@ -408,7 +408,7 @@ class LimityIAlarmy(unittest.TestCase):
     WARTOSCI = {"defaults.usd": 100, "team.usd": 30, "warn_at": 0.8}
 
     def sesje(self, usd: float) -> dict:
-        return {"admin/abcdef12-0000": {**costs._pusta_sesja("admin", "sesja", "-p"), "usd": usd, "ostatni": "2026-10-14T08:00:00Z"}}
+        return {"danaco-official/abcdef12-0000": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "usd": usd, "ostatni": "2026-10-14T08:00:00Z"}}
 
     def test_progi_80_i_100_procent(self) -> None:
         for usd, poziom in ((49.0, None), (79.9, "ok"), (80.0, "uwaga"), (99.99, "uwaga"), (100.0, "krytyczne"), (140.0, "krytyczne")):
@@ -416,12 +416,12 @@ class LimityIAlarmy(unittest.TestCase):
             self.assertEqual(pozycje[0]["poziom"] if pozycje else None, poziom, usd)
 
     def test_stare_sesje_pomijane_a_bez_limitu_nic_nie_jest_porownywane(self) -> None:
-        stara = {"admin/x": {**costs._pusta_sesja("admin", "sesja", "-p"), "usd": 99, "ostatni": "2026-10-10T08:00:00Z"}}
+        stara = {"danaco-official/x": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "usd": 99, "ostatni": "2026-10-10T08:00:00Z"}}
         self.assertEqual(costs.zuzycie_wobec_limitow(self.WARTOSCI, stara, [], TERAZ), [])
         self.assertEqual(costs.zuzycie_wobec_limitow({"warn_at": 0.8}, self.sesje(500.0), [], TERAZ), [])
 
     def agent(self, nr: int, usd: float, budzet: float | None = None) -> dict:
-        return {"id": f"admin/09ee9d16/{nr:03d}", "konto": "admin", "sesja": "2026-10-14-09ee9d16", "nr": nr, "typ": "rozpoznanie", "usd": usd, "budzet_usd": budzet}
+        return {"id": f"danaco-official/09ee9d16/{nr:03d}", "konto": "danaco-official", "sesja": "2026-10-14-09ee9d16", "nr": nr, "typ": "rozpoznanie", "usd": usd, "budzet_usd": budzet}
 
     def test_agent_z_wlasnym_budzetem_ma_pierwszenstwo_przed_domyslnym(self) -> None:
         pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, {}, [self.agent(3, 8.0, 10.0)], TERAZ)
@@ -432,7 +432,7 @@ class LimityIAlarmy(unittest.TestCase):
         agenci = [self.agent(1, 10.0), self.agent(2, 16.0)]
         pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, {}, agenci, TERAZ)
         zespol = next(p for p in pozycje if p["zakres"] == "team")
-        self.assertEqual((zespol["id"], zespol["zuzycie_usd"], zespol["limit_usd"], zespol["poziom"]), ("team:admin/09ee9d16", 26.0, 30, "uwaga"))
+        self.assertEqual((zespol["id"], zespol["zuzycie_usd"], zespol["limit_usd"], zespol["poziom"]), ("team:danaco-official/09ee9d16", 26.0, 30, "uwaga"))
         self.assertEqual([p["zakres"] for p in pozycje if p["zakres"] == "agent"], [])  # 10 i 16 USD z 100 — poniżej połowy limitu pracy
 
     def test_zmienny_prog_ostrzezenia(self) -> None:
@@ -468,14 +468,14 @@ class LimityIAlarmy(unittest.TestCase):
                                                                                               {"id": "x2", "title": "Inna sprawa"}]}), encoding="utf-8")
             (dane / "costs").mkdir(parents=True)
             costs.zapisz_json(dane / "costs" / "current.json", {"wersja": 1, "zaktualizowano": costs.teraz_iso(TERAZ), "cennik": {}, "razem_usd": 90.0, "agenci": [],
-                                                              "sesje": [{"id": "admin/abcdef12-0000", "konto": "admin", "usd": 90.0, "ostatni": "2026-10-14T08:00:00Z", "pierwszy": "2026-10-14T01:00:00Z", "projekt": "-p"}],
+                                                              "sesje": [{"id": "danaco-official/abcdef12-0000", "konto": "danaco-official", "usd": 90.0, "ostatni": "2026-10-14T08:00:00Z", "pierwszy": "2026-10-14T01:00:00Z", "projekt": "-p"}],
                                                               "dni": {"2026-10-14": {"usd": 90.0, "tury": 3, "wg_modelu": {}, "wg_konta": {}}}})
             wynik = costs.limity(dane, {"wartosci": self.WARTOSCI}, korzen, TERAZ)
         poziomy = {p["id"]: p["poziom"] for p in wynik["pozycje"]}
-        self.assertEqual(poziomy["session:admin/abcdef12-0000"], "uwaga")
+        self.assertEqual(poziomy["session:danaco-official/abcdef12-0000"], "uwaga")
         ids = [a["id"] for a in wynik["alarmy"]]
         self.assertIn("costs:last-account", ids)
-        self.assertNotIn("costs:limit:session:admin/abcdef12-0000", ids)  # sesja wobec wartości domyślnych: odniesienie w widoku, nie alarm
+        self.assertNotIn("costs:limit:session:danaco-official/abcdef12-0000", ids)  # sesja wobec wartości domyślnych: odniesienie w widoku, nie alarm
         self.assertEqual([s["id"] for s in wynik["sprawy"]], ["l1"])
 
     def test_sprawy_czytane_tolerancyjnie_z_listy_na_gorze_pliku(self) -> None:
@@ -489,11 +489,11 @@ class LimityIAlarmy(unittest.TestCase):
         with TemporaryDirectory() as t:
             korzen = Path(t)
             for nr, koszt in (("001", 1.5), ("002", 7.25)):
-                katalog = korzen / "danaco-cache" / "accounts" / "admin" / "agenci-w-tle" / "09ee9d16-b1e7" / nr
+                katalog = korzen / "danaco-cache" / "accounts" / "danaco-official" / "agenci-w-tle" / "09ee9d16-b1e7" / nr
                 katalog.mkdir(parents=True)
                 (katalog / "agent.json").write_text(json.dumps({"nr": int(nr), "typ": "rozpoznanie", "opis": "R" + nr, "stan": "zakonczony", "koszt_usd": koszt, "tur": 12, "budget_usd": 20, "konto_modelu": "konto-3"}), encoding="utf-8")
-            (korzen / "danaco-cache" / "accounts" / "admin" / "agenci-w-tle" / "09ee9d16-b1e7" / "003").mkdir()
-            agenci = costs.background_agents(korzen, ("admin",), time_teraz())
+            (korzen / "danaco-cache" / "accounts" / "danaco-official" / "agenci-w-tle" / "09ee9d16-b1e7" / "003").mkdir()
+            agenci = costs.background_agents(korzen, ("danaco-official",), time_teraz())
         self.assertEqual([(a["nr"], a["usd"], a["budzet_usd"], a["konto_modelu"]) for a in agenci], [(2, 7.25, 20.0, "konto-3"), (1, 1.5, 20.0, "konto-3")])
 
 

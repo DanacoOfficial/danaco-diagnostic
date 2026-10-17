@@ -45,8 +45,8 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
 
     def test_klucz_widoczny_w_sprawdzeniu_jako_obcy_gdy_jest_wzorzec(self) -> None:
         self.dostep.zapamietaj()
-        self.dostep.dodaj_klucz("admin", wiersz_klucza(9, "nowy"))
-        klucze = next(k for k in self.dostep.sprawdz()["klucze"]["konta"] if k["konto"] == "admin")["klucze"]
+        self.dostep.dodaj_klucz("danaco-official", wiersz_klucza(9, "nowy"))
+        klucze = next(k for k in self.dostep.sprawdz()["klucze"]["konta"] if k["konto"] == "danaco-official")["klucze"]
         self.assertEqual({k["etykieta"]: k["stan"] for k in klucze}["nowy"], "obcy")
 
     def test_plik_bez_konca_wiersza_i_brak_pliku(self) -> None:
@@ -58,22 +58,22 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
         self.assertEqual(self.linie("danaco-agent"), [wiersz_klucza(8, "pierwszy")])
 
     def test_klucz_jest_walidowany_przez_ssh_keygen_przed_dopisaniem(self) -> None:
-        self.dostep.sprawdz_nowy_klucz("admin", wiersz_klucza(9, "nowy"))
+        self.dostep.sprawdz_nowy_klucz("danaco-official", wiersz_klucza(9, "nowy"))
         wywolania = [a for a in self.polecenia_dostepu if a[:3] == ["ssh-keygen", "-l", "-f"]]
         self.assertEqual(len(wywolania), 1)
 
     def test_ssh_keygen_odrzuca_klucz(self) -> None:
         self.odrzuc_ssh_keygen = True
-        przed = self.linie("admin")
+        przed = self.linie("danaco-official")
         with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.dodaj_klucz("admin", wiersz_klucza(9, "nowy"))
+            self.dostep.dodaj_klucz("danaco-official", wiersz_klucza(9, "nowy"))
         self.assertIn("ssh-keygen go nie rozpoznaje", str(kontekst.exception))
-        self.assertEqual(self.linie("admin"), przed)
+        self.assertEqual(self.linie("danaco-official"), przed)
 
     def test_inny_odcisk_niz_w_rozbiorze_to_uszkodzony_klucz(self) -> None:
         self.inny_odcisk = True
         with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.dodaj_klucz("admin", wiersz_klucza(9, "nowy"))
+            self.dostep.dodaj_klucz("danaco-official", wiersz_klucza(9, "nowy"))
         self.assertIn("uszkodzony", str(kontekst.exception))
 
     def test_odmowy_dla_niepoprawnych_wierszy(self) -> None:
@@ -81,13 +81,13 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
                        "# ssh-ed25519 AAAA", "x" * 5000, 'command="id" ' + "nie-klucz"):
             with self.subTest(wiersz=wiersz[:30]):
                 with self.assertRaises(BladDostepu):
-                    self.dostep.dodaj_klucz("admin", wiersz)
+                    self.dostep.dodaj_klucz("danaco-official", wiersz)
 
     def test_klucz_juz_obecny_w_pliku(self) -> None:
         with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.dodaj_klucz("admin", wiersz_klucza(1, "inna-nazwa", "restrict"))
-        self.assertIn("jest już w pliku konta admin", str(kontekst.exception))
-        self.assertEqual(sum(1 for _ in self.linie("admin")), 2)
+            self.dostep.dodaj_klucz("danaco-official", wiersz_klucza(1, "inna-nazwa", "restrict"))
+        self.assertIn("jest już w pliku konta danaco-official", str(kontekst.exception))
+        self.assertEqual(sum(1 for _ in self.linie("danaco-official")), 2)
 
     def test_tylko_konta_root_admin_danaco_agent(self) -> None:
         for konto in ("jan", "../root", "", "root "):
@@ -95,14 +95,14 @@ class TestDodawaniaKlucza(ZSshKeygen, PodstawaDostepu):
                 self.dostep.dodaj_klucz(konto, wiersz_klucza(9, "nowy"))
 
     def test_zapis_w_pliku_nie_pojawil_sie_klucz_cofa_zmiane(self) -> None:
-        przed = self.konta["admin"].plik_kluczy.read_bytes()
+        przed = self.konta["danaco-official"].plik_kluczy.read_bytes()
         stary = self.dostep._zapisz_klucze
         self.dostep._zapisz_klucze = lambda konto, tresc: None  # type: ignore[method-assign]
         with self.assertRaises(BladDostepu) as kontekst:
-            self.dostep.dodaj_klucz("admin", wiersz_klucza(9, "nowy"))
+            self.dostep.dodaj_klucz("danaco-official", wiersz_klucza(9, "nowy"))
         self.dostep._zapisz_klucze = stary  # type: ignore[method-assign]
         self.assertIn("nie ma w pliku", str(kontekst.exception))
-        self.assertEqual(self.konta["admin"].plik_kluczy.read_bytes(), przed)
+        self.assertEqual(self.konta["danaco-official"].plik_kluczy.read_bytes(), przed)
 
     def test_plik_jest_dowiazaniem_symbolicznym(self) -> None:
         cel = self.katalog / "cudzy-plik"
@@ -195,8 +195,8 @@ class TestSciezekWStanie(PodstawaDostepu):
     def test_stan_podaje_katalogi_do_otwarcia_w_eksploratorze(self) -> None:
         stan = self.dostep.sprawdz()
         self.assertEqual(stan["sshd"]["katalog"], str(self.sshd))
-        konto = next(k for k in stan["klucze"]["konta"] if k["konto"] == "admin")
-        self.assertEqual((konto["plik"], konto["katalog_ssh"]), (str(self.konta["admin"].plik_kluczy), str(self.konta["admin"].katalog_ssh)))
+        konto = next(k for k in stan["klucze"]["konta"] if k["konto"] == "danaco-official")
+        self.assertEqual((konto["plik"], konto["katalog_ssh"]), (str(self.konta["danaco-official"].plik_kluczy), str(self.konta["danaco-official"].katalog_ssh)))
 
 
 if __name__ == "__main__":

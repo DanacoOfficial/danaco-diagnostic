@@ -21,7 +21,7 @@ def _zapisz(sciezka: Path, dane) -> None:
     sciezka.write_text(json.dumps(dane) if not isinstance(dane, str) else dane, encoding="utf-8")
 
 
-def _agent(cache: Path, nr: int, konto: str = "admin", sesja: str = SESJA, **pola) -> Path:
+def _agent(cache: Path, nr: int, konto: str = "danaco-official", sesja: str = SESJA, **pola) -> Path:
     katalog = cache / "accounts" / konto / "agenci-w-tle" / sesja / f"{nr:03d}"
     dane = {"nr": nr, "typ": "wykonawca", "model": "claude-sonnet-5-5", "opis": f"zadanie {nr}", "zadanie": "Pełne zadanie", "stan": "pracuje", "start": orders.teraz_iso(TERAZ - 600), "koniec": None,
             "tur": 4, "koszt_usd": 2.5, "pid_runnera": os.getpid(), "konto_modelu": "konto-3", "ostatni_krok": "pisze: gotowe", "blad": ""}
@@ -44,7 +44,7 @@ class OdczytAgentow(Podstawa):
     def test_agent_ma_stan_koszt_tury_i_konto_modelu(self) -> None:
         _agent(self.cache, 1, budget_usd=10, max_turns=50)
         a = orders.agenci(self.cache)[0]
-        self.assertEqual((a["id"], a["stan"], a["tur"], a["koszt_usd"], a["budzet_usd"], a["max_tur"], a["konto_modelu"]), (f"admin:{SESJA}:1", "pracuje", 4, 2.5, 10, 50, "konto-3"))
+        self.assertEqual((a["id"], a["stan"], a["tur"], a["koszt_usd"], a["budzet_usd"], a["max_tur"], a["konto_modelu"]), (f"danaco-official:{SESJA}:1", "pracuje", 4, 2.5, 10, 50, "konto-3"))
         self.assertEqual(a["stan_nazwa"], "Pracuje")
         self.assertGreaterEqual(a["czas_s"], 599)
 
@@ -62,8 +62,8 @@ class OdczytAgentow(Podstawa):
         _agent(self.cache, 1, start="2026-10-14T01:00:00Z")
         _agent(self.cache, 1, konto="danaco-agent", start="2026-10-14T05:00:00Z")
         _agent(self.cache, 1, konto="danaco-diagnostic", start="2026-10-14T03:00:00Z")
-        (self.cache / "accounts" / "admin" / "agenci-w-tle" / "profil-cli").mkdir()
-        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-agent", "danaco-diagnostic", "admin"])
+        (self.cache / "accounts" / "danaco-official" / "agenci-w-tle" / "profil-cli").mkdir()
+        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-agent", "danaco-diagnostic", "danaco-official"])
 
     def test_sekrety_i_podpis_nadzorcy_sa_redagowane(self) -> None:
         _agent(self.cache, 1, zadanie="Użyj token=abcdef123456789 i sk-ant-abcdefghijklmnop123 oraz [Danaco Official Agent — w imieniu Danaco Official]", ostatni_krok="password: tajne12345")
@@ -80,7 +80,7 @@ class OdczytAgentow(Podstawa):
 
     def test_uszkodzony_agent_json_jest_pomijany(self) -> None:
         _agent(self.cache, 1)
-        _zapisz(self.cache / "accounts" / "admin" / "agenci-w-tle" / SESJA / "002" / "agent.json", "{nie json")
+        _zapisz(self.cache / "accounts" / "danaco-official" / "agenci-w-tle" / SESJA / "002" / "agent.json", "{nie json")
         self.assertEqual(len(orders.agenci(self.cache)), 1)
 
     def test_odczyt_jest_pamietany_do_zmiany_pliku(self) -> None:
@@ -116,16 +116,16 @@ class Zlecenia(Podstawa):
 
     def test_eksport_work_orders_v1_laczy_agentow_po_nazwie_pliku(self) -> None:
         _agent(self.cache, 1, koszt_usd=1.0)
-        _zapisz(self.cache / "system" / "work-orders" / "admin-09ee9d16.json", {
+        _zapisz(self.cache / "system" / "work-orders" / "danaco-official-09ee9d16.json", {
             "version": 1, "order_id": "z-0142", "title": "Przegląd edytora hooków", "state": "running", "budget_usd": 15, "spent_usd": 6.2, "max_minutes": 120, "requested_by": "Danaco Official",
             "roles": [{"role": "Wykonawca", "agent_type": "wykonawca", "agent_nr": 1, "write_scope": "/x/y", "state": "running"}], "no_progress_turns": 5})
         z = orders.zlecenia(self.cache, orders.agenci(self.cache))
         self.assertEqual(len(z), 1)
         self.assertEqual((z[0]["zrodlo"], z[0]["tytul"], z[0]["stan"], z[0]["koszt_usd"], z[0]["budzet_usd"], z[0]["limit_minut"], z[0]["zlecajacy"]),
                          ("work-orders", "Przegląd edytora hooków", "pracuje", 6.2, 15, 120, "Danaco Official"))
-        self.assertEqual(z[0]["role"][0]["agent"], f"admin:{SESJA}:1")
+        self.assertEqual(z[0]["role"][0]["agent"], f"danaco-official:{SESJA}:1")
         self.assertEqual(z[0]["warunki"]["brak_postepu_tur"], 5)
-        self.assertEqual(z[0]["agenci"], [f"admin:{SESJA}:1"])
+        self.assertEqual(z[0]["agenci"], [f"danaco-official:{SESJA}:1"])
 
     def test_eksport_jako_lista_zlecen(self) -> None:
         _zapisz(self.cache / "system" / "work-orders" / "danaco-agent-aaaaaaaa.json", {"orders": [{"id": "a", "title": "A", "status": "paused"}, {"id": "b", "title": "B", "status": "done"}]})
@@ -133,7 +133,7 @@ class Zlecenia(Podstawa):
         self.assertEqual(sorted((x["tytul"], x["stan"]) for x in z), [("A", "wstrzymane"), ("B", "zakonczone")])
 
     def test_uszkodzony_eksport_nie_psuje_widoku(self) -> None:
-        _zapisz(self.cache / "system" / "work-orders" / "admin-09ee9d16.json", "{zepsute")
+        _zapisz(self.cache / "system" / "work-orders" / "danaco-official-09ee9d16.json", "{zepsute")
         _agent(self.cache, 1)
         self.assertEqual(len(orders.zlecenia(self.cache, orders.agenci(self.cache))), 1)
 
@@ -142,25 +142,25 @@ class Zlecenia(Podstawa):
             orders.szczegoly(self.cache, "nie ma")
         self.assertEqual(c.exception.kod, "zle-zadanie")
         with self.assertRaises(orders.BladZlecen) as c:
-            orders.szczegoly(self.cache, "admin:brak")
+            orders.szczegoly(self.cache, "danaco-official:brak")
         self.assertEqual(c.exception.kod, "nie-znaleziono")
 
     def test_szczegoly_zawieraja_agentow_zespolu(self) -> None:
         _agent(self.cache, 1)
-        wynik = orders.szczegoly(self.cache, f"admin:{SESJA}")
+        wynik = orders.szczegoly(self.cache, f"danaco-official:{SESJA}")
         self.assertEqual([a["nr"] for a in wynik["agenci"]], [1])
 
 
 class Sprawy(Podstawa):
     def test_sprawy_v1_tolerancyjnie_otwarte_pierwsze(self) -> None:
-        _zapisz(self.cache / "system" / "work-decisions" / "admin-09ee9d16.json", {"decisions": [
+        _zapisz(self.cache / "system" / "work-decisions" / "danaco-official-09ee9d16.json", {"decisions": [
             {"id": "d2", "title": "Zamknięta", "status": "resolved", "created_at": "2026-10-14T01:00:00Z"},
             {"id": "d1", "title": "Czy zakres obejmuje nexus?", "body": "Pytanie kontrolera", "status": "open", "created_at": "2026-10-14T03:00:00Z", "agent": "Kontroler"}]})
         s = orders.sprawy(self.cache)
         self.assertEqual([x["id"] for x in s], ["d1", "d2"])
         self.assertTrue(s[0]["otwarta"])
         self.assertFalse(s[1]["otwarta"])
-        self.assertEqual((s[0]["sesja"], s[0]["konto"], s[0]["agent"]), ("09ee9d16", "admin", "Kontroler"))
+        self.assertEqual((s[0]["sesja"], s[0]["konto"], s[0]["agent"]), ("09ee9d16", "danaco-official", "Kontroler"))
 
     def test_sprawy_jako_lista_na_gorze_pliku_i_brak_katalogu(self) -> None:
         self.assertEqual(orders.sprawy(self.cache), [])
@@ -172,7 +172,7 @@ class Widok(Podstawa):
     def test_lista_zbiera_statystyki(self) -> None:
         _agent(self.cache, 1, koszt_usd=3.0, start=orders.teraz_iso(TERAZ))
         _agent(self.cache, 2, koszt_usd=1.0, stan="gotowy", pid_runnera=None, start="2020-01-01T00:00:00Z")
-        _zapisz(self.cache / "system" / "work-decisions" / "admin-09ee9d16.json", [{"id": "d", "title": "T"}])
+        _zapisz(self.cache / "system" / "work-decisions" / "danaco-official-09ee9d16.json", [{"id": "d", "title": "T"}])
         d = orders.lista(self.cache, self.dane, TERAZ)
         self.assertTrue(d["dostepne"])
         self.assertEqual(d["statystyki"], {"aktywne": 1, "wstrzymane": 0, "czeka_na_decyzje": 1, "agenci_pracujacy": 1, "koszt_dzis_usd": 3.0, "koszt_aktywnych_usd": 3.0})
@@ -202,7 +202,7 @@ class Slad(Podstawa):
             {"type": "user", "zrodlo": "skrzynka", "message": {"role": "user", "content": [{"type": "text", "text": "Zadanie"}]}},
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "Czytam plik"}, {"type": "tool_use", "name": "Read", "input": {"file_path": "/x/a.py"}}]}},
             {"type": "result", "result": "Gotowe, token=abcdef1234567"}])
-        wynik = orders.slad(self.cache, f"admin:{SESJA}", 1)
+        wynik = orders.slad(self.cache, f"danaco-official:{SESJA}", 1)
         self.assertEqual([z["rodzaj"] for z in wynik["zdarzenia"]], ["Wiadomość", "Model", "Read", "Wynik"])
         self.assertNotIn("abcdef1234567", json.dumps(wynik))
         self.assertGreater(wynik["przesuniecie"], 0)
@@ -210,27 +210,27 @@ class Slad(Podstawa):
     def test_odczyt_przyrostowy_po_przesunieciu(self) -> None:
         katalog = _agent(self.cache, 1)
         self._przebieg(katalog, [{"type": "result", "result": "pierwszy"}])
-        p = orders.slad(self.cache, f"admin:{SESJA}", 1)
+        p = orders.slad(self.cache, f"danaco-official:{SESJA}", 1)
         with (katalog / "przebieg.jsonl").open("a", encoding="utf-8") as plik:
             plik.write(json.dumps({"type": "result", "result": "drugi"}) + "\n")
-        nowe = orders.slad(self.cache, f"admin:{SESJA}", 1, p["przesuniecie"])
+        nowe = orders.slad(self.cache, f"danaco-official:{SESJA}", 1, p["przesuniecie"])
         self.assertEqual([z["tekst"] for z in nowe["zdarzenia"]], ["drugi"])
 
     def test_ogon_ma_najwyzej_200_zdarzen(self) -> None:
         katalog = _agent(self.cache, 1)
         self._przebieg(katalog, [{"type": "result", "result": f"w{i}"} for i in range(500)])
-        wynik = orders.slad(self.cache, f"admin:{SESJA}", 1)
+        wynik = orders.slad(self.cache, f"danaco-official:{SESJA}", 1)
         self.assertEqual(len(wynik["zdarzenia"]), 200)
         self.assertEqual(wynik["zdarzenia"][-1]["tekst"], "w499")
 
     def test_zly_identyfikator_i_brak_przebiegu(self) -> None:
-        for sesja, nr in (("root:x", 1), (f"admin:{SESJA}", "a"), ("admin:../etc", 1)):
+        for sesja, nr in (("root:x", 1), (f"danaco-official:{SESJA}", "a"), ("danaco-official:../etc", 1)):
             with self.assertRaises(orders.BladZlecen) as c:
                 orders.slad(self.cache, sesja, nr)
             self.assertEqual(c.exception.kod, "zle-zadanie")
         _agent(self.cache, 1)
         with self.assertRaises(orders.BladZlecen) as c:
-            orders.slad(self.cache, f"admin:{SESJA}", 1)
+            orders.slad(self.cache, f"danaco-official:{SESJA}", 1)
         self.assertEqual(c.exception.kod, "nie-znaleziono")
 
 
@@ -252,28 +252,28 @@ class Silnik(Podstawa):
 
     def test_wiadomosc_przekazuje_tresc_jako_jeden_argument(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(0, "", "")) as u:
-            orders.wyslij_wiadomosc(f"admin:{SESJA}:2", "do not touch; rm -rf x")
+            orders.wyslij_wiadomosc(f"danaco-official:{SESJA}:2", "do not touch; rm -rf x")
         self.assertEqual(u.call_args.args[0][-1], "do not touch; rm -rf x")
 
     def test_brak_wstrzymania_w_silniku_to_czytelny_blad(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(2, "", "Użycie: ...")):
             with self.assertRaises(orders.BladZlecen) as c:
-                orders.wstrzymaj_agenta(f"admin:{SESJA}:1")
+                orders.wstrzymaj_agenta(f"danaco-official:{SESJA}:1")
         self.assertEqual(c.exception.kod, "niedostepne")
         self.assertIn("A4.13", c.exception.komunikat)
 
     def test_blad_silnika_i_brak_silnika(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(1, "", "Podagent #9 nie istnieje")):
             with self.assertRaises(orders.BladZlecen) as c:
-                orders.zatrzymaj_agenta(f"admin:{SESJA}:9")
+                orders.zatrzymaj_agenta(f"danaco-official:{SESJA}:9")
         self.assertEqual(c.exception.kod, "blad-wykonania")
         self.plik.unlink()
         with self.assertRaises(orders.BladZlecen) as c:
-            orders.zatrzymaj_agenta(f"admin:{SESJA}:9")
+            orders.zatrzymaj_agenta(f"danaco-official:{SESJA}:9")
         self.assertEqual(c.exception.kod, "cel-niedozwolony")
 
     def test_zly_identyfikator_agenta(self) -> None:
-        for zly in ("admin:x", "root:a:1", "admin:../a:1", 5, None):
+        for zly in ("danaco-official:x", "root:a:1", "danaco-official:../a:1", 5, None):
             with self.assertRaises(orders.BladZlecen):
                 orders.rozbierz_id_agenta(zly)
 
@@ -296,7 +296,7 @@ class Nadzor(Podstawa):
         self.assertEqual([x["stan"] for x in k if "stall" in x["klucz"]], ["uwaga"])
 
     def test_sprawa_czekajaca_na_danaco_official_to_alarm(self) -> None:
-        _zapisz(self.cache / "system" / "work-decisions" / "admin-09ee9d16.json", {"decisions": [{"id": "d1", "title": "Zakres?"}]})
+        _zapisz(self.cache / "system" / "work-decisions" / "danaco-official-09ee9d16.json", {"decisions": [{"id": "d1", "title": "Zakres?"}]})
         k = orders_supervision.kontrole(orders.lista(self.cache, None, TERAZ), TERAZ)
         self.assertEqual((k[0]["nazwa"], k[0]["stan"]), ("Sprawa czeka na Danaco Official", "uwaga"))
 
@@ -369,13 +369,13 @@ class AkcjeZlecen(Podstawa):
         self.assertEqual(w("stop-all-agents", None), {})
         with self.assertRaises(BladAkcji):
             w("stop-all-agents", {"x": 1})
-        self.assertEqual(w("stop-order", {"id": f"admin:{SESJA}"}), {"id": f"admin:{SESJA}"})
-        self.assertEqual(w("pause-order", {"agent": f"admin:{SESJA}:1"}), {"agent": f"admin:{SESJA}:1"})
+        self.assertEqual(w("stop-order", {"id": f"danaco-official:{SESJA}"}), {"id": f"danaco-official:{SESJA}"})
+        self.assertEqual(w("pause-order", {"agent": f"danaco-official:{SESJA}:1"}), {"agent": f"danaco-official:{SESJA}:1"})
         for zly in ({}, {"id": "a b"}, {"agent": "root:a:1"}, {"id": "a", "agent": "b"}, "tekst"):
             with self.assertRaises(BladAkcji, msg=str(zly)):
                 w("stop-order", zly)
-        self.assertEqual(w("message-agent", {"agent": f"admin:{SESJA}:1", "text": "  cześć  "})["text"], "cześć")
-        for zly in ({"agent": f"admin:{SESJA}:1", "text": ""}, {"agent": f"admin:{SESJA}:1", "text": "x" * 4001}, {"agent": f"admin:{SESJA}:1"}):
+        self.assertEqual(w("message-agent", {"agent": f"danaco-official:{SESJA}:1", "text": "  cześć  "})["text"], "cześć")
+        for zly in ({"agent": f"danaco-official:{SESJA}:1", "text": ""}, {"agent": f"danaco-official:{SESJA}:1", "text": "x" * 4001}, {"agent": f"danaco-official:{SESJA}:1"}):
             with self.assertRaises(BladAkcji):
                 w("message-agent", zly)
 
@@ -404,7 +404,7 @@ class AkcjeZlecen(Podstawa):
         _agent(self.cache, 1)
         _agent(self.cache, 2)
         _agent(self.cache, 3, stan="gotowy", pid_runnera=None)
-        cel = {"id": f"admin:{SESJA}"}
+        cel = {"id": f"danaco-official:{SESJA}"}
         opis = orders_actions.przygotuj(None, self.ustawienia, "stop-order", cel)
         self.assertEqual(opis.ryzyko, "srednie")
         self.assertEqual(sorted(dict(opis.szczegoly)["Pracujących agentów"].split(", ")), ["1 wykonawca", "2 wykonawca"])
@@ -416,15 +416,15 @@ class AkcjeZlecen(Podstawa):
     def test_stop_order_bez_pracujacych_i_zniknieciu_zlecenia(self) -> None:
         _agent(self.cache, 1, stan="gotowy", pid_runnera=None)
         with self.assertRaises(BladAkcji) as c:
-            orders_actions.przygotuj(None, self.ustawienia, "stop-order", {"id": f"admin:{SESJA}"})
+            orders_actions.przygotuj(None, self.ustawienia, "stop-order", {"id": f"danaco-official:{SESJA}"})
         self.assertEqual(c.exception.kod, "cel-zmienil-sie")
         with self.assertRaises(BladAkcji) as c:
-            orders_actions.przygotuj(None, self.ustawienia, "stop-order", {"id": "admin:nie-ma"})
+            orders_actions.przygotuj(None, self.ustawienia, "stop-order", {"id": "danaco-official:nie-ma"})
         self.assertEqual(c.exception.kod, "cel-zmienil-sie")
 
     def test_stop_wszystkich_jest_rownolegly_i_konczy_sie_w_20_s(self) -> None:
         for nr in range(1, 9):
-            _agent(self.cache, nr, konto="admin" if nr % 2 else "danaco-agent")
+            _agent(self.cache, nr, konto="danaco-official" if nr % 2 else "danaco-agent")
         opis = orders_actions.przygotuj(None, self.ustawienia, "stop-all-agents", {})
         self.assertEqual(opis.ryzyko, "wysokie")
         start = time.monotonic()
@@ -442,7 +442,7 @@ class AkcjeZlecen(Podstawa):
 
     def test_wiadomosc_do_agenta(self) -> None:
         _agent(self.cache, 1)
-        cel = orders_actions.waliduj_cel("message-agent", {"agent": f"admin:{SESJA}:1", "text": "Skup się na testach"})
+        cel = orders_actions.waliduj_cel("message-agent", {"agent": f"danaco-official:{SESJA}:1", "text": "Skup się na testach"})
         self.assertEqual(orders_actions.przygotuj(None, self.ustawienia, "message-agent", cel).ryzyko, "niskie")
         orders_actions.wykonaj(None, self.ustawienia, "message-agent", cel)
         self.assertEqual(self.wywolania[0][-4:], ["napisz", SESJA, "1", "Skup się na testach"])
@@ -451,27 +451,27 @@ class AkcjeZlecen(Podstawa):
         _agent(self.cache, 1)
         mock.patch.object(orders, "uruchom", return_value=(2, "", "Użycie")).start()
         with self.assertRaises(BladAkcji) as c:
-            orders_actions.wykonaj(None, self.ustawienia, "pause-order", {"id": f"admin:{SESJA}"})
+            orders_actions.wykonaj(None, self.ustawienia, "pause-order", {"id": f"danaco-official:{SESJA}"})
         self.assertEqual(c.exception.kod, "niedostepne")
 
     def test_wznowienie_i_wstrzymanie_wolaja_silnik(self) -> None:
         _agent(self.cache, 1)
-        orders_actions.wykonaj(None, self.ustawienia, "pause-order", {"id": f"admin:{SESJA}"})
+        orders_actions.wykonaj(None, self.ustawienia, "pause-order", {"id": f"danaco-official:{SESJA}"})
         _agent(self.cache, 2, stan="wstrzymany", pid_runnera=None)
-        orders_actions.wykonaj(None, self.ustawienia, "resume-order", {"id": f"admin:{SESJA}"})
+        orders_actions.wykonaj(None, self.ustawienia, "resume-order", {"id": f"danaco-official:{SESJA}"})
         self.assertEqual([w[-3] for w in self.wywolania], ["wstrzymaj", "wznow", "wznow"])
 
     def test_przejecie_zatrzymuje_i_zwraca_polecenie_bez_uruchamiania_go(self) -> None:
         _agent(self.cache, 1)
-        wynik = orders_actions.wykonaj(None, self.ustawienia, "takeover-order", {"id": f"admin:{SESJA}"})
-        self.assertEqual(wynik["szczegoly"]["polecenia"], [f"danaco-session-takeover --info admin:{SESJA}:1"])
+        wynik = orders_actions.wykonaj(None, self.ustawienia, "takeover-order", {"id": f"danaco-official:{SESJA}"})
+        self.assertEqual(wynik["szczegoly"]["polecenia"], [f"danaco-session-takeover --info danaco-official:{SESJA}:1"])
         self.assertEqual(len(self.wywolania), 1)
         self.assertIn("zatrzymaj", self.wywolania[0])
 
     def test_wszystkie_akcje_bez_silnika_sa_odmowa(self) -> None:
         self.plik.unlink()
         _agent(self.cache, 1)
-        for akcja, cel in (("stop-order", {"id": f"admin:{SESJA}"}), ("stop-all-agents", {}), ("message-agent", {"agent": f"admin:{SESJA}:1", "text": "x"})):
+        for akcja, cel in (("stop-order", {"id": f"danaco-official:{SESJA}"}), ("stop-all-agents", {}), ("message-agent", {"agent": f"danaco-official:{SESJA}:1", "text": "x"})):
             with self.assertRaises(BladAkcji, msg=akcja) as c:
                 orders_actions.przygotuj(None, self.ustawienia, akcja, cel)
             self.assertEqual(c.exception.kod, "cel-niedozwolony")

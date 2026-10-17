@@ -154,7 +154,7 @@ def test_klucza(sciezka: Path, katalog_stanu: Path) -> dict[str, Any]:
 
 def _dom_admina() -> Path | None:
     try:
-        return Path(pwd.getpwnam("admin").pw_dir)
+        return Path(pwd.getpwnam("danaco-official").pw_dir)
     except KeyError:
         return None
 

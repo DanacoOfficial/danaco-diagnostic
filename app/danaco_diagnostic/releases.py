@@ -27,7 +27,7 @@ from typing import Any
 PROJEKT_DOMYSLNY = Path("/danaco-server/danaco-projects/danaco-diagnostic")
 SERWER_PROJEKTU = "danaco-server"
 SERWER_ZDALNY = "danaco-nexus"
-KONTO_WYDAN = os.environ.get("DANACO_DIAGNOSTIC_KONTO_WYDAN", "admin")
+KONTO_WYDAN = os.environ.get("DANACO_DIAGNOSTIC_KONTO_WYDAN", "danaco-official")
 JEDNOSTKA_USLUGI = "danaco-diagnostic.service"
 LIMIT_STRONY_B = 2_000_000
 LIMIT_COMMITOW = 50

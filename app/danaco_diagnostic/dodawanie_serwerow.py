@@ -173,7 +173,7 @@ class DodawanieSerwerow:
             raise BladAkcji("dane-niepoprawne", "Niepoprawne dane serwera.")
         nazwa = str(tresc.get("nazwa") or "").strip().lower()
         adres = str(tresc.get("adres") or "").strip()
-        konto = str(tresc.get("konto") or "admin").strip()
+        konto = str(tresc.get("konto") or "danaco-official").strip()
         ustawienia = self._ustawienia()
         if not ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", f"Serwery dodaje się na serwerze {ustawienia.serwer_akcji}.")

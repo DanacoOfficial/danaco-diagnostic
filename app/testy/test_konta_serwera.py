@@ -14,7 +14,7 @@ from .pomoce_zarzadzania import PodstawaZarzadzania
 
 PASSWD = """root:x:0:0:root:/root:/bin/bash
 nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
-admin:x:1001:1001::/home/admin:/bin/bash
+danaco-official:x:1001:1001::/home/danaco-official:/bin/bash
 jan:x:1005:1005::/home/jan:/bin/bash
 ola:x:1006:1006::/home/ola:/usr/sbin/nologin
 danaco-usluga:x:1010:1010::/nonexistent:/usr/sbin/nologin
@@ -23,10 +23,10 @@ daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
 """
 GROUP = """root:x:0:
 users:x:100:
-sudo:x:27:admin
-docker:x:116:admin,jan
+sudo:x:27:danaco-official
+docker:x:116:danaco-official,jan
 kvm:x:36:
-admin:x:1001:
+danaco-official:x:1001:
 jan:x:1005:
 ola:x:1006:
 danaco-usluga:x:1010:
@@ -44,7 +44,7 @@ User_Alias OPERATORZY = %operatorzy, ola
 User_Alias NIEUZYWANY = %nieuzywana
 # %komentarz ALL=(ALL) ALL
 root ALL=(ALL:ALL) ALL
-%admin ALL=(ALL) ALL
+%danaco-official ALL=(ALL) ALL
 %sudo ALL=(ALL:ALL) ALL
 OPERATORZY ALL=(ALL) NOPASSWD: ALL
 jan ALL=(%druzyna) /bin/ls
@@ -55,7 +55,7 @@ SUDOERS_DODATKOWE = """%#1600 ALL=(ALL) ALL
     ALL=(ALL) ALL
 """
 SHADOW = """root:*:20000:0:99999:7:::
-admin:$6$abc:20000:0:99999:7:::
+danaco-official:$6$abc:20000:0:99999:7:::
 jan:$6$abc:20000:0:99999:7:::
 ola:!:20000:0:99999:7::0:
 danaco-usluga:!:20000:0:99999:7:::
@@ -129,7 +129,7 @@ class PodstawaKont(PodstawaZarzadzania):
 class TestOdczytuKont(PodstawaKont):
     def test_lista_zawiera_roota_i_konta_od_uid_1000_bez_nobody_i_systemowych(self) -> None:
         nazwy = [c["nazwa"] for c in self.odczyt()["konta"]]
-        self.assertEqual(nazwy, ["root", "admin", "jan", "ola", "danaco-usluga", "lacznik"])
+        self.assertEqual(nazwy, ["root", "danaco-official", "jan", "ola", "danaco-usluga", "lacznik"])
 
     def test_konto_zwykle_ma_grupy_logowanie_i_klucze(self) -> None:
         jan = next(c for c in self.odczyt()["konta"] if c["nazwa"] == "jan")
@@ -144,14 +144,14 @@ class TestOdczytuKont(PodstawaKont):
     def test_krytyczne_konta_maja_opis_skutku(self) -> None:
         konta = {c["nazwa"]: c["krytyczne"] for c in self.odczyt()["konta"]}
         self.assertIn("właściciela", konta["root"])
-        self.assertIn("właściciela", konta["admin"])
+        self.assertIn("właściciela", konta["danaco-official"])
         self.assertIn("usługi Danaco", konta["danaco-usluga"])
         self.assertIn("serwery łączą się", konta["lacznik"])
         self.assertIsNone(konta["ola"])
 
     def test_konta_z_obszaru_dostep_maja_znacznik_kluczy(self) -> None:
         konta = {c["nazwa"]: c["klucze_w_obszarze_dostep"] for c in self.odczyt()["konta"]}
-        self.assertEqual((konta["root"], konta["admin"], konta["jan"]), (True, True, False))
+        self.assertEqual((konta["root"], konta["danaco-official"], konta["jan"]), (True, True, False))
 
     def test_grupy_wrazliwe_i_powloki(self) -> None:
         dane = self.odczyt()
@@ -274,7 +274,7 @@ class TestBlokowaniaKont(PodstawaKont):
         self.assertEqual(self.kod_bledu(self.przygotuj, ks.ZABLOKUJ, {"konto": "ola"}), "cel-niedozwolony")
 
     def test_konta_krytyczne_mozna_zablokowac_po_oknie_z_opisem_skutku(self) -> None:
-        for konto, fragment in (("root", "właściciela serwera"), ("admin", "właściciela serwera"), ("danaco-usluga", "usługi Danaco"), ("lacznik", "łączność między serwerami")):
+        for konto, fragment in (("root", "właściciela serwera"), ("danaco-official", "właściciela serwera"), ("danaco-usluga", "usługi Danaco"), ("lacznik", "łączność między serwerami")):
             with self.subTest(konto=konto):
                 opis = self.przygotuj(ks.ZABLOKUJ, {"konto": konto})
                 self.assertEqual(opis["ryzyko"], "wysokie")
@@ -324,12 +324,12 @@ class TestGrupKont(PodstawaKont):
         self.assertEqual(wynik["komunikat"], "Konto ola zostało dodane do grupy docker.")
 
     def test_grupy_z_sudoers_maja_opis_skutku_zamiast_blokady(self) -> None:
-        for grupa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
+        for grupa in ("sudo", "danaco-official", "operatorzy", "szefowie", "wielowierszowa"):
             with self.subTest(grupa=grupa, akcja=ks.DODAJ_DO_GRUPY):
                 opis = self.przygotuj(ks.DODAJ_DO_GRUPY, {"konto": "ola", "grupa": grupa})
                 self.assertEqual(opis["ryzyko"], "wysokie")
                 self.assertIn("uprawnienia administratora", opis["krytyczne"])
-        opis = self.przygotuj(ks.USUN_Z_GRUPY, {"konto": "admin", "grupa": "sudo"})
+        opis = self.przygotuj(ks.USUN_Z_GRUPY, {"konto": "danaco-official", "grupa": "sudo"})
         self.assertEqual(opis["ryzyko"], "wysokie")
         self.assertIn("uprawnienia administratora", opis["krytyczne"])
 
@@ -339,7 +339,7 @@ class TestGrupKont(PodstawaKont):
 
     def test_ocena_grup_liczona_z_sudoers_a_nie_z_listy_nazw(self) -> None:
         grupy = {g["nazwa"]: g for g in self.odczyt()["grupy"]}
-        for nazwa in ("sudo", "admin", "operatorzy", "szefowie", "wielowierszowa"):
+        for nazwa in ("sudo", "danaco-official", "operatorzy", "szefowie", "wielowierszowa"):
             self.assertEqual((grupy[nazwa]["wrazliwa"], bool(grupy[nazwa]["uwaga"])), (True, True), nazwa)
         for nazwa in ("druzyna", "nieuzywana", "komentarz"):
             self.assertEqual((grupy[nazwa]["wrazliwa"], grupy[nazwa]["uwaga"]), (False, None), nazwa)

@@ -115,7 +115,7 @@ class TestUsunieciaKonta(PodstawaUsuwania):
 
     def test_konta_krytyczne_maja_okno_z_opisem_skutku_zamiast_odmowy(self) -> None:
         oczekiwane = {
-            "root": "właściciela albo usługi Danaco", "admin": "właściciela albo usługi Danaco", "danaco-agent": "właściciela albo usługi Danaco",
+            "root": "właściciela albo usługi Danaco", "danaco-official": "właściciela albo usługi Danaco", "danaco-agent": "właściciela albo usługi Danaco",
             "danaco-nexus": "właściciela albo usługi Danaco", "danaco-diagnostic": "właściciela albo usługi Danaco", "danaco-usluga": "konto usługi Danaco",
             "lacznik": "serwery łączą się", "daemon": "poniżej 1000",
         }
@@ -303,7 +303,7 @@ class TestUstawieniaHasla(PodstawaUsuwania):
         self.assertNotIn(HASLO, json.dumps(self.dziennik.ostatnie_akcje(50), ensure_ascii=False))
 
     def test_konta_krytyczne_dostaja_haslo_po_oknie_z_opisem_skutku(self) -> None:
-        for konto in ("root", "admin", "danaco-usluga", "lacznik", "daemon"):
+        for konto in ("root", "danaco-official", "danaco-usluga", "lacznik", "daemon"):
             with self.subTest(konto=konto):
                 opis = self.przygotuj_haslo(konto=konto)
                 self.assertEqual(opis["ryzyko"], "wysokie")
@@ -312,9 +312,9 @@ class TestUstawieniaHasla(PodstawaUsuwania):
         self.assertEqual(self.haslo_z_pliku, [])
 
     def test_haslo_konta_krytycznego_ustawia_sie(self) -> None:
-        wynik = self.wykonaj(self.przygotuj_haslo(konto="admin")["token"])
-        self.assertEqual(wynik["komunikat"], "Hasło konta admin zostało ustawione.")
-        self.assertEqual(self.haslo_z_pliku, [f"admin:{HASLO}\n"])
+        wynik = self.wykonaj(self.przygotuj_haslo(konto="danaco-official")["token"])
+        self.assertEqual(wynik["komunikat"], "Hasło konta danaco-official zostało ustawione.")
+        self.assertEqual(self.haslo_z_pliku, [f"danaco-official:{HASLO}\n"])
 
     def test_hasla_nie_ma_w_repr_tokenu_i_kontekstu(self) -> None:
         opis = self.przygotuj_haslo()
