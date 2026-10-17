@@ -184,7 +184,7 @@ function dostepyPoleKonta(id, etykieta, wartosc, ustaw, podpowiedzi, opis) {
 function dostepyKarta(o, ...tresc) {
   return h("section", { klasa: "config-dostepy-karta" + (o.szeroka ? " config-dostepy-karta-szeroka" : ""), klucz: "karta|" + o.klucz, "aria-labelledby": "dostepy-" + o.klucz },
     h("header", { klasa: "config-dostepy-karta-naglowek" },
-      h("span", { klasa: "config-dostepy-karta-ikona", "aria-hidden": "true" }, ikona(o.ikona || "ustawienia")),
+      h("span", { klasa: "config-dostepy-karta-ikona", "aria-hidden": "true" }, ikona(o.ikona || "ustawienia", "config-dostepy-ikona")),
       h("div", null, h("h2", { klasa: "k-tytul-karty", id: "dostepy-" + o.klucz }, o.tytul), o.podtytul ? h("p", { klasa: "przyciszone k-maly" }, o.podtytul) : null),
       o.stan || null),
     ...tresc);
@@ -210,7 +210,7 @@ function dostepyKartaTerminala(d) {
         h("select", { id: "config-dostepy-konsola-domyslna", onchange: (e) => { t.konsola_domyslna = e.target.value; dostepyZmieniono(); } },
           wlaczone.map((k) => h("option", { value: k.id, selected: k.id === t.konsola_domyslna ? true : null, klucz: "dom|" + k.id }, k.etykieta))))),
     h("div", { klasa: "config-dostepy-konsole", role: "group", "aria-label": "Konsole", klucz: "terminal|konsole|" + stanDostepow.numer },
-      tablica(d.konsole).map((k) => h("label", { klasa: "config-dostepy-konsola" + (t.konsole[k.id] ? " wlaczona" : ""), klucz: "konsola|" + k.id, opis: k.polecenie.join(" ") },
+      tablica(d.konsole).map((k) => h("label", { klasa: "config-dostepy-konsola" + (t.konsole[k.id] ? " config-dostepy-wlaczona" : ""), klucz: "konsola|" + k.id, opis: k.polecenie.join(" ") },
         h("input", { type: "checkbox", "aria-label": "Konsola " + k.etykieta + " włączona", checked: t.konsole[k.id] ? true : null, onchange: (e) => { t.konsole[k.id] = e.target.checked; dostepyZmieniono(); } }),
         h("span", null, k.etykieta),
         k.dostepna_tutaj ? null : plakietka("uwaga", "brak programu", "Programu nie ma na tym serwerze; konsola nie wystartuje, dopóki go nie zainstalujesz.")))));
@@ -240,10 +240,10 @@ function dostepyKartaKomputera(d) {
       h("tbody", null, konta.map((k) => {
         const klucz = k.serwer + "/" + k.konto;
         const rozbieznosc = k.acl !== null && k.acl !== undefined && k.acl !== (k.dostep === "tak" || k.dostep === "haslo");
-        return h("tr", { klucz: "konto-pc|" + klucz + "|" + stanDostepow.numer, klasa: !k.asystent && stanDostepow.konta[klucz] !== stanDostepow.kontaPoczatek[klucz] ? "zmienione" : null },
+        return h("tr", { klucz: "konto-pc|" + klucz + "|" + stanDostepow.numer, klasa: !k.asystent && stanDostepow.konta[klucz] !== stanDostepow.kontaPoczatek[klucz] ? "config-dostepy-zmienione" : null },
           h("th", { scope: "row" }, h("code", null, k.konto)), h("td", null, k.serwer), h("td", { klasa: "k-maly" }, k.rodzaj),
           h("td", null, k.asystent ? h("span", { klasa: "k-maly" }, "z karty asystenta") : h("div", { klasa: "config-dostepy-segmenty", role: "radiogroup", "aria-label": "Dostęp do komputera: " + k.konto + " na " + k.serwer },
-            DOSTEPY_KOMPUTERA.map(([w, n]) => h("label", { klasa: "config-dostepy-segment" + (stanDostepow.konta[klucz] === w ? " wybrany" : ""), klucz: "seg|" + w },
+            DOSTEPY_KOMPUTERA.map(([w, n]) => h("label", { klasa: "config-dostepy-segment" + (stanDostepow.konta[klucz] === w ? " config-dostepy-wybrany" : ""), klucz: "seg|" + w },
               h("input", { type: "radio", name: "pc|" + klucz, value: w, checked: stanDostepow.konta[klucz] === w ? true : null, onchange: () => { stanDostepow.konta[klucz] = w; dostepyZmieniono(); } }), n))),
             tablica(k.dorazne).map((x, i) => h("span", { klasa: "k-maly config-dostepy-dorazne", klucz: "dor|" + i }, plakietka("info", "doraźnie", "Dostęp po /haslo w sesji " + x.sesja + (x.wygasa ? " do " + x.wygasa : "") + "."),
               " " + x.sesja + (x.wygasa ? " do " + x.wygasa : "")))),
@@ -308,13 +308,13 @@ function dostepyKlucze(d) {
 /* ---------- postęp i wynik zastosowania ---------- */
 function dostepyEtap(nazwa, stan, opis, kroki, klucz) {
   const [poziom, znak, tekst] = STANY_ETAPU[stan] || STANY_ETAPU.czeka;
-  return h("li", { klasa: "config-dostepy-etap etap-" + stan, klucz: "etap|" + klucz },
-    h("span", { klasa: "config-dostepy-etap-znak", "aria-hidden": "true" }, ikona(znak)),
+  return h("li", { klasa: "config-dostepy-etap config-dostepy-etap-" + stan, klucz: "etap|" + klucz },
+    h("span", { klasa: "config-dostepy-etap-znak", "aria-hidden": "true" }, ikona(znak, "config-dostepy-ikona")),
     h("div", null,
       h("div", { klasa: "config-dostepy-etap-tytul" }, h("span", { klasa: "config-dostepy-etykieta" }, nazwa), " ", plakietka(poziom, tekst, null)),
       opis ? h("p", { klasa: "k-maly" + (stan === "blad" ? "" : " przyciszone") }, opis) : null,
       tablica(kroki).length ? h("details", Object.assign({ klasa: "config-dostepy-kroki" }, dostepyOtwarte("kroki|" + klucz, stan === "blad")), h("summary", { klasa: "k-maly" }, "Kroki (" + kroki.length + ")"),
-        h("ol", { klasa: "k-maly" }, kroki.map((x, i) => h("li", { klucz: "k|" + i, klasa: x.wynik === "blad" ? "blad" : null },
+        h("ol", { klasa: "k-maly" }, kroki.map((x, i) => h("li", { klucz: "k|" + i, klasa: x.wynik === "blad" ? "config-dostepy-blad" : null },
           (x.wynik === "ok" ? "✓ " : "✗ ") + x.opis + (x.czas_s !== undefined ? " · " + x.czas_s + " s" : ""), x.wynik === "blad" && x.wyjscie ? h("pre", null, x.wyjscie) : null)))) : null));
 }
 
@@ -326,9 +326,9 @@ function dostepyPostep(d) {
   if (z.zapis) etapy.push(dostepyEtap("Zapis w danaco-config", z.zapis.stan, z.zapis.stan === "ok" ? "Jedno zatwierdzenie, klucze założone." : null, [], "zapis"));
   const serwery = tablica(z.serwery).length ? tablica(z.serwery) : dostepyKolejnosc(d).map((s) => ({ serwer: s, stan: "czeka", kroki: [] }));
   for (const s of serwery) etapy.push(dostepyEtap(s.serwer, s.stan, s.stan === "trwa" ? s.biezacy : s.komunikat, s.kroki, "serwer|" + s.serwer));
-  return h("section", { klasa: "config-dostepy-postep postep-" + z.stan, klucz: "postep|" + z.id, "aria-live": "polite", "aria-labelledby": "dostepy-postep" },
+  return h("section", { klasa: "config-dostepy-postep config-dostepy-postep-" + z.stan, klucz: "postep|" + z.id, "aria-live": "polite", "aria-labelledby": "dostepy-postep" },
     h("header", { klasa: "config-dostepy-karta-naglowek" },
-      h("span", { klasa: "config-dostepy-karta-ikona", "aria-hidden": "true" }, ikona(trwa ? "odswiez" : z.stan === "ok" ? "ok" : "krytyczne")),
+      h("span", { klasa: "config-dostepy-karta-ikona", "aria-hidden": "true" }, ikona(trwa ? "odswiez" : z.stan === "ok" ? "ok" : "krytyczne", "config-dostepy-ikona")),
       h("div", null, h("h2", { klasa: "k-tytul-karty", id: "dostepy-postep" }, trwa ? "Zastosowanie trwa…" : z.stan === "ok" ? "Dostępy zastosowane" : "Zastosowanie przerwane"),
         h("p", { klasa: "przyciszone k-maly" }, trwa ? "Strona odświeża postęp sama. Możesz ją zamknąć; wynik zostanie na tym ekranie." : (z.komunikat || "") + (z.do ? " · " + z.do.replace("T", " ").replace("Z", " UTC") : "")))),
     h("ol", { klasa: "config-dostepy-etapy" }, etapy));
@@ -349,7 +349,7 @@ function dostepyPasek(d) {
   const wygaslo = p && Date.now() > stanDostepow.wygasaO;
   const ryzyko = p && p.ryzyko && p.ryzyko.poziom;
   let stan;
-  if (stanDostepow.blad) stan = h("span", { klasa: "config-dostepy-pasek-blad" }, ikona("krytyczne"), " " + (stanDostepow.blad.blad || "Nie da się zastosować tej zmiany."));
+  if (stanDostepow.blad) stan = h("span", { klasa: "config-dostepy-pasek-blad" }, ikona("krytyczne", "config-dostepy-ikona"), " " + (stanDostepow.blad.blad || "Nie da się zastosować tej zmiany."));
   else if (stanDostepow.liczy || !p) stan = h("span", { klasa: "przyciszone" }, "Liczę skutki…");
   else {
     const n = tablica(p.pliki_zmienione).length;

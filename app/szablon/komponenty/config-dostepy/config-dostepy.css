@@ -12,7 +12,7 @@
   .config-dostepy-karta-ikona {
     display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--info-tlo); color: var(--info);
   }
-  .config-dostepy-karta-ikona .ikona { width: 18px; height: 18px; }
+  .config-dostepy-karta-ikona .config-dostepy-ikona { width: 18px; height: 18px; }
   .config-dostepy-etykieta { font-weight: 600; color: var(--tekst-silny); }
   .config-dostepy-konto { font-size: .8125rem; padding: 2px 8px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-2); }
 
@@ -42,14 +42,14 @@
     display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki);
     cursor: pointer; font-size: .875rem;
   }
-  .config-dostepy-konsola.wlaczona { border-color: var(--ok-linia); background: var(--ok-tlo); }
+  .config-dostepy-konsola.config-dostepy-wlaczona { border-color: var(--ok-linia); background: var(--ok-tlo); }
 
   /* trzy wartości dostępu jako segmenty */
   .config-dostepy-segmenty { display: inline-flex; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); overflow: hidden; }
   .config-dostepy-segment { position: relative; padding: 4px 10px; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
   .config-dostepy-segment + .config-dostepy-segment { border-left: 1px solid var(--linia-mocna); }
   .config-dostepy-segment input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .config-dostepy-segment.wybrany { background: var(--granat); color: var(--tekst-na-ciemnym); }
+  .config-dostepy-segment.config-dostepy-wybrany { background: var(--granat); color: var(--tekst-na-ciemnym); }
   .config-dostepy-segment:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: -2px; }
   .config-dostepy-dorazne { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; }
 
@@ -71,37 +71,37 @@
   .config-dostepy-przewijanie { overflow-x: auto; }
   .config-dostepy-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
   .config-dostepy-tabela th, .config-dostepy-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
-  .config-dostepy-tabela tr.zmienione { background: var(--niezapisane-tlo); }
+  .config-dostepy-tabela tr.config-dostepy-zmienione { background: var(--niezapisane-tlo); }
   .config-dostepy-tabela code { overflow-wrap: anywhere; }
   .config-dostepy-tabela input[type="text"], .config-dostepy-tabela select {
     min-height: 36px; padding: 6px 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
     background: var(--powierzchnia); color: var(--tekst); font: inherit; font-size: .875rem;
   }
-  .config-dostepy-tabela input[type="text"] { width: 100%; min-width: 10rem; }
+  .config-dostepy-tabela td > input[type="text"] { width: 100%; min-width: 10rem; }
   .config-dostepy-tabela input[type="text"]:focus-visible, .config-dostepy-tabela select:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
   .config-dostepy-lista { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
   .config-dostepy-dopisz { margin: 0; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-x: auto; white-space: pre; font-size: .8125rem; }
 
   /* postęp zastosowania */
-  .config-dostepy-postep.postep-trwa { border-color: var(--info-linia); }
-  .config-dostepy-postep.postep-ok { border-color: var(--ok-linia); }
-  .config-dostepy-postep.postep-ok .config-dostepy-karta-ikona { background: var(--ok-tlo); color: var(--ok); }
-  .config-dostepy-postep.postep-blad { border-color: var(--krytyczne-linia); }
-  .config-dostepy-postep.postep-blad .config-dostepy-karta-ikona { background: var(--krytyczne-tlo); color: var(--krytyczne); }
-  .config-dostepy-postep.postep-trwa .config-dostepy-karta-naglowek .ikona { animation: config-dostepy-obrot 1.2s linear infinite; }
+  .config-dostepy-postep-trwa { border-color: var(--info-linia); }
+  .config-dostepy-postep-ok { border-color: var(--ok-linia); }
+  .config-dostepy-postep-ok .config-dostepy-karta-ikona { background: var(--ok-tlo); color: var(--ok); }
+  .config-dostepy-postep-blad { border-color: var(--krytyczne-linia); }
+  .config-dostepy-postep-blad .config-dostepy-karta-ikona { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .config-dostepy-postep-trwa .config-dostepy-karta-naglowek .config-dostepy-ikona { animation: config-dostepy-obrot 1.2s linear infinite; }
   .config-dostepy-etapy { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
   .config-dostepy-etap { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding-bottom: 14px; }
   .config-dostepy-etap:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: var(--linia); }
   .config-dostepy-etap-znak { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--powierzchnia-2); color: var(--tekst-3); }
-  .config-dostepy-etap-znak .ikona { width: 14px; height: 14px; }
-  .etap-ok .config-dostepy-etap-znak { background: var(--ok-tlo); color: var(--ok); }
-  .etap-blad .config-dostepy-etap-znak { background: var(--krytyczne-tlo); color: var(--krytyczne); }
-  .etap-trwa .config-dostepy-etap-znak { background: var(--info-tlo); color: var(--info); }
-  .etap-trwa .config-dostepy-etap-znak .ikona { animation: config-dostepy-obrot 1.2s linear infinite; }
+  .config-dostepy-etap-znak .config-dostepy-ikona { width: 14px; height: 14px; }
+  .config-dostepy-etap-ok .config-dostepy-etap-znak { background: var(--ok-tlo); color: var(--ok); }
+  .config-dostepy-etap-blad .config-dostepy-etap-znak { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .config-dostepy-etap-trwa .config-dostepy-etap-znak { background: var(--info-tlo); color: var(--info); }
+  .config-dostepy-etap-trwa .config-dostepy-etap-znak .config-dostepy-ikona { animation: config-dostepy-obrot 1.2s linear infinite; }
   .config-dostepy-etap-tytul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
   .config-dostepy-etap p { margin: 2px 0 0; }
   .config-dostepy-kroki ol { margin: 6px 0 0; padding-left: 1.25rem; display: grid; gap: 2px; }
-  .config-dostepy-kroki li.blad { color: var(--krytyczne); }
+  .config-dostepy-kroki li.config-dostepy-blad { color: var(--krytyczne); }
   .config-dostepy-kroki pre { margin: 4px 0; white-space: pre-wrap; font-size: .75rem; }
 
   /* pasek zmian przypięty na dole widoku */
@@ -122,7 +122,7 @@
 
   @keyframes config-dostepy-obrot { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .config-dostepy-postep .ikona, .config-dostepy-etap .ikona { animation: none !important; }
+    .config-dostepy-postep-trwa .config-dostepy-karta-naglowek .config-dostepy-ikona, .config-dostepy-etap-trwa .config-dostepy-etap-znak .config-dostepy-ikona { animation: none; }
     .config-dostepy-tor, .config-dostepy-tor::after { transition: none; }
   }
   @media (max-width: 900px) {
@@ -139,6 +139,6 @@
     .config-dostepy-tabela th, .config-dostepy-tabela td { border-color: CanvasText; }
     .config-dostepy-tor { border: 1px solid CanvasText; }
     .config-dostepy-przelacznik input:checked ~ .config-dostepy-tor { background: Highlight; }
-    .config-dostepy-segment.wybrany { background: Highlight; color: HighlightText; }
+    .config-dostepy-segment.config-dostepy-wybrany { background: Highlight; color: HighlightText; }
   }
 }
