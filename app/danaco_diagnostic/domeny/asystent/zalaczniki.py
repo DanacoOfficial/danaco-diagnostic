@@ -11,10 +11,10 @@ import shutil
 import unicodedata
 from pathlib import Path
 
-from .asystent_rozmowy import WZOR_ROZMOWY
-from .dziennik import dziennik
-from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
-from .uwierzytelnianie import BladAkcji
+from .rozmowy import WZOR_ROZMOWY
+from ...dziennik import dziennik
+from ...uprawnienia_uslugi import moze_zmieniac_wlasciciela
+from ...uwierzytelnianie import BladAkcji
 
 MAKS_ZALACZNIKA_B = 5_000_000
 MAKS_TEKSTU_ZALACZNIKA_B = 1_000_000

@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .kontekst import SRODOWISKO_POLECEN
-from .oczyszczanie import maskuj_tekst
+from ...kontekst import SRODOWISKO_POLECEN
+from ...oczyszczanie import maskuj_tekst
 
 CZAS_POLECENIA_S = 20.0
 MAKS_POWODU = 300

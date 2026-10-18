@@ -12,9 +12,9 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from .kontekst import SRODOWISKO_POLECEN
-from .sasiedzi import Sasiad, ssh_do
-from .ustawienia import Mowa, Ustawienia
+from ...kontekst import SRODOWISKO_POLECEN
+from ...sasiedzi import Sasiad, ssh_do
+from ...ustawienia import Mowa, Ustawienia
 
 # Kody wyjścia `ssh` i `timeout`, po których poznaje się błąd połączenia, brak programu i przekroczony czas (jedyna definicja; używa ich też `mowa_google`).
 KOD_BLEDU_SSH = 255

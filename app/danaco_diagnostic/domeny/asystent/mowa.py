@@ -15,14 +15,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .kontekst import SRODOWISKO_POLECEN
-from .asystent_ustawienia import DOMYSLNE, WZOR_GLOSU, UstawieniaWlasciciela
+from ...dziennik import dziennik
+from ...kontekst import SRODOWISKO_POLECEN
+from .ustawienia import DOMYSLNE, WZOR_GLOSU, UstawieniaWlasciciela
 from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, FfmpegZdalny, KlientGoogle
 from . import mowa_zdalna
-from .oczyszczanie import maskuj_tekst
-from .ustawienia import Mowa, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ...oczyszczanie import maskuj_tekst
+from ...ustawienia import Mowa, Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 # Nazwa jednostki niesie port usługi (jak w terminalu i asystencie), więc usługa próbna na innym porcie nie koliduje z produkcyjną.
 NAZWA_JEDNOSTKI_ROZPOZNAWANIA = "danaco-diagnostic-mowa-rozpoznawanie"

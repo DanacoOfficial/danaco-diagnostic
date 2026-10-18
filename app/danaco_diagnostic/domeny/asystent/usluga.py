@@ -28,25 +28,25 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .akcje import AKCJE, WALIDATORY_CELU
-from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
-from .asystent_polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
-from .asystent_miejsce import BladMiejsca, PolecenieMiejsca, wczytaj as wczytaj_polecenie_miejsca
-from .asystent_proces import JEZYK_ASYSTENTA
-from .asystent_rozmowy import (
+from ...akcje import AKCJE, WALIDATORY_CELU
+from .mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
+from .polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
+from .miejsce import BladMiejsca, PolecenieMiejsca, wczytaj as wczytaj_polecenie_miejsca
+from .proces import JEZYK_ASYSTENTA
+from .rozmowy import (
     MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, WZOR_ROZMOWY, WZOR_SESJI, ZapisOdpowiedzi, oczysc_wiadomosc, opis_rozmowy, katalogi_projektow, przeterminowana, tresc_pliku, usun_sesje_cli,
     wczytaj_rozmowy, wiadomosc_pytania, wiek_sesji_cli_s,
 )
-from .asystent_ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaWlasciciela, regula_glosowa, zakresy, zapisz_atomowo
-from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
-from .dziennik import dziennik
-from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
+from .ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaWlasciciela, regula_glosowa, zakresy, zapisz_atomowo
+from .zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
+from ...dziennik import dziennik
+from ...kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
 from .mowa_google import KlientGoogle
-from .oczyszczanie import maskuj_json, maskuj_tekst, skroc
-from .tokeny_kont import nazwy_kont
-from .ustawienia import Ustawienia
-from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
-from .uwierzytelnianie import BladAkcji
+from ...oczyszczanie import maskuj_json, maskuj_tekst, skroc
+from ...tokeny_kont import nazwy_kont
+from ...ustawienia import Ustawienia
+from ...uprawnienia_uslugi import moze_zmieniac_wlasciciela
+from ...uwierzytelnianie import BladAkcji
 
 MAKS_PYTANIA = 4000
 MAKS_TEKSTU_EKRANU = 14000
@@ -101,7 +101,8 @@ NARZEDZIA_URUCHOM_PROGRAM = ("mcp__danaco-programs__uruchom", "mcp__danaco-progr
 DAWNA_NAZWA_SERWERA_PROGRAMOW = "danaco-programy"
 NAZWA_SERWERA_PROGRAMOW = "danaco-programs"
 FLAGI_KATALOGU = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
+# `app/asystent/` liczone od tego pliku: domeny/asystent/usluga.py → domeny/asystent → domeny → danaco_diagnostic → app.
+ZASOBY_ASYSTENTA = Path(__file__).resolve().parents[3] / "asystent"
 INSTRUKCJA_DOMYSLNA = ZASOBY_ASYSTENTA / "instrukcja.txt"
 # Kopia ustawień miejsca, którą wcześniejsze wydania składały w katalogu roboczym (proces dostaje teraz plik miejsca bez zmian); usługa kasuje
 # ją raz po starcie. Usunąć po wydaniu, w którym instalator kasuje ten plik jednorazowo z katalogów roboczych asystenta.

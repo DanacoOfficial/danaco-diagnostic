@@ -20,8 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .uwierzytelnianie import BladAkcji
+from ...dziennik import dziennik
+from ...uwierzytelnianie import BladAkcji
 
 PLIK_USTAWIEN = "ustawienia-asystenta.json"
 PLIK_INSTRUKCJI = "instrukcja.txt"

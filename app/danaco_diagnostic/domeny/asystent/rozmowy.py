@@ -16,8 +16,8 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .oczyszczanie import maskuj_tekst
+from ...dziennik import dziennik
+from ...oczyszczanie import maskuj_tekst
 
 PLIK_ROZMOW = "rozmowy.json"
 WIEK_ROZMOWY_S = 30 * 24 * 3600

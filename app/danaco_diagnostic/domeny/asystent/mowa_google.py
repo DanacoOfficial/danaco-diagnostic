@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .kontekst import SRODOWISKO_POLECEN
+from ...kontekst import SRODOWISKO_POLECEN
 from .mowa_zdalna import KOD_BLEDU_SSH, KOD_BRAKU_POLECENIA, SasiadMowy, polecenie_ssh
 
 ADRES_TTS = "https://texttospeech.googleapis.com/v1"
