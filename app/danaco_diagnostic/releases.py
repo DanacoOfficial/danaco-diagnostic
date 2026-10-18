@@ -19,11 +19,15 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .kontekst import iso, unix_z_iso
+from .pliki import zapisz_atomowo
+
+# Wartości wpisane na stałe (katalog projektu, serwery, konto wydań, PATH zadania): do przeniesienia do ustawień w następnej iteracji (D-56).
 PROJEKT_DOMYSLNY = Path("/danaco-server/danaco-projects/danaco-diagnostic")
 SERWER_PROJEKTU = "danaco-server"
 SERWER_ZDALNY = "danaco-nexus"
@@ -35,7 +39,7 @@ MIN_WOLNE_B = 512 * 1024 * 1024
 PROG_PAMIECI = 0.95
 SCIEZKI_WYSOKIEGO_RYZYKA = ("app/danaco_diagnostic/akcje.py", "app/danaco_diagnostic/uwierzytelnianie.py", "app/danaco_diagnostic/serwer.py")
 PATH_ZADANIA = "/danaco-server/danaco-services/trash-fs/app/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-WZOR_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
+WZOR_ID_WYDANIA = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
 WZOR_WERSJI = re.compile(r"^[0-9a-f]{7,40}$")
 WZOR_ZRZUTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,78}\.png$")
 WZOR_WERSJI_TESTU = re.compile(r"wersji ([0-9a-f]{7,40}):")
@@ -115,7 +119,8 @@ def plik_blokady(korzen: Path) -> Path:
 
 
 def teraz_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Czas w zapisie „RRRR-MM-DDTGG:MM:SSZ” (UTC) — ten sam co w całym programie (`kontekst.iso`)."""
+    return str(iso(time.time()))
 
 
 def _git(korzen: Path, *argumenty: str, czas_s: float = 30.0) -> tuple[int, str]:
@@ -131,17 +136,8 @@ def _czytaj_json(sciezka: Path) -> Any:
 
 
 def zapisz_json_atomowo(sciezka: Path, dane: Any) -> None:
-    sciezka.parent.mkdir(parents=True, exist_ok=True)
-    deskryptor, nazwa = tempfile.mkstemp(dir=sciezka.parent, prefix=f".{sciezka.name}.")
-    try:
-        with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-            json.dump(dane, plik, ensure_ascii=False, indent=2)
-            plik.write("\n")
-        os.chmod(nazwa, 0o644)
-        os.replace(nazwa, sciezka)
-    except BaseException:
-        Path(nazwa).unlink(missing_ok=True)
-        raise
+    """Zapis JSON (czytelny, z końcem wiersza) przez wspólny zapis atomowy programu (`pliki.zapisz_atomowo`)."""
+    zapisz_atomowo(sciezka, json.dumps(dane, ensure_ascii=False, indent=2) + "\n", 0o644)
 
 
 # --- rejestr wydań (releases/rollback/wydania.json) -------------------------------------------------------------------
@@ -169,12 +165,9 @@ def poprzednia_wersja(wpisy: list[dict[str, Any]]) -> str | None:
 
 
 def _sekundy(od: Any, do: Any) -> float | None:
-    try:
-        pocz = datetime.strptime(od, "%Y-%m-%dT%H:%M:%SZ")
-        koniec = datetime.strptime(do, "%Y-%m-%dT%H:%M:%SZ")
-    except (TypeError, ValueError):
-        return None
-    return (koniec - pocz).total_seconds()
+    """Odstęp w sekundach między dwoma czasami w zapisie programu; `None`, gdy któregoś brakuje albo jest niepoprawny."""
+    pocz, koniec = unix_z_iso(od if isinstance(od, str) else None), unix_z_iso(do if isinstance(do, str) else None)
+    return None if pocz is None or koniec is None else koniec - pocz
 
 
 def historia(wpisy: list[dict[str, Any]], limit: int = 20) -> list[dict[str, Any]]:
@@ -214,7 +207,7 @@ def blokada_zajeta(korzen: Path) -> bool:
 
 
 def zadanie(korzen: Path, identyfikator: str) -> dict[str, Any] | None:
-    if not WZOR_ID.match(identyfikator):
+    if not WZOR_ID_WYDANIA.match(identyfikator):
         raise BladWydania("zle-zadanie", "Identyfikator zadania jest niepoprawny.")
     dane = _czytaj_json(katalog_zadan(korzen) / f"{identyfikator}.json")
     return dane if isinstance(dane, dict) else None
@@ -223,7 +216,7 @@ def zadanie(korzen: Path, identyfikator: str) -> dict[str, Any] | None:
 def ostatnie_zadanie(korzen: Path) -> dict[str, Any] | None:
     kat = katalog_zadan(korzen)
     try:
-        pliki = sorted(p for p in kat.glob("*.json") if WZOR_ID.match(p.stem))
+        pliki = sorted(p for p in kat.glob("*.json") if WZOR_ID_WYDANIA.match(p.stem))
     except OSError:
         return None
     return _czytaj_json(pliki[-1]) if pliki else None
@@ -351,7 +344,7 @@ def stan(korzen: Path, dane: Path | None = None) -> dict[str, Any]:
         "produkcja": {"wersja": produkcja["wersja"], "od": produkcja.get("produkcja_od"), "commit": produkcja.get("commit")} if produkcja else None,
         "gotowa": {k: gotowa.get(k) for k in ("wersja", "commit", "test", "czas")} if gotowa else None,
         "poprzednia": poprzednia_wersja(wpisy), "przed_githubem": przed_githubem(korzen), "blokada_zajeta": blokada_zajeta(korzen),
-        "kroki": _kroki(kontrola_ok, gotowa is not None, aktywne, po_wydaniu), "zadanie": postep(korzen, ostatnie["id"]) if ostatnie and WZOR_ID.match(str(ostatnie.get("id"))) else None,
+        "kroki": _kroki(kontrola_ok, gotowa is not None, aktywne, po_wydaniu), "zadanie": postep(korzen, ostatnie["id"]) if ostatnie and WZOR_ID_WYDANIA.match(str(ostatnie.get("id"))) else None,
         "historia": historia(wpisy), "kontrola": kontrola_zapisana, "limit_strony_b": LIMIT_STRONY_B,
     }
 

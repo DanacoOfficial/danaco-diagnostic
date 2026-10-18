@@ -18,12 +18,17 @@ import os
 import re
 import socket
 import subprocess
-import tempfile
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .kontekst import iso, unix_z_iso
+from .pliki import zapisz_atomowo
+
+# Wartości wpisane na stałe: korzeń serwera z nazwy hosta, katalog pamięci podręcznej i konta z agentami w tle (bez `danaco-diagnostic-agent` do decyzji
+# właściciela). Do przeniesienia do ustawień w następnej iteracji (D-56).
 SERWER = socket.gethostname().split(".")[0]
 CACHE = Path("/") / SERWER / "danaco-cache"
 KONTA = ("danaco-official", "danaco-agent", "danaco-diagnostic")
@@ -62,7 +67,9 @@ LIMIT_CZASU_STOP_S = 25.0
 CZAS_STOP_WSZYSTKICH_S = 20.0
 POLECENIE_PRZEJECIA = "danaco-session-takeover --info"
 
+# Odczytane `agent.json` według ścieżki: (czas zmiany, rozmiar, dane); czytane i zmieniane z wątków HTTP i nadzoru, więc pod blokadą.
 _pamiec_agentow: dict[str, tuple[int, int, dict[str, Any]]] = {}
+_blokada_pamieci = threading.Lock()
 
 
 class BladZlecen(Exception):
@@ -87,14 +94,13 @@ def uruchom(argv: list[str], czas_s: float = LIMIT_CZASU_POLECENIA_S) -> tuple[i
 
 
 def teraz_iso(chwila: float | None = None) -> str:
-    return datetime.fromtimestamp(chwila if chwila is not None else time.time(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Czas w zapisie „RRRR-MM-DDTGG:MM:SSZ” (UTC) — ten sam co w całym programie (`kontekst.iso`)."""
+    return str(iso(time.time() if chwila is None else chwila))
 
 
-def sekundy(iso: Any) -> float | None:
-    try:
-        return datetime.strptime(str(iso), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
-    except ValueError:
-        return None
+def sekundy(tekst: Any) -> float | None:
+    """Sekundy od 1970 z czasu w zapisie programu; `None` dla pustej albo niepoprawnej wartości (`kontekst.unix_z_iso`)."""
+    return unix_z_iso(tekst if isinstance(tekst, str) else None)
 
 
 def czytaj_json(sciezka: Path) -> Any:
@@ -105,17 +111,8 @@ def czytaj_json(sciezka: Path) -> Any:
 
 
 def zapisz_json_atomowo(sciezka: Path, dane: Any, tryb: int = 0o644) -> None:
-    sciezka.parent.mkdir(parents=True, exist_ok=True)
-    deskryptor, nazwa = tempfile.mkstemp(dir=sciezka.parent, prefix=f".{sciezka.name}.")
-    try:
-        with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-            json.dump(dane, plik, ensure_ascii=False, indent=2)
-            plik.write("\n")
-        os.chmod(nazwa, tryb)
-        os.replace(nazwa, sciezka)
-    except BaseException:
-        Path(nazwa).unlink(missing_ok=True)
-        raise
+    """Zapis JSON (czytelny, z końcem wiersza) przez wspólny zapis atomowy programu (`pliki.zapisz_atomowo`)."""
+    zapisz_atomowo(sciezka, json.dumps(dane, ensure_ascii=False, indent=2) + "\n", tryb)
 
 
 def czysc(tekst: Any, limit: int) -> str:
@@ -165,14 +162,16 @@ def _agent(konto: str, sesja: str, nr: int, katalog: Path, teraz: float) -> dict
     except OSError:
         return None
     klucz = str(plik)
-    wpis = _pamiec_agentow.get(klucz)
+    with _blokada_pamieci:
+        wpis = _pamiec_agentow.get(klucz)
     if wpis is not None and wpis[0] == info.st_mtime_ns and wpis[1] == info.st_size:
         dane = wpis[2]
     else:
         dane = czytaj_json(plik)
         if not isinstance(dane, dict):
             return None
-        _pamiec_agentow[klucz] = (info.st_mtime_ns, info.st_size, dane)
+        with _blokada_pamieci:
+            _pamiec_agentow[klucz] = (info.st_mtime_ns, info.st_size, dane)
     stan = str(dane.get("stan") or "nieznany")
     blad = czysc(dane.get("blad"), 200)
     if stan in STANY_PRACY and not proces_zyje(dane.get("pid_runnera")):
