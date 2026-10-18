@@ -9,7 +9,7 @@ import re
 import secrets
 from typing import Any
 
-from danaco_diagnostic.hook_engine import WIEK_STARYCH_PROB_S
+from danaco_diagnostic.domeny.konfiguracja_code_cli.hooki.adapter import WIEK_STARYCH_PROB_S
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 
