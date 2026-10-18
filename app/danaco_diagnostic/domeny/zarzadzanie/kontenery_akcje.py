@@ -11,12 +11,12 @@ import time
 from typing import Any
 from urllib.parse import quote
 
-from . import kontenery, krytyczne
-from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji
-from .oczyszczanie import oczysc_tekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import kontenery, krytyczne
+from ...kontekst import Kontekst, iso
+from ...opis_akcji import OpisAkcji
+from ...oczyszczanie import oczysc_tekst
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 URUCHOM = "uruchom-kontener"
 ZATRZYMAJ = "zatrzymaj-kontener"
