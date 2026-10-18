@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from .uwierzytelnianie import BladAkcji
+from ...uwierzytelnianie import BladAkcji
 
 WAZNOSC_S = 300
 MAKS_TOKENOW = 500

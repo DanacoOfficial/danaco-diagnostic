@@ -22,9 +22,10 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from ...wspolne.sciezki import BladPliku, Katalog, otworz_katalog
+from ...wspolne.zasady_kosza import KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, ZasadyKosza
 from . import eksplorator
-from .eksplorator import KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Katalog, ZasadyKosza, otworz_katalog
-from .domeny.pliki.kosz_operacje import KONFLIKTY, _teraz, nowa_nazwa, zastap_obecny
+from .kosz_operacje import KONFLIKTY, _teraz, nowa_nazwa, zastap_obecny
 from .kosz_wpisy import (
     Korzen,
     LIMIT_SPRZATANIA_S,

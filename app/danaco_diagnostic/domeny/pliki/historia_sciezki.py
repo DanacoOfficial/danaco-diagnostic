@@ -8,7 +8,7 @@ kopia). Wpis „start” zmiany uprawnień jest pomijany, gdy ma już wynik; bez
 import os
 from typing import Any
 
-from .eksplorator import BladPliku, sciezka as normalizuj
+from ...wspolne.sciezki import BladPliku, sciezka as normalizuj
 
 PREFIKSY_AKCJI = ("pliki-", "kosz-")
 POMIJANE_AKCJE = frozenset({"pliki-pobierz"})

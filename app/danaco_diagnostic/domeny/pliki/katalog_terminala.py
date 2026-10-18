@@ -15,8 +15,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from . import acl_posix, eksplorator, kopiowanie
-from .eksplorator import BladPliku, ZasadyKosza
+from ... import acl_posix
+from ...wspolne.sciezki import BladPliku
+from ...wspolne.zasady_kosza import ZasadyKosza
+from . import eksplorator, kopiowanie
 from .kosz_wpisy import Korzen, znajdz_korzenie
 
 OPERACJA = "katalog-terminala"

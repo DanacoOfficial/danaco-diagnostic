@@ -33,12 +33,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from . import eksplorator, kopie, kopiowanie
-from .eksplorator import BladPliku, ZasadyKosza
-from .kontekst import SRODOWISKO_POLECEN
+from ... import kopie
+from ...kontekst import SRODOWISKO_POLECEN
+from ...pliki import zapisz_atomowo
+from ...ustawienia import Ustawienia
+from ...wspolne.sciezki import BladPliku
+from ...wspolne.zasady_kosza import ZasadyKosza
+from . import eksplorator, kopiowanie
 from .kosz_wpisy import _odkoduj_montowanie, znajdz_korzenie
-from .pliki import zapisz_atomowo
-from .ustawienia import Ustawienia
 
 OPERACJE = ("punkt-stan", "punkt-montuj", "punkt-odmontuj", "punkt-sprzatnij", "punkt-przywroc-podglad", "punkt-przywroc", "punkt-porownaj")
 # Operacje eksploratora dozwolone na ścieżkach w punkcie: te, które niczego w nim nie zmieniają. Kopiowanie i pakowanie czytają

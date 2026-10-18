@@ -21,8 +21,9 @@ import zipfile
 from dataclasses import dataclass
 from typing import Any
 
+from ...wspolne.sciezki import FLAGI_KATALOGU, BladPliku
+from ...wspolne.zasady_kosza import ZasadyKosza
 from . import eksplorator
-from .eksplorator import FLAGI_KATALOGU, BladPliku, ZasadyKosza
 from .kopiowanie import (
     Wpis,
     jest_pseudosystemem,

@@ -27,10 +27,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from . import acl_posix, eksplorator
-from .wspolne import sciezki
-from .acl_posix import Acl, AclNieobslugiwane
-from .eksplorator import BladPliku
+from ... import acl_posix
+from ...acl_posix import Acl, AclNieobslugiwane
+from ...wspolne import sciezki
+from ...wspolne.sciezki import BladPliku
+from . import eksplorator
 
 MAKS_SCIEZEK = 200
 MAKS_OPERACJI_ACL = 50

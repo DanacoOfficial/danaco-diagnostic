@@ -16,9 +16,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from ...kosz import zajetosc
+from ...wspolne.sciezki import BladPliku
+from ...wspolne.zasady_kosza import ZasadyKosza
 from . import archiwum_zip, eksplorator, kopiowanie
-from .eksplorator import BladPliku, ZasadyKosza
-from .kosz import zajetosc
 from .kosz_wpisy import Korzen, _odkoduj_montowanie, w_koszu, znajdz_korzenie
 
 OPERACJE = ("wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", *kopiowanie.OPERACJE, archiwum_zip.OPERACJA)
