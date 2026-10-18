@@ -9,7 +9,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .dziennik import dziennik
-from .ustawienia import Ustawienia
+from ..ustawienia import Ustawienia
 
 STREFA_WYSWIETLANIA = "Europe/Warsaw"
 

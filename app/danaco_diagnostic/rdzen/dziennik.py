@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import NAZWA_USLUGI
+from .. import NAZWA_USLUGI
 
 POZIOMY = {
     "info": syslog.LOG_INFO,
