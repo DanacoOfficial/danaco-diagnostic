@@ -8,10 +8,11 @@ z jednym czasem.
 
 import json
 import math
-import os
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .pliki import zapisz_atomowo
 
 NAZWA_PLIKU = "adresy-wlasciciela.json"
 PREFIKS_DZIENNIKA = "akcje-"
@@ -83,12 +84,7 @@ def _zapisz(katalog: Path, adresy: Logowania, historia: bool, teraz: float) -> N
     aktualne = {a: [c for c in czasy if c >= granica] for a, czasy in adresy.items()}
     zachowane = sorted(((a, c) for a, c in aktualne.items() if c), key=lambda x: x[1][-1], reverse=True)[:MAKS_WPISOW]
     katalog.mkdir(mode=0o700, parents=True, exist_ok=True)
-    cel = katalog / NAZWA_PLIKU
-    tymczasowy = katalog / (NAZWA_PLIKU + ".nowy")
-    deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-        json.dump({"adresy": dict(zachowane), "historia_zaimportowana": historia}, plik)
-    os.replace(tymczasowy, cel)
+    zapisz_atomowo(katalog / NAZWA_PLIKU, json.dumps({"adresy": dict(zachowane), "historia_zaimportowana": historia}), 0o600)
 
 
 def wczytaj(katalog: Path) -> Logowania:
