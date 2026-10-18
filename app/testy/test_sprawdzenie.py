@@ -1,11 +1,14 @@
+import grp
+import importlib.metadata
 import os
+import socket
 import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import mowa_zdalna, sprawdzenie
-from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic.kontekst import BladPolecenia, Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_mock_code_cli, zapisz_klucz
 
@@ -79,6 +82,80 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         plik.chmod(0o644)
         self.assertEqual(sprawdzenie._skrypt_pomiaru(self.u)[0], "OK")
         self.assertIn(sprawdzenie._skrypt_pomiaru(self.u), self.wyniki())
+
+
+class TestKataloguStanuIGniazdaCaddy(PrzypadekZKatalogiem):
+    def test_katalog_stanu_bez_katalogu_bez_stanu_i_ze_stanem(self) -> None:
+        u = ustawienia_probne(self.katalog)
+        self.assertEqual(sprawdzenie._katalog_stanu(u)[0][0], "BŁĄD")
+        u.katalog_stanu.mkdir(parents=True)
+        self.assertEqual(sprawdzenie._katalog_stanu(u)[0][0], "UWAGA")
+        (u.katalog_stanu / "stan.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(sprawdzenie._katalog_stanu(u), [("OK", f"Katalog stanu {u.katalog_stanu} ma stan.json.")])
+        with mock.patch.object(sprawdzenie, "_nasluch", return_value=[]), mock.patch.object(sprawdzenie, "_konto_uslugi", return_value=[]):
+            self.assertIn(sprawdzenie._katalog_stanu(u)[0], sprawdzenie.sprawdz_instalacje(u))
+
+    def test_gniazdo_caddy_wymaga_gniazda_z_prawami_0660_i_grupa_caddy(self) -> None:
+        """Samokontrola sprawdza gniazdo Caddy jak usługa je tworzy: gniazdo uniksowe, 0660, grupa Caddy (A01-40)."""
+        self.assertEqual(sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog)), [], "bez `gniazdo_caddy` nic do sprawdzenia")
+        sciezka = self.katalog / "caddy.sock"
+        gniazdo = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(gniazdo.close)
+        gniazdo.bind(str(sciezka))
+        os.chmod(sciezka, 0o660)
+        grupa = grp.getgrgid(os.stat(sciezka).st_gid).gr_name
+        u = ustawienia_probne(self.katalog, gniazdo_caddy=str(sciezka), grupa_caddy=grupa)
+        self.assertEqual(sprawdzenie._gniazdo_caddy(u), [("OK", f"Gniazdo Caddy {sciezka} ma prawa 0660 i grupę {grupa}.")])
+        os.chmod(sciezka, 0o666)
+        wynik = sprawdzenie._gniazdo_caddy(u)
+        self.assertEqual(wynik[0][0], "BŁĄD")
+        self.assertIn("0666", wynik[0][1])
+        os.chmod(sciezka, 0o660)
+        self.assertEqual(sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog, gniazdo_caddy=str(sciezka), grupa_caddy="inna-grupa"))[0][0], "BŁĄD")
+        plik = self.katalog / "plik.sock"
+        plik.write_text("", encoding="utf-8")
+        self.assertIn("nie jest gniazdem", sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog, gniazdo_caddy=str(plik)))[0][1])
+        brak = sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog, gniazdo_caddy=str(self.katalog / "nie-ma.sock")))
+        self.assertEqual(brak[0][0], "BŁĄD")
+        self.assertIn("Brak gniazda Caddy", brak[0][1])
+
+
+class TestZaleznosciIKontaUslugi(PrzypadekZKatalogiem):
+    def test_brak_cryptography_to_ostrzezenie_nie_blad(self) -> None:
+        """Jedyna zależność spoza biblioteki standardowej jest opcjonalna (decyzja D-12): samokontrola ostrzega, nie importując biblioteki (A02-09)."""
+        with mock.patch.object(sprawdzenie.importlib.util, "find_spec", return_value=None):
+            poziom, tekst = sprawdzenie._biblioteka_cryptography()
+        self.assertEqual(poziom, "UWAGA")
+        self.assertIn("python3-cryptography", tekst)
+        with mock.patch.object(sprawdzenie.importlib.util, "find_spec", return_value=object()), mock.patch.object(sprawdzenie.importlib.metadata, "version", return_value="50.0.1"):
+            self.assertEqual(sprawdzenie._biblioteka_cryptography(), ("OK", "Biblioteka cryptography jest dostępna (wersja 50.0.1)."))
+        with mock.patch.object(sprawdzenie.importlib.util, "find_spec", return_value=object()), \
+                mock.patch.object(sprawdzenie.importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError("cryptography")):
+            self.assertEqual(sprawdzenie._biblioteka_cryptography()[1], "Biblioteka cryptography jest dostępna (wersja nieznana).")
+
+    def konto_uslugi(self, wynik: object) -> list[tuple[str, str]]:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            self.assertEqual(argv[:3], ["systemctl", "show", "--no-pager"])
+            self.assertEqual(argv[-1], "danaco-diagnostic.service")
+            if isinstance(wynik, Exception):
+                raise wynik
+            return wynik
+        return sprawdzenie._konto_uslugi(Kontekst(ustawienia_probne(self.katalog), wykonawca=wykonawca))
+
+    def test_usluga_jako_root_to_ostrzezenie_a_konto_uslugi_to_ok(self) -> None:
+        """Jednostka produkcyjna ma mieć konto usługi; usługa z szablonu działa jako root (A02-02)."""
+        root = self.konto_uslugi((0, "MainPID=4321\nUser=\n"))
+        self.assertEqual(root[0][0], "UWAGA")
+        self.assertIn("działa jako root", root[0][1])
+        self.assertEqual(self.konto_uslugi((0, "MainPID=4321\nUser=root\n"))[0][0], "UWAGA")
+        self.assertEqual(self.konto_uslugi((0, "MainPID=4321\nUser=danaco-diagnostic-service\n")), [("OK", "Usługa danaco-diagnostic.service działa na koncie danaco-diagnostic-service.")])
+
+    def test_usluga_niedzialajaca_albo_bez_systemctl_to_uwaga(self) -> None:
+        self.assertIn("nie działa", self.konto_uslugi((0, "MainPID=0\nUser=\n"))[0][1])
+        self.assertEqual(self.konto_uslugi((1, "Unit danaco-diagnostic.service could not be found."))[0][0], "UWAGA")
+        brak = self.konto_uslugi(BladPolecenia("Brak programu systemctl."))
+        self.assertEqual(brak[0][0], "UWAGA")
+        self.assertIn("Nie udało się sprawdzić konta usługi", brak[0][1])
 
 
 class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
