@@ -46,6 +46,23 @@ function wynik(nazwa, ok, szczegoly) {
 }
 const stub = (sciezka, tresc) => fetch(STUB + sciezka, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tresc) });
 const licznik = () => fetch(STUB + "/_licznik").then((r) => r.json());
+// Czekanie na warunek zamiast pauz zegarowych: dwie klatki animacji (układ po zmianie DOM), koniec animacji CSS, bezruch przewijania,
+// warunek po stronie serwera próbnego (np. kolejny odczyt stanu przez stronę) sprawdzany co 25 ms do limitu.
+const poKlatkach = (strona) => strona.evaluate(() => new Promise((rozwiaz) => requestAnimationFrame(() => requestAnimationFrame(rozwiaz))));
+const poAnimacjach = async (strona) => { await strona.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished))); await poKlatkach(strona); };
+const poPrzewinieciu = (strona) => strona.waitForFunction(() => new Promise((rozwiaz) => {
+  const przed = window.scrollY;
+  requestAnimationFrame(() => requestAnimationFrame(() => rozwiaz(window.scrollY === przed)));
+}), null, { timeout: 5000 });
+async function czekajAz(warunek, opis, limitMs = 8000) {
+  const koniec = Date.now() + limitMs;
+  while (Date.now() < koniec) {
+    if (await warunek()) return;
+    await new Promise((rozwiaz) => setTimeout(rozwiaz, 25));
+  }
+  throw new Error("Nie doczekano: " + opis);
+}
+const czekajNaOdczytStanu = (przed, limitMs = 8000) => czekajAz(async () => (await licznik()).stan > przed, "kolejny odczyt stanu przez stronę", limitMs);
 // Czeka, aż warunek (funkcja asynchroniczna) będzie spełniony, najwyżej `ms`; zwraca jego ostatnią wartość, więc wynik może od razu trafić do sprawdzenia.
 async function doczekaj(warunek, ms = 8000) {
   const koniec = Date.now() + ms;
@@ -192,7 +209,7 @@ async function scenariuszPrzejsc(przegladarka) {
   const wierszePrzed = await strona.locator("#tabela-uslugi tbody tr").count();
   const link = strona.locator("#tabela-uslugi a.tabela-nazwa-wiersza").nth(12);
   await link.evaluate((a) => a.scrollIntoView({ block: "center" }));
-  await strona.waitForTimeout(400);
+  await poPrzewinieciu(strona);
   const przewinieciePrzed = await strona.evaluate(() => Math.round(window.scrollY));
   const nazwaUslugi = (await link.innerText()).trim();
   await link.click();
@@ -200,7 +217,8 @@ async function scenariuszPrzejsc(przegladarka) {
   wynik("przejścia: nazwa w tabeli otwiera szczegóły usługi", /USŁUGA · DANACO-NEXUS/i.test(await strona.locator(".k-kicker").first().innerText()));
   await strona.goBack();
   await czekajNaTytul(strona, /^Usługi$/);
-  await strona.waitForTimeout(200);
+  await strona.waitForFunction(([wierszy, przewiniecie]) => document.querySelectorAll("#tabela-uslugi tbody tr").length === wierszy && Math.round(window.scrollY) === przewiniecie,
+    [wierszePrzed, przewinieciePrzed], { timeout: 3000 }).catch(() => {});
   const po = await strona.evaluate(() => ({
     przewiniecie: Math.round(window.scrollY), wiersze: document.querySelectorAll("#tabela-uslugi tbody tr").length,
     filtr: ((document.querySelector(".filtry select.filtry-lista") || {}).selectedOptions || [{ textContent: "" }])[0].textContent,
@@ -256,8 +274,11 @@ async function scenariuszPokazWiecej(przegladarka) {
   await strona.getByRole("button", { name: "Zwiń listę" }).click();
   await strona.waitForFunction(() => document.querySelectorAll("#tabela-najwieksze tbody tr").length === 10, null, { timeout: 5000 });
   wynik("pokaż więcej: „Zwiń listę” wraca do 10", /Widoczne 10 z 45 pozycji/.test(await stan()));
+  const odczytyPrzed = (await licznik()).stan;
   await strona.locator('[data-wiecej="tabela-najwieksze"]').click();
-  await strona.waitForTimeout(5600);
+  await strona.waitForFunction(() => document.querySelectorAll("#tabela-najwieksze tbody tr").length === 30, null, { timeout: 5000 });
+  await czekajNaOdczytStanu(odczytyPrzed);
+  await poKlatkach(strona);
   wynik("pokaż więcej: odświeżenie co 5 s nie zwija listy", (await wiersze()) === 30);
   wynik("pokaż więcej: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
@@ -355,7 +376,7 @@ async function szerokosciPosrednie(przegladarka, szerokosci, opis) {
     await strona.setViewportSize({ width: szerokosc, height: 900 });
     for (const trasa of trasy) {
       await przejdz(strona, trasa, /\/kosz$/.test(trasa));
-      await strona.waitForTimeout(40);
+      await poKlatkach(strona);
       for (const x of await strona.evaluate(problemyUkladu)) problemy.push(szerokosc + " " + trasa + ": " + x);
     }
   }
@@ -375,7 +396,7 @@ async function scenariuszKrojow(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("offline.html", "#/pomoc/slowniczek"));
   await strona.evaluate(() => document.fonts.ready);
-  await strona.waitForTimeout(300);
+  await poKlatkach(strona);
   const stan = await strona.evaluate(async () => {
     const proba = document.createElement("p");
     proba.textContent = "Zażółć gęślą jaźń ZAŻÓŁĆ GĘŚLĄ JAŹŃ 0123456789";
@@ -795,7 +816,7 @@ async function scenariuszTelefonu(przegladarka) {
   await strona.locator("text=Telefon i powiadomienia").first().waitFor({ timeout: 10000 });
   const manifest = await (await fetch(STUB + "/manifest.webmanifest")).json();
   const ikony = await Promise.all(manifest.icons.map(async (i) => { const r = await fetch(STUB + i.src); return r.status === 200 && r.headers.get("content-type") === "image/png"; }));
-  wynik("telefon: manifest z nazwą, trybem aplikacji i dostępnymi ikonami", manifest.name === "Danaco Diagnostyka" && manifest.short_name === "Diagnostyka" && manifest.display === "standalone" && manifest.start_url === "/" && manifest.scope === "/"
+  wynik("telefon: manifest z nazwą, trybem aplikacji i dostępnymi ikonami", manifest.name === "Stan serwerów Danaco" && manifest.short_name === "Diagnostyka" && manifest.display === "standalone" && manifest.start_url === "/" && manifest.scope === "/"
     && manifest.icons.some((i) => i.sizes === "192x192") && manifest.icons.some((i) => i.sizes === "512x512") && manifest.icons.some((i) => i.purpose === "maskable") && ikony.every(Boolean), JSON.stringify(manifest));
   wynik("telefon: strona wskazuje manifest i ikonę dla iPhone'a", await strona.evaluate(() => document.querySelector('link[rel="manifest"]').getAttribute("href") === "/manifest.webmanifest" && document.querySelector('link[rel="apple-touch-icon"]').getAttribute("href") === "/ikony/apple-touch-ikona.png"));
   const skrypt = await strona.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { adres: r.active.scriptURL, zakres: r.scope }; });
@@ -1009,13 +1030,8 @@ async function scenariuszKosza(przegladarka) {
   await strona.waitForFunction(() => /Przywrócono „dziennik-tygodnia\.log”: \/srv\/dane\/dziennik-tygodnia\.log/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   // Komunikat pojawia się przed odświeżeniem listy, więc liczba wierszy jest sprawdzana po odczekaniu na ponowne wczytanie.
   const liczbaWierszyPo = async (oczekiwana) => {
-    const koniec = Date.now() + 8000;
-    let liczba = await wiersze.count();
-    while (liczba !== oczekiwana && Date.now() < koniec) {
-      await strona.waitForTimeout(100);
-      liczba = await wiersze.count();
-    }
-    return liczba;
+    await strona.waitForFunction((ile) => document.querySelectorAll(".kosz-tabela tbody tr").length === ile, oczekiwana, { timeout: 8000 }).catch(() => {});
+    return wiersze.count();
   };
   wynik("kosz: przywrócenie jednym kliknięciem", (await licznik()).przywroc.konflikt === "zapytaj" && (await liczbaWierszyPo(3)) === 3);
 
@@ -1457,7 +1473,7 @@ async function scenariuszWylaczonegoSerwera(przegladarka) {
       await strona.waitForFunction(() => /wyłączony/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
     }
     await przejdz(strona, "#/serwer/danaco-web");
-    await strona.waitForTimeout(500);
+    await strona.waitForLoadState("networkidle");
     const po = await licznik();
     wynik("wyłączony serwer: widoki mówią, że serwer jest wyłączony", /wyłączony/.test(await strona.locator("#widok").innerText()));
     wynik("wyłączony serwer: wejście w obszary nie pyta usługi o odczyty zarządzania", (po.odczytyZarzadzania || 0) === (przed.odczytyZarzadzania || 0), JSON.stringify([przed.odczytyZarzadzania, po.odczytyZarzadzania]));
@@ -1584,7 +1600,8 @@ async function scenariuszDanychZatrutych(przegladarka) {
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi");
   const zatrutaNazwa = await strona.locator("#tabela-uslugi a.tabela-nazwa-wiersza").first().getAttribute("href");
   await strona.locator("#tabela-uslugi a.tabela-nazwa-wiersza").first().click();
-  await strona.waitForTimeout(200);
+  await strona.waitForFunction(() => /%3Cimg/.test(location.hash) && document.getElementById("tytul-widoku"), null, { timeout: 5000 }).catch(() => {});
+  await poKlatkach(strona);
   const d2 = await strona.evaluate(() => ({ xss: window.__xss, hash: location.hash }));
   wynik("dane zatrute: tekst wyświetlony dosłownie na wszystkich trasach, bez wykonania kodu", problemy.length === 0 && d2.xss === undefined && /%3Cimg/.test(zatrutaNazwa), problemy.join(" | ") + " " + zatrutaNazwa);
   wynik("dane zatrute: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy.slice(0, 3)));
@@ -1665,8 +1682,10 @@ async function odpornosc(przegladarka, od, doN) {
     if (rodzaj === wartosci.length) delete cel[sciezka[sciezka.length - 1]]; else cel[sciezka[sciezka.length - 1]] = JSON.parse(JSON.stringify(wartosci[rodzaj]));
     await stub("/_stan", kopiaStanu);
     if (i % 4 === 0) await przejdz(strona, TRASY[(i / 4) % TRASY.length]);
+    const odczytyPrzed = (await licznik()).stan;
     await strona.click("#przycisk-odswiez");
-    await strona.waitForTimeout(80);
+    await czekajNaOdczytStanu(odczytyPrzed);
+    await poKlatkach(strona);
   }
   wynik(`odporność: uszkodzone stany ${od + 1}–${doN} ze 120 na kolejnych trasach nie wywołują błędów`, defekty.length === 0, defekty.slice(0, 3).join(" | "));
   await stub("/_stan", bazowy);
@@ -2731,8 +2750,7 @@ async function scenariuszDziennikow(przegladarka) {
   wynik("dzienniki: odwrócony przedział jest odrzucony", /wcześniejszy niż koniec/.test(await strona.locator("#powiadomienia").innerText()));
   await strona.getByLabel("Do (puste: teraz)", { exact: true }).fill("2026-10-07T13:00");
   await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
-  await strona.waitForFunction(() => true);
-  await strona.waitForTimeout(500);
+  await czekajAz(async () => ((await licznik()).ostatniOdczytZarzadzania || { parametry: {} }).parametry.przedzial === "dowolny", "odczyt dziennika z przedziałem dowolnym");
   const zakres = (await licznik()).ostatniOdczytZarzadzania.parametry;
   wynik("dzienniki: przedział dowolny niesie daty w UTC", zakres.przedzial === "dowolny" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(zakres.od) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/.test(zakres.do), JSON.stringify(zakres));
 
@@ -3718,7 +3736,7 @@ async function scenariuszPocztyWTelefonieIDostepnosci(przegladarka) {
     const poziome = [];
     for (const trasa of trasy) {
       await przejdz(strona, trasa);
-      await strona.waitForTimeout(500);
+      await strona.waitForLoadState("networkidle");
       await strona.locator("#widok .ladowanie").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
       if (!(await bezPoziomegoPrzewijania(strona))) poziome.push(trasa);
       if (axe !== null) {
@@ -3771,8 +3789,10 @@ async function scenariuszStron(przegladarka) {
   wynik("strony: grupa testowa jest zwinięta", (await strona.locator("#tabela-strony-testowe").count()) === 0 && (await strona.locator('button[aria-expanded="false"]', { hasText: "Pokaż grupę" }).count()) === 1);
   await strona.locator("button", { hasText: "Pokaż grupę" }).click();
   await strona.locator("#tabela-strony-testowe").waitFor({ timeout: 4000 });
+  const odczytyPrzedOdswiezeniem = (await licznik()).stan;
   await strona.click("#przycisk-odswiez");
-  await strona.waitForTimeout(300);
+  await czekajNaOdczytStanu(odczytyPrzedOdswiezeniem);
+  await poKlatkach(strona);
   wynik("strony: rozwinięta grupa testowa zostaje rozwinięta po odświeżeniu stanu", (await strona.locator("#tabela-strony-testowe").count()) === 1 && /test\.danaco-nexus\.pl/.test(await strona.locator("#tabela-strony-testowe").innerText()));
   await strona.locator("button", { hasText: "Zwiń grupę" }).click();
   wynik("strony: grupę testową można zwinąć", (await strona.locator("#tabela-strony-testowe").count()) === 0);
@@ -3853,12 +3873,7 @@ async function scenariuszStronBezAwarii(przegladarka) {
 
 const ostatniePytanie = async (fragment) => ((await licznik()).odwiedziny || []).filter((w) => w.includes(fragment)).pop() || "";
 async function czekajNaPytanie(strona, fragment) {
-  const koniec = Date.now() + 8000;
-  while (Date.now() < koniec) {
-    if (((await licznik()).odwiedziny || []).some((w) => w.includes(fragment))) return;
-    await strona.waitForTimeout(100);
-  }
-  throw new Error("Usługa nie dostała zapytania: " + fragment);
+  await czekajAz(async () => ((await licznik()).odwiedziny || []).some((w) => w.includes(fragment)), "zapytanie odwiedzin: " + fragment);
 }
 
 async function scenariuszOdwiedzin(przegladarka) {
@@ -4208,7 +4223,7 @@ async function scenariuszOdwiedzinWTelefonie(przegladarka) {
     await naZywo(strona);
     await strona.waitForFunction(() => !document.querySelector(".ladowanie") && document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
     await strona.evaluate(() => document.fonts.ready);
-    await strona.waitForTimeout(300);
+    await poAnimacjach(strona);
     const przewijanie = await strona.evaluate(() => ({
       szerokosc: document.querySelector("#tresc").scrollWidth, okno: window.innerWidth,
       szeroki: [...document.querySelectorAll("#tresc *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 && e.getClientRects().length).slice(0, 4).map((e) => e.tagName + "." + e.className),
@@ -4239,10 +4254,25 @@ const zmierzCzasyPanelu = (strona) => strona.evaluate(() => {
   const gora = document.getElementById("gora");
   const panel = document.getElementById("panel-nawigacji");
   window.__czasyPanelu = { wejscie: null, otwarty: null, wyjscie: null, zamkniety: null };
+  // Zegary panelu (opóźnienie otwarcia 150 ms i zamknięcia 250 ms): sprawdzenia „panel się NIE otworzył / NIE zamknął” czekają, aż zaplanowane
+  // zegary odpalą albo zostaną odwołane, zamiast odczekiwać stały czas.
+  window.__zegaryPanelu = { oczekujace: new Set(), widziane: new Set() };
+  const OPOZNIENIA_PANELU = [150, 250];
+  const pierwotnySetTimeout = window.setTimeout;
+  const pierwotnyClearTimeout = window.clearTimeout;
+  window.setTimeout = function (funkcja, opoznienie, ...argumenty) {
+    if (!OPOZNIENIA_PANELU.includes(opoznienie) || typeof funkcja !== "function") return pierwotnySetTimeout.call(window, funkcja, opoznienie, ...argumenty);
+    const id = pierwotnySetTimeout.call(window, (...a) => { window.__zegaryPanelu.oczekujace.delete(id); return funkcja(...a); }, opoznienie, ...argumenty);
+    window.__zegaryPanelu.oczekujace.add(id);
+    window.__zegaryPanelu.widziane.add(opoznienie);
+    return id;
+  };
+  window.clearTimeout = function (id) { window.__zegaryPanelu.oczekujace.delete(id); return pierwotnyClearTimeout.call(window, id); };
   gora.addEventListener("pointerenter", () => { window.__czasyPanelu.wejscie = performance.now(); });
   gora.addEventListener("pointerleave", () => { window.__czasyPanelu.wyjscie = performance.now(); });
   new MutationObserver(() => { window.__czasyPanelu[panel.hidden ? "zamkniety" : "otwarty"] = performance.now(); }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
 });
+const poZegarachPanelu = (strona) => strona.waitForFunction(() => window.__zegaryPanelu.oczekujace.size === 0, null, { timeout: 3000 });
 const ukladPanelu = (strona) => strona.evaluate(() => {
   const panel = document.getElementById("panel-nawigacji");
   const okno = document.documentElement.clientWidth;
@@ -4301,7 +4331,7 @@ async function scenariuszNaglowka(przegladarka) {
 
   // Przejście kursora z paska do panelu nie zamyka go.
   await strona.mouse.move(600, 300, { steps: 6 });
-  await strona.waitForTimeout(500);
+  await poZegarachPanelu(strona);
   wynik("nagłówek: przejście kursora z paska do panelu nie zamyka panelu", await panel.isVisible());
 
   // Wybór serwera zmienia obszary, ale nie zamyka panelu.
@@ -4315,7 +4345,7 @@ async function scenariuszNaglowka(przegladarka) {
   await panel.waitFor({ state: "hidden", timeout: 3000 });
   await czekajNaTytul(strona, /Dyski/);
   wynik("nagłówek: wybór pozycji przechodzi do trasy i zamyka panel", (await strona.evaluate(() => location.hash)) === "#/serwer/" + drugi + "/dyski" && (await przycisk.getAttribute("aria-expanded")) === "false");
-  await strona.waitForTimeout(500);
+  await poZegarachPanelu(strona);
   wynik("nagłówek: po wyborze pozycji panel nie otwiera się sam, choć kursor jest nad paskiem lub panelem", await panel.isHidden());
   wynik("nagłówek: na stronie obszaru bieżący jest temat Serwery", (await strona.locator('#nawigacja-glowna a[aria-current="page"]').allInnerTexts()).map((t) => t.replace(/\d+$/, "").trim().toLowerCase()).join("|") === "serwery");
 
@@ -4342,7 +4372,7 @@ async function scenariuszNaglowka(przegladarka) {
   await czekajNaTytul(strona, /./);
   wynik("nagłówek: temat Pulpit w pasku prowadzi na pulpit", (await strona.evaluate(() => location.hash)) === "#/");
   await strona.mouse.move(700, 700);
-  await strona.waitForTimeout(500);
+  await poZegarachPanelu(strona);
 
   // Klawiatura: strzałka w dół na temacie otwiera panel w jego kolumnie, Esc zamyka i oddaje fokus.
   await strona.locator('#nawigacja-glowna a[data-temat="poczta"]').focus();
@@ -4370,7 +4400,7 @@ async function scenariuszNaglowka(przegladarka) {
   await przycisk.click();
   await panel.waitFor({ state: "visible", timeout: 3000 });
   await strona.mouse.move(700, 700);
-  await strona.waitForTimeout(500);
+  await poZegarachPanelu(strona);
   wynik("nagłówek: panel otwarty przyciskiem nie zamyka się po zjechaniu kursorem", await panel.isVisible());
   await strona.evaluate(() => document.getElementById("tresc").click());
   wynik("nagłówek: kliknięcie poza nagłówkiem zamyka panel", await panel.isHidden());
@@ -4384,12 +4414,14 @@ async function scenariuszNaglowka(przegladarka) {
   await panel.waitFor({ state: "visible", timeout: 3000 });
   await strona.keyboard.press("Escape");
   wynik("nagłówek: Esc zamyka także panel otwarty najechaniem", await panel.isHidden());
+  const zegary = await strona.evaluate(() => [...window.__zegaryPanelu.widziane].sort());
+  wynik("nagłówek: panel planuje otwarcie i zamknięcie zegarami 150 i 250 ms (test czeka na ich odpalenie zamiast odliczać czas)", zegary.join(",") === "150,250", zegary.join(","));
   // Najechanie na przyciski po prawej (odśwież, wyloguj, stan) nie otwiera panelu; logo i pasek tematów tak.
   await strona.mouse.move(700, 700);
   const odswiez = await strona.locator("#przycisk-odswiez").boundingBox();
   await strona.mouse.move(odswiez.x + odswiez.width / 2, odswiez.y + odswiez.height / 2, { steps: 4 });
   await strona.mouse.move(odswiez.x + 3 + odswiez.width / 2, odswiez.y + odswiez.height / 2, { steps: 4 });
-  await strona.waitForTimeout(500);
+  await poZegarachPanelu(strona);
   wynik("nagłówek: najechanie na przyciski po prawej nie otwiera panelu", await panel.isHidden());
   const temat = await strona.locator('#nawigacja-glowna a[data-temat="poczta"]').boundingBox();
   await strona.mouse.move(temat.x + temat.width / 2, temat.y + temat.height / 2, { steps: 6 });
@@ -4569,7 +4601,7 @@ async function scenariuszNaglowka(przegladarka) {
   await asyst.strona.locator("#przycisk-asystent").waitFor({ state: "visible", timeout: 10000 });
   await asyst.strona.locator("#przycisk-asystent").click();
   await asyst.strona.waitForFunction(() => document.body.classList.contains("asystent-panel-otwarty") && document.getElementById("gora").getBoundingClientRect().width < 1024, null, { timeout: 5000 });
-  await asyst.strona.waitForTimeout(500);
+  await poAnimacjach(asyst.strona);
   const zAsystentem = await opisProgow(asyst.strona);
   const nakladanie = await asyst.strona.evaluate(problemyUkladu);
   const przyciski = await asyst.strona.evaluate(() => ["przycisk-asystent", "przycisk-wyloguj", "przycisk-odswiez", "przycisk-panelu"].map((idp) => {
@@ -4614,7 +4646,7 @@ async function scenariuszNaglowka(przegladarka) {
   await glos.strona.locator("#przycisk-asystent").click();
   await glos.strona.locator("[data-asystent-tryb-glosowy]").click();
   await glos.strona.locator("#asystent-karta").waitFor({ state: "visible", timeout: 5000 });
-  await glos.strona.waitForTimeout(500);
+  await poAnimacjach(glos.strona);
   const wTrybieGlosowym = await opisProgow(glos.strona);
   const naglowekGlos = await glos.strona.evaluate(() => ({ szer: Math.round(document.getElementById("gora").getBoundingClientRect().width), okno: document.documentElement.clientWidth, panel: document.body.classList.contains("asystent-panel-otwarty"), dopelnienie: parseFloat(getComputedStyle(document.body).paddingRight) }));
   wynik("nagłówek (1366 px, tryb głosowy): panel boczny nie zabiera miejsca, nagłówek ma całą szerokość i siedem tematów, bez nakładania", !naglowekGlos.panel && naglowekGlos.dopelnienie === 0 && naglowekGlos.szer === naglowekGlos.okno && wTrybieGlosowym.tematy === 7 && (await glos.strona.evaluate(problemyUkladu)).length === 0, JSON.stringify({ naglowekGlos, wTrybieGlosowym }));
