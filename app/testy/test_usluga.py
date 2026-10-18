@@ -1,13 +1,15 @@
+import contextlib
+import dataclasses
 import http.client
 import json
+import os
 import re
 import shutil
-import os
-import random
 import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -139,10 +141,41 @@ class TestUslugi(PodstawaUslugi):
         """Przeciążony serwer wydłuża próbkę ponad dwie minuty, ale każde zakończone polecenie to postęp: wiek dla watchdoga liczy się od niego."""
         usluga = self.nowa("a", wolny_port())
         with usluga._blokada:
-            usluga._ostatnia_probka = time.monotonic() - 300
+            usluga._ostatnia_probka = usluga._ostatni_postep = time.monotonic() - 300
         self.assertGreater(usluga.wiek_bez_postepu(), 290)
         usluga._zglos_postep()
         self.assertLess(usluga.wiek_bez_postepu(), 5)
+
+    def test_swieza_usluga_liczy_wiek_bez_postepu_od_utworzenia_nie_od_rozruchu_systemu(self) -> None:
+        """Przed pierwszą próbką watchdog ma dostawać zgłoszenia: wiek bez postępu nowej usługi jest bliski zera, a nie równy czasowi od rozruchu (A01-04)."""
+        from danaco_diagnostic import usluga as modul_uslugi
+
+        usluga = self.nowa("a", wolny_port())
+        self.assertLess(usluga.wiek_bez_postepu(), 1.0)
+        self.assertLess(usluga.wiek_bez_postepu(), modul_uslugi.MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S)
+        self.assertEqual(modul_uslugi.MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S, modul_uslugi.MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S, "alias dawnej nazwy do fali 3")
+
+    def test_po_zmianie_nie_czeka_na_probke_tylko_budzi_petle_zbierania(self) -> None:
+        """Odpowiedź na akcję wraca od razu: `_po_zmianie` budzi pętlę zbierania, a ta zbiera nową próbkę zaraz potem, nie po pełnym odstępie (A01-35)."""
+        usluga = self.nowa("a", wolny_port())
+        usluga.ustawienia = dataclasses.replace(usluga.ustawienia, co_ile_s={**usluga.ustawienia.co_ile_s, "probka": 600})
+        probki: list[float] = []
+        usluga._probka = lambda: probki.append(time.monotonic())
+        watek = threading.Thread(target=usluga._petla_zbierania, name="zbieranie-test", daemon=True)
+        watek.start()
+        self.addCleanup(watek.join, 5)
+        self.addCleanup(usluga._probka_teraz.set)
+        self.addCleanup(usluga._zatrzymaj.set)
+        self.czekaj(lambda: len(probki) == 1, "pierwsza próbka pętli", 5)
+        poczatek = time.monotonic()
+        usluga._po_zmianie("danaco-nexus")
+        self.assertLess(time.monotonic() - poczatek, 0.1, "wywołanie po akcji nie czeka na zebranie próbki")
+        self.czekaj(lambda: len(probki) == 2, "próbka wymuszona akcją", 1.0)
+        self.assertLess(probki[1] - poczatek, 1.0)
+        usluga._zatrzymaj.set()
+        usluga._probka_teraz.set()
+        watek.join(2)
+        self.assertFalse(watek.is_alive(), "zatrzymanie budzi pętlę czekającą na zdarzenie próbki")
 
     def test_zakonczone_polecenia_i_sekcje_zglaszaja_postep(self) -> None:
         from danaco_diagnostic import stan as modul_stanu
@@ -353,16 +386,23 @@ class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
         proces = self.uruchom(port)
         self.addCleanup(lambda: proces.poll() is None and proces.kill())
         self.czekaj_na_zdrowie(port)
-        time.sleep(opoznienie_s)
+        if opoznienie_s:
+            # Usługa ma pracować przez całe opóźnienie (wcześniejszy koniec to błąd), więc czekanie jest na warunek, nie zegarem.
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proces.wait(timeout=opoznienie_s)
+            self.assertIsNone(proces.poll(), "usługa zakończyła się sama przed sygnałem")
         proces.send_signal(sygnal)
         self.assertEqual(proces.wait(timeout=10), 0)
 
-    def test_sigterm_po_starcie_w_losowych_chwilach(self) -> None:
-        for numer in range(6):
-            with self.subTest(proba=numer):
+    # Stałe chwile zamiast losowych: tuż po otwarciu portu, w trakcie pierwszej próbki, po pierwszej próbce i po pierwszym zapisie strony.
+    CHWILE_SYGNALU_S = (0.0, 0.3, 1.0, 2.5)
+
+    def test_sigterm_po_starcie_w_roznych_chwilach(self) -> None:
+        for opoznienie_s in self.CHWILE_SYGNALU_S:
+            with self.subTest(opoznienie_s=opoznienie_s):
                 self.tearDown()
                 self.setUp()
-                self.sprawdz_zakonczenie(signal.SIGTERM, random.uniform(0.0, 2.5))
+                self.sprawdz_zakonczenie(signal.SIGTERM, opoznienie_s)
 
     def test_sigint(self) -> None:
         self.sprawdz_zakonczenie(signal.SIGINT, 0.5)

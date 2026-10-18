@@ -1,4 +1,4 @@
-"""Usługa: wątki zbierania stanu, odpytywania drugiego serwera i generowania strony oraz serwery HTTP."""
+"""Usługa: wątki zbierania stanu, odpytywania sąsiadów (pozostałych serwerów Danaco) i generowania strony oraz serwery HTTP."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import signal
 import socket
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +44,9 @@ from .zadania_szczegoly import ZadaniaSerwerow
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
-MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S = 120
+# Watchdog systemd dostaje WATCHDOG=1, dopóki zbieranie robi postęp (gotowa próbka albo zakończone polecenie) nie rzadziej niż co tyle sekund.
+MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S = 120
+MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S = MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S  # alias do fali 3
 PRZERWA_WATCHDOGA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
 LIMIT_ODSWIEZENIA_KOSZA_S = 20.0
@@ -110,8 +113,11 @@ class Usluga:
         self._zbiorczy_czas = 0.0
         self._html: bytes | None = None
         self._html_czas = 0.0
-        self._ostatnia_probka = 0.0
-        self._ostatni_postep = 0.0
+        # Od chwili utworzenia (nie od rozruchu systemu): przed pierwszą próbką wiek bez postępu też ma być prawdziwy, inaczej watchdog
+        # nie dostałby zgłoszenia, a dziennik — fałszywy wpis o braku postępu.
+        self._ostatnia_probka = self._ostatni_postep = time.monotonic()
+        # Zbudzenie pętli zbierania po akcji: nowa próbka od razu, bez wstrzymywania odpowiedzi na akcję.
+        self._probka_teraz = threading.Event()
         self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
         self._watki: list[threading.Thread] = []
 
@@ -208,7 +214,7 @@ class Usluga:
 
     def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
         """Przywrócenie, usunięcie z kosza, opróżnienie i usunięcie pliku do kosza idą przez eksplorator, nie przez akcje, a stan kosza mierzy się
-        co kilkanaście minut: ta zmiana każe serwerowi z koszem zmierzyć go od razu i zebrać nową próbkę (drugiemu serwerowi poleceniem podpisanym).
+        co kilkanaście minut: ta zmiana każe serwerowi z koszem zmierzyć go od razu i zebrać nową próbkę (innemu serwerowi Danaco poleceniem podpisanym).
         Pojedyncze usunięcie pliku (`czekaj` fałsz) nie wstrzymuje odpowiedzi: kosz jest tylko oznaczany jako nieaktualny."""
         try:
             if serwer == self.ustawienia.serwer:
@@ -220,10 +226,11 @@ class Usluga:
             dziennik.blad_zrodla("odswiezenie-kosza", blad)
 
     def _po_zmianie(self, serwer: str) -> None:
-        """Natychmiastowe odświeżenie stanu serwera, na którym wykonano akcję: lokalnego przez nową próbkę, drugiego przez świeży odczyt jego stanu
-        (on sam zebrał próbkę zaraz po wykonaniu). Bez tego widok pokazywałby stary stan do 10 s próbki plus 15 s odpytywania sąsiada."""
+        """Odświeżenie stanu serwera, na którym wykonano akcję: lokalnego przez zbudzenie pętli zbierania (nowa próbka zaczyna się od razu,
+        a odpowiedź na akcję nie czeka ani na bieżącą, ani na nową próbkę), sąsiada przez świeży odczyt jego stanu (on sam zebrał próbkę zaraz
+        po wykonaniu). Bez tego widok pokazywałby stary stan do 10 s próbki plus 15 s odpytywania sąsiada."""
         if serwer == self.ustawienia.serwer:
-            self._probka()
+            self._probka_teraz.set()
             return
         sasiad = self.ustawienia.sasiad(serwer)
         if sasiad is not None and not sasiad.wylaczony:
@@ -234,11 +241,13 @@ class Usluga:
     def _petla_zbierania(self) -> None:
         while not self._zatrzymaj.is_set():
             poczatek = time.monotonic()
+            # Zbudzenie zgłoszone w trakcie próbki zostaje: akcja wykonana podczas zbierania dostaje własną próbkę zaraz po tej.
+            self._probka_teraz.clear()
             try:
                 self._probka()
             except Exception as blad:  # noqa: BLE001 — błąd jednej próbki nie zatrzymuje zbierania
                 dziennik.blad_zrodla("zbieranie", blad)
-            self._zatrzymaj.wait(max(0.5, self.ustawienia.co_ile_s["probka"] - (time.monotonic() - poczatek)))
+            self._probka_teraz.wait(max(0.5, self.ustawienia.co_ile_s["probka"] - (time.monotonic() - poczatek)))
 
     def _petla_sasiadow(self) -> None:
         while not self._zatrzymaj.is_set():
@@ -270,7 +279,7 @@ class Usluga:
         if wynik.get("odmontowano"):
             self._zapisz_odmontowanie(wynik.get("punkt"), wynik.get("utworzono"), wynik.get("powod"))
 
-    def _zapisz_odmontowanie(self, punkt: Any, utworzono: Any, powod: Any) -> None:
+    def _zapisz_odmontowanie(self, punkt: str | None, utworzono: str | None, powod: str | None) -> None:
         dziennik.akcja("info", akcja="kopie-punkt-odmontuj", serwer=self.ustawienia.serwer, cel={"punkt": punkt, "utworzono": utworzono, "powod": powod},
                        zrodlo="automat", wynik="ok", zdarzenie="wykonanie")
 
@@ -295,7 +304,7 @@ class Usluga:
             self._zatrzymaj.wait(CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S)
 
     def _petla_nadzoru_zlecen(self) -> None:
-        """Centrum zleceń (F-B3): co 5 s odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole."""
+        """Centrum zleceń: nadzór co 5 s — odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole."""
         nadzor = orders_supervision.Nadzor(orders.CACHE, self.ustawienia.katalog_danych)
         while not self._zatrzymaj.is_set():
             try:
@@ -304,7 +313,7 @@ class Usluga:
                 dziennik.blad_zrodla("zlecenia-nadzor", blad)
             self._zatrzymaj.wait(CO_ILE_NADZOR_ZLECEN_S)
 
-    def _uruchom_watek(self, cel: Any, nazwa: str) -> threading.Thread:
+    def _uruchom_watek(self, cel: Callable[[], None], nazwa: str) -> threading.Thread:
         watek = threading.Thread(target=cel, name=nazwa, daemon=True)
         watek.start()
         self._watki.append(watek)
@@ -317,15 +326,17 @@ class Usluga:
         dziennik.otworz()
         dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
         dziennik.usun_stare_pliki_akcji()
+        with self._blokada:
+            self._ostatnia_probka = self._ostatni_postep = time.monotonic()
         if self.ustawienia.serwer_wydaje_polecenia:
             self.push.przygotuj()
             if (pozostalosci := self.terminale.zakoncz_pozostalosci()):
                 dziennik.info(f"zatrzymane terminale po poprzednim uruchomieniu usługi: {pozostalosci}")
-        nasluchy = [(adres, self.ustawienia.port, False) for adres in self.ustawienia.nasluch]
-        for adres, port, przez_caddy in nasluchy:
-            serwer = SerwerHTTP((adres, port), self, przez_caddy=przez_caddy)
+        # Nasłuch TCP tylko dla strony i sąsiadów; ruch z Caddy wchodzi osobną klasą przez gniazdo uniksowe (niżej).
+        for adres in self.ustawienia.nasluch:
+            serwer = SerwerHTTP((adres, self.ustawienia.port), self)
             self._serwery.append(serwer)
-            self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}:{port}")
+            self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}:{self.ustawienia.port}")
         if self.ustawienia.gniazdo_caddy:
             gniazdo = SerwerHTTPGniazdo(self.ustawienia.gniazdo_caddy, self, self.ustawienia.grupa_caddy)
             self._serwery.append(gniazdo)
@@ -350,6 +361,7 @@ class Usluga:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
         żeby po powrocie nie zapisywały już plików stanu ani strony."""
         self._zatrzymaj.set()
+        self._probka_teraz.set()  # budzi pętlę zbierania, która czeka na zdarzenie, nie na `_zatrzymaj`
         self.terminale.zatrzymaj()
         self.asystent.zatrzymaj()
         self.odwiedziny.zatrzymaj()
@@ -385,7 +397,7 @@ class Usluga:
         dziennik.info(f"start serwer={self.ustawienia.serwer} nasluch={','.join(self.ustawienia.nasluch)}:{self.ustawienia.port} wyjscie={self.ustawienia.wyjscie}")
         while not select.select([budzik_odczyt], [], [], PRZERWA_WATCHDOGA_S)[0]:
             wiek = self.wiek_bez_postepu()
-            if wiek < MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S:
+            if wiek < MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S:
                 powiadom_systemd("WATCHDOG=1")
             else:
                 dziennik.blad(f"zbieranie nie robi postępu od {wiek:.0f} s (żadne polecenie ani sekcja próbki się nie skończyły) — usługa nie zgłasza się do watchdoga systemd")

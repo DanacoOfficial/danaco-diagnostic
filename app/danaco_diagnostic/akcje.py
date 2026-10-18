@@ -363,8 +363,8 @@ class Akcje:
         return {"komunikat": "Kosz zmierzony ponownie."}
 
     def _odswiez_stan_po_akcji(self, akcja: str, serwer: str) -> None:
-        """Po udanej zmianie stan serwera, na którym ją wykonano, jest zbierany od razu (a nie przy następnej próbce w tle), więc odpowiedź
-        na wykonanie wraca, gdy odczyt stanu już pokazuje nowy stan. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
+        """Po udanej zmianie zbieranie stanu serwera, na którym ją wykonano, rusza od razu (a nie przy następnej próbce w tle); odpowiedź
+        na wykonanie nie czeka na koniec próbki — strona odczytuje stan zaraz potem. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
         if akcja in AKCJE_ODCZYTU or self.po_zmianie is None:
             return
         try:
