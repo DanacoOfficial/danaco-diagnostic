@@ -1,21 +1,24 @@
-# app/testy/pomoce
+# `testy/pomoce/` — pomoce wspólne dla testów
 
 ## Cel
-Pomoce wspólne dla testów: podstawa przypadków z katalogiem tymczasowym i ustawieniami próbnymi, łatki środowiska włączane
-przy imporcie pakietu `testy` oraz atrapa konta systemowego, którego nie ma na maszynie testów (konto `admin` w kontenerach).
+Podstawa przypadków z katalogiem tymczasowym i ustawieniami próbnymi, łatki środowiska włączane przy imporcie pakietu `testy` oraz atrapa kont
+Danaco, których nie ma na maszynie testów (właściciel `danaco-official`, asystent panelu `danaco-diagnostic-agent`, agent `danaco-agent`).
+Dzięki atrapie testy nie zależą od kont w `/etc/passwd`: `PrzypadekZKatalogiem` podstawia `pwd.getpwnam` i `grp.getgrnam` dla tych trzech
+nazw (UID i GID bieżącego procesu, katalogi domowe w osobnym katalogu tymczasowym `self.domy_kont`).
 
 ## Kto korzysta
-Każdy moduł `test_*.py` (`from .pomoce.podstawa import …`; dawny import `from .podstawa import …` działa przez alias
-`testy/podstawa.py` do fali 3), `testy/__init__.py` (`srodowisko.przygotuj()`), usługa próbna `e2e/usluga_probna.py`.
+Każdy moduł `test_*.py` (`from .pomoce.podstawa import …`; dawny import `from .podstawa import …` działa przez alias `testy/podstawa.py` do fali 3),
+`testy/__init__.py` (`srodowisko.przygotuj()`) oraz usługa próbna `e2e/usluga_probna.py`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
-| `__init__.py` | oznacza katalog jako pakiet | administrator | tak |
-| `podstawa.py` | ustawienia próbne, fałszywe drzewo `/proc`, fałszywy zegar, moduł hasła z katalogu testu, `PrzypadekZKatalogiem` (katalog tymczasowy bez ACL, atrapa konta próbnego) | administrator | tak |
+| `__init__.py` | oznacza katalog jako pakiet pomocy | administrator | tak |
+| `podstawa.py` | ustawienia próbne (`ustawienia_probne`, konto asystenta próbnego), fałszywe drzewo `/proc`, fałszywy zegar, moduł hasła z katalogu testu, `PrzypadekZKatalogiem` (katalog tymczasowy bez ACL, atrapa kont) | administrator | tak |
 | `srodowisko.py` | łatki środowiska całego pakietu testów: wyciszony dziennik systemowy, usługa jako root w drogach SSH (`przygotuj()`) | administrator | tak |
-| `konta_systemowe.py` | atrapa brakującego konta systemowego: `KONTO_PROBNE`, `udawaj_brakujace_konto()` podstawia `pwd.getpwnam`, `pwd.getpwuid` i `grp.getgrnam` | administrator | tak |
+| `konta_systemowe.py` | atrapa brakujących kont: `KONTA_PROBNE`, `udawaj_brakujace_konta()` i `udawaj_brakujace_konto()` podstawiają `pwd.getpwnam` i `grp.getgrnam` | administrator | tak |
+| `test_konta_systemowe.py` | test atrapy kont: wpisy z UID procesu, domy poza katalogiem testu, konta istniejące nie zasłaniane | administrator | tak |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie; pomoce nie zapisują plików poza katalogami tymczasowymi testów.
+Nic nie jest czyszczone automatycznie; pomoce zapisują tylko w katalogach tymczasowych testów, usuwanych po teście.
