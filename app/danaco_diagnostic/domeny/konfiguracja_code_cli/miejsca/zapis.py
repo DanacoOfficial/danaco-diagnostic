@@ -26,6 +26,7 @@ from typing import Any
 
 from .. import git_zapis
 from . import historia, katalog as katalog_opcji, nakladka, rejestr, zmiany as zmiany_miejsca
+from .katalog import PRZEDROSTEK_CODE_CLI
 from .... import eksplorator
 from ..git_zapis import (
     PLIKI_NOWEGO_UKLADU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
@@ -52,7 +53,6 @@ POLA_BEZPIECZENSTWA = ("uprawnienia.tryb", "terytorium.zakres", "terytorium.komp
 # przeniesienie pozycji do niej i z niej), więc zmiana ma ryzyko średnie.
 PLIKI_BEZPIECZENSTWA_CODE_CLI = ("ustawienia.json", "hooki.json", "narzedzia.json", "flagi.json", "polityka.json")
 POLA_MIEJSCA_BEZPIECZENSTWA = ("uprawnienia", "terytorium", "konto", "polityka", "rodzaj", "szablon", "izolacja", "wyjatek")
-PRZEDROSTEK_CODE_CLI = "code-cli:"
 POWOD_DAWNEGO_UKLADU = "miejsce czeka na przeniesienie do nowego układu"
 # Pola najwyższego poziomu `profile.json` w układzie nowym (schemat konfiguracji miejsca); pozostałe pola dawnego pliku miejsca mają tam
 # swoje miejsce w innych plikach i ustawia się je jako pozycje Code CLI.

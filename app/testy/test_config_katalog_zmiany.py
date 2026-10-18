@@ -1,10 +1,14 @@
 """Katalog opcji i opis pól miejsca oraz nakładanie zmian: wybór z list, granice, pola nieedytowalne, zapis plików w układzie repozytorium."""
 
+import ast
 import copy
 import json
+import unittest
+from pathlib import Path
 
 from danaco_diagnostic import config_katalog as ck
 from danaco_diagnostic import config_zmiany as cz
+from danaco_diagnostic.domeny.konfiguracja_code_cli.miejsca import katalog, wartosci, zmiany as modul_zmian
 from danaco_diagnostic.ustawienia import z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -273,3 +277,33 @@ class TestZapisuPlikow(PodstawaKatalogu):
         nowy = cz.zloz_plik_sekcji("zasady", None, "Zasada.")
         self.assertTrue(nowy.startswith("# Zasady\n\n> "))
         self.assertTrue(nowy.endswith("\nZasada.\n"))
+
+
+def _moduly_z_importow(modul: object) -> set[str]:
+    """Nazwy modułów rodzeństwa (`from .x import …`, `from . import x`) importowane gdziekolwiek w pliku modułu, także w ciele funkcji."""
+    drzewo = ast.parse(Path(modul.__file__).read_text(encoding="utf-8"))  # type: ignore[attr-defined]
+    wynik: set[str] = set()
+    for wezel in ast.walk(drzewo):
+        if isinstance(wezel, ast.ImportFrom) and wezel.level == 1:
+            wynik.update([wezel.module] if wezel.module else [alias.name for alias in wezel.names])
+    return wynik
+
+
+class TestKolejnosciZaleznosciModulow(unittest.TestCase):
+    """Cykl `katalog` ↔ `zmiany` nie wraca: katalog zależy tylko od rejestru, `wartosci` od katalogu i rejestru, a `zmiany` od obu."""
+
+    def test_katalog_nie_importuje_zmian_ani_wartosci_nawet_w_funkcji(self) -> None:
+        self.assertFalse(_moduly_z_importow(katalog) & {"zmiany", "wartosci"})
+
+    def test_wartosci_nie_importuje_zmian(self) -> None:
+        self.assertFalse(_moduly_z_importow(wartosci) & {"zmiany", "zapis", "nakladka"})
+
+    def test_zmiany_korzystaja_z_wartosci_i_katalogu(self) -> None:
+        self.assertGreaterEqual(_moduly_z_importow(modul_zmian), {"katalog", "wartosci"})
+
+    def test_pola_code_cli_miejsca_jest_w_zmianach_a_stale_ukladu_w_jednym_miejscu(self) -> None:
+        self.assertTrue(hasattr(modul_zmian, "pola_code_cli_miejsca"))
+        self.assertFalse(hasattr(katalog, "pola_code_cli_miejsca"))
+        self.assertFalse(hasattr(katalog, "PLIKI_MIEJSCA"))
+        self.assertIs(katalog.PLIKI_NOWEGO_UKLADU, __import__("danaco_diagnostic.config_git", fromlist=["x"]).PLIKI_NOWEGO_UKLADU)
+

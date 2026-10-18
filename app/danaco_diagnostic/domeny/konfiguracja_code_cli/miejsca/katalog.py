@@ -3,8 +3,8 @@
 Dwie części. (1) Pola pliku miejsca (`SCHEMAT`) z listami wyboru: modele (lista w module i modele użyte w miejscach), narzędzia wbudowane, konta
 systemu i konta płatnika, dziedziny programów; pole ma w opisie `uklady` (`nowy`, `dawny`), bo miejsce w nowym układzie ma inne pola niż w dawnym
 (rodzaje i narzędzia MCP dawnego układu pochodzą z katalogu `profile/`). (2) Pozycje konfiguracji Code CLI z katalogu
-`danaco-code-cli-config/opcje/code-cli.json` (`opis_code_cli`), wartości bieżące i startowe dla miejsca (`pola_code_cli_miejsca`). Moduł nie zapisuje
-niczego na dysk.
+`danaco-code-cli-config/opcje/code-cli.json` (`opis_code_cli`), czytanie wartości z plików miejsca (`wartosc_pola_code_cli`, `poziom_pola_code_cli`). Wartości bieżące i startowe pozycji dla miejsca
+liczy `zmiany.pola_code_cli_miejsca`, bo sprawdza start pełną drogą zmiany. Moduł nie zapisuje niczego na dysk.
 """
 
 import json
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import etapy
+from ..git_zapis import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY
 from .rejestr import NAZWA, czytaj_json, wczytaj_rejestr
 from ....tokeny_kont import nazwy_kont
 from ....ustawienia import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
@@ -23,8 +24,8 @@ ETYKIETY_TRYBOW = {
     "default": "pytania o zgodę", "acceptEdits": "edycje bez pytań", "plan": "tylko plan", "dontAsk": "bez pytań, tylko dozwolone narzędzia",
     "bypassPermissions": "bez pytań o zgodę",
 }
-UKLAD_NOWY_POLA = ("nowy",)
-UKLAD_DAWNY_POLA = ("dawny",)
+UKLAD_NOWY_POLA = (UKLAD_NOWY,)
+UKLAD_DAWNY_POLA = (UKLAD_DAWNY,)
 # Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
 POLITYKI = ("wlasna", "serwera")
 ZRODLA_TRESCI = ("repozytorium", "aplikacja")
@@ -254,7 +255,6 @@ PLIKI_KATALOGU_CODE_CLI = (Path("opcje") / "code-cli.json",)
 FORMAT_KATALOGU_CODE_CLI = 1
 MAKS_KATALOGU_CODE_CLI_B = 16 << 20
 PRZEDROSTEK_CODE_CLI = "code-cli:"
-PLIKI_MIEJSCA = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 PLIK_POLITYKI = "polityka.json"
 POZIOM_MIEJSCA = "miejsce"
 POZIOM_POLITYKI = "polityka"
@@ -276,7 +276,6 @@ MAKS_OPISU_SKILLA = 200
 # Projekt sesji Danaco Official: `danaco-official` (razem z `danaco-too` jedyne projekty z przedrostkiem `danaco-` w nazwie), katalog konfiguracji
 # `danaco-official-config`, katalog magazynu `profiles/danaco-official`.
 PROJEKT_WLASCICIELA = "danaco-official"
-UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."
 POWOD_USTAWIA_CODE_CLI = "Wartość ustawia sam Code CLI; nie podaje się jej w konfiguracji miejsca."
 POWOD_BEZ_PLIKU = "Ta pozycja dotyczy dawnych szablonów miejsc; w obecnym układzie miejsc się jej nie ustawia."
@@ -361,7 +360,7 @@ def _powod_blokady(pozycja: dict[str, Any]) -> str | None:
         return powod or POWOD_WYLICZANA
     if pozycja.get("plik") == BEZ_PLIKU:
         return powod or POWOD_BEZ_PLIKU
-    if pozycja.get("plik") not in PLIKI_MIEJSCA:
+    if pozycja.get("plik") not in PLIKI_NOWEGO_UKLADU:
         return "Tej pozycji nie da się zapisać w plikach miejsca."
     if pozycja.get("typ") not in TYPY_CODE_CLI:
         return "Panel nie umie jeszcze ustawiać pozycji tego rodzaju."
@@ -418,9 +417,9 @@ def opis_pozycji_code_cli(pozycja: dict[str, Any]) -> dict[str, Any] | None:
 def _dodaj_zrodla_wyliczanych(pola: list[dict[str, Any]]) -> None:
     """Pozycji wyliczanej przez składanie dopisuje pole, przy którym się ją ustawia (`zrodlo_id`, `zrodlo_nazwa`): edytowalna pozycja z tym samym plikiem
     i ścieżką albo z ich nadrzędną ścieżką (np. `limity` dla `limity.tury`), a jej powód dostaje nazwę pola, jeśli katalog nie podał własnego."""
-    edytowalne = [o for o in pola if o["edytowalne"] and not o["wyliczana"] and o["plik"] in PLIKI_MIEJSCA and o["rodzaj"] != "narzedzie"]
+    edytowalne = [o for o in pola if o["edytowalne"] and not o["wyliczana"] and o["plik"] in PLIKI_NOWEGO_UKLADU and o["rodzaj"] != "narzedzie"]
     for opis in pola:
-        if not opis["wyliczana"] or opis["plik"] not in PLIKI_MIEJSCA:
+        if not opis["wyliczana"] or opis["plik"] not in PLIKI_NOWEGO_UKLADU:
             continue
         sciezka = opis["sciezka"]
         kandydaci = [o for o in edytowalne if o["plik"] == opis["plik"] and (o["sciezka"] == sciezka or sciezka.startswith(o["sciezka"] + "."))]
@@ -535,7 +534,7 @@ def _wartosc_w_pliku(dane: Any, czesci: list[str]) -> Any:
     return biezacy
 
 
-def _na_typ_pola(opis: dict[str, Any], surowa: Any) -> Any:
+def na_typ_pola(opis: dict[str, Any], surowa: Any) -> Any:
     """Wartość z pliku w postaci kontrolki pola: zmienne (zawsze tekst) jako liczba lub tak/nie, `true`/`false` z JSON jako opcja wyboru."""
     if surowa is None:
         return None
@@ -562,7 +561,7 @@ def wartosc_polityki_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None
     dane = (pliki or {}).get(PLIK_POLITYKI)
     if not sciezka_polityki or not isinstance(dane, dict):
         return None
-    return _na_typ_pola(opis, _wartosc_w_pliku(dane, czesci_sciezki_polityki(sciezka_polityki)))
+    return na_typ_pola(opis, _wartosc_w_pliku(dane, czesci_sciezki_polityki(sciezka_polityki)))
 
 
 def poziom_pola_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | None) -> str:
@@ -587,7 +586,7 @@ def wartosc_podstawowa_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | No
     Narzędzie wbudowane to obecność nazwy na liście `wbudowane` (`None`, gdy listy nie ma), flaga logiczna to obecność klucza w `ustaw`,
     a ścieżka „(cały plik)” to cały plik (`None`, gdy pusty)."""
     plik, sciezka = opis["plik"], opis["sciezka"]
-    if plik not in PLIKI_MIEJSCA:
+    if plik not in PLIKI_NOWEGO_UKLADU:
         return None
     dane = (pliki or {}).get(plik)
     if not isinstance(dane, dict):
@@ -602,43 +601,7 @@ def wartosc_podstawowa_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | No
     wartosc = _wartosc_w_pliku(dane, czesci_sciezki(plik, sciezka))
     if plik == "flagi.json" and opis["typ"] == "logiczny" and wartosc is True:
         return True
-    return _na_typ_pola(opis, wartosc)
-
-
-def pola_code_cli_miejsca(code_cli: dict[str, Any], miejsce: dict[str, Any]) -> list[dict[str, Any]]:
-    """Opisy pól Code CLI dla jednego miejsca: `wartosc` bieżąca z `pliki`, `start` dla rodzaju miejsca (sprawdzony jak zmiana; wartość
-    startowa niepasująca do pliku daje `start: None` i `start_uwaga`) oraz blokada wszystkich pozycji w miejscu dawnego układu."""
-    from . import zmiany  # zmiany importuje ten moduł, więc odwołanie zwrotne dopiero w czasie wywołania.
-
-    rodzaj = rodzaj_miejsca(miejsce.get("projekt"))
-    dawny = miejsce.get("uklad") != UKLAD_NOWY
-    pliki = miejsce.get("pliki") or {}
-    wynik = []
-    for opis in code_cli.get("pola", []):
-        wpis = {k: v for k, v in opis.items() if k != "starty"}
-        wpis["rodzaj_miejsca"] = rodzaj
-        wpis["wartosc"] = wartosc_pola_code_cli(opis, pliki)
-        wspolna = (code_cli.get("zmienne_wspolne") or {}).get(opis["nazwa"]) if opis.get("rodzaj") in ("zmienna", "zmienna_ogolna") else None
-        if wspolna is not None:
-            # Zmienna wspólna wszystkich miejsc działa w tym miejscu, choć nie ma jej w plikach miejsca: panel pokazuje ją jako ustawioną.
-            wpis["wspolna"] = wspolna
-            if wpis["wartosc"] is None:
-                wpis["wartosc"] = _na_typ_pola(opis, wspolna)
-        if opis.get("sciezka_polityki"):
-            wpis["poziom"] = poziom_pola_code_cli(opis, pliki)
-        wpis["start"], uwaga = zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))
-        if wpis["start"] is not None and opis["edytowalne"]:
-            # Start sprawdzony pełną drogą zmiany (reguły plików i blokady), żeby przycisk „Wartość startowa” nie kończył się odmową.
-            try:
-                zmiany.zastosuj_code_cli(pliki, {opis["pole"]: wpis["start"]}, code_cli)
-            except zmiany.BladAkcji as blad:
-                wpis["start"], uwaga = None, f"Wartość startowa z katalogu nie pasuje do plików miejsca: {blad.komunikat}"
-        if uwaga:
-            wpis["start_uwaga"] = uwaga
-        if dawny and wpis["edytowalne"]:
-            wpis["edytowalne"], wpis["powod"] = False, POWOD_DAWNEGO_UKLADU
-        wynik.append(wpis)
-    return wynik
+    return na_typ_pola(opis, wartosc)
 
 
 def zbuduj(u: Ustawienia) -> dict[str, Any]:

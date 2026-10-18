@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import config_akcje, config_historia, config_rejestr, config_zapis as zapis, config_zmiany, pliki as modul_plikow
+from danaco_diagnostic import config_akcje, config_git, config_historia, config_rejestr, config_zapis as zapis, config_zmiany, pliki as modul_plikow
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -25,7 +25,6 @@ from .pomoce_config import KONTO_ASYSTENTA, MIEJSCE_ASYSTENT, git, wykonawca_lok
 ID = "diagnostic/asystent"
 SCIEZKA_NOWA = "danaco-code-cli-config/danaco-diagnostic-config/asystent"
 SCIEZKA_DAWNA = "danaco-code-cli-config/danaco-diagnostic/asystent"
-PLIKI_MIEJSCA = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 
 # Miejsce w nowym układzie: pięć plików, bez `zmienne.json`, `flagi.json`, `skille.json` i `polityka.json` (brak pliku = brak ustawień tej grupy).
 PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
@@ -220,7 +219,7 @@ class SerwerNowegoUkladu:
         return (self.katalog_miejsca() / nazwa).read_text(encoding="utf-8")
 
     def stan_plikow(self) -> dict[str, str | None]:
-        return {n: (self.katalog_miejsca() / n).read_text(encoding="utf-8") if (self.katalog_miejsca() / n).exists() else None for n in PLIKI_MIEJSCA}
+        return {n: (self.katalog_miejsca() / n).read_text(encoding="utf-8") if (self.katalog_miejsca() / n).exists() else None for n in config_git.PLIKI_NOWEGO_UKLADU}
 
     def head(self) -> str:
         return git(self.korzen, "rev-parse", "HEAD").strip()
@@ -267,7 +266,7 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         miejsce = rejestr.miejsca[ID]
         self.assertEqual(miejsce["uklad"], "nowy")
         self.assertIsNone(miejsce["blad"])
-        self.assertEqual(set(miejsce["pliki"]), set(PLIKI_MIEJSCA))
+        self.assertEqual(set(miejsce["pliki"]), set(config_git.PLIKI_NOWEGO_UKLADU))
         self.assertEqual(miejsce["pola"], PLIKI_NOWEGO_MIEJSCA["profile.json"])
         self.assertIs(miejsce["pola"], miejsce["pliki"]["profile.json"])
         self.assertEqual(miejsce["pliki"]["narzedzia.json"], PLIKI_NOWEGO_MIEJSCA["narzedzia.json"])
@@ -282,7 +281,7 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         miejsce = config_rejestr.wczytaj_rejestr(u).miejsca["lynx/obsluga"]
         self.assertEqual(miejsce["uklad"], "dawny")
         self.assertEqual(miejsce["pliki"]["profile.json"]["model"], MIEJSCE_ASYSTENT["model"])
-        self.assertTrue(all(miejsce["pliki"][n] == {} for n in PLIKI_MIEJSCA if n != "profile.json"))
+        self.assertTrue(all(miejsce["pliki"][n] == {} for n in config_git.PLIKI_NOWEGO_UKLADU if n != "profile.json"))
         self.assertTrue(miejsce["sekcje"]["tozsamosc"]["istnieje"])
 
     def test_dawne_i_nowe_miejsca_razem_bez_katalogu_config_jako_projektu(self) -> None:
@@ -431,7 +430,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
     def test_szczegoly_miejsca_nowego_ukladu(self) -> None:
         szczegoly = zapis.szczegoly_miejsca(self.s.u, ID)
         self.assertEqual(szczegoly["uklad"], "nowy")
-        self.assertEqual(set(szczegoly["pliki"]), set(PLIKI_MIEJSCA))
+        self.assertEqual(set(szczegoly["pliki"]), set(config_git.PLIKI_NOWEGO_UKLADU))
         self.assertEqual(szczegoly["pliki"]["hooki.json"], PLIKI_NOWEGO_MIEJSCA["hooki.json"])
         self.assertEqual(szczegoly["pola"], PLIKI_NOWEGO_MIEJSCA["profile.json"])
         self.assertEqual((szczegoly["sekcje"], szczegoly["bledy_plikow"], szczegoly["powod_tylko_odczytu"]), ([], [], None))
