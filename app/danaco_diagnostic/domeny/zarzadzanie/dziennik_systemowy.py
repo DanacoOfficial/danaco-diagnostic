@@ -12,9 +12,9 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from .kontekst import BladZrodla, Kontekst, iso, unix_z_iso
-from .oczyszczanie import oczysc_tekst
-from .uwierzytelnianie import BladAkcji
+from ...kontekst import BladZrodla, Kontekst, iso, unix_z_iso
+from ...oczyszczanie import oczysc_tekst
+from ...uwierzytelnianie import BladAkcji
 
 NA_STRONE = 100
 MAKS_PRZESZUKIWANYCH = 5000
