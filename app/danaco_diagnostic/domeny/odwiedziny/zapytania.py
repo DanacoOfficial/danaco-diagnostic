@@ -13,7 +13,7 @@ from typing import Any
 
 from . import agenci
 from .kraje import NAZWY_JEZYKOW, NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH, nazwa_kraju, nazwa_miasta
-from .baza import KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_ROBOTY, KLASA_UZYTKOWNICY, dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
+from .baza import KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_ROBOTY, KLASA_UZYTKOWNICY, dni_zakresu, dzien_z_czasu, granica_szczegolow, nastepny_dzien, poczatek_dnia
 from .hierarchia_domen import GRUPA_ALIASY, GRUPA_TECHNICZNE, GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, GRUPA_ZAPARKOWANE
 from ...uwierzytelnianie import BladAkcji
 
@@ -153,7 +153,7 @@ def _unikalni_ludzie(polaczenie: sqlite3.Connection, lista: list[str], od: str, 
         poczatek = max(od, granica)
         razem += polaczenie.execute(
             "SELECT COUNT(*) FROM (SELECT DISTINCT ip, agent_id FROM wizyty WHERE robot IS NULL AND odslon >= 1 AND poczatek >= ? AND poczatek < ? "
-            f"AND witryna IN ({_znaki(len(lista))}))", (poczatek_dnia(poczatek), poczatek_dnia(_nastepny(do)), *lista),
+            f"AND witryna IN ({_znaki(len(lista))}))", (poczatek_dnia(poczatek), poczatek_dnia(nastepny_dzien(do)), *lista),
         ).fetchone()[0]
     if od < granica:
         koniec_starych = min(do, (date.fromisoformat(granica) - timedelta(days=1)).isoformat())
@@ -162,10 +162,6 @@ def _unikalni_ludzie(polaczenie: sqlite3.Connection, lista: list[str], od: str, 
             (od, koniec_starych, *lista),
         ).fetchone()[0])
     return int(razem)
-
-
-def _nastepny(dzien: str) -> str:
-    return (date.fromisoformat(dzien) + timedelta(days=1)).isoformat()
 
 
 # Agregaty sprzed scalenia `/index.html` z `/` mają obie pozycje, więc zestawienia adresów łączą je przy odczycie.
@@ -205,7 +201,7 @@ def szereg(polaczenie: sqlite3.Connection | None, lista: list[str], od: str, do:
     godzinowy = od == do
     punkty: dict[str, dict[str, dict[str, int]]] = {}
     if godzinowy:
-        for godzina in range(25):
+        for godzina in range(24):
             punkty[f"{od} {godzina:02d}"] = {"ludzie": {"wizyty": 0, "odslony": 0}, "roboty": {"wizyty": 0, "odslony": 0}}
     else:
         for dzien in dni_zakresu(od, do):
@@ -223,8 +219,6 @@ def szereg(polaczenie: sqlite3.Connection | None, lista: list[str], od: str, do:
                 cel = punkty[klucz]["ludzie" if w["ludzie"] else "roboty"]
                 cel["wizyty"] += int(w["wizyty"])
                 cel["odslony"] += int(w["odslony"])
-    if godzinowy and not any(p["ludzie"]["wizyty"] or p["roboty"]["wizyty"] for k, p in punkty.items() if k.endswith(" 24")):
-        punkty.pop(f"{od} 24", None)
     return {"krok": "godzina" if godzinowy else "dzien", "punkty": [{"t": k, **v} for k, v in punkty.items()]}
 
 
@@ -279,7 +273,7 @@ def po_witrynach(polaczenie: sqlite3.Connection, lista: list[str], od: str, do: 
         poczatek = max(od, granica)
         for w in polaczenie.execute(
             "SELECT witryna, COUNT(*) AS goscie FROM (SELECT DISTINCT witryna, ip, agent_id FROM wizyty WHERE robot IS NULL AND odslon >= 1 AND poczatek >= ? AND poczatek < ? "
-            f"AND witryna IN ({witryny_sql})) GROUP BY witryna", (poczatek_dnia(poczatek), poczatek_dnia(_nastepny(do)), *lista),
+            f"AND witryna IN ({witryny_sql})) GROUP BY witryna", (poczatek_dnia(poczatek), poczatek_dnia(nastepny_dzien(do)), *lista),
         ):
             goscie[w["witryna"]] = int(w["goscie"])
     if od < granica:
@@ -395,8 +389,8 @@ NAZWY_TYPOW_ZRODEL = {
 }
 NAZWY_URZADZEN = {"komputer": "Komputer", "telefon": "Telefon", "tablet": "Tablet", "inne": "Inne"}
 OPISY_KODOW_HTTP = {
-    "200": "ukryty plik z odpowiedzią zastępczą", "400": "złe żądanie", "401": "brak logowania", "403": "brak dostępu", "404": "nie znaleziono", "405": "niedozwolona metoda", "408": "przekroczony czas żądania",
-    "410": "usunięte", "413": "za duże żądanie", "429": "za dużo żądań", "500": "błąd serwera", "502": "błąd serwera pośredniczącego", "503": "usługa niedostępna", "504": "serwer pośredniczący bez odpowiedzi",
+    "200": "prośba o ukryty plik (serwer odpowiedział stroną zastępczą)", "400": "złe żądanie", "401": "brak logowania", "403": "brak dostępu", "404": "nie znaleziono", "405": "niedozwolona metoda", "408": "przekroczony czas żądania",
+    "410": "usunięte", "413": "za duże żądanie", "429": "za dużo żądań", "500": "błąd serwera", "502": "błąd proxy HTTP", "503": "usługa niedostępna", "504": "proxy HTTP bez odpowiedzi",
 }
 
 
@@ -540,7 +534,7 @@ def _like(tekst: str) -> str:
 
 def _warunki_wizyt(lista: list[str], parametry: dict[str, Any]) -> tuple[str, list[Any]]:
     warunki = [f"w.witryna IN ({_znaki(len(lista))})", "w.poczatek >= ?", "w.poczatek < ?"]
-    argumenty: list[Any] = [*lista, poczatek_dnia(parametry["od"]), poczatek_dnia(_nastepny(parametry["do"]))]
+    argumenty: list[Any] = [*lista, poczatek_dnia(parametry["od"]), poczatek_dnia(nastepny_dzien(parametry["do"]))]
     warunki.append({
         "ludzie": "w.robot IS NULL AND w.odslon >= 1", "niepewni": f"w.rodzaj_robota = '{agenci.RODZAJ_NIEPEWNY}' AND w.odslon >= 1",
         "uzytkownicy": f"w.rodzaj_robota = '{agenci.RODZAJ_UZYTKOWNIK_APLIKACJI}' AND w.odslon >= 1",

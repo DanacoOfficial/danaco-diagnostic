@@ -158,8 +158,7 @@ class Baza:
             polaczenie.execute("PRAGMA synchronous = NORMAL")
             # Usunięte po okresie przechowywania adresy IP mają zniknąć z pliku, a nie zostać w wolnych stronach.
             polaczenie.execute("PRAGMA secure_delete = ON")
-        polaczenie.execute("PRAGMA cache_size = -16000")
-        polaczenie.execute("PRAGMA temp_store = MEMORY")
+        _ustaw_pragmy_odczytu(polaczenie)
         return polaczenie
 
     @contextmanager
@@ -176,12 +175,19 @@ class Baza:
             self.polaczenie.close()
 
 
+def _ustaw_pragmy_odczytu(polaczenie: sqlite3.Connection) -> None:
+    """Pragmy wspólne dla każdego połączenia (także zapisującego): pamięć podręczna stron i tabele tymczasowe w pamięci."""
+    polaczenie.execute("PRAGMA cache_size = -16000")
+    polaczenie.execute("PRAGMA temp_store = MEMORY")
+
+
 def polaczenie_odczytu(sciezka: Path) -> sqlite3.Connection:
     """Połączenie tylko do odczytu z bazą innego procesu; brak pliku to FileNotFoundError (serwer bez zebranych danych)."""
     if not sciezka.exists():
         raise FileNotFoundError(sciezka)
     polaczenie = sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True, timeout=30)
     polaczenie.row_factory = sqlite3.Row
+    _ustaw_pragmy_odczytu(polaczenie)
     return polaczenie
 
 
