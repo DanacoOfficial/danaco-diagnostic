@@ -2,8 +2,8 @@
 `cryptography`, konto usługi, nasłuch i asystent. Każda kontrola daje wiersz (`OK`, `UWAGA` albo `BŁĄD`); kod wyjścia polecenia zależy tylko od błędów."""
 
 import grp
+import importlib
 import importlib.metadata
-import importlib.util
 import os
 import pwd
 import re
@@ -108,11 +108,22 @@ def _gniazdo_caddy(ust: Ustawienia) -> list[tuple[str, str]]:
     return [("OK", f"Gniazdo Caddy {ust.gniazdo_caddy} ma prawa 0660 i grupę {grupa}.")]
 
 
+# Moduły biblioteki `cryptography`, które ładuje program (podpisy kluczy dostępu i JWT, szyfrowanie powiadomień push): kontrola importuje je tak jak program.
+MODULY_CRYPTOGRAPHY = (
+    "cryptography.exceptions", "cryptography.hazmat.primitives.asymmetric.ec", "cryptography.hazmat.primitives.asymmetric.rsa",
+    "cryptography.hazmat.primitives.ciphers.aead", "cryptography.hazmat.primitives.kdf.hkdf",
+)
+
+
 def _biblioteka_cryptography() -> tuple[str, str]:
-    """Jedyna zależność spoza biblioteki standardowej (logowanie kluczem dostępu, powiadomienia push): brak to ostrzeżenie, nie błąd (decyzja D-12).
-    Sprawdzenie nie importuje biblioteki — usługa też ładuje ją leniwie."""
-    if importlib.util.find_spec("cryptography") is None:
-        return ("UWAGA", "Brak biblioteki cryptography (pakiet systemowy python3-cryptography): logowanie kluczem dostępu i powiadomienia push nie będą działać.")
+    """Jedyna zależność spoza biblioteki standardowej (logowanie kluczem dostępu, powiadomienia push): brak albo uszkodzona instalacja to ostrzeżenie,
+    nie błąd (decyzja D-12). Kontrola naprawdę importuje moduły, które ładuje program (A02-09), więc wykrywa też pakiet, który jest, ale nie działa."""
+    try:
+        for modul in MODULY_CRYPTOGRAPHY:
+            importlib.import_module(modul)
+    except ImportError:
+        return ("UWAGA", "Nie można zaimportować biblioteki cryptography (brak pakietu systemowego python3-cryptography albo uszkodzona instalacja): "
+                         "logowanie kluczem dostępu i powiadomienia push nie będą działać.")
     try:
         wersja = importlib.metadata.version("cryptography")
     except importlib.metadata.PackageNotFoundError:

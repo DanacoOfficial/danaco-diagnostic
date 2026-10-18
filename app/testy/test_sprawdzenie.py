@@ -122,14 +122,23 @@ class TestKataloguStanuIGniazdaCaddy(PrzypadekZKatalogiem):
 
 class TestZaleznosciIKontaUslugi(PrzypadekZKatalogiem):
     def test_brak_cryptography_to_ostrzezenie_nie_blad(self) -> None:
-        """Jedyna zależność spoza biblioteki standardowej jest opcjonalna (decyzja D-12): samokontrola ostrzega, nie importując biblioteki (A02-09)."""
-        with mock.patch.object(sprawdzenie.importlib.util, "find_spec", return_value=None):
+        """Jedyna zależność spoza biblioteki standardowej jest opcjonalna (decyzja D-12): samokontrola importuje moduły, które ładuje program, i ostrzega,
+        gdy się nie da — brak pakietu albo uszkodzona instalacja (A02-09); nie jest to błąd."""
+        with mock.patch.object(sprawdzenie.importlib, "import_module", side_effect=ModuleNotFoundError("No module named 'cryptography'")):
             poziom, tekst = sprawdzenie._biblioteka_cryptography()
         self.assertEqual(poziom, "UWAGA")
         self.assertIn("python3-cryptography", tekst)
-        with mock.patch.object(sprawdzenie.importlib.util, "find_spec", return_value=object()), mock.patch.object(sprawdzenie.importlib.metadata, "version", return_value="50.0.1"):
+
+        def uszkodzony(nazwa: str) -> None:
+            if nazwa.endswith(".aead"):
+                raise ImportError("libcrypto.so: cannot open shared object file")
+
+        with mock.patch.object(sprawdzenie.importlib, "import_module", side_effect=uszkodzony):
+            self.assertEqual(sprawdzenie._biblioteka_cryptography()[0], "UWAGA")
+        with mock.patch.object(sprawdzenie.importlib, "import_module") as import_modulu, mock.patch.object(sprawdzenie.importlib.metadata, "version", return_value="50.0.1"):
             self.assertEqual(sprawdzenie._biblioteka_cryptography(), ("OK", "Biblioteka cryptography jest dostępna (wersja 50.0.1)."))
-        with mock.patch.object(sprawdzenie.importlib.util, "find_spec", return_value=object()), \
+        self.assertEqual([w.args[0] for w in import_modulu.call_args_list], list(sprawdzenie.MODULY_CRYPTOGRAPHY), "importowane są moduły ładowane przez program")
+        with mock.patch.object(sprawdzenie.importlib, "import_module"), \
                 mock.patch.object(sprawdzenie.importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError("cryptography")):
             self.assertEqual(sprawdzenie._biblioteka_cryptography()[1], "Biblioteka cryptography jest dostępna (wersja nieznana).")
 
