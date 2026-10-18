@@ -1,14 +1,16 @@
 import json
 import os
+import threading
 import time
 import unittest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import porzadek, procesy, sesje
 from danaco_diagnostic.kontekst import unix_z_iso
 
-from .podstawa import FalszywyProc, PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import FalszywyProc, FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
 UUID_A = "6d66cf5f-fcac-4c65-9af2-1215149d8b26"
 UUID_B = "aaaaaaaa-1111-4222-8333-444444444444"
@@ -104,9 +106,9 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         tabela = procesy.odczytaj_tabele(k)
         proces = tabela[[p.pid for p in tabela].index(10)]
         proces.cpu_10min = 12.0
-        self.assertEqual(porzadek.stan_zywej_sesji(k, proces, sesje._rekordy(k)[0]), "aktywna")
+        self.assertEqual(porzadek.stan_zywej_sesji(k, proces, sesje.rekordy(k)[0]), "aktywna")
         proces.cpu_10min = 0.1
-        self.assertEqual(porzadek.stan_zywej_sesji(k, proces, sesje._rekordy(k)[0]), "bezczynna")
+        self.assertEqual(porzadek.stan_zywej_sesji(k, proces, sesje.rekordy(k)[0]), "bezczynna")
 
     def stany_sesji_bez_procesora(self, wiek_sladu_s: float) -> tuple[str, bool]:
         """Stan sesji w porządku procesów i ochrona procesu przed zakończeniem dla sesji bez pracy procesora i z zapisem sprzed `wiek_sladu_s`."""
@@ -116,7 +118,7 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         tabela = procesy.odczytaj_tabele(k)
         proces = tabela[[p.pid for p in tabela].index(10)]
         proces.cpu_10min = 0.1
-        return porzadek.stan_zywej_sesji(k, proces, sesje._rekordy(k)[0]), sesje.czy_aktywna(k, proces)
+        return porzadek.stan_zywej_sesji(k, proces, sesje.rekordy(k)[0]), sesje.czy_aktywna(k, proces)
 
     def test_sesja_z_zapisem_sprzed_kwadransa_jest_aktywna_w_porzadku_i_chroniona(self) -> None:
         self.assertEqual(self.stany_sesji_bez_procesora(15 * 60), ("aktywna", True))
@@ -412,7 +414,7 @@ class TestZuzyciaProcesora(PodstawaPorzadku):
     def migawka(self, k, sekundy_temu: float, ticki: dict[int, int]) -> None:
         stan = porzadek.stan_porzadku(k)
         tabela = {p.pid: p for p in procesy.odczytaj_tabele(k)}
-        stan.migawki.append((time.monotonic() - sekundy_temu, {(pid, tabela[pid].start): t for pid, t in ticki.items()}))
+        stan.migawki = (*stan.migawki, (time.monotonic() - sekundy_temu, {(pid, tabela[pid].start): t for pid, t in ticki.items()}))
 
     def test_przegladarka_bez_pracy_w_oknie_jest_bezczynna_od_poczatku_obserwacji(self) -> None:
         self.sesja("2026-10-07-6d66cf5f", UUID_A, "S")
@@ -437,7 +439,7 @@ class TestZuzyciaProcesora(PodstawaPorzadku):
         # 30, 25, 20, 15 minut temu: bez zmian; 10 minut temu: skok o 3000 tików (30 s procesora w minutę = 50%), potem cisza
         for temu, ticki in ((1800, 50_000), (1500, 50_000), (1200, 50_000), (900, 50_000), (600, 53_000), (540, 53_000), (60, 53_000)):
             stan = porzadek.stan_porzadku(k)
-            stan.migawki.append((time.monotonic() - temu, {(100, str(start)): ticki}))
+            stan.migawki = (*stan.migawki, (time.monotonic() - temu, {(100, str(start)): ticki}))
         procesor = porzadek._cpu_okna(k, [next(p for p in procesy.odczytaj_tabele(k) if p.pid == 100)])
         self.assertAlmostEqual(procesor["bezczynna_od_s"], 600, delta=5)
         self.assertFalse(procesor["bezczynna_co_najmniej"])
@@ -457,6 +459,52 @@ class TestZuzyciaProcesora(PodstawaPorzadku):
         porzadek.zapisz_migawke(k, tabela)
         porzadek.zapisz_migawke(k, tabela)
         self.assertEqual(len(porzadek.stan_porzadku(k).migawki), 1)
+
+    def test_migawki_maja_stala_dlugosc_i_sa_krotka(self) -> None:
+        self.dodaj(10, "x", ["x"], wiek_s=100)
+        k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
+        tabela = procesy.odczytaj_tabele(k)
+        zegar = FalszywyZegar(1000.0)
+        with mock.patch.object(porzadek, "time", SimpleNamespace(monotonic=zegar)):
+            for _ in range(porzadek.LICZBA_MIGAWEK + 7):
+                zegar.przesun(porzadek.PRZERWA_MIGAWEK_S + 1)
+                porzadek.zapisz_migawke(k, tabela)
+        migawki = porzadek.stan_porzadku(k).migawki
+        self.assertIsInstance(migawki, tuple)
+        self.assertEqual(len(migawki), porzadek.LICZBA_MIGAWEK)
+        self.assertEqual([m[0] for m in migawki], sorted(m[0] for m in migawki))
+
+    def test_odczyt_migawek_z_watku_akcji_w_trakcie_zapisu_probki(self) -> None:
+        """Wątek akcji (`_cpu_okna` przy `zakoncz-pozostalosci`) czyta migawki, gdy próbka je dopisuje: bez `RuntimeError` (A03-06)."""
+        for pid in range(10, 20):
+            self.dodaj(pid, "x", ["x"], wiek_s=GODZINA, ticki=pid)
+        k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
+        tabela = procesy.odczytaj_tabele(k)
+        stan = porzadek.stan_porzadku(k)
+        zegar = FalszywyZegar(1000.0)
+        bledy: list[BaseException] = []
+
+        def probka() -> None:
+            try:
+                with mock.patch.object(porzadek, "time", SimpleNamespace(monotonic=zegar)):
+                    for _ in range(10_000):
+                        zegar.przesun(porzadek.PRZERWA_MIGAWEK_S + 1)
+                        porzadek.zapisz_migawke(k, tabela)
+            except BaseException as blad:  # noqa: BLE001 — każdy wyjątek wątku ma zawalić test
+                bledy.append(blad)
+
+        watek = threading.Thread(target=probka)
+        watek.start()
+        try:
+            for _ in range(10_000):
+                for czas, ticki in list(stan.migawki):
+                    self.assertGreater(czas, 0)
+                    self.assertIsInstance(ticki, dict)
+        finally:
+            watek.join(60)
+        self.assertEqual(bledy, [])
+        self.assertFalse(watek.is_alive())
+        self.assertEqual(len(stan.migawki), porzadek.LICZBA_MIGAWEK)
 
 
 class TestStanISzczegoly(PodstawaPorzadku):

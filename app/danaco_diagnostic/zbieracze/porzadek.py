@@ -10,7 +10,6 @@ import os
 import re
 import socket
 import time
-from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -22,8 +21,8 @@ from ..kontekst import BladZrodla, Kontekst, czas_trwania, iso, zaokraglij
 from ..oczyszczanie import oczysc_tekst
 from .procesy import CLK_TCK, Proces
 
-# Średnie zużycie procesora grupy poniżej tego progu (w procentach jednego rdzenia) uznajemy za bezczynność: pusta przeglądarka
-# bez otwartej strony zużywa dziesiąte części procenta, a praca nad stroną co najmniej kilka procent.
+# Próg tylko wyświetlany w stanie (`progi.bezczynna_cpu_proc`, format stanu — decyzja D-21); o bezczynności nie decyduje. Decyzję podejmują
+# `PRACA_W_PRZEDZIALE_PROC` (praca w przedziale migawki) i `BEZCZYNNA_OD_STARTU_PROC` (średnia od uruchomienia bez historii próbek) — A03-05.
 BEZCZYNNA_CPU_PROC = 0.5
 # Przedział migawki liczony jako „praca”, gdy grupa zużyła w nim ponad 2% rdzenia (minuta migawki to 60 s).
 PRACA_W_PRZEDZIALE_PROC = 2.0
@@ -44,6 +43,8 @@ MAKS_FD = 256
 MAKS_DRZEWO = 5000
 MAKS_PRZODKOW_ZMIENNYCH = 8
 CZAS_WAZNOSCI_ODCZYTU_S = 30.0
+# Uchwyt awarii Chrome (crashpad) niewskazany przez żaden proces należy do przeglądarki uruchomionej w tym samym czasie (co do sekund).
+OKNO_STARTU_UCHWYTU_S = 5.0
 
 STAN_AKTYWNA, STAN_BEZCZYNNA = "aktywna", "bezczynna"
 # „ssh”: grupę uruchomiło połączenie SSH bez terminala (pomocnik sesji z innego serwera albo komputera) i to połączenie żyje;
@@ -61,9 +62,12 @@ PROGRAMY_KONTENEROW_BEZ_ROOTA = {"catatonit", "conmon", "podman"}
 
 @dataclass
 class StanPorzadku:
-    """Pamięć między próbkami: migawki zużycia procesora, rozpoznane identyfikatory sesji i ostatni wynik dla strony."""
+    """Pamięć między próbkami: migawki zużycia procesora, rozpoznane identyfikatory sesji i ostatni wynik dla strony.
 
-    migawki: deque[tuple[float, dict[tuple[int, str], int]]] = field(default_factory=lambda: deque(maxlen=LICZBA_MIGAWEK))
+    `migawki` to niezmienna krotka podmieniana w całości (`zapisz_migawke`): czyta ją także wątek akcji (`_cpu_okna` przy przygotowaniu
+    `zakoncz-pozostalosci`), a iteracja po kolekcji mutowanej przez próbkę kończyłaby się `RuntimeError` i odpowiedzią 500 (A03-06)."""
+
+    migawki: tuple[tuple[float, dict[tuple[int, str], int]], ...] = ()
     identyfikatory: dict[tuple[int, str], str] = field(default_factory=dict)
     cele: dict[str, tuple[float, str | None]] = field(default_factory=dict)
     szczegoly: dict[str, Any] | None = None
@@ -81,7 +85,8 @@ def zapisz_migawke(k: Kontekst, tabela: list[Proces]) -> None:
     teraz = time.monotonic()
     if stan.migawki and teraz - stan.migawki[-1][0] < PRZERWA_MIGAWEK_S:
         return
-    stan.migawki.append((teraz, {(p.pid, p.start): p.ticki for p in tabela if not p.jadro}))
+    # Nowa krotka zamiast dopisania do wspólnej kolekcji: czytelnik widzi stare albo nowe migawki, nigdy pośrednie (A03-06).
+    stan.migawki = (*stan.migawki[-(LICZBA_MIGAWEK - 1):], (teraz, {(p.pid, p.start): p.ticki for p in tabela if not p.jadro}))
 
 
 # --- drzewo procesów ------------------------------------------------------------------------------------------------------
@@ -216,7 +221,7 @@ def _cel_sesji(k: Kontekst, katalog: str | None) -> str | None:
 
 
 def _ostatni_slad(rekord: dict[str, Any] | None) -> float | None:
-    return sesje._ostatni_slad(rekord) if rekord is not None else None
+    return sesje.ostatni_slad(rekord) if rekord is not None else None
 
 
 def _opis_sesji(k: Kontekst, uuid: str | None, rekord: dict[str, Any] | None, proces: Proces | None, stan: str, nazwa: str | None = None) -> dict[str, Any]:
@@ -301,7 +306,7 @@ class Sesje:
     def __init__(self, k: Kontekst, drzewo: Drzewo) -> None:
         self.k = k
         self.drzewo = drzewo
-        self.rekordy = sesje._rekordy(k)
+        self.rekordy = sesje.rekordy(k)
         po_id = {r["identyfikator"]: r for r in self.rekordy if r["identyfikator"]}
         self.po_id = po_id
         self.zywe: dict[int, dict[str, Any]] = {}
@@ -311,7 +316,7 @@ class Sesje:
             if not p.claude or p.stan == "Z" or self.najwyzszy_claude(p) is not p:
                 continue
             uuid = _identyfikator_sesji(k, p, self.rekordy)
-            rekord = po_id.get(uuid) if uuid else sesje._rekord_procesu(k, p)
+            rekord = po_id.get(uuid) if uuid else sesje.rekord_procesu(k, p)
             if uuid is None and rekord is not None:
                 uuid = rekord["identyfikator"]
             opis = _opis_sesji(k, uuid, rekord, p, stan_zywej_sesji(k, p, rekord), nazwa=procesy.zmienne_procesu(k, p).get("CLAUDE_CODE_SESSION_NAME"))
@@ -430,7 +435,7 @@ def _cpu_okna(k: Kontekst, czlonkowie: list[Proces]) -> dict[str, Any]:
     od_startu = 100.0 * ticki_razem / (CLK_TCK * wiek_s) if wiek_s > 1 else None
     wynik: dict[str, Any] = {"cpu_proc": None, "okno_s": None, "bezczynna_od_s": None, "bezczynna_co_najmniej": False, "cpu_od_startu_proc": zaokraglij(od_startu, 2)}
     teraz = time.monotonic()
-    migawki = list(stan.migawki)
+    migawki = stan.migawki
     if not migawki:
         return wynik
     klucze = [(p.pid, p.start) for p in zywi]
@@ -442,7 +447,7 @@ def _cpu_okna(k: Kontekst, czlonkowie: list[Proces]) -> dict[str, Any]:
     wynik["cpu_proc"] = zaokraglij(100.0 * (ticki_razem - sum(najstarsza[1].get(klucz, 0) for klucz in klucze)) / (CLK_TCK * okno), 2)
     ostatnia_praca: float | None = None
     poprzednia = najstarsza
-    for migawka in migawki[1:] + [(teraz, {(p.pid, p.start): p.ticki for p in zywi})]:
+    for migawka in (*migawki[1:], (teraz, {(p.pid, p.start): p.ticki for p in zywi})):
         dt = migawka[0] - poprzednia[0]
         if dt >= PRZERWA_MIGAWEK_S / 3:
             przyrost = sum(migawka[1].get(klucz, 0) - poprzednia[1].get(klucz, 0) for klucz in klucze)
@@ -533,7 +538,7 @@ def _grupy_przegladarek(k: Kontekst, drzewo: Drzewo, sesje_: Sesje, zajete: set[
         numery_uchwytow = {n for p in czlonkowie if (n := procesy.numer_z_tekstu(_argument(p, "--crashpad-handler-pid="))) is not None}
         glowne = [p for p in uchwyty if p.pid in numery_uchwytow]
         for uchwyt in uchwyty:
-            if uchwyt not in glowne and uchwyt.pid not in zajete and uchwyt.pid not in nazwane_uchwyty and any(abs(uchwyt.start_s - g.start_s) <= 5 for g in glowne):
+            if uchwyt not in glowne and uchwyt.pid not in zajete and uchwyt.pid not in nazwane_uchwyty and any(abs(uchwyt.start_s - g.start_s) <= OKNO_STARTU_UCHWYTU_S for g in glowne):
                 glowne.append(uchwyt)
         czlonkowie += [u for u in glowne if u not in czlonkowie]
         czlonkowie = [p for p in czlonkowie if p.pid not in zajete]
