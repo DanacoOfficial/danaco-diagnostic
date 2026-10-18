@@ -201,14 +201,33 @@ class LiczenieZTranskryptow(unittest.TestCase):
         _, dni = a.migawka()
         self.assertEqual((dni["2026-10-13"]["tury"], dni["2026-10-14"]["tury"]), (1, 2))
 
-    def test_plik_krotszy_niz_przesuniecie_jest_czytany_od_poczatku(self) -> None:
+    def test_plik_krotszy_niz_przesuniecie_jest_czytany_od_poczatku_i_zglasza_przebudowe(self) -> None:
         plik = self.katalog / "s1.jsonl"
         plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 10), encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
+        self.assertFalse(a.wymaga_przebudowy)
         plik.write_text(odpowiedz("n1", 1), encoding="utf-8")
         self.przetworz(a, plik)
         self.assertEqual(a.pliki[str(plik)]["offset"], plik.stat().st_size)
+        self.assertTrue(a.wymaga_przebudowy)
+
+    def test_skrocony_transkrypt_nie_liczy_sie_podwojnie(self) -> None:
+        """Transkrypt zastąpiony krótszym plikiem: po przeliczeniu sesja ma tyle tur i taki koszt, jak nowa treść pliku, a nie suma starej i nowej."""
+        korzen, dane = self.katalog / "serwer", self.katalog / "dane"
+        projekty = korzen / "danaco-users" / "danaco-official" / ".claude" / "projects" / "-p"
+        projekty.mkdir(parents=True)
+        plik = projekty / "sid1.jsonl"
+        plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 20) + odpowiedz("m3", 30), encoding="utf-8")
+        sesja = next(s for s in costs.agreguj(dane, CENNIK, korzen, teraz=TERAZ)["sesje"] if s["id"] == "danaco-official/sid1")
+        self.assertEqual(sesja["tury"], 3)
+        plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 20), encoding="utf-8")
+        wynik = costs.agreguj(dane, CENNIK, korzen, teraz=TERAZ)
+        sesja = next(s for s in wynik["sesje"] if s["id"] == "danaco-official/sid1")
+        self.assertEqual(sesja["tury"], 2)
+        self.assertAlmostEqual(sesja["usd"], (2 * 100 * 2 + (10 + 20) * 10) / 1e6, places=6)
+        self.assertEqual(wynik["dni"]["2026-10-14"]["tury"], 2)
+        self.assertEqual(costs.agreguj(dane, CENNIK, korzen, teraz=TERAZ)["razem_usd"], wynik["razem_usd"])
 
     def test_pamiec_agregacji_ponizej_40_mib(self) -> None:
         """Strumieniowe czytanie: 14 MB transkryptu (20 tys. odpowiedzi i duże wyniki narzędzi) nie zwiększa pamięci procesu ponad 40 MiB."""

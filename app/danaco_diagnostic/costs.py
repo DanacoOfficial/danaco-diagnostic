@@ -212,6 +212,9 @@ class Agregator:
         self.sesje: dict[str, dict[str, Any]] = stan.get("sesje") if isinstance(stan.get("sesje"), dict) else {}
         self.dni: dict[str, dict[str, Any]] = stan.get("dni") if isinstance(stan.get("dni"), dict) else {}
         self.zmienione_dni: set[str] = set()
+        # Ustawiane, gdy któryś transkrypt został zastąpiony krótszym plikiem: sum sesji z jego poprzedniej treści nie da się odjąć przyrostowo,
+        # więc `agreguj` przelicza wszystko od zera w tym samym przebiegu (świeży stan zamiast podwójnego liczenia wierszy).
+        self.wymaga_przebudowy = False
 
     def stan(self) -> dict[str, Any]:
         return {"wersja": 1, "pliki": self.pliki, "sesje": self.sesje, "dni": self.dni}
@@ -255,8 +258,10 @@ class Agregator:
             return
         wpis = self.pliki.setdefault(str(sciezka), {"offset": 0, "otwarta": None})
         if rozmiar < wpis["offset"]:
+            # Plik został zastąpiony krótszym: czytamy go od początku, a `agreguj` przelicza cały stan od zera (`wymaga_przebudowy`), bo sumy
+            # z poprzedniej treści pliku zostały już dodane do sesji i dób.
             wpis.update({"offset": 0, "otwarta": None})
-            # Plik został zastąpiony krótszym: sumy sesji z tego pliku nie da się odjąć przyrostowo, więc następne pełne przeliczenie ustawia `przelicz`.
+            self.wymaga_przebudowy = True
         otwarta = wpis["otwarta"]
         with sciezka.open("rb") as plik:
             plik.seek(wpis["offset"])
@@ -443,6 +448,13 @@ def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz
 
 # --- agregacja i wynik ----------------------------------------------------------------------------------------------------
 
+def _przetworz_transkrypty(agregator: Agregator, korzen: Path, konta: tuple[str, ...]) -> None:
+    """Nowe wiersze wszystkich transkryptów (sesje kont, podagenci, profile agentów w tle) do stanu agregatora."""
+    for konto, rodzaj, projekty in katalogi_projektow(korzen, konta):
+        for plik, sesja, podagent in transkrypty(projekty):
+            agregator.przetworz_plik(plik, {"konto": konto, "zrodlo": rodzaj, "sesja": sesja, "podagent": podagent, "projekt": plik.relative_to(projekty).parts[0]})
+
+
 def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KONTA_TRANSKRYPTOW, teraz: float | None = None,
             wartosci_limitow: dict[str, Any] | None = None) -> dict[str, Any]:
     """Jedno przejście agregacji: nowe wiersze transkryptów → `stan-agregacji.json`, `current.json`, `day-<data>.json` i plik alarmów `kontrole/koszty.json`."""
@@ -452,9 +464,11 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
     agregator = Agregator(cennik, stan if isinstance(stan, dict) and stan.get("wersja") == 1 else None)
     if agregator.pliki and _czytaj_json(katalog / "current.json") and (_czytaj_json(katalog / "current.json") or {}).get("cennik", {}).get("zrodlo") != cennik["zrodlo"]:
         agregator = Agregator(cennik)
-    for konto, rodzaj, projekty in katalogi_projektow(korzen, konta):
-        for plik, sesja, podagent in transkrypty(projekty):
-            agregator.przetworz_plik(plik, {"konto": konto, "zrodlo": rodzaj, "sesja": sesja, "podagent": podagent, "projekt": plik.relative_to(projekty).parts[0]})
+    _przetworz_transkrypty(agregator, korzen, konta)
+    if agregator.wymaga_przebudowy:
+        # Któryś transkrypt został zastąpiony krótszym plikiem: stan przyrostowy zawiera sumy z jego poprzedniej treści, więc liczymy wszystko od zera.
+        agregator = Agregator(cennik)
+        _przetworz_transkrypty(agregator, korzen, konta)
     agregator.przytnij(teraz)
     sesje, dni = agregator.migawka()
     agenci = background_agents(korzen, konta, teraz)
