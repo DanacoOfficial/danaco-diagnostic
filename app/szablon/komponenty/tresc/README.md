@@ -4,7 +4,7 @@
 Obszar treści strony, w którym rysowany jest widok.
 
 ## Kto korzysta
-- Komponent bez własnego modułu JavaScript ani arkusza: kontener `<main id="widok">`, w którym `wspolne/rysowanie-widoku.js` rysuje i uzgadnia każdy widok.
+- Komponent bez własnego modułu JavaScript ani arkusza: kontener `<div id="widok">` (z `tresc.html`) wewnątrz `<main id="tresc">` w `index.html`; `wspolne/rysowanie-widoku.js` rysuje w nim i uzgadnia każdy widok.
 - Punkty styku: klasa układu `tresc-strony` leży w `style/uklad.css` (warstwa ogólna), nie w arkuszu komponentu; komponent nie ma własnych klas z przedrostkiem.
 
 ## Wykaz
