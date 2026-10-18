@@ -18,10 +18,22 @@ Wybieraj rolę po tym, KTO wykonuje czynność w danych próbnych: człowiek-wł
 `danaco-diagnostic-agent`, agent w sesji → `danaco-agent`. Wątpliwość odnotuj w raporcie.
 
 `danaco-diagnostic` zostaje wyłącznie jako nazwa programu i usługi (jednostka systemd, katalogi i pliki usługi, `danaco-diagnostic.service`, nazwa pakietu).
-Istniejące w kodzie wystąpienia `danaco-diagnostic` w roli KONTA (np. `KONTA_TRANSKRYPTOW` w costs.py, `KONTA` w orders.py, `KOLEJNOSC_KONT` w
-config-miejsce.js, wzorce `danaco-official|danaco-agent|danaco-diagnostic`) to nazwy katalogów kont w danych Code CLI na serwerach: NIE zmieniaj ich
-bez sprawdzenia rzeczywistej nazwy w danych (`danaco-users-config/accounts.tsv`, rejestr kont, dokumentacja) i wpisz w raporcie do „Do potwierdzenia”,
-czy tym katalogiem jest `danaco-diagnostic` czy `danaco-diagnostic-agent`. Pól danych nie przepisuj na podstawie domysłu.
+
+### Katalogi kont (decyzja właściciela 18.10.2026)
+
+Katalog konta nazywa się tak jak użytkownik. Dla każdego konta są dwa osobne katalogi:
+
+| Katalog | Zawartość | Przykład dla asystenta panelu |
+|---|---|---|
+| `danaco-users/<konto>` | dane użytkownika: dom, sesje, transkrypty, podprofile | `danaco-users/danaco-diagnostic-agent` |
+| `danaco-users-config/<konto>-config` | konfiguracja konta w danaco-config (zastosowania w podkatalogach) | `danaco-users-config/danaco-diagnostic-agent-config` |
+
+Skoro program nie jest użytkownikiem, to nazwa `danaco-diagnostic` użyta dziś w roli katalogu konta (`KONTA_TRANSKRYPTOW` w costs.py, `KONTA`,
+`WZOR_AGENTA` i `WZOR_PLIKU_ZLECEN` w orders.py, `KOLEJNOSC_KONT` w config-miejsce.js, wzorce `danaco-official|danaco-agent|danaco-diagnostic`,
+przykłady ścieżek `…/accounts/danaco-diagnostic/…`) zmienia się na `danaco-diagnostic-agent`. W wzorcach, którymi program odczytuje istniejące
+identyfikatory (zlecenia, pliki zleceń), przyjmuj tymczasowo obie nazwy (starą tylko do odczytu) i odnotuj to w raporcie; nowe wpisy powstają pod nową nazwą.
+Nie zmieniaj nazw projektów w danaco-config (`danaco-official`, `danaco-too`, `lex-pl` itd.) ani miejsc typu `danaco-official/asystent`: to projekty i miejsca,
+nie konta; ewentualną zmianę miejsca asystenta zgłoś do „Do potwierdzenia”.
 
 ## 2. Co zostaje bez zmian (to nie jest konto systemowe `admin`)
 
