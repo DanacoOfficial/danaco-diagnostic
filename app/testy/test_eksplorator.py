@@ -560,6 +560,31 @@ class TestSzukaniaIPodgladu(PrzypadekZKatalogiem):
         with self.assertRaises(BladPliku):
             e.szukaj(str(self.katalog), "  ")
 
+    def test_szukanie_zostaje_w_montowaniu_katalogu_startowego(self) -> None:
+        """Katalog na innym montowaniu (inny dysk, montowanie wiązane jak alias `/danaco`, kopia Veeam) jest pomijany: aliasy nie dublują wyników."""
+        (self.katalog / "lokalny").mkdir()
+        (self.katalog / "lokalny" / "Caddyfile").write_text("x", encoding="utf-8")
+        (self.katalog / "inne-montowanie").mkdir()
+        (self.katalog / "inne-montowanie" / "Caddyfile").write_text("x", encoding="utf-8")
+        oryginal = e._montowanie_katalogu
+
+        def montowanie(sciezka: str):
+            return "inne" if sciezka == str(self.katalog / "inne-montowanie") else oryginal(sciezka)
+
+        with mock.patch.object(e, "_montowanie_katalogu", side_effect=montowanie):
+            wynik = e.szukaj(str(self.katalog), "caddy")
+        self.assertEqual([w["sciezka"] for w in wynik["wyniki"]], [str(self.katalog / "lokalny" / "Caddyfile")])
+
+    def test_systemy_pseudoplikowe_pomijane_takze_pod_inna_sciezka(self) -> None:
+        (self.katalog / "dane" / "proc").mkdir(parents=True)
+        (self.katalog / "dane" / "proc" / "cpuinfo").write_text("x", encoding="utf-8")
+        (self.katalog / "dane" / "zwykly").mkdir()
+        (self.katalog / "dane" / "zwykly" / "cpuinfo").write_text("x", encoding="utf-8")
+        os.symlink(self.katalog / "dane", self.katalog / "skrot")
+        with mock.patch.object(e, "POMIJANE_PRZY_SZUKANIU", frozenset({str(self.katalog / "dane" / "proc")})):
+            wynik = e.szukaj(str(self.katalog / "skrot"), "cpuinfo")
+        self.assertEqual([w["sciezka"] for w in wynik["wyniki"]], [str(self.katalog / "skrot" / "zwykly" / "cpuinfo")])
+
     def test_podglad_tylko_obrazow_i_pdf(self) -> None:
         (self.katalog / "zdjecie.png").write_bytes(b"\x89PNG")
         (self.katalog / "strona.html").write_text("<script>", encoding="utf-8")

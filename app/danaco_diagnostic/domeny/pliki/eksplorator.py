@@ -527,8 +527,30 @@ def usun(p: str, kosz: ZasadyKosza, trwale: bool = False) -> dict[str, Any]:
         return usun_wpis(_katalog_wpisu(stos, p), os.path.basename(p), kosz, trwale=trwale, sciezka=p)
 
 
+def _montowanie_katalogu(sciezka_katalogu: str) -> str | None:
+    """Identyfikator montowania katalogu (`id_montowania`) albo None, gdy katalogu nie da się otworzyć bez podążania za dowiązaniem."""
+    try:
+        fd = os.open(sciezka_katalogu, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return None
+    try:
+        return id_montowania(fd)
+    finally:
+        os.close(fd)
+
+
+def _przeszukiwac(sciezka_katalogu: str, montowanie_startu: str | None) -> bool:
+    """Czy szukanie ma wejść do podkatalogu: pomija systemy pseudoplikowe (także pod inną ścieżką — porównanie po `realpath`) i katalogi
+    na innym montowaniu niż katalog startowy (inne dyski, montowania wiązane jak alias `/danaco` obok `/danaco-nexus`, kopie Veeam), bo ten sam
+    plik wracałby w wynikach kilka razy, a limit czasu i wyników szedłby na powtórzenia."""
+    if sciezka_katalogu in POMIJANE_PRZY_SZUKANIU or os.path.realpath(sciezka_katalogu) in POMIJANE_PRZY_SZUKANIU:
+        return False
+    return montowanie_startu is None or _montowanie_katalogu(sciezka_katalogu) == montowanie_startu
+
+
 def szukaj(p: str, wzor: Any) -> dict[str, Any]:
-    """Pliki i katalogi pod `p`, których nazwa zawiera `wzor` (bez rozróżniania wielkości liter)."""
+    """Pliki i katalogi pod `p`, których nazwa zawiera `wzor` (bez rozróżniania wielkości liter); szukanie zostaje w montowaniu katalogu `p`
+    (`_przeszukiwac`), więc inny dysk albo alias trzeba przeszukać od jego własnej ścieżki."""
     if not isinstance(wzor, str) or not wzor.strip() or len(wzor) > 200:
         raise BladPliku("dane-niepoprawne", "Wpisz, czego szukać.")
     if not os.path.isdir(p):
@@ -537,8 +559,9 @@ def szukaj(p: str, wzor: Any) -> dict[str, Any]:
     termin = time.monotonic() + LIMIT_SZUKANIA_S
     wyniki: list[dict[str, Any]] = []
     przerwane = False
+    montowanie_startu = _montowanie_katalogu(os.path.realpath(p))
     for katalog, podkatalogi, pliki in os.walk(p, onerror=lambda _blad: None):
-        podkatalogi[:] = [d for d in podkatalogi if os.path.join(katalog, d) not in POMIJANE_PRZY_SZUKANIU]
+        podkatalogi[:] = [d for d in podkatalogi if _przeszukiwac(os.path.join(katalog, d), montowanie_startu)]
         for nazwa in podkatalogi + pliki:
             if szukane in nazwa.casefold():
                 try:
