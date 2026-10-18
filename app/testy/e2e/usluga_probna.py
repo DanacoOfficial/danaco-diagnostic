@@ -115,7 +115,7 @@ def przygotuj(katalog: Path, port: int) -> Path:
         dane["asystent"] = ustawienia_asystenta_probnego(dane["asystent"], katalog)
     dane["odwiedziny"] = ustawienia_odwiedzin_probnych(katalog)
     dane.update({
-        # Usługa próbna sama przyjmuje hasło i wydaje polecenia, także gdy serwer testu (np. danaco-nexus) w produkcji tylko odczytuje stan, a naprawy robi drugi serwer.
+        # Usługa próbna sama przyjmuje hasło i wydaje polecenia, także gdy serwer testu (np. danaco-nexus) w produkcji tylko odczytuje stan, a naprawy robi serwer naprawczy.
         "serwer_akcji": dane["serwer"],
         # Dziennik akcji próby zostaje w jej katalogu: produkcyjny (katalog_logow) nie dostaje wpisów z testu.
         "wyjscie": str(katalog / "wyjscie"), "katalog_logow": None, "port": port, "nasluch": ["127.0.0.1"], "adresy_strony": [f"http://127.0.0.1:{port}"],
@@ -165,7 +165,7 @@ def main() -> int:
     if zdalny:
         usluga.pliki.program_zdalny = ["/usr/bin/env", f"PYTHONPATH={zdalny}/app", "PYTHONDONTWRITEBYTECODE=1",
                                        "/usr/bin/python3", "-s", "-m", "danaco_diagnostic", "--ustawienia", f"{zdalny}/ustawienia.json"]
-        # Odwiedziny, poczta, zadania i odczyty zarządzania na drugim serwerze też wykonuje testowany kod, a nie produkcyjna nakładka (E2-14).
+        # Odwiedziny, poczta, zadania i odczyty zarządzania na pozostałych serwerach też wykonuje testowany kod, a nie produkcyjna nakładka.
         for obiekt in (usluga.odwiedziny, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty):
             obiekt.program_zdalny = list(usluga.pliki.program_zdalny)
     zapisz_konto_probne(katalog, usluga.uwierzytelnianie.wydaj_konto_probne())
@@ -173,7 +173,7 @@ def main() -> int:
 
 
 def zapisz_konto_probne(katalog: Path, klucz: str) -> None:
-    """Konto próbne panelu (decyzja 28): klucz sesji roli „dowody” (tylko odczyt, 24 h, tylko ta usługa próbna) w pliku 0600 konta
+    """Konto próbne strony: klucz sesji roli „dowody” (tylko odczyt, 24 h, tylko ta usługa próbna) w pliku 0600 konta
     testu `<katalog>/konto-probne`. Klucz nie trafia do dziennika ani na wyjście; scenariusz wstawia go do `sessionStorage` strony."""
     plik = katalog / "konto-probne"
     deskryptor = os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)

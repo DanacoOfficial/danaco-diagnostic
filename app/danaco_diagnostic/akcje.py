@@ -1161,7 +1161,7 @@ class Akcje:
             f"Uruchomić ponownie tunel prywatny serwera {self.ustawienia.serwer}?",
             [
                 "Ustawienia sieci zostaną przeładowane, a gdy to nie wystarczy, interfejs tunelu zostanie usunięty i utworzony od nowa.",
-                "Na kilka do kilkunastu sekund przerwą się połączenia przez tunel: z drugim serwerem i z komputerem właściciela. Strona i SSH z internetu działają dalej.",
+                "Na kilka do kilkunastu sekund przerwą się połączenia przez tunel: z pozostałymi serwerami Danaco i z komputerem właściciela. Strona i SSH z internetu działają dalej.",
                 *(["Tunel działa poprawnie, więc ponowne uruchomienie jest zwykle niepotrzebne."] if dziala else []),
             ],
             "srednie" if dziala else "niskie", "przerywa połączenia przez tunel na chwilę." if dziala else "tunel i tak nie działa poprawnie.",
@@ -1216,9 +1216,9 @@ def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[s
 def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...], opcjonalne: tuple[str, ...] = ()) -> dict[str, Any]:
     if not odpowiedz.get("ok"):
         dodatkowe = {k: v for k, v in odpowiedz.items() if k not in ("ok", "kod", "komunikat")}
-        raise BladAkcji(str(odpowiedz.get("kod") or "blad-wykonania"), str(odpowiedz.get("komunikat") or "Drugi serwer odmówił wykonania akcji."), **dodatkowe)
+        raise BladAkcji(str(odpowiedz.get("kod") or "blad-wykonania"), str(odpowiedz.get("komunikat") or "Inny serwer Danaco odmówił wykonania akcji."), **dodatkowe)
     if any(p not in odpowiedz for p in pola):
-        raise BladAkcji("blad-wykonania", "Drugi serwer odpowiedział w niezrozumiały sposób.")
+        raise BladAkcji("blad-wykonania", "Inny serwer Danaco odpowiedział w niezrozumiały sposób.")
     return {**{p: odpowiedz[p] for p in pola}, **{p: odpowiedz[p] for p in opcjonalne if p in odpowiedz}}
 
 

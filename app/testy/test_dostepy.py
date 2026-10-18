@@ -212,7 +212,7 @@ class TestSkutkow(unittest.TestCase):
     def test_istniejacy_wiersz_konta_i_rownowazne_sudoers_zostaja(self) -> None:
         pliki = dict(self.pliki)
         stan = {**pliki, **zbuduj(self.m, pliki, wszystkie_klucze(self.m)).pliki}
-        self.assertEqual(stan["danaco-users-config/accounts.tsv"].count(OPIS_KONTA_DIAGNOSTIC_REMOTE), 2, "opis konta z danych startowych jest w wykazie dla obu serwerów")
+        self.assertEqual(stan["danaco-users-config/accounts.tsv"].count(OPIS_KONTA_DIAGNOSTIC_REMOTE), 2, "opis konta z danych startowych jest w wykazie dla każdego z dwóch serwerów danych próbnych")
         konta = stan["danaco-users-config/accounts.tsv"].replace(OPIS_KONTA_DIAGNOSTIC_REMOTE, "opis z sesji kont: automaty")
         stan["danaco-users-config/accounts.tsv"] = konta
         sudoers = f"{P}/accounts/nexus/sudoers.d/danaco-password-remote"

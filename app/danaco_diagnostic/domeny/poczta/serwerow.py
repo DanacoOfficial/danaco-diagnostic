@@ -3,7 +3,7 @@ i obsługuje przekazywanie w Cloudflare.
 
 Stalwart nasłuchuje na pętli zwrotnej serwera pocztowego, więc API zarządzania nigdy nie wychodzi poza ten serwer: serwer
 naprawczy uruchamia tam `danaco-diagnostic poczta …` tym samym mechanizmem co eksplorator plików (lokalnie przez `systemd-run`,
-na drugim serwerze przez SSH i `sudo -n`). Żaden nowy port nie jest otwarty. Cloudflare odpytuje sam serwer naprawczy.
+na innym serwerze Danaco przez SSH i `sudo -n`). Żaden nowy port nie jest otwarty. Cloudflare odpytuje sam serwer naprawczy.
 """
 
 from typing import Any

@@ -19,7 +19,7 @@ ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
 # shellcheck disable=SC2016  # wykonuje powłoka roota danego serwera
 WYBOR_USTAWIEN='u=/etc/danaco/secrets/danaco-diagnostic/ustawienia.json; [ -e "$u" ] || u=/etc/danaco/secrets/danaco-diagnostic/settings.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/settings.json'
 APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
-# Wartości startowe jadą do drugiego serwera razem z app/ (w programie zainstalowanym są w app/diagnostic-config/).
+# Wartości startowe jadą na pozostałe serwery razem z app/ (w programie zainstalowanym są w app/diagnostic-config/).
 KOPIOWANE=(app)
 [ ! -d "$APLIKACJA/../diagnostic-config" ] || KOPIOWANE+=(diagnostic-config)
 ZRZUTY=${1:-${TMPDIR:-/tmp}}
@@ -42,7 +42,7 @@ chmod 0755 "$ROBOCZY"
 mapfile -t SERWERY < <(sudo -n sh -c "$WYBOR_USTAWIEN; exec /usr/bin/python3 -I -c \"\$0\" \"\$u\"" "import json,sys; d=json.load(open(sys.argv[1])); print('\n'.join(s['ssh'] for s in d.get('sasiedzi', []) if s.get('ssh') and not s.get('wylaczony')))")
 ZDALNY="/tmp/danaco-staging-$(basename "$ROBOCZY")"
 # Kontrola lekka (DANACO_E2E_LEKKI=1, `danaco-diagnostic-wydanie wydaj --bez-testow`): usługa próbna z kodu wersji wstaje, odpowiada na
-# /api/zdrowie i podaje stronę (200); bez kopii wersji na drugie serwery i bez scenariusza w przeglądarce.
+# /api/zdrowie i podaje stronę (200); bez kopii wersji na pozostałe serwery i bez scenariusza w przeglądarce.
 [ "${DANACO_E2E_LEKKI:-0}" != 1 ] || SERWERY=()
 
 sprzatanie() {
@@ -72,7 +72,7 @@ sprzatanie() {
 }
 trap sprzatanie EXIT
 
-# Kopia na drugim serwerze ma własną, pustą bazę odwiedzin: z produkcyjną test widziałby prawdziwe wizyty zamiast próbnych.
+# Kopia na pozostałym serwerze ma własną, pustą bazę odwiedzin: z produkcyjną test widziałby prawdziwe wizyty zamiast próbnych.
 for alias in "${SERWERY[@]}"; do
 	ssh -o BatchMode=yes "$alias" "sudo -n install -d -m 0700 $ZDALNY"
 	tar -C "$APLIKACJA/.." --exclude='__pycache__' -c "${KOPIOWANE[@]}" | ssh -o BatchMode=yes "$alias" "sudo -n tar -x --no-same-owner -C $ZDALNY"
@@ -87,7 +87,7 @@ for _ in $(seq 1 120); do
 		WSTALA=1
 		break
 	fi
-	# Usługa próbna padła przy starcie (np. brak pliku ustawień po zmianie nazwy): nie ma na co czekać.
+	# Usługa próbna padła przy starcie (np. brak pliku ustawień): nie ma na co czekać.
 	systemctl is-active --quiet "$JEDNOSTKA" || break
 	sleep 1
 done

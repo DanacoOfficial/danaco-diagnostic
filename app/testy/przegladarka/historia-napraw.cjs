@@ -151,7 +151,7 @@ async function scenariuszFiltrowIEksportu(przegladarka) {
   wynik("filtr serwera: wszystkie serwery (10 z 11 wierszy, reszta pod „Pokaż”) z nazwą serwera prowadzącą do jego historii", (await wierszeTabeli(strona).count()) === 10
     && (await drugi.getByRole("link", { name: "danaco-server" }).getAttribute("href")) === "#/serwer/danaco-server/naprawy", String(await wierszeTabeli(strona).count()));
   const zadanie = await wierszeTabeli(strona).filter({ hasText: "Uruchomienie zadania" }).getByRole("link", { name: /Pokaż zadanie/ }).getAttribute("href");
-  wynik("cel: zadanie na drugim serwerze prowadzi do jego strony", zadanie === "#/serwer/danaco-server/zadania/danaco-aio-kopia.timer", zadanie);
+  wynik("cel: zadanie na innym serwerze prowadzi do jego strony", zadanie === "#/serwer/danaco-server/zadania/danaco-aio-kopia.timer", zadanie);
   const [pobranie] = await Promise.all([strona.waitForEvent("download", { timeout: 8000 }), strona.getByRole("button", { name: "Pobierz CSV" }).click()]);
   const tresc = fs.readFileSync(await pobranie.path(), "utf8");
   const wiersze = tresc.split("\r\n").filter(Boolean);
@@ -175,7 +175,7 @@ async function scenariuszPulpitu(przegladarka) {
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
   await czekajNaTabele(strona, "tabela-ostatnie-naprawy");
   const blokDrugi = strona.locator("#blok-ostatnie-naprawy").locator("xpath=ancestor::section[1]");
-  wynik("pulpit: wpisy drugiego serwera prowadzą do jego historii, nie pierwszego", (await blokDrugi.getByRole("link", { name: "Historia napraw" }).getAttribute("href")) === "#/serwer/danaco-server/naprawy");
+  wynik("pulpit: wpisy innego serwera prowadzą do jego historii, nie bieżącego", (await blokDrugi.getByRole("link", { name: "Historia napraw" }).getAttribute("href")) === "#/serwer/danaco-server/naprawy");
   await kontekst.close();
   await stub("/_ustaw", { dziennik: "oba" });
   ({ kontekst, strona } = await otworz(przegladarka, "#/"));
@@ -186,7 +186,7 @@ async function scenariuszPulpitu(przegladarka) {
   await blokOba.getByRole("link", { name: "Historia napraw danaco-server" }).click();
   await czekajNaWidok(strona);
   await czekajNaTabele(strona);
-  wynik("pulpit: przejście otwiera historię drugiego serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-server/naprawy" && (await czekajNaZapytanie("serwer=danaco-server")));
+  wynik("pulpit: przejście otwiera historię innego serwera", (await strona.evaluate(() => location.hash)) === "#/serwer/danaco-server/naprawy" && (await czekajNaZapytanie("serwer=danaco-server")));
   wynik("pulpit: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }

@@ -1,7 +1,7 @@
 """Tunel prywatny danaco-vrack (WireGuard zarządzany przez systemd-networkd): stan połączeń i ponowne uruchomienie.
 
 Komputer właściciela sam inicjuje połączenie (zmienny adres, NAT), więc serwer może tylko sprawdzić, czy się połączył i czy jego
-port SSH odpowiada; ponowne uruchomienie tunelu dotyczy interfejsu serwera i połączeń z drugim serwerem.
+port SSH odpowiada; ponowne uruchomienie tunelu dotyczy interfejsu serwera i połączeń z pozostałymi serwerami Danaco.
 """
 
 import ipaddress
@@ -74,11 +74,11 @@ class Tunel:
         return self.ustawienia.siec.wireguard
 
     def peery_oczekiwane(self) -> list[str]:
-        """Nazwy węzłów, z którymi ten serwer ma być połączony: drugi serwer i komputer właściciela."""
+        """Nazwy węzłów, z którymi ten serwer ma być połączony: pozostałe serwery Danaco i komputer właściciela."""
         return sorted({n for n in self.ustawienia.siec.nazwy_peerow.values() if n != self.ustawienia.serwer})
 
     def serwery_oczekiwane(self) -> list[str]:
-        """Drugi serwer (serwery) z listy sąsiadów, z którym tunel musi mieć świeże uzgodnienie."""
+        """Serwery z listy sąsiadów, z którymi tunel musi mieć świeże uzgodnienie."""
         wszystkie = set(self.peery_oczekiwane())
         return sorted(s.serwer for s in self.ustawienia.sasiedzi if not s.wylaczony and s.serwer in wszystkie)
 
@@ -153,7 +153,7 @@ class Tunel:
         return False, powod
 
     def _lacznosc(self, nazwa: str, serwery: list[str], limit_s: int) -> dict[str, float]:
-        """Czeka, aż każdy drugi serwer odpowie na ping przez tunel i będzie miał uzgodnienie nie starsze niż próg ostrzeżenia.
+        """Czeka, aż każdy z tych serwerów odpowie na ping przez tunel i będzie miał uzgodnienie nie starsze niż próg ostrzeżenia.
 
         Zwraca wiek uzgodnienia każdego serwera (puste, gdy łączność nie wróciła w limicie czasu).
         """
@@ -203,7 +203,7 @@ class Tunel:
     def uruchom_ponownie(self) -> dict[str, Any]:
         """Przeładowuje ustawienia sieci, a gdy to nie wystarcza — usuwa interfejs tunelu i tworzy go od nowa.
 
-        Nie restartuje systemd-networkd (na danaco-nexus to zerwałoby kartę publiczną); sprawdza łączność z drugim serwerem.
+        Nie restartuje systemd-networkd (na danaco-nexus to zerwałoby kartę publiczną); sprawdza łączność z pozostałymi serwerami Danaco.
         """
         nazwa = self.interfejs
         if not nazwa:

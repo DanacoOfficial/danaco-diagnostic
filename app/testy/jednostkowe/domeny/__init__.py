@@ -1,1 +1,1 @@
-"""Testy jednostkowe domen: układ katalogów odbija `danaco_diagnostic/domeny/` (podkatalog na domenę)."""
+"""Testy jednostkowe domen (warstwa 4): jeden podkatalog na domenę, jak w `danaco_diagnostic/domeny/`."""

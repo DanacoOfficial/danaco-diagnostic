@@ -424,7 +424,7 @@ async function wykonajAkcje() {
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
     powiadom(odp.dane.komunikat || tekstyOkna(OKNO.kontekst).sukces, "ok");
-    // „Zapisz i wdróż na oba” (`laczDalej`): po udanym zapisie od razu otwiera okno pierwszego następnego kroku (wdrożenie na pozostałych serwerach), bez klikania w wynik.
+    // Zapis z `laczDalej` (przycisk „Zapisz i wdróż…” w edytorze miejsca): po udanym zapisie od razu otwiera okno pierwszego następnego kroku (wdrożenie na pozostałych serwerach), bez klikania w wynik.
     const dalej = OKNO.kontekst && OKNO.kontekst.laczDalej && typeof OKNO.kontekst.nastepne === "function" ? tablica(OKNO.kontekst.nastepne(odp.dane)) : [];
     if (dalej.length) {
       oknoAkcji.addEventListener("close", () => dalej[0].dziala(), { once: true });

@@ -213,7 +213,7 @@ async function scenariuszAutomatyzacji(przegladarka) {
   await tabela.waitFor({ timeout: 10000 });
   await strona.waitForFunction(() => /Do synchronizacji/.test(document.querySelector("#tabela-synchronizacji").innerText), null, { timeout: 8000 });
   const t = await tabela.innerText();
-  wynik("automatyzacje: synchronizacja obu serwerów (+/− GitHub, miejsca do złożenia, stan)", /danaco-nexus/.test(t) && /danaco-server/.test(t) && /\+0 \/ −2/.test(t) && /Zgodny/.test(t), t.replace(/\s+/g, " ").slice(0, 300));
+  wynik("automatyzacje: synchronizacja serwerów (+/− GitHub, miejsca do złożenia, stan)", /danaco-nexus/.test(t) && /danaco-server/.test(t) && /\+0 \/ −2/.test(t) && /Zgodny/.test(t), t.replace(/\s+/g, " ").slice(0, 300));
   const harm = strona.locator("#tabela-automatyzacji");
   const th = await harm.innerText();
   wynik("automatyzacje: naprawy i synchronizacje z harmonogramem (rodzaj, włącz/wyłącz, uruchom)", /Synchronizacja/.test(th) && /Kopia/.test(th) && /Naprawa/.test(th) && (await harm.locator("button", { hasText: "Wyłącz" }).count()) >= 1, th.replace(/\s+/g, " ").slice(0, 300));
