@@ -397,7 +397,7 @@ class AkcjeZlecen(Podstawa):
         with self.assertRaises(BladAkcji):
             w("run-order", {"goal": "Cel zlecenia", "roles": ["ogolny"]})
 
-    def test_run_order_zapisuje_pozycje_kolejki_i_nie_uruchamia_agenta(self) -> None:
+    def test_akcja_run_order_zapisuje_pozycje_kolejki_i_nie_uruchamia_agenta(self) -> None:
         cel = orders_actions.waliduj_cel("run-order", {"goal": "Zrób coś", "roles": ["wykonawca"], "budget_usd": 5, "write_scope": ["/a"]})
         opis = orders_actions.przygotuj(None, self.ustawienia, "run-order", cel)
         self.assertEqual(opis.ryzyko, "srednie")
@@ -407,7 +407,7 @@ class AkcjeZlecen(Podstawa):
         self.assertEqual((wpis["version"], wpis["requested_by"], wpis["goal"], wpis["write_scope"], wpis["budget_usd"]), (1, "panel", "Zrób coś", ["/a"], 5.0))
         self.assertEqual(self.wywolania, [])
 
-    def test_stop_order_zatrzymuje_pracujacych_agentow_zespolu(self) -> None:
+    def test_akcja_stop_order_zatrzymuje_pracujacych_agentow_zespolu(self) -> None:
         _agent(self.cache, 1)
         _agent(self.cache, 2)
         _agent(self.cache, 3, stan="gotowy", pid_runnera=None)
@@ -420,7 +420,7 @@ class AkcjeZlecen(Podstawa):
         self.assertTrue(all("zatrzymaj" in w for w in self.wywolania))
         self.assertIn("2 z 2", wynik["komunikat"])
 
-    def test_stop_order_bez_pracujacych_i_zniknieciu_zlecenia(self) -> None:
+    def test_akcja_stop_order_bez_pracujacych_i_po_zniknieciu_zlecenia(self) -> None:
         _agent(self.cache, 1, stan="gotowy", pid_runnera=None)
         with self.assertRaises(BladAkcji) as c:
             orders_actions.przygotuj(None, self.ustawienia, "stop-order", {"id": f"danaco-official:{SESJA}"})

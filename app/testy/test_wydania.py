@@ -530,7 +530,7 @@ class AkcjeWydan(ProjektProbny):
         with self.assertRaises(BladAkcji):
             releases_actions.przygotuj(None, None, "release-rollback", {"wersja": "2222222"})
 
-    def test_push_okno_liczy_commity(self) -> None:
+    def test_okno_push_liczy_zatwierdzenia(self) -> None:
         _git(self.drzewo, "update-ref", "refs/remotes/origin/main", self.baza)
         opis = releases_actions.przygotuj(None, None, "push-main", {})
         self.assertEqual(dict(opis.szczegoly)["Commity do wysłania"], "1")
@@ -646,7 +646,7 @@ class NarzedzieWydan(unittest.TestCase):
                 kod = wyjatek.code if isinstance(wyjatek.code, int) else 1
         return kod, wyjscie.getvalue(), bledy.getvalue()
 
-    def test_prepare_zostawia_wersje_jako_gotowa_i_nie_dotyka_produkcji(self) -> None:
+    def test_polecenie_prepare_zostawia_wersje_jako_gotowa_i_nie_dotyka_produkcji(self) -> None:
         with mock.patch.object(self.w, "przygotuj_wersje", return_value=(self.korzen / "releases" / "abc1234", "abc1234", "a" * 40)):
             kod, _, _ = self.uruchom("prepare", "--require-main")
         wpisy = self.w.rejestr()
@@ -699,13 +699,13 @@ class NarzedzieWydan(unittest.TestCase):
             self.w.wdroz_na_produkcje(self.korzen / "releases" / "abc1234", "abc1234", "a" * 40, None, "ok", False)
         pamiec.assert_not_called()
 
-    def test_require_main_odmawia_na_innej_galezi(self) -> None:
+    def test_flaga_require_main_odmawia_na_innej_galezi(self) -> None:
         with mock.patch.object(self.w, "git", return_value="funkcja"):
             kod, _, bledy = self.uruchom("prepare", "--require-main")
         self.assertEqual(kod, 1)
         self.assertIn("wymaga gałęzi main", bledy)
 
-    def test_require_main_przepuszcza_main(self) -> None:
+    def test_flaga_require_main_przepuszcza_main(self) -> None:
         with mock.patch.object(self.w, "git", return_value="main"):
             self.w.wymagaj_main()
 
@@ -745,7 +745,7 @@ class NarzedzieWydan(unittest.TestCase):
         self.assertIn("danaco-nexus", problemy[0])
         sleep.assert_not_called()
 
-    def test_memory_check_zwraca_kod_1_i_json(self) -> None:
+    def test_polecenie_memory_check_zwraca_kod_1_i_json(self) -> None:
         za_duzo = {"aktywna": True, "zdrowie": True, "pamiec_b": 990, "limit_b": 1000}
         with mock.patch.object(self.w, "na_serwerach_produkcji", side_effect=self.pomiary([{"danaco-server": za_duzo}])):
             kod, wyjscie, _ = self.uruchom("memory-check", "--json")
@@ -761,7 +761,7 @@ class NarzedzieWydan(unittest.TestCase):
             _, problemy = self.w.zbierz_pomiary_pamieci(1, 0)
         self.assertEqual(problemy, ["danaco-server: brak pomiaru pamięci"])
 
-    def test_push_uzywa_poswiadczen_gh_bez_force(self) -> None:
+    def test_polecenie_push_uzywa_poswiadczen_gh_bez_wymuszenia(self) -> None:
         wywolania: list[list[str]] = []
 
         def run(polecenie, **opcje):
@@ -776,14 +776,14 @@ class NarzedzieWydan(unittest.TestCase):
         self.assertNotIn("--force", " ".join(push))
         self.assertIn("17 commitów", wyjscie)
 
-    def test_push_odmawia_poza_main(self) -> None:
+    def test_polecenie_push_odmawia_poza_main(self) -> None:
         with mock.patch.object(self.w, "git", return_value="funkcja"), mock.patch.object(self.w.subprocess, "run") as run:
             kod, _, bledy = self.uruchom("push")
         self.assertEqual(kod, 1)
         run.assert_not_called()
         self.assertIn("tylko gałąź main", bledy)
 
-    def test_nieudany_push_to_blad(self) -> None:
+    def test_nieudane_push_to_blad(self) -> None:
         def run(polecenie, **opcje):
             return subprocess.CompletedProcess(polecenie, 1 if "push" in polecenie else 0, stdout="3\n", stderr="rejected")
         with mock.patch.object(self.w, "git", return_value="main"), mock.patch.object(self.w.subprocess, "run", side_effect=run):
@@ -804,7 +804,7 @@ class NarzedzieWydan(unittest.TestCase):
             w.usun_stare_wersje()
         self.assertEqual([Path(u).name for u in usuniete], ["obca999"])
 
-    def test_podglad_przez_modul_releases_z_tego_samego_drzewa(self) -> None:
+    def test_podglad_przez_modul_wydan_z_tego_samego_drzewa(self) -> None:
         with mock.patch("danaco_diagnostic.releases.podglad", return_value={"wersja": "abc1234"}) as podglad:
             kod, wyjscie, _ = self.uruchom("preview", "--version", "abc1234", "--json")
         self.assertEqual(kod, 0)

@@ -267,7 +267,7 @@ class NieblokowalneCele(Podstawa):
 
 
 class RoznicePodgladZapis(Podstawa):
-    def test_nowa_regula_daje_roznice_diff_i_dwa_pliki(self) -> None:
+    def test_nowa_regula_daje_roznice_i_dwa_pliki(self) -> None:
         zm = config_hooks.zbuduj_zmiane(None, self.u, {"baza": "baza-1", "rules": [REGULA]})
         self.assertEqual(zm.rodzaj, "hook-rules")
         self.assertEqual(sorted(zm.pliki), sorted([config_hooks.PLIK_REGUL, config_hooks.PLIK_POTRZEB]))
@@ -300,7 +300,7 @@ class RoznicePodgladZapis(Podstawa):
         self.assertEqual(zm.pliki, {})
         self.assertEqual(zm.roznice, [])
 
-    def test_diff_tekstowy_pokazuje_dodane_i_usuniete_wiersze(self) -> None:
+    def test_roznice_tekstowe_pokazuja_dodane_i_usuniete_wiersze(self) -> None:
         (self.korzen / config_hooks.PLIK_REGUL).write_text(config_zakres.serializuj(dokument(REGULA)), encoding="utf-8")
         o = self.ocena(rules=[regula(state="log_only")])
         tekst = o["diff"]["hook-rules.json"]
