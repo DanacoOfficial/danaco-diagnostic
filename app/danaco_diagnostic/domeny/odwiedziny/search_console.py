@@ -1,7 +1,8 @@
 """Google Search Console: dostęp kontem usługi (podpis JWT RS256 przez `cryptography`), pobieranie wyników wyszukiwania do bazy
 i zestawienia dla strony.
 
-Klucz konta usługi (JSON, root 0600) nigdy nie jest wypisywany ani logowany. Dane Search Console są opóźnione o 2–3 dni,
+Klucz konta usługi (JSON, własność konta usługi, prawa 0600) nigdy nie jest wypisywany ani logowany. Biblioteka `cryptography`
+jest ładowana dopiero przy podpisywaniu (import leniwy, D-12): serwer bez Search Console nie potrzebuje jej do startu. Dane Search Console są opóźnione o 2–3 dni,
 więc pobieranie kończy się na dniu `dziś − opoznienie_dni`, a kilka ostatnich dni jest odświeżanych przy każdym przebiegu,
 bo Google je jeszcze koryguje.
 """
@@ -17,9 +18,6 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
-
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from ...dziennik import dziennik
 from .kraje import nazwa_kraju_alfa3
@@ -94,6 +92,11 @@ class KontoUslugi:
 
     def zlozony_jwt(self, teraz: float) -> str:
         klucz = self._klucz()
+        try:
+            from cryptography.hazmat.primitives import hashes, serialization
+            from cryptography.hazmat.primitives.asymmetric import padding, rsa
+        except ImportError as blad:
+            raise BladSearchConsole("Brak biblioteki cryptography (pakiet systemowy python3-cryptography), więc nie można podpisać żądania do Google.") from blad
         naglowek = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}, separators=(",", ":")).encode())
         roszczenia = _b64(json.dumps({
             "iss": klucz["client_email"], "scope": ZAKRES, "aud": klucz["token_uri"], "iat": int(teraz), "exp": int(teraz) + WAZNOSC_TOKENU_S,
