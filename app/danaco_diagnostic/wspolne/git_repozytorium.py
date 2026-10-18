@@ -40,7 +40,8 @@ DOMYSLNY_LIMIT_HISTORII = 50
 MAKS_LIMIT_HISTORII = 200
 MAKS_WIERSZY_ROZNICY = 40000
 PUSTE_DRZEWO = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-WZOR_REWIZJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,99}$")
+# Dopasowanie całego tekstu (`fullmatch`): `$` przepuszczałoby też rewizję zakończoną znakiem nowego wiersza.
+WZOR_REWIZJI = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/~^-]{0,99}")
 WZOR_SKROTU = re.compile(r"^[0-9a-f]{40}$")
 WZOR_NAGLOWKA_FRAGMENTU = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 WZOR_ZNAKU_STERUJACEGO = re.compile(r"[\x00-\x1f\x7f]")
@@ -181,7 +182,7 @@ def uruchom(repo: Repozytorium, argumenty: list[str], *, wejscie: bytes | None =
 
 def rozwiaz_rewizje(repo: Repozytorium, tekst: Any) -> str:
     """Pełny skrót rewizji (zatwierdzenia) z nazwy, skrótu albo względnego zapisu (`HEAD~2`)."""
-    if not isinstance(tekst, str) or not WZOR_REWIZJI.match(tekst) or ".." in tekst:
+    if not isinstance(tekst, str) or not WZOR_REWIZJI.fullmatch(tekst) or ".." in tekst:
         raise BladPliku("rewizja-niepoprawna", "Niepoprawna rewizja.")
     wynik = uruchom(repo, ["rev-parse", "--verify", "--quiet", "--end-of-options", tekst + "^{commit}"], kody=(0, 1))
     skrot = wynik.stdout.decode("ascii", errors="replace").strip()
@@ -590,11 +591,20 @@ def zastosuj_cofniecie(repo: Repozytorium, skrot: str) -> None:
     """Nakłada odwrócenie rewizji na indeks i drzewo, bez zatwierdzania; przy konflikcie przywraca poprzedni stan."""
     wynik = uruchom(repo, ["revert", "--no-commit", skrot], zapis=True, kody=(0, 1, 128), z_autorem=True)
     if wynik.returncode == 0:
+        if not indeks_ma_zmiany(repo):
+            # Rewizja już odwrócona: git kończy się powodzeniem, ale zostawia `.git/REVERT_HEAD`, a przez niego każdy następny zapis
+            # dostawałby odmowę „operacja-git-w-toku”.
+            porzuc_cofniecie(repo)
         return
     konflikty = sorted(z["sciezka"] for z in zmiany_robocze(repo) if z["rodzaj"] == "konflikt")
     odrzuc_indeks(repo)
     opis = ", ".join(konflikty[:10]) if konflikty else wynik.stderr.decode("utf-8", errors="replace").strip()[:MAKS_BLAD_GIT]
     raise BladPliku("konflikt-cofniecia", f"Rewizji nie da się cofnąć automatycznie, bo późniejsze zmiany dotykają tych samych miejsc ({opis}).")
+
+
+def porzuc_cofniecie(repo: Repozytorium) -> None:
+    """Kończy stan „cofanie w toku” (`.git/REVERT_HEAD`), nie ruszając indeksu ani drzewa roboczego (`git revert --quit`)."""
+    uruchom(repo, ["revert", "--quit"], zapis=True)
 
 
 def odrzuc_indeks(repo: Repozytorium) -> None:
