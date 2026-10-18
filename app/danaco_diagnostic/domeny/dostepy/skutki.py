@@ -584,6 +584,21 @@ def serializuj_model(dane: dict[str, Any]) -> str:
     return json.dumps(dane, ensure_ascii=False, indent=2) + "\n"
 
 
+def identyfikator_miejsca(sciezka: str) -> str | None:
+    """`projekt/miejsce` miejsca Code CLI, do którego należy plik `sciezka` repozytorium (jak w rejestrze miejsc i w `render`), albo `None` poza miejscami.
+
+    Funkcja repozytorium daje dla katalogów projektów człon nazwy bez przedrostka (`official` z `danaco-official-config`), a rejestr miejsc używa pełnej
+    nazwy projektu (`danaco-official`, `danaco-too`); w układzie kont identyfikator pochodzi z `profile.json` i zostaje, jaki jest. Uzupełnienie
+    nazwy działa też wtedy, gdy funkcja repozytorium zwróci już pełną nazwę projektu."""
+    rozbior = config_git.rozbierz_plik_miejsca(sciezka)
+    if rozbior is None:
+        return None
+    projekt, miejsce = rozbior[0], rozbior[1]
+    if not sciezka.startswith(config_git.KATALOG_KONT + "/"):
+        projekt = config_git.projekt_z_katalogu(f"danaco-{projekt}")
+    return f"{projekt}/{miejsce}"
+
+
 def zbuduj(m: d.Model, tekst_modelu: str, czytaj: Czytaj, publiczne: dict[str, KluczPubliczny], polecenia: list[d.Polecenie] | None = None,
            teraz: str = "", konta_komputera: dict[tuple[str, str], str] | None = None) -> Skutki:
     """Pliki repozytorium po zastosowaniu modelu `m` (którego treść to `tekst_modelu`) do bieżących plików czytanych funkcją `czytaj`;
@@ -603,9 +618,9 @@ def zbuduj(m: d.Model, tekst_modelu: str, czytaj: Czytaj, publiczne: dict[str, K
         _wpisy_automatu(m, a, p)
     _wpisy_asystenta(m, p, uwagi)
     pliki = p.zmienione()
-    # Miejsca Code CLI do złożenia po zapisie: identyfikator (projekt/miejsce) liczy jedna funkcja repozytorium dla wszystkich układów — także dla
-    # projektów z przedrostkiem w nazwie (`danaco-official`), które własny wzór liczył źle (A05-01).
-    miejsca = sorted({f"{r[0]}/{r[1]}" for r in (config_git.rozbierz_plik_miejsca(s) for s in pliki) if r})
+    # Miejsca Code CLI do złożenia po zapisie: identyfikator (projekt/miejsce) każdej zmienionej ścieżki liczy funkcja repozytorium (oba układy katalogów),
+    # a nazwę projektu uzupełnia `identyfikator_miejsca` (własny wzór generatora liczył `official/…` zamiast `danaco-official/…` — A05-01).
+    miejsca = sorted({i for i in (identyfikator_miejsca(s) for s in pliki) if i})
     return Skutki(pliki, brakujace, potrzebne, wycofane, miejsca, sorted(s for s, t in p.poczatkowe.items() if t is not None), uwagi)
 
 

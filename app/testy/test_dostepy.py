@@ -456,6 +456,29 @@ class TestSkutkow(unittest.TestCase):
         self.assertEqual(sorted({w.args[0] for w in funkcja.call_args_list}), sorted(s.pliki), "każda zmieniona ścieżka przechodzi przez funkcję repozytorium")
         self.assertFalse(hasattr(dostepy_skutki, "WZOR_PLIKU_MIEJSCA"), "własny wzór generatora usunięty")
 
+    def test_miejsca_do_zlozenia_maja_pelna_nazwe_projektu_dla_obu_ukladow_katalogow(self) -> None:
+        """Bez atrapy: `danaco-official-config` to projekt `danaco-official` (tak ma go rejestr miejsc i `render`), a nie `official`; projekt bez
+        przedrostka w nazwie (`lex-pl`) i dawny układ katalogów dają ten sam wynik (A05-01). Funkcja repozytorium zwraca tu sam człon nazwy,
+        więc pełną nazwę uzupełnia generator skutków."""
+        oczekiwane = {
+            "danaco-code-cli-config/danaco-official-config/admin-aplikacja/ustawienia.json": "danaco-official/admin-aplikacja",
+            "danaco-code-cli-config/danaco-too-config/rdzen/ustawienia.json": "danaco-too/rdzen",
+            "danaco-code-cli-config/danaco-lex-pl-config/panel/ustawienia.json": "lex-pl/panel",
+            "danaco-code-cli-config/danaco-official/asystent/ustawienia.json": "danaco-official/asystent",
+        }
+        dane = copy.deepcopy(STARTOWY)
+        for plik in oczekiwane:
+            dane["asystent"]["wpisy"].append({"plik": plik, "format": "dwukropek", "klucz": "konto", "wartosc": "konto"})
+        pliki = {**self.pliki, **dict.fromkeys(oczekiwane, "konto: stare\n")}
+        bazowe = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m)).miejsca
+        s = zbuduj(dostepy.z_danych(dane), pliki, wszystkie_klucze(self.m))
+        self.assertEqual(s.miejsca, sorted({*bazowe, *oczekiwane.values()}), "miejsca z modelu (konto asystenta) plus miejsca projektów z wpisów")
+        self.assertNotIn("official/admin-aplikacja", s.miejsca)
+        for plik, miejsce in oczekiwane.items():
+            with self.subTest(plik=plik):
+                self.assertEqual(dostepy_skutki.identyfikator_miejsca(plik), miejsce)
+        self.assertIsNone(dostepy_skutki.identyfikator_miejsca(f"{P}/diagnostic/nexus/ustawienia.json"), "plik poza katalogami miejsc nie jest miejscem")
+
     def test_roznice_wyborow(self) -> None:
         nowy = dostepy.z_danych(dostepy.zastosuj_wybory(self.m, {"terminal": {"konsole": {"python": True}}, "automaty": {"password": ""}}))
         roznice = {r["etykieta"]: (r["bylo"], r["jest"]) for r in dostepy_skutki.roznice_wyborow(self.m, nowy)}
