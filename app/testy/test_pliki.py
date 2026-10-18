@@ -33,6 +33,24 @@ class TestZapisuAtomowego(PrzypadekZKatalogiem):
         self.assertEqual(kolejnosc, ["fsync-pliku", "podmiana", "fsync-katalogu"])
         self.assertEqual((self.katalog / "plik.json").read_text(encoding="utf-8"), "treść")
 
+    def test_katalog_otwarty_jako_o_path_jest_synchronizowany_przez_zwykly_deskryptor(self) -> None:
+        """Eksplorator i zapis konfiguracji przekazują katalog otwarty `O_PATH`, na którym `fsync` daje EBADF — zapis nie może się przez to wywrócić."""
+        katalog_fd = os.open(self.katalog, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        self.addCleanup(os.close, katalog_fd)
+        i_node_katalogu = os.fstat(katalog_fd).st_ino
+        zsynchronizowane: list[int] = []
+        prawdziwy_fsync = os.fsync
+
+        def fsync(fd: int) -> None:
+            prawdziwy_fsync(fd)  # EBADF dla O_PATH leci stąd
+            zsynchronizowane.append(os.fstat(fd).st_ino)
+
+        with mock.patch.object(pliki.os, "fsync", side_effect=fsync):
+            pliki.zapisz_atomowo_w_katalogu(katalog_fd, "plik.json", b"x", 0o600)
+        self.assertEqual((self.katalog / "plik.json").read_bytes(), b"x")
+        self.assertIn(i_node_katalogu, zsynchronizowane)
+        self.assertEqual(sorted(p.name for p in self.katalog.iterdir()), ["plik.json"])
+
     def test_zapisz_atomowo_synchronizuje_takze_katalog_otwarty_samodzielnie(self) -> None:
         with mock.patch.object(pliki.os, "fsync", wraps=os.fsync) as fsync:
             zapisz_atomowo(self.katalog / "a" / "plik.json", b"x", 0o600)

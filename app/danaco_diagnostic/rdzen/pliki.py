@@ -5,9 +5,29 @@ czy `vapid.key` (ext4 z opóźnioną alokacją), a pliki tymczasowe o przewidywa
 """
 
 import contextlib
+import errno
 import os
 import secrets
 from pathlib import Path
+
+
+def _zapisz_wpis_katalogu(katalog_fd: int) -> None:
+    """`fsync` katalogu, w którym podmieniono nazwę pliku. Deskryptor `O_PATH` (tak otwierają katalogi eksplorator i zapis konfiguracji)
+    nie przyjmuje `fsync` (EBADF), więc wtedy katalog jest otwierany ponownie, względem tego deskryptora, jako zwykły."""
+    try:
+        os.fsync(katalog_fd)
+        return
+    except OSError as blad:
+        if blad.errno != errno.EBADF:
+            raise
+    try:
+        zwykly = os.open(".", os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC, dir_fd=katalog_fd)
+    except PermissionError:
+        return  # katalog bez prawa odczytu: treść pliku jest już zsynchronizowana, a wpis katalogu zostaje na łasce systemu plików
+    try:
+        os.fsync(zwykly)
+    finally:
+        os.close(zwykly)
 
 
 def zapisz_atomowo_w_katalogu(katalog_fd: int, nazwa: str, tresc: str | bytes, tryb: int = 0o644) -> None:
@@ -23,7 +43,7 @@ def zapisz_atomowo_w_katalogu(katalog_fd: int, nazwa: str, tresc: str | bytes, t
             # Treść na dysku przed podmianą nazwy, a wpis katalogu po niej: inaczej po utracie zasilania plik docelowy bywa pusty.
             os.fsync(plik.fileno())
         os.replace(tymczasowy, nazwa, src_dir_fd=katalog_fd, dst_dir_fd=katalog_fd)
-        os.fsync(katalog_fd)
+        _zapisz_wpis_katalogu(katalog_fd)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tymczasowy, dir_fd=katalog_fd)
