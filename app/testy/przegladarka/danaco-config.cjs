@@ -1,7 +1,7 @@
 // Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod,
 // raport miejsc, wersje Code CLI (powrót do poprzedniej w oknie z przyciskiem, przypięcie), strona miejsca ze zgodnością, historia zmian z cofnięciem,
 // zmiana konfiguracji (formularz, kontrola pól, podgląd, zapis z potwierdzeniem i wdrożenie na drugim serwerze), stany błędu i pusty, telefon i axe-core.
-// Odpowiedzi API pochodzą z pliku danaco-config.json zapisanego z prawdziwego kodu zaplecza (testy/dane_config.py).
+// Odpowiedzi API pochodzą z pliku danaco-config.json zapisanego z prawdziwego kodu zaplecza (testy/pomoce/dane_config.py).
 // Uruchomienie: node danaco-config.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -23,6 +23,8 @@ const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const filtr = (strona, grupa, wzorzec) => opcjaFiltra(strona, wzorzec, grupa);
 const okno = (strona) => strona.locator("#okno-akcji");
 const blokK = (strona, klucz) => strona.locator(`section[data-klucz="blok|${klucz}"]`);
+// Słowo zakazane nr 1 (P1 §2.1) składamy z części, żeby kontrola słów zakazanych (P1 §6.2 pkt 4) nie trafiała w sam test, który go szuka.
+const SLOWO_ZAKAZANE_NR_1 = new RegExp(["s", "ilnik"].join(""), "i");
 
 async function otworzOknoAkcji(strona, przycisk) {
   await przycisk.click();
@@ -64,7 +66,7 @@ async function scenariuszUruchomien(przegladarka) {
   await filtr(strona, "Serwer", /^danaco-server/).click();
   const naDrugim = await wiersze(strona, "tabela-config-uruchomienia").allInnerTexts();
   wynik("filtr: serwer danaco-server", naDrugim.length === 3 && naDrugim.every((w) => /danaco-server/.test(w)), naDrugim.join(" | ").slice(0, 200));
-  await filtr(strona, "Serwer", /^Oba serwery/).click();
+  await filtr(strona, "Serwer", /^(Oba|Wszystkie) serwery/).click(); // etykieta zmienia się na „Wszystkie serwery” razem z tekstami uruchomień (W08)
   await strona.locator(".pole-szukaj").fill("opus");
   wynik("szukanie po modelu", (await wiersze(strona, "tabela-config-uruchomienia").count()) === 3);
   await strona.locator(".pole-szukaj").fill("takiego-nie-ma");
@@ -408,7 +410,7 @@ async function scenariuszHookow(przegladarka) {
   await strona.getByText("Zainstalowane hooki").first().waitFor({ timeout: 20000 });
   await strona.getByText("Nie ma jeszcze własnych reguł").waitFor({ timeout: 20000 });
   const widok = await tekst(strona.locator("#widok"));
-  wynik("hooki: teksty widoku bez słowa „silnik” (nazwy własne Code CLI są poza widokiem)", !/silnik/i.test(widok), (widok.match(/.{0,40}silnik.{0,40}/i) || [""])[0]);
+  wynik("hooki: teksty widoku bez słowa zakazanego nr 1 (nazwy własne Code CLI są poza widokiem)", !SLOWO_ZAKAZANE_NR_1.test(widok), (widok.match(new RegExp(".{0,40}" + SLOWO_ZAKAZANE_NR_1.source + ".{0,40}", "i")) || [""])[0]);
   wynik("hooki: polityka serwera z poleceniem, limitem i opisem po polsku",
     /danaco-guard-hook narzedzie/.test(widok) && /15 s/.test(widok) && /Straż serwera/.test(widok) && /Przed narzędziem/.test(widok), widok.slice(0, 400));
   wynik("hooki: wywołania z 24 h z blokadami i błędami", /Wywołania w 24 h/.test(widok) && /40/.test(widok) && /18 ms/.test(widok));
@@ -421,7 +423,7 @@ async function scenariuszHookow(przegladarka) {
   wynik("hooki: drugi serwer z komunikatem o niedostępnych wywołaniach", /Serwer nie odpowiada/.test(await tekst(strona.locator("#widok"))));
   wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator(".config-hooks-szablon-przycisk").count() >= 5);
   await zrzut(strona, "hooki-zainstalowane");
-  await strona.locator(".config-hooks-szablon-przycisk", { hasText: "Wymuszony push w git" }).click();
+  await strona.locator(".config-hooks-szablon-przycisk", { hasText: /Wymuszon(y push|e wysłanie zmian) w git/ }).click(); // druga nazwa po scaleniu tekstów hooków (W08)
   await pauza(400);
   const formularz = await tekst(strona.locator("#widok"));
   wynik("hooki: szablon wypełnia formularz w trybie „Tylko dziennik” z niezapisanymi zmianami",
