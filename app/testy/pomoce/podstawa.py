@@ -15,6 +15,8 @@ from unittest import mock
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 
+from . import konta_systemowe
+
 HASLO_PROBNE = "probne-haslo-123"
 PRZESTRZEN_HOSTA = "pid:[4026531836]"
 
@@ -232,6 +234,8 @@ class PrzypadekZKatalogiem(unittest.TestCase):
             except OSError:
                 pass
         os.chmod(self.katalog, 0o700)
+        # Konto `admin` z ustawień próbnych nie istnieje na maszynie testów: jego wpis jest udawany (UID/GID procesu, dom w katalogu testu).
+        self.addCleanup(konta_systemowe.udawaj_brakujace_konto(konta_systemowe.KONTO_PROBNE, self.katalog / "dom-admin").close)
         # Testy nie mają prawa zapisu w korzeniach prawdziwych montowań, więc prywatny katalog roboczy kopii zakłada się w katalogu testu.
         zalozenie = mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow",
                                side_effect=lambda rzeczywisty, _urzadzenie: str(self.katalog) if rzeczywisty.startswith(str(self.katalog)) else None)
