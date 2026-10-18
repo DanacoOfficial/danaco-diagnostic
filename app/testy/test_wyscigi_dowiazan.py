@@ -150,6 +150,22 @@ class TestWyscigowZapisu(PodstawaWyscigow):
         self.assertEqual(kod, "walidacja-nieudana")
         sprawdz.assert_called_once()
 
+    def test_wyslany_plik_krytyczny_rozpoznany_w_katalogu_faktycznego_zapisu(self) -> None:
+        """Jak przy zapisie z edytora: o sprawdzeniu programem narzędziowym decyduje katalog, do którego wysłany plik faktycznie trafia."""
+        oryginal = e._katalog_lub_brak
+
+        def podmien_i_otworz(stos, sciezka):
+            self.podmien()
+            return oryginal(stos, sciezka)
+
+        krytyczne = (("sudoers", re.compile("^" + re.escape(str(self.obcy)) + "/")),)
+        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz), mock.patch.object(pliki_krytyczne, "KRYTYCZNE", krytyczne), \
+                mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program odrzucił zmianę")) as sprawdz:
+            kod = _kod(e.wyslij, str(self.praca), "nowy.txt", 1, False, io.BytesIO(b"x"))
+        self.assertObcyNietkniety()
+        self.assertEqual(kod, "walidacja-nieudana")
+        sprawdz.assert_called_once()
+
     def test_wysylanie_nie_trafi_do_katalogu_podmienionego_po_rozwiazaniu(self) -> None:
         with self.realpath_z_podmiana(self.praca / "pod"):
             _kod(e.wyslij, str(self.praca / "pod"), "nowy.bin", 3, False, io.BytesIO(b"abc"))
