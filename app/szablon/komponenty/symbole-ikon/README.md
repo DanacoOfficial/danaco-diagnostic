@@ -4,8 +4,8 @@
 Zestaw symboli ikon SVG wstawianych odwołaniem.
 
 ## Kto korzysta
-- Komponent bez własnego modułu JavaScript: znaczniki z klasami `symbole-ikon-*` budują moduły strony (kontener w `index.html`).
-- Punkty styku: klasy z przedrostkiem `symbole-ikon-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
+- Komponent bez własnego modułu JavaScript ani arkusza: `<svg class="symbole">` z definicjami `<symbol id="i-…">` wstawiany do kontenera `data-komponent` w `index.html`; ikony wstawia `ikona(nazwa)` z `wspolne/drzewo-dom.js` odwołaniem `<use href="#i-nazwa">`.
+- Punkty styku: klasa `symbole` (ukrycie zestawu) leży w `style/podstawa.css`; komponent nie ma własnych klas z przedrostkiem.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
