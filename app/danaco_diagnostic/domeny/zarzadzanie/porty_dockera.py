@@ -11,8 +11,8 @@ import shlex
 from pathlib import Path
 from typing import Any
 
-from . import kontenery, poza_sandbox
-from .kontekst import Kontekst, iso
+from ... import kontenery, poza_sandbox
+from ...kontekst import Kontekst, iso
 
 LIMIT_CZASU_S = 5.0
 ZASIEGI = ("swiat", "siec-prywatna", "adres", "lokalnie")
