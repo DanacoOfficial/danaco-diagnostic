@@ -1,11 +1,12 @@
-"""Wpisy do dziennika systemowego (identyfikator danaco-diagnostic) i dziennik akcji w pliku logs/."""
+"""Wpisy do dziennika systemowego (identyfikator danaco-diagnostic) i dziennik akcji w plikach miesięcznych `akcje-RRRR-MM.jsonl`."""
 
+import contextlib
 import json
 import os
 import syslog
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,9 @@ POZIOMY = {
 }
 PRZERWA_POWTORZONEGO_BLEDU_S = 600
 MAKS_WIEK_PLIKU_AKCJI_DNI = 400
+# Dziennik akcji (adresy logowań właściciela, ścieżki plików, nazwy kont) czyta tylko root; grupa katalogu dzienników może go czytać, inni nie.
+PRAWA_PLIKU_AKCJI = 0o640
+ROZMIAR_BLOKU_ODCZYTU_B = 64 * 1024
 
 
 def _wartosc_wpisu(wartosc: Any) -> str:
@@ -89,7 +93,7 @@ class Dziennik:
         try:
             with self._blokada:
                 katalog.mkdir(parents=True, exist_ok=True)
-                deskryptor = os.open(sciezka, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+                deskryptor = os.open(sciezka, os.O_WRONLY | os.O_APPEND | os.O_CREAT, PRAWA_PLIKU_AKCJI)
                 with os.fdopen(deskryptor, "a", encoding="utf-8") as plik:
                     plik.write(linia)
         except OSError as blad:
@@ -108,26 +112,48 @@ class Dziennik:
                 self.blad_zrodla("dziennik-akcji-sprzatanie", blad)
 
     def ostatnie_akcje(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Najnowsze wpisy z plików miesięcznych (od najnowszego); uszkodzone wiersze są pomijane."""
+        """Najnowsze wpisy z plików miesięcznych (od najnowszego); uszkodzone wiersze są pomijane. Pliki są czytane od końca blokami,
+        więc odczyt kilkudziesięciu wpisów nie wczytuje całego miesiąca (strona pyta o dziennik przy każdym wejściu na Pulpit)."""
         katalog = self._katalog_akcji
         if katalog is None or not katalog.is_dir():
             return []
         wynik: list[dict[str, Any]] = []
         for plik in sorted(katalog.glob("akcje-*.jsonl"), reverse=True):
             try:
-                wiersze = plik.read_text(encoding="utf-8").splitlines()
+                with contextlib.closing(_wiersze_od_konca(plik)) as wiersze:
+                    for wiersz in wiersze:
+                        try:
+                            wpis = json.loads(wiersz)
+                        except (json.JSONDecodeError, UnicodeDecodeError):
+                            continue
+                        if isinstance(wpis, dict):
+                            wynik.append(wpis)
+                        if len(wynik) >= limit:
+                            return wynik
             except OSError:
                 continue
-            for wiersz in reversed(wiersze):
-                try:
-                    wpis = json.loads(wiersz)
-                except json.JSONDecodeError:
-                    continue
-                if isinstance(wpis, dict):
-                    wynik.append(wpis)
-                if len(wynik) >= limit:
-                    return wynik
         return wynik
+
+
+def _wiersze_od_konca(sciezka: Path) -> Iterator[bytes]:
+    """Niepuste wiersze pliku od ostatniego do pierwszego, czytane blokami od końca (`pread`), bez wczytywania całego pliku."""
+    deskryptor = os.open(sciezka, os.O_RDONLY | os.O_CLOEXEC)
+    try:
+        pozycja = os.fstat(deskryptor).st_size
+        reszta = b""
+        while pozycja > 0:
+            krok = min(ROZMIAR_BLOKU_ODCZYTU_B, pozycja)
+            pozycja -= krok
+            wiersze = (os.pread(deskryptor, krok, pozycja) + reszta).split(b"\n")
+            # Pierwszy fragment bloku może być urwanym wierszem — dokleja się do niego koniec poprzedniego (wcześniejszego) bloku.
+            reszta = wiersze[0]
+            for wiersz in reversed(wiersze[1:]):
+                if wiersz.strip():
+                    yield wiersz
+        if reszta.strip():
+            yield reszta
+    finally:
+        os.close(deskryptor)
 
 
 dziennik = Dziennik()
