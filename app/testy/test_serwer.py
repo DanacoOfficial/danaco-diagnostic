@@ -1075,7 +1075,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
     def test_manifest_wskazuje_serwowane_ikony_o_deklarowanych_rozmiarach(self) -> None:
         manifest = json.loads(self.zapytanie("GET", "/manifest.webmanifest")[2])
         self.assertEqual((manifest["display"], manifest["start_url"], manifest["scope"], manifest["name"], manifest["short_name"]),
-                         ("standalone", "/", "/", "Danaco Diagnostyka", "Diagnostyka"))
+                         ("standalone", "/", "/", "Stan serwerów Danaco", "Diagnostyka"))
         self.assertEqual({(i["sizes"], i["purpose"]) for i in manifest["icons"]}, {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")})
         for ikona in manifest["icons"]:
             tresc = self.zapytanie("GET", ikona["src"])[2]

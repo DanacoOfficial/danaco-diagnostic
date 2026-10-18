@@ -77,7 +77,7 @@ const dane = (obiekt) => ({ json: () => { if (typeof obiekt === "string") throw 
     w.obsluga.push(z);
     await Promise.all(z.obietnice);
     const [p] = w.stan.pokazane;
-    wynik("sw: bez tagu nie ma ponowienia (renotify bez tagu to błąd przeglądarki)", p.tytul === "Danaco Diagnostyka" && !("tag" in p.opcje) && !("renotify" in p.opcje) && p.opcje.data.adres === "/", JSON.stringify(p));
+    wynik("sw: bez tagu nie ma ponowienia (renotify bez tagu to błąd przeglądarki)", p.tytul === "Stan serwerów Danaco" && !("tag" in p.opcje) && !("renotify" in p.opcje) && p.opcje.data.adres === "/", JSON.stringify(p));
   }
   for (const [opis, tresc] of [["bez treści", null], ["tekst zamiast JSON", "zwykły tekst"]]) {
     const w = nowyWorker();

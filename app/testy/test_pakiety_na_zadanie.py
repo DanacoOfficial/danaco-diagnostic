@@ -8,7 +8,8 @@ INDEX = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 
 
 class PakietyNaZadanie(unittest.TestCase):
-    """F-B6: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu."""
+    """Jeden mechanizm pakietów na żądanie (`GET /api/pakiet`): widoki Danaco Config i narzędzi leżą poza stroną główną, żeby strona mieściła
+    się w budżecie bajtów, a każdy moduł ma dokładnie jedną kopię (jeden stan)."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -36,6 +37,8 @@ class PakietyNaZadanie(unittest.TestCase):
         self.assertIn("widokZPakietuNaZadanie(t, \"widokZakladkiConfig\"", self.strona)
 
     def test_kazda_funkcja_najwyzszego_poziomu_ma_jedna_kopie_w_programie_i_pakietach(self) -> None:
+        """Ta sama nazwa funkcji w programie głównym i w pakiecie (dziś `kluczSzkicu` i `zapiszSzkic` w `edytor.js` oraz `config-code-cli.js`) jest
+        nieszkodliwa tylko do chwili, gdy pakiet zaimportuje ją z programu; test pada, dopóki W07 nie zmieni nazw w `config-code-cli.js`."""
         nazwy: dict[str, int] = {}
         for tekst in (self.strona, *self.pakiety.values()):
             for nazwa in set(re.findall(r"^(?:async )?function ([A-Za-z_$][\w$]*)\(", tekst, re.M)):
@@ -45,7 +48,7 @@ class PakietyNaZadanie(unittest.TestCase):
 
     def test_deklaracje_najwyzszego_poziomu_sa_unikalne_w_kazdym_pakiecie(self) -> None:
         """Dwa komponenty jednego pakietu z tą samą stałą (np. `const SERWER_ZAPISU`) dają w przeglądarce SyntaxError całego pakietu,
-        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — wykrył to staging (U-B5)."""
+        a widoki z niego („Nie udało się uruchomić widoku”) nie działają — taki błąd wyszedł na stagingu, więc test pilnuje go wprost."""
         deklaracje = re.compile(r"^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", re.M)
         for nazwa, pakiet in self.pakiety.items():
             with self.subTest(pakiet=nazwa):
@@ -58,6 +61,16 @@ class PakietyNaZadanie(unittest.TestCase):
             with self.subTest(zakres=nazwa):
                 deklaracje = re.findall(r"^(?:const|let|var|class|(?:async )?function\*?) +([A-Za-z_$][\w$]*)", tekst, re.M)
                 self.assertEqual(sorted({n for n in deklaracje if deklaracje.count(n) > 1}), [])
+
+    def test_nazwa_importowana_z_programu_nie_jest_deklarowana_w_pakiecie(self) -> None:
+        """Pakiet dostaje nazwy z programu głównego przez `const { … } = S;`; gdyby którąś z nich deklarował też sam (druga funkcja albo stała
+        o tej nazwie w module pakietu), przeglądarka odrzuciłaby cały pakiet (SyntaxError) i żaden jego widok by nie wstał."""
+        deklaracje = re.compile(r"^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([A-Za-z_$][\w$]*)", re.M)
+        for nazwa, pakiet in self.pakiety.items():
+            with self.subTest(pakiet=nazwa):
+                przypisanie = re.search(r"^const \{ ([^}]*) \} = S;$", pakiet, re.M)
+                importowane = {n.strip() for n in przypisanie.group(1).split(",")} if przypisanie else set()
+                self.assertEqual(sorted(importowane & set(deklaracje.findall(pakiet))), [])
 
     def test_pakiety_nie_maja_importow_ani_zakazanych_konstrukcji(self) -> None:
         for nazwa, pakiet in self.pakiety.items():

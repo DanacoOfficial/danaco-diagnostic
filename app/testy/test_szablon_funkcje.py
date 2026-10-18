@@ -16,13 +16,16 @@ class TestSzablonu(unittest.TestCase):
         self.assertGreater(len(nazwy), 1000)
         self.assertEqual(sorted(n for n, liczba in Counter(nazwy).items() if liczba > 1), [])
 
-    def test_teksty_logowania_nie_wskazuja_na_stale_zadnego_serwera(self) -> None:
-        """Serwer naprawczy się zmienia (dziś danaco-server), więc teksty o sprawdzaniu hasła biorą jego nazwę ze stanu albo mówią „naprawczy”."""
+    def test_teksty_logowania_biora_nazwe_serwera_naprawczego_ze_stanu(self) -> None:
+        """Serwer naprawczy się zmienia (dziś danaco-server), więc teksty o sprawdzaniu hasła biorą jego nazwę z `serwerLogowania()`
+        (pole `serwer_akcji` stanu), a żaden tekst strony nie wpisuje nazwy serwera na stałe."""
         tresc = zloz_szablon(SZABLON)
-        for dawny_tekst in ("sprawdzane na serwerze danaco-nexus", "Sprawdza hasło na serwerze danaco-nexus", "Brak połączenia z serwerem danaco-nexus",
-                            '"serwer_akcji") || "danaco-nexus"'):
-            self.assertNotIn(dawny_tekst, tresc)
         self.assertIn("function serwerLogowania()", tresc)
+        self.assertRegex(tresc, r'function serwerLogowania\(\) \{[^}]*serwer_akcji')
+        self.assertRegex(tresc, r"serwerLogowania\(\)[^\n]*(hasł|logowani|serwer)")
+        for wzorzec in (r"na serwerze danaco-(nexus|server)", r"z serwerem danaco-(nexus|server)", r'"serwer_akcji"\) \|\| "danaco-'):
+            with self.subTest(wzorzec=wzorzec):
+                self.assertNotRegex(tresc, wzorzec)
 
     def test_stale_najwyzszego_poziomu_maja_unikalne_nazwy(self) -> None:
         nazwy = re.findall(r"^(?:const|let) (\w+)\b", zloz_szablon(SZABLON), re.M)
