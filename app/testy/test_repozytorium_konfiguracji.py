@@ -4,7 +4,7 @@ from unittest import mock
 from danaco_diagnostic import eksplorator, repozytorium_konfiguracji, wdrozenie_konfiguracji
 from danaco_diagnostic.eksplorator import BladPliku
 
-from .pomoce.repozytorium_probne import KATALOG, PrzypadekZRepozytorium
+from .pomoce.repozytorium_probne import KATALOG, KONTO_WLASCICIELA, PLIK_SUDOERS, SUDOERS_TRESC, SUDOERS_ZMIENIONY, PrzypadekZRepozytorium
 
 ZYWY = f"{KATALOG}/rules/zywy.conf"
 ZWYKLY = f"{KATALOG}/rules/zwykly.conf"
@@ -48,7 +48,7 @@ class TestOdczytow(PodstawaKonfiguracji):
         self.assertEqual(self.wykonaj("plik", {"sciezka": f"{KATALOG}/rules/tylko-server.conf"})["miejsca"], [])
         miejsca = self.wykonaj("plik", {"sciezka": f"{KATALOG}/skrypty/uruchom.sh"})["miejsca"]
         self.assertEqual(miejsca, [{"plik_na_serwerze": f"{self.zywe}/skrypty/uruchom.sh", "tryb": "dowiazanie"}])
-        sudoers = self.wykonaj("plik", {"sciezka": f"{KATALOG}/accounts/sudoers.d/admin"})
+        sudoers = self.wykonaj("plik", {"sciezka": PLIK_SUDOERS})
         self.assertEqual([r["rodzaj"] for r in sudoers["ryzyka"]], ["krytyczny"])
         self.assertEqual(self.wykonaj("plik", {"sciezka": f"{KATALOG}/rules/dane.json"})["miejsca"], [])
         self.assertEqual(self.wykonaj("plik", {"sciezka": "README.md"})["katalog"], None)
@@ -222,18 +222,18 @@ class TestZapisu(PodstawaKonfiguracji):
         self.assertEqual(self.odczytaj(ZYWY), "a=2\n")
 
     def test_plik_krytyczny_przechodzi_sprawdzenie_programem_przed_zapisem(self) -> None:
-        sciezka = f"{KATALOG}/accounts/sudoers.d/admin"
+        sciezka = PLIK_SUDOERS
         wersja = self.wykonaj("plik", {"sciezka": sciezka})["zmieniono_ns"]
         parametry = {"sciezka": sciezka, "komunikat": "Sudoers", "zmieniono_ns": wersja}
-        self.assertEqual(self.wykonaj("zapisz", parametry, "admin ALL=(ALL) ALL\n")["status"], "wymaga-potwierdzenia")
+        self.assertEqual(self.wykonaj("zapisz", parametry, SUDOERS_ZMIENIONY)["status"], "wymaga-potwierdzenia")
         with mock.patch.object(eksplorator, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "visudo odrzucił zmianę")) as sprawdz:
             with self.assertRaises(BladPliku) as k:
                 self.wykonaj("zapisz", {**parametry, "potwierdzam": sciezka}, "zepsute\n")
         self.assertEqual(k.exception.kod, "walidacja-nieudana")
-        sprawdz.assert_called_once_with("sudoers", "/etc/sudoers.d/admin", b"zepsute\n")
-        self.assertEqual(self.odczytaj(sciezka), "admin ALL=(ALL) NOPASSWD: ALL\n")
+        sprawdz.assert_called_once_with("sudoers", f"/etc/sudoers.d/{KONTO_WLASCICIELA}", b"zepsute\n")
+        self.assertEqual(self.odczytaj(sciezka), SUDOERS_TRESC)
         with mock.patch.object(eksplorator, "_sprawdz_krytyczny") as sprawdz:
-            wynik = self.wykonaj("zapisz", {**parametry, "potwierdzam": sciezka}, "admin ALL=(ALL) ALL\n")
+            wynik = self.wykonaj("zapisz", {**parametry, "potwierdzam": sciezka}, SUDOERS_ZMIENIONY)
         self.assertEqual(wynik["status"], "zapisano")
         sprawdz.assert_called_once()
 
@@ -504,14 +504,14 @@ class TestCofania(PodstawaKonfiguracji):
         przed = self.git("rev-parse", "HEAD")
         self.assertEqual(self.kod("cofnij", {"rewizja": przed}), "walidacja-nieudana")
         self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.odczytaj(dane)), (przed, "", '{"a": 2}\n'))
-        sudoers = f"{KATALOG}/accounts/sudoers.d/admin"
-        self.zapisz_plik(sudoers, "admin ALL=(ALL) ALL\n")
+        sudoers = PLIK_SUDOERS
+        self.zapisz_plik(sudoers, SUDOERS_ZMIENIONY)
         self.git("commit", "-q", "-am", "Sudoers")
         przed = self.git("rev-parse", "HEAD")
         with mock.patch.object(eksplorator, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "visudo odrzucił zmianę")) as sprawdz:
             self.assertEqual(self.kod("cofnij", {"rewizja": przed, "potwierdzam": przed}), "walidacja-nieudana")
-        sprawdz.assert_called_once_with("sudoers", "/etc/sudoers.d/admin", b"admin ALL=(ALL) NOPASSWD: ALL\n")
-        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.odczytaj(sudoers)), (przed, "", "admin ALL=(ALL) ALL\n"))
+        sprawdz.assert_called_once_with("sudoers", f"/etc/sudoers.d/{KONTO_WLASCICIELA}", SUDOERS_TRESC.encode("utf-8"))
+        self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.odczytaj(sudoers)), (przed, "", SUDOERS_ZMIENIONY))
 
     def test_cofniecie_z_wdrozeniem_odmawia_przy_zbyt_wielu_plikach_przed_zmiana(self) -> None:
         for numer in range(wdrozenie_konfiguracji.MAKS_OBSZAROW + 1):

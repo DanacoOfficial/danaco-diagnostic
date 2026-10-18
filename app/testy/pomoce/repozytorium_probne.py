@@ -16,6 +16,11 @@ from ..podstawa import PrzypadekZKatalogiem
 
 AUTOR = git_repozytorium.Autor("Danaco Admin", "wlasciciel@example.pl")
 KATALOG = "danaco-server-config"
+# Plik sudoers konta właściciela w katalogu `accounts/sudoers.d`: plik krytyczny, który przed zapisem sprawdza `visudo` (konto nie musi istnieć w systemie testów).
+KONTO_WLASCICIELA = "danaco-official"
+PLIK_SUDOERS = f"{KATALOG}/accounts/sudoers.d/{KONTO_WLASCICIELA}"
+SUDOERS_TRESC = f"{KONTO_WLASCICIELA} ALL=(ALL) NOPASSWD: ALL\n"
+SUDOERS_ZMIENIONY = f"{KONTO_WLASCICIELA} ALL=(ALL) ALL\n"
 SKRYPT_WDROZENIA = """#!/bin/bash
 echo "wdroz $*"
 [ ! -e "$(dirname "$0")/niech-sie-nie-uda" ] || exit 3
@@ -53,7 +58,7 @@ class PrzypadekZRepozytorium(PrzypadekZKatalogiem):
             "# serwer\tplik w repozytorium\tplik na serwerze\ttryb",
             f"nexus\trules/zywy.conf\t{self.zywe}/zywy.conf\tdowiazanie",
             "nexus\tsystemd/x.service\t/etc/systemd/system/x.service\tkopia",
-            "nexus\taccounts/sudoers.d/admin\t/etc/sudoers.d/admin\tkopia",
+            f"nexus\taccounts/sudoers.d/{KONTO_WLASCICIELA}\t/etc/sudoers.d/{KONTO_WLASCICIELA}\tkopia",
             f"server\trules/tylko-server.conf\t{self.zywe}/ts.conf\tdowiazanie",
             f"*\tskrypty\t{self.zywe}/skrypty\tdowiazanie", ""]))
         self.zapisz_plik(f"{KATALOG}/deploy/danaco-config-deploy", SKRYPT_WDROZENIA, tryb=0o755)
@@ -63,7 +68,7 @@ class PrzypadekZRepozytorium(PrzypadekZKatalogiem):
         self.zapisz_plik(f"{KATALOG}/rules/zwykly.conf", "x=1\ny=2\nz=3\n")
         self.zapisz_plik(f"{KATALOG}/rules/dane.json", '{"a": 1}\n')
         self.zapisz_plik(f"{KATALOG}/systemd/x.service", "[Unit]\nDescription=x\n")
-        self.zapisz_plik(f"{KATALOG}/accounts/sudoers.d/admin", "admin ALL=(ALL) NOPASSWD: ALL\n")
+        self.zapisz_plik(PLIK_SUDOERS, SUDOERS_TRESC)
         self.zapisz_plik(f"{KATALOG}/skrypty/uruchom.sh", "#!/bin/bash\necho ok\n", tryb=0o755)
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "Pierwsza rewizja")
