@@ -1,3 +1,6 @@
+# Szablon jednostki usługi dla serwera instalowanego z tego repozytorium (np. dodanego ze strony). Na serwerze z klonem danaco-config
+# (wykaz deploy/manifest.tsv) źródłem prawdy jest jednostka z danaco-config, a instalator tego pliku wtedy nie nadpisuje: zmiana tutaj
+# nie dociera na taki serwer, dopóki nie trafi także do danaco-config.
 [Unit]
 Description=danaco-diagnostic: diagnostyka serwera (stan, strona, naprawy, pliki)
 Documentation=file:@WYJSCIE@/README.md
@@ -11,6 +14,8 @@ NotifyAccess=main
 ExecStart=/usr/local/sbin/danaco-diagnostic usluga
 Restart=always
 RestartSec=5
+# Usługa zgłasza się watchdogowi co 10 s, dopóki próbka stanu postępuje, i przestaje po 120 s bez postępu: WatchdogSec 90 s plus do 120 s
+# bez postępu zgłaszanego przez usługę to restart po ok. 3,5 min od zawieszenia.
 WatchdogSec=90
 # Zatrzymanie odmontowuje punkt kopii (do 30 s, `usluga.LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S`) po zakończeniu wątków (do 5 s); krótszy limit
 # zabijałby usługę w trakcie odmontowania i zostawiałby montowanie kopii bez opiekuna.

@@ -20,7 +20,6 @@ a29808c4ae25bf4a3bd2aded7aebf6a3321bdf04:app/testy/test_oczyszczanie.py:generic-
 add79831859bab99809c689feab8314b265cf9a9:app/testy/przegladarka/scenariusze.cjs:generic-api-key:575
 b68af4d3f77e486472a521da13bcdde898f8ccfe:app/testy/test_orders.py:generic-api-key:204
 b68af4d3f77e486472a521da13bcdde898f8ccfe:app/testy/test_orders.py:generic-api-key:69
-c32879ae3a9b3158c28686df3215205cd897a39b:diagnostyka/app/testy/test_oczyszczanie.py:aws-access-token:42
 c546dda0f774720399ffa1a1b6eb5f5c33755b8b:app/testy/test_odwiedziny_zbieranie.py:jwt:45
 e833bb1272b6f408ca87de3685504dd755686ce0:app/testy/test_asystent.py:generic-api-key:704
 efa0a28702d09dd885d6df1838ba2c6c85799225:app/testy/test_zadania_szczegoly.py:generic-api-key:128
