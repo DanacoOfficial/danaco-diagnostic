@@ -85,21 +85,23 @@ class Odwiedziny:
             self._baza.zamknij()
             self._baza = None
 
+    def _co_ile_s(self) -> float:
+        """Odstęp obiegu czytany z żywych ustawień przy każdym obiegu, żeby przeładowanie ustawień działało bez restartu wątku."""
+        return self._ustawienia().odwiedziny.co_ile_s
+
     def _petla(self) -> None:
-        ustawienia = self._ustawienia()
         while not self._zatrzymaj.is_set():
             poczatek = time.monotonic()
             self._krok("zbieranie", lambda: self._zbieracz.cykl() if self._zbieracz is not None else None)
             if self._pobieranie_gsc is not None:
                 self._krok("search-console", self._krok_gsc)
-            self._zatrzymaj.wait(max(1.0, ustawienia.odwiedziny.co_ile_s - (time.monotonic() - poczatek)))
+            self._zatrzymaj.wait(max(1.0, self._co_ile_s() - (time.monotonic() - poczatek)))
 
     def _petla_geolokalizacji(self) -> None:
-        ustawienia = self._ustawienia()
-        aktualizacja = AktualizacjaGeolokalizacji(ustawienia.katalog_odwiedzin / "geo", zegar=self._zegar)
+        aktualizacja = AktualizacjaGeolokalizacji(self._ustawienia().katalog_odwiedzin / "geo", zegar=self._zegar)
         while not self._zatrzymaj.is_set():
             self._krok("geolokalizacja", aktualizacja.aktualizuj)
-            self._zatrzymaj.wait(max(1.0, ustawienia.odwiedziny.co_ile_s))
+            self._zatrzymaj.wait(max(1.0, self._co_ile_s()))
 
     def _krok_gsc(self) -> None:
         if self._pobieranie_gsc is not None and self._pobieranie_gsc.potrzebne():
@@ -227,11 +229,11 @@ class Odwiedziny:
 def wykonaj_na_bazie(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, Any], teraz: float) -> dict[str, Any]:
     """Zapytanie do bazy odwiedzin tego serwera w osobnym połączeniu tylko do odczytu."""
     if not ustawienia.odwiedziny.wlaczone:
-        return pusty_wynik_dla(ustawienia, nazwa, parametry, "Zbieranie odwiedzin jest wyłączone na tym serwerze.")
+        return pusty_wynik_dla(ustawienia, nazwa, parametry, "Zbieranie odwiedzin jest wyłączone na tym serwerze.", teraz)
     try:
         polaczenie = polaczenie_odczytu(ustawienia.katalog_odwiedzin / NAZWA_BAZY)
     except FileNotFoundError:
-        return pusty_wynik_dla(ustawienia, nazwa, parametry, "Baza odwiedzin dopiero powstaje.")
+        return pusty_wynik_dla(ustawienia, nazwa, parametry, "Baza odwiedzin dopiero powstaje.", teraz)
     try:
         if nazwa == "przeglad":
             return zapytania.przeglad(
@@ -255,14 +257,15 @@ def wykonaj_na_bazie(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, An
     raise BladAkcji("nie-ma", "Nie ma takiego zestawienia.")
 
 
-def pusty_wynik_dla(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, Any], powod: str) -> dict[str, Any]:
+def pusty_wynik_dla(ustawienia: Ustawienia, nazwa: str, parametry: dict[str, Any], powod: str, teraz: float) -> dict[str, Any]:
+    """Pusty wynik zestawienia w kształcie zwykłej odpowiedzi; okres liczony od `teraz` (zegar usługi), nie od zegara ściennego."""
     if nazwa == "google":
         return {"ok": True, "wlasciwosci": [], "blad": None, "od": parametry.get("od"), "do": parametry.get("do"), "razem": None, "szereg": [], "listy": {}, "powod": powod}
     if nazwa == "wizyta":
         raise BladAkcji("nie-ma", "Tej wizyty nie ma w bazie.")
     if nazwa == "witryny":
         return zapytania.puste_witryny(ustawienia.serwer, powod)
-    normalne = zapytania.normalizuj(parametry, time.time())
+    normalne = zapytania.normalizuj(parametry, teraz)
     if nazwa == "teraz":
         return zapytania.puste_teraz(powod)
     return zapytania.pusty_przeglad(normalne["od"], normalne["do"], powod) if nazwa == "przeglad" else zapytania.puste_wizyty(powod)
