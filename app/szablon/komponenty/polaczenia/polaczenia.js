@@ -21,7 +21,7 @@ const STANY_POLACZEN = { ok: ["ok", "Działa"], uwaga: ["uwaga", "Nie odpowiada"
 const ostatnieNaprawyPolaczen = new Map();
 
 OPISY.kolumny.polaczenia = {
-  polaczenie: "Pod nazwą: grupa i cel połączenia (konto i serwer, adres albo usługa i port). Co jest sprawdzane: SSH i sieć prywatna do drugiego serwera, tunel, komputer właściciela, usługi sieciowe tego serwera i Danaco Too.",
+  polaczenie: "Pod nazwą: grupa i cel połączenia (konto i serwer, adres albo usługa i port). Co jest sprawdzane: SSH i sieć prywatna do pozostałych serwerów, tunel, komputer właściciela, usługi sieciowe tego serwera i Danaco Too.",
   stan: "Wynik ostatniego testu: działa, nie odpowiada (do decyzji, bez automatu) albo nie działa.",
   wynik: "Co zwrócił test: opis odpowiedzi albo błędu (bez haseł i tokenów).",
   czas: "Ile trwał test połączenia.",
@@ -32,13 +32,13 @@ OPISY.kolumny.polaczenia = {
 function kontekstNaprawyPolaczen(serwer, p) {
   const jedno = !!p;
   return {
-    serwer, akcja: AKCJA_NAPRAWY_POLACZEN, cel: jedno ? { polaczenie: p.id } : {}, kicker: "Połączenia",
+    serwer, akcja: AKCJA_NAPRAWY_POLACZEN, cel: jedno ? { polaczenie: p.id } : {}, nadtytul: "Połączenia",
     tytul: jedno ? "Naprawić połączenie: " + p.nazwa + "?" : "Naprawić niedziałające połączenia?", przycisk: jedno ? "Napraw" : "Napraw wszystkie",
     fakty: [["Serwer", serwer]].concat(jedno ? [["Połączenie", p.nazwa], ["Wynik testu", p.wynik]] : []),
     coSieStanie: ["Usługa testuje połączenia jeszcze raz, naprawia niedziałające naprawą z zamkniętej listy i testuje je ponownie.", "Dziennik kroków pokaże się po wykonaniu i trafi do dziennika napraw."],
     ryzyko: { poziom: jedno && p.naprawa ? p.naprawa.ryzyko : "srednie", powod: "Restart tunelu albo usługi przerywa na kilka sekund jej połączenia." },
     cofniecie: "Restartów nie trzeba cofać; przywrócone klucze i ustawienia SSH pochodzą ze wzorca dostępu.", ostrzezenia: [],
-    tytulSukcesu: "Naprawa połączeń wykonana",
+    tytulSukcesu: "Naprawa połączeń wykonana", tytulBledu: "Naprawa połączeń się nie udała",
     poSukcesie: (dane) => { ostatnieNaprawyPolaczen.set(serwer, { czas: new Date().toISOString(), komunikat: dane.komunikat, wiersze: tablica(dane.wiersze) }); testujPolaczenia(serwer, true); },
   };
 }
@@ -104,9 +104,9 @@ export function trescPolaczenia(ctx) {
     ],
     tresc: [notatkaNapraw(ctx),
       blok({ klucz: "polaczenia", tytul: "Połączenia", klasaTytulu: "k-tytul-karty", akcja: przyciski,
-        podtytul: "Test na żywo: SSH i sieć prywatna do drugiego serwera, tunel, komputer właściciela, serwer SSH, DNS, GitHub, Caddy i Danaco Too (API i WebSocket)." +
+        podtytul: "Test na żywo: SSH i sieć prywatna do pozostałych serwerów, tunel, komputer właściciela, serwer SSH, DNS, GitHub, Caddy i Danaco Too (API i WebSocket)." +
           (w.dane && w.dane.sprawdzono ? " Sprawdzono: " + dataGodzina(w.dane.sprawdzono) + "." : "") },
-      w.blad ? komunikat("krytyczne", "Test się nie udał: " + w.blad + (ctx.nazwa ? " Gdy serwer " + ctx.nazwa + " nie odpowiada, otwórz panel na drugim serwerze." : "")) : null,
+      w.blad ? komunikat("krytyczne", "Test się nie udał: " + w.blad + (ctx.nazwa ? " Gdy serwer " + ctx.nazwa + " nie odpowiada, otwórz stronę na innym serwerze Danaco." : "")) : null,
       zle.length && !doNaprawy.length ? komunikat("uwaga", "Niedziałające połączenia nie mają automatycznej naprawy — rada jest w kolumnie Naprawa.") : null,
       tabelaPolaczen),
       dziennikNaprawyPolaczen(ctx.nazwa)],

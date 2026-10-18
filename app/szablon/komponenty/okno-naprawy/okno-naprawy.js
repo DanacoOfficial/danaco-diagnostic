@@ -89,8 +89,31 @@ export function kontekstZatrzymajMaszyne(strefa, x, serwer) {
   };
 }
 
-/* ---------- Okno potwierdzenia naprawy ---------- */
+/* ---------- Okno potwierdzenia naprawy (i innych działań przez okno skutków) ----------
+   Kontekst bez nadtytułu to naprawa z zamkniętej listy (nadtytuł „Naprawa”, tytuły wyniku „Naprawa wykonana”/„Naprawa się nie udała”).
+   Kontekst z własnym nadtytułem (`nadtytul`, dawniej `kicker`) — Danaco Config, Dostępy, paleta poleceń — dostaje tytuły neutralne („Wykonano”/
+   „Nie udało się”), chyba że poda `tytulSukcesu`/`tytulBledu` (decyzja D-33). Prefiks obiektu krytycznego pochodzi z zaplecza (`krytyczne.py`). */
 const PREFIKS_KRYTYCZNEGO = "Obiekt krytyczny dla serwera. ";
+const NADTYTUL_NAPRAWY = "Naprawa";
+
+function nadtytulOkna(k) {
+  return (k && (k.nadtytul || k.kicker)) || NADTYTUL_NAPRAWY;
+}
+
+function toNaprawa(k) {
+  return nadtytulOkna(k) === NADTYTUL_NAPRAWY;
+}
+
+const TEKSTY_OKNA = {
+  naprawa: { przygotowanie: "Przygotowuję naprawę i opisuję jej skutki…", wykonywanie: "Wykonuję naprawę. To może potrwać do kilkunastu sekund…", sukces: "Naprawa została wykonana.",
+    dziennik: "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę.", tytulSukcesu: "Naprawa wykonana", tytulBledu: "Naprawa się nie udała" },
+  dzialanie: { przygotowanie: "Przygotowuję to działanie i opisuję jego skutki…", wykonywanie: "Wykonuję działanie. To może potrwać do kilkunastu sekund…", sukces: "Działanie zostało wykonane.",
+    dziennik: "Wpis o tym działaniu trafił do dziennika. Stan serwerów odświeży się za chwilę.", tytulSukcesu: "Wykonano", tytulBledu: "Nie udało się" },
+};
+
+function tekstyOkna(k) {
+  return toNaprawa(k) ? TEKSTY_OKNA.naprawa : TEKSTY_OKNA.dzialanie;
+}
 export const oknoAkcji = id("okno-akcji");
 
 export const OKNO = { kontekst: null, odpowiedz: null, zajete: false, wywolujacy: null, odliczanie: 0, wygasaO: 0, numer: 0 };
@@ -159,7 +182,7 @@ const ETYKIETY_ODWRACALNOSCI = { nie: "Nie", czesciowo: "Częściowo", tak: "Tak
 const ETYKIETY_SZCZEGOLOW = {
   dostepne_przed_b: "Pamięć dostępna przed", dostepne_po_b: "Pamięć dostępna po", podreczna_przed_b: "Pamięć podręczna przed", podreczna_po_b: "Pamięć podręczna po",
   sygnal: "Sposób zakończenia", czas_s: "Czas", jednostka: "Usługa", stan: "Stan po zmianie", pod_stan: "Stan szczegółowy", strefa: "Strefa", gniazdo: "Gniazdo", za_s: "Ponowne uruchomienie za",
-  commit: "Zatwierdzenie", zlozono: "Złożono konfigurację", opublikowano: "Wypchnięto do repozytorium", powod: "Powód", komunikat_skladania: "Wynik składania", skladanie: "Wynik składania", wersja: "Wersja",
+  commit: "Zatwierdzenie", zlozono: "Złożono konfigurację", opublikowano: "Wysłano do repozytorium", powod: "Powód", komunikat_skladania: "Wynik składania", skladanie: "Wynik składania", wersja: "Wersja",
   grupy: "Grupy", zakonczone: "Zakończone procesy", po_prosbie: "Po prośbie o zakończenie", silowo: "Zakończone siłą", nadal_dzialaja: "Nadal działają", pominiete: "Pominięte", naprawione: "Naprawione połączenia", bez_poprawy: "Bez poprawy",
 };
 
@@ -181,22 +204,24 @@ function wartoscSzczegolu(klucz, v) {
 
 function naglowekOkna(tytul) {
   const k = OKNO.kontekst;
+  // Tytuł z `tabindex=-1` dostaje fokus po przygotowaniu: Enter nie wykona naprawy, zanim właściciel przeczyta skutki (decyzja D-34).
   return h("div", { klasa: "okno-naglowek" },
-    h("div", null, h("p", { klasa: "k-kicker" }, (k && k.kicker || "Naprawa") + " · " + (k ? k.serwer : "")), h("h2", { id: "okno-akcji-tytul" }, tytul)),
+    h("div", null, h("p", { klasa: "k-kicker" }, nadtytulOkna(k) + " · " + (k ? k.serwer : "")), h("h2", { id: "okno-akcji-tytul", tabindex: "-1" }, tytul)),
     przyciskZamknieciaOkna());
 }
 
 function rysujOkno(faza, dane) {
   const k = OKNO.kontekst;
   const odp = OKNO.odpowiedz;
+  const teksty = tekstyOkna(k);
   zatrzymajOdliczanie();
   oknoAkcji.setAttribute("aria-busy", faza === "przygotowanie" || faza === "wykonywanie" ? "true" : "false");
-  const tytulFazy = { sukces: k.tytulSukcesu || "Naprawa wykonana", blad: k.tytulBledu || "Naprawa się nie udała", wygaslo: "Czas na potwierdzenie minął", zakonczony: "Proces już się zakończył" }[faza] || k.tytul;
+  const tytulFazy = { sukces: k.tytulSukcesu || teksty.tytulSukcesu, blad: k.tytulBledu || teksty.tytulBledu, wygaslo: "Czas na potwierdzenie minął", zakonczony: "Proces już się zakończył" }[faza] || k.tytul;
   const naglowek = naglowekOkna(tytulFazy);
   let tresc;
   let stopka;
   if (faza === "przygotowanie") {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Przygotowuję naprawę i opisuję jej skutki…"));
+    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), teksty.przygotowanie));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijOkno, opis: OPISY.przyciski.anuluj }, "Anuluj"));
   } else if (faza === "gotowe") {
     const poziom = poziomRyzyka(odp, k);
@@ -236,15 +261,15 @@ function rysujOkno(faza, dane) {
     uruchomOdliczanie();
     return;
   } else if (faza === "wykonywanie") {
-    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wykonuję naprawę. To może potrwać do kilkunastu sekund…"));
-    stopka = h("div", { klasa: "okno-stopka" }, h("span", { klasa: "okno-odliczanie" }, "Nie zamykaj tego okna, dopóki naprawa się nie skończy."));
+    tresc = h("div", { klasa: "okno-tresc" }, h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), teksty.wykonywanie));
+    stopka = h("div", { klasa: "okno-stopka" }, h("span", { klasa: "okno-odliczanie" }, toNaprawa(k) ? "Nie zamykaj tego okna, dopóki naprawa się nie skończy." : "Nie zamykaj tego okna, dopóki działanie się nie skończy."));
   } else if (faza === "sukces") {
     const szczegoly = dane && dane.szczegoly && typeof dane.szczegoly === "object" && !Array.isArray(dane.szczegoly) ? dane.szczegoly : null;
     tresc = h("div", { klasa: "okno-tresc" },
-      h("p", { klasa: "okno-sukces", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : "Naprawa została wykonana.")),
+      h("p", { klasa: "okno-sukces", rola: "status" }, ikona("ok"), h("span", null, dane && dane.komunikat ? dane.komunikat : teksty.sukces)),
       szczegoly ? opisSzczegolow(szczegoly) : null,
       tablica(dane && dane.wiersze).length ? h("ul", { klasa: "pomoc-proste" }, tablica(dane.wiersze).map((t) => h("li", null, String(t)))) : null,
-      h("p", { klasa: "przyciszone" }, "Wpis o tej naprawie trafił do dziennika. Stan serwerów odświeży się za chwilę."),
+      h("p", { klasa: "przyciszone" }, teksty.dziennik),
       nastepneKroki(dane));
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   } else if (faza === "zakonczony") {
@@ -267,7 +292,7 @@ function rysujOkno(faza, dane) {
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));
 }
 
-/* Kontekst może podać `nastepne(dane)`: kroki, które wynikają z wykonanej naprawy (np. wdrożenie zmiany na drugim serwerze). Każdy idzie tą samą drogą przygotowania i potwierdzenia. */
+/* Kontekst może podać `nastepne(dane)`: kroki, które wynikają z wykonanej naprawy (np. wdrożenie zmiany na innym serwerze). Każdy idzie tą samą drogą przygotowania i potwierdzenia. */
 function nastepneKroki(dane) {
   const k = OKNO.kontekst;
   const kroki = k && typeof k.nastepne === "function" ? tablica(k.nastepne(dane)) : [];
@@ -324,7 +349,7 @@ export function bladZOdpowiedzi(odp) {
       dziennik: tablica(d.dziennik).filter((w) => typeof w === "string" && w),
     };
   }
-  return { komunikat: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie.", pomoc: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." };
+  return { komunikat: "Usługa diagnostyki zwróciła odpowiedź, której strona nie rozumie.", pomoc: "Odśwież stronę. Jeśli problem wraca, sprawdź dziennik usługi diagnostyki." };
 }
 
 function trescPrzygotowania(k) {
@@ -344,8 +369,9 @@ async function przygotujAkcje() {
   if (odp.siec && odp.dane && odp.dane.ok === true && typeof odp.dane.token === "string") {
     OKNO.odpowiedz = odp.dane;
     rysujOkno("gotowe");
-    const pole = id("okno-wykonaj");
-    if (pole) pole.focus();
+    // Fokus na tytule, nie na „Wykonaj”: Enter zaraz po otwarciu okna nie wykonuje naprawy bez przeczytania skutków; „Wykonaj” jest osiągalny Tabem (D-34).
+    const tytul = id("okno-akcji-tytul");
+    if (tytul) tytul.focus();
     return;
   }
   const b = bladZOdpowiedzi(odp);
@@ -356,7 +382,7 @@ async function przygotujAkcje() {
   if (przycisk) przycisk.focus();
 }
 
-// Proces z listy zdążył zakończyć się sam (stan drugiego serwera to migawka starsza o ponad minutę): nie ma czego naprawiać, więc okno
+// Proces z listy zdążył zakończyć się sam (stan sąsiada to migawka starsza o ponad minutę): nie ma czego naprawiać, więc okno
 // mówi to wprost, proces znika od razu z list, a stan i lista procesów odświeżają się natychmiast.
 function procesJuzZakonczony(b) {
   const k = OKNO.kontekst;
@@ -396,14 +422,15 @@ async function wykonajAkcje() {
     if (OKNO.kontekst && typeof OKNO.kontekst.poSukcesie === "function") OKNO.kontekst.poSukcesie(odp.dane);
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
-    powiadom(odp.dane.komunikat || "Naprawa została wykonana.", "ok");
-    // „Zapisz i wdróż na oba” (`laczDalej`): po udanym zapisie od razu otwiera okno pierwszego następnego kroku (wdrożenie na drugim serwerze), bez klikania w wynik.
+    powiadom(odp.dane.komunikat || teksty.sukces, "ok");
+    // „Zapisz i wdróż na oba” (`laczDalej`): po udanym zapisie od razu otwiera okno pierwszego następnego kroku (wdrożenie na pozostałych serwerach), bez klikania w wynik.
     const dalej = OKNO.kontekst && OKNO.kontekst.laczDalej && typeof OKNO.kontekst.nastepne === "function" ? tablica(OKNO.kontekst.nastepne(odp.dane)) : [];
     if (dalej.length) {
       oknoAkcji.addEventListener("close", () => dalej[0].dziala(), { once: true });
       zamknijOkno();
     }
-    // Serwer zebrał nowy stan przed odpowiedzią, więc widok pobiera go od razu; dwa późniejsze odczyty łapią zmiany, które ustalają się z opóźnieniem.
+    // Usługa zaczyna zbierać nowy stan zaraz po akcji (odpowiedź na nią nie czeka na próbkę), więc widok odczytuje stan od razu i jeszcze dwa razy później,
+    // gdy próbka jest już gotowa, a zmiany ustalające się z opóźnieniem — widoczne.
     cyklTeraz();
     setTimeout(() => cyklTeraz(), 1500);
     setTimeout(() => cyklTeraz(), 6000);

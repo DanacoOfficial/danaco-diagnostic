@@ -75,6 +75,12 @@ async function scenariuszPolaczen(przegladarka) {
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const tekstOkna = await okno.innerText();
   wynik("napraw wszystkie: okno skutków z ryzykiem, cofnięciem i listą napraw", /Naprawić 2 połączenia/.test(tekstOkna) && /Ryzyko średnie/i.test(tekstOkna) && /Czy można cofnąć/i.test(tekstOkna) && /Tunel danaco-vrack/.test(tekstOkna), tekstOkna.replace(/\s+/g, " ").slice(0, 1500));
+  // Fokus po przygotowaniu na tytule okna (D-34): Enter zaraz po otwarciu nie wykonuje naprawy; „Wykonaj” jest osiągalny Tabem.
+  const aktywny = await strona.evaluate(() => document.activeElement && document.activeElement.id);
+  wynik("napraw wszystkie: fokus po przygotowaniu na tytule okna, nie na „Wykonaj”", aktywny === "okno-akcji-tytul" && (await licznik()).narzedzia.wykonania === 0, String(aktywny));
+  await strona.keyboard.press("Enter");
+  wynik("napraw wszystkie: Enter na tytule nie wykonuje naprawy", (await licznik()).narzedzia.wykonania === 0 && (await okno.locator("#okno-wykonaj").count()) === 1);
+  await okno.locator("#okno-wykonaj").focus();
   const cele = (await licznik()).narzedzia.przygotowania;
   wynik("napraw wszystkie: przygotowanie bez celu (wszystkie)", cele.length === 1 && JSON.stringify(cele[0]) === "{}", JSON.stringify(cele));
   await okno.locator("#okno-wykonaj").click();
@@ -164,7 +170,7 @@ async function scenariuszDostepow(przegladarka) {
   await zastosuj.waitFor({ timeout: 8000 });
   const pasek = strona.getByRole("region", { name: "Zmiany dostępów" });
   const tekstPaska = (await pasek.innerText()) + (await pasek.textContent());
-  wynik("dostępy: pasek zmian pokazuje liczbę zmian, ryzyko i skutki", /3 zmiany/.test(tekstPaska) && /ryzyko wysokie/.test(tekstPaska) && /do wygenerowania na danaco-nexus/.test(tekstPaska), tekstPaska.replace(/\s+/g, " ").slice(0, 300));
+  wynik("dostępy: pasek zmian pokazuje liczbę zmian, ryzyko i skutki", /3 zmiany/.test(tekstPaska) && /Ryzyko: wysokie/.test(tekstPaska) && !/ryzyko wysokie/.test(tekstPaska) && /do wygenerowania na danaco-nexus/.test(tekstPaska), tekstPaska.replace(/\s+/g, " ").slice(0, 300));
   await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
   await zrzut(strona, "dostepy-zmiany");
   await zastosuj.click();

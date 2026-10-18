@@ -75,16 +75,16 @@ const NAZWY_AKCJI = {
   "usun-katalog": "Usunięcie katalogu do kosza",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
-  "run-order": "Zlecenie w kolejce silnika", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
+  "run-order": "Zlecenie w kolejce Code CLI", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
   "message-agent": "Wiadomość do agenta", "stop-all-agents": "Zatrzymanie agentów",
-  "release-prepare": "Przygotowanie wersji do wydania", "release-run": "Wydanie wersji na produkcję", "release-rollback": "Cofnięcie produkcji do poprzedniej wersji", "push-main": "Push main do GitHuba", "releases-check": "Kontrola gotowości wydania",
+  "release-prepare": "Przygotowanie wersji do wydania", "release-run": "Wydanie wersji na produkcję", "release-rollback": "Cofnięcie produkcji do poprzedniej wersji", "push-main": "Wysłanie gałęzi main do GitHuba", "releases-check": "Kontrola gotowości wydania",
   "zablokuj-adres-w-zaporze": "Zablokowanie adresu w zaporze", "zdejmij-blokade-fail2ban": "Zdjęcie blokady Fail2ban", "dodaj-klucz-ssh": "Dodanie klucza SSH",
   "usun-konto": "Usunięcie konta", "ustaw-haslo-konta": "Ustawienie hasła konta",
   "config-podglad": "Podgląd konfiguracji miejsca", "zapisz-konfiguracje-miejsca": "Zapis konfiguracji miejsca", "cofnij-zmiane-konfiguracji": "Cofnięcie zmiany konfiguracji",
   "opublikuj-konfiguracje": "Publikacja konfiguracji", "wdroz-konfiguracje-miejsca": "Wdrożenie konfiguracji miejsca",
   "config-podglad-zasobu": "Podgląd zmiany instrukcji, narzędzi albo polityki", "zapisz-zasob-konfiguracji": "Zapis zmiany instrukcji, narzędzi, polityki albo nowego miejsca", "wdroz-polityke-serwera": "Wdrożenie polityki serwera", "zastosuj-zmienne-danaco": "Zastosowanie zmiennych Danaco (pobranie i proxy kont modelu)",
-  "model-account-reveal": "Odsłonięcie tokenu konta modelu", "model-account-token-set": "Zapis nowego tokenu konta modelu (we wszystkich kopiach na obu serwerach)", "model-account-check": "Pomiar kont modelu na żądanie", "model-account-oauth-start": "Rozpoczęcie logowania OAuth po nowy token konta modelu", "model-account-oauth-finish": "Nowy token konta modelu przez logowanie OAuth (zapis w kopiach na obu serwerach)",
-  "rules-kill-switch": "Wyłącznik awaryjny reguł hooków", "rule-resume": "Wznowienie reguły hooków", "config-hooki-validate": "Walidacja reguł hooków", "config-hooki-trial": "Próba reguły hooków na zdarzeniu", "config-hooki-trial-24h": "Próba reguły hooków na transkryptach 24 h",
+  "model-account-reveal": "Odsłonięcie klucza dostępu konta modelu", "model-account-token-set": "Zapis nowego klucza dostępu konta modelu (we wszystkich kopiach na serwerach)", "model-account-check": "Pomiar kont modelu na żądanie", "model-account-oauth-start": "Rozpoczęcie logowania do subskrypcji po nowy klucz dostępu konta modelu", "model-account-oauth-finish": "Nowy klucz dostępu konta modelu z logowania do subskrypcji (zapis w kopiach na serwerach)",
+  "rules-kill-switch": "Wyłącznik awaryjny reguł hooków", "rule-resume": "Wznowienie reguły hooków", "config-hooki-validate": "Sprawdzenie reguł hooków", "config-hooki-trial": "Próba reguły hooków na zdarzeniu", "config-hooki-trial-24h": "Próba reguły hooków na transkryptach 24 h",
   "wroc-wersje-code-cli": "Powrót do poprzedniej wersji Code CLI", "przypnij-wersje-code-cli": "Przypięcie wersji Code CLI",
   "zapisz-dostepy": "Zapis konfiguracji dostępów (konta, klucze, terminal, asystent)", "wdroz-dostepy": "Wdrożenie dostępów na serwerze", "zastosuj-dostepy": "Zastosowanie dostępów (zapis i wdrożenie na serwerach po kolei)", "dostepy-klucze": "Przygotowanie kluczy SSH dostępów",
 };
@@ -105,7 +105,7 @@ const HISTORIA_NAPRAW = { otwarte: new Set(), limit: 300, limitPulpitu: 5, maksP
 
 const WYNIKI_HISTORII_NAPRAW = [["wszystkie", "Wszystkie wyniki"], ["ok", "Wykonane"], ["nieudane", "Nieudane"], ["czesciowo", "Wykonane częściowo"]];
 
-const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "potwierdzenie-niezgodne": "dawne potwierdzenie wpisem (już niewymagane)" };
+const OPISY_ODMOW_NAPRAW = { "zle-haslo": "złe hasło", "za-duzo-prob": "za dużo prób", "token-niewazny": "minął czas", "cel-zmienil-sie": "stan się zmienił", "proces-zakonczony": "proces już zakończony", "numer-przejety": "numer procesu przejął inny program", "potwierdzenie-niezgodne": "potwierdzenie niezgodne" };
 
 // Akcje plików, których cel jest na pewno plikiem albo katalogiem: tylko dla nich element ścieżki proponuje podgląd albo terminal.
 const RODZAJE_SCIEZEK_AKCJI = { "pliki-zapisz": "plik", "pliki-wyslij": "plik", "pliki-spakuj": "plik", "pliki-pobierz": "plik", "pliki-katalog": "katalog" };
@@ -202,7 +202,7 @@ function opisCelu(cel) {
   if (typeof cel.plik === "string") return cel.plik;
   if (typeof cel.alarm === "string") return opisAlarmuZIdentyfikatora(cel.alarm, cel.na);
   if (cel.jednostka) return String(cel.jednostka);
-  if (typeof cel.wiezienie === "string" && typeof cel.adres === "string") return cel.adres + " (więzienie " + cel.wiezienie + ")";
+  if (typeof cel.wiezienie === "string" && typeof cel.adres === "string") return cel.adres + " (reguła Fail2ban " + cel.wiezienie + ")";
   if (typeof cel.adres === "string") return cel.alias ? cel.adres + " (alias " + cel.alias + ")" : cel.adres;
   if (typeof cel.nazwa === "string") return cel.nazwa;
   if (cel.pid !== undefined) return "PID " + cel.pid;
@@ -371,7 +371,8 @@ function wierszeCsvNapraw(wpisy) {
 
 function zapiszCsvNapraw(f) {
   const wpisy = tablica(wpisyHistoriiNapraw());
-  const dzien = new Date().toISOString().slice(0, 10);
+  // Data w nazwie pliku w strefie wyświetlania (jak czasy w treści CSV), nie w UTC: po 22:00 plik nie dostaje wczorajszej daty.
+  const dzien = fDzien.format(Date.now());
   zapiszPlikCsv("historia-napraw-" + (f.serwer === "wszystkie" ? "wszystkie-serwery" : f.serwer) + "-" + dzien + ".csv", wierszeCsvNapraw(wpisy));
   powiadom("Zapisano " + ilosc(wpisy.length, "wpis", "wpisy", "wpisów") + " historii napraw.", "ok");
 }

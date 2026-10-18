@@ -27,7 +27,9 @@ const POZIOMY_PROBLEMU = { krytyczne: ["krytyczne", "Pilne"], uwaga: ["uwaga", "
 
 function kontekstPropozycji(p) {
   return {
-    serwer: p.serwer, akcja: p.akcja, cel: p.cel, kicker: "Centrum napraw", tytul: p.naprawa + "?", przycisk: p.naprawa,
+    serwer: p.serwer, akcja: p.akcja, cel: p.cel, nadtytul: "Centrum napraw", tytul: p.naprawa + "?", przycisk: p.naprawa,
+    // Propozycje centrum to naprawy z zamkniętej listy, więc tytuły wyniku mówią o naprawie (okno z własnym nadtytułem ma tytuły neutralne).
+    tytulSukcesu: "Naprawa wykonana", tytulBledu: "Naprawa się nie udała",
     fakty: [["Serwer", p.serwer], ["Problem", p.problem]], coSieStanie: [p.problem, "Naprawa: " + p.naprawa + "."],
     ryzyko: { poziom: p.ryzyko, powod: p.problem }, cofniecie: p.cofniecie, ostrzezenia: [],
   };

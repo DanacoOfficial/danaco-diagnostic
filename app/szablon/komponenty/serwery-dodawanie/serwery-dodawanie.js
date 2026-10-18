@@ -124,7 +124,7 @@ export function widokDodajSerwer() {
     poleSerwera("Adres IP", "adres", "off"),
     poleSerwera("Konto SSH", "konto", "username"),
     sw.blad ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "serwer-nowy|blad-formularza" }, ikona("krytyczne"), h("span", null, sw.blad)) : null,
-    h("p", null, h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "serwer-nowy|dodaj", disabled: sw.zajete ? true : null }, sw.zajete ? "Chwileczkę…" : "Dodaj serwer")));
+    h("p", null, h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "serwer-nowy|dodaj", disabled: sw.zajete ? true : null }, sw.zajete ? "Dodaję…" : "Dodaj serwer")));
   return Object.assign(naglowek, { tresc: [blok({ klucz: "dodawanie-formularz" }, formularz)] });
 }
 
@@ -170,7 +170,7 @@ export function akcjeSerwera(nazwa) {
   const otwartyTerminal = terminalSerwera(nazwa);
   const terminal = h("a", {
     klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresTerminala(nazwa), klucz: "terminal-serwera|" + nazwa,
-    opis: "Otwiera terminal na serwerze " + nazwa + " (konto z ekranu Dostępy) i samouczek podstawowych poleceń.",
+    opis: "Otwiera terminal na serwerze " + nazwa + " (konto ze strony Dostępy) i samouczek podstawowych poleceń.",
   }, ikona("terminal"), otwartyTerminal && !otwartyTerminal.zakonczony ? "Terminal (otwarty)" : "Terminal");
   if (nazwa === app.stan.zrodlo || nazwa === app.stan.serwer_akcji) return [pliki, terminal];
   const jestWylaczony = wylaczony(pobierz(app.stan, "serwery", nazwa));
