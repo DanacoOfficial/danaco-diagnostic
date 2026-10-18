@@ -605,7 +605,7 @@ async function pobierzZaznaczone(serwer, katalog, nazwy) {
 }
 
 const CZAS_POBIERANIA_PODGLADU_MS = 60000;
-export const ROZSZERZENIA_OBRAZOW =/\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+export const ROZSZERZENIA_OBRAZOW = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 async function adresPodgladu(serwer, sciezka) {
   const w = await zapytaniePlikow("/api/pliki/pobierz", { serwer, sciezka, podglad: true });

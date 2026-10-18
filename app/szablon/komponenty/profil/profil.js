@@ -92,7 +92,7 @@ function wielkoscTekstu() {
   return "100";
 }
 
-export function zastosujWielkoscTekstu(wartosc) {
+function zastosujWielkoscTekstu(wartosc) {
   const w = wartosc || wielkoscTekstu();
   document.documentElement.style.fontSize = w === "100" ? "" : w + "%";
   if (wartosc) { try { localStorage.setItem(KLUCZ_WIELKOSCI_TEKSTU, wartosc); } catch (_) { /* bez pamięci przeglądarki */ } }
