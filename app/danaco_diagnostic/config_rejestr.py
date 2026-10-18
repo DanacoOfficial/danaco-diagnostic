@@ -79,8 +79,7 @@ def git(korzen: Path, *argumenty: str) -> str | None:
 
 def katalog_miejsca_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str) -> Path:
     if uklad == UKLAD_NOWY:
-        config_git.odswiez_konta(u.danaco_config.korzen)
-        konto = config_git.katalog_konta(projekt, miejsce)
+        konto = config_git.indeks_kont(u.danaco_config.korzen).get(f"{projekt}/{miejsce}")
         if konto:
             return u.danaco_config.korzen / config_git.KATALOG_KONT / konto
     czlon = czlon_katalogu(projekt)

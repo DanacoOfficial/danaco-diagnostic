@@ -10,10 +10,14 @@ Polecenia sieciowe (`push`, `pull`) dodatkowo zastępują pomocnika poświadcze�
 
 import contextlib
 import fcntl
+import json
 import os
-import shlex
 import re
+import shlex
+import threading
+import time
 from collections.abc import Iterator
+from pathlib import Path
 
 from . import git_repozytorium
 from .eksplorator import BladPliku
@@ -33,24 +37,29 @@ USTAWIENIA_SIECI = (
 PLIK_BLOKADY = "zapis.lock"
 WZOR_COMMITU = re.compile(r"^[0-9a-f]{7,40}\Z")
 KATALOG_KONFIGURACJI = "danaco-code-cli-config"
-# Katalog miejsca w obu układach: dawnym `danaco-<projekt>/<miejsce>/` i nowym `danaco-<projekt>-config/<miejsce>/` (grupy: projekt, miejsce).
-WZOR_SCIEZKI_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(?:-config)?/([a-z0-9-]+)/")
+# Plik miejsca w obu układach katalogu projektów: dawnym `danaco-<projekt>/<miejsce>/` i nowym `danaco-<projekt>-config/<miejsce>/`
+# (grupy: człon projektu, znacznik nowego układu, miejsce, ścieżka pliku względem katalogu miejsca).
 WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-config)?/([a-z0-9-]+)/(.+)$")
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
-# Układ kont (decyzja Danaco Official 17.10.2026): konfiguracja konta w `danaco-users-config/<konto>-config/` (te same pliki co układ nowy);
-# identyfikator miejsca `projekt/miejsce` podaje pole `miejsce` w `profile.json`. Indeks czyta katalogi przy każdym odświeżeniu (`odswiez_konta`).
+# Układ kont: konfiguracja konta w `danaco-users-config/<konto>-config/` (te same pliki co układ nowy); identyfikator miejsca `projekt/miejsce`
+# podaje pole `miejsce` w `profile.json`. Katalog kont jest wspólną ścieżką repozytorium (D-56: do ustawień w następnej iteracji).
 KATALOG_KONT = "danaco-users-config"
+# Wzorzec ścieżek gita (bez `:(glob)`, więc `*` obejmuje też `/`): pliki kont razem z podkatalogami zastosowań i źródeł.
+WZORZEC_HISTORII_KONT = f"{KATALOG_KONT}/danaco-*-config/*"
 WZOR_PLIKU_KONTA = re.compile(r"^danaco-users-config/(danaco-[a-z0-9-]+-config(?:/[a-z0-9-]+)?)/(.+)$")
+# Indeks kont (identyfikator miejsca → katalog konta względem `danaco-users-config`) jest buforem wspólnym dla wątków obsługi żądań:
+# zmienia się tylko pod blokadą, a odczyty dostają kopię. `indeks_kont` oddaje bufor nie starszy niż `WAZNOSC_INDEKSU_KONT_S`,
+# więc pętle raportu nie czytają wszystkich plików kont przy każdym odwołaniu do miejsca; `odswiez_konta` czyta katalogi zawsze.
+WAZNOSC_INDEKSU_KONT_S = 5.0
+_blokada_kont = threading.Lock()
 _konta: dict[str, str] = {}
 _korzen_kont: list[str] = []
+_czas_kont: list[float] = []
 
 
 def odswiez_konta(korzen: "os.PathLike[str] | str") -> dict[str, str]:
-    """Identyfikator miejsca → katalog konta (`danaco-<konto>-config`) z `danaco-users-config/*/profile.json`."""
-    import json
-    from pathlib import Path
-
+    """Identyfikator miejsca → katalog konta (`danaco-<konto>-config`) z `danaco-users-config/*/profile.json`; wynik zastępuje indeks."""
     wynik: dict[str, str] = {}
     kont = Path(korzen) / KATALOG_KONT
     # Jedna konfiguracja w katalogu konta albo kilka zastosowań w jego podkatalogach (`<konto>-config/<zastosowanie>/`, bez `sources/`).
@@ -63,17 +72,38 @@ def odswiez_konta(korzen: "os.PathLike[str] | str") -> dict[str, str]:
         katalog_konta = plik.parent if plik.parent.parent == kont else plik.parent.parent
         if isinstance(dane, dict) and isinstance(dane.get("miejsce"), str) and isinstance(dane.get("konto"), str) and dane["konto"] + "-config" == katalog_konta.name:
             wynik.setdefault(dane["miejsce"], str(plik.parent.relative_to(kont)))
-    _konta.clear()
-    _konta.update(wynik)
-    _korzen_kont[:] = [str(korzen)]
+    with _blokada_kont:
+        _konta.clear()
+        _konta.update(wynik)
+        _korzen_kont[:] = [str(korzen)]
+        _czas_kont[:] = [time.monotonic()]
     return dict(wynik)
+
+
+def indeks_kont(korzen: "os.PathLike[str] | str") -> dict[str, str]:
+    """Indeks kont dla korzenia `danaco-config` nie starszy niż `WAZNOSC_INDEKSU_KONT_S` (kopia); inny korzeń albo przeterminowany bufor to odświeżenie."""
+    with _blokada_kont:
+        swiezy = _korzen_kont == [str(korzen)] and bool(_czas_kont) and time.monotonic() - _czas_kont[0] < WAZNOSC_INDEKSU_KONT_S
+        if swiezy:
+            return dict(_konta)
+    return odswiez_konta(korzen)
+
+
+def _indeks() -> dict[str, str]:
+    """Kopia bieżącego indeksu kont; gdy korzeń jest znany, a bufor pusty lub przeterminowany — odświeżenie."""
+    with _blokada_kont:
+        korzen = _korzen_kont[0] if _korzen_kont else None
+        swiezy = bool(_czas_kont) and time.monotonic() - _czas_kont[0] < WAZNOSC_INDEKSU_KONT_S
+        if korzen is None or (_konta and swiezy):
+            return dict(_konta)
+    return odswiez_konta(korzen)
 
 
 def katalog_konta(projekt: str, miejsce: str) -> str | None:
     """Katalog konta miejsca (`danaco-<konto>-config`) albo `None`, gdy miejsce nie leży w układzie kont."""
-    if not _konta and _korzen_kont:
-        odswiez_konta(_korzen_kont[0])
-    return _konta.get(f"{projekt}/{miejsce}")
+    return _indeks().get(f"{projekt}/{miejsce}")
+
+
 # Osiem plików miejsca i dziewiąty, opcjonalny `polityka.json` (polityka zarządzana miejsca); brak pliku = pusta zawartość.
 PLIKI_NOWEGO_UKLADU = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 # Pliki, które panel może USUNĄĆ przy cofnięciu zmiany, która je utworzyła (np. pierwszy zapis `polityka.json`): wszystkie poza `profile.json`. Składanie
@@ -161,9 +191,9 @@ def blokada_zapisu(u: Ustawienia) -> Iterator[None]:
 
 
 # Projekty `danaco-official` (Danaco Official) i `danaco-too` (Danaco Too) mają w nazwie przedrostek `danaco-`, więc ich katalogi
-# to `danaco-official[-config]` i `danaco-too[-config]`, a nie `danaco-danaco-…`: wyjątki od konwencji `danaco-<projekt>[-config]`
-# — ta sama lista co `miejsca.PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE` w `danaco-code-cli-config/code-cli/profiles.py` (bez `danaco-too`
-# panel rejestrował miejsce jako `too/voice`, a uruchomienia przyznające się do `danaco-too/voice` trafiały poza rejestr).
+# to `danaco-official[-config]` i `danaco-too[-config]`, a nie `danaco-danaco-…`: wyjątki od konwencji `danaco-<projekt>[-config]`.
+# Ta sama lista co `miejsca.PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE` w `danaco-code-cli-config/code-cli/profiles.py`, dzięki czemu identyfikator
+# miejsca w panelu (`danaco-too/voice`) równa się identyfikatorowi z uruchomień i ze składania.
 PROJEKTY_Z_PRZEDROSTKIEM_W_NAZWIE = ("danaco-official", "danaco-too")
 
 
@@ -210,11 +240,9 @@ def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     """Projekt, miejsce, układ i ścieżka pliku względem katalogu miejsca dla ścieżki z repozytorium albo `None` poza katalogami miejsc."""
     konto = WZOR_PLIKU_KONTA.match(sciezka)
     if konto is not None:
-        if not _konta and _korzen_kont:
-            odswiez_konta(_korzen_kont[0])
         # Najdłuższy pasujący katalog konfiguracji (zastosowanie w podkatalogu konta ma pierwszeństwo przed samym katalogiem konta).
         reszta = sciezka[len(KATALOG_KONT) + 1:]
-        trafienia = sorted(((k, i) for i, k in _konta.items() if reszta.startswith(k + "/")), key=lambda x: len(x[0]), reverse=True)
+        trafienia = sorted(((k, i) for i, k in _indeks().items() if reszta.startswith(k + "/")), key=lambda x: len(x[0]), reverse=True)
         if not trafienia:
             return None
         katalog, identyfikator = trafienia[0]

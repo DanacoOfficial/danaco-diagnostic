@@ -9,6 +9,7 @@ składanie kandydata (`bledy_przydzialu`).
 
 import json
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,9 @@ MAKS_NARZEDZI = 300
 MAKS_PROGRAMOW = 400
 LIMIT_LISTY_NARZEDZI_S = 25.0
 WAZNOSC_PAMIECI_S = 600.0
+# Bufor listy narzędzi serwerów jest wspólny dla wątków obsługi żądań: wpisy czyta się i zapisuje pod blokadą (sam program może w tym czasie
+# uruchomić się dwa razy — to tylko koszt, nie błąd).
+_blokada_pamieci = threading.Lock()
 _pamiec: dict[str, tuple[float, Any]] = {}
 
 
@@ -47,8 +51,10 @@ def _rejestr_serwerow(u: Ustawienia) -> list[dict[str, str]]:
 def _narzedzia_z_programu(k: Kontekst, u: Ustawienia) -> dict[str, list[str]] | None:
     """Narzędzia serwerów z polecenia `danaco-code-cli mcp-servers` (JSON `{"serwery": [{"nazwa", "narzedzia": [...]}]}`); `None`, gdy program tego nie umie."""
     teraz = time.monotonic()
-    if "narzedzia" in _pamiec and teraz - _pamiec["narzedzia"][0] < WAZNOSC_PAMIECI_S:
-        return _pamiec["narzedzia"][1]
+    with _blokada_pamieci:
+        wpis = _pamiec.get("narzedzia")
+    if wpis is not None and teraz - wpis[0] < WAZNOSC_PAMIECI_S:
+        return wpis[1]
     try:
         kod, wyjscie = k.uruchom([str(u.danaco_config.program), "--server", u.serwer, "mcp-servers"], LIMIT_LISTY_NARZEDZI_S)
         dane = json.loads(wyjscie) if kod == 0 else None
@@ -57,7 +63,8 @@ def _narzedzia_z_programu(k: Kontekst, u: Ustawienia) -> dict[str, list[str]] | 
     wynik = None
     if isinstance(dane, dict) and isinstance(dane.get("serwery"), list):
         wynik = {s["nazwa"]: [n for n in s.get("narzedzia", []) if isinstance(n, str)] for s in dane["serwery"] if isinstance(s, dict) and isinstance(s.get("nazwa"), str)}
-    _pamiec["narzedzia"] = (teraz, wynik)
+    with _blokada_pamieci:
+        _pamiec["narzedzia"] = (teraz, wynik)
     return wynik
 
 
@@ -182,7 +189,7 @@ def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_kat
             raise BladAkcji("zle-zadanie", "Przydział programów to obiekt z polami wszystkie, dziedziny i programy.")
         wszystkie = p.get("wszystkie", False)
         dziedziny, programy = p.get("dziedziny", []), p.get("programy", [])
-        if not isinstance(wszystkie, bool) or not all(isinstance(l, list) and len(l) <= MAKS_PROGRAMOW and len(set(l)) == len(l) for l in (dziedziny, programy)):
+        if not isinstance(wszystkie, bool) or not all(isinstance(lista, list) and len(lista) <= MAKS_PROGRAMOW and len(set(lista)) == len(lista) for lista in (dziedziny, programy)):
             raise BladAkcji("zle-zadanie", "Przydział programów: „wszystkie” to tak albo nie, dziedziny i programy to listy różnych nazw.")
         if not all(isinstance(n, str) and WZOR_PROGRAMU.match(n) for n in [*dziedziny, *programy]):
             raise BladAkcji("zle-zadanie", "Nazwy dziedzin i programów mają tylko litery, cyfry oraz znaki . _ + -.")

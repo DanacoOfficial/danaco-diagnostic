@@ -73,7 +73,7 @@ def _dopisz_wiersz(tekst: str, wiersz: str) -> str | None:
     """Tekst README z wierszem dopisanym na końcu tabeli sekcji „Wykaz”; `None`, gdy README nie ma takiej tabeli."""
     linie = tekst.splitlines()
     try:
-        start = next(i for i, l in enumerate(linie) if l.strip() == "## Wykaz")
+        start = next(i for i, linia in enumerate(linie) if linia.strip() == "## Wykaz")
     except StopIteration:
         return None
     ostatni = None

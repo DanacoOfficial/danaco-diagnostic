@@ -26,7 +26,7 @@ from typing import Any
 
 from . import config_git, config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
 from .config_git import (
-    PLIKI_NOWEGO_UKLADU, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
+    PLIKI_NOWEGO_UKLADU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
     WZOR_COMMITU, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, plik_dozwolony, rozbierz_plik_miejsca, sprawdz_stan_repozytorium,
     uruchom_polaczone, usuwalny_przy_cofnieciu, wersja_sciezki,
@@ -609,6 +609,7 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, str, 
     if len(rodzice) != 2:
         raise BladAkcji("cel-niedozwolony", "Cofnąć można tylko zwykłe zatwierdzenie (nie scalenie i nie pierwsze w historii).")
     pliki = [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", pelny).splitlines() if p]
+    config_git.indeks_kont(u.danaco_config.korzen)  # pliki w katalogu kont rozbiera się po indeksie kont tego repozytorium
     rozebrane = [rozbierz_plik_miejsca(p) for p in pliki]
     miejsca = {r[:3] for r in rozebrane if r is not None}
     if not pliki or len(miejsca) != 1 or any(r is None for r in rozebrane):

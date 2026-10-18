@@ -8,7 +8,6 @@ mocka (`mock_zastosuj_code_cli`), żeby sprawdzać zapis niezależnie od reguł 
 import copy
 import json
 import os
-import subprocess
 import textwrap
 from pathlib import Path
 from typing import Any
@@ -69,6 +68,13 @@ if argumenty[0] != "render":
     blad("nieznane polecenie")
 projekt, nazwa = argumenty[1].split("/")
 zrodlo = repozytorium / f"danaco-{projekt}-config" / nazwa
+if not (zrodlo / "profile.json").is_file():
+    # Układ kont: katalog konta (albo zastosowanie w jego podkatalogu) obok repozytorium, którego profile.json wskazuje to miejsce.
+    konta = repozytorium.parent / "danaco-users-config"
+    for kandydat in sorted(list(konta.glob("danaco-*-config/profile.json")) + list(konta.glob("danaco-*-config/*/profile.json"))):
+        if kandydat.parent.name != "sources" and json.loads(kandydat.read_text(encoding="utf-8")).get("miejsce") == argumenty[1]:
+            zrodlo = kandydat.parent
+            break
 if not (zrodlo / "profile.json").is_file():
     blad(f"brak miejsca w nowym układzie: {zrodlo}")
 pliki = {}

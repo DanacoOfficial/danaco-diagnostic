@@ -9,11 +9,11 @@ cofnięcie. Moduł tylko czyta repozytorium.
 import re
 from typing import Any
 
-from .config_git import (
-    KATALOG_KONFIGURACJI, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZOR_SCIEZKI_MIEJSCA, git_lub_blad,
-    katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
-)
 from . import config_rejestr
+from .config_git import (
+    KATALOG_KONFIGURACJI, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZORZEC_HISTORII_KONT,
+    git_lub_blad, indeks_kont, katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
+)
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -27,6 +27,8 @@ WZOR_STOPKI = re.compile(r"^([A-Za-z-]+): (.+)$", re.MULTILINE)
 WZOR_COFNIECIA_GIT = re.compile(r"^This reverts commit ([0-9a-f]{40})", re.MULTILINE)
 WZOR_AUTORA_AGENTA = re.compile(r"^Co-Authored-By: (?:Claude|Danaco Code CLI)", re.MULTILINE | re.IGNORECASE)
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+# Zatwierdzenia miejsc leżą w katalogu projektów (oba układy) i w katalogu kont (z podkatalogami zastosowań i źródeł).
+SCIEZKI_MIEJSC = (f"{KATALOG_KONFIGURACJI}/danaco-*/*", WZORZEC_HISTORII_KONT)
 
 
 def autor_zmiany(tresc: str) -> str:
@@ -45,7 +47,8 @@ def _rekord(tekst: str) -> dict[str, Any] | None:
         return None
     pelny, czas, nazwa, temat, tresc, pliki = czesci[0].strip(), czesci[1], czesci[2], czesci[3], czesci[4], czesci[5]
     lista = [p for p in pliki.splitlines() if p.strip()]
-    miejsca = sorted({f"{m.group(1)}/{m.group(2)}" for p in lista if (m := WZOR_SCIEZKI_MIEJSCA.match(p))})
+    # Miejsca z plików obu układów katalogu projektów i układu kont (`rozbierz_plik_miejsca` zna indeks kont).
+    miejsca = sorted({f"{r[0]}/{r[1]}" for r in (rozbierz_plik_miejsca(p) for p in lista) if r is not None})
     stopki = dict(WZOR_STOPKI.findall(tresc))
     cofniecie_gita = WZOR_COFNIECIA_GIT.search(tresc)
     return {
@@ -62,7 +65,8 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAKS_LIMIT:
         raise BladAkcji("zle-zadanie", f"Limit musi być liczbą od 1 do {MAKS_LIMIT}.")
     miejsce = parametry.get("miejsce")
-    sciezki = [f"{KATALOG_KONFIGURACJI}/danaco-*/*"]
+    indeks_kont(u.danaco_config.korzen)
+    sciezki = list(SCIEZKI_MIEJSC)
     if miejsce is not None:
         if not isinstance(miejsce, str) or not WZOR_MIEJSCA.match(miejsce):
             raise BladAkcji("zle-zadanie", "Miejsce trzeba wskazać w postaci projekt/miejsce.")
@@ -135,7 +139,8 @@ def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
     """Jedno zatwierdzenie z różnicami plików miejsc (tekst unified diff, przycięty do 64 KB)."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
-    wyjscie = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", f"{KATALOG_KONFIGURACJI}/danaco-*/*", wzorce_literalne=False)
+    indeks_kont(u.danaco_config.korzen)
+    wyjscie = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", *SCIEZKI_MIEJSC, wzorce_literalne=False)
     rekord = _rekord(wyjscie.split(ROZDZIELNIK_REKORDU)[-1])
     if rekord is None or not rekord["pliki"]:
         raise BladAkcji("cel-zmienil-sie", "Ta zmiana nie dotyczy plików miejsc (może dotyczyć instrukcji, serwerów MCP albo zasad serwera — zajrzyj do historii tych zasobów) albo już jej nie ma.")
