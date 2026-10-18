@@ -1,14 +1,14 @@
-"""Danaco Too w panelu: stan rdzenia i usług, wydania klientów, kolejka kont modelu, urządzenia, dziennik, akcje
-i rozmowa z asystentem Too z poziomu panelu (sprzężenie panel ↔ rdzeń).
+"""Danaco Too: stan rdzenia i usług, wydania klientów, kolejka kont modelu, urządzenia, dziennik, akcje
+i rozmowa z asystentem Too z tej strony (sprzężenie program ↔ rdzeń).
 
-Sprzężenie bez nowych uprawnień: panel jest w rdzeniu Too zwykłym urządzeniem (typ `browser`, klucz Ed25519 panelu).
+Sprzężenie bez nowych uprawnień: program jest w rdzeniu Too zwykłym urządzeniem (typ `browser`, klucz Ed25519 programu).
 Parowanie wymaga jednorazowego kodu, który wystawia Danaco Official (zaufane urządzenie albo `danaco_too.admin pair`);
-potem panel podpisuje żądania tak jak każdy klient (ADR-12: nagłówki X-Too-*). Rdzeń sam pilnuje poziomu urządzenia,
-odwołania i działań krytycznych — panel niczego nie obchodzi. Klucz prywatny panelu leży w katalogu danych usługi (0600)
-i nie trafia do odpowiedzi ani dziennika. Model Too nie ma narzędzi (ADR-14): w panelu proponuje, a polecenia
-wykonuje człowiek istniejącymi akcjami panelu (np. restart usługi z oknem potwierdzenia).
+potem program podpisuje żądania tak jak każdy klient (ADR-12: nagłówki X-Too-*). Rdzeń sam pilnuje poziomu urządzenia,
+odwołania i działań krytycznych — program niczego nie obchodzi. Klucz prywatny programu leży w katalogu danych usługi (0600)
+i nie trafia do odpowiedzi ani dziennika. Model Too nie ma narzędzi (ADR-14): na stronie proponuje, a polecenia
+wykonuje człowiek istniejącymi akcjami (np. ponowne uruchomienie usługi z oknem potwierdzenia).
 
-Trasy (rejestrowane jednym wpisem `**danaco_too.trasy(self)` w serwer.py; wszystkie wymagają sesji panelu):
+Trasy (rejestrowane jednym wpisem `**danaco_too.trasy(self)` w serwer.py; wszystkie wymagają zalogowanej sesji):
   GET  /api/danaco-too/stan        stan zbiorczy
   POST /api/danaco-too/akcja       {"akcja": "polacz"|"odlacz"|"rotacja-klucza"|"pomiar-kont", "kod"?, "nazwa"?}
   POST /api/danaco-too/rozmowa     {"tekst": "...", "rozmowa"?: "<id>"} → odpowiedź asystenta (do 120 s)
@@ -52,7 +52,7 @@ class BladToo(Exception):
         self.kod, self.komunikat = kod, komunikat
 
 
-# --- klucz panelu (tożsamość urządzenia w rdzeniu Too) ------------------------------------------------------------
+# --- klucz programu (tożsamość urządzenia w rdzeniu Too) ------------------------------------------------------------
 
 
 def _plik_klucza(katalog_danych: Path) -> Path:
@@ -78,7 +78,7 @@ def _zapisz_urzadzenie(katalog_danych: Path, dane: dict[str, str]) -> None:
 
 
 def _klucz_prywatny(b64: str) -> Any:
-    """Klucz prywatny Ed25519 panelu z zapisu Base64 (typ z `cryptography`, importowanej leniwie)."""
+    """Klucz prywatny Ed25519 programu z zapisu Base64 (typ z `cryptography`, importowanej leniwie)."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     return Ed25519PrivateKey.from_private_bytes(base64.b64decode(b64))
 
@@ -176,7 +176,7 @@ def _wydania() -> dict[str, Any]:
         with urllib.request.urlopen(ADRES_PUBLICZNY + "/releases/latest.json", timeout=LIMIT_HTTP_S) as odp:
             dane = json.loads(odp.read())
     except (OSError, ValueError) as blad:
-        return {"dostepne": False, "powod": f"Manifest wydań niedostępny ({type(blad).__name__})."}
+        return {"dostepne": False, "powod": f"Spis wydań aplikacji jest niedostępny ({type(blad).__name__})."}
     pliki = [{"nazwa": p.get("nazwa"), "plik": p.get("plik"), "rozmiar": p.get("rozmiar"), "sha256": p.get("sha256"),
               "podpisany": p.get("signed"), "adres": f"{ADRES_PUBLICZNY}/releases/{p.get('plik')}"} for p in dane.get("pliki", [])]
     return {"dostepne": True, "wersja": dane.get("wersja"), "data": dane.get("data"), "pliki": pliki,
@@ -215,7 +215,7 @@ def stan(katalog_danych: Path) -> dict[str, Any]:
                 wynik["urzadzenia"] = [{k: u.get(k) for k in ("id", "name", "type", "level", "createdAt", "lastSeenAt", "revokedAt")}
                                        for u in urzadzenia.get("items", [])]
             if s1 in (401, 403):
-                wynik["polaczenie"]["blad"] = _blad_rdzenia(s1, migawka, "Rdzeń odrzucił klucz panelu.").komunikat
+                wynik["polaczenie"]["blad"] = _blad_rdzenia(s1, migawka, "Rdzeń odrzucił klucz tego programu.").komunikat
         except BladToo as blad:
             wynik["polaczenie"]["blad"] = blad.komunikat
     return wynik
@@ -228,7 +228,7 @@ def polacz(katalog_danych: Path, kod: str, nazwa: str) -> dict[str, Any]:
     czysty = "".join(z for z in str(kod).upper() if z.isalnum())
     if len(czysty) != 10:
         raise BladToo("kod-niepoprawny", "Kod parowania ma 10 znaków: litery i cyfry.")
-    nazwa = (str(nazwa).strip() or "Panel Danaco Diagnostic")[:60]
+    nazwa = (str(nazwa).strip() or "Danaco Diagnostic")[:60]
     prywatny, publiczny = _nowy_klucz()
     dane = {"pairingCode": czysty, "deviceName": nazwa, "deviceType": "browser", "publicKey": publiczny}
     status, odp = _zadanie("POST", "/api/urzadzenia/rejestracja", dane, podpis_rejestracji=(prywatny, publiczny))
@@ -254,10 +254,10 @@ def odlacz(katalog_danych: Path) -> dict[str, Any]:
 
 
 def rotacja_klucza(katalog_danych: Path) -> dict[str, Any]:
-    """Wymiana klucza panelu w rdzeniu (POST /api/urzadzenia/klucz z dowodem posiadania nowego klucza)."""
+    """Wymiana klucza programu w rdzeniu (POST /api/urzadzenia/klucz z dowodem posiadania nowego klucza)."""
     urz = _wczytaj_urzadzenie(katalog_danych)
     if urz is None:
-        raise BladToo("niepolaczony", "Panel nie jest połączony z Danaco Too.")
+        raise BladToo("niepolaczony", "Program nie jest połączony z Danaco Too.")
     prywatny, publiczny = _nowy_klucz()
     dowod = _klucz_prywatny(prywatny).sign(f"DANACO-TOO-KEY-V1\n{urz['deviceId']}\n{publiczny}".encode())
     status, odp = _zadanie("POST", "/api/urzadzenia/klucz", {"newPublicKey": publiczny, "proof": base64.b64encode(dowod).decode()}, urzadzenie=urz)
@@ -274,15 +274,15 @@ def pomiar_kont() -> dict[str, Any]:
     except (OSError, subprocess.TimeoutExpired) as blad:
         raise BladToo("pomiar-nieudany", f"Nie udało się uruchomić pomiaru kont ({type(blad).__name__}).") from None
     if p.returncode != 0:
-        raise BladToo("pomiar-nieudany", "Usługa panelu nie może uruchomić pomiaru kont (brak uprawnienia). Pomiar wykonuje się sam co 5 minut.")
+        raise BladToo("pomiar-nieudany", "Usługa diagnostyki nie może uruchomić pomiaru kont (brak uprawnienia). Pomiar wykonuje się sam co 5 minut.")
     return {"uruchomiono": True}
 
 
 def rozmowa(katalog_danych: Path, tekst: str, rozmowa_id: str | None) -> dict[str, Any]:
-    """Wiadomość do asystenta Too z panelu i jego odpowiedź (czytana ze strumienia SSE rdzenia do `chat.end`)."""
+    """Wiadomość do asystenta Too z tej strony i jego odpowiedź (czytana ze strumienia SSE rdzenia do `chat.end`)."""
     urz = _wczytaj_urzadzenie(katalog_danych)
     if urz is None:
-        raise BladToo("niepolaczony", "Najpierw połącz panel z Danaco Too kodem parowania.")
+        raise BladToo("niepolaczony", "Najpierw połącz program z Danaco Too kodem parowania.")
     tekst = str(tekst or "").strip()
     if not tekst:
         raise BladToo("pusta-wiadomosc", "Wpisz treść wiadomości.")
@@ -332,7 +332,7 @@ def _czytaj_strumien(urz: dict[str, str], rozmowa_id: str, od_seq: int) -> tuple
     return fragmenty, "failed", "Strumień odpowiedzi zakończył się bez końca odpowiedzi."
 
 
-# --- trasy panelu --------------------------------------------------------------------------------------------------
+# --- trasy usługi --------------------------------------------------------------------------------------------------
 
 
 def _obsluz(handler: Any, rodzaj: str) -> None:

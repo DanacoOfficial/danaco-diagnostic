@@ -1,12 +1,12 @@
 # danaco-too
 
 ## Cel
-Obszar „Danaco Too” serwera danaco-server: stan rdzenia i usług `danaco-too*` (z ponownym uruchomieniem przez okno akcji panelu), wydania aplikacji z manifestu `/releases/latest.json`, kolejka kont modelu i zdarzenia rotacji rdzenia, urządzenia, dziennik rdzenia i workera, połączenie panelu z rdzeniem (parowanie kodem, wymiana klucza, odłączenie) oraz rozmowa z asystentem Too z poziomu panelu. Na pozostałych serwerach obszar tylko odsyła do danaco-server.
+Obszar „Danaco Too” serwera danaco-server: stan rdzenia i usług `danaco-too*` (z ponownym uruchomieniem przez okno akcji), wydania aplikacji ze spisu `/releases/latest.json`, kolejka kont modelu i zdarzenia przełączania kont w rdzeniu, urządzenia, dziennik usług Danaco Too, połączenie programu z rdzeniem (parowanie kodem, wymiana klucza, odłączenie) oraz rozmowa z asystentem Too z tej strony. W wierszach stoi skutek (np. „Podpisany”, „suma kontrolna”), a szczegóły techniczne (Ed25519, minisign, pełna suma SHA-256) są w dymkach (decyzja D-55). Na pozostałych serwerach obszar tylko odsyła do danaco-server.
 
 ## Kto korzysta
 - Punkt montowania: jeden wpis w `wspolne/rejestr-obszarow.js` (`OBSZARY`, import z `danaco-too-ladowanie.js`) i arkusz w `index.html`; widok `danaco-too.js` jest w pakiecie na żądanie `obszary` (budżet bajtów strony głównej).
 - Publiczny interfejs (eksporty): `ocenaObszaruDanacoToo(ctx)` i `trescDanacoTooLadowanie(ctx)` (program główny), `trescDanacoToo(ctx)` i `pobierzStanToo(wymus)` (pakiet `obszary`).
-- Dane: `GET /api/danaco-too/stan`, `POST /api/danaco-too/akcja`, `POST /api/danaco-too/rozmowa` (`danaco_diagnostic/danaco_too.py`).
+- Dane: `GET /api/danaco-too/stan`, `POST /api/danaco-too/akcja`, `POST /api/danaco-too/rozmowa` (`domeny/danaco_too/danaco_too.py`; dawna ścieżka `danaco_too.py` działa jako alias).
 - Punkty styku: klasy z przedrostkiem `danaco-too-` należą wyłącznie do tego komponentu; wspólne elementy (blok, plakietka, przycisk, komunikat, okno akcji) przez ich publiczne funkcje.
 
 ## Wykaz
@@ -18,4 +18,4 @@ Obszar „Danaco Too” serwera danaco-server: stan rdzenia i usług `danaco-too
 | `danaco-too.js` | widok obszaru (pakiet `obszary`) | administrator | tak |
 
 ## Sprzątanie
-Nic nie przyrasta. Klucz połączenia panelu leży w katalogu danych usługi (`danaco-too/urzadzenie.json`, 0600); usuwa go działanie „Odłącz”.
+Nic nie przyrasta. Klucz połączenia programu leży w katalogu danych usługi (`danaco-too/urzadzenie.json`, 0600); usuwa go działanie „Odłącz”.

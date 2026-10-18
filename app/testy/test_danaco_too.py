@@ -1,4 +1,4 @@
-"""Danaco Too w panelu (danaco_diagnostic/danaco_too.py): podpis żądań zgodny z rdzeniem, parowanie, stan, rotacja klucza,
+"""Danaco Too (domeny/danaco_too/danaco_too.py): podpis żądań zgodny z rdzeniem, parowanie, stan, rotacja klucza,
 rozmowa przez strumień SSE i odłączenie — wobec atrapy rdzenia HTTP (bez prawdziwego rdzenia)."""
 
 import base64
@@ -101,7 +101,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
         return self._json(404, {"code": "E_NOT_FOUND"})
 
 
-class TestDanacoTooPanel(unittest.TestCase):
+class TestDanacoToo(unittest.TestCase):
     def setUp(self) -> None:
         AtrapaRdzenia.klucze = {}
         AtrapaRdzenia.wiadomosci = []
@@ -157,6 +157,17 @@ class TestDanacoTooPanel(unittest.TestCase):
         o = danaco_too.odlacz(self.dane)
         self.assertTrue(o["odwolano_w_rdzeniu"])
         self.assertFalse(plik.exists())
+
+    def test_komunikaty_mowia_o_programie_a_nazwa_urzadzenia_ma_wartosc_domyslna(self) -> None:
+        with self.assertRaises(danaco_too.BladToo) as bez_polaczenia:
+            danaco_too.rozmowa(self.dane, "pytanie", None)
+        self.assertEqual(bez_polaczenia.exception.komunikat, "Najpierw połącz program z Danaco Too kodem parowania.")
+        with self.assertRaises(danaco_too.BladToo) as bez_klucza:
+            danaco_too.rotacja_klucza(self.dane)
+        self.assertEqual(bez_klucza.exception.komunikat, "Program nie jest połączony z Danaco Too.")
+        danaco_too.polacz(self.dane, "ABCDE23456", "   ")
+        zapis = json.loads((self.dane / "danaco-too" / "urzadzenie.json").read_text())
+        self.assertEqual(zapis["nazwa"], "Danaco Diagnostic")
 
     def test_walidacja_wiadomosci(self) -> None:
         danaco_too.polacz(self.dane, "ABCDE23456", "")
