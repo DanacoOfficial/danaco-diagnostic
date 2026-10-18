@@ -3,6 +3,7 @@ przez otwarty katalog miejsca i nowym zatwierdzeniem, a odmawia dla `profile.jso
 funkcji zmian pozycji Code CLI (`config_zmiany.zastosuj_code_cli`) i katalogu Code CLI, a składanie robi mock `danaco-code-cli` z `test_config_code_cli_zapis`."""
 
 import json
+import subprocess
 from typing import Any
 
 from danaco_diagnostic import config_akcje, config_historia, config_nakladka, config_zapis as zapis
@@ -201,6 +202,26 @@ class TestNakladkiZUsunietymPlikiem(PodstawaCofniecia):
         self.zatwierdz(POLITYKA, {"language": "polski"})
         zlozone = config_nakladka.zloz_kandydata(self.s.k, self.s.u, "diagnostic", "asystent", {POLITYKA: None})
         self.assertIn("polecenie.json", zlozone)
+
+
+class TestCofnieciaWewnatrzObcegoRepozytorium(PodstawaCofniecia):
+    """A05-03: katalog danych usługi (a w nim kopia robocza cofnięcia) może leżeć w drzewie innego repozytorium gita; `git apply -R` ma wtedy
+    działać w kopii, a nie w tamtym repozytorium, i cofnięcie ma naprawdę przywrócić plik."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        wyjscie = self.katalog / "wyjscie"
+        wyjscie.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "--quiet", str(wyjscie)], check=True)
+
+    def test_cofniecie_przywraca_plik_gdy_kopia_lezy_w_obcym_repozytorium(self) -> None:
+        przed = self.s.plik("narzedzia.json")
+        commit = self.zapisz({"code-cli:narzedzie:Grep": True})
+        self.assertNotEqual(self.s.plik("narzedzia.json"), przed)
+        zapis.cofnij(self.s.k, self.s.u, {"commit": commit})
+        self.assertEqual(self.s.plik("narzedzia.json"), przed)
+        self.assertEqual(git(self.s.korzen, "status", "--porcelain"), "")
+        self.assertTrue(self.zmiana_w_historii(commit)["cofniete"])
 
 
 class TestRozpoznaniaCofnieciaGita(PrzypadekZKatalogiem):

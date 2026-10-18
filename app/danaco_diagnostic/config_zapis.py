@@ -637,16 +637,20 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
     """Nowa treść plików po odwróceniu zmiany `pelny` na bieżących plikach; plik, który ta zmiana utworzyła (np. `polityka.json`), ma wartość `None`,
     czyli zostanie usunięty. Konflikt z późniejszymi zmianami (także zmiana treści pliku po jego utworzeniu) kończy się odmową."""
     lista = git_lub_blad(u, "diff", "--no-ext-diff", "--no-textconv", "--binary", f"{pelny}^", pelny, "--", *pliki)
+    wzgledny = katalog_miejsca_wzgledny(projekt, miejsce, uklad)
     with config_nakladka.nakladka(u, projekt, miejsce, {}) as (kopia, _):
         lata = kopia.parent / "cofniecie.patch"
         lata.write_text(lista, encoding="utf-8")
-        kod, wyjscie = uruchom_polaczone(k, ["git", "-C", str(kopia.parent), "apply", "-R", "--whitespace=nowarn", str(lata)], 30.0)
+        # Kopia robocza leży w katalogu danych usługi, który może być w drzewie innego repozytorium gita: bez granicy szukania repozytorium
+        # `git apply` liczyłby ścieżki łaty od korzenia tamtego repozytorium i po cichu niczego by nie zmienił (A05-03). Granica to katalog nakładki.
+        argv = ["env", f"GIT_CEILING_DIRECTORIES={kopia.parent.parent}", "git", "-C", str(kopia.parent), "apply", "-R", "--whitespace=nowarn", str(lata)]
+        kod, wyjscie = uruchom_polaczone(k, argv, 30.0)
         if kod != 0:
             raise BladAkcji("cel-niedozwolony", f"Zmiany nie da się cofnąć, bo późniejsze zmiany zmieniły te same wiersze: {ostatnie_wiersze(wyjscie)}")
-        wynik = {}
-        katalog_kopii = kopia.parent / katalog_miejsca_wzgledny(projekt, miejsce, uklad)
+        wynik: dict[str, str | None] = {}
+        katalog_kopii = kopia.parent / wzgledny
         for sciezka in pliki:
-            wzgledna = sciezka.removeprefix(katalog_miejsca_wzgledny(projekt, miejsce, uklad) + "/")
+            wzgledna = sciezka.removeprefix(wzgledny + "/")
             plik = katalog_kopii / wzgledna
             if not plik.is_file():
                 if usuwalny_przy_cofnieciu(uklad, wzgledna):
@@ -654,7 +658,18 @@ def _pliki_po_cofnieciu(k: Kontekst, u: Ustawienia, pelny: str, projekt: str, mi
                     continue
                 raise BladAkcji("cel-niedozwolony", f"Cofnięcie usunęłoby plik {wzgledna} (zmiana go utworzyła). Takiej zmiany panel nie cofa.")
             wynik[wzgledna] = plik.read_text(encoding="utf-8")
-        return wynik
+    if all(tresc == _tresc_pliku_repozytorium(u, f"{wzgledny}/{wzgledna}") for wzgledna, tresc in wynik.items()):
+        raise BladAkcji("blad-wykonania", "Odwrócenie zmiany nie zmieniło żadnego pliku w kopii roboczej, więc cofnięcia nie zapisano. "
+                        "Sprawdź, czy katalog danych usługi nie leży w drzewie innego repozytorium gita, i spróbuj ponownie.")
+    return wynik
+
+
+def _tresc_pliku_repozytorium(u: Ustawienia, sciezka: str) -> str | None:
+    """Bieżąca treść pliku repozytorium konfiguracji (`None`, gdy pliku nie ma albo nie jest tekstem)."""
+    try:
+        return (u.danaco_config.korzen / sciezka).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def opis_cofniecia(u: Ustawienia, commit: Any) -> dict[str, Any]:
