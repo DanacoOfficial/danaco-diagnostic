@@ -317,6 +317,19 @@ class RoznicePodgladZapis(Podstawa):
         o = self.ocena(rules=[regula(pattern={"type": "program", "values": ["curl"]}, criticality="guard")])
         self.assertEqual(o["ryzyko"]["poziom"], "wysokie")
 
+    def test_usuniecie_reguly_blokujacej_to_ryzyko_co_najmniej_srednie(self) -> None:
+        """Usunięcie `block`/`ask` zdejmuje ochronę, więc nie może uchodzić za zmianę „niskiego” ryzyka; usunięcie reguły tylko piszącej w dzienniku zostaje niskie."""
+        self.zapisz_reguly(REGULA, regula(id="dziennik", action={"type": "log"}), regula(id="szeroka", tool=None, pattern={"type": "program", "values": ["curl"]}))
+        o = self.ocena(operations=[{"op": "delete", "id": "editor-trial"}])
+        self.assertEqual((o["ryzyko"]["poziom"], o["usuniete"], o["zmienione"]), ("srednie", ["editor-trial"], []))
+        self.assertIn("usunięcie reguły", o["ryzyko"]["powod"])
+        self.assertEqual(self.ocena(operations=[{"op": "delete", "id": "dziennik"}])["ryzyko"]["poziom"], "niskie")
+        o = self.ocena(operations=[{"op": "delete", "id": "szeroka"}])
+        self.assertEqual(o["ryzyko"]["poziom"], "wysokie")
+        self.assertIn("bez zawężenia", o["ryzyko"]["powod"])
+        o = self.ocena(operations=[{"op": "delete", "id": "editor-trial"}, {"op": "upsert", "rule": regula(id="nowa", action={"type": "ask", "timeout_s": 5})}])
+        self.assertEqual((o["ryzyko"]["poziom"], o["ryzyko"]["powod"]), ("srednie", config_hooks.POWODY_RYZYKA["srednie"]))
+
     def test_normalizacja_kolejnosci_kluczy(self) -> None:
         przetasowana = dict(reversed(list(REGULA.items())))
         self.assertEqual(list(config_hooks.normalize_rule(przetasowana)), [k for k in config_hooks.KOLEJNOSC_KLUCZY if k in REGULA])

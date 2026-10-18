@@ -83,6 +83,10 @@ STALE = (
     {"id": "prompt-z-blokada", "nazwa": "Prompt z blokadą"}, {"id": "hooki-chronione", "nazwa": "Hooki chronione"},
 )
 OCENY_RYZYKA = {"niskie": 0, "srednie": 1, "wysokie": 2}
+POWODY_RYZYKA = {"wysokie": "zmiana dotyka straży krytycznej albo blokady bez zawężenia do narzędzia; błąd mógłby zatrzymać pracę sesji.",
+                 "srednie": "reguła blokuje albo pyta o zgodę przy wywołaniach narzędzi od następnego zdarzenia.", "niskie": "zmiana nie blokuje wywołań narzędzi."}
+POWODY_USUNIECIA = {"wysokie": "usunięcie straży krytycznej albo blokady bez zawężenia do narzędzia zdejmuje tę ochronę od następnego zdarzenia.",
+                    "srednie": "usunięcie reguły, która blokowała albo pytała o zgodę, zdejmuje tę ochronę od następnego zdarzenia."}
 
 
 # --- zdarzenia, schemat, rejestracje --------------------------------------------------------------------------------------------
@@ -391,6 +395,17 @@ def risk(regula: dict[str, Any]) -> str:
     return "srednie" if typ in ("block", "ask") else "niskie"
 
 
+def ryzyko_zmiany(zmienione: list[dict[str, Any]], usuniete: list[dict[str, Any]]) -> dict[str, str]:
+    """Ryzyko całej zmiany: najwyższe z ryzyk reguł nowych i zmienionych oraz reguł usuniętych (usunięty `block`/`ask` to co najmniej „średnie”, bo zdejmuje
+    ochronę); powód pochodzi od reguły, która wyznacza poziom. Bez reguł blokujących w zmianie ryzyko jest niskie."""
+    kandydaci = [(risk(r), POWODY_RYZYKA) for r in zmienione]
+    kandydaci += [(risk(r), POWODY_USUNIECIA) for r in usuniete if (r.get("action") or {}).get("type") in ("block", "ask")]
+    if not kandydaci:
+        return {"poziom": "niskie", "powod": POWODY_RYZYKA["niskie"]}
+    poziom, powody = max(kandydaci, key=lambda para: OCENY_RYZYKA[para[0]])
+    return {"poziom": poziom, "powod": powody[poziom]}
+
+
 def needs(dokument: dict[str, Any], rejestracje: dict[str, int]) -> dict[str, Any]:
     """Plik potrzeb: zdarzenia aktywnych reguł, których nie obsługuje zarejestrowany hook, z trybem `reguly` i najmniejszym limitem czasu (limit akcji + 3 s, nie mniej niż 10 s)."""
     zdarzenia: dict[str, dict[str, Any]] = {}
@@ -554,16 +569,15 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_e
     potrzeby = needs(nowy, rejestracje)
     tekst_potrzeb = z.serializuj(potrzeby)
     stary_tekst, stare_potrzeby = z.czytaj_tekst(u, PLIK_REGUL) or "", z.czytaj_tekst(u, PLIK_POTRZEB) or ""
-    ryzyka = [risk(r) for r in nowy["rules"] if r not in stary.get("rules", [])] or ["niskie"]
-    ryzyko = max(ryzyka, key=lambda p: OCENY_RYZYKA[p])
-    zmienione = [r for r in nowy["rules"] if r not in stary.get("rules", [])]
-    powody = {"wysokie": "zmiana dotyka straży krytycznej albo blokady bez zawężenia do narzędzia; błąd mógłby zatrzymać pracę sesji.",
-              "srednie": "reguła blokuje albo pyta o zgodę przy wywołaniach narzędzi od następnego zdarzenia.", "niskie": "zmiana nie blokuje wywołań narzędzi."}
+    stare_reguly = [r for r in stary.get("rules", []) if isinstance(r, dict)]
+    nowe_identyfikatory = {r.get("id") for r in nowy["rules"]}
+    zmienione = [r for r in nowy["rules"] if r not in stare_reguly]
+    usuniete = [r for r in stare_reguly if r.get("id") not in nowe_identyfikatory]
     return {
         "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "engine": silnik_stan,
         "roznice": rule_differences(stary.get("rules", []), nowy["rules"]),
         "diff": {PLIK_REGUL.rsplit("/", 1)[-1]: text_diff(stary_tekst, tekst_regul, "hook-rules.json"), PLIK_POTRZEB.rsplit("/", 1)[-1]: text_diff(stare_potrzeby, tekst_potrzeb, "hook-rules.needs.json")},
-        "ryzyko": {"poziom": ryzyko, "powod": powody[ryzyko]}, "zmienione": [r.get("id") for r in zmienione],
+        "ryzyko": ryzyko_zmiany(zmienione, usuniete), "zmienione": [r.get("id") for r in zmienione], "usuniete": [r.get("id") for r in usuniete],
         "wymaga_hasla": requires_password(stary.get("rules", []), nowy["rules"]), "zmienia": tekst_regul != stary_tekst or tekst_potrzeb != stare_potrzeby,
         "stary_tekst": stary_tekst, "stare_potrzeby": stare_potrzeby,
     }
