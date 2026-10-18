@@ -22,7 +22,7 @@ export function przyciskAkcji(o) {
     klucz: o.klucz,
     tabindex: o.wSiatce ? "-1" : null,
     "aria-disabled": dostepna ? null : "true",
-    "aria-label": o.etykietaDostepna,
+    etykieta: o.etykietaDostepna,
     // Zwarty przycisk pokazuje samą ikonę; tekst czynności zostaje w atrybucie (testy i narzędzia wyszukują przycisk po nim).
     "data-tekst": o.zwarty && o.ikona ? o.tekst : null,
     opis: o.opis,

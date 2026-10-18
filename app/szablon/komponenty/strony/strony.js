@@ -165,7 +165,7 @@ export function kafelekStron() {
   const w = werdyktStron(lista);
   return h("a", {
     klasa: ["kafelek", "kafelek-stron", w.poziom === "neutralna" ? null : "kafelek-" + w.poziom], href: adresStron(), klucz: "kafelek-stron",
-    "aria-label": "Strony i usługi: " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz listę.",
+    etykieta: "Strony i usługi: " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz listę.",
   },
     h("div", { klasa: "kafelek-gora" }, h("div", null,
       h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), "Strony i usługi"),

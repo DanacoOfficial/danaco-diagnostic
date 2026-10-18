@@ -60,7 +60,7 @@ function kafelekSerwera(nazwa) {
   }
   return h("a", {
     klasa: ["kafelek", "kafelek-serwera", w.poziom && "kafelek-" + w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa,
-    "aria-label": "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
+    etykieta: "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
   },
     h("div", { klasa: "kafelek-gora" },
       h("div", null, h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie"))),

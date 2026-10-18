@@ -167,13 +167,13 @@ function etykietaPunktu(p, krok) {
 
 /* Sterowanie: widoki, okres, grupa, witryna i szukanie */
 function pasekPodwidokow(t) {
-  return h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widoki odwiedzin", klucz: "odw|podwidoki" }, PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => h("a", {
+  return h("nav", { klasa: "obszary-przelacznik-serwera", etykieta: "Widoki odwiedzin", klucz: "odw|podwidoki" }, PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => h("a", {
     klasa: "obszary-pigulka", href: adresOdwiedzin(id, t.filtr), "aria-current": t.podwidok === id ? "page" : null, klucz: "odw|podwidok|" + id, opis: OPISY.odwiedziny.podwidoki[id],
   }, tekst)));
 }
 
 function grupaPrzyciskowOdwiedzin(o) {
-  return h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
+  return h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", etykieta: o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
     type: "button", klucz: "odw|" + o.id + "|" + wartosc, "aria-pressed": o.biezaca === wartosc ? "true" : "false", opis: o.opisy[wartosc], onclick: () => o.zmien(wartosc),
   }, tekst)));
 }
@@ -243,7 +243,7 @@ function sterowanieOdwiedzin(t) {
     id: "kto", etykieta: "Kto", opcje: KTO_ODWIEDZIN, biezaca: f.kto, opisy: OPISY.odwiedziny.kto, zmien: (w) => zmienFiltrOdwiedzin({ kto: w }),
   }) : null;
   const szukaj = wizyty ? h("div", { klasa: "pole-szukaj-opakowanie", klucz: "odw|szukaj-opak" }, ikona("lupa"), h("input", {
-    type: "search", klasa: "pole-szukaj", klucz: "odw|szukaj", placeholder: "Szukaj: adres, miasto, kraj, firma, źródło", "aria-label": "Szukaj wizyt", opis: OPISY.odwiedziny.szukaj,
+    type: "search", klasa: "pole-szukaj", klucz: "odw|szukaj", placeholder: "Szukaj: adres, miasto, kraj, firma, źródło", etykieta: "Szukaj wizyt", opis: OPISY.odwiedziny.szukaj,
     wartosc: f.q, autocomplete: "off", oninput: (e) => zmienFiltrOdwiedzinPozniej({ q: e.target.value.trim() }),
   })) : null;
   const dodatkowe = wizyty ? h("details", { klasa: "odwiedziny-filtry-dodatkowe", klucz: "odw|dodatkowe", open: f.kraj || f.miasto || f.ip || f.zrodlo || f.sciezka ? true : null },
@@ -387,7 +387,7 @@ function wykresOdwiedzin(szereg, o) {
   const suma = wartosci.reduce((a, b) => a + b, 0);
   const svg = s("svg", {
     viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", rola: "group", tabindex: "0", "data-wykres": "", "data-klucz": o.klucz,
-    "aria-label": o.tytul + ": razem " + suma + ". Strzałki przeglądają kolejne punkty.", "data-opis": o.opis,
+    etykieta: o.tytul + ": razem " + suma + ". Strzałki przeglądają kolejne punkty.", "data-opis": o.opis,
   },
     [0, 0.5, 1].map((u) => s("line", { klasa: "wykres-siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 8)).toFixed(1), y2: (H - 2 - u * (H - 8)).toFixed(1) })),
     slupki, linia, liniaPoprzedniego, znacznik);

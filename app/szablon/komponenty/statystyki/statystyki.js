@@ -21,5 +21,5 @@ function statystyka(x) {
 
 export function statystyki(lista, etykieta) {
   if (!lista || !lista.length) return null;
-  return h("section", { klasa: "statystyki", "aria-label": etykieta || "Najważniejsze liczby", klucz: "statystyki", "data-przegladanie": "" }, lista.filter(Boolean).map(statystyka));
+  return h("section", { klasa: "statystyki", etykieta: etykieta || "Najważniejsze liczby", klucz: "statystyki", "data-przegladanie": "" }, lista.filter(Boolean).map(statystyka));
 }

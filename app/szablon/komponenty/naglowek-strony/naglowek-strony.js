@@ -5,7 +5,7 @@ import { zapiszMiejsce } from "../../wspolne/historia-przegladarki.js";
 /* ---------- Pasmo nagłówka strony: okruszki, powrót, nadtytuł, tytuł z plakietką, wstęp, działania pasma i karta „W skrócie” ---------- */
 function okruszki(lista) {
   if (!lista || !lista.length) return null;
-  return h("nav", { klasa: "naglowek-strony-okruszki", "aria-label": "Ścieżka", klucz: "okruszki" },
+  return h("nav", { klasa: "naglowek-strony-okruszki", etykieta: "Ścieżka", klucz: "okruszki" },
     h("ol", null, lista.map((o, i) => h("li", { klucz: "okruszek|" + i },
       i === lista.length - 1 ? h("span", { "aria-current": "page" }, o.tekst) : h("a", { href: o.adres }, o.tekst)))));
 }
@@ -13,7 +13,7 @@ function okruszki(lista) {
 export function kartaSkrotu(wiersze, tytul) {
   const pozycje = wiersze.filter((w) => w && w[1] !== null && w[1] !== undefined && w[1] !== "");
   if (!pozycje.length) return null;
-  return h("aside", { klasa: "naglowek-strony-skrot", "aria-label": tytul || "W skrócie", klucz: "skrot" },
+  return h("aside", { klasa: "naglowek-strony-skrot", etykieta: tytul || "W skrócie", klucz: "skrot" },
     h("p", { klasa: "k-etykieta naglowek-strony-skrot-tytul" }, tytul || "W skrócie"),
     h("dl", null, pozycje.map((w) => h("div", { klucz: "skrot|" + w[0], opis: w[2] || null }, h("dt", null, w[0]), h("dd", null, w[1])))));
 }

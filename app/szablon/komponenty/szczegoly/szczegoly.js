@@ -117,7 +117,7 @@ function powiazane(linki) {
   const l = linki.filter(Boolean);
   if (!l.length) return null;
   return blok({ klucz: "powiazane", tytul: "Powiązane", klasaTytulu: "k-tytul-karty" },
-    h("nav", { klasa: "szczegoly-powiazane", "aria-label": "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
+    h("nav", { klasa: "szczegoly-powiazane", etykieta: "Powiązane strony" }, l.map((x) => h("a", { href: x.adres, klucz: "powiazane|" + x.adres }, x.tekst, ikona("strzalka")))));
 }
 
 export function sekcjaSzczegolow(klucz, tytul, ...tresc) {
