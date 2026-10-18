@@ -1,9 +1,10 @@
 # config-podglad-zasobu
 
 ## Cel
-Wspólny podgląd zmiany spoza katalogu miejsca w edytorach Danaco Config (instrukcja, blok wspólny, narzędzia MCP, polityka serwera, nowe miejsce): poziom ryzyka z powodem,
+Wspólny podgląd zmiany spoza katalogu miejsca w edytorach Danaco Config (instrukcja, blok wspólny, narzędzia Danaco, polityka serwera, nowe miejsce): poziom ryzyka z powodem,
 tabela „było → będzie”, uwagi usługi, różnice złożonych plików każdego dotkniętego miejsca, instrukcja po złożeniu oraz przycisk „Zapisz zmianę…”, który otwiera okno
-potwierdzenia (`okno-naprawy`, akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń (D-48).
+potwierdzenia (`okno-naprawy`, akcja `zapisz-zasob-konfiguracji`). Okno ma tylko przycisk, bez wpisywania potwierdzeń. Zapis czyta podgląd w chwili kliknięcia, więc unieważniony podgląd nie zapisze się po cichu;
+plakietka ryzyka pochodzi ze wspólnego `plakietkaRyzyka`.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-instrukcja`, `config-mcp`, `config-polityka`, `config-nowe-miejsce`.

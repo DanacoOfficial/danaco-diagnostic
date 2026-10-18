@@ -1,8 +1,9 @@
 # config-historia-zasobow
 
 ## Cel
-Historia zmian spoza katalogu miejsca w zakładce Danaco Config (D-33): zatwierdzenia ze stopką `Zakres` (instrukcja, blok wspólny, narzędzia MCP, polityka serwera, nowe miejsce) oraz
-zmiany instrukcji i polityki zrobione poza panelem. Przy każdej zmianie: kto, kiedy, jakie pliki, różnice na żądanie i przycisk „Cofnij…” (okno potwierdzenia z jednym przyciskiem, D-48).
+Historia zmian spoza katalogu miejsca w zakładce Danaco Config: zatwierdzenia ze stopką `Zakres` (instrukcja, blok wspólny, narzędzia Danaco, polityka serwera, nowe miejsce) oraz
+zmiany instrukcji i polityki zrobione poza panelem. Przy każdej zmianie: kto, kiedy, jakie pliki, różnice na żądanie (ten sam widok różnic co w historii miejsc i jedna uwaga o przycięciu
+do 64 KB) i przycisk „Cofnij…” (okno potwierdzenia z jednym przyciskiem, bez wpisywania potwierdzeń).
 Zmiany plików miejsc zostają w karcie „Historia zmian”.
 
 ## Kto korzysta

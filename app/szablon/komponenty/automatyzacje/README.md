@@ -3,7 +3,7 @@
 ## Cel
 Obszar serwera „Automatyzacje”: synchronizacja repozytorium konfiguracji danaco-config na wszystkich serwerach względem GitHuba (zatwierdzenia do wysłania
 i do pobrania, miejsca Code CLI do złożenia, przeszkody) z przyciskiem „Synchronizuj” (akcja `synchronizuj-konfiguracje`: wysłanie → pobranie bez scalania
-→ złożenie miejsc, okno skutków, dziennik kroków, punkt powrotu) oraz automatyczne naprawy i synchronizacje z harmonogramem (timery Danaco ze stanu serwera)
+→ złożenie miejsc, okno skutków, dziennik kroków, punkt powrotu) oraz automatyczne naprawy i synchronizacje z harmonogramem (zadania Danaco odczytane ze stanu serwera)
 z włączaniem, wyłączaniem i uruchomieniem teraz (istniejące akcje zadań).
 
 ## Kto korzysta
