@@ -225,7 +225,7 @@ async function scenariuszInstrukcjiWUstawieniach(przegladarka) {
   await tekst.waitFor({ state: "visible", timeout: 5000 });
   const domyslna = await tekst.inputValue();
   wynik("instrukcja: pole pokazuje obecną instrukcję, ostrzeżenie o uprawnieniach i wymaganych polach",
-    /__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__/.test(domyslna) && /uprawnieniami administratora/.test(await strona.locator(OKNO).innerText()) && /\{lista_napraw\}/.test(await strona.locator(OKNO).innerText()));
+    /__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__/.test(domyslna) && /pełnymi uprawnieniami na serwerach/.test(await strona.locator(OKNO).innerText()) && /\{lista_napraw\}/.test(await strona.locator(OKNO).innerText()));
   wynik("instrukcja: bez zmian „Zapisz” i „Przywróć domyślną” są nieaktywne, a historia wersji jest pusta",
     await strona.locator(`${OKNO} [data-klucz="ua|ins-zapisz"]`).isDisabled() && await strona.locator(`${OKNO} [data-klucz="ua|ins-domyslna"]`).isDisabled()
     && /Nie ma jeszcze poprzednich wersji/.test(await strona.locator(OKNO).innerText()));

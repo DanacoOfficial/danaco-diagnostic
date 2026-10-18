@@ -759,7 +759,7 @@ function ustawieniaAsystentaWidokInstrukcji() {
     h("p", { klasa: "ustawienia-asystenta-wstep", klucz: "ua|ins-wstep" },
       "Instrukcja systemowa to stały tekst, z którym asystent zaczyna każdą rozmowę: kim jest, co mu wolno i jak ma odpowiadać. Zmiana obowiązuje od następnego pytania."),
     h("p", { klasa: "ustawienia-asystenta-uwaga", klucz: "ua|ins-uwaga" },
-      "Asystent pracuje z uprawnieniami administratora serwerów, a instrukcja decyduje, co zrobi bez pytania. Zmieniaj ją rozważnie. Znacznik " + ins.znacznik
+      "Asystent pracuje z pełnymi uprawnieniami na serwerach (polecenia z sudo bez hasła), a instrukcja decyduje, co zrobi bez pytania. Zmieniaj ją rozważnie. Znacznik " + ins.znacznik
       + " i pola " + pola + " muszą zostać: w ich miejsce usługa wstawia dane rozmowy."),
     h("dl", { klasa: "ustawienia-asystenta-fakty", klucz: "ua|ins-fakty" },
       h("dt", null, "Obowiązuje"), h("dd", null, ins.domyslna ? "instrukcja domyślna z programu" : "instrukcja zmieniona" + (ins.zmieniona ? " " + dataGodzina(ins.zmieniona, Date.now()) : ""))),
