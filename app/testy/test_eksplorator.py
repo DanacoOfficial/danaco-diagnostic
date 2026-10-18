@@ -224,7 +224,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
     def test_rozpoznawanie_plikow_krytycznych(self) -> None:
         oczekiwane = {
-            "/etc/sudoers": "sudoers", "/etc/sudoers.d/admin": "sudoers", "/etc/ssh/sshd_config": "sshd", "/etc/ssh/sshd_config.d/10-x.conf": "sshd",
+            "/etc/sudoers": "sudoers", "/etc/sudoers.d/danaco-diagnostic-agent": "sudoers", "/etc/ssh/sshd_config": "sshd", "/etc/ssh/sshd_config.d/10-x.conf": "sshd",
             "/etc/fstab": "fstab", "/etc/caddy/Caddyfile": "caddy", "/etc/caddy/witryny/a.caddy": "caddy",
             "/etc/systemd/system/a.service": "systemd", "/etc/systemd/system/a.timer": "systemd", "/etc/systemd/system/a.socket": "systemd",
             "/etc/systemd/system/a.mount": "systemd", "/etc/systemd/system/a.path": "systemd", "/etc/systemd/system/a.target": "systemd",
@@ -236,7 +236,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
     def test_sudoers_sprawdzany_visudo(self) -> None:
         if not Path("/usr/sbin/visudo").exists():
             self.skipTest("Brak visudo.")
-        e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"# komentarz\nadmin ALL=(ALL) NOPASSWD: ALL\n")
+        e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"# komentarz\ndanaco-diagnostic-agent ALL=(ALL) NOPASSWD: ALL\n")
         with self.assertRaises(BladPliku) as kontekst:
             e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"to nie jest poprawna skladnia @@@\n")
         self.assertEqual(kontekst.exception.kod, "walidacja-nieudana")
@@ -341,7 +341,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
                           "/danaco-nexus/danaco-services/danaco-diagnostic/index.html", "/danaco-services/danaco-diagnostic/app",
                           "/danaco-server/danaco-services/logs/danaco-diagnostic", "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production"):
             self.assertTrue(e.sciezka_krytyczna(krytyczna), krytyczna)
-        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-users/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny",
+        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-users/danaco-official/praca", "/danaco-nexus/danaco-services/caddy/witryny",
                        "/danaco-nexus/danaco-services/danaco-diagnostic/data/odwiedziny", "/danaco-nexus/danaco-services/logs/danaco-lex/production",
                        "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/akcje-2026-10.jsonl"):
             self.assertFalse(e.sciezka_krytyczna(zwykla), zwykla)
@@ -405,11 +405,11 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertFalse((self.katalog / "b.txt").exists())
         wyjatki = e.ZasadyKosza(nakladka, wyjatki=("/tmp", "/danaco-users/*/tmp"))
         self.assertFalse(wyjatki.do_kosza("/tmp/x/y"))
-        self.assertFalse(wyjatki.do_kosza("/danaco-users/admin/tmp/plik"))
-        self.assertTrue(wyjatki.do_kosza("/danaco-users/admin/praca/plik"))
+        self.assertFalse(wyjatki.do_kosza("/danaco-users/danaco-official/tmp/plik"))
+        self.assertTrue(wyjatki.do_kosza("/danaco-users/danaco-official/praca/plik"))
         dysk = e.ZasadyKosza(nakladka, zakres=("/danaco-users|/srv/dysk/user",), wyjatki=("/danaco-users/*/tmp",))
-        self.assertFalse(dysk.do_kosza("/srv/dysk/user/admin/tmp"))
-        self.assertTrue(dysk.do_kosza("/srv/dysk/user/admin/praca"))
+        self.assertFalse(dysk.do_kosza("/srv/dysk/user/danaco-official/tmp"))
+        self.assertTrue(dysk.do_kosza("/srv/dysk/user/danaco-official/praca"))
         self.assertFalse(dysk.do_kosza("/srv/dysk/user"))
         self.assertFalse(dysk.do_kosza("/danaco-users"))
 
@@ -452,7 +452,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
 class TestPlikowSerwerow(PrzypadekZKatalogiem):
     def pliki(self) -> PlikiSerwerow:
-        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "admin@137.74.41.149", "ssh_konto": "admin"}])
+        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "danaco-official@137.74.41.149", "ssh_konto": "danaco-official"}])
         sasiedzi = mock.Mock()
         sasiedzi.gniazdo.return_value = None
         self.zegar = FalszywyZegar(100.0)
@@ -465,7 +465,7 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
         self.assertIn("--description=danaco-diagnostic-pliki", lokalne)
         self.assertEqual(lokalne[-3:], ["pliki", "lista", "-"])
         zdalne = p.polecenie("danaco-web", "lista")
-        self.assertEqual(zdalne[-2], "admin@137.74.41.149")
+        self.assertEqual(zdalne[-2], "danaco-official@137.74.41.149")
         self.assertEqual(shlex.split(zdalne[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "pliki", "lista", "-"])
         with self.assertRaises(BladAkcji) as kontekst:
             p.polecenie("obcy", "lista")
@@ -669,7 +669,7 @@ WYJATKI=()
         self.assertTrue(z.rozpoznane and z.bez_symlinkow)
         self.assertIsNone(z.zakres)
         for sciezka, do_kosza in (("/etc/hosts", True), ("/tmp/a", False), ("/danaco-projects/klienci/uzytkownicy/x", False),
-                                  ("/danaco-nexus/danaco-cache/accounts/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
+                                  ("/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(z.do_kosza(sciezka), do_kosza)
 

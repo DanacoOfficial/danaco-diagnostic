@@ -556,8 +556,8 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.u = ustawienia_probne(self.katalog, sasiedzi=[
-            {"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"},
-            {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True},
+            {"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "danaco-official"},
+            {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": True},
             {"serwer": "danaco-bez-ssh", "adresy": ["http://10.77.0.9:9180"]},
         ])
         self.model = model_dostepow_probny()
@@ -570,7 +570,7 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
         self.assertIn("--unit=danaco-diagnostic-terminal-18999-abc123", argv)
         self.assertEqual(argv[-2:], ["/bin/bash", "-l"])
         self.assertIn(f"User={self.model.terminal.konto}", argv)
-        self.assertNotIn("User=admin", argv)
+        self.assertNotIn("User=root", argv)
         self.assertNotIn("runuser", argv)
         self.assertIn("--setenv=LANG=pl_PL.UTF-8", argv)
         self.assertNotIn("sudo", argv)
@@ -603,7 +603,12 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
         self.assertIn("-tt", ssh)
         self.assertEqual(ssh[-2:], ["danaco-server", "/bin/bash -l"])
         self.assertNotIn("setpriv", argv)
-        self.assertNotIn("admin", " ".join(argv))
+        # Login pochodzi z modelu dostępów, nie z `ssh_konto` sąsiada w ustawieniach: przy innym koncie terminala polecenie bierze to z modelu.
+        self.model = model_dostepow_probny(konto="operator")
+        argv, _ = self.terminale.polecenie_terminala("danaco-server", "abc123")
+        self.assertIn("User=operator", argv)
+        self.assertNotIn("User=danaco-official", argv)
+        self.assertNotIn("danaco-official@danaco-server", " ".join(argv))
 
     def test_wylaczony_terminal_lokalny_albo_zdalny_jest_odmowa(self) -> None:
         self.model = model_dostepow_probny(lokalny=False)
@@ -708,7 +713,7 @@ class TestKataloguStartowego(PodstawaTerminala):
 class TestPolecenTerminalaZKatalogiem(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "danaco-official"}])
         self.model = model_dostepow_probny()
         self.terminale = Terminale(lambda: self.u, mock.Mock(), model_dostepow=lambda: self.model)
 

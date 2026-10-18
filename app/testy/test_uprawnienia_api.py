@@ -47,7 +47,7 @@ class TestUprawnienWApi(PodstawaSerwera):
     def test_zmiana_wymaga_podgladu_i_trafia_do_dziennika_ze_stanem_przed_i_po(self) -> None:
         self.zaloguj_sie()
         token = self.podglad()["token_podgladu"]
-        self.usluga.pliki.json.return_value = {"sciezka": "/tmp/x", "bylo": {"wlasciciel": "admin", "prawa": "0644"}, "jest": {"wlasciciel": "admin", "prawa": "0600"},
+        self.usluga.pliki.json.return_value = {"sciezka": "/tmp/x", "bylo": {"wlasciciel": "danaco-official", "prawa": "0644"}, "jest": {"wlasciciel": "danaco-official", "prawa": "0600"},
                                                "zmieniono": {"pliki": 1, "katalogi": 0}, "liczba_bledow": 1, "bledy": [{"sciezka": "/tmp/x/a", "kod": "eperm", "komunikat": "x"}],
                                                "dziennik_cofania": "/logs/uprawnienia-cofanie-1.jsonl", "uwagi": []}
         status, _, dane = self.json("POST", "/api/pliki/uprawnienia/ustaw", {**self.TRESC, "token_podgladu": token}, self.naglowki)
@@ -59,7 +59,7 @@ class TestUprawnienWApi(PodstawaSerwera):
         self.assertIn("zdarzenie=start", wpisy[0])
         self.assertIn(zdalne["id_operacji"], wpisy[0])
         self.assertIn("wynik=czesciowo", wpisy[1])
-        self.assertIn('"bylo":{"prawa":"0644","wlasciciel":"admin"}', wpisy[1])
+        self.assertIn('"bylo":{"prawa":"0644","wlasciciel":"danaco-official"}', wpisy[1])
         self.assertIn('"bledy":[{"kod":"eperm","sciezka":"/tmp/x/a"}]', wpisy[1])
         self.assertIn("uprawnienia-cofanie-1.jsonl", wpisy[1])
 
