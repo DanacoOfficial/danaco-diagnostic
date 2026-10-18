@@ -43,7 +43,7 @@ function wierszPrzechwytywania(raport, serwer) {
 
 function blokPrzechwytywania(raport) {
   const serwery = serweryRaportu(raport);
-  const ograniczone = serwery.filter((s) => raport.serwery[s] && !["zdarzenia+skan"].includes((raport.przechwytywanie[s] || {}).tryb));
+  const ograniczone = serwery.filter((s) => raport.serwery[s] && (raport.przechwytywanie[s] || {}).tryb !== "zdarzenia+skan");
   return blok({ klucz: "config-przechwytywanie", tytul: "Wychwytywanie uruchomień", klasaTytulu: "k-tytul-karty", podtytul: "Każde uruchomienie Claude na serwerze trafia do dziennika niezależnie od rejestru miejsc, także sesje właściciela i procesy trwające kilka sekund." },
     ograniczone.length ? komunikat("uwaga", "Wychwytywanie działa w ograniczonym trybie na: " + ograniczone.join(", ") + ". Krótkie uruchomienia mogą nie trafić do dziennika.", null) : null,
     tabela({
@@ -81,7 +81,7 @@ function wierszMiejsca(m) {
 
 function kolumnyUruchomien() {
   return [
-    { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Binarka", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 3 },
+    { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Program", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 3 },
     { id: "ostatnie", naglowek: "Ostatnie użycie", priorytet: 2 }, { id: "uruchomienia", naglowek: "Uruchomienia", liczba: true }, { id: "status", naglowek: "Zgodność" },
   ];
 }
@@ -98,10 +98,10 @@ function blokListy(raport) {
   const wymiarKont = konta.length > 1
     ? [{ pole: "konto", etykieta: "Konto", opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie konta" }].concat(konta.map((k) => ({ wartosc: k, tekst: k + " (" + wszystkie.filter((m) => m.konto === k).length + ")" }))) }]
     : [];
-  return blok({ klucz: "config-uruchomienia", tytul: "Uruchomienia według miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Uruchomienia z ostatnich " + (((raport.serwery[serwery[0]] || {}).uruchomienia || {}).okno_dni || 30) + " dni, zebrane w grupy: miejsce z rejestru albo ten sam proces, konto i jednostka." },
+  return blok({ klucz: "config-uruchomienia", tytul: "Uruchomienia według miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Uruchomienia z ostatnich " + (((raport.serwery[serwery[0]] || {}).uruchomienia || {}).okno_dni || 30) + " dni, zebrane w grupy: miejsce z rejestru albo ten sam proces, konto i usługa." },
     filtry({
       klucz: KLUCZ_FILTRU_URUCHOMIEN, etykieta: "Zgodność uruchomień", grupy, listy: [ID_TABELI_URUCHOMIEN], szukaj: "Szukaj miejsca, konta albo modelu",
-      wymiary: (serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Oba serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : []).concat(wymiarKont),
+      wymiary: (serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : []).concat(wymiarKont),
     }),
     tabelaStopniowa({
       id: ID_TABELI_URUCHOMIEN, rejestr: "configUruchomienia", etykieta: "Uruchomienia według miejsc", kolumny: kolumnyUruchomien(), wiersze, start: 15, krok: 15,
@@ -118,8 +118,8 @@ function szczegolyUruchomienia(m) {
   const bin = opisBinarki(u.binarka);
   const fakty = faktySzczegolow([
     ["Początek", czasZWiekiem(u.start)], ["Koniec", u.koniec ? czasZWiekiem(u.koniec) : "trwa"], ["Numer procesu", u.pid === undefined ? null : String(u.pid)], ["Kategoria", ETYKIETY_KATEGORII[u.kategoria] || u.kategoria],
-    ["Tryb", u.tryb], ["Model", u.model], ["Wysiłek", u.wysilek], ["Binarka", bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") + " (" + tekstLub(u.binarka.sciezka, "—") + ")" : null],
-    ["Projekt", u.projekt], ["Jednostka", u.jednostka], ["Katalog roboczy", u.katalog_roboczy, null, "mono"], ["Polecenie", u.polecenie, null, "mono"],
+    ["Tryb", u.tryb], ["Model", u.model], ["Wysiłek", u.wysilek], ["Program", bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") + " (" + tekstLub(u.binarka.sciezka, "—") + ")" : null],
+    ["Projekt", u.projekt], ["Usługa", u.jednostka], ["Katalog roboczy", u.katalog_roboczy, null, "mono"], ["Polecenie", u.polecenie, null, "mono"],
     ["Liczba uruchomień", ilosc(m.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień")],
   ]);
   const powody = (z.powody || []).length ? h("ul", { klasa: "config-uruchomienia-powody" }, z.powody.map((p, i) => h("li", { klucz: klucz + "|p|" + i }, p))) : null;

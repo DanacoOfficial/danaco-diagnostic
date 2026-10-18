@@ -1,7 +1,7 @@
 # config-uruchomienia
 
 ## Cel
-Zakładka „Uruchomienia” w Danaco Config: stan wychwytywania uruchomień Claude na obu serwerach, lista grup uruchomień z filtrami (zgodność, serwer, wyszukiwanie) i szczegóły uruchomień spoza rejestru miejsc.
+Zakładka „Uruchomienia” w Danaco Config: stan wychwytywania uruchomień Claude na wszystkich serwerach, lista grup uruchomień z filtrami (zgodność, serwer, wyszukiwanie) i szczegóły uruchomień spoza rejestru miejsc.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/zakladka-config`.

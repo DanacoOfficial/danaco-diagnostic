@@ -57,12 +57,12 @@ function blokMiejsc(raport) {
   return blok({ klucz: "config-raport-miejsca", tytul: "Miejsca i ich zgodność", klasaTytulu: "k-tytul-karty", podtytul: "Nazwa miejsca prowadzi do porównania piętnastu elementów profilu z faktycznym uruchomieniem, z powodem przy każdym." },
     filtry({
       klucz: KLUCZ_FILTRU_RAPORTU, etykieta: "Zgodność miejsc", grupy, listy: [ID_TABELI_RAPORTU], szukaj: "Szukaj miejsca, konta albo modelu",
-      wymiary: serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Oba serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : [],
+      wymiary: serwery.length > 1 ? [{ pole: "serwer", etykieta: "Serwer", opcje: [{ wartosc: "wszystkie", tekst: "Wszystkie serwery" }].concat(serwery.map((s) => ({ wartosc: s, tekst: s }))) }] : [],
     }),
     tabelaStopniowa({
       id: ID_TABELI_RAPORTU, rejestr: "configRaport", etykieta: "Raport miejsc Code CLI",
       kolumny: [
-        { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Binarka", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 2, klasa: "tabela-wasko" },
+        { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Program", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 2, klasa: "tabela-wasko" },
         { id: "konta", naglowek: "Konta Claude", priorytet: 3 }, { id: "tresc", naglowek: "Treść", priorytet: 4 }, { id: "ostatnie", naglowek: "Ostatnie użycie", priorytet: 3 },
         { id: "uruchomienia", naglowek: "Uruchomienia", liczba: true, priorytet: 2 }, { id: "status", naglowek: "Zgodność" },
       ],
@@ -121,5 +121,5 @@ function blokWersji(raport) {
 }
 
 export function trescRaportu(raport) {
-  return [blokMiejsc(raport), blokKont(raport), blokWersji(raport), h("p", { klasa: "k-maly", klucz: "config-raport-liczba" }, "Razem " + ilosc((raport.miejsca || []).length, "pozycja", "pozycje", "pozycji") + " z obu serwerów.")];
+  return [blokMiejsc(raport), blokKont(raport), blokWersji(raport), h("p", { klasa: "k-maly", klucz: "config-raport-liczba" }, "Razem " + ilosc((raport.miejsca || []).length, "pozycja", "pozycje", "pozycji") + " ze wszystkich serwerów.")];
 }

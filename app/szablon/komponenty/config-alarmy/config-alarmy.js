@@ -44,8 +44,8 @@ function tabelaWywolan(serwer, kod) {
   return tabela({
     id: "tabela-config-kod-wywolania-" + serwer, rejestr: "configKodWywolania", etykieta: "Wywołania Claude w kodzie projektów, serwer " + serwer,
     kolumny: [
-      { id: "projekt", naglowek: "Projekt", glowna: true }, { id: "rejestr", naglowek: "W rejestrze" }, { id: "cli", naglowek: "Wiersz poleceń", liczba: true, priorytet: 2 }, { id: "sdk", naglowek: "SDK", liczba: true, priorytet: 2 },
-      { id: "api", naglowek: "API", liczba: true, priorytet: 2 }, { id: "przyklady", naglowek: "Przykłady", priorytet: 3 },
+      { id: "projekt", naglowek: "Projekt", glowna: true }, { id: "rejestr", naglowek: "W rejestrze" }, { id: "cli", naglowek: "Program", liczba: true, priorytet: 2 }, { id: "sdk", naglowek: "Z kodu aplikacji", liczba: true, priorytet: 2 },
+      { id: "api", naglowek: "Bezpośrednio z usługi", liczba: true, priorytet: 2 }, { id: "przyklady", naglowek: "Przykłady", priorytet: 3 },
     ],
     wiersze: kod.wywolania.map((p) => ({
       klucz: p.projekt,
@@ -72,7 +72,7 @@ function blokKodu(raport) {
       h("h3", { klasa: "k-etykieta" }, "Wywołania Claude poza danaco-code-cli"), tabelaWywolan(s, kod),
     ], razem > 0);
   });
-  return blok({ klucz: "config-kod", tytul: "Kod w projektach", klasaTytulu: "k-tytul-karty", podtytul: "Co 6 godzin przeszukanie katalogów projektów szuka wywołań Claude (wiersz poleceń, SDK, API) oraz instrukcji i modeli wpisanych na stałe." },
+  return blok({ klucz: "config-kod", tytul: "Kod w projektach", klasaTytulu: "k-tytul-karty", podtytul: "Co 6 godzin przeszukanie katalogów projektów szuka wywołań Claude (program, kod aplikacji, bezpośrednie wywołania usługi) oraz instrukcji i modeli wpisanych na stałe." },
     elementy.length ? h("div", { klasa: "config-alarmy-serwery" }, elementy) : pustyKomunikat("Raport nie zawiera wyniku przeszukania kodu.", "info"));
 }
 
