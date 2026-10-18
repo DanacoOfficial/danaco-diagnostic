@@ -15,11 +15,11 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Literal
 
-from . import caddy_odczyt, caddy_walidacja, jednostki, krytyczne
-from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, czas_lokalny
-from .oczyszczanie import oczysc_tekst
-from .uwierzytelnianie import BladAkcji
+from ... import caddy_odczyt, caddy_walidacja, jednostki, krytyczne
+from ...dziennik import dziennik
+from ...kontekst import BladZrodla, Kontekst, czas_lokalny
+from ...oczyszczanie import oczysc_tekst
+from ...uwierzytelnianie import BladAkcji
 
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_ZAPLANOWANEGO_RESTARTU = "danaco-diagnostic-restart-uslugi"
@@ -336,7 +336,7 @@ def walidacja_caddy(k: Kontekst, w: dict[str, str]) -> dict[str, Any] | None:
         return None
     # Import leniwy: `sasiedzi` importuje moduły akcji, które importują ten moduł. Ten sam przełącznik root/sudo co drogi SSH
     # (testy podstawiają go w testy/__init__.py); stara nazwa `_dziala_jako_root` zostaje do fali 3 (W04 dodaje publiczną).
-    from . import sasiedzi
+    from ... import sasiedzi
     if not sasiedzi._dziala_jako_root():
         return _walidacja_caddy_przez_sudo(k, argv[indeks + 1])
     # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
@@ -362,7 +362,7 @@ def _walidacja_caddy_przez_sudo(k: Kontekst, plik_ustawien: str) -> dict[str, An
 
     Zlecenie odczytu to pierwszy wiersz wejścia podpolecenia, a wykonawca poleceń zamyka wejście, więc podaje je `printf` w potoku powłoki
     (zlecenie nie zawiera sekretów). Komunikaty błędów idą razem z wynikiem, bo wykonawca oddaje tylko wyjście standardowe."""
-    from .zadania_szczegoly import NAKLADKA
+    from ...zadania_szczegoly import NAKLADKA
     zlecenie = json.dumps({"odczyt": "caddy-sprawdzenie", "parametry": {}})
     polecenie = ["sh", "-c", 'printf "%s\\n" "$1" | sudo -n "$2" zarzadzanie-odczyt - 2>&1', "sh", zlecenie, NAKLADKA]
     try:
