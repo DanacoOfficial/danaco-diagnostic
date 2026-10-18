@@ -524,7 +524,10 @@ def _nalozenie(nowe: dict[str, dict[str, Any]], opis: dict[str, Any], wartosc: A
         if wartosc is None and not isinstance(lista, list):
             return
         nazwy = set(lista if isinstance(lista, list) else _narzedzia_domyslne(code_cli))
-        nazwy.add(opis["nazwa"]) if wartosc else nazwy.discard(opis["nazwa"])
+        if wartosc:
+            nazwy.add(opis["nazwa"])
+        else:
+            nazwy.discard(opis["nazwa"])
         dane[sciezka] = sorted(n for n in nazwy if isinstance(n, str))
         return
     if sciezka == SCIEZKA_CALEGO_PLIKU:

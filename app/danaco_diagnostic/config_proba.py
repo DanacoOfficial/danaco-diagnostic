@@ -2,7 +2,7 @@
 
 Kopia to katalog tymczasowy z dowiązaniami do wszystkich katalogów najwyższego poziomu `danaco-config`; ścieżki zmieniane przez kandydata są w niej
 prawdziwymi plikami (dowiązania na drodze do pliku zamieniają się w katalogi z dowiązaniami do zawartości), więc `danaco-code-cli --repository <kopia>/
-danaco-code-cli-config zloz <miejsce> --no-trial` widzi te same sąsiednie repozytoria co zastosowanie (`danaco-system-prompt-config`, serwery MCP,
+danaco-code-cli-config render <miejsce> --no-trial` widzi te same sąsiednie repozytoria co zastosowanie (`danaco-system-prompt-config`, serwery MCP,
 `danaco-server-config`) i składa konfigurację do osobnego magazynu próbnego. Nic nie zmienia ani w repozytorium, ani w konfiguracji złożonej serwera.
 """
 
@@ -19,7 +19,7 @@ from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-RWNOLEGLE_PROBY = 4
+ROWNOLEGLE_PROBY = 4
 KATALOG_GIT = ".git"
 
 
@@ -114,7 +114,7 @@ def proba_miejsc(k: Kontekst, u: Ustawienia, pliki: dict[str, str | None], miejs
     if not miejsca:
         return {}
     with kopia_repozytorium(u, pliki) as (kopia, magazyny):
-        with ThreadPoolExecutor(max_workers=min(RWNOLEGLE_PROBY, len(miejsca))) as pula:
+        with ThreadPoolExecutor(max_workers=min(ROWNOLEGLE_PROBY, len(miejsca))) as pula:
             przyszle = {m: pula.submit(zloz_miejsce, k, u, kopia, magazyny, m) for m in miejsca}
             wynik: dict[str, dict[str, str]] = {}
             pierwszy: BladAkcji | None = None

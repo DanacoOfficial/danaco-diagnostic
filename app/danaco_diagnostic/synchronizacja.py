@@ -11,7 +11,6 @@ prawdziwym `render` (z próbą). Odmawia, gdy repozytorium ma ręczne zmiany alb
 i zatwierdzenie sprzed pobrania (punkt powrotu dla administratora).
 """
 
-from __future__ import annotations
 
 from typing import Any
 
@@ -149,34 +148,34 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     u = ustawienia
-    dziennik: list[str] = []
+    wiersze: list[str] = []
     with blokada_zapisu(u):
         stan = _stan_do_akcji(k, bool(cel.get("wszystkie")))
         przed_pobraniem = (stan["head"] or {}).get("commit")
-        dziennik.append(f"Stan: zatwierdzenie {przed_pobraniem}, przed GitHubem {stan['publikacja'].get('przed')}, za GitHubem {stan['publikacja'].get('za')}.")
-        dziennik.extend(f"Pominięto (do decyzji): {p}" for p in stan["przeszkody"])
+        wiersze.append(f"Stan: zatwierdzenie {przed_pobraniem}, przed GitHubem {stan['publikacja'].get('przed')}, za GitHubem {stan['publikacja'].get('za')}.")
+        wiersze.extend(f"Pominięto (do decyzji): {p}" for p in stan["przeszkody"])
         publikacja = u.danaco_config.publikacja
-        if any(k.startswith("Wyślij ") for k in stan["plan"]):
+        if any(krok.startswith("Wyślij ") for krok in stan["plan"]):
             wynik = config_zapis.publikuj(u)
             if not wynik["opublikowano"]:
-                raise BladAkcji("blad-wykonania", f"Wysłanie do GitHuba nie powiodło się: {wynik['powod']} Dziennik: " + " ".join(dziennik))
-            dziennik.append(f"Wysłano {stan['publikacja']['przed']} zatwierdzeń do GitHuba.")
-        if any(k.startswith("Pobierz ") for k in stan["plan"]):
+                raise BladAkcji("blad-wykonania", f"Wysłanie do GitHuba nie powiodło się: {wynik['powod']} Dziennik: " + " ".join(wiersze))
+            wiersze.append(f"Wysłano {stan['publikacja']['przed']} zatwierdzeń do GitHuba.")
+        if any(krok.startswith("Pobierz ") for krok in stan["plan"]):
             kod, wyjscie = _git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
             if kod != 0:
-                raise BladAkcji("blad-wykonania", f"Pobranie zatwierdzeń nie powiodło się (bez scalania): {config_zapis.ostatnie_wiersze(wyjscie)} Dziennik: " + " ".join(dziennik))
-            dziennik.append(f"Pobrano {stan['publikacja']['za']} zatwierdzeń z GitHuba (poprzednio {przed_pobraniem}).")
+                raise BladAkcji("blad-wykonania", f"Pobranie zatwierdzeń nie powiodło się (bez scalania): {config_zapis.ostatnie_wiersze(wyjscie)} Dziennik: " + " ".join(wiersze))
+            wiersze.append(f"Pobrano {stan['publikacja']['za']} zatwierdzeń z GitHuba (poprzednio {przed_pobraniem}).")
         _, do_zlozenia = _miejsca_do_zlozenia(u, bool(cel.get("wszystkie")))
         miejsca = [m["miejsce"] for m in do_zlozenia]
         if miejsca:
-            zlozone, nieudane, powod = config_zasoby._zloz_miejsca(k, u, miejsca)
+            zlozone, nieudane, powod = config_zasoby.zloz_miejsca(k, u, miejsca)
             if zlozone:
-                dziennik.append("Złożono: " + ", ".join(zlozone) + ".")
+                wiersze.append("Złożono: " + ", ".join(zlozone) + ".")
             if nieudane:
-                dziennik.append(f"Nie złożono {nieudane} (zostaje poprzednia konfiguracja): {powod}")
-                raise BladAkcji("blad-wykonania", f"Miejsce {nieudane} nie przeszło próby złożenia; pozostałe kroki wykonano. Dziennik: " + " ".join(dziennik))
+                wiersze.append(f"Nie złożono {nieudane} (zostaje poprzednia konfiguracja): {powod}")
+                raise BladAkcji("blad-wykonania", f"Miejsce {nieudane} nie przeszło próby złożenia; pozostałe kroki wykonano. Dziennik: " + " ".join(wiersze))
         else:
-            dziennik.append("Miejsca Code CLI są złożone z aktualnych plików.")
+            wiersze.append("Miejsca Code CLI są złożone z aktualnych plików.")
     head = _head(u) or {}
-    return {"komunikat": f"Konfiguracja na serwerze {u.serwer} zsynchronizowana (zatwierdzenie {head.get('commit') or '?'}).", "wiersze": dziennik,
+    return {"komunikat": f"Konfiguracja na serwerze {u.serwer} zsynchronizowana (zatwierdzenie {head.get('commit') or '?'}).", "wiersze": wiersze,
             "szczegoly": {"commit": head.get("commit"), "poprzednio": przed_pobraniem}}

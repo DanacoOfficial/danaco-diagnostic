@@ -236,10 +236,7 @@ def _zastosuj_code_cli(pliki: dict[str, dict[str, Any]], zmiany: dict[str, Any],
     """Zmiany pozycji Code CLI (`code-cli:<id>`) nałożone przez `config_zmiany.zastosuj_code_cli` według sekcji `code_cli` katalogu
     (`config_katalog.zbuduj`: blokady, wartości zakazane, typy, poziom pliku podstawowego albo polityki); wynik musi zawierać wyłącznie pliki
     nowego układu będące obiektami."""
-    zastosuj = getattr(config_zmiany, "zastosuj_code_cli", None)
-    if zastosuj is None:
-        raise BladAkcji("blad-wykonania", "Ta wersja usługi nie ma jeszcze zapisu pozycji Code CLI.")
-    nowe, roznice = zastosuj(copy.deepcopy(pliki), zmiany, code_cli, UKLAD_NOWY, **({"poziomy": poziomy} if poziomy else {}))
+    nowe, roznice = config_zmiany.zastosuj_code_cli(copy.deepcopy(pliki), zmiany, code_cli, UKLAD_NOWY, **({"poziomy": poziomy} if poziomy else {}))
     if not isinstance(nowe, dict) or set(nowe) - set(PLIKI_NOWEGO_UKLADU) or not all(isinstance(d, dict) for d in nowe.values()):
         raise BladAkcji("blad-wykonania", "Zmiana pozycji Code CLI dała pliki spoza układu miejsca.")
     wynik = []
@@ -468,7 +465,7 @@ def _zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, uk
         _zapisz_pliki_w_ukladzie(u, projekt, miejsce, uklad, pliki, zapisane, utworzone)
         git_lub_blad(u, "add", "--", *zapisane)
         git_lub_blad(u, "commit", "-m", _komunikat_zatwierdzenia(temat, autor, stopki), "--", *zapisane, tozsamosc=tozsamosc)
-    except BaseException:
+    except Exception:
         _wycofaj_zapis(u, zapisane, utworzone)
         raise
     pelny = git_lub_blad(u, "rev-parse", "HEAD").strip()
@@ -532,6 +529,8 @@ def publikuj(u: Ustawienia) -> dict[str, Any]:
     except BladZrodla as blad:
         return {"opublikowano": False, "powod": str(blad)}
     if kod != 0:
+        # Git nie podaje kodu przyczyny odmowy, więc rozpoznaje się ją po fragmentach komunikatu; git działa z `LC_ALL=C.UTF-8` (`git_repozytorium`),
+        # więc komunikat jest zawsze po angielsku.
         tekst = wyjscie.lower()
         if "rejected" in tekst or "non-fast-forward" in tekst or "fetch first" in tekst:
             return {"opublikowano": False, "powod": "Repozytorium zdalne ma nowsze zmiany niż ten serwer, więc wysłanie zostało odrzucone. Klony konfiguracji trzeba najpierw uzgodnić (robi to administrator)."}
@@ -707,7 +706,7 @@ def pobierz_konfiguracje(u: Ustawienia) -> None:
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Pobranie konfiguracji: {blad}") from blad
     if kod != 0:
-        tekst = wyjscie.lower()
+        tekst = wyjscie.lower()  # fragmenty komunikatu gita (po angielsku, `LC_ALL=C.UTF-8`), bo git nie podaje kodu przyczyny
         if "fast-forward" in tekst or "diverg" in tekst:
             raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma w repozytorium zdalnym, więc nie da się pobrać zmian bez scalania. Klony trzeba najpierw uzgodnić (robi to administrator).")
         raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z repozytorium zdalnego: {ostatnie_wiersze(wyjscie)}")

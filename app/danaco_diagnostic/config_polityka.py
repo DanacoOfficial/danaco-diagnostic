@@ -256,7 +256,7 @@ def proba_wdrozenia(k: Kontekst, u: Ustawienia, serwer: str, pliki: dict[str, st
 
 def wdroz_polityke(k: Kontekst, u: Ustawienia, serwer: str) -> dict[str, Any]:
     """Wdraża zatwierdzoną politykę serwera do `/etc/claude-code` (skrypt repozytorium jako root poza sandboxem usługi), a potem sprawdza zgodność
-    (`--sprawdz`, 0 różnic). Dotyczy serwera, na którym działa usługa."""
+    (`--check`, 0 różnic). Dotyczy serwera, na którym działa usługa."""
     if serwer != u.serwer:
         raise BladAkcji("cel-niedozwolony", f"Politykę serwera {serwer} wdraża usługa działająca na tym serwerze.")
     skrypt = str(u.danaco_config.korzen / WDROZENIE)

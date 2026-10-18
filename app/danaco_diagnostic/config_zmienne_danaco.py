@@ -15,12 +15,13 @@ które wykonuje skutki (`apply`) i ponownie uruchamia jednostki z pola `wykonani
 import json
 import re
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from . import config_zakres as z
 from .config_git import blokada_zapisu
 from .config_zakres import Zmiana
-from .kontekst import BladZrodla, Kontekst
+from .kontekst import BladZrodla, Kontekst, unix_z_iso
 from .pliki import zapisz_atomowo
 from .poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
 from .ustawienia import Ustawienia
@@ -384,6 +385,21 @@ def ostatnie_zastosowanie(u: Ustawienia) -> dict[str, Any]:
             "panel": [w for w in panel.get("serwery") or [] if isinstance(w, dict)]}
 
 
+def _sekundy(czas: Any) -> float:
+    """Czas zapisu jako sekundy od 1970: zapis panelu (`RRRR-MM-DDTGG:MM:SSZ`) albo ISO 8601 ze strefą z `apply-variables`; czasy z różnych źródeł porównuje się
+    po sekundach, nie jako teksty. Brak albo nieznany format to 0 (najdawniej)."""
+    if not isinstance(czas, str) or not czas:
+        return 0.0
+    wartosc = unix_z_iso(czas)
+    if wartosc is None:
+        try:
+            chwila = datetime.fromisoformat(czas)
+        except ValueError:
+            return 0.0
+        wartosc = (chwila if chwila.tzinfo else chwila.replace(tzinfo=timezone.utc)).timestamp()
+    return wartosc
+
+
 def naruszenia(u: Ustawienia) -> list[dict[str, Any]]:
     """Alarmy zastosowania zmiennych (znikają po udanym ponowieniu): błąd ostatniego `apply-variables` na tym serwerze (także z jednostki po zmianie gałęzi),
     nieudany krok panelu na tym serwerze (np. pobranie zmiany) i brak połączenia z drugim serwerem przy kroku wysłanym stąd."""
@@ -398,7 +414,7 @@ def naruszenia(u: Ustawienia) -> list[dict[str, Any]]:
     for wpis in stan["panel"]:
         if wpis.get("stan") != "blad" or wpis.get("zrodlo") not in ("lokalnie", "polaczenie"):
             continue
-        if wpis.get("zrodlo") == "lokalnie" and (code_cli.get("wynik") == "blad" or str(code_cli.get("zastosowano") or "") > str(wpis.get("czas") or "")):
+        if wpis.get("zrodlo") == "lokalnie" and (code_cli.get("wynik") == "blad" or _sekundy(code_cli.get("zastosowano")) > _sekundy(wpis.get("czas"))):
             continue  # ten sam błąd ma już alarm z apply-variables albo późniejsze zastosowanie go zastąpiło
         wynik.append({"klucz": f"zmienne:zastosowanie:{wpis.get('serwer')}", "poziom": "krytyczny", "od": wpis.get("czas"), "rodzaj": "zmienne", "liczba": 1,
                       "tekst": f"Zmienne Danaco nie zostały zastosowane na serwerze {wpis.get('serwer')}: {wpis.get('komunikat')}",

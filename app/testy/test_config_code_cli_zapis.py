@@ -414,9 +414,13 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertIn("wyliczana", blad.komunikat)
 
-    def test_brak_funkcji_zmian_code_cli(self) -> None:
-        with mock.patch.object(config_zmiany, "zastosuj_code_cli", None, create=True):
-            self.assertEqual(self.odmowa(self.podglad, {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}).kod, "blad-wykonania")
+    def test_odmowa_funkcji_zmian_code_cli_przechodzi_do_podgladu(self) -> None:
+        def odmawiaj(*_: Any, **__: Any) -> None:
+            raise BladAkcji("blad-wykonania", "Katalog Code CLI jest nieczytelny.")
+
+        with mock.patch.object(config_zmiany, "zastosuj_code_cli", odmawiaj):
+            blad = self.odmowa(self.podglad, {"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
+        self.assertEqual((blad.kod, blad.komunikat), ("blad-wykonania", "Katalog Code CLI jest nieczytelny."))
 
     def test_odmowy_nowego_ukladu(self) -> None:
         self.assertEqual(self.odmowa(self.podglad, {"uprawnienia.tryb": "plan"}).kod, "zle-zadanie")
@@ -565,8 +569,6 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         git(self.s.korzen, "commit", "--quiet", "-m", "Katalog Code CLI")
 
     def test_zapis_dwoch_plikow_przez_katalog_code_cli(self) -> None:
-        if not hasattr(config_zmiany, "zastosuj_code_cli"):
-            self.skipTest("config_zmiany.zastosuj_code_cli jeszcze nie istnieje")
         podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:zmienna:DISABLE_TELEMETRY": "1", "code-cli:narzedzie:Grep": True}})
         self.assertEqual(podglad["pliki_zmienione"], ["narzedzia.json", "zmienne.json"])
         config_akcje.wykonaj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})

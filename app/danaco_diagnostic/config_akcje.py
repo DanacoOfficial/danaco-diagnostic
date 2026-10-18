@@ -5,6 +5,7 @@ zmianę akcją `wdroz-konfiguracje-miejsca` po publikacji. Każda akcja przechod
 dzienniku napraw. Treść zmiany nie jest częścią akcji: akcja wskazuje propozycję przygotowaną wcześniej podglądem (`config_zapis`).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from . import config_accounts, config_hooks, config_polityka, config_zakres, config_zapis, config_zasoby, config_zmienne_danaco
@@ -67,7 +68,7 @@ def _pokaz(wartosc: Any) -> str:
     return tekst if len(tekst) <= MAKS_DLUGOSC_WARTOSCI else tekst[: MAKS_DLUGOSC_WARTOSCI - 1] + "…"
 
 
-def _tylko_serwer_zapisu(ustawienia: Ustawienia, akcja: str) -> None:
+def _tylko_serwer_zapisu(ustawienia: Ustawienia) -> None:
     if not ustawienia.serwer_wydaje_polecenia:
         raise BladAkcji("cel-niedozwolony", f"Konfigurację zmienia się tylko na serwerze {ustawienia.serwer_akcji}, który prowadzi jej historię; drugi serwer pobiera zmiany akcją „wdroż”.")
 
@@ -79,15 +80,22 @@ def _zmiana_pola(roznica: dict[str, Any]) -> str:
     return f"{_pokaz(roznica['bylo'])}{f' (poziom: {poziom_bylo})' if ze_zmiana_poziomu else ''} → {_pokaz(roznica['jest'])}{f' (poziom: {poziom_jest})' if ze_zmiana_poziomu else ''}"
 
 
+def _zapis_zasobu_wymaga_hasla(ustawienia: Ustawienia, rodzaj: str, propozycja: Callable[[], dict[str, Any]]) -> bool:
+    """Jedno wyliczenie „wymaga hasła” dla zapisu zasobu (okno potwierdzenia i wykonanie): zawsze dla reguł kont modelu, dla reguł hooków — gdy propozycja
+    dotyka straży krytycznej (`criticality: guard`); propozycję wczytuje się tylko wtedy, gdy decyduje o wyniku."""
+    if rodzaj == config_accounts.RODZAJ:
+        return True
+    return rodzaj == config_hooks.RODZAJ and config_hooks.proposal_requires_password(ustawienia, propozycja())
+
+
 def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> bool:
     """Zapis i cofnięcie zmiany reguł hooków dotykającej straży krytycznej (`criticality: guard`) wymagają ponownego hasła Danaco Official;
     zapis i cofnięcie reguł kont modelu (`model-accounts`) — zawsze."""
-    if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_accounts.RODZAJ}/"):
-        return True
+    if akcja == ZAPISZ_ZASOB:
+        rodzaj = str(cel.get("zakres", "")).partition("/")[0]
+        return _zapis_zasobu_wymaga_hasla(ustawienia, rodzaj, lambda: config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"]))
     if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) in (f"{config_accounts.RODZAJ}/{config_accounts.IDENTYFIKATOR}", "dostepy/dostepy"):
         return True
-    if akcja == ZAPISZ_ZASOB and str(cel.get("zakres", "")).startswith(f"{config_hooks.RODZAJ}/"):
-        return config_hooks.proposal_requires_password(ustawienia, config_zasoby.wczytaj_propozycje(ustawienia, cel["propozycja"]))
     if akcja == COFNIJ and config_zasoby.zakres_zatwierdzenia(ustawienia, cel["commit"]) == f"{config_hooks.RODZAJ}/{config_hooks.IDENTYFIKATOR}":
         return config_hooks.commit_requires_password(ustawienia, cel["commit"])
     return False
@@ -109,14 +117,14 @@ def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcj
         "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie." if propozycja["rodzaj"] != "nowe-miejsce"
         else "Założenia miejsca panel nie cofa (usuwanie plików wymaga osobnej zgody właściciela).",
         [("Zakres", f"{etykieta}: {propozycja['zakres_id']}"), ("Autor zmiany", config_zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), ("Pliki", ", ".join(propozycja["pliki"])[:300]), *zmiany],
-        wymaga_hasla=propozycja["rodzaj"] == config_accounts.RODZAJ or config_hooks.proposal_requires_password(ustawienia, propozycja),
+        wymaga_hasla=_zapis_zasobu_wymaga_hasla(ustawienia, propozycja["rodzaj"], lambda: propozycja),
     )
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     serwer = ustawienia.serwer
     if akcja in AKCJE_SERWERA_ZAPISU:
-        _tylko_serwer_zapisu(ustawienia, akcja)
+        _tylko_serwer_zapisu(ustawienia)
     if akcja == ZAPISZ:
         propozycja = config_zapis.wczytaj_propozycje(ustawienia, cel["propozycja"])
         projekt, miejsce = config_zapis.rozbierz_miejsce(propozycja["miejsce"])
@@ -198,7 +206,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     if akcja in AKCJE_SERWERA_ZAPISU:
-        _tylko_serwer_zapisu(ustawienia, akcja)
+        _tylko_serwer_zapisu(ustawienia)
     if akcja == ZAPISZ:
         return config_zapis.zapisz(k, ustawienia, cel)
     if akcja == ZAPISZ_ZASOB:

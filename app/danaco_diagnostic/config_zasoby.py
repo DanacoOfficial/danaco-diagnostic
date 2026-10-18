@@ -199,6 +199,11 @@ def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[
     return zlozone, None, ""
 
 
+def zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[str], str | None, str]:
+    """Składa miejsca po kolei prawdziwym `render` z próbą (dla innych modułów, np. synchronizacji): (złożone, pierwsze miejsce z niepowodzeniem albo `None`, powód)."""
+    return _zloz_miejsca(k, u, miejsca)
+
+
 def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str, pliki: dict[str, str], miejsca: list[str], temat: str, autor: str,
                      stopki: dict[str, str], kontrola: Any = None) -> dict[str, Any]:
     """Zapis plików, zatwierdzenie i złożenie dotkniętych miejsc; błąd przed zatwierdzeniem przywraca pliki, a miejsce, które nie przeszło próby, cofa całe zatwierdzenie
@@ -213,7 +218,7 @@ def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str
             kontrola()
         git_lub_blad(u, "add", "--", *zapisane)
         git_lub_blad(u, "commit", "-m", config_zapis._komunikat_zatwierdzenia(temat, autor, {STOPKA_ZAKRES: zakres(rodzaj, identyfikator), **stopki}), "--", *zapisane, tozsamosc=tozsamosc)
-    except BaseException:
+    except Exception:
         config_zapis._wycofaj_zapis(u, zapisane, utworzone)
         raise
     pelny = git_lub_blad(u, "rev-parse", "HEAD").strip()
@@ -230,8 +235,8 @@ def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str
 def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str], identyfikator: str, opublikowano: bool, pliki: dict[str, str | None] | None = None) -> list[dict[str, Any]]:
     wynik: list[dict[str, Any]] = []
     if rodzaj == "polityka-serwera":
-        wynik.append({"akcja": "wdroz-polityke-serwera", "serwer": identyfikator, "cel": {"serwer": identyfikator}} if identyfikator == u.serwer else None)
-        wynik = [w for w in wynik if w]
+        if identyfikator == u.serwer:
+            wynik.append({"akcja": "wdroz-polityke-serwera", "serwer": identyfikator, "cel": {"serwer": identyfikator}})
         if opublikowano and identyfikator != u.serwer and u.sasiad(identyfikator) is not None:
             wynik.append({"akcja": "wdroz-polityke-serwera", "serwer": identyfikator, "cel": {"serwer": identyfikator}})
         return wynik
