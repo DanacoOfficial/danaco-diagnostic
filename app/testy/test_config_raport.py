@@ -35,6 +35,7 @@ class PodstawaRaportu(PrzypadekZKatalogiem):
     def dodaj(self, **nadpisania: Any) -> dict[str, Any]:
         self.licznik += 1
         start = nadpisania.pop("start", TERAZ - 600)
+        nadpisania.setdefault("konto", MIEJSCE_ASYSTENT["konto"])
         rekord = uruchomienie_z_polecenia(self.katalog_zlozony, self.magazyn, pid=6000 + self.licznik, start=start, **nadpisania)
         rekord["wykryto"] = start
         self.rejestr.dodaj(rekord, "zdarzenie")
@@ -56,7 +57,7 @@ class TestRaportu(PodstawaRaportu):
         self.dodaj(start=TERAZ - 2 * DOBA)
         self.dodaj(start=TERAZ - 600)
         wiersz = self.wiersz(self.raport(), "diagnostic/asystent")
-        self.assertEqual((wiersz["zrodlo"], wiersz["projekt"], wiersz["funkcja"], wiersz["konto"], wiersz["serwer"]), ("rejestr", "diagnostic", "Asystent programu diagnostycznego", "admin", "danaco-nexus"))
+        self.assertEqual((wiersz["zrodlo"], wiersz["projekt"], wiersz["funkcja"], wiersz["konto"], wiersz["serwer"]), ("rejestr", "diagnostic", "Asystent programu diagnostycznego", MIEJSCE_ASYSTENT["konto"], "danaco-nexus"))
         self.assertEqual(wiersz["zgodnosc"]["status"], "zgodne")
         self.assertEqual(len(wiersz["zgodnosc"]["elementy"]), 15)
         self.assertEqual(wiersz["uruchomienia"], {"razem": 2, "doba": 1, "trwajace": 0, "niezgodne": 0})
@@ -86,13 +87,13 @@ class TestRaportu(PodstawaRaportu):
         self.assertEqual(wiersz["uruchomienia"]["niezgodne"], 1)
 
     def test_uruchomienia_spoza_rejestru_sa_grupowane(self) -> None:
-        self.dodaj_obce(start=TERAZ - 900)
-        self.dodaj_obce(start=TERAZ - 300)
-        self.dodaj_obce(start=TERAZ - 100, konto="agent")
+        self.dodaj_obce(start=TERAZ - 900, konto="danaco-official")
+        self.dodaj_obce(start=TERAZ - 300, konto="danaco-official")
+        self.dodaj_obce(start=TERAZ - 100, konto="danaco-agent")
         raport = self.raport()
         obce = [w for w in raport["miejsca"] if w["id"] is None]
-        self.assertEqual(sorted((w["konto"], w["uruchomienia"]["razem"]) for w in obce), [("admin", 2), ("agent", 1)])
-        wiersz = next(w for w in obce if w["konto"] == "admin")
+        self.assertEqual(sorted((w["konto"], w["uruchomienia"]["razem"]) for w in obce), [("danaco-agent", 1), ("danaco-official", 2)])
+        wiersz = next(w for w in obce if w["konto"] == "danaco-official")
         self.assertEqual((wiersz["zgodnosc"]["status"], wiersz["binarka"]["rodzaj"], wiersz["zrodlo"]), ("poza-rejestrem", "inna", "przechwycone"))
         self.assertIn("e-kancelaria.service", wiersz["funkcja"])
 
@@ -106,7 +107,7 @@ class TestRaportu(PodstawaRaportu):
 
     def test_wyjatek_nie_jest_naruszeniem(self) -> None:
         zapisz_json(self.korzen / "danaco-code-cli-config" / "wyjatki.json", [
-            {"nazwa": "Nexus 2.0", "rodzaj": "silnik", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/srv/projekt/*"]},
+            {"nazwa": "Nexus 2.0", "rodzaj": "sdk", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/srv/projekt/*"]},
         ])
         self.dodaj_obce()
         raport = self.raport()

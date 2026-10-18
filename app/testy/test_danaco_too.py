@@ -1,10 +1,9 @@
-"""Danaco Too w panelu (danaco_diagnostic/danaco_too.py): podpis żądań zgodny z rdzeniem, parowanie, stan, rotacja klucza,
+"""Danaco Too (domeny/danaco_too/danaco_too.py): podpis żądań zgodny z rdzeniem, parowanie, stan, rotacja klucza,
 rozmowa przez strumień SSE i odłączenie — wobec atrapy rdzenia HTTP (bez prawdziwego rdzenia)."""
 
 import base64
 import hashlib
 import json
-import os
 import tempfile
 import threading
 import unittest
@@ -24,7 +23,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
     wiadomosci: list[dict] = []
     bledne_podpisy = 0
 
-    def log_message(self, *a):  # noqa: D401
+    def log_message(self, *a):
         pass
 
     def _cialo(self) -> bytes:
@@ -52,7 +51,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(tresc)
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         if self.path == "/api/zdrowie":
             return self._json(200, {"status": "ok", "version": "0.2.0", "sha": "test"})
         if not self._podpis_ok(b""):
@@ -74,7 +73,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
             return None
         return self._json(404, {"code": "E_NOT_FOUND"})
 
-    def do_POST(self):  # noqa: N802
+    def do_POST(self):
         cialo = self._cialo()
         dane = json.loads(cialo or b"{}")
         if self.path == "/api/urzadzenia/rejestracja":
@@ -102,7 +101,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
         return self._json(404, {"code": "E_NOT_FOUND"})
 
 
-class TestDanacoTooPanel(unittest.TestCase):
+class TestDanacoToo(unittest.TestCase):
     def setUp(self) -> None:
         AtrapaRdzenia.klucze = {}
         AtrapaRdzenia.wiadomosci = []
@@ -159,6 +158,17 @@ class TestDanacoTooPanel(unittest.TestCase):
         self.assertTrue(o["odwolano_w_rdzeniu"])
         self.assertFalse(plik.exists())
 
+    def test_komunikaty_mowia_o_programie_a_nazwa_urzadzenia_ma_wartosc_domyslna(self) -> None:
+        with self.assertRaises(danaco_too.BladToo) as bez_polaczenia:
+            danaco_too.rozmowa(self.dane, "pytanie", None)
+        self.assertEqual(bez_polaczenia.exception.komunikat, "Najpierw połącz program z Danaco Too kodem parowania.")
+        with self.assertRaises(danaco_too.BladToo) as bez_klucza:
+            danaco_too.rotacja_klucza(self.dane)
+        self.assertEqual(bez_klucza.exception.komunikat, "Program nie jest połączony z Danaco Too.")
+        danaco_too.polacz(self.dane, "ABCDE23456", "   ")
+        zapis = json.loads((self.dane / "danaco-too" / "urzadzenie.json").read_text())
+        self.assertEqual(zapis["nazwa"], "Danaco Diagnostic")
+
     def test_walidacja_wiadomosci(self) -> None:
         danaco_too.polacz(self.dane, "ABCDE23456", "")
         with self.assertRaises(danaco_too.BladToo):
@@ -167,6 +177,22 @@ class TestDanacoTooPanel(unittest.TestCase):
             danaco_too.rozmowa(self.dane, "x" * (danaco_too.MAKS_TEKSTU + 1), None)
         with self.assertRaises(danaco_too.BladToo):
             danaco_too.polacz(self.dane, "ABC", "")
+
+
+class KodyBledowDomeny(unittest.TestCase):
+    def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
+        """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
+        import importlib
+        import re
+        from pathlib import Path
+
+        from danaco_diagnostic import serwer
+
+        domena = importlib.import_module("danaco_diagnostic.domeny.danaco_too")
+        for kod, status in domena.KODY_BLEDOW.items():
+            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+        rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
+        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
 
 
 if __name__ == "__main__":

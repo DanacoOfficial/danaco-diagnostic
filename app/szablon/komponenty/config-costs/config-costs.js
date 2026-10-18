@@ -12,7 +12,7 @@ import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
-/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem ze schematu części A. Panel pokazuje i alarmuje; limity egzekwuje silnik. ---------- */
+/* ---------- Koszty i limity: konta modelu, zużycie sesji i agentów, limity z formularzem zbudowanym ze schematu. Strona pokazuje i alarmuje; limity egzekwuje program hooków. ---------- */
 const SERWER_ZAPISU_LIMITOW = "danaco-server";
 const ETYKIETY_KART = { konta: "Konta", zuzycie: "Zużycie", limity: "Limity" };
 const GRUPY_ZUZYCIA = [["session", "Sesje"], ["day", "Dni"], ["agent", "Agenci w tle"], ["model", "Modele"], ["account", "Konta systemowe"], ["project", "Projekty"]];
@@ -27,6 +27,11 @@ function polaczonyKoszty() {
 
 function usd(wartosc) {
   return Number.isFinite(wartosc) ? "$" + liczba(wartosc, 2) : "—";
+}
+
+/* Kwota liczona stawką cennika bez potwierdzenia dostawcy (`szacunkowa` w odpowiedzi): przybliżona. */
+function plakietkaStawkiSzacunkowej() {
+  return plakietka("neutralna", "stawka szacunkowa", "Cennik tego modelu nie pochodzi z dokumentu dostawcy, więc kwota jest przybliżona.");
 }
 
 function dataIso(przesuniecieDni) {
@@ -74,7 +79,7 @@ function trescKont() {
       ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
       d.stare ? komunikat("uwaga", "Stan kont modelu jest starszy niż pół godziny.", null) : null,
       h("div", { klasa: "config-costs-konta", klucz: "konta|karty" }, tablica(d.konta).map(kartaKonta)),
-      h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — tokeny, organizacje i reguły przełączania kont."),
+      h("p", { klasa: "k-maly", klucz: "konta|zarzadzanie" }, h("a", { href: adresKontModelu() }, "Zarządzaj kontami"), " — klucze dostępu, organizacje i reguły przełączania kont."),
       h("p", { klasa: "k-maly", klucz: "konta|stopka" }, ilosc(d.dostepne_konta, "wolne konto", "wolne konta", "wolnych kont") + " z " + tablica(d.konta).length + ". Odczyt " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + "."),
     ];
   });
@@ -98,13 +103,13 @@ function trescZuzycia() {
     const maks = Math.max(0.0001, ...pozycje.map((p) => p.usd || 0));
     return [
       d.stare ? komunikat("uwaga", "Dane kosztów są starsze niż 5 minut; odświeżenie zostało zlecone.", null) : null,
-      blok({ klucz: "config-costs-zuzycie", tytul: "Zużycie " + d.od + " – " + d.do, klasaTytulu: "k-tytul-karty", podtytul: "Razem " + usd(d.razem_usd) + " · cennik: " + (d.cennik ? d.cennik.zrodlo : "—") + " · liczone z usage bez powtórzeń po message.id" },
+      blok({ klucz: "config-costs-zuzycie", tytul: "Zużycie " + d.od + " – " + d.do, klasaTytulu: "k-tytul-karty", podtytul: "Razem " + usd(d.razem_usd) + " · cennik: " + (d.cennik ? d.cennik.zrodlo : "—") + " · liczone z zapisów zużycia, bez powtórzeń · doba UTC" },
         !pozycje.length ? h("p", { klasa: "przyciszone" }, "Brak zużycia w tym zakresie.") : h("table", { klasa: "config-costs-tabela", klucz: "zuzycie|tabela" },
           h("thead", null, h("tr", null, h("th", { scope: "col" }, "Pozycja"), h("th", { scope: "col" }, "Udział"), h("th", { scope: "col", klasa: "config-costs-liczba" }, "USD"), h("th", { scope: "col", klasa: "config-costs-liczba" }, "Tury"))),
           h("tbody", null, pozycje.map((p) => h("tr", { klucz: "zuzycie|" + p.id },
             h("th", { scope: "row" }, p.etykieta, p.stan ? h("span", { klasa: "przyciszone" }, " · " + p.stan) : null, p.projekt ? h("span", { klasa: "przyciszone" }, " · " + p.projekt) : null),
             h("td", null, miernik({ wartosc: (p.usd / maks) * 100, maks: 100, poziom: "neutralne", etykieta: "Udział w największej pozycji" })),
-            h("td", { klasa: "config-costs-liczba" }, usd(p.usd)), h("td", { klasa: "config-costs-liczba" }, p.tury === undefined || p.tury === null ? "—" : liczba(p.tury, 0))))))),
+            h("td", { klasa: "config-costs-liczba" }, usd(p.usd), p.szacunkowa ? [" ", plakietkaStawkiSzacunkowej()] : null), h("td", { klasa: "config-costs-liczba" }, p.tury === undefined || p.tury === null ? "—" : liczba(p.tury, 0))))))),
     ];
   })];
 }
@@ -160,6 +165,7 @@ function poleLimitu(p) {
         const tekst = e.target.value.trim(); const n = Number(tekst);
         stanLimitow.biezace[p.pole] = tekst === "" ? (p.dopuszczaNull ? null : "") : (Number.isFinite(n) ? n : tekst);
         Object.assign(stanLimitow, { podglad: null, blad: null });
+        odswiezWidok();
       },
     }),
     h("span", { klasa: "przyciszone k-maly" }, p.opis + " Zakres: " + zakres + "." + bezLimitu + (ma(p.domyslna) ? " Domyślnie " + p.domyslna + "." : "") + (p.jawna ? "" : " Wartość domyślna ze schematu.")));
@@ -171,8 +177,8 @@ function formularzLimitow(konf) {
   const grupy = new Map();
   for (const p of tablica(konf.pola)) grupy.set(p.grupa, [...(grupy.get(p.grupa) || []), p]);
   const liczbaZmian = Object.keys(zmienioneLimity()).length;
-  return blok({ klucz: "config-costs-formularz", tytul: "Limity pracy", klasaTytulu: "k-tytul-karty", podtytul: "Schemat pól i granice pochodzą z części A (" + (konf.schemat === "danaco-config" ? "danaco-config" : "kopia robocza do czasu dostarczenia schematu") + ")." },
-    komunikat("info", "Panel nie egzekwuje limitów. Po przekroczeniu silnik zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
+  return blok({ klucz: "config-costs-formularz", tytul: "Limity pracy", klasaTytulu: "k-tytul-karty", podtytul: "Schemat pól i granice pochodzą z " + (konf.schemat === "danaco-config" ? "repozytorium konfiguracji (danaco-config)" : "kopii w programie, do czasu wdrożenia schematu w danaco-config") + "." },
+    komunikat("info", "Strona nie egzekwuje limitów. Po przekroczeniu praca agentów zostaje zatrzymana, powstaje raport limitu i sprawa do rozstrzygnięcia; odczyt dalej jest dozwolony. Nowe wartości dostanie następna sesja.", null),
     [...grupy.entries()].map(([grupa, pola]) => h("fieldset", { klasa: "config-costs-grupa", klucz: "limit|grupa|" + grupa }, h("legend", null, grupa), h("div", { klasa: "config-costs-pola" }, pola.map(poleLimitu)))),
     h("div", { klasa: "config-costs-przyciski", klucz: "limit|przyciski|" + stanLimitow.numer },
       h("p", { klasa: "config-costs-zmiany", "aria-live": "polite" }, liczbaZmian ? "Zmienione limity: " + liczbaZmian + "." : "Nic nie zmieniono."),
@@ -188,12 +194,12 @@ function blokZuzyciaWobecLimitow(d) {
     !pozycje.length ? h("p", { klasa: "przyciszone" }, "Brak pozycji do pokazania (nic nie zbliża się do limitu albo agregacja jeszcze nie zapisała wyniku).")
       : h("ul", { klasa: "config-costs-limity", klucz: "limity|lista" }, pozycje.map((p) => h("li", { klucz: "limit|" + p.id },
         h("span", null, p.etykieta), miernik({ wartosc: Math.min(p.udzial, 1) * 100, maks: 100, poziom: p.poziom === "ok" ? "neutralne" : p.poziom, etykieta: p.etykieta, progi: [80] }),
-        h("span", { klasa: "config-costs-liczba" }, usd(p.zuzycie_usd) + " / " + usd(p.limit_usd)), plakietka(p.poziom === "ok" ? "ok" : p.poziom, ETYKIETY_POZIOMOW_LIMITU[p.poziom] + " · " + liczba(p.udzial * 100, 0) + " %", null)))));
+        h("span", { klasa: "config-costs-liczba" }, usd(p.zuzycie_usd) + " / " + usd(p.limit_usd), p.szacunkowa ? [" ", plakietkaStawkiSzacunkowej()] : null), plakietka(p.poziom === "ok" ? "ok" : p.poziom, ETYKIETY_POZIOMOW_LIMITU[p.poziom] + " · " + liczba(p.udzial * 100, 0) + " %", null)))));
 }
 
 function blokSpraw(d) {
   const sprawy = tablica(d.sprawy);
-  return blok({ klucz: "config-costs-sprawy", tytul: "Sprawy l1 (przekroczony limit)", klasaTytulu: "k-tytul-karty", podtytul: "Sprawy z /nadzor-decyzje; w wersji 1 panel je pokazuje, rozstrzygnięcie jest w oknie sesji." },
+  return blok({ klucz: "config-costs-sprawy", tytul: "Sprawy o przekroczonym limicie", klasaTytulu: "k-tytul-karty", podtytul: "Sprawy z polecenia /nadzor-decyzje: strona je pokazuje, a rozstrzygnięcie jest w oknie sesji." },
     !sprawy.length ? h("p", { klasa: "przyciszone" }, "Brak otwartych spraw o przekroczeniu limitu.") : h("ul", { klasa: "config-costs-limity", klucz: "sprawy|lista" },
       sprawy.map((s, i) => h("li", { klucz: "sprawa|" + i }, h("span", null, s.tytul), plakietka("uwaga", s.stan, null), h("span", { klasa: "przyciszone k-maly" }, s.plik)))));
 }

@@ -5,7 +5,9 @@ import hashlib
 import json
 import os
 import tempfile
+import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -13,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from danaco_diagnostic import akcje as modul_akcji
 from danaco_diagnostic import akcje_zarzadzania, config_accounts, config_accounts_akcje, config_accounts_oauth, config_akcje, config_zakres, config_zasoby, skladanie_interfejsu
+from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.skladanie_interfejsu import zloz_pakiet, zloz_szablon
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -48,10 +51,10 @@ class AtrapaPomocnika:
         polecenie = argv[3:]
         if polecenie == ["list"]:
             konta = [
-                {"name": "account-1", "exists": True, **config_accounts.mask(TOKEN), "sha256_8": "abcd1234", "org": "org-aaaa…1111", "org_group": "A", "org_shared_with": ["account-4"],
+                {"name": "account-1", "exists": True, **config_accounts.zamaskuj(TOKEN), "sha256_8": "abcd1234", "org": "org-aaaa…1111", "org_group": "A", "org_shared_with": ["account-4"],
                  "token": TOKEN},  # pole spoza listy dozwolonej: panel nie może go przepuścić
                 {"name": "account-2", "exists": False},
-                {"name": "account-4", "exists": True, **config_accounts.mask(TOKEN), "org": "org-aaaa…1111", "org_group": "A", "org_shared_with": ["account-1"]},
+                {"name": "account-4", "exists": True, **config_accounts.zamaskuj(TOKEN), "org": "org-aaaa…1111", "org_group": "A", "org_shared_with": ["account-1"]},
             ]
             return 0, json.dumps({"accounts": konta}).encode(), b""
         if polecenie[:1] == ["reveal"]:
@@ -92,7 +95,7 @@ class Repozytorium(unittest.TestCase):
         (agent / "agent.json").write_text(json.dumps({"stan": "pracuje", "pid_runnera": os.getpid(), "konto_modelu": "account-1"}), encoding="utf-8")
         self.u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), serwer="danaco-server")
         self.pomocnik = AtrapaPomocnika()
-        for zalozenie in (mock.patch.object(config_zakres, "wersja_plikow", return_value="baza-1"), mock.patch.object(config_accounts, "URUCHOM", self.pomocnik)):
+        for zalozenie in (mock.patch.object(config_zakres, "wersja_plikow", return_value="baza-1"), mock.patch.object(config_accounts, "uruchom_pomocnika", self.pomocnik)):
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
 
@@ -100,19 +103,19 @@ class Repozytorium(unittest.TestCase):
         (self.korzen / sciezka).write_text(json.dumps(dane), encoding="utf-8")
 
     def odczyt(self) -> dict:
-        return config_accounts.read_accounts(self.u, korzen_serwera=self.serwer, cache=self.cache)
+        return config_accounts.wczytaj_konta(self.u, korzen_serwera=self.serwer, cache=self.cache)
 
 
 class Maskowanie(unittest.TestCase):
     def test_maska_to_prefiks_cztery_ostatnie_i_dlugosc(self) -> None:
-        maska = config_accounts.mask(TOKEN)
+        maska = config_accounts.zamaskuj(TOKEN)
         self.assertEqual(maska, {"prefix": PREFIKS, "last4": "wXyZ", "length": len(TOKEN)})
-        self.assertEqual(config_accounts.mask_text(maska), f"{PREFIKS}…wXyZ ({len(TOKEN)} znaków)")
-        self.assertNotIn(TOKEN[13:30], config_accounts.mask_text(maska))
+        self.assertEqual(config_accounts.zamaskuj_tekst(maska), f"{PREFIKS}…wXyZ ({len(TOKEN)} znaków)")
+        self.assertNotIn(TOKEN[13:30], config_accounts.zamaskuj_tekst(maska))
 
     def test_krotki_albo_obcy_tekst_nie_odslania_reszty(self) -> None:
-        self.assertEqual(config_accounts.mask("abc")["last4"], "")
-        self.assertEqual(config_accounts.mask_text(None), "brak tokenu")
+        self.assertEqual(config_accounts.zamaskuj("abc")["last4"], "")
+        self.assertEqual(config_accounts.zamaskuj_tekst(None), "brak klucza")
 
     def test_komunikat_pomocnika_bez_tokenu(self) -> None:
         self.assertEqual(config_accounts._bez_tokenow("zły " + TOKEN + " koniec"), "zły " + config_accounts.RODZINA + "… koniec")
@@ -134,12 +137,12 @@ class OdczytKont(Repozytorium):
         self.assertEqual(konta["account-1"]["agenci"], 1)
         self.assertEqual(konta["account-2"]["etykieta"], "@danacogroup.com.pl")
         self.assertEqual(konta["account-2"]["stan"], "replace")
-        self.assertEqual(konta["account-2"]["maska"], "brak tokenu")
+        self.assertEqual(konta["account-2"]["maska"], "brak klucza")
         self.assertTrue(d["pomocnik"]["dostepny"])
         self.assertEqual(d["reguly"]["threshold"], 0.9)
 
     def test_pomocnik_niedostepny_to_komunikat_a_nie_blad(self) -> None:
-        with mock.patch.object(config_accounts, "URUCHOM", lambda argv, wejscie, limit: (1, b"", b"sudo: a password is required\n")):
+        with mock.patch.object(config_accounts, "uruchom_pomocnika", lambda argv, wejscie, limit: (1, b"", b"sudo: a password is required\n")):
             d = self.odczyt()
         self.assertFalse(d["pomocnik"]["dostepny"])
         self.assertIn("password", d["pomocnik"]["powod"])
@@ -154,7 +157,7 @@ class WalidacjaRegul(Repozytorium):
 
     def blad(self, **zadanie) -> str:
         with self.assertRaises(BladAkcji) as kontekst:
-            config_accounts.validate_rules(zadanie, self.KOLEJNOSC)
+            config_accounts.sprawdz_reguly(zadanie, self.KOLEJNOSC)
         return kontekst.exception.komunikat
 
     def test_bledne_wartosci_sa_odrzucane(self) -> None:
@@ -168,13 +171,13 @@ class WalidacjaRegul(Repozytorium):
         self.assertIn("token_dir", self.blad(token_dir="/tmp"))
 
     def test_poprawne_wartosci(self) -> None:
-        wynik = config_accounts.validate_rules({"order": ["account-3", "account-1", "account-2"], "threshold": 0.85, "disabled": ["account-2"], "reserved": ["account-1"],
+        wynik = config_accounts.sprawdz_reguly({"order": ["account-3", "account-1", "account-2"], "threshold": 0.85, "disabled": ["account-2"], "reserved": ["account-1"],
                                                 "pinned": {"2026-10-14-abcd": "account-3"}, "labels": {"account-1": "@danaco.pl", "account-3": "ala@danaco.pl"}}, self.KOLEJNOSC)
         self.assertEqual(wynik["order"][0], "account-3")
         self.assertEqual(wynik["threshold"], 0.85)
 
     def test_zmiana_buduje_trzy_pliki_z_roznicami(self) -> None:
-        zm = config_accounts.build_accounts(None, self.u, {"baza": "baza-1", "threshold": 0.8, "disabled": ["account-5"], "labels": {"account-1": "@danaco.pl", "account-2": ""}})
+        zm = config_accounts.zbuduj_zmiane_kont(None, self.u, {"baza": "baza-1", "threshold": 0.8, "disabled": ["account-5"], "labels": {"account-1": "@danaco.pl", "account-2": ""}})
         self.assertEqual(zm.rodzaj, "model-accounts")
         self.assertEqual(sorted(zm.pliki), sorted(config_accounts.PLIKI))
         konfig = json.loads(zm.pliki[config_accounts.PLIK_KONFIGURACJI])
@@ -187,7 +190,7 @@ class WalidacjaRegul(Repozytorium):
 
     def test_nieaktualna_baza_to_odmowa(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:
-            config_accounts.build_accounts(None, self.u, {"baza": "inna", "threshold": 0.8})
+            config_accounts.zbuduj_zmiane_kont(None, self.u, {"baza": "inna", "threshold": 0.8})
         self.assertEqual(kontekst.exception.kod, "cel-zmienil-sie")
 
     def test_rodzaj_w_potoku_zapisu_i_zawsze_z_haslem(self) -> None:
@@ -207,7 +210,7 @@ class AkcjeKontZHaslem(PodstawaAkcji):
     def setUp(self) -> None:
         super().setUp()
         self.pomocnik = AtrapaPomocnika()
-        zalozenie = mock.patch.object(config_accounts, "URUCHOM", self.pomocnik)
+        zalozenie = mock.patch.object(config_accounts, "uruchom_pomocnika", self.pomocnik)
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
 
@@ -260,7 +263,7 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         wynik = self.wykonaj_zalogowany(odpowiedz["token"], HASLO)
         self.assertFalse(wynik["szczegoly"]["kompletnie"])
         self.assertIn("niekompletny", wynik["komunikat"])
-        self.assertIn("drugi serwer: błąd", wynik["komunikat"])
+        self.assertIn("pozostałe serwery: błąd", wynik["komunikat"])
 
     def test_odrzucony_token_nie_powtarza_wartosci(self) -> None:
         self.pomocnik.kod_set = 4
@@ -387,9 +390,12 @@ class LogowanieOAuth(AkcjeKontZHaslem):
 
     def test_przebieg_wygasa(self) -> None:
         przebieg = self.start()["przebieg"]
-        pozniej = config_accounts_oauth.TERAZ() + config_accounts_oauth.CZAS_PRZEBIEGU_S + 5
-        with mock.patch.object(config_accounts_oauth, "TERAZ", lambda: pozniej):
-            self.assertEqual(self.kod_bledu(self.akcje.przygotuj, self.zadanie_konca(przebieg, self.KOD), "10.0.0.1"), "przebieg-wygasl")
+        pozniej = Kontekst(ustawienia=self.u, teraz=datetime.now(timezone.utc) + timedelta(seconds=config_accounts_oauth.CZAS_PRZEBIEGU_S + 5))
+        with self.assertRaises(BladAkcji) as kontekst:
+            config_accounts_akcje.przygotuj(pozniej, self.u, config_accounts_akcje.OAUTH_KONIEC, {"konto": "account-2", "przebieg": przebieg})
+        self.assertEqual(kontekst.exception.kod, "przebieg-wygasl")
+        # przebieg po wygaśnięciu znika z pamięci, więc i zwykły zegar go już nie znajdzie
+        self.assertEqual(self.kod_bledu(self.akcje.przygotuj, self.zadanie_konca(przebieg, self.KOD), "10.0.0.1"), "przebieg-wygasl")
 
     def test_nowy_start_tego_samego_konta_zastepuje_poprzedni_a_liczba_jest_ograniczona(self) -> None:
         pierwszy = self.start("account-1")["przebieg"]
@@ -398,7 +404,7 @@ class LogowanieOAuth(AkcjeKontZHaslem):
         self.assertIn(drugi, config_accounts_oauth._PRZEBIEGI)
         for i in range(config_accounts_oauth.MAKS_PRZEBIEGOW - 1):
             nazwa = f"zapas-{i:08d}"
-            config_accounts_oauth._PRZEBIEGI[nazwa] = config_accounts_oauth.Przebieg(nazwa, f"inne-{i}", "v", "s", config_accounts_oauth.TERAZ())
+            config_accounts_oauth._PRZEBIEGI[nazwa] = config_accounts_oauth.Przebieg(nazwa, f"inne-{i}", "v", "s", time.time())
         with self.assertRaises(BladAkcji):
             config_accounts_oauth.rozpocznij_przebieg("account-3")
 
@@ -414,7 +420,7 @@ class LogowanieOAuth(AkcjeKontZHaslem):
 
     def test_pomocnik_niedostepny_to_czytelny_blad(self) -> None:
         przebieg = self.start()["przebieg"]
-        with mock.patch.object(config_accounts, "URUCHOM", lambda argv, wejscie, limit: (1, b"", b"sudo: a password is required\n")):
+        with mock.patch.object(config_accounts, "uruchom_pomocnika", lambda argv, wejscie, limit: (1, b"", b"sudo: a password is required\n")):
             with self.assertRaises(BladAkcji) as kontekst:
                 self.koniec(przebieg, self.KOD)
         self.assertIn("sudo", kontekst.exception.komunikat)
@@ -449,6 +455,22 @@ class Interfejs(unittest.TestCase):
         for klasa in re.findall(r"\.([a-z][a-z0-9-]*)", css):
             self.assertTrue(klasa.startswith("config-accounts-"), klasa)
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,6}\b")
+
+
+class KodyBledowDomeny(unittest.TestCase):
+    def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
+        """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
+        import importlib
+        import re
+        from pathlib import Path
+
+        from danaco_diagnostic import serwer
+
+        domena = importlib.import_module("danaco_diagnostic.domeny.konta_modelu")
+        for kod, status in domena.KODY_BLEDOW.items():
+            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+        rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
+        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
 
 
 if __name__ == "__main__":

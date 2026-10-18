@@ -53,7 +53,26 @@ class TestZainstalowanych(unittest.TestCase):
                          ("pelny", "czesciowy", None))
         self.assertEqual((terminal["danaco-directory-hook"]["zrodlo"], terminal["danaco-directory-hook"]["zdarzenie_opis"]), ("miejsce", "Zmiana katalogu"))
         self.assertEqual([h["program"] for h in miejsca["lex/wlasne"]["hooki"]], ["inny-hook"])
-        self.assertIn("spoza słownika", miejsca["lex/wlasne"]["hooki"][0]["opis"])
+        self.assertIn("bez opisu", miejsca["lex/wlasne"]["hooki"][0]["opis"])
+
+    def test_dotychczasowe_nazwy_programow_maja_opis_i_pominiecie(self) -> None:
+        """Serwery mają dziś `danaco-straze-hook`, `danaco-jezyk-hook`…: opis i pomijanie działają jak dla nazw planowanych (D-25), a nazwa programu zostaje z polityki."""
+        korzen = Path(self._katalog.name)
+        polityka = json.loads(json.dumps(POLITYKA).replace("danaco-guard-hook", "danaco-straze-hook").replace("danaco-language-hook", "danaco-jezyk-hook"))
+        zapisz(korzen / "danaco-code-cli-config/managed/danaco-server/managed-settings.json", polityka)
+        serwer = hz.zainstalowane(self.u)["serwery"]["danaco-server"]
+        self.assertEqual([h["program"] for h in serwer["polityka"]], ["danaco-straze-hook", "danaco-secrets-hook", "danaco-jezyk-hook"])
+        self.assertIn("Straż serwera", serwer["polityka"][0]["opis"])
+        terminal = {h["program"]: h for h in {m["id"]: m for m in serwer["miejsca"]}["official/admin-terminal"]["hooki"]}
+        self.assertEqual(terminal["danaco-jezyk-hook"]["pominiety"], "pelny")  # `hooki.json` miejsca pomija `danaco-language-hook`
+        self.assertEqual((hz.kanoniczna_nazwa_programu("danaco-praca-hook"), hz.kanoniczna_nazwa_programu("inny-hook")), ("danaco-work-hook", "inny-hook"))
+        self.assertTrue(hz.ten_sam_program("danaco-sesja-hook", "danaco-session-hook"))
+        # programy obowiązku przeglądu i studia mają dziś polskie nazwy, a zasady miejsca nie mają planowanego odpowiednika (tylko opis)
+        self.assertTrue(hz.ten_sam_program("danaco-obowiazek-przegladu-hook", "danaco-required-review-hook"))
+        self.assertTrue(hz.ten_sam_program("danaco-obowiazek-studia-hook", "danaco-required-studio-hook"))
+        self.assertEqual(hz.kanoniczna_nazwa_programu("danaco-zasady-miejsca-hook"), "danaco-zasady-miejsca-hook")
+        self.assertIn("Zasady miejsca", hz.OPISY_PROGRAMOW[hz.kanoniczna_nazwa_programu("danaco-zasady-miejsca-hook")])
+        self.assertIn("Przegląd wzorców", hz.OPISY_PROGRAMOW[hz.kanoniczna_nazwa_programu("danaco-obowiazek-przegladu-hook")])
 
     def test_miejsce_tylko_na_jednym_serwerze_i_brak_polityki_drugiego(self) -> None:
         nexus = hz.zainstalowane(self.u)["serwery"]["danaco-nexus"]
@@ -96,7 +115,7 @@ class TestStatystyk(unittest.TestCase):
         stary.write_text(self.wpis("hook_success", "/usr/local/sbin/danaco-work-hook stop", "Stop", 10) + "\n", encoding="utf-8")
         os.utime(stary, (self.teraz - 3 * 86400, self.teraz - 3 * 86400))
         k = SimpleNamespace(ustawienia=SimpleNamespace(serwer="danaco-server"))
-        with mock.patch.object(danaco_code_cli_sessions, "korzenie_konfiguracji", return_value=[danaco_code_cli_sessions.Korzen(str(self.korzen), "admin", "dom")]):
+        with mock.patch.object(danaco_code_cli_sessions, "korzenie_konfiguracji", return_value=[danaco_code_cli_sessions.Korzen(str(self.korzen), "danaco-agent", "dom")]):
             wynik = hz.statystyki(k, None, self.teraz)
         grupy = {(g["program"], g["zdarzenie"]): g for g in wynik["grupy"]}
         self.assertEqual(set(grupy), {("danaco-guard-hook", "PreToolUse"), ("danaco-post-write-hook", "PostToolUse")})

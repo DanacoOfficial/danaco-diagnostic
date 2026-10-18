@@ -9,6 +9,7 @@ from danaco_diagnostic import config_rozpoznanie as r
 MAGAZYN = "/danaco-nexus/danaco-services/code-cli"
 ZNACZNIKI = ("danaco-tester.", "danaco-proba-miejsca.")
 KATALOG_ASYSTENTA = "/danaco-nexus/danaco-services/danaco-diagnostic/data/asystent/konfiguracja"
+KONTO_ASYSTENTA = "danaco-diagnostic-agent"  # konto, na którym działa proces asystenta panelu
 MIEJSCE = f"{MAGAZYN}/profiles/diagnostic/asystent"
 ARGV_MIEJSCA = [
     f"{MAGAZYN}/bin/claude-produkcja", "-p", "--output-format", "stream-json", "--verbose", "--model", "claude-opus-5-5", "--effort", "medium",
@@ -19,7 +20,7 @@ ARGV_MIEJSCA = [
 
 def dane(**pola: Any) -> r.DaneProcesu:
     podstawa = r.DaneProcesu(
-        pid=4321, ppid=1, start="9000", start_s=1_800_000_000.0, uid=1001, konto="admin", exe=f"{MAGAZYN}/wersje/2.1.296/claude", argv=ARGV_MIEJSCA,
+        pid=4321, ppid=1, start="9000", start_s=1_800_000_000.0, uid=1001, konto=KONTO_ASYSTENTA, exe=f"{MAGAZYN}/wersje/2.1.296/claude", argv=ARGV_MIEJSCA,
         cwd="/danaco-nexus/danaco-services/danaco-diagnostic", cgroup="/system.slice/danaco-diagnostic.service", zmienne={},
     )
     return dataclasses.replace(podstawa, **pola)
@@ -33,7 +34,7 @@ class TestRodzajuBinarki(unittest.TestCase):
     def test_rozpoznaje_rodzaje_binarki(self) -> None:
         przypadki = [
             (f"{MAGAZYN}/wersje/2.1.296/claude", [f"{MAGAZYN}/bin/claude-produkcja"], "code-cli"),
-            ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", ["/danaco-nexus/danaco-users/admin/.claude/remote/ccd-cli/2.1.293", "--model", "x"], "aplikacja-claude"),
+            ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", ["/danaco-nexus/danaco-users/danaco-official/.claude/remote/ccd-cli/2.1.293", "--model", "x"], "aplikacja-claude"),
             ("/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.286", ["claude"], "standardowa"),
             ("/usr/local/bin/claude", ["claude", "-p"], "inna"),
             ("/usr/bin/node", ["node", "/srv/app/node_modules/@anthropic-ai/claude-code/cli.js"], "npm"),
@@ -55,7 +56,7 @@ class TestRodzajuBinarki(unittest.TestCase):
         for argv in (["rg", "--files"], ["ugrep", "-G", "doctor"], ["/usr/lib/claude/bfs", "-name", "x"]):
             with self.subTest(argv=argv):
                 self.assertIsNone(r.rodzaj_binarki(exe, argv, MAGAZYN))
-        self.assertIsNone(r.rodzaj_binarki("/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", ["ugrep", "x"], MAGAZYN))
+        self.assertIsNone(r.rodzaj_binarki("/home/danaco-official/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", ["ugrep", "x"], MAGAZYN))
         self.assertEqual(r.rodzaj_binarki(exe, [f"{MAGAZYN}/bin/claude-produkcja", "-p"], MAGAZYN), "code-cli")
 
     def test_wersja_i_etap(self) -> None:
@@ -127,7 +128,7 @@ class TestRozpoznaj(unittest.TestCase):
         rekord = rozpoznaj(dane(zmienne={"CLAUDE_CONFIG_DIR": "/x/konfiguracja", "DANACO_PROFILE": "diagnostic/asystent"}))
         assert rekord is not None
         self.assertEqual(rekord["klucz"], "boot-1:4321:9000")
-        self.assertEqual((rekord["konto"], rekord["tryb"], rekord["model"], rekord["wysilek"]), ("admin", "print", "claude-opus-5-5", "medium"))
+        self.assertEqual((rekord["konto"], rekord["tryb"], rekord["model"], rekord["wysilek"]), (KONTO_ASYSTENTA, "print", "claude-opus-5-5", "medium"))
         self.assertEqual(rekord["binarka"], {"sciezka": f"{MAGAZYN}/wersje/2.1.296/claude", "rodzaj": "code-cli", "wersja": "2.1.296", "etap": "produkcja"})
         self.assertEqual(rekord["kategoria"], "miejsce")
         self.assertEqual(rekord["jednostka"], "danaco-diagnostic.service")
@@ -143,7 +144,7 @@ class TestRozpoznaj(unittest.TestCase):
             ("proba", dict(zmienne={"CLAUDE_CONFIG_DIR": "/run/danaco-tester.x/dom/konfiguracja"}, argv=["claude", "-p"])),
             ("podagent", dict(przodek_claude=True, argv=["claude", "-p"])),
             ("asystent", dict(zmienne={"CLAUDE_CONFIG_DIR": KATALOG_ASYSTENTA}, argv=["claude", "-p"])),
-            ("wlasciciel-aplikacja", dict(exe="/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", argv=["/danaco-nexus/danaco-users/admin/.claude/remote/ccd-cli/2.1.293"])),
+            ("wlasciciel-aplikacja", dict(exe="/danaco-nexus/danaco-services/claude-code/ccd-cli/2.1.293", argv=["/danaco-nexus/danaco-users/danaco-official/.claude/remote/ccd-cli/2.1.293"])),
             ("wlasciciel-terminal", dict(exe="/usr/local/bin/claude", argv=["claude"], cgroup="/user.slice/user-1001.slice/session-3.scope", konto_z_logowaniem=True)),
             ("aplikacja", dict(exe="/usr/local/bin/claude", argv=["claude", "-p"], cgroup="/system.slice/e-kancelaria.service")),
             ("inne", dict(exe="/usr/local/bin/claude", argv=["claude", "-p"], cgroup="/user.slice/user-1001.slice/session-3.scope")),

@@ -13,15 +13,15 @@ import { miernik } from "../miernik/miernik.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
-/* ---------- Konta modelu: stan i zużycie kont, organizacje, etykiety, agenci, maska tokenu; podgląd tokenu i nowy token po haśle; logowanie OAuth nowego tokenu; reguły przełączania kont ----------
-   Pełny token strona dostaje tylko z akcji `model-account-reveal` (okno potwierdzenia z hasłem Danaco Official) i trzyma go w pamięci przez minutę.
-   Nowy token powstaje przez logowanie OAuth: panel (akcja `model-account-oauth-start`) podaje adres logowania Anthropic, właściciel wkleja kod ze strony zwrotnej, a akcja
-   `model-account-oauth-finish` (hasło) wymienia kod, sprawdza token i rozsyła go do wszystkich kopii na obu serwerach; token nie trafia do strony, tylko raport kopii. */
+/* ---------- Konta modelu: stan i zużycie kont, organizacje, etykiety, agenci, maska klucza dostępu; podgląd klucza i nowy klucz po haśle; logowanie do subskrypcji (OAuth) po nowy klucz; reguły przełączania kont ----------
+   Pełny klucz dostępu (token) strona dostaje tylko z akcji `model-account-reveal` (okno potwierdzenia z hasłem Danaco Official) i trzyma go w pamięci przez minutę.
+   Nowy klucz powstaje przez logowanie do subskrypcji: strona (akcja `model-account-oauth-start`) podaje adres logowania Anthropic, właściciel wkleja kod ze strony zwrotnej, a akcja
+   `model-account-oauth-finish` (hasło) wymienia kod, sprawdza klucz i rozsyła go do wszystkich kopii na wszystkich serwerach; klucz nie trafia do strony, tylko raport kopii. */
 const SCIEZKA = "/api/model-accounts";
 const SERWER_ZAPISU_KONT = "danaco-server";
 const KONTA_MODELU_KICKER = "Konta modelu";
 const CZAS_ODSLONIECIA_MS = 60000;
-// Rodzina tokenów składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów na commitach).
+// Rodzina kluczy dostępu składana z części: w repozytorium nie ma dosłownego prefiksu (kontrola sekretów przy zatwierdzeniach).
 const RODZINA = "sk-" + "ant-";
 const WZOR_TOKENU = new RegExp("^" + RODZINA + "(oat01|api03)-[A-Za-z0-9_-]{20,400}$");
 const ETYKIETY_STANU = { ok: "Dostępne", limited: "Na limicie", replace: "Do wymiany", error: "Błąd pomiaru" };
@@ -32,15 +32,16 @@ const raportZapisuTokenu = { konto: null, dane: null };
 const stanEtykiety = { podglad: null, trwa: false, blad: null, wygasaO: 0, autor: "wlasciciel" };
 const WZOR_ETYKIETY = /^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,80}\.[A-Za-z]{2,24})$/;
 const WZOR_KODU_LOGOWANIA = /^[A-Za-z0-9_~.-]{10,512}(?:#[A-Za-z0-9_-]{16,128})?$/;
-const stanRegul = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+const stanRegulKont = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
 function kontaModeluPolaczony() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
 }
 
+/* Serwer, na którym działają akcje i zapis reguł: z odpowiedzi `/api/model-accounts` (`serwer_zapisu`, a gdy go nie ma — `serwer`); stała tylko na czas bez odpowiedzi. */
 function serwerStrony() {
   const d = wpisZasobu(SCIEZKA).dane;
-  return (d && d.serwer) || SERWER_ZAPISU_KONT;
+  return (d && (d.serwer_zapisu || d.serwer)) || SERWER_ZAPISU_KONT;
 }
 
 export function pobierzKontaModelu(t) {
@@ -69,9 +70,9 @@ function ukryjToken() {
 
 function kontekstOdsloniecia(konto) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny token?", przycisk: "Pokaż token", tytulSukcesu: "Token odsłonięty", tytulBledu: "Nie odsłonięto tokenu",
-    fakty: [["Konto", konto]], coSieStanie: ["Token pojawi się w tym widoku z przyciskiem kopiowania na minutę."],
-    ryzyko: { poziom: "wysokie", powod: "Pełny token daje dostęp do konta modelu." }, cofniecie: "Gdy token wyciekł, wymień go przyciskiem „Nowy token”.", ostrzezenia: [],
+    serwer: serwerStrony(), akcja: "model-account-reveal", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Pokazać pełny klucz dostępu?", przycisk: "Pokaż klucz", tytulSukcesu: "Klucz odsłonięty", tytulBledu: "Nie odsłonięto klucza",
+    fakty: [["Konto", konto]], coSieStanie: ["Klucz dostępu pojawi się w tym widoku z przyciskiem kopiowania na minutę."],
+    ryzyko: { poziom: "wysokie", powod: "Pełny klucz dostępu daje dostęp do konta modelu." }, cofniecie: "Gdy klucz wyciekł, wymień go przyciskiem „Nowy klucz”.", ostrzezenia: [],
     poSukcesie: (dane) => {
       if (!dane || typeof dane.token !== "string") return;
       if (odsloniecie.czasomierz) clearTimeout(odsloniecie.czasomierz);
@@ -101,8 +102,8 @@ function zamknijNowyToken() {
 
 function kontekstStartuOauth(konto) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-oauth-start", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Rozpocząć logowanie po nowy token?", przycisk: "Rozpocznij logowanie", tytulSukcesu: "Logowanie przygotowane", tytulBledu: "Nie przygotowano logowania",
-    fakty: [["Konto", konto]], coSieStanie: ["Panel przygotuje adres logowania Anthropic; po zalogowaniu skopiujesz kod i wkleisz go tutaj. Nic się jeszcze nie zapisuje."],
+    serwer: serwerStrony(), akcja: "model-account-oauth-start", cel: { konto }, kicker: KONTA_MODELU_KICKER, tytul: "Rozpocząć logowanie po nowy klucz dostępu?", przycisk: "Rozpocznij logowanie", tytulSukcesu: "Logowanie przygotowane", tytulBledu: "Nie przygotowano logowania",
+    fakty: [["Konto", konto]], coSieStanie: ["Strona przygotuje adres logowania Anthropic; po zalogowaniu skopiujesz kod i wkleisz go tutaj. Nic się jeszcze nie zapisuje."],
     ryzyko: { poziom: "niskie", powod: "Adres logowania nie jest sekretem." }, cofniecie: "Niedokończone logowanie wygasa samo.", ostrzezenia: [],
     poSukcesie: (dane) => {
       if (!dane || typeof dane.adres !== "string" || typeof dane.przebieg !== "string") return;
@@ -114,18 +115,18 @@ function kontekstStartuOauth(konto) {
 
 function kontekstKoncaOauth(konto, przebieg, kod) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-oauth-finish", cel: { konto, przebieg }, sekret: kod, kicker: KONTA_MODELU_KICKER, tytul: "Utworzyć i zapisać nowy token?", przycisk: "Utwórz i zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
-    fakty: [["Konto", konto]], coSieStanie: ["Kod zostanie wymieniony na token, sprawdzony jednym zapytaniem do API i zapisany we wszystkich kopiach na obu serwerach; wynik pokaże każdą kopię osobno."],
-    ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy; restart asystenta Lex chwilowo przerwie jego usługę." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
+    serwer: serwerStrony(), akcja: "model-account-oauth-finish", cel: { konto, przebieg }, sekret: kod, kicker: KONTA_MODELU_KICKER, tytul: "Utworzyć i zapisać nowy klucz dostępu?", przycisk: "Utwórz i zapisz klucz", tytulSukcesu: "Klucz zapisany", tytulBledu: "Nie zapisano klucza",
+    fakty: [["Konto", konto]], coSieStanie: ["Kod zostanie wymieniony na klucz dostępu, sprawdzony jednym zapytaniem do usługi Anthropic i zapisany we wszystkich kopiach na wszystkich serwerach; wynik pokaże każdą kopię osobno."],
+    ryzyko: { poziom: "wysokie", powod: "Błędny klucz dostępu odetnie konto od pracy; ponowne uruchomienie asystenta Lex chwilowo przerwie jego usługę." }, cofniecie: "Poprzedni klucz trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: (dane) => { zapamietajRaportZapisu(konto, dane); zamknijNowyToken(); odswiez(); },
   };
 }
 
 function kontekstNowegoTokenu(konto, token) {
   return {
-    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy token?", przycisk: "Zapisz token", tytulSukcesu: "Token zapisany", tytulBledu: "Nie zapisano tokenu",
-    fakty: [["Konto", konto]], coSieStanie: ["Pomocnik sprawdzi token jednym zapytaniem do API i zapisze go atomowo; nowy token działa od następnego zapytania."],
-    ryzyko: { poziom: "wysokie", powod: "Błędny token odetnie konto od pracy." }, cofniecie: "Poprzedni token trzeba wkleić ponownie.", ostrzezenia: [],
+    serwer: serwerStrony(), akcja: "model-account-token-set", cel: { konto }, sekret: token, kicker: KONTA_MODELU_KICKER, tytul: "Zapisać nowy klucz dostępu?", przycisk: "Zapisz klucz", tytulSukcesu: "Klucz zapisany", tytulBledu: "Nie zapisano klucza",
+    fakty: [["Konto", konto]], coSieStanie: ["Pomocnik sprawdzi klucz jednym zapytaniem do usługi Anthropic i zapisze go w całości albo wcale; nowy klucz działa od następnego zapytania."],
+    ryzyko: { poziom: "wysokie", powod: "Błędny klucz dostępu odetnie konto od pracy." }, cofniecie: "Poprzedni klucz trzeba wkleić ponownie.", ostrzezenia: [],
     poSukcesie: (dane) => { zapamietajRaportZapisu(konto, dane); odswiez(); },
   };
 }
@@ -143,7 +144,7 @@ async function kopiujToken() {
   try {
     await navigator.clipboard.writeText(odsloniecie.token);
   } catch (_) {
-    /* schowek niedostępny (np. strona z dysku): token zostaje do zaznaczenia ręcznie */
+    /* schowek niedostępny (np. strona z dysku): klucz zostaje do zaznaczenia ręcznie */
   }
 }
 
@@ -170,22 +171,22 @@ function wierszKonta(k) {
     h("td", { klasa: "config-accounts-liczba" }, String(k.agenci)),
     h("td", null, h("code", { klasa: "config-accounts-maska" }, k.maska)),
     h("td", null, h("div", { klasa: "config-accounts-przyciski" },
-      h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: k.token && k.token.exists ? null : true, opis: "Pokazuje pełny token po ponownym podaniu hasła Danaco Official.", onclick: () => otworzOknoAkcji(kontekstOdsloniecia(k.id)) }, "Pokaż token"),
-      h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", opis: "Zakłada nowy token tego konta przez logowanie OAuth bez opuszczania panelu.", onclick: () => otworzNowyToken(k.id, k.etykieta) }, "Nowy token"))));
+      h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: k.token && k.token.exists ? null : true, opis: "Pokazuje pełny klucz dostępu po ponownym podaniu hasła Danaco Official.", onclick: () => otworzOknoAkcji(kontekstOdsloniecia(k.id)) }, "Pokaż klucz"),
+      h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", opis: "Zakłada nowy klucz dostępu tego konta przez logowanie do subskrypcji bez opuszczania strony.", onclick: () => otworzNowyToken(k.id, k.etykieta) }, "Nowy klucz"))));
 }
 
 function tabelaKont(d) {
-  return blok({ klucz: "config-accounts-lista", tytul: "Konta", klasaTytulu: "k-tytul-karty", podtytul: "Stan i zużycie z pomiaru, organizacja z nagłówka odpowiedzi API, token tylko jako maska." },
+  return blok({ klucz: "config-accounts-lista", tytul: "Konta", klasaTytulu: "k-tytul-karty", podtytul: "Stan i zużycie z pomiaru, organizacja z odpowiedzi usługi Anthropic, klucz dostępu tylko jako maska." },
     h("div", { klasa: "config-accounts-przewijanie" }, h("table", { klasa: "config-accounts-tabela", klucz: "konta|tabela" },
-      h("thead", null, h("tr", null, ...["Konto", "Stan", "5 h", "Tydzień", "Odnowienie", "Organizacja", "Agenci", "Token", "Akcje"].map((n) => h("th", { scope: "col", klucz: "kol|" + n }, n)))),
+      h("thead", null, h("tr", null, ...["Konto", "Stan", "5 h", "Tydzień", "Odnowienie", "Organizacja", "Agenci", "Klucz dostępu", "Działania"].map((n) => h("th", { scope: "col", klucz: "kol|" + n }, n)))),
       h("tbody", null, tablica(d.konta).map(wierszKonta)))),
     h("p", { klasa: "k-maly" }, "Pomiar " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + ". Grupa organizacji oznacza konta, które dzielą limity."));
 }
 
 function blokOdsloniecia() {
   if (!odsloniecie.token) return null;
-  return blok({ klucz: "config-accounts-odsloniety", tytul: "Token " + odsloniecie.konto, klasaTytulu: "k-tytul-karty", podtytul: "Widoczny przez minutę. Nie wklejaj go do rozmów ani plików." },
-    h("code", { klasa: "config-accounts-token", tabindex: "0", "aria-label": "Pełny token konta " + odsloniecie.konto }, odsloniecie.token),
+  return blok({ klucz: "config-accounts-odsloniety", tytul: "Klucz dostępu " + odsloniecie.konto, klasaTytulu: "k-tytul-karty", podtytul: "Widoczny przez minutę. Nie wklejaj go do rozmów ani plików." },
+    h("code", { klasa: "config-accounts-token", tabindex: "0", "aria-label": "Pełny klucz dostępu konta " + odsloniecie.konto }, odsloniecie.token),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: kopiujToken }, "Kopiuj"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: ukryjToken }, "Ukryj")));
@@ -216,8 +217,8 @@ function polaEtykiety(baza) {
       h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, bladEtykiety || (bezZmian ? "Bieżąca etykieta: " + (nowyToken.etykietaBazowa || "brak") + ". Zmień ją, jeśli to konto ma inny adres." : "Zmiana z „" + (nowyToken.etykietaBazowa || "brak") + "” na „" + (etykieta || "brak") + "”."))),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: bladEtykiety || bezZmian || stanEtykiety.trwa ? true : null, opis: "Pokazuje różnice w labels.json; zapis wymaga potwierdzenia z hasłem.", onclick: () => podgladEtykiety(baza) }, "Podgląd etykiety")),
-    blokPodgladuZasobu(stanEtykiety, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
-      poSukcesie: () => { nowyToken.etykietaBazowa = nowyToken.etykieta.trim(); Object.assign(stanEtykiety, { podglad: null }); stanRegul.poczatek = null; odswiez(); } }));
+    blokPodgladuZasobu(stanEtykiety, { serwerZapisu: serwerStrony(), klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
+      poSukcesie: () => { nowyToken.etykietaBazowa = nowyToken.etykieta.trim(); Object.assign(stanEtykiety, { podglad: null }); stanRegulKont.poczatek = null; odswiez(); } }));
 }
 
 function krokiLogowania() {
@@ -227,9 +228,9 @@ function krokiLogowania() {
   const adres = nowyToken.adres;
   return h("div", { klasa: "config-accounts-logowanie", klucz: "nowy|logowanie|" + nowyToken.konto },
     h("ol", { klasa: "config-accounts-kroki k-maly" },
-      h("li", null, "Ustaw adres (etykietę) konta, którego token zakładasz — pojawi się w komunikatach agentów."),
-      h("li", null, "Rozpocznij logowanie: panel poda adres strony Anthropic. Zaloguj się na tym koncie i skopiuj kod z ekranu po zalogowaniu."),
-      h("li", null, "Wklej kod poniżej. Po haśle panel wymieni go na token, sprawdzi i sam podmieni token we wszystkich usługach na obu serwerach.")),
+      h("li", null, "Ustaw adres (etykietę) konta, którego klucz dostępu zakładasz — pojawi się w komunikatach agentów."),
+      h("li", null, "Rozpocznij logowanie: strona poda adres strony Anthropic. Zaloguj się na tym koncie i skopiuj kod z ekranu po zalogowaniu."),
+      h("li", null, "Wklej kod poniżej. Po haśle strona wymieni go na klucz dostępu, sprawdzi go i sama podmieni klucz we wszystkich usługach na wszystkich serwerach.")),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk", opis: "Przygotowuje adres logowania Anthropic (okno potwierdzenia).", onclick: () => otworzOknoAkcji(kontekstStartuOauth(nowyToken.konto)) }, aktywne ? "Rozpocznij od nowa…" : "Rozpocznij logowanie…"),
       aktywne ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys", href: adres, target: "_blank", rel: "noopener noreferrer", klucz: "nowy|adres", opis: "Otwiera stronę logowania Anthropic w nowej karcie." }, "Otwórz stronę logowania") : null,
@@ -249,21 +250,21 @@ function krokiLogowania() {
           if (pole) pole.value = "";
           otworzOknoAkcji(kontekst);
         },
-      }, "Utwórz i zapisz token…")));
+      }, "Utwórz i zapisz klucz…")));
 }
 
 function krokiRecznegoTokenu(token) {
-  const powod = !token ? "Wklej token." : (!WZOR_TOKENU.test(token) ? "To nie wygląda na token konta (OAuth oat01 albo API api03)." : null);
+  const powod = !token ? "Wklej klucz dostępu." : (!WZOR_TOKENU.test(token) ? "To nie wygląda na klucz dostępu konta (klucz z logowania „oat01” albo klucz usługi „api03”)." : null);
   return h("div", { klasa: "config-accounts-reczny", klucz: "nowy|reczny|" + nowyToken.konto },
     h("ol", { klasa: "config-accounts-kroki k-maly" },
-      h("li", null, "Token długoterminowy (oat01, ważny rok) wygeneruj gdzie indziej, np. poleceniem setup-token klienta Code CLI na swoim komputerze."),
-      h("li", null, "Wklej go poniżej. Po haśle panel sprawdzi go jednym zapytaniem do API i roześle do wszystkich kopii na obu serwerach.")),
-    h("div", { klasa: "pole" }, h("label", { for: "config-accounts-token-nowy" }, "Nowy token"),
+      h("li", null, "Klucz długoterminowy („oat01”, ważny rok) wygeneruj gdzie indziej, np. poleceniem Code CLI tworzącym klucz (`setup-token`) na swoim komputerze."),
+      h("li", null, "Wklej go poniżej. Po haśle strona sprawdzi go jednym zapytaniem do usługi Anthropic i roześle do wszystkich kopii na wszystkich serwerach.")),
+    h("div", { klasa: "pole" }, h("label", { for: "config-accounts-token-nowy" }, "Nowy klucz dostępu"),
       h("input", { type: "password", id: "config-accounts-token-nowy", autocomplete: "off", spellcheck: "false", wartosc: nowyToken.wartosc, klucz: "nowy|" + nowyToken.konto, oninput: (e) => { nowyToken.wartosc = e.target.value; odswiezWidok(); } }),
-      h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, powod || "Postać tokenu poprawna.")),
+      h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, powod || "Postać klucza poprawna.")),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", {
-        type: "button", klasa: "przycisk okno-przycisk", disabled: powod ? true : null, opis: "Otwiera okno potwierdzenia z hasłem; token nie zostaje w polu.",
+        type: "button", klasa: "przycisk okno-przycisk", disabled: powod ? true : null, opis: "Otwiera okno potwierdzenia z hasłem; klucz nie zostaje w polu.",
         onclick: () => {
           const kontekst = kontekstNowegoTokenu(nowyToken.konto, token);
           nowyToken.wartosc = "";
@@ -271,18 +272,18 @@ function krokiRecznegoTokenu(token) {
           if (pole) pole.value = "";
           otworzOknoAkcji(kontekst);
         },
-      }, "Zapisz token…")));
+      }, "Zapisz klucz…")));
 }
 
 function blokNowegoTokenu(d) {
   if (!nowyToken.konto) return null;
   const token = nowyToken.wartosc.trim();
   const logowanie = nowyToken.tryb === "logowanie";
-  return blok({ klucz: "config-accounts-nowy", tytul: "Nowy token " + nowyToken.konto, klasaTytulu: "k-tytul-karty", podtytul: "Kod i token trafiają do usługi tylko w treści żądania; przed zapisem sprawdza je pomocnik jednym zapytaniem do API." },
+  return blok({ klucz: "config-accounts-nowy", tytul: "Nowy klucz dostępu " + nowyToken.konto, klasaTytulu: "k-tytul-karty", podtytul: "Kod i klucz dostępu trafiają do usługi tylko w treści żądania; przed zapisem sprawdza je pomocnik jednym zapytaniem do usługi Anthropic." },
     polaEtykiety(d.reguly.baza),
     h("div", { klasa: "config-accounts-przyciski", klucz: "nowy|tryb" },
-      h("button", { type: "button", klasa: "przycisk przycisk-maly " + (logowanie ? "" : "przycisk-obrys"), "aria-pressed": logowanie ? "true" : "false", onclick: () => { nowyToken.tryb = "logowanie"; odswiezWidok(); } }, "Zaloguj się i utwórz token"),
-      h("button", { type: "button", klasa: "przycisk przycisk-maly " + (logowanie ? "przycisk-obrys" : ""), "aria-pressed": logowanie ? "false" : "true", onclick: () => { nowyToken.tryb = "reczny"; odswiezWidok(); } }, "Wklej gotowy token")),
+      h("button", { type: "button", klasa: "przycisk przycisk-maly " + (logowanie ? "" : "przycisk-obrys"), "aria-pressed": logowanie ? "true" : "false", onclick: () => { nowyToken.tryb = "logowanie"; odswiezWidok(); } }, "Zaloguj się i utwórz klucz"),
+      h("button", { type: "button", klasa: "przycisk przycisk-maly " + (logowanie ? "przycisk-obrys" : ""), "aria-pressed": logowanie ? "false" : "true", onclick: () => { nowyToken.tryb = "reczny"; odswiezWidok(); } }, "Wklej gotowy klucz")),
     logowanie ? krokiLogowania() : krokiRecznegoTokenu(token),
     h("div", { klasa: "config-accounts-przyciski" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijNowyToken }, "Anuluj")));
 }
@@ -298,10 +299,10 @@ function blokRaportuZapisu() {
   const r = raportZapisuTokenu;
   if (!r.konto || !r.dane) return null;
   const dane = r.dane;
-  return blok({ klucz: "config-accounts-raport", tytul: "Raport zapisu tokenu " + r.konto, klasaTytulu: "k-tytul-karty", podtytul: "Status każdej kopii tokenu na obu serwerach. Wartość tokenu nie jest pokazywana." },
+  return blok({ klucz: "config-accounts-raport", tytul: "Raport zapisu klucza dostępu " + r.konto, klasaTytulu: "k-tytul-karty", podtytul: "Status każdej kopii klucza na wszystkich serwerach. Wartość klucza nie jest pokazywana." },
     komunikat(dane.kompletnie ? "ok" : "uwaga", dane.komunikat, null),
     h("div", { klasa: "config-accounts-przewijanie" }, h("table", { klasa: "config-accounts-tabela", klucz: "raport|tabela" },
-      h("thead", null, h("tr", null, ...["Serwer", "Kopia", "Ścieżka", "Zapis", "Restart"].map((n) => h("th", { scope: "col", klucz: "rk|" + n }, n)))),
+      h("thead", null, h("tr", null, ...["Serwer", "Kopia", "Ścieżka", "Zapis", "Ponowne uruchomienie"].map((n) => h("th", { scope: "col", klucz: "rk|" + n }, n)))),
       h("tbody", null, dane.kopie.map((k, i) => h("tr", { klucz: "kopia|" + i },
         h("td", null, k.server), h("td", null, k.id), h("td", null, h("code", null, k.path)), h("td", null, plakietka(kolorKopii(k), k.write, null)), h("td", { klasa: "k-maly" }, k.restart)))))),
     h("div", { klasa: "config-accounts-przyciski" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => { Object.assign(raportZapisuTokenu, { konto: null, dane: null }); odswiezWidok(); } }, "Zamknij raport")));
@@ -313,41 +314,41 @@ function kontaModeluKopia(x) {
 }
 
 function przygotujReguly(r) {
-  if (stanRegul.baza === r.baza && stanRegul.poczatek) return;
+  if (stanRegulKont.baza === r.baza && stanRegulKont.poczatek) return;
   const poczatek = { order: r.order, threshold: r.threshold, max_state_age_s: r.max_state_age_s, interval_s: r.interval_s, disabled: r.disabled, reserved: r.reserved, pinned: r.pinned,
     labels: Object.fromEntries(r.order.map((k) => [k, r.labels[k] || ""])) };
-  Object.assign(stanRegul, { baza: r.baza, numer: stanRegul.numer + 1, poczatek, biezace: kontaModeluKopia(poczatek), podglad: null, trwa: false, blad: null });
+  Object.assign(stanRegulKont, { baza: r.baza, numer: stanRegulKont.numer + 1, poczatek, biezace: kontaModeluKopia(poczatek), podglad: null, trwa: false, blad: null });
 }
 
 function zmienioneReguly() {
   const wynik = {};
-  for (const pole of Object.keys(stanRegul.poczatek)) {
-    if (JSON.stringify(stanRegul.biezace[pole]) !== JSON.stringify(stanRegul.poczatek[pole])) wynik[pole] = stanRegul.biezace[pole];
+  for (const pole of Object.keys(stanRegulKont.poczatek)) {
+    if (JSON.stringify(stanRegulKont.biezace[pole]) !== JSON.stringify(stanRegulKont.poczatek[pole])) wynik[pole] = stanRegulKont.biezace[pole];
   }
   return wynik;
 }
 
 function zmieniono() {
-  Object.assign(stanRegul, { podglad: null, blad: null });
+  Object.assign(stanRegulKont, { podglad: null, blad: null });
   odswiezWidok();
 }
 
 async function podgladRegul(r) {
-  Object.assign(stanRegul, { trwa: true, blad: null, podglad: null });
+  Object.assign(stanRegulKont, { trwa: true, blad: null, podglad: null });
   odswiezWidok();
-  const odp = await podgladZasobu({ rodzaj: "model-accounts", baza: r.baza, autor: stanRegul.autor, ...zmienioneReguly() });
-  stanRegul.trwa = false;
+  const odp = await podgladZasobu({ rodzaj: "model-accounts", baza: r.baza, autor: stanRegulKont.autor, ...zmienioneReguly() });
+  stanRegulKont.trwa = false;
   if (odp.ok) {
-    stanRegul.podglad = odp.dane;
-    stanRegul.wygasaO = Date.now() + (odp.dane.wygasa_s || 1800) * 1000;
+    stanRegulKont.podglad = odp.dane;
+    stanRegulKont.wygasaO = Date.now() + (odp.dane.wygasa_s || 1800) * 1000;
   } else {
-    stanRegul.blad = odp;
+    stanRegulKont.blad = odp;
   }
   odswiezWidok();
 }
 
 function przesun(indeks, o) {
-  const lista = stanRegul.biezace.order;
+  const lista = stanRegulKont.biezace.order;
   const cel = indeks + o;
   if (cel < 0 || cel >= lista.length) return;
   [lista[indeks], lista[cel]] = [lista[cel], lista[indeks]];
@@ -355,9 +356,9 @@ function przesun(indeks, o) {
 }
 
 function przelacz(pole, konto, wlaczone) {
-  const zbior = new Set(stanRegul.biezace[pole]);
+  const zbior = new Set(stanRegulKont.biezace[pole]);
   if (wlaczone) zbior.add(konto); else zbior.delete(konto);
-  stanRegul.biezace[pole] = stanRegul.biezace.order.filter((k) => zbior.has(k));
+  stanRegulKont.biezace[pole] = stanRegulKont.biezace.order.filter((k) => zbior.has(k));
   zmieniono();
 }
 
@@ -375,9 +376,9 @@ function przypieciaZTekstu(tekst) {
 }
 
 function wierszKolejnosci(konto, i, n) {
-  const b = stanRegul.biezace;
+  const b = stanRegulKont.biezace;
   const id = "config-accounts-etykieta-" + konto;
-  return h("li", { klasa: "config-accounts-regula", klucz: "regula|" + konto + "|" + stanRegul.numer },
+  return h("li", { klasa: "config-accounts-regula", klucz: "regula|" + konto + "|" + stanRegulKont.numer },
     h("span", { klasa: "config-accounts-nazwa" }, (i + 1) + ". " + konto),
     h("div", { klasa: "config-accounts-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", "aria-label": "Wyżej: " + konto, disabled: i === 0 ? true : null, onclick: () => przesun(i, -1) }, "Wyżej"),
@@ -385,35 +386,35 @@ function wierszKolejnosci(konto, i, n) {
     h("label", { klasa: "config-accounts-wybor" }, h("input", { type: "checkbox", checked: b.disabled.includes(konto) ? true : null, onchange: (e) => przelacz("disabled", konto, e.target.checked) }), "Wyłączone"),
     h("label", { klasa: "config-accounts-wybor" }, h("input", { type: "checkbox", checked: b.reserved.includes(konto) ? true : null, onchange: (e) => przelacz("reserved", konto, e.target.checked) }), "Rezerwa"),
     h("div", { klasa: "pole" }, h("label", { for: id, klasa: "k-maly" }, "Etykieta"),
-      h("input", { type: "text", id, wartosc: b.labels[konto] || "", maxlength: "120", placeholder: "@domena", oninput: (e) => { b.labels[konto] = e.target.value.trim(); Object.assign(stanRegul, { podglad: null, blad: null }); } })));
+      h("input", { type: "text", id, wartosc: b.labels[konto] || "", maxlength: "120", placeholder: "@domena", oninput: (e) => { b.labels[konto] = e.target.value.trim(); zmieniono(); } })));
 }
 
 function formularzRegul(r) {
   przygotujReguly(r);
-  const b = stanRegul.biezace;
+  const b = stanRegulKont.biezace;
   const liczbaZmian = Object.keys(zmienioneReguly()).length;
-  return blok({ klucz: "config-accounts-reguly", tytul: "Reguły przełączania", klasaTytulu: "k-tytul-karty", podtytul: "config.json, rules.json i labels.json w repozytorium konfiguracji; programy czytają je przy każdym wyborze konta." },
+  return blok({ klucz: "config-accounts-reguly", tytul: "Reguły przełączania", klasaTytulu: "k-tytul-karty", opis: "Pliki w repozytorium konfiguracji: config.json, rules.json i labels.json.", podtytul: "Pliki ustawień kont w repozytorium konfiguracji; programy czytają je przy każdym wyborze konta." },
     h("ul", { klasa: "config-accounts-kolejnosc", klucz: "reguly|kolejnosc" }, b.order.map((k, i) => wierszKolejnosci(k, i, b.order.length))),
-    h("div", { klasa: "config-accounts-pola", klucz: "reguly|pola|" + stanRegul.numer }, tablica(r.pola).map((p) => h("div", { klasa: "pole", klucz: "pole|" + p.pole },
+    h("div", { klasa: "config-accounts-pola", klucz: "reguly|pola|" + stanRegulKont.numer }, tablica(r.pola).map((p) => h("div", { klasa: "pole", klucz: "pole|" + p.pole },
       h("label", { for: "config-accounts-" + p.pole }, p.tytul),
       h("input", { type: "number", id: "config-accounts-" + p.pole, min: String(p.min), max: String(p.max), step: p.calkowite ? "1" : "0.01", wartosc: String(b[p.pole]),
-        oninput: (e) => { const n = Number(e.target.value); b[p.pole] = e.target.value.trim() !== "" && Number.isFinite(n) ? n : e.target.value; Object.assign(stanRegul, { podglad: null, blad: null }); } }),
+        oninput: (e) => { const n = Number(e.target.value); b[p.pole] = e.target.value.trim() !== "" && Number.isFinite(n) ? n : e.target.value; zmieniono(); } }),
       h("span", { klasa: "przyciszone k-maly" }, "Zakres " + p.min + " – " + p.max)))),
-    h("div", { klasa: "pole", klucz: "reguly|przypiecia|" + stanRegul.numer }, h("label", { for: "config-accounts-przypiecia" }, "Przypięcia sesji"),
+    h("div", { klasa: "pole", klucz: "reguly|przypiecia|" + stanRegulKont.numer }, h("label", { for: "config-accounts-przypiecia" }, "Przypięcia sesji"),
       h("textarea", { id: "config-accounts-przypiecia", rows: "3", spellcheck: "false", wartosc: tekstPrzypiec(b.pinned), placeholder: "2026-10-14-abcd1234 = account-2",
-        oninput: (e) => { b.pinned = przypieciaZTekstu(e.target.value); Object.assign(stanRegul, { podglad: null, blad: null }); } }),
+        oninput: (e) => { b.pinned = przypieciaZTekstu(e.target.value); zmieniono(); } }),
       h("span", { klasa: "przyciszone k-maly" }, "Wiersz: identyfikator sesji = konto. Przypięcie działa dla sesji głównej, dopóki konto nie jest wyłączone ani na limicie.")),
-    h("div", { klasa: "config-accounts-przyciski", klucz: "reguly|przyciski|" + stanRegul.numer },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: stanRegul.trwa ? true : null, opis: "Sprawdza wartości schematem i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladRegul(r) },
-        stanRegul.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu.", onclick: () => { stanRegul.poczatek = null; zmieniono(); } }, "Odrzuć zmiany")),
-    blokPodgladuZasobu(stanRegul, { serwerZapisu: SERWER_ZAPISU_KONT, klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegul.poczatek = null; odswiez(); } }));
+    h("div", { klasa: "config-accounts-przyciski", klucz: "reguly|przyciski|" + stanRegulKont.numer },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: stanRegulKont.trwa ? true : null, opis: "Sprawdza wartości schematem i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladRegul(r) },
+        stanRegulKont.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu.", onclick: () => { stanRegulKont.poczatek = null; zmieniono(); } }, "Odrzuć zmiany")),
+    blokPodgladuZasobu(stanRegulKont, { serwerZapisu: serwerStrony(), klucz: "konta-modelu", tytul: "Podgląd zmiany reguł kont", poSukcesie: () => { stanRegulKont.poczatek = null; odswiez(); } }));
 }
 
 /* ---------- widok ---------- */
 function tresc(d) {
   return [
-    !d.pomocnik.dostepny ? komunikat("uwaga", "Metadane tokenów są niedostępne: " + d.pomocnik.powod, null) : null,
+    !d.pomocnik.dostepny ? komunikat("uwaga", "Dane o kluczach dostępu są niedostępne: " + d.pomocnik.powod, null) : null,
     ...tablica(d.alarmy).map((a) => komunikat(a.poziom === "krytyczne" ? "krytyczne" : "uwaga", a.tekst, null)),
     d.stare ? komunikat("uwaga", "Stan kont modelu jest starszy niż pół godziny.", null) : null,
     tabelaKont(d), blokOdsloniecia(), blokRaportuZapisu(), blokNowegoTokenu(d), formularzRegul(d.reguly),
@@ -423,7 +424,7 @@ function tresc(d) {
 export function widokKontModelu() {
   const naglowek = {
     tytul: "Konta modelu", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Koszty", adres: adresKosztow() }, { tekst: "Konta modelu" }], kicker: "Narzędzia · Program", h1: "Konta modelu",
-    lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania.",
+    lead: "Stan, organizacje i klucze dostępu kont modelu oraz reguły ich przełączania.",
     akcjePasma: [
       h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "konta|odswiez", etykieta: "Odśwież konta", opis: "Pobiera dane kont od nowa. Niczego nie zmienia.", onclick: odswiez }, ikona("odswiez")),
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", klucz: "konta|pomiar", opis: "Mierzy wszystkie konta teraz (okno potwierdzenia).", onclick: () => otworzOknoAkcji(kontekstPomiaru()) }, "Zmierz teraz"),

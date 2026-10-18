@@ -1,4 +1,4 @@
-"""Koszty i limity (F-B5): cennik, liczenie z `usage` z deduplikacją po `message.id`, agregacja przyrostowa, konta modelu, limity i alarmy, formularz limitów ze schematu."""
+"""Koszty i limity: cennik, liczenie z `usage` z deduplikacją po `message.id`, agregacja przyrostowa, konta modelu, limity i alarmy, formularz limitów ze schematu."""
 
 import json
 import re
@@ -84,7 +84,7 @@ class Cennik(unittest.TestCase):
         usage = {"input_tokens": 1000, "output_tokens": 500, "cache_read_input_tokens": 10000, "cache_creation": {"ephemeral_1h_input_tokens": 2000}}
         self.assertAlmostEqual(costs.koszt_odpowiedzi("opus-5-5", usage, cennik), costs.koszt_odpowiedzi("opus-5-5", usage, {"default_model": "opus-5-5", "models": wbudowany}), places=9)
 
-    def test_kopia_robocza_cennika_zgadza_sie_z_wbudowanym_i_ma_adnotacje(self) -> None:
+    def test_plik_startowy_cennika_zgadza_sie_z_wbudowanym_i_ma_adnotacje(self) -> None:
         kopia = json.loads((KATALOG_PROGRAMU / "diagnostic-config" / "cost-rates.json").read_text(encoding="utf-8"))
         self.assertTrue(costs._cennik_poprawny(kopia))
         self.assertEqual(kopia["models"], costs.CENNIK_WBUDOWANY["models"])
@@ -201,14 +201,33 @@ class LiczenieZTranskryptow(unittest.TestCase):
         _, dni = a.migawka()
         self.assertEqual((dni["2026-10-13"]["tury"], dni["2026-10-14"]["tury"]), (1, 2))
 
-    def test_plik_krotszy_niz_przesuniecie_jest_czytany_od_poczatku(self) -> None:
+    def test_plik_krotszy_niz_przesuniecie_jest_czytany_od_poczatku_i_zglasza_przebudowe(self) -> None:
         plik = self.katalog / "s1.jsonl"
         plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 10), encoding="utf-8")
         a = costs.Agregator(CENNIK)
         self.przetworz(a, plik)
+        self.assertFalse(a.wymaga_przebudowy)
         plik.write_text(odpowiedz("n1", 1), encoding="utf-8")
         self.przetworz(a, plik)
         self.assertEqual(a.pliki[str(plik)]["offset"], plik.stat().st_size)
+        self.assertTrue(a.wymaga_przebudowy)
+
+    def test_skrocony_transkrypt_nie_liczy_sie_podwojnie(self) -> None:
+        """Transkrypt zastąpiony krótszym plikiem: po przeliczeniu sesja ma tyle tur i taki koszt, jak nowa treść pliku, a nie suma starej i nowej."""
+        korzen, dane = self.katalog / "serwer", self.katalog / "dane"
+        projekty = korzen / "danaco-users" / "danaco-official" / ".claude" / "projects" / "-p"
+        projekty.mkdir(parents=True)
+        plik = projekty / "sid1.jsonl"
+        plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 20) + odpowiedz("m3", 30), encoding="utf-8")
+        sesja = next(s for s in costs.agreguj(dane, CENNIK, korzen, teraz=TERAZ)["sesje"] if s["id"] == "danaco-official/sid1")
+        self.assertEqual(sesja["tury"], 3)
+        plik.write_text(odpowiedz("m1", 10) + odpowiedz("m2", 20), encoding="utf-8")
+        wynik = costs.agreguj(dane, CENNIK, korzen, teraz=TERAZ)
+        sesja = next(s for s in wynik["sesje"] if s["id"] == "danaco-official/sid1")
+        self.assertEqual(sesja["tury"], 2)
+        self.assertAlmostEqual(sesja["usd"], (2 * 100 * 2 + (10 + 20) * 10) / 1e6, places=6)
+        self.assertEqual(wynik["dni"]["2026-10-14"]["tury"], 2)
+        self.assertEqual(costs.agreguj(dane, CENNIK, korzen, teraz=TERAZ)["razem_usd"], wynik["razem_usd"])
 
     def test_pamiec_agregacji_ponizej_40_mib(self) -> None:
         """Strumieniowe czytanie: 14 MB transkryptu (20 tys. odpowiedzi i duże wyniki narzędzi) nie zwiększa pamięci procesu ponad 40 MiB."""
@@ -372,7 +391,7 @@ class KontaModelu(unittest.TestCase):
         sciezka.write_text(json.dumps(self.STAN if stan is None else stan), encoding="utf-8")
         return sciezka
 
-    def test_pieć_kart_z_tymi_samymi_procentami_co_state_json(self) -> None:
+    def test_piec_kart_z_tymi_samymi_procentami_co_state_json(self) -> None:
         wynik = costs.konta_modelu(self.plik(), TERAZ)
         self.assertEqual([k["id"] for k in wynik["konta"]], [f"konto-{n}" for n in range(1, 6)])
         k3 = wynik["konta"][2]
@@ -453,6 +472,30 @@ class LimityIAlarmy(unittest.TestCase):
         for klucz in stany:
             self.assertRegex(klucz, r"^[a-z0-9][a-z0-9._-]{0,62}$")
 
+    def test_kwoty_ze_stawki_szacunkowej_sa_oznaczone_w_pozycjach_i_alarmach(self) -> None:
+        """Modele z `basis: assumption` w cenniku (opus-4-8, haiku) dają pozycje `szacunkowa`, a alarm o limicie dopisuje to w tekście; sonnet (regresja) nie."""
+        sesje = {"danaco-official/abcdef12-0000": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "usd": 90.0, "ostatni": "2026-10-14T08:00:00Z", "modele": {"opus-4-8": 90.0}},
+                 "danaco-official/fedcba98-0000": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "usd": 85.0, "ostatni": "2026-10-14T08:00:00Z", "modele": {"sonnet-5-5": 85.0}}}
+        agenci = [{**self.agent(1, 25.0, 20.0), "model": "claude-haiku-4-5"}, {**self.agent(2, 25.0, 20.0), "model": "claude-sonnet-5-5"}]
+        pozycje = {p["id"]: p for p in costs.zuzycie_wobec_limitow(self.WARTOSCI, sesje, agenci, TERAZ, CENNIK)}
+        self.assertTrue(pozycje["session:danaco-official/abcdef12-0000"]["szacunkowa"])
+        self.assertFalse(pozycje["session:danaco-official/fedcba98-0000"]["szacunkowa"])
+        self.assertTrue(pozycje["agent:danaco-official/09ee9d16/001"]["szacunkowa"])
+        self.assertFalse(pozycje["agent:danaco-official/09ee9d16/002"]["szacunkowa"])
+        self.assertTrue(pozycje["team:danaco-official/09ee9d16"]["szacunkowa"])
+        teksty = {k["nazwa"]: k["tekst"] for k in costs.kontrole_alarmow(list(pozycje.values()), {"alarmy": []}, TERAZ)["kontrole"]}
+        self.assertIn("stawką szacunkową", teksty["Limit kosztu: Agent 1 (rozpoznanie)"])
+        self.assertNotIn("szacunkow", teksty["Limit kosztu: Agent 2 (rozpoznanie)"])
+        self.assertFalse(any(p["szacunkowa"] for p in costs.zuzycie_wobec_limitow(self.WARTOSCI, sesje, agenci, TERAZ)))  # bez cennika nic nie jest oznaczone
+
+    def test_skrot_sesji_jest_wspolny_dla_sesji_agentow_i_zespolow(self) -> None:
+        """Katalog agenta `RRRR-MM-DD-<skrót>` i identyfikator sesji `<uuid>` dają ten sam ośmioznakowy skrót, więc etykiety wskazują tę samą sesję."""
+        self.assertEqual(costs.skrot_sesji("2026-10-14-09ee9d16"), "09ee9d16")
+        self.assertEqual(costs.skrot_sesji("09ee9d16-b1e7-4c53-afa5-b5f003445d4c"), "09ee9d16")
+        self.assertEqual(costs.skrot_sesji(None), "")
+        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(80.0), [self.agent(1, 10.0), self.agent(2, 16.0)], TERAZ)
+        self.assertEqual({p["id"]: p["etykieta"] for p in pozycje}, {"session:danaco-official/abcdef12-0000": "Sesja abcdef12 (danaco-official)", "team:danaco-official/09ee9d16": "Zespół sesji 09ee9d16 (danaco-official)"})
+
     def test_bez_przekroczen_plik_ma_jedna_kontrole_ok(self) -> None:
         plik = costs.kontrole_alarmow([], {"alarmy": []}, TERAZ)
         self.assertEqual([k["stan"] for k in plik["kontrole"]], ["ok"])
@@ -464,7 +507,7 @@ class LimityIAlarmy(unittest.TestCase):
             (korzen / "danaco-cache" / "system" / "model-accounts" / "state.json").write_text(json.dumps(KontaModelu.STAN), encoding="utf-8")
             decyzje = korzen / "danaco-cache" / "system" / "work-decisions"
             decyzje.mkdir(parents=True)
-            (decyzje / "admin-09ee9d16.json").write_text(json.dumps({"version": 1, "decisions": [{"id": "l1", "title": "Limit sesji przekroczony", "status": "open", "created_at": "2026-10-14T08:00:00Z"},
+            (decyzje / "danaco-official-09ee9d16.json").write_text(json.dumps({"version": 1, "decisions": [{"id": "l1", "title": "Limit sesji przekroczony", "status": "open", "created_at": "2026-10-14T08:00:00Z"},
                                                                                               {"id": "x2", "title": "Inna sprawa"}]}), encoding="utf-8")
             (dane / "costs").mkdir(parents=True)
             costs.zapisz_json(dane / "costs" / "current.json", {"wersja": 1, "zaktualizowano": costs.teraz_iso(TERAZ), "cennik": {}, "razem_usd": 90.0, "agenci": [],
@@ -485,7 +528,7 @@ class LimityIAlarmy(unittest.TestCase):
             self.assertEqual([s["tytul"] for s in costs.sprawy_limitow(Path(t))], ["Limit"])
         self.assertEqual(costs.sprawy_limitow(Path("/nie/ma")), [])
 
-    def test_background_agents_z_agent_json(self) -> None:
+    def test_agenci_w_tle_z_agent_json(self) -> None:
         with TemporaryDirectory() as t:
             korzen = Path(t)
             for nr, koszt in (("001", 1.5), ("002", 7.25)):
@@ -493,7 +536,7 @@ class LimityIAlarmy(unittest.TestCase):
                 katalog.mkdir(parents=True)
                 (katalog / "agent.json").write_text(json.dumps({"nr": int(nr), "typ": "rozpoznanie", "opis": "R" + nr, "stan": "zakonczony", "koszt_usd": koszt, "tur": 12, "budget_usd": 20, "konto_modelu": "konto-3"}), encoding="utf-8")
             (korzen / "danaco-cache" / "accounts" / "danaco-official" / "agenci-w-tle" / "09ee9d16-b1e7" / "003").mkdir()
-            agenci = costs.background_agents(korzen, ("danaco-official",), time_teraz())
+            agenci = costs.agenci_w_tle(korzen, ("danaco-official",), time_teraz())
         self.assertEqual([(a["nr"], a["usd"], a["budzet_usd"], a["konto_modelu"]) for a in agenci], [(2, 7.25, 20.0, "konto-3"), (1, 1.5, 20.0, "konto-3")])
 
 
@@ -637,6 +680,22 @@ class FormularzLimitow(unittest.TestCase):
         self.assertFalse(schemat["additionalProperties"])
         self.assertTrue(re.search(r"część[a-z]* A", schemat["x-adnotacja"]))
         self.assertEqual(sorted(schemat["properties"]), ["defaults", "team", "version", "warn_at"])
+
+
+class KodyBledowDomeny(unittest.TestCase):
+    def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
+        """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
+        import importlib
+        import re
+        from pathlib import Path
+
+        from danaco_diagnostic import serwer
+
+        domena = importlib.import_module("danaco_diagnostic.domeny.koszty")
+        for kod, status in domena.KODY_BLEDOW.items():
+            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+        rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
+        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
 
 
 if __name__ == "__main__":

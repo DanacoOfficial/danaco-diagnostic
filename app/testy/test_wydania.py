@@ -1,4 +1,4 @@
-"""Wydania z panelu (F-B4): moduł `releases`, akcje `releases_actions`, opakowanie zadania i polecenia `prepare`, `install-version`, `memory-check`, `push` narzędzia wydań.
+"""Wydania: stan, kontrola, podgląd, akcje, opakowanie zadania i polecenia `prepare`, `install-version`, `memory-check`, `push` narzędzia wydań.
 
 Narzędzie wydań i `systemd-run` są atrapami; projekt to tymczasowy układ katalogów z prawdziwym, małym repozytorium git w `repositories/worktrees/main`.
 """
@@ -281,6 +281,19 @@ class PostepZadania(ProjektProbny):
         self.assertEqual(wynik["pamiec"], {"danaco-server": 0.22, "danaco-nexus": 0.874})
         self.assertEqual(len(wynik["ogon"]), 6)
 
+    def test_procent_z_pliku_zadania_ma_pierwszenstwo_przed_dziennikiem(self) -> None:
+        """Opakowanie zapisuje `etap` i `procent` w pliku zadania; rozpoznawanie polskich wierszy dziennika jest tylko zapasem dla zadań bez tego pola."""
+        log = "-- Walidator interfejsu…\n-- Pamięć danaco-server: 22.0 % limitu (pomiar 1/3)\n"
+        start = releases.teraz_iso()  # świeże zadanie: starsze niż 3 h bez blokady liczy się jako przerwane
+        self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "w-toku", "start": start, "etap": "Testy przeglądarkowe", "procent": 42}, log)
+        wynik = releases.postep(self.korzen, "20261014T100000Z-release-run")
+        self.assertEqual((wynik["procent"], wynik["etap"]), (42, "Testy przeglądarkowe"))
+        for zly in ("42", True, -1, 101, None):
+            self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "w-toku", "start": start, "procent": zly}, log)
+            self.assertEqual(releases.postep(self.korzen, "20261014T100000Z-release-run")["procent"], 90, repr(zly))
+        self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "ok", "start": start, "procent": 42}, log)
+        self.assertEqual(releases.postep(self.korzen, "20261014T100000Z-release-run")["procent"], 100)
+
     def test_zakonczone_zadanie_ma_sto_procent_i_wpis_rejestru(self) -> None:
         self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "ok", "start": "2026-10-14T10:00:00Z", "koniec": "2026-10-14T10:03:00Z"}, "-- Walidator interfejsu…\n")
         wynik = releases.postep(self.korzen, "20261014T100000Z-release-run")
@@ -517,10 +530,10 @@ class AkcjeWydan(ProjektProbny):
         with self.assertRaises(BladAkcji):
             releases_actions.przygotuj(None, None, "release-rollback", {"wersja": "2222222"})
 
-    def test_push_okno_liczy_commity(self) -> None:
+    def test_okno_push_liczy_zatwierdzenia(self) -> None:
         _git(self.drzewo, "update-ref", "refs/remotes/origin/main", self.baza)
         opis = releases_actions.przygotuj(None, None, "push-main", {})
-        self.assertEqual(dict(opis.szczegoly)["Commity do wysłania"], "1")
+        self.assertEqual(dict(opis.szczegoly)["Zatwierdzenia do wysłania"], "1")
         self.assertEqual(opis.odwracalne, "nie")
 
     def test_zajeta_blokada_blokuje_okno(self) -> None:
@@ -633,7 +646,7 @@ class NarzedzieWydan(unittest.TestCase):
                 kod = wyjatek.code if isinstance(wyjatek.code, int) else 1
         return kod, wyjscie.getvalue(), bledy.getvalue()
 
-    def test_prepare_zostawia_wersje_jako_gotowa_i_nie_dotyka_produkcji(self) -> None:
+    def test_polecenie_prepare_zostawia_wersje_jako_gotowa_i_nie_dotyka_produkcji(self) -> None:
         with mock.patch.object(self.w, "przygotuj_wersje", return_value=(self.korzen / "releases" / "abc1234", "abc1234", "a" * 40)):
             kod, _, _ = self.uruchom("prepare", "--require-main")
         wpisy = self.w.rejestr()
@@ -686,13 +699,13 @@ class NarzedzieWydan(unittest.TestCase):
             self.w.wdroz_na_produkcje(self.korzen / "releases" / "abc1234", "abc1234", "a" * 40, None, "ok", False)
         pamiec.assert_not_called()
 
-    def test_require_main_odmawia_na_innej_galezi(self) -> None:
+    def test_flaga_require_main_odmawia_na_innej_galezi(self) -> None:
         with mock.patch.object(self.w, "git", return_value="funkcja"):
             kod, _, bledy = self.uruchom("prepare", "--require-main")
         self.assertEqual(kod, 1)
         self.assertIn("wymaga gałęzi main", bledy)
 
-    def test_require_main_przepuszcza_main(self) -> None:
+    def test_flaga_require_main_przepuszcza_main(self) -> None:
         with mock.patch.object(self.w, "git", return_value="main"):
             self.w.wymagaj_main()
 
@@ -732,7 +745,7 @@ class NarzedzieWydan(unittest.TestCase):
         self.assertIn("danaco-nexus", problemy[0])
         sleep.assert_not_called()
 
-    def test_memory_check_zwraca_kod_1_i_json(self) -> None:
+    def test_polecenie_memory_check_zwraca_kod_1_i_json(self) -> None:
         za_duzo = {"aktywna": True, "zdrowie": True, "pamiec_b": 990, "limit_b": 1000}
         with mock.patch.object(self.w, "na_serwerach_produkcji", side_effect=self.pomiary([{"danaco-server": za_duzo}])):
             kod, wyjscie, _ = self.uruchom("memory-check", "--json")
@@ -748,7 +761,7 @@ class NarzedzieWydan(unittest.TestCase):
             _, problemy = self.w.zbierz_pomiary_pamieci(1, 0)
         self.assertEqual(problemy, ["danaco-server: brak pomiaru pamięci"])
 
-    def test_push_uzywa_poswiadczen_gh_bez_force(self) -> None:
+    def test_polecenie_push_uzywa_poswiadczen_gh_bez_wymuszenia(self) -> None:
         wywolania: list[list[str]] = []
 
         def run(polecenie, **opcje):
@@ -763,14 +776,14 @@ class NarzedzieWydan(unittest.TestCase):
         self.assertNotIn("--force", " ".join(push))
         self.assertIn("17 commitów", wyjscie)
 
-    def test_push_odmawia_poza_main(self) -> None:
+    def test_polecenie_push_odmawia_poza_main(self) -> None:
         with mock.patch.object(self.w, "git", return_value="funkcja"), mock.patch.object(self.w.subprocess, "run") as run:
             kod, _, bledy = self.uruchom("push")
         self.assertEqual(kod, 1)
         run.assert_not_called()
         self.assertIn("tylko gałąź main", bledy)
 
-    def test_nieudany_push_to_blad(self) -> None:
+    def test_nieudane_push_to_blad(self) -> None:
         def run(polecenie, **opcje):
             return subprocess.CompletedProcess(polecenie, 1 if "push" in polecenie else 0, stdout="3\n", stderr="rejected")
         with mock.patch.object(self.w, "git", return_value="main"), mock.patch.object(self.w.subprocess, "run", side_effect=run):
@@ -791,7 +804,7 @@ class NarzedzieWydan(unittest.TestCase):
             w.usun_stare_wersje()
         self.assertEqual([Path(u).name for u in usuniete], ["obca999"])
 
-    def test_podglad_przez_modul_releases_z_tego_samego_drzewa(self) -> None:
+    def test_podglad_przez_modul_wydan_z_tego_samego_drzewa(self) -> None:
         with mock.patch("danaco_diagnostic.releases.podglad", return_value={"wersja": "abc1234"}) as podglad:
             kod, wyjscie, _ = self.uruchom("preview", "--version", "abc1234", "--json")
         self.assertEqual(kod, 0)
@@ -807,6 +820,22 @@ class NarzedzieWydan(unittest.TestCase):
         pamiec.assert_not_called()
         biezaca = self.w.na_produkcji(self.w.rejestr())
         self.assertEqual((kod, biezaca["wersja"], biezaca["test"]), (0, "abc1234", "bez-testow"))
+
+
+class KodyBledowDomeny(unittest.TestCase):
+    def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
+        """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
+        import importlib
+        import re
+        from pathlib import Path
+
+        from danaco_diagnostic import serwer
+
+        domena = importlib.import_module("danaco_diagnostic.domeny.wydania")
+        for kod, status in domena.KODY_BLEDOW.items():
+            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+        rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
+        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
 
 
 if __name__ == "__main__":

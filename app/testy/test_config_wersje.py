@@ -2,6 +2,7 @@
 
 import copy
 import json
+import unittest
 from datetime import datetime, timezone
 from typing import Any
 
@@ -160,10 +161,11 @@ class TestAkcjiWersji(PodstawaWersji):
         self.assertEqual(cw.waliduj_cel(cw.WROC, {}), {"etap": "produkcja"})
         self.assertEqual(cw.waliduj_cel(cw.WROC, None), {"etap": "produkcja"})
         self.assertEqual(cw.waliduj_cel(cw.PRZYPNIJ, {"wersja": "2.1.299"}), {"wersja": "2.1.299"})
+        self.assertEqual(cw.waliduj_cel(cw.PRZYPNIJ, {"wersja": "10.12.123456"}), {"wersja": "10.12.123456"})  # jeden wzór numeru wersji z `config_zmienne_danaco` (A05-13h)
         for cel in ({"etap": "staging"}, {"x": 1}):
             with self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.WROC, cel)
-        for cel in ({"wersja": "2.1"}, {"wersja": "2.1.299; ls"}, {"wersja": "2.1.299\n"}, {"wersja": "--help"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):
+        for cel in ({"wersja": "2.1"}, {"wersja": "12345.1.1"}, {"wersja": "1.1.1234567"}, {"wersja": "2.1.299; ls"}, {"wersja": "2.1.299\n"}, {"wersja": "--help"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):
             with self.subTest(cel=cel), self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.PRZYPNIJ, cel)
 
@@ -206,3 +208,19 @@ class TestAkcjiWersji(PodstawaWersji):
         (self.magazyn / "stan-automatu.json").unlink()
         self.assertEqual(self.odmowa(cw.WROC, {}).kod, "cel-niedozwolony")
         self.assertIsInstance(json.dumps(cw.widok(self.u, TERAZ)), str)
+
+
+class KodyBledowDomeny(unittest.TestCase):
+    def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
+        """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
+        import importlib
+        import re
+        from pathlib import Path
+
+        from danaco_diagnostic import serwer
+
+        domena = importlib.import_module("danaco_diagnostic.domeny.konfiguracja_code_cli.uruchomienia")
+        for kod, status in domena.KODY_BLEDOW.items():
+            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+        rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
+        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")

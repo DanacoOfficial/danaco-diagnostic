@@ -10,7 +10,7 @@ function polaczenia(serwer, wszystkieDzialaja) {
   const p = (id, grupa, nazwa, cel, stan, wynik, czas, naprawa, rada) => ({ id, grupa, nazwa, cel, stan, wynik, czas_ms: czas, naprawa, rada: rada || null });
   const tunelOk = wszystkieDzialaja;
   return [
-    p("ssh:danaco-server", "Serwery", "SSH do serwera danaco-server", "admin@danaco-server", "ok", "zalogowano kluczem", 136.4, null),
+    p("ssh:danaco-server", "Serwery", "SSH do serwera danaco-server", "danaco-official@danaco-server", "ok", "zalogowano kluczem", 136.4, null),
     p("siec:danaco-server", "Serwery", "Sieć prywatna do serwera danaco-server", "10.77.0.1", tunelOk ? "ok" : "blad", tunelOk ? "usługa odpowiada (10.77.0.1, wersja abc1234)" : "10.77.0.1: brak odpowiedzi w wyznaczonym czasie", 5003,
       tunelOk ? null : { id: "tunel-restart", nazwa: "Restart tunelu", opis: "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z drugim serwerem.", ryzyko: "srednie" }),
     p("tunel", "Tunele", "Tunel danaco-vrack", "WireGuard", tunelOk ? "ok" : "blad", tunelOk ? "działa" : "brakuje połączenia z danaco-server", 1.1,
@@ -78,9 +78,19 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     return true;
   }
   if (adres === "/api/model-accounts" && zadanie.method === "GET") {
-    const konto = (id, stan, u5, u7) => ({ id, etykieta: "@danaco-group.pl", stan, util_5h: u5, util_7d: u7, sprawdzono: new Date(Date.now() - 600000).toISOString(), wylaczone: false, maska: "sk-…abcd" });
-    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: new Date(Date.now() - 600000).toISOString(), stare: false,
-      konta: [konto("account-1", "ok", 12, 40), konto("account-2", "limited", 100, 98), konto("account-3", "invalid", null, null)] });
+    // Kształt odpowiedzi jak z `konta_modelu.konta.wczytaj_konta`: konta z metadanymi klucza, alarmy, stan pomocnika i reguły przełączania.
+    const sprawdzono = new Date(Date.now() - 600000).toISOString();
+    const konto = (id, priorytet, stan, u5, u7) => ({
+      id, priorytet, etykieta: "@danaco-group.pl", stan, wolne: stan === "ok", util_5h: u5, util_7d: u7, reset_5h: null, reset_7d: null, sprawdzono,
+      token: { exists: true, empty: false, prefix: "sk-ant-oat01-", last4: "abcd", length: 108, sha256_8: "0123abcd", format_ok: true, modified: sprawdzono, mode: "0640" },
+      maska: "sk-ant-oat01-…abcd (108 znaków)", organizacja: "org-" + id, grupa_organizacji: null, ta_sama_organizacja: [], agenci: 0, wylaczone: false, rezerwa: false, przypiete_sesje: [],
+    });
+    const kolejnosc = ["account-1", "account-2", "account-3"];
+    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: sprawdzono, stare: false, host: "danaco-nexus", alarmy: [], pomocnik: { dostepny: true, powod: null },
+      konta: [konto("account-1", 1, "ok", 12, 40), konto("account-2", 2, "limited", 100, 98), konto("account-3", 3, "invalid", null, null)],
+      reguly: { baza: "stub-baza", order: kolejnosc, threshold: 0.9, max_state_age_s: 1800, interval_s: 300, disabled: [], reserved: [], pinned: {}, labels: { "account-1": "@danaco-group.pl" },
+        pola: [{ pole: "threshold", tytul: "Próg wyłączenia", min: 0.5, max: 1, calkowite: false }, { pole: "max_state_age_s", tytul: "Maks. wiek stanu (s)", min: 60, max: 86400, calkowite: true },
+          { pole: "interval_s", tytul: "Interwał pomiaru (s)", min: 60, max: 3600, calkowite: true }] } });
     return true;
   }
   if (adres === "/api/zarzadzanie/odczyt" && cialo && cialo.odczyt === "tokeny-github") {
@@ -90,7 +100,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     const tokeny = [
       t("github.env", "/etc/danaco/secrets/api/github.env", "token klasyczny", { stan: "wazny", opis: "Token ważny.", login: "danaco-bot", zakresy: "repo, workflow", wygasa: null }),
       t("servers/danaco-agent-danaco-lex", "/etc/danaco/secrets/servers/danaco-agent-danaco-lex/id_ed25519", "klucz SSH", { stan: "wazny", opis: "Klucz przyjęty przez GitHub.", login: "DanacoGroup/danaco-lex" }),
-      t("hosts.yml", "/danaco-server/danaco-users/admin/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
+      t("hosts.yml", "/danaco-server/danaco-users/danaco-official/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
     ];
     odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo.serwer, sprawdzono: test ? new Date().toISOString() : null, tokeny,
       podsumowanie: { razem: 3, wazne: test ? 2 : 0, niewazne: test ? 1 : 0 } });
