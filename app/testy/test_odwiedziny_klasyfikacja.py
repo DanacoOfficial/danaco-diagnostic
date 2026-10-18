@@ -69,7 +69,7 @@ class TestUstalaniaRodzaju(unittest.TestCase):
         self.assertEqual(ruch(ip="91.201.1.1", adresy_wlasciciela={"91.201.1.1": 5.0}), wlasny)
         self.assertEqual(ruch(ip="2001:41d0:303:c25:0:0:0:9"), wlasny)
 
-    def test_adres_z_puli_komórkowej_wyklucza_tylko_wizyty_z_okna_wokol_logowania(self) -> None:
+    def test_adres_z_puli_komorkowej_wyklucza_tylko_wizyty_z_okna_wokol_logowania(self) -> None:
         logowanie = {"91.201.1.1": 1_000_000.0}
         wlasny = (agenci.NAZWA_RUCH_WEWNETRZNY, agenci.RODZAJ_RUCH_WEWNETRZNY)
         self.assertEqual(ruch(asn=12912, adresy_wlasciciela=logowanie, poczatek=1_000_000.0 + 3600), wlasny)

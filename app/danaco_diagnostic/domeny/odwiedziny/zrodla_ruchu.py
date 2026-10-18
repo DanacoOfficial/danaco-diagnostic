@@ -24,13 +24,13 @@ _WYSZUKIWARKI: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(wzor)
     (r"(^|\.)qwant\.com$", "Qwant"),
     (r"(^|\.)startpage\.com$", "Startpage"),
     (r"(^|\.)onet\.pl$", "Onet"),
-    (r"(^|\.)wp\.pl$|^szukaj\.wp\.pl$", "WP"),
+    (r"(^|\.)wp\.pl$", "WP"),
     (r"(^|\.)perplexity\.ai$", "Perplexity"),
     (r"(^|\.)chatgpt\.com$|(^|\.)chat\.openai\.com$", "ChatGPT"),
     (r"(^|\.)copilot\.microsoft\.com$", "Copilot"),
 ))
 _SPOLECZNOSCI: tuple[tuple[re.Pattern[str], str], ...] = tuple((re.compile(wzor), nazwa) for wzor, nazwa in (
-    (r"(^|\.)facebook\.com$|^fb\.com$|^l\.facebook\.com$|^lm\.facebook\.com$", "Facebook"),
+    (r"(^|\.)facebook\.com$|^fb\.com$", "Facebook"),
     (r"(^|\.)instagram\.com$", "Instagram"),
     (r"(^|\.)linkedin\.com$|^lnkd\.in$", "LinkedIn"),
     (r"^t\.co$|(^|\.)twitter\.com$|(^|\.)x\.com$", "X"),

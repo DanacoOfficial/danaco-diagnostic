@@ -27,7 +27,11 @@ ZAKRESY_NIEPUBLICZNE = tuple(ipaddress.ip_network(z) for z in (
 # Operatorzy komórkowi (i Orange, którego sieć jest też stacjonarna) przydzielają ten sam adres wielu osobom, więc adres
 # zalogowania wyklucza tylko wizyty z okna wokół któregoś z logowań. Adres, z którego właściciel logował się w odstępie
 # co najmniej trzech dni, jest łączem stacjonarnym (adres komórkowy tak długo się nie utrzymuje) i wyklucza całą swoją historię.
-ASN_MOBILNE = frozenset({8374, 12912, 39603, 9141, 201019, 5617, 21395})
+# Numery AS i nazwy operatorów według rejestru RIPE (`stat.ripe.net`, 18.10.2026); Orange ma też sieć stacjonarną.
+ASN_MOBILNE: dict[int, str] = {
+    8374: "Polkomtel (Plus)", 12912: "T-Mobile Polska", 39603: "P4 (Play)", 9141: "P4 (Play)", 201019: "P4 (Play)",
+    5617: "Orange Polska", 21395: "Orange Polska",
+}
 OKNO_ADRESU_MOBILNEGO_S = 86400
 ROZPIETOSC_ADRESU_STALEGO_S = 3 * 86400
 MAKS_ODSLON_AUTOMATU = 3

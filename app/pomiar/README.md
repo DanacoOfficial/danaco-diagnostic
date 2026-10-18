@@ -15,7 +15,9 @@ istnieje tylko w pamięci strony i nie łączy odsłon ani wizyt. Przy włączon
   i `00-nexus-common.caddy`) działa na danaco-server dla www.danaco-group.pl i danaco-lex.pl oraz na danaco-nexus dla danaco-nexus.pl i
   nexus.danaco-nexus.pl, a te strony ładują skrypt. e-kancelaria.app ma własny skrypt (ładowany po zgodzie na cookies analityczne) i nie ma
   w Caddy obsługi `/_o`, więc zbieracz liczy dla niej czas z odstępów między odsłonami.
-- Witryny dołączają `<script src="/_o.js" defer></script>`; plik z własnej domeny przechodzi przez `script-src 'self'`.
+- Witryny dołączają `<script src="/_o.js" defer></script>`; plik z własnej domeny przechodzi przez `script-src 'self'`. Wysyłka
+  (`sendBeacon`/`fetch` na `/_o`) wymaga w polityce treści witryny także `connect-src 'self'` — bez tego przeglądarka blokuje pomiar
+  po cichu (`sendBeacon` zwraca `true` niezależnie od polityki, ślad zostaje tylko w konsoli witryny). To wymaganie wdrożenia na każdej witrynie.
 - Program diagnostyczny czyta te żądania z dzienników dostępu JSON (statystyki odwiedzin) i dolicza do wizyty największe `c` każdej
   odsłony (`i`); żądania `/_o` nie są odsłonami. Parametry zapytania trafiają do dziennika razem z adresem IP i danymi przeglądarki.
 

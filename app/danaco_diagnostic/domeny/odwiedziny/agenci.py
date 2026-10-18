@@ -1,4 +1,7 @@
-"""Rozpoznanie programu odwiedzającego po nagłówku User-Agent: urządzenie, system, przeglądarka i roboty.
+"""Rozpoznanie nagłówka User-Agent przeglądarek i robotów odwiedzających witryny: urządzenie, system, przeglądarka, rodzaj robota.
+
+„Agenci” w nazwie modułu to programy odwiedzające (user agents) ze statystyk odwiedzin — nie podagenci ani agenci w tle
+z Danaco Config (`config_podagenci`, `orders`, `costs.background_agents`).
 
 Robota rozpoznaje się po nazwie w nagłówku; robot wyszukiwarki, który się tak przedstawia, może być jeszcze
 potwierdzony odwrotnym DNS (domeny z `Robot.domeny` sprawdza `weryfikacja_robotow`), bo nagłówek wpisze każdy.

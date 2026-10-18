@@ -64,6 +64,8 @@ TOLERANCJA_POCZATKU_POMIARU_S = 60
 # Pomiar czasu wizyty jednej strony nie może sięgać dalej niż kilka minut po jej żądaniu: dłuższą wizytę tworzą kolejne strony.
 DOPUSZCZALNY_CZAS_PO_OSTATNIEJ_ODSLONIE_S = 300
 # Aplikacja właściciela odpytuje ten adres o stan logowania; przeglądarka, która go odpytała, jest zalogowana, a nie jest przypadkowym gościem.
+# Host i ścieżka są stałymi programu, bo plik ustawień nie ma jeszcze pola `odwiedziny.aplikacja` (zadłużenie P1 §8: nowe pole ustawień
+# to zmiana kontraktu, odłożona do następnej iteracji); pozostałe nazwy witryn pochodzą z ustawień `odwiedziny`.
 SCIEZKA_SESJI_APLIKACJI = "/api/auth/me"
 HOST_APLIKACJI_WLASCICIELA = "danaco-nexus.pl"
 OKNO_ROTACJI_PRZEGLADAREK_S = 3600
@@ -73,6 +75,7 @@ MAKS_PRZEGLADAREK_Z_ADRESU_MOBILNEGO = 20
 TOLERANCJA_CZASU_Z_PRZYSZLOSCI_S = 3600
 NAJWCZESNIEJSZY_CZAS_WPISU = 946684800
 PLIKI_INDEKSU = ("index.html", "index.htm")
+# Przedrostki ścieżek zasobów aplikacji na witrynach (dane z adresów URL, nie teksty programu); `/silnik/` to katalog zasobów jednej z witryn.
 PREFIKSY_NIE_DOKUMENTOW = ("/_next/", "/_nuxt/", "/api/", "/static/", "/assets/", "/.well-known/", "/silnik/", "/wp-json/")
 ROZSZERZENIA_DOKUMENTOW = ("", ".html", ".htm", ".php", ".aspx")
 # Pliki techniczne, o które proszą roboty i przeglądarki; aplikacja z odpowiedzią zastępczą oddaje na nie stronę HTML, ale to nie jest odsłona.
