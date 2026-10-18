@@ -19,6 +19,25 @@ def _wydanie():
     return modul
 
 
+class TestWyboruPlikuUstawien(unittest.TestCase):
+    def test_powloka_narzedzia_wydan_zna_obie_nazwy_pliku_w_obu_katalogach_sekretow(self) -> None:
+        """Ta sama reguła co `ustawienia.sciezka_ustawien()` i `plik_ustawien` instalatora (A10-01, D-11): najpierw `ustawienia.json`."""
+        wybor = _wydanie().WYBOR_USTAWIEN
+        for fragment in ("/etc/danaco/secrets/danaco-diagnostic", "/etc/danaco/danaco-diagnostic", "ustawienia.json settings.json"):
+            self.assertIn(fragment, wybor)
+        with TemporaryDirectory() as katalog:
+            sekrety = Path(katalog) / "etc" / "danaco" / "secrets" / "danaco-diagnostic"
+            sekrety.mkdir(parents=True)
+            (sekrety / "settings.json").write_text("{}", encoding="utf-8")
+            # Powłoka z katalogami sekretów przepiętymi pod katalog tymczasowy; kod Pythona wypisuje wybraną ścieżkę.
+            skrypt = wybor.replace("/etc/danaco", f"{katalog}/etc/danaco")
+            wynik = subprocess.run(["sh", "-c", skrypt, "import sys; print(sys.argv[1])"], check=True, capture_output=True, text=True)
+            self.assertEqual(wynik.stdout.strip(), str(sekrety / "settings.json"))
+            (sekrety / "ustawienia.json").write_text("{}", encoding="utf-8")
+            wynik = subprocess.run(["sh", "-c", skrypt, "import sys; print(sys.argv[1])"], check=True, capture_output=True, text=True)
+            self.assertEqual(wynik.stdout.strip(), str(sekrety / "ustawienia.json"))
+
+
 class TestPrzycinaniaUstawien(unittest.TestCase):
     def przytnij(self, ustawienia: dict, znane: dict) -> tuple[dict, str]:
         with TemporaryDirectory() as katalog:

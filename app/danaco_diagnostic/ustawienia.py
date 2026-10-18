@@ -37,8 +37,26 @@ SESJE_DOMYSLNE = KATALOG_SERWERA / "danaco-users" / "sessions"
 # katalog, bez dowiązań); serwer bez katalogu sekretów Danaco (dodany ze strony) trzyma je w /etc/danaco/danaco-diagnostic.
 # Katalog zakłada instalator, więc usługa i instalator wybierają to samo miejsce.
 KATALOG_SEKRETOW_SERWERA = Path("/etc/danaco/secrets/danaco-diagnostic")
-KATALOG_SEKRETOW = KATALOG_SEKRETOW_SERWERA if KATALOG_SEKRETOW_SERWERA.is_dir() else Path("/etc/danaco/danaco-diagnostic")
-SCIEZKA_USTAWIEN = KATALOG_SEKRETOW / "settings.json"
+KATALOG_SEKRETOW_DAWNY = Path("/etc/danaco/danaco-diagnostic")
+KATALOG_SEKRETOW = KATALOG_SEKRETOW_SERWERA if KATALOG_SEKRETOW_SERWERA.is_dir() else KATALOG_SEKRETOW_DAWNY
+# Plik żywych ustawień: `ustawienia.json` (tworzy go instalator), a zapasowo `settings.json` z wcześniejszych instalacji — obie nazwy
+# są czytane w obu katalogach sekretów, dopóki stan plików na serwerach nie zostanie potwierdzony (decyzja D-11). Tę samą regułę
+# ma funkcja powłoki `plik_ustawien` instalatora i `WYBOR_USTAWIEN` narzędzia wydań.
+NAZWY_PLIKU_USTAWIEN = ("ustawienia.json", "settings.json")
+
+
+def sciezka_ustawien(katalog: Path | None = None) -> Path:
+    """Pierwszy istniejący plik ustawień (nazwy z `NAZWY_PLIKU_USTAWIEN`) w katalogu `katalog`, a bez niego — w katalogu sekretów
+    serwera, potem w dawnym; gdy żaden nie istnieje: `ustawienia.json` w katalogu `katalog` albo w bieżącym katalogu sekretów."""
+    katalogi = (katalog,) if katalog is not None else (KATALOG_SEKRETOW_SERWERA, KATALOG_SEKRETOW_DAWNY)
+    for kandydat in katalogi:
+        for nazwa in NAZWY_PLIKU_USTAWIEN:
+            if (kandydat / nazwa).is_file():
+                return kandydat / nazwa
+    return (katalog if katalog is not None else KATALOG_SEKRETOW) / NAZWY_PLIKU_USTAWIEN[0]
+
+
+SCIEZKA_USTAWIEN = sciezka_ustawien()
 # Katalogi konfiguracji Claude Code (z podkatalogiem `projects`) poza domami kont: profile Code CLI aplikacji w katalogach
 # danych projektów, także ich podprofile kont. Wzorce glob, sprawdzane przy każdym odczycie listy sesji.
 KONFIGURACJE_CLAUDE_DOMYSLNE = tuple(
@@ -1152,9 +1170,11 @@ def z_slownika(dane: Any) -> Ustawienia:
     )
 
 
-def wczytaj(sciezka: Path | str = SCIEZKA_USTAWIEN) -> Ustawienia:
+def wczytaj(sciezka: Path | str | None = None) -> Ustawienia:
+    """Ustawienia z pliku JSON; bez ścieżki — z pliku wskazanego przez `sciezka_ustawien()` w chwili wywołania."""
+    sciezka = sciezka_ustawien() if sciezka is None else Path(sciezka)
     try:
-        tekst = Path(sciezka).read_text(encoding="utf-8")
+        tekst = sciezka.read_text(encoding="utf-8")
     except OSError as blad:
         raise BladUstawien(f"Ustawienia: nie można odczytać pliku {sciezka} ({blad.strerror}).") from blad
     except UnicodeDecodeError as blad:
