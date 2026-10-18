@@ -134,6 +134,12 @@ export function zniknal(t, tekstListy) {
   return { ostatni, uwaga: komunikat("info", "Tej pozycji już nie ma na serwerze — mogła się zakończyć po ostatnim odświeżeniu." + (ostatni ? " Poniżej ostatnio widziane dane, stan z " + (godzina(ostatni.czas) || "—") + "." : ""), linkStrzalka(tekstListy, adresRodzica(t))) };
 }
 
+/* Opis strony szczegółów ma pola `nadtytul`, `wstep`, `tytulDlugi`; dawne nazwy `kicker`, `lead`, `h1Dlugi` są czytane do fali 3,
+   bo ten szkielet wołają jeszcze komponenty innych pakietów (zadania, sesje Claude). */
+function poleOpisu(o, nazwa, dawna) {
+  return o[nazwa] !== undefined ? o[nazwa] : o[dawna];
+}
+
 export function szkieletSzczegolow(t, o) {
   const ctx = o.ctx;
   const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }];
@@ -141,7 +147,8 @@ export function szkieletSzczegolow(t, o) {
   else okr.push({ tekst: obszarPoId(t.obszar).tytul, adres: adresObszaru(t.serwer, t.obszar) });
   okr.push({ tekst: o.okruszek || o.h1 });
   return {
-    tytul: o.h1 + " · " + t.serwer, okruszki: okr, nadtytul: o.nadtytul + " · " + t.serwer, h1: o.h1, tytulDlugi: o.tytulDlugi, wstep: o.wstep, plakietka: o.plakietka || null,
+    tytul: o.h1 + " · " + t.serwer, okruszki: okr, nadtytul: poleOpisu(o, "nadtytul", "kicker") + " · " + t.serwer, h1: o.h1,
+    tytulDlugi: poleOpisu(o, "tytulDlugi", "h1Dlugi"), wstep: poleOpisu(o, "wstep", "lead"), plakietka: o.plakietka || null,
     wroc: { tekst: "Wróć", adres: adresRodzica(t), wstecz: true }, skrot: o.skrot,
     tresc: [
       h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(ctx), o.uwaga || null),
