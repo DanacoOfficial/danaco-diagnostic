@@ -53,6 +53,15 @@ class TestNormalizacji(unittest.TestCase):
         self.assertNotEqual(a["baza"], a["inne"]["baza"])
         self.assertEqual(len(a["baza"]), 24)
 
+    def test_wiersze_index_latek_gita_zamieniane_stale_a_pusty_plik_zostaje(self) -> None:
+        latka = "diff --git a/x b/x\nnew file mode 100644\nindex 0000000..abc1234\n--- /dev/null\n+++ b/x\n@@ -0,0 +1 @@\n+a\n"
+        zmiana = "diff --git a/y b/y\nindex abc1234..def5678 100644\n--- a/y\n+++ b/y\n"
+        a = d.normalizuj({"latki": [latka, zmiana]}, TERAZ, [])
+        b = d.normalizuj({"latki": [latka.replace("abc1234", "1a2b3c4"), zmiana.replace("abc1234", "1a2b3c4").replace("def5678", "5e6f7a8")]}, TERAZ, [])
+        self.assertEqual(a, b)
+        self.assertIn("index 0000000..1000000\n", a["latki"][0])
+        self.assertIn("index 1000000..1000001 100644", a["latki"][1])
+
     def test_krotki_skrot_w_tekscie_zamieniany_tylko_w_znanych_kontekstach(self) -> None:
         wynik = d.normalizuj({"komunikat": "Zapisano (zatwierdzenie dea8e49) i złożono", "slowo": "facade effaced 1234567"}, TERAZ, [])
         self.assertNotIn("dea8e49", wynik["komunikat"])

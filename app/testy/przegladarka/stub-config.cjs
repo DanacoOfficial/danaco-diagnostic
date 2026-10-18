@@ -4,7 +4,7 @@
 // bez plików moduł niczego nie obsługuje. Warianty: scenariusz.config_raport = "blad" | "pusty", config_katalog = "blad", config_poza_lista = true, config_podglad = "blad", config_przygotuj = "odmowa",
 // config_wykonaj = "blad", konfiguracja = "niedostepna", konfiguracja_testy = "nieudane", konfiguracja_wdroz = "nieudane".
 // Edytory zasobów karty „Instrukcje i polityka” (instrukcja, bloki, blok, mcp, programy, polityka-serwera, podagenci, zmienne-danaco, szablony, publikacja, historia-zasobow,
-// zmiana-zasobu) oraz reguły hooków (hooki, hooki/zainstalowane) czytają `zasoby` z danaco-config.json (testy/pomoce/dane_zasobow.py), a POST podglad-zasobu odpowiada na zadanie
+// zmiana-zasobu) oraz reguły hooków (hooki, hooki/zainstalowane) czytają `zasoby` z danaco-config.json (testy/pomoce/dane_config.py, sekcja zasobów), a POST podglad-zasobu odpowiada na zadanie
 // zapisane w `zasoby["podglad-zasobu"]`.
 const fs = require("fs");
 const path = require("path");
