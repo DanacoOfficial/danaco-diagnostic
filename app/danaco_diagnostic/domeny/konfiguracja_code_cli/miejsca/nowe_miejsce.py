@@ -30,8 +30,8 @@ DOMYSLNA_PAMIEC_DNI = 30
 NIEZNANE = "NIEZNANE — do decyzji"
 KOLEJNOSC_MIEJSCA = ("nazwa", "opis", "szablon", "serwery", "konto", "wersja")
 ROLE_PLIKOW = {
-    "profile.json": "tożsamość miejsca", "zmienne.json": "zmienne środowiska Code CLI", "ustawienia.json": "ustawienia Code CLI",
-    "flagi.json": "flagi wiersza poleceń", "narzedzia.json": "narzędzia wbudowane, MCP i programy", "hooki.json": "hooki", "skille.json": "skille, polecenia i agenci",
+    "profile.json": "tożsamość miejsca", "zmienne.json": "ustawienia środowiska Code CLI", "ustawienia.json": "ustawienia Code CLI",
+    "flagi.json": "opcje uruchomienia", "narzedzia.json": "narzędzia wbudowane, narzędzia Danaco (MCP) i programy", "hooki.json": "hooki", "skille.json": "skille, polecenia i agenci",
     "instrukcja.json": "instrukcja systemowa", "polityka.json": "polityka zarządzana miejsca",
 }
 

@@ -40,7 +40,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
         return {}
     if akcja == COFNIJ:
         if not isinstance(cel, dict) or set(cel) != {"commit"}:
-            raise BladAkcji("zle-zadanie", "Zmianę do cofnięcia trzeba wskazać skrótem zatwierdzenia (commit).")
+            raise BladAkcji("zle-zadanie", "Zmianę do cofnięcia trzeba wskazać skrótem zatwierdzenia.")
         return {"commit": cel["commit"] if isinstance(cel["commit"], str) else ""}
     if akcja == ZAPISZ_ZASOB:
         if not isinstance(cel, dict) or set(cel) != {"zakres", "propozycja"} or not isinstance(cel["zakres"], str) or cel["zakres"].partition("/")[0] not in zakres.RODZAJE:
@@ -75,7 +75,7 @@ def _pokaz(wartosc: Any) -> str:
 
 def _tylko_serwer_zapisu(ustawienia: Ustawienia) -> None:
     if not ustawienia.serwer_wydaje_polecenia:
-        raise BladAkcji("cel-niedozwolony", f"Konfigurację zmienia się tylko na serwerze {ustawienia.serwer_akcji}, który prowadzi jej historię; drugi serwer pobiera zmiany akcją „wdroż”.")
+        raise BladAkcji("cel-niedozwolony", f"Konfigurację zmienia się tylko na serwerze {ustawienia.serwer_akcji}, który prowadzi jej historię; inny serwer Danaco pobiera zmiany akcją „wdroż”.")
 
 
 def _zmiana_pola(roznica: dict[str, Any]) -> str:
@@ -116,7 +116,7 @@ def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcj
     zmiany = [(r["etykieta"], _zmiana_pola(r)) for r in propozycja["roznice"][:MAKS_ZMIAN_W_OKNIE]]
     ostrzezenia = ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji (z autorem zmiany) i od razu sprawdzona prawdziwym złożeniem dotkniętych miejsc; działa od następnego uruchomienia miejsca.",
                    "Jeśli złożenie któregokolwiek miejsca się nie powiedzie, cała zmiana zostanie cofnięta, a poprzednia działająca konfiguracja zostaje.",
-                   "Drugi serwer dostaje zmianę po wysłaniu do repozytorium zdalnego, osobnym krokiem „wdroż”.", *propozycja.get("uwagi", [])]
+                   "Inny serwer Danaco dostaje zmianę po wysłaniu do GitHuba, osobnym krokiem „wdroż”.", *propozycja.get("uwagi", [])]
     return OpisAkcji(
         f"Zapisać zmianę: {etykieta.lower()} {propozycja['zakres_id']}?", ostrzezenia, propozycja["ryzyko"]["poziom"], propozycja["ryzyko"]["powod"], "nie" if propozycja["rodzaj"] == "nowe-miejsce" else "tak",
         "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie." if propozycja["rodzaj"] != "nowe-miejsce"
@@ -162,11 +162,11 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if akcja == ZASTOSUJ_ZMIENNE:
         return OpisAkcji(
             f"Zastosować zmienne Danaco na serwerze {cel['serwer']}?",
-            ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania) i uruchomi danaco-code-cli apply-variables: harmonogram i włączenie "
-             "automatu wersji, przejęcie kopii aplikacji, składanie po zmianie oraz ponowne uruchomienie jednostek wskazanych w polu „wykonanie” zmienionych zmiennych.",
+            ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania) i zastosuje zmienne (polecenie apply-variables): harmonogram i włączenie "
+             "automatu wersji, przejęcie kopii aplikacji, składanie po zmianie oraz ponowne uruchomienie usług wskazanych w polu „wykonanie” zmienionych zmiennych.",
              *([f"Polecenie trafi na serwer {cel['serwer']} kanałem panelu z serwera {serwer}; brak połączenia da alarm."] if cel["serwer"] != serwer else []),
-             "Ponowne uruchomienie jednostki (np. proxy kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
-            "srednie", "apply-variables przełącza jednostki systemd i może ponownie uruchomić proxy kont modelu na kilka sekund.", "tak",
+             "Ponowne uruchomienie usługi (np. usługi kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
+            "srednie", "zastosowanie zmiennych przełącza usługi systemowe i może ponownie uruchomić usługę kont modelu na kilka sekund.", "tak",
             "Cofnięcie zmiany zmiennych w historii zmian (zastosuje się samo).",
             [("Serwer", cel["serwer"]), ("Rejestr", zmienne_danaco.PLIK_ZMIENNYCH), ("Zasady wydań", zmienne_danaco.PLIK_ZASAD)],
         )
@@ -195,14 +195,14 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         )
     if akcja == OPUBLIKUJ:
         return OpisAkcji(
-            f"Wypchnąć konfigurację z serwera {serwer} do repozytorium zdalnego?",
-            ["Zatwierdzenia konfiguracji, które jeszcze nie trafiły do repozytorium zdalnego, zostaną wypchnięte; drugi serwer pobierze je akcją „wdroż”."],
-            "niskie", "wypchnięcie tylko dodaje zatwierdzenia do repozytorium zdalnego (bez nadpisywania historii).", "nie",
-            "Zatwierdzenia wypchniętego do repozytorium zdalnego nie da się wycofać z niego bez ingerencji; cofa się je nową zmianą.", [("Serwer", serwer)],
+            f"Wysłać zmiany konfiguracji z serwera {serwer} do GitHuba?",
+            ["Zatwierdzone zmiany konfiguracji, których nie ma jeszcze na GitHubie, zostaną tam wysłane; inny serwer Danaco pobierze je akcją „wdroż”."],
+            "niskie", "wysłanie tylko dodaje zatwierdzenia na GitHubie (bez nadpisywania historii).", "nie",
+            "Zatwierdzenia wysłanego na GitHuba nie da się stamtąd wycofać bez ingerencji; cofa się je nową zmianą.", [("Serwer", serwer)],
         )
     return OpisAkcji(
         f"Pobrać konfigurację i złożyć miejsce {cel['miejsce']} na serwerze {serwer}?",
-        ["Serwer pobierze zatwierdzenia konfiguracji z repozytorium zdalnego (tylko dopisywanie, bez scalania) i złoży miejsce z próbą Code CLI.",
+        ["Serwer pobierze zatwierdzenia konfiguracji z GitHuba (tylko dopisywanie, bez scalania) i złoży miejsce z próbą Code CLI.",
          "Jeśli złożenie się nie powiedzie, poprzednia działająca konfiguracja złożona zostaje."],
         "niskie", "pobranie dopisuje zatwierdzenia, a poprzednia konfiguracja złożona wraca przy błędzie próby.", "tak",
         "Cofnięcie zmiany w historii konfiguracji i ponowne wdrożenie.", [("Serwer", serwer), ("Miejsce", cel["miejsce"])],

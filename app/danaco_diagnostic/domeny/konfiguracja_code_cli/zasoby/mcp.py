@@ -158,27 +158,27 @@ def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_kat
             raise BladAkcji("zle-zadanie", "Serwery hostowane przez aplikację to lista różnych nazw (litery, cyfry, myślniki).")
         if lista != (stare.get("mcp_aplikacji") or []):
             nowe["mcp_aplikacji"] = lista
-            roznice.append({"etykieta": "Serwery MCP hostowane przez aplikację", "bylo": stare.get("mcp_aplikacji") or [], "jest": lista})
+            roznice.append({"etykieta": "Serwery narzędzi hostowane przez aplikację", "bylo": stare.get("mcp_aplikacji") or [], "jest": lista})
     if "mcp" in zadanie:
         lista = zadanie["mcp"]
         if not isinstance(lista, list) or len(lista) > MAKS_NARZEDZI or len(set(lista)) != len(lista):
-            raise BladAkcji("zle-zadanie", f"Narzędzia MCP to lista różnych nazw (najwyżej {MAKS_NARZEDZI}).")
+            raise BladAkcji("zle-zadanie", f"Narzędzia Danaco to lista różnych nazw (najwyżej {MAKS_NARZEDZI}).")
         znane = {s["nazwa"] for s in biezace["serwery"]} | set(nowe.get("mcp_aplikacji") or [])
         for nazwa in lista:
             dopasowanie = WZOR_NARZEDZIA_MCP.match(nazwa) if isinstance(nazwa, str) else None
             if dopasowanie is None:
-                raise BladAkcji("zle-zadanie", f"„{nazwa}” nie jest nazwą narzędzia MCP (mcp__serwer__narzędzie albo mcp__serwer dla całego serwera).")
+                raise BladAkcji("zle-zadanie", f"„{nazwa}” nie jest nazwą narzędzia Danaco (mcp__serwer__narzędzie albo mcp__serwer dla całego serwera).")
             if dopasowanie.group(1) not in znane:
-                raise BladAkcji("zle-zadanie", f"Serwer MCP „{dopasowanie.group(1)}” nie jest na liście serwerów ani serwerów aplikacji.")
+                raise BladAkcji("zle-zadanie", f"Serwer narzędzi „{dopasowanie.group(1)}” nie jest na liście serwerów ani serwerów aplikacji.")
         if lista != (stare.get("mcp") or []):
             nowe["mcp"] = lista
-            roznice.append({"etykieta": "Narzędzia MCP", "bylo": stare.get("mcp") or [], "jest": lista})
+            roznice.append({"etykieta": "Narzędzia Danaco", "bylo": stare.get("mcp") or [], "jest": lista})
     if "mcp_tylko_z_miejsca" in zadanie:
         if not isinstance(zadanie["mcp_tylko_z_miejsca"], bool):
             raise BladAkcji("zle-zadanie", "Pole „tylko serwery z miejsca” to tak albo nie.")
         if zadanie["mcp_tylko_z_miejsca"] != stare.get("mcp_tylko_z_miejsca"):
             nowe["mcp_tylko_z_miejsca"] = zadanie["mcp_tylko_z_miejsca"]
-            roznice.append({"etykieta": "Tylko serwery MCP z miejsca", "bylo": stare.get("mcp_tylko_z_miejsca"), "jest": zadanie["mcp_tylko_z_miejsca"]})
+            roznice.append({"etykieta": "Tylko serwery narzędzi z miejsca", "bylo": stare.get("mcp_tylko_z_miejsca"), "jest": zadanie["mcp_tylko_z_miejsca"]})
     wszystkie_wlaczone = False
     if "programy" in zadanie:
         p = zadanie["programy"]
@@ -206,7 +206,7 @@ def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_kat
     for s in pliki:
         z.sprawdz_sciezke("mcp", s)
     ryzyko = ({"poziom": "wysokie", "powod": "zmiana otwiera miejscu cały katalog programów."} if wszystkie_wlaczone
-              else {"poziom": "srednie", "powod": "zmiana dotyczy narzędzi MCP albo programów dostępnych w sesji tego miejsca."})
+              else {"poziom": "srednie", "powod": "zmiana dotyczy narzędzi Danaco albo programów dostępnych w sesji tego miejsca."})
     return Zmiana("mcp", f"{projekt}/{miejsce}", pliki, [f"{projekt}/{miejsce}"], roznice, ryzyko)
 
 

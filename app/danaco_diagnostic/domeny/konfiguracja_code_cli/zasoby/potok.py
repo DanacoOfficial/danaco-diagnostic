@@ -36,7 +36,7 @@ from ....uwierzytelnianie import BladAkcji
 config_zapis = zapis
 
 ETYKIETY_RODZAJOW = {
-    "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
+    "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia Danaco i programy", "polityka-serwera": "Polityka serwera",
     "nowe-miejsce": "Nowe miejsce", "podagenci": "Podagenci w tle", "hook-rules": "Reguły hooków", "limits": "Limity pracy",
     "model-accounts": "Konta modelu", "dostepy": "Dostępy", "zmienne-danaco": "Zmienne Danaco",
 }
@@ -282,19 +282,19 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
     if zatwierdzenie["zlozone_miejsca"]:
         komunikat += f" i sprawdzono ją próbą uruchomienia Code CLI w miejscach: {', '.join(zatwierdzenie['zlozone_miejsca'])}."
     elif rodzaj == "podagenci":
-        komunikat += ". Serwer MCP danaco-agents czyta ją przy każdym uruchomieniu podagenta, więc działa od razu na tym serwerze."
+        komunikat += ". Usługa podagentów (danaco-agents) czyta ją przy każdym uruchomieniu podagenta, więc działa od razu na tym serwerze."
     elif rodzaj == "limits":
         komunikat += ". Hook limitów pracy czyta limity przy starcie sesji, więc nowe wartości dostanie następna sesja."
     elif rodzaj == "hook-rules":
         komunikat += ". Program reguł hooków (hook_rules.py) czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
     elif rodzaj == zmienne_danaco.RODZAJ:
-        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu, a skutki w systemie (jednostki, ponowne uruchomienia z pola „wykonanie”) wykonuje danaco-code-cli apply-variables."
+        komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu, a skutki w systemie (usługi systemowe, ponowne uruchomienia z pola „wykonanie”) wykonuje polecenie apply-variables."
     elif rodzaj == "dostepy":
         komunikat += ". Na serwerach nic się jeszcze nie zmieniło: skutki wdraża akcja „Wdróż dostępy”, osobno na każdym serwerze."
     else:
-        komunikat += ". Żadne miejsce nie działa na tym serwerze, więc próba nastąpi przy wdrożeniu na drugim."
+        komunikat += ". Żadne miejsce nie działa na tym serwerze, więc próba nastąpi przy wdrożeniu na innym serwerze Danaco."
     if not publikacja["opublikowano"]:
-        komunikat += f" Nie wysłano jej do repozytorium zdalnego, więc drugi serwer jej nie dostał: {publikacja['powod']}"
+        komunikat += f" Nie wysłano jej do GitHuba, więc inny serwer Danaco jej nie dostał: {publikacja['powod']}"
     nastepne = _nastepne(u, rodzaj, miejsca, serwery, identyfikator, publikacja["opublikowano"], pliki)
     return {"komunikat": komunikat, "szczegoly": {**zatwierdzenie, **publikacja, "roznice": roznice, "nastepne": nastepne}}
 
@@ -336,7 +336,7 @@ def _po_zapisie(k: Kontekst, u: Ustawienia, rodzaj: str, wynik: dict[str, Any]) 
     opisy = {"ok": "zastosowano", "blad": "NIE zastosowano", "pominiety": "pominięto"}
     wynik["wiersze"] = ([f"{w['serwer']}: {opisy.get(w['stan'], w['stan'])} — {w['komunikat']}" for w in wyniki]
                         + [x for w in wyniki for x in w.get("wiersze") or []])[:60]
-    wynik["komunikat"] += (" Zastosowano od razu na obu serwerach." if not nieudane else
+    wynik["komunikat"] += (" Zastosowano od razu na wszystkich serwerach Danaco." if not nieudane else
                            f" Zastosowanie nie powiodło się albo zostało pominięte na: {', '.join(nieudane)} (alarm; ponów krokiem „Zastosuj zmienne”).")
     return wynik
 
@@ -520,11 +520,11 @@ def stan_publikacji(u: Ustawienia) -> dict[str, Any]:
     elif not publikacja.poswiadczenia:
         powody.append("Brak poświadczeń do wysyłania zmian (ustawienie klucz_ssh albo gh_config_dir).")
     if za:
-        powody.append(f"Repozytorium zdalne ma {za} nowszych zatwierdzeń niż ten serwer, więc wysłanie zostałoby odrzucone.")
+        powody.append(f"GitHub ma {za} nowszych zatwierdzeń niż ten serwer, więc wysłanie zostałoby odrzucone.")
     if cudze:
         powody.append(f"Wśród niewysłanych zatwierdzeń jest {len(cudze)} spoza panelu, których panel nie wysyła.")
     if przed is None or za is None:
-        powody.append("Nie da się porównać tego serwera z repozytorium zdalnym (brak lokalnej kopii gałęzi zdalnej).")
+        powody.append("Nie da się porównać tego serwera z GitHubem (brak lokalnej kopii gałęzi zdalnej).")
     return {
         "serwer": u.serwer, "serwer_zapisu": u.serwer_akcji, "ten_serwer_zapisuje": u.serwer_wydaje_polecenia, "wlaczona": publikacja.wlaczona, "zdalne": publikacja.zdalne,
         "galaz": publikacja.galaz, "poswiadczenia": publikacja.poswiadczenia, "przed": przed, "za": za, "cudze_niewyslane": len(cudze), "powody": powody,

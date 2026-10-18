@@ -73,7 +73,7 @@ def _plan(u: Ustawienia, stan_pub: dict[str, Any], niezatwierdzone: int | None, 
     if niezatwierdzone:
         przeszkody.append(f"W repozytorium jest {niezatwierdzone} ręcznie zmienionych plików bez zatwierdzenia — panel ich nie zatwierdza ani nie nadpisuje.")
     if przed and za:
-        przeszkody.append(f"Klon ma {przed} własnych zatwierdzeń, a GitHub {za} innych — rozjechane historie scala administrator, nie panel.")
+        przeszkody.append(f"Kopia konfiguracji ma {przed} własnych zatwierdzeń, a GitHub {za} innych — rozjechane historie scala administrator, nie panel.")
     if przed and not za:
         if stan_pub.get("ten_serwer_zapisuje") and stan_pub.get("gotowa"):
             kroki.append(f"Wyślij {przed} zatwierdzeń konfiguracji do GitHuba.")
@@ -124,7 +124,7 @@ def _stan_do_akcji(k: Kontekst, wszystkie: bool = False) -> dict[str, Any]:
         _, stan["do_zlozenia"] = _miejsca_do_zlozenia(k.ustawienia, True)
         stan["plan"], stan["przeszkody"] = _plan(k.ustawienia, stan["publikacja"], stan["niezatwierdzone"], stan["do_zlozenia"])
     if stan["pobrano"] != "ok":
-        raise BladAkcji("blad-wykonania", f"Nie udało się pobrać stanu repozytorium zdalnego: {stan['pobrano']}")
+        raise BladAkcji("blad-wykonania", f"Nie udało się pobrać stanu z GitHuba: {stan['pobrano']}")
     if not stan["plan"] and stan["przeszkody"]:
         raise BladAkcji("cel-niedozwolony", "Nie ma kroku, który panel może wykonać: " + " ".join(stan["przeszkody"]))
     if not stan["plan"]:

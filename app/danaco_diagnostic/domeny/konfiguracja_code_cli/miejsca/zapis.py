@@ -354,7 +354,7 @@ def ryzyko_zmiany(roznice_pol: list[dict[str, Any]]) -> dict[str, str]:
     z_code_cli = [r["etykieta"] for r in roznice_pol
                   if r.get("plik") in PLIKI_BEZPIECZENSTWA_CODE_CLI or r.get("plik_bylo") in PLIKI_BEZPIECZENSTWA_CODE_CLI or _pole_miejsca_bezpieczenstwa(r)]
     if z_code_cli:
-        return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, hooków, narzędzi albo flag Code CLI: " + ", ".join((dotkniete + z_code_cli)[:8]) + "."}
+        return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, hooków, narzędzi albo opcji uruchomienia Code CLI: " + ", ".join((dotkniete + z_code_cli)[:8]) + "."}
     if dotkniete:
         return {"poziom": "srednie", "powod": "zmiana dotyczy uprawnień, terytorium albo konta miejsca: " + ", ".join(dotkniete) + "."}
     return {"poziom": "niskie", "powod": "zmiana nie dotyka uprawnień ani terytorium miejsca."}
@@ -519,10 +519,10 @@ def odwroc_zatwierdzenie(u: Ustawienia, pelny: str, gdzie: str, tozsamosc: tuple
 
 
 def publikuj(u: Ustawienia) -> dict[str, Any]:
-    """Wypycha gałąź konfiguracji do repozytorium zdalnego; wynik opisuje, czy się udało (bez zgłaszania wyjątku, bo zmiana jest już zatwierdzona)."""
+    """Wysyła gałąź konfiguracji do repozytorium zdalnego (GitHub); wynik opisuje, czy się udało (bez zgłaszania wyjątku, bo zmiana jest już zatwierdzona)."""
     publikacja = u.danaco_config.publikacja
     if not publikacja.wlaczona:
-        return {"opublikowano": False, "powod": "Publikacja jest wyłączona w ustawieniach usługi, więc drugi serwer nie dostanie tej zmiany, dopóki jej nie włączy administrator."}
+        return {"opublikowano": False, "powod": "Publikacja jest wyłączona w ustawieniach usługi, więc inny serwer Danaco nie dostanie tej zmiany, dopóki jej nie włączy administrator."}
     cudze = _cudze_niewyslane(u)
     if cudze:
         return {"opublikowano": False, "powod": f"Wśród niewysłanych zmian są zatwierdzenia spoza panelu ({len(cudze)}), których panel nie wysyła. Wyśle je administrator przy wydaniu."}
@@ -535,7 +535,7 @@ def publikuj(u: Ustawienia) -> dict[str, Any]:
         # więc komunikat jest zawsze po angielsku.
         tekst = wyjscie.lower()
         if "rejected" in tekst or "non-fast-forward" in tekst or "fetch first" in tekst:
-            return {"opublikowano": False, "powod": "Repozytorium zdalne ma nowsze zmiany niż ten serwer, więc wysłanie zostało odrzucone. Klony konfiguracji trzeba najpierw uzgodnić (robi to administrator)."}
+            return {"opublikowano": False, "powod": "GitHub ma nowsze zmiany niż ten serwer, więc wysłanie zostało odrzucone. Kopie konfiguracji trzeba najpierw uzgodnić (robi to administrator)."}
         return {"opublikowano": False, "powod": ostatnie_wiersze(wyjscie)}
     return {"opublikowano": True, "powod": None}
 
@@ -564,7 +564,7 @@ def _wynik_zapisu(u: Ustawienia, projekt: str, miejsce: str, zatwierdzenie: dict
     komunikat = f"Zapisano zmianę konfiguracji miejsca {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']})" + (
         " i sprawdzono ją próbą uruchomienia Code CLI." if zatwierdzenie.get("zlozono", True) else ". Miejsce działa na innym serwerze, więc próba nastąpi przy wdrożeniu tam.")
     if not publikacja["opublikowano"]:
-        komunikat += f" Nie wysłano jej do repozytorium zdalnego, więc drugi serwer jej nie dostał: {publikacja['powod']}"
+        komunikat += f" Nie wysłano jej do GitHuba, więc inny serwer Danaco jej nie dostał: {publikacja['powod']}"
     return {
         "komunikat": komunikat,
         "szczegoly": {**zatwierdzenie, **publikacja, "roznice_pol": roznice_pol, "roznice_tresci": roznice_tresci, "nastepne": nastepne},
@@ -693,7 +693,7 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         wynik["szczegoly"]["usuniete_pliki"] = usuniete
         wynik["komunikat"] = f"Cofnięto zmianę {pelny[:7]} w miejscu {projekt}/{miejsce} (zatwierdzenie {zatwierdzenie['commit']})" + (
             f", usunięto plik {', '.join(usuniete)} (zmiana go utworzyła; jego treść zostaje w historii zmian)" if usuniete else "") + " i złożono konfigurację z próbą Code CLI." + (
-            "" if wynik["szczegoly"]["opublikowano"] else f" Nie wypchnięto jej do repozytorium zdalnego: {wynik['szczegoly']['powod']}")
+            "" if wynik["szczegoly"]["opublikowano"] else f" Nie wysłano jej do GitHuba: {wynik['szczegoly']['powod']}")
         return wynik
 
 
@@ -710,8 +710,8 @@ def pobierz_konfiguracje(u: Ustawienia) -> None:
     if kod != 0:
         tekst = wyjscie.lower()  # fragmenty komunikatu gita (po angielsku, `LC_ALL=C.UTF-8`), bo git nie podaje kodu przyczyny
         if "fast-forward" in tekst or "diverg" in tekst:
-            raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma w repozytorium zdalnym, więc nie da się pobrać zmian bez scalania. Klony trzeba najpierw uzgodnić (robi to administrator).")
-        raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z repozytorium zdalnego: {ostatnie_wiersze(wyjscie)}")
+            raise BladAkcji("blad-wykonania", "Ten serwer ma własne zatwierdzenia konfiguracji, których nie ma na GitHubie, więc nie da się pobrać zmian bez scalania. Kopie konfiguracji trzeba najpierw uzgodnić (robi to administrator).")
+        raise BladAkcji("blad-wykonania", f"Nie udało się pobrać konfiguracji z GitHuba: {ostatnie_wiersze(wyjscie)}")
 
 
 def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
@@ -736,6 +736,6 @@ def wdroz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
 def opublikuj_akcja(u: Ustawienia) -> dict[str, Any]:
     wynik = publikuj(u)
     if not wynik["opublikowano"]:
-        raise BladAkcji("blad-wykonania", f"Nie wypchnięto konfiguracji: {wynik['powod']}")
-    return {"komunikat": "Wypchnięto konfigurację do repozytorium zdalnego.", "szczegoly": wynik}
+        raise BladAkcji("blad-wykonania", f"Nie wysłano konfiguracji do GitHuba: {wynik['powod']}")
+    return {"komunikat": "Wysłano konfigurację do GitHuba.", "szczegoly": wynik}
 

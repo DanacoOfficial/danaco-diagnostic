@@ -127,13 +127,13 @@ def zbuduj_podagentow(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zm
     for s in pliki:
         z.sprawdz_sciezke("podagenci", s)
     ryzyko = {"poziom": "srednie", "powod": "modele i limity dotyczą każdego podagenta uruchamianego w tle na serwerze, od następnego uruchomienia."}
-    uwagi = ["Serwer MCP danaco-agents czyta plik przy każdym uruchomieniu podagenta: zmiana działa od razu, bez składania miejsc.",
-             "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia."]
+    uwagi = ["Usługa podagentów (danaco-agents) czyta plik przy każdym uruchomieniu podagenta: zmiana działa od razu, bez składania miejsc.",
+             "Inny serwer Danaco dostaje zmianę po publikacji, osobnym krokiem wdrożenia."]
     return Zmiana("podagenci", IDENTYFIKATOR, pliki, [], roznice, ryzyko, serwery=list(z.SERWERY), uwagi=uwagi)
 
 
 def miejsce_pobrania(u: Ustawienia) -> str | None:
-    """Miejsce podagenta, którego akcja wdrożenia na drugim serwerze pobiera zmianę (akcja wdrożenia wymaga miejsca; jego złożenie nie zależy od tego pliku)."""
+    """Miejsce podagenta, którego akcja wdrożenia na innym serwerze Danaco pobiera zmianę (akcja wdrożenia wymaga miejsca; jego złożenie nie zależy od tego pliku)."""
     try:
         dane = _dane(u)
     except BladAkcji:

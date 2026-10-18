@@ -242,12 +242,12 @@ def zbuduj_zmiane(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zmiana
     for sciezka in pliki:
         z.sprawdz_sciezke(RODZAJ, sciezka)
     if restarty:
-        ryzyko = {"poziom": "srednie", "powod": f"po zapisie zostaną uruchomione ponownie na obu serwerach: {', '.join(sorted(restarty))}; zapytania w toku mogą zostać przerwane."}
+        ryzyko = {"poziom": "srednie", "powod": f"po zapisie zostaną uruchomione ponownie na wszystkich serwerach Danaco: {', '.join(sorted(restarty))}; zapytania w toku mogą zostać przerwane."}
     elif wykonywane:
-        ryzyko = {"poziom": "srednie", "powod": "zmiana od razu po zapisie przełącza jednostki systemd na obu serwerach (danaco-code-cli apply-variables)."}
+        ryzyko = {"poziom": "srednie", "powod": "zmiana od razu po zapisie przełącza usługi systemowe na wszystkich serwerach Danaco (polecenie apply-variables)."}
     else:
-        ryzyko = {"poziom": "srednie", "powod": "zmiana działa w każdym następnym uruchomieniu programów Code CLI na obu serwerach."}
-    uwagi = ["Zaraz po zapisie i publikacji panel sam stosuje zmianę na obu serwerach: pobranie zmiany i danaco-code-cli apply-variables. Wynik każdego serwera "
+        ryzyko = {"poziom": "srednie", "powod": "zmiana działa w każdym następnym uruchomieniu programów Code CLI na wszystkich serwerach Danaco."}
+    uwagi = ["Zaraz po zapisie i publikacji panel sam stosuje zmianę na wszystkich serwerach Danaco: pobranie zmiany i polecenie apply-variables. Wynik każdego serwera "
              "pokaże okno, a błąd — alarm.",
              *([f"Ponowne uruchomienie (pole „wykonanie”): {', '.join(sorted(restarty))}."] if restarty else []),
              *([f"Skutek w systemie wykonuje apply-variables: {', '.join(wykonywane)}."] if wykonywane else []),
@@ -298,7 +298,7 @@ def _zastosuj_tutaj(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
         raise BladAkcji("blad-wykonania", f"Zastosowanie zmiennych Danaco na serwerze {u.serwer} nie powiodło się: {'; '.join(bledy) or ostatni_wiersz(wyjscie)}",
                         wiersze=wiersze)
     opis = f"zmiany: {len(zmiany)}" if zmiany else "stan serwera był już zgodny z rejestrem"
-    return {"komunikat": f"Zastosowano zmienne Danaco na serwerze {u.serwer} ({opis}; commit {str(dane.get('commit') or '?')[:9]}).", "wiersze": wiersze,
+    return {"komunikat": f"Zastosowano zmienne Danaco na serwerze {u.serwer} ({opis}; zatwierdzenie {str(dane.get('commit') or '?')[:9]}).", "wiersze": wiersze,
             "szczegoly": {"serwer": u.serwer, "zmian": len(zmiany)}}
 
 
@@ -328,10 +328,10 @@ def zastosuj_na_serwerze(k: Kontekst, u: Ustawienia, serwer: str, opublikowano: 
     sasiad = getattr(u, "sasiad", None)
     if polecenie is None or sasiad is None or sasiad(serwer) is None:
         wpis = {"serwer": serwer, "stan": "blad", "zrodlo": "polaczenie",
-                "komunikat": f"Panel nie ma połączenia z serwerem {serwer}; zmienne zastosuje tam jednostka danaco-code-cli-apply-variables.path po pobraniu zmiany."}
+                "komunikat": f"Panel nie ma połączenia z serwerem {serwer}; zmienne zastosuje tam usługa danaco-code-cli-apply-variables.path po pobraniu zmiany."}
     elif not opublikowano:
         wpis = {"serwer": serwer, "stan": "pominiety", "zrodlo": "polaczenie",
-                "komunikat": f"Zmiana nie trafiła do repozytorium zdalnego, więc serwer {serwer} nie może jej pobrać; najpierw publikacja."}
+                "komunikat": f"Zmiana nie trafiła na GitHuba, więc serwer {serwer} nie może jej pobrać; najpierw publikacja."}
     else:
         try:
             odpowiedz = polecenie(serwer, {"akcja": "zastosuj-zmienne-danaco", "cel": {"serwer": serwer}, "tryb": "wykonaj"}, LIMIT_ZASTOSOWANIA_ZDALNEGO_S)

@@ -86,7 +86,7 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("limity.podagenci_rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz; puste: bez limitu z miejsca.", "liczba", min=1, max=1000, uklady=UKLAD_NOWY_POLA),
     _pole("uprawnienia.tryb", "Tryb uprawnień", "Jak Code CLI pyta o zgodę na działania.", "wybor", wartosci=TRYBY_UPRAWNIEN, etykiety=ETYKIETY_TRYBOW, uklady=UKLAD_DAWNY_POLA),
     _pole("narzedzia", "Narzędzia", "Narzędzia wbudowane dostępne modelowi.", "wielokrotny", zrodlo="narzedzia", uklady=UKLAD_DAWNY_POLA),
-    _pole("narzedzia_mcp", "Narzędzia MCP", "Narzędzia serwerów MCP dostępne w miejscu (mcp__serwer__narzędzie); serwery dochodzą z rejestru.", "wielokrotny", zrodlo="narzedzia_mcp", uklady=UKLAD_DAWNY_POLA),
+    _pole("narzedzia_mcp", "Narzędzia Danaco (MCP)", "Narzędzia serwerów narzędzi (MCP) dostępne w miejscu (mcp__serwer__narzędzie); serwery dochodzą z rejestru.", "wielokrotny", zrodlo="narzedzia_mcp", uklady=UKLAD_DAWNY_POLA),
     _pole("agenci.wbudowani", "Wbudowani podagenci", "Czy Code CLI może używać wbudowanych typów podagentów.", "logiczny", uklady=UKLAD_DAWNY_POLA),
     _pole("agenci.rownolegle", "Podagenci równolegle", "Najwięcej podagentów pracujących naraz.", "liczba", min=1, max=1000, uklady=UKLAD_DAWNY_POLA),
     _pole("terytorium.zakres", "Zakres terytorium", "Projekt (własne granice) albo cały serwer.", "wybor", wartosci=ZAKRESY),
@@ -117,7 +117,7 @@ POLA_NIEEDYTOWALNE = {
     "programy.programy": "Pojedyncze programy wpisuje się w profilu rodzaju albo w pliku miejsca (pole programy).",
     "hooki": "Hooki wynikają z profilu rodzaju (klucz z_polityki_serwera), nie z pliku miejsca.",
     "ustawienia": "Surowe ustawienia Code CLI nie są polem wyboru: zmienia je profil wzorcowy.",
-    "zmienne": "Zmienne środowiska wynikają z profilu wzorcowego.",
+    "zmienne": "Ustawienia środowiska wynikają z profilu wzorcowego.",
     "wyjatek": "Wyjątek od zasady Code CLI zatwierdza właściciel w pliku miejsca.",
     "uprawnienia.potwierdzenia": "Sposób potwierdzania wynika z rodzaju miejsca.",
 }

@@ -104,5 +104,5 @@ def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
     indeks_kont(u.danaco_config.korzen)
     zmiana_miejsc = _rekord(blok_zatwierdzenia(u, commit, SCIEZKI_MIEJSC))
     if zmiana_miejsc is None or not zmiana_miejsc["pliki"]:
-        raise BladAkcji("cel-zmienil-sie", "Ta zmiana nie dotyczy plików miejsc (może dotyczyć instrukcji, serwerów MCP albo zasad serwera — zajrzyj do historii tych zasobów) albo już jej nie ma.")
+        raise BladAkcji("cel-zmienil-sie", "Ta zmiana nie dotyczy plików miejsc (może dotyczyć instrukcji, narzędzi Danaco albo zasad serwera — zajrzyj do historii tych zasobów) albo już jej nie ma.")
     return {**zmiana_miejsc, **roznice_zatwierdzenia(u, zmiana_miejsc["pelny"], zmiana_miejsc["pliki"])}

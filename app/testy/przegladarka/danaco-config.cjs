@@ -196,7 +196,8 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("okno zapisu: miejsce, autor i zmiany z wartościami", /diagnostic\/asystent/.test(oknoZapisu) && /Autor zmiany/.test(oknoZapisu) && /claude-opus-5-5 → claude-sonnet-5-5/.test(oknoZapisu) && /Treść: Styl/.test(oknoZapisu), oknoZapisu.slice(0, 400));
   await wykonajWOknie(strona);
   const sukces = await tekst(okno(strona));
-  wynik("okno zapisu: wynik z zatwierdzeniem, złożeniem i wypchnięciem", /Zapisano zmianę konfiguracji miejsca diagnostic\/asystent/.test(sukces) && /Zatwierdzenie/.test(sukces) && /Wypchnięto do repozytorium\s+tak/.test(sukces), sukces.slice(0, 500));
+  // Etykieta „Wysłano do repozytorium” należy do okna potwierdzenia (pakiet W04); do jego scalenia obowiązuje jeszcze dawna „Wypchnięto do repozytorium”.
+  wynik("okno zapisu: wynik z zatwierdzeniem, złożeniem i wysłaniem", /Zapisano zmianę konfiguracji miejsca diagnostic\/asystent/.test(sukces) && /Zatwierdzenie/.test(sukces) && /(Wysłano|Wypchnięto) do repozytorium\s+tak/.test(sukces), sukces.slice(0, 500));
   wynik("okno zapisu: następny krok to wdrożenie na drugim serwerze", (await okno(strona).locator(".okno-naprawy-nastepne button", { hasText: "Wdróż na danaco-server" }).count()) === 1);
   await okno(strona).locator(".okno-naprawy-nastepne button", { hasText: "Wdróż na danaco-server" }).click();
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
@@ -290,7 +291,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   await h.locator("button", { hasText: "Wyślij zmiany do GitHuba" }).click();
   await h.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   await wykonajWOknie(h);
-  wynik("historia: wypchnięcie zaległych zatwierdzeń przez okno potwierdzenia", /Wypchnięto konfigurację do repozytorium zdalnego/.test(await tekst(okno(h))));
+  wynik("historia: wysłanie zaległych zatwierdzeń do GitHuba przez okno potwierdzenia", /Wysłano konfigurację do GitHuba/.test(await tekst(okno(h))));
   await h.locator("#okno-zamknij-koncowe").click();
   await dostepnosc(h, "historia zmian 1366 px");
   await zrzut(h, "danaco-config-historia");

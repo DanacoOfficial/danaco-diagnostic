@@ -119,7 +119,7 @@ def uzgodnij_pliki_z_polami(pliki: dict[str, dict[str, Any]], roznice_pol: list[
         ustaw[ZMIENNA_PODAGENTOW] = str(podagenci)
     flagi = nowe.get("flagi.json", {})
     if zmienione.get("model") and isinstance(flagi.get("usun_z_aplikacji"), dict) and flagi["usun_z_aplikacji"]:
-        dodatkowe.append({"pole": "flagi.json:usun_z_aplikacji", "etykieta": "Flagi usuwane z wywołania aplikacji (miejsce z modelem uruchamia Code CLI samo)",
+        dodatkowe.append({"pole": "flagi.json:usun_z_aplikacji", "etykieta": "Opcje uruchomienia usuwane z wywołania aplikacji (miejsce z modelem uruchamia Code CLI samo)",
                           "bylo": flagi["usun_z_aplikacji"], "jest": {}})
         del flagi["usun_z_aplikacji"]
     return nowe, dodatkowe
