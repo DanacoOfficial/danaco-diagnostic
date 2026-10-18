@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { ilosc, liczba, tablica } from "../../wspolne/formatowanie.js";
+import { ETYKIETY_RYZYKA } from "../../wspolne/dla-obszarow.js";
 import { adresPulpitu } from "../../wspolne/trasy.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 import { bladPobierania, czasZWiekiem, ladowanie } from "../../wspolne/elementy-config.js";
@@ -14,11 +15,12 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 
-/* ---------- Wydania z panelu: kontrola → przygotowanie → podgląd → wydanie → po wydaniu; cofnięcie jednym przyciskiem; push main osobno ---------- */
+/* ---------- Wydania ze strony: kontrola → przygotowanie → podgląd → wydanie → po wydaniu; cofnięcie jednym przyciskiem; wysłanie gałęzi main do GitHuba osobno ---------- */
 /* Moduły strony są sklejane w jeden skrypt, więc nazwy najwyższego poziomu muszą być unikalne w całej stronie (stąd przyrostki „Wydan”). */
 const SERWER_WYDAN = "danaco-server";
 const OKRES_ODPYTYWANIA_MS = 2000;
 const MAKS_BLEDOW_POLACZENIA = 150;
+const OCENY_RYZYKA_WYDAN = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 const stanWydan = { dane: null, blad: null, trwa: false, pobrano: 0, kontrola: { trwa: false, blad: null }, podglad: null, podgladBlad: null, podgladWersja: null, zrzuty: {}, zadanie: null, postep: null, bledyPolaczenia: 0, czasomierz: null };
 
 function polaczonyWydania() {
@@ -74,7 +76,7 @@ async function sprawdzWydania() {
   await pobierzStanWydan(true);
 }
 
-/* Odpytywanie postępu zadania. Instalacja restartuje usługę panelu, więc chwilowy brak odpowiedzi jest oczekiwany: zadanie działa poza usługą i stan wraca z plików. */
+/* Odpytywanie postępu zadania. Instalacja uruchamia usługę diagnostyki ponownie, więc chwilowy brak odpowiedzi jest oczekiwany: zadanie działa poza usługą i stan wraca z plików. */
 function rozpocznijOdpytywanieWydan(identyfikator) {
   clearTimeout(stanWydan.czasomierz);
   Object.assign(stanWydan, { zadanie: identyfikator, bledyPolaczenia: 0, postep: { id: identyfikator, stan: "w-toku", etap: "Start zadania", procent: 0, ogon: [], pamiec: {} } });
@@ -98,7 +100,7 @@ async function odpytajPostepWydan() {
     }
   } else if (++stanWydan.bledyPolaczenia > MAKS_BLEDOW_POLACZENIA) {
     stanWydan.zadanie = null;
-    stanWydan.postep = Object.assign({}, stanWydan.postep, { stan: "blad", etap: "Utracono połączenie z usługą na dłużej niż 5 minut. Sprawdź wersję na obu serwerach." });
+    stanWydan.postep = Object.assign({}, stanWydan.postep, { stan: "blad", etap: "Utracono połączenie z usługą na dłużej niż 5 minut. Sprawdź wersję na wszystkich serwerach." });
   }
   odswiezWidok();
   stanWydan.czasomierz = setTimeout(odpytajPostepWydan, OKRES_ODPYTYWANIA_MS);
@@ -122,7 +124,7 @@ function kontekstAkcjiWydan(akcja, cel, opisy) {
 function kontekstPrzygotowania() {
   return kontekstAkcjiWydan("release-prepare", {}, {
     tytul: "Przygotować wersję do wydania?", przycisk: "Przygotuj", tytulSukcesu: "Przygotowanie rozpoczęte", tytulBledu: "Nie rozpoczęto przygotowania",
-    fakty: [["Kroki", "walidator, testy jednostkowe, wersja, przeglądarka i staging"], ["Czas", "ok. 2 min 25 s"], ["Produkcja", "bez zmian"]],
+    fakty: [["Kroki", "kontrola, testy, numer wersji, przeglądarka i staging"], ["Czas", "ok. 2 min 25 s"], ["Produkcja", "bez zmian"]],
     coSieStanie: ["Narzędzie wydań sprawdza kod z gałęzi main i zostawia wersję „gotową”. Produkcja się nie zmienia, a wydanie to osobny krok."],
     ryzyko: { poziom: "niskie", powod: "przygotowanie uruchamia tylko testy i próbną usługę (staging)." }, cofniecie: "Przygotowaną wersję można zostawić albo przygotować od nowa.",
   });
@@ -132,10 +134,10 @@ function kontekstWydania(g, p) {
   const ryzyko = p ? p.ryzyko : { poziom: "srednie", powod: "nie wczytano podglądu zmian." };
   return kontekstAkcjiWydan("release-run", { wersja: g.wersja }, {
     tytul: "Wydać wersję " + g.wersja + " na produkcję?", przycisk: "Wydaj", tytulSukcesu: "Wydanie rozpoczęte", tytulBledu: "Nie rozpoczęto wydania",
-    fakty: [["Wersja", g.wersja], ["Obecna produkcja", stanWydan.dane.produkcja ? stanWydan.dane.produkcja.wersja : "—"], ["Serwery", "danaco-server i danaco-nexus"], ["Commity", p ? String(p.liczba_commitow) : "—"], ["Czas", "ok. 1 min"]],
-    coSieStanie: ["Wersja zostanie zainstalowana na obu serwerach, a usługa panelu uruchomi się ponownie: strona rozłączy się na kilka sekund i połączy sama.",
-      "Po instalacji: zdrowie obu usług, strona 200 i pamięć (3 pomiary co minutę). Przy błędzie albo pamięci powyżej 95 % limitu produkcja wraca sama do poprzedniej wersji."],
-    ryzyko, cofniecie: "Przycisk „Cofnij” przywraca poprzednią wersję (" + (stanWydan.dane.poprzednia || "brak") + ") na obu serwerach w ok. 40 s.",
+    fakty: [["Wersja", g.wersja], ["Obecna produkcja", stanWydan.dane.produkcja ? stanWydan.dane.produkcja.wersja : "—"], ["Serwery", "danaco-server i danaco-nexus"], ["Zatwierdzenia", p ? String(p.liczba_commitow) : "—"], ["Czas", "ok. 1 min"]],
+    coSieStanie: ["Wersja zostanie zainstalowana na wszystkich serwerach, a usługa diagnostyki uruchomi się ponownie: strona rozłączy się na kilka sekund i połączy sama.",
+      "Po instalacji program sprawdza obie usługi, odpowiedź strony i pamięć (3 pomiary co minutę). Przy błędzie albo pamięci powyżej 95 % limitu produkcja wraca sama do poprzedniej wersji."],
+    ryzyko, cofniecie: "Przycisk „Cofnij” przywraca poprzednią wersję (" + (stanWydan.dane.poprzednia || "brak") + ") na wszystkich serwerach w ok. 40 s.",
   });
 }
 
@@ -143,17 +145,17 @@ function kontekstCofnieciaWydania(wersja) {
   return kontekstAkcjiWydan("release-rollback", wersja ? { wersja } : {}, {
     tytul: wersja ? "Cofnąć do wersji " + wersja + "?" : "Cofnąć produkcję do poprzedniej wersji?", przycisk: "Cofnij", tytulSukcesu: "Cofnięcie rozpoczęte", tytulBledu: "Nie rozpoczęto cofnięcia",
     fakty: [["Do wersji", wersja || stanWydan.dane.poprzednia || "—"], ["Z wersji", stanWydan.dane.produkcja ? stanWydan.dane.produkcja.wersja : "—"], ["Serwery", "danaco-server i danaco-nexus"], ["Czas", "ok. 40 s"]],
-    coSieStanie: ["Produkcja wróci do starszego kodu na obu serwerach, a usługa panelu uruchomi się ponownie. Cofnięcie pomija testy staging, a po nim idzie ta sama kontrola co po wydaniu."],
+    coSieStanie: ["Produkcja wróci do starszego kodu na wszystkich serwerach, a usługa diagnostyki uruchomi się ponownie. Cofnięcie pomija testy staging, a po nim idzie ta sama kontrola co po wydaniu."],
     ryzyko: { poziom: "srednie", powod: "produkcja wraca do starszego kodu, który nie zna najnowszych zmian." }, cofniecie: "Wersję, z której cofasz, można wydać ponownie albo przygotować od nowa.",
   });
 }
 
 function kontekstPushu() {
   return kontekstAkcjiWydan("push-main", {}, {
-    tytul: "Wypchnąć main do GitHuba?", przycisk: "Wypchnij", tytulSukcesu: "Push rozpoczęty", tytulBledu: "Nie rozpoczęto pushu",
-    fakty: [["Commity do wysłania", stanWydan.dane.przed_githubem === null ? "?" : String(stanWydan.dane.przed_githubem)], ["Gałąź", "main"], ["Poświadczenia", "gh konta wydań"]],
-    coSieStanie: ["Commity gałęzi main trafią na GitHub bez nadpisywania historii (bez --force). Push nigdy nie idzie sam."],
-    ryzyko: { poziom: "niskie", powod: "push tylko dodaje commity do zdalnego repozytorium." }, cofniecie: "Nie przez panel: wysłane commity poprawia się nowym commitem (git revert).",
+    tytul: "Wysłać gałąź main do GitHuba?", przycisk: "Wyślij", tytulSukcesu: "Wysyłanie rozpoczęte", tytulBledu: "Nie rozpoczęto wysyłania",
+    fakty: [["Zatwierdzenia do wysłania", stanWydan.dane.przed_githubem === null ? "?" : String(stanWydan.dane.przed_githubem)], ["Gałąź", "main"], ["Poświadczenia", "konto GitHub wydań"]],
+    coSieStanie: ["Zatwierdzenia gałęzi main trafią do GitHuba bez nadpisywania historii. Wysyłanie nigdy nie idzie samo."],
+    ryzyko: { poziom: "niskie", powod: "wysłanie tylko dodaje zatwierdzenia do zdalnego repozytorium." }, cofniecie: "Nie ze strony: wysłane zatwierdzenia poprawia się nowym zatwierdzeniem odwracającym.",
   });
 }
 
@@ -171,7 +173,7 @@ function blokKontroli(dane) {
     stanWydan.kontrola.blad ? komunikat("krytyczne", stanWydan.kontrola.blad, null) : null,
     pozycje.length ? h("ul", { klasa: "config-releases-lista", klucz: "kontrola|lista" }, pozycje.map((p) => h("li", { klucz: "kontrola|" + p.klucz }, h("span", null, p.nazwa), plakietka(POZIOMY_KONTROLI[p.stan] || "neutralna", p.tekst, null)))) : null,
     h("div", { klasa: "config-releases-rzad", klucz: "kontrola|przyciski" },
-      przyciskAkcji({ klucz: "config-releases|sprawdz", tekst: stanWydan.kontrola.trwa ? "Sprawdzam…" : "Sprawdź teraz", dostepna: !stanWydan.kontrola.trwa, maly: true, opis: "Sprawdza drzewo, gałąź, miejsce, blokadę, nexus, rozmiar strony i pamięć obu usług. Niczego nie zmienia.", dziala: sprawdzWydania })));
+      przyciskAkcji({ klucz: "config-releases|sprawdz", tekst: stanWydan.kontrola.trwa ? "Sprawdzam…" : "Sprawdź teraz", dostepna: !stanWydan.kontrola.trwa, maly: true, opis: "Sprawdza drzewo robocze, gałąź, miejsce, blokadę, nexus, rozmiar strony i pamięć obu usług. Niczego nie zmienia.", dziala: sprawdzWydania })));
 }
 
 function zrzutyTestu(p) {
@@ -193,27 +195,27 @@ function blokPodgladuWydania(dane) {
   const p = stanWydan.podglad;
   const zajete = dane.blokada_zajeta || !!stanWydan.zadanie;
   const przyciski = h("div", { klasa: "config-releases-rzad", klucz: "podglad|przyciski" },
-    przyciskAkcji({ klucz: "config-releases|przygotuj", tekst: "Przygotuj", dostepna: !zajete, maly: false, wariant: "przycisk-obrys", powodBlokady: "Inne wydanie albo przygotowanie właśnie trwa.", opis: "Walidator, testy i staging dla kodu z gałęzi main; produkcja się nie zmienia.", dziala: () => otworzOknoAkcji(kontekstPrzygotowania()) }),
-    przyciskAkcji({ klucz: "config-releases|wydaj", tekst: "Wydaj", dostepna: !!g && !zajete, maly: false, wariant: "przycisk", powodBlokady: g ? "Inne wydanie albo przygotowanie właśnie trwa." : "Najpierw przygotuj wersję.", opis: "Instaluje przygotowaną wersję na obu serwerach z kontrolą pamięci i powrotem przy błędzie.", dziala: () => otworzOknoAkcji(kontekstWydania(g, p)) }),
-    przyciskAkcji({ klucz: "config-releases|wypchnij", tekst: "Wypchnij main", dostepna: !zajete && (dane.przed_githubem || 0) > 0, maly: false, wariant: "przycisk-obrys", powodBlokady: "Nie ma commitów do wysłania na GitHub.", opis: "Wysyła commity main na GitHub po potwierdzeniu; nigdy automatycznie.", dziala: () => otworzOknoAkcji(kontekstPushu()) }),
-    przyciskAkcji({ klucz: "config-releases|cofnij", tekst: "Cofnij", dostepna: !zajete && !!dane.poprzednia, maly: false, wariant: "przycisk-niebezpieczny config-releases-do-prawej", powodBlokady: zajete ? "Inne wydanie albo przygotowanie właśnie trwa." : "Nie ma poprzedniej wersji produkcji.", opis: "Przywraca poprzednią wersję produkcji na obu serwerach jednym przyciskiem.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(null)) }));
+    przyciskAkcji({ klucz: "config-releases|przygotuj", tekst: "Przygotuj", dostepna: !zajete, maly: false, wariant: "przycisk-obrys", powodBlokady: "Inne wydanie albo przygotowanie właśnie trwa.", opis: "Kontrola, testy i staging dla kodu z gałęzi main; produkcja się nie zmienia.", dziala: () => otworzOknoAkcji(kontekstPrzygotowania()) }),
+    przyciskAkcji({ klucz: "config-releases|wydaj", tekst: "Wydaj", dostepna: !!g && !zajete, maly: false, wariant: "przycisk", powodBlokady: g ? "Inne wydanie albo przygotowanie właśnie trwa." : "Najpierw przygotuj wersję.", opis: "Instaluje przygotowaną wersję na wszystkich serwerach z kontrolą pamięci i powrotem przy błędzie.", dziala: () => otworzOknoAkcji(kontekstWydania(g, p)) }),
+    przyciskAkcji({ klucz: "config-releases|wyslij", tekst: "Wyślij main", dostepna: !zajete && (dane.przed_githubem || 0) > 0, maly: false, wariant: "przycisk-obrys", powodBlokady: "Nie ma zatwierdzeń do wysłania do GitHuba.", opis: "Wysyła zatwierdzenia gałęzi main do GitHuba po potwierdzeniu; nigdy automatycznie.", dziala: () => otworzOknoAkcji(kontekstPushu()) }),
+    przyciskAkcji({ klucz: "config-releases|cofnij", tekst: "Cofnij", dostepna: !zajete && !!dane.poprzednia, maly: false, wariant: "przycisk-niebezpieczny config-releases-do-prawej", powodBlokady: zajete ? "Inne wydanie albo przygotowanie właśnie trwa." : "Nie ma poprzedniej wersji produkcji.", opis: "Przywraca poprzednią wersję produkcji na wszystkich serwerach jednym przyciskiem.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(null)) }));
   if (!g) {
     return blok({ klucz: "config-releases-podglad", tytul: "Podgląd", klasaTytulu: "k-tytul-karty", podtytul: "Brak przygotowanej wersji." },
-      komunikat("info", "Przygotuj wersję: walidator, testy i staging dla kodu z gałęzi main. Podgląd, zrzuty i ryzyko pojawią się tutaj.", null), przyciski);
+      komunikat("info", "Przygotuj wersję: kontrola, testy i staging dla kodu z gałęzi main. Podgląd, zrzuty i ryzyko pojawią się tutaj.", null), przyciski);
   }
   return blok({ klucz: "config-releases-podglad", tytul: "Podgląd · wersja " + g.wersja, klasaTytulu: "k-tytul-karty", podtytul: "Przygotowano " + czasZWiekiem(g.czas) + (g.test === "bez-testow" ? " bez testów" : "") },
     stanWydan.podgladBlad ? komunikat("krytyczne", stanWydan.podgladBlad, null) : null,
     !p && !stanWydan.podgladBlad ? ladowanie("Wczytuję podgląd zmian…", "podglad|ladowanie") : null,
     p ? [
       h("div", { klasa: "config-releases-rzad", klucz: "podglad|podsumowanie" },
-        plakietka("info", ilosc(p.liczba_commitow, "commit", "commity", "commitów"), null), plakietka("neutralna", ilosc(p.pliki, "plik", "pliki", "plików"), null),
+        plakietka("info", ilosc(p.liczba_commitow, "zatwierdzenie", "zatwierdzenia", "zatwierdzeń"), null), plakietka("neutralna", ilosc(p.pliki, "plik", "pliki", "plików"), null),
         h("span", { klasa: "config-releases-dodane" }, "+" + liczba(p.dodane, 0)), h("span", { klasa: "config-releases-usuniete" }, "−" + liczba(p.usuniete, 0)),
-        plakietka(p.ryzyko.poziom === "niskie" ? "ok" : (p.ryzyko.poziom === "srednie" ? "uwaga" : "krytyczne"), "Ryzyko " + p.ryzyko.poziom, p.ryzyko.powod),
+        plakietka(OCENY_RYZYKA_WYDAN[p.ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[p.ryzyko.poziom] || "nieznane"), p.ryzyko.powod),
         p.staging.zgodny ? plakietka(p.staging.nieudane ? "krytyczne" : "ok", "Staging " + p.staging.udane + (p.staging.nieudane ? " · błędy " + p.staging.nieudane : " OK"), null)
           : plakietka("uwaga", "Brak wyniku staging dla tej wersji", "Ostatni test staging dotyczył innej wersji.")),
       p.staging.zgodny ? zrzutyTestu(p) : null,
-      h("h3", { klasa: "k-etykieta" }, "Commity od produkcji"),
-      h("ul", { klasa: "config-releases-commity", klucz: "podglad|commity" }, tablica(p.commity).map((c) => h("li", { klucz: "commit|" + c.sha }, h("b", null, c.sha), c.temat))),
+      h("h3", { klasa: "k-etykieta" }, "Zatwierdzenia od produkcji"),
+      h("ul", { klasa: "config-releases-zatwierdzenia", klucz: "podglad|zatwierdzenia" }, tablica(p.commity).map((c) => h("li", { klucz: "zatwierdzenie|" + c.sha }, h("b", null, c.sha), c.temat))),
     ] : null,
     przyciski);
 }
@@ -227,7 +229,7 @@ function blokPostepuWydan() {
     h("div", { klasa: "config-releases-postep", klucz: "postep|pasek", "aria-live": "polite" },
       miernik({ wartosc: p.procent || 0, maks: 100, poziom: poziom === "krytyczne" ? "krytyczne" : "neutralne", etykieta: "Postęp zadania", gruby: true }),
       h("p", { klasa: "config-releases-mono", klucz: "postep|etap" }, (p.procent || 0) + " % · " + (p.etap || "…"))),
-    stanWydan.bledyPolaczenia > 0 && p.stan === "w-toku" ? komunikat("info", "Usługa panelu uruchamia się ponownie albo nie odpowiada. Zadanie działa poza nią; stan wróci za chwilę.", null) : null,
+    stanWydan.bledyPolaczenia > 0 && p.stan === "w-toku" ? komunikat("info", "Usługa diagnostyki uruchamia się ponownie albo nie odpowiada. Zadanie działa poza nią; stan wróci za chwilę.", null) : null,
     komunikatKonca ? komunikat(poziom, komunikatKonca + (p.blad ? " " + p.blad : ""), null) : null,
     tablica(p.ogon).length ? h("pre", { klasa: "config-releases-kod", tabindex: "0", "aria-label": "Ostatnie wiersze dziennika zadania", klucz: "postep|ogon" }, p.ogon.join("\n")) : null);
 }
@@ -264,13 +266,13 @@ function blokHistoriiWydan(dane) {
         h("td", null, plakietka(w.test === "ok" ? "ok" : (w.test === "bez-testow" ? "uwaga" : "krytyczne"), w.test === "ok" ? "OK" : (w.test === "bez-testow" ? "Bez testów" : String(w.test || "—")), null)),
         h("td", { klasa: "config-releases-liczba" }, w.czas_s ? Math.floor(w.czas_s / 60) + " min " + String(Math.round(w.czas_s % 60)).padStart(2, "0") + " s" : "—"),
         h("td", null, w.byla_na_produkcji && !w.na_produkcji && !stanWydan.zadanie && !dane.blokada_zajeta
-          ? przyciskAkcji({ klucz: "config-releases|cofnij-tu|" + w.wersja, tekst: "Cofnij tu", dostepna: true, maly: true, opis: "Cofa produkcję do tej wersji na obu serwerach.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(w.wersja)) }) : null))))));
+          ? przyciskAkcji({ klucz: "config-releases|cofnij-tu|" + w.wersja, tekst: "Cofnij tu", dostepna: true, maly: true, opis: "Cofa produkcję do tej wersji na wszystkich serwerach.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(w.wersja)) }) : null))))));
 }
 
 export function widokWydania() {
   const naglowek = {
     tytul: "Wydania", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Wydania" }], kicker: "Narzędzia · Program", h1: "Wydania",
-    lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
+    lead: "Staging i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem.",
     akcjePasma: [h("button", { type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "wydania|odswiez", etykieta: "Odśwież wydania", opis: "Pobiera stan wydań od nowa. Niczego nie zmienia.", onclick: () => pobierzStanWydan(true) }, ikona("odswiez"))],
   };
   if (!polaczonyWydania()) return Object.assign(naglowek, { tresc: [komunikat("info", "Wydania są dostępne, gdy strona ma połączenie z usługą diagnostyki.")] });
@@ -279,7 +281,7 @@ export function widokWydania() {
   if (!d.dostepne) return Object.assign(naglowek, { tresc: [komunikat("info", d.powod || "Wydania działają tylko na serwerze, na którym leży projekt.", null)] });
   return Object.assign(naglowek, {
     skrot: kartaSkrotu([["Wersja", d.produkcja ? d.produkcja.wersja : null], ["Od", d.produkcja && d.produkcja.od ? czasZWiekiem(d.produkcja.od) : null],
-      ["Przed GitHubem", d.przed_githubem === null ? null : ilosc(d.przed_githubem, "commit", "commity", "commitów")], ["Serwery", "danaco-server, danaco-nexus"]], "Produkcja"),
+      ["Przed GitHubem", d.przed_githubem === null ? null : ilosc(d.przed_githubem, "zatwierdzenie", "zatwierdzenia", "zatwierdzeń")], ["Serwery", "danaco-server, danaco-nexus"]], "Produkcja"),
     tresc: [
       stanWydan.blad ? komunikat("uwaga", stanWydan.blad + " Pokazuję dane sprzed chwili.", null) : null,
       krokiWydania(d.kroki),
