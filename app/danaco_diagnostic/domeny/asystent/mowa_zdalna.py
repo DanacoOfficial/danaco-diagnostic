@@ -5,6 +5,10 @@ tylko na danaco-nexus. Przy ustawionym `asystent.mowa.mowa_serwer` te same progr
 jest stałe: budują je wyłącznie ścieżki z ustawień i liczby, nigdy treść pytania ani nagrania. Nagranie i tekst idą standardowym wejściem,
 wynik wraca standardowym wyjściem (jeden wiersz JSON z rozpoznawania, WAV z syntezy). `timeout` kończy zdalny proces po limicie, także gdy
 połączenie SSH zerwało się wcześniej.
+
+Treść skryptu rozpoznawania (`mowa_rozpoznawanie.py`, niecałe 3 KB) jedzie w samym poleceniu (`python -I -c`), a nie jest uruchamiana z kopii programu
+na sąsiedzie: wersja skryptu zawsze zgadza się z wersją usługi na serwerze naprawczym, a sąsiad nie musi mieć wdrożonej tej samej wersji programu. Skutek
+uboczny to widoczność tej treści (bez danych użytkownika) na liście procesów sąsiada.
 """
 
 import shlex
