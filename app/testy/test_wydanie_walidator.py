@@ -1,9 +1,11 @@
-"""Walidator interfejsu w narzędziu wydań: naruszenie standardu, brak walidatora i brak rewizji bazowej blokują wydanie."""
+"""Bramki narzędzia wydań: lint ruff (krok 0) oraz walidator interfejsu — błąd lintera, brak programu `ruff`, naruszenie standardu,
+brak walidatora i brak rewizji bazowej blokują wydanie."""
 
 import contextlib
 import io
 import stat
 import unittest
+from unittest import mock
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -71,6 +73,53 @@ class TestKontroliInterfejsu(unittest.TestCase):
         self.wydanie.WALIDATOR_INTERFEJSU = self.walidator(0)
         with self.assertRaises(SystemExit):
             self.uruchom()
+
+
+class TestKontroliRuff(unittest.TestCase):
+    """Krok 0 wydania: `ruff check app` jest bramką — bez programu `ruff` i przy błędach lintera wydanie się przerywa."""
+
+    def setUp(self) -> None:
+        self.wydanie = _wydanie()
+        self.katalog = TemporaryDirectory()
+        self.addCleanup(self.katalog.cleanup)
+
+    def program(self, kod: int, komunikat: str = "") -> str:
+        plik = Path(self.katalog.name) / "ruff"
+        plik.write_text(f'#!/bin/sh\necho "$@" > {Path(self.katalog.name) / "wywolanie.txt"}\n[ {kod} -eq 0 ] || echo "{komunikat}"\nexit {kod}\n', encoding="utf-8")
+        plik.chmod(plik.stat().st_mode | stat.S_IXUSR)
+        return str(plik)
+
+    def uruchom(self, program: str | None) -> str:
+        bledy = io.StringIO()
+        with mock.patch.object(self.wydanie.shutil, "which", return_value=program), contextlib.redirect_stderr(bledy), contextlib.redirect_stdout(io.StringIO()):
+            self.wydanie.kontrola_ruff()
+        return bledy.getvalue()
+
+    def test_czysty_lint_przechodzi_i_sprawdza_katalog_app_repozytorium(self) -> None:
+        self.uruchom(self.program(0))
+        wywolanie = (Path(self.katalog.name) / "wywolanie.txt").read_text(encoding="utf-8").split()
+        self.assertEqual(wywolanie, ["check", str(self.wydanie.REPOZYTORIUM / "app")])
+
+    def test_bledy_lintera_blokuja_wydanie_i_pokazuja_zgloszenie(self) -> None:
+        with self.assertRaises(SystemExit) as wyjatek:
+            self.uruchom(self.program(1, "danaco_diagnostic/x.py:1:1: F401 nieużywany import"))
+        self.assertEqual(wyjatek.exception.code, 1)
+
+    def test_brak_programu_ruff_blokuje_wydanie_zamiast_pomijac_lint(self) -> None:
+        with self.assertRaises(SystemExit):
+            self.uruchom(None)
+
+    def test_krok_lintera_poprzedza_walidator_interfejsu(self) -> None:
+        kolejnosc: list[str] = []
+        argumenty = mock.Mock(require_main=False, bez_testow=True, bez_przegladarki=True)
+        w = self.wydanie
+        with mock.patch.object(w, "git", side_effect=lambda *a: "" if a[0] == "status" else "abc1234"), \
+                mock.patch.object(w, "kontrola_ruff", side_effect=lambda: kolejnosc.append("ruff")), \
+                mock.patch.object(w, "kontrola_interfejsu", side_effect=lambda: kolejnosc.append("walidator")), \
+                mock.patch.object(w, "utworz_wersje", return_value=Path(self.katalog.name) / "abc1234"), mock.patch.object(w, "staging", return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            w.przygotuj_wersje(argumenty)
+        self.assertEqual(kolejnosc, ["ruff", "walidator"])
 
 
 if __name__ == "__main__":

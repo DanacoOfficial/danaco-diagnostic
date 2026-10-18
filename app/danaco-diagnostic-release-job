@@ -4,7 +4,7 @@
 Użycie: danaco-diagnostic-release-job <id> <akcja> <katalog-zadan> <plik-blokady> -- <polecenie…>
 
 Opakowanie bierze blokadę wydań (`flock` na pliku blokady, jedno wydanie naraz, także względem terminala danaco-official), uruchamia polecenie narzędzia wydań, przepisuje jego
-wyjście do `<katalog-zadan>/<id>.log` i na bieżąco zapisuje stan zadania w `<katalog-zadan>/<id>.json` (stan, etap, kod wyjścia, czasy). Jednostka leży poza cgroupem usługi
+wyjście do `<katalog-zadan>/<id>.log` i na bieżąco zapisuje stan zadania w `<katalog-zadan>/<id>.json` (stan, etap, procent postępu, kod wyjścia, czasy). Jednostka leży poza cgroupem usługi
 panelu, więc przeżywa jej restart w kroku instalacji; panel odczytuje stan z tych plików. Kody wyjścia: kod polecenia, 75 przy zajętej blokadzie, 2 przy złym użyciu.
 """
 
@@ -20,6 +20,22 @@ from pathlib import Path
 
 WZOR_ID = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
 MAKS_ETAP = 300
+KOD_BLOKADY_ZAJETEJ = 75
+KOD_ZLEGO_UZYCIA = 2
+# Pola pliku stanu `<id>.json` (czyta je panel; nazwy `etap` i `procent` są ustalone z W08).
+POLA_STANU = ("id", "akcja", "stan", "start", "koniec", "kod", "etap", "procent", "blad", "polecenie")
+# Postęp zadania z wierszy `-- …` narzędzia wydań: pierwszy pasujący wzorzec daje procent; udany koniec to zawsze 100.
+ETAPY_WYDANIA = (
+    (r"Lint:", 5), (r"Walidator interfejsu", 10), (r"Testy jednostkowe", 15), (r"Wersja \S+(:| już istnieje)", 30),
+    (r"Testy przeglądarkowe", 35), (r"Staging: \d", 55), (r"Staging:", 40), (r"Produkcja: wersja", 65), (r"Kontrola produkcji: usługa", 88),
+    (r"Kontrola produkcji", 80), (r"Kontrola pamięci: usługi", 95), (r"Kontrola pamięci", 90), (r"Pamięć ", 92), (r"Powrót produkcji", 95),
+    (r"Wydanie \S+ na produkcji", 100), (r"Wersja \S+ gotowa do wydania", 100), (r"Produkcja wróciła", 100), (r"Wypchnięto main", 100),
+)
+
+
+def procent_etapu(etap: str, dotychczas: int) -> int:
+    """Procent postępu dla wiersza etapu; wiersz bez wzorca nie cofa ani nie przesuwa postępu."""
+    return next((procent for wzor, procent in ETAPY_WYDANIA if re.match(wzor, etap)), dotychczas)
 
 
 def teraz() -> str:
@@ -38,23 +54,27 @@ def zapisz(sciezka: Path, stan: dict) -> None:
 def main(argv: list[str]) -> int:
     if len(argv) < 7 or argv[5] != "--" or not WZOR_ID.match(argv[1]):
         print(__doc__, file=sys.stderr)
-        return 2
+        return KOD_ZLEGO_UZYCIA
     identyfikator, akcja, katalog, blokada, polecenie = argv[1], argv[2], Path(argv[3]), Path(argv[4]), argv[6:]
     katalog.mkdir(parents=True, exist_ok=True)
     plik_stanu, plik_logu = katalog / f"{identyfikator}.json", katalog / f"{identyfikator}.log"
-    stan = {"id": identyfikator, "akcja": akcja, "stan": "w-toku", "start": teraz(), "koniec": None, "kod": None, "etap": "Start zadania", "blad": None, "polecenie": polecenie[1:]}
+    stan = {
+        "id": identyfikator, "akcja": akcja, "stan": "w-toku", "start": teraz(), "koniec": None, "kod": None, "etap": "Start zadania", "procent": 0,
+        "blad": None, "polecenie": polecenie[1:],
+    }
     deskryptor = os.open(blokada, os.O_RDWR | os.O_CREAT, 0o664)
     try:
         fcntl.flock(deskryptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        zapisz(plik_stanu, {**stan, "stan": "odrzucone", "koniec": teraz(), "kod": 75, "etap": "Blokada wydań jest zajęta: trwa inne wydanie.", "blad": "blokada zajęta"})
-        return 75
+        zapisz(plik_stanu, {**stan, "stan": "odrzucone", "koniec": teraz(), "kod": KOD_BLOKADY_ZAJETEJ, "etap": "Blokada wydań jest zajęta: trwa inne wydanie.", "blad": "blokada zajęta"})
+        return KOD_BLOKADY_ZAJETEJ
     zapisz(plik_stanu, stan)
     ostatni_blad = None
     with plik_logu.open("w", encoding="utf-8") as log:
         os.chmod(plik_logu, 0o644)
         proces = subprocess.Popen(polecenie, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1, stdin=subprocess.DEVNULL)
-        assert proces.stdout is not None
+        if proces.stdout is None:  # Popen z stdout=PIPE zawsze daje strumień; warunek zostaje dla analizatora typów bez `assert` (A10-25).
+            raise RuntimeError("Brak strumienia wyjścia polecenia wydania.")
         for wiersz in proces.stdout:
             log.write(wiersz)
             log.flush()
@@ -63,9 +83,13 @@ def main(argv: list[str]) -> int:
                 ostatni_blad = tekst[:MAKS_ETAP]
             if tekst.startswith("--") or tekst.startswith("BŁĄD"):
                 stan["etap"] = tekst.removeprefix("-- ")[:MAKS_ETAP]
+                stan["procent"] = procent_etapu(stan["etap"], stan["procent"])
                 zapisz(plik_stanu, stan)
         kod = proces.wait()
-    zapisz(plik_stanu, {**stan, "stan": "ok" if kod == 0 else "blad", "koniec": teraz(), "kod": kod, "blad": None if kod == 0 else (ostatni_blad or f"polecenie zakończyło się kodem {kod}")})
+    zapisz(plik_stanu, {
+        **stan, "stan": "ok" if kod == 0 else "blad", "koniec": teraz(), "kod": kod, "procent": 100 if kod == 0 else stan["procent"],
+        "blad": None if kod == 0 else (ostatni_blad or f"polecenie zakończyło się kodem {kod}"),
+    })
     os.close(deskryptor)
     return kod
 

@@ -95,7 +95,7 @@ class TestStanuIRewizji(PodstawaGit):
         self.assertEqual(g.rozwiaz_rewizje(self.repo, pelny[:10]), pelny)
         self.assertEqual(g.rozwiaz_rewizje(self.repo, "HEAD~1"), self.git("rev-parse", "HEAD~1"))
         self.assertEqual(g.rozwiaz_rewizje(self.repo, "main"), pelny)
-        for niepoprawna in ("--output=/tmp/x", "-1", "HEAD..main", "HEAD@{1}", "", None, 5, "a b", "HEAD:README.md", "x" * 200):
+        for niepoprawna in ("--output=/tmp/x", "-1", "HEAD..main", "HEAD@{1}", "", None, 5, "a b", "HEAD:README.md", "x" * 200, "HEAD\n", "main\n"):
             with self.subTest(rewizja=niepoprawna):
                 self.assertEqual(self.kod(g.rozwiaz_rewizje, self.repo, niepoprawna), "rewizja-niepoprawna")
         self.assertEqual(self.kod(g.rozwiaz_rewizje, self.repo, "nie-ma-takiej"), "rewizja-nieznana")
@@ -394,6 +394,27 @@ class TestZatwierdzaniaICofania(PodstawaGit):
         self.assertEqual(self.odczytaj(f"{KATALOG}/rules/zwykly.conf"), "x=1\ny=2\nz=3\n")
         self.assertEqual(self.git("rev-parse", "HEAD"), nowa)
         self.assertEqual(self.git("rev-parse", "HEAD~1"), cofana)
+
+    def test_cofniecie_rewizji_juz_odwroconej_nie_zmienia_niczego_i_nie_zostawia_operacji_w_toku(self) -> None:
+        """`git revert --no-commit` na rewizji, której skutek już cofnięto, kończy się powodzeniem bez zmian, ale zostawia REVERT_HEAD (A04-02)."""
+        cofana = g.rozwiaz_rewizje(self.repo, "HEAD")
+        g.zastosuj_cofniecie(self.repo, cofana)
+        g.zatwierdz_indeks(self.repo, "Cofnięcie zmiany y\n")
+        przed = self.git("rev-parse", "HEAD")
+        g.zastosuj_cofniecie(self.repo, cofana)
+        self.assertFalse(g.indeks_ma_zmiany(self.repo))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertIsNone(g.operacja_w_toku(self.repo))
+        self.assertEqual(self.git("rev-parse", "HEAD"), przed)
+        self.assertEqual(g.wymagaj_gotowosci_do_zapisu(self.repo), "main")
+
+    def test_porzucenie_cofniecia_zdejmuje_stan_bez_ruszania_zmian(self) -> None:
+        (self.korzen / ".git" / "REVERT_HEAD").write_text(self.git("rev-parse", "HEAD") + "\n")
+        self.assertEqual(g.operacja_w_toku(self.repo), "cofanie")
+        self.zapisz_plik("nowy.txt", "nowy\n")
+        g.porzuc_cofniecie(self.repo)
+        self.assertIsNone(g.operacja_w_toku(self.repo))
+        self.assertEqual(self.odczytaj("nowy.txt"), "nowy\n")
 
     def test_konflikt_cofniecia_przywraca_poprzedni_stan(self) -> None:
         cofana = g.rozwiaz_rewizje(self.repo, "HEAD")

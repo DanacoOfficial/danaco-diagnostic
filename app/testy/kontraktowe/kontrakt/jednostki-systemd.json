@@ -1,0 +1,50 @@
+{
+  "opis": "Jednostki systemd programu: szablony z app/systemd/ (instalator podstawia @WYJSCIE@ i @MONTOWANIA@) i nakładka uruchamiająca program. Plik generowany z kodu: cd app && /usr/bin/python3 -m testy.kontraktowe.test_jednostki_systemd --zapisz",
+  "jednostki": [
+    "danaco-diagnostic-costs.service",
+    "danaco-diagnostic-costs.timer",
+    "danaco-diagnostic.service"
+  ],
+  "nakladka": "/usr/local/sbin/danaco-diagnostic",
+  "szablony": {
+    "danaco-diagnostic-costs.service.szablon": {
+      "rodzaj": "jednostka",
+      "Description": "danaco-diagnostic: agregacja kosztów sesji i agentów (zużycie, limity, alarmy)",
+      "Type": "oneshot",
+      "ExecStart": "/usr/local/sbin/danaco-diagnostic koszty",
+      "SyslogIdentifier": "danaco-diagnostic-costs",
+      "MemoryMax": "64M",
+      "TasksMax": "16",
+      "TimeoutStartSec": "300",
+      "ReadWritePaths": "-/etc/danaco/danaco-diagnostic -/etc/danaco/secrets/danaco-diagnostic"
+    },
+    "danaco-diagnostic-costs.timer.szablon": {
+      "rodzaj": "jednostka",
+      "Description": "danaco-diagnostic: agregacja kosztów co 5 minut",
+      "OnBootSec": "2min",
+      "OnUnitActiveSec": "5min",
+      "Unit": "danaco-diagnostic-costs.service",
+      "WantedBy": "timers.target"
+    },
+    "danaco-diagnostic.nakladka.szablon": {
+      "rodzaj": "skrypt",
+      "polecenie": [
+        "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=@WYJSCIE@/app exec /usr/bin/python3 -s -m danaco_diagnostic \"$@\""
+      ]
+    },
+    "danaco-diagnostic.service.szablon": {
+      "rodzaj": "jednostka",
+      "Description": "danaco-diagnostic: diagnostyka serwera (stan, strona, naprawy, pliki)",
+      "Type": "notify",
+      "ExecStart": "/usr/local/sbin/danaco-diagnostic usluga",
+      "WatchdogSec": "90",
+      "TimeoutStopSec": "90",
+      "SyslogIdentifier": "danaco-diagnostic",
+      "RuntimeDirectory": "danaco-diagnostic",
+      "MemoryMax": "768M",
+      "TasksMax": "512",
+      "ReadWritePaths": "-/etc/danaco/danaco-diagnostic -/etc/danaco/secrets/danaco-diagnostic -/etc/danaco/haslo -/etc/ssh/sshd_config.d",
+      "WantedBy": "multi-user.target"
+    }
+  }
+}

@@ -1,24 +1,40 @@
 """Układ danaco-services w instalatorze (tryb próbny `--korzen`): domyślne wyjście, dziennik akcji w katalogu dzienników,
-przeniesienie działającej instalacji z danymi (ponawialne, bez nadpisywania, odwracalne tą samą opcją `--wyjscie`)."""
+przeniesienie działającej instalacji z danymi (ponawialne, bez nadpisywania, odwracalne tą samą opcją `--wyjscie`), jedna nazwa
+pliku ustawień z programem (`sciezka_ustawien`, obie nazwy czytane). Układ serwera (katalog główny z `danaco-services`, katalog
+sekretów) test zakłada pod katalogiem próbnym, więc nie zależy od maszyny, na której działa; instalator kopiuje program `rsync`."""
 
 import json
 import os
 import re
+import shutil
+import stat
 import subprocess
 import unittest
 from pathlib import Path
 
+from danaco_diagnostic.ustawienia import sciezka_ustawien
+
 from .podstawa import PrzypadekZKatalogiem
 
 APLIKACJA = Path(__file__).resolve().parents[1]
-KATALOG_GLOWNY_SERWERA = Path("/") / os.uname().nodename.split(".")[0]
+KATALOG_KONFIGURACJI = APLIKACJA.parent / "diagnostic-config"
+NAZWA_SERWERA = os.uname().nodename.split(".")[0]
+BRAK_RSYNC = "Brak programu rsync (instalator kopiuje nim program)."
 
 
-@unittest.skipUnless((KATALOG_GLOWNY_SERWERA / "danaco-services").is_dir(), "układ danaco-services wymaga katalogu głównego serwera Danaco")
+def szkielet_serwera(korzen: Path) -> None:
+    """Układ serwera Danaco pod katalogiem próbnym: katalog główny serwera z katalogiem usług i katalog sekretów `/etc/danaco/secrets`."""
+    (korzen / NAZWA_SERWERA / "danaco-services").mkdir(parents=True, exist_ok=True)
+    (korzen / "etc" / "danaco" / "secrets").mkdir(parents=True, exist_ok=True)
+
+
+@unittest.skipUnless(shutil.which("rsync"), BRAK_RSYNC)
 class TestUkladuDanacoServices(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.korzen = self.katalog / "korzen"
+        szkielet_serwera(self.korzen)
+        self.sekrety = self.korzen / "etc" / "danaco" / "secrets" / "danaco-diagnostic"
         self.stare = self.korzen / "stare" / "danaco-diagnostic"
         self.nowe = self.korzen / "nowe" / "danaco-services" / "danaco-diagnostic"
         self.logi_nowe = self.korzen / "nowe" / "danaco-services" / "logs" / "danaco-diagnostic" / "production"
@@ -135,13 +151,53 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"inna")
         self.assertEqual((self.stare / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
 
-    def test_wdrozenie_zdalne_ustala_katalog_wyjscia_w_katalogu_uslug_drugiego_serwera(self) -> None:
-        """Polecenie wykonywane na drugim serwerze (tu: na tym) wybiera katalog usług, a nie dawny katalog główny serwera."""
+    def zdalne_wyjscie(self, korzen: Path) -> str:
+        """Wynik polecenia ustalającego katalog wyjścia na innym serwerze, wykonanego tu z układem serwera spod `korzen`."""
         tekst = (APLIKACJA / "danaco-diagnostic-zainstaluj").read_text(encoding="utf-8")
         blok = re.search(r"^ZDALNE_WYJSCIE=.*?fi'$", tekst, re.S | re.M)
         self.assertIsNotNone(blok)
-        wynik = subprocess.run(["bash", "-c", blok.group(0) + '\nbash -c "$ZDALNE_WYJSCIE"'], capture_output=True, text=True, timeout=30, check=False)
-        self.assertEqual(wynik.stdout.strip(), f"{KATALOG_GLOWNY_SERWERA}/danaco-services/danaco-diagnostic", wynik.stderr)
+        wynik = subprocess.run(["bash", "-c", blok.group(0) + '\nbash -c "$ZDALNE_WYJSCIE"'], capture_output=True, text=True, timeout=30, check=False,
+                               env={**os.environ, "DANACO_DIAGNOSTIC_KORZEN": str(korzen)})
+        self.assertEqual(wynik.returncode, 0, wynik.stderr)
+        return wynik.stdout.strip()
+
+    def test_wdrozenie_zdalne_ustala_katalog_wyjscia_w_katalogu_uslug_innego_serwera(self) -> None:
+        """Polecenie wykonywane na innym serwerze (tu: na tym, z układem pod katalogiem próbnym) wybiera katalog usług, a nie dawny katalog główny."""
+        self.assertEqual(self.zdalne_wyjscie(self.korzen), f"{self.korzen}/{NAZWA_SERWERA}/danaco-services/danaco-diagnostic")
+
+    def test_wdrozenie_zdalne_na_serwerze_bez_katalogu_uslug_i_bez_ustawien_daje_wyjscie_domyslne(self) -> None:
+        self.assertEqual(self.zdalne_wyjscie(self.katalog / "pusty"), "/danaco-services/danaco-diagnostic")
+
+    def test_instalacja_probna_tworzy_ustawienia_pod_sciezka_ustawien_programu(self) -> None:
+        """Instalator i program mają jedną regułę nazwy pliku ustawień (A10-01): świeża instalacja zapisuje plik, który usługa przeczyta."""
+        self.zainstaluj(self.nowe)
+        plik = sciezka_ustawien(self.sekrety)
+        self.assertEqual(plik, self.sekrety / "ustawienia.json")
+        self.assertTrue(plik.is_file())
+        self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o600)
+        self.assertEqual(json.loads(plik.read_text(encoding="utf-8"))["wyjscie"], str(self.nowe))
+
+    def test_istniejacy_plik_settings_json_jest_uzupelniany_w_miejscu_zamiast_tworzenia_drugiego(self) -> None:
+        """Dawna nazwa pliku (`settings.json`) nadal działa: instalator czyta ją i uzupełnia, a program wybiera ten sam plik (D-11)."""
+        self.sekrety.mkdir(parents=True)
+        startowe = json.loads((KATALOG_KONFIGURACJI / "ustawienia-nowy-serwer.json").read_text(encoding="utf-8"))
+        startowe["serwer_akcji"] = "danaco-lex"
+        (self.sekrety / "settings.json").write_text(json.dumps(startowe), encoding="utf-8")
+        self.zainstaluj(self.nowe)
+        self.assertFalse((self.sekrety / "ustawienia.json").exists())
+        dane = json.loads((self.sekrety / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual((dane["wyjscie"], dane["serwer_akcji"]), (str(self.nowe), "danaco-lex"))
+        self.assertEqual(sciezka_ustawien(self.sekrety), self.sekrety / "settings.json")
+
+    def test_dziennik_akcji_nie_dostaje_praw_0644_od_instalatora(self) -> None:
+        """Instalator nie rozszerza praw plików dziennika akcji; dawne 0644 zwęża do 0640 (A02-10, D-19)."""
+        self.zainstaluj(self.nowe)
+        plik = self.logi_nowe / "akcje-2026-10.jsonl"
+        plik.write_text('{"akcja": "x"}\n', encoding="utf-8")
+        plik.chmod(0o644)
+        self.zainstaluj(self.nowe)
+        self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o640)
+        self.assertEqual(stat.S_IMODE((self.logi_nowe / "README.md").stat().st_mode), 0o644)
 
     def test_instalator_zainstalowanej_kopii_odtwarza_katalog_dziennika_akcji(self) -> None:
         """Uruchomienie z `<wyjscie>/app` (źródło równe wyjściu) nie kopiuje programu, ale dziennik akcji musi istnieć."""
@@ -160,6 +216,38 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertEqual(wynik.returncode, 0, wynik.stdout + wynik.stderr)
         self.assertFalse(self.nowe.exists())
         self.assertFalse(self.logi_nowe.parent.exists())
+
+
+class TestTrybuProbnego(PrzypadekZKatalogiem):
+    def test_tryb_probny_pod_sudo_jest_odrzucany(self) -> None:
+        """Tryb próbny pod sudo zostawiałby pliki roota w katalogu próbnym i mógłby sięgnąć po prawdziwe sekrety serwera (A10-23)."""
+        wynik = subprocess.run([str(APLIKACJA / "danaco-diagnostic-zainstaluj"), "--korzen", str(self.katalog / "korzen"), "--serwer", "nowy-serwer"],
+                               capture_output=True, text=True, timeout=60, check=False, env={**os.environ, "SUDO_USER": "ktos"})
+        self.assertNotEqual(wynik.returncode, 0)
+        self.assertIn("pod sudo", wynik.stderr)
+        self.assertFalse((self.katalog / "korzen").exists())
+
+
+class TestRegulyPlikuUstawien(PrzypadekZKatalogiem):
+    """Funkcja powłoki `plik_ustawien` instalatora i `ustawienia.sciezka_ustawien()` to jedna reguła wyboru pliku ustawień (A10-21, D-11)."""
+
+    def plik_ustawien_powloki(self, katalog: Path) -> str:
+        tekst = (APLIKACJA / "danaco-diagnostic-zainstaluj").read_text(encoding="utf-8")
+        funkcja = re.search(r"^plik_ustawien\(\) \{.*?^\}$", tekst, re.S | re.M)
+        self.assertIsNotNone(funkcja)
+        wynik = subprocess.run(["bash", "-c", funkcja.group(0) + '\nplik_ustawien "$1"', "bash", str(katalog)], capture_output=True, text=True, timeout=30, check=True)
+        return wynik.stdout.strip()
+
+    def test_powloka_i_program_wybieraja_ten_sam_plik(self) -> None:
+        for istniejace, oczekiwany in (((), "ustawienia.json"), (("settings.json",), "settings.json"), (("ustawienia.json",), "ustawienia.json"),
+                                        (("settings.json", "ustawienia.json"), "ustawienia.json")):
+            with self.subTest(istniejace=istniejace):
+                katalog = self.katalog / "-".join(istniejace or ("brak",))
+                katalog.mkdir()
+                for nazwa in istniejace:
+                    (katalog / nazwa).write_text("{}", encoding="utf-8")
+                self.assertEqual(sciezka_ustawien(katalog), katalog / oczekiwany)
+                self.assertEqual(self.plik_ustawien_powloki(katalog), str(katalog / oczekiwany))
 
 
 class TestPlikowStartowychUkladu(unittest.TestCase):

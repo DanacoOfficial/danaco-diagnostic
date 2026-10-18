@@ -28,15 +28,28 @@ PYTHON = sys.executable or "/usr/bin/python3"
 LIMIT_GRUPY_S = 900
 MIN_PROCESOW_PRZEGLADARKI = 4
 WATKI_NA_GRUPE_PRZEGLADARKI = 2
-# Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy (pliki spoza listy: jeden proces).
+# Liczba procesów na plik testów przeglądarkowych, dobrana do sumy czasu jego scenariuszy. Każdy plik, którego scenariusze idą wspólną kolejką
+# (`przejmij(` w `przegladarka/*.cjs`), ma tu wpis, także z jednym procesem, a każdy klucz wskazuje istniejący plik — pilnuje tego `test_rownolegle.py`;
+# plik bez wpisu (np. bez kolejki) działa w jednym procesie.
 PROCESY_PRZEGLADARKI = {
     "test_strona_przegladarka": 8,
     "test_asystent_przegladarka": 4,
     "test_aktualizacja_przegladarka": 3,
-    "test_sciezki_przegladarka": 2,
     "test_procesy_dyski_przegladarka": 3,
+    "test_sciezki_przegladarka": 2,
     "test_danaco_config_przegladarka": 2,
     "test_repozytorium_konfiguracji_przegladarka": 2,
+    "test_alarmy_dzialania_przegladarka": 1,
+    "test_bezpieczenstwo_przegladarka": 1,
+    "test_config_code_cli_przegladarka": 1,
+    "test_danaco_code_cli_sessions_przegladarka": 1,
+    "test_dostepnosc_tras_przegladarka": 1,
+    "test_historia_napraw_przegladarka": 1,
+    "test_kontenery_maszyny_przegladarka": 1,
+    "test_kosz_kopie_aktualizacje_przegladarka": 1,
+    "test_narzedzia_napraw_przegladarka": 1,
+    "test_uslugi_dzienniki_przegladarka": 1,
+    "test_witryny_linki_przegladarka": 1,
 }
 
 

@@ -8,26 +8,12 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 SKRYPT=$(readlink -f "${BASH_SOURCE[0]}")
 ZRODLO=$(dirname "$(dirname "$SKRYPT")")
-# Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); serwer dodany ze strony go nie ma.
-KATALOG_SERWERA=/$(hostname -s)
-if [ -d "$KATALOG_SERWERA/danaco-services" ]; then
-	DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
-	# Wyjście z układu etapu E5 (program w katalogu głównym serwera) przechodzi do katalogu usług serwera.
-	DAWNE_WYJSCIE=$KATALOG_SERWERA/danaco-diagnostic
-else
-	KATALOG_SERWERA=""
-	DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
-	DAWNE_WYJSCIE=""
-fi
-# Ustawienia, klucz serwerów i profil właściciela: /etc/danaco/secrets/danaco-diagnostic (katalog sekretów serwera, root 0711, pliki
-# 0600); serwer bez katalogu /etc/danaco/secrets trzyma je w /etc/danaco/danaco-diagnostic. Usługa wybiera to samo miejsce (ustawienia.py).
-DAWNE_SEKRETY=/etc/danaco/danaco-diagnostic
-if [ -n "$KATALOG_SERWERA" ] && [ -d /etc/danaco/secrets ]; then
-	KATALOG_SEKRETOW=/etc/danaco/secrets/danaco-diagnostic
-else
-	KATALOG_SEKRETOW=$DAWNE_SEKRETY
-fi
 ARGUMENTY=("$@")
+# Konto Danaco Official: z niego idzie połączenie SSH do innych serwerów (alias i klucz w jego ~/.ssh/config).
+KONTO_SSH=danaco-official
+# Układ katalogów serwera ustala `ustal_uklad` po odczytaniu opcji (w trybie próbnym jest liczony pod --korzen).
+KATALOG_SERWERA="" DOMYSLNE_WYJSCIE="" DAWNE_WYJSCIE="" KATALOG_SEKRETOW=""
+DAWNE_SEKRETY=/etc/danaco/danaco-diagnostic
 # Katalog dziennika akcji; ustala go ustal_logi po wyborze katalogu wyjścia.
 LOGI=""
 
@@ -52,7 +38,8 @@ Użycie: danaco-diagnostic-zainstaluj [opcje]
   --odinstaluj          zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje
   --z-katalogiem        przy --odinstaluj przenosi do kosza także katalog wyjścia (usuwanie serwera ze strony)
   --bez-zapory          nie dodawaj reguły zapory (UFW) dla interfejsu WireGuard
-  --korzen <katalog>    tryb próbny: pliki systemowe trafiają pod ten katalog, bez systemd i zapory
+  --korzen <katalog>    tryb próbny: pliki systemowe trafiają pod ten katalog, bez systemd i zapory; układ serwera
+                        (/<serwer>/danaco-services, /etc/danaco/secrets) też jest szukany pod nim; nie działa pod sudo
   --wersja <tekst>      wersja zapisywana w app/WERSJA (domyślnie skrót commita repozytorium)
   --klucz-ze-stdin      klucz serwerów czytany ze standardowego wejścia (używane przy wdrożeniu zdalnym)
   --usun-zrodlo         po instalacji przenosi do kosza katalog źródłowy (tylko katalog tymczasowy *.nowe)
@@ -62,7 +49,7 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=danaco-official SERWER_AKCJI=""
+WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 SERWER_AKCJI=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
@@ -83,8 +70,10 @@ while [ $# -gt 0 ]; do
 	esac
 done
 [ -z "$SERWER_AKCJI" ] || [[ "$SERWER_AKCJI" =~ ^[a-z][a-z0-9-]{1,40}$ ]] || blad "Niepoprawna nazwa serwera naprawczego: $SERWER_AKCJI"
-# Instalator na drugim serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
+# Instalator na innym serwerze nie dostaje --korzen, więc tryb próbny zainstalowałby tam program naprawdę.
 [ -z "$KORZEN" ] || [ ${#ZDALNIE[@]} -eq 0 ] || blad "Tryb próbny (--korzen) nie działa razem z wdrożeniem zdalnym (--zdalnie)."
+# Tryb próbny pod sudo zostawiałby w katalogu próbnym pliki roota i mógłby sięgnąć po prawdziwe sekrety serwera.
+[ -z "$KORZEN" ] || [ -z "${SUDO_USER:-}" ] || blad "Tryb próbny (--korzen) nie działa pod sudo — uruchom go z własnego konta."
 [ "$TYLKO_ZDALNIE" = 0 ] || [ ${#ZDALNIE[@]} -gt 0 ] || blad "--tylko-zdalnie wymaga co najmniej jednej opcji --zdalnie."
 
 wersja_z_repozytorium() {
@@ -107,7 +96,41 @@ if [ -z "$KORZEN" ] && [ "$(id -u)" -ne 0 ]; then
 fi
 
 S() { echo "$KORZEN$1"; }
-USTAWIENIA=$(S "$KATALOG_SEKRETOW/ustawienia.json")
+
+# Serwery Danaco mają katalog główny nazwany jak serwer (/danaco-nexus, /danaco-server); serwer dodany ze strony go nie ma.
+# Ustawienia, klucz serwerów i profil właściciela: /etc/danaco/secrets/danaco-diagnostic (katalog sekretów serwera, root 0711, pliki
+# 0600); serwer bez katalogu /etc/danaco/secrets trzyma je w /etc/danaco/danaco-diagnostic. Usługa wybiera to samo miejsce (ustawienia.py).
+# W trybie próbnym (--korzen) oba katalogi są szukane pod katalogiem próbnym, więc wynik nie zależy od maszyny, na której działa test.
+ustal_uklad() {
+	KATALOG_SERWERA=/$(hostname -s)
+	if [ -d "$(S "$KATALOG_SERWERA/danaco-services")" ]; then
+		DOMYSLNE_WYJSCIE=$KATALOG_SERWERA/danaco-services/danaco-diagnostic
+		# Wyjście z układu etapu E5 (program w katalogu głównym serwera) przechodzi do katalogu usług serwera.
+		DAWNE_WYJSCIE=$KATALOG_SERWERA/danaco-diagnostic
+	else
+		KATALOG_SERWERA=""
+		DOMYSLNE_WYJSCIE=/danaco-services/danaco-diagnostic
+		DAWNE_WYJSCIE=""
+	fi
+	if [ -n "$KATALOG_SERWERA" ] && [ -d "$(S /etc/danaco/secrets)" ]; then
+		KATALOG_SEKRETOW=/etc/danaco/secrets/danaco-diagnostic
+	else
+		KATALOG_SEKRETOW=$DAWNE_SEKRETY
+	fi
+}
+
+# Plik żywych ustawień w katalogu $1: `ustawienia.json` (tworzy go instalator), zapasowo `settings.json` z wcześniejszych instalacji;
+# bez żadnego z nich — `ustawienia.json`. Ta sama reguła co `ustawienia.sciezka_ustawien()` w programie i `WYBOR_USTAWIEN` narzędzia wydań (D-11).
+plik_ustawien() {
+	local katalog=$1 nazwa
+	for nazwa in ustawienia.json settings.json; do
+		[ ! -e "$katalog/$nazwa" ] || { echo "$katalog/$nazwa"; return 0; }
+	done
+	echo "$katalog/ustawienia.json"
+}
+
+ustal_uklad
+USTAWIENIA=$(plik_ustawien "$(S "$KATALOG_SEKRETOW")")
 KLUCZ=$(S "$KATALOG_SEKRETOW/servers-key")
 NAKLADKA=$(S /usr/local/sbin/danaco-diagnostic)
 JEDNOSTKA=$(S /etc/systemd/system/danaco-diagnostic.service)
@@ -166,12 +189,14 @@ zainstaluj_plik() {
 	mv -f "$cel.nowy" "$cel"
 }
 
-# Żywe ustawienia tego serwera: w katalogu sekretów, a przed przeniesieniem — plik wskazany dowiązaniem w dawnym miejscu.
+# Żywe ustawienia tego serwera: w katalogu sekretów (obie nazwy pliku), a przed przeniesieniem — plik w dawnym katalogu sekretów.
 zywe_ustawienia() {
+	local dawne
 	if [ -e "$USTAWIENIA" ]; then
 		readlink -f "$USTAWIENIA"
-	elif [ -z "$KORZEN" ] && [ -e "$DAWNE_SEKRETY/ustawienia.json" ]; then
-		readlink -f "$DAWNE_SEKRETY/ustawienia.json"
+	elif [ -z "$KORZEN" ]; then
+		dawne=$(plik_ustawien "$DAWNE_SEKRETY")
+		[ ! -e "$dawne" ] || readlink -f "$dawne"
 	fi
 }
 
@@ -240,7 +265,8 @@ utworz_katalog_nadrzedny() {
 	[ ! -d "$rodzic" ] || return 0
 	dziadek=$(dirname "$rodzic")
 	[ -d "$dziadek" ] || install -d -m 0755 -o root -g root "$dziadek"
-	install -d -m 0755 -o admin -g admin "$rodzic"
+	# Katalog usług serwera należy do roota (jak katalogi systemowe); konta Danaco dostają dostęp do swoich katalogów niżej.
+	install -d -m 0755 -o root -g root "$rodzic"
 }
 
 # Wartości startowe ustawień: w repozytorium i w wersji wydania katalog diagnostic-config/ obok app/, w zainstalowanym
@@ -259,7 +285,7 @@ krok_synchronizacja() {
 		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/data"
 		utworz_katalog_logow
 		# app/pomiar/o.js jedzie razem z app/ (prawa 0755/0644 z tej linii i z krok_prawa): Caddy obu serwerów podaje go witrynom
-		# jako własny użytkownik (nexus: caddy, server: admin), więc plik musi być czytelny dla wszystkich.
+		# jako własny użytkownik (na każdym serwerze inny), więc plik musi być czytelny dla wszystkich.
 		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
 		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' --exclude='/diagnostic-config' "$ZRODLO/app/" "$WYJSCIE/app/"
 		install -d -m 0755 "$WYJSCIE/app/diagnostic-config"
@@ -293,7 +319,7 @@ krok_prawa() {
 	chmod 0700 "$WYJSCIE/data/odwiedziny"
 	[ ! -e "$WYJSCIE/data/README.md" ] || chmod 0644 "$WYJSCIE/data/README.md"
 	chmod 0755 "$WYJSCIE" "$WYJSCIE/data"
-	# Katalog dzienników aplikacji (setgid, ACL grupy admin i konta agent) dziedziczy prawa po rodzicu: dziennik akcji jest tylko dla roota.
+	# Katalog dzienników aplikacji (setgid, ACL grupy i kont agentów) dziedziczy prawa po rodzicu: dziennik akcji jest tylko dla roota.
 	if [ "$LOGI" != "$WYJSCIE/logs" ]; then
 		chmod 0755 "$(dirname "$LOGI")"
 		chmod 0644 "$(dirname "$LOGI")/README.md"
@@ -301,7 +327,10 @@ krok_prawa() {
 		chmod g-s "$(dirname "$LOGI")"
 	fi
 	find "$WYJSCIE/app" "$LOGI" -type d -exec chmod 0755 {} + -exec chmod g-s {} +
-	find "$WYJSCIE/app" "$LOGI" -type f -exec chmod 0644 {} +
+	find "$WYJSCIE/app" -type f -exec chmod 0644 {} +
+	# Pliki dziennika akcji (adresy logowań, ścieżki plików) usługa tworzy z prawami 0640; instalator ich nie rozszerza, a dawne 0644 zwęża.
+	find "$LOGI" -type f -name 'akcje-*.jsonl' -exec chmod 0640 {} +
+	[ ! -e "$LOGI/README.md" ] || chmod 0644 "$LOGI/README.md"
 	chmod 0644 "$WYJSCIE/README.md"
 	# Programy uruchamiane bezpośrednio: instalator, narzędzie wydań i test od początku do końca.
 	chmod 0755 "$WYJSCIE/app/danaco-diagnostic-zainstaluj"
@@ -333,76 +362,10 @@ krok_ustawienia() {
 	fi
 	local logi_ustawienie=""
 	[ "$LOGI" = "$WYJSCIE/logs" ] || logi_ustawienie=$LOGI
-	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" "$serwer_akcji_nowych" "$logi_ustawienie" <<'PY'
-import json, os, sys
-plik, wyjscie, serwer, szablon, dawne_sekrety, sekrety, serwer_akcji_nowych, logi = sys.argv[1:9]
-with open(plik, encoding="utf-8") as zrodlo:
-    dane = json.load(zrodlo)
-# Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
-with open(szablon, encoding="utf-8") as zrodlo:
-    startowe = json.load(zrodlo)
-brakujace = {k: v for k, v in startowe.items() if k not in dane}
-dane.update(brakujace)
-# Pola nowej wersji wewnątrz sekcji asystenta (np. `asystent.mowa.mowa_serwer`): sekcja już istnieje w żywych ustawieniach, więc samo uzupełnienie najwyższego poziomu
-# ich nie dodaje, a bez nich zapasowa mowa lokalna na danaco-server nie działa (programy mowy są tylko na danaco-nexus).
-for sciezka_sekcji in (("asystent",), ("asystent", "mowa")):
-    cel, wzor = dane, startowe
-    for nazwa_sekcji in sciezka_sekcji:
-        cel = cel.get(nazwa_sekcji) if isinstance(cel, dict) else None
-        wzor = wzor.get(nazwa_sekcji) if isinstance(wzor, dict) else None
-    if isinstance(cel, dict) and isinstance(wzor, dict):
-        for klucz, wartosc in wzor.items():
-            if klucz not in cel:
-                cel[klucz] = wartosc
-                brakujace[".".join(sciezka_sekcji) + "." + klucz] = wartosc
-# Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm; listy ochrony usług, kontenerów i zadań zniknęły (nic nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem).
-wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione") if k in dane]
-for klucz in wycofane:
-    del dane[klucz]
-# Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli command danaco-official/asystent).
-asystent = dane.get("asystent") if isinstance(dane.get("asystent"), dict) else {}
-wycofane_asystenta = [k for k in ("claude", "mcp_programy", "model", "wysilek", "limit_czasu_s", "maks_krokow") if k in asystent]
-for klucz in wycofane_asystenta:
-    del asystent[klucz]
-# Ścieżki plików w dawnym katalogu sekretów (hasło poczty, klucz Search Console, token Cloudflare) wskazują nowe miejsce.
-przeniesione = []
-def przepnij(wartosc, sciezka):
-    if isinstance(wartosc, dict):
-        return {k: przepnij(v, sciezka + k + ".") for k, v in wartosc.items()}
-    if isinstance(wartosc, list):
-        return [przepnij(v, sciezka) for v in wartosc]
-    if dawne_sekrety != sekrety and isinstance(wartosc, str) and wartosc.startswith(dawne_sekrety + "/"):
-        przeniesione.append(sciezka.rstrip("."))
-        return sekrety + wartosc[len(dawne_sekrety):]
-    return wartosc
-dane = przepnij(dane, "")
-# Serwer naprawczy wskazany wołającym obowiązuje tylko w świeżo utworzonych ustawieniach: wartość startowa nie zna układu floty.
-zmiana_akcji = bool(serwer_akcji_nowych) and dane.get("serwer_akcji") != serwer_akcji_nowych
-if zmiana_akcji:
-    dane["serwer_akcji"] = serwer_akcji_nowych
-siec = dane.get("siec")
-publiczny = None
-if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
-    # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
-    with open("/proc/net/route", encoding="ascii") as trasy:
-        publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-# Dziennik akcji poza katalogiem programu (układ danaco-services) wpisuje się do ustawień; w układzie z logs/ obok programu pole znika.
-zmiana_logow = dane.get("katalog_logow", "") != logi
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and not zmiana_logow and publiczny is None and not brakujace and not wycofane and not wycofane_asystenta and not przeniesione and not zmiana_akcji:
-    raise SystemExit(0)
-dane["wyjscie"], dane["serwer"] = wyjscie, serwer
-if logi:
-    dane["katalog_logow"] = logi
-else:
-    dane.pop("katalog_logow", None)
-if publiczny:
-    siec["publiczny"] = publiczny
-with open(plik + ".nowy", "w", encoding="utf-8") as cel:
-    json.dump(dane, cel, indent=2, ensure_ascii=False)
-    cel.write("\n")
-os.chmod(plik + ".nowy", 0o600)
-os.replace(plik + ".nowy", plik)
-PY
+	# Scalanie żywych ustawień z plikiem startowym robi moduł zainstalowanego programu (dopisuje nowe pola, usuwa wycofane,
+	# przepina ścieżki sekretów, wykrywa interfejs publiczny); `-s` pomija pakiety z katalogu domowego konta.
+	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$WYJSCIE/app" /usr/bin/python3 -s -m danaco_diagnostic.ustawienia.scalanie \
+		"$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" "$serwer_akcji_nowych" "$logi_ustawienie"
 	chmod 0600 "$ustawienia"
 	info "Ustawienia: $ustawienia."
 	# Dawny katalog konfiguracji w katalogu wyjścia: wartości startowe są w app/diagnostic-config/, żywe ustawienia wyżej.
@@ -529,7 +492,7 @@ krok_przeniesienie() {
 		for plik in "$DAWNE_SEKRETY"/* "$DAWNE_SEKRETY"/.[!.]*; do
 			[ -e "$plik" ] || [ -L "$plik" ] || continue
 			nazwa=$(basename "$plik")
-			case "$nazwa" in ustawienia.json | README.md) continue ;; esac
+			case "$nazwa" in ustawienia.json | settings.json | README.md) continue ;; esac
 			[ ! -e "$KATALOG_SEKRETOW/$nazwa" ] || blad "W $KATALOG_SEKRETOW już jest $nazwa — przeniesienie sekretów przerwane."
 			mv -n "$plik" "$KATALOG_SEKRETOW/$nazwa"
 			chown root:root "$KATALOG_SEKRETOW/$nazwa"
@@ -668,13 +631,25 @@ krok_sprawdz() {
 	"$NAKLADKA" sprawdz
 }
 
-# Katalog wyjścia na drugim serwerze: pod jego katalogiem głównym, a gdy go nie ma — z jego żywych ustawień.
-# shellcheck disable=SC2016  # polecenie wykonuje powłoka drugiego serwera
-ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-services/danaco-diagnostic"; else '\
-'w=$(sudo -n /usr/bin/python3 -c "import json; print(json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")).get(\"wyjscie\") or \"\")" 2>/dev/null); '\
+# Zależności opcjonalne programu (pakiety systemowe, importowane leniwie — decyzja D-12): ich brak nie przerywa instalacji,
+# tylko wyłącza część funkcji, o czym instalator ostrzega.
+krok_zaleznosci() {
+	/usr/bin/python3 -c 'import cryptography' >/dev/null 2>&1 \
+		|| info "UWAGA: brak pakietu python3-cryptography: klucze dostępu, powiadomienia push, Search Console i Danaco Too nie będą działać."
+	/usr/bin/python3 -c 'import yaml' >/dev/null 2>&1 \
+		|| info "UWAGA: brak pakietu python3-yaml: pliki YAML będą zapisywane bez kontroli składni."
+}
+
+# Katalog wyjścia na innym serwerze: pod jego katalogiem głównym, a gdy go nie ma — z jego żywych ustawień (obie nazwy pliku w obu
+# katalogach sekretów, D-11). Przedrostek DANACO_DIAGNOSTIC_KORZEN jest pusty poza testem instalatora (ssh nie przenosi tej zmiennej).
+# shellcheck disable=SC2016  # polecenie wykonuje powłoka innego serwera
+ZDALNE_WYJSCIE='k=${DANACO_DIAGNOSTIC_KORZEN:-}/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k/danaco-services/danaco-diagnostic"; else '\
+'u=""; for d in /etc/danaco/secrets/danaco-diagnostic /etc/danaco/danaco-diagnostic; do for n in ustawienia.json settings.json; do '\
+'[ -n "$u" ] || [ ! -e "${DANACO_DIAGNOSTIC_KORZEN:-}$d/$n" ] || u=${DANACO_DIAGNOSTIC_KORZEN:-}$d/$n; done; done; '\
+'w=""; [ -z "$u" ] || w=$(sudo -n /usr/bin/python3 -c "import json, sys; print(json.load(open(sys.argv[1])).get(\"wyjscie\") or \"\")" "$u" 2>/dev/null); '\
 'echo "${w:-/danaco-services/danaco-diagnostic}"; fi'
 
-# Połączenie SSH idzie z konta admin (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.
+# Połączenie SSH idzie z konta $KONTO_SSH (danaco-official: tam jest alias innego serwera i klucz), także gdy instalator działa jako root.
 # Polecenie zdalne składa wołający, a wartości lokalne w nim zacytował przez printf %q.
 # shellcheck disable=SC2029
 ssh_zdalnie() {
@@ -690,7 +665,7 @@ ssh_zdalnie() {
 wdroz_zdalnie() {
 	local alias=$1 cel=$1 wyjscie_zdalne tymczasowy
 	if [[ "$cel" == *=* ]]; then alias=${cel%%=*}; cel=${cel#*=}; fi
-	# Drugi serwer ma własny katalog główny, więc katalog wyjścia ustala sam (tak jak instalator bez --wyjscie).
+	# Inny serwer ma własny katalog główny, więc katalog wyjścia ustala sam (tak jak instalator bez --wyjscie).
 	wyjscie_zdalne=$(ssh_zdalnie "$cel" "$ZDALNE_WYJSCIE")
 	case "$wyjscie_zdalne" in /?*) ;; *) blad "Nie udało się ustalić katalogu wyjścia na $alias." ;; esac
 	tymczasowy="$wyjscie_zdalne.nowe"
@@ -700,7 +675,7 @@ wdroz_zdalnie() {
 	q_alias=$(printf '%q' "$alias")
 	q_wersja=$(printf '%q' "${WERSJA:-nieznana}")
 	info "Wdrażam na $alias ($wyjscie_zdalne)."
-	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u admin 2>/dev/null || echo 0) -g \$(id -g admin 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
+	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o root -g root \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
 	local pliki=(app logs data README.md)
 	[ ! -d "$ZRODLO/diagnostic-config" ] || pliki+=(diagnostic-config)
 	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c "${pliki[@]}" \
@@ -771,6 +746,7 @@ case "$TRYB" in
 		fi
 		krok_przeniesienie
 		krok_synchronizacja
+		krok_zaleznosci
 		krok_prawa
 		krok_ustawienia
 		krok_klucz

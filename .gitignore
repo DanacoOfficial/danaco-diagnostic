@@ -1,40 +1,12 @@
+# Python i lint
 __pycache__/
 *.pyc
+.ruff_cache/
 
-# Uzupełnienie wg wzorca template-monorepo z danaco-config (F11.4, 14.10.2026)
+# Zależności Node pakietów zewnętrznych interfejsu (app/szablon/*/zrodlo/) i testów przeglądarkowych (app/testy/)
 node_modules/
-.pnpm-store/
-.venv/
-.venv-*/
-.danaco-venv/
-/target/
-/vendor/
-dist/
-/build/
-/out/
-.next/
-.turbo/
-coverage/
-*.log
-/releases/
-/environments/
-.env
-.env.*
-!.env.example
-!.env.przyklad
-_backups_env_*
-*.pem
-*.key
-*.p12
-*.pfx
-id_ed25519*
-id_rsa*
-.claude/worktrees/
-.idea/
-.vscode/
-*.swp
-.DS_Store
-# /data/ i /logs/ wzorca z wyjątkiem śledzonych opisów katalogów (README.md)
+
+# Dane i dzienniki działającej usługi: w repozytorium zostają tylko opisy katalogów (README.md)
 /data/*
 !/data/README.md
 !/data/kontrole/
@@ -42,3 +14,16 @@ id_rsa*
 !/data/kontrole/README.md
 /logs/*
 !/logs/README.md
+
+# Sekrety i klucze nie trafiają do repozytorium
+.env
+.env.*
+!.env.example
+!.env.przyklad
+*.pem
+*.key
+id_ed25519*
+id_rsa*
+
+# Katalogi robocze osobnych kopii repozytorium tworzonych przez Code CLI
+.claude/worktrees/

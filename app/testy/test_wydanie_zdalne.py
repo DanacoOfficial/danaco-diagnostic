@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from unittest import mock
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
-KATALOG_ZDALNY = "/danaco-nexus/danaco-cache/konta/admin/tmp/danaco-wydanie.AbC123"
+KATALOG_ZDALNY = "/danaco-nexus/danaco-cache/konta/danaco-official/tmp/danaco-wydanie.AbC123"
 
 
 def _wydanie(sciezka: Path = KATALOG_APLIKACJI / "danaco-diagnostic-wydanie"):
@@ -205,7 +205,7 @@ class TestKontroliProdukcjiIPowrotu(unittest.TestCase):
         with TemporaryDirectory() as katalog:
             w.WERSJE = Path(katalog)
             odpowiedzi_git = {"status": "", "rev-parse": "abc1234"}
-            with mock.patch.object(w, "git", side_effect=lambda *a: odpowiedzi_git.get(a[0], "")), mock.patch.object(w, "kontrola_interfejsu"), \
+            with mock.patch.object(w, "git", side_effect=lambda *a: odpowiedzi_git.get(a[0], "")), mock.patch.object(w, "kontrola_ruff"), mock.patch.object(w, "kontrola_interfejsu"), \
                     mock.patch.object(w, "testy_jednostkowe") as jednostkowe, mock.patch.object(w, "testy") as przegladarkowe, \
                     mock.patch.object(w, "utworz_wersje", return_value=Path(katalog) / "abc1234"), mock.patch.object(w, "staging", return_value=True) as staging, \
                     mock.patch.object(w, "rejestr", return_value=[{"wersja": "aaaaaaa", "produkcja_od": "2026-10-11T00:00:00Z"}]), mock.patch.object(w, "zapisz_rejestr") as zapis, \

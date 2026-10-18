@@ -130,6 +130,40 @@ class TestResolwera(unittest.TestCase):
         with self.assertRaises(BladDns):
             Resolwer(("127.0.0.1",), czas_s=0.2, port=milczacy.port).rozwiaz("przyklad.pl", "A")
 
+    def test_stare_wpisy_pamieci_podrecznej_sa_usuwane_przy_zapisie_nowego(self) -> None:
+        """Pamięć podręczna nie rośnie o każdą nową parę (nazwa, typ): wpisy starsze niż ważność znikają (A01-39)."""
+        serwer = self.serwer(lambda zapytanie, _: _odpowiedz(zapytanie, [(TYP_A, bytes([9, 9, 9, 9]))]))
+        zegar = FalszywyZegar(0.0)
+        resolwer = Resolwer(("127.0.0.1",), zegar=zegar, port=serwer.port)
+        for nazwa in ("a.przyklad.pl", "b.przyklad.pl", "c.przyklad.pl"):
+            resolwer.rozwiaz(nazwa, "A")
+        self.assertEqual(len(resolwer._podreczna), 3)
+        zegar.przesun(120)
+        resolwer.rozwiaz("d.przyklad.pl", "A")
+        self.assertEqual(list(resolwer._podreczna), [("d.przyklad.pl", "A")])
+
+    def test_odpowiedz_podrobiona_z_innego_adresu_nie_wyprzedza_prawdziwej(self) -> None:
+        """Odpowiedź UDP jest przyjmowana tylko od resolwera, któremu wysłano pytanie (A01-39)."""
+        prawdziwy = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        podszywacz = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.addCleanup(prawdziwy.close)
+        self.addCleanup(podszywacz.close)
+        prawdziwy.bind(("127.0.0.1", 0))
+        prawdziwy.settimeout(5)
+        try:
+            podszywacz.bind(("127.0.0.2", 0))
+        except OSError:
+            self.skipTest("Brak drugiego adresu pętli zwrotnej (127.0.0.2) do podrobienia nadawcy.")
+
+        def obsluz() -> None:
+            zapytanie, klient = prawdziwy.recvfrom(512)
+            podszywacz.sendto(_odpowiedz(zapytanie, [(TYP_A, bytes([6, 6, 6, 6]))]), klient)
+            prawdziwy.sendto(_odpowiedz(zapytanie, [(TYP_A, bytes([1, 1, 1, 1]))]), klient)
+        watek = threading.Thread(target=obsluz, daemon=True)
+        watek.start()
+        self.assertEqual(Resolwer(("127.0.0.1",), czas_s=2.0, port=prawdziwy.getsockname()[1]).rozwiaz("przyklad.pl", "A"), ["1.1.1.1"])
+        watek.join(5)
+
     def test_nazwa_z_petla_wskaznikow_nie_zawiesza_odczytu(self) -> None:
         with self.assertRaises(BladDns):
             _odczytaj_nazwe(b"\x00" * 12 + b"\xc0\x0c", 12)

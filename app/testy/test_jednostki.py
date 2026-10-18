@@ -82,3 +82,12 @@ class TestJednostek(unittest.TestCase):
         k, polecenia = self.kontekst([(0, "ActiveState=inactive\n")])
         jednostki.poczekaj_na_stan(k, "a.service", ("ActiveState",), lambda x: False, 0.0, 0.5, lambda s: None)
         self.assertEqual(len(polecenia), 1)
+
+    def test_niedodatni_odstep_miedzy_odczytami_jest_odrzucany(self) -> None:
+        """`odstep_s = 0` kończył się dzieleniem przez zero, ujemny dawał błędną liczbę odczytów (A01-38)."""
+        k, polecenia = self.kontekst([(0, "ActiveState=inactive\n")])
+        for odstep in (0, 0.0, -1.0):
+            with self.subTest(odstep=odstep):
+                with self.assertRaises(ValueError):
+                    jednostki.poczekaj_na_stan(k, "a.service", ("ActiveState",), lambda x: False, 3, odstep, lambda s: None)
+        self.assertEqual(polecenia, [])

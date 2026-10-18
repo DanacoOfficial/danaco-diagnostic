@@ -11,9 +11,9 @@ każdego serwera: /<serwer>/danaco-services/danaco-diagnostic/{app,data}, dzienn
   releases/rollback/  wydania.json: która wersja, kiedy i z jakim wynikiem testu była na produkcji
   environments/staging/  katalog roboczy próbnej usługi w czasie testu i wynik ostatniego testu (dziennik, zrzuty ekranu)
 
-Polecenia (konto danaco-official, dawne admin; instalacja i staging przez sudo):
+Polecenia (konto danaco-official; instalacja i staging przez sudo):
   danaco-diagnostic-wydanie wydaj [--bez-przegladarki | --bez-testow] [--wyjscie <katalog>]
-                                                         walidator interfejsu (zmiany od wersji z produkcji) → testy
+                                                         lint (ruff check app) → walidator interfejsu (zmiany od wersji z produkcji) → testy
                                                          jednostkowe → wersja → testy przeglądarkowe i staging
                                                          (równolegle, oba muszą przejść) → produkcja (z --wyjscie
                                                          usługa przechodzi do nowego katalogu na tym serwerze; drugi serwer
@@ -59,6 +59,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import socket
 import stat
 import subprocess
@@ -95,10 +96,12 @@ PROJEKT, WERSJE = _uklad_projektu(REPOZYTORIUM)
 PRZYWRACANIE = WERSJE / "rollback"
 STAGING = PROJEKT / "environments" / "staging"
 REJESTR = PRZYWRACANIE / "wydania.json"
-# Żywe ustawienia serwera: /etc/danaco/secrets/danaco-diagnostic, a na serwerze bez katalogu sekretów /etc/danaco/danaco-diagnostic.
-# Ścieżkę wybiera powłoka (root) danego serwera; kod Pythona dostaje ją jako sys.argv[1], a dalsze argumenty po niej.
-WYBOR_USTAWIEN = ('u=/etc/danaco/secrets/danaco-diagnostic/settings.json; '
-                  '[ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; exec /usr/bin/python3 -I -c "$0" "$u" "$@"')
+# Żywe ustawienia serwera: `ustawienia.json` (zapasowo `settings.json` z wcześniejszych instalacji) w /etc/danaco/secrets/danaco-diagnostic,
+# a na serwerze bez katalogu sekretów w /etc/danaco/danaco-diagnostic — ta sama reguła co `ustawienia.sciezka_ustawien()` i funkcja
+# `plik_ustawien` instalatora (D-11). Ścieżkę wybiera powłoka (root) danego serwera; kod Pythona dostaje ją jako sys.argv[1], a dalsze argumenty po niej.
+WYBOR_USTAWIEN = ('u=""; for k in /etc/danaco/secrets/danaco-diagnostic /etc/danaco/danaco-diagnostic; do '
+                  'for n in ustawienia.json settings.json; do [ -n "$u" ] || [ ! -e "$k/$n" ] || u=$k/$n; done; done; '
+                  '[ -n "$u" ] || u=/etc/danaco/secrets/danaco-diagnostic/ustawienia.json; exec /usr/bin/python3 -I -c "$0" "$u" "$@"')
 KATALOGI_POZA_WERSJAMI = {"rollback"}
 ZACHOWYWANE_WERSJE = 10
 PYTHON = "/usr/bin/python3"
@@ -270,6 +273,19 @@ def usun_stare_wersje() -> None:
 
 
 # --- testy, staging, produkcja -----------------------------------------------------------------
+
+def kontrola_ruff() -> None:
+    """Krok 0 wydania: `ruff check app` na drzewie repozytorium (reguły z `pyproject.toml`). Brak programu `ruff` na serwerze testów
+    albo zgłoszone błędy przerywają wydanie — to bramka, nie pominięcie (decyzja D-46)."""
+    info("Lint: ruff check app…")
+    program = shutil.which("ruff")
+    if program is None:
+        blad("Brak programu ruff na tym serwerze — wydanie przerwane (lint jest bramką wydania).")
+    wynik = subprocess.run([program, "check", str(REPOZYTORIUM / "app")], capture_output=True, text=True)
+    if wynik.returncode != 0:
+        print((wynik.stdout + wynik.stderr)[-8000:], file=sys.stderr)
+        blad("ruff zgłosił błędy w kodzie — wydanie przerwane.")
+
 
 def kontrola_interfejsu() -> None:
     """Walidator interfejsu z komponentów sprawdza zmiany od wersji z produkcji; naruszenie standardu blokuje wydanie."""
@@ -707,7 +723,7 @@ def odrzuc_wersje(katalog: Path, powod: str) -> None:
 # --- polecenia ------------------------------------------------------------------------------------
 
 def przygotuj_wersje(argumenty: argparse.Namespace) -> tuple[Path, str, str]:
-    """Kroki 1–4: walidator interfejsu, testy jednostkowe, wersja przyrostowa, testy przeglądarkowe i staging (oba muszą przejść).
+    """Krok 0 (lint ruff) i kroki 1–4: walidator interfejsu, testy jednostkowe, wersja przyrostowa, testy przeglądarkowe i staging (oba muszą przejść).
     Zwraca katalog wersji, jej nazwę i pełny commit; produkcji nie dotyka."""
     if getattr(argumenty, "require_main", False):
         wymagaj_main()
@@ -715,6 +731,7 @@ def przygotuj_wersje(argumenty: argparse.Namespace) -> tuple[Path, str, str]:
         blad("Repozytorium ma niezatwierdzone zmiany — najpierw commit.")
     commit = git("rev-parse", "HEAD")
     wersja = git("rev-parse", "--short", "HEAD")
+    kontrola_ruff()
     kontrola_interfejsu()
     if not argumenty.bez_testow:
         testy_jednostkowe()
@@ -849,7 +866,8 @@ def lista(_: argparse.Namespace) -> None:
         print(f"{znak} {wpis['wersja']:<10} {jest:<9} {opis}{cofniecie}")
 
 
-def main() -> None:
+def zbuduj_parser() -> argparse.ArgumentParser:
+    """Parser podpoleceń (osobno od `main`, żeby test kontraktowy `testy/kontraktowe/test_narzedzia.py` czytał listę podpoleceń i opcji z kodu)."""
     parser = argparse.ArgumentParser(prog="danaco-diagnostic-wydanie", description="Wydania danaco-diagnostic: wersje, staging, produkcja, cofnięcie.")
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
     p = polecenia.add_parser("wydaj", help="testy jednostkowe → wersja → testy przeglądarkowe i staging → produkcja → kontrola produkcji i powrót przy błędzie")
@@ -887,9 +905,13 @@ def main() -> None:
     p = polecenia.add_parser("lista", help="wersje i produkcja")
     p.set_defaults(funkcja=lista)
     polecenia.add_parser("opisz", help="odświeża wykaz w releases/README.md").set_defaults(funkcja=lambda _: opisz_wersje())
-    argumenty = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    argumenty = zbuduj_parser().parse_args()
     if os.geteuid() == 0:
-        blad("Uruchamiaj z konta danaco-official (dawne admin; sudo jest wołane tam, gdzie trzeba).")
+        blad("Uruchamiaj z konta danaco-official (sudo jest wołane tam, gdzie trzeba).")
     argumenty.funkcja(argumenty)
 
 

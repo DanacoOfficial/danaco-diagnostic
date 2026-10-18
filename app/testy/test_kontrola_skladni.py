@@ -38,7 +38,7 @@ class TestKontroliSkladni(unittest.TestCase):
         with mock.patch.dict("sys.modules", {"yaml": None}):
             wynik = k.sprawdz("a.yaml", b"a: [")
         self.assertTrue(wynik["ok"])
-        self.assertIn("biblioteki YAML", wynik["pominieta"])
+        self.assertEqual(wynik["pominieta"], "Plik YAML bez kontroli składni (brak pakietu python3-yaml).")
 
     def test_toml(self) -> None:
         self.assertTrue(k.sprawdz("a.toml", b'[a]\nb = "c"\n')["ok"])
@@ -56,6 +56,21 @@ class TestKontroliSkladni(unittest.TestCase):
             k.sprawdz("a.py", b"import os\nos.system('echo x')\n")
         wykonaj.assert_not_called()
         oblicz.assert_not_called()
+
+    def test_przedrostek_powloki_jest_zdejmowany_tylko_z_poczatku_wiersza(self) -> None:
+        """`.replace("bash: ", "")` psuło ścieżkę interpretera w komunikacie (`/usr/bin/bash: line 1` → `/usr/bin/line 1`) — A04-14."""
+        przypadki = [
+            ("bash: line 3: syntax error near unexpected token `fi'", "line 3: syntax error near unexpected token `fi'"),
+            ("/usr/bin/bash: line 1: unexpected EOF", "line 1: unexpected EOF"),
+            ("sh: 3: Syntax error: \"(\" unexpected", "3: Syntax error: \"(\" unexpected"),
+            ("/bin/dash: 2: Syntax error: end of file unexpected", "2: Syntax error: end of file unexpected"),
+            ("bash: line 2: a\nbash: line 5: b", "line 2: a\nline 5: b"),
+            ("line 3: /home/x/bash: nie ma takiego pliku", "line 3: /home/x/bash: nie ma takiego pliku"),
+            ("komunikat bez przedrostka", "komunikat bez przedrostka"),
+        ]
+        for opis, oczekiwany in przypadki:
+            with self.subTest(opis=opis):
+                self.assertEqual(k.bez_przedrostka_powloki(opis), oczekiwany)
 
     def test_skrypty_bash_i_sh(self) -> None:
         self.assertTrue(k.sprawdz("a.sh", b"#!/bin/bash\nif true; then echo ok; fi\n")["ok"])

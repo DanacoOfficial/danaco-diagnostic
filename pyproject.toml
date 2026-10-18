@@ -1,0 +1,38 @@
+# Konfiguracja projektu danaco-diagnostic: metadane i reguły lintera (ruff czyta ten plik z korzenia repozytorium;
+# wcześniej leżały w `ruff.toml`). Instalator nie kopiuje tego pliku na serwer — program działa bez niego.
+[project]
+name = "danaco-diagnostic"
+description = "Usługa diagnostyki serwerów Danaco: stan serwera, API HTTP, strona, naprawy, pliki, asystent."
+requires-python = ">=3.13"
+# Program działa wyłącznie na bibliotece standardowej Pythona (/usr/bin/python3 serwera). Zależności opcjonalne są pakietami
+# systemowymi, importowanymi leniwie i sprawdzanymi przez instalator (ostrzeżenie, nie błąd):
+#   python3-cryptography — klucze dostępu (WebAuthn), powiadomienia push, Search Console, Danaco Too;
+#   python3-yaml — kontrola składni plików YAML przed zapisem.
+dependencies = []
+
+[tool.ruff]
+line-length = 130
+# Lint obejmuje kod programu, narzędzia instalacji i wydań (skrypty bez rozszerzenia) oraz testy.
+extend-include = ["app/danaco-diagnostic-wydanie", "app/danaco-diagnostic-release-job"]
+
+[tool.ruff.lint]
+# Reguły, do których odwołują się komentarze `noqa` w kodzie (szerokie except, błędy wzorców, kolejność importów,
+# nazwy argumentów metod); RUF100 pilnuje, żeby nie zostawały zbędne `noqa`. Długość wiersza (E501) wchodzi dopiero
+# w fali 3 razem z zawinięciem wierszy (decyzja D-13).
+select = ["E4", "E7", "E9", "F", "BLE", "B", "E402", "N805", "RUF100"]
+# Złożoność funkcji (C901) i liczba instrukcji (PLR0915) nie są jeszcze w `select`: progi są zapisane, a bramka wchodzi
+# od fali 3 razem z listą wyjątków i terminami podziału (decyzja D-08).
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-statements = 60
+
+[tool.ruff.lint.per-file-ignores]
+# Atrapy w testach naśladują sygnatury cudzych klas, więc nazwa pierwszego argumentu metody nie zawsze brzmi `self`.
+"app/testy/**" = ["N805"]
+
+[tool.ruff.format]
+# Styl domyślny ruff; jednorazowe `ruff format` całego repozytorium jest zadaniem fali 3 (decyzja D-13).
+quote-style = "double"

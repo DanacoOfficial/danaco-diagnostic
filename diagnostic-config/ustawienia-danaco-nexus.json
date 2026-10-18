@@ -8,9 +8,9 @@
   "adresy_strony": ["http://127.0.0.1:9180", "http://10.77.0.2:9180", "http://10.77.0.1:9180"],
   "sasiedzi": [
     {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server", "ssh_konto": "danaco-diagnostic-remote"},
-    {"serwer": "danaco-system", "adresy": [], "ssh": "danaco-system", "ssh_konto": "admin", "wylaczony": true},
-    {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": true},
-    {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "admin", "wylaczony": true}
+    {"serwer": "danaco-system", "adresy": [], "ssh": "danaco-system", "ssh_konto": "danaco-official", "wylaczony": true},
+    {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": true},
+    {"serwer": "danaco-data", "adresy": [], "ssh": "danaco-data", "ssh_konto": "danaco-official", "wylaczony": true}
   ],
   "haslo_modul": null,
   "srodowiska_kod": "/danaco-nexus/danaco-services/vm-broker",

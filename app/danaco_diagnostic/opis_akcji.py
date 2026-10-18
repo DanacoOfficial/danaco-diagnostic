@@ -1,16 +1,6 @@
-"""Opis akcji dla okna potwierdzenia, wspólny dla obszarów zarządzania serwerem."""
+"""Alias zgodności: moduł przeniesiony do `rdzen/opis_akcji.py` (etap 1 migracji)."""
+import sys as _sys
 
-from typing import NamedTuple
+from .rdzen import opis_akcji as _modul
 
-
-class OpisAkcji(NamedTuple):
-    opis: str
-    ostrzezenia: list[str]
-    ryzyko: str
-    ryzyko_powod: str
-    odwracalne: str
-    cofniecie: str
-    szczegoly: list[tuple[str, str]]
-    krytyczne: str | None = None
-    # Zmiana dotyka straży krytycznej: wykonanie wymaga ponownego podania hasła Danaco Official także w zalogowanej sesji (np. edytor hooków).
-    wymaga_hasla: bool = False
+_sys.modules[__name__] = _modul
