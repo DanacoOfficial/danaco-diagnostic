@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from unittest import mock
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
-KATALOG_ZDALNY = "/danaco-nexus/danaco-cache/konta/admin/tmp/danaco-wydanie.AbC123"
+KATALOG_ZDALNY = "/danaco-nexus/danaco-cache/konta/danaco-official/tmp/danaco-wydanie.AbC123"
 
 
 def _wydanie(sciezka: Path = KATALOG_APLIKACJI / "danaco-diagnostic-wydanie"):

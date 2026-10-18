@@ -58,11 +58,11 @@ def ustawienia_probne(katalog: Path, **nadpisania: Any) -> Ustawienia:
     asystent = dane.get("asystent")
     if isinstance(asystent, dict) and asystent.get("wlaczony") and "uzytkownik" not in asystent:
         # Konto asystenta nie ma wartości domyślnej w programie (ustawia je ekran Dostępy); testy podają konto próbne jawnie.
-        dane["asystent"] = {**asystent, "uzytkownik": "admin"}
+        dane["asystent"] = {**asystent, "uzytkownik": konta_systemowe.KONTO_ASYSTENTA}
     return z_slownika(dane)
 
 
-def polecenie_miejsca_probne(katalog_miejsca: Path, program: Path, konto: str = "admin", cleanup_dni: int = 30) -> dict[str, Any]:
+def polecenie_miejsca_probne(katalog_miejsca: Path, program: Path, konto: str = konta_systemowe.KONTO_ASYSTENTA, cleanup_dni: int = 30) -> dict[str, Any]:
     """Wynik `danaco-code-cli polecenie diagnostic/asystent` w kształcie konfiguracji złożonej profilu `asystent-aplikacji` (z plikiem ustawień miejsca)."""
     katalog_miejsca.mkdir(parents=True, exist_ok=True)
     (katalog_miejsca / "ustawienia.json").write_text(json.dumps({"permissions": {"defaultMode": "bypassPermissions"}, "autoMemoryEnabled": False,
@@ -234,8 +234,12 @@ class PrzypadekZKatalogiem(unittest.TestCase):
             except OSError:
                 pass
         os.chmod(self.katalog, 0o700)
-        # Konto `admin` z ustawień próbnych nie istnieje na maszynie testów: jego wpis jest udawany (UID/GID procesu, dom w katalogu testu).
-        self.addCleanup(konta_systemowe.udawaj_brakujace_konto(konta_systemowe.KONTO_PROBNE, self.katalog / "dom-admin").close)
+        # Konta Danaco z ustawień i danych próbnych (właściciel, asystent panelu, agent) nie istnieją na maszynie testów: ich wpisy są udawane
+        # (UID/GID procesu, katalogi domowe w osobnym katalogu tymczasowym, żeby nie zaśmiecać katalogu testu).
+        domy = tempfile.TemporaryDirectory(prefix="diag-domy-", dir=os.environ.get("TMPDIR") or None)
+        self.addCleanup(domy.cleanup)
+        self.domy_kont = Path(domy.name)
+        self.addCleanup(konta_systemowe.udawaj_brakujace_konta(korzen_domow=self.domy_kont).close)
         # Testy nie mają prawa zapisu w korzeniach prawdziwych montowań, więc prywatny katalog roboczy kopii zakłada się w katalogu testu.
         zalozenie = mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow",
                                side_effect=lambda rzeczywisty, _urzadzenie: str(self.katalog) if rzeczywisty.startswith(str(self.katalog)) else None)

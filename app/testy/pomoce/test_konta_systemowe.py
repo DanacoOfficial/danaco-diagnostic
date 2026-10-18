@@ -1,4 +1,4 @@
-"""Atrapa konta systemowego z `pomoce/konta_systemowe.py`: wpis konta bez `/etc/passwd`, inne konta bez zmian, konto istniejące nie zasłaniane."""
+"""Atrapa kont systemowych z `pomoce/konta_systemowe.py`: wpisy kont Danaco bez `/etc/passwd`, inne konta bez zmian, konta istniejące nie zasłaniane."""
 
 import grp
 import os
@@ -23,18 +23,41 @@ class TestAtrapyKonta(PrzypadekZKatalogiem):
             pwd.getpwnam("konto-ktorego-nie-ma")
 
     def test_konto_istniejace_nie_jest_zaslaniane(self) -> None:
-        with konta_systemowe.udawaj_brakujace_konto("root", self.katalog / "dom-root"):
+        with konta_systemowe.udawaj_brakujace_konta(["root"], self.katalog / "domy"):
             self.assertEqual(pwd.getpwnam("root").pw_dir, "/root")
-        self.assertFalse((self.katalog / "dom-root").exists())
+        self.assertFalse((self.katalog / "domy").exists())
 
-    def test_podstawa_przypadkow_udaje_konto_probne(self) -> None:
-        wpis = pwd.getpwnam(konta_systemowe.KONTO_PROBNE)
-        if not konta_systemowe.konto_istnieje(konta_systemowe.KONTO_PROBNE):
-            self.skipTest(f"konto {konta_systemowe.KONTO_PROBNE} istnieje w systemie")
-        self.assertEqual(wpis.pw_name, konta_systemowe.KONTO_PROBNE)
+    def test_wiele_kont_dostaje_domy_pod_wspolnym_korzeniem(self) -> None:
+        nazwy = ("konto-a-ktorego-nie-ma", "konto-b-ktorego-nie-ma")
+        with konta_systemowe.udawaj_brakujace_konta(nazwy, self.katalog / "domy"):
+            for nazwa in nazwy:
+                self.assertEqual(pwd.getpwnam(nazwa).pw_dir, str(self.katalog / "domy" / nazwa))
+                self.assertTrue((self.katalog / "domy" / nazwa).is_dir())
+                self.assertEqual(grp.getgrnam(nazwa).gr_name, nazwa)
+        for nazwa in nazwy:
+            with self.assertRaises(KeyError):
+                pwd.getpwnam(nazwa)
+
+    def test_podstawa_przypadkow_udaje_konta_danaco_poza_katalogiem_testu(self) -> None:
+        for nazwa in konta_systemowe.KONTA_PROBNE:
+            with self.subTest(konto=nazwa):
+                wpis = pwd.getpwnam(nazwa)
+                self.assertEqual(wpis.pw_name, nazwa)
+                self.assertEqual(grp.getgrnam(nazwa).gr_name, nazwa)
+                # Konto istniejące w systemie (serwer testów) zostaje prawdziwe; udawane ma dom w katalogu domów kont.
+                if wpis.pw_dir.startswith(str(self.domy_kont)):
+                    self.assertEqual(wpis.pw_dir, str(self.domy_kont / nazwa))
+                    self.assertTrue((self.domy_kont / nazwa).is_dir())
+        # Katalog testu zostaje pusty: domy kont leżą obok niego.
+        self.assertEqual(list(self.katalog.iterdir()), [])
+
+    def test_kont_uzytkownikow_jest_trzy_a_nazwa_programu_nie_jest_kontem(self) -> None:
+        self.assertEqual(konta_systemowe.KONTA_PROBNE, ("danaco-official", "danaco-diagnostic-agent", "danaco-agent"))
+        self.assertEqual(konta_systemowe.KONTO_PROBNE, konta_systemowe.KONTO_ASYSTENTA)
+        self.assertNotIn("danaco-diagnostic", konta_systemowe.KONTA_PROBNE)
 
 
 class TestBezAtrapy(unittest.TestCase):
-    def test_poza_podstawa_przypadkow_konto_probne_nie_jest_udawane(self) -> None:
+    def test_poza_podstawa_przypadkow_konta_nie_sa_udawane(self) -> None:
         self.assertEqual(konta_systemowe.konto_istnieje("root"), True)
         self.assertEqual(konta_systemowe.konto_istnieje("konto-ktorego-nie-ma"), False)

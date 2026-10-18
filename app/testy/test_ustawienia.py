@@ -52,10 +52,10 @@ class TestUstawien(PrzypadekZKatalogiem):
     def test_sasiedzi_i_adresy(self) -> None:
         u = z_slownika({
             **MINIMALNE, "adresy_strony": ["http://127.0.0.1:8960/"],
-            "sasiedzi": [{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}],
+            "sasiedzi": [{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}],
         })
         self.assertEqual(u.adresy_strony, ("http://127.0.0.1:8960",))
-        self.assertEqual(u.sasiad("danaco-server").ssh_konto, "admin")
+        self.assertEqual(u.sasiad("danaco-server").ssh_konto, "danaco-official")
         self.assertIsNone(u.sasiad("brak"))
 
     def test_zarzadzanie_poczta_z_wartosciami_domyslnymi_i_walidacja(self) -> None:
@@ -231,7 +231,7 @@ class TestUstawien(PrzypadekZKatalogiem):
 
 
 class TestFfmpegSerwer(unittest.TestCase):
-    NEXUS = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+    NEXUS = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "danaco-official"}
 
     def ustaw(self, ffmpeg_serwer: object, sasiedzi: list[dict] | None = None):
         return z_slownika({**MINIMALNE, "sasiedzi": [self.NEXUS] if sasiedzi is None else sasiedzi, "asystent": {"mowa": {"ffmpeg_serwer": ffmpeg_serwer}}})
@@ -255,7 +255,7 @@ class TestFfmpegSerwer(unittest.TestCase):
 
 
 class TestSerweraMowyLokalnej(unittest.TestCase):
-    NEXUS = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+    NEXUS = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "danaco-official"}
 
     def ustaw(self, mowa_serwer: object, sasiedzi: list[dict] | None = None):
         return z_slownika({**MINIMALNE, "sasiedzi": [self.NEXUS] if sasiedzi is None else sasiedzi, "asystent": {"mowa": {"mowa_serwer": mowa_serwer}}})

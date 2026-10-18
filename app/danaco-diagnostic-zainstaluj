@@ -285,7 +285,7 @@ krok_synchronizacja() {
 		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/data"
 		utworz_katalog_logow
 		# app/pomiar/o.js jedzie razem z app/ (prawa 0755/0644 z tej linii i z krok_prawa): Caddy obu serwerów podaje go witrynom
-		# jako własny użytkownik (nexus: caddy, server: admin), więc plik musi być czytelny dla wszystkich.
+		# jako własny użytkownik (na każdym serwerze inny), więc plik musi być czytelny dla wszystkich.
 		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
 		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' --exclude='/diagnostic-config' "$ZRODLO/app/" "$WYJSCIE/app/"
 		install -d -m 0755 "$WYJSCIE/app/diagnostic-config"
