@@ -32,6 +32,15 @@ MAKS_ROZMIAR_PLIKU_ZLOZONEGO_B = 512 * 1024
 MAKS_LINII_ROZNIC = 400
 
 
+def _magazyn_probny(u: Ustawienia, korzen: Path) -> Path:
+    """Pusty magazyn próbny z przypięciami programów serwera (dowiązania do wersji produkcji i staging)."""
+    magazyn = korzen / "magazyn"
+    (magazyn / "bin").mkdir(parents=True)
+    for nazwa_programu, zrodlo in etapy.dowiazania_programow(u.danaco_config.magazyn):
+        (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
+    return magazyn
+
+
 @contextlib.contextmanager
 def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | None], zewnetrzne: dict[str, str | None] | None = None,
              uklad: str | None = None) -> Iterator[tuple[Path, Path]]:
@@ -71,41 +80,31 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
                 (kopia / wpis.name).symlink_to(wpis)
             for sciezka, tresc in pliki.items():
                 _zapisz_plik_kandydata(konta_kopii / konto, repozytorium.parent / git_zapis.KATALOG_KONT / konto, sciezka, tresc)
-            for sciezka, tresc in (zewnetrzne or {}).items():
-                _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
-            magazyn = korzen / "magazyn"
-            (magazyn / "bin").mkdir(parents=True)
-            for nazwa_programu, zrodlo in etapy.dowiazania_programow(u.danaco_config.magazyn):
-                (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
-            yield kopia, magazyn
-            return
-        if uklad == UKLAD_NOWY:
-            projekt_dir = f"danaco-{czlon_katalogu(projekt)}-config"
-        elif uklad == UKLAD_DAWNY:
-            projekt_dir = f"danaco-{czlon_katalogu(projekt)}"
         else:
-            projekt_dir = katalog_miejsca(u, projekt, miejsce).parent.name
-        for wpis in repozytorium.iterdir():
-            if wpis.name != projekt_dir:
-                (kopia / wpis.name).symlink_to(wpis)
-                continue
-            (kopia / wpis.name).mkdir()
-            for miejsce_wpis in wpis.iterdir():
-                if miejsce_wpis.name == miejsce:
-                    shutil.copytree(miejsce_wpis, kopia / wpis.name / miejsce, symlinks=True)
-                else:
-                    (kopia / wpis.name / miejsce_wpis.name).symlink_to(miejsce_wpis)
-        cel = kopia / projekt_dir / miejsce
-        cel.mkdir(parents=True, exist_ok=True)
-        for sciezka, tresc in pliki.items():
-            _zapisz_plik_kandydata(cel, repozytorium / projekt_dir / miejsce, sciezka, tresc)
+            if uklad == UKLAD_NOWY:
+                projekt_dir = f"danaco-{czlon_katalogu(projekt)}-config"
+            elif uklad == UKLAD_DAWNY:
+                projekt_dir = f"danaco-{czlon_katalogu(projekt)}"
+            else:
+                projekt_dir = katalog_miejsca(u, projekt, miejsce).parent.name
+            for wpis in repozytorium.iterdir():
+                if wpis.name != projekt_dir:
+                    (kopia / wpis.name).symlink_to(wpis)
+                    continue
+                (kopia / wpis.name).mkdir()
+                for miejsce_wpis in wpis.iterdir():
+                    if miejsce_wpis.name == miejsce:
+                        shutil.copytree(miejsce_wpis, kopia / wpis.name / miejsce, symlinks=True)
+                    else:
+                        (kopia / wpis.name / miejsce_wpis.name).symlink_to(miejsce_wpis)
+            cel = kopia / projekt_dir / miejsce
+            cel.mkdir(parents=True, exist_ok=True)
+            for sciezka, tresc in pliki.items():
+                _zapisz_plik_kandydata(cel, repozytorium / projekt_dir / miejsce, sciezka, tresc)
+        # Część wspólna obu układów: pliki kandydata w sąsiednich repozytoriach i magazyn próbny.
         for sciezka, tresc in (zewnetrzne or {}).items():
             _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
-        magazyn = korzen / "magazyn"
-        (magazyn / "bin").mkdir(parents=True)
-        for nazwa_programu, zrodlo in etapy.dowiazania_programow(u.danaco_config.magazyn):
-            (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
-        yield kopia, magazyn
+        yield kopia, _magazyn_probny(u, korzen)
 
 
 def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str | None) -> None:
