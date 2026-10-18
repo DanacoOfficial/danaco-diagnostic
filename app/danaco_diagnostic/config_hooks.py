@@ -92,7 +92,7 @@ POWODY_USUNIECIA = {"wysokie": "usunięcie straży krytycznej albo blokady bez z
 # --- zdarzenia, schemat, rejestracje --------------------------------------------------------------------------------------------
 
 
-def events(u: Ustawienia) -> list[dict[str, Any]]:
+def zdarzenia(u: Ustawienia) -> list[dict[str, Any]]:
     """Zdarzenia hooków z pliku `hooki-zdarzenia.tsv` (nazwa i informacja, czy zdarzenie może blokować); bez pliku lista rezerwowa tych samych 33 nazw."""
     plik = u.danaco_config.korzen / PLIK_ZDARZEN
     try:
@@ -107,7 +107,7 @@ def events(u: Ustawienia) -> list[dict[str, Any]]:
     return wynik or [{"nazwa": n, "blokuje": False} for n in ZDARZENIA_REZERWOWE]
 
 
-def schema(u: Ustawienia) -> dict[str, Any]:
+def schemat(u: Ustawienia) -> dict[str, Any]:
     """Schemat reguł: plik z `danaco-config`, a gdy go tam jeszcze nie ma, kopia z repozytorium panelu; znacznik listy zdarzeń zastępują nazwy z pliku zdarzeń."""
     kandydaci = [u.danaco_config.korzen / PLIK_SCHEMATU, costs.plik_startowy(KOPIA_SCHEMATU)]
     for plik in kandydaci:
@@ -115,12 +115,12 @@ def schema(u: Ustawienia) -> dict[str, Any]:
             wynik = json.loads(plik.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        wynik["$defs"]["event"] = {"enum": [e["nazwa"] for e in events(u)]}
+        wynik["$defs"]["event"] = {"enum": [e["nazwa"] for e in zdarzenia(u)]}
         return wynik
     raise BladAkcji("walidator-niedostepny", "Brak schematu reguł hooków (hook-rules.schema.json) w repozytorium konfiguracji i w programie.")
 
 
-def registrations(u: Ustawienia) -> dict[str, int]:
+def rejestracje(u: Ustawienia) -> dict[str, int]:
     """Zdarzenia, dla których polityka zarządzana tego serwera rejestruje program reguł (`danaco-work-hook` albo dotychczasowy `danaco-praca-hook`),
     z najkrótszym limitem czasu (sekundy)."""
     plik = u.danaco_config.korzen / "danaco-code-cli-config" / "managed" / u.serwer / "managed-settings.json"
@@ -168,10 +168,10 @@ def _sciezka_dziecka(sciezka: str, klucz: Any) -> str:
     return f"{sciezka}[{klucz}]" if isinstance(klucz, int) else (f"{sciezka}.{klucz}" if sciezka else str(klucz))
 
 
-def validate_schema(wartosc: Any, definicja: dict[str, Any], korzen: dict[str, Any], sciezka: str = "") -> list[dict[str, str]]:
+def sprawdz_schemat(wartosc: Any, definicja: dict[str, Any], korzen: dict[str, Any], sciezka: str = "") -> list[dict[str, str]]:
     """Błędy wartości względem schematu: lista `{path, message}` (komunikaty po polsku). Obsługuje słowa kluczowe użyte w `hook-rules.schema.json`."""
     if "$ref" in definicja:
-        return validate_schema(wartosc, _odsylacz(korzen, definicja["$ref"]), korzen, sciezka)
+        return sprawdz_schemat(wartosc, _odsylacz(korzen, definicja["$ref"]), korzen, sciezka)
     bledy: list[dict[str, str]] = []
 
     def blad(tekst: str) -> None:
@@ -206,7 +206,7 @@ def validate_schema(wartosc: Any, definicja: dict[str, Any], korzen: dict[str, A
             blad("Pozycje listy muszą być różne.")
         if "items" in definicja:
             for i, element in enumerate(wartosc):
-                bledy += validate_schema(element, definicja["items"], korzen, _sciezka_dziecka(sciezka, i))
+                bledy += sprawdz_schemat(element, definicja["items"], korzen, _sciezka_dziecka(sciezka, i))
     if isinstance(wartosc, dict):
         for wymagane in definicja.get("required", []):
             if wymagane not in wartosc:
@@ -214,26 +214,26 @@ def validate_schema(wartosc: Any, definicja: dict[str, Any], korzen: dict[str, A
         wlasciwosci = definicja.get("properties", {})
         for klucz, element in wartosc.items():
             if klucz in wlasciwosci:
-                bledy += validate_schema(element, wlasciwosci[klucz], korzen, _sciezka_dziecka(sciezka, klucz))
+                bledy += sprawdz_schemat(element, wlasciwosci[klucz], korzen, _sciezka_dziecka(sciezka, klucz))
             elif definicja.get("additionalProperties") is False:
                 bledy.append({"path": _sciezka_dziecka(sciezka, klucz), "message": "Nieznane pole."})
     if "oneOf" in definicja:
-        wyniki = [validate_schema(wartosc, galaz, korzen, sciezka) for galaz in definicja["oneOf"]]
+        wyniki = [sprawdz_schemat(wartosc, galaz, korzen, sciezka) for galaz in definicja["oneOf"]]
         pasujace = [w for w in wyniki if not w]
         if len(pasujace) != 1:
             typ_wartosci = wartosc.get("type") if isinstance(wartosc, dict) else None
             trafiona = next((w for g, w in zip(definicja["oneOf"], wyniki, strict=True) if g.get("properties", {}).get("type", {}).get("const") == typ_wartosci), None)
             bledy += trafiona if trafiona else [{"path": sciezka or "(dokument)", "message": "Wartość nie pasuje do żadnego z dozwolonych wariantów."}]
     for podschemat in definicja.get("allOf", []):
-        if "if" in podschemat and not validate_schema(wartosc, podschemat["if"], korzen, sciezka) and "then" in podschemat:
-            bledy += validate_schema(wartosc, podschemat["then"], korzen, sciezka)
+        if "if" in podschemat and not sprawdz_schemat(wartosc, podschemat["if"], korzen, sciezka) and "then" in podschemat:
+            bledy += sprawdz_schemat(wartosc, podschemat["then"], korzen, sciezka)
     return bledy
 
 
 # --- model reguły ------------------------------------------------------------------------------------------------------------
 
 
-def normalize_rule(regula: dict[str, Any]) -> dict[str, Any]:
+def znormalizuj_regule(regula: dict[str, Any]) -> dict[str, Any]:
     """Reguła z kluczami w stałej kolejności (stabilne różnice w repozytorium); nieznane klucze zostają na końcu, żeby schemat je odrzucił."""
     kopia = copy.deepcopy(regula)
     wynik = {k: kopia[k] for k in KOLEJNOSC_KLUCZY if k in kopia}
@@ -288,7 +288,7 @@ def _sprawdz_reguly(dokument: dict[str, Any], rejestracje: dict[str, int]) -> tu
             if dostepne is not None and limit > dostepne - MARGINES_CZASU_S:
                 blad("action.timeout_s", f"Limit czasu {limit} s przekracza limit hooka dla {zdarzenie} pomniejszony o {MARGINES_CZASU_S} s ({max(dostepne - MARGINES_CZASU_S, 0)} s).")
         if typ in ("block", "ask"):
-            for powod in protected_targets(regula):
+            for powod in cele_chronione(regula):
                 blad("pattern", powod)
         if regula.get("state") == "enabled" and isinstance(zdarzenie, str) and zdarzenie not in rejestracje:
             ostrzezenia.append(f"Reguła {rid or i}: zdarzenie {zdarzenie} nie jest zarejestrowane dla {POLECENIE_HOOKA} na tym serwerze; plik potrzeb poprosi o rejestrację.")
@@ -345,7 +345,7 @@ def _dopasuj_proste(regula: dict[str, Any], zdarzenie: dict[str, Any]) -> bool:
     return trafia != bool(wzorzec.get("negate"))
 
 
-def protected_targets(regula: dict[str, Any]) -> list[str]:
+def cele_chronione(regula: dict[str, Any]) -> list[str]:
     """Powody, dla których reguła `block`/`ask` obejmuje cele nieblokowalne: wymienia je w wzorcu albo obejmuje któreś ze zdarzeń syntetycznych (np. blokada bez zawężenia)."""
     powody: list[str] = []
     for wartosc in _wartosci_wzorca(regula):
@@ -365,13 +365,13 @@ def protected_targets(regula: dict[str, Any]) -> list[str]:
 # --- odczyt, ryzyko, potrzeby, różnice --------------------------------------------------------------------------------------------
 
 
-def read_document(u: Ustawienia) -> dict[str, Any]:
+def wczytaj_dokument(u: Ustawienia) -> dict[str, Any]:
     """Dokument reguł z repozytorium (brak pliku = pusty dokument); uszkodzony plik to odmowa, a nie ciche domyślne."""
     dane = z.czytaj_obiekt_json(u, PLIK_REGUL)
     return dane if dane else {"format": 1, "rules": []}
 
 
-def runtime_state(u: Ustawienia) -> dict[str, Any]:
+def stan_wykonania(u: Ustawienia) -> dict[str, Any]:
     """Stan wykonania z `danaco-cache/system/hook-rules/`: liczniki, reguły wyłączone samoczynnie i wyłącznik awaryjny (brak plików = puste wartości)."""
 
     def wczytaj(nazwa: str, domyslna: Any) -> Any:
@@ -387,7 +387,7 @@ def runtime_state(u: Ustawienia) -> dict[str, Any]:
             "kill_switch": {"active": bool(wylacznik.get("active")), "since": wylacznik.get("since"), "by": wylacznik.get("by")} if isinstance(wylacznik, dict) else {"active": False}}
 
 
-def risk(regula: dict[str, Any]) -> str:
+def ryzyko(regula: dict[str, Any]) -> str:
     """Ryzyko reguły: wysokie — `block` bez zawężenia do narzędzia albo `criticality: guard`; średnie — pozostałe `block`/`ask`; niskie — reszta."""
     typ = (regula.get("action") or {}).get("type")
     if regula.get("criticality") == "guard" or (typ == "block" and not regula.get("tool")):
@@ -398,15 +398,15 @@ def risk(regula: dict[str, Any]) -> str:
 def ryzyko_zmiany(zmienione: list[dict[str, Any]], usuniete: list[dict[str, Any]]) -> dict[str, str]:
     """Ryzyko całej zmiany: najwyższe z ryzyk reguł nowych i zmienionych oraz reguł usuniętych (usunięty `block`/`ask` to co najmniej „średnie”, bo zdejmuje
     ochronę); powód pochodzi od reguły, która wyznacza poziom. Bez reguł blokujących w zmianie ryzyko jest niskie."""
-    kandydaci = [(risk(r), POWODY_RYZYKA) for r in zmienione]
-    kandydaci += [(risk(r), POWODY_USUNIECIA) for r in usuniete if (r.get("action") or {}).get("type") in ("block", "ask")]
+    kandydaci = [(ryzyko(r), POWODY_RYZYKA) for r in zmienione]
+    kandydaci += [(ryzyko(r), POWODY_USUNIECIA) for r in usuniete if (r.get("action") or {}).get("type") in ("block", "ask")]
     if not kandydaci:
         return {"poziom": "niskie", "powod": POWODY_RYZYKA["niskie"]}
     poziom, powody = max(kandydaci, key=lambda para: OCENY_RYZYKA[para[0]])
     return {"poziom": poziom, "powod": powody[poziom]}
 
 
-def needs(dokument: dict[str, Any], rejestracje: dict[str, int]) -> dict[str, Any]:
+def potrzeby(dokument: dict[str, Any], rejestracje: dict[str, int]) -> dict[str, Any]:
     """Plik potrzeb: zdarzenia aktywnych reguł, których nie obsługuje zarejestrowany hook, z trybem `reguly` i najmniejszym limitem czasu (limit akcji + 3 s, nie mniej niż 10 s)."""
     zdarzenia: dict[str, dict[str, Any]] = {}
     for regula in dokument.get("rules", []):
@@ -428,7 +428,7 @@ def _pokaz(wartosc: Any) -> Any:
     return wartosc if isinstance(wartosc, (str, int, float, bool)) or wartosc is None else json.dumps(wartosc, ensure_ascii=False, sort_keys=True)
 
 
-def rule_differences(stare: list[dict[str, Any]], nowe: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def roznice_regul(stare: list[dict[str, Any]], nowe: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Różnice per reguła i per pole: `etykieta`, `bylo`, `jest` (nowa i usunięta reguła to jeden wiersz z podsumowaniem)."""
     s, n = {r.get("id"): r for r in stare if isinstance(r, dict)}, {r.get("id"): r for r in nowe if isinstance(r, dict)}
     roznice: list[dict[str, Any]] = []
@@ -443,13 +443,13 @@ def rule_differences(stare: list[dict[str, Any]], nowe: list[dict[str, Any]]) ->
     return roznice
 
 
-def text_diff(stary: str, nowy: str, nazwa: str) -> str:
+def roznice_tekstu(stary: str, nowy: str, nazwa: str) -> str:
     """Różnice tekstowe (unified diff) dwóch wersji pliku, przycięte do 64 KB."""
     wynik = "".join(difflib.unified_diff(stary.splitlines(keepends=True), nowy.splitlines(keepends=True), f"a/{nazwa}", f"b/{nazwa}", n=3))
     return wynik.encode("utf-8")[:MAKS_ROZNIC_TEKSTOWYCH_B].decode("utf-8", errors="ignore")
 
 
-def requires_password(stare: list[dict[str, Any]], nowe: list[dict[str, Any]]) -> bool:
+def wymaga_hasla(stare: list[dict[str, Any]], nowe: list[dict[str, Any]]) -> bool:
     """Czy zmiana dotyka reguły `guard` (dodanie, usunięcie albo zmiana reguły, która była albo ma być strażą krytyczną)."""
     s, n = {r.get("id"): r for r in stare if isinstance(r, dict)}, {r.get("id"): r for r in nowe if isinstance(r, dict)}
     for rid in set(s) | set(n):
@@ -458,7 +458,7 @@ def requires_password(stare: list[dict[str, Any]], nowe: list[dict[str, Any]]) -
     return False
 
 
-def commit_requires_password(u: Ustawienia, commit: str) -> bool:
+def zatwierdzenie_wymaga_hasla(u: Ustawienia, commit: str) -> bool:
     """Czy cofnięcie zatwierdzenia dotyka reguły `guard` (porównanie reguł z zatwierdzenia i jego rodzica)."""
 
     def reguly(rewizja: str) -> list[dict[str, Any]]:
@@ -469,10 +469,10 @@ def commit_requires_password(u: Ustawienia, commit: str) -> bool:
             return []
         return wynik if isinstance(wynik, list) else []
 
-    return requires_password(reguly(f"{commit}^"), reguly(commit))
+    return wymaga_hasla(reguly(f"{commit}^"), reguly(commit))
 
 
-def proposal_requires_password(u: Ustawienia, propozycja: dict[str, Any]) -> bool:
+def propozycja_wymaga_hasla(u: Ustawienia, propozycja: dict[str, Any]) -> bool:
     """Czy zapis przygotowanej propozycji (rodzaj `hook-rules`) wymaga ponownego hasła: porównanie reguł z dysku z regułami propozycji."""
     if propozycja.get("rodzaj") != RODZAJ:
         return False
@@ -480,21 +480,21 @@ def proposal_requires_password(u: Ustawienia, propozycja: dict[str, Any]) -> boo
         nowe = json.loads((propozycja.get("pliki") or {}).get(PLIK_REGUL) or "{}").get("rules", [])
     except ValueError:
         return True
-    return requires_password(read_document(u).get("rules", []), nowe if isinstance(nowe, list) else [])
+    return wymaga_hasla(wczytaj_dokument(u).get("rules", []), nowe if isinstance(nowe, list) else [])
 
 
 # --- ocena zmiany (walidacja, różnice, ryzyko) ------------------------------------------------------------------------------------
 
 
-def adapter_cli(k: Kontekst, u: Ustawienia) -> hook_engine.RuleEngine:
+def adapter_cli(k: Kontekst, u: Ustawienia) -> hook_engine.AdapterRegul:
     """Domyślny adapter programu reguł (CLI `hook_rules.py`); funkcje poniżej przyjmują adapter parametrem, więc testy podają atrapę bez podmiany modułu."""
-    return hook_engine.CliHookEngine(k, u)
+    return hook_engine.AdapterRegulCli(k, u)
 
 
 MAKS_OPERACJI = 50
 
 
-def apply_operations(reguly: list[dict[str, Any]], operacje: Any) -> list[dict[str, Any]]:
+def zastosuj_operacje(reguly: list[dict[str, Any]], operacje: Any) -> list[dict[str, Any]]:
     """Reguły po zastosowaniu operacji z żądania: `upsert` (pełna reguła, zastępuje regułę o tym `id` albo dopisuje), `delete` (`id`), `state` (`id`, `state`).
     Żądanie z operacjami jest małe niezależnie od liczby reguł w pliku (limit treści żądania panelu to 60 KB)."""
     if not isinstance(operacje, list) or len(operacje) > MAKS_OPERACJI or any(not isinstance(o, dict) for o in operacje):
@@ -520,7 +520,7 @@ def apply_operations(reguly: list[dict[str, Any]], operacje: Any) -> list[dict[s
 
 
 def _nowy_dokument(zadanie: dict[str, Any], stary: dict[str, Any]) -> dict[str, Any]:
-    reguly = apply_operations(stary.get("rules", []), zadanie["operations"]) if "operations" in zadanie else zadanie.get("rules")
+    reguly = zastosuj_operacje(stary.get("rules", []), zadanie["operations"]) if "operations" in zadanie else zadanie.get("rules")
     if not isinstance(reguly, list) or any(not isinstance(r, dict) for r in reguly):
         raise BladAkcji("zle-zadanie", "Żądanie musi zawierać listę reguł (rules) albo operacje (operations): każda reguła to obiekt.")
     if len(reguly) > MAKS_REGUL:
@@ -529,23 +529,23 @@ def _nowy_dokument(zadanie: dict[str, Any], stary: dict[str, Any]) -> dict[str, 
     dokument: dict[str, Any] = {"format": 1}
     if isinstance(opis, str) and opis:
         dokument["description"] = opis
-    dokument["rules"] = [normalize_rule(r) for r in reguly]
+    dokument["rules"] = [znormalizuj_regule(r) for r in reguly]
     return dokument
 
 
-def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def ocen(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.AdapterRegul | None = None) -> dict[str, Any]:
     """Pełna ocena proponowanego dokumentu reguł: błędy i ostrzeżenia (schemat, sprawdzenia panelu, program reguł), różnice, ryzyko, plik potrzeb i różnice tekstowe plików."""
-    stary = read_document(u)
+    stary = wczytaj_dokument(u)
     baza = zadanie.get("baza")
     if isinstance(baza, str) and baza != z.wersja_plikow(u, [PLIK_REGUL, PLIK_POTRZEB]):
         raise BladAkcji("cel-zmienil-sie", "Plik reguł zmienił się od chwili odczytu. Odśwież widok i powtórz zmianę.")
     nowy = _nowy_dokument(zadanie, stary)
-    rejestracje = registrations(u)
-    schemat = schema(u)
-    bledy = validate_schema(nowy, schemat, schemat)
+    zarejestrowane = rejestracje(u)
+    schemat_regul = schemat(u)
+    bledy = sprawdz_schemat(nowy, schemat_regul, schemat_regul)
     for blad in bledy:
         blad.setdefault("rule", "")
-    blokady, ostrzezenia = ([], []) if bledy else _sprawdz_reguly(nowy, rejestracje)
+    blokady, ostrzezenia = ([], []) if bledy else _sprawdz_reguly(nowy, zarejestrowane)
     bledy += blokady
     tekst_regul = z.serializuj(nowy)
     if len(tekst_regul.encode("utf-8")) > MAKS_ROZMIAR_B:
@@ -560,33 +560,33 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_
             if blad.kod != "walidator-niedostepny":
                 raise
             stan_programu = {"dostepny": False, "powod": blad.komunikat}
-    potrzeby = needs(nowy, rejestracje)
-    tekst_potrzeb = z.serializuj(potrzeby)
+    nowe_potrzeby = potrzeby(nowy, zarejestrowane)
+    tekst_potrzeb = z.serializuj(nowe_potrzeby)
     stary_tekst, stare_potrzeby = z.czytaj_tekst(u, PLIK_REGUL) or "", z.czytaj_tekst(u, PLIK_POTRZEB) or ""
     stare_reguly = [r for r in stary.get("rules", []) if isinstance(r, dict)]
     nowe_identyfikatory = {r.get("id") for r in nowy["rules"]}
     zmienione = [r for r in nowy["rules"] if r not in stare_reguly]
     usuniete = [r for r in stare_reguly if r.get("id") not in nowe_identyfikatory]
     return {
-        "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "engine": stan_programu,
-        "roznice": rule_differences(stary.get("rules", []), nowy["rules"]),
-        "diff": {PLIK_REGUL.rsplit("/", 1)[-1]: text_diff(stary_tekst, tekst_regul, "hook-rules.json"), PLIK_POTRZEB.rsplit("/", 1)[-1]: text_diff(stare_potrzeby, tekst_potrzeb, "hook-rules.needs.json")},
+        "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": nowe_potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "engine": stan_programu,
+        "roznice": roznice_regul(stary.get("rules", []), nowy["rules"]),
+        "diff": {PLIK_REGUL.rsplit("/", 1)[-1]: roznice_tekstu(stary_tekst, tekst_regul, "hook-rules.json"), PLIK_POTRZEB.rsplit("/", 1)[-1]: roznice_tekstu(stare_potrzeby, tekst_potrzeb, "hook-rules.needs.json")},
         "ryzyko": ryzyko_zmiany(zmienione, usuniete), "zmienione": [r.get("id") for r in zmienione], "usuniete": [r.get("id") for r in usuniete],
-        "wymaga_hasla": requires_password(stary.get("rules", []), nowy["rules"]), "zmienia": tekst_regul != stary_tekst or tekst_potrzeb != stare_potrzeby,
+        "wymaga_hasla": wymaga_hasla(stary.get("rules", []), nowy["rules"]), "zmienia": tekst_regul != stary_tekst or tekst_potrzeb != stare_potrzeby,
         "stary_tekst": stary_tekst, "stare_potrzeby": stare_potrzeby,
     }
 
 
-def validate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def sprawdz(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.AdapterRegul | None = None) -> dict[str, Any]:
     """Trasa `validate`: ocena zmiany bez zapisu i bez propozycji (błędy nie są wyjątkiem, tylko częścią wyniku)."""
-    ocena = evaluate(k, u, zadanie, adapter)
+    ocena = ocen(k, u, zadanie, adapter)
     return {"ok": not ocena["bledy"], "bledy": ocena["bledy"], "ostrzezenia": ocena["ostrzezenia"], "engine": ocena["engine"], "roznice": ocena["roznice"], "diff": ocena["diff"],
             "ryzyko": ocena["ryzyko"], "potrzeby": ocena["potrzeby"], "wymaga_hasla": ocena["wymaga_hasla"], "zmienione": ocena["zmienione"], "zmienia": ocena["zmienia"]}
 
 
-def build_hooks(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> z.Zmiana:
+def zbuduj_zmiane(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.AdapterRegul | None = None) -> z.Zmiana:
     """Zmiana dla potoku zapisu (`podglad-zasobu`, rodzaj `hook-rules`): pliki reguł i potrzeb, różnice per reguła, ryzyko i ostrzeżenia. Błąd sprawdzenia albo brak programu reguł to odmowa."""
-    ocena = evaluate(k, u, zadanie, adapter)
+    ocena = ocen(k, u, zadanie, adapter)
     if ocena["bledy"]:
         pierwsze = "; ".join((f"{b['rule']}: " if b.get("rule") else "") + b["message"] for b in ocena["bledy"][:4])
         raise BladAkcji("walidacja-nieudana", f"Reguły nie przeszły walidacji ({len(ocena['bledy'])}): {pierwsze}")
@@ -609,21 +609,21 @@ def build_hooks(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: ho
 # --- odczyty dla panelu ----------------------------------------------------------------------------------------------------------
 
 
-def read_hooks(u: Ustawienia) -> dict[str, Any]:
+def wczytaj_hooki(u: Ustawienia) -> dict[str, Any]:
     """Odczyt dla karty „Hooki”: reguły, schemat, stan wykonania, rejestracje zdarzeń, lista stałych i nieblokowalnych, znacznik wersji plików (`baza`)."""
-    dokument = read_document(u)
-    rejestracje = registrations(u)
+    dokument = wczytaj_dokument(u)
+    zarejestrowane = rejestracje(u)
     program_regul = (u.danaco_config.korzen / hook_engine.SCIEZKA_PROGRAMU_REGUL).is_file()
     return {
-        "sciezka": PLIK_REGUL, "baza": z.wersja_plikow(u, [PLIK_REGUL, PLIK_POTRZEB]), "dokument": dokument, "schemat": schema(u), "stan": runtime_state(u),
-        "zdarzenia": [{**e, "zarejestrowane": e["nazwa"] in rejestracje, "limit_s": rejestracje.get(e["nazwa"]), "akcje": list(dozwolone_akcje(e["nazwa"]))} for e in events(u)],
+        "sciezka": PLIK_REGUL, "baza": z.wersja_plikow(u, [PLIK_REGUL, PLIK_POTRZEB]), "dokument": dokument, "schemat": schemat(u), "stan": stan_wykonania(u),
+        "zdarzenia": [{**e, "zarejestrowane": e["nazwa"] in zarejestrowane, "limit_s": zarejestrowane.get(e["nazwa"]), "akcje": list(dozwolone_akcje(e["nazwa"]))} for e in zdarzenia(u)],
         "akcje": [{"id": a, "etykieta": ETYKIETY_AKCJI[a]} for a in AKCJE_WSZYSTKIE], "stale": list(STALE), "nieblokowalne": NIEBLOKOWALNE, "zmienne": list(ZMIENNE_ETYKIETY),
         "engine": {"dostepny": program_regul, "powod": None if program_regul else "Program reguł hooków (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji."}, "serwer": u.serwer,
-        "ryzyko": {r.get("id"): risk(r) for r in dokument.get("rules", []) if isinstance(r, dict)}, "potrzeby": needs(dokument, rejestracje),
+        "ryzyko": {r.get("id"): ryzyko(r) for r in dokument.get("rules", []) if isinstance(r, dict)}, "potrzeby": potrzeby(dokument, zarejestrowane),
     }
 
 
-def scope(u: Ustawienia) -> dict[str, Any]:
+def zasieg(u: Ustawienia) -> dict[str, Any]:
     """Miejsca nowego układu z serwerami, na których działają (podstawa liczby „dotknie N miejsc” w formularzu zakresu)."""
     miejsca = []
     for identyfikator, pliki in sorted(z.miejsca_nowego_ukladu(u).items()):
@@ -652,7 +652,7 @@ def _ukryj(wpis: dict[str, Any]) -> dict[str, Any]:
     return {k: (WZORZEC_SEKRETU.sub("[ukryto]", v)[:MAKS_FRAGMENTU * 2] if isinstance(v, str) else v) for k, v in wpis.items()}
 
 
-def journal(u: Ustawienia, regula: str | None, od: str | None) -> dict[str, Any]:
+def dziennik_wykonan(u: Ustawienia, regula: str | None, od: str | None) -> dict[str, Any]:
     """Dziennik prób/trafień z `journal-<konto>.jsonl` (najnowsze pierwsze, do 200 wpisów); filtr po regule (`rule`) i czasie (`time` ≥ `od`); sekrety zredagowane."""
     if regula is not None and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", regula):
         raise BladAkcji("zle-zadanie", "Identyfikator reguły jest niepoprawny.")
@@ -665,7 +665,7 @@ def journal(u: Ustawienia, regula: str | None, od: str | None) -> dict[str, Any]
     return {"wpisy": wpisy[:MAKS_WPISOW_DZIENNIKA]}
 
 
-def notifications(u: Ustawienia, od: str | None) -> dict[str, Any]:
+def powiadomienia(u: Ustawienia, od: str | None) -> dict[str, Any]:
     """Powiadomienia reguł z `notifications.jsonl` o identyfikatorze większym niż `od` (dla alarmów panelu i Danaco Too)."""
     wpisy = [_ukryj(w) for w in _wiersze_jsonl(KATALOG_STANU / "notifications.jsonl", MAKS_WPISOW_DZIENNIKA) if od is None or str(w.get("id", "")) > od]
     return {"wpisy": wpisy[-MAKS_WPISOW_DZIENNIKA:]}
@@ -677,7 +677,7 @@ def notifications(u: Ustawienia, od: str | None) -> dict[str, Any]:
 def _sprawdz_zdarzenie(u: Ustawienia, zdarzenie: Any) -> dict[str, Any]:
     if not isinstance(zdarzenie, dict):
         raise BladAkcji("zle-zadanie", "Zdarzenie próbne musi być obiektem.")
-    nazwy = {e["nazwa"] for e in events(u)}
+    nazwy = {e["nazwa"] for e in zdarzenia(u)}
     if zdarzenie.get("hook_event_name") not in nazwy:
         raise BladAkcji("zle-zadanie", "Zdarzenie próbne ma nieznaną nazwę zdarzenia.")
     wynik: dict[str, Any] = {"hook_event_name": zdarzenie["hook_event_name"]}
@@ -703,34 +703,34 @@ def _regula_proby(zadanie: dict[str, Any], dokument: dict[str, Any]) -> tuple[di
     if regula is not None:
         if not isinstance(regula, dict):
             raise BladAkcji("zle-zadanie", "Reguła do próby musi być obiektem.")
-        return normalize_rule(regula), None
+        return znormalizuj_regule(regula), None
     if not isinstance(rid, str) or not any(r.get("id") == rid for r in dokument.get("rules", [])):
         raise BladAkcji("zle-zadanie", "Podaj regułę z formularza (rule) albo identyfikator zapisanej reguły (rule_id).")
     return None, rid
 
 
-def trial(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def proba(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.AdapterRegul | None = None) -> dict[str, Any]:
     """Próba reguły (z formularza albo zapisanej) na zdarzeniu przykładowym przez CLI programu reguł; wynik: dopasowanie, powody, decyzja, etykieta, kontekst, „niepewne”."""
-    dokument = read_document(u)
+    dokument = wczytaj_dokument(u)
     regula, rid = _regula_proby(zadanie, dokument)
     if regula is not None:
-        schemat = schema(u)
-        bledy = validate_schema({"format": 1, "rules": [regula]}, schemat, schemat)
+        schemat_regul = schemat(u)
+        bledy = sprawdz_schemat({"format": 1, "rules": [regula]}, schemat_regul, schemat_regul)
         if bledy:
             raise BladAkcji("walidacja-nieudana", "Reguła z formularza nie przechodzi schematu: " + "; ".join(f"{b['path']}: {b['message']}" for b in bledy[:3]))
     zdarzenie = _sprawdz_zdarzenie(u, zadanie.get("event"))
     return {"ok": True, **(adapter or adapter_cli(k, u)).trial(dokument, regula, rid, zdarzenie)}
 
 
-def trial_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def proba_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.AdapterRegul | None = None) -> dict[str, Any]:
     """Start próby na zapisach rozmów z ostatnich 24 h (osobny proces z limitem pamięci); odpowiedź niesie identyfikator do odczytu wyniku."""
-    regula, rid = _regula_proby(zadanie, read_document(u))
+    regula, rid = _regula_proby(zadanie, wczytaj_dokument(u))
     if regula is None:
-        regula = next(r for r in read_document(u).get("rules", []) if r.get("id") == rid)
+        regula = next(r for r in wczytaj_dokument(u).get("rules", []) if r.get("id") == rid)
     return {"id": (adapter or adapter_cli(k, u)).trial_24h_start(regula)}
 
 
-def trial_24h_result(k: Kontekst, u: Ustawienia, identyfikator: Any, adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def wynik_proby_24h(k: Kontekst, u: Ustawienia, identyfikator: Any, adapter: hook_engine.AdapterRegul | None = None) -> dict[str, Any]:
     """Wynik próby 24 h z zredagowanymi fragmentami; `done: False`, dopóki zadanie ma czas, a po limicie `done: True` z błędem (adapter)."""
     wynik = (adapter or adapter_cli(k, u)).trial_24h_result(identyfikator)
     for pozycja in wynik.get("items", []):
@@ -739,7 +739,7 @@ def trial_24h_result(k: Kontekst, u: Ustawienia, identyfikator: Any, adapter: ho
     return wynik
 
 
-def sprzatnij_proby(k: Kontekst, u: Ustawienia, adapter: hook_engine.RuleEngine | None = None) -> int:
+def sprzatnij_proby(k: Kontekst, u: Ustawienia, adapter: hook_engine.AdapterRegul | None = None) -> int:
     """Usuwa pliki prób 24 h (wejścia i wyniki) starsze niż doba; do wywołania z wątku okresowego usługi Danaco Config. Zwraca liczbę usuniętych plików."""
     return (adapter or adapter_cli(k, u)).sprzatnij()
 
@@ -747,7 +747,7 @@ def sprzatnij_proby(k: Kontekst, u: Ustawienia, adapter: hook_engine.RuleEngine 
 # --- wyłącznik awaryjny i wznowienie reguły ----------------------------------------------------------------------------------------
 
 
-def set_kill_switch(aktywny: bool, kto: str, teraz: float, katalog: Path | None = None) -> dict[str, Any]:
+def ustaw_wylacznik_awaryjny(aktywny: bool, kto: str, teraz: float, katalog: Path | None = None) -> dict[str, Any]:
     """Zapis `kill-switch.json` (wyłącznik awaryjny): gdy aktywny, program reguł zwraca pusty wynik, a stałe zabezpieczenia działają dalej. Plik zapisuje tylko usługa panelu."""
     plik = (katalog or KATALOG_STANU) / "kill-switch.json"
     dane = {"active": aktywny, "since": iso(teraz), "by": kto}
@@ -758,7 +758,7 @@ def set_kill_switch(aktywny: bool, kto: str, teraz: float, katalog: Path | None 
     return dane
 
 
-def resume_rule(regula: str, katalog: Path | None = None) -> bool:
+def wznow_regule(regula: str, katalog: Path | None = None) -> bool:
     """Czyści wpis samoczynnego wyłączenia reguły (`auto-disabled.json`) bez commitu; zwraca, czy reguła była wyłączona samoczynnie."""
     plik = (katalog or KATALOG_STANU) / "auto-disabled.json"
     try:
@@ -774,3 +774,17 @@ def resume_rule(regula: str, katalog: Path | None = None) -> bool:
     del dane[regula]
     zapisz_atomowo(plik, json.dumps(dane, ensure_ascii=False, indent=2) + "\n", 0o644)
     return True
+
+
+# --- aliasy do fali 3: nazwy, których używają `config_usluga`, `config_akcje` i `config_zasoby` (pakiet W07) ------------------------------
+read_hooks = wczytaj_hooki
+validate = sprawdz
+trial = proba
+trial_24h = proba_24h
+trial_24h_result = wynik_proby_24h
+scope = zasieg
+journal = dziennik_wykonan
+notifications = powiadomienia
+build_hooks = zbuduj_zmiane
+commit_requires_password = zatwierdzenie_wymaga_hasla
+proposal_requires_password = propozycja_wymaga_hasla

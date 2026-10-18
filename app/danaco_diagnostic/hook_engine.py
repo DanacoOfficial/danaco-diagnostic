@@ -41,8 +41,8 @@ WIEK_STARYCH_PROB_S = 86400.0
 WZOR_ID_PROBY = re.compile(r"^[0-9a-f]{16}\Z")
 
 
-class RuleEngine(Protocol):
-    """Operacje programu reguł, których panel potrzebuje; implementuje je wywołanie CLI (`CliHookEngine`) i atrapa (`FakeHookEngine`)."""
+class AdapterRegul(Protocol):
+    """Operacje programu reguł, których panel potrzebuje; implementuje je wywołanie CLI (`AdapterRegulCli`) i atrapa (`AtrapaRegul`)."""
 
     def validate(self, dokument: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -59,7 +59,7 @@ def _ocena_decyzji(typ: str) -> str:
     return {"block": "deny", "ask": "ask", "allow": "allow"}.get(typ, "none")
 
 
-class FakeHookEngine:
+class AtrapaRegul:
     """Atrapa programu reguł do testów panelu: deterministyczna ocena wzorców `program` i `regex_text` bez parsera powłoki, sprawdzenie przez listę zaprogramowanych błędów.
 
     Nie zastępuje programu reguł: nie zna zwolnień, zakresów ani warunków (zgłasza je jako „niepewne”); służy do sprawdzenia przepływu panelu (wywołania, kształt wyniku, błędy)."""
@@ -137,7 +137,7 @@ class FakeHookEngine:
         return 0
 
 
-class CliHookEngine:
+class AdapterRegulCli:
     """Wywołanie CLI programu reguł `hook_rules.py` z `danaco-config` (osobny proces; próba 24 h w jednostce przejściowej z limitem pamięci)."""
 
     def __init__(self, k: Kontekst, u: Ustawienia, katalog_prob: Path | None = None) -> None:

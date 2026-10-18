@@ -15,13 +15,13 @@ from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-KILL_SWITCH = "rules-kill-switch"
-RESUME = "rule-resume"
-AKCJE = (KILL_SWITCH, RESUME)
+WYLACZNIK_AWARYJNY = "rules-kill-switch"
+WZNOW = "rule-resume"
+AKCJE = (WYLACZNIK_AWARYJNY, WZNOW)
 
 
 def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
-    if akcja == KILL_SWITCH:
+    if akcja == WYLACZNIK_AWARYJNY:
         if not isinstance(cel, dict) or set(cel) != {"stan"} or cel["stan"] not in ("on", "off"):
             raise BladAkcji("zle-zadanie", "Wyłącznik reguł przyjmuje stan: on (wyłącz reguły) albo off (wznów reguły).")
         return {"stan": cel["stan"]}
@@ -34,7 +34,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     serwer = ustawienia.serwer
-    if akcja == KILL_SWITCH and cel["stan"] == "on":
+    if akcja == WYLACZNIK_AWARYJNY and cel["stan"] == "on":
         return OpisAkcji(
             f"Wyłączyć wszystkie reguły hooków na serwerze {serwer}?",
             ["Program reguł przestanie oceniać reguły z edytora: żadna nie zablokuje, nie zapyta i nie doda kontekstu, dopóki wyłącznik nie zostanie zwolniony.",
@@ -42,7 +42,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              "Wyłącznik działa tylko na tym serwerze; drugi serwer wymaga osobnego potwierdzenia."],
             "srednie", "wyłączenie reguł zdejmuje blokady, które reguły z edytora nakładały na wywołania narzędzi.", "tak",
             "Tak: karta Hooki, przycisk „Wznów reguły” (wyłącznik zapisuje tylko usługa panelu, więc model go nie zmieni).", [("Serwer", serwer), ("Plik", str(config_hooks.KATALOG_STANU / "kill-switch.json"))])
-    if akcja == KILL_SWITCH:
+    if akcja == WYLACZNIK_AWARYJNY:
         return OpisAkcji(
             f"Wznowić reguły hooków na serwerze {serwer}?", ["Program reguł znów oceni wszystkie włączone reguły z edytora, od następnego zdarzenia w sesjach tego serwera."],
             "srednie", "wznowione reguły mogą blokować wywołania narzędzi tak, jak wynika z ich zapisu.", "tak", "Tak: wyłącznik można zapisać ponownie.", [("Serwer", serwer)])
@@ -55,11 +55,11 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     serwer = ustawienia.serwer
-    if akcja == KILL_SWITCH:
+    if akcja == WYLACZNIK_AWARYJNY:
         aktywny = cel["stan"] == "on"
-        dane = config_hooks.set_kill_switch(aktywny, "panel", k.teraz_unix())
+        dane = config_hooks.ustaw_wylacznik_awaryjny(aktywny, "panel", k.teraz_unix())
         komunikat = (f"Reguły hooków na serwerze {serwer} są wyłączone wyłącznikiem awaryjnym." if aktywny else f"Reguły hooków na serwerze {serwer} działają ponownie.")
         return {"komunikat": komunikat, "szczegoly": {"serwer": serwer, "active": dane["active"], "since": dane["since"]}}
-    if not config_hooks.resume_rule(cel["regula"]):
+    if not config_hooks.wznow_regule(cel["regula"]):
         raise BladAkcji("cel-zmienil-sie", f"Reguła {cel['regula']} nie jest wyłączona samoczynnie, więc nie ma czego wznawiać.")
     return {"komunikat": f"Reguła {cel['regula']} została wznowiona na serwerze {serwer}.", "szczegoly": {"serwer": serwer, "regula": cel["regula"]}}
