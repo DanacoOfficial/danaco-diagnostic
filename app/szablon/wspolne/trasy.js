@@ -1,10 +1,17 @@
 import { app } from "./stale.js";
 import { zapamietajAdresStrony } from "./historia-przegladarki.js";
-import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
 import { rozbierzTraseConfig } from "./config-model.js";
 import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
 
 /* ---------- Trasy: adresy w części # ---------- */
+/* Rozbiory tras komponentów (pierwszy segment adresu → funkcja `(czesci, zapytanie, brak) → trasa`) rejestruje `uruchomienie.js`:
+   moduł wspólny nie importuje komponentów (reguła modułów wspólnych D.2). */
+const ROZBIORY = new Map();
+
+export function zarejestrujRozbior(segmentAdresu, rozbior) {
+  ROZBIORY.set(segmentAdresu, rozbior);
+}
+
 const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
 
 export const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
@@ -159,7 +166,8 @@ function rozbierzTrase(hash) {
   while (cz.length && cz[cz.length - 1] === "") cz.pop();
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
-  if (cz[0] === "odwiedziny") return rozbierzOdwiedziny(cz, zapytanieAdresu, brak);
+  const rozbior = ROZBIORY.get(cz[0]);
+  if (rozbior) return rozbior(cz, zapytanieAdresu, brak);
   if (cz[0] === "wydania" && cz.length === 1) return { widok: "wydania", klucz: "wydania" };
   if (cz[0] === "zlecenia" && cz.length === 1) return { widok: "zlecenia", klucz: "zlecenia" };
   if (cz[0] === "konta-modelu" && cz.length === 1) return { widok: "konta-modelu", klucz: "konta-modelu" };

@@ -2,8 +2,11 @@ import { app } from "./stale.js";
 import { liczbaLub } from "./formatowanie.js";
 import { id } from "./drzewo-dom.js";
 import { zaplanujDopasowanieTabel } from "../komponenty/tabela/tabela.js";
-import { rozbierzAdres } from "./trasy.js";
-import { kopia, poZmianieAdresu, stanHistorii, zapiszMiejsce, zapiszMiejscePozniej } from "./historia-przegladarki.js";
+import { rozbierzAdres, zarejestrujRozbior } from "./trasy.js";
+import { kopia, poZmianieAdresu, stanHistorii, ustawWywolaniaHistorii, zapiszMiejsce, zapiszMiejscePozniej } from "./historia-przegladarki.js";
+import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
+import { ukryjDymek } from "../komponenty/dymek/dymek.js";
+import { zamknijPanel } from "../komponenty/panel-nawigacji/panel-nawigacji.js";
 import { przygotujSprawdzanieWersji } from "../komponenty/nowa-wersja/nowa-wersja.js";
 import { przygotujPropozycjePowiadomien } from "../komponenty/propozycja-powiadomien/propozycja-powiadomien.js";
 import { przygotujInstalacjeAplikacji, zarejestrujSkryptPowiadomien } from "../komponenty/telefon/telefon.js";
@@ -21,6 +24,14 @@ import { cykl, cyklTeraz, wczytajStanPoczatkowy } from "./komunikacja.js";
 import { rysujPolaczenie } from "../komponenty/stan-polaczenia/stan-polaczenia.js";
 import { rysujBaner } from "../komponenty/baner/baner.js";
 import { ASYST, ASYST_PARAMETR_ROZMOWY, asystUruchom, asystZacznijZAdresuGdyGotowy } from "../komponenty/asystent/asystent.js";
+
+/* Moduły wspólne nie importują komponentów (reguła D.2): rozbiór tras odwiedzin i wywołania zwrotne historii rejestruje program przy starcie. */
+zarejestrujRozbior("odwiedziny", rozbierzOdwiedziny);
+ustawWywolaniaHistorii({
+  wstrzymanieZmianyAdresu: (poprzednia, nowa) => (edycjaNiezapisana() && !(nowa.widok === "edycja" && nowa.serwer === poprzednia.serwer && nowa.sciezka === poprzednia.sciezka)
+    ? (cel) => zapytajOWyjscieZEdytora(cel, true) : null),
+  przedNowymWidokiem: () => { zamknijPanel(false); ukryjDymek(); },
+});
 
 function uruchom() {
   app.sesja = wczytajSesje();

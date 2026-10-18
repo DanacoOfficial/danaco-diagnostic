@@ -21,19 +21,19 @@ import { widokPliki } from "../komponenty/eksplorator/eksplorator.js";
 import { widokEdycji } from "../komponenty/edytor/edytor.js";
 import { widokTerminal } from "../komponenty/samouczek/samouczek.js";
 
-const OPIS_PAKIETU_ODWIEDZIN = { h1: "Odwiedziny", kicker: "Statystyki", lead: "Ilu gości i skąd przychodzą na witryny i usługi firmy.",
+const OPIS_PAKIETU_ODWIEDZIN = { h1: "Odwiedziny", nadtytul: "Statystyki", wstep: "Ilu gości i skąd przychodzą na witryny i usługi firmy.",
   bezPolaczenia: "Statystyki odwiedzin są dostępne, gdy strona ma połączenie z usługą diagnostyki." };
-const OPIS_PAKIETU_CONFIG = { h1: "Danaco Config", kicker: "Narzędzia · Code CLI", lead: "Konfiguracja Code CLI na obu serwerach: miejsca, uruchomienia, zasoby, hooki i historia zmian." };
+const OPIS_PAKIETU_CONFIG = { h1: "Danaco Config", nadtytul: "Narzędzia · Code CLI", wstep: "Konfiguracja miejsc Code CLI na wszystkich serwerach: miejsca, uruchomienia, zasoby, hooki (skrypty uruchamiane przez Code CLI przy zdarzeniach) i historia zmian." };
 
 /* ---------- Router widoków: adres w części # na widok strony ---------- */
 function widokLadowania() {
   const trwa = app.tryb === "ladowanie";
   return {
-    tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", znakWodny: true,
-    lead: trwa ? "Łączę się z usługą diagnostyki…" : "Brak danych do pokazania.",
+    tytul: null, nadtytul: "Danaco Group · Infrastruktura", h1: "Stan serwerów", znakWodny: true,
+    wstep: trwa ? "Łączę się z serwerem…" : "Brak danych do pokazania.",
     tresc: trwa
       ? [h("div", { klasa: "kafelek-lista-serwerow", klucz: "szkielety" }, h("div", { klasa: "kafelek-szkielet" }), h("div", { klasa: "kafelek-szkielet" })),
-        h("p", { klasa: "ladowanie", rola: "status", klucz: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Łączę się z usługą diagnostyki…")]
+        h("p", { klasa: "ladowanie", rola: "status", klucz: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Łączę się z serwerem…")]
       : [blok({ klucz: "brak-danych", tytul: "Brak danych do pokazania", klasaTytulu: "k-tytul-karty" },
         h("p", null, "Ta strona nie ma zapisanego stanu serwerów i nie może połączyć się z usługą diagnostyki. Sprawdź, czy komputer jest połączony z tunelem danaco-vrack."),
         h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => cyklTeraz(), opis: OPISY.przyciski.ponow }, "Spróbuj ponownie"))],
@@ -43,9 +43,6 @@ function widokLadowania() {
 export function zbudujWidok(t) {
   if (!app.stan) return widokLadowania();
   if (t.serwer && t.widok !== "brak" && !kolejnoscSerwerow().includes(t.serwer)) return widokBrak(t, "Serwera " + t.serwer + " nie ma w danych.");
-  // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje ją od nowa.
-  if (t.widok === "obszar" && t.obszar === "kosz") app.pliki.klucz = null;
-  else Object.assign(app.kosz, { klucz: null, komunikat: null, oproznianie: null });
   switch (t.widok) {
     case "pulpit": return widokPulpit();
     case "serwer": return widokSerwer(t);
@@ -59,11 +56,11 @@ export function zbudujWidok(t) {
     case "alarm": return widokAlarm(t);
     case "grupa": return widokGrupa(t);
     // Widoki „Wydania” i „Koszty” są w pakiecie na żądanie (poza stroną główną): pobiera go pierwsze wejście na ich trasę.
-    case "wydania": return widokZPakietuNaZadanie(t, "widokWydania", { h1: "Wydania", lead: "Przedsionek i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." });
-    case "zlecenia": return widokZPakietuNaZadanie(t, "widokZlecen", { h1: "Centrum zleceń", lead: "Agenci w tle i zespoły: stan, koszt, wiadomości i sprawy do rozstrzygnięcia." });
-    case "koszty": return widokZPakietuNaZadanie(t, "widokKoszty", { h1: "Koszty i limity", lead: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." });
-    case "konta-modelu": return widokZPakietuNaZadanie(t, "widokKontModelu", { h1: "Konta modelu", lead: "Stan, organizacje i tokeny kont modelu oraz reguły ich przełączania." });
-    case "dostepy": return widokZPakietuNaZadanie(t, "widokDostepow", { h1: "Dostępy", lead: "Terminal i asystent panelu oraz konta techniczne automatów — polami wyboru, ze skutkami w danaco-config." });
+    case "wydania": return widokZPakietuNaZadanie(t, "widokWydania", { h1: "Wydania", wstep: "Staging i produkcja: kontrola, podgląd, wydanie z kontrolą pamięci i cofnięcie jednym przyciskiem." });
+    case "zlecenia": return widokZPakietuNaZadanie(t, "widokZlecen", { h1: "Centrum zleceń", wstep: "Agenci w tle i zespoły: stan, koszt, wiadomości i sprawy do rozstrzygnięcia." });
+    case "koszty": return widokZPakietuNaZadanie(t, "widokKoszty", { h1: "Koszty i limity", wstep: "Zużycie kont modelu i sesji, limity pracy agentów i alarmy 80 % / 100 %." });
+    case "konta-modelu": return widokZPakietuNaZadanie(t, "widokKontModelu", { h1: "Konta modelu", wstep: "Stan, organizacje i klucze dostępu kont modelu oraz reguły ich przełączania." });
+    case "dostepy": return widokZPakietuNaZadanie(t, "widokDostepow", { h1: "Dostępy", wstep: "Kto może używać terminala i asystenta oraz jakie konta techniczne mają automaty; zmiany zapisują się w danaco-config." });
     // Danaco Config jest pakietem na żądanie „config”: kod zakładek, miejsca i edycji nie jest częścią strony głównej.
     case "danaco-config": return widokZPakietuNaZadanie(t, "widokZakladkiConfig", OPIS_PAKIETU_CONFIG, "config");
     case "danaco-config-miejsce": return widokZPakietuNaZadanie(t, "widokMiejscaConfig", OPIS_PAKIETU_CONFIG, "config");

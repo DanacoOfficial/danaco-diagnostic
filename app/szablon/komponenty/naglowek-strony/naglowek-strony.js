@@ -2,7 +2,7 @@ import { app } from "../../wspolne/stale.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { zapiszMiejsce } from "../../wspolne/historia-przegladarki.js";
 
-/* ---------- Pasmo nagłówka strony, statystyki, bloki ---------- */
+/* ---------- Pasmo nagłówka strony: okruszki, powrót, nadtytuł, tytuł z plakietką, wstęp, działania pasma i karta „W skrócie” ---------- */
 function okruszki(lista) {
   if (!lista || !lista.length) return null;
   return h("nav", { klasa: "naglowek-strony-okruszki", "aria-label": "Ścieżka", klucz: "okruszki" },
@@ -18,19 +18,26 @@ export function kartaSkrotu(wiersze, tytul) {
     h("dl", null, pozycje.map((w) => h("div", { klucz: "skrot|" + w[0], opis: w[2] || null }, h("dt", null, w[0]), h("dd", null, w[1])))));
 }
 
+/* Pola widoku `nadtytul`, `wstep`, `tytulDlugi`; dawne nazwy `kicker`, `lead`, `h1Dlugi` są czytane do fali 3 (komponenty innych pakietów). */
+function poleWidoku(w, nazwa, dawna) {
+  return w[nazwa] !== undefined ? w[nazwa] : w[dawna];
+}
+
 export function naglowekStrony(w) {
-  const tytulKlasa = ["k-tytul-strony", w.h1Dlugi && "dlugi"];
+  const nadtytul = poleWidoku(w, "nadtytul", "kicker");
+  const wstep = poleWidoku(w, "wstep", "lead");
+  const tytulKlasa = ["k-tytul-strony", poleWidoku(w, "tytulDlugi", "h1Dlugi") && "dlugi"];
   const lewa = h("div", { klasa: "naglowek-strony-lewa", klucz: "pasmo|lewa" },
     w.wroc ? h("a", {
       klasa: "naglowek-strony-wroc", href: w.wroc.adres, klucz: "wroc",
       onclick: (e) => { if (app.nr > 0 && w.wroc.wstecz) { e.preventDefault(); zapiszMiejsce(); history.back(); } },
     }, ikona("strzalka-wstecz"), w.wroc.tekst) : null,
     okruszki(w.okruszki),
-    w.kicker ? h("p", { klasa: "k-kicker", klucz: "kicker" }, w.kicker) : null,
+    nadtytul ? h("p", { klasa: "k-kicker", klucz: "kicker" }, nadtytul) : null,
     h("div", { klasa: "naglowek-strony-tytul-wiersz", klucz: "tytul-wiersz" },
       h("h1", { id: "tytul-widoku", klasa: tytulKlasa, tabindex: "-1" }, w.h1),
       w.plakietka || null),
-    w.lead ? h("p", { klasa: "k-lead naglowek-strony-k-lead", klucz: "lead" }, w.lead) : null,
+    wstep ? h("p", { klasa: "k-lead naglowek-strony-k-lead", klucz: "lead" }, wstep) : null,
     w.akcjePasma && w.akcjePasma.length ? h("div", { klasa: "naglowek-strony-akcje-pasma", klucz: "akcje-pasma" }, w.akcjePasma) : null);
   return h("div", { klasa: ["naglowek-strony", w.znakWodny && "naglowek-strony-ze-znakiem"], klucz: "pasmo" },
     h("div", { klasa: ["opakowanie", "naglowek-strony-wnetrze", w.skrot && "naglowek-strony-z-karta"], klucz: "pasmo|wnetrze" }, lewa, w.skrot || null));
