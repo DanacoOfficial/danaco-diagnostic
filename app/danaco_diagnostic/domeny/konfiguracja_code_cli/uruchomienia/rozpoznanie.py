@@ -25,7 +25,7 @@ NARZEDZIA_WBUDOWANE = frozenset({"rg", "ugrep", "bfs"})
 MAKS_ZMIENNYCH = 160
 ZMIENNE_ZAWSZE_ZAPISYWANE = frozenset({"DANACO_PROFILE", "DANACO_MIEJSCE", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", "ANTHROPIC_MODEL"})
 MAKS_WARTOSCI_ZMIENNEJ = 200
-WZOR_WERSJI = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
+WZOR_WERSJI_W_SCIEZCE = re.compile(r"/(?:ccd-cli|claude-code(?:/versions)?|code-cli/wersje|wersje)/(\d+\.\d+\.\d+)")
 WZOR_BIN_ETAPU = re.compile(r"/bin/claude-(" + "|".join(n for nazwy in etapy_code_cli.NAZWY_ETAPU.values() for n in nazwy) + r")$")
 WZOR_MIEJSCA_W_SCIEZCE = re.compile(r"/profiles/([a-z0-9]+(?:-[a-z0-9]+)*)/([a-z0-9]+(?:-[a-z0-9]+)*)/[^/]+$")
 WZOR_IDENTYFIKATORA_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -138,7 +138,7 @@ def rodzaj_binarki(exe: str | None, argv: list[str], magazyn: str) -> str | None
 
 def wersja_binarki(exe: str | None, argv: list[str]) -> str | None:
     for sciezka in (_bez_usunietego(exe), argv[0] if argv else None):
-        if sciezka and (dopasowanie := WZOR_WERSJI.search(sciezka)):
+        if sciezka and (dopasowanie := WZOR_WERSJI_W_SCIEZCE.search(sciezka)):
             return dopasowanie.group(1)
     return None
 

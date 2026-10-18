@@ -1,4 +1,4 @@
-"""Centrum zleceń (F-B3): moduł `orders` na atrapie katalogów stanu agentów, nadzór `orders_supervision`, akcje `orders_actions` i ich rejestracja w programie."""
+"""Centrum zleceń: odczyt na atrapie katalogów stanu agentów (moduł zleceń), nadzór, akcje i ich rejestracja w programie."""
 
 import json
 import os

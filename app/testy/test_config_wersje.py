@@ -160,10 +160,11 @@ class TestAkcjiWersji(PodstawaWersji):
         self.assertEqual(cw.waliduj_cel(cw.WROC, {}), {"etap": "produkcja"})
         self.assertEqual(cw.waliduj_cel(cw.WROC, None), {"etap": "produkcja"})
         self.assertEqual(cw.waliduj_cel(cw.PRZYPNIJ, {"wersja": "2.1.299"}), {"wersja": "2.1.299"})
+        self.assertEqual(cw.waliduj_cel(cw.PRZYPNIJ, {"wersja": "10.12.123456"}), {"wersja": "10.12.123456"})  # jeden wzór numeru wersji z `config_zmienne_danaco` (A05-13h)
         for cel in ({"etap": "staging"}, {"x": 1}):
             with self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.WROC, cel)
-        for cel in ({"wersja": "2.1"}, {"wersja": "2.1.299; ls"}, {"wersja": "2.1.299\n"}, {"wersja": "--help"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):
+        for cel in ({"wersja": "2.1"}, {"wersja": "12345.1.1"}, {"wersja": "1.1.1234567"}, {"wersja": "2.1.299; ls"}, {"wersja": "2.1.299\n"}, {"wersja": "--help"}, {"wersja": 5}, {}, None, {"wersja": "2.1.299", "x": 1}):
             with self.subTest(cel=cel), self.assertRaises(BladAkcji):
                 cw.waliduj_cel(cw.PRZYPNIJ, cel)
 

@@ -21,7 +21,8 @@ from ....uwierzytelnianie import BladAkcji
 WROC = "wroc-wersje-code-cli"
 PRZYPNIJ = "przypnij-wersje-code-cli"
 AKCJE = (WROC, PRZYPNIJ)
-WZOR_WERSJI = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\Z")
+# Jedna definicja numeru wersji Code CLI (np. 2.1.296); ten sam wzór ma sprawdzać `config_zmienne_danaco` (zgłoszenie do W07), zamiast własnego.
+WZOR_WERSJI = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,6}\Z")
 FORMAT_STANU = 1
 # Automat chodzi raz na dobę: stan starszy niż dwie doby oznacza, że jego harmonogram (timer systemd) nie działa.
 MAKS_WIEK_STANU_S = 2 * 86400
