@@ -24,17 +24,18 @@ import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-napra
    Wyciszenie trzyma serwer alarmu (pole `wyciszony`), historię zapisuje każdy serwer sam. */
 const ALARMY_DZIALANIA = { otwarte: new Set(), odczyt: "alarmy-historia", odswiezanieMs: 60000, maksInformacjiNaPulpicie: 3, idTabeli: "tabela-historia-alarmow" };
 
+/* `okres` to gotowa fraza z przyimkiem („Wycisz alarm ” + okres), bo „do rana” nie łączy się z „na” (A08-06); `tekst` jest etykietą przycisku i faktem „Na jak długo”. */
 export const CZASY_WYCISZENIA_ALARMU = [
-  { na: "1h", tekst: "1 godz.", opis: "1 godzinę" },
-  { na: "4h", tekst: "4 godz.", opis: "4 godziny" },
-  { na: "24h", tekst: "24 godz.", opis: "24 godziny" },
-  { na: "rano", tekst: "Do rana", opis: "do najbliższej godziny 8:00 rano" },
+  { na: "1h", tekst: "1 godz.", opis: "1 godzinę", okres: "na 1 godzinę" },
+  { na: "4h", tekst: "4 godz.", opis: "4 godziny", okres: "na 4 godziny" },
+  { na: "24h", tekst: "24 godz.", opis: "24 godziny", okres: "na 24 godziny" },
+  { na: "rano", tekst: "Do rana", opis: "do najbliższej godziny 8:00 rano", okres: "do najbliższej godziny 8:00" },
 ];
 
 Object.assign(OPISY, {
   alarmyDzialania: {
     wycisz: "Wyłącza na wybrany czas (najdłużej dobę) e-maile i powiadomienia na telefon o tym alarmie. Alarm zostaje na liście i na pulpicie z dopiskiem „wyciszony”. Wymaga potwierdzenia.",
-    czas: (c) => "Wycisza alarm na " + c.opis + ". Wymaga potwierdzenia.",
+    czas: (c) => "Wycisza alarm " + c.okres + ". Wymaga potwierdzenia.",
     zdejmij: "Przywraca powiadomienia o tym alarmie. Wymaga potwierdzenia.",
     wyciszony: "Ten alarm jest wyciszony: nie wysyła e-maila ani powiadomienia na telefon do podanej chwili. Wyciszenie można zdjąć w karcie alarmu.",
     uruchomUsluge: "Uruchamia zatrzymaną usługę, której dotyczy alarm. Wymaga potwierdzenia.",
@@ -79,7 +80,7 @@ function kontekstWyciszeniaAlarmu(a, serwer, czas) {
   return {
     serwer, akcja: "wycisz-alarm", cel: { alarm: a.id, na: czas.na }, kicker: "Alarm", tytul: "Wyciszyć alarm?", przycisk: "Wycisz alarm",
     tytulSukcesu: "Alarm wyciszony", tytulBledu: "Nie wyciszono alarmu",
-    fakty: [["Serwer", serwer], ["Alarm", tekstLub(a.tekst, "Alarm bez opisu.")], ["Na", czas.opis]],
+    fakty: [["Serwer", serwer], ["Alarm", tekstLub(a.tekst, "Alarm bez opisu.")], ["Na jak długo", czas.tekst]],
     coSieStanie: ["Alarm zostanie na liście i na pulpicie z dopiskiem „wyciszony” i czasem końca.", "Do końca wyciszenia diagnostyka nie wyśle o nim e-maila ani powiadomienia na telefon."],
     ryzyko: { poziom: "srednie", powod: "O krytycznym problemie nie dostaniesz wiadomości, dopóki wyciszenie trwa." },
     cofniecie: "Tak: wyciszenie można zdjąć w karcie alarmu w każdej chwili, a samo wygasa o podanej godzinie.",
@@ -103,7 +104,7 @@ function alarmyDzialaniaPrzyciskiCzasow(a, nazwa, ctx) {
   const klucz = kluczAlarmuDzialan(nazwa, a);
   return CZASY_WYCISZENIA_ALARMU.map((c) => przyciskAkcji({
     klucz: klucz + "|wycisz|" + c.na, tekst: c.tekst, maly: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-    etykietaDostepna: "Wycisz alarm na " + c.opis + ": " + skroconyTekst(tekstLub(a.tekst, "alarm"), 80),
+    etykietaDostepna: "Wycisz alarm " + c.okres + ": " + skroconyTekst(tekstLub(a.tekst, "alarm"), 80),
     opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.alarmyDzialania.czas(c),
     dziala: () => otworzOknoAkcji(kontekstWyciszeniaAlarmu(a, nazwa, c)),
   }));
