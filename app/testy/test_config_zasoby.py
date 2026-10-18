@@ -1,4 +1,5 @@
-"""Czyste funkcje edytorów konfiguracji spoza katalogu miejsca: dozwolone ścieżki, treść z okna, kopia próbna z dowiązaniami, wykaz README, podstawa instrukcji."""
+"""Czyste funkcje edytorów konfiguracji spoza katalogu miejsca: dozwolone ścieżki, treść z okna, kopia próbna z dowiązaniami, wykaz README, podstawa instrukcji,
+a na prawdziwym repozytorium — historia zmian zakresów."""
 
 import json
 import os
@@ -8,8 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis
+from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis, config_zasoby
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .pomoce_config import git, zaufany_katalog_testu, zbuduj_repozytorium
 
 
 class DozwoloneSciezki(unittest.TestCase):
@@ -280,3 +284,44 @@ class KopiaProbna(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoriaZakresow(PrzypadekZKatalogiem):
+    """A05-06: historia zakresów zna pliki utworzone przez zatwierdzenie — przycisk „Cofnij” jest nieaktywny tam, gdzie cofnięcie i tak kończyłoby się odmową,
+    i to z tym samym powodem."""
+
+    PLIK = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
+
+    def setUp(self) -> None:
+        super().setUp()
+        zaufany_katalog_testu(self)
+        self.korzen = zbuduj_repozytorium(self.katalog)
+        self.u = ustawienia_probne(self.katalog)
+
+    def zatwierdz(self, tresc: str, zakres: str) -> str:
+        plik = self.korzen / self.PLIK
+        plik.parent.mkdir(parents=True, exist_ok=True)
+        plik.write_text(tresc, encoding="utf-8")
+        git(self.korzen, "add", "-A")
+        git(self.korzen, "commit", "--quiet", "-m", f"{config_zasoby.PREFIKS_TEMATU}reguły hooków\n\n{config_zasoby.STOPKA_ZAKRES}: {zakres}\nZmienil: wlasciciel")
+        return git(self.korzen, "rev-parse", "HEAD").strip()
+
+    def test_zmiana_tworzaca_plik_nie_jest_do_cofniecia(self) -> None:
+        pierwsza = self.zatwierdz('{"a": 1}\n', "hook-rules/hook-rules")
+        druga = self.zatwierdz('{"a": 2}\n', "hook-rules/hook-rules")
+        zmiany = {zm["pelny"]: zm for zm in config_zasoby.historia(self.u, {})["zmiany"]}
+        self.assertEqual(zmiany[pierwsza]["utworzone"], [self.PLIK])
+        self.assertFalse(zmiany[pierwsza]["mozna_cofnac"])
+        self.assertIn("hook-rules.needs.json", zmiany[pierwsza]["powod_blokady"])
+        self.assertIn("nie usuwa plików", zmiany[pierwsza]["powod_blokady"])
+        self.assertEqual((zmiany[druga]["utworzone"], zmiany[druga]["mozna_cofnac"], zmiany[druga]["powod_blokady"]), ([], True, None))
+        with self.assertRaises(BladAkcji) as blad:
+            config_zasoby._sprawdz_cofalnosc(self.u, pierwsza)
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+        self.assertIn(zmiany[pierwsza]["powod_blokady"], blad.exception.komunikat)
+        self.assertEqual(config_zasoby._sprawdz_cofalnosc(self.u, druga)[0], druga)
+
+    def test_rekord_bez_utworzonych_plikow_jest_do_cofniecia(self) -> None:
+        rekord = {"zakres": "hook-rules/hook-rules", "cofniete": False, "cofnieto_commit": None, "utworzone": []}
+        self.assertEqual(config_zasoby._mozna_cofnac(rekord), (True, None))
+        self.assertEqual(config_zasoby._mozna_cofnac({**rekord, "utworzone": ["a/b/sudoers-konto"]})[0], False)

@@ -372,6 +372,7 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
         return {"zmiany": []}
     sciezki = [z.KATALOG_PROMPT, f"{z.KATALOG_CODE_CLI}/managed", z.config_rejestr.katalog_mcp(u).name]
     rekordy: dict[str, dict[str, Any]] = {}
+    utworzone: dict[str, list[str]] = {}
     for argumenty, literalne in (
         (("--grep", f"^{STOPKA_ZAKRES}: ", "--", "."), False),
         (("--", *sciezki), True),
@@ -381,10 +382,18 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
             rekord = _rekord(blok) if blok.strip() else None
             if rekord is not None:
                 rekordy[rekord["pelny"]] = rekord
+        # Pliki, które zatwierdzenia z tego zakresu utworzyły (nie tylko zmieniły): cofnięcie musiałoby je usunąć, a panel plików nie usuwa,
+        # więc przycisk „Cofnij” ma być nieaktywny z tym samym powodem, z jakim odmawia `_sprawdz_cofalnosc`.
+        wyjscie = git_lub_blad(u, "log", f"--max-count={limit}", "--diff-filter=A", f"--format={ROZDZIELNIK_REKORDU}%H", "--name-only", *argumenty, wzorce_literalne=literalne)
+        for blok in wyjscie.split(ROZDZIELNIK_REKORDU):
+            wiersze = [w.strip() for w in blok.splitlines() if w.strip()]
+            if wiersze:
+                utworzone[wiersze[0]] = wiersze[1:]
     lista = sorted(rekordy.values(), key=lambda r: r["czas"], reverse=True)[:limit]
     cofniete = _cofniete(u)
     for r in lista:
         r["cofniete"] = r["pelny"] in cofniete
+        r["utworzone"] = utworzone.get(r["pelny"], [])
         r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r)
     return {"zmiany": lista}
 
@@ -405,7 +414,14 @@ def _mozna_cofnac(rekord: dict[str, Any]) -> tuple[bool, str | None]:
         return False, "to zatwierdzenie samo cofa inną zmianę"
     if rekord["zakres"].startswith("nowe-miejsce/"):
         return False, "założenia miejsca panel nie cofa (usuwanie wymaga osobnej zgody)"
+    if rekord.get("utworzone"):
+        return False, _powod_utworzonych(rekord["utworzone"])
     return True, None
+
+
+def _powod_utworzonych(utworzone: list[str]) -> str:
+    """Powód, dla którego zmiany tworzącej plik panel nie cofa (ten sam w historii i w odmowie cofnięcia)."""
+    return f"zmiana utworzyła plik {', '.join(p.rsplit('/', 1)[-1] for p in utworzone)}, a panel nie usuwa plików (poprzednią treść wprowadź ręcznie w oknie edycji)"
 
 
 def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
@@ -452,7 +468,7 @@ def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, list[
     pliki = [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", pelny).splitlines() if p]
     utworzone = [p for p in git_lub_blad(u, "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=A", pelny).splitlines() if p]
     if utworzone:
-        raise BladAkcji("cel-niedozwolony", f"Ta zmiana utworzyła plik {', '.join(p.rsplit('/', 1)[-1] for p in utworzone)}, a panel nie usuwa plików. Wprowadź poprzednią treść ręcznie w oknie edycji.")
+        raise BladAkcji("cel-niedozwolony", f"Ta {_powod_utworzonych(utworzone)}.")
     for sciezka in pliki:
         z.sprawdz_sciezke(rodzaj, sciezka)
     pozniej = git_lub_blad(u, "diff", "--name-only", pelny, "HEAD", "--", *pliki).split()
