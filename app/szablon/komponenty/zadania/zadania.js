@@ -88,7 +88,7 @@ function plakietkaWynikuZadania(z) {
 }
 
 function plakietkaWlaczeniaZadania(z) {
-  if (z.timer_awaria) return plakietka("krytyczne", "Timer stoi", OPISY.zadania.stany.timer);
+  if (z.timer_awaria) return plakietka("krytyczne", "Harmonogram nie działa", OPISY.zadania.stany.timer);
   return z.wlaczone ? plakietka("ok", "Włączone", OPISY.zadania.stany.wlaczone) : plakietka("neutralna", "Wyłączone", OPISY.zadania.stany.wylaczone);
 }
 
@@ -196,9 +196,9 @@ function tabelaZadan(id0, etykieta, lista, ctx, pusty) {
   return h("div", { klucz: "lista|" + id0, "data-lista": id0 }, tabelaStopniowa({
     id: id0, rejestr: "zadania", etykieta, start: 15, krok: 25, zaznaczanie: zaznaczanieZadan(ctx.nazwa),
     kolumny: [
-      { id: "zadanie", naglowek: "Zadanie", glowna: true, opisRef: "zadania.kolumny.zadanie" }, { id: "harmonogram", naglowek: "Harmonogram", priorytet: 2, opisRef: "zadania.kolumny.harmonogram" },
+      { id: "zadanie", naglowek: "Zadanie", glowna: true, opisRef: "zadania.kolumny.zadanie" }, { id: "harmonogram", naglowek: "Kiedy", priorytet: 2, opisRef: "zadania.kolumny.harmonogram" },
       { id: "wynik", naglowek: "Wynik", opisRef: "zadania.kolumny.wynik" }, { id: "ostatnie", naglowek: "Ostatnio", priorytet: 2, opisRef: "zadania.kolumny.ostatnie" },
-      { id: "nastepne", naglowek: "Następne", priorytet: 3, opisRef: "zadania.kolumny.nastepne" }, { id: "wlaczone", naglowek: "Timer", priorytet: 3, opisRef: "zadania.kolumny.wlaczone" },
+      { id: "nastepne", naglowek: "Następne", priorytet: 3, opisRef: "zadania.kolumny.nastepne" }, { id: "wlaczone", naglowek: "Harmonogram", priorytet: 3, opisRef: "zadania.kolumny.wlaczone" },
       { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zadania.kolumny.akcja" },
     ],
     wiersze: lista.map((z) => wierszZadania(z, ctx)), pusty,
@@ -246,7 +246,7 @@ export function trescZadania(ctx) {
           klucz, listy, etykieta: "Filtr zadań", szukaj: "Szukaj zadania",
           grupy: [
             { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
-            { wartosc: "bledy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje zadania z błędem w ostatnim przebiegu, spóźnione i z timerem, który przestał działać." },
+            { wartosc: "bledy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje zadania z błędem w ostatnim przebiegu, spóźnione i z harmonogramem, który nie działa." },
             { wartosc: "danaco", tekst: "Danaco", liczba: danaco, opis: "Pokazuje tylko zadania Danaco, bez systemowych." },
           ],
         }),
@@ -359,12 +359,12 @@ export function widokZadanie(t) {
   return szkieletSzczegolow(t, {
     ctx, kicker: "Zadanie zaplanowane", h1: nazwaZadania(z), okruszek: nazwaZadania(z), lead, uwaga: zn ? zn.uwaga : null, plakietka: plakietka(m[0], m[1], opisWyniku(z)),
     skrot: kartaSkrotu([
-      ["Timer", z.wlaczone ? "włączony" : "wyłączony", OPISY.zadania.stany[z.wlaczone ? "wlaczone" : "wylaczone"]],
+      ["Harmonogram", z.wlaczone ? "włączony" : "wyłączony", OPISY.zadania.stany[z.wlaczone ? "wlaczone" : "wylaczone"]],
       ["Ostatnie uruchomienie", z.ostatnie ? dataGodzina(z.ostatnie) : null], ["Wynik", m[1]], ["Czas trwania", Number.isFinite(z.czas_trwania_s) ? czasTrwaniaZadania(z.czas_trwania_s) : null],
       ["Następne uruchomienie", z.nastepne ? dataGodzina(z.nastepne) : null], ["Ważność dla serwera", z.krytyczne ? "krytyczne: przed wyłączeniem zobaczysz skutek" : null, OPISY.zadania.krytyczne],
     ]),
     akcja: zywe ? panelAkcji({
-      zdanie: z.dziala_teraz ? "Zadanie właśnie trwa. Jego wynik pojawi się tu po zakończeniu." : "Możesz uruchomić zadanie od razu, poza harmonogramem, albo włączyć lub wyłączyć jego timer.",
+      zdanie: z.dziala_teraz ? "Zadanie właśnie trwa. Jego wynik pojawi się tu po zakończeniu." : "Możesz uruchomić zadanie od razu, poza harmonogramem, albo włączyć lub wyłączyć jego harmonogram.",
       ryzyko: { poziom: z.kopia ? "srednie" : "niskie", powod: z.kopia ? "Kopia obciąża dysk." : "Zadanie robi to samo, co i tak robi według harmonogramu." },
       cofniecie: "Uruchomionego zadania nie da się zatrzymać z tej strony. Wyłączone zadanie można włączyć z powrotem.",
       przycisk: h("div", { klasa: "plakietka-probki", klucz: "zadanie|przyciski" }, przyciskUruchomZadania(z, ctx, { duzy: true }), przyciskZmianyZadania(z, ctx)), blokadaNapraw: ctx.blokada,
@@ -372,15 +372,15 @@ export function widokZadanie(t) {
     sekcje: [
       z.wynik === "blad" ? sekcjaSzczegolow("blad", "Co poszło nie tak", h("p", null, zKropka(pierwszaWielka(tekstLub(z.komunikat, "Zadanie zakończyło się błędem")))),
         z.kopia ? h("p", null, "To kopia zapasowa, więc kopia nie została wykonana. Uruchom zadanie ponownie po sprawdzeniu dziennika.") : null) : null,
-      z.zalegle ? sekcjaSzczegolow("spoznienie", "Zadanie się spóźnia", h("p", null, "Timer jest włączony, ale zadanie nie uruchomiło się od " + (wiekOd(z.zalegle_od) || "dłuższego czasu") + ", choć powinno działać " + tekstLub(z.harmonogram, "według harmonogramu") + ".")) : null,
+      z.zalegle ? sekcjaSzczegolow("spoznienie", "Zadanie się spóźnia", h("p", null, "Harmonogram jest włączony, ale zadanie nie uruchomiło się od " + (wiekOd(z.zalegle_od) || "dłuższego czasu") + ", choć powinno działać " + tekstLub(z.harmonogram, "według harmonogramu") + ".")) : null,
       sekcjaSzczegolow("przebiegi", "Ostatnie przebiegi", przebiegiZadania(zd)),
       sekcjaSzczegolow("dziennik", "Dziennik ostatniego przebiegu", dziennikZadania(zd) || (app.tryb === "na-zywo" ? h("p", { klasa: "przyciszone" }, "Pobieram dziennik…") : pustyKomunikat("Dziennik jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info")),
         h("p", { klasa: "k-maly" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••.")),
       sekcjaSzczegolow("dane", "Dane zadania", faktySzczegolow([
-        ["Harmonogram", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez timer", uslugaZadania(t.serwer, ctx.st, z)], ["Timer", z.zadanie, null, "mono"],
+        ["Kiedy", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez harmonogram", uslugaZadania(t.serwer, ctx.st, z)], ["Jednostka systemd", z.zadanie, null, "mono"],
         ["Grupa", z.grupa === "danaco" ? "zadania Danaco" : "zadania systemowe"], ["Rodzaj", z.przejsciowe ? "tymczasowe, utworzone jednorazowo" : null],
         ["Uruchamiane przy starcie serwera", z.autostart === true ? "tak" : (z.autostart === false ? "nie" : null)],
-        ["Plik timera", sciezkaPoprawna(z.sciezka_timera) ? elementSciezki(t.serwer, z.sciezka_timera, { rodzaj: "plik", etykieta: "plik timera", klucz: "zadanie-timer" }) : null],
+        ["Plik harmonogramu", sciezkaPoprawna(z.sciezka_timera) ? elementSciezki(t.serwer, z.sciezka_timera, { rodzaj: "plik", etykieta: "plik harmonogramu zadania", klucz: "zadanie-timer" }) : null],
         ["Plik usługi", sciezkaPoprawna(z.sciezka_uslugi) ? elementSciezki(t.serwer, z.sciezka_uslugi, { rodzaj: "plik", etykieta: "plik usługi zadania", klucz: "zadanie-usluga" }) : null],
       ])),
     ],
