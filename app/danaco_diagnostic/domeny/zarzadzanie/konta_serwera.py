@@ -12,11 +12,12 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from . import dostep, krytyczne, poza_sandbox
-from .kontekst import Kontekst, iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import krytyczne, poza_sandbox
+from . import dostep
+from ...kontekst import Kontekst, iso
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 UTWORZ = "utworz-konto"
 ZABLOKUJ = "zablokuj-konto"
