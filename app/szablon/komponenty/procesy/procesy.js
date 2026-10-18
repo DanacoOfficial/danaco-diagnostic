@@ -35,6 +35,7 @@ import {
 } from "../uslugi/uslugi.js";
 import { formularzZarzadzania, pobierzOdczytZarzadzania, poleTekstowe, poleWyboru, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
+import { kontekstSerwera } from "../../wspolne/serwery.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { zachowajTylkoZywe } from "../../wspolne/komunikacja.js";
 import { wykonajNaprawe, zaznaczanie } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
@@ -115,7 +116,7 @@ function komorkaProcesu(p, nazwa, bezStanu) {
 function komorkaPamieciProcesu(p, bezSwapu) {
   const ram = bajty(p.pamiec_b) || "—";
   if (bezSwapu || !(Number(p.swap_b) > 0)) return ram;
-  return [ram, h("span", { klasa: "tabela-pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "swap " + bajty(p.swap_b))];
+  return [ram, h("span", { klasa: "tabela-pod-wartoscia", opis: "Tyle danych tego procesu system przeniósł do pamięci zapasowej na dysku (swap)." }, "w pamięci zapasowej " + bajty(p.swap_b))];
 }
 
 function pigulkaRoli(p) {
@@ -230,6 +231,9 @@ const zywotnosc = { serwer: null, pobrano: 0, trwa: false };
 
 export function odswiezZywotnoscProcesow(t, wymus) {
   if (!t || t.widok !== "obszar" || !OBSZARY_Z_PROCESAMI.includes(t.obszar) || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  // Serwer wyłączony albo nieosiągalny nie ma czego odpowiedzieć: zapytanie kończyłoby się odmową i czerwonym błędem co 15 s.
+  const serwerZywotnosci = kontekstSerwera(t.serwer);
+  if (serwerZywotnosci.niedostepny || serwerZywotnosci.wylaczony) return;
   if (zywotnosc.trwa || (!wymus && zywotnosc.serwer === t.serwer && Date.now() - zywotnosc.pobrano < ODSWIEZANIE_ZYWOTNOSCI_MS)) return;
   const serwer = t.serwer;
   zywotnosc.trwa = true;
@@ -243,6 +247,8 @@ export function odswiezZywotnoscProcesow(t, wymus) {
 
 export function pobierzPorzadekGdyPotrzebny(t) {
   if (t.widok !== "obszar" || t.obszar !== "procesy" || app.tryb !== "na-zywo" || !app.adres || !app.sesja) return;
+  const serwerPorzadku = kontekstSerwera(t.serwer);
+  if (serwerPorzadku.niedostepny || serwerPorzadku.wylaczony) return;
   const po = app.porzadek;
   if (po.klucz !== t.serwer) Object.assign(po, { klucz: t.serwer, dane: null, blad: null, pobrano: 0, trwa: false });
   if (po.trwa || Date.now() - po.pobrano < ODSWIEZANIE_PORZADKU_MS) return;
@@ -258,10 +264,10 @@ export function pobierzPorzadekGdyPotrzebny(t) {
   });
 }
 
-/* ---------- Zaznaczanie hurtowe procesów: zakończenie wielu naraz (prośba SIGTERM, po 10 s SIGKILL), ochrona procesów krytycznych, podgląd drzewa ---------- */
+/* ---------- Zaznaczanie hurtowe procesów: zakończenie wielu naraz (prośba o zamknięcie, po 10 s zakończenie siłą), ochrona procesów krytycznych, podgląd drzewa ---------- */
 const POZIOMY_RYZYKA = ["niskie", "srednie", "wysokie"];
 
-export function elementProcesu(p, serwer, etykieta) {
+function elementProcesu(p, serwer, etykieta) {
   const nazwa = (etykieta || tekstLub(p.nazwa, "proces")) + " (PID " + p.pid + ")";
   let powod = null;
   if (!mozeZakonczyc(p)) powod = tekstLub(p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem.");
@@ -291,20 +297,20 @@ function drzewoProcesow(pozycje, wszystkie) {
   ];
 }
 
-export function akcjaZakonczProcesy(serwer, wszystkie) {
+function akcjaZakonczProcesy(serwer, wszystkie) {
   return {
     id: "zakoncz", tekst: "Zakończ", niszczaca: true, rownolegle: 4, tytul: "Zakończyć zaznaczone procesy?", przycisk: "Zakończ procesy", pytanie: "Zakończenie procesów na serwerze " + serwer,
-    opis: "Kończy zaznaczone procesy: najpierw prośba o zamknięcie (SIGTERM), po 10 s zakończenie siłą (SIGKILL). Procesy krytyczne są pomijane.",
+    opis: "Kończy zaznaczone procesy: najpierw prośba o zamknięcie, a jeśli po 10 sekundach proces nadal działa — zakończenie siłą. Procesy krytyczne są pomijane.",
     ryzyko: (poz) => POZIOMY_RYZYKA[Math.max(0, ...poz.map((e) => POZIOMY_RYZYKA.indexOf(ryzykoProcesu(e.dane.p).poziom)))],
-    coSieStanie: ["Każdy proces dostanie prośbę o zamknięcie (SIGTERM); jeśli po 10 sekundach nadal działa, zostanie zakończony siłą (SIGKILL).",
-      "Sygnał idzie przez uchwyt procesu (pidfd), więc nie trafi w inny program o tym samym numerze.", "Procesy krytyczne dla serwera nie są objęte działaniem hurtowym."],
+    coSieStanie: ["Najpierw system poprosi każdy proces o zamknięcie. Jeśli po 10 sekundach nadal działa, zostanie zakończony siłą.",
+      "Zakończenie trafia dokładnie w ten proces, nie w inny program o tym samym numerze.", "Procesy krytyczne dla serwera nie są objęte działaniem hurtowym."],
     cofniecie: "Nie. Zakończonych procesów nie da się wznowić; usługa albo kontener wstanie sam tylko wtedy, gdy ma to ustawione.",
     podglad: (poz) => drzewoProcesow(poz, wszystkie || poz.map((e) => e.dane.p)),
     wykonaj: (el) => wykonajNaprawe(el.dane.serwer, "zakoncz-proces", { pid: el.dane.p.pid, start: el.dane.p.start }),
   };
 }
 
-export function zaznaczanieProcesow(klucz, serwer, procesy, wszystkie, etykiety) {
+function zaznaczanieProcesow(klucz, serwer, procesy, wszystkie, etykiety) {
   return zaznaczanie(klucz, {
     etykieta: "procesy", elementy: procesy.map((p, i) => elementProcesu(p, serwer, etykiety ? etykiety[i] : null)), akcje: [akcjaZakonczProcesy(serwer, wszystkie)],
   });
@@ -323,8 +329,8 @@ function zaznaczanieGrup(klucz, elementy) {
     etykieta: "grupy procesów", elementy,
     akcje: [{
       id: "zakoncz-pozostalosci", tekst: "Zakończ pozostałości", niszczaca: true, tytul: "Zakończyć zaznaczone pozostałości?", przycisk: "Zakończ pozostałości",
-      opis: "Kończy wszystkie procesy zaznaczonych grup pozostałych po zakończonych sesjach (SIGTERM, po 10 s SIGKILL).", ryzyko: "niskie",
-      coSieStanie: ["Dla każdej grupy usługa jeszcze raz sprawdzi, że to nadal pozostałość, i zakończy jej procesy (SIGTERM, po 10 s SIGKILL).", "Procesów żywej sesji nie ruszy."],
+      opis: "Kończy wszystkie procesy zaznaczonych grup pozostałych po zakończonych sesjach (prośba o zamknięcie, po 10 sekundach zakończenie siłą).", ryzyko: "niskie",
+      coSieStanie: ["Dla każdej grupy usługa jeszcze raz sprawdzi, że to nadal pozostałość, i zakończy jej procesy: najpierw prośba o zamknięcie, a po 10 sekundach zakończenie siłą.", "Procesów żywej sesji nie ruszy."],
       cofniecie: "Nie. Zakończonych procesów nie da się przywrócić.", rownolegle: 2,
       wykonaj: async (el) => {
         // Przygotowanie zapisuje plan grupy, więc każda grupa idzie osobnym przygotowaniem i wykonaniem.
@@ -418,6 +424,8 @@ function blokPorzadku(ctx) {
   const po = app.porzadek;
   if (app.tryb !== "na-zywo") return blok(naglowek, pustyKomunikat("Ta lista jest dostępna, gdy strona ma połączenie z usługą diagnostyki.", "info"));
   if (!app.sesja) return blok(naglowek, pustyKomunikat("Zaloguj się, żeby zobaczyć grupy procesów i ich sesje.", "info"));
+  const serwerPorzadku = kontekstSerwera(ctx.nazwa);
+  if (serwerPorzadku.niedostepny || serwerPorzadku.wylaczony) return blok(naglowek, pustyKomunikat("Porządek procesów jest dostępny tylko dla serwera, który odpowiada.", "info"));
   const dane = po.klucz === ctx.nazwa ? po.dane : null;
   if (!dane) {
     return blok(naglowek, po.blad

@@ -45,7 +45,7 @@ const KONTEKSTY_DOSTEPU = {
   },
   "przywroc-klucze-ssh": {
     tytul: "Przywrócić klucze logowania?", przycisk: "Przywróć klucze",
-    ryzyko: { poziom: "srednie", powod: "Zmienia pliki authorized_keys, ale tylko do stanu zapamiętanego jako poprawny." },
+    ryzyko: { poziom: "srednie", powod: "Zmienia pliki kluczy logowania (authorized_keys), ale tylko do stanu zapamiętanego jako poprawny." },
     cofniecie: "Poprzednia treść plików wraca na miejsce tylko przy błędzie w trakcie zapisu.",
     coSieStanie: ["Brakujące klucze zostaną dopisane, a opcje i prawa plików poprawione. Obcych kluczy to nie usuwa."],
   },
@@ -141,7 +141,7 @@ function tabelaKluczyDostepu(konto, ctx) {
 
 function blokKluczyDostepu(d, ctx) {
   const konta = tablica(d.klucze && d.klucze.konta);
-  return blok({ klucz: "dostep-klucze", kicker: "Klucze logowania", tytul: "Kto może się zalogować", opis: "Klucze z plików authorized_keys kont root, admin i agent, porównane ze wzorcem." },
+  return blok({ klucz: "dostep-klucze", kicker: "Klucze logowania", tytul: "Kto może się zalogować", opis: "Klucze z plików kluczy logowania (authorized_keys) kont root, admin i agent, porównane ze wzorcem." },
     konta.length ? konta.map((konto) => h("div", { klasa: "dostep-konto", klucz: "dostep|konto|" + konto.konto },
       h("h3", { klasa: "k-tytul-karty" }, "Konto " + konto.konto),
       sciezkiKluczyKonta(ctx, konto),
@@ -168,7 +168,7 @@ function blokDodaniaKlucza(d, ctx) {
   if (!powod && /[\r\n]/.test(klucz)) powod = "Wklej dokładnie jeden wiersz klucza publicznego.";
   if (!powod && !WZOR_KLUCZA_PUBLICZNEGO.test(klucz)) powod = "To nie wygląda na klucz publiczny SSH (np. ssh-ed25519 AAAA… komentarz).";
   const idPola = "zarz-klucz-ssh";
-  return blok({ klucz: "dostep-nowy-klucz", kicker: "Nowy klucz", tytul: "Dodaj klucz SSH", podtytul: "Klucz publiczny trafia na koniec pliku authorized_keys wybranego konta. Kto ma pasujący klucz prywatny, zaloguje się na to konto bez hasła." },
+  return blok({ klucz: "dostep-nowy-klucz", kicker: "Nowy klucz", tytul: "Dodaj klucz SSH", podtytul: "Klucz publiczny trafia na koniec pliku kluczy logowania (authorized_keys) wybranego konta. Kto ma pasujący klucz prywatny, zaloguje się na to konto bez hasła." },
     h("form", { klasa: "formularz-zarzadzania", novalidate: true, autocomplete: "off", klucz: "dostep|formularz-klucza", onsubmit: (e) => { e.preventDefault(); } },
       poleWyboru({ klucz: "konto-klucza", etykieta: "Konto", wartosc: f.konto, opis: OPISY.zarzadzanie.pola.kontoKlucza, opcje: konta.length ? konta.map((n) => [n, n]) : [["", "brak kont"]], zmiana: (v) => { f.konto = v; odswiezWidok(); } }),
       h("div", { klasa: "formularz-zarzadzania-pole-klucza", klucz: "dostep|pole-klucza" },
@@ -189,7 +189,7 @@ function blokUstawienDostepu(d, ctx) {
     katalog ? h("div", { klasa: "formularz-zarzadzania-sciezka-pliku", klucz: "dostep|katalog-sshd" },
       h("span", { klasa: "k-maly formularz-zarzadzania-k-maly" }, "Katalog ustawień:"),
       elementSciezki(ctx.nazwa, katalog, { zwarty: true, etykieta: "katalog ustawień SSH", klucz: "dostep-sshd" })) : null,
-    sshd.skladnia_ok === false ? komunikat("krytyczne", "Ustawienia SSH mają błąd składni: " + tekstLub(sshd.blad_skladni, "sshd -t zgłosił błąd") + ".") : null,
+    sshd.skladnia_ok === false ? komunikat("krytyczne", "Ustawienia SSH mają błąd składni: " + tekstLub(sshd.blad_skladni, "sprawdzenie ustawień SSH zgłosiło błąd") + ".") : null,
     sshd.nasluchuje === false ? komunikat("krytyczne", "Usługa SSH nie odpowiada na porcie 22.") : null,
     pliki.length
       ? h("div", { klasa: "tabela-plikow-ramka", klucz: "dostep|pliki-sshd" }, h("table", { klasa: "tabela-plikow" },

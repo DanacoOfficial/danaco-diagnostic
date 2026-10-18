@@ -1,4 +1,5 @@
 import json
+import signal
 import subprocess
 import sys
 import time
@@ -74,6 +75,23 @@ class PodstawaPozostalosci(PodstawaAkcji):
     def zyje(self, dziecko: subprocess.Popen) -> bool:
         return dziecko.poll() is None
 
+    def nietkniete(self, *dzieci: subprocess.Popen) -> bool:
+        """Procesy żyją i nie dostały sygnału zakończenia. `kill()` wpisuje sygnał do kolejki procesu od razu, więc po powrocie akcji proces
+        wysłany sygnałem albo już nie żyje, albo ma go w `ShdPnd`/`SigPnd` w /proc — sprawdzenie bez czekania zegarem."""
+        sygnaly_konca = (1 << (signal.SIGTERM - 1)) | (1 << (signal.SIGKILL - 1))
+        for dziecko in dzieci:
+            if not self.zyje(dziecko):
+                return False
+            try:
+                status = Path(f"/proc/{dziecko.pid}/status").read_text(encoding="ascii")
+            except OSError:
+                return False
+            pola = dict(wiersz.split(":\t", 1) for wiersz in status.splitlines() if ":\t" in wiersz)
+            oczekujace = int(pola.get("ShdPnd", "0"), 16) | int(pola.get("SigPnd", "0"), 16)
+            if pola.get("State", "").startswith("Z") or oczekujace & sygnaly_konca:
+                return False
+        return True
+
 
 class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
     def test_podglad_pokazuje_procesy_i_pamiec_bez_pola_do_wpisania(self) -> None:
@@ -110,8 +128,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         pomocnik, chrome = self.przegladarka()
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
         self.assertEqual(self.kod_bledu(self.wykonaj, token + "x"), "token-niewazny")
-        time.sleep(0.2)
-        self.assertTrue(self.zyje(pomocnik) and self.zyje(chrome))
+        self.assertTrue(self.nietkniete(pomocnik, chrome))
 
     def test_jedna_grupa_nie_rusza_pozostalych(self) -> None:
         pierwszy, chrome_pierwszego = self.przegladarka()
@@ -121,8 +138,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         self.wykonaj(token)
         pierwszy.wait(timeout=5)
         chrome_pierwszego.wait(timeout=5)
-        time.sleep(0.2)
-        self.assertTrue(self.zyje(drugi) and self.zyje(chrome_drugiego))
+        self.assertTrue(self.nietkniete(drugi, chrome_drugiego))
 
     def test_nowa_pozostalosc_z_chwili_po_podgladzie_nie_jest_ruszana(self) -> None:
         pomocnik, chrome = self.przegladarka()
@@ -131,8 +147,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         wynik = self.wykonaj(token)
         pomocnik.wait(timeout=5)
         chrome.wait(timeout=5)
-        time.sleep(0.2)
-        self.assertTrue(self.zyje(nowy) and self.zyje(nowy_chrome))
+        self.assertTrue(self.nietkniete(nowy, nowy_chrome))
         self.assertIn("nowych pozostałości", wynik["komunikat"])
 
     def test_numer_uzyty_przez_inny_program_jest_pomijany(self) -> None:
@@ -142,8 +157,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         self.proc.dodaj(chrome.pid, "chrome", ppid=pomocnik.pid, argv=CHROME, uid=0, start=int(start_procesu(chrome.pid)) + 5000, cgroup="/user.slice/user-0.slice/session-9.scope")
         wynik = self.wykonaj(token)
         pomocnik.wait(timeout=5)
-        time.sleep(0.2)
-        self.assertTrue(self.zyje(chrome))
+        self.assertTrue(self.nietkniete(chrome))
         self.assertEqual(wynik["szczegoly"]["zakonczone"], 1)
 
     def test_sesja_ktora_wrocila_do_zycia_chroni_procesy(self) -> None:
@@ -154,8 +168,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
                         cgroup="/user.slice/user-0.slice/session-9.scope")
         self.proc.dodaj(pomocnik.pid, "node", ppid=zyjacy.pid, argv=PLAYWRIGHT, uid=0, start=int(start_procesu(pomocnik.pid)), cgroup="/user.slice/user-0.slice/session-9.scope")
         self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
-        time.sleep(0.2)
-        self.assertTrue(self.zyje(pomocnik) and self.zyje(chrome) and self.zyje(zyjacy))
+        self.assertTrue(self.nietkniete(pomocnik, chrome, zyjacy))
 
     def test_brak_pozostalosci_i_wygasniety_podglad(self) -> None:
         self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-pozostalosci", {"wszystkie": True}), "cel-zmienil-sie")

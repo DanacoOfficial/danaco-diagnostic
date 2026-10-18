@@ -97,6 +97,13 @@ class TestUruchomieniaTeraz(PodstawaAkcjiZadan):
         self.assertEqual(kosz["ryzyko"], "srednie")
         self.assertTrue(any("usuwa na stałe" in o for o in kosz["ostrzezenia"]))
 
+    def test_zadanie_z_kosz_w_nazwie_ktore_nie_czysci_kosza_nie_dostaje_ostrzezenia_o_usuwaniu(self) -> None:
+        # `danaco-kosze.timer` uzgadnia kosze z katalogami projektów: ostrzeżenie o usuwaniu wpisów dostaje tylko timer czyszczenia kosza.
+        self.dodaj("danaco-kosze.timer")
+        kosze = self.przygotuj_zadanie("uruchom-zadanie-teraz", "danaco-kosze.timer")
+        self.assertEqual(kosze["ryzyko"], "niskie")
+        self.assertFalse(any("usuwa na stałe" in o for o in kosze["ostrzezenia"]))
+
     def test_opis_zadania_z_bledem_pokazuje_przyczyne(self) -> None:
         self.dodaj("danaco-x.timer", usluga={"ActiveState": "failed", "SubState": "failed", "Result": "exit-code", "ExecMainStatus": "4"})
         etykiety = {s["etykieta"]: s["wartosc"] for s in self.przygotuj_zadanie("uruchom-zadanie-teraz")["szczegoly"]}

@@ -303,26 +303,27 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
     def usuniecia(self) -> list[tuple[str, str]]:
         return [z for z in self.docker.zadania if z[0] == "DELETE"]
 
-    def test_opis_usuniecia_mowi_o_wolumenach_i_nie_wymaga_wpisywania(self) -> None:
+    def test_opis_usuniecia_mowi_o_woluminach_i_nie_wymaga_wpisywania(self) -> None:
         opis = self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})
         self.assertEqual(opis["opis"], "Usunąć zatrzymany kontener sklep-stary-1 z serwera danaco-nexus?")
         self.assertEqual((opis["ryzyko"], opis["odwracalne"]), ("srednie", "czesciowo"))
         self.assertNotIn("potwierdzenie_dodatkowe", opis)
         tekst = " ".join(opis["ostrzezenia"])
-        self.assertIn("Wolumeny i podłączone katalogi zostają na dysku", tekst)
+        self.assertIn("Woluminy i podłączone katalogi zostają na dysku", tekst)
         self.assertIn("projektu Docker Compose „sklep”", tekst)
+        self.assertNotIn("olumen", json.dumps(opis, ensure_ascii=False))
         szczegoly = {s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}
         self.assertEqual(szczegoly["Stan"], "zatrzymany, kod wyjścia 137")
-        self.assertEqual(szczegoly["Wolumeny i katalogi"], "dane-sklepu, /srv/dane/konfiguracja")
+        self.assertEqual(szczegoly["Woluminy i katalogi"], "dane-sklepu, /srv/dane/konfiguracja")
 
     def test_kontener_bez_woluminow_nie_obiecuje_ich_zachowania(self) -> None:
         opis = self.przygotuj(ka.USUN, {"kontener": "zatrzymany-1"})
-        self.assertIn("nie ma wolumenów ani podłączonych katalogów", " ".join(opis["ostrzezenia"]))
-        self.assertNotIn("Wolumeny i katalogi", [s["etykieta"] for s in opis["szczegoly"]])
+        self.assertIn("nie ma woluminów ani podłączonych katalogów", " ".join(opis["ostrzezenia"]))
+        self.assertNotIn("Woluminy i katalogi", [s["etykieta"] for s in opis["szczegoly"]])
 
-    def test_usuniecie_wysyla_delete_bez_wolumenow_i_bez_wymuszenia(self) -> None:
+    def test_usuniecie_wysyla_delete_bez_woluminow_i_bez_wymuszenia(self) -> None:
         wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "sklep-stary-1"})["token"])
-        self.assertEqual(wynik["komunikat"], "Kontener sklep-stary-1 został usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.")
+        self.assertEqual(wynik["komunikat"], "Kontener sklep-stary-1 został usunięty. Jego woluminy i podłączone katalogi zostały na dysku.")
         identyfikator = hashlib.sha256(b"sklep-stary-1").hexdigest()
         self.assertEqual(self.usuniecia(), [("DELETE", f"/containers/{identyfikator}?v=0&force=0&link=0")])
         self.assertNotIn("sklep-stary-1", self.docker.kontenery)
@@ -341,9 +342,9 @@ class TestUsunieciaKontenera(PodstawaKontenerow):
         self.assertEqual({s["etykieta"]: s["wartosc"] for s in opis["szczegoly"]}["Stan"], "działa")
         self.assertEqual([z for z in self.docker.zadania if z[0] in ("DELETE", "POST")], [])
 
-    def test_usuniecie_dzialajacego_zatrzymuje_a_potem_usuwa_bez_wolumenow(self) -> None:
+    def test_usuniecie_dzialajacego_zatrzymuje_a_potem_usuwa_bez_woluminow(self) -> None:
         wynik = self.wykonaj(self.przygotuj(ka.USUN, {"kontener": "samotny-1"})["token"])
-        self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany i usunięty. Jego wolumeny i podłączone katalogi zostały na dysku.")
+        self.assertEqual(wynik["komunikat"], "Kontener samotny-1 został zatrzymany i usunięty. Jego woluminy i podłączone katalogi zostały na dysku.")
         identyfikator = hashlib.sha256(b"samotny-1").hexdigest()
         zmiany = [z for z in self.docker.zadania if z[0] in ("POST", "DELETE")]
         self.assertEqual(zmiany, [("POST", f"/containers/{identyfikator}/stop?t=10"), ("DELETE", f"/containers/{identyfikator}?v=0&force=0&link=0")])

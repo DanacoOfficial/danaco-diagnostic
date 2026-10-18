@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from unittest import mock
 from danaco_diagnostic import akcje as modul_akcji
 from danaco_diagnostic import krytyczne
 from danaco_diagnostic import zarzadzanie_uslugami as zu
+from danaco_diagnostic.kontekst import BladZrodla
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
@@ -578,6 +580,30 @@ class TestStartuPrzyStarcieSerwera(PodstawaUslug):
         self.systemd.jednostki["danaco-x.service"].update(ActiveState="inactive", SubState="dead")
         self.assertEqual(self.przygotuj(zu.WYLACZ, {"jednostka": "danaco-x.service"})["ryzyko"], "niskie")
 
+    def test_okno_wylaczenia_opisuje_zalezne_uslugi_skutkiem_po_ponownym_uruchomieniu_a_nie_zatrzymaniem(self) -> None:
+        self.systemd.dodaj("danaco-api.service", ControlGroup="/system.slice/danaco-api.service")
+        self.systemd.dodaj("danaco-worker.service")
+        self.systemd.dodaj("danaco-raport.service")
+        self.systemd.pola_zaleznosci["danaco-api.service"] = {"RequiredBy": "danaco-worker.service", "BoundBy": "", "ConsistsOf": ""}
+        self.systemd.odwrotne["danaco-api.service"] = ["danaco-worker.service", "danaco-raport.service"]
+        witryny = self.katalog / "witryny.caddy"
+        witryny.write_text("panel.example.pl {\n\treverse_proxy 127.0.0.1:9300\n}\n", encoding="utf-8")
+        with mock.patch("danaco_diagnostic.zarzadzanie_uslugami.SCIEZKI_CADDY", (str(witryny),)), \
+                mock.patch("danaco_diagnostic.zarzadzanie_uslugami._porty_jednostki", return_value={9300}):
+            przygotowanie = self.przygotuj(zu.WYLACZ, {"jednostka": "danaco-api.service"})
+        ostrzezenia = przygotowanie["ostrzezenia"]
+        self.assertIn("Po następnym uruchomieniu serwera nie wystartują też usługi, które jej wymagają: danaco-worker.service.", ostrzezenia)
+        self.assertIn("Korzystają z niej i po następnym uruchomieniu serwera mogą nie działać poprawnie: danaco-raport.service.", ostrzezenia)
+        self.assertTrue(any(o.startswith("Przez Caddy ruch z witryn trafia do tej usługi: panel.example.pl. Po następnym uruchomieniu serwera") for o in ostrzezenia))
+        tekst = " ".join(ostrzezenia)
+        for nieprawdziwe in ("zostaną zatrzymane", "W czasie przerwy", "mogą przestać działać poprawnie"):
+            self.assertNotIn(nieprawdziwe, tekst)
+        szczegoly = {s["etykieta"]: s["wartosc"] for s in przygotowanie["szczegoly"]}
+        self.assertEqual(szczegoly["Nie wystartują bez niej po ponownym uruchomieniu serwera"], "danaco-worker.service")
+        self.assertNotIn("Zatrzymają się razem z nią", szczegoly)
+        self.assertEqual(szczegoly["Korzystają z niej"], "danaco-raport.service")
+        self.assertEqual(szczegoly["Witryny kierujące do niej ruch"], "panel.example.pl")
+
     def test_wylaczenie_runtime_dodaje_flage(self) -> None:
         self.systemd.jednostki["danaco-x.service"]["UnitFileState"] = "enabled-runtime"
         self.wykonaj_akcje(zu.WYLACZ)
@@ -694,30 +720,83 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TestWalidacjiCaddyBezRoota(unittest.TestCase):
-    """Usługa bez CAP_SETUID: sprawdzenie ustawień Caddy idzie odczytem przez `sudo -n danaco-diagnostic zarzadzanie-odczyt`, nie przez setpriv."""
+class TestOpisuZaleznosci(unittest.TestCase):
+    """Zdania o usługach zależnych odpowiadają skutkowi czynności: zatrzymanie i restart działają od razu, wyłączenie — po następnym uruchomieniu serwera."""
 
-    def _jednostka(self):
+    def setUp(self) -> None:
+        self.z = zu.Zaleznosci(zatrzymaja_sie=["b.service"], korzystaja=["c.service"], witryny=["w.example.pl"])
+
+    def test_zatrzymanie(self) -> None:
+        ostrzezenia, szczegoly = zu._opis_zaleznosci(self.z, "zatrzymanie")
+        self.assertEqual(ostrzezenia[0], "Razem z nią zostaną zatrzymane usługi, które jej wymagają: b.service.")
+        self.assertEqual(ostrzezenia[1], "Korzystają z niej i mogą przestać działać poprawnie: c.service.")
+        self.assertTrue(ostrzezenia[2].endswith("W czasie przerwy zobaczą one błąd."))
+        self.assertEqual([s[0] for s in szczegoly], ["Zatrzymają się razem z nią", "Korzystają z niej", "Witryny kierujące do niej ruch"])
+
+    def test_restart(self) -> None:
+        ostrzezenia, szczegoly = zu._opis_zaleznosci(self.z, "restart")
+        self.assertEqual(ostrzezenia[0], "Razem z nią zostaną uruchomione ponownie usługi, które jej wymagają: b.service.")
+        self.assertEqual(szczegoly[0], ("Uruchomią się ponownie razem z nią", "b.service"))
+
+    def test_wylaczenie_nie_mowi_o_zatrzymaniu(self) -> None:
+        ostrzezenia, szczegoly = zu._opis_zaleznosci(self.z, "wylaczenie")
+        self.assertEqual(ostrzezenia[0], "Po następnym uruchomieniu serwera nie wystartują też usługi, które jej wymagają: b.service.")
+        self.assertEqual(ostrzezenia[1], "Korzystają z niej i po następnym uruchomieniu serwera mogą nie działać poprawnie: c.service.")
+        self.assertIn("Po następnym uruchomieniu serwera zobaczą one błąd", ostrzezenia[2])
+        self.assertEqual(szczegoly[0], ("Nie wystartują bez niej po ponownym uruchomieniu serwera", "b.service"))
+        self.assertNotIn("zatrzyma", " ".join(ostrzezenia).lower())
+
+    def test_nieznane_zaleznosci_maja_jedno_ostrzezenie_w_kazdym_trybie(self) -> None:
+        for czynnosc in ("zatrzymanie", "restart", "wylaczenie"):
+            with self.subTest(czynnosc=czynnosc):
+                ostrzezenia, szczegoly = zu._opis_zaleznosci(zu.Zaleznosci(nieznane=True), czynnosc)
+                self.assertEqual(len(ostrzezenia), 1)
+                self.assertIn("Nie udało się sprawdzić", ostrzezenia[0])
+                self.assertEqual(szczegoly, [])
+
+
+class TestWalidacjiCaddyBezRoota(unittest.TestCase):
+    """Usługa bez CAP_SETUID: sprawdzenie ustawień Caddy idzie odczytem przez `sudo -n danaco-diagnostic zarzadzanie-odczyt` (wykonawcą poleceń
+    kontekstu, nie osobnym `subprocess`), nie przez setpriv."""
+
+    def _jednostka(self) -> dict[str, str]:
         return {"ExecStart": "{ path=/x/caddy ; argv[]=/x/caddy run --config /etc/caddy/Caddyfile ; }", "User": "caddy"}
 
-    def test_poprawne_przez_sudo(self):
-        import subprocess as sp
-        from unittest import mock
-        from danaco_diagnostic import zarzadzanie_uslugami as z
-        wynik = sp.CompletedProcess([], 0, stdout=b'{"poprawne": true, "plik_ustawien": "/etc/caddy/Caddyfile", "blad": null}', stderr=b"")
-        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False), mock.patch("subprocess.run", return_value=wynik) as run:
-            r = z.walidacja_caddy(mock.Mock(), self._jednostka())
-        self.assertTrue(r["poprawne"])
-        self.assertEqual(run.call_args.args[0][:2], ["sudo", "-n"])
-        self.assertIn("zarzadzanie-odczyt", run.call_args.args[0])
+    def _kontekst(self, kod: int, tekst: str) -> mock.Mock:
+        k = mock.Mock()
+        k.uruchom.return_value = (kod, tekst)
+        return k
 
-    def test_blad_uruchomienia_nie_udaje_bledu_ustawien(self):
-        import subprocess as sp
-        from unittest import mock
-        from danaco_diagnostic import zarzadzanie_uslugami as z
-        from danaco_diagnostic.uwierzytelnianie import BladAkcji
-        wynik = sp.CompletedProcess([], 1, stdout=b"", stderr=b"sudo: a password is required")
-        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False), mock.patch("subprocess.run", return_value=wynik):
-            with self.assertRaises(BladAkcji) as k:
-                z.walidacja_caddy(mock.Mock(), self._jednostka())
-        self.assertIn("to nie jest błąd ustawień", k.exception.komunikat)
+    def test_poprawne_przez_sudo_z_zleceniem_na_wejsciu(self) -> None:
+        k = self._kontekst(0, '{"poprawne": true, "plik_ustawien": "/etc/caddy/Caddyfile", "blad": null}\n')
+        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False):
+            r = zu.walidacja_caddy(k, self._jednostka())
+        self.assertEqual(r, {"poprawne": True, "plik_ustawien": "/etc/caddy/Caddyfile", "blad": None})
+        argv, limit = k.uruchom.call_args.args
+        self.assertEqual(argv[:2], ["sh", "-c"])
+        self.assertIn("sudo -n", argv[2])
+        self.assertIn("zarzadzanie-odczyt -", argv[2])
+        self.assertEqual(json.loads(argv[4]), {"odczyt": "caddy-sprawdzenie", "parametry": {}})
+        self.assertTrue(argv[5].endswith("danaco-diagnostic"))
+        self.assertEqual(limit, zu.LIMIT_WALIDACJI_PRZEZ_SUDO_S)
+
+    def test_blad_uruchomienia_nie_udaje_bledu_ustawien(self) -> None:
+        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False):
+            with self.assertRaises(BladAkcji) as blad:
+                zu.walidacja_caddy(self._kontekst(1, "sudo: a password is required\n"), self._jednostka())
+        self.assertIn("to nie jest błąd ustawień", blad.exception.komunikat)
+        self.assertIn("a password is required", blad.exception.komunikat)
+
+    def test_ostrzezenia_przed_wynikiem_nie_psuja_odczytu(self) -> None:
+        k = self._kontekst(0, 'sudo: unable to resolve host x\n{"poprawne": false, "plik_ustawien": "/etc/caddy/Caddyfile", "blad": {"komunikat": "zle"}}\n')
+        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False):
+            r = zu.walidacja_caddy(k, self._jednostka())
+        self.assertEqual((r["poprawne"], r["blad"]), (False, {"komunikat": "zle"}))
+
+    def test_brak_programu_jest_bledem_akcji(self) -> None:
+        k = mock.Mock()
+        k.uruchom.side_effect = BladZrodla("Polecenie sh nie jest zainstalowane na tym serwerze.")
+        with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False):
+            with self.assertRaises(BladAkcji) as blad:
+                zu.walidacja_caddy(k, self._jednostka())
+        self.assertIn("Nie udało się uruchomić sprawdzenia ustawień Caddy", blad.exception.komunikat)

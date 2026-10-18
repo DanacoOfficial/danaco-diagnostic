@@ -84,7 +84,7 @@ function opisDniCertyfikatu(c, prog) {
 
 function komorkaCertyfikatow(w, prog) {
   const lista = tablica(w.certyfikaty);
-  if (!lista.length) return h("span", { klasa: "przyciszone", opis: "Ta witryna nie ma certyfikatu do sprawdzenia: działa po HTTP, ma adres IP, wildcard albo nietypowy port." }, "Bez sprawdzenia");
+  if (!lista.length) return h("span", { klasa: "przyciszone", opis: "Ta witryna nie ma certyfikatu do sprawdzenia: działa po HTTP, ma adres IP, adres z gwiazdką (*.domena) albo nietypowy port." }, "Bez sprawdzenia");
   return h("span", { klasa: "witryny-certyfikaty" }, lista.map((c) => h("span", { klasa: "witryny-certyfikat", klucz: "witryny|cert|" + c.host },
     plakietka(STANY_CERTYFIKATU[c.stan] || "neutralna", opisDniCertyfikatu(c, prog), c.wazny_do ? "Ważny do " + dataGodzina(c.wazny_do) + (c.wystawca ? ", wystawca: " + c.wystawca : "") + "." : c.komunikat),
     lista.length > 1 ? drugaLinia(c.host, true, c.host) : null)));

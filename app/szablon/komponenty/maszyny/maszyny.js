@@ -1,5 +1,5 @@
 import { app } from "../../wspolne/stale.js";
-import { bajty, dataGodzina, ilosc, liczba, liczbaLub, pobierz, tablica, tekstLub, wiek, wiekOd } from "../../wspolne/formatowanie.js";
+import { bajty, dataGodzina, ilosc, liczbaLub, pobierz, tablica, tekstLub, wiek, wiekOd } from "../../wspolne/formatowanie.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
 import { ukryjDymek } from "../dymek/dymek.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
@@ -120,7 +120,7 @@ export function trescMaszyny(ctx) {
       };
     });
     return blok({ klucz: "strefa-" + strefa.strefa, tytul: "Strefa " + strefa.strefa, klasaTytulu: "k-tytul-karty", opis: OPISY.maszynyStrefa.strefa, akcja: przyciskUruchomMaszyne(strefa, ctx),
-      podtytul: ilosc(liczbaLub(strefa.gniazda, 0), "gniazdo", "gniazda", "gniazd") + " · " + (Number.isFinite(strefa.wolne_gb) ? liczba(strefa.wolne_gb, 1) + " GB wolnego miejsca" : "wolne miejsce nieznane") + " · w kolejce: " + liczbaLub(strefa.kolejka, 0) },
+      podtytul: ilosc(liczbaLub(strefa.gniazda, 0), "gniazdo", "gniazda", "gniazd") + " · " + (Number.isFinite(strefa.wolne_gb) ? bajty(strefa.wolne_gb * 1e9) + " wolnego miejsca" : "wolne miejsce nieznane") + " · w kolejce: " + liczbaLub(strefa.kolejka, 0) },
       sciezkaPoprawna(strefa.katalog) ? faktySzczegolow([["Katalog strefy", elementSciezki(ctx.nazwa, strefa.katalog, { etykieta: "katalog strefy " + strefa.strefa, klucz: "strefa-" + strefa.strefa }), OPISY.maszynyStrefa.katalog]]) : null,
       tabela({
         id: "tabela-maszyny-" + strefa.strefa, rejestr: "maszyny", etykieta: "Maszyny strefy " + strefa.strefa,
@@ -138,7 +138,7 @@ export function trescMaszyny(ctx) {
     statystyki: [
       { etykieta: "Działają", wartosc: String(dziala) },
       { etykieta: "Nie odpowiadają", wartosc: String(wszystkie.filter((x) => x.podejrzenie_zawieszenia).length) },
-      { etykieta: "Wolne gniazda", wartosc: String(Math.max(0, gniazda - dziala)), kontekst: "z " + gniazda, opis: OPISY.maszynyStrefa.gniazda },
+      { etykieta: "Wolne gniazda", wartosc: String(z.reduce((a, x) => a + liczbaLub(x.wolne_gniazda, 0), 0)), kontekst: "z " + gniazda, opis: OPISY.maszynyStrefa.gniazda },
       { etykieta: "W kolejce", wartosc: String(z.reduce((a, x) => a + liczbaLub(x.kolejka, 0), 0)), opis: OPISY.maszynyStrefa.kolejka },
     ],
     tresc: [notatkaNapraw(ctx), ...bloki],
@@ -156,8 +156,8 @@ let wynikiMaszyny = null;
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomMaszyne: "Uruchamia w tej strefie nową, czystą maszynę w pierwszym wolnym gnieździe. Start trwa od kilkunastu sekund do kilku minut, a stan maszyny widać na liście. Wymaga potwierdzenia.",
-  pobierzWynikiMaszyny: "Zbiera wskazane pliki z maszyny do archiwum tar.gz i pobiera je w przeglądarce. Maszyny nie zatrzymuje. Możliwe tylko dla maszyn uruchomionych z tej strony.",
-  pobierzWynikiOkno: "Zbiera wskazane ścieżki z maszyny do archiwum tar.gz i pobiera je w przeglądarce. Niczego w maszynie nie zmienia.",
+  pobierzWynikiMaszyny: "Zbiera wskazane pliki z maszyny do archiwum (plik .tar.gz) i pobiera je w przeglądarce. Maszyny nie zatrzymuje. Możliwe tylko dla maszyn uruchomionych z tej strony.",
+  pobierzWynikiOkno: "Zbiera wskazane ścieżki z maszyny do archiwum (plik .tar.gz) i pobiera je w przeglądarce. Niczego w maszynie nie zmienia.",
   calyKatalogPracy: "Wpisuje kropkę, czyli cały katalog pracy maszyny.",
 });
 

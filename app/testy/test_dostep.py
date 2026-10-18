@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from danaco_diagnostic import dostep as modul_dostepu
 from danaco_diagnostic import klucze_ssh
 from danaco_diagnostic.dostep import BladBrakuWzorca, BladDostepu, Dostep, Konto
 from danaco_diagnostic.dostep_tunel import BladTunelu, Tunel
@@ -450,6 +451,21 @@ class TestSprawdzenia(PodstawaDostepu):
         wynik = self.dostep.sprawdz()["sshd"]
         self.assertEqual([p["stan"] for p in wynik["pliki"]], ["bez-wzorca"])
         self.assertEqual(wynik["tekst"], "działa (bez wzorca)")
+
+    def test_manifest_ze_zrodlem_poza_repozytorium_konfiguracji_jest_pomijany(self) -> None:
+        """Źródło z manifestu musi leżeć wewnątrz `danaco-server-config`: człon `..` i ścieżka bezwzględna nie czytają plików spoza repozytorium."""
+        (self.katalog / "wzorzec-dostepu.json").unlink()
+        self.dostep = self._dostep_z_config({"70-danaco-nowy.conf": "X11Forwarding no\n"})
+        korzen = self.u.danaco_config.korzen
+        (korzen / "poza.conf").write_text("PermitRootLogin yes\n", encoding="utf-8")
+        serwer = self.u.serwer.removeprefix("danaco-")
+        manifest = korzen / "danaco-server-config" / "deploy" / "manifest.tsv"
+        with manifest.open("a", encoding="utf-8") as plik:
+            plik.write(f"{serwer}\t../poza.conf\t{self.sshd}/71-danaco-poza.conf\tcopy\n")
+            plik.write(f"{serwer}\t{korzen}/poza.conf\t{self.sshd}/72-danaco-bezwzgledny.conf\tcopy\n")
+            plik.write(f"{serwer}\t\t{self.sshd}/73-danaco-pusty.conf\tcopy\n")
+        stany = {p["nazwa"]: p["stan"] for p in self.dostep.sprawdz()["sshd"]["pliki"]}
+        self.assertEqual(stany, {"40-danaco-root-sftp.conf": "spoza-wzorca", "70-danaco-nowy.conf": "brakuje"})
 
     def test_tunel_bez_uzgodnienia_z_serwerem_jest_krytyczny_a_komputer_tylko_informacja(self) -> None:
         self.dane_tunelu = {"port": 51820, "peery": [self.peer("10.77.0.1/32", 5000), self.peer("10.77.0.10/32", None)]}
@@ -1146,6 +1162,40 @@ class TestMakietyStrony(PodstawaDostepu):
             self.assertEqual(sorted(prawdziwe[sekcja]), sorted(wzor[sekcja]), sekcja)
         self.assertEqual(_ksztalt(prawdziwe["klucze"]["konta"][1]["klucze"]), _ksztalt(wzor["klucze"]["konta"][1]["klucze"]))
         self.assertEqual(_ksztalt(prawdziwe["wiersze"]), _ksztalt(wzor["wiersze"]))
+
+
+class TestWyboruPlikowHasla(PrzypadekZKatalogiem):
+    """Katalog odblokowań i plik skrótu hasła występują pod dwiema nazwami; wybór pada przy tworzeniu `Dostep`, nie przy imporcie modułu."""
+
+    def test_katalog_odblokowan_to_pierwszy_z_wpisami_a_bez_wpisow_ostatni(self) -> None:
+        pusty, pelny, brak = self.katalog / "pusty", self.katalog / "pelny", self.katalog / "nie-ma"
+        pusty.mkdir()
+        pelny.mkdir()
+        (pelny / "sesja").write_text("x", encoding="utf-8")
+        self.assertEqual(modul_dostepu.wybierz_katalog_odblokowan((pusty, pelny)), pelny)
+        self.assertEqual(modul_dostepu.wybierz_katalog_odblokowan((pelny, pusty)), pelny)
+        self.assertEqual(modul_dostepu.wybierz_katalog_odblokowan((brak, pusty)), pusty)
+        self.assertEqual(modul_dostepu.wybierz_katalog_odblokowan((pusty, brak)), brak)
+
+    def test_plik_skrotu_to_pierwszy_w_istniejacym_katalogu_a_bez_katalogow_ostatni(self) -> None:
+        nowy, stary = self.katalog / "password" / "skrot", self.katalog / "haslo" / "skrot"
+        stary.parent.mkdir()
+        self.assertEqual(modul_dostepu.wybierz_plik_skrotu_hasla((nowy, stary)), stary)
+        nowy.parent.mkdir()
+        self.assertEqual(modul_dostepu.wybierz_plik_skrotu_hasla((nowy, stary)), nowy)
+        self.assertEqual(modul_dostepu.wybierz_plik_skrotu_hasla((self.katalog / "a" / "skrot", self.katalog / "b" / "skrot")), self.katalog / "b" / "skrot")
+
+    def test_dostep_bez_podanych_sciezek_wybiera_je_przy_tworzeniu(self) -> None:
+        pelny = self.katalog / "odblokowania"
+        pelny.mkdir()
+        (pelny / "sesja").write_text("x", encoding="utf-8")
+        (self.katalog / "haslo").mkdir()
+        kandydaci_katalogow = (self.katalog / "nie-ma", pelny)
+        kandydaci_plikow = (self.katalog / "password" / "skrot", self.katalog / "haslo" / "skrot")
+        with mock.patch.object(modul_dostepu, "KATALOGI_ODBLOKOWAN", kandydaci_katalogow), mock.patch.object(modul_dostepu, "PLIKI_SKROTU_HASLA", kandydaci_plikow):
+            dostep = Dostep(ustawienia_probne(self.katalog), lambda argv, czas_s: (0, ""))
+        self.assertEqual((dostep.katalog_odblokowan, dostep.plik_skrotu), (pelny, self.katalog / "haslo" / "skrot"))
+        self.assertFalse(hasattr(modul_dostepu, "KATALOG_ODBLOKOWAN"))
 
 
 class TestListyAkcji(unittest.TestCase):

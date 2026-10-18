@@ -61,6 +61,8 @@ export function ocenaObszaruKontenery(ctx) {
   const k = ctx.st.kontenery;
   if (!k || typeof k !== "object" || k.dostepne === false) return { poziom: "neutralna", fakt: tekstLub(k && k.powod, "Brak danych o kontenerach").replace(/\.$/, "") };
   const w = kontenery(ctx.st);
+  // Serwer bez Dockera: zaplecze oddaje pustą listę z polem `uwaga` — to informacja, nie brak danych ani błąd.
+  if (!w.length && typeof k.uwaga === "string" && k.uwaga) return { poziom: "info", fakt: k.uwaga.replace(/\.$/, "") };
   const dziala = w.filter((c) => c.stan === "dziala").length;
   const problemy = w.filter(problemKontenera).length;
   return {
@@ -89,7 +91,7 @@ function wierszKontenera(c, ctx, bezProjektu) {
     klucz: c.nazwa, dane: c, klasa: problemKontenera(c) ? (c.zdrowie === "chory" || c.stan === "restartuje" ? "tabela-blad" : "tabela-problem") : null,
     komorki: {
       nazwa: { tresc: [linkWiersza(c.nazwa, adresKontenera(ctx.nazwa, c.nazwa)), bezProjektu ? null : drugaLinia(c.projekt ? "projekt " + c.projekt : null, false, "Projekt (zestaw kontenerów), do którego należy kontener.")] },
-      stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "tabela-pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych startów: " + c.restarty) : null] },
+      stan: { tresc: [plakietkaStanuKontenera(c), liczbaLub(c.restarty, 0) > 0 ? h("span", { klasa: "tabela-pod-wartoscia", opis: "Ile razy Docker sam uruchomił ten kontener ponownie." }, "ponownych uruchomień: " + c.restarty) : null] },
       zdrowie: { tresc: plakietkaZdrowia(c) },
       od: { tresc: wiekOd(c.od), opis: c.od ? "Od " + dataGodzina(c.od) + "." : null },
       pamiec: bajty(c.pamiec_b),
@@ -141,6 +143,7 @@ export function trescKontenery(ctx) {
   const k = ctx.st.kontenery;
   const brak = niedostepna(k);
   if (brak) return { statystyki: [], tresc: [brak] };
+  const uwaga = typeof k.uwaga === "string" && k.uwaga ? komunikat("info", k.uwaga) : null;
   const wszystkie = kontenery(ctx.st);
   const klucz = ctx.nazwa + "|kontenery";
   const f = filtrListy(klucz);
@@ -160,7 +163,7 @@ export function trescKontenery(ctx) {
       { wartosc: "wszystkie", tekst: "Wszystkie", liczba: wszystkie.length },
       { wartosc: "problemy", tekst: "Wymagają uwagi", liczba: problemy, opis: "Pokazuje kontenery, które nie przechodzą kontroli działania, ciągle uruchamiają się od nowa albo zatrzymały się z błędem." },
       { wartosc: "dzialajace", tekst: "Działające", liczba: dziala },
-      { wartosc: "zakonczone", tekst: "Zakończone", liczba: zakonczone },
+      { wartosc: "zakonczone", tekst: "Zatrzymane", liczba: zakonczone },
     ],
     wymiary: [WIDOK_KONTENEROW],
   });
@@ -168,11 +171,11 @@ export function trescKontenery(ctx) {
   return {
     statystyki: [
       { etykieta: "Działa", wartosc: String(dziala), opis: OPISY.stany.kontener.dziala },
-      { etykieta: "Zakończone", wartosc: String(zakonczone), opis: OPISY.stany.kontener.zatrzymany },
+      { etykieta: "Zatrzymane", wartosc: String(zakonczone), opis: OPISY.stany.kontener.zatrzymany },
       { etykieta: "Wymagają uwagi", wartosc: String(problemy), plakietka: problemy ? plakietka("krytyczne", "Do sprawdzenia") : null },
       { etykieta: "Bez kontroli działania", wartosc: String(wszystkie.filter((c) => c.stan === "dziala" && !c.zdrowie).length), opis: OPISY.stany.zdrowie.brak },
     ],
-    tresc: [notatkaNapraw(ctx), blok({ klucz: "kontenery" }, filtryKontenerow,
+    tresc: [notatkaNapraw(ctx), ...(uwaga ? [uwaga] : []), blok({ klucz: "kontenery" }, filtryKontenerow,
       projekty ? null : h("div", { klucz: "lista|tabela-kontenery", "data-lista": "tabela-kontenery" }, tabelaStopniowa({
         id: "tabela-kontenery", rejestr: "kontenery", etykieta: "Kontenery Docker", start: 15, krok: 25, kolumny: KOLUMNY_KONTENEROW, zaznaczanie: zaznaczanieKontenerow(ctx.nazwa),
         wiersze: widoczne.map((c) => wierszKontenera(c, ctx, false)), pusty: pustyPoFiltrzeTekst,
@@ -207,7 +210,7 @@ Object.assign(OPISY.zarzadzanie.przyciski, {
   uruchomKontener: "Uruchamia zatrzymany kontener z tą samą konfiguracją. Wymaga potwierdzenia.",
   zatrzymajKontener: "Prosi program w kontenerze o zakończenie i po 10 sekundach wymusza koniec. Kontener nie wstanie sam, dopóki go nie uruchomisz. Wymaga potwierdzenia. Zatrzymanie kontenera krytycznego (baza danych, poczta, serwer HTTPS) ma w oknie potwierdzenia opis skutku.",
   restartujKontener: "Zatrzymuje kontener i uruchamia go od nowa. Połączenia z nim na chwilę się przerwą. Wymaga potwierdzenia. Restart kontenera krytycznego (baza danych, poczta, serwer HTTPS) ma w oknie potwierdzenia opis skutku.",
-  usunKontener: "Usuwa kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Działający kontener jest najpierw zatrzymywany (prośba o zakończenie, po 10 sekundach wymuszenie). Wolumeny i podłączone katalogi zostają na dysku. Wymaga potwierdzenia, a okno potwierdzenia opisuje skutki.",
+  usunKontener: "Usuwa kontener z Dockera razem z plikami zapisanymi wewnątrz niego. Działający kontener jest najpierw zatrzymywany (prośba o zakończenie, po 10 sekundach wymuszenie). Woluminy i podłączone katalogi zostają na dysku. Wymaga potwierdzenia, a okno potwierdzenia opisuje skutki.",
   wstrzymajKontener: "Zamraża programy w kontenerze bez ich zamykania; zajęta pamięć zostaje. Przycisk „Wznów” przywraca pracę od miejsca wstrzymania. Wymaga potwierdzenia.",
   wznowKontener: "Odmraża wstrzymany kontener: programy w nim ruszają od miejsca, w którym zostały wstrzymane. Wymaga potwierdzenia.",
   odswiezMontowania: "Pobiera od Dockera listę woluminów i katalogów podłączonych do kontenerów jeszcze raz. Niczego nie zmienia.",
@@ -226,7 +229,7 @@ Object.assign(KONTEKSTY_ZARZADZANIA, {
   },
   "zatrzymaj-kontener": {
     tytul: "Zatrzymać kontener?", przycisk: "Zatrzymaj kontener", ryzyko: { poziom: "srednie", powod: "Zatrzymanie przerywa pracę usługi w kontenerze." },
-    cofniecie: "Przycisk „Uruchom” startuje kontener ponownie; dane w wolumenach zostają.", coSieStanie: ["Program w kontenerze dostanie prośbę o zakończenie, a po 10 sekundach zostanie zakończony siłą."],
+    cofniecie: "Przycisk „Uruchom” startuje kontener ponownie; dane w woluminach zostają.", coSieStanie: ["Program w kontenerze dostanie prośbę o zakończenie, a po 10 sekundach zostanie zakończony siłą."],
   },
   "restartuj-kontener": {
     tytul: "Uruchomić kontener ponownie?", przycisk: "Uruchom ponownie", ryzyko: { poziom: "srednie", powod: "Restart na chwilę przerywa pracę usługi w kontenerze." },
@@ -234,7 +237,7 @@ Object.assign(KONTEKSTY_ZARZADZANIA, {
   },
   "usun-kontener": {
     tytul: "Usunąć kontener?", przycisk: "Usuń kontener", ryzyko: { poziom: "srednie", powod: "Usuniętego kontenera nie ma jak uruchomić, a pliki zapisane tylko w nim przepadają." },
-    cofniecie: "Kontener można utworzyć od nowa z jego obrazu, ale pliki zapisane wewnątrz niego przepadają. Wolumeny zostają.", coSieStanie: ["Działający kontener zostanie najpierw zatrzymany.", "Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego.", "Wolumeny i podłączone katalogi zostają na dysku."],
+    cofniecie: "Kontener można utworzyć od nowa z jego obrazu, ale pliki zapisane wewnątrz niego przepadają. Woluminy zostają.", coSieStanie: ["Działający kontener zostanie najpierw zatrzymany.", "Kontener zniknie z Dockera razem z plikami zapisanymi wewnątrz niego.", "Woluminy i podłączone katalogi zostają na dysku."],
   },
   "wstrzymaj-kontener": {
     tytul: "Wstrzymać kontener?", przycisk: "Wstrzymaj kontener", ryzyko: { poziom: "srednie", powod: "Wstrzymanie zamraża pracę usługi w kontenerze." },
@@ -355,9 +358,9 @@ function zaznaczanieKontenerow(serwer) {
     akcje: Object.keys(DZIALANIA_KONTENEROW).map((a) => ({
       id: a, tekst: DZIALANIA_KONTENEROW[a].tekst, niszczaca: a === "usun-kontener" || a === "zatrzymaj-kontener", rownolegle: 3,
       tytul: DZIALANIA_KONTENEROW[a].tekst + " — zaznaczone kontenery", przycisk: DZIALANIA_KONTENEROW[a].tekst, pytanie: DZIALANIA_KONTENEROW[a].tekst + " na serwerze " + serwer,
-      opis: OPISY.zarzadzanie.przyciski[DZIALANIA_KONTENEROW[a].opisRef] || DZIALANIA_KONTENEROW[a].tekst, ryzyko: a === "usun-kontener" ? "wysokie" : (a === "uruchom-kontener" || a === "wznow-kontener" ? "niskie" : "srednie"),
+      opis: OPISY.zarzadzanie.przyciski[DZIALANIA_KONTENEROW[a].opisRef] || DZIALANIA_KONTENEROW[a].tekst, ryzyko: a === "uruchom-kontener" || a === "wznow-kontener" ? "niskie" : (poz) => (poz.some((e) => e.dane.krytyczny) ? "wysokie" : "srednie"),
       coSieStanie: SKUTKI_HURTOWE_KONTENEROW[a], cofniecie: a === "usun-kontener" ? "Nie. Usunięty kontener trzeba utworzyć od nowa (np. docker compose up)." : "Tak: odwrotnym działaniem z tej samej listy.",
-      dostepnaDla: (el) => (dostepneDzialaniaKontenera(el.dane).includes(a) ? true : "Nie dotyczy kontenera w stanie „" + tekstLub(el.dane.stan, "?") + "”."),
+      dostepnaDla: (el) => (dostepneDzialaniaKontenera(el.dane).includes(a) ? true : "Nie dotyczy kontenera w stanie „" + (STANY_KONTENEROW[el.dane.stan] || [null, tekstLub(el.dane.stan, "?")])[1].toLowerCase() + "”."),
       wykonaj: (el) => wykonajNaprawe(serwer, a, { kontener: el.dane.nazwa }),
     })),
   };
@@ -396,7 +399,7 @@ export function panelKontenera(c, ctx) {
     ryzyko: krytyczny && (dziala || wstrzymany || c.stan === "restartuje") ? { poziom: "wysokie", powod: "Inne usługi korzystają z tego kontenera i po jego wstrzymaniu, zatrzymaniu, restarcie albo usunięciu stracą połączenie." }
       : (dziala || wstrzymany || c.stan === "restartuje") ? { poziom: "srednie", powod: "Wstrzymanie, zatrzymanie, restart i usunięcie przerywają pracę usługi w kontenerze; inne kontenery tego samego projektu mogą od niego zależeć." }
         : { poziom: "srednie", powod: "Uruchomienie jest bezpieczne, ale usunięcie kasuje kontener razem z plikami zapisanymi tylko w nim." },
-    cofniecie: dziala ? "Wstrzymanie cofa „Wznów”, zatrzymanie „Uruchom”; dane w wolumenach zostają. " + usuniecie
+    cofniecie: dziala ? "Wstrzymanie cofa „Wznów”, zatrzymanie „Uruchom”; dane w woluminach zostają. " + usuniecie
       : (wstrzymany ? "Wznowienie wraca do pracy od miejsca wstrzymania. " + usuniecie : "Uruchomienie można cofnąć zatrzymaniem. " + usuniecie),
     przyciski: akcje.map((a) => przyciskKontenera(c, a, ctx, { duzy: true })), blokadaNapraw: ctx.blokada,
   };
