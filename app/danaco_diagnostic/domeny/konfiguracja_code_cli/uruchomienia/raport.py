@@ -233,7 +233,7 @@ def _naruszenia_kodu(u: Ustawienia, kod: dict[str, Any]) -> list[dict[str, Any]]
         projekty = ", ".join(f"{p['projekt']} ({p['liczba']})" for p in wywolania[:MAKS_PRZYKLADOW_W_ALARMIE])
         wynik.append({
             "klucz": "kod-wywolania", "rodzaj": "kod-wywolania", "poziom": "informacja" if poziom != "krytyczny" else poziom, "od": kod.get("zakonczono"), "liczba": sum(p["liczba"] for p in wywolania),
-            "tekst": f"Kod projektów wywołuje Claude (CLI, SDK albo API) bez danaco-code-cli i bez miejsca w rejestrze: {projekty}.",
+            "tekst": f"Kod projektów wywołuje Claude (przez program, bibliotekę albo wprost z usługi Anthropic) bez danaco-code-cli i bez miejsca w rejestrze: {projekty}.",
             "rada": "Dodaj miejsce w rejestrze i przepnij wywołanie na danaco-code-cli albo zatwierdź wyjątek (Nexus 2.0 jest wyjątkiem z decyzji właściciela).",
         })
     return wynik

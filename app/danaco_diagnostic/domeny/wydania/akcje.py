@@ -43,7 +43,7 @@ def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
 
 def _wersja(wartosc: Any) -> str:
     if not isinstance(wartosc, str) or not wydania.WZOR_WERSJI.match(wartosc):
-        raise BladAkcji("zle-zadanie", "Wersja to skrót commita (7–40 znaków szesnastkowych).")
+        raise BladAkcji("zle-zadanie", "Wersja to skrót zatwierdzenia (7–40 znaków szesnastkowych).")
     return wartosc
 
 

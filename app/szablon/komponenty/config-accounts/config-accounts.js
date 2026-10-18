@@ -250,7 +250,7 @@ function krokiLogowania() {
           if (pole) pole.value = "";
           otworzOknoAkcji(kontekst);
         },
-      }, "Utwórz i zapisz token…")));
+      }, "Utwórz i zapisz klucz…")));
 }
 
 function krokiRecznegoTokenu(token) {

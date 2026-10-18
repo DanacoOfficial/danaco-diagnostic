@@ -103,7 +103,7 @@ function regulyWyborSzablonu(key) {
 function regulyStanPusty() {
   return h("div", { klasa: "config-hooks-pusto", klucz: "reguly|brak-regul" },
     h("p", { klasa: "config-hooks-pusto-tytul" }, "Nie ma jeszcze własnych reguł"),
-    h("p", { klasa: "przyciszone" }, "Własna reguła działa od następnego zdarzenia, bez restartu sesji. Szablon zaczyna w trybie „Tylko dziennik”: zapisuje w dzienniku, co by zrobił, i niczego nie blokuje, dopóki go nie włączysz."),
+    h("p", { klasa: "przyciszone" }, "Własna reguła działa od następnego zdarzenia, bez ponownego uruchamiania sesji. Szablon zaczyna w trybie „Tylko dziennik”: zapisuje w dzienniku, co by zrobił, i niczego nie blokuje, dopóki go nie włączysz."),
     h("div", { klasa: "config-hooks-rzad" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: () => regulyWybierz(null), opis: "Otwiera pusty formularz nowej reguły." }, "Dodaj regułę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: regulyIdzDoHistorii, opis: "Historia zapisów reguł: różnice każdej zmiany i cofnięcie przez okno potwierdzenia." }, "Historia i cofanie")),
     h("ul", { klasa: "config-hooks-szablony" }, REGULY_SZABLONY.map((t) => h("li", { klucz: "reguly|szablon|" + t.id },

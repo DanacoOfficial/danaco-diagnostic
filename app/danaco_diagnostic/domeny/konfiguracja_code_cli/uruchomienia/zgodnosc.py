@@ -292,9 +292,9 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     if not pola.get("konta"):
         wynik[nazwa] = _nie_dotyczy(nazwa, "miejsce nie używa kont płatnika")
     elif u.get("uwierzytelnienie") == "klucz-api":
-        wynik[nazwa] = _niezgodny(nazwa, "uruchomienie z kluczem API zamiast tokenu konta właściciela")
+        wynik[nazwa] = _niezgodny(nazwa, "uruchomienie z kluczem usługi („api03”) zamiast klucza dostępu z logowania konta właściciela („oat01”)")
     elif u.get("uwierzytelnienie") == "token-oauth":
-        wynik[nazwa] = _zgodny(nazwa, "token konta przekazany procesowi")
+        wynik[nazwa] = _zgodny(nazwa, "klucz dostępu konta przekazany procesowi")
     else:
         wynik[nazwa] = _nieweryfikowalny(nazwa, "sposób uwierzytelnienia niewidoczny w środowisku procesu")
 
