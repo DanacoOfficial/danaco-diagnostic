@@ -52,7 +52,7 @@ function polecenia() {
   return wynik;
 }
 
-// Eksport publiczny dla testów składania strony (`test_pakiety_na_zadanie`); w kodzie strony używa go tylko ten moduł.
+// Eksport publiczny dla testów składania strony: `test_pakiety_na_zadanie` szuka tej funkcji w złożonej stronie; poza tym modułem nikt jej nie importuje.
 export function indeksSzukania() {
   const wynik = [
     wpis("Pulpit", "Stan serwerów", adresPulpitu()),
@@ -73,13 +73,13 @@ export function indeksSzukania() {
   if (raport) {
     for (const m of miejscaRejestru(raport.miejsca).values()) {
       wynik.push(wpis("Miejsce: " + (m.funkcja || m.id), m.id + " — strona miejsca", adresMiejscaConfig(m.id)));
-      wynik.push(wpis("Zmień konfigurację: " + (m.funkcja || m.id), m.id + " — formularz zmiany, zapis i wdrożenie na oba serwery", adresMiejscaConfig(m.id, true)));
+      wynik.push(wpis("Zmień konfigurację: " + (m.funkcja || m.id), m.id + " — formularz zmiany, zapis i wdrożenie na wszystkich serwerach", adresMiejscaConfig(m.id, true)));
     }
   }
   return wynik.concat(polecenia());
 }
 
-// Eksport publiczny dla testów składania strony; w kodzie strony używa go tylko ten moduł.
+// Eksport publiczny dla testów składania strony: `test_pakiety_na_zadanie` szuka tej funkcji w złożonej stronie; poza tym modułem nikt jej nie importuje.
 export function szukaj(zapytanie, indeks) {
   const slowa = normalizuj(zapytanie).split(/\s+/).filter(Boolean);
   if (!slowa.length) return [];
