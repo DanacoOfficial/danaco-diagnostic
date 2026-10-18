@@ -4,7 +4,7 @@ from unittest import mock
 from danaco_diagnostic import eksplorator, repozytorium_konfiguracji, wdrozenie_konfiguracji
 from danaco_diagnostic.eksplorator import BladPliku
 
-from .repozytorium_probne import KATALOG, PrzypadekZRepozytorium
+from .pomoce.repozytorium_probne import KATALOG, PrzypadekZRepozytorium
 
 ZYWY = f"{KATALOG}/rules/zywy.conf"
 ZWYKLY = f"{KATALOG}/rules/zwykly.conf"

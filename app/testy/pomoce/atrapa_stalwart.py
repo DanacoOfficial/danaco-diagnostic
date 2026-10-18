@@ -1,4 +1,4 @@
-"""Mock API serwera pocztowego Stalwart do testów: JMAP w pamięci (domeny, konta, foldery, wiadomości) bez prawdziwego serwera."""
+"""Atrapa API serwera pocztowego Stalwart do testów: JMAP w pamięci (domeny, konta, foldery, wiadomości) bez prawdziwego serwera."""
 
 import base64
 import copy
@@ -15,7 +15,7 @@ STREFA_DNS = (
 )
 
 
-class MockStalwart:
+class AtrapaStalwart:
     HASLO = "haslo-administratora"
 
     def __init__(self) -> None:
@@ -164,3 +164,6 @@ class MockStalwart:
     def polecenia_ostatnie_ids(self) -> list[str]:
         zapytanie = next(a for n, a in reversed(self.polecenia) if n == "Email/query")
         return self._zapytanie_wiadomosci(zapytanie)["ids"]
+
+
+MockStalwart = AtrapaStalwart  # alias do fali 3

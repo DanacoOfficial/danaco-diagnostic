@@ -12,7 +12,7 @@ from unittest import mock
 from danaco_diagnostic import eksplorator, git_repozytorium, repozytorium_konfiguracji
 from danaco_diagnostic.eksplorator import ZasadyKosza
 
-from .podstawa import PrzypadekZKatalogiem
+from ..podstawa import PrzypadekZKatalogiem
 
 AUTOR = git_repozytorium.Autor("Danaco Admin", "wlasciciel@example.pl")
 KATALOG = "danaco-server-config"

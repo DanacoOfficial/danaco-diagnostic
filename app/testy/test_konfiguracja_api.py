@@ -11,7 +11,7 @@ from danaco_diagnostic.ustawienia import BladUstawien, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import ustawienia_probne
-from .repozytorium_probne import KATALOG, PrzypadekZRepozytorium
+from .pomoce.repozytorium_probne import KATALOG, PrzypadekZRepozytorium
 from .test_serwer import PodstawaSerwera
 
 ODCZYTY = {
