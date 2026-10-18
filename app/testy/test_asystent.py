@@ -89,9 +89,10 @@ class ProcesProbny:
 
     def communicate(self, wejscie: bytes | None = None, timeout: float | None = None) -> tuple[bytes, bytes]:
         self.stdin.write(wejscie or b"")
-        return self.wyjscie_binarne, b""
+        return self.wyjscie_binarne, self.bledy_binarne
 
     wyjscie_binarne = b""
+    bledy_binarne = b""
 
 
 class Uruchamiacz:
@@ -1366,6 +1367,42 @@ class TestMowy(PodstawaAsystenta):
         with self.assertRaises(BladAkcji) as blad:
             self.asystent.mowa.rozpoznaj(b"RIFFx")
         self.assertEqual(blad.exception.kod, "mowa-blad")
+
+    def test_blad_jednostki_rozpoznawania_trafia_do_dziennika_z_kodem_i_bez_sekretow(self) -> None:
+        zepsuty = ProcesProbny([], kod=1)
+        zepsuty.bledy_binarne = (b"Failed to start transient service unit: Unit danaco-diagnostic-mowa-rozpoznawanie-18999.service failed\n"
+                                 b"Traceback: ModuleNotFoundError: No module named 'faster_whisper' password=tajne1234 token=sekretABCDEF99\n" + b"x" * 5000)
+        self.uruchamiacz.procesy = [zepsuty]
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.rozpoznaj(b"RIFFx")
+        self.assertEqual(blad.exception.kod, "mowa-blad")
+        wpis = next(t for _, t in self.wpisy if "rozpoznawanie lokalnie nieudane" in t)
+        self.assertIn("kod=1", wpis)
+        self.assertIn("Failed to start transient service unit", wpis)
+        self.assertIn("No module named 'faster_whisper'", wpis)
+        self.assertNotIn("tajne1234", wpis)
+        self.assertNotIn("sekretABCDEF99", wpis)
+        self.assertLess(len(wpis), asystent_mowa.MAKS_BLEDU_JEDNOSTKI_B + 200)
+        polecenie = self.uruchamiacz.polecenia[0]
+        self.assertIn("systemd-run", polecenie)
+
+    def test_blad_jednostki_syntezy_trafia_do_dziennika_a_udana_synteza_nie(self) -> None:
+        zepsuty = ProcesProbny([], kod=203)
+        zepsuty.bledy_binarne = b"/opt/piper/piper: error while loading shared libraries: libonnxruntime.so\n"
+        self.uruchamiacz.procesy = [zepsuty]
+        with self.assertRaises(BladAkcji) as blad:
+            self.asystent.mowa.syntezuj("Dzień dobry.")
+        self.assertEqual(blad.exception.kod, "mowa-blad")
+        wpis = next(t for _, t in self.wpisy if "synteza lokalnie nieudane" in t)
+        self.assertIn("kod=203", wpis)
+        self.assertIn("libonnxruntime.so", wpis)
+        udany = ProcesProbny([])
+        udany.wyjscie_binarne = b"RIFF" + b"\x00" * 40
+        udany.bledy_binarne = b"ostrzezenie bez znaczenia\n"
+        self.uruchamiacz.procesy = [udany]
+        self.wpisy.clear()
+        self.assertEqual(self.asystent.mowa.syntezuj("Dzień dobry.")[1], "audio/wav")
+        self.assertFalse([t for _, t in self.wpisy if "nieudane" in t])
 
     def test_rozpoznawanie_lokalne_jedno_naraz_a_google_najwyzej_dwa(self) -> None:
         self.assertTrue(self.asystent.mowa._rozpoznawanie.acquire(blocking=False))

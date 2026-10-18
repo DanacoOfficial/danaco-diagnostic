@@ -34,6 +34,16 @@ PROG_PUSTEGO_WYNIKU_S = 1.0
 PRZEDROSTEK_GLOSU_LOKALNEGO = "lokalny:"
 WZOR_GLOSU = re.compile(r"^(?:google:[A-Za-z0-9-]{1,60}|lokalny:[A-Za-z0-9_.-]{1,60})$")
 NAZWY_GLOSOW_LOKALNYCH = {"pl_PL-gosia-medium": "Gosia", "pl_PL-mc_speech-medium": "Magda", "pl_PL-darkman-medium": "Marek"}
+# Tyle stderr jednostki mowy trafia do dziennika usługi: wystarczy na komunikat `systemd-run`, ślad Pythona albo błąd Pipera.
+MAKS_BLEDU_JEDNOSTKI_B = 2000
+
+
+def poczatek_bledow(bledy: Any) -> str:
+    """Początek stderr programu mowy jako jeden wiersz tekstu bez sekretów (ścieżki i wartości haseł są maskowane jak wszystko w dzienniku)."""
+    if not bledy:
+        return ""
+    tekst = bledy[:MAKS_BLEDU_JEDNOSTKI_B].decode("utf-8", errors="replace") if isinstance(bledy, bytes) else str(bledy)[:MAKS_BLEDU_JEDNOSTKI_B]
+    return maskuj_tekst(" ".join(tekst.split()))
 
 
 def tekst_do_czytania(tekst: str) -> str:
@@ -182,13 +192,14 @@ class MowaAsystenta:
                 program = [str(m.python_rozpoznawania), "-I", *self.program_mowy]
                 polecenie = self.polecenie_izolowane(f"{NAZWA_JEDNOSTKI_ROZPOZNAWANIA}-{self._ustawienia().port}", m.limit_czasu_s, program, pamiec="3G")
             parametry = json.dumps({"model": str(m.model_rozpoznawania), "jezyk": "pl", "watki": 8}).encode("utf-8")
-            kod, wyjscie = self._uruchom_z_wejsciem(polecenie, parametry + b"\n" + nagranie, m.limit_czasu_s + 15)
+            kod, wyjscie, bledy = self._uruchom_z_wejsciem(polecenie, parametry + b"\n" + nagranie, m.limit_czasu_s + 15)
             self._zapisz_blad_zdalny(zdalna, kod)
             try:
                 tekst = json.loads(wyjscie.splitlines()[-1])["tekst"] if kod == 0 and wyjscie.strip() else None
             except (ValueError, KeyError, IndexError, TypeError):
                 tekst = None
             if not isinstance(tekst, str):
+                self._zapisz_blad_programu("rozpoznawanie", kod, bledy)
                 raise BladAkcji("mowa-blad", "Nie udało się rozpoznać mowy. Spróbuj jeszcze raz albo wpisz pytanie.")
             return tekst
         finally:
@@ -241,9 +252,10 @@ class MowaAsystenta:
                 # Piper wydłuża fonemy o `--length_scale`, więc tempo 1,25 to skala 0,8.
                 program = [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-"]
                 polecenie = self.polecenie_izolowane(f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}", m.limit_czasu_s, program, pamiec="1G")
-            kod, wyjscie = self._uruchom_z_wejsciem(polecenie, tekst.encode("utf-8") + b"\n", m.limit_czasu_s + 15, binarnie=True)
+            kod, wyjscie, bledy = self._uruchom_z_wejsciem(polecenie, tekst.encode("utf-8") + b"\n", m.limit_czasu_s + 15, binarnie=True)
             self._zapisz_blad_zdalny(zdalna, kod)
             if kod != 0 or not wyjscie.startswith(b"RIFF"):
+                self._zapisz_blad_programu("synteza", kod, bledy)
                 raise BladAkcji("mowa-blad", "Nie udało się przeczytać odpowiedzi na głos. Odpowiedź jest dostępna w tekście.")
             return wyjscie
         finally:
@@ -274,12 +286,19 @@ class MowaAsystenta:
             polecenie += ["-p", wlasciwosc]
         return [*polecenie, *program]
 
-    def _uruchom_z_wejsciem(self, polecenie: list[str], wejscie: bytes, limit_s: float, binarnie: bool = False) -> tuple[int, Any]:
-        proces = self._uruchom(polecenie, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=SRODOWISKO_POLECEN)
+    def _uruchom_z_wejsciem(self, polecenie: list[str], wejscie: bytes, limit_s: float, binarnie: bool = False) -> tuple[int, Any, str]:
+        """Kod wyjścia, standardowe wyjście i początek stderr programu mowy (błąd startu jednostki, Pythona albo Pipera); stderr jest czytany
+        w całości przez `communicate`, więc gadatliwy program nie zatrzyma się na pełnym potoku."""
+        proces = self._uruchom(polecenie, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=SRODOWISKO_POLECEN)
         try:
-            wyjscie, _ = proces.communicate(wejscie, timeout=limit_s)
+            wyjscie, bledy = proces.communicate(wejscie, timeout=limit_s)
         except subprocess.TimeoutExpired:
             proces.kill()
             proces.communicate()
             raise BladAkcji("mowa-blad", "Przetwarzanie mowy trwało zbyt długo.") from None
-        return proces.returncode, wyjscie if binarnie else wyjscie.decode("utf-8", errors="replace")
+        return proces.returncode, wyjscie if binarnie else wyjscie.decode("utf-8", errors="replace"), poczatek_bledow(bledy)
+
+    @staticmethod
+    def _zapisz_blad_programu(co: str, kod: int, bledy: str) -> None:
+        """Dlaczego program mowy lokalnej nie oddał wyniku: kod wyjścia i początek stderr jednostki do dziennika usługi; strona dostaje zwykły komunikat."""
+        dziennik.ostrzezenie(f"asystent: {co} lokalnie nieudane kod={kod} stderr={bledy or 'brak'}")
