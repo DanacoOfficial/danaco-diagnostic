@@ -2,7 +2,9 @@
 
 import copy
 import json
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -469,6 +471,40 @@ class AdapterCli(Podstawa):
         for zly in ("../x", "abc", 5):
             with self.assertRaises(BladAkcji):
                 silnik.trial_24h_result(zly)
+
+    def test_proba_24h_bez_wyniku_konczy_sie_po_limicie_czasu_jednostki(self) -> None:
+        """Jednostka próby padła albo przekroczyła `RuntimeMaxSec`: po limicie z marginesem odpowiedź ma `done` z błędem, a plik wejścia znika; nieznana próba też kończy odpytywanie."""
+        silnik_plik = self.korzen / hook_engine.SCIEZKA_SILNIKA
+        silnik_plik.parent.mkdir(parents=True)
+        silnik_plik.write_text("#\n", encoding="utf-8")
+        u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
+        silnik = hook_engine.CliHookEngine(SimpleNamespace(uruchom=lambda argv, czas: (0, "")), u)
+        identyfikator = silnik.trial_24h_start(REGULA)
+        wejscie = silnik.katalog_prob / f"wejscie-{identyfikator}.json"
+        self.assertEqual(silnik.trial_24h_result(identyfikator), {"done": False})
+        stary = time.time() - hook_engine.LIMIT_PROBY_24H_S - hook_engine.MARGINES_PROBY_24H_S - 1
+        os.utime(wejscie, (stary, stary))
+        wynik = silnik.trial_24h_result(identyfikator)
+        self.assertTrue(wynik["done"])
+        self.assertIn(str(hook_engine.LIMIT_PROBY_24H_S), wynik["blad"])
+        self.assertFalse(wejscie.exists())
+        nieznana = silnik.trial_24h_result("0" * 16)
+        self.assertTrue(nieznana["done"])
+        self.assertIn("Nie ma zapisu", nieznana["blad"])
+
+    def test_sprzatanie_usuwa_tylko_stare_pliki_prob(self) -> None:
+        u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
+        silnik = hook_engine.CliHookEngine(SimpleNamespace(), u)
+        self.assertEqual(silnik.sprzatnij(), 0)
+        silnik.katalog_prob.mkdir(parents=True)
+        for nazwa, wiek_s in (("a" * 16 + ".json", 2 * 86400), ("wejscie-" + "a" * 16 + ".json", 2 * 86400), ("b" * 16 + ".json", 60)):
+            plik = silnik.katalog_prob / nazwa
+            plik.write_text("{}", encoding="utf-8")
+            os.utime(plik, (time.time() - wiek_s, time.time() - wiek_s))
+        self.assertEqual(config_hooks.sprzatnij_proby(None, u, silnik), 2)
+        self.assertEqual(sorted(p.name for p in silnik.katalog_prob.glob("*.json")), ["b" * 16 + ".json"])
+        self.assertEqual(config_hooks.sprzatnij_proby(None, self.u, self.silnik), 0)
+        self.assertEqual(self.silnik.wywolania[-1][0], "sprzatnij")
 
 
 class HasloDlaStrazy(Podstawa):

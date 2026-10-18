@@ -34,7 +34,10 @@ SCIEZKA_SILNIKA = "danaco-server-config/hooks/work-mode/scripts/hook_rules.py"
 LIMIT_WALIDACJI_S = 8.0
 LIMIT_PROBY_S = 5.0
 LIMIT_PROBY_24H_S = 40
+# Po limicie czasu jednostki (`RuntimeMaxSec`) z tym marginesem próba bez pliku wyniku jest uznana za nieudaną (jednostka padła albo przekroczyła limit).
+MARGINES_PROBY_24H_S = 20
 PAMIEC_PROBY_24H = "150M"
+WIEK_STARYCH_PROB_S = 86400.0
 WZOR_ID_PROBY = re.compile(r"^[0-9a-f]{16}\Z")
 
 
@@ -48,6 +51,8 @@ class RuleEngine(Protocol):
     def trial_24h_start(self, regula: dict[str, Any]) -> str: ...
 
     def trial_24h_result(self, identyfikator: str) -> dict[str, Any]: ...
+
+    def sprzatnij(self, starsze_niz_s: float = WIEK_STARYCH_PROB_S) -> int: ...
 
 
 def _ocena_decyzji(typ: str) -> str:
@@ -127,6 +132,10 @@ class FakeHookEngine:
             raise BladAkcji("zadanie-nieznane", "Nie ma takiej próby na transkryptach.")
         return self.wyniki_24h[identyfikator]
 
+    def sprzatnij(self, starsze_niz_s: float = WIEK_STARYCH_PROB_S) -> int:
+        self.wywolania.append(("sprzatnij", starsze_niz_s))
+        return 0
+
 
 class CliHookEngine:
     """Wywołanie CLI silnika `hook_rules.py` z `danaco-config` (osobny proces; próba 24 h w jednostce przejściowej z limitem pamięci)."""
@@ -192,25 +201,41 @@ class CliHookEngine:
         return identyfikator
 
     def trial_24h_result(self, identyfikator: str) -> dict[str, Any]:
+        """Wynik próby 24 h: `done: False` dopóki jednostka ma jeszcze czas; po limicie czasu bez pliku wyniku `done: True` z błędem (strona przestaje odpytywać)."""
         if not isinstance(identyfikator, str) or not WZOR_ID_PROBY.match(identyfikator):
             raise BladAkcji("zle-zadanie", "Identyfikator próby jest niepoprawny.")
         plik = self.katalog_prob / f"{identyfikator}.json"
+        wejscie = self.katalog_prob / f"wejscie-{identyfikator}.json"
         if not plik.is_file():
-            return {"done": False}
-        (self.katalog_prob / f"wejscie-{identyfikator}.json").unlink(missing_ok=True)
+            return self._bez_wyniku(wejscie)
+        wejscie.unlink(missing_ok=True)
         try:
             wynik = json.loads(plik.read_text(encoding="utf-8"))
         except (OSError, ValueError) as blad:
             raise BladAkcji("blad-wykonania", "Wynik próby na transkryptach jest nieczytelny.") from blad
         return {**wynik, "done": True} if isinstance(wynik, dict) else {"done": True, "items": []}
 
-    def sprzatnij(self, starsze_niz_s: float = 86400.0) -> int:
-        """Usuwa wyniki prób starsze niż doba; zwraca liczbę usuniętych plików."""
+    def _bez_wyniku(self, wejscie: Path) -> dict[str, Any]:
+        """Próba bez pliku wyniku: trwa, dopóki jej plik wejścia jest młodszy niż limit czasu jednostki z marginesem; starszy plik albo brak wejścia kończy odpytywanie."""
+        try:
+            wiek = time.time() - wejscie.stat().st_mtime
+        except OSError:
+            return {"done": True, "blad": "Nie ma zapisu tej próby: nie wystartowała albo jej pliki zostały już usunięte. Uruchom próbę jeszcze raz."}
+        if wiek <= LIMIT_PROBY_24H_S + MARGINES_PROBY_24H_S:
+            return {"done": False}
+        wejscie.unlink(missing_ok=True)
+        return {"done": True, "blad": f"Próba na zapisach rozmów nie dała wyniku w ciągu {LIMIT_PROBY_24H_S} s: zadanie przekroczyło limit czasu albo pamięci ({PAMIEC_PROBY_24H}). Zawęź regułę i spróbuj ponownie."}
+
+    def sprzatnij(self, starsze_niz_s: float = WIEK_STARYCH_PROB_S) -> int:
+        """Usuwa pliki prób (wyniki i wejścia) starsze niż doba; zwraca liczbę usuniętych plików. Woła go wątek okresowy usługi."""
         if not self.katalog_prob.is_dir():
             return 0
         granica, usuniete = time.time() - starsze_niz_s, 0
         for plik in self.katalog_prob.glob("*.json"):
-            if plik.stat().st_mtime < granica:
-                plik.unlink(missing_ok=True)
-                usuniete += 1
+            try:
+                if plik.stat().st_mtime < granica:
+                    plik.unlink(missing_ok=True)
+                    usuniete += 1
+            except OSError:
+                continue
         return usuniete

@@ -723,11 +723,17 @@ def trial_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_
 
 
 def trial_24h_result(k: Kontekst, u: Ustawienia, identyfikator: Any, silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+    """Wynik próby 24 h z zredagowanymi fragmentami; `done: False`, dopóki zadanie ma czas, a po limicie `done: True` z błędem (adapter)."""
     wynik = (silnik or make_engine(k, u)).trial_24h_result(identyfikator)
     for pozycja in wynik.get("items", []):
         if isinstance(pozycja, dict) and isinstance(pozycja.get("fragment"), str):
             pozycja["fragment"] = WZORZEC_SEKRETU.sub("[ukryto]", pozycja["fragment"])[:MAKS_FRAGMENTU]
     return wynik
+
+
+def sprzatnij_proby(k: Kontekst, u: Ustawienia, silnik: hook_engine.RuleEngine | None = None) -> int:
+    """Usuwa pliki prób 24 h (wejścia i wyniki) starsze niż doba; do wywołania z wątku okresowego usługi Danaco Config. Zwraca liczbę usuniętych plików."""
+    return (silnik or make_engine(k, u)).sprzatnij()
 
 
 # --- wyłącznik awaryjny i wznowienie reguły ----------------------------------------------------------------------------------------
