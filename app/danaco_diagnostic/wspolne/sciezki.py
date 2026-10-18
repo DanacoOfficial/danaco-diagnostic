@@ -594,8 +594,10 @@ def _zapisz_obok(cel: str, zrodlo: BinaryIO, rozmiar: int | None, wzor: os.stat_
 
 
 def przemianuj_bez_nadpisania(zrodlo: str, cel: str) -> None:
-    """Przemianowanie, które nie nadpisze istniejącego celu nawet wtedy, gdy ktoś utworzy go tuż przed nami. Ścieżki przez
-    deskryptor (`Katalog.dostep`) wskazują dokładnie otwarte katalogi."""
+    """Przemianowanie, które nie nadpisze istniejącego celu nawet wtedy, gdy ktoś utworzy go tuż przed nami (`renameat2` z `RENAME_NOREPLACE`).
+    Ścieżki przez deskryptor (`Katalog.dostep`) wskazują dokładnie otwarte katalogi. Ograniczenie: system plików bez `RENAME_NOREPLACE`
+    (`EINVAL`/`ENOSYS`: część FUSE, NFS, starsze jądra) dostaje drogę zapasową `lexists` + `rename`, w której między sprawdzeniem a
+    przemianowaniem cel może powstać i zostać nadpisany — na dyskach serwerów Danaco (ext4, xfs) ta droga nie jest używana."""
     funkcja = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
     if funkcja is not None:
         if funkcja(AT_FDCWD, os.fsencode(zrodlo), AT_FDCWD, os.fsencode(cel), RENAME_NOREPLACE) == 0:

@@ -1,4 +1,4 @@
-"""Nazwy plików spoza UTF-8 i bardzo długie nazwy w operacjach eksploratora (usterki wykryte na instancji próbnej 11.10.2026)."""
+"""Nazwy plików spoza UTF-8 i bardzo długie nazwy w operacjach eksploratora."""
 
 import io
 import json

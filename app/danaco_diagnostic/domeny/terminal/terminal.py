@@ -279,8 +279,8 @@ class Terminale:
     # --- polecenia ---------------------------------------------------------------------------------
 
     def _jednostka(self, jednostka: str, konto: str, katalog_roboczy: str, polecenie: list[str]) -> list[str]:
-        # Właściwość z `systemd-run -p` trafia do jednostki dosłownie (bez specyfikatorów %), także ze spacją; ścieżka zaczyna się od „/”,
-        # więc nie ma przedrostków „-” ani „!”. Sprawdzone na danaco-nexus 10.10.2026 (katalogi z „%”, spacją, cudzysłowem i „$(...)”).
+        # Właściwość z `systemd-run -p` trafia do jednostki dosłownie (bez specyfikatorów %), także ze spacją, cudzysłowem i „$(...)”;
+        # ścieżka zaczyna się od „/”, więc nie ma przedrostków „-” ani „!”, które systemd czyta w `WorkingDirectory=`.
         return ["systemd-run", "--pty", "--quiet", "--collect", "--service-type=exec", f"--unit={jednostka}",
                 "--description=danaco-diagnostic: terminal w przegladarce", f"--setenv=LANG={JEZYK_TERMINALA}", f"--setenv=TERM={TYP_TERMINALA}",
                 "--setenv=COLORTERM=truecolor", "-p", f"User={konto}", "-p", f"WorkingDirectory={katalog_roboczy}", "-p", "TimeoutStopSec=5", "-p", "SendSIGHUP=yes",

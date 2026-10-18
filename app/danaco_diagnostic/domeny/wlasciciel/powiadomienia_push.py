@@ -52,7 +52,7 @@ KOMUNIKAT_BRAKU_BIBLIOTEKI = "Powiadomienia push nie działają na tym serwerze,
 
 
 def _krypto() -> SimpleNamespace:
-    """Biblioteka `cryptography` ładowana w chwili użycia (jedyna zależność spoza biblioteki standardowej, D-12): usługa startuje bez niej,
+    """Biblioteka `cryptography` ładowana w chwili użycia (jedyna zależność spoza biblioteki standardowej, decyzja D-12): usługa startuje bez niej,
     a push zostaje wyłączony z czytelnym wpisem w dzienniku zamiast błędu importu w pętli restartów."""
     try:
         from cryptography.hazmat.primitives import hashes, serialization

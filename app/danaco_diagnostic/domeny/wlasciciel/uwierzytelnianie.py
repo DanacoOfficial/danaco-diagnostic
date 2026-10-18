@@ -33,7 +33,7 @@ from ...ustawienia import Ustawienia
 WAZNOSC_TOKENU_S = 120
 MAKS_TOKENOW = 20
 # Po tylu błędnych hasłach z rzędu (z dowolnych adresów) logowanie hasłem jest zablokowane do zmiany hasła; właściciel
-# dostaje e-mail z jednorazowym linkiem do ustawienia nowego (decyzja właściciela 07.10.2026).
+# dostaje e-mail z jednorazowym linkiem do ustawienia nowego (decyzja D-17).
 LIMIT_BLEDNYCH_HASEL = 5
 WAZNOSC_BILETU_S = 24 * 3600
 NAZWA_PLIKU_BLOKADY = "blokada-hasla.json"

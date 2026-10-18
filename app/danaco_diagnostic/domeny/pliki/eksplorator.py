@@ -257,7 +257,8 @@ def zapisz(p: str, tresc: bytes, zmieniono_ns: str | None, kosz: ZasadyKosza | N
     """Zapis pliku tekstowego. Istniejący plik nadpisuje tylko, gdy nie zmienił się od odczytu (`zmieniono_ns`);
     bez `zmieniono_ns` tworzy nowy plik i nie nadpisuje istniejącego. Dowiązanie zostaje, zmienia się plik docelowy.
     `zmieniono_ns` to wersja pliku (`wersja_pliku`). Plik krytyczny (sudoers, sshd, fstab, Caddy, jednostki systemd) tylko ostrzega
-    w oknie zapisu (R-08, bez dodatkowego warunku w zapleczu), a przed podmianą przechodzi sprawdzenie programem narzędziowym."""
+    w oknie zapisu (zasada: potwierdzenie bez blokad — zaplecze nie wymaga dodatkowego parametru), a przed podmianą przechodzi sprawdzenie
+    programem narzędziowym."""
     if len(tresc) > MAKS_TEKST_B:
         raise BladPliku("za-duzy", "Tekst jest za duży (limit 2 MiB).")
     rozwiazany = os.path.realpath(p)

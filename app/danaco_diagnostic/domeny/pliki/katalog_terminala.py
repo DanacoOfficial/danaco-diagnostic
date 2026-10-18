@@ -95,8 +95,8 @@ def _wejdzie_wedlug_praw(sciezka: str, konto: pwd.struct_passwd) -> bool:
 def konto_wejdzie(sciezka: str, konto: pwd.struct_passwd) -> bool:
     """Czy konto może wejść do katalogu (prawo wykonania na nim i na każdym katalogu po drodze, z grupami konta).
 
-    Jako root: próba `chdir` w procesie potomnym, który przyjmuje tożsamość konta. Usługa na koncie bez roota (`danaco-diagnostic-service`,
-    od 14.10) nie zmieni tożsamości, więc ocenia prawa wykonania na każdym katalogu ścieżki według właściciela, grupy i bitów; katalogu
+    Jako root: próba `chdir` w procesie potomnym, który przyjmuje tożsamość konta. Usługa na koncie bez roota
+    nie zmieni tożsamości, więc ocenia prawa wykonania na każdym katalogu ścieżki według właściciela, grupy i bitów; katalogu
     z listą POSIX ACL ocenia według niej. Własne konto — `os.access`."""
     if os.geteuid() != 0:
         if konto.pw_uid == os.geteuid():

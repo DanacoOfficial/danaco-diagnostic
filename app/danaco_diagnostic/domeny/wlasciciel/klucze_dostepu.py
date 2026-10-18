@@ -31,7 +31,7 @@ KOMUNIKAT_BRAKU_BIBLIOTEKI = ("Klucze dostępu nie działają na tym serwerze, b
 
 
 def _krypto() -> SimpleNamespace:
-    """Biblioteka `cryptography` ładowana w chwili użycia (jedyna zależność spoza biblioteki standardowej, D-12): moduł importuje się bez niej,
+    """Biblioteka `cryptography` ładowana w chwili użycia (jedyna zależność spoza biblioteki standardowej, decyzja D-12): moduł importuje się bez niej,
     a jej brak to czytelna odmowa `klucz-niepoprawny` zamiast błędu startu usługi."""
     try:
         from cryptography.exceptions import InvalidSignature
