@@ -19,7 +19,7 @@ from typing import Any
 
 from .... import config_accounts, config_hooks, config_limits, eksplorator
 from .. import git_zapis
-from . import instrukcje, mcp, podagenci, polityka as polityka_serwera, proba, zakres as z, zmienne_danaco
+from . import instrukcje, mcp, podagenci, polityka as polityka_serwera, proba, rejestr_rodzajow, zakres as z, zmienne_danaco
 from ..miejsca import nowe_miejsce, nakladka, zapis
 from ..git_zapis import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
@@ -50,6 +50,9 @@ FORMAT = ROZDZIELNIK_REKORDU + ROZDZIELNIK_POLA.join(("%H", "%aI", "%an", "%s", 
 
 def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[str, Any] | None) -> z.Zmiana:
     rodzaj = zadanie.get("rodzaj")
+    modul = rejestr_rodzajow.modul_rodzaju(rodzaj)
+    if modul is not None:
+        return modul.zbuduj_zmiane(k, u, zadanie)
     if rodzaj == "instrukcja":
         return instrukcje.zbuduj_instrukcje(k, u, zadanie)
     if rodzaj == "blok":
@@ -71,7 +74,9 @@ def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[s
     if rodzaj == zmienne_danaco.RODZAJ:
         return zmienne_danaco.zbuduj_zmiane(k, u, zadanie)
     if rodzaj == "dostepy":
-        from .... import dostepy_akcje  # dostepy_akcje korzysta z potoku tego modułu
+        # Zapas do czasu, aż składanie usługi (`usluga/kompozycja.py`) zarejestruje rodzaj „dostepy” w `rejestr_rodzajow`: moduł dostępów importuje ten potok,
+        # więc do tego czasu ładuje się go dopiero w chwili użycia.
+        from .... import dostepy_akcje
 
         return dostepy_akcje.zbuduj_zmiane(k, u, zadanie)
     raise BladAkcji("zle-zadanie", f"Rodzaj zmiany to jeden z: {', '.join(z.RODZAJE)}.")

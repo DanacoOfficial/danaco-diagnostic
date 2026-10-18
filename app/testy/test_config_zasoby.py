@@ -9,7 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis, config_zasoby
+from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis, config_zasoby, dostepy_akcje
+from danaco_diagnostic.domeny.konfiguracja_code_cli.zasoby import rejestr_rodzajow
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -282,9 +283,6 @@ class KopiaProbna(unittest.TestCase):
                 config_proba.zapisz_w_kopii(kopia, korzen, "../poza.md", "x")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class HistoriaZakresow(PrzypadekZKatalogiem):
     """A05-06: historia zakresów zna pliki utworzone przez zatwierdzenie — przycisk „Cofnij” jest nieaktywny tam, gdzie cofnięcie i tak kończyłoby się odmową,
@@ -325,3 +323,52 @@ class HistoriaZakresow(PrzypadekZKatalogiem):
         rekord = {"zakres": "hook-rules/hook-rules", "cofniete": False, "cofnieto_commit": None, "utworzone": []}
         self.assertEqual(config_zasoby._mozna_cofnac(rekord), (True, None))
         self.assertEqual(config_zasoby._mozna_cofnac({**rekord, "utworzone": ["a/b/sudoers-konto"]})[0], False)
+
+
+class RejestrRodzajowZasobow(unittest.TestCase):
+    """A6 nr 5: rodzaj obsługiwany przez moduł innej domeny (dostępy) rejestruje się w `rejestr_rodzajow`; bez rejestracji potok ładuje moduł dostępów w chwili użycia."""
+
+    def setUp(self) -> None:
+        self.addCleanup(rejestr_rodzajow.wyrejestruj, "dostepy")
+        self.addCleanup(rejestr_rodzajow.wyrejestruj, "probny")
+        self.zmiana = object()
+
+    def modul(self, wynik: object) -> SimpleNamespace:
+        return SimpleNamespace(zbuduj_zmiane=mock.Mock(return_value=wynik))
+
+    def test_zarejestrowany_modul_buduje_zmiane_swojego_rodzaju(self) -> None:
+        modul = self.modul(self.zmiana)
+        rejestr_rodzajow.zarejestruj("probny", modul)
+        self.assertIs(rejestr_rodzajow.modul_rodzaju("probny"), modul)
+        self.assertIs(config_zasoby._buduj("k", "u", {"rodzaj": "probny"}, None), self.zmiana)
+        modul.zbuduj_zmiane.assert_called_once_with("k", "u", {"rodzaj": "probny"})
+        rejestr_rodzajow.wyrejestruj("probny")
+        self.assertIsNone(rejestr_rodzajow.modul_rodzaju("probny"))
+        with self.assertRaises(BladAkcji) as blad:
+            config_zasoby._buduj("k", "u", {"rodzaj": "probny"}, None)
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_rodzaj_dostepy_bez_rejestracji_uzywa_zapasowego_importu(self) -> None:
+        with mock.patch.object(dostepy_akcje, "zbuduj_zmiane", return_value=self.zmiana) as zbuduj:
+            self.assertIsNone(rejestr_rodzajow.modul_rodzaju("dostepy"))
+            self.assertIs(config_zasoby._buduj("k", "u", {"rodzaj": "dostepy"}, None), self.zmiana)
+        zbuduj.assert_called_once_with("k", "u", {"rodzaj": "dostepy"})
+
+    def test_rejestracja_ma_pierwszenstwo_przed_zapasowym_importem(self) -> None:
+        modul = self.modul(self.zmiana)
+        rejestr_rodzajow.zarejestruj("dostepy", modul)
+        with mock.patch.object(dostepy_akcje, "zbuduj_zmiane") as zapas:
+            self.assertIs(config_zasoby._buduj("k", "u", {"rodzaj": "dostepy"}, None), self.zmiana)
+        zapas.assert_not_called()
+
+    def test_modul_bez_funkcji_budujacej_i_rodzaj_nie_bedacy_tekstem(self) -> None:
+        with self.assertRaises(TypeError):
+            rejestr_rodzajow.zarejestruj("probny", SimpleNamespace())
+        for rodzaj in (None, ["dostepy"], {"a": 1}, 5):
+            self.assertIsNone(rejestr_rodzajow.modul_rodzaju(rodzaj))
+            with self.assertRaises(BladAkcji, msg=str(rodzaj)):
+                config_zasoby._buduj("k", "u", {"rodzaj": rodzaj}, None)
+
+
+if __name__ == "__main__":
+    unittest.main()
