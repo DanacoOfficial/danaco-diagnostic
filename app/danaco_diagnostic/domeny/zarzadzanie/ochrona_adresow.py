@@ -17,9 +17,9 @@ from concurrent.futures import TimeoutError as CzasUplynal
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import adresy_wlasciciela
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
+from ... import adresy_wlasciciela
+from ...kontekst import BladZrodla, Kontekst
+from ...ustawienia import Ustawienia
 
 LIMIT_POLECENIA_S = 10.0
 LIMIT_ROZWIAZANIA_S = 3.0
