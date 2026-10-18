@@ -82,6 +82,30 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
             p.wykonaj("konto-usun", {"id": "a"})
         self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("konto-chronione", "Chronione."))
 
+    def test_blad_programu_na_serwerze_trafia_do_dziennika_z_koncem_stderr_bez_sekretow(self) -> None:
+        """Kod wyjścia spoza umowy (0, 2, 255), np. wyjątek programu: właściciel dostaje ogólny błąd, a przyczyna z końca stderr idzie do dziennika
+        usługi po zasłonięciu sekretów; odmowa JSON (kod 2) i brak łączności (255) nie zaśmiecają dziennika (A04-10)."""
+        p = self.poczta()
+        proces = mock.Mock(returncode=1)
+        proces.communicate.return_value = (b"", b"Traceback (most recent call last):\n  File x\nValueError: haslo=SuperTajneHaslo-123\n")
+        p._uruchom = mock.Mock(return_value=proces)
+        with mock.patch("danaco_diagnostic.pliki_serwerow.dziennik") as dziennik, self.assertRaises(BladAkcji) as kontekst:
+            p.wykonaj("przeglad", {})
+        self.assertEqual(kontekst.exception.kod, "blad-wykonania")
+        zrodlo, blad = dziennik.blad_zrodla.call_args.args
+        self.assertEqual(zrodlo, "poczta-przeglad")
+        self.assertIn("kodem 1", str(blad))
+        self.assertIn("ValueError", str(blad))
+        self.assertNotIn("SuperTajneHaslo-123", str(blad), "sekret z komunikatu błędu nie trafia do dziennika")
+        for kod, bledy in ((2, json.dumps({"kod": "konto-chronione", "komunikat": "Chronione."}).encode()), (255, b"")):
+            with self.subTest(kod=kod):
+                proces = mock.Mock(returncode=kod)
+                proces.communicate.return_value = (b"", bledy)
+                p._uruchom = mock.Mock(return_value=proces)
+                with mock.patch("danaco_diagnostic.pliki_serwerow.dziennik") as dziennik, self.assertRaises(BladAkcji):
+                    p.wykonaj("konto-usun", {"id": "a"})
+                dziennik.blad_zrodla.assert_not_called()
+
     def test_token_zalacznika_niesie_parametry_operacji(self) -> None:
         p = self.poczta()
         token = p.token_zalacznika("10.77.0.10", "j", "blob1", "oferta.pdf", "application/pdf")

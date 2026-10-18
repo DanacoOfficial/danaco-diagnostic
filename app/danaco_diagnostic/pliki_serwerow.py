@@ -19,7 +19,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import IO, Any
 
-from .kontekst import SRODOWISKO_POLECEN
+from .dziennik import dziennik
+from .kontekst import SRODOWISKO_POLECEN, BladZrodla
+from .oczyszczanie import maskuj_tekst
 from .sasiedzi import Sasiedzi, ssh_do
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
@@ -28,7 +30,6 @@ NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 URUCHOM_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
 ARGUMENT_PARAMETROW = "-"
 LIMIT_OPERACJI_S = 120
-LIMIT_TEKSTU_S = 60
 WAZNOSC_TOKENU_S = 60
 MAKS_TOKENOW = 20
 MAKS_WYSYLANIE_B = 4 * 1000 ** 3  # tyle samo przepuszcza Caddy (request_body max_size 4GB)
@@ -37,6 +38,9 @@ OPERACJE_DO_ODCZYTU = frozenset({"lista", "tekst", "szukaj", "katalog-terminala"
                                  "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj",
                                  "konfig-stan", "konfig-pliki", "konfig-plik", "konfig-historia", "konfig-zmiana", "konfig-roznica", "konfig-sprawdz"})
 MAKS_BLAD_B = 4096
+# Tyle końca stderr programu na serwerze trafia do dziennika usługi, gdy operacja padła z kodem spoza umowy (wyjątek, kod 1): bez tego
+# właściciel widział tylko „operacja nie powiodła się”, a przyczyna ginęła.
+MAKS_KONCA_STDERR_B = 2048
 ZNACZNIK_NIEZNANEJ_OPERACJI = b"invalid choice"
 # Operacje długie i przerywane przez usługę po czasie: zabicie klienta `systemd-run` nie zatrzymuje jednostki, więc na tym serwerze
 # jednostka dostaje `RuntimeMaxSec` równe limitowi usługi i systemd kończy ją sam. Na innych serwerach operacja przerywa się po
@@ -56,8 +60,9 @@ class Pobranie:
     parametry: dict[str, Any] | None = None
 
 
-def odmowa_modulu(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
-    """Odmowa modułu eksplorator (kod 2, JSON na stderr) albo brak łączności z serwerem."""
+def odmowa_modulu(kod_wyjscia: int, bledy: bytes, serwer: str, zrodlo: str | None = None) -> BladAkcji:
+    """Odmowa modułu eksplorator (kod 2, JSON na stderr) albo brak łączności z serwerem. Inny kod wyjścia (np. nieprzechwycony wyjątek
+    programu, kod 1) to ogólny błąd dla właściciela, a koniec stderr (po zasłonięciu sekretów) idzie do dziennika usługi pod `zrodlo`."""
     if kod_wyjscia == KOD_ODMOWY:
         try:
             dane = json.loads(bledy[:MAKS_BLAD_B])
@@ -69,6 +74,9 @@ def odmowa_modulu(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
             return BladAkcji("program-przestarzaly", f"Na serwerze {serwer} jest starsza wersja programu, która nie zna tej operacji.")
     if kod_wyjscia == 255:
         return BladAkcji("serwer-niedostepny", f"Brak połączenia SSH z serwerem {serwer}.")
+    if zrodlo is not None:
+        koniec = maskuj_tekst(bledy[-MAKS_KONCA_STDERR_B:].decode("utf-8", "replace")).strip() or "(bez komunikatu na stderr)"
+        dziennik.blad_zrodla(zrodlo, BladZrodla(f"program na serwerze {serwer} zakończył się kodem {kod_wyjscia}: {koniec}"))
     return BladAkcji("blad-wykonania", f"Operacja na serwerze {serwer} nie powiodła się.")
 
 
@@ -141,7 +149,7 @@ class PlikiSerwerow:
             proces.communicate()
             raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
         if proces.returncode != 0:
-            raise odmowa_modulu(proces.returncode, bledy, serwer)
+            raise odmowa_modulu(proces.returncode, bledy, serwer, f"{self.grupa}-{operacja}")
         try:
             dane = json.loads(wyjscie)
         except ValueError as blad:
@@ -192,7 +200,7 @@ class PlikiSerwerow:
             proces.kill()
             proces.wait()
         zamknij_wyjscia(proces)
-        raise odmowa_modulu(proces.returncode, bledy, pobranie.serwer)
+        raise odmowa_modulu(proces.returncode, bledy, pobranie.serwer, f"{self.grupa}-{pobranie.operacja}")
 
     # --- wysyłanie -----------------------------------------------------------------------------
 
@@ -244,7 +252,7 @@ class PlikiSerwerow:
         zamknij_wyjscia(proces)
         wyjscie = b"".join(wyniki)
         if proces.returncode != 0:
-            raise odmowa_modulu(proces.returncode, b"".join(bledy), serwer)
+            raise odmowa_modulu(proces.returncode, b"".join(bledy), serwer, f"{self.grupa}-wyslij")
         if pozostalo > 0:
             raise BladAkcji("przerwane", "Przesyłanie zostało przerwane.")
         try:
