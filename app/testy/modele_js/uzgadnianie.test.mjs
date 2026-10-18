@@ -1,5 +1,7 @@
 // Uzgadnianie drzewa DOM (wspolne/uzgadnianie.js) na minimalnej atrapie DOM w Node: wartość pola i wybór listy ustawione przez program trafiają
 // do istniejącego węzła (A07-01), pole z fokusem zostaje nietknięte, a dawne klucze atrybutów `h()` dają ostrzeżenie po włączeniu (A07-09).
+// Plik obejmuje też pozostałe moduły wspólne, które da się uruchomić w Node bez przeglądarki: formatowanie liczb, mnogich i dat (A07-04, A07-21, A07-22),
+// stan strony `stale.js` (A07-14, A09-15) i klucz `etykieta` w `h()`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -187,4 +189,71 @@ test("zbiór kluczy stanu strony `app` ze stale.js jest zamrożony (A07-14): now
     "zrodloStanu",
   ]);
   assert.equal(app.poczta.cf, app.poczta.cloudflare, "dawny klucz `cf` wskazuje ten sam obiekt co `cloudflare` (alias do fali 3)");
+});
+
+test("klucz `etykieta` w `h()` ustawia atrybut `aria-label` (A07-09)", () => {
+  assert.equal(h("div", { etykieta: "Aktywne filtry" }).getAttribute("aria-label"), "Aktywne filtry");
+  assert.equal(h("div", { etykieta: null }).getAttribute("aria-label"), null);
+});
+
+const { dataGodzina, ilosc, liczba, mnoga, procent } = await import("../../szablon/wspolne/formatowanie.js");
+const { app: stan, polaczonyZUsluga } = await import("../../szablon/wspolne/stale.js");
+
+// Zmienia pola stanu strony na czas jednej próby i przywraca je, żeby próby nie wpływały na siebie.
+function zeStanem(pola, proba) {
+  const dawne = Object.fromEntries(Object.keys(pola).map((k) => [k, stan[k]]));
+  Object.assign(stan, pola);
+  try { return proba(); } finally { Object.assign(stan, dawne); }
+}
+
+test("liczba mnoga: pozycja/pozycje/pozycji, wynik/wyniki/wyników, urządzenie/urządzenia/urządzeń, kolejna/kolejne/kolejnych (A07-04)", () => {
+  const pozycje = [1, 2, 4, 5, 12, 14, 22, 25, 112].map((n) => ilosc(n, "pozycja", "pozycje", "pozycji"));
+  assert.deepEqual(pozycje, ["1 pozycja", "2 pozycje", "4 pozycje", "5 pozycji", "12 pozycji", "14 pozycji", "22 pozycje", "25 pozycji", "112 pozycji"]);
+  assert.equal(ilosc(3, "wynik", "wyniki", "wyników"), "3 wyniki");
+  assert.equal(ilosc(0, "urządzenie", "urządzenia", "urządzeń"), "0 urządzeń");
+  assert.equal(ilosc(1, "kolejna", "kolejne", "kolejnych"), "1 kolejna");
+  assert.equal(mnoga(2, "kolejna", "kolejne", "kolejnych"), "kolejne");
+});
+
+test("kolumny procentowe mają stałą liczbę miejsc po przecinku, gdy o to poprosić (A07-22)", () => {
+  assert.equal(procent(12.5, 1, true), "12,5%");
+  assert.equal(procent(13, 1, true), "13,0%");
+  assert.equal(liczba(0.5, 2, true), "0,50");
+  // Bez trzeciego argumentu zachowanie jest dawne: miejsca po przecinku tylko tam, gdzie są potrzebne.
+  assert.equal(procent(13, 1), "13%");
+  assert.equal(procent(12.5, 1), "12,5%");
+  assert.equal(procent(NaN, 1, true), null);
+});
+
+test("`dataGodzina` poza trybem „na żywo” pokazuje datę bezwzględną, nigdy „dziś” ani „wczoraj” (D-38, A07-21)", () => {
+  const teraz = Date.parse("2026-10-18T10:00:00Z");
+  for (const tryb of ["z-pliku", "ladowanie", "brak"]) {
+    const tekst = zeStanem({ tryb }, () => dataGodzina("2026-10-18T12:00:00Z", teraz));
+    assert.doesNotMatch(tekst, /dziś|wczoraj|jutro/, tryb);
+    assert.match(tekst, /18/);
+    assert.match(tekst, /14:00/);
+  }
+});
+
+test("`dataGodzina` w trybie „na żywo”: dziś, wczoraj i jutro liczone w dniach kalendarzowych także w dobach zmiany czasu (A07-21)", () => {
+  zeStanem({ tryb: "na-zywo" }, () => {
+    const zwykly = Date.parse("2026-06-10T10:00:00Z");
+    assert.equal(dataGodzina("2026-06-10T12:00:00Z", zwykly), "dziś 14:00");
+    assert.equal(dataGodzina("2026-06-09T12:00:00Z", zwykly), "wczoraj 14:00");
+    assert.equal(dataGodzina("2026-06-11T12:00:00Z", zwykly), "jutro 14:00");
+    // 25.10.2026: doba ma 25 godzin; „teraz” o 23:30 tego dnia, a wczoraj 24.10 o 12:00 (czas letni) — dawniej odjęcie 24 godzin dawało jeszcze 25.10.
+    const dobaZimowa = Date.parse("2026-10-25T22:30:00Z");
+    assert.equal(dataGodzina("2026-10-24T10:00:00Z", dobaZimowa), "wczoraj 12:00");
+    // 28.03.2026 o 23:30 (czas zimowy), jutro 29.03 o 12:00 (po przejściu na letni) — dawniej dodanie 24 godzin dawało już 30.03.
+    const dobaLetnia = Date.parse("2026-03-28T22:30:00Z");
+    assert.equal(dataGodzina("2026-03-29T10:00:00Z", dobaLetnia), "jutro 12:00");
+  });
+});
+
+test("`polaczonyZUsluga` jest prawdą tylko przy trybie „na żywo”, sesji i znanym adresie usługi (A09-15)", () => {
+  const komplet = { tryb: "na-zywo", sesja: "klucz-sesji", adres: "http://127.0.0.1:8080" };
+  assert.equal(zeStanem(komplet, () => polaczonyZUsluga()), true);
+  for (const brak of [{ tryb: "z-pliku" }, { sesja: null }, { adres: null }]) {
+    assert.equal(zeStanem({ ...komplet, ...brak }, () => polaczonyZUsluga()), false, JSON.stringify(brak));
+  }
 });
