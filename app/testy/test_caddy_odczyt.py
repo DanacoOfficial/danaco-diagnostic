@@ -83,6 +83,17 @@ class TestOdczytuCaddy(PrzypadekZKatalogiem):
         self.assertEqual(witryna.adresy, ["a.pl", "b.pl"])
         self.assertEqual(witryna.dyrektywy[0].argumenty, ["Wartość ze spacją i # w środku"])
 
+    def test_adresy_witryny_w_kilku_wierszach_zakonczonych_przecinkiem(self) -> None:
+        """Przykład z dokumentacji Caddy: lista adresów może zajmować kilka wierszy, każdy oprócz ostatniego kończy się przecinkiem (A04-04)."""
+        glowny = self.zapisz("Caddyfile", "a.example.com,\nb.example.com {\n\trespond 200\n}\n"
+                                          "c.example.com,\n\nd.example.com, # komentarz\n\te.example.com {\n\trespond 404\n}\n"
+                                          "inna.example.com {\n\trespond 204\n}\nostatni.example.com,\n")
+        konfiguracja = caddy_odczyt.wczytaj([glowny])
+        self.assertEqual(konfiguracja.bledy, [])
+        self.assertEqual([w.adresy for w in konfiguracja.witryny],
+                         [["a.example.com", "b.example.com"], ["c.example.com", "d.example.com", "e.example.com"], ["inna.example.com"]])
+        self.assertEqual([[d.nazwa for d in w.dyrektywy] for w in konfiguracja.witryny], [["respond"], ["respond"], ["respond"]])
+
     def test_cykl_importow_fragmentow_jest_ograniczony(self) -> None:
         glowny = self.zapisz("Caddyfile", "(a) {\n\timport a\n}\nstrona.pl {\n\timport a\n}\n")
         konfiguracja = caddy_odczyt.wczytaj([glowny])

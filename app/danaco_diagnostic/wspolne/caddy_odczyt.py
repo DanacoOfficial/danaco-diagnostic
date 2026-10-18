@@ -122,6 +122,11 @@ def _wczytaj_plik(sciezka: Path, wynik: Konfiguracja, glebokosc: int) -> None:
     while i < len(wiersze):
         tokeny = wiersze[i]
         i += 1
+        # Lista adresów witryny w kilku wierszach (`a.example.com,` / `b.example.com {`): w Caddy każdy wiersz oprócz ostatniego kończy się
+        # przecinkiem, więc tokeny kolejnych wierszy dokleja się aż do wiersza bez końcowego przecinka (zwykle ten z klamrą otwierającą).
+        while tokeny[-1].endswith(",") and i < len(wiersze):
+            tokeny = tokeny + wiersze[i]
+            i += 1
         if tokeny[-1] == "{":
             glowa = tokeny[:-1]
             dyrektywy, i = _blok(wiersze, i)
