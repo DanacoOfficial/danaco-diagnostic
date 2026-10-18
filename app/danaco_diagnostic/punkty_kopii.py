@@ -674,7 +674,7 @@ def _plan_przywracania(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[s
 
 def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], zasady: ZasadyKosza, korzenie_kosza: list) -> dict[str, Any]:
     """Kopiuje wpis z punktu do katalogu docelowego. Istniejący wpis o tej nazwie trafia do kosza (`konflikt` = `zamien`) albo kopia dostaje nową
-    nazwę (`nowa-nazwa`); bez kosza albo bez potwierdzenia pliku krytycznego nic nie jest zmieniane."""
+    nazwę (`nowa-nazwa`); bez kosza nic nie jest zmieniane, a plik krytyczny tylko ostrzega w planie (`krytyczny`)."""
     plan = _plan_przywracania(miejsca, wpis, parametry, zasady)
     if plan["katalog"] is None:
         raise BladPliku("brak-celu", "Nie wiadomo, gdzie przywrócić ten wpis. Wskaż katalog docelowy.")
@@ -683,7 +683,8 @@ def przywroc(miejsca: Miejsca, wpis: dict[str, Any], parametry: dict[str, Any], 
     konflikt = kopiowanie.konflikt_z_parametrow(parametry)
     istnieje = plan["cel"]["typ"] is not None
     # Plik krytyczny dla serwera (także przy „zachowaj obie”: nowa nazwa w `sudoers.d` czy `sshd_config.d` jest czytana tak samo jak stara) tylko ostrzega:
-    # okno przywracania opisuje skutek (`plan["krytyczny"]`), a właściciel zatwierdza je przyciskiem, bez dodatkowego warunku (R-08).
+    # okno przywracania opisuje skutek (`plan["krytyczny"]`), a właściciel zatwierdza je przyciskiem, bez dodatkowego warunku
+    # (zasada: potwierdzenie bez blokad).
     if istnieje and konflikt == "zamien":
         if not plan["do_kosza"]:
             raise BladPliku("bez-kosza", f"{plan['cel']['sciezka']} nie trafiłby do kosza, więc nie zostanie zastąpiony. Przywróć pod inną nazwą.")
