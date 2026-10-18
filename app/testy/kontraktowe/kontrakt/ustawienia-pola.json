@@ -1,0 +1,237 @@
+{
+  "opis": "Pola pliku ustawien.json znane programowi: najwyższy poziom, sekcje (klucz to ścieżka sekcji; [] oznacza listę obiektów) i pola wycofane (przyjmowane bez znaczenia, instalator je usuwa). Plik generowany z kodu: cd app && /usr/bin/python3 -m testy.kontraktowe.test_ustawienia_pola --zapisz",
+  "najwyzszy_poziom": [
+    "adres_publiczny",
+    "adresy_strony",
+    "asystent",
+    "co_ile_s",
+    "danaco_config",
+    "email_wlasciciela",
+    "gniazdo_caddy",
+    "grupa_caddy",
+    "haslo_modul",
+    "katalog_logow",
+    "katalog_stanu",
+    "klucz_serwerow",
+    "konfiguracja_git",
+    "konfiguracje_claude",
+    "konto_dodawania_serwerow",
+    "kosz",
+    "nasluch",
+    "odwiedziny",
+    "poczta",
+    "port",
+    "port_caddy",
+    "profil",
+    "progi",
+    "rm_kosz",
+    "sasiedzi",
+    "serwer",
+    "serwer_akcji",
+    "sesje",
+    "siec",
+    "srodowiska_kod",
+    "strony",
+    "uslugi_restart",
+    "wyjscie",
+    "zapomniane",
+    "zarzadzanie_poczta"
+  ],
+  "sekcje": {
+    "siec": [
+      "monitoring_json",
+      "nazwy_peerow",
+      "publiczny",
+      "vrack",
+      "wireguard"
+    ],
+    "zapomniane": [
+      "cpu_maks_proc",
+      "wiek_min_h",
+      "wzorce"
+    ],
+    "sasiedzi[]": [
+      "adresy",
+      "serwer",
+      "ssh",
+      "ssh_konfiguracja",
+      "ssh_konto",
+      "wylaczony"
+    ],
+    "poczta": [
+      "nadawca",
+      "plik_hasla",
+      "port",
+      "serwer"
+    ],
+    "zarzadzanie_poczta": [
+      "adres_api",
+      "plik_hasla",
+      "plik_tokenu_cloudflare",
+      "serwer",
+      "uzytkownik"
+    ],
+    "konfiguracja_git": [
+      "autor_email",
+      "autor_nazwa",
+      "katalog"
+    ],
+    "strony": [
+      "adresy_wlasne",
+      "agent",
+      "certyfikat_dni_ostrzezenie",
+      "co_ile_s",
+      "dodatkowe",
+      "dopuszczone_sieci_dns",
+      "grupy",
+      "limit_czasu_s",
+      "nadpisania",
+      "nazwa_ehlo",
+      "odstep_poczty_s",
+      "odstep_ponowien_s",
+      "odswiezanie_celow_s",
+      "pliki_caddy",
+      "poczta_porty_dodatkowe",
+      "poczta_porty_oczekiwane",
+      "ponowienia",
+      "potwierdzenia",
+      "potwierdzenia_uwagi",
+      "prog_skupienia",
+      "resolwery",
+      "rownolegle",
+      "wlaczone",
+      "wolna_odpowiedz_ms",
+      "wylaczone"
+    ],
+    "strony.nadpisania[]": [
+      "grupa",
+      "host",
+      "kody",
+      "nazwa",
+      "poziom_maks",
+      "przekierowanie",
+      "tresc"
+    ],
+    "strony.dodatkowe[]": [
+      "adres",
+      "grupa",
+      "host",
+      "kody",
+      "nazwa",
+      "port",
+      "protokol",
+      "przekierowanie",
+      "tresc",
+      "typ"
+    ],
+    "odwiedziny": [
+      "adresy_wewnetrzne",
+      "aliasy",
+      "co_ile_s",
+      "etapy_testowe",
+      "geolokalizacja",
+      "katalog_danych",
+      "katalogi_dziennikow",
+      "konfiguracje_caddy",
+      "pomijaj_adresy_logowania",
+      "przerwa_wizyty_min",
+      "retencja_dni",
+      "search_console",
+      "techniczne",
+      "testowe",
+      "uslugi",
+      "witryny",
+      "wlaczone",
+      "zaparkowane",
+      "zmiany_zrodla"
+    ],
+    "odwiedziny.search_console": [
+      "klucz",
+      "opoznienie_dni",
+      "uzupelnienie_dni",
+      "wlasciwosci"
+    ],
+    "asystent": [
+      "code_cli",
+      "katalog_roboczy",
+      "miejsce",
+      "mowa",
+      "program",
+      "tokeny",
+      "uzytkownik",
+      "wlaczony"
+    ],
+    "asystent.mowa": [
+      "ffmpeg",
+      "ffmpeg_serwer",
+      "glos",
+      "glos_domyslny",
+      "google_klucz",
+      "limit_czasu_s",
+      "model_rozpoznawania",
+      "mowa_serwer",
+      "piper",
+      "python_rozpoznawania",
+      "ukryte",
+      "uzytkownik",
+      "wlaczona"
+    ],
+    "danaco_config": [
+      "co_ile_skanu_kodu_s",
+      "katalogi_kodu",
+      "korzen",
+      "magazyn",
+      "poziom_alarmow",
+      "program",
+      "przechwytywanie",
+      "publikacja",
+      "retencja_dni",
+      "znaczniki_prob"
+    ],
+    "danaco_config.publikacja": [
+      "galaz",
+      "gh_config_dir",
+      "klucz_ssh",
+      "wlaczona",
+      "zdalne"
+    ]
+  },
+  "wycofane": {
+    "": [
+      "kosz_zakres",
+      "kosz_wyjatki",
+      "uslugi_chronione",
+      "uslugi_bez_zatrzymania",
+      "uslugi_bez_uruchomienia",
+      "kontenery_chronione",
+      "zadania_chronione"
+    ],
+    "asystent": [
+      "claude",
+      "mcp_programy",
+      "model",
+      "wysilek",
+      "limit_czasu_s",
+      "maks_krokow"
+    ]
+  },
+  "progi": [
+    "dysk_proc",
+    "inody_proc",
+    "obciazenie_na_watek",
+    "pamiec_dostepna_proc",
+    "psi_cpu_some10",
+    "psi_io_full10",
+    "psi_pamiec_full10",
+    "sasiad_brak_s",
+    "swap_proc",
+    "wg_uzgodnienie_s",
+    "wymiana_strony_na_s"
+  ],
+  "co_ile_s": [
+    "kosz",
+    "probka",
+    "sasiedzi",
+    "strona"
+  ]
+}

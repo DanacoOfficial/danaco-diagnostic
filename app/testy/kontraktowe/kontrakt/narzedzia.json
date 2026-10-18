@@ -1,0 +1,146 @@
+{
+  "opis": "Narzędzia programu: podpolecenia i opcje narzędzia wydań, opcje instalatora, plik zadania wydania. Plik generowany z kodu: cd app && /usr/bin/python3 -m testy.kontraktowe.test_narzedzia --zapisz",
+  "wydanie": {
+    "program": "danaco-diagnostic-wydanie",
+    "podpolecenia": {
+      "wydaj": {
+        "opcje": [
+          "--bez-przegladarki",
+          "--bez-testow",
+          "--require-main",
+          "--wyjscie"
+        ],
+        "argumenty": []
+      },
+      "cofnij": {
+        "opcje": [],
+        "argumenty": [
+          "wersja?"
+        ]
+      },
+      "prepare": {
+        "opcje": [
+          "--bez-przegladarki",
+          "--bez-testow",
+          "--require-main"
+        ],
+        "argumenty": []
+      },
+      "install-version": {
+        "opcje": [
+          "--require-main",
+          "--wyjscie"
+        ],
+        "argumenty": [
+          "wersja"
+        ]
+      },
+      "memory-check": {
+        "opcje": [
+          "--json",
+          "--odstep",
+          "--pomiary"
+        ],
+        "argumenty": []
+      },
+      "preview": {
+        "opcje": [
+          "--json",
+          "--version"
+        ],
+        "argumenty": []
+      },
+      "push": {
+        "opcje": [
+          "--require-main"
+        ],
+        "argumenty": []
+      },
+      "lista": {
+        "opcje": [],
+        "argumenty": []
+      },
+      "opisz": {
+        "opcje": [],
+        "argumenty": []
+      }
+    }
+  },
+  "instalator": {
+    "program": "danaco-diagnostic-zainstaluj",
+    "opcje": [
+      {
+        "opcja": "--wyjscie",
+        "wartosc": "katalog"
+      },
+      {
+        "opcja": "--serwer",
+        "wartosc": "nazwa"
+      },
+      {
+        "opcja": "--zdalnie",
+        "wartosc": "alias"
+      },
+      {
+        "opcja": "--serwer-akcji",
+        "wartosc": "nazwa"
+      },
+      {
+        "opcja": "--tylko-zdalnie",
+        "wartosc": null
+      },
+      {
+        "opcja": "--sprawdz",
+        "wartosc": null
+      },
+      {
+        "opcja": "--odinstaluj",
+        "wartosc": null
+      },
+      {
+        "opcja": "--z-katalogiem",
+        "wartosc": null
+      },
+      {
+        "opcja": "--bez-zapory",
+        "wartosc": null
+      },
+      {
+        "opcja": "--korzen",
+        "wartosc": "katalog"
+      },
+      {
+        "opcja": "--wersja",
+        "wartosc": "tekst"
+      },
+      {
+        "opcja": "--klucz-ze-stdin",
+        "wartosc": null
+      },
+      {
+        "opcja": "--usun-zrodlo",
+        "wartosc": null
+      }
+    ]
+  },
+  "zadanie_wydania": {
+    "uzycie": "Użycie: danaco-diagnostic-release-job <id> <akcja> <katalog-zadan> <plik-blokady> -- <polecenie…>",
+    "wzor_id": "^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$",
+    "pola_stanu": [
+      "id",
+      "akcja",
+      "stan",
+      "start",
+      "koniec",
+      "kod",
+      "etap",
+      "procent",
+      "blad",
+      "polecenie"
+    ],
+    "kody_wyjscia": {
+      "blokada_zajeta": 75,
+      "zle_uzycie": 2
+    }
+  }
+}
