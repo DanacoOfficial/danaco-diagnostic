@@ -91,7 +91,7 @@ def zamaskuj(token: str) -> dict[str, Any]:
 
 def zamaskuj_tekst(opis: dict[str, Any] | None) -> str:
     if not opis or not opis.get("length"):
-        return "brak tokenu"
+        return "brak klucza"
     return f"{opis.get('prefix', '')}…{opis.get('last4', '')} ({opis['length']} znaków)"
 
 
@@ -178,7 +178,7 @@ def sprawdz_reguly(zadanie: dict[str, Any], kolejnosc: list[str]) -> dict[str, A
     """Nowe wartości z formularza sprawdzone schematem (te same zasady co `sprawdz_reguly` programu); błąd to odmowa z opisem pola."""
     obce = sorted(set(zadanie) - POLA_ZADANIA)
     if obce:
-        raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pola {obce[0]} kont modelu.")
+        raise BladAkcji("cel-niedozwolony", f"Program nie zmienia pola {obce[0]} kont modelu.")
     wynik: dict[str, Any] = {}
     if "order" in zadanie:
         nowa = zadanie["order"]
@@ -264,11 +264,11 @@ def zbuduj_zmiane_kont(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z
             pliki[sciezka] = z.serializuj(nowy)
             z.sprawdz_sciezke(RODZAJ, sciezka)
     ryzyko = {"poziom": "srednie", "powod": "reguły decydują, z którego konta modelu korzystają sesje, hooki i agenci w tle; złe ustawienie może zostawić pracę bez dostępnego konta."}
-    uwagi = ["Programy czytają config.json i rules.json przy każdym wyborze konta: zmiana działa od następnego wyboru bez restartu (pliki na serwerze są dowiązaniami do repozytorium).",
-             "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia.",
+    uwagi = ["Programy czytają config.json i rules.json przy każdym wyborze konta: zmiana działa od następnego wyboru bez ponownego uruchamiania (pliki na serwerze są dowiązaniami do repozytorium).",
+             "Pozostałe serwery dostają zmianę po publikacji, osobnym krokiem wdrożenia.",
              "Zapis wymaga ponownego podania hasła Danaco Official w oknie potwierdzenia."]
     if "interval_s" in nowe and nowy_konfig.get("interval_s") != konfig.get("interval_s"):
-        uwagi.append("Interwał pomiaru jest opisem: źródłem prawdy jest timer danaco-model-accounts.timer (OnUnitActiveSec).")
+        uwagi.append("Interwał pomiaru jest opisem: źródłem prawdy jest harmonogram danaco-model-accounts.timer (OnUnitActiveSec).")
     return z.Zmiana(RODZAJ, IDENTYFIKATOR, pliki, [], roznice, ryzyko, serwery=list(z.SERWERY), uwagi=uwagi)
 
 
@@ -276,10 +276,10 @@ def sprawdz_sekret_tokenu(cel: dict[str, Any], sekret: Any) -> str:
     """Nowy token z okna potwierdzenia (sekret żądania, poza `cel`): sama postać; komunikat nigdy nie powtarza wartości."""
     del cel
     if not isinstance(sekret, str):
-        raise BladAkcji("zle-zadanie", "Brakuje nowego tokenu konta.")
+        raise BladAkcji("zle-zadanie", "Brakuje nowego klucza dostępu konta.")
     sekret = sekret.strip()
     if not WZOR_TOKENU.match(sekret):
-        raise BladAkcji("zle-zadanie", "To nie jest token konta modelu: oczekiwano długoterminowego tokenu OAuth (oat01) albo klucza API (api03).")
+        raise BladAkcji("zle-zadanie", "To nie jest klucz dostępu konta modelu: oczekiwano klucza z logowania do subskrypcji („oat01”) albo klucza usługi („api03”).")
     return sekret
 
 

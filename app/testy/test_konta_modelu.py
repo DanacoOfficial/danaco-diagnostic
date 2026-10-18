@@ -115,7 +115,7 @@ class Maskowanie(unittest.TestCase):
 
     def test_krotki_albo_obcy_tekst_nie_odslania_reszty(self) -> None:
         self.assertEqual(config_accounts.zamaskuj("abc")["last4"], "")
-        self.assertEqual(config_accounts.zamaskuj_tekst(None), "brak tokenu")
+        self.assertEqual(config_accounts.zamaskuj_tekst(None), "brak klucza")
 
     def test_komunikat_pomocnika_bez_tokenu(self) -> None:
         self.assertEqual(config_accounts._bez_tokenow("zły " + TOKEN + " koniec"), "zły " + config_accounts.RODZINA + "… koniec")
@@ -137,7 +137,7 @@ class OdczytKont(Repozytorium):
         self.assertEqual(konta["account-1"]["agenci"], 1)
         self.assertEqual(konta["account-2"]["etykieta"], "@danacogroup.com.pl")
         self.assertEqual(konta["account-2"]["stan"], "replace")
-        self.assertEqual(konta["account-2"]["maska"], "brak tokenu")
+        self.assertEqual(konta["account-2"]["maska"], "brak klucza")
         self.assertTrue(d["pomocnik"]["dostepny"])
         self.assertEqual(d["reguly"]["threshold"], 0.9)
 
@@ -263,7 +263,7 @@ class AkcjeKontZHaslem(PodstawaAkcji):
         wynik = self.wykonaj_zalogowany(odpowiedz["token"], HASLO)
         self.assertFalse(wynik["szczegoly"]["kompletnie"])
         self.assertIn("niekompletny", wynik["komunikat"])
-        self.assertIn("drugi serwer: błąd", wynik["komunikat"])
+        self.assertIn("pozostałe serwery: błąd", wynik["komunikat"])
 
     def test_odrzucony_token_nie_powtarza_wartosci(self) -> None:
         self.pomocnik.kod_set = 4

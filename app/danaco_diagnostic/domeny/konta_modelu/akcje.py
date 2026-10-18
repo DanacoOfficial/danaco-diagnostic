@@ -1,4 +1,4 @@
-"""Akcje widoku „Konta modelu”: odsłonięcie tokenu, zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie.
+"""Akcje widoku „Konta modelu”: odsłonięcie klucza dostępu (tokenu), zapis nowego klucza, logowanie do subskrypcji (OAuth) po nowy klucz i pomiar kont na żądanie.
 
 * `model-account-reveal` — pełny token konta dla strony (podgląd i kopiowanie). Zawsze po ponownym podaniu hasła Danaco Official
   (ten sam pomocnik z limitem prób co przy edytorze hooków); dziennik akcji zapisuje przygotowanie, hasło i wykonanie z nazwą konta,
@@ -75,48 +75,48 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(
             f"Zmierzyć teraz wszystkie konta modelu na serwerze {serwer}?",
             ["Program pomiaru wyśle po jednym minimalnym zapytaniu na każde konto i zapisze nowy stan (zużycie 5 h i tygodnia, odnowienia, organizacje)."],
-            "niskie", "pomiar zużywa ułamek limitu każdego konta i niczego nie zmienia w tokenach ani regułach.", "tak", "Nie wymaga cofania.",
-            [("Serwer", serwer), ("Jednostka", "danaco-model-accounts.service")])
+            "niskie", "pomiar zużywa ułamek limitu każdego konta i niczego nie zmienia w kluczach dostępu ani regułach.", "tak", "Nie wymaga cofania.",
+            [("Serwer", serwer), ("Usługa", "danaco-model-accounts.service")])
     konto = cel["konto"]
     if akcja == OAUTH_POCZATEK:
         return OpisAkcji(
-            f"Rozpocząć logowanie po nowy token konta {konto}?",
-            ["Panel przygotuje adres logowania Anthropic (PKCE) i pokaże go w oknie; zaloguj się na koncie, którego token wymieniasz, i skopiuj kod ze strony po zalogowaniu.",
-             "Nic się jeszcze nie zapisuje: token powstanie dopiero po wklejeniu kodu i podaniu hasła Danaco Official.",
+            f"Rozpocząć logowanie po nowy klucz dostępu konta {konto}?",
+            ["Strona przygotuje adres logowania Anthropic i pokaże go w oknie; zaloguj się na koncie, którego klucz dostępu wymieniasz, i skopiuj kod ze strony po zalogowaniu.",
+             "Nic się jeszcze nie zapisuje: klucz dostępu powstanie dopiero po wklejeniu kodu i podaniu hasła Danaco Official.",
              f"Logowanie jest ważne {oauth.CZAS_PRZEBIEGU_S // 60} minut i działa jednorazowo."],
-            "niskie", "adres logowania nie jest sekretem, a weryfikator zostaje w pamięci panelu.", "tak", "Nie wymaga cofania: niedokończone logowanie wygasa samo.",
+            "niskie", "adres logowania nie jest sekretem, a tajna część logowania zostaje w pamięci programu.", "tak", "Nie wymaga cofania: niedokończone logowanie wygasa samo.",
             [("Konto", konto), ("Serwer", serwer)])
     if akcja == OAUTH_KONIEC:
         oauth.sprawdz_przebieg(cel["przebieg"], konto, k.teraz_unix())
         return OpisAkcji(
-            f"Wymienić kod na nowy token konta {konto} i zapisać go na obu serwerach?",
-            ["Pomocnik wymieni kod na token długoterminowy (ważny rok), sprawdzi go jednym zapytaniem do API i dopiero wtedy zapisze: token odrzucony nie zostanie zapisany.",
-             "Poprzedni token zostanie zastąpiony w źródle (/etc/danaco/secrets/api/model-accounts) i we wszystkich kopiach z rejestru konsumentów (asystent diagnostic, asystent Lex wraz z jego restartem) na tym serwerze oraz na drugim.",
-             "Wynik poda każdą kopię osobno: ścieżkę, status zapisu i restartu. Wartość tokenu nie pojawi się w panelu."],
-            "wysokie", "błędny albo cudzy token odetnie to konto od pracy, a restart asystenta Lex chwilowo przerwie jego usługę.", "czesciowo",
-            "Poprzedniego tokenu panel nie przechowuje: przywraca się go, zapisując go ponownie (przycisk „Nowy token”).",
+            f"Wymienić kod na nowy klucz dostępu konta {konto} i zapisać go na wszystkich serwerach?",
+            ["Pomocnik wymieni kod na klucz dostępu długoterminowy (ważny rok), sprawdzi go jednym zapytaniem do usługi Anthropic i dopiero wtedy zapisze: klucz odrzucony nie zostanie zapisany.",
+             "Poprzedni klucz zostanie zastąpiony w źródle (/etc/danaco/secrets/api/model-accounts) i we wszystkich kopiach z rejestru konsumentów (asystent diagnostyki, asystent Lex wraz z jego ponownym uruchomieniem) na tym serwerze oraz na pozostałych serwerach.",
+             "Wynik poda każdą kopię osobno: ścieżkę, status zapisu i ponownego uruchomienia. Wartość klucza nie pojawi się na stronie."],
+            "wysokie", "błędny albo cudzy klucz dostępu odetnie to konto od pracy, a ponowne uruchomienie asystenta Lex chwilowo przerwie jego usługę.", "czesciowo",
+            "Poprzedniego klucza program nie przechowuje: przywraca się go, zapisując go ponownie (przycisk „Nowy klucz”).",
             [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:admin 0640) i kopie z rejestru konsumentów")], wymaga_hasla=True)
     if akcja == ODSLON:
         return OpisAkcji(
-            f"Pokazać pełny token konta {konto}?",
-            ["Token pojawi się w oknie strony z przyciskiem kopiowania i zniknie po zamknięciu okna albo po minucie.",
-             "Kto zna token, korzysta z limitów tego konta bez logowania; nie wklejaj go do rozmów ani plików.",
-             "Odsłonięcie trafia do dziennika akcji panelu i dziennika systemowego (bez wartości tokenu)."],
-            "wysokie", "pełny token daje dostęp do konta modelu.", "nie", "Gdy token wyciekł, wymień go: „Nowy token” w tym widoku.",
+            f"Pokazać pełny klucz dostępu konta {konto}?",
+            ["Klucz dostępu pojawi się w oknie strony z przyciskiem kopiowania i zniknie po zamknięciu okna albo po minucie.",
+             "Kto zna klucz dostępu, korzysta z limitów tego konta bez logowania; nie wklejaj go do rozmów ani plików.",
+             "Odsłonięcie trafia do dziennika działań programu i dziennika systemowego (bez wartości klucza)."],
+            "wysokie", "pełny klucz dostępu daje dostęp do konta modelu.", "nie", "Gdy klucz wyciekł, wymień go: „Nowy klucz” w tym widoku.",
             [("Konto", konto), ("Serwer", serwer)], wymaga_hasla=True)
     return OpisAkcji(
-        f"Zapisać nowy token konta {konto} na serwerze {serwer}?",
-        ["Przed zapisem pomocnik sprawdzi token jednym zapytaniem do API: token odrzucony (401/403) nie zostanie zapisany.",
-         "Poprzedni token zostanie zastąpiony w źródle i we wszystkich kopiach z rejestru konsumentów (asystent diagnostic, asystent Lex wraz z jego restartem) na tym serwerze i na drugim.",
-         "Proxy kont modelu i program pomiaru czytają plik przy każdym użyciu, więc nowy token działa od następnego zapytania; wynik poda każdą kopię osobno."],
-        "wysokie", "błędny albo cudzy token odetnie to konto od pracy do czasu wymiany.", "czesciowo",
-        "Poprzedniego tokenu panel nie przechowuje: przywraca się go, zapisując go ponownie tym samym przyciskiem.",
+        f"Zapisać nowy klucz dostępu konta {konto} na serwerze {serwer}?",
+        ["Przed zapisem pomocnik sprawdzi klucz jednym zapytaniem do usługi Anthropic: klucz odrzucony (401/403) nie zostanie zapisany.",
+         "Poprzedni klucz zostanie zastąpiony w źródle i we wszystkich kopiach z rejestru konsumentów (asystent diagnostyki, asystent Lex wraz z jego ponownym uruchomieniem) na tym serwerze i na pozostałych serwerach.",
+         "Usługa kont modelu i program pomiaru czytają plik przy każdym użyciu, więc nowy klucz działa od następnego zapytania; wynik poda każdą kopię osobno."],
+        "wysokie", "błędny albo cudzy klucz dostępu odetnie to konto od pracy do czasu wymiany.", "czesciowo",
+        "Poprzedniego klucza program nie przechowuje: przywraca się go, zapisując go ponownie tym samym przyciskiem.",
         [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:admin 0640)")], wymaga_hasla=True)
 
 
 def _blad_pomocnika(kod: int, komunikat: str, co: str) -> BladAkcji:
     if kod == 1 and "sudo" in komunikat.lower():
-        return BladAkcji("blad-wykonania", f"{co}: konto usługi panelu nie ma reguły sudo dla pomocnika kont modelu (wdrożenie danaco-config).")
+        return BladAkcji("blad-wykonania", f"{co}: konto usługi diagnostyki nie ma reguły sudo dla pomocnika kont modelu (wdrożenie danaco-config).")
     return BladAkcji("blad-wykonania", f"{co}: {komunikat or f'pomocnik zakończył się kodem {kod}'}.")
 
 
@@ -133,23 +133,23 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         kod, wyjscie, komunikat = konta.pomocnik(["reveal", numer])
         token = wyjscie.decode("ascii", "replace").strip()
         if kod != 0 or not token:
-            raise _blad_pomocnika(kod, komunikat, f"Nie udało się odczytać tokenu konta {konto}")
+            raise _blad_pomocnika(kod, komunikat, f"Nie udało się odczytać klucza dostępu konta {konto}")
         opis = konta.zamaskuj(token)
-        return {"komunikat": f"Token konta {konto} odsłonięty ({konta.zamaskuj_tekst(opis)}).", "szczegoly": {"konto": konto, "serwer": serwer},
+        return {"komunikat": f"Klucz dostępu konta {konto} odsłonięty ({konta.zamaskuj_tekst(opis)}).", "szczegoly": {"konto": konto, "serwer": serwer},
                 "token": token}
     if akcja == OAUTH_POCZATEK:
         przebieg = oauth.rozpocznij_przebieg(konto, k.teraz_unix())
-        return {"komunikat": f"Rozpoczęto logowanie po nowy token konta {konto}.", "szczegoly": {"konto": konto, "serwer": serwer, "wygasa_s": przebieg["wygasa_s"]}, **przebieg}
+        return {"komunikat": f"Rozpoczęto logowanie po nowy klucz dostępu konta {konto}.", "szczegoly": {"konto": konto, "serwer": serwer, "wygasa_s": przebieg["wygasa_s"]}, **przebieg}
     sekret = k.sekret_zadania
     if sekret is None:
-        raise BladAkcji("zle-zadanie", "Brakuje kodu logowania." if akcja == OAUTH_KONIEC else "Brakuje nowego tokenu konta.")
+        raise BladAkcji("zle-zadanie", "Brakuje kodu logowania." if akcja == OAUTH_KONIEC else "Brakuje nowego klucza dostępu konta.")
     if akcja == OAUTH_KONIEC:
         wejscie = json.dumps(oauth.dane_do_pomocnika(cel["przebieg"], konto, sekret, k.teraz_unix())).encode("ascii")
         kod, wyjscie, komunikat = konta.pomocnik(["oauth-finish", numer], wejscie)
     else:
         kod, wyjscie, komunikat = konta.pomocnik(["set", numer, "--verify", "--propagate"], (sekret + "\n").encode("ascii"))
     if kod != 0:
-        raise _blad_pomocnika(kod, komunikat.replace(sekret, "…"), f"Nowy token konta {konto} nie został zapisany")
+        raise _blad_pomocnika(kod, komunikat.replace(sekret, "…"), f"Nowy klucz dostępu konta {konto} nie został zapisany")
     try:
         dane = json.loads(wyjscie)
     except ValueError:
@@ -178,9 +178,9 @@ def _wynik_zapisu(konto: str, serwer: str, dane: dict[str, Any], token: str | No
     kompletnie = bool(dane.get("complete")) and not zle and status_lustra == "ok"
     maska = dane.get("mask") if isinstance(dane.get("mask"), dict) else (konta.zamaskuj(token) if token else {})
     opis = konta.zamaskuj_tekst({"prefix": maska.get("prefix", ""), "last4": maska.get("last4", ""), "length": maska.get("length", 0)} if maska else None)
-    czesci = [f"Nowy token konta {konto} zapisany ({opis}; kontrola API: HTTP {kontrola.get('http', '—')}); zapisane kopie: {zapisane} z {len(kopie)}"]
+    czesci = [f"Nowy klucz dostępu konta {konto} zapisany ({opis}; kontrola w usłudze Anthropic: HTTP {kontrola.get('http', '—')}); zapisane kopie: {zapisane} z {len(kopie)}"]
     if status_lustra != "ok":
-        czesci.append(f"drugi serwer: {status_lustra}" + (f" ({konta._bez_tokenow(str(lustro.get('message', ''))[:200])})" if lustro.get("message") else ""))
+        czesci.append(f"pozostałe serwery: {status_lustra}" + (f" ({konta._bez_tokenow(str(lustro.get('message', ''))[:200])})" if lustro.get("message") else ""))
     if zle:
         czesci.append(f"kopie z błędem: {len(zle)}")
     return {

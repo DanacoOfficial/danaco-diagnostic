@@ -1,9 +1,9 @@
-"""Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania Anthropic.
+"""Logowanie do subskrypcji (OAuth) po nowy klucz dostępu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia ze strony poza stronę logowania Anthropic.
 
-Panel zaczyna przebieg: generuje PKCE (code_verifier, code_challenge S256), state i adres autoryzacji; weryfikator zostaje wyłącznie w pamięci
-panelu (przebieg ma krótki czas życia i jedno użycie), do strony trafia sam adres. Właściciel loguje się na wskazanym koncie, kopiuje kod ze strony
-zwrotnej (postać `kod#state`) i wkleja go w oknie panelu; kod jest sekretem żądania akcji `model-account-oauth-finish`, a wymianę kodu na token,
-kontrolę API, zapis i rozesłanie do wszystkich kopii robi pomocnik roota (`oauth-finish N`) — token nie wraca do panelu.
+Program zaczyna przebieg: generuje PKCE (code_verifier, code_challenge S256), state i adres autoryzacji; weryfikator zostaje wyłącznie w pamięci
+programu (przebieg ma krótki czas życia i jedno użycie), do strony trafia sam adres. Właściciel loguje się na wskazanym koncie, kopiuje kod ze strony
+zwrotnej (postać `kod#state`) i wkleja go w oknie strony; kod jest sekretem żądania akcji `model-account-oauth-finish`, a wymianę kodu na klucz dostępu (token),
+kontrolę w usłudze Anthropic, zapis i rozesłanie do wszystkich kopii robi pomocnik roota (`oauth-finish N`) — klucz nie wraca do strony.
 
 Stałe adresów i identyfikatora klienta są zgodne z klientem Code CLI 2.1.296 (`CLAUDE_AI_AUTHORIZE_URL`, `MANUAL_REDIRECT_URL`, `CLIENT_ID`, zakres `user:inference`).
 """
