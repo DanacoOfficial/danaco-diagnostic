@@ -208,7 +208,7 @@ function przelacznikUpr(klucz, tekst, wlaczony, zmiana) {
 
 function opisObecnych(w) {
   const specjalne = [w.setuid ? "setuid" : null, w.setgid ? "setgid" : null, w.sticky ? "sticky" : null].filter(Boolean);
-  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (specjalne.length ? " · bity specjalne (" + specjalne.join(", ") + ")" : "") + (w.acl.wpisy.length ? " · dodatkowe prawa (ACL)" : "");
+  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (specjalne.length ? " · bity specjalne (" + specjalne.join(", ") + ")" : "") + (w.acl.wpisy.length ? " · dodatkowe prawa" : "");
 }
 
 export function opisMigawki(m) {

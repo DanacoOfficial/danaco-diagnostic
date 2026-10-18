@@ -108,7 +108,7 @@ function terminalGrupySamouczka(st) {
     { etykieta: "Błędy od uruchomienia", polecenie: "journalctl -p err -b --no-pager | tail -50" }, { etykieta: "Ostatnia godzina", polecenie: "journalctl --since '1 hour ago' --no-pager | tail -100" },
     { etykieta: "Rozmiar dziennika", polecenie: "journalctl --disk-usage" }] });
   grupy.push({ id: "dyski", tytul: "Dyski", pozycje: [
-    { etykieta: "Zajęte miejsce", polecenie: "df -h" }, { etykieta: "Zajęte i-węzły", polecenie: "df -ih" }, { etykieta: "Urządzenia blokowe", polecenie: "lsblk" },
+    { etykieta: "Zajęte miejsce", polecenie: "df -h" }, { etykieta: "Zajęty limit liczby plików (i-węzły)", polecenie: "df -ih" }, { etykieta: "Urządzenia blokowe", polecenie: "lsblk" },
     { etykieta: "Największe katalogi", polecenie: "sudo du -xh --max-depth=1 / | sort -h | tail -15" }] });
   grupy.push({ id: "siec", tytul: "Sieć", pozycje: [
     { etykieta: "Adresy interfejsów", polecenie: "ip -br address" }, { etykieta: "Nasłuchujące porty", polecenie: "sudo ss -tulpn" }, { etykieta: "Trasy sieciowe", polecenie: "ip route" },
