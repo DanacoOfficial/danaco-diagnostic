@@ -1,8 +1,8 @@
-"""Akcje wydań z panelu: `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków, potem zadanie w osobnej jednostce systemd).
+"""Akcje wydań ze strony: `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków, potem zadanie w osobnej usłudze systemd).
 
 Wzór jak `wyciszenia_alarmow`: `waliduj_cel`, `przygotuj` (opis dla okna potwierdzenia, bez zmian w systemie) i `wykonaj` (uruchomienie zadania; odpowiedź zawiera
 identyfikator, a postęp odczytuje widok przez `GET /api/releases/progress?id=`). Akcje działają tylko na serwerze, na którym leży projekt (danaco-server);
-drugi serwer dostaje wydanie od narzędzia wydań. Push `main` nigdy nie idzie sam: tylko z tej akcji, po potwierdzeniu.
+pozostałe serwery dostają wydanie od narzędzia wydań. Wysłanie `main` do GitHuba nigdy nie idzie samo: tylko z tej akcji, po potwierdzeniu.
 """
 
 from typing import Any
@@ -70,8 +70,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         return OpisAkcji(
             "Przygotować wersję do wydania?",
             ["Przygotowanie nie zmienia produkcji: kończy się wersją „gotową” i podglądem. Wydanie to osobny krok."],
-            "niskie", "przygotowanie uruchamia tylko walidator, testy i próbną usługę (staging) na serwerze testów.", "tak", "Przygotowaną wersję można zostawić albo przygotować od nowa.",
-            [("Wersja", zakres["wersja"]), ("Kroki", "walidator interfejsu, testy jednostkowe, wersja, testy przeglądarkowe i staging"), ("Czas", CZAS_PRZYGOTOWANIA), ("Produkcja", f"bez zmian ({biezaca})")],
+            "niskie", "przygotowanie uruchamia tylko kontrolę, testy i próbną usługę (staging) na serwerze testów.", "tak", "Przygotowaną wersję można zostawić albo przygotować od nowa.",
+            [("Wersja", zakres["wersja"]), ("Kroki", "kontrola interfejsu, testy, numer wersji, przeglądarka i staging"), ("Czas", CZAS_PRZYGOTOWANIA), ("Produkcja", f"bez zmian ({biezaca})")],
         )
     if akcja == WYDAJ:
         gotowa = wydania.ostatnia_gotowa(wpisy)
@@ -79,14 +79,14 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             raise BladAkcji("cel-zmienil-sie", "Ta wersja nie jest już przygotowana do wydania. Odśwież widok i przygotuj ją ponownie.")
         zakres = wydania.podglad(korzen, cel["wersja"])
         ryzyko = zakres["ryzyko"]
-        ostrzezenia = ["Instalacja restartuje usługę panelu na obu serwerach: strona rozłączy się na kilka sekund i połączy sama."]
+        ostrzezenia = ["Instalacja uruchamia ponownie usługę diagnostyki na wszystkich serwerach: strona rozłączy się na kilka sekund i połączy sama."]
         if gotowa.get("test") == "bez-testow":
             ostrzezenia.append("Wersja została przygotowana bez testów.")
         return OpisAkcji(
             f"Wydać wersję {cel['wersja']} na produkcję?", ostrzezenia, ryzyko["poziom"], ryzyko["powod"], "tak",
-            f"Przycisk „Cofnij” przywraca poprzednią wersję ({wydania.poprzednia_wersja(wpisy) or biezaca}) na obu serwerach w ok. 40 s; przy błędzie kontroli albo pamięci powrót następuje sam.",
-            [("Wersja", cel["wersja"]), ("Obecna produkcja", biezaca), ("Serwery", "danaco-server i danaco-nexus"), ("Commity", str(zakres["liczba_commitow"])), ("Czas", CZAS_WYDANIA),
-             ("Kontrola po wydaniu", "zdrowie obu usług, strona 200, pamięć (3 pomiary co minutę)"), ("Powrót automatyczny", "przy > 95 % limitu pamięci albo błędzie zdrowia")],
+            f"Przycisk „Cofnij” przywraca poprzednią wersję ({wydania.poprzednia_wersja(wpisy) or biezaca}) na wszystkich serwerach w ok. 40 s; przy błędzie kontroli albo pamięci powrót następuje sam.",
+            [("Wersja", cel["wersja"]), ("Obecna produkcja", biezaca), ("Serwery", "danaco-server i danaco-nexus"), ("Zatwierdzenia", str(zakres["liczba_commitow"])), ("Czas", CZAS_WYDANIA),
+             ("Kontrola po wydaniu", "usługi odpowiadają, strona odpowiada (200), pamięć (3 pomiary co minutę)"), ("Powrót automatyczny", "przy > 95 % limitu pamięci albo gdy usługa przestanie odpowiadać")],
         )
     if akcja == COFNIJ:
         cel_wersja = cel.get("wersja") or wydania.poprzednia_wersja(wpisy)
@@ -98,17 +98,17 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             raise BladAkcji("cel-niedozwolony", f"Wersja {cel_wersja} została już usunięta z wydań, więc nie da się do niej wrócić.")
         return OpisAkcji(
             f"Cofnąć produkcję do wersji {cel_wersja}?",
-            ["Cofnięcie pomija testy staging, a instalacja restartuje usługę panelu na obu serwerach."],
+            ["Cofnięcie pomija testy na stagingu, a instalacja uruchamia ponownie usługę diagnostyki na wszystkich serwerach."],
             "srednie", "produkcja wraca do starszego kodu, który nie zna najnowszych zmian.", "tak", "Wersję z której cofasz można wydać ponownie (jeśli nadal jest w wydaniach) albo przygotować od nowa.",
-            [("Do wersji", cel_wersja), ("Z wersji", biezaca), ("Serwery", "danaco-server i danaco-nexus"), ("Czas", CZAS_COFNIECIA), ("Kontrola", "jak po wydaniu (zdrowie i strona)")],
+            [("Do wersji", cel_wersja), ("Z wersji", biezaca), ("Serwery", "danaco-server i danaco-nexus"), ("Czas", CZAS_COFNIECIA), ("Kontrola", "jak po wydaniu (odpowiedź usług i strony)")],
         )
     liczba = wydania.przed_githubem(korzen)
     return OpisAkcji(
-        "Wypchnąć main do GitHuba?",
-        ["Push jest jednorazowy i nigdy nie idzie sam. Zostaną wysłane wszystkie commity gałęzi main, których nie ma jeszcze na GitHubie."],
-        "niskie" if liczba is not None else "srednie", "push dodaje commity do zdalnego repozytorium bez nadpisywania historii (bez --force).", "nie",
-        "Wysłanych commitów nie da się wycofać z GitHuba poleceniem panelu; poprawia się je nowym commitem (git revert).",
-        [("Commity do wysłania", "?" if liczba is None else str(liczba)), ("Gałąź", "main"), ("Poświadczenia", "gh konta wydań")],
+        "Wysłać gałąź main do GitHuba?",
+        ["Wysyłanie jest jednorazowe i nigdy nie idzie samo. Zostaną wysłane wszystkie zatwierdzenia gałęzi main, których nie ma jeszcze na GitHubie."],
+        "niskie" if liczba is not None else "srednie", "wysyłanie dodaje zatwierdzenia do zdalnego repozytorium bez nadpisywania historii.", "nie",
+        "Wysłanych zatwierdzeń nie da się wycofać z GitHuba z tej strony; poprawia się je nowym zatwierdzeniem odwracającym.",
+        [("Zatwierdzenia do wysłania", "?" if liczba is None else str(liczba)), ("Gałąź", "main"), ("Poświadczenia", "konto GitHub wydań")],
     )
 
 
@@ -133,7 +133,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
             komunikat = f"Cofnięcie do wersji {wersja} rozpoczęte. Strona może rozłączyć się na kilka sekund."
         else:
             zadanie = wydania.uruchom_zadanie(korzen, akcja, ["push", "--require-main"])
-            komunikat = "Push main rozpoczęty."
+            komunikat = "Wysyłanie gałęzi main rozpoczęte."
     except wydania.BladWydania as blad:
         raise _blad(blad) from blad
     return {"komunikat": komunikat + " Postęp pokazuje widok Wydania.", "szczegoly": {"id": zadanie["id"], "jednostka": zadanie["jednostka"]}}

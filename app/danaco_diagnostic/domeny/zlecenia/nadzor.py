@@ -2,7 +2,7 @@
 
 Moduł niczego nie egzekwuje i nie podejmuje decyzji o zespole (budżety, tury i warunki stopu pilnuje program zespołu części A); co 5 sekund sprawdza odciski plików stanu
 (czas modyfikacji i rozmiar) i dopiero przy zmianie liczy alarmy. Wynik trafia do pliku monitora aplikacji `data/kontrole/zlecenia.json` (format wersji 1 z `kontrole_zewnetrzne`),
-z którego istniejący tor alarmów robi alarm krytyczny/ostrzeżenie, e-mail i push. Plik jest odświeżany co najmniej co 30 s, żeby nie wygasł (`waznosc_s`).
+z którego istniejący tor alarmów robi alarm krytyczny/ostrzeżenie, e-mail i powiadomienie na telefon. Plik jest odświeżany co najmniej co 30 s, żeby nie wygasł (`waznosc_s`).
 """
 
 import os
@@ -68,7 +68,7 @@ def kontrole(dane: dict[str, Any], teraz: float) -> list[dict[str, Any]]:
     otwarte = [s for s in dane.get("sprawy", []) if s["otwarta"]]
     for s in otwarte[:10]:
         wynik.append({"klucz": "orders-decision-" + "".join(c if c.isalnum() else "-" for c in s["id"].lower())[:40], "nazwa": "Sprawa czeka na Danaco Official", "stan": "uwaga",
-                      "tekst": f"{s['tytul']} (sesja {str(s['sesja'] or '—')[:8]}).", "rada": "Rozstrzygnięcie wpisuje Danaco Official w oknie sesji (/nadzor-decyzje); panel w wersji 1 tylko pokazuje sprawę.", "od": od})
+                      "tekst": f"{s['tytul']} (sesja {str(s['sesja'] or '—')[:8]}).", "rada": "Rozstrzygnięcie wpisuje Danaco Official w oknie sesji (/nadzor-decyzje); ta strona tylko pokazuje sprawę.", "od": od})
     if not wynik:
         wynik.append({"klucz": "orders", "nazwa": "Centrum zleceń", "stan": "ok", "tekst": "Budżety poniżej 80 %, agenci robią postępy, nic nie czeka na rozstrzygnięcie.", "rada": None, "od": od})
     return wynik[:MAKS_KONTROLI]

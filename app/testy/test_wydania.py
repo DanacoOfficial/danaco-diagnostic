@@ -533,7 +533,7 @@ class AkcjeWydan(ProjektProbny):
     def test_okno_push_liczy_zatwierdzenia(self) -> None:
         _git(self.drzewo, "update-ref", "refs/remotes/origin/main", self.baza)
         opis = releases_actions.przygotuj(None, None, "push-main", {})
-        self.assertEqual(dict(opis.szczegoly)["Commity do wysłania"], "1")
+        self.assertEqual(dict(opis.szczegoly)["Zatwierdzenia do wysłania"], "1")
         self.assertEqual(opis.odwracalne, "nie")
 
     def test_zajeta_blokada_blokuje_okno(self) -> None:

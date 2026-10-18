@@ -173,7 +173,7 @@ def zbuduj_limity(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], kopia_sch
         raise BladAkcji("cel-zmienil-sie", "Limity zmieniły się od chwili odczytu. Odśwież widok i powtórz zmianę.")
     obce = [klucz for klucz in zadanie if klucz not in POLA_ZADANIA and klucz not in pola]
     if obce:
-        raise BladAkcji("cel-niedozwolony", f"Panel nie zmienia pola {obce[0]}: nie ma go w schemacie limitów.")
+        raise BladAkcji("cel-niedozwolony", f"Program nie zmienia pola {obce[0]}: nie ma go w schemacie limitów.")
     stare = z.czytaj_obiekt_json(u, SCIEZKA)
     nowe: dict[str, Any] = json.loads(json.dumps(stare))
     nowe.setdefault("version", 1)
@@ -193,6 +193,6 @@ def zbuduj_limity(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], kopia_sch
         z.sprawdz_sciezke("limits", s)
     ryzyko = {"poziom": "srednie", "powod": "limity dotyczą każdej nowej sesji i agenta w tle; po przekroczeniu program hooków zatrzymuje pracę."}
     uwagi = ["Program hooków czyta limits.json przy starcie sesji: zmiana działa od następnej sesji, trwające sesje zachowują wartości z ustawienia sesji.",
-             "Panel limitów nie egzekwuje: po przekroczeniu program hooków zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1.",
-             "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia."]
+             "Ta strona limitów nie egzekwuje: po przekroczeniu program hooków zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1.",
+             "Pozostałe serwery dostają zmianę po publikacji, osobnym krokiem wdrożenia."]
     return Zmiana("limits", IDENTYFIKATOR, pliki, [], roznice, ryzyko, serwery=list(z.SERWERY), uwagi=uwagi)

@@ -192,9 +192,9 @@ def elementy_zgodnosci(miejsce: dict[str, Any], zlozone: dict[str, Any] | None, 
     if konto and u["konto"] != konto:
         wynik[nazwa] = _niezgodny(nazwa, f"proces działa na koncie {u['konto']} zamiast {konto}")
     elif (pola.get("terytorium") or {}).get("zakres") == "projekt" and not u.get("jednostka"):
-        wynik[nazwa] = _niezgodny(nazwa, "terytorium projektu wymaga jednostki systemd, a proces działa poza jednostką")
+        wynik[nazwa] = _niezgodny(nazwa, "terytorium projektu wymaga usługi systemd, a proces działa poza usługą")
     else:
-        wynik[nazwa] = _zgodny(nazwa, f"konto {u['konto']}" + (f", jednostka {u['jednostka']}" if u.get("jednostka") else "") + "; właściwości jednostki sprawdza test wersji")
+        wynik[nazwa] = _zgodny(nazwa, f"konto {u['konto']}" + (f", usługa {u['jednostka']}" if u.get("jednostka") else "") + "; właściwości usługi sprawdza test wersji")
 
     nazwa = "narzędzia"
     wynik[nazwa] = _porownaj(nazwa, "narzędzia", oczekiwane.get("narzedzia"), flagi.get("narzedzia"), "brak --tools: pełny zestaw narzędzi wbudowanych")

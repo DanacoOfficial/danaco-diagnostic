@@ -145,7 +145,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if akcja == URUCHOM:
         return OpisAkcji(
             "Zapisać zlecenie dla zespołu agentów?",
-            ["Panel nie uruchamia podagenta sam: zlecenie trafia do kolejki programu zespołu, który podejmie je w sesji zlecającej i pilnuje budżetu oraz tur."],
+            ["Strona nie uruchamia podagenta sama: zlecenie trafia do kolejki programu zespołu, który podejmie je w sesji zlecającej i pilnuje budżetu oraz tur."],
             "srednie", "zlecenie zużywa budżet konta modelu do wskazanego limitu.", "tak", "Kolejkę można opróżnić; po podjęciu zlecenie zatrzymuje „Zatrzymaj”.",
             [("Cel", cel["goal"][:160]), ("Role", ", ".join(cel["roles"])), ("Budżet", f"{cel['budget_usd']:.2f} USD"), ("Wysiłek", ETYKIETY_WYSILKU.get(cel.get("effort"), "domyślny")),
              ("Tury", str(cel.get("max_turns", "domyślnie"))), ("Czas", f"{cel['max_minutes']} min" if "max_minutes" in cel else "domyślnie"), ("Zakres zapisu", ", ".join(cel.get("write_scope", [])) or "bez zakresu"),
@@ -159,7 +159,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         _wymagaj_programu_zespolu()
         return OpisAkcji(
             "Zatrzymać wszystkich agentów?", [f"Zatrzyma się {len(pracujacy)} agentów na wszystkich kontach; częściowa praca zostaje w ich katalogach roboczych.", "To wyłącznik awaryjny: wynik pracy w toku może być niepełny."],
-            "wysokie", "przerywa pracę wszystkich zespołów jednocześnie.", "tak", "Zatrzymanego agenta wznawia wiadomość (message-agent) albo nowe zlecenie.",
+            "wysokie", "przerywa pracę wszystkich zespołów jednocześnie.", "tak", "Zatrzymanego agenta wznawia wiadomość albo nowe zlecenie.",
             [("Agenci", ", ".join(f"{a['nr']} {a['typ']}" for a in pracujacy[:20])), ("Koszt dotychczas", _koszt(pracujacy)), ("Czas zatrzymania", "do 20 s")],
         )
     if akcja == WIADOMOSC:
@@ -179,14 +179,14 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     if not pracujacy and akcja != PRZEJMIJ:
         raise BladAkcji("cel-zmienil-sie", "Nikt w tym zleceniu już nie pracuje.")
     if akcja == WSTRZYMAJ:
-        return OpisAkcji("Wstrzymać pracę?", ["Wstrzymanie zależy od programu zespołu agentów; gdy go nie ma, akcja zgłosi błąd i niczego nie zmieni."], "niskie", "agenci czekają na wznowienie, a praca nie jest tracona.", "tak", "Przycisk „Wznów” przywraca pracę.", fakty)
+        return OpisAkcji("Wstrzymać pracę?", ["Wstrzymanie zależy od programu zespołu agentów; gdy go nie ma, działanie zgłosi błąd i niczego nie zmieni."], "niskie", "agenci czekają na wznowienie, a praca nie jest tracona.", "tak", "Przycisk „Wznów” przywraca pracę.", fakty)
     if akcja == ZATRZYMAJ:
         return OpisAkcji(
             "Zatrzymać pracę?", [f"Zatrzyma się {len(pracujacy)} agentów; częściowa praca zostaje w katalogu roboczym."], "srednie", "przerwana praca może być niepełna.", "tak",
             "Zatrzymanego agenta wznawia wiadomość albo nowe zlecenie.", fakty + [("Czas zatrzymania", "do 20 s")],
         )
     return OpisAkcji(
-        "Przejąć pracę do sesji?", ["Agenci zostaną zatrzymani, a panel pokaże polecenie przejęcia (nie uruchamia go sam)."], "srednie", "przejęcie przerywa pracę agentów, by człowiek mógł ją kontynuować w sesji.", "tak",
+        "Przejąć pracę do sesji?", ["Agenci zostaną zatrzymani, a strona pokaże polecenie przejęcia (nie uruchamia go sama)."], "srednie", "przejęcie przerywa pracę agentów, by człowiek mógł ją kontynuować w sesji.", "tak",
         "Zatrzymanego agenta wznawia wiadomość.", fakty + [("Polecenie przejęcia", f"{zlecenia.POLECENIE_PRZEJECIA} <identyfikator agenta>")],
     )
 
@@ -239,7 +239,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         odpowiedz = _podsumowanie(wyniki, time.monotonic() - start, "Zatrzymano")
         if akcja == PRZEJMIJ:
             odpowiedz["szczegoly"]["polecenia"] = [f"{zlecenia.POLECENIE_PRZEJECIA} {a['id']}" for a in agenci]
-            odpowiedz["komunikat"] += " Polecenie przejęcia czeka w oknie; panel go nie uruchamia."
+            odpowiedz["komunikat"] += " Polecenie przejęcia czeka w oknie; strona go nie uruchamia."
         return odpowiedz
     except zlecenia.BladZlecen as blad:
         raise _blad(blad) from blad

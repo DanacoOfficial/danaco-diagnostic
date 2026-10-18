@@ -53,7 +53,7 @@ class TestZainstalowanych(unittest.TestCase):
                          ("pelny", "czesciowy", None))
         self.assertEqual((terminal["danaco-directory-hook"]["zrodlo"], terminal["danaco-directory-hook"]["zdarzenie_opis"]), ("miejsce", "Zmiana katalogu"))
         self.assertEqual([h["program"] for h in miejsca["lex/wlasne"]["hooki"]], ["inny-hook"])
-        self.assertIn("spoza słownika", miejsca["lex/wlasne"]["hooki"][0]["opis"])
+        self.assertIn("bez opisu", miejsca["lex/wlasne"]["hooki"][0]["opis"])
 
     def test_dotychczasowe_nazwy_programow_maja_opis_i_pominiecie(self) -> None:
         """Serwery mają dziś `danaco-straze-hook`, `danaco-jezyk-hook`…: opis i pomijanie działają jak dla nazw planowanych (D-25), a nazwa programu zostaje z polityki."""
@@ -67,6 +67,12 @@ class TestZainstalowanych(unittest.TestCase):
         self.assertEqual(terminal["danaco-jezyk-hook"]["pominiety"], "pelny")  # `hooki.json` miejsca pomija `danaco-language-hook`
         self.assertEqual((hz.kanoniczna_nazwa_programu("danaco-praca-hook"), hz.kanoniczna_nazwa_programu("inny-hook")), ("danaco-work-hook", "inny-hook"))
         self.assertTrue(hz.ten_sam_program("danaco-sesja-hook", "danaco-session-hook"))
+        # programy obowiązku przeglądu i studia mają dziś polskie nazwy, a zasady miejsca nie mają planowanego odpowiednika (tylko opis)
+        self.assertTrue(hz.ten_sam_program("danaco-obowiazek-przegladu-hook", "danaco-required-review-hook"))
+        self.assertTrue(hz.ten_sam_program("danaco-obowiazek-studia-hook", "danaco-required-studio-hook"))
+        self.assertEqual(hz.kanoniczna_nazwa_programu("danaco-zasady-miejsca-hook"), "danaco-zasady-miejsca-hook")
+        self.assertIn("Zasady miejsca", hz.OPISY_PROGRAMOW[hz.kanoniczna_nazwa_programu("danaco-zasady-miejsca-hook")])
+        self.assertIn("Przegląd wzorców", hz.OPISY_PROGRAMOW[hz.kanoniczna_nazwa_programu("danaco-obowiazek-przegladu-hook")])
 
     def test_miejsce_tylko_na_jednym_serwerze_i_brak_polityki_drugiego(self) -> None:
         nexus = hz.zainstalowane(self.u)["serwery"]["danaco-nexus"]

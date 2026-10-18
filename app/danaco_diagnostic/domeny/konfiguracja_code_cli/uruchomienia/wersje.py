@@ -86,7 +86,7 @@ def naruszenia(u: Ustawienia, teraz_unix: float) -> list[dict[str, Any]]:
         wynik.append({
             "klucz": "stan-nieswiezy", "poziom": "ostrzezenie", "od": dane["zapisano"],
             "tekst": "Automat wersji Code CLI nie zapisał stanu od ponad dwóch dób, więc nowe wersje nie są pobierane ani testowane.",
-            "rada": "Sprawdź timer danaco-code-cli-auto-update.timer (systemctl list-timers) i dziennik jednostki danaco-code-cli-auto-update.",
+            "rada": "Sprawdź harmonogram danaco-code-cli-auto-update.timer (systemctl list-timers) i dziennik usługi danaco-code-cli-auto-update.",
         })
     if aktualizacja["kod"] in ("blad-automatu", "niezaliczona", "wycofana"):
         przyczyny = automat.get("przyczyny") or (dane.get("test_staging") or {}).get("przyczyny") or []

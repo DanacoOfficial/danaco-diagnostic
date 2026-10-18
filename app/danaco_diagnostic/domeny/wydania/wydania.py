@@ -382,7 +382,7 @@ def podglad(korzen: Path, wersja: str | None = None) -> dict[str, Any]:
     if not dostepny(korzen):
         raise BladWydania("cel-niedozwolony", "Projekt wydań leży tylko na danaco-server.")
     if wersja is not None and not WZOR_WERSJI.match(wersja):
-        raise BladWydania("zle-zadanie", "Wersja to skrót commita (7–40 znaków szesnastkowych).")
+        raise BladWydania("zle-zadanie", "Wersja to skrót zatwierdzenia (7–40 znaków szesnastkowych).")
     wpisy = rejestr(korzen)
     gotowa = ostatnia_gotowa(wpisy)
     if wersja is None:
@@ -459,14 +459,14 @@ def kontrola(korzen: Path, dane: Path | None = None, rozmiar_strony: int | None 
         pozycje.append({"klucz": klucz, "nazwa": nazwa, "stan": poziom, "tekst": tekst})
 
     kod, status = _git(korzen, "status", "--porcelain")
-    dodaj("drzewo", "Drzewo czyste", "ok" if kod == 0 and not status else "blad", "bez niezatwierdzonych zmian" if kod == 0 and not status else (f"{len(status.splitlines())} niezatwierdzonych zmian" if kod == 0 else "nie udało się odczytać repozytorium"))
+    dodaj("drzewo", "Repozytorium czyste", "ok" if kod == 0 and not status else "blad", "bez niezatwierdzonych zmian" if kod == 0 and not status else (f"{len(status.splitlines())} niezatwierdzonych zmian" if kod == 0 else "nie udało się odczytać repozytorium"))
     _, galaz = _git(korzen, "rev-parse", "--abbrev-ref", "HEAD")
-    dodaj("galaz", "Gałąź main", "ok" if galaz == "main" else "blad", "HEAD jest na main" if galaz == "main" else f"HEAD jest na {galaz or '?'}")
+    dodaj("galaz", "Gałąź main", "ok" if galaz == "main" else "blad", "repozytorium stoi na gałęzi main" if galaz == "main" else ("repozytorium nie stoi na żadnej gałęzi" if galaz in ("", "HEAD") else f"repozytorium stoi na gałęzi {galaz}"))
     wolne = shutil.disk_usage(wersje(korzen) if wersje(korzen).is_dir() else korzen).free
     dodaj("miejsce", "Miejsce na wersje", "ok" if wolne >= MIN_WOLNE_B else "blad", f"wolne {wolne // (1024 * 1024)} MiB")
     dodaj("blokada", "Blokada wydania", "uwaga" if blokada_zajeta(korzen) else "ok", "zajęta: trwa inne wydanie" if blokada_zajeta(korzen) else "wolna")
     kod_ssh, _, _ = uruchom(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERWER_ZDALNY, "true"], 12.0)
-    dodaj("nexus", "Nexus dostępny", "ok" if kod_ssh == 0 else "blad", "połączenie SSH działa" if kod_ssh == 0 else "brak połączenia SSH")
+    dodaj("nexus", "Nexus dostępny", "ok" if kod_ssh == 0 else "blad", f"połączenie z {SERWER_ZDALNY} działa" if kod_ssh == 0 else f"brak połączenia z {SERWER_ZDALNY}")
     rozmiar = rozmiar_strony if rozmiar_strony is not None else _rozmiar_strony(korzen)
     if rozmiar is None:
         dodaj("strona", "Rozmiar strony", "uwaga", "nie zmierzono (próbne składanie nie powiodło się)")
@@ -480,10 +480,10 @@ def kontrola(korzen: Path, dane: Path | None = None, rozmiar_strony: int | None 
             dodaj(f"pamiec-{serwer}", f"Pamięć {serwer.removeprefix('danaco-')}", "blad" if udzial > PROG_PAMIECI else ("uwaga" if udzial > 0.85 else "ok"), f"{udzial * 100:.1f} % limitu usługi")
     try:
         zakres = podglad(korzen, None)
-        dodaj("commity", "Commity od produkcji", "ok" if zakres["liczba_commitow"] <= LIMIT_COMMITOW else "uwaga", f"{zakres['liczba_commitow']} (limit podglądu {LIMIT_COMMITOW})")
+        dodaj("commity", "Zatwierdzenia od produkcji", "ok" if zakres["liczba_commitow"] <= LIMIT_COMMITOW else "uwaga", f"{zakres['liczba_commitow']} (limit podglądu {LIMIT_COMMITOW})")
         dodaj("ryzyko", "Ryzyko zmian", {"niskie": "ok", "srednie": "uwaga", "wysokie": "uwaga"}[zakres["ryzyko"]["poziom"]], f"{zakres['ryzyko']['poziom']}: {zakres['ryzyko']['powod']}")
     except BladWydania as blad:
-        dodaj("commity", "Commity od produkcji", "uwaga", blad.komunikat)
+        dodaj("commity", "Zatwierdzenia od produkcji", "uwaga", blad.komunikat)
     wynik = {"zmierzono": teraz_iso(), "ok": not any(p["stan"] == "blad" for p in pozycje), "pozycje": pozycje}
     if dane is not None:
         zapisz_json_atomowo(dane / "releases" / "kontrola.json", wynik)

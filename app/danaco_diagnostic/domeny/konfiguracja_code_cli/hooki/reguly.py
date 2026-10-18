@@ -2,7 +2,7 @@
 
 Reguły to dane w repozytorium `danaco-config`; ocenia je program reguł `hook_rules.py` (osobna gałąź w `danaco-config`), a panel nie powtarza logiki oceny: schemat sprawdza tu,
 sprawdzenie spoza schematu, próbę na zdarzeniu i próbę na zapisach rozmów wykonuje CLI programu reguł przez moduł `adapter`. Zapis idzie istniejącym potokiem zmian spoza
-miejsca (`config_zasoby`, rodzaj `hook-rules`): podgląd → propozycja → `zapisz-zasob-konfiguracji` → zatwierdzenie ze stopką `Zakres` → publikacja → wdrożenie na drugim serwerze.
+miejsca (`config_zasoby`, rodzaj `hook-rules`): podgląd → propozycja → `zapisz-zasob-konfiguracji` → zatwierdzenie ze stopką `Zakres` → publikacja → wdrożenie na pozostałych serwerach.
 
 Zasady:
 1. Zapisywane są dwa pliki: reguły i `hook-rules.needs.json` (zdarzenia, których nie obsługuje zarejestrowany hook; czyta je generator polityki zarządzanej).
@@ -81,8 +81,8 @@ ZDARZENIA_CHRONIONE: tuple[dict[str, Any], ...] = (
     {"hook_event_name": "UserPromptSubmit", "prompt": "/haslo"},
 )
 STALE = (
-    {"id": "chroni-mechanizm", "nazwa": "Ochrona mechanizmu"}, {"id": "ochrona-hasla", "nazwa": "Ochrona hasła"}, {"id": "cel-rm", "nazwa": "Cel rm"},
-    {"id": "prompt-z-blokada", "nazwa": "Prompt z blokadą"}, {"id": "hooki-chronione", "nazwa": "Hooki chronione"},
+    {"id": "chroni-mechanizm", "nazwa": "Ochrona mechanizmu"}, {"id": "ochrona-hasla", "nazwa": "Ochrona hasła"}, {"id": "cel-rm", "nazwa": "Cel polecenia rm"},
+    {"id": "prompt-z-blokada", "nazwa": "Polecenie dla modelu z blokadą"}, {"id": "hooki-chronione", "nazwa": "Hooki chronione"},
 )
 OCENY_RYZYKA = {"niskie": 0, "srednie": 1, "wysokie": 2}
 POWODY_RYZYKA = {"wysokie": "zmiana dotyka straży krytycznej albo blokady bez zawężenia do narzędzia; błąd mógłby zatrzymać pracę sesji.",
@@ -360,7 +360,7 @@ def cele_chronione(regula: dict[str, Any]) -> list[str]:
     if not powody:
         objete = [i for i, zd in enumerate(ZDARZENIA_CHRONIONE) if _dopasuj_proste(regula, zd)]
         if objete:
-            powody.append(f"Reguła obejmuje {len(objete)} z {len(ZDARZENIA_CHRONIONE)} celów nieblokowalnych (hasło, panel, wdrożenia, plik reguł); zawęź narzędzie albo wzorzec.")
+            powody.append(f"Reguła obejmuje {len(objete)} z {len(ZDARZENIA_CHRONIONE)} celów nieblokowalnych (hasło, program diagnostyki, wdrożenia, plik reguł); zawęź narzędzie albo wzorzec.")
     return list(dict.fromkeys(powody))
 
 
@@ -606,8 +606,8 @@ def zbuduj_zmiane(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: 
             pliki[PLIK_POTRZEB] = ocena["tekst_potrzeb"]
     for sciezka in pliki:
         z.sprawdz_sciezke(RODZAJ, sciezka)
-    uwagi = ["Reguła zaczyna działać od następnego zdarzenia w sesjach tego serwera (program reguł czyta plik przy każdym zdarzeniu), bez restartu sesji.",
-             "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia.", *ocena["ostrzezenia"]]
+    uwagi = ["Reguła zaczyna działać od następnego zdarzenia w sesjach tego serwera (program reguł czyta plik przy każdym zdarzeniu), bez ponownego uruchamiania sesji.",
+             "Pozostałe serwery dostają zmianę po publikacji, osobnym krokiem wdrożenia.", *ocena["ostrzezenia"]]
     if ocena["wymaga_hasla"]:
         uwagi.append("Zmiana dotyka straży krytycznej: zapis wymaga ponownego podania hasła Danaco Official w oknie potwierdzenia.")
     return z.Zmiana(RODZAJ, IDENTYFIKATOR, pliki, [], ocena["roznice"], ocena["ryzyko"], serwery=list(z.SERWERY), uwagi=uwagi)
@@ -774,7 +774,7 @@ def wznow_regule(regula: str, katalog: Path | None = None) -> bool:
     except OSError:
         return False
     except ValueError as blad:
-        raise BladAkcji("blad-wykonania", "Plik auto-disabled.json jest uszkodzony, więc panel go nie zmieni.") from blad
+        raise BladAkcji("blad-wykonania", "Plik auto-disabled.json jest uszkodzony, więc program go nie zmieni.") from blad
     if isinstance(dane, list):
         dane = {str(r): {} for r in dane}
     if not isinstance(dane, dict) or regula not in dane:

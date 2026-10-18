@@ -206,7 +206,7 @@ def _naruszenia_uruchomien(u: Ustawienia, wiersze: list[dict[str, Any]], teraz: 
         przyklady = "; ".join(f"{w['funkcja']} ({w['zgodnosc']['binarka']['rodzaj']})" for w in binarka[:MAKS_PRZYKLADOW_W_ALARMIE])
         wynik.append({
             "klucz": "binarka-spoza-code-cli", "rodzaj": "binarka", "poziom": poziom, "od": min(w["ostatnie_uzycie"] for w in binarka), "liczba": len(binarka),
-            "tekst": f"Claude uruchamiany binarką spoza Code CLI: {len(binarka)} {_liczba_miejsc(len(binarka))} (np. {przyklady}).",
+            "tekst": f"Claude uruchamiany programem spoza Code CLI: {len(binarka)} {_liczba_miejsc(len(binarka))} (np. {przyklady}).",
             "rada": "Uruchamiaj Claude przez danaco-code-cli (przypięta wersja z magazynu), nie standardową instalacją ani plikiem wgranym przez aplikację.",
         })
     return wynik

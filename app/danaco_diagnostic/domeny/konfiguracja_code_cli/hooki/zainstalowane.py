@@ -31,7 +31,7 @@ PAMIEC_S = 300.0
 ZNACZNIK = b'"hook_'
 
 # Nazwy programów hooków w `/usr/local/sbin`: planowana (plan zmiany nazw hooków) i dotychczasowa, która działa dziś na serwerach (`danaco-praca-hook`,
-# `danaco-straze-hook`, …). Panel czyta oba brzmienia (decyzja D-25), tak jak `etapy_code_cli` czyta obie nazwy etapu; słownik znika po zmianie nazw na serwerach.
+# `danaco-straze-hook`, …). Program czyta oba brzmienia (decyzja D-25), tak jak `etapy_code_cli` czyta obie nazwy etapu; słownik znika po zmianie nazw na serwerach.
 NAZWY_PROGRAMOW_HOOKOW = {
     "danaco-work-hook": ("danaco-work-hook", "danaco-praca-hook"),
     "danaco-guard-hook": ("danaco-guard-hook", "danaco-straze-hook"),
@@ -39,6 +39,8 @@ NAZWY_PROGRAMOW_HOOKOW = {
     "danaco-language-hook": ("danaco-language-hook", "danaco-jezyk-hook"),
     "danaco-post-write-hook": ("danaco-post-write-hook", "danaco-po-zapisie-hook"),
     "danaco-single-test-hook": ("danaco-single-test-hook", "danaco-jednokrotne-testy-hook"),
+    "danaco-required-review-hook": ("danaco-required-review-hook", "danaco-obowiazek-przegladu-hook"),
+    "danaco-required-studio-hook": ("danaco-required-studio-hook", "danaco-obowiazek-studia-hook"),
 }
 _NAZWY_KANONICZNE = {nazwa: planowana for planowana, nazwy in NAZWY_PROGRAMOW_HOOKOW.items() for nazwa in nazwy}
 
@@ -54,23 +56,24 @@ def ten_sam_program(nazwa: Any, inna: Any) -> bool:
 
 
 OPISY_PROGRAMOW = {
-    "danaco-guard-hook": "Straż serwera: odrzuca polecenia i prompty niezgodne z zasadami (kasowanie poza koszem, sekrety, konfiguracja bez hasła).",
-    "danaco-work-hook": "Tryb pracy: pilnuje zleceń, zgłoszeń do sesji głównej i czuwania; ocenia narzędzia i prompt według trybu pracy.",
+    "danaco-guard-hook": "Straż serwera: odrzuca polecenia i polecenia dla modelu niezgodne z zasadami (kasowanie poza koszem, sekrety, konfiguracja bez hasła).",
+    "danaco-work-hook": "Tryb pracy: pilnuje zleceń, zgłoszeń do sesji głównej i czuwania; ocenia użycie narzędzi i polecenie dla modelu według trybu pracy.",
     "danaco-programs-hook": "Programy Danaco: wymaga opisu programu przed pierwszym użyciem i kieruje uruchomienia na danaco-nexus.",
     "danaco-single-test-hook": "Jednokrotne testy: nie pozwala powtórzyć tego samego testu na niezmienionym kodzie.",
     "danaco-language-hook": "Język: przypomina o pracy po polsku i sprawdza język odpowiedzi.",
-    "danaco-session-hook": "Sesja: zapisuje katalog, przebieg i stan sesji (start, prompt, zatrzymanie, kompaktowanie, koniec).",
+    "danaco-session-hook": "Sesja: zapisuje katalog, przebieg i stan sesji (start, polecenie dla modelu, zatrzymanie, kompaktowanie, koniec).",
     "danaco-secrets-hook": "Sekrety: na start sesji podaje wykaz miejsc z sekretami i pilnuje, żeby wartości nie trafiały na ekran.",
     "danaco-post-write-hook": "Po zapisie: sprawdza zapisany plik walidatorami stylu, nazw i standardu interfejsu.",
     "danaco-approval-hook": "Zatwierdzenia: odpowiada na prośby o zgodę na narzędzie według zasad miejsca.",
     "danaco-directory-hook": "Katalog roboczy: pilnuje zmiany katalogu sesji.",
     "danaco-profile-rules-hook": "Reguły profilu: stosuje reguły z pliku hook-rules.json.",
+    "danaco-zasady-miejsca-hook": "Zasady miejsca: na starcie sesji i podagenta dokłada do kontekstu zasady serwera z pliku zasad miejsca.",
     "danaco-required-review-hook": "Przegląd wzorców: pierwszy zapis pliku wizualnego w sesji wymaga obejrzenia arkuszy z galerii wzorców.",
     "danaco-required-studio-hook": "Studio projektowe: praca wizualna (pliki projektowe, strony, generatory obrazu) tylko w otwartym sandboxie studia.",
 }
 NAZWY_ZDARZEN = {
     "PreToolUse": "Przed narzędziem", "PostToolUse": "Po narzędziu", "PostToolUseFailure": "Po błędzie narzędzia", "SessionStart": "Start sesji",
-    "SessionEnd": "Koniec sesji", "SubagentStart": "Start podagenta", "SubagentStop": "Koniec podagenta", "UserPromptSubmit": "Wysłanie promptu",
+    "SessionEnd": "Koniec sesji", "SubagentStart": "Start podagenta", "SubagentStop": "Koniec podagenta", "UserPromptSubmit": "Wysłanie polecenia dla modelu",
     "Stop": "Zatrzymanie", "StopFailure": "Błąd zatrzymania", "PreCompact": "Przed kompaktowaniem", "PermissionRequest": "Prośba o zgodę",
     "CwdChanged": "Zmiana katalogu", "Notification": "Powiadomienie",
 }
@@ -91,7 +94,7 @@ def _hook(zdarzenie: str, matcher: Any, polecenie: str, limit: Any, zrodlo: str)
     nazwa = program(polecenie)
     return {"zdarzenie": zdarzenie, "zdarzenie_opis": NAZWY_ZDARZEN.get(zdarzenie, zdarzenie), "matcher": matcher if isinstance(matcher, str) else "",
             "polecenie": polecenie, "program": nazwa, "limit_s": limit if isinstance(limit, (int, float)) else None, "zrodlo": zrodlo,
-            "opis": OPISY_PROGRAMOW.get(kanoniczna_nazwa_programu(nazwa), "Hook spoza słownika opisów panelu.")}
+            "opis": OPISY_PROGRAMOW.get(kanoniczna_nazwa_programu(nazwa), "Hook bez opisu: nie ma go na liście znanych programów.")}
 
 
 def _dodatkowe(hooki: dict[str, Any]) -> list[dict[str, Any]]:

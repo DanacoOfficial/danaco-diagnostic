@@ -113,9 +113,9 @@ class AdapterRegulCli:
         try:
             kod, wyjscie = self.k.uruchom(argv, 10.0)
         except BladZrodla as blad:
-            raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić próby na transkryptach: {blad}") from blad
+            raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić próby na zapisach rozmów: {blad}") from blad
         if kod != 0:
-            raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić próby na transkryptach (kod {kod}).")
+            raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić próby na zapisach rozmów (kod {kod}).")
         return identyfikator
 
     def trial_24h_result(self, identyfikator: str) -> dict[str, Any]:
@@ -130,7 +130,7 @@ class AdapterRegulCli:
         try:
             wynik = json.loads(plik.read_text(encoding="utf-8"))
         except (OSError, ValueError) as blad:
-            raise BladAkcji("blad-wykonania", "Wynik próby na transkryptach jest nieczytelny.") from blad
+            raise BladAkcji("blad-wykonania", "Wynik próby na zapisach rozmów jest nieczytelny.") from blad
         return {**wynik, "done": True} if isinstance(wynik, dict) else {"done": True, "items": []}
 
     def _bez_wyniku(self, wejscie: Path) -> dict[str, Any]:
