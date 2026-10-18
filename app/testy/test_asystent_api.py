@@ -46,6 +46,11 @@ class PodstawaApiAsystenta(PodstawaSerwera):
             zalozenie = mock.patch.object(modul, "dziennik", Dziennik(wyslij=lambda p, t: None))
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
+        # Konto `admin` nie istnieje w każdym środowisku testów; ścieżkę zmiany właściciela sprawdza `test_asystent` na koncie istniejącym.
+        for modul in (asystent, asystent_zalaczniki):
+            zalozenie = mock.patch.object(modul, "moze_zmieniac_wlasciciela", return_value=False)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
         self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")),
                                        fabryka_klienta_google=lambda klucz, ffmpeg, ffmpeg_zdalny=None: self.google)
         self.sesja = self.zaloguj()

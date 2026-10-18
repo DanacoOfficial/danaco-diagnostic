@@ -4,6 +4,7 @@ import dataclasses
 import io
 import json
 import os
+import pwd
 import re
 import shlex
 import subprocess
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy
+from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy, asystent_zalaczniki, uprawnienia_uslugi
 from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
@@ -175,6 +176,12 @@ class PodstawaAsystenta(unittest.TestCase):
         dziennik_probny = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
         for modul in (asystent, asystent_mowa, asystent_rozmowy):
             zalozenie = mock.patch.object(modul, "dziennik", dziennik_probny)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+        # Konto próbne `admin` nie istnieje na każdej maszynie (kontener, CI): zmiana właściciela plików jest sprawdzana osobnym testem na koncie
+        # istniejącym (`TestPlikowRoboczych`), a reszta testów nie zależy od uprawnień procesu ani listy kont.
+        for modul in (asystent, asystent_zalaczniki):
+            zalozenie = mock.patch.object(modul, "moze_zmieniac_wlasciciela", return_value=False)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
         self.u = self.ustawienia()
@@ -1042,6 +1049,29 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(widok["limity"]["pytanie"], 4000)
         self.u = self.ustawienia(wlaczony=False)
         self.assertEqual(self.asystent.widok_stanu()["konta"], [])
+
+
+class TestPlikowRoboczych(PodstawaAsystenta):
+    """Katalog roboczy, pliki `stan.json` i `instrukcja.txt` oraz załączniki: właściciel i grupa konta asystenta."""
+
+    @unittest.skipUnless(uprawnienia_uslugi.moze_zmieniac_wlasciciela(), "zmiana właściciela plików wymaga roota albo CAP_CHOWN")
+    def test_pliki_robocze_dostaja_konto_i_grupe_asystenta_na_istniejacym_koncie(self) -> None:
+        # Jedyny test, który naprawdę zmienia właściciela: konto asystenta to konto, na którym działają testy (istnieje na każdej maszynie).
+        konto = pwd.getpwuid(os.getuid())
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto=konto.pw_name))
+        self.u = self.ustawienia(uzytkownik=konto.pw_name)
+        with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent_zalaczniki, "moze_zmieniac_wlasciciela", return_value=True):
+            zdarzenia = self.zdarzenia()
+            zalacznik = self.asystent.dodaj_zalacznik(None, "dziennik.log", b"wiersz\n")
+        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
+        katalog = self.katalog / "asystent"
+        self.assertEqual((katalog.stat().st_uid, katalog.stat().st_gid, oct(katalog.stat().st_mode & 0o777)), (konto.pw_uid, konto.pw_gid, "0o750"))
+        for nazwa in ("stan.json", "instrukcja.txt"):
+            st = (katalog / nazwa).stat()
+            self.assertEqual((st.st_uid, st.st_gid, oct(st.st_mode & 0o777)), (0, konto.pw_gid, "0o640"), nazwa)
+        plik = katalog / "zalaczniki" / zalacznik["rozmowa"] / zalacznik["nazwa"]
+        self.assertEqual((plik.stat().st_uid, plik.stat().st_gid), (0, konto.pw_gid))
+        self.assertEqual((plik.parent.stat().st_uid, plik.parent.stat().st_gid, oct(plik.parent.stat().st_mode & 0o777)), (0, konto.pw_gid, "0o750"))
 
 
 class TestPamieciRozmow(PodstawaAsystenta):
