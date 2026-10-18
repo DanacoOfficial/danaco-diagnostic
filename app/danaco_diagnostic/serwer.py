@@ -27,6 +27,7 @@ from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostep
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
+from .kontekst import bajty_tekst
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
 from .strona import NAZWA_SZABLONU
@@ -372,16 +373,26 @@ class Obsluga(BaseHTTPRequestHandler):
 
     # --- wejście -------------------------------------------------------------------------------
 
-    def _tresc_json(self, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
+    def _tresc_surowa(self, maks_b: int) -> bytes:
+        """Treść żądania o typie `application/json` i długości do `maks_b` bajtów; czytana dopiero po sprawdzeniu nagłówków."""
         typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
         if typ != "application/json":
             raise BladAkcji("zle-zadanie", "Żądanie musi mieć typ application/json.")
         dlugosc = self.headers.get("Content-Length", "")
-        if not _liczba_ascii(dlugosc) or int(dlugosc) > maks_b:
-            raise BladAkcji("zle-zadanie", f"Żądanie jest puste albo zbyt duże (limit {maks_b // 1024} KiB).")
-        surowe = self.rfile.read(int(dlugosc))
+        if not _liczba_ascii(dlugosc):
+            raise BladAkcji("zle-zadanie", "Żądanie nie ma długości treści.")
+        if int(dlugosc) > maks_b:
+            raise BladAkcji("zle-zadanie", f"Treść żądania jest za duża (limit {bajty_tekst(maks_b)}).")
+        return self._czytaj_tresc(int(dlugosc))
+
+    def _czytaj_tresc(self, dlugosc: int) -> bytes:
+        """Jedyne miejsce odczytu treści żądania: zapamiętuje, że treść została odebrana (inaczej `_obsluz` porzuca ją po odmowie)."""
+        self._tresc_odczytana = True
+        return self.rfile.read(dlugosc)
+
+    def _tresc_json(self, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
         try:
-            dane = json.loads(surowe)
+            dane = json.loads(self._tresc_surowa(maks_b))
         except ValueError as blad:
             raise BladAkcji("zle-zadanie", "Treść żądania nie jest poprawnym JSON.") from blad
         if not isinstance(dane, dict):
@@ -529,23 +540,45 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **historia_napraw.historia(akcje, akcja=akcja, serwer=serwer, wynik=wynik, limit=int(limit or historia_napraw.DOMYSLNY_LIMIT),
                                                             niepelna=len(akcje) >= historia_napraw.MAKS_PRZEGLADANYCH_WPISOW)})
 
-    def _zadanie_akcji(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
-        """Treść żądania akcji ze strony; odmowa już tutaj (obce źródło, zły format) też trafia do dziennika akcji."""
+    def _zadanie_akcji(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B, sesja: bool | None = None) -> dict[str, Any]:
+        """Treść żądania akcji ze strony, sprawdzana w kolejności: źródło → sesja → treść.
+
+        `sesja=True` wymaga ważnej sesji i przedłuża jej ważność, `False` wymaga sesji bez przedłużania (sam odczyt), `None` nie sprawdza
+        sesji (logowanie, reset hasła). Sesja jest sprawdzana przed odczytem treści, więc klient bez sesji nie zajmuje pamięci usługi
+        treścią (przy zapisie pliku do 11 MB); nieprzeczytaną treść `_obsluz` porzuca po wysłaniu odmowy. Odmowa źródła albo formatu
+        trafia do dziennika akcji."""
+        self._zrodlo_akcji(zdarzenie)
+        if sesja is not None:
+            self._wymagaj_sesji(aktywnosc=sesja)
+        return self._tresc_akcji(zdarzenie, maks_b)
+
+    def _zrodlo_akcji(self, zdarzenie: str) -> None:
         try:
             self._sprawdz_zrodlo_post()
-            return self._tresc_json(maks_b)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", zdarzenie=zdarzenie, zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            self._odmowa_akcji(zdarzenie, blad)
             raise
 
+    def _tresc_akcji(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> dict[str, Any]:
+        try:
+            return self._tresc_json(maks_b)
+        except BladAkcji as blad:
+            self._odmowa_akcji(zdarzenie, blad)
+            raise
+
+    def _odmowa_akcji(self, zdarzenie: str, blad: BladAkcji) -> None:
+        dziennik.akcja("ostrzezenie", zdarzenie=zdarzenie, zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+
     def _przygotuj(self) -> None:
-        zadanie = self._zadanie_akcji("przygotuj")
+        self._zrodlo_akcji("przygotuj")
         self._zalogowany(aktywnosc=True)
+        zadanie = self._tresc_akcji("przygotuj")
         self._json(self.usluga.akcje.przygotuj(zadanie, self.zrodlo()))
 
     def _wykonaj(self) -> None:
-        zadanie = self._zadanie_akcji("wykonanie")
+        self._zrodlo_akcji("wykonanie")
         zalogowany = self._zalogowany(aktywnosc=True)
+        zadanie = self._tresc_akcji("wykonanie")
         self._json(self.usluga.akcje.wykonaj(zadanie, self.zrodlo(), zalogowany=zalogowany))
 
     def _zaloguj(self) -> None:
@@ -561,13 +594,11 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json(self.usluga.logowanie.zaloguj_kodem(self._zadanie_akcji("logowanie"), self.zrodlo()))
 
     def _opcje_urzadzenia(self) -> None:
-        self._zadanie_akcji("urzadzenie")
-        self._wymagaj_sesji(aktywnosc=True)
+        self._zadanie_akcji("urzadzenie", sesja=True)
         self._json(self.usluga.logowanie.opcje_urzadzenia(self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
     def _profil_zalogowany(self, zdarzenie: str) -> dict[str, Any]:
-        zadanie = self._zadanie_akcji(zdarzenie)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji(zdarzenie, sesja=True)
         return zadanie
 
     def _profil(self) -> None:
@@ -607,8 +638,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _zadania_szczegoly(self) -> None:
         """Historia przebiegów i dziennik zadania na wskazanym serwerze; sam odczyt, więc nie przedłuża sesji."""
-        zadanie = self._zadanie_akcji("zadania")
-        self._wymagaj_sesji(aktywnosc=False)
+        zadanie = self._zadanie_akcji("zadania", sesja=False)
         serwer, timer = zadanie.get("serwer"), zadanie.get("zadanie")
         if not isinstance(serwer, str) or not isinstance(timer, str):
             raise BladAkcji("zle-zadanie", "Żądanie musi zawierać serwer i zadanie.")
@@ -618,8 +648,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _zarzadzanie_odczyt(self) -> None:
         """Konta, zapora, dziennik systemowy, dziennik kontenera, witryny i dyski: odczyt wymaga sesji, ale jej nie przedłuża."""
-        zadanie = self._zadanie_akcji("zarzadzanie")
-        self._wymagaj_sesji(aktywnosc=False)
+        zadanie = self._zadanie_akcji("zarzadzanie", sesja=False)
         serwer, odczyt, parametry = zadanie.get("serwer"), zadanie.get("odczyt"), zadanie.get("parametry")
         wynik = self.usluga.odczyty.odczytaj(serwer, odczyt, parametry)
         if odczyt == "pomiar-start":
@@ -630,8 +659,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _pliki_zalogowany(self, zdarzenie: str, maks_b: int = MAKS_TRESC_B) -> tuple[dict[str, Any], str]:
         """Treść żądania eksploratora i serwer docelowy; wymaga sesji (bez wyjątku dla narzędzi lokalnych)."""
-        zadanie = self._zadanie_akcji(zdarzenie, maks_b)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji(zdarzenie, maks_b, sesja=True)
         serwer = zadanie.get("serwer")
         if not isinstance(serwer, str):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
@@ -1022,6 +1050,7 @@ class Obsluga(BaseHTTPRequestHandler):
             raise BladAkcji("zle-zadanie", "Brak długości przesyłanego pliku.")
         serwer, katalog, nazwa = parametr("serwer"), parametr("katalog"), parametr("nazwa")
         parametry = {"katalog": katalog, "nazwa": nazwa}
+        self._tresc_odczytana = True  # treść płynie prosto do operacji na serwerze docelowym, bez buforowania w usłudze
         try:
             wynik = self.usluga.pliki.wyslij(serwer, katalog, nazwa, int(dlugosc), parametr("nadpisz") == "1", self.rfile, LIMIT_WYSYLANIA_S)
         except BladAkcji as blad:
@@ -1035,8 +1064,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _poczta_odczyt(self, operacja: str) -> None:
         """Odczyt z serwera pocztowego (domeny, konta, DNS, skrzynki); sam odczyt, więc nie przedłuża sesji."""
-        zadanie = self._zadanie_akcji("poczta")
-        self._wymagaj_sesji(aktywnosc=False)
+        zadanie = self._zadanie_akcji("poczta", sesja=False)
         if operacja not in OPERACJE_ODCZYTU_CUDZEJ_POCZTY:
             self._json({"ok": True, **self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)})
             return
@@ -1060,8 +1088,7 @@ class Obsluga(BaseHTTPRequestHandler):
             dziennik.akcja("ostrzezenie", akcja="poczta-" + operacja, cel=cel, zrodlo=self.zrodlo(), wynik="blad:" + blad.kod, zdarzenie="wykonanie", komunikat=blad.komunikat)
 
     def _poczta_zmiana(self, operacja: str) -> None:
-        zadanie = self._zadanie_akcji("poczta")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("poczta", sesja=True)
         cel = {k: zadanie[k] for k in POLA_CELU_POCZTY if k in zadanie}
         try:
             wynik = self.usluga.zarzadzanie_poczta.wykonaj(operacja, zadanie)
@@ -1072,8 +1099,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **wynik})
 
     def _poczta_zalacznik(self) -> None:
-        zadanie = self._zadanie_akcji("poczta")
-        self._wymagaj_sesji(aktywnosc=False)
+        zadanie = self._zadanie_akcji("poczta", sesja=False)
         konto, blob = zadanie.get("konto"), zadanie.get("blob")
         if not isinstance(konto, str) or not isinstance(blob, str):
             raise BladAkcji("dane-niepoprawne", "Nie wskazano załącznika.")
@@ -1085,13 +1111,11 @@ class Obsluga(BaseHTTPRequestHandler):
         self._przeslij_pobranie(self.usluga.zarzadzanie_poczta, "poczta-zalacznik")
 
     def _cloudflare_odczyt(self) -> None:
-        self._zadanie_akcji("poczta")
-        self._wymagaj_sesji(aktywnosc=False)
+        self._zadanie_akcji("poczta", sesja=False)
         self._json({"ok": True, **self.usluga.zarzadzanie_poczta.przeglad_cloudflare()})
 
     def _cloudflare_zmiana(self, operacja: str) -> None:
-        zadanie = self._zadanie_akcji("poczta")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("poczta", sesja=True)
         cel = {k: zadanie[k] for k in POLA_CELU_CLOUDFLARE if k in zadanie}
         try:
             cf = self.usluga.zarzadzanie_poczta.cloudflare()
@@ -1122,15 +1146,13 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _asystent_zapytanie(self) -> None:
         """Odpowiedź asystenta jako strumień zdarzeń (text/event-stream); kończy się zdarzeniem `koniec` albo `blad`."""
-        zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B, sesja=True)
         przebieg = self.usluga.asystent.rozpocznij(przygotuj_zapytanie(zadanie))
         strumien = przebieg.zdarzenia()
         try:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Connection", "close")
-            self.send_header("X-Accel-Buffering", "no")
             for nazwa, wartosc in NAGLOWKI_STALE + tuple(self._naglowki_cors()):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
@@ -1161,8 +1183,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, "rozmowa": identyfikator if wiadomosci is not None else None, "wiadomosci": wiadomosci or []})
 
     def _asystent_zatrzymaj(self) -> None:
-        self._zadanie_akcji("asystent")
-        self._wymagaj_sesji(aktywnosc=True)
+        self._zadanie_akcji("asystent", sesja=True)
         self._json({"ok": True, "zatrzymano": self.usluga.asystent.zatrzymaj()})
 
     def _asystent_rozpoznaj(self) -> None:
@@ -1171,19 +1192,24 @@ class Obsluga(BaseHTTPRequestHandler):
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_NAGRANIA_ASYSTENTA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
-        tekst, engine = self.usluga.asystent.mowa.rozpoznaj(self.rfile.read(int(dlugosc)))
+        tekst, engine = self.usluga.asystent.mowa.rozpoznaj(self._czytaj_tresc(int(dlugosc)))
         self._json({"ok": True, "tekst": tekst, "engine": engine})
 
-    def _odrzuc_tresc(self, dlugosc: int) -> None:
-        """Czyta i porzuca treść odrzuconego żądania, żeby klient dostał odpowiedź 413, a nie zerwanie połączenia przy dalszym wysyłaniu; przy bardzo dużej treści zamyka połączenie."""
-        do_odczytu = min(dlugosc, MAKS_ODRZUCANEJ_TRESCI_B)
-        while do_odczytu > 0:
-            kawalek = self.rfile.read(min(do_odczytu, 65536))
-            if not kawalek:
-                break
-            do_odczytu -= len(kawalek)
-        if dlugosc > MAKS_ODRZUCANEJ_TRESCI_B:
-            self.close_connection = True
+    def _porzuc_nieprzeczytana_tresc(self) -> None:
+        """Po odpowiedzi wysłanej przed odczytem treści żądania (odmowa sesji, źródła, limitu): czyta i porzuca treść — do
+        `MAKS_ODRZUCANEJ_TRESCI_B` — żeby klient odebrał odpowiedź, a nie zerwanie połączenia przy dalszym wysyłaniu. Treść nie jest
+        buforowana w pamięci; zerwanie albo przekroczenie czasu po stronie klienta kończy porzucanie bez wpisu w dzienniku."""
+        dlugosc = self.headers.get("Content-Length", "")
+        if self._tresc_odczytana or self.command != "POST" or not _liczba_ascii(dlugosc):
+            return
+        self._tresc_odczytana = True
+        do_odczytu = min(int(dlugosc), MAKS_ODRZUCANEJ_TRESCI_B)
+        with contextlib.suppress(OSError):
+            while do_odczytu > 0:
+                kawalek = self.rfile.read(min(do_odczytu, 65536))
+                if not kawalek:
+                    break
+                do_odczytu -= len(kawalek)
 
     def _asystent_plik(self) -> None:
         """Plik dołączony do rozmowy (treść żądania to bajty pliku; nazwa i rozmowa w adresie): zapis w katalogu roboczym rozmowy."""
@@ -1192,18 +1218,15 @@ class Obsluga(BaseHTTPRequestHandler):
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_ZALACZNIKA_ASYSTENTA_B:
             za_duzy = _liczba_ascii(dlugosc) and int(dlugosc) > 0
-            if za_duzy:
-                self._odrzuc_tresc(int(dlugosc))
             raise BladAkcji("zalacznik-za-duzy" if za_duzy else "zle-zadanie", "Plik jest pusty albo za duży.")
         parametry = parse_qs(urlsplit(self.path).query)
         nazwa, rozmowa = (parametry.get("nazwa") or [""])[0], (parametry.get("rozmowa") or [""])[0] or None
         if not nazwa or (rozmowa is not None and not asystent.WZOR_ROZMOWY.match(rozmowa)):
             raise BladAkcji("zle-zadanie", "Brakuje nazwy pliku albo identyfikator rozmowy jest niepoprawny.")
-        self._json({"ok": True, **self.usluga.asystent.dodaj_zalacznik(rozmowa, nazwa, self.rfile.read(int(dlugosc)))})
+        self._json({"ok": True, **self.usluga.asystent.dodaj_zalacznik(rozmowa, nazwa, self._czytaj_tresc(int(dlugosc)))})
 
     def _asystent_mowa(self) -> None:
-        zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("asystent", MAKS_TRESC_ASYSTENTA_B, sesja=True)
         # Bez tempa w żądaniu obowiązuje tempo z ustawień właściciela.
         tekst, glos, tempo = zadanie.get("tekst"), zadanie.get("glos", ""), zadanie.get("tempo")
         if not isinstance(tekst, str):
@@ -1239,8 +1262,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **self.usluga.asystent.widok_ustawien()})
 
     def _asystent_ustawienia_zapisz(self) -> None:
-        zadanie = self._zadanie_akcji("asystent-ustawienia")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("asystent-ustawienia", sesja=True)
         zmiany = zadanie.get("ustawienia")
         cel = {"pola": sorted(str(k)[:40] for k in zmiany)[:20]} if isinstance(zmiany, dict) else {}
         nowe, roznice = self._zmiana_asystenta("asystent-ustawienia", cel, lambda: self.usluga.asystent.zmien_ustawienia(zmiany))
@@ -1254,8 +1276,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _asystent_rozmowy_usun(self) -> None:
         """Usunięcie jednej rozmowy (`id`) albo wszystkich (`wszystkie: true`) razem z sesjami Code CLI i załącznikami."""
-        zadanie = self._zadanie_akcji("asystent-rozmowy")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("asystent-rozmowy", sesja=True)
         identyfikator, wszystkie = zadanie.get("id"), zadanie.get("wszystkie")
         if wszystkie is True and identyfikator is None:
             liczba = self._zmiana_asystenta("asystent-rozmowy-usun", {"wszystkie": True}, self.usluga.asystent.usun_wszystkie_rozmowy)
@@ -1279,8 +1300,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _asystent_instrukcja_zapisz(self) -> None:
         """Nowa instrukcja systemowa asystenta (model z pełnymi uprawnieniami): sesja z aktywnością, źródło strony, pełna walidacja i zgodność wersji."""
-        zadanie = self._zadanie_akcji("asystent-instrukcja", MAKS_TRESC_ASYSTENTA_B)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("asystent-instrukcja", MAKS_TRESC_ASYSTENTA_B, sesja=True)
         instrukcja = self.usluga.asystent.instrukcja_wlasciciela
         odczyt, zmiana = self._zmiana_asystenta("asystent-instrukcja", {"wersja": str(zadanie.get("wersja"))[:16]}, lambda: instrukcja.zapisz(zadanie.get("tekst"), zadanie.get("wersja")))
         self._dziennik_asystenta("asystent-instrukcja", zmiana, None)
@@ -1288,8 +1308,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _asystent_instrukcja_przywroc(self) -> None:
         """Przywrócenie poprzedniej wersji albo domyślnej (`id`: identyfikator wersji albo „domyslna”); obecna trafia do historii jak przy zapisie."""
-        zadanie = self._zadanie_akcji("asystent-instrukcja")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("asystent-instrukcja", sesja=True)
         instrukcja = self.usluga.asystent.instrukcja_wlasciciela
         identyfikator = zadanie.get("id")
         cel = {"przywroc": str(identyfikator)[:40]}
@@ -1397,8 +1416,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _releases_kontrola(self) -> None:
         """Kontrola przed wydaniem (nic nie zmienia poza zapisem jej wyniku w katalogu danych usługi)."""
-        self._zadanie_akcji("releases-check")
-        self._wymagaj_sesji(aktywnosc=True)
+        self._zadanie_akcji("releases-check", sesja=True)
         try:
             wynik = releases.kontrola(releases.projekt(), self.usluga.ustawienia.katalog_danych)
         except releases.BladWydania as blad:
@@ -1455,8 +1473,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _config_podglad_zasobu(self) -> None:
         """Podgląd zmiany spoza katalogu miejsca (instrukcja, blok, narzędzia MCP, polityka serwera, nowe miejsce): kontrola i złożenie kandydata bez zapisu."""
-        zadanie = self._zadanie_akcji("config-podglad-zasobu", MAKS_TRESC_KONFIGURACJI_B)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("config-podglad-zasobu", MAKS_TRESC_KONFIGURACJI_B, sesja=True)
         cel = {"rodzaj": str(zadanie.get("rodzaj"))[:30], "zakres": str(zadanie.get("miejsce") or zadanie.get("nazwa") or zadanie.get("serwer") or zadanie.get("projekt"))[:80]}
         try:
             wynik = self.usluga.config.podglad_zasobu(zadanie)
@@ -1469,8 +1486,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _config_hooki_zapis(self, nazwa: str) -> None:
         """Walidacja reguł hooków i próby reguły (`validate`, `trial`, `trial-24h`): wywołują CLI silnika reguł, niczego nie zapisują w repozytorium konfiguracji."""
         zdarzenie = "config-hooki-" + nazwa
-        zadanie = self._zadanie_akcji(zdarzenie, MAKS_TRESC_KONFIGURACJI_B)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji(zdarzenie, MAKS_TRESC_KONFIGURACJI_B, sesja=True)
         config = self.usluga.config
         wywolanie = {"validate": config.hooki_walidacja, "trial": config.hooki_proba, "trial-24h": config.hooki_proba_24h}[nazwa]
         regula = zadanie.get("rule") if isinstance(zadanie.get("rule"), dict) else {}
@@ -1485,8 +1501,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _config_podglad(self) -> None:
         """Podgląd zmiany konfiguracji miejsca: kontrola i złożenie kandydata bez zapisu; wynik niesie identyfikator propozycji dla akcji zapisu."""
-        zadanie = self._zadanie_akcji("config-podglad", MAKS_TRESC_ASYSTENTA_B)
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("config-podglad", MAKS_TRESC_ASYSTENTA_B, sesja=True)
         cel = {"miejsce": str(zadanie.get("miejsce"))[:80], "pola": sorted(str(k)[:100] for k in zadanie.get("pola") or {})[:30] if isinstance(zadanie.get("pola"), dict) else [],
                "sekcje": sorted(str(k)[:20] for k in zadanie.get("tresc") or {})[:10] if isinstance(zadanie.get("tresc"), dict) else []}
         try:
@@ -1500,8 +1515,7 @@ class Obsluga(BaseHTTPRequestHandler):
     # --- terminal w przeglądarce -------------------------------------------------------------------
 
     def _terminal_zadanie(self, aktywnosc: bool = True) -> dict[str, Any]:
-        zadanie = self._zadanie_akcji("terminal", MAKS_TRESC_TERMINALA_B)
-        self._wymagaj_sesji(aktywnosc=aktywnosc)
+        zadanie = self._zadanie_akcji("terminal", MAKS_TRESC_TERMINALA_B, sesja=aktywnosc)
         return zadanie
 
     def _terminal_otworz(self) -> None:
@@ -1526,7 +1540,6 @@ class Obsluga(BaseHTTPRequestHandler):
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Connection", "close")
-            self.send_header("X-Accel-Buffering", "no")
             for nazwa, wartosc in NAGLOWKI_STALE + tuple(self._naglowki_cors()):
                 self.send_header(nazwa, wartosc)
             self.end_headers()
@@ -1572,8 +1585,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
 
     def _dostep_sprawdz(self) -> None:
-        zadanie = self._zadanie_akcji("dostep")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("dostep", sesja=True)
         serwer = zadanie.get("serwer")
         if not isinstance(serwer, str):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
@@ -1581,8 +1593,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _polaczenia_testuj(self) -> None:
         """Test połączeń wskazanego serwera (SSH, sieć prywatna, tunel, usługi sieciowe, Danaco Too); sam odczyt, bez wpisu w dzienniku napraw."""
-        zadanie = self._zadanie_akcji("polaczenia")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("polaczenia", sesja=True)
         serwer = zadanie.get("serwer")
         if not isinstance(serwer, str):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
@@ -1590,8 +1601,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _porzadek_procesow(self) -> None:
         """Grupy procesów z powiązaniem z sesjami wskazanego serwera; sam odczyt, więc nie przedłuża sesji logowania."""
-        zadanie = self._zadanie_akcji("porzadek")
-        self._wymagaj_sesji(aktywnosc=False)
+        zadanie = self._zadanie_akcji("porzadek", sesja=False)
         serwer = zadanie.get("serwer")
         if not isinstance(serwer, str):
             raise BladAkcji("serwer-nieznany", "Nie wskazano serwera.")
@@ -1631,8 +1641,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json(self.usluga.logowanie.ustaw_zapomniane(self._zadanie_akcji("reset-hasla"), self.zrodlo(), self.headers.get("Origin")))
 
     def _dodaj_urzadzenie(self) -> None:
-        zadanie = self._zadanie_akcji("urzadzenie")
-        self._wymagaj_sesji(aktywnosc=True)
+        zadanie = self._zadanie_akcji("urzadzenie", sesja=True)
         self._json(self.usluga.logowanie.dodaj_urzadzenie(zadanie, self._klucz_sesji(), self.zrodlo(), self.headers.get("Origin")))
 
     def _wyloguj(self) -> None:
@@ -1640,23 +1649,21 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json(self.usluga.akcje.wyloguj(self._klucz_sesji(), self.zrodlo()))
 
     def _aktywnosc(self) -> None:
-        self._zadanie_akcji("aktywnosc")
-        self._wymagaj_sesji(aktywnosc=True)
+        self._zadanie_akcji("aktywnosc", sesja=True)
         self._json({"ok": True})
 
     def _wewnetrzna(self) -> None:
-        typ = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        dlugosc = self.headers.get("Content-Length", "")
+        """Polecenie podpisane od innego serwera Danaco (adres z listy sąsiadów, bez nagłówka Origin): treść JSON do 16 KiB z podpisem w nagłówku."""
         try:
             if self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
-                raise BladAkcji("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.")
-            if typ != "application/json" or not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_TRESC_B:
-                raise BladAkcji("zle-zadanie", "Polecenie musi być JSON o rozmiarze do 16 KiB.")
+                raise BladAkcji("zrodlo-niedozwolone", "To polecenie może wysłać tylko inny serwer Danaco.")
+            tresc = self._tresc_surowa(MAKS_TRESC_B)
+            if not tresc:
+                raise BladAkcji("zle-zadanie", "Polecenie nie może być puste.")
         except BladAkcji as blad:
             dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=self.zrodlo(), wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
-        tresc = self.rfile.read(int(dlugosc)).decode("utf-8", errors="replace")
-        self._json(self.usluga.akcje.wykonaj_podpisane(tresc, self.headers.get("X-Danaco-Diagnostic-Podpis", ""), self.zrodlo()), cors=False)
+        self._json(self.usluga.akcje.wykonaj_podpisane(tresc.decode("utf-8", errors="replace"), self.headers.get("X-Danaco-Diagnostic-Podpis", ""), self.zrodlo()), cors=False)
 
     def _trasy(self) -> dict[tuple[str, str], Callable[[], None]]:
         return {
@@ -1814,6 +1821,14 @@ class Obsluga(BaseHTTPRequestHandler):
         return True
 
     def _obsluz(self) -> None:
+        """Rozdziela żądanie do metody obsługi; po odpowiedzi wysłanej przed odczytem treści (odmowa) porzuca nieprzeczytaną treść."""
+        self._tresc_odczytana = False
+        try:
+            self._rozdziel()
+        finally:
+            self._porzuc_nieprzeczytana_tresc()
+
+    def _rozdziel(self) -> None:
         sciezka = urlsplit(self.path).path
         if self._przez_proxy() and not self.przez_caddy:
             self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez proxy HTTP.", cors=False)

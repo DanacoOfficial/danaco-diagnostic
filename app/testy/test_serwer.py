@@ -1,5 +1,6 @@
 import http.client
 import json
+import re
 import socket
 import threading
 import unittest
@@ -380,6 +381,81 @@ class TestPost(PodstawaSerwera):
         self.assertIn("nie jest ustawione", zdrowie["akcje_powod"])
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
         self.assertEqual((status, dane["kod"]), (409, "haslo-nieustawione"))
+
+
+class TestTresciZadania(PodstawaSerwera):
+    """Treść żądania POST jest czytana dopiero po sprawdzeniu źródła i sesji; odmowa wysłana wcześniej nie zrywa połączenia klientowi."""
+
+    NAGLOWKI_ZAPISU = b"POST /api/pliki/zapisz HTTP/1.0\r\nHost: 127.0.0.1\r\nOrigin: null\r\nContent-Type: application/json\r\n"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.pliki = mock.Mock()
+
+    def odpowiedz(self, gniazdo: socket.socket) -> tuple[bytes, dict[str, Any]]:
+        odpowiedz = b""
+        while b"\r\n\r\n" not in odpowiedz or len(odpowiedz.partition(b"\r\n\r\n")[2]) < int(re.search(rb"Content-Length: (\d+)", odpowiedz).group(1)):
+            kawalek = gniazdo.recv(65536)
+            if not kawalek:
+                break
+            odpowiedz += kawalek
+        naglowek, _, tresc = odpowiedz.partition(b"\r\n\r\n")
+        return naglowek, json.loads(tresc)
+
+    def test_duza_tresc_bez_sesji_jest_odrzucana_przed_odczytem(self) -> None:
+        """Klient wysyła nagłówki i tylko początek 1 MB treści: odmowa sesji przychodzi od razu, zanim usługa odebrała resztę."""
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as gniazdo:
+            gniazdo.sendall(self.NAGLOWKI_ZAPISU + b"Content-Length: 1000000\r\n\r\n" + b'{"serwer": "danaco-nexus", "tresc": "' + b"x" * 1000)
+            gniazdo.settimeout(3)
+            naglowek, dane = self.odpowiedz(gniazdo)
+        self.assertTrue(naglowek.startswith(b"HTTP/1.0 401"), naglowek[:40])
+        self.assertEqual(dane["kod"], "sesja-wygasla")
+        self.usluga.pliki.json.assert_not_called()
+
+    def test_odmowa_zrodla_z_duza_trescia_dociera_do_klienta_mimo_dalszego_wysylania(self) -> None:
+        """Po odmowie usługa porzuca nieprzeczytaną treść: klient, który po odebraniu 403 wysyła dalej 3 MB, kończy bez zerwania połączenia."""
+        reszta = b"x" * 3_000_000 + b'"}'
+        poczatek = b'{"serwer": "danaco-nexus", "tresc": "'
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as gniazdo:
+            gniazdo.sendall(self.NAGLOWKI_ZAPISU.replace(b"Origin: null", b"Origin: http://zly.example") + b"Content-Length: "
+                            + str(len(poczatek) + len(reszta)).encode() + b"\r\n\r\n" + poczatek)
+            naglowek, dane = self.odpowiedz(gniazdo)
+            for od in range(0, len(reszta), 65536):
+                gniazdo.sendall(reszta[od:od + 65536])
+        self.assertTrue(naglowek.startswith(b"HTTP/1.0 403"), naglowek[:40])
+        self.assertEqual(dane["kod"], "zrodlo-niedozwolone")
+        self.assertTrue(any("zdarzenie=pliki zrodlo=127.0.0.1 wynik=odmowa:zrodlo-niedozwolone" in t for _, t in self.wpisy))
+
+    def test_zalogowany_zapisuje_duza_tresc_po_sprawdzeniu_sesji(self) -> None:
+        self.usluga.pliki.json.return_value = {"zapisano": True}
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("POST", "/api/pliki/zapisz", {"serwer": "danaco-nexus", "sciezka": "/etc/a", "tresc": "x" * 500_000, "zmieniono_ns": 1}, naglowki)
+        self.assertEqual((status, dane["ok"]), (200, True))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:2], ("danaco-nexus", "zapisz"))
+
+    def test_komunikaty_o_dlugosci_tresci(self) -> None:
+        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            polaczenie.putrequest("POST", "/api/akcje/przygotuj", skip_accept_encoding=True)
+            polaczenie.putheader("Content-Type", "application/json")
+            polaczenie.endheaders()
+            dane = json.loads(polaczenie.getresponse().read())
+        finally:
+            polaczenie.close()
+        self.assertEqual((dane["kod"], dane["komunikat"]), ("zle-zadanie", "Żądanie nie ma długości treści."))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", surowe=b"{" + b" " * 20000 + b"}", naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"], dane["komunikat"]), (400, "zle-zadanie", "Treść żądania jest za duża (limit 16,0 KiB)."))
+
+    def test_strumien_terminala_bez_naglowkow_cudzych_serwerow(self) -> None:
+        def strumien(*_: Any):
+            yield {"typ": "koniec"}
+        self.usluga.terminale = mock.Mock()
+        self.usluga.terminale.strumien.side_effect = strumien
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, odpowiedz, tresc = self.zapytanie("POST", "/api/terminal/wyjscie", {"id": "t1", "od": 0}, naglowki)
+        self.assertEqual((status, odpowiedz["content-type"]), (200, "text/event-stream; charset=utf-8"))
+        self.assertNotIn("x-accel-buffering", odpowiedz)
+        self.assertEqual(tresc, b'data: {"typ": "koniec"}\n\n')
 
 
 class TestPrzezCaddy(PodstawaSerwera):
