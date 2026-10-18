@@ -20,9 +20,9 @@ from danaco_diagnostic import akcje, eksplorator, config_akcje, config_historia,
 from danaco_diagnostic.config_uruchomienia import RejestrUruchomien
 from danaco_diagnostic.eksplorator import BladPliku
 
-from .pomoce_config import MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json
-from .repozytorium_probne import KATALOG, PrzypadekZRepozytorium
-from .test_config_zapis import Serwer
+from testy.pomoce.konfiguracja_code_cli import MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json
+from testy.repozytorium_probne import KATALOG, PrzypadekZRepozytorium
+from testy.test_config_zapis import Serwer
 
 DOBA = 86400.0
 SERWER_ZAPISU = "danaco-nexus"
@@ -415,7 +415,7 @@ def dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
     pozycji Code CLI nakłada mock `config_zmiany.zastosuj_code_cli` z testów zapisu, więc dane nie zależą od katalogu Code CLI serwera."""
     from danaco_diagnostic import config_zmiany
 
-    from .test_config_code_cli_zapis import mock_zastosuj_code_cli
+    from testy.test_config_code_cli_zapis import mock_zastosuj_code_cli
 
     with mock.patch.object(eksplorator, "nazwy_zmienia_tylko_zaufany", return_value=True), \
             mock.patch.object(config_zmiany, "zastosuj_code_cli", mock_zastosuj_code_cli, create=True):
@@ -423,7 +423,7 @@ def dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
 
 
 def _dane_code_cli(katalog: Path, teraz: float) -> dict[str, Any]:
-    from .test_config_code_cli_zapis import ID, ZMIANA_TRZECH_PLIKOW, SerwerNowegoUkladu
+    from testy.test_config_code_cli_zapis import ID, ZMIANA_TRZECH_PLIKOW, SerwerNowegoUkladu
 
     (katalog / "nowy").mkdir(parents=True)
     (katalog / "dawny").mkdir(parents=True)
