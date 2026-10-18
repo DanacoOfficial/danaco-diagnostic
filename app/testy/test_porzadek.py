@@ -15,7 +15,7 @@ from .podstawa import FalszywyProc, FalszywyZegar, PrzypadekZKatalogiem, ustawie
 UUID_A = "6d66cf5f-fcac-4c65-9af2-1215149d8b26"
 UUID_B = "aaaaaaaa-1111-4222-8333-444444444444"
 UUID_C = "cccccccc-1111-4222-8333-555555555555"
-CLAUDE = ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"]
+CLAUDE = ["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"]
 PLAYWRIGHT = ["node", "/opt/node/bin/playwright", "mcp", "--headless", "--isolated"]
 CHROME = ["/opt/pw/chromium-1243/chrome-linux64/chrome", "--headless", "--user-data-dir=/tmp/profil"]
 GODZINA = 3600
@@ -38,7 +38,7 @@ class PodstawaPorzadku(PrzypadekZKatalogiem):
     def dodaj(self, pid: int, comm: str, argv: list[str], ppid: int = 1, wiek_s: float = 10 * GODZINA, **pola) -> None:
         self.proc.dodaj(pid, comm, ppid=ppid, argv=argv, uid=pola.pop("uid", 0), start=self.start_dla_wieku(wiek_s), **pola)
 
-    def sesja(self, katalog: str, uuid: str, nazwa: str, stan: str = "aktywna", ostatni_slad_s: float = 60, konto: str = "admin", readme: str | None = None) -> None:
+    def sesja(self, katalog: str, uuid: str, nazwa: str, stan: str = "aktywna", ostatni_slad_s: float = 60, konto: str = "danaco-agent", readme: str | None = None) -> None:
         sciezka = self.sesje / konto / katalog
         sciezka.mkdir(parents=True)
         (sciezka / "sesja.json").write_text(json.dumps({
@@ -132,9 +132,9 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
         self.sesja("2026-10-07-cccccccc", UUID_C, "Ze zmiennej")
         katalog = self.proc.dodaj(10, "2.1.286", ppid=1, argv=CLAUDE, uid=0, start=self.start_dla_wieku(GODZINA))
         (katalog / "fd").mkdir()
-        os.symlink(f"/home/admin/.claude/sesje/claude-1001/-projekt/{UUID_B}/tasks", katalog / "fd" / "3")
+        os.symlink(f"/home/danaco-agent/.claude/sesje/claude-1002/-projekt/{UUID_B}/tasks", katalog / "fd" / "3")
         os.symlink("/dev/null", katalog / "fd" / "4")
-        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESSION": "/danaco-nexus/danaco-users/sessions/admin/2026-10-07-cccccccc"})
+        self.dodaj(20, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"DANACO_SESSION": "/danaco-nexus/danaco-users/sessions/danaco-agent/2026-10-07-cccccccc"})
         self.dodaj(30, "2.1.286", CLAUDE, wiek_s=GODZINA, srodowisko={"CLAUDE_CODE_SESSION_ID": UUID_A})
         _, wynik = self.policz()
         po_pid = {s["pid"]: s for s in wynik["sesje"]}
@@ -151,10 +151,10 @@ class TestPowiazaniaZSesja(PodstawaPorzadku):
     def test_cel_sesji_z_readme_jest_maskowany_i_pomija_naglowek(self) -> None:
         self.sesja("2026-10-07-6d66cf5f", UUID_A, "S", readme="# Sesja X\n\n## Cel\n\nNaprawa logowania, token=abcdef1234567890abcdef1234567890ab.\n\n## Stan\nx\n")
         k = self.kontekst(ustawienia_probne(self.katalog), self.proc)
-        cel = porzadek._cel_sesji(k, str(self.sesje / "admin" / "2026-10-07-6d66cf5f"))
+        cel = porzadek._cel_sesji(k, str(self.sesje / "danaco-agent" / "2026-10-07-6d66cf5f"))
         self.assertIn("Naprawa logowania", cel)
         self.assertNotIn("abcdef1234567890", cel)
-        self.assertIsNone(porzadek._cel_sesji(k, str(self.sesje / "admin" / "brak")))
+        self.assertIsNone(porzadek._cel_sesji(k, str(self.sesje / "danaco-agent" / "brak")))
 
 
 class TestPozostalosci(PodstawaPorzadku):
@@ -181,9 +181,9 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertFalse(grupa["mozna_zakonczyc"])
 
     def test_pomocnik_pod_zywym_ssh_to_pomocnik_sesji_z_serwera_i_nigdy_pozostalosc(self) -> None:
-        self.dodaj(30, "sshd-session", ["sshd-session: admin@notty"], ppid=1, wiek_s=20 * GODZINA)
+        self.dodaj(30, "sshd-session", ["sshd-session: danaco-official@notty"], ppid=1, wiek_s=20 * GODZINA)
         self.przegladarka(31, ppid=30, wiek_s=16 * GODZINA, srodowisko={"SSH_CONNECTION": "10.77.0.1 51234 10.77.0.2 22"})
-        self.dodaj(50, "sshd-session", ["sshd-session: admin@notty"], ppid=1, wiek_s=3 * GODZINA)
+        self.dodaj(50, "sshd-session", ["sshd-session: danaco-official@notty"], ppid=1, wiek_s=3 * GODZINA)
         self.przegladarka(51, ppid=50, wiek_s=2 * GODZINA, pid_uchwytu=501, srodowisko={"SSH_CONNECTION": "203.0.113.9 4000 10.77.0.2 22"})
         k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"]}]), self.proc)
         tabela = procesy.odczytaj_tabele(k)
@@ -199,7 +199,7 @@ class TestPozostalosci(PodstawaPorzadku):
         self.assertEqual((obcy["stan_sesji"], obcy["pozostalosc"], obcy["serwer_sesji"]), ("ssh", False, "203.0.113.9"))
 
     def test_pomocnik_pod_ssh_z_terminalem_to_uruchomienie_reczne(self) -> None:
-        self.dodaj(30, "sshd-session", ["sshd-session: admin@pts/3"], ppid=1, wiek_s=20 * GODZINA)
+        self.dodaj(30, "sshd-session", ["sshd-session: danaco-official@pts/3"], ppid=1, wiek_s=20 * GODZINA)
         self.przegladarka(31, ppid=30, wiek_s=16 * GODZINA)
         _, wynik = self.policz()
         reczna = self.grupa(wynik, "przegladarka:31")
@@ -345,15 +345,15 @@ class TestPozostalosci(PodstawaPorzadku):
 
     def test_nazwa_serwera_ssh_z_rozwiazanego_aliasu(self) -> None:
         def wykonawca(argv, czas_s):
-            return (0, "user admin\nhostname 193.70.46.37\nport 22\n") if "-G" in argv else (1, "")
-        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}]), self.proc, wykonawca=wykonawca)
+            return (0, "user danaco-official\nhostname 193.70.46.37\nport 22\n") if "-G" in argv else (1, "")
+        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}]), self.proc, wykonawca=wykonawca)
         self.assertEqual(porzadek._nazwa_hosta(k, "193.70.46.37"), "danaco-server")
         self.assertEqual(porzadek._nazwa_hosta(k, "10.77.0.1"), "danaco-server")
         self.assertEqual(porzadek._nazwa_hosta(k, "203.0.113.5"), "203.0.113.5")
 
     def test_nazwa_serwera_z_adresow_interfejsow_sasiada(self) -> None:
         """Połączenie SSH sąsiada przychodzi z adresu sieci vRack (10.10.0.1), którego nie ma w ustawieniach, a który jest w jego stanie."""
-        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}]), self.proc,
+        k = self.kontekst(ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}]), self.proc,
                           wykonawca=lambda argv, czas_s: (1, ""))
         k.sasiedzi = {"danaco-server": {"adresy": ["193.70.46.37", "10.10.0.1", "10.77.0.1"]}}
         self.assertEqual(porzadek._nazwa_hosta(k, "10.10.0.1"), "danaco-server")
