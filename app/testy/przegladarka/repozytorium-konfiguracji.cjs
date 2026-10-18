@@ -138,7 +138,7 @@ async function scenariuszEdycji(przegladarka) {
   await strona.locator('button[data-opis^="Zapisuje plik"]').click();
   await strona.locator(".konfiguracja-edycja-wynik").waitFor({ timeout: 15000 });
   const zapisano = await tekst(strona.locator(".konfiguracja-edycja-wynik"));
-  wynik("zapis: zatwierdzenie na gałęzi, bez wypchnięcia, z wynikiem testów i wdrożenia", /Zapisano plik i zatwierdzono zmianę/.test(zapisano) && /nic nie wypchnięto/.test(zapisano) && /Testy zaliczone/.test(zapisano) && /Zakończone powodzeniem/.test(zapisano), zapisano.slice(0, 500));
+  wynik("zapis: zatwierdzenie na gałęzi, bez wysyłania do GitHuba, z wynikiem testów i wdrożenia", /Zapisano plik i zatwierdzono zmianę/.test(zapisano) && /nic nie wysłano do GitHuba/.test(zapisano) && /Testy zaliczone/.test(zapisano) && /Zakończone powodzeniem/.test(zapisano), zapisano.slice(0, 500));
   wynik("zapis: wyjście wdrożenia i testów widoczne", /wdroz /.test(zapisano) || (await strona.locator(".konfiguracja-wdrozenie-wyjscie").count()) >= 1);
   const l = await licznik();
   const zapis = l.config.konfiguracja.find((x) => x.operacja === "zapisz");

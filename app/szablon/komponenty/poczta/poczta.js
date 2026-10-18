@@ -225,7 +225,7 @@ function formularzKontaPoczty() {
       polePoczty({ nazwa: "konto-haslo", etykieta: "Hasło (nieobowiązkowe)", haslo: true, wartosc: f.haslo, ustaw: (v) => { f.haslo = v; }, autouzupelnianie: "new-password", podpowiedz: "Puste pole oznacza hasło wygenerowane przez stronę." })),
     komunikatBlokuPoczty("poczta|komunikat-formularza"),
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|utworz-konto", disabled: pc.zajete ? true : null, opis: "Tworzy konto na serwerze pocztowym. Hasło zobaczysz tylko raz." }, pc.zajete === "konto-utworz" ? "Chwileczkę…" : "Utwórz konto"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|utworz-konto", disabled: pc.zajete ? true : null, opis: "Tworzy konto na serwerze pocztowym. Hasło zobaczysz tylko raz." }, pc.zajete === "konto-utworz" ? "Tworzę konto…" : "Utwórz konto"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "poczta|anuluj-konto", opis: "Zamyka formularz bez zmian.", onclick: () => { pc.formularz = null; pc.komunikat = null; odswiezWidok(); } }, "Anuluj")));
 }
 
@@ -248,7 +248,7 @@ function formularzDomenyPoczty() {
       polePoczty({ nazwa: "domena-opis", etykieta: "Opis (nieobowiązkowy)", wartosc: f.opis, ustaw: (v) => { f.opis = v; } })),
     komunikatBlokuPoczty("poczta|komunikat-formularza"),
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|dodaj-domene", disabled: pc.zajete ? true : null, opis: "Dodaje domenę do serwera pocztowego. Rekordów DNS nie zmienia: pokażemy, które trzeba ustawić." }, pc.zajete === "domena-dodaj" ? "Chwileczkę…" : "Dodaj domenę"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|dodaj-domene", disabled: pc.zajete ? true : null, opis: "Dodaje domenę do serwera pocztowego. Rekordów DNS nie zmienia: pokażemy, które trzeba ustawić." }, pc.zajete === "domena-dodaj" ? "Dodaję…" : "Dodaj domenę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "poczta|anuluj-domene", opis: "Zamyka formularz bez zmian.", onclick: () => { pc.formularz = null; pc.komunikat = null; odswiezWidok(); } }, "Anuluj")));
 }
 
@@ -344,7 +344,7 @@ function formularzReguly(strefa) {
       : komunikat("info", "Najpierw dodaj i potwierdź adres docelowy w sekcji „Adresy docelowe”."),
     cf.komunikat && !cf.komunikat.ok ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "poczta|cf|blad-formularza" }, ikona("krytyczne"), h("span", null, cf.komunikat.tekst)) : null,
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-regule|" + strefa.id, disabled: cf.zajete ? true : null, opis: "Dodaje regułę w Cloudflare: poczta na ten adres będzie przekazywana na wskazane adresy." }, cf.zajete === "regula" ? "Chwileczkę…" : "Dodaj regułę"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-regule|" + strefa.id, disabled: cf.zajete ? true : null, opis: "Dodaje regułę w Cloudflare: poczta na ten adres będzie przekazywana na wskazane adresy." }, cf.zajete === "regula" ? "Dodaję…" : "Dodaj regułę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|cf|anuluj-regule|" + strefa.id, opis: "Zamyka formularz bez zmian.", onclick: () => { cf.formularz = null; cf.komunikat = null; odswiezWidok(); } }, "Anuluj")));
 }
 
@@ -438,7 +438,7 @@ function blokAdresowDocelowych() {
     f
       ? h("form", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "poczta|cf|formularz-adresu", novalidate: true, "aria-label": "Nowy adres docelowy", onsubmit: (e) => { e.preventDefault(); dodaj(); } },
         polePoczty({ nazwa: "adres-email", etykieta: "Adres e-mail", typ: "email", wartosc: f.email, ustaw: (v) => { f.email = v; }, autouzupelnianie: "off" }),
-        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-adres", disabled: cf.zajete ? true : null, opis: "Dodaje adres w Cloudflare i wysyła na niego link potwierdzający." }, cf.zajete === "adres" ? "Chwileczkę…" : "Dodaj adres"),
+        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-adres", disabled: cf.zajete ? true : null, opis: "Dodaje adres w Cloudflare i wysyła na niego link potwierdzający." }, cf.zajete === "adres" ? "Dodaję…" : "Dodaj adres"),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Zamyka formularz bez zmian.", onclick: () => { cf.formularz = null; cf.komunikat = null; odswiezWidok(); } }, "Anuluj"))
       : h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|cf|nowy-adres", disabled: cf.zajete ? true : null, opis: "Otwiera formularz nowego adresu docelowego.",
         onclick: () => { cf.formularz = { rodzaj: "adres", email: "" }; cf.komunikat = null; app.poczta.numerFormularza += 1; odswiezWidok(); } }, ikona("plus"), "Dodaj adres docelowy")));
@@ -522,7 +522,7 @@ function blokHaslaKonta(k, f) {
       h("p", { klasa: "przycisk-rzad" },
         h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|konto|ustaw-haslo", disabled: pc.zajete ? true : null, opis: "Ustawia hasło, które wpisałeś. Strona go nie zapisuje." }, "Ustaw to hasło"),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|konto|generuj-haslo", disabled: pc.zajete ? true : null, opis: "Ustawia losowe hasło i pokazuje je raz do skopiowania. Dotychczasowe hasło przestaje działać.", onclick: () => ustaw("") },
-          pc.zajete === "konto-haslo" ? "Chwileczkę…" : "Wygeneruj nowe hasło"))));
+          pc.zajete === "konto-haslo" ? "Generuję hasło…" : "Wygeneruj nowe hasło"))));
 }
 
 function blokLimituKonta(k, f) {
@@ -559,7 +559,7 @@ function blokAliasowKonta(k, f) {
     h("form", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "poczta|konto|alias-form", novalidate: true, "aria-label": "Nowy alias", onsubmit: (e) => { e.preventDefault(); dodaj(); } },
       polePoczty({ nazwa: "konto-alias", etykieta: "Nazwa aliasu", wartosc: f.alias, ustaw: (v) => { f.alias = v; } }),
       wyborPoczty({ nazwa: "konto-alias-domena", etykieta: "Domena", wartosc: f.aliasDomena, opcje: domenyPoczty().map((d) => ({ wartosc: d.id, tekst: "@" + d.nazwa })), ustaw: (v) => { f.aliasDomena = v; } }),
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|konto|dodaj-alias", disabled: pc.zajete ? true : null, opis: "Dodaje drugi adres, z którego poczta trafia do tej skrzynki." }, pc.zajete === "alias-dodaj" ? "Chwileczkę…" : "Dodaj alias")));
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|konto|dodaj-alias", disabled: pc.zajete ? true : null, opis: "Dodaje drugi adres, z którego poczta trafia do tej skrzynki." }, pc.zajete === "alias-dodaj" ? "Dodaję…" : "Dodaj alias")));
 }
 
 function blokWylaczeniaKonta(k) {
@@ -570,7 +570,7 @@ function blokWylaczeniaKonta(k) {
     h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|konto|przelacz", disabled: pc.zajete ? true : null,
       opis: wlaczone ? "Blokuje logowanie na to konto. Poczta nadal dochodzi, a konto można włączyć z powrotem." : "Pozwala znowu logować się na to konto.",
       onclick: () => zmianaPoczty("konto-wlacz", "konto-wlacz", { id: k.id, wlaczone: !wlaczone }, () => { komunikatPoczty(true, wlaczone ? "Wyłączono konto." : "Włączono konto."); }) },
-    pc.zajete === "konto-wlacz" ? "Chwileczkę…" : (wlaczone ? "Wyłącz konto" : "Włącz konto"))));
+    pc.zajete === "konto-wlacz" ? "Zapisuję…" : (wlaczone ? "Wyłącz konto" : "Włącz konto"))));
 }
 
 function blokUsunieciaKonta(k, f) {

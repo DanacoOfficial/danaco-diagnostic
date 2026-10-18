@@ -91,7 +91,7 @@ const ASYST_ETYKIETY_NAPRAW = {
 
 export const ASYST_BLEDY = {
   "brak-kont": "Wszystkie konta Claude chwilowo odpoczywają po limicie.",
-  "limit-czasu": "Odpowiedź trwała zbyt długo, więc ją przerwano. Zadaj pytanie węziej.",
+  "limit-czasu": "Odpowiedź trwała zbyt długo, więc ją przerwano. Zadaj węższe pytanie.",
   "blad-asystenta": "Asystent nie dokończył odpowiedzi. Spróbuj jeszcze raz za chwilę.",
   "asystent-niedostepny": "Asystent jest teraz niedostępny.",
   "asystent-zajety": "Asystent odpowiada jeszcze na poprzednie pytanie. Poczekaj albo naciśnij „Zatrzymaj”.",

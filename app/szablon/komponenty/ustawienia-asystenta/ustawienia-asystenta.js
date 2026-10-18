@@ -545,7 +545,7 @@ function ustawieniaAsystentaPotwierdzenie(klucz, tekst, przycisk, akcja) {
   return h("div", { klasa: "ustawienia-asystenta-potwierdzenie", rola: "group", etykieta: "Potwierdzenie usunięcia", klucz: "ua|potw|" + klucz },
     h("p", null, tekst),
     h("div", { klasa: "ustawienia-asystenta-przyciski" },
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "ua|potw-tak|" + klucz, disabled: u.praca ? true : null, onclick: akcja }, u.praca ? "Chwileczkę…" : przycisk),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", klucz: "ua|potw-tak|" + klucz, disabled: u.praca ? true : null, onclick: akcja }, u.praca ? "Wykonuję…" : przycisk),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "ua|potw-nie|" + klucz, "data-ua-anuluj": "", disabled: u.praca ? true : null,
         onclick: () => ustawieniaAsystentaAnulujPotwierdzenie() }, "Anuluj")));
 }
