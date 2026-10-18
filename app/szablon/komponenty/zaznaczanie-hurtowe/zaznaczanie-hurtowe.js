@@ -336,4 +336,3 @@ export function zaznaczanie(klucz, o) {
     liczba: () => s.wybrane.size,
   };
 }
-
