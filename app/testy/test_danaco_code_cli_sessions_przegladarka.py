@@ -105,7 +105,7 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
         postarz(baza)
         with mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(danaco_code_cli_sessions, "_procesy_claude", return_value=[]), \
                 mock.patch.object(danaco_code_cli_sessions, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \
-                mock.patch.object(danaco_code_cli_sessions, "powod_aktywnosci", return_value=None), mock.patch.object(danaco_code_cli_sessions, "WPISY_NA_STRONE", 6):
+                mock.patch.object(danaco_code_cli_sessions, "powod_aktywnosci", return_value=None), mock.patch.object(danaco_code_cli_sessions.przebieg, "WPISY_NA_STRONE", 6):
             k = Kontekst(u)
             lista = danaco_code_cli_sessions.odczytaj_liste(k, None)
             wyniki["listy"][serwer] = lista
