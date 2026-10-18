@@ -219,9 +219,9 @@ class TestZalacznikowWApi(PodstawaApiAsystenta):
         self.assertEqual((status, drugi["nazwa"], drugi["rozmowa"]), (200, "02-zrzut.png", dane["rozmowa"]))
         _, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "Co z tym?", "rozmowa": dane["rozmowa"], "zalaczniki": [dane["nazwa"], drugi["nazwa"]]}, self.naglowki)
         self.assertEqual(self.zdarzenia(tresc)[0]["rozmowa"], dane["rozmowa"])
-        prompt = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["prompt"]
-        self.assertIn("01-dziennik_błędów.log (tekst)", prompt)
-        self.assertIn("02-zrzut.png (obraz)", prompt)
+        tresc_dla_modelu = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["tresc"]
+        self.assertIn("01-dziennik_błędów.log (tekst)", tresc_dla_modelu)
+        self.assertIn("02-zrzut.png (obraz)", tresc_dla_modelu)
 
     def test_zle_pliki_i_zadania(self) -> None:
         for nazwa, tresc, status, kod in (

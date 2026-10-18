@@ -1,6 +1,6 @@
 """Ustawienia asystenta zmieniane przez właściciela w oknie „Ustawienia asystenta”: historia i pamięć, głos oraz instrukcja systemowa z historią wersji.
 
-Ustawienia leżą w pliku `ustawienia-asystenta.json` w katalogu danych asystenta (root, 0600, zapis atomowy), instrukcja w `instrukcja.txt`
+Ustawienia leżą w pliku `ustawienia-asystenta.json` w katalogu danych asystenta (konto usługi, 0600, zapis atomowy), instrukcja w `instrukcja.txt`
 (jak dotąd), a jej poprzednie wersje w `instrukcja-wersje/`. Zmiana działa od następnego pytania: usługa czyta plik przy każdym użyciu
 (z pamięcią podręczną po czasie modyfikacji), bez wydania i bez restartu. Uszkodzony plik albo wartość spoza zakresu dają wartości domyślne
 i ostrzeżenie w dzienniku usługi; zapis ze strony przechodzi pełną walidację.

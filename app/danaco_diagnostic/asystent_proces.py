@@ -25,11 +25,14 @@ JEZYK_ASYSTENTA = "pl_PL.UTF-8"
 # Program, argumenty i zmienne Code CLI składa usługa z polecenia miejsca (`danaco-code-cli command danaco-official/asystent`);
 # tu dochodzą tylko zmienne zależne od uruchomienia: deskryptor tokenu, język i wyłączenie kolorów.
 PREFIKSY_POMIJANE = ("CLAUDE", "ANTHROPIC", "AI_AGENT")
-POLA_PARAMETROW = ("katalog_roboczy", "konfiguracja", "program", "argumenty", "zmienne", "prompt")
+# `tresc` to pytanie właściciela z kontekstem ekranu i skrótem stanu (treść dla modelu); idzie standardowym wejściem Code CLI.
+POLA_PARAMETROW = ("katalog_roboczy", "konfiguracja", "program", "argumenty", "zmienne", "tresc")
 
 
 def katalogi_robocze(korzen: Path, konfiguracja: Path) -> dict[str, Path]:
-    uklad = {"konfiguracja": konfiguracja, "dom": korzen / "dom"}
+    """Katalog konfiguracji Code CLI i katalog pracy Code CLI (`cwd` procesu; `HOME` zostaje domem konta). Na dysku katalog pracy nazywa się
+    nadal `dom`: pod tą ścieżką Code CLI zapisał sesje wcześniejszych rozmów, a zmiana nazwy to zmiana układu plików danych."""
+    uklad = {"konfiguracja": konfiguracja, "katalog_pracy_cli": korzen / "dom"}
     for katalog in uklad.values():
         katalog.mkdir(parents=True, exist_ok=True, mode=0o700)
     return uklad
@@ -81,7 +84,7 @@ def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz
     try:
         proces = uruchamiacz(
             polecenie_claude(parametry), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-            env=srodowisko_claude(odczyt, {str(k): str(v) for k, v in parametry["zmienne"].items()}), cwd=katalogi["dom"], pass_fds=(odczyt,), close_fds=True,
+            env=srodowisko_claude(odczyt, {str(k): str(v) for k, v in parametry["zmienne"].items()}), cwd=katalogi["katalog_pracy_cli"], pass_fds=(odczyt,), close_fds=True,
         )
     except OSError as blad:
         zdarzenie(wyjscie, rodzaj="nie-uruchomiono", opis=blad.strerror or "błąd uruchomienia")
@@ -92,7 +95,7 @@ def uruchom(parametry: dict[str, Any], token: str, wyjscie: IO[str], uruchamiacz
     czytnik_bledow = threading.Thread(target=_czytaj_bledy, args=(proces.stderr, bledy), daemon=True)
     czytnik_bledow.start()
     try:
-        proces.stdin.write(str(parametry["prompt"]))
+        proces.stdin.write(str(parametry["tresc"]))
         proces.stdin.close()
     except (BrokenPipeError, OSError):
         pass

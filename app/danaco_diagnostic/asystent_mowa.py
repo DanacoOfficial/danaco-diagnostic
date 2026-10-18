@@ -1,8 +1,9 @@
-"""Mowa asystenta jak w Nexusie: Google Cloud najpierw, a przy błędzie albo pustym wyniku zapasowo lokalnie (faster-whisper i Piper).
+"""Mowa asystenta: rozpoznawanie i czytanie na głos przez Google Cloud, a przy błędzie albo pustym wyniku zapasowo lokalnie (faster-whisper i Piper).
 
-Programy lokalne działają w osobnych jednostkach systemd na koncie bez uprawnień administratora (`asystent.mowa.uzytkownik`), z ukrytymi danymi
-Nexusa i tokenami. Nagranie i tekst idą wejściem procesu, nie argumentami. Serwer bez programów Danaco (danaco-server) ustawia `asystent.mowa.mowa_serwer`:
-te same programy uruchamia wtedy sąsiad przez SSH stałym poleceniem (moduł `mowa_zdalna`), a dane idą standardowym wejściem i wyjściem.
+Programy lokalne działają w osobnych jednostkach systemd na koncie bez uprawnień (`asystent.mowa.uzytkownik`), z niedostępnymi katalogami danych
+z ustawień (`asystent.mowa.ukryte`) i katalogiem kluczy kont. Nagranie i tekst idą wejściem procesu, nie argumentami. Serwer bez programów Danaco
+(danaco-server) ustawia `asystent.mowa.mowa_serwer`: te same programy uruchamia wtedy sąsiad przez SSH stałym poleceniem (moduł `mowa_zdalna`),
+a dane idą standardowym wejściem i wyjściem.
 """
 
 import json
@@ -46,7 +47,7 @@ def poczatek_bledow(bledy: Any) -> str:
 
 
 def tekst_do_czytania(tekst: str) -> str:
-    """Zamiana zapisu na mówiony, jak `spoken_text()` w Nexusie: znaczniki Markdown i adresy znikają (adres to „link”), a cała treść zostaje.
+    """Zamiana zapisu na mówiony: znaczniki Markdown i adresy znikają (adres to „link”), a cała treść zostaje.
 
     Strona zamienia zapis przed podziałem na zdania, więc tu zostają tylko zamiany bezpieczne dla fragmentu (bez reguł początku wiersza, które zjadłyby np. „12.”)."""
     tekst = re.sub(r"```akcja.*", " ", tekst, flags=re.DOTALL)
@@ -145,16 +146,17 @@ class MowaAsystenta:
     # --- rozpoznawanie --------------------------------------------------------------------------------
 
     def rozpoznaj(self, nagranie: bytes) -> tuple[str, str]:
-        """Zamienia nagranie (WebM/Opus, MP4, WAV) na tekst; zwraca tekst i nazwę engine rozpoznawania mowy (`google` albo `lokalnie`)."""
+        """Zamienia nagranie (WebM/Opus, MP4, WAV) na tekst; zwraca tekst i to, który program rozpoznawania mowy go dał (`google` albo `lokalnie`;
+        strona dostaje tę wartość w polu `engine` — nazwa pola to kontrakt API)."""
         self._wlaczona()
         if not nagranie or len(nagranie) > MAKS_NAGRANIA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
         klient = self.klient_google()
         wynik = self._rozpoznaj_google(klient, nagranie) if klient is not None else None
-        tekst, engine = (wynik, "google") if wynik is not None else (self._rozpoznaj_lokalnie(nagranie), "lokalnie")
+        tekst, rozpoznawanie = (wynik, "google") if wynik is not None else (self._rozpoznaj_lokalnie(nagranie), "lokalnie")
         # Bez tego wpisu nie da się odróżnić „strona nie wysłała nagrania” od „mowa nie została rozpoznana”.
-        dziennik.info(f"asystent: rozpoznano nagranie bajtow={len(nagranie)} engine={engine} znakow={len(tekst.strip())}")
-        return maskuj_tekst(tekst.strip()), engine
+        dziennik.info(f"asystent: rozpoznano nagranie bajtow={len(nagranie)} rozpoznawanie={rozpoznawanie} znakow={len(tekst.strip())}")
+        return maskuj_tekst(tekst.strip()), rozpoznawanie
 
     def _rozpoznaj_google(self, klient: KlientGoogle, nagranie: bytes) -> str | None:
         """Tekst z Google albo None, gdy trzeba spróbować lokalnie (błąd usługi albo pusty wynik przy dłuższym nagraniu)."""
@@ -268,7 +270,7 @@ class MowaAsystenta:
     # --- jednostki lokalne ----------------------------------------------------------------------------
 
     def polecenie_izolowane(self, jednostka: str, czas_max_s: int, program: list[str], pamiec: str = "2G") -> list[str]:
-        """`systemd-run` programu mowy z ograniczeniami: konto bez uprawnień, system plików tylko do odczytu, ukryte dane Nexusa i tokeny."""
+        """`systemd-run` programu mowy z ograniczeniami: konto bez uprawnień, system plików tylko do odczytu, niedostępne katalogi danych z ustawień i katalog kluczy kont."""
         u = self._ustawienia().asystent
         katalog = self._katalog_roboczy()
         wlasciwosci = [

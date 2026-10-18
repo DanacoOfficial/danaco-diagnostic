@@ -1,7 +1,7 @@
 """Rozmowy asystenta zapamiętane na serwerze: mapa rozmowa → sesja Code CLI i historia wiadomości do odtworzenia panelu po przeładowaniu strony.
 
 Plik `rozmowy.json` leży w katalogu danych asystenta (obok `konfiguracja/`, gdzie Code CLI trzyma sesje), więc rozmowa przetrwa wydanie
-i restart serwera. Plik ma prawa 0600 (tylko root); treść wiadomości jest już zamaskowana tak jak wszystko, co asystent oddaje stronie.
+i restart serwera. Plik ma prawa 0600 (tylko konto usługi); treść wiadomości jest już zamaskowana tak jak wszystko, co asystent oddaje stronie.
 Okres przechowywania i liczbę rozmów ustawia właściciel (`asystent_ustawienia`); usunięcie rozmowy usuwa też jej sesję Code CLI.
 """
 

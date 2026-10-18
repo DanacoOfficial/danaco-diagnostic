@@ -1,6 +1,6 @@
-"""Mowa przez Google Cloud jak w Nexusie: synteza (Text-to-Speech, głosy Chirp 3 HD) i rozpoznawanie (Speech-to-Text).
+"""Mowa przez Google Cloud: synteza (Text-to-Speech, głosy Chirp 3 HD) i rozpoznawanie (Speech-to-Text).
 
-Uwierzytelnianie kluczem API projektu Google Cloud z pliku (czytanym przy każdym żądaniu, więc zmiana klucza w Nexusie działa od razu).
+Uwierzytelnianie kluczem API projektu Google Cloud z pliku (czytanym przy każdym żądaniu, więc zmiana klucza w pliku działa od razu, bez restartu).
 Klucz musi mieć włączone interfejsy Cloud Text-to-Speech API i Cloud Speech-to-Text API. Nagrania z przeglądarki (WebM/Opus, MP4/AAC)
 są przed wysłaniem zamieniane przez ffmpeg na 16 kHz mono PCM: lokalnie albo, gdy serwer nie ma ffmpeg, na sąsiednim serwerze przez SSH
 (nagranie idzie standardowym wejściem, a polecenie zdalne jest stałe i nie zawiera danych użytkownika). Tylko biblioteka standardowa.

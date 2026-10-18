@@ -33,6 +33,26 @@ ZAPAS_JEDNOSTKI_S = 30
 # Wartość może zawierać spacje (np. CapabilityBoundingSet=CAP_A CAP_B), ale nie nowy wiersz.
 WZOR_WLASCIWOSCI = re.compile(r"[A-Z][A-Za-z]{1,63}=[^\n]*")
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$")
+# Czas w składni systemd (`RuntimeMaxSec=15min`, `1h 30min`, `930`): liczba to sekundy, jednostki jak w `systemd.time(7)`.
+JEDNOSTKI_CZASU_S = {
+    "": 1, "s": 1, "sec": 1, "second": 1, "seconds": 1, "m": 60, "min": 60, "minute": 60, "minutes": 60, "h": 3600, "hr": 3600, "hour": 3600, "hours": 3600,
+    "d": 86400, "day": 86400, "days": 86400, "w": 604800, "week": 604800, "weeks": 604800, "ms": 0.001, "msec": 0.001, "us": 0.000001, "usec": 0.000001,
+}
+WZOR_CZASU_SYSTEMD = re.compile(r"^(?:\s*\d+\s*[a-z]*)+\s*\Z")
+WZOR_SKLADNIKA_CZASU = re.compile(r"(\d+)\s*([a-z]*)")
+KOMUNIKAT_LIMITU_CZASU = "Limit czasu `RuntimeMaxSec` w pliku miejsca musi być liczbą sekund albo wartością z jednostką (np. `15min`)."
+
+
+def sekundy_z_czasu_systemd(wartosc: str) -> int | None:
+    """Liczba pełnych sekund z czasu w składni systemd; `None`, gdy zapis jest nieznany (także `infinity`, które dla limitu odpowiedzi nie ma sensu)."""
+    if not WZOR_CZASU_SYSTEMD.match(wartosc):
+        return None
+    suma = 0.0
+    for liczba, jednostka in WZOR_SKLADNIKA_CZASU.findall(wartosc):
+        if jednostka not in JEDNOSTKI_CZASU_S:
+            return None
+        suma += int(liczba) * JEDNOSTKI_CZASU_S[jednostka]
+    return int(suma)
 
 
 class BladMiejsca(Exception):
@@ -86,9 +106,10 @@ class PolecenieMiejsca:
 
     @property
     def limit_czasu_s(self) -> int | None:
-        """Limit odpowiedzi pilnowany przez usługę: `RuntimeMaxSec` jednostki bez zapasu, który dodaje składanie."""
+        """Limit odpowiedzi pilnowany przez usługę: `RuntimeMaxSec` jednostki (także z jednostką czasu, np. `15min`) bez zapasu, który dodaje składanie."""
         wartosc = self.wlasciwosc("RuntimeMaxSec")
-        return max(int(wartosc) - ZAPAS_JEDNOSTKI_S, 0) if wartosc and wartosc.isdigit() else None
+        sekundy = sekundy_z_czasu_systemd(wartosc) if wartosc else None
+        return max(sekundy - ZAPAS_JEDNOSTKI_S, 0) if sekundy is not None else None
 
     @property
     def ustawienia(self) -> Path | None:
@@ -133,6 +154,10 @@ def z_danych(dane: Any, miejsce: str) -> PolecenieMiejsca:
     wynik = PolecenieMiejsca(miejsce, program, tuple(argumenty), tuple(sorted(zmienne.items())), tuple(jednostka), instrukcja)
     if not wynik.konto:
         raise _blad_danych(miejsce, "jednostka nie wskazuje konta (User=)")
+    limit = wynik.wlasciwosc("RuntimeMaxSec")
+    if limit is not None and sekundy_z_czasu_systemd(limit) is None:
+        # Nieznany zapis dawał po cichu `None`: usługa pilnowała domyślnych 900 s, a jednostka miała inny limit, bez ostrzeżenia.
+        raise BladMiejsca(KOMUNIKAT_LIMITU_CZASU, f"polecenie miejsca {miejsce}: RuntimeMaxSec={limit}")
     if not os.access(program, os.X_OK):
         raise BladMiejsca(f"Program Claude Code miejsca {miejsce} ({program}) nie istnieje albo nie jest wykonywalny.", f"polecenie miejsca {miejsce}: brak programu {program}")
     return wynik

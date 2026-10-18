@@ -116,6 +116,7 @@ class TestZapisu(unittest.TestCase):
         with self.assertRaises(BladAkcji) as blad:
             self.z.zapisz(ROZMOWA, "ostatni.txt", b"x")
         self.assertEqual(blad.exception.kod, "zalacznik-limit")
+        self.assertEqual(blad.exception.komunikat, "W tej rozmowie nie można dodać więcej załączników (najwyżej 20 plików, 20 MB łącznie). Zacznij nową rozmowę.")
         inna = "fedcba9876543210"
         for numer in range(4):
             self.z.zapisz(inna, f"o{numer}.png", PNG + b"\x00" * 4_900_000)

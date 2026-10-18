@@ -59,11 +59,16 @@ MAKS_KROKOW_NARZEDZI_W_OPISIE = 140
 MAKS_POLECENIA_W_DZIENNIKU = 300
 MAKS_WYNIKU_W_DZIENNIKU = 200
 MAKS_POWODU_PORAZKI = 400
+# Kody wyjścia jednostki systemd, gdy proces asystenta nie wystartował (man systemd.exec, „Process exit codes”): opisy dla właściciela bez nazw
+# właściwości systemd; nazwa techniczna dla dziennika usługi w `WLASCIWOSCI_KODOW_JEDNOSTKI`.
 KODY_WYJSCIA_JEDNOSTKI = {
-    127: "nie znaleziono polecenia", 200: "jednostka nie weszła do katalogu roboczego (WorkingDirectory): konto asystenta nie ma do niego dostępu albo go nie ma",
-    203: "jednostka nie uruchomiła programu (exec)", 216: "grupa konta asystenta jest niepoprawna", 217: "konto asystenta (User) nie istnieje albo jest niedostępne",
-    226: "jednostka nie założyła izolacji (namespace) z właściwości miejsca",
+    127: "nie znaleziono polecenia", 200: "konto asystenta nie może wejść do katalogu roboczego (nie ma do niego dostępu albo katalogu nie ma)",
+    203: "nie udało się uruchomić programu asystenta", 216: "grupa konta asystenta jest niepoprawna", 217: "konto asystenta nie istnieje albo jest niedostępne",
+    226: "nie udało się odizolować procesu asystenta według ustawień miejsca",
 }
+WLASCIWOSCI_KODOW_JEDNOSTKI = {200: "WorkingDirectory", 203: "exec", 216: "Group", 217: "User", 226: "namespace"}
+# Komunikaty o błędzie po stronie serwera odsyłają właściciela do miejsca, gdzie widać szczegóły — nie do „administratora” (właściciel jest jedynym użytkownikiem).
+GDZIE_SZUKAC_PRZYCZYNY = "Ustawienia asystenta › Diagnoza, dziennik usługi"
 PULS_S = 15.0
 PROBY_KONT = 6
 # Limit odpowiedzi, gdy jednostka miejsca nie ma `RuntimeMaxSec` (profil bez `limity.czas_s`); wtedy usługa sama ustawia go w jednostce.
@@ -139,6 +144,14 @@ def przejmij_pozostalosci(katalog: Path, uid: int, gid: int) -> None:
 def zamaskuj(tekst: str) -> str:
     """Zastępuje w tekście hasła, tokeny i klucze znacznikami; stosowane do wszystkiego, co opuszcza serwer (tak samo jak w reszcie programu)."""
     return maskuj_tekst(tekst)
+
+
+def opis_kodu_jednostki(kod: int | None) -> str:
+    """Opis kodu wyjścia jednostki dla dziennika usługi: zdanie dla właściciela plus nazwa właściwości systemd, której dotyczy."""
+    if kod is None or kod not in KODY_WYJSCIA_JEDNOSTKI:
+        return "brak opisu"
+    wlasciwosc = WLASCIWOSCI_KODOW_JEDNOSTKI.get(kod)
+    return KODY_WYJSCIA_JEDNOSTKI[kod] + (f" ({wlasciwosc})" if wlasciwosc else "")
 
 
 @dataclass
@@ -448,7 +461,7 @@ class Tlumacz:
         tekst = " ".join(" ".join(c.split()) for c in czesci if c.strip())
         if not tekst:
             # `systemd-run --quiet` nic nie pisze, gdy jednostka nie może wystartować; powód podaje tylko kod wyjścia (man systemd.exec, „Process exit codes”).
-            tekst = KODY_WYJSCIA_JEDNOSTKI.get(self.kod_wyjscia, "brak opisu") if self.kod_wyjscia is not None else "brak opisu"
+            tekst = opis_kodu_jednostki(self.kod_wyjscia)
         tekst = zamaskuj(tekst)
         # Przyczyna wyjątku Pythona i błędu jednostki stoi na końcu tekstu (ślad zaczyna się od ogólnych wierszy), więc przy skracaniu zostaje koniec.
         if len(tekst) > MAKS_POWODU_PORAZKI:
@@ -546,7 +559,7 @@ class Przebieg:
                         return
                     if time.monotonic() > koniec_czasu:
                         self.zatrzymaj_proces()
-                        yield {"typ": "blad", "kod": "limit-czasu", "komunikat": "Odpowiedź trwała zbyt długo, więc ją przerwałem. Zadaj pytanie węziej."}
+                        yield {"typ": "blad", "kod": "limit-czasu", "komunikat": "Odpowiedź trwała zbyt długo, więc ją przerwałem. Zadaj węższe pytanie."}
                         return
                     try:
                         wiersz = kolejka.get(timeout=PULS_S)
@@ -585,11 +598,11 @@ class Przebieg:
                 asystent.odsun_konto(nazwa, tlumacz.blad_konta, tlumacz.limit)
                 wyprobowane.append(nazwa)
                 continue
-            yield from self._zakonczenie(nazwa, tlumacz, ustawienia)
+            yield from self._zakonczenie(nazwa, tlumacz, ustawienia, miejsce)
             return
         yield {"typ": "blad", "kod": "brak-kont", "komunikat": asystent.komunikat_braku_kont()}
 
-    def _zakonczenie(self, konto: str, tlumacz: Tlumacz, ustawienia: Ustawienia) -> Iterator[dict[str, Any]]:
+    def _zakonczenie(self, konto: str, tlumacz: Tlumacz, ustawienia: Ustawienia, miejsce: PolecenieMiejsca) -> Iterator[dict[str, Any]]:
         if tlumacz.wynik is None or tlumacz.wynik.get("is_error"):
             if tlumacz.blad_konta:
                 self._asystent.odsun_konto(konto, tlumacz.blad_konta, tlumacz.limit)
@@ -597,8 +610,12 @@ class Przebieg:
                 # Proces nie wystartował (np. CHDIR, brak konta): ponowienie nie pomoże, a właściciel ma wiedzieć, że mowa została rozpoznana poprawnie.
                 kod = "asystent-nie-wystartowal"
                 komunikat = (f"Asystent nie wystartował na serwerze: {KODY_WYJSCIA_JEDNOSTKI[tlumacz.kod_wyjscia]} (kod {tlumacz.kod_wyjscia}). "
-                             "Twoje pytanie dotarło i zostało rozpoznane; ponowienie nie pomoże, dopóki administrator tego nie poprawi. "
-                             "Szczegóły: Ustawienia asystenta › Diagnoza.")
+                             f"Twoje pytanie dotarło i zostało rozpoznane; ponowienie nie pomoże, dopóki nie zostanie poprawione na serwerze ({GDZIE_SZUKAC_PRZYCZYNY}).")
+            elif (tlumacz.wynik or {}).get("subtype") == "error_max_turns":
+                # Wyczerpany `--max-turns` z miejsca: ponowienie tego samego pytania skończy się tak samo.
+                kod = "blad-asystenta"
+                limit = miejsce.maks_krokow if miejsce.maks_krokow is not None else (tlumacz.wynik or {}).get("num_turns")
+                komunikat = f"Asystent wyczerpał limit kroków{f' ({limit})' if isinstance(limit, int) else ''}. Zadaj węższe pytanie albo podnieś limit w miejscu Code CLI."
             else:
                 kod = "blad-asystenta"
                 komunikat = "Asystent nie dokończył odpowiedzi. Spróbuj jeszcze raz za chwilę."
@@ -789,10 +806,10 @@ class Asystent:
             kontrola("konta", "Konta modelu", "ok" if wolne else "uwaga", f"Wolne konta: {len(wolne)} z {len(nazwy)}.",
                      None if wolne else "Wszystkie konta odpoczywają po limicie; asystent odpowie po odnowieniu najbliższego konta (Koszty i limity).")
         mowa = self.mowa.mozliwosci()
-        kontrola("rozpoznawanie", "Rozpoznawanie mowy (STT)", "ok" if mowa.get("rozpoznawanie") else "blad",
+        kontrola("rozpoznawanie", "Rozpoznawanie mowy", "ok" if mowa.get("rozpoznawanie") else "blad",
                  ("Google" if mowa.get("google") else "model lokalny") if mowa.get("rozpoznawanie") else "Ani Google, ani model lokalny nie są dostępne.",
                  None if mowa.get("rozpoznawanie") else "Sprawdź klucz Google mowy w ustawieniach usługi albo model lokalny rozpoznawania.")
-        kontrola("synteza", "Czytanie odpowiedzi (TTS)", "ok" if mowa.get("synteza") else "uwaga",
+        kontrola("synteza", "Czytanie odpowiedzi na głos", "ok" if mowa.get("synteza") else "uwaga",
                  ("Google" if mowa.get("google") else "głos lokalny") if mowa.get("synteza") else "Synteza mowy niedostępna: odpowiedzi będą tylko na ekranie.",
                  None if mowa.get("synteza") else "Sprawdź klucz Google mowy albo głos lokalny.")
         ogolny = "blad" if any(k["stan"] == "blad" for k in wynik) else ("uwaga" if any(k["stan"] == "uwaga" for k in wynik) else "ok")
@@ -812,7 +829,8 @@ class Asystent:
         if wynik.returncode == 0:
             return "ok", f"Proces na koncie {uzytkownik} wchodzi do katalogu roboczego {katalog}.", None
         opis = KODY_WYJSCIA_JEDNOSTKI.get(wynik.returncode, f"kod wyjścia {wynik.returncode}")
-        return "blad", f"Proces asystenta nie wystartuje: {opis} (kod {wynik.returncode}).", "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — zgłoś go administratorowi (dziennik usługi danaco-diagnostic)."
+        dziennik.ostrzezenie(f"asystent: próbny start jednostki nieudany kod={wynik.returncode} powod={opis_kodu_jednostki(wynik.returncode)} stderr={zamaskuj(wynik.stderr.strip()[:500]) or 'brak'}")
+        return "blad", f"Proces asystenta nie wystartuje: {opis} (kod {wynik.returncode}).", "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — szczegóły są w dzienniku usługi danaco-diagnostic."
 
     # --- konta Claude --------------------------------------------------------------------------------
 
@@ -1112,7 +1130,7 @@ class Asystent:
         zalaczniki = self._zalaczniki().sciezki(rozmowa, zapytanie.zalaczniki)
         parametry = {
             "katalog_roboczy": str(katalog), "konfiguracja": str(konfiguracja), "program": miejsce.program, "argumenty": argumenty,
-            "zmienne": miejsce.zmienne_uruchomienia(konfiguracja), "prompt": tresc_dla_modelu(zapytanie, skrot, zalaczniki, regula_glosowa(self.ustawienia_wlasciciela())),
+            "zmienne": miejsce.zmienne_uruchomienia(konfiguracja), "tresc": tresc_dla_modelu(zapytanie, skrot, zalaczniki, regula_glosowa(self.ustawienia_wlasciciela())),
         }
         return parametry, str(katalog), miejsce.jednostka
 

@@ -28,6 +28,8 @@ ROZSZERZENIA_TEKSTU = frozenset({
     "txt", "md", "log", "json", "csv", "tsv", "yaml", "yml", "conf", "cfg", "ini", "xml", "html", "htm", "css", "js", "ts", "py", "sh", "sql", "toml", "service", "timer",
 })
 WZOR_NAZWY_ZALACZNIKA = re.compile(r"^\d{2}-[\w.\-]{1,90}$")
+KOMUNIKAT_LIMITU = (f"W tej rozmowie nie można dodać więcej załączników (najwyżej {MAKS_ZALACZNIKOW_W_ROZMOWIE} plików, "
+                    f"{MAKS_BAJTOW_W_ROZMOWIE // 1_000_000} MB łącznie). Zacznij nową rozmowę.")
 
 
 def oczysc_nazwe(nazwa: str) -> tuple[str, str]:
@@ -89,7 +91,7 @@ class Zalaczniki:
         katalog = self.katalog(rozmowa)
         istniejace = [p for p in katalog.glob("*") if p.is_file()] if katalog.is_dir() else []
         if len(istniejace) >= MAKS_ZALACZNIKOW_W_ROZMOWIE or sum(p.stat().st_size for p in istniejace) + len(tresc) > MAKS_BAJTOW_W_ROZMOWIE:
-            raise BladAkcji("zalacznik-limit", "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.")
+            raise BladAkcji("zalacznik-limit", KOMUNIKAT_LIMITU)
         numer = 1 + max((int(p.name[:2]) for p in istniejace if WZOR_NAZWY_ZALACZNIKA.match(p.name)), default=0)
         konto = pwd.getpwnam(self._uzytkownik) if moze_zmieniac_wlasciciela() else None
         for dir_ in (self._korzen, katalog):
@@ -105,7 +107,7 @@ class Zalaczniki:
             except FileExistsError:
                 numer += 1
         else:
-            raise BladAkcji("zalacznik-limit", "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.")
+            raise BladAkcji("zalacznik-limit", KOMUNIKAT_LIMITU)
         with os.fdopen(deskryptor, "wb") as cel:
             if konto is not None:
                 # Grupa konta asystenta przez deskryptor, nie po ścieżce: konto asystenta ma zapis w katalogu roboczym i mogłoby podmienić
