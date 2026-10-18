@@ -10,7 +10,7 @@ import { komunikat } from "../komunikat/komunikat.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
-/* ---------- Okno „Polityka serwera”: zmienne, język, wykluczenia i hooki zarządzanej polityki Code CLI serwera, z blokadami pozycji zabronionych i chronionych hooków ---------- */
+/* ---------- Okno „Polityka serwera”: ustawienia środowiska, język, wykluczenia i hooki zarządzanej polityki Code CLI serwera, z blokadami pozycji zabronionych i chronionych hooków ---------- */
 const SERWERY = ["danaco-server", "danaco-nexus"];
 const stanPolityki = { serwer: "danaco-server", id: null, baza: null, numer: 0, poczatek: null, biezace: null, env: [], autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, nowyHook: { zdarzenie: "", matcher: "", polecenie: "", limit: "" } };
 
@@ -45,7 +45,7 @@ function przygotujPolityke(dane) {
 }
 
 function zmienionePolityki() {
-  const biezace = { ...stanPolityki.biezace, env: envJakoObiekt() };
+  const biezace = { ...stanPolityki.biezace, env: envJakoObiekt(), language: String(stanPolityki.biezace.language || "").trim() };
   const wynik = {};
   for (const pole of Object.keys(stanPolityki.poczatek)) if (!rownePolityki(biezace[pole], stanPolityki.poczatek[pole])) wynik[pole] = biezace[pole];
   return wynik;
@@ -70,21 +70,21 @@ function chroniony(dane, polecenie) {
 }
 
 function blokZmiennych() {
-  return blok({ klucz: "config-polityka-env", tytul: "Zmienne środowiska polityki", klasaTytulu: "k-tytul-karty", podtytul: "Obowiązują w każdej sesji na serwerze. Zmiennych zabronionych w katalogu Code CLI i sekretów usługa nie przyjmie." },
+  return blok({ klucz: "config-polityka-env", tytul: "Ustawienia środowiska polityki", klasaTytulu: "k-tytul-karty", podtytul: "Obowiązują w każdej sesji na serwerze. Ustawień zabronionych w katalogu Code CLI i sekretów usługa nie przyjmie." },
     h("div", { klasa: "config-polityka-wiersze", klucz: "polityka|env|" + stanPolityki.numer }, stanPolityki.env.map(([nazwa, wartosc], i) => h("div", { klasa: "config-polityka-wiersz", klucz: "polityka|env|" + stanPolityki.numer + "|" + i },
-      h("input", { type: "text", "aria-label": "Nazwa zmiennej", klucz: "polityka|env-n|" + stanPolityki.numer + "|" + i, wartosc: nazwa, autocomplete: "off", spellcheck: "false", oninput: (e) => { stanPolityki.env[i][0] = e.target.value; Object.assign(stanPolityki, { podglad: null, blad: null }); } }),
-      h("input", { type: "text", "aria-label": "Wartość zmiennej " + nazwa, klucz: "polityka|env-w|" + stanPolityki.numer + "|" + i, wartosc, autocomplete: "off", spellcheck: "false", oninput: (e) => { stanPolityki.env[i][1] = e.target.value; Object.assign(stanPolityki, { podglad: null, blad: null }); } }),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", etykieta: "Usuń zmienną " + nazwa, opis: "Usuwa zmienną z polityki po zapisie.", onclick: () => { stanPolityki.env.splice(i, 1); zmianaPolityki(); } }, "Usuń"))),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "polityka|env-dodaj", opis: "Dodaje pusty wiersz na nową zmienną.", onclick: () => { stanPolityki.env.push(["", ""]); zmianaPolityki(); } }, "Dodaj zmienną")));
+      h("input", { type: "text", "aria-label": "Nazwa ustawienia środowiska", klucz: "polityka|env-n|" + stanPolityki.numer + "|" + i, wartosc: nazwa, autocomplete: "off", spellcheck: "false", oninput: (e) => { stanPolityki.env[i][0] = e.target.value; zmianaPolityki(); } }),
+      h("input", { type: "text", "aria-label": "Wartość ustawienia " + nazwa, klucz: "polityka|env-w|" + stanPolityki.numer + "|" + i, wartosc, autocomplete: "off", spellcheck: "false", oninput: (e) => { stanPolityki.env[i][1] = e.target.value; zmianaPolityki(); } }),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", etykieta: "Usuń ustawienie " + nazwa, opis: "Usuwa ustawienie środowiska z polityki po zapisie.", onclick: () => { stanPolityki.env.splice(i, 1); zmianaPolityki(); } }, "Usuń"))),
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "polityka|env-dodaj", opis: "Dodaje pusty wiersz na nowe ustawienie środowiska.", onclick: () => { stanPolityki.env.push(["", ""]); zmianaPolityki(); } }, "Dodaj ustawienie")));
 }
 
 function blokJezyka() {
   return blok({ klucz: "config-polityka-jezyk", tytul: "Język i wykluczenia", klasaTytulu: "k-tytul-karty" },
     h("div", { klasa: "pole", klucz: "polityka|jezyk|" + stanPolityki.numer }, h("label", { for: "config-polityka-jezyk" }, "Język odpowiedzi modelu"),
-      h("input", { type: "text", id: "config-polityka-jezyk", klucz: "polityka|j|" + stanPolityki.numer, wartosc: stanPolityki.biezace.language, autocomplete: "off", oninput: (e) => { stanPolityki.biezace.language = e.target.value.trim(); Object.assign(stanPolityki, { podglad: null, blad: null }); } })),
+      h("input", { type: "text", id: "config-polityka-jezyk", klucz: "polityka|j|" + stanPolityki.numer, wartosc: stanPolityki.biezace.language, autocomplete: "off", oninput: (e) => { stanPolityki.biezace.language = e.target.value; zmianaPolityki(); } })),
     h("div", { klasa: "pole config-polityka-szerokie", klucz: "polityka|wykluczenia|" + stanPolityki.numer }, h("label", { for: "config-polityka-wykluczenia" }, "Pliki CLAUDE.md pomijane w sesjach (wzorce, po jednym w wierszu)"),
       h("textarea", { klasa: "config-polityka-tekst", id: "config-polityka-wykluczenia", rows: "4", klucz: "polityka|w|" + stanPolityki.numer, spellcheck: "false", wartosc: stanPolityki.biezace.claudeMdExcludes.join("\n"),
-        oninput: (e) => { stanPolityki.biezace.claudeMdExcludes = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); Object.assign(stanPolityki, { podglad: null, blad: null }); } })));
+        oninput: (e) => { stanPolityki.biezace.claudeMdExcludes = e.target.value.split("\n").map((x) => x.trim()).filter(Boolean); zmianaPolityki(); } })));
 }
 
 function usunHook(zdarzenie, g, i) {
@@ -106,7 +106,7 @@ function dodajHook() {
 function blokHookow(dane) {
   const n = stanPolityki.nowyHook;
   const wiersze = Object.entries(stanPolityki.biezace.hooks).flatMap(([zdarzenie, grupy]) => grupy.flatMap((grupa, g) => tablica(grupa.hooks).map((hook, i) => ({ zdarzenie, g, i, matcher: grupa.matcher || "", polecenie: hook.command, limit: hook.timeout }))));
-  return blok({ klucz: "config-polityka-hooki", tytul: "Hooki polityki", klasaTytulu: "k-tytul-karty", podtytul: "Hooki chronione (guardy i hooki sesji serwera) są zablokowane: nie można ich usunąć ani zmienić. Nowy hook musi być programem z /usr/local/sbin, który ma wiersz w manifeście serwera." },
+  return blok({ klucz: "config-polityka-hooki", tytul: "Hooki polityki", klasaTytulu: "k-tytul-karty", podtytul: "Hook to program, który serwer uruchamia w sesji przy wybranym zdarzeniu, np. przed użyciem narzędzia. Hooki chronione (straże i hooki sesji serwera) są zablokowane: nie można ich usunąć ani zmienić. Nowy hook musi być programem z /usr/local/sbin, który ma wiersz w manifeście serwera." },
     h("ul", { klasa: "config-polityka-hooki", klucz: "polityka|hooki|" + stanPolityki.numer }, wiersze.map((w) => {
       const zablokowany = chroniony(dane, w.polecenie);
       return h("li", { klasa: "config-polityka-hook", klucz: "polityka|hook|" + w.zdarzenie + "|" + w.g + "|" + w.i },
@@ -118,7 +118,7 @@ function blokHookow(dane) {
     h("div", { klasa: "config-polityka-nowy", klucz: "polityka|nowy-hook|" + stanPolityki.numer },
       h("select", { "aria-label": "Zdarzenie hooka", klucz: "polityka|nz|" + stanPolityki.numer, onchange: (e) => { n.zdarzenie = e.target.value; } },
         h("option", { value: "" }, "(zdarzenie)"), tablica(dane.zdarzenia).map((z) => h("option", { value: z, selected: z === n.zdarzenie ? true : null, klucz: "polityka|z|" + z }, z))),
-      h("input", { type: "text", "aria-label": "Dopasowanie narzędzia (matcher)", placeholder: "dopasowanie (pusty = każde)", klucz: "polityka|nm|" + stanPolityki.numer, wartosc: n.matcher, autocomplete: "off", oninput: (e) => { n.matcher = e.target.value; } }),
+      h("input", { type: "text", "aria-label": "Dopasowanie narzędzia", placeholder: "dopasowanie (pusty = każde)", klucz: "polityka|nm|" + stanPolityki.numer, wartosc: n.matcher, autocomplete: "off", oninput: (e) => { n.matcher = e.target.value; } }),
       h("input", { type: "text", "aria-label": "Polecenie hooka", placeholder: "/usr/local/sbin/program argument", list: "config-polityka-polecenia", klucz: "polityka|np|" + stanPolityki.numer, wartosc: n.polecenie, autocomplete: "off", spellcheck: "false", oninput: (e) => { n.polecenie = e.target.value; } }),
       h("datalist", { id: "config-polityka-polecenia" }, tablica(dane.dostepne_polecenia).filter((p) => p.startsWith("/usr/local/sbin/")).map((p) => h("option", { value: p, klucz: "polityka|dl|" + p }))),
       h("input", { type: "number", min: "1", max: "600", "aria-label": "Limit czasu w sekundach", placeholder: "limit s", klucz: "polityka|nl|" + stanPolityki.numer, wartosc: n.limit, oninput: (e) => { n.limit = e.target.value; } }),

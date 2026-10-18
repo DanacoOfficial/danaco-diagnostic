@@ -22,10 +22,6 @@ function zmianaNowegoMiejsca() {
   odswiezWidok();
 }
 
-function cichaZmiana() {
-  Object.assign(stanNowegoMiejsca, { podglad: null, blad: null });
-}
-
 async function przygotujPodgladNowegoMiejsca() {
   Object.assign(stanNowegoMiejsca, { trwa: true, blad: null, podglad: null });
   odswiezWidok();
@@ -48,7 +44,7 @@ function poleTekstuNowegoMiejsca(pole, etykieta, opis, opcje) {
   return h("div", { klasa: "pole", klucz: "nowe|pole|" + stanNowegoMiejsca.numer + "|" + pole },
     h("label", { for: id }, etykieta), opis ? h("p", { klasa: "pole-podpowiedz", id: id + "-opis" }, opis) : null,
     h("input", { type: opcje && opcje.liczba ? "number" : "text", id, klucz: "nowe|" + stanNowegoMiejsca.numer + "|" + pole, "aria-describedby": opis ? id + "-opis" : null, wartosc: String(stanNowegoMiejsca.f[pole] ?? ""), autocomplete: "off", spellcheck: "false",
-      list: opcje && opcje.lista ? opcje.lista : null, min: opcje && opcje.liczba ? "1" : null, max: opcje && opcje.liczba ? "365" : null, oninput: (e) => { stanNowegoMiejsca.f[pole] = e.target.value; cichaZmiana(); } }));
+      list: opcje && opcje.lista ? opcje.lista : null, min: opcje && opcje.liczba ? "1" : null, max: opcje && opcje.liczba ? "365" : null, oninput: (e) => { stanNowegoMiejsca.f[pole] = e.target.value; zmianaNowegoMiejsca(); } }));
 }
 
 function poleWyboruNowegoMiejsca(pole, etykieta, opcje, domyslna) {
@@ -62,7 +58,7 @@ function poleWyboruNowegoMiejsca(pole, etykieta, opcje, domyslna) {
 function wyborSzablonu(dane) {
   return blok({ klucz: "config-nowe-miejsce-szablon", tytul: "1. Szablon", klasaTytulu: "k-tytul-karty", podtytul: "Miejsce dostaje kopię plików szablonu i od razu jest samodzielne (nie dziedziczy z szablonu)." },
     h("div", { klasa: "config-nowe-miejsce-szablony", klucz: "nowe|szablony", rola: "radiogroup", "aria-label": "Szablon miejsca" }, dane.szablony.map((s) => h("label", { klasa: "config-nowe-miejsce-szablon", klucz: "nowe|szablon|" + s.nazwa },
-      h("input", { type: "radio", name: "config-nowe-miejsce-szablon", checked: stanNowegoMiejsca.f.szablon === s.nazwa ? true : null, onchange: () => { stanNowegoMiejsca.f.szablon = s.nazwa; stanNowegoMiejsca.f.uruchomienie = ""; zmianaNowegoMiejsca(); } }),
+      h("input", { type: "radio", name: "config-nowe-miejsce-szablon", checked: stanNowegoMiejsca.f.szablon === s.nazwa ? true : null, onchange: () => { stanNowegoMiejsca.f.szablon = s.nazwa; zmianaNowegoMiejsca(); } }),
       h("span", null, h("strong", null, s.tytul), h("span", { klasa: "przyciszone" }, " (" + s.nazwa + ")"), h("br"), s.opis || "Szablon bez opisu.",
         h("span", { klasa: "config-nowe-miejsce-znaczniki" }, s.polityka ? plakietka("info", "ma politykę miejsca", null) : null,
           s.agenci.length ? plakietka("info", "agenci: " + s.agenci.length, null) : null))))));
