@@ -22,17 +22,18 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
-from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
-from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from .aplikacja import Aplikacja
-from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from .interfejs.aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
+from .interfejs.aplikacja import PLIKI as PLIKI_APLIKACJI
+from .interfejs.aplikacja import Aplikacja
+from .interfejs import skladanie
+from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
 from .kontekst import bajty_tekst
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
-from .strona import NAZWA_SZABLONU, polityka_strony
+from .interfejs.strona import NAZWA_SZABLONU, polityka_strony
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import ROLA_DOWODY, BladAkcji, Uwierzytelnianie
 
@@ -1442,9 +1443,9 @@ class Obsluga(BaseHTTPRequestHandler):
         """Pakiet widoków poza stroną główną (budżet bajtów strony): kod funkcji składany z modułów interfejsu; wymaga sesji, ale jej nie przedłuża."""
         self._wymagaj_sesji(aktywnosc=False)
         nazwa = self._parametry_adresu().get("nazwa", "")
-        if nazwa not in skladanie_interfejsu.PAKIETY_NA_ZADANIE:
+        if nazwa not in skladanie.PAKIETY_NA_ZADANIE:
             raise BladAkcji("zle-zadanie", "Nie znam takiego pakietu widoków.")
-        kod = skladanie_interfejsu.zloz_pakiet(self.usluga.ustawienia.katalog_aplikacji / NAZWA_SZABLONU, nazwa)
+        kod = skladanie.zloz_pakiet(self.usluga.ustawienia.katalog_aplikacji / NAZWA_SZABLONU, nazwa)
         self._json({"ok": True, "nazwa": nazwa, "wersja": wersja_programu(), "kod": kod})
 
     def _releases_odczyt(self, odczyt: str) -> None:

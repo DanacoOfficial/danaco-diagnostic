@@ -8,10 +8,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import wersja_programu
-from .pliki import zapisz_atomowo
-from .skladanie_interfejsu import zloz_szablon
-from .ustawienia import Ustawienia
+from .. import wersja_programu
+from ..pliki import zapisz_atomowo
+from ..ustawienia import Ustawienia
+from .skladanie import zloz_szablon
 
 NAZWA_SZABLONU = Path("szablon") / "index.html"
 NAZWA_PLIKU = "index.html"

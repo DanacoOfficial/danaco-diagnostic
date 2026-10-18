@@ -8,7 +8,7 @@ instalowała go na nowo.
 import hashlib
 from pathlib import Path
 
-from . import wersja_programu
+from .. import wersja_programu
 
 KATALOG = Path("szablon") / "aplikacja"
 PLIK_EDYTORA = Path("szablon") / "edytor" / "edytor.js"
