@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
 from . import acl_posix, eksplorator
+from .wspolne import sciezki
 from .acl_posix import Acl, AclNieobslugiwane
 from .eksplorator import BladPliku
 
@@ -89,13 +90,13 @@ class Zasady:
         rzeczywista = os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
         return any(s == k or s.startswith(k + "/") for s in (p, rzeczywista) for k in (*self.wylaczone, *self.kosze) if k)
 
-    def tozsamosci_wylaczonych(self) -> frozenset[eksplorator.Tozsamosc]:
+    def tozsamosci_wylaczonych(self) -> frozenset[sciezki.Tozsamosc]:
         """Tożsamości katalogów z `wylaczone` i `kosze`: ten sam katalog bywa dostępny pod kilkoma ścieżkami."""
         wynik = set()
         for katalog in (*self.wylaczone, *self.kosze):
             for baza in {katalog, os.path.realpath(katalog)} if katalog else ():
                 try:
-                    wynik.add(eksplorator.tozsamosc(os.stat(baza)))
+                    wynik.add(sciezki.tozsamosc(os.stat(baza)))
                 except OSError:
                     continue
         return frozenset(wynik)
@@ -103,9 +104,9 @@ class Zasady:
     def ostrzezenie_obiektu(self, rodzic_fd: int, st: os.stat_result) -> str | None:
         """Ostrzeżenie dla wpisu `st` w otwartym katalogu `rodzic_fd`, ustalone po obiekcie, a nie po ścieżce (alias katalogu
         chronionego, np. montowanie wiązane, dostaje to samo ostrzeżenie co jego główna ścieżka)."""
-        if eksplorator.obiekt_krytyczny(rodzic_fd, st):
+        if sciezki.obiekt_krytyczny(rodzic_fd, st):
             return OSTRZEZENIE_KATALOG_SERWERA
-        if eksplorator.w_poddrzewie(rodzic_fd, st, self.tozsamosci_wylaczonych()):
+        if sciezki.w_poddrzewie(rodzic_fd, st, self.tozsamosci_wylaczonych()):
             return OSTRZEZENIE_KOSZ_USLUGA
         return None
 
@@ -486,7 +487,7 @@ def otworz_cel(p: str, zasady: Zasady | None = None, ostrzezenia: list[str] | No
         return deskryptor, otwarty
     except OSError as blad:
         os.close(deskryptor)
-        raise eksplorator._odmowa_systemu(blad, p) from blad
+        raise sciezki.odmowa_systemu(blad, p) from blad
     except BaseException:
         os.close(deskryptor)
         raise

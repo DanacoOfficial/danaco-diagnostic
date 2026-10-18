@@ -9,6 +9,7 @@ from unittest import mock
 
 from danaco_diagnostic import dyski_szczegoly, eksplorator, konta_bezpieczenstwo, kosz_wpisy, danaco_code_cli_sessions
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+from danaco_diagnostic.wspolne import sciezki
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
@@ -306,7 +307,7 @@ class TestPrzywracania(PodstawaKosza):
     def test_zamiana_wpisu_krytycznego_nie_jest_odmowa(self) -> None:
         (self.zrodlo / "plik.txt").write_text("obecny", encoding="utf-8")
         wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")
-        with mock.patch.object(eksplorator, "KATALOGI_KRYTYCZNE", frozenset({str(self.zrodlo / "plik.txt")})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({str(self.zrodlo / "plik.txt")})):
             wynik = self.przywroc(wpis, konflikt="zamien")[0]
         self.assertEqual(wynik["status"], "przywrocono")
         self.assertEqual((self.zrodlo / "plik.txt").read_text(encoding="utf-8"), "z kosza")

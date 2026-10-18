@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 
 from . import eksplorator
 from .eksplorator import FLAGI_KATALOGU, KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Katalog, Tozsamosc, ZasadyKosza, przemianuj_bez_nadpisania
+from .wspolne import sciezki
 from .kosz import czas_z_nazwy, rozmiar_drzewa, termin_z_czasomierza, zajetosc
 
 NAZWA_WPISU = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d+-\d+_(?P<nazwa>.+)$", re.S)
@@ -139,7 +140,7 @@ def tozsamosci_koszy(korzenie: list[Korzen]) -> frozenset[Tozsamosc]:
     for korzen in korzenie:
         for baza in {korzen.sciezka, os.path.realpath(korzen.sciezka)}:
             try:
-                wynik.add(eksplorator.tozsamosc(os.stat(baza)))
+                wynik.add(sciezki.tozsamosc(os.stat(baza)))
             except OSError:
                 continue
     return frozenset(wynik)
@@ -328,7 +329,7 @@ def lista(glowny: Path | None, zasady: ZasadyKosza, szukaj: str | None = None) -
                 wpis["cel"] = os.readlink(element.path)
             except OSError:
                 wpis["cel"] = None
-        eksplorator._oczysc_wpis(wpis)
+        sciezki.oczysc_wpis(wpis)
         wpisy.append(wpis)
     return {"dostepny": True, "wpisy": wpisy, "obcieto": obcieto or pasuje > len(wpisy), "pasuje": pasuje, "szukaj": szukaj or None,
             "korzenie": [k.sciezka for k in korzenie],
@@ -412,7 +413,7 @@ def katalog_przez_montowanie_kosza(stos: contextlib.ExitStack, katalog: Katalog,
     `/danaco-nexus`); None, gdy już jest na montowaniu kosza albo przez nie nie da się do niego dojść. Ścieżka przeliczona przez
     `/proc/self/mountinfo` (`_na_systemie_plikow`, `wspolne_montowanie`), a otwarty katalog musi mieć tę samą tożsamość i montowanie kosza."""
     st = os.fstat(katalog.fd)
-    montowanie_katalogu = eksplorator._id_montowania(katalog.fd)
+    montowanie_katalogu = sciezki.id_montowania(katalog.fd)
     montowania = _odczyt_montowan()
     for sciezka_kosza in katalogi_koszy:
         try:
@@ -421,7 +422,7 @@ def katalog_przez_montowanie_kosza(stos: contextlib.ExitStack, katalog: Katalog,
             continue
         if os.fstat(kosz.fd).st_dev != st.st_dev:
             continue
-        montowanie_kosza = eksplorator._id_montowania(kosz.fd)
+        montowanie_kosza = sciezki.id_montowania(kosz.fd)
         if montowanie_kosza == montowanie_katalogu:
             return None
         w_katalogu = _na_systemie_plikow(katalog.rzeczywista, st.st_dev, montowania)
@@ -434,7 +435,7 @@ def katalog_przez_montowanie_kosza(stos: contextlib.ExitStack, katalog: Katalog,
             nowy = eksplorator.otworz_katalog(stos, pary[0])
         except BladPliku:
             continue
-        if os.path.samestat(os.fstat(nowy.fd), st) and eksplorator._id_montowania(nowy.fd) == montowanie_kosza:
+        if os.path.samestat(os.fstat(nowy.fd), st) and sciezki.id_montowania(nowy.fd) == montowanie_kosza:
             return nowy
     return None
 
@@ -442,7 +443,8 @@ def katalog_przez_montowanie_kosza(stos: contextlib.ExitStack, katalog: Katalog,
 def zasady_z_koszami(zasady: ZasadyKosza, korzenie: list[Korzen]) -> ZasadyKosza:
     """Reguły nakładki z tożsamościami i ścieżkami koszy: bez nich usunięcie przez próbkę nie sprawdzi, że wpis trafił do kosza,
     a katalog pod innym montowaniem tego samego dysku nie zostanie otwarty przez montowanie kosza."""
-    return dataclasses.replace(zasady, korzenie_kosza=tozsamosci_koszy(korzenie), katalogi_koszy=tuple(k.sciezka for k in korzenie))
+    return dataclasses.replace(zasady, korzenie_kosza=tozsamosci_koszy(korzenie), katalogi_koszy=tuple(k.sciezka for k in korzenie),
+                               przez_montowanie_kosza=katalog_przez_montowanie_kosza)
 
 
 def zasady_serwera(rm_kosz: Path | None, glowny: Path | None) -> ZasadyKosza:
@@ -868,7 +870,7 @@ def _przywroc_wpis(wpis: Wpis, konflikt: str, zasady: ZasadyKosza, korzenie: lis
             return _przywroc_kopiujac(zrodlowy, wpis.nazwa_w_koszu, docelowy, nazwa_celu, cel, stos)
         if not os.path.lexists(w_koszu_wpis):
             raise _wpis_zniknal() from blad
-        raise eksplorator._odmowa_systemu(blad, cel) from blad
+        raise sciezki.odmowa_systemu(blad, cel) from blad
     wynik = {"status": "przywrocono", "cel": cel}
     if tymczasowy is not None:
         _usun_wpis_kosza(zrodlowy, wpis.nazwa_w_koszu)
@@ -884,7 +886,7 @@ def _przywroc_kopiujac(zrodlowy: Katalog, nazwa_w_koszu: str, docelowy: Katalog,
         przemianuj_z_obejsciem_exdev(tymczasowy, docelowy.dostep(nazwa_celu))
     except OSError as blad:
         _usun_na_stale(tymczasowy)
-        raise eksplorator._odmowa_systemu(blad, cel) from blad
+        raise sciezki.odmowa_systemu(blad, cel) from blad
     _usun_wpis_kosza(zrodlowy, nazwa_w_koszu)
     return {"status": "przywrocono", "cel": cel}
 
@@ -927,7 +929,7 @@ def przywroc(parametry: dict[str, Any], glowny: Path | None, zasady: ZasadyKosza
         except FileNotFoundError:
             wyniki.append(_wynik_bledu(tekst, _wpis_zniknal()))
         except OSError as blad:
-            wyniki.append(_wynik_bledu(tekst, eksplorator._odmowa_systemu(blad, tekst)))
+            wyniki.append(_wynik_bledu(tekst, sciezki.odmowa_systemu(blad, tekst)))
     return {"wyniki": wyniki}
 
 

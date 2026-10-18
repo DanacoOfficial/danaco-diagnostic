@@ -21,7 +21,9 @@ from unittest import mock
 
 from danaco_diagnostic import archiwum_zip, dyski_szczegoly, eksplorator as e, konta_bezpieczenstwo as kb, kopiowanie as k, kosz_wpisy
 from danaco_diagnostic.dostep import BladDostepu
+from danaco_diagnostic.domeny.pliki import pliki_krytyczne
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+from danaco_diagnostic.wspolne import sciezki
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -141,7 +143,7 @@ class TestWyscigowZapisu(PodstawaWyscigow):
             return oryginal(stos, sciezka)
 
         krytyczne = (("sudoers", re.compile("^" + re.escape(str(self.obcy)) + "/")),)
-        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz), mock.patch.object(e, "KRYTYCZNE", krytyczne), \
+        with mock.patch.object(e, "_katalog_lub_brak", podmien_i_otworz), mock.patch.object(pliki_krytyczne, "KRYTYCZNE", krytyczne), \
                 mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program odrzucił zmianę")) as sprawdz:
             kod = _kod(e.zapisz, str(self.praca / "nowy.txt"), b"x", None)
         self.assertObcyNietkniety()
@@ -487,7 +489,7 @@ class TestFunkcjiPomocniczych(PodstawaWyscigow):
 
     def test_tryb_bez_dowiazan_odmawia_kazdego_dowiazania(self) -> None:
         os.symlink(self.obcy, self.katalog / "dowiazanie")
-        with mock.patch.object(e, "_otworz_od_korzenia", wraps=e._otworz_od_korzenia):
+        with mock.patch.object(sciezki, "_otworz_od_korzenia", wraps=sciezki._otworz_od_korzenia):
             self.assertEqual(_kod(e.otworz_katalog, mock.MagicMock(), str(self.katalog / "dowiazanie"), rozwin_dowiazania=False), "dowiazanie")
         with e.contextlib.ExitStack() as stos:
             self.assertEqual(e.otworz_katalog(stos, str(self.katalog / "dowiazanie")).rzeczywista, str(self.obcy))
@@ -554,7 +556,7 @@ class TestFunkcjiPomocniczych(PodstawaWyscigow):
         self.assertFalse((self.praca / "plik").exists())
 
     def test_punkt_montowania_nie_trafia_do_kosza_przez_probke(self) -> None:
-        with mock.patch.object(e, "_punkt_montowania", return_value=True):
+        with mock.patch.object(e, "punkt_montowania", return_value=True):
             self.assertEqual(_kod(e.usun, str(self.praca / "plik"), self.zasady), "usuwanie-nieudane")
         self.assertTrue((self.praca / "plik").exists())
 

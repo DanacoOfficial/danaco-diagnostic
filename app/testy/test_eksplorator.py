@@ -13,7 +13,9 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import eksplorator as e
+from danaco_diagnostic.domeny.pliki import pliki_krytyczne
 from danaco_diagnostic.eksplorator import BladPliku
+from danaco_diagnostic.wspolne import sciezki
 from danaco_diagnostic.pliki_serwerow import PlikiSerwerow, zamknij_wyjscia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.ustawienia import Sasiad
@@ -132,7 +134,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
     def krytyczne(self):
         import re
-        return mock.patch.object(e, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
+        return mock.patch.object(pliki_krytyczne, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
 
     def test_plik_krytyczny_zapisuje_sie_bez_dodatkowego_potwierdzenia_po_sprawdzeniu_programem(self) -> None:
         # R-08: ostrzega okno edytora; zaplecze nie wymaga parametru potwierdzenia, a sprawdzenie programem narzędziowym zostaje.
@@ -250,8 +252,8 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         def walidator(polecenie, *argumenty, **nazwane) -> None:
             widziane.append(Path(polecenie[-1]).parent.joinpath(wzgledna).read_text(encoding="utf-8"))
 
-        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
-              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+        with (mock.patch.object(pliki_krytyczne, "KATALOG_CADDY", str(korzen)), mock.patch.object(pliki_krytyczne, "_program", return_value="/bin/true"),
+              mock.patch.object(pliki_krytyczne, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
             e._sprawdz_krytyczny("caddy", str(cel), "nowa treść\n".encode(), str(korzen / wzgledna))
         return widziane
 
@@ -294,8 +296,8 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
             glowny = Path(polecenie[-1])
             widziane.append((glowny.is_symlink(), glowny.read_text(encoding="utf-8")))
 
-        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
-              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+        with (mock.patch.object(pliki_krytyczne, "KATALOG_CADDY", str(korzen)), mock.patch.object(pliki_krytyczne, "_program", return_value="/bin/true"),
+              mock.patch.object(pliki_krytyczne, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
             e._sprawdz_krytyczny("caddy", str(korzen / "witryny" / "a.caddy"), b"nowa\n", str(korzen / "witryny" / "a.caddy"))
         self.assertEqual(len(widziane), 1)
         czy_dowiazanie, tresc = widziane[0]
@@ -317,7 +319,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual((obcy / "witryny" / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
 
     def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
-        with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
+        with mock.patch.object(pliki_krytyczne, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(self.kod(e._sprawdz_krytyczny, "systemd", "/etc/systemd/system/a.service", b"[Service]\n"), "walidator-niedostepny")
 
     def test_katalog_nazwa_i_ochrona(self) -> None:
@@ -345,7 +347,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
     def test_zmiana_nazwy_i_usuniecie_wpisu_krytycznego_nie_sa_odrzucane_z_powodu_krytycznosci(self) -> None:
         krytyczny = Path(self.k) / "etc"
         krytyczny.mkdir()
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny), str(krytyczny / "dane")})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny), str(krytyczny / "dane")})):
             (krytyczny / "dane").mkdir()
             self.assertTrue(e.sciezka_krytyczna(str(krytyczny / "dane")))
             self.assertEqual(e.zmien_nazwe(str(krytyczny / "dane"), "dane2")["sciezka"], str(krytyczny / "dane2"))
@@ -354,7 +356,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
     def test_lista_oznacza_wpisy_krytyczne(self) -> None:
         krytyczny = Path(self.k) / "A-katalog"
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny)})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny)})):
             wpisy = {w["nazwa"]: w["krytyczny"] for w in e.lista(self.k)["wpisy"]}
         self.assertEqual(wpisy, {"A-katalog": True, "b.txt": False, "link": False, "obraz.bin": False})
 

@@ -15,6 +15,7 @@ from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic import kopiowanie as k
 from danaco_diagnostic import wlasciwosci as w
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+from danaco_diagnostic.wspolne import sciezki
 from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, Korzen, korzen_dysku_danych, prywatny_katalog_roboczy
 from danaco_diagnostic.kosz_wpisy import _korzen_systemu_plikow as korzen_systemu_plikow
 
@@ -132,7 +133,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
 
     def test_wpis_krytyczny_da_sie_przeniesc(self) -> None:
         krytyczny = self.k + "/zrodlo/katalog"
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({krytyczny})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({krytyczny})):
             self.assertTrue(e.sciezka_krytyczna(krytyczny))
             wynik = self.przenies(krytyczny, self.k + "/cel")
         self.assertEqual((wynik["status"], wynik["cel"]), ("przeniesiono", self.k + "/cel/katalog"))
@@ -141,7 +142,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
 
     def test_zamiana_wpisu_krytycznego_wysyla_go_do_kosza(self) -> None:
         (self.cel / "plik.txt").write_text("stary")
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({self.k + "/cel/plik.txt"})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({self.k + "/cel/plik.txt"})):
             wynik = self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel", konflikt="zamien")
         self.assertTrue(wynik["zastapiono"])
         self.assertEqual((self.cel / "plik.txt").read_text(encoding="utf-8"), "treść\n")

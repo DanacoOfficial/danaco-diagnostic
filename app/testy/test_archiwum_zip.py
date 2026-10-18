@@ -7,8 +7,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import archiwum_zip as z
-from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+from danaco_diagnostic.wspolne import sciezki
 from danaco_diagnostic.kosz_wpisy import Korzen
 
 from .podstawa import PrzypadekZKatalogiem
@@ -268,7 +268,7 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
     def test_pakowanie_katalogu_krytycznego_jest_dozwolone_bo_tylko_czyta(self) -> None:
         chroniony = self.k + "/cel/ssh"
         (self.cel / "ssh").mkdir()
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({chroniony})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({chroniony})):
             wynik = self.spakuj(self.k + "/cel/ssh")
         self.assertEqual(wynik["cel"], self.k + "/cel/ssh.zip")
 

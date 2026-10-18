@@ -20,6 +20,7 @@ from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic import kopiowanie as k
 from danaco_diagnostic import kosz_wpisy, uprawnienia
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
+from danaco_diagnostic.wspolne import sciezki
 
 from .podstawa import PrzypadekZKatalogiem
 
@@ -29,11 +30,12 @@ import json, subprocess, sys
 sys.path.insert(0, sys.argv[1])
 from unittest import mock
 from danaco_diagnostic import eksplorator as e
+from danaco_diagnostic.wspolne import sciezki
 korzen = sys.argv[2]
 subprocess.run(["mount", "--bind", korzen + "/danaco-nexus", korzen + "/danaco"], check=True)
 subprocess.run(["mount", "--bind", korzen + "/danaco-nexus/danaco-services", korzen + "/home/lustro-uslug"], check=True)
 wynik = {}
-with mock.patch.object(e, "KORZEN_SYSTEMU", korzen):
+with mock.patch.object(sciezki, "KORZEN_SYSTEMU", korzen):
     for nazwa, sciezka in (("usluga", "/danaco/danaco-services/usluga"), ("projekty", "/danaco/danaco-projects"),
                            ("lustro", "/home/lustro-uslug"), ("projekt", "/danaco/danaco-projects/projekt")):
         wynik[nazwa] = e.sciezka_krytyczna(korzen + sciezka)
@@ -78,16 +80,16 @@ class PodstawaAliasow(PrzypadekZKatalogiem):
         }
         for alias in self.alias_zrodlo:
             alias.mkdir(parents=True, exist_ok=True)
-        zalozenie = mock.patch.object(e, "KORZEN_SYSTEMU", str(self.korzen))
+        zalozenie = mock.patch.object(sciezki, "KORZEN_SYSTEMU", str(self.korzen))
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
 
     @contextlib.contextmanager
     def drugi_punkt_montowania(self, dodatkowe: dict[Path, Path] | None = None) -> Iterator[None]:
         """Katalogi z `alias_zrodlo` (i `dodatkowe`) mają tożsamość swoich oryginałów, jak przy montowaniu wiązanym."""
-        oryginal = e.tozsamosc
+        oryginal = sciezki.tozsamosc
         mapa = {oryginal(os.stat(alias)): oryginal(os.stat(zrodlo)) for alias, zrodlo in {**self.alias_zrodlo, **(dodatkowe or {})}.items()}
-        with mock.patch.object(e, "tozsamosc", lambda st: mapa.get(oryginal(st), oryginal(st))):
+        with mock.patch.object(sciezki, "tozsamosc", lambda st: mapa.get(oryginal(st), oryginal(st))):
             yield
 
 
