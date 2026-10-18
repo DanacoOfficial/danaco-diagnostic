@@ -179,5 +179,21 @@ class TestDanacoToo(unittest.TestCase):
             danaco_too.polacz(self.dane, "ABC", "")
 
 
+class KodyBledowDomeny(unittest.TestCase):
+    def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
+        """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
+        import importlib
+        import re
+        from pathlib import Path
+
+        from danaco_diagnostic import serwer
+
+        domena = importlib.import_module("danaco_diagnostic.domeny.danaco_too")
+        for kod, status in domena.KODY_BLEDOW.items():
+            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+        rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
+        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
+
+
 if __name__ == "__main__":
     unittest.main()
