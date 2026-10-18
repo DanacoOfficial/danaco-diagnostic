@@ -1,4 +1,4 @@
-"""Sieć serwera: interfejsy, WireGuard, osiągalność drugiego serwera i odczyt monitoringu sieci."""
+"""Sieć serwera: interfejsy, WireGuard, osiągalność sąsiadów (pozostałych serwerów Danaco) i odczyt monitoringu sieci."""
 
 import ipaddress
 import json
@@ -113,6 +113,8 @@ def _sprawdzenia(dane: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _monitoring(ustawienia: Ustawienia, teraz: float) -> dict[str, Any] | None:
+    """Wynik zewnętrznego monitoringu sieci prywatnej: plik wskazany ustawieniem `siec.monitoring_json`, a zapasowo `<wyjscie>/siec.json` —
+    miejsce z dawnego układu, w którym monitoring zapisywał wynik obok strony; zapas zostaje dla serwerów bez ustawienia (A01-23)."""
     kandydaci: list[Path] = [ustawienia.wyjscie / "siec.json"]
     if ustawienia.siec.monitoring_json is not None:
         kandydaci.insert(0, ustawienia.siec.monitoring_json)

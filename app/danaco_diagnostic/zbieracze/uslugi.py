@@ -25,7 +25,9 @@ KOD_ZAKONCZENIA_WYJSCIE = "1"
 KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 STANY_AKTYWNE = {"active", "reloading"}
 STANY_PRZEJSCIOWE = {"activating", "deactivating"}
-STANY_DLUGO_DZIALAJACE = {"simple", "exec", "forking", "notify", "notify-reload", "dbus", "idle"}
+# Wartości `Type=` usług, które mają działać stale (w przeciwieństwie do `oneshot`): tylko takie zatrzymane usługi są odstępstwem od normy.
+TYPY_USLUG_STALYCH = {"simple", "exec", "forking", "notify", "notify-reload", "dbus", "idle"}
+STANY_DLUGO_DZIALAJACE = TYPY_USLUG_STALYCH  # alias do fali 3 (dawna nazwa)
 STANY_PO_POLSKU = {
     "active": "dziala", "reloading": "dziala", "failed": "awaria", "activating": "uruchamia",
     "deactivating": "zatrzymuje", "inactive": "zatrzymana",
@@ -132,7 +134,7 @@ def _do_listy(ustawienia: Ustawienia, w: dict[str, str]) -> bool:
         aktywny == "inactive"
         and _nasza_usluga(ustawienia, nazwa)
         and w.get("UnitFileState") in ("enabled", "enabled-runtime")
-        and w.get("Type") in STANY_DLUGO_DZIALAJACE
+        and w.get("Type") in TYPY_USLUG_STALYCH
         and w.get("ConditionResult") == "yes"
         and not w.get("TriggeredBy")
     )

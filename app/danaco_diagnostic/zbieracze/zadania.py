@@ -1,9 +1,9 @@
-"""Zadania zaplanowane (timery systemd): harmonogram, ostatni i następny przebieg, wynik, zaległość i reguły ochrony.
+"""Zadania zaplanowane (jednostki `.timer` systemd): harmonogram, ostatni i następny przebieg, wynik, zaległość i reguły ochrony.
 
-Dla każdego timera systemowego (timerów użytkowników nie ma) stan łączy dane timera z danymi usługi, którą on uruchamia:
-wynik ostatniego przebiegu (`Result`, kod wyjścia, czasy), to, czy usługa pracuje teraz, i to, czy timer się spóźnia
-(włączony, a od ponad dwóch swoich okresów nie uruchomił zadania). Zbieracz tylko czyta; zmiany robi `akcje_zadan`,
-a historię przebiegów i dziennik pokazuje `zadania_szczegoly`.
+Dla każdej jednostki `.timer` systemu (jednostek użytkowników nie ma) stan łączy jej dane z danymi usługi, którą uruchamia:
+wynik ostatniego przebiegu (`Result`, kod wyjścia, czasy), to, czy usługa pracuje teraz, i to, czy zadanie się spóźnia
+(harmonogram włączony, a od ponad dwóch swoich okresów nie uruchomił zadania). Zbieracz tylko czyta; zmiany robi `akcje_zadan`,
+a historię przebiegów i dziennik pokazuje `zadania_szczegoly`. Dla właściciela „timer” to „harmonogram” zadania (decyzja D-22).
 """
 
 import json

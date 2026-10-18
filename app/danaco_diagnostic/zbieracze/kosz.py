@@ -22,8 +22,10 @@ ROZMIAR_BLOKU_STAT = 512
 LIMIT_PRZEJSCIA_S = 60.0
 MAKS_GLEBOKOSC = 12
 MIN_PRZERWA_PO_ZMIANIE_S = 15.0
-# Czasomierz czyszczenia kosza: nowa nazwa (zakres W-B) i dotychczasowa; odczyt próbuje obu po kolei.
-NAZWY_CZASOMIERZA = ("danaco-trash-cleanup.timer", "danaco-kosz-czysc.timer")
+# Zadanie zaplanowane czyszczące kosz: jednostka o nowej nazwie (po zmianie nazw jednostek Danaco) i o dawnej; odczyt terminu próbuje
+# obu po kolei, bo serwery mogą mieć różne nazwy. Tych samych nazw używa `akcje_zadan` do rozpoznania zadania czyszczenia (A03-13).
+NAZWY_TIMERA_CZYSZCZENIA = ("danaco-trash-cleanup.timer", "danaco-kosz-czysc.timer")
+NAZWY_CZASOMIERZA = NAZWY_TIMERA_CZYSZCZENIA  # alias do fali 3 (dawna nazwa; używa jej `kosz_wpisy` i `akcje_zadan`)
 WAZNOSC_TERMINU_S = 300.0
 PONOWIENIE_TERMINU_S = 30.0
 
@@ -136,10 +138,13 @@ def _odswiez(stan: StanKosza, kosz: Path) -> None:
         stan.zmierzono = time.monotonic()
 
 
-def termin_z_czasomierza(tekst: str) -> int | None:
+def termin_z_timera(tekst: str) -> int | None:
     """Znacznik uniksowy z wyjścia `systemctl show --timestamp=unix -p NextElapseUSecRealtime` (`…=@1791409500`)."""
     wartosc = tekst.strip().partition("=")[2]
     return int(wartosc[1:]) if wartosc.startswith("@") and wartosc[1:].isdigit() else None
+
+
+termin_z_czasomierza = termin_z_timera  # alias do fali 3 (dawna nazwa; używa jej `kosz_wpisy`)
 
 
 def _nastepne_czyszczenie_z_pamieci(k: Kontekst, stan: StanKosza) -> str | None:
@@ -159,15 +164,15 @@ def _nastepne_czyszczenie_z_pamieci(k: Kontekst, stan: StanKosza) -> str | None:
 
 
 def _nastepne_czyszczenie(k: Kontekst) -> str | None:
-    for nazwa in NAZWY_CZASOMIERZA:
+    for nazwa in NAZWY_TIMERA_CZYSZCZENIA:
         try:
             kod, tekst = k.uruchom(["systemctl", "show", nazwa, "--timestamp=unix", "-p", "NextElapseUSecRealtime"], 5.0)
         except BladZrodla as blad:
-            dziennik.blad_zrodla("kosz.czasomierz", blad)
+            dziennik.blad_zrodla("kosz.termin-czyszczenia", blad)
             return None
         if kod != 0:
             continue
-        termin = termin_z_czasomierza(tekst)
+        termin = termin_z_timera(tekst)
         if termin is not None:
             return iso(termin)
     return None

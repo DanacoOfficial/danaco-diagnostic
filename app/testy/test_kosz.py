@@ -13,6 +13,9 @@ def zajetosc(*sciezki: Path) -> int:
     return sum(os.lstat(sciezka).st_blocks * 512 for sciezka in sciezki)
 
 
+LICZBA_PLIKOW_PLASKIEGO_KOSZA = 4000
+
+
 class TestKosza(PrzypadekZKatalogiem):
     def przygotuj(self) -> int:
         """Kosz z trzema wpisami; zwraca miejsce, które zajmują same wpisy (bez katalogów odwzorowujących ścieżki)."""
@@ -80,7 +83,8 @@ class TestKosza(PrzypadekZKatalogiem):
 
         plaski = self.katalog / "kosz" / "cache"
         plaski.mkdir(parents=True)
-        for numer in range(20000):
+        # 4 tys. plików wystarcza do odróżnienia przetwarzania po jednym wpisie od listy wszystkich wpisów (ok. 4,4 MB); test z 20 tys. trwał 4 s (A03-36).
+        for numer in range(LICZBA_PLIKOW_PLASKIEGO_KOSZA):
             (plaski / f"2026-10-10T10-00-00-1-{numer}_plik-o-dlugiej-nazwie-{numer:08d}").write_bytes(b"x")
         # Pierwsze wywołanie `datetime.strptime` w procesie buduje tablice nazw miesięcy i dni oraz wyrażenia regularne (kilkaset KB); każda klasa testów działa
         # w osobnym procesie (`testy.rownolegle`), więc rozgrzewka stoi przed pomiarem i szczyt dotyczy tylko przejścia po katalogu.
@@ -91,9 +95,9 @@ class TestKosza(PrzypadekZKatalogiem):
             szczyt = tracemalloc.get_traced_memory()[1]
         finally:
             tracemalloc.stop()
-        self.assertEqual(wynik["wpisy"], 20000)
-        # Lista obiektów DirEntry całego katalogu zajęłaby ok. 22 MB (1,1 KB na wpis); przetwarzanie po jednym wpisie mieści się w ułamku tego.
-        self.assertLess(szczyt, 8 * 1024 * 1024, f"szczyt pamięci {szczyt} B przy 20 tys. wpisów")
+        self.assertEqual(wynik["wpisy"], LICZBA_PLIKOW_PLASKIEGO_KOSZA)
+        # Lista obiektów DirEntry całego katalogu zajęłaby ok. 4,4 MB (1,1 KB na wpis); przetwarzanie po jednym wpisie mieści się w kilku KB.
+        self.assertLess(szczyt, 1024 * 1024, f"szczyt pamięci {szczyt} B przy {LICZBA_PLIKOW_PLASKIEGO_KOSZA} wpisach")
 
     def test_termin_czyszczenia_z_pamieci_i_ostatni_znany_przy_bledzie(self) -> None:
         polecenia: list[list[str]] = []
@@ -111,8 +115,10 @@ class TestKosza(PrzypadekZKatalogiem):
         self.assertEqual(len(polecenia), 1, "w okresie ważności systemd nie jest pytany ponownie")
         stan.termin = (stan.termin[0] - kosz.WAZNOSC_TERMINU_S - 1, stan.termin[1])
         self.assertEqual(kosz._nastepne_czyszczenie_z_pamieci(k, stan), pierwszy, "błąd odczytu zostawia ostatni znany termin")
-        self.assertEqual(len(polecenia), 3, "po błędzie odczytu sprawdzane są obie nazwy czasomierza: nowa i dotychczasowa")
-        self.assertEqual([p[2] for p in polecenia[1:]], list(kosz.NAZWY_CZASOMIERZA))
+        self.assertEqual(len(polecenia), 3, "po błędzie odczytu sprawdzane są obie nazwy zadania czyszczenia: nowa i dotychczasowa")
+        self.assertEqual([p[2] for p in polecenia[1:]], list(kosz.NAZWY_TIMERA_CZYSZCZENIA))
+        self.assertIs(kosz.NAZWY_CZASOMIERZA, kosz.NAZWY_TIMERA_CZYSZCZENIA, "dawna nazwa zostaje aliasem do fali 3")
+        self.assertIs(kosz.termin_z_czasomierza, kosz.termin_z_timera)
 
     def test_nieudany_pomiar_zostawia_ostatni_udany_wynik(self) -> None:
         stan = kosz.StanKosza()
