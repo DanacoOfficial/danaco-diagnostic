@@ -19,9 +19,8 @@ from .stan_probny import stan_zbiorczy
 
 SZABLON = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
 ZASOBY = SZABLON.parent / "zasoby"
-# Limit 2 300 000 B (decyzja koordynatora, B2): pomiar E5 to 2 242 414 B; wzrost o 126 743 B
-# pochodzi z zakładki panelu Code CLI (zlecona przez właściciela).
-# Limit dla strony z wyolbrzymionym stanem próbnym (ok. 480 KB stanu i zasobów); budżet strony z żywym stanem (< 2 000 000 B) pilnuje `LIMIT_STRONY_B` w releases.py
+# Górna granica rozmiaru strony z wyolbrzymionym stanem próbnym (ok. 480 KB stanu i zasobów): strona ma się otwierać szybko także
+# przez tunel, więc jej wzrost musi być świadomy. Budżet strony z żywym stanem (< 2 000 000 B) pilnuje `LIMIT_STRONY_B` w releases.py
 # i test_pakiety_na_zadanie.py.
 LIMIT_ROZMIARU_B = 2_300_000
 STAN_PROBNY = {

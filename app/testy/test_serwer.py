@@ -1,5 +1,7 @@
 import http.client
 import json
+import os
+import re
 import socket
 import threading
 import unittest
@@ -19,6 +21,7 @@ from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from danaco_diagnostic.profil import Profil
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
+from danaco_diagnostic.strona import wygeneruj
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import HASLO_PROBNE, ustawienia_probne
@@ -27,6 +30,8 @@ from .test_powiadomienia_push import ADRES_FCM, UrzadzenieProbne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
+STAN_STRONY = {"wersja_kontraktu": 1, "zrodlo": "danaco-nexus", "kolejnosc": ["danaco-nexus"], "adresy_strony": ["http://127.0.0.1:18999"],
+               "serwer_akcji": "danaco-nexus", "serwery": {}}
 
 
 class FalszywyMonitorStron:
@@ -139,6 +144,8 @@ class TestTras(PodstawaSerwera):
         self.assertEqual(naglowki["cache-control"], "no-store")
         self.assertEqual(naglowki["x-content-type-options"], "nosniff")
         self.assertEqual(naglowki["referrer-policy"], "no-referrer")
+        self.assertEqual(naglowki["cross-origin-resource-policy"], "same-origin")
+        self.assertEqual(naglowki["permissions-policy"], "camera=(), geolocation=(), microphone=(self)")
 
     def test_stan_gotowy_i_niegotowy(self) -> None:
         status, _, dane = self.json("GET", "/api/stan")
@@ -176,6 +183,15 @@ class TestTras(PodstawaSerwera):
         self.assertEqual(naglowki["content-security-policy"], "frame-ancestors 'none'")
         self.assertEqual(tresc.decode(), "<!doctype html><p>zażółć</p>")
         self.assertNotIn("access-control-allow-origin", naglowki)
+
+    def test_wygenerowana_strona_ma_te_sama_polityke_tresci_w_naglowku_i_w_meta(self) -> None:
+        self.usluga.html = wygeneruj(STAN_STRONY, KATALOG_APLIKACJI / "szablon" / "index.html").encode("utf-8")
+        status, naglowki, tresc = self.zapytanie("GET", "/")
+        self.assertEqual(status, 200)
+        meta = re.search(r'id="polityka-tresci" content="([^"]*)"', tresc.decode("utf-8")).group(1)
+        self.assertIn("script-src 'sha256-", meta)
+        self.assertEqual(naglowki["content-security-policy"], meta + "; frame-ancestors 'none'")
+        self.assertNotIn("unsafe-inline", naglowki["content-security-policy"])
 
     def test_nieznana_trasa_i_zla_metoda(self) -> None:
         status, _, dane = self.json("GET", "/nic")
@@ -380,6 +396,81 @@ class TestPost(PodstawaSerwera):
         self.assertIn("nie jest ustawione", zdrowie["akcje_powod"])
         status, _, dane = self.json("POST", "/api/akcje/przygotuj", self.PRZYGOTUJ)
         self.assertEqual((status, dane["kod"]), (409, "haslo-nieustawione"))
+
+
+class TestTresciZadania(PodstawaSerwera):
+    """Treść żądania POST jest czytana dopiero po sprawdzeniu źródła i sesji; odmowa wysłana wcześniej nie zrywa połączenia klientowi."""
+
+    NAGLOWKI_ZAPISU = b"POST /api/pliki/zapisz HTTP/1.0\r\nHost: 127.0.0.1\r\nOrigin: null\r\nContent-Type: application/json\r\n"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.usluga.pliki = mock.Mock()
+
+    def odpowiedz(self, gniazdo: socket.socket) -> tuple[bytes, dict[str, Any]]:
+        odpowiedz = b""
+        while b"\r\n\r\n" not in odpowiedz or len(odpowiedz.partition(b"\r\n\r\n")[2]) < int(re.search(rb"Content-Length: (\d+)", odpowiedz).group(1)):
+            kawalek = gniazdo.recv(65536)
+            if not kawalek:
+                break
+            odpowiedz += kawalek
+        naglowek, _, tresc = odpowiedz.partition(b"\r\n\r\n")
+        return naglowek, json.loads(tresc)
+
+    def test_duza_tresc_bez_sesji_jest_odrzucana_przed_odczytem(self) -> None:
+        """Klient wysyła nagłówki i tylko początek 1 MB treści: odmowa sesji przychodzi od razu, zanim usługa odebrała resztę."""
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as gniazdo:
+            gniazdo.sendall(self.NAGLOWKI_ZAPISU + b"Content-Length: 1000000\r\n\r\n" + b'{"serwer": "danaco-nexus", "tresc": "' + b"x" * 1000)
+            gniazdo.settimeout(3)
+            naglowek, dane = self.odpowiedz(gniazdo)
+        self.assertTrue(naglowek.startswith(b"HTTP/1.0 401"), naglowek[:40])
+        self.assertEqual(dane["kod"], "sesja-wygasla")
+        self.usluga.pliki.json.assert_not_called()
+
+    def test_odmowa_zrodla_z_duza_trescia_dociera_do_klienta_mimo_dalszego_wysylania(self) -> None:
+        """Po odmowie usługa porzuca nieprzeczytaną treść: klient, który po odebraniu 403 wysyła dalej 3 MB, kończy bez zerwania połączenia."""
+        reszta = b"x" * 3_000_000 + b'"}'
+        poczatek = b'{"serwer": "danaco-nexus", "tresc": "'
+        with socket.create_connection(("127.0.0.1", self.port), timeout=10) as gniazdo:
+            gniazdo.sendall(self.NAGLOWKI_ZAPISU.replace(b"Origin: null", b"Origin: http://zly.example") + b"Content-Length: "
+                            + str(len(poczatek) + len(reszta)).encode() + b"\r\n\r\n" + poczatek)
+            naglowek, dane = self.odpowiedz(gniazdo)
+            for od in range(0, len(reszta), 65536):
+                gniazdo.sendall(reszta[od:od + 65536])
+        self.assertTrue(naglowek.startswith(b"HTTP/1.0 403"), naglowek[:40])
+        self.assertEqual(dane["kod"], "zrodlo-niedozwolone")
+        self.assertTrue(any("zdarzenie=pliki zrodlo=127.0.0.1 wynik=odmowa:zrodlo-niedozwolone" in t for _, t in self.wpisy))
+
+    def test_zalogowany_zapisuje_duza_tresc_po_sprawdzeniu_sesji(self) -> None:
+        self.usluga.pliki.json.return_value = {"zapisano": True}
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, _, dane = self.json("POST", "/api/pliki/zapisz", {"serwer": "danaco-nexus", "sciezka": "/etc/a", "tresc": "x" * 500_000, "zmieniono_ns": 1}, naglowki)
+        self.assertEqual((status, dane["ok"]), (200, True))
+        self.assertEqual(self.usluga.pliki.json.call_args.args[:2], ("danaco-nexus", "zapisz"))
+
+    def test_komunikaty_o_dlugosci_tresci(self) -> None:
+        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            polaczenie.putrequest("POST", "/api/akcje/przygotuj", skip_accept_encoding=True)
+            polaczenie.putheader("Content-Type", "application/json")
+            polaczenie.endheaders()
+            dane = json.loads(polaczenie.getresponse().read())
+        finally:
+            polaczenie.close()
+        self.assertEqual((dane["kod"], dane["komunikat"]), ("zle-zadanie", "Żądanie nie ma długości treści."))
+        status, _, dane = self.json("POST", "/api/akcje/przygotuj", surowe=b"{" + b" " * 20000 + b"}", naglowki={"Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"], dane["komunikat"]), (400, "zle-zadanie", "Treść żądania jest za duża (limit 16,0 KiB)."))
+
+    def test_strumien_terminala_bez_naglowkow_cudzych_serwerow(self) -> None:
+        def strumien(*_: Any):
+            yield {"typ": "koniec"}
+        self.usluga.terminale = mock.Mock()
+        self.usluga.terminale.strumien.side_effect = strumien
+        naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+        status, odpowiedz, tresc = self.zapytanie("POST", "/api/terminal/wyjscie", {"id": "t1", "od": 0}, naglowki)
+        self.assertEqual((status, odpowiedz["content-type"]), (200, "text/event-stream; charset=utf-8"))
+        self.assertNotIn("x-accel-buffering", odpowiedz)
+        self.assertEqual(tresc, b'data: {"typ": "koniec"}\n\n')
 
 
 class TestPrzezCaddy(PodstawaSerwera):
@@ -848,19 +939,51 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         self.serwer.server_close()
         self.assertFalse(self.gniazdo.exists())
 
-    def utworz_gniazdo_bez_roota(self, chown: mock.Mock) -> Path:
-        sciezka = self.katalog / "caddy-bez-roota.sock"
-        with mock.patch.object(serwer.os, "geteuid", return_value=976), mock.patch.object(serwer.os, "chown", chown), \
+    def utworz_gniazdo(self, chown: mock.Mock, zmiana_wlasciciela: bool) -> Path:
+        """Gniazdo z podstawionym `chown` i grupą „caddy” o numerze 4242; o właścicielu decyduje `moze_zmieniac_wlasciciela()` (root
+        albo CAP_CHOWN), nie `geteuid`, więc test działa tak samo jako root i jako zwykłe konto."""
+        sciezka = self.katalog / "caddy-prawa.sock"
+        with mock.patch.object(serwer, "moze_zmieniac_wlasciciela", return_value=zmiana_wlasciciela), mock.patch.object(serwer.os, "chown", chown), \
                 mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=4242)):
             gniazdo = serwer.SerwerHTTPGniazdo(sciezka, self.usluga, "caddy")
         self.addCleanup(gniazdo.server_close)
         return sciezka
+
+    def utworz_gniazdo_bez_roota(self, chown: mock.Mock) -> Path:
+        return self.utworz_gniazdo(chown, zmiana_wlasciciela=False)
 
     def test_bez_roota_zmienia_tylko_grupe_i_daje_0660(self) -> None:
         chown = mock.Mock()
         sciezka = self.utworz_gniazdo_bez_roota(chown)
         chown.assert_called_once_with(sciezka, -1, 4242)
         self.assertEqual(sciezka.stat().st_mode & 0o777, 0o660)
+
+    def test_z_prawem_zmiany_wlasciciela_gniazdo_dostaje_roota_i_grupe_caddy(self) -> None:
+        chown = mock.Mock()
+        sciezka = self.utworz_gniazdo(chown, zmiana_wlasciciela=True)
+        chown.assert_called_once_with(sciezka, 0, 4242)
+        self.assertEqual(sciezka.stat().st_mode & 0o777, 0o660)
+
+    def test_gniazdo_nigdy_nie_ma_praw_szerszych_niz_0660(self) -> None:
+        """Podgląd praw między `bind` a `listen` (w `server_activate`) przy umask 0022 jak w jednostce systemd: gniazdo ma już prawa
+        końcowe, nigdy 0755 z umask; umask procesu wraca do poprzedniej wartości."""
+        prawa: list[int] = []
+
+        class Podglad(serwer.SerwerHTTPGniazdo):
+            def server_activate(gniazdo) -> None:  # noqa: N805 — metoda klasy lokalnej, „self” zajęte przez test
+                prawa.append(gniazdo.sciezka.stat().st_mode & 0o777)
+                super().server_activate()
+
+        poprzednia = os.umask(0o022)
+        try:
+            with mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=os.getgid())):
+                gniazdo = Podglad(self.katalog / "caddy-umask.sock", self.usluga, "grupa-uslugi")
+            self.addCleanup(gniazdo.server_close)
+            self.assertEqual(os.umask(0o022), 0o022)
+        finally:
+            os.umask(poprzednia)
+        self.assertEqual(prawa, [0o660])
+        self.assertEqual(gniazdo.sciezka.stat().st_mode & 0o777, 0o660)
 
     def test_bez_roota_odmowa_chown_zostawia_0600_i_zapisuje_w_dzienniku(self) -> None:
         with mock.patch.object(serwer.dziennik, "ostrzezenie") as ostrzezenie:
@@ -892,6 +1015,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
                 self.assertEqual(status, 200)
                 self.assertTrue(naglowki["content-type"].startswith(typy.get(sciezka, "image/png")), naglowki["content-type"])
                 self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-store", "nosniff"))
+                self.assertEqual(naglowki["cross-origin-resource-policy"], "cross-origin")
                 self.assertNotIn("access-control-allow-origin", naglowki)
                 if sciezka.endswith(".png"):
                     self.assertEqual(tresc[:8], b"\x89PNG\r\n\x1a\n")
@@ -901,6 +1025,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.assertEqual(status, 200)
         self.assertTrue(naglowki["content-type"].startswith("text/javascript"), naglowki["content-type"])
         self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-cache", "nosniff"))
+        self.assertEqual(naglowki["cross-origin-resource-policy"], "cross-origin", "strona otwarta z dysku wczytuje pakiet jako skrypt z innego pochodzenia")
         self.assertEqual(tresc, (KATALOG_APLIKACJI / "szablon" / "edytor" / "edytor.js").read_bytes())
         self.assertIn("DanacoEdytor", tresc.decode("utf-8"))
         status, naglowki2, pusta = self.zapytanie("GET", "/edytor.js", naglowki={"If-None-Match": naglowki["etag"]})
@@ -950,7 +1075,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
     def test_manifest_wskazuje_serwowane_ikony_o_deklarowanych_rozmiarach(self) -> None:
         manifest = json.loads(self.zapytanie("GET", "/manifest.webmanifest")[2])
         self.assertEqual((manifest["display"], manifest["start_url"], manifest["scope"], manifest["name"], manifest["short_name"]),
-                         ("standalone", "/", "/", "Danaco Diagnostyka", "Diagnostyka"))
+                         ("standalone", "/", "/", "Stan serwerów Danaco", "Diagnostyka"))
         self.assertEqual({(i["sizes"], i["purpose"]) for i in manifest["icons"]}, {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")})
         for ikona in manifest["icons"]:
             tresc = self.zapytanie("GET", ikona["src"])[2]

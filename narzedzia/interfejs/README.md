@@ -1,0 +1,32 @@
+# narzedzia/interfejs
+
+## Cel
+Narzędzia deweloperskie interfejsu (nieinstalowane na serwerach): utrzymują zgodność punktu montowania `app/szablon/index.html`
+z manifestem `app/szablon/manifest.json`, który jest jedynym źródłem kolejności arkuszy i modułów oraz składu pakietów na żądanie.
+
+## Kto korzysta
+Wykonawcy zmieniający interfejs (po każdej zmianie `manifest.json`: `python3 -m narzedzia.interfejs.generuj_index` z korzenia repozytorium),
+test kontraktowy `app/testy/kontraktowe/test_index_z_manifestu.py` (wczytuje generator po ścieżce pliku i porównuje `index.html` z jego wynikiem),
+lista kontrolna orkiestratora po scaleniu (`python3 -m narzedzia.interfejs.generuj_index --sprawdz`).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | administrator | tak |
+| `generuj_index.py` | wpisuje między `<!-- arkusze: generowane z manifest.json -->` … `<!-- /arkusze -->` wiersze `<link rel="stylesheet">`, a między `<!-- moduly: generowane z manifest.json -->` … `<!-- /moduly -->` wiersze `<script type="module">` w kolejności z manifestu (nazwy komponentów rozwiązane przez `danaco_diagnostic.interfejs.manifest`); `--sprawdz` tylko porównuje (kod wyjścia 1 przy różnicy), `--katalog` wskazuje inny katalog szablonu | administrator | tak |
+
+## Manifest (`app/szablon/manifest.json`)
+| Pole | Treść |
+|---|---|
+| `wersja` | `1` |
+| `arkusze` | kolejność kaskady CSS: najpierw warstwy ogólne jako ścieżki (`style/motyw.css`, `style/podstawa.css`, `style/uklad.css`), potem `komponent:<nazwa>` (rozwiązywane na `komponenty/<…>/<nazwa>.css`; komponent bez arkusza jest pomijany) |
+| `moduly` | kolejność wczytywania modułów ES programu głównego: `komponent:<nazwa>` (`<nazwa>.js`) albo ścieżka modułu spoza komponentów (`komponenty/odwiedziny/odwiedziny-adresy.js`, ostatni zawsze `wspolne/uruchomienie.js`) |
+| `kontenery` | nazwy kontenerów `data-komponent` z treści `index.html` (bez powtórzeń, w kolejności); kontener bez katalogu komponentu tylko z listy `KONTENERY_BEZ_KOMPONENTU` |
+| `pakiety_na_zadanie` | nazwa pakietu (`narzedzia`, `hooki`, `obszary`, `config`) → nazwy komponentów, których moduły strona pobiera przez `GET /api/pakiet` po wejściu na ich trasę |
+| `zaleznosci_kaskady` | pary `[rozszerzający, rozszerzany]`: arkusz komponentu rozszerzającego musi stać po arkuszu rozszerzanego (pilnuje `test_kolejnosc_kaskady.py`; pełna lista zamierzonych par w `app/szablon/README.md`) |
+| `grupa` | komponent → grupa docelowa (`podstawa`, `szkielet`, `obszary`, …); puste do fali 2 (W15), przegrupowanie katalogów w fali 3 |
+
+Kopia pól `arkusze` i `moduly` leży w `app/testy/kontraktowe/kontrakt/kaskada.json`: zmiana kolejności wymaga zmiany obu plików w jednym commicie.
+
+## Sprzątanie
+Narzędzie zapisuje wyłącznie `app/szablon/index.html` (po świadomym uruchomieniu bez `--sprawdz`).

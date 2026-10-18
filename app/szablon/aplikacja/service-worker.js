@@ -57,7 +57,7 @@ self.addEventListener("push", (zdarzenie) => {
     opcje.tag = dane.tag;
     opcje.renotify = true;
   }
-  const tytul = typeof dane.tytul === "string" && dane.tytul ? dane.tytul : "Danaco Diagnostyka";
+  const tytul = typeof dane.tytul === "string" && dane.tytul ? dane.tytul : "Stan serwerów Danaco";
   zdarzenie.waitUntil(self.registration.showNotification(tytul, opcje));
 });
 

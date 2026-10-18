@@ -1,4 +1,6 @@
 @layer aplikacja {
+  /* Zmienne bez użycia w komponentach (--blue-50, --blue-800, --yellow-300, --yellow-500, --neutral-400, --rule-accent, --czas-dlugi, --odstep-7,
+     --odstep-8) to prymitywy palety i skal (odstępy, czasy) zachowane celowo: komponenty mają sięgać po wartości ze skali, nie wpisywać własnych. */
   :root {
     color-scheme: light;
     /* prymitywy ze strony danaco-group.pl (nazwy bez zmian) */
