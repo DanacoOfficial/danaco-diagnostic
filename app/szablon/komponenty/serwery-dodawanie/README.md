@@ -1,7 +1,8 @@
 # serwery-dodawanie
 
 ## Cel
-Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny.
+Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. Pole „Konto SSH” podpowiada konto właściciela `danaco-official`
+(stała `DOMYSLNE_KONTO_SSH`; zaplecze przyjmuje tę samą wartość, gdy żądanie jej nie podaje).
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/edytor/edytor.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/element-sciezki/element-sciezki.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/poczta/poczta.js`, `komponenty/przywracanie-kopii/przywracanie-kopii.js`, `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/terminal/terminal.js`.
