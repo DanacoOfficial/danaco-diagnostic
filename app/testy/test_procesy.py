@@ -1,8 +1,10 @@
+import threading
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import procesy
-from danaco_diagnostic.procesy import nazwa_procesu
+from danaco_diagnostic.procesy import czy_claude, nazwa_procesu
 
 from .podstawa import (
     FalszywyProc,
@@ -70,6 +72,95 @@ class TestNazw(unittest.TestCase):
         for sciezka, oczekiwana in przypadki:
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(procesy.jednostka_cgroup(sciezka), oczekiwana)
+
+
+class TestRozpoznaniaClaude(unittest.TestCase):
+    def test_program_sesji_claude(self) -> None:
+        prawdziwe = [
+            ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--verbose"],
+            ["/usr/bin/python3", "/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--verbose"],
+            ["node", "/opt/claude-code/cli.js", "--resume", "abc"],
+            ["node", "--max-old-space-size=4096", "/opt/claude-code/cli.js"],
+            ["claude", "--resume"],
+            ["/usr/local/bin/claude"],
+            ["/srv/code-cli/bin/claude-produkcja", "-p"],
+            ["/srv/code-cli/wersje/2.1.0/claude", "--output-format", "stream-json"],
+        ]
+        for argv in prawdziwe:
+            with self.subTest(argv=argv):
+                self.assertTrue(czy_claude(argv))
+
+    def test_sciezka_claude_w_argumencie_innego_programu_nie_jest_sesja(self) -> None:
+        falszywe = [
+            ["tail", "-f", "/var/log/claude"],
+            ["cat", "/home/x/claude"],
+            ["grep", "-r", "x", "/opt/claude-code/README"],
+            ["less", "/home/admin/.claude/remote/ccd-cli/2.1.286"],
+            ["bash", "-c", "claude --help"],
+            ["python3", "-m", "http.server", "/opt/claude-code/"],
+            ["claude-mcp-server", "--port", "1"],
+            ["/usr/bin/claudette"],
+            [],
+            [""],
+        ]
+        for argv in falszywe:
+            with self.subTest(argv=argv):
+                self.assertFalse(czy_claude(argv))
+
+    def test_tabela_oznacza_sesje_tylko_po_programie(self) -> None:
+        self.assertTrue(czy_claude(["/home/a/.claude/remote/ccd-cli/2.1.286"]))
+        self.assertFalse(czy_claude(["/usr/bin/tail", "-f", "/home/a/.claude/remote/ccd-cli/2.1.286.log"]))
+
+
+class TestMigawekProcesora(PrzypadekZKatalogiem):
+    def test_migawki_sa_krotka_o_stalej_dlugosci(self) -> None:
+        proc = FalszywyProc(self.katalog)
+        proc.dodaj(100, "x", argv=["x"], ticki=10)
+        k = self.kontekst(proc=proc)
+        tabela = procesy.odczytaj_tabele(k)
+        stan = procesy.StanProcesow()
+        zegar = FalszywyZegar(1000.0)
+        with mock.patch.object(procesy, "time", SimpleNamespace(monotonic=zegar)):
+            for _ in range(procesy.LICZBA_MIGAWEK + 5):
+                zegar.przesun(procesy.PRZERWA_MIGAWEK_S + 1)
+                procesy._migawka_procesora(tabela, stan)
+        self.assertIsInstance(stan.migawki, tuple)
+        self.assertEqual(len(stan.migawki), procesy.LICZBA_MIGAWEK)
+        self.assertEqual([m[0] for m in stan.migawki], sorted(m[0] for m in stan.migawki))
+
+    def test_odczyt_migawek_z_drugiego_watku_w_trakcie_zapisu(self) -> None:
+        """Wątek akcji czyta migawki, gdy próbka je dopisuje (A03-06): iteracja nigdy nie trafia na kolekcję w trakcie zmiany."""
+        proc = FalszywyProc(self.katalog)
+        for pid in range(100, 110):
+            proc.dodaj(pid, "x", argv=["x"], ticki=pid)
+        k = self.kontekst(proc=proc)
+        tabela = procesy.odczytaj_tabele(k)
+        stan = procesy.StanProcesow()
+        zegar = FalszywyZegar(1000.0)
+        bledy: list[BaseException] = []
+
+        def pisarz() -> None:
+            try:
+                with mock.patch.object(procesy, "time", SimpleNamespace(monotonic=zegar)):
+                    for _ in range(10_000):
+                        zegar.przesun(procesy.PRZERWA_MIGAWEK_S + 1)
+                        procesy._migawka_procesora(tabela, stan)
+            except BaseException as blad:  # noqa: BLE001 — każdy wyjątek wątku ma zawalić test
+                bledy.append(blad)
+
+        watek = threading.Thread(target=pisarz)
+        watek.start()
+        try:
+            for _ in range(10_000):
+                migawki = list(stan.migawki)
+                for czas, ticki in migawki:
+                    self.assertIsInstance(ticki, dict)
+                    self.assertGreater(czas, 0)
+        finally:
+            watek.join(60)
+        self.assertEqual(bledy, [])
+        self.assertFalse(watek.is_alive())
+        self.assertEqual(len(stan.migawki), procesy.LICZBA_MIGAWEK)
 
 
 class TestTabeli(PrzypadekZKatalogiem):

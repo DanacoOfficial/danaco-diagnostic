@@ -9,7 +9,7 @@ import os
 import pwd
 import re
 import time
-from collections import Counter, deque
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -26,19 +26,23 @@ ZMIENNE_SRODOWISKA = (
     b"CLAUDE_PID", b"CLAUDECODE", b"CLAUDE_CODE_SESSION_NAME", b"CLAUDE_CODE_SESSION_ID", b"DANACO_SESSION", b"DANACO_KEEP", b"SSH_CONNECTION",
     b"CLAUDE_CONFIG_DIR",
 )
-# Code CLI aplikacji startuje z dowiązania `code-cli/bin/claude-<miejsce>` (np. claude-produkcja) albo z pliku wersji; wzorzec
-# dotyczy tylko programu (pierwszego argumentu), żeby ścieżka Code CLI w argumentach innego programu nie robiła z niego sesji.
-WZOR_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude( |$)|^\S*/code-cli/(bin/claude-[a-z0-9-]+|wersje/[^/ ]+/claude)( |$))")
+# Program sesji Claude Code: uruchamiacz aplikacji (`~/.claude/remote/ccd-cli/<wersja>`), instalacja `claude-code`, program `claude` albo Code CLI
+# aplikacji z dowiązania `code-cli/bin/claude-<miejsce>` (np. claude-produkcja) lub z pliku wersji. Wzorzec dopasowuje `czy_claude` do jednego
+# członu polecenia (program albo skrypt interpretera), nigdy do całego wiersza poleceń: `tail -f /var/log/claude` nie jest sesją (A03-04, D-51).
+WZOR_PROGRAMU_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude$|^\S*/code-cli/(bin/claude-[a-z0-9-]+|wersje/[^/ ]+/claude)$)")
 WZOR_KONTENERA = re.compile(r"docker-([0-9a-f]{64})\.scope")
 WZOR_WERSJI = re.compile(r"^\d+(\.\d+)+(-[0-9a-f]+)?$")
 INTERPRETERY = re.compile(r"^(python[0-9.]*|node|nodejs|bash|sh|dash|ruby|perl|php|java)$")
-OKNO_SREDNIEJ_CPU_S = 600
+# Od najnowszej migawki: pierwsza sprzed co najmniej 9 minut daje okno blisko 10 minut (patrz `_srednie_cpu_10min`).
 MIN_OKNO_SREDNIEJ_CPU_S = 540
 PRZERWA_MIGAWEK_S = 55
+# Migawek tików procesora co ok. minutę wystarcza na okno 10 minut z zapasem; każda to słownik wszystkich procesów.
+LICZBA_MIGAWEK = 14
+# Pliki /proc są małe; limit odczytu chroni przed nieoczekiwanie dużym plikiem (np. cmdline procesu z ogromnymi argumentami).
+MAKS_ODCZYT_PROC_B = 1 << 16
 LIMIT_NAJWIEKSZYCH = 30
 LIMIT_NAJWIECEJ_CPU = 10
 LIMIT_GRUP = 40
-MAKS_WIEK_CACHE_SRODOWISKA = 4096
 MAKS_POLECENIE_PELNE = 1000
 MAKS_KATALOG_ROBOCZY = 4096
 LIMIT_PROCESOW_GRUPY = 5
@@ -91,11 +95,14 @@ class Ocena:
 
 
 class StanProcesow:
-    """Pamięć między próbkami: liczniki procesora, migawki do średniej z 10 minut, stany D, zmienne środowiska."""
+    """Pamięć między próbkami: liczniki procesora, migawki do średniej z 10 minut, stany D, zmienne środowiska.
+
+    `migawki` to niezmienna krotka podmieniana w całości (`_migawka_procesora`): czyta ją także wątek akcji, a iteracja po kolekcji
+    mutowanej przez próbkę kończyłaby się `RuntimeError` (A03-06)."""
 
     def __init__(self) -> None:
         self.ticki: dict[tuple[int, str], tuple[float, int]] = {}
-        self.migawki: deque[tuple[float, dict[tuple[int, str], int]]] = deque(maxlen=14)
+        self.migawki: tuple[tuple[float, dict[tuple[int, str], int]], ...] = ()
         # Proces w stanie D: od kiedy trwa bez postępu (zegar monotoniczny) i licznik postępu z ostatniej próbki.
         self.stan_d: dict[tuple[int, str], tuple[float, int]] = {}
         self.zmienne: dict[tuple[int, str], dict[str, str]] = {}
@@ -110,7 +117,7 @@ def _klucz(p: Proces) -> tuple[int, str]:
     return (p.pid, p.start)
 
 
-def _odczytaj(sciezka: Path, limit: int = 1 << 16) -> bytes | None:
+def _odczytaj(sciezka: Path, limit: int = MAKS_ODCZYT_PROC_B) -> bytes | None:
     try:
         with open(sciezka, "rb") as plik:
             return plik.read(limit)
@@ -158,6 +165,25 @@ def _nazwa_uzytkownika(uid: int, pamiec: dict[int, str]) -> str:
         except KeyError:
             pamiec[uid] = str(uid)
     return pamiec[uid]
+
+
+def _skrypt_interpretera(argv: list[str]) -> str | None:
+    """Skrypt uruchamiany przez interpreter (`python3 skrypt.py`, `node /opt/x/cli.js`): pierwszy argument niebędący opcją."""
+    return next((argument for argument in argv[1:] if not argument.startswith("-")), None)
+
+
+def czy_claude(argv: list[str]) -> bool:
+    """Czy polecenie uruchamia Claude Code: wzorzec `WZOR_PROGRAMU_CLAUDE` dopasowany do programu (`argv[0]`), a dla interpreterów do jego
+    skryptu; ścieżka Claude w zwykłym argumencie innego programu (`tail -f /var/log/claude`) nie robi z niego sesji."""
+    if not argv or not argv[0]:
+        return False
+    program = argv[0]
+    if WZOR_PROGRAMU_CLAUDE.search(program):
+        return True
+    if INTERPRETERY.match(program.rstrip("/").rsplit("/", 1)[-1]):
+        skrypt = _skrypt_interpretera(argv)
+        return skrypt is not None and WZOR_PROGRAMU_CLAUDE.search(skrypt) is not None
+    return False
 
 
 def nazwa_procesu(comm: str, argv: list[str]) -> str:
@@ -259,7 +285,7 @@ def odczytaj_proces(k: Kontekst, pid: int, czas_rozruchu: float, uzytkownicy: di
         smaps = _odczytaj(katalog / "smaps_rollup", 4096)
         if smaps:
             proces.pss_b, proces.swap_b = _rozbierz_smaps(smaps.decode("utf-8", errors="replace"))
-    proces.claude = bool(WZOR_CLAUDE.search(" ".join(argv) + " "))
+    proces.claude = czy_claude(argv)
     proces.nazwa = nazwa_procesu(proces.comm, argv) if argv else proces.comm
     proces.polecenie = oczysc_polecenie(argv) if argv else f"[{proces.comm}]"
     return proces
@@ -431,7 +457,8 @@ def _migawka_procesora(tabela: list[Proces], stan: StanProcesow) -> None:
     for p in tabela:
         p.cpu_10min = _srednie_cpu_10min(p, teraz, stan)
     if not stan.migawki or teraz - stan.migawki[-1][0] >= PRZERWA_MIGAWEK_S:
-        stan.migawki.append((teraz, {klucz: ticki for klucz, (_, ticki) in nowe.items()}))
+        # Nowa krotka zamiast dopisania do wspólnej kolekcji: wątek akcji czyta `migawki` bez blokady (A03-06).
+        stan.migawki = (*stan.migawki[-(LICZBA_MIGAWEK - 1):], (teraz, {klucz: ticki for klucz, (_, ticki) in nowe.items()}))
 
 
 def czy_wlasna_usluga(p: Proces, po_pid: dict[int, Proces], wlasny_pid: int) -> bool:
@@ -459,7 +486,7 @@ def _krytycznosc_procesu(k: Kontekst, p: Proces, po_pid: dict[int, Proces], jedn
     if czy_wlasna_usluga(p, po_pid, os.getpid()) or (jednostka == JEDNOSTKA_DIAGNOSTYKI and rola_procesu(p, po_pid) == "glowny-uslugi"):
         return "diagnostyka", (
             "To usługa diagnostyki albo proces, od którego ona zależy. Strona diagnostyki tego serwera przestanie działać do ponownego uruchomienia usługi "
-            "(z tej strony nie da się jej wtedy uruchomić; zrobisz to z diagnostyki drugiego serwera albo na konsoli)."
+            "(z tej strony nie da się jej wtedy uruchomić; zrobisz to z diagnostyki innego serwera Danaco albo na konsoli)."
         )
     if p.nazwa == "sshd" or p.comm == "sshd":
         wpis = krytyczne.usluga("ssh.service")
@@ -550,7 +577,8 @@ def _skutek_i_ryzyko(p: Proces, po_pid: dict[int, Proces], jednostka: str | None
     return None, "srednie"
 
 
-def zakoncz_dozwolone(ocena: Ocena, p: Proces) -> list[str]:
+def zakoncz_dozwolone(ocena: Ocena, _: Proces) -> list[str]:
+    """Akcje procesu na stronie: zakończenie, gdy ocena na nie pozwala (proces nie wpływa na listę, zostaje w sygnaturze dla wywołań)."""
     return ["zakoncz-proces"] if ocena.dozwolone else []
 
 
