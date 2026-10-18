@@ -74,12 +74,18 @@ class Modul:
             elif isinstance(wezel, ast.AnnAssign) and isinstance(wezel.target, ast.Name) and wezel.value is not None:
                 self.przypisania[wezel.target.id] = wezel.value
             elif isinstance(wezel, ast.ImportFrom) and wezel.level >= 1:
-                baza = wezel.module or ""
+                # Nazwa modułu względem korzenia pakietu: import względny liczy się od podpakietu, w którym leży plik.
+                try:
+                    polozenie = list(sciezka.parent.relative_to(pakiet).parts)
+                except ValueError:
+                    polozenie = []
+                katalog = polozenie[:max(0, len(polozenie) - (wezel.level - 1))]
+                baza = ".".join([*katalog, *((wezel.module or "").split(".") if wezel.module else [])])
                 for alias in wezel.names:
-                    if baza:
+                    if wezel.module:
                         self.importy[alias.asname or alias.name] = (baza, alias.name)
                     else:
-                        self.importy[alias.asname or alias.name] = (alias.name, None)
+                        self.importy[alias.asname or alias.name] = (".".join([*katalog, alias.name]), None)
             elif isinstance(wezel, ast.FunctionDef):
                 self.funkcje[wezel.name] = wezel
             elif isinstance(wezel, ast.ClassDef):
@@ -175,8 +181,32 @@ class Modul:
 _moduly: dict[Path, Modul] = {}
 
 
+def _cel_aliasu(sciezka: Path) -> Path | None:
+    """Prawdziwy plik modułu, gdy `sciezka` to alias tożsamościowy (`sys.modules[__name__] = _modul`, `from .domeny.x import y as _modul`); inaczej None."""
+    try:
+        tekst = sciezka.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    if "sys.modules[__name__]" not in tekst:
+        return None
+    for wezel in ast.parse(tekst, filename=str(sciezka)).body:
+        if isinstance(wezel, ast.ImportFrom) and wezel.level >= 1 and any(a.asname == "_modul" for a in wezel.names):
+            katalog = sciezka.parent
+            for _ in range(wezel.level - 1):
+                katalog = katalog.parent
+            nazwa = next(a.name for a in wezel.names if a.asname == "_modul")
+            baza = katalog.joinpath(*(wezel.module or "").split(".")) if wezel.module else katalog
+            for kandydat in (baza / f"{nazwa}.py", baza / nazwa / "__init__.py"):
+                if kandydat.is_file():
+                    return kandydat
+    return None
+
+
 def wczytaj_modul(sciezka: Path, pakiet: Path) -> Modul:
     sciezka = sciezka.resolve()
+    cel = _cel_aliasu(sciezka)
+    if cel is not None:
+        sciezka = cel.resolve()
     if sciezka not in _moduly:
         _moduly[sciezka] = Modul(sciezka, pakiet)
     return _moduly[sciezka]
