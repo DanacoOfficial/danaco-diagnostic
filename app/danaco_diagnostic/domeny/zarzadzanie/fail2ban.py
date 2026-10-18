@@ -8,11 +8,11 @@ import ipaddress
 import re
 from typing import Any
 
-from . import poza_sandbox
-from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import poza_sandbox
+from ...kontekst import BladZrodla, Kontekst, iso
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 ZDEJMIJ_BLOKADE = "zdejmij-blokade-fail2ban"
 AKCJE = (ZDEJMIJ_BLOKADE,)
