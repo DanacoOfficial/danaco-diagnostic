@@ -4,7 +4,7 @@ from unittest import mock
 from danaco_diagnostic import eksplorator, git_repozytorium, repozytorium_konfiguracji, wdrozenie_konfiguracji
 from danaco_diagnostic.eksplorator import BladPliku
 
-from .pomoce.repozytorium_probne import KATALOG, KONTO_WLASCICIELA, PLIK_SUDOERS, SUDOERS_TRESC, SUDOERS_ZMIENIONY, PrzypadekZRepozytorium
+from .pomoce.repozytorium_probne import KATALOG, PLIK_SUDOERS, PLIK_SUDOERS_NA_SERWERZE, SUDOERS_TRESC, SUDOERS_ZMIENIONY, PrzypadekZRepozytorium
 
 ZYWY = f"{KATALOG}/rules/zywy.conf"
 ZWYKLY = f"{KATALOG}/rules/zwykly.conf"
@@ -230,7 +230,7 @@ class TestZapisu(PodstawaKonfiguracji):
             with self.assertRaises(BladPliku) as k:
                 self.wykonaj("zapisz", {**parametry, "potwierdzam": sciezka}, "zepsute\n")
         self.assertEqual(k.exception.kod, "walidacja-nieudana")
-        sprawdz.assert_called_once_with("sudoers", f"/etc/sudoers.d/{KONTO_WLASCICIELA}", b"zepsute\n")
+        sprawdz.assert_called_once_with("sudoers", PLIK_SUDOERS_NA_SERWERZE, b"zepsute\n")
         self.assertEqual(self.odczytaj(sciezka), SUDOERS_TRESC)
         with mock.patch.object(eksplorator, "_sprawdz_krytyczny") as sprawdz:
             wynik = self.wykonaj("zapisz", {**parametry, "potwierdzam": sciezka}, SUDOERS_ZMIENIONY)
@@ -521,7 +521,7 @@ class TestCofania(PodstawaKonfiguracji):
         przed = self.git("rev-parse", "HEAD")
         with mock.patch.object(eksplorator, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "visudo odrzucił zmianę")) as sprawdz:
             self.assertEqual(self.kod("cofnij", {"rewizja": przed, "potwierdzam": przed}), "walidacja-nieudana")
-        sprawdz.assert_called_once_with("sudoers", f"/etc/sudoers.d/{KONTO_WLASCICIELA}", SUDOERS_TRESC.encode("utf-8"))
+        sprawdz.assert_called_once_with("sudoers", PLIK_SUDOERS_NA_SERWERZE, SUDOERS_TRESC.encode("utf-8"))
         self.assertEqual((self.git("rev-parse", "HEAD"), self.git("status", "--porcelain"), self.odczytaj(sudoers)), (przed, "", SUDOERS_ZMIENIONY))
 
     def test_cofniecie_z_wdrozeniem_odmawia_przy_zbyt_wielu_plikach_przed_zmiana(self) -> None:

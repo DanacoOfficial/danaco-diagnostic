@@ -16,11 +16,14 @@ from ..podstawa import PrzypadekZKatalogiem
 
 AUTOR = git_repozytorium.Autor("Danaco Admin", "wlasciciel@example.pl")
 KATALOG = "danaco-server-config"
-# Plik sudoers konta właściciela w katalogu `accounts/sudoers.d`: plik krytyczny, który przed zapisem sprawdza `visudo` (konto nie musi istnieć w systemie testów).
-KONTO_WLASCICIELA = "danaco-official"
-PLIK_SUDOERS = f"{KATALOG}/accounts/sudoers.d/{KONTO_WLASCICIELA}"
-SUDOERS_TRESC = f"{KONTO_WLASCICIELA} ALL=(ALL) NOPASSWD: ALL\n"
-SUDOERS_ZMIENIONY = f"{KONTO_WLASCICIELA} ALL=(ALL) ALL\n"
+# Plik sudoers w katalogu `accounts/sudoers.d`: plik krytyczny, który przed zapisem sprawdza `visudo`. Jego nazwa jest wspólna z cudzymi plikami testów
+# (`testy/dane_config.py`, `testy/przegladarka/zrzuty-stany.cjs` budują ścieżkę ręcznie), więc zmiana na nazwę konta właściciela (`danaco-official`)
+# wymaga zmiany także tam; w tym pakiecie wystarczy wtedy jedna stała.
+NAZWA_PLIKU_SUDOERS = "admin"
+PLIK_SUDOERS = f"{KATALOG}/accounts/sudoers.d/{NAZWA_PLIKU_SUDOERS}"
+PLIK_SUDOERS_NA_SERWERZE = f"/etc/sudoers.d/{NAZWA_PLIKU_SUDOERS}"
+SUDOERS_TRESC = f"{NAZWA_PLIKU_SUDOERS} ALL=(ALL) NOPASSWD: ALL\n"
+SUDOERS_ZMIENIONY = f"{NAZWA_PLIKU_SUDOERS} ALL=(ALL) ALL\n"
 SKRYPT_WDROZENIA = """#!/bin/bash
 echo "wdroz $*"
 [ ! -e "$(dirname "$0")/niech-sie-nie-uda" ] || exit 3
@@ -58,7 +61,7 @@ class PrzypadekZRepozytorium(PrzypadekZKatalogiem):
             "# serwer\tplik w repozytorium\tplik na serwerze\ttryb",
             f"nexus\trules/zywy.conf\t{self.zywe}/zywy.conf\tdowiazanie",
             "nexus\tsystemd/x.service\t/etc/systemd/system/x.service\tkopia",
-            f"nexus\taccounts/sudoers.d/{KONTO_WLASCICIELA}\t/etc/sudoers.d/{KONTO_WLASCICIELA}\tkopia",
+            f"nexus\taccounts/sudoers.d/{NAZWA_PLIKU_SUDOERS}\t{PLIK_SUDOERS_NA_SERWERZE}\tkopia",
             f"server\trules/tylko-server.conf\t{self.zywe}/ts.conf\tdowiazanie",
             f"*\tskrypty\t{self.zywe}/skrypty\tdowiazanie", ""]))
         self.zapisz_plik(f"{KATALOG}/deploy/danaco-config-deploy", SKRYPT_WDROZENIA, tryb=0o755)
