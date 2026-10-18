@@ -23,11 +23,7 @@ from datetime import datetime, timezone
 from typing import Any, BinaryIO
 
 MAKS_DLUGOSC_SCIEZKI = 4096
-
-
 MAKS_DLUGOSC_NAZWY = 255
-
-
 KAWALEK_B = 1024 * 1024
 
 
@@ -47,33 +43,17 @@ KATALOGI_KRYTYCZNE_WZORCE = ("/danaco-*/*", "/danaco-*/danaco-services/*", "/dan
 
 # Katalog główny, od którego liczone są katalogi Danaco i /usr przy ochronie po obiekcie; zmieniany tylko w testach.
 KORZEN_SYSTEMU = "/"
-
-
 WZORZEC_KORZENIA_DANACO = "danaco-*"
-
-
 NAZWA_KATALOGU_USLUG = "danaco-services"
 
 
 # Szafka z narzędziami: krytyczne jest całe poddrzewo katalogu programów, bo grupa wykonawców programów może w nim zapisywać.
 NAZWA_KATALOGU_PROGRAMOW = "danaco-programs"
-
-
 MAKS_PRZODKOW = 4096
-
-
 FLAGI_KATALOGU = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-
-
 SUFIKS_USUNIETEGO = " (deleted)"
-
-
 AT_FDCWD = -100
-
-
 RENAME_NOREPLACE = 1
-
-
 Tozsamosc = tuple[int, int]
 
 

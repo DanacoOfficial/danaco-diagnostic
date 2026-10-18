@@ -24,7 +24,7 @@ Prymitywy ścieżek (`Katalog`, `otworz_katalog`, obiekty krytyczne, zapis obok,
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | docstring domeny, `KODY_BLEDOW` (warstwa 4) | administrator | tak |
 | `eksplorator.py` | operacje eksploratora (`lista`, `tekst`, `zapisz`, `katalog`, `zmien_nazwe`, `usun`, `pobierz`, `wyslij`, `szukaj`), punkt wejścia `main`/`wykonaj`; reeksport prymitywów z `wspolne` (warstwa 4) | administrator | tak |
-| `pliki_krytyczne.py` | rozpoznanie plików krytycznych (sudoers, sshd, fstab, Caddy, jednostki systemd) i sprawdzenie nowej treści programem narzędziowym przed podmianą (warstwa 4) | administrator | tak |
+| `pliki_krytyczne.py` | rozpoznanie plików krytycznych (sudoers, sshd, fstab, Caddy, jednostki systemd), ich oznaczanie na liście katalogu i sprawdzenie nowej treści programem narzędziowym przed podmianą — przy zapisie z edytora i przy wysyłaniu pliku (warstwa 4) | administrator | tak |
 | `kosz_wpisy.py` | kosz: korzenie koszy, wpisy, lista i rozmiary, czas zniknięcia, montowania, prywatny katalog roboczy, kopiowanie drzewa obok celu (warstwa 4) | administrator | tak |
 | `kosz_operacje.py` | kosz: przywracanie z konfliktami nazw, usuwanie, opróżnianie paczkami, wpis dziennika paczki, `wykonaj` z ochroną kosza przed zmianami (warstwa 4) | administrator | tak |
 | `kopiowanie.py` | przenoszenie i kopiowanie wpisu do katalogu na tym samym serwerze z konfliktami nazw jak w koszu (warstwa 4) | administrator | tak |

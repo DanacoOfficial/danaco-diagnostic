@@ -39,7 +39,7 @@ from ...wspolne.sciezki import (
 from ...wspolne.zasady_kosza import (
     KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, ZasadyKosza, odmow_kosza,
 )
-from .pliki_krytyczne import KRYTYCZNE, rodzaj_pliku_krytycznego, sprawdz_krytyczny
+from .pliki_krytyczne import KRYTYCZNE, plik_krytyczny_na_liscie, rodzaj_pliku_krytycznego, sprawdz_krytyczny
 
 # Dawna nazwa prywatna: podstawiają ją testy zapisu w repozytorium konfiguracji, a operacje zapisu wołają właśnie tę nazwę (alias do fali 3).
 _sprawdz_krytyczny = sprawdz_krytyczny
@@ -66,20 +66,10 @@ __all__ = [
 ]
 
 MAKS_TEKST_B = 2 * 1024 * 1024
-
-
 MAKS_WPISOW = 5000
-
-
 LIMIT_USUWANIA_S = 600
-
-
 KOD_ODMOWY = 2
-
-
 MAKS_WYNIKOW_SZUKANIA = 500
-
-
 LIMIT_SZUKANIA_S = 20.0
 
 
@@ -151,17 +141,6 @@ def _wpis(katalog: str, nazwa: str) -> dict[str, Any]:
     return wpis
 
 
-def _plik_krytyczny(katalog: str, rzeczywisty_katalog: str, wpis: dict[str, Any]) -> bool:
-    """Czy wpis listy to plik krytyczny (`rodzaj_pliku_krytycznego`: sudoers, sshd, fstab, Caddy, jednostki systemd) pod ścieżką z żądania,
-    pod rzeczywistą ścieżką katalogu albo — dla dowiązania — jego celem. Katalogi pomija: sprawdzenie programem narzędziowym dotyczy plików."""
-    if wpis["typ"] == "katalog":
-        return False
-    pelna = os.path.join(katalog, wpis["nazwa"])
-    if rodzaj_pliku_krytycznego(pelna) or rodzaj_pliku_krytycznego(os.path.join(rzeczywisty_katalog, wpis["nazwa"])):
-        return True
-    return wpis["typ"] == "dowiazanie" and rodzaj_pliku_krytycznego(os.path.realpath(pelna)) is not None
-
-
 def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     """Wpisy katalogu `p`. Z zasadami kosza każdy wpis ma `poza_koszem`: usunięcie nie przeniesie go do kosza, więc strona od razu
     pokazuje ostrzeżenie o trwałym usunięciu i przycisk „Usuń trwale” zamiast odmowy po pierwszej próbie. Wpis ma `krytyczny`, gdy jest
@@ -182,7 +161,7 @@ def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     krytyczne = krytyczne_w_katalogu(p, [w["nazwa"] for w in widoczne])
     rzeczywisty = os.path.realpath(p)
     for w in widoczne:
-        w["krytyczny"] = w["nazwa"] in krytyczne or _plik_krytyczny(p, rzeczywisty, w)
+        w["krytyczny"] = w["nazwa"] in krytyczne or plik_krytyczny_na_liscie(p, rzeczywisty, w)
         if kosz is not None:
             w["poza_koszem"] = not kosz.do_kosza(os.path.join(p, w["nazwa"]))
         oczysc_wpis(w)

@@ -29,29 +29,13 @@ __all__ = [
 ]
 
 MAKS_DLUGOSC_SZUKANIA = 200
-
-
 MAKS_WPISOW_AKCJI = 100
-
-
 MAKS_WPISOW_OPROZNIANIA = 50000
-
-
 PACZKA_OPROZNIANIA = 200
-
-
 MAKS_ELEMENTOW_W_DZIENNIKU = 500
-
-
 LIMIT_OPROZNIANIA_S = 3500
-
-
 STREFA_NAZW = ZoneInfo("Europe/Warsaw")
-
-
 KONFLIKTY = ("zapytaj", "nowa-nazwa", "zamien")
-
-
 OPERACJE_ZMIENIAJACE = {"zapisz": "sciezka", "katalog": "sciezka", "nazwa": "sciezka", "usun": "sciezka", "wyslij": "katalog"}
 
 

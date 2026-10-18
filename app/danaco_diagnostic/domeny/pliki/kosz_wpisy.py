@@ -30,71 +30,27 @@ from ...wspolne.sciezki import FLAGI_KATALOGU, BladPliku, Katalog, Tozsamosc, pr
 from ...wspolne.zasady_kosza import ZasadyKosza
 
 NAZWA_WPISU = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d+-\d+_(?P<nazwa>.+)$", re.S)
-
-
 MAKS_WPISOW_LISTY = 5000
-
-
 LIMIT_LISTY_S = 20.0
-
-
 LIMIT_ROZMIARU_S = 15.0
-
-
 MAKS_GLEBOKOSC = 40
-
-
 MAKS_ROZMIARY = 40
-
-
 LIMIT_KOPIOWANIA_S = 3600
-
-
 LIMIT_USUWANIA_S = 600
-
-
 LIMIT_SPRZATANIA_S = 60
-
-
 NAZWA_KATALOGU_ROBOCZEGO = ".danaco-diagnostic-robocze"
-
-
 TRYB_KATALOGU_ROBOCZEGO = 0o700
-
-
 FLAGI_KATALOGU_ROBOCZEGO = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
-
-
 SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO = frozenset({"tmpfs", "ramfs", "devtmpfs", "overlay"})
-
-
 PROBY_KATALOGU_ROBOCZEGO = 3
-
-
 ZAPAS_MIEJSCA_B = 1024 ** 3
-
-
 WIEK_DOMYSLNY_MIN = 1440
-
-
 OKRES_CZYSZCZENIA_S = 86400
-
-
 MARGINES_CZYSZCZENIA_S = 60
-
-
 SKRYPTY_CZYSZCZENIA = (Path("/usr/local/sbin/danaco-trash-cleanup"), Path("/usr/local/sbin/danaco-kosz-czysc"))
-
-
 PLIK_FSTAB = Path("/etc/fstab")
-
-
 NAZWY_CZASOMIERZA = ("danaco-trash-cleanup.timer", "danaco-kosz-czysc.timer")
-
-
 KATALOG_KOSZA_DYSKU = ".danaco-kosz"
-
-
 SRODOWISKO_POLECEN = {"LC_ALL": "C", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
 
 

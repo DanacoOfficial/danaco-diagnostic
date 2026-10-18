@@ -1,5 +1,5 @@
 """Pliki krytyczne dla serwera (sudoers, sshd, fstab, Caddy, jednostki systemd): rozpoznanie po ścieżce (`KRYTYCZNE`,
-`rodzaj_pliku_krytycznego`) i sprawdzenie nowej treści programem narzędziowym w katalogu tymczasowym, zanim cokolwiek zostanie podmienione
+`rodzaj_pliku_krytycznego`), oznaczanie ich na liście katalogu (`plik_krytyczny_na_liscie`) i sprawdzenie nowej treści programem narzędziowym w katalogu tymczasowym, zanim cokolwiek zostanie podmienione
 (`sprawdz_krytyczny`: `visudo -cf`, `sshd -t`, `findmnt --verify`, `caddy validate`, `systemd-analyze verify`). Uszkodzony `sudoers` albo
 `sshd_config` odcina dostęp do serwera, więc zapis z edytora, wysłanie pliku z przeglądarki i zapis w repozytorium konfiguracji przechodzą
 przez to sprawdzenie. Plik krytyczny tylko ostrzega w oknie zapisu (zasada: potwierdzenie bez blokad); odmowa dotyczy wyłącznie treści,
@@ -11,15 +11,12 @@ import re
 import shutil
 import subprocess
 import tempfile
+from typing import Any
 
 from ...wspolne.sciezki import BladPliku
 
 LIMIT_WALIDATORA_S = 30
-
-
 LIMIT_KOMUNIKATU_WALIDATORA = 1500
-
-
 KATALOGI_PROGRAMOW = ("/usr/sbin", "/usr/bin", "/sbin", "/bin", "/usr/local/sbin", "/usr/local/bin")
 
 
@@ -34,8 +31,6 @@ KRYTYCZNE = (
 
 
 KATALOG_CADDY = "/etc/caddy"
-
-
 MAKS_PLIK_CADDY_B = 1024 * 1024
 
 
@@ -44,6 +39,17 @@ def rodzaj_pliku_krytycznego(cel: str) -> str | None:
         if wzorzec.search(cel):
             return rodzaj
     return None
+
+
+def plik_krytyczny_na_liscie(katalog: str, rzeczywisty_katalog: str, wpis: dict[str, Any]) -> bool:
+    """Czy wpis listy to plik krytyczny (`rodzaj_pliku_krytycznego`: sudoers, sshd, fstab, Caddy, jednostki systemd) pod ścieżką z żądania,
+    pod rzeczywistą ścieżką katalogu albo — dla dowiązania — jego celem. Katalogi pomija: sprawdzenie programem narzędziowym dotyczy plików."""
+    if wpis["typ"] == "katalog":
+        return False
+    pelna = os.path.join(katalog, wpis["nazwa"])
+    if rodzaj_pliku_krytycznego(pelna) or rodzaj_pliku_krytycznego(os.path.join(rzeczywisty_katalog, wpis["nazwa"])):
+        return True
+    return wpis["typ"] == "dowiazanie" and rodzaj_pliku_krytycznego(os.path.realpath(pelna)) is not None
 
 
 def _program(nazwa: str) -> str:
