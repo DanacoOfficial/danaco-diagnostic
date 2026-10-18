@@ -25,13 +25,16 @@ PROG_ZAPELNIENIA_DYSKU_KOSZ_PROC = 80
 # Automatyczne aktualizacje instalują poprawki bezpieczeństwa każdej nocy, więc dłuższe czekanie oznacza, że coś je zatrzymało.
 MAKS_WIEK_POPRAWEK_BEZPIECZENSTWA_S = 3 * 86400
 MAKS_WIEK_OCZEKUJACEGO_RESTARTU_S = 7 * 86400
-MAX_POWIADOMIEN = 5
+MAKS_POWIADOMIEN = 5
+MAX_POWIADOMIEN = MAKS_POWIADOMIEN  # alias do fali 3 (dawna nazwa)
 ODSWIEZANIE_POWIADOMIEN_S = 300
+# Monitoring sieci prywatnej odświeża plik co kilka minut; starszy wynik może być nieaktualny.
+MAKS_WIEK_WYNIKU_MONITORINGU_S = 600
 WZOR_POWIADOMIENIA = re.compile(r"awaria: (\S+) \(wynik: ([^)]*)\)")
 RADA_PAMIEC = "Zakończ zbędne procesy z listy Pamięć › Największe procesy albo nieużywane sesje Claude."
 RADA_PROCESOR = "Sprawdź Procesor › Najbardziej zajęte procesy. Jeśli to chwilowe zadanie, wystarczy poczekać."
 RADA_DYSK_OCZEKIWANIE = "Sprawdź, czy trwa duże kopiowanie albo kopia zapasowa. Jeśli nie, przejrzyj procesy czekające na dysk."
-RADA_TUNEL = "Serwery łączą się teraz zapasowo przez SSH. Sprawdź tunel danaco-vrack na obu serwerach."
+RADA_TUNEL = "Serwery łączą się teraz zapasowo przez SSH. Sprawdź tunel danaco-vrack na serwerach."
 RADA_MACIERZ = (
     "Sprawdź w obszarze Dyski › Macierze i dyski, który dysk wypadł z macierzy. Wymianę dysku i dołączenie go do macierzy wykonuje "
     "administrator na serwerze; do tego czasu zrób kopię ważnych danych."
@@ -44,8 +47,6 @@ RADY_PROCESOW = {
     "zatrzymane": "Wznów go w terminalu, w którym został wstrzymany, albo zakończ.",
 }
 
-
-
 # Komunikaty agenta Veeam po angielsku: w alarmie i e-mailu po polsku.
 BLEDY_KOPII = {"Snapshot overflow": "zabrakło miejsca na migawkę dysku w trakcie kopiowania"}
 # „The difference storage path [/ścieżka] not found”: katalog pamięci różnicowej (migawki) zniknął, np. po sprzątaniu pamięci podręcznej.
@@ -57,6 +58,7 @@ KODY_ZATRZYMANIA = (137, 143)
 def kontener_z_bledem(kontener: dict[str, Any]) -> bool:
     kod = kontener.get("kod_wyjscia")
     return kod not in (None, 0) and (kod not in KODY_ZATRZYMANIA or bool(kontener.get("oom")))
+
 
 def _nadrzedny(punkt: str, sciezka: str) -> bool:
     return sciezka == punkt or sciezka.startswith(punkt.rstrip("/") + "/")
@@ -175,22 +177,24 @@ class Zbieracz:
         if not pamiec or not pamiec.get("razem_b"):
             return
         dostepne_proc = 100.0 * pamiec["dostepne_b"] / pamiec["razem_b"]
-        poziom = _poziom(dostepne_proc, self.progi["pamiec_dostepna_proc"], odwrotnie=True)
-        if poziom:
-            self.dodaj(poziom, "pamiec", "dostepna", (
+        poziom_pamieci = _poziom(dostepne_proc, self.progi["pamiec_dostepna_proc"], odwrotnie=True)
+        if poziom_pamieci:
+            self.dodaj(poziom_pamieci, "pamiec", "dostepna", (
                 f"Zostało mało wolnej pamięci RAM: {_procent(dostepne_proc)} ({bajty_tekst(pamiec['dostepne_b'])}). Gdy się skończy, "
                 "system zacznie zamykać programy — sprawdź, co zajmuje pamięć, i zakończ zbędne procesy."
             ), rada=RADA_PAMIEC)
+        # Ruch wymiany to suma stron wczytywanych i zapisywanych na sekundę — tę samą sumę liczy strona (`pamiec.js`, `ruchWymiany`).
         wymiana = (pamiec.get("wymiana_we_na_s") or 0) + (pamiec.get("wymiana_wy_na_s") or 0)
-        poziom = _poziom(wymiana, self.progi["wymiana_strony_na_s"])
-        if poziom:
-            self.dodaj(poziom, "pamiec", "wymiana", (
+        poziom_wymiany = _poziom(wymiana, self.progi["wymiana_strony_na_s"])
+        if poziom_wymiany:
+            self.dodaj(poziom_wymiany, "pamiec", "wymiana", (
                 f"Brakuje pamięci RAM: system bez przerwy przenosi dane między pamięcią a dyskiem ({wymiana:.0f} stron na sekundę), "
                 "przez co serwer zwalnia. Sprawdź, który program zajmuje najwięcej pamięci, i zakończ zbędne procesy."
             ), rada=RADA_PAMIEC)
         if pamiec.get("swap_razem_b"):
+            # Zajęta pamięć zapasowa bez bieżącej wymiany to tylko informacja (ślad wcześniejszego braku pamięci); przy wymianie mówi o niej alarm wyżej.
             swap_proc = 100.0 * pamiec["swap_uzyte_b"] / pamiec["swap_razem_b"]
-            if _poziom(swap_proc, self.progi["swap_proc"]) and not poziom:
+            if _poziom(swap_proc, self.progi["swap_proc"]) and not poziom_wymiany:
                 self.dodaj(
                     "informacja", "pamiec", "swap",
                     f"Pamięć zapasowa na dysku (swap) jest zajęta w {_procent(swap_proc)} ({bajty_tekst(pamiec['swap_uzyte_b'])}), "
@@ -297,7 +301,11 @@ class Zbieracz:
     def procesy(self) -> None:
         procesy = _slownik(self.stan.get("procesy"))
         for zombie in procesy.get("zombie", []):
-            wiek = self.k.teraz_unix() - _czas(zombie.get("od"))
+            # Bez poprawnego czasu startu wiek byłby liczony od 1970 r.; taki wpis (inny format danych) nie dostaje alarmu (A03-29).
+            start = unix_z_iso(zombie.get("od"))
+            if start is None:
+                continue
+            wiek = self.k.teraz_unix() - start
             if wiek >= MIN_WIEK_ZOMBIE_S:
                 rodzic = (zombie.get("rodzic") or {}).get("nazwa")
                 self.dodaj(
@@ -379,7 +387,7 @@ class Zbieracz:
                     f"Monitoring sieci zgłasza problem: {sprawdzenie['nazwa']} — {sprawdzenie.get('szczegoly') or stan}.", sprawdzenie["nazwa"],
                     rada="Zobacz szczegóły sprawdzenia w obszarze Sieć.",
                 )
-        if monitoring and monitoring.get("wiek_s", 0) > 600:
+        if monitoring and monitoring.get("wiek_s", 0) > MAKS_WIEK_WYNIKU_MONITORINGU_S:
             self.dodaj(
                 "informacja", "siec", "monitoring-wiek", f"Monitoring sieci nie odświeżył wyników od {czas_trwania(monitoring['wiek_s'])}, więc mogą być nieaktualne.",
                 rada="Sprawdź, czy działa zadanie monitoringu sieci prywatnej.",
@@ -440,7 +448,7 @@ class Zbieracz:
             tekst += f" {powod}"
         self.dodaj(
             poziom, "sasiad", serwer, tekst, serwer, kontakt or iso(od),
-            rada="Sprawdź, czy drugi serwer działa i czy działa na nim usługa danaco-diagnostic.",
+            rada=f"Sprawdź, czy serwer {serwer} działa i czy działa na nim usługa danaco-diagnostic.",
         )
 
     def kosz(self) -> None:
@@ -546,8 +554,8 @@ class Zbieracz:
         for z in zadania.zadania_z_stanu(self.stan.get("zadania")):
             timer = z["zadanie"]
             if z.get("timer_awaria"):
-                self.dodaj("ostrzezenie", "zadanie", f"{timer}:timer", f"Timer zadania {zadania.nazwa_do_pokazania(timer)} przestał działać, więc zadanie nie uruchamia się samo.",
-                           timer, rada="Włącz zadanie jeszcze raz na jego stronie albo sprawdź w dzienniku, dlaczego timer się zatrzymał.")
+                self.dodaj("ostrzezenie", "zadanie", f"{timer}:timer", f"Harmonogram zadania {zadania.nazwa_do_pokazania(timer)} nie działa, więc zadanie nie uruchamia się samo.",
+                           timer, rada="Włącz zadanie jeszcze raz na jego stronie albo sprawdź w dzienniku, dlaczego jego harmonogram się zatrzymał.")
                 continue
             if not z.get("wlaczone"):
                 continue
@@ -649,7 +657,7 @@ class Zbieracz:
                         }
                 except (ValueError, KeyError):
                     continue
-            self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAX_POWIADOMIEN]
+            self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAKS_POWIADOMIEN]
         for wpis in self.pamiec.powiadomienia:
             rada = (
                 "Usługa działa ponownie. Jeśli to się powtarza, przyczynę pokaże dziennik usługi (jest na stronie usługi)."
