@@ -61,9 +61,19 @@ class OdczytAgentow(Podstawa):
     def test_trzy_konta_najnowsi_pierwsi_i_pomijanie_profilu(self) -> None:
         _agent(self.cache, 1, start="2026-10-14T01:00:00Z")
         _agent(self.cache, 1, konto="danaco-agent", start="2026-10-14T05:00:00Z")
-        _agent(self.cache, 1, konto="danaco-diagnostic", start="2026-10-14T03:00:00Z")
+        _agent(self.cache, 1, konto="danaco-diagnostic-agent", start="2026-10-14T03:00:00Z")
         (self.cache / "accounts" / "danaco-official" / "agenci-w-tle" / "profil-cli").mkdir()
-        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-agent", "danaco-diagnostic", "danaco-official"])
+        self.assertEqual([a["konto"] for a in orders.agenci(self.cache)], ["danaco-agent", "danaco-diagnostic-agent", "danaco-official"])
+
+    def test_dawna_nazwa_konta_asystenta_jest_tlumaczona_w_identyfikatorze_agenta(self) -> None:
+        self.assertEqual(orders.rozbierz_id_agenta(f"danaco-diagnostic:{SESJA}:2"), ("danaco-diagnostic-agent", SESJA, 2))
+        self.assertEqual(orders.rozbierz_id_agenta(f"danaco-diagnostic-agent:{SESJA}:2"), ("danaco-diagnostic-agent", SESJA, 2))
+        for zly in ("danaco-diagnostic-service:%s:2" % SESJA, "admin:%s:2" % SESJA):
+            with self.subTest(identyfikator=zly), self.assertRaises(orders.BladZlecen):
+                orders.rozbierz_id_agenta(zly)
+        # Agenci katalogu pod dawną nazwą nie są listowani: konta czyta się wyłącznie pod nowymi nazwami.
+        _agent(self.cache, 1, konto="danaco-diagnostic")
+        self.assertEqual(orders.agenci(self.cache), [])
 
     def test_sekrety_i_podpis_nadzorcy_sa_redagowane(self) -> None:
         _agent(self.cache, 1, zadanie="Użyj token=abcdef123456789 i sk-ant-abcdefghijklmnop123 oraz [Danaco Official Agent — w imieniu Danaco Official]", ostatni_krok="password: tajne12345")
@@ -127,6 +137,13 @@ class Zlecenia(Podstawa):
         self.assertEqual(z[0]["warunki"]["brak_postepu_tur"], 5)
         self.assertEqual(z[0]["agenci"], [f"danaco-official:{SESJA}:1"])
 
+    def test_eksport_pod_dawna_nazwa_konta_asystenta_laczy_sie_z_agentami_nowego_konta(self) -> None:
+        _agent(self.cache, 1, konto="danaco-diagnostic-agent")
+        _zapisz(self.cache / "system" / "work-orders" / "danaco-diagnostic-09ee9d16.json", {"version": 1, "order_id": "z-0200", "title": "Zlecenie asystenta", "state": "running"})
+        z = orders.zlecenia(self.cache, orders.agenci(self.cache))
+        self.assertEqual(len(z), 1)
+        self.assertEqual((z[0]["konto"], z[0]["zrodlo"], z[0]["agenci"]), ("danaco-diagnostic-agent", "work-orders", [f"danaco-diagnostic-agent:{SESJA}:1"]))
+
     def test_eksport_jako_lista_zlecen(self) -> None:
         _zapisz(self.cache / "system" / "work-orders" / "danaco-agent-aaaaaaaa.json", {"orders": [{"id": "a", "title": "A", "status": "paused"}, {"id": "b", "title": "B", "status": "done"}]})
         z = orders.zlecenia(self.cache, [])
@@ -161,6 +178,12 @@ class Sprawy(Podstawa):
         self.assertTrue(s[0]["otwarta"])
         self.assertFalse(s[1]["otwarta"])
         self.assertEqual((s[0]["sesja"], s[0]["konto"], s[0]["agent"]), ("09ee9d16", "danaco-official", "Kontroler"))
+
+    def test_sprawa_z_pliku_pod_dawna_nazwa_konta_asystenta_ma_nowa_nazwe(self) -> None:
+        _zapisz(self.cache / "system" / "work-decisions" / "danaco-diagnostic-09ee9d16.json", {"decisions": [{"id": "d9", "title": "Sprawa asystenta"}]})
+        _zapisz(self.cache / "system" / "work-decisions" / "danaco-diagnostic-agent-0a1b2c3d.json", {"decisions": [{"id": "d8", "title": "Nowsza sprawa"}]})
+        self.assertEqual(sorted((s["id"], s["konto"], s["sesja"]) for s in orders.sprawy(self.cache)),
+                         [("d8", "danaco-diagnostic-agent", "0a1b2c3d"), ("d9", "danaco-diagnostic-agent", "09ee9d16")])
 
     def test_sprawy_jako_lista_na_gorze_pliku_i_brak_katalogu(self) -> None:
         self.assertEqual(orders.sprawy(self.cache), [])

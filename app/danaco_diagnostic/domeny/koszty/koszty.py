@@ -1,6 +1,6 @@
 """Koszty i limity: zużycie kont modelu per sesja, agent, projekt, konto i dzień, limity z `limits.json` i alarmy 80 % / 100 %.
 
-Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-agent`, `danaco-diagnostic` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
+Źródła (tylko odczyt): transkrypty Code CLI kont `danaco-official`, `danaco-agent`, `danaco-diagnostic-agent` (sesje główne, podagenci `subagents/agent-*.jsonl` i profile agentów
 w tle), `agent.json` agentów w tle (`koszt_usd`, `budget_usd`), `danaco-cache/system/model-accounts/state.json` (konta modelu: zużycie w oknie 5 h i 7 dni, odnowienia)
 oraz sprawy do rozstrzygnięcia z `danaco-cache/system/work-decisions/` (sprawa `l1` po przekroczeniu limitu). Koszt liczy się z `usage` każdej odpowiedzi modelu
 dokładnie raz: wpisy asystenta o tym samym `message.id` to bloki jednej odpowiedzi (wpis z największym `output_tokens`); bez tego koszt rośnie o ok. 26 %.
@@ -26,11 +26,11 @@ from typing import Any
 from ...kontekst import iso, unix_z_iso
 from ...pliki import zapisz_atomowo
 
-# Wartości wpisane na stałe: korzeń serwera z nazwy hosta i konta z transkryptami Code CLI (bez `danaco-diagnostic-agent` do decyzji właściciela).
-# Do przeniesienia do ustawień w następnej iteracji (D-56).
+# Wartości wpisane na stałe: korzeń serwera z nazwy hosta i konta z transkryptami Code CLI (katalog konta nazywa się tak jak użytkownik; asystent panelu to
+# `danaco-diagnostic-agent`). Do przeniesienia do ustawień w następnej iteracji (D-56).
 SERWER = socket.gethostname().split(".")[0]
 KORZEN_SERWERA = Path("/") / SERWER
-KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-agent", "danaco-diagnostic")
+KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-agent", "danaco-diagnostic-agent")
 SCIEZKA_CENNIKA = "danaco-server-config/hooks/work-mode/cost-rates.json"
 PROG_OSTRZEZENIA = 0.8
 # Konto modelu z oknem 5 h albo 7 dni wykorzystanym w co najmniej 95 % nie liczy się jako wolne (brak zapasu na nową pracę).

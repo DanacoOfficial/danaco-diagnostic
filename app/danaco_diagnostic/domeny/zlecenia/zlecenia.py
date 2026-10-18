@@ -1,7 +1,7 @@
 """Centrum zleceń agentów: odczyt stanu programu zespołu agentów (część A) i wywołania jego funkcji z panelu.
 
 Źródła (tylko odczyt, usługa panelu czyta jako root; ACL grupy `danaco-official` daje ten sam dostęp kontom ludzi):
-- agenci w tle: `<cache>/accounts/<danaco-official|danaco-agent|danaco-diagnostic>/agenci-w-tle/<sesja>/<nr>/agent.json` (stan, tury, `koszt_usd`, `budget_usd`, `konto_modelu`,
+- agenci w tle: `<cache>/accounts/<danaco-official|danaco-agent|danaco-diagnostic-agent>/agenci-w-tle/<sesja>/<nr>/agent.json` (stan, tury, `koszt_usd`, `budget_usd`, `konto_modelu`,
   ostatni krok) i `przebieg.jsonl` (ogon podglądu, sekrety zredagowane);
 - zlecenia zespołów: `<cache>/system/work-orders/*.json` (nazwa pliku `<konto>-<sesja8>.json`; format v1 czytany tolerancyjnie, klucze angielskie); gdy program zespołu jeszcze nie eksportuje
   zleceń, zespół to agenci jednej sesji (źródło `agenci`);
@@ -27,11 +27,14 @@ from typing import Any
 from ...kontekst import iso, unix_z_iso
 from ...pliki import zapisz_atomowo
 
-# Wartości wpisane na stałe: korzeń serwera z nazwy hosta, katalog pamięci podręcznej i konta z agentami w tle (bez `danaco-diagnostic-agent` do decyzji
-# właściciela). Do przeniesienia do ustawień w następnej iteracji (D-56).
+# Wartości wpisane na stałe: korzeń serwera z nazwy hosta, katalog pamięci podręcznej i konta z agentami w tle (katalog konta nazywa się tak jak użytkownik;
+# asystent panelu to `danaco-diagnostic-agent`). Do przeniesienia do ustawień w następnej iteracji (D-56).
 SERWER = socket.gethostname().split(".")[0]
 CACHE = Path("/") / SERWER / "danaco-cache"
-KONTA = ("danaco-official", "danaco-agent", "danaco-diagnostic")
+KONTA = ("danaco-official", "danaco-agent", "danaco-diagnostic-agent")
+# Dawna nazwa konta asystenta panelu: identyfikatory agentów i nazwy plików zleceń zapisane pod nią są nadal odczytywane i tłumaczone na nową nazwę;
+# nowe wpisy powstają pod nową (tymczasowo, do czasu zmiany nazw w danych programu zespołu).
+DAWNE_NAZWY_KONT = {"danaco-diagnostic": "danaco-diagnostic-agent"}
 LIMIT_AGENTOW_NA_SESJE = 8
 MAKS_AGENTOW = 300
 MAKS_ZLECEN = 60
@@ -50,9 +53,9 @@ STANY_ZLECEN_NAZWY = {"pracuje": "Pracuje", "wstrzymane": "Wstrzymane", "czeka":
 STANY_SPRAW_ZAMKNIETE = ("resolved", "closed", "accepted", "rejected", "done", "rozstrzygnieta", "zamknieta")
 TYPY_AGENTOW = ("ogolny", "rozpoznanie", "wykonawca", "planowanie", "weryfikator")
 WYSILKI = ("low", "medium", "high")  # wartości pola `effort` zlecenia (klucze angielskie programu zespołu, kontrakt §8)
-WZOR_AGENTA = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic):([A-Za-z0-9_.-]{1,120}):([0-9]{1,4})$")
+WZOR_AGENTA = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic-agent|danaco-diagnostic):([A-Za-z0-9_.-]{1,120}):([0-9]{1,4})$")
 WZOR_ZLECENIA = re.compile(r"^[A-Za-z0-9_.:-]{1,160}$")
-WZOR_PLIKU_ZLECEN = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic)-([A-Za-z0-9_.]{1,40})$")
+WZOR_PLIKU_ZLECEN = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic-agent|danaco-diagnostic)-([A-Za-z0-9_.]{1,40})$")
 SEKRETY = (
     re.compile(r"sk-[A-Za-z0-9_-]{16,}"),
     re.compile(r"(?i)(bearer|token|password|passwd|hasło|haslo|secret|api[_-]?key|authorization)(\s*[=:]\s*|\s+)[^\s\"',;]{6,}"),
@@ -140,6 +143,11 @@ def liczba(wartosc: Any, domyslna: float = 0.0) -> float:
     return float(wartosc) if isinstance(wartosc, (int, float)) and not isinstance(wartosc, bool) else domyslna
 
 
+def nazwa_konta(konto: str) -> str:
+    """Aktualna nazwa katalogu konta: dawna nazwa konta asystenta panelu jest tłumaczona na nową, pozostałe wracają bez zmian."""
+    return DAWNE_NAZWY_KONT.get(konto, konto)
+
+
 def katalog_agentow(cache: Path, konto: str) -> Path:
     return cache / "accounts" / konto / "agenci-w-tle"
 
@@ -152,7 +160,7 @@ def rozbierz_id_agenta(identyfikator: Any) -> tuple[str, str, int]:
     trafienie = WZOR_AGENTA.match(identyfikator) if isinstance(identyfikator, str) else None
     if trafienie is None or ".." in trafienie.group(2) or trafienie.group(2).startswith("."):
         raise BladZlecen("zle-zadanie", "Identyfikator agenta ma postać konto:sesja:numer.")
-    return trafienie.group(1), trafienie.group(2), int(trafienie.group(3))
+    return nazwa_konta(trafienie.group(1)), trafienie.group(2), int(trafienie.group(3))
 
 
 def _agent(konto: str, sesja: str, nr: int, katalog: Path, teraz: float) -> dict[str, Any] | None:
@@ -260,7 +268,7 @@ def zlecenia(cache: Path, lista_agentow: list[dict[str, Any]]) -> list[dict[str,
         for p in pozycje:
             if not isinstance(p, dict):
                 continue
-            konto = nazwa.group(1) if nazwa else str(p.get("account") or "")
+            konto = nazwa_konta(nazwa.group(1) if nazwa else str(p.get("account") or ""))
             sesja8 = nazwa.group(2) if nazwa else str(p.get("session") or "")[:8]
             czlonkowie = [a for a in lista_agentow if a["konto"] == konto and sesja8 and a["sesja"].startswith(sesja8)]
             if p.get("order_id") or p.get("id"):
@@ -304,7 +312,7 @@ def sprawy(cache: Path) -> list[dict[str, Any]]:
             stan = str(p.get("status") or p.get("state") or "otwarta").lower()
             utworzono = p.get("created_at") if isinstance(p.get("created_at"), (str, int, float)) else None
             wynik.append({
-                "id": czysc(p.get("id"), 60) or plik.stem, "plik": plik.name[:80], "konto": nazwa.group(1) if nazwa else None, "sesja": nazwa.group(2) if nazwa else czysc(p.get("session"), 40) or None,
+                "id": czysc(p.get("id"), 60) or plik.stem, "plik": plik.name[:80], "konto": nazwa_konta(nazwa.group(1)) if nazwa else None, "sesja": nazwa.group(2) if nazwa else czysc(p.get("session"), 40) or None,
                 "tytul": czysc(p.get("title") or p.get("summary") or "Sprawa do rozstrzygnięcia", 200), "tresc": czysc(p.get("body") or p.get("question") or p.get("text"), 600),
                 "rodzaj": czysc(p.get("kind") or p.get("type"), 30) or None, "agent": czysc(p.get("agent") or p.get("role"), 60) or None, "stan": czysc(stan, 30),
                 "otwarta": stan not in STANY_SPRAW_ZAMKNIETE, "utworzono": utworzono,
