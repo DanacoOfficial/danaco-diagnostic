@@ -651,10 +651,10 @@ class PakietKarty(unittest.TestCase):
 
 class WylacznikAutowylaczenie(Podstawa):
     def test_wylacznik_zapisuje_stan_i_czytamy_go_z_powrotem(self) -> None:
-        dane = config_hooks.ustaw_wylacznik_awaryjny(True, "panel", 1_700_000_000.0)
+        dane = config_hooks.wlacz_wylacznik_awaryjny(True, "panel", 1_700_000_000.0)
         self.assertEqual(dane, {"active": True, "since": "2023-11-14T22:13:20Z", "by": "panel"})
         self.assertEqual(config_hooks.stan_wykonania(self.u)["kill_switch"], {"active": True, "since": "2023-11-14T22:13:20Z", "by": "panel"})
-        config_hooks.ustaw_wylacznik_awaryjny(False, "panel", 1_700_000_100.0)
+        config_hooks.wlacz_wylacznik_awaryjny(False, "panel", 1_700_000_100.0)
         self.assertFalse(config_hooks.stan_wykonania(self.u)["kill_switch"]["active"])
         self.assertEqual(oct((self.stan / "kill-switch.json").stat().st_mode & 0o777), "0o644")
 

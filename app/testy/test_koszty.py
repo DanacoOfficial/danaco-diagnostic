@@ -391,7 +391,7 @@ class KontaModelu(unittest.TestCase):
         sciezka.write_text(json.dumps(self.STAN if stan is None else stan), encoding="utf-8")
         return sciezka
 
-    def test_pieć_kart_z_tymi_samymi_procentami_co_state_json(self) -> None:
+    def test_piec_kart_z_tymi_samymi_procentami_co_state_json(self) -> None:
         wynik = costs.konta_modelu(self.plik(), TERAZ)
         self.assertEqual([k["id"] for k in wynik["konta"]], [f"konto-{n}" for n in range(1, 6)])
         k3 = wynik["konta"][2]

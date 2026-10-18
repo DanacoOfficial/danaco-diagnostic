@@ -489,8 +489,13 @@ def propozycja_wymaga_hasla(u: Ustawienia, propozycja: dict[str, Any]) -> bool:
 
 
 def adapter_cli(k: Kontekst, u: Ustawienia) -> AdapterRegul:
-    """Domyślny adapter programu reguł (CLI `hook_rules.py`); funkcje poniżej przyjmują adapter parametrem, więc testy podają atrapę bez podmiany modułu."""
+    """Domyślny adapter programu reguł: wywołanie CLI `hook_rules.py` z repozytorium konfiguracji."""
     return AdapterRegulCli(k, u)
+
+
+def utworz_adapter(k: Kontekst, u: Ustawienia, adapter: AdapterRegul | None = None) -> AdapterRegul:
+    """Adapter podany parametrem (testy podają atrapę bez podmiany modułu) albo domyślny adapter CLI."""
+    return adapter or adapter_cli(k, u)
 
 
 MAKS_OPERACJI = 50
@@ -555,7 +560,7 @@ def ocen(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: AdapterRe
     stan_programu: dict[str, Any] = {"dostepny": True, "powod": None}
     if not bledy:
         try:
-            wynik = (adapter or adapter_cli(k, u)).validate(nowy)
+            wynik = utworz_adapter(k, u, adapter).validate(nowy)
             bledy += [{"rule": str(b.get("rule") or ""), "path": str(b.get("path") or ""), "message": str(b.get("message") or "")} for b in wynik.get("errors", []) if isinstance(b, dict)]
             ostrzezenia += [str(w) for w in wynik.get("warnings", [])]
         except BladAkcji as blad:
@@ -721,7 +726,7 @@ def proba(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: AdapterR
         if bledy:
             raise BladAkcji("walidacja-nieudana", "Reguła z formularza nie przechodzi schematu: " + "; ".join(f"{b['path']}: {b['message']}" for b in bledy[:3]))
     zdarzenie = _sprawdz_zdarzenie(u, zadanie.get("event"))
-    return {"ok": True, **(adapter or adapter_cli(k, u)).trial(dokument, regula, rid, zdarzenie)}
+    return {"ok": True, **utworz_adapter(k, u, adapter).trial(dokument, regula, rid, zdarzenie)}
 
 
 def proba_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: AdapterRegul | None = None) -> dict[str, Any]:
@@ -729,12 +734,12 @@ def proba_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: Adap
     regula, rid = _regula_proby(zadanie, wczytaj_dokument(u))
     if regula is None:
         regula = next(r for r in wczytaj_dokument(u).get("rules", []) if r.get("id") == rid)
-    return {"id": (adapter or adapter_cli(k, u)).trial_24h_start(regula)}
+    return {"id": utworz_adapter(k, u, adapter).trial_24h_start(regula)}
 
 
 def wynik_proby_24h(k: Kontekst, u: Ustawienia, identyfikator: Any, adapter: AdapterRegul | None = None) -> dict[str, Any]:
     """Wynik próby 24 h z zredagowanymi fragmentami; `done: False`, dopóki zadanie ma czas, a po limicie `done: True` z błędem (adapter)."""
-    wynik = (adapter or adapter_cli(k, u)).trial_24h_result(identyfikator)
+    wynik = utworz_adapter(k, u, adapter).trial_24h_result(identyfikator)
     for pozycja in wynik.get("items", []):
         if isinstance(pozycja, dict) and isinstance(pozycja.get("fragment"), str):
             pozycja["fragment"] = WZORZEC_SEKRETU.sub("[ukryto]", pozycja["fragment"])[:MAKS_FRAGMENTU]
@@ -743,14 +748,15 @@ def wynik_proby_24h(k: Kontekst, u: Ustawienia, identyfikator: Any, adapter: Ada
 
 def sprzatnij_proby(k: Kontekst, u: Ustawienia, adapter: AdapterRegul | None = None) -> int:
     """Usuwa pliki prób 24 h (wejścia i wyniki) starsze niż doba; do wywołania z wątku okresowego usługi Danaco Config. Zwraca liczbę usuniętych plików."""
-    return (adapter or adapter_cli(k, u)).sprzatnij()
+    return utworz_adapter(k, u, adapter).sprzatnij()
 
 
 # --- wyłącznik awaryjny i wznowienie reguły ----------------------------------------------------------------------------------------
 
 
-def ustaw_wylacznik_awaryjny(aktywny: bool, kto: str, teraz: float, katalog: Path | None = None) -> dict[str, Any]:
-    """Zapis `kill-switch.json` (wyłącznik awaryjny): gdy aktywny, program reguł zwraca pusty wynik, a stałe zabezpieczenia działają dalej. Plik zapisuje tylko usługa panelu."""
+def wlacz_wylacznik_awaryjny(aktywny: bool, kto: str, teraz: float, katalog: Path | None = None) -> dict[str, Any]:
+    """Włącza (`aktywny`) albo zwalnia wyłącznik awaryjny reguł zapisem `kill-switch.json`: dopóki jest aktywny, program reguł zwraca pusty wynik, a stałe zabezpieczenia
+    działają dalej. Plik zapisuje tylko usługa panelu."""
     plik = (katalog or KATALOG_STANU) / "kill-switch.json"
     dane = {"active": aktywny, "since": iso(teraz), "by": kto}
     try:

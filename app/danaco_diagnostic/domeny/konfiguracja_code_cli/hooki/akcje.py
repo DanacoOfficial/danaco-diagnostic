@@ -57,7 +57,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     serwer = ustawienia.serwer
     if akcja == WYLACZNIK_AWARYJNY:
         aktywny = cel["stan"] == "on"
-        dane = reguly.ustaw_wylacznik_awaryjny(aktywny, "panel", k.teraz_unix())
+        dane = reguly.wlacz_wylacznik_awaryjny(aktywny, "panel", k.teraz_unix())
         komunikat = (f"Reguły hooków na serwerze {serwer} są wyłączone wyłącznikiem awaryjnym." if aktywny else f"Reguły hooków na serwerze {serwer} działają ponownie.")
         return {"komunikat": komunikat, "szczegoly": {"serwer": serwer, "active": dane["active"], "since": dane["since"]}}
     if not reguly.wznow_regule(cel["regula"]):

@@ -42,7 +42,7 @@ class TestPrzegladuPliku(PodstawaKodu):
                 znaleziska = ck.przejrzyj_plik(self.plik(f"p/{kategoria.strip()}{rozszerzenie}", linia + "\n"))
                 self.assertEqual([k for _, k, _ in znaleziska], [kategoria.strip()])
 
-    def test_nazwa_flagi_instrukcji_bez_dosłownej_tresci_nie_jest_trescia(self) -> None:
+    def test_nazwa_flagi_instrukcji_bez_doslownej_tresci_nie_jest_trescia(self) -> None:
         """Lista nazw flag, flaga ze zmienną (treść z konfiguracji) i opis flagi w HTML to nie instrukcja zaszyta w kodzie."""
         przypadki = {
             "lista.py": 'FLAGI = {"--system-prompt", "--append-system-prompt", "--agents"}\n',
@@ -54,7 +54,7 @@ class TestPrzegladuPliku(PodstawaKodu):
             with self.subTest(plik=nazwa):
                 self.assertEqual(ck.przejrzyj_plik(self.plik(f"p/{nazwa}", "# system_prompt\n" + tresc)), [])
 
-    def test_flaga_z_dosłowną_trescia_i_stala_system_to_tresc(self) -> None:
+    def test_flaga_z_doslowna_trescia_i_stala_system_to_tresc(self) -> None:
         tresc = '# system_prompt\nargs += ["--append-system-prompt", "Jesteś asystentem prawnym, odpowiadaj krótko"]\n'
         self.assertEqual([k for _, k, _ in ck.przejrzyj_plik(self.plik("p/a.py", tresc))], ["prompt"])
         tresc = '# system_prompt\ncmd = [BIN, "-p", q, "--append-system-prompt", SYSTEM]\nSYSTEM = (\n    "Jesteś Asystentem Danaco LEX"\n)\n'
