@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config_git, config_rejestr
-from .config_git import czlon_katalogu, PLIKI_NOWEGO_UKLADU, wersja_sciezki
+from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_NOWY, czlon_katalogu, wersja_sciezki
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
@@ -189,21 +189,12 @@ def sprawdz_tresc(tresc: Any, co: str) -> str:
 
 
 def miejsca_nowego_ukladu(u: Ustawienia) -> dict[str, dict[str, dict[str, Any]]]:
-    """Miejsca nowego układu: `{projekt/miejsce: pliki}` (dziewięć plików JSON, brak pliku = `{}`); miejsca z nieczytelnymi plikami są pomijane."""
+    """Miejsca nowego układu: `{projekt/miejsce: pliki}` (dziewięć plików JSON, brak pliku = `{}`); miejsca z nieczytelnymi plikami są pomijane.
+    Lista miejsc i ich identyfikatory pochodzą z rejestru (`config_rejestr.katalogi_miejsc_nowego_ukladu`), więc projekt `danaco-official`
+    ma tu ten sam identyfikator co w rejestrze i w `danaco-code-cli render`."""
     wynik: dict[str, dict[str, dict[str, Any]]] = {}
-    for plik in sorted(u.danaco_config.repozytorium.glob("danaco-*-config/*/profile.json")):
-        projekt = plik.parent.parent.name.removeprefix("danaco-").removesuffix("-config")
-        if plik.is_symlink() or not WZOR_NAZWY.match(projekt) or not WZOR_NAZWY.match(plik.parent.name):
-            continue
-        pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(plik.parent, "nowy")
-        if not bledy:
-            wynik[f"{projekt}/{plik.parent.name}"] = pliki
-    # Układ kont (`danaco-users-config/<konto>-config`): identyfikator z pola `miejsce`; konto ma pierwszeństwo przed dawnym katalogiem projektu.
-    for identyfikator, katalog in config_git.odswiez_konta(u.danaco_config.korzen).items():
-        sciezka = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog
-        if (sciezka / "profile.json").is_symlink():
-            continue
-        pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(sciezka, "nowy")
+    for identyfikator, (katalog, _) in config_rejestr.katalogi_miejsc_nowego_ukladu(u).items():
+        pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(katalog, UKLAD_NOWY)
         if not bledy:
             wynik[identyfikator] = pliki
     return wynik

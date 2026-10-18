@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import config_instrukcje, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis
+from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 
@@ -78,10 +78,43 @@ class PodstawaInstrukcji(unittest.TestCase):
                     config_instrukcje._sprawdz_blok_w_liscie(None, zla)
 
 
+class MiejsceProjektuDanacoOfficial(unittest.TestCase):
+    """A05-01: edytory zasobów rozpoznają miejsce projektu `danaco-official` (katalog `danaco-official-config`) pod identyfikatorem z rejestru."""
+
+    def setUp(self) -> None:
+        self._katalog = tempfile.TemporaryDirectory()
+        korzen = Path(self._katalog.name)
+        miejsce = korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja"
+        miejsce.mkdir(parents=True)
+        (miejsce / "profile.json").write_text(json.dumps({"nazwa": "Sesja z aplikacji", "konto": "admin", "serwery": ["danaco-nexus"]}), encoding="utf-8")
+        (miejsce / "instrukcja.json").write_text(json.dumps({"podstawa": "danaco-system-prompt-config/danaco-official/admin-aplikacja/instrukcja.md", "bloki": []}), encoding="utf-8")
+        (miejsce / "narzedzia.json").write_text(json.dumps({"mcp": ["mcp__danaco-programs"]}), encoding="utf-8")
+        self.u = SimpleNamespace(serwer="danaco-nexus", danaco_config=SimpleNamespace(korzen=korzen, repozytorium=korzen / "danaco-code-cli-config", magazyn=korzen / "magazyn", program=korzen / "danaco-code-cli"))
+        # Kontekst bez programu `danaco-code-cli`: lista narzędzi serwerów MCP wraca z nazw użytych w miejscach.
+        self.k = SimpleNamespace(uruchom=lambda argv, limit_s: (1, "brak programu"))
+        self._wersja = mock.patch.object(config_zakres, "wersja_plikow", return_value="baza-1")
+        self._wersja.start()
+
+    def tearDown(self) -> None:
+        self._wersja.stop()
+        self._katalog.cleanup()
+
+    def test_instrukcja_i_narzedzia_miejsca_danaco_official_sa_dostepne(self) -> None:
+        instrukcja = config_instrukcje.odczytaj_instrukcje(self.u, "danaco-official/admin-aplikacja")
+        self.assertEqual((instrukcja["id"], instrukcja["projekt"], instrukcja["miejsce"]), ("danaco-official/admin-aplikacja", "danaco-official", "admin-aplikacja"))
+        self.assertEqual(instrukcja["podstawa_zapis"], "danaco-system-prompt-config/danaco-official/admin-aplikacja/instrukcja.md")
+        with self.assertRaises(BladAkcji) as blad:
+            config_instrukcje.odczytaj_instrukcje(self.u, "official/admin-aplikacja")
+        self.assertEqual(blad.exception.kod, "cel-zmienil-sie")
+        self.assertEqual(config_instrukcje.uzycie_plikow(self.u)["danaco-code-cli-config/profile/zmienne-wspolne.json"], ["danaco-official/admin-aplikacja"])
+        self.assertEqual(config_mcp.odczytaj_mcp(self.k, self.u, "danaco-official/admin-aplikacja")["mcp"], ["mcp__danaco-programs"])
+        self.assertEqual(config_nowe_miejsce.lista_szablonow(self.u)["projekty"], ["danaco-official"])
+        self.assertEqual(config_polityka._miejsca_polityki(self.u, "danaco-nexus"), [])
+
+
 class RejestrSerwerowMcp(unittest.TestCase):
     def test_czyta_servers_tsv_z_katalogu_serwerow_mcp(self) -> None:
         """Rejestr nazywa się `servers.tsv` (tak jak w składaniu); dawna nazwa `serwery.tsv` dawała pustą listę i odrzucanie narzędzi MCP w oknie."""
-        from danaco_diagnostic import config_mcp
         with tempfile.TemporaryDirectory() as katalog:
             korzen = Path(katalog)
             (korzen / "danaco-mcp-programs-config").mkdir()

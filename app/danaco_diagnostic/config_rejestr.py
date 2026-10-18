@@ -158,7 +158,8 @@ def wczytaj_miejsce_nowe(plik: Path, identyfikator: str | None = None) -> dict[s
     }
 
 
-def wczytaj_miejsce(u: Ustawienia, plik: Path) -> dict[str, Any]:
+def wczytaj_miejsce(plik: Path) -> dict[str, Any]:
+    """Miejsce w układzie dawnym (`danaco-<projekt>/<miejsce>/profile.json` i sekcje `tresc/*.md`)."""
     projekt = projekt_z_katalogu(plik.parent.parent.name)
     nazwa = plik.parent.name
     wpis: dict[str, Any] = {"id": f"{projekt}/{nazwa}", "projekt": projekt, "miejsce": nazwa, "uklad": UKLAD_DAWNY, "pola": None, "blad": None,
@@ -193,6 +194,25 @@ def wczytaj_wyjatki(u: Ustawienia) -> list[dict[str, Any]]:
     return wynik
 
 
+def katalogi_miejsc_nowego_ukladu(u: Ustawienia) -> dict[str, tuple[Path, str | None]]:
+    """Jedyne źródło listy miejsc nowego układu: identyfikator `projekt/miejsce` → (katalog miejsca, katalog konta względem
+    `danaco-users-config` albo `None`). Układ kont (`danaco-users-config/<konto>-config`, identyfikator z pola `miejsce` w `profile.json`)
+    ma pierwszeństwo przed układem projektów (`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`), w którym projekt wynika z nazwy
+    katalogu przez `projekt_z_katalogu` (`danaco-official-config` → `danaco-official`, a nie `official`). Dowiązania i nazwy spoza wzoru są pomijane.
+    Korzystają z niego `wczytaj_rejestr` i `config_zakres.miejsca_nowego_ukladu`, więc rejestr, edytory zasobów i składanie mówią o tych samych miejscach."""
+    korzen = u.danaco_config.korzen
+    wynik: dict[str, tuple[Path, str | None]] = {}
+    for identyfikator, katalog in config_git.odswiez_konta(korzen).items():
+        sciezka = korzen / config_git.KATALOG_KONT / katalog
+        if not (sciezka / "profile.json").is_symlink():
+            wynik[identyfikator] = (sciezka, katalog)
+    for plik in sorted(u.danaco_config.repozytorium.glob("danaco-*-config/*/profile.json")):
+        projekt = projekt_z_katalogu(plik.parent.parent.name)
+        if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():
+            wynik.setdefault(f"{projekt}/{plik.parent.name}", (plik.parent, None))
+    return wynik
+
+
 def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
     """Wszystkie pliki miejsc repozytorium i wyjątki; brak repozytorium daje pusty rejestr z opisem błędu."""
     repozytorium = u.danaco_config.repozytorium
@@ -200,23 +220,17 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
         return Rejestr(blad=f"Brak repozytorium konfiguracji Code CLI: {repozytorium}.")
     rejestr = Rejestr(wyjatki=wczytaj_wyjatki(u))
     nowe: dict[str, dict[str, Any]] = {}
-    for identyfikator, katalog in config_git.odswiez_konta(u.danaco_config.korzen).items():
-        plik = u.danaco_config.korzen / config_git.KATALOG_KONT / katalog / "profile.json"
-        if not plik.is_symlink():
-            wpis = wczytaj_miejsce_nowe(plik, identyfikator)
-            wpis["konto_katalog"] = f"{config_git.KATALOG_KONT}/{katalog}"
-            nowe[wpis["id"]] = wpis
-    for plik in sorted(repozytorium.glob("danaco-*-config/*/profile.json")):
-        projekt = projekt_z_katalogu(plik.parent.parent.name)
-        if NAZWA.match(plik.parent.name) and NAZWA.match(projekt) and not plik.is_symlink():
-            wpis = wczytaj_miejsce_nowe(plik)
-            nowe.setdefault(wpis["id"], wpis)
+    for identyfikator, (katalog, konto) in katalogi_miejsc_nowego_ukladu(u).items():
+        wpis = wczytaj_miejsce_nowe(katalog / "profile.json", identyfikator)
+        if konto:
+            wpis["konto_katalog"] = f"{config_git.KATALOG_KONT}/{konto}"
+        nowe[identyfikator] = wpis
     miejsca: dict[str, dict[str, Any]] = {}
     for plik in sorted(repozytorium.glob("danaco-*/*/profile.json")):
         projekt_dir = plik.parent.parent.name
         if projekt_dir.endswith("-config") or not (NAZWA.match(plik.parent.name) and NAZWA.match(projekt_dir.removeprefix("danaco-"))):
             continue
-        wpis = wczytaj_miejsce(u, plik)
+        wpis = wczytaj_miejsce(plik)
         miejsca[wpis["id"]] = wpis
     # Miejsce przeniesione do nowego układu, którego dawny katalog jeszcze istnieje: obowiązuje nowy.
     miejsca.update(nowe)

@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from danaco_diagnostic import config_git, config_rejestr, config_zakres
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 
 class UkladKont(unittest.TestCase):
@@ -27,6 +28,10 @@ class UkladKont(unittest.TestCase):
         projekt = self.korzen / "danaco-code-cli-config" / "danaco-pilot-config" / "hub"
         projekt.mkdir(parents=True)
         (projekt / "profile.json").write_text(json.dumps({"nazwa": "Hub", "konto": "danaco-harvey-agent"}), encoding="utf-8")
+        # Projekt z przedrostkiem `danaco-` w nazwie: katalog `danaco-official-config`, identyfikator `danaco-official/<miejsce>` (nie `official/<miejsce>`).
+        oficjalny = self.korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja"
+        oficjalny.mkdir(parents=True)
+        (oficjalny / "profile.json").write_text(json.dumps({"nazwa": "Sesja z aplikacji", "konto": "admin"}), encoding="utf-8")
         self.u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen, repozytorium=self.korzen / "danaco-code-cli-config"))
         config_git.odswiez_konta(self.korzen)
 
@@ -59,10 +64,10 @@ class UkladKont(unittest.TestCase):
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
         # Kopie w źródłach konta są dozwolone przy każdym rodzaju zmiany (panel dopisuje brakujące), inne pliki konta — nie.
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-code-cli-config/skills/x/SKILL.md")
-        with self.assertRaises(Exception):
-            config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/inny.json")
-        with self.assertRaises(Exception):
-            config_zakres.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/sources/../x")
+        for rodzaj, sciezka in (("instrukcja", "danaco-users-config/danaco-lynx-agent-config/inny.json"), ("mcp", "danaco-users-config/danaco-lynx-agent-config/sources/../x")):
+            with self.assertRaises(BladAkcji, msg=sciezka) as blad:
+                config_zakres.sprawdz_sciezke(rodzaj, sciezka)
+            self.assertEqual(blad.exception.kod, "cel-niedozwolony")
 
     def test_pliki_zrodel_konta_w_zapisie_i_cofaniu(self) -> None:
         self.assertTrue(config_git.plik_dozwolony(config_git.UKLAD_NOWY, "sources/danaco-code-cli-config/skills/x/SKILL.md"))
@@ -70,6 +75,18 @@ class UkladKont(unittest.TestCase):
         self.assertFalse(config_git.plik_dozwolony(config_git.UKLAD_DAWNY, "sources/x"))
         self.assertTrue(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "sources/a/b.md"))
         self.assertFalse(config_git.usuwalny_przy_cofnieciu(config_git.UKLAD_NOWY, "profile.json"))
+
+    def test_miejsca_nowego_ukladu_maja_identyfikatory_rejestru(self) -> None:
+        """A05-01: układ projektów i układ kont w jednej liście; projekt `danaco-official` nie traci przedrostka, a konto ma pierwszeństwo przed katalogiem projektu."""
+        katalogi = config_rejestr.katalogi_miejsc_nowego_ukladu(self.u)
+        self.assertEqual(sorted(katalogi), ["danaco-official/admin-aplikacja", "lynx/ai", "nexus/agent", "nexus/tlumacz", "pilot/hub"])
+        self.assertEqual(katalogi["danaco-official/admin-aplikacja"], (self.korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja", None))
+        self.assertEqual(katalogi["nexus/agent"][1], "danaco-nexus-agent-config/agent")
+        miejsca = config_zakres.miejsca_nowego_ukladu(self.u)
+        self.assertEqual(sorted(miejsca), sorted(katalogi))
+        self.assertEqual(miejsca["danaco-official/admin-aplikacja"]["profile.json"]["nazwa"], "Sesja z aplikacji")
+        self.assertNotIn("official/admin-aplikacja", miejsca)
+        self.assertEqual(sorted(config_rejestr.wczytaj_rejestr(self.u).miejsca), sorted(katalogi))
 
     def test_zakres_dopuszcza_pliki_konta(self) -> None:
         config_zakres.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/narzedzia.json")

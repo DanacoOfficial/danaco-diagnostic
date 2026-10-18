@@ -40,6 +40,18 @@ class TestWczytania(PodstawaRejestru):
     def test_tresc_sekcji_pomija_szkielet(self) -> None:
         self.assertEqual(cr.tresc_sekcji("# Tytuł\n\n> opis\n\nTreść\n> cytat\nDruga\n"), "Treść\nDruga")
 
+    def test_projekt_z_przedrostkiem_danaco_w_nowym_ukladzie(self) -> None:
+        """A05-01: miejsce z `danaco-official-config/` ma w rejestrze identyfikator `danaco-official/<miejsce>` i ten sam identyfikator w liście miejsc nowego układu."""
+        from danaco_diagnostic import config_zakres
+
+        zapisz_json(self.korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja" / "profile.json", {"nazwa": "Sesja z aplikacji", "konto": "admin"})
+        rejestr = cr.wczytaj_rejestr(self.u)
+        self.assertIn("danaco-official/admin-aplikacja", rejestr.miejsca)
+        self.assertNotIn("official/admin-aplikacja", rejestr.miejsca)
+        wpis = rejestr.miejsca["danaco-official/admin-aplikacja"]
+        self.assertEqual((wpis["projekt"], wpis["miejsce"], wpis["uklad"]), ("danaco-official", "admin-aplikacja", "nowy"))
+        self.assertEqual(list(config_zakres.miejsca_nowego_ukladu(self.u)), ["danaco-official/admin-aplikacja"])
+
     def test_katalogi_o_niepoprawnej_nazwie_sa_pomijane(self) -> None:
         zle = self.korzen / "danaco-code-cli-config" / "danaco-Zly" / "miejsce" / "profile.json"
         zapisz_json(zle, self.pola)
