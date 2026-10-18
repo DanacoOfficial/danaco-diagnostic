@@ -2,7 +2,7 @@
 
 Serwery HTTP zakładają wątek na każde żądanie, a `glibc` daje każdemu wątkowi własną arenę (do ośmiu na rdzeń, na danaco-nexus do 256).
 Wątki giną, areny zostają razem z pamięcią wolną w środku, bo tuż obok leży zajęty kawałek, więc zasób procesu rośnie mimo kilkudziesięciu
-megabajtów obiektów Pythona (pomiar 11.10.2026: 300 MB zasobu przy 35 MB obiektów, kilkanaście aren po 20 MB; usługa dochodziła do limitu
+megabajtów obiektów Pythona (pomiar na danaco-nexus: 300 MB zasobu przy 35 MB obiektów, kilkanaście aren po 20 MB; usługa dochodziła do limitu
 768 MB i spowalniała cały serwer w pamięci zapasowej). Dwie areny i okresowe `malloc_trim` zatrzymują ten wzrost bez zmiany zachowania programu.
 """
 
