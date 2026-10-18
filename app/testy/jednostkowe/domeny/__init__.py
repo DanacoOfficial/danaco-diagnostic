@@ -1,1 +1,1 @@
-"""Testy jednostkowe domen: podkatalog na każdą domenę z `danaco_diagnostic/domeny/`."""
+"""Testy jednostkowe domen (warstwa 4): jeden podkatalog na domenę, jak w `danaco_diagnostic/domeny/`."""
