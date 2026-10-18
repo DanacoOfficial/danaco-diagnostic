@@ -121,7 +121,7 @@ def nazwa_z_parametrow(parametry: dict[str, Any], domyslna: str) -> str:
 
 
 def zrodlo_wpisu(stos: contextlib.ExitStack, parametry: dict[str, Any], korzenie: list[Korzen]) -> Wpis:
-    """Źródło z żądania: otwarte, poza koszem (sprawdzone na ścieżce odczytanej z deskryptora) i i bez dodatkowych ograniczeń."""
+    """Źródło z żądania: otwarte, poza koszem (sprawdzone na ścieżce odczytanej z deskryptora) i bez dodatkowych ograniczeń."""
     podane = eksplorator.sciezka(parametry.get("sciezka"))
     wpis = otworz_wpis(stos, podane)
     poza_koszem(podane, korzenie)
