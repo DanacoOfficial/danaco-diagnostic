@@ -1,6 +1,6 @@
-"""Nadzór Centrum zleceń: alarmy z odczytu stanu silnika zespołu (budżet 80 %/100 %, brak postępu, sprawy czekające na Danaco Official).
+"""Nadzór Centrum zleceń: alarmy z odczytu stanu programu zespołu agentów (budżet 80 %/100 %, brak postępu, sprawy czekające na Danaco Official).
 
-Moduł niczego nie egzekwuje i nie podejmuje decyzji o zespole (budżety, tury i warunki stopu pilnuje silnik części A); co 5 sekund sprawdza odciski plików stanu
+Moduł niczego nie egzekwuje i nie podejmuje decyzji o zespole (budżety, tury i warunki stopu pilnuje program zespołu części A); co 5 sekund sprawdza odciski plików stanu
 (czas modyfikacji i rozmiar) i dopiero przy zmianie liczy alarmy. Wynik trafia do pliku monitora aplikacji `data/kontrole/zlecenia.json` (format wersji 1 z `kontrole_zewnetrzne`),
 z którego istniejący tor alarmów robi alarm krytyczny/ostrzeżenie, e-mail i push. Plik jest odświeżany co najmniej co 30 s, żeby nie wygasł (`waznosc_s`).
 """
@@ -59,7 +59,7 @@ def kontrole(dane: dict[str, Any], teraz: float) -> list[dict[str, Any]]:
             if udzial >= PROG_BUDZETU and a["stan"] in orders.STANY_PRACY:
                 wynik.append({"klucz": f"orders-budget-{a['konto']}-{a['sesja'][:8]}-{a['nr']}", "nazwa": f"Budżet agenta {a['nr']} ({a['typ']})", "stan": "blad" if udzial >= 1 else "uwaga",
                               "tekst": f"Agent {a['nr']} ({a['typ']}, sesja {a['sesja'][:8]}) zużył {udzial * 100:.0f} % budżetu: {a['koszt_usd']:.2f} z {a['budzet_usd']:.2f} USD.",
-                              "rada": "Silnik zatrzyma agenta przy 100 % budżetu; w Centrum zleceń można go zatrzymać wcześniej.", "od": od})
+                              "rada": "Program zespołu zatrzyma agenta przy 100 % budżetu; w Centrum zleceń można go zatrzymać wcześniej.", "od": od})
         zmiana = orders.sekundy(a["ostatnia_aktywnosc"])
         if a["stan"] in orders.STANY_PRACY and zmiana is not None and teraz - zmiana > BRAK_POSTEPU_S:
             wynik.append({"klucz": f"orders-stall-{a['konto']}-{a['sesja'][:8]}-{a['nr']}", "nazwa": f"Brak postępu agenta {a['nr']}", "stan": "uwaga",

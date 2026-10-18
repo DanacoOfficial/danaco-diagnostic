@@ -3,7 +3,7 @@
 Właścicielem pliku i schematu jest część A: panel nie definiuje własnych pól. Formularz i walidacja granic powstają ze schematu (typ, `minimum`, `maximum`, `default`,
 `exclusiveMinimum`, `exclusiveMaximum`, `default`, `x-title`, `description`; typ może dopuszczać `null` („bez limitu”); zagnieżdżenie do jednego poziomu, pole to
 ścieżka z kropką, np. `defaults.usd`). Schemat czytany jest z `danaco-config` (`danaco-server-config/hooks/work-mode/contracts/limits.schema.json`), a gdy go tam nie ma —
-z kopii `diagnostic-config/limits.schema.json` (ten sam kontrakt części A, adnotacja w pliku). Zapis idzie wspólnym potokiem `zapisz-zasob-konfiguracji` (rodzaj `limits`): podgląd różnic „było → będzie”, okno skutków, commit, publikacja. Silnik części A czyta
+z kopii `diagnostic-config/limits.schema.json` (ten sam kontrakt części A, adnotacja w pliku). Zapis idzie wspólnym potokiem `zapisz-zasob-konfiguracji` (rodzaj `limits`): podgląd różnic „było → będzie”, okno skutków, commit, publikacja. Program hooków części A czyta
 `limits.json` przy `SessionStart`, więc zmiana działa od następnej sesji; panel limitów nie egzekwuje.
 """
 
@@ -35,8 +35,8 @@ TYTULY_GRUP = {"defaults": "Wartości domyślne pracy (praca-limit-on)", "team":
 
 
 def kopia_robocza_schematu() -> Path:
-    from .costs import kopia_robocza  # jedno miejsce wyszukiwania plików `diagnostic-config/`
-    return kopia_robocza("limits.schema.json")
+    from .costs import plik_startowy  # jedno miejsce wyszukiwania plików `diagnostic-config/`
+    return plik_startowy("limits.schema.json")
 
 
 def wczytaj_schemat(u: Ustawienia, kopia: Path | None = None) -> tuple[dict[str, Any], str]:
@@ -191,8 +191,8 @@ def zbuduj_limity(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], kopia_sch
     pliki = {SCIEZKA: z.serializuj(nowe)}
     for s in pliki:
         z.sprawdz_sciezke("limits", s)
-    ryzyko = {"poziom": "srednie", "powod": "limity dotyczą każdej nowej sesji i agenta w tle; po przekroczeniu silnik zatrzymuje pracę."}
-    uwagi = ["Silnik czyta limits.json przy starcie sesji: zmiana działa od następnej sesji, trwające sesje zachowują wartości z ustawienia sesji.",
-             "Panel limitów nie egzekwuje: po przekroczeniu silnik zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1.",
+    ryzyko = {"poziom": "srednie", "powod": "limity dotyczą każdej nowej sesji i agenta w tle; po przekroczeniu program hooków zatrzymuje pracę."}
+    uwagi = ["Program hooków czyta limits.json przy starcie sesji: zmiana działa od następnej sesji, trwające sesje zachowują wartości z ustawienia sesji.",
+             "Panel limitów nie egzekwuje: po przekroczeniu program hooków zatrzymuje pracę, zapisuje limit-raport.md i zgłasza sprawę l1.",
              "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia."]
     return Zmiana("limits", IDENTYFIKATOR, pliki, [], roznice, ryzyko, serwery=list(z.SERWERY), uwagi=uwagi)

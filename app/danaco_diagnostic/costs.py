@@ -10,7 +10,7 @@ przyrostowo po przesunięciach w plikach (≤ 40 MB pamięci); wynik to `data/co
 (własność części A: najpierw `danaco-config/danaco-server-config/hooks/work-mode/cost-rates.json`, potem kopia robocza `diagnostic-config/cost-rates.json`, na końcu
 cennik wbudowany); zgodność z CLI do centa jest testem.
 
-Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/kontrole/koszty.json`); jedyny skutek przekroczenia egzekwuje silnik części A:
+Panel tylko pokazuje zużycie wobec limitu i zgłasza alarmy (przez `data/kontrole/koszty.json`); jedyny skutek przekroczenia egzekwuje program hooków części A:
 zatrzymanie pracy, `limit-raport.md` i sprawa `l1` w `/nadzor-decyzje`.
 """
 
@@ -120,17 +120,29 @@ def _cennik_z_kontraktu_a(dane: Any) -> Any:
     return {**dane, "default_model": dane.get("unknown_model_rates"), "models": modele}
 
 
-def kopia_robocza(nazwa: str) -> Path:
-    """Plik z `diagnostic-config/`: w zainstalowanym programie leży obok pakietu (`app/diagnostic-config`), w repozytorium w jego korzeniu."""
-    pakiet = Path(__file__).resolve()
-    for korzen in (pakiet.parents[1], pakiet.parents[2]):
-        if (korzen / "diagnostic-config" / nazwa).is_file():
-            return korzen / "diagnostic-config" / nazwa
-    return pakiet.parents[2] / "diagnostic-config" / nazwa
+KATALOG_PLIKOW_STARTOWYCH = "diagnostic-config"
 
 
-def kopia_robocza_cennika() -> Path:
-    return kopia_robocza("cost-rates.json")
+def katalog_pakietu() -> Path:
+    """Katalog pakietu `danaco_diagnostic` niezależnie od głębokości tego modułu w pakiecie (po przeniesieniu do `domeny/` wynik jest ten sam)."""
+    katalog = Path(__file__).resolve().parent
+    while katalog.name != "danaco_diagnostic" and katalog.parent != katalog:
+        katalog = katalog.parent
+    return katalog
+
+
+def plik_startowy(nazwa: str) -> Path:
+    """Plik startowy z `diagnostic-config/` (kopie schematów i cennika, z którymi program rusza bez repozytorium konfiguracji): w zainstalowanym programie
+    katalog leży obok pakietu (`app/diagnostic-config`), w repozytorium w jego korzeniu. Jedno miejsce wyszukiwania dla kosztów, limitów i hooków."""
+    pakiet = katalog_pakietu()
+    for korzen in (pakiet.parent, pakiet.parent.parent):
+        if (korzen / KATALOG_PLIKOW_STARTOWYCH / nazwa).is_file():
+            return korzen / KATALOG_PLIKOW_STARTOWYCH / nazwa
+    return pakiet.parent.parent / KATALOG_PLIKOW_STARTOWYCH / nazwa
+
+
+def plik_startowy_cennika() -> Path:
+    return plik_startowy("cost-rates.json")
 
 
 def wczytaj_cennik(korzen_config: Path | None = None, kopia: Path | None = None) -> dict[str, Any]:
@@ -138,7 +150,7 @@ def wczytaj_cennik(korzen_config: Path | None = None, kopia: Path | None = None)
     kandydaci = []
     if korzen_config is not None:
         kandydaci.append(("danaco-config", korzen_config / SCIEZKA_CENNIKA))
-    kandydaci.append(("kopia-robocza", kopia or kopia_robocza_cennika()))
+    kandydaci.append(("kopia-robocza", kopia or plik_startowy_cennika()))
     for zrodlo, sciezka in kandydaci:
         dane = _cennik_z_kontraktu_a(_czytaj_json(sciezka))
         if _cennik_poprawny(dane):
@@ -457,7 +469,7 @@ def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz
         klucz = re.sub(r"[^a-z0-9._-]+", "-", f"costs-limit-{p['zakres']}-{p['id'].split(':', 1)[1][:24]}".lower()).strip("-")[:62]
         kontrole.append({"klucz": klucz, "nazwa": f"Limit kosztu: {p['etykieta']}", "stan": "blad" if p["poziom"] == "krytyczne" else "uwaga",
                          "tekst": f"Zużycie {p['zuzycie_usd']:.2f} z {p['limit_usd']:.2f} USD ({p['udzial'] * 100:.0f} %)." + (" Kwota liczona stawką szacunkową." if p.get("szacunkowa") else ""),
-                         "rada": "Silnik zatrzymuje pracę po przekroczeniu limitu i zapisuje limit-raport.md oraz sprawę l1; rozstrzygnij ją w oknie sesji." if p["poziom"] == "krytyczne"
+                         "rada": "Program hooków zatrzymuje pracę po przekroczeniu limitu i zapisuje limit-raport.md oraz sprawę l1; rozstrzygnij ją w oknie sesji." if p["poziom"] == "krytyczne"
                          else "Zbliża się limit; zmień go w Koszty → Limity albo zakończ zbędne zlecenia.", "od": teraz_iso(teraz)})
     for a in konta.get("alarmy", []):
         kontrole.append({"klucz": "costs-last-account", "nazwa": "Konta modelu", "stan": "blad" if a["poziom"] == "krytyczne" else "uwaga", "tekst": a["tekst"],

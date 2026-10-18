@@ -48,7 +48,7 @@ class OdczytAgentow(Podstawa):
         self.assertEqual(a["stan_nazwa"], "Pracuje")
         self.assertGreaterEqual(a["czas_s"], 599)
 
-    def test_pracuje_bez_zywego_procesu_to_blad_jak_w_silniku(self) -> None:
+    def test_pracuje_bez_zywego_procesu_to_blad_jak_w_programie_zespolu(self) -> None:
         _agent(self.cache, 1, pid_runnera=2 ** 22 + 7)
         a = orders.agenci(self.cache)[0]
         self.assertEqual(a["stan"], "blad")
@@ -234,12 +234,12 @@ class Slad(Podstawa):
         self.assertEqual(c.exception.kod, "nie-znaleziono")
 
 
-class Silnik(Podstawa):
+class ProgramZespolu(Podstawa):
     def setUp(self) -> None:
         super().setUp()
         self.plik = Path(self.cache).parent / "background_agents.py"
         self.plik.write_text("# atrapa\n", encoding="utf-8")
-        mock.patch.dict(os.environ, {"DANACO_DIAGNOSTIC_SILNIK_AGENTOW": str(self.plik)}).start()
+        mock.patch.dict(os.environ, {orders.ZMIENNA_PROGRAMU_ZESPOLU: str(self.plik)}).start()
         self.addCleanup(mock.patch.stopall)
 
     def test_zatrzymanie_przez_systemd_run_na_koncie_agenta(self) -> None:
@@ -255,14 +255,21 @@ class Silnik(Podstawa):
             orders.wyslij_wiadomosc(f"danaco-official:{SESJA}:2", "do not touch; rm -rf x")
         self.assertEqual(u.call_args.args[0][-1], "do not touch; rm -rf x")
 
-    def test_brak_wstrzymania_w_silniku_to_czytelny_blad(self) -> None:
+    def test_brak_wstrzymania_w_programie_zespolu_to_czytelny_blad(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(2, "", "Użycie: ...")):
             with self.assertRaises(orders.BladZlecen) as c:
                 orders.wstrzymaj_agenta(f"danaco-official:{SESJA}:1")
         self.assertEqual(c.exception.kod, "niedostepne")
-        self.assertIn("A4.13", c.exception.komunikat)
+        self.assertIn("wstrzymywania", c.exception.komunikat)
 
-    def test_blad_silnika_i_brak_silnika(self) -> None:
+    def test_dawna_zmienna_srodowiska_jest_czytana_zapasowo(self) -> None:
+        with mock.patch.dict(os.environ, {orders.ZMIENNA_PROGRAMU_ZESPOLU_DAWNA: str(self.plik)}):
+            os.environ.pop(orders.ZMIENNA_PROGRAMU_ZESPOLU, None)
+            self.assertEqual(orders.program_zespolu(), self.plik)
+            os.environ[orders.ZMIENNA_PROGRAMU_ZESPOLU] = str(self.plik.parent / "nie-ma-takiego.py")
+            self.assertIsNone(orders.program_zespolu(), "nowa zmienna ma pierwszeństwo przed dawną")
+
+    def test_blad_programu_zespolu_i_jego_brak(self) -> None:
         with mock.patch.object(orders, "uruchom", return_value=(1, "", "Podagent #9 nie istnieje")):
             with self.assertRaises(orders.BladZlecen) as c:
                 orders.zatrzymaj_agenta(f"danaco-official:{SESJA}:9")
@@ -344,7 +351,7 @@ class AkcjeZlecen(Podstawa):
         super().setUp()
         self.plik = Path(self.cache).parent / "background_agents.py"
         self.plik.write_text("# atrapa\n", encoding="utf-8")
-        mock.patch.dict(os.environ, {"DANACO_DIAGNOSTIC_SILNIK_AGENTOW": str(self.plik)}).start()
+        mock.patch.dict(os.environ, {orders.ZMIENNA_PROGRAMU_ZESPOLU: str(self.plik)}).start()
         mock.patch.object(orders, "CACHE", self.cache).start()
         self.addCleanup(mock.patch.stopall)
         self.ustawienia = SimpleNamespace(katalog_danych=self.dane)
@@ -447,14 +454,14 @@ class AkcjeZlecen(Podstawa):
         orders_actions.wykonaj(None, self.ustawienia, "message-agent", cel)
         self.assertEqual(self.wywolania[0][-4:], ["napisz", SESJA, "1", "Skup się na testach"])
 
-    def test_wstrzymanie_zglasza_brak_funkcji_silnika_bez_zmian(self) -> None:
+    def test_wstrzymanie_zglasza_brak_funkcji_programu_zespolu_bez_zmian(self) -> None:
         _agent(self.cache, 1)
         mock.patch.object(orders, "uruchom", return_value=(2, "", "Użycie")).start()
         with self.assertRaises(BladAkcji) as c:
             orders_actions.wykonaj(None, self.ustawienia, "pause-order", {"id": f"danaco-official:{SESJA}"})
         self.assertEqual(c.exception.kod, "niedostepne")
 
-    def test_wznowienie_i_wstrzymanie_wolaja_silnik(self) -> None:
+    def test_wznowienie_i_wstrzymanie_wolaja_program_zespolu(self) -> None:
         _agent(self.cache, 1)
         orders_actions.wykonaj(None, self.ustawienia, "pause-order", {"id": f"danaco-official:{SESJA}"})
         _agent(self.cache, 2, stan="wstrzymany", pid_runnera=None)
@@ -468,7 +475,7 @@ class AkcjeZlecen(Podstawa):
         self.assertEqual(len(self.wywolania), 1)
         self.assertIn("zatrzymaj", self.wywolania[0])
 
-    def test_wszystkie_akcje_bez_silnika_sa_odmowa(self) -> None:
+    def test_wszystkie_akcje_bez_programu_zespolu_sa_odmowa(self) -> None:
         self.plik.unlink()
         _agent(self.cache, 1)
         for akcja, cel in (("stop-order", {"id": f"danaco-official:{SESJA}"}), ("stop-all-agents", {}), ("message-agent", {"agent": f"danaco-official:{SESJA}:1", "text": "x"})):

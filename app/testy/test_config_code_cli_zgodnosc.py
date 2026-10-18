@@ -280,7 +280,7 @@ class TestZgodnosciPelnego(PodstawaNowegoUkladuZgodnosci):
         self.assertEqual((self.niezgodne(ocena), self.wyniki(ocena)["serwery MCP"]), ({}, "zgodny"))
 
     def test_plik_mcp_aplikacji_jest_zgodny_tylko_dla_serwerow_aplikacji_miejsca(self) -> None:
-        """e-kancelaria/lexaipro: silnik dokłada własny plik serwera lex-baza-prawa obok plików miejsca."""
+        """e-kancelaria/lexaipro: aplikacja miejsca dokłada własny plik serwera lex-baza-prawa obok plików miejsca."""
         dodatkowy = ["--mcp-config", "/etc/danaco/secrets/aplikacja/mcp-lex.json"]
         self.assertIn("plik MCP", self.niezgodne(self.ocen(self.uruchomienie(argv=self.argv(dodatkowy))))["serwery MCP"])
         self.pliki["narzedzia.json"]["mcp_aplikacji"] = ["lex-baza-prawa"]

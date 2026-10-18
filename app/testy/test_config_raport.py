@@ -106,7 +106,7 @@ class TestRaportu(PodstawaRaportu):
 
     def test_wyjatek_nie_jest_naruszeniem(self) -> None:
         zapisz_json(self.korzen / "danaco-code-cli-config" / "wyjatki.json", [
-            {"nazwa": "Nexus 2.0", "rodzaj": "silnik", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/srv/projekt/*"]},
+            {"nazwa": "Nexus 2.0", "rodzaj": "sdk", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/srv/projekt/*"]},
         ])
         self.dodaj_obce()
         raport = self.raport()

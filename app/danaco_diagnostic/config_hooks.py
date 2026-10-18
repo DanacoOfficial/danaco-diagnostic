@@ -1,13 +1,13 @@
 """Edytor reguł hooków (`danaco-server-config/hooks/work-mode/hook-rules.json`): odczyt, walidacja, podgląd różnic, próby, stan wykonania i wyłącznik awaryjny.
 
-Reguły to dane w repozytorium `danaco-config`; ocenia je silnik `hook_rules.py` (osobna gałąź w `danaco-config`), a panel nie powtarza logiki oceny: schemat sprawdza tu,
-walidację spoza schematu, próbę na zdarzeniu i próbę na transkryptach wykonuje CLI silnika przez adapter `hook_engine`. Zapis idzie istniejącym potokiem zmian spoza
+Reguły to dane w repozytorium `danaco-config`; ocenia je program reguł `hook_rules.py` (osobna gałąź w `danaco-config`), a panel nie powtarza logiki oceny: schemat sprawdza tu,
+sprawdzenie spoza schematu, próbę na zdarzeniu i próbę na zapisach rozmów wykonuje CLI programu reguł przez adapter `hook_engine`. Zapis idzie istniejącym potokiem zmian spoza
 miejsca (`config_zasoby`, rodzaj `hook-rules`): podgląd → propozycja → `zapisz-zasob-konfiguracji` → zatwierdzenie ze stopką `Zakres` → publikacja → wdrożenie na drugim serwerze.
 
 Zasady:
 1. Zapisywane są dwa pliki: reguły i `hook-rules.needs.json` (zdarzenia, których nie obsługuje zarejestrowany hook; czyta je generator polityki zarządzanej).
 2. Reguły `criticality: "guard"` zmienia się tylko po ponownym podaniu hasła Danaco Official w oknie potwierdzenia (to samo hasło i ten sam pomocnik z limitem prób co przy naprawach).
-3. Reguła `block` albo `ask` nie może wskazywać celów nieblokowalnych (hasło, panel, wdrożenia, sam plik reguł); silnik dodatkowo wycina takie cele w czasie wykonania.
+3. Reguła `block` albo `ask` nie może wskazywać celów nieblokowalnych (hasło, panel, wdrożenia, sam plik reguł); program reguł dodatkowo wycina takie cele w czasie wykonania.
 4. Stan wykonania (liczniki, autowyłączenia, dziennik, powiadomienia) leży poza repozytorium w `danaco-cache/system/hook-rules/`; wyłącznik `kill-switch.json` zapisuje tylko usługa panelu.
 """
 
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config_zakres as z
-from . import config_hooki_zainstalowane, hook_engine, ustawienia as ust
+from . import config_hooki_zainstalowane, costs, hook_engine, ustawienia as ust
 from .config_git import git
 from .kontekst import Kontekst, iso
 from .repozytorium_konfiguracji import WZORZEC_SEKRETU
@@ -58,7 +58,7 @@ POLECENIE_HOOKA = "danaco-work-hook"
 ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku"}
 AKCJE_WSZYSTKIE = tuple(ETYKIETY_AKCJI)
 
-# Cele, których reguły `block` i `ask` nie mogą obejmować (B1.8): pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
+# Cele, których reguły `block` i `ask` nie mogą obejmować: pomocnik hasła, panel i wdrożenia, plik reguł i stan wykonania.
 NIEBLOKOWALNE = {
     "programy": ("danaco-haslo*", "danaco-password*", "danaco-diagnostic*", "danaco-config-deploy", "danaco-code-cli*", "danaco-managed-deploy"),
     "teksty": ("/haslo", "127.0.0.1:9180", "hook-rules.json", "hook-rules.needs.json", "hook-rules/"),
@@ -109,8 +109,7 @@ def events(u: Ustawienia) -> list[dict[str, Any]]:
 
 def schema(u: Ustawienia) -> dict[str, Any]:
     """Schemat reguł: plik z `danaco-config`, a gdy go tam jeszcze nie ma, kopia z repozytorium panelu; znacznik listy zdarzeń zastępują nazwy z pliku zdarzeń."""
-    kandydaci = [u.danaco_config.korzen / PLIK_SCHEMATU, Path(__file__).resolve().parent.parent / "diagnostic-config" / KOPIA_SCHEMATU,
-                 Path(__file__).resolve().parent.parent.parent / "diagnostic-config" / KOPIA_SCHEMATU]
+    kandydaci = [u.danaco_config.korzen / PLIK_SCHEMATU, costs.plik_startowy(KOPIA_SCHEMATU)]
     for plik in kandydaci:
         try:
             wynik = json.loads(plik.read_text(encoding="utf-8"))
@@ -243,7 +242,8 @@ def normalize_rule(regula: dict[str, Any]) -> dict[str, Any]:
 
 
 def dozwolone_akcje(zdarzenie: str) -> tuple[str, ...]:
-    """Akcje dopuszczalne dla zdarzenia (macierz B1.5–B1.6)."""
+    """Akcje dopuszczalne dla zdarzenia: zezwalać i pytać może tylko `PreToolUse`; blokować — zdarzenia narzędzi i zatrzymania; pozostałe tylko dołączają kontekst,
+    powiadamiają, zapisują w dzienniku i uruchamiają polecenie."""
     if zdarzenie == "PreToolUse":
         return AKCJE_WSZYSTKIE
     if zdarzenie == "PostToolUse":
@@ -486,15 +486,9 @@ def proposal_requires_password(u: Ustawienia, propozycja: dict[str, Any]) -> boo
 # --- ocena zmiany (walidacja, różnice, ryzyko) ------------------------------------------------------------------------------------
 
 
-def make_engine(k: Kontekst, u: Ustawienia) -> hook_engine.RuleEngine:
-    return FABRYKA_SILNIKA(k, u)
-
-
-def _silnik_cli(k: Kontekst, u: Ustawienia) -> hook_engine.RuleEngine:
+def adapter_cli(k: Kontekst, u: Ustawienia) -> hook_engine.RuleEngine:
+    """Domyślny adapter programu reguł (CLI `hook_rules.py`); funkcje poniżej przyjmują adapter parametrem, więc testy podają atrapę bez podmiany modułu."""
     return hook_engine.CliHookEngine(k, u)
-
-
-FABRYKA_SILNIKA = _silnik_cli
 
 
 MAKS_OPERACJI = 50
@@ -539,8 +533,8 @@ def _nowy_dokument(zadanie: dict[str, Any], stary: dict[str, Any]) -> dict[str, 
     return dokument
 
 
-def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
-    """Pełna ocena proponowanego dokumentu reguł: błędy i ostrzeżenia (schemat, walidacje panelu, silnik), różnice, ryzyko, plik potrzeb i różnice tekstowe plików."""
+def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+    """Pełna ocena proponowanego dokumentu reguł: błędy i ostrzeżenia (schemat, sprawdzenia panelu, program reguł), różnice, ryzyko, plik potrzeb i różnice tekstowe plików."""
     stary = read_document(u)
     baza = zadanie.get("baza")
     if isinstance(baza, str) and baza != z.wersja_plikow(u, [PLIK_REGUL, PLIK_POTRZEB]):
@@ -556,16 +550,16 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_e
     tekst_regul = z.serializuj(nowy)
     if len(tekst_regul.encode("utf-8")) > MAKS_ROZMIAR_B:
         bledy.append({"rule": "", "path": "rules", "message": f"Plik reguł przekracza {MAKS_ROZMIAR_B // 1024} KB."})
-    silnik_stan: dict[str, Any] = {"dostepny": True, "powod": None}
+    stan_programu: dict[str, Any] = {"dostepny": True, "powod": None}
     if not bledy:
         try:
-            wynik = (silnik or make_engine(k, u)).validate(nowy)
+            wynik = (adapter or adapter_cli(k, u)).validate(nowy)
             bledy += [{"rule": str(b.get("rule") or ""), "path": str(b.get("path") or ""), "message": str(b.get("message") or "")} for b in wynik.get("errors", []) if isinstance(b, dict)]
             ostrzezenia += [str(w) for w in wynik.get("warnings", [])]
         except BladAkcji as blad:
             if blad.kod != "walidator-niedostepny":
                 raise
-            silnik_stan = {"dostepny": False, "powod": blad.komunikat}
+            stan_programu = {"dostepny": False, "powod": blad.komunikat}
     potrzeby = needs(nowy, rejestracje)
     tekst_potrzeb = z.serializuj(potrzeby)
     stary_tekst, stare_potrzeby = z.czytaj_tekst(u, PLIK_REGUL) or "", z.czytaj_tekst(u, PLIK_POTRZEB) or ""
@@ -574,7 +568,7 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_e
     zmienione = [r for r in nowy["rules"] if r not in stare_reguly]
     usuniete = [r for r in stare_reguly if r.get("id") not in nowe_identyfikatory]
     return {
-        "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "engine": silnik_stan,
+        "dokument": nowy, "tekst_regul": tekst_regul, "tekst_potrzeb": tekst_potrzeb, "potrzeby": potrzeby, "bledy": bledy, "ostrzezenia": ostrzezenia, "engine": stan_programu,
         "roznice": rule_differences(stary.get("rules", []), nowy["rules"]),
         "diff": {PLIK_REGUL.rsplit("/", 1)[-1]: text_diff(stary_tekst, tekst_regul, "hook-rules.json"), PLIK_POTRZEB.rsplit("/", 1)[-1]: text_diff(stare_potrzeby, tekst_potrzeb, "hook-rules.needs.json")},
         "ryzyko": ryzyko_zmiany(zmienione, usuniete), "zmienione": [r.get("id") for r in zmienione], "usuniete": [r.get("id") for r in usuniete],
@@ -583,21 +577,21 @@ def evaluate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_e
     }
 
 
-def validate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def validate(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
     """Trasa `validate`: ocena zmiany bez zapisu i bez propozycji (błędy nie są wyjątkiem, tylko częścią wyniku)."""
-    ocena = evaluate(k, u, zadanie, silnik)
+    ocena = evaluate(k, u, zadanie, adapter)
     return {"ok": not ocena["bledy"], "bledy": ocena["bledy"], "ostrzezenia": ocena["ostrzezenia"], "engine": ocena["engine"], "roznice": ocena["roznice"], "diff": ocena["diff"],
             "ryzyko": ocena["ryzyko"], "potrzeby": ocena["potrzeby"], "wymaga_hasla": ocena["wymaga_hasla"], "zmienione": ocena["zmienione"], "zmienia": ocena["zmienia"]}
 
 
-def build_hooks(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engine.RuleEngine | None = None) -> z.Zmiana:
-    """Zmiana dla potoku zapisu (`podglad-zasobu`, rodzaj `hook-rules`): pliki reguł i potrzeb, różnice per reguła, ryzyko i ostrzeżenia. Błąd walidacji albo brak silnika to odmowa."""
-    ocena = evaluate(k, u, zadanie, silnik)
+def build_hooks(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> z.Zmiana:
+    """Zmiana dla potoku zapisu (`podglad-zasobu`, rodzaj `hook-rules`): pliki reguł i potrzeb, różnice per reguła, ryzyko i ostrzeżenia. Błąd sprawdzenia albo brak programu reguł to odmowa."""
+    ocena = evaluate(k, u, zadanie, adapter)
     if ocena["bledy"]:
         pierwsze = "; ".join((f"{b['rule']}: " if b.get("rule") else "") + b["message"] for b in ocena["bledy"][:4])
         raise BladAkcji("walidacja-nieudana", f"Reguły nie przeszły walidacji ({len(ocena['bledy'])}): {pierwsze}")
     if not ocena["engine"]["dostepny"]:
-        raise BladAkcji("walidator-niedostepny", f"{ocena['engine']['powod']} Zapis reguł bez walidacji silnika jest zablokowany.")
+        raise BladAkcji("walidator-niedostepny", f"{ocena['engine']['powod']} Zapis reguł bez sprawdzenia przez program reguł jest zablokowany.")
     pliki: dict[str, str | None] = {}
     if ocena["zmienia"]:
         pliki[PLIK_REGUL] = ocena["tekst_regul"]
@@ -605,7 +599,7 @@ def build_hooks(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hoo
             pliki[PLIK_POTRZEB] = ocena["tekst_potrzeb"]
     for sciezka in pliki:
         z.sprawdz_sciezke(RODZAJ, sciezka)
-    uwagi = ["Reguła zaczyna działać od następnego zdarzenia w sesjach tego serwera (silnik czyta plik przy każdym zdarzeniu), bez restartu sesji.",
+    uwagi = ["Reguła zaczyna działać od następnego zdarzenia w sesjach tego serwera (program reguł czyta plik przy każdym zdarzeniu), bez restartu sesji.",
              "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem wdrożenia.", *ocena["ostrzezenia"]]
     if ocena["wymaga_hasla"]:
         uwagi.append("Zmiana dotyka straży krytycznej: zapis wymaga ponownego podania hasła Danaco Official w oknie potwierdzenia.")
@@ -619,12 +613,12 @@ def read_hooks(u: Ustawienia) -> dict[str, Any]:
     """Odczyt dla karty „Hooki”: reguły, schemat, stan wykonania, rejestracje zdarzeń, lista stałych i nieblokowalnych, znacznik wersji plików (`baza`)."""
     dokument = read_document(u)
     rejestracje = registrations(u)
-    silnik = (u.danaco_config.korzen / hook_engine.SCIEZKA_SILNIKA).is_file()
+    program_regul = (u.danaco_config.korzen / hook_engine.SCIEZKA_PROGRAMU_REGUL).is_file()
     return {
         "sciezka": PLIK_REGUL, "baza": z.wersja_plikow(u, [PLIK_REGUL, PLIK_POTRZEB]), "dokument": dokument, "schemat": schema(u), "stan": runtime_state(u),
         "zdarzenia": [{**e, "zarejestrowane": e["nazwa"] in rejestracje, "limit_s": rejestracje.get(e["nazwa"]), "akcje": list(dozwolone_akcje(e["nazwa"]))} for e in events(u)],
         "akcje": [{"id": a, "etykieta": ETYKIETY_AKCJI[a]} for a in AKCJE_WSZYSTKIE], "stale": list(STALE), "nieblokowalne": NIEBLOKOWALNE, "zmienne": list(ZMIENNE_ETYKIETY),
-        "engine": {"dostepny": silnik, "powod": None if silnik else "Silnik reguł (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji."}, "serwer": u.serwer,
+        "engine": {"dostepny": program_regul, "powod": None if program_regul else "Program reguł hooków (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji."}, "serwer": u.serwer,
         "ryzyko": {r.get("id"): risk(r) for r in dokument.get("rules", []) if isinstance(r, dict)}, "potrzeby": needs(dokument, rejestracje),
     }
 
@@ -715,8 +709,8 @@ def _regula_proby(zadanie: dict[str, Any], dokument: dict[str, Any]) -> tuple[di
     return None, rid
 
 
-def trial(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
-    """Próba reguły (z formularza albo zapisanej) na zdarzeniu przykładowym przez CLI silnika; wynik: dopasowanie, powody, decyzja, etykieta, kontekst, „niepewne”."""
+def trial(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+    """Próba reguły (z formularza albo zapisanej) na zdarzeniu przykładowym przez CLI programu reguł; wynik: dopasowanie, powody, decyzja, etykieta, kontekst, „niepewne”."""
     dokument = read_document(u)
     regula, rid = _regula_proby(zadanie, dokument)
     if regula is not None:
@@ -725,36 +719,36 @@ def trial(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engi
         if bledy:
             raise BladAkcji("walidacja-nieudana", "Reguła z formularza nie przechodzi schematu: " + "; ".join(f"{b['path']}: {b['message']}" for b in bledy[:3]))
     zdarzenie = _sprawdz_zdarzenie(u, zadanie.get("event"))
-    return {"ok": True, **(silnik or make_engine(k, u)).trial(dokument, regula, rid, zdarzenie)}
+    return {"ok": True, **(adapter or adapter_cli(k, u)).trial(dokument, regula, rid, zdarzenie)}
 
 
-def trial_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
-    """Start próby na transkryptach z ostatnich 24 h (osobny proces z limitem pamięci); odpowiedź niesie identyfikator do odczytu wyniku."""
+def trial_24h(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+    """Start próby na zapisach rozmów z ostatnich 24 h (osobny proces z limitem pamięci); odpowiedź niesie identyfikator do odczytu wyniku."""
     regula, rid = _regula_proby(zadanie, read_document(u))
     if regula is None:
         regula = next(r for r in read_document(u).get("rules", []) if r.get("id") == rid)
-    return {"id": (silnik or make_engine(k, u)).trial_24h_start(regula)}
+    return {"id": (adapter or adapter_cli(k, u)).trial_24h_start(regula)}
 
 
-def trial_24h_result(k: Kontekst, u: Ustawienia, identyfikator: Any, silnik: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
+def trial_24h_result(k: Kontekst, u: Ustawienia, identyfikator: Any, adapter: hook_engine.RuleEngine | None = None) -> dict[str, Any]:
     """Wynik próby 24 h z zredagowanymi fragmentami; `done: False`, dopóki zadanie ma czas, a po limicie `done: True` z błędem (adapter)."""
-    wynik = (silnik or make_engine(k, u)).trial_24h_result(identyfikator)
+    wynik = (adapter or adapter_cli(k, u)).trial_24h_result(identyfikator)
     for pozycja in wynik.get("items", []):
         if isinstance(pozycja, dict) and isinstance(pozycja.get("fragment"), str):
             pozycja["fragment"] = WZORZEC_SEKRETU.sub("[ukryto]", pozycja["fragment"])[:MAKS_FRAGMENTU]
     return wynik
 
 
-def sprzatnij_proby(k: Kontekst, u: Ustawienia, silnik: hook_engine.RuleEngine | None = None) -> int:
+def sprzatnij_proby(k: Kontekst, u: Ustawienia, adapter: hook_engine.RuleEngine | None = None) -> int:
     """Usuwa pliki prób 24 h (wejścia i wyniki) starsze niż doba; do wywołania z wątku okresowego usługi Danaco Config. Zwraca liczbę usuniętych plików."""
-    return (silnik or make_engine(k, u)).sprzatnij()
+    return (adapter or adapter_cli(k, u)).sprzatnij()
 
 
 # --- wyłącznik awaryjny i wznowienie reguły ----------------------------------------------------------------------------------------
 
 
 def set_kill_switch(aktywny: bool, kto: str, teraz: float, katalog: Path | None = None) -> dict[str, Any]:
-    """Zapis `kill-switch.json` (wyłącznik awaryjny): gdy aktywny, silnik zwraca pusty wynik, a stałe zabezpieczenia działają dalej. Plik zapisuje tylko usługa panelu."""
+    """Zapis `kill-switch.json` (wyłącznik awaryjny): gdy aktywny, program reguł zwraca pusty wynik, a stałe zabezpieczenia działają dalej. Plik zapisuje tylko usługa panelu."""
     plik = (katalog or KATALOG_STANU) / "kill-switch.json"
     dane = {"active": aktywny, "since": iso(teraz), "by": kto}
     try:

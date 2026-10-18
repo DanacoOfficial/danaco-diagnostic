@@ -1,12 +1,12 @@
-"""Adapter silnika reguł hooków (`hook_rules.py` w `danaco-config`): jeden interfejs dla panelu, wywołanie CLI silnika i atrapa do testów.
+"""Adapter programu reguł hooków (`hook_rules.py` w `danaco-config`): jeden interfejs dla panelu i wywołanie CLI programu; atrapa do testów leży w `testy/pomoce`.
 
-Silnik to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/scripts/hook_rules.py`); panel nie powtarza logiki oceny reguł, tylko woła jego CLI
-(zasada „jedna implementacja”). Kontrakt wywołań, który ten adapter zakłada (lista dla gałęzi silnika):
+Program reguł to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/scripts/hook_rules.py`); panel nie powtarza logiki oceny reguł, tylko woła jego CLI
+(zasada „jedna implementacja”). Kontrakt wywołań, który ten adapter zakłada (lista dla gałęzi programu reguł w `danaco-config`):
 
 * Polecenie: `python3 -I <korzen danaco-config>/danaco-server-config/hooks/work-mode/scripts/hook_rules.py <tryb> --input <plik.json>`; plik wejściowy jest zwykłym JSON
-  (usługa nie przekazuje standardowego wejścia), wynik to jeden dokument JSON na standardowym wyjściu, kod wyjścia 0 = wynik poprawny, ≠ 0 = błąd silnika.
+  (usługa nie przekazuje standardowego wejścia), wynik to jeden dokument JSON na standardowym wyjściu, kod wyjścia 0 = wynik poprawny, ≠ 0 = błąd programu.
 * `validate`: wejście `{"document": <hook-rules.json>}`; wyjście `{"ok": bool, "errors": [{"rule": id|null, "path": tekst, "message": tekst}], "warnings": [tekst],
-  "protected": {"events": 12, "blocked": 0}}` (walidacja spoza schematu: unikalność `id`, wyrażenia regularne, makierka akcji dla zdarzenia, manifest programów, limit czasu,
+  "protected": {"events": 12, "blocked": 0}}` (sprawdzenie spoza schematu: unikalność `id`, wyrażenia regularne, macierz akcji dozwolonych dla zdarzenia, manifest programów, limit czasu,
   zmienne etykiety, test zdarzeń chronionych).
 * `trial`: wejście `{"document": <hook-rules.json>|null, "rule": <reguła>|null, "rule_id": id|null, "event": {"hook_event_name": ..., "tool_name": ..., "tool_input": {...},
   "prompt": ..., "cwd": ..., "account": ..., "place": ..., "agent": "main"|"subagent"}}`; wyjście `{"matches": bool, "decision": "deny"|"ask"|"allow"|"none", "label": tekst,
@@ -15,7 +15,7 @@ Silnik to osobny kod w `danaco-config` (`danaco-server-config/hooks/work-mode/sc
   "uncertain": n, "would_block": n, "truncated": bool, "items": [{"time": iso, "session": tekst, "account": tekst, "agent": tekst, "fragment": tekst}]}`; działa strumieniowo
   w osobnym procesie z `MemoryMax`.
 
-Wywołanie prawdziwego silnika wymaga gałęzi silnika w `danaco-config` (F-B2.a); do tego czasu panel używa atrapy (testy) albo zgłasza `walidator-niedostepny`.
+Bez pliku `hook_rules.py` w `danaco-config` adapter zgłasza `walidator-niedostepny` (sprawdzenie reguł i próby czekają na wdrożenie programu); testy panelu używają atrapy.
 """
 
 import json
@@ -30,7 +30,7 @@ from .kontekst import BladZrodla, Kontekst
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-SCIEZKA_SILNIKA = "danaco-server-config/hooks/work-mode/scripts/hook_rules.py"
+SCIEZKA_PROGRAMU_REGUL = "danaco-server-config/hooks/work-mode/scripts/hook_rules.py"
 LIMIT_WALIDACJI_S = 8.0
 LIMIT_PROBY_S = 5.0
 LIMIT_PROBY_24H_S = 40
@@ -42,7 +42,7 @@ WZOR_ID_PROBY = re.compile(r"^[0-9a-f]{16}\Z")
 
 
 class RuleEngine(Protocol):
-    """Operacje silnika, których panel potrzebuje; implementuje je wywołanie CLI (`CliHookEngine`) i atrapa (`FakeHookEngine`)."""
+    """Operacje programu reguł, których panel potrzebuje; implementuje je wywołanie CLI (`CliHookEngine`) i atrapa (`FakeHookEngine`)."""
 
     def validate(self, dokument: dict[str, Any]) -> dict[str, Any]: ...
 
@@ -60,9 +60,9 @@ def _ocena_decyzji(typ: str) -> str:
 
 
 class FakeHookEngine:
-    """Atrapa silnika do testów panelu: deterministyczna ocena wzorców `program` i `regex_text` bez parsera powłoki, walidacja przez listę zaprogramowanych błędów.
+    """Atrapa programu reguł do testów panelu: deterministyczna ocena wzorców `program` i `regex_text` bez parsera powłoki, sprawdzenie przez listę zaprogramowanych błędów.
 
-    Nie zastępuje silnika: nie zna zwolnień, zakresów ani warunków (zgłasza je jako „niepewne”); służy do sprawdzenia przepływu panelu (wywołania, kształt wyniku, błędy)."""
+    Nie zastępuje programu reguł: nie zna zwolnień, zakresów ani warunków (zgłasza je jako „niepewne”); służy do sprawdzenia przepływu panelu (wywołania, kształt wyniku, błędy)."""
 
     def __init__(self, bledy_walidacji: list[dict[str, Any]] | None = None, ostrzezenia: list[str] | None = None, nie_dziala: bool = False) -> None:
         self.bledy_walidacji = list(bledy_walidacji or [])
@@ -74,7 +74,7 @@ class FakeHookEngine:
 
     def _sprawdz(self) -> None:
         if self.nie_dziala:
-            raise BladAkcji("walidator-niedostepny", "Silnik reguł hooków nie odpowiada (atrapa wyłączona).")
+            raise BladAkcji("walidator-niedostepny", "Program reguł hooków nie odpowiada (atrapa wyłączona).")
 
     def validate(self, dokument: dict[str, Any]) -> dict[str, Any]:
         self._sprawdz()
@@ -138,17 +138,17 @@ class FakeHookEngine:
 
 
 class CliHookEngine:
-    """Wywołanie CLI silnika `hook_rules.py` z `danaco-config` (osobny proces; próba 24 h w jednostce przejściowej z limitem pamięci)."""
+    """Wywołanie CLI programu reguł `hook_rules.py` z `danaco-config` (osobny proces; próba 24 h w jednostce przejściowej z limitem pamięci)."""
 
     def __init__(self, k: Kontekst, u: Ustawienia, katalog_prob: Path | None = None) -> None:
         self.k = k
         self.u = u
-        self.silnik = u.danaco_config.korzen / SCIEZKA_SILNIKA
+        self.program_regul = u.danaco_config.korzen / SCIEZKA_PROGRAMU_REGUL
         self.katalog_prob = katalog_prob or (u.katalog_danych_config / "hooki-proba")
 
-    def _wymagaj_silnika(self) -> None:
-        if not self.silnik.is_file():
-            raise BladAkcji("walidator-niedostepny", "Silnik reguł hooków (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji. Walidację i próby wykona dopiero po jego wdrożeniu.")
+    def _wymagaj_programu_regul(self) -> None:
+        if not self.program_regul.is_file():
+            raise BladAkcji("walidator-niedostepny", "Program reguł hooków (hook_rules.py) nie jest jeszcze w repozytorium konfiguracji. Sprawdzenie reguł i próby będą możliwe po jego wdrożeniu.")
 
     def _plik_wejscia(self, dane: dict[str, Any], identyfikator: str | None = None) -> Path:
         self.katalog_prob.mkdir(parents=True, exist_ok=True)
@@ -160,21 +160,21 @@ class CliHookEngine:
         return plik
 
     def _wywolaj(self, tryb: str, dane: dict[str, Any], limit_s: float) -> dict[str, Any]:
-        self._wymagaj_silnika()
+        self._wymagaj_programu_regul()
         wejscie = self._plik_wejscia(dane)
         try:
             try:
-                kod, wyjscie = self.k.uruchom(["python3", "-I", str(self.silnik), tryb, "--input", str(wejscie)], limit_s)
+                kod, wyjscie = self.k.uruchom(["python3", "-I", str(self.program_regul), tryb, "--input", str(wejscie)], limit_s)
             except BladZrodla as blad:
-                raise BladAkcji("walidator-niedostepny", f"Silnik reguł nie odpowiedział: {blad}") from blad
+                raise BladAkcji("walidator-niedostepny", f"Program reguł nie odpowiedział: {blad}") from blad
         finally:
             wejscie.unlink(missing_ok=True)
         try:
             wynik = json.loads(wyjscie)
         except ValueError as blad:
-            raise BladAkcji("blad-wykonania", f"Silnik reguł zwrócił odpowiedź, której nie da się odczytać (kod {kod}).") from blad
+            raise BladAkcji("blad-wykonania", f"Program reguł zwrócił odpowiedź, której nie da się odczytać (kod {kod}).") from blad
         if not isinstance(wynik, dict) or kod not in (0, 1):
-            raise BladAkcji("blad-wykonania", f"Silnik reguł zakończył się błędem (kod {kod}).")
+            raise BladAkcji("blad-wykonania", f"Program reguł zakończył się błędem (kod {kod}).")
         return wynik
 
     def validate(self, dokument: dict[str, Any]) -> dict[str, Any]:
@@ -185,13 +185,13 @@ class CliHookEngine:
 
     def trial_24h_start(self, regula: dict[str, Any]) -> str:
         """Start próby na transkryptach 24 h w jednostce przejściowej (`MemoryMax`, limit czasu); wynik trafia do pliku `<id>.json` w katalogu prób."""
-        self._wymagaj_silnika()
+        self._wymagaj_programu_regul()
         identyfikator = secrets.token_hex(8)
         wejscie = self._plik_wejscia({"rule": regula, "hours": 24, "limits": {"files": 400, "bytes": 200_000_000, "seconds": 25, "hits": 200}}, identyfikator)
         wynik = self.katalog_prob / f"{identyfikator}.json"
         skrypt = 'python3 -I "$1" replay --input "$2" > "$3.tmp" && mv "$3.tmp" "$3"'
         argv = ["systemd-run", "--quiet", "--collect", "--service-type=exec", f"--unit=danaco-hook-proba-{identyfikator}", f"--property=MemoryMax={PAMIEC_PROBY_24H}",
-                f"--property=RuntimeMaxSec={LIMIT_PROBY_24H_S}", "--description=danaco-diagnostic: proba reguly hookow", "sh", "-c", skrypt, "sh", str(self.silnik), str(wejscie), str(wynik)]
+                f"--property=RuntimeMaxSec={LIMIT_PROBY_24H_S}", "--description=danaco-diagnostic: proba reguly hookow", "sh", "-c", skrypt, "sh", str(self.program_regul), str(wejscie), str(wynik)]
         try:
             kod, wyjscie = self.k.uruchom(argv, 10.0)
         except BladZrodla as blad:

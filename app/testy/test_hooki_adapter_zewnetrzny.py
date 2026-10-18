@@ -1,8 +1,8 @@
-"""Test kontraktowy edytora hooków z prawdziwym silnikiem reguł (`hook_rules.py` z `danaco-config`, PB §B1.13 „Kontraktowe”).
+"""Test kontraktowy edytora hooków z prawdziwym programem reguł (`hook_rules.py` z `danaco-config`, PB §B1.13 „Kontraktowe”).
 
-Panel woła CLI silnika przez `hook_engine.CliHookEngine`; ten test sprawdza, że kształt odpowiedzi `validate` i `trial` jest taki, jakiego oczekują
+Panel woła CLI programu reguł przez `hook_engine.CliHookEngine`; ten test sprawdza, że kształt odpowiedzi `validate` i `trial` jest taki, jakiego oczekują
 `config_hooks.evaluate`, `build_hooks` i `trial`, oraz że schemat w repozytorium panelu jest kopią schematu z `danaco-config`. Korzeń repozytorium
-konfiguracji: zmienna `DANACO_HOOK_RULES_CONFIG_ROOT`, domyślnie `/danaco-server/danaco-config`; bez silnika test jest pomijany."""
+konfiguracji: zmienna `DANACO_HOOK_RULES_CONFIG_ROOT`, domyślnie `/danaco-server/danaco-config`; bez programu reguł test jest pomijany."""
 
 import copy
 import json
@@ -13,12 +13,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import config_hooks, config_zakres, hook_engine
+from danaco_diagnostic import config_hooks, config_zakres, costs, hook_engine
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 KORZEN = Path(os.environ.get("DANACO_HOOK_RULES_CONFIG_ROOT") or "/danaco-server/danaco-config")
-SILNIK = KORZEN / hook_engine.SCIEZKA_SILNIKA
+PROGRAM_REGUL = KORZEN / hook_engine.SCIEZKA_PROGRAMU_REGUL
 REGULA = {
     "id": "editor-trial", "name": "Próba edytora", "label": "{tool}: reguła próbna zablokowała „{command}”", "event": "PreToolUse", "tool": "Bash",
     "pattern": {"type": "program", "values": ["danaco-test-regula"]}, "release": [{"type": "command", "command": "/blokada-web-on"}],
@@ -28,8 +28,8 @@ REGULA = {
 ZDARZENIE = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "danaco-test-regula --wersja"}, "agent": "main"}
 
 
-@unittest.skipUnless(SILNIK.is_file(), f"brak silnika reguł {SILNIK}")
-class KontraktSilnika(unittest.TestCase):
+@unittest.skipUnless(PROGRAM_REGUL.is_file(), f"brak programu reguł {PROGRAM_REGUL}")
+class KontraktProgramuRegul(unittest.TestCase):
     def setUp(self) -> None:
         katalog = tempfile.TemporaryDirectory()
         self.addCleanup(katalog.cleanup)
@@ -42,16 +42,16 @@ class KontraktSilnika(unittest.TestCase):
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
 
-    def test_odczyt_widzi_silnik_i_schemat_z_repozytorium_konfiguracji(self) -> None:
+    def test_odczyt_widzi_program_regul_i_schemat_z_repozytorium_konfiguracji(self) -> None:
         odczyt = config_hooks.read_hooks(self.u)
         self.assertEqual(odczyt["engine"], {"dostepny": True, "powod": None})
         z_konfiguracji = json.loads((KORZEN / config_hooks.PLIK_SCHEMATU).read_text(encoding="utf-8"))
-        kopia = json.loads((Path(config_hooks.__file__).resolve().parent.parent.parent / "diagnostic-config" / config_hooks.KOPIA_SCHEMATU).read_text(encoding="utf-8"))
+        kopia = json.loads(costs.plik_startowy(config_hooks.KOPIA_SCHEMATU).read_text(encoding="utf-8"))
         for schemat in (z_konfiguracji, kopia):
             schemat.pop("$comment", None)
         self.assertEqual(z_konfiguracji, kopia, "schemat panelu musi być kopią schematu z danaco-config (poza $comment)")
 
-    def test_walidacja_silnikiem_przepuszcza_poprawna_i_zatrzymuje_bledna_regule(self) -> None:
+    def test_sprawdzenie_programem_regul_przepuszcza_poprawna_i_zatrzymuje_bledna_regule(self) -> None:
         wynik = config_hooks.validate(self.k, self.u, {"baza": "baza-1", "rules": [REGULA]})
         self.assertEqual(wynik["engine"], {"dostepny": True, "powod": None})
         self.assertTrue(wynik["ok"], wynik["bledy"])
@@ -74,7 +74,7 @@ class KontraktSilnika(unittest.TestCase):
         wynik = config_hooks.trial(self.k, self.u, {"rule": {**REGULA, "state": "enabled"}, "event": ZDARZENIE})
         self.assertEqual(wynik["decision"], "deny")
 
-    def test_blad_silnika_to_blad_wykonania(self) -> None:
+    def test_blad_programu_regul_to_blad_wykonania(self) -> None:
         with self.assertRaises(BladAkcji) as blad:
             hook_engine.CliHookEngine(self.k, self.u, self.stan / "proby").trial(None, None, "nie-ma-takiej", ZDARZENIE)
         self.assertEqual(blad.exception.kod, "blad-wykonania")

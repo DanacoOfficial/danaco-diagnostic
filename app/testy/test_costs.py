@@ -84,7 +84,7 @@ class Cennik(unittest.TestCase):
         usage = {"input_tokens": 1000, "output_tokens": 500, "cache_read_input_tokens": 10000, "cache_creation": {"ephemeral_1h_input_tokens": 2000}}
         self.assertAlmostEqual(costs.koszt_odpowiedzi("opus-5-5", usage, cennik), costs.koszt_odpowiedzi("opus-5-5", usage, {"default_model": "opus-5-5", "models": wbudowany}), places=9)
 
-    def test_kopia_robocza_cennika_zgadza_sie_z_wbudowanym_i_ma_adnotacje(self) -> None:
+    def test_plik_startowy_cennika_zgadza_sie_z_wbudowanym_i_ma_adnotacje(self) -> None:
         kopia = json.loads((KATALOG_PROGRAMU / "diagnostic-config" / "cost-rates.json").read_text(encoding="utf-8"))
         self.assertTrue(costs._cennik_poprawny(kopia))
         self.assertEqual(kopia["models"], costs.CENNIK_WBUDOWANY["models"])

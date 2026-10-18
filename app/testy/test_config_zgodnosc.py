@@ -199,7 +199,7 @@ class TestStatusow(PodstawaZgodnosci):
         self.assertIn("nie jest przypisane do serwera danaco-nexus", ocena["powody"][0])
 
     def test_wyjatek_po_sciezce_i_po_miejscu(self) -> None:
-        wyjatek = {"nazwa": "Nexus 2.0", "rodzaj": "silnik", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/srv/projekt/*"], "miejsce": None}
+        wyjatek = {"nazwa": "Nexus 2.0", "rodzaj": "sdk", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/srv/projekt/*"], "miejsce": None}
         uru = self.uruchomienie(exe="/usr/local/bin/claude", argv=["claude", "-p"])
         ocena = self.ocen(uru, [wyjatek])
         self.assertEqual(ocena["status"], "wyjatek")

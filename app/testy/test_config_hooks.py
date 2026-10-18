@@ -1,4 +1,4 @@
-"""Edytor reguł hooków (F-B2): schemat, cele nieblokowalne, różnice, próby na atrapie silnika, hasło dla straży krytycznych, wyłącznik awaryjny i autowyłączenie."""
+"""Edytor reguł hooków (F-B2): schemat, cele nieblokowalne, różnice, próby na atrapie programu reguł, hasło dla straży krytycznych, wyłącznik awaryjny i autowyłączenie."""
 
 import copy
 import json
@@ -39,7 +39,7 @@ def dokument(*reguly):
 
 
 class Podstawa(unittest.TestCase):
-    """Repozytorium konfiguracji w katalogu tymczasowym, atrapa silnika i katalog stanu wykonania."""
+    """Repozytorium konfiguracji w katalogu tymczasowym, atrapa programu reguł i katalog stanu wykonania."""
 
     def setUp(self) -> None:
         self._katalog = tempfile.TemporaryDirectory()
@@ -52,9 +52,9 @@ class Podstawa(unittest.TestCase):
         zarzadzane.parent.mkdir(parents=True)
         zarzadzane.write_text(json.dumps(MANAGED), encoding="utf-8")
         self.u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), serwer="danaco-server")
-        self.silnik = FakeHookEngine()
+        self.adapter = FakeHookEngine()
         for zalozenie in (mock.patch.object(config_zakres, "wersja_plikow", return_value="baza-1"), mock.patch.object(config_hooks, "KATALOG_STANU", self.stan),
-                          mock.patch.object(config_hooks, "FABRYKA_SILNIKA", lambda k, u: self.silnik)):
+                          mock.patch.object(config_hooks, "adapter_cli", lambda k, u: self.adapter)):
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
 
@@ -191,16 +191,16 @@ class WalidacjaPanelu(Podstawa):
         reguly = [regula(), regula(id="a", event="PostToolUse", state="disabled"), regula(id="b", event="SubagentStop", state="log_only", action={"type": "notify"})]
         self.assertEqual(config_hooks.needs(dokument(*reguly), {"PreToolUse": 15}), {"events": {"SubagentStop": {"mode": "reguly", "min_timeout_s": 10}}})
 
-    def test_silnik_dodaje_swoje_bledy_i_ostrzezenia(self) -> None:
-        self.silnik.bledy_walidacji = [{"rule": "editor-trial", "path": "rules[0].pattern", "message": "Wyrażenie jest zbyt kosztowne."}]
-        self.silnik.ostrzezenia = ["Uwaga silnika."]
+    def test_program_regul_dodaje_swoje_bledy_i_ostrzezenia(self) -> None:
+        self.adapter.bledy_walidacji = [{"rule": "editor-trial", "path": "rules[0].pattern", "message": "Wyrażenie jest zbyt kosztowne."}]
+        self.adapter.ostrzezenia = ["Uwaga programu reguł."]
         o = self.ocena(rules=[REGULA])
         self.assertEqual(self.komunikaty(o), "Wyrażenie jest zbyt kosztowne.")
-        self.assertIn("Uwaga silnika.", o["ostrzezenia"])
-        self.assertEqual(self.silnik.wywolania[0][0], "validate")
+        self.assertIn("Uwaga programu reguł.", o["ostrzezenia"])
+        self.assertEqual(self.adapter.wywolania[0][0], "validate")
 
-    def test_brak_silnika_nie_blokuje_podgladu_ale_blokuje_zapis(self) -> None:
-        self.silnik.nie_dziala = True
+    def test_brak_programu_regul_nie_blokuje_podgladu_ale_blokuje_zapis(self) -> None:
+        self.adapter.nie_dziala = True
         o = self.ocena(rules=[REGULA])
         self.assertFalse(o["engine"]["dostepny"])
         self.assertEqual(o["bledy"], [])
@@ -373,7 +373,7 @@ class ProbyNaAtrapie(Podstawa):
         self.assertEqual(wynik["decision"], "deny")
         self.assertEqual(wynik["label"], "Bash: reguła próbna zablokowała „danaco-test-regula --wersja”")
         self.assertEqual(wynik["uncertain"], ["release", "conditions", "scope"])
-        self.assertEqual(self.silnik.wywolania[-1][1]["rule"]["id"], "editor-trial")
+        self.assertEqual(self.adapter.wywolania[-1][1]["rule"]["id"], "editor-trial")
 
     def test_proba_nie_dopasowuje_innego_polecenia_ani_narzedzia(self) -> None:
         inne = {**self.ZDARZENIE, "tool_input": {"command": "ls"}}
@@ -397,16 +397,16 @@ class ProbyNaAtrapie(Podstawa):
             with self.subTest(zadanie), self.assertRaises(BladAkcji):
                 config_hooks.trial(None, self.u, zadanie)
 
-    def test_regula_niezgodna_ze_schematem_nie_idzie_do_silnika(self) -> None:
+    def test_regula_niezgodna_ze_schematem_nie_idzie_do_programu_regul(self) -> None:
         with self.assertRaises(BladAkcji) as k:
             config_hooks.trial(None, self.u, {"rule": regula(state="zly"), "event": self.ZDARZENIE})
         self.assertEqual(k.exception.kod, "walidacja-nieudana")
-        self.assertEqual(self.silnik.wywolania, [])
+        self.assertEqual(self.adapter.wywolania, [])
 
     def test_proba_24h_start_i_wynik_z_redakcja_sekretow(self) -> None:
         identyfikator = config_hooks.trial_24h(None, self.u, {"rule": REGULA})["id"]
-        self.assertEqual(self.silnik.proby_24h[0]["id"], "editor-trial")
-        self.silnik.wyniki_24h[identyfikator]["items"] = [{"time": "2026-10-14T01:00:00Z", "session": "09ee9d16", "fragment": "export TOKEN=ghp_" + "a" * 30 + " " + "x" * 300}]
+        self.assertEqual(self.adapter.proby_24h[0]["id"], "editor-trial")
+        self.adapter.wyniki_24h[identyfikator]["items"] = [{"time": "2026-10-14T01:00:00Z", "session": "09ee9d16", "fragment": "export TOKEN=ghp_" + "a" * 30 + " " + "x" * 300}]
         wynik = config_hooks.trial_24h_result(None, self.u, identyfikator)
         self.assertTrue(wynik["done"])
         self.assertNotIn("ghp_", wynik["items"][0]["fragment"])
@@ -417,22 +417,22 @@ class ProbyNaAtrapie(Podstawa):
     def test_proba_24h_zapisanej_reguly(self) -> None:
         self.zapisz_reguly(REGULA)
         config_hooks.trial_24h(None, self.u, {"rule_id": "editor-trial"})
-        self.assertEqual(self.silnik.proby_24h[0]["name"], "Próba edytora")
+        self.assertEqual(self.adapter.proby_24h[0]["name"], "Próba edytora")
 
 
 class AdapterCli(Podstawa):
-    def test_brak_silnika_to_walidator_niedostepny(self) -> None:
+    def test_brak_programu_regul_to_walidator_niedostepny(self) -> None:
         u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
-        silnik = hook_engine.CliHookEngine(SimpleNamespace(), u)
-        for wywolanie in (lambda: silnik.validate({}), lambda: silnik.trial({}, None, "x", {}), lambda: silnik.trial_24h_start({})):
+        adapter = hook_engine.CliHookEngine(SimpleNamespace(), u)
+        for wywolanie in (lambda: adapter.validate({}), lambda: adapter.trial({}, None, "x", {}), lambda: adapter.trial_24h_start({})):
             with self.assertRaises(BladAkcji) as k:
                 wywolanie()
             self.assertEqual(k.exception.kod, "walidator-niedostepny")
 
     def test_wywolanie_cli_przekazuje_tryb_i_plik_wejscia_i_czyta_json(self) -> None:
-        silnik_plik = self.korzen / hook_engine.SCIEZKA_SILNIKA
-        silnik_plik.parent.mkdir(parents=True)
-        silnik_plik.write_text("# silnik próbny\n", encoding="utf-8")
+        plik_programu = self.korzen / hook_engine.SCIEZKA_PROGRAMU_REGUL
+        plik_programu.parent.mkdir(parents=True)
+        plik_programu.write_text("# program próbny\n", encoding="utf-8")
         wywolania = []
 
         def uruchom(argv, czas):
@@ -441,83 +441,83 @@ class AdapterCli(Podstawa):
 
         k = SimpleNamespace(uruchom=uruchom)
         u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
-        silnik = hook_engine.CliHookEngine(k, u)
-        self.assertTrue(silnik.validate(dokument(REGULA))["ok"])
+        adapter = hook_engine.CliHookEngine(k, u)
+        self.assertTrue(adapter.validate(dokument(REGULA))["ok"])
         argv, wejscie, czas = wywolania[0]
-        self.assertEqual(argv[:3], ["python3", "-I", str(silnik_plik)])
+        self.assertEqual(argv[:3], ["python3", "-I", str(plik_programu)])
         self.assertEqual(argv[3], "validate")
         self.assertEqual(argv[4], "--input")
         self.assertEqual(wejscie, {"document": dokument(REGULA)})
         self.assertFalse(Path(argv[-1]).exists())
-        self.assertEqual(oct(silnik.katalog_prob.stat().st_mode & 0o777), "0o700")
+        self.assertEqual(oct(adapter.katalog_prob.stat().st_mode & 0o777), "0o700")
 
-    def test_zla_odpowiedz_silnika(self) -> None:
-        silnik_plik = self.korzen / hook_engine.SCIEZKA_SILNIKA
-        silnik_plik.parent.mkdir(parents=True)
-        silnik_plik.write_text("#\n", encoding="utf-8")
+    def test_zla_odpowiedz_programu_regul(self) -> None:
+        plik_programu = self.korzen / hook_engine.SCIEZKA_PROGRAMU_REGUL
+        plik_programu.parent.mkdir(parents=True)
+        plik_programu.write_text("#\n", encoding="utf-8")
         u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
         for kod, wyjscie in ((0, "nie json"), (7, "{}")):
             with self.subTest(kod):
-                silnik = hook_engine.CliHookEngine(SimpleNamespace(uruchom=lambda argv, czas, kod=kod, wyjscie=wyjscie: (kod, wyjscie)), u)
+                adapter = hook_engine.CliHookEngine(SimpleNamespace(uruchom=lambda argv, czas, kod=kod, wyjscie=wyjscie: (kod, wyjscie)), u)
                 with self.assertRaises(BladAkcji) as blad:
-                    silnik.validate({})
+                    adapter.validate({})
                 self.assertEqual(blad.exception.kod, "blad-wykonania")
 
     def test_proba_24h_uruchamia_jednostke_z_limitem_pamieci_i_czyta_wynik(self) -> None:
-        silnik_plik = self.korzen / hook_engine.SCIEZKA_SILNIKA
-        silnik_plik.parent.mkdir(parents=True)
-        silnik_plik.write_text("#\n", encoding="utf-8")
+        plik_programu = self.korzen / hook_engine.SCIEZKA_PROGRAMU_REGUL
+        plik_programu.parent.mkdir(parents=True)
+        plik_programu.write_text("#\n", encoding="utf-8")
         argumenty = []
         k = SimpleNamespace(uruchom=lambda argv, czas: (argumenty.append(argv), (0, ""))[1])
         u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
-        silnik = hook_engine.CliHookEngine(k, u)
-        identyfikator = silnik.trial_24h_start(REGULA)
+        adapter = hook_engine.CliHookEngine(k, u)
+        identyfikator = adapter.trial_24h_start(REGULA)
         argv = argumenty[0]
         self.assertEqual(argv[0], "systemd-run")
         self.assertIn("--property=MemoryMax=150M", argv)
         self.assertIn(f"--unit=danaco-hook-proba-{identyfikator}", argv)
         self.assertEqual(json.loads(Path(argv[-2]).read_text(encoding="utf-8"))["rule"]["id"], "editor-trial")
-        self.assertEqual(silnik.trial_24h_result(identyfikator), {"done": False})
+        self.assertEqual(adapter.trial_24h_result(identyfikator), {"done": False})
         Path(argv[-1]).write_text(json.dumps({"files": 2, "calls": 5, "hits": 1, "items": []}), encoding="utf-8")
-        self.assertEqual(silnik.trial_24h_result(identyfikator)["hits"], 1)
+        self.assertEqual(adapter.trial_24h_result(identyfikator)["hits"], 1)
         self.assertFalse(Path(argv[-2]).exists())
         for zly in ("../x", "abc", 5):
             with self.assertRaises(BladAkcji):
-                silnik.trial_24h_result(zly)
+                adapter.trial_24h_result(zly)
 
     def test_proba_24h_bez_wyniku_konczy_sie_po_limicie_czasu_jednostki(self) -> None:
         """Jednostka próby padła albo przekroczyła `RuntimeMaxSec`: po limicie z marginesem odpowiedź ma `done` z błędem, a plik wejścia znika; nieznana próba też kończy odpytywanie."""
-        silnik_plik = self.korzen / hook_engine.SCIEZKA_SILNIKA
-        silnik_plik.parent.mkdir(parents=True)
-        silnik_plik.write_text("#\n", encoding="utf-8")
+        plik_programu = self.korzen / hook_engine.SCIEZKA_PROGRAMU_REGUL
+        plik_programu.parent.mkdir(parents=True)
+        plik_programu.write_text("#\n", encoding="utf-8")
         u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
-        silnik = hook_engine.CliHookEngine(SimpleNamespace(uruchom=lambda argv, czas: (0, "")), u)
-        identyfikator = silnik.trial_24h_start(REGULA)
-        wejscie = silnik.katalog_prob / f"wejscie-{identyfikator}.json"
-        self.assertEqual(silnik.trial_24h_result(identyfikator), {"done": False})
+        adapter = hook_engine.CliHookEngine(SimpleNamespace(uruchom=lambda argv, czas: (0, "")), u)
+        identyfikator = adapter.trial_24h_start(REGULA)
+        wejscie = adapter.katalog_prob / f"wejscie-{identyfikator}.json"
+        self.assertEqual(adapter.trial_24h_result(identyfikator), {"done": False})
         stary = time.time() - hook_engine.LIMIT_PROBY_24H_S - hook_engine.MARGINES_PROBY_24H_S - 1
         os.utime(wejscie, (stary, stary))
-        wynik = silnik.trial_24h_result(identyfikator)
+        wynik = adapter.trial_24h_result(identyfikator)
         self.assertTrue(wynik["done"])
         self.assertIn(str(hook_engine.LIMIT_PROBY_24H_S), wynik["blad"])
         self.assertFalse(wejscie.exists())
-        nieznana = silnik.trial_24h_result("0" * 16)
+        nieznana = adapter.trial_24h_result("0" * 16)
         self.assertTrue(nieznana["done"])
         self.assertIn("Nie ma zapisu", nieznana["blad"])
 
     def test_sprzatanie_usuwa_tylko_stare_pliki_prob(self) -> None:
         u = SimpleNamespace(danaco_config=SimpleNamespace(korzen=self.korzen), katalog_danych_config=Path(self._katalog.name) / "dane")
-        silnik = hook_engine.CliHookEngine(SimpleNamespace(), u)
-        self.assertEqual(silnik.sprzatnij(), 0)
-        silnik.katalog_prob.mkdir(parents=True)
+        adapter = hook_engine.CliHookEngine(SimpleNamespace(), u)
+        self.assertEqual(adapter.sprzatnij(), 0)
+        adapter.katalog_prob.mkdir(parents=True)
         for nazwa, wiek_s in (("a" * 16 + ".json", 2 * 86400), ("wejscie-" + "a" * 16 + ".json", 2 * 86400), ("b" * 16 + ".json", 60)):
-            plik = silnik.katalog_prob / nazwa
+            plik = adapter.katalog_prob / nazwa
             plik.write_text("{}", encoding="utf-8")
             os.utime(plik, (time.time() - wiek_s, time.time() - wiek_s))
-        self.assertEqual(config_hooks.sprzatnij_proby(None, u, silnik), 2)
-        self.assertEqual(sorted(p.name for p in silnik.katalog_prob.glob("*.json")), ["b" * 16 + ".json"])
-        self.assertEqual(config_hooks.sprzatnij_proby(None, self.u, self.silnik), 0)
-        self.assertEqual(self.silnik.wywolania[-1][0], "sprzatnij")
+        self.assertEqual(config_hooks.sprzatnij_proby(None, u, adapter), 2)
+        self.assertEqual(sorted(p.name for p in adapter.katalog_prob.glob("*.json")), ["b" * 16 + ".json"])
+        self.assertEqual(config_hooks.sprzatnij_proby(None, self.u, self.adapter), 0)
+        self.assertEqual(self.adapter.wywolania[-1][0], "sprzatnij")
 
 
 class HasloDlaStrazy(Podstawa):

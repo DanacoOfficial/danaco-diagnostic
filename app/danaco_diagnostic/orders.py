@@ -1,15 +1,15 @@
-"""Centrum zleceń agentów: odczyt stanu silnika zespołu (część A) i wywołania jego funkcji z panelu.
+"""Centrum zleceń agentów: odczyt stanu programu zespołu agentów (część A) i wywołania jego funkcji z panelu.
 
 Źródła (tylko odczyt, usługa panelu czyta jako root; ACL grupy `danaco-official` daje ten sam dostęp kontom ludzi):
 - agenci w tle: `<cache>/accounts/<danaco-official|danaco-agent|danaco-diagnostic>/agenci-w-tle/<sesja>/<nr>/agent.json` (stan, tury, `koszt_usd`, `budget_usd`, `konto_modelu`,
   ostatni krok) i `przebieg.jsonl` (ogon podglądu, sekrety zredagowane);
-- zlecenia zespołów: `<cache>/system/work-orders/*.json` (nazwa pliku `<konto>-<sesja8>.json`; format v1 czytany tolerancyjnie, klucze angielskie); gdy silnik A jeszcze nie eksportuje
+- zlecenia zespołów: `<cache>/system/work-orders/*.json` (nazwa pliku `<konto>-<sesja8>.json`; format v1 czytany tolerancyjnie, klucze angielskie); gdy program zespołu jeszcze nie eksportuje
   zleceń, zespół to agenci jednej sesji (źródło `agenci`);
 - sprawy „czeka na Danaco Official”: `<cache>/system/work-decisions/*.json` (wersja 1: panel tylko pokazuje; rozstrzygnięcie w oknie sesji).
 
-Sterowanie nie powiela logiki silnika: zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia `background_agents.py` (`danaco-config/danaco-mcp-programs-config`) uruchamiane przez
+Sterowanie nie powiela logiki programu zespołu: zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia `background_agents.py` (`danaco-config/danaco-mcp-programs-config`) uruchamiane przez
 `systemd-run --uid=<konto agenta>` (katalog agenta należy do konta sesji zlecającej). Start nowego zlecenia wymaga sesji Code CLI zlecającej (powiadomienie agenta głównego o wyniku,
-tryby `/agent-…`), więc panel zapisuje go jako pozycję kolejki dla silnika (`data/orders/queue/<id>.json`), a nie uruchamia podagenta sam. Moduł nie ma własnego stanu zlecenia.
+tryby `/agent-…`), więc panel zapisuje go jako pozycję kolejki dla programu zespołu (`data/orders/queue/<id>.json`), a nie uruchamia podagenta sam. Moduł nie ma własnego stanu zlecenia.
 Programy zewnętrzne uruchamia jedna funkcja `uruchom`, którą testy podmieniają.
 """
 
@@ -40,7 +40,7 @@ MAKS_PLIKOW = 200
 STANY_PRACY = ("uruchamianie", "pracuje")
 STANY_KONCOWE = ("gotowy", "zakonczony", "blad", "zatrzymany")
 STANY_NAZWY = {"uruchamianie": "Uruchamianie", "pracuje": "Pracuje", "wstrzymany": "Wstrzymany", "gotowy": "Gotowy (czeka na wiadomość)", "zakonczony": "Zakończony", "blad": "Błąd", "zatrzymany": "Zatrzymany"}
-# Stan zlecenia w słowniku panelu; słownik silnika A (klucze angielskie) jest tłumaczony tolerancyjnie.
+# Stan zlecenia w słowniku panelu; słownik programu zespołu (klucze angielskie) jest tłumaczony tolerancyjnie.
 STANY_ZLECEN = {
     "running": "pracuje", "active": "pracuje", "working": "pracuje", "pracuje": "pracuje", "paused": "wstrzymane", "wstrzymane": "wstrzymane", "waiting": "czeka", "blocked": "czeka",
     "czeka": "czeka", "done": "zakonczone", "completed": "zakonczone", "finished": "zakonczone", "zakonczone": "zakonczone", "failed": "blad", "error": "blad", "blad": "blad",
@@ -49,7 +49,7 @@ STANY_ZLECEN = {
 STANY_ZLECEN_NAZWY = {"pracuje": "Pracuje", "wstrzymane": "Wstrzymane", "czeka": "Czeka", "zakonczone": "Zakończone", "blad": "Błąd", "zatrzymane": "Zatrzymane", "nieznany": "Nieznany"}
 STANY_SPRAW_ZAMKNIETE = ("resolved", "closed", "accepted", "rejected", "done", "rozstrzygnieta", "zamknieta")
 TYPY_AGENTOW = ("ogolny", "rozpoznanie", "wykonawca", "planowanie", "weryfikator")
-EFFORT = ("low", "medium", "high")
+WYSILKI = ("low", "medium", "high")  # wartości pola `effort` zlecenia (klucze angielskie programu zespołu, kontrakt §8)
 WZOR_AGENTA = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic):([A-Za-z0-9_.-]{1,120}):([0-9]{1,4})$")
 WZOR_ZLECENIA = re.compile(r"^[A-Za-z0-9_.:-]{1,160}$")
 WZOR_PLIKU_ZLECEN = re.compile(r"^(danaco-official|danaco-agent|danaco-diagnostic)-([A-Za-z0-9_.]{1,40})$")
@@ -193,7 +193,7 @@ def _agent(konto: str, sesja: str, nr: int, katalog: Path, teraz: float) -> dict
 
 
 def agenci(cache: Path, teraz: float | None = None) -> list[dict[str, Any]]:
-    """Wszyscy agenci w tle trzech kont od najnowszych (≤ 300); stan „pracuje” bez żywego procesu to błąd, jak w silniku."""
+    """Wszyscy agenci w tle trzech kont od najnowszych (≤ 300); stan „pracuje” bez żywego procesu to błąd, jak w programie zespołu."""
     teraz = time.time() if teraz is None else teraz
     wynik: list[dict[str, Any]] = []
     for konto in KONTA:
@@ -314,7 +314,7 @@ def sprawy(cache: Path) -> list[dict[str, Any]]:
 
 
 def kolejka(katalog_danych: Path | None) -> list[dict[str, Any]]:
-    """Zlecenia zapisane z panelu dla silnika (jeszcze nie podjęte)."""
+    """Zlecenia zapisane z panelu dla programu zespołu (jeszcze nie podjęte)."""
     if katalog_danych is None:
         return []
     wynik: list[dict[str, Any]] = []
@@ -344,7 +344,8 @@ def lista(cache: Path, katalog_danych: Path | None = None, teraz: float | None =
     dzis = teraz_iso(teraz)[:10]
     return {
         "dostepne": True, "serwer": SERWER, "zmierzono": teraz_iso(teraz), "agenci": wszyscy, "zlecenia": zespoly, "sprawy": sprawy_dane, "kolejka": kolejka(katalog_danych),
-        "silnik": silnik() is not None, "limit_agentow": LIMIT_AGENTOW_NA_SESJE,
+        "silnik": program_zespolu() is not None,  # nazwa pola to kontrakt API (zadłużenie §8); w kodzie: program zespołu agentów
+        "limit_agentow": LIMIT_AGENTOW_NA_SESJE,
         "statystyki": {
             "aktywne": sum(1 for z in zespoly if z["stan"] == "pracuje"), "wstrzymane": sum(1 for z in zespoly if z["stan"] == "wstrzymane"), "czeka_na_decyzje": sum(1 for s in sprawy_dane if s["otwarta"]),
             "agenci_pracujacy": sum(1 for a in wszyscy if a["stan"] in STANY_PRACY), "koszt_dzis_usd": round(sum(a["koszt_usd"] for a in wszyscy if (a["start"] or "")[:10] == dzis), 4),
@@ -359,7 +360,7 @@ def szczegoly(cache: Path, identyfikator: str, katalog_danych: Path | None = Non
     wszyscy = agenci(cache)
     zespol = next((z for z in zlecenia(cache, wszyscy) if z["id"] == identyfikator), None)
     if zespol is None:
-        raise BladZlecen("nie-znaleziono", "Nie ma takiego zlecenia (mogło zniknąć z eksportu silnika).")
+        raise BladZlecen("nie-znaleziono", "Nie ma takiego zlecenia (mogło zniknąć z eksportu programu zespołu).")
     return {"zlecenie": zespol, "agenci": [a for a in wszyscy if a["id"] in zespol["agenci"]], "sprawy": [s for s in sprawy(cache) if s["otwarta"] and s["sesja"] and zespol["sesja"].startswith(s["sesja"])]}
 
 
@@ -421,46 +422,52 @@ def slad(cache: Path, identyfikator_sesji: str, nr: Any, od: Any = None) -> dict
     return {"id": id_agenta(konto, sesja, numer), "zdarzenia": zdarzenia[-MAKS_WIERSZY_SLADU:], "przesuniecie": rozmiar}
 
 
-# --- silnik zespołu: wywołania funkcji background_agents ------------------------------------------------------------------------
+# --- program zespołu agentów: wywołania funkcji background_agents ------------------------------------------------------------------------
 
-def silnik() -> Path | None:
-    """Plik modułu `background_agents.py` tego serwera (jest tam, gdzie leży `danaco-config`); `None`, gdy go nie ma."""
-    sciezka = Path(os.environ.get("DANACO_DIAGNOSTIC_SILNIK_AGENTOW", f"/{SERWER}/danaco-config/danaco-mcp-programs-config/background_agents.py"))
+SCIEZKA_PROGRAMU_ZESPOLU = Path(f"/{SERWER}/danaco-config/danaco-mcp-programs-config/background_agents.py")  # do ustawień — D-56
+ZMIENNA_PROGRAMU_ZESPOLU = "DANACO_DIAGNOSTIC_PROGRAM_ZESPOLU"
+ZMIENNA_PROGRAMU_ZESPOLU_DAWNA = "DANACO_DIAGNOSTIC_SILNIK_AGENTOW"  # dawna nazwa zmiennej środowiska, czytana zapasowo (D-09)
+
+
+def program_zespolu() -> Path | None:
+    """Plik programu zespołu agentów `background_agents.py` tego serwera (leży tam, gdzie `danaco-config`); `None`, gdy go nie ma.
+    Ścieżkę nadpisuje zmienna środowiska `DANACO_DIAGNOSTIC_PROGRAM_ZESPOLU`, zapasowo dawna nazwa zmiennej."""
+    sciezka = Path(os.environ.get(ZMIENNA_PROGRAMU_ZESPOLU) or os.environ.get(ZMIENNA_PROGRAMU_ZESPOLU_DAWNA) or SCIEZKA_PROGRAMU_ZESPOLU)
     return sciezka if sciezka.is_file() else None
 
 
-def polecenie_silnika(konto: str, polecenie: str, sesja: str, nr: int, *argumenty: str, czas_s: float = LIMIT_CZASU_POLECENIA_S) -> str:
-    """Funkcja silnika (`lista|podglad|napisz|zatrzymaj|wstrzymaj|wznow`) na koncie agenta: `systemd-run --uid` daje te same prawa co sesja zlecająca, a jednostka jest jednorazowa."""
-    plik = silnik()
+def polecenie_programu_zespolu(konto: str, polecenie: str, sesja: str, nr: int, *argumenty: str, czas_s: float = LIMIT_CZASU_POLECENIA_S) -> str:
+    """Funkcja programu zespołu (`lista|podglad|napisz|zatrzymaj|wstrzymaj|wznow`) na koncie agenta: `systemd-run --uid` daje te same prawa co sesja zlecająca, a jednostka jest jednorazowa."""
+    plik = program_zespolu()
     if plik is None:
-        raise BladZlecen("cel-niedozwolony", "Na tym serwerze nie ma silnika agentów w tle (background_agents.py).")
+        raise BladZlecen("cel-niedozwolony", "Na tym serwerze nie działa zespół agentów w tle (brak programu background_agents.py).")
     argv = ["systemd-run", f"--uid={konto}", f"--gid={konto}", "--pipe", "--wait", "--collect", "--quiet", "--property=WorkingDirectory=/", "--setenv=PYTHONDONTWRITEBYTECODE=1",
             "/usr/bin/python3", "-I", str(plik), polecenie, sesja, str(nr), *argumenty]
     kod, wyjscie, blad = uruchom(argv, czas_s)
     if kod == 2 and polecenie in ("wstrzymaj", "wznow"):
-        raise BladZlecen("niedostepne", "Silnik zespołu nie ma jeszcze wstrzymywania agentów (funkcja fazy A, §A4.13); zatrzymanie i wiadomości działają.")
+        raise BladZlecen("niedostepne", "Program zespołu agentów nie ma jeszcze wstrzymywania agentów; zatrzymanie i wiadomości działają.")
     if kod != 0:
-        raise BladZlecen("blad-wykonania", czysc(blad or wyjscie or f"kod {kod}", 240) or f"Silnik agentów zakończył się kodem {kod}.")
+        raise BladZlecen("blad-wykonania", czysc(blad or wyjscie or f"kod {kod}", 240) or f"Program zespołu agentów zakończył się kodem {kod}.")
     return wyjscie
 
 
 def zatrzymaj_agenta(identyfikator: str) -> str:
     konto, sesja, nr = rozbierz_id_agenta(identyfikator)
-    return polecenie_silnika(konto, "zatrzymaj", sesja, nr, czas_s=LIMIT_CZASU_STOP_S)
+    return polecenie_programu_zespolu(konto, "zatrzymaj", sesja, nr, czas_s=LIMIT_CZASU_STOP_S)
 
 
 def wyslij_wiadomosc(identyfikator: str, tekst: str) -> str:
     konto, sesja, nr = rozbierz_id_agenta(identyfikator)
-    return polecenie_silnika(konto, "napisz", sesja, nr, tekst)
+    return polecenie_programu_zespolu(konto, "napisz", sesja, nr, tekst)
 
 
 def wstrzymaj_agenta(identyfikator: str, wznow: bool = False) -> str:
     konto, sesja, nr = rozbierz_id_agenta(identyfikator)
-    return polecenie_silnika(konto, "wznow" if wznow else "wstrzymaj", sesja, nr)
+    return polecenie_programu_zespolu(konto, "wznow" if wznow else "wstrzymaj", sesja, nr)
 
 
 def zapisz_w_kolejce(katalog_danych: Path, zlecenie: dict[str, Any], teraz: float | None = None) -> dict[str, Any]:
-    """Pozycja kolejki dla silnika zespołu (wersja 1, klucze angielskie); panel nie uruchamia podagenta sam (brak sesji zlecającej)."""
+    """Pozycja kolejki dla programu zespołu (wersja 1, klucze angielskie); panel nie uruchamia podagenta sam (brak sesji zlecającej)."""
     chwila = time.time() if teraz is None else teraz
     identyfikator = f"{datetime.fromtimestamp(chwila, timezone.utc):%Y%m%dT%H%M%SZ}-{os.urandom(3).hex()}"
     wpis = {"version": 1, "id": identyfikator, "created_at": teraz_iso(chwila), "requested_by": "panel", **zlecenie}

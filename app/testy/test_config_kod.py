@@ -113,7 +113,7 @@ class TestPrzeszukania(PodstawaKodu):
 
     def test_wyjatek_projektu_po_sciezce(self) -> None:
         self.plik("nexus-2/app/sdk.py", "from claude_agent_sdk import query\n")
-        self.wyjatki = [{"nazwa": "Nexus 2.0", "rodzaj": "silnik", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": [f"{self.projekty}/nexus-2/*"]}]
+        self.wyjatki = [{"nazwa": "Nexus 2.0", "rodzaj": "sdk", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": [f"{self.projekty}/nexus-2/*"]}]
         wynik = self.skaner.skanuj()
         self.assertEqual(self.projekt(wynik, "nexus-2")["wyjatek"]["nazwa"], "Nexus 2.0")
         self.assertEqual(ck.naruszenia_kodu(wynik, set()), {"dostepne": True, "zakonczono": wynik["zakonczono"], "ograniczony": False, "tresc": [], "wywolania": []})

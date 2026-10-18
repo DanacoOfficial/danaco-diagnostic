@@ -1,7 +1,7 @@
-"""Akcje Centrum zleceń: `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents` (okno skutków, potem wywołanie funkcji silnika).
+"""Akcje Centrum zleceń: `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents` (okno skutków, potem wywołanie funkcji programu zespołu agentów).
 
 Wzór jak `releases_actions`: `waliduj_cel`, `przygotuj` (opis do okna potwierdzenia, bez zmian w systemie) i `wykonaj`. Panel nie ma drugiego stanu zlecenia: zatrzymanie, wiadomość,
-wstrzymanie i wznowienie to polecenia silnika (`orders.polecenie_silnika`), a start zlecenia trafia do kolejki silnika (`orders.zapisz_w_kolejce`), bo uruchomienie podagenta wymaga
+wstrzymanie i wznowienie to polecenia programu zespołu (`orders.polecenie_programu_zespolu`), a start zlecenia trafia do jego kolejki (`orders.zapisz_w_kolejce`), bo uruchomienie podagenta wymaga
 sesji Code CLI zlecającej. Częściowa praca zatrzymanego agenta zostaje w jego katalogu roboczym.
 """
 
@@ -86,8 +86,8 @@ def _zlecenie(cel: dict[str, Any]) -> dict[str, Any]:
         raise BladAkcji("zle-zadanie", f"Role to od 1 do {MAKS_ROL} typów spośród: {', '.join(orders.TYPY_AGENTOW)}.")
     wynik: dict[str, Any] = {"goal": cel_tekst.strip(), "roles": list(role), "budget_usd": _liczba(cel["budget_usd"], "budget_usd", 0.1, 500)}
     if "effort" in cel:
-        if cel["effort"] not in orders.EFFORT:
-            raise BladAkcji("zle-zadanie", f"Pole effort: {', '.join(orders.EFFORT)}.")
+        if cel["effort"] not in orders.WYSILKI:
+            raise BladAkcji("zle-zadanie", f"Pole effort: {', '.join(orders.WYSILKI)}.")
         wynik["effort"] = cel["effort"]
     for pole, minimum, maksimum in (("max_turns", 1, 1000), ("max_minutes", 5, 1440), ("no_progress_turns", 1, 50)):
         if pole in cel:
@@ -132,28 +132,31 @@ def _koszt(agenci: list[dict[str, Any]]) -> str:
     return f"{sum(a['koszt_usd'] for a in agenci):.2f} USD"
 
 
-def _wymagaj_silnika() -> None:
-    if orders.silnik() is None:
-        raise BladAkcji("cel-niedozwolony", "Na tym serwerze nie ma silnika agentów w tle (background_agents.py).")
+ETYKIETY_WYSILKU = {"low": "niski", "medium": "średni", "high": "wysoki"}
+
+
+def _wymagaj_programu_zespolu() -> None:
+    if orders.program_zespolu() is None:
+        raise BladAkcji("cel-niedozwolony", "Na tym serwerze nie działa zespół agentów w tle (brak programu background_agents.py).")
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     del k, ustawienia
     if akcja == URUCHOM:
         return OpisAkcji(
-            "Zapisać zlecenie dla silnika zespołu?",
-            ["Panel nie uruchamia podagenta sam: zlecenie trafia do kolejki silnika, który podejmie je w sesji zlecającej i pilnuje budżetu oraz tur."],
+            "Zapisać zlecenie dla zespołu agentów?",
+            ["Panel nie uruchamia podagenta sam: zlecenie trafia do kolejki programu zespołu, który podejmie je w sesji zlecającej i pilnuje budżetu oraz tur."],
             "srednie", "zlecenie zużywa budżet konta modelu do wskazanego limitu.", "tak", "Kolejkę można opróżnić; po podjęciu zlecenie zatrzymuje „Zatrzymaj”.",
-            [("Cel", cel["goal"][:160]), ("Role", ", ".join(cel["roles"])), ("Budżet", f"{cel['budget_usd']:.2f} USD"), ("Effort", cel.get("effort", "domyślny")),
+            [("Cel", cel["goal"][:160]), ("Role", ", ".join(cel["roles"])), ("Budżet", f"{cel['budget_usd']:.2f} USD"), ("Wysiłek", ETYKIETY_WYSILKU.get(cel.get("effort"), "domyślny")),
              ("Tury", str(cel.get("max_turns", "domyślnie"))), ("Czas", f"{cel['max_minutes']} min" if "max_minutes" in cel else "domyślnie"), ("Zakres zapisu", ", ".join(cel.get("write_scope", [])) or "bez zakresu"),
-             ("Worktree", "tak" if cel.get("worktree") else "nie")],
+             ("Osobna kopia robocza repozytorium", "tak" if cel.get("worktree") else "nie")],
         )
     cache = _wymagaj_widoku()
     if akcja == ZATRZYMAJ_WSZYSTKO:
         pracujacy = _pracujacy(orders.agenci(cache))
         if not pracujacy:
             raise BladAkcji("cel-zmienil-sie", "Żaden agent nie pracuje.")
-        _wymagaj_silnika()
+        _wymagaj_programu_zespolu()
         return OpisAkcji(
             "Zatrzymać wszystkich agentów?", [f"Zatrzyma się {len(pracujacy)} agentów na wszystkich kontach; częściowa praca zostaje w ich katalogach roboczych.", "To wyłącznik awaryjny: wynik pracy w toku może być niepełny."],
             "wysokie", "przerywa pracę wszystkich zespołów jednocześnie.", "tak", "Zatrzymanego agenta wznawia wiadomość (message-agent) albo nowe zlecenie.",
@@ -161,7 +164,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         )
     if akcja == WIADOMOSC:
         agenci, opis = _cele(cache, akcja, cel)
-        _wymagaj_silnika()
+        _wymagaj_programu_zespolu()
         return OpisAkcji(
             "Wysłać wiadomość do agenta?", ["Agent odbierze ją przy najbliższym kroku; zakończony agent zostanie wznowiony na koncie modelu z największym zapasem (koszt rośnie)."] if agenci[0]["stan"] not in orders.STANY_PRACY else [],
             "niskie", "wiadomość zmienia kierunek pracy agenta, ale niczego nie usuwa.", "nie", "Wysłanej wiadomości nie da się cofnąć; kolejna wiadomość albo zatrzymanie koryguje kierunek.",
@@ -169,14 +172,14 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
         )
     agenci, opis = _cele(cache, akcja, cel)
     pracujacy = _pracujacy(agenci)
-    _wymagaj_silnika()
+    _wymagaj_programu_zespolu()
     fakty = [("Cel", opis), ("Pracujących agentów", ", ".join(f"{a['nr']} {a['typ']}" for a in pracujacy) or "brak"), ("Koszt dotychczas", _koszt(agenci))]
     if akcja == WZNOW:
         return OpisAkcji("Wznowić agentów?", [], "niskie", "wznowienie przywraca pracę wstrzymanych agentów.", "tak", "Wstrzymanie ponownie zatrzymuje ich pracę.", fakty)
     if not pracujacy and akcja != PRZEJMIJ:
         raise BladAkcji("cel-zmienil-sie", "Nikt w tym zleceniu już nie pracuje.")
     if akcja == WSTRZYMAJ:
-        return OpisAkcji("Wstrzymać pracę?", ["Wstrzymanie zależy od silnika zespołu; gdy go nie ma, akcja zgłosi błąd i niczego nie zmieni."], "niskie", "agenci czekają na wznowienie, a praca nie jest tracona.", "tak", "Przycisk „Wznów” przywraca pracę.", fakty)
+        return OpisAkcji("Wstrzymać pracę?", ["Wstrzymanie zależy od programu zespołu agentów; gdy go nie ma, akcja zgłosi błąd i niczego nie zmieni."], "niskie", "agenci czekają na wznowienie, a praca nie jest tracona.", "tak", "Przycisk „Wznów” przywraca pracę.", fakty)
     if akcja == ZATRZYMAJ:
         return OpisAkcji(
             "Zatrzymać pracę?", [f"Zatrzyma się {len(pracujacy)} agentów; częściowa praca zostaje w katalogu roboczym."], "srednie", "przerwana praca może być niepełna.", "tak",
@@ -206,9 +209,9 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     try:
         if akcja == URUCHOM:
             wpis = orders.zapisz_w_kolejce(ustawienia.katalog_danych, {key: cel[key] for key in cel if key != "goal"} | {"goal": cel["goal"]})
-            return {"komunikat": "Zlecenie zapisane w kolejce silnika zespołu.", "szczegoly": {"id": wpis["id"], "kolejka": True}}
+            return {"komunikat": "Zlecenie zapisane w kolejce zespołu agentów.", "szczegoly": {"id": wpis["id"], "kolejka": True}}
         cache = _wymagaj_widoku()
-        _wymagaj_silnika()
+        _wymagaj_programu_zespolu()
         if akcja == WIADOMOSC:
             agenci, _ = _cele(cache, akcja, cel)
             orders.wyslij_wiadomosc(agenci[0]["id"], cel["text"])
@@ -245,7 +248,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
 def _podsumowanie(wyniki: list[dict[str, Any]], czas_s: float, czasownik: str) -> dict[str, Any]:
     udane = sum(1 for w in wyniki if w["ok"])
     if wyniki and not udane:
-        raise BladAkcji("blad-wykonania", "Silnik agentów nie wykonał polecenia: " + str(wyniki[0].get("blad") or "nieznany błąd") + ".")
+        raise BladAkcji("blad-wykonania", "Program zespołu agentów nie wykonał polecenia: " + str(wyniki[0].get("blad") or "nieznany błąd") + ".")
     komunikat = f"{czasownik} agentów: {udane} z {len(wyniki)}."
     if udane < len(wyniki):
         komunikat += " Część agentów odmówiła; szczegóły w odpowiedzi."
