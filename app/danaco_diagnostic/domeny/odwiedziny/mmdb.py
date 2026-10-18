@@ -33,7 +33,7 @@ class Dekoder:
             raise BladBazy("Zbyt głęboko zagnieżdżone dane w bazie.")
         try:
             return self._dekoduj(przesuniecie, glebokosc)
-        except (IndexError, struct.error, UnicodeDecodeError) as blad:
+        except (IndexError, TypeError, struct.error, UnicodeDecodeError) as blad:
             raise BladBazy("Uszkodzona sekcja danych bazy.") from blad
 
     def _dekoduj(self, przesuniecie: int, glebokosc: int) -> tuple[Any, int]:
@@ -62,6 +62,9 @@ class Dekoder:
             mapa: dict[str, Any] = {}
             for _ in range(rozmiar):
                 klucz, przesuniecie = self.dekoduj(przesuniecie, glebokosc + 1)
+                if not isinstance(klucz, str):
+                    # Format dopuszcza tylko tekstowe klucze map; mapa albo tablica jako klucz to uszkodzony plik, nie wyjątek typu.
+                    raise BladBazy("Klucz mapy w bazie nie jest tekstem.")
                 mapa[klucz], przesuniecie = self.dekoduj(przesuniecie, glebokosc + 1)
             return mapa, przesuniecie
         if typ == 11:

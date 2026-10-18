@@ -146,6 +146,19 @@ def poprzedni_miesiac(tekst: str) -> str:
 
 
 def _sprawdz_baze(rodzaj: str, sciezka: Path) -> None:
+    """Otwiera pobrany plik i sprawdza typ bazy oraz adres kontrolny. Każdy błąd — także taki, którego dekoder nie przewidział w pliku
+    z internetu — jest `BladPobierania`: `aktualizuj()` zapisuje go w stanie i odczekuje `PRZERWA_PO_BLEDZIE_S`, zamiast pobierać
+    setki megabajtów w każdym obiegu pętli."""
+    try:
+        _sprawdz_otwierajac(rodzaj, sciezka)
+    except BladPobierania:
+        raise
+    # Granica: nieprzewidziany błąd w pliku pobranym z internetu to nieudane sprawdzenie, nie awaria pętli pobierania.
+    except Exception as blad:
+        raise BladPobierania(f"Pobrana baza ({rodzaj}) nie przeszła sprawdzenia: {blad}") from blad
+
+
+def _sprawdz_otwierajac(rodzaj: str, sciezka: Path) -> None:
     try:
         baza = BazaMmdb(sciezka)
     except (OSError, BladBazy) as blad:
