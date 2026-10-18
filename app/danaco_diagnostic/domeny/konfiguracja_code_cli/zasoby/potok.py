@@ -24,6 +24,7 @@ from ..miejsca import nowe_miejsce, nakladka, zapis
 from ..git_zapis import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
+from ..historia_git import FORMAT, blok_zatwierdzenia, bloki_rekordow, cofniete, rekord_zatwierdzenia, roznice_zatwierdzenia, stopki, utworzone_pliki
 from ..miejsca.nakladka import aktualne_zlozone, roznice_plikow
 from ....kontekst import BladZrodla, Kontekst, iso
 from ....pliki import zapisz_atomowo, zapisz_atomowo_w_katalogu
@@ -41,11 +42,7 @@ ETYKIETY_RODZAJOW = {
 }
 DOMYSLNY_LIMIT_HISTORII = 30
 MAKS_LIMIT_HISTORII = 200
-MAKS_ROZMIAR_ROZNIC_B = 64 * 1024
 PREFIKS_COFNIECIA = f"{PREFIKS_TEMATU}cofnięcie"
-ROZDZIELNIK_REKORDU = "\x1e"
-ROZDZIELNIK_POLA = "\x1f"
-FORMAT = ROZDZIELNIK_REKORDU + ROZDZIELNIK_POLA.join(("%H", "%aI", "%an", "%s", "%B")) + ROZDZIELNIK_POLA
 
 
 def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[str, Any] | None) -> z.Zmiana:
@@ -359,23 +356,13 @@ def miejsca_zakresu(u: Ustawienia, rodzaj: str, identyfikator: str) -> list[str]
     return []
 
 
-def _stopki(tresc: str) -> dict[str, str]:
-    import re
-
-    return dict(re.findall(r"^([A-Za-z-]+): (.+)$", tresc, re.MULTILINE))
-
-
 def _rekord(blok: str) -> dict[str, Any] | None:
-    czesci = blok.split(ROZDZIELNIK_POLA)
-    if len(czesci) < 6:
+    """Wspólny rekord zatwierdzenia (`historia_git.rekord_zatwierdzenia`) ze stopką `Zakres` (zakres zmiany z panelu; brak = zmiana spoza panelu)."""
+    podstawa = rekord_zatwierdzenia(blok)
+    if podstawa is None:
         return None
-    pelny, czas, nazwa, temat, tresc, pliki = czesci[0].strip(), czesci[1], czesci[2], czesci[3], czesci[4], czesci[5]
-    stopki = _stopki(tresc)
-    zmienil = stopki.get("Zmienil")
-    return {
-        "commit": pelny[:7], "pelny": pelny, "czas": czas, "temat": temat, "nazwa_autora": nazwa, "autor": zmienil if zmienil in ("wlasciciel", "agent") else "poza-panelem",
-        "zakres": stopki.get(STOPKA_ZAKRES), "pliki": [p for p in pliki.splitlines() if p.strip()], "z_panelu": temat.startswith(PREFIKS_TEMATU), "cofnieto_commit": stopki.get(STOPKA_COFNIETO),
-    }
+    wspolne, stopki_zatwierdzenia = podstawa
+    return {**wspolne, "zakres": stopki_zatwierdzenia.get(STOPKA_ZAKRES)}
 
 
 def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
@@ -394,31 +381,20 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
         (("--", *sciezki), True),
     ):
         wyjscie = git_lub_blad(u, "log", f"--max-count={limit}", f"--format={FORMAT}", "--name-only", *argumenty, wzorce_literalne=literalne)
-        for blok in wyjscie.split(ROZDZIELNIK_REKORDU):
-            rekord = _rekord(blok) if blok.strip() else None
-            if rekord is not None:
-                rekordy[rekord["pelny"]] = rekord
+        for blok in bloki_rekordow(wyjscie):
+            zmiana_zakresu = _rekord(blok)
+            if zmiana_zakresu is not None:
+                rekordy[zmiana_zakresu["pelny"]] = zmiana_zakresu
         # Pliki, które zatwierdzenia z tego zakresu utworzyły (nie tylko zmieniły): cofnięcie musiałoby je usunąć, a panel plików nie usuwa,
         # więc przycisk „Cofnij” ma być nieaktywny z tym samym powodem, z jakim odmawia `_sprawdz_cofalnosc`.
-        wyjscie = git_lub_blad(u, "log", f"--max-count={limit}", "--diff-filter=A", f"--format={ROZDZIELNIK_REKORDU}%H", "--name-only", *argumenty, wzorce_literalne=literalne)
-        for blok in wyjscie.split(ROZDZIELNIK_REKORDU):
-            wiersze = [w.strip() for w in blok.splitlines() if w.strip()]
-            if wiersze:
-                utworzone[wiersze[0]] = wiersze[1:]
+        utworzone.update(utworzone_pliki(u, f"--max-count={limit}", *argumenty, wzorce_literalne=literalne))
     lista = sorted(rekordy.values(), key=lambda r: r["czas"], reverse=True)[:limit]
-    cofniete = _cofniete(u)
+    juz_cofniete = cofniete(u)
     for r in lista:
-        r["cofniete"] = r["pelny"] in cofniete
+        r["cofniete"] = r["pelny"] in juz_cofniete
         r["utworzone"] = utworzone.get(r["pelny"], [])
         r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r)
     return {"zmiany": lista}
-
-
-def _cofniete(u: Ustawienia) -> set[str]:
-    import re
-
-    wyjscie = git_lub_blad(u, "log", "--max-count=500", f"--grep=^{STOPKA_COFNIETO}: ", "--format=%B", "HEAD")
-    return {m.group(1) for m in re.finditer(rf"^{STOPKA_COFNIETO}: ([0-9a-f]{{40}})$", wyjscie, re.MULTILINE)}
 
 
 def _mozna_cofnac(rekord: dict[str, Any]) -> tuple[bool, str | None]:
@@ -444,13 +420,10 @@ def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
     """Jedno zatwierdzenie zakresu z różnicami plików (tekst unified diff przycięty do 64 KB)."""
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
-    wyjscie = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, wzorce_literalne=False)
-    rekord = _rekord(wyjscie.split(ROZDZIELNIK_REKORDU)[-1])
-    if rekord is None or not rekord["pliki"]:
+    zmiana_zakresu = _rekord(blok_zatwierdzenia(u, commit))
+    if zmiana_zakresu is None or not zmiana_zakresu["pliki"]:
         raise BladAkcji("cel-zmienil-sie", "To zatwierdzenie nie zmienia plików albo nie istnieje.")
-    roznice = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
-    przyciete = len(roznice.encode("utf-8")) > MAKS_ROZMIAR_ROZNIC_B
-    return {**rekord, "roznice": roznice.encode("utf-8")[:MAKS_ROZMIAR_ROZNIC_B].decode("utf-8", errors="ignore"), "przyciete": przyciete}
+    return {**zmiana_zakresu, **roznice_zatwierdzenia(u, zmiana_zakresu["pelny"], zmiana_zakresu["pliki"])}
 
 
 def zakres_zatwierdzenia(u: Ustawienia, commit: Any) -> str | None:
@@ -458,7 +431,7 @@ def zakres_zatwierdzenia(u: Ustawienia, commit: Any) -> str | None:
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         return None
     kod, wyjscie = git(u, "log", "-1", "--format=%B", commit)
-    return _stopki(wyjscie).get(STOPKA_ZAKRES) if kod == 0 else None
+    return stopki(wyjscie).get(STOPKA_ZAKRES) if kod == 0 else None
 
 
 def _sprawdz_cofalnosc(u: Ustawienia, commit: str) -> tuple[str, str, str, list[str], str]:

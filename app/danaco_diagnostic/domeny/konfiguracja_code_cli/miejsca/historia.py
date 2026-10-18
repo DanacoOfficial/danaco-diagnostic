@@ -11,51 +11,29 @@ from typing import Any
 
 from . import rejestr
 from ..git_zapis import (
-    KATALOG_KONFIGURACJI, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZORZEC_HISTORII_KONT,
+    KATALOG_KONFIGURACJI, PLIKI_USUWANE_PRZY_COFNIECIU, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZORZEC_HISTORII_KONT,
     git_lub_blad, indeks_kont, katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
 )
+from ..historia_git import FORMAT, blok_zatwierdzenia, bloki_rekordow, cofniete, rekord_zatwierdzenia, roznice_zatwierdzenia, utworzone_pliki
 from ....ustawienia import Ustawienia
 from ....uwierzytelnianie import BladAkcji
 
 DOMYSLNY_LIMIT = 30
 MAKS_LIMIT = 200
-MAKS_ROZMIAR_ROZNIC_B = 64 * 1024
-ROZDZIELNIK_REKORDU = "\x1e"
-ROZDZIELNIK_POLA = "\x1f"
-FORMAT = ROZDZIELNIK_REKORDU + ROZDZIELNIK_POLA.join(("%H", "%aI", "%an", "%s", "%B")) + ROZDZIELNIK_POLA
-WZOR_STOPKI = re.compile(r"^([A-Za-z-]+): (.+)$", re.MULTILINE)
-WZOR_COFNIECIA_GIT = re.compile(r"^This reverts commit ([0-9a-f]{40})", re.MULTILINE)
-WZOR_AUTORA_AGENTA = re.compile(r"^Co-Authored-By: (?:Claude|Danaco Code CLI)", re.MULTILINE | re.IGNORECASE)
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 # Zatwierdzenia miejsc leżą w katalogu projektów (oba układy) i w katalogu kont (z podkatalogami zastosowań i źródeł).
 SCIEZKI_MIEJSC = (f"{KATALOG_KONFIGURACJI}/danaco-*/*", WZORZEC_HISTORII_KONT)
 
 
-def autor_zmiany(tresc: str) -> str:
-    stopki = dict(WZOR_STOPKI.findall(tresc))
-    zmienil = stopki.get(STOPKA_ZMIENIL)
-    if zmienil in ("wlasciciel", "agent"):
-        return zmienil
-    if WZOR_AUTORA_AGENTA.search(tresc):
-        return "agent"
-    return "poza-panelem"
-
-
-def _rekord(tekst: str) -> dict[str, Any] | None:
-    czesci = tekst.split(ROZDZIELNIK_POLA)
-    if len(czesci) < 6:
+def _rekord(blok: str) -> dict[str, Any] | None:
+    """Wspólny rekord zatwierdzenia (`historia_git.rekord_zatwierdzenia`) z miejscami wyliczonymi z plików obu układów katalogu projektów i układu kont
+    (`rozbierz_plik_miejsca` zna indeks kont)."""
+    podstawa = rekord_zatwierdzenia(blok)
+    if podstawa is None:
         return None
-    pelny, czas, nazwa, temat, tresc, pliki = czesci[0].strip(), czesci[1], czesci[2], czesci[3], czesci[4], czesci[5]
-    lista = [p for p in pliki.splitlines() if p.strip()]
-    # Miejsca z plików obu układów katalogu projektów i układu kont (`rozbierz_plik_miejsca` zna indeks kont).
-    miejsca = sorted({f"{r[0]}/{r[1]}" for r in (rozbierz_plik_miejsca(p) for p in lista) if r is not None})
-    stopki = dict(WZOR_STOPKI.findall(tresc))
-    cofniecie_gita = WZOR_COFNIECIA_GIT.search(tresc)
-    return {
-        "commit": pelny[:7], "pelny": pelny, "czas": czas, "temat": temat, "nazwa_autora": nazwa, "autor": autor_zmiany(tresc),
-        "miejsca": miejsca, "pliki": lista, "z_panelu": temat.startswith(PREFIKS_TEMATU),
-        "cofnieto_commit": stopki.get(STOPKA_COFNIETO) or (cofniecie_gita.group(1) if cofniecie_gita else None),
-    }
+    wspolne, _ = podstawa
+    miejsca = sorted({f"{r[0]}/{r[1]}" for r in (rozbierz_plik_miejsca(p) for p in wspolne["pliki"]) if r is not None})
+    return {**wspolne, "miejsca": miejsca}
 
 
 def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
@@ -82,37 +60,21 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
     if not _repozytorium_istnieje(u):
         return {"zmiany": [], "dalej": None}
     wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", f"--format={FORMAT}", "--name-only", "--", *sciezki, wzorce_literalne=miejsce is not None)
-    rekordy = [r for r in (_rekord(blok) for blok in wyjscie.split(ROZDZIELNIK_REKORDU) if blok.strip()) if r is not None]
+    rekordy = [r for r in (_rekord(blok) for blok in bloki_rekordow(wyjscie)) if r is not None]
     dalej = rekordy[limit - 1]["commit"] if len(rekordy) > limit else None
     rekordy = rekordy[:limit]
-    cofniete = _cofniete(u)
-    utworzone = _utworzone(u, wersja, limit, sciezki, miejsce is not None)
+    juz_cofniete = cofniete(u)
+    # Zmiana, która utworzyła plik, jest cofana usunięciem go, a panel robi to tylko dla plików ustawień nowego układu (nie `profile.json`).
+    utworzone = utworzone_pliki(u, wersja, f"--max-count={limit + 1}", "--", *sciezki, wzorce_literalne=miejsce is not None)
     for r in rekordy:
-        r["cofniete"] = r["pelny"] in cofniete
+        r["cofniete"] = r["pelny"] in juz_cofniete
         r["utworzone"] = utworzone.get(r["pelny"], [])
         r["mozna_cofnac"], r["powod_blokady"] = _mozna_cofnac(r, u)
     return {"zmiany": rekordy, "dalej": dalej}
 
 
-def _utworzone(u: Ustawienia, wersja: str, limit: int, sciezki: list[str], literalne: bool) -> dict[str, list[str]]:
-    """Pliki, które zatwierdzenia z tego samego zakresu utworzyły (nie tylko zmieniły): `{pełny skrót: [ścieżki]}`. Cofnięcie zmiany, która utworzyła
-    plik, usuwa go, a panel robi to tylko dla plików ustawień nowego układu (nie `profile.json`), więc lista decyduje o możliwości cofnięcia."""
-    wyjscie = git_lub_blad(u, "log", wersja, f"--max-count={limit + 1}", "--diff-filter=A", f"--format={ROZDZIELNIK_REKORDU}%H", "--name-only", "--", *sciezki, wzorce_literalne=literalne)
-    wynik: dict[str, list[str]] = {}
-    for blok in wyjscie.split(ROZDZIELNIK_REKORDU):
-        wiersze = [w.strip() for w in blok.splitlines() if w.strip()]
-        if wiersze:
-            wynik[wiersze[0]] = wiersze[1:]
-    return wynik
-
-
 def _repozytorium_istnieje(u: Ustawienia) -> bool:
     return (u.danaco_config.korzen / ".git").exists()
-
-
-def _cofniete(u: Ustawienia) -> set[str]:
-    wyjscie = git_lub_blad(u, "log", "--max-count=500", f"--grep=^{STOPKA_COFNIETO}: ", "--grep=^This reverts commit ", "--format=%B", "HEAD")
-    return {m.group(1) for m in re.finditer(rf"^(?:{STOPKA_COFNIETO}: |This reverts commit )([0-9a-f]{{40}})\.?$", wyjscie, re.MULTILINE)}
 
 
 def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[bool, str | None]:
@@ -140,10 +102,7 @@ def zmiana(u: Ustawienia, commit: Any) -> dict[str, Any]:
     if not isinstance(commit, str) or not WZOR_COMMITU.match(commit):
         raise BladAkcji("zle-zadanie", "Zatwierdzenie trzeba wskazać skrótem (7–40 znaków szesnastkowych).")
     indeks_kont(u.danaco_config.korzen)
-    wyjscie = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={FORMAT}", "--name-only", commit, "--", *SCIEZKI_MIEJSC, wzorce_literalne=False)
-    rekord = _rekord(wyjscie.split(ROZDZIELNIK_REKORDU)[-1])
-    if rekord is None or not rekord["pliki"]:
+    zmiana_miejsc = _rekord(blok_zatwierdzenia(u, commit, SCIEZKI_MIEJSC))
+    if zmiana_miejsc is None or not zmiana_miejsc["pliki"]:
         raise BladAkcji("cel-zmienil-sie", "Ta zmiana nie dotyczy plików miejsc (może dotyczyć instrukcji, serwerów MCP albo zasad serwera — zajrzyj do historii tych zasobów) albo już jej nie ma.")
-    roznice = git_lub_blad(u, "show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", "--patch", rekord["pelny"], "--", *rekord["pliki"])
-    przyciete = len(roznice.encode("utf-8")) > MAKS_ROZMIAR_ROZNIC_B
-    return {**rekord, "roznice": roznice.encode("utf-8")[:MAKS_ROZMIAR_ROZNIC_B].decode("utf-8", errors="ignore"), "przyciete": przyciete}
+    return {**zmiana_miejsc, **roznice_zatwierdzenia(u, zmiana_miejsc["pelny"], zmiana_miejsc["pliki"])}

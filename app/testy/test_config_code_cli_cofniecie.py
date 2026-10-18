@@ -8,6 +8,7 @@ from typing import Any
 
 from danaco_diagnostic import config_akcje, config_historia, config_nakladka, config_zapis as zapis
 from danaco_diagnostic.config_git import PLIKI_USUWANE_PRZY_COFNIECIU
+from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
@@ -231,10 +232,10 @@ class TestRozpoznaniaCofnieciaGita(PrzypadekZKatalogiem):
         cofnieta = "b" * 40
         pola = ["a" * 40, "2026-10-11T10:00:00+00:00", "Danaco Config", 'Revert "Danaco Config: x"', f'Revert "Danaco Config: x"\n\nThis reverts commit {cofnieta}.\n',
                 "danaco-code-cli-config/danaco-lex-config/asystent/profile.json\n"]
-        rekord = config_historia._rekord(config_historia.ROZDZIELNIK_POLA.join(pola))
+        rekord = config_historia._rekord(historia_git.ROZDZIELNIK_POLA.join(pola))
         self.assertEqual(rekord["cofnieto_commit"], cofnieta)
         self.assertEqual(config_historia._mozna_cofnac({**rekord, "cofniete": False, "utworzone": []})[0], False)
 
     def test_autor_agenta_z_podpisem_danaco_code_cli(self) -> None:
-        self.assertEqual(config_historia.autor_zmiany("Zmiana\n\nCo-Authored-By: Danaco Code CLI <support@danaco-group.pl>\n"), "agent")
-        self.assertEqual(config_historia.autor_zmiany("Zmiana ręczna"), "poza-panelem")
+        self.assertEqual(historia_git.autor_zmiany("Zmiana\n\nCo-Authored-By: Danaco Code CLI <support@danaco-group.pl>\n"), "agent")
+        self.assertEqual(historia_git.autor_zmiany("Zmiana ręczna"), "poza-panelem")

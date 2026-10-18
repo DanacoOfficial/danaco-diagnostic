@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis, config_zasoby, dostepy_akcje
+from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
 from danaco_diagnostic.domeny.konfiguracja_code_cli.zasoby import rejestr_rodzajow
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -318,6 +319,36 @@ class HistoriaZakresow(PrzypadekZKatalogiem):
         self.assertEqual(blad.exception.kod, "cel-niedozwolony")
         self.assertIn(zmiany[pierwsza]["powod_blokady"], blad.exception.komunikat)
         self.assertEqual(config_zasoby._sprawdz_cofalnosc(self.u, druga)[0], druga)
+
+    def test_historia_zakresow_zna_agenta_spoza_panelu_i_cofniecie_zwyklym_git_revert(self) -> None:
+        """Wspólny rekord historii (`historia_git`): zatwierdzenie spoza panelu z podpisem agenta ma autora „agent”, a zmiana cofnięta zwykłym `git revert` jest cofnięta."""
+        self.zatwierdz('{"a": 1}\n', "hook-rules/hook-rules")
+        druga = self.zatwierdz('{"a": 2}\n', "hook-rules/hook-rules")
+        podstawa = self.korzen / config_zakres.KATALOG_PROMPT / "wspolne" / "podstawa.md"
+        podstawa.parent.mkdir(parents=True)
+        podstawa.write_text("Treść.\n", encoding="utf-8")
+        git(self.korzen, "add", "-A")
+        git(self.korzen, "commit", "--quiet", "-m", "Podstawa instrukcji\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
+        agent = git(self.korzen, "rev-parse", "HEAD").strip()
+        git(self.korzen, "revert", "--no-edit", druga)
+        zmiany = {zm["pelny"]: zm for zm in config_zasoby.historia(self.u, {})["zmiany"]}
+        self.assertEqual((zmiany[agent]["autor"], zmiany[agent]["z_panelu"], zmiany[agent]["mozna_cofnac"], zmiany[agent]["powod_blokady"]),
+                         ("agent", False, False, "zmiana została zrobiona poza panelem"))
+        self.assertEqual(zmiany[druga]["autor"], "wlasciciel")
+        self.assertTrue(zmiany[druga]["cofniete"])
+        self.assertEqual((zmiany[druga]["mozna_cofnac"], zmiany[druga]["powod_blokady"]), (False, "zmiana została już cofnięta"))
+
+    def test_zmiana_zakresu_przycina_roznice_do_limitu_wspolnego_z_historia_miejsc(self) -> None:
+        mala = self.zatwierdz('{"a": 1}\n', "hook-rules/hook-rules")
+        duza = self.zatwierdz("x" * (historia_git.MAKS_ROZMIAR_ROZNIC_B + 5000) + "\n", "hook-rules/hook-rules")
+        self.assertFalse(config_zasoby.zmiana(self.u, mala)["przyciete"])
+        zmiana = config_zasoby.zmiana(self.u, duza)
+        self.assertTrue(zmiana["przyciete"])
+        self.assertLessEqual(len(zmiana["roznice"].encode("utf-8")), historia_git.MAKS_ROZMIAR_ROZNIC_B)
+        self.assertEqual((zmiana["zakres"], zmiana["pliki"]), ("hook-rules/hook-rules", [self.PLIK]))
+        with self.assertRaises(BladAkcji) as blad:
+            config_zasoby.zmiana(self.u, "nie-skrot")
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
 
     def test_rekord_bez_utworzonych_plikow_jest_do_cofniecia(self) -> None:
         rekord = {"zakres": "hook-rules/hook-rules", "cofniete": False, "cofnieto_commit": None, "utworzone": []}

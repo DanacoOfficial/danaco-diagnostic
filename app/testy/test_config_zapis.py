@@ -12,6 +12,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import config_git, config_historia, config_zapis as zapis
+from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -390,7 +391,7 @@ class TestCofniecia(PodstawaZapisu):
         skrot = self.zapisz_zmiane({"model": "claude-sonnet-5-5"}, {"styl": "Krótko."})
         wynik = zapis.cofnij(self.s.k, self.s.u, {"commit": skrot})
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
-        self.assertEqual(config_historia.autor_zmiany(git(self.s.korzen, "log", "-1", "--format=%B")), "wlasciciel")
+        self.assertEqual(historia_git.autor_zmiany(git(self.s.korzen, "log", "-1", "--format=%B")), "wlasciciel")
         self.assertIn(f"Cofnieto: {git(self.s.korzen, 'rev-parse', skrot).strip()}", git(self.s.korzen, "log", "-1", "--format=%B"))
         self.assertIn("claude-opus-5-5", self.s.zloz_zlozone("ustawienia.json"))
         self.assertTrue(wynik["szczegoly"]["opublikowano"])
@@ -431,10 +432,10 @@ class TestCofniecia(PodstawaZapisu):
 
 class TestHistorii(PodstawaZapisu):
     def test_autor_zmiany_z_stopki_i_spoza_panelu(self) -> None:
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nZmienil: agent\n"), "agent")
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nZmienil: wlasciciel\n"), "wlasciciel")
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"), "agent")
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nZmienil: ktos\n"), "poza-panelem")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nZmienil: agent\n"), "agent")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nZmienil: wlasciciel\n"), "wlasciciel")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"), "agent")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nZmienil: ktos\n"), "poza-panelem")
 
     def test_lista_z_autorem_cofnieciem_i_mozliwoscia_cofniecia(self) -> None:
         pierwsza = self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}, autor="agent"))["szczegoly"]["commit"]
