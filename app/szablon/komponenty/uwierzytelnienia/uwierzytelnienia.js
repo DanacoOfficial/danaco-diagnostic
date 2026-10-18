@@ -1,6 +1,6 @@
 import { app } from "../../wspolne/stale.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
-import { dataGodzina, procent, tablica, wiekOd } from "../../wspolne/formatowanie.js";
+import { dataGodzina, procent, tablica, tekstLub, wiekOd } from "../../wspolne/formatowanie.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresKontModelu, adresObszaru } from "../../wspolne/trasy.js";
 import { pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
@@ -17,24 +17,30 @@ import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { adresTerminala } from "../terminal/terminal.js";
 import { kluczTokenowGithub } from "./uwierzytelnienia-ladowanie.js";
 
-/* ---------- Uwierzytelnienia (pakiet na żądanie „obszary”): tokeny i klucze GitHub serwera z testem ważności (odczyt „tokeny-github”, bez wartości)
-   i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie tokenu i przypięcie konta w widoku Konta modelu,
-   przez istniejące okno z hasłem). Klasy z przedrostkiem „uwierzytelnienia-”. ---------- */
-const STANY_TOKENOW = { wazny: ["ok", "Ważny"], niewazny: ["krytyczne", "Nieważny"], blad: ["uwaga", "Błąd testu"] };
-const STANY_KONT_MODELU = { ok: ["ok", "Dostępne"], limited: ["uwaga", "Limit"], invalid: ["krytyczne", "Błąd tokenu"], disabled: ["neutralna", "Wyłączone"], error: ["uwaga", "Błąd"] };
+/* ---------- Uwierzytelnienia (pakiet na żądanie „obszary”): klucze dostępu (tokeny) i klucze SSH GitHuba serwera ze sprawdzeniem ważności (odczyt
+   „tokeny-github”, bez wartości) i konta modelu (GET /api/model-accounts: stan, zużycie, pomiar akcją model-account-check; odnowienie klucza dostępu
+   i przypięcie konta w widoku Konta modelu, przez istniejące okno z hasłem). Klasy z przedrostkiem „uwierzytelnienia-”. ---------- */
+const STANY_TOKENOW = { wazny: ["ok", "Ważny"], niewazny: ["krytyczne", "Nieważny"], blad: ["uwaga", "Błąd sprawdzenia"], nieznany: ["neutralna", "Nie sprawdzono"] };
+// Rodzaj z zaplecza (pole `rodzaj` odczytu) → nazwa dla właściciela bez słowa „token” (decyzja D-35); nieznany rodzaj pokazuje się bez zmian.
+const ETYKIETY_RODZAJU = {
+  "token klasyczny": "klucz dostępu (klasyczny)", "token drobnoziarnisty": "klucz dostępu (drobnoziarnisty)", "token OAuth": "klucz dostępu z logowania OAuth",
+  "token aplikacji (instalacja)": "klucz dostępu aplikacji (instalacja)", "token użytkownika aplikacji": "klucz dostępu użytkownika aplikacji",
+  "token OAuth gh": "logowanie gh (narzędzie GitHub)", token: "klucz dostępu (rodzaj nierozpoznany)",
+};
+const STANY_KONT_MODELU = { ok: ["ok", "Dostępne"], limited: ["uwaga", "Limit"], invalid: ["krytyczne", "Błąd klucza dostępu"], disabled: ["neutralna", "Wyłączone"], error: ["uwaga", "Błąd"] };
 const KONTA_MODELU = "/api/model-accounts";
 
 OPISY.kolumny.tokenyGithub = {
-  wpis: "Plik z tokenem albo kluczem (katalog sekretów serwera albo gh konta admin). Wartość nigdy nie trafia na stronę.",
-  rodzaj: "Rodzaj poświadczenia rozpoznany z budowy (bez pokazywania wartości).",
-  stan: "Wynik ostatniego testu: GitHub przyjął albo odrzucił poświadczenie.",
-  konto: "Login konta albo repozytorium, do którego należy poświadczenie (z odpowiedzi GitHuba).",
-  wygasa: "Data wygaśnięcia tokenu z nagłówka GitHuba (tokeny bez daty nie wygasają same).",
-  rada: "Co zrobić, gdy test się nie udał.",
+  wpis: "Plik z kluczem dostępu albo kluczem SSH (katalog sekretów serwera albo logowanie gh konta admin). Wartość nigdy nie trafia na stronę.",
+  rodzaj: "Rodzaj klucza rozpoznany z budowy pliku (bez pokazywania wartości).",
+  stan: "Wynik ostatniego sprawdzenia: GitHub przyjął albo odrzucił klucz. „Nie sprawdzono” — wpis nie wygląda na klucz GitHuba, więc nie został wysłany.",
+  konto: "Login konta albo repozytorium, do którego należy klucz (z odpowiedzi GitHuba).",
+  wygasa: "Data wygaśnięcia klucza dostępu z nagłówka GitHuba (klucze bez daty nie wygasają same).",
+  rada: "Co zrobić, gdy sprawdzenie się nie udało.",
 };
 OPISY.kolumny.kontaModeluUwierzytelnienia = {
   konto: "Konto modelu Danaco Official (kolejność wyboru z ustawień kont).",
-  stan: "Stan z ostatniego pomiaru: dostępne, limit, błąd tokenu, wyłączone.",
+  stan: "Stan z ostatniego pomiaru: dostępne, limit, błąd klucza dostępu, wyłączone.",
   zuzycie: "Zużycie okna 5 godzin i tygodnia z ostatniego pomiaru.",
   sprawdzono: "Kiedy konto zmierzono ostatni raz.",
 };
@@ -44,13 +50,13 @@ function testujTokeny(serwer) {
 }
 
 function radaTokenu(serwer, t) {
-  if (!t.test || t.test.stan === "wazny") return null;
+  if (!t.test || t.test.stan === "wazny" || t.test.stan === "nieznany") return null;
   if (t.rodzaj === "token OAuth gh") {
     return h("a", { klasa: "przycisk przycisk-maly przycisk-obrys", href: adresTerminala(serwer, { wstaw: "gh auth refresh -h github.com" }), klucz: "uwierzytelnienia|gh|" + t.sciezka,
       opis: "Otwiera terminal serwera " + serwer + " z poleceniem odnowienia logowania gh (bez wykonania; uruchamiasz je klawiszem Enter)." }, ikona("terminal"), "Odnów w terminalu");
   }
   if (t.rodzaj === "klucz SSH") return h("span", { klasa: "uwierzytelnienia-rada" }, "Dodaj klucz publiczny ponownie w repozytorium (Deploy keys) albo w koncie GitHub.");
-  return h("span", { klasa: "uwierzytelnienia-rada" }, "Wygeneruj nowy token w GitHubie i zapisz go w tym samym pliku (konto admin, prawa 0600).");
+  return h("span", { klasa: "uwierzytelnienia-rada" }, "Utwórz nowy klucz dostępu w GitHubie i zapisz go w tym samym pliku (tylko konto admin może go czytać).");
 }
 
 function blokGithub(ctx) {
@@ -61,14 +67,14 @@ function blokGithub(ctx) {
   const tokeny = tablica(dane && dane.tokeny);
   const przycisk = przyciskAkcji({
     klucz: "uwierzytelnienia|testuj", tekst: test.trwa ? "Testuję…" : "Testuj ważność", ikona: "odswiez", maly: false, wariant: "przycisk-obrys", dostepna: !test.trwa,
-    powodBlokady: "Test właśnie trwa.", opis: "Sprawdza każdy token i klucz w GitHubie (zapytanie /rate_limit albo logowanie SSH). Wartości nie opuszczają serwera i nie trafiają do dziennika.",
+    powodBlokady: "Sprawdzenie właśnie trwa.", opis: "Sprawdza każdy klucz dostępu i klucz SSH w GitHubie (jedno krótkie zapytanie do GitHuba albo próba logowania SSH). Wartości nie opuszczają serwera i nie trafiają do dziennika; wpis, który nie wygląda na klucz GitHuba, jest pomijany.",
     dziala: () => testujTokeny(ctx.nazwa),
   });
   const wiersze = tokeny.map((t) => {
     const [poziom, tekst] = t.test ? (STANY_TOKENOW[t.test.stan] || STANY_TOKENOW.blad) : ["neutralna", "Nie testowano"];
     return { klucz: t.sciezka, komorki: {
       wpis: { tresc: [h("span", { klasa: "tabela-nazwa-wiersza" }, t.nazwa), h("code", { klasa: "uwierzytelnienia-sciezka" }, t.sciezka)] },
-      rodzaj: { tresc: t.rodzaj, opis: t.zmieniono ? "Plik zmieniony: " + dataGodzina(t.zmieniono) + "." : null },
+      rodzaj: { tresc: tekstLub(ETYKIETY_RODZAJU[t.rodzaj], t.rodzaj), opis: t.zmieniono ? "Plik zmieniony: " + dataGodzina(t.zmieniono) + "." : null },
       stan: { tresc: plakietka(poziom, tekst, t.test ? t.test.opis : "Kliknij „Testuj ważność”.") },
       konto: t.test && t.test.login ? t.test.login : null,
       wygasa: t.test && t.test.wygasa ? t.test.wygasa : (t.test && t.test.stan === "wazny" ? "bez daty" : null),
@@ -76,15 +82,15 @@ function blokGithub(ctx) {
     } };
   });
   return blok({ klucz: "uwierzytelnienia-github", tytul: "GitHub", klasaTytulu: "k-tytul-karty", akcja: przycisk,
-    podtytul: "Tokeny i klucze wdrożeniowe z katalogu sekretów serwera oraz logowanie gh konta admin. Strona pokazuje tylko rodzaj i wynik testu, nigdy wartość." +
+    podtytul: "Klucze dostępu i klucze wdrożeniowe SSH z katalogu sekretów serwera oraz logowanie gh konta admin. Strona pokazuje tylko rodzaj i wynik sprawdzenia, nigdy wartość." +
       (test.dane && test.dane.sprawdzono ? " Sprawdzono: " + dataGodzina(test.dane.sprawdzono) + "." : "") },
-  test.blad || lista.blad ? komunikat("uwaga", "Nie udało się odczytać tokenów: " + (test.blad || lista.blad)) : null,
-  !dane && (lista.trwa || test.trwa) ? ladowanie("Odczytuję tokeny GitHub…", "uwierzytelnienia|ladowanie") : null,
+  test.blad || lista.blad ? komunikat("uwaga", "Nie udało się odczytać kluczy dostępu: " + (test.blad || lista.blad)) : null,
+  !dane && (lista.trwa || test.trwa) ? ladowanie("Odczytuję klucze dostępu GitHub…", "uwierzytelnienia|ladowanie") : null,
   dane ? tabela({
-    id: "tabela-tokenow-github", rejestr: "tokenyGithub", etykieta: "Tokeny i klucze GitHub serwera " + ctx.nazwa,
+    id: "tabela-tokenow-github", rejestr: "tokenyGithub", etykieta: "Klucze dostępu i klucze SSH GitHuba serwera " + ctx.nazwa,
     kolumny: [{ id: "wpis", naglowek: "Wpis", glowna: true }, { id: "rodzaj", naglowek: "Rodzaj", priorytet: 3 }, { id: "stan", naglowek: "Stan" },
       { id: "konto", naglowek: "Konto", priorytet: 2 }, { id: "wygasa", naglowek: "Wygasa", priorytet: 3 }, { id: "rada", naglowek: "Co zrobić", priorytet: 2 }],
-    wiersze, pusty: "Na tym serwerze nie ma tokenów ani kluczy GitHub w znanych miejscach.",
+    wiersze, pusty: "Na tym serwerze nie ma kluczy dostępu ani kluczy SSH GitHuba w znanych miejscach.",
   }) : null);
 }
 
@@ -100,7 +106,7 @@ function blokKontModelu(ctx) {
   const konta = tablica(d.konta);
   const pomiar = przyciskAkcji({
     klucz: "uwierzytelnienia|pomiar", tekst: "Zmierz konta", maly: false, wariant: "przycisk-obrys", dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-    opis: "Test ważności tokenów kont modelu: jedno minimalne zapytanie na konto, nowy stan zużycia i odnowień. Najpierw okno skutków.",
+    opis: "Sprawdzenie ważności kluczy dostępu kont modelu: jedno minimalne zapytanie na konto, nowy stan zużycia i odnowień. Najpierw okno skutków.",
     dziala: () => otworzOknoAkcji({
       serwer: d.serwer, akcja: "model-account-check", cel: {}, kicker: "Uwierzytelnienia", tytul: "Zmierzyć konta modelu?", przycisk: "Zmierz",
       fakty: [["Serwer", d.serwer], ["Konta", String(konta.length)]], coSieStanie: ["Po jednym minimalnym zapytaniu na konto; wynik zastępuje stan zużycia."],
@@ -109,9 +115,9 @@ function blokKontModelu(ctx) {
     }),
   });
   return blok({ klucz: "uwierzytelnienia-model", tytul: "Konta modelu", klasaTytulu: "k-tytul-karty", akcja: pomiar,
-    podtytul: "Stan tokenów kont modelu bez wartości. Odnowienie tokenu (logowanie z hasłem Danaco Official) i przełączenie konta (przypięcie, wyłączenie, rezerwa) są w widoku Konta modelu." +
+    podtytul: "Stan kluczy dostępu kont modelu bez wartości. Odnowienie klucza dostępu (logowanie z hasłem Danaco Official) i przełączenie konta (przypięcie, wyłączenie, rezerwa) są w widoku Konta modelu." +
       (d.zaktualizowano ? " Ostatni pomiar: " + dataGodzina(d.zaktualizowano) + "." : "") },
-  d.stare ? komunikat("uwaga", "Stan kont jest nieaktualny — zmierz konta, żeby sprawdzić ważność tokenów.") : null,
+  d.stare ? komunikat("uwaga", "Stan kont jest nieaktualny — zmierz konta, żeby sprawdzić ważność kluczy dostępu.") : null,
   tabela({
     id: "tabela-kont-modelu-uwierzytelnienia", rejestr: "kontaModeluUwierzytelnienia", etykieta: "Konta modelu",
     kolumny: [{ id: "konto", naglowek: "Konto", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "zuzycie", naglowek: "5 h / tydzień", priorytet: 2 }, { id: "sprawdzono", naglowek: "Sprawdzono", priorytet: 3 }],
@@ -125,7 +131,7 @@ function blokKontModelu(ctx) {
       } };
     }), pusty: "Brak kont modelu.",
   }),
-  h("p", { klasa: "uwierzytelnienia-dalej", klucz: "uwierzytelnienia|konta-modelu" }, linkStrzalka("Odnów token albo przełącz konto (Konta modelu)", adresKontModelu())));
+  h("p", { klasa: "uwierzytelnienia-dalej", klucz: "uwierzytelnienia|konta-modelu" }, linkStrzalka("Odnów klucz dostępu albo przełącz konto (Konta modelu)", adresKontModelu())));
 }
 
 export function trescUwierzytelnienia(ctx) {
@@ -133,9 +139,9 @@ export function trescUwierzytelnienia(ctx) {
   const tokeny = tablica(test && test.tokeny);
   return {
     statystyki: [
-      { etykieta: "Tokeny i klucze GitHub", wartosc: test ? String(tokeny.length) : "—" },
+      { etykieta: "Klucze GitHub", wartosc: test ? String(tokeny.length) : "—", opis: "Klucze dostępu (tokeny) i klucze SSH GitHuba w znanych miejscach serwera." },
       { etykieta: "Ważne", wartosc: test ? String(tokeny.filter((t) => t.test && t.test.stan === "wazny").length) : "—" },
-      { etykieta: "Nieważne", wartosc: test ? String(tokeny.filter((t) => t.test && t.test.stan === "niewazny").length) : "—", opis: "Poświadczenia odrzucone przez GitHub przy ostatnim teście." },
+      { etykieta: "Nieważne", wartosc: test ? String(tokeny.filter((t) => t.test && t.test.stan === "niewazny").length) : "—", opis: "Klucze odrzucone przez GitHub przy ostatnim sprawdzeniu." },
     ],
     tresc: [notatkaNapraw(ctx), blokGithub(ctx), blokKontModelu(ctx)],
   };
