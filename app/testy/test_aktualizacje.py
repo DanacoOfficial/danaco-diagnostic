@@ -122,13 +122,13 @@ End-Date: 2026-10-01  06:50:10
 
 Start-Date: 2026-10-02  11:06:54
 Commandline: apt-get install -y -q pv jq
-Requested-By: admin (1001)
+Requested-By: danaco-diagnostic-agent (1018)
 Install: pv:amd64 (1.10.3-1), jq:amd64 (1.8-1, automatic)
 End-Date: 2026-10-02  11:06:56
 
 Start-Date: 2026-10-03  09:00:00
 Commandline: apt-get purge -y -q sl
-Requested-By: admin (1001)
+Requested-By: danaco-diagnostic-agent (1018)
 Purge: sl:amd64 (5.02-1)
 Error: Sub-process /usr/bin/dpkg returned an error code (1)
 End-Date: 2026-10-03  09:00:03
@@ -140,7 +140,7 @@ Install: x:amd64 (1)
 """
 HISTORIA_OBROT = """Start-Date: 2026-09-20  07:00:00
 Commandline: apt-get remove -y mkvtoolnix
-Requested-By: admin (1001)
+Requested-By: danaco-diagnostic-agent (1018)
 Remove: mkvtoolnix:amd64 (96.0-1)
 End-Date: 2026-09-20  07:00:05
 """
@@ -173,7 +173,7 @@ class TestHistoriiInstalacji(PrzypadekZKatalogiem):
         self.przygotuj_dzienniki()
         wpisy = {w["start"][:10]: w for w in self.historia()["wpisy"]}
         instalacja = wpisy["2026-10-02"]
-        self.assertEqual(instalacja["konto"], "admin (1001)")
+        self.assertEqual(instalacja["konto"], "danaco-diagnostic-agent (1018)")
         self.assertFalse(instalacja["automatyczne"])
         self.assertEqual(instalacja["dzialania"], [{"rodzaj": "instalacja", "liczba": 2, "pakiety": [{"nazwa": "pv", "wersja": "1.10.3-1"}, {"nazwa": "jq", "wersja": "1.8-1"}]}])
         automatyczna = wpisy["2026-10-01"]

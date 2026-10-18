@@ -76,7 +76,7 @@ def zapisz_historie_apt(katalog: Path) -> None:
             polecenie = KOMENDY_HISTORII[numer % len(KOMENDY_HISTORII)]
             rodzaj = "Install" if "install" in polecenie else ("Remove" if "remove" in polecenie else ("Purge" if "purge" in polecenie else "Upgrade"))
             pakiet = {"jq": "jq", "mkvtoolnix": "mkvtoolnix", "sl": "sl"}.get(polecenie.split()[-1], f"pakiet{numer}")
-            tresc = f"Commandline: {polecenie}\nRequested-By: admin (1001)\n{rodzaj}: {pakiet}:amd64 (1.{numer})\n"
+            tresc = f"Commandline: {polecenie}\nRequested-By: danaco-diagnostic-agent (1018)\n{rodzaj}: {pakiet}:amd64 (1.{numer})\n"
         if numer == 4:
             tresc += "Error: Sub-process /usr/bin/dpkg returned an error code (1)\n"
         return znaczniki + tresc + f"End-Date: {koniec:%Y-%m-%d  %H:%M:%S}\n"
