@@ -49,7 +49,6 @@ from .uwierzytelnianie import BladAkcji
 MAKS_PYTANIA = 4000
 MAKS_TEKSTU_EKRANU = 14000
 LIMITY_POL_EKRANU = {"trasa": 300, "tytul": 200, "zaznaczenie": 1000, "okno": 3000}
-MAKS_ROZMOW = DOMYSLNE.maks_rozmow
 # Wczytanie pliku rozmów nie ucina ich liczby: nadmiar zapomina zapis (razem z załącznikami i sesją Code CLI), a nie odczyt.
 MAKS_ROZMOW_W_PLIKU = 1000
 MAKS_PROPOZYCJI = 3
@@ -99,7 +98,8 @@ NAZWA_SERWERA_PROGRAMOW = "danaco-programs"
 FLAGI_KATALOGU = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
 INSTRUKCJA_DOMYSLNA = ZASOBY_ASYSTENTA / "instrukcja.txt"
-# Do 11.10.2026 program składał tu kopię ustawień miejsca z czasem pamięci modelu; proces dostaje teraz plik miejsca bez zmian.
+# Kopia ustawień miejsca, którą wcześniejsze wydania składały w katalogu roboczym (proces dostaje teraz plik miejsca bez zmian); usługa kasuje
+# ją raz po starcie. Usunąć po wydaniu, w którym instalator kasuje ten plik jednorazowo z katalogów roboczych asystenta.
 DAWNY_PLIK_USTAWIEN_CLI = "ustawienia-cli.json"
 DNI_PAMIECI_MODELU_MIEJSCA_DOMYSLNIE = 30
 OPISY_NAPRAW = {
@@ -720,6 +720,9 @@ class Asystent:
         self._limity: dict[str, dict[str, Any]] = {}
         self._ostatnie_konto: str | None = None
         self._ostatnie_miejsce: PolecenieMiejsca | None = None
+        # Jednorazowe porządki po starcie usługi: katalogi robocze (z kontem), w których przejęto wpisy innego konta, i usunięcie dawnego pliku ustawień.
+        self._przejete_katalogi: set[tuple[Path, int]] = set()
+        self._dawny_plik_ustawien_usunieto = False
         self._plik_ustawien = PlikUstawien(lambda: self.ustawienia().katalog_danych_asystenta)
         self.instrukcja_wlasciciela = Instrukcja(lambda: self.ustawienia().katalog_danych_asystenta, INSTRUKCJA_DOMYSLNA, zegar)
         self.mowa = MowaAsystenta(ustawienia, self.dostepnosc, self._katalog_roboczy_asystenta, uruchom, fabryka_klienta_google, self.ustawienia_wlasciciela)
@@ -747,9 +750,10 @@ class Asystent:
                      for n in (nazwy_kont(u.asystent.tokeny) if dostepny else [])]
             aktywny = self._aktywny is not None
             miejsce = self._ostatnie_miejsce
+            ostatnie_konto = self._ostatnie_konto
         return {
             "ok": True, "dostepny": dostepny, "powod": powod, "aktywny": aktywny, "model": miejsce.model if miejsce else None, "konta": konta,
-            "ostatnie_konto": self._ostatnie_konto, "mowa": self.mowa.mozliwosci(), "ustawienia": self.ustawienia_wlasciciela().slownik(),
+            "ostatnie_konto": ostatnie_konto, "mowa": self.mowa.mozliwosci(), "ustawienia": self.ustawienia_wlasciciela().slownik(),
             "limity": {"pytanie": MAKS_PYTANIA, "tekst_ekranu": MAKS_TEKSTU_EKRANU, "nagranie_b": MAKS_NAGRANIA_B, "tekst_mowy": MAKS_TEKSTU_MOWY},
         }
 
@@ -799,7 +803,8 @@ class Asystent:
         kodem 200 (CHDIR) albo 217 (konto), wychodzi tu bez modelu i bez kosztu."""
         try:
             self.przygotuj_katalog(katalog, uzytkownik)
-            wynik = subprocess.run(["systemd-run", "--quiet", "--wait", "--collect", f"--unit={self.nazwa_jednostki()}-proba",
+            # Losowy przyrostek: dwie równoczesne diagnozy nie kolidują nazwą jednostki („Unit already exists” wyglądało jak błąd uprawnień).
+            wynik = subprocess.run(["systemd-run", "--quiet", "--wait", "--collect", f"--unit={self.nazwa_jednostki()}-proba-{secrets.token_hex(4)}",
                                     "-p", f"User={uzytkownik}", "-p", f"WorkingDirectory={katalog}", "/bin/true"],
                                    capture_output=True, text=True, timeout=20, env=SRODOWISKO_POLECEN, check=False)
         except (OSError, subprocess.SubprocessError, KeyError) as blad:
@@ -1093,8 +1098,8 @@ class Asystent:
         self._zapisz(plik_stanu, _stan_dla_asystenta(stan), u.uzytkownik, 0o640)
         self._zapisz(katalog / "instrukcja.txt", instrukcja(plik_stanu, ustawienia), u.uzytkownik, 0o640)
         argumenty = list(miejsce.argumenty)
-        self._ustawienia_miejsca(miejsce)
-        (katalog / DAWNY_PLIK_USTAWIEN_CLI).unlink(missing_ok=True)
+        self.sprawdz_ustawienia_miejsca(miejsce)
+        self._usun_dawny_plik_ustawien_cli(katalog)
         konfiguracja = self.przygotuj_dane(ustawienia, miejsce)
         self._zapomnij_przeterminowana_sesje(stan_rozmowy, konfiguracja)
         if miejsce.instrukcja:
@@ -1121,6 +1126,17 @@ class Asystent:
         os.chmod(konfiguracja, 0o700)
         przenies_dawny_projekt(konfiguracja, miejsce.nazwa_projektu)
         return konfiguracja
+
+    def sprawdz_ustawienia_miejsca(self, miejsce: PolecenieMiejsca) -> None:
+        """Plik ustawień Code CLI miejsca (`--settings`) musi istnieć i być obiektem JSON, zanim ruszy proces; inaczej błąd wyszedłby dopiero z Code CLI bez czytelnego powodu."""
+        self._ustawienia_miejsca(miejsce)
+
+    def _usun_dawny_plik_ustawien_cli(self, katalog: Path) -> None:
+        """Kopia ustawień miejsca z wcześniejszych wydań znika raz po starcie usługi, nie przy każdym pytaniu (`DAWNY_PLIK_USTAWIEN_CLI`)."""
+        if self._dawny_plik_ustawien_usunieto:
+            return
+        (katalog / DAWNY_PLIK_USTAWIEN_CLI).unlink(missing_ok=True)
+        self._dawny_plik_ustawien_usunieto = True
 
     def _ustawienia_miejsca(self, miejsce: PolecenieMiejsca) -> dict[str, Any]:
         """Ustawienia Code CLI z pliku miejsca (`--settings`); proces dostaje ten plik bez zmian, bo kopia z inną treścią czyniłaby uruchomienie niezgodnym z konfiguracją miejsca
@@ -1168,11 +1184,22 @@ class Asystent:
             if moze_zmieniac_wlasciciela():
                 konto = pwd.getpwnam(uzytkownik)
                 os.fchown(deskryptor, konto.pw_uid, konto.pw_gid)
-                przejmij_pozostalosci(katalog, konto.pw_uid, konto.pw_gid)
+                self._przejmij_pozostalosci_raz(katalog, konto.pw_uid, konto.pw_gid)
             os.fchmod(deskryptor, 0o750)
         finally:
             os.close(deskryptor)
         return katalog
+
+    def _przejmij_pozostalosci_raz(self, katalog: Path, uid: int, gid: int) -> None:
+        """Wpisy po poprzednim koncie (`przejmij_pozostalosci`) są przejmowane raz po starcie usługi dla danego katalogu i konta: zostają po zmianie
+        `asystent.uzytkownik` bez restartu, a nie przybywają w trakcie pracy, więc przejście po wszystkich załącznikach przy każdym pytaniu i syntezie było zbędne."""
+        klucz = (katalog, uid)
+        with self._blokada:
+            if klucz in self._przejete_katalogi:
+                return
+        przejmij_pozostalosci(katalog, uid, gid)
+        with self._blokada:
+            self._przejete_katalogi.add(klucz)
 
     def _zapisz(self, plik: Path, tresc: str, uzytkownik: str, tryb: int) -> None:
         # Plik powstaje od razu z docelowymi prawami (bez okna na prawa domyślne) i nie podąża za dowiązaniem. Właściciel i grupa (root, grupa konta

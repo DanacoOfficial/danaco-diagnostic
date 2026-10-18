@@ -22,6 +22,7 @@ from unittest import mock
 from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy, asystent_zalaczniki, uprawnienia_uslugi
 from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
+from danaco_diagnostic.asystent_ustawienia import DOMYSLNE
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.mowa_google import BladGoogle, FfmpegZdalny
 from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
@@ -612,11 +613,16 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_diagnoza_proba_startu_ok_i_chdir(self) -> None:
         with mock.patch.object(asystent.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
             wynik = self.asystent.diagnoza()
+            self.asystent.diagnoza()
         kontrole = {k["klucz"]: k for k in wynik["kontrole"]}
         self.assertEqual(kontrole["katalog"]["stan"], "ok")
         argv = run.call_args.args[0]
         self.assertIn("WorkingDirectory=" + str(self.katalog / "asystent"), argv)
         self.assertEqual(argv[-1], "/bin/true")
+        # Nazwa jednostki próbnej ma losowy przyrostek: dwie równoczesne diagnozy nie kolidują („Unit already exists”).
+        jednostki = [next(a for a in wywolanie.args[0] if a.startswith("--unit=")) for wywolanie in run.call_args_list]
+        self.assertTrue(all(re.fullmatch(rf"--unit=danaco-diagnostic-asystent-{self.u.port}-proba-[0-9a-f]{{8}}", j) for j in jednostki), jednostki)
+        self.assertNotEqual(jednostki[0], jednostki[1])
         self.assertEqual(kontrole["konta"]["stan"], "ok")
         self.assertIn(kontrole["rozpoznawanie"]["stan"], ("ok", "blad"))
         with mock.patch.object(asystent.subprocess, "run", return_value=subprocess.CompletedProcess([], 200, "", "")):
@@ -1003,7 +1009,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_zapomniana_rozmowa_traci_zalaczniki(self) -> None:
         pierwsza = self.asystent.dodaj_zalacznik(None, "a.log", b"x")["rozmowa"]
-        for _ in range(asystent.MAKS_ROZMOW):
+        for _ in range(DOMYSLNE.maks_rozmow):
             self.asystent.dodaj_zalacznik(None, "b.log", b"x")
         self.assertFalse((self.katalog / "asystent" / "zalaczniki" / pierwsza).exists())
         ostatnia = list(self.asystent._rozmowy)[-1]
@@ -1079,6 +1085,18 @@ class TestPlikowRoboczych(PodstawaAsystenta):
         self.assertEqual(zmiany, [(0, 8765, True)])
         self.assertEqual(cudzy.read_text(encoding="utf-8"), "cudzy")
         self.assertTrue(plik.is_symlink())
+
+    def test_wpisy_innego_konta_sa_przejmowane_raz_po_starcie_dla_katalogu_i_konta(self) -> None:
+        katalog = self.katalog / "asystent"
+        konta = {"asystent-probny": self.konto_probne(), "inne-konto": pwd.struct_passwd(("inne-konto", "x", 5555, 6666, "", "/nonexistent", "/usr/sbin/nologin"))}
+        with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent.pwd, "getpwnam", side_effect=konta.__getitem__), \
+                mock.patch.object(os, "fchown"), mock.patch.object(asystent, "przejmij_pozostalosci") as przejmij:
+            for _ in range(3):
+                self.asystent.przygotuj_katalog(katalog, "asystent-probny")
+            self.assertEqual(przejmij.call_args_list, [mock.call(katalog, 4321, 8765)])
+            self.asystent.przygotuj_katalog(katalog, "inne-konto")
+            self.assertEqual(przejmij.call_args_list[-1], mock.call(katalog, 5555, 6666))
+            self.assertEqual(len(przejmij.call_args_list), 2)
 
     def test_katalog_roboczy_dostaje_wlasciciela_przez_deskryptor_a_dowiazanie_to_odmowa(self) -> None:
         katalog = self.katalog / "asystent"
@@ -1183,9 +1201,9 @@ class TestPamieciRozmow(PodstawaAsystenta):
 
     def test_najwyzej_maks_rozmow_a_zapomniana_nie_jest_znana(self) -> None:
         pierwsza = self.zdarzenia()[0]["rozmowa"]
-        for _ in range(asystent.MAKS_ROZMOW):
+        for _ in range(DOMYSLNE.maks_rozmow):
             self.zdarzenia()
-        self.assertEqual(len(self.zapisane()), asystent.MAKS_ROZMOW)
+        self.assertEqual(len(self.zapisane()), DOMYSLNE.maks_rozmow)
         self.assertIsNone(self.asystent.historia(pierwsza))
         self.assertIsNone(self.nowy_asystent().historia(pierwsza))
 

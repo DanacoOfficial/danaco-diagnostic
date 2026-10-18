@@ -53,7 +53,7 @@ class TestPlikuUstawien(PodstawaUstawien):
     def test_bez_pliku_wartosci_domyslne_jak_przed_oknem_ustawien(self) -> None:
         wl = self.asystent.ustawienia_wlasciciela()
         self.assertEqual(wl, DOMYSLNE)
-        self.assertEqual((wl.retencja_dni, wl.maks_rozmow, wl.pamiec_modelu_dni, wl.tempo, wl.wypelniacz, wl.koniec_po_ciszy_min), (30, asystent.MAKS_ROZMOW, 30, 1.0, True, 0))
+        self.assertEqual((wl.retencja_dni, wl.maks_rozmow, wl.pamiec_modelu_dni, wl.tempo, wl.wypelniacz, wl.koniec_po_ciszy_min), (30, 8, 30, 1.0, True, 0))
         self.assertFalse(self.plik_ustawien().exists())
 
     def test_zapis_czesciowy_atomowy_tylko_dla_roota_i_odczyt_od_razu(self) -> None:
