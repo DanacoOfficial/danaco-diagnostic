@@ -40,7 +40,7 @@ KORZENIE_DOKUMENTOW = ("app", "dokumentacja", "README.md")
 ROZSZERZENIA_DOKUMENTOW = frozenset({".py", ".js", ".css", ".html", ".md", ".cjs", ".mjs", ".json"})
 POMIJANE_KATALOGI = frozenset({"node_modules", "__pycache__", ".git", ".ruff_cache"})
 # Liczba wierszy ze słowami zakazanymi (poza wyjątkami) na początku fali 1; maleje wraz z poprawkami w pakietach prac.
-LIMIT_WIERSZY_ZAKAZANYCH = 206
+LIMIT_WIERSZY_ZAKAZANYCH = 201
 
 
 def slowa_nazwy(nazwa: str) -> list[str]:
