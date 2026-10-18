@@ -572,20 +572,23 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
         super().setUp()
         self.robocze = self.katalog / NAZWA_KATALOGU_ROBOCZEGO
         self.urzadzenie = os.stat(self.katalog).st_dev
+        # Urządzenie umowne, na pewno inne niż system plików „/”: testy wyboru korzenia dostają montowania z atrapy
+        # (`_odczyt_montowan_z_typem`), więc nie mogą zależeć od tego, na jakim dysku leży katalog tymczasowy tej maszyny.
+        self.urzadzenie_umowne = os.stat("/").st_dev + 1
 
     def korzen(self, montowania, rzeczywisty=None):
         with mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan_z_typem", return_value=montowania):
-            return korzen_systemu_plikow(rzeczywisty or self.k + "/cel", self.urzadzenie)
+            return korzen_systemu_plikow(rzeczywisty or self.k + "/cel", self.urzadzenie_umowne)
 
     def test_katalog_roboczy_jest_w_korzeniu_systemu_plikow_a_nie_w_montowaniu_wiazanym(self) -> None:
-        dev = self.urzadzenie
+        dev = self.urzadzenie_umowne
         montowania = [(dev, "/", "/dane", "ext4"), (dev, "/wolumeny/baza/_data", "/var/lib/docker/volumes/baza/_data", "ext4"), (dev, "/projekty", "/projekty", "ext4")]
         self.assertEqual(self.korzen(montowania, "/var/lib/docker/volumes/baza/_data/pg"), "/dane")
         self.assertEqual(self.korzen(montowania, "/projekty/x"), "/dane")
         self.assertIsNone(self.korzen([montowania[1], montowania[2]]))
 
     def test_katalog_roboczy_nie_powstaje_na_systemie_plikow_root_ani_w_pamieci(self) -> None:
-        dev = self.urzadzenie
+        dev = self.urzadzenie_umowne
         for typ in ("tmpfs", "ramfs", "devtmpfs", "overlay"):
             self.assertIsNone(self.korzen([(dev, "/", "/tmp", typ)]), typ)
         self.assertEqual(self.korzen([(dev, "/", "/dane", "ext4")]), "/dane")
@@ -593,7 +596,7 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
             self.assertIsNone(self.korzen([(dev, "/", "/", "ext4")]))
 
     def test_wiele_korzeni_tego_samego_systemu_plikow_wybiera_ten_ze_sciezka_celu(self) -> None:
-        dev = self.urzadzenie
+        dev = self.urzadzenie_umowne
         montowania = [(dev, "/", "/a", "ext4"), (dev, "/", "/b/c", "ext4")]
         self.assertEqual(self.korzen(montowania, "/b/c/x"), "/b/c")
         self.assertEqual(self.korzen(montowania, "/inne"), "/a")
