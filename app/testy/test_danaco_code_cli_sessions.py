@@ -16,6 +16,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import eksplorator, porzadek, procesy, sesje, danaco_code_cli_sessions
+from danaco_diagnostic.domeny.zarzadzanie import sesje_code_cli_przebieg as przebieg
 from danaco_diagnostic import odczyty_zarzadzania as oz
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -271,14 +272,14 @@ class TestOpisuIPrzebiegu(PodstawaSesjiClaude):
         self.assertNotIn(SEKRET, json.dumps(wynik))
         self.assertEqual((wpisy[3]["nazwa"], wpisy[3]["tekst"]), ("Bash", "Odczyt katalogu"))
         self.assertTrue(wpisy[4]["skrocono"])
-        self.assertLessEqual(len(wpisy[4]["tekst"]), danaco_code_cli_sessions.MAKS_WYNIK_NARZEDZIA + 1)
+        self.assertLessEqual(len(wpisy[4]["tekst"]), przebieg.MAKS_WYNIK_NARZEDZIA + 1)
         self.assertTrue(wpisy[5]["blad"])
         self.assertTrue(wpisy[6]["podagent"])
         self.assertEqual((wynik["poczatek"], wynik["koniec"], wynik["jest_wczesniej"], wynik["jest_dalej"]), (0, self.t1.stat().st_size, False, False))
 
     def test_stronicowanie_dalej_i_wstecz(self) -> None:
         k = self.kontekst_sesji()
-        with mock.patch.object(danaco_code_cli_sessions, "WPISY_NA_STRONE", 2):
+        with mock.patch.object(przebieg, "WPISY_NA_STRONE", 2):
             pierwsza = danaco_code_cli_sessions.odczytaj_przebieg(k, {"sesja": U1})
             self.assertTrue(pierwsza["jest_dalej"])
             druga = danaco_code_cli_sessions.odczytaj_przebieg(k, {"sesja": U1, "od": pierwsza["koniec"]})
@@ -301,7 +302,7 @@ class TestOpisuIPrzebiegu(PodstawaSesjiClaude):
         self.assertGreater(srodek["poczatek"], 5)
         dlugi = zapisz_jsonl(self.dom_admina / ".claude" / "projects" / "-srv-projekt" / f"{U5}.jsonl", [rekord("user", "a" * 5000), rekord("assistant", [{"type": "text", "text": "po długim"}])])
         postarz(dlugi)
-        with mock.patch.object(danaco_code_cli_sessions, "MAKS_OKNO_B", 1024):
+        with mock.patch.object(przebieg, "MAKS_OKNO_B", 1024):
             wynik = danaco_code_cli_sessions.odczytaj_przebieg(k, {"sesja": U5})
             self.assertEqual([w["rola"] for w in wynik["wpisy"]], ["zdarzenie"])
             self.assertIn("Pominięto bardzo duży wpis", wynik["wpisy"][0]["tekst"])
@@ -311,8 +312,8 @@ class TestOpisuIPrzebiegu(PodstawaSesjiClaude):
             self.assertEqual(wstecz["wpisy"][-1]["tekst"], "po długim")
 
     def test_sekret_na_granicy_skrotu_zasloniety(self) -> None:
-        tekst = "x" * (danaco_code_cli_sessions.MAKS_WYNIK_NARZEDZIA - 10) + SEKRET
-        wynik, skrocono = danaco_code_cli_sessions._dlugi_tekst(tekst, danaco_code_cli_sessions.MAKS_WYNIK_NARZEDZIA)
+        tekst = "x" * (przebieg.MAKS_WYNIK_NARZEDZIA - 10) + SEKRET
+        wynik, skrocono = przebieg._dlugi_tekst(tekst, przebieg.MAKS_WYNIK_NARZEDZIA)
         self.assertTrue(skrocono)
         self.assertNotIn(SEKRET[:10], wynik)
 

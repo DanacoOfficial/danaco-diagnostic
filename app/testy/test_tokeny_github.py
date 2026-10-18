@@ -5,7 +5,8 @@ import subprocess
 import unittest
 from unittest import mock
 
-from danaco_diagnostic import sesje, danaco_code_cli_sessions, tokeny_github
+from danaco_diagnostic import sesje, tokeny_github
+from danaco_diagnostic.domeny.zarzadzanie import sesje_code_cli_przebieg as przebieg
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -169,11 +170,11 @@ class TestPrzerwaniaSesji(PrzypadekZKatalogiem):
         limit = {"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": 429, "message": {"content": [{"type": "text", "text": "Limit reached"}]}, "timestamp": "2026-10-14T10:01:00Z"}
         token = {"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": 403, "apiErrorCode": "oauth_not_allowed_for_organization", "message": {}, "timestamp": "2026-10-14T10:02:00Z"}
         dobra = {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}, "timestamp": "2026-10-14T10:03:00Z"}
-        self.assertEqual(danaco_code_cli_sessions.metadane_transkryptu(self.transkrypt(pytanie, limit))["przerwanie"]["rodzaj"], "limit")
-        wynik = danaco_code_cli_sessions.metadane_transkryptu(self.transkrypt(pytanie, token))["przerwanie"]
+        self.assertEqual(przebieg.metadane_transkryptu(self.transkrypt(pytanie, limit))["przerwanie"]["rodzaj"], "limit")
+        wynik = przebieg.metadane_transkryptu(self.transkrypt(pytanie, token))["przerwanie"]
         self.assertEqual((wynik["rodzaj"], wynik["status"], wynik["kod"]), ("uwierzytelnienie", 403, "oauth_not_allowed_for_organization"))
-        self.assertIsNone(danaco_code_cli_sessions.metadane_transkryptu(self.transkrypt(pytanie, limit, dobra))["przerwanie"])
-        self.assertEqual(danaco_code_cli_sessions.przerwanie_rekordu({"isApiErrorMessage": True, "apiErrorStatus": 500})["rodzaj"], "blad-api")
+        self.assertIsNone(przebieg.metadane_transkryptu(self.transkrypt(pytanie, limit, dobra))["przerwanie"])
+        self.assertEqual(przebieg.przerwanie_rekordu({"isApiErrorMessage": True, "apiErrorStatus": 500})["rodzaj"], "blad-api")
 
 
 class TestOsieroconejSesji(unittest.TestCase):
