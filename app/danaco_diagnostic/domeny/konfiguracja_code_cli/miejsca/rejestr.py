@@ -21,11 +21,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import config_git, git_repozytorium
-from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
-from .eksplorator import BladPliku
-from .etapy_code_cli import PLIKI_STANU_AUTOMATU
-from .ustawienia import Ustawienia
+from .. import git_zapis
+from .... import git_repozytorium
+from ..git_zapis import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
+from ....eksplorator import BladPliku
+from ..etapy import PLIKI_STANU_AUTOMATU
+from ....ustawienia import Ustawienia
 
 SEKCJE_TRESCI = ("tozsamosc", "instrukcja", "zasady", "styl", "produkt")
 NAZWA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -77,9 +78,9 @@ def git(korzen: Path, *argumenty: str) -> str | None:
 
 def katalog_miejsca_w_ukladzie(u: Ustawienia, projekt: str, miejsce: str, uklad: str) -> Path:
     if uklad == UKLAD_NOWY:
-        konto = config_git.indeks_kont(u.danaco_config.korzen).get(f"{projekt}/{miejsce}")
+        konto = git_zapis.indeks_kont(u.danaco_config.korzen).get(f"{projekt}/{miejsce}")
         if konto:
-            return u.danaco_config.korzen / config_git.KATALOG_KONT / konto
+            return u.danaco_config.korzen / git_zapis.KATALOG_KONT / konto
     czlon = czlon_katalogu(projekt)
     return u.danaco_config.repozytorium / (f"danaco-{czlon}-config" if uklad == UKLAD_NOWY else f"danaco-{czlon}") / miejsce
 
@@ -196,11 +197,11 @@ def katalogi_miejsc_nowego_ukladu(u: Ustawienia) -> dict[str, tuple[Path, str | 
     `danaco-users-config` albo `None`). Układ kont (`danaco-users-config/<konto>-config`, identyfikator z pola `miejsce` w `profile.json`)
     ma pierwszeństwo przed układem projektów (`danaco-code-cli-config/danaco-<projekt>-config/<miejsce>/`), w którym projekt wynika z nazwy
     katalogu przez `projekt_z_katalogu` (`danaco-official-config` → `danaco-official`, a nie `official`). Dowiązania i nazwy spoza wzoru są pomijane.
-    Korzystają z niego `wczytaj_rejestr` i `config_zakres.miejsca_nowego_ukladu`, więc rejestr, edytory zasobów i składanie mówią o tych samych miejscach."""
+    Korzystają z niego `wczytaj_rejestr` i `zakres.miejsca_nowego_ukladu`, więc rejestr, edytory zasobów i składanie mówią o tych samych miejscach."""
     korzen = u.danaco_config.korzen
     wynik: dict[str, tuple[Path, str | None]] = {}
-    for identyfikator, katalog in config_git.odswiez_konta(korzen).items():
-        sciezka = korzen / config_git.KATALOG_KONT / katalog
+    for identyfikator, katalog in git_zapis.odswiez_konta(korzen).items():
+        sciezka = korzen / git_zapis.KATALOG_KONT / katalog
         if not (sciezka / "profile.json").is_symlink():
             wynik[identyfikator] = (sciezka, katalog)
     for plik in sorted(u.danaco_config.repozytorium.glob("danaco-*-config/*/profile.json")):
@@ -220,7 +221,7 @@ def wczytaj_rejestr(u: Ustawienia) -> Rejestr:
     for identyfikator, (katalog, konto) in katalogi_miejsc_nowego_ukladu(u).items():
         wpis = wczytaj_miejsce_nowe(katalog / "profile.json", identyfikator)
         if konto:
-            wpis["konto_katalog"] = f"{config_git.KATALOG_KONT}/{konto}"
+            wpis["konto_katalog"] = f"{git_zapis.KATALOG_KONT}/{konto}"
         nowe[identyfikator] = wpis
     miejsca: dict[str, dict[str, Any]] = {}
     for plik in sorted(repozytorium.glob("danaco-*/*/profile.json")):

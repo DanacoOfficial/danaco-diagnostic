@@ -1,7 +1,7 @@
 """Zmiany pól i treści miejsca: sprawdzenie wartości wobec katalogu opcji, nałożenie na plik miejsca i zapis plików w formacie repozytorium.
 
-Moduł jest czysty (nie czyta ani nie zapisuje plików): dostaje pola miejsca, katalog z `config_katalog.zbuduj` i żądane zmiany,
-a zwraca nowe pola z listą różnic. Ostateczną kontrolę poprawności wykonuje `danaco-code-cli render` na kandydacie (`config_nakladka`).
+Moduł jest czysty (nie czyta ani nie zapisuje plików): dostaje pola miejsca, katalog z `katalog.zbuduj` i żądane zmiany,
+a zwraca nowe pola z listą różnic. Ostateczną kontrolę poprawności wykonuje `danaco-code-cli render` na kandydacie (`nakladka`).
 Pozycje Code CLI (`code-cli:<id>`) zmienia `zastosuj_code_cli` na obrazie dziewięciu plików miejsca (`pliki`), według katalogu Code CLI; pozycja z poziomem polityki jest w pliku podstawowym albo w `polityka.json`.
 """
 
@@ -12,7 +12,7 @@ import posixpath
 import re
 from typing import Any
 
-from .config_katalog import (
+from .katalog import (
     ADRESY_SYMBOLICZNE, MAKS_DLUGOSCI_WPISU, MAKS_WPISOW, TYP_ADRESY, TYP_SCIEZKI,
     MAKS_SEKCJI_ZNAKOW, OPISY_SEKCJI, PLIK_POLITYKI, PLIKI_MIEJSCA, POWOD_DAWNEGO_UKLADU, POZIOM_MIEJSCA, POZIOM_OBU, POZIOM_POLITYKI, PRZEDROSTEK_CODE_CLI,
     RODZAJE_ZMIENNYCH,
@@ -20,8 +20,8 @@ from .config_katalog import (
     czesci_sciezki, czesci_sciezki_polityki, poziom_pola_code_cli, sciezka_polityki_pozycji, wartosc_pola_code_cli, wartosc_podstawowa_code_cli,
     wartosc_polityki_code_cli,
 )
-from .config_rejestr import SERWERY_MIEJSC
-from .uwierzytelnianie import BladAkcji
+from .rejestr import SERWERY_MIEJSC
+from ....uwierzytelnianie import BladAkcji
 
 NAZWA_PLIKU_MIEJSCA = "profile.json"
 
@@ -648,7 +648,7 @@ def zastosuj_code_cli(pliki: dict[str, Any], zmiany: Any, code_cli: dict[str, An
                       poziomy: Any = None) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Nowy obraz plików miejsca po zmianach `{"code-cli:<id>": wartość}` (`None` = usuń klucz) i różnice `{pole, etykieta, plik, sciezka, bylo, jest}`.
 
-    `code_cli` to sekcja `code_cli` z `config_katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
+    `code_cli` to sekcja `code_cli` z `katalog.zbuduj`. Pozycja zablokowana, w miejscu dawnego układu albo z wartością zakazaną daje
     `cel-niedozwolony` z powodem; zła wartość daje `zle-zadanie`. Odrzucenie jednej zmiany odrzuca całość, a wejście nie jest zmieniane.
 
     `poziomy` (`{"code-cli:<id>": "miejsce" | "polityka"}`) wskazuje, w którym pliku ma być pozycja z poziomem polityki: w podstawowym (`miejsce`) albo

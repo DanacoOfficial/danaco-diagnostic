@@ -11,11 +11,11 @@ Zasady:
 
 from typing import Any
 
-from . import config_zakres as z
-from .config_zakres import Zmiana
-from .kontekst import Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import zakres as z
+from .zakres import Zmiana
+from ....kontekst import Kontekst
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 SCIEZKA = z.PLIK_PODAGENTOW
 IDENTYFIKATOR = "agenci"

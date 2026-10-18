@@ -13,10 +13,10 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from . import etapy_code_cli
-from .config_rejestr import NAZWA, czytaj_json, wczytaj_rejestr
-from .tokeny_kont import nazwy_kont
-from .ustawienia import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
+from .. import etapy
+from .rejestr import NAZWA, czytaj_json, wczytaj_rejestr
+from ....tokeny_kont import nazwy_kont
+from ....ustawienia import KATALOG_PROGRAMOW, WYSILKI_ASYSTENTA, Ustawienia
 
 TRYBY_UPRAWNIEN = ("default", "acceptEdits", "plan", "dontAsk", "bypassPermissions")
 ETYKIETY_TRYBOW = {
@@ -25,7 +25,7 @@ ETYKIETY_TRYBOW = {
 }
 UKLAD_NOWY_POLA = ("nowy",)
 UKLAD_DAWNY_POLA = ("dawny",)
-# Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy_code_cli.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
+# Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
 POLITYKI = ("wlasna", "serwera")
 ZRODLA_TRESCI = ("repozytorium", "aplikacja")
 ZAKRESY = ("projekt", "serwer")
@@ -38,7 +38,7 @@ OPISY_SEKCJI = {
     "produkt": ("Produkt", "Opis produktu i kontekst, który model ma znać."),
 }
 # Wpisy terytorium (ścieżki do zapisu, odczytu i ukrycia oraz adresy sieciowe) wpisuje właściciel: gotowego katalogu wartości nie ma. Reguły wpisu są w
-# `config_zmiany` i odpowiadają walidatorowi składania (`code-cli/profiles.py`: `_sciezka_poprawna`, `_siec_poprawna`).
+# `zmiany` i odpowiadają walidatorowi składania (`code-cli/profiles.py`: `_sciezka_poprawna`, `_siec_poprawna`).
 TYP_SCIEZKI = "sciezki"
 TYP_ADRESY = "adresy"
 ADRESY_SYMBOLICZNE = ("localhost", "link-local", "multicast")
@@ -76,7 +76,7 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje", uklady=UKLAD_DAWNY_POLA),
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
-    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo staging.", "wybor", wartosci=etapy_code_cli.WARTOSCI_POLA_WERSJI, etykiety=etapy_code_cli.ETYKIETY_ETAPOW),
+    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo staging.", "wybor", wartosci=etapy.WARTOSCI_POLA_WERSJI, etykiety=etapy.ETYKIETY_ETAPOW),
     _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji Code CLI.", "wybor", zrodlo="modele"),
     _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza, że ustala go aplikacja albo domyślne ustawienie Code CLI.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),
     _pole("limity.czas_s", "Limit czasu (s)", "Najdłuższy czas jednej pracy.", "liczba", min=10, max=86400),
@@ -608,7 +608,7 @@ def wartosc_podstawowa_code_cli(opis: dict[str, Any], pliki: dict[str, Any] | No
 def pola_code_cli_miejsca(code_cli: dict[str, Any], miejsce: dict[str, Any]) -> list[dict[str, Any]]:
     """Opisy pól Code CLI dla jednego miejsca: `wartosc` bieżąca z `pliki`, `start` dla rodzaju miejsca (sprawdzony jak zmiana; wartość
     startowa niepasująca do pliku daje `start: None` i `start_uwaga`) oraz blokada wszystkich pozycji w miejscu dawnego układu."""
-    from . import config_zmiany  # config_zmiany importuje ten moduł, więc odwołanie zwrotne dopiero w czasie wywołania.
+    from . import zmiany  # zmiany importuje ten moduł, więc odwołanie zwrotne dopiero w czasie wywołania.
 
     rodzaj = rodzaj_miejsca(miejsce.get("projekt"))
     dawny = miejsce.get("uklad") != UKLAD_NOWY
@@ -626,12 +626,12 @@ def pola_code_cli_miejsca(code_cli: dict[str, Any], miejsce: dict[str, Any]) -> 
                 wpis["wartosc"] = _na_typ_pola(opis, wspolna)
         if opis.get("sciezka_polityki"):
             wpis["poziom"] = poziom_pola_code_cli(opis, pliki)
-        wpis["start"], uwaga = config_zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))
+        wpis["start"], uwaga = zmiany.wartosc_startowa(opis, (opis.get("starty") or {}).get(rodzaj))
         if wpis["start"] is not None and opis["edytowalne"]:
             # Start sprawdzony pełną drogą zmiany (reguły plików i blokady), żeby przycisk „Wartość startowa” nie kończył się odmową.
             try:
-                config_zmiany.zastosuj_code_cli(pliki, {opis["pole"]: wpis["start"]}, code_cli)
-            except config_zmiany.BladAkcji as blad:
+                zmiany.zastosuj_code_cli(pliki, {opis["pole"]: wpis["start"]}, code_cli)
+            except zmiany.BladAkcji as blad:
                 wpis["start"], uwaga = None, f"Wartość startowa z katalogu nie pasuje do plików miejsca: {blad.komunikat}"
         if uwaga:
             wpis["start_uwaga"] = uwaga

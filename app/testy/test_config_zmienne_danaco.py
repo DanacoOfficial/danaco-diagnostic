@@ -286,7 +286,7 @@ class Zastosowanie(unittest.TestCase):
         self.assertEqual(wpis["stan"], "blad")
         self.assertEqual([a["klucz"] for a in zd.naruszenia(self.u)], ["zmienne:zastosowanie:danaco-nexus"])
         k.polecenie_sasiada = mock.Mock(return_value={"ok": True, "komunikat": "ok"})
-        with mock.patch.object(config_akcje.config_zmienne_danaco, "zastosuj_na_serwerze", wraps=zd.zastosuj_na_serwerze):
+        with mock.patch.object(config_akcje.zmienne_danaco, "zastosuj_na_serwerze", wraps=zd.zastosuj_na_serwerze):
             wynik = config_akcje.wykonaj(k, self.u, config_akcje.ZASTOSUJ_ZMIENNE, {"serwer": "danaco-nexus"})
         self.assertEqual(wynik["szczegoly"], {"serwer": "danaco-nexus"})
         self.assertEqual(zd.naruszenia(self.u), [])

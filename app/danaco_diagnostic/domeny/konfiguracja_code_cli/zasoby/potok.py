@@ -1,12 +1,12 @@
 """Potok zapisu zmian konfiguracji spoza katalogu jednego miejsca: instrukcje i bloki wspólne, narzędzia MCP i programy, polityka serwera, nowe miejsce.
 
 Kolejność (każdy krok może zakończyć się odmową bez śladu w repozytorium):
-1. podgląd (`przygotuj_propozycje`): edytor buduje zmianę (`config_zakres.Zmiana`), kandydat jest składany w kopii próbnej repozytorium dla każdego dotkniętego miejsca
-   tego serwera (`config_proba`), a polityka serwera przechodzi wdrożenie próbne; propozycja (plik 0600, ważna 30 minut) niesie pliki, znacznik wersji i różnice;
+1. podgląd (`przygotuj_propozycje`): edytor buduje zmianę (`z.Zmiana`), kandydat jest składany w kopii próbnej repozytorium dla każdego dotkniętego miejsca
+   tego serwera (`proba`), a polityka serwera przechodzi wdrożenie próbne; propozycja (plik 0600, ważna 30 minut) niesie pliki, znacznik wersji i różnice;
 2. zapis (`zapisz`): blokada zapisu, stan repozytorium, zgodność znacznika wersji, ponowna próba kandydata, zapis plików bez dowiązań, jedno zatwierdzenie
    ze stopką `Zakres: <rodzaj>/<identyfikator>`, złożenie dotkniętych miejsc po kolei; pierwsza odmowa składania cofa całe zatwierdzenie i składa ponownie miejsca
    złożone wcześniej, więc poprzednia działająca konfiguracja zostaje;
-3. publikacja i kroki dla drugiego serwera tak jak przy zmianie miejsca (`config_zapis.publikuj`, akcja wdrożenia na drugim serwerze).
+3. publikacja i kroki dla drugiego serwera tak jak przy zmianie miejsca (`zapis.publikuj`, akcja wdrożenia na drugim serwerze).
 Cofnięcie (`cofnij`) przywraca pliki sprzed zmiany, jeśli nikt ich potem nie zmieniał, tą samą drogą. Historia (`historia`) czyta zatwierdzenia ze stopką `Zakres`.
 """
 
@@ -17,16 +17,22 @@ import stat
 import time
 from typing import Any
 
-from . import config_accounts, config_git, config_hooks, config_instrukcje, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_nakladka, config_polityka, config_proba, config_zakres as z, config_zapis, config_zmienne_danaco, eksplorator
-from .config_git import (
+from .... import config_accounts, config_hooks, config_limits, eksplorator
+from .. import git_zapis
+from . import instrukcje, mcp, podagenci, polityka as polityka_serwera, proba, zakres as z, zmienne_danaco
+from ..miejsca import nowe_miejsce, nakladka, zapis
+from ..git_zapis import (
     PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZAKRES, WZOR_COMMITU, blokada_zapisu, git, git_lub_blad, sprawdz_stan_repozytorium,
 )
-from .config_nakladka import aktualne_zlozone, roznice_plikow
-from .kontekst import BladZrodla, Kontekst, iso
-from .pliki import zapisz_atomowo, zapisz_atomowo_w_katalogu
-from .poza_sandbox import uruchom as uruchom_poza_sandbox
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ..miejsca.nakladka import aktualne_zlozone, roznice_plikow
+from ....kontekst import BladZrodla, Kontekst, iso
+from ....pliki import zapisz_atomowo, zapisz_atomowo_w_katalogu
+from ....poza_sandbox import uruchom as uruchom_poza_sandbox
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
+
+# Alias do fali 3: dawna nazwa modułu zapisu miejsc; testy innych pakietów podmieniają przez nią funkcje (`mock.patch.object(config_zasoby.config_zapis, …)`).
+config_zapis = zapis
 
 ETYKIETY_RODZAJOW = {
     "instrukcja": "Instrukcja miejsca", "blok": "Blok wspólny instrukcji", "mcp": "Narzędzia MCP i programy", "polityka-serwera": "Polityka serwera",
@@ -45,27 +51,27 @@ FORMAT = ROZDZIELNIK_REKORDU + ROZDZIELNIK_POLA.join(("%H", "%aI", "%an", "%s", 
 def _buduj(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[str, Any] | None) -> z.Zmiana:
     rodzaj = zadanie.get("rodzaj")
     if rodzaj == "instrukcja":
-        return config_instrukcje.zbuduj_instrukcje(k, u, zadanie)
+        return instrukcje.zbuduj_instrukcje(k, u, zadanie)
     if rodzaj == "blok":
-        return config_instrukcje.zbuduj_blok(k, u, zadanie)
+        return instrukcje.zbuduj_blok(k, u, zadanie)
     if rodzaj == "mcp":
-        return config_mcp.zbuduj_mcp(k, u, zadanie, programy)
+        return mcp.zbuduj_mcp(k, u, zadanie, programy)
     if rodzaj == "polityka-serwera":
-        return config_polityka.zbuduj_polityke(k, u, zadanie)
+        return polityka_serwera.zbuduj_polityke(k, u, zadanie)
     if rodzaj == "nowe-miejsce":
-        return config_nowe_miejsce.zbuduj_nowe_miejsce(k, u, zadanie)
+        return nowe_miejsce.zbuduj_nowe_miejsce(k, u, zadanie)
     if rodzaj == "podagenci":
-        return config_podagenci.zbuduj_podagentow(k, u, zadanie)
+        return podagenci.zbuduj_podagentow(k, u, zadanie)
     if rodzaj == "limits":
         return config_limits.zbuduj_limity(k, u, zadanie)
     if rodzaj == "hook-rules":
         return config_hooks.build_hooks(k, u, zadanie)
     if rodzaj == "model-accounts":
         return config_accounts.build_accounts(k, u, zadanie)
-    if rodzaj == config_zmienne_danaco.RODZAJ:
-        return config_zmienne_danaco.zbuduj_zmiane(k, u, zadanie)
+    if rodzaj == zmienne_danaco.RODZAJ:
+        return zmienne_danaco.zbuduj_zmiane(k, u, zadanie)
     if rodzaj == "dostepy":
-        from . import dostepy_akcje  # dostepy_akcje korzysta z potoku tego modułu
+        from .... import dostepy_akcje  # dostepy_akcje korzysta z potoku tego modułu
 
         return dostepy_akcje.zbuduj_zmiane(k, u, zadanie)
     raise BladAkcji("zle-zadanie", f"Rodzaj zmiany to jeden z: {', '.join(z.RODZAJE)}.")
@@ -86,20 +92,20 @@ def _brakujace_zrodla_kont(k: Kontekst, u: Ustawienia, pliki: dict[str, str], mi
     wynik: dict[str, str] = {}
     for miejsce in miejsca:
         projekt, _, nazwa = miejsce.partition("/")
-        konto = config_git.katalog_konta(projekt, nazwa)
+        konto = git_zapis.katalog_konta(projekt, nazwa)
         if not konto:
             continue
-        with config_proba.kopia_repozytorium(u, pliki) as (kopia, _):
-            for sciezka, tresc in config_nakladka.brakujace_zrodla(k, u, kopia / "danaco-code-cli-config", miejsce).items():
-                wynik[f"{config_git.KATALOG_KONT}/{konto}/sources/{sciezka}"] = tresc
+        with proba.kopia_repozytorium(u, pliki) as (kopia, _):
+            for sciezka, tresc in nakladka.brakujace_zrodla(k, u, kopia / "danaco-code-cli-config", miejsce).items():
+                wynik[f"{git_zapis.KATALOG_KONT}/{konto}/sources/{sciezka}"] = tresc
     for sciezka in wynik:
         z.sprawdz_sciezke("mcp", sciezka)
     return wynik
 
 
 def _proba(k: Kontekst, u: Ustawienia, pliki: dict[str, str | None], kandydat: dict[str, str | None], miejsca: list[str], polityka: str | None) -> tuple[dict[str, dict[str, str]], str | None]:
-    zlozone = config_proba.proba_miejsc(k, u, {**pliki, **kandydat}, z.lokalne(u, miejsca, {k_: v for k_, v in pliki.items() if v is not None}))
-    return zlozone, (config_polityka.proba_wdrozenia(k, u, polityka, pliki) if polityka else None)
+    zlozone = proba.proba_miejsc(k, u, {**pliki, **kandydat}, z.lokalne(u, miejsca, {k_: v for k_, v in pliki.items() if v is not None}))
+    return zlozone, (polityka_serwera.proba_wdrozenia(k, u, polityka, pliki) if polityka else None)
 
 
 # --- podgląd -----------------------------------------------------------------------------------------------------------------
@@ -107,7 +113,7 @@ def _proba(k: Kontekst, u: Ustawienia, pliki: dict[str, str | None], kandydat: d
 
 def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy: dict[str, Any] | None = None, teraz: float | None = None) -> dict[str, Any]:
     teraz = teraz if teraz is not None else time.time()
-    autor = config_zapis._autor(zadanie.get("autor"))
+    autor = zapis._autor(zadanie.get("autor"))
     zm = _buduj(k, u, zadanie, programy)
     pliki = {s: t for s, t in zm.pliki.items() if t is not None}
     if len(pliki) != len(zm.pliki):
@@ -126,12 +132,12 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], pr
     identyfikator = secrets.token_hex(16)
     serwery = zm.serwery or z.serwery_miejsc(u, zm.miejsca, pliki)
     propozycja = {
-        "id": identyfikator, "rodzaj": zm.rodzaj, "zakres_id": zm.identyfikator, "baza": baza, "autor": autor, "utworzono": iso(teraz), "wygasa": teraz + config_zapis.WAZNOSC_PROPOZYCJI_S,
+        "id": identyfikator, "rodzaj": zm.rodzaj, "zakres_id": zm.identyfikator, "baza": baza, "autor": autor, "utworzono": iso(teraz), "wygasa": teraz + zapis.WAZNOSC_PROPOZYCJI_S,
         "pliki": pliki, "kandydat": {s: t for s, t in zm.kandydat.items() if t is not None}, "miejsca": zm.miejsca, "roznice": zm.roznice, "serwery": serwery,
         "polityka_serwera": zm.polityka_serwera, "temat": _temat(zm.rodzaj, zm.identyfikator, zm.roznice), "ryzyko": zm.ryzyko, "uwagi": zm.uwagi,
     }
-    config_zapis._sprzatnij_propozycje(u, teraz)
-    zapisz_atomowo(config_zapis._katalog_propozycji(u) / f"{identyfikator}.json", _json(propozycja), 0o600)
+    zapis._sprzatnij_propozycje(u, teraz)
+    zapisz_atomowo(zapis._katalog_propozycji(u) / f"{identyfikator}.json", _json(propozycja), 0o600)
     roznice_zlozone = {}
     for miejsce, pliki_zlozone in zlozone.items():
         projekt, _, nazwa = miejsce.partition("/")
@@ -139,7 +145,7 @@ def przygotuj_propozycje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], pr
     pierwsze = next(iter(zlozone.values()), {})
     return {
         "propozycja": identyfikator, "rodzaj": zm.rodzaj, "zakres": zm.identyfikator, "miejsca": zm.miejsca, "miejsca_sprawdzone": lokalne, "pliki_zmienione": sorted(pliki),
-        "baza": baza, "autor": autor, "wygasa_s": config_zapis.WAZNOSC_PROPOZYCJI_S, "roznice": zm.roznice, "ryzyko": zm.ryzyko, "uwagi": zm.uwagi, "serwery": serwery,
+        "baza": baza, "autor": autor, "wygasa_s": zapis.WAZNOSC_PROPOZYCJI_S, "roznice": zm.roznice, "ryzyko": zm.ryzyko, "uwagi": zm.uwagi, "serwery": serwery,
         "roznice_zlozone": roznice_zlozone, "podglad_instrukcji": pierwsze.get("instrukcja.txt"), "wdrozenie_probne": wdrozenie,
     }
 
@@ -151,7 +157,7 @@ def _json(dane: Any) -> str:
 
 
 def wczytaj_propozycje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
-    propozycja = config_zapis.wczytaj_propozycje(u, identyfikator)
+    propozycja = zapis.wczytaj_propozycje(u, identyfikator)
     if propozycja.get("rodzaj") not in z.RODZAJE:
         raise BladAkcji("zle-zadanie", "To nie jest propozycja zmiany instrukcji, narzędzi, polityki ani nowego miejsca.")
     return propozycja
@@ -172,7 +178,7 @@ def zapisz_pliki_repozytorium(u: Ustawienia, pliki: dict[str, str], zapisane: li
             czesci = sciezka.split("/")
             deskryptor = korzen.fd
             for czlon in czesci[:-1]:
-                deskryptor = config_zapis._otworz_podkatalog(stos, deskryptor, czlon, sciezka)
+                deskryptor = zapis._otworz_podkatalog(stos, deskryptor, czlon, sciezka)
             try:
                 st = os.stat(czesci[-1], dir_fd=deskryptor, follow_symlinks=False)
             except FileNotFoundError:
@@ -190,11 +196,11 @@ def _zloz_miejsca(k: Kontekst, u: Ustawienia, miejsca: list[str]) -> tuple[list[
     zlozone: list[str] = []
     for miejsce in miejsca:
         try:
-            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", miejsce], config_zapis.LIMIT_ZLOZENIA_S)
+            kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "render", miejsce], zapis.LIMIT_ZLOZENIA_S)
         except BladZrodla as blad:
             kod, wyjscie = 1, str(blad)
         if kod != 0:
-            return zlozone, miejsce, config_zapis.ostatnie_wiersze(wyjscie)
+            return zlozone, miejsce, zapis.ostatnie_wiersze(wyjscie)
         zlozone.append(miejsce)
     return zlozone, None, ""
 
@@ -208,7 +214,7 @@ def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str
                      stopki: dict[str, str], kontrola: Any = None) -> dict[str, Any]:
     """Zapis plików, zatwierdzenie i złożenie dotkniętych miejsc; błąd przed zatwierdzeniem przywraca pliki, a miejsce, które nie przeszło próby, cofa całe zatwierdzenie
     i składa ponownie miejsca złożone wcześniej."""
-    tozsamosc = config_zapis._tozsamosc(u, autor)
+    tozsamosc = zapis._tozsamosc(u, autor)
     zapisane: list[str] = []
     utworzone: list[str] = []
     try:
@@ -217,14 +223,14 @@ def zatwierdz_i_zloz(k: Kontekst, u: Ustawienia, rodzaj: str, identyfikator: str
             # Kontrola zapisanych plików przed zatwierdzeniem (np. testy rejestru kluczy); odmowa przywraca pliki.
             kontrola()
         git_lub_blad(u, "add", "--", *zapisane)
-        git_lub_blad(u, "commit", "-m", config_zapis._komunikat_zatwierdzenia(temat, autor, {STOPKA_ZAKRES: zakres(rodzaj, identyfikator), **stopki}), "--", *zapisane, tozsamosc=tozsamosc)
+        git_lub_blad(u, "commit", "-m", zapis._komunikat_zatwierdzenia(temat, autor, {STOPKA_ZAKRES: zakres(rodzaj, identyfikator), **stopki}), "--", *zapisane, tozsamosc=tozsamosc)
     except Exception:
-        config_zapis._wycofaj_zapis(u, zapisane, utworzone)
+        zapis._wycofaj_zapis(u, zapisane, utworzone)
         raise
     pelny = git_lub_blad(u, "rev-parse", "HEAD").strip()
     zlozone, niepowodzenie, powod = _zloz_miejsca(k, u, miejsca)
     if niepowodzenie is not None:
-        udane, opis = config_zapis.odwroc_zatwierdzenie(u, pelny, f"({ETYKIETY_RODZAJOW[rodzaj].lower()} {identyfikator})", tozsamosc)
+        udane, opis = zapis.odwroc_zatwierdzenie(u, pelny, f"({ETYKIETY_RODZAJOW[rodzaj].lower()} {identyfikator})", tozsamosc)
         przywrocone, _, _ = _zloz_miejsca(k, u, zlozone) if udane else ([], None, "")
         cofniete = ("Zmiana została cofnięta, a poprzednia działająca konfiguracja zostaje." + (f" Ponownie złożono: {', '.join(przywrocone)}." if przywrocone else "")
                     if udane else f"Nie udało się automatycznie cofnąć zmiany ({opis}). Cofnij ją w historii zmian.")
@@ -244,7 +250,7 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         # Skutki w systemie wdraża każdy serwer osobno: najpierw ten, drugi dopiero po publikacji (pobiera zmianę pierwszym krokiem wdrożenia).
         return [{"akcja": "wdroz-dostepy", "serwer": s, "cel": {}, "tekst": f"Wdróż dostępy na {s}"}
                 for s in [u.serwer, *[x for x in serwery if x != u.serwer]] if s == u.serwer or (opublikowano and u.sasiad(s) is not None)]
-    if rodzaj == config_zmienne_danaco.RODZAJ:
+    if rodzaj == zmienne_danaco.RODZAJ:
         # Krok na każdym serwerze (pobranie zmiany i danaco-code-cli apply-variables) rusza sam po zapisie (`_po_zapisie`); tu zostaje ponowienie, wysyłane
         # przez ten serwer (`przez`), który przekazuje je drugiemu kanałem panelu i zapisuje wynik (alarm braku połączenia).
         return [{"akcja": "zastosuj-zmienne-danaco", "serwer": s, "przez": u.serwer, "cel": {"serwer": s}, "tekst": f"Zastosuj zmienne na {s}"}
@@ -253,7 +259,7 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
         return wynik
     if rodzaj in ("podagenci", "hook-rules", "limits"):
         # Plik nie jest wejściem składania: drugi serwer pobiera zmianę akcją wdrożenia jednego miejsca podagenta (jego złożenie od pliku nie zależy).
-        miejsce = config_podagenci.miejsce_pobrania(u)
+        miejsce = podagenci.miejsce_pobrania(u)
         etykieta = {"hook-rules": "reguły hooków", "limits": "limity"}.get(rodzaj, "podagentów")
         return [{"akcja": "wdroz-konfiguracje-miejsca", "serwer": s, "cel": {"miejsce": miejsce}, "tekst": f"Pobierz {etykieta} na {s}"}
                 for s in serwery if miejsce and s != u.serwer and u.sasiad(s) is not None]
@@ -268,7 +274,7 @@ def _nastepne(u: Ustawienia, rodzaj: str, miejsca: list[str], serwery: list[str]
 
 def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[str, Any], miejsca: list[str], serwery: list[str], roznice: list[dict[str, Any]],
            pliki: dict[str, str | None] | None = None) -> dict[str, Any]:
-    publikacja = config_zapis.publikuj(u)
+    publikacja = zapis.publikuj(u)
     etykieta = ETYKIETY_RODZAJOW[rodzaj].lower()
     komunikat = f"Zapisano zmianę ({etykieta} {identyfikator}, zatwierdzenie {zatwierdzenie['commit']})"
     if zatwierdzenie["zlozone_miejsca"]:
@@ -279,7 +285,7 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
         komunikat += ". Hook limitów pracy czyta limity przy starcie sesji, więc nowe wartości dostanie następna sesja."
     elif rodzaj == "hook-rules":
         komunikat += ". Program reguł hooków (hook_rules.py) czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
-    elif rodzaj == config_zmienne_danaco.RODZAJ:
+    elif rodzaj == zmienne_danaco.RODZAJ:
         komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu, a skutki w systemie (jednostki, ponowne uruchomienia z pola „wykonanie”) wykonuje danaco-code-cli apply-variables."
     elif rodzaj == "dostepy":
         komunikat += ". Na serwerach nic się jeszcze nie zmieniło: skutki wdraża akcja „Wdróż dostępy”, osobno na każdym serwerze."
@@ -308,7 +314,7 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         lokalne = z.lokalne(u, propozycja["miejsca"], pliki)
         _proba(k, u, pliki, propozycja.get("kandydat") or {}, propozycja["miejsca"], propozycja.get("polityka_serwera"))
         zatwierdzenie = zatwierdz_i_zloz(k, u, propozycja["rodzaj"], propozycja["zakres_id"], pliki, lokalne, propozycja["temat"], propozycja["autor"], {})
-        config_zapis.usun_propozycje(u, propozycja["id"])
+        zapis.usun_propozycje(u, propozycja["id"])
         wynik = _wynik(u, propozycja["rodzaj"], propozycja["zakres_id"], zatwierdzenie, propozycja["miejsca"], propozycja["serwery"], propozycja["roznice"], pliki)
     # Poza blokadą zapisu: krok zastosowania na tym serwerze bierze ją sam (pobranie zmiany na drugim serwerze).
     return _po_zapisie(k, u, propozycja["rodzaj"], wynik)
@@ -318,13 +324,13 @@ def _po_zapisie(k: Kontekst, u: Ustawienia, rodzaj: str, wynik: dict[str, Any]) 
     """Zmienne Danaco (skutek wykonuje się sam, od razu na obu serwerach): po zatwierdzeniu i publikacji krok
     `zastosuj-zmienne-danaco` rusza bez osobnego kliknięcia — najpierw ten serwer, potem drugi kanałem panelu. Wynik każdego serwera trafia do okna
     (`wiersze`, `szczegoly.zastosowanie`), nieudany — do alarmu, a krok „następny” zostaje tylko dla serwerów, na których się nie udało."""
-    if rodzaj != config_zmienne_danaco.RODZAJ:
+    if rodzaj != zmienne_danaco.RODZAJ:
         return wynik
     szczegoly = wynik["szczegoly"]
-    wyniki = config_zmienne_danaco.zastosuj_na_serwerach(k, u, bool(szczegoly.get("opublikowano")))
+    wyniki = zmienne_danaco.zastosuj_na_serwerach(k, u, bool(szczegoly.get("opublikowano")))
     nieudane = sorted(w["serwer"] for w in wyniki if w["stan"] != "ok")
     szczegoly["zastosowanie"] = wyniki
-    szczegoly["nastepne"] = [n for n in szczegoly.get("nastepne") or [] if n.get("akcja") != config_zmienne_danaco.AKCJA_ZASTOSOWANIA or n.get("serwer") in nieudane]
+    szczegoly["nastepne"] = [n for n in szczegoly.get("nastepne") or [] if n.get("akcja") != zmienne_danaco.AKCJA_ZASTOSOWANIA or n.get("serwer") in nieudane]
     opisy = {"ok": "zastosowano", "blad": "NIE zastosowano", "pominiety": "pominięto"}
     wynik["wiersze"] = ([f"{w['serwer']}: {opisy.get(w['stan'], w['stan'])} — {w['komunikat']}" for w in wyniki]
                         + [x for w in wyniki for x in w.get("wiersze") or []])[:60]
@@ -341,10 +347,10 @@ def miejsca_zakresu(u: Ustawienia, rodzaj: str, identyfikator: str) -> list[str]
     if rodzaj in ("instrukcja", "mcp"):
         return [identyfikator]
     if rodzaj == "blok":
-        blok = next((b for b in config_instrukcje.lista_blokow(u)["bloki"] if b["nazwa"] == identyfikator), None)
+        blok = next((b for b in instrukcje.lista_blokow(u)["bloki"] if b["nazwa"] == identyfikator), None)
         return list(blok["miejsca"]) if blok else []
     if rodzaj == "polityka-serwera":
-        return config_polityka._miejsca_polityki(u, identyfikator) if identyfikator == u.serwer else []
+        return polityka_serwera._miejsca_polityki(u, identyfikator) if identyfikator == u.serwer else []
     return []
 
 
@@ -375,7 +381,7 @@ def historia(u: Ustawienia, parametry: dict[str, Any] | None) -> dict[str, Any]:
         raise BladAkcji("zle-zadanie", f"Limit musi być liczbą od 1 do {MAKS_LIMIT_HISTORII}.")
     if not (u.danaco_config.korzen / ".git").exists():
         return {"zmiany": []}
-    sciezki = [z.KATALOG_PROMPT, f"{z.KATALOG_CODE_CLI}/managed", z.config_rejestr.katalog_mcp(u).name]
+    sciezki = [z.KATALOG_PROMPT, f"{z.KATALOG_CODE_CLI}/managed", z.rejestr.katalog_mcp(u).name]
     rekordy: dict[str, dict[str, Any]] = {}
     utworzone: dict[str, list[str]] = {}
     for argumenty, literalne in (
@@ -501,7 +507,7 @@ def cofnij(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
         lokalne = z.lokalne(u, miejsca, nowe)
         kandydat: dict[str, str | None] = {}
         if rodzaj == "blok":
-            for b in config_instrukcje.lista_blokow(u)["bloki"]:
+            for b in instrukcje.lista_blokow(u)["bloki"]:
                 if b["nazwa"] == identyfikator and b["typ"] == "dowiazanie" and b["cel"] in nowe:
                     kandydat[b["sciezka"]] = nowe[b["cel"]]
         _proba(k, u, nowe, kandydat, miejsca, identyfikator if rodzaj == "polityka-serwera" else None)
@@ -529,7 +535,7 @@ def stan_publikacji(u: Ustawienia) -> dict[str, Any]:
     publikacja = u.danaco_config.publikacja
     zdalna = f"{publikacja.zdalne}/{publikacja.galaz}"
     przed, za = _liczba_zatwierdzen(u, f"{zdalna}..HEAD"), _liczba_zatwierdzen(u, f"HEAD..{zdalna}")
-    cudze = config_zapis._cudze_niewyslane(u)
+    cudze = zapis._cudze_niewyslane(u)
     powody = []
     if not publikacja.wlaczona:
         powody.append("Publikacja jest wyłączona w ustawieniach usługi.")

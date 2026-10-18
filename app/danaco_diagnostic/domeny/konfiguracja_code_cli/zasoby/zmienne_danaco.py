@@ -18,14 +18,14 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from . import config_zakres as z
-from .config_git import blokada_zapisu
-from .config_zakres import Zmiana
-from .kontekst import BladZrodla, Kontekst, unix_z_iso
-from .pliki import zapisz_atomowo
-from .poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import zakres as z
+from ..git_zapis import blokada_zapisu
+from .zakres import Zmiana
+from ....kontekst import BladZrodla, Kontekst, unix_z_iso
+from ....pliki import zapisz_atomowo
+from ....poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 RODZAJ = "zmienne-danaco"
 IDENTYFIKATOR = "code-cli"
@@ -279,11 +279,11 @@ def _wynik_polecenia(wyjscie: str) -> dict[str, Any] | None:
 
 
 def _zastosuj_tutaj(k: Kontekst, u: Ustawienia) -> dict[str, Any]:
-    from . import config_zapis  # config_zapis importuje moduły edytorów
+    from ..miejsca import zapis  # zapis importuje moduły edytorów
 
     with blokada_zapisu(u):
         if not u.serwer_wydaje_polecenia:
-            config_zapis.pobierz_konfiguracje(u)
+            zapis.pobierz_konfiguracje(u)
     try:
         kod, wyjscie = uruchom_poza_sandbox(k, [str(u.danaco_config.program), "--server", u.serwer, "apply-variables", "--json"], LIMIT_ZASTOSOWANIA_S)
     except BladZrodla as blad:

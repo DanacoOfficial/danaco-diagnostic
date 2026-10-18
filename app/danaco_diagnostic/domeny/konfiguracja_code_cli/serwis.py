@@ -11,15 +11,17 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import config_historia, config_hooki_zainstalowane, config_hooks, config_instrukcje, config_katalog, config_limits, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_raport, config_zapis, config_zasoby, config_zmienne_danaco
-from .config_kod import SkanerKodu
-from .config_przechwytywanie import Przechwytywanie
-from .config_rejestr import wczytaj_wyjatki
-from .config_uruchomienia import RejestrUruchomien
-from .kontekst import BladZrodla, Kontekst, iso
-from .odczyty_zarzadzania import OdczytySerwerow
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .miejsca import historia as historia_miejsc, katalog as katalog_opcji, nowe_miejsce, zapis
+from ... import config_hooki_zainstalowane, config_hooks, config_limits, config_raport
+from .zasoby import instrukcje, mcp as edytor_mcp, podagenci as edytor_podagentow, polityka as polityka_serwera, potok, zmienne_danaco as edytor_zmiennych
+from ...config_kod import SkanerKodu
+from ...config_przechwytywanie import Przechwytywanie
+from .miejsca.rejestr import wczytaj_wyjatki
+from ...config_uruchomienia import RejestrUruchomien
+from ...kontekst import BladZrodla, Kontekst, iso
+from ...odczyty_zarzadzania import OdczytySerwerow
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 
 
@@ -67,56 +69,56 @@ class DanacoConfigUslugi:
         return wynik
 
     def katalog(self) -> dict[str, Any]:
-        return config_katalog.zbuduj(self._ustawienia())
+        return katalog_opcji.zbuduj(self._ustawienia())
 
     def miejsce(self, identyfikator: Any) -> dict[str, Any]:
-        return config_zapis.szczegoly_miejsca(self._ustawienia(), identyfikator)
+        return zapis.szczegoly_miejsca(self._ustawienia(), identyfikator)
 
     def historia(self, parametry: dict[str, Any]) -> dict[str, Any]:
-        return config_historia.historia(self._ustawienia(), parametry)
+        return historia_miejsc.historia(self._ustawienia(), parametry)
 
     def zmiana(self, commit: Any) -> dict[str, Any]:
-        return config_historia.zmiana(self._ustawienia(), commit)
+        return historia_miejsc.zmiana(self._ustawienia(), commit)
 
     def podglad(self, zadanie: dict[str, Any]) -> dict[str, Any]:
         u = self._ustawienia()
         if not u.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", f"Konfigurację zmienia się przez serwer {u.serwer_akcji}.")
-        return config_zapis.przygotuj_propozycje(self._kontekst(), u, zadanie)
+        return zapis.przygotuj_propozycje(self._kontekst(), u, zadanie)
 
     # --- edytory spoza katalogu miejsca: instrukcje i bloki, narzędzia MCP, polityka serwera, nowe miejsce, historia i publikacja ---
 
     def instrukcja(self, identyfikator: Any) -> dict[str, Any]:
-        return config_instrukcje.odczytaj_instrukcje(self._ustawienia(), identyfikator)
+        return instrukcje.odczytaj_instrukcje(self._ustawienia(), identyfikator)
 
     def bloki(self) -> dict[str, Any]:
-        return config_instrukcje.lista_blokow(self._ustawienia())
+        return instrukcje.lista_blokow(self._ustawienia())
 
     def blok(self, nazwa: Any) -> dict[str, Any]:
-        return config_instrukcje.odczytaj_blok(self._ustawienia(), nazwa)
+        return instrukcje.odczytaj_blok(self._ustawienia(), nazwa)
 
     def mcp(self, identyfikator: Any) -> dict[str, Any]:
-        return config_mcp.odczytaj_mcp(self._kontekst(), self._ustawienia(), identyfikator)
+        return edytor_mcp.odczytaj_mcp(self._kontekst(), self._ustawienia(), identyfikator)
 
     def programy(self) -> dict[str, Any]:
         """Dziedziny i programy katalogu programów: lokalnie tam, gdzie leży katalog (danaco-nexus), inaczej przez odczyt zarządzania z tego serwera."""
         u = self._ustawienia()
         try:
-            return config_mcp.odczytaj_programy(self._kontekst())
+            return edytor_mcp.odczytaj_programy(self._kontekst())
         except BladZrodla as blad:
-            sasiad = next((s for s in u.sasiedzi if s.ssh and not s.wylaczony and s.serwer == config_mcp.SERWER_KATALOGU_PROGRAMOW), None)
+            sasiad = next((s for s in u.sasiedzi if s.ssh and not s.wylaczony and s.serwer == edytor_mcp.SERWER_KATALOGU_PROGRAMOW), None)
             if sasiad is None:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
             return self._odczyty.odczytaj(sasiad.serwer, "config-programy", None)
 
     def polityka(self, serwer: Any) -> dict[str, Any]:
-        return config_polityka.odczytaj_polityke(self._ustawienia(), serwer)
+        return polityka_serwera.odczytaj_polityke(self._ustawienia(), serwer)
 
     def podagenci(self) -> dict[str, Any]:
-        return config_podagenci.odczytaj_podagentow(self._ustawienia())
+        return edytor_podagentow.odczytaj_podagentow(self._ustawienia())
 
     def zmienne_danaco(self) -> dict[str, Any]:
-        return config_zmienne_danaco.odczytaj(self._ustawienia())
+        return edytor_zmiennych.odczytaj(self._ustawienia())
 
     def odczyt_limitow(self) -> dict[str, Any]:
         """Limity ze schematu części A do formularza i wskaźników zużycia; brak schematu albo nieczytelny plik to opis błędu zamiast wyjątku (ekran Koszty działa dalej)."""
@@ -169,13 +171,13 @@ class DanacoConfigUslugi:
         return config_hooks.trial_24h(self._kontekst(), self._ustawienia(), zadanie)
 
     def szablony(self) -> dict[str, Any]:
-        return config_nowe_miejsce.lista_szablonow(self._ustawienia())
+        return nowe_miejsce.lista_szablonow(self._ustawienia())
 
     def historia_zasobow(self, parametry: dict[str, Any]) -> dict[str, Any]:
-        return config_zasoby.historia(self._ustawienia(), parametry)
+        return potok.historia(self._ustawienia(), parametry)
 
     def zmiana_zasobu(self, commit: Any) -> dict[str, Any]:
-        return config_zasoby.zmiana(self._ustawienia(), commit)
+        return potok.zmiana(self._ustawienia(), commit)
 
     def publikacja(self) -> dict[str, Any]:
         """Stan publikacji zmian na obu serwerach; serwer, który nie odpowiedział, jest w polu `niedostepne` z powodem."""
@@ -183,7 +185,7 @@ class DanacoConfigUslugi:
         niedostepne: dict[str, str] = {}
         for serwer in self._serwery():
             try:
-                wynik[serwer] = (config_zasoby.stan_publikacji(self._ustawienia()) if serwer == self._ustawienia().serwer
+                wynik[serwer] = (potok.stan_publikacji(self._ustawienia()) if serwer == self._ustawienia().serwer
                                  else self._odczyty.odczytaj(serwer, "config-publikacja", None))
             except BladAkcji as blad:
                 niedostepne[serwer] = blad.komunikat
@@ -197,7 +199,7 @@ class DanacoConfigUslugi:
         if zadanie.get("rodzaj") == "mcp" and isinstance(zadanie.get("programy"), dict):
             with contextlib.suppress(BladAkcji):
                 programy = self.programy()
-        return config_zasoby.przygotuj_propozycje(self._kontekst(), u, zadanie, programy)
+        return potok.przygotuj_propozycje(self._kontekst(), u, zadanie, programy)
 
     def wersje(self) -> dict[str, Any]:
         """Dane aktualizacji Code CLI wszystkich serwerów (z raportów serwerów)."""

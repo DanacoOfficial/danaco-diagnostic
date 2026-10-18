@@ -13,11 +13,12 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import config_nakladka, etapy_code_cli
-from .config_git import uruchom_polaczone
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ..miejsca import nakladka
+from .. import etapy
+from ..git_zapis import uruchom_polaczone
+from ....kontekst import BladZrodla, Kontekst
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 ROWNOLEGLE_PROBY = 4
 KATALOG_GIT = ".git"
@@ -74,7 +75,7 @@ def kopia_repozytorium(u: Ustawienia, pliki: dict[str, str | None]) -> Iterator[
 def _magazyn(u: Ustawienia, katalog: Path, nazwa: str) -> Path:
     magazyn = katalog / nazwa
     (magazyn / "bin").mkdir(parents=True, exist_ok=True)
-    for nazwa_programu, zrodlo in etapy_code_cli.dowiazania_programow(u.danaco_config.magazyn):
+    for nazwa_programu, zrodlo in etapy.dowiazania_programow(u.danaco_config.magazyn):
         if not (magazyn / "bin" / nazwa_programu).exists():
             (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
     return magazyn
@@ -87,18 +88,18 @@ def zloz_miejsce(k: Kontekst, u: Ustawienia, kopia: Path, katalog_magazynow: Pat
     argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(kopia / "danaco-code-cli-config"), "--store", str(magazyn),
             "render", identyfikator, "--no-trial"]
     try:
-        kod, wyjscie = uruchom_polaczone(k, argv, config_nakladka.LIMIT_SKLADANIA_S)
+        kod, wyjscie = uruchom_polaczone(k, argv, nakladka.LIMIT_SKLADANIA_S)
     except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Nie udało się złożyć miejsca {identyfikator}: {blad}") from blad
     if kod != 0:
         powod = " ".join(w.strip().removeprefix("danaco-code-cli: ") for w in wyjscie.splitlines() if w.strip())[:600]
         raise BladAkcji("cel-niedozwolony", f"Miejsce {identyfikator} po tej zmianie nie przechodzi kontroli składania: {powod or 'program zakończył się błędem'}")
-    zlozone = config_nakladka.katalog_zlozony_w(magazyn, projekt, miejsce)
+    zlozone = nakladka.katalog_zlozony_w(magazyn, projekt, miejsce)
     podstawienia = {str(magazyn): str(u.danaco_config.magazyn), str(kopia): str(u.danaco_config.korzen)}
     wynik: dict[str, str] = {}
-    for nazwa in config_nakladka.PLIKI_ZLOZONE:
+    for nazwa in nakladka.PLIKI_ZLOZONE:
         plik = zlozone / nazwa
-        if plik.is_file() and plik.stat().st_size <= config_nakladka.MAKS_ROZMIAR_PLIKU_ZLOZONEGO_B:
+        if plik.is_file() and plik.stat().st_size <= nakladka.MAKS_ROZMIAR_PLIKU_ZLOZONEGO_B:
             tekst = plik.read_text(encoding="utf-8")
             for stare, nowe in podstawienia.items():
                 tekst = tekst.replace(stare, nowe)

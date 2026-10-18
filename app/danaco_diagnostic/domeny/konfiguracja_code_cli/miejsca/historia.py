@@ -9,13 +9,13 @@ cofnięcie. Moduł tylko czyta repozytorium.
 import re
 from typing import Any
 
-from . import config_rejestr
-from .config_git import (
+from . import rejestr
+from ..git_zapis import (
     KATALOG_KONFIGURACJI, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY, WZOR_COMMITU, WZORZEC_HISTORII_KONT,
     git_lub_blad, indeks_kont, katalog_miejsca_wzgledny, plik_dozwolony, rozbierz_plik_miejsca,
 )
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 DOMYSLNY_LIMIT = 30
 MAKS_LIMIT = 200
@@ -127,7 +127,7 @@ def _mozna_cofnac(rekord: dict[str, Any], u: Ustawienia | None = None) -> tuple[
     if any(r is not None and not plik_dozwolony(r[2], r[3]) for r in rozebrane):
         return False, "zmiana obejmuje pliki, których panel nie cofa"
     projekt, miejsce, uklad, _ = rozebrane[0]
-    if u is not None and uklad != config_rejestr.uklad_miejsca(u, projekt, miejsce):
+    if u is not None and uklad != rejestr.uklad_miejsca(u, projekt, miejsce):
         return False, "zmiana dotyczy dawnego układu miejsca, które przeniesiono do nowego układu"
     nieusuwalne = [p.rpartition("/")[2] for p in rekord.get("utworzone", []) if uklad != UKLAD_NOWY or p.rpartition("/")[2] not in PLIKI_USUWANE_PRZY_COFNIECIU]
     if nieusuwalne:

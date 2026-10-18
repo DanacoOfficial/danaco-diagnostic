@@ -16,14 +16,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import config_katalog, config_proba, config_zakres as z, config_zmiany
-from .config_git import uruchom_polaczone
-from .config_zakres import KATALOG_CODE_CLI, SERWERY, Zmiana
-from .kontekst import BladZrodla, Kontekst
-from .poza_sandbox import uruchom as uruchom_poza_sandbox
-from .repozytorium_konfiguracji import WZORZEC_SEKRETU
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ..miejsca import katalog, zmiany
+from . import proba, zakres as z
+from ..git_zapis import uruchom_polaczone
+from .zakres import KATALOG_CODE_CLI, SERWERY, Zmiana
+from ....kontekst import BladZrodla, Kontekst
+from ....poza_sandbox import uruchom as uruchom_poza_sandbox
+from ....repozytorium_konfiguracji import WZORZEC_SEKRETU
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 KLUCZE_EDYTOWALNE = ("env", "language", "claudeMdExcludes", "hooks")
 # Nazwy programów hooków w `/usr/local/sbin`; `danaco-straze-hook` to dotychczasowa nazwa hooka polityki (guard), która obowiązuje do zmiany nazw hooków.
@@ -82,7 +83,7 @@ def _wiersze_manifestu(u: Ustawienia, serwer: str) -> set[str]:
 
 def _zabronione(u: Ustawienia) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Zabronione zmienne i ustawienia z katalogu Code CLI (nazwa → pozycja) oraz pozycje z zakazanymi wartościami."""
-    pozycje, _, _ = config_katalog.czytaj_katalog_code_cli(u.danaco_config.repozytorium)
+    pozycje, _, _ = katalog.czytaj_katalog_code_cli(u.danaco_config.repozytorium)
     zabronione, z_wartosciami = {}, {}
     for p in pozycje:
         if p.get("rodzaj") in ("zmienna", "zmienna_ogolna", "ustawienie") and isinstance(p.get("nazwa"), str):
@@ -94,7 +95,7 @@ def _zabronione(u: Ustawienia) -> tuple[dict[str, dict[str, Any]], dict[str, dic
 
 
 def _zdarzenia_hookow(u: Ustawienia) -> list[str]:
-    pozycje, _, _ = config_katalog.czytaj_katalog_code_cli(u.danaco_config.repozytorium)
+    pozycje, _, _ = katalog.czytaj_katalog_code_cli(u.danaco_config.repozytorium)
     return sorted(p["nazwa"] for p in pozycje if p.get("rodzaj") == "zdarzenie_hooka" and isinstance(p.get("nazwa"), str))
 
 
@@ -218,7 +219,7 @@ def zbuduj_polityke(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zmia
         nowe["hooks"] = hooki
     if nowe != stare:
         # Blokady katalogu Code CLI (pozycje zabronione i wartości zakazane) tą samą funkcją co zasady miejsca; sprawdza tylko to, co się zmienia.
-        config_zmiany.sprawdz_polityke_serwera(nowe, config_katalog.opis_code_cli(u.danaco_config.repozytorium), stare)
+        zmiany.sprawdz_polityke_serwera(nowe, katalog.opis_code_cli(u.danaco_config.repozytorium), stare)
     pliki = {sciezka: z.serializuj(nowe)} if nowe != stare else {}
     for s in pliki:
         z.sprawdz_sciezke("polityka-serwera", s)
@@ -237,7 +238,7 @@ def proba_wdrozenia(k: Kontekst, u: Ustawienia, serwer: str, pliki: dict[str, st
     skrypt = z.czytaj_tekst(u, WDROZENIE)
     if skrypt is None:
         raise BladAkcji("blad-wykonania", "Brak skryptu wdrożenia polityki w repozytorium konfiguracji.")
-    with config_proba.kopia_repozytorium(u, {**pliki, WDROZENIE: skrypt}) as (kopia, _):
+    with proba.kopia_repozytorium(u, {**pliki, WDROZENIE: skrypt}) as (kopia, _):
         (kopia / WDROZENIE).chmod(0o755)
         with tempfile.TemporaryDirectory(prefix="proba.", dir=kopia.parent) as katalog_proby:
             try:

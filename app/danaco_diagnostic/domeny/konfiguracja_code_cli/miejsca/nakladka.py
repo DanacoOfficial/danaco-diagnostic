@@ -16,12 +16,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import config_git, etapy_code_cli
-from .config_git import czlon_katalogu, UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
-from .config_rejestr import katalog_miejsca, katalog_zlozony
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .. import git_zapis, etapy
+from ..git_zapis import czlon_katalogu, UKLAD_DAWNY, UKLAD_NOWY, uruchom_polaczone
+from .rejestr import katalog_miejsca, katalog_zlozony
+from ....kontekst import BladZrodla, Kontekst
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 PLIKI_ZLOZONE = (
     "instrukcja.txt", "ustawienia.json", "mcp.json", "zmienne.txt", "polecenie.json", "jednostka.conf", "przydzial.json",
@@ -53,16 +53,16 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
         korzen_kopii = korzen / "konfiguracja"
         kopia = korzen_kopii / "danaco-code-cli-config"
         kopia.mkdir(parents=True)
-        konto = config_git.katalog_konta(projekt, miejsce) if uklad != UKLAD_DAWNY else None
+        konto = git_zapis.katalog_konta(projekt, miejsce) if uklad != UKLAD_DAWNY else None
         for sasiad in repozytorium.parent.iterdir():
-            if sasiad.name != repozytorium.name and not sasiad.name.startswith(".") and not (konto and sasiad.name == config_git.KATALOG_KONT):
+            if sasiad.name != repozytorium.name and not sasiad.name.startswith(".") and not (konto and sasiad.name == git_zapis.KATALOG_KONT):
                 (korzen_kopii / sasiad.name).symlink_to(sasiad)
         if konto:
             # Układ kont: katalog konta kopiowany w całości (z sources/), pozostałe konta jako dowiązania; pliki kandydata trafiają do kopii konta.
-            konta_kopii = korzen_kopii / config_git.KATALOG_KONT
+            konta_kopii = korzen_kopii / git_zapis.KATALOG_KONT
             konta_kopii.mkdir()
             katalog_konta = konto.split("/")[0]  # zastosowanie w podkatalogu konta: kopiowany cały katalog konta
-            for wpis in (repozytorium.parent / config_git.KATALOG_KONT).iterdir():
+            for wpis in (repozytorium.parent / git_zapis.KATALOG_KONT).iterdir():
                 if wpis.name == katalog_konta:
                     shutil.copytree(wpis, konta_kopii / katalog_konta, symlinks=True)
                 else:
@@ -70,12 +70,12 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
             for wpis in repozytorium.iterdir():
                 (kopia / wpis.name).symlink_to(wpis)
             for sciezka, tresc in pliki.items():
-                _zapisz_plik_kandydata(konta_kopii / konto, repozytorium.parent / config_git.KATALOG_KONT / konto, sciezka, tresc)
+                _zapisz_plik_kandydata(konta_kopii / konto, repozytorium.parent / git_zapis.KATALOG_KONT / konto, sciezka, tresc)
             for sciezka, tresc in (zewnetrzne or {}).items():
                 _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
             magazyn = korzen / "magazyn"
             (magazyn / "bin").mkdir(parents=True)
-            for nazwa_programu, zrodlo in etapy_code_cli.dowiazania_programow(u.danaco_config.magazyn):
+            for nazwa_programu, zrodlo in etapy.dowiazania_programow(u.danaco_config.magazyn):
                 (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
             yield kopia, magazyn
             return
@@ -103,7 +103,7 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
             _zapisz_plik_kandydata(korzen_kopii, repozytorium.parent, sciezka, tresc)
         magazyn = korzen / "magazyn"
         (magazyn / "bin").mkdir(parents=True)
-        for nazwa_programu, zrodlo in etapy_code_cli.dowiazania_programow(u.danaco_config.magazyn):
+        for nazwa_programu, zrodlo in etapy.dowiazania_programow(u.danaco_config.magazyn):
             (magazyn / "bin" / nazwa_programu).symlink_to(os.readlink(zrodlo))
         yield kopia, magazyn
 
@@ -129,7 +129,7 @@ def _zapisz_plik_kandydata(cel: Path, oryginal: Path, sciezka: str, tresc: str |
     if plik.is_symlink():
         plik.unlink()
     if tresc is None:
-        # Usunięcie dotyczy wyłącznie kopii w katalogu tymczasowym nakładki; plik w repozytorium usuwa dopiero zapis zmiany (`config_zapis`).
+        # Usunięcie dotyczy wyłącznie kopii w katalogu tymczasowym nakładki; plik w repozytorium usuwa dopiero zapis zmiany (`zapis`).
         with contextlib.suppress(FileNotFoundError):
             plik.unlink()
         return

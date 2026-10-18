@@ -19,11 +19,11 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import git_repozytorium
-from .eksplorator import BladPliku
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import git_repozytorium
+from ...eksplorator import BladPliku
+from ...kontekst import BladZrodla, Kontekst
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 LIMIT_GIT_S = 30.0
 LIMIT_SIECI_GIT_S = 120.0

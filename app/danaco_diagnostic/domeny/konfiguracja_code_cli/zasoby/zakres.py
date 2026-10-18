@@ -2,7 +2,7 @@
 dozwolone ścieżki zapisu i odczyt plików repozytorium.
 
 Każdy edytor buduje `Zmiana` (nowe pełne pliki względem korzenia `danaco-config`, miejsca do złożenia, różnice dla okna potwierdzenia); wspólny potok
-(`config_zasoby`) sprawdza ją kopią próbną, zatwierdza w git i składa dotknięte miejsca. Dozwolone ścieżki to jawne wzorce na rodzaj zmiany, a nie
+(`potok`) sprawdza ją kopią próbną, zatwierdza w git i składa dotknięte miejsca. Dozwolone ścieżki to jawne wzorce na rodzaj zmiany, a nie
 katalogi: panel nie zapisze pliku poza tą listą.
 """
 
@@ -13,10 +13,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import config_git, config_rejestr
-from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_NOWY, czlon_katalogu, wersja_sciezki
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .. import git_zapis
+from ..miejsca import rejestr
+from ..git_zapis import PLIKI_NOWEGO_UKLADU, UKLAD_NOWY, czlon_katalogu, wersja_sciezki
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 RODZAJE = ("instrukcja", "blok", "mcp", "polityka-serwera", "nowe-miejsce", "podagenci", "hook-rules", "limits", "model-accounts", "dostepy", "zmienne-danaco")
 KATALOG_PROMPT = "danaco-system-prompt-config"
@@ -30,11 +31,11 @@ PLIK_REGUL_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.json"
 PLIK_POTRZEB_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
 # Konta modelu (widok „Konta modelu”): kolejność, próg i interwały, reguły wyboru konta, etykiety kont.
 PLIKI_KONT_MODELU = tuple(f"danaco-server-config/model-accounts/{p}" for p in ("config.json", "rules.json", "labels.json"))
-# Rejestr zmiennych Danaco Code CLI i zasady wydań (zamrożenie wersji): edytor „Zmienne Danaco” (`config_zmienne_danaco`).
+# Rejestr zmiennych Danaco Code CLI i zasady wydań (zamrożenie wersji): edytor „Zmienne Danaco” (`zmienne_danaco`).
 PLIK_ZMIENNYCH_DANACO = f"{KATALOG_CODE_CLI}/code-cli/danaco-code-cli-variables.json"
 PLIK_ZASAD_WYDAN = f"{KATALOG_CODE_CLI}/code-cli/zasady-wydan.json"
 # Serwery miejsc (polityka serwera, zmienne, hooki): lista z rejestru miejsc, nie własna kopia.
-SERWERY = config_rejestr.SERWERY_MIEJSC
+SERWERY = rejestr.SERWERY_MIEJSC
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -134,17 +135,17 @@ def sprawdz_sciezke(rodzaj: str, sciezka: str) -> None:
 
 
 def sciezka_miejsca(projekt: str, miejsce: str, plik: str) -> str:
-    konto = config_git.katalog_konta(projekt, miejsce)
+    konto = git_zapis.katalog_konta(projekt, miejsce)
     if konto:
-        return f"{config_git.KATALOG_KONT}/{konto}/{plik}"
+        return f"{git_zapis.KATALOG_KONT}/{konto}/{plik}"
     return f"{KATALOG_CODE_CLI}/danaco-{czlon_katalogu(projekt)}-config/{miejsce}/{plik}"
 
 
 def zrodlo_miejsca(projekt: str, miejsce: str, sciezka: str) -> str:
     """Plik wejścia składania wskazany ścieżką `danaco-config` (podstawa instrukcji, blok): dla miejsca w układzie kont kopia w źródłach konta
     (`danaco-users-config/<konto>-config/sources/<ścieżka>`), bo konto składa się wyłącznie z nich; inaczej ta sama ścieżka."""
-    konto = config_git.katalog_konta(projekt, miejsce)
-    return f"{config_git.KATALOG_KONT}/{konto}/sources/{sciezka}" if konto else sciezka
+    konto = git_zapis.katalog_konta(projekt, miejsce)
+    return f"{git_zapis.KATALOG_KONT}/{konto}/sources/{sciezka}" if konto else sciezka
 
 
 def czytaj_tekst(u: Ustawienia, sciezka: str) -> str | None:
@@ -191,23 +192,23 @@ def sprawdz_tresc(tresc: Any, co: str) -> str:
 
 def miejsca_nowego_ukladu(u: Ustawienia) -> dict[str, dict[str, dict[str, Any]]]:
     """Miejsca nowego układu: `{projekt/miejsce: pliki}` (dziewięć plików JSON, brak pliku = `{}`); miejsca z nieczytelnymi plikami są pomijane.
-    Lista miejsc i ich identyfikatory pochodzą z rejestru (`config_rejestr.katalogi_miejsc_nowego_ukladu`), więc projekt `danaco-official`
+    Lista miejsc i ich identyfikatory pochodzą z rejestru (`rejestr.katalogi_miejsc_nowego_ukladu`), więc projekt `danaco-official`
     ma tu ten sam identyfikator co w rejestrze i w `danaco-code-cli render`."""
     wynik: dict[str, dict[str, dict[str, Any]]] = {}
-    for identyfikator, (katalog, _) in config_rejestr.katalogi_miejsc_nowego_ukladu(u).items():
-        pliki, bledy = config_rejestr.wczytaj_pliki_miejsca(katalog, UKLAD_NOWY)
+    for identyfikator, (katalog, _) in rejestr.katalogi_miejsc_nowego_ukladu(u).items():
+        pliki, bledy = rejestr.wczytaj_pliki_miejsca(katalog, UKLAD_NOWY)
         if not bledy:
             wynik[identyfikator] = pliki
     return wynik
 
 
 def miejsca_z_wejsciem(u: Ustawienia, sciezki: set[str]) -> list[str]:
-    """Miejsca nowego układu, których składanie czyta którykolwiek z plików `sciezki` (według `config_rejestr.wejscia_skladania`)."""
+    """Miejsca nowego układu, których składanie czyta którykolwiek z plików `sciezki` (według `rejestr.wejscia_skladania`)."""
     wynik = []
     for identyfikator, pliki in miejsca_nowego_ukladu(u).items():
         projekt, _, miejsce = identyfikator.partition("/")
         # Konto czyta wejścia ze swoich źródeł: zmiana pliku wspólnego go nie dotyczy, zmiana kopii w źródłach — tak.
-        wejscia = {zrodlo_miejsca(projekt, miejsce, s) for s in config_rejestr.wejscia_skladania(u, pliki)}
+        wejscia = {zrodlo_miejsca(projekt, miejsce, s) for s in rejestr.wejscia_skladania(u, pliki)}
         if sciezki & wejscia:
             wynik.append(identyfikator)
     return wynik

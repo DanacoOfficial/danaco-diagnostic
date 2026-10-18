@@ -10,11 +10,12 @@ import posixpath
 import re
 from typing import Any
 
-from . import config_rejestr, config_zakres as z
-from .config_zakres import KATALOG_CODE_CLI, KATALOG_PROMPT, SERWERY, Zmiana
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ..miejsca import rejestr
+from . import zakres as z
+from .zakres import KATALOG_CODE_CLI, KATALOG_PROMPT, SERWERY, Zmiana
+from ....kontekst import BladZrodla, Kontekst
+from ....ustawienia import Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 SPOSOBY = ("zastap", "dopisz")
 DROGI = ("flaga", "hook")
@@ -69,16 +70,16 @@ def _sprawdz_blok_w_liscie(u: Ustawienia, sciezka: Any) -> str:
 
 
 def uzycie_plikow(u: Ustawienia) -> dict[str, list[str]]:
-    """Dla każdego pliku będącego wejściem składania: miejsca, które go czytają (według `config_rejestr.wejscia_skladania`)."""
+    """Dla każdego pliku będącego wejściem składania: miejsca, które go czytają (według `rejestr.wejscia_skladania`)."""
     wynik: dict[str, list[str]] = {}
     for identyfikator, pliki in z.miejsca_nowego_ukladu(u).items():
-        for sciezka in config_rejestr.wejscia_skladania(u, pliki):
+        for sciezka in rejestr.wejscia_skladania(u, pliki):
             wynik.setdefault(sciezka, []).append(identyfikator)
     return wynik
 
 
 def _tekst_zlozony(u: Ustawienia, projekt: str, miejsce: str) -> str | None:
-    plik = config_rejestr.katalog_zlozony(u, projekt, miejsce) / "instrukcja.txt"
+    plik = rejestr.katalog_zlozony(u, projekt, miejsce) / "instrukcja.txt"
     try:
         if plik.stat().st_size <= z.MAKS_TRESCI_B * 2:
             return plik.read_text(encoding="utf-8")

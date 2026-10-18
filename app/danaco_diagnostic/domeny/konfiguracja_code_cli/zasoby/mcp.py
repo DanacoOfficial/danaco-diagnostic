@@ -14,11 +14,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config_rejestr, config_zakres as z
-from .config_zakres import Zmiana
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import KATALOG_PROGRAMOW, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ..miejsca import rejestr
+from . import zakres as z
+from .zakres import Zmiana
+from ....kontekst import BladZrodla, Kontekst
+from ....ustawienia import KATALOG_PROGRAMOW, Ustawienia
+from ....uwierzytelnianie import BladAkcji
 
 WZOR_NARZEDZIA_MCP = re.compile(r"^mcp__([A-Za-z0-9-]+)(?:__([A-Za-z0-9_-]+))?\Z")
 WZOR_SERWERA = re.compile(r"^[A-Za-z0-9-]+\Z")
@@ -37,7 +38,7 @@ _pamiec: dict[str, tuple[float, Any]] = {}
 
 
 def _rejestr_serwerow(u: Ustawienia) -> list[dict[str, str]]:
-    plik = config_rejestr.katalog_mcp(u) / config_rejestr.PLIK_REJESTRU_MCP
+    plik = rejestr.katalog_mcp(u) / rejestr.PLIK_REJESTRU_MCP
     try:
         wiersze = plik.read_text(encoding="utf-8").splitlines()
     except OSError:

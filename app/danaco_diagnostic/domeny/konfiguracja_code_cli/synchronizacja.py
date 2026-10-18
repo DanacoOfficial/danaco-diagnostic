@@ -14,13 +14,14 @@ i zatwierdzenie sprzed pobrania (punkt powrotu dla administratora).
 
 from typing import Any
 
-from . import config_zapis, config_zasoby
-from .config_git import blokada_zapisu, git
-from .config_rejestr import nieaktualne_zlozenie, stan_zlozony, wczytaj_rejestr
-from .kontekst import BladZrodla, Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from .miejsca import zapis
+from .zasoby import potok
+from .git_zapis import blokada_zapisu, git
+from .miejsca.rejestr import nieaktualne_zlozenie, stan_zlozony, wczytaj_rejestr
+from ...kontekst import BladZrodla, Kontekst
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 ODCZYT = "config-synchronizacja"
 SYNCHRONIZUJ = "synchronizuj-konfiguracje"
@@ -96,8 +97,8 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
     if parametry.get("pobierz"):
         publikacja = u.danaco_config.publikacja
         kod, wyjscie = _git(u, "fetch", publikacja.zdalne, publikacja.galaz, siec=True)
-        pobrano = "ok" if kod == 0 else config_zapis.ostatnie_wiersze(wyjscie)
-    stan_pub = config_zasoby.stan_publikacji(u)
+        pobrano = "ok" if kod == 0 else zapis.ostatnie_wiersze(wyjscie)
+    stan_pub = potok.stan_publikacji(u)
     niezatwierdzone = _niezatwierdzone(u)
     zlozone, do_zlozenia = _miejsca_do_zlozenia(u)
     kroki, przeszkody = _plan(u, stan_pub, niezatwierdzone, do_zlozenia)
@@ -156,19 +157,19 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
         wiersze.extend(f"Pominięto (do decyzji): {p}" for p in stan["przeszkody"])
         publikacja = u.danaco_config.publikacja
         if any(krok.startswith("Wyślij ") for krok in stan["plan"]):
-            wynik = config_zapis.publikuj(u)
+            wynik = zapis.publikuj(u)
             if not wynik["opublikowano"]:
                 raise BladAkcji("blad-wykonania", f"Wysłanie do GitHuba nie powiodło się: {wynik['powod']} Dziennik: " + " ".join(wiersze))
             wiersze.append(f"Wysłano {stan['publikacja']['przed']} zatwierdzeń do GitHuba.")
         if any(krok.startswith("Pobierz ") for krok in stan["plan"]):
             kod, wyjscie = _git(u, "pull", "--ff-only", publikacja.zdalne, publikacja.galaz, siec=True)
             if kod != 0:
-                raise BladAkcji("blad-wykonania", f"Pobranie zatwierdzeń nie powiodło się (bez scalania): {config_zapis.ostatnie_wiersze(wyjscie)} Dziennik: " + " ".join(wiersze))
+                raise BladAkcji("blad-wykonania", f"Pobranie zatwierdzeń nie powiodło się (bez scalania): {zapis.ostatnie_wiersze(wyjscie)} Dziennik: " + " ".join(wiersze))
             wiersze.append(f"Pobrano {stan['publikacja']['za']} zatwierdzeń z GitHuba (poprzednio {przed_pobraniem}).")
         _, do_zlozenia = _miejsca_do_zlozenia(u, bool(cel.get("wszystkie")))
         miejsca = [m["miejsce"] for m in do_zlozenia]
         if miejsca:
-            zlozone, nieudane, powod = config_zasoby.zloz_miejsca(k, u, miejsca)
+            zlozone, nieudane, powod = potok.zloz_miejsca(k, u, miejsca)
             if zlozone:
                 wiersze.append("Złożono: " + ", ".join(zlozone) + ".")
             if nieudane:

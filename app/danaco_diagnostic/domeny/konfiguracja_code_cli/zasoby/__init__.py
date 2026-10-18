@@ -1,0 +1,1 @@
+"""Zasoby konfiguracji spoza katalogu jednego miejsca: zakres dozwolonych ścieżek, potok zapisu i historia zakresów, kopia próbna, instrukcje i bloki, serwery MCP i programy, polityka serwera, podagenci, zmienne Danaco."""
