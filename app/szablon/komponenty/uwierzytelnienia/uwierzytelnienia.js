@@ -31,7 +31,7 @@ const STANY_KONT_MODELU = { ok: ["ok", "Dostępne"], limited: ["uwaga", "Limit"]
 const KONTA_MODELU = "/api/model-accounts";
 
 OPISY.kolumny.tokenyGithub = {
-  wpis: "Plik z kluczem dostępu albo kluczem SSH (katalog sekretów serwera albo logowanie gh konta admin). Wartość nigdy nie trafia na stronę.",
+  wpis: "Plik z kluczem dostępu albo kluczem SSH (katalog sekretów serwera albo logowanie gh konta danaco-official). Wartość nigdy nie trafia na stronę.",
   rodzaj: "Rodzaj klucza rozpoznany z budowy pliku (bez pokazywania wartości).",
   stan: "Wynik ostatniego sprawdzenia: GitHub przyjął albo odrzucił klucz. „Nie sprawdzono” — wpis nie wygląda na klucz GitHuba, więc nie został wysłany.",
   konto: "Login konta albo repozytorium, do którego należy klucz (z odpowiedzi GitHuba).",
@@ -56,7 +56,7 @@ function radaTokenu(serwer, t) {
       opis: "Otwiera terminal serwera " + serwer + " z poleceniem odnowienia logowania gh (bez wykonania; uruchamiasz je klawiszem Enter)." }, ikona("terminal"), "Odnów w terminalu");
   }
   if (t.rodzaj === "klucz SSH") return h("span", { klasa: "uwierzytelnienia-rada" }, "Dodaj klucz publiczny ponownie w repozytorium (Deploy keys) albo w koncie GitHub.");
-  return h("span", { klasa: "uwierzytelnienia-rada" }, "Utwórz nowy klucz dostępu w GitHubie i zapisz go w tym samym pliku (tylko konto admin może go czytać).");
+  return h("span", { klasa: "uwierzytelnienia-rada" }, "Utwórz nowy klucz dostępu w GitHubie i zapisz go w tym samym pliku (tylko konto danaco-official może go czytać).");
 }
 
 function blokGithub(ctx) {
@@ -82,7 +82,7 @@ function blokGithub(ctx) {
     } };
   });
   return blok({ klucz: "uwierzytelnienia-github", tytul: "GitHub", klasaTytulu: "k-tytul-karty", akcja: przycisk,
-    podtytul: "Klucze dostępu i klucze wdrożeniowe SSH z katalogu sekretów serwera oraz logowanie gh konta admin. Strona pokazuje tylko rodzaj i wynik sprawdzenia, nigdy wartość." +
+    podtytul: "Klucze dostępu i klucze wdrożeniowe SSH z katalogu sekretów serwera oraz logowanie gh konta danaco-official. Strona pokazuje tylko rodzaj i wynik sprawdzenia, nigdy wartość." +
       (test.dane && test.dane.sprawdzono ? " Sprawdzono: " + dataGodzina(test.dane.sprawdzono) + "." : "") },
   test.blad || lista.blad ? komunikat("uwaga", "Nie udało się odczytać kluczy dostępu: " + (test.blad || lista.blad)) : null,
   !dane && (lista.trwa || test.trwa) ? ladowanie("Odczytuję klucze dostępu GitHub…", "uwierzytelnienia|ladowanie") : null,

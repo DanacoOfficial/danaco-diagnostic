@@ -141,12 +141,12 @@ function tabelaKluczyDostepu(konto, ctx) {
 
 function blokKluczyDostepu(d, ctx) {
   const konta = tablica(d.klucze && d.klucze.konta);
-  return blok({ klucz: "dostep-klucze", kicker: "Klucze logowania", tytul: "Kto może się zalogować", opis: "Klucze z plików kluczy logowania (authorized_keys) kont root, admin i agent, porównane ze wzorcem." },
+  return blok({ klucz: "dostep-klucze", kicker: "Klucze logowania", tytul: "Kto może się zalogować", opis: "Klucze z plików kluczy logowania (authorized_keys) kont root, danaco-official i danaco-agent, porównane ze wzorcem." },
     konta.length ? konta.map((konto) => h("div", { klasa: "dostep-konto", klucz: "dostep|konto|" + konto.konto },
       h("h3", { klasa: "k-tytul-karty" }, "Konto " + konto.konto),
       sciezkiKluczyKonta(ctx, konto),
       tablica(konto.prawa).map((p, i) => komunikat("krytyczne", p, null)),
-      tabelaKluczyDostepu(konto, ctx))) : pustyKomunikat("Na tym serwerze nie ma kont root, admin ani agent.", "info"));
+      tabelaKluczyDostepu(konto, ctx))) : pustyKomunikat("Na tym serwerze nie ma kont root, danaco-official ani danaco-agent.", "info"));
 }
 
 function sciezkiKluczyKonta(ctx, konto) {
@@ -163,7 +163,7 @@ function blokDodaniaKlucza(d, ctx) {
   if (!konta.includes(f.konto)) f.konto = konta.length ? konta[0] : "";
   const klucz = f.klucz.trim();
   let powod = ctx.blokada;
-  if (!powod && !konta.length) powod = "Na tym serwerze nie ma kont root, admin ani agent.";
+  if (!powod && !konta.length) powod = "Na tym serwerze nie ma kont root, danaco-official ani danaco-agent.";
   if (!powod && !klucz) powod = "Wklej wiersz klucza publicznego.";
   if (!powod && /[\r\n]/.test(klucz)) powod = "Wklej dokładnie jeden wiersz klucza publicznego.";
   if (!powod && !WZOR_KLUCZA_PUBLICZNEGO.test(klucz)) powod = "To nie wygląda na klucz publiczny SSH (np. ssh-ed25519 AAAA… komentarz).";
