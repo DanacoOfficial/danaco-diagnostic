@@ -13,6 +13,8 @@ from danaco_diagnostic import asystent_zalaczniki as z
 from danaco_diagnostic.asystent import przygotuj_zapytanie, tresc_dla_modelu
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
+from .test_asystent import KONTO_ASYSTENTA
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 20
 WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 10
@@ -138,7 +140,7 @@ class TestZapisu(unittest.TestCase):
                 plik.symlink_to(cudzy)
             zmiany.append((uid, gid, "plik" if plik_zwykly else "katalog"))
 
-        konto = pwd.struct_passwd(("asystent-probny", "x", 4321, 8765, "", "/nonexistent", "/usr/sbin/nologin"))
+        konto = pwd.struct_passwd((KONTO_ASYSTENTA, "x", 4321, 8765, "", "/nonexistent", "/usr/sbin/nologin"))
         with mock.patch.object(z, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(z.pwd, "getpwnam", return_value=konto), \
                 mock.patch.object(os, "fchown", side_effect=fchown), mock.patch.object(os, "chown", side_effect=AssertionError("zmiana właściciela po ścieżce")):
             wynik = self.z.zapisz(ROZMOWA, "a.log", b"moj")

@@ -5,7 +5,9 @@ Zasoby asystenta AI diagnostyki: domyślna instrukcja systemowa. Konfiguracja Co
 zmienne, własna polityka zamiast `/etc/claude-code`, konto i limit czasu jednostki) nie leży w programie: daje ją miejsce `danaco-official/asystent`
 w repozytorium `/<serwer>/danaco-config` (katalog `danaco-code-cli-config/danaco-official-config/asystent`, profil wzorcowy `asystent-aplikacji`),
 złożone na serwerze do `/<serwer>/danaco-services/code-cli/profiles/danaco-official/asystent`. Program przy każdym pytaniu pobiera gotowy wiersz polecenia
-tego miejsca poleceniem `danaco-code-cli command danaco-official/asystent`.
+tego miejsca poleceniem `danaco-code-cli command danaco-official/asystent`. Proces asystenta pracuje na koncie z ustawienia `asystent.uzytkownik`
+(w instalacji Danaco `danaco-diagnostic-agent`: własne konto asystenta z pełnym `sudo` bez hasła); konto w jednostce miejsca (`User=`) musi być to samo,
+inaczej asystent nie startuje i zgłasza błąd konfiguracji.
 
 ## Kto korzysta
 - `danaco_diagnostic/domeny/asystent/usluga.py` (dawna ścieżka `danaco_diagnostic/asystent.py`): składa instrukcję z okna ustawień (miejsce ma

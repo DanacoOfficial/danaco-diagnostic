@@ -22,7 +22,7 @@ class TestRozpoznaniaZmian(unittest.TestCase):
         for polecenie in (
             "sudo systemctl restart caddy", "systemctl daemon-reload", "echo x > /etc/plik", "echo x >> plik", "cat a | tee /etc/b", "sed -i 's/a/b/' /etc/c", "rm -rf /tmp/x",
             "docker restart kontener", "docker compose up -d", "apt-get install foo", "find / -name x -delete", "curl -X POST https://x", "curl -o plik https://x",
-            "ssh danaco-server 'sudo systemctl restart x'", "ssh -p 22 admin@danaco-server rm /x", "unknown-program --flaga", "ls; rm x", "caddy reload", "cp a b", "mv a b",
+            "ssh danaco-server 'sudo systemctl restart x'", "ssh -p 22 danaco-diagnostic-agent@danaco-server rm /x", "unknown-program --flaga", "ls; rm x", "caddy reload", "cp a b", "mv a b",
             "mount /dev/sdb1 /mnt", "sudo -u postgres psql -c 'drop table x'", "ufw allow 22", "iptables -A INPUT -j DROP", "'niedomknięty cudzysłów", "",
         ):
             self.assertTrue(polecenie_zmienia(polecenie), polecenie)
@@ -64,7 +64,7 @@ class TestRozpoznaniaZmian(unittest.TestCase):
 class TestSerweraIOpisow(unittest.TestCase):
     def test_serwer_z_ssh(self) -> None:
         self.assertEqual(serwer_polecenia("ssh danaco-server hostname", SERWERY), "danaco-server")
-        self.assertEqual(serwer_polecenia("timeout 20 ssh -o ConnectTimeout=5 -p 22 admin@danaco-server 'sudo df -h'", SERWERY), "danaco-server")
+        self.assertEqual(serwer_polecenia("timeout 20 ssh -o ConnectTimeout=5 -p 22 danaco-diagnostic-agent@danaco-server 'sudo df -h'", SERWERY), "danaco-server")
         self.assertEqual(serwer_polecenia("ssh -i klucz obcy.example.pl uptime", SERWERY), "obcy.example.pl")
         self.assertIsNone(serwer_polecenia("sudo journalctl -n 5", SERWERY))
         self.assertIsNone(serwer_polecenia("", SERWERY))

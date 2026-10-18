@@ -1,11 +1,12 @@
-"""Asystent AI w diagnostyce: rozmowa z Code CLI na koncie właściciela, kontekst ekranu, naprawy i mowa.
+"""Asystent AI w diagnostyce: rozmowa z Code CLI na koncie asystenta, kontekst ekranu, naprawy i mowa.
 
 Code CLI działa według miejsca `danaco-official/asystent` z danaco-config: program, argumenty, zmienne i właściwości jednostki (konto, własna
 polityka na `/etc/claude-code`, limit czasu) podaje `danaco-code-cli command <miejsce>`, a program dokłada instrukcję z okna ustawień i sesję.
 Proces pracuje w osobnej jednostce systemd uruchamianej tak jak powłoka terminala usługi: poza sandboxem usługi, w środowisku powłoki
-logowania konta (domyślnie `admin`: pełne `sudo`, SSH na pozostałe serwery). Asystent diagnozuje i naprawia sam; każde polecenie zmieniające (Bash z efektem, Write, Edit, uruchomienie
-programu Danaco) trafia do dziennika akcji usługi. Tokeny kont Claude czyta tylko usługa i przekazuje je procesowi przez wejście, nie przez
-argumenty ani środowisko; treść rozmowy też idzie wejściem.
+logowania konta asystenta (`asystent.uzytkownik` z ustawień; w instalacji Danaco `danaco-diagnostic-agent`: pełne `sudo`, SSH na pozostałe
+serwery). Asystent diagnozuje i naprawia sam; każde polecenie zmieniające (Bash z efektem, Write, Edit, uruchomienie programu Danaco) trafia
+do dziennika akcji usługi. Tokeny kont Claude czyta tylko usługa i przekazuje je procesowi przez wejście, nie przez argumenty ani środowisko;
+treść rozmowy też idzie wejściem.
 
 Bloki ```akcja zostają jako dodatek: asystent może zamiast prosić o potwierdzenie dać przycisk z listy napraw diagnostyki,
 a usługa sprawdza propozycję tymi samymi regułami co żądanie ze strony.

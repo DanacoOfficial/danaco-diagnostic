@@ -16,6 +16,7 @@ from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
 from danaco_diagnostic.mowa_google import BladGoogle, FfmpegZdalny, KlientGoogle, polecenie_ffmpeg_zdalne
 
 KLUCZ = "AIzaProbnyKluczDoTestow0123456789abcd"
+KONTO_SSH = "danaco-official"  # konto właściciela, z którego usługa łączy się przez SSH z sąsiadem (`ssh_konto`); nie musi istnieć w systemie testów
 
 
 class Odpowiedz(io.BytesIO):
@@ -202,7 +203,7 @@ if __name__ == "__main__":
 
 
 class TestFfmpegZdalny(PodstawaKlienta):
-    ZDALNY = FfmpegZdalny("danaco-nexus", "admin", "danaco-nexus")
+    ZDALNY = FfmpegZdalny("danaco-nexus", KONTO_SSH, "danaco-nexus")
 
     def setUp(self) -> None:
         super().setUp()
@@ -221,7 +222,7 @@ class TestFfmpegZdalny(PodstawaKlienta):
         self.odpowiedzi = [{"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}]
         self.assertEqual(self.klient.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", 1.0))
         polecenie = self.polecenia[0]
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", KONTO_SSH, "--regid", KONTO_SSH, "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2], "danaco-nexus")
         self.assertEqual(polecenie[-1], "ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1")
         self.assertEqual(self.opcje[0]["input"], b"nagranie-webm")

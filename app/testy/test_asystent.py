@@ -34,10 +34,19 @@ from .podstawa import polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wz
 TAJNE_PYTANIE = "pytanie-z-unikalna-trescia-8841"
 TOKEN_PROBNY_1 = "sk-ant-oat01-" + "A" * 70
 TOKEN_PROBNY_2 = "sk-ant-oat01-" + "B" * 70
+# Konta z danych próbnych. Żadne nie musi istnieć w systemie: podstawa testów podstawia `moze_zmieniac_wlasciciela`, a zmianę właściciela
+# sprawdza jeden test na koncie, na którym działają testy.
+KONTO_ASYSTENTA = "danaco-diagnostic-agent"  # asystent panelu: własne konto z pełnym `sudo`
+KONTO_SSH = "danaco-official"  # konto właściciela, z którego usługa łączy się przez SSH z sąsiadem (`ssh_konto`)
 
 
 def wiersz(**pola: Any) -> str:
     return json.dumps(pola, ensure_ascii=False) + "\n"
+
+
+def polecenie_miejsca(katalog_miejsca: Path, program: Path, konto: str = KONTO_ASYSTENTA, **zmiany: Any) -> dict[str, Any]:
+    """`polecenie_miejsca_probne` z kontem asystenta panelu: konto domyślne pomocy zależy od podstawy testów, nie od tego pakietu."""
+    return polecenie_miejsca_probne(katalog_miejsca, program, konto=konto, **zmiany)
 
 
 def tekst_delta(tekst: str) -> str:
@@ -168,7 +177,7 @@ class PodstawaAsystenta(unittest.TestCase):
         self.claude.chmod(0o755)
         self.katalog_miejsca = self.katalog / "miejsce"
         self.mock_code_cli = self.katalog / "code-cli"
-        self.code_cli = zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude))
+        self.code_cli = zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca(self.katalog_miejsca, self.claude))
         self.piper = self.katalog / "piper"
         self.piper.write_text("#!/bin/sh\n", encoding="utf-8")
         self.python_mowy = self.katalog / "python-mowy"
@@ -181,7 +190,7 @@ class PodstawaAsystenta(unittest.TestCase):
             zalozenie = mock.patch.object(modul, "dziennik", dziennik_probny)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
-        # Konto próbne `admin` nie istnieje na każdej maszynie (kontener, CI): zmiana właściciela plików jest sprawdzana osobnym testem na koncie
+        # Konto próbne asystenta nie istnieje na każdej maszynie (kontener, CI): zmiana właściciela plików jest sprawdzana osobnym testem na koncie
         # istniejącym (`TestPlikowRoboczych`), a reszta testów nie zależy od uprawnień procesu ani listy kont.
         for modul in (asystent, asystent_zalaczniki):
             zalozenie = mock.patch.object(modul, "moze_zmieniac_wlasciciela", return_value=False)
@@ -201,7 +210,8 @@ class PodstawaAsystenta(unittest.TestCase):
         self.asystent = self.nowy_asystent()
 
     def ustawienia(self, **zmiany: Any):
-        asystent_dane = {"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
+        asystent_dane = {"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"),
+                         "program": ["/opt/program"],
                          "mowa": {"piper": str(self.piper), "python_rozpoznawania": str(self.python_mowy), "glos": str(self.katalog / "glos.onnx"), "model_rozpoznawania": str(self.katalog / "model"),
                                   "ukryte": [str(self.katalog / "ukryte")], "google_klucz": str(self.katalog / "brak-klucza-google")}}
         asystent_dane.update({**zmiany, **({"mowa": {**asystent_dane["mowa"], **zmiany["mowa"]}} if "mowa" in zmiany else {})})
@@ -466,11 +476,11 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertNotIn(TOKEN_PROBNY_1, json.dumps(parametry))
         self.assertFalse(wznowienie(parametry))
 
-    def test_jednostka_asystenta_dziala_jak_terminal_na_koncie_wlasciciela(self) -> None:
+    def test_jednostka_asystenta_dziala_jak_terminal_na_koncie_asystenta(self) -> None:
         self.zdarzenia()
         polecenie = self.uruchamiacz.polecenia[0]
         pary = {polecenie[i + 1] for i, s in enumerate(polecenie) if s == "-p"}
-        self.assertIn("User=admin", pary)
+        self.assertIn(f"User={KONTO_ASYSTENTA}", pary)
         self.assertIn(f"WorkingDirectory={self.katalog / 'asystent'}", pary)
         self.assertIn(f"BindReadOnlyPaths={self.katalog_miejsca / 'polityka'}:/etc/claude-code", pary)
         self.assertFalse((self.u.katalog_danych_asystenta / "zarzadzane").exists())
@@ -485,8 +495,8 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(polecenie[-8:], ["/bin/bash", "-l", "-c", 'exec "$@"', "danaco-asystent", "/opt/program", "asystent", "-"])
 
     def test_wlasciwosci_jednostki_miejsca_maja_pierwszenstwo_przed_domyslnymi_uslugi(self) -> None:
-        polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
-        polecenie["jednostka"] = ["User=admin", "MemoryMax=8G", "ProtectHome=read-only"]
+        polecenie = polecenie_miejsca(self.katalog_miejsca, self.claude)
+        polecenie["jednostka"] = [f"User={KONTO_ASYSTENTA}", "MemoryMax=8G", "ProtectHome=read-only"]
         zapisz_mock_code_cli(self.mock_code_cli, polecenie)
         self.zdarzenia()
         polecenie_systemd = self.uruchamiacz.polecenia[0]
@@ -520,7 +530,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_polecenie_procesu_to_polecenie_miejsca_z_instrukcja_i_sesja_programu(self) -> None:
         self.zdarzenia()
-        miejsce = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        miejsce = polecenie_miejsca(self.katalog_miejsca, self.claude)
         parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
         argumenty = parametry["argumenty"]
         self.assertEqual(parametry["program"], str(self.claude))
@@ -532,7 +542,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command danaco-official/asystent\n")
 
     def test_instrukcja_miejsca_zastepuje_a_instrukcja_programu_jest_dopisana(self) -> None:
-        miejsce = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        miejsce = polecenie_miejsca(self.katalog_miejsca, self.claude)
         plik_miejsca = str(self.katalog_miejsca / "instrukcja.txt")
         zapisz_mock_code_cli(self.mock_code_cli, {**miejsce, "argumenty": [*miejsce["argumenty"][:2], "--system-prompt-file", plik_miejsca, *miejsce["argumenty"][2:]]})
         self.zdarzenia()
@@ -549,7 +559,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_pamiec_modelu_z_okna_ustawien_nie_zmienia_pliku_ustawien_miejsca(self) -> None:
         """Proces dostaje plik ustawień miejsca bez zmian (kopia z inną treścią dawała alarm „działa inaczej niż jego konfiguracja”), także gdy pamięć z okna ustawień jest inna niż w miejscu."""
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, cleanup_dni=14))
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca(self.katalog_miejsca, self.claude, cleanup_dni=14))
         self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 360})
         (self.katalog / "asystent").mkdir(exist_ok=True)
         (self.katalog / "asystent" / asystent.DAWNY_PLIK_USTAWIEN_CLI).write_text("{}", encoding="utf-8")
@@ -685,7 +695,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(self.asystent.historia(zdarzenia[0]["rozmowa"])[-1]["blad"], zdarzenia[-1]["komunikat"])
 
     def test_niepoprawne_polecenie_miejsca_to_blad_bez_uruchomienia(self) -> None:
-        poprawne = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        poprawne = polecenie_miejsca(self.katalog_miejsca, self.claude)
         przypadki = {
             "instrukcja względna": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "instrukcja.txt"]},
             "instrukcja dwa razy": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "/x/a.txt", "--system-prompt-file", "/x/b.txt"]},
@@ -693,9 +703,9 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
             "zmienne bez wartości": {**poprawne, "zmienne": {**poprawne["zmienne"], "DANACO_INNE": "<do uzupełnienia>"}},
             "brak programu": {**poprawne, "program": str(self.katalog / "brak-claude")},
             "brak konta": {**poprawne, "jednostka": ["RuntimeMaxSec=930"]},
-            "inne konto": {**poprawne, "jednostka": ["User=diagnostic", "RuntimeMaxSec=930"]},
+            "inne konto": {**poprawne, "jednostka": ["User=danaco-agent", "RuntimeMaxSec=930"]},
             "brak ustawień": {**poprawne, "argumenty": [a for a in poprawne["argumenty"] if a != "--settings" and not a.endswith("ustawienia.json")]},
-            "zła właściwość": {**poprawne, "jednostka": ["User=admin", "--uid=0"]},
+            "zła właściwość": {**poprawne, "jednostka": [f"User={KONTO_ASYSTENTA}", "--uid=0"]},
             "program względny": {**poprawne, "program": "claude"},
         }
         for opis, polecenie in przypadki.items():
@@ -717,7 +727,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
     def test_wartosci_z_polecenia_miejsca(self) -> None:
         miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
         self.assertEqual((miejsce.model, miejsce.wysilek, miejsce.maks_krokow, miejsce.konto, miejsce.limit_czasu_s, miejsce.nazwa_projektu),
-                         ("claude-opus-5-5", "medium", 40, "admin", 900, "diagnostic-asystent"))
+                         ("claude-opus-5-5", "medium", 40, KONTO_ASYSTENTA, 900, "diagnostic-asystent"))
         self.assertEqual(miejsce.zmienne_uruchomienia(Path("/k"))["CLAUDE_CONFIG_DIR"], "/k")
 
     def test_konfiguracja_claude_jest_prywatna_a_dawny_projekt_przechodzi_pod_nazwe_z_miejsca(self) -> None:
@@ -754,7 +764,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertEqual(oct(plik.stat().st_mode & 0o777), "0o644")
         plik.write_text("Mów bardzo szczegółowo. Konto {konto}. Stan: {plik_stanu}.\n__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__\n{lista_napraw}\n", encoding="utf-8")
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
-        self.assertTrue(tresc.startswith("Mów bardzo szczegółowo. Konto admin. Stan: /x/stan.json."))
+        self.assertTrue(tresc.startswith(f"Mów bardzo szczegółowo. Konto {KONTO_ASYSTENTA}. Stan: /x/stan.json."))
         self.assertIn("restart-uslugi", tresc)
         self.assertNotIn("{konto}", tresc)
         plik.write_text("  \n", encoding="utf-8")
@@ -762,12 +772,13 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
     def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
         self.u = self.ustawienia(uzytkownik="asystent-konto")
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto="asystent-konto"))
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca(self.katalog_miejsca, self.claude, konto="asystent-konto"))
         tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
         self.assertTrue("na koncie `asystent-konto`" in tresc)
-        self.assertFalse("`admin`" in tresc)
         zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__), Path(asystent_miejsce.__file__)))
-        self.assertFalse('"admin"' in zrodlo_modulow or "/danaco-users/admin" in zrodlo_modulow)
+        for zaszyte in ("admin", KONTO_ASYSTENTA):  # ani konto, którego już nie ma, ani konto z danych próbnych nie mogą być zapisane w kodzie
+            self.assertFalse(f"`{zaszyte}`" in tresc, zaszyte)
+            self.assertFalse(f'"{zaszyte}"' in zrodlo_modulow or f"/danaco-users/{zaszyte}" in zrodlo_modulow, zaszyte)
         self.zdarzenia()
         self.assertIn("User=asystent-konto", self.uruchamiacz.polecenia[0])
 
@@ -775,17 +786,17 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.u = self.ustawienia(uzytkownik="asystent-konto")
         zdarzenia = self.zdarzenia()
         self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "konfiguracja-asystenta"))
-        self.assertIn("koncie admin", zdarzenia[-1]["komunikat"])
+        self.assertIn(f"koncie {KONTO_ASYSTENTA}", zdarzenia[-1]["komunikat"])
         self.assertEqual(self.uruchamiacz.polecenia, [])
 
     def test_plik_stanu_po_zasloniesciu_sekretow_jest_poprawnym_json(self) -> None:
-        self.stan["serwery"]["danaco-nexus"]["konfiguracja"] = {"klucz": "AbCdEf0123456789AbCdEf0123456789AbCdEf01", "haslo_poczty": "tajne", "uzytkownik": "admin", "lista": ["token=abc123456", 7, None, True]}
+        self.stan["serwery"]["danaco-nexus"]["konfiguracja"] = {"klucz": "AbCdEf0123456789AbCdEf0123456789AbCdEf01", "haslo_poczty": "tajne", "uzytkownik": KONTO_SSH, "lista": ["token=abc123456", 7, None, True]}
         self.zdarzenia()
         stan = json.loads((self.katalog / "asystent" / "stan.json").read_text(encoding="utf-8"))
         konfiguracja = stan["serwery"]["danaco-nexus"]["konfiguracja"]
         self.assertEqual(konfiguracja["klucz"], "•••")
         self.assertEqual(konfiguracja["haslo_poczty"], "•••")
-        self.assertEqual(konfiguracja["uzytkownik"], "admin")
+        self.assertEqual(konfiguracja["uzytkownik"], KONTO_SSH)
         self.assertEqual(konfiguracja["lista"], ["token=•••", 7, None, True])
 
     def test_uszkodzony_stan_jest_nadal_zaslaniany_jako_tekst(self) -> None:
@@ -905,7 +916,7 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
         self.assertFalse(self.asystent.zatrzymaj())
 
     def test_limit_czasu_przerywa_odpowiedz(self) -> None:
-        polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
+        polecenie = polecenie_miejsca(self.katalog_miejsca, self.claude)
         polecenie["jednostka"] = [w for w in polecenie["jednostka"] if not w.startswith("RuntimeMaxSec=")] + ["RuntimeMaxSec=30"]
         zapisz_mock_code_cli(self.mock_code_cli, polecenie)
         blokada = threading.Event()
@@ -1079,7 +1090,7 @@ class TestPlikowRoboczych(PodstawaAsystenta):
 
     @staticmethod
     def konto_probne() -> pwd.struct_passwd:
-        return pwd.struct_passwd(("asystent-probny", "x", 4321, 8765, "", "/nonexistent", "/usr/sbin/nologin"))
+        return pwd.struct_passwd((KONTO_ASYSTENTA, "x", 4321, 8765, "", "/nonexistent", "/usr/sbin/nologin"))
 
     def test_plik_roboczy_podmieniony_na_dowiazanie_nie_zmienia_wlasciciela_wskazanego_pliku(self) -> None:
         katalog = self.katalog / "asystent"
@@ -1096,18 +1107,18 @@ class TestPlikowRoboczych(PodstawaAsystenta):
 
         with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent.pwd, "getpwnam", return_value=self.konto_probne()), \
                 mock.patch.object(os, "fchown", side_effect=fchown), mock.patch.object(os, "chown", side_effect=AssertionError("zmiana właściciela po ścieżce")):
-            self.asystent._zapisz(plik, '{"a": 1}', "asystent-probny", 0o640)
+            self.asystent._zapisz(plik, '{"a": 1}', KONTO_ASYSTENTA, 0o640)
         self.assertEqual(zmiany, [(0, 8765, True)])
         self.assertEqual(cudzy.read_text(encoding="utf-8"), "cudzy")
         self.assertTrue(plik.is_symlink())
 
     def test_wpisy_innego_konta_sa_przejmowane_raz_po_starcie_dla_katalogu_i_konta(self) -> None:
         katalog = self.katalog / "asystent"
-        konta = {"asystent-probny": self.konto_probne(), "inne-konto": pwd.struct_passwd(("inne-konto", "x", 5555, 6666, "", "/nonexistent", "/usr/sbin/nologin"))}
+        konta = {KONTO_ASYSTENTA: self.konto_probne(), "inne-konto": pwd.struct_passwd(("inne-konto", "x", 5555, 6666, "", "/nonexistent", "/usr/sbin/nologin"))}
         with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent.pwd, "getpwnam", side_effect=konta.__getitem__), \
                 mock.patch.object(os, "fchown"), mock.patch.object(asystent, "przejmij_pozostalosci") as przejmij:
             for _ in range(3):
-                self.asystent.przygotuj_katalog(katalog, "asystent-probny")
+                self.asystent.przygotuj_katalog(katalog, KONTO_ASYSTENTA)
             self.assertEqual(przejmij.call_args_list, [mock.call(katalog, 4321, 8765)])
             self.asystent.przygotuj_katalog(katalog, "inne-konto")
             self.assertEqual(przejmij.call_args_list[-1], mock.call(katalog, 5555, 6666))
@@ -1119,19 +1130,19 @@ class TestPlikowRoboczych(PodstawaAsystenta):
         with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent.pwd, "getpwnam", return_value=self.konto_probne()), \
                 mock.patch.object(os, "fchown", side_effect=lambda d, uid, gid: zmiany.append((uid, gid, stat.S_ISDIR(os.fstat(d).st_mode)))), \
                 mock.patch.object(os, "chown", side_effect=AssertionError("zmiana właściciela po ścieżce")):
-            self.assertEqual(self.asystent.przygotuj_katalog(katalog, "asystent-probny"), katalog)
+            self.assertEqual(self.asystent.przygotuj_katalog(katalog, KONTO_ASYSTENTA), katalog)
         self.assertEqual(zmiany, [(4321, 8765, True)])
         self.assertEqual(oct(katalog.stat().st_mode & 0o777), "0o750")
         katalog.rmdir()
         katalog.symlink_to(self.katalog)
         with self.assertRaises(OSError):
-            self.asystent.przygotuj_katalog(katalog, "asystent-probny")
+            self.asystent.przygotuj_katalog(katalog, KONTO_ASYSTENTA)
 
     @unittest.skipUnless(uprawnienia_uslugi.moze_zmieniac_wlasciciela(), "zmiana właściciela plików wymaga roota albo CAP_CHOWN")
     def test_pliki_robocze_dostaja_konto_i_grupe_asystenta_na_istniejacym_koncie(self) -> None:
         # Jedyny test, który naprawdę zmienia właściciela: konto asystenta to konto, na którym działają testy (istnieje na każdej maszynie).
         konto = pwd.getpwuid(os.getuid())
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto=konto.pw_name))
+        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca(self.katalog_miejsca, self.claude, konto=konto.pw_name))
         self.u = self.ustawienia(uzytkownik=konto.pw_name)
         with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent_zalaczniki, "moze_zmieniac_wlasciciela", return_value=True):
             zdarzenia = self.zdarzenia()
@@ -1288,14 +1299,14 @@ class TestMowy(PodstawaAsystenta):
             klient = KlientGooglePodstawiony()
             klient.dostepny_ = True
             return klient
-        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": KONTO_SSH}
         mowa = {"google_klucz": str(self.katalog / "brak-klucza-google"), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server"}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
                                                                                 "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
         mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
         self.assertIsNotNone(mowa_asystenta.klient_google())
         mowa_asystenta.klient_google()
-        self.assertEqual(zbudowane, [("/opt/ffmpeg", FfmpegZdalny("danaco-server", "agent", "danaco-server-ssh"))])
+        self.assertEqual(zbudowane, [("/opt/ffmpeg", FfmpegZdalny("danaco-server", KONTO_SSH, "danaco-server-ssh"))])
         self.u = self.ustawienia(mowa={"ffmpeg": "/opt/ffmpeg"})
         mowa_asystenta.klient_google()
         self.assertEqual(zbudowane[-1], ("/opt/ffmpeg", None))
@@ -1328,9 +1339,9 @@ class TestMowy(PodstawaAsystenta):
 
         def fabryka(*argumenty: Any, **nazwane: Any) -> asystent_mowa.KlientGoogle:
             return asystent_mowa.KlientGoogle(*argumenty, otworz=otworz, uruchom=uruchom, **nazwane)
-        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": KONTO_SSH}
         mowa = {"google_klucz": str(klucz), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server", "piper": str(self.katalog / "brak-pipera")}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
                                                                                 "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
         mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
         self.assertEqual([g["id"] for g in mowa_asystenta.glosy()], ["google:pl-PL-Chirp3-HD-Aoede"])
@@ -1338,15 +1349,15 @@ class TestMowy(PodstawaAsystenta):
         self.assertEqual(polecenia[0][-2:], ["danaco-server-ssh", "/opt/ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1"])
 
     def test_domyslna_fabryka_klienta_przyjmuje_sasiada_jako_ffmpeg_zdalny(self) -> None:
-        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
+        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": KONTO_SSH}
         klucz = self.katalog / "klucz-google"
         klucz.write_text("klucz-probny\n", encoding="utf-8")
         mowa = {"google_klucz": str(klucz), "ffmpeg_serwer": "danaco-server"}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
                                                                                 "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
         klient = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog).klient_google()
         self.assertIsNotNone(klient)
-        self.assertEqual(klient._zdalny, FfmpegZdalny("danaco-server", "agent", "danaco-server-ssh"))
+        self.assertEqual(klient._zdalny, FfmpegZdalny("danaco-server", KONTO_SSH, "danaco-server-ssh"))
         self.assertIs(klient._otworz, urllib.request.urlopen)
 
     def test_rozpoznawanie_google_ma_pierwszenstwo_i_nie_uruchamia_procesu(self) -> None:
@@ -1576,7 +1587,7 @@ class TestMowy(PodstawaAsystenta):
 class TestMowyNaSasiedzie(PodstawaAsystenta):
     """`asystent.mowa.mowa_serwer`: zapasowa mowa lokalna (rozpoznawanie i Piper) przez SSH na sąsiedzie; na tym serwerze nie ma żadnych programów mowy."""
 
-    SASIAD = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+    SASIAD = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": KONTO_SSH}
     PYTHON = "/danaco-nexus/danaco-programs/dzwiek/mowa/srodowisko/bin/python"
     PIPER = "/danaco-nexus/danaco-programs/dzwiek/lektor/piper/program/piper"
     GLOS = "/danaco-nexus/danaco-programs/modele/piper/pl_PL-gosia-medium.onnx"
@@ -1586,7 +1597,7 @@ class TestMowyNaSasiedzie(PodstawaAsystenta):
         self.ustaw_zdalna()
 
     def ustaw_zdalna(self, **mowa: Any) -> None:
-        dane = {"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
+        dane = {"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
                 "mowa": {"python_rozpoznawania": self.PYTHON, "model_rozpoznawania": "/danaco-nexus/danaco-programs/modele/whisper-large-v3-turbo", "piper": self.PIPER,
                          "glos": self.GLOS, "google_klucz": str(self.katalog / "brak-klucza-google"), "mowa_serwer": "danaco-nexus", **mowa}}
         self.u = ustawienia_probne(self.katalog, sasiedzi=[self.SASIAD], asystent=dane)
@@ -1605,7 +1616,7 @@ class TestMowyNaSasiedzie(PodstawaAsystenta):
         nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
         self.assertEqual(self.asystent.mowa.rozpoznaj(nagranie), ("Jak się ma serwer?", "lokalnie"))
         polecenie = self.polecenie_zdalne()
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", KONTO_SSH, "--regid", KONTO_SSH, "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2], "danaco-nexus")
         self.assertNotIn("systemd-run", polecenie)
         zdalne = shlex.split(polecenie[-1])
@@ -1712,7 +1723,7 @@ class TestMowyNaSasiedzie(PodstawaAsystenta):
         self.assertTrue(zawieszony.zabity)
 
     def test_na_drugim_serwerze_bez_klucza_ssh_mowa_nie_jest_uznana_za_zdalna(self) -> None:
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[{**self.SASIAD, "ssh": None}], asystent={"wlaczony": True, "mowa": {"google_klucz": str(self.katalog / "brak")}})
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[{**self.SASIAD, "ssh": None}], asystent={"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "mowa": {"google_klucz": str(self.katalog / "brak")}})
         self.assertIsNone(self.asystent.mowa._zdalna())
 
 
@@ -1731,11 +1742,11 @@ class TestProcesuAsystenta(unittest.TestCase):
         self.assertNotIn(TAJNE_PYTANIE, " ".join(polecenie))
 
     def test_srodowisko_dziedziczy_logowanie_konta_bez_tokenu_i_zmiennych_claude_rodzica(self) -> None:
-        bazowe = {"PATH": "/danaco-nexus/danaco-programs/bin:/usr/bin", "HOME": "/dom/admin", "TMPDIR": "/cache/tmp", "CLAUDE_CODE_SESSION_ID": "obca", "ANTHROPIC_API_KEY": "x",
+        bazowe = {"PATH": "/danaco-nexus/danaco-programs/bin:/usr/bin", "HOME": f"/dom/{KONTO_ASYSTENTA}", "TMPDIR": "/cache/tmp", "CLAUDE_CODE_SESSION_ID": "obca", "ANTHROPIC_API_KEY": "x",
                   "CLAUDE_CODE_OAUTH_TOKEN": "t", "LC_ALL": "C", "AI_AGENT": "a"}
         zmienne = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CONFIG_DIR": "/c", "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent"}
         srodowisko = asystent_proces.srodowisko_claude(7, zmienne, bazowe)
-        self.assertEqual((srodowisko["HOME"], srodowisko["TMPDIR"], srodowisko["PATH"]), ("/dom/admin", "/cache/tmp", "/danaco-nexus/danaco-programs/bin:/usr/bin"))
+        self.assertEqual((srodowisko["HOME"], srodowisko["TMPDIR"], srodowisko["PATH"]), (f"/dom/{KONTO_ASYSTENTA}", "/cache/tmp", "/danaco-nexus/danaco-programs/bin:/usr/bin"))
         self.assertEqual(srodowisko["CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"], "7")
         self.assertEqual((srodowisko["CLAUDE_CONFIG_DIR"], srodowisko["CLAUDE_CODE_PROJECT_DIR_NAME"]), ("/c", "diagnostic-asystent"))
         self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", srodowisko)
@@ -1916,8 +1927,8 @@ class TestLimituCzasuMiejsca(unittest.TestCase):
 
     def polecenie(self, limit: str) -> dict[str, Any]:
         with tempfile.TemporaryDirectory() as tmp:
-            dane = polecenie_miejsca_probne(Path(tmp) / "miejsce", Path("/bin/true"))
-        dane["jednostka"] = ["User=admin", f"RuntimeMaxSec={limit}"]
+            dane = polecenie_miejsca(Path(tmp) / "miejsce", Path("/bin/true"))
+        dane["jednostka"] = [f"User={KONTO_ASYSTENTA}", f"RuntimeMaxSec={limit}"]
         return dane
 
     def test_sekundy_minuty_godziny_i_milisekundy_sa_przeliczane_na_sekundy_bez_zapasu(self) -> None:
@@ -1933,7 +1944,7 @@ class TestLimituCzasuMiejsca(unittest.TestCase):
             self.assertEqual(blad.exception.komunikat, "Limit czasu `RuntimeMaxSec` w pliku miejsca musi być liczbą sekund albo wartością z jednostką (np. `15min`).")
             self.assertIn("RuntimeMaxSec=", blad.exception.szczegol)
         bez_limitu = self.polecenie("930")
-        bez_limitu["jednostka"] = ["User=admin"]
+        bez_limitu["jednostka"] = [f"User={KONTO_ASYSTENTA}"]
         self.assertIsNone(asystent_miejsce.z_danych(bez_limitu, "diagnostic/asystent").limit_czasu_s)
 
 
@@ -1942,9 +1953,9 @@ class TestWzoruWlasciwosciMiejsca(unittest.TestCase):
         wzor = asystent_miejsce.WZOR_WLASCIWOSCI
         self.assertTrue(wzor.fullmatch("CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN"))
         self.assertTrue(wzor.fullmatch("RuntimeMaxSec=930"))
-        self.assertIsNone(wzor.fullmatch("User=admin\nExecStart=/bin/sh"))
+        self.assertIsNone(wzor.fullmatch(f"User={KONTO_ASYSTENTA}\nExecStart=/bin/sh"))
         self.assertIsNone(wzor.fullmatch("RuntimeMaxSec=930\n"))
-        self.assertIsNone(wzor.fullmatch("user=admin"))
+        self.assertIsNone(wzor.fullmatch(f"user={KONTO_ASYSTENTA}"))
 
 
 if __name__ == "__main__":
