@@ -11,7 +11,7 @@ import socket
 import struct
 from typing import Any
 
-from .kontekst import BladZrodla
+from ..rdzen.kontekst import BladZrodla
 
 NETLINK_GENERIC = 16
 GENL_ID_CTRL = 0x10

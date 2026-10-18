@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .kontekst import STREFA_WYSWIETLANIA, liczba_z_nazwa
+from ..rdzen.kontekst import STREFA_WYSWIETLANIA, liczba_z_nazwa
 
 DNI_TYGODNIA = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # (mianownik liczby mnogiej, biernik liczby pojedynczej z przymiotnikiem „każdy/każdą”, rodzaj żeński)

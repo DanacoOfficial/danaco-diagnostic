@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from .kontekst import BladPolecenia, Kontekst
+from ..rdzen.kontekst import BladPolecenia, Kontekst
 
 LIMIT_POLECENIA_S = 20.0
 LICZBA_PROB_ODCZYTU = 2

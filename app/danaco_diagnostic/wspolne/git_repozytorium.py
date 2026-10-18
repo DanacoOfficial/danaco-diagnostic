@@ -24,8 +24,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from . import eksplorator
-from .eksplorator import FLAGI_KATALOGU, BladPliku, Katalog
+from .. import eksplorator
+from ..eksplorator import FLAGI_KATALOGU, BladPliku, Katalog
 
 KATALOGI_PROGRAMOW = "/usr/local/bin:/usr/bin:/bin"
 LIMIT_GIT_S = 30

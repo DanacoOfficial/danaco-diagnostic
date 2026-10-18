@@ -6,7 +6,7 @@ ograniczeń. Opis jednostki jest stały, bo domyślnie systemd opisuje jednostk�
 i zapisuje go w dzienniku. Wynik zawiera także komunikaty błędów, bo to one tłumaczą właścicielowi odmowę systemu.
 """
 
-from .kontekst import Kontekst
+from ..rdzen.kontekst import Kontekst
 
 POLECENIE_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
 LIMIT_DOMYSLNY_S = 30.0

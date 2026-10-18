@@ -11,10 +11,10 @@ from email.utils import formatdate, make_msgid
 
 from pathlib import Path
 
-from .dziennik import dziennik
-from .wiadomosci import CID_LOGO, Wiadomosc
-from .ustawienia import Poczta as UstawieniaPoczty
-from .uwierzytelnianie import BladAkcji
+from ..rdzen.dziennik import dziennik
+from .wiadomosci_email import CID_LOGO, Wiadomosc
+from ..ustawienia import Poczta as UstawieniaPoczty
+from ..uwierzytelnianie import BladAkcji
 
 CZAS_POLACZENIA_S = 20
 

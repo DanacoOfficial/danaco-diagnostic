@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .oczyszczanie import oczysc_tekst
+from ..rdzen.oczyszczanie import oczysc_tekst
 
 MAKS_DLUGOSC_KOMUNIKATU = 300
 PRZEDROSTKI_ETAPOW = ("adapting config using caddyfile:", "adapting config:", "loading new config:", "loading initial config:", "loading config:")
