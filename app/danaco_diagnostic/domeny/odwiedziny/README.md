@@ -7,7 +7,7 @@ i zestawienia dla strony. Moduły przeniesione tu w etapie 1 migracji (P0 C.2); 
 zgodności (`odwiedziny.py`, `odwiedziny_baza.py`, …) usuwane w fali 3.
 
 ## Kto korzysta
-- `usluga.py` (korzeń pakietu) tworzy `usluga.Odwiedziny` (wątek zbierania i zapytania obu serwerów); `serwer.py` obsługuje trasy
+- `usluga.py` (korzeń pakietu) tworzy `usluga.Odwiedziny` (wątek zbierania i zapytania wszystkich serwerów); `serwer.py` obsługuje trasy
   `/api/odwiedziny/*`; `__main__.py` podpolecenie `odwiedziny` (`usluga.wykonaj_na_bazie`).
 - `adresy_wlasciciela.py` używa `klasyfikacja.adres` (przez alias; w fali 3 `rdzen/adresy_ip.py`).
 - Testy: `testy/test_odwiedziny_*.py`, `test_agenci.py`, `test_zrodla_ruchu.py`, `test_mmdb.py`, `test_dzienniki_caddy.py`,

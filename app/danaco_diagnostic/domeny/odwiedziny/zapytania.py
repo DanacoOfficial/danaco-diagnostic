@@ -1,8 +1,8 @@
 """Zapytania do bazy odwiedzin: przegląd (liczby, wykres, zestawienia), lista wizyt, szczegóły wizyty i lista witryn.
 
-Każde zapytanie liczy się na jednym serwerze i zwraca wynik, który da się zsumować z wynikiem drugiego serwera
+Każde zapytanie liczy się na jednym serwerze i zwraca wynik, który da się zsumować z wynikami innych serwerów
 (`scal_*`): zestawienia to listy klucz–liczby, a wykres to punkty czasu. Okres i witryny rozstrzyga strona wywołująca
-(serwer, który odpowiada przeglądarce), dzięki czemu oba serwery liczą dokładnie ten sam zakres dni.
+(serwer, który odpowiada przeglądarce), dzięki czemu wszystkie serwery liczą dokładnie ten sam zakres dni.
 """
 
 import re
@@ -89,7 +89,7 @@ def okres_dni(okres: str, od: str | None, do: str | None, teraz: float) -> tuple
 
 
 def normalizuj(dane: dict[str, Any], teraz: float) -> dict[str, Any]:
-    """Sprawdza parametry zapytania i zamienia okres na konkretne dni; wynik idzie bez zmian także do drugiego serwera."""
+    """Sprawdza parametry zapytania i zamienia okres na konkretne dni; wynik idzie bez zmian także do innych serwerów."""
     okres = _tekst(dane, "okres") or "7"
     if okres not in OKRESY:
         raise _blad("Nieznany okres.")

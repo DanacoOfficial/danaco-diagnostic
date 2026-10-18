@@ -1,6 +1,6 @@
 """Sprawdzenie jednej strony albo usługi na żądanie (odczyt `strona-sprawdzenie`, przycisk „Sprawdź teraz” w szczegółach celu).
 
-Cel jest brany z ostatniego stanu tego serwera (`strony.cele`: cele własne i drugiego serwera), więc sprawdzić można tylko to, co
+Cel jest brany z ostatniego stanu tego serwera (`strony.cele`: cele własne i sąsiadów), więc sprawdzić można tylko to, co
 serwer i tak sprawdza w cyklu. Sprawdzenie idzie tą samą sondą co cykl (`sondy`), ale jednorazowo i bez powtórek: nie zmienia
 historii dostępności, liczników potwierdzeń ani alarmów — wynik trafia tylko do odpowiedzi.
 """

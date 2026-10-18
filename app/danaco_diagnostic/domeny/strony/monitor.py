@@ -1,18 +1,18 @@
 """Sprawdzanie stron i usług firmy z zewnątrz, krzyżowo między serwerami, z potwierdzaniem awarii, alarmami i historią dostępności.
 
 Każdy serwer ustala własne cele z konfiguracji Caddy i rekordów MX (`cele`) i publikuje je w swoim stanie. Sprawdza:
-- cele drugiego serwera „z zewnątrz” (droga `zewnatrz`): przez publiczny DNS i publiczny adres, czyli tak jak klient z internetu —
+- cele sąsiadów (innych serwerów Danaco) „z zewnątrz” (droga `zewnatrz`): przez publiczny DNS i publiczny adres, czyli tak jak klient z internetu —
   to ta droga decyduje o alarmach;
 - własne cele „lokalnie” (droga `lokalnie`) przez ten sam publiczny adres, ale tylko te, których świeżego wyniku z zewnątrz
-  nie ma (drugi serwer nie działa albo jego sprawdzanie utknęło): inaczej oba serwery podwajałyby ruch w dziennikach Caddy i poczty.
-  Takie sprawdzenie nie daje alarmów, gdy drugi serwer widzi cel, a gdy go nie widzi, alarm opiera się na sprawdzeniu lokalnym.
+  nie ma (sąsiad nie działa albo jego sprawdzanie utknęło): inaczej serwery podwajałyby ruch w dziennikach Caddy i poczty.
+  Takie sprawdzenie nie daje alarmów, gdy sąsiad widzi cel, a gdy go nie widzi, alarm opiera się na sprawdzeniu lokalnym.
 
 Sekcja `strony` stanu serwera jest zwięzła (bez wykresu i przerw); szereg czasów odpowiedzi i przerwy każdego celu daje `szczegoly`
 dla widoku szczegółów.
 
 Alarm powstaje dopiero po potwierdzeniu: w każdym cyklu nieudane sprawdzenie jest powtarzane, a cel uznaje się za niedziałający po
 kilku kolejnych nieudanych cyklach (`strony.potwierdzenia`). Alarm znika sam, gdy tylko cel znów odpowiada. E-mail o alarmie
-krytycznym wysyła istniejący mechanizm na serwerze naprawczym (`powiadomienia_alarmow`), więc drugi serwer sam nie pisze o awarii
+krytycznym wysyła istniejący mechanizm na serwerze naprawczym (`powiadomienia_alarmow`), więc pozostałe serwery same nie piszą o awarii
 serwera naprawczego.
 """
 
@@ -167,7 +167,7 @@ class MonitorStron:
         self._cele_wlasne, self._adresy, self._ostrzezenia = list(unikalne.values()), adresy, ostrzezenia
 
     def _cele_sasiadow(self, ustawienia: Ustawienia, sekcje: SekcjeSasiadow) -> list[Cel]:
-        """Cele drugich serwerów z ich stanu; gdy stanu nie ma (np. tuż po restarcie), ostatnia lista zapisana na dysku."""
+        """Cele sąsiadów z ich stanu; gdy stanu nie ma (np. tuż po restarcie), ostatnia lista zapisana na dysku."""
         plik = ustawienia.katalog_danych / NAZWA_PLIKU_CELOW_SASIADOW
         try:
             zapisane = json.loads(plik.read_text(encoding="utf-8"))
@@ -187,7 +187,7 @@ class MonitorStron:
                 zmiana = True
         if zmiana:
             plik.parent.mkdir(parents=True, exist_ok=True)
-            # Zapis przez plik tymczasowy i zamianę nazwy: przerwany zapis nie zostawia uciętej listy celów drugiego serwera.
+            # Zapis przez plik tymczasowy i zamianę nazwy: przerwany zapis nie zostawia uciętej listy celów sąsiadów.
             tymczasowy = plik.with_name(f".{plik.name}.{os.getpid()}.tmp")
             tymczasowy.write_text(json.dumps(zapisane, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
             os.replace(tymczasowy, plik)
@@ -306,9 +306,9 @@ class MonitorStron:
 
     @staticmethod
     def _swieze_wyniki_z_zewnatrz(sekcje: SekcjeSasiadow, teraz: float, ust: Strony) -> set[str]:
-        """Identyfikatory celów tego serwera, które drugi serwer sprawdził z zewnątrz w ostatnich minutach.
+        """Identyfikatory celów tego serwera, które sąsiad sprawdził z zewnątrz w ostatnich minutach.
 
-        Liczy się czas pomiaru w sekcji drugiego serwera, a nie tylko czas jej pobrania: gdy sprawdzanie tam utknęło, jego stan
+        Liczy się czas pomiaru w sekcji sąsiada, a nie tylko czas jej pobrania: gdy sprawdzanie tam utknęło, jego stan
         nadal przychodzi świeży, ale wyniki są stare i nie mogą wyciszać alarmów z własnego sprawdzenia."""
         wynik: set[str] = set()
         for sekcja, pobrano in sekcje.values():
@@ -329,7 +329,7 @@ class MonitorStron:
             cel = cele[w["id"]]
             if w["poziom_alarmu"] is None:
                 continue
-            # Własny cel liczy się tylko wtedy, gdy drugi serwer nie ma świeżego wyniku z zewnątrz (np. nie działa).
+            # Własny cel liczy się tylko wtedy, gdy sąsiad nie ma świeżego wyniku z zewnątrz (np. nie działa).
             if w["droga"] == "lokalnie" and cel.id in widziane_z_zewnatrz:
                 continue
             alarmy.append(self._alarm(cel, w, teraz))
@@ -374,7 +374,7 @@ class MonitorStron:
     # --- pętla ------------------------------------------------------------------------------
 
     def petla(self) -> None:
-        """Cykle co `strony.co_ile_s`; pierwszy po krótkiej zwłoce, żeby drugi serwer zdążył przekazać swoje cele."""
+        """Cykle co `strony.co_ile_s`; pierwszy po krótkiej zwłoce, żeby sąsiedzi zdążyli przekazać swoje cele."""
         if self._zatrzymanie.wait(OPOZNIENIE_PIERWSZEGO_CYKLU_S):
             return
         while not self._zatrzymanie.is_set():

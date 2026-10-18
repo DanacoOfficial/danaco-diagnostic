@@ -1,9 +1,9 @@
-"""Statystyki odwiedzin w usłudze: wątek zbierania z dzienników Caddy tego serwera oraz zapytania obejmujące oba serwery.
+"""Statystyki odwiedzin w usłudze: wątek zbierania z dzienników Caddy tego serwera oraz zapytania obejmujące wszystkie serwery.
 
 Zbieranie i (na serwerze naprawczym) Search Console działają w wątku `odwiedziny`, a miesięczne pobieranie baz lokalizacji IP
-w osobnym wątku `odwiedziny-geolokalizacja`, bo trwa minuty i nie może wstrzymywać zbierania. Zapytania do drugiego serwera
+w osobnym wątku `odwiedziny-geolokalizacja`, bo trwa minuty i nie może wstrzymywać zbierania. Zapytania do innych serwerów (sąsiadów)
 idą tą samą drogą co operacje na plikach: SSH i `sudo danaco-diagnostic odwiedziny …` (bez nowego portu), a wynik jest
-scalany z lokalnym. Brak odpowiedzi drugiego serwera nie psuje strony: pokazuje dane tego, który odpowiedział.
+scalany z lokalnym. Brak odpowiedzi któregoś serwera nie psuje strony: pokazuje dane tych, które odpowiedziały.
 """
 
 import json
@@ -50,7 +50,7 @@ class Odwiedziny:
         self._pobieranie_gsc: Pobieranie | None = None
         self._blokada = threading.Lock()
         self._podreczne: dict[str, tuple[float, dict[str, Any]]] = {}
-        # Program wykonujący zapytania na drugim serwerze; staging podstawia tu testowaną wersję zamiast zainstalowanej.
+        # Program wykonujący zapytania na innym serwerze; staging podstawia tu testowaną wersję zamiast zainstalowanej.
         self.program_zdalny: list[str] = [NAKLADKA]
 
     # --- wątek zbierania -----------------------------------------------------------------------
@@ -117,10 +117,10 @@ class Odwiedziny:
     # --- zapytania lokalne ---------------------------------------------------------------------
 
     def lokalnie(self, nazwa: str, parametry: dict[str, Any]) -> dict[str, Any]:
-        """Wynik z bazy tego serwera; to samo wykonuje polecenie `danaco-diagnostic odwiedziny` na drugim serwerze."""
+        """Wynik z bazy tego serwera; to samo wykonuje polecenie `danaco-diagnostic odwiedziny` na innym serwerze."""
         return wykonaj_na_bazie(self._ustawienia(), nazwa, parametry, self._zegar())
 
-    # --- zapytania obu serwerów ----------------------------------------------------------------
+    # --- zapytania wszystkich serwerów ---------------------------------------------------------
 
     def _zdalnie(self, serwer: str, nazwa: str, parametry: dict[str, Any]) -> dict[str, Any]:
         ustawienia = self._ustawienia()
@@ -128,7 +128,7 @@ class Odwiedziny:
         if sasiad is None or not sasiad.ssh:
             raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
         if ustawienia.odwiedziny.pomijaj_adresy_logowania:
-            # Drugi serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
+            # Inny serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
             parametry = {**parametry, "adresy_wlasciciela": modul_adresow.wczytaj(ustawienia.katalog_odwiedzin)}
         # Parametry idą pierwszym wierszem standardowego wejścia: argumenty widać w dzienniku sudo i na liście procesów, a zawierają adresy właściciela i frazy z filtrów.
         polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, "-"]))
@@ -150,7 +150,7 @@ class Odwiedziny:
         return [s.serwer for s in self._ustawienia().sasiedzi if s.ssh and not s.wylaczony]
 
     def _zbierz(self, nazwa: str, parametry: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-        """Wynik lokalny i wyniki drugich serwerów (równolegle); serwery, które nie odpowiedziały, trafiają na listę błędów."""
+        """Wynik lokalny i wyniki innych serwerów (równolegle); serwery, które nie odpowiedziały, trafiają na listę błędów."""
         ustawienia = self._ustawienia()
         serwery = self._sasiedzi() if nazwa in ZAPYTANIA_SERWEROW else []
         wyniki = [self.lokalnie(nazwa, parametry)]
