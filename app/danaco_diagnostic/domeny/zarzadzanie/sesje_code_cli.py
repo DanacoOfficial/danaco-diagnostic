@@ -22,14 +22,15 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import eksplorator, kosz_wpisy, krytyczne, porzadek, procesy, sesje, zakonczenie_grup
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa
-from .oczyszczanie import maskuj_tekst, oczysc_tekst
-from .opis_akcji import OpisAkcji
-from .opisy_uslug import projekt_z_katalogu
-from .procesy import Proces
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import eksplorator, kosz_wpisy, krytyczne, porzadek, procesy, sesje
+from . import zakonczenie_grup
+from ...kontekst import BladZrodla, Kontekst, bajty_tekst, czas_trwania, iso, liczba_z_nazwa
+from ...oczyszczanie import maskuj_tekst, oczysc_tekst
+from ...opis_akcji import OpisAkcji
+from ...opisy_uslug import projekt_z_katalogu
+from ...procesy import Proces
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 USUN = "usun-sesje-claude"
 ZAKONCZ = sesje.AKCJA_ZAKONCZENIA
