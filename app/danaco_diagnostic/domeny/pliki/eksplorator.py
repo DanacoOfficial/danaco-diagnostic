@@ -701,7 +701,7 @@ def main(operacja: str, parametry_json: str, kosz: ZasadyKosza, wykonawca: Calla
         try:
             parametry = json.loads(parametry_json)
         except ValueError as blad:
-            raise BladPliku("dane-niepoprawne", "Parametry nie są poprawnym JSON.") from blad
+            raise BladPliku("dane-niepoprawne", "Dane żądania są uszkodzone. Odśwież stronę i spróbuj jeszcze raz.") from blad
         wynik = wykonawca(operacja, parametry, kosz, sys.stdin.buffer, sys.stdout.buffer)
     except BladPliku as odmowa:
         sys.stderr.buffer.write(zakoduj_json({"kod": odmowa.kod, "komunikat": odmowa.komunikat}))
