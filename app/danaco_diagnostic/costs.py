@@ -15,16 +15,19 @@ zatrzymanie pracy, `limit-raport.md` i sprawa `l1` w `/nadzor-decyzje`.
 """
 
 import json
-import os
 import re
 import socket
 import subprocess
-import tempfile
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from .kontekst import iso, unix_z_iso
+from .pliki import zapisz_atomowo
+
+# Wartości wpisane na stałe: korzeń serwera z nazwy hosta i konta z transkryptami Code CLI (bez `danaco-diagnostic-agent` do decyzji właściciela).
+# Do przeniesienia do ustawień w następnej iteracji (D-56).
 SERWER = socket.gethostname().split(".")[0]
 KORZEN_SERWERA = Path("/") / SERWER
 KONTA_TRANSKRYPTOW = ("danaco-official", "danaco-agent", "danaco-diagnostic")
@@ -40,6 +43,11 @@ MAKS_AGENTOW_W_WYNIKU = 150
 MAKS_POZYCJI = 200
 GRUPY = ("session", "day", "account", "model", "agent", "project")
 WZOR_DATY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Katalogi sesji agentów w tle mają postać `RRRR-MM-DD-<skrót>`; skrót sesji pomija datę, żeby etykiety agentów, sesji i zespołów wskazywały tę samą sesję.
+WZOR_DATY_W_NAZWIE = re.compile(r"^\d{4}-\d{2}-\d{2}-")
+DLUGOSC_SKROTU_SESJI = 8
+# Stawka cennika bez potwierdzenia dostawcy (`basis: assumption`): kwoty liczone nią są oznaczane jako szacunkowe.
+PODSTAWA_SZACUNKOWA = "assumption"
 ETYKIETY_ZNANE = ("sonnet-5-5", "opus-5-5", "opus-4-8", "haiku")
 POLA_STAWKI = ("input", "output", "cache_read", "cache_write_5m", "cache_write_1h")
 CENNIK_WBUDOWANY: dict[str, Any] = {
@@ -61,7 +69,22 @@ class BladKosztow(Exception):
 
 
 def teraz_iso(chwila: float | None = None) -> str:
-    return datetime.fromtimestamp(time.time() if chwila is None else chwila, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Czas w zapisie „RRRR-MM-DDTGG:MM:SSZ” (UTC) — ten sam co w całym programie (`kontekst.iso`); doby kosztów liczą się w UTC (D-27)."""
+    return str(iso(time.time() if chwila is None else chwila))
+
+
+def skrot_sesji(nazwa: Any) -> str:
+    """Krótki identyfikator sesji wspólny dla sesji, agentów i zespołów: pierwsze 8 znaków identyfikatora po pominięciu daty z nazwy katalogu agenta."""
+    return WZOR_DATY_W_NAZWIE.sub("", str(nazwa or ""))[:DLUGOSC_SKROTU_SESJI]
+
+
+def modele_szacunkowe(cennik: dict[str, Any] | None) -> set[str]:
+    """Etykiety modeli, których stawki w cenniku są szacunkowe (`basis: assumption`); także dla cennika z `current.json` (`podstawa`)."""
+    if not isinstance(cennik, dict):
+        return set()
+    modele = cennik.get("models") if isinstance(cennik.get("models"), dict) else {}
+    podstawa = cennik.get("podstawa") if isinstance(cennik.get("podstawa"), dict) else {}
+    return {m for m, s in modele.items() if isinstance(s, dict) and s.get("basis") == PODSTAWA_SZACUNKOWA} | {m for m, b in podstawa.items() if b == PODSTAWA_SZACUNKOWA}
 
 
 def _czytaj_json(sciezka: Path) -> Any:
@@ -72,16 +95,8 @@ def _czytaj_json(sciezka: Path) -> Any:
 
 
 def zapisz_json(sciezka: Path, dane: Any, tryb: int = 0o644) -> None:
-    sciezka.parent.mkdir(parents=True, exist_ok=True)
-    deskryptor, nazwa = tempfile.mkstemp(dir=sciezka.parent, prefix=f".{sciezka.name}.")
-    try:
-        with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-            json.dump(dane, plik, ensure_ascii=False, separators=(",", ":"))
-        os.chmod(nazwa, tryb)
-        os.replace(nazwa, sciezka)
-    except BaseException:
-        Path(nazwa).unlink(missing_ok=True)
-        raise
+    """Zapis JSON (zwarty) przez wspólny zapis atomowy programu (`pliki.zapisz_atomowo`)."""
+    zapisz_atomowo(sciezka, json.dumps(dane, ensure_ascii=False, separators=(",", ":")), tryb)
 
 
 # --- cennik -------------------------------------------------------------------------------------------------------------
@@ -332,7 +347,7 @@ def background_agents(korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KO
                 continue
             koszt = dane.get("koszt_usd")
             wynik.append({
-                "id": f"{konto}/{plik.parent.parent.name[:8]}/{plik.parent.name}", "konto": konto, "sesja": plik.parent.parent.name, "nr": dane.get("nr"), "typ": str(dane.get("typ") or "")[:40],
+                "id": f"{konto}/{skrot_sesji(plik.parent.parent.name)}/{plik.parent.name}", "konto": konto, "sesja": plik.parent.parent.name, "nr": dane.get("nr"), "typ": str(dane.get("typ") or "")[:40],
                 "opis": str(dane.get("opis") or "")[:100], "stan": str(dane.get("stan") or "")[:30], "model": str(dane.get("model") or "")[:60], "konto_modelu": dane.get("konto_modelu"),
                 "usd": float(koszt) if isinstance(koszt, (int, float)) and not isinstance(koszt, bool) else 0.0, "tury": dane.get("tur") if isinstance(dane.get("tur"), int) else None,
                 "budzet_usd": float(dane["budget_usd"]) if isinstance(dane.get("budget_usd"), (int, float)) and not isinstance(dane.get("budget_usd"), bool) else None,
@@ -396,13 +411,15 @@ def poziom_limitu(udzial: float, ostrzezenie: float = PROG_OSTRZEZENIA) -> str:
     return "krytyczne" if udzial >= 1 else ("uwaga" if udzial >= ostrzezenie else "ok")
 
 
-def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, Any]], agenci: list[dict[str, Any]], teraz: float) -> list[dict[str, Any]]:
+def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, Any]], agenci: list[dict[str, Any]], teraz: float, cennik: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Pozycje „zużycie vs limit” dla sesji z ostatniej doby, zespołów ról i agentów w tle; tylko od połowy limitu. Klucze `wartosci` to pola kontraktu części A
-    (`limits.json`): `defaults.usd` (limit kosztu jednej pracy — sesji i agenta bez własnego budżetu), `team.usd` (budżet zespołu ról jednej sesji), `warn_at` (próg ostrzeżenia)."""
+    (`limits.json`): `defaults.usd` (limit kosztu jednej pracy — sesji i agenta bez własnego budżetu), `team.usd` (budżet zespołu ról jednej sesji), `warn_at` (próg ostrzeżenia).
+    Pozycja liczona stawką szacunkową cennika (`basis: assumption`) ma `szacunkowa: True`."""
     ostrzezenie = float(wartosci.get("warn_at") or PROG_OSTRZEZENIA)
+    szacunkowe = modele_szacunkowe(cennik)
     pozycje: list[dict[str, Any]] = []
 
-    def dodaj(zakres: str, identyfikator: str, etykieta: str, zuzycie: float, limit: Any, alarm: bool = False) -> None:
+    def dodaj(zakres: str, identyfikator: str, etykieta: str, zuzycie: float, limit: Any, alarm: bool = False, szacunkowa: bool = False) -> None:
         # `alarm`: limit obowiązuje tę pozycję naprawdę (własny budżet agenta). Wartości domyślne `praca-limit-on` i budżet zespołu dotyczą tylko prac uruchomionych z limitem,
         # a transkrypty nie mówią, które to były — pokazujemy je w widoku jako odniesienie, bez alarmów (inaczej każda długa sesja byłaby „przekroczeniem”).
         if not isinstance(limit, (int, float)) or isinstance(limit, bool) or limit <= 0:
@@ -410,19 +427,23 @@ def zuzycie_wobec_limitow(wartosci: dict[str, Any], sesje: dict[str, dict[str, A
         udzial = zuzycie / limit
         if udzial >= 0.5:
             pozycje.append({"id": f"{zakres}:{identyfikator}", "zakres": zakres, "etykieta": etykieta, "zuzycie_usd": round(zuzycie, 4), "limit_usd": limit, "udzial": round(udzial, 4),
-                            "poziom": poziom_limitu(udzial, ostrzezenie), "alarm": alarm})
+                            "poziom": poziom_limitu(udzial, ostrzezenie), "alarm": alarm, "szacunkowa": szacunkowa})
 
     doba_wstecz = teraz_iso(teraz - 86400)
     for klucz, s in sesje.items():
         if (s.get("ostatni") or "") >= doba_wstecz:
-            dodaj("session", klucz, f"Sesja {klucz.split('/', 1)[1][:8]} ({s['konto']})", s["usd"], wartosci.get("defaults.usd"))
-    zespoly: dict[str, float] = {}
+            dodaj("session", klucz, f"Sesja {skrot_sesji(klucz.split('/', 1)[1])} ({s['konto']})", s["usd"], wartosci.get("defaults.usd"),
+                  szacunkowa=any(m in szacunkowe for m in (s.get("modele") or {})))
+    zespoly: dict[str, tuple[float, bool]] = {}
     for a in agenci:
         limit = a["budzet_usd"] if a.get("budzet_usd") else wartosci.get("defaults.usd")
-        dodaj("agent", a["id"], f"Agent {a['nr']} ({a['typ']})", a["usd"], limit, alarm=bool(a.get("budzet_usd")))
-        zespoly[f"{a['konto']}/{str(a.get('sesja') or '')[-8:]}"] = zespoly.get(f"{a['konto']}/{str(a.get('sesja') or '')[-8:]}", 0.0) + a["usd"]
-    for klucz, suma in zespoly.items():
-        dodaj("team", klucz, f"Zespół sesji {klucz.split('/', 1)[1]} ({klucz.split('/', 1)[0]})", suma, wartosci.get("team.usd"))
+        szacunkowa = etykieta_modelu(a.get("model"), cennik) in szacunkowe if cennik and isinstance(cennik.get("models"), dict) else False
+        dodaj("agent", a["id"], f"Agent {a['nr']} ({a['typ']})", a["usd"], limit, alarm=bool(a.get("budzet_usd")), szacunkowa=szacunkowa)
+        klucz = f"{a['konto']}/{skrot_sesji(a.get('sesja'))}"
+        suma, szacunkowy = zespoly.get(klucz, (0.0, False))
+        zespoly[klucz] = (suma + a["usd"], szacunkowy or szacunkowa)
+    for klucz, (suma, szacunkowa) in zespoly.items():
+        dodaj("team", klucz, f"Zespół sesji {klucz.split('/', 1)[1]} ({klucz.split('/', 1)[0]})", suma, wartosci.get("team.usd"), szacunkowa=szacunkowa)
     pozycje.sort(key=lambda p: p["udzial"], reverse=True)
     return pozycje[:MAKS_POZYCJI]
 
@@ -435,7 +456,7 @@ def kontrole_alarmow(pozycje: list[dict[str, Any]], konta: dict[str, Any], teraz
             continue
         klucz = re.sub(r"[^a-z0-9._-]+", "-", f"costs-limit-{p['zakres']}-{p['id'].split(':', 1)[1][:24]}".lower()).strip("-")[:62]
         kontrole.append({"klucz": klucz, "nazwa": f"Limit kosztu: {p['etykieta']}", "stan": "blad" if p["poziom"] == "krytyczne" else "uwaga",
-                         "tekst": f"Zużycie {p['zuzycie_usd']:.2f} z {p['limit_usd']:.2f} USD ({p['udzial'] * 100:.0f} %).",
+                         "tekst": f"Zużycie {p['zuzycie_usd']:.2f} z {p['limit_usd']:.2f} USD ({p['udzial'] * 100:.0f} %)." + (" Kwota liczona stawką szacunkową." if p.get("szacunkowa") else ""),
                          "rada": "Silnik zatrzymuje pracę po przekroczeniu limitu i zapisuje limit-raport.md oraz sprawę l1; rozstrzygnij ją w oknie sesji." if p["poziom"] == "krytyczne"
                          else "Zbliża się limit; zmień go w Koszty → Limity albo zakończ zbędne zlecenia.", "od": teraz_iso(teraz)})
     for a in konta.get("alarmy", []):
@@ -487,7 +508,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
         if _czytaj_json(katalog / f"day-{data}.json") != tresc:
             zapisz_json(katalog / f"day-{data}.json", tresc)
     wartosci = wartosci_limitow or {}
-    pozycje = zuzycie_wobec_limitow(wartosci, sesje, agenci, teraz) if wartosci else []
+    pozycje = zuzycie_wobec_limitow(wartosci, sesje, agenci, teraz, cennik) if wartosci else []
     konta_modelu_wynik = konta_modelu(sciezka_stanu_kont(korzen), teraz)
     zapisz_json(dane / "kontrole" / "koszty.json", kontrole_alarmow(pozycje, konta_modelu_wynik, teraz))
     return wynik
@@ -507,7 +528,7 @@ def _aktualny(dane: Path, teraz: float | None = None) -> dict[str, Any]:
         odswiez_w_tle()
         return {}
     chwila = time.time() if teraz is None else teraz
-    zaktualizowano = datetime.strptime(wynik["zaktualizowano"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() if isinstance(wynik.get("zaktualizowano"), str) else 0
+    zaktualizowano = unix_z_iso(wynik.get("zaktualizowano") if isinstance(wynik.get("zaktualizowano"), str) else None) or 0
     if chwila - zaktualizowano > WAZNOSC_AGREGACJI_S:
         odswiez_w_tle()
         wynik["stare"] = True
@@ -554,22 +575,24 @@ def zuzycie(dane: Path, grupa: str = "session", od: str | None = None, do: str |
     if not aktualny:
         return {"grupa": grupa, "od": od_data, "do": do_data, "pozycje": [], "razem_usd": 0.0, "brak_danych": True, "zaktualizowano": None, "stare": True}
     dni = {d: v for d, v in (aktualny.get("dni") or {}).items() if od_data <= d <= do_data}
+    szacunkowe = modele_szacunkowe(aktualny.get("cennik"))
     pozycje: list[dict[str, Any]] = []
     if grupa == "day":
-        pozycje = [{"id": d, "etykieta": d, "usd": v["usd"], "tury": v["tury"]} for d, v in sorted(dni.items(), reverse=True)]
+        pozycje = [{"id": d, "etykieta": d, "usd": v["usd"], "tury": v["tury"], "szacunkowa": any(m in szacunkowe for m in v.get("wg_modelu") or {})} for d, v in sorted(dni.items(), reverse=True)]
     elif grupa in ("account", "model"):
         suma: dict[str, float] = {}
         for v in dni.values():
             for nazwa, usd in v["wg_konta" if grupa == "account" else "wg_modelu"].items():
                 suma[nazwa] = suma.get(nazwa, 0.0) + usd
-        pozycje = [{"id": n, "etykieta": n, "usd": round(u, 4)} for n, u in sorted(suma.items(), key=lambda x: x[1], reverse=True)]
+        pozycje = [{"id": n, "etykieta": n, "usd": round(u, 4), "szacunkowa": grupa == "model" and n in szacunkowe} for n, u in sorted(suma.items(), key=lambda x: x[1], reverse=True)]
     elif grupa == "agent":
-        pozycje = [{"id": a["id"], "etykieta": f"{a['typ']} · {a['opis']}"[:100], "usd": a["usd"], "tury": a["tury"], "stan": a["stan"], "konto_modelu": a["konto_modelu"]} for a in aktualny.get("agenci", [])]
+        pozycje = [{"id": a["id"], "etykieta": f"{a['typ']} · {a['opis']}"[:100], "usd": a["usd"], "tury": a["tury"], "stan": a["stan"], "konto_modelu": a["konto_modelu"],
+                    "szacunkowa": etykieta_modelu(a.get("model"), {"models": dict.fromkeys(szacunkowe), "default_model": None}) in szacunkowe if szacunkowe else False} for a in aktualny.get("agenci", [])]
     else:
         sesje = [s for s in aktualny.get("sesje", []) if od_data <= (s.get("ostatni") or "")[:10] <= do_data or od_data <= (s.get("pierwszy") or "")[:10] <= do_data]
         if grupa == "session":
-            pozycje = [{"id": s["id"], "etykieta": s["id"].split("/", 1)[1][:8] + " · " + s["konto"], "usd": s["usd"], "tury": s["tury"], "sub_usd": s["sub_usd"], "projekt": s["projekt"],
-                        "od": s["pierwszy"], "do": s["ostatni"], "zrodlo": s["zrodlo"]} for s in sorted(sesje, key=lambda s: s["usd"], reverse=True)]
+            pozycje = [{"id": s["id"], "etykieta": skrot_sesji(s["id"].split("/", 1)[1]) + " · " + s["konto"], "usd": s["usd"], "tury": s["tury"], "sub_usd": s["sub_usd"], "projekt": s["projekt"],
+                        "od": s["pierwszy"], "do": s["ostatni"], "zrodlo": s["zrodlo"], "szacunkowa": any(m in szacunkowe for m in s.get("modele") or {})} for s in sorted(sesje, key=lambda s: s["usd"], reverse=True)]
         else:
             suma = {}
             for s in sesje:
@@ -585,7 +608,7 @@ def limity(dane: Path, konfiguracja: dict[str, Any] | None, korzen: Path = KORZE
     aktualny = _aktualny(dane, chwila)
     wartosci = (konfiguracja or {}).get("wartosci") or {}
     sesje = {s["id"]: s for s in aktualny.get("sesje", [])}
-    pozycje = zuzycie_wobec_limitow(wartosci, sesje, aktualny.get("agenci", []), chwila) if wartosci else []
+    pozycje = zuzycie_wobec_limitow(wartosci, sesje, aktualny.get("agenci", []), chwila, aktualny.get("cennik")) if wartosci else []
     konta_wynik = konta_modelu(sciezka_stanu_kont(korzen), chwila)
     return {"konfiguracja": konfiguracja, "pozycje": pozycje, "alarmy": [*konta_wynik["alarmy"], *({"id": "costs:limit:" + p["id"], "poziom": p["poziom"], "tekst": f"{p['etykieta']}: {p['udzial'] * 100:.0f} % limitu"}
                                                                                               for p in pozycje if p["poziom"] != "ok" and p.get("alarm"))],

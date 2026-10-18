@@ -472,6 +472,30 @@ class LimityIAlarmy(unittest.TestCase):
         for klucz in stany:
             self.assertRegex(klucz, r"^[a-z0-9][a-z0-9._-]{0,62}$")
 
+    def test_kwoty_ze_stawki_szacunkowej_sa_oznaczone_w_pozycjach_i_alarmach(self) -> None:
+        """Modele z `basis: assumption` w cenniku (opus-4-8, haiku) dają pozycje `szacunkowa`, a alarm o limicie dopisuje to w tekście; sonnet (regresja) nie."""
+        sesje = {"danaco-official/abcdef12-0000": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "usd": 90.0, "ostatni": "2026-10-14T08:00:00Z", "modele": {"opus-4-8": 90.0}},
+                 "danaco-official/fedcba98-0000": {**costs._pusta_sesja("danaco-official", "sesja", "-p"), "usd": 85.0, "ostatni": "2026-10-14T08:00:00Z", "modele": {"sonnet-5-5": 85.0}}}
+        agenci = [{**self.agent(1, 25.0, 20.0), "model": "claude-haiku-4-5"}, {**self.agent(2, 25.0, 20.0), "model": "claude-sonnet-5-5"}]
+        pozycje = {p["id"]: p for p in costs.zuzycie_wobec_limitow(self.WARTOSCI, sesje, agenci, TERAZ, CENNIK)}
+        self.assertTrue(pozycje["session:danaco-official/abcdef12-0000"]["szacunkowa"])
+        self.assertFalse(pozycje["session:danaco-official/fedcba98-0000"]["szacunkowa"])
+        self.assertTrue(pozycje["agent:danaco-official/09ee9d16/001"]["szacunkowa"])
+        self.assertFalse(pozycje["agent:danaco-official/09ee9d16/002"]["szacunkowa"])
+        self.assertTrue(pozycje["team:danaco-official/09ee9d16"]["szacunkowa"])
+        teksty = {k["nazwa"]: k["tekst"] for k in costs.kontrole_alarmow(list(pozycje.values()), {"alarmy": []}, TERAZ)["kontrole"]}
+        self.assertIn("stawką szacunkową", teksty["Limit kosztu: Agent 1 (rozpoznanie)"])
+        self.assertNotIn("szacunkow", teksty["Limit kosztu: Agent 2 (rozpoznanie)"])
+        self.assertFalse(any(p["szacunkowa"] for p in costs.zuzycie_wobec_limitow(self.WARTOSCI, sesje, agenci, TERAZ)))  # bez cennika nic nie jest oznaczone
+
+    def test_skrot_sesji_jest_wspolny_dla_sesji_agentow_i_zespolow(self) -> None:
+        """Katalog agenta `RRRR-MM-DD-<skrót>` i identyfikator sesji `<uuid>` dają ten sam ośmioznakowy skrót, więc etykiety wskazują tę samą sesję."""
+        self.assertEqual(costs.skrot_sesji("2026-10-14-09ee9d16"), "09ee9d16")
+        self.assertEqual(costs.skrot_sesji("09ee9d16-b1e7-4c53-afa5-b5f003445d4c"), "09ee9d16")
+        self.assertEqual(costs.skrot_sesji(None), "")
+        pozycje = costs.zuzycie_wobec_limitow(self.WARTOSCI, self.sesje(80.0), [self.agent(1, 10.0), self.agent(2, 16.0)], TERAZ)
+        self.assertEqual({p["id"]: p["etykieta"] for p in pozycje}, {"session:danaco-official/abcdef12-0000": "Sesja abcdef12 (danaco-official)", "team:danaco-official/09ee9d16": "Zespół sesji 09ee9d16 (danaco-official)"})
+
     def test_bez_przekroczen_plik_ma_jedna_kontrole_ok(self) -> None:
         plik = costs.kontrole_alarmow([], {"alarmy": []}, TERAZ)
         self.assertEqual([k["stan"] for k in plik["kontrole"]], ["ok"])
