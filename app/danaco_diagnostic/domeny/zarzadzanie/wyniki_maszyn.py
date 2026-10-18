@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import maszyny
-from .kontekst import BladZrodla, Kontekst
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import maszyny
+from ...kontekst import BladZrodla, Kontekst
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 KATALOG_WYNIKOW = "wyniki-maszyn"
 WAZNOSC_LINKU_S = 120
