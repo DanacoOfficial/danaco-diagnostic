@@ -9,7 +9,7 @@ export const OPISY = {
   },
   przyciski: {
     odswiez: "Pobiera najnowszy stan z usługi od razu, bez czekania na następne odświeżenie. Niczego nie zmienia na serwerach.",
-    panel: "Otwiera panel ze wszystkimi stronami: tematami, obszarami wybranego serwera i narzędziami.",
+    panel: "Otwiera panel nawigacji ze wszystkimi stronami: tematami, obszarami wybranego serwera i narzędziami.",
     wyloguj: "Wylogowuje ze strony. Ponowne wejście wymaga hasła właściciela.",
     zaloguj: "Sprawdza hasło na serwerze naprawczym (tym, który wydaje polecenia) i otwiera stronę ze wszystkimi funkcjami.",
     kluczDostepu: "Potwierdza tożsamość Windows Hello na komputerze albo odciskiem palca w telefonie.",
@@ -24,7 +24,7 @@ export const OPISY = {
     wlaczPowiadomienia: "Prosi przeglądarkę o zgodę i włącza powiadomienia o alarmach na tym urządzeniu.",
     probnePowiadomienie: "Wysyła krótkie powiadomienie na wszystkie urządzenia z włączonymi powiadomieniami.",
     usunPowiadomienia: "Wyłącza powiadomienia o alarmach na tym urządzeniu.",
-    zainstalujAplikacje: "Dodaje diagnostykę jako aplikację z własną ikoną.",
+    zainstalujAplikacje: "Dodaje „Stan serwerów Danaco” jako aplikację z własną ikoną.",
     wylogujSesje: "Kończy sesję na tamtym urządzeniu.",
     niePamietam: "Wysyła kod na e-mail właściciela, żeby ustawić nowe hasło.",
     ponow: "Próbuje jeszcze raz połączyć się z usługą diagnostyki. Niczego nie zmienia na serwerach.",
