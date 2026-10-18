@@ -33,9 +33,25 @@ function uzgodnijWezel(stary, nowy) {
   for (const w of WLASCIWOSCI_DO_KOPIOWANIA) {
     if (stary[w] !== nowy[w]) stary[w] = nowy[w];
   }
-  if (stary.nodeName === "INPUT" && stary.type === "checkbox") stary.checked = nowy.hasAttribute("checked");
+  uzgodnijStanPola(stary, nowy);
   if (stary.nodeName === "INPUT" || stary.nodeName === "TEXTAREA" || stary.hasAttribute("data-bez-dzieci")) return;
   uzgodnijDzieci(stary, nowy);
+}
+
+/* Stan pola formularza żyje we właściwościach węzła, nie w atrybutach, więc samo kopiowanie atrybutów go nie zmienia: `checked`, `selected`
+   i `value` ustawione przez program (klucz `wartosc` w `h()`) są przepisywane wprost. Pole, w którym właściciel właśnie pisze albo wybiera
+   (ma fokus), zostaje nietknięte — program dostanie jego wartość przez `oninput`/`onchange`. Dawniej „Wyczyść” w filtrach zerowało stan,
+   a pole dalej pokazywało wpisany tekst, bo węzeł o tym samym kluczu nie był podmieniany (A07-01). */
+function uzgodnijStanPola(stary, nowy) {
+  if (stary.nodeName === "INPUT" && stary.type === "checkbox") stary.checked = nowy.hasAttribute("checked");
+  if (stary.nodeName === "OPTION") {
+    const wybrana = nowy.hasAttribute("selected");
+    const lista = stary.closest ? stary.closest("select") : null;
+    if (stary.selected !== wybrana && (!lista || document.activeElement !== lista)) stary.selected = wybrana;
+  }
+  if ((stary.nodeName === "INPUT" || stary.nodeName === "TEXTAREA") && nowy.wartoscUstawiona && stary.value !== nowy.value && document.activeElement !== stary) {
+    stary.value = nowy.value;
+  }
 }
 
 function uzgodnijDzieci(stary, nowy) {
