@@ -320,7 +320,7 @@ function wierszNieczytelnyKosza(w) {
   return h("tr", { klucz: "kosz-nieczytelny|" + w.sciezka + "|" + w.usunieto },
     h("td", { klasa: "tabela-plikow-kol-wybor kosz-kol-wybor" }),
     h("td", { klasa: "tabela-plikow-kol-nazwa" }, h("span", { klasa: "tabela-plikow-nazwa", klucz: "nazwa" }, ikona(w.typ === "katalog" ? "katalog" : "plik"), h("span", null, w.nazwa)),
-      h("span", { klasa: "tabela-plikow-cel-dowiazania kosz-skad-mala" }, "z " + w.katalog_zrodlowy + " · nazwa ma bajty spoza UTF-8, więc nie da się jej przywrócić z tej strony")),
+      h("span", { klasa: "tabela-plikow-cel-dowiazania kosz-skad-mala" }, "z " + w.katalog_zrodlowy + " · nazwa zawiera nieczytelne znaki, więc nie da się jej przywrócić z tej strony")),
     h("td", { klasa: "kosz-kol-skad" }, h("span", { klasa: "mono okno-mono kosz-skad" }, w.katalog_zrodlowy)),
     h("td", { klasa: "tabela-plikow-kol-data kosz-kol-data", "data-etykieta": "Usunięto" }, dataGodzina(w.usunieto) || "—"),
     h("td", { klasa: "tabela-plikow-kol-liczba kosz-kol-liczba", "data-etykieta": "Rozmiar" }, Number.isFinite(w.rozmiar) ? bajty(w.rozmiar) : "—"),
