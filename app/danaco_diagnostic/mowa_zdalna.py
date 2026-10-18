@@ -16,6 +16,7 @@ from .kontekst import SRODOWISKO_POLECEN
 from .sasiedzi import Sasiad, ssh_do
 from .ustawienia import Mowa, Ustawienia
 
+# Kody wyjścia `ssh` i `timeout`, po których poznaje się błąd połączenia, brak programu i przekroczony czas (jedyna definicja; używa ich też `mowa_google`).
 KOD_BLEDU_SSH = 255
 KOD_BRAKU_POLECENIA = 127
 KOD_PRZEKROCZENIA_CZASU = 124
@@ -24,8 +25,9 @@ LIMIT_SPRAWDZENIA_S = 15.0
 
 
 @dataclass(frozen=True)
-class MowaZdalna:
-    """Sąsiedni serwer z programami mowy: nazwa w ustawieniach, konto i alias SSH."""
+class SasiadMowy:
+    """Sąsiedni serwer, na którym przez SSH działają programy mowy albo ffmpeg: nazwa w ustawieniach, konto i alias SSH oraz plik ssh_config
+    połączeń strony (`Sasiad.ssh_konfiguracja`): z nim ssh idzie na koncie usługi z `-F`, bez zmiany konta."""
 
     serwer: str
     konto: str
@@ -33,11 +35,11 @@ class MowaZdalna:
     konfiguracja: str | None = None
 
 
-def mowa_zdalna(ustawienia: Ustawienia) -> MowaZdalna | None:
+def mowa_zdalna(ustawienia: Ustawienia) -> SasiadMowy | None:
     """Serwer z `asystent.mowa.mowa_serwer`, gdy ma na liście sąsiadów klucz `ssh`; bez ustawienia mowa działa lokalnie."""
     nazwa = ustawienia.asystent.mowa.mowa_serwer
     sasiad = ustawienia.sasiad(nazwa) if nazwa else None
-    return MowaZdalna(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh, sasiad.ssh_konfiguracja) if sasiad is not None and sasiad.ssh and not sasiad.wylaczony else None
+    return SasiadMowy(sasiad.serwer, sasiad.ssh_konto, sasiad.ssh, sasiad.ssh_konfiguracja) if sasiad is not None and sasiad.ssh and not sasiad.wylaczony else None
 
 
 def _z_limitem(m: Mowa, *polecenie: str) -> str:
@@ -49,16 +51,21 @@ def polecenie_rozpoznawania(m: Mowa, zrodlo: str) -> str:
     return _z_limitem(m, str(m.python_rozpoznawania), "-I", "-c", zrodlo)
 
 
+def polecenie_piper(m: Mowa, tempo: float) -> list[str]:
+    """Piper czytający tekst ze standardowego wejścia do WAV na standardowym wyjściu (lokalnie w jednostce i na sąsiedzie to samo polecenie);
+    Piper wydłuża fonemy o `--length_scale`, więc tempo 1,25 to skala 0,8."""
+    return [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-"]
+
+
 def polecenie_syntezy(m: Mowa, tempo: float) -> str:
-    """Piper czytający tekst ze standardowego wejścia do WAV na standardowym wyjściu; tempo 1,25 to skala długości 0,8."""
-    return _z_limitem(m, str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-")
+    return _z_limitem(m, *polecenie_piper(m, tempo))
 
 
-def polecenie_ssh(zdalny: MowaZdalna, polecenie: str) -> list[str]:
+def polecenie_ssh(zdalny: SasiadMowy, polecenie: str) -> list[str]:
     return ssh_do(Sasiad(zdalny.serwer, (), zdalny.ssh, zdalny.konto, ssh_konfiguracja=zdalny.konfiguracja), polecenie)
 
 
-def opis_bledu(zdalny: MowaZdalna, kod: int) -> str | None:
+def opis_bledu(zdalny: SasiadMowy, kod: int) -> str | None:
     """Powód niepowodzenia zdalnego polecenia z kodu wyjścia SSH, gdy nie jest to błąd samego programu mowy."""
     if kod == KOD_BLEDU_SSH:
         return f"brak połączenia SSH z serwerem {zdalny.serwer}"
@@ -69,7 +76,7 @@ def opis_bledu(zdalny: MowaZdalna, kod: int) -> str | None:
     return None
 
 
-def brakujace_pliki(zdalny: MowaZdalna, sciezki: list[Path]) -> list[Path] | None:
+def brakujace_pliki(zdalny: SasiadMowy, sciezki: list[Path]) -> list[Path] | None:
     """Które z `sciezki` nie istnieją na sąsiedzie (jedno krótkie połączenie SSH ze stałym poleceniem); None, gdy nie udało się sprawdzić."""
     skrypt = "for p in " + " ".join(shlex.quote(str(s)) for s in sciezki) + '; do [ -e "$p" ] || echo "$p"; done'
     try:

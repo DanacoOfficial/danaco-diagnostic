@@ -16,7 +16,7 @@ from typing import Any
 
 from .dziennik import dziennik
 from .kontekst import SRODOWISKO_POLECEN
-from .asystent_ustawienia import DOMYSLNE, UstawieniaWlasciciela
+from .asystent_ustawienia import DOMYSLNE, WZOR_GLOSU, UstawieniaWlasciciela
 from .mowa_google import PRZEDROSTEK_GLOSU, BladGoogle, FfmpegZdalny, KlientGoogle
 from . import mowa_zdalna
 from .oczyszczanie import maskuj_tekst
@@ -32,7 +32,6 @@ MAKS_SYNTEZ_GOOGLE = 4
 MAKS_ROZPOZNAN_GOOGLE = 2
 PROG_PUSTEGO_WYNIKU_S = 1.0
 PRZEDROSTEK_GLOSU_LOKALNEGO = "lokalny:"
-WZOR_GLOSU = re.compile(r"^(?:google:[A-Za-z0-9-]{1,60}|lokalny:[A-Za-z0-9_.-]{1,60})$")
 NAZWY_GLOSOW_LOKALNYCH = {"pl_PL-gosia-medium": "Gosia", "pl_PL-mc_speech-medium": "Magda", "pl_PL-darkman-medium": "Marek"}
 # Tyle stderr jednostki mowy trafia do dziennika usługi: wystarczy na komunikat `systemd-run`, ślad Pythona albo błąd Pipera.
 MAKS_BLEDU_JEDNOSTKI_B = 2000
@@ -97,7 +96,7 @@ class MowaAsystenta:
             klient = self._klient[1]
         return klient if klient.dostepny() else None
 
-    def _zdalna(self) -> mowa_zdalna.MowaZdalna | None:
+    def _zdalna(self) -> mowa_zdalna.SasiadMowy | None:
         """Sąsiad z programami mowy (`asystent.mowa.mowa_serwer`) albo None, gdy mowa lokalna działa na tym serwerze."""
         return mowa_zdalna.mowa_zdalna(self._ustawienia())
 
@@ -249,9 +248,7 @@ class MowaAsystenta:
             if zdalna is not None:
                 polecenie = mowa_zdalna.polecenie_ssh(zdalna, mowa_zdalna.polecenie_syntezy(m, tempo))
             else:
-                # Piper wydłuża fonemy o `--length_scale`, więc tempo 1,25 to skala 0,8.
-                program = [str(m.piper), "-q", "-m", str(m.glos), "--sentence_silence", "0.15", "--length_scale", f"{1 / tempo:.3f}", "-f", "-"]
-                polecenie = self.polecenie_izolowane(f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}", m.limit_czasu_s, program, pamiec="1G")
+                polecenie = self.polecenie_izolowane(f"danaco-diagnostic-mowa-synteza-{secrets.token_hex(4)}", m.limit_czasu_s, mowa_zdalna.polecenie_piper(m, tempo), pamiec="1G")
             kod, wyjscie, bledy = self._uruchom_z_wejsciem(polecenie, tekst.encode("utf-8") + b"\n", m.limit_czasu_s + 15, binarnie=True)
             self._zapisz_blad_zdalny(zdalna, kod)
             if kod != 0 or not wyjscie.startswith(b"RIFF"):
@@ -262,7 +259,7 @@ class MowaAsystenta:
             self._synteza.release()
 
     @staticmethod
-    def _zapisz_blad_zdalny(zdalna: mowa_zdalna.MowaZdalna | None, kod: int) -> None:
+    def _zapisz_blad_zdalny(zdalna: mowa_zdalna.SasiadMowy | None, kod: int) -> None:
         """Powód porażki mowy na sąsiedzie (połączenie, brak programu, limit czasu) trafia do dziennika; stronie zostaje zwykły komunikat."""
         powod = mowa_zdalna.opis_bledu(zdalna, kod) if zdalna is not None else None
         if powod:

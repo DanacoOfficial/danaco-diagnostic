@@ -11,6 +11,7 @@ import shutil
 import unicodedata
 from pathlib import Path
 
+from .asystent_rozmowy import WZOR_ROZMOWY
 from .dziennik import dziennik
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .uwierzytelnianie import BladAkcji
@@ -27,7 +28,6 @@ ROZSZERZENIA_TEKSTU = frozenset({
     "txt", "md", "log", "json", "csv", "tsv", "yaml", "yml", "conf", "cfg", "ini", "xml", "html", "htm", "css", "js", "ts", "py", "sh", "sql", "toml", "service", "timer",
 })
 WZOR_NAZWY_ZALACZNIKA = re.compile(r"^\d{2}-[\w.\-]{1,90}$")
-WZOR_ROZMOWY = re.compile(r"^[0-9a-f]{16}$")
 
 
 def oczysc_nazwe(nazwa: str) -> tuple[str, str]:

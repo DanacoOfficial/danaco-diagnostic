@@ -19,6 +19,8 @@ MAKS_PARAMETROW_B = 256 * 1024
 MAKS_TOKENU_B = 512
 MAKS_BLEDU_B = 2000
 ZNACZNIK = "danaco"
+# Język procesu asystenta (jednostka `systemd-run` usługi i środowisko Code CLI); jedyna definicja, `asystent` ją importuje.
+JEZYK_ASYSTENTA = "pl_PL.UTF-8"
 
 # Program, argumenty i zmienne Code CLI składa usługa z polecenia miejsca (`danaco-code-cli command danaco-official/asystent`);
 # tu dochodzą tylko zmienne zależne od uruchomienia: deskryptor tokenu, język i wyłączenie kolorów.
@@ -45,7 +47,7 @@ def srodowisko_claude(deskryptor: int, zmienne: Mapping[str, str], bazowe: Mappi
     srodowisko = {nazwa: wartosc for nazwa, wartosc in (os.environ if bazowe is None else bazowe).items() if not nazwa.startswith(PREFIKSY_POMIJANE)}
     srodowisko.update(zmienne)
     srodowisko.update({
-        "LANG": "pl_PL.UTF-8",
+        "LANG": JEZYK_ASYSTENTA,
         "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR": str(deskryptor),
         "SYSTEMD_COLORS": "0",
         "SYSTEMD_PAGER": "",

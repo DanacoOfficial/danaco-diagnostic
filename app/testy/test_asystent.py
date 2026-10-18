@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy, asystent_zalaczniki, uprawnienia_uslugi
+from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy, asystent_ustawienia, asystent_zalaczniki, mowa_google, mowa_zdalna, uprawnienia_uslugi
 from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
 from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.asystent_ustawienia import DOMYSLNE
@@ -139,7 +139,7 @@ class KlientGooglePodstawiony:
     def glosy(self) -> list[dict[str, str]]:
         return self.lista_glosow
 
-    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl", frazy: tuple[str, ...] = ()) -> tuple[str, float]:
+    def rozpoznaj(self, nagranie: bytes, frazy: tuple[str, ...] = ()) -> tuple[str, float]:
         self.wywolania.append(("rozpoznaj", nagranie))
         self.frazy = frazy
         if self.blad_rozpoznawania:
@@ -1853,6 +1853,24 @@ class TestInstrukcjiDomyslnej(unittest.TestCase):
         self.assertNotIn("/danaco-nexus/danaco-trash", tekst)
         self.assertIn("/<serwer>/danaco-trash", tekst)
         self.assertIn("tylko na danaco-nexus", tekst)
+
+
+class TestJednegoZrodlaStalych(unittest.TestCase):
+    """Wzorce, kody i stałe wspólne dla kilku modułów asystenta mają jedną definicję (rozjazd ujawniłby się dopiero w działaniu)."""
+
+    def test_wzorce_i_stale_sa_tym_samym_obiektem(self) -> None:
+        self.assertIs(asystent.WZOR_ROZMOWY, asystent_rozmowy.WZOR_ROZMOWY)
+        self.assertIs(asystent_zalaczniki.WZOR_ROZMOWY, asystent_rozmowy.WZOR_ROZMOWY)
+        self.assertIs(asystent_mowa.WZOR_GLOSU, asystent_ustawienia.WZOR_GLOSU)
+        self.assertIs(asystent.JEZYK_ASYSTENTA, asystent_proces.JEZYK_ASYSTENTA)
+        self.assertEqual((mowa_google.KOD_BLEDU_SSH, mowa_google.KOD_BRAKU_POLECENIA), (mowa_zdalna.KOD_BLEDU_SSH, mowa_zdalna.KOD_BRAKU_POLECENIA))
+        self.assertTrue(issubclass(FfmpegZdalny, mowa_zdalna.SasiadMowy))
+
+    def test_polecenie_pipera_jest_wspolne_dla_jednostki_lokalnej_i_sasiada(self) -> None:
+        m = dataclasses.replace(ustawienia_probne(Path("/x")).asystent.mowa, piper=Path("/opt/piper"), glos=Path("/opt/glos.onnx"), limit_czasu_s=90)
+        lokalne = mowa_zdalna.polecenie_piper(m, 1.25)
+        self.assertEqual(lokalne, ["/opt/piper", "-q", "-m", "/opt/glos.onnx", "--sentence_silence", "0.15", "--length_scale", "0.800", "-f", "-"])
+        self.assertEqual(shlex.split(mowa_zdalna.polecenie_syntezy(m, 1.25)), ["timeout", "-k", "5", "90", *lokalne])
 
 
 class TestWzoruWlasciwosciMiejsca(unittest.TestCase):

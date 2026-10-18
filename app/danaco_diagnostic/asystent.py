@@ -32,8 +32,10 @@ from .akcje import AKCJE, WALIDATORY_CELU
 from .asystent_mowa import MAKS_NAGRANIA_B, MAKS_TEKSTU_MOWY, MowaAsystenta
 from .asystent_polecenia import liczba_polecen, opis_kroku, polecenie_zmienia, serwer_polecenia
 from .asystent_miejsce import BladMiejsca, PolecenieMiejsca, wczytaj as wczytaj_polecenie_miejsca
+from .asystent_proces import JEZYK_ASYSTENTA
 from .asystent_rozmowy import (
-    MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, WZOR_SESJI, ZapisOdpowiedzi, oczysc_wiadomosc, opis_rozmowy, katalogi_projektow, przeterminowana, tresc_pliku, usun_sesje_cli, wczytaj_rozmowy, wiadomosc_pytania, wiek_sesji_cli_s,
+    MAKS_WIADOMOSCI_W_ROZMOWIE, PLIK_ROZMOW, WZOR_ROZMOWY, WZOR_SESJI, ZapisOdpowiedzi, oczysc_wiadomosc, opis_rozmowy, katalogi_projektow, przeterminowana, tresc_pliku, usun_sesje_cli,
+    wczytaj_rozmowy, wiadomosc_pytania, wiek_sesji_cli_s,
 )
 from .asystent_ustawienia import DOMYSLNE, Instrukcja, PlikUstawien, UstawieniaWlasciciela, regula_glosowa, zakresy, zapisz_atomowo
 from .asystent_zalaczniki import MAKS_ZALACZNIKOW_W_PYTANIU, WZOR_NAZWY_ZALACZNIKA, Zalaczniki
@@ -71,10 +73,8 @@ ZAPAS_ZATRZYMANIA_S = 30
 DAWNA_NAZWA_PROJEKTU_CLI = "asystent"
 WZOR_NAZWY_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 PREFIKS_JEDNOSTKI_ASYSTENTA = "danaco-diagnostic-asystent"
-JEZYK_ASYSTENTA = "pl_PL.UTF-8"
 PAMIEC_ASYSTENTA = "4G"
 ZADANIA_ASYSTENTA = 1024
-WZOR_ROZMOWY = re.compile(r"^[0-9a-f]{16}$")
 WZOR_TRASY_SERWERA = re.compile(r"^#?/serwer/([a-z][a-z0-9-]{1,40})(?:/|$)")
 WZOR_BLOKU_AKCJI = re.compile(r"```akcja[ \t]*\r?\n(.*?)\r?\n```", re.DOTALL)
 WZOR_NIEDOKONCZONEGO_BLOKU = re.compile(r"```akcja.*\Z", re.DOTALL)

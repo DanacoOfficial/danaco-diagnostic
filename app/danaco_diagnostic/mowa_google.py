@@ -22,10 +22,11 @@ from pathlib import Path
 from typing import Any
 
 from .kontekst import SRODOWISKO_POLECEN
-from .sasiedzi import Sasiad, ssh_do
+from .mowa_zdalna import KOD_BLEDU_SSH, KOD_BRAKU_POLECENIA, SasiadMowy, polecenie_ssh
 
 ADRES_TTS = "https://texttospeech.googleapis.com/v1"
 ADRES_STT = "https://speech.googleapis.com/v1/speech:recognize"
+# Rozpoznawanie i synteza zawsze po polsku (asystent rozmawia tylko po polsku), więc język nie jest parametrem wywołań.
 JEZYK = "pl-PL"
 # Najbardziej naturalne głosy najpierw; starsze rodziny tylko, gdy Chirp 3 HD jest niedostępny.
 RODZINY_GLOSOW = ("Chirp3-HD", "Chirp-HD", "Neural2", "Wavenet")
@@ -35,8 +36,6 @@ LIMIT_ZAPYTANIA_S = 20.0
 LIMIT_FFMPEG_S = 60.0
 MIN_NAGRANIE_S = 0.2
 BAJTY_NA_SEKUNDE_PCM = 32000
-KOD_BLEDU_SSH = 255
-KOD_BRAKU_POLECENIA = 127
 PLEC = {"FEMALE": "kobieta", "MALE": "mężczyzna"}
 MAKS_FRAZ = 100
 WZMOCNIENIE_FRAZ = 15
@@ -47,14 +46,8 @@ class BladGoogle(RuntimeError):
 
 
 @dataclass(frozen=True)
-class FfmpegZdalny:
-    """Sąsiedni serwer z programem ffmpeg: nazwa w ustawieniach, konto i alias SSH."""
-
-    serwer: str
-    konto: str
-    ssh: str
-    # Plik ssh_config połączeń panelu z sąsiadem (`Sasiad.ssh_konfiguracja`): z nim ssh idzie na koncie usługi z `-F`, bez zmiany konta.
-    konfiguracja: str | None = None
+class FfmpegZdalny(SasiadMowy):
+    """Sąsiedni serwer z programem ffmpeg (ten sam opis połączenia co dla programów mowy na sąsiedzie)."""
 
 
 def polecenie_ffmpeg_zdalne(ffmpeg: str) -> str:
@@ -116,22 +109,25 @@ class KlientGoogle:
             raise BladGoogle(f"Brak połączenia z Google Cloud: {type(blad).__name__}") from blad
 
     def glosy(self) -> list[dict[str, str]]:
-        """Polskie głosy najlepszej dostępnej rodziny, kobiece najpierw; z pamięcią podręczną (przy błędzie zostaje poprzednia lista)."""
+        """Polskie głosy najlepszej dostępnej rodziny, kobiece najpierw; z pamięcią podręczną (przy błędzie zostaje poprzednia lista).
+        Zapytanie do Google (do 20 s) idzie poza blokadą: blokada chroni tylko pamięć podręczną, więc nie wstrzymuje równoległej syntezy."""
         with self._blokada:
             if self._glosy and self._zegar() - self._glosy_od < WAZNOSC_LISTY_GLOSOW_S:
                 return self._glosy
-            try:
-                lista = self._zadanie(f"{ADRES_TTS}/voices?{urllib.parse.urlencode({'languageCode': JEZYK})}").get("voices", [])
-            except BladGoogle:
+        try:
+            lista = self._zadanie(f"{ADRES_TTS}/voices?{urllib.parse.urlencode({'languageCode': JEZYK})}").get("voices", [])
+        except BladGoogle:
+            with self._blokada:
                 return self._glosy
-            wybrane: list[dict[str, Any]] = []
-            for rodzina in RODZINY_GLOSOW:
-                wybrane = [g for g in lista if f"-{rodzina}-" in g.get("name", "")]
-                if wybrane:
-                    break
-            self._glosy = [{"id": PRZEDROSTEK_GLOSU + g["name"], "nazwa": _etykieta_glosu(g)} for g in sorted(wybrane, key=lambda g: (g.get("ssmlGender") != "FEMALE", g["name"]))]
-            self._glosy_od = self._zegar()
-            return self._glosy
+        wybrane: list[dict[str, Any]] = []
+        for rodzina in RODZINY_GLOSOW:
+            wybrane = [g for g in lista if f"-{rodzina}-" in g.get("name", "")]
+            if wybrane:
+                break
+        nowe = [{"id": PRZEDROSTEK_GLOSU + g["name"], "nazwa": _etykieta_glosu(g)} for g in sorted(wybrane, key=lambda g: (g.get("ssmlGender") != "FEMALE", g["name"]))]
+        with self._blokada:
+            self._glosy, self._glosy_od = nowe, self._zegar()
+        return nowe
 
     def syntezuj(self, tekst: str, glos: str, tempo: float = 1.0) -> bytes:
         """Synteza do MP3 głosem `google:<nazwa>`."""
@@ -145,7 +141,7 @@ class KlientGoogle:
             raise BladGoogle("Google Cloud nie zwrócił dźwięku.") from blad
 
     def _pcm_16k_zdalnie(self, nagranie: bytes, zdalny: FfmpegZdalny) -> bytes:
-        polecenie = ssh_do(Sasiad(zdalny.serwer, (), zdalny.ssh, zdalny.konto, ssh_konfiguracja=zdalny.konfiguracja), polecenie_ffmpeg_zdalne(self._ffmpeg))
+        polecenie = polecenie_ssh(zdalny, polecenie_ffmpeg_zdalne(self._ffmpeg))
         try:
             wynik = self._uruchom(polecenie, input=nagranie, capture_output=True, timeout=LIMIT_FFMPEG_S, check=False, env=SRODOWISKO_POLECEN)
         except subprocess.TimeoutExpired as blad:
@@ -168,23 +164,22 @@ class KlientGoogle:
             plik.flush()
             try:
                 wynik = self._uruchom([self._ffmpeg, "-loglevel", "error", "-i", plik.name, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"],
-                                      capture_output=True, timeout=LIMIT_FFMPEG_S, check=False, stdin=subprocess.DEVNULL)
+                                      capture_output=True, timeout=LIMIT_FFMPEG_S, check=False, stdin=subprocess.DEVNULL, env=SRODOWISKO_POLECEN)
             except (OSError, subprocess.TimeoutExpired) as blad:
                 raise BladGoogle(f"Nie udało się uruchomić ffmpeg: {type(blad).__name__}") from blad
         if wynik.returncode != 0:
             raise BladGoogle("Nie udało się odczytać nagrania.")
         return wynik.stdout
 
-    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl", frazy: tuple[str, ...] = ()) -> tuple[str, float]:
-        """Rozpoznanie krótkiej wypowiedzi (do minuty): tekst z interpunkcją i czas nagrania w sekundach.
+    def rozpoznaj(self, nagranie: bytes, frazy: tuple[str, ...] = ()) -> tuple[str, float]:
+        """Rozpoznanie krótkiej wypowiedzi (do minuty) po polsku: tekst z interpunkcją i czas nagrania w sekundach.
 
         `frazy` (np. nazwy serwerów) podpowiadają rozpoznawaniu słowa spoza słownika: bez nich „danaco-nexus” wychodzi jako „dana Connect”."""
         pcm = self._pcm_16k(nagranie)
         czas = len(pcm) / BAJTY_NA_SEKUNDE_PCM
         if czas < MIN_NAGRANIE_S:
             return "", czas
-        konfiguracja: dict[str, Any] = {"encoding": "LINEAR16", "sampleRateHertz": 16000, "languageCode": JEZYK if jezyk in ("pl", "auto") else jezyk, "model": "default",
-                                        "enableAutomaticPunctuation": True}
+        konfiguracja: dict[str, Any] = {"encoding": "LINEAR16", "sampleRateHertz": 16000, "languageCode": JEZYK, "model": "default", "enableAutomaticPunctuation": True}
         if frazy:
             konfiguracja["speechContexts"] = [{"phrases": list(frazy)[:MAKS_FRAZ], "boost": WZMOCNIENIE_FRAZ}]
         dane = self._zadanie(ADRES_STT, {"config": konfiguracja, "audio": {"content": base64.b64encode(pcm).decode("ascii")}})

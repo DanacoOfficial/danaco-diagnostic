@@ -23,6 +23,8 @@ PLIK_ROZMOW = "rozmowy.json"
 WIEK_ROZMOWY_S = 30 * 24 * 3600
 MAKS_WIADOMOSCI_W_ROZMOWIE = 200
 MAKS_PIERWSZEGO_PYTANIA = 140
+# Identyfikatory rozmowy (`secrets.token_hex(8)`) i sesji Code CLI (UUID); jedyne definicje — importują je `asystent` i `asystent_zalaczniki`.
+WZOR_ROZMOWY = re.compile(r"^[0-9a-f]{16}$")
 WZOR_SESJI = re.compile(r"^[0-9a-f-]{36}$")
 KOMUNIKAT_ZATRZYMANIA = "Zatrzymano na Twoje polecenie."
 KOMUNIKAT_PRZERWANIA = "Odpowiedź została przerwana, zanim się skończyła."
