@@ -411,6 +411,29 @@ class TestCofania(PodstawaKonfiguracji):
         self.assertEqual(self.git("log", "-1", "--format=%an|%ae"), "Danaco Admin|wlasciciel@example.pl")
         self.assertEqual(self.git("rev-parse", "HEAD~1"), cofana)
 
+    def test_cofniecie_zmiany_juz_cofnietej_recznie_to_brak_zmian_a_nastepny_zapis_dziala(self) -> None:
+        # `git revert --no-commit` bez żadnych zmian zostawia `.git/REVERT_HEAD`; każdy następny zapis dostawałby odmowę „trwa operacja git (cofanie)”.
+        cofana = self.git("rev-parse", "HEAD")
+        self.zapisz_plik(ZWYKLY, "x=1\ny=2\nz=3\n")
+        self.git("commit", "-q", "-am", "Ręczne przywrócenie y")
+        self.assertEqual(self.kod("cofnij", {"rewizja": cofana}), "brak-zmian")
+        self.assertFalse((self.korzen / ".git" / "REVERT_HEAD").exists())
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        wynik = self.zapisz_pomyslnie(ZWYKLY, "x=1\ny=2\nz=33\n")
+        self.assertEqual(wynik["status"], "zapisano")
+        self.assertEqual(self.wykonaj("cofnij", {"rewizja": wynik["rewizja"]})["status"], "cofnieto")
+
+    def test_cofniecie_odrzucone_przez_kontrole_skladni_nie_zostawia_stanu_cofania(self) -> None:
+        dane = f"{KATALOG}/rules/dane.json"
+        self.zapisz_plik(dane, "{zepsute\n")
+        self.git("commit", "-q", "-am", "Zepsute")
+        self.zapisz_plik(dane, '{"a": 2}\n')
+        self.git("commit", "-q", "-am", "Naprawione")
+        przed = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.kod("cofnij", {"rewizja": przed}), "walidacja-nieudana")
+        self.assertFalse((self.korzen / ".git" / "REVERT_HEAD").exists())
+        self.assertEqual(self.zapisz_pomyslnie(ZWYKLY, "x=1\ny=2\nz=33\n")["status"], "zapisano")
+
     def test_wlasny_komunikat_cofniecia_i_ponowne_cofniecie_tej_samej_rewizji(self) -> None:
         cofana = self.git("rev-parse", "HEAD")
         self.wykonaj("cofnij", {"rewizja": cofana, "komunikat": "Cofam zmianę y"})

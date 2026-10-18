@@ -422,6 +422,20 @@ def usun(konfiguracja: Konfiguracja, parametry: dict[str, Any], zasady: ZasadyKo
                     "w_koszu": w_koszu, "ryzyka": ryzyka}
 
 
+def _porzuc_cofniecie(repo: git.Repozytorium) -> None:
+    """Sprząta po cofnięciu, które nie doszło do zatwierdzenia: zdejmuje nałożone zmiany z indeksu i drzewa oraz kończy stan cofania
+    (`REVERT_HEAD`), który `git revert --no-commit` zostawia także wtedy, gdy nie dał żadnych zmian — bez tego każdy następny zapis
+    dostawałby odmowę „trwa operacja git”. Błąd sprzątania nie zasłania przyczyny przerwania."""
+    with contextlib.suppress(BladPliku):
+        git.odrzuc_indeks(repo)
+        porzuc = getattr(git, "porzuc_cofniecie", None)
+        if porzuc is not None:
+            porzuc(repo)
+        else:
+            # Zapas do czasu, gdy `git_repozytorium` dostanie własne `porzuc_cofniecie` (`git revert --quit`).
+            git.uruchom(repo, ["revert", "--quit"], zapis=True, kody=(0, 1, 128))
+
+
 def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any]:
     """Cofnięcie rewizji commitem odwracającym (`git revert`); parametry: `rewizja`, `komunikat` (opcjonalny), `testy`, `wdroz`,
     `potwierdzam` (pełny skrót cofanej rewizji, gdy cofnięcie wiąże się z ryzykiem)."""
@@ -449,21 +463,19 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
             try:
                 _sprawdz_wynik_cofniecia(repo, konfiguracja, sciezki)
                 if not git.indeks_ma_zmiany(repo):
-                    raise BladPliku("brak-zmian", "Skutki tej rewizji są już cofnięte, więc nie ma czego zatwierdzać.")
+                    raise BladPliku("brak-zmian", "Skutki tej zmiany są już cofnięte, więc nie ma czego zatwierdzać.")
                 wynik_testow = None
                 if uruchom_testy:
                     wyniki = [wdrozenie_konfiguracji.testy(repo.korzen, k, nazwy_testow) for k in sorted({wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki} - {None})]
                     wynik_testow = {"ok": all(w["ok"] for w in wyniki), "katalogi": wyniki}
                     if not wynik_testow["ok"]:
-                        git.odrzuc_indeks(repo)
+                        _porzuc_cofniecie(repo)
                         return _wynik_testow_nieudanych(wynik_testow)
                 opis = parametry.get("komunikat")
                 tekst = git.komunikat_zatwierdzenia(opis) if opis is not None else f"Cofnięcie rewizji {skrot[:8]}: {szczegoly['temat']}\n"
                 rewizja = git.zatwierdz_indeks(repo, tekst.rstrip("\n") + f"\n\nCofnięta rewizja: {skrot}\n")
             except BaseException:
-                with contextlib.suppress(BladPliku):
-                    if git.indeks_ma_zmiany(repo):
-                        git.odrzuc_indeks(repo)
+                _porzuc_cofniecie(repo)
                 raise
             wdrozenie = _wdroz_po_zmianie(repo, sciezki) if wdrozyc else None
         return {"status": "cofnieto", "zapisano": True, "rewizja": rewizja, "cofnieta": skrot, "galaz": galaz, "pliki": sciezki, "ryzyka": ryzyka,
