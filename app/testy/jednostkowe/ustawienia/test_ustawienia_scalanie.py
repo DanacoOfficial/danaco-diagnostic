@@ -1,6 +1,8 @@
 """Scalanie żywych ustawień z plikiem startowym przy instalacji (`ustawienia/scalanie.py`, dawny heredoc instalatora — A10-20)."""
 
+import contextlib
 import copy
+import io
 import json
 import os
 import stat
@@ -149,5 +151,8 @@ class TestProgramu(PrzypadekZKatalogiem):
         self.assertEqual(json.loads(self.plik.read_text(encoding="utf-8"))["serwer_akcji"], "danaco-nexus")
 
     def test_zla_liczba_argumentow_konczy_sie_kodem_2(self) -> None:
-        self.assertEqual(scalanie.main(["scalanie", str(self.plik)]), 2)
+        blad = io.StringIO()
+        with contextlib.redirect_stderr(blad):
+            self.assertEqual(scalanie.main(["scalanie", str(self.plik)]), 2)
+        self.assertIn("danaco_diagnostic.ustawienia.scalanie", blad.getvalue())
         self.assertEqual(Path(scalanie.__file__).name, "scalanie.py")

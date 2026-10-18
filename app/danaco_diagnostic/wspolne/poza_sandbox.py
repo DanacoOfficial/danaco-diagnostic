@@ -7,14 +7,24 @@ i zapisuje go w dzienniku. Wynik zawiera także komunikaty błędów, bo to one 
 """
 
 from ..rdzen.kontekst import Kontekst
+from ..rdzen.polecenia import polecenie_systemowe
 
 POLECENIE_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
+# Opakowanie, w którym polecenie poza sandboxem dostawał podstawiony wykonawca (atrapa w testach): pomoce testów rozpakowują je i szukają
+# poleceń właściwych. Kod produkcyjny uruchamia polecenie bez powłoki; to opakowanie dostają wyłącznie podstawieni wykonawcy.
+OPAKOWANIE_PODSTAWIONEGO_WYKONAWCY = ("sh", "-c", 'exec "$@" 2>&1', "sh")
 LIMIT_DOMYSLNY_S = 30.0
 
 
 def uruchom(k: Kontekst, argv: list[str], limit_s: float = LIMIT_DOMYSLNY_S) -> tuple[int, str]:
-    """Kod wyjścia i połączone wyjście (stdout oraz stderr) polecenia `argv` uruchomionego poza sandboxem."""
-    return k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *POLECENIE_POZA_SANDBOX, *argv], limit_s)
+    """Kod wyjścia i połączone wyjście (stdout oraz stderr) polecenia `argv` uruchomionego poza sandboxem.
+
+    Wykonawca systemowy łączy strumienie sam, bez powłoki (`Kontekst.uruchom_z_bledami`). Wykonawca podstawiony przez wołającego
+    (atrapa testów), który nie ma wariantu z błędami, dostaje polecenie w `OPAKOWANIE_PODSTAWIONEGO_WYKONAWCY`."""
+    polecenie = [*POLECENIE_POZA_SANDBOX, *argv]
+    if k.wykonawca is not polecenie_systemowe and k.wykonawca_z_bledami is None:
+        return k.uruchom([*OPAKOWANIE_PODSTAWIONEGO_WYKONAWCY, *polecenie], limit_s)
+    return k.uruchom_z_bledami(polecenie, limit_s)
 
 
 def ostatni_wiersz(tekst: str, domyslny: str = "brak opisu błędu") -> str:
