@@ -1,4 +1,4 @@
-"""Podgląd restore pointu Veeam i przywracanie z niego plików (operacje `punkt-*` eksploratora).
+"""Podgląd punktu przywracania (restore pointu Veeam) i przywracanie z niego plików (operacje `punkt-*` eksploratora).
 
 Operacje działają jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako root, parametry w pierwszym wierszu wejścia),
 czyli poza sandboxem usługi, gdzie `veeamconfig` widzi swoje gniazdo. Z agenta Veeam używane są wyłącznie `backup list`, `point list`
@@ -145,7 +145,7 @@ def wywolaj_veeamconfig(argv: list[str], czas_s: float) -> tuple[int, str]:
 def _punkty(wykonaj: Wykonawca) -> list[dict[str, Any]]:
     punkty = kopie.punkty_przywracania(wykonaj)
     if punkty is None:
-        raise BladPliku("agent-niedostepny", "Agent kopii Veeam nie podał listy restore points.")
+        raise BladPliku("agent-niedostepny", "Agent kopii Veeam nie podał listy punktów przywracania.")
     return punkty
 
 
@@ -376,7 +376,7 @@ def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca | Non
     wykonaj = _agent(wykonaj)
     id_punktu = kopie.identyfikator(parametry["id"]) if isinstance(parametry.get("id"), str) else None
     if id_punktu is None:
-        raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator restore pointu.")
+        raise BladPliku("dane-niepoprawne", "Niepoprawny identyfikator punktu przywracania.")
     with _zamek(miejsca, wylaczny=True):
         wpis = _zamontowany(miejsca)
         if wpis is not None:
@@ -386,9 +386,9 @@ def montuj(miejsca: Miejsca, parametry: dict[str, Any], wykonaj: Wykonawca | Non
             return {"status": "zamontowany", **_stan_punktu(miejsca, wpis)}
         punkt = next((p for p in _punkty(wykonaj) if p["id"] == id_punktu), None)
         if punkt is None:
-            raise BladPliku("nie-ma-punktu", "Takiej wersji kopii (restore pointu) już nie ma. Odśwież listę.")
+            raise BladPliku("nie-ma-punktu", "Takiego punktu przywracania już nie ma. Odśwież listę.")
         if punkt["uszkodzony"]:
-            raise BladPliku("punkt-uszkodzony", "Ten restore point jest oznaczony jako uszkodzony, więc nie można go zamontować.")
+            raise BladPliku("punkt-uszkodzony", "Ten punkt przywracania jest oznaczony jako uszkodzony, więc nie można go zamontować.")
         _zwolnij(miejsca, _odczytaj_rejestr(miejsca), wykonaj)
         miejsca.montaz.mkdir(parents=True, exist_ok=True)
         miejsca.montaz.chmod(0o700)
