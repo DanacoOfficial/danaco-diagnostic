@@ -568,7 +568,7 @@ def zrob_zrzuty(wyjscie: Path, procesy: int = DOMYSLNE_PROCESY_PRZEGLADARKI, wid
         raise BladZrzutow(f"Katalog wyników nie jest pusty: {wyjscie}. Podaj nowy albo pusty katalog.")
     wyjscie.mkdir(parents=True, exist_ok=True)
     srodowisko.update(DANACO_ZRZUTY_WYJSCIE=str(wyjscie.resolve()), DANACO_CZAS_STALY=CZAS_STALY.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      DANACO_ZRZUTY_FILTR=widoki, DANACO_ZRZUTY_WARIANTY=warianty)
+                      DANACO_ZRZUTY_FILTR=widoki, DANACO_ZRZUTY_WARIANTY=warianty, DANACO_ZRZUTY_PLIK_KRYTYCZNY=dane_config.PLIK_KRYTYCZNY)
     for zmienna in ("DANACO_ZRZUTY_FILTR", "DANACO_ZRZUTY_WARIANTY"):
         if not srodowisko[zmienna]:
             del srodowisko[zmienna]
