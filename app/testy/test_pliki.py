@@ -1,16 +1,44 @@
-"""Zapis atomowy plików stanu: plik tymczasowy powstaje pod nową nazwą i nie podąża za dowiązaniem podstawionym w jej miejscu."""
+"""Zapis atomowy plików stanu: plik tymczasowy powstaje pod nową nazwą i nie podąża za dowiązaniem podstawionym w jej miejscu;
+treść jest zsynchronizowana z dyskiem przed podmianą nazwy, a wpis katalogu po niej."""
 
 import os
 import stat
 from pathlib import Path
 from typing import Any, cast
+from unittest import mock
 
 from danaco_diagnostic.pliki import zapisz_atomowo
+from danaco_diagnostic.rdzen import pliki
 
 from .podstawa import PrzypadekZKatalogiem
 
 
 class TestZapisuAtomowego(PrzypadekZKatalogiem):
+    def test_fsync_pliku_przed_podmiana_i_katalogu_po_niej(self) -> None:
+        kolejnosc: list[str] = []
+        prawdziwy_fsync, prawdziwy_replace = os.fsync, os.replace
+        katalog_fd = os.open(self.katalog, os.O_RDONLY | os.O_DIRECTORY)
+        self.addCleanup(os.close, katalog_fd)
+
+        def fsync(fd: int) -> None:
+            kolejnosc.append("fsync-katalogu" if fd == katalog_fd else "fsync-pliku")
+            prawdziwy_fsync(fd)
+
+        def replace(*argumenty: Any, **opcje: Any) -> None:
+            kolejnosc.append("podmiana")
+            prawdziwy_replace(*argumenty, **opcje)
+
+        with mock.patch.object(pliki.os, "fsync", side_effect=fsync), mock.patch.object(pliki.os, "replace", side_effect=replace):
+            pliki.zapisz_atomowo_w_katalogu(katalog_fd, "plik.json", "treść", 0o600)
+        self.assertEqual(kolejnosc, ["fsync-pliku", "podmiana", "fsync-katalogu"])
+        self.assertEqual((self.katalog / "plik.json").read_text(encoding="utf-8"), "treść")
+
+    def test_zapisz_atomowo_synchronizuje_takze_katalog_otwarty_samodzielnie(self) -> None:
+        with mock.patch.object(pliki.os, "fsync", wraps=os.fsync) as fsync:
+            zapisz_atomowo(self.katalog / "a" / "plik.json", b"x", 0o600)
+        self.assertEqual(fsync.call_count, 2)
+        self.assertEqual(sorted(p.name for p in (self.katalog / "a").iterdir()), ["plik.json"])
+
     def test_zapis_tworzy_plik_z_prawami_i_katalogi_nadrzedne(self) -> None:
         cel = self.katalog / "a" / "b" / "plik.json"
         zapisz_atomowo(cel, "treść", 0o600)

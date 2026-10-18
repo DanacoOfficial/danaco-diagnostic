@@ -1,4 +1,8 @@
-"""Zapis plików stanu: atomowy (plik tymczasowy w tym samym katalogu, potem podmiana)."""
+"""Zapis plików stanu, danych i sekretów: atomowy (plik tymczasowy w tym samym katalogu, `fsync`, potem podmiana i `fsync` katalogu).
+
+Jedyne miejsce zapisu plików danych w programie (P0 B.7): zapis bez `fsync` zostawiał po utracie zasilania puste `wlasciciel.json`
+czy `vapid.key` (ext4 z opóźnioną alokacją), a pliki tymczasowe o przewidywalnej nazwie dawały się podstawić dowiązaniem.
+"""
 
 import contextlib
 import os
@@ -15,7 +19,11 @@ def zapisz_atomowo_w_katalogu(katalog_fd: int, nazwa: str, tresc: str | bytes, t
         with os.fdopen(deskryptor, "wb") as plik:
             plik.write(tresc.encode("utf-8") if isinstance(tresc, str) else tresc)
             os.fchmod(plik.fileno(), tryb)
+            plik.flush()
+            # Treść na dysku przed podmianą nazwy, a wpis katalogu po niej: inaczej po utracie zasilania plik docelowy bywa pusty.
+            os.fsync(plik.fileno())
         os.replace(tymczasowy, nazwa, src_dir_fd=katalog_fd, dst_dir_fd=katalog_fd)
+        os.fsync(katalog_fd)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(tymczasowy, dir_fd=katalog_fd)
@@ -23,6 +31,7 @@ def zapisz_atomowo_w_katalogu(katalog_fd: int, nazwa: str, tresc: str | bytes, t
 
 
 def zapisz_atomowo(sciezka: Path, tresc: str | bytes, tryb: int = 0o644) -> None:
+    """Zapis `tresci` pod `sciezka` (katalogi nadrzędne powstają w razie potrzeby) regułami `zapisz_atomowo_w_katalogu`."""
     sciezka.parent.mkdir(parents=True, exist_ok=True)
     katalog = os.open(sciezka.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
     try:
