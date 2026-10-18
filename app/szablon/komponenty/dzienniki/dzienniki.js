@@ -1,4 +1,4 @@
-import { dataGodzina, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { dataGodzina, godzina, tablica, tekstLub } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
@@ -26,19 +26,25 @@ export const POZIOMY_DZIENNIKA = [[7, "Wszystkie wpisy"], [6, "Informacje i waż
 
 const FORMULARZ_DZIENNIKA = { jednostka: "", przedzial: "1h", od: "", do: "", poziom: "7", szukaj: "" };
 
-const POZIOMY_WPISU_DZIENNIKA = { blad: ["krytyczne", "Błąd"], uwaga: ["uwaga", "Uwaga"], info: ["neutralna", "Informacja"] };
+const POZIOMY_WPISU_DZIENNIKA = { blad: ["krytyczne", "Błąd"], uwaga: ["uwaga", "Ostrzeżenie"], info: ["neutralna", "Informacja"] };
+// Osiem poziomów ważności dziennika systemowego (0 awaria … 7 szczegóły techniczne) nazwane dla dymka zamiast surowej liczby.
+const WAZNOSC_WEDLUG_SYSTEMU = ["awaria", "alarm", "stan krytyczny", "błąd", "ostrzeżenie", "uwaga", "informacja", "szczegóły techniczne"];
+
+function waznoscWpisu(x) {
+  return "Ważność według systemu: " + (WAZNOSC_WEDLUG_SYSTEMU[x.priorytet] || "nieznana") + ".";
+}
 
 Object.assign(OPISY.zarzadzanie.kolumny, {
   dziennik: {
     czas: "Kiedy system zapisał wpis (czas polski).",
     poziom: "Ważność wpisu według dziennika systemowego: błąd, uwaga albo informacja.",
-    zrodlo: "Jednostka systemd albo program, który zapisał wpis.",
+    zrodlo: "Usługa albo program, który zapisał wpis.",
     tresc: "Treść wpisu. Hasła, klucze i tokeny są zasłonięte, a jedna linia ma najwyżej 700 znaków.",
   },
 });
 
 Object.assign(OPISY.zarzadzanie.pola, {
-  jednostkaDziennika: "Nazwa jednostki systemd, np. ssh.service. Puste pole pokazuje dziennik całego systemu.",
+  jednostkaDziennika: "Nazwa usługi, np. ssh.service, albo zadania zaplanowanego (nazwa .timer). Puste pole pokazuje dziennik całego systemu.",
   przedzialDziennika: "Jak daleko wstecz sięgać. „Dowolny przedział” pozwala podać początek i koniec.",
   odDziennika: "Początek przedziału (czas przeglądarki).",
   doDziennika: "Koniec przedziału (czas przeglądarki). Puste pole oznacza „teraz”.",
@@ -78,7 +84,7 @@ function parametryDziennika(f, strona, kotwica) {
 function powodBledowFormularzaDziennika(f) {
   if (f.przedzial === "dowolny" && !czasDoUslugi(f.od)) return "Podaj początek przedziału.";
   if (f.przedzial === "dowolny" && f.do && Date.parse(f.od) >= Date.parse(f.do)) return "Początek przedziału musi być wcześniejszy niż koniec.";
-  if (f.jednostka.trim() && !/^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.(service|timer|socket|mount|path|target|slice|scope)$/.test(f.jednostka.trim())) return "Nazwa jednostki powinna kończyć się na .service, .timer, .socket albo podobnie.";
+  if (f.jednostka.trim() && !/^[A-Za-z0-9_\\][A-Za-z0-9@._:\\-]{0,119}\.(service|timer|socket|mount|path|target|slice|scope)$/.test(f.jednostka.trim())) return "Nazwa powinna kończyć się na .service albo .timer (dopuszczalne też inne zakończenia systemd, np. .socket).";
   return null;
 }
 
@@ -102,7 +108,7 @@ function formularzDziennika(ctx, f, w) {
       if (powod) powiadom(powod, "info"); else { zapamietajJednostkeDziennika(ctx.nazwa, f); pobierzDziennikSystemowy(ctx.nazwa, 1, null); }
     },
   },
-  poleTekstowe({ klucz: "jednostka-dziennika", etykieta: "Jednostka (puste: cały system)", wartosc: f.jednostka, lista: "zarz-lista-uslug", maks: 120, opis: OPISY.zarzadzanie.pola.jednostkaDziennika, zmiana: (v) => { f.jednostka = v; } }),
+  poleTekstowe({ klucz: "jednostka-dziennika", etykieta: "Usługa (puste: cały system)", wartosc: f.jednostka, lista: "zarz-lista-uslug", maks: 120, opis: OPISY.zarzadzanie.pola.jednostkaDziennika, zmiana: (v) => { f.jednostka = v; } }),
   h("datalist", { id: "zarz-lista-uslug", klucz: "dziennik|lista-uslug" }, uslugiSerwera.map((u) => h("option", { value: u, klucz: "dziennik|usluga|" + u }))),
   poleWyboru({ klucz: "przedzial-dziennika", etykieta: "Przedział czasu", wartosc: f.przedzial, opis: OPISY.zarzadzanie.pola.przedzialDziennika, opcje: PRZEDZIALY_DZIENNIKA, zmiana: (v) => { f.przedzial = v; odswiezWidok(); } }),
   f.przedzial === "dowolny" ? poleTekstowe({ klucz: "od-dziennika", etykieta: "Od", typ: "datetime-local", wartosc: f.od, opis: OPISY.zarzadzanie.pola.odDziennika, zmiana: (v) => { f.od = v; } }) : null,
@@ -118,8 +124,8 @@ function wierszeDziennika(wpisy, ctx) {
     return {
       klucz: String(x.czas) + "|" + i, klasa: x.poziom === "blad" ? "tabela-blad" : (x.poziom === "uwaga" ? "tabela-problem" : null),
       komorki: {
-        czas: { tresc: dataGodzina(x.czas) || "—", opis: x.czas ? "Czas wpisu: " + x.czas + " (UTC)." : null },
-        poziom: { tresc: plakietka(m[0], m[1], "Priorytet dziennika: " + x.priorytet + "."), opis: "Priorytet dziennika: " + x.priorytet + " (0 awaria, 7 odpluskwianie)." },
+        czas: { tresc: dataGodzina(x.czas) || "—", opis: x.czas ? "Czas wpisu: " + dataGodzina(x.czas) + " (z sekundami: " + godzina(x.czas, true) + ")." : null },
+        poziom: { tresc: plakietka(m[0], m[1], waznoscWpisu(x)), opis: waznoscWpisu(x) },
         zrodlo: { tresc: zrodloWpisuDziennika(ctx.nazwa, ctx.st, x), opis: x.pid ? "Numer procesu: " + x.pid + "." : null },
         tresc: { tresc: h("span", { klasa: "dzienniki-tresc" }, tekstLub(x.tekst, "—")) },
       },
