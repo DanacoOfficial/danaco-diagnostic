@@ -33,26 +33,42 @@ ZAPAS_JEDNOSTKI_S = 30
 # Wartość może zawierać spacje (np. CapabilityBoundingSet=CAP_A CAP_B), ale nie nowy wiersz.
 WZOR_WLASCIWOSCI = re.compile(r"[A-Z][A-Za-z]{1,63}=[^\n]*")
 WZOR_MIEJSCA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}\Z")
-# Czas w składni systemd (`RuntimeMaxSec=15min`, `1h 30min`, `930`): liczba to sekundy, jednostki jak w `systemd.time(7)`.
-JEDNOSTKI_CZASU_S = {
-    "": 1, "s": 1, "sec": 1, "second": 1, "seconds": 1, "m": 60, "min": 60, "minute": 60, "minutes": 60, "h": 3600, "hr": 3600, "hour": 3600, "hours": 3600,
-    "d": 86400, "day": 86400, "days": 86400, "w": 604800, "week": 604800, "weeks": 604800, "ms": 0.001, "msec": 0.001, "us": 0.000001, "usec": 0.000001,
+# Czas w składni systemd (`RuntimeMaxSec=15min`, `1h 30min`, `930`): sama liczba to sekundy, jednostki jak w `systemd.time(7)`. Wartości są w mikrosekundach,
+# więc suma jest dokładna (milisekundy jako ułamki sekundy dawałyby błąd zaokrąglenia).
+MIKROSEKUND_W_SEKUNDZIE = 1_000_000
+JEDNOSTKI_CZASU_US = {
+    "us": 1, "usec": 1, "ms": 1_000, "msec": 1_000,
+    "s": MIKROSEKUND_W_SEKUNDZIE, "sec": MIKROSEKUND_W_SEKUNDZIE, "second": MIKROSEKUND_W_SEKUNDZIE, "seconds": MIKROSEKUND_W_SEKUNDZIE,
+    "m": 60 * MIKROSEKUND_W_SEKUNDZIE, "min": 60 * MIKROSEKUND_W_SEKUNDZIE, "minute": 60 * MIKROSEKUND_W_SEKUNDZIE, "minutes": 60 * MIKROSEKUND_W_SEKUNDZIE,
+    "h": 3600 * MIKROSEKUND_W_SEKUNDZIE, "hr": 3600 * MIKROSEKUND_W_SEKUNDZIE, "hour": 3600 * MIKROSEKUND_W_SEKUNDZIE, "hours": 3600 * MIKROSEKUND_W_SEKUNDZIE,
+    "d": 86400 * MIKROSEKUND_W_SEKUNDZIE, "day": 86400 * MIKROSEKUND_W_SEKUNDZIE, "days": 86400 * MIKROSEKUND_W_SEKUNDZIE,
+    "w": 604800 * MIKROSEKUND_W_SEKUNDZIE, "week": 604800 * MIKROSEKUND_W_SEKUNDZIE, "weeks": 604800 * MIKROSEKUND_W_SEKUNDZIE,
 }
-WZOR_CZASU_SYSTEMD = re.compile(r"^(?:\s*\d+\s*[a-z]*)+\s*\Z")
-WZOR_SKLADNIKA_CZASU = re.compile(r"(\d+)\s*([a-z]*)")
+# Jeden składnik: liczba, opcjonalne odstępy i jednostka. Składniki są czytane po kolei, każdy znak raz (bez zagnieżdżonych powtórzeń w wyrażeniu),
+# więc długi albo zły zapis nie zawiesza sprawdzania. Liczba dłuższa niż 9 cyfr to błąd (limit odpowiedzi w sekundach nie potrzebuje więcej).
+WZOR_SKLADNIKA_CZASU = re.compile(r"\s*(\d+)\s*([a-z]*)")
+MAKS_CYFR_LICZBY_CZASU = 9
 KOMUNIKAT_LIMITU_CZASU = "Limit czasu `RuntimeMaxSec` w pliku miejsca musi być liczbą sekund albo wartością z jednostką (np. `15min`)."
 
 
 def sekundy_z_czasu_systemd(wartosc: str) -> int | None:
-    """Liczba pełnych sekund z czasu w składni systemd; `None`, gdy zapis jest nieznany (także `infinity`, które dla limitu odpowiedzi nie ma sensu)."""
-    if not WZOR_CZASU_SYSTEMD.match(wartosc):
+    """Liczba pełnych sekund z czasu w składni systemd; `None`, gdy zapis jest nieznany (także `infinity`, które dla limitu odpowiedzi nie ma sensu).
+    Sama liczba to sekundy; przy kilku składnikach każdy musi mieć jednostkę (`1h 30min`, `1h30min`)."""
+    skladniki: list[tuple[str, str]] = []
+    pozycja = 0
+    while (dopasowanie := WZOR_SKLADNIKA_CZASU.match(wartosc, pozycja)) is not None:
+        skladniki.append((dopasowanie.group(1), dopasowanie.group(2)))
+        pozycja = dopasowanie.end()
+    if not skladniki or wartosc[pozycja:].strip():
         return None
-    suma = 0.0
-    for liczba, jednostka in WZOR_SKLADNIKA_CZASU.findall(wartosc):
-        if jednostka not in JEDNOSTKI_CZASU_S:
+    if len(skladniki) == 1 and not skladniki[0][1]:
+        skladniki = [(skladniki[0][0], "s")]
+    mikrosekundy = 0
+    for liczba, jednostka in skladniki:
+        if len(liczba) > MAKS_CYFR_LICZBY_CZASU or jednostka not in JEDNOSTKI_CZASU_US:
             return None
-        suma += int(liczba) * JEDNOSTKI_CZASU_S[jednostka]
-    return int(suma)
+        mikrosekundy += int(liczba) * JEDNOSTKI_CZASU_US[jednostka]
+    return mikrosekundy // MIKROSEKUND_W_SEKUNDZIE
 
 
 class BladMiejsca(Exception):

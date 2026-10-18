@@ -7,6 +7,7 @@ import os
 import pwd
 import re
 import shlex
+import signal
 import stat
 import subprocess
 import tempfile
@@ -1932,13 +1933,14 @@ class TestLimituCzasuMiejsca(unittest.TestCase):
         return dane
 
     def test_sekundy_minuty_godziny_i_milisekundy_sa_przeliczane_na_sekundy_bez_zapasu(self) -> None:
-        for wartosc, oczekiwany in (("930", 900), ("15min", 870), ("1h", 3570), ("900000ms", 870), ("1h 30min", 5370), ("30s", 0), ("2 min", 90)):
+        for wartosc, oczekiwany in (("930", 900), ("15min", 870), ("1h", 3570), ("900000ms", 870), ("1h 30min", 5370), ("1h30min", 5370), ("30s", 0), ("2 min", 90)):
             with self.subTest(wartosc=wartosc):
                 self.assertEqual(asystent_miejsce.z_danych(self.polecenie(wartosc), "diagnostic/asystent").limit_czasu_s, oczekiwany)
         self.assertEqual(asystent_miejsce.sekundy_z_czasu_systemd("1h 30min"), 5400)
+        self.assertEqual(asystent_miejsce.sekundy_z_czasu_systemd("1500ms"), 1, "milisekundy są liczone dokładnie, bez błędu zaokrąglenia")
 
     def test_nieznany_zapis_limitu_to_czytelny_blad_miejsca(self) -> None:
-        for wartosc in ("15 minut", "dużo", "infinity", "-5", "1,5h", ""):
+        for wartosc in ("15 minut", "dużo", "infinity", "-5", "1,5h", "", "15 30", "1" * 10):
             with self.subTest(wartosc=wartosc), self.assertRaises(asystent_miejsce.BladMiejsca) as blad:
                 asystent_miejsce.z_danych(self.polecenie(wartosc), "diagnostic/asystent")
             self.assertEqual(blad.exception.komunikat, "Limit czasu `RuntimeMaxSec` w pliku miejsca musi być liczbą sekund albo wartością z jednostką (np. `15min`).")
@@ -1946,6 +1948,21 @@ class TestLimituCzasuMiejsca(unittest.TestCase):
         bez_limitu = self.polecenie("930")
         bez_limitu["jednostka"] = [f"User={KONTO_ASYSTENTA}"]
         self.assertIsNone(asystent_miejsce.z_danych(bez_limitu, "diagnostic/asystent").limit_czasu_s)
+
+    def test_dlugi_zly_zapis_limitu_nie_zawiesza_sprawdzania(self) -> None:
+        # Wyrażenie z zagnieżdżonymi powtórzeniami potrzebowało na takim zapisie czasu rosnącego dwukrotnie z każdą cyfrą (zapis z pliku miejsca
+        # sprawdza się przy każdym pytaniu). Alarm przerywa test, gdyby sprawdzanie wróciło do takiego wyrażenia, zamiast zawiesić cały przebieg.
+        def przerwij(*_: Any) -> None:
+            raise TimeoutError("zapis limitu jest sprawdzany zbyt długo")
+
+        poprzedni = signal.signal(signal.SIGALRM, przerwij)
+        signal.setitimer(signal.ITIMER_REAL, 5.0)
+        try:
+            for wartosc in ("1" * 60 + "!", "1" * 100_000 + "!", "1 " * 50_000 + "x", "9" * 5000):
+                self.assertIsNone(asystent_miejsce.sekundy_z_czasu_systemd(wartosc))
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, poprzedni)
 
 
 class TestWzoruWlasciwosciMiejsca(unittest.TestCase):
