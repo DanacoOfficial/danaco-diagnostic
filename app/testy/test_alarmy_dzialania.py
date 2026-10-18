@@ -27,6 +27,7 @@ from .test_alarmy import GIB, stan_zdrowy
 TERAZ = 1_791_300_000.0
 ID_DYSKU = "dysk:/danaco-nexus:krytyczny"
 ID_KOPII = "kopie:brak:krytyczny"
+MALY_LIMIT_MINIONYCH = 30
 WARSZAWA = ZoneInfo("Europe/Warsaw")
 
 
@@ -369,25 +370,30 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.zbierz(stan_zdrowy(), TERAZ - 600 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
         self.assertEqual([w["id"] for w in self.odczyt()["wpisy"]], [ID_DYSKU, "dysk:/danaco-nexus:ostrzezenie"])
 
-    def test_najwyzej_pol_tysiaca_minionych(self) -> None:
-        historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU)
-        for numer in range(historia_alarmow.MAKS_MINIONYCH + 20):
+    def test_limit_minionych_w_programie_to_pol_tysiaca(self) -> None:
+        self.assertEqual(historia_alarmow.MAKS_MINIONYCH, 500)
+        self.assertEqual(historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU).maks_minionych, 500)
+
+    def test_najwyzej_limit_minionych(self) -> None:
+        # Mały limit przez parametr: ta sama logika przycinania bez pół tysiąca alarmów na test (A03-36).
+        historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU, maks_minionych=MALY_LIMIT_MINIONYCH)
+        for numer in range(MALY_LIMIT_MINIONYCH + 20):
             alarm = {"id": f"strony:cel{numer}:krytyczny", "poziom": "krytyczny", "obszar": "strony", "tekst": "Strona nie odpowiada.", "od": iso(TERAZ + numer)}
             historia.aktualizuj([alarm], TERAZ + numer)
             historia.aktualizuj([], TERAZ + numer + 1)
             historia.aktualizuj([], TERAZ + numer + 1 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
-        self.assertEqual(len(historia.minione), historia_alarmow.MAKS_MINIONYCH)
-        self.assertEqual(historia.minione[-1]["id"], f"strony:cel{historia_alarmow.MAKS_MINIONYCH + 19}:krytyczny")
+        self.assertEqual(len(historia.minione), MALY_LIMIT_MINIONYCH)
+        self.assertEqual(historia.minione[-1]["id"], f"strony:cel{MALY_LIMIT_MINIONYCH + 19}:krytyczny")
 
     def test_informacje_nie_wypychaja_z_historii_alarmow_krytycznych(self) -> None:
-        historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU)
-        poziomy = ["krytyczny"] * 5 + ["informacja"] * (historia_alarmow.MAKS_MINIONYCH + 20)
+        historia = historia_alarmow.HistoriaAlarmow(self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU, maks_minionych=MALY_LIMIT_MINIONYCH)
+        poziomy = ["krytyczny"] * 5 + ["informacja"] * (MALY_LIMIT_MINIONYCH + 20)
         for numer, poziom in enumerate(poziomy):
             alarm = {"id": f"proces:zapomniane-{numer}:{poziom}", "poziom": poziom, "obszar": "proces", "tekst": "Proces działa bez opiekuna.", "od": iso(TERAZ + numer)}
             historia.aktualizuj([alarm], TERAZ + numer)
             historia.aktualizuj([], TERAZ + numer + 1)
             historia.aktualizuj([], TERAZ + numer + 1 + historia_alarmow.KARENCJA_ZAKONCZENIA_S)
-        self.assertEqual(len(historia.minione), historia_alarmow.MAKS_MINIONYCH)
+        self.assertEqual(len(historia.minione), MALY_LIMIT_MINIONYCH)
         self.assertEqual(sum(1 for w in historia.minione if w["poziom"] == "krytyczny"), 5)
         self.assertEqual([w["do"] for w in historia.minione], sorted(w["do"] for w in historia.minione))
 

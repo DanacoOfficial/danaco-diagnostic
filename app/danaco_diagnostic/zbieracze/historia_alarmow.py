@@ -34,8 +34,11 @@ def _wpis_poprawny(wpis: Any) -> bool:
 
 
 class HistoriaAlarmow:
-    def __init__(self, plik: Path) -> None:
+    """Plik historii alarmów serwera; `maks_minionych` to limit minionych wpisów (`MAKS_MINIONYCH`, mniejszy w testach — A03-36)."""
+
+    def __init__(self, plik: Path, maks_minionych: int = MAKS_MINIONYCH) -> None:
         self.plik = plik
+        self.maks_minionych = maks_minionych
         self.aktywne: dict[str, dict[str, Any]] = {}
         self.minione: list[dict[str, Any]] = []
         self._wczytaj()
@@ -80,7 +83,7 @@ class HistoriaAlarmow:
                 zmiana = True
         granica = teraz_unix - MAKS_WIEK_MINIONYCH_S
         wazne = sorted((w for w in self.minione if (unix_z_iso(w["do"]) or 0.0) >= granica), key=lambda w: (WAGA_POZIOMU.get(w["poziom"], 0), w["do"]))
-        przyciete = sorted(wazne[-MAKS_MINIONYCH:], key=lambda w: w["do"])
+        przyciete = sorted(wazne[-self.maks_minionych:], key=lambda w: w["do"])
         if len(przyciete) != len(self.minione):
             self.minione, zmiana = przyciete, True
         return zmiana
