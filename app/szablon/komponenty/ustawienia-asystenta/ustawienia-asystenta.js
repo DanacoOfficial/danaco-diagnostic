@@ -858,7 +858,7 @@ async function ustawieniaAsystentaKontrolePrzegladarki() {
     window.isSecureContext ? null : "Otwórz panel pod adresem https://diagnostyka.danaco-group.pl.");
   const api = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   dodaj("api", "Dostęp do mikrofonu w przeglądarce", api && typeof MediaRecorder !== "undefined" ? "ok" : "blad",
-    api ? (typeof MediaRecorder !== "undefined" ? "Przeglądarka umie nagrywać dźwięk." : "Przeglądarka nie umie nagrywać dźwięku (przeglądarka nie udostępnia nagrywania).") : "Przeglądarka nie udostępnia mikrofonu tej stronie.",
+    api ? (typeof MediaRecorder !== "undefined" ? "Przeglądarka umie nagrywać dźwięk." : "Przeglądarka nie udostępnia nagrywania dźwięku.") : "Przeglądarka nie udostępnia mikrofonu tej stronie.",
     api && typeof MediaRecorder !== "undefined" ? null : "Użyj aktualnej przeglądarki Chrome, Edge albo Safari.");
   let zgoda = null;
   try { zgoda = navigator.permissions ? (await navigator.permissions.query({ name: "microphone" })).state : null; } catch (_) { zgoda = null; }
