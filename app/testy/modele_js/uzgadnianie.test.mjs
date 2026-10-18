@@ -148,9 +148,12 @@ test("pole wyboru (checkbox) i pole wieloliniowe są uzgadniane", () => {
   assert.equal(k.querySelector("textarea").value, "nowy");
 });
 
-test("klucz `odwolanieOpisu` (i dawny `opisRef`) ustawia atrybut odwołania do katalogu opisów", () => {
-  assert.equal(h("th", { odwolanieOpisu: "kolumny.procesy.pid" }).getAttribute("data-opis-ref"), "kolumny.procesy.pid");
-  assert.equal(h("th", { opisRef: "kolumny.procesy.pid" }).getAttribute("data-opis-ref"), "kolumny.procesy.pid");
+test("klucz `odwolanieOpisu` (i dawny `opisRef`) ustawia atrybut `data-opis-odwolanie`, a dawny `data-opis-ref` zostaje jako alias", () => {
+  for (const klucz of ["odwolanieOpisu", "opisRef"]) {
+    const el = h("th", { [klucz]: "kolumny.procesy.pid" });
+    assert.equal(el.getAttribute("data-opis-odwolanie"), "kolumny.procesy.pid");
+    assert.equal(el.getAttribute("data-opis-ref"), "kolumny.procesy.pid");
+  }
 });
 
 test("dawne klucze `role`, `class`, `aria-label` działają, a po włączeniu ostrzeżeń trafiają do konsoli", () => {

@@ -4,7 +4,7 @@ import { app } from "../../wspolne/stale.js";
 const WYKLUCZENIA_PRZEGLADANIA = "table[data-siatka], button, summary, input, a[href], [data-wstega], [data-wykres]";
 
 function opisowaneWKontenerze(kontener) {
-  return Array.from(kontener.querySelectorAll("[data-opis],[data-opis-ref]")).filter((el) => el !== kontener && !el.closest(WYKLUCZENIA_PRZEGLADANIA) && el.closest("[data-przegladanie]") === kontener);
+  return Array.from(kontener.querySelectorAll("[data-opis],[data-opis-odwolanie]")).filter((el) => el !== kontener && !el.closest(WYKLUCZENIA_PRZEGLADANIA) && el.closest("[data-przegladanie]") === kontener);
 }
 
 export function normalizujPrzegladanie(korzen) {
@@ -20,7 +20,7 @@ export function normalizujPrzegladanie(korzen) {
 document.addEventListener("keydown", (e) => {
   if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"].includes(e.key)) return;
   const cel = e.target;
-  if (!cel || !cel.closest || !(cel.hasAttribute("data-opis") || cel.hasAttribute("data-opis-ref"))) return;
+  if (!cel || !cel.closest || !(cel.hasAttribute("data-opis") || cel.hasAttribute("data-opis-odwolanie"))) return;
   const kontener = cel.closest("[data-przegladanie]");
   if (!kontener || cel === kontener || cel.closest(WYKLUCZENIA_PRZEGLADANIA)) return;
   const lista = opisowaneWKontenerze(kontener);
@@ -41,7 +41,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("focusin", (e) => {
   const cel = e.target;
   const kontener = cel && cel.closest ? cel.closest("[data-przegladanie]") : null;
-  if (!kontener || cel === kontener || !(cel.hasAttribute("data-opis") || cel.hasAttribute("data-opis-ref")) || cel.closest(WYKLUCZENIA_PRZEGLADANIA)) return;
+  if (!kontener || cel === kontener || !(cel.hasAttribute("data-opis") || cel.hasAttribute("data-opis-odwolanie")) || cel.closest(WYKLUCZENIA_PRZEGLADANIA)) return;
   const lista = opisowaneWKontenerze(kontener);
   const i = lista.indexOf(cel);
   if (i < 0) return;

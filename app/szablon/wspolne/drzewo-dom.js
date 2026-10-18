@@ -17,9 +17,9 @@ function ustawAtrybuty(el, atr) {
     switch (klucz) {
       case "klasa": el.setAttribute("class", Array.isArray(v) ? v.filter(Boolean).join(" ") : v); break;
       case "opis": el.setAttribute("data-opis", v); break;
-      // Odwołanie do katalogu opisów (`OPISY`); `opisRef` to dawna nazwa klucza (alias do fali 3). Atrybut zostaje `data-opis-ref`, bo szukają go
-      // scenariusze przeglądarkowe — zmiana jego nazwy na `data-opis-odwolanie` idzie razem z nimi.
-      case "odwolanieOpisu": case "opisRef": el.setAttribute("data-opis-ref", v); break;
+      // Odwołanie do katalogu opisów (`OPISY`); `opisRef` to dawna nazwa klucza, a `data-opis-ref` dawna nazwa atrybutu (aliasy do fali 3):
+      // atrybut w dawnej postaci czytają jeszcze scenariusze przeglądarkowe, które zmienia właściciel testów.
+      case "odwolanieOpisu": case "opisRef": el.setAttribute("data-opis-odwolanie", v); el.setAttribute("data-opis-ref", v); break;
       case "klucz": el.setAttribute("data-klucz", v); break;
       case "rola": el.setAttribute("role", v); break;
       case "etykieta": el.setAttribute("aria-label", v); break;

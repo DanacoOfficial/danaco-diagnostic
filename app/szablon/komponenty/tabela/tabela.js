@@ -106,8 +106,9 @@ function opisKomorki(td) {
     .filter((el) => !el.closest("button, a[href], input"))
     .map((el) => el.getAttribute("data-opis"));
   if (!wewnetrzne.length) return td;
-  const wlasny = td.hasAttribute("data-opis") ? td.getAttribute("data-opis") : opisZRejestru(td.getAttribute("data-opis-ref"));
+  const wlasny = td.hasAttribute("data-opis") ? td.getAttribute("data-opis") : opisZRejestru(td.getAttribute("data-opis-odwolanie"));
   td.setAttribute("data-opis", Array.from(new Set(wlasny ? wewnetrzne.concat(wlasny) : wewnetrzne)).join("\n"));
+  td.removeAttribute("data-opis-odwolanie");
   td.removeAttribute("data-opis-ref");
   return td;
 }
