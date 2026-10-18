@@ -1,19 +1,25 @@
-"""Opcja `--serwer-akcji` instalatora w trybie próbnym (`--korzen`): serwer naprawczy zadany z zewnątrz trafia tylko do nowo tworzonych ustawień."""
+"""Opcja `--serwer-akcji` instalatora w trybie próbnym (`--korzen`): serwer naprawczy (w ustawieniach `serwer_akcji`) zadany z zewnątrz
+trafia tylko do nowo tworzonych ustawień; pola nowej wersji w sekcji asystenta trafiają do istniejących ustawień. Instalator kopiuje
+program `rsync`, bez niego testy są pominięte."""
 
 import json
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
 
 from .podstawa import PrzypadekZKatalogiem
+from .test_instalator_uklad import BRAK_RSYNC, szkielet_serwera
 
 APLIKACJA = Path(__file__).resolve().parents[1]
 KATALOG_KONFIGURACJI = APLIKACJA.parent / "diagnostic-config"
 
 
+@unittest.skipUnless(shutil.which("rsync"), BRAK_RSYNC)
 class TestOpcjiSerwerAkcjiInstalatora(PrzypadekZKatalogiem):
     def zainstaluj(self, *dodatkowe: str, serwer: str = "nowy-serwer") -> dict:
         korzen = self.katalog / "korzen"
+        szkielet_serwera(korzen)
         wynik = subprocess.run(
             [str(APLIKACJA / "danaco-diagnostic-zainstaluj"), "--korzen", str(korzen), "--serwer", serwer, "--wyjscie", str(korzen / "wyjscie"),
              "--wersja", "probna", *dodatkowe],
