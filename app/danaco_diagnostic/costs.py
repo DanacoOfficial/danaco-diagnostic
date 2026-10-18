@@ -343,7 +343,7 @@ class Agregator:
 
 # --- agenci w tle, konta modelu, sprawy ---------------------------------------------------------------------------------
 
-def background_agents(korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KONTA_TRANSKRYPTOW, teraz: float | None = None) -> list[dict[str, Any]]:
+def agenci_w_tle(korzen: Path = KORZEN_SERWERA, konta: tuple[str, ...] = KONTA_TRANSKRYPTOW, teraz: float | None = None) -> list[dict[str, Any]]:
     """Agenci w tle z `agent.json` (koszt ostatniego wyniku Code CLI, budżet, stan); tylko zmienieni w ciągu ostatnich 30 dni."""
     od = (time.time() if teraz is None else teraz) - 30 * 86400
     wynik: list[dict[str, Any]] = []
@@ -504,7 +504,7 @@ def agreguj(dane: Path, cennik: dict[str, Any], korzen: Path = KORZEN_SERWERA, k
         _przetworz_transkrypty(agregator, korzen, konta)
     agregator.przytnij(teraz)
     sesje, dni = agregator.migawka()
-    agenci = background_agents(korzen, konta, teraz)
+    agenci = agenci_w_tle(korzen, konta, teraz)
     lista = sorted(({"id": k, **{p: v for p, v in s.items()}} for k, s in sesje.items()), key=lambda s: s.get("ostatni") or "", reverse=True)[:MAKS_SESJI_W_WYNIKU]
     for s in lista:
         s["usd"], s["sub_usd"] = round(s["usd"], 4), round(s["sub_usd"], 4)

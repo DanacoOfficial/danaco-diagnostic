@@ -27,28 +27,30 @@ from .opis_akcji import OpisAkcji
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
-REVEAL = "model-account-reveal"
-SET = "model-account-token-set"
-CHECK = "model-account-check"
-OAUTH_START = "model-account-oauth-start"
-OAUTH_FINISH = "model-account-oauth-finish"
-AKCJE = (REVEAL, SET, CHECK, OAUTH_START, OAUTH_FINISH)
-WYMAGAJA_HASLA = (REVEAL, SET, OAUTH_FINISH)
+ODSLON = "model-account-reveal"
+USTAW = "model-account-token-set"
+SPRAWDZ = "model-account-check"
+OAUTH_POCZATEK = "model-account-oauth-start"
+OAUTH_KONIEC = "model-account-oauth-finish"
+AKCJE = (ODSLON, USTAW, SPRAWDZ, OAUTH_POCZATEK, OAUTH_KONIEC)
+WYMAGAJA_HASLA = (ODSLON, USTAW, OAUTH_KONIEC)
 #: Akcje wykonywane wyłącznie w panelu serwera strony (hasło sprawdza tylko on, a przebieg OAuth żyje w jego pamięci).
-LOKALNE = (*WYMAGAJA_HASLA, OAUTH_START)
+LOKALNE = (*WYMAGAJA_HASLA, OAUTH_POCZATEK)
+SET = USTAW  # alias do fali 3 (`akcje_zarzadzania.py`, W04)
+OAUTH_FINISH = OAUTH_KONIEC  # alias do fali 3 (`akcje_zarzadzania.py`, W04)
 MAKS_KOPII_W_RAPORCIE = 40
 
 
 def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
-    if akcja == CHECK:
+    if akcja == SPRAWDZ:
         if cel not in (None, {}):
             raise BladAkcji("zle-zadanie", "Pomiar kont nie przyjmuje celu.")
         return {}
-    wymagane = {"konto", "przebieg"} if akcja == OAUTH_FINISH else {"konto"}
+    wymagane = {"konto", "przebieg"} if akcja == OAUTH_KONIEC else {"konto"}
     if not isinstance(cel, dict) or set(cel) != wymagane:
-        raise BladAkcji("zle-zadanie", "Żądanie musi wskazać konto modelu (account-N)" + (" i przebieg logowania." if akcja == OAUTH_FINISH else "."))
+        raise BladAkcji("zle-zadanie", "Żądanie musi wskazać konto modelu (account-N)" + (" i przebieg logowania." if akcja == OAUTH_KONIEC else "."))
     config_accounts.numer_konta(cel["konto"])
-    if akcja == OAUTH_FINISH:
+    if akcja == OAUTH_KONIEC:
         return {"konto": cel["konto"], "przebieg": config_accounts_oauth.waliduj_identyfikator(cel["przebieg"])}
     return {"konto": cel["konto"]}
 
@@ -59,7 +61,7 @@ def wymaga_hasla(ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> boo
 
 
 def waliduj_sekret(cel: dict[str, Any], sekret: Any) -> str:
-    return config_accounts.validate_token_secret(cel, sekret)
+    return config_accounts.sprawdz_sekret_tokenu(cel, sekret)
 
 
 def waliduj_kod_logowania(cel: dict[str, Any], sekret: Any) -> str:
@@ -68,16 +70,15 @@ def waliduj_kod_logowania(cel: dict[str, Any], sekret: Any) -> str:
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
-    del k
     serwer = ustawienia.serwer
-    if akcja == CHECK:
+    if akcja == SPRAWDZ:
         return OpisAkcji(
             f"Zmierzyć teraz wszystkie konta modelu na serwerze {serwer}?",
             ["Program pomiaru wyśle po jednym minimalnym zapytaniu na każde konto i zapisze nowy stan (zużycie 5 h i tygodnia, odnowienia, organizacje)."],
             "niskie", "pomiar zużywa ułamek limitu każdego konta i niczego nie zmienia w tokenach ani regułach.", "tak", "Nie wymaga cofania.",
             [("Serwer", serwer), ("Jednostka", "danaco-model-accounts.service")])
     konto = cel["konto"]
-    if akcja == OAUTH_START:
+    if akcja == OAUTH_POCZATEK:
         return OpisAkcji(
             f"Rozpocząć logowanie po nowy token konta {konto}?",
             ["Panel przygotuje adres logowania Anthropic (PKCE) i pokaże go w oknie; zaloguj się na koncie, którego token wymieniasz, i skopiuj kod ze strony po zalogowaniu.",
@@ -85,8 +86,8 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              f"Logowanie jest ważne {config_accounts_oauth.CZAS_PRZEBIEGU_S // 60} minut i działa jednorazowo."],
             "niskie", "adres logowania nie jest sekretem, a weryfikator zostaje w pamięci panelu.", "tak", "Nie wymaga cofania: niedokończone logowanie wygasa samo.",
             [("Konto", konto), ("Serwer", serwer)])
-    if akcja == OAUTH_FINISH:
-        config_accounts_oauth.sprawdz_przebieg(cel["przebieg"], konto)
+    if akcja == OAUTH_KONIEC:
+        config_accounts_oauth.sprawdz_przebieg(cel["przebieg"], konto, k.teraz_unix())
         return OpisAkcji(
             f"Wymienić kod na nowy token konta {konto} i zapisać go na obu serwerach?",
             ["Pomocnik wymieni kod na token długoterminowy (ważny rok), sprawdzi go jednym zapytaniem do API i dopiero wtedy zapisze: token odrzucony nie zostanie zapisany.",
@@ -95,7 +96,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
             "wysokie", "błędny albo cudzy token odetnie to konto od pracy, a restart asystenta Lex chwilowo przerwie jego usługę.", "czesciowo",
             "Poprzedniego tokenu panel nie przechowuje: przywraca się go, zapisując go ponownie (przycisk „Nowy token”).",
             [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:admin 0640) i kopie z rejestru konsumentów")], wymaga_hasla=True)
-    if akcja == REVEAL:
+    if akcja == ODSLON:
         return OpisAkcji(
             f"Pokazać pełny token konta {konto}?",
             ["Token pojawi się w oknie strony z przyciskiem kopiowania i zniknie po zamknięciu okna albo po minucie.",
@@ -121,39 +122,39 @@ def _blad_pomocnika(kod: int, komunikat: str, co: str) -> BladAkcji:
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     serwer = ustawienia.serwer
-    if akcja == CHECK:
-        kod, _, komunikat = config_accounts.helper(["check"])
+    if akcja == SPRAWDZ:
+        kod, _, komunikat = config_accounts.pomocnik(["check"])
         if kod != 0:
             raise _blad_pomocnika(kod, komunikat, "Pomiar kont się nie udał")
         return {"komunikat": f"Konta modelu na serwerze {serwer} zostały zmierzone.", "szczegoly": {"serwer": serwer}}
     konto = cel["konto"]
     numer = config_accounts.numer_konta(konto)
-    if akcja == REVEAL:
-        kod, wyjscie, komunikat = config_accounts.helper(["reveal", numer])
+    if akcja == ODSLON:
+        kod, wyjscie, komunikat = config_accounts.pomocnik(["reveal", numer])
         token = wyjscie.decode("ascii", "replace").strip()
         if kod != 0 or not token:
             raise _blad_pomocnika(kod, komunikat, f"Nie udało się odczytać tokenu konta {konto}")
-        opis = config_accounts.mask(token)
-        return {"komunikat": f"Token konta {konto} odsłonięty ({config_accounts.mask_text(opis)}).", "szczegoly": {"konto": konto, "serwer": serwer},
+        opis = config_accounts.zamaskuj(token)
+        return {"komunikat": f"Token konta {konto} odsłonięty ({config_accounts.zamaskuj_tekst(opis)}).", "szczegoly": {"konto": konto, "serwer": serwer},
                 "token": token}
-    if akcja == OAUTH_START:
-        przebieg = config_accounts_oauth.rozpocznij_przebieg(konto)
+    if akcja == OAUTH_POCZATEK:
+        przebieg = config_accounts_oauth.rozpocznij_przebieg(konto, k.teraz_unix())
         return {"komunikat": f"Rozpoczęto logowanie po nowy token konta {konto}.", "szczegoly": {"konto": konto, "serwer": serwer, "wygasa_s": przebieg["wygasa_s"]}, **przebieg}
     sekret = k.sekret_zadania
     if sekret is None:
-        raise BladAkcji("zle-zadanie", "Brakuje kodu logowania." if akcja == OAUTH_FINISH else "Brakuje nowego tokenu konta.")
-    if akcja == OAUTH_FINISH:
-        wejscie = json.dumps(config_accounts_oauth.dane_do_pomocnika(cel["przebieg"], konto, sekret)).encode("ascii")
-        kod, wyjscie, komunikat = config_accounts.helper(["oauth-finish", numer], wejscie)
+        raise BladAkcji("zle-zadanie", "Brakuje kodu logowania." if akcja == OAUTH_KONIEC else "Brakuje nowego tokenu konta.")
+    if akcja == OAUTH_KONIEC:
+        wejscie = json.dumps(config_accounts_oauth.dane_do_pomocnika(cel["przebieg"], konto, sekret, k.teraz_unix())).encode("ascii")
+        kod, wyjscie, komunikat = config_accounts.pomocnik(["oauth-finish", numer], wejscie)
     else:
-        kod, wyjscie, komunikat = config_accounts.helper(["set", numer, "--verify", "--propagate"], (sekret + "\n").encode("ascii"))
+        kod, wyjscie, komunikat = config_accounts.pomocnik(["set", numer, "--verify", "--propagate"], (sekret + "\n").encode("ascii"))
     if kod != 0:
         raise _blad_pomocnika(kod, komunikat.replace(sekret, "…"), f"Nowy token konta {konto} nie został zapisany")
     try:
         dane = json.loads(wyjscie)
     except ValueError:
         dane = {}
-    return _wynik_zapisu(konto, serwer, dane, sekret if akcja == SET else None)
+    return _wynik_zapisu(konto, serwer, dane, sekret if akcja == USTAW else None)
 
 
 def _kopie_raportu(dane: dict[str, Any]) -> list[dict[str, str]]:
@@ -175,8 +176,8 @@ def _wynik_zapisu(konto: str, serwer: str, dane: dict[str, Any], token: str | No
     zle = [k for k in kopie if _kopia_zla(k)]
     status_lustra = str(lustro.get("status", "")) or "brak"
     kompletnie = bool(dane.get("complete")) and not zle and status_lustra == "ok"
-    maska = dane.get("mask") if isinstance(dane.get("mask"), dict) else (config_accounts.mask(token) if token else {})
-    opis = config_accounts.mask_text({"prefix": maska.get("prefix", ""), "last4": maska.get("last4", ""), "length": maska.get("length", 0)} if maska else None)
+    maska = dane.get("mask") if isinstance(dane.get("mask"), dict) else (config_accounts.zamaskuj(token) if token else {})
+    opis = config_accounts.zamaskuj_tekst({"prefix": maska.get("prefix", ""), "last4": maska.get("last4", ""), "length": maska.get("length", 0)} if maska else None)
     czesci = [f"Nowy token konta {konto} zapisany ({opis}; kontrola API: HTTP {kontrola.get('http', '—')}); zapisane kopie: {zapisane} z {len(kopie)}"]
     if status_lustra != "ok":
         czesci.append(f"drugi serwer: {status_lustra}" + (f" ({config_accounts._bez_tokenow(str(lustro.get('message', ''))[:200])})" if lustro.get("message") else ""))

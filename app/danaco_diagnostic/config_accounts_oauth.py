@@ -42,8 +42,6 @@ class Przebieg:
 
 _PRZEBIEGI: dict[str, Przebieg] = {}
 _BLOKADA = threading.Lock()
-#: Zegar podmieniany w testach.
-TERAZ = time.time
 
 
 def _skrot_s256(weryfikator: str) -> str:
@@ -61,11 +59,11 @@ def _wygas_stare(teraz: float) -> None:
         del _PRZEBIEGI[klucz]
 
 
-def rozpocznij_przebieg(konto: str) -> dict[str, object]:
+def rozpocznij_przebieg(konto: str, teraz: float | None = None) -> dict[str, object]:
     """Nowy przebieg logowania dla konta: (identyfikator, adres do otwarcia, czas życia). Poprzedni niedokończony przebieg tego konta jest zastępowany."""
     weryfikator = secrets.token_urlsafe(48)
     stan = secrets.token_urlsafe(32)
-    przebieg = Przebieg(secrets.token_urlsafe(12), konto, weryfikator, stan, TERAZ())
+    przebieg = Przebieg(secrets.token_urlsafe(12), konto, weryfikator, stan, time.time() if teraz is None else teraz)
     with _BLOKADA:
         _wygas_stare(przebieg.utworzono)
         for klucz in [k for k, p in _PRZEBIEGI.items() if p.konto == konto]:
@@ -76,10 +74,10 @@ def rozpocznij_przebieg(konto: str) -> dict[str, object]:
     return {"przebieg": przebieg.identyfikator, "adres": adres_autoryzacji(_skrot_s256(weryfikator), stan), "wygasa_s": CZAS_PRZEBIEGU_S}
 
 
-def sprawdz_przebieg(identyfikator: str, konto: str) -> None:
+def sprawdz_przebieg(identyfikator: str, konto: str, teraz: float | None = None) -> None:
     """Czy przebieg istnieje, nie wygasł i dotyczy tego konta (bez zużywania)."""
     with _BLOKADA:
-        _wygas_stare(TERAZ())
+        _wygas_stare(time.time() if teraz is None else teraz)
         przebieg = _PRZEBIEGI.get(identyfikator)
     if przebieg is None:
         raise BladAkcji("przebieg-wygasl", "To logowanie wygasło albo nie istnieje. Rozpocznij logowanie od nowa.")
@@ -87,9 +85,9 @@ def sprawdz_przebieg(identyfikator: str, konto: str) -> None:
         raise BladAkcji("zle-zadanie", "Logowanie dotyczy innego konta modelu.")
 
 
-def zuzyj_przebieg(identyfikator: str, konto: str) -> Przebieg:
+def zuzyj_przebieg(identyfikator: str, konto: str, teraz: float | None = None) -> Przebieg:
     """Przebieg jest jednorazowy: kod autoryzacji też, więc po próbie wymiany logowanie trzeba zacząć od nowa."""
-    sprawdz_przebieg(identyfikator, konto)
+    sprawdz_przebieg(identyfikator, konto, teraz)
     with _BLOKADA:
         przebieg = _PRZEBIEGI.pop(identyfikator, None)
     if przebieg is None:
@@ -117,7 +115,7 @@ def waliduj_kod(sekret: object) -> str:
     return tekst
 
 
-def dane_do_pomocnika(identyfikator: str, konto: str, kod: str) -> dict[str, str]:
+def dane_do_pomocnika(identyfikator: str, konto: str, kod: str, teraz: float | None = None) -> dict[str, str]:
     """Zużywa przebieg i zwraca treść dla `oauth-finish` (kod, state oczekiwany, weryfikator)."""
-    przebieg = zuzyj_przebieg(identyfikator, konto)
+    przebieg = zuzyj_przebieg(identyfikator, konto, teraz)
     return {"code": kod, "state": przebieg.stan, "verifier": przebieg.weryfikator}

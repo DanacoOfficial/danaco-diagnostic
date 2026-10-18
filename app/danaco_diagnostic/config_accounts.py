@@ -58,7 +58,8 @@ POLA_ZADANIA = {"rodzaj", "baza", "autor", "order", "threshold", "max_state_age_
 Uruchamiacz = Callable[[list[str], bytes | None, float], tuple[int, bytes, bytes]]
 
 
-def _uruchom(argv: list[str], wejscie: bytes | None, limit_s: float) -> tuple[int, bytes, bytes]:
+def uruchom_pomocnika(argv: list[str], wejscie: bytes | None, limit_s: float) -> tuple[int, bytes, bytes]:
+    """Domyślne uruchomienie pomocnika roota (`subprocess`); funkcje niżej przyjmują uruchamiacz parametrem `uruchom`, więc testy podają atrapę bez sudo."""
     try:
         wynik = subprocess.run(argv, input=wejscie if wejscie is not None else b"", capture_output=True, timeout=limit_s, check=False)
     except subprocess.TimeoutExpired:
@@ -68,13 +69,9 @@ def _uruchom(argv: list[str], wejscie: bytes | None, limit_s: float) -> tuple[in
     return wynik.returncode, wynik.stdout, wynik.stderr
 
 
-#: Wywołanie pomocnika roota; testy podmieniają je atrapą (bez sudo i bez tokenów).
-URUCHOM: Uruchamiacz = _uruchom
-
-
-def helper(argumenty: list[str], wejscie: bytes | None = None) -> tuple[int, bytes, str]:
+def pomocnik(argumenty: list[str], wejscie: bytes | None = None, uruchom: Uruchamiacz | None = None) -> tuple[int, bytes, str]:
     """(kod, stdout, ostatni wiersz stderr) pomocnika `sudo -n danaco-official-accounts …`. Token nigdy nie jest argumentem."""
-    kod, wyjscie, bledy = URUCHOM([SUDO, "-n", POMOCNIK, *argumenty], wejscie, LIMIT_POMOCNIKA_S)
+    kod, wyjscie, bledy = (uruchom or uruchom_pomocnika)([SUDO, "-n", POMOCNIK, *argumenty], wejscie, LIMIT_POMOCNIKA_S)
     tekst = bledy.decode("utf-8", "replace").strip()
     return kod, wyjscie, _bez_tokenow(tekst.splitlines()[-1][:300]) if tekst else ""
 
@@ -86,13 +83,13 @@ def numer_konta(nazwa: Any) -> str:
     return dopasowanie.group(1)
 
 
-def mask(token: str) -> dict[str, Any]:
+def zamaskuj(token: str) -> dict[str, Any]:
     """Maska do pokazania bez hasła: prefiks rodzaju tokenu, 4 ostatnie znaki i długość (tak samo liczy pomocnik roota)."""
     prefiks = token[:13] if token.startswith(PREFIKSY) else token[:4]
     return {"prefix": prefiks, "last4": token[-4:] if len(token) >= 12 else "", "length": len(token)}
 
 
-def mask_text(opis: dict[str, Any] | None) -> str:
+def zamaskuj_tekst(opis: dict[str, Any] | None) -> str:
     if not opis or not opis.get("length"):
         return "brak tokenu"
     return f"{opis.get('prefix', '')}…{opis.get('last4', '')} ({opis['length']} znaków)"
@@ -108,12 +105,12 @@ def _bez_tokenow(tekst: str) -> str:
 POLA_METADANYCH = ("exists", "empty", "prefix", "last4", "length", "sha256_8", "format_ok", "modified", "mode", "error")
 
 
-def read_documents(u: Ustawienia) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+def wczytaj_dokumenty(u: Ustawienia) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     return z.czytaj_obiekt_json(u, PLIK_KONFIGURACJI), z.czytaj_obiekt_json(u, PLIK_REGUL), z.czytaj_obiekt_json(u, PLIK_ETYKIET)
 
 
-def _metadane_pomocnika() -> tuple[dict[str, dict[str, Any]], str | None]:
-    kod, wyjscie, blad = helper(["list"])
+def _metadane_pomocnika(uruchom: Uruchamiacz | None = None) -> tuple[dict[str, dict[str, Any]], str | None]:
+    kod, wyjscie, blad = pomocnik(["list"], uruchom=uruchom)
     if kod != 0:
         return {}, blad or f"Pomocnik kont modelu zakończył się kodem {kod}."
     try:
@@ -141,11 +138,11 @@ def _klucz(kolejnosc: list[str]) -> Callable[[str], int]:
     return lambda k: kolejnosc.index(k) if k in kolejnosc else len(kolejnosc)
 
 
-def read_accounts(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, cache: Path | None = None) -> dict[str, Any]:
-    konfig, reguly, etykiety = read_documents(u)
+def wczytaj_konta(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, cache: Path | None = None, uruchom: Uruchamiacz | None = None) -> dict[str, Any]:
+    konfig, reguly, etykiety = wczytaj_dokumenty(u)
     stan = costs.konta_modelu(costs.sciezka_stanu_kont(korzen_serwera))
     stan_kont = {k["id"]: k for k in stan.get("konta", [])}
-    metadane, blad_pomocnika = _metadane_pomocnika()
+    metadane, blad_pomocnika = _metadane_pomocnika(uruchom)
     agenci = _agenci_na_kontach(cache if cache is not None else orders.CACHE)
     kolejnosc = [str(k) for k in konfig.get("order") or sorted(stan_kont)]
     wylaczone, rezerwa = set(reguly.get("disabled") or []), set(reguly.get("reserved") or [])
@@ -156,7 +153,7 @@ def read_accounts(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, ca
         konta.append({
             "id": nazwa, "priorytet": pozycja, "etykieta": etykiety.get(nazwa) or "", "stan": s.get("stan"), "wolne": s.get("wolne", False),
             "util_5h": s.get("util_5h"), "util_7d": s.get("util_7d"), "reset_5h": s.get("reset_5h"), "reset_7d": s.get("reset_7d"), "sprawdzono": s.get("sprawdzono"),
-            "token": {k: m[k] for k in POLA_METADANYCH if k in m}, "maska": mask_text(m if m.get("exists") else None),
+            "token": {k: m[k] for k in POLA_METADANYCH if k in m}, "maska": zamaskuj_tekst(m if m.get("exists") else None),
             "organizacja": m.get("org"), "grupa_organizacji": m.get("org_group"), "ta_sama_organizacja": m.get("org_shared_with") or [],
             "agenci": agenci.get(nazwa, 0), "wylaczone": nazwa in wylaczone, "rezerwa": nazwa in rezerwa,
             "przypiete_sesje": sorted(s_ for s_, k in przypiete.items() if k == nazwa),
@@ -177,7 +174,7 @@ def read_accounts(u: Ustawienia, korzen_serwera: Path = costs.KORZEN_SERWERA, ca
 # --- walidacja i zmiana reguł --------------------------------------------------------------------------------------------------------
 
 
-def validate_rules(zadanie: dict[str, Any], kolejnosc: list[str]) -> dict[str, Any]:
+def sprawdz_reguly(zadanie: dict[str, Any], kolejnosc: list[str]) -> dict[str, Any]:
     """Nowe wartości z formularza sprawdzone schematem (te same zasady co `sprawdz_reguly` programu); błąd to odmowa z opisem pola."""
     obce = sorted(set(zadanie) - POLA_ZADANIA)
     if obce:
@@ -224,16 +221,16 @@ def _pokaz(wartosc: Any) -> Any:
     return wartosc
 
 
-def build_accounts(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmiana:
+def zbuduj_zmiane_kont(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmiana:
     """Zmiana dla potoku zapisu (`podglad-zasobu`, rodzaj `model-accounts`): `config.json`, `rules.json`, `labels.json` z różnicami pól."""
     del k
-    konfig, reguly, etykiety = read_documents(u)
+    konfig, reguly, etykiety = wczytaj_dokumenty(u)
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != z.wersja_plikow(u, list(PLIKI)):
         raise BladAkcji("cel-zmienil-sie", "Konfiguracja kont zmieniła się od chwili odczytu. Odśwież widok i powtórz zmianę.")
     kolejnosc = [str(x) for x in konfig.get("order") or []]
     if not kolejnosc:
         raise BladAkcji("cel-niedozwolony", f"{PLIK_KONFIGURACJI} nie ma listy order.")
-    nowe = validate_rules(zadanie, kolejnosc)
+    nowe = sprawdz_reguly(zadanie, kolejnosc)
     nowy_konfig, nowe_reguly, nowe_etykiety = json.loads(json.dumps(konfig)), json.loads(json.dumps(reguly)), json.loads(json.dumps(etykiety))
     roznice: list[dict[str, Any]] = []
 
@@ -275,7 +272,7 @@ def build_accounts(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> z.Zmi
     return z.Zmiana(RODZAJ, IDENTYFIKATOR, pliki, [], roznice, ryzyko, serwery=list(z.SERWERY), uwagi=uwagi)
 
 
-def validate_token_secret(cel: dict[str, Any], sekret: Any) -> str:
+def sprawdz_sekret_tokenu(cel: dict[str, Any], sekret: Any) -> str:
     """Nowy token z okna potwierdzenia (sekret żądania, poza `cel`): sama postać; komunikat nigdy nie powtarza wartości."""
     del cel
     if not isinstance(sekret, str):
@@ -284,3 +281,8 @@ def validate_token_secret(cel: dict[str, Any], sekret: Any) -> str:
     if not WZOR_TOKENU.match(sekret):
         raise BladAkcji("zle-zadanie", "To nie jest token konta modelu: oczekiwano długoterminowego tokenu OAuth (oat01) albo klucza API (api03).")
     return sekret
+
+
+# --- aliasy do fali 3: `serwer.py` (W03) woła read_accounts, `config_zasoby.py` (W07) build_accounts -----------------------------------
+read_accounts = wczytaj_konta
+build_accounts = zbuduj_zmiane_kont
