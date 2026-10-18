@@ -26,13 +26,19 @@ export function komunikatProfilu(sekcja) {
   return k ? h("p", { klasa: k.ok ? "okno-sukces" : "pole-blad", rola: k.ok ? "status" : "alert", klucz: "profil|komunikat|" + sekcja }, ikona(k.ok ? "ok" : "krytyczne"), h("span", null, k.tekst)) : null;
 }
 
+/* Napis na przycisku w czasie pracy: od pierwszego słowa napisu przycisku („Zmień hasło” → „Zmieniam…”), a gdy go nie ma — „Zapisuję…”. */
+const PRACA_PRZYCISKU = {
+  "Zapisz": "Zapisuję…", "Zmień": "Zmieniam…", "Wyślij": "Wysyłam…", "Dodaj": "Dodaję…", "Usuń": "Usuwam…", "Wyloguj": "Wylogowuję…",
+  "Włącz": "Włączam…", "Zainstaluj": "Instaluję…",
+};
+
 export function przyciskProfilu(sekcja, tekst, dzialanie, o) {
   const zajete = app.profil.zajete === sekcja || app.telefon.zajete === sekcja;
   return h("button", {
     type: o && o.submit ? "submit" : "button", klasa: ["przycisk okno-przycisk", o && o.obrys ? "przycisk-obrys" : null, o && o.maly ? "przycisk-maly" : null],
     klucz: "profil|przycisk|" + sekcja + "|" + tekst, disabled: zajete ? true : null, opis: (o && o.opis) || null,
     onclick: o && o.submit ? null : () => { dzialanie(); },
-  }, zajete ? "Chwileczkę…" : tekst);
+  }, zajete ? (PRACA_PRZYCISKU[tekst.split(" ")[0]] || "Zapisuję…") : tekst);
 }
 
 async function pobierzProfil(sila) {

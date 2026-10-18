@@ -237,7 +237,7 @@ function wierszPliku(t, w, tylkoOdczyt, numer) {
     const trwale = pl.bezKosza === w.nazwa || w.poza_koszem === true;
     akcje = h("span", { klasa: "przycisk-rzad", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
-        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń trwale" : "Usuń")),
+        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Usuwam…" : (trwale ? "Usuń trwale" : "Usuń")),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"),
       trwale ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "poza-koszem-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_POZA_KOSZEM) : null,
       w.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_WPISU_KRYTYCZNEGO) : null);

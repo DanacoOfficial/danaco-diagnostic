@@ -208,15 +208,15 @@ function przelacznikUpr(klucz, tekst, wlaczony, zmiana) {
 
 function opisObecnych(w) {
   const specjalne = [w.setuid ? "setuid" : null, w.setgid ? "setgid" : null, w.sticky ? "sticky" : null].filter(Boolean);
-  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (specjalne.length ? " · bity: " + specjalne.join(", ") : "") + (w.acl.wpisy.length ? " · ACL" : "");
+  return w.wlasciciel + ":" + w.grupa + " · " + w.oktalnie + (specjalne.length ? " · bity specjalne (" + specjalne.join(", ") + ")" : "") + (w.acl.wpisy.length ? " · dodatkowe prawa (ACL)" : "");
 }
 
 export function opisMigawki(m) {
-  return m.wlasciciel + ":" + m.grupa + " · " + m.prawa + (m.acl ? " · ACL: " + m.acl.join(", ") : "") + (m.acl_domyslne ? " · domyślne: " + m.acl_domyslne.join(", ") : "");
+  return m.wlasciciel + ":" + m.grupa + " · " + m.prawa + (m.acl ? " · dodatkowe prawa: " + m.acl.join(", ") : "") + (m.acl_domyslne ? " · domyślne: " + m.acl_domyslne.join(", ") : "");
 }
 
 const OSTRZEZENIA_UPRAWNIEN = {
-  "bity-specjalne-zdjete": (n) => "Zdejmę bity setuid i setgid z " + ilosc(n, "pliku", "plików", "plików") + ", bo dostaną zapis dla grupy lub pozostałych.",
+  "bity-specjalne-zdjete": (n) => "Zdejmę bity specjalne (setuid, setgid) z " + ilosc(n, "pliku", "plików", "plików") + ", bo dostaną zapis dla grupy lub pozostałych.",
   "root-wykonywalny-zapisywalny": (n) => "Właścicielem będzie root, a zapis dostaną inni: " + ilosc(n, "plik wykonywalny", "pliki wykonywalne", "plików wykonywalnych") + ".",
 };
 
@@ -233,7 +233,7 @@ function sekcjaAcl(u, domyslne) {
   if (!lista.includes(nowy.nazwa)) nowy.nazwa = lista[0] || "";
   const klucz = "upr|acl" + (domyslne ? "d" : "");
   const tabela = wiersze.length ? h("div", { klasa: "tabela-plikow-ramka" }, h("table", { klasa: "tabela-plikow uprawnienia-tabela" },
-    h("caption", { klasa: "tylko-czytnik" }, domyslne ? "Domyślne wpisy ACL" : "Wpisy ACL"),
+    h("caption", { klasa: "tylko-czytnik" }, domyslne ? "Domyślne wpisy dodatkowych praw" : "Wpisy dodatkowych praw"),
     h("thead", null, h("tr", null, h("th", { scope: "col" }, "Dla"), BITY_PRAW.map(([, nazwa]) => h("th", { scope: "col" }, nazwa)), h("th", { scope: "col" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
     h("tbody", null, wiersze.map((w) => h("tr", { klucz: klucz + "|w|" + w.rodzaj + "|" + w.nazwa, klasa: w.usuniety ? "uprawnienia-usuniety" : null },
       h("th", { scope: "row" }, (w.rodzaj === "konto" ? "Konto " : "Grupa ") + w.nazwa, w.usuniety ? h("span", { klasa: "przyciszone" }, " — do usunięcia") : (w.istnieje ? null : h("span", { klasa: "przyciszone" }, " — nowy"))),
@@ -252,7 +252,7 @@ function sekcjaAcl(u, domyslne) {
     h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: klucz + "|dodaj", disabled: nowy.nazwa ? null : true, onclick: () => { ustawWpisAcl(u, nowy.rodzaj, nowy.nazwa, nowy.prawa, domyslne); rysujWlasciwosci(); } }, "Dodaj wpis"),
       jedenWpisUpr(u) ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: klucz + "|usun-wpis", disabled: nowy.nazwa ? null : true, onclick: () => { usunWpisAcl(u, nowy.rodzaj, nowy.nazwa, domyslne); rysujWlasciwosci(); } }, "Usuń wpis tego konta lub grupy")));
-  return h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, domyslne ? "Domyślne prawa nowych wpisów w katalogu (ACL)" : "Dodatkowe prawa dla kont i grup (ACL)"), tabela, dodawanie);
+  return h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, domyslne ? "Domyślne dodatkowe prawa nowych wpisów w katalogu" : "Dodatkowe prawa dla kont i grup (ACL)"), tabela, dodawanie);
 }
 
 function sekcjaZawartosci(u) {
@@ -284,7 +284,7 @@ export function widokEdycjiUpr(u) {
       ? h("dl", { klasa: "okno-fakty" }, h("dt", null, "Ścieżka"), h("dd", { klasa: "mono okno-mono" }, u.wpisy[0].sciezka), h("dt", null, "Obecnie"), h("dd", null, opisObecnych(u.wpisy[0])))
       : h("p", null, h("strong", null, "Zaznaczone: "), nazwy),
     u.wpisy.some((w) => w.typ === "plik" && (w.setuid || w.setgid))
-      ? komunikat("uwaga", "Wpis ma bit setuid lub setgid. Nadanie zapisu grupie lub pozostałym go zdejmie: " + u.wpisy.filter((w) => w.typ === "plik" && (w.setuid || w.setgid)).map((w) => w.nazwa).join(", ") + ".") : null,
+      ? komunikat("uwaga", "Wpis ma bit specjalny (setuid albo setgid). Nadanie zapisu grupie lub pozostałym go zdejmie: " + u.wpisy.filter((w) => w.typ === "plik" && (w.setuid || w.setgid)).map((w) => w.nazwa).join(", ") + ".") : null,
     h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Właściciel i grupa"),
       h("div", { klasa: "uprawnienia-dwa" },
         wyborUpr("upr|wlasciciel", "Właściciel", opcjeKont(u.konta, u.kontaPozostale, jeden ? u.wpisy[0].wlasciciel : "", !jeden), u.wlasciciel, (v) => { u.wlasciciel = v; }),
@@ -296,9 +296,9 @@ export function widokEdycjiUpr(u) {
     katalogi ? h("fieldset", { klasa: "uprawnienia-sekcja" }, h("legend", null, "Zawartość katalogu"),
       przelacznikUpr("upr|rekurencja", "Także zawartość katalogu", u.rekurencja, (z) => { u.rekurencja = z; }),
       u.rekurencja ? sekcjaZawartosci(u) : null) : null,
-    obsluguje ? [sekcjaAcl(u, false), katalogi ? sekcjaAcl(u, true) : null] : komunikat("info", "System plików tego wpisu nie obsługuje list ACL."));
+    obsluguje ? [sekcjaAcl(u, false), katalogi ? sekcjaAcl(u, true) : null] : komunikat("info", "System plików tego wpisu nie obsługuje dodatkowych praw (ACL)."));
   return [tresc, stopkaUpr(przyciskUpr("Anuluj", zamknijWlasciwosci, { obrys: true }),
-    przyciskUpr(u.zajete ? "Chwileczkę…" : "Pokaż zmiany", dalejUprawnienia, { wylaczony: u.zajete || !maZmianyUpr(u) }))];
+    przyciskUpr(u.zajete ? "Przygotowuję podgląd…" : "Pokaż zmiany", dalejUprawnienia, { wylaczony: u.zajete || !maZmianyUpr(u) }))];
 }
 
 function sumaPodgladu(u, pole) {
