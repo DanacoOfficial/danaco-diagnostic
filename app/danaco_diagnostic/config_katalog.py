@@ -26,8 +26,6 @@ ETYKIETY_TRYBOW = {
 UKLAD_NOWY_POLA = ("nowy",)
 UKLAD_DAWNY_POLA = ("dawny",)
 # Wartości pola `wersja` miejsca to nazwy etapów przyjmowane dziś przez składanie (`etapy_code_cli.NAZWA_ZAPISU`); lista pokazuje etap staging jego nazwą.
-ETAPY_WERSJI = (etapy_code_cli.NAZWA_ZAPISU[etapy_code_cli.PRODUKCJA], etapy_code_cli.NAZWA_ZAPISU[etapy_code_cli.STAGING])
-ETYKIETY_ETAPOW = {etapy_code_cli.NAZWA_ZAPISU[etapy_code_cli.STAGING]: "staging"}
 POLITYKI = ("wlasna", "serwera")
 ZRODLA_TRESCI = ("repozytorium", "aplikacja")
 ZAKRESY = ("projekt", "serwer")
@@ -77,7 +75,7 @@ SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("rodzaj", "Rodzaj miejsca", "Profil wzorcowy, z którego miejsce dziedziczy ustawienia.", "wybor", zrodlo="rodzaje", uklady=UKLAD_DAWNY_POLA),
     _pole("serwery", "Serwery", "Serwery, na których miejsce działa.", "wielokrotny", zrodlo="serwery", wymagane=True),
     _pole("konto", "Konto systemowe", "Konto systemu, na którym działa proces miejsca.", "wybor", zrodlo="konta_systemowe"),
-    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo staging.", "wybor", wartosci=ETAPY_WERSJI, etykiety=ETYKIETY_ETAPOW),
+    _pole("wersja", "Wersja Code CLI", "Przypięcie, z którego miejsce bierze Code CLI: produkcja albo staging.", "wybor", wartosci=etapy_code_cli.WARTOSCI_POLA_WERSJI, etykiety=etapy_code_cli.ETYKIETY_ETAPOW),
     _pole("model", "Model", "Model używany w miejscu; lista zależy od wersji Code CLI.", "wybor", zrodlo="modele"),
     _pole("wysilek", "Wysiłek", "Poziom wysiłku modelu; puste oznacza, że ustala go aplikacja albo domyślne ustawienie Code CLI.", "wybor", zrodlo="wysilki", pusty_dozwolony=True),
     _pole("limity.czas_s", "Limit czasu (s)", "Najdłuższy czas jednej pracy.", "liczba", min=10, max=86400),

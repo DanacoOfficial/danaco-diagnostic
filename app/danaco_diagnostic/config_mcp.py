@@ -23,6 +23,9 @@ from .uwierzytelnianie import BladAkcji
 WZOR_NARZEDZIA_MCP = re.compile(r"^mcp__([A-Za-z0-9-]+)(?:__([A-Za-z0-9_-]+))?\Z")
 WZOR_SERWERA = re.compile(r"^[A-Za-z0-9-]+\Z")
 WZOR_PROGRAMU = re.compile(r"^[A-Za-z0-9._+-]{1,80}\Z")
+# Serwer, na którym leży katalog programów (`KATALOG_PROGRAMOW`); pozostałe serwery proszą o niego odczytem `config-programy`. Nazwa jest stałą modułu
+# (do ustawień w następnej iteracji, bo nowe pole ustawień zmienia kontrakt).
+SERWER_KATALOGU_PROGRAMOW = "danaco-nexus"
 MAKS_NARZEDZI = 300
 MAKS_PROGRAMOW = 400
 LIMIT_LISTY_NARZEDZI_S = 25.0

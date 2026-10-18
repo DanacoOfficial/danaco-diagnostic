@@ -23,9 +23,9 @@ KATALOG_PROMPT = "danaco-system-prompt-config"
 KATALOG_CODE_CLI = "danaco-code-cli-config"
 # Konfiguracja podagentów w tle (typy, modele, limity), którą serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta.
 PLIK_PODAGENTOW = "danaco-server-config/hooks/work-mode/agenci.json"
-# Limity pracy agentów (koszt, tury, doba) wg schematu części A; czyta je silnik przy starcie sesji (F-B5).
+# Limity pracy agentów (koszt, tury, doba); czyta je hook limitów pracy przy starcie sesji.
 PLIK_LIMITOW = "danaco-server-config/hooks/work-mode/limits.json"
-# Reguły hooków edytowane w panelu (F-B2): plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
+# Reguły hooków edytowane w panelu: plik reguł i plik potrzeb (zdarzenia, które muszą mieć zarejestrowany hook), oba zapisywane jedną zmianą.
 PLIK_REGUL_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.json"
 PLIK_POTRZEB_HOOKOW = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
 # Konta modelu (widok „Konta modelu”): kolejność, próg i interwały, reguły wyboru konta, etykiety kont.
@@ -33,12 +33,13 @@ PLIKI_KONT_MODELU = tuple(f"danaco-server-config/model-accounts/{p}" for p in ("
 # Rejestr zmiennych Danaco Code CLI i zasady wydań (zamrożenie wersji): edytor „Zmienne Danaco” (`config_zmienne_danaco`).
 PLIK_ZMIENNYCH_DANACO = f"{KATALOG_CODE_CLI}/code-cli/danaco-code-cli-variables.json"
 PLIK_ZASAD_WYDAN = f"{KATALOG_CODE_CLI}/code-cli/zasady-wydan.json"
-SERWERY = ("danaco-server", "danaco-nexus")
+# Serwery miejsc (polityka serwera, zmienne, hooki): lista z rejestru miejsc, nie własna kopia.
+SERWERY = config_rejestr.SERWERY_MIEJSC
 MAKS_TRESCI_B = 256 * 1024
 MAKS_MIEJSC_W_ZAKRESIE = 12
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 WZOR_NAZWY = re.compile(rf"^{NAZWA}\Z")
-# Katalog miejsca: układ projektów albo układ kont (`danaco-users-config/<konto>-config`, decyzja Danaco Official 17.10.2026).
+# Katalog miejsca: układ projektów albo układ kont (`danaco-users-config/<konto>-config`).
 KATALOG_MIEJSCA = rf"(?:{KATALOG_CODE_CLI}/danaco-{NAZWA}-config/{NAZWA}|danaco-users-config/danaco-{NAZWA}-config(?:/{NAZWA})?)"
 KATALOG_INSTRUKCJI = rf"{KATALOG_PROMPT}/{NAZWA}/{NAZWA}"
 # Zasady serwera jako blok instrukcji konta: `instrukcja.json` → `bloki` wskazuje `…/session-rules/<serwer>.md` (podstawia składanie) albo plik jednego serwera.
@@ -81,7 +82,7 @@ DOZWOLONE = {
         r"^danaco-server-config/diagnostic/dostepy\.json\Z",
         r"^danaco-server-config/diagnostic/[a-z0-9-]+/(?:ustawienia\.json|ssh_config(?:-[a-z0-9-]+)?)\Z",
         r"^danaco-server-config/accounts/accounts\.tsv\Z",
-        # Rejestry kont i kluczy w układzie kont (danaco-users-config, 17.10.2026).
+        # Rejestry kont i kluczy w układzie kont (`danaco-users-config`).
         r"^danaco-users-config/accounts\.tsv\Z",
         r"^danaco-users-config/ssh/(?:pc-access|networks|hosts|keys|authorized-keys)\.tsv\Z",
         r"^danaco-users-config/ssh/keys/[a-z0-9-]+\.pub\Z",

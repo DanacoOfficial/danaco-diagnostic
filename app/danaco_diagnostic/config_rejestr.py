@@ -24,13 +24,11 @@ from typing import Any
 from . import config_git, git_repozytorium
 from .config_git import PLIKI_NOWEGO_UKLADU, UKLAD_DAWNY, UKLAD_NOWY, czlon_katalogu, katalog_miejsca_wzgledny, projekt_z_katalogu
 from .eksplorator import BladPliku
+from .etapy_code_cli import PLIKI_STANU_AUTOMATU
 from .ustawienia import Ustawienia
 
 SEKCJE_TRESCI = ("tozsamosc", "instrukcja", "zasady", "styl", "produkt")
 NAZWA = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-# Plik stanu automatu aktualizacji w magazynie Code CLI: nowa nazwa z planu zmiany nazw pierwsza, dotychczasowa druga (czytane obie do zmiany w danaco-code-cli).
-PLIKI_STANU_AUTOMATU = ("autoupdate-state.json", "stan-automatu.json")
-PLIK_STANU_AUTOMATU = PLIKI_STANU_AUTOMATU[1]
 PLIK_WYJATKOW = "wyjatki.json"
 MAKS_ROZMIAR_JSON_B = 1 << 20
 LIMIT_GIT_S = 15.0
@@ -272,6 +270,8 @@ def stan_automatu(u: Ustawienia) -> dict[str, Any] | None:
     return None
 
 
+# Serwery, na których działają miejsca Code CLI: jedyne źródło tej listy dla zakresu zasobów, polityki serwera i reguł hooków. Nazwy są stałą modułu
+# (przeniesienie do ustawień to nowe pole ustawień, czyli zmiana kontraktu — w następnej iteracji).
 SERWERY_MIEJSC = ("danaco-server", "danaco-nexus")
 # Rejestr serwerów MCP w katalogu serwerów MCP (`danaco-mcp-programs-config/servers.tsv`; tak nazywa go składanie, `account_sources.py`).
 PLIK_REJESTRU_MCP = "servers.tsv"

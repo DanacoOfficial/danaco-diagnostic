@@ -104,7 +104,7 @@ class DanacoConfigUslugi:
         try:
             return config_mcp.odczytaj_programy(self._kontekst())
         except BladZrodla as blad:
-            sasiad = next((s for s in u.sasiedzi if s.ssh and not s.wylaczony and s.serwer == "danaco-nexus"), None)
+            sasiad = next((s for s in u.sasiedzi if s.ssh and not s.wylaczony and s.serwer == config_mcp.SERWER_KATALOGU_PROGRAMOW), None)
             if sasiad is None:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
             return self._odczyty.odczytaj(sasiad.serwer, "config-programy", None)

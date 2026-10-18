@@ -20,6 +20,7 @@ from .config_katalog import (
     czesci_sciezki, czesci_sciezki_polityki, poziom_pola_code_cli, sciezka_polityki_pozycji, wartosc_pola_code_cli, wartosc_podstawowa_code_cli,
     wartosc_polityki_code_cli,
 )
+from .config_rejestr import SERWERY_MIEJSC
 from .uwierzytelnianie import BladAkcji
 
 NAZWA_PLIKU_MIEJSCA = "profile.json"
@@ -280,8 +281,10 @@ MAKS_TEKSTU_CODE_CLI = 20_000
 MAKS_LIMITU_HOOKA_S = 3600
 KATALOG_POLECEN_HOOKOW = "/usr/local/sbin/"
 KLUCZE_HOOKA = ("matcher", "polecenie", "limit_s")
-# Polecenie hooka: program z /usr/local/sbin albo z repozytorium danaco-server-config (jak w walidatorze składania, `HOOKI_KATALOGI`).
-PROGRAM_HOOKA = re.compile(r"^(?:/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*|/danaco-(?:server|nexus)/danaco-config/danaco-server-config/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*)$")
+# Polecenie hooka: program z /usr/local/sbin albo z repozytorium danaco-server-config w korzeniu jednego z serwerów miejsc (jak w walidatorze składania,
+# `HOOKI_KATALOGI`); nazwy serwerów pochodzą z rejestru miejsc, nie z własnej listy.
+KORZENIE_SERWEROW_W_SCIEZCE = "|".join(re.escape(serwer) for serwer in SERWERY_MIEJSC)
+PROGRAM_HOOKA = re.compile(r"^(?:/usr/local/sbin/[A-Za-z0-9][A-Za-z0-9._-]*|/(?:" + KORZENIE_SERWEROW_W_SCIEZCE + r")/danaco-config/danaco-server-config/(?:[A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*)$")
 ARGUMENT_HOOKA = re.compile(r"^[A-Za-z0-9._:=,/@+%-]+$")
 POCZATKI_JSON = ("{", "[", '"')
 MAKS_GLEBOKOSCI_JSON = 32

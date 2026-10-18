@@ -3,7 +3,8 @@
 Dane `danaco-code-cli` (stan automatu aktualizacji, programy `bin/claude-<etap>`, pole `wersja` pliku miejsca) nazywają staging dawnym słowem
 „przedsionek”. Plan zmiany nazw zastępuje je w tych danych nazwą `staging` (a `produkcja` nazwą `production`) razem ze zmianą w `danaco-code-cli`.
 Do tego czasu panel czyta obie nazwy, a zapisuje tę, którą przyjmuje składanie miejsc (`NAZWA_ZAPISU`); to jedyne miejsce programu, w którym
-występuje dawna nazwa staging.
+występuje dawna nazwa staging. Tu też leżą nazwy pliku stanu automatu aktualizacji (docelowa i dotychczasowa) oraz wartości i etykiety pola `wersja`
+pliku miejsca, z których korzystają rejestr miejsc, katalog opcji i teksty dla właściciela.
 """
 
 import re
@@ -17,6 +18,12 @@ NAZWY_ETAPU = {STAGING: ("staging", "przedsionek"), PRODUKCJA: ("production", "p
 # Nazwa, którą składanie miejsc przyjmuje dziś w polu `wersja` miejsca.
 NAZWA_ZAPISU = {STAGING: "przedsionek", PRODUKCJA: "produkcja"}
 NAZWY_PROGRAMOW = tuple(f"claude-{n}" for nazwy in NAZWY_ETAPU.values() for n in nazwy)
+# Plik stanu automatu aktualizacji w magazynie Code CLI: nazwa docelowa pierwsza, dotychczasowa druga (czytane obie, dopóki danaco-code-cli zapisuje dawną).
+PLIKI_STANU_AUTOMATU = ("autoupdate-state.json", "stan-automatu.json")
+PLIK_STANU_AUTOMATU = PLIKI_STANU_AUTOMATU[1]
+# Pole `wersja` pliku miejsca: wartości przyjmowane przez składanie (produkcja pierwsza) i etykiety etapów w tekstach dla właściciela.
+WARTOSCI_POLA_WERSJI = (NAZWA_ZAPISU[PRODUKCJA], NAZWA_ZAPISU[STAGING])
+ETYKIETY_ETAPOW = {NAZWA_ZAPISU[STAGING]: STAGING, NAZWA_ZAPISU[PRODUKCJA]: PRODUKCJA}
 WZOR_PROGRAMU_ETAPU = re.compile(r"claude-(?:" + "|".join(n for nazwy in NAZWY_ETAPU.values() for n in nazwy) + r")")
 
 

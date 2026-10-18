@@ -55,10 +55,10 @@ DAWNE_KLUCZE_ZASAD = {"karencja_przedsionka_min": "DANACO_CODE_CLI_STAGING_GRACE
 # Opisy zasad wydań na wypadek pliku bez `opisy_zmiennych` (danaco-config sprzed 17.10.2026); źródłem jest plik zasad.
 OPISY_ZASAD = {
     "DANACO_CODE_CLI_STAGING_GRACE_MINUTES": {"domyslna": 0, "typ": "liczba", "program": "danaco-code-cli", "zakres": [0, 10080],
-                                              "opis": "Ile minut wersja musi być przypięta do przedsionka (staging), zanim wolno ją przypiąć do produkcji.",
+                                              "opis": "Ile minut wersja musi być przypięta do etapu staging, zanim wolno ją przypiąć do produkcji.",
                                               "skutek": "Od następnego wywołania danaco-code-cli (automat wydań, przypięcie produkcji)."},
     "DANACO_CODE_CLI_PRODUCTION_AFTER_PASSED_TEST": {"domyslna": True, "typ": "przelacznik", "program": "danaco-code-cli",
-                                                     "opis": "Automat przypina produkcję sam po zaliczonym teście wersji na przedsionku.",
+                                                     "opis": "Automat przypina produkcję sam po zaliczonym teście wersji na etapie staging.",
                                                      "skutek": "Od następnego przebiegu automatu i następnego kandydata z aplikacji."},
     "DANACO_CODE_CLI_ROLLBACK_POINT": {"domyslna": "poprzednia-produkcja", "typ": "tekst", "program": "danaco-code-cli", "wartosci": ["poprzednia-produkcja", "brak"],
                                        "opis": "Punkt przywracania: poprzednia produkcja zostaje w magazynie albo brak.", "skutek": "Od następnego sprzątania wersji (cleanup)."},
