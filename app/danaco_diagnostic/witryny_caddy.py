@@ -1,8 +1,8 @@
 """Witryny Caddy: lista z plików konfiguracji, daty ważności certyfikatów i przeładowanie Caddy.
 
 Witryny czyta `caddy_odczyt` z plików `pliki_caddy` z ustawień (tych samych, z których `strony` ustala cele sprawdzania). Ważność
-certyfikatu bierze się z wyniku sprawdzania stron, gdy ten serwer już go ma; w pozostałych przypadkach (i na drugim serwerze, gdzie odczyt
-robi osobny proces) z handshake TLS z lokalnym Caddy (SNI witryny), czyli z certyfikatu, który Caddy faktycznie podaje klientom. Alarmy o
+certyfikatu bierze się z wyniku sprawdzania stron, gdy ten serwer już go ma; w pozostałych przypadkach (i na innym serwerze Danaco, gdzie odczyt
+robi osobny proces) z uzgodnienia TLS z lokalnym Caddy (SNI witryny), czyli z certyfikatu, który Caddy faktycznie podaje klientom. Alarmy o
 certyfikatach zgłasza wyłącznie `strony`. Przeładowanie poprzedza `caddy validate` na koncie usługi Caddy, nie roota; to samo sprawdzenie
 bez przeładowania daje odczyt `caddy-sprawdzenie`. Domeny witryny i adres do otwarcia w przeglądarce służą stronie do przejść do
 monitoringu strony i odwiedzin domeny.
@@ -29,7 +29,7 @@ AKCJE = (PRZELADUJ,)
 JEDNOSTKI_CADDY = ("danaco-caddy.service", "caddy.service")
 WLASCIWOSCI_CADDY = ("Id", "LoadState", "ActiveState", "SubState", "User", "ExecStart")
 ADRES_CADDY = ("127.0.0.1", 443)
-LIMIT_HANDSHAKE_S = 2.0
+LIMIT_UZGODNIENIA_TLS_S = 2.0
 LIMIT_PRZELADOWANIA_S = 40.0
 MAKS_ROWNOLEGLYCH = 8
 DROGI_WYNIKOW_STRON = ("zewnatrz", "lokalnie")
@@ -92,11 +92,13 @@ def odczytaj_certyfikat_der(der: bytes) -> dict[str, Any]:
     }
 
 
-def _handshake(host: str) -> bytes:
+def _uzgodnienie_tls(host: str) -> bytes:
+    """Certyfikat (DER), jaki Caddy przedstawia dla nazwy `host` przy uzgodnieniu TLS na adresie lokalnym; bez weryfikacji łańcucha, bo chodzi
+    o odczyt dat ważności, nie o zaufanie."""
     kontekst = ssl.create_default_context()
     kontekst.check_hostname = False
     kontekst.verify_mode = ssl.CERT_NONE
-    with socket.create_connection(ADRES_CADDY, timeout=LIMIT_HANDSHAKE_S) as gniazdo, kontekst.wrap_socket(gniazdo, server_hostname=host) as tls:
+    with socket.create_connection(ADRES_CADDY, timeout=LIMIT_UZGODNIENIA_TLS_S) as gniazdo, kontekst.wrap_socket(gniazdo, server_hostname=host) as tls:
         der = tls.getpeercert(binary_form=True)
     if not der:
         raise OSError("Caddy nie podał certyfikatu")
@@ -111,7 +113,7 @@ def _stan_waznosci(dni: int, prog_dni: int) -> str:
 
 def sprawdz_certyfikat(host: str, teraz: float, prog_dni: int) -> dict[str, Any]:
     try:
-        dane = odczytaj_certyfikat_der(_handshake(host))
+        dane = odczytaj_certyfikat_der(_uzgodnienie_tls(host))
     except (OSError, ssl.SSLError, ValueError, IndexError, UnicodeDecodeError) as blad:
         return {"host": host, "stan": "blad", "komunikat": f"Caddy nie podał certyfikatu ({type(blad).__name__}).", "wazny_do": None, "dni": None, "wystawca": None}
     dni = int((dane["wazny_do"] - teraz) // 86400)

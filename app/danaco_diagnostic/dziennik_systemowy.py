@@ -112,7 +112,7 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
     if kod != 0 and (kod != 1 or tekst.strip()):
         raise BladAkcji("blad-wykonania", "Nie udało się odczytać dziennika systemowego (journalctl).")
     wpisy, przeczytano = [], 0
-    szukane = w["szukaj"].lower()
+    szukane = w["szukaj"].casefold()
     for linia in tekst.splitlines():
         try:
             dane = json.loads(linia)
@@ -122,7 +122,7 @@ def odczytaj(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
         if wiersz is None:
             continue
         przeczytano += 1
-        if not szukane or szukane in wiersz["tekst"].lower():
+        if not szukane or szukane in wiersz["tekst"].casefold():
             wpisy.append(wiersz)
     od_indeksu = (w["strona"] - 1) * NA_STRONE
     return {

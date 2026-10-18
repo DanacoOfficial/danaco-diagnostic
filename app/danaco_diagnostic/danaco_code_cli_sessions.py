@@ -38,7 +38,7 @@ WZOR_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 WZOR_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 WZOR_KATALOGU_SESJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 # Nazwa katalogu sesji, jaką nadaje hook sesji: `<RRRR-MM-DD>-<pierwsze 8 znaków identyfikatora>`. Inny katalog nie jest sesją,
-# nawet gdy leży tam, gdzie sesje (15.10.2026 wykaz uznał za sesje domy kont, katalogi grup tożsamości i `admin/klucze`).
+# nawet gdy leży tam, gdzie sesje (domy kont, katalogi grup tożsamości, katalog kluczy konta).
 WZOR_NAZWY_SESJI = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$")
 # Katalogi grup tożsamości w danaco-user (zakłada i kontroluje je danaco-account): grupują domy kont, nie są ani kontem, ani sesją.
 GRUPY_TOZSAMOSCI = ("danaco-official", "danaco-code-cli", "danaco-vm-remote")
@@ -245,7 +245,7 @@ def powod_odrzucenia_katalogu(sciezka: str, domy: dict[str, str]) -> str | None:
 
 
 def _katalogi_sesji(u: Ustawienia, domy: dict[str, str]) -> tuple[list[Sesja], list[dict[str, str]]]:
-    """Katalogi sesji z dawnego wspólnego katalogu `<sesje>/<konto>/<data>-<id>/` i z układu W3 (P7.2)
+    """Katalogi sesji z dawnego wspólnego katalogu `<sesje>/<konto>/<data>-<id>/` i z układu sesji w domu konta
     `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/` (jak `katalogi_sesji` hooka sesji; podagenci leżą w katalogu rodzica).
     Drugi wynik to katalogi odrzucone z powodem (pokazuje je tryb próbny)."""
     wynik: list[Sesja] = []

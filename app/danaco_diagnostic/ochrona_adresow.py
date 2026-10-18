@@ -5,7 +5,7 @@ Blokada obejmuje wskazany adres albo sieć, więc ostrzeżenie dotyczy każdej b
 Krytyczne jest: źródło bieżącego żądania, adresy logowania właściciela z ostatniej doby, adresy serwerów z ustawień (sąsiedzi, strona,
 nasłuch, węzły tunelu), adresy interfejsów tego serwera oraz sieci łączy sieci prywatnej (vRack i tunel danaco-vrack). Serwery zapisane
 nazwą (domena strony, alias SSH sąsiada) są rozwiązywane na adresy IPv4 i IPv6; gdy nazwy nie da się rozwiązać w krótkim czasie, adresów
-serwerów nie da się ustalić i okno potwierdzenia ostrzega, że blokada może odciąć drugi serwer.
+serwerów nie da się ustalić i okno potwierdzenia ostrzega, że blokada może odciąć inny serwer Danaco.
 """
 
 import ipaddress

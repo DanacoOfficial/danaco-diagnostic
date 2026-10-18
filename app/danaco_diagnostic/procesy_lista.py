@@ -62,9 +62,10 @@ def _wiersz(k: Kontekst, p: Proces, po_pid: dict[int, Proces]) -> dict[str, Any]
     return wiersz
 
 
-def odczytaj_zywe(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str, Any]:
-    """Numer i czas startu każdego procesu, który żyje w chwili odczytu. Stan serwera bywa starszy o ponad minutę (na drugim serwerze to migawka),
-    więc strona porównuje z tym odczytem swoje listy i usuwa procesy, które już się zakończyły, zanim właściciel kliknie „Zakończ”."""
+def odczytaj_zywe(k: Kontekst, _: dict[str, Any] | None) -> dict[str, Any]:
+    """Numer i czas startu każdego procesu, który żyje w chwili odczytu; odczyt nie przyjmuje parametrów (drugi argument to wspólny kształt odczytów).
+    Stan serwera bywa starszy o ponad minutę (na innym serwerze Danaco to migawka), więc strona porównuje z tym odczytem swoje listy
+    i usuwa procesy, które już się zakończyły, zanim właściciel kliknie „Zakończ”."""
     try:
         tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
     except OSError as blad:

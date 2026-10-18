@@ -64,7 +64,7 @@ export function ocenaObszaruSiec(ctx) {
   const poziom = brakuje ? "krytyczne" : (wazne ? "uwaga" : "ok");
   return {
     poziom,
-    fakt: n0 ? (n0.osiagalny ? nazwaSasiada(sasiedzi, n0) + " odpowiada " + (n0.droga === "wireguard" ? "przez tunel" : "przez SSH") + (Number.isFinite(n0.opoznienie_ms) ? " (" + liczba(n0.opoznienie_ms, 1) + " ms)" : "") : nazwaSasiada(sasiedzi, n0) + " nie odpowiada") : "Brak danych o drugim serwerze",
+    fakt: n0 ? (n0.osiagalny ? nazwaSasiada(sasiedzi, n0) + " odpowiada " + (n0.droga === "wireguard" ? "przez tunel" : "przez SSH") + (Number.isFinite(n0.opoznienie_ms) ? " (" + liczba(n0.opoznienie_ms, 1) + " ms)" : "") : nazwaSasiada(sasiedzi, n0) + " nie odpowiada") : "Brak danych o sąsiednim serwerze",
     znacznik: poziom === "ok" ? null : { tekst: "!", poziom, etykieta: ETYKIETY_OCENY_OBSZARU[poziom] },
   };
 }

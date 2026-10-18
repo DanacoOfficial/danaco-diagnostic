@@ -1,7 +1,7 @@
 """Dyski na żądanie: montowania systemów plików, pomiar największych katalogów (`du`) w tle i usunięcie zmierzonego katalogu do kosza.
 
 Pomiar katalogu bywa długi, więc działa jako osobna jednostka systemd z niskim priorytetem i limitem czasu, a wynik
-zapisuje do pliku w /run. Dzięki temu zostaje także wtedy, gdy zapytanie o niego idzie do drugiego serwera przez SSH.
+zapisuje do pliku w /run. Dzięki temu zostaje także wtedy, gdy zapytanie o niego idzie do innego serwera Danaco przez SSH.
 Usunięcie katalogu przechodzi przez te same zabezpieczenia co eksplorator plików (tylko do kosza, nie punkty montowania); katalog krytyczny dla serwera nie jest chroniony, okno potwierdzenia ostrzega.
 """
 
