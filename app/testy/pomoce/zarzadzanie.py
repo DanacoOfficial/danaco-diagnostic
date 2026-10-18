@@ -2,7 +2,7 @@
 
 from danaco_diagnostic.poza_sandbox import POLECENIE_POZA_SANDBOX
 
-from .test_akcje import PodstawaAkcji
+from ..test_akcje import PodstawaAkcji
 
 
 def polecenie_wewnetrzne(argv: list[str]) -> list[str]:
