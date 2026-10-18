@@ -1,4 +1,5 @@
-"""Serwer HTTP usługi: trasy API (kontrakt, rozdz. 5), CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
+"""Serwer HTTP usługi: tablica tras API (zamrożona w `testy/kontraktowe/kontrakt/trasy-api.json`, opis w README › Stan i API › API HTTP),
+CORS dla strony otwartej z dysku, nagłówki bezpieczeństwa."""
 
 import base64
 import binascii
@@ -80,11 +81,6 @@ POLA_COFNIECIA_KONFIGURACJI = ("rewizja", "komunikat", "testy", "wdroz", "potwie
 POLA_WDROZENIA_KONFIGURACJI = ("katalog", "tryb", "obszary")
 POLA_UPRAWNIEN = POLA_ZMIANY
 WAZNOSC_PODGLADU_S = WAZNOSC_S
-
-
-def tablica_bledow(wynik: dict[str, Any]) -> list[dict[str, Any]]:
-    bledy = wynik.get("bledy")
-    return [b for b in bledy if isinstance(b, dict)] if isinstance(bledy, list) else []
 IP_FREEBIND = getattr(socket, "IP_FREEBIND", 15)
 MAKS_POLACZEN = 64
 MAKS_DLUGOSC_ID_CELU = 300
@@ -258,10 +254,11 @@ NAGLOWKI_STALE = (
 ZASOB_DLA_STRONY_Z_DYSKU = ("Cross-Origin-Resource-Policy", "cross-origin")
 # Dyrektywa działa tylko w nagłówku (w `<meta>` jest ignorowana): strony nie wolno osadzać w ramce.
 BEZ_RAMEK = "frame-ancestors 'none'"
-# Usługa słucha na pętli zwrotnej i w tunelu, nigdy za serwerem pośredniczącym HTTP. Za nim adres źródłowy to
-# 127.0.0.1 (serwer pośredniczący), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
+# Nasłuch TCP (pętla zwrotna, tunel) odrzuca żądania z nagłówkami proxy HTTP: za proxy adres źródłowy to 127.0.0.1, więc reguły
+# „tylko z localhost” przepuściłyby żądanie z internetu. Ruch z internetu przychodzi wyłącznie gniazdem Caddy (`SerwerHTTPGniazdo`),
+# gdzie nagłówek `X-Forwarded-For` jest zaufany.
 NAGLOWKI_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
-# Konto próbne (rola „dowody”, decyzja 28): odczyt widoków do dowodów i zrzutów, pomiar kroków aż do okna potwierdzenia; bez wykonania
+# Konto próbne (rola „dowody”, do dowodów przeglądarkowych i zrzutów ekranu): odczyt widoków, pomiar kroków aż do okna potwierdzenia; bez wykonania
 # napraw, zapisów, terminala, plików, asystenta i zarządzania. Lista dozwolonych tras — nowa trasa jest dla tej roli zamknięta, dopóki jej tu nie dopisać.
 TRASY_DOWODOW = frozenset({
     ("GET", "/"), ("GET", "/api/zdrowie"), ("GET", "/api/stan"), ("GET", "/api/akcje/dziennik"), ("GET", "/api/strony/szczegoly"),
@@ -270,6 +267,12 @@ TRASY_DOWODOW = frozenset({
     ("POST", "/api/danaco-config/podglad"), ("POST", "/api/danaco-config/podglad-zasobu"), ("POST", "/api/danaco-config/hooki/validate"), ("POST", "/api/polaczenia/testuj"),
 })
 PRZEDROSTKI_DOWODOW = ("/api/danaco-config/", "/api/orders/", "/api/costs/", "/api/releases/", "/api/odwiedziny/")
+
+
+def tablica_bledow(wynik: dict[str, Any]) -> list[dict[str, Any]]:
+    """Lista błędów pojedynczych wpisów z wyniku operacji na plikach (pole `bledy`), bez wpisów o innym kształcie."""
+    bledy = wynik.get("bledy")
+    return [b for b in bledy if isinstance(b, dict)] if isinstance(bledy, list) else []
 
 
 def trasa_dla_dowodow(metoda: str, sciezka: str) -> bool:
@@ -381,11 +384,11 @@ class Obsluga(BaseHTTPRequestHandler):
     # --- odpowiedzi ----------------------------------------------------------------------------
 
     def _naglowki_cors(self) -> list[tuple[str, str]]:
-        origin = self.headers.get("Origin")
-        if origin is None or origin not in self._zrodla_strony():
+        pochodzenie = self.headers.get("Origin")
+        if pochodzenie is None or pochodzenie not in self._zrodla_strony():
             return []
         return [
-            ("Access-Control-Allow-Origin", origin),
+            ("Access-Control-Allow-Origin", pochodzenie),
             ("Vary", "Origin"),
             ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
             ("Access-Control-Allow-Headers", "Content-Type, Authorization"),
@@ -447,11 +450,11 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _sprawdz_zrodlo_post(self) -> None:
         """POST z przeglądarki wymaga dozwolonego Origin; bez Origin wolno tylko z 127.0.0.1 (curl, testy)."""
-        origin = self.headers.get("Origin")
-        if origin is None:
+        pochodzenie = self.headers.get("Origin")
+        if pochodzenie is None:
             if self.przez_caddy or self.zrodlo() != "127.0.0.1":
                 raise BladAkcji("zrodlo-niedozwolone", "To żądanie nie pochodzi ze strony diagnostyki.")
-        elif origin not in self._zrodla_strony() or (self.przez_caddy and origin == "null"):
+        elif pochodzenie not in self._zrodla_strony() or (self.przez_caddy and pochodzenie == "null"):
             # „null” wysyła plik otwarty z dysku, ale też obca strona w ramce z sandbox — przez Caddy go nie przyjmujemy.
             raise BladAkcji("zrodlo-niedozwolone", "To żądanie pochodzi z niedozwolonej strony.")
 
@@ -491,7 +494,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _stan(self, lokalny: bool) -> None:
         if lokalny:
             if self.przez_caddy or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
-                raise BladAkcji("zrodlo-niedozwolone", "Stan tego serwera odczytuje tylko drugi serwer.")
+                raise BladAkcji("zrodlo-niedozwolone", "Stan tego serwera odczytują tylko pozostałe serwery Danaco.")
         else:
             self._zalogowany(aktywnosc=False)
         tresc = self.usluga.stan_lokalny_json() if lokalny else self.usluga.stan_zbiorczy_json()
@@ -515,7 +518,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _strony_szczegoly_lokalne(self) -> None:
         if self.przez_caddy or self.headers.get("Origin") is not None or self.zrodlo() not in adresy_sasiadow(self.usluga.ustawienia):
-            raise BladAkcji("zrodlo-niedozwolone", "Szczegóły stron tego serwera odczytuje tylko drugi serwer.")
+            raise BladAkcji("zrodlo-niedozwolone", "Szczegóły stron tego serwera odczytują tylko pozostałe serwery Danaco.")
         self._json({"ok": True, "serwer": self.usluga.ustawienia.serwer, "szczegoly": self.usluga.monitor_stron.szczegoly(self._id_celu_stron())}, cors=False)
 
     def _strona(self) -> None:
@@ -532,12 +535,11 @@ class Obsluga(BaseHTTPRequestHandler):
     def _plik_aplikacji(self, sciezka: str) -> None:
         """Manifest, service worker i ikony: jawne pliki aplikacji instalowanej, bez sesji."""
         try:
-            wpis = self.usluga.aplikacja.odczytaj(sciezka)
+            tresc, typ = self.usluga.aplikacja.odczytaj(sciezka)
         except OSError as blad:
             dziennik.blad_zrodla("aplikacja", blad)
             self._blad("stan-niegotowy", "Plik aplikacji nie jest dostępny. Spróbuj za kilka sekund.", cors=False)
             return
-        tresc, typ = wpis
         self._wyslij(HTTPStatus.OK, tresc, typ, [ZASOB_DLA_STRONY_Z_DYSKU], cors=False)
 
     def _edytor_licencje(self) -> None:
@@ -572,7 +574,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _dziennik_akcji(self) -> None:
         """Historia napraw z filtrami z adresu: `akcja`, `serwer`, `wynik` (`ok`, `nieudane`, `czesciowo`) i `limit`.
 
-        `wszystkie=1` daje dawny widok dla agentów: surowe wpisy dziennika akcji od najnowszego (także logowania i przygotowania),
+        `wszystkie=1` daje widok surowy: wpisy dziennika akcji od najnowszego (także logowania i przygotowania),
         bez łączenia serii, `limit` domyślnie 30; filtry historii napraw nie łączą się z tym widokiem."""
         self._zalogowany(aktywnosc=False)
         zapytanie = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
@@ -761,7 +763,7 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _pliki_sprawdz(self) -> None:
         """Kontrola składni treści przed zapisem w edytorze plików (JSON, YAML, TOML, Python, bash, sh): sama analiza tekstu, bez zapisu i bez
-        wykonania, więc liczy się tu, także dla pliku drugiego serwera (wynik zależy tylko od nazwy i treści)."""
+        wykonania, więc liczy się tu, także dla pliku innego serwera (wynik zależy tylko od nazwy i treści)."""
         zadanie, _ = self._pliki_zalogowany("pliki", MAKS_TRESC_ZAPISU_B)
         tresc, sciezka = zadanie.get("tresc"), zadanie.get("sciezka")
         if not isinstance(tresc, str) or not isinstance(sciezka, str):
@@ -791,7 +793,7 @@ class Obsluga(BaseHTTPRequestHandler):
         else:
             self._json({"ok": True, **self.usluga.pliki.json(serwer, operacja, {"sciezka": zadanie.get("sciezka")}, czas_s=czas_s)})
 
-    # --- restore points Veeam -----------------------------------------------------------------
+    # --- punkty przywracania (Veeam) -----------------------------------------------------------------
 
     def _punkt_odczyt(self, operacja: str) -> None:
         zadanie, serwer = self._pliki_zalogowany("kopie")
@@ -1434,7 +1436,7 @@ class Obsluga(BaseHTTPRequestHandler):
             wynik = config.historia_zasobow({"limit": int(limit)} if limit is not None else {})
         self._json({"ok": True, **wynik})
 
-    # --- Wydania z panelu (F-B4) i koszty (F-B5) -----------------------------------------------------------------------
+    # --- pakiety na żądanie, wydania ze strony i koszty -----------------------------------------------------------------------
 
     def _pakiet_na_zadanie(self) -> None:
         """Pakiet widoków poza stroną główną (budżet bajtów strony): kod funkcji składany z modułów interfejsu; wymaga sesji, ale jej nie przedłuża."""
@@ -1458,8 +1460,9 @@ class Obsluga(BaseHTTPRequestHandler):
             elif odczyt == "progress":
                 wynik = releases.postep(korzen, parametry.get("id", ""))
             else:
-                obraz = releases.zrzut(korzen, parametry.get("version", ""), parametry.get("name", ""))
-                wynik = {"nazwa": parametry["name"], "typ": "image/png", "dane": base64.b64encode(obraz).decode("ascii")}
+                nazwa = parametry.get("name", "")
+                obraz = releases.zrzut(korzen, parametry.get("version", ""), nazwa)
+                wynik = {"nazwa": nazwa, "typ": "image/png", "dane": base64.b64encode(obraz).decode("ascii")}
         except releases.BladWydania as blad:
             raise BladAkcji(blad.kod, blad.komunikat) from blad
         self._json({"ok": True, **wynik})
@@ -1479,18 +1482,18 @@ class Obsluga(BaseHTTPRequestHandler):
         """Odczyty Centrum zleceń (zespoły, agenci, sprawy, szczegóły zlecenia, ogon przebiegu): wymagają sesji, ale jej nie przedłużają; stan agentów jest lokalny dla serwera strony."""
         self._wymagaj_sesji(aktywnosc=False)
         parametry = self._parametry_adresu()
-        cache = orders.CACHE
+        pamiec_podreczna = orders.CACHE
         try:
             if odczyt == "list":
-                wynik = orders.lista(cache, self.usluga.ustawienia.katalog_danych)
+                wynik = orders.lista(pamiec_podreczna, self.usluga.ustawienia.katalog_danych)
             elif odczyt == "agents":
-                wynik = {"serwer": orders.SERWER, "agenci": orders.agenci(cache)}
+                wynik = {"serwer": orders.SERWER, "agenci": orders.agenci(pamiec_podreczna)}
             elif odczyt == "decisions":
-                wynik = {"serwer": orders.SERWER, "sprawy": orders.sprawy(cache)}
+                wynik = {"serwer": orders.SERWER, "sprawy": orders.sprawy(pamiec_podreczna)}
             elif odczyt == "details":
-                wynik = orders.szczegoly(cache, parametry.get("id", ""))
+                wynik = orders.szczegoly(pamiec_podreczna, parametry.get("id", ""))
             else:
-                wynik = orders.slad(cache, parametry.get("id", ""), parametry.get("nr"), parametry.get("since"))
+                wynik = orders.slad(pamiec_podreczna, parametry.get("id", ""), parametry.get("nr"), parametry.get("since"))
         except orders.BladZlecen as blad:
             raise BladAkcji(blad.kod, blad.komunikat) from blad
         wynik.setdefault("serwer", orders.SERWER)
@@ -1534,7 +1537,7 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, **wynik})
 
     def _config_hooki_zapis(self, nazwa: str) -> None:
-        """Walidacja reguł hooków i próby reguły (`validate`, `trial`, `trial-24h`): wywołują CLI silnika reguł, niczego nie zapisują w repozytorium konfiguracji."""
+        """Walidacja reguł hooków i próby reguły (`validate`, `trial`, `trial-24h`): wywołują program reguł hooków (`hook_rules.py`), niczego nie zapisują w repozytorium konfiguracji."""
         zdarzenie = "config-hooki-" + nazwa
         zadanie = self._zadanie_akcji(zdarzenie, MAKS_TRESC_KONFIGURACJI_B, sesja=True)
         config = self.usluga.config
@@ -1612,7 +1615,7 @@ class Obsluga(BaseHTTPRequestHandler):
         except (binascii.Error, ValueError):
             surowe = None
         if surowe is None:
-            raise BladAkcji("zle-zadanie", "Wpisywane znaki muszą być zakodowane w base64.")
+            raise BladAkcji("zle-zadanie", "Nie udało się przekazać wpisanych znaków do terminala. Odśwież stronę.")
         przyjete = self.usluga.terminale.wejscie(zadanie.get("id"), self._klucz_sesji(), zadanie.get("o"), surowe)
         self._json({"ok": True, "przyjete": przyjete})
 
@@ -1629,7 +1632,7 @@ class Obsluga(BaseHTTPRequestHandler):
     # --- odwiedziny ------------------------------------------------------------------------------
 
     def _odwiedziny(self, nazwa: str) -> None:
-        """Zestawienia odwiedzin obu serwerów (parametry w adresie); wymaga sesji, także od narzędzi lokalnych."""
+        """Zestawienia odwiedzin wszystkich serwerów (parametry w adresie); wymaga sesji, także od narzędzi lokalnych."""
         self._wymagaj_sesji(aktywnosc=False)
         parametry = {k: (v[0] if k not in ("strona", "na_stronie") or not _liczba_ascii(v[0]) else int(v[0])) for k, v in parse_qs(urlsplit(self.path).query).items()}
         self._json({"ok": True, **{k: w for k, w in self.usluga.odwiedziny.wykonaj(nazwa, parametry).items() if k != "ok"}})
@@ -1833,7 +1836,7 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/danaco-config/hooki/validate"): partial(self._config_hooki_zapis, "validate"),
             ("POST", "/api/danaco-config/hooki/trial"): partial(self._config_hooki_zapis, "trial"),
             ("POST", "/api/danaco-config/hooki/trial-24h"): partial(self._config_hooki_zapis, "trial-24h"),
-            # F-B4 wydania z panelu i F-B5 koszty (odczyty wymagają sesji, kontrola wydań jest żądaniem POST)
+            # Wydania ze strony i koszty: odczyty wymagają sesji, kontrola wydań jest żądaniem POST
             **{("GET", "/api/releases/" + o): partial(self._releases_odczyt, o) for o in ("state", "preview", "screenshot", "progress")},
             ("POST", "/api/releases/check"): self._releases_kontrola,
             ("GET", "/api/pakiet"): self._pakiet_na_zadanie,
@@ -1884,7 +1887,7 @@ class Obsluga(BaseHTTPRequestHandler):
             self._blad("zrodlo-niedozwolone", "Usługa diagnostyki nie przyjmuje żądań przez proxy HTTP.", cors=False)
             return
         if self.przez_caddy and sciezka == "/api/wewnetrzne/akcja":
-            self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
+            self._blad("zrodlo-niedozwolone", "To polecenie może wysłać tylko inny serwer Danaco.", cors=False)
             return
         trasy = self._trasy()
         obsluga = trasy.get((self.command, sciezka))

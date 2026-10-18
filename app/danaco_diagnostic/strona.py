@@ -6,10 +6,12 @@ import json
 import math
 import re
 from pathlib import Path
+from typing import Any
 
 from . import wersja_programu
 from .pliki import zapisz_atomowo
 from .skladanie_interfejsu import zloz_szablon
+from .ustawienia import Ustawienia
 
 NAZWA_SZABLONU = Path("szablon") / "index.html"
 NAZWA_PLIKU = "index.html"
@@ -39,7 +41,7 @@ ZAMIANY_ZNAKOW = {
 }
 
 
-def _bez_liczb_nieskonczonych(wartosc):
+def _bez_liczb_nieskonczonych(wartosc: Any) -> Any:
     """Zastępuje NaN i nieskończoność wartością null, bo JSON ich nie zna."""
     if isinstance(wartosc, float) and not math.isfinite(wartosc):
         return None
@@ -50,7 +52,7 @@ def _bez_liczb_nieskonczonych(wartosc):
     return wartosc
 
 
-def osadz_json(dane):
+def osadz_json(dane: Any) -> str:
     """Serializuje dane do JSON bezpiecznego wewnątrz elementu script."""
     tekst = json.dumps(_bez_liczb_nieskonczonych(dane), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     for znak, zamiennik in ZAMIANY_ZNAKOW.items():
@@ -58,7 +60,7 @@ def osadz_json(dane):
     return tekst
 
 
-def _skrot_sha256(tekst):
+def _skrot_sha256(tekst: str) -> str:
     return "'sha256-" + base64.b64encode(hashlib.sha256(tekst.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
@@ -80,7 +82,7 @@ def wstaw_zasoby(tekst: str, katalog: Path) -> str:
     return WZORZEC_ZASOBU.sub(lambda m: _adres_zasobu(katalog, m.group(1), m.group(2)), tekst)
 
 
-def zbuduj_polityke(adresy, skrot_skryptu, skrot_stylu, skrot_edytora=None, skrot_terminala=None):
+def zbuduj_polityke(adresy: list[Any], skrot_skryptu: str, skrot_stylu: str, skrot_edytora: str | None = None, skrot_terminala: str | None = None) -> str:
     """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypty edytora i terminala też, gdy pakiety są w wydaniu),
     połączenia tylko z adresami usługi.
 
@@ -130,19 +132,19 @@ def skrot_terminala(katalog_szablonu: Path) -> str | None:
     return skrot_pakietu(katalog_szablonu, NAZWA_PAKIETU_TERMINALA)
 
 
-def _jedno_dopasowanie(wzorzec, tekst, opis):
+def _jedno_dopasowanie(wzorzec: re.Pattern[str], tekst: str, opis: str) -> re.Match[str]:
     dopasowania = list(wzorzec.finditer(tekst))
     if len(dopasowania) != 1:
         raise ValueError(f"Szablon strony jest uszkodzony: {opis} występuje {len(dopasowania)} razy zamiast raz.")
     return dopasowania[0]
 
 
-def _wersja_do_skryptu(wersja):
+def _wersja_do_skryptu(wersja: str) -> str:
     """Wersja trafia do tekstu w cudzysłowie w skrypcie strony, więc tylko znaki skrótu wydania; inaczej „nieznana”."""
     return wersja if WZORZEC_WERSJI.fullmatch(wersja) else "nieznana"
 
 
-def wygeneruj(stan, sciezka_szablonu, wersja=None):
+def wygeneruj(stan: Any, sciezka_szablonu: Path | str, wersja: str | None = None) -> str:
     """Zwraca treść index.html: szablon z zasobami jako data:, osadzonym stanem zbiorczym, wersją programu i polityką treści.
 
     Zasoby i wersja są wstawiane przed liczeniem skrótów skryptu i stylu, bo leżą w skrypcie i w arkuszu stylów."""
@@ -174,7 +176,7 @@ def polityka_strony(tresc: bytes) -> str | None:
 POLA_BEZ_LOGOWANIA = ("wersja_kontraktu", "wygenerowano", "zrodlo", "kolejnosc", "adresy_strony", "serwer_akcji", "adres_publiczny")
 
 
-def bez_danych(stan):
+def bez_danych(stan: Any) -> Any:
     """Stan do osadzenia w stronie: tylko adresy usługi i nazwy serwerów — dane serwerów są widoczne dopiero po zalogowaniu."""
     if not isinstance(stan, dict):
         return stan
@@ -184,17 +186,17 @@ def bez_danych(stan):
 class Strona:
     """Strona logowania i podglądu: szablon z katalogu aplikacji, plik w katalogu wyjścia; dane serwerów nie są osadzane."""
 
-    def __init__(self, ustawienia):
+    def __init__(self, ustawienia: Ustawienia) -> None:
         self.ustawienia = ustawienia
 
     @property
-    def szablon(self):
+    def szablon(self) -> Path:
         return self.ustawienia.katalog_aplikacji / NAZWA_SZABLONU
 
-    def renderuj(self, stan):
+    def renderuj(self, stan: Any) -> str:
         return wygeneruj(bez_danych(stan), self.szablon)
 
-    def zapisz(self, stan):
+    def zapisz(self, stan: Any) -> Path:
         cel = self.ustawienia.wyjscie / NAZWA_PLIKU
         zapisz_atomowo(cel, self.renderuj(stan))
         return cel

@@ -42,7 +42,6 @@ class Aplikacja:
         self.plik_licencji = katalog_aplikacji / PLIK_LICENCJI_EDYTORA
         self.plik_terminala = katalog_aplikacji / PLIK_TERMINALA
         self.plik_licencji_terminala = katalog_aplikacji / PLIK_LICENCJI_TERMINALA
-        self.katalog_szablonu = katalog_aplikacji / "szablon"
 
     def edytor(self, licencje: bool = False) -> tuple[bytes, str]:
         """Pakiet edytora kodu (albo teksty licencji bibliotek w nim zawartych), ładowany przez stronę dopiero przy otwarciu pliku;
@@ -55,12 +54,10 @@ class Aplikacja:
         tresc = (self.plik_licencji_terminala if licencje else self.plik_terminala).read_bytes()
         return tresc, hashlib.sha256(tresc).hexdigest()
 
-    def odczytaj(self, sciezka: str) -> tuple[bytes, str] | None:
-        """Treść i typ pliku dla adresu z listy `PLIKI`; None dla każdego innego adresu. Brak pliku to błąd instalacji."""
-        wpis = PLIKI.get(sciezka)
-        if wpis is None:
-            return None
-        nazwa, typ = wpis
+    def odczytaj(self, sciezka: str) -> tuple[bytes, str]:
+        """Treść i typ pliku dla adresu z listy `PLIKI`; `KeyError` dla innego adresu (trasy powstają z `PLIKI`, więc to błąd programu),
+        `OSError` przy braku pliku (błąd instalacji)."""
+        nazwa, typ = PLIKI[sciezka]
         tresc = (self.katalog / nazwa).read_bytes()
         if sciezka == "/service-worker.js":
             tresc = tresc.replace(ZNACZNIK_WERSJI.encode("ascii"), wersja_programu().encode("ascii", "replace"))
