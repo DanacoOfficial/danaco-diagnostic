@@ -15,7 +15,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `README.md` | ten opis | administrator | tak |
 | `asystent-stale.js` | stałe rozmowy głosowej asystenta | administrator | tak |
 | `dla-obszarow.js` | stałe i funkcje wspólne dla obszarów serwera: ryzyko, role procesów, stan serwera | administrator | tak |
-| `drzewo-dom.js` | budowanie drzewa DOM: dane wchodzą wyłącznie jako tekst | administrator | tak |
+| `drzewo-dom.js` | budowanie drzewa DOM: dane wchodzą wyłącznie jako tekst; polskie klucze atrybutów `klasa`, `rola`, `etykieta`, `odwolanieOpisu`, `wartosc` (dawne `class`, `role`, `aria-label`, `opisRef` działają, a `wlaczOstrzezeniaODawnychKluczach` włącza ostrzeżenia w testach) | administrator | tak |
 | `formatowanie.js` | formatowanie liczb, bajtów, czasu i dat w strefie Europe/Warsaw | administrator | tak |
 | `historia-przegladarki.js` | historia przeglądarki: przewinięcie, listy i filtry każdego wpisu; wywołania zwrotne komponentów (`ustawWywolaniaHistorii`, bez importu komponentów) | administrator | tak |
 | `komunikacja.js` | komunikacja z usługą diagnostyki: pobieranie stanu i cykl odświeżania | administrator | tak |
@@ -30,7 +30,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `trasy.js` | adresy w części # i rozbiór tras; rejestr rozbiorów komponentów (`zarejestrujRozbior`, bez importu komponentów) | administrator | tak |
 | `uruchomienie.js` | uruchomienie programu: przygotowanie strony i pierwszy cykl | administrator | tak |
 | `widoki.js` | router widoków: adres w części # na widok strony (`zbudujWidok`) | administrator | tak |
-| `uzgadnianie.js` | uzgadnianie drzewa DOM z zachowaniem fokusu, przewijania i podpowiedzi | administrator | tak |
+| `uzgadnianie.js` | uzgadnianie drzewa DOM z zachowaniem fokusu, przewijania i podpowiedzi; wartość pola i wybór listy ustawione przez program (klucz `wartosc`, atrybut `selected`) trafiają do istniejącego węzła, o ile pole nie ma fokusu | administrator | tak |
 | `zarzadzanie.js` | wspólne dla obszarów zarządzania serwerem: odczyty, formularze i wstępy | administrator | tak |
 | `config-akcje.js` | konteksty okna potwierdzenia dla zapisu, cofnięcia, publikacji i wdrożenia konfiguracji miejsc | administrator | tak |
 | `config-zasoby-akcje.js` | konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca (instrukcje, MCP, polityka serwera, nowe miejsce) oraz kroki po zapisie | administrator | tak |
