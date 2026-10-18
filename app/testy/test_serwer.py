@@ -21,6 +21,7 @@ from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from danaco_diagnostic.profil import Profil
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
+from danaco_diagnostic.strona import wygeneruj
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import HASLO_PROBNE, ustawienia_probne
@@ -29,6 +30,8 @@ from .test_powiadomienia_push import ADRES_FCM, UrzadzenieProbne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
+STAN_STRONY = {"wersja_kontraktu": 1, "zrodlo": "danaco-nexus", "kolejnosc": ["danaco-nexus"], "adresy_strony": ["http://127.0.0.1:18999"],
+               "serwer_akcji": "danaco-nexus", "serwery": {}}
 
 
 class FalszywyMonitorStron:
@@ -141,6 +144,8 @@ class TestTras(PodstawaSerwera):
         self.assertEqual(naglowki["cache-control"], "no-store")
         self.assertEqual(naglowki["x-content-type-options"], "nosniff")
         self.assertEqual(naglowki["referrer-policy"], "no-referrer")
+        self.assertEqual(naglowki["cross-origin-resource-policy"], "same-origin")
+        self.assertEqual(naglowki["permissions-policy"], "camera=(), geolocation=(), microphone=(self)")
 
     def test_stan_gotowy_i_niegotowy(self) -> None:
         status, _, dane = self.json("GET", "/api/stan")
@@ -178,6 +183,15 @@ class TestTras(PodstawaSerwera):
         self.assertEqual(naglowki["content-security-policy"], "frame-ancestors 'none'")
         self.assertEqual(tresc.decode(), "<!doctype html><p>zażółć</p>")
         self.assertNotIn("access-control-allow-origin", naglowki)
+
+    def test_wygenerowana_strona_ma_te_sama_polityke_tresci_w_naglowku_i_w_meta(self) -> None:
+        self.usluga.html = wygeneruj(STAN_STRONY, KATALOG_APLIKACJI / "szablon" / "index.html").encode("utf-8")
+        status, naglowki, tresc = self.zapytanie("GET", "/")
+        self.assertEqual(status, 200)
+        meta = re.search(r'id="polityka-tresci" content="([^"]*)"', tresc.decode("utf-8")).group(1)
+        self.assertIn("script-src 'sha256-", meta)
+        self.assertEqual(naglowki["content-security-policy"], meta + "; frame-ancestors 'none'")
+        self.assertNotIn("unsafe-inline", naglowki["content-security-policy"])
 
     def test_nieznana_trasa_i_zla_metoda(self) -> None:
         status, _, dane = self.json("GET", "/nic")
@@ -1001,6 +1015,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
                 self.assertEqual(status, 200)
                 self.assertTrue(naglowki["content-type"].startswith(typy.get(sciezka, "image/png")), naglowki["content-type"])
                 self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-store", "nosniff"))
+                self.assertEqual(naglowki["cross-origin-resource-policy"], "cross-origin")
                 self.assertNotIn("access-control-allow-origin", naglowki)
                 if sciezka.endswith(".png"):
                     self.assertEqual(tresc[:8], b"\x89PNG\r\n\x1a\n")
@@ -1010,6 +1025,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.assertEqual(status, 200)
         self.assertTrue(naglowki["content-type"].startswith("text/javascript"), naglowki["content-type"])
         self.assertEqual((naglowki["cache-control"], naglowki["x-content-type-options"]), ("no-cache", "nosniff"))
+        self.assertEqual(naglowki["cross-origin-resource-policy"], "cross-origin", "strona otwarta z dysku wczytuje pakiet jako skrypt z innego pochodzenia")
         self.assertEqual(tresc, (KATALOG_APLIKACJI / "szablon" / "edytor" / "edytor.js").read_bytes())
         self.assertIn("DanacoEdytor", tresc.decode("utf-8"))
         status, naglowki2, pusta = self.zapytanie("GET", "/edytor.js", naglowki={"If-None-Match": naglowki["etag"]})

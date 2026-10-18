@@ -31,7 +31,7 @@ from .dziennik import dziennik
 from .kontekst import bajty_tekst
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
-from .strona import NAZWA_SZABLONU
+from .strona import NAZWA_SZABLONU, polityka_strony
 from .ustawienia import Ustawienia
 from .uwierzytelnianie import ROLA_DOWODY, BladAkcji, Uwierzytelnianie
 
@@ -245,11 +245,19 @@ WZOR_LIMITU_DZIENNIKA = re.compile(r"[0-9]{1,4}")
 LIMIT_SUROWEGO_DZIENNIKA = 30
 POLA_CELU_POCZTY = ("id", "nazwa", "domena_id", "limit_b", "wlaczone", "konto")
 POLA_CELU_CLOUDFLARE = ("strefa_id", "regula_id", "konto_id", "adres_id", "adres", "email", "cele")
+# Nagłówki każdej odpowiedzi. Odpowiedzi API nie dają się osadzać na obcych stronach (CORP `same-origin`; strona z dysku pobiera je
+# przez fetch z CORS, czego CORP nie dotyczy); pliki aplikacji i pakiety edytora oraz terminala, które strona z dysku wczytuje jako
+# skrypty, dostają `cross-origin`. Permissions-Policy: mikrofon tylko dla samej strony (rozmowa głosowa z asystentem), bez kamery i położenia.
 NAGLOWKI_STALE = (
     ("Cache-Control", "no-store"),
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+    ("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)"),
 )
+ZASOB_DLA_STRONY_Z_DYSKU = ("Cross-Origin-Resource-Policy", "cross-origin")
+# Dyrektywa działa tylko w nagłówku (w `<meta>` jest ignorowana): strony nie wolno osadzać w ramce.
+BEZ_RAMEK = "frame-ancestors 'none'"
 # Usługa słucha na pętli zwrotnej i w tunelu, nigdy za serwerem pośredniczącym HTTP. Za nim adres źródłowy to
 # 127.0.0.1 (serwer pośredniczący), więc reguły „tylko z localhost” przepuściłyby żądanie z internetu.
 NAGLOWKI_PROXY = ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded", "Via")
@@ -511,11 +519,15 @@ class Obsluga(BaseHTTPRequestHandler):
         self._json({"ok": True, "serwer": self.usluga.ustawienia.serwer, "szczegoly": self.usluga.monitor_stron.szczegoly(self._id_celu_stron())}, cors=False)
 
     def _strona(self) -> None:
+        """Strona z osadzonym stanem; jej polityka treści (skróty skryptu i stylu, adresy usługi) idzie też w nagłówku HTTP — ta sama,
+        którą strona ma w `<meta>`, plus zakaz osadzania w ramce, który działa tylko w nagłówku."""
         tresc = self.usluga.strona_html()
         if tresc is None:
             self._blad("stan-niegotowy", "Strona nie jest jeszcze gotowa. Spróbuj za kilka sekund.")
             return
-        self._wyslij(HTTPStatus.OK, tresc, "text/html; charset=utf-8", [("Content-Security-Policy", "frame-ancestors 'none'")], cors=False)
+        polityka = polityka_strony(tresc)
+        naglowek = f"{polityka}; {BEZ_RAMEK}" if polityka else BEZ_RAMEK
+        self._wyslij(HTTPStatus.OK, tresc, "text/html; charset=utf-8", [("Content-Security-Policy", naglowek)], cors=False)
 
     def _plik_aplikacji(self, sciezka: str) -> None:
         """Manifest, service worker i ikony: jawne pliki aplikacji instalowanej, bez sesji."""
@@ -526,7 +538,7 @@ class Obsluga(BaseHTTPRequestHandler):
             self._blad("stan-niegotowy", "Plik aplikacji nie jest dostępny. Spróbuj za kilka sekund.", cors=False)
             return
         tresc, typ = wpis
-        self._wyslij(HTTPStatus.OK, tresc, typ, cors=False)
+        self._wyslij(HTTPStatus.OK, tresc, typ, [ZASOB_DLA_STRONY_Z_DYSKU], cors=False)
 
     def _edytor_licencje(self) -> None:
         self._pakiet_strony(self.usluga.aplikacja.edytor, "edytor", "Edytor", licencje=True)
@@ -551,7 +563,7 @@ class Obsluga(BaseHTTPRequestHandler):
             return
         typ = TYP_LICENCJI_EDYTORA if licencje else TYP_EDYTORA
         etag = f'"{skrot[:32]}"'
-        naglowki = [("Cache-Control", "no-cache"), ("ETag", etag)]
+        naglowki = [("Cache-Control", "no-cache"), ("ETag", etag), ZASOB_DLA_STRONY_Z_DYSKU]
         if self.headers.get("If-None-Match") == etag:
             self._wyslij(HTTPStatus.NOT_MODIFIED, b"", typ, naglowki)
             return

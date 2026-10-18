@@ -18,6 +18,7 @@ MIEJSCE_NA_STAN = re.compile(r'(<script id="stan-poczatkowy" type="application/j
 WZORZEC_PROGRAMU = re.compile(r'<script id="program">(.*?)</script>', re.DOTALL)
 WZORZEC_STYLU = re.compile(r"<style>(.*?)</style>", re.DOTALL)
 WZORZEC_POLITYKI = re.compile(r'(<meta http-equiv="Content-Security-Policy" id="polityka-tresci" content=")([^"]*)(">)')
+WZORZEC_POLITYKI_BAJTY = re.compile(WZORZEC_POLITYKI.pattern.encode("ascii"))
 WZORZEC_ADRESU = re.compile(r"^https?://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(:[0-9]{1,5})?$")
 ZNACZNIK_WERSJI = "{{WERSJA}}"
 WZORZEC_WERSJI = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -161,6 +162,13 @@ def wygeneruj(stan, sciezka_szablonu, wersja=None):
     for poczatek, koniec, tresc in zamiany:
         tekst = tekst[:poczatek] + tresc + tekst[koniec:]
     return tekst
+
+
+def polityka_strony(tresc: bytes) -> str | None:
+    """Polityka treści wygenerowanej strony (zawartość `<meta http-equiv="Content-Security-Policy">`), żeby serwer HTTP mógł wysłać ją
+    także w nagłówku odpowiedzi; None, gdy treść nie jest stroną z tego generatora."""
+    dopasowanie = WZORZEC_POLITYKI_BAJTY.search(tresc)
+    return dopasowanie.group(2).decode("ascii") if dopasowanie else None
 
 
 POLA_BEZ_LOGOWANIA = ("wersja_kontraktu", "wygenerowano", "zrodlo", "kolejnosc", "adresy_strony", "serwer_akcji", "adres_publiczny")
