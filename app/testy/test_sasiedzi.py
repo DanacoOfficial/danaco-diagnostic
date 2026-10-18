@@ -3,6 +3,8 @@ import os
 import pwd
 import stat
 import subprocess
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -107,6 +109,12 @@ class TestBudowyPoleceniaSsh(unittest.TestCase):
         self.assertEqual(polecenie[:6], ["setpriv", "--reuid", "obce-konto", "--regid", "obce-konto", "--init-groups"])
         self.assertEqual(polecenie[-2:], ["alias", "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane"])
 
+    def test_publiczny_przelacznik_roota_idzie_za_podstawionym(self) -> None:
+        """Moduły spoza `sasiedzi` wołają publiczne `dziala_jako_root`; testy podstawiają dawną nazwę i podstawienie ma działać dla obu (A03-18)."""
+        for wartosc in (True, False):
+            with self.subTest(root=wartosc), mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=wartosc):
+                self.assertIs(modul.dziala_jako_root(), wartosc)
+
 
 class TestStanuSasiada(PodstawaSasiadow):
     def test_http_dziala_bez_siegania_po_ssh(self) -> None:
@@ -178,6 +186,35 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
         self.assertEqual(argv[-1], modul.POLECENIE_AKCJI_SSH)
         wejscie = json.loads(run.call_args.kwargs["input"].decode("utf-8"))
         self.assertEqual(set(wejscie), {"tresc", "podpis"})
+        tresc = json.loads(wejscie["tresc"])
+        self.assertEqual((tresc["dla"], tresc["zlecil"], tresc["akcja"]), ("danaco-server", "danaco-nexus", "zwolnij-pamiec-podreczna"), "adresat w treści podpisanej")
+
+    def test_tresc_podpisana_ma_adresata_i_przechodzi_weryfikacje_odbiorcy(self) -> None:
+        """Pole `dla` wchodzi do treści i podpisu także na drodze HTTP; odbiorca odczytuje je z treści po sprawdzeniu podpisu (A02-01, decyzja D-15)."""
+        wyslane: list[tuple[bytes, dict[str, str]]] = []
+
+        class Polaczenie:
+            timeout = 0.0
+
+            def request(self, metoda: str, sciezka: str, body: bytes = b"", headers: dict[str, str] | None = None) -> None:
+                wyslane.append((body, dict(headers or {})))
+
+            def getresponse(self) -> mock.Mock:
+                return mock.Mock(status=200, read=lambda _ile: json.dumps({"ok": True, "komunikat": "zrobione"}).encode("utf-8"))
+
+            def close(self) -> None:
+                pass
+
+        with mock.patch.object(modul, "_port_otwarty", return_value=True), mock.patch.object(modul, "_polacz", return_value=Polaczenie()):
+            odpowiedz = self.sasiedzi.wyslij_polecenie("danaco-server", self.tresc(), 30.0)
+        self.assertEqual(odpowiedz, {"ok": True, "komunikat": "zrobione"})
+        tresc, naglowki = wyslane[0]
+        self.assertEqual(json.loads(tresc)["dla"], "danaco-server")
+        katalog_odbiorcy = self.katalog / "odbiorca"
+        odbiorca = ustawienia_probne(katalog_odbiorcy, serwer="danaco-server", serwer_akcji="danaco-nexus", klucz_serwerow=str(self.katalog / "klucz"))
+        dane = Uwierzytelnianie(odbiorca).zweryfikuj_podpis(tresc.decode("utf-8"), naglowki["X-Danaco-Diagnostic-Podpis"])
+        self.assertEqual((dane["dla"], dane["zlecil"], dane["akcja"], dane["tryb"]), ("danaco-server", "danaco-nexus", "zwolnij-pamiec-podreczna", "wykonaj"))
+        self.assertNotIn("dla", self.tresc(), "słownik wywołującego nie jest zmieniany")
 
     def test_ssh_przekroczyl_czas(self) -> None:
         zalozenie = mock.patch.object(modul, "_port_otwarty", return_value=False)
@@ -295,6 +332,26 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         self.assertFalse(FalszywePolaczenie.uruchomione[0].zakonczone_sygnalem)
         self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
         self.assertTrue(self.sasiedzi.stan("danaco-server").osiagalny)
+
+    def test_czekanie_na_gniazdo_nie_trzyma_blokady_polaczenia(self) -> None:
+        """Wątek czekający na gniazdo zestawianego połączenia (do kilku sekund) nie blokuje innych wątków pytających o gniazdo (A01-22)."""
+        polaczenie = self.sasiedzi._polaczenia["danaco-server"]
+        wyniki: list[Path | None] = []
+        with mock.patch.object(modul, "LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 1.5), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
+            watek = threading.Thread(target=lambda: wyniki.append(polaczenie.gniazdo_gotowe()), daemon=True)
+            watek.start()
+            koniec = time.monotonic() + 2.0
+            while not FalszywePolaczenie.uruchomione and time.monotonic() < koniec:
+                time.sleep(0.01)
+            self.assertEqual(len(FalszywePolaczenie.uruchomione), 1, "połączenie zostało uruchomione")
+            poczatek = time.monotonic()
+            self.assertTrue(polaczenie._blokada.acquire(timeout=0.5), "blokada wolna w trakcie czekania na gniazdo")
+            polaczenie._blokada.release()
+            self.assertLess(time.monotonic() - poczatek, 0.5)
+            self.assertIsNone(polaczenie.gniazdo_gotowe(), "drugi pytający nie czeka: połączenie wciąż się zestawia, polecenie idzie osobno")
+            watek.join(3.0)
+        self.assertEqual(wyniki, [None])
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 1, "zestawiane połączenie nie jest przerywane ani dublowane")
 
     def test_zamkniecie_konczy_polaczenie_na_stale(self) -> None:
         self.sasiedzi.odswiez(self.sasiad)

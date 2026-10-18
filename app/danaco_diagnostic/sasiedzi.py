@@ -1,4 +1,4 @@
-"""Drugi serwer: pobieranie jego stanu (HTTP przez WireGuard, a zapasowo SSH) i przekazywanie mu podpisanych poleceń."""
+"""Sąsiedzi (pozostałe serwery Danaco): pobieranie ich stanu (HTTP przez WireGuard, a zapasowo SSH) i przekazywanie im podpisanych poleceń."""
 
 import http.client
 import json
@@ -23,6 +23,9 @@ LIMIT_STANU_SSH_S = 10.0
 LIMIT_POLACZENIA_S = 2.0
 LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S = 6.0
 MAKS_ODPOWIEDZ_B = 8 * 1024 * 1024
+# Umowa między serwerami Danaco dla drogi SSH: każdy serwer zapisuje stan w `/run/danaco-diagnostic/stan.json` (domyślne `katalog_stanu`
+# ustawień) i ma program pod `/usr/local/sbin/danaco-diagnostic` (nakładka instalatora). Sąsiad z innym `katalog_stanu` nie zostanie odpytany
+# przez SSH (odczyt zwraca brak stanu) — droga HTTP przez sieć prywatną nie zależy od tych ścieżek.
 POLECENIE_STANU_SSH = "cat /run/danaco-diagnostic/stan.json"
 POLECENIE_AKCJI_SSH = "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane"
 OPCJE_SSH = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=5")
@@ -36,7 +39,14 @@ def _opcja_gniazda(gniazdo: Path) -> str:
 
 
 def _dziala_jako_root() -> bool:
+    # Przełącznik root/usługa bez roota podstawiany przez testy (`mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root")`, także globalnie
+    # w `testy/__init__.py`); publiczna nazwa niżej go wywołuje, więc podstawienie działa też dla modułów używających nazwy publicznej.
     return os.geteuid() == 0
+
+
+def dziala_jako_root() -> bool:
+    """Czy proces działa jako root: wtedy zmiana konta idzie przez `setpriv`, inaczej (konto usługi bez CAP_SETUID) przez `sudo -n -u`."""
+    return _dziala_jako_root()
 
 
 def jako_konto(konto: str) -> list[str]:
@@ -50,8 +60,8 @@ def jako_konto(konto: str) -> list[str]:
 
 
 def ssh_do(sasiad: Sasiad, *polecenie: str, gniazdo: Path | None = None, opcje: tuple[str, ...] = (), alias: str | None = None) -> list[str]:
-    """Polecenie ssh do sąsiada: z `ssh_konfiguracja` na koncie usługi z `-F` (konto i klucz z pliku, który utrzymuje ekran Dostępy), bez niej
-    jako `ssh_konto` (dawna droga, `~/.ssh/config` tego konta)."""
+    """Polecenie ssh do sąsiada: z `ssh_konfiguracja` na koncie usługi z `-F` (konto i klucz z pliku, który utrzymuje ekran Dostępy); bez pliku
+    `ssh_konfiguracja`: ssh na koncie `ssh_konto` z jego `~/.ssh/config`."""
     cel = alias or str(sasiad.ssh)
     if sasiad.ssh_konfiguracja:
         przez_gniazdo = ("-o", "ControlMaster=no", "-o", _opcja_gniazda(gniazdo)) if gniazdo is not None else ()
@@ -75,7 +85,7 @@ def ssh_jako(konto: str, alias: str, *polecenie: str, gniazdo: Path | None = Non
 class PolaczenieSsh:
     """Trwałe połączenie SSH z sąsiadem (`ssh -N` z gniazdem sterującym), którego kanałami idą kolejne polecenia.
 
-    Każde osobne połączenie SSH zostawia w dzienniku drugiego serwera kilka wpisów (sshd, pam_unix, systemd-logind),
+    Każde osobne połączenie SSH zostawia w dzienniku sąsiada kilka wpisów (sshd, pam_unix, systemd-logind),
     a bez WireGuard sąsiad jest odpytywany przez SSH co 15 s. Jedno trwałe połączenie daje jeden taki zestaw wpisów
     na cały czas swojego trwania. Proces połączenia jest dzieckiem usługi, więc na liście procesów jest jej procesem
     pomocniczym (krytycznym dla serwera, ale możliwym do zakończenia ze strony).
@@ -90,7 +100,11 @@ class PolaczenieSsh:
         self._blokada = threading.Lock()
 
     def gniazdo_gotowe(self) -> Path | None:
-        """Gniazdo działającego połączenia (zestawia je, gdy go nie ma); None — polecenie pójdzie osobnym połączeniem."""
+        """Gniazdo działającego połączenia (zestawia je, gdy go nie ma); None — polecenie pójdzie osobnym połączeniem.
+
+        Blokada obejmuje tylko sprawdzenie i start procesu; czekanie na gniazdo (do kilku sekund) idzie bez niej, żeby wątek HTTP
+        wysyłający w tym czasie polecenie do tego sąsiada nie czekał razem z wątkiem odpytywania (dostaje gniazdo, gdy już jest, inaczej
+        idzie osobnym połączeniem)."""
         with self._blokada:
             if self._zamkniete or not self.sasiad.ssh:
                 return None
@@ -105,12 +119,12 @@ class PolaczenieSsh:
             proces = self._uruchom()
             if proces is None:
                 return None
-            koniec = time.monotonic() + LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S
-            while time.monotonic() < koniec and proces.poll() is None:
-                if self.gniazdo.is_socket():
-                    return self.gniazdo
-                time.sleep(0.1)
-            return None
+        koniec = time.monotonic() + LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S
+        while time.monotonic() < koniec and proces.poll() is None:
+            if self.gniazdo.is_socket():
+                return self.gniazdo
+            time.sleep(0.1)
+        return None
 
     def _uruchom(self) -> subprocess.Popen[bytes] | None:
         konto = self.sasiad.ssh_konto
@@ -282,7 +296,7 @@ class Sasiedzi:
         return None
 
     def szczegoly_stron(self, id_celu: str) -> dict[str, list[dict[str, Any]]]:
-        """Szereg czasów odpowiedzi i przerwy celu od drugich serwerów, pobierane tylko na żądanie widoku szczegółów (bez drogi SSH)."""
+        """Szereg czasów odpowiedzi i przerwy celu od sąsiadów, pobierane tylko na żądanie widoku szczegółów (bez drogi SSH)."""
         wynik: dict[str, list[dict[str, Any]]] = {}
         for sasiad in self.ustawienia.sasiedzi:
             if sasiad.wylaczony:
@@ -352,11 +366,13 @@ class Sasiedzi:
     # --- polecenia ---------------------------------------------------------------------------------
 
     def wyslij_polecenie(self, serwer: str, tresc: dict[str, Any], czas_s: float) -> dict[str, Any]:
-        """Wysyła podpisane polecenie i zwraca odpowiedź drugiego serwera (także jego odmowy) jako słownik."""
+        """Wysyła podpisane polecenie i zwraca odpowiedź sąsiada (także jego odmowy) jako słownik."""
         sasiad = self.ustawienia.sasiad(serwer)
         if sasiad is None:
             raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
-        tekst, podpis = self.uwierzytelnianie.podpisz(tresc)
+        # Adresat w treści podpisanej: polecenie dla jednego serwera nie może zostać powtórzone na innym z tym samym kluczem serwerów
+        # (odbiorca odrzuca `dla` różne od własnej nazwy; polecenie bez pola przyjmuje jeszcze przez jedno wydanie — decyzja D-15).
+        tekst, podpis = self.uwierzytelnianie.podpisz({**tresc, "dla": serwer})
         for adres in sasiad.adresy:
             if not _port_otwarty(adres):
                 continue
