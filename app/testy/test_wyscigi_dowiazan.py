@@ -16,6 +16,7 @@ import stat
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import archiwum_zip, dyski_szczegoly, eksplorator as e, konta_bezpieczenstwo as kb, kopiowanie as k, kosz_wpisy
@@ -53,13 +54,21 @@ def _zawartosc(katalog: Path) -> dict[str, str]:
 
 class PodstawaWyscigow(PrzypadekZKatalogiem):
     """`praca` to katalog, na którym działa operacja; `obcy` to katalog, do którego prowadzi podstawione dowiązanie (miejsce,
-    którego operacja nie może zmienić). Oba mają wpis `plik`, więc przekierowanie od razu widać."""
+    którego operacja nie może zmienić). Oba mają wpis `plik`, więc przekierowanie od razu widać.
+
+    Oba leżą w katalogu `wspolny` z zapisem dla grupy i innych kont (0777 bez sticky): inne konto mogłoby w nim podmienić `praca` na
+    dowiązanie, więc `nazwy_zmienia_tylko_zaufany` daje False i nakładka rm dostaje próbkę zamiast ścieżki tekstowej. Założenie jest
+    zapisane jawnie w katalogu testu, bo inaczej zależałoby od katalogu tymczasowego i konta (jako root w `/tmp` wszyscy przodkowie
+    są zaufani i te same testy padały)."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.praca = self.katalog / "praca"
-        self.obcy = self.katalog / "obcy"
-        self.stary = self.katalog / "praca.stary"
+        self.wspolny = self.katalog / "wspolny"
+        self.wspolny.mkdir(mode=0o777)
+        os.chmod(self.wspolny, 0o777)
+        self.praca = self.wspolny / "praca"
+        self.obcy = self.wspolny / "obcy"
+        self.stary = self.wspolny / "praca.stary"
         for katalog, tresc in ((self.praca, "mój"), (self.obcy, "cudzy")):
             (katalog / "pod").mkdir(parents=True)
             (katalog / "plik").write_text(tresc, encoding="utf-8")
@@ -549,6 +558,49 @@ class TestFunkcjiPomocniczych(PodstawaWyscigow):
             self.assertEqual(_kod(e.usun, str(self.praca / "plik"), self.zasady), "usuwanie-nieudane")
         self.assertTrue((self.praca / "plik").exists())
 
+    def test_katalog_wpisu_z_zapisem_dla_innych_nie_jest_zaufany(self) -> None:
+        """O zaufaniu decyduje także sam katalog wpisu (pierwszy ze statów), nie tylko przodkowie: zapis dla grupy albo innych bez sticky
+        pozwala podmienić wpis między sprawdzeniem a nakładką; ze sticky chroni tylko wpis zaufanego konta."""
+        def katalog(tryb: int) -> SimpleNamespace:
+            return SimpleNamespace(st_uid=0, st_mode=stat.S_IFDIR | tryb)
+
+        zaufani = [katalog(0o755), katalog(0o755)]
+        wpis_roota, wpis_obcy = SimpleNamespace(st_uid=0, st_mode=stat.S_IFREG | 0o644), SimpleNamespace(st_uid=1000, st_mode=stat.S_IFREG | 0o644)
+        przypadki = [(0o755, None, True), (0o755, wpis_obcy, True), (0o777, None, False), (0o777, wpis_roota, False), (0o775, wpis_roota, False),
+                     (0o1777, wpis_roota, True), (0o1777, wpis_obcy, False), (0o1777, None, False)]
+        with mock.patch.object(e, "_konta_zaufane", return_value=frozenset({0})):
+            for tryb, wpis, oczekiwane in przypadki:
+                with self.subTest(tryb=oct(tryb), wpis=wpis and wpis.st_uid), mock.patch.object(e, "_staty_przodkow", return_value=[katalog(tryb), *zaufani]):
+                    self.assertEqual(e.nazwy_zmienia_tylko_zaufany(e.Katalog(-1, "/x"), wpis), oczekiwane)
+            for przodek in (SimpleNamespace(st_uid=1000, st_mode=stat.S_IFDIR | 0o755), katalog(0o777)):
+                with mock.patch.object(e, "_staty_przodkow", return_value=[katalog(0o755), przodek, zaufani[0]]):
+                    self.assertFalse(e.nazwy_zmienia_tylko_zaufany(e.Katalog(-1, "/x"), wpis_roota))
+        for tryb in (0o777, 0o775):
+            otwarty = self.katalog / f"otwarty-{tryb:o}"
+            otwarty.mkdir(mode=tryb)
+            os.chmod(otwarty, tryb)
+            (otwarty / "plik").write_text("x", encoding="utf-8")
+            with e.contextlib.ExitStack() as stos:
+                self.assertFalse(e.nazwy_zmienia_tylko_zaufany(e.otworz_katalog(stos, str(otwarty)), os.lstat(otwarty / "plik")), oct(tryb))
+
+    def test_wpis_w_katalogu_z_zapisem_dla_innych_idzie_do_kosza_przez_probke(self) -> None:
+        otwarty = self.katalog / "otwarty"
+        otwarty.mkdir(mode=0o777)
+        os.chmod(otwarty, 0o777)
+        (otwarty / "plik").write_text("x", encoding="utf-8")
+        widziane = []
+
+        def run(polecenie, *argumenty, **nazwane):
+            widziane.append(polecenie[-1])
+            return PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
+
+        with mock.patch("subprocess.run", side_effect=run):
+            self.assertEqual(e.usun(str(otwarty / "plik"), self.zasady), {"sciezka": str(otwarty / "plik"), "kosz": True})
+        self.assertEqual(len(widziane), 1)
+        self.assertTrue(os.path.basename(widziane[0]).startswith(e.PRZEDROSTEK_PROBKI_KOSZA), widziane)
+        self.assertFalse((otwarty / "plik").exists())
+        self.assertEqual([p.name.rpartition("_")[2] for p in self.kosz.iterdir()], ["plik"])
+
     def test_wpis_zamieniony_tuz_przed_przeniesieniem_wraca_i_jest_odmowa(self) -> None:
         def run(polecenie, *argumenty, **nazwane):
             wynik = PRAWDZIWE_RUN(polecenie, *argumenty, **nazwane)
@@ -698,7 +750,9 @@ mkdir -p -- "$CEL" && exec mv -- "$PELNA" "$CEL/2026-10-10T00-00-00-$$-1_$(basen
         kosz.mkdir()
         (self.katalog / "plik").write_text("x", encoding="utf-8")
         zasady = kosz_wpisy.zasady_z_koszami(ZasadyKosza(self.nakladka(kosz)), kosz_wpisy.znajdz_korzenie(kosz))
-        with mock.patch.object(e, "_montowania_koszy", return_value=set()), mock.patch("subprocess.run") as uruchom:
+        # Katalog, którego członów nie zmieni inne konto, dałby nakładce ścieżkę tekstową; test dotyczy drogi przez próbkę.
+        with mock.patch.object(e, "nazwy_zmienia_tylko_zaufany", return_value=False), mock.patch.object(e, "_montowania_koszy", return_value=set()), \
+                mock.patch("subprocess.run") as uruchom:
             self.assertEqual(_kod(e.usun, str(self.katalog / "plik"), zasady), "bez-kosza")
         uruchom.assert_not_called()
         self.assertEqual(list(kosz.iterdir()), [])

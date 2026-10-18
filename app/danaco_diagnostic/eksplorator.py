@@ -367,17 +367,25 @@ def _konta_zaufane() -> frozenset[int]:
     return frozenset({0, os.geteuid()})
 
 
-def nazwy_zmienia_tylko_zaufany(katalog: Katalog) -> bool:
-    """Czy członu ścieżki katalogu nie podmieni nikt poza rootem i kontem procesu (przodkowie tych kont, bez zapisu dla grupy i innych
-    albo ze sticky i członem zaufanego konta). Tylko taką ścieżkę wolno dać programowi, który rozwiązuje ją od nowa."""
+def _czlon_bezpieczny(katalog_czlonu: os.stat_result, czlon: os.stat_result | None, zaufane: frozenset[int]) -> bool:
+    """Czy wpisu `czlon` w katalogu `katalog_czlonu` nie podmieni nikt poza kontami zaufanymi: katalog należy do zaufanego konta i nie ma
+    zapisu dla grupy ani innych, albo ma sticky, a wpis należy do zaufanego konta (nieznany wpis nie jest zaufany)."""
+    if katalog_czlonu.st_uid not in zaufane:
+        return False
+    if katalog_czlonu.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        return bool(katalog_czlonu.st_mode & stat.S_ISVTX) and czlon is not None and czlon.st_uid in zaufane
+    return True
+
+
+def nazwy_zmienia_tylko_zaufany(katalog: Katalog, wpis: os.stat_result | None = None) -> bool:
+    """Czy żadnego członu ścieżki wpisu nie podmieni nikt poza rootem i kontem procesu: ani samego wpisu w jego katalogu (`wpis` to jego
+    `lstat`; bez niego katalog z zapisem dla grupy albo innych nie jest zaufany), ani żadnego z przodków (katalogi tych kont, bez zapisu
+    dla grupy i innych albo ze sticky i członem zaufanego konta). Tylko taką ścieżkę wolno dać programowi, który rozwiązuje ją od nowa."""
     zaufane = _konta_zaufane()
     staty = _staty_przodkow(katalog.fd)
-    for czlon, przodek in zip(staty, staty[1:], strict=False):
-        if przodek.st_uid not in zaufane:
-            return False
-        if przodek.st_mode & (stat.S_IWGRP | stat.S_IWOTH) and not (przodek.st_mode & stat.S_ISVTX and czlon.st_uid in zaufane):
-            return False
-    return True
+    if not _czlon_bezpieczny(staty[0], wpis, zaufane):
+        return False
+    return all(_czlon_bezpieczny(przodek, czlon, zaufane) for czlon, przodek in zip(staty, staty[1:], strict=False))
 
 
 def w_poddrzewie(katalog: int | str, st: os.stat_result | None, tozsamosci: frozenset[Tozsamosc]) -> bool:
@@ -552,7 +560,23 @@ def odmow_kosza(katalog: Katalog, st: os.stat_result | None, zasady: ZasadyKosza
         raise BladPliku("kosz-tylko-odczyt", KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU)
 
 
+# Błędy systemu plików, które trafiają na stronę (bez własnego kodu odmowy): opis po polsku zamiast angielskiego `strerror`.
+OPISY_BLEDOW_SYSTEMU = {
+    errno.ENAMETOOLONG: "nazwa pliku albo ścieżka jest za długa",
+    errno.ENOSPC: "na dysku nie ma miejsca",
+    errno.EDQUOT: "przekroczony limit miejsca na dysku dla tego konta",
+    errno.EXDEV: "operacja między różnymi dyskami albo montowaniami nie jest możliwa",
+    errno.EBUSY: "plik albo katalog jest w użyciu",
+    errno.EROFS: "system plików jest tylko do odczytu",
+    errno.ELOOP: "ścieżka prowadzi przez pętlę dowiązań symbolicznych",
+    errno.EINVAL: "system plików odrzucił tę operację",
+    errno.ENOTEMPTY: "katalog nie jest pusty",
+    errno.EMLINK: "wpis ma już najwięcej dowiązań, ile pozwala system plików",
+}
+
+
 def _odmowa_systemu(blad: OSError, p: str) -> BladPliku:
+    """Odmowa dla właściciela z błędu systemu: znane błędy mają własny kod, pozostałe idą jako `blad-systemu` z polskim opisem."""
     if isinstance(blad, FileNotFoundError):
         return BladPliku("nie-ma", f"Nie ma {p}.")
     if isinstance(blad, NotADirectoryError):
@@ -563,7 +587,10 @@ def _odmowa_systemu(blad: OSError, p: str) -> BladPliku:
         return BladPliku("istnieje", f"{p} już istnieje.")
     if isinstance(blad, PermissionError):
         return BladPliku("brak-dostepu", f"Brak dostępu do {p}.")
-    return BladPliku("blad-systemu", f"{p}: {blad.strerror or blad}.")
+    opis = OPISY_BLEDOW_SYSTEMU.get(blad.errno) if blad.errno is not None else None
+    if opis is None:
+        opis = f"błąd systemu plików (kod {blad.errno})" if blad.errno is not None else "błąd systemu plików"
+    return BladPliku("blad-systemu", f"{p}: {opis}.")
 
 
 def _iso(czas: float) -> str:
@@ -1030,10 +1057,12 @@ class _Bajty:
 
 
 def katalog(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
+    """Nowy katalog `p` (0755, właściciel jak katalog nadrzędny). Nazwa przechodzi tę samą kontrolę co nazwa pliku, więc
+    za długa nazwa to `nazwa-niepoprawna`, nie błąd systemu."""
+    nazwa = nazwa_pliku(os.path.basename(p))
     with contextlib.ExitStack() as stos:
         rodzic = _katalog_lub_brak(stos, os.path.dirname(p))
         odmow_kosza(rodzic, None, kosz)
-        nazwa = os.path.basename(p)
         try:
             os.mkdir(nazwa, 0o755, dir_fd=rodzic.fd)
             nowy = os.open(nazwa, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=rodzic.fd)
@@ -1223,7 +1252,8 @@ def _usun_probke(probka_fd: int) -> None:
 def usun_wpis(katalog: Katalog, nazwa: str, kosz: ZasadyKosza, *, trwale: bool = False, sciezka: str | None = None) -> dict[str, Any]:
     """Usunięcie wpisu `nazwa` z otwartego katalogu: do kosza według reguł nakładki rm serwera (`ZasadyKosza`), a gdy wpis nie trafi
     do kosza, bez `trwale` odmowa `bez-kosza` (strona pyta wtedy osobno o trwałe usunięcie). Ścieżkę tekstową dostaje nakładka tylko
-    wtedy, gdy nikt poza rootem nie może podmienić jej członów; inaczej do kosza trafia próbka (`_do_kosza_przez_probke`). `sciezka`
+    wtedy, gdy nikt poza rootem nie może podmienić żadnego jej członu — także samego wpisu w jego katalogu (`nazwy_zmienia_tylko_zaufany`);
+    inaczej do kosza trafia próbka (`_do_kosza_przez_probke`). `sciezka`
     to ścieżka z żądania: tuż przed usunięciem sprawdzam, że nadal wskazuje ten sam wpis. Katalog pod innym montowaniem tego samego dysku
     co kosz (alias `/danaco`) jest otwierany przez montowanie kosza, a nakładka zapisuje w koszu ścieżkę rzeczywistą."""
     p = sciezka or katalog.opis(nazwa)
@@ -1254,7 +1284,7 @@ def _usun_z_katalogu(katalog: Katalog, nazwa: str, st: os.stat_result, kosz: Zas
         ten_sam_wpis = False
     if not ten_sam_wpis:
         raise BladPliku("plik-zmieniony", f"{p} zmienił się w trakcie operacji. Spróbuj jeszcze raz.")
-    if do_kosza and nazwy_zmienia_tylko_zaufany(katalog):
+    if do_kosza and nazwy_zmienia_tylko_zaufany(katalog, st):
         wynik = _uruchom_nakladke(kosz, rzeczywista)
     elif do_kosza and _do_kosza_przez_probke(katalog, nazwa, st, kosz, p):
         return {"sciezka": p, "kosz": True}
@@ -1334,7 +1364,23 @@ def _stat_wpisu(katalog: Katalog, nazwa: str, opis: str) -> os.stat_result | Non
         raise _odmowa_systemu(blad, opis) from blad
 
 
+def _wczytaj_cala_tresc(wejscie: BinaryIO, rozmiar: int) -> bytes:
+    """Dokładnie `rozmiar` bajtów z wejścia (do sprawdzenia przed zapisem); krótsze wejście to `przerwane`."""
+    czesci: list[bytes] = []
+    pozostalo = rozmiar
+    while pozostalo > 0:
+        kawalek = wejscie.read(min(KAWALEK_B, pozostalo))
+        if not kawalek:
+            raise BladPliku("przerwane", "Przesyłanie zostało przerwane.")
+        czesci.append(kawalek)
+        pozostalo -= len(kawalek)
+    return b"".join(czesci)
+
+
 def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejscie: BinaryIO, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
+    """Zapis pliku przysłanego z przeglądarki do `katalog_docelowy` (bez `nadpisz` istniejący plik to `istnieje`). Plik krytyczny
+    (sudoers, sshd, fstab, Caddy, jednostki systemd) przechodzi to samo sprawdzenie programem narzędziowym co zapis z edytora,
+    więc jego treść jest najpierw buforowana w całości (do `MAKS_TEKST_B`); większy plik krytyczny nie jest przyjmowany."""
     if not isinstance(rozmiar, int) or rozmiar < 0:
         raise BladPliku("dane-niepoprawne", "Niepoprawny rozmiar pliku.")
     with contextlib.ExitStack() as stos:
@@ -1355,9 +1401,19 @@ def wyslij(katalog_docelowy: str, nazwa: str, rozmiar: Any, nadpisz: bool, wejsc
             if st is None or not stat.S_ISREG(st.st_mode):
                 raise BladPliku("nie-plik", f"{cel} nie jest zwykłym plikiem.")
             odmow_kosza(katalog_zapisu, st, kosz)
-        prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(katalog_zapisu.opis(nazwa_zapisu)) or WZORZEC_SEKRETU.search(cel) else 0o644
+        cel_rzeczywisty = katalog_zapisu.opis(nazwa_zapisu)
+        zrodlo: BinaryIO = wejscie
+        rodzaj = rodzaj_pliku_krytycznego(cel_rzeczywisty) or rodzaj_pliku_krytycznego(cel)
+        if rodzaj is not None:
+            if rozmiar > MAKS_TEKST_B:
+                raise BladPliku("za-duzy", f"{cel} to plik krytyczny dla serwera, a jest większy niż {MAKS_TEKST_B // (1024 * 1024)} MiB, więc nie da się "
+                                "go sprawdzić przed podmianą. Wysyłanie wstrzymano; zmień ten plik w terminalu.")
+            tresc = _wczytaj_cala_tresc(wejscie, rozmiar)
+            _sprawdz_krytyczny(rodzaj, cel_rzeczywisty, tresc, cel)
+            zrodlo = _Bajty(tresc)
+        prawa_nowego = 0o600 if WZORZEC_SEKRETU.search(cel_rzeczywisty) or WZORZEC_SEKRETU.search(cel) else 0o644
         try:
-            _zapisz_obok(katalog_zapisu.dostep(nazwa_zapisu), wejscie, rozmiar, st, "danaco-wysylanie", prawa_nowego)
+            _zapisz_obok(katalog_zapisu.dostep(nazwa_zapisu), zrodlo, rozmiar, st, "danaco-wysylanie", prawa_nowego)
         except OSError as blad:
             raise _odmowa_systemu(blad, cel) from blad
     return {"sciezka": cel, "rozmiar": rozmiar}

@@ -1,4 +1,5 @@
 import dataclasses
+import errno
 import io
 import json
 import os
@@ -164,6 +165,59 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
                 e.zapisz(sciezka, b"zle\n", wersja)
         self.assertEqual((kontekst.exception.kod, "wiersz 1" in kontekst.exception.komunikat), ("walidacja-nieudana", True))
         self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
+
+    def test_wyslany_plik_krytyczny_jest_sprawdzany_programem_jak_zapis_z_edytora(self) -> None:
+        """Wysłanie z przeglądarki na plik z `KRYTYCZNE` przechodzi `_sprawdz_krytyczny` (także przez dowiązanie); odrzucona treść nie dotyka pliku."""
+        sciezka = self.k + "/krytyczny.conf"
+        Path(sciezka).write_text("stare\n", encoding="utf-8")
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program visudo odrzucił zmianę")) as sprawdz:
+            self.assertEqual(self.kod(e.wyslij, self.k, "krytyczny.conf", 4, True, io.BytesIO(b"zle\n")), "walidacja-nieudana")
+        sprawdz.assert_called_once_with("sudoers", sciezka, b"zle\n", sciezka)
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
+        self.assertFalse(any("danaco-wysylanie" in p.name for p in self.katalog.iterdir()))
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "krytyczny.conf", 6, True, io.BytesIO(b"dobre\n"))
+            sprawdz.assert_called_once_with("sudoers", sciezka, b"dobre\n", sciezka)
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "dobre\n")
+        os.symlink(sciezka, self.k + "/skrot.conf")
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "skrot.conf", 2, True, io.BytesIO(b"x\n"))
+            sprawdz.assert_called_once_with("sudoers", sciezka, b"x\n", self.k + "/skrot.conf")
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x\n")
+
+    def test_nowy_plik_krytyczny_tez_jest_sprawdzany_a_wiekszy_niz_limit_odrzucany(self) -> None:
+        sciezka = self.k + "/krytyczny.conf"
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "krytyczny.conf", 2, False, io.BytesIO(b"x\n"))
+            sprawdz.assert_called_once_with("sudoers", sciezka, b"x\n", sciezka)
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x\n")
+        with self.krytyczne(), mock.patch.object(e, "MAKS_TEKST_B", 3), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            self.assertEqual(self.kod(e.wyslij, self.k, "krytyczny.conf", 4, True, io.BytesIO(b"abcd")), "za-duzy")
+            sprawdz.assert_not_called()
+            self.assertEqual(self.kod(e.wyslij, self.k, "krytyczny.conf", 3, True, io.BytesIO(b"ab")), "przerwane")
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x\n")
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "zwykly.bin", 4, False, io.BytesIO(b"abcd"))
+            sprawdz.assert_not_called()
+        self.assertEqual((self.katalog / "zwykly.bin").read_bytes(), b"abcd")
+
+    def test_bledy_systemu_trafiaja_na_strone_po_polsku(self) -> None:
+        odmowa = e._odmowa_systemu(OSError(errno.ENAMETOOLONG, "File name too long"), "/katalog/plik")
+        self.assertEqual((odmowa.kod, odmowa.komunikat), ("blad-systemu", "/katalog/plik: nazwa pliku albo ścieżka jest za długa."))
+        for numer in (errno.ENOSPC, errno.EDQUOT, errno.EXDEV, errno.EBUSY, errno.EROFS, errno.ELOOP, errno.EINVAL, errno.ENOTEMPTY, errno.EMLINK):
+            with self.subTest(errno=numer):
+                komunikat = e._odmowa_systemu(OSError(numer, "English description"), "/x").komunikat
+                self.assertNotIn("English", komunikat)
+                self.assertTrue(komunikat.startswith("/x: ") and komunikat.endswith("."), komunikat)
+        self.assertEqual(e._odmowa_systemu(OSError(errno.EIO, "Input/output error"), "/x").komunikat, f"/x: błąd systemu plików (kod {errno.EIO}).")
+        self.assertEqual(e._odmowa_systemu(OSError("bez numeru"), "/x").komunikat, "/x: błąd systemu plików.")
+        self.assertEqual(e._odmowa_systemu(PermissionError(errno.EACCES, "Permission denied"), "/x").kod, "brak-dostepu")
+
+    def test_za_dluga_nazwa_nowego_katalogu_to_nazwa_niepoprawna(self) -> None:
+        self.assertEqual(self.kod(e.katalog, self.k + "/" + "a" * 256), "nazwa-niepoprawna")
+        self.assertEqual(self.kod(e.katalog, "/"), "nazwa-niepoprawna")
+        e.katalog(self.k + "/" + "a" * 255)
+        self.assertTrue((self.katalog / ("a" * 255)).is_dir())
 
     def test_rozpoznawanie_plikow_krytycznych(self) -> None:
         oczekiwane = {
