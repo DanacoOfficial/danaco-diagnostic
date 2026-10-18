@@ -15,11 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator, konta_serwera, kosz_wpisy, krytyczne, poza_sandbox
-from .kontekst import Kontekst
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import eksplorator, kosz_wpisy, krytyczne, poza_sandbox
+from . import konta_serwera
+from ...kontekst import Kontekst
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 USUN = "usun-konto"
 USTAW_HASLO = "ustaw-haslo-konta"
