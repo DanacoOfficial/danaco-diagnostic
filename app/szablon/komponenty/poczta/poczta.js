@@ -62,6 +62,19 @@ function mibNaBajty(tekst) {
   return Number.isFinite(n) && n > 0 ? Math.round(n * BAJTOW_W_MIB) : NaN;
 }
 
+/* Poczta działa, gdy na którymś serwerze jest usługa serwera pocztowego (`danaco-poczta.service`, Stalwart); stan serwerów wymienia wszystkie
+   usługi `danaco-*`. Bez tej usługi strona nie pyta usługi diagnostyki o domeny, konta i przekazywanie (odpowiedź byłaby zawsze odmową). Dopóki stan
+   nie jest wczytany, poczta jest uznawana za dostępną. */
+const KOMUNIKAT_BEZ_POCZTY = "Na tym serwerze nie działa poczta: w stanie serwerów nie ma usługi serwera pocztowego (danaco-poczta), więc nie ma czego pokazać.";
+
+function pocztaWStanie() {
+  const serwery = app.stan && app.stan.serwery;
+  if (!serwery || typeof serwery !== "object") return true;
+  const listy = Object.values(serwery).map((s) => (s && Array.isArray(s.uslugi) ? s.uslugi : null)).filter(Boolean);
+  if (!listy.length) return true;
+  return listy.some((uslugi) => uslugi.some((u) => u && typeof u.jednostka === "string" && u.jednostka.startsWith("danaco-poczta.")));
+}
+
 function komunikatPoczty(ok, tekst, trasa) {
   app.poczta.komunikat = { ok, tekst, trasa: trasa || (app.trasa ? app.trasa.klucz : null) };
 }
@@ -212,7 +225,7 @@ function formularzKontaPoczty() {
       polePoczty({ nazwa: "konto-haslo", etykieta: "Hasło (nieobowiązkowe)", haslo: true, wartosc: f.haslo, ustaw: (v) => { f.haslo = v; }, autouzupelnianie: "new-password", podpowiedz: "Puste pole oznacza hasło wygenerowane przez stronę." })),
     komunikatBlokuPoczty("poczta|komunikat-formularza"),
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|utworz-konto", disabled: pc.zajete ? true : null, opis: "Tworzy konto na serwerze pocztowym. Hasło zobaczysz tylko raz." }, pc.zajete === "konto-utworz" ? "Chwileczkę…" : "Utwórz konto"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|utworz-konto", disabled: pc.zajete ? true : null, opis: "Tworzy konto na serwerze pocztowym. Hasło zobaczysz tylko raz." }, pc.zajete === "konto-utworz" ? "Tworzę konto…" : "Utwórz konto"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "poczta|anuluj-konto", opis: "Zamyka formularz bez zmian.", onclick: () => { pc.formularz = null; pc.komunikat = null; odswiezWidok(); } }, "Anuluj")));
 }
 
@@ -235,7 +248,7 @@ function formularzDomenyPoczty() {
       polePoczty({ nazwa: "domena-opis", etykieta: "Opis (nieobowiązkowy)", wartosc: f.opis, ustaw: (v) => { f.opis = v; } })),
     komunikatBlokuPoczty("poczta|komunikat-formularza"),
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|dodaj-domene", disabled: pc.zajete ? true : null, opis: "Dodaje domenę do serwera pocztowego. Rekordów DNS nie zmienia: pokażemy, które trzeba ustawić." }, pc.zajete === "domena-dodaj" ? "Chwileczkę…" : "Dodaj domenę"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk", klucz: "poczta|dodaj-domene", disabled: pc.zajete ? true : null, opis: "Dodaje domenę do serwera pocztowego. Rekordów DNS nie zmienia: pokażemy, które trzeba ustawić." }, pc.zajete === "domena-dodaj" ? "Dodaję…" : "Dodaj domenę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "poczta|anuluj-domene", opis: "Zamyka formularz bez zmian.", onclick: () => { pc.formularz = null; pc.komunikat = null; odswiezWidok(); } }, "Anuluj")));
 }
 
@@ -331,7 +344,7 @@ function formularzReguly(strefa) {
       : komunikat("info", "Najpierw dodaj i potwierdź adres docelowy w sekcji „Adresy docelowe”."),
     cf.komunikat && !cf.komunikat.ok ? h("p", { klasa: "pole-blad", rola: "alert", klucz: "poczta|cf|blad-formularza" }, ikona("krytyczne"), h("span", null, cf.komunikat.tekst)) : null,
     h("p", { klasa: "przycisk-rzad" },
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-regule|" + strefa.id, disabled: cf.zajete ? true : null, opis: "Dodaje regułę w Cloudflare: poczta na ten adres będzie przekazywana na wskazane adresy." }, cf.zajete === "regula" ? "Chwileczkę…" : "Dodaj regułę"),
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-regule|" + strefa.id, disabled: cf.zajete ? true : null, opis: "Dodaje regułę w Cloudflare: poczta na ten adres będzie przekazywana na wskazane adresy." }, cf.zajete === "regula" ? "Dodaję…" : "Dodaj regułę"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|cf|anuluj-regule|" + strefa.id, opis: "Zamyka formularz bez zmian.", onclick: () => { cf.formularz = null; cf.komunikat = null; odswiezWidok(); } }, "Anuluj")));
 }
 
@@ -382,7 +395,7 @@ function blokStrefyCloudflare(strefa) {
     h("div", { klasa: "eksplorator-pasek" },
       h("h3", { klasa: "k-h3", id: "poczta-cf-" + strefa.id }, strefa.nazwa, " ",
         strefa.blad ? plakietka("uwaga", "Brak dostępu", strefa.blad)
-          : (!strefa.routing ? plakietka("neutralna", "Stan nieznany", "Token Cloudflare nie czyta ustawień przekazywania, ale reguły są widoczne.")
+          : (!strefa.routing ? plakietka("neutralna", "Stan nieznany", "Klucz dostępu do Cloudflare nie czyta ustawień przekazywania, ale reguły są widoczne.")
             : (strefa.routing.wlaczony ? plakietka("ok", "Przekazywanie włączone", "Cloudflare przyjmuje pocztę tej domeny i przekazuje ją według reguł.") : plakietka("neutralna", "Przekazywanie wyłączone", "Cloudflare nie obsługuje poczty tej domeny.")))),
       strefa.blad ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|nowa-regula|" + strefa.id, disabled: cf.zajete ? true : null, opis: "Otwiera formularz nowej reguły przekazywania.", onclick: () => otworzFormularzReguly(strefa) }, ikona("plus"), "Dodaj regułę")),
     strefa.blad ? komunikat("uwaga", strefa.blad) : [
@@ -425,7 +438,7 @@ function blokAdresowDocelowych() {
     f
       ? h("form", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "poczta|cf|formularz-adresu", novalidate: true, "aria-label": "Nowy adres docelowy", onsubmit: (e) => { e.preventDefault(); dodaj(); } },
         polePoczty({ nazwa: "adres-email", etykieta: "Adres e-mail", typ: "email", wartosc: f.email, ustaw: (v) => { f.email = v; }, autouzupelnianie: "off" }),
-        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-adres", disabled: cf.zajete ? true : null, opis: "Dodaje adres w Cloudflare i wysyła na niego link potwierdzający." }, cf.zajete === "adres" ? "Chwileczkę…" : "Dodaj adres"),
+        h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|cf|dodaj-adres", disabled: cf.zajete ? true : null, opis: "Dodaje adres w Cloudflare i wysyła na niego link potwierdzający." }, cf.zajete === "adres" ? "Dodaję…" : "Dodaj adres"),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Zamyka formularz bez zmian.", onclick: () => { cf.formularz = null; cf.komunikat = null; odswiezWidok(); } }, "Anuluj"))
       : h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|cf|nowy-adres", disabled: cf.zajete ? true : null, opis: "Otwiera formularz nowego adresu docelowego.",
         onclick: () => { cf.formularz = { rodzaj: "adres", email: "" }; cf.komunikat = null; app.poczta.numerFormularza += 1; odswiezWidok(); } }, ikona("plus"), "Dodaj adres docelowy")));
@@ -438,7 +451,7 @@ function blokCloudflare() {
   if (!cf.pobrano || (cf.trwa && !d)) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "poczta|cf|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję strefy Cloudflare…");
   else if (cf.blad && !d) tresc = komunikat("krytyczne", cf.blad);
   else if (d && !d.dostepny) tresc = komunikat("uwaga", d.powod || "Przekazywanie poczty w Cloudflare jest niedostępne.");
-  else if (d && !tablica(d.strefy).length) tresc = pustyKomunikat("Token Cloudflare nie widzi żadnej strefy.", "info");
+  else if (d && !tablica(d.strefy).length) tresc = pustyKomunikat("Klucz dostępu do Cloudflare nie widzi żadnej strefy.", "info");
   else tresc = [tablica(d.strefy).map(blokStrefyCloudflare), blokAdresowDocelowych()];
   const komunikatCf = cf.komunikat && (cf.komunikat.ok || !cf.formularz) ? h("p", { klasa: cf.komunikat.ok ? "okno-sukces" : "pole-blad", rola: cf.komunikat.ok ? "status" : "alert", klucz: "poczta|cf|komunikat" }, ikona(cf.komunikat.ok ? "ok" : "krytyczne"), h("span", null, cf.komunikat.tekst)) : null;
   return h("section", { klasa: "poczta-cloudflare", klucz: "poczta|cloudflare", "aria-labelledby": "poczta-cloudflare-tytul" },
@@ -452,6 +465,7 @@ export function widokPoczta() {
   const pc = app.poczta;
   const baza = { tytul: "Poczta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta" }], kicker: "Serwer pocztowy", h1: "Poczta", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!pocztaWStanie()) return Object.assign(baza, { tresc: [komunikat("info", KOMUNIKAT_BEZ_POCZTY)] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (!pc.cf.pobrano) pobierzCloudflare(false);
   const konta = kontaPoczty();
@@ -508,7 +522,7 @@ function blokHaslaKonta(k, f) {
       h("p", { klasa: "przycisk-rzad" },
         h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|konto|ustaw-haslo", disabled: pc.zajete ? true : null, opis: "Ustawia hasło, które wpisałeś. Strona go nie zapisuje." }, "Ustaw to hasło"),
         h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|konto|generuj-haslo", disabled: pc.zajete ? true : null, opis: "Ustawia losowe hasło i pokazuje je raz do skopiowania. Dotychczasowe hasło przestaje działać.", onclick: () => ustaw("") },
-          pc.zajete === "konto-haslo" ? "Chwileczkę…" : "Wygeneruj nowe hasło"))));
+          pc.zajete === "konto-haslo" ? "Generuję hasło…" : "Wygeneruj nowe hasło"))));
 }
 
 function blokLimituKonta(k, f) {
@@ -545,7 +559,7 @@ function blokAliasowKonta(k, f) {
     h("form", { klasa: "przycisk-rzad eksplorator-idz-do", klucz: "poczta|konto|alias-form", novalidate: true, "aria-label": "Nowy alias", onsubmit: (e) => { e.preventDefault(); dodaj(); } },
       polePoczty({ nazwa: "konto-alias", etykieta: "Nazwa aliasu", wartosc: f.alias, ustaw: (v) => { f.alias = v; } }),
       wyborPoczty({ nazwa: "konto-alias-domena", etykieta: "Domena", wartosc: f.aliasDomena, opcje: domenyPoczty().map((d) => ({ wartosc: d.id, tekst: "@" + d.nazwa })), ustaw: (v) => { f.aliasDomena = v; } }),
-      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|konto|dodaj-alias", disabled: pc.zajete ? true : null, opis: "Dodaje drugi adres, z którego poczta trafia do tej skrzynki." }, pc.zajete === "alias-dodaj" ? "Chwileczkę…" : "Dodaj alias")));
+      h("button", { type: "submit", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "poczta|konto|dodaj-alias", disabled: pc.zajete ? true : null, opis: "Dodaje drugi adres, z którego poczta trafia do tej skrzynki." }, pc.zajete === "alias-dodaj" ? "Dodaję…" : "Dodaj alias")));
 }
 
 function blokWylaczeniaKonta(k) {
@@ -556,7 +570,7 @@ function blokWylaczeniaKonta(k) {
     h("p", null, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "poczta|konto|przelacz", disabled: pc.zajete ? true : null,
       opis: wlaczone ? "Blokuje logowanie na to konto. Poczta nadal dochodzi, a konto można włączyć z powrotem." : "Pozwala znowu logować się na to konto.",
       onclick: () => zmianaPoczty("konto-wlacz", "konto-wlacz", { id: k.id, wlaczone: !wlaczone }, () => { komunikatPoczty(true, wlaczone ? "Wyłączono konto." : "Włączono konto."); }) },
-    pc.zajete === "konto-wlacz" ? "Chwileczkę…" : (wlaczone ? "Wyłącz konto" : "Włącz konto"))));
+    pc.zajete === "konto-wlacz" ? "Zapisuję…" : (wlaczone ? "Wyłącz konto" : "Włącz konto"))));
 }
 
 function blokUsunieciaKonta(k, f) {
@@ -580,6 +594,7 @@ export function widokKontaPoczty(t) {
   const k = kontoPoczty(t.id);
   const baza = { tytul: k ? k.adres : "Konto pocztowe", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta", adres: adresPoczty() }, { tekst: k ? k.adres : "Konto" }], kicker: "Konto pocztowe", h1: k ? k.adres : "Konto pocztowe", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!pocztaWStanie()) return Object.assign(baza, { tresc: [komunikat("info", KOMUNIKAT_BEZ_POCZTY)] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (!k) {
     return Object.assign(baza, { tresc: [!pc.pobrano || pc.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "poczta|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję konto…")
@@ -649,6 +664,7 @@ export function widokDomenyPoczty(t) {
   const d = domenaPoczty(t.id);
   const baza = { tytul: d ? d.nazwa : "Domena pocztowa", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta", adres: adresPoczty() }, { tekst: d ? d.nazwa : "Domena" }], kicker: "Domena pocztowa", h1: d ? d.nazwa : "Domena pocztowa", lead: null };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!pocztaWStanie()) return Object.assign(baza, { tresc: [komunikat("info", KOMUNIKAT_BEZ_POCZTY)] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (!d) {
     return Object.assign(baza, { tresc: [!pc.pobrano || pc.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "poczta|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję domenę…")
@@ -798,6 +814,7 @@ export function widokSkrzynki(t) {
   const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Poczta", adres: adresPoczty() }].concat(k ? [{ tekst: k.adres, adres: adresKontaPoczty(k.id) }] : []).concat([{ tekst: "Skrzynka" }]);
   const baza = { tytul: "Skrzynka · " + adres, okruszki: okr, kicker: "Podgląd skrzynki", h1: adres, lead: "Tylko do odczytu: wiadomości nie są oznaczane jako przeczytane." };
   if (!moznaZmieniacSerwery()) return Object.assign(baza, { tresc: [komunikat("info", "Poczta jest dostępna, gdy strona ma połączenie z usługą diagnostyki.")] });
+  if (!pocztaWStanie()) return Object.assign(baza, { tresc: [komunikat("info", KOMUNIKAT_BEZ_POCZTY)] });
   if (!pc.pobrano) pobierzPoczte(false);
   if (sk.konto !== t.konto && sk.trwaFolderow !== t.konto) {
     Object.assign(sk, { foldery: null, bladFolderow: null, kluczListy: null, lista: null, bladListy: null, kluczWiadomosci: null, wiadomosc: null, bladWiadomosci: null, szukaj: "", pozycja: 0, jakoTekst: false });

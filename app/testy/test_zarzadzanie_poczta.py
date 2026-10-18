@@ -9,7 +9,7 @@ from danaco_diagnostic import zarzadzanie_poczta as zp
 from danaco_diagnostic.stalwart import KlientStalwart
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .mock_stalwart import MockStalwart
+from .pomoce.atrapa_stalwart import AtrapaStalwart
 
 
 class Podstawa(unittest.TestCase):
@@ -17,9 +17,9 @@ class Podstawa(unittest.TestCase):
         katalog = tempfile.TemporaryDirectory()
         self.addCleanup(katalog.cleanup)
         plik = Path(katalog.name) / "admin.haslo"
-        plik.write_text(MockStalwart.HASLO + "\n", encoding="utf-8")
-        self.mock_stalwart = MockStalwart()
-        self.klient = KlientStalwart("http://127.0.0.1:2580", "admin", plik, self.mock_stalwart.transport, self.mock_stalwart.otworz)
+        plik.write_text(AtrapaStalwart.HASLO + "\n", encoding="utf-8")
+        self.atrapa = AtrapaStalwart()
+        self.klient = KlientStalwart("http://127.0.0.1:2580", "admin", plik, self.atrapa.transport, self.atrapa.otworz)
 
     def kod(self, funkcja, parametry) -> str:
         with self.assertRaises(BladAkcji) as kontekst:
@@ -39,7 +39,7 @@ class TestKlienta(Podstawa):
         self.assertNotIn("inne", kontekst.exception.komunikat)
 
     def test_brak_polaczenia(self) -> None:
-        self.mock_stalwart.niedostepny = True
+        self.atrapa.niedostepny = True
         self.assertEqual(self.kod(zp.przeglad, {}), "stalwart-niedostepny")
 
     def test_brak_pliku_hasla(self) -> None:
@@ -55,7 +55,7 @@ class TestKlienta(Podstawa):
 
 class TestOdczytu(Podstawa):
     def test_przeglad_domen_z_kontami_aliasami_i_limitami(self) -> None:
-        self.mock_stalwart.konta["j"]["quotas"] = {"maxDiskQuota": 5_000_000}
+        self.atrapa.konta["j"]["quotas"] = {"maxDiskQuota": 5_000_000}
         domeny = {d["nazwa"]: d for d in zp.przeglad(self.klient, {})["domeny"]}
         self.assertEqual(list(domeny), ["danaco-core.pl", "danaco-group.pl", "pusta.pl"])
         support = domeny["danaco-core.pl"]["konta"][0]
@@ -69,7 +69,7 @@ class TestOdczytu(Podstawa):
         self.assertNotIn("stare-haslo-konta", json.dumps(zp.przeglad(self.klient, {})))
 
     def test_wylaczone_konto_jest_oznaczone(self) -> None:
-        self.mock_stalwart.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {}, "disabledPermissions": {"authenticate": True}}
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {}, "disabledPermissions": {"authenticate": True}}
         konta = {k["adres"]: k for d in zp.przeglad(self.klient, {})["domeny"] for k in d["konta"]}
         self.assertTrue(konta["support@danaco-core.pl"]["wylaczone"])
 
@@ -124,19 +124,39 @@ class TestOdczytu(Podstawa):
     def test_identyfikator_zalacznika_stalwarta_ma_ponad_64_znaki(self) -> None:
         blob = "c" + "b1kkkpaulr0lojva77xbt20m2s7cmkpzwq2iaa7m7a3d17qiqysod" * 2 + "yaa"
         self.assertGreater(len(blob), 64)
-        self.mock_stalwart.zalaczniki[blob] = b"x"
+        self.atrapa.zalaczniki[blob] = b"x"
         wyjscie = io.BytesIO()
         zp.zalacznik(self.klient, {"konto": "j", "blob": blob, "nazwa": "a"}, wyjscie)
         self.assertTrue(wyjscie.getvalue().endswith(b"\nx"))
-        for zly in ("../x", "a" * 256, "", 5):
-            with self.subTest(zly=zly), self.assertRaises(BladAkcji):
+        for zly in ("../x", "a" * 256, "", 5, "blob1\n"):
+            with self.subTest(zly=zly), self.assertRaises(BladAkcji) as kontekst:
                 zp.zalacznik(self.klient, {"konto": "j", "blob": zly}, io.BytesIO())
+            self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("dane-niepoprawne", "Nie rozpoznano załącznika."))
+
+    def test_identyfikatory_i_nazwy_z_koncowym_znakiem_nowego_wiersza_sa_odrzucane(self) -> None:
+        # `$` we wzorcu dopasowuje się przed końcowym `\n`, więc `match` przepuszczał identyfikator z nowym wierszem do zapytania JMAP.
+        self.assertEqual(self.kod(zp.foldery, {"konto": "j\n"}), "dane-niepoprawne")
+        self.assertEqual(self.kod(zp.konto_utworz, {"nazwa": "jan\nkowalski", "domena_id": "b"}), "nazwa-niepoprawna")
+        self.assertIsNone(zp.NAZWA_DOMENY.match("przyklad.pl\n"))
+        self.assertIsNone(zp.NAZWA_KONTA.match("jan\n"))
+        self.assertTrue(zp.NAZWA_DOMENY.fullmatch("przyklad.pl") and zp.NAZWA_KONTA.fullmatch("jan.kowalski+biuro"))
 
     def test_zbyt_duzy_zalacznik_jest_odrzucony_przed_wyslaniem(self) -> None:
         with mock.patch.object(zp, "MAKS_ZALACZNIK_B", 4):
             with self.assertRaises(BladAkcji) as kontekst:
                 zp.zalacznik(self.klient, {"konto": "j", "blob": "blob1"}, io.BytesIO())
         self.assertEqual(kontekst.exception.kod, "za-duzy")
+        self.assertIn("za duży", kontekst.exception.komunikat)
+
+    def test_zalacznik_bez_podanego_rozmiaru_ma_osobny_komunikat_zamiast_za_duzy(self) -> None:
+        self.atrapa.bez_rozmiaru = True
+        wyjscie = io.BytesIO()
+        with self.assertRaises(BladAkcji) as kontekst:
+            zp.zalacznik(self.klient, {"konto": "j", "blob": "blob1"}, wyjscie)
+        self.assertEqual(kontekst.exception.kod, "stalwart-blad")
+        self.assertIn("nie podał rozmiaru załącznika", kontekst.exception.komunikat)
+        self.assertNotIn("za duży", kontekst.exception.komunikat)
+        self.assertEqual(wyjscie.getvalue(), b"")
 
 
 class TestZmianKont(Podstawa):
@@ -144,7 +164,7 @@ class TestZmianKont(Podstawa):
         wynik = zp.konto_utworz(self.klient, {"nazwa": "Nowy.Test", "domena_id": "c", "opis": "Konto próbne", "limit_b": 1048576})
         self.assertEqual(wynik["adres"], "nowy.test@danaco-core.pl")
         self.assertGreaterEqual(len(wynik["haslo"]), 20)
-        konto = self.mock_stalwart.konta[wynik["id"]]
+        konto = self.atrapa.konta[wynik["id"]]
         self.assertEqual((konto["roles"], konto["quotas"], konto["description"]), ({"@type": "User"}, {"maxDiskQuota": 1048576}, "Konto próbne"))
         self.assertEqual(konto["credentials"]["0"]["secret"], wynik["haslo"])
 
@@ -152,7 +172,7 @@ class TestZmianKont(Podstawa):
         wynik = zp.konto_utworz(self.klient, {"nazwa": "wpisane", "domena_id": "c", "haslo": "Bardzo-Dlugie-Haslo-1"})
         self.assertIsNone(wynik["haslo"])
         self.assertNotIn("Bardzo-Dlugie-Haslo-1", json.dumps(wynik))
-        self.assertEqual(self.mock_stalwart.konta[wynik["id"]]["credentials"]["0"]["secret"], "Bardzo-Dlugie-Haslo-1")
+        self.assertEqual(self.atrapa.konta[wynik["id"]]["credentials"]["0"]["secret"], "Bardzo-Dlugie-Haslo-1")
 
     def test_walidacja_utworzenia(self) -> None:
         przypadki = [
@@ -172,75 +192,75 @@ class TestZmianKont(Podstawa):
 
     def test_zmiana_hasla_generowana_i_wpisana(self) -> None:
         wynik = zp.konto_haslo(self.klient, {"id": "j"})
-        self.assertEqual(self.mock_stalwart.konta["j"]["credentials"]["0"]["secret"], wynik["haslo"])
+        self.assertEqual(self.atrapa.konta["j"]["credentials"]["0"]["secret"], wynik["haslo"])
         wpisane = zp.konto_haslo(self.klient, {"id": "j", "haslo": "Nowe-Haslo-123456"})
         self.assertIsNone(wpisane["haslo"])
-        self.assertEqual(self.mock_stalwart.konta["j"]["credentials"]["0"]["secret"], "Nowe-Haslo-123456")
+        self.assertEqual(self.atrapa.konta["j"]["credentials"]["0"]["secret"], "Nowe-Haslo-123456")
 
     def test_limit_ustawienie_i_zdjecie(self) -> None:
         zp.konto_limit(self.klient, {"id": "j", "limit_b": 123456})
-        self.assertEqual(self.mock_stalwart.konta["j"]["quotas"], {"maxDiskQuota": 123456})
+        self.assertEqual(self.atrapa.konta["j"]["quotas"], {"maxDiskQuota": 123456})
         self.assertIsNone(zp.konto_limit(self.klient, {"id": "j", "limit_b": None})["limit_b"])
-        self.assertEqual(self.mock_stalwart.konta["j"]["quotas"], {})
+        self.assertEqual(self.atrapa.konta["j"]["quotas"], {})
 
     def test_aliasy_dodanie_zajetosc_i_usuniecie(self) -> None:
         wynik = zp.alias_dodaj(self.klient, {"id": "j", "nazwa": "Biuro", "domena_id": "b"})
         self.assertEqual(wynik["alias"], "biuro@danaco-group.pl")
-        self.assertEqual(self.mock_stalwart.konta["j"]["aliases"], {"0": {"enabled": True, "name": "biuro", "domainId": "b", "description": None}})
+        self.assertEqual(self.atrapa.konta["j"]["aliases"], {"0": {"enabled": True, "name": "biuro", "domainId": "b", "description": None}})
         self.assertEqual(self.kod(zp.alias_dodaj, {"id": "j", "nazwa": "biuro", "domena_id": "b"}), "nazwa-zajeta")
         self.assertEqual(self.kod(zp.alias_dodaj, {"id": "k", "nazwa": "postmaster", "domena_id": "c"}), "nazwa-zajeta")
         zp.alias_dodaj(self.klient, {"id": "j", "nazwa": "druga", "domena_id": "b"})
         zp.alias_usun(self.klient, {"id": "j", "nazwa": "biuro", "domena_id": "b"})
-        self.assertEqual([a["name"] for a in self.mock_stalwart.konta["j"]["aliases"].values()], ["druga"])
+        self.assertEqual([a["name"] for a in self.atrapa.konta["j"]["aliases"].values()], ["druga"])
         self.assertEqual(self.kod(zp.alias_usun, {"id": "j", "nazwa": "biuro", "domena_id": "b"}), "alias-nieznany")
 
     def test_wylaczenie_i_wlaczenie_konta(self) -> None:
         zp.konto_wlacz(self.klient, {"id": "j", "wlaczone": False})
-        self.assertEqual(self.mock_stalwart.konta["j"]["permissions"], {"@type": "Merge", "enabledPermissions": {}, "disabledPermissions": {"authenticate": True}})
+        self.assertEqual(self.atrapa.konta["j"]["permissions"], {"@type": "Merge", "enabledPermissions": {}, "disabledPermissions": {"authenticate": True}})
         zp.konto_wlacz(self.klient, {"id": "j", "wlaczone": True})
-        self.assertEqual(self.mock_stalwart.konta["j"]["permissions"], {"@type": "Inherit"})
+        self.assertEqual(self.atrapa.konta["j"]["permissions"], {"@type": "Inherit"})
 
     def test_wlaczenie_zostawia_inne_uprawnienia(self) -> None:
-        self.mock_stalwart.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {}, "disabledPermissions": {"authenticate": True, "emailSend": True}}
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {}, "disabledPermissions": {"authenticate": True, "emailSend": True}}
         zp.konto_wlacz(self.klient, {"id": "j", "wlaczone": True})
-        self.assertEqual(self.mock_stalwart.konta["j"]["permissions"]["disabledPermissions"], {"emailSend": True})
+        self.assertEqual(self.atrapa.konta["j"]["permissions"]["disabledPermissions"], {"emailSend": True})
 
     def test_konto_z_wlasnymi_uprawnieniami_nie_jest_zmieniane(self) -> None:
-        self.mock_stalwart.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {"authenticate": True}, "disabledPermissions": {}}
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {"authenticate": True}, "disabledPermissions": {}}
         self.assertEqual(self.kod(zp.konto_wlacz, {"id": "j", "wlaczone": False}), "konto-chronione")
         self.assertEqual(self.kod(zp.konto_wlacz, {"id": "k", "wlaczone": "tak"}), "dane-niepoprawne")
 
     def test_usuniecie_konta_nie_wymaga_wpisywania_adresu(self) -> None:
-        self.assertIn("j", self.mock_stalwart.konta)
+        self.assertIn("j", self.atrapa.konta)
         self.assertEqual(zp.konto_usun(self.klient, {"id": "j"})["adres"], "support@danaco-core.pl")
-        self.assertNotIn("j", self.mock_stalwart.konta)
+        self.assertNotIn("j", self.atrapa.konta)
 
     def test_konto_administratora_nie_jest_chronione_przed_zmianami(self) -> None:
         self.assertEqual(zp.konto_limit(self.klient, {"id": "a", "limit_b": 5})["id"], "a")
         self.assertEqual(zp.konto_wlacz(self.klient, {"id": "a", "wlaczone": False})["wlaczone"], False)
         self.assertEqual(zp.alias_dodaj(self.klient, {"id": "a", "nazwa": "x", "domena_id": "b"})["alias"], "x@danaco-group.pl")
         self.assertEqual(zp.konto_usun(self.klient, {"id": "a"})["adres"], "admin@danaco-group.pl")
-        self.assertNotIn("a", self.mock_stalwart.konta)
+        self.assertNotIn("a", self.atrapa.konta)
 
     def test_konto_diagnostyki_i_konta_z_uprawnieniami_administracyjnymi_sa_oznaczone_ale_nie_chronione(self) -> None:
-        self.mock_stalwart.konta["j"]["roles"] = {"@type": "Custom"}
+        self.atrapa.konta["j"]["roles"] = {"@type": "Custom"}
         self.assertEqual(zp.konto_limit(self.klient, {"id": "j", "limit_b": 5})["id"], "j")
-        self.mock_stalwart.konta["j"]["roles"] = {"@type": "User"}
-        self.mock_stalwart.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {"authenticate": True, "sysSettingsEdit": True}, "disabledPermissions": {}}
+        self.atrapa.konta["j"]["roles"] = {"@type": "User"}
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Merge", "enabledPermissions": {"authenticate": True, "sysSettingsEdit": True}, "disabledPermissions": {}}
         self.assertEqual(zp.konto_haslo(self.klient, {"id": "j"})["id"], "j")
-        self.mock_stalwart.konta["j"]["permissions"] = {"@type": "Inherit"}
-        self.mock_stalwart.konta["k"]["name"] = "admin"
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Inherit"}
+        self.atrapa.konta["k"]["name"] = "admin"
         self.assertEqual(zp.konto_limit(self.klient, {"id": "k", "limit_b": 5})["id"], "k")
         konta = {k["id"]: k for d in zp.przeglad(self.klient, {})["domeny"] for k in d["konta"]}
         self.assertTrue(konta["k"]["administrator"])
         self.assertFalse(konta["j"]["administrator"])
 
     def test_haslo_zmieniane_w_poswiadczeniu_typu_password_nie_w_pierwszym(self) -> None:
-        self.mock_stalwart.konta["j"]["credentials"] = {"0": {"@type": "AppPassword", "secret": "****"}, "3": {"@type": "Password", "secret": "stare"}}
+        self.atrapa.konta["j"]["credentials"] = {"0": {"@type": "AppPassword", "secret": "****"}, "3": {"@type": "Password", "secret": "stare"}}
         wynik = zp.konto_haslo(self.klient, {"id": "j"})
-        self.assertEqual(self.mock_stalwart.konta["j"]["credentials"]["3"]["secret"], wynik["haslo"])
-        self.assertEqual(self.mock_stalwart.konta["j"]["credentials"]["0"]["secret"], "****")
-        self.mock_stalwart.konta["j"]["credentials"] = {"0": {"@type": "AppPassword", "secret": "****"}}
+        self.assertEqual(self.atrapa.konta["j"]["credentials"]["3"]["secret"], wynik["haslo"])
+        self.assertEqual(self.atrapa.konta["j"]["credentials"]["0"]["secret"], "****")
+        self.atrapa.konta["j"]["credentials"] = {"0": {"@type": "AppPassword", "secret": "****"}}
         self.assertEqual(self.kod(zp.konto_haslo, {"id": "j"}), "konto-chronione")
 
     def test_nieistniejace_konto_w_skrzynce_to_komunikat(self) -> None:
@@ -256,7 +276,7 @@ class TestDomen(Podstawa):
     def test_dodanie_domeny(self) -> None:
         wynik = zp.domena_dodaj(self.klient, {"nazwa": "Przyklad.PL", "opis": "Nowa"})
         self.assertEqual(wynik["nazwa"], "przyklad.pl")
-        self.assertEqual(self.mock_stalwart.domeny[wynik["id"]]["description"], "Nowa")
+        self.assertEqual(self.atrapa.domeny[wynik["id"]]["description"], "Nowa")
 
     def test_walidacja_dodania(self) -> None:
         self.assertEqual(self.kod(zp.domena_dodaj, {"nazwa": "danaco-core.pl"}), "nazwa-zajeta")
@@ -266,11 +286,11 @@ class TestDomen(Podstawa):
 
     def test_usuniecie_domeny_wymaga_pustej_domeny_ale_nie_wpisywania_nazwy(self) -> None:
         self.assertEqual(self.kod(zp.domena_usun, {"id": "c"}), "domena-niepusta")
-        self.mock_stalwart.konta["k"]["aliases"] = {"0": {"enabled": True, "name": "x", "domainId": "e", "description": None}}
+        self.atrapa.konta["k"]["aliases"] = {"0": {"enabled": True, "name": "x", "domainId": "e", "description": None}}
         self.assertEqual(self.kod(zp.domena_usun, {"id": "e"}), "domena-niepusta")
-        self.mock_stalwart.konta["k"]["aliases"] = {}
+        self.atrapa.konta["k"]["aliases"] = {}
         zp.domena_usun(self.klient, {"id": "e"})
-        self.assertNotIn("e", self.mock_stalwart.domeny)
+        self.assertNotIn("e", self.atrapa.domeny)
 
 
 class TestPolecenia(Podstawa):
@@ -285,14 +305,22 @@ class TestPolecenia(Podstawa):
         self.assertEqual(len(json.loads(wyjscie)["foldery"]), 3)
 
     def test_odmowa_to_kod_2_i_json_na_stderr(self) -> None:
-        self.mock_stalwart.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {}, "disabledPermissions": {}}
+        self.atrapa.konta["j"]["permissions"] = {"@type": "Replace", "enabledPermissions": {}, "disabledPermissions": {}}
         kod, wyjscie, bledy = self.uruchom("konto-wlacz", '{"id": "j", "wlaczone": false}')
         self.assertEqual((kod, wyjscie), (2, ""))
         self.assertEqual(json.loads(bledy)["kod"], "konto-chronione")
 
     def test_niepoprawny_json_i_nie_obiekt(self) -> None:
-        self.assertEqual(json.loads(self.uruchom("przeglad", "{")[2])["kod"], "dane-niepoprawne")
-        self.assertEqual(json.loads(self.uruchom("przeglad", "[]")[2])["kod"], "dane-niepoprawne")
+        for parametry in ("{", "[]"):
+            odmowa = json.loads(self.uruchom("przeglad", parametry)[2])
+            self.assertEqual(odmowa["kod"], "dane-niepoprawne", parametry)
+            self.assertEqual(odmowa["komunikat"], "Dane żądania są uszkodzone. Odśwież stronę i spróbuj jeszcze raz.")
+
+    def test_blad_wartosci_z_operacji_nie_jest_zglaszany_jako_uszkodzone_dane(self) -> None:
+        # Tylko uszkodzony JSON parametrów to odmowa „dane uszkodzone”; `ValueError` z operacji (błąd programu) ma wyjść ze śladem.
+        with mock.patch.dict(zp.OPERACJE, {"przeglad": mock.Mock(side_effect=ValueError("błąd programu"))}), \
+                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()), self.assertRaises(ValueError):
+            zp.main("przeglad", "{}", self.klient)
 
     def test_parametry_polecenia_sa_pierwszym_wierszem_wejscia_a_reszta_zostaje_dla_operacji(self) -> None:
         from danaco_diagnostic import __main__ as program

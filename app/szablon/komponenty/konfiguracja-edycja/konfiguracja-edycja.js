@@ -115,7 +115,7 @@ function oknoUsuniecia(serwer, sciezka, s, plik) {
   if (!s.usuwanie) return null;
   return h("div", { klasa: "konfiguracja-edycja-ostrzezenie", klucz: "edytor|usuniecie", rola: "alert" },
     h("p", null, h("strong", null, "Usunąć plik " + sciezka + "?")),
-    h("p", { klasa: "k-maly" }, "Plik zniknie z repozytorium, a usunięcie zostanie zatwierdzone w jego historii (lokalnie, bez wypychania). Cofniesz je w historii pliku. Plik trafia do kosza serwera, a gdy kosz nie obejmuje tego miejsca, jego treść zostaje tylko w historii git."),
+    h("p", { klasa: "k-maly" }, "Plik zniknie z repozytorium, a usunięcie zostanie zatwierdzone w jego historii (lokalnie, bez wysyłania do GitHuba). Cofniesz je w historii pliku. Plik trafia do kosza serwera, a gdy kosz nie obejmuje tego miejsca, jego treść zostaje tylko w historii git."),
     plik.niezatwierdzony ? komunikat("krytyczne", "Plik ma niezatwierdzone zmiany, które przepadłyby razem z nim. Usługa odmówi usunięcia, dopóki ich nie zatwierdzisz albo nie odrzucisz.", null) : null,
     listaRyzyk(plik.ryzyka, "edytor|ryzyka-usuniecia"),
     h("div", { klasa: "konfiguracja-edycja-przyciski", klucz: "edytor|przyciski-usuniecia" },
@@ -129,7 +129,7 @@ function blokWyniku(w) {
     return h("div", { klasa: "konfiguracja-edycja-wynik", klucz: "edytor|wynik" }, komunikat("krytyczne", "Testy katalogu nie przeszły. Plik wrócił do poprzedniej treści i nie powstało zatwierdzenie.", null), wynikTestow(w.testy, "edytor|testy"));
   }
   return h("div", { klasa: "konfiguracja-edycja-wynik", klucz: "edytor|wynik" },
-    komunikat("info", "Zapisano plik i zatwierdzono zmianę " + String(w.rewizja).slice(0, 7) + " na gałęzi " + w.galaz + ". Zatwierdzenie jest lokalne: nic nie wypchnięto do repozytorium zdalnego.", null),
+    komunikat("info", "Zapisano plik i zatwierdzono zmianę " + String(w.rewizja).slice(0, 7) + " na gałęzi " + w.galaz + ". Zatwierdzenie jest lokalne: nic nie wysłano do GitHuba.", null),
     w.testy ? wynikTestow(w.testy, "edytor|testy") : null,
     tablica(w.wdrozenie).map((d, i) => wynikWdrozenia(Object.assign({ tryb: d.tryb || "wdroz" }, d), "edytor|wdrozenie|" + i)),
     tablica(w.wdrozenie).some((d) => d.ok === false) ? komunikat("uwaga", "Wdrożenie się nie powiodło, a zatwierdzenie zostało. Cofnij je w historii pliku, jeśli to potrzebne.", null) : null);
@@ -192,7 +192,7 @@ export function edytorPliku(serwer, sciezka, plik) {
     s.trwa ? h("p", { klasa: "ladowanie", rola: "status", klucz: "edytor|trwa" }, h("span", { klasa: "ladowanie-kolko" }), s.trwa === "sprawdz" ? "Sprawdzam zmianę…" : s.trwa === "usun" ? "Usuwam plik i zatwierdzam usunięcie…" : "Zapisuję i zatwierdzam zmianę…") : null,
     h("div", { klasa: "konfiguracja-edycja-przyciski", klucz: "edytor|przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Sprawdza składnię, ocenia ryzyko i pokazuje różnice. Niczego nie zapisuje.", onclick: () => sprawdz(serwer, sciezka, s) }, "Sprawdź zmianę"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", disabled: mozna ? null : true, opis: "Zapisuje plik i zatwierdza zmianę w repozytorium konfiguracji, bez wypychania.", onclick: () => zapisz(serwer, sciezka, s) }, "Zapisz i zatwierdź"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", disabled: mozna ? null : true, opis: "Zapisuje plik i zatwierdza zmianę w repozytorium konfiguracji, bez wysyłania do GitHuba.", onclick: () => zapisz(serwer, sciezka, s) }, "Zapisz i zatwierdź"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zmieniona && !s.trwa ? null : true, opis: "Przywraca treść z odczytu i odrzuca wpisane zmiany.", onclick: () => { edycje.delete(serwer + "|" + sciezka); wynikiZapisu.delete(serwer + "|" + sciezka); odswiezWidok(); } }, "Odrzuć zmiany"),
       plik.nowy ? null : h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: s.trwa ? true : null, opis: "Pokazuje skutki usunięcia pliku z repozytorium i prosi o zatwierdzenie przyciskiem.", onclick: () => { s.usuwanie = true; odswiezWidok(); } }, "Usuń plik")),
     blokWyniku(s.wynik || wynikiZapisu.get(serwer + "|" + sciezka)));

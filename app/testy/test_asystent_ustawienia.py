@@ -16,7 +16,7 @@ from danaco_diagnostic.asystent_ustawienia import (
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import sesja_cli, wznowienie, zapisz_mock_code_cli
-from .test_asystent import TAJNE_PYTANIE, PodstawaAsystenta, ProcesProbny, tekst_delta, wiersz
+from .test_asystent import KONTO_ASYSTENTA, TAJNE_PYTANIE, PodstawaAsystenta, ProcesProbny, tekst_delta, wiersz
 
 POPRAWNA_INSTRUKCJA = "Mów krótko.\n" + ZNACZNIK_GRANICY + "\nKonto {konto}. {serwery}\nStan: {plik_stanu}\n{lista_napraw}\n"
 
@@ -53,7 +53,7 @@ class TestPlikuUstawien(PodstawaUstawien):
     def test_bez_pliku_wartosci_domyslne_jak_przed_oknem_ustawien(self) -> None:
         wl = self.asystent.ustawienia_wlasciciela()
         self.assertEqual(wl, DOMYSLNE)
-        self.assertEqual((wl.retencja_dni, wl.maks_rozmow, wl.pamiec_modelu_dni, wl.tempo, wl.wypelniacz, wl.koniec_po_ciszy_min), (30, asystent.MAKS_ROZMOW, 30, 1.0, True, 0))
+        self.assertEqual((wl.retencja_dni, wl.maks_rozmow, wl.pamiec_modelu_dni, wl.tempo, wl.wypelniacz, wl.koniec_po_ciszy_min), (30, 8, 30, 1.0, True, 0))
         self.assertFalse(self.plik_ustawien().exists())
 
     def test_zapis_czesciowy_atomowy_tylko_dla_roota_i_odczyt_od_razu(self) -> None:
@@ -116,14 +116,14 @@ class TestPlikuUstawien(PodstawaUstawien):
         widok = self.asystent.widok_ustawien()
         self.assertEqual(widok["zakresy"]["tempo"], {"min": 0.75, "max": 1.5, "krok": 0.05})
         self.assertEqual(widok["zakresy"]["maks_rozmow"], {"min": 1, "max": 50})
-        self.assertEqual(widok["model"], {"miejsce": "danaco-official/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": "admin", "pamiec_dni": 30})
+        self.assertEqual(widok["model"], {"miejsce": "danaco-official/asystent", "model": "claude-opus-5-5", "wysilek": "medium", "limit_czasu_s": 900, "maks_krokow": 40, "konto": KONTO_ASYSTENTA, "pamiec_dni": 30})
         self.assertEqual(widok["domyslne"], DOMYSLNE.slownik())
         self.assertEqual(self.asystent.widok_stanu()["model"], "claude-opus-5-5")
 
     def test_widok_ustawien_bez_miejsca_pokazuje_przyczyne(self) -> None:
         zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej (danaco-code-cli render danaco-official/asystent)\n")
         widok = self.asystent.widok_ustawien()
-        self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("danaco-official/asystent", "admin"))
+        self.assertEqual((widok["model"]["miejsce"], widok["model"]["konto"]), ("danaco-official/asystent", KONTO_ASYSTENTA))
         self.assertIn("brak konfiguracji złożonej", widok["model"]["blad"])
         self.assertNotIn("model", widok["model"])
         self.assertIn("konfiguracja Code CLI niedostępna", self.ostrzezenia())
@@ -318,7 +318,7 @@ class TestWalidacjiInstrukcji(PodstawaUstawien):
             "bez granicy": (POPRAWNA_INSTRUKCJA.replace(ZNACZNIK_GRANICY, ""), "dokładnie jeden znacznik"),
             "dwie granice": (POPRAWNA_INSTRUKCJA + ZNACZNIK_GRANICY, "(jest 2)"),
             "bez części stałej": (POPRAWNA_INSTRUKCJA.replace("Mów krótko.\n", ""), "treść przed znacznikiem"),
-            "bez pól": (POPRAWNA_INSTRUKCJA.replace("{konto}", "admin").replace("{lista_napraw}", ""), "brakuje pól: {konto}, {lista_napraw}"),
+            "bez pól": (POPRAWNA_INSTRUKCJA.replace("{konto}", KONTO_ASYSTENTA).replace("{lista_napraw}", ""), "brakuje pól: {konto}, {lista_napraw}"),
             "za długa": (POPRAWNA_INSTRUKCJA + "x" * MAKS_INSTRUKCJI_ZNAKOW, "jest za długa"),
             "znak sterujący": (POPRAWNA_INSTRUKCJA + "\x00", "znaki sterujące"),
         }
@@ -332,7 +332,13 @@ class TestWalidacjiInstrukcji(PodstawaUstawien):
         self.assertEqual(blad.exception.kod, "zle-zadanie")
 
     def test_instrukcja_domyslna_przechodzi_walidacje(self) -> None:
-        sprawdz_instrukcje(asystent.INSTRUKCJA_DOMYSLNA.read_text(encoding="utf-8"))
+        # Walidacja nie zmienia instrukcji z programu: wynik to dokładnie treść `app/asystent/instrukcja.txt` zakończona jednym znakiem nowego wiersza.
+        plik = Path(__file__).resolve().parents[1] / "asystent" / "instrukcja.txt"
+        wynik = sprawdz_instrukcje(asystent.INSTRUKCJA_DOMYSLNA.read_text(encoding="utf-8"))
+        self.assertTrue(wynik.endswith("\n"))
+        self.assertFalse(wynik.endswith("\n\n"))
+        self.assertEqual(wynik, plik.read_text(encoding="utf-8"))
+        self.assertEqual(asystent.INSTRUKCJA_DOMYSLNA, plik)
 
 
 class TestHistoriiInstrukcji(PodstawaUstawien):
@@ -357,7 +363,7 @@ class TestHistoriiInstrukcji(PodstawaUstawien):
         self.assertEqual(self.instrukcja().tekst_wersji(odczyt["wersje"][0]["id"]), domyslna)
         self.assertEqual((self.dane() / "instrukcja-wersje").stat().st_mode & 0o777, 0o700)
         self.zdarzenia()
-        self.assertTrue((self.katalog / "asystent" / "instrukcja.txt").read_text(encoding="utf-8").startswith("Mów krótko.\n" + ZNACZNIK_GRANICY + "\nKonto admin."))
+        self.assertTrue((self.katalog / "asystent" / "instrukcja.txt").read_text(encoding="utf-8").startswith("Mów krótko.\n" + ZNACZNIK_GRANICY + "\nKonto " + KONTO_ASYSTENTA + "."))
 
     def test_zapis_starej_wersji_jest_odrzucony(self) -> None:
         stara = self.instrukcja().odczyt()["wersja"]

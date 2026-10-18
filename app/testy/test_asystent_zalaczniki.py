@@ -2,13 +2,18 @@
 
 import json
 import os
+import pwd
+import stat
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from danaco_diagnostic import asystent_zalaczniki as z
 from danaco_diagnostic.asystent import przygotuj_zapytanie, tresc_dla_modelu
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .test_asystent import KONTO_ASYSTENTA
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 20
@@ -113,12 +118,42 @@ class TestZapisu(unittest.TestCase):
         with self.assertRaises(BladAkcji) as blad:
             self.z.zapisz(ROZMOWA, "ostatni.txt", b"x")
         self.assertEqual(blad.exception.kod, "zalacznik-limit")
+        self.assertEqual(blad.exception.komunikat, "W tej rozmowie nie można dodać więcej załączników (najwyżej 20 plików, 20 MB łącznie). Zacznij nową rozmowę.")
         inna = "fedcba9876543210"
         for numer in range(4):
             self.z.zapisz(inna, f"o{numer}.png", PNG + b"\x00" * 4_900_000)
         with self.assertRaises(BladAkcji) as blad:
             self.z.zapisz(inna, "o4.png", PNG + b"\x00" * 4_900_000)
         self.assertEqual(blad.exception.kod, "zalacznik-limit")
+
+    def test_zalacznik_podmieniony_na_dowiazanie_nie_zmienia_wlasciciela_wskazanego_pliku(self) -> None:
+        cudzy = self.katalog / "cudzy-plik"
+        cudzy.write_bytes(b"cudzy")
+        plik = self.katalog / "zalaczniki" / ROZMOWA / "01-a.log"
+        zmiany: list[tuple[int, int, str]] = []
+
+        def fchown(deskryptor: int, uid: int, gid: int) -> None:
+            # Konto asystenta ma zapis w katalogu roboczym: podmienia zapisywany plik na dowiązanie do cudzego pliku, zanim usługa zmieni właściciela.
+            plik_zwykly = stat.S_ISREG(os.fstat(deskryptor).st_mode)
+            if plik_zwykly:
+                plik.unlink()
+                plik.symlink_to(cudzy)
+            zmiany.append((uid, gid, "plik" if plik_zwykly else "katalog"))
+
+        konto = pwd.struct_passwd((KONTO_ASYSTENTA, "x", 4321, 8765, "", "/nonexistent", "/usr/sbin/nologin"))
+        with mock.patch.object(z, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(z.pwd, "getpwnam", return_value=konto), \
+                mock.patch.object(os, "fchown", side_effect=fchown), mock.patch.object(os, "chown", side_effect=AssertionError("zmiana właściciela po ścieżce")):
+            wynik = self.z.zapisz(ROZMOWA, "a.log", b"moj")
+        self.assertEqual(wynik["nazwa"], "01-a.log")
+        self.assertEqual(zmiany, [(0, 8765, "katalog"), (0, 8765, "katalog"), (0, 8765, "plik")])
+        self.assertEqual(cudzy.read_bytes(), b"cudzy")
+
+    def test_katalog_zalacznikow_podmieniony_na_dowiazanie_to_odmowa(self) -> None:
+        (self.katalog / "obcy").mkdir()
+        (self.katalog / "zalaczniki").symlink_to(self.katalog / "obcy")
+        with self.assertRaises(OSError):
+            self.z.zapisz(ROZMOWA, "a.log", b"x")
+        self.assertEqual(list((self.katalog / "obcy").iterdir()), [])
 
     def test_sciezki_pomijaja_nieistniejace_i_niepoprawne_nazwy(self) -> None:
         a = self.z.zapisz(ROZMOWA, "a.png", PNG)["nazwa"]

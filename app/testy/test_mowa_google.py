@@ -1,6 +1,7 @@
 """Klient Google Cloud do mowy: głosy, synteza, rozpoznawanie, błędy usługi i ffmpeg (bez sieci: żądania i program podstawione)."""
 
 import base64
+import inspect
 import io
 import json
 import subprocess
@@ -11,9 +12,11 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
 from danaco_diagnostic.mowa_google import BladGoogle, FfmpegZdalny, KlientGoogle, polecenie_ffmpeg_zdalne
 
 KLUCZ = "AIzaProbnyKluczDoTestow0123456789abcd"
+KONTO_SSH = "danaco-official"  # konto właściciela, z którego usługa łączy się przez SSH z sąsiadem (`ssh_konto`); nie musi istnieć w systemie testów
 
 
 class Odpowiedz(io.BytesIO):
@@ -33,6 +36,7 @@ class PodstawaKlienta(unittest.TestCase):
         self.zadania: list[Any] = []
         self.odpowiedzi: list[Any] = []
         self.polecenia: list[list[str]] = []
+        self.opcje_uruchomien: list[dict[str, Any]] = []
         self.pcm = b"\x01\x02" * 16000
         self.czas = [0.0]
         self.klient = KlientGoogle(self.klucz, "ffmpeg", self.otworz, self.uruchom, lambda: self.czas[0])
@@ -46,6 +50,7 @@ class PodstawaKlienta(unittest.TestCase):
 
     def uruchom(self, polecenie: list[str], **opcje: Any) -> subprocess.CompletedProcess:
         self.polecenia.append(polecenie)
+        self.opcje_uruchomien.append(opcje)
         return subprocess.CompletedProcess(polecenie, 0, stdout=self.pcm, stderr=b"")
 
     def blad_http(self, kod: int, komunikat: str) -> urllib.error.HTTPError:
@@ -82,6 +87,19 @@ class TestGlosow(PodstawaKlienta):
         self.odpowiedzi = [self.blad_http(503, "chwilowo")]
         self.assertEqual(self.klient.glosy(), pierwsza)
         self.assertEqual(len(self.zadania), 2)
+
+    def test_lista_glosow_jest_pobierana_poza_blokada_klienta(self) -> None:
+        # Zapytanie o głosy trwa do 20 s; trzymanie blokady przez ten czas wstrzymywało równoległą syntezę, która też czyta listę.
+        zablokowana: list[bool] = []
+
+        def otworz(zadanie: Any, timeout: float = 0) -> Odpowiedz:
+            zablokowana.append(self.klient._blokada.locked())
+            return Odpowiedz(json.dumps(self.LISTA).encode("utf-8"))
+
+        self.klient = KlientGoogle(self.klucz, "ffmpeg", otworz, self.uruchom, lambda: self.czas[0])
+        self.assertEqual(len(self.klient.glosy()), 3)
+        self.assertEqual(len(self.klient.glosy()), 3)
+        self.assertEqual(zablokowana, [False])
 
     def test_bez_klucza_nie_jest_dostepny_i_daje_pusta_liste(self) -> None:
         self.klucz.write_text("  \n", encoding="utf-8")
@@ -141,6 +159,9 @@ class TestRozpoznawania(PodstawaKlienta):
         tresc = json.loads(self.zadania[0].data)
         self.assertEqual(tresc["config"], {"encoding": "LINEAR16", "sampleRateHertz": 16000, "languageCode": "pl-PL", "model": "default", "enableAutomaticPunctuation": True})
         self.assertEqual(base64.b64decode(tresc["audio"]["content"]), self.pcm)
+        # Lokalny ffmpeg dostaje to samo okrojone środowisko usługi co polecenie zdalne; język rozpoznawania nie jest parametrem (zawsze polski).
+        self.assertEqual(self.opcje_uruchomien[0]["env"], SRODOWISKO_POLECEN)
+        self.assertEqual(list(inspect.signature(KlientGoogle.rozpoznaj).parameters), ["self", "nagranie", "frazy"])
 
     def test_frazy_trafiaja_do_kontekstu_rozpoznawania_z_limitem(self) -> None:
         self.odpowiedzi = [{}, {}]
@@ -182,7 +203,7 @@ if __name__ == "__main__":
 
 
 class TestFfmpegZdalny(PodstawaKlienta):
-    ZDALNY = FfmpegZdalny("danaco-nexus", "admin", "danaco-nexus")
+    ZDALNY = FfmpegZdalny("danaco-nexus", KONTO_SSH, "danaco-nexus")
 
     def setUp(self) -> None:
         super().setUp()
@@ -201,7 +222,7 @@ class TestFfmpegZdalny(PodstawaKlienta):
         self.odpowiedzi = [{"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}]
         self.assertEqual(self.klient.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", 1.0))
         polecenie = self.polecenia[0]
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", KONTO_SSH, "--regid", KONTO_SSH, "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2], "danaco-nexus")
         self.assertEqual(polecenie[-1], "ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1")
         self.assertEqual(self.opcje[0]["input"], b"nagranie-webm")

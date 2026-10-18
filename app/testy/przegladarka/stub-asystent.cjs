@@ -127,7 +127,7 @@ function obsluzUstawienia(zadanie, wynik, sciezka, cialo, odpowiedz, l) {
   } else if (sciezka === "/api/asystent/ustawienia") {
     odpowiedz(zadanie, wynik, 200, {
       ok: true, ustawienia: l.ustawienia, domyslne: USTAWIENIA_DOMYSLNE, zakresy: Object.fromEntries(Object.entries(ZAKRESY).map(([k, [od, doo]]) => [k, { min: od, max: doo }])),
-      model: { miejsce: "diagnostic/asystent", model: "claude-opus-5-5", wysilek: "high", limit_czasu_s: 900, maks_krokow: 60, konto: "admin" },
+      model: { miejsce: "diagnostic/asystent", model: "claude-opus-5-5", wysilek: "high", limit_czasu_s: 900, maks_krokow: 60, konto: "danaco-diagnostic-agent" },
     });
   } else if (sciezka === "/api/asystent/rozmowy") {
     odpowiedz(zadanie, wynik, 200, { ok: true, rozmowy: listaRozmow(l) });
@@ -184,7 +184,7 @@ function strumien(zadanie, wynik, naglowki, scenariusz, licznik, cialo) {
   if (scenariusz.asystent_odpowiedz === "nie-wystartowal") {
     // Objaw z produkcji 14.10: proces asystenta kończy się kodem 200 (CHDIR), a usługa podaje konkretny powód zamiast „spróbuj jeszcze raz”.
     zamkniete = true;
-    zdarzenie(wynik, { typ: "blad", kod: "asystent-nie-wystartowal", komunikat: "Asystent nie wystartował na serwerze: jednostka nie weszła do katalogu roboczego (WorkingDirectory): konto asystenta nie ma do niego dostępu albo go nie ma (kod 200). Twoje pytanie dotarło i zostało rozpoznane; ponowienie nie pomoże, dopóki administrator tego nie poprawi. Szczegóły: Ustawienia asystenta › Diagnoza." });
+    zdarzenie(wynik, { typ: "blad", kod: "asystent-nie-wystartowal", komunikat: "Asystent nie wystartował na serwerze: konto asystenta nie może wejść do katalogu roboczego (nie ma do niego dostępu albo katalogu nie ma) (kod 200). Twoje pytanie dotarło i zostało rozpoznane; ponowienie nie pomoże, dopóki nie zostanie poprawione na serwerze (Ustawienia asystenta › Diagnoza, dziennik usługi)." });
     wynik.end();
     return;
   }
@@ -310,12 +310,12 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
       const chdir = scenariusz.asystent_diagnoza === "chdir";
       odpowiedz(zadanie, wynik, 200, { ok: true, stan: chdir ? "blad" : "ok", sprawdzono: Date.now() / 1000, kontrole: [
         { klucz: "wlaczony", nazwa: "Asystent na tym serwerze", stan: "ok", opis: "Asystent jest włączony i ma konto do pracy.", rada: null },
-        { klucz: "miejsce", nazwa: "Konfiguracja Code CLI asystenta", stan: "ok", opis: "Miejsce danaco-official/asystent, konto danaco-agent.", rada: null },
-        chdir ? { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "blad", opis: "Proces asystenta nie wystartuje: jednostka nie weszła do katalogu roboczego (WorkingDirectory) (kod 200).", rada: "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — zgłoś go administratorowi (dziennik usługi danaco-diagnostic)." }
-          : { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "ok", opis: "Proces na koncie danaco-agent wchodzi do katalogu roboczego.", rada: null },
+        { klucz: "miejsce", nazwa: "Konfiguracja Code CLI asystenta", stan: "ok", opis: "Miejsce danaco-official/asystent, konto danaco-diagnostic-agent.", rada: null },
+        chdir ? { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "blad", opis: "Proces asystenta nie wystartuje: konto asystenta nie może wejść do katalogu roboczego (nie ma do niego dostępu albo katalogu nie ma) (kod 200).", rada: "To błąd uprawnień na serwerze, nie mikrofonu ani przeglądarki — szczegóły są w dzienniku usługi danaco-diagnostic." }
+          : { klucz: "katalog", nazwa: "Start procesu asystenta", stan: "ok", opis: "Proces na koncie danaco-diagnostic-agent wchodzi do katalogu roboczego.", rada: null },
         { klucz: "konta", nazwa: "Konta modelu", stan: "ok", opis: "Wolne konta: 2 z 5.", rada: null },
-        { klucz: "rozpoznawanie", nazwa: "Rozpoznawanie mowy (STT)", stan: "ok", opis: "Google", rada: null },
-        { klucz: "synteza", nazwa: "Czytanie odpowiedzi (TTS)", stan: "ok", opis: "Google", rada: null },
+        { klucz: "rozpoznawanie", nazwa: "Rozpoznawanie mowy", stan: "ok", opis: "Google", rada: null },
+        { klucz: "synteza", nazwa: "Czytanie odpowiedzi na głos", stan: "ok", opis: "Google", rada: null },
       ] });
       return true;
     }

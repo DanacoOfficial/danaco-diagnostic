@@ -14,8 +14,8 @@ from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
 from danaco_diagnostic.ustawienia import Mowa
 
-from .podstawa import polecenie_miejsca_probne, zapisz_mock_code_cli
-from .test_asystent import BLOK_AKCJI, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, strumien_prosty, tekst_delta, wiersz, wynik_ok
+from .podstawa import zapisz_mock_code_cli
+from .test_asystent import BLOK_AKCJI, KONTO_ASYSTENTA, KlientGooglePodstawiony, ProcesProbny, Uruchamiacz, polecenie_miejsca, strumien_prosty, tekst_delta, wiersz, wynik_ok
 from .test_serwer import PodstawaSerwera
 
 TRASY_Z_SESJA = (("GET", "/api/asystent/stan", None), ("GET", "/api/asystent/diagnoza", None), ("GET", "/api/asystent/rozmowa?id=0123456789abcdef", None), ("POST", "/api/asystent/plik?nazwa=a.log", None), ("GET", "/api/asystent/glosy", None), ("POST", "/api/asystent/zapytanie", {"pytanie": "a"}), ("POST", "/api/asystent/zatrzymaj", {}),
@@ -32,9 +32,9 @@ class PodstawaApiAsystenta(PodstawaSerwera):
             (self.katalog / nazwa).write_text("#!/bin/sh\n", encoding="utf-8")
         (self.katalog / "claude").chmod(0o755)
         self.katalog_miejsca = self.katalog / "miejsce"
-        code_cli = zapisz_mock_code_cli(self.katalog / "code-cli", polecenie_miejsca_probne(self.katalog_miejsca, self.katalog / "claude"))
+        code_cli = zapisz_mock_code_cli(self.katalog / "code-cli", polecenie_miejsca(self.katalog_miejsca, self.katalog / "claude"))
         ustawienia_asystenta = UstawieniaAsystenta(
-            wlaczony=True, uzytkownik="admin", code_cli=code_cli, tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
+            wlaczony=True, uzytkownik=KONTO_ASYSTENTA, code_cli=code_cli, tokeny=tokeny, katalog_roboczy=self.katalog / "asystent", program=("/opt/program",),
             mowa=Mowa(piper=self.katalog / "piper", python_rozpoznawania=self.katalog / "python-mowy", model_rozpoznawania=self.katalog / "model", google_klucz=self.katalog / "brak-klucza-google"),
         )
         (self.katalog / "model").mkdir()
@@ -44,6 +44,11 @@ class PodstawaApiAsystenta(PodstawaSerwera):
         self.polecenia: list[list[str]] = []
         for modul in (asystent, asystent_rozmowy):
             zalozenie = mock.patch.object(modul, "dziennik", Dziennik(wyslij=lambda p, t: None))
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+        # Konto asystenta nie istnieje w każdym środowisku testów; ścieżkę zmiany właściciela sprawdza `test_asystent` na koncie istniejącym.
+        for modul in (asystent, asystent_zalaczniki):
+            zalozenie = mock.patch.object(modul, "moze_zmieniac_wlasciciela", return_value=False)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
         self.usluga.asystent = Asystent(lambda: self.u_asystenta, lambda: b'{"serwery": {}}', uruchom=self.uruchamiacz, polecenie=lambda argv, czas: (self.polecenia.append(argv) or (0, "")),
@@ -214,9 +219,9 @@ class TestZalacznikowWApi(PodstawaApiAsystenta):
         self.assertEqual((status, drugi["nazwa"], drugi["rozmowa"]), (200, "02-zrzut.png", dane["rozmowa"]))
         _, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "Co z tym?", "rozmowa": dane["rozmowa"], "zalaczniki": [dane["nazwa"], drugi["nazwa"]]}, self.naglowki)
         self.assertEqual(self.zdarzenia(tresc)[0]["rozmowa"], dane["rozmowa"])
-        prompt = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["prompt"]
-        self.assertIn("01-dziennik_błędów.log (tekst)", prompt)
-        self.assertIn("02-zrzut.png (obraz)", prompt)
+        tresc_dla_modelu = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["tresc"]
+        self.assertIn("01-dziennik_błędów.log (tekst)", tresc_dla_modelu)
+        self.assertIn("02-zrzut.png (obraz)", tresc_dla_modelu)
 
     def test_zle_pliki_i_zadania(self) -> None:
         for nazwa, tresc, status, kod in (

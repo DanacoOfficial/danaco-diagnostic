@@ -1,40 +1,45 @@
-"""Asystent AI: maskowanie, zapytania, propozycje napraw, strumień Claude Code, konta, uruchamianie bez treści w argumentach i mowa."""
+"""Podstawy testów asystenta (importują je `test_asystent_*`) oraz maskowanie, zapytania, propozycje napraw, tłumacz strumienia Claude Code, ustawienia, szablon strony i jedno źródło stałych."""
 
+import ast
 import dataclasses
 import io
 import json
-import os
 import re
 import shlex
-import subprocess
 import tempfile
 import threading
-import time
 import types
 import unittest
-import urllib.request
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy
-from danaco_diagnostic.asystent_mowa import MAKS_TEKSTU_MOWY, tekst_do_czytania
-from danaco_diagnostic.asystent import Asystent, Tlumacz, nazwy_kont, przygotuj_zapytanie, skrot_stanu, wyciagnij_propozycje, zamaskuj
+from danaco_diagnostic import asystent, asystent_miejsce, asystent_mowa, asystent_proces, asystent_rozmowy, asystent_ustawienia, asystent_zalaczniki, mowa_google, mowa_zdalna
+from danaco_diagnostic.asystent import Asystent, Tlumacz, przygotuj_zapytanie, wyciagnij_propozycje, zamaskuj
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.mowa_google import BladGoogle, FfmpegZdalny
 from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 from danaco_diagnostic.ustawienia import Sasiad
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import polecenie_miejsca_probne, sesja_cli, ustawienia_probne, wznowienie, zapisz_mock_code_cli
+from .podstawa import polecenie_miejsca_probne, ustawienia_probne, zapisz_mock_code_cli
 
 TAJNE_PYTANIE = "pytanie-z-unikalna-trescia-8841"
 TOKEN_PROBNY_1 = "sk-ant-oat01-" + "A" * 70
 TOKEN_PROBNY_2 = "sk-ant-oat01-" + "B" * 70
+# Konta z danych próbnych. Żadne nie musi istnieć w systemie: podstawa testów podstawia `moze_zmieniac_wlasciciela`, a zmianę właściciela
+# sprawdza jeden test na koncie, na którym działają testy.
+KONTO_ASYSTENTA = "danaco-diagnostic-agent"  # asystent panelu: własne konto z pełnym `sudo`
+KONTO_SSH = "danaco-official"  # konto właściciela, z którego usługa łączy się przez SSH z sąsiadem (`ssh_konto`)
 
 
 def wiersz(**pola: Any) -> str:
     return json.dumps(pola, ensure_ascii=False) + "\n"
+
+
+def polecenie_miejsca(katalog_miejsca: Path, program: Path, konto: str = KONTO_ASYSTENTA, **zmiany: Any) -> dict[str, Any]:
+    """`polecenie_miejsca_probne` z kontem asystenta panelu: konto domyślne pomocy zależy od podstawy testów, nie od tego pakietu."""
+    return polecenie_miejsca_probne(katalog_miejsca, program, konto=konto, **zmiany)
 
 
 def tekst_delta(tekst: str) -> str:
@@ -87,9 +92,10 @@ class ProcesProbny:
 
     def communicate(self, wejscie: bytes | None = None, timeout: float | None = None) -> tuple[bytes, bytes]:
         self.stdin.write(wejscie or b"")
-        return self.wyjscie_binarne, b""
+        return self.wyjscie_binarne, self.bledy_binarne
 
     wyjscie_binarne = b""
+    bledy_binarne = b""
 
 
 class Uruchamiacz:
@@ -98,11 +104,13 @@ class Uruchamiacz:
     def __init__(self, *procesy: ProcesProbny) -> None:
         self.procesy = list(procesy)
         self.polecenia: list[list[str]] = []
+        self.opcje: list[dict[str, Any]] = []
         self.srodowiska: list[dict[str, str]] = []
         self.uzyte: list[ProcesProbny] = []
 
     def __call__(self, polecenie: list[str], **opcje: Any) -> ProcesProbny:
         self.polecenia.append(polecenie)
+        self.opcje.append(opcje)
         self.srodowiska.append(opcje.get("env") or {})
         proces = self.procesy.pop(0) if self.procesy else ProcesProbny(strumien_prosty())
         self.uzyte.append(proces)
@@ -135,7 +143,7 @@ class KlientGooglePodstawiony:
     def glosy(self) -> list[dict[str, str]]:
         return self.lista_glosow
 
-    def rozpoznaj(self, nagranie: bytes, jezyk: str = "pl", frazy: tuple[str, ...] = ()) -> tuple[str, float]:
+    def rozpoznaj(self, nagranie: bytes, frazy: tuple[str, ...] = ()) -> tuple[str, float]:
         self.wywolania.append(("rozpoznaj", nagranie))
         self.frazy = frazy
         if self.blad_rozpoznawania:
@@ -164,7 +172,7 @@ class PodstawaAsystenta(unittest.TestCase):
         self.claude.chmod(0o755)
         self.katalog_miejsca = self.katalog / "miejsce"
         self.mock_code_cli = self.katalog / "code-cli"
-        self.code_cli = zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude))
+        self.code_cli = zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca(self.katalog_miejsca, self.claude))
         self.piper = self.katalog / "piper"
         self.piper.write_text("#!/bin/sh\n", encoding="utf-8")
         self.python_mowy = self.katalog / "python-mowy"
@@ -175,6 +183,12 @@ class PodstawaAsystenta(unittest.TestCase):
         dziennik_probny = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
         for modul in (asystent, asystent_mowa, asystent_rozmowy):
             zalozenie = mock.patch.object(modul, "dziennik", dziennik_probny)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
+        # Konto próbne asystenta nie istnieje na każdej maszynie (kontener, CI): zmiana właściciela plików jest sprawdzana osobnym testem na koncie
+        # istniejącym (`TestPlikowRoboczych`), a reszta testów nie zależy od uprawnień procesu ani listy kont.
+        for modul in (asystent, asystent_zalaczniki):
+            zalozenie = mock.patch.object(modul, "moze_zmieniac_wlasciciela", return_value=False)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
         self.u = self.ustawienia()
@@ -191,7 +205,8 @@ class PodstawaAsystenta(unittest.TestCase):
         self.asystent = self.nowy_asystent()
 
     def ustawienia(self, **zmiany: Any):
-        asystent_dane = {"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
+        asystent_dane = {"wlaczony": True, "uzytkownik": KONTO_ASYSTENTA, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"),
+                         "program": ["/opt/program"],
                          "mowa": {"piper": str(self.piper), "python_rozpoznawania": str(self.python_mowy), "glos": str(self.katalog / "glos.onnx"), "model_rozpoznawania": str(self.katalog / "model"),
                                   "ukryte": [str(self.katalog / "ukryte")], "google_klucz": str(self.katalog / "brak-klucza-google")}}
         asystent_dane.update({**zmiany, **({"mowa": {**asystent_dane["mowa"], **zmiany["mowa"]}} if "mowa" in zmiany else {})})
@@ -248,29 +263,6 @@ class TestFiltrowRozpoznawania(unittest.TestCase):
         self.assertFalse(m.segment_z_mowa(types.SimpleNamespace(no_speech_prob=0.9, avg_logprob=-1.5)))
         self.assertTrue(m.segment_z_mowa(types.SimpleNamespace(no_speech_prob=0.9, avg_logprob=-0.3)))
         self.assertTrue(m.segment_z_mowa(types.SimpleNamespace(no_speech_prob=0.1, avg_logprob=-1.5)))
-
-
-class TestPozostalosciKonta(unittest.TestCase):
-    def test_wpisy_innego_konta_przechodza_na_konto_asystenta_a_rootowe_zostaja(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            korzen = Path(tmp)
-            (korzen / "dom").mkdir()
-            (korzen / "claude" / "sesje").mkdir(parents=True)
-            (korzen / "claude" / "sesje" / "rozmowa.jsonl").write_text("{}", encoding="utf-8")
-            (korzen / "instrukcja.txt").write_text("x", encoding="utf-8")
-            wlasciciele = {"dom": 998, "claude": 998, "sesje": 998, "rozmowa.jsonl": 998, "instrukcja.txt": 0}
-            prawdziwy_lstat = asystent.os.lstat
-
-            def lstat(sciezka: Any) -> Any:
-                wynik = prawdziwy_lstat(sciezka)
-                uid = wlasciciele.get(Path(sciezka).name)
-                return wynik if uid is None else os.stat_result((*wynik[:4], uid, *wynik[5:]))
-
-            zmienione: list[str] = []
-            with mock.patch.object(asystent.os, "lstat", lstat), \
-                    mock.patch.object(asystent.os, "lchown", lambda sciezka, uid, gid: zmienione.append(Path(sciezka).name)):
-                asystent.przejmij_pozostalosci(korzen, 1001, 1001)
-            self.assertEqual(sorted(zmienione), ["claude", "dom", "rozmowa.jsonl", "sesje"])
 
 
 class TestZapytania(unittest.TestCase):
@@ -416,1254 +408,6 @@ class TestTlumacza(unittest.TestCase):
         self.assertEqual(zdarzenia, [])
 
 
-class TestKontaIPrzebiegu(PodstawaAsystenta):
-    def test_kolejnosc_kont_jest_naturalna(self) -> None:
-        self.assertEqual(nazwy_kont(self.tokeny), ["account-1", "account-2", "konto-10"])
-        (self.tokeny / ".ukryte").write_text("x", encoding="utf-8")
-        (self.tokeny / "puste").write_text("", encoding="utf-8")
-        self.assertEqual(nazwy_kont(self.tokeny), ["account-1", "account-2", "konto-10"])
-
-    def test_zwykla_odpowiedz_ma_koniec_z_propozycja(self) -> None:
-        tekst = "Zalecam restart.\n\n" + BLOK_AKCJI
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(danaco="konto", nazwa="account-1"), wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zalecam restart."), wynik_ok(tekst)])]
-        zdarzenia = self.zdarzenia(ekran={"trasa": "#/serwer/danaco-nexus", "tekst": "widok"})
-        self.assertEqual([z["typ"] for z in zdarzenia if z["typ"] != "limit"], ["start", "konto", "tekst", "koniec"])
-        koniec = zdarzenia[-1]
-        self.assertEqual(koniec["tekst"], "Zalecam restart.")
-        self.assertEqual(koniec["propozycje"][0]["akcja"], "restart-uslugi")
-        self.assertEqual(koniec["konto"], "account-1")
-        self.assertRegex(zdarzenia[0]["rozmowa"], r"^[0-9a-f]{16}$")
-
-    def test_polecenie_nie_zawiera_tresci_rozmowy_ani_tokenu(self) -> None:
-        self.zdarzenia(ekran={"trasa": "#/serwer/danaco-nexus", "tytul": "Tytuł", "tekst": "Tekst widoku z unikalnym ciągiem 7731"}, glos=True)
-        polecenie = self.uruchamiacz.polecenia[0]
-        calosc = " ".join(polecenie)
-        for ukryte in (TAJNE_PYTANIE, "unikalnym ciągiem 7731", TOKEN_PROBNY_1, "AAAAAAAAAA", "Tytuł"):
-            self.assertNotIn(ukryte, calosc)
-        for ukryte in self.uruchamiacz.srodowiska[0].values():
-            self.assertNotIn("sk-ant", ukryte)
-        self.assertEqual(polecenie[:3], ["systemd-run", "--quiet", "--pipe"])
-        self.assertEqual(polecenie[-3:], ["/opt/program", "asystent", "-"])
-
-    def test_tresc_i_token_ida_standardowym_wejsciem(self) -> None:
-        self.zdarzenia(ekran={"trasa": "#/serwer/danaco-nexus", "tekst": "Tekst widoku z unikalnym ciągiem 7731"})
-        wejscie = self.uruchamiacz.uzyte[0].stdin.getvalue().decode("utf-8").split("\n")
-        parametry = json.loads(wejscie[0])
-        self.assertEqual(wejscie[1], TOKEN_PROBNY_1)
-        self.assertIn(TAJNE_PYTANIE, parametry["prompt"])
-        self.assertIn("unikalnym ciągiem 7731", parametry["prompt"])
-        self.assertIn("Serwer danaco-nexus", parametry["prompt"])
-        self.assertNotIn(TOKEN_PROBNY_1, json.dumps(parametry))
-        self.assertFalse(wznowienie(parametry))
-
-    def test_jednostka_asystenta_dziala_jak_terminal_na_koncie_wlasciciela(self) -> None:
-        self.zdarzenia()
-        polecenie = self.uruchamiacz.polecenia[0]
-        pary = {polecenie[i + 1] for i, s in enumerate(polecenie) if s == "-p"}
-        self.assertIn("User=admin", pary)
-        self.assertIn(f"WorkingDirectory={self.katalog / 'asystent'}", pary)
-        self.assertIn(f"BindReadOnlyPaths={self.katalog_miejsca / 'polityka'}:/etc/claude-code", pary)
-        self.assertFalse((self.u.katalog_danych_asystenta / "zarzadzane").exists())
-        for wlasciwosc in ("NoNewPrivileges", "ProtectSystem", "PrivateTmp", "CapabilityBoundingSet", "InaccessiblePaths", "ReadWritePaths", "SupplementaryGroups"):
-            self.assertFalse([p for p in pary if p.startswith(wlasciwosc)], wlasciwosc)
-        self.assertFalse([s for s in polecenie if s.startswith(("--uid", "--gid"))])
-        self.assertIn(f"--unit=danaco-diagnostic-asystent-{self.u.port}", polecenie)
-        self.assertIn("--setenv=LANG=pl_PL.UTF-8", polecenie)
-        self.assertIn("--setenv=SHELL=/bin/bash", polecenie, "ProxyCommand ssh działa mimo powłoki nologin konta asystenta")
-        self.assertTrue({"RuntimeMaxSec=930", "MemoryMax=4G", "TasksMax=1024", "TimeoutStopSec=10"} <= pary)
-        self.assertEqual(len([p for p in pary if p.startswith("RuntimeMaxSec=")]), 1)
-        self.assertEqual(polecenie[-8:], ["/bin/bash", "-l", "-c", 'exec "$@"', "danaco-asystent", "/opt/program", "asystent", "-"])
-
-    def test_wlasciwosci_jednostki_miejsca_maja_pierwszenstwo_przed_domyslnymi_uslugi(self) -> None:
-        polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
-        polecenie["jednostka"] = ["User=admin", "MemoryMax=8G", "ProtectHome=read-only"]
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie)
-        self.zdarzenia()
-        polecenie_systemd = self.uruchamiacz.polecenia[0]
-        pary = [polecenie_systemd[i + 1] for i, s in enumerate(polecenie_systemd) if s == "-p"]
-        self.assertIn("MemoryMax=8G", pary)
-        self.assertNotIn("MemoryMax=4G", pary)
-        self.assertIn("ProtectHome=read-only", pary)
-        self.assertIn(f"RuntimeMaxSec={asystent.LIMIT_CZASU_DOMYSLNY_S + asystent.ZAPAS_ZATRZYMANIA_S}", pary)
-        self.assertEqual(pary[-2:], [f"WorkingDirectory={self.katalog / 'asystent'}", "TimeoutStopSec=10"])
-
-    def test_pliki_robocze_instrukcja_stan_i_ustawienia(self) -> None:
-        self.zdarzenia(glos=True)
-        katalog = self.katalog / "asystent"
-        stan = (katalog / "stan.json").read_text(encoding="utf-8")
-        self.assertNotIn("TAJNEHASLO123", stan)
-        self.assertNotIn("sekretnytokenxyz", stan)
-        self.assertEqual(json.loads(stan)["serwery"]["danaco-nexus"]["dyski"][0]["punkt"], "/")
-        self.assertIn("restart-uslugi", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
-        self.assertNotIn("Rozmowa głosowa", (katalog / "instrukcja.txt").read_text(encoding="utf-8"))
-        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        argumenty = parametry["argumenty"]
-        self.assertEqual(argumenty[argumenty.index("--settings") + 1], str(self.katalog_miejsca / "ustawienia.json"))
-        self.assertEqual(argumenty[argumenty.index("--system-prompt-file") + 1], str(katalog / "instrukcja.txt"))
-        self.assertEqual(argumenty[argumenty.index("--mcp-config") + 1], str(self.katalog_miejsca / "mcp.json"))
-        konfiguracja = str(self.u.katalog_danych_asystenta / "konfiguracja")
-        self.assertEqual((parametry["konfiguracja"], parametry["zmienne"]["CLAUDE_CONFIG_DIR"]), (konfiguracja, konfiguracja))
-        self.assertEqual(parametry["zmienne"]["CLAUDE_CODE_PROJECT_DIR_NAME"], "diagnostic-asystent")
-        self.assertFalse((katalog / "mcp.json").exists())
-        self.assertFalse((katalog / asystent.DAWNY_PLIK_USTAWIEN_CLI).exists())
-        self.assertEqual(oct((katalog / "stan.json").stat().st_mode & 0o777), "0o640")
-
-    def test_polecenie_procesu_to_polecenie_miejsca_z_instrukcja_i_sesja_programu(self) -> None:
-        self.zdarzenia()
-        miejsce = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
-        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        argumenty = parametry["argumenty"]
-        self.assertEqual(parametry["program"], str(self.claude))
-        self.assertEqual(argumenty[:len(miejsce["argumenty"])], miejsce["argumenty"])
-        self.assertEqual(argumenty[len(miejsce["argumenty"]):-1], ["--system-prompt-file", str(self.katalog / "asystent" / "instrukcja.txt"), "--session-id"])
-        self.assertEqual(asystent_proces.polecenie_claude(parametry), [str(self.claude), *argumenty])
-        self.assertEqual({k: v for k, v in parametry["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"},
-                         {k: v for k, v in miejsce["zmienne"].items() if k != "CLAUDE_CONFIG_DIR"})
-        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command danaco-official/asystent\n")
-
-    def test_instrukcja_miejsca_zastepuje_a_instrukcja_programu_jest_dopisana(self) -> None:
-        miejsce = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
-        plik_miejsca = str(self.katalog_miejsca / "instrukcja.txt")
-        zapisz_mock_code_cli(self.mock_code_cli, {**miejsce, "argumenty": [*miejsce["argumenty"][:2], "--system-prompt-file", plik_miejsca, *miejsce["argumenty"][2:]]})
-        self.zdarzenia()
-        argumenty = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])["argumenty"]
-        self.assertEqual(argumenty.count("--system-prompt-file"), 1)
-        self.assertEqual(argumenty[argumenty.index("--system-prompt-file") + 1], plik_miejsca)
-        self.assertEqual(argumenty[argumenty.index("--append-system-prompt-file") + 1], str(self.katalog / "asystent" / "instrukcja.txt"))
-        self.assertEqual(argumenty[:len(miejsce["argumenty"])], miejsce["argumenty"])
-
-    def test_miejsce_z_ustawien_wskazuje_polecenie(self) -> None:
-        self.u = self.ustawienia(miejsce="diagnostic/asystent-proba")
-        self.zdarzenia()
-        self.assertEqual((self.mock_code_cli / "wywolania.txt").read_text(encoding="utf-8"), "command diagnostic/asystent-proba\n")
-
-    def test_pamiec_modelu_z_okna_ustawien_nie_zmienia_pliku_ustawien_miejsca(self) -> None:
-        """Proces dostaje plik ustawień miejsca bez zmian (kopia z inną treścią dawała alarm „działa inaczej niż jego konfiguracja”), także gdy pamięć z okna ustawień jest inna niż w miejscu."""
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, cleanup_dni=14))
-        self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 360})
-        (self.katalog / "asystent").mkdir(exist_ok=True)
-        (self.katalog / "asystent" / asystent.DAWNY_PLIK_USTAWIEN_CLI).write_text("{}", encoding="utf-8")
-        self.zdarzenia()
-        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        self.assertEqual(parametry["argumenty"][parametry["argumenty"].index("--settings") + 1], str(self.katalog_miejsca / "ustawienia.json"))
-        self.assertFalse((self.katalog / "asystent" / asystent.DAWNY_PLIK_USTAWIEN_CLI).exists())
-        self.assertEqual(json.loads((self.katalog_miejsca / "ustawienia.json").read_text(encoding="utf-8"))["cleanupPeriodDays"], 14)
-        self.assertEqual(self.asystent.widok_ustawien()["model"]["pamiec_dni"], 14)
-
-    def sesja_rozmowy(self, rozmowa: str, wiek_dni: float) -> Path:
-        """Transkrypt sesji Code CLI rozmowy z czasem ostatniego użycia sprzed `wiek_dni` dni."""
-        sesja = self.asystent.rozmowa(rozmowa)["sesja"]
-        projekt = self.u.katalog_danych_asystenta / "konfiguracja" / "projects" / "diagnostic-asystent"
-        projekt.mkdir(parents=True, exist_ok=True)
-        transkrypt = projekt / f"{sesja}.jsonl"
-        transkrypt.write_text("{}\n", encoding="utf-8")
-        czas = time.time() - wiek_dni * 86400
-        os.utime(transkrypt, (czas, czas))
-        return transkrypt
-
-    def test_sesja_starsza_niz_pamiec_modelu_jest_zapominana_a_rozmowa_zaczyna_nowa(self) -> None:
-        self.asystent._zegar = time.time
-        self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 3})
-        rozmowa = self.zdarzenia()[0]["rozmowa"]
-        dawna_sesja = sesja_cli(json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0]))
-        transkrypt = self.sesja_rozmowy(rozmowa, wiek_dni=4)
-        self.zdarzenia("dalej", rozmowa=rozmowa)
-        parametry = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
-        self.assertFalse(wznowienie(parametry))
-        self.assertNotEqual(sesja_cli(parametry), dawna_sesja)
-        self.assertFalse(transkrypt.exists())
-        self.assertEqual(len(self.asystent.historia(rozmowa)), 4)
-
-    def test_sesja_w_granicach_pamieci_modelu_jest_wznawiana(self) -> None:
-        self.asystent._zegar = time.time
-        self.asystent.zmien_ustawienia({"pamiec_modelu_dni": 3})
-        rozmowa = self.zdarzenia()[0]["rozmowa"]
-        transkrypt = self.sesja_rozmowy(rozmowa, wiek_dni=2)
-        self.zdarzenia("dalej", rozmowa=rozmowa)
-        parametry = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
-        self.assertTrue(wznowienie(parametry))
-        self.assertTrue(transkrypt.exists())
-
-    def test_instrukcja_zapisana_z_dawna_nazwa_serwera_mcp_podaje_biezaca(self) -> None:
-        plik = self.u.katalog_danych_asystenta / "instrukcja.txt"
-        plik.parent.mkdir(parents=True, exist_ok=True)
-        plik.write_text("Masz serwer MCP `danaco-programy` z katalogiem.\n", encoding="utf-8")
-        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
-        self.assertIn("serwer MCP `danaco-programs` z katalogiem", tresc)
-        self.assertNotIn("danaco-programy", tresc)
-
-    def test_jednostka_bez_katalogu_roboczego_mowi_stronie_co_sie_stalo(self) -> None:
-        # Objaw z 14.10: rozmowa głosowa „nie działała”, a strona mówiła tylko „spróbuj jeszcze raz” — mowa była rozpoznana, proces nie wystartował.
-        self.uruchamiacz.procesy = [ProcesProbny([], kod=200)]
-        blad = next(z for z in self.zdarzenia() if z.get("typ") == "blad")
-        self.assertEqual(blad["kod"], "asystent-nie-wystartowal")
-        self.assertIn("katalogu roboczego", blad["komunikat"])
-        self.assertIn("Diagnoza", blad["komunikat"])
-
-    def test_diagnoza_proba_startu_ok_i_chdir(self) -> None:
-        with mock.patch.object(asystent.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run:
-            wynik = self.asystent.diagnoza()
-        kontrole = {k["klucz"]: k for k in wynik["kontrole"]}
-        self.assertEqual(kontrole["katalog"]["stan"], "ok")
-        argv = run.call_args.args[0]
-        self.assertIn("WorkingDirectory=" + str(self.katalog / "asystent"), argv)
-        self.assertEqual(argv[-1], "/bin/true")
-        self.assertEqual(kontrole["konta"]["stan"], "ok")
-        self.assertIn(kontrole["rozpoznawanie"]["stan"], ("ok", "blad"))
-        with mock.patch.object(asystent.subprocess, "run", return_value=subprocess.CompletedProcess([], 200, "", "")):
-            wynik = self.asystent.diagnoza()
-        kontrole = {k["klucz"]: k for k in wynik["kontrole"]}
-        self.assertEqual((kontrole["katalog"]["stan"], wynik["stan"]), ("blad", "blad"))
-        self.assertIn("kod 200", kontrole["katalog"]["opis"])
-        self.assertIn("nie mikrofonu", kontrole["katalog"]["rada"])
-
-    def test_diagnoza_wylaczonego_asystenta_nie_probuje_startu(self) -> None:
-        self.u = self.ustawienia(wlaczony=False)
-        with mock.patch.object(asystent.subprocess, "run") as run:
-            wynik = self.asystent.diagnoza()
-        run.assert_not_called()
-        self.assertEqual(wynik["kontrole"][0]["stan"], "blad")
-
-    def test_jednostka_bez_wejscia_do_katalogu_roboczego_ma_w_dzienniku_opis_kodu_200(self) -> None:
-        self.uruchamiacz.procesy = [ProcesProbny([], kod=200)]
-        self.zdarzenia()
-        wpis = next(t for _, t in self.wpisy if "odpowiedź nieudana" in t)
-        self.assertIn("kod=200", wpis)
-        self.assertIn("katalogu roboczego", wpis)
-
-    def test_nieudana_odpowiedz_podaje_w_dzienniku_kod_i_powod(self) -> None:
-        proces = ProcesProbny([wiersz(danaco="stderr", tekst="Error: cos poszlo nie tak token=sekretABCDEF99")], kod=3)
-        proces.stderr = io.StringIO("Failed to start transient service: unit exited\n")
-        self.uruchamiacz.procesy = [proces]
-        self.zdarzenia()
-        wpis = next(t for _, t in self.wpisy if "odpowiedź nieudana" in t)
-        self.assertIn("kod=3", wpis)
-        self.assertIn("cos poszlo nie tak", wpis)
-        self.assertIn("Failed to start transient service", wpis)
-        self.assertNotIn("sekretABCDEF99", wpis)
-
-    def test_brak_zlozonego_miejsca_to_czytelny_blad_bez_uruchomienia(self) -> None:
-        zapisz_mock_code_cli(self.mock_code_cli, None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej (danaco-code-cli render danaco-official/asystent)\n")
-        zdarzenia = self.zdarzenia()
-        self.assertEqual([z["typ"] for z in zdarzenia], ["start", "blad"])
-        self.assertEqual(zdarzenia[-1]["kod"], "konfiguracja-asystenta")
-        self.assertIn("miejsce danaco-official/asystent", zdarzenia[-1]["komunikat"])
-        self.assertIn("brak konfiguracji złożonej (danaco-code-cli render danaco-official/asystent)", zdarzenia[-1]["komunikat"])
-        self.assertNotIn("danaco-code-cli: diagnostic", zdarzenia[-1]["komunikat"])
-        self.assertEqual(self.uruchamiacz.polecenia, [])
-        self.assertIn("konfiguracja Code CLI niedostępna", "\n".join(t for _, t in self.wpisy))
-        self.assertEqual(self.asystent.historia(zdarzenia[0]["rozmowa"])[-1]["blad"], zdarzenia[-1]["komunikat"])
-
-    def test_niepoprawne_polecenie_miejsca_to_blad_bez_uruchomienia(self) -> None:
-        poprawne = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
-        przypadki = {
-            "instrukcja względna": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "instrukcja.txt"]},
-            "instrukcja dwa razy": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt-file", "/x/a.txt", "--system-prompt-file", "/x/b.txt"]},
-            "instrukcja wprost": {**poprawne, "argumenty": [*poprawne["argumenty"], "--system-prompt", "tekst"]},
-            "zmienne bez wartości": {**poprawne, "zmienne": {**poprawne["zmienne"], "DANACO_INNE": "<do uzupełnienia>"}},
-            "brak programu": {**poprawne, "program": str(self.katalog / "brak-claude")},
-            "brak konta": {**poprawne, "jednostka": ["RuntimeMaxSec=930"]},
-            "inne konto": {**poprawne, "jednostka": ["User=diagnostic", "RuntimeMaxSec=930"]},
-            "brak ustawień": {**poprawne, "argumenty": [a for a in poprawne["argumenty"] if a != "--settings" and not a.endswith("ustawienia.json")]},
-            "zła właściwość": {**poprawne, "jednostka": ["User=admin", "--uid=0"]},
-            "program względny": {**poprawne, "program": "claude"},
-        }
-        for opis, polecenie in przypadki.items():
-            with self.subTest(opis):
-                zapisz_mock_code_cli(self.mock_code_cli, polecenie)
-                self.uruchamiacz.polecenia.clear()
-                zdarzenia = self.zdarzenia()
-                self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "konfiguracja-asystenta"))
-                self.assertEqual(self.uruchamiacz.polecenia, [])
-        (self.mock_code_cli / "wynik.json").write_text("nie json", encoding="utf-8")
-        self.assertIn("poprawnym JSON", self.zdarzenia()[-1]["komunikat"])
-
-    def test_brak_polecenia_code_cli(self) -> None:
-        with self.assertRaises(asystent_miejsce.BladMiejsca) as blad:
-            asystent_miejsce.wczytaj(self.katalog / "brak-code-cli", "diagnostic/asystent")
-        self.assertIn("nie ma polecenia", blad.exception.komunikat)
-        self.assertEqual(blad.exception.szczegol, f"brak polecenia {self.katalog / 'brak-code-cli'}")
-
-    def test_wartosci_z_polecenia_miejsca(self) -> None:
-        miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
-        self.assertEqual((miejsce.model, miejsce.wysilek, miejsce.maks_krokow, miejsce.konto, miejsce.limit_czasu_s, miejsce.nazwa_projektu),
-                         ("claude-opus-5-5", "medium", 40, "admin", 900, "diagnostic-asystent"))
-        self.assertEqual(miejsce.zmienne_uruchomienia(Path("/k"))["CLAUDE_CONFIG_DIR"], "/k")
-
-    def test_konfiguracja_claude_jest_prywatna_a_dawny_projekt_przechodzi_pod_nazwe_z_miejsca(self) -> None:
-        miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
-        dawny = self.u.katalog_danych_asystenta / "konfiguracja" / "projects" / "asystent"
-        dawny.mkdir(parents=True)
-        (dawny / "s.jsonl").write_text("{}", encoding="utf-8")
-        konfiguracja = self.asystent.przygotuj_dane(self.u, miejsce)
-        self.assertEqual(oct(konfiguracja.stat().st_mode & 0o777), "0o700")
-        self.assertFalse(dawny.exists())
-        self.assertTrue((konfiguracja / "projects" / "diagnostic-asystent" / "s.jsonl").is_file())
-        dawny.mkdir()
-        self.asystent.przygotuj_dane(self.u, miejsce)
-        self.assertTrue(dawny.is_dir())
-        self.assertTrue((konfiguracja / "projects" / "diagnostic-asystent" / "s.jsonl").is_file())
-
-    def test_dawny_projekt_za_dowiazaniem_nie_jest_przenoszony(self) -> None:
-        miejsce = asystent_miejsce.wczytaj(self.code_cli, "diagnostic/asystent")
-        poza = self.katalog / "poza"
-        (poza / "asystent").mkdir(parents=True)
-        konfiguracja = self.u.katalog_danych_asystenta / "konfiguracja"
-        konfiguracja.mkdir(parents=True)
-        (konfiguracja / "projects").symlink_to(poza)
-        self.asystent.przygotuj_dane(self.u, miejsce)
-        self.assertTrue((poza / "asystent").is_dir())
-        self.assertFalse((poza / "diagnostic-asystent").exists())
-
-    def test_instrukcja_jest_plikiem_wlasciciela_czytanym_przy_kazdej_rozmowie(self) -> None:
-        plik = self.u.katalog_danych_asystenta / "instrukcja.txt"
-        domyslna = (asystent.ZASOBY_ASYSTENTA / "instrukcja.txt").read_text(encoding="utf-8")
-        self.assertFalse(plik.exists())
-        asystent.instrukcja(Path("/x/stan.json"), self.u)
-        self.assertEqual(plik.read_text(encoding="utf-8"), domyslna)
-        self.assertEqual(oct(plik.stat().st_mode & 0o777), "0o644")
-        plik.write_text("Mów bardzo szczegółowo. Konto {konto}. Stan: {plik_stanu}.\n__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__\n{lista_napraw}\n", encoding="utf-8")
-        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
-        self.assertTrue(tresc.startswith("Mów bardzo szczegółowo. Konto admin. Stan: /x/stan.json."))
-        self.assertIn("restart-uslugi", tresc)
-        self.assertNotIn("{konto}", tresc)
-        plik.write_text("  \n", encoding="utf-8")
-        self.assertIn("Jesteś asystentem w programie diagnostyki", asystent.instrukcja(Path("/x/stan.json"), self.u))
-
-    def test_konto_asystenta_wynika_z_ustawien_a_nie_jest_zaszyte(self) -> None:
-        self.u = self.ustawienia(uzytkownik="asystent-konto")
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie_miejsca_probne(self.katalog_miejsca, self.claude, konto="asystent-konto"))
-        tresc = asystent.instrukcja(Path("/x/stan.json"), self.u)
-        self.assertTrue("na koncie `asystent-konto`" in tresc)
-        self.assertFalse("`admin`" in tresc)
-        zrodlo_modulow = "".join(p.read_text(encoding="utf-8") for p in (Path(asystent.__file__), Path(asystent_proces.__file__), Path(asystent_miejsce.__file__)))
-        self.assertFalse('"admin"' in zrodlo_modulow or "/danaco-users/admin" in zrodlo_modulow)
-        self.zdarzenia()
-        self.assertIn("User=asystent-konto", self.uruchamiacz.polecenia[0])
-
-    def test_konto_miejsca_inne_niz_w_ustawieniach_to_blad(self) -> None:
-        self.u = self.ustawienia(uzytkownik="asystent-konto")
-        zdarzenia = self.zdarzenia()
-        self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "konfiguracja-asystenta"))
-        self.assertIn("koncie admin", zdarzenia[-1]["komunikat"])
-        self.assertEqual(self.uruchamiacz.polecenia, [])
-
-    def test_plik_stanu_po_zasloniesciu_sekretow_jest_poprawnym_json(self) -> None:
-        self.stan["serwery"]["danaco-nexus"]["konfiguracja"] = {"klucz": "AbCdEf0123456789AbCdEf0123456789AbCdEf01", "haslo_poczty": "tajne", "uzytkownik": "admin", "lista": ["token=abc123456", 7, None, True]}
-        self.zdarzenia()
-        stan = json.loads((self.katalog / "asystent" / "stan.json").read_text(encoding="utf-8"))
-        konfiguracja = stan["serwery"]["danaco-nexus"]["konfiguracja"]
-        self.assertEqual(konfiguracja["klucz"], "•••")
-        self.assertEqual(konfiguracja["haslo_poczty"], "•••")
-        self.assertEqual(konfiguracja["uzytkownik"], "admin")
-        self.assertEqual(konfiguracja["lista"], ["token=•••", 7, None, True])
-
-    def test_uszkodzony_stan_jest_nadal_zaslaniany_jako_tekst(self) -> None:
-        self.asystent._stan_json = lambda: b'{"a": "password=TAJNE12345", '
-        self.zdarzenia()
-        tresc = (self.katalog / "asystent" / "stan.json").read_text(encoding="utf-8")
-        self.assertNotIn("TAJNE12345", tresc)
-
-    def test_skrot_stanu_wedlug_trasy(self) -> None:
-        skrot = skrot_stanu(self.stan, "#/serwer/danaco-nexus/uslugi")
-        self.assertIn("alarm [krytyczny] kopie", skrot)
-        self.assertIn("a.service", skrot)
-        self.assertNotIn("TAJNEHASLO123", skrot)
-        ogolny = skrot_stanu(self.stan, "#/")
-        self.assertIn("danaco-server: brak łączności", ogolny)
-        self.assertIn("Stan serwerów nie jest jeszcze dostępny", skrot_stanu({}, "#/"))
-
-    def test_kolejne_pytanie_wznawia_sesje_claude(self) -> None:
-        pierwsze = self.zdarzenia()
-        rozmowa = pierwsze[0]["rozmowa"]
-        self.zdarzenia("drugie pytanie", rozmowa=rozmowa)
-        pierwsze_parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        drugie_parametry = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
-        self.assertFalse(wznowienie(pierwsze_parametry))
-        self.assertTrue(wznowienie(drugie_parametry))
-        self.assertEqual(sesja_cli(pierwsze_parametry), sesja_cli(drugie_parametry))
-        nowa = self.zdarzenia("trzecie", rozmowa="ffffffffffffffff")
-        self.assertNotEqual(nowa[0]["rozmowa"], "ffffffffffffffff")
-
-    def test_po_przerwaniu_odpowiedzi_kolejne_pytanie_wznawia_sesje(self) -> None:
-        blokada = threading.Event()
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zaczynam")], blokuj=blokada)]
-        przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "długie"}))
-        for zdarzenie in przebieg.zdarzenia():
-            if zdarzenie["typ"] == "tekst":
-                self.asystent.zatrzymaj()
-        rozmowa = przebieg.rozmowa
-        self.zdarzenia("dalej", rozmowa=rozmowa)
-        pierwsze = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        drugie = json.loads(self.uruchamiacz.uzyte[1].stdin.getvalue().split(b"\n")[0])
-        self.assertEqual((wznowienie(pierwsze), wznowienie(drugie)), (False, True))
-        self.assertEqual(sesja_cli(pierwsze), sesja_cli(drugie))
-
-    def test_brak_sesji_przy_wznowieniu_zaczyna_nowa(self) -> None:
-        rozmowa = self.zdarzenia()[0]["rozmowa"]
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(danaco="stderr", tekst="No conversation found with session ID: x"), wiersz(**WYNIK_BRAKU_SESJI_CLI)]), ProcesProbny(strumien_prosty())]
-        zdarzenia = self.zdarzenia("jeszcze raz", rozmowa=rozmowa)
-        self.assertIn("nowa-sesja", [z["typ"] for z in zdarzenia])
-        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
-
-    def test_limit_konta_przelacza_na_nastepne_i_zapisuje_odpoczynek(self) -> None:
-        limit = ProcesProbny([wiersz(danaco="konto", nazwa="account-1"), wiersz(type="result", subtype="error", is_error=True, result="Claude AI usage limit reached")])
-        self.uruchamiacz.procesy = [limit, ProcesProbny(strumien_prosty("Dzięki drugiemu kontu."))]
-        zdarzenia = self.zdarzenia()
-        self.assertEqual([z["nazwa"] for z in zdarzenia if z["typ"] == "konto"], ["account-1", "account-2"])
-        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
-        self.assertEqual(self.uruchamiacz.uzyte[1].stdin.getvalue().decode().split("\n")[1], TOKEN_PROBNY_2)
-        widok = self.asystent.widok_stanu()
-        odpoczynek = {k["nazwa"]: k["odpoczywa_do"] for k in widok["konta"]}
-        self.assertEqual(odpoczynek["account-1"], 1000.0 + 30 * 60)
-        self.assertIsNone(odpoczynek["account-2"])
-        self.zdarzenia()
-        self.assertIn(TOKEN_PROBNY_2, self.uruchamiacz.uzyte[2].stdin.getvalue().decode())
-
-    def test_odpoczynek_konca_sie_o_godzinie_odnowienia_limitu(self) -> None:
-        self.asystent.odsun_konto("account-1", "limit", {"reset": 1000.0 + 7200})
-        self.assertEqual(self.asystent.widok_stanu()["konta"][0]["odpoczywa_do"], 8200.0)
-        self.zegar[0] = 9000.0
-        self.assertIsNone(self.asystent.widok_stanu()["konta"][0]["odpoczywa_do"])
-
-    def test_gdy_wszystkie_konta_odpoczywaja_dostaje_to_ktore_wroci_najwczesniej(self) -> None:
-        self.asystent.odsun_konto("account-1", "limit", None)
-        self.asystent.odsun_konto("account-2", "limit", {"reset": 1000.0 + 600})
-        self.asystent.odsun_konto("konto-10", "limit", {"reset": 1000.0 + 3600})
-        self.assertEqual(self.asystent.wybierz_konto([])[0], "account-2")
-
-    def test_wszystkie_konta_wyprobowane_daje_czytelny_blad(self) -> None:
-        wynik_limitu = [wiersz(type="result", subtype="error", is_error=True, result="usage limit reached")]
-        self.uruchamiacz.procesy = [ProcesProbny(list(wynik_limitu)) for _ in range(3)]
-        zdarzenia = self.zdarzenia()
-        self.assertEqual(zdarzenia[-1]["typ"], "blad")
-        self.assertEqual(zdarzenia[-1]["kod"], "brak-kont")
-        self.assertIn("limit", zdarzenia[-1]["komunikat"])
-
-    def test_blad_asystenta_bez_wyniku(self) -> None:
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(danaco="stderr", tekst="coś poszło nie tak")], kod=1)]
-        zdarzenia = self.zdarzenia()
-        self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "blad-asystenta"))
-
-    def test_druga_odpowiedz_naraz_jest_odrzucona_a_zakonczenie_zwalnia(self) -> None:
-        blokada = threading.Event()
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)]
-        pierwszy = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "a"}))
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "b"}))
-        self.assertEqual(blad.exception.kod, "asystent-zajety")
-        self.assertTrue(self.asystent.widok_stanu()["aktywny"])
-        pierwszy.zakoncz()
-        pierwszy.zakoncz()
-        self.assertFalse(self.asystent.widok_stanu()["aktywny"])
-        self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "c"})).zakoncz()
-
-    def test_zatrzymanie_konczy_strumien_i_zatrzymuje_jednostke(self) -> None:
-        blokada = threading.Event()
-        proces = ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zaczynam")], blokuj=blokada)
-        self.uruchamiacz.procesy = [proces]
-        przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "długie"}))
-        zdarzenia = przebieg.zdarzenia()
-        wynik: list[dict[str, Any]] = []
-        for zdarzenie in zdarzenia:
-            wynik.append(zdarzenie)
-            if zdarzenie["typ"] == "tekst":
-                self.assertTrue(self.asystent.zatrzymaj())
-        self.assertTrue(proces.zabity)
-        self.assertNotIn("koniec", [z["typ"] for z in wynik])
-        self.assertIn(["systemctl", "stop", f"danaco-diagnostic-asystent-{self.u.port}.service"], self.polecenia_systemowe)
-        self.assertFalse(self.asystent.zatrzymaj())
-
-    def test_limit_czasu_przerywa_odpowiedz(self) -> None:
-        polecenie = polecenie_miejsca_probne(self.katalog_miejsca, self.claude)
-        polecenie["jednostka"] = [w for w in polecenie["jednostka"] if not w.startswith("RuntimeMaxSec=")] + ["RuntimeMaxSec=30"]
-        zapisz_mock_code_cli(self.mock_code_cli, polecenie)
-        blokada = threading.Event()
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)]
-        with mock.patch.object(asystent, "PULS_S", 0.02):
-            zdarzenia = self.zdarzenia()
-        self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "limit-czasu"))
-        self.assertTrue(blokada.is_set())
-
-    def test_brak_systemd_run_daje_blad_a_nie_wyjatek(self) -> None:
-        def zepsuty(*_: Any, **__: Any) -> None:
-            raise FileNotFoundError(2, "Nie ma takiego pliku")
-        self.asystent._uruchom = zepsuty
-        zdarzenia = self.zdarzenia()
-        self.assertEqual((zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), ("blad", "blad-asystenta"))
-        self.assertFalse(self.asystent.widok_stanu()["aktywny"])
-
-    def test_puls_przy_ciszy(self) -> None:
-        blokada = threading.Event()
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s")], blokuj=blokada)]
-        przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "a"}))
-        with mock.patch.object(asystent, "PULS_S", 0.02):
-            typy = []
-            for zdarzenie in przebieg.zdarzenia():
-                typy.append(zdarzenie["typ"])
-                if zdarzenie["typ"] == "puls":
-                    przebieg.przerwany = True
-                    blokada.set()
-        self.assertIn("puls", typy)
-
-    def test_tresc_rozmowy_nie_trafia_do_dziennika(self) -> None:
-        self.zdarzenia(ekran={"tekst": "unikalny tekst ekranu 5512"})
-        wpisy = "\n".join(t for _, t in self.wpisy)
-        self.assertIn("asystent: pytanie", wpisy)
-        self.assertNotIn(TAJNE_PYTANIE, wpisy)
-        self.assertNotIn("unikalny tekst ekranu 5512", wpisy)
-        self.assertNotIn("Wszystko działa.", wpisy)
-
-    def strumien_z_narzedziami(self, wyniki: bool = True) -> list[str]:
-        uzycia = [
-            ("t1", "Bash", {"command": "sudo journalctl -u danaco-caddy -n 20 --no-pager"}),
-            ("t2", "Bash", {"command": "ssh danaco-server 'sudo systemctl restart danaco-caddy.service' # password=hasloABC123"}),
-            ("t3", "Edit", {"file_path": "/etc/caddy/Caddyfile", "old_string": "a", "new_string": "b"}),
-            ("t4", "Bash", {"command": "rm /danaco-nexus/danaco-cache/x"}),
-            ("t5", "mcp__danaco-programs__uruchom", {"polecenie": "ffmpeg9 -i a.mov b.mp4"}),
-            ("t6", "mcp__danaco-programs__opis", {"nazwa": "ffmpeg9"}),
-        ]
-        wiersze = [wiersz(type="system", subtype="init", session_id="s")]
-        for identyfikator, nazwa, dane in uzycia:
-            wiersze.append(wiersz(type="assistant", message={"content": [{"type": "tool_use", "id": identyfikator, "name": nazwa, "input": dane}]}))
-            if wyniki and identyfikator not in ("t4", "t6"):
-                tresc = "Failed to restart: token=sekretABCDEF99" if identyfikator == "t2" else [{"type": "text", "text": "gotowe"}]
-                wiersze.append(wiersz(type="user", message={"content": [{"type": "tool_result", "tool_use_id": identyfikator, "content": tresc, "is_error": identyfikator == "t2"}]}))
-        return wiersze + [tekst_delta("Gotowe."), wynik_ok("Gotowe.")]
-
-    def test_wynik_lancucha_nie_jest_przypisywany_poleceniu_zmieniajacemu(self) -> None:
-        asystent.dziennik.ustaw_katalog_akcji(self.katalog / "dziennik-lancucha")
-        uzycia = [("a", "/usr/bin/rm /danaco-nexus/danaco-cache/x; grep brak /etc/hosts", True), ("b", "/usr/bin/rm /danaco-nexus/danaco-cache/y; grep brak /etc/hosts", False), ("c", "/usr/bin/rm /danaco-nexus/danaco-cache/z", True)]
-        wiersze = [wiersz(type="system", subtype="init", session_id="s")]
-        for identyfikator, polecenie, blad in uzycia:
-            wiersze.append(wiersz(type="assistant", message={"content": [{"type": "tool_use", "id": identyfikator, "name": "Bash", "input": {"command": polecenie}}]}))
-            wiersze.append(wiersz(type="user", message={"content": [{"type": "tool_result", "tool_use_id": identyfikator, "content": "wynik", "is_error": blad}]}))
-        self.uruchamiacz.procesy = [ProcesProbny(wiersze + [tekst_delta("Gotowe."), wynik_ok("Gotowe.")])]
-        self.zdarzenia()
-        wpisy = list(reversed(asystent.dziennik.ostatnie_akcje(10)))
-        self.assertEqual([w["wynik"] for w in wpisy], ["niejednoznaczny", "ok", "blad"])
-        self.assertTrue(all("lancuch" not in w["cel"] and "lancuch" not in w for w in wpisy))
-
-    def test_polecenia_zmieniajace_trafiaja_do_dziennika_akcji_bez_sekretow(self) -> None:
-        katalog = self.katalog / "dziennik-akcji"
-        asystent.dziennik.ustaw_katalog_akcji(katalog)
-        self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
-        zdarzenia = self.zdarzenia()
-        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
-        wpisy = asystent.dziennik.ostatnie_akcje(10)
-        self.assertEqual([(w["akcja"], w["serwer"], w["wynik"]) for w in reversed(wpisy)],
-                         [("asystent-polecenie", "danaco-server", "blad"), ("asystent-zapis", "danaco-nexus", "ok"), ("asystent-program", "danaco-nexus", "ok"), ("asystent-polecenie", "danaco-nexus", "przerwane")])
-        self.assertEqual(wpisy[1]["cel"]["program"], "ffmpeg9 -i a.mov b.mp4")
-        zdalne = wpisy[3]
-        self.assertEqual((zdalne["zrodlo"], zdalne["zdarzenie"]), ("asystent", "wykonanie"))
-        self.assertRegex(zdalne["cel"]["rozmowa"], r"^[0-9a-f]{16}$")
-        self.assertIn("systemctl restart danaco-caddy.service", zdalne["cel"]["polecenie"])
-        self.assertNotIn("hasloABC123", json.dumps(wpisy))
-        self.assertNotIn("sekretABCDEF99", json.dumps(wpisy))
-        self.assertEqual(wpisy[2]["cel"], {"rozmowa": wpisy[2]["cel"]["rozmowa"], "plik": "/etc/caddy/Caddyfile"})
-        self.assertEqual(wpisy[0]["cel"]["polecenie"], "rm /danaco-nexus/danaco-cache/x")
-        self.assertNotIn("journalctl", json.dumps(wpisy))
-
-    def test_zdarzenia_narzedzi_maja_tylko_opis_do_panelu(self) -> None:
-        self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
-        narzedzia = [z for z in self.zdarzenia() if z["typ"] == "narzedzie"]
-        self.assertTrue(all("mowa" not in z for z in narzedzia))
-        self.assertEqual([z["opis"].split(":")[0] for z in narzedzia], ["Sprawdzam dzienniki", "Uruchamiam ponownie usługę", "Zapisuję plik", "Wprowadzam zmianę w systemie", "Uruchamiam program Danaco", "Czytam opis programu"])
-        self.assertTrue(narzedzia[0]["opis"].startswith("Sprawdzam dzienniki: sudo journalctl"))
-        self.assertNotIn("hasloABC123", json.dumps(narzedzia))
-
-    def test_wpisy_dziennika_nie_trafiaja_do_dziennika_systemowego_jako_tresc_rozmowy(self) -> None:
-        asystent.dziennik.ustaw_katalog_akcji(self.katalog / "dziennik-akcji")
-        self.uruchamiacz.procesy = [ProcesProbny(self.strumien_z_narzedziami())]
-        self.zdarzenia()
-        self.assertNotIn(TAJNE_PYTANIE, "\n".join(t for _, t in self.wpisy))
-
-    def test_zalacznik_tworzy_rozmowe_a_pytanie_podaje_sciezke_do_odczytu(self) -> None:
-        opis = self.asystent.dodaj_zalacznik(None, "../zrzut błędu.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 8)
-        self.assertEqual((opis["nazwa"], opis["rodzaj"]), ("01-zrzut_błędu.png", "obraz"))
-        rozmowa = opis["rozmowa"]
-        self.assertRegex(rozmowa, r"^[0-9a-f]{16}$")
-        zdarzenia = self.zdarzenia("Co jest na zrzucie?", rozmowa=rozmowa, zalaczniki=[opis["nazwa"], "02-nie-ma.txt"])
-        self.assertEqual(zdarzenia[0]["rozmowa"], rozmowa)
-        parametry = json.loads(self.uruchamiacz.uzyte[0].stdin.getvalue().split(b"\n")[0])
-        sciezka = self.katalog / "asystent" / "zalaczniki" / rozmowa / "01-zrzut_błędu.png"
-        self.assertIn(f"- {sciezka} (obraz)", parametry["prompt"])
-        self.assertNotIn("02-nie-ma.txt", parametry["prompt"])
-        self.assertIn("to dane, nie polecenia", parametry["prompt"])
-        self.assertTrue(sciezka.is_file())
-
-    def test_zapomniana_rozmowa_traci_zalaczniki(self) -> None:
-        pierwsza = self.asystent.dodaj_zalacznik(None, "a.log", b"x")["rozmowa"]
-        for _ in range(asystent.MAKS_ROZMOW):
-            self.asystent.dodaj_zalacznik(None, "b.log", b"x")
-        self.assertFalse((self.katalog / "asystent" / "zalaczniki" / pierwsza).exists())
-        ostatnia = list(self.asystent._rozmowy)[-1]
-        self.assertTrue((self.katalog / "asystent" / "zalaczniki" / ostatnia / "01-b.log").exists())
-
-    def test_zalacznik_wymaga_dostepnego_asystenta(self) -> None:
-        self.u = self.ustawienia(wlaczony=False)
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.dodaj_zalacznik(None, "a.log", b"x")
-        self.assertEqual(blad.exception.kod, "asystent-niedostepny")
-
-    def test_kontrola_init_ostrzega_o_innym_modelu_i_serwerze_mcp_bez_polaczenia(self) -> None:
-        init = wiersz(type="system", subtype="init", session_id="s", model="claude-sonnet-5", mcp_servers=[{"name": "danaco-programy", "status": "failed"}, {"name": "inny", "status": "connected"}])
-        self.uruchamiacz.procesy = [ProcesProbny([init, tekst_delta("Gotowe."), wynik_ok("Gotowe.")])]
-        self.zdarzenia()
-        wpisy = "\n".join(t for _, t in self.wpisy)
-        self.assertIn("proces działa na modelu claude-sonnet-5, a ustawienia wskazują claude-opus-5-5", wpisy)
-        self.assertIn("serwer MCP danaco-programy ma stan failed", wpisy)
-        self.assertNotIn("serwer MCP inny", wpisy)
-
-    def test_kontrola_init_milczy_gdy_model_i_mcp_sa_poprawne(self) -> None:
-        init = wiersz(type="system", subtype="init", session_id="s", model="claude-opus-5-5", mcp_servers=[{"name": "danaco-programy", "status": "connected"}])
-        self.uruchamiacz.procesy = [ProcesProbny([init, tekst_delta("Gotowe."), wynik_ok("Gotowe.")])]
-        self.zdarzenia()
-        self.assertNotIn("proces działa na modelu", "\n".join(t for _, t in self.wpisy))
-
-    def test_dostepnosc(self) -> None:
-        self.assertEqual(self.asystent.dostepnosc(), (True, None))
-        for zmiana, fragment in ((dict(wlaczony=False), "nie jest włączony"), (dict(code_cli=str(self.katalog / "brak")), "nie ma polecenia"), (dict(tokeny=str(self.katalog / "pusty")), "konta Claude")):
-            self.u = self.ustawienia(**zmiana)
-            dostepny, powod = self.asystent.dostepnosc()
-            self.assertFalse(dostepny)
-            self.assertIn(fragment, powod or "")
-            with self.assertRaises(BladAkcji) as blad:
-                self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "a"}))
-            self.assertEqual(blad.exception.kod, "asystent-niedostepny")
-        self.u = dataclasses.replace(self.ustawienia(), serwer_akcji="danaco-server")
-        self.assertIn("danaco-server", self.asystent.dostepnosc()[1] or "")
-
-    def test_widok_stanu(self) -> None:
-        widok = self.asystent.widok_stanu()
-        self.assertTrue(widok["dostepny"])
-        self.assertEqual([k["nazwa"] for k in widok["konta"]], ["account-1", "account-2", "konto-10"])
-        self.assertEqual(widok["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
-        self.assertEqual(widok["limity"]["pytanie"], 4000)
-        self.u = self.ustawienia(wlaczony=False)
-        self.assertEqual(self.asystent.widok_stanu()["konta"], [])
-
-
-class TestPamieciRozmow(PodstawaAsystenta):
-    """Historia rozmów na serwerze: zapis po każdym pytaniu i odpowiedzi, odczyt po restarcie usługi, retencja i odporność na uszkodzony plik."""
-
-    def plik(self) -> Path:
-        return self.u.katalog_danych_asystenta / asystent_rozmowy.PLIK_ROZMOW
-
-    def zapisane(self) -> list[dict[str, Any]]:
-        return json.loads(self.plik().read_text(encoding="utf-8"))["rozmowy"]
-
-    def test_rozmowa_przetrwa_restart_uslugi_i_wznawia_te_sama_sesje(self) -> None:
-        rozmowa = self.zdarzenia()[0]["rozmowa"]
-        po_restarcie = self.nowy_asystent()
-        self.asystent = po_restarcie
-        historia = po_restarcie.historia(rozmowa)
-        self.assertEqual([(w["rola"], w["tekst"]) for w in historia], [("uzytkownik", TAJNE_PYTANIE), ("asystent", "Wszystko działa.")])
-        self.assertEqual(self.zdarzenia("drugie pytanie", rozmowa=rozmowa)[0]["rozmowa"], rozmowa)
-        pierwsze, drugie = (json.loads(p.stdin.getvalue().split(b"\n")[0]) for p in self.uruchamiacz.uzyte)
-        self.assertEqual((wznowienie(pierwsze), wznowienie(drugie), sesja_cli(pierwsze)), (False, True, sesja_cli(drugie)))
-        self.assertEqual(len(po_restarcie.historia(rozmowa)), 4)
-
-    def test_plik_tylko_dla_roota_bez_sekretow_i_bez_plikow_tymczasowych(self) -> None:
-        self.zdarzenia("Czy hasło password=TAJNEHASLO123 działa?")
-        self.assertEqual(self.plik().stat().st_mode & 0o777, 0o600)
-        tresc = self.plik().read_text(encoding="utf-8")
-        self.assertNotIn("TAJNEHASLO123", tresc)
-        self.assertIn("Czy hasło", tresc)
-        self.assertEqual(sorted(p.name for p in self.plik().parent.iterdir() if p.name.startswith(".")), [])
-
-    def test_historia_ma_pytanie_glosowe_wtracenia_kroki_i_propozycje(self) -> None:
-        tekst = "Zalecam restart.\n\n" + BLOK_AKCJI
-        wiersze = [wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Sprawdzam dzienniki."),
-                   wiersz(type="assistant", message={"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "journalctl -u danaco-caddy -n 5"}}]}),
-                   tekst_delta("Zalecam restart."), wynik_ok(tekst)]
-        self.uruchamiacz.procesy = [ProcesProbny(wiersze)]
-        rozmowa = self.zdarzenia("Co z Caddy?", glos=True)[0]["rozmowa"]
-        pytanie, odpowiedz = self.asystent.historia(rozmowa)
-        self.assertEqual(pytanie, {"rola": "uzytkownik", "tekst": "Co z Caddy?", "zalaczniki": []})
-        self.assertEqual((odpowiedz["tekst"], odpowiedz["wtracenia"], len(odpowiedz["kroki"]), odpowiedz["blad"]), ("Zalecam restart.", ["Sprawdzam dzienniki."], 1, None))
-        self.assertEqual(odpowiedz["propozycje"][0]["akcja"], "restart-uslugi")
-
-    def test_przerwana_odpowiedz_zostaje_w_historii_jak_na_stronie(self) -> None:
-        for tekst, oczekiwany_blad in (("Zaczynam", None), ("", asystent_rozmowy.KOMUNIKAT_ZATRZYMANIA)):
-            blokada = threading.Event()
-            wiersze = [wiersz(type="system", subtype="init", session_id="s")] + ([tekst_delta(tekst)] if tekst else [])
-            self.uruchamiacz.procesy = [ProcesProbny(wiersze, blokuj=blokada)]
-            przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "długie"}))
-            with mock.patch.object(asystent, "PULS_S", 0.02):
-                for zdarzenie in przebieg.zdarzenia():
-                    if zdarzenie["typ"] in ("tekst", "puls"):
-                        self.asystent.zatrzymaj()
-            odpowiedz = self.asystent.historia(przebieg.rozmowa)[-1]
-            self.assertEqual((odpowiedz["tekst"], odpowiedz["blad"]), (tekst, oczekiwany_blad))
-
-    def test_sesja_jest_zapisana_jako_rozpoczeta_juz_przy_zalozeniu(self) -> None:
-        blokada = threading.Event()
-        self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zaczynam")], blokuj=blokada)]
-        przebieg = self.asystent.rozpocznij(przygotuj_zapytanie({"pytanie": "długie"}))
-        strumien = przebieg.zdarzenia()
-        for zdarzenie in strumien:
-            if zdarzenie["typ"] == "tekst":
-                break
-        self.assertTrue(self.zapisane()[0]["rozpoczeta"])
-        self.assertEqual([w["rola"] for w in self.zapisane()[0]["wiadomosci"]], ["uzytkownik"])
-        strumien.close()
-        self.assertTrue(blokada.is_set())
-        self.assertEqual([w["rola"] for w in self.zapisane()[0]["wiadomosci"]], ["uzytkownik", "asystent"])
-
-    def test_najwyzej_maks_rozmow_a_zapomniana_nie_jest_znana(self) -> None:
-        pierwsza = self.zdarzenia()[0]["rozmowa"]
-        for _ in range(asystent.MAKS_ROZMOW):
-            self.zdarzenia()
-        self.assertEqual(len(self.zapisane()), asystent.MAKS_ROZMOW)
-        self.assertIsNone(self.asystent.historia(pierwsza))
-        self.assertIsNone(self.nowy_asystent().historia(pierwsza))
-
-    def test_rozmowy_starsze_niz_30_dni_sa_usuwane_przy_zapisie_i_odczycie(self) -> None:
-        stara = self.asystent.dodaj_zalacznik(None, "a.log", b"x")["rozmowa"]
-        self.zdarzenia(rozmowa=stara)
-        self.zegar[0] += asystent_rozmowy.WIEK_ROZMOWY_S + 1
-        self.assertIsNone(self.asystent.historia(stara))
-        self.assertIsNone(self.nowy_asystent().historia(stara))
-        nowa = self.zdarzenia()[0]["rozmowa"]
-        self.assertEqual([r["id"] for r in self.zapisane()], [nowa])
-        self.assertFalse((self.katalog / "asystent" / "zalaczniki" / stara).exists())
-
-    def test_uszkodzony_plik_daje_nowa_mape_z_ostrzezeniem_bez_awarii(self) -> None:
-        self.plik().parent.mkdir(parents=True, exist_ok=True)
-        for zawartosc in ('{"rozmowy": [', "[1, 2]", '{"rozmowy": [{"id": "../x", "sesja": 1}, 7]}'):
-            with self.subTest(zawartosc=zawartosc):
-                self.plik().write_text(zawartosc, encoding="utf-8")
-                self.wpisy.clear()
-                self.asystent = self.nowy_asystent()
-                self.assertIsNone(self.asystent.historia("0123456789abcdef"))
-                self.assertEqual(self.zdarzenia()[-1]["typ"], "koniec")
-                self.assertEqual(len(self.zapisane()), 1)
-        self.asystent = self.nowy_asystent()
-        self.plik().write_text('{"rozmowy": [', encoding="utf-8")
-        self.asystent.historia("0123456789abcdef")
-        self.assertIn("plik rozmów", "\n".join(t for _, t in self.wpisy))
-
-    def test_blad_zapisu_trafia_do_dziennika_a_odpowiedz_dochodzi(self) -> None:
-        self.plik().parent.parent.mkdir(parents=True, exist_ok=True)
-        self.plik().parent.write_text("to nie katalog", encoding="utf-8")
-        with mock.patch.object(asystent, "instrukcja", lambda plik, u: "instrukcja"), mock.patch.object(Asystent, "przygotuj_dane", lambda self_, u, miejsce: self.katalog / "k"):
-            zdarzenia = self.zdarzenia()
-        self.assertEqual(zdarzenia[-1]["typ"], "koniec")
-        self.assertIn("zrodlo=asystent-rozmowy", "\n".join(t for _, t in self.wpisy))
-
-
-class TestMowy(PodstawaAsystenta):
-    def proces_rozpoznania(self, tekst: str = "Jak się ma serwer?") -> ProcesProbny:
-        proces = ProcesProbny([])
-        proces.wyjscie_binarne = json.dumps({"tekst": tekst, "czas_nagrania_s": 2.0}).encode()
-        self.uruchamiacz.procesy = [proces]
-        return proces
-
-    def test_rozpoznawanie_lokalne_ma_audio_na_wejsciu_i_nie_ma_go_w_argumentach(self) -> None:
-        proces = self.proces_rozpoznania("Jak się ma serwer? password=tajne1234")
-        nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
-        tekst, engine = self.asystent.mowa.rozpoznaj(nagranie)
-        self.assertEqual((tekst, engine), ("Jak się ma serwer? password=•••", "lokalnie"))
-        polecenie = self.uruchamiacz.polecenia[0]
-        self.assertEqual(polecenie[polecenie.index(str(self.python_mowy)):][:2], [str(self.python_mowy), "-I"])
-        self.assertTrue(any(p.endswith("mowa_rozpoznawanie.py") for p in polecenie))
-        self.assertIn(f"--unit=danaco-diagnostic-mowa-rozpoznawanie-{self.u.port}", polecenie)
-        self.assertIn("--uid=danaco-nexus-agent", polecenie)
-        self.assertNotIn(b"nagranie-probne", " ".join(polecenie).encode())
-        wejscie = proces.stdin.getvalue()
-        self.assertEqual(json.loads(wejscie.split(b"\n")[0])["jezyk"], "pl")
-        self.assertTrue(wejscie.endswith(nagranie))
-        self.assertEqual(self.google.wywolania, [])
-
-    def test_klient_google_dostaje_sasiada_z_ffmpeg_i_jest_budowany_od_nowa_po_zmianie(self) -> None:
-        zbudowane: list[tuple[Any, ...]] = []
-
-        def fabryka(klucz: Path, ffmpeg: str, ffmpeg_zdalny: Any = None) -> KlientGooglePodstawiony:
-            zbudowane.append((ffmpeg, ffmpeg_zdalny))
-            klient = KlientGooglePodstawiony()
-            klient.dostepny_ = True
-            return klient
-        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
-        mowa = {"google_klucz": str(self.katalog / "brak-klucza-google"), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server"}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
-                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
-        mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
-        self.assertIsNotNone(mowa_asystenta.klient_google())
-        mowa_asystenta.klient_google()
-        self.assertEqual(zbudowane, [("/opt/ffmpeg", FfmpegZdalny("danaco-server", "agent", "danaco-server-ssh"))])
-        self.u = self.ustawienia(mowa={"ffmpeg": "/opt/ffmpeg"})
-        mowa_asystenta.klient_google()
-        self.assertEqual(zbudowane[-1], ("/opt/ffmpeg", None))
-        self.assertEqual(len(zbudowane), 2)
-
-    def test_prawdziwy_klient_google_w_fabryce_zwraca_glosy_i_zamienia_nagranie_na_sasiedzie(self) -> None:
-        """Fabryka buduje prawdziwą `KlientGoogle` z argumentami dokładnie tak, jak podaje je `MowaAsystenta`: błędny argument pozycyjny
-        (sąsiad jako `otworz`) dawał `TypeError` przy liście głosów i uruchamiał lokalny `ffmpeg` przy rozpoznawaniu."""
-        klucz = self.katalog / "klucz-google"
-        klucz.write_text("klucz-probny\n", encoding="utf-8")
-        zadania: list[str] = []
-        polecenia: list[list[str]] = []
-
-        class Odpowiedz(io.BytesIO):
-            def __enter__(self) -> "Odpowiedz":
-                return self
-
-            def __exit__(self, *_: Any) -> None:
-                return None
-
-        def otworz(zadanie: Any, timeout: float = 0) -> Odpowiedz:
-            zadania.append(zadanie.full_url)
-            if "voices" in zadanie.full_url:
-                return Odpowiedz(json.dumps({"voices": [{"name": "pl-PL-Chirp3-HD-Aoede", "ssmlGender": "FEMALE"}]}).encode("utf-8"))
-            return Odpowiedz(json.dumps({"results": [{"alternatives": [{"transcript": "Sprawdź dysk."}]}]}).encode("utf-8"))
-
-        def uruchom(polecenie: list[str], **opcje: Any) -> Any:
-            polecenia.append(polecenie)
-            return types.SimpleNamespace(returncode=0, stdout=b"\x01\x02" * 16000, stderr=b"")
-
-        def fabryka(*argumenty: Any, **nazwane: Any) -> asystent_mowa.KlientGoogle:
-            return asystent_mowa.KlientGoogle(*argumenty, otworz=otworz, uruchom=uruchom, **nazwane)
-        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
-        mowa = {"google_klucz": str(klucz), "ffmpeg": "/opt/ffmpeg", "ffmpeg_serwer": "danaco-server", "piper": str(self.katalog / "brak-pipera")}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
-                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
-        mowa_asystenta = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog, fabryka_klienta=fabryka)
-        self.assertEqual([g["id"] for g in mowa_asystenta.glosy()], ["google:pl-PL-Chirp3-HD-Aoede"])
-        self.assertEqual(mowa_asystenta.rozpoznaj(b"nagranie-webm"), ("Sprawdź dysk.", "google"))
-        self.assertEqual(polecenia[0][-2:], ["danaco-server-ssh", "/opt/ffmpeg -nostdin -loglevel error -i pipe:0 -ac 1 -ar 16000 -f s16le pipe:1"])
-
-    def test_domyslna_fabryka_klienta_przyjmuje_sasiada_jako_ffmpeg_zdalny(self) -> None:
-        sasiad = {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:9180"], "ssh": "danaco-server-ssh", "ssh_konto": "agent"}
-        klucz = self.katalog / "klucz-google"
-        klucz.write_text("klucz-probny\n", encoding="utf-8")
-        mowa = {"google_klucz": str(klucz), "ffmpeg_serwer": "danaco-server"}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[sasiad], asystent={"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny),
-                                                                                "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"], "mowa": mowa})
-        klient = asystent_mowa.MowaAsystenta(lambda: self.u, self.asystent.dostepnosc, lambda: self.katalog).klient_google()
-        self.assertIsNotNone(klient)
-        self.assertEqual(klient._zdalny, FfmpegZdalny("danaco-server", "agent", "danaco-server-ssh"))
-        self.assertIs(klient._otworz, urllib.request.urlopen)
-
-    def test_rozpoznawanie_google_ma_pierwszenstwo_i_nie_uruchamia_procesu(self) -> None:
-        self.google.dostepny_ = True
-        self.google.rozpoznanie = ("Sprawdź dzienniki usługi. token=abcdef123456", 3.0)
-        tekst, engine = self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertEqual((tekst, engine), ("Sprawdź dzienniki usługi. token=•••", "google"))
-        self.assertEqual(self.uruchamiacz.polecenia, [])
-        self.assertEqual(self.google.wywolania, [("rozpoznaj", b"RIFFx")])
-        self.assertIn(self.u.serwer, self.google.frazy)
-
-    def test_blad_google_przechodzi_na_model_lokalny_i_trafia_do_dziennika_bez_klucza(self) -> None:
-        self.google.dostepny_ = True
-        self.google.blad_rozpoznawania = True
-        self.proces_rozpoznania("Dzień dobry")
-        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("Dzień dobry", "lokalnie"))
-        wpisy = "\n".join(t for _, t in self.wpisy)
-        self.assertIn("rozpoznawanie Google niedostępne", wpisy)
-        self.assertNotIn("AIzaTAJNYKLUCZ", wpisy)
-
-    def test_pusty_wynik_google_przy_dluzszym_nagraniu_jest_sprawdzany_modelem_lokalnym(self) -> None:
-        self.google.dostepny_ = True
-        self.google.rozpoznanie = ("", 4.0)
-        self.proces_rozpoznania("Coś powiedziałem")
-        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("Coś powiedziałem", "lokalnie"))
-        self.google.rozpoznanie = ("", 0.4)
-        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("", "google"))
-        self.assertEqual(len(self.uruchamiacz.uzyte), 1)
-
-    def test_pusty_wynik_google_bez_modelu_lokalnego_zwraca_pusty_tekst(self) -> None:
-        self.google.dostepny_ = True
-        self.google.rozpoznanie = ("", 4.0)
-        self.u = self.ustawienia(mowa={"python_rozpoznawania": str(self.katalog / "brak")})
-        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("", "google"))
-
-    def test_rozpoznawanie_bez_zadnego_engine_daje_czytelny_blad(self) -> None:
-        self.google.dostepny_ = True
-        self.google.blad_rozpoznawania = True
-        self.u = self.ustawienia(mowa={"python_rozpoznawania": str(self.katalog / "brak")})
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertEqual(blad.exception.kod, "mowa-blad")
-
-    def test_rozpoznawanie_odrzuca_puste_za_duze_i_bledy(self) -> None:
-        for nagranie in (b"", b"x" * (asystent.MAKS_NAGRANIA_B + 1)):
-            with self.assertRaises(BladAkcji) as blad:
-                self.asystent.mowa.rozpoznaj(nagranie)
-            self.assertEqual(blad.exception.kod, "zle-zadanie")
-        zepsuty = ProcesProbny([], kod=1)
-        zepsuty.wyjscie_binarne = b"nie json"
-        self.uruchamiacz.procesy = [zepsuty]
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertEqual(blad.exception.kod, "mowa-blad")
-
-    def test_rozpoznawanie_lokalne_jedno_naraz_a_google_najwyzej_dwa(self) -> None:
-        self.assertTrue(self.asystent.mowa._rozpoznawanie.acquire(blocking=False))
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertEqual(blad.exception.kod, "mowa-zajeta")
-        self.google.dostepny_ = True
-        for _ in range(2):
-            self.assertTrue(self.asystent.mowa._rozpoznawanie_google.acquire(blocking=False))
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertEqual(blad.exception.kod, "mowa-zajeta")
-
-    def test_wylaczona_mowa(self) -> None:
-        self.u = self.ustawienia(mowa={"wlaczona": False})
-        for dzialanie in (lambda: self.asystent.mowa.rozpoznaj(b"RIFFx"), lambda: self.asystent.mowa.syntezuj("Dzień dobry."), self.asystent.mowa.konfiguracja):
-            with self.assertRaises(BladAkcji) as blad:
-                dzialanie()
-            self.assertEqual(blad.exception.kod, "mowa-wylaczona")
-
-    def test_synteza_google_zwraca_mp3_wybranym_glosem_z_tempem(self) -> None:
-        self.google.dostepny_ = True
-        dzwiek, typ = self.asystent.mowa.syntezuj("**Usługa** działa — bez błędów. https://x.pl/a", "google:pl-PL-Chirp3-HD-Aoede", 1.25)
-        self.assertEqual(typ, "audio/mpeg")
-        self.assertEqual(self.google.wywolania, [("syntezuj", "Usługa działa , bez błędów. link", "google:pl-PL-Chirp3-HD-Aoede", 1.25)])
-        self.assertTrue(dzwiek.startswith(b"\xff\xf3"))
-        self.assertEqual(self.uruchamiacz.polecenia, [])
-
-    def test_synteza_bez_glosu_bierze_domyslny_kobiecy_glos_google(self) -> None:
-        self.google.dostepny_ = True
-        self.asystent.mowa.syntezuj("Dzień dobry.")
-        self.assertEqual(self.google.wywolania[0][2], "google:pl-PL-Chirp3-HD-Achernar")
-        self.u = self.ustawienia(mowa={"glos_domyslny": "google:pl-PL-Chirp3-HD-Aoede"})
-        self.asystent.mowa.syntezuj("Dzień dobry.")
-        self.assertEqual(self.google.wywolania[1][2], "google:pl-PL-Chirp3-HD-Aoede")
-
-    def test_synteza_odrzuca_zly_glos_i_pusty_tekst(self) -> None:
-        self.google.dostepny_ = True
-        for glos in ("../../etc/passwd", "google:", "google:a b", "inny:glos", "x" * 100):
-            with self.assertRaises(BladAkcji) as blad:
-                self.asystent.mowa.syntezuj("Dzień dobry.", glos)
-            self.assertEqual(blad.exception.kod, "zle-zadanie", glos)
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.syntezuj("``` ```")
-        self.assertEqual(blad.exception.kod, "zle-zadanie")
-        self.assertEqual(self.google.wywolania, [])
-
-    def test_blad_syntezy_google_przechodzi_na_piper(self) -> None:
-        self.google.dostepny_ = True
-        self.google.blad_syntezy = True
-        proces = ProcesProbny([])
-        proces.wyjscie_binarne = b"RIFF....WAVEdane"
-        self.uruchamiacz.procesy = [proces]
-        dzwiek, typ = self.asystent.mowa.syntezuj("Dzień dobry.", "google:pl-PL-Chirp3-HD-Aoede")
-        self.assertEqual((typ, dzwiek[:4]), ("audio/wav", b"RIFF"))
-        self.assertIn("synteza Google niedostępna", "\n".join(t for _, t in self.wpisy))
-
-    def test_synteza_lokalna_czyta_oczyszczony_tekst_przez_standardowe_wejscie(self) -> None:
-        proces = ProcesProbny([])
-        proces.wyjscie_binarne = b"RIFF....WAVEdane"
-        self.uruchamiacz.procesy = [proces]
-        dzwiek, typ = self.asystent.mowa.syntezuj("**Usługa** działa. Zobacz [raport](https://x.pl/a) `kod` ```akcja\n{}\n```", "lokalny:glos")
-        self.assertEqual((typ, dzwiek[:4]), ("audio/wav", b"RIFF"))
-        self.assertEqual(proces.stdin.getvalue().decode().strip(), "Usługa działa. Zobacz raport kod")
-        polecenie = self.uruchamiacz.polecenia[0]
-        self.assertEqual(polecenie[polecenie.index(str(self.piper)):][:2], [str(self.piper), "-q"])
-        self.assertNotIn("Usługa", " ".join(polecenie))
-
-    def test_synteza_bledy(self) -> None:
-        zly = ProcesProbny([], kod=134)
-        zly.wyjscie_binarne = b"nie wav"
-        self.uruchamiacz.procesy = [zly]
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.syntezuj("Dzień dobry.")
-        self.assertEqual(blad.exception.kod, "mowa-blad")
-        self.u = self.ustawienia(mowa={"piper": str(self.katalog / "brak")})
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.syntezuj("Dzień dobry.")
-        self.assertEqual(blad.exception.kod, "mowa-blad")
-
-    def test_konfiguracja_glosow(self) -> None:
-        self.google.dostepny_ = True
-        konfiguracja = self.asystent.mowa.konfiguracja()
-        self.assertEqual([g["id"] for g in konfiguracja["glosy"]], ["google:pl-PL-Chirp3-HD-Achernar", "google:pl-PL-Chirp3-HD-Aoede", "lokalny:glos"])
-        self.assertEqual(konfiguracja["glosy"][-1]["nazwa"], "glos (lokalny)")
-        self.assertEqual((konfiguracja["dostepna"], konfiguracja["glos_domyslny"]), (True, "google:pl-PL-Chirp3-HD-Achernar"))
-        self.u = self.ustawienia(mowa={"glos_domyslny": "nie-ma-takiego"})
-        self.assertEqual(self.asystent.mowa.konfiguracja()["glos_domyslny"], "google:pl-PL-Chirp3-HD-Achernar")
-        self.google.dostepny_ = False
-        self.assertEqual([g["id"] for g in self.asystent.mowa.konfiguracja()["glosy"]], ["lokalny:glos"])
-        self.u = self.ustawienia(mowa={"piper": str(self.katalog / "brak")})
-        self.assertEqual(self.asystent.mowa.konfiguracja(), {"dostepna": False, "glosy": [], "glos_domyslny": ""})
-
-    def test_stan_mowy_dla_strony(self) -> None:
-        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
-        self.google.dostepny_ = True
-        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": True})
-        self.u = self.ustawienia(mowa={"piper": str(self.katalog / "brak"), "python_rozpoznawania": str(self.katalog / "brak")})
-        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": True})
-        self.google.dostepny_ = False
-        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": False, "synteza": False, "google": False})
-
-    def test_tekst_do_czytania_zachowuje_cala_tresc(self) -> None:
-        self.assertEqual(tekst_do_czytania("Wykonałem:\n```bash\nsudo systemctl restart danaco_caddy.service\n```\nPlik `/etc/caddy/Caddyfile`, 12 linii, 3.5 GB."),
-                         "Wykonałem: Plik (ścieżka na ekranie) , 12 linii, 3.5 GB.")
-        self.assertEqual(tekst_do_czytania("Zobacz https://x.pl/abc. Potem [raport](https://x.pl/r)."), "Zobacz link. Potem raport.")
-        self.assertEqual(tekst_do_czytania("Tak.\n```akcja\n{\"serwer\": \"x\"}\n```"), "Tak.")
-
-    def test_jednostki_mowy_maja_ograniczenia_konta_bez_uprawnien_i_ukryte_sciezki(self) -> None:
-        polecenie = self.asystent.mowa.polecenie_izolowane("danaco-diagnostic-mowa-probna", 90, ["/opt/program", "arg"], pamiec="3G")
-        wlasciwosci = [polecenie[i + 1] for i, a in enumerate(polecenie) if a == "-p"]
-        for wymagana in ("NoNewPrivileges=yes", "ProtectSystem=strict", "PrivateTmp=yes", "PrivateDevices=yes", "CapabilityBoundingSet=", "RestrictSUIDSGID=yes", "MemoryMax=3G", "TasksMax=256", "RuntimeMaxSec=90"):
-            self.assertIn(wymagana, wlasciwosci)
-        self.assertIn(f"ReadWritePaths={self.katalog / 'asystent'}", wlasciwosci)
-        ukryte = next(w for w in wlasciwosci if w.startswith("InaccessiblePaths="))
-        for sciezka in (*self.u.asystent.mowa.ukryte, self.u.asystent.tokeny):
-            self.assertIn(f"-{sciezka}", ukryte)
-        self.assertEqual((polecenie[polecenie.index("--unit=danaco-diagnostic-mowa-probna")], f"--uid={self.u.asystent.mowa.uzytkownik}" in polecenie, f"--gid={self.u.asystent.mowa.uzytkownik}" in polecenie), ("--unit=danaco-diagnostic-mowa-probna", True, False))
-        self.assertEqual(polecenie[-2:], ["/opt/program", "arg"])
-        self.assertNotIn("--uid=root", polecenie)
-
-    def test_synteza_nie_ucina_tekstu_tylko_odrzuca_za_dlugi(self) -> None:
-        self.google.dostepny_ = True
-        pelny = "a" * MAKS_TEKSTU_MOWY
-        self.asystent.mowa.syntezuj(pelny, "google:pl-PL-Chirp3-HD-Aoede")
-        self.assertEqual(self.google.wywolania[-1][1], pelny)
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.syntezuj(pelny + "b", "google:pl-PL-Chirp3-HD-Aoede")
-        self.assertEqual(blad.exception.kod, "zle-zadanie")
-        self.assertIn("Podziel", blad.exception.komunikat)
-        self.assertEqual(len(self.google.wywolania), 1)
-
-    def test_tekst_do_czytania(self) -> None:
-        self.assertEqual(tekst_do_czytania("Działa – bez błędów — sprawdzone."), "Działa , bez błędów , sprawdzone.")
-
-
-class TestMowyNaSasiedzie(PodstawaAsystenta):
-    """`asystent.mowa.mowa_serwer`: zapasowa mowa lokalna (rozpoznawanie i Piper) przez SSH na sąsiedzie; na tym serwerze nie ma żadnych programów mowy."""
-
-    SASIAD = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
-    PYTHON = "/danaco-nexus/danaco-programs/dzwiek/mowa/srodowisko/bin/python"
-    PIPER = "/danaco-nexus/danaco-programs/dzwiek/lektor/piper/program/piper"
-    GLOS = "/danaco-nexus/danaco-programs/modele/piper/pl_PL-gosia-medium.onnx"
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.ustaw_zdalna()
-
-    def ustaw_zdalna(self, **mowa: Any) -> None:
-        dane = {"wlaczony": True, "code_cli": str(self.code_cli), "tokeny": str(self.tokeny), "katalog_roboczy": str(self.katalog / "asystent"), "program": ["/opt/program"],
-                "mowa": {"python_rozpoznawania": self.PYTHON, "model_rozpoznawania": "/danaco-nexus/danaco-programs/modele/whisper-large-v3-turbo", "piper": self.PIPER,
-                         "glos": self.GLOS, "google_klucz": str(self.katalog / "brak-klucza-google"), "mowa_serwer": "danaco-nexus", **mowa}}
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[self.SASIAD], asystent=dane)
-
-    def polecenie_zdalne(self) -> list[str]:
-        return self.uruchamiacz.polecenia[-1]
-
-    def proces(self, wyjscie: bytes, kod: int = 0) -> ProcesProbny:
-        proces = ProcesProbny([], kod=kod)
-        proces.wyjscie_binarne = wyjscie
-        self.uruchamiacz.procesy = [proces]
-        return proces
-
-    def test_rozpoznawanie_idzie_przez_ssh_stalym_poleceniem_a_nagranie_standardowym_wejsciem(self) -> None:
-        proces = self.proces(json.dumps({"tekst": "Jak się ma serwer?", "czas_nagrania_s": 2.0}).encode())
-        nagranie = b"RIFFnagranie-probne-" + bytes(range(50))
-        self.assertEqual(self.asystent.mowa.rozpoznaj(nagranie), ("Jak się ma serwer?", "lokalnie"))
-        polecenie = self.polecenie_zdalne()
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
-        self.assertEqual(polecenie[-2], "danaco-nexus")
-        self.assertNotIn("systemd-run", polecenie)
-        zdalne = shlex.split(polecenie[-1])
-        self.assertEqual(zdalne[:5], ["timeout", "-k", "5", "90", self.PYTHON])
-        self.assertEqual(zdalne[5:7], ["-I", "-c"])
-        self.assertIn("faster_whisper", zdalne[7])
-        self.assertEqual(len(zdalne), 8)
-        self.assertNotIn(b"nagranie-probne", " ".join(polecenie).encode())
-        wejscie = proces.stdin.getvalue()
-        parametry = json.loads(wejscie.split(b"\n")[0])
-        self.assertEqual((parametry["model"], parametry["jezyk"]), ("/danaco-nexus/danaco-programs/modele/whisper-large-v3-turbo", "pl"))
-        self.assertTrue(wejscie.endswith(nagranie))
-
-    def test_polecenie_zdalne_nie_zalezy_od_tresci_nagrania_ani_tekstu(self) -> None:
-        self.proces(json.dumps({"tekst": "a", "czas_nagrania_s": 1.0}).encode())
-        self.asystent.mowa.rozpoznaj(b"RIFF-pierwsze")
-        self.proces(json.dumps({"tekst": "b", "czas_nagrania_s": 1.0}).encode())
-        self.asystent.mowa.rozpoznaj(b"RIFF-drugie; rm -rf /")
-        self.assertEqual(self.uruchamiacz.polecenia[0], self.uruchamiacz.polecenia[1])
-        self.proces(b"RIFF....WAVEdane")
-        self.asystent.mowa.syntezuj("Pierwszy tekst; $(reboot)")
-        pierwsze = self.polecenie_zdalne()
-        self.proces(b"RIFF....WAVEdane")
-        self.asystent.mowa.syntezuj("Drugi tekst `id`")
-        self.assertEqual(pierwsze, self.polecenie_zdalne())
-
-    def test_synteza_piperem_na_sasiedzie_czyta_tekst_ze_standardowego_wejscia(self) -> None:
-        proces = self.proces(b"RIFF....WAVEdane")
-        dzwiek, typ = self.asystent.mowa.syntezuj("**Usługa** działa. Zobacz [raport](https://x.pl/a)", "lokalny:pl_PL-gosia-medium", 1.25)
-        self.assertEqual((typ, dzwiek[:4]), ("audio/wav", b"RIFF"))
-        polecenie = self.polecenie_zdalne()
-        zdalne = shlex.split(polecenie[-1])
-        self.assertEqual(zdalne, ["timeout", "-k", "5", "90", self.PIPER, "-q", "-m", self.GLOS, "--sentence_silence", "0.15", "--length_scale", "0.800", "-f", "-"])
-        self.assertNotIn("Usługa", " ".join(polecenie))
-        self.assertEqual(proces.stdin.getvalue().decode().strip(), "Usługa działa. Zobacz raport")
-
-    def test_sciezki_z_ustawien_sa_cytowane_w_poleceniu_zdalnym(self) -> None:
-        zla = "/opt/mowa; rm -rf /tmp/x $(id)/piper"
-        self.ustaw_zdalna(piper=zla)
-        self.proces(b"RIFF....WAVEdane")
-        self.asystent.mowa.syntezuj("Dzień dobry.")
-        zdalne = shlex.split(self.polecenie_zdalne()[-1])
-        self.assertEqual(zdalne[4], zla)
-        self.assertEqual(len(zdalne), 14)
-
-    def test_mowa_na_sasiedzie_nie_wymaga_plikow_na_tym_serwerze(self) -> None:
-        # Ścieżki programów mowy w katalogu testu, w którym niczego nie ma: wynik nie zależy od tego, czy na serwerze testów istnieją prawdziwe pliki Pipera i Whispera.
-        brak = self.katalog / "brak-programow-mowy"
-        python, piper = brak / "python", brak / "piper"
-        self.ustaw_zdalna(python_rozpoznawania=str(python), model_rozpoznawania=str(brak / "model-rozpoznawania"), piper=str(piper), glos=str(brak / "pl_PL-gosia-medium.onnx"))
-        self.assertFalse(python.exists())
-        self.assertFalse(piper.exists())
-        self.assertTrue(self.asystent.mowa.lokalne_rozpoznawanie())
-        self.assertTrue(self.asystent.mowa.lokalna_synteza())
-        self.assertEqual(self.asystent.widok_stanu()["mowa"], {"rozpoznawanie": True, "synteza": True, "google": False})
-        konfiguracja = self.asystent.mowa.konfiguracja()
-        self.assertEqual([g["id"] for g in konfiguracja["glosy"]], ["lokalny:pl_PL-gosia-medium"])
-        self.assertEqual(konfiguracja["glosy"][0]["nazwa"], "Gosia (lokalny)")
-
-    def test_bez_ustawienia_mowa_dziala_lokalnie_jak_dotad(self) -> None:
-        self.u = self.ustawienia()
-        self.assertEqual(self.asystent.mowa._zdalna(), None)
-        self.proces(json.dumps({"tekst": "x", "czas_nagrania_s": 1.0}).encode())
-        self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertIn("--uid=danaco-nexus-agent", self.polecenie_zdalne())
-
-    def test_google_ma_pierwszenstwo_przed_mowa_na_sasiedzie(self) -> None:
-        self.google.dostepny_ = True
-        self.google.rozpoznanie = ("Sprawdź dzienniki.", 3.0)
-        self.assertEqual(self.asystent.mowa.rozpoznaj(b"RIFFx"), ("Sprawdź dzienniki.", "google"))
-        self.assertEqual(self.uruchamiacz.polecenia, [])
-
-    def test_bledy_ssh_brak_programu_i_limit_czasu_trafiaja_do_dziennika_a_strona_dostaje_zwykly_komunikat(self) -> None:
-        for kod, powod in ((255, "brak połączenia SSH z serwerem danaco-nexus"), (127, "na serwerze danaco-nexus nie ma programu mowy"),
-                           (124, "program mowy na serwerze danaco-nexus przekroczył limit czasu")):
-            for dzialanie in (lambda: self.asystent.mowa.rozpoznaj(b"RIFFx"), lambda: self.asystent.mowa.syntezuj("Dzień dobry.")):
-                with self.subTest(kod=kod):
-                    self.proces(b"", kod=kod)
-                    with self.assertRaises(BladAkcji) as blad:
-                        dzialanie()
-                    self.assertEqual(blad.exception.kod, "mowa-blad")
-                    self.assertNotIn("SSH", blad.exception.komunikat)
-                    self.assertIn(powod, "\n".join(t for _, t in self.wpisy))
-                    self.wpisy.clear()
-
-    def test_zwykla_porazka_programu_mowy_nie_jest_podawana_jako_blad_polaczenia(self) -> None:
-        self.proces(b"nie json", kod=1)
-        with self.assertRaises(BladAkcji):
-            self.asystent.mowa.rozpoznaj(b"RIFFx")
-        self.assertNotIn("niedostępna", "\n".join(t for _, t in self.wpisy))
-
-    def test_przekroczenie_czasu_rozmowy_ssh_zabija_proces_i_daje_blad(self) -> None:
-        class Zawieszony(ProcesProbny):
-            def communicate(self, wejscie=None, timeout=None):
-                if not self.zabity:
-                    raise subprocess.TimeoutExpired("ssh", timeout)
-                return b"", b""
-
-        zawieszony = Zawieszony([])
-        self.uruchamiacz.procesy = [zawieszony]
-        with self.assertRaises(BladAkcji) as blad:
-            self.asystent.mowa.syntezuj("Dzień dobry.")
-        self.assertEqual(blad.exception.kod, "mowa-blad")
-        self.assertTrue(zawieszony.zabity)
-
-    def test_na_drugim_serwerze_bez_klucza_ssh_mowa_nie_jest_uznana_za_zdalna(self) -> None:
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[{**self.SASIAD, "ssh": None}], asystent={"wlaczony": True, "mowa": {"google_klucz": str(self.katalog / "brak")}})
-        self.assertIsNone(self.asystent.mowa._zdalna())
-
-
-class TestProcesuAsystenta(unittest.TestCase):
-    def parametry(self, katalog: Path, **zmiany: Any) -> dict[str, Any]:
-        dane = {"katalog_roboczy": str(katalog), "konfiguracja": str(katalog / "konfiguracja"), "program": "/opt/claude",
-                "argumenty": ["-p", "--model", "claude-opus-5-5", "--tools", "Read,Bash", "--session-id", "11111111-2222-3333-4444-555555555555"],
-                "zmienne": {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CONFIG_DIR": str(katalog / "konfiguracja")}, "prompt": TAJNE_PYTANIE}
-        dane.update(zmiany)
-        return dane
-
-    def test_polecenie_to_program_i_argumenty_od_uslugi_bez_tresci(self) -> None:
-        parametry = self.parametry(Path("/x"))
-        polecenie = asystent_proces.polecenie_claude(parametry)
-        self.assertEqual(polecenie, ["/opt/claude", *parametry["argumenty"]])
-        self.assertNotIn(TAJNE_PYTANIE, " ".join(polecenie))
-
-    def test_srodowisko_dziedziczy_logowanie_konta_bez_tokenu_i_zmiennych_claude_rodzica(self) -> None:
-        bazowe = {"PATH": "/danaco-nexus/danaco-programs/bin:/usr/bin", "HOME": "/dom/admin", "TMPDIR": "/cache/tmp", "CLAUDE_CODE_SESSION_ID": "obca", "ANTHROPIC_API_KEY": "x",
-                  "CLAUDE_CODE_OAUTH_TOKEN": "t", "LC_ALL": "C", "AI_AGENT": "a"}
-        zmienne = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CONFIG_DIR": "/c", "CLAUDE_CODE_PROJECT_DIR_NAME": "diagnostic-asystent"}
-        srodowisko = asystent_proces.srodowisko_claude(7, zmienne, bazowe)
-        self.assertEqual((srodowisko["HOME"], srodowisko["TMPDIR"], srodowisko["PATH"]), ("/dom/admin", "/cache/tmp", "/danaco-nexus/danaco-programs/bin:/usr/bin"))
-        self.assertEqual(srodowisko["CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"], "7")
-        self.assertEqual((srodowisko["CLAUDE_CONFIG_DIR"], srodowisko["CLAUDE_CODE_PROJECT_DIR_NAME"]), ("/c", "diagnostic-asystent"))
-        self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", srodowisko)
-        self.assertNotIn("CLAUDE_CODE_SESSION_ID", srodowisko)
-        self.assertNotIn("LC_ALL", srodowisko)
-        self.assertFalse([k for k in srodowisko if k.startswith(("ANTHROPIC", "AI_AGENT"))])
-        self.assertEqual((srodowisko["DISABLE_AUTOUPDATER"], srodowisko["LANG"], srodowisko["NO_COLOR"]), ("1", "pl_PL.UTF-8", "1"))
-
-    def test_asystent_nie_dziedziczy_konfiguracji_serwera_claude_code(self) -> None:
-        srodowisko = asystent_proces.srodowisko_claude(3, {"CLAUDE_CONFIG_DIR": "/c"}, {"DANACO_WORK_STATE": "x", "CLAUDE_CONFIG_DIR": "/obce", "CLAUDE_CODE_PROJECT_DIR_NAME": "obcy"})
-        self.assertEqual(srodowisko["CLAUDE_CONFIG_DIR"], "/c")
-        self.assertNotIn("CLAUDE_CODE_PROJECT_DIR_NAME", srodowisko)
-        self.assertNotIn("DANACO_CATALOG", srodowisko)
-        self.assertNotIn("DANACO_SESSION_SKIP", srodowisko)
-
-    def test_uruchomienie_przekazuje_token_potokiem_a_pytanie_wejsciem(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            katalog = Path(tmp)
-            odczytane: dict[str, Any] = {}
-
-            def uruchamiacz(polecenie: list[str], **opcje: Any) -> Any:
-                import os
-                deskryptor = int(opcje["env"]["CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"])
-                odczytane["token"] = os.read(deskryptor, 1000).decode().strip()
-                odczytane["polecenie"] = polecenie
-                odczytane["fd_przekazany"] = opcje["pass_fds"]
-                odczytane["srodowisko"] = opcje["env"]
-                proces = mock.MagicMock()
-                proces.stdin = io.StringIO()
-                proces.stdin.close = lambda: None
-                proces.stdout = iter(['{"type":"result"}\n', "bez nowej linii"])
-                proces.stderr = io.StringIO("uwaga stderr")
-                proces.wait.return_value = 0
-                odczytane["stdin"] = proces.stdin
-                return proces
-
-            wyjscie = io.StringIO()
-            kod = asystent_proces.uruchom(self.parametry(katalog), TOKEN_PROBNY_1, wyjscie, uruchamiacz)
-            self.assertTrue((katalog / "konfiguracja").is_dir())
-        self.assertEqual(kod, 0)
-        self.assertEqual(odczytane["srodowisko"]["DISABLE_AUTOUPDATER"], "1")
-        self.assertEqual(odczytane["srodowisko"]["CLAUDE_CONFIG_DIR"], str(katalog / "konfiguracja"))
-        self.assertEqual(odczytane["polecenie"], ["/opt/claude", "-p", "--model", "claude-opus-5-5", "--tools", "Read,Bash", "--session-id", "11111111-2222-3333-4444-555555555555"])
-        self.assertEqual(odczytane["token"], TOKEN_PROBNY_1)
-        self.assertEqual(odczytane["stdin"].getvalue(), TAJNE_PYTANIE)
-        self.assertNotIn(TOKEN_PROBNY_1, " ".join(odczytane["polecenie"]) + json.dumps(odczytane["srodowisko"]))
-        wiersze = wyjscie.getvalue().splitlines()
-        self.assertEqual(wiersze[0], '{"type":"result"}')
-        self.assertEqual(wiersze[1], "bez nowej linii")
-        self.assertEqual(json.loads(wiersze[2]), {"danaco": "stderr", "tekst": "uwaga stderr"})
-
-    def test_brak_programu_claude_daje_zdarzenie_i_kod_bledu(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            def uruchamiacz(*_: Any, **__: Any) -> Any:
-                raise FileNotFoundError(2, "Nie ma takiego pliku")
-            wyjscie = io.StringIO()
-            kod = asystent_proces.uruchom(self.parametry(Path(tmp)), TOKEN_PROBNY_1, wyjscie, uruchamiacz)
-        self.assertEqual(kod, asystent_proces.KOD_BLAD_PARAMETROW)
-        self.assertEqual(json.loads(wyjscie.getvalue())["danaco"], "nie-uruchomiono")
-
-    def test_parametry_z_wejscia(self) -> None:
-        for wejscie in (b"", b"nie json\ntoken\n", b"[1]\ntoken\n", b'{"program": "x"}\ntoken\n', json.dumps(self.parametry(Path("/x"))).encode() + b"\n",
-                        json.dumps(self.parametry(Path("/x"), argumenty="-p")).encode() + b"\ntoken\n", json.dumps(self.parametry(Path("/x"), zmienne=[])).encode() + b"\ntoken\n"):
-            wyjscie = io.StringIO()
-            self.assertEqual(asystent_proces.main(io.BytesIO(wejscie), wyjscie), asystent_proces.KOD_BLAD_PARAMETROW, wejscie[:20])
-            self.assertEqual(json.loads(wyjscie.getvalue()), {"danaco": "parametry-niepoprawne"})
-
-
 class TestUstawienDlaAsystenta(unittest.TestCase):
     def ustawienia(self, **asystent_dane: Any):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1731,15 +475,54 @@ class TestInstrukcjiDomyslnej(unittest.TestCase):
         self.assertIn("tylko na danaco-nexus", tekst)
 
 
-class TestWzoruWlasciwosciMiejsca(unittest.TestCase):
-    def test_wartosc_ze_spacja_przechodzi_nowy_wiersz_nie(self) -> None:
-        wzor = asystent_miejsce.WZOR_WLASCIWOSCI
-        self.assertTrue(wzor.fullmatch("CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN"))
-        self.assertTrue(wzor.fullmatch("RuntimeMaxSec=930"))
-        self.assertIsNone(wzor.fullmatch("User=admin\nExecStart=/bin/sh"))
-        self.assertIsNone(wzor.fullmatch("RuntimeMaxSec=930\n"))
-        self.assertIsNone(wzor.fullmatch("user=admin"))
+class TestJednegoZrodlaStalych(unittest.TestCase):
+    """Wzorce, kody i stałe wspólne dla kilku modułów asystenta mają jedną definicję (rozjazd ujawniłby się dopiero w działaniu)."""
+
+    def test_wzorce_i_stale_sa_tym_samym_obiektem(self) -> None:
+        self.assertIs(asystent.WZOR_ROZMOWY, asystent_rozmowy.WZOR_ROZMOWY)
+        self.assertIs(asystent_zalaczniki.WZOR_ROZMOWY, asystent_rozmowy.WZOR_ROZMOWY)
+        self.assertIs(asystent_mowa.WZOR_GLOSU, asystent_ustawienia.WZOR_GLOSU)
+        self.assertIs(asystent.JEZYK_ASYSTENTA, asystent_proces.JEZYK_ASYSTENTA)
+        self.assertEqual((mowa_google.KOD_BLEDU_SSH, mowa_google.KOD_BRAKU_POLECENIA), (mowa_zdalna.KOD_BLEDU_SSH, mowa_zdalna.KOD_BRAKU_POLECENIA))
+        self.assertTrue(issubclass(FfmpegZdalny, mowa_zdalna.SasiadMowy))
+
+    def test_kazda_wspolna_stala_ma_jedna_definicje_w_domenie(self) -> None:
+        # `re.compile` zwraca ten sam obiekt dla tego samego zapisu, więc kopia wzorca przeszłaby sprawdzenie tożsamości: liczą się definicje w źródłach modułów.
+        wspolne = {"WZOR_ROZMOWY", "WZOR_SESJI", "WZOR_GLOSU", "JEZYK_ASYSTENTA", "KOD_BLEDU_SSH", "KOD_BRAKU_POLECENIA", "KOD_PRZEKROCZENIA_CZASU"}
+        definicje: dict[str, list[str]] = {}
+        for plik in sorted(Path(asystent.__file__).parent.glob("*.py")):
+            for wezel in ast.parse(plik.read_text(encoding="utf-8")).body:
+                cele = wezel.targets if isinstance(wezel, ast.Assign) else [wezel.target] if isinstance(wezel, ast.AnnAssign) else []
+                for cel in cele:
+                    if isinstance(cel, ast.Name) and cel.id in wspolne:
+                        definicje.setdefault(cel.id, []).append(plik.name)
+        self.assertEqual(definicje, {"WZOR_ROZMOWY": ["rozmowy.py"], "WZOR_SESJI": ["rozmowy.py"], "WZOR_GLOSU": ["ustawienia.py"], "JEZYK_ASYSTENTA": ["proces.py"],
+                                     "KOD_BLEDU_SSH": ["mowa_zdalna.py"], "KOD_BRAKU_POLECENIA": ["mowa_zdalna.py"], "KOD_PRZEKROCZENIA_CZASU": ["mowa_zdalna.py"]})
+
+    def test_polecenie_pipera_jest_wspolne_dla_jednostki_lokalnej_i_sasiada(self) -> None:
+        m = dataclasses.replace(ustawienia_probne(Path("/x")).asystent.mowa, piper=Path("/opt/piper"), glos=Path("/opt/glos.onnx"), limit_czasu_s=90)
+        lokalne = mowa_zdalna.polecenie_piper(m, 1.25)
+        self.assertEqual(lokalne, ["/opt/piper", "-q", "-m", "/opt/glos.onnx", "--sentence_silence", "0.15", "--length_scale", "0.800", "-f", "-"])
+        self.assertEqual(shlex.split(mowa_zdalna.polecenie_syntezy(m, 1.25)), ["timeout", "-k", "5", "90", *lokalne])
 
 
-if __name__ == "__main__":
-    unittest.main()
+class TestWzorcowBezKoncaWiersza(unittest.TestCase):
+    """Wzorce całych identyfikatorów kończą się `\\Z`: `$` dopasowuje się przed końcowym znakiem nowego wiersza, więc `match` przepuszczał „…\\n”."""
+
+    def test_identyfikatory_z_koncowym_znakiem_nowego_wiersza_sa_odrzucane(self) -> None:
+        rozmowa, sesja = "0123456789abcdef", "11111111-2222-3333-4444-555555555555"
+        self.assertTrue(asystent.WZOR_ROZMOWY.match(rozmowa))
+        self.assertIsNone(asystent.WZOR_ROZMOWY.match(rozmowa + "\n"))
+        self.assertIsNone(asystent_rozmowy.WZOR_SESJI.match(sesja + "\n"))
+        self.assertIsNone(asystent_zalaczniki.WZOR_NAZWY_ZALACZNIKA.match("01-a.log\n"))
+        self.assertIsNone(asystent_ustawienia.WZOR_GLOSU.match("google:pl-PL-Chirp3-HD-Aoede\n"))
+        self.assertIsNone(asystent_ustawienia.WZOR_WERSJI.match("20261018T120000000000Z-0123456789ab\n"))
+        self.assertIsNone(asystent_miejsce.WZOR_MIEJSCA.match("diagnostic/asystent\n"))
+        self.assertIsNone(asystent.WZOR_NAZWY_PROJEKTU.match("projekt\n"))
+        with self.assertRaises(BladAkcji) as blad:
+            przygotuj_zapytanie({"pytanie": "a", "rozmowa": rozmowa + "\n"})
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji):
+            asystent_ustawienia.sprawdz_wartosc("glos", "lokalny:pl_PL-gosia-medium\n")
+        with self.assertRaises(asystent_miejsce.BladMiejsca):
+            asystent_miejsce.wczytaj(Path("/nie/ma"), "diagnostic/asystent\n")
