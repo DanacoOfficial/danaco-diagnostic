@@ -10,9 +10,9 @@ Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, na co piaskownic
 import time
 from typing import Any
 
-from . import jednostki, kosz, krytyczne, zadania
-from .kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
-from .uwierzytelnianie import BladAkcji
+from ... import jednostki, kosz, krytyczne, zadania
+from ...kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
+from ...uwierzytelnianie import BladAkcji
 
 URUCHOM_TERAZ = "uruchom-zadanie-teraz"
 WLACZ = "wlacz-zadanie"
