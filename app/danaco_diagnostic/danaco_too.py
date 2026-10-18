@@ -32,6 +32,7 @@ from typing import Any
 
 from .uwierzytelnianie import BladAkcji
 
+# Wartości wpisane na stałe (adres rdzenia, adres publiczny wydań, plik stanu kont, jednostki systemd): do przeniesienia do ustawień w następnej iteracji (D-56).
 ADRES_RDZENIA = os.environ.get("DANACO_TOO_ADRES", "http://127.0.0.1:18481")
 ADRES_PUBLICZNY = "https://too.danaco-group.pl"
 STAN_KONT = Path("/danaco-server/danaco-cache/system/model-accounts/state.json")
@@ -76,7 +77,8 @@ def _zapisz_urzadzenie(katalog_danych: Path, dane: dict[str, str]) -> None:
     os.replace(tymczasowy, plik)
 
 
-def _klucz_prywatny(b64: str):  # noqa: ANN202 - typ z cryptography ładowany leniwie
+def _klucz_prywatny(b64: str) -> Any:
+    """Klucz prywatny Ed25519 panelu z zapisu Base64 (typ z `cryptography`, importowanej leniwie)."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     return Ed25519PrivateKey.from_private_bytes(base64.b64decode(b64))
 
