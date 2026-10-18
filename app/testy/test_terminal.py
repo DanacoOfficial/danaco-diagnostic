@@ -66,7 +66,8 @@ class PodstawaTerminala(PodstawaUwierzytelniania):
     def setUp(self) -> None:
         super().setUp()
         self.wpisy: list[tuple[int, str]] = []
-        zalozenie = mock.patch.object(terminal, "dziennik", Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t))))
+        self.zmiana_wpisow = threading.Condition()
+        zalozenie = mock.patch.object(terminal, "dziennik", Dziennik(wyslij=self.zapisz_wpis))
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul))
@@ -78,6 +79,12 @@ class PodstawaTerminala(PodstawaUwierzytelniania):
                                    uruchom_polecenie=lambda argv, limit: (self.polecenia.append(argv) or (0, "")))
         self.addCleanup(self.terminale.zatrzymaj)
         self.sesja = zaloguj(self.uw)
+
+    def zapisz_wpis(self, priorytet: int, tekst: str) -> None:
+        """Dziennik próbny: wpis trafia na listę i budzi czekających na niego (patrz `koniec`)."""
+        with self.zmiana_wpisow:
+            self.wpisy.append((priorytet, tekst))
+            self.zmiana_wpisow.notify_all()
 
     def otworz(self, sesja: str | None = None, kolumny: int = 100, wiersze: int = 30) -> str:
         return self.terminale.otworz("danaco-nexus", kolumny, wiersze, sesja or self.sesja, "10.0.0.1")["id"]
@@ -100,10 +107,21 @@ class PodstawaTerminala(PodstawaUwierzytelniania):
         with p.warunek:
             self.assertTrue(p.warunek.wait_for(lambda: p.koniec is not None, 10), "terminal nie zakończył się na czas")
             wynik = dict(p.koniec or {})
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec and not p.zapisano_zamkniecie:
-            time.sleep(0.02)
+        # Wpis o zamknięciu powstaje zaraz po ogłoszeniu końca, już poza warunkiem przebiegu: czeka się na sam wpis, nie na upływ czasu.
+        znacznik = f'"terminal":"{identyfikator[:8]}"'
+        with self.zmiana_wpisow:
+            self.assertTrue(self.zmiana_wpisow.wait_for(lambda: any("akcja=terminal-zamkniecie" in t and znacznik in t for _, t in self.wpisy), 5),
+                            "brak wpisu o zamknięciu terminala")
         return wynik
+
+    def poczekaj_az(self, warunek: Any, limit_s: float = 5.0) -> bool:
+        """Czeka na stan systemu, o którym proces nie powiadamia (np. start potomka): krótkie odpytywanie, ale do warunku, nie do upływu czasu."""
+        koniec = time.monotonic() + limit_s
+        while not warunek():
+            if time.monotonic() > koniec:
+                return False
+            time.sleep(0.01)
+        return True
 
     def proces_zyje(self, pid: int) -> bool:
         try:
@@ -152,8 +170,9 @@ class TestPracyTerminala(PodstawaTerminala):
     def test_ctrl_c_przerywa_dzialajace_polecenie(self) -> None:
         identyfikator = self.otworz()
         zbieracz = self.zbieraj(identyfikator)
-        przyjete = self.wpisz(identyfikator, "sleep 300\n", 0)
-        time.sleep(0.3)
+        # Gotowość to wynik z procesu, który zaraz zamieni się w `sleep` (w wyjściu jest też odbicie wpisanego wiersza, ale bez wyniku działania).
+        przyjete = self.wpisz(identyfikator, "sh -c 'echo pracuje-$((20+22)); exec sleep 300'\n", 0)
+        self.assertTrue(zbieracz.czekaj_na(b"pracuje-42"), bytes(zbieracz.dane))
         przyjete = self.wpisz(identyfikator, "\x03", przyjete)
         self.wpisz(identyfikator, "echo po-przerwaniu\n", przyjete)
         self.assertTrue(zbieracz.czekaj_na_wynik(b"po-przerwaniu"), bytes(zbieracz.dane))
@@ -217,8 +236,8 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
     def test_ctrl_c_przechodzi_mimo_wielkiego_wklejenia_do_powloki_ktora_nie_czyta(self) -> None:
         identyfikator = self.otworz()
         zbieracz = self.zbieraj(identyfikator)
-        polozenie = self.wpisz(identyfikator, "stty -echo; sleep 60; echo przerwany-sleep\n", 0)
-        time.sleep(0.5)
+        polozenie = self.wpisz(identyfikator, "stty -echo; echo gotowy-$((6*7)); sleep 60; echo przerwany-sleep\n", 0)
+        self.assertTrue(zbieracz.czekaj_na(b"gotowy-42"), bytes(zbieracz.dane))  # wynik po `stty -echo`, nie odbicie wiersza
         for _ in range(3):
             polozenie = self.terminale.wejscie(identyfikator, self.sesja, polozenie, b"z" * terminal.MAKS_WEJSCIE_B)
         poczatek = time.monotonic()
@@ -233,8 +252,9 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
         katalog_jednostki = self.katalog / "cgroup" / f"{p.jednostka}.service"
         katalog_jednostki.mkdir(parents=True)
         zbieracz = self.zbieraj(identyfikator)
-        polozenie = self.wpisz(identyfikator, "stty raw -echo; sleep 60; echo przerwano-sygnalem\n", 0)
-        time.sleep(0.5)
+        polozenie = self.wpisz(identyfikator, "stty raw -echo; echo gotowy-$((6*7)); sleep 60; echo przerwano-sygnalem\n", 0)
+        self.assertTrue(zbieracz.czekaj_na(b"gotowy-42"), bytes(zbieracz.dane))  # wynik po `stty raw -echo`, nie odbicie wiersza
+        self.assertTrue(self.poczekaj_az(lambda: len(terminal._procesy_sesji(p.proces.pid)) > 1), "polecenie `sleep` nie wystartowało")
         (katalog_jednostki / "cgroup.procs").write_text("\n".join(str(x) for x in terminal._procesy_sesji(p.proces.pid)), encoding="ascii")
         zablokowano = False
         for _ in range(12):
@@ -261,8 +281,9 @@ class TestZablokowanegoOdbiorcy(PodstawaTerminala):
 
     def test_wspolbiezne_ponowienia_wygrywa_jedno_a_reszta_dostaje_odmowe_bez_wiszenia(self) -> None:
         identyfikator = self.otworz()
-        self.wpisz(identyfikator, "stty raw -echo; sleep 5\n", 0)
-        time.sleep(0.5)
+        zbieracz = self.zbieraj(identyfikator)
+        self.wpisz(identyfikator, "stty raw -echo; echo gotowy-$((6*7)); sleep 5\n", 0)
+        self.assertTrue(zbieracz.czekaj_na(b"gotowy-42"), bytes(zbieracz.dane))  # wynik po `stty raw -echo`, nie odbicie wiersza
         wyniki: list[str] = []
         def wpisuj() -> None:
             try:
@@ -306,11 +327,11 @@ class TestWznawianiaWyjscia(PodstawaTerminala):
     def test_odlegly_poczatek_daje_luke_gdy_bufor_przepelniony(self) -> None:
         with mock.patch.object(terminal, "BUFOR_WYJSCIA_B", 2048), mock.patch.object(terminal, "KAWALEK_WYJSCIA_B", 512):
             identyfikator = self.otworz()
-            self.wpisz(identyfikator, "head -c 20000 /dev/zero | tr '\\0' 'x'; echo\n", 0)
+            # Po wyniku powłoka zamienia się w `sleep` i nic więcej nie wypisuje, więc po znaczniku bufor już się nie zmienia.
+            self.wpisz(identyfikator, "head -c 20000 /dev/zero | tr '\\0' 'x'; echo koniec-$((6*7)); exec sleep 300\n", 0)
             p = self.terminale._przebiegi[identyfikator]
-            koniec = time.monotonic() + 20
-            while time.monotonic() < koniec and p.razem < 20000:
-                time.sleep(0.05)
+            with p.warunek:
+                self.assertTrue(p.warunek.wait_for(lambda: b"koniec-42" in p.bufor, 20), p.razem)
             self.assertGreaterEqual(p.razem, 20000)
             self.assertGreater(p.poczatek_bufora, 0)
             self.assertLessEqual(len(p.bufor), 2048)
@@ -336,7 +357,9 @@ class TestLimitowIDostepu(PodstawaTerminala):
         identyfikatory = [self.otworz() for _ in range(terminal.MAKS_NA_SESJE)]
         self.terminale.zamknij(identyfikatory[0], self.sesja)
         self.koniec(identyfikatory[0])
+        self.assertEqual(self.terminale.liczba(), terminal.MAKS_NA_SESJE - 1)
         self.otworz()
+        self.assertEqual(self.terminale.liczba(), terminal.MAKS_NA_SESJE)
 
     def test_najwyzej_szesc_terminali_ogolem(self) -> None:
         sesje = [self.sesja] + [zaloguj(self.uw, f"10.0.0.{n}") for n in range(2, 4)]
@@ -471,9 +494,8 @@ class TestSprzatania(PodstawaTerminala):
         self.assertTrue(self.proces_zyje(pid_tla) and self.proces_zyje(pid_powloki))
         self.terminale.zamknij(identyfikator, self.sesja)
         self.koniec(identyfikator)
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec and (self.proces_zyje(pid_tla) or self.proces_zyje(pid_powloki)):
-            time.sleep(0.05)
+        # Procesy potomne powłoki kończą się już po zakończeniu przebiegu, poza jego warunkiem: zostaje krótkie odpytywanie systemu.
+        self.poczekaj_az(lambda: not (self.proces_zyje(pid_tla) or self.proces_zyje(pid_powloki)))
         self.assertFalse(self.proces_zyje(pid_powloki), "powłoka została")
         self.assertFalse(self.proces_zyje(pid_tla), "proces w tle został")
 
@@ -524,7 +546,7 @@ class TestDziennikaAkcji(PodstawaTerminala):
         self.terminale.zamknij(identyfikator, self.sesja)
         self.terminale.zamknij(identyfikator, self.sesja)
         self.koniec(identyfikator)
-        time.sleep(0.2)
+        self.terminale.zamknij(identyfikator, self.sesja)  # po zakończeniu też nie dopisuje drugiego wpisu
         self.assertEqual(" ".join(t for _, t in self.wpisy).count("akcja=terminal-zamkniecie"), 1)
 
 
@@ -708,9 +730,9 @@ class TestPolecenTerminalaZKatalogiem(PrzypadekZKatalogiem):
         self.assertIn("WorkingDirectory=~", argv)
 
     def test_katalog_ze_znakiem_sterujacym_nie_trafia_do_polecenia(self) -> None:
+        # Także znak nowego wiersza na samym końcu: `$` we wzorcu dopasowałby się przed nim, `fullmatch` nie.
         for serwer in ("danaco-nexus", "danaco-server"):
             for katalog in ("/srv\n-p User=root", "/srv\n"):
                 with self.subTest(serwer=serwer, katalog=katalog), self.assertRaises(BladAkcji) as kontekst:
                     self.terminale.polecenie_terminala(serwer, "abc", katalog)
                 self.assertEqual(kontekst.exception.kod, "sciezka-niepoprawna")
-        # Także znak nowego wiersza na samym końcu: `$` we wzorcu dopasowałby się przed nim, `fullmatch` nie.
