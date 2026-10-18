@@ -178,7 +178,7 @@ def wczytaj_miejsce(plik: Path) -> dict[str, Any]:
 
 def wczytaj_wyjatki(u: Ustawienia) -> list[dict[str, Any]]:
     """Wyjątki od zasady Code CLI zatwierdzone przez właściciela: plik `wyjatki.json` repozytorium (wyjątki całych projektów) i
-    pola `wyjatek` plików miejsc (wyjątki miejsc, rozdz. 13 dokumentacji konfiguracji)."""
+    pola `wyjatek` plików miejsc (wyjątki miejsc opisane w dokumentacji konfiguracji)."""
     dane = czytaj_json(u.danaco_config.repozytorium / PLIK_WYJATKOW)
     wynik = []
     for wpis in dane if isinstance(dane, list) else []:

@@ -280,7 +280,7 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("gałęzi robocza", self.odmowa(self.zapisz, propozycja).komunikat)
         git(self.s.korzen, "checkout", "--quiet", "main")
         (self.s.korzen / ".git" / "MERGE_HEAD").write_text(self.s.head() + "\n", encoding="utf-8")
-        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git (D-48, D-82): jeden opis dla trwającej operacji i zamka indeksu.
+        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git: jeden opis dla trwającej operacji i zamka indeksu.
         self.assertIn("trwa inna operacja", self.odmowa(self.zapisz, propozycja).komunikat)
         (self.s.korzen / ".git" / "MERGE_HEAD").unlink()
         (self.s.korzen / ".git" / "index.lock").write_text("", encoding="utf-8")
