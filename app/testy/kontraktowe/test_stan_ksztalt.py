@@ -11,7 +11,7 @@ from typing import Any
 from danaco_diagnostic import stan as modul_stanu
 
 from testy.podstawa import FalszywyProc, PrzypadekZKatalogiem
-from testy.stan_probny import stan_zbiorczy
+from testy.pomoce.stan_probny import stan_zbiorczy
 
 PLIK_KONTRAKTU = Path(__file__).with_name("kontrakt") / "stan-ksztalt.json"
 # Sekcje zbierane na serwerze, których stan próbny strony nie modeluje (strona pokazuje je tylko z prawdziwego stanu).
