@@ -1,10 +1,13 @@
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
-from danaco_diagnostic.cloudflare_poczta import CloudflarePoczta
+from danaco_diagnostic import cloudflare_poczta
+from danaco_diagnostic.cloudflare_poczta import CZAS_ZAPYTANIA_S, CZAS_ZAPYTANIA_STREFY_S, ROWNOLEGLE_STREFY, CloudflarePoczta
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 STREFA = "a" * 32
@@ -16,6 +19,7 @@ ADRES = "d" * 32
 class MockCloudflare:
     def __init__(self) -> None:
         self.wywolania: list[tuple[str, str, Any, str]] = []
+        self.limity_czasu: dict[str, float] = {}
         self.brak_uprawnien = False
         self.reguly = [
             {"id": REGULA, "name": "Kontakt", "enabled": True, "matchers": [{"type": "literal", "field": "to", "value": "kontakt@e-kancelaria.app"}],
@@ -23,9 +27,10 @@ class MockCloudflare:
             {"id": "e" * 32, "name": "Wszystko", "enabled": True, "matchers": [{"type": "all"}], "actions": [{"type": "drop"}]},
         ]
 
-    def transport(self, metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+    def transport(self, metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float = CZAS_ZAPYTANIA_S) -> tuple[int, Any]:
         cialo = json.loads(tresc) if tresc else None
         self.wywolania.append((metoda, sciezka, cialo, token))
+        self.limity_czasu[sciezka.split("?")[0]] = czas_s
         if self.brak_uprawnien and "/email/" in sciezka:
             return 403, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]}
         sciezka = sciezka.split("?")[0]
@@ -114,29 +119,36 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.assertEqual(self.kod(self.cf.regula_usun, STREFA, "../x"), "dane-niepoprawne")
         self.assertEqual(self.kod(self.cf.adres_dodaj, KONTO, "zly"), "adres-niepoprawny")
 
-    def test_token_bez_odczytu_ustawien_nadal_pokazuje_reguly(self) -> None:
-        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+    def test_klucz_bez_odczytu_ustawien_nadal_pokazuje_reguly(self) -> None:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float) -> tuple[int, Any]:
             if sciezka.split("?")[0] == f"/zones/{STREFA}/email/routing":
                 return 403, {"success": False, "errors": [{"code": 10000, "message": "Authentication error"}]}
-            return self.mock_cloudflare.transport(metoda, sciezka, tresc, token)
+            return self.mock_cloudflare.transport(metoda, sciezka, tresc, token, czas_s)
         strefa = CloudflarePoczta(self.plik, transport).przeglad()["strefy"][0]
         self.assertEqual((strefa["routing"], strefa["blad"], len(strefa["reguly"])), (None, None, 1))
 
+    def test_zapytania_o_strefe_maja_krotszy_limit_czasu_niz_lista_stref(self) -> None:
+        self.cf.przeglad()
+        limity = self.mock_cloudflare.limity_czasu
+        self.assertEqual(limity["/zones"], CZAS_ZAPYTANIA_S)
+        self.assertEqual(limity[f"/accounts/{KONTO}/email/routing/addresses"], CZAS_ZAPYTANIA_S)
+        for sciezka in (f"/zones/{STREFA}/email/routing", f"/zones/{STREFA}/email/routing/rules", f"/zones/{STREFA}/email/routing/rules/catch_all"):
+            self.assertEqual(limity[sciezka], CZAS_ZAPYTANIA_STREFY_S, sciezka)
+        self.assertLess(CZAS_ZAPYTANIA_STREFY_S, CZAS_ZAPYTANIA_S)
+
     def test_zbyt_wiele_stref_to_blad_a_nie_ciche_ucieciete_listy(self) -> None:
-        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float) -> tuple[int, Any]:
             return 200, {"success": True, "result": [], "result_info": {"total_pages": 999}}
         with self.assertRaises(BladAkcji) as kontekst:
             CloudflarePoczta(self.plik, transport).przeglad()
         self.assertEqual(kontekst.exception.kod, "cloudflare-blad")
 
     def test_wiele_stref_jest_czytanych_rownolegle_a_wolna_strefa_dostaje_komunikat(self) -> None:
-        import threading
-        from unittest import mock
         stref = [{"id": f"{i:032x}", "name": f"d{i}.pl", "account": {"id": KONTO}} for i in range(12)]
         wspolbieznie = {"teraz": 0, "max": 0}
         blokada = threading.Lock()
 
-        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float) -> tuple[int, Any]:
             if sciezka.startswith("/zones?"):
                 return 200, {"success": True, "result": stref, "result_info": {"total_pages": 1}}
             if "/email/routing" in sciezka and "d11" not in sciezka:
@@ -160,7 +172,7 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.assertGreater(wspolbieznie["max"], 1)
         self.assertLessEqual(wspolbieznie["max"], 6)
         with mock.patch("danaco_diagnostic.cloudflare_poczta.LIMIT_PRZEGLADU_S", 0.05):
-            def wolny(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+            def wolny(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float) -> tuple[int, Any]:
                 if sciezka.startswith("/zones?"):
                     return 200, {"success": True, "result": stref[:2], "result_info": {"total_pages": 1}}
                 threading.Event().wait(0.4)
@@ -168,11 +180,33 @@ class TestCloudflarePoczta(unittest.TestCase):
             wynik = CloudflarePoczta(self.plik, wolny).przeglad()
         self.assertTrue(all("na czas" in s["blad"] for s in wynik["strefy"]))
 
+    def test_rownolegle_odswiezenia_dziela_jedna_pule_watkow_i_nie_mnoza_watkow(self) -> None:
+        # Strefa, która nie odpowiada w limicie przeglądu, kończy pracę w tle; kolejne odświeżenia nie mogą zostawiać po sobie nowych wątków.
+        stref = [{"id": f"{i:032x}", "name": f"d{i}.pl", "account": {"id": KONTO}} for i in range(3)]
+
+        def wolny(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float) -> tuple[int, Any]:
+            if sciezka.startswith("/zones?"):
+                return 200, {"success": True, "result": stref, "result_info": {"total_pages": 1}}
+            threading.Event().wait(0.2)
+            return 200, {"success": True, "result": {}, "result_info": {"total_pages": 1}}
+
+        pula = cloudflare_poczta.pula_stref()
+        with mock.patch("danaco_diagnostic.cloudflare_poczta.LIMIT_PRZEGLADU_S", 0.02):
+            watki = [threading.Thread(target=CloudflarePoczta(self.plik, wolny).przeglad) for _ in range(4)]
+            for watek in watki:
+                watek.start()
+            for watek in watki:
+                watek.join(5)
+        self.assertIs(cloudflare_poczta.pula_stref(), pula)
+        watki_stref = [t for t in threading.enumerate() if t.name.startswith("cloudflare-strefy")]
+        self.assertLessEqual(len(watki_stref), ROWNOLEGLE_STREFY)
+        self.assertGreater(len(watki_stref), 0)
+
     def test_pusty_wynik_utworzenia_reguly_to_komunikat(self) -> None:
-        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+        def transport(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float) -> tuple[int, Any]:
             if metoda == "POST":
                 return 200, {"success": True, "result": None}
-            return self.mock_cloudflare.transport(metoda, sciezka, tresc, token)
+            return self.mock_cloudflare.transport(metoda, sciezka, tresc, token, czas_s)
         cf = CloudflarePoczta(self.plik, transport)
         self.assertEqual(self.kod(cf.regula_dodaj, STREFA, "a@e-kancelaria.app", ["x@example.pl"], ""), "cloudflare-blad")
 

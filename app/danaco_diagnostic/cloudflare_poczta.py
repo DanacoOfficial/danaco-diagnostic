@@ -7,6 +7,7 @@ Token czytany jest z pliku przy każdym wywołaniu i nie trafia do odpowiedzi an
 
 import json
 import re
+import threading
 from concurrent.futures import ThreadPoolExecutor, wait
 import urllib.error
 import urllib.request
@@ -18,6 +19,8 @@ from .uwierzytelnianie import BladAkcji
 
 ADRES_API = "https://api.cloudflare.com/client/v4"
 CZAS_ZAPYTANIA_S = 20
+# Zapytania o jedną strefę idą równolegle w puli i mają łączny limit przeglądu, więc dostają krótszy czas niż pojedyncze polecenia.
+CZAS_ZAPYTANIA_STREFY_S = 10
 MAKS_STRON = 40
 ROWNOLEGLE_STREFY = 6
 LIMIT_PRZEGLADU_S = 45
@@ -25,15 +28,29 @@ MAKS_ODPOWIEDZ_B = 5 * 1024 * 1024
 IDENTYFIKATOR = re.compile(r"^[0-9a-f]{32}$")
 ADRES_EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 KODY_BRAKU_UPRAWNIEN = {9109, 10000, 10001}
-Transport = Callable[[str, str, bytes | None, str], tuple[int, Any]]
+# Metoda, ścieżka pod adresem API, treść, klucz dostępu, limit czasu w sekundach → status HTTP i odpowiedź JSON (None, gdy nie jest JSON).
+TransportCloudflare = Callable[[str, str, bytes | None, str, float], tuple[int, Any]]
+Transport = TransportCloudflare  # alias do fali 3 (importuje `poczta_serwerow`)
+_pula_stref: ThreadPoolExecutor | None = None
+_blokada_puli = threading.Lock()
 
 
-def transport_http(metoda: str, sciezka: str, tresc: bytes | None, token: str) -> tuple[int, Any]:
+def pula_stref() -> ThreadPoolExecutor:
+    """Jedna pula wątków stref na proces: strefy, które nie odpowiedziały w limicie przeglądu, kończą pracę w niej w tle, a kolejne
+    odświeżenia strony nie mnożą wątków ponad `ROWNOLEGLE_STREFY` (osobna pula na przegląd zostawiała po każdym odświeżeniu działające wątki)."""
+    global _pula_stref
+    with _blokada_puli:
+        if _pula_stref is None:
+            _pula_stref = ThreadPoolExecutor(max_workers=ROWNOLEGLE_STREFY, thread_name_prefix="cloudflare-strefy")
+        return _pula_stref
+
+
+def transport_http(metoda: str, sciezka: str, tresc: bytes | None, token: str, czas_s: float = CZAS_ZAPYTANIA_S) -> tuple[int, Any]:
     zadanie = urllib.request.Request(ADRES_API + sciezka, data=tresc, method=metoda, headers={
         "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json",
     })
     try:
-        with urllib.request.urlopen(zadanie, timeout=CZAS_ZAPYTANIA_S) as odpowiedz:
+        with urllib.request.urlopen(zadanie, timeout=czas_s) as odpowiedz:
             status, surowe = odpowiedz.status, odpowiedz.read(MAKS_ODPOWIEDZ_B)
     except urllib.error.HTTPError as blad:
         with blad:
@@ -55,7 +72,7 @@ def _regula_widok(r: dict[str, Any]) -> dict[str, Any]:
 
 
 class CloudflarePoczta:
-    def __init__(self, plik_tokenu: Path, transport: Transport = transport_http) -> None:
+    def __init__(self, plik_tokenu: Path, transport: TransportCloudflare = transport_http) -> None:
         self._plik_tokenu = plik_tokenu
         self._transport = transport
 
@@ -68,9 +85,9 @@ class CloudflarePoczta:
             raise BladAkcji("cloudflare-brak-tokenu", f"Brak tokenu Cloudflare do poczty. Wpisz token w pliku {self._plik_tokenu} (prawa 0600).")
         return token
 
-    def _wywolaj(self, metoda: str, sciezka: str, cialo: dict[str, Any] | None = None) -> Any:
+    def _wywolaj(self, metoda: str, sciezka: str, cialo: dict[str, Any] | None = None, czas_s: float = CZAS_ZAPYTANIA_S) -> Any:
         try:
-            status, dane = self._transport(metoda, sciezka, json.dumps(cialo).encode() if cialo is not None else None, self._token())
+            status, dane = self._transport(metoda, sciezka, json.dumps(cialo).encode() if cialo is not None else None, self._token(), czas_s)
         except (OSError, urllib.error.URLError) as blad:
             raise BladAkcji("cloudflare-niedostepny", "Cloudflare nie odpowiada. Spróbuj za chwilę.") from blad
         bledy = dane.get("errors") if isinstance(dane, dict) else None
@@ -82,11 +99,11 @@ class CloudflarePoczta:
         opis = next((str(b.get("message")) for b in bledy or [] if isinstance(b, dict) and b.get("message")), f"kod {status}")
         raise BladAkcji("cloudflare-blad", "Cloudflare odrzucił polecenie: " + opis[:200])
 
-    def _strony(self, sciezka: str) -> list[Any]:
+    def _strony(self, sciezka: str, czas_s: float = CZAS_ZAPYTANIA_S) -> list[Any]:
         """Wszystkie strony wyników (po 50); wyniki ponad limit stron to błąd, nie ciche obcięcie listy."""
         wynik: list[Any] = []
         for strona in range(1, MAKS_STRON + 1):
-            dane = self._wywolaj("GET", f"{sciezka}{'&' if '?' in sciezka else '?'}per_page=50&page={strona}")
+            dane = self._wywolaj("GET", f"{sciezka}{'&' if '?' in sciezka else '?'}per_page=50&page={strona}", czas_s=czas_s)
             wynik += dane.get("result") or []
             if strona >= int((dane.get("result_info") or {}).get("total_pages") or 1):
                 return wynik
@@ -94,27 +111,30 @@ class CloudflarePoczta:
 
     def _strefa(self, z: dict[str, Any]) -> dict[str, Any]:
         wpis: dict[str, Any] = {"id": z["id"], "nazwa": z["name"], "konto_id": (z.get("account") or {}).get("id"), "routing": None, "reguly": [], "catch_all": None, "blad": None}
+        czas = CZAS_ZAPYTANIA_STREFY_S
         try:
             try:
-                ustawienia = self._wywolaj("GET", f"/zones/{z['id']}/email/routing").get("result") or {}
+                ustawienia = self._wywolaj("GET", f"/zones/{z['id']}/email/routing", czas_s=czas).get("result") or {}
                 wpis["routing"] = {"wlaczony": bool(ustawienia.get("enabled")), "stan": ustawienia.get("status")}
             except BladAkcji as blad:
                 if blad.kod != "cloudflare-odmowa":
-                    raise  # token bez odczytu ustawień nadal pokazuje reguły; stan przekazywania jest wtedy nieznany
-            wpis["reguly"] = [_regula_widok(r) for r in self._strony(f"/zones/{z['id']}/email/routing/rules") if next(iter(r.get("matchers") or []), {}).get("type") != "all"]
-            wszystko = self._wywolaj("GET", f"/zones/{z['id']}/email/routing/rules/catch_all").get("result")
+                    raise  # klucz dostępu bez odczytu ustawień nadal pokazuje reguły; stan przekazywania jest wtedy nieznany
+            wpis["reguly"] = [_regula_widok(r) for r in self._strony(f"/zones/{z['id']}/email/routing/rules", czas) if next(iter(r.get("matchers") or []), {}).get("type") != "all"]
+            wszystko = self._wywolaj("GET", f"/zones/{z['id']}/email/routing/rules/catch_all", czas_s=czas).get("result")
             wpis["catch_all"] = _regula_widok(wszystko) if isinstance(wszystko, dict) else None
         except BladAkcji as blad:
             wpis["blad"] = blad.komunikat
         return wpis
 
     def przeglad(self) -> dict[str, Any]:
-        """Strefy odpytywane równolegle (ograniczona pula) z łącznym limitem czasu; strefa bez odpowiedzi w limicie dostaje komunikat."""
+        """Strefy odpytywane równolegle (wspólna pula procesu) z łącznym limitem czasu; strefa bez odpowiedzi w limicie dostaje komunikat,
+        a jej zapytania kończą się w tle (każde ma własny limit `CZAS_ZAPYTANIA_STREFY_S`), nie blokując kolejnego odświeżenia."""
         lista = self._strony("/zones")
-        pula = ThreadPoolExecutor(max_workers=ROWNOLEGLE_STREFY)
+        pula = pula_stref()
         zadania = {pula.submit(self._strefa, z): z for z in lista}
         gotowe, niegotowe = wait(zadania, timeout=LIMIT_PRZEGLADU_S)
-        pula.shutdown(wait=False, cancel_futures=True)
+        for zadanie in niegotowe:
+            zadanie.cancel()  # strefy, które jeszcze nie ruszyły; rozpoczęte dokończą pracę w puli
         strefy = [f.result() for f in gotowe]
         for f in niegotowe:
             z = zadania[f]
