@@ -6,6 +6,8 @@ leży w pliku 0600 obok profilu i powstaje przy pierwszym uruchomieniu usługi n
 są częścią profilu właściciela. Subskrypcja, o której usługa push odpowie 404 albo 410, wygasła i jest usuwana.
 """
 
+from __future__ import annotations
+
 import base64
 import hashlib
 import http.client
@@ -20,18 +22,16 @@ import urllib.parse
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
-
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
 
 from .dziennik import dziennik
 from .pliki import zapisz_atomowo
 from .profil import MAKS_DLUGOSC_NAZWY, MAKS_SUBSKRYPCJI, Profil
 from .uwierzytelnianie import BladAkcji
+
+if TYPE_CHECKING:
+    from cryptography.hazmat.primitives.asymmetric import ec
 
 ROZMIAR_REKORDU = 4096
 DLUGOSC_NAGLOWKA_B = 16 + 4 + 1 + 65
@@ -48,6 +48,22 @@ STATUSY_WYGASLEJ_SUBSKRYPCJI = (404, 410)
 # Adres subskrypcji podaje przeglądarka, a usługa wysyła pod niego żądanie z serwera właściciela, więc dozwolone są tylko
 # usługi push znanych przeglądarek: Chrome i Edge na Androidzie (FCM), Firefox, Safari i iOS, Edge na Windows (WNS).
 USLUGI_PUSH = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
+KOMUNIKAT_BRAKU_BIBLIOTEKI = "Powiadomienia push nie działają na tym serwerze, bo brakuje biblioteki python3-cryptography."
+
+
+def _krypto() -> SimpleNamespace:
+    """Biblioteka `cryptography` ładowana w chwili użycia (jedyna zależność spoza biblioteki standardowej, D-12): usługa startuje bez niej,
+    a push zostaje wyłączony z czytelnym wpisem w dzienniku zamiast błędu importu w pętli restartów."""
+    try:
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    except ImportError as blad:
+        dziennik.blad_zrodla("powiadomienia-push-biblioteka", blad)
+        raise BladAkcji("push-niedostepny", KOMUNIKAT_BRAKU_BIBLIOTEKI) from blad
+    return SimpleNamespace(hashes=hashes, serialization=serialization, ec=ec, decode_dss_signature=decode_dss_signature, AESGCM=AESGCM, HKDF=HKDF)
 
 
 def _z_b64url(tekst: Any) -> bytes:
@@ -64,7 +80,8 @@ def _b64url(dane: bytes) -> str:
 
 
 def _punkt(klucz: ec.EllipticCurvePublicKey) -> bytes:
-    return klucz.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    serializacja = _krypto().serialization
+    return klucz.public_bytes(serializacja.Encoding.X962, serializacja.PublicFormat.UncompressedPoint)
 
 
 def adres_dozwolony(adres: Any) -> bool:
@@ -96,15 +113,16 @@ def zaszyfruj(tresc: bytes, klucz_urzadzenia: bytes, sekret: bytes, *, klucz_ser
         raise ValueError(f"Treść powiadomienia ma {len(tresc)} B, a dopuszczalne jest {MAKS_TRESC_B} B.")
     if len(klucz_urzadzenia) != DLUGOSC_KLUCZA_URZADZENIA_B or len(sekret) != DLUGOSC_SEKRETU_B:
         raise ValueError("Klucz urządzenia albo sekret uwierzytelniania mają zły rozmiar.")
-    publiczny_urzadzenia = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), klucz_urzadzenia)
-    klucz_serwera = klucz_serwera or ec.generate_private_key(ec.SECP256R1())
+    krypto = _krypto()
+    publiczny_urzadzenia = krypto.ec.EllipticCurvePublicKey.from_encoded_point(krypto.ec.SECP256R1(), klucz_urzadzenia)
+    klucz_serwera = klucz_serwera or krypto.ec.generate_private_key(krypto.ec.SECP256R1())
     sol = sol if sol is not None else os.urandom(16)
     publiczny_serwera = _punkt(klucz_serwera.public_key())
-    wspolny = klucz_serwera.exchange(ec.ECDH(), publiczny_urzadzenia)
-    material = HKDF(hashes.SHA256(), 32, sekret, b"WebPush: info\x00" + klucz_urzadzenia + publiczny_serwera).derive(wspolny)
-    klucz_szyfru = HKDF(hashes.SHA256(), 16, sol, b"Content-Encoding: aes128gcm\x00").derive(material)
-    jednorazowa = HKDF(hashes.SHA256(), 12, sol, b"Content-Encoding: nonce\x00").derive(material)
-    zaszyfrowane = AESGCM(klucz_szyfru).encrypt(jednorazowa, tresc + b"\x02", None)
+    wspolny = klucz_serwera.exchange(krypto.ec.ECDH(), publiczny_urzadzenia)
+    material = krypto.HKDF(krypto.hashes.SHA256(), 32, sekret, b"WebPush: info\x00" + klucz_urzadzenia + publiczny_serwera).derive(wspolny)
+    klucz_szyfru = krypto.HKDF(krypto.hashes.SHA256(), 16, sol, b"Content-Encoding: aes128gcm\x00").derive(material)
+    jednorazowa = krypto.HKDF(krypto.hashes.SHA256(), 12, sol, b"Content-Encoding: nonce\x00").derive(material)
+    zaszyfrowane = krypto.AESGCM(klucz_szyfru).encrypt(jednorazowa, tresc + b"\x02", None)
     naglowek = sol + ROZMIAR_REKORDU.to_bytes(4, "big") + bytes([len(publiczny_serwera)]) + publiczny_serwera
     return naglowek + zaszyfrowane
 
@@ -132,10 +150,12 @@ class KluczeVapid:
         wartosc = _z_b64url(surowy)
         if len(wartosc) != 32:
             raise ValueError(f"Plik {self.plik} nie zawiera klucza VAPID.")
-        return ec.derive_private_key(int.from_bytes(wartosc, "big"), ec.SECP256R1())
+        krypto = _krypto()
+        return krypto.ec.derive_private_key(int.from_bytes(wartosc, "big"), krypto.ec.SECP256R1())
 
     def _utworz(self) -> ec.EllipticCurvePrivateKey:
-        klucz = ec.generate_private_key(ec.SECP256R1())
+        krypto = _krypto()
+        klucz = krypto.ec.generate_private_key(krypto.ec.SECP256R1())
         zapisz_atomowo(self.plik, _b64url(klucz.private_numbers().private_value.to_bytes(32, "big")) + "\n", 0o600)
         dziennik.info("powiadomienia push: utworzono klucz VAPID")
         return klucz
@@ -150,7 +170,8 @@ class KluczeVapid:
         roszczenia = {"aud": f"{czesci.scheme}://{czesci.netloc}", "exp": int(teraz) + WAZNOSC_PODPISU_S, "sub": temat}
         naglowek_jwt = {"typ": "JWT", "alg": "ES256"}
         podpisywane = ".".join(_b64url(json.dumps(czesc, separators=(",", ":")).encode("ascii")) for czesc in (naglowek_jwt, roszczenia)).encode("ascii")
-        r, s = decode_dss_signature(self.klucz().sign(podpisywane, ec.ECDSA(hashes.SHA256())))
+        krypto = _krypto()
+        r, s = krypto.decode_dss_signature(self.klucz().sign(podpisywane, krypto.ec.ECDSA(krypto.hashes.SHA256())))
         podpis = r.to_bytes(32, "big") + s.to_bytes(32, "big")
         return f"vapid t={podpisywane.decode('ascii')}.{_b64url(podpis)}, k={self.publiczny}"
 
@@ -235,10 +256,11 @@ class PowiadomieniaPush:
         self.dostepne = False
 
     def przygotuj(self) -> None:
-        """Wczytuje klucz VAPID albo tworzy go przy pierwszym uruchomieniu; przy błędzie push zostaje wyłączony."""
+        """Wczytuje klucz VAPID albo tworzy go przy pierwszym uruchomieniu; przy błędzie (także braku biblioteki `cryptography`) push zostaje
+        wyłączony, a reszta usługi działa."""
         try:
             self.klucze.klucz()
-        except (OSError, ValueError) as blad:
+        except (OSError, ValueError, BladAkcji) as blad:
             dziennik.blad_zrodla("powiadomienia-push", blad)
             self.dostepne = False
             return
@@ -269,7 +291,8 @@ class PowiadomieniaPush:
             klucz_urzadzenia, sekret = _z_b64url(klucze.get("p256dh")), _z_b64url(klucze.get("auth"))
             if len(sekret) != DLUGOSC_SEKRETU_B:
                 raise ValueError("Sekret uwierzytelniania ma zły rozmiar.")
-            ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), klucz_urzadzenia)
+            krypto = _krypto()
+            krypto.ec.EllipticCurvePublicKey.from_encoded_point(krypto.ec.SECP256R1(), klucz_urzadzenia)
         except ValueError as blad:
             raise BladAkcji("subskrypcja-niepoprawna", "Przeglądarka podała niepoprawne dane powiadomień.") from blad
         adres = subskrypcja["endpoint"]
