@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie, kanoniczny_json
+from danaco_diagnostic.uwierzytelnianie import MAKS_LOGOWAN_WSTEPNYCH, ODSTEP_EMAILI_RESETU_S, BladAkcji, Uwierzytelnianie, kanoniczny_json
 
 from .podstawa import (
     HASLO_PROBNE,
@@ -184,6 +184,34 @@ class TestLogowaniaWstepnego(PodstawaUwierzytelniania):
         u.sprawdz_kod(token, "10.0.0.1", kod)
         self.zegar.przesun(2)
         self.assertEqual(self.kod(u.sprawdz_kod, token, "10.0.0.1", kod), "logowanie-wygaslo")
+
+    def test_prosby_o_reset_nie_wypieraja_trwajacego_logowania(self) -> None:
+        """Logowania po haśle i prośby o reset (bez hasła) mają osobne kolejki po 10: obcy, który zasypuje usługę prośbami o reset,
+        nie przerwie drugiego kroku logowania właściciela."""
+        u = self.uwierzytelnianie()
+        logowanie = u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.1")
+        resety = [u.rozpocznij_reset(f"203.0.113.{numer // 3}") for numer in range(MAKS_LOGOWAN_WSTEPNYCH + 2)]
+        ostatni_adres = f"203.0.113.{(MAKS_LOGOWAN_WSTEPNYCH + 1) // 3}"
+        u.nowy_kod(logowanie, "10.0.0.1")
+        self.assertEqual(self.kod(u.czy_reset, resety[0], "203.0.113.0"), "logowanie-wygaslo")
+        self.assertEqual(self.kod(u.czy_reset, resety[1], "203.0.113.0"), "logowanie-wygaslo")
+        self.assertTrue(u.czy_reset(resety[2], "203.0.113.0"))
+        self.assertTrue(u.czy_reset(resety[-1], ostatni_adres))
+        logowania = [u.rozpocznij_logowanie(HASLO_PROBNE, "10.0.0.2") for _ in range(MAKS_LOGOWAN_WSTEPNYCH)]
+        self.assertEqual(self.kod(u.czy_reset, logowanie, "10.0.0.1"), "logowanie-wygaslo")
+        self.assertFalse(u.czy_reset(logowania[-1], "10.0.0.2"))
+        self.assertTrue(u.czy_reset(resety[-1], ostatni_adres))
+
+    def test_email_o_resecie_na_jeden_adres_najwyzej_raz_na_10_minut(self) -> None:
+        u = self.uwierzytelnianie()
+        u.sprawdz_odstep_emaila_resetu("wlasciciel@example.pl")
+        u.odnotuj_email_resetu("wlasciciel@example.pl")
+        self.assertEqual(self.kod(u.sprawdz_odstep_emaila_resetu, "wlasciciel@example.pl"), "kod-limit")
+        u.sprawdz_odstep_emaila_resetu("inny@example.pl")
+        self.zegar.przesun(ODSTEP_EMAILI_RESETU_S - 1)
+        self.assertEqual(self.kod(u.sprawdz_odstep_emaila_resetu, "wlasciciel@example.pl"), "kod-limit")
+        self.zegar.przesun(1)
+        u.sprawdz_odstep_emaila_resetu("wlasciciel@example.pl")
 
     def test_wyzwanie_klucza_jest_jednorazowe(self) -> None:
         u = self.uwierzytelnianie()
@@ -465,6 +493,26 @@ class TestPodpisow(PodstawaUwierzytelniania):
         _, odbiorca = self.ustaw()
         tresc, podpis = obcy.podpisz({"akcja": "restart-serwera", "cel": {}})
         self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+
+    def test_polecenie_z_adresatem_przyjmuje_tylko_ten_serwer(self) -> None:
+        """Pole `dla` w podpisanej treści: polecenie dla danaco-server odrzuca danaco-web mimo wspólnego klucza; treść bez adresata
+        (starsze wydanie serwera naprawczego) jest nadal przyjmowana."""
+        wydawca, odbiorca = self.ustaw()
+        inny = Uwierzytelnianie(ustawienia_probne(self.katalog, serwer="danaco-web", serwer_akcji="danaco-nexus", katalog_stanu=str(self.katalog / "stan-innego")),
+                                self.zegar, self.zegar_unix)
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}}, dla="danaco-server")
+        self.assertEqual(json.loads(tresc)["dla"], "danaco-server")
+        with self.assertRaises(BladAkcji) as kontekst:
+            inny.zweryfikuj_podpis(tresc, podpis)
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("zrodlo-niedozwolone", "To polecenie było przeznaczone dla serwera danaco-server."))
+        self.assertEqual(odbiorca.zweryfikuj_podpis(tresc, podpis)["dla"], "danaco-server")
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}, "dla": "danaco-web"})
+        self.assertEqual(self.kod(odbiorca.zweryfikuj_podpis, tresc, podpis), "zrodlo-niedozwolone")
+        inny.zweryfikuj_podpis(tresc, podpis)
+        tresc, podpis = wydawca.podpisz({"akcja": "restart-serwera", "cel": {}})
+        self.assertNotIn("dla", json.loads(tresc))
+        odbiorca.zweryfikuj_podpis(tresc, podpis)
+        inny.zweryfikuj_podpis(tresc, podpis)
 
     def test_serwer_naprawczy_nie_przyjmuje_polecen_od_innych(self) -> None:
         wydawca, _ = self.ustaw()

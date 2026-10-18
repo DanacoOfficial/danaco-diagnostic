@@ -8,13 +8,11 @@ adresem publicznym strony — z pliku na dysku ani z adresu IP klucze dostępu n
 import base64
 import hashlib
 import json
+from types import SimpleNamespace
 from typing import Any
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
-
 from . import cbor
+from .dziennik import dziennik
 from .uwierzytelnianie import BladAkcji
 
 NAZWA_STRONY = "Stan serwerów Danaco"
@@ -26,6 +24,23 @@ FLAGA_WERYFIKACJA = 0x04
 FLAGA_SYNCHRONIZACJA = 0x10
 FLAGA_DANE_KLUCZA = 0x40
 CZAS_NA_ODPOWIEDZ_MS = 120_000
+# Klucz RSA słabszy niż 2048 bitów nie jest przyjmowany przy rejestracji urządzenia.
+MIN_BITOW_RSA = 2048
+KOMUNIKAT_BRAKU_BIBLIOTEKI = ("Klucze dostępu nie działają na tym serwerze, bo brakuje biblioteki python3-cryptography. "
+                              "Zaloguj się kodem z e-maila i zgłoś to administratorowi.")
+
+
+def _krypto() -> SimpleNamespace:
+    """Biblioteka `cryptography` ładowana w chwili użycia (jedyna zależność spoza biblioteki standardowej, D-12): moduł importuje się bez niej,
+    a jej brak to czytelna odmowa `klucz-niepoprawny` zamiast błędu startu usługi."""
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+    except ImportError as blad:
+        dziennik.blad_zrodla("klucze-dostepu-biblioteka", blad)
+        raise BladAkcji("klucz-niepoprawny", KOMUNIKAT_BRAKU_BIBLIOTEKI) from blad
+    return SimpleNamespace(InvalidSignature=InvalidSignature, hashes=hashes, serialization=serialization, ec=ec, padding=padding, rsa=rsa)
 
 
 def b64url(dane: bytes) -> str:
@@ -34,11 +49,11 @@ def b64url(dane: bytes) -> str:
 
 def z_b64url(tekst: Any) -> bytes:
     if not isinstance(tekst, str) or len(tekst) > 8192:
-        raise _blad("Odpowiedź uwierzytelniacza ma niepoprawne pole.")
+        raise _blad("Urządzenie przekazało niepoprawną odpowiedź. Spróbuj jeszcze raz.")
     try:
         return base64.urlsafe_b64decode(tekst + "=" * (-len(tekst) % 4))
     except (ValueError, TypeError) as blad:
-        raise _blad("Odpowiedź uwierzytelniacza ma niepoprawne pole.") from blad
+        raise _blad("Urządzenie przekazało niepoprawną odpowiedź. Spróbuj jeszcze raz.") from blad
 
 
 def _blad(komunikat: str) -> BladAkcji:
@@ -101,16 +116,20 @@ def _dane_uwierzytelniacza(surowe: bytes, rp_id: str) -> tuple[int, int, bytes]:
 def _klucz_z_cose(klucz: Any) -> Any:
     if not isinstance(klucz, dict):
         raise _blad("Klucz publiczny ma niepoprawny format.")
+    krypto = _krypto()
     if klucz.get(1) == 2 and klucz.get(3) == -7 and klucz.get(-1) == 1:
         x, y = klucz.get(-2), klucz.get(-3)
         if not isinstance(x, bytes) or not isinstance(y, bytes) or len(x) != 32 or len(y) != 32:
             raise _blad("Klucz publiczny ma niepoprawny format.")
-        return ec.EllipticCurvePublicNumbers(int.from_bytes(x, "big"), int.from_bytes(y, "big"), ec.SECP256R1()).public_key()
+        return krypto.ec.EllipticCurvePublicNumbers(int.from_bytes(x, "big"), int.from_bytes(y, "big"), krypto.ec.SECP256R1()).public_key()
     if klucz.get(1) == 3 and klucz.get(3) == -257:
         n, e = klucz.get(-1), klucz.get(-2)
         if not isinstance(n, bytes) or not isinstance(e, bytes):
             raise _blad("Klucz publiczny ma niepoprawny format.")
-        return rsa.RSAPublicNumbers(int.from_bytes(e, "big"), int.from_bytes(n, "big")).public_key()
+        publiczny = krypto.rsa.RSAPublicNumbers(int.from_bytes(e, "big"), int.from_bytes(n, "big")).public_key()
+        if publiczny.key_size < MIN_BITOW_RSA:
+            raise _blad("Klucz tego urządzenia jest za słaby.")
+        return publiczny
     raise _blad("Ten rodzaj klucza nie jest obsługiwany.")
 
 
@@ -143,7 +162,8 @@ def zweryfikuj_rejestracje(odpowiedz: Any, wyzwanie: bytes, rp_id: str, pochodze
         raise _blad("Klucz publiczny ma niepoprawny format.") from blad
     if b64url(identyfikator) != odpowiedz.get("id"):
         raise _blad("Identyfikator klucza nie zgadza się z odpowiedzią.")
-    pem = klucz.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode("ascii")
+    serializacja = _krypto().serialization
+    pem = klucz.public_bytes(serializacja.Encoding.PEM, serializacja.PublicFormat.SubjectPublicKeyInfo).decode("ascii")
     return {"id": b64url(identyfikator), "klucz": pem, "licznik": licznik, "synchronizowany": bool(flagi & FLAGA_SYNCHRONIZACJA)}
 
 
@@ -157,15 +177,16 @@ def zweryfikuj_logowanie(odpowiedz: Any, wyzwanie: bytes, rp_id: str, pochodzeni
     _, licznik, _ = _dane_uwierzytelniacza(dane_uwierzytelniacza, rp_id)
     podpis = z_b64url(odpowiedz.get("signature"))
     podpisane = dane_uwierzytelniacza + hashlib.sha256(dane_klienta).digest()
-    klucz = serialization.load_pem_public_key(zapisany["klucz"].encode("ascii"))
+    krypto = _krypto()
+    klucz = krypto.serialization.load_pem_public_key(zapisany["klucz"].encode("ascii"))
     try:
-        if isinstance(klucz, ec.EllipticCurvePublicKey):
-            klucz.verify(podpis, podpisane, ec.ECDSA(hashes.SHA256()))
-        elif isinstance(klucz, rsa.RSAPublicKey):
-            klucz.verify(podpis, podpisane, padding.PKCS1v15(), hashes.SHA256())
+        if isinstance(klucz, krypto.ec.EllipticCurvePublicKey):
+            klucz.verify(podpis, podpisane, krypto.ec.ECDSA(krypto.hashes.SHA256()))
+        elif isinstance(klucz, krypto.rsa.RSAPublicKey):
+            klucz.verify(podpis, podpisane, krypto.padding.PKCS1v15(), krypto.hashes.SHA256())
         else:
             raise _blad("Ten rodzaj klucza nie jest obsługiwany.")
-    except InvalidSignature as blad:
+    except krypto.InvalidSignature as blad:
         raise _blad("Podpis klucza dostępu jest niepoprawny.") from blad
     poprzedni = int(zapisany.get("licznik") or 0)
     if licznik and poprzedni and licznik <= poprzedni:

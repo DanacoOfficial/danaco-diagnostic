@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from .dziennik import dziennik
+from .pliki import zapisz_atomowo
 from .ustawienia import Ustawienia
 
 WAZNOSC_TOKENU_S = 120
@@ -45,12 +46,13 @@ WAZNOSC_NONCE_S = 120
 NAZWA_PLIKU_NONCE = "nonce"
 BEZCZYNNOSC_SESJI_S = 3600
 MAKS_SESJI = 10
-# Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt widoków, bez napraw i zapisów,
-# ważna bezwzględnie 24 h, wydawana wyłącznie usłudze bez gniazda Caddy i adresu publicznego (staging, próba lokalna).
+# Konto próbne do dowodów przeglądarkowych (dokumentacja/bezpieczenstwo.md): sesja roli „dowody” — tylko odczyt widoków, bez napraw
+# i zapisów, ważna bezwzględnie 24 h, wydawana wyłącznie usłudze bez gniazda Caddy i adresu publicznego (staging, próba lokalna).
 ROLA_WLASCICIEL = "wlasciciel"
 ROLA_DOWODY = "dowody"
 WAZNOSC_KONTA_PROBNEGO_S = 24 * 3600
 WAZNOSC_LOGOWANIA_WSTEPNEGO_S = 300
+# Osobno dla logowań po haśle i dla próśb o reset (bez hasła): prośby o reset z obcych adresów nie wypierają trwającego logowania właściciela.
 MAKS_LOGOWAN_WSTEPNYCH = 10
 WAZNOSC_KODU_S = 600
 MAKS_PROB_KODU = 5
@@ -60,13 +62,15 @@ WAZNOSC_WYZWANIA_S = 180
 # Prośby o reset hasła: limit na adres i wyższy łączny, żeby obcy adres nie zablokował resetu właścicielowi.
 LIMIT_RESETOW_ADRESU_NA_GODZINE = 3
 LIMIT_RESETOW_NA_GODZINE = 20
+# E-mail o resecie hasła na jeden adres docelowy najwyżej raz na 10 minut: obcy nie zaleje skrzynki właściciela prośbami o reset.
+ODSTEP_EMAILI_RESETU_S = 600
 # Błędne kody z e-maila liczone łącznie dla wszystkich logowań i próśb o reset: sześciocyfrowy kod ma milion wartości, a każda nowa
 # prośba o reset (bez hasła) daje kolejne próby, więc limit na pojedynczy kod nie chroni przed zgadywaniem rozłożonym na wiele próśb.
 LIMIT_BLEDNYCH_KODOW_NA_GODZINE = 15
 
 
 class BladAkcji(Exception):
-    """Odmowa albo błąd akcji z kodem z kontraktu (rozdz. 6) i zdaniem dla właściciela."""
+    """Odmowa albo błąd akcji z kodem błędu z dokumentacja/kontrakt-api.md i zdaniem dla właściciela."""
 
     def __init__(self, kod: str, komunikat: str, **dodatkowe: Any) -> None:
         super().__init__(komunikat)
@@ -134,8 +138,10 @@ class Uwierzytelnianie:
         self._kolejka_hasel = threading.Lock()
         self._tokeny: OrderedDict[str, Token] = OrderedDict()
         self._sesje: OrderedDict[str, Sesja] = OrderedDict()
-        self._wstepne: OrderedDict[str, LogowanieWstepne] = OrderedDict()
+        self._wstepne_logowan: OrderedDict[str, LogowanieWstepne] = OrderedDict()
+        self._wstepne_resetow: OrderedDict[str, LogowanieWstepne] = OrderedDict()
         self._resety: deque[tuple[float, str]] = deque()
+        self._emaile_resetow: dict[str, float] = {}
         # Osobno dla logowania (po haśle) i dla resetu hasła (bez hasła): obcy, który nie zna hasła, nie zablokuje kodów logowania właściciela.
         self._bledne_kody: dict[bool, deque[float]] = {False: deque(), True: deque()}
         self.zwloka_po_bledzie_s = ZWLOKA_PO_BLEDZIE_S
@@ -207,12 +213,8 @@ class Uwierzytelnianie:
     def _zapisz_blokade(self, stan: dict[str, Any]) -> None:
         """Wołać pod `_blokada`. Błąd zapisu zostaje w dzienniku; stan w pamięci obowiązuje dalej."""
         self._stan_blokady = stan
-        tymczasowy = self.plik_blokady.with_name(self.plik_blokady.name + ".nowy")
         try:
-            deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(deskryptor, "w", encoding="utf-8") as plik:
-                json.dump(stan, plik)
-            os.replace(tymczasowy, self.plik_blokady)
+            zapisz_atomowo(self.plik_blokady, json.dumps(stan), 0o600)
         except OSError as blad:
             dziennik.blad_zrodla("blokada-hasla", blad)
 
@@ -360,20 +362,27 @@ class Uwierzytelnianie:
     def rozpocznij_logowanie(self, haslo: str, zrodlo: str) -> str:
         """Pierwszy krok: hasło (z limitami prób). Zwraca token logowania wstępnego, ważny 5 minut dla adresu `zrodlo`."""
         self.sprawdz_haslo(haslo, zrodlo)
-        token = secrets.token_urlsafe(32)
         with self._blokada:
-            teraz = self._zegar()
-            for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
-                del self._wstepne[stary]
-            while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
-                self._wstepne.popitem(last=False)
-            self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S)
+            return self._dodaj_wstepne(LogowanieWstepne(zrodlo, self._zegar() + WAZNOSC_LOGOWANIA_WSTEPNEGO_S))
+
+    def _kolejka_wstepnych(self, reset: bool) -> OrderedDict[str, LogowanieWstepne]:
+        return self._wstepne_resetow if reset else self._wstepne_logowan
+
+    def _dodaj_wstepne(self, wpis: LogowanieWstepne) -> str:
+        """Nowe logowanie wstępne w kolejce logowań albo resetów (po 10, najstarsze wypierane); zwraca jego token. Wołać pod `_blokada`."""
+        kolejka = self._kolejka_wstepnych(wpis.reset)
+        teraz = self._zegar()
+        for stary in [k for k, istniejacy in kolejka.items() if istniejacy.wygasa <= teraz]:
+            del kolejka[stary]
+        while len(kolejka) >= MAKS_LOGOWAN_WSTEPNYCH:
+            kolejka.popitem(last=False)
+        token = secrets.token_urlsafe(32)
+        kolejka[token] = wpis
         return token
 
     def rozpocznij_reset(self, zrodlo: str) -> str:
         """Logowanie wstępne bez hasła, tylko do ustawienia nowego hasła kodem z e-maila (najwyżej 3 na godzinę z adresu).
         Działa także przy zablokowanym logowaniu — to droga do odblokowania."""
-        token = secrets.token_urlsafe(32)
         with self._blokada:
             teraz = self._zegar()
             while self._resety and teraz - self._resety[0][0] > 3600:
@@ -382,12 +391,19 @@ class Uwierzytelnianie:
             if z_adresu >= LIMIT_RESETOW_ADRESU_NA_GODZINE or len(self._resety) >= LIMIT_RESETOW_NA_GODZINE:
                 raise BladAkcji("kod-limit", "Wysłano już kilka próśb o zmianę hasła. Spróbuj za godzinę.")
             self._resety.append((teraz, zrodlo))
-            for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
-                del self._wstepne[stary]
-            while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
-                self._wstepne.popitem(last=False)
-            self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True)
-        return token
+            return self._dodaj_wstepne(LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True))
+
+    def sprawdz_odstep_emaila_resetu(self, adres: str) -> None:
+        """Odmowa `kod-limit`, gdy na `adres` poszedł e-mail o resecie hasła w ciągu ostatnich 10 minut (kod z niego nadal działa)."""
+        with self._blokada:
+            ostatni = self._emaile_resetow.get(adres)
+            if ostatni is not None and self._zegar() - ostatni < ODSTEP_EMAILI_RESETU_S:
+                raise BladAkcji("kod-limit", "Kod zmiany hasła został już wysłany e-mailem w ciągu ostatnich 10 minut. Sprawdź skrzynkę "
+                                "(także folder ze spamem) i wpisz kod z tej wiadomości.")
+
+    def odnotuj_email_resetu(self, adres: str) -> None:
+        with self._blokada:
+            self._emaile_resetow[adres] = self._zegar()
 
     def uzyj_biletu(self, bilet: Any, zrodlo: str) -> str:
         """Link z e-maila o blokadzie: jednorazowy bilet zastępuje kod z e-maila przy ustawieniu nowego hasła."""
@@ -400,22 +416,15 @@ class Uwierzytelnianie:
             if not dobry:
                 raise BladAkcji("bilet-niewazny", "Link do zmiany hasła wygasł albo został już użyty. Wybierz „Nie pamiętam hasła”.")
             self._zapisz_blokade({k: v for k, v in stan.items() if k not in ("bilet", "bilet_wygasa")})
-            token = secrets.token_urlsafe(32)
-            teraz = self._zegar()
-            for stary in [k for k, wpis in self._wstepne.items() if wpis.wygasa <= teraz]:
-                del self._wstepne[stary]
-            while len(self._wstepne) >= MAKS_LOGOWAN_WSTEPNYCH:
-                self._wstepne.popitem(last=False)
-            self._wstepne[token] = LogowanieWstepne(zrodlo, teraz + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True, kod_potwierdzony=True)
-        return token
+            return self._dodaj_wstepne(LogowanieWstepne(zrodlo, self._zegar() + WAZNOSC_LOGOWANIA_WSTEPNEGO_S, reset=True, kod_potwierdzony=True))
 
     def czy_reset(self, token: Any, zrodlo: str) -> bool:
         with self._blokada:
             return self._wstepne_wazne(token, zrodlo).reset
 
     def _wstepne_wazne(self, token: Any, zrodlo: str) -> LogowanieWstepne:
-        """Wołać pod blokadą."""
-        wpis = self._wstepne.get(token) if isinstance(token, str) else None
+        """Wołać pod blokadą. Token jest losowy, więc szukany jest w obu kolejkach (logowań i resetów)."""
+        wpis = (self._wstepne_logowan.get(token) or self._wstepne_resetow.get(token)) if isinstance(token, str) else None
         if wpis is None or wpis.wygasa <= self._zegar() or wpis.zrodlo != zrodlo:
             raise BladAkcji("logowanie-wygaslo", "Czas na drugi krok logowania minął. Wpisz hasło jeszcze raz.")
         return wpis
@@ -488,7 +497,7 @@ class Uwierzytelnianie:
             wpis = self._wstepne_wazne(token, zrodlo)
             if wpis.reset != reset:
                 raise BladAkcji("logowanie-wygaslo", "Zacznij logowanie od nowa.")
-            del self._wstepne[token]
+            del self._kolejka_wstepnych(wpis.reset)[token]
         return self._wydaj_sesje(zrodlo, opis)
 
     def _wydaj_sesje(self, zrodlo: str, opis: str = "") -> str:
@@ -540,11 +549,7 @@ class Uwierzytelnianie:
         if not wpisy:
             plik.unlink(missing_ok=True)
             return 0
-        tymczasowy = plik.with_name(plik.name + ".nowy")
-        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
-            json.dump(wpisy, cel)
-        os.replace(tymczasowy, plik)
+        zapisz_atomowo(plik, json.dumps(wpisy), 0o600)
         return len(wpisy)
 
     def wczytaj_sesje(self, plik: Path) -> int:
@@ -690,14 +695,17 @@ class Uwierzytelnianie:
         except (OSError, ValueError) as blad:
             raise BladAkcji("akcje-niedostepne", "Brak klucza do podpisywania poleceń między serwerami.") from blad
 
-    def podpisz(self, tresc: dict[str, Any]) -> tuple[str, str]:
-        """(treść jako kanoniczny JSON, podpis HMAC-SHA256 w hex) polecenia dla drugiego serwera."""
+    def podpisz(self, tresc: dict[str, Any], dla: str | None = None) -> tuple[str, str]:
+        """(treść jako kanoniczny JSON, podpis HMAC-SHA256 w hex) polecenia dla innego serwera Danaco. `dla` to nazwa serwera-adresata:
+        wchodzi do podpisanej treści, więc pozostałe serwery ze wspólnym kluczem odrzucą to polecenie, gdyby ktoś je im powtórzył."""
         pelna = {**tresc, "zlecil": self.ustawienia.serwer, "czas": int(self._zegar_unix()), "nonce": secrets.token_hex(16)}
+        if dla is not None:
+            pelna["dla"] = dla
         tekst = kanoniczny_json(pelna)
         return tekst, hmac.new(self._klucz(), tekst.encode("utf-8"), hashlib.sha256).hexdigest()
 
     def zweryfikuj_podpis(self, tresc: str, podpis: str) -> dict[str, Any]:
-        """Zwraca treść polecenia dopiero po sprawdzeniu podpisu, okna czasu, nadawcy i jednorazowości nonce."""
+        """Zwraca treść polecenia dopiero po sprawdzeniu podpisu, okna czasu, nadawcy, adresata (pole `dla`) i jednorazowości nonce."""
         if self.ustawienia.serwer_wydaje_polecenia:
             raise BladAkcji("zrodlo-niedozwolone", "Ten serwer wydaje polecenia i nie przyjmuje ich od innych serwerów.")
         oczekiwany = hmac.new(self._klucz(), tresc.encode("utf-8"), hashlib.sha256).hexdigest()
@@ -714,6 +722,10 @@ class Uwierzytelnianie:
             )
         if zlecil != self.ustawienia.serwer_akcji:
             raise BladAkcji("zrodlo-niedozwolone", f"Ten serwer przyjmuje polecenia napraw tylko od serwera {self.ustawienia.serwer_akcji}.")
+        # Adresat: polecenie podpisane dla innego serwera nie zostanie tu wykonane, choć klucz jest wspólny. Treść bez pola `dla` jest
+        # jeszcze przyjmowana (okres przejściowy, decyzja D-15); wymaganie pola po wdrożeniu na wszystkich serwerach.
+        if "dla" in dane and dane["dla"] != self.ustawienia.serwer:
+            raise BladAkcji("zrodlo-niedozwolone", f"To polecenie było przeznaczone dla serwera {dane['dla']}.")
         if not self._zapamietaj_nonce(nonce):
             raise BladAkcji("zrodlo-niedozwolone", "To polecenie zostało już przyjęte wcześniej, więc nie zostanie wykonane drugi raz.")
         return dane

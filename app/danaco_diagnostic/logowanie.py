@@ -139,6 +139,9 @@ class Logowanie:
                 raise BladAkcji("poczta-niedostepna", "Logowanie kodem z e-maila nie jest skonfigurowane.")
             token = zadanie.get("logowanie")
             reset = self.uw.czy_reset(token, zrodlo)
+            if reset:
+                # Przed `nowy_kod`: odmowa nie może unieważnić kodu z e-maila, który już poszedł.
+                self.uw.sprawdz_odstep_emaila_resetu(email)
             kod = self.uw.nowy_kod(token, zrodlo)
             if reset:
                 wiadomosc = zbuduj(f"Kod zmiany hasła: {kod}", "Zmiana zapomnianego hasła",
@@ -149,6 +152,8 @@ class Logowanie:
                                    ["Wpisz ten kod na stronie, żeby się zalogować. Kod jest ważny 10 minut.", f"Logowanie z adresu {zrodlo}."],
                                    kod=kod, uwaga=UWAGA_OBCY)
             self.poczta.wyslij(email, wiadomosc)
+            if reset:
+                self.uw.odnotuj_email_resetu(email)
         except BladAkcji as blad:
             self._zdarzenie("ostrzezenie", "kod-email", zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
             raise
@@ -272,14 +277,16 @@ class Logowanie:
     # --- zapomniane hasło --------------------------------------------------------------------------
 
     def rozpocznij_reset(self, zrodlo: str, pochodzenie: str | None) -> dict[str, Any]:
-        """Kod na adres z profilu; gdy profil ma urządzenia, nowe hasło wymaga też twarzy lub odcisku palca."""
+        """Kod na adres z profilu; gdy profil ma urządzenia, nowe hasło wymaga też twarzy lub odcisku palca. Odmowy, które nie zależą
+        od limitów (poczta, pochodzenie, odstęp e-maili), idą przed `uw.rozpocznij_reset`, żeby nie zużywały puli resetów (3 na godzinę z adresu)."""
         try:
             if not self.profil.email or not self.poczta.dostepna:
                 raise BladAkcji("poczta-niedostepna", "Zmiana hasła przez e-mail nie jest skonfigurowana.")
-            token = self.uw.rozpocznij_reset(zrodlo)
             klucze = self.profil.klucze()
             if klucze and not self._klucze_dostepne(pochodzenie):
                 raise BladAkcji("klucz-niepoprawny", f"Zapomniane hasło zmienisz pod adresem {self.ustawienia.adres_publiczny} na urządzeniu dodanym do profilu.")
+            self.uw.sprawdz_odstep_emaila_resetu(self.profil.email)
+            token = self.uw.rozpocznij_reset(zrodlo)
             opcje = klucze_dostepu.opcje_logowania(self.ustawienia.rp_id, self.uw.wyzwanie_logowania(token, zrodlo), klucze) if klucze else None
             self.wyslij_kod({"logowanie": token}, zrodlo)
         except BladAkcji as blad:
