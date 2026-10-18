@@ -488,10 +488,8 @@ class TestSprzatania(PodstawaTerminala):
         p = self.terminale._przebiegi[identyfikator]
         self.terminale.zamknij(identyfikator, self.sesja)
         self.koniec(identyfikator)
-        koniec = time.monotonic() + 5
-        while time.monotonic() < koniec and p.master >= 0:
-            time.sleep(0.05)
-        self.assertEqual(p.master, -1)
+        # PTY zamyka wątek przebiegu przed zapisem zamknięcia, na który czeka `koniec`, więc nie ma na co czekać.
+        self.assertEqual(p.nadrzedny, -1)
 
     def test_pozostalosci_po_poprzednim_uruchomieniu_sa_zatrzymywane(self) -> None:
         wyjscie = "danaco-diagnostic-terminal-18999-aaa.service loaded active running x\ndanaco-diagnostic-terminal-18999-bbb.service loaded failed failed x\ndanaco-diagnostic-terminal-9180-ccc.service loaded active running x\ninny.service loaded active running y\n"

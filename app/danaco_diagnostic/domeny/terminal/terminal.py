@@ -99,7 +99,7 @@ class Przebieg:
     zrodlo: str
     urzadzenie: str
     proces: subprocess.Popen[bytes]
-    master: int
+    nadrzedny: int
     jednostka: str | None
     utworzono: float
     ostatnia_aktywnosc: float
@@ -383,20 +383,20 @@ class Terminale:
 
     def _uruchom(self, argv: list[str], jednostka: str | None, identyfikator: str, serwer: str, klucz_sesji: str, zrodlo: str,
                  urzadzenie: str, kolumny: int, wiersze: int) -> Przebieg:
-        master, podrzedny = os.openpty()
-        os.set_blocking(master, False)
+        nadrzedny, podrzedny = os.openpty()
+        os.set_blocking(nadrzedny, False)
         try:
-            _ustaw_rozmiar(master, kolumny, wiersze)
+            _ustaw_rozmiar(nadrzedny, kolumny, wiersze)
             proces = subprocess.Popen(["setsid", "--ctty", *argv], stdin=podrzedny, stdout=podrzedny, stderr=podrzedny,
                                       env=self._srodowisko(jednostka is not None), close_fds=True)
         except OSError as blad:
-            os.close(master)
+            os.close(nadrzedny)
             dziennik.blad_zrodla("terminal", blad)
             raise BladAkcji("terminal-niedostepny", f"Nie udało się uruchomić terminala na serwerze {serwer}.") from blad
         finally:
             os.close(podrzedny)
         teraz = self._zegar()
-        return Przebieg(identyfikator, serwer, klucz_sesji, zrodlo, urzadzenie, proces, master, jednostka, teraz, teraz, teraz)
+        return Przebieg(identyfikator, serwer, klucz_sesji, zrodlo, urzadzenie, proces, nadrzedny, jednostka, teraz, teraz, teraz)
 
     # --- czytanie wyjścia procesu --------------------------------------------------------------------
 
@@ -404,10 +404,10 @@ class Terminale:
         """Wątek przebiegu: dopisuje wyjście do bufora, a po końcu procesu ustala powód i kod zakończenia. Tylko on zamyka PTY."""
         try:
             while True:
-                gotowe, _, _ = select.select([p.master], [], [], 1.0)
+                gotowe, _, _ = select.select([p.nadrzedny], [], [], 1.0)
                 if gotowe:
                     try:
-                        dane = os.read(p.master, KAWALEK_WYJSCIA_B)
+                        dane = os.read(p.nadrzedny, KAWALEK_WYJSCIA_B)
                     except BlockingIOError:
                         continue
                     except OSError as blad:
@@ -451,10 +451,10 @@ class Terminale:
                 p.zakonczono = self._zegar()
             p.warunek.notify_all()
         with p.deskryptor:
-            if p.master >= 0:
+            if p.nadrzedny >= 0:
                 with contextlib.suppress(OSError):
-                    os.close(p.master)
-                p.master = -1
+                    os.close(p.nadrzedny)
+                p.nadrzedny = -1
         self._zapisz_zamkniecie(p)
 
     def _zabij_proces(self, p: Przebieg) -> None:
@@ -522,7 +522,7 @@ class Terminale:
                 self._przerwij_pierwszoplanowe(p)
             raise BladAkcji("terminal-zajety", "Terminal nie nadąża z przyjmowaniem znaków. Poczekaj chwilę.", przyjete=p.przyjete_wejscie)
         try:
-            if p.koniec is not None or p.zamykanie is not None or p.master < 0:
+            if p.koniec is not None or p.zamykanie is not None or p.nadrzedny < 0:
                 raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.")
             if polozenie > p.przyjete_wejscie:
                 raise BladAkcji("zle-zadanie", "Brakuje wcześniejszych znaków wejścia.")
@@ -541,10 +541,10 @@ class Terminale:
         poczatkowe = p.przyjete_wejscie
         while widok:
             with p.deskryptor:
-                if p.master < 0:
+                if p.nadrzedny < 0:
                     raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.")
                 try:
-                    napisano = os.write(p.master, widok[:4096])
+                    napisano = os.write(p.nadrzedny, widok[:4096])
                 except BlockingIOError:
                     napisano = 0
                 except OSError as blad:
@@ -586,10 +586,10 @@ class Terminale:
         p = self._pobierz(identyfikator, klucz_sesji)
         kolumny, wiersze = _rozmiar(kolumny, wiersze)
         with p.deskryptor:
-            if p.koniec is not None or p.zamykanie is not None or p.master < 0:
+            if p.koniec is not None or p.zamykanie is not None or p.nadrzedny < 0:
                 raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.")
             try:
-                _ustaw_rozmiar(p.master, kolumny, wiersze)
+                _ustaw_rozmiar(p.nadrzedny, kolumny, wiersze)
             except OSError as blad:
                 raise BladAkcji("terminal-zamkniety", "Terminal jest już zamknięty.") from blad
             p.ostatnia_aktywnosc = self._zegar()
