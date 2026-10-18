@@ -2,8 +2,8 @@
 
 ## Cel
 Zaplecze zakładki Danaco Config (warstwa 4, domena `konfiguracja_code_cli`): miejsca Code CLI w repozytorium `danaco-config` (rejestr, katalog opcji, zmiany pól,
-zapis z historią i cofaniem), zasoby spoza jednego miejsca (instrukcje, narzędzia MCP, polityka serwera, podagenci, zmienne Danaco), operacje git przy zapisie,
-synchronizacja repozytorium z GitHubem i drugim serwerem oraz akcje okna potwierdzenia. Ścieżki `/api/danaco-config/*`, nazwy akcji (`zapisz-konfiguracje-miejsca`,
+zapis z historią i cofaniem), zasoby spoza jednego miejsca (instrukcje, narzędzia Danaco (MCP), polityka serwera, podagenci, zmienne Danaco), operacje git przy zapisie,
+synchronizacja repozytorium z GitHubem i innym serwerem Danaco oraz akcje okna potwierdzenia. Ścieżki `/api/danaco-config/*`, nazwy akcji (`zapisz-konfiguracje-miejsca`,
 `cofnij-zmiane-konfiguracji`, `synchronizuj-konfiguracje`…) i katalog danych `data/danaco-config/` nie zmieniły się przy przeniesieniu.
 
 ## Kto korzysta
@@ -24,7 +24,7 @@ synchronizacja repozytorium z GitHubem i drugim serwerem oraz akcje okna potwier
 | `git_zapis.py` | warstwa 4: polecenia git panelu, blokada zapisu, kontrola stanu repozytorium, układy katalogów i stałe plików miejsca | administrator | tak |
 | `historia_git.py` | warstwa 4: wspólny rekord historii z gita dla historii miejsc i historii zakresów | administrator | tak |
 | `etapy.py` | warstwa 4: etapy wersji Code CLI (staging, produkcja) i nazwy pliku stanu automatu aktualizacji | administrator | tak |
-| `synchronizacja.py` | warstwa 4: synchronizacja repozytorium serwer ↔ GitHub ↔ drugi serwer i złożenie miejsc jednym przyciskiem | administrator | tak |
+| `synchronizacja.py` | warstwa 4: synchronizacja repozytorium serwer ↔ GitHub ↔ inny serwer Danaco i złożenie miejsc jednym przyciskiem | administrator | tak |
 | `miejsca/` | warstwa 4: miejsca Code CLI (rejestr, katalog opcji, wartości, zmiany, nakładka, zapis, historia, nowe miejsce), własny `README.md` | administrator | tak |
 | `zasoby/` | warstwa 4: zasoby spoza jednego miejsca (potok zapisu, zakres, kopia próbna, edytory), własny `README.md` | administrator | tak |
 | `uruchomienia/` | warstwa 4: przechwytywanie i rozpoznanie uruchomień Code CLI, zgodność, raport, wersje — tworzy pakiet W08; do scalenia moduły leżą w korzeniu pakietu jako `config_przechwytywanie.py`, `config_rozpoznanie.py`, `config_uruchomienia.py`, `config_zgodnosc.py`, `config_kod.py`, `config_raport.py`, `config_wersje.py` | administrator | tak |
