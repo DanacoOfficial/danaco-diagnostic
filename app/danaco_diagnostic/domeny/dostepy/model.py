@@ -23,8 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .ustawienia import NAZWA_SERWERA, WZOR_UZYTKOWNIKA, Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ...ustawienia import NAZWA_SERWERA, WZOR_UZYTKOWNIKA, Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 PLIK_MODELU = "danaco-server-config/diagnostic/dostepy.json"
 WERSJA_MODELU = 1

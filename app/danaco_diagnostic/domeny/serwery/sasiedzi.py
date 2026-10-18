@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlsplit
 
-from .dziennik import dziennik
-from .kontekst import SRODOWISKO_POLECEN, iso
-from .ustawienia import Sasiad, Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from ...dziennik import dziennik
+from ...kontekst import SRODOWISKO_POLECEN, iso
+from ...ustawienia import Sasiad, Ustawienia
+from ...uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 LIMIT_STANU_HTTP_S = 5.0
 LIMIT_STANU_SSH_S = 10.0

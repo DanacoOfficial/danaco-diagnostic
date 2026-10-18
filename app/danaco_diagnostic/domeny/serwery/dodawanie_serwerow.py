@@ -16,12 +16,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .kontekst import SRODOWISKO_POLECEN
-from .pliki import zapisz_atomowo
+from ...dziennik import dziennik
+from ...kontekst import SRODOWISKO_POLECEN
+from ...pliki import zapisz_atomowo
 from .sasiedzi import POLECENIE_STANU_SSH, ssh_do, ssh_jako
-from .ustawienia import NAZWA_SERWERA, Ustawienia, z_slownika
-from .uwierzytelnianie import BladAkcji
+from ...ustawienia import NAZWA_SERWERA, Ustawienia, z_slownika
+from ...uwierzytelnianie import BladAkcji
 
 ADRES = re.compile(r"^(?:(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|[0-9A-Fa-f:]{2,39})$")
 KONTO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")

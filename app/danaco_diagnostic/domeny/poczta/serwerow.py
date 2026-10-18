@@ -8,11 +8,11 @@ na drugim serwerze przez SSH i `sudo -n`). Żaden nowy port nie jest otwarty. Cl
 
 from typing import Any
 
-from .cloudflare_poczta import CloudflarePoczta
-from .cloudflare_poczta import Transport as TransportCloudflare
-from .cloudflare_poczta import transport_http as transport_cloudflare_http
-from .pliki_serwerow import PlikiSerwerow
-from .uwierzytelnianie import BladAkcji
+from ...cloudflare_poczta import CloudflarePoczta
+from ...cloudflare_poczta import Transport as TransportCloudflare
+from ...cloudflare_poczta import transport_http as transport_cloudflare_http
+from ...pliki_serwerow import PlikiSerwerow
+from ...uwierzytelnianie import BladAkcji
 
 OPERACJE_ODCZYTU = frozenset({"przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc"})
 LIMIT_ODCZYTU_S = 60

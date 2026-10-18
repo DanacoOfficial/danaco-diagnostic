@@ -19,12 +19,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import IO, Any
 
-from .dziennik import dziennik
-from .kontekst import SRODOWISKO_POLECEN, BladZrodla
-from .oczyszczanie import maskuj_tekst
-from .sasiedzi import Sasiedzi, ssh_do
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ...dziennik import dziennik
+from ...kontekst import SRODOWISKO_POLECEN, BladZrodla
+from ...oczyszczanie import maskuj_tekst
+from ...sasiedzi import Sasiedzi, ssh_do
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 URUCHOM_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")

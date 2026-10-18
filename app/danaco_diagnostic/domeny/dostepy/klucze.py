@@ -9,12 +9,12 @@ Polecenie idzie poza sandboxem usługi (katalog sekretów leży w /etc, tylko do
 import re
 from typing import Any
 
-from .dostepy import Klucz
-from .dostepy_skutki import KluczPubliczny
-from .kontekst import BladZrodla, Kontekst
-from .poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
-from .ustawienia import WZOR_UZYTKOWNIKA
-from .uwierzytelnianie import BladAkcji
+from .model import Klucz
+from .skutki import KluczPubliczny
+from ...kontekst import BladZrodla, Kontekst
+from ...poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
+from ...ustawienia import WZOR_UZYTKOWNIKA
+from ...uwierzytelnianie import BladAkcji
 
 LIMIT_KLUCZA_S = 30.0
 MAKS_KLUCZY = 40

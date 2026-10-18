@@ -11,10 +11,10 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import wireguard
-from .kontekst import BladZrodla, czas_trwania, iso
-from .siec import nazwa_peera
-from .ustawienia import Ustawienia
+from ... import wireguard
+from ...kontekst import BladZrodla, czas_trwania, iso
+from ...siec import nazwa_peera
+from ...ustawienia import Ustawienia
 
 NAZWA_KOMPUTERA = "komputer"
 PORT_SSH_KOMPUTERA = 22

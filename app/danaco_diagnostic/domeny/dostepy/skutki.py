@@ -22,8 +22,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import config_git, dostepy as d
-from .uwierzytelnianie import BladAkcji
+from ... import config_git
+from . import model as d
+from ...uwierzytelnianie import BladAkcji
 
 NAGLOWEK_KLUCZY = ("id", "typ", "odcisk", "konto", "plik_prywatny", "cel", "komentarz", "stan", "uwagi")
 PRZEDROSTEK_KONFIGURACJI_SERWERA = "danaco-server-config/"

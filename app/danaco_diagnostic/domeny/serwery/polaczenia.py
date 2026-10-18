@@ -29,9 +29,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .dostep_tunel import NAZWA_KOMPUTERA, PORT_SSH_KOMPUTERA, Tunel
-from .kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
+from ...kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
 from .sasiedzi import ssh_jako
-from .ustawienia import Ustawienia
+from ...ustawienia import Ustawienia
 
 AKCJA_TESTU = "testuj-polaczenia"
 AKCJA_NAPRAWY = "napraw-polaczenia"

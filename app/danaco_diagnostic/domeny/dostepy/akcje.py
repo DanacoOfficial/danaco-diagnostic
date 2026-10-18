@@ -24,14 +24,15 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from . import acl_posix, config_zakres as z, config_zapis, config_zasoby, dostepy as d, dostepy_klucze, dostepy_skutki
-from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
-from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, unix_z_iso
-from .opis_akcji import OpisAkcji
-from .dziennik import dziennik
-from .poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import acl_posix, config_zakres as z, config_zapis, config_zasoby
+from . import klucze as dostepy_klucze, model as d, skutki as dostepy_skutki
+from ...config_git import blokada_zapisu, sprawdz_stan_repozytorium
+from ...kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, unix_z_iso
+from ...opis_akcji import OpisAkcji
+from ...dziennik import dziennik
+from ...poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 RODZAJ = "dostepy"
 IDENTYFIKATOR = "dostepy"
@@ -47,7 +48,9 @@ LIMIT_WDROZENIA_ZDALNEGO_S = 1800.0
 LIMIT_KLUCZY_ZDALNYCH_S = 120.0
 LIMIT_KROKU_WDROZENIA_S = 600.0
 PLIK_STARTOWY = "dostepy.json"
-KANDYDACI_STARTOWI = (Path(__file__).resolve().parent.parent / "diagnostic-config", Path(__file__).resolve().parent.parent.parent / "diagnostic-config")
+# Wartości startowe: `app/diagnostic-config` (program zainstalowany) albo `diagnostic-config` obok `app` (repozytorium); moduł leży w
+# `app/danaco_diagnostic/domeny/dostepy/`, więc `app` to `parents[3]`.
+KANDYDACI_STARTOWI = (Path(__file__).resolve().parents[3] / "diagnostic-config", Path(__file__).resolve().parents[4] / "diagnostic-config")
 
 
 # --- odczyt --------------------------------------------------------------------------------------------------------------------------

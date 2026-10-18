@@ -13,12 +13,12 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import jednostki, zadania
-from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
-from .oczyszczanie import oczysc_tekst
-from .sasiedzi import ssh_do
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import jednostki, zadania
+from ...kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
+from ...oczyszczanie import oczysc_tekst
+from ...sasiedzi import ssh_do
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 MAKS_PRZEBIEGOW = 10
 MAKS_WPISOW_MENEDZERA = 300
