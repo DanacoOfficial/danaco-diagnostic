@@ -37,7 +37,7 @@ POLECENIA_MYSQL = {
     "mariadb", "mariadb-dump", "mariadb-admin", "mariadb-check", "mariadb-import", "mariadb-show", "mariadb-slap", "mariadb-binlog",
     "mariadb-upgrade", "mariabackup", "mariadb-backup",
 }
-# Archiwizery przyjmują hasło tylko dokleione do „-p” (bez spacji).
+# Archiwizery przyjmują hasło tylko doklejone do „-p” (bez spacji).
 POLECENIA_Z_HASLEM_DOKLEJONYM_DO_P = {"7z", "7za", "7zr", "7zz", "rar", "unrar"}
 # Programy, które uruchamiają inny program z jego argumentami; hasło za nimi jest hasłem programu, nie opcją opakowania.
 POLECENIA_OPAKOWUJACE = {
