@@ -1,7 +1,7 @@
 import os
 from unittest import mock
 
-from danaco_diagnostic import eksplorator, repozytorium_konfiguracji, wdrozenie_konfiguracji
+from danaco_diagnostic import eksplorator, git_repozytorium, repozytorium_konfiguracji, wdrozenie_konfiguracji
 from danaco_diagnostic.eksplorator import BladPliku
 
 from .pomoce.repozytorium_probne import KATALOG, KONTO_WLASCICIELA, PLIK_SUDOERS, SUDOERS_TRESC, SUDOERS_ZMIENIONY, PrzypadekZRepozytorium
@@ -73,8 +73,8 @@ class TestOdczytow(PodstawaKonfiguracji):
         self.assertIn("wykluczony z repozytorium (wpis w .gitignore)", kontekst.exception.komunikat)
         (self.korzen / "obraz.bin").write_bytes(b"\x89PNG\x00\x01")
         self.assertEqual(self.kod("plik", {"sciezka": "obraz.bin"}), "plik-binarny")
+        self.assertEqual(self.wykonaj("plik", {"sciezka": "README.md", "rewizja": self.git("rev-parse", "HEAD~1")})["tresc"], "opis\n")
         with self.assertRaises(BladPliku) as kontekst:
-            self.wykonaj("plik", {"sciezka": "README.md", "rewizja": self.git("rev-parse", "HEAD~1")})
             self.wykonaj("plik", {"sciezka": f"{KATALOG}/rules/nie-ma.conf", "rewizja": self.git("rev-parse", "HEAD")})
         self.assertEqual(kontekst.exception.kod, "nie-ma")
         self.assertIn("w wersji ", kontekst.exception.komunikat)
@@ -431,6 +431,17 @@ class TestCofania(PodstawaKonfiguracji):
         wynik = self.zapisz_pomyslnie(ZWYKLY, "x=1\ny=2\nz=33\n")
         self.assertEqual(wynik["status"], "zapisano")
         self.assertEqual(self.wykonaj("cofnij", {"rewizja": wynik["rewizja"]})["status"], "cofnieto")
+
+    def test_blad_zdjecia_zmian_z_indeksu_nie_pomija_konca_stanu_cofania(self) -> None:
+        # Sprzątanie po nieudanym cofnięciu ma dwa niezależne kroki (`reset --merge` i `revert --quit`): błąd pierwszego nie zostawia `REVERT_HEAD`.
+        cofana = self.git("rev-parse", "HEAD")
+        self.zapisz_plik(ZWYKLY, "x=1\ny=2\nz=3\n")
+        self.git("commit", "-q", "-am", "Ręczne przywrócenie y")
+        with mock.patch.object(git_repozytorium, "odrzuc_indeks", side_effect=BladPliku("git-blad", "reset nie powiódł się")) as odrzuc:
+            self.assertEqual(self.kod("cofnij", {"rewizja": cofana}), "brak-zmian")
+        odrzuc.assert_called_once()
+        self.assertFalse((self.korzen / ".git" / "REVERT_HEAD").exists())
+        self.assertEqual(self.zapisz_pomyslnie(ZWYKLY, "x=1\ny=2\nz=33\n")["status"], "zapisano")
 
     def test_cofniecie_odrzucone_przez_kontrole_skladni_nie_zostawia_stanu_cofania(self) -> None:
         dane = f"{KATALOG}/rules/dane.json"

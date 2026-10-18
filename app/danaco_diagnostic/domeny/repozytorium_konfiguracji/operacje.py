@@ -423,18 +423,19 @@ def usun(konfiguracja: Konfiguracja, parametry: dict[str, Any], zasady: ZasadyKo
                     "w_koszu": w_koszu, "ryzyka": ryzyka}
 
 
+def _zakoncz_cofanie_zapasowo(repo: git.Repozytorium) -> None:
+    """`git revert --quit` wprost: zapas do czasu, gdy `git_repozytorium` dostanie własne `porzuc_cofniecie`."""
+    git.uruchom(repo, ["revert", "--quit"], zapis=True, kody=(0, 1, 128))
+
+
 def _porzuc_cofniecie(repo: git.Repozytorium) -> None:
     """Sprząta po cofnięciu, które nie doszło do zatwierdzenia: zdejmuje nałożone zmiany z indeksu i drzewa oraz kończy stan cofania
     (`REVERT_HEAD`), który `git revert --no-commit` zostawia także wtedy, gdy nie dał żadnych zmian — bez tego każdy następny zapis
-    dostawałby odmowę „trwa operacja git”. Błąd sprzątania nie zasłania przyczyny przerwania."""
-    with contextlib.suppress(BladPliku):
-        git.odrzuc_indeks(repo)
-        porzuc = getattr(git, "porzuc_cofniecie", None)
-        if porzuc is not None:
-            porzuc(repo)
-        else:
-            # Zapas do czasu, gdy `git_repozytorium` dostanie własne `porzuc_cofniecie` (`git revert --quit`).
-            git.uruchom(repo, ["revert", "--quit"], zapis=True, kody=(0, 1, 128))
+    dostawałby odmowę „trwa operacja git”. Oba kroki są niezależne (błąd pierwszego nie pomija drugiego), a błąd sprzątania nie zasłania
+    przyczyny przerwania."""
+    for krok in (git.odrzuc_indeks, getattr(git, "porzuc_cofniecie", None) or _zakoncz_cofanie_zapasowo):
+        with contextlib.suppress(BladPliku):
+            krok(repo)
 
 
 def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any]:
