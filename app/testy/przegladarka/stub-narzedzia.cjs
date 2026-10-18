@@ -78,9 +78,19 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     return true;
   }
   if (adres === "/api/model-accounts" && zadanie.method === "GET") {
-    const konto = (id, stan, u5, u7) => ({ id, etykieta: "@danaco-group.pl", stan, util_5h: u5, util_7d: u7, sprawdzono: new Date(Date.now() - 600000).toISOString(), wylaczone: false, maska: "sk-…abcd" });
-    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: new Date(Date.now() - 600000).toISOString(), stare: false,
-      konta: [konto("account-1", "ok", 12, 40), konto("account-2", "limited", 100, 98), konto("account-3", "invalid", null, null)] });
+    // Kształt odpowiedzi jak z `konta_modelu.konta.wczytaj_konta`: konta z metadanymi klucza, alarmy, stan pomocnika i reguły przełączania.
+    const sprawdzono = new Date(Date.now() - 600000).toISOString();
+    const konto = (id, priorytet, stan, u5, u7) => ({
+      id, priorytet, etykieta: "@danaco-group.pl", stan, wolne: stan === "ok", util_5h: u5, util_7d: u7, reset_5h: null, reset_7d: null, sprawdzono,
+      token: { exists: true, empty: false, prefix: "sk-ant-oat01-", last4: "abcd", length: 108, sha256_8: "0123abcd", format_ok: true, modified: sprawdzono, mode: "0640" },
+      maska: "sk-ant-oat01-…abcd (108 znaków)", organizacja: "org-" + id, grupa_organizacji: null, ta_sama_organizacja: [], agenci: 0, wylaczone: false, rezerwa: false, przypiete_sesje: [],
+    });
+    const kolejnosc = ["account-1", "account-2", "account-3"];
+    odpowiedz(zadanie, wynik, 200, { ok: true, serwer: "danaco-nexus", zaktualizowano: sprawdzono, stare: false, host: "danaco-nexus", alarmy: [], pomocnik: { dostepny: true, powod: null },
+      konta: [konto("account-1", 1, "ok", 12, 40), konto("account-2", 2, "limited", 100, 98), konto("account-3", 3, "invalid", null, null)],
+      reguly: { baza: "stub-baza", order: kolejnosc, threshold: 0.9, max_state_age_s: 1800, interval_s: 300, disabled: [], reserved: [], pinned: {}, labels: { "account-1": "@danaco-group.pl" },
+        pola: [{ pole: "threshold", tytul: "Próg wyłączenia", min: 0.5, max: 1, calkowite: false }, { pole: "max_state_age_s", tytul: "Maks. wiek stanu (s)", min: 60, max: 86400, calkowite: true },
+          { pole: "interval_s", tytul: "Interwał pomiaru (s)", min: 60, max: 3600, calkowite: true }] } });
     return true;
   }
   if (adres === "/api/zarzadzanie/odczyt" && cialo && cialo.odczyt === "tokeny-github") {
