@@ -41,7 +41,7 @@ def sondy_probne(**zmiany: Any) -> polaczenia.Sondy:
 class TestTestuPolaczen(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
-        self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        self.u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}])
 
     def test_wszystkie_polaczenia_dzialaja_w_stalej_kolejnosci(self) -> None:
         wyniki = polaczenia.testuj(self.u, sondy_probne())

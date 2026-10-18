@@ -25,6 +25,8 @@ from .test_serwer import PodstawaSerwera
 
 STARTOWY = json.loads(dostepy_akcje._tekst_startowy())
 P = "danaco-server-config"
+# Opis konta technicznego z danych startowych: generator wpisuje go do wykazu kont, więc testy biorą go stąd, a nie z własnej kopii tekstu.
+OPIS_KONTA_DIAGNOSTIC_REMOTE = next(k["opis"] for k in STARTOWY["konta_techniczne"] if k["nazwa"] == "danaco-diagnostic-remote")
 # Prawdziwe kontrole modelu (klasa PodstawaRepozytorium podmienia `_kontrole` atrapą; jeden test potrzebuje oryginału).
 PRAWDZIWE_KONTROLE = dostepy_akcje._kontrole
 
@@ -51,7 +53,7 @@ POLECENIA = ("oba\tdanaco-diagnostic-remote\ttrue\tsonda\n"
 
 def ustawienia_serwera(serwer: str, inny: str) -> str:
     return json.dumps({"serwer": serwer, "sasiedzi": [{"serwer": inny, "adresy": [], "ssh": inny, "ssh_konto": "danaco-agent"},
-                                                      {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True}],
+                                                      {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": True}],
                        "asystent": {"wlaczony": True, "uzytkownik": "danaco-agent"}}, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -63,8 +65,8 @@ def pliki_repozytorium() -> dict[str, str]:
                                       "danaco-agent-danaco-server\tssh-ed25519\tSHA256:x\tnexus:danaco-agent\t/etc/danaco/secrets/servers/danaco-agent-danaco-server\tsesje\tdanaco-agent@danaco-server\tzostaje\t\n",
         "danaco-users-config/ssh/authorized-keys.tsv": "# Autoryzacje\nserwer\tkonto\tid\topcje\nserver\tdanaco-agent\tdanaco-agent-danaco-server\tno-X11-forwarding\n",
         f"{P}/deploy/manifest.tsv": "# server\trepository file\tserver file\tmode (link or copy)\nnexus\tdiagnostic/nexus/ssh_config\t/etc/danaco/diagnostic/ssh_config\tcopy\n",
-        f"{P}/guards/accounts.conf": "# Konta w decyzjach straży\nzawsze_odblokowane: danaco-pilot\n#\nkonto_ssh_hasla: admin\n",
-        f"{P}/bin/danaco-official-accounts": '#!/usr/bin/python3\nKONTO_POLACZEN = "admin"  # konto połączeń\n',
+        f"{P}/guards/accounts.conf": "# Konta w decyzjach straży\nzawsze_odblokowane: danaco-pilot\n#\nkonto_ssh_hasla: danaco-official\n",
+        f"{P}/bin/danaco-official-accounts": '#!/usr/bin/python3\nKONTO_POLACZEN = "danaco-official"  # konto połączeń\n',
         f"{P}/systemd/nexus/danaco-e-kancelaria/danaco-e-kancelaria-external-monitor.service": "[Service]\nEnvironment=MONITOR_SSH_UZYTKOWNIK=danaco-agent\n",
         "danaco-users-config/danaco-diagnostic-agent-config/profile.json": json.dumps({"miejsce": "code-cli/danaco-diagnostic-agent", "konto": "danaco-agent", "zawsze_odblokowane": False,
                                                                                       "terytorium": {"komputer": False}}, indent=2) + "\n",
@@ -75,9 +77,9 @@ def pliki_repozytorium() -> dict[str, str]:
                                        "danaco-nexus\t{siec:vrack-danaco-nexus}\tdanaco-nexus\t\tnexus\ndanaco-official-pc\t10.77.0.10\tdanaco-official-pc\tkomputer\tkomputer\n",
     }
     for katalog, serwer, inny in (("server", "danaco-server", "danaco-nexus"), ("nexus", "danaco-nexus", "danaco-server")):
-        pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf"] = "PermitRootLogin prohibit-password\nAllowUsers admin danaco-agent\n"
+        pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf"] = "PermitRootLogin prohibit-password\nAllowUsers danaco-agent\n"
         pliki[f"{P}/accounts/{katalog}/sudoers.d/danaco-diagnostic-service"] = ("danaco-diagnostic-service ALL=(danaco-agent) NOPASSWD: DANACO_DIAGNOSTIC_ASYSTENT\n"
-                                                                             "danaco-diagnostic-service ALL=(admin) NOPASSWD: DANACO_DIAGNOSTIC_SSH\n")
+                                                                             "danaco-diagnostic-service ALL=(danaco-official) NOPASSWD: DANACO_DIAGNOSTIC_SSH\n")
         pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/26-danaco-remote.conf"] = (
             "AllowUsers danaco-diagnostic-remote\n\nMatch User danaco-diagnostic-remote\n    ForceCommand /usr/local/sbin/danaco-remote-command\n\n"
             "Match User danaco-ekancelaria-mon-remote\n    ForceCommand /usr/sbin/nologin\n")
@@ -101,7 +103,7 @@ class TestModelu(unittest.TestCase):
         self.assertTrue(any((k / dostepy_akcje.PLIK_STARTOWY).is_file() for k in dostepy_akcje.KANDYDACI_STARTOWI), dostepy_akcje.KANDYDACI_STARTOWI)
         self.assertEqual(dostepy_akcje.KANDYDACI_STARTOWI[0].parent.name, "app")
 
-    def test_wartosci_startowe_sa_poprawnym_modelem_bez_konta_admin(self) -> None:
+    def test_wartosci_startowe_sa_poprawnym_modelem_bez_nieistniejacego_konta(self) -> None:
         m = model()
         self.assertEqual((m.terminal.konto, m.wlasciciel.konto, m.asystent.konto), ("danaco-official", "danaco-official", "danaco-diagnostic-agent"))
         self.assertTrue(m.terminal.lokalny and m.terminal.zdalny and m.asystent.bez_hasla and m.asystent.drugi_serwer and m.asystent.komputer)
@@ -109,7 +111,7 @@ class TestModelu(unittest.TestCase):
         self.assertEqual({a.id: a.konto for a in m.automaty}, {
             "diagnostic": "danaco-diagnostic-remote", "password": "danaco-password-remote", "official-accounts": "danaco-official-accounts-remote",
             "drift-check": "danaco-config-remote", "e-kancelaria-monitor": "danaco-ekancelaria-mon-remote"})
-        self.assertNotIn('"admin"', json.dumps(STARTOWY))
+        self.assertNotIn('"admin"', json.dumps(STARTOWY), "konto `admin` już nie istnieje: wartości startowe go nie podsuwają")
         self.assertTrue(all(len(k.nazwa) <= 32 for k in m.konta_techniczne), "nazwa konta Linuksa ma najwyżej 32 znaki")
 
     def test_klucze_automatow_naleza_do_konta_technicznego_zrodla_z_from_vrack(self) -> None:
@@ -147,7 +149,7 @@ class TestModelu(unittest.TestCase):
 
     def test_zle_wybory_i_zle_modele_sa_odrzucane(self) -> None:
         zle_wybory = (
-            {"automaty": {"diagnostic": "admin"}}, {"automaty": {"nie-ma": "danaco-config-remote"}}, {"terminal": {"konsole": {"nie-ma": True}}},
+            {"automaty": {"diagnostic": "danaco-official"}}, {"automaty": {"nie-ma": "danaco-config-remote"}}, {"terminal": {"konsole": {"nie-ma": True}}},
             {"terminal": {"konsole": {"bash": False}}}, {"terminal": {"konto": "Zly Konto"}}, {"asystent": {"komputer": "tak"}}, {"inne": {}},
         )
         for zmiany in zle_wybory:
@@ -201,16 +203,17 @@ class TestSkutkow(unittest.TestCase):
     def test_konta_techniczne_w_wykazie_kont(self) -> None:
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
         wiersze = s.pliki["danaco-users-config/accounts.tsv"].splitlines()
-        self.assertIn("nexus\tdanaco-diagnostic-remote\t1062\t1062\t\twejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; "
-                      "decyzja Danaco Official 16.10.2026: automaty bez konta admin i danaco-agent)\tprogram\t"
-                      "dom=/danaco-nexus/danaco-services/danaco-diagnostic/remote,mechaniczny,ssh-wymuszone", wiersze, "wiersz jak na gałęzi admin-konta-techniczne")
+        # Opis konta pochodzi z danych startowych (`diagnostic-config/dostepy.json`), więc test nie powtarza jego treści na stałe.
+        self.assertIn("nexus\tdanaco-diagnostic-remote\t1062\t1062\t\t" + OPIS_KONTA_DIAGNOSTIC_REMOTE + "\tprogram\t"
+                      "dom=/danaco-nexus/danaco-services/danaco-diagnostic/remote,mechaniczny,ssh-wymuszone", wiersze, "wiersz konta technicznego w wykazie kont")
         self.assertEqual([w.split("\t")[0] for w in wiersze if "\tdanaco-ekancelaria-mon-remote\t" in w], ["server"])
         self.assertIn("server\tdanaco-agent\t1002", s.pliki["danaco-users-config/accounts.tsv"])
 
     def test_istniejacy_wiersz_konta_i_rownowazne_sudoers_zostaja(self) -> None:
         pliki = dict(self.pliki)
         stan = {**pliki, **zbuduj(self.m, pliki, wszystkie_klucze(self.m)).pliki}
-        konta = stan["danaco-users-config/accounts.tsv"].replace("decyzja Danaco Official 16.10.2026: automaty", "opis z sesji kont: automaty")
+        self.assertEqual(stan["danaco-users-config/accounts.tsv"].count(OPIS_KONTA_DIAGNOSTIC_REMOTE), 2, "opis konta z danych startowych jest w wykazie dla obu serwerów")
+        konta = stan["danaco-users-config/accounts.tsv"].replace(OPIS_KONTA_DIAGNOSTIC_REMOTE, "opis z sesji kont: automaty")
         stan["danaco-users-config/accounts.tsv"] = konta
         sudoers = f"{P}/accounts/nexus/sudoers.d/danaco-password-remote"
         stan[sudoers] = ("# z gałęzi kont\nCmnd_Alias HASLO = /usr/local/sbin/danaco-password receive\n"
@@ -281,7 +284,7 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn("Match User danaco-ekancelaria-mon-remote", zdalne, "konto tunelu ma własny blok bez ForceCommand danaco-remote-command")
         self.assertNotIn("danaco-official", zdalne[0].split())
         allow = s.pliki[f"{P}/accounts/server/ssh/sshd_config.d/20-danaco-access.conf"].splitlines()[1].split()
-        self.assertEqual(allow, ["AllowUsers", "admin", "danaco-agent", "danaco-official", "danaco-diagnostic-agent"])
+        self.assertEqual(allow, ["AllowUsers", "danaco-agent", "danaco-official", "danaco-diagnostic-agent"], "istniejące konto zostaje, konta modelu są dopisane")
         self.assertNotIn("danaco-ekancelaria-mon-remote", s.pliki[f"{P}/accounts/nexus/ssh/sshd_config.d/26-danaco-remote.conf"].splitlines()[0], "monitor tylko na danaco-server")
 
     def test_ssh_config_wlasciciela(self) -> None:
@@ -301,7 +304,7 @@ class TestSkutkow(unittest.TestCase):
         ustawienia = json.loads(s.pliki[f"{P}/diagnostic/nexus/ustawienia.json"])
         self.assertEqual(ustawienia["sasiedzi"][0]["ssh_konto"], "danaco-diagnostic-remote")
         self.assertNotIn("ssh_konfiguracja", ustawienia["sasiedzi"][0], "panel łączy się sudo -u konta technicznego (~/.ssh/config generuje danaco-ssh-keys-deploy)")
-        self.assertEqual(ustawienia["sasiedzi"][1], {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True},
+        self.assertEqual(ustawienia["sasiedzi"][1], {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": True},
                          "sąsiad spoza kierunków automatu zostaje bez zmian")
         self.assertEqual(ustawienia["asystent"]["uzytkownik"], "danaco-diagnostic-agent")
         self.assertNotIn(f"{P}/diagnostic/nexus/ssh_config", s.pliki)
@@ -385,7 +388,7 @@ class TestSkutkow(unittest.TestCase):
                                                   "danaco-nexus\tdanaco-password-remote\tsudo -n /usr/local/sbin/danaco-password status\tstan"])
         self.assertIn("NOPASSWD: /usr/local/sbin/danaco-password receive, /usr/local/sbin/danaco-password status\n", s.pliki[f"{P}/accounts/nexus/sudoers.d/danaco-password-remote"])
         self.assertIn("NOPASSWD: /usr/local/sbin/danaco-password receive\n", s.pliki[f"{P}/accounts/server/sudoers.d/danaco-password-remote"])
-        for zle in ([{"serwer": "gdzies", "konto": "danaco-password-remote", "wzorzec": "true"}], [{"serwer": "oba", "konto": "admin", "wzorzec": "true"}],
+        for zle in ([{"serwer": "gdzies", "konto": "danaco-password-remote", "wzorzec": "true"}], [{"serwer": "oba", "konto": "danaco-official", "wzorzec": "true"}],
                     [{"serwer": "oba", "konto": "danaco-password-remote", "wzorzec": "a\tb"}], [{"serwer": "oba", "konto": "danaco-password-remote", "wzorzec": ""}]):
             with self.subTest(zle=zle), self.assertRaises(BladAkcji):
                 dostepy.sprawdz_polecenia(self.m, zle)
@@ -696,7 +699,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertEqual([(k["serwer"], k["konto"], k["rodzaj"], k["dostep"], k["domyslnie"]) for k in d["konta_komputera"]["konta"]],
                          [("danaco-server", "danaco-agent", "tozsamosc", None, False)], "D13: danaco-agent bez stałego dostępu (tylko doraźnie)")
         with self.assertRaises(BladAkcji):
-            self.podglad(konta_komputera={"danaco-server/admin": "tak"})
+            self.podglad(konta_komputera={"danaco-server/danaco-official": "tak"})
         with self.assertRaises(BladAkcji):
             self.podglad(konta_komputera={"danaco-server/danaco-agent": True})
         wynik = self.podglad(konta_komputera={"danaco-server/danaco-agent": "tak"})

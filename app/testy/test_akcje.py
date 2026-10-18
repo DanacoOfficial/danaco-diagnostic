@@ -48,7 +48,7 @@ class FalszywiSasiedzi:
 
 STREFY = {"linux": {
     "strefa": "linux", "gniazda": 2, "wolne_gb": 26.4, "kolejka": [],
-    "sesje": [{"konto": "admin", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}],
+    "sesje": [{"konto": "danaco-official", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}],
     "maszyny": {"1": "działa", "2": "zatrzymana"},
 }}
 
@@ -358,7 +358,7 @@ class TestMaszyn(PodstawaAkcji):
     def test_zatrzymanie_dzialajacej_maszyny(self) -> None:
         przygotowanie = self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
         self.assertEqual((przygotowanie["ryzyko"], przygotowanie["odwracalne"]), ("srednie", "nie"))
-        self.assertTrue(any("konta admin" in o for o in przygotowanie["ostrzezenia"]))
+        self.assertTrue(any("konta danaco-official" in o for o in przygotowanie["ostrzezenia"]))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(self.zatrzymane, [("linux", 1)])
         self.assertIn("Maszyna linux (gniazdo 1) została zatrzymana", wynik["komunikat"])

@@ -295,8 +295,8 @@ class FalszywyProces:
 class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
     def ustawienia(self) -> Any:
         return ustawienia_probne(self.katalog, sasiedzi=[
-            {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "admin@danaco-server", "ssh_konto": "admin"},
-            {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "admin@x", "ssh_konto": "admin", "wylaczony": True}, {"serwer": "bez-ssh", "adresy": ["http://10.77.0.9:8960"]},
+            {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-official@danaco-server", "ssh_konto": "danaco-official"},
+            {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "danaco-official@x", "ssh_konto": "danaco-official", "wylaczony": True}, {"serwer": "bez-ssh", "adresy": ["http://10.77.0.9:8960"]},
         ])
 
     def odczyt(self, wynik: Any) -> tuple[zs.ZadaniaSerwerow, list[Any]]:
@@ -316,8 +316,8 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
         serwisy, wywolania = self.odczyt(FalszywyProces(0, json.dumps(odpowiedz).encode()))
         self.assertEqual(serwisy.szczegoly("danaco-server", "danaco-aio-kopia.timer"), odpowiedz)
         polecenie, nazwane = wywolania[0]
-        self.assertEqual(polecenie[:5], ["setpriv", "--reuid", "admin", "--regid", "admin"])
-        self.assertIn("admin@danaco-server", polecenie)
+        self.assertEqual(polecenie[:5], ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official"])
+        self.assertIn("danaco-official@danaco-server", polecenie)
         zdalne = polecenie[-1]
         self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic zadania-szczegoly "))
         self.assertIn('danaco-aio-kopia.timer', zdalne)

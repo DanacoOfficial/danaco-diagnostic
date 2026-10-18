@@ -67,7 +67,7 @@ class PodstawaSasiadow(PrzypadekZKatalogiem):
         zapisz_klucz(self.katalog)
         self.u = ustawienia_probne(
             self.katalog,
-            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}],
+            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}],
         )
         self.uw = Uwierzytelnianie(self.u)
         self.sasiedzi = Sasiedzi(self.u, self.uw)
@@ -88,18 +88,18 @@ class PodstawaSasiadow(PrzypadekZKatalogiem):
 class TestBudowyPoleceniaSsh(unittest.TestCase):
     def test_setpriv_zamiast_runuser(self) -> None:
         with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=True):
-            polecenie = ssh_jako("admin", "danaco-server", "cat /run/danaco-diagnostic/stan.json")
+            polecenie = ssh_jako("danaco-official", "danaco-server", "cat /run/danaco-diagnostic/stan.json")
         self.assertEqual(
             polecenie,
-            ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh",
+            ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official", "--init-groups", "ssh",
              "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "danaco-server", "cat /run/danaco-diagnostic/stan.json"],
         )
         self.assertNotIn("runuser", polecenie)
 
     def test_usluga_bez_roota_zmienia_konto_przez_sudo(self) -> None:
         with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False):
-            polecenie = ssh_jako("admin", "danaco-nexus", "ffmpeg -version")
-        self.assertEqual(polecenie, ["sudo", "-n", "-u", "admin", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+            polecenie = ssh_jako("danaco-official", "danaco-nexus", "ffmpeg -version")
+        self.assertEqual(polecenie, ["sudo", "-n", "-u", "danaco-official", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
                                      "danaco-nexus", "ffmpeg -version"])
         self.assertNotIn("setpriv", polecenie)
 
@@ -233,11 +233,11 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
 
 class TestPoleceniaPrzezGniazdo(unittest.TestCase):
     def test_polecenie_idzie_kanalem_trwalego_polaczenia(self) -> None:
-        polecenie = ssh_jako("admin", "danaco-server", "cat x", gniazdo=Path("/run/danaco-diagnostic/ssh-admin/danaco-server"))
-        self.assertEqual(polecenie[-6:], ["-o", "ControlMaster=no", "-o", 'ControlPath="/run/danaco-diagnostic/ssh-admin/danaco-server"', "danaco-server", "cat x"])
+        polecenie = ssh_jako("danaco-official", "danaco-server", "cat x", gniazdo=Path("/run/danaco-diagnostic/ssh-danaco-official/danaco-server"))
+        self.assertEqual(polecenie[-6:], ["-o", "ControlMaster=no", "-o", 'ControlPath="/run/danaco-diagnostic/ssh-danaco-official/danaco-server"', "danaco-server", "cat x"])
 
     def test_procent_w_sciezce_nie_jest_rozwijany_przez_ssh(self) -> None:
-        polecenie = ssh_jako("admin", "alias", gniazdo=Path("/run/a%b/s"))
+        polecenie = ssh_jako("danaco-official", "alias", gniazdo=Path("/run/a%b/s"))
         self.assertIn('ControlPath="/run/a%%b/s"', polecenie)
 
 

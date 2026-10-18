@@ -13,7 +13,7 @@ ZARZADZANIE = {"serwer": "danaco-server"}
 
 class TestPocztySerwerow(PrzypadekZKatalogiem):
     def poczta(self, zarzadzanie: dict | None = ZARZADZANIE, **opcje) -> PocztaSerwerow:
-        dane = {"sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "admin"}]}
+        dane = {"sasiedzi": [{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "danaco-official"}]}
         if zarzadzanie is not None:
             dane["zarzadzanie_poczta"] = zarzadzanie
         u = ustawienia_probne(self.katalog, **dane)

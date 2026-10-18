@@ -197,7 +197,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
     def test_miejsce_niezlozone_albo_z_innym_kontem_to_blad(self) -> None:
         with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
             self.assertIn(("OK", f"Miejsce Code CLI danaco-official/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
-            self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="admin")))
+            self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="danaco-diagnostic-agent")))
             zapisz_mock_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej\n")
             self.assertTrue(any(p == "BŁĄD" and "brak konfiguracji złożonej" in t for p, t in self.wyniki()))
 
@@ -215,7 +215,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertTrue(any(p == "UWAGA" and "ffmpeg" in t for p, t in wyniki), wyniki)
 
     def wyniki_ffmpeg_zdalnego(self, wynik: object) -> tuple[list[tuple[str, str]], mock.MagicMock]:
-        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "danaco-official"}
         tokeny = self.katalog / "tokeny"
         tokeny.mkdir(exist_ok=True)
         (tokeny / "account-1").write_text("x", encoding="utf-8")
@@ -235,11 +235,11 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         wyniki, uruchom = self.wyniki_ffmpeg_zdalnego(subprocess.CompletedProcess([], 0, stdout=b"/x/ffmpeg\n", stderr=b""))
         self.assertEqual(wyniki, [("OK", "Jest ffmpeg na serwerze danaco-nexus (nagrania do Google).")])
         polecenie = uruchom.call_args.args[0]
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official", "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2:], ["danaco-nexus", "command -v ffmpeg"])
 
     def wyniki_mowy_zdalnej(self, wynik: object, sasiedzi: list[dict] | None = None) -> tuple[list[tuple[str, str]], mock.MagicMock]:
-        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "danaco-official"}
         mowa = {"mowa_serwer": "danaco-nexus", "python_rozpoznawania": "/n/python", "model_rozpoznawania": "/n/model", "piper": "/n/piper", "glos": "/n/g y.onnx"}
         u = ustawienia_probne(self.katalog, asystent={"mowa": mowa}, sasiedzi=[sasiad] if sasiedzi is None else sasiedzi)
         with mock.patch.object(mowa_zdalna.subprocess, "run", **({"side_effect": wynik} if isinstance(wynik, Exception) else {"return_value": wynik})) as uruchom:
@@ -251,7 +251,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertIn("na serwerze danaco-nexus: /n/python", wyniki[0][1])
         uruchom.assert_called_once()
         polecenie = uruchom.call_args.args[0]
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official", "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2], "danaco-nexus")
         self.assertEqual(polecenie[-1], "for p in /n/python /n/model /n/piper '/n/g y.onnx'; do [ -e \"$p\" ] || echo \"$p\"; done")
 
