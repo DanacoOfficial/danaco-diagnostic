@@ -18,6 +18,7 @@ from .stalwart import KlientStalwart
 from .uwierzytelnianie import BladAkcji
 
 KOD_ODMOWY = 2
+KOMUNIKAT_USZKODZONYCH_DANYCH = "Dane żądania są uszkodzone. Odśwież stronę i spróbuj jeszcze raz."
 NAZWA_KONTA = re.compile(r"^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?$")
 NAZWA_DOMENY = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 IDENTYFIKATOR = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -461,7 +462,10 @@ def zalacznik(klient: KlientStalwart, p: dict[str, Any], wyjscie: BinaryIO) -> N
     typ = p.get("typ") if isinstance(p.get("typ"), str) and p["typ"] else "application/octet-stream"
     strumien, rozmiar = klient.pobierz_zalacznik(konto, blob, nazwa, typ)
     try:
-        if rozmiar is None or rozmiar > MAKS_ZALACZNIK_B:
+        if rozmiar is None:
+            # Bez `Content-Length` nie da się sprawdzić limitu przed wysłaniem ani podać rozmiaru stronie.
+            raise _blad("stalwart-blad", "Serwer poczty nie podał rozmiaru załącznika — pobierz go z programu pocztowego.")
+        if rozmiar > MAKS_ZALACZNIK_B:
             raise _blad("za-duzy", "Załącznik jest za duży, żeby pobrać go ze strony.")
         wyjscie.write(json.dumps({"nazwa": nazwa, "rozmiar": rozmiar, "typ": typ}, ensure_ascii=False).encode() + b"\n")
         while kawalek := strumien.read(1024 * 1024):
@@ -483,7 +487,7 @@ def main(operacja: str, parametry_json: str, klient: KlientStalwart) -> int:
     try:
         parametry = json.loads(parametry_json)
         if not isinstance(parametry, dict):
-            raise _blad("dane-niepoprawne", "Parametry muszą być obiektem JSON.")
+            raise _blad("dane-niepoprawne", KOMUNIKAT_USZKODZONYCH_DANYCH)
         if operacja == "zalacznik":
             zalacznik(klient, parametry, sys.stdout.buffer)
             return 0
@@ -491,8 +495,9 @@ def main(operacja: str, parametry_json: str, klient: KlientStalwart) -> int:
     except BladAkcji as blad:
         json.dump({"kod": blad.kod, "komunikat": blad.komunikat}, sys.stderr, ensure_ascii=False)
         return KOD_ODMOWY
-    except ValueError:
-        json.dump({"kod": "dane-niepoprawne", "komunikat": "Parametry nie są poprawnym JSON."}, sys.stderr, ensure_ascii=False)
+    except json.JSONDecodeError:
+        # Tylko uszkodzone parametry; inny `ValueError` z operacji to błąd programu, który ma wyjść ze śladem, a nie udawać złe żądanie.
+        json.dump({"kod": "dane-niepoprawne", "komunikat": KOMUNIKAT_USZKODZONYCH_DANYCH}, sys.stderr, ensure_ascii=False)
         return KOD_ODMOWY
     json.dump(wynik, sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")

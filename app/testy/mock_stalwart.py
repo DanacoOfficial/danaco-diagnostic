@@ -47,6 +47,7 @@ class MockStalwart:
         self.polecenia: list[tuple[str, dict[str, Any]]] = []
         self.nastepny = 1
         self.niedostepny = False
+        self.bez_rozmiaru = False
 
     @staticmethod
     def _konto(nazwa: str, domena: str, roles: str = "User", opis: str | None = None, rozmiar: int = 0, aliasy: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -77,9 +78,11 @@ class MockStalwart:
     def otworz(self, zadanie: Any, timeout: float) -> Any:
         blob = zadanie.full_url.split("/download/")[1].split("/")[1]
         dane = self.zalaczniki[blob]
+        # Stalwart podaje `Content-Length` załącznika; `bez_rozmiaru` udaje odpowiedź bez tego nagłówka (strumień o nieznanej długości).
+        naglowki = {} if self.bez_rozmiaru else {"Content-Length": str(len(dane))}
 
         class Odpowiedz:
-            headers = {"Content-Length": str(len(dane))}
+            headers = naglowki
             def __init__(self) -> None:
                 self.pozostalo = dane
             def read(self, n: int) -> bytes:

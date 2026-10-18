@@ -137,6 +137,17 @@ class TestOdczytu(Podstawa):
             with self.assertRaises(BladAkcji) as kontekst:
                 zp.zalacznik(self.klient, {"konto": "j", "blob": "blob1"}, io.BytesIO())
         self.assertEqual(kontekst.exception.kod, "za-duzy")
+        self.assertIn("za duży", kontekst.exception.komunikat)
+
+    def test_zalacznik_bez_podanego_rozmiaru_ma_osobny_komunikat_zamiast_za_duzy(self) -> None:
+        self.mock_stalwart.bez_rozmiaru = True
+        wyjscie = io.BytesIO()
+        with self.assertRaises(BladAkcji) as kontekst:
+            zp.zalacznik(self.klient, {"konto": "j", "blob": "blob1"}, wyjscie)
+        self.assertEqual(kontekst.exception.kod, "stalwart-blad")
+        self.assertIn("nie podał rozmiaru załącznika", kontekst.exception.komunikat)
+        self.assertNotIn("za duży", kontekst.exception.komunikat)
+        self.assertEqual(wyjscie.getvalue(), b"")
 
 
 class TestZmianKont(Podstawa):
@@ -291,8 +302,16 @@ class TestPolecenia(Podstawa):
         self.assertEqual(json.loads(bledy)["kod"], "konto-chronione")
 
     def test_niepoprawny_json_i_nie_obiekt(self) -> None:
-        self.assertEqual(json.loads(self.uruchom("przeglad", "{")[2])["kod"], "dane-niepoprawne")
-        self.assertEqual(json.loads(self.uruchom("przeglad", "[]")[2])["kod"], "dane-niepoprawne")
+        for parametry in ("{", "[]"):
+            odmowa = json.loads(self.uruchom("przeglad", parametry)[2])
+            self.assertEqual(odmowa["kod"], "dane-niepoprawne", parametry)
+            self.assertEqual(odmowa["komunikat"], "Dane żądania są uszkodzone. Odśwież stronę i spróbuj jeszcze raz.")
+
+    def test_blad_wartosci_z_operacji_nie_jest_zglaszany_jako_uszkodzone_dane(self) -> None:
+        # Tylko uszkodzony JSON parametrów to odmowa „dane uszkodzone”; `ValueError` z operacji (błąd programu) ma wyjść ze śladem.
+        with mock.patch.dict(zp.OPERACJE, {"przeglad": mock.Mock(side_effect=ValueError("błąd programu"))}), \
+                mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()), self.assertRaises(ValueError):
+            zp.main("przeglad", "{}", self.klient)
 
     def test_parametry_polecenia_sa_pierwszym_wierszem_wejscia_a_reszta_zostaje_dla_operacji(self) -> None:
         from danaco_diagnostic import __main__ as program
