@@ -16,8 +16,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, BinaryIO
 
-from . import eksplorator, git_repozytorium as git, kontrola_skladni, wdrozenie_konfiguracji
-from .eksplorator import BladPliku, ZasadyKosza
+from ... import eksplorator, git_repozytorium as git, kontrola_skladni
+from . import wdrozenie
+from ...eksplorator import BladPliku, ZasadyKosza
 
 PREFIKS_OPERACJI = "konfig-"
 OPERACJE = tuple(PREFIKS_OPERACJI + nazwa for nazwa in ("stan", "pliki", "plik", "historia", "zmiana", "roznica", "sprawdz", "zapisz", "usun", "cofnij", "wdroz", "testy"))
@@ -73,7 +74,7 @@ def _tresc_wersji(repo: git.Repozytorium, skrot: str | None, sciezka: str) -> tu
 def miejsca_wdrozenia(repo: git.Repozytorium, sciezka: str, serwer: str) -> list[dict[str, str]]:
     """Gdzie na serwerze działa plik repozytorium według `deploy/manifest.tsv` jego katalogu: `dowiazanie` (zmiana działa od razu)
     albo `kopia` (po wdrożeniu). Wpis na katalog obejmuje pliki w nim zawarte."""
-    katalog = wdrozenie_konfiguracji.katalog_pliku(sciezka)
+    katalog = wdrozenie.katalog_pliku(sciezka)
     if katalog is None:
         return []
     try:
@@ -124,9 +125,9 @@ def _ryzyko_sekretu(nowa: str, stara: str) -> list[dict[str, Any]]:
 
 def _narzedzia_katalogu(katalog: str | None, korzen: str) -> dict[str, Any]:
     """Narzędzia katalogu i testy, które da się w nim teraz uruchomić (te, których pliki są w repozytorium `korzen`)."""
-    if katalog is None or katalog not in wdrozenie_konfiguracji.NARZEDZIA:
+    if katalog is None or katalog not in wdrozenie.NARZEDZIA:
         return {"katalog": None, "wdrozenie": False, "testy": []}
-    return {"katalog": katalog, "wdrozenie": True, "testy": wdrozenie_konfiguracji.dostepne_testy(korzen, katalog)}
+    return {"katalog": katalog, "wdrozenie": True, "testy": wdrozenie.dostepne_testy(korzen, katalog)}
 
 
 # --- odczyty --------------------------------------------------------------------------------------------------------
@@ -166,7 +167,7 @@ def plik(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any
         wynik: dict[str, Any] = {
             "sciezka": sciezka, "rewizja": skrot or "robocza", "tresc": _tekst(dane, sciezka), "rozmiar": len(dane),
             "rodzaj_kontroli": kontrola_skladni.rodzaj_kontroli(sciezka, dane), "miejsca": miejsca, "ryzyka": ryzyka_miejsc(miejsca),
-            **_narzedzia_katalogu(wdrozenie_konfiguracji.katalog_pliku(sciezka), repo.korzen),
+            **_narzedzia_katalogu(wdrozenie.katalog_pliku(sciezka), repo.korzen),
         }
         if skrot is None:
             wynik["zmieniono_ns"] = wersja
@@ -257,7 +258,7 @@ def ocen_zapis(repo: git.Repozytorium, konfiguracja: Konfiguracja, sciezka: str,
         "sciezka": sciezka, "kontrola": kontrola, "miejsca": miejsca, "ryzyka": ryzyka,
         "wymaga_potwierdzenia": any(r["wymaga_potwierdzenia"] for r in ryzyka),
         "roznica": git.roznica_tresci(obecny.tresc if obecny else None, tresc, KONTEKST_PODGLADU_ZMIANY) if git.czy_tekst(tresc) else None,
-        **_narzedzia_katalogu(wdrozenie_konfiguracji.katalog_pliku(sciezka), repo.korzen),
+        **_narzedzia_katalogu(wdrozenie.katalog_pliku(sciezka), repo.korzen),
     }
 
 
@@ -304,9 +305,9 @@ def _przywroc_po_nieudanym_zapisie(repo: git.Repozytorium, sciezka: str, poprzed
 def _wdroz_po_zmianie(repo: git.Repozytorium, sciezki: list[str]) -> list[dict[str, Any]]:
     """Wdrożenie każdego katalogu dotkniętego zmianą jego narzędziem; pliki spoza katalogów z narzędziami są pomijane."""
     wyniki = []
-    for katalog in sorted({k for k in (wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki) if k}):
-        obszary = [s[len(katalog) + 1:] for s in sciezki if wdrozenie_konfiguracji.katalog_pliku(s) == katalog]
-        wyniki.append(wdrozenie_konfiguracji.wdroz(repo.korzen, katalog, "wdroz", obszary))
+    for katalog in sorted({k for k in (wdrozenie.katalog_pliku(s) for s in sciezki) if k}):
+        obszary = [s[len(katalog) + 1:] for s in sciezki if wdrozenie.katalog_pliku(s) == katalog]
+        wyniki.append(wdrozenie.wdroz(repo.korzen, katalog, "wdroz", obszary))
     return wyniki
 
 
@@ -369,7 +370,7 @@ def zapisz(konfiguracja: Konfiguracja, parametry: dict[str, Any], wejscie: Binar
             wynik_testow = None
             try:
                 if uruchom_testy:
-                    wynik_testow = wdrozenie_konfiguracji.testy(repo.korzen, ocena["katalog"], nazwy_testow)
+                    wynik_testow = wdrozenie.testy(repo.korzen, ocena["katalog"], nazwy_testow)
                 if wynik_testow is None or wynik_testow["ok"]:
                     rewizja = git.zatwierdz_plik(repo, sciezka, komunikat)
             except BaseException:
@@ -454,11 +455,11 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
             ryzyka = [r for s in sciezki for r in ryzyka_miejsc(miejsca_wdrozenia(repo, s, konfiguracja.serwer))]
             if any(r["wymaga_potwierdzenia"] for r in ryzyka) and parametry.get("potwierdzam") != skrot:
                 return {"status": "wymaga-potwierdzenia", "zapisano": False, "rewizja": skrot, "ryzyka": ryzyka, "komunikat": _opis_ryzyk(ryzyka)}
-            if (uruchom_testy or wdrozyc) and not any(wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki):
+            if (uruchom_testy or wdrozyc) and not any(wdrozenie.katalog_pliku(s) for s in sciezki):
                 raise BladPliku("dane-niepoprawne", "Zmienione pliki leżą poza katalogami z narzędziami wdrożenia i testów.")
             if wdrozyc:
-                for katalog in {k for k in (wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki) if k}:
-                    wdrozenie_konfiguracji.wymagaj_liczby_obszarow(sum(1 for s in sciezki if wdrozenie_konfiguracji.katalog_pliku(s) == katalog))
+                for katalog in {k for k in (wdrozenie.katalog_pliku(s) for s in sciezki) if k}:
+                    wdrozenie.wymagaj_liczby_obszarow(sum(1 for s in sciezki if wdrozenie.katalog_pliku(s) == katalog))
             git.zastosuj_cofniecie(repo, skrot)
             try:
                 _sprawdz_wynik_cofniecia(repo, konfiguracja, sciezki)
@@ -466,7 +467,7 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
                     raise BladPliku("brak-zmian", "Skutki tej zmiany są już cofnięte, więc nie ma czego zatwierdzać.")
                 wynik_testow = None
                 if uruchom_testy:
-                    wyniki = [wdrozenie_konfiguracji.testy(repo.korzen, k, nazwy_testow) for k in sorted({wdrozenie_konfiguracji.katalog_pliku(s) for s in sciezki} - {None})]
+                    wyniki = [wdrozenie.testy(repo.korzen, k, nazwy_testow) for k in sorted({wdrozenie.katalog_pliku(s) for s in sciezki} - {None})]
                     wynik_testow = {"ok": all(w["ok"] for w in wyniki), "katalogi": wyniki}
                     if not wynik_testow["ok"]:
                         _porzuc_cofniecie(repo)
@@ -477,9 +478,9 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
             except BaseException:
                 _porzuc_cofniecie(repo)
                 raise
-            wdrozenie = _wdroz_po_zmianie(repo, sciezki) if wdrozyc else None
+            wynik_wdrozenia = _wdroz_po_zmianie(repo, sciezki) if wdrozyc else None
         return {"status": "cofnieto", "zapisano": True, "rewizja": rewizja, "cofnieta": skrot, "galaz": galaz, "pliki": sciezki, "ryzyka": ryzyka,
-                "testy": wynik_testow, "wdrozenie": wdrozenie}
+                "testy": wynik_testow, "wdrozenie": wynik_wdrozenia}
 
 
 # --- wdrożenie i testy na żądanie -----------------------------------------------------------------------------------
@@ -493,9 +494,9 @@ def wdroz(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, An
         repo = _otworz(stos, konfiguracja)
         if tryb == "wdroz":
             with git.blokada(repo):
-                wynik = wdrozenie_konfiguracji.wdroz(repo.korzen, katalog, tryb, obszary)
+                wynik = wdrozenie.wdroz(repo.korzen, katalog, tryb, obszary)
         else:
-            wynik = wdrozenie_konfiguracji.wdroz(repo.korzen, katalog, tryb, obszary)
+            wynik = wdrozenie.wdroz(repo.korzen, katalog, tryb, obszary)
         wynik["niezatwierdzone"] = len(git.zmiany_robocze(repo))
         return wynik
 
@@ -503,7 +504,7 @@ def wdroz(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, An
 def testy(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any]:
     with contextlib.ExitStack() as stos:
         repo = _otworz(stos, konfiguracja)
-        return wdrozenie_konfiguracji.testy(repo.korzen, parametry.get("katalog"), parametry.get("nazwy"))
+        return wdrozenie.testy(repo.korzen, parametry.get("katalog"), parametry.get("nazwy"))
 
 
 def wykonawca(dalej: Callable[..., dict[str, Any] | None], konfiguracja: Konfiguracja) -> Callable[..., dict[str, Any] | None]:

@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from .eksplorator import BladPliku
+from ...eksplorator import BladPliku
 
 LIMIT_WDROZENIA_S = 900
 LIMIT_TESTOW_S = 900
