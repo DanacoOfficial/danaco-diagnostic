@@ -1,66 +1,98 @@
-"""Złożenie stanu serwera (kontrakt, rozdz. 4.2) i stanu zbiorczego obu serwerów (rozdz. 4.1)."""
+"""Złożenie stanu serwera (`dokumentacja/kontrakt-api.md › Stan serwera`; kształt zamrożony w `testy/kontraktowe/kontrakt/stan-ksztalt.json`)
+i stanu zbiorczego wszystkich serwerów (`GET /api/stan`)."""
 
 import time
 from typing import Any
 
-from .. import WERSJA_KONTRAKTU, config_raport, system, wersja_programu
-from . import aktualizacje, alarmy, kontenery, kontrole_zewnetrzne, kopie, kosz, maszyny, porzadek, procesy, sesje, siec, uslugi, zadania, zdrowie_dyskow
+from .. import WERSJA_KONTRAKTU, wersja_programu
 from ..kontekst import Kontekst, bezpiecznie, czas_lokalny, iso, niedostepne
 from ..sasiedzi import StanSasiada
-from .trend import KROK_S, Trend
 from ..ustawienia import Ustawienia
+from . import POLA_ZASOBOW, SEKCJE, Sekcja, alarmy, kontenery, porzadek, sesje
+from .trend import KROK_S, Trend
+
+# Listy procesów z sekcji `procesy`, które trafiają do sekcji `procesor` i `pamiec` (nazwa w sekcji procesów → pole w stanie).
+LISTY_PROCESORA = {"najwiecej_cpu": "najwiecej"}
+LISTY_PAMIECI = {"grupy": "grupy", "najwieksze": "najwieksze", "najwieksze_swap": "najwieksze_swap"}
+
 
 def _po[T](k: Kontekst, sekcja: T) -> T:
-    """Oddaje sekcję i zgłasza postęp zbierania (patrz `Kontekst.postep`)."""
+    """Oddaje sekcję i zgłasza postęp zbierania (patrz `Kontekst.postep`); nazwa zostaje, bo sprawdza ją `test_usluga` (W04)."""
     k.postep()
     return sekcja
 
 
+def zbierz_sekcje(k: Kontekst, sekcja: Sekcja) -> dict[str, Any]:
+    """Jedna sekcja z tablicy `SEKCJE`: przez `bezpiecznie()` (błąd zbieracza daje sekcję `niedostepne`, nie przerwaną próbkę)
+    i ze zgłoszeniem postępu dla watchdoga."""
+    wynik = _po(k, bezpiecznie(sekcja.nazwa, sekcja.powod_niedostepnosci, lambda: sekcja.zbierz(k), sekcja.z_lista))
+    return wynik if wynik is not None else niedostepne(sekcja.powod_niedostepnosci, sekcja.z_lista)
+
+
+def _pola_zasobow(zasoby: dict[str, Any]) -> dict[str, Any]:
+    """Sekcja `zasoby` rozłożona na pola stanu; gdy cały zbieracz zawiódł, procesor, pamięć i dyski są osobno `niedostepne`."""
+    pola: dict[str, Any] = {}
+    for pole in POLA_ZASOBOW:
+        if pole in zasoby:
+            pola[pole] = zasoby[pole]
+        elif pole == "dyski":
+            pola[pole] = niedostepne(zasoby.get("powod") or "Nie udało się odczytać listy dysków.", z_lista=True)
+        elif pole in ("procesor", "pamiec"):
+            pola[pole] = niedostepne(zasoby.get("powod") or f"Nie udało się odczytać sekcji {pole}.")
+        else:
+            pola[pole] = None
+    return pola
+
+
+def _dolacz_procesy(k: Kontekst, procesor: dict[str, Any], pamiec: dict[str, Any], wynik_procesow: dict[str, Any]) -> None:
+    """Listy procesów (najwięcej procesora, grupy pamięci, największe) trafiają do sekcji procesora i pamięci; bez sekcji procesów są puste."""
+    niedostepna = wynik_procesow.get("dostepne") is False
+    if procesor.get("dostepne") is not False:
+        for zrodlo, pole in LISTY_PROCESORA.items():
+            procesor[pole] = [] if niedostepna else wynik_procesow[zrodlo]
+    if pamiec.get("dostepne") is not False:
+        for zrodlo, pole in LISTY_PAMIECI.items():
+            pamiec[pole] = [] if niedostepna else wynik_procesow[zrodlo]
+        pamiec["swap_procesow_b"] = sum(p.swap_b for p in k.tabela_procesow)
+
+
 def zbierz_serwer(k: Kontekst, trend: Trend | None = None) -> dict[str, Any]:
-    """Pełna próbka lokalnego serwera: wszystkie sekcje kontraktu 4.2 z alarmami i trendem."""
+    """Pełna próbka lokalnego serwera: sekcje z tablicy `SEKCJE` w jej kolejności, potem pola pochodne (listy procesów w procesorze i pamięci,
+    pamięć kontenerów, dysk kosza, porządek procesów), alarmy i trend. Kształt wyniku pilnuje `testy.kontraktowe.test_stan_ksztalt`."""
     poczatek = time.monotonic()
     sesje.podlacz(k)
-    sekcja_kontenerow = _po(k, kontenery.zbierz(k))
-    wynik_procesow = _po(k, bezpiecznie("procesy", "Nie udało się odczytać listy procesów (/proc).", lambda: procesy.zbierz(k)))
-    sekcja_procesow_niedostepna = wynik_procesow.get("dostepne") is False
-    sekcja_uslug = _po(k, uslugi.zbierz(k))
-    if sekcja_kontenerow.get("dostepne"):
-        kontenery.uzupelnij_pamiec(k, sekcja_kontenerow)
-    podstawa = _po(k, system.zbierz(k))
-    procesor, pamiec = podstawa["procesor"], podstawa["pamiec"]
-    if procesor.get("dostepne") is not False:
-        procesor["najwiecej"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwiecej_cpu"]
-    if pamiec.get("dostepne") is not False:
-        pamiec["grupy"] = [] if sekcja_procesow_niedostepna else wynik_procesow["grupy"]
-        pamiec["najwieksze"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwieksze"]
-        pamiec["najwieksze_swap"] = [] if sekcja_procesow_niedostepna else wynik_procesow["najwieksze_swap"]
-        pamiec["swap_procesow_b"] = sum(p.swap_b for p in k.tabela_procesow)
+    zebrane = {sekcja.nazwa: zbierz_sekcje(k, sekcja) for sekcja in SEKCJE}
+    wynik_procesow = zebrane["procesy"]
+    zasoby = _pola_zasobow(zebrane["zasoby"])
+    _dolacz_procesy(k, zasoby["procesor"], zasoby["pamiec"], wynik_procesow)
+    if zebrane["kontenery"].get("dostepne"):
+        kontenery.uzupelnij_pamiec(k, zebrane["kontenery"])
     stan: dict[str, Any] = {
         "serwer": k.ustawienia.serwer,
         "osiagalny": True,
         "zebrano": iso(k.teraz_unix()),
         "czas_zbierania_ms": None,
-        "rozruch": podstawa["rozruch"],
-        "jadro": podstawa["jadro"],
-        "system": podstawa["system"],
+        "rozruch": zasoby["rozruch"],
+        "jadro": zasoby["jadro"],
+        "system": zasoby["system"],
         "wersja_programu": wersja_programu(),
-        "procesor": procesor,
-        "pamiec": pamiec,
-        "dyski": podstawa["dyski"],
-        "uslugi": sekcja_uslug,
-        "kontenery": sekcja_kontenerow,
-        "procesy": wynik_procesow if sekcja_procesow_niedostepna else wynik_procesow["procesy"],
-        "maszyny": _po(k, maszyny.zbierz(k)),
-        "siec": _po(k, siec.zbierz(k)),
-        "sesje": _po(k, sesje.zbierz(k)),
-        "kosz": _po(k, kosz.zbierz(k)),
-        "kopie": _po(k, kopie.zbierz(k)),
-        "strony": k.sekcja_stron() if k.sekcja_stron is not None else niedostepne("Sprawdzanie stron i usług nie jest uruchomione."),
-        "zadania": _po(k, zadania.zbierz(k)),
-        "kontrole": _po(k, kontrole_zewnetrzne.zbierz(k)),
-        "aktualizacje": _po(k, bezpiecznie("aktualizacje", "Nie udało się odczytać stanu aktualizacji systemu.", lambda: aktualizacje.zbierz(k))),
-        "zdrowie_dyskow": _po(k, zdrowie_dyskow.zbierz(k)),
-        "danaco_config": _po(k, bezpiecznie("danaco_config", "Nie udało się ustalić stanu konfiguracji Code CLI.", lambda: config_raport.sekcja_stanu(k))),
+        "procesor": zasoby["procesor"],
+        "pamiec": zasoby["pamiec"],
+        "dyski": zasoby["dyski"],
+        "uslugi": zebrane["uslugi"],
+        "kontenery": zebrane["kontenery"],
+        "procesy": wynik_procesow if wynik_procesow.get("dostepne") is False else wynik_procesow["procesy"],
+        "maszyny": zebrane["maszyny"],
+        "siec": zebrane["siec"],
+        "sesje": zebrane["sesje"],
+        "kosz": zebrane["kosz"],
+        "kopie": zebrane["kopie"],
+        "strony": zebrane["strony"],
+        "zadania": zebrane["zadania"],
+        "kontrole": zebrane["kontrole"],
+        "aktualizacje": zebrane["aktualizacje"],
+        "zdrowie_dyskow": zebrane["zdrowie_dyskow"],
+        "danaco_config": zebrane["danaco_config"],
     }
     sekcja_kosza = stan["kosz"]
     if isinstance(sekcja_kosza, dict) and sekcja_kosza.get("dostepne") is not False:
