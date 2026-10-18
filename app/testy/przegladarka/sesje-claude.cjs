@@ -132,7 +132,7 @@ async function scenariuszListy(przegladarka) {
   const statystyka = await tekst(strona.locator(".statystyki-statystyka", { hasText: "Zapisane na dysku" }));
   wynik("lista: statystyka sesji zapisanych", statystyka.includes(String(liczbaZapisanych)), statystyka);
   const konta = await tekst(strona.locator("#tabela-katalogi-sesji"));
-  wynik("lista: zapisane sesje według kont z odczytu", /admin/.test(konta) && /działające/i.test(konta), konta);
+  wynik("lista: zapisane sesje według kont z odczytu", /danaco-diagnostic-agent/.test(konta) && /działające/i.test(konta), konta);
 
   await filtr(strona, "Stan sesji", /^Zapisane/).click();
   const stany = await wiersze(strona).allInnerTexts();
