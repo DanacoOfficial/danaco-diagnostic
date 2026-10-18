@@ -2,7 +2,7 @@
 
 Plik `rozmowy.json` leży w katalogu danych asystenta (obok `konfiguracja/`, gdzie Code CLI trzyma sesje), więc rozmowa przetrwa wydanie
 i restart serwera. Plik ma prawa 0600 (tylko konto usługi); treść wiadomości jest już zamaskowana tak jak wszystko, co asystent oddaje stronie.
-Okres przechowywania i liczbę rozmów ustawia właściciel (`asystent_ustawienia`); usunięcie rozmowy usuwa też jej sesję Code CLI.
+Okres przechowywania i liczbę rozmów ustawia właściciel (`ustawienia`); usunięcie rozmowy usuwa też jej sesję Code CLI.
 """
 
 import json
@@ -23,7 +23,7 @@ PLIK_ROZMOW = "rozmowy.json"
 WIEK_ROZMOWY_S = 30 * 24 * 3600
 MAKS_WIADOMOSCI_W_ROZMOWIE = 200
 MAKS_PIERWSZEGO_PYTANIA = 140
-# Identyfikatory rozmowy (`secrets.token_hex(8)`) i sesji Code CLI (UUID); jedyne definicje — importują je `asystent` i `asystent_zalaczniki`.
+# Identyfikatory rozmowy (`secrets.token_hex(8)`) i sesji Code CLI (UUID); jedyne definicje — importują je `usluga` i `zalaczniki`.
 # Koniec wzorca to `\Z`, nie `$`: `$` dopasowuje się przed końcowym znakiem nowego wiersza, więc `match` przepuszczałby „…\n”.
 WZOR_ROZMOWY = re.compile(r"^[0-9a-f]{16}\Z")
 WZOR_SESJI = re.compile(r"^[0-9a-f-]{36}\Z")
