@@ -2,8 +2,8 @@
 # Test od początku do końca wersji programu (staging): usługa próbna z katalogu wersji (root, osobny port i katalog
 # roboczy) + scenariusz Playwright na prawdziwych serwerach. Na pozostałych serwerach testowana wersja działa z kopii
 # w /tmp (z ustawieniami tamtego serwera uzupełnionymi o pola nowej wersji), więc cały test sprawdza nowy kod.
-# Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia konto admin z sudo; katalog roboczy, kopie na
-# serwerach i jednostka systemd są usuwane na końcu.
+# Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia je konto właściciela (danaco-official) z sudo bez hasła
+# (wymagania: README.md w tym katalogu); katalog roboczy, kopie na serwerach i jednostka systemd są usuwane na końcu.
 # Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
 # DANACO_E2E_SCENARIUSZ=<plik.cjs> uruchamia własny scenariusz zamiast scenariusz.cjs (te same argumenty; dowody i pomiary kontem próbnym
 # z pliku <katalog-roboczy>/konto-probne — klucz roli „dowody”, tylko odczyt, ważny do końca usługi próbnej, najwyżej 24 h).
@@ -14,9 +14,10 @@ set -euo pipefail
 ZAINSTALOWANA=/$(hostname -s)/danaco-services/danaco-diagnostic/app
 [ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/$(hostname -s)/danaco-diagnostic/app
 [ -d "$ZAINSTALOWANA" ] || ZAINSTALOWANA=/danaco-services/danaco-diagnostic/app
-# Żywe ustawienia serwera (root): katalog sekretów pod katalogiem głównym albo /etc/danaco/danaco-diagnostic.
+# Żywe ustawienia serwera (root): `ustawienia.json` (pierwszeństwo) albo `settings.json`, w katalogu sekretów albo — na serwerze bez niego —
+# w /etc/danaco/danaco-diagnostic (ta sama reguła co w `dodawanie_serwerow.py`; decyzja D-11).
 # shellcheck disable=SC2016  # wykonuje powłoka roota danego serwera
-WYBOR_USTAWIEN='u=/etc/danaco/secrets/danaco-diagnostic/settings.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json'
+WYBOR_USTAWIEN='u=/etc/danaco/secrets/danaco-diagnostic/ustawienia.json; [ -e "$u" ] || u=/etc/danaco/secrets/danaco-diagnostic/settings.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; [ -e "$u" ] || u=/etc/danaco/danaco-diagnostic/settings.json'
 APLIKACJA=${DANACO_E2E_APLIKACJA:-$ZAINSTALOWANA}
 # Wartości startowe jadą do drugiego serwera razem z app/ (w programie zainstalowanym są w app/diagnostic-config/).
 KOPIOWANE=(app)
