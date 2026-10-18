@@ -168,6 +168,17 @@ class WalidacjaPanelu(Podstawa):
         o = self.ocena(rules=[regula(action={"type": "block", "timeout_s": 13})])
         self.assertIn("przekracza limit hooka", self.komunikaty(o))
 
+    def test_rejestracje_czytaja_dotychczasowa_nazwe_programu_hooka(self) -> None:
+        """Polityka na serwerach ma dziś `danaco-praca-hook`, a planowana nazwa to `danaco-work-hook`: oba brzmienia rejestrują zdarzenia (D-25)."""
+        plik = self.korzen / "danaco-code-cli-config/managed/danaco-server/managed-settings.json"
+        plik.write_text(json.dumps(MANAGED).replace("danaco-work-hook", "danaco-praca-hook"), encoding="utf-8")
+        self.assertEqual(config_hooks.registrations(self.u), {"PreToolUse": 15, "Stop": 15})
+        o = self.ocena(rules=[REGULA])
+        self.assertEqual((o["ostrzezenia"], o["potrzeby"]), ([], {"events": {}}))
+        plik.write_text(json.dumps(MANAGED).replace("danaco-work-hook", "inny-hook"), encoding="utf-8")
+        self.assertEqual(config_hooks.registrations(self.u), {})
+        self.assertTrue(any("nie jest zarejestrowane" in w for w in self.ocena(rules=[REGULA])["ostrzezenia"]))
+
     def test_zdarzenie_niezarejestrowane_daje_ostrzezenie_i_plik_potrzeb(self) -> None:
         o = self.ocena(rules=[regula(event="PostToolUse", action={"type": "log", "timeout_s": 9})])
         self.assertEqual(o["bledy"], [])

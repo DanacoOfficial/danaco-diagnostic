@@ -55,6 +55,19 @@ class TestZainstalowanych(unittest.TestCase):
         self.assertEqual([h["program"] for h in miejsca["lex/wlasne"]["hooki"]], ["inny-hook"])
         self.assertIn("spoza słownika", miejsca["lex/wlasne"]["hooki"][0]["opis"])
 
+    def test_dotychczasowe_nazwy_programow_maja_opis_i_pominiecie(self) -> None:
+        """Serwery mają dziś `danaco-straze-hook`, `danaco-jezyk-hook`…: opis i pomijanie działają jak dla nazw planowanych (D-25), a nazwa programu zostaje z polityki."""
+        korzen = Path(self._katalog.name)
+        polityka = json.loads(json.dumps(POLITYKA).replace("danaco-guard-hook", "danaco-straze-hook").replace("danaco-language-hook", "danaco-jezyk-hook"))
+        zapisz(korzen / "danaco-code-cli-config/managed/danaco-server/managed-settings.json", polityka)
+        serwer = hz.zainstalowane(self.u)["serwery"]["danaco-server"]
+        self.assertEqual([h["program"] for h in serwer["polityka"]], ["danaco-straze-hook", "danaco-secrets-hook", "danaco-jezyk-hook"])
+        self.assertIn("Straż serwera", serwer["polityka"][0]["opis"])
+        terminal = {h["program"]: h for h in {m["id"]: m for m in serwer["miejsca"]}["official/admin-terminal"]["hooki"]}
+        self.assertEqual(terminal["danaco-jezyk-hook"]["pominiety"], "pelny")  # `hooki.json` miejsca pomija `danaco-language-hook`
+        self.assertEqual((hz.kanoniczna_nazwa_programu("danaco-praca-hook"), hz.kanoniczna_nazwa_programu("inny-hook")), ("danaco-work-hook", "inny-hook"))
+        self.assertTrue(hz.ten_sam_program("danaco-sesja-hook", "danaco-session-hook"))
+
     def test_miejsce_tylko_na_jednym_serwerze_i_brak_polityki_drugiego(self) -> None:
         nexus = hz.zainstalowane(self.u)["serwery"]["danaco-nexus"]
         self.assertEqual(nexus["polityka"], [])

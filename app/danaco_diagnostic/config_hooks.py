@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config_zakres as z
-from . import hook_engine, ustawienia as ust
+from . import config_hooki_zainstalowane, hook_engine, ustawienia as ust
 from .config_git import git
 from .kontekst import Kontekst, iso
 from .repozytorium_konfiguracji import WZORZEC_SEKRETU
@@ -53,7 +53,8 @@ ZDARZENIA_REZERWOWE = (
     "ElicitationResult",
 )
 ZNACZNIK_ZDARZEN = "__GENERATED_FROM_hooki-zdarzenia.tsv__"
-HOOK_SILNIKA = "danaco-work-hook"
+# Program hooka, który ocenia reguły z edytora (planowana nazwa; dotychczasową `danaco-praca-hook` rozpoznaje słownik w `config_hooki_zainstalowane`).
+POLECENIE_HOOKA = "danaco-work-hook"
 ETYKIETY_AKCJI = {"block": "Zablokuj", "allow": "Zezwól", "ask": "Zapytaj", "add_context": "Dołącz kontekst", "run": "Uruchom polecenie", "notify": "Powiadom", "log": "Zapisz w dzienniku"}
 AKCJE_WSZYSTKIE = tuple(ETYKIETY_AKCJI)
 
@@ -117,7 +118,8 @@ def schema(u: Ustawienia) -> dict[str, Any]:
 
 
 def registrations(u: Ustawienia) -> dict[str, int]:
-    """Zdarzenia, dla których polityka zarządzana tego serwera rejestruje hook `danaco-work-hook`, z najkrótszym limitem czasu (sekundy)."""
+    """Zdarzenia, dla których polityka zarządzana tego serwera rejestruje program reguł (`danaco-work-hook` albo dotychczasowy `danaco-praca-hook`),
+    z najkrótszym limitem czasu (sekundy)."""
     plik = u.danaco_config.korzen / "danaco-code-cli-config" / "managed" / u.serwer / "managed-settings.json"
     try:
         hooki = json.loads(plik.read_text(encoding="utf-8")).get("hooks", {})
@@ -127,7 +129,7 @@ def registrations(u: Ustawienia) -> dict[str, int]:
     for zdarzenie, wpisy in hooki.items() if isinstance(hooki, dict) else ():
         for wpis in wpisy if isinstance(wpisy, list) else ():
             for hook in wpis.get("hooks", []) if isinstance(wpis, dict) else ():
-                if isinstance(hook, dict) and HOOK_SILNIKA in str(hook.get("command", "")):
+                if isinstance(hook, dict) and config_hooki_zainstalowane.ten_sam_program(config_hooki_zainstalowane.program(hook.get("command")), POLECENIE_HOOKA):
                     limit = hook.get("timeout")
                     wynik[zdarzenie] = min(wynik.get(zdarzenie, 10**6), limit) if isinstance(limit, int) and limit > 0 else wynik.get(zdarzenie, DOMYSLNY_CZAS_HOOKA_S)
     return wynik
@@ -285,7 +287,7 @@ def _sprawdz_reguly(dokument: dict[str, Any], rejestracje: dict[str, int]) -> tu
             for powod in protected_targets(regula):
                 blad("pattern", powod)
         if regula.get("state") == "enabled" and isinstance(zdarzenie, str) and zdarzenie not in rejestracje:
-            ostrzezenia.append(f"Reguła {rid or i}: zdarzenie {zdarzenie} nie jest zarejestrowane dla {HOOK_SILNIKA} na tym serwerze; plik potrzeb poprosi o rejestrację.")
+            ostrzezenia.append(f"Reguła {rid or i}: zdarzenie {zdarzenie} nie jest zarejestrowane dla {POLECENIE_HOOKA} na tym serwerze; plik potrzeb poprosi o rejestrację.")
     return bledy, ostrzezenia
 
 

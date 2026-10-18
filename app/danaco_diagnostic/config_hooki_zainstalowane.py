@@ -30,6 +30,29 @@ MAKS_BAJTOW_PLIKU = 64 * 1024 * 1024
 PAMIEC_S = 300.0
 ZNACZNIK = b'"hook_'
 
+# Nazwy programów hooków w `/usr/local/sbin`: planowana (plan zmiany nazw hooków) i dotychczasowa, która działa dziś na serwerach (`danaco-praca-hook`,
+# `danaco-straze-hook`, …). Panel czyta oba brzmienia (decyzja D-25), tak jak `etapy_code_cli` czyta obie nazwy etapu; słownik znika po zmianie nazw na serwerach.
+NAZWY_PROGRAMOW_HOOKOW = {
+    "danaco-work-hook": ("danaco-work-hook", "danaco-praca-hook"),
+    "danaco-guard-hook": ("danaco-guard-hook", "danaco-straze-hook"),
+    "danaco-session-hook": ("danaco-session-hook", "danaco-sesja-hook"),
+    "danaco-language-hook": ("danaco-language-hook", "danaco-jezyk-hook"),
+    "danaco-post-write-hook": ("danaco-post-write-hook", "danaco-po-zapisie-hook"),
+    "danaco-single-test-hook": ("danaco-single-test-hook", "danaco-jednokrotne-testy-hook"),
+}
+_NAZWY_KANONICZNE = {nazwa: planowana for planowana, nazwy in NAZWY_PROGRAMOW_HOOKOW.items() for nazwa in nazwy}
+
+
+def kanoniczna_nazwa_programu(nazwa: Any) -> str:
+    """Planowana nazwa programu hooka dla nazwy z danych (dawnej albo planowanej); nazwa spoza słownika wraca bez zmian."""
+    return _NAZWY_KANONICZNE.get(str(nazwa or ""), str(nazwa or ""))
+
+
+def ten_sam_program(nazwa: Any, inna: Any) -> bool:
+    """Czy dwie nazwy programów hooków (w dowolnym brzmieniu) wskazują ten sam program."""
+    return kanoniczna_nazwa_programu(nazwa) == kanoniczna_nazwa_programu(inna)
+
+
 OPISY_PROGRAMOW = {
     "danaco-guard-hook": "Straż serwera: odrzuca polecenia i prompty niezgodne z zasadami (kasowanie poza koszem, sekrety, konfiguracja bez hasła).",
     "danaco-work-hook": "Tryb pracy: pilnuje zleceń, zgłoszeń do sesji głównej i czuwania; ocenia narzędzia i prompt według trybu pracy.",
@@ -68,7 +91,7 @@ def _hook(zdarzenie: str, matcher: Any, polecenie: str, limit: Any, zrodlo: str)
     nazwa = program(polecenie)
     return {"zdarzenie": zdarzenie, "zdarzenie_opis": NAZWY_ZDARZEN.get(zdarzenie, zdarzenie), "matcher": matcher if isinstance(matcher, str) else "",
             "polecenie": polecenie, "program": nazwa, "limit_s": limit if isinstance(limit, (int, float)) else None, "zrodlo": zrodlo,
-            "opis": OPISY_PROGRAMOW.get(nazwa, "Hook spoza słownika opisów panelu.")}
+            "opis": OPISY_PROGRAMOW.get(kanoniczna_nazwa_programu(nazwa), "Hook spoza słownika opisów panelu.")}
 
 
 def _dodatkowe(hooki: dict[str, Any]) -> list[dict[str, Any]]:
@@ -81,10 +104,10 @@ def _dodatkowe(hooki: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _pomijany(hook: dict[str, Any], pomijane: list[str]) -> str | None:
-    """`pelny`, gdy program jest pominięty w całości, `czesciowy` przy wpisie `program:zasada`, inaczej `None`."""
+    """`pelny`, gdy program jest pominięty w całości, `czesciowy` przy wpisie `program:zasada`, inaczej `None`; nazwa programu w dowolnym brzmieniu."""
     for wpis in pomijane:
         nazwa, _, zasada = wpis.partition(":")
-        if nazwa == hook["program"]:
+        if ten_sam_program(nazwa, hook["program"]):
             return "czesciowy" if zasada else "pelny"
     return None
 
