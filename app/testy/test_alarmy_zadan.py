@@ -76,7 +76,7 @@ class TestAlarmowZadan(PodstawaZadan):
     def test_timer_z_awaria_to_ostrzezenie(self) -> None:
         wynik = self.alarmy(zadanie("danaco-x.timer", wlaczone=False, timer_awaria=True))
         self.assertEqual([(a["poziom"], a["id"]) for a in wynik], [("ostrzezenie", "zadanie:danaco-x.timer:timer:ostrzezenie")])
-        self.assertIn("przestał działać", wynik[0]["tekst"])
+        self.assertIn("Harmonogram zadania danaco-x nie działa", wynik[0]["tekst"])
 
     def test_sekcja_niedostepna_albo_brakujaca_nie_daje_alarmow(self) -> None:
         stan = stan_zdrowy()

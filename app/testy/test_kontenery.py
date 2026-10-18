@@ -104,19 +104,27 @@ class TestKontenerow(PrzypadekZKatalogiem):
         self.assertIsNone(po_nazwie["nexus-postgres-1"]["pamiec_b"])
         self.assertIsNone(po_nazwie["nexus-migrate-1"]["pamiec_b"])
 
-    def test_brak_gniazda(self) -> None:
-        sekcja = kontenery.zbierz(self.kontekst(), str(self.katalog / "nie-ma.sock"))
-        self.assertIs(sekcja["dostepne"], False)
-        self.assertEqual(sekcja["lista"], [])
-        self.assertIn("Docker", sekcja["powod"])
+    def test_brak_gniazda_to_serwer_bez_dockera_a_nie_brak_danych(self) -> None:
+        """Serwer bez Dockera: sekcja dostępna z pustą listą i uwagą dla strony, bez „brak danych: kontenery” na pulpicie (A08-05)."""
+        k = self.kontekst()
+        k.nazwy_kontenerow = {"stare": "nexus-minio-1"}
+        sekcja = kontenery.zbierz(k, str(self.katalog / "nie-ma.sock"))
+        self.assertEqual(sekcja, {"dostepne": True, "powod": None, "lista": [], "uwaga": "Docker nie jest uruchomiony na tym serwerze (brak gniazda)."})
+        self.assertEqual(k.nazwy_kontenerow, {})
 
-    def test_gniazdo_bez_serwera(self) -> None:
+    def test_gniazdo_bez_serwera_to_awaria_dockera(self) -> None:
         martwe = self.katalog / "martwe.sock"
         gniazdo = socket.socket(socket.AF_UNIX)
         gniazdo.bind(str(martwe))
         gniazdo.close()
         sekcja = kontenery.zbierz(self.kontekst(), str(martwe))
         self.assertIs(sekcja["dostepne"], False)
+        self.assertEqual(sekcja["lista"], [])
+        self.assertNotIn("uwaga", sekcja)
+        self.assertIn("Docker", sekcja["powod"])
+
+    def test_dawna_nazwa_polaczenia_jest_aliasem(self) -> None:
+        self.assertIs(kontenery._PolaczenieUnixowe, kontenery.PolaczenieUnixowe)
 
 
     def test_porty_polityka_blad_i_polecenie(self) -> None:

@@ -34,8 +34,8 @@ function zaznaczanieAlarmow(serwer, elementy) {
   return zaznaczanie(serwer + "|zh-alarmy", {
     etykieta: "alarmy", elementy,
     akcje: CZASY_WYCISZENIA_ALARMU.map((c) => ({
-      id: "wycisz-" + c.na, tekst: "Wycisz: " + c.tekst, rownolegle: 4, tytul: "Wyciszyć zaznaczone alarmy?", przycisk: "Wycisz na " + c.opis, pytanie: "Wyciszenie alarmów na " + c.opis,
-      opis: "Wycisza zaznaczone alarmy na " + c.opis + ": zostają na liście, ale bez e-maili i powiadomień.", ryzyko: "srednie",
+      id: "wycisz-" + c.na, tekst: "Wycisz: " + c.tekst, rownolegle: 4, tytul: "Wyciszyć zaznaczone alarmy?", przycisk: "Wycisz " + c.okres, pytanie: "Wyciszenie alarmów " + c.okres,
+      opis: "Wycisza zaznaczone alarmy " + c.okres + ": zostają na liście, ale bez e-maili i powiadomień.", ryzyko: "srednie",
       coSieStanie: ["Alarmy zostaną na liście z dopiskiem „wyciszony”.", "Do końca wyciszenia diagnostyka nie wyśle o nich e-maila ani powiadomienia na telefon."],
       cofniecie: "Tak: „Zdejmij wyciszenie”, a samo wygasa o podanej godzinie.",
       wykonaj: (el) => wykonajNaprawe(serwer, "wycisz-alarm", { alarm: el.dane.id, na: c.na }),

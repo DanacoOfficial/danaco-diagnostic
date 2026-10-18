@@ -19,10 +19,16 @@ export function ocenaPamieci(m) {
   return stopien((m.dostepne_b / m.razem_b) * 100, progi().pamiec_dostepna_proc, true);
 }
 
+/* Ruch wymiany to suma stron wczytywanych i zapisywanych na sekundę — tak samo liczy ją alarm „wymiana” w zapleczu (`alarmy.py`), więc ocena kafelka,
+   zdanie o pamięci zapasowej i statystyka mówią to samo (A08-04). */
+export function ruchWymiany(m) {
+  return liczbaLub(m.wymiana_we_na_s, 0) + liczbaLub(m.wymiana_wy_na_s, 0);
+}
+
 export function ocenaSwapu(st) {
   const m = st.pamiec;
   if (!m || typeof m !== "object" || !(m.swap_razem_b > 0)) return null;
-  return gorszy(stopien((liczbaLub(m.swap_uzyte_b, 0) / m.swap_razem_b) * 100, progi().swap_proc), stopien(Math.max(liczbaLub(m.wymiana_we_na_s, 0), liczbaLub(m.wymiana_wy_na_s, 0)), progi().wymiana_strony_na_s));
+  return gorszy(stopien((liczbaLub(m.swap_uzyte_b, 0) / m.swap_razem_b) * 100, progi().swap_proc), stopien(ruchWymiany(m), progi().wymiana_strony_na_s));
 }
 
 export function grupyPamieci(st) {
@@ -36,7 +42,7 @@ export function ocenaObszaruPamiec(ctx) {
   const doSprawdzenia = grupyPamieci(ctx.st).filter((g) => g.uwaga).length;
   return {
     poziom: poziom === "ok" && doSprawdzenia ? "uwaga" : poziom,
-    fakt: (bajty(m.dostepne_b) || "—") + " dostępne z " + (bajty(m.razem_b) || "—") + (liczbaLub(m.swap_razem_b, 0) > 0 ? ", swap " + (bajty(m.swap_uzyte_b) || "—") : ""),
+    fakt: (bajty(m.dostepne_b) || "—") + " dostępne z " + (bajty(m.razem_b) || "—") + (liczbaLub(m.swap_razem_b, 0) > 0 ? ", w pamięci zapasowej " + (bajty(m.swap_uzyte_b) || "—") : ""),
     znacznik: doSprawdzenia ? { tekst: String(doSprawdzenia), poziom: poziom === "krytyczne" ? "krytyczne" : "uwaga", etykieta: ilosc(doSprawdzenia, "grupa do sprawdzenia", "grupy do sprawdzenia", "grup do sprawdzenia") }
       : (poziom === "ok" ? null : { tekst: "!", poziom, etykieta: ETYKIETY_OCENY_OBSZARU[poziom] }),
   };
@@ -46,7 +52,7 @@ function zdanieSwapu(m) {
   const pr = progi();
   const razem = liczbaLub(m.swap_razem_b, 0);
   const uzyte = liczbaLub(m.swap_uzyte_b, 0);
-  const ruch = Math.max(liczbaLub(m.wymiana_we_na_s, 0), liczbaLub(m.wymiana_wy_na_s, 0));
+  const ruch = ruchWymiany(m);
   if (razem <= 0) return "Ten serwer nie ma pamięci zapasowej na dysku (swap).";
   if ((stopien(ruch, pr.wymiana_strony_na_s) || "ok") !== "ok") return "System bez przerwy przenosi dane między pamięcią a dyskiem, przez co serwer zwalnia. Brakuje pamięci RAM.";
   if ((stopien((uzyte / razem) * 100, pr.swap_proc) || "ok") !== "ok") return "Pamięć zapasowa jest mocno zajęta, ale system teraz prawie z niej nie korzysta. To nie bieżący problem, tylko ślad wcześniejszego braku pamięci RAM.";
@@ -56,23 +62,33 @@ function zdanieSwapu(m) {
 
 const ZDANIA_PAMIECI = { ok: "Pamięci wystarczy.", uwaga: "Pamięci robi się mało: serwer zacznie zwalniać.", krytyczne: "Pamięci prawie nie ma: system może zacząć zamykać programy." };
 
+/* Trzy odcinki paska sumują się do całej pamięci: zajęta przez programy (`uzyte_b` = razem − dostępna), do odzyskania (dostępna − wolna, czyli pamięć podręczna,
+   którą system odda programom) i wolna. Pamięć podręczna liczona osobno (`podreczna_b`) zachodzi na „dostępną”, więc jako odcinek przekraczałaby 100 % (A08-13). */
+export function doOdzyskania(m) {
+  const razem = liczbaLub(m.razem_b, 0);
+  if (!(razem > 0) || !Number.isFinite(m.uzyte_b) || !Number.isFinite(m.wolne_b)) return null;
+  return Math.max(0, razem - m.uzyte_b - m.wolne_b);
+}
+
 function pasekPamieci(m) {
   const razem = liczbaLub(m.razem_b, 0);
+  const odzyskiwalna = doOdzyskania(m);
   const udzial = (v) => (razem > 0 && Number.isFinite(v) ? zakres((v / razem) * 100, 0, 100) : 0);
   return h("div", { klasa: "blok", klucz: "pasek-pamieci" },
-    h("span", { klasa: "pamiec-pasek", rola: "img", etykieta: "Podział pamięci: programy " + (bajty(m.uzyte_b) || "brak danych") + ", podręczna " + (bajty(m.podreczna_b) || "brak danych") + ", wolna " + (bajty(m.wolne_b) || "brak danych") },
+    h("span", { klasa: "pamiec-pasek", rola: "img", etykieta: "Podział pamięci: zajęta przez programy " + (bajty(m.uzyte_b) || "brak danych") + ", do odzyskania " + (bajty(odzyskiwalna) || "brak danych") + ", wolna " + (bajty(m.wolne_b) || "brak danych") },
       s("svg", { viewBox: "0 0 100 10", preserveAspectRatio: "none", "aria-hidden": "true", focusable: "false" },
         s("rect", { class: "miernik-tor pamiec-tor", x: 0, y: 0, width: 100, height: 10 }),
         s("rect", { class: "pamiec-seg-programy", x: 0, y: 0, width: udzial(m.uzyte_b).toFixed(2), height: 10 }),
-        s("rect", { class: "pamiec-seg-podreczna", x: udzial(m.uzyte_b).toFixed(2), y: 0, width: udzial(m.podreczna_b).toFixed(2), height: 10 }))),
+        s("rect", { class: "pamiec-seg-podreczna", x: udzial(m.uzyte_b).toFixed(2), y: 0, width: udzial(odzyskiwalna).toFixed(2), height: 10 }))),
     h("div", { klasa: "pamiec-legenda", "data-przegladanie": "", klucz: "legenda-pamieci" },
-      h("span", { opis: OPISY.zasoby.ramProgramy, klucz: "l1" }, h("i", { klasa: "pamiec-probka-programy" }), "Programy " + (bajty(m.uzyte_b) || "—")),
-      h("span", { opis: OPISY.zasoby.ramPodreczna, klucz: "l2" }, h("i", { klasa: "pamiec-probka-podreczna" }), "Podręczna " + (bajty(m.podreczna_b) || "—")),
+      h("span", { opis: OPISY.zasoby.ramProgramy, klucz: "l1" }, h("i", { klasa: "pamiec-probka-programy" }), "Zajęta przez programy " + (bajty(m.uzyte_b) || "—")),
+      h("span", { opis: OPISY.zasoby.ramPodreczna, klucz: "l2" }, h("i", { klasa: "pamiec-probka-podreczna" }), "Do odzyskania " + (bajty(odzyskiwalna) || "—")),
       h("span", { opis: OPISY.zasoby.ramWolna, klucz: "l3" }, h("i", { klasa: "pamiec-probka-wolna" }), "Wolna " + (bajty(m.wolne_b) || "—"))),
     h("p", { klasa: "blok-opis" }, (ZDANIA_PAMIECI[ocenaPamieci(m) || "ok"]) + " " + zdanieSwapu(m)));
 }
 
 export const PODWIDOKI_PAMIECI_NAZWY = { grupy: "Grupy", procesy: "Największe procesy", swap: "Pamięć zapasowa (swap)" };
+const OPIS_JEDNOSTKI_WYMIANY = "Jednostka „stron/s” to strony pamięci (po 4 KiB) na sekundę.";
 
 export function trescPamiec(ctx, podwidok) {
   const st = ctx.st;
@@ -81,7 +97,7 @@ export function trescPamiec(ctx, podwidok) {
   if (brak || !m || typeof m !== "object") return { statystyki: [], tresc: [brak || komunikat("uwaga", "Brak danych o pamięci.")] };
   const razem = liczbaLub(m.razem_b, 0);
   const swapRazem = liczbaLub(m.swap_razem_b, 0);
-  const ruch = liczbaLub(m.wymiana_we_na_s, 0) + liczbaLub(m.wymiana_wy_na_s, 0);
+  const ruch = ruchWymiany(m);
   const czDost = bajtyCzesci(m.dostepne_b);
   const czSwap = bajtyCzesci(m.swap_uzyte_b);
   const pozDost = ocenaPamieci(m) || "ok";
@@ -90,9 +106,9 @@ export function trescPamiec(ctx, podwidok) {
     { etykieta: "Zajęta przez programy", wartosc: bajty(m.uzyte_b), opis: OPISY.zasoby.ramProgramy, slowna: true },
     { etykieta: "Pamięć podręczna", wartosc: bajty(m.podreczna_b), opis: OPISY.zasoby.ramPodreczna, slowna: true },
     swapRazem > 0
-      ? { etykieta: "Swap zajęty", wartosc: czSwap && czSwap.wartosc, jednostka: czSwap && czSwap.jednostka, kontekst: "z " + bajty(swapRazem), opis: OPISY.zasoby.swapZajety }
-      : { etykieta: "Swap", wartosc: "Brak", slowna: true, opis: "Ten serwer nie ma pamięci zapasowej na dysku (swap)." },
-    { etykieta: "Przenoszenie do swapu", wartosc: liczba(ruch, 0), jednostka: "stron/s", kontekst: ruch > 0 ? "ok. " + bajty(ruch * ROZMIAR_STRONY_B) + "/s" : null, opis: OPISY.zasoby.wymiana },
+      ? { etykieta: "Pamięć zapasowa zajęta", wartosc: czSwap && czSwap.wartosc, jednostka: czSwap && czSwap.jednostka, kontekst: "z " + bajty(swapRazem), opis: OPISY.zasoby.swapZajety }
+      : { etykieta: "Pamięć zapasowa", wartosc: "Brak", slowna: true, opis: "Ten serwer nie ma pamięci zapasowej na dysku (swap)." },
+    { etykieta: "Przenoszenie do pamięci zapasowej", wartosc: liczba(ruch, 0), jednostka: "stron/s", kontekst: ruch > 0 ? "ok. " + bajty(ruch * ROZMIAR_STRONY_B) + "/s" : null, opis: OPISY.zasoby.wymiana + " " + OPIS_JEDNOSTKI_WYMIANY },
     { etykieta: "Programy zamknięte z braku pamięci", wartosc: liczba(m.oom_od_rozruchu, 0), kontekst: "od uruchomienia serwera", opis: OPISY.zasoby.oom },
   ];
   const przelacznik = h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widok pamięci", klucz: "podwidoki" }, PODWIDOKI_PAMIECI.map((p) => h("a", {
@@ -112,7 +128,7 @@ export function trescPamiec(ctx, podwidok) {
           ? [{ id: "proces", naglowek: "Proces", glowna: true }, { id: "swap", naglowek: "Na dysku (swap)", liczba: true, opisRef: "kolumny.procesy.swap" }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 }]
           : [{ id: "proces", naglowek: "Proces", glowna: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true }])
           .concat([
-            { id: "cpu", naglowek: "CPU", liczba: true, priorytet: 3 }, { id: "grupa", naglowek: "Należy do", priorytet: 2, klasa: "tabela-kol-grupa" }, { id: "rola", naglowek: "Rola", priorytet: 2 },
+            { id: "cpu", naglowek: "Procesor", liczba: true, priorytet: 3 }, { id: "grupa", naglowek: "Należy do", priorytet: 2, klasa: "tabela-kol-grupa" }, { id: "rola", naglowek: "Rola", priorytet: 2 },
             { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "uzytkownik", naglowek: "Użytkownik", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ]),
         wiersze: procesy.map((p) => wierszProcesu(p, ctx, idTab, { swap: swapowe })), pusty: "Brak danych o procesach.",

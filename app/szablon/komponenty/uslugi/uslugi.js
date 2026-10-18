@@ -111,10 +111,10 @@ export const DZIALANIA_USLUG = {
   },
   "zatrzymaj-usluge": {
     tekst: "Zatrzymaj", tytul: "Zatrzymać usługę?", etykieta: "Zatrzymaj usługę ",
-    opis: (u) => "Zatrzyma usługę " + u.jednostka + ". Do czasu ręcznego uruchomienia nie będzie działać. Przed potwierdzeniem zobaczysz, co od niej zależy. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "zatrzymaj-usluge").poziom] + ".",
+    opis: (u) => "Zatrzyma usługę " + u.jednostka + ". Do czasu ręcznego uruchomienia nie będzie działać. Przed potwierdzeniem zobaczysz, co od niej zależy. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "zatrzymaj-usluge").poziom] + ". Wymaga potwierdzenia.",
   },
-  "wlacz-usluge-przy-starcie": { tekst: "Włącz przy starcie", tytul: "Włączyć uruchamianie przy starcie serwera?", etykieta: "Włącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " będzie uruchamiać się sama po każdym uruchomieniu serwera. Teraz nic nie zmienia. Ryzyko: niskie." },
-  "wylacz-usluge-przy-starcie": { tekst: "Wyłącz przy starcie", tytul: "Wyłączyć uruchamianie przy starcie serwera?", etykieta: "Wyłącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera. Teraz nic nie zatrzymuje." },
+  "wlacz-usluge-przy-starcie": { tekst: "Włącz przy starcie", tytul: "Włączyć uruchamianie przy starcie serwera?", etykieta: "Włącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " będzie uruchamiać się sama po każdym uruchomieniu serwera. Teraz nic nie zmienia. Ryzyko: niskie. Wymaga potwierdzenia." },
+  "wylacz-usluge-przy-starcie": { tekst: "Wyłącz przy starcie", tytul: "Wyłączyć uruchamianie przy starcie serwera?", etykieta: "Wyłącz przy starcie usługę ", opis: (u) => "Usługa " + u.jednostka + " nie będzie uruchamiać się po uruchomieniu serwera. Teraz nic nie zatrzymuje. Ryzyko: " + ETYKIETY_RYZYKA[ryzykoUslugi(u, "wylacz-usluge-przy-starcie").poziom] + ". Wymaga potwierdzenia." },
 };
 
 // Ikony zwartych przycisków w wierszu listy (tekst zostaje dla czytnika ekranu i w dymku).
@@ -124,7 +124,7 @@ export const KOLEJNOSC_DZIALAN_USLUG = ["uruchom-usluge", "restart-uslugi", "zat
 
 const DZIALANIA_USLUG_NA_LISCIE = ["uruchom-usluge", "restart-uslugi", "zatrzymaj-usluge"];
 
-export const ETYKIETY_PLIKU_USLUGI = { enabled: "tak", "enabled-runtime": "tak (do ponownego uruchomienia serwera)", disabled: "nie", static: "nie (usługa wbudowana)", masked: "nie (usługa zamaskowana)", indirect: "nie (uruchamia ją inna jednostka)", generated: "nie (usługa utworzona przez system)" };
+export const ETYKIETY_PLIKU_USLUGI = { enabled: "tak", "enabled-runtime": "tak (do ponownego uruchomienia serwera)", disabled: "nie", static: "nie (usługa wbudowana)", masked: "nie (usługa zamaskowana)", indirect: "nie (uruchamia ją inny element systemu)", generated: "nie (usługa utworzona przez system)" };
 
 function uslugiGlowne(st) {
   return uslugi(st).filter((u) => !u.dodatkowa);
@@ -175,6 +175,15 @@ function przyciskiUslugiNaLiscie(u, ctx) {
 
 /* ---------- Zaznaczanie hurtowe usług: uruchom, uruchom ponownie, zatrzymaj, włącz i wyłącz przy starcie dla wielu naraz ----------
    Usługi krytyczne i usługa tej strony nie wchodzą w zatrzymanie, restart ani wyłączenie przy starcie hurtem (tylko pojedynczo, z pełnym opisem skutku). */
+/* Gotowe zdania okna hurtowego na akcję (zamiast składania z tytułu pojedynczej akcji, A08-22); o pomijaniu usług krytycznych mówią tylko akcje, które je pomijają. */
+const ZDANIA_HURTOWE_USLUG = {
+  "uruchom-usluge": { tytul: "Uruchomić zaznaczone usługi?", opis: "Uruchamia zaznaczone usługi." },
+  "restart-uslugi": { tytul: "Uruchomić ponownie zaznaczone usługi?", opis: "Uruchamia ponownie zaznaczone usługi. Usługi krytyczne dla serwera są pomijane (można je uruchomić ponownie tylko pojedynczo, z opisem skutku)." },
+  "zatrzymaj-usluge": { tytul: "Zatrzymać zaznaczone usługi?", opis: "Zatrzymuje zaznaczone usługi. Usługi krytyczne dla serwera są pomijane (można je zatrzymać tylko pojedynczo, z opisem skutku)." },
+  "wlacz-usluge-przy-starcie": { tytul: "Włączyć uruchamianie zaznaczonych usług przy starcie serwera?", opis: "Zaznaczone usługi będą uruchamiać się same po każdym uruchomieniu serwera." },
+  "wylacz-usluge-przy-starcie": { tytul: "Wyłączyć uruchamianie zaznaczonych usług przy starcie serwera?", opis: "Zaznaczone usługi nie będą uruchamiać się po uruchomieniu serwera. Usługi krytyczne dla serwera są pomijane (można je wyłączyć tylko pojedynczo, z opisem skutku)." },
+};
+
 const SKUTKI_HURTOWE_USLUG = {
   "uruchom-usluge": { coSieStanie: ["Każda usługa zostanie uruchomiona; przy błędzie startu jej wynik pokaże przyczynę."], cofniecie: "Tak: usługi można zatrzymać z powrotem." },
   "restart-uslugi": { coSieStanie: ["Każda usługa zostanie zatrzymana i uruchomiona od nowa; przez kilka sekund nie odpowiada, a trwające połączenia zostaną przerwane."], cofniecie: "Restartu nie da się wycofać; usługi wracają do pracy same." },
@@ -199,8 +208,8 @@ function zaznaczanieUslug(klucz, serwer, lista, akcjeDozwolone) {
     elementy: lista.map((u) => ({ id: u.jednostka, etykieta: u.jednostka, dostepny: akcjeUslugi(u).length > 0, powod: blokadyUslugi(u)["restart-uslugi"] || "Usługi nie można zmieniać z tej strony.", dane: { u, serwer } })),
     akcje: akcjeDozwolone.map((a) => ({
       id: a, tekst: DZIALANIA_USLUG[a].tekst, niszczaca: a === "zatrzymaj-usluge" || a === "wylacz-usluge-przy-starcie", rownolegle: 3,
-      tytul: DZIALANIA_USLUG[a].tytul.replace("usługę?", "zaznaczone usługi?").replace("serwera?", "serwera dla zaznaczonych usług?"), przycisk: DZIALANIA_USLUG[a].tekst,
-      pytanie: DZIALANIA_USLUG[a].tekst + " — serwer " + serwer, opis: DZIALANIA_USLUG[a].tekst + " zaznaczone usługi. Usługi krytyczne są pomijane przy zatrzymaniu, restarcie i wyłączeniu przy starcie.",
+      tytul: ZDANIA_HURTOWE_USLUG[a].tytul, przycisk: DZIALANIA_USLUG[a].tekst,
+      pytanie: DZIALANIA_USLUG[a].tekst + " — serwer " + serwer, opis: ZDANIA_HURTOWE_USLUG[a].opis,
       ryzyko: (poz) => RYZYKA_KOLEJNOSC[Math.max(0, ...poz.map((e) => RYZYKA_KOLEJNOSC.indexOf(ryzykoUslugi(e.dane.u, a).poziom)))],
       coSieStanie: SKUTKI_HURTOWE_USLUG[a].coSieStanie, cofniecie: SKUTKI_HURTOWE_USLUG[a].cofniecie,
       dostepnaDla: (el) => powodHurtowyUslugi(el.dane.u, a),
@@ -292,7 +301,7 @@ export function trescUslugi(ctx) {
         kolumny: [
           zu.kolumna, { id: "jednostka", naglowek: "Usługa", glowna: true }, { id: "stan", naglowek: "Stan" }, { id: "waznosc", naglowek: "Ważność", priorytet: 2 },
           { id: "projekt", naglowek: "Projekt", priorytet: 2 }, { id: "od", naglowek: "Od kiedy", priorytet: 3 },
-          { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "restarty", naglowek: "Restarty", liczba: true, priorytet: 3 }, { id: "akcja", naglowek: "Działanie", akcja: true },
+          { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 3 }, { id: "restarty", naglowek: "Ponowne uruchomienia", liczba: true, priorytet: 3 }, { id: "akcja", naglowek: "Działanie", akcja: true },
         ],
         wiersze, pusty: f.grupa === "wszystkie" && !f.tekst ? "Brak danych o usługach." : pustyPoFiltrze(klucz, listy, "Żadna usługa nie pasuje do filtra."),
       }))), blokUslugNiewczytanych(ctx, widoczne, klucz, listy)],

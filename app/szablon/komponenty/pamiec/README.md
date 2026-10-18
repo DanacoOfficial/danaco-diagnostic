@@ -5,7 +5,7 @@ Obszar „Pamięć”: wykorzystanie pamięci i wymiany, procesy zajmujące pami
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/pulpit/pulpit.js`, `komponenty/strona-obszaru/strona-obszaru.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/szczegoly/szczegoly.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ocenaPamieci`, `ocenaSwapu`, `grupyPamieci`, `ocenaObszaruPamiec`, `PODWIDOKI_PAMIECI_NAZWY`, `trescPamiec`.
+- Publiczny interfejs (eksporty): `ocenaPamieci`, `ruchWymiany` (suma stron we + wy na sekundę, ta sama definicja co alarm „wymiana” w zapleczu), `ocenaSwapu`, `grupyPamieci`, `ocenaObszaruPamiec`, `doOdzyskania` (pamięć, którą system odda programom: razem − zajęta − wolna), `PODWIDOKI_PAMIECI_NAZWY`, `trescPamiec`.
 - Punkty styku: klasy z przedrostkiem `pamiec-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

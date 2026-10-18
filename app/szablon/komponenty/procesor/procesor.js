@@ -44,10 +44,21 @@ export function ocenaObszaruProcesor(ctx) {
   if (!cpu || typeof cpu !== "object" || cpu.dostepne === false) return { poziom: "uwaga", fakt: "Brak danych o procesorze" };
   const poziom = gorszy(ocenaProcesora(ctx.st), ocenaOczekiwania(ctx.st)) || "ok";
   const obc = liczba(pobierz(cpu, "obciazenie", 0), 1);
+  // Fragmenty o obciążeniu i wątkach tylko przy znanych wartościach: bez pola `watki` zdanie „na 0 wątków” byłoby nieprawdą (A08-32).
+  const watki = Number.isFinite(cpu.watki) ? " na " + ilosc(cpu.watki, "wątek", "wątki", "wątków") : "";
   return {
-    poziom, fakt: (procent(cpu.uzycie_proc, 0) || "—") + " zajęte, obciążenie " + (obc || "—") + " na " + ilosc(liczbaLub(cpu.watki, 0), "wątek", "wątki", "wątków"),
+    poziom, fakt: (procent(cpu.uzycie_proc, 0) || "—") + " zajęte" + (obc ? ", obciążenie " + obc + watki : ""),
     znacznik: poziom === "ok" ? null : { tekst: "!", poziom, etykieta: ETYKIETY_OCENY_OBSZARU[poziom] },
   };
+}
+
+/* „na N wątków; 5 i 15 min: a i b” — każdy fragment tylko wtedy, gdy dane są znane (A08-32). */
+function kontekstObciazenia(cpu) {
+  const obciazenie = tablica(cpu.obciazenie);
+  return [
+    Number.isFinite(cpu.watki) ? "na " + ilosc(cpu.watki, "wątek", "wątki", "wątków") : null,
+    obciazenie.length === 3 ? "5 i 15 min: " + obciazenie.slice(1).map((x) => liczba(x, 2) || "—").join(" i ") : null,
+  ].filter(Boolean).join("; ") || null;
 }
 
 export function trescProcesor(ctx) {
@@ -61,7 +72,7 @@ export function trescProcesor(ctx) {
   const czekanie = oczekiwanie(st);
   const statyst = [
     { etykieta: "Zajętość", wartosc: liczba(cpu.uzycie_proc, 0), jednostka: Number.isFinite(cpu.uzycie_proc) ? "%" : null, plakietka: poziom === "ok" ? null : plakietkaOceny(poziom), opis: OPISY.zasoby.procesorWartosc },
-    { etykieta: "Obciążenie 1 min", wartosc: liczba(pobierz(cpu, "obciazenie", 0), 2), kontekst: "na " + ilosc(liczbaLub(cpu.watki, 0), "wątek", "wątki", "wątków") + "; 5 i 15 min: " + tablica(cpu.obciazenie).slice(1).map((x) => liczba(x, 2) || "—").join(" i "), opis: OPISY.zasoby.obciazenie },
+    { etykieta: "Obciążenie 1 min", wartosc: liczba(pobierz(cpu, "obciazenie", 0), 2), kontekst: kontekstObciazenia(cpu), opis: OPISY.zasoby.obciazenie },
   ].concat(czekanie.map((c) => ({
     etykieta: "Oczekiwanie: " + c.nazwa, wartosc: liczba(c.wartosc, 1), jednostka: Number.isFinite(c.wartosc) ? "%" : null,
     plakietka: c.poziom && c.poziom !== "ok" ? plakietkaOceny(c.poziom) : null, opis: c.opis,
@@ -79,7 +90,7 @@ export function trescProcesor(ctx) {
         tabela({
           id: "tabela-cpu", rejestr: "procesy", etykieta: "Procesy najbardziej obciążające procesor",
           kolumny: [
-            { id: "proces", naglowek: "Proces", glowna: true }, { id: "cpu", naglowek: "CPU", liczba: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
+            { id: "proces", naglowek: "Proces", glowna: true }, { id: "cpu", naglowek: "Procesor", liczba: true }, { id: "pamiec", naglowek: "Pamięć", liczba: true, priorytet: 2 },
             { id: "grupa", naglowek: "Należy do", priorytet: 3, klasa: "tabela-kol-grupa" }, { id: "od", naglowek: "Działa od", priorytet: 4 }, { id: "akcja", naglowek: "Działanie", akcja: true },
           ],
           wiersze: najwiecej.map((p) => wierszProcesu(p, ctx, "tabela-cpu")), pusty: "Brak danych o procesach.",

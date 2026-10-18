@@ -29,12 +29,20 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 
 /* ---------- Dyski ---------- */
+/* Sekcja `dyski` to lista dysków albo — gdy zbieracz zawiódł — obiekt `{dostepne: false, powod, lista: []}` (A08-10). */
+function listaDyskow(st) {
+  const sekcja = st.dyski;
+  return Array.isArray(sekcja) ? sekcja : (sekcja && typeof sekcja === "object" ? tablica(sekcja.lista) : []);
+}
+
 export function dyskiPosortowane(st) {
-  return tablica(st.dyski).filter((d) => d && typeof d === "object").slice().sort((a, b) => liczbaLub(b.uzycie_proc, -1) - liczbaLub(a.uzycie_proc, -1));
+  return listaDyskow(st).filter((d) => d && typeof d === "object").slice().sort((a, b) => liczbaLub(b.uzycie_proc, -1) - liczbaLub(a.uzycie_proc, -1));
 }
 
 export function ocenaObszaruDyski(ctx) {
   const lista = dyskiPosortowane(ctx.st);
+  const brak = niedostepna(ctx.st.dyski);
+  if (brak) return { poziom: "uwaga", fakt: tekstLub(ctx.st.dyski.powod, "Brak danych o dyskach").replace(/\.$/, "") };
   if (!lista.length) return { poziom: "uwaga", fakt: "Brak danych o dyskach" };
   const pr = progi();
   const d = lista[0];
@@ -45,6 +53,8 @@ export function ocenaObszaruDyski(ctx) {
 
 export function trescDyski(ctx) {
   const pr = progi();
+  const brak = niedostepna(ctx.st.dyski);
+  if (brak) return { statystyki: [statystykaMacierzy(ctx.st)].filter(Boolean), tresc: [brak, ...blokiDyskowZarzadzania(ctx)] };
   const lista = dyskiPosortowane(ctx.st);
   const pierwszy = lista[0];
   const inody = lista.reduce((a, d) => (Number.isFinite(d.inody_proc) && (a === null || d.inody_proc > a.inody_proc) ? d : a), null);
@@ -107,13 +117,13 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
   },
   pomiar: {
     katalog: "Podkatalog wskazanego katalogu, w obrębie tego samego systemu plików.",
-    rozmiar: "Miejsce zajęte na dysku przez katalog razem z jego zawartością (jak w poleceniu du).",
+    rozmiar: "Miejsce zajęte na dysku przez katalog razem z jego zawartością.",
     udzial: "Jaką część zmierzonego katalogu zajmuje ten podkatalog.",
   },
 });
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
-  zmierzKatalog: "Uruchamia w tle pomiar rozmiaru podkatalogów wskazanego katalogu poleceniem du z niskim priorytetem i limitem 90 sekund. Niczego nie zmienia na serwerze; wynik pojawi się na tej stronie.",
+  zmierzKatalog: "Uruchamia w tle pomiar rozmiaru podkatalogów wskazanego katalogu, z niskim priorytetem i limitem 90 sekund. Niczego nie zmienia na serwerze; wynik pojawi się na tej stronie.",
 });
 
 Object.assign(OPISY.zarzadzanie.pola, {
@@ -213,7 +223,7 @@ Object.assign(OPISY.zarzadzanie.kolumny.pomiar, {
 });
 
 Object.assign(OPISY.zarzadzanie.przyciski, {
-  zmierzGlebiej: "Mierzy podkatalogi tego katalogu tym samym pomiarem (du, niski priorytet, limit 90 sekund). Niczego nie zmienia na serwerze.",
+  zmierzGlebiej: "Mierzy podkatalogi tego katalogu tym samym pomiarem (niski priorytet, limit 90 sekund). Niczego nie zmienia na serwerze.",
   zmierzWyzej: "Mierzy katalog nadrzędny zmierzonego katalogu. Niczego nie zmienia na serwerze.",
   otworzZmierzony: "Otwiera ten katalog w eksploratorze plików serwera.",
   usunZmierzony: "Przenosi katalog razem z zawartością do kosza serwera. Wymaga potwierdzenia w oknie. Do czasu czyszczenia kosza można go przywrócić.",

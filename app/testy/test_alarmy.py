@@ -75,6 +75,22 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = self.alarmy(stan)
         self.assertEqual([(a["poziom"], "przenosi dane między pamięcią a dyskiem" in a["tekst"]) for a in wynik if a["obszar"] == "pamiec"], [("krytyczny", True)])
 
+    def test_ruch_wymiany_to_suma_obu_kierunkow(self) -> None:
+        """Zaplecze i strona (`pamiec.js`) liczą ruch wymiany jako sumę we + wy (A08-04): 300 + 300 ≥ próg ostrzeżenia 500, choć żaden kierunek sam go nie sięga."""
+        stan = stan_zdrowy()
+        stan["pamiec"].update({"swap_uzyte_b": GIB, "wymiana_we_na_s": 300.0, "wymiana_wy_na_s": 300.0})
+        wymiana = [a for a in self.alarmy(stan) if a["id"].startswith("pamiec:wymiana:")]
+        self.assertEqual([a["poziom"] for a in wymiana], ["ostrzezenie"])
+        self.assertIn("600 stron na sekundę", wymiana[0]["tekst"])
+
+    def test_malo_pamieci_nie_ukrywa_informacji_o_swapie_a_wymiana_tak(self) -> None:
+        """Informacja o zajętym swapie zależy tylko od poziomu alarmu wymiany, nie od alarmu „mało pamięci” (A03-28)."""
+        stan = stan_zdrowy()
+        stan["pamiec"].update({"dostepne_b": 4 * GIB, "swap_uzyte_b": 12 * GIB})
+        self.assertTrue(any(a["id"] == "pamiec:swap:informacja" for a in self.alarmy(stan)))
+        stan["pamiec"].update({"dostepne_b": 60 * GIB, "wymiana_we_na_s": 3000.0})
+        self.assertFalse(any(a["id"] == "pamiec:swap:informacja" for a in self.alarmy(stan)))
+
     def test_obciazenie_i_psi(self) -> None:
         stan = stan_zdrowy()
         stan["procesor"].update({"obciazenie": [20.0, 10.0, 5.0]})
@@ -130,6 +146,18 @@ class TestAlarmow(PrzypadekZKatalogiem):
         awaria = next(a for a in wynik if a["cel"] == "danaco-a.service")
         self.assertEqual(awaria["od"], "2026-10-03T05:00:00Z")
         self.assertEqual(awaria["tekst"], "Usługa danaco-a.service zatrzymała się z błędem. Przyczyna: program usługi zakończył pracę z błędem.")
+
+    def test_zombie_bez_poprawnego_czasu_startu_nie_daje_alarmu(self) -> None:
+        """Bez `od` wiek liczyłby się od 1970 r. („od 56 lat pozostaje na liście”) — taki wpis jest pomijany (A03-29)."""
+        stan = stan_zdrowy()
+        stan["procesy"]["zombie"] = [
+            {"pid": 5, "nazwa": "bez-czasu", "od": None, "rodzic": None},
+            {"pid": 6, "nazwa": "zly-format", "od": "wczoraj", "rodzic": None},
+            {"pid": 7, "nazwa": "stary", "od": iso(time.time() - 2 * 3600), "rodzic": None},
+        ]
+        zombie = [a for a in self.alarmy(stan) if a["obszar"] == "proces"]
+        self.assertEqual([a["cel"] for a in zombie], [7])
+        self.assertIn("od 2 godz.", zombie[0]["tekst"])
 
     def test_siec_wireguard_sasiad_maszyny(self) -> None:
         stan = stan_zdrowy()
