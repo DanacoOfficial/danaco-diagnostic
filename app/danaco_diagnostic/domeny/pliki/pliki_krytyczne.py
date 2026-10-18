@@ -28,7 +28,8 @@ KRYTYCZNE = (
     ("sshd", re.compile(r"^/etc/ssh/sshd_config(\.d/[^/]+)?$")),
     ("fstab", re.compile(r"^/etc/fstab$")),
     ("caddy", re.compile(r"^/etc/caddy/.+")),
-    ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer)$")),
+    # Całe jednostki; drop-iny (`*.service.d/*.conf`) wymagałyby sprawdzenia jednostki razem z kopią katalogu `.d` — do następnej iteracji.
+    ("systemd", re.compile(r"^/etc/systemd/system/[^/]+\.(service|timer|socket|mount|path|target)$")),
 )
 
 

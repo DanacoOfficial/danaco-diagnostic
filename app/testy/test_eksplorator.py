@@ -225,7 +225,8 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         oczekiwane = {
             "/etc/sudoers": "sudoers", "/etc/sudoers.d/admin": "sudoers", "/etc/ssh/sshd_config": "sshd", "/etc/ssh/sshd_config.d/10-x.conf": "sshd",
             "/etc/fstab": "fstab", "/etc/caddy/Caddyfile": "caddy", "/etc/caddy/witryny/a.caddy": "caddy",
-            "/etc/systemd/system/a.service": "systemd", "/etc/systemd/system/a.timer": "systemd",
+            "/etc/systemd/system/a.service": "systemd", "/etc/systemd/system/a.timer": "systemd", "/etc/systemd/system/a.socket": "systemd",
+            "/etc/systemd/system/a.mount": "systemd", "/etc/systemd/system/a.path": "systemd", "/etc/systemd/system/a.target": "systemd",
             "/etc/systemd/system/a.service.d/x.conf": None, "/etc/hosts": None, "/etc/sudoers.bak": None, "/etc/caddy": None,
         }
         for sciezka, rodzaj in oczekiwane.items():
