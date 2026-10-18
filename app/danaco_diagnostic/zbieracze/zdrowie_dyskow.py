@@ -357,8 +357,6 @@ def program_zainstalowany(nazwa: str) -> bool:
 
 def _dyski(k: Kontekst, stan: StanZdrowia) -> dict[str, Any]:
     poczatek = time.monotonic()
-    if not program_zainstalowany(PROGRAM):
-        return {"dostepne": True, "powod": f"Na tym serwerze nie ma programu {PROGRAM}, więc stan zdrowia dysków nie jest odczytywany.", "lista": _z_sysfs(k)}
     try:
         kod, tekst = k.uruchom([PROGRAM, "--scan", "-j"], LIMIT_SKANOWANIA_DYSKOW_S)
         lista = json.loads(tekst).get("devices") if kod == 0 else None
@@ -366,7 +364,11 @@ def _dyski(k: Kontekst, stan: StanZdrowia) -> dict[str, Any]:
         return {"dostepne": False, "powod": f"Ustalenie listy dysków ({PROGRAM} --scan) przekroczyło limit czasu ({LIMIT_SKANOWANIA_DYSKOW_S:g} s). "
                                             "Sprawdź, czy któryś dysk albo sterownik nie jest zawieszony.", "lista": []}
     except BladZrodla as blad:
-        # Program jest, ale nie dał się uruchomić (np. brak praw): to błąd, nie brak programu.
+        # Sprawdzenie PATH dopiero po nieudanym uruchomieniu: testy strony budują tę sekcję prawdziwym zbieraczem z atrapą wykonawcy
+        # na maszynie bez smartctl, a atrapa „uruchamia” program poprawnie. Brak programu w PATH to stan zwyczajny (dane z sysfs);
+        # program obecny, który nie dał się uruchomić (np. brak praw), to błąd (A03-15).
+        if not program_zainstalowany(PROGRAM):
+            return {"dostepne": True, "powod": f"Na tym serwerze nie ma programu {PROGRAM}, więc stan zdrowia dysków nie jest odczytywany.", "lista": _z_sysfs(k)}
         return {"dostepne": False, "powod": f"Nie udało się uruchomić {PROGRAM}: {blad}", "lista": []}
     except (ValueError, AttributeError):
         lista = None

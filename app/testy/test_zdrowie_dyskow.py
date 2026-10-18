@@ -551,11 +551,19 @@ class TestZdrowiaDyskow(PodstawaDyskow):
         self.assertEqual(sekcja["powod"], "Nie udało się uruchomić smartctl: Nie udało się uruchomić polecenia smartctl (Permission denied).")
         self.assertEqual(sekcja["lista"], [])
 
-    def test_brak_programu_nie_uruchamia_polecenia(self) -> None:
+    def test_brak_programu_konczy_sie_na_skanowaniu(self) -> None:
         self.brak_programu = True
         sekcja = self.zbierz()["dyski"]
         self.assertTrue(sekcja["dostepne"])
-        self.assertEqual(self.polecenia, [], "bez programu w PATH zbieracz nie próbuje go uruchamiać")
+        self.assertEqual([p[:2] for p in self.polecenia], [["smartctl", "--scan"]], "bez programu zbieracz nie próbuje czytać pojedynczych dysków")
+
+    def test_atrapa_wykonawcy_bez_programu_w_path_nadal_czyta_dyski(self) -> None:
+        """Testy strony budują sekcję prawdziwym zbieraczem z atrapą wykonawcy na maszynie bez smartctl: o braku programu decyduje dopiero
+        nieudane uruchomienie, nie sam PATH."""
+        with mock.patch.object(zdrowie_dyskow, "program_zainstalowany", lambda nazwa: False):
+            sekcja = self.zbierz()["dyski"]
+        self.assertTrue(sekcja["dostepne"])
+        self.assertEqual(sorted(d["urzadzenie"] for d in sekcja["lista"]), ["/dev/nvme0", "/dev/nvme1"])
 
     def test_macierze_bez_pliku_mdstat_to_pusta_lista(self) -> None:
         self.assertEqual(self.zbierz()["macierze"], {"dostepne": True, "powod": None, "lista": []})
