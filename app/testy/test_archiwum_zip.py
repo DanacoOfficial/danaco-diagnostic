@@ -2,6 +2,7 @@ import contextlib
 import os
 import shlex
 import stat
+import time
 import zipfile
 from types import SimpleNamespace
 from unittest import mock
@@ -90,6 +91,20 @@ class TestPakowaniaDoZip(PrzypadekZKatalogiem):
         self.spakuj(self.k + "/projekt")
         with zipfile.ZipFile(self.katalog / "projekt.zip") as archiwum:
             self.assertEqual(archiwum.getinfo("projekt/README.txt").date_time[0], 1980)
+
+    def test_czas_wpisu_jest_czasem_lokalnym_serwera(self) -> None:
+        """Format ZIP nie niesie strefy czasu: po rozpakowaniu w tej samej strefie plik ma tę samą godzinę co na serwerze."""
+        chwila = 1_782_000_000  # czerwiec 2026: czas lokalny Polski różni się od UTC o dwie godziny
+        os.utime(self.zrodlo / "README.txt", (chwila, chwila))
+        self.addCleanup(time.tzset)
+        with mock.patch.dict(os.environ, {"TZ": "Europe/Warsaw"}):
+            time.tzset()
+            self.spakuj(self.k + "/projekt")
+            oczekiwany = time.localtime(chwila)[:6]
+        time.tzset()
+        with zipfile.ZipFile(self.katalog / "projekt.zip") as archiwum:
+            self.assertEqual(archiwum.getinfo("projekt/README.txt").date_time, oczekiwany)
+        self.assertNotEqual(oczekiwany, time.gmtime(chwila)[:6])
 
     def test_data_po_2107_nie_psuje_archiwum(self) -> None:
         os.utime(self.zrodlo / "README.txt", (5_000_000_000, 5_000_000_000))

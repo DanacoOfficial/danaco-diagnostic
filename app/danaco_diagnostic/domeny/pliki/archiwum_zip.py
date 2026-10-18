@@ -139,7 +139,9 @@ def _zbierz(korzen_fd: int, nazwa: str, st_korzenia: os.stat_result, termin: flo
 
 
 def _informacje(wpis: WpisArchiwum, st: os.stat_result) -> zipfile.ZipInfo:
-    czas = time.gmtime(max(st.st_mtime, 0))
+    # Format ZIP nie niesie strefy czasu, więc czas wpisu jest czasem lokalnym serwera: po rozpakowaniu na komputerze w tej samej strefie
+    # pliki mają tę samą godzinę co na serwerze (z `gmtime` były wcześniejsze o 1–2 godziny).
+    czas = time.localtime(max(st.st_mtime, 0))
     data = (czas.tm_year, czas.tm_mon, czas.tm_mday, czas.tm_hour, czas.tm_min, czas.tm_sec)
     if czas.tm_year < PIERWSZY_ROK_ZIP:
         data = (PIERWSZY_ROK_ZIP, 1, 1, 0, 0, 0)
