@@ -129,7 +129,7 @@ export function wykresyGodziny(ctx, punkty) {
   return [
     wykres({ klucz: "wykres|cpu", tytul: "Procesor", opis: OPISY.wykresy.procesor, czasy, serie: [{ nazwa: "Procesor", wartosci: cpu }], maks: maksOd(cpu, 10, 10), format: (v) => procent(v), nazwaWartosci: "zajętość procesora" }),
     wykres({ klucz: "wykres|ram", tytul: "Pamięć używana", opis: OPISY.wykresy.pamiec, czasy, serie: [{ nazwa: "Pamięć", wartosci: ram }], maks: maksOd(ram, 10, 10), format: (v) => procent(v), nazwaWartosci: "pamięć zajęta przez programy" }),
-    wykres({ klucz: "wykres|swap", tytul: "Pamięć zapasowa (swap)", opis: OPISY.wykresy.swap, czasy, serie: [{ nazwa: "Swap", wartosci: swap }], maks: swapRazem > 0 ? swapRazem : Math.max(1, ...swap.filter((v) => Number.isFinite(v))), format: (v) => bajty(v), nazwaWartosci: "zajęta pamięć zapasowa" }),
+    wykres({ klucz: "wykres|swap", tytul: "Pamięć zapasowa (swap)", opis: OPISY.wykresy.swap, czasy, serie: [{ nazwa: "Pamięć zapasowa", wartosci: swap }], maks: swapRazem > 0 ? swapRazem : Math.max(1, ...swap.filter((v) => Number.isFinite(v))), format: (v) => bajty(v), nazwaWartosci: "zajęta pamięć zapasowa" }),
     wykres({ klucz: "wykres|obc", tytul: "Obciążenie", opis: OPISY.wykresy.obciazenie, czasy, serie: [{ nazwa: "Obciążenie", wartosci: obc }], maks: maksOd(obc, 1, 1), prog: watki, nazwaProgu: "liczba wątków: " + watki, opisProgu: "Liczba wątków procesora, czyli granica pełnego wykorzystania.", format: (v) => liczba(v, 2), nazwaWartosci: "obciążenie" }),
     wykres({ klucz: "wykres|psi", tytul: "Oczekiwanie na zasoby", opis: OPISY.wykresy.oczekiwanie, czasy, serie: [{ nazwa: "procesor", wartosci: pcpu }, { nazwa: "pamięć", wartosci: ppam }, { nazwa: "dysk", wartosci: pio }], maks: maksOd([...pcpu, ...ppam, ...pio], 5, 5), format: (v) => procent(v), nazwaWartosci: "oczekiwanie" }),
   ];
@@ -170,7 +170,7 @@ export function trescTrend(ctx) {
     statystyki: [
       { etykieta: "Procesor najwyżej", wartosc: liczba(maksimum(punkty, "cpu_proc"), 0), jednostka: "%", opis: OPISY.wykresy.procesor },
       { etykieta: "Pamięć: zmiana", wartosc: zmiana === null ? null : (zmiana > 0 ? "+" : "") + liczba(zmiana, 1), jednostka: "pkt proc.", kontekst: "od pierwszego do ostatniego pomiaru", opis: OPISY.wykresy.pamiec },
-      { etykieta: "Swap najwyżej", wartosc: bajty(maksimum(punkty, "swap_uzyte_b")), slowna: true, opis: OPISY.wykresy.swap },
+      { etykieta: "Pamięć zapasowa najwyżej", wartosc: bajty(maksimum(punkty, "swap_uzyte_b")), slowna: true, opis: OPISY.wykresy.swap },
       { etykieta: "Obciążenie najwyżej", wartosc: liczba(maksimum(punkty, "obciazenie"), 2), opis: OPISY.wykresy.obciazenie },
       { etykieta: "Oczekiwanie najwyżej", wartosc: psi.length ? liczba(Math.max(...psi), 1) : null, jednostka: "%", opis: OPISY.wykresy.oczekiwanie },
     ],
