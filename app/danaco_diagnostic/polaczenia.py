@@ -1,12 +1,12 @@
 """Połączenia serwera w jednym miejscu: test → naprawa z zamkniętej listy → ponowny test.
 
-Sprawdzane połączenia: SSH do drugiego serwera (świeże połączenie, bez gniazda trwałego), sieć prywatna do drugiego serwera
-(`/api/zdrowie` jego usługi), tunel WireGuard, komputer właściciela w tunelu, serwer SSH tego serwera, rozwiązywanie nazw,
+Sprawdzane połączenia: SSH do każdego sąsiada (świeże połączenie, bez gniazda trwałego), sieć prywatna do sąsiadów
+(`/api/zdrowie` ich usług), tunel WireGuard, komputer właściciela w tunelu, serwer SSH tego serwera, rozwiązywanie nazw,
 GitHub przez HTTPS, Caddy oraz — na serwerze z rdzeniem — Danaco Too: API, WebSocket lokalny i publiczny (`/ws` odpowiada
 wyzwaniem `auth.challenge`; test nie loguje się jako urządzenie i nie wysyła niczego poza zamknięciem połączenia).
 
 Każde połączenie ma co najwyżej jedną naprawę z listy `NAPRAWY`; wykonuje ją moduł `akcje` (akcja `napraw-polaczenia`), który ma dostęp
-do tunelu, wzorca dostępu i drugiego serwera. Test nie zmienia niczego w systemie i nie zostawia wpisu w dzienniku napraw.
+do tunelu, wzorca dostępu i sąsiadów. Test nie zmienia niczego w systemie i nie zostawia wpisu w dzienniku napraw.
 Wyniki nie zawierają sekretów: tylko nazwy, adresy, kody odpowiedzi i czasy.
 """
 
@@ -47,16 +47,17 @@ JEDNOSTKI_CADDY = ("danaco-caddy.service", "caddy.service")
 JEDNOSTKA_DNS = "systemd-resolved.service"
 HOST_GITHUB = "github.com"
 GUID_WEBSOCKET = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-WZOR_ID = r"[a-z0-9][a-z0-9:._-]{0,79}"
+WZOR_ID_POLACZENIA = r"[a-z0-9][a-z0-9:._-]{0,79}"
+WZOR_ID = WZOR_ID_POLACZENIA  # alias do fali 3
 # Naprawy z zamkniętej listy: identyfikator → (co zrobi, ryzyko, cofnięcie).
 NAPRAWY: dict[str, tuple[str, str, str]] = {
     "ssh-odnow": (
-        "Zestawia połączenie SSH od nowa, a gdy drugi serwer odpowiada w sieci prywatnej, prosi go o przywrócenie kluczy SSH ze swojego wzorca dostępu.",
-        "niskie", "Przywrócone są tylko klucze ze wzorca drugiego serwera; obcych kluczy nic nie usuwa. Wzorzec zmienia się w obszarze Dostęp tamtego serwera.",
+        "Zestawia połączenie SSH od nowa, a gdy sąsiad odpowiada w sieci prywatnej, prosi go o przywrócenie kluczy SSH ze swojego wzorca dostępu.",
+        "niskie", "Przywrócone są tylko klucze ze wzorca tamtego serwera; obcych kluczy nic nie usuwa. Wzorzec zmienia się w obszarze Dostęp tamtego serwera.",
     ),
     "tunel-restart": (
-        "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z drugim serwerem.",
-        "srednie", "Restartu nie trzeba cofać; na kilka sekund przerywa ruch w tunelu (także stan drugiego serwera w panelu).",
+        "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z pozostałymi serwerami.",
+        "srednie", "Restartu nie trzeba cofać; na kilka sekund przerywa ruch w tunelu (także stan sąsiadów na stronie).",
     ),
     "sshd-przywroc": (
         "Przywraca pliki ustawień serwera SSH ze wzorca dostępu (z kontrolą składni sshd -t) i przeładowuje go bez przerywania otwartych sesji.",
@@ -81,7 +82,7 @@ NAZWY_NAPRAW = {
 
 
 @dataclass
-class Wynik:
+class WynikPolaczenia:
     id: str
     grupa: str
     nazwa: str
@@ -106,7 +107,10 @@ def _ms(poczatek: float) -> float:
     return (time.monotonic() - poczatek) * 1000
 
 
-def tcp(host: str, port: int, limit_s: float = LIMIT_TCP_S) -> tuple[bool, str]:
+Wynik = WynikPolaczenia  # alias do fali 3
+
+
+def sprawdz_port(host: str, port: int, limit_s: float = LIMIT_TCP_S) -> tuple[bool, str]:
     try:
         with socket.create_connection((host, port), limit_s):
             return True, "port odpowiada"
@@ -126,7 +130,7 @@ def _opis_bledu_sieci(blad: BaseException) -> str:
     return (getattr(blad, "strerror", None) or str(blad) or blad.__class__.__name__)[:200]
 
 
-def http_get(adres: str, sciezka: str, limit_s: float = LIMIT_HTTP_S) -> tuple[int | None, Any, str]:
+def pobierz_http(adres: str, sciezka: str, limit_s: float = LIMIT_HTTP_S) -> tuple[int | None, Any, str]:
     """Kod odpowiedzi, treść JSON (albo None) i opis; bez proxy i bez przekierowań."""
     czesci = urlsplit(adres)
     klasa = http.client.HTTPSConnection if czesci.scheme == "https" else http.client.HTTPConnection
@@ -146,7 +150,20 @@ def http_get(adres: str, sciezka: str, limit_s: float = LIMIT_HTTP_S) -> tuple[i
     return odpowiedz.status, dane, f"HTTP {odpowiedz.status}"
 
 
-def websocket(host: str, port: int, sciezka: str, tls: bool, limit_s: float = LIMIT_WS_S) -> tuple[bool, str]:
+def _odczytaj(gniazdo: socket.socket, ile: int, bufor: bytes) -> bytes:
+    """Dopełnia `bufor` do co najmniej `ile` bajtów z gniazda. Puste `recv` (serwer zamknął połączenie, np. po uciętej ramce) to
+    `ConnectionResetError`, a nie pętla bez końca na 100 % procesora; łączny limit bajtów chroni przed zalaniem."""
+    while len(bufor) < ile:
+        if len(bufor) > MAKS_ODPOWIEDZ_B:
+            raise ValueError("pierwsza wiadomość jest za duża")
+        kawalek = gniazdo.recv(4096)
+        if not kawalek:
+            raise ConnectionResetError("połączenie zamknięte przed pierwszą wiadomością")
+        bufor += kawalek
+    return bufor
+
+
+def uzgodnij_websocket(host: str, port: int, sciezka: str, tls: bool, limit_s: float = LIMIT_WS_S) -> tuple[bool, str]:
     """Uzgodnienie WebSocket (101 i poprawny Sec-WebSocket-Accept) i typ pierwszej wiadomości serwera; potem ramka zamknięcia."""
     try:
         gniazdo: socket.socket = socket.create_connection((host, port), limit_s)
@@ -174,23 +191,17 @@ def websocket(host: str, port: int, sciezka: str, tls: bool, limit_s: float = LI
         oczekiwany = base64.b64encode(hashlib.sha1((klucz + GUID_WEBSOCKET).encode("ascii")).digest())
         if oczekiwany not in naglowki:
             return False, "niepoprawne potwierdzenie uzgodnienia WebSocket"
-        while len(reszta) < 2:
-            kawalek = gniazdo.recv(4096)
-            if not kawalek:
-                return False, "połączenie zamknięte przed pierwszą wiadomością"
-            reszta += kawalek
+        reszta = _odczytaj(gniazdo, 2, reszta)
         dlugosc, przesuniecie = reszta[1] & 127, 2
+        if dlugosc == 127:
+            # Długość w 8 bajtach (ramki od 64 KiB) — pierwsza wiadomość serwera Too to krótkie wyzwanie, więc taka ramka to na pewno nie ono.
+            return False, "pierwsza wiadomość jest za duża"
         if dlugosc == 126:
-            while len(reszta) < 4:
-                reszta += gniazdo.recv(4096)
+            reszta = _odczytaj(gniazdo, 4, reszta)
             dlugosc, przesuniecie = int.from_bytes(reszta[2:4], "big"), 4
         if dlugosc > MAKS_ODPOWIEDZ_B:
             return False, "pierwsza wiadomość jest za duża"
-        while len(reszta) < przesuniecie + dlugosc:
-            kawalek = gniazdo.recv(4096)
-            if not kawalek:
-                break
-            reszta += kawalek
+        reszta = _odczytaj(gniazdo, przesuniecie + dlugosc, reszta)
         try:
             rodzaj = json.loads(reszta[przesuniecie:przesuniecie + dlugosc]).get("type")
         except (ValueError, AttributeError):
@@ -200,13 +211,15 @@ def websocket(host: str, port: int, sciezka: str, tls: bool, limit_s: float = LI
         if rodzaj != "auth.challenge":
             return False, f"pierwsza wiadomość to nie wyzwanie uwierzytelnienia ({rodzaj or 'nieczytelna'})"
         return True, "uzgodnienie 101 i wyzwanie uwierzytelnienia"
+    except ValueError as blad:
+        return False, str(blad)
     except (OSError, ssl.SSLError) as blad:
         return False, _opis_bledu_sieci(blad)
     finally:
         gniazdo.close()
 
 
-def ssh(konto: str, alias: str, limit_s: float = LIMIT_SSH_S) -> tuple[bool, str]:
+def sprawdz_ssh(konto: str, alias: str, limit_s: float = LIMIT_SSH_S) -> tuple[bool, str]:
     """Świeże połączenie SSH (bez gniazda trwałego) z poleceniem `true`; pierwszy wiersz błędu klienta ssh jako opis."""
     polecenie = ssh_jako(konto, alias, "true", opcje=("-o", "ControlMaster=no", "-o", "ControlPath=none", "-o", "ConnectTimeout=8"))
     try:
@@ -221,11 +234,11 @@ def ssh(konto: str, alias: str, limit_s: float = LIMIT_SSH_S) -> tuple[bool, str
     if "Permission denied" in tekst:
         return False, "odmowa logowania kluczem (Permission denied)"
     if "Host key verification failed" in tekst or "REMOTE HOST IDENTIFICATION" in tekst:
-        return False, "klucz hosta drugiego serwera się nie zgadza"
+        return False, "klucz hosta sąsiada się nie zgadza"
     return False, (tekst or f"kod wyjścia {wynik.returncode}")[:200]
 
 
-def dns(nazwa: str = HOST_GITHUB) -> tuple[bool, str]:
+def rozwiaz_nazwe(nazwa: str = HOST_GITHUB) -> tuple[bool, str]:
     try:
         adresy = {a[4][0] for a in socket.getaddrinfo(nazwa, 443, type=socket.SOCK_STREAM)}
     except OSError as blad:
@@ -233,15 +246,23 @@ def dns(nazwa: str = HOST_GITHUB) -> tuple[bool, str]:
     return bool(adresy), f"{nazwa} → {len(adresy)} adr."
 
 
+# Dawne nazwy sond — aliasy do fali 3.
+tcp = sprawdz_port
+http_get = pobierz_http
+websocket = uzgodnij_websocket
+ssh = sprawdz_ssh
+dns = rozwiaz_nazwe
+
+
 @dataclass
 class Sondy:
     """Funkcje sprawdzające (do podmiany w testach)."""
 
-    tcp: Callable[[str, int], tuple[bool, str]] = tcp
-    http_get: Callable[[str, str], tuple[int | None, Any, str]] = http_get
-    websocket: Callable[[str, int, str, bool], tuple[bool, str]] = websocket
-    ssh: Callable[[str, str], tuple[bool, str]] = ssh
-    dns: Callable[[], tuple[bool, str]] = dns
+    sprawdz_port: Callable[[str, int], tuple[bool, str]] = sprawdz_port
+    pobierz_http: Callable[[str, str], tuple[int | None, Any, str]] = pobierz_http
+    uzgodnij_websocket: Callable[[str, int, str, bool], tuple[bool, str]] = uzgodnij_websocket
+    sprawdz_ssh: Callable[[str, str], tuple[bool, str]] = sprawdz_ssh
+    rozwiaz_nazwe: Callable[[], tuple[bool, str]] = rozwiaz_nazwe
     wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe
     tunel: Tunel | None = None
     jednostki: dict[str, str] = field(default_factory=dict)
@@ -261,7 +282,7 @@ def _jednostka_caddy(sondy: Sondy) -> str | None:
     return next((j for j in JEDNOSTKI_CADDY if _stan_jednostki(sondy, j)[0] == "loaded"), None)
 
 
-def _zmierz(wynik: Wynik, test: Callable[[], tuple[bool, str]], naprawa: str | None = None, rada: str | None = None, poziom_bledu: str = "blad") -> Wynik:
+def _zmierz(wynik: WynikPolaczenia, test: Callable[[], tuple[bool, str]], naprawa: str | None = None, rada: str | None = None, poziom_bledu: str = "blad") -> WynikPolaczenia:
     poczatek = time.monotonic()
     try:
         ok, opis = test()
@@ -278,7 +299,7 @@ def _test_sieci_prywatnej(adresy: tuple[str, ...], serwer: str, sondy: Sondy) ->
         return False, "brak adresu w sieci prywatnej w ustawieniach"
     opisy = []
     for adres in adresy:
-        kod, dane, opis = sondy.http_get(adres, "/api/zdrowie")
+        kod, dane, opis = sondy.pobierz_http(adres, "/api/zdrowie")
         if kod == 200 and isinstance(dane, dict) and dane.get("serwer") == serwer:
             return True, f"usługa odpowiada ({urlsplit(adres).hostname}, wersja {dane.get('wersja_programu') or '?'})"
         opisy.append(f"{urlsplit(adres).hostname}: {opis}")
@@ -296,7 +317,7 @@ def _test_komputera(tunel: Tunel, sondy: Sondy) -> tuple[bool, str]:
     adres = tunel.adres_peera(NAZWA_KOMPUTERA)
     if adres is None:
         return True, "komputer nie jest w ustawieniach tunelu"
-    ok, opis = sondy.tcp(adres, PORT_SSH_KOMPUTERA)
+    ok, opis = sondy.sprawdz_port(adres, PORT_SSH_KOMPUTERA)
     return ok, f"{adres}:{PORT_SSH_KOMPUTERA} — {opis}"
 
 
@@ -304,19 +325,19 @@ def _test_jednostki_i_portu(sondy: Sondy, jednostka: str, host: str, port: int) 
     _, aktywnosc = _stan_jednostki(sondy, jednostka)
     if aktywnosc != "active":
         return False, f"usługa {jednostka}: {aktywnosc or 'nieznany stan'}"
-    ok, opis = sondy.tcp(host, port)
+    ok, opis = sondy.sprawdz_port(host, port)
     return ok, f"usługa działa, port {port}: {opis}"
 
 
 def _test_api_too(sondy: Sondy) -> tuple[bool, str]:
-    kod, dane, opis = sondy.http_get(f"http://{ADRES_RDZENIA_TOO[0]}:{ADRES_RDZENIA_TOO[1]}", "/api/zdrowie")
+    kod, dane, opis = sondy.pobierz_http(f"http://{ADRES_RDZENIA_TOO[0]}:{ADRES_RDZENIA_TOO[1]}", "/api/zdrowie")
     if kod == 200 and isinstance(dane, dict):
         return True, f"rdzeń odpowiada (wersja {dane.get('version') or '?'})"
     return False, opis
 
 
 def _test_github(sondy: Sondy) -> tuple[bool, str]:
-    kod, _, opis = sondy.http_get("https://api.github.com", "/")
+    kod, _, opis = sondy.pobierz_http("https://api.github.com", "/")
     return kod is not None and kod < 500, ("api.github.com: " + opis) if kod is not None else opis
 
 
@@ -324,42 +345,42 @@ def testuj(ustawienia: Ustawienia, sondy: Sondy | None = None, tylko: str | None
     """Wyniki testów wszystkich połączeń tego serwera (albo jednego: `tylko`), w stałej kolejności; testy idą równolegle."""
     sondy = sondy or Sondy()
     tunel = sondy.tunel or Tunel(ustawienia, sondy.wykonawca)
-    zadania: list[tuple[str, Callable[[], Wynik]]] = []
+    zadania: list[tuple[str, Callable[[], WynikPolaczenia]]] = []
     for s in ustawienia.sasiedzi:
         if s.wylaczony:
             continue
         if s.ssh:
             zadania.append((f"ssh:{s.serwer}", lambda s=s: _zmierz(
-                Wynik(f"ssh:{s.serwer}", "Serwery", f"SSH do serwera {s.serwer}", f"{s.ssh_konto}@{s.ssh}"), lambda: sondy.ssh(s.ssh_konto, s.ssh or ""),
+                WynikPolaczenia(f"ssh:{s.serwer}", "Serwery", f"SSH do serwera {s.serwer}", f"{s.ssh_konto}@{s.ssh}"), lambda: sondy.sprawdz_ssh(s.ssh_konto, s.ssh or ""),
                 "ssh-odnow", "Gdy naprawa nie pomoże: sprawdź obszar Dostęp na serwerze " + s.serwer + " (klucze i ustawienia SSH).")))
         zadania.append((f"siec:{s.serwer}", lambda s=s: _zmierz(
-            Wynik(f"siec:{s.serwer}", "Serwery", f"Sieć prywatna do serwera {s.serwer}", ", ".join(urlsplit(a).hostname or a for a in s.adresy) or "—"),
+            WynikPolaczenia(f"siec:{s.serwer}", "Serwery", f"Sieć prywatna do serwera {s.serwer}", ", ".join(urlsplit(a).hostname or a for a in s.adresy) or "—"),
             lambda: _test_sieci_prywatnej(s.adresy, s.serwer, sondy), "tunel-restart" if tunel.interfejs else None,
             "Gdy tunel działa, a usługa nie odpowiada: sprawdź usługę danaco-diagnostic na serwerze " + s.serwer + ".")))
     if tunel.interfejs:
-        zadania.append(("tunel", lambda: _zmierz(Wynik("tunel", "Tunele", f"Tunel {tunel.interfejs}", "WireGuard"), lambda: _test_tunelu(tunel), "tunel-restart")))
+        zadania.append(("tunel", lambda: _zmierz(WynikPolaczenia("tunel", "Tunele", f"Tunel {tunel.interfejs}", "WireGuard"), lambda: _test_tunelu(tunel), "tunel-restart")))
         if tunel.adres_peera(NAZWA_KOMPUTERA):
             zadania.append(("komputer", lambda: _zmierz(
-                Wynik("komputer", "Tunele", "Komputer właściciela", "SSH w tunelu"), lambda: _test_komputera(tunel, sondy), None,
+                WynikPolaczenia("komputer", "Tunele", "Komputer właściciela", "SSH w tunelu"), lambda: _test_komputera(tunel, sondy), None,
                 "Komputer sam nawiązuje połączenie: sprawdź, czy jest włączony i ma uruchomiony WireGuard.", "uwaga")))
     zadania.append(("sshd", lambda: _zmierz(
-        Wynik("sshd", "Usługi sieciowe", "Serwer SSH tego serwera", "port 22"), lambda: sondy.tcp("127.0.0.1", 22), "sshd-przywroc",
+        WynikPolaczenia("sshd", "Usługi sieciowe", "Serwer SSH tego serwera", "port 22"), lambda: sondy.sprawdz_port("127.0.0.1", 22), "sshd-przywroc",
         "Gdy przywrócenie się nie uda: obszar Dostęp › Ustawienia SSH.")))
-    zadania.append(("dns", lambda: _zmierz(Wynik("dns", "Usługi sieciowe", "Rozwiązywanie nazw", HOST_GITHUB), sondy.dns, "dns-restart")))
+    zadania.append(("dns", lambda: _zmierz(WynikPolaczenia("dns", "Usługi sieciowe", "Rozwiązywanie nazw", HOST_GITHUB), sondy.rozwiaz_nazwe, "dns-restart")))
     zadania.append(("github", lambda: _zmierz(
-        Wynik("github", "Usługi sieciowe", "GitHub (HTTPS)", "api.github.com:443"), lambda: _test_github(sondy), None,
+        WynikPolaczenia("github", "Usługi sieciowe", "GitHub (HTTPS)", "api.github.com:443"), lambda: _test_github(sondy), None,
         "Połączenie wychodzące do GitHuba nie działa: sprawdź DNS i zaporę (ruch wychodzący 443).", "uwaga")))
     caddy = _jednostka_caddy(sondy)
     if caddy:
         zadania.append(("caddy", lambda: _zmierz(
-            Wynik("caddy", "Usługi sieciowe", "Serwer HTTPS (Caddy)", f"{caddy}, port 443"), lambda: _test_jednostki_i_portu(sondy, caddy, "127.0.0.1", 443), "caddy-przeladuj")))
+            WynikPolaczenia("caddy", "Usługi sieciowe", "Serwer HTTPS (Caddy)", f"{caddy}, port 443"), lambda: _test_jednostki_i_portu(sondy, caddy, "127.0.0.1", 443), "caddy-przeladuj")))
     if _stan_jednostki(sondy, JEDNOSTKA_TOO)[0] == "loaded":
         host, port = ADRES_RDZENIA_TOO
-        zadania.append(("too-api", lambda: _zmierz(Wynik("too-api", "Danaco Too", "Rdzeń Danaco Too (API)", f"{host}:{port}/api/zdrowie"), lambda: _test_api_too(sondy), "too-restart")))
+        zadania.append(("too-api", lambda: _zmierz(WynikPolaczenia("too-api", "Danaco Too", "Rdzeń Danaco Too (API)", f"{host}:{port}/api/zdrowie"), lambda: _test_api_too(sondy), "too-restart")))
         zadania.append(("too-ws", lambda: _zmierz(
-            Wynik("too-ws", "Danaco Too", "WebSocket Too (lokalny)", f"ws://{host}:{port}/ws"), lambda: sondy.websocket(host, port, "/ws", False), "too-restart")))
+            WynikPolaczenia("too-ws", "Danaco Too", "WebSocket Too (lokalny)", f"ws://{host}:{port}/ws"), lambda: sondy.uzgodnij_websocket(host, port, "/ws", False), "too-restart")))
         zadania.append(("too-wss", lambda: _zmierz(
-            Wynik("too-wss", "Danaco Too", "WebSocket Too (publiczny)", f"wss://{HOST_PUBLICZNY_TOO}/ws"), lambda: sondy.websocket(HOST_PUBLICZNY_TOO, 443, "/ws", True),
+            WynikPolaczenia("too-wss", "Danaco Too", "WebSocket Too (publiczny)", f"wss://{HOST_PUBLICZNY_TOO}/ws"), lambda: sondy.uzgodnij_websocket(HOST_PUBLICZNY_TOO, 443, "/ws", True),
             "caddy-przeladuj" if caddy else None, "Gdy lokalny WebSocket działa, a publiczny nie: sprawdź witrynę too.danaco-group.pl w obszarze Witryny i DNS w Cloudflare.")))
     if tylko is not None:
         zadania = [z for z in zadania if z[0] == tylko]

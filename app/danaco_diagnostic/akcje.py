@@ -159,7 +159,7 @@ def _cel_nowy_klucz(cel: Any) -> dict[str, Any]:
 def _cel_polaczenia(cel: Any) -> dict[str, Any]:
     if cel in ({}, None):
         return {}
-    if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(polaczenia.WZOR_ID, cel["polaczenie"]):
+    if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(polaczenia.WZOR_ID_POLACZENIA, cel["polaczenie"]):
         raise _zle_zadanie("Połączenie trzeba wskazać identyfikatorem (polaczenie) albo nie podawać go wcale (wszystkie).")
     return {"polaczenie": cel["polaczenie"]}
 
