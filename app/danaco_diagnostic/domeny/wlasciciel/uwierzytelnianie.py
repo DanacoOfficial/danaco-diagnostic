@@ -170,7 +170,7 @@ class Uwierzytelnianie:
             return modul
         except Exception as blad:  # moduł innego zespołu może być chwilowo uszkodzony (np. w trakcie edycji)
             dziennik.blad_zrodla("haslo-modul", blad)
-            raise BladAkcji("akcje-niedostepne", "Moduł sprawdzania hasła jest chwilowo niedostępny — spróbuj za chwilę albo zgłoś to administratorowi.") from blad
+            raise BladAkcji("akcje-niedostepne", "Moduł sprawdzania hasła jest chwilowo niedostępny. Spróbuj za chwilę; szczegóły są w dzienniku usługi.") from blad
 
     def dostepnosc(self) -> tuple[bool, str | None, str | None]:
         """(możliwe, powód dla właściciela, kod błędu) — czy ten serwer może teraz przyjąć akcję z hasłem."""

@@ -26,8 +26,8 @@ FLAGA_DANE_KLUCZA = 0x40
 CZAS_NA_ODPOWIEDZ_MS = 120_000
 # Klucz RSA słabszy niż 2048 bitów nie jest przyjmowany przy rejestracji urządzenia.
 MIN_BITOW_RSA = 2048
-KOMUNIKAT_BRAKU_BIBLIOTEKI = ("Klucze dostępu nie działają na tym serwerze, bo brakuje biblioteki python3-cryptography. "
-                              "Zaloguj się kodem z e-maila i zgłoś to administratorowi.")
+KOMUNIKAT_BRAKU_BIBLIOTEKI = ("Klucze dostępu nie działają na tym serwerze, bo brakuje pakietu systemowego python3-cryptography. "
+                              "Zaloguj się kodem z e-maila; szczegóły są w dzienniku usługi.")
 
 
 def _krypto() -> SimpleNamespace:

@@ -48,7 +48,8 @@ STATUSY_WYGASLEJ_SUBSKRYPCJI = (404, 410)
 # Adres subskrypcji podaje przeglądarka, a usługa wysyła pod niego żądanie z serwera właściciela, więc dozwolone są tylko
 # usługi push znanych przeglądarek: Chrome i Edge na Androidzie (FCM), Firefox, Safari i iOS, Edge na Windows (WNS).
 USLUGI_PUSH = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
-KOMUNIKAT_BRAKU_BIBLIOTEKI = "Powiadomienia push nie działają na tym serwerze, bo brakuje biblioteki python3-cryptography."
+KOMUNIKAT_BRAKU_BIBLIOTEKI = ("Powiadomienia push nie działają na tym serwerze, bo brakuje pakietu systemowego python3-cryptography. "
+                              "Szczegóły są w dzienniku usługi.")
 
 
 def _krypto() -> SimpleNamespace:
