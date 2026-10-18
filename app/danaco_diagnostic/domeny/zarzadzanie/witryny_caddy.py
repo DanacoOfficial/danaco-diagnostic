@@ -17,12 +17,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import caddy_odczyt, jednostki, zarzadzanie_uslugami
-from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import caddy_odczyt, jednostki
+from . import uslugi_akcje
+from ...dziennik import dziennik
+from ...kontekst import BladZrodla, Kontekst, iso
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 PRZELADUJ = "przeladuj-caddy"
 AKCJE = (PRZELADUJ,)
@@ -260,16 +261,16 @@ def sprawdz_ustawienia(k: Kontekst, parametry: dict[str, Any] | None = None) -> 
     """Odczyt `caddy-sprawdzenie`: `caddy validate` plików Caddy bez przeładowania, z czytelnym opisem błędu (plik, wiersz, komunikat)."""
     waliduj_cel(CADDY_SPRAWDZENIE, parametry)
     w = _jednostka_caddy(k)
-    wynik = zarzadzanie_uslugami.walidacja_caddy(k, w)
+    wynik = uslugi_akcje.walidacja_caddy(k, w)
     if wynik is None:
         raise BladAkcji("cel-niedozwolony", "Nie udało się rozpoznać programu Caddy i jego pliku ustawień w jednostce usługi, więc nie da się ich sprawdzić.")
     return {**wynik, "jednostka": w["Id"], "dziala": w.get("ActiveState") == "active", "sprawdzono": iso(k.teraz_unix())}
 
 
 def _walidacja(k: Kontekst, w: dict[str, str]) -> None:
-    if "--config" not in zarzadzanie_uslugami._argumenty_uruchomienia(w):
+    if "--config" not in uslugi_akcje._argumenty_uruchomienia(w):
         raise BladAkcji("cel-niedozwolony", "Nie znaleziono pliku ustawień Caddy w jednostce usługi, więc nie da się ich sprawdzić przed przeładowaniem.")
-    zarzadzanie_uslugami.sprawdz_konfiguracje_caddy(k, w, "przeładowanie zostało wstrzymane, a Caddy dalej działa na poprzednich ustawieniach", wymagane=True)
+    uslugi_akcje.sprawdz_konfiguracje_caddy(k, w, "przeładowanie zostało wstrzymane, a Caddy dalej działa na poprzednich ustawieniach", wymagane=True)
 
 
 def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
