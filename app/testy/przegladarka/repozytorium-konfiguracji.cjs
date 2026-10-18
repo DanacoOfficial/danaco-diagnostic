@@ -32,14 +32,14 @@ async function scenariuszPrzegladu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, BAZA);
   await strona.locator(".konfiguracja-drzewo-lista").waitFor({ timeout: 15000 });
-  wynik("repozytorium: tytuł i nagłówek", (await strona.title()).includes("Repozytorium konfiguracji") && /Repozytorium konfiguracji/.test(await strona.locator("h1").innerText()));
+  wynik("repozytorium: tytuł i nagłówek", (await strona.title()).includes("Pliki konfiguracji serwera") && /Pliki konfiguracji serwera/.test(await strona.locator("h1").innerText()));
   const statystyki = await tekst(strona.locator(".statystyki"));
   wynik("repozytorium: gałąź, niezatwierdzone zmiany i ostatnie zatwierdzenie", /main/.test(statystyki) && /3\s+Niezatwierdzone/i.test(statystyki) && /Zmiana wartości w danych/.test(statystyki), statystyki);
   wynik("repozytorium: ostrzeżenie o niezatwierdzonych zmianach", /niezatwierdzone zmiany \(3\)/.test(await tekst(strona.locator("#widok"))));
   wynik("repozytorium: pozycja w temacie Narzędzia panelu", await (async () => {
     await strona.locator("#przycisk-panelu").click();
     await strona.locator("#panel-nawigacji").waitFor({ state: "visible" });
-    const ok = (await strona.locator('#panel-nawigacji a[aria-current="page"]', { hasText: "Repozytorium konfiguracji" }).count()) === 1;
+    const ok = (await strona.locator('#panel-nawigacji a[aria-current="page"]', { hasText: /Repozytorium konfiguracji|Pliki konfiguracji serwera/ }).count()) === 1;
     await strona.keyboard.press("Escape");
     return ok;
   })());
@@ -99,7 +99,7 @@ async function scenariuszPliku(przegladarka) {
   await strona.locator(".konfiguracja-historia-pozycja").nth(1).locator("a", { hasText: "Treść w tej wersji" }).click();
   await strona.locator(".konfiguracja-plik-tresc").waitFor({ timeout: 10000 });
   const stara = await tekst(strona.locator(".konfiguracja-plik-tresc-karty"));
-  wynik("treść w starszej wersji: baner z rewizją i brak późniejszych wierszy", /Widzisz plik w rewizji/.test(stara) && !/Hasła trzymamy/.test(stara) && /jedno konto administracyjne/.test(stara) && (await strona.locator(".konfiguracja-plik-karta", { hasText: "Edycja" }).count()) === 0, stara.slice(0, 300));
+  wynik("treść w starszej wersji: baner z rewizją i brak późniejszych wierszy", /Widzisz plik w wersji \(zatwierdzeniu\)/.test(stara) && !/Hasła trzymamy/.test(stara) && /jedno konto administracyjne/.test(stara) && (await strona.locator(".konfiguracja-plik-karta", { hasText: "Edycja" }).count()) === 0, stara.slice(0, 300));
   await dostepnosc(strona, "plik 1366 px");
   await zrzut(strona, "repozytorium-konfiguracji-plik");
   await kontekst.close();

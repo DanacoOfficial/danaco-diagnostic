@@ -17,28 +17,30 @@ const WIEK_STANU_MS = 30000;
 
 function okruszkiKonfiguracji(t) {
   const lista = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer, adres: adresSerwera(t.serwer) }];
-  if (!t.sciezka) return lista.concat({ tekst: "Repozytorium konfiguracji" });
-  return lista.concat({ tekst: "Repozytorium konfiguracji", adres: adresKonfiguracji(t.serwer) }, { tekst: nazwaPliku(t.sciezka) });
+  if (!t.sciezka) return lista.concat({ tekst: "Pliki konfiguracji serwera" });
+  return lista.concat({ tekst: "Pliki konfiguracji serwera", adres: adresKonfiguracji(t.serwer) }, { tekst: nazwaPliku(t.sciezka) });
 }
 
 function naglowek(t) {
   return {
-    tytul: "Repozytorium konfiguracji", okruszki: okruszkiKonfiguracji(t), kicker: "Serwer " + t.serwer + " · /" + t.serwer + "/danaco-config", h1: "Repozytorium konfiguracji",
-    lead: "Pliki konfiguracji i dokumentacji serwera z historią gita. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
+    // „Pliki konfiguracji serwera” to repozytorium git `/<serwer>/danaco-config`; to nie jest konfiguracja miejsc Code CLI (zakładka Danaco Config).
+    tytul: "Pliki konfiguracji serwera", okruszki: okruszkiKonfiguracji(t), kicker: "Serwer " + t.serwer + " · repozytorium /" + t.serwer + "/danaco-config", h1: "Pliki konfiguracji serwera",
+    lead: "Pliki konfiguracji i dokumentacji serwera " + t.serwer + " w repozytorium /" + t.serwer + "/danaco-config, z historią zmian. Zmiany widać na czerwono i zielono, a zapis zatwierdza się w historii z opisem.",
     akcjePasma: [h("button", {
-      type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "konfiguracja|odswiez", etykieta: "Odśwież repozytorium", opis: "Wczytuje od nowa stan repozytorium, listę plików i historię. Niczego nie zmienia na serwerze.",
+      type: "button", klasa: "przycisk-ikona naglowek-przycisk-ikona", klucz: "konfiguracja|odswiez", etykieta: "Odśwież pliki konfiguracji", opis: "Wczytuje od nowa stan repozytorium plików konfiguracji, listę plików i historię. Niczego nie zmienia na serwerze.",
       onclick: () => uniewaznijKonfiguracje(t.serwer),
     }, ikona("odswiez"))],
   };
 }
 
-function statystykiStanu(stan) {
+function statystykiStanu(stan, serwer) {
   const glowa = stan.glowa || {};
+  const repozytorium = "/" + serwer + "/danaco-config";
   return [
-    { etykieta: "Gałąź", wartosc: stan.galaz || "odłączona", slowna: true, opis: "Gałąź repozytorium, na której zapisywane są zmiany. Odłączona głowa blokuje zapis." },
+    { etykieta: "Gałąź", wartosc: stan.galaz || "żadna", slowna: true, opis: "Gałąź repozytorium, na której zapisywane są zmiany. Gdy repozytorium nie stoi na żadnej gałęzi, zapis jest zablokowany." },
     { etykieta: "Niezatwierdzone", wartosc: liczba(stan.liczba_zmian, 0), opis: "Pliki zmienione w katalogu roboczym, które nie trafiły jeszcze do historii." },
-    { etykieta: "Do wypchnięcia", wartosc: Number.isFinite(stan.przed_origin) ? liczba(stan.przed_origin, 0) : null, opis: "Zatwierdzenia, których nie ma jeszcze w repozytorium zdalnym (według lokalnego odwołania)." },
-    { etykieta: "Do pobrania", wartosc: Number.isFinite(stan.za_origin) ? liczba(stan.za_origin, 0) : null, opis: "Zatwierdzenia z repozytorium zdalnego, których serwer jeszcze nie pobrał (według lokalnego odwołania)." },
+    { etykieta: "Do wysłania do GitHuba", wartosc: Number.isFinite(stan.przed_origin) ? liczba(stan.przed_origin, 0) : null, opis: "Zatwierdzenia z repozytorium " + repozytorium + ", których nie ma jeszcze w repozytorium na GitHubie (według ostatniego pobrania)." },
+    { etykieta: "Do pobrania z GitHuba", wartosc: Number.isFinite(stan.za_origin) ? liczba(stan.za_origin, 0) : null, opis: "Zatwierdzenia w repozytorium na GitHubie, których serwer jeszcze nie pobrał do " + repozytorium + " (według ostatniego pobrania)." },
     { etykieta: "Ostatnie zatwierdzenie", wartosc: glowa.rewizja ? String(glowa.rewizja).slice(0, 7) : null, slowna: true, kontekst: glowa.temat || null, opis: "Skrót i temat ostatniego zatwierdzenia na gałęzi." },
   ];
 }
@@ -62,10 +64,10 @@ function blokStanu(stan) {
 
 function blokNiezatwierdzonych(serwer, stan) {
   const zmiany = tablica(stan.zmiany);
-  return blok({ klucz: "konfiguracja-niezatwierdzone", tytul: "Niezatwierdzone zmiany", klasaTytulu: "k-tytul-karty", podtytul: zmiany.length ? "Pliki zmienione poza historią gita. Wejdź w plik, żeby zobaczyć różnice." : null },
+  return blok({ klucz: "konfiguracja-niezatwierdzone", tytul: "Niezatwierdzone zmiany", klasaTytulu: "k-tytul-karty", podtytul: zmiany.length ? "Pliki zmienione poza historią zmian. Wejdź w plik, żeby zobaczyć różnice." : null },
     zmiany.length ? h("ul", { klasa: "repozytorium-konfiguracji-zmiany", klucz: "konfiguracja|zmiany" }, zmiany.map((z) => {
       const o = opisRodzajuZmiany(z.rodzaj);
-      return h("li", { klucz: "konfiguracja|zmiana|" + z.sciezka }, plakietka(o.poziom, o.tekst, z.w_indeksie ? "Zmiana jest już w indeksie gita." : null),
+      return h("li", { klucz: "konfiguracja|zmiana|" + z.sciezka }, plakietka(o.poziom, o.tekst, z.w_indeksie ? "Zmiana jest już przygotowana do zatwierdzenia." : null),
         h("a", { klasa: "mono", href: adresKonfiguracji(serwer, z.sciezka, z.rodzaj === "usuniety" ? null : { karta: "roznice" }) }, z.sciezka));
     }).concat(stan.zmiany_obcieto ? [h("li", { klasa: "k-maly", klucz: "konfiguracja|zmiany-obciete" }, "Lista obcięta; pozostałe " + ilosc(stan.liczba_zmian - zmiany.length, "plik", "pliki", "plików") + " pokaże wyszukiwanie w drzewie.")] : []))
       : komunikat("info", "Katalog roboczy jest czysty: wszystko jest zatwierdzone.", null));
@@ -86,7 +88,7 @@ export function widokKonfiguracji(t) {
   if (!w.dane) return Object.assign(baza, { tresc: [w.blad ? bladPobierania(w.blad, () => ponowOdczyt(t.serwer, "stan", {}), "konfiguracja|blad") : ladowanie("Wczytuję stan repozytorium…", "konfiguracja|ladowanie")] });
   const stan = w.dane;
   return Object.assign(baza, {
-    statystyki: statystykiStanu(stan),
+    statystyki: statystykiStanu(stan, t.serwer),
     tresc: [
       uwagiStanu(stan),
       h("div", { klasa: "repozytorium-konfiguracji-uklad", klucz: "konfiguracja|uklad" },

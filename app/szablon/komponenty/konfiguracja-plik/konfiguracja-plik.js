@@ -30,7 +30,7 @@ function nawigacjaKartPliku(serwer, sciezka, karta, rewizja) {
 
 function bladPliku(w, ponow, klucz) {
   const bledy = {
-    "sciezka-chroniona": "Tego pliku nie pokazuję: sekrety, katalog .git i pliki ignorowane przez git są poza zakresem tej strony.",
+    "sciezka-chroniona": "Tego pliku nie pokazuję: sekrety, katalog .git i pliki wykluczone z repozytorium (wpisy w .gitignore) są poza zakresem tej strony.",
     "plik-binarny": "To plik binarny, więc nie ma widoku tekstowego.", "za-duzy": "Plik jest za duży, żeby pokazać go na stronie.",
     dowiazanie: "To dowiązanie symboliczne. Strona nie odczytuje ani nie zmienia dowiązań.", "nie-ma": "Takiego pliku nie ma w tej wersji repozytorium.",
   };
@@ -44,7 +44,7 @@ function zawartoscTresci(serwer, sciezka, rewizja) {
   const p = w.dane;
   const ryzyka = tablica(p.ryzyka);
   return [
-    rewizja ? komunikat("info", "Widzisz plik w rewizji " + rewizja.slice(0, 7) + ", nie jego bieżący stan.", h("a", { href: adresKonfiguracji(serwer, sciezka) }, "Pokaż bieżącą wersję")) : null,
+    rewizja ? komunikat("info", "Widzisz plik w wersji (zatwierdzeniu) " + rewizja.slice(0, 7) + ", nie jego bieżący stan.", h("a", { href: adresKonfiguracji(serwer, sciezka) }, "Pokaż bieżącą wersję")) : null,
     p.niezatwierdzony ? komunikat("uwaga", "Plik ma niezatwierdzone zmiany w katalogu roboczym.", h("a", { href: adresKonfiguracji(serwer, sciezka, { karta: "roznice" }) }, "Zobacz różnice")) : null,
     faktySzczegolow([
       ["Rozmiar", bajty(p.rozmiar)], ["Wiersze", p.tresc === "" ? "0" : liczba(p.tresc.split("\n").length, 0)], ["Katalog z narzędziami", p.katalog || null], ["Kontrola składni", p.rodzaj_kontroli || null],

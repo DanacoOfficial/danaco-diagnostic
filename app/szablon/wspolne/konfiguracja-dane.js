@@ -3,6 +3,7 @@ import { zadanieJson } from "./komunikacja.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../komponenty/okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../komponenty/logowanie/logowanie.js";
+import { uniewaznijDaneConfig } from "./config-dane.js";
 
 /* ---------- Repozytorium konfiguracji: odczyty i zmiany przez trasy /api/konfiguracja/* ---------- */
 const LIMIT_ODCZYTU_REPOZYTORIUM_MS = 60000;
@@ -67,6 +68,8 @@ export function ponowOdczyt(serwer, operacja, cialo) {
 
 export function uniewaznijKonfiguracje(serwer) {
   for (const k of [...kesz.keys()]) if (k.startsWith(serwer + "|")) kesz.delete(k);
+  // Katalog opcji Code CLI (zakładka Danaco Config) jest składany z plików `opcje/*.json` tego repozytorium, więc zmiana w repozytorium unieważnia też jego pamięć.
+  uniewaznijDaneConfig();
   odswiezWidok();
 }
 

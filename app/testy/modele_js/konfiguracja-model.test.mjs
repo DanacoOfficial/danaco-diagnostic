@@ -60,11 +60,14 @@ test("wymóg potwierdzenia wynika z pola ryzyka, a nie z samej obecności ryzyka
   assert.equal(k.wymagaPotwierdzenia(undefined), false);
 });
 
-test("podsumowanie stanu: operacja w toku, odłączona głowa, niezatwierdzone zmiany i rozjazd ze zdalnym", () => {
+test("podsumowanie stanu: operacja w toku, repozytorium bez gałęzi, niezatwierdzone zmiany i rozjazd z GitHubem", () => {
   assert.deepEqual(k.podsumujStan({ galaz: "main", czysto: true, przed_origin: 0, za_origin: 0 }), []);
   const uwagi = k.podsumujStan({ galaz: "", czysto: false, liczba_zmian: 2000, zmiany_obcieto: true, operacja_w_toku: "rebase", przed_origin: 2, za_origin: 1 });
   assert.deepEqual(uwagi.map((u) => u.poziom), ["krytyczne", "krytyczne", "uwaga", "info", "info"]);
   assert.match(uwagi[0].tekst, /rebase/);
+  assert.match(uwagi[1].tekst, /nie stoi na żadnej gałęzi/);
+  assert.match(uwagi[3].tekst, /wysłanie do GitHuba/);
+  assert.match(uwagi[4].tekst, /GitHubie/);
   assert.match(uwagi[2].tekst, /2000\+/);
   assert.deepEqual(k.podsumujStan({ galaz: "main", czysto: true, przed_origin: null, za_origin: null }), []);
 });

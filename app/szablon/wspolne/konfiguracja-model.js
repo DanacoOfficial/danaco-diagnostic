@@ -68,7 +68,8 @@ export function szukajSciezek(sciezki, wzor) {
   return { wyniki: pasujace.slice(0, MAKS_WYNIKOW_SZUKANIA), razem: pasujace.length };
 }
 
-export const RODZAJE_ZMIAN = {
+// Słowniki opisów są prywatne: komponenty korzystają z funkcji `opis…` niżej.
+const RODZAJE_ZMIAN = {
   zmieniony: { tekst: "Zmieniony", poziom: "info" }, dodany: { tekst: "Dodany", poziom: "ok" }, usuniety: { tekst: "Usunięty", poziom: "krytyczne" },
   nieskladowany: { tekst: "Nowy, nieśledzony", poziom: "uwaga" }, konflikt: { tekst: "Konflikt", poziom: "krytyczne" }, przeniesiony: { tekst: "Przeniesiony", poziom: "info" },
 };
@@ -77,7 +78,7 @@ export function opisRodzajuZmiany(rodzaj) {
   return RODZAJE_ZMIAN[rodzaj] || { tekst: String(rodzaj || "Zmiana"), poziom: "neutralna" };
 }
 
-export const RYZYKA_ZAPISU = {
+const RYZYKA_ZAPISU = {
   "na-zywo": { tekst: "Zmienia system od razu", poziom: "krytyczne" }, krytyczny: { tekst: "Plik krytyczny", poziom: "krytyczne" },
   sekret: { tekst: "Wygląda na sekret", poziom: "krytyczne" }, niezatwierdzone: { tekst: "Niezatwierdzone zmiany w pliku", poziom: "uwaga" },
   "kontrola-pominieta": { tekst: "Zapis mimo błędu składni", poziom: "krytyczne" },
@@ -91,7 +92,7 @@ export function wymagaPotwierdzenia(ryzyka) {
   return (Array.isArray(ryzyka) ? ryzyka : []).some((r) => r && r.wymaga_potwierdzenia === true);
 }
 
-export const ZMIANY_HISTORII = {
+const ZMIANY_HISTORII = {
   dodany: { tekst: "Dodany", poziom: "ok" }, zmieniony: { tekst: "Zmieniony", poziom: "info" }, usuniety: { tekst: "Usunięty", poziom: "krytyczne" }, przeniesiony: { tekst: "Przeniesiony", poziom: "info" },
 };
 
@@ -103,14 +104,14 @@ export function proponowanyKomunikat(sciezka) {
   return "Zmiana pliku " + nazwaPliku(sciezka);
 }
 
-/* Podsumowanie stanu repozytorium dla nagłówka: czy można bezpiecznie zapisywać i czy repozytorium jest zsynchronizowane z lokalnym odwołaniem zdalnym. */
+/* Podsumowanie stanu repozytorium dla nagłówka: czy można bezpiecznie zapisywać i czy repozytorium jest zgodne z repozytorium na GitHubie (według ostatniego pobrania). */
 export function podsumujStan(stan) {
   const uwagi = [];
   if (stan.operacja_w_toku) uwagi.push({ poziom: "krytyczne", tekst: "W repozytorium trwa operacja „" + stan.operacja_w_toku + "”: zapis i cofanie są zablokowane." });
-  if (stan.galaz === null || stan.galaz === undefined || stan.galaz === "") uwagi.push({ poziom: "krytyczne", tekst: "Repozytorium ma odłączoną głowę: zapis i cofanie są zablokowane." });
+  if (stan.galaz === null || stan.galaz === undefined || stan.galaz === "") uwagi.push({ poziom: "krytyczne", tekst: "Repozytorium nie stoi na żadnej gałęzi: zapis i cofanie są zablokowane." });
   if (!stan.czysto) uwagi.push({ poziom: "uwaga", tekst: "W katalogu roboczym są niezatwierdzone zmiany (" + (stan.liczba_zmian || 0) + (stan.zmiany_obcieto ? "+" : "") + ")." });
-  if (stan.przed_origin > 0) uwagi.push({ poziom: "info", tekst: stan.przed_origin + " zatwierdzeń czeka na wypchnięcie do repozytorium zdalnego." });
-  if (stan.za_origin > 0) uwagi.push({ poziom: "info", tekst: "Repozytorium zdalne ma " + stan.za_origin + " zatwierdzeń, których ten serwer jeszcze nie pobrał." });
+  if (stan.przed_origin > 0) uwagi.push({ poziom: "info", tekst: stan.przed_origin + " zatwierdzeń czeka na wysłanie do GitHuba." });
+  if (stan.za_origin > 0) uwagi.push({ poziom: "info", tekst: "W repozytorium na GitHubie jest " + stan.za_origin + " zatwierdzeń, których ten serwer jeszcze nie pobrał." });
   return uwagi;
 }
 

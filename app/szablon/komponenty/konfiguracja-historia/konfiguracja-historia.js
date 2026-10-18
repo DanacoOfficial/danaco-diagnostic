@@ -92,6 +92,9 @@ function pozycja(serwer, wpis, opcje) {
     s.otwarte || s.wynik ? panelCofania(serwer, wpis) : null);
 }
 
+// Zatwierdzenia z rozwiniętą listą plików; zadeklarowane przed funkcją, która z nich korzysta.
+const zmianyOtwarte = new Set();
+
 function plikiZmiany(serwer) {
   return (wpis) => {
     const w = odczytKonfiguracji(serwer, "zmiana", { rewizja: wpis.rewizja });
@@ -103,8 +106,6 @@ function plikiZmiany(serwer) {
     ];
   };
 }
-
-const zmianyOtwarte = new Set();
 
 function widokListyHistorii(serwer, sciezka, klucz) {
   const limit = limitHistorii(klucz);
