@@ -130,7 +130,7 @@ SKLADNIKI_NEXUSA: tuple[tuple[str, str, str], ...] = (
     ("qdrant", P, "Baza wiedzy Nexusa (Qdrant)."),
     ("valkey", P, "Pamięć podręczna i kolejka zdarzeń Nexusa (Valkey, zgodny z Redis)."),
     ("languagetool", P, "Sprawdzanie pisowni i gramatyki tekstów w Nexusie."),
-    # Nazwy składników chmury: obecna (`cloud`) i dotychczasowa (`chmura`); cron jest przed chmurą, bo nazwa chmury jest jego początkiem.
+    # Składniki chmury występują pod dwiema nazwami (`cloud` i `chmura`); cron jest przed chmurą, bo nazwa chmury jest jego początkiem.
     ("cloud-cron", N, "Zadania w tle chmury plików (Nextcloud)."),
     ("cloud", P, "Chmura plików Nexusa (Nextcloud)."),
     ("chmura-cron", N, "Zadania w tle chmury plików (Nextcloud)."),
@@ -149,7 +149,7 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-ekran.service", "infrastruktura", N, "Niewidoczny ekran, na którym działają programy wymagające okna."),
     ("danaco-vrack*", "infrastruktura", S, "Tunel prywatnej sieci łączącej serwery."),
     ("danaco-zapora-docker.service", "infrastruktura", S, "Zapora chroniąca porty kontenerów."),
-    # Nazwy jednostek po zmianie nazw (angielskie) stoją obok dotychczasowych (polskich), bo na serwerach działają jedne i drugie.
+    # Te jednostki występują pod nazwami angielskimi i polskimi, bo na serwerach działają jedne i drugie.
     ("danaco-vm-broker.service", "infrastruktura", S, "Broker maszyn wirtualnych (stref środowisk): uruchamia i pilnuje ich sesji."),
     ("danaco-vm-check*", "infrastruktura", N, "Kontrola maszyn wirtualnych i ich obrazów dysków."),
     ("danaco-mail-server.service", "poczta", P, "Serwer poczty e-mail Danaco."),
@@ -177,7 +177,7 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-code-cli-*", "claude", N, "Obsługa Code CLI na serwerze."),
     ("danaco-docker-firewall.service", "infrastruktura", S, "Zapora chroniąca porty kontenerów."),
     ("danaco-xvfb.service", "infrastruktura", N, "Niewidoczny ekran, na którym działają programy wymagające okna."),
-    # Usługi aplikacji (nazwy z W-G): produkcyjne to projekt, podglądy, raporty i odświeżenia to narzędzie.
+    # Usługi aplikacji: produkcyjne należą do projektu, a podglądy, raporty i odświeżenia do narzędzia.
     ("danaco-console-preview.service", "infrastruktura", N, None),
     ("danaco-console*.service", "infrastruktura", P, None),
     ("danaco-instytucje-api.service", "infrastruktura", P, None),
@@ -232,9 +232,10 @@ OPISY_NEXUSA_2: dict[str, str] = {
     "runners-nft": "Reguły sieciowe, które odcinają wykonawców testów Nexusa od usług serwera.",
     "releases-intake-cleanup": "Sprząta porzucone przesyłki w skrzynce wydań Nexusa 2.0.",
 }
-# „przedsionek” to dotychczasowy przyrostek nazw jednostek środowiska staging; po zmianie nazw jednostek zostaje „staging”.
+# Jednostki środowiska staging mają przyrostek „staging” albo starszy „przedsionek”.
 PRZYROSTKI_SRODOWISK_TESTOWYCH = ("przedsionek", "staging", "ci", "cleanup")
 PRZYROSTKI_STAGING = ("-staging", "-przedsionek")
+SLOWA_SRODOWISKA_TESTOWEGO = frozenset({"przedsionek", "staging", "test", "ci"})
 
 
 def _skroc(tekst: str) -> str:
@@ -293,7 +294,7 @@ def nazwa_projektu(projekt: str | None) -> str | None:
     return PROJEKTY.get(projekt, projekt)
 
 
-def _nexus_1(nazwa: str, opis_systemd: str | None) -> Opis | None:
+def _nexus_1(nazwa: str) -> Opis | None:
     reszta = nazwa.removeprefix("danaco-nexus-").removesuffix(".service")
     glowna_testowa = reszta in ("staging", "przedsionek")
     przyrostek = next((p for p in PRZYROSTKI_STAGING if reszta.endswith(p)), None)
@@ -334,7 +335,7 @@ def opisz_usluge(jednostka: str, opis_systemd: str | None = None, katalog: str |
         if fnmatchcase(jednostka, wzorzec):
             return Opis(projekt, waznosc, tekst or _z_opisu_systemd(opis_systemd))
     if jednostka.startswith("danaco-nexus-"):
-        wynik = _nexus_1(jednostka, opis_systemd)
+        wynik = _nexus_1(jednostka)
         if wynik is not None:
             return wynik
     projekt_katalogu = projekt_z_katalogu(katalog)
@@ -355,6 +356,7 @@ def opisz_kontener(nazwa: str, projekt_compose: str | None, obraz: str | None = 
     """Kontener: projekt wynika z projektu compose, a gdy go nie ma, z nazwy kontenera."""
     projekt = projekt_z_nazwy(projekt_compose or "") or projekt_z_nazwy(nazwa) or projekt_compose
     etykieta = f"{nazwa} {projekt_compose or ''}".lower()
-    testowy = any(czesc in etykieta for czesc in ("przedsionek", "staging", "test", "ci-"))
+    # Całe słowa nazwy (rozdzielone `-`, `_`, `.`, `/` i spacją): obraz `latest` albo kontener `contest` to nie środowisko testowe.
+    testowy = not SLOWA_SRODOWISKA_TESTOWEGO.isdisjoint(re.split(r"[-_./\s]+", etykieta))
     waznosc = N if testowy else P
     return Opis(projekt, waznosc, f"Kontener Docker z obrazu {obraz}." if obraz else "Kontener Docker.")

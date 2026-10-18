@@ -122,6 +122,16 @@ class TestOpisowUslug(unittest.TestCase):
         self.assertEqual(opis.waznosc, WAZNOSC_NARZEDZIE)
         self.assertEqual(opisy_uslug.opisz_kontener("db", "sklep", None).projekt, "sklep")
 
+    def test_kontener_testowy_jest_rozpoznawany_po_calych_slowach_nazwy(self) -> None:
+        """Podciąg „test” (obraz `latest`, kontener `contest-api`) nie czyni kontenera środowiskiem testowym; całe słowa tak (A03-14)."""
+        for nazwa, projekt_compose, oczekiwana in (
+            ("api-1", "sklep-latest", WAZNOSC_PROJEKT), ("contest-api", "sklep", WAZNOSC_PROJEKT), ("attestation", None, WAZNOSC_PROJEKT),
+            ("web-1", "sklep-test", WAZNOSC_NARZEDZIE), ("test_web", "sklep", WAZNOSC_NARZEDZIE), ("db-ci-1", "sklep", WAZNOSC_NARZEDZIE),
+            ("web-1", "sklep.staging", WAZNOSC_NARZEDZIE), ("web-1", "sklep-przedsionek", WAZNOSC_NARZEDZIE),
+        ):
+            with self.subTest(nazwa=nazwa, projekt_compose=projekt_compose):
+                self.assertEqual(opisy_uslug.opisz_kontener(nazwa, projekt_compose).waznosc, oczekiwana)
+
     def test_jednostki_staging_pod_dawna_i_nowa_nazwa_maja_ten_sam_opis(self) -> None:
         def opis(nazwa: str):
             return opisy_uslug.opisz_usluge(nazwa + ".service", "Techniczny opis angielski z jednostki")
