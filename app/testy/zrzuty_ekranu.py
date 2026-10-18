@@ -89,7 +89,7 @@ def sprawdz_rozbior_adresu(zrodlo: str) -> None:
 
 # Trasy ze szczegółami elementów, które istnieją w stanie próbnym (procesy, usługi, zadania, kontenery, maszyny, sesje, alarmy, grupy).
 TRASY_SZCZEGOLOW = (
-    "pamiec/grupy/" + "sesja%3Asession-12.scope%20%28admin%29",
+    "pamiec/grupy/" + "sesja%3Asession-12.scope%20%28danaco-agent%29",
     "procesy/7002-8002", "procesy/544015-545015", "procesy/7001-8001", "sesje/7101-8101",
     "uslugi/danaco-zapis-kontrola.service", "uslugi/ssh.service", "uslugi/danaco-poczta.service",
     "kontenery/nexus-minio-1", "maszyny/linux-1",
