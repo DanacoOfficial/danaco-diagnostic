@@ -44,41 +44,41 @@ class TestPolityki(PrzypadekZKatalogiem):
                 self.assertEqual(len(self.ostrzezenia(sciezka)), 1)
 
     def test_katalogi_kont_klucze_ssh_i_instrukcja_dostaja_ostrzezenie(self) -> None:
-        for sciezka in ("/danaco-nexus/danaco-users", "/danaco-nexus/danaco-users/admin", "/danaco-nexus/danaco-users/sessions",
-                        "/danaco-nexus/danaco-users/admin/.ssh", "/danaco-nexus/danaco-users/admin/.ssh/id_ed25519",
-                        "/danaco-nexus/danaco-users/admin/CLAUDE.md", "/home/agent", "/home/agent/.ssh", "/home/agent/.ssh/authorized_keys",
+        for sciezka in ("/danaco-nexus/danaco-users", "/danaco-nexus/danaco-users/danaco-official", "/danaco-nexus/danaco-users/sessions",
+                        "/danaco-nexus/danaco-users/danaco-official/.ssh", "/danaco-nexus/danaco-users/danaco-official/.ssh/id_ed25519",
+                        "/danaco-nexus/danaco-users/danaco-official/CLAUDE.md", "/home/agent", "/home/agent/.ssh", "/home/agent/.ssh/authorized_keys",
                         "/home/agent/projekt/authorized_keys", "/home/agent/projekt/authorized_keys2", "/srv/dane/.danaco-kosz", "/tmp/systemd-private-abc",
-                        "/tmp/.X11-unix", "/tmp/.ICE-unix", "/tmp/a/systemd-private-x/y", "/danaco-server/danaco-users/admin",
-                        "/danaco-nexus/danaco-users/admin/.claude", "/danaco-nexus/danaco-users/admin/.claude/x", "/danaco-nexus/danaco-users/admin/.config/a",
-                        "/danaco-nexus/danaco-users/admin/.erlang.cookie", "/danaco-nexus/danaco-users/admin/.sekrety/x", "/danaco-nexus/danaco-users/admin/klucze",
-                        "/danaco-nexus/danaco-users/admin/klucze/id", "/danaco-nexus/danaco-users/admin/projekt/.env", "/danaco-nexus/danaco-users/admin/.bashrc",
-                        "/danaco-nexus/danaco-users/admin/.profile", "/home/agent/.bashrc", "/home/agent/projekt/.git/config", "/home/agent/sekrety",
+                        "/tmp/.X11-unix", "/tmp/.ICE-unix", "/tmp/a/systemd-private-x/y", "/danaco-server/danaco-users/danaco-official",
+                        "/danaco-nexus/danaco-users/danaco-official/.claude", "/danaco-nexus/danaco-users/danaco-official/.claude/x", "/danaco-nexus/danaco-users/danaco-official/.config/a",
+                        "/danaco-nexus/danaco-users/danaco-official/.erlang.cookie", "/danaco-nexus/danaco-users/danaco-official/.sekrety/x", "/danaco-nexus/danaco-users/danaco-official/klucze",
+                        "/danaco-nexus/danaco-users/danaco-official/klucze/id", "/danaco-nexus/danaco-users/danaco-official/projekt/.env", "/danaco-nexus/danaco-users/danaco-official/.bashrc",
+                        "/danaco-nexus/danaco-users/danaco-official/.profile", "/home/agent/.bashrc", "/home/agent/projekt/.git/config", "/home/agent/sekrety",
                         "/var/www/acme", "/var/www/acme/.well-known/x"):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(len(self.ostrzezenia(sciezka)), 1)
 
     def test_drzewa_danych_nie_maja_ostrzezenia(self) -> None:
         for sciezka in ("/danaco-nexus/danaco-projects/x", "/danaco-nexus/danaco-projects/x/kod/a.py", "/danaco-nexus/danaco-cloud/a/b",
-                        "/danaco-nexus/danaco-users/admin/projekt", "/danaco-nexus/danaco-users/sessions/admin", "/danaco-server/danaco-users/agent/notatki",
-                        "/danaco-server/danaco-projects/x", "/home/agent/plik", "/srv/dane", "/tmp/x", "/var/www/strona", "/danaco-nexus/danaco-users/admin/projekt/podkatalog/plik.py",
-                        "/danaco-nexus/danaco-users/admin/danaco-nexus-1.0/kod/a.py", "/srv/dane/.ukryty"):
+                        "/danaco-nexus/danaco-users/danaco-official/projekt", "/danaco-nexus/danaco-users/sessions/danaco-agent", "/danaco-server/danaco-users/agent/notatki",
+                        "/danaco-server/danaco-projects/x", "/home/agent/plik", "/srv/dane", "/tmp/x", "/var/www/strona", "/danaco-nexus/danaco-users/danaco-official/projekt/podkatalog/plik.py",
+                        "/danaco-nexus/danaco-users/danaco-official/danaco-nexus-1.0/kod/a.py", "/srv/dane/.ukryty"):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(self.ostrzezenia(sciezka), [])
 
     def test_warianty_nazw_zakazanych_dostaja_ostrzezenie(self) -> None:
-        for sciezka in ("/danaco-nexus/danaco-users/admin/Klucze", "/danaco-nexus/danaco-users/admin/KLUCZE/x", "/danaco-nexus/danaco-users/admin/Sekrety",
-                        "/danaco-nexus/danaco-users/admin/Secrets", "/danaco-nexus/danaco-users/admin/claude.md", "/danaco-nexus/danaco-users/admin/CLAUDE.MD",
-                        "/danaco-nexus/danaco-users/admin/klucze.", "/home/agent/klucze ", "/home/agent/Klucze./x", "/srv/dane/.SSH/x", "/srv/dane/.Ssh",
+        for sciezka in ("/danaco-nexus/danaco-users/danaco-official/Klucze", "/danaco-nexus/danaco-users/danaco-official/KLUCZE/x", "/danaco-nexus/danaco-users/danaco-official/Sekrety",
+                        "/danaco-nexus/danaco-users/danaco-official/Secrets", "/danaco-nexus/danaco-users/danaco-official/claude.md", "/danaco-nexus/danaco-users/danaco-official/CLAUDE.MD",
+                        "/danaco-nexus/danaco-users/danaco-official/klucze.", "/home/agent/klucze ", "/home/agent/Klucze./x", "/srv/dane/.SSH/x", "/srv/dane/.Ssh",
                         "/srv/dane/Authorized_Keys/plik", "/srv/dane/authorized_keys2/x", "/srv/dane/a/AUTHORIZED_KEYS.bak/b", "/srv/dane/.DANACO-KOSZ/x",
-                        "/danaco-nexus/danaco-users/admin/Kl\u0075cze", "/danaco-nexus/danaco-users/admin/sekrety.."):
+                        "/danaco-nexus/danaco-users/danaco-official/Kl\u0075cze", "/danaco-nexus/danaco-users/danaco-official/sekrety.."):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(len(self.ostrzezenia(sciezka)), 1)
-        self.assertEqual(self.ostrzezenia("/danaco-nexus/danaco-users/admin/klucze-projektu/x"), [])
+        self.assertEqual(self.ostrzezenia("/danaco-nexus/danaco-users/danaco-official/klucze-projektu/x"), [])
         self.assertEqual(self.ostrzezenia("/srv/dane/authorized/x"), [])
 
     def test_tresc_ostrzezenia_dla_wpisow_systemowych_tmp_i_kont(self) -> None:
-        for sciezka, fragment in (("/tmp/.X11-unix", "/tmp"), ("/danaco-nexus/danaco-users/admin/.claude", "ukryty wpis konta"),
-                                  ("/danaco-nexus/danaco-users/admin/klucze", "wpis konta"), ("/var/www/acme", "certyfikat")):
+        for sciezka, fragment in (("/tmp/.X11-unix", "/tmp"), ("/danaco-nexus/danaco-users/danaco-official/.claude", "ukryty wpis konta"),
+                                  ("/danaco-nexus/danaco-users/danaco-official/klucze", "wpis konta"), ("/var/www/acme", "certyfikat")):
             self.assertIn(fragment, self.ostrzezenia(sciezka)[0], sciezka)
 
     def test_kosz_i_katalog_uslugi_dostaja_ostrzezenie(self) -> None:
@@ -507,8 +507,8 @@ class TestWykonawcy(PrzypadekZKatalogiem):
 
     def test_grupa_ponizej_1000_ze_zwyklym_czlonkiem_jest_dozwolona(self) -> None:
         konto = mock.Mock(pw_uid=1001)
-        konto.configure_mock(pw_name="admin")
-        grupy = [mock.Mock(gr_gid=974, gr_mem=["admin"]), mock.Mock(gr_gid=27, gr_mem=["admin"]), mock.Mock(gr_gid=500, gr_mem=[]), mock.Mock(gr_gid=0, gr_mem=[])]
+        konto.configure_mock(pw_name="danaco-official")
+        grupy = [mock.Mock(gr_gid=974, gr_mem=["danaco-official"]), mock.Mock(gr_gid=27, gr_mem=["danaco-official"]), mock.Mock(gr_gid=500, gr_mem=[]), mock.Mock(gr_gid=0, gr_mem=[])]
         for grupa, nazwa in zip(grupy, ("wlasciciel", "sudo", "techniczna", "root"), strict=True):
             grupa.configure_mock(gr_name=nazwa)
         with mock.patch.object(pwd, "getpwall", return_value=[konto]), mock.patch.object(grp, "getgrall", return_value=grupy):

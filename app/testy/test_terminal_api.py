@@ -170,7 +170,7 @@ class TestOtwierania(PodstawaApiTerminala):
         self.assertEqual((status, dane["kod"]), (429, "terminal-limit"))
 
     def test_wylaczony_serwer_to_409(self) -> None:
-        u = dataclasses.replace(self.u, sasiedzi=(Sasiad("danaco-web", (), "danaco-web", "admin", True),))
+        u = dataclasses.replace(self.u, sasiedzi=(Sasiad("danaco-web", (), "danaco-web", "danaco-official", True),))
         self.usluga.terminale = Terminale(lambda: u, self.uw, self.zegar, model_dostepow=model_dostepow_probny)
         status, _, dane = self.json("POST", "/api/terminal/otworz", {"serwer": "danaco-web", "kolumny": 100, "wiersze": 30}, self.naglowki)
         self.assertEqual((status, dane["kod"]), (409, "serwer-wylaczony"))

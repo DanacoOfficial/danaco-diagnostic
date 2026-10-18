@@ -1,4 +1,5 @@
 import dataclasses
+import errno
 import io
 import json
 import os
@@ -12,7 +13,9 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import eksplorator as e
+from danaco_diagnostic.domeny.pliki import pliki_krytyczne
 from danaco_diagnostic.eksplorator import BladPliku
+from danaco_diagnostic.wspolne import sciezki
 from danaco_diagnostic.pliki_serwerow import PlikiSerwerow, zamknij_wyjscia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.ustawienia import Sasiad
@@ -131,10 +134,11 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
     def krytyczne(self):
         import re
-        return mock.patch.object(e, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
+        return mock.patch.object(pliki_krytyczne, "KRYTYCZNE", ((("sudoers"), re.compile(re.escape(self.k) + r"/krytyczny\.conf$")),))
 
     def test_plik_krytyczny_zapisuje_sie_bez_dodatkowego_potwierdzenia_po_sprawdzeniu_programem(self) -> None:
-        # R-08: ostrzega okno edytora; zaplecze nie wymaga parametru potwierdzenia, a sprawdzenie programem narzędziowym zostaje.
+        # Zasada: potwierdzenie bez blokad. Ostrzega okno edytora; zaplecze nie wymaga parametru potwierdzenia, a sprawdzenie programem
+        # narzędziowym zostaje.
         sciezka = self.k + "/krytyczny.conf"
         Path(sciezka).write_text("stare\n", encoding="utf-8")
         wersja = e.tekst(sciezka)
@@ -165,11 +169,65 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual((kontekst.exception.kod, "wiersz 1" in kontekst.exception.komunikat), ("walidacja-nieudana", True))
         self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
 
+    def test_wyslany_plik_krytyczny_jest_sprawdzany_programem_jak_zapis_z_edytora(self) -> None:
+        """Wysłanie z przeglądarki na plik z `KRYTYCZNE` przechodzi `_sprawdz_krytyczny` (także przez dowiązanie); odrzucona treść nie dotyka pliku."""
+        sciezka = self.k + "/krytyczny.conf"
+        Path(sciezka).write_text("stare\n", encoding="utf-8")
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny", side_effect=BladPliku("walidacja-nieudana", "Program visudo odrzucił zmianę")) as sprawdz:
+            self.assertEqual(self.kod(e.wyslij, self.k, "krytyczny.conf", 4, True, io.BytesIO(b"zle\n")), "walidacja-nieudana")
+        sprawdz.assert_called_once_with("sudoers", sciezka, b"zle\n", sciezka)
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "stare\n")
+        self.assertFalse(any("danaco-wysylanie" in p.name for p in self.katalog.iterdir()))
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "krytyczny.conf", 6, True, io.BytesIO(b"dobre\n"))
+            sprawdz.assert_called_once_with("sudoers", sciezka, b"dobre\n", sciezka)
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "dobre\n")
+        os.symlink(sciezka, self.k + "/skrot.conf")
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "skrot.conf", 2, True, io.BytesIO(b"x\n"))
+            sprawdz.assert_called_once_with("sudoers", sciezka, b"x\n", self.k + "/skrot.conf")
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x\n")
+
+    def test_nowy_plik_krytyczny_tez_jest_sprawdzany_a_wiekszy_niz_limit_odrzucany(self) -> None:
+        sciezka = self.k + "/krytyczny.conf"
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "krytyczny.conf", 2, False, io.BytesIO(b"x\n"))
+            sprawdz.assert_called_once_with("sudoers", sciezka, b"x\n", sciezka)
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x\n")
+        with self.krytyczne(), mock.patch.object(e, "MAKS_TEKST_B", 3), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            self.assertEqual(self.kod(e.wyslij, self.k, "krytyczny.conf", 4, True, io.BytesIO(b"abcd")), "za-duzy")
+            sprawdz.assert_not_called()
+            self.assertEqual(self.kod(e.wyslij, self.k, "krytyczny.conf", 3, True, io.BytesIO(b"ab")), "przerwane")
+        self.assertEqual(Path(sciezka).read_text(encoding="utf-8"), "x\n")
+        with self.krytyczne(), mock.patch.object(e, "_sprawdz_krytyczny") as sprawdz:
+            e.wyslij(self.k, "zwykly.bin", 4, False, io.BytesIO(b"abcd"))
+            sprawdz.assert_not_called()
+        self.assertEqual((self.katalog / "zwykly.bin").read_bytes(), b"abcd")
+
+    def test_bledy_systemu_trafiaja_na_strone_po_polsku(self) -> None:
+        odmowa = e._odmowa_systemu(OSError(errno.ENAMETOOLONG, "File name too long"), "/katalog/plik")
+        self.assertEqual((odmowa.kod, odmowa.komunikat), ("blad-systemu", "/katalog/plik: nazwa pliku albo ścieżka jest za długa."))
+        for numer in (errno.ENOSPC, errno.EDQUOT, errno.EXDEV, errno.EBUSY, errno.EROFS, errno.ELOOP, errno.EINVAL, errno.ENOTEMPTY, errno.EMLINK):
+            with self.subTest(errno=numer):
+                komunikat = e._odmowa_systemu(OSError(numer, "English description"), "/x").komunikat
+                self.assertNotIn("English", komunikat)
+                self.assertTrue(komunikat.startswith("/x: ") and komunikat.endswith("."), komunikat)
+        self.assertEqual(e._odmowa_systemu(OSError(errno.EIO, "Input/output error"), "/x").komunikat, f"/x: błąd systemu plików (kod {errno.EIO}).")
+        self.assertEqual(e._odmowa_systemu(OSError("bez numeru"), "/x").komunikat, "/x: błąd systemu plików.")
+        self.assertEqual(e._odmowa_systemu(PermissionError(errno.EACCES, "Permission denied"), "/x").kod, "brak-dostepu")
+
+    def test_za_dluga_nazwa_nowego_katalogu_to_nazwa_niepoprawna(self) -> None:
+        self.assertEqual(self.kod(e.katalog, self.k + "/" + "a" * 256), "nazwa-niepoprawna")
+        self.assertEqual(self.kod(e.katalog, "/"), "nazwa-niepoprawna")
+        e.katalog(self.k + "/" + "a" * 255)
+        self.assertTrue((self.katalog / ("a" * 255)).is_dir())
+
     def test_rozpoznawanie_plikow_krytycznych(self) -> None:
         oczekiwane = {
-            "/etc/sudoers": "sudoers", "/etc/sudoers.d/admin": "sudoers", "/etc/ssh/sshd_config": "sshd", "/etc/ssh/sshd_config.d/10-x.conf": "sshd",
+            "/etc/sudoers": "sudoers", "/etc/sudoers.d/danaco-diagnostic-agent": "sudoers", "/etc/ssh/sshd_config": "sshd", "/etc/ssh/sshd_config.d/10-x.conf": "sshd",
             "/etc/fstab": "fstab", "/etc/caddy/Caddyfile": "caddy", "/etc/caddy/witryny/a.caddy": "caddy",
-            "/etc/systemd/system/a.service": "systemd", "/etc/systemd/system/a.timer": "systemd",
+            "/etc/systemd/system/a.service": "systemd", "/etc/systemd/system/a.timer": "systemd", "/etc/systemd/system/a.socket": "systemd",
+            "/etc/systemd/system/a.mount": "systemd", "/etc/systemd/system/a.path": "systemd", "/etc/systemd/system/a.target": "systemd",
             "/etc/systemd/system/a.service.d/x.conf": None, "/etc/hosts": None, "/etc/sudoers.bak": None, "/etc/caddy": None,
         }
         for sciezka, rodzaj in oczekiwane.items():
@@ -178,7 +236,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
     def test_sudoers_sprawdzany_visudo(self) -> None:
         if not Path("/usr/sbin/visudo").exists():
             self.skipTest("Brak visudo.")
-        e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"# komentarz\nadmin ALL=(ALL) NOPASSWD: ALL\n")
+        e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"# komentarz\ndanaco-diagnostic-agent ALL=(ALL) NOPASSWD: ALL\n")
         with self.assertRaises(BladPliku) as kontekst:
             e._sprawdz_krytyczny("sudoers", "/etc/sudoers.d/probny", b"to nie jest poprawna skladnia @@@\n")
         self.assertEqual(kontekst.exception.kod, "walidacja-nieudana")
@@ -196,8 +254,8 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         def walidator(polecenie, *argumenty, **nazwane) -> None:
             widziane.append(Path(polecenie[-1]).parent.joinpath(wzgledna).read_text(encoding="utf-8"))
 
-        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
-              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+        with (mock.patch.object(pliki_krytyczne, "KATALOG_CADDY", str(korzen)), mock.patch.object(pliki_krytyczne, "_program", return_value="/bin/true"),
+              mock.patch.object(pliki_krytyczne, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
             e._sprawdz_krytyczny("caddy", str(cel), "nowa treść\n".encode(), str(korzen / wzgledna))
         return widziane
 
@@ -240,8 +298,8 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
             glowny = Path(polecenie[-1])
             widziane.append((glowny.is_symlink(), glowny.read_text(encoding="utf-8")))
 
-        with (mock.patch.object(e, "KATALOG_CADDY", str(korzen)), mock.patch.object(e, "_program", return_value="/bin/true"),
-              mock.patch.object(e, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
+        with (mock.patch.object(pliki_krytyczne, "KATALOG_CADDY", str(korzen)), mock.patch.object(pliki_krytyczne, "_program", return_value="/bin/true"),
+              mock.patch.object(pliki_krytyczne, "_uruchom_walidator", walidator), mock.patch.object(tempfile, "tempdir", str(robocze))):
             e._sprawdz_krytyczny("caddy", str(korzen / "witryny" / "a.caddy"), b"nowa\n", str(korzen / "witryny" / "a.caddy"))
         self.assertEqual(len(widziane), 1)
         czy_dowiazanie, tresc = widziane[0]
@@ -263,7 +321,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertEqual((obcy / "witryny" / "a.caddy").read_text(encoding="utf-8"), "stara treść\n")
 
     def test_brak_walidatora_wstrzymuje_zapis(self) -> None:
-        with mock.patch.object(e, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
+        with mock.patch.object(pliki_krytyczne, "KATALOGI_PROGRAMOW", ()), mock.patch.dict(os.environ, {"PATH": ""}):
             self.assertEqual(self.kod(e._sprawdz_krytyczny, "systemd", "/etc/systemd/system/a.service", b"[Service]\n"), "walidator-niedostepny")
 
     def test_katalog_nazwa_i_ochrona(self) -> None:
@@ -283,7 +341,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
                           "/danaco-nexus/danaco-services/danaco-diagnostic/index.html", "/danaco-services/danaco-diagnostic/app",
                           "/danaco-server/danaco-services/logs/danaco-diagnostic", "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production"):
             self.assertTrue(e.sciezka_krytyczna(krytyczna), krytyczna)
-        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-users/admin/praca", "/danaco-nexus/danaco-services/caddy/witryny",
+        for zwykla in ("/danaco-nexus/danaco-projects/klient", "/danaco-server/danaco-users/danaco-official/praca", "/danaco-nexus/danaco-services/caddy/witryny",
                        "/danaco-nexus/danaco-services/danaco-diagnostic/data/odwiedziny", "/danaco-nexus/danaco-services/logs/danaco-lex/production",
                        "/danaco-nexus/danaco-services/logs/danaco-diagnostic/production/akcje-2026-10.jsonl"):
             self.assertFalse(e.sciezka_krytyczna(zwykla), zwykla)
@@ -291,16 +349,26 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
     def test_zmiana_nazwy_i_usuniecie_wpisu_krytycznego_nie_sa_odrzucane_z_powodu_krytycznosci(self) -> None:
         krytyczny = Path(self.k) / "etc"
         krytyczny.mkdir()
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny), str(krytyczny / "dane")})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny), str(krytyczny / "dane")})):
             (krytyczny / "dane").mkdir()
             self.assertTrue(e.sciezka_krytyczna(str(krytyczny / "dane")))
             self.assertEqual(e.zmien_nazwe(str(krytyczny / "dane"), "dane2")["sciezka"], str(krytyczny / "dane2"))
             self.assertEqual(e.usun(str(krytyczny / "dane2"), e.ZasadyKosza(None), True), {"sciezka": str(krytyczny / "dane2"), "kosz": False})
             self.assertFalse((krytyczny / "dane2").exists())
 
+    def test_lista_oznacza_pliki_krytyczne_tez_na_ostrzezenie_przy_zastepowaniu(self) -> None:
+        """Plik sprawdzany programem narzędziowym (sudoers, sshd, fstab, Caddy, jednostki) i dowiązanie do niego mają w liście `krytyczny`,
+        więc okno „Zastąp” przy wysyłaniu pliku może ostrzec o skutku tak samo jak przy usuwaniu; zwykłe wpisy i katalogi nie."""
+        (self.katalog / "krytyczny.conf").write_text("x\n", encoding="utf-8")
+        os.symlink("krytyczny.conf", self.katalog / "skrot.conf")
+        with self.krytyczne():
+            wpisy = {w["nazwa"]: w["krytyczny"] for w in e.lista(self.k)["wpisy"]}
+        self.assertEqual(wpisy, {"A-katalog": False, "b.txt": False, "krytyczny.conf": True, "link": False, "obraz.bin": False, "skrot.conf": True})
+        self.assertFalse(any(w["krytyczny"] for w in e.lista(self.k)["wpisy"]))
+
     def test_lista_oznacza_wpisy_krytyczne(self) -> None:
         krytyczny = Path(self.k) / "A-katalog"
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny)})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny)})):
             wpisy = {w["nazwa"]: w["krytyczny"] for w in e.lista(self.k)["wpisy"]}
         self.assertEqual(wpisy, {"A-katalog": True, "b.txt": False, "link": False, "obraz.bin": False})
 
@@ -337,11 +405,11 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
         self.assertFalse((self.katalog / "b.txt").exists())
         wyjatki = e.ZasadyKosza(nakladka, wyjatki=("/tmp", "/danaco-users/*/tmp"))
         self.assertFalse(wyjatki.do_kosza("/tmp/x/y"))
-        self.assertFalse(wyjatki.do_kosza("/danaco-users/admin/tmp/plik"))
-        self.assertTrue(wyjatki.do_kosza("/danaco-users/admin/praca/plik"))
+        self.assertFalse(wyjatki.do_kosza("/danaco-users/danaco-official/tmp/plik"))
+        self.assertTrue(wyjatki.do_kosza("/danaco-users/danaco-official/praca/plik"))
         dysk = e.ZasadyKosza(nakladka, zakres=("/danaco-users|/srv/dysk/user",), wyjatki=("/danaco-users/*/tmp",))
-        self.assertFalse(dysk.do_kosza("/srv/dysk/user/admin/tmp"))
-        self.assertTrue(dysk.do_kosza("/srv/dysk/user/admin/praca"))
+        self.assertFalse(dysk.do_kosza("/srv/dysk/user/danaco-official/tmp"))
+        self.assertTrue(dysk.do_kosza("/srv/dysk/user/danaco-official/praca"))
         self.assertFalse(dysk.do_kosza("/srv/dysk/user"))
         self.assertFalse(dysk.do_kosza("/danaco-users"))
 
@@ -384,7 +452,7 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
 
 class TestPlikowSerwerow(PrzypadekZKatalogiem):
     def pliki(self) -> PlikiSerwerow:
-        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "admin@137.74.41.149", "ssh_konto": "admin"}])
+        u = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "danaco-official@137.74.41.149", "ssh_konto": "danaco-official"}])
         sasiedzi = mock.Mock()
         sasiedzi.gniazdo.return_value = None
         self.zegar = FalszywyZegar(100.0)
@@ -397,7 +465,7 @@ class TestPlikowSerwerow(PrzypadekZKatalogiem):
         self.assertIn("--description=danaco-diagnostic-pliki", lokalne)
         self.assertEqual(lokalne[-3:], ["pliki", "lista", "-"])
         zdalne = p.polecenie("danaco-web", "lista")
-        self.assertEqual(zdalne[-2], "admin@137.74.41.149")
+        self.assertEqual(zdalne[-2], "danaco-official@137.74.41.149")
         self.assertEqual(shlex.split(zdalne[-1]), ["sudo", "-n", "/usr/local/sbin/danaco-diagnostic", "pliki", "lista", "-"])
         with self.assertRaises(BladAkcji) as kontekst:
             p.polecenie("obcy", "lista")
@@ -493,6 +561,31 @@ class TestSzukaniaIPodgladu(PrzypadekZKatalogiem):
         with self.assertRaises(BladPliku):
             e.szukaj(str(self.katalog), "  ")
 
+    def test_szukanie_zostaje_w_montowaniu_katalogu_startowego(self) -> None:
+        """Katalog na innym montowaniu (inny dysk, montowanie wiązane jak alias `/danaco`, kopia Veeam) jest pomijany: aliasy nie dublują wyników."""
+        (self.katalog / "lokalny").mkdir()
+        (self.katalog / "lokalny" / "Caddyfile").write_text("x", encoding="utf-8")
+        (self.katalog / "inne-montowanie").mkdir()
+        (self.katalog / "inne-montowanie" / "Caddyfile").write_text("x", encoding="utf-8")
+        oryginal = e._montowanie_katalogu
+
+        def montowanie(sciezka: str):
+            return "inne" if sciezka == str(self.katalog / "inne-montowanie") else oryginal(sciezka)
+
+        with mock.patch.object(e, "_montowanie_katalogu", side_effect=montowanie):
+            wynik = e.szukaj(str(self.katalog), "caddy")
+        self.assertEqual([w["sciezka"] for w in wynik["wyniki"]], [str(self.katalog / "lokalny" / "Caddyfile")])
+
+    def test_systemy_pseudoplikowe_pomijane_takze_pod_inna_sciezka(self) -> None:
+        (self.katalog / "dane" / "proc").mkdir(parents=True)
+        (self.katalog / "dane" / "proc" / "cpuinfo").write_text("x", encoding="utf-8")
+        (self.katalog / "dane" / "zwykly").mkdir()
+        (self.katalog / "dane" / "zwykly" / "cpuinfo").write_text("x", encoding="utf-8")
+        os.symlink(self.katalog / "dane", self.katalog / "skrot")
+        with mock.patch.object(e, "POMIJANE_PRZY_SZUKANIU", frozenset({str(self.katalog / "dane" / "proc")})):
+            wynik = e.szukaj(str(self.katalog / "skrot"), "cpuinfo")
+        self.assertEqual([w["sciezka"] for w in wynik["wyniki"]], [str(self.katalog / "skrot" / "zwykly" / "cpuinfo")])
+
     def test_podglad_tylko_obrazow_i_pdf(self) -> None:
         (self.katalog / "zdjecie.png").write_bytes(b"\x89PNG")
         (self.katalog / "strona.html").write_text("<script>", encoding="utf-8")
@@ -576,7 +669,7 @@ WYJATKI=()
         self.assertTrue(z.rozpoznane and z.bez_symlinkow)
         self.assertIsNone(z.zakres)
         for sciezka, do_kosza in (("/etc/hosts", True), ("/tmp/a", False), ("/danaco-projects/klienci/uzytkownicy/x", False),
-                                  ("/danaco-nexus/danaco-cache/accounts/admin/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
+                                  ("/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/a", False), ("/srv/x/.danaco-kosz/y", False), ("/proc", False)):
             with self.subTest(sciezka=sciezka):
                 self.assertEqual(z.do_kosza(sciezka), do_kosza)
 

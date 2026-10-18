@@ -2,9 +2,13 @@ import functools
 import http.server
 import json
 import os
+import subprocess
+import sys
 import threading
 import urllib.parse
+from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -12,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from danaco_diagnostic import powiadomienia_push as push
+from danaco_diagnostic import klucze_dostepu, powiadomienia_push as push
 from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush, adres_dozwolony, identyfikator_subskrypcji, wyslij_http, zaszyfruj
 from danaco_diagnostic.profil import MAKS_SUBSKRYPCJI, Profil
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -75,6 +79,47 @@ def sprawdz_naglowek_vapid(test: Any, naglowek: str, adres: str, klucze: KluczeV
     publiczny = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), z_b64url(klucz))
     publiczny.verify(encode_dss_signature(int.from_bytes(surowy[:32], "big"), int.from_bytes(surowy[32:], "big")), f"{naglowek_jwt}.{roszczenia}".encode("ascii"), ec.ECDSA(hashes.SHA256()))
     return dane
+
+
+SCENARIUSZ_BEZ_BIBLIOTEKI = """
+import json, sys
+sys.modules["cryptography"] = None  # import biblioteki kończy się ImportError, jak na serwerze bez python3-cryptography
+from danaco_diagnostic import klucze_dostepu, powiadomienia_push
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
+wynik = {}
+try:
+    klucze_dostepu._klucz_z_cose({1: 2, 3: -7, -1: 1, -2: b"x" * 32, -3: b"y" * 32})
+except BladAkcji as blad:
+    wynik["klucze"] = [blad.kod, blad.komunikat]
+try:
+    powiadomienia_push.zaszyfruj(b"x", b"\\x04" + bytes(64), bytes(16))
+except BladAkcji as blad:
+    wynik["push"] = [blad.kod, blad.komunikat]
+print(json.dumps(wynik))
+"""
+
+
+class TestBezBibliotekiCryptography(PrzypadekZKatalogiem):
+    def test_moduly_importuja_sie_bez_biblioteki_a_jej_brak_to_czytelna_odmowa(self) -> None:
+        proces = subprocess.run([sys.executable, "-c", SCENARIUSZ_BEZ_BIBLIOTEKI], capture_output=True, text=True, check=False,
+                                cwd=str(Path(__file__).resolve().parents[1]), timeout=60)
+        self.assertEqual(proces.returncode, 0, proces.stderr)
+        wynik = json.loads(proces.stdout)
+        self.assertEqual(wynik["klucze"], ["klucz-niepoprawny", klucze_dostepu.KOMUNIKAT_BRAKU_BIBLIOTEKI])
+        self.assertEqual(wynik["push"], ["push-niedostepny", push.KOMUNIKAT_BRAKU_BIBLIOTEKI])
+
+    def test_push_bez_biblioteki_zostaje_wylaczony_a_usluga_dziala(self) -> None:
+        klucze = KluczeVapid(self.katalog / "vapid.key")
+        powiadomienia = PowiadomieniaPush(Profil(self.katalog / "wlasciciel.json", "a@example.pl"), klucze, lambda: None)
+        with mock.patch.object(push, "_krypto", side_effect=BladAkcji("push-niedostepny", push.KOMUNIKAT_BRAKU_BIBLIOTEKI)):
+            powiadomienia.przygotuj()
+        self.assertFalse(powiadomienia.dostepne)
+        self.assertEqual(self.kod(powiadomienia.zapisz_subskrypcje, {}, "10.0.0.1"), "push-niedostepny")
+
+    def kod(self, funkcja, *argumenty) -> str:
+        with self.assertRaises(BladAkcji) as kontekst:
+            funkcja(*argumenty)
+        return kontekst.exception.kod
 
 
 class TestSzyfrowania(PrzypadekZKatalogiem):
@@ -317,7 +362,7 @@ class TestWysylki(PodstawaPush):
 
 
 class UslugaPushProbna(http.server.ThreadingHTTPServer):
-    """Usługa push na localhost: zapisuje żądania i odpowiada zadanym kodem (przekierowanie wskazuje drugi serwer)."""
+    """Usługa push na localhost: zapisuje żądania i odpowiada zadanym kodem (przekierowanie wskazuje inny adres)."""
 
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), self.Obsluga)

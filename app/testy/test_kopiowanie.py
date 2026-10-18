@@ -15,15 +15,26 @@ from danaco_diagnostic import eksplorator as e
 from danaco_diagnostic import kopiowanie as k
 from danaco_diagnostic import wlasciwosci as w
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
-from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, Korzen, korzen_dysku_danych, prywatny_katalog_roboczy
+from danaco_diagnostic.wspolne import sciezki
+from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO, Korzen, korzen_dysku_danych, prywatny_katalog_roboczy
 from danaco_diagnostic.kosz_wpisy import _korzen_systemu_plikow as korzen_systemu_plikow
 
 from .podstawa import PrzypadekZKatalogiem
 
 
+def typ_systemu_plikow(katalog: str) -> str:
+    """Typ systemu plików katalogu (`tmpfs`, `ext4`…) według `stat -f`; pusty tekst, gdy nie da się ustalić."""
+    return subprocess.run(["stat", "-f", "-c", "%T", katalog], capture_output=True, text=True, check=False).stdout.strip()
+
+
 class PodstawaKopiowania(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
+        # Program nie tworzy prywatnego katalogu roboczego kopii na tmpfs ani w nakładce (`SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO`), więc
+        # te testy wymagają katalogu tymczasowego na zwykłym dysku; inaczej padają z przyczyn, których test nie bada.
+        typ = typ_systemu_plikow(str(self.katalog))
+        if typ in SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO:
+            self.skipTest(f"Katalog tymczasowy leży na systemie plików {typ}, na którym program nie tworzy katalogu roboczego kopii (ustaw TMPDIR na zwykły dysk).")
         self.k = str(self.katalog)
         self.zrodlo = self.katalog / "zrodlo"
         self.cel = self.katalog / "cel"
@@ -132,7 +143,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
 
     def test_wpis_krytyczny_da_sie_przeniesc(self) -> None:
         krytyczny = self.k + "/zrodlo/katalog"
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({krytyczny})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({krytyczny})):
             self.assertTrue(e.sciezka_krytyczna(krytyczny))
             wynik = self.przenies(krytyczny, self.k + "/cel")
         self.assertEqual((wynik["status"], wynik["cel"]), ("przeniesiono", self.k + "/cel/katalog"))
@@ -141,7 +152,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
 
     def test_zamiana_wpisu_krytycznego_wysyla_go_do_kosza(self) -> None:
         (self.cel / "plik.txt").write_text("stary")
-        with mock.patch.object(e, "KATALOGI_KRYTYCZNE", frozenset({self.k + "/cel/plik.txt"})):
+        with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({self.k + "/cel/plik.txt"})):
             wynik = self.przenies(self.k + "/zrodlo/plik.txt", self.k + "/cel", konflikt="zamien")
         self.assertTrue(wynik["zastapiono"])
         self.assertEqual((self.cel / "plik.txt").read_text(encoding="utf-8"), "treść\n")
@@ -218,7 +229,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
 
     def test_punkt_montowania_nie_jest_przenoszony(self) -> None:
         punkt = self.k + "/zrodlo/katalog"
-        with mock.patch.object(k, "_odczyt_montowan", return_value=[(1, "/", punkt)]):
+        with mock.patch.object(k, "odczyt_montowan", return_value=[(1, "/", punkt)]):
             self.assertEqual(self.kod(self.przenies, punkt, self.k + "/cel"), "punkt-montowania")
         self.assertEqual((os.listdir(self.cel), (self.zrodlo / "katalog" / "glebiej" / "a.txt").exists()), ([], True))
 
@@ -572,20 +583,23 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
         super().setUp()
         self.robocze = self.katalog / NAZWA_KATALOGU_ROBOCZEGO
         self.urzadzenie = os.stat(self.katalog).st_dev
+        # Urządzenie umowne, na pewno inne niż system plików „/”: testy wyboru korzenia dostają montowania z atrapy
+        # (`_odczyt_montowan_z_typem`), więc nie mogą zależeć od tego, na jakim dysku leży katalog tymczasowy tej maszyny.
+        self.urzadzenie_umowne = os.stat("/").st_dev + 1
 
     def korzen(self, montowania, rzeczywisty=None):
         with mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan_z_typem", return_value=montowania):
-            return korzen_systemu_plikow(rzeczywisty or self.k + "/cel", self.urzadzenie)
+            return korzen_systemu_plikow(rzeczywisty or self.k + "/cel", self.urzadzenie_umowne)
 
     def test_katalog_roboczy_jest_w_korzeniu_systemu_plikow_a_nie_w_montowaniu_wiazanym(self) -> None:
-        dev = self.urzadzenie
+        dev = self.urzadzenie_umowne
         montowania = [(dev, "/", "/dane", "ext4"), (dev, "/wolumeny/baza/_data", "/var/lib/docker/volumes/baza/_data", "ext4"), (dev, "/projekty", "/projekty", "ext4")]
         self.assertEqual(self.korzen(montowania, "/var/lib/docker/volumes/baza/_data/pg"), "/dane")
         self.assertEqual(self.korzen(montowania, "/projekty/x"), "/dane")
         self.assertIsNone(self.korzen([montowania[1], montowania[2]]))
 
     def test_katalog_roboczy_nie_powstaje_na_systemie_plikow_root_ani_w_pamieci(self) -> None:
-        dev = self.urzadzenie
+        dev = self.urzadzenie_umowne
         for typ in ("tmpfs", "ramfs", "devtmpfs", "overlay"):
             self.assertIsNone(self.korzen([(dev, "/", "/tmp", typ)]), typ)
         self.assertEqual(self.korzen([(dev, "/", "/dane", "ext4")]), "/dane")
@@ -593,7 +607,7 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
             self.assertIsNone(self.korzen([(dev, "/", "/", "ext4")]))
 
     def test_wiele_korzeni_tego_samego_systemu_plikow_wybiera_ten_ze_sciezka_celu(self) -> None:
-        dev = self.urzadzenie
+        dev = self.urzadzenie_umowne
         montowania = [(dev, "/", "/a", "ext4"), (dev, "/", "/b/c", "ext4")]
         self.assertEqual(self.korzen(montowania, "/b/c/x"), "/b/c")
         self.assertEqual(self.korzen(montowania, "/inne"), "/a")
@@ -665,7 +679,7 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
         montowania = [(self.urzadzenie, "/", self.k), (self.urzadzenie, "/korzen", str(korzen)), (self.urzadzenie, "/cel", str(self.cel))]
         with mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow", return_value=str(korzen)), \
                 mock.patch("danaco_diagnostic.kosz_wpisy.przemianuj_bez_nadpisania", exdev_za_pierwszym_razem), \
-                mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan", return_value=montowania):
+                mock.patch("danaco_diagnostic.kosz_wpisy.odczyt_montowan", return_value=montowania):
             self.kopiuj(self.k + "/zrodlo/katalog", self.k + "/cel")
         self.assertEqual(len(proby), 2)
         self.assertTrue((self.cel / "katalog" / "glebiej" / "a.txt").exists())
@@ -676,7 +690,7 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
             raise OSError(errno.EXDEV, "Invalid cross-device link", cel)
 
         with mock.patch("danaco_diagnostic.kosz_wpisy.przemianuj_bez_nadpisania", zawsze_exdev), \
-                mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan", return_value=[]):
+                mock.patch("danaco_diagnostic.kosz_wpisy.odczyt_montowan", return_value=[]):
             self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "blad-systemu")
         self.assertEqual((os.listdir(self.cel), self.tymczasowe(), self.robocze.exists()), ([], [], False))
 
@@ -708,7 +722,7 @@ class TestWspolnegoMontowania(PodstawaKopiowania):
             self.addCleanup(zalozenie.stop)
 
     def przenies_z_montowaniami(self, montowania, **reszta):
-        with mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan", return_value=montowania), mock.patch.object(k, "_usun_na_stale") as usun:
+        with mock.patch("danaco_diagnostic.kosz_wpisy.odczyt_montowan", return_value=montowania), mock.patch.object(k, "_usun_na_stale") as usun:
             wynik = self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel", **reszta)
         return wynik, usun
 

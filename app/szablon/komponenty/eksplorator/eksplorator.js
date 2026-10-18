@@ -180,9 +180,11 @@ function mozeBycPrzywrocony(t, w) {
 }
 
 const OSTRZEZENIE_POZA_KOSZEM = "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć.";
-const OSTRZEZENIE_WPISU_KRYTYCZNEGO ="Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
+const OSTRZEZENIE_WPISU_KRYTYCZNEGO = "Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): usunięcie lub zmiana nazwy może uszkodzić system albo zatrzymać usługi.";
+const OSTRZEZENIE_ZASTAPIENIA_KRYTYCZNEGO = "Wpis krytyczny dla serwera (katalog systemowy albo usług Danaco): zastąpienie wysłanym plikiem może uszkodzić system albo zatrzymać usługi.";
 
-/* Usuwanie albo przenoszenie zaznaczonych: wpisy krytyczne dla serwera dostają opis skutku, bez blokady (R-08). */
+/* Usuwanie, przenoszenie albo zastępowanie wpisów krytycznych dla serwera: strona pokazuje opis skutku, a właściciel zatwierdza przyciskiem,
+   bez dodatkowej blokady (zasada: potwierdzenie bez blokad). */
 function ostrzezenieKrytycznych(wpisy) {
   const krytyczne = wpisy.filter((w) => w.krytyczny);
   return krytyczne.length ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczne-zaznaczone", rola: "alert" }, ikona("uwaga"),
@@ -235,7 +237,7 @@ function wierszPliku(t, w, tylkoOdczyt, numer) {
     const trwale = pl.bezKosza === w.nazwa || w.poza_koszem === true;
     akcje = h("span", { klasa: "przycisk-rzad", klucz: "akcje-usun" + (trwale ? "-trwale" : "") },
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", disabled: pl.zajete ? true : null,
-        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Chwileczkę…" : (trwale ? "Usuń trwale" : "Usuń")),
+        onclick: () => usunPlik(t, w.nazwa, trwale) }, pl.zajete ? "Usuwam…" : (trwale ? "Usuń trwale" : "Usuń")),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.usuwany = null; pl.bezKosza = null; odswiezWidok(); } }, "Anuluj"),
       trwale ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "poza-koszem-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_POZA_KOSZEM) : null,
       w.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-usun", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_WPISU_KRYTYCZNEGO) : null);
@@ -332,9 +334,11 @@ export function widokPliki(t) {
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.nowy = null; odswiezWidok(); } }, "Anuluj"));
   }
   const kom = pl.komunikat ? h("p", { klasa: pl.komunikat.ok ? "okno-sukces" : "pole-blad", rola: pl.komunikat.ok ? "status" : "alert", klucz: "kom|" + pl.komunikat.tekst }, ikona(pl.komunikat.ok ? "ok" : "krytyczne"), h("span", null, pl.komunikat.tekst)) : null;
+  const zastepowany = pl.zastap && d ? d.wpisy.find((w) => w.nazwa === pl.zastap.pliki[0].name) : null;
   const zastap = pl.zastap ? h("p", { klasa: "przycisk-rzad", klucz: "zastap" },
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => { const z = pl.zastap; pl.zastap = null; wyslijPliki(z.serwer, z.katalog, z.pliki.slice(0, 1), true).then(() => { if (z.pliki.length > 1) wyslijPliki(z.serwer, z.katalog, z.pliki.slice(1), false); }); } }, "Zastąp " + pl.zastap.pliki[0].name),
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zastap = null; pl.komunikat = null; odswiezWidok(); } }, "Pomiń")) : null;
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => { pl.zastap = null; pl.komunikat = null; odswiezWidok(); } }, "Pomiń"),
+    zastepowany && zastepowany.krytyczny ? h("span", { klasa: "tabela-plikow-krytyczny", klucz: "krytyczny-zastap", rola: "alert" }, ikona("uwaga"), OSTRZEZENIE_ZASTAPIENIA_KRYTYCZNEGO) : null) : null;
   const wys = pl.wysylanie ? h("div", { klasa: "eksplorator-wysylanie", rola: "status", klucz: "wysylanie" },
     h("span", null, "Wysyłanie " + pl.wysylanie.nazwa + (pl.wysylanie.razem > 1 ? " (" + pl.wysylanie.numer + " z " + pl.wysylanie.razem + ")" : "") + " · " + pl.wysylanie.procent + "%"),
     h("progress", { max: "100", value: String(pl.wysylanie.procent) })) : null;
@@ -601,7 +605,7 @@ async function pobierzZaznaczone(serwer, katalog, nazwy) {
 }
 
 const CZAS_POBIERANIA_PODGLADU_MS = 60000;
-export const ROZSZERZENIA_OBRAZOW =/\.(png|jpe?g|gif|webp|avif|bmp)$/i;
+export const ROZSZERZENIA_OBRAZOW = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
 async function adresPodgladu(serwer, sciezka) {
   const w = await zapytaniePlikow("/api/pliki/pobierz", { serwer, sciezka, podglad: true });
@@ -617,7 +621,7 @@ export async function wczytajPodglad(t) {
   const adres = await adresPodgladu(t.serwer, t.sciezka);
   let dane = null;
   if (adres) {
-    // Odpowiedź bez końca (zawieszone łącze do drugiego serwera) kończy się błędem podglądu, a nie wiecznym ładowaniem.
+    // Odpowiedź bez końca (zawieszone łącze do innego serwera Danaco) kończy się błędem podglądu, a nie wiecznym ładowaniem.
     const przerwanie = new AbortController();
     const stoper = setTimeout(() => przerwanie.abort(), CZAS_POBIERANIA_PODGLADU_MS);
     try {

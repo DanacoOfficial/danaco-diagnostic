@@ -108,7 +108,7 @@ function terminalGrupySamouczka(st) {
     { etykieta: "Błędy od uruchomienia", polecenie: "journalctl -p err -b --no-pager | tail -50" }, { etykieta: "Ostatnia godzina", polecenie: "journalctl --since '1 hour ago' --no-pager | tail -100" },
     { etykieta: "Rozmiar dziennika", polecenie: "journalctl --disk-usage" }] });
   grupy.push({ id: "dyski", tytul: "Dyski", pozycje: [
-    { etykieta: "Zajęte miejsce", polecenie: "df -h" }, { etykieta: "Zajęte i-węzły", polecenie: "df -ih" }, { etykieta: "Urządzenia blokowe", polecenie: "lsblk" },
+    { etykieta: "Zajęte miejsce", polecenie: "df -h" }, { etykieta: "Zajęty limit liczby plików (i-węzły)", polecenie: "df -ih" }, { etykieta: "Urządzenia blokowe", polecenie: "lsblk" },
     { etykieta: "Największe katalogi", polecenie: "sudo du -xh --max-depth=1 / | sort -h | tail -15" }] });
   grupy.push({ id: "siec", tytul: "Sieć", pozycje: [
     { etykieta: "Adresy interfejsów", polecenie: "ip -br address" }, { etykieta: "Nasłuchujące porty", polecenie: "sudo ss -tulpn" }, { etykieta: "Trasy sieciowe", polecenie: "ip route" },
@@ -173,7 +173,7 @@ export function widokTerminal(t) {
   przygotujTerminal(t);
   const ts = terminalSerwera(t.serwer);
   const st = stanSerweraPoNazwie(t.serwer);
-  baza.lead = "Konsola na serwerze " + t.serwer + ", na koncie z ekranu Dostępy. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
+  baza.lead = "Terminal na serwerze " + t.serwer + ", na koncie ze strony Dostępy. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
   if (!ts) return Object.assign(baza, { tresc: [] });
   if (ts.pakiet === "blad") {
     return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "przycisk-rzad terminal-rzad-przyciskow" },

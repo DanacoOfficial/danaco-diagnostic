@@ -1,0 +1,73 @@
+"""Domena plików: eksplorator, kosz, kopiowanie, pakowanie, właściwości, uprawnienia, punkty kopii, katalog terminala, historia ścieżki."""
+
+from http import HTTPStatus
+
+# Kody błędów tej domeny ze statusami HTTP (wartości jak w tabeli statusów serwera HTTP; scalenie tabel domen i kontrola sumy w fali 2).
+KODY_BLEDOW: dict[str, HTTPStatus] = {
+    "sciezka-niepoprawna": HTTPStatus.BAD_REQUEST,
+    "operacja-nieznana": HTTPStatus.BAD_REQUEST,
+    "nie-katalog": HTTPStatus.CONFLICT,
+    "nie-plik": HTTPStatus.CONFLICT,
+    "istnieje": HTTPStatus.CONFLICT,
+    "plik-zmieniony": HTTPStatus.CONFLICT,
+    "walidacja-nieudana": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "walidator-niedostepny": HTTPStatus.SERVICE_UNAVAILABLE,
+    "plik-binarny": HTTPStatus.CONFLICT,
+    "za-duzy": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "brak-dostepu": HTTPStatus.FORBIDDEN,
+    "sciezka-chroniona": HTTPStatus.FORBIDDEN,
+    "usuwanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "przerwane": HTTPStatus.BAD_REQUEST,
+    "blad-systemu": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "podglad-niedostepny": HTTPStatus.CONFLICT,
+    "bez-kosza": HTTPStatus.CONFLICT,
+    "brak-kosza": HTTPStatus.CONFLICT,
+    "inny-dysk": HTTPStatus.CONFLICT,
+    "kosz-tylko-odczyt": HTTPStatus.FORBIDDEN,
+    "poza-koszem": HTTPStatus.BAD_REQUEST,
+    "sciezka-w-koszu": HTTPStatus.CONFLICT,
+    "wpis-zniknal": HTTPStatus.NOT_FOUND,
+    "brak-miejsca": HTTPStatus.INSUFFICIENT_STORAGE,
+    "kopiowanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "uprawnienia-dowiazanie": HTTPStatus.FORBIDDEN,
+    "uprawnienia-twarde-dowiazanie": HTTPStatus.FORBIDDEN,
+    "uprawnienia-rodzaj": HTTPStatus.CONFLICT,
+    "to-samo-miejsce": HTTPStatus.CONFLICT,
+    "cel-w-zrodle": HTTPStatus.CONFLICT,
+    "punkt-montowania": HTTPStatus.CONFLICT,
+    "katalog-niebezpieczny": HTTPStatus.FORBIDDEN,
+    "program-przestarzaly": HTTPStatus.BAD_GATEWAY,
+    "podglad-niewazny": HTTPStatus.CONFLICT,
+    "brak-zmian": HTTPStatus.BAD_REQUEST,
+    "brak-podgladu": HTTPStatus.CONFLICT,
+    "zmiana-drzewa": HTTPStatus.CONFLICT,
+    "zmiana-w-trakcie": HTTPStatus.CONFLICT,
+    "acl-niedostepne": HTTPStatus.CONFLICT,
+    "limit-wpisow": HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+    "limit-czasu": HTTPStatus.GATEWAY_TIMEOUT,
+    "kopia-tylko-odczyt": HTTPStatus.FORBIDDEN,
+    "poza-punktem": HTTPStatus.FORBIDDEN,
+    "polecenie-zabronione": HTTPStatus.FORBIDDEN,
+    "punkt-niezamontowany": HTTPStatus.CONFLICT,
+    "punkt-zajety": HTTPStatus.CONFLICT,
+    "inny-punkt-zamontowany": HTTPStatus.CONFLICT,
+    "punkt-uszkodzony": HTTPStatus.CONFLICT,
+    "nie-ma-punktu": HTTPStatus.NOT_FOUND,
+    "caly-wolumin": HTTPStatus.BAD_REQUEST,
+    "brak-celu": HTTPStatus.BAD_REQUEST,
+    "fuse-niezgodny": HTTPStatus.BAD_GATEWAY,
+    "blad-montowania": HTTPStatus.BAD_GATEWAY,
+    "agent-niedostepny": HTTPStatus.BAD_GATEWAY,
+    "brak-agenta": HTTPStatus.SERVICE_UNAVAILABLE,
+    "odmontowanie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "przywrocenie-nieudane": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "dowiazanie": HTTPStatus.CONFLICT,
+}
+
+# Moduły domeny (bez importów tutaj — każdy klient importuje potrzebny moduł wprost, żeby nie tworzyć cykli). Moduł `serwerow` (wykonanie
+# operacji na innym serwerze) powstaje z przeniesienia `pliki_serwerow.py` w pakiecie domeny serwerów i trafia na tę listę po scaleniu;
+# do tego czasu `from … import *` nie szuka pliku, którego jeszcze nie ma.
+__all__ = [
+    "KODY_BLEDOW", "archiwum_zip", "eksplorator", "historia_sciezki", "katalog_terminala", "kopiowanie", "kosz_operacje", "kosz_wpisy",
+    "pliki_krytyczne", "podglady_uprawnien", "punkty_kopii", "uprawnienia", "wlasciwosci",
+]

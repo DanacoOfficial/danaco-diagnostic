@@ -11,7 +11,7 @@ import { faktyWl, poleWl } from "../wlasciwosci/wlasciwosci.js";
 import { przyciskUpr, stopkaUpr } from "../uprawnienia/uprawnienia.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 
-/* ---------- Restore points kopii ---------- */
+/* ---------- Punkty przywracania kopii ---------- */
 const CZAS_MONTOWANIA_PUNKTU_MS = 400000;
 
 const CZAS_PRZYWRACANIA_MS = 1950000;
@@ -50,7 +50,7 @@ function minutyBezczynnosci(s) {
 
 function opisDostepnychPunktow(punkty, zadania) {
   const n = punkty.length;
-  if (!n) return "Nie ma jeszcze żadnego restore pointu.";
+  if (!n) return "Nie ma jeszcze żadnego punktu przywracania.";
   const retencja = zadania.map((z) => z.retencja_dni).find((r) => Number.isFinite(r) && r > 0) || null;
   const codziennie = zadania.some((z) => typeof z.harmonogram === "string" && z.harmonogram.startsWith("codziennie"));
   const zakres = n === 1 ? "z " + dataKopii(punkty[0].utworzono) : "z zakresu od " + dataKopii(punkty[n - 1].utworzono) + " do " + dataKopii(punkty[0].utworzono);
@@ -130,7 +130,7 @@ function panelZamontowanejKopii(serwer, zam, bezczynnosc) {
       + " bez czynności" + (za ? " (najwcześniej za " + ilosc(za, "minutę", "minuty", "minut") + ", jeśli nic się nie zmieni)" : "") + ".",
     h("p", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
       h("a", { klasa: "przycisk okno-przycisk przycisk-maly", href: adresPlikow(serwer, zam.woluminy && zam.woluminy.length === 1 ? zam.katalog + "/" + zam.woluminy[0] : zam.katalog) }, "Otwórz w eksploratorze"),
-      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zajete, onclick: () => odmontujPunkt(serwer, false) }, kp.zajete === "odmontuj" ? "Chwileczkę…" : "Odmontuj"))));
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", disabled: zajete, onclick: () => odmontujPunkt(serwer, false) }, kp.zajete === "odmontuj" ? "Odmontowuję…" : "Odmontuj"))));
 }
 
 function wierszPunktuKopii(serwer, p, zam, mozna) {
@@ -167,15 +167,15 @@ export function blokPunktowKopii(ctx) {
     ? h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie|kom" }, h("span", { klasa: "ladowanie-kolko" }), kp.komunikat.tekst)
     : h("p", { klasa: kp.komunikat.ok ? "okno-sukces" : "pole-blad", rola: kp.komunikat.ok ? "status" : "alert", klucz: "kopie|kom|" + kp.komunikat.tekst }, ikona(kp.komunikat.ok ? "ok" : "krytyczne"), h("span", null, kp.komunikat.tekst))) : null;
   let tresc;
-  if (k.wczytywanie === true) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "punkty-kopii-wczytywanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję restore points…");
-  else if (k.punkty_odczytane === false) tresc = komunikat("uwaga", "Nie udało się odczytać listy restore pointów. Spróbuj za kilka minut, lista odświeża się co 10 minut.");
-  else if (!punkty.length) tresc = pustyKomunikat("Nie ma jeszcze żadnego restore pointu.", "info");
+  if (k.wczytywanie === true) tresc = h("p", { klasa: "ladowanie", rola: "status", klucz: "punkty-kopii-wczytywanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję punkty przywracania…");
+  else if (k.punkty_odczytane === false) tresc = komunikat("uwaga", "Nie udało się odczytać listy punktów przywracania. Spróbuj za kilka minut, lista odświeża się co 10 minut.");
+  else if (!punkty.length) tresc = pustyKomunikat("Nie ma jeszcze żadnego punktu przywracania.", "info");
   else {
-    tresc = h("div", { klasa: "tabela-plikow-ramka", klucz: "punkty-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Restore points" }, h("table", { klasa: "tabela-plikow przywracanie-kopii-tabela", "aria-label": "Restore points" },
+    tresc = h("div", { klasa: "tabela-plikow-ramka", klucz: "punkty-kopii-tabela", tabindex: "0", rola: "group", "aria-label": "Punkty przywracania" }, h("table", { klasa: "tabela-plikow przywracanie-kopii-tabela", "aria-label": "Punkty przywracania" },
       h("thead", null, h("tr", null, h("th", { scope: "col" }, "Kopia z"), h("th", { scope: "col", klasa: "przywracanie-kopii-kol-rodzaj" }, "Rodzaj"), h("th", { scope: "col" }, "Stan"), h("th", { scope: "col", klasa: "tabela-plikow-kol-akcje przywracanie-kopii-kol-akcje uprawnienia-kol-akcje" }, h("span", { klasa: "tylko-czytnik" }, "Działania")))),
       h("tbody", null, punkty.map((p) => wierszPunktuKopii(serwer, p, zam, mozna)))));
   }
-  return blok({ klucz: "punkty-kopii", tytul: "Restore points", klasaTytulu: "k-tytul-karty",
+  return blok({ klucz: "punkty-kopii", tytul: "Punkty przywracania", klasaTytulu: "k-tytul-karty",
     podtytul: "Z punktu możesz obejrzeć serwer takim, jaki był w dniu kopii, i przywrócić pojedynczy plik albo katalog. Punkt jest otwierany tylko do odczytu." },
   h("p", { klucz: "punkty-opis" }, k.punkty_odczytane === false || k.wczytywanie === true ? "" : opisDostepnychPunktow(punkty, tablica(k.zadania))),
   mozna && zam ? panelZamontowanejKopii(serwer, zam, bezczynnosc) : null,
@@ -191,8 +191,8 @@ export function infoKopia(serwer, kopia) {
   return komunikat("info", "To kopia z " + etykietaKopii(kopia) + " (" + rodzajPunktu(kopia.rodzaj).toLowerCase() + "), tylko do odczytu. Widzisz serwer takim, jaki był w dniu kopii; niczego tu nie zmienisz. Żeby cofnąć zmiany, "
     + "użyj przycisku „Przywróć” przy pliku albo katalogu. Kopia odmontuje się sama po " + minutyBezczynnosci(kopia.bezczynnosc_s) + " bez czynności.",
   h("p", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
-    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "kopia|odmontuj", disabled: zajete, onclick: () => odmontujPunkt(serwer, true) }, kp.zajete === "odmontuj" ? "Chwileczkę…" : "Odmontuj kopię"),
-    h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresObszaru(serwer, "kopie"), klucz: "kopia|punkty" }, "Restore points")));
+    h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "kopia|odmontuj", disabled: zajete, onclick: () => odmontujPunkt(serwer, true) }, kp.zajete === "odmontuj" ? "Odmontowuję…" : "Odmontuj kopię"),
+    h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresObszaru(serwer, "kopie"), klucz: "kopia|punkty" }, "Punkty przywracania")));
 }
 
 /* Przywracanie jednego wpisu z zamontowanej kopii */

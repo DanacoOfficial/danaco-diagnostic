@@ -9,7 +9,7 @@ from danaco_diagnostic import katalog_terminala
 
 
 class KontoWejdzieBezRoota(unittest.TestCase):
-    """Usługa na koncie bez roota (danaco-diagnostic-service) nie zmieni tożsamości: dostęp cudzego konta ocenia według praw katalogów.
+    """Usługa na koncie bez roota nie zmieni tożsamości: dostęp cudzego konta do katalogu startowego terminala ocenia według praw katalogów.
     Dawniej przepuszczała każdy katalog cudzego konta, więc terminal startował w katalogu, do którego konto nie wejdzie."""
 
     def setUp(self) -> None:

@@ -433,14 +433,14 @@ function widokOgolne() {
     d.typ === "plik" ? ["Zajmuje na dysku", bajty(d.na_dysku_b)] : null,
     ["Zmieniono", dataPelna(d.zmieniono) || "—"],
     ["Ostatni dostęp", dataPelna(d.dostep) || "—"],
-    ["Zmiana i-węzła", dataPelna(d.zmieniono_wezel) || "—"],
+    ["Zmiana metadanych", dataPelna(d.zmieniono_wezel) || "—"],
     ["Właściciel", nazwaWlasciciela(d.wlasciciel, d.uid)],
     ["Grupa", nazwaWlasciciela(d.grupa, d.gid)],
     ["Prawa", h("span", { klasa: "mono okno-mono" }, d.prawa_tekst + " · " + d.prawa_oktalnie)],
     plik && d.mime ? ["Typ zawartości", d.mime + (d.rozpoznanie ? " · " + d.rozpoznanie : "") + (d.mime_z_nazwy && d.mime_z_nazwy !== d.mime ? " (rozszerzenie sugeruje " + d.mime_z_nazwy + ")" : "")] : null,
     wierszSumy(d, og),
     d.typ === "plik" && d.dowiazania_twarde > 1 ? ["Twarde dowiązania", "Ten plik ma " + ilosc(d.dowiazania_twarde, "nazwę", "nazwy", "nazw")] : null,
-    ["I-węzeł", h("span", { klasa: "mono okno-mono" }, String(d.wezel))],
+    ["Numer wpisu w systemie plików", h("span", { klasa: "mono okno-mono" }, String(d.wezel))],
     d.system_plikow ? ["System plików", opisSystemuPlikow(d.system_plikow)] : null,
   ];
   return [h("div", { klasa: "okno-tresc" },
@@ -596,7 +596,7 @@ function sekcjaNazwyWl(d, op, tylko) {
   const zablokowane = !!wl.praca;
   return sekcjaWl("nazwa", "Zmień nazwę",
     poleWl("wl|nowa-nazwa", "Nowa nazwa", op.nowaNazwa, (v) => { op.nowaNazwa = v; }, zmienNazweWl, zablokowane),
-    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "nazwa" ? "Chwileczkę…" : "Zmień nazwę", zmienNazweWl, "wl|zmien-nazwe", { obrys: false })));
+    h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl(wl.praca === "nazwa" ? "Zmieniam nazwę…" : "Zmień nazwę", zmienNazweWl, "wl|zmien-nazwe", { obrys: false })));
 }
 
 function sekcjaMiejscaWl(d, op, tylko) {
@@ -607,12 +607,12 @@ function sekcjaMiejscaWl(d, op, tylko) {
       poleWl("wl|katalog-celu", "Katalog docelowy", op.katalogCelu, (v) => { op.katalogCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete),
       poleWl("wl|nazwa-celu", "Nazwa w katalogu docelowym", op.nazwaCelu, (v) => { op.nazwaCelu = v; }, () => przeniesLubKopiujWl("kopiuj"), zajete)),
     h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
-      przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś", () => przeniesLubKopiujWl("przenies"), "wl|przenies", { obrys: false }),
-      przyciskMalyWl(wl.praca === "kopiuj" ? "Chwileczkę…" : "Kopiuj", () => przeniesLubKopiujWl("kopiuj"), "wl|kopiuj")),
+      przyciskMalyWl(wl.praca === "przenies" ? "Przenoszę…" : "Przenieś", () => przeniesLubKopiujWl("przenies"), "wl|przenies", { obrys: false }),
+      przyciskMalyWl(wl.praca === "kopiuj" ? "Kopiuję…" : "Kopiuj", () => przeniesLubKopiujWl("kopiuj"), "wl|kopiuj")),
     op.potwierdzenie ? h("div", { klasa: "wlasciwosci-konflikt", rola: "alert", klucz: "wl|potwierdzenie-przeniesienia" },
       komunikat("krytyczne", KOMUNIKAT_WPISU_KRYTYCZNEGO),
       h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
-        przyciskMalyWl(wl.praca === "przenies" ? "Chwileczkę…" : "Przenieś mimo ostrzeżenia", () => przeniesLubKopiujWl("przenies"), "wl|przenies-potwierdz", { obrys: false, niebezpieczny: true }),
+        przyciskMalyWl(wl.praca === "przenies" ? "Przenoszę…" : "Przenieś mimo ostrzeżenia", () => przeniesLubKopiujWl("przenies"), "wl|przenies-potwierdz", { obrys: false, niebezpieczny: true }),
         przyciskMalyWl("Anuluj", () => { op.potwierdzenie = false; rysujWlasciwosci(); }, "wl|przenies-anuluj"))) : null);
 }
 
@@ -641,7 +641,7 @@ function sekcjaUsunieciaWl(d, op, tylko) {
       d.krytyczny ? komunikat("krytyczne", KOMUNIKAT_WPISU_KRYTYCZNEGO) : null,
       komunikat("uwaga", trwale ? "Ten wpis nie trafi do kosza na tym serwerze: usunięcie jest trwałe i nie da się go cofnąć." : "Wpis „" + wl.nazwa + "” zostanie przeniesiony do kosza."),
       h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" },
-        przyciskMalyWl(wl.praca === "usun" ? "Chwileczkę…" : (trwale ? "Usuń trwale" : "Usuń do kosza"), () => usunWpisWl(trwale), "wl|usun-potwierdz", { obrys: false, niebezpieczny: true }),
+        przyciskMalyWl(wl.praca === "usun" ? "Usuwam…" : (trwale ? "Usuń trwale" : "Usuń do kosza"), () => usunWpisWl(trwale), "wl|usun-potwierdz", { obrys: false, niebezpieczny: true }),
         przyciskMalyWl("Anuluj", () => { op.usuwanie = null; rysujWlasciwosci(); }, "wl|usun-anuluj"))];
   } else {
     tresc = h("div", { klasa: "przycisk-rzad uprawnienia-rzad-przyciskow" }, przyciskMalyWl("Usuń do kosza", () => { op.usuwanie = "potwierdz"; op.komunikat = null; rysujWlasciwosci(); }, "wl|usun", { niebezpieczny: true }));

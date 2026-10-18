@@ -6,9 +6,9 @@ from typing import Any
 from unittest import mock
 
 from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
-from danaco_diagnostic import cbor
+from danaco_diagnostic import cbor, klucze_dostepu
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.klucze_dostepu import b64url
 from danaco_diagnostic.logowanie import Logowanie
@@ -196,6 +196,16 @@ class TestKluczyDostepu(PodstawaLogowania):
         odpowiedz["signature"] = b64url(b"\x30\x06\x02\x01\x01\x02\x01\x01")
         self.assertEqual(self.kod_bledu(self.logowanie.zaloguj_kluczem, {"logowanie": token, "odpowiedz": odpowiedz}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
 
+    def test_klucz_rsa_slabszy_niz_2048_bitow_jest_odrzucany(self) -> None:
+        def cose(bity: int) -> dict[int, Any]:
+            liczby = rsa.generate_private_key(65537, bity).public_key().public_numbers()
+            return {1: 3, 3: -257, -1: liczby.n.to_bytes((liczby.n.bit_length() + 7) // 8, "big"), -2: liczby.e.to_bytes(3, "big")}
+
+        with self.assertRaises(BladAkcji) as kontekst:
+            klucze_dostepu._klucz_z_cose(cose(1024))
+        self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("klucz-niepoprawny", "Klucz tego urządzenia jest za słaby."))
+        self.assertEqual(klucze_dostepu._klucz_z_cose(cose(2048)).key_size, 2048)
+
     def test_rejestracja_prosi_o_klucz_tego_urzadzenia_i_zapisuje_pochodzenie(self) -> None:
         sesja = self.sesja_kodem()
         opcje = self.logowanie.opcje_urzadzenia(sesja, "10.0.0.1", PUBLICZNY)["opcje"]
@@ -345,6 +355,7 @@ class TestZapomnianegoHasla(PodstawaLogowania):
         kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
         self.assertEqual(self.kod_bledu(self.logowanie.ustaw_zapomniane, {"logowanie": start["logowanie"], "kod": kod, "nowe": "odzyskane-haslo-1"}, "10.0.0.1", PUBLICZNY), "klucz-niepoprawny")
         self.uw.sprawdz_haslo(HASLO_PROBNE, "10.0.0.1")
+        self.zegar.przesun(601)  # drugi e-mail o resecie na ten sam adres dopiero po 10 minutach
         start = self.logowanie.rozpocznij_reset("10.0.0.1", PUBLICZNY)
         kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
         odpowiedz = urzadzenie.podpisz(start["klucz_dostepu"])
@@ -356,7 +367,35 @@ class TestZapomnianegoHasla(PodstawaLogowania):
         self.assertEqual(self.kod_bledu(self.logowanie.ustaw_zapomniane, {"logowanie": token, "kod": "123456", "nowe": "x" * 10}, "10.0.0.1", "null"), "logowanie-wygaslo")
         for _ in range(3):
             self.logowanie.rozpocznij_reset("10.0.0.1", "null")
+            self.zegar.przesun(601)  # odstęp e-maili o resecie; limit 3 na godzinę z adresu liczy się osobno
         self.assertEqual(self.kod_bledu(self.logowanie.rozpocznij_reset, "10.0.0.1", "null"), "kod-limit")
+
+    def test_drugi_email_o_resecie_na_ten_sam_adres_dopiero_po_10_minutach(self) -> None:
+        start = self.logowanie.rozpocznij_reset("10.0.0.1", "null")
+        wyslane = len(self.wiadomosci)
+        kod = self.wiadomosci[-1]["Subject"].rsplit(" ", 1)[-1]
+        self.assertEqual(self.kod_bledu(self.logowanie.rozpocznij_reset, "10.0.0.2", "null"), "kod-limit")
+        self.assertEqual(self.kod_bledu(self.logowanie.wyslij_kod, {"logowanie": start["logowanie"]}, "10.0.0.1"), "kod-limit")
+        self.assertEqual(len(self.wiadomosci), wyslane)
+        # Odmowa nie unieważniła kodu z pierwszej wiadomości (sprawdzenie odstępu idzie przed `nowy_kod`).
+        wynik = self.logowanie.ustaw_zapomniane({"logowanie": start["logowanie"], "kod": kod, "nowe": "odzyskane-haslo-1"}, "10.0.0.1", "null")
+        self.uw.sprawdz_sesje(wynik["sesja"], "10.0.0.1", aktywnosc=False)
+        self.zegar.przesun(601)
+        przed = len(self.wiadomosci)
+        self.logowanie.rozpocznij_reset("10.0.0.2", "null")
+        self.assertEqual(len(self.wiadomosci), przed + 1)
+        self.assertEqual(self.wiadomosci[-1]["Subject"].split(":")[0], "Kod zmiany hasła")
+
+    def test_odmowa_pochodzenia_nie_zuzywa_limitu_resetow(self) -> None:
+        """Sprawdzenie pochodzenia idzie przed zapisem do kolejki limitów: trzy odmowy z sieci prywatnej nie odbierają prawa do resetu."""
+        self.dodaj_urzadzenie(Uwierzytelniacz())
+        wyslane = len(self.wiadomosci)
+        for _ in range(3):
+            self.assertEqual(self.kod_bledu(self.logowanie.rozpocznij_reset, "10.0.0.1", "null"), "klucz-niepoprawny")
+        self.assertEqual(len(self.wiadomosci), wyslane)
+        start = self.logowanie.rozpocznij_reset("10.0.0.1", PUBLICZNY)
+        self.assertIsNotNone(start["klucz_dostepu"])
+        self.assertEqual(len(self.wiadomosci), wyslane + 1)
 
     def test_kod_resetu_nie_loguje_bez_nowego_hasla(self) -> None:
         start = self.logowanie.rozpocznij_reset("10.0.0.1", "null")
