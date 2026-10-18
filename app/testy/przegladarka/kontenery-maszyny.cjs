@@ -91,9 +91,9 @@ async function scenariuszGrupowaniaKontenerow(przegladarka) {
   wynik("grupy: w widoku projektów nie ma ogólnej tabeli", (await strona.locator("#tabela-kontenery").count()) === 0);
   await zrzut(strona, "grupy-1366");
 
-  await opcjaFiltra(strona, "Zakończone").click();
+  await opcjaFiltra(strona, "Zatrzymane").click();
   await pauza(200);
-  wynik("grupy: filtr „Zakończone” zostawia tylko karty z zatrzymanymi kontenerami",
+  wynik("grupy: filtr „Zatrzymane” zostawia tylko karty z zatrzymanymi kontenerami",
     JSON.stringify(await nazwyWTabeli(strona, "tabela-kontenery-nexus-mail-przedsionek")) === JSON.stringify(["poczta-przedsionek-1"]) && (await nazwyWTabeli(strona, "tabela-kontenery-nexus")).every((n) => /migracja|test|db/.test(n)));
   await strona.locator(".pole-szukaj").fill("przedsionek");
   await pauza(200);
@@ -195,7 +195,7 @@ async function scenariuszWoluminow(przegladarka) {
   await pauza(200);
   wynik("woluminy: szukanie obejmuje ścieżki i miejsca w kontenerze", JSON.stringify(await nazwyWTabeli(strona, "tabela-montowania")) === JSON.stringify(["nexus-minio-1"]));
   await strona.locator(".pole-szukaj").fill("");
-  await opcjaFiltra(strona, "Zakończone").click();
+  await opcjaFiltra(strona, "Zatrzymane").click();
   await pauza(200);
   wynik("woluminy: filtr listy zawęża też montowania", !(await nazwyWTabeli(strona, "tabela-montowania")).includes("nexus-minio-1"));
   await opcjaFiltra(strona, "Wszystkie").first().click();
