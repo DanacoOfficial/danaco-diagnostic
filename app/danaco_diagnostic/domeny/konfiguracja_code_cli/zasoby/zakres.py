@@ -127,6 +127,14 @@ def sprawdz_nazwe(wartosc: Any, co: str) -> str:
     return wartosc
 
 
+def rozbierz_identyfikator(identyfikator: Any) -> tuple[str, str]:
+    """Projekt i miejsce z identyfikatora `projekt/miejsce` (obie nazwy po sprawdzeniu); inaczej odmowa `zle-zadanie`."""
+    if not isinstance(identyfikator, str) or identyfikator.count("/") != 1:
+        raise BladAkcji("zle-zadanie", "Miejsce trzeba wskazać w postaci projekt/miejsce.")
+    projekt, miejsce = identyfikator.split("/")
+    return sprawdz_nazwe(projekt, "Nazwa projektu"), sprawdz_nazwe(miejsce, "Nazwa miejsca")
+
+
 def sprawdz_sciezke(rodzaj: str, sciezka: str) -> None:
     """Odmowa, gdy plik nie należy do listy dozwolonych dla rodzaju zmiany (bez `..`, bez ścieżek bezwzględnych)."""
     czesci = sciezka.split("/")

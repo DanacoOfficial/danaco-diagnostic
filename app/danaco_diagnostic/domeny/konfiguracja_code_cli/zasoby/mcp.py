@@ -98,7 +98,7 @@ def lista_serwerow(k: Kontekst, u: Ustawienia) -> list[dict[str, Any]]:
 
 
 def odczytaj_mcp(k: Kontekst, u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
-    projekt, miejsce = _rozbierz(identyfikator)
+    projekt, miejsce = z.rozbierz_identyfikator(identyfikator)
     pliki = z.miejsca_nowego_ukladu(u).get(f"{projekt}/{miejsce}")
     if pliki is None:
         raise BladAkcji("cel-zmienil-sie", f"Miejsca {projekt}/{miejsce} nie ma w nowym układzie konfiguracji. Odśwież stronę.")
@@ -109,13 +109,6 @@ def odczytaj_mcp(k: Kontekst, u: Ustawienia, identyfikator: Any) -> dict[str, An
         "mcp_tylko_z_miejsca": narzedzia.get("mcp_tylko_z_miejsca"), "mcp_aplikacji": list(narzedzia.get("mcp_aplikacji") or []),
         "programy": narzedzia.get("programy"), "serwery": lista_serwerow(k, u),
     }
-
-
-def _rozbierz(identyfikator: Any) -> tuple[str, str]:
-    if not isinstance(identyfikator, str) or identyfikator.count("/") != 1:
-        raise BladAkcji("zle-zadanie", "Miejsce trzeba wskazać w postaci projekt/miejsce.")
-    projekt, miejsce = identyfikator.split("/")
-    return z.sprawdz_nazwe(projekt, "Nazwa projektu"), z.sprawdz_nazwe(miejsce, "Nazwa miejsca")
 
 
 # --- katalog programów -------------------------------------------------------------------------------------------------------
@@ -150,7 +143,7 @@ def _znane_programy(dane: dict[str, Any] | None) -> tuple[set[str], set[str]] | 
 
 
 def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_katalogu: dict[str, Any] | None = None) -> Zmiana:
-    projekt, miejsce = _rozbierz(zadanie.get("miejsce"))
+    projekt, miejsce = z.rozbierz_identyfikator(zadanie.get("miejsce"))
     biezace = odczytaj_mcp(k, u, f"{projekt}/{miejsce}")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != biezace["baza"]:
         raise BladAkcji("cel-zmienil-sie", "Narzędzia tego miejsca zmieniły się od chwili odczytu. Odśwież widok i powtórz zmianę.")

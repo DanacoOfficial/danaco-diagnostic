@@ -9,6 +9,7 @@ import contextlib
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from http import HTTPStatus
 from typing import Any
 
 from .miejsca import historia as historia_miejsc, katalog as katalog_opcji, nowe_miejsce, zapis
@@ -23,9 +24,18 @@ from ...odczyty_zarzadzania import OdczytySerwerow
 from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
 
+# Kody błędów, które moduły tej domeny (miejsca, zasoby, git, synchronizacja, akcje) zgłaszają jako `BladAkcji`, z kodem odpowiedzi HTTP
+# z `serwer.STATUSY_BLEDOW`; kody podpakietów `uruchomienia` i `hooki` są w ich modułach. Test porównuje tę listę z kodami użytymi w źródłach tych modułów.
+KODY_BLEDOW: dict[str, HTTPStatus] = {
+    "zle-zadanie": HTTPStatus.BAD_REQUEST,
+    "cel-niedozwolony": HTTPStatus.CONFLICT,
+    "cel-zmienil-sie": HTTPStatus.CONFLICT,
+    "blad-wykonania": HTTPStatus.INTERNAL_SERVER_ERROR,
+    "zrodlo-niedozwolone": HTTPStatus.FORBIDDEN,
+}
 
 
-class DanacoConfigUslugi:
+class SerwisKonfiguracji:
     def __init__(self, ustawienia: Callable[[], Ustawienia], odczyty: OdczytySerwerow, konta_claude: Callable[[], list[dict[str, Any]]]) -> None:
         self._ustawienia = ustawienia
         self._odczyty = odczyty
@@ -205,3 +215,7 @@ class DanacoConfigUslugi:
         """Dane aktualizacji Code CLI wszystkich serwerów (z raportów serwerów)."""
         raport = self.raport()
         return {"wersje": raport["wersje"], "niedostepne": raport["niedostepne"]}
+
+
+# Alias do fali 3: dawna nazwa klasy (importuje ją `usluga.py` i test API).
+DanacoConfigUslugi = SerwisKonfiguracji

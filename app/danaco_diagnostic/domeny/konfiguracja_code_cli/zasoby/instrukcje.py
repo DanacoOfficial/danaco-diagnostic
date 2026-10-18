@@ -36,13 +36,6 @@ GENEROWANE = {
 GENERATOR = f"{KATALOG_CODE_CLI}/deploy/danaco-official-compose-instructions.py"
 
 
-def _rozbierz(identyfikator: Any) -> tuple[str, str]:
-    if not isinstance(identyfikator, str) or identyfikator.count("/") != 1:
-        raise BladAkcji("zle-zadanie", "Miejsce trzeba wskazać w postaci projekt/miejsce.")
-    projekt, miejsce = identyfikator.split("/")
-    return z.sprawdz_nazwe(projekt, "Nazwa projektu"), z.sprawdz_nazwe(miejsce, "Nazwa miejsca")
-
-
 def cel_podstawy(projekt: str, miejsce: str, aktualna: str) -> str:
     """Plik podstawy zapisywany przez okno: obecny, jeśli leży w katalogu instrukcji tego miejsca, inaczej własny `instrukcja.md` (podstawa wskazująca
     plik wspólny nie jest zmieniana w miejscu, bo zmiana dotknęłaby innych miejsc)."""
@@ -92,7 +85,7 @@ def _tekst_zlozony(u: Ustawienia, projekt: str, miejsce: str) -> str | None:
 
 
 def odczytaj_instrukcje(u: Ustawienia, identyfikator: Any) -> dict[str, Any]:
-    projekt, miejsce = _rozbierz(identyfikator)
+    projekt, miejsce = z.rozbierz_identyfikator(identyfikator)
     pliki = z.miejsca_nowego_ukladu(u).get(f"{projekt}/{miejsce}")
     if pliki is None:
         raise BladAkcji("cel-zmienil-sie", f"Miejsca {projekt}/{miejsce} nie ma w nowym układzie konfiguracji. Odśwież stronę.")
@@ -179,7 +172,7 @@ def _znaki(tekst: str | None) -> str:
 
 
 def zbuduj_instrukcje(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any]) -> Zmiana:
-    projekt, miejsce = _rozbierz(zadanie.get("miejsce"))
+    projekt, miejsce = z.rozbierz_identyfikator(zadanie.get("miejsce"))
     biezaca = odczytaj_instrukcje(u, f"{projekt}/{miejsce}")
     if isinstance(zadanie.get("baza"), str) and zadanie["baza"] != biezaca["baza"]:
         raise BladAkcji("cel-zmienil-sie", "Instrukcja tego miejsca zmieniła się od chwili odczytu. Odśwież widok i powtórz zmianę.")

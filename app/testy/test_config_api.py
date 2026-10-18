@@ -1,10 +1,16 @@
 """Trasy API zakładki Danaco Config: sesja, odczyty (raport, katalog, miejsce, historia, zmiana, wersje), podgląd zmiany i akcje przez okno potwierdzenia."""
 
+import ast
 import copy
 import json
+import unittest
+from pathlib import Path
 from typing import Any
 
+from danaco_diagnostic import serwer
 from danaco_diagnostic.config_usluga import DanacoConfigUslugi
+from danaco_diagnostic.domeny import konfiguracja_code_cli
+from danaco_diagnostic.domeny.konfiguracja_code_cli import serwis
 from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
 from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
@@ -193,3 +199,28 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
         status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual((status, dane["kod"]), (500, "blad-wykonania"))
         self.assertIn("Publikacja jest wyłączona", dane["komunikat"])
+
+
+class TestKodowBledowDomeny(unittest.TestCase):
+    """`serwis.KODY_BLEDOW` to dokładnie kody `BladAkcji` użyte w modułach domeny (bez podpakietów uruchomień i hooków), z tymi samymi statusami co `serwer.STATUSY_BLEDOW`."""
+
+    def kody_ze_zrodel(self) -> set[str]:
+        korzen = Path(konfiguracja_code_cli.__file__).parent
+        pliki = [*korzen.glob("*.py"), *(korzen / "miejsca").glob("*.py"), *(korzen / "zasoby").glob("*.py")]
+        kody: set[str] = set()
+        for plik in pliki:
+            for wezel in ast.walk(ast.parse(plik.read_text(encoding="utf-8"))):
+                if isinstance(wezel, ast.Call) and getattr(wezel.func, "id", None) == "BladAkcji" and wezel.args and isinstance(wezel.args[0], ast.Constant):
+                    kody.add(wezel.args[0].value)
+        return kody
+
+    def test_kody_domeny_pokrywaja_sie_z_kodami_w_zrodlach(self) -> None:
+        self.assertEqual(set(serwis.KODY_BLEDOW), self.kody_ze_zrodel())
+
+    def test_statusy_sa_takie_jak_w_serwerze(self) -> None:
+        for kod, status in serwis.KODY_BLEDOW.items():
+            self.assertEqual(status, serwer.STATUSY_BLEDOW[kod], kod)
+
+    def test_stara_nazwa_klasy_serwisu_jest_aliasem(self) -> None:
+        self.assertIs(DanacoConfigUslugi, serwis.SerwisKonfiguracji)
+
