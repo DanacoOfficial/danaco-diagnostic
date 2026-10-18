@@ -16,6 +16,7 @@ const DANE = JSON.parse(fs.readFileSync(path.join(katalog, "danaco-config.json")
 const P = pomoce(katalog, port);
 const { wynik, licznik, ustaw, tekst, otworz, bezNadmiaru, zrzut, dostepnosc } = P;
 const ID = DANE.stale.identyfikator;
+const OBSLUGA = DANE.stale.obsluga;
 const adresMiejsca = (id) => "#/danaco-config/miejsce/" + encodeURIComponent(id);
 const okno = (strona) => strona.locator("#okno-akcji");
 
@@ -36,6 +37,8 @@ const PLIKI = {
   "profile.json": {}, "zmienne.json": { ustaw: {} }, "ustawienia.json": { autoCompactWindow: 400000 }, "flagi.json": { ustaw: {} },
   "narzedzia.json": { wbudowane: ["Agent", "Bash"] }, "hooki.json": {}, "skille.json": {}, "instrukcja.json": {}, "polityka.json": { env: { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" } },
 };
+// Drugie miejsce testowe: te same pozycje katalogu, ale zdarzenie hooka ma w pliku listę napisów (pozycja JSON o innym kształcie wartości niż w pierwszym miejscu).
+const PLIKI_OBSLUGI = { ...PLIKI, "hooki.json": { dodatkowe: { PostToolUseFailure: ["pierwszy", "drugi"] } } };
 // Polskie tytuły grup z pola `grupy` katalogu (zaplecze podaje je jako `tytul` w `code_cli.grupy`); grupa bez tytułu pokazuje się pod swoim identyfikatorem.
 const TYTULY_GRUP = { "Memory and context": "Ustawienia: pamięć i kontekst" };
 // Tematy katalogu (pole `tematy`): kolejność menu z góry na dół; pozycja z polem `temat` jest w temacie, bez niego — w swojej grupie (za tematami).
@@ -83,6 +86,7 @@ async function podlaczDaneCodeCli(kontekst, podglady) {
       dane.code_cli = { dostepny: true, powod: null, grupy, tematy: TEMATY, pola: POZYCJE.map(jakZaplecze), pominiete: 0 };
     }
     if (dane.ok && /miejsce/.test(adres) && dane.id === ID) Object.assign(dane, { pliki: PLIKI, uklad: "nowy" });
+    if (dane.ok && /miejsce/.test(adres) && dane.id === OBSLUGA) Object.assign(dane, { pliki: PLIKI_OBSLUGI, uklad: "nowy" });
     await trasa.fulfill({ response: odp, json: dane });
   });
   await kontekst.route(/\/api\/danaco-config\/podglad$/, async (trasa) => {
@@ -221,6 +225,59 @@ async function scenariuszCodeCli(przegladarka) {
   await kontekst.close();
 }
 
+/* Pamięć rodzajów pozycji JSON (A09-04): rodzaj kontrolki wynika z wartości w pliku danego miejsca. Pierwsze miejsce nie ma wartości pozycji (pole JSON), drugie ma listę napisów
+   i musi dostać kontrolkę „Jedna pozycja w wierszu”, a nie rodzaj zapamiętany z pierwszego miejsca. */
+async function scenariuszPamieciRodzajow(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pulpit");
+  await podlaczDaneCodeCli(kontekst, []);
+  const zdarzenie = "zdarzenie_hooka:PostToolUseFailure";
+  await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(ID));
+  await pozycja(strona, zdarzenie).waitFor({ timeout: 15000 });
+  const pierwsze = await tekst(pozycja(strona, zdarzenie));
+  wynik("pamięć rodzajów: miejsce bez wartości pokazuje zwykłe pole JSON", (await pozycja(strona, zdarzenie).locator("textarea").count()) === 1 && !/Jedna pozycja w wierszu/.test(pierwsze), pierwsze.slice(0, 200));
+  await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(OBSLUGA));
+  await strona.getByText("Jedna pozycja w wierszu.").waitFor({ timeout: 8000 });
+  const lista = pozycja(strona, zdarzenie).locator("textarea");
+  wynik("pamięć rodzajów: drugie miejsce z listą napisów dostaje kontrolkę listy, a nie kształt z pierwszego miejsca", (await lista.count()) === 1 && (await lista.inputValue()) === "pierwszy\ndrugi", await lista.inputValue());
+  wynik("pamięć rodzajów: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
+/* Szkic z poprzedniej wersji miejsca (A09-02): nie wraca do formularza sam i nie ginie po cichu — komunikat z „Pokaż szkic” i „Odrzuć szkic”; pokazanie przenosi tylko zmiany,
+   które nadal pasują do miejsca (pozycja istnieje i ma dziś inną wartość). */
+async function scenariuszStaregoSzkicu(przegladarka) {
+  await ustaw();
+  const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pulpit");
+  await podlaczDaneCodeCli(kontekst, []);
+  const zapisz = (klucz, wartosc) => strona.evaluate(([k, w]) => localStorage.setItem(k, w), [klucz, JSON.stringify(wartosc)]);
+  const odczytaj = (klucz) => strona.evaluate((k) => localStorage.getItem(k), klucz);
+  await zapisz("config-szkic|" + ID, { baza: "wersja-sprzed-zmiany", zmiany: [["ustawienie:autoCompactWindow", 300000], ["ustawienie:nie-ma-takiej-pozycji", 1]], poziomy: [] });
+  await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(ID));
+  const komunikatSzkicu = strona.locator('[data-klucz="code-cli|stary-szkic"]');
+  await komunikatSzkicu.waitFor({ timeout: 15000 });
+  const opis = await tekst(komunikatSzkicu);
+  wynik("stary szkic: komunikat z liczbą zmian i przyciskami „Pokaż szkic” i „Odrzuć szkic”", /Szkic z poprzedniej wersji miejsca \(2 zmiany\)/.test(opis) && /Pokaż szkic/i.test(opis) && /Odrzuć szkic/i.test(opis), opis.slice(0, 300));
+  wynik("stary szkic: nie wrócił do formularza sam", /Brak zmian w pozycjach Code CLI/.test(await stanZmian(strona)), await stanZmian(strona));
+  wynik("stary szkic: czeka pod kluczem z wersją, a klucz bieżącego szkicu jest pusty", (await odczytaj("config-szkic|" + ID)) === null && (await odczytaj("config-szkic-wersja|" + ID + "|wersja-sprzed-zmiany")) !== null);
+  await komunikatSzkicu.getByRole("button", { name: "Pokaż szkic" }).click();
+  const informacja = strona.locator('[data-klucz="code-cli|informacja-szkicu"]');
+  await informacja.waitFor({ timeout: 5000 });
+  wynik("stary szkic: „Pokaż szkic” przenosi tylko zmianę, która pasuje do miejsca", /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)) && /wróciło 1 z 2 zmian/.test(await tekst(informacja)), await stanZmian(strona) + " | " + await tekst(informacja));
+  wynik("stary szkic: po pokazaniu komunikat z przyciskami znika, klucz z wersją jest usunięty", (await komunikatSzkicu.count()) === 0 && (await odczytaj("config-szkic-wersja|" + ID + "|wersja-sprzed-zmiany")) === null);
+  // Drugi szkic z poprzedniej wersji: „Odrzuć szkic” usuwa go, a bieżąca zmiana zostaje.
+  await zapisz("config-szkic-wersja|" + ID + "|inna-wersja", { baza: "inna-wersja", zapisano: Date.now(), zmiany: [["ustawienie:autoCompactWindow", 123456]], poziomy: [] });
+  await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(OBSLUGA));
+  await strona.getByText("Jedna pozycja w wierszu.").waitFor({ timeout: 8000 });
+  await strona.evaluate((a) => { location.hash = a; }, adresMiejsca(ID));
+  await komunikatSzkicu.waitFor({ timeout: 8000 });
+  await komunikatSzkicu.getByRole("button", { name: "Odrzuć szkic" }).click();
+  await komunikatSzkicu.waitFor({ state: "detached", timeout: 5000 });
+  wynik("stary szkic: „Odrzuć szkic” usuwa szkic z poprzedniej wersji, a bieżąca zmiana zostaje", (await odczytaj("config-szkic-wersja|" + ID + "|inna-wersja")) === null && /Zmiany Code CLI do sprawdzenia: 1\./.test(await stanZmian(strona)), await stanZmian(strona));
+  wynik("stary szkic: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszDawnegoUkladu(przegladarka) {
   await ustaw();
   const { kontekst, strona, bledy } = await otworz(przegladarka, "#/pulpit");
@@ -266,7 +323,7 @@ async function scenariuszTelefonuCodeCli(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszCodeCli, scenariuszDawnegoUkladu, scenariuszTelefonuCodeCli };
+    const wszystkie = { scenariuszCodeCli, scenariuszPamieciRodzajow, scenariuszStaregoSzkicu, scenariuszDawnegoUkladu, scenariuszTelefonuCodeCli };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
