@@ -25,8 +25,8 @@ BAZA = int(datetime(2026, 10, 7, 10, 0, 0, tzinfo=timezone.utc).timestamp())
 
 def wpis(sekundy: float, rodzaj: str, wywolanie: str | None, tekst: str = "", **pola: Any) -> dict[str, Any]:
     identyfikatory = {
-        "start": zs.POCZATEK, "koniec": zs.KONIEC_ZADANIA, "nieudany": zs.NIEUDANY_START, "wyjscie": zs.WYJSCIE_PROCESU, "wynik": zs.WYNIK_JEDNOSTKI,
-        "proces": zs.KOD_PROCESU, "zuzycie": "ae8f7b866b0347b9af31fe1c80b127c0",
+        "start": zs.POCZATEK, "koniec": zs.KONIEC_ZADANIA, "nieudany": zs.NIEUDANY_START, "wyjscie": zs.SUKCES_JEDNOSTKI, "wynik": zs.WYNIK_JEDNOSTKI,
+        "proces": zs.WYJSCIE_PROCESU, "zuzycie": "ae8f7b866b0347b9af31fe1c80b127c0",
     }
     dane: dict[str, Any] = {"__REALTIME_TIMESTAMP": str((BAZA + int(sekundy * 1000) // 1000) * 1_000_000 + int(sekundy % 1 * 1_000_000)), "MESSAGE": tekst or rodzaj,
                             "MESSAGE_ID": identyfikatory[rodzaj], "_PID": "1", "PRIORITY": "6"}
@@ -388,6 +388,15 @@ class TestPoleceniaPowloki(PrzypadekZKatalogiem):
     def test_wynik_json_na_stdout(self) -> None:
         kod, wyjscie, bledy = self.wywolaj('{"zadanie": "x.timer"}', return_value={"zadanie": "x.timer", "przebiegi": []})
         self.assertEqual((kod, json.loads(wyjscie), bledy), (0, {"zadanie": "x.timer", "przebiegi": []}, ""))
+
+    def test_publiczna_odmowa_i_aliasy_dawnych_nazw(self) -> None:
+        """`odmowa` jest interfejsem dla `odczyty_zarzadzania` (A03-24); `_odmowa` i `KOD_PROCESU` zostają aliasami do fali 3."""
+        self.assertIs(zs._odmowa, zs.odmowa)
+        self.assertEqual(zs.KOD_PROCESU, zs.WYJSCIE_PROCESU)
+        self.assertNotEqual(zs.SUKCES_JEDNOSTKI, zs.WYJSCIE_PROCESU)
+        self.assertEqual(zs.odmowa(255, b"", "danaco-server").kod, "serwer-niedostepny")
+        self.assertEqual(zs.odmowa(zs.KOD_ODMOWY, json.dumps({"kod": "zadanie-nieznane", "komunikat": "Nie ma."}).encode(), "danaco-server").kod, "zadanie-nieznane")
+        self.assertEqual(zs.odmowa(1, b"x", "danaco-server").kod, "blad-wykonania")
 
     def test_odmowa_jako_json_na_stderr(self) -> None:
         kod, wyjscie, bledy = self.wywolaj('{"zadanie": "x.timer"}', side_effect=BladAkcji("zadanie-nieznane", "Nie ma."))

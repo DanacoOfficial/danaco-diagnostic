@@ -31,13 +31,15 @@ MAKS_BLAD_B = 4096
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 WZOR_WYWOLANIA = re.compile(r"^[0-9a-f]{32}$")
 
-POCZATEK = "7d4958e842da4a758f6c1cdc7b36dcc5"
-KONIEC_ZADANIA = "39f53479d3a045ac8e11786248231fbf"
-NIEUDANY_START = "be02cf6855d2428ba40df7e9d022f03d"
-WYJSCIE_PROCESU = "7ad2d189f7e94e70a38c781354912448"
-KOD_PROCESU = "98e322203f7a4ed290d09fe03c09fe15"
-WYNIK_JEDNOSTKI = "d9b373ed55a64feb8242e02dbe79a49c"
-IDENTYFIKATORY_KONCA = (KONIEC_ZADANIA, NIEUDANY_START, WYJSCIE_PROCESU, WYNIK_JEDNOSTKI, KOD_PROCESU)
+# Identyfikatory komunikatów menedżera systemd (`MESSAGE_ID`, stałe SD_MESSAGE_* z sd-messages.h) o jednostce:
+POCZATEK = "7d4958e842da4a758f6c1cdc7b36dcc5"  # UNIT_STARTING: „Starting …”
+KONIEC_ZADANIA = "39f53479d3a045ac8e11786248231fbf"  # UNIT_STARTED: „Started/Finished …” (`JOB_RESULT`)
+NIEUDANY_START = "be02cf6855d2428ba40df7e9d022f03d"  # UNIT_FAILED: „Failed to start …”
+SUKCES_JEDNOSTKI = "7ad2d189f7e94e70a38c781354912448"  # UNIT_SUCCESS: „… Succeeded”
+WYJSCIE_PROCESU = "98e322203f7a4ed290d09fe03c09fe15"  # UNIT_PROCESS_EXIT: proces zakończył się (`EXIT_CODE`, `EXIT_STATUS`)
+WYNIK_JEDNOSTKI = "d9b373ed55a64feb8242e02dbe79a49c"  # UNIT_FAILURE_RESULT: „… Failed with result …” (`UNIT_RESULT`)
+KOD_PROCESU = WYJSCIE_PROCESU  # alias do fali 3 (dawna nazwa identyfikatora wyjścia procesu)
+IDENTYFIKATORY_KONCA = (KONIEC_ZADANIA, NIEUDANY_START, SUKCES_JEDNOSTKI, WYNIK_JEDNOSTKI, WYJSCIE_PROCESU)
 
 
 def _tekst_wpisu(wpis: dict[str, Any]) -> str:
@@ -67,7 +69,7 @@ def _wpisy_json(tekst: str) -> list[dict[str, Any]]:
 def _opis_przebiegu(wpisy: list[dict[str, Any]]) -> str | None:
     """Przyczyna błędu z wpisów systemd: wynik jednostki oraz kod wyjścia albo sygnał procesu."""
     wynik = next((w.get("UNIT_RESULT") for w in wpisy if w.get("MESSAGE_ID") == WYNIK_JEDNOSTKI), None)
-    proces = next((w for w in wpisy if w.get("MESSAGE_ID") == KOD_PROCESU), None)
+    proces = next((w for w in wpisy if w.get("MESSAGE_ID") == WYJSCIE_PROCESU), None)
     kod = sygnal = None
     if proces is not None and str(proces.get("EXIT_STATUS", "")).isdigit():
         if proces.get("EXIT_CODE") == "exited":
@@ -114,7 +116,7 @@ def _przebieg(identyfikator: str, wpisy: list[dict[str, Any]], najnowszy_trwa: b
         w.get("MESSAGE_ID") in (NIEUDANY_START, WYNIK_JEDNOSTKI) or (w.get("MESSAGE_ID") == KONIEC_ZADANIA and w.get("JOB_RESULT") not in (None, "done"))
         for w in wpisy
     )
-    powiodl_sie = any(w.get("MESSAGE_ID") == WYJSCIE_PROCESU for w in wpisy) or (
+    powiodl_sie = any(w.get("MESSAGE_ID") == SUKCES_JEDNOSTKI for w in wpisy) or (
         not koniec_to_start and any(w.get("MESSAGE_ID") == KONIEC_ZADANIA and w.get("JOB_RESULT") == "done" for w in wpisy)
     )
     koniec = max(konce) if konce else None
@@ -205,7 +207,9 @@ def szczegoly(k: Kontekst, timer: str) -> dict[str, Any]:
     }
 
 
-def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
+def odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
+    """Odmowa programu na serwerze (kod 2, JSON na stderr), brak łączności SSH (255) albo inny błąd — jako `BladAkcji` dla strony.
+    Używa jej też `odczyty_zarzadzania` (w fali 2 obie trafiają do wspólnego wykonawcy zdalnego)."""
     if kod_wyjscia == KOD_ODMOWY:
         try:
             dane = json.loads(bledy[:MAKS_BLAD_B])
@@ -215,6 +219,9 @@ def _odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
     if kod_wyjscia == 255:
         return BladAkcji("serwer-niedostepny", f"Brak połączenia SSH z serwerem {serwer}.")
     return BladAkcji("blad-wykonania", f"Odczyt zadania na serwerze {serwer} nie powiódł się.")
+
+
+_odmowa = odmowa  # alias do fali 3 (dawna nazwa prywatna importowana przez `odczyty_zarzadzania`)
 
 
 class ZadaniaSerwerow:
@@ -240,7 +247,7 @@ class ZadaniaSerwerow:
         except OSError as blad:
             raise BladAkcji("serwer-niedostepny", f"Nie udało się połączyć z serwerem {serwer} przez SSH.") from blad
         if wynik.returncode != 0:
-            raise _odmowa(wynik.returncode, wynik.stderr, serwer)
+            raise odmowa(wynik.returncode, wynik.stderr, serwer)
         try:
             dane = json.loads(wynik.stdout)
         except ValueError as blad:
