@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .. import NAZWA_USLUGI
+from .wersja import NAZWA_USLUGI
 
 POZIOMY = {
     "info": syslog.LOG_INFO,
@@ -63,7 +63,8 @@ class Dziennik:
         self.zapisz("blad", tekst)
 
     def blad_zrodla(self, zrodlo: str, wyjatek: BaseException) -> None:
-        """Błąd zbieracza z typem wyjątku; ten sam błąd z tego samego źródła najwyżej raz na 10 minut."""
+        """Błąd zbieracza z typem wyjątku; ten sam typ błędu z tego samego źródła najwyżej raz na 10 minut (klucz tłumienia to źródło i typ
+        wyjątku, nie treść komunikatu)."""
         klucz = f"{zrodlo}:{type(wyjatek).__name__}"
         teraz = time.monotonic()
         with self._blokada:

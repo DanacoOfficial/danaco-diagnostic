@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .rdzen.bledy import BladUstawien
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 NAZWA_INTERFEJSU = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
@@ -155,8 +156,7 @@ ADRESY_WEWNETRZNE_DOMYSLNE = (
 EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
 
 
-class BladUstawien(Exception):
-    """Plik ustawień jest nieczytelny albo zawiera niedozwoloną wartość; komunikat jest po polsku."""
+# `BladUstawien` należy do hierarchii wyjątków rdzenia (`rdzen/bledy.py`); tu zostaje pod dawną nazwą dla importów `from .ustawienia import BladUstawien`.
 
 
 @dataclass(frozen=True)

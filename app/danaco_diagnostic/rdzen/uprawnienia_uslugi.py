@@ -1,8 +1,8 @@
-"""Uprawnienia procesu usługi: root albo konto usługi (`danaco-diagnostic-service`) z uprawnieniami nadanymi w jednostce systemd (AmbientCapabilities).
+"""Czy proces może zmienić właściciela pliku: root albo CAP_CHOWN nadane w jednostce systemd.
 
-Usługa przestała działać jako root (konto usługi z CAP_CHOWN, CAP_DAC_OVERRIDE…), więc warunek „root” (`geteuid() == 0`) nie mówi już, czy proces
-może przekazać plik innemu kontu. Bez tego katalog roboczy asystenta zostawał własnością konta usługi (0750), a proces asystenta na koncie miejsca
-kończył się kodem 200 (CHDIR: „jednostka nie weszła do katalogu roboczego”) — rozmowa tekstowa i głosowa nie działały."""
+Usługa działa na koncie usługi (`danaco-diagnostic-service`) z uprawnieniami z `AmbientCapabilities`, więc sam warunek `geteuid() == 0`
+nie mówi, czy proces przekaże plik innemu kontu (np. katalog roboczy asystenta kontu miejsca Code CLI); zbiór efektywny uprawnień
+jest czytany z `/proc/self/status` (`CapEff`)."""
 
 import os
 
