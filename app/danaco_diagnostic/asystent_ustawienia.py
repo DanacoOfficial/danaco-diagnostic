@@ -32,8 +32,9 @@ MAKS_PLIKU_USTAWIEN_B = 64 * 1024
 ZNACZNIK_GRANICY = "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
 POLA_INSTRUKCJI = ("{konto}", "{serwery}", "{plik_stanu}", "{lista_napraw}")
 ID_DOMYSLNEJ = "domyslna"
-WZOR_WERSJI = re.compile(r"^\d{8}T\d{12}Z-[0-9a-f]{12}$")
-WZOR_GLOSU = re.compile(r"^(?:google:[A-Za-z0-9-]{1,60}|lokalny:[A-Za-z0-9_.-]{1,60})$")
+WZOR_WERSJI = re.compile(r"^\d{8}T\d{12}Z-[0-9a-f]{12}\Z")
+# Jedyna definicja wzorca głosu (`asystent_mowa` importuje); `\Z` zamiast `$`, żeby `match` nie przepuszczał końcowego znaku nowego wiersza.
+WZOR_GLOSU = re.compile(r"^(?:google:[A-Za-z0-9-]{1,60}|lokalny:[A-Za-z0-9_.-]{1,60})\Z")
 # Znaki sterujące poza tabulatorem i nowym wierszem nie mają miejsca w tekście instrukcji (np. NUL ucina plik w części narzędzi).
 WZOR_ZNAKOW_STERUJACYCH = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 TEMPO = (0.75, 1.5)

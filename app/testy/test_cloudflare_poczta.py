@@ -81,15 +81,25 @@ class TestCloudflarePoczta(unittest.TestCase):
         self.assertTrue(all(w[3] == "tajny-token-cloudflare" for w in self.mock_cloudflare.wywolania))
         self.assertNotIn("tajny-token", json.dumps(wynik))
 
-    def test_brak_tokenu_i_brak_uprawnien(self) -> None:
+    def test_brak_klucza_dostepu_i_brak_uprawnien(self) -> None:
         self.plik.unlink()
-        self.assertEqual(self.kod(self.cf.przeglad), "cloudflare-brak-tokenu")
+        with self.assertRaises(BladAkcji) as kontekst:
+            self.cf.przeglad()
+        self.assertEqual(kontekst.exception.kod, "cloudflare-brak-tokenu")
+        # Teksty dla właściciela mówią o kluczu dostępu i przekazywaniu poczty, nie o „tokenie” i „Email Routing” bez objaśnienia.
+        self.assertTrue(kontekst.exception.komunikat.startswith("Brak klucza dostępu do Cloudflare dla poczty. Wpisz klucz w pliku "), kontekst.exception.komunikat)
         self.plik.write_text("token", encoding="utf-8")
         self.mock_cloudflare.brak_uprawnien = True
         wynik = self.cf.przeglad()
         self.assertIn("uprawnień", wynik["strefy"][0]["blad"])
+        self.assertIn("przekazywania poczty (Cloudflare Email Routing)", wynik["strefy"][0]["blad"])
         self.assertEqual(wynik["adresy"], [])
         self.assertIn("uprawnień", wynik["blad_adresow"])
+
+    def test_identyfikator_z_koncowym_znakiem_nowego_wiersza_jest_odrzucany(self) -> None:
+        self.assertEqual(self.kod(self.cf.regula_usun, STREFA + "\n", REGULA), "dane-niepoprawne")
+        self.assertEqual(self.kod(self.cf.adres_usun, KONTO, ADRES + "\n"), "dane-niepoprawne")
+        self.assertEqual(self.mock_cloudflare.wywolania, [])
 
     def test_dodanie_reguly_przekazywania(self) -> None:
         wynik = self.cf.regula_dodaj(STREFA, "Biuro@E-Kancelaria.app", ["Wlasciciel@example.pl"], "")

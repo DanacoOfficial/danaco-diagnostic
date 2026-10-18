@@ -19,10 +19,11 @@ from .uwierzytelnianie import BladAkcji
 
 KOD_ODMOWY = 2
 KOMUNIKAT_USZKODZONYCH_DANYCH = "Dane żądania są uszkodzone. Odśwież stronę i spróbuj jeszcze raz."
-NAZWA_KONTA = re.compile(r"^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?$")
-NAZWA_DOMENY = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
-IDENTYFIKATOR = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-IDENTYFIKATOR_BLOBU = re.compile(r"^[A-Za-z0-9_-]{1,255}$")
+# Wzorce całych wartości: sprawdzane `fullmatch`, a koniec to `\Z` (nie `$`, który dopasowuje się przed końcowym znakiem nowego wiersza).
+NAZWA_KONTA = re.compile(r"^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?\Z")
+NAZWA_DOMENY = re.compile(r"^(?=.{4,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\Z")
+IDENTYFIKATOR = re.compile(r"^[A-Za-z0-9_-]{1,64}\Z")
+IDENTYFIKATOR_BLOBU = re.compile(r"^[A-Za-z0-9_-]{1,255}\Z")
 MIN_DLUGOSC_HASLA = 12
 MAKS_DLUGOSC_HASLA = 128
 DLUGOSC_HASLA_GENEROWANEGO = 20
@@ -60,15 +61,15 @@ def _tekst(p: dict[str, Any], pole: str) -> str:
 
 def _identyfikator(p: dict[str, Any], pole: str) -> str:
     wartosc = p.get(pole)
-    if not isinstance(wartosc, str) or not IDENTYFIKATOR.match(wartosc):
+    if not isinstance(wartosc, str) or not IDENTYFIKATOR.fullmatch(wartosc):
         raise _blad("dane-niepoprawne", f"Pole „{pole}” ma niepoprawny identyfikator.")
     return wartosc
 
 
 def _identyfikator_blobu(p: dict[str, Any]) -> str:
     wartosc = p.get("blob")
-    if not isinstance(wartosc, str) or not IDENTYFIKATOR_BLOBU.match(wartosc):
-        raise _blad("dane-niepoprawne", "Pole „blob” ma niepoprawny identyfikator.")
+    if not isinstance(wartosc, str) or not IDENTYFIKATOR_BLOBU.fullmatch(wartosc):
+        raise _blad("dane-niepoprawne", "Nie rozpoznano załącznika.")
     return wartosc
 
 
@@ -214,8 +215,8 @@ def domena_dns(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 
 
 def _konto(klient: KlientStalwart, identyfikator: str) -> dict[str, Any]:
-    """Konto do zmiany. Konto administracyjne, którego używa diagnostyka, nie jest odrzucane (decyzja właściciela z 11.10.2026): strona
-    konta ostrzega, że zmiana jego hasła, wyłączenie albo usunięcie odetnie diagnostykę od serwera pocztowego."""
+    """Konto do zmiany. Konto administracyjne, którego używa diagnostyka, nie jest odrzucane: strona konta ostrzega, że zmiana jego hasła,
+    wyłączenie albo usunięcie odetnie diagnostykę od serwera pocztowego, a decyzję zostawia właścicielowi."""
     konta = klient.wywolaj([["x:Account/get", {"accountId": klient.konto_zarzadzania, "ids": [identyfikator]}]])[0].get("list") or []
     if not konta:
         raise _blad("konto-nieznane", "Nie ma takiego konta na serwerze pocztowym.")
@@ -248,7 +249,7 @@ def _domena_po_id(klient: KlientStalwart, identyfikator: str) -> dict[str, Any]:
 
 def _nazwa_lokalna(p: dict[str, Any], pole: str = "nazwa") -> str:
     nazwa = _tekst(p, pole).lower()
-    if not NAZWA_KONTA.match(nazwa):
+    if not NAZWA_KONTA.fullmatch(nazwa):
         raise _blad("nazwa-niepoprawna", "Nazwa przed @ może mieć małe litery, cyfry oraz znaki . _ + - i musi zaczynać oraz kończyć się literą lub cyfrą.")
     return nazwa
 
@@ -351,7 +352,7 @@ def konto_usun(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
 
 def domena_dodaj(klient: KlientStalwart, p: dict[str, Any]) -> dict[str, Any]:
     nazwa = _tekst(p, "nazwa").lower()
-    if not NAZWA_DOMENY.match(nazwa):
+    if not NAZWA_DOMENY.fullmatch(nazwa):
         raise _blad("nazwa-niepoprawna", "Nazwa domeny jest niepoprawna (np. przyklad.pl).")
     if any(d["name"] == nazwa for d in _domeny(klient)):
         raise _blad("nazwa-zajeta", f"Domena {nazwa} już jest na serwerze pocztowym.")

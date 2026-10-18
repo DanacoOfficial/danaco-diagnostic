@@ -76,7 +76,7 @@ LIMIT_CZASU_DOMYSLNY_S = 900
 ZAPAS_ZATRZYMANIA_S = 30
 # Nazwa projektu Code CLI sprzed miejsca; katalog sesji przechodzi raz pod nazwę z miejsca, żeby rozmowy dało się wznowić.
 DAWNA_NAZWA_PROJEKTU_CLI = "asystent"
-WZOR_NAZWY_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+WZOR_NAZWY_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z")
 PREFIKS_JEDNOSTKI_ASYSTENTA = "danaco-diagnostic-asystent"
 PAMIEC_ASYSTENTA = "4G"
 ZADANIA_ASYSTENTA = 1024

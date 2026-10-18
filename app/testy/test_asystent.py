@@ -1889,6 +1889,28 @@ class TestJednegoZrodlaStalych(unittest.TestCase):
         self.assertEqual(shlex.split(mowa_zdalna.polecenie_syntezy(m, 1.25)), ["timeout", "-k", "5", "90", *lokalne])
 
 
+class TestWzorcowBezKoncaWiersza(unittest.TestCase):
+    """Wzorce całych identyfikatorów kończą się `\\Z`: `$` dopasowuje się przed końcowym znakiem nowego wiersza, więc `match` przepuszczał „…\\n”."""
+
+    def test_identyfikatory_z_koncowym_znakiem_nowego_wiersza_sa_odrzucane(self) -> None:
+        rozmowa, sesja = "0123456789abcdef", "11111111-2222-3333-4444-555555555555"
+        self.assertTrue(asystent.WZOR_ROZMOWY.match(rozmowa))
+        self.assertIsNone(asystent.WZOR_ROZMOWY.match(rozmowa + "\n"))
+        self.assertIsNone(asystent_rozmowy.WZOR_SESJI.match(sesja + "\n"))
+        self.assertIsNone(asystent_zalaczniki.WZOR_NAZWY_ZALACZNIKA.match("01-a.log\n"))
+        self.assertIsNone(asystent_ustawienia.WZOR_GLOSU.match("google:pl-PL-Chirp3-HD-Aoede\n"))
+        self.assertIsNone(asystent_ustawienia.WZOR_WERSJI.match("20261018T120000000000Z-0123456789ab\n"))
+        self.assertIsNone(asystent_miejsce.WZOR_MIEJSCA.match("diagnostic/asystent\n"))
+        self.assertIsNone(asystent.WZOR_NAZWY_PROJEKTU.match("projekt\n"))
+        with self.assertRaises(BladAkcji) as blad:
+            przygotuj_zapytanie({"pytanie": "a", "rozmowa": rozmowa + "\n"})
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+        with self.assertRaises(BladAkcji):
+            asystent_ustawienia.sprawdz_wartosc("glos", "lokalny:pl_PL-gosia-medium\n")
+        with self.assertRaises(asystent_miejsce.BladMiejsca):
+            asystent_miejsce.wczytaj(Path("/nie/ma"), "diagnostic/asystent\n")
+
+
 class TestLimituCzasuMiejsca(unittest.TestCase):
     """`RuntimeMaxSec` jednostki miejsca w składni systemd: liczba sekund albo wartość z jednostką; inne zapisy to czytelny błąd, nie cichy brak limitu."""
 

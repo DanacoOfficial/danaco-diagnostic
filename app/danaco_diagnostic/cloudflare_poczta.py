@@ -1,8 +1,8 @@
-"""Przekazywanie poczty w Cloudflare Email Routing: strefy, reguły, adresy docelowe (API v4 Cloudflare, token w pliku 0600).
+"""Przekazywanie poczty w Cloudflare (Cloudflare Email Routing): strefy, reguły, adresy docelowe (API v4 Cloudflare, klucz dostępu w pliku 0600).
 
 Domeny bez własnych skrzynek (np. e-kancelaria.app) przyjmują pocztę przez Cloudflare i przekazują ją pod wskazane adresy.
-Token czytany jest z pliku przy każdym wywołaniu i nie trafia do odpowiedzi ani do dzienników. Token musi mieć uprawnienia
-„Zone: Read”, „Email Routing Rules: Edit” (strefa) i „Email Routing Addresses: Edit” (konto).
+Klucz dostępu (API token Cloudflare) jest czytany z pliku przy każdym wywołaniu i nie trafia do odpowiedzi ani do dzienników. Klucz musi mieć
+uprawnienia „Zone: Read”, „Email Routing Rules: Edit” (strefa) i „Email Routing Addresses: Edit” (konto).
 """
 
 import json
@@ -25,8 +25,9 @@ MAKS_STRON = 40
 ROWNOLEGLE_STREFY = 6
 LIMIT_PRZEGLADU_S = 45
 MAKS_ODPOWIEDZ_B = 5 * 1024 * 1024
-IDENTYFIKATOR = re.compile(r"^[0-9a-f]{32}$")
-ADRES_EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}$")
+# `\Z` zamiast `$`: identyfikator z końcowym znakiem nowego wiersza trafiałby do adresu zapytania.
+IDENTYFIKATOR = re.compile(r"^[0-9a-f]{32}\Z")
+ADRES_EMAIL = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,}\Z")
 KODY_BRAKU_UPRAWNIEN = {9109, 10000, 10001}
 # Metoda, ścieżka pod adresem API, treść, klucz dostępu, limit czasu w sekundach → status HTTP i odpowiedź JSON (None, gdy nie jest JSON).
 TransportCloudflare = Callable[[str, str, bytes | None, str, float], tuple[int, Any]]
@@ -82,7 +83,7 @@ class CloudflarePoczta:
         except OSError:
             token = ""
         if not token:
-            raise BladAkcji("cloudflare-brak-tokenu", f"Brak tokenu Cloudflare do poczty. Wpisz token w pliku {self._plik_tokenu} (prawa 0600).")
+            raise BladAkcji("cloudflare-brak-tokenu", f"Brak klucza dostępu do Cloudflare dla poczty. Wpisz klucz w pliku {self._plik_tokenu} (prawa 0600).")
         return token
 
     def _wywolaj(self, metoda: str, sciezka: str, cialo: dict[str, Any] | None = None, czas_s: float = CZAS_ZAPYTANIA_S) -> Any:
@@ -95,7 +96,7 @@ class CloudflarePoczta:
             return dane
         kody = {b.get("code") for b in bledy or [] if isinstance(b, dict)}
         if status in (401, 403) or kody & KODY_BRAKU_UPRAWNIEN:
-            raise BladAkcji("cloudflare-odmowa", "Token Cloudflare nie ma uprawnień do poczty (Email Routing) dla tej strefy albo konta.")
+            raise BladAkcji("cloudflare-odmowa", "Klucz dostępu do Cloudflare nie ma uprawnień do przekazywania poczty (Cloudflare Email Routing) dla tej strefy albo konta.")
         opis = next((str(b.get("message")) for b in bledy or [] if isinstance(b, dict) and b.get("message")), f"kod {status}")
         raise BladAkcji("cloudflare-blad", "Cloudflare odrzucił polecenie: " + opis[:200])
 

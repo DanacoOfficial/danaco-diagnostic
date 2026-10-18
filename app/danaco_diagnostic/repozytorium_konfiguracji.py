@@ -45,7 +45,7 @@ def _otworz(stos: contextlib.ExitStack, konfiguracja: Konfiguracja) -> git.Repoz
 
 def _odmow_ignorowanego(repo: git.Repozytorium, sciezka: str) -> None:
     if git.czy_ignorowany(repo, sciezka):
-        raise BladPliku("sciezka-chroniona", f"Plik {sciezka} jest ignorowany przez git, więc nie należy do repozytorium.")
+        raise BladPliku("sciezka-chroniona", f"Plik {sciezka} jest wykluczony z repozytorium (wpis w .gitignore), więc nie podlega edycji ze strony.")
 
 
 def _tekst(dane: bytes, sciezka: str) -> str:
@@ -119,7 +119,7 @@ def _ryzyko_sekretu(nowa: str, stara: str) -> list[dict[str, Any]]:
     if not nowe:
         return []
     return [{"rodzaj": "sekret", "wymaga_potwierdzenia": True,
-             "opis": "Nowa treść wygląda na zawierającą klucz, token albo hasło. Repozytorium jest lustrem na GitHubie, a sekrety trzyma się w katalogu secrets/."}]
+             "opis": "Nowa treść wygląda na zawierającą klucz dostępu albo hasło. Repozytorium jest lustrem na GitHubie, a sekrety trzyma się w katalogu secrets/."}]
 
 
 def _narzedzia_katalogu(katalog: str | None, korzen: str) -> dict[str, Any]:
@@ -161,7 +161,7 @@ def plik(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, Any
             _odmow_ignorowanego(repo, sciezka)
         dane, wersja = _tresc_wersji(repo, skrot, sciezka)
         if dane is None:
-            raise BladPliku("nie-ma", f"Nie ma pliku {sciezka}" + ("." if skrot is None else f" w rewizji {skrot[:8]}."))
+            raise BladPliku("nie-ma", f"Nie ma pliku {sciezka}" + ("." if skrot is None else f" w wersji {skrot[:8]}."))
         miejsca = miejsca_wdrozenia(repo, sciezka, konfiguracja.serwer)
         wynik: dict[str, Any] = {
             "sciezka": sciezka, "rewizja": skrot or "robocza", "tresc": _tekst(dane, sciezka), "rozmiar": len(dane),
@@ -450,7 +450,7 @@ def cofnij(konfiguracja: Konfiguracja, parametry: dict[str, Any]) -> dict[str, A
             pliki_zmiany = git.sprawdz_mozliwosc_cofniecia(repo, skrot)
             sciezki = sorted({p["sciezka"] for p in pliki_zmiany} | {p["poprzednia_sciezka"] for p in pliki_zmiany if "poprzednia_sciezka" in p})
             if any(s.split("/", 1)[0] in ZAKAZANE_KATALOGI for s in sciezki):
-                raise BladPliku("sciezka-chroniona", "Rewizja dotyka plików, które nie podlegają edycji ze strony.")
+                raise BladPliku("sciezka-chroniona", "Ta zmiana dotyka plików, które nie podlegają edycji ze strony.")
             ryzyka = [r for s in sciezki for r in ryzyka_miejsc(miejsca_wdrozenia(repo, s, konfiguracja.serwer))]
             if any(r["wymaga_potwierdzenia"] for r in ryzyka) and parametry.get("potwierdzam") != skrot:
                 return {"status": "wymaga-potwierdzenia", "zapisano": False, "rewizja": skrot, "ryzyka": ryzyka, "komunikat": _opis_ryzyk(ryzyka)}

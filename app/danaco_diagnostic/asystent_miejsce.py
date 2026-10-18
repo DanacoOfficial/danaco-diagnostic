@@ -32,7 +32,7 @@ ARGUMENT_INSTRUKCJI_MIEJSCA = "--system-prompt-file"
 ZAPAS_JEDNOSTKI_S = 30
 # Wartość może zawierać spacje (np. CapabilityBoundingSet=CAP_A CAP_B), ale nie nowy wiersz.
 WZOR_WLASCIWOSCI = re.compile(r"[A-Z][A-Za-z]{1,63}=[^\n]*")
-WZOR_MIEJSCA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}$")
+WZOR_MIEJSCA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9-]{0,62}\Z")
 # Czas w składni systemd (`RuntimeMaxSec=15min`, `1h 30min`, `930`): liczba to sekundy, jednostki jak w `systemd.time(7)`.
 JEDNOSTKI_CZASU_S = {
     "": 1, "s": 1, "sec": 1, "second": 1, "seconds": 1, "m": 60, "min": 60, "minute": 60, "minutes": 60, "h": 3600, "hr": 3600, "hour": 3600, "hours": 3600,

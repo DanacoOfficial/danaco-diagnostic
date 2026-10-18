@@ -20,7 +20,9 @@ OBSZARY_JMAP = ("urn:ietf:params:jmap:core", "urn:stalwart:jmap", "urn:ietf:para
 CZAS_ZAPYTANIA_S = 30
 MAKS_ODPOWIEDZ_B = 20 * 1024 * 1024
 PORCJA_OBIEKTOW = 200
-Transport = Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]]
+# Metoda, pełny adres, nagłówki, treść, limit czasu w sekundach → status HTTP i surowa odpowiedź.
+TransportStalwart = Callable[[str, str, dict[str, str], bytes | None, float], tuple[int, bytes]]
+Transport = TransportStalwart  # alias do fali 3
 
 
 def transport_http(metoda: str, adres: str, naglowki: dict[str, str], tresc: bytes | None, czas_s: float) -> tuple[int, bytes]:
@@ -34,7 +36,7 @@ def transport_http(metoda: str, adres: str, naglowki: dict[str, str], tresc: byt
 
 
 class KlientStalwart:
-    def __init__(self, adres: str, uzytkownik: str, plik_hasla: Path, transport: Transport = transport_http,
+    def __init__(self, adres: str, uzytkownik: str, plik_hasla: Path, transport: TransportStalwart = transport_http,
                  otworz: Callable[..., Any] = urllib.request.urlopen) -> None:
         self._adres = adres.rstrip("/")
         self._uzytkownik = uzytkownik

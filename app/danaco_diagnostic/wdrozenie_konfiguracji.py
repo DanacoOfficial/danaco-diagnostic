@@ -44,7 +44,7 @@ class Narzedzia:
 
 
 # Lista testów to wzorzec: `dostepne_testy` zostawia z niej tylko testy, których pliki istnieją w repozytorium, i dopisuje testy z tablicy
-# `WSZYSTKIE=(…)` skryptu katalogu, bo układ katalogów testów zmienia się (11.10.2026 część testów usunięto, a nowe doszły).
+# `WSZYSTKIE=(…)` skryptu katalogu, bo układ testów w repozytorium konfiguracji zmienia się niezależnie od wydań tego programu.
 NARZEDZIA = {
     "danaco-server-config": Narzedzia(
         "deploy/danaco-config-deploy", ("--check",), ("--deploy",), True, (), "tests/danaco-config-tests",
@@ -57,7 +57,7 @@ NARZEDZIA = {
         skrypty_testow=(("standardy", "tests/run-tests.sh"), ("managed-deploy", "tests/test_managed_deploy.sh"))),
     # Rejestracja serwerów MCP na kontach: `--check` porównuje wpisy, bez argumentu rejestruje; katalog nie ma testów ani `--area`.
     "danaco-mcp-config": Narzedzia("deploy/danaco-mcp-deploy", ("--check",), (), False, (), None, ()),
-    # Ten sam katalog pod nową nazwą (D-21, `config_rejestr.katalog_mcp`): bez tego wpisu repozytorium nie pokazywało dla niego ani sprawdzenia, ani wdrożenia.
+    # Ten sam katalog pod nową nazwą (`config_rejestr.katalog_mcp`); bez tego wpisu widok repozytorium nie pokazuje dla niego ani sprawdzenia, ani wdrożenia.
     "danaco-mcp-programs-config": Narzedzia("deploy/danaco-mcp-deploy", ("--check",), (), False, (), None, ()),
 }
 WZOR_TABLICY_TESTOW = re.compile(r"^WSZYSTKIE=\(([^)\n]*)\)", re.M)

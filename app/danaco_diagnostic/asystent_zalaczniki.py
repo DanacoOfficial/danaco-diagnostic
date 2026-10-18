@@ -27,7 +27,7 @@ SYGNATURY_OBRAZOW = {"png": (b"\x89PNG\r\n\x1a\n",), "jpg": (b"\xff\xd8\xff",), 
 ROZSZERZENIA_TEKSTU = frozenset({
     "txt", "md", "log", "json", "csv", "tsv", "yaml", "yml", "conf", "cfg", "ini", "xml", "html", "htm", "css", "js", "ts", "py", "sh", "sql", "toml", "service", "timer",
 })
-WZOR_NAZWY_ZALACZNIKA = re.compile(r"^\d{2}-[\w.\-]{1,90}$")
+WZOR_NAZWY_ZALACZNIKA = re.compile(r"^\d{2}-[\w.\-]{1,90}\Z")
 KOMUNIKAT_LIMITU = (f"W tej rozmowie nie można dodać więcej załączników (najwyżej {MAKS_ZALACZNIKOW_W_ROZMOWIE} plików, "
                     f"{MAKS_BAJTOW_W_ROZMOWIE // 1_000_000} MB łącznie). Zacznij nową rozmowę.")
 

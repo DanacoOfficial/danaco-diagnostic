@@ -67,9 +67,18 @@ class TestOdczytow(PodstawaKonfiguracji):
         self.zapisz_plik("secrets-kopia/x", "x\n")
         self.zapisz_plik(".gitignore", "/secrets/\n/ukryty.txt\n")
         self.zapisz_plik("ukryty.txt", "u\n")
-        self.assertEqual(self.kod("plik", {"sciezka": "ukryty.txt"}), "sciezka-chroniona")
+        with self.assertRaises(BladPliku) as kontekst:
+            self.wykonaj("plik", {"sciezka": "ukryty.txt"})
+        self.assertEqual(kontekst.exception.kod, "sciezka-chroniona")
+        self.assertIn("wykluczony z repozytorium (wpis w .gitignore)", kontekst.exception.komunikat)
         (self.korzen / "obraz.bin").write_bytes(b"\x89PNG\x00\x01")
         self.assertEqual(self.kod("plik", {"sciezka": "obraz.bin"}), "plik-binarny")
+        with self.assertRaises(BladPliku) as kontekst:
+            self.wykonaj("plik", {"sciezka": "README.md", "rewizja": self.git("rev-parse", "HEAD~1")})
+            self.wykonaj("plik", {"sciezka": f"{KATALOG}/rules/nie-ma.conf", "rewizja": self.git("rev-parse", "HEAD")})
+        self.assertEqual(kontekst.exception.kod, "nie-ma")
+        self.assertIn("w wersji ", kontekst.exception.komunikat)
+        self.assertNotIn("rewizji", kontekst.exception.komunikat)
 
     def test_historia_zmiana_i_roznica(self) -> None:
         historia = self.wykonaj("historia", {"sciezka": ZWYKLY})

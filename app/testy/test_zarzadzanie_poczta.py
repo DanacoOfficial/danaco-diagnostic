@@ -128,9 +128,18 @@ class TestOdczytu(Podstawa):
         wyjscie = io.BytesIO()
         zp.zalacznik(self.klient, {"konto": "j", "blob": blob, "nazwa": "a"}, wyjscie)
         self.assertTrue(wyjscie.getvalue().endswith(b"\nx"))
-        for zly in ("../x", "a" * 256, "", 5):
-            with self.subTest(zly=zly), self.assertRaises(BladAkcji):
+        for zly in ("../x", "a" * 256, "", 5, "blob1\n"):
+            with self.subTest(zly=zly), self.assertRaises(BladAkcji) as kontekst:
                 zp.zalacznik(self.klient, {"konto": "j", "blob": zly}, io.BytesIO())
+            self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("dane-niepoprawne", "Nie rozpoznano załącznika."))
+
+    def test_identyfikatory_i_nazwy_z_koncowym_znakiem_nowego_wiersza_sa_odrzucane(self) -> None:
+        # `$` we wzorcu dopasowuje się przed końcowym `\n`, więc `match` przepuszczał identyfikator z nowym wierszem do zapytania JMAP.
+        self.assertEqual(self.kod(zp.foldery, {"konto": "j\n"}), "dane-niepoprawne")
+        self.assertEqual(self.kod(zp.konto_utworz, {"nazwa": "jan\nkowalski", "domena_id": "b"}), "nazwa-niepoprawna")
+        self.assertIsNone(zp.NAZWA_DOMENY.match("przyklad.pl\n"))
+        self.assertIsNone(zp.NAZWA_KONTA.match("jan\n"))
+        self.assertTrue(zp.NAZWA_DOMENY.fullmatch("przyklad.pl") and zp.NAZWA_KONTA.fullmatch("jan.kowalski+biuro"))
 
     def test_zbyt_duzy_zalacznik_jest_odrzucony_przed_wyslaniem(self) -> None:
         with mock.patch.object(zp, "MAKS_ZALACZNIK_B", 4):
