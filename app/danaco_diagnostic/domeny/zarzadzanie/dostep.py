@@ -22,10 +22,10 @@ from pathlib import Path
 from typing import Any
 
 from . import klucze_ssh
-from .dostep_tunel import Tunel, skroc_wynik
+from ...dostep_tunel import Tunel, skroc_wynik
 from .klucze_ssh import Klucz, RoznicaKluczy
-from .kontekst import BladZrodla, czas_lokalny, czas_trwania, iso, polecenie_systemowe_z_bledami, unix_z_iso
-from .ustawienia import Ustawienia
+from ...kontekst import BladZrodla, czas_lokalny, czas_trwania, iso, polecenie_systemowe_z_bledami, unix_z_iso
+from ...ustawienia import Ustawienia
 
 KONTA = ("root", "danaco-official", "danaco-agent")
 KATALOG_SSHD = Path("/etc/ssh/sshd_config.d")
