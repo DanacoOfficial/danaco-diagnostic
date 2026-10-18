@@ -10,8 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .kontekst import iso
-from .pliki import zapisz_atomowo
+from ...kontekst import iso
+from ...pliki import zapisz_atomowo
 
 MAKS_URZADZEN = 20
 MAKS_SUBSKRYPCJI = 10

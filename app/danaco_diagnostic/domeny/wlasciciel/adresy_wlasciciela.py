@@ -12,7 +12,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .pliki import zapisz_atomowo
+from ...pliki import zapisz_atomowo
 
 NAZWA_PLIKU = "adresy-wlasciciela.json"
 PREFIKS_DZIENNIKA = "akcje-"
@@ -30,7 +30,7 @@ def _teraz() -> float:
 
 
 def _poprawny_adres(tekst: object) -> str | None:
-    from .odwiedziny_klasyfikacja import adres
+    from ...odwiedziny_klasyfikacja import adres
     wynik = adres(tekst) if isinstance(tekst, str) else None
     return str(wynik) if wynik is not None else None
 

@@ -26,9 +26,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
-from .pliki import zapisz_atomowo
-from .ustawienia import Ustawienia
+from ...dziennik import dziennik
+from ...pliki import zapisz_atomowo
+from ...ustawienia import Ustawienia
 
 WAZNOSC_TOKENU_S = 120
 MAKS_TOKENOW = 20

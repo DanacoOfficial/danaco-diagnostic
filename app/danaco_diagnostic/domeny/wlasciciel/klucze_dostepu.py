@@ -11,8 +11,8 @@ import json
 from types import SimpleNamespace
 from typing import Any
 
+from ...dziennik import dziennik
 from . import cbor
-from .dziennik import dziennik
 from .uwierzytelnianie import BladAkcji
 
 NAZWA_STRONY = "Stan serwerów Danaco"

@@ -25,8 +25,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from .dziennik import dziennik
-from .pliki import zapisz_atomowo
+from ...dziennik import dziennik
+from ...pliki import zapisz_atomowo
 from .profil import MAKS_DLUGOSC_NAZWY, MAKS_SUBSKRYPCJI, Profil
 from .uwierzytelnianie import BladAkcji
 

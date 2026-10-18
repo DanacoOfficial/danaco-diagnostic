@@ -8,14 +8,14 @@ powiadomienie — to sygnał, gdyby ktoś inny znał hasło.
 import time
 from typing import Any
 
+from ...dziennik import dziennik
+from ...kontekst import czas_lokalny
+from ...poczta import Poczta
+from ...ustawienia import EMAIL, Ustawienia
+from ...wiadomosci import Wiadomosc, zbuduj
 from . import adresy_wlasciciela, klucze_dostepu
-from .dziennik import dziennik
-from .kontekst import czas_lokalny
-from .poczta import Poczta
 from .profil import Profil, maska_email
-from .ustawienia import EMAIL, Ustawienia
 from .uwierzytelnianie import BEZCZYNNOSC_SESJI_S, LIMIT_BLEDNYCH_HASEL, BladAkcji, Uwierzytelnianie
-from .wiadomosci import Wiadomosc, zbuduj
 
 UWAGA_OBCY = "Jeśli to nie Ty, ktoś zna Twoje hasło: zmień je w profilu i usuń nieznane urządzenia."
 RODZAJE_UWIERZYTELNIACZA = ("platform", "cross-platform")
