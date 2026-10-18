@@ -1,5 +1,6 @@
 """Podstawy testów asystenta (importują je `test_asystent_*`) oraz maskowanie, zapytania, propozycje napraw, tłumacz strumienia Claude Code, ustawienia, szablon strony i jedno źródło stałych."""
 
+import ast
 import dataclasses
 import io
 import json
@@ -103,11 +104,13 @@ class Uruchamiacz:
     def __init__(self, *procesy: ProcesProbny) -> None:
         self.procesy = list(procesy)
         self.polecenia: list[list[str]] = []
+        self.opcje: list[dict[str, Any]] = []
         self.srodowiska: list[dict[str, str]] = []
         self.uzyte: list[ProcesProbny] = []
 
     def __call__(self, polecenie: list[str], **opcje: Any) -> ProcesProbny:
         self.polecenia.append(polecenie)
+        self.opcje.append(opcje)
         self.srodowiska.append(opcje.get("env") or {})
         proces = self.procesy.pop(0) if self.procesy else ProcesProbny(strumien_prosty())
         self.uzyte.append(proces)
@@ -482,6 +485,19 @@ class TestJednegoZrodlaStalych(unittest.TestCase):
         self.assertIs(asystent.JEZYK_ASYSTENTA, asystent_proces.JEZYK_ASYSTENTA)
         self.assertEqual((mowa_google.KOD_BLEDU_SSH, mowa_google.KOD_BRAKU_POLECENIA), (mowa_zdalna.KOD_BLEDU_SSH, mowa_zdalna.KOD_BRAKU_POLECENIA))
         self.assertTrue(issubclass(FfmpegZdalny, mowa_zdalna.SasiadMowy))
+
+    def test_kazda_wspolna_stala_ma_jedna_definicje_w_domenie(self) -> None:
+        # `re.compile` zwraca ten sam obiekt dla tego samego zapisu, więc kopia wzorca przeszłaby sprawdzenie tożsamości: liczą się definicje w źródłach modułów.
+        wspolne = {"WZOR_ROZMOWY", "WZOR_SESJI", "WZOR_GLOSU", "JEZYK_ASYSTENTA", "KOD_BLEDU_SSH", "KOD_BRAKU_POLECENIA", "KOD_PRZEKROCZENIA_CZASU"}
+        definicje: dict[str, list[str]] = {}
+        for plik in sorted(Path(asystent.__file__).parent.glob("*.py")):
+            for wezel in ast.parse(plik.read_text(encoding="utf-8")).body:
+                cele = wezel.targets if isinstance(wezel, ast.Assign) else [wezel.target] if isinstance(wezel, ast.AnnAssign) else []
+                for cel in cele:
+                    if isinstance(cel, ast.Name) and cel.id in wspolne:
+                        definicje.setdefault(cel.id, []).append(plik.name)
+        self.assertEqual(definicje, {"WZOR_ROZMOWY": ["rozmowy.py"], "WZOR_SESJI": ["rozmowy.py"], "WZOR_GLOSU": ["ustawienia.py"], "JEZYK_ASYSTENTA": ["proces.py"],
+                                     "KOD_BLEDU_SSH": ["mowa_zdalna.py"], "KOD_BRAKU_POLECENIA": ["mowa_zdalna.py"], "KOD_PRZEKROCZENIA_CZASU": ["mowa_zdalna.py"]})
 
     def test_polecenie_pipera_jest_wspolne_dla_jednostki_lokalnej_i_sasiada(self) -> None:
         m = dataclasses.replace(ustawienia_probne(Path("/x")).asystent.mowa, piper=Path("/opt/piper"), glos=Path("/opt/glos.onnx"), limit_czasu_s=90)

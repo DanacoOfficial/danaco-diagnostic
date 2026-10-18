@@ -299,6 +299,7 @@ class TestMowy(PodstawaAsystenta):
         self.assertLess(len(wpis), asystent_mowa.MAKS_BLEDU_JEDNOSTKI_B + 200)
         polecenie = self.uruchamiacz.polecenia[0]
         self.assertIn("systemd-run", polecenie)
+        self.assertEqual(self.uruchamiacz.opcje[0]["stderr"], subprocess.PIPE, "stderr jednostki musi być czytany, inaczej błąd startu znika bez śladu")
 
     def test_blad_jednostki_syntezy_trafia_do_dziennika_a_udana_synteza_nie(self) -> None:
         zepsuty = ProcesProbny([], kod=203)
@@ -310,6 +311,7 @@ class TestMowy(PodstawaAsystenta):
         wpis = next(t for _, t in self.wpisy if "synteza lokalnie nieudane" in t)
         self.assertIn("kod=203", wpis)
         self.assertIn("libonnxruntime.so", wpis)
+        self.assertEqual(self.uruchamiacz.opcje[0]["stderr"], subprocess.PIPE)
         udany = ProcesProbny([])
         udany.wyjscie_binarne = b"RIFF" + b"\x00" * 40
         udany.bledy_binarne = b"ostrzezenie bez znaczenia\n"
