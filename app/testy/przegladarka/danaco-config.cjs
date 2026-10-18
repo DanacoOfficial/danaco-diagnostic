@@ -378,7 +378,7 @@ const POLITYKA_PROBNA = [
 const HOOKI_ZAINSTALOWANE = {
   ok: true, serwer: "danaco-server", zdarzenia: ZDARZENIA_HOOKOW,
   serwery: {
-    "danaco-server": { polityka: POLITYKA_PROBNA, blad_polityki: null, miejsca: [{ id: "official/admin-terminal", z_polityki: true, pomijane: ["danaco-language-hook"], hooki: [
+    "danaco-server": { polityka: POLITYKA_PROBNA, blad_polityki: null, miejsca: [{ id: "danaco-official/admin-terminal", z_polityki: true, pomijane: ["danaco-language-hook"], hooki: [
       { ...POLITYKA_PROBNA[0] }, { ...POLITYKA_PROBNA[1], pominiety: "pelny" },
       hookProbny("CwdChanged", "", "/usr/local/sbin/danaco-directory-hook", 5, "miejsce", "Katalog roboczy: pilnuje zmiany katalogu sesji.")] }] },
     "danaco-nexus": { polityka: [POLITYKA_PROBNA[0]], blad_polityki: null, miejsca: [] },
@@ -414,7 +414,7 @@ async function scenariuszHookow(przegladarka) {
   wynik("hooki: polityka serwera z poleceniem, limitem i opisem po polsku",
     /danaco-guard-hook narzedzie/.test(widok) && /15 s/.test(widok) && /Straż serwera/.test(widok) && /Przed narzędziem/.test(widok), widok.slice(0, 400));
   wynik("hooki: wywołania z 24 h z blokadami i błędami", /Wywołania w 24 h/.test(widok) && /40/.test(widok) && /18 ms/.test(widok));
-  await strona.locator("select").filter({ hasText: "official/admin-terminal" }).selectOption("official/admin-terminal");
+  await strona.locator("select").filter({ hasText: "danaco-official/admin-terminal" }).selectOption("danaco-official/admin-terminal");
   await pauza(300);
   const miejsce = await tekst(strona.locator("#widok"));
   wynik("hooki: miejsce pokazuje hook pominięty i hook dodatkowy miejsca", /Pominięty/i.test(miejsce) && /danaco-directory-hook/.test(miejsce) && /Zmień w edytorze miejsca/i.test(miejsce), miejsce.slice(0, 1500));
