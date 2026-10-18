@@ -34,7 +34,7 @@ import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 
-/* ---------- Strony i usługi firmy (sprawdzane z zewnątrz przez oba serwery) ---------- */
+/* ---------- Strony i usługi firmy (sprawdzane z zewnątrz przez serwery Danaco) ---------- */
 const GRUPY_STRON = [
   { id: "witryny", tytul: "Witryny" },
   { id: "uslugi", tytul: "Usługi dla klientów" },
@@ -69,7 +69,7 @@ function sekcjeStron() {
   return wynik;
 }
 
-/* Cele ze wszystkich sekcji; wynik „z zewnątrz” (sprawdzenie przez drugi serwer) jest główny, a gdy go nie ma albo jest nieświeży — własne. */
+/* Cele ze wszystkich sekcji; wynik „z zewnątrz” (sprawdzenie przez inny serwer Danaco) jest główny, a gdy go nie ma albo jest nieświeży — własne. */
 export function celeStron() {
   const mapa = new Map();
   for (const { serwer, sekcja, nieaktualna } of sekcjeStron()) {
@@ -169,7 +169,7 @@ export function kafelekStron() {
   },
     h("div", { klasa: "kafelek-gora" }, h("div", null,
       h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), "Strony i usługi"),
-      h("p", { klasa: "k-maly" }, "Sprawdzane z zewnątrz przez oba serwery"))),
+      h("p", { klasa: "k-maly" }, "Sprawdzane z zewnątrz przez serwery Danaco"))),
     h("div", null, h("p", { klasa: ["kafelek-werdykt", "tekst-" + w.poziom] }, ikona(w.poziom === "neutralna" ? "neutralna" : w.poziom), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
     h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "kafelek-link-tekst" }, "Otwórz listę"), ikona("szewron-podwojny", "szewron kafelek-szewron")));
 }

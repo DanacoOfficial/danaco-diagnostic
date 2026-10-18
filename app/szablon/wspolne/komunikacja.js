@@ -104,7 +104,7 @@ async function polacz() {
   return pobierzStan();
 }
 
-/* Procesy zgłoszone przez usługę jako już zakończone: stan drugiego serwera jest migawką starszą o ponad minutę, a procesy pracy
+/* Procesy zgłoszone przez usługę jako już zakończone: stan innego serwera jest migawką starszą o ponad minutę, a procesy pracy
    w tle żyją krócej, więc do następnej migawki strona nie pokazuje ich na listach (Zakończ przy nich nie miałoby czego kończyć). */
 const ZAKONCZONE_PROCESY = new Map();
 const PAMIEC_ZAKONCZONYCH_MS = 5 * 60 * 1000;

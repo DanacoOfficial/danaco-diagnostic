@@ -94,10 +94,10 @@ export const OPISY = {
       h24: "Procent sprawdzeń z ostatniej doby, w których strona odpowiadała.",
       d7: "Procent sprawdzeń z ostatnich 7 dni, w których strona odpowiadała.",
       d30: "Procent sprawdzeń z ostatnich 30 dni, w których strona odpowiadała.",
-      zrodlo: "Który serwer sprawdza pozycję. Drugi serwer sprawdza ją przez internet, tak jak klient; to ten wynik decyduje o alarmie.",
+      zrodlo: "Który serwer sprawdza pozycję. Inny serwer Danaco sprawdza ją przez internet, tak jak klient; to ten wynik decyduje o alarmie.",
     },
     stronySprawdzenia: {
-      droga: "Skąd sprawdzono. „Z zewnątrz” to sprawdzenie przez internet z drugiego serwera; „własny serwer” to sprawdzenie z tego samego serwera przez adres publiczny.",
+      droga: "Skąd sprawdzono. „Z zewnątrz” to sprawdzenie przez internet z innego serwera Danaco; „własny serwer” to sprawdzenie z tego samego serwera przez adres publiczny.",
       stan: "Wynik tego sprawdzenia.", kod: "Kod odpowiedzi strony. 200 to poprawna odpowiedź, 301 i 302 to przekierowania, 401 to prośba o hasło.",
       czas: "Czas od połączenia do pierwszej odpowiedzi.", sprawdzono: "Kiedy wykonano ostatnie sprawdzenie.",
       h24: "Dostępność z ostatniej doby.", d7: "Dostępność z ostatnich 7 dni.", d30: "Dostępność z ostatnich 30 dni.",
@@ -175,18 +175,18 @@ export const OPISY = {
       mtu: "Największy pakiet danych, jaki przechodzi przez połączenie (MTU). Dla sieci vRack wartość 9000 jest zamierzona.",
     },
     peery: {
-      nazwa: "Urządzenie po drugiej stronie tunelu danaco-vrack: drugi serwer albo Twój komputer.",
+      nazwa: "Urządzenie po drugiej stronie tunelu danaco-vrack: inny serwer Danaco albo Twój komputer.",
       adres: "Adres, pod którym urządzenie jest widoczne w tunelu.",
       uzgodnienie: "Kiedy urządzenie ostatnio potwierdziło łączność. Brak lub bardzo stara wartość oznacza, że tunel nie działa.",
       odebrano: "Ile danych serwer odebrał od tego urządzenia przez tunel.",
       wyslano: "Ile danych serwer wysłał do tego urządzenia przez tunel.",
     },
     sasiedzi: {
-      serwer: "Drugi serwer, z którym ten serwer wymienia stan i polecenia.",
+      serwer: "Inny serwer Danaco, z którym ten serwer wymienia stan i polecenia.",
       droga: "Którędy idzie łączność: tunel danaco-vrack albo zapasowo SSH.",
-      stan: "Czy drugi serwer odpowiada.",
-      opoznienie: "Ile milisekund trwa odpowiedź drugiego serwera. Kilka milisekund to bardzo dobry wynik.",
-      kontakt: "Kiedy ostatnio udało się połączyć z drugim serwerem.",
+      stan: "Czy inny serwer Danaco odpowiada.",
+      opoznienie: "Ile milisekund trwa odpowiedź innego serwera Danaco. Kilka milisekund to bardzo dobry wynik.",
+      kontakt: "Kiedy ostatnio udało się połączyć z innym serwerem Danaco.",
     },
     monitoring: {
       nazwa: "Nazwa sprawdzenia wykonywanego przez monitoring sieci.",
@@ -289,7 +289,7 @@ export const OPISY = {
     droga: {
       wireguard: "Serwery rozmawiają przez zaszyfrowany tunel danaco-vrack.",
       ssh: "Zapasowa droga: serwery rozmawiają przez SSH, bo tunel danaco-vrack nie działa.",
-      brak: "Nie ma żadnej drogi do drugiego serwera.",
+      brak: "Nie ma żadnej drogi do innego serwera Danaco.",
     },
     sprawdzenie: {
       ok: "Sprawdzenie zakończyło się powodzeniem.",
