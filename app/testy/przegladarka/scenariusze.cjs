@@ -871,7 +871,7 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await naZywo(strona);
   await strona.locator("a", { hasText: "Dodaj serwer" }).click();
   await strona.locator("#serwer-nowy-nazwa").waitFor({ timeout: 8000 });
-  wynik("dodawanie: formularz z kontem admin", (await strona.locator("#serwer-nowy-konto").inputValue()) === "admin");
+  wynik("dodawanie: formularz z kontem danaco-official", (await strona.locator("#serwer-nowy-konto").inputValue()) === "danaco-official");
   await strona.locator("#serwer-nowy-nazwa").fill("Zła Nazwa");
   await strona.locator("#serwer-nowy-adres").fill("51.68.10.20");
   await strona.locator("#serwer-nowy-adres").press("Enter");
@@ -1402,7 +1402,7 @@ async function scenariuszDostepu(przegladarka) {
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
   await opisyOkna("sukces");
   const sukces = await tekstOkna();
-  wynik("dostęp: sukces wypisuje zmiany po polsku", /Gotowe/.test(sukces) && /Dostęp przywrócony \(2 zmiany\)/.test(sukces) && /Konto admin: dodano klucz danaco-admin@danaco-pc/.test(sukces) && /Przywrócono plik ustawień sshd/.test(sukces), sukces);
+  wynik("dostęp: sukces wypisuje zmiany po polsku", /Gotowe/.test(sukces) && /Dostęp przywrócony \(2 zmiany\)/.test(sukces) && /Konto danaco-official: dodano klucz danaco-official@danaco-pc/.test(sukces) && /Przywrócono plik ustawień sshd/.test(sukces), sukces);
   wynik("dostęp: do usługi poszedł sam token, bez wpisanego słowa", JSON.stringify((await licznik()).wykonanieDostepu.pola) === JSON.stringify(["token"]), JSON.stringify((await licznik()).wykonanieDostepu));
   await strona.keyboard.press("Escape");
   await czekajNaLicznik((l) => l.dostep > przed);
@@ -1712,7 +1712,7 @@ async function scenariuszUprawnien(przegladarka) {
   await katalog("/srv/dane");
   await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
   await okno.locator("select").first().waitFor({ timeout: 8000 });
-  wynik("uprawnienia: okno z nazwą wpisu, właścicielem i prawami ósemkowo", /projekt/.test(await okno.locator("h2").innerText()) && (await okno.locator('select').first().inputValue()) === "admin"
+  wynik("uprawnienia: okno z nazwą wpisu, właścicielem i prawami ósemkowo", /projekt/.test(await okno.locator("h2").innerText()) && (await okno.locator('select').first().inputValue()) === "danaco-official"
     && (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "755");
   await okno.locator('input[aria-label="Pozostali: odczyt"]').uncheck();
   await okno.locator('input[aria-label="Pozostali: wykonanie"]').uncheck();
@@ -1720,28 +1720,28 @@ async function scenariuszUprawnien(przegladarka) {
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').fill("700");
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').press("Tab");
   wynik("uprawnienia: wpisanie ósemkowe ustawia pola wyboru", (await okno.locator('input[aria-label="Grupa: odczyt"]').isChecked()) === false && (await okno.locator('input[aria-label="Właściciel: wykonanie"]').isChecked()) === true);
-  await okno.locator('select[data-klucz="upr|acl|nazwa"]').selectOption("agent");
+  await okno.locator('select[data-klucz="upr|acl|nazwa"]').selectOption("danaco-agent");
   await okno.locator('input[data-klucz="upr|acl|nowy|2"]').check();
   await okno.locator("button", { hasText: "Dodaj wpis" }).first().click();
-  wynik("uprawnienia: dodany wpis ACL widać w tabeli jako nowy", /Konto agent/.test(await okno.locator(".uprawnienia-tabela").innerText()) && /nowy/.test(await okno.locator(".uprawnienia-tabela").innerText()));
+  wynik("uprawnienia: dodany wpis ACL widać w tabeli jako nowy", /Konto danaco-agent/.test(await okno.locator(".uprawnienia-tabela").innerText()) && /nowy/.test(await okno.locator(".uprawnienia-tabela").innerText()));
   await okno.locator(".uprawnienia-tabela").scrollIntoViewIfNeeded();
   await zrzut("acl");
   await okno.locator("button", { hasText: "Pokaż zmiany" }).click();
   await okno.locator(".uprawnienia-karta").waitFor({ timeout: 8000 });
   await zrzut("podglad-zwykly");
   const bylo = await okno.locator(".uprawnienia-karta dl").innerText();
-  wynik("uprawnienia: także zwykła zmiana najpierw pokazuje „było → będzie”", /Było\s+admin:danaco-projekty · 0755/.test(bylo) && /Będzie\s+admin:danaco-projekty · 0700/.test(bylo) && (await zapisane()).length === 0, bylo.replace(/\s+/g, " "));
+  wynik("uprawnienia: także zwykła zmiana najpierw pokazuje „było → będzie”", /Było\s+danaco-official:danaco-projekty · 0755/.test(bylo) && /Będzie\s+danaco-official:danaco-projekty · 0700/.test(bylo) && (await zapisane()).length === 0, bylo.replace(/\s+/g, " "));
   await okno.locator("button", { hasText: "Zapisz zmiany" }).click();
   await okno.locator(".okno-sukces").waitFor({ timeout: 8000 });
   await zrzut("wynik");
   const pierwsza = (await zapisane())[0];
   wynik("uprawnienia: zmiana wysyła tylko to, co zmieniono", pierwsza.sciezka === "/srv/dane/projekt" && pierwsza.prawa === "700" && /^token-podgladu-/.test(pierwsza.token_podgladu) && !("wlasciciel" in pierwsza) && !pierwsza.rekurencja
-    && JSON.stringify(pierwsza.acl) === JSON.stringify([{ dzialanie: "ustaw", rodzaj: "konto", nazwa: "agent", prawa: 6, domyslne: false }]), JSON.stringify(pierwsza));
+    && JSON.stringify(pierwsza.acl) === JSON.stringify([{ dzialanie: "ustaw", rodzaj: "konto", nazwa: "danaco-agent", prawa: 6, domyslne: false }]), JSON.stringify(pierwsza));
   wynik("uprawnienia: wynik mówi, ile wpisów zmieniono", /zmieniono 1 wpis/.test(await okno.innerText()));
   await okno.locator("button", { hasText: "Zamknij" }).last().click();
   await strona.locator(".tabela-plikow tr", { hasText: "projekt" }).locator("button", { hasText: "Uprawnienia" }).click();
   await okno.locator("select").first().waitFor({ timeout: 8000 });
-  wynik("uprawnienia: po ponownym otwarciu widać zapisany stan i wpis ACL", (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "700" && /Konto agent/.test(await okno.locator(".uprawnienia-tabela").innerText()));
+  wynik("uprawnienia: po ponownym otwarciu widać zapisany stan i wpis ACL", (await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').inputValue()) === "700" && /Konto danaco-agent/.test(await okno.locator(".uprawnienia-tabela").innerText()));
   await okno.locator("button", { hasText: "Usuń" }).first().click();
   wynik("uprawnienia: wpis ACL oznaczony do usunięcia można przywrócić", (await okno.locator("button", { hasText: "Przywróć" }).count()) === 1);
   await okno.locator("button", { hasText: "Przywróć" }).click();
@@ -1882,7 +1882,7 @@ async function scenariuszWlasciwosci(przegladarka) {
   wynik("właściwości: cztery zakładki, pierwsza wybrana", (await okno.getByRole("tab").count()) === 4 && (await zakladka("Ogólne").getAttribute("aria-selected")) === "true"
     && (await okno.getByRole("tabpanel").getAttribute("aria-labelledby")) === "wl-zakladka-ogolne");
   const ogolne = await tekst();
-  wynik("właściwości: typ, ścieżka, właściciel, grupa i prawa", /Typ Katalog/.test(ogolne) && /Ścieżka \/srv\/dane\/projekt/.test(ogolne) && /Właściciel admin \(1001\)/.test(ogolne) && /Grupa danaco-projekty \(1001\)/.test(ogolne)
+  wynik("właściwości: typ, ścieżka, właściciel, grupa i prawa", /Typ Katalog/.test(ogolne) && /Ścieżka \/srv\/dane\/projekt/.test(ogolne) && /Właściciel danaco-official \(1001\)/.test(ogolne) && /Grupa danaco-projekty \(1001\)/.test(ogolne)
     && /Prawa drwxr-xr-x · 0755/.test(ogolne), ogolne.slice(0, 400));
   wynik("właściwości: daty w pełnym zapisie (czas Polski)", /Zmieniono 6 października 2026[ ,]+22:00:00/.test(ogolne) && /Ostatni dostęp 7 października 2026/.test(ogolne), ogolne.slice(0, 500));
   wynik("właściwości: katalog liczy wpisy bezpośrednie, rozmiar tylko na żądanie", /Zawartość 2 wpisy bezpośrednio: 1 plik, 1 katalog/.test(ogolne) && /Rozmiar Nie policzono/.test(ogolne) && ((await licznik()).rozmiarKatalogu || 0) === 0, ogolne);
@@ -2545,10 +2545,10 @@ async function scenariuszKont(przegladarka) {
   wynik("konta: lista z kontami, grupami i liczbą kluczy", /root/.test(t) && /anna-kowalska/.test(t) && /UID 1005/.test(t) && /docker/.test(t) && /druzyna/.test(t), t.slice(0, 300));
   wynik("konta: konta właściciela i usług mają te same przyciski co inne, bez etykiety „Chronione”",
     !(await wiersz("root").innerText()).includes("Chronione") && !(await wiersz("danaco-nexus-2-languagetool").innerText()).includes("Chronione")
-    && (await wiersz("admin").locator('button:text-is("Zablokuj"), button[data-tekst="Zablokuj"]').count()) === 1 && (await wiersz("admin").locator('button:text-is("Usuń konto"), button[data-tekst="Usuń konto"]').count()) === 1 && (await wiersz("root").locator('button:text-is("Ustaw hasło"), button[data-tekst="Ustaw hasło"]').count()) === 1);
+    && (await wiersz("danaco-official").locator('button:text-is("Zablokuj"), button[data-tekst="Zablokuj"]').count()) === 1 && (await wiersz("danaco-official").locator('button:text-is("Usuń konto"), button[data-tekst="Usuń konto"]').count()) === 1 && (await wiersz("root").locator('button:text-is("Ustaw hasło"), button[data-tekst="Ustaw hasło"]').count()) === 1);
   wynik("konta: konto zablokowane ma plakietkę i przycisk odblokowania", (await wiersz("jan").innerText()).includes("Zablokowane") && (await wiersz("jan").locator('button:text-is("Odblokuj"), button[data-tekst="Odblokuj"]').count()) === 1);
-  wynik("konta: grupy o szerokich uprawnieniach są wyróżnione", (await wiersz("admin").locator(".konta-grupa.konta-grupa-wrazliwa").count()) === 2);
-  wynik("konta: kolumna kluczy kieruje do obszaru Dostęp", (await wiersz("admin").locator('a[href$="/dostep"]').count()) === 1 && (await wiersz("anna-kowalska").locator('a[href$="/dostep"]').count()) === 0);
+  wynik("konta: grupy o szerokich uprawnieniach są wyróżnione", (await wiersz("danaco-official").locator(".konta-grupa.konta-grupa-wrazliwa").count()) === 2);
+  wynik("konta: kolumna kluczy kieruje do obszaru Dostęp", (await wiersz("danaco-official").locator('a[href$="/dostep"]').count()) === 1 && (await wiersz("anna-kowalska").locator('a[href$="/dostep"]').count()) === 0);
 
   await wiersz("anna-kowalska").locator('button:text-is("Zablokuj"), button[data-tekst="Zablokuj"]').click();
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
@@ -3331,8 +3331,8 @@ async function scenariuszEdytoraPoprawek(przegladarka) {
   wynik("edytor: mieszane zakończenia: po potwierdzeniu zapis z LF", (await licznik()).zapis.tresc === "a\nb\nc\nd");
 
   // Plik krytyczny: ostrzeżenie, potwierdzenie przy zapisie, odmowa walidatora zostawia zmiany w edytorze.
-  await stub("/_plik", { sciezka: "/etc/sudoers.d/admin", tresc: "admin ALL=(ALL) NOPASSWD: ALL\n" });
-  await otworzPlik(strona, "/etc/sudoers.d/admin");
+  await stub("/_plik", { sciezka: "/etc/sudoers.d/danaco-official", tresc: "danaco-official ALL=(ALL) NOPASSWD: ALL\n" });
+  await otworzPlik(strona, "/etc/sudoers.d/danaco-official");
   wynik("edytor: plik krytyczny ma ostrzeżenie przy otwarciu", /Plik krytyczny dla serwera/.test(await komunikatStrony()));
   await poleEdytora(strona).click();
   await strona.keyboard.press("Control+End");
