@@ -12,11 +12,12 @@ import re
 import threading
 from typing import Any
 
-from . import fail2ban, krytyczne, ochrona_adresow, poza_sandbox, porty_dockera
-from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import krytyczne, poza_sandbox
+from . import fail2ban, ochrona_adresow, porty_dockera
+from ...kontekst import BladZrodla, Kontekst, iso
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 DODAJ = "dodaj-regule-zapory"
 USUN = "usun-regule-zapory"
