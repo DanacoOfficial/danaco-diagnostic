@@ -5,7 +5,7 @@ from unittest import mock
 from danaco_diagnostic import strony, strony_na_zadanie, strony_sondy
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.strony_cele import Cel
-from danaco_diagnostic.strony_sondy import Wynik
+from danaco_diagnostic.strony_sondy import WynikSondy
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -21,13 +21,13 @@ class TestSprawdzeniaNaZadanie(PrzypadekZKatalogiem):
         self.ustawienia = ustawienia_probne(self.katalog, strony={"wlaczone": True, "co_ile_s": 120, "nazwa_ehlo": "nexus.example.pl"})
         self.zapisz_stan({"strony": {"dostepne": True, "cele": [CEL_WLASNY.do_slownika(), CEL_SASIADA.do_slownika(), {"id": "uszkodzony"}]}})
         self.wywolania: list[tuple[str, str]] = []
-        self.wynik = Wynik(kod=200, czas_ms=91, certyfikat_dni=40, certyfikat_do="2026-11-16T12:00:00Z", adres_ip="203.0.113.10", dns_adresy=["203.0.113.10"], dns_zgodny=True)
+        self.wynik = WynikSondy(kod=200, czas_ms=91, certyfikat_dni=40, certyfikat_do="2026-11-16T12:00:00Z", adres_ip="203.0.113.10", dns_adresy=["203.0.113.10"], dns_zgodny=True)
 
     def zapisz_stan(self, stan: Any) -> None:
         self.ustawienia.katalog_stanu.mkdir(parents=True, exist_ok=True)
         (self.ustawienia.katalog_stanu / strony_na_zadanie.NAZWA_PLIKU_STANU).write_text(json.dumps(stan), encoding="utf-8")
 
-    def sonda(self, cel: Cel, resolwer: Any, ust: Any, ehlo: str) -> Wynik:
+    def sonda(self, cel: Cel, resolwer: Any, ust: Any, ehlo: str) -> WynikSondy:
         self.wywolania.append((cel.id, ehlo))
         return self.wynik
 

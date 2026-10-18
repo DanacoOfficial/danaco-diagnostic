@@ -28,6 +28,8 @@ MAKS_LOKALIZACJA_ZNAKOW = 300
 SEKUNDY_NA_DOBE = 86400
 PROTOKOLY_Z_TLS_OD_POLACZENIA = ("smtps", "imaps", "pop3s")
 PROTOKOLY_SMTP = ("smtp",)
+# Pożegnanie protokołu po sprawdzeniu powitania (i szyfrowania): bez niego serwer poczty zapisywał w każdym cyklu „zerwane połączenie”.
+POZEGNANIA = {"smtps": b"QUIT\r\n", "imap": b"a1 LOGOUT\r\n", "imaps": b"a1 LOGOUT\r\n", "pop3": b"QUIT\r\n", "pop3s": b"QUIT\r\n", "sieve": b"LOGOUT\r\n"}
 OPISY_BLEDOW = {
     "limit-czasu": "Serwer nie odpowiedział w wyznaczonym czasie ({limit} s).",
     "odmowa": "Serwer odmówił połączenia — usługa na tym porcie nie działa.",
@@ -37,13 +39,13 @@ OPISY_BLEDOW = {
     "tls-wygasl": "Certyfikat wygasł.",
     "tls-nazwa": "Certyfikat nie pasuje do nazwy strony.",
     "tls-zaufanie": "Certyfikat nie jest zaufany, więc przeglądarki i programy pocztowe pokażą ostrzeżenie.",
-    "tls": "Nie udało się nawiązać bezpiecznego połączenia (TLS).",
+    "tls": "Nie udało się nawiązać szyfrowanego połączenia.",
     "protokol": "Serwer odpowiada w niezrozumiały sposób.",
     "powitanie": "Serwer poczty nie przedstawił się poprawnie.",
-    "starttls-brak": "Serwer poczty nie oferuje szyfrowania (STARTTLS).",
+    "starttls-brak": "Serwer poczty nie oferuje szyfrowania połączenia.",
 }
 BLEDY_PO_STRONIE_SPRAWDZAJACEGO = {
-    "dns-blad": "Nie udało się sprawdzić DNS: resolwery nie odpowiadają.",
+    "dns-blad": "Nie udało się sprawdzić DNS: serwery nazw nie odpowiadają.",
     "ehlo-odrzucone": "Serwer poczty odrzucił nazwę, którą przedstawia sprawdzanie (ustawienie strony.nazwa_ehlo), więc szyfrowanie nie zostało sprawdzone.",
 }
 KODY_CERTYFIKATU = {10: "tls-wygasl", 62: "tls-nazwa"}
@@ -69,7 +71,7 @@ OGRANICZNIK_POCZTY = OgranicznikPolaczen()
 
 
 @dataclass
-class Wynik:
+class WynikSondy:
     kod: int | None = None
     czas_ms: int | None = None
     lokalizacja: str | None = None
@@ -135,7 +137,7 @@ def _zgodnosc_dns(adresy: list[str], adresy_v6: list[str], cel: Cel, ust: Strony
     return zgodne
 
 
-def _rozwiaz(cel: Cel, resolwer: Resolwer, ust: Strony, wynik: Wynik) -> str | None:
+def _rozwiaz(cel: Cel, resolwer: Resolwer, ust: Strony, wynik: WynikSondy) -> str | None:
     """Adres IPv4 do połączenia (zgodny z oczekiwanym, gdy jest) i wypełnione pola DNS wyniku; None, gdy nie ma adresu."""
     try:
         adresy = [str(a) for a in resolwer.rozwiaz(cel.host, "A")]
@@ -170,7 +172,7 @@ class _PolaczenieHttps(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(gniazdo, server_hostname=self.host)
 
 
-def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik) -> None:
+def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: WynikSondy) -> None:
     poczatek = time.monotonic()
     polaczenie = _PolaczenieHttps(cel.host, adres_ip, cel.port or 443, ust.limit_czasu_s)
     try:
@@ -185,7 +187,7 @@ def _sprawdz_https(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik) -> None:
         wynik.lokalizacja = lokalizacja[:MAKS_LOKALIZACJA_ZNAKOW] if lokalizacja else None
         # Odpowiedź czytana do końca (szukany tekst tylko w pierwszych MAKS_TRESC_B, resztę odrzucamy, najwyżej MAKS_DOCZYTANIA_B):
         # zamknięcie połączenia przed końcem odpowiedzi serwer zapisuje jako zerwanie („connection reset by peer”, „broken pipe”),
-        # co przy stronach większych niż 128 KB (np. panel diagnostyki) co minutę zaśmiecało dzienniki Caddy (punkt 49b).
+        # co przy stronach większych niż 128 KB (np. strona diagnostyki) zaśmiecałoby dzienniki Caddy wpisem o zerwaniu w każdym cyklu.
         tresc = odpowiedz.read(MAKS_TRESC_B)
         if cel.tresc:
             wynik.tresc_znaleziona = cel.tresc in tresc.decode("utf-8", errors="replace")
@@ -230,7 +232,7 @@ def _odpowiedz_wieloliniowa(czytnik: _Czytnik) -> list[str]:
     return linie
 
 
-def _sprawdz_poczte(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik, ehlo: str) -> None:
+def _sprawdz_poczte(cel: Cel, adres_ip: str, ust: Strony, wynik: WynikSondy, ehlo: str) -> None:
     protokol = cel.protokol or "tcp"
     gniazdo: socket.socket | None = None
     OGRANICZNIK_POCZTY.poczekaj(adres_ip, ust.odstep_poczty_s)
@@ -267,10 +269,8 @@ def _sprawdz_poczte(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik, ehlo: st
                 wynik.blad = "starttls-brak"
                 return
             gniazdo.sendall(b"QUIT\r\n")
-        elif protokol == "imaps":
-            gniazdo.sendall(b"a1 LOGOUT\r\n")
-        elif protokol == "pop3s":
-            gniazdo.sendall(b"QUIT\r\n")
+        elif protokol in POZEGNANIA:
+            gniazdo.sendall(POZEGNANIA[protokol])
     except (OSError, http.client.HTTPException) as blad:
         wynik.blad = _blad_z_wyjatku(blad)
     finally:
@@ -278,10 +278,10 @@ def _sprawdz_poczte(cel: Cel, adres_ip: str, ust: Strony, wynik: Wynik, ehlo: st
             gniazdo.close()
 
 
-def sprawdz(cel: Cel, resolwer: Resolwer, ust: Strony, ehlo: str) -> Wynik:
+def sprawdz(cel: Cel, resolwer: Resolwer, ust: Strony, ehlo: str) -> WynikSondy:
     """Jedno sprawdzenie celu; błędy sieci trafiają do `wynik.blad`, a nie jako wyjątki. `ehlo` to nazwa podawana serwerom poczty
     (Stalwart odrzuca nazwy bez kropki)."""
-    wynik = Wynik()
+    wynik = WynikSondy()
     adres_ip = _rozwiaz(cel, resolwer, ust, wynik)
     if adres_ip is None:
         return wynik
@@ -300,7 +300,7 @@ def _opis_kodow(kody: tuple[int, ...]) -> str:
     return " albo ".join(str(k) for k in kody)
 
 
-def _problemy_https(cel: Cel, wynik: Wynik, ust: Strony) -> list[str]:
+def _problemy_https(cel: Cel, wynik: WynikSondy, ust: Strony) -> list[str]:
     problemy: list[str] = []
     kod = wynik.kod or 0
     if kod not in cel.kody:
@@ -315,7 +315,7 @@ def _problemy_https(cel: Cel, wynik: Wynik, ust: Strony) -> list[str]:
     return problemy
 
 
-def ocen(cel: Cel, wynik: Wynik, ust: Strony) -> Ocena:
+def ocen(cel: Cel, wynik: WynikSondy, ust: Strony) -> Ocena:
     """Stan celu: `ok`, `uwaga` (działa, ale coś wymaga uwagi), `blad` (nie działa dla klientów) albo `nieznany` (nie dało się sprawdzić)."""
     if wynik.blad in BLEDY_PO_STRONIE_SPRAWDZAJACEGO:
         return Ocena("nieznany", [BLEDY_PO_STRONIE_SPRAWDZAJACEGO[wynik.blad]])

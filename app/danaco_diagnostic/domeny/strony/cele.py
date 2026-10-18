@@ -286,10 +286,18 @@ def cele_dodatkowe(serwer: str, adresy_wlasne: tuple[str, ...], ust: Strony) -> 
     return wynik
 
 
+# Sufiksy publiczne dwuczłonowe: `firma.co.uk` jest domeną klienta, ale `co.uk` to cudza strefa — pytanie jej o MX i A nic nie mówi o naszych
+# serwerach, a błąd DNS takiej strefy trafiał do ostrzeżeń stanu (D-24). Jawna lista `strony.domeny_poczty` to zadłużenie (P1 §8).
+SUFIKSY_PUBLICZNE = frozenset({
+    "co.uk", "org.uk", "me.uk", "ac.uk", "gov.uk", "com.pl", "org.pl", "net.pl", "edu.pl", "gov.pl", "biz.pl", "info.pl",
+    "com.au", "net.au", "org.au", "co.jp", "co.nz", "com.br", "co.za", "com.tr",
+})
+
+
 def _nadrzedne(host: str) -> list[str]:
-    """Nazwa i jej domeny nadrzędne do dwóch etykiet włącznie (`a.b.pl` → `a.b.pl`, `b.pl`)."""
+    """Nazwa i jej domeny nadrzędne do dwóch etykiet włącznie (`a.b.pl` → `a.b.pl`, `b.pl`) bez sufiksów publicznych (`co.uk`, `com.pl`)."""
     etykiety = host.split(".")
-    return [".".join(etykiety[i:]) for i in range(len(etykiety) - 1)]
+    return [n for n in (".".join(etykiety[i:]) for i in range(len(etykiety) - 1)) if n not in SUFIKSY_PUBLICZNE]
 
 
 def _adresy(resolwer: Resolwer, nazwa: str) -> set[str]:

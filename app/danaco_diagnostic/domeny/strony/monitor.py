@@ -33,7 +33,7 @@ from ...dziennik import dziennik
 from ...kontekst import BladZrodla, czas_trwania, iso, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
 from .cele import Cel
 from .historia import Historia
-from .sondy import Ocena, Wynik
+from .sondy import Ocena, WynikSondy
 from ...ustawienia import Strony, Ustawienia
 
 NAZWA_PLIKU_HISTORII = "strony-historia.json"
@@ -68,7 +68,7 @@ class MonitorStron:
     def __init__(
         self, ustawienia: Callable[[], Ustawienia], sasiedzi: Callable[[], SekcjeSasiadow], zatrzymanie: threading.Event | None = None,
         wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe, zegar: Callable[[], float] = time.time,
-        sonda: Callable[[Cel, Resolwer, Strony, str], Wynik] = modul_sond.sprawdz,
+        sonda: Callable[[Cel, Resolwer, Strony, str], WynikSondy] = modul_sond.sprawdz,
     ) -> None:
         self._ustawienia = ustawienia
         self._sasiedzi = sasiedzi
@@ -198,7 +198,7 @@ class MonitorStron:
                 wynik.extend(c for x in lista if (c := Cel.z_slownika(x)) is not None and c.serwer == serwer)
         return wynik
 
-    def _sprawdz_cel(self, cel: Cel, ust: Strony, resolwer: Resolwer, ehlo: str) -> tuple[Wynik, Ocena] | None:
+    def _sprawdz_cel(self, cel: Cel, ust: Strony, resolwer: Resolwer, ehlo: str) -> tuple[WynikSondy, Ocena] | None:
         """Sprawdzenie z powtórkami po niepowodzeniu: jedna nieudana próba (zerwane połączenie, restart usługi) to jeszcze nie awaria."""
         proby = 0
         while True:
@@ -249,7 +249,7 @@ class MonitorStron:
             self._sekcja = sekcja
             self._szczegoly = szczegoly
 
-    def _zapisz_wynik(self, historia: Historia, ust: Strony, cel: Cel, droga: str, wynik: Wynik, ocena: Ocena, teraz: float) -> dict[str, Any]:
+    def _zapisz_wynik(self, historia: Historia, ust: Strony, cel: Cel, droga: str, wynik: WynikSondy, ocena: Ocena, teraz: float) -> dict[str, Any]:
         klucz = f"{droga}|{cel.id}"
         stan = dict(historia.wpis(klucz)["stan"])
         if ocena.stan != "nieznany":

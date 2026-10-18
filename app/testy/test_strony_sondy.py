@@ -15,7 +15,7 @@ from cryptography.x509.oid import NameOID
 
 from danaco_diagnostic import strony_sondy
 from danaco_diagnostic.strony_cele import Cel
-from danaco_diagnostic.strony_sondy import Wynik
+from danaco_diagnostic.strony_sondy import WynikSondy
 from danaco_diagnostic.ustawienia import Strony
 
 from .podstawa import PrzypadekZKatalogiem
@@ -225,45 +225,49 @@ class TestOceny(unittest.TestCase):
         return Cel(**{"id": "https:a.test", "nazwa": "a.test", "typ": "https", "grupa": "witryny", "rodzaj": "witryna", "host": "a.test", "serwer": "danaco-nexus", **pola})
 
     def test_oczekiwany_kod_jest_dobry_a_inny_kod_to_uwaga(self) -> None:
-        self.assertEqual(strony_sondy.ocen(self.cel(), Wynik(kod=200, czas_ms=100, certyfikat_dni=60), self.ust).stan, "ok")
-        self.assertEqual(strony_sondy.ocen(self.cel(kody=(302,)), Wynik(kod=302, czas_ms=100, certyfikat_dni=60), self.ust).stan, "ok")
-        ocena = strony_sondy.ocen(self.cel(), Wynik(kod=404, czas_ms=100), self.ust)
+        self.assertEqual(strony_sondy.ocen(self.cel(), WynikSondy(kod=200, czas_ms=100, certyfikat_dni=60), self.ust).stan, "ok")
+        self.assertEqual(strony_sondy.ocen(self.cel(kody=(302,)), WynikSondy(kod=302, czas_ms=100, certyfikat_dni=60), self.ust).stan, "ok")
+        ocena = strony_sondy.ocen(self.cel(), WynikSondy(kod=404, czas_ms=100), self.ust)
         self.assertEqual((ocena.stan, ocena.powod), ("uwaga", "Strona odpowiada kodem 404, a powinna 200."))
 
     def test_strona_bez_hasla_zamiast_za_haslem_jest_nazwana_wprost(self) -> None:
-        ocena = strony_sondy.ocen(self.cel(kody=(401,)), Wynik(kod=200, czas_ms=100), self.ust)
+        ocena = strony_sondy.ocen(self.cel(kody=(401,)), WynikSondy(kod=200, czas_ms=100), self.ust)
         self.assertEqual(ocena.stan, "uwaga")
         self.assertIn("otwiera się bez hasła", ocena.powod)
 
     def test_blad_serwera_i_bledy_polaczenia_to_awaria_a_dns_sprawdzajacego_to_nieznany_stan(self) -> None:
-        self.assertEqual(strony_sondy.ocen(self.cel(), Wynik(kod=502, czas_ms=100), self.ust).stan, "blad")
+        self.assertEqual(strony_sondy.ocen(self.cel(), WynikSondy(kod=502, czas_ms=100), self.ust).stan, "blad")
         for blad in ("limit-czasu", "odmowa", "tls-wygasl", "tls-nazwa", "tls-zaufanie", "siec", "dns-brak", "polaczenie-zerwane"):
-            self.assertEqual(strony_sondy.ocen(self.cel(), Wynik(blad=blad), self.ust).stan, "blad", blad)
-        self.assertEqual(strony_sondy.ocen(self.cel(), Wynik(blad="dns-blad"), self.ust).stan, "nieznany")
-        self.assertIn("10 s", strony_sondy.ocen(self.cel(), Wynik(blad="limit-czasu"), self.ust).powod)
+            self.assertEqual(strony_sondy.ocen(self.cel(), WynikSondy(blad=blad), self.ust).stan, "blad", blad)
+        self.assertEqual(strony_sondy.ocen(self.cel(), WynikSondy(blad="dns-blad"), self.ust).stan, "nieznany")
+        self.assertIn("10 s", strony_sondy.ocen(self.cel(), WynikSondy(blad="limit-czasu"), self.ust).powod)
 
     def test_certyfikat_bliski_wygasniecia_i_wolna_odpowiedz_to_uwaga(self) -> None:
-        ocena = strony_sondy.ocen(self.cel(), Wynik(kod=200, czas_ms=100, certyfikat_dni=13), self.ust)
+        ocena = strony_sondy.ocen(self.cel(), WynikSondy(kod=200, czas_ms=100, certyfikat_dni=13), self.ust)
         self.assertEqual((ocena.stan, ocena.powod), ("uwaga", "Certyfikat wygasa za 13 dni."))
-        self.assertEqual(strony_sondy.ocen(self.cel(), Wynik(kod=200, czas_ms=100, certyfikat_dni=14), self.ust).stan, "ok")
-        wolna = strony_sondy.ocen(self.cel(), Wynik(kod=200, czas_ms=9500, certyfikat_dni=60), self.ust)
+        self.assertEqual(strony_sondy.ocen(self.cel(), WynikSondy(kod=200, czas_ms=100, certyfikat_dni=14), self.ust).stan, "ok")
+        wolna = strony_sondy.ocen(self.cel(), WynikSondy(kod=200, czas_ms=9500, certyfikat_dni=60), self.ust)
         self.assertEqual((wolna.stan, wolna.powod), ("uwaga", "Odpowiedź trwa bardzo długo (9,5 s)."))
 
     def test_domena_bez_witryny_podaje_przyczyne_konfiguracji(self) -> None:
         cel = self.cel(rodzaj="domena", uwaga="Domena nie ma witryny w Caddy.", poziom_maks="informacja")
-        ocena = strony_sondy.ocen(cel, Wynik(blad="tls"), self.ust)
+        ocena = strony_sondy.ocen(cel, WynikSondy(blad="tls"), self.ust)
         self.assertEqual((ocena.stan, ocena.powody[0]), ("blad", "Domena nie ma witryny w Caddy."))
 
     def test_port_25_bez_szyfrowania_to_uwaga_a_port_587_to_awaria(self) -> None:
         poczta = {"typ": "poczta", "protokol": "smtp", "rodzaj": "poczta", "grupa": "poczta"}
-        self.assertEqual(strony_sondy.ocen(self.cel(port=25, **poczta), Wynik(blad="starttls-brak"), self.ust).stan, "uwaga")
-        self.assertEqual(strony_sondy.ocen(self.cel(port=587, **poczta), Wynik(blad="starttls-brak"), self.ust).stan, "blad")
-        self.assertEqual(strony_sondy.ocen(self.cel(port=25, **poczta), Wynik(blad="tls-zaufanie"), self.ust).stan, "uwaga")
-        self.assertEqual(strony_sondy.ocen(self.cel(port=993, **poczta), Wynik(blad="tls-zaufanie"), self.ust).stan, "blad")
-        self.assertEqual(strony_sondy.ocen(self.cel(port=25, **poczta), Wynik(blad="ehlo-odrzucone"), self.ust).stan, "nieznany")
+        self.assertEqual(strony_sondy.ocen(self.cel(port=25, **poczta), WynikSondy(blad="starttls-brak"), self.ust).stan, "uwaga")
+        self.assertEqual(strony_sondy.ocen(self.cel(port=587, **poczta), WynikSondy(blad="starttls-brak"), self.ust).stan, "blad")
+        self.assertEqual(strony_sondy.ocen(self.cel(port=25, **poczta), WynikSondy(blad="tls-zaufanie"), self.ust).stan, "uwaga")
+        self.assertEqual(strony_sondy.ocen(self.cel(port=993, **poczta), WynikSondy(blad="tls-zaufanie"), self.ust).stan, "blad")
+        self.assertEqual(strony_sondy.ocen(self.cel(port=25, **poczta), WynikSondy(blad="ehlo-odrzucone"), self.ust).stan, "nieznany")
 
 
 class TestPoczty(PrzypadekZSerwerami):
+    def setUp(self) -> None:
+        super().setUp()
+        self.odebrane: list[bytes] = []
+
     def cel(self, port: int, protokol: str) -> Cel:
         return Cel(id=f"poczta:{HOST}:{port}", nazwa=HOST, typ="poczta", grupa="poczta", rodzaj="poczta", host=HOST, serwer="danaco-nexus", port=port, protokol=protokol)
 
@@ -286,7 +290,13 @@ class TestPoczty(PrzypadekZSerwerami):
         def obsluga(p: socket.socket) -> None:
             with kontekst.wrap_socket(p, server_side=True) as szyfrowane:
                 szyfrowane.sendall(banner)
-                szyfrowane.recv(100)
+                self.odebrane.append(szyfrowane.recv(100))
+        return obsluga
+
+    def bez_tls(self, banner: bytes) -> Callable[[socket.socket], None]:
+        def obsluga(p: socket.socket) -> None:
+            p.sendall(banner)
+            self.odebrane.append(p.recv(100))
         return obsluga
 
     def test_smtp_ze_starttls_i_waznym_certyfikatem(self) -> None:
@@ -332,6 +342,26 @@ class TestPoczty(PrzypadekZSerwerami):
         milczacy = self.nasluch(lambda p: threading.Event().wait(1.5))
         ust = Strony(wlaczone=True, limit_czasu_s=0.3, odstep_poczty_s=0.0)
         self.assertEqual(strony_sondy.sprawdz(self.cel(milczacy, "smtp"), FalszywyResolwer(), ust, "x.test").blad, "limit-czasu")
+
+    def test_sonda_zegna_sie_z_serwerem_poczty_zamiast_zrywac_polaczenie(self) -> None:
+        # Stalwart zapisywał co cykl „zerwane połączenie” dla portów bez pożegnania (smtps, pop3, imap, sieve) — A04-15.
+        kontekst, pem = self.kontekst_serwera(HOST, 40)
+        self.zaufaj(pem)
+        przypadki = (
+            ("smtps", self.z_tls(kontekst, b"220 mail.test ESMTP\r\n"), b"QUIT\r\n"), ("imaps", self.z_tls(kontekst, b"* OK IMAP gotowy\r\n"), b"a1 LOGOUT\r\n"),
+            ("pop3s", self.z_tls(kontekst, b"+OK POP3 gotowy\r\n"), b"QUIT\r\n"), ("imap", self.bez_tls(b"* OK IMAP gotowy\r\n"), b"a1 LOGOUT\r\n"),
+            ("pop3", self.bez_tls(b"+OK POP3 gotowy\r\n"), b"QUIT\r\n"), ("sieve", self.bez_tls(b'"IMPLEMENTATION" "Stalwart"\r\n'), b"LOGOUT\r\n"),
+        )
+        for protokol, obsluga, pozegnanie in przypadki:
+            with self.subTest(protokol=protokol):
+                self.odebrane.clear()
+                wynik = strony_sondy.sprawdz(self.cel(self.nasluch(obsluga), protokol), FalszywyResolwer(), self.ust, "x.test")
+                self.assertIsNone(wynik.blad)
+                for _ in range(50):
+                    if self.odebrane:
+                        break
+                    time.sleep(0.02)
+                self.assertEqual(self.odebrane, [pozegnanie])
 
     def test_sieve_i_czyste_tcp(self) -> None:
         port = self.nasluch(lambda p: (p.sendall(b'"IMPLEMENTATION" "Stalwart"\r\n'), p.recv(100)))

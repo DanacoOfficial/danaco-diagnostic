@@ -188,6 +188,11 @@ class FalszywyResolwer:
 
 
 class TestCelowPoczty(PrzypadekZKatalogiem):
+    def test_domeny_nadrzedne_pomijaja_sufiksy_publiczne(self) -> None:
+        self.assertEqual(strony_cele._nadrzedne("sklep.firma.co.uk"), ["sklep.firma.co.uk", "firma.co.uk"])
+        self.assertEqual(strony_cele._nadrzedne("www.przyklad.com.pl"), ["www.przyklad.com.pl", "przyklad.com.pl"])
+        self.assertEqual(strony_cele._nadrzedne("a.b.pl"), ["a.b.pl", "b.pl"])
+
     def test_porty_poczty_z_rekordow_mx_tylko_dla_hosta_na_tym_serwerze(self) -> None:
         resolwer = FalszywyResolwer(
             {"mail.przyklad.pl": [ADRES], "mx.zewnetrzny.net": ["198.51.100.1"], "przyklad.pl": [ADRES], "zewnetrzna.pl": ["198.51.100.2"]},
