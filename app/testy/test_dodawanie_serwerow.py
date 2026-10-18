@@ -1,4 +1,6 @@
 import json
+import re
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -160,6 +162,23 @@ class TestDodawaniaSerwerow(PrzypadekZKatalogiem):
         self.assertEqual(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"], [])
         self.assertEqual(self.ustawienia.sasiedzi, ())
 
+    def test_odinstalowanie_szuka_pliku_ustawien_pod_obiema_nazwami_w_obu_katalogach(self) -> None:
+        """Żywe ustawienia na serwerze mogą nazywać się `ustawienia.json` (pierwszeństwo) albo `settings.json`, w katalogu sekretów albo dawnym (D-11, A10-01)."""
+        kandydaci = re.findall(r"u=(/etc/danaco/[^;]+\.json)", modul.POLECENIE_ODINSTALOWANIA)
+        self.assertEqual(kandydaci, ["/etc/danaco/secrets/danaco-diagnostic/ustawienia.json", "/etc/danaco/secrets/danaco-diagnostic/settings.json",
+                                     "/etc/danaco/danaco-diagnostic/ustawienia.json", "/etc/danaco/danaco-diagnostic/settings.json"])
+        self.assertEqual(modul.POLECENIE_ODINSTALOWANIA.count('[ -e "$u" ] ||'), 3, "każdy kolejny kandydat tylko, gdy poprzedniego nie ma")
+
+    def test_bez_konta_ssh_dodawanie_i_usuwanie_odmawiaja_przed_czymkolwiek(self) -> None:
+        polecenia = FalszywePolecenia({})
+        d = DodawanieSerwerow(lambda: self.ustawienia, lambda nowe: None, self.plik, Path("/instalator"), konto_ssh=lambda: None, wykonaj=polecenia, czekaj=lambda _: None)
+        for wywolanie in (lambda: d.rozpocznij({"nazwa": "danaco-backup", "adres": "51.68.10.20"}, "10.77.0.10"), lambda: d.usun({"nazwa": "danaco-server"}, "10.77.0.10")):
+            with self.assertRaises(BladAkcji) as kontekst:
+                wywolanie()
+            self.assertEqual(kontekst.exception.kod, "dodawanie-wylaczone")
+        self.assertEqual(polecenia.wywolania, [])
+        self.assertEqual(len(json.loads(self.plik.read_text(encoding="utf-8"))["sasiedzi"]), 1)
+
     def test_nieudane_odinstalowanie_zostawia_serwer_na_liscie(self) -> None:
         d = self.dodawanie(FalszywePolecenia({"--odinstaluj": (255, "")}))
         with self.assertRaises(BladAkcji) as kontekst:
@@ -181,7 +200,12 @@ class TestAktualizacjiSasiadow(PrzypadekZKatalogiem):
         self.assertIsNone(sasiedzi.stan("danaco-server"))
         self.assertIsNotNone(sasiedzi.stan("danaco-backup"))
         self.assertEqual(list(sasiedzi.informacje()), ["danaco-backup"])
-        sasiedzi.odswiez(stare.sasiedzi[0])  # odpytanie usuniętego w trakcie zmiany nie wywraca wątku
+        # Odpytanie usuniętego sąsiada w trakcie zmiany nie wywraca wątku; drogi HTTP i SSH są atrapami (prawdziwe czekałyby na limit połączenia — A03-36).
+        with mock.patch.object(Sasiedzi, "_stan_przez_http", return_value=None), \
+                mock.patch("danaco_diagnostic.sasiedzi.subprocess.run", return_value=subprocess.CompletedProcess([], 255, b"", b"")) as ssh:
+            sasiedzi.odswiez(stare.sasiedzi[0])
+        self.assertEqual(ssh.call_count, 1)
+        self.assertIsNone(sasiedzi.stan("danaco-server"))
 
 
 

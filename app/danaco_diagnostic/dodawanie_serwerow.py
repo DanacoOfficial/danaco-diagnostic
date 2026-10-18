@@ -44,11 +44,14 @@ BLEDY_SPRAWDZENIA = {
     5: ("brak-pythona", "Na nowym serwerze brakuje Pythona 3.10 lub nowszego."),
 }
 ETAPY = ("dostep", "instalacja", "polaczenie", "gotowe")
-# Instalator leży w katalogu programu z pola `wyjscie` ustawień serwera: w /etc/danaco/secrets/danaco-diagnostic,
-# a na serwerze bez katalogu sekretów w /etc/danaco/danaco-diagnostic (to samo miejsce wybiera instalator).
+# Instalator leży w katalogu programu z pola `wyjscie` żywych ustawień serwera. Plik ustawień może nosić nazwę `ustawienia.json`
+# (pierwszeństwo) albo `settings.json` i leżeć w katalogu sekretów /etc/danaco/secrets/danaco-diagnostic albo — na serwerze bez katalogu
+# sekretów — w /etc/danaco/danaco-diagnostic (ta sama reguła co w `testy/e2e/uruchom.sh`; decyzja D-11).
 POLECENIE_ODINSTALOWANIA = (
-    "sudo -n sh -c 'u=/etc/danaco/secrets/danaco-diagnostic/settings.json; "
+    "sudo -n sh -c 'u=/etc/danaco/secrets/danaco-diagnostic/ustawienia.json; "
+    "[ -e \"$u\" ] || u=/etc/danaco/secrets/danaco-diagnostic/settings.json; "
     "[ -e \"$u\" ] || u=/etc/danaco/danaco-diagnostic/ustawienia.json; "
+    "[ -e \"$u\" ] || u=/etc/danaco/danaco-diagnostic/settings.json; "
     "w=$(/usr/bin/python3 -I -c \"import json,sys; print(json.load(open(sys.argv[1]))[\\\"wyjscie\\\"])\" \"$u\") || exit 1; "
     "exec \"$w/app/danaco-diagnostic-zainstaluj\" --odinstaluj --z-katalogiem'"
 )
@@ -99,8 +102,8 @@ class DodawanieSerwerow:
         with self._blokada:
             return None if self._stan is None else dict(self._stan)
 
-    @property
-    def konto_ssh(self) -> str:
+    def _wymagaj_konta_ssh(self) -> str:
+        """Konto tego serwera do połączeń z nowymi serwerami; bez niego dodawanie i odinstalowanie ze strony są wyłączone (odmowa przed czymkolwiek)."""
         konto = self._konto_ssh() if callable(self._konto_ssh) else self._konto_ssh
         if not konto:
             raise BladAkcji("dodawanie-wylaczone", "Dodawanie i usuwanie serwerów ze strony jest wyłączone: w ustawieniach nie ma konta połączeń nowych serwerów "
@@ -108,7 +111,7 @@ class DodawanieSerwerow:
         return konto
 
     def rozpocznij(self, tresc: Any, zrodlo: str) -> dict[str, Any]:
-        self.konto_ssh  # noqa: B018 — odmowa przed czymkolwiek, gdy dodawanie jest wyłączone
+        self._wymagaj_konta_ssh()
         nazwa, adres, konto = self._sprawdz_dane(tresc)
         with self._blokada:
             if self._stan is not None and self._stan["wynik"] == "trwa":
@@ -122,9 +125,9 @@ class DodawanieSerwerow:
         return stan
 
     def usun(self, tresc: Any, zrodlo: str) -> None:
-        self.konto_ssh  # noqa: B018 — odinstalowanie idzie tym samym kontem co dodawanie
         """Odinstalowuje program z serwera i zdejmuje go z listy; `"tylko_lista": true` pomija odinstalowanie
-        (np. gdy serwer już nie istnieje albo nie odpowiada)."""
+        (np. gdy serwer już nie istnieje albo nie odpowiada). Odinstalowanie idzie tym samym kontem co dodawanie."""
+        self._wymagaj_konta_ssh()
         nazwa = tresc.get("nazwa") if isinstance(tresc, dict) else None
         tylko_lista = isinstance(tresc, dict) and tresc.get("tylko_lista") is True
         ustawienia = self._ustawienia()
@@ -209,7 +212,8 @@ class DodawanieSerwerow:
                        wynik="blad", kod=kod, zdarzenie="wykonanie", komunikat=komunikat)
 
     def _dodaj(self, nazwa: str, cel: str) -> tuple[str, str] | None:
-        kod, _ = self._wykonaj(ssh_jako(self.konto_ssh, cel, POLECENIE_SPRAWDZENIA, opcje=OPCJE_NOWEGO_HOSTA), LIMIT_SPRAWDZENIA_S)
+        konto_ssh = self._wymagaj_konta_ssh()
+        kod, _ = self._wykonaj(ssh_jako(konto_ssh, cel, POLECENIE_SPRAWDZENIA, opcje=OPCJE_NOWEGO_HOSTA), LIMIT_SPRAWDZENIA_S)
         if kod != 0:
             blad = BLEDY_SPRAWDZENIA.get(kod, ("sprawdzenie-nieudane", "Nie udało się sprawdzić nowego serwera."))
             if blad[0] == "ssh-brak-dostepu":
@@ -222,13 +226,13 @@ class DodawanieSerwerow:
         self._ustaw(etap="polaczenie")
         if not self._czekaj_na_stan(nazwa, cel):
             return "brak-stanu", f"Program działa na {nazwa}, ale nie odesłał stanu w ciągu minuty."
-        self._zmien_liste(lambda sasiedzi: [*sasiedzi, {"serwer": nazwa, "adresy": [], "ssh": cel, "ssh_konto": self.konto_ssh}])
+        self._zmien_liste(lambda sasiedzi: [*sasiedzi, {"serwer": nazwa, "adresy": [], "ssh": cel, "ssh_konto": konto_ssh}])
         return None
 
     def _czekaj_na_stan(self, nazwa: str, cel: str) -> bool:
         koniec = time.monotonic() + LIMIT_PIERWSZEGO_STANU_S
         while True:
-            kod, wyjscie = self._wykonaj(ssh_jako(self.konto_ssh, cel, POLECENIE_STANU_SSH), LIMIT_SPRAWDZENIA_S)
+            kod, wyjscie = self._wykonaj(ssh_jako(self._wymagaj_konta_ssh(), cel, POLECENIE_STANU_SSH), LIMIT_SPRAWDZENIA_S)
             if kod == 0:
                 try:
                     dane = json.loads(wyjscie)
@@ -242,11 +246,12 @@ class DodawanieSerwerow:
 
     def _klucz_publiczny(self, cel: str) -> str | None:
         """Klucz, którym konto SSH tego serwera loguje się na `cel` (pierwszy istniejący plik .pub z `ssh -G`)."""
-        kod, wyjscie = self._wykonaj(ssh_jako(self.konto_ssh, "-G", cel), LIMIT_SPRAWDZENIA_S)
+        konto_ssh = self._wymagaj_konta_ssh()
+        kod, wyjscie = self._wykonaj(ssh_jako(konto_ssh, "-G", cel), LIMIT_SPRAWDZENIA_S)
         if kod != 0:
             return None
         try:
-            dom = Path(pwd.getpwnam(self.konto_ssh).pw_dir)
+            dom = Path(pwd.getpwnam(konto_ssh).pw_dir)
         except KeyError:
             return None
         for linia in wyjscie.splitlines():
