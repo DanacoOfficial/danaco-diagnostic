@@ -40,7 +40,7 @@ from ...ustawienia import Ustawienia
 from ...wspolne.sciezki import BladPliku
 from ...wspolne.zasady_kosza import ZasadyKosza
 from . import eksplorator, kopiowanie
-from .kosz_wpisy import _odkoduj_montowanie, znajdz_korzenie
+from .kosz_wpisy import odkoduj_montowanie, znajdz_korzenie
 
 OPERACJE = ("punkt-stan", "punkt-montuj", "punkt-odmontuj", "punkt-sprzatnij", "punkt-przywroc-podglad", "punkt-przywroc", "punkt-porownaj")
 # Operacje eksploratora dozwolone na ścieżkach w punkcie: te, które niczego w nim nie zmieniają. Kopiowanie i pakowanie czytają
@@ -205,7 +205,7 @@ def _montowania_z_opcjami(katalog: str) -> list[tuple[str, str]]:
         with open("/proc/self/mountinfo", encoding="utf-8", errors="replace") as plik:
             for wiersz in plik:
                 pola = wiersz.split()
-                if len(pola) >= 6 and _w_katalogu(punkt := _odkoduj_montowanie(pola[4]), katalog):
+                if len(pola) >= 6 and _w_katalogu(punkt := odkoduj_montowanie(pola[4]), katalog):
                     wynik.append((punkt, pola[5]))
     except OSError:
         return []
@@ -532,9 +532,9 @@ def zywa_sciezka(miejsca: Miejsca, rzeczywista: str) -> str | None:
                 pola = wiersz.split()
                 if len(pola) < 5:
                     continue
-                punkt = _odkoduj_montowanie(pola[4])
+                punkt = odkoduj_montowanie(pola[4])
                 if not (_w_katalogu(punkt, str(miejsca.baza)) or _w_katalogu(punkt, os.path.realpath(miejsca.baza))):
-                    montowania.append((pola[2], _odkoduj_montowanie(pola[3]), punkt))
+                    montowania.append((pola[2], odkoduj_montowanie(pola[3]), punkt))
     except OSError:
         return None
     zawierajace = [m for m in montowania if _w_katalogu(zywa, m[2])]

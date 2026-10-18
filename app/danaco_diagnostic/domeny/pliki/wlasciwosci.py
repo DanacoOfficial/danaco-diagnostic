@@ -20,7 +20,7 @@ from ...kosz import zajetosc
 from ...wspolne.sciezki import BladPliku
 from ...wspolne.zasady_kosza import ZasadyKosza
 from . import archiwum_zip, eksplorator, kopiowanie
-from .kosz_wpisy import Korzen, _odkoduj_montowanie, w_koszu, znajdz_korzenie
+from .kosz_wpisy import Korzen, odkoduj_montowanie, w_koszu, znajdz_korzenie
 
 OPERACJE = ("wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", *kopiowanie.OPERACJE, archiwum_zip.OPERACJA)
 MAKS_WPISOW_BEZPOSREDNICH = 100_000
@@ -148,7 +148,7 @@ def _montowania() -> list[tuple[int, str, str, str]]:
                 pola, dalej = przed.split(), po.split()
                 if len(pola) >= 5 and len(dalej) >= 2:
                     glowne, _, poboczne = pola[2].partition(":")
-                    wynik.append((os.makedev(int(glowne), int(poboczne)), _odkoduj_montowanie(pola[4]), dalej[0], _odkoduj_montowanie(dalej[1])))
+                    wynik.append((os.makedev(int(glowne), int(poboczne)), odkoduj_montowanie(pola[4]), dalej[0], odkoduj_montowanie(dalej[1])))
     except (OSError, ValueError):
         return []
     return wynik

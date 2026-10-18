@@ -29,7 +29,7 @@ from .kosz_operacje import KONFLIKTY, _teraz, nowa_nazwa, zastap_obecny
 from .kosz_wpisy import (
     Korzen,
     LIMIT_SPRZATANIA_S,
-    _odczyt_montowan,
+    odczyt_montowan,
     _usun_na_stale,
     przemianuj_bez_nadpisania,
     przemianuj_przez_wspolne_montowanie as przemianuj_przez_wspolne_montowanie_katalogow,
@@ -194,7 +194,7 @@ def _na_innym_dysku(zrodlo: Wpis, katalog: Katalog) -> bool:
 
 def sprawdz_punkt_montowania(zrodlo: Wpis) -> None:
     """Punkt montowania nie jest zwykłym katalogiem: jego przeniesienie na inny dysk skopiowałoby cały system plików i go skasowało."""
-    punkty = {punkt for _, _, punkt in _odczyt_montowan()}
+    punkty = {punkt for _, _, punkt in odczyt_montowan()}
     if zrodlo.st.st_dev != os.fstat(zrodlo.katalog.fd).st_dev or zrodlo.sciezka in punkty:
         raise BladPliku("punkt-montowania", f"{zrodlo.sciezka} jest punktem montowania systemu plików, więc nie można go przenieść.")
 

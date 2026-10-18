@@ -130,8 +130,12 @@ def rozbierz_nazwe(nazwa: str) -> str | None:
     return dopasowanie.group("nazwa")
 
 
-def _odkoduj_montowanie(tekst: str) -> str:
+def odkoduj_montowanie(tekst: str) -> str:
+    """Pole z /proc/self/mounts albo mountinfo bez zapisu ósemkowego (`\\040` to spacja)."""
     return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), tekst)
+
+
+_odkoduj_montowanie = odkoduj_montowanie  # dawna nazwa prywatna: używają jej moduły spoza domeny (alias do fali 3)
 
 
 def _montowania_dyskow() -> list[tuple[str, str]]:
@@ -142,7 +146,7 @@ def _montowania_dyskow() -> list[tuple[str, str]]:
             for wiersz in plik:
                 pola = wiersz.split()
                 if len(pola) >= 2 and pola[0].startswith("/dev/"):
-                    wynik.append((pola[0], _odkoduj_montowanie(pola[1])))
+                    wynik.append((pola[0], odkoduj_montowanie(pola[1])))
     except OSError:
         return []
     return wynik
@@ -410,15 +414,18 @@ def _odczyt_montowan_z_typem() -> list[tuple[int, str, str, str]]:
                 pola, dalej = przed.split(), po.split()
                 if len(pola) >= 5:
                     glowne, _, poboczne = pola[2].partition(":")
-                    wynik.append((os.makedev(int(glowne), int(poboczne)), _odkoduj_montowanie(pola[3]), _odkoduj_montowanie(pola[4]), dalej[0] if dalej else ""))
+                    wynik.append((os.makedev(int(glowne), int(poboczne)), odkoduj_montowanie(pola[3]), odkoduj_montowanie(pola[4]), dalej[0] if dalej else ""))
     except (OSError, ValueError):
         return []
     return wynik
 
 
-def _odczyt_montowan() -> list[tuple[int, str, str]]:
+def odczyt_montowan() -> list[tuple[int, str, str]]:
     """(urządzenie, korzeń w systemie plików, punkt montowania) z /proc/self/mountinfo."""
     return [(dev, korzen, punkt) for dev, korzen, punkt, _ in _odczyt_montowan_z_typem()]
+
+
+_odczyt_montowan = odczyt_montowan  # dawna nazwa prywatna: używają jej moduły spoza domeny (alias do fali 3)
 
 
 def _montowanie_sciezki(rzeczywisty: str, urzadzenie: int, montowania: list[tuple[int, str, str]]) -> tuple[int, str, str] | None:
@@ -445,7 +452,7 @@ def katalog_przez_montowanie_kosza(stos: contextlib.ExitStack, katalog: Katalog,
     `/proc/self/mountinfo` (`_na_systemie_plikow`, `wspolne_montowanie`), a otwarty katalog musi mieć tę samą tożsamość i montowanie kosza."""
     st = os.fstat(katalog.fd)
     montowanie_katalogu = sciezki.id_montowania(katalog.fd)
-    montowania = _odczyt_montowan()
+    montowania = odczyt_montowan()
     for sciezka_kosza in katalogi_koszy:
         try:
             kosz = sciezki.otworz_katalog(stos, sciezka_kosza)
@@ -499,7 +506,7 @@ def sciezki_jednego_montowania(zrodlo: str, katalog_docelowy: str, nazwa: str) -
     Przeniesienie między dwoma montowaniami wiązanymi jednego dysku (np. /danaco-trash i /danaco-projects na danaco-server)
     kończy się błędem EXDEV, choć dane leżą na jednym dysku; przez montowanie obejmujące oba miejsca da się je przenieść
     zwykłym przemianowaniem, bez kopiowania."""
-    montowania = _odczyt_montowan()
+    montowania = odczyt_montowan()
     try:
         katalog_zrodla = os.path.realpath(os.path.dirname(zrodlo))
         katalog_celu = os.path.realpath(katalog_docelowy)
@@ -536,7 +543,7 @@ def przemianuj_przez_wspolne_montowanie(katalog_zrodla: str, nazwa_zrodla: str, 
     urzadzenie = st_zrodla.st_dev
     if st_celu.st_dev != urzadzenie:
         return False
-    montowania = _odczyt_montowan()
+    montowania = odczyt_montowan()
     w_zrodle = _na_systemie_plikow(os.path.realpath(katalog_zrodla), urzadzenie, montowania)
     w_celu = _na_systemie_plikow(os.path.realpath(katalog_celu), urzadzenie, montowania)
     if w_zrodle is None or w_celu is None:
@@ -757,12 +764,12 @@ def _niezamontowany_punkt(katalog: str) -> str | None:
         wiersze = PLIK_FSTAB.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None
-    zamontowane = {punkt for _, _, punkt in _odczyt_montowan()}
+    zamontowane = {punkt for _, _, punkt in odczyt_montowan()}
     for wiersz in wiersze:
         pola = wiersz.split("#", 1)[0].split()
         if len(pola) < 2 or not pola[1].startswith("/") or pola[1] == "/":
             continue
-        punkt = os.path.normpath(_odkoduj_montowanie(pola[1]))
+        punkt = os.path.normpath(odkoduj_montowanie(pola[1]))
         if punkt not in zamontowane and (katalog == punkt or katalog.startswith(punkt + "/")):
             return punkt
     return None

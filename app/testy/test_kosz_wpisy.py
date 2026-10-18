@@ -483,7 +483,7 @@ class TestInnegoSystemuPlikow(PodstawaKosza):
     def test_ten_sam_system_plikow_na_prawdziwych_katalogach(self) -> None:
         wpis = self.wpis(self.zrodlo, "plik.txt")
         montowania = [(os.stat(self.katalog).st_dev, "/", str(self.katalog.parent))]
-        with mock.patch.object(kosz_wpisy, "_odczyt_montowan", return_value=montowania):
+        with mock.patch.object(kosz_wpisy, "odczyt_montowan", return_value=montowania):
             pary = kosz_wpisy.sciezki_jednego_montowania(str(wpis), str(self.zrodlo), "plik.txt")
         self.assertEqual(pary, (str(wpis), str(self.zrodlo / "plik.txt")))
 

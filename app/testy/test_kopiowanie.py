@@ -219,7 +219,7 @@ class TestPrzenoszenia(PodstawaKopiowania):
 
     def test_punkt_montowania_nie_jest_przenoszony(self) -> None:
         punkt = self.k + "/zrodlo/katalog"
-        with mock.patch.object(k, "_odczyt_montowan", return_value=[(1, "/", punkt)]):
+        with mock.patch.object(k, "odczyt_montowan", return_value=[(1, "/", punkt)]):
             self.assertEqual(self.kod(self.przenies, punkt, self.k + "/cel"), "punkt-montowania")
         self.assertEqual((os.listdir(self.cel), (self.zrodlo / "katalog" / "glebiej" / "a.txt").exists()), ([], True))
 
@@ -669,7 +669,7 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
         montowania = [(self.urzadzenie, "/", self.k), (self.urzadzenie, "/korzen", str(korzen)), (self.urzadzenie, "/cel", str(self.cel))]
         with mock.patch("danaco_diagnostic.kosz_wpisy._korzen_systemu_plikow", return_value=str(korzen)), \
                 mock.patch("danaco_diagnostic.kosz_wpisy.przemianuj_bez_nadpisania", exdev_za_pierwszym_razem), \
-                mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan", return_value=montowania):
+                mock.patch("danaco_diagnostic.kosz_wpisy.odczyt_montowan", return_value=montowania):
             self.kopiuj(self.k + "/zrodlo/katalog", self.k + "/cel")
         self.assertEqual(len(proby), 2)
         self.assertTrue((self.cel / "katalog" / "glebiej" / "a.txt").exists())
@@ -680,7 +680,7 @@ class TestMiejscaKataloguRoboczego(PodstawaKopiowania):
             raise OSError(errno.EXDEV, "Invalid cross-device link", cel)
 
         with mock.patch("danaco_diagnostic.kosz_wpisy.przemianuj_bez_nadpisania", zawsze_exdev), \
-                mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan", return_value=[]):
+                mock.patch("danaco_diagnostic.kosz_wpisy.odczyt_montowan", return_value=[]):
             self.assertEqual(self.kod(self.kopiuj, self.k + "/zrodlo/plik.txt", self.k + "/cel"), "blad-systemu")
         self.assertEqual((os.listdir(self.cel), self.tymczasowe(), self.robocze.exists()), ([], [], False))
 
@@ -712,7 +712,7 @@ class TestWspolnegoMontowania(PodstawaKopiowania):
             self.addCleanup(zalozenie.stop)
 
     def przenies_z_montowaniami(self, montowania, **reszta):
-        with mock.patch("danaco_diagnostic.kosz_wpisy._odczyt_montowan", return_value=montowania), mock.patch.object(k, "_usun_na_stale") as usun:
+        with mock.patch("danaco_diagnostic.kosz_wpisy.odczyt_montowan", return_value=montowania), mock.patch.object(k, "_usun_na_stale") as usun:
             wynik = self.przenies(self.k + "/zrodlo/katalog", self.k + "/cel", **reszta)
         return wynik, usun
 
