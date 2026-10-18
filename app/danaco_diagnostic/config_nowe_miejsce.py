@@ -4,7 +4,7 @@ Miejsce założone z szablonu jest od razu samodzielne (bez dziedziczenia). Zmia
 `polityka.json`, gdy szablon go ma) z polami wymaganymi przez schemat uzupełnionymi z okna (nazwa, serwery, konto, wersja, terytorium, pamięć), własny plik
 podstawy instrukcji w `danaco-system-prompt-config/<projekt>/<miejsce>/instrukcja.md` (do uzupełnienia w oknie „Instrukcja”), agentów szablonu oraz README
 katalogów według standardu katalogów (nowy projekt dostaje README, istniejący — dopisany wiersz wykazu). Poprawność całości sprawdza złożenie kandydata przed zapisem.
-Usuwania i cofania założenia miejsca ten moduł nie obejmuje (D-80, D-120).
+Usuwania i cofania założenia miejsca ten moduł nie obejmuje: usunięcie plików miejsca wymaga osobnej zgody właściciela.
 """
 
 import pwd

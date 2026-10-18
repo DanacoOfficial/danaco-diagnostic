@@ -276,9 +276,9 @@ def _wynik(u: Ustawienia, rodzaj: str, identyfikator: str, zatwierdzenie: dict[s
     elif rodzaj == "podagenci":
         komunikat += ". Serwer MCP danaco-agents czyta ją przy każdym uruchomieniu podagenta, więc działa od razu na tym serwerze."
     elif rodzaj == "limits":
-        komunikat += ". Silnik czyta limity przy starcie sesji, więc nowe wartości dostanie następna sesja."
+        komunikat += ". Hook limitów pracy czyta limity przy starcie sesji, więc nowe wartości dostanie następna sesja."
     elif rodzaj == "hook-rules":
-        komunikat += ". Silnik reguł czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
+        komunikat += ". Program reguł hooków (hook_rules.py) czyta plik przy każdym zdarzeniu, więc zmiana działa od następnego zdarzenia na tym serwerze."
     elif rodzaj == config_zmienne_danaco.RODZAJ:
         komunikat += ". Programy Code CLI czytają zmienne przy każdym uruchomieniu, a skutki w systemie (jednostki, ponowne uruchomienia z pola „wykonanie”) wykonuje danaco-code-cli apply-variables."
     elif rodzaj == "dostepy":
@@ -315,7 +315,7 @@ def zapisz(k: Kontekst, u: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
 
 
 def _po_zapisie(k: Kontekst, u: Ustawienia, rodzaj: str, wynik: dict[str, Any]) -> dict[str, Any]:
-    """Zmienne Danaco (decyzja Danaco Official 17.10.2026: skutek wykonuje się sam, od razu na obu serwerach): po zatwierdzeniu i publikacji krok
+    """Zmienne Danaco (skutek wykonuje się sam, od razu na obu serwerach): po zatwierdzeniu i publikacji krok
     `zastosuj-zmienne-danaco` rusza bez osobnego kliknięcia — najpierw ten serwer, potem drugi kanałem panelu. Wynik każdego serwera trafia do okna
     (`wiersze`, `szczegoly.zastosowanie`), nieudany — do alarmu, a krok „następny” zostaje tylko dla serwerów, na których się nie udało."""
     if rodzaj != config_zmienne_danaco.RODZAJ:

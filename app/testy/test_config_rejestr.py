@@ -61,7 +61,7 @@ class TestWczytania(PodstawaRejestru):
 class TestWyjatkow(PodstawaRejestru):
     def test_wyjatki_z_pliku_i_z_pola_miejsca(self) -> None:
         zapisz_json(self.korzen / "danaco-code-cli-config" / "wyjatki.json", [
-            {"nazwa": "Nexus 2.0", "rodzaj": "silnik", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/x/danaco-nexus-2.0/*"]},
+            {"nazwa": "Nexus 2.0", "rodzaj": "program", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/x/danaco-nexus-2.0/*"]},
             {"nazwa": "wadliwy"},
             "tekst",
         ])

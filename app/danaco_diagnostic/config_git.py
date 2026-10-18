@@ -43,7 +43,7 @@ WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)(-
 UKLAD_NOWY = "nowy"
 UKLAD_DAWNY = "dawny"
 # Układ kont: konfiguracja konta w `danaco-users-config/<konto>-config/` (te same pliki co układ nowy); identyfikator miejsca `projekt/miejsce`
-# podaje pole `miejsce` w `profile.json`. Katalog kont jest wspólną ścieżką repozytorium (D-56: do ustawień w następnej iteracji).
+# podaje pole `miejsce` w `profile.json`. Nazwa katalogu kont jest stałą modułu (do ustawień w następnej iteracji, bo nowe pole ustawień zmienia kontrakt).
 KATALOG_KONT = "danaco-users-config"
 # Wzorzec ścieżek gita (bez `:(glob)`, więc `*` obejmuje też `/`): pliki kont razem z podkatalogami zastosowań i źródeł.
 WZORZEC_HISTORII_KONT = f"{KATALOG_KONT}/danaco-*-config/*"
@@ -275,7 +275,7 @@ def opis_zmian_roboczych(wiersze: list[str]) -> str:
 def sprawdz_stan_repozytorium(u: Ustawienia, sciezka_miejsca: str, sciezki: list[str] | None = None) -> None:
     """Odmowa, gdy repozytorium nie nadaje się do zapisu: inna gałąź, trwająca operacja albo ręczne zmiany w plikach, które zapis zmienia.
     W nowym układzie sprawdza tylko dziewięć plików miejsca (README i dodatkowe pliki nie blokują zapisu); `sciezki` zastępuje to listą ścieżek
-    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala (D-48, D-82)."""
+    zakresu zmiany (instrukcje, polityka serwera, nowe miejsce). Komunikaty nie odsyłają do terminala: właściciel pracuje w panelu."""
     korzen = u.danaco_config.korzen
     if not (korzen / ".git").exists():
         raise BladAkcji("cel-niedozwolony", f"{korzen} nie jest repozytorium konfiguracji.")

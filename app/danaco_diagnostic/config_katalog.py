@@ -65,7 +65,8 @@ def _pole(pole: str, etykieta: str, opis: str, typ: str, **reszta: Any) -> dict[
     return {"pole": pole, "etykieta": etykieta, "opis": opis, "typ": typ, **reszta}
 
 
-# Opis pól pliku miejsca (docs/konfiguracja-code-cli.md, rozdz. 7). `zrodlo` wskazuje listę z `opcje` katalogu zwracanego przez `zbuduj`.
+# Opis pól pliku miejsca (schemat: `dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`). `zrodlo` wskazuje listę z `opcje` katalogu
+# zwracanego przez `zbuduj`.
 SCHEMAT: tuple[dict[str, Any], ...] = (
     _pole("nazwa", "Nazwa", "Nazwa miejsca wyświetlana na ekranie.", "tekst", maks=MAKS_NAZWY),
     _pole("opis", "Opis", "Do czego służy miejsce; widzi go tylko właściciel.", "tekst", maks=MAKS_OPISU, wielowierszowy=True, uklady=UKLAD_NOWY_POLA),
@@ -265,15 +266,15 @@ BEZ_PLIKU = "-"
 SCIEZKA_CALEGO_PLIKU = "(cały plik)"
 TYPY_CODE_CLI = ("logiczny", "wybor", "liczba", "tekst", "json")
 # Wartość `ustawia_silnik` pola `decyzja` (i pola `domyslna_silnika` pozycji) to klucze danych katalogu `opcje/code-cli.json` w repozytorium konfiguracji;
-# ich nazwy zmienia etap konfiguracji Code CLI planu zmiany nazw, więc program czyta je w dotychczasowym brzmieniu.
+# ich nazwy zmieni dopiero zmiana nazw w danych Code CLI, więc program czyta je w dotychczasowym brzmieniu (nazwy cudze, poza słownikiem panelu).
 DECYZJE_UKRYTE = ("nie_dotyczy", "ustawia_silnik")
 # Pozycje katalogu Code CLI, które w panelu są listą wyboru skilli z katalogu `skills/` (pole `lista_wyboru`: `skille` albo `polecenia`).
 KATALOG_SKILLI = "skills"
 LISTY_SKILLI_CODE_CLI = {"pole_profilu:skille": "skille", "pole_profilu:polecenia": "polecenia"}
 MAKS_NAGLOWKA_SKILLA_B = 8192
 MAKS_OPISU_SKILLA = 200
-# Projekt sesji Danaco Official (dawniej „wlasciciel”). Po zmianie nazw F8.1 projekt nazywa się `danaco-official` (jedyny z przedrostkiem
-# `danaco-` w nazwie), katalog configu to `danaco-official-config`, a katalog magazynu `profiles/danaco-official`.
+# Projekt sesji Danaco Official: `danaco-official` (razem z `danaco-too` jedyne projekty z przedrostkiem `danaco-` w nazwie), katalog konfiguracji
+# `danaco-official-config`, katalog magazynu `profiles/danaco-official`.
 PROJEKT_WLASCICIELA = "danaco-official"
 UKLAD_NOWY = "nowy"
 POWOD_DAWNEGO_UKLADU = "To miejsce czeka na przeniesienie do nowego układu, więc na razie można je tylko oglądać."
@@ -338,7 +339,7 @@ def czytaj_katalog_code_cli(repozytorium: Path) -> tuple[list[dict[str, Any]], d
         return [], {}, f"Katalog Code CLI {plik} jest nieczytelny: {blad}."
     if not isinstance(dane, dict) or dane.get("format") != FORMAT_KATALOGU_CODE_CLI or not isinstance(dane.get("pozycje"), list):
         return [], {}, f"Katalog Code CLI {plik} ma nieznany format (oczekiwany format {FORMAT_KATALOGU_CODE_CLI} z listą pozycji)."
-    # Wersja Code CLI katalogu: klucz `cli_version` (nazwa z planu zmiany nazw) albo dotychczasowy `wersja_silnika`.
+    # Wersja Code CLI katalogu: klucz docelowy `cli_version` albo dotychczasowy `wersja_silnika` (nazwa cudza, z danych Code CLI).
     metryka = {k: dane.get(k) for k in ("opis", "miejsca_wlasciciela")}
     metryka["wersja_cli"] = dane.get("cli_version") or dane.get("wersja_silnika")
     # Tytuły grup: obiekt {identyfikator grupy: polski tytuł}; wpisy innego kształtu są pomijane.

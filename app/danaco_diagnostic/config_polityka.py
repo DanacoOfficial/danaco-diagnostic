@@ -26,7 +26,7 @@ from .ustawienia import Ustawienia
 from .uwierzytelnianie import BladAkcji
 
 KLUCZE_EDYTOWALNE = ("env", "language", "claudeMdExcludes", "hooks")
-# Nazwy programów hooków w `/usr/local/sbin`; `danaco-straze-hook` to dotychczasowa nazwa hooka polityki (guard), którą zmienia dopiero etap hooków planu zmiany nazw.
+# Nazwy programów hooków w `/usr/local/sbin`; `danaco-straze-hook` to dotychczasowa nazwa hooka polityki (guard), która obowiązuje do zmiany nazw hooków.
 CHRONIONE_DOMYSLNE = (
     "danaco-straze-hook", "danaco-praca-hook", "danaco-sesja-hook", "danaco-jezyk-hook", "danaco-secrets-hook", "danaco-po-zapisie-hook",
     "danaco-programs-hook", "danaco-jednokrotne-testy-hook",

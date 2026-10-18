@@ -8,7 +8,7 @@ oraz pola maszynowe: `wykonanie` (`brak`, `restart:<jednostka>`, `apply`), `zakl
 i `sprawdzenie` (`systemd-analyze calendar`). Zasady wydań mają wartości jako klucze najwyższego poziomu `zasady-wydan.json`, a opis dla panelu w `opisy_zmiennych` tego pliku.
 Panel zmienia wyłącznie wartości istniejących zmiennych (nowych nie zakłada, bo bez obsługi w programie nic by nie zmieniły) i sprawdza typ, zakres i wartości dozwolone.
 Zapis idzie wspólnym potokiem `zapisz-zasob-konfiguracji` (rodzaj `zmienne-danaco`): podgląd „było → będzie”, okno skutków, commit, publikacja, a zaraz potem —
-bez osobnego kliknięcia (decyzja Danaco Official 17.10.2026) — krok `zastosuj-zmienne-danaco` na obu serwerach: pobranie zmiany i `danaco-code-cli apply-variables`,
+bez osobnego kliknięcia — krok `zastosuj-zmienne-danaco` na obu serwerach: pobranie zmiany i `danaco-code-cli apply-variables`,
 które wykonuje skutki (`apply`) i ponownie uruchamia jednostki z pola `wykonanie` (`restart:`). Wynik każdego serwera jest w oknie, a błąd — alarmem.
 """
 
@@ -49,10 +49,10 @@ SPRAWDZENIE_KALENDARZA = "systemd-analyze calendar"
 # Kolejność zakładek okna; zakładki spoza listy idą za nimi alfabetycznie.
 ZAKLADKI = ("Code CLI / Wersje", "Code CLI / Proxy kont modelu", "Code CLI / Sesje", "Code CLI / Usługi", "Code CLI / Miejsca", "Code CLI / Limity czasu",
             "Code CLI / Inne")
-# Dawne klucze zasad wydań (do 17.10.2026): czytane, gdy pliku nie przepisano jeszcze na nowe klucze; zapis panelu je usuwa.
+# Dawne klucze zasad wydań (sprzed przejścia na nazwy zmiennych): czytane, gdy pliku nie przepisano jeszcze na nowe klucze; zapis panelu je usuwa.
 DAWNE_KLUCZE_ZASAD = {"karencja_przedsionka_min": "DANACO_CODE_CLI_STAGING_GRACE_MINUTES", "produkcja_po_zaliczonym_tescie": "DANACO_CODE_CLI_PRODUCTION_AFTER_PASSED_TEST",
                       "punkt_przywracania": "DANACO_CODE_CLI_ROLLBACK_POINT"}
-# Opisy zasad wydań na wypadek pliku bez `opisy_zmiennych` (danaco-config sprzed 17.10.2026); źródłem jest plik zasad.
+# Opisy zasad wydań na wypadek pliku bez `opisy_zmiennych` (dawny układ pliku zasad); źródłem jest plik zasad.
 OPISY_ZASAD = {
     "DANACO_CODE_CLI_STAGING_GRACE_MINUTES": {"domyslna": 0, "typ": "liczba", "program": "danaco-code-cli", "zakres": [0, 10080],
                                               "opis": "Ile minut wersja musi być przypięta do etapu staging, zanim wolno ją przypiąć do produkcji.",

@@ -170,7 +170,7 @@ def zloz_kandydata(k: Kontekst, u: Ustawienia, projekt: str, miejsce: str, pliki
 def brakujace_zrodla(k: Kontekst, u: Ustawienia, repozytorium_kopii: Path, identyfikator: str) -> dict[str, str]:
     """Pliki, których źródła konta (`<konto>-config/sources/`) nie mają albo mają w innej treści niż `danaco-config`, a składanie po zmianie
     będzie czytać (skill, serwer MCP, blok, zasady serwera): ścieżka względem `sources/` → treść z `danaco-config`. Kopie inne niż wzór są
-    odświeżane, żeby zmiana pliku wspólnego (np. bloku instrukcji) dotarła do sesji konta (decyzja Danaco Official 17.10.2026)."""
+    odświeżane, żeby zmiana pliku wspólnego (np. bloku instrukcji) dotarła do sesji konta."""
     argv = [str(u.danaco_config.program), "--server", u.serwer, "--repository", str(repozytorium_kopii), "account-sources", identyfikator, "--check"]
     try:
         kod, wyjscie = uruchom_polaczone(k, argv, LIMIT_SKLADANIA_S)

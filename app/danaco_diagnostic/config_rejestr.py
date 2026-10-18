@@ -7,9 +7,9 @@ zarządzaną miejsca; schemat w `dokumentacja/danaco-code-cli-config/schemat-kon
 miejsce jest w obu układach (okres przenoszenia), obowiązuje nowy.
 
 Źródła są te same, które wypisują `danaco-code-cli command` (pliki `profile.json`, `tresc/*.md`,
-`odcisk.json`, `polecenie.json` w magazynie serwera); moduł czyta je wprost, bez uruchamiania polecenia, bo format jest umową
-opisaną w `danaco-code-cli-config/docs/konfiguracja-code-cli.md` (rozdz. 7 i 8), a odczyt nie wymaga ścieżek wykonywalnych.
-Nic tu nie zapisuje do repozytorium ani do magazynu.
+`odcisk.json`, `polecenie.json` w magazynie serwera); moduł czyta je wprost, bez uruchamiania polecenia, bo układ tych plików jest umową między
+składaniem a panelem (`dokumentacja/danaco-code-cli-config/schemat-konfiguracji-miejsca.md`, `schemat-drzewa-konfiguracji.md`), a odczyt nie wymaga
+uruchamiania programu. Nic tu nie zapisuje do repozytorium ani do magazynu.
 """
 
 import contextlib
@@ -278,8 +278,8 @@ PLIK_REJESTRU_MCP = "servers.tsv"
 
 
 def katalog_mcp(u: Ustawienia) -> Path:
-    """Katalog serwerów MCP w repozytorium konfiguracji: nowa nazwa `danaco-mcp-programs-config` (D-21) albo, do czasu zmiany nazwy, dotychczasowy
-    `danaco-mcp-config`; nazwa nie jest wpisana na stałe w kodzie panelu."""
+    """Katalog serwerów MCP w repozytorium konfiguracji: nazwa docelowa `danaco-mcp-programs-config` albo, dopóki katalogu nie przemianowano,
+    dotychczasowa `danaco-mcp-config`; panel sprawdza, który istnieje, zamiast zakładać jedną nazwę."""
     for nazwa in ("danaco-mcp-programs-config", "danaco-mcp-config"):
         if (u.danaco_config.korzen / nazwa).is_dir():
             return u.danaco_config.korzen / nazwa

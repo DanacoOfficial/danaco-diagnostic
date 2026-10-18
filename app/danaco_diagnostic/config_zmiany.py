@@ -340,7 +340,7 @@ def sprawdz_hooki(zdarzenie: str, lista: Any) -> list[dict[str, Any]]:
             raise _zle(f"Reakcja {numer} na zdarzenie „{zdarzenie}” może mieć tylko pola: {', '.join(KLUCZE_HOOKA)}.")
         matcher, polecenie, limit = wpis.get("matcher", ""), wpis.get("polecenie"), wpis.get("limit_s")
         if not isinstance(matcher, str) or len(matcher) > 500:
-            raise _zle(f"Reakcja {numer} na zdarzenie „{zdarzenie}”: pole matcher (kiedy ma się uruchomić) to tekst do 500 znaków.")
+            raise _zle(f"Reakcja {numer} na zdarzenie „{zdarzenie}”: warunek dopasowania (`matcher`, kiedy reakcja ma się uruchomić) to tekst do 500 znaków.")
         czesci = polecenie.split() if isinstance(polecenie, str) else []
         if not czesci or not PROGRAM_HOOKA.match(czesci[0]) or ".." in polecenie or not all(ARGUMENT_HOOKA.match(a) for a in czesci[1:]):
             raise _odmowa(
