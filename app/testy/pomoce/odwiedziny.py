@@ -13,7 +13,7 @@ from danaco_diagnostic.odwiedziny_zbieranie import Zbieracz
 from danaco_diagnostic.ustawienia import Odwiedziny
 
 from . import mmdb_probny
-from .podstawa import FalszywyZegar, PrzypadekZKatalogiem
+from ..podstawa import FalszywyZegar, PrzypadekZKatalogiem
 
 CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 CHROME_TELEFON = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
