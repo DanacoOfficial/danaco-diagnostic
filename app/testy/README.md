@@ -71,10 +71,10 @@ standardową Pythona wymaga tego, co w tabeli; test, któremu czegoś brakuje, k
 | `test_ochrona_aliasow.py` | ochrona katalogów i kosza po obiekcie: aliasy (drugi punkt montowania, dowiązania, prawdziwe montowanie wiązane w przestrzeni `unshare -Urm`), brak wyścigu między sprawdzeniem a operacją | administrator | tak |
 | `test_serwer_naprawczy.py` | serwer naprawczy: pliki startowe wszystkich serwerów (jeden `serwer_akcji`, moduł hasła tylko na nim, pełna lista sąsiadów zgodna z danaco-nexus), dostępność napraw z plikiem startowym danaco-server, naprawa własnego serwera lokalnie i innego serwera poleceniem podpisanym (dwie usługi na localhost), opcja `--serwer-akcji` instalatora w trybie próbnym | administrator | tak |
 | `test_instalator_uklad.py` | układ danaco-services w instalatorze (tryb próbny `--korzen`; wymaga programu `rsync`, bez niego pominięty): dziennik akcji w katalogu dzienników, przeniesienie dawnego układu z danymi i dziennikiem (ponawialne, odwracalne tą samą opcją `--wyjscie`, bez nadpisywania, z istniejącym szkieletem nowego katalogu), odinstalowanie, pliki startowe serwerów | administrator | tak |
-| `test_orders.py` | Centrum zleceń (F-B3): odczyt agentów, zleceń i spraw na atrapie katalogów stanu, przebieg z redakcją sekretów, wywołania programu agentów (`background_agents`) przez systemd-run (atrapa), nadzór i alarmy, akcje (w tym równoległe zatrzymanie) oraz zgodność komponentu | administrator | tak |
+| `test_orders.py` | Centrum zleceń: odczyt agentów, zleceń i spraw na atrapie katalogów stanu, przebieg z redakcją sekretów, wywołania programu agentów (`background_agents`) przez systemd-run (atrapa), nadzór i alarmy, akcje (w tym równoległe zatrzymanie) oraz zgodność komponentu | administrator | tak |
 | `test_konto_probne.py` | konto próbne panelu (decyzja 28): rola „dowody” — odmowa na usłudze z gniazdem Caddy albo adresem publicznym, 24 h bez przedłużania, tylko adres wydania, bez zapisu przy restarcie, trasy dozwolone i 403 dla plików, akcji, terminala, asystenta i zarządzania, klucz poza dziennikiem | administrator | tak |
-| `test_releases.py` | wydania z panelu (F-B4): stan, kontrola, podgląd, zrzuty, postęp, uruchamianie przez systemd-run (atrapa), opakowanie zadania, akcje oraz polecenia `prepare`, `install-version`, `memory-check`, `push` narzędzia wydań | administrator | tak |
-| `test_costs.py` | koszty i limity (F-B5): cennik, deduplikacja po `message.id`, agregacja przyrostowa, pamięć, konta modelu, progi 80 % / 100 %, alarmy i formularz limitów ze schematu | administrator | tak |
+| `test_releases.py` | wydania z panelu: stan, kontrola, podgląd, zrzuty, postęp, uruchamianie przez systemd-run (atrapa), opakowanie zadania, akcje oraz polecenia `prepare`, `install-version`, `memory-check`, `push` narzędzia wydań | administrator | tak |
+| `test_costs.py` | koszty i limity: cennik, deduplikacja po `message.id`, agregacja przyrostowa, pamięć, konta modelu, progi 80 % / 100 %, alarmy i formularz limitów ze schematu | administrator | tak |
 | `test_wydanie_ustawienia.py` | przycinanie żywych ustawień przed cofnięciem wydania (pola nieznane starszej wersji, także zagnieżdżone) | administrator | tak |
 | `test_wydanie_walidator.py` | walidator interfejsu w narzędziu wydań: kod wyjścia, rewizja bazowa z rejestru, brak walidatora i brak wersji produkcji blokują wydanie | administrator | tak |
 | `test_wydanie_zdalne.py` | narzędzie wydań na serwerze innym niż danaco-nexus: testy i staging przez SSH na serwerze testów, kopia kodu w `$TMPDIR` i jej usunięcie, zrzuty ekranu z powrotem, katalog projektu z nazwy serwera | administrator | tak |
@@ -172,7 +172,7 @@ standardową Pythona wymaga tego, co w tabeli; test, któremu czegoś brakuje, k
 | `test_odwiedziny_zapytania.py` | testy: odwiedziny zapytania | administrator | tak |
 | `test_odwiedziny_zbieranie.py` | testy: odwiedziny zbieranie | administrator | tak |
 | `test_opisy_uslug.py` | testy: opisy uslug | administrator | tak |
-| `test_pakiety_na_zadanie.py` | F-B6: jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu. | administrator | tak |
+| `test_pakiety_na_zadanie.py` | jeden mechanizm pakietów (`GET /api/pakiet`), Danaco Config poza stroną główną, jedna kopia każdego modułu. | administrator | tak |
 | `test_pamiec_procesu.py` | zwracanie nieużywanej pamięci systemowi (`pamiec_procesu`: ustawienie progu aren `malloc` i `malloc_trim`): brak biblioteki C nie psuje usługi, wywołania trafiają do podstawionej biblioteki, prawdziwa glibc przyjmuje ustawienie i oddaje pamięć po zwolnieniu dużych bloków | administrator | tak |
 | `test_poczta_serwerow.py` | testy: poczta serwerow | administrator | tak |
 | `test_pomiar.py` | Skrypt pomiaru czasu na stronie: zobowiązania prywatności sprawdzane na tekście skryptu, bez przeglądarki. | administrator | tak |
@@ -182,7 +182,7 @@ standardową Pythona wymaga tego, co w tabeli; test, któremu czegoś brakuje, k
 | `test_powiadomienia_push.py` | Strona odbiorcy: klucze, które przeglądarka wysyła w subskrypcji, i odszyfrowanie tego, co przyszło z usługi push. | administrator | tak |
 | `test_procesy.py` | testy: procesy | administrator | tak |
 | `test_punkty_kopii.py` | testy: punkty kopii | administrator | tak |
-| `test_rownolegle.py` | testy: rownolegle | administrator | tak |
+| `test_rownolegle.py` | podział testów przeglądarkowych na procesy (`procesy_przegladarki`: wolny serwer uruchamia grupy według wolnych wątków, obciążony zostaje przy minimum, nigdy więcej procesów niż grup) oraz wykaz `PROCESY_PRZEGLADARKI` (klucze wskazują istniejące pliki, każdy plik ze scenariuszami z kolejki ma wpis, grupy odpowiadają wykazowi) | administrator | tak |
 | `test_sasiedzi.py` | Udaje `ssh -N` z gniazdem sterującym: zakłada plik gniazda (chyba że `tworzy_gniazdo` = False — połączenie wciąż się zestawia) i działa do terminate(); ustawienie `kod` udaje samoistne zerwanie połączenia. Zamiast prawdziwego gniazda Unix jest zwykły plik, bo ścieżka katalogu tymczasowego testu … | administrator | tak |
 | `test_service_worker.py` | Skrypt service workera aplikacji (push, kliknięcie w powiadomienie, strona braku połączenia) w Node.js, bez przeglądarki. | administrator | tak |
 | `test_serwer.py` | serwer HTTP usługi na atrapach monitora stron, sąsiadów i usługi: trasy GET (zdrowie, stan, strona, dziennik akcji, historia napraw), nagłówki CORS i preflight, żądania POST (logowanie, sesje, blokada po pięciu złych hasłach), ruch przez Caddy (adres klienta, trasy między serwerami, klucz dostępu), polecenia wewnętrzne podpisane, proxy, dodawanie serwera, kosz, pliki, kontrola składni, zadania i odczyty zarządzania w API, gniazdo uniksowe dla Caddy oraz pliki aplikacji i powiadomienia | administrator | tak |
@@ -202,6 +202,7 @@ standardową Pythona wymaga tego, co w tabeli; test, któremu czegoś brakuje, k
 | `test_uprawnienia.py` | testy: uprawnienia | administrator | tak |
 | `test_uprawnienia_api.py` | testy: uprawnienia api | administrator | tak |
 | `test_uprawnienia_bezpieczenstwo.py` | testy: uprawnienia bezpieczenstwo | administrator | tak |
+| `test_uprawnienia_uslugi.py` | uprawnienie do zmiany właściciela pliku (`rdzen/uprawnienia_uslugi.py`): root zawsze, konto usługi z `CAP_CHOWN` w zbiorze efektywnym tak, bez niego nie, nieczytelny status to brak uprawnienia, odczyt `/proc/self/status` bez argumentu (podstawiony) | administrator | tak |
 | `test_usluga.py` | Dwie usługi na localhost jako danaco-nexus i danaco-server: odpytywanie stanu i polecenia podpisane po HTTP. | administrator | tak |
 | `test_usluga_probna.py` | Usługa próbna testu e2e: asystent ma uruchamiać testowany kod, a nie program zainstalowany na produkcji. | administrator | tak |
 | `test_uslugi.py` | Usługi z plikiem włączonym lub wyłączonym, których `list-units --all` nie zwraca, bo systemd ich nie trzyma w pamięci. | administrator | tak |
