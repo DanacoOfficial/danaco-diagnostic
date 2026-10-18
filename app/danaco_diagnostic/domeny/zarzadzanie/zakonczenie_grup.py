@@ -14,11 +14,11 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import porzadek, procesy
-from .pliki import zapisz_atomowo
-from .kontekst import Kontekst, bajty_tekst, czas_trwania, liczba_z_nazwa
-from .procesy import Proces
-from .uwierzytelnianie import BladAkcji
+from ... import porzadek, procesy
+from ...pliki import zapisz_atomowo
+from ...kontekst import Kontekst, bajty_tekst, czas_trwania, liczba_z_nazwa
+from ...procesy import Proces
+from ...uwierzytelnianie import BladAkcji
 
 CZAS_PROSBY_S = 10.0
 CZAS_SILY_S = 5.0
