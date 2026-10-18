@@ -15,18 +15,18 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import adresy_wlasciciela as modul_adresow
-from . import odwiedziny_zapytania as zapytania
-from .dziennik import dziennik
+from ... import adresy_wlasciciela as modul_adresow
+from . import zapytania
+from ...dziennik import dziennik
 from .geolokalizacja import AktualizacjaGeolokalizacji, Geolokalizacja
-from .kontekst import SRODOWISKO_POLECEN
-from .odwiedziny_baza import Baza, polaczenie_odczytu
-from .odwiedziny_baza import NAZWA_PLIKU as NAZWA_BAZY
-from .odwiedziny_zbieranie import Zbieracz
-from .sasiedzi import ssh_do
+from ...kontekst import SRODOWISKO_POLECEN
+from .baza import Baza, polaczenie_odczytu
+from .baza import NAZWA_PLIKU as NAZWA_BAZY
+from .zbieranie import Zbieracz
+from ...sasiedzi import ssh_do
 from .search_console import Pobieranie, sprawdz_parametry, zestawienie
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 LIMIT_ZDALNY_S = 45

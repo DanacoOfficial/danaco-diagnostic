@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from . import agenci
-from .adresy_wlasciciela import czasy_logowan
+from ...adresy_wlasciciela import czasy_logowan
 from .zrodla_ruchu import ZRODLO_BEZPOSREDNIO
 
 Adres = ipaddress.IPv4Address | ipaddress.IPv6Address

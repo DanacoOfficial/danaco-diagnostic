@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
+from ...dziennik import dziennik
 from .mmdb import BazaMmdb, BladBazy
 
 ADRES_POBIERANIA = "https://download.db-ip.com/free/dbip-{rodzaj}-lite-{miesiac}.mmdb.gz"

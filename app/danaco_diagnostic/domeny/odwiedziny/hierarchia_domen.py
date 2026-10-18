@@ -6,7 +6,7 @@ i zaparkowane. Grupę rozstrzygają kolejno etap dziennika i wzorce testowe, lis
 
 import fnmatch
 
-from .ustawienia import Odwiedziny
+from ...ustawienia import Odwiedziny
 
 GRUPA_WITRYNY = "witryny"
 GRUPA_ALIASY = "aliasy"

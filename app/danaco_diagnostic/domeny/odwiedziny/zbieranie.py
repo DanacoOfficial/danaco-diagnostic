@@ -16,18 +16,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import adresy_wlasciciela as modul_adresow
+from ... import adresy_wlasciciela as modul_adresow
 from . import agenci as modul_agentow
 from . import dzienniki_caddy as dzienniki
-from . import odwiedziny_klasyfikacja as klasyfikacja
+from . import klasyfikacja
 from . import zrodla_ruchu
-from .dziennik import dziennik
+from ...dziennik import dziennik
 from .geolokalizacja import Geolokalizacja
-from .odwiedziny_domeny import grupa_witryny, nadrzedna_witryny
-from .odwiedziny_baza import (
+from .hierarchia_domen import grupa_witryny, nadrzedna_witryny
+from .baza import (
     Baza, dzien_z_czasu, nastepny_dzien, oznacz_do_przeliczenia, poczatek_dnia, przelicz_zalegle, skroc_wal, usun_stare_wizyty,
 )
-from .ustawienia import Odwiedziny
+from ...ustawienia import Odwiedziny
 from .weryfikacja_robotow import Rozwiazywacz, nazwa_w_domenie, rozwiaz_dns, rozwiaz_wiele
 
 PORCJA_ODCZYTU_B = 4 * 1024 * 1024

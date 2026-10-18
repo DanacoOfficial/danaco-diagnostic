@@ -13,9 +13,9 @@ from typing import Any
 
 from . import agenci
 from .kraje import NAZWY_JEZYKOW, NAZWY_KRAJOW, NAZWY_MIAST_POLSKICH, nazwa_kraju, nazwa_miasta
-from .odwiedziny_baza import KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_ROBOTY, KLASA_UZYTKOWNICY, dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
-from .odwiedziny_domeny import GRUPA_ALIASY, GRUPA_TECHNICZNE, GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, GRUPA_ZAPARKOWANE
-from .uwierzytelnianie import BladAkcji
+from .baza import KLASA_LUDZIE, KLASA_NIEPEWNI, KLASA_ROBOTY, KLASA_UZYTKOWNICY, dni_zakresu, dzien_z_czasu, granica_szczegolow, poczatek_dnia
+from .hierarchia_domen import GRUPA_ALIASY, GRUPA_TECHNICZNE, GRUPA_TESTOWE, GRUPA_USLUGI, GRUPA_WITRYNY, GRUPA_ZAPARKOWANE
+from ...uwierzytelnianie import BladAkcji
 
 OKRESY = ("dzis", "wczoraj", "7", "30", "90", "wlasny")
 GRUPY_WIDOKU = ("witryny", "uslugi", "testowe", "techniczne", "zaparkowane", "wszystkie")

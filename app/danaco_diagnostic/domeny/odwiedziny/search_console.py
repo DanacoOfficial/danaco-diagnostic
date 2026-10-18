@@ -21,11 +21,11 @@ from typing import Any
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from .dziennik import dziennik
+from ...dziennik import dziennik
 from .kraje import nazwa_kraju_alfa3
-from .odwiedziny_baza import Baza, dni_zakresu, dzien_z_czasu
-from .ustawienia import SearchConsole
-from .uwierzytelnianie import BladAkcji
+from .baza import Baza, dni_zakresu, dzien_z_czasu
+from ...ustawienia import SearchConsole
+from ...uwierzytelnianie import BladAkcji
 
 ZAKRES = "https://www.googleapis.com/auth/webmasters.readonly"
 ADRES_API = "https://searchconsole.googleapis.com/webmasters/v3"
