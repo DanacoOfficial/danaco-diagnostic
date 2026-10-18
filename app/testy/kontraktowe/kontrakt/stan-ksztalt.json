@@ -1,0 +1,235 @@
+{
+ "stan_zbiorczy": [
+  "adresy_strony",
+  "akcje_mozliwe",
+  "akcje_powod",
+  "kolejnosc",
+  "serwer_akcji",
+  "serwery",
+  "wersja_kontraktu",
+  "wygenerowano",
+  "zrodlo"
+ ],
+ "serwer": {
+  "aktualizacje": {
+   "pola": [
+    "apt",
+    "automatyczne",
+    "dostepne",
+    "liczby",
+    "listy_sprawdzono",
+    "obcieto",
+    "pakiety",
+    "pierwsza_poprawka_od",
+    "restart",
+    "wstrzymane_odczytane",
+    "wstrzymane_recznie",
+    "zadanie",
+    "zmierzono"
+   ]
+  },
+  "alarmy": {
+   "lista": [
+    "cel",
+    "id",
+    "obszar",
+    "od",
+    "poziom",
+    "rada",
+    "tekst"
+   ]
+  },
+  "czas_zbierania_ms": {
+   "typ": "int"
+  },
+  "dyski": {
+   "lista": [
+    "inody_proc",
+    "punkt",
+    "razem_b",
+    "system_plikow",
+    "urzadzenie",
+    "uzycie_proc",
+    "wolne_b"
+   ]
+  },
+  "jadro": {
+   "typ": "str"
+  },
+  "kontenery": {
+   "pola": [
+    "dostepne",
+    "lista",
+    "powod"
+   ]
+  },
+  "kopie": {
+   "pola": [
+    "dostepne",
+    "ostatnia_udana",
+    "punkty",
+    "punkty_odczytane",
+    "sesje",
+    "zadania",
+    "zmierzono"
+   ]
+  },
+  "kosz": {
+   "pola": [
+    "dostepne",
+    "najstarszy",
+    "nastepne_czyszczenie",
+    "rozmiar_b",
+    "sciezka",
+    "wpisy",
+    "zmierzono"
+   ]
+  },
+  "maszyny": {
+   "pola": [
+    "dostepne",
+    "powod",
+    "strefy"
+   ]
+  },
+  "osiagalny": {
+   "typ": "bool"
+  },
+  "pamiec": {
+   "pola": [
+    "dostepne_b",
+    "grupy",
+    "najwieksze",
+    "najwieksze_swap",
+    "oom_od_rozruchu",
+    "podreczna_b",
+    "razem_b",
+    "swap_procesow_b",
+    "swap_razem_b",
+    "swap_uzyte_b",
+    "uzyte_b",
+    "wolne_b",
+    "wymiana_we_na_s",
+    "wymiana_wy_na_s"
+   ]
+  },
+  "procesor": {
+   "pola": [
+    "najwiecej",
+    "obciazenie",
+    "psi",
+    "uzycie_proc",
+    "watki"
+   ]
+  },
+  "procesy": {
+   "pola": [
+    "liczba",
+    "porzadek",
+    "sieroty",
+    "watki",
+    "wiszace",
+    "zapomniane",
+    "zatrzymane",
+    "zombie"
+   ]
+  },
+  "rozruch": {
+   "typ": "str"
+  },
+  "serwer": {
+   "typ": "str"
+  },
+  "sesje": {
+   "pola": [
+    "claude",
+    "katalogi"
+   ]
+  },
+  "siec": {
+   "pola": [
+    "interfejsy",
+    "monitoring_sieci",
+    "sasiedzi",
+    "wireguard"
+   ]
+  },
+  "strony": {
+   "pola": [
+    "adresy_wlasne",
+    "alarmy",
+    "cele",
+    "co_ile_s",
+    "dostepne",
+    "ostrzezenia",
+    "wyniki",
+    "zmierzono"
+   ]
+  },
+  "system": {
+   "typ": "str"
+  },
+  "trend": {
+   "pola": [
+    "krok_s",
+    "punkty"
+   ]
+  },
+  "uslugi": {
+   "lista": [
+    "akcje",
+    "autostart",
+    "blokady",
+    "dodatkowa",
+    "jednostka",
+    "katalog_roboczy",
+    "kod_wyjscia",
+    "niewczytana",
+    "od",
+    "opis",
+    "opis_prosty",
+    "pamiec_b",
+    "pid",
+    "plik_jednostki",
+    "pod_stan",
+    "projekt",
+    "restart_dozwolony",
+    "restart_polityka",
+    "restarty",
+    "sciezka_jednostki",
+    "stan",
+    "sygnal",
+    "typ",
+    "uruchomiono",
+    "uwaga",
+    "waznosc",
+    "wlasna",
+    "wynik",
+    "wyzwalacze",
+    "zakonczono",
+    "zamaskowana"
+   ]
+  },
+  "wersja_programu": {
+   "typ": "str"
+  },
+  "zadania": {
+   "pola": [
+    "dostepne",
+    "lista",
+    "z_bledem",
+    "zalegle",
+    "zmierzono"
+   ]
+  },
+  "zdrowie_dyskow": {
+   "pola": [
+    "dyski",
+    "macierze"
+   ]
+  },
+  "zebrano": {
+   "typ": "str"
+  }
+ }
+}
