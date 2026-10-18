@@ -1,38 +1,32 @@
-# app/testy/architektura
+# `testy/architektura/` — testy architektury programu
 
 ## Cel
-Testy architektury programu: pilnują reguł z projektu docelowego (`docs/audyt-2026-10-18/P0-projekt-architektury.md`, rozdz. B):
-kierunku importów między warstwami, braku nowych cykli, rozmiaru modułów, słownictwa (polskie nazwy, bez słów zakazanych),
-liczby szerokich `except`, zapisu plików wyłącznie przez `rdzen/pliki.py`, układu README każdego katalogu i aliasów
-tożsamościowych po przeniesieniach. Większość testów to zapadki: stan z początku fali 1 jest zamrożony w plikach JSON obok
-testu i nie może rosnąć; maleć może bez zmiany pliku (opróżnienie list to zadanie fal 2–3).
+Pilnują reguł z projektu docelowego: kierunku importów między warstwami i domenami, braku nowych cykli, rozmiaru modułów, słownictwa (polskie
+nazwy, bez słów zakazanych), liczby szerokich `except`, zapisu plików wyłącznie przez `rdzen/pliki.py`, układu README każdego katalogu, aliasów
+zgodności po przeniesieniach oraz czystości lintera. Większość to zapadki: stan z początku fali 1 jest zamrożony w stałych na początku testu
+i nie może rosnąć; maleć może bez zmiany pliku (opróżnianie list to zadanie kolejnych fal). Graf importów liczy
+`narzedzia/architektura/graf_importow.py`; testy ładują go po ścieżce i pomijają się, gdy kodu uruchomiono poza repozytorium.
 
 ## Kto korzysta
-`cd app && /usr/bin/python3 -m unittest testy.architektura -q` (także `testy.rownolegle jednostkowe` i narzędzie wydań przez
-testy jednostkowe); wykonawcy pakietów naprawy przed scaleniem gałęzi.
+`cd app && /usr/bin/python3 -m unittest discover -s testy/architektura -t . -q` (pakiet ma wspólny `__init__.py` bez `load_tests`, więc samo
+`python3 -m unittest testy.architektura` nie znajdzie testów), pełny zestaw `testy/rownolegle.py` oraz wykonawcy pakietów prac przed scaleniem gałęzi.
+Po scaleniu fali właściciel pakietu rdzeniowego odświeża listy: `python3 narzedzia/architektura/graf_importow.py --json`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | oznacza katalog jako pakiet testów | administrator | tak |
-| `test_ruff.py` | `ruff check app` bez nowych błędów (bez `ruff` w `PATH` pominięty) | administrator | tak |
-| `ruff-znane.json` | zamrożone błędy ruff w cudzych plikach fali 1 (po scaleniu fali 1 pusty) | administrator | tak |
-| `test_warstwy.py` | graf importów z AST po podpakietach; import tylko „w dół” według macierzy warstw B.1 | administrator | tak |
-| `naruszenia-warstw.json` | zamrożone dzisiejsze naruszenia warstw (zapadka: lista nie rośnie) | administrator | tak |
+| `test_warstwy.py` | import tylko „w dół” według macierzy warstw, inne domeny wyłącznie przez `__init__`; lista dzisiejszych naruszeń zamrożona; testy samej macierzy i grafu na próbnym pakiecie | administrator | tak |
 | `test_cykle.py` | silnie spójne składowe grafu importów (Tarjan); zamrożona lista dzisiejszych cykli | administrator | tak |
-| `cykle.json` | zamrożone cykle importów | administrator | tak |
-| `test_rozmiary.py` | moduły ponad 800 wierszy tylko z listy wyjątków z terminem podziału; 600–800 raportowane | administrator | tak |
-| `rozmiary.json` | wyjątki rozmiaru z terminami | administrator | tak |
-| `test_slownictwo.py` | angielskie słowa w nazwach publicznych i słowa zakazane poza cudzymi nazwami — liczniki nie rosną | administrator | tak |
-| `slownictwo.json` | zamrożone liczniki słownictwa | administrator | tak |
-| `test_wyjatki.py` | liczba `except Exception` i `except BaseException` w pakiecie nie rośnie | administrator | tak |
-| `test_zapis_atomowy.py` | zapisy plików poza `rdzen/pliki.py` (`write_text`, `write_bytes`, `open(..., "w")`) tylko z zamrożonej listy | administrator | tak |
-| `zapis-atomowy.json` | zamrożone miejsca zapisu poza `rdzen/pliki.py` | administrator | tak |
-| `test_readme_katalogow.py` | każdy katalog repozytorium ma `README.md` z czterema nagłówkami; zamrożona lista dzisiejszych braków | administrator | tak |
-| `readme-braki.json` | zamrożone katalogi bez pełnego README | administrator | tak |
-| `test_aliasy.py` | aliasy zgodności wskazują istniejące moduły i są tym samym obiektem w `sys.modules`; w korzeniu pakietu nie powstają nowe moduły | administrator | tak |
-| `korzen-pakietu.json` | zamrożona lista modułów korzenia pakietu jeszcze nieprzeniesionych do podpakietów | administrator | tak |
+| `test_rozmiary.py` | moduły ponad 800 wierszy tylko z listy wyjątków z terminem podziału i bez wzrostu; 600–800 wierszy raportowane ostrzeżeniem | administrator | tak |
+| `test_slownictwo.py` | angielskie słowa w nazwach publicznych i słowa zakazane: liczniki nie rosną; identyfikatory bez znaków diakrytycznych | administrator | tak |
+| `test_wyjatki.py` | liczba `except Exception`, `except BaseException` i gołych `except` w pakiecie nie rośnie | administrator | tak |
+| `test_zapis_atomowy.py` | bezpośrednie zapisy plików (`write_text`, `write_bytes`, `open(…, "w")`) poza `rdzen/pliki.py` tylko z zamrożonych miejsc | administrator | tak |
+| `test_readme_katalogow.py` | każdy katalog repozytorium z plikami ma `README.md` z czterema nagłówkami; zamrożona lista dzisiejszych braków | administrator | tak |
+| `test_aliasy.py` | aliasy zgodności mają wzorcową treść, wskazują istniejące moduły i są tym samym obiektem; w korzeniu pakietu nie powstają nowe moduły | administrator | tak |
+| `test_ruff.py` | `ruff check app` bez nowych błędów (bez `ruff` w `PATH` pominięty); zamrożone błędy w cudzych plikach fali 1 | administrator | tak |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie; testy nie zapisują plików.
+Nic nie jest czyszczone automatycznie; testy tylko czytają pliki repozytorium. Gdy lista zamrożona się opróżni (naruszenia warstw, cykle, braki README,
+błędy ruff), usuń ją razem z testem jej nieprzekraczania i zostaw samą regułę.
