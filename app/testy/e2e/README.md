@@ -6,7 +6,7 @@ Test od początku do końca na prawdziwych serwerach Danaco (staging): sprawdza 
 (w katalogu próbnym w /tmp), podgląd, szukanie, zaznaczanie, kosz (katalog próbny usunięty do kosza, przeglądanie tylko do odczytu, przywrócenie
 pod nową nazwą i bez konfliktu, usunięcie z kosza na stałe; katalog próbny w `/danaco-nexus/danaco-cache` na danaco-nexus i w
 `/danaco-server/danaco-users` na danaco-server, bo /tmp jest od kosza wyłączony), kopie zapasowe, zakładka Odwiedziny (próbny dziennik Caddy),
-widoki funkcji etapu B tylko do odczytu (Hooki w Danaco Config, Centrum zleceń, Wydania, Koszty i limity z kartą limitów: tytuł, koniec ładowania
+widoki funkcji tylko do odczytu (Hooki w Danaco Config, Centrum zleceń, Wydania, Koszty i limity z kartą limitów: tytuł, koniec ładowania
 bez komunikatu krytycznego, zrzut `e2e-<widok>.png`), dodawanie serwera bez dostępu SSH, wylogowanie oraz konto próbne (sesja roli „dowody”
 z pliku `<katalog-roboczy>/konto-probne`: wejście bez hasła, odczyt Centrum zleceń, odmowa 403 dla plików, wykonania akcji i terminala).
 `danaco-diagnostic-wydanie wydaj` uruchamia ten test dla każdej wersji przed produkcją.
