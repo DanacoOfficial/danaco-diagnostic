@@ -3,7 +3,6 @@
   "wyjscie": "/danaco-server/danaco-services/danaco-diagnostic",
   "katalog_logow": "/danaco-server/danaco-services/logs/danaco-diagnostic/production",
   "port": 9180,
-  "port_caddy": null,
   "gniazdo_caddy": "/run/danaco-diagnostic/caddy.sock",
   "adres_publiczny": "https://diagnostyka.danaco-group.pl",
   "nasluch": ["127.0.0.1", "10.77.0.1"],

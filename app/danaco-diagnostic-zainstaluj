@@ -362,76 +362,10 @@ krok_ustawienia() {
 	fi
 	local logi_ustawienie=""
 	[ "$LOGI" = "$WYJSCIE/logs" ] || logi_ustawienie=$LOGI
-	/usr/bin/python3 - "$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" "$serwer_akcji_nowych" "$logi_ustawienie" <<'PY'
-import json, os, sys
-plik, wyjscie, serwer, szablon, dawne_sekrety, sekrety, serwer_akcji_nowych, logi = sys.argv[1:9]
-with open(plik, encoding="utf-8") as zrodlo:
-    dane = json.load(zrodlo)
-# Pola dodane w nowej wersji programu trafiają do żywych ustawień z pliku startowego serwera (istniejących nie zmienia).
-with open(szablon, encoding="utf-8") as zrodlo:
-    startowe = json.load(zrodlo)
-brakujace = {k: v for k, v in startowe.items() if k not in dane}
-dane.update(brakujace)
-# Pola nowej wersji wewnątrz sekcji asystenta (np. `asystent.mowa.mowa_serwer`): sekcja już istnieje w żywych ustawieniach, więc samo uzupełnienie najwyższego poziomu
-# ich nie dodaje, a bez nich zapasowa mowa lokalna na danaco-server nie działa (programy mowy są tylko na danaco-nexus).
-for sciezka_sekcji in (("asystent",), ("asystent", "mowa")):
-    cel, wzor = dane, startowe
-    for nazwa_sekcji in sciezka_sekcji:
-        cel = cel.get(nazwa_sekcji) if isinstance(cel, dict) else None
-        wzor = wzor.get(nazwa_sekcji) if isinstance(wzor, dict) else None
-    if isinstance(cel, dict) and isinstance(wzor, dict):
-        for klucz, wartosc in wzor.items():
-            if klucz not in cel:
-                cel[klucz] = wartosc
-                brakujace[".".join(sciezka_sekcji) + "." + klucz] = wartosc
-# Pola wycofane: reguły kosza program czyta teraz z samej nakładki rm; listy ochrony usług, kontenerów i zadań zniknęły (nic nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem).
-wycofane = [k for k in ("kosz_zakres", "kosz_wyjatki", "uslugi_chronione", "uslugi_bez_zatrzymania", "uslugi_bez_uruchomienia", "kontenery_chronione", "zadania_chronione") if k in dane]
-for klucz in wycofane:
-    del dane[klucz]
-# Pola asystenta wycofane: program, model, wysiłek, limity i MCP podaje miejsce Code CLI (danaco-code-cli command danaco-official/asystent).
-asystent = dane.get("asystent") if isinstance(dane.get("asystent"), dict) else {}
-wycofane_asystenta = [k for k in ("claude", "mcp_programy", "model", "wysilek", "limit_czasu_s", "maks_krokow") if k in asystent]
-for klucz in wycofane_asystenta:
-    del asystent[klucz]
-# Ścieżki plików w dawnym katalogu sekretów (hasło poczty, klucz Search Console, token Cloudflare) wskazują nowe miejsce.
-przeniesione = []
-def przepnij(wartosc, sciezka):
-    if isinstance(wartosc, dict):
-        return {k: przepnij(v, sciezka + k + ".") for k, v in wartosc.items()}
-    if isinstance(wartosc, list):
-        return [przepnij(v, sciezka) for v in wartosc]
-    if dawne_sekrety != sekrety and isinstance(wartosc, str) and wartosc.startswith(dawne_sekrety + "/"):
-        przeniesione.append(sciezka.rstrip("."))
-        return sekrety + wartosc[len(dawne_sekrety):]
-    return wartosc
-dane = przepnij(dane, "")
-# Serwer naprawczy wskazany wołającym obowiązuje tylko w świeżo utworzonych ustawieniach: wartość startowa nie zna układu floty.
-zmiana_akcji = bool(serwer_akcji_nowych) and dane.get("serwer_akcji") != serwer_akcji_nowych
-if zmiana_akcji:
-    dane["serwer_akcji"] = serwer_akcji_nowych
-siec = dane.get("siec")
-publiczny = None
-if isinstance(siec, dict) and "publiczny" in siec and siec["publiczny"] is None:
-    # Interfejs trasy domyślnej (/proc/net/route: cel 00000000) to wyjście do internetu.
-    with open("/proc/net/route", encoding="ascii") as trasy:
-        publiczny = next((w.split()[0] for w in list(trasy)[1:] if w.split()[1] == "00000000"), None)
-# Dziennik akcji poza katalogiem programu (układ danaco-services) wpisuje się do ustawień; w układzie z logs/ obok programu pole znika.
-zmiana_logow = dane.get("katalog_logow", "") != logi
-if dane.get("wyjscie") == wyjscie and dane.get("serwer") == serwer and not zmiana_logow and publiczny is None and not brakujace and not wycofane and not wycofane_asystenta and not przeniesione and not zmiana_akcji:
-    raise SystemExit(0)
-dane["wyjscie"], dane["serwer"] = wyjscie, serwer
-if logi:
-    dane["katalog_logow"] = logi
-else:
-    dane.pop("katalog_logow", None)
-if publiczny:
-    siec["publiczny"] = publiczny
-with open(plik + ".nowy", "w", encoding="utf-8") as cel:
-    json.dump(dane, cel, indent=2, ensure_ascii=False)
-    cel.write("\n")
-os.chmod(plik + ".nowy", 0o600)
-os.replace(plik + ".nowy", plik)
-PY
+	# Scalanie żywych ustawień z plikiem startowym robi moduł zainstalowanego programu (dopisuje nowe pola, usuwa wycofane,
+	# przepina ścieżki sekretów, wykrywa interfejs publiczny); `-s` pomija pakiety z katalogu domowego konta.
+	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$WYJSCIE/app" /usr/bin/python3 -s -m danaco_diagnostic.ustawienia.scalanie \
+		"$ustawienia" "$WYJSCIE" "$SERWER" "$szablon" "$DAWNE_SEKRETY" "$KATALOG_SEKRETOW" "$serwer_akcji_nowych" "$logi_ustawienie"
 	chmod 0600 "$ustawienia"
 	info "Ustawienia: $ustawienia."
 	# Dawny katalog konfiguracji w katalogu wyjścia: wartości startowe są w app/diagnostic-config/, żywe ustawienia wyżej.
