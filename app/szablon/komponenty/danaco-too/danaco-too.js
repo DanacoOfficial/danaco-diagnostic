@@ -32,10 +32,6 @@ function polaczonyToo() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
 }
 
-function daneToo() {
-  return wpisZasobu(STAN).dane;
-}
-
 /** Pobiera stan przy wejściu na obszar i co 30 s, gdy obszar jest otwarty. */
 export function pobierzStanToo(wymus) {
   if (!polaczonyToo()) return;
