@@ -95,7 +95,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
 Object.assign(OPISY.zarzadzanie.przyciski, {
   zablokujAdres: "Dodaje na początku zapory regułę odrzucającą cały ruch przychodzący z podanego adresu albo sieci. Nie obejmuje portów opublikowanych przez Docker. Wymaga potwierdzenia.",
   zdejmijBlokade: "Usuwa regułę blokującą adres. Adres znów będzie mógł łączyć się z serwerem. Wymaga potwierdzenia.",
-  zdejmijBlokadeFail2ban: "Zdejmuje blokadę Fail2ban z tego adresu w tym więzieniu. Wymaga potwierdzenia.",
+  zdejmijBlokadeFail2ban: "Zdejmuje blokadę Fail2ban z tego adresu w tej regule Fail2ban. Wymaga potwierdzenia.",
   zablokujWZaporze: "Dodaje stałą blokadę tego adresu w zaporze UFW. Blokada adresu, z którego łączysz się teraz, albo serwerów Danaco ma w oknie ostrzeżenie o skutku. Wymaga potwierdzenia.",
 });
 
@@ -262,9 +262,9 @@ function wierszeFail2ban(ctx, f2b) {
       akcja: { tresc: h("span", { klasa: "formularz-zarzadzania-przyciski", klucz: "fail2ban|" + j.nazwa + "|" + adres },
         przyciskAkcji({
           klucz: "fail2ban|" + j.nazwa + "|" + adres + "|zdejmij", tekst: "Zdejmij blokadę", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
-          etykietaDostepna: "Zdejmij blokadę Fail2ban z adresu " + adres + " (więzienie " + j.nazwa + ") na serwerze " + ctx.nazwa,
+          etykietaDostepna: "Zdejmij blokadę Fail2ban z adresu " + adres + " (reguła Fail2ban " + j.nazwa + ") na serwerze " + ctx.nazwa,
           opis: ctx.blokada ? "Niedostępne: " + ctx.blokada : OPISY.zarzadzanie.przyciski.zdejmijBlokadeFail2ban,
-          dziala: () => otworzOknoAkcji(kontekstZarzadzania("zdejmij-blokade-fail2ban", ctx.nazwa, { wiezienie: j.nazwa, adres }, "Zapora", [["Serwer", ctx.nazwa], ["Adres", adres], ["Więzienie", j.nazwa]])),
+          dziala: () => otworzOknoAkcji(kontekstZarzadzania("zdejmij-blokade-fail2ban", ctx.nazwa, { wiezienie: j.nazwa, adres }, "Zapora", [["Serwer", ctx.nazwa], ["Adres", adres], ["Reguła Fail2ban", j.nazwa]])),
         }),
         przyciskAkcji({
           klucz: "fail2ban|" + j.nazwa + "|" + adres + "|zablokuj", tekst: "Zablokuj w zaporze", maly: true, wSiatce: true, dostepna: !ctx.blokada, powodBlokady: ctx.blokada,
@@ -283,7 +283,7 @@ function blokFail2ban(ctx, d) {
   return blok(opisBloku, tabela({
     id: "tabela-fail2ban", rejestr: "zarzadzanie", etykieta: "Adresy zablokowane przez Fail2ban", zaznaczanie: zaznaczanieFail2ban(ctx.nazwa),
     kolumny: [
-      { id: "adres", naglowek: "Adres", glowna: true, opisRef: "zarzadzanie.kolumny.fail2ban.adres" }, { id: "wiezienie", naglowek: "Więzienie", opisRef: "zarzadzanie.kolumny.fail2ban.wiezienie" },
+      { id: "adres", naglowek: "Adres", glowna: true, opisRef: "zarzadzanie.kolumny.fail2ban.adres" }, { id: "wiezienie", naglowek: "Reguła Fail2ban", opisRef: "zarzadzanie.kolumny.fail2ban.wiezienie" },
       { id: "akcja", naglowek: "Działanie", akcja: true, opisRef: "zarzadzanie.kolumny.fail2ban.akcja" },
     ],
     wiersze: wierszeFail2ban(ctx, f2b), pusty: "Fail2ban nie blokuje teraz żadnego adresu.",
@@ -296,7 +296,7 @@ const ODCIECIE_PORTU_DOCKERA = {
 };
 
 function plakietkaZaporyPortu(p) {
-  if (p.omija_zapore) return plakietka("uwaga", "Omija UFW", "Docker wpisuje własne reguły przed regułami UFW, więc zapora nie kontroluje tego portu.");
+  if (p.omija_zapore) return plakietka("uwaga", "Omija zaporę", "Docker wpisuje własne reguły przed regułami zapory UFW, więc zapora nie kontroluje tego portu.");
   const odciecie = p.odciety_przez_zapore_docker ? ODCIECIE_PORTU_DOCKERA[p.zasieg] : null;
   return plakietka("ok", "Poza internetem", odciecie || "Port nasłuchuje tylko na tym serwerze, więc zapora nie ma czego pilnować.");
 }
@@ -342,7 +342,7 @@ export function trescZapora(ctx) {
   const nazwyPolityk = { deny: "Blokuje", allow: "Przepuszcza", reject: "Odrzuca" };
   return {
     statystyki: [
-      { etykieta: "Zapora", wartosc: d.aktywna ? "Włączona" : "Wyłączona", slowna: true, plakietka: d.aktywna ? null : plakietka("uwaga", "Wyłączona") },
+      { etykieta: "Zapora", wartosc: d.aktywna ? "Włączona" : "Wyłączona", slowna: true, plakietka: d.aktywna ? null : plakietka("uwaga", "Wyłączona"), opis: "Zaporą serwera jest UFW (Uncomplicated Firewall) — program zarządzający regułami ruchu przychodzącego; tabela niżej pokazuje jego reguły." },
       { etykieta: "Reguły", wartosc: String(reguly.length) },
       { etykieta: "Ruch przychodzący", wartosc: nazwyPolityk[domyslne.incoming] || "—", slowna: true, kontekst: "bez pasującej reguły" },
       { etykieta: "Krytyczne", wartosc: String(reguly.filter((r) => r.krytyczna).length), kontekst: "SSH, diagnostyka, sieć prywatna" },
