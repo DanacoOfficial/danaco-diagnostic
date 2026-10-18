@@ -4,8 +4,7 @@ import { pokazWartosc } from "../../wspolne/config-model.js";
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
 import { przygotujPodglad, uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
 import { kontekstZapisu } from "../../wspolne/config-akcje.js";
-import { ETYKIETY_RYZYKA } from "../../wspolne/dla-obszarow.js";
-import { ladowanie } from "../../wspolne/elementy-config.js";
+import { ladowanie, plakietkaRyzyka } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { filtrListy, filtry, pasujeDoTekstu } from "../filtry/filtry.js";
@@ -23,7 +22,6 @@ const ETYKIETY_DECYZJI = {
   ustawic: ["info", "Do ustawienia"], domyslna: ["neutralna", "Domyślna"], nie_dotyczy: ["neutralna", "Nie dotyczy"], zabronione: ["krytyczne", "Zabronione"],
   ustawia_silnik: ["neutralna", "Ustawia Code CLI"], do_decyzji: ["uwaga", "Do decyzji"],
 };
-const OCENY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 const PRAWDA_TEKSTEM = new Set(["1", "true", "tak", "yes", "on"]);
 
 const POZIOM_MIEJSCA = "miejsce";
@@ -31,10 +29,13 @@ const POZIOM_POLITYKI = "polityka";
 const ETYKIETY_POZIOMOW = { miejsce: "ustawienia miejsca", polityka: "zasada nadrzędna miejsca", oba: "w obu (do poprawy)" };
 /* Pozycje, których treść ma docelowo własne okno edycji (MCP, instrukcje): przy nich stoi podpowiedź, gdzie je zmieniać; pole zostaje edytowalne. Klucz: plik|ścieżka. */
 const EDYTORY_ZASOBOW = {
-  "narzedzia.json|mcp": "serwerów MCP", "narzedzia.json|programy": "serwerów MCP i programów", "instrukcja.json|podstawa": "instrukcji miejsca", "instrukcja.json|bloki": "instrukcji miejsca",
+  "narzedzia.json|mcp": "narzędzi Danaco", "narzedzia.json|programy": "narzędzi Danaco i programów", "instrukcja.json|podstawa": "instrukcji miejsca", "instrukcja.json|bloki": "instrukcji miejsca",
 };
 
-const stanCodeCli = { miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), menu: null, ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stanCodeCli = {
+  miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), menu: null, ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0,
+  starySzkic: null, informacjaSzkicu: null,
+};
 
 function wyczyscZmiany() {
   stanCodeCli.zmiany.clear();
@@ -42,34 +43,116 @@ function wyczyscZmiany() {
   stanCodeCli.surowe.clear();
   for (const id of stanCodeCli.numery.keys()) stanCodeCli.numery.set(id, stanCodeCli.numery.get(id) + 1);
   Object.assign(stanCodeCli, { podglad: null, trwaPodglad: false, bladPodgladu: null });
-  zapiszSzkic();
+  zapiszSzkicCodeCli();
 }
 
-/* Szkic niezapisanych zmian przeżywa odświeżenie strony i restart panelu (localStorage, osobno dla miejsca i wersji). */
-function kluczSzkicu() { return "config-szkic|" + stanCodeCli.miejsce; }
-function zapiszSzkic() {
+/* Szkic niezapisanych zmian przeżywa odświeżenie strony i restart panelu (localStorage, osobno dla miejsca i wersji). Szkic zapisany dla innej wersji miejsca nie wraca
+   do formularza sam (miejsce mogło się zmienić), ale też nie ginie po cichu: czeka pod kluczem z wersją, a właściciel wybiera „Pokaż szkic” albo „Odrzuć szkic”. */
+const KLUCZ_SZKICU = "config-szkic|";
+const KLUCZ_SZKICU_Z_WERSJA = "config-szkic-wersja|";
+function kluczSzkicuCodeCli() { return KLUCZ_SZKICU + stanCodeCli.miejsce; }
+function kluczSzkicuZWersja(baza) { return KLUCZ_SZKICU_Z_WERSJA + stanCodeCli.miejsce + "|" + baza; }
+function zapiszSzkicCodeCli() {
   if (!stanCodeCli.miejsce) return;
   try {
-    if (!stanCodeCli.zmiany.size && !stanCodeCli.poziomy.size) localStorage.removeItem(kluczSzkicu());
-    else localStorage.setItem(kluczSzkicu(), JSON.stringify({ baza: stanCodeCli.baza, zmiany: [...stanCodeCli.zmiany], poziomy: [...stanCodeCli.poziomy] }));
+    if (!stanCodeCli.zmiany.size && !stanCodeCli.poziomy.size) localStorage.removeItem(kluczSzkicuCodeCli());
+    else localStorage.setItem(kluczSzkicuCodeCli(), JSON.stringify({ baza: stanCodeCli.baza, zmiany: [...stanCodeCli.zmiany], poziomy: [...stanCodeCli.poziomy] }));
   } catch (_) { /* brak miejsca lub zablokowany magazyn: szkic tylko w pamięci */ }
 }
-function wczytajSzkic() {
+
+/* Szkic miejsca z poprzedniej wersji (klucze `config-szkic-wersja|<miejsce>|<wersja>`): najnowszy z zapisanych; uszkodzone wpisy są pomijane. */
+function znajdzStarySzkic() {
+  const prefiks = KLUCZ_SZKICU_Z_WERSJA + stanCodeCli.miejsce + "|";
+  let najnowszy = null;
   try {
-    const s = JSON.parse(localStorage.getItem(kluczSzkicu()) || "null");
-    if (!s || s.baza !== stanCodeCli.baza) return;
-    for (const [k, v] of s.zmiany || []) stanCodeCli.zmiany.set(k, v);
-    for (const [k, v] of s.poziomy || []) stanCodeCli.poziomy.set(k, v);
-  } catch (_) { /* uszkodzony szkic pomijamy */ }
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const klucz = localStorage.key(i);
+      if (!klucz || !klucz.startsWith(prefiks)) continue;
+      try {
+        const s = JSON.parse(localStorage.getItem(klucz) || "null");
+        if (s && (!najnowszy || (s.zapisano || 0) > najnowszy.zapisano)) najnowszy = { klucz, zapisano: s.zapisano || 0, zmiany: tablica(s.zmiany), poziomy: tablica(s.poziomy) };
+      } catch (_) { /* uszkodzony wpis pomijamy */ }
+    }
+  } catch (_) { /* magazyn niedostępny */ }
+  return najnowszy && (najnowszy.zmiany.length || najnowszy.poziomy.length) ? najnowszy : null;
 }
+
+function wczytajSzkicCodeCli() {
+  stanCodeCli.starySzkic = null;
+  try {
+    const klucz = kluczSzkicuCodeCli();
+    const s = JSON.parse(localStorage.getItem(klucz) || "null");
+    if (s && s.baza === stanCodeCli.baza) {
+      for (const [k, v] of s.zmiany || []) stanCodeCli.zmiany.set(k, v);
+      for (const [k, v] of s.poziomy || []) stanCodeCli.poziomy.set(k, v);
+    } else if (s && (tablica(s.zmiany).length || tablica(s.poziomy).length)) {
+      localStorage.setItem(kluczSzkicuZWersja(s.baza), JSON.stringify(Object.assign({}, s, { zapisano: Date.now() })));
+      localStorage.removeItem(klucz);
+    }
+  } catch (_) { /* uszkodzony szkic pomijamy */ }
+  stanCodeCli.starySzkic = znajdzStarySzkic();
+}
+
+function odrzucStarySzkic() {
+  const s = stanCodeCli.starySzkic;
+  try { if (s) localStorage.removeItem(s.klucz); } catch (_) { /* magazyn niedostępny: szkic znika tylko z widoku */ }
+  Object.assign(stanCodeCli, { starySzkic: null, informacjaSzkicu: null });
+  odswiezWidok();
+}
+
+/* „Pokaż szkic”: do formularza wracają tylko zmiany, które nadal mają sens w obecnej wersji miejsca — pozycja istnieje, nie jest zablokowana, jej wartość jest dziś inna
+   niż w szkicu i nie została zmieniona w formularzu od tamtej pory. Reszta jest pomijana, a komunikat podaje, ile zmian wróciło. */
+function pokazStarySzkic(wszystkie) {
+  const s = stanCodeCli.starySzkic;
+  if (!s) return;
+  const wedlugId = new Map(wszystkie.map((x) => [x.p.id, x]));
+  let przeniesione = 0;
+  for (const [id, wartosc] of s.zmiany) {
+    const x = wedlugId.get(id);
+    if (!x || x.blokada || stanCodeCli.zmiany.has(id) || rowne(wartoscDoWyslania(x.p, wartosc), wartoscDoWyslania(x.p, x.biezaca))) continue;
+    stanCodeCli.zmiany.set(id, wartosc);
+    stanCodeCli.numery.set(id, numer(id) + 1);
+    przeniesione += 1;
+  }
+  for (const [id, poziom] of s.poziomy) {
+    const x = wedlugId.get(id);
+    if (!x || x.blokada || !x.poziom || stanCodeCli.poziomy.has(id) || poziom === poziomWyjsciowy(x.poziom)) continue;
+    stanCodeCli.poziomy.set(id, poziom);
+    przeniesione += 1;
+  }
+  const lacznie = s.zmiany.length + s.poziomy.length;
+  try { localStorage.removeItem(s.klucz); } catch (_) { /* magazyn niedostępny: szkic znika tylko z widoku */ }
+  Object.assign(stanCodeCli, {
+    starySzkic: null, podglad: null, bladPodgladu: null,
+    informacjaSzkicu: przeniesione ? "Do formularza wróciło " + przeniesione + " z " + ilosc(lacznie, "zmiany", "zmian", "zmian") + " ze szkicu. Pozostałe już nie pasują do miejsca."
+      : "Żadna ze zmian szkicu nie pasuje już do miejsca: ich wartości są takie same albo pozycji już nie ma.",
+  });
+  zapiszSzkicCodeCli();
+  odswiezWidok();
+}
+
+function starySzkicWidok(wszystkie) {
+  const s = stanCodeCli.starySzkic;
+  if (!s) return stanCodeCli.informacjaSzkicu ? h("div", { klucz: "code-cli|informacja-szkicu" }, komunikat("info", stanCodeCli.informacjaSzkicu, null)) : null;
+  const liczba = s.zmiany.length + s.poziomy.length;
+  return h("div", { klucz: "code-cli|stary-szkic" }, komunikat("uwaga", "Szkic z poprzedniej wersji miejsca (" + ilosc(liczba, "zmiana", "zmiany", "zmian") + ") nie wrócił do formularza, bo miejsce zmieniło się od chwili jego zapisania. Możesz go pokazać albo odrzucić.",
+    h("div", { klasa: "config-code-cli-przyciski config-code-cli-stary-szkic" },
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-maly", klucz: "code-cli|stary-szkic-pokaz", opis: "Przenosi do formularza te zmiany ze szkicu, które nadal pasują do miejsca. Niczego nie zapisuje.", onclick: () => pokazStarySzkic(wszystkie) }, "Pokaż szkic"),
+      h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "code-cli|stary-szkic-odrzuc", opis: "Usuwa szkic z poprzedniej wersji miejsca.", onclick: odrzucStarySzkic }, "Odrzuć szkic"))));
+}
+
+/* Rodzaj kontrolki pozycji JSON (logiczny, tekst, lista) ustala wartość z pliku danego miejsca (`prostyRodzaj`), więc po zmianie miejsca albo jego wersji pamięć rodzajów zaczyna od nowa. */
+const PROSTE_JSON = new Map();
 
 function przygotujStanCodeCli(dane) {
   if (stanCodeCli.miejsce === dane.id && stanCodeCli.baza === dane.wersja) return;
   if (stanCodeCli.miejsce !== dane.id) stanCodeCli.menu = null;
+  PROSTE_JSON.clear();
   stanCodeCli.miejsce = null;
+  stanCodeCli.informacjaSzkicu = null;
   wyczyscZmiany();
   Object.assign(stanCodeCli, { miejsce: dane.id, baza: dane.wersja });
-  wczytajSzkic();
+  wczytajSzkicCodeCli();
 }
 
 function rowne(a, b) {
@@ -94,7 +177,7 @@ function katalogCodeCli(katalog, dane) {
     kolejnosc.set(t.id, kolejnosc.size);
     if (t.tytul) tytuly[t.id] = t.tytul;
   }
-  const niedostepny = s && !Array.isArray(s) && s.dostepny === false ? s.powod || "Katalog Code CLI jest niedostępny." : null;
+  const niedostepny = s && !Array.isArray(s) && s.dostepny === false ? "Katalog ustawień Code CLI jest niedostępny" + (s.powod ? ": " + s.powod : ".") : null;
   return { jest: !!s || zMiejsca, niedostepny, zMiejsca, pozycje: pozycje.filter((p) => p && typeof p.id === "string"), tytuly, kolejnosc };
 }
 
@@ -166,6 +249,11 @@ function poziomBiezacy(p, dane, zMiejsca) {
   const wPolityce = wartoscWPolityce(p, dane) !== undefined;
   if (!wPolityce) return POZIOM_MIEJSCA;
   return wartoscPodstawowa(p, dane) !== null ? "oba" : POZIOM_POLITYKI;
+}
+
+/* Poziom, od którego liczy się zmiana przełącznika: pozycja „oba” nie ma poziomu wyjściowego, bo zapis zostawia ją w jednym pliku. */
+function poziomWyjsciowy(poziom) {
+  return poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : poziom === "oba" ? null : POZIOM_MIEJSCA;
 }
 
 /* Poziom po zapisie: wybrany przełącznikiem albo bieżący (pozycja „oba” zostaje na poziomie miejsca, bo zapis zostawia ją w jednym pliku). */
@@ -249,7 +337,7 @@ function bladWartosci(p, w) {
   }
   // Reguły serwerów MCP (mcp__…) składanie wylicza samo z listy narzędzi miejsca i odrzuca je w ustawieniach, więc błąd widać od razu, nie przy zapisie.
   const regulyMcp = regulyMcpWUprawnieniach(p, json);
-  if (regulyMcp.length) return "Zgód na narzędzia serwerów MCP (" + regulyMcp.slice(0, 3).join(", ") + (regulyMcp.length > 3 ? " i inne" : "") + ") nie wpisuje się tutaj: dopisują się same z listy w polu „Serwery MCP” (narzedzia_mcp). Usuń reguły zaczynające się od mcp__.";
+  if (regulyMcp.length) return "Zgód na narzędzia Danaco (" + regulyMcp.slice(0, 3).join(", ") + (regulyMcp.length > 3 ? " i inne" : "") + ") nie wpisuje się tutaj: dopisują się same z listy w polu „Narzędzia Danaco” (narzedzia_mcp). Usuń reguły zaczynające się od mcp__.";
   for (const z of tablica(p.zakazane_wartosci)) {
     if (!z || typeof z !== "object") continue;
     if ("rowna" in z && String(w) === String(z.rowna)) return "Wartość zakazana: " + (z.opis || "katalog Code CLI jej nie dopuszcza.");
@@ -293,7 +381,7 @@ function ustaw(p, biezaca, wartosc, surowa) {
   const bezZmiany = surowa === undefined ? rowne(wartoscDoWyslania(p, wartosc), wartoscDoWyslania(p, biezaca)) : surowa === tekstWartosci(p, biezaca);
   if (bezZmiany) stanCodeCli.zmiany.delete(p.id);
   else stanCodeCli.zmiany.set(p.id, wartosc);
-  zapiszSzkic();
+  zapiszSzkicCodeCli();
   if (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id) stanCodeCli.bladPozycji = null;
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
@@ -308,7 +396,7 @@ function maZmiane(id) {
 function ustawPoziom(p, biezacy, docelowy) {
   if (docelowy === biezacy) stanCodeCli.poziomy.delete(p.id);
   else stanCodeCli.poziomy.set(p.id, docelowy);
-  zapiszSzkic();
+  zapiszSzkicCodeCli();
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
   odswiezWidok();
@@ -347,7 +435,6 @@ function listaWyboru(p, w, biezaca, blokada, idOpisu) {
 
 /* Pola JSON z prostą wartością pokazujemy zwykłą kontrolką: tak/nie jako przełącznik, napis jako pole tekstowe, lista napisów jako
    „jedna pozycja w wierszu”. Rodzaj ustala bieżąca wartość z pliku; zapis zamienia ją z powrotem na JSON (wartoscDoWyslania). */
-const PROSTE_JSON = new Map();
 function prostyRodzaj(p, biezaca) {
   if (p.typ !== "json") return null;
   if (!PROSTE_JSON.has(p.id)) {
@@ -410,7 +497,7 @@ function poziomWidok(p, poziom, blokada) {
     h("label", { klasa: "config-code-cli-przelacznik", klucz: "code-cli|poziom|" + p.id, for: idPrzelacznika,
       opis: "Zasada nadrzędna miejsca obowiązuje przed ustawieniami użytkownika i aplikacji, więc nie da się jej tam przesłonić. Przełączenie przenosi pozycję między ustawieniami miejsca a zasadami nadrzędnymi w jednej zmianie." },
     h("input", { type: "checkbox", rola: "switch", id: idPrzelacznika, checked: docelowy === POZIOM_POLITYKI ? true : null, disabled: blokada ? true : null, "aria-label": "Jako zasada nadrzędna miejsca: " + p.nazwa,
-      onchange: (e) => ustawPoziom(p, poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : poziom === "oba" ? null : POZIOM_MIEJSCA, e.target.checked ? POZIOM_POLITYKI : POZIOM_MIEJSCA) }),
+      onchange: (e) => ustawPoziom(p, poziomWyjsciowy(poziom), e.target.checked ? POZIOM_POLITYKI : POZIOM_MIEJSCA) }),
     h("span", null, "Jako zasada nadrzędna miejsca")),
   ];
 }
@@ -457,7 +544,7 @@ function blokPodgladuCodeCli(podglad, serwerZapisu) {
   const ryzyko = podglad.ryzyko || {};
   return h("div", { klasa: "config-code-cli-podglad", klucz: "code-cli|podglad", id: "config-code-cli-podglad" },
     h("h3", { klasa: "k-etykieta" }, "Podgląd zmiany"),
-    h("p", { klasa: "config-code-cli-ryzyko" }, plakietka(OCENY_RYZYKA[ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[ryzyko.poziom] || "nieznane"), null), " ", ryzyko.powod || ""),
+    h("p", { klasa: "config-code-cli-ryzyko" }, plakietkaRyzyka({ poziom: ryzyko.poziom }), " ", ryzyko.powod || ""),
     h("ul", { klasa: "config-code-cli-roznice" }, tablica(podglad.roznice_pol).map((r) => h("li", { klucz: "code-cli|roznica|" + r.pole },
       h("strong", null, r.etykieta || r.pole), ": ", pokazWartosc(r.bylo), r.poziom_bylo && r.poziom_bylo !== r.poziom_jest ? " (poziom: " + (ETYKIETY_POZIOMOW[r.poziom_bylo] || r.poziom_bylo) + ")" : "",
       " → ", pokazWartosc(r.jest), r.poziom_jest && r.poziom_bylo !== r.poziom_jest ? " (poziom: " + (ETYKIETY_POZIOMOW[r.poziom_jest] || r.poziom_jest) + ")" : ""))),
@@ -596,7 +683,7 @@ function pozycjaWidok(x) {
   const idOpisu = idPozycji(p) + "-opis";
   const w = stanCodeCli.zmiany.has(p.id) ? stanCodeCli.zmiany.get(p.id) : biezaca;
   const zmieniona = maZmiane(p.id);
-  const blad = (stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null) || (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id ? "Kontrola odrzuciła tę wartość: " + stanCodeCli.bladPozycji.tekst : null);
+  const blad = (stanCodeCli.zmiany.has(p.id) ? bladWartosci(p, w) : null) || (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id ? "Ta wartość jest niedozwolona: " + stanCodeCli.bladPozycji.tekst : null);
   const decyzja = ETYKIETY_DECYZJI[p.decyzja];
   const jakZalecana = rowne(wartoscDoWyslania(p, w), wartoscDoWyslania(p, start));
   return h("li", { klasa: ["config-code-cli-pozycja", zmieniona && "config-code-cli-pozycja-zmieniona", blokada && "config-code-cli-pozycja-zablokowana"], klucz: "code-cli|pozycja|" + p.id, id: idPozycji(p) },
@@ -642,7 +729,7 @@ function ustawWiele(pary) {
     if (rowne(wartoscDoWyslania(x.p, wartosc), wartoscDoWyslania(x.p, x.biezaca))) stanCodeCli.zmiany.delete(x.p.id);
     else stanCodeCli.zmiany.set(x.p.id, wartosc);
   }
-  zapiszSzkic();
+  zapiszSzkicCodeCli();
   Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
   odswiezWidok();
 }
@@ -663,13 +750,12 @@ function akcjeGrupowe(lista) {
 function blokadyGrupowe(lista) {
   const zPoziomem = lista.filter((x) => x.poziom && !x.blokada);
   if (!zPoziomem.length) return null;
-  const biezacy = (x) => x.poziom === POZIOM_POLITYKI ? POZIOM_POLITYKI : x.poziom === "oba" ? null : POZIOM_MIEJSCA;
   const docelowy = (x) => poziomDocelowy(x.p, x.poziom);
   const doZablokowania = zPoziomem.filter((x) => docelowy(x) !== POZIOM_POLITYKI);
   const doOdblokowania = zPoziomem.filter((x) => docelowy(x) === POZIOM_POLITYKI);
   const ustaw = (pary, cel) => {
-    for (const x of pary) { if (cel === biezacy(x)) stanCodeCli.poziomy.delete(x.p.id); else stanCodeCli.poziomy.set(x.p.id, cel); }
-    zapiszSzkic();
+    for (const x of pary) { if (cel === poziomWyjsciowy(x.poziom)) stanCodeCli.poziomy.delete(x.p.id); else stanCodeCli.poziomy.set(x.p.id, cel); }
+    zapiszSzkicCodeCli();
     Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
     odswiezWidok();
   };
@@ -695,7 +781,7 @@ function menuWidok(pozycje, grupy, tytuly, aktywne) {
 export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const kat = katalogCodeCli(katalog, dane);
   const podstawa = { klucz: "config-code-cli", tytul: "Code CLI", klasaTytulu: "k-tytul-karty", podtytul: "Ustawienia Code CLI tego miejsca: wybierz temat w menu i przejdź go z góry na dół, ustaw wartości w wierszach, na końcu jeden zapis wszystkich zmian." };
-  if (!kat.jest) return blok(podstawa, komunikat("info", "Zaplecze nie podaje jeszcze katalogu Code CLI.", null));
+  if (!kat.jest) return blok(podstawa, komunikat("info", "Nie odczytano katalogu ustawień Code CLI, więc nie ma czego pokazać. Odśwież stronę albo spróbuj za chwilę.", null));
   if (kat.niedostepny && !kat.pozycje.length) return blok(podstawa, komunikat("uwaga", kat.niedostepny, null));
   przygotujStanCodeCli(dane);
   const wszystkie = kat.pozycje.map((p) => ({
@@ -723,6 +809,7 @@ export function sekcjaCodeCli(dane, katalog, serwerZapisu) {
   const zablokowanych = wszystkie.filter((x) => x.blokada).length;
   return blok(podstawa,
     dane.uklad === "dawny" ? komunikat("uwaga", "Miejsce czeka na przeniesienie do nowego układu; pozycje Code CLI są tylko do odczytu.", null) : null,
+    starySzkicWidok(wszystkie),
     h("p", { klasa: "config-code-cli-podsumowanie", klucz: "code-cli|podsumowanie", "aria-live": "polite" },
       "Pozycji Code CLI w tym miejscu: " + wszystkie.length + ((dane.pola || {}).konto ? " (konto " + dane.pola.konto + ")" : "") + ". "
         + (pokazane.length ? "Pasujące pozycje: " + pokazane.length + "." : "Żadna pozycja nie pasuje.")

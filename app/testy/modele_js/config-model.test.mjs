@@ -80,7 +80,7 @@ test("wersje: poziom oceny i wynik testu staging", () => {
 test("binarka wiersza: faktyczna z oceny, złożona z rejestru, przechwycona", () => {
   assert.deepEqual(m.binarkaWiersza({ zgodnosc: { binarka: { rodzaj: "code-cli", wersja: "2.1.296" } }, binarka: { etap: "produkcja" } }), { rodzaj: "Code CLI", wersja: "2.1.296", etap: "produkcja" });
   assert.deepEqual(m.binarkaWiersza({ zrodlo: "rejestr", zgodnosc: {}, binarka: { wersja_przypieta: "2.1.296", wersja_zlozona: "2.1.289", etap: "staging" } }), { rodzaj: "Code CLI", wersja: "2.1.289", etap: "staging" });
-  assert.deepEqual(m.binarkaWiersza({ zgodnosc: {}, binarka: { rodzaj: "inna", wersja: "1.0.0" } }), { rodzaj: "Inna binarka", wersja: "1.0.0", etap: null });
+  assert.deepEqual(m.binarkaWiersza({ zgodnosc: {}, binarka: { rodzaj: "inna", wersja: "1.0.0" } }), { rodzaj: "Inny program", wersja: "1.0.0", etap: null });
 });
 
 const KATALOG = {
@@ -181,6 +181,8 @@ test("wyświetlanie wartości: logiczne, listy, puste", () => {
   assert.equal(m.pokazWartosc([]), "(pusto)");
   assert.equal(m.pokazWartosc(null), "(brak)");
   assert.equal(m.pokazWartosc(""), "(pusto)");
+  assert.equal(m.pokazWartosc("a".repeat(100), 10), "aaaaaaaaa…", "skracanie do podanej liczby znaków z wielokropkiem");
+  assert.equal(m.pokazWartosc("krótko", 10), "krótko");
   assert.equal(m.pokazWartosc(30), "30");
 });
 

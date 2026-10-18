@@ -72,6 +72,20 @@ test("błąd odczytu katalogu: jedno żądanie mimo ponownego rysowania widoku, 
   assert.equal(liczbaZadan("/katalog"), 2, "udany odczyt nie jest powtarzany");
 });
 
+test("unieważnienie danych Config zeruje też katalog opcji: następny odczyt pobiera go ponownie (A09-19)", async () => {
+  wyzeruj();
+  const d = await nowyModul();
+  d.pobierzKatalog(false);
+  odpowiedz("/katalog", dobra({ pola: [{ pole: "model" }] }));
+  await po();
+  d.pobierzKatalog(false);
+  assert.equal(liczbaZadan("/katalog"), 1, "dopóki nic się nie zmieniło, katalog jest z pamięci");
+  d.uniewaznijDaneConfig();
+  d.pobierzKatalog(false);
+  assert.equal(liczbaZadan("/katalog"), 2, "po zapisie katalog (pliki opcji repozytorium) trzeba pobrać jeszcze raz");
+  assert.deepEqual(d.katalogConfig().dane.pola, [{ pole: "model" }], "do czasu nowej odpowiedzi widok ma poprzedni katalog");
+});
+
 test("katalog w trakcie pobierania nie jest pobierany drugi raz, także z wymuszeniem", async () => {
   wyzeruj();
   const d = await nowyModul();

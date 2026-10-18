@@ -1,3 +1,4 @@
+import { pokazWartosc } from "./config-model.js";
 import { uniewaznijZasoby } from "./config-zasoby-dane.js";
 import { uniewaznijDaneConfig } from "./config-dane.js";
 import { kontekstWdrozenia } from "./config-akcje.js";
@@ -5,7 +6,7 @@ import { otworzOknoAkcji } from "../komponenty/okno-naprawy/okno-naprawy.js";
 
 /* ---------- Danaco Config: konteksty okna potwierdzenia dla zapisu, cofnięcia i wdrożenia zmian spoza katalogu miejsca ---------- */
 const KICKER_ZASOBOW = "Danaco Config";
-const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi MCP i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle", "hook-rules": "reguł hooków", limits: "limitów pracy", dostepy: "dostępów", "zmienne-danaco": "zmiennych Danaco" };
+const ETYKIETY_RODZAJOW = { instrukcja: "instrukcji miejsca", blok: "bloku wspólnego", mcp: "narzędzi Danaco i programów", "polityka-serwera": "polityki serwera", "nowe-miejsce": "nowego miejsca", podagenci: "podagentów w tle", "hook-rules": "reguł hooków", limits: "limitów pracy", "model-accounts": "kont modelu", dostepy: "dostępów", "zmienne-danaco": "zmiennych Danaco" };
 
 function poZmianie() {
   uniewaznijZasoby();
@@ -22,7 +23,7 @@ export function kontekstWdrozeniaPolityki(serwer) {
 }
 
 /* Ponowienie kroku zastosowania zmiennych dla serwera; `przez` (serwer zapisu) przekazuje je drugiemu serwerowi kanałem panelu i zapisuje wynik (alarm). */
-export function kontekstZastosowaniaZmiennych(serwer, przez) {
+function kontekstZastosowaniaZmiennych(serwer, przez) {
   const kanal = typeof przez === "string" && przez ? przez : serwer;
   return {
     serwer: kanal, akcja: "zastosuj-zmienne-danaco", tytulSukcesu: "Zmienne zastosowane", tytulBledu: "Nie wykonano zmiany", cel: { serwer }, kicker: KICKER_ZASOBOW, tytul: "Zastosować zmienne Danaco?", przycisk: "Zastosuj zmienne",
@@ -33,7 +34,7 @@ export function kontekstZastosowaniaZmiennych(serwer, przez) {
 }
 
 /* Kroki wskazane przez usługę po udanym zapisie: wdrożenie miejsca na drugim serwerze albo wdrożenie polityki; każdy przechodzi okno potwierdzenia. */
-export function nastepneZasobu(dane) {
+function nastepneZasobu(dane) {
   const lista = dane && dane.szczegoly && Array.isArray(dane.szczegoly.nastepne) ? dane.szczegoly.nastepne : [];
   return lista.filter((n) => n && typeof n.serwer === "string" && n.cel).map((n) => {
     if (n.akcja === "wdroz-polityke-serwera") {
@@ -51,7 +52,7 @@ export function nastepneZasobu(dane) {
 
 export function kontekstZapisuZasobu(serwer, podglad, poSukcesie) {
   const fakty = [["Zakres", podglad.rodzaj + ": " + podglad.zakres], ["Autor zmiany", podglad.autor === "agent" ? "agent" : "właściciel"]]
-    .concat((podglad.roznice || []).slice(0, 12).map((r) => [r.etykieta, pokaz(r.bylo) + " → " + pokaz(r.jest)]));
+    .concat((podglad.roznice || []).slice(0, 12).map((r) => [r.etykieta, pokazWartosc(r.bylo, 80) + " → " + pokazWartosc(r.jest, 80)]));
   return {
     serwer, akcja: "zapisz-zasob-konfiguracji", tytulSukcesu: "Zmiana zapisana", tytulBledu: "Nie wykonano zmiany", cel: { zakres: podglad.rodzaj + "/" + podglad.zakres, propozycja: podglad.propozycja },
     kicker: KICKER_ZASOBOW, tytul: "Zapisać zmianę " + (ETYKIETY_RODZAJOW[podglad.rodzaj] || "konfiguracji") + "?", przycisk: "Zapisz zmianę", fakty,
@@ -69,11 +70,4 @@ export function kontekstCofnieciaZasobu(serwer, zmiana) {
     ryzyko: { poziom: "srednie", powod: "Cofnięcie zmienia działanie dotkniętych miejsc od następnego uruchomienia." }, cofniecie: "Tak: zapisz zmianę ponownie.", ostrzezenia: [],
     poSukcesie: poZmianie, nastepne: nastepneZasobu,
   };
-}
-
-function pokaz(w) {
-  if (w === null || w === undefined || w === "") return "(brak)";
-  if (typeof w === "boolean") return w ? "tak" : "nie";
-  const t = Array.isArray(w) ? w.join(", ") : String(w);
-  return t.length > 80 ? t.slice(0, 79) + "…" : t;
 }

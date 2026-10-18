@@ -2,12 +2,12 @@
 export const KARTY_CONFIG = [
   { id: "uruchomienia", tekst: "Uruchomienia", opis: "Co naprawdę uruchomiono: każde użycie Claude na serwerach, także krótkie." },
   { id: "alarmy", tekst: "Alarmy", opis: "Miejsca działające inaczej niż konfiguracja, wywołania spoza rejestru i kod z zaszytą treścią." },
-  { id: "raport", tekst: "Raport", opis: "Wszystkie miejsca z binarką, modelem, kontami i zgodnością z konfiguracją." },
+  { id: "raport", tekst: "Raport", opis: "Wszystkie miejsca z programem, modelem, kontami i zgodnością z konfiguracją." },
   { id: "wersje", tekst: "Wersje Code CLI", opis: "Wersje na serwerach, wynik testu staging i powrót do poprzedniej." },
   { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana ustawień i treści miejsca z zatwierdzeniem w historii." },
   { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia MCP, polityka serwera, nowe miejsce i wysyłanie zmian na drugi serwer." },
   { id: "historia", tekst: "Historia zmian", opis: "Kto i kiedy zmienił konfigurację miejsc oraz cofnięcie zmiany." },
-  // F-B2: ósma karta, reguły hooków jako dane (hook-rules.json).
+  // Karta Hooki: reguły hooków jako dane (`hook-rules.json`).
   { id: "hooki", tekst: "Hooki", opis: "Reguły hooków jako dane: lista z przełącznikami, formularz, podgląd różnic, próba, dziennik i wyłącznik awaryjny." },
 ];
 
@@ -31,9 +31,9 @@ export const WYNIKI_ELEMENTU = {
 };
 
 const ELEMENTY_PROFILU = {
-  "instrukcja systemowa": "Instrukcja systemowa", "ustawienia i ich źródła": "Ustawienia i ich źródła", "tryb uprawnień": "Tryb uprawnień", sandbox: "Sandbox", narzędzia: "Narzędzia",
-  "serwery MCP": "Serwery MCP", hooki: "Hooki", model: "Model", wysiłek: "Wysiłek", "zmienne środowiska": "Zmienne środowiska", "katalog konfiguracji i pamięć": "Katalog konfiguracji i pamięć",
-  "polityka zarządzana": "Polityka zarządzana", "skille i pluginy": "Skille i pluginy", "podagenci i orkiestracja": "Podagenci i orkiestracja", "konta i tokeny": "Konta i tokeny",
+  "instrukcja systemowa": "Instrukcja systemowa", "ustawienia i ich źródła": "Ustawienia i ich źródła", "tryb uprawnień": "Tryb uprawnień", sandbox: "Piaskownica", narzędzia: "Narzędzia",
+  "serwery MCP": "Narzędzia Danaco", hooki: "Hooki", model: "Model", wysiłek: "Wysiłek", "zmienne środowiska": "Ustawienia środowiska", "katalog konfiguracji i pamięć": "Katalog konfiguracji i pamięć",
+  "polityka zarządzana": "Polityka zarządzana", "skille i pluginy": "Umiejętności i dodatki", "podagenci i orkiestracja": "Podagenci i orkiestracja", "konta i tokeny": "Konta i klucze dostępu",
 };
 
 export const ETYKIETY_KATEGORII = {
@@ -41,7 +41,7 @@ export const ETYKIETY_KATEGORII = {
   aplikacja: "Aplikacja lub usługa", inne: "Inne uruchomienie",
 };
 
-export const ETYKIETY_RODZAJOW_BINARKI = { "code-cli": "Code CLI", "aplikacja-claude": "Aplikacja Claude", inna: "Inna binarka" };
+const ETYKIETY_RODZAJOW_BINARKI = { "code-cli": "Code CLI", "aplikacja-claude": "Aplikacja Claude", inna: "Inny program" };
 
 /* ---------- Adresy widoków: część po „danaco-config” ---------- */
 export function rozbierzTraseConfig(cz, brak) {
@@ -84,6 +84,7 @@ export function filtrujMiejsca(miejsca, filtr) {
     && (!wzor || tekstWiersza(m).includes(wzor)));
 }
 
+/* Kolejność statusów zgodności od najgorszego: sortowanie wierszy raportu i wybór najgorszej zgodności miejsca działającego na obu serwerach. */
 const WAGA_STATUSU = { niezgodne: 0, "poza-rejestrem": 1, wyjatek: 2, zgodne: 3, "bez-uruchomien": 4, nieoceniane: 5 };
 
 export function sortujMiejsca(miejsca) {
@@ -102,7 +103,7 @@ export function serweryRaportu(raport) {
   return Object.keys((raport && raport.serwery) || {}).sort();
 }
 
-/* Binarka wiersza raportu: dla uruchomień ocenionych to rodzaj i wersja faktycznego procesu, dla miejsca bez uruchomień — wersja złożona albo przypięta. */
+/* Program uruchomienia (pole `binarka` raportu): dla uruchomień ocenionych to rodzaj i wersja faktycznego procesu, dla miejsca bez uruchomień — wersja złożona albo przypięta. */
 export function binarkaWiersza(m) {
   const b = m.binarka || {};
   const faktyczna = m.zgodnosc && m.zgodnosc.binarka;
@@ -166,7 +167,7 @@ export function wynikTestuStaging(test) {
 }
 
 /* ---------- Formularz konfiguracji miejsca ---------- */
-export function wartoscPola(pola, sciezka) {
+function wartoscPola(pola, sciezka) {
   let w = pola;
   for (const czesc of String(sciezka).split(".")) {
     if (w === null || typeof w !== "object" || !(czesc in w)) return undefined;
@@ -212,7 +213,7 @@ export const TYPY_WPISOW = ["sciezki", "adresy"];
 const ADRESY_SYMBOLICZNE = ["localhost", "link-local", "multicast"];
 const MAKS_DLUGOSCI_WPISU = 4096;
 
-export function bladSciezki(tekst) {
+function bladSciezki(tekst) {
   if (!tekst.startsWith("/")) return "Ścieżka musi być pełna, czyli zaczynać się od „/”.";
   if (tekst.split("/").includes("..")) return "Ścieżka nie może zawierać „..”.";
   if (/[\s\u0000-\u001f]/.test(tekst)) return "Ścieżka nie może zawierać spacji ani znaków sterujących.";
@@ -228,7 +229,7 @@ function adresIp(tekst) {
   return !!v6 && (v6[1].match(/:/g) || []).length >= 2 && (v6[2] === undefined || Number(v6[2]) <= 128);
 }
 
-export function bladAdresu(tekst) {
+function bladAdresu(tekst) {
   if (ADRESY_SYMBOLICZNE.includes(tekst) || adresIp(tekst)) return null;
   return "To nie jest adres IP, sieć w zapisie CIDR ani jedna z nazw: " + ADRESY_SYMBOLICZNE.join(", ") + ".";
 }
@@ -243,7 +244,7 @@ export function bladWpisu(typ, tekst, lista) {
   return (Array.isArray(lista) ? lista : []).includes(wpis) ? "Ten wpis jest już na liście." : null;
 }
 
-export function edytowalnePola(katalog) {
+function edytowalnePola(katalog) {
   return ((katalog && katalog.pola) || []).filter((p) => p.edytowalne !== false);
 }
 
@@ -351,8 +352,6 @@ export function grupujPola(katalog) {
   return { grupy: grupy.filter((g) => g.pola.length), tylkoDoOdczytu: wszystkie.filter((p) => p.edytowalne === false) };
 }
 
-const WAGA_ZGODNOSCI = { niezgodne: 0, "poza-rejestrem": 1, wyjatek: 2, zgodne: 3, "bez-uruchomien": 4, nieoceniane: 5 };
-
 /* Miejsca z rejestru bez powtórzeń: to samo miejsce działające na obu serwerach jest jedną pozycją z listą serwerów i najgorszą zgodnością. */
 export function miejscaRejestru(miejsca) {
   const wynik = new Map();
@@ -364,17 +363,20 @@ export function miejscaRejestru(miejsca) {
       wynik.set(m.id, { id: m.id, projekt: m.projekt, funkcja: m.funkcja, rodzaj: m.rodzaj, model: m.model, wysilek: m.wysilek, serwery: [m.serwer], konto: m.konto, sekcje: m.sekcje || {}, status, blad_pliku: m.blad_pliku || null });
     } else {
       if (!wpis.serwery.includes(m.serwer)) wpis.serwery.push(m.serwer);
-      if ((WAGA_ZGODNOSCI[status] ?? 9) < (WAGA_ZGODNOSCI[wpis.status] ?? 9)) wpis.status = status;
+      if ((WAGA_STATUSU[status] ?? 9) < (WAGA_STATUSU[wpis.status] ?? 9)) wpis.status = status;
     }
   }
   return [...wynik.values()].sort((a, b) => String(a.projekt).localeCompare(String(b.projekt), "pl") || String(a.funkcja).localeCompare(String(b.funkcja), "pl"));
 }
 
-export function pokazWartosc(w) {
+/* Wartość pola w zdaniu dla właściciela; `maks` skraca długi tekst do tylu znaków (z wielokropkiem), np. w oknie potwierdzenia. */
+export function pokazWartosc(w, maks) {
+  let tekst;
   if (w === null || w === undefined) return "(brak)";
   if (typeof w === "boolean") return w ? "tak" : "nie";
-  if (Array.isArray(w)) return w.length ? w.join(", ") : "(pusto)";
-  return String(w) === "" ? "(pusto)" : String(w);
+  if (Array.isArray(w)) tekst = w.length ? w.join(", ") : "(pusto)";
+  else tekst = String(w) === "" ? "(pusto)" : String(w);
+  return maks && tekst.length > maks ? tekst.slice(0, maks - 1) + "…" : tekst;
 }
 
 /* Pola pliku miejsca jako lista par (ścieżka z kropką, wartość): obiekty są rozwijane, tablice i wartości proste są liśćmi. */
@@ -398,7 +400,7 @@ export function pozycjaEtykieta(opcja) {
   return opcja && opcja.etykieta ? opcja.etykieta : String(opcja && opcja.wartosc);
 }
 
-export const AUTORZY_ZMIAN = {
+const AUTORZY_ZMIAN = {
   wlasciciel: { tekst: "Właściciel", poziom: "info" },
   agent: { tekst: "Agent", poziom: "uwaga" },
   "poza-panelem": { tekst: "Poza panelem", poziom: "neutralna" },

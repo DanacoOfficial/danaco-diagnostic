@@ -16,7 +16,7 @@ export function kontekstWdrozenia(serwer, miejsce) {
 }
 
 /* Kroki, które usługa wskazała po udanym zapisie: każdy przechodzi tę samą drogę przygotowania i potwierdzenia. */
-export function nastepneZWyniku(dane) {
+function nastepneZWyniku(dane) {
   const lista = dane && dane.szczegoly && Array.isArray(dane.szczegoly.nastepne) ? dane.szczegoly.nastepne : [];
   return lista.filter((n) => n && n.akcja === "wdroz-konfiguracje-miejsca" && n.cel && typeof n.cel.miejsce === "string" && typeof n.serwer === "string").map((n) => ({
     tekst: "Wdróż na " + n.serwer, opis: "Przygotowuje pobranie zmiany na drugim serwerze i pokazuje okno potwierdzenia.", dziala: () => otworzOknoAkcji(kontekstWdrozenia(n.serwer, n.cel.miejsce)),
