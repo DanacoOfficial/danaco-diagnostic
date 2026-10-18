@@ -387,9 +387,12 @@ class PodstawaZadania(PrzypadekZKatalogiem):
         self.u = self.kontekst().ustawienia
         self.u.katalog_stanu.mkdir(parents=True, exist_ok=True)
         self.wpisy: list[tuple[int, str]] = []
-        zalozenie = mock.patch("danaco_diagnostic.aktualizacje.dziennik", Dziennik(wyslij=lambda poziom, tekst: self.wpisy.append((poziom, tekst))))
-        zalozenie.start()
-        self.addCleanup(zalozenie.stop)
+        dziennik = Dziennik(wyslij=lambda poziom, tekst: self.wpisy.append((poziom, tekst)))
+        # Zbieracz (odczyt pliku zadania) i domena (wpis akcji po instalacji) mają własne odwołania do dziennika.
+        for modul in ("danaco_diagnostic.aktualizacje.dziennik", "danaco_diagnostic.domeny.aktualizacje.zadanie.dziennik"):
+            zalozenie = mock.patch(modul, dziennik)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
 
     def wykonawca(self, argv: list[str], czas_s: float) -> tuple[int, str]:
         self.polecenia.append(argv)
@@ -643,9 +646,10 @@ class PodstawaAkcjiAktualizacji(PodstawaAkcji):
         super().setUp()
         self.apt_odpowiedz = (0, None)
         self.u.katalog_stanu.mkdir(parents=True, exist_ok=True)
-        zalozenie = mock.patch("danaco_diagnostic.aktualizacje.dziennik", self.dziennik)
-        zalozenie.start()
-        self.addCleanup(zalozenie.stop)
+        for modul in ("danaco_diagnostic.aktualizacje.dziennik", "danaco_diagnostic.domeny.aktualizacje.zadanie.dziennik"):
+            zalozenie = mock.patch(modul, self.dziennik)
+            zalozenie.start()
+            self.addCleanup(zalozenie.stop)
         self.jednostka_aktywna = False
         self.kod_systemd_run = 0
 

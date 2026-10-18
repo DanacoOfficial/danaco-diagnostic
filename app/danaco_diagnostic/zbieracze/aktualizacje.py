@@ -1,24 +1,24 @@
-"""Aktualizacje systemu (apt): poprawki czekające na instalację, powód restartu, ostatni przebieg automatycznych
-aktualizacji i zadanie instalacji uruchamiane poza usługą.
+"""Zbieracz aktualizacji systemu (apt): poprawki czekające na instalację, powód restartu, blokada apt, ostatni przebieg automatycznych
+aktualizacji, stan zadania instalacji i historia instalacji (`odczytaj_historie`).
 
 Lista poprawek pochodzi z symulacji `apt-get -s upgrade` (wiersze `Inst` są opisane w apt-get(8)), a nie z `apt list`,
 którego wyjście według samego apt nie ma stabilnego formatu. Symulacja nie zakłada blokad, więc nie przeszkadza
-instalacji ani automatycznym aktualizacjom. Symulacja idzie przez `systemd-run`, poza sandboxem usługi: pod
-`ProtectSystem` i `PrivateTmp` apt przestaje stosować etapowe wydawanie (sprawdzone na danaco-nexus: 23 pakiety zamiast 17),
-więc lista pokazałaby jako gotowe pakiety, których `apt-get upgrade` na serwerze nie zainstaluje. Poprawka jest „bezpieczeństwa”,
-gdy jej wersja jest w archiwum `*-security` (także ESM). Pakiety wstrzymane przez stopniowe wydawanie Ubuntu (phased updates) apt pomija; ich wersje wynikają
-z drugiej symulacji z `APT::Get::Always-Include-Phased-Updates`. Symulacja liczy się raz na `CO_ILE_S` albo od razu,
-gdy zmieni się baza dpkg lub listy pakietów. Instalacja idzie osobnym zadaniem systemd poza sandboxem usługi
-(`ProtectSystem`, `PrivateTmp`), żeby nie przerwało jej ponowne uruchomienie usługi diagnostyki. Pakiety wstrzymane ręcznie
-(`apt-mark hold`) są odczytywane razem z listą poprawek, a historia instalacji pochodzi z dzienników apt
-(`var/log/apt/history.log` i jego obrotów) i jest pobierana na żądanie (`odczytaj_historie`).
+instalacji ani automatycznym aktualizacjom. Symulacja idzie przez `systemd-run`, poza piaskownicą usługi: pod
+`ProtectSystem` i `PrivateTmp` apt nie stosuje etapowego wydawania, więc lista pokazywałaby jako gotowe pakiety, których
+`apt-get upgrade` na serwerze nie zainstaluje. Poprawka jest „bezpieczeństwa”, gdy jej wersja jest w archiwum `*-security` (także ESM).
+Pakiety wstrzymane przez stopniowe wydawanie Ubuntu (phased updates) apt pomija; ich wersje wynikają z drugiej symulacji
+z `APT::Get::Always-Include-Phased-Updates`. Symulacja liczy się raz na `CO_ILE_S` albo od razu, gdy zmieni się baza dpkg lub listy pakietów.
+Pakiety wstrzymane ręcznie (`apt-mark hold`) są odczytywane razem z listą poprawek, a historia instalacji pochodzi z dzienników apt
+(`var/log/apt/history.log` i jego obrotów) i jest pobierana na żądanie.
+
+Samą instalację (zadanie systemd poza usługą, podpolecenie `aktualizuj`) wykonuje domena `domeny.aktualizacje.zadanie`; ten moduł tylko
+czyta jej plik stanu (`PLIK_ZADANIA`) i dziennik (`PLIK_DZIENNIKA_ZADANIA`) w katalogu stanu usługi.
 """
 
 import gzip
 import json
 import os
 import re
-import subprocess
 import threading
 import time
 from collections.abc import Callable
@@ -27,12 +27,11 @@ from pathlib import Path
 from typing import Any
 
 from ..dziennik import dziennik
-from ..kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
-from .kopie import POZA_SANDBOX, liczba_z_parametru
+from ..kontekst import BladZrodla, Kontekst, iso
 from ..oczyszczanie import oczysc_tekst
 from ..pliki import zapisz_atomowo
-from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji
+from .kopie import POZA_SANDBOX, liczba_z_parametru
 
 CO_ILE_S = 1800
 LIMIT_SYMULACJI_S = 120.0
@@ -43,11 +42,9 @@ MAKS_DLUGOSC_WIERSZA = 300
 BAJTOW_DZIENNIKA_ZADANIA = 16384
 BAJTOW_DZIENNIKA_AUTOMATYCZNYCH = 262144
 JEDNOSTKA_ZADANIA = "danaco-diagnostic-aktualizacja"
-PROGRAM = "/usr/local/sbin/danaco-diagnostic"
 PLIK_ZADANIA = "aktualizacja.json"
 PLIK_DZIENNIKA_ZADANIA = "aktualizacja.log"
 PLIK_WIDZIANYCH = "aktualizacje-widziane.json"
-RODZAJE_ZADAN = ("sprawdz", "bezpieczenstwa", "wszystkie")
 STANY_AKTYWNE_JEDNOSTKI = ("active", "activating", "deactivating", "reloading")
 
 SCIEZKA_RESTARTU = "var/run/reboot-required"
@@ -77,38 +74,21 @@ DZIALANIA_HISTORII = {
 }
 POLECENIA_AUTOMATYCZNE_HISTORII = ("unattended-upgrade", "apt.systemd.daily")
 WZOR_WIERSZA_DZIENNIKA = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ (\w+) (.*)$")
-WZOR_ZAJETEJ_BLOKADY = re.compile(r"Could not get lock|Unable to acquire|[Ll]ock could not be acquired|Could not acquire", re.IGNORECASE)
-# Komunikat package-guard (hook apt i dpkg, program `/usr/local/sbin/danaco-straz-pakietow` na danaco-nexus): nazwy odrzuconych pakietów są w następnym wierszu.
-WZOR_ODMOWY_PACKAGE_GUARD = re.compile(r"DANACO: ODMOWA instalacji nowych pakietów[^\n]*\n\s*(?P<pakiety>[^\n]*)")
 ZNAKI_STERUJACE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]")
 POCZATEK_PRZEBIEGU = "Initial blacklist"
 NAGLOWEK_PAKIETOW_DO_AKTUALIZACJI = "Packages that will be upgraded:"
 NIC_DO_AKTUALIZACJI = "No packages found that can be upgraded unattended"
 NAGLOWEK_WSTRZYMANYCH_Z_ZALEZNOSCI = "The following packages have been kept back"
 
-KOMUNIKAT_ZAJETEGO_APT = "Trwa inna instalacja, spróbuj za kilka minut."
-SRODOWISKO_ZADANIA = {
-    **SRODOWISKO_POLECEN,
-    "DEBIAN_FRONTEND": "noninteractive",
-    "APT_LISTCHANGES_FRONTEND": "none",
-    # Tylko wypisanie usług do ponownego uruchomienia; samoczynny restart usług w ciągu dnia przerwałby pracę klientów.
-    "NEEDRESTART_MODE": "l",
-}
-POLECENIA_ZADAN: dict[str, list[str]] = {
-    "sprawdz": ["apt-get", "-q", "update"],
-    "bezpieczenstwa": ["unattended-upgrade", "-v"],
-    # --with-new-pkgs: metapakiet jądra (linux-generic) wymaga nowego pakietu linux-image-*, więc bez tej opcji apt zatrzymałby jądro.
-    # Opcja nie usuwa żadnych pakietów, w przeciwieństwie do full-upgrade.
-    "wszystkie": [
-        "apt-get", "-y", "-q", "--with-new-pkgs", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "upgrade",
-    ],
-}
+# Nazwy akcji strony dla rodzajów zadania instalacji (`domeny.aktualizacje.zadanie.RODZAJE_ZADAN`); zbieracz zna je, bo stan i dziennik akcji
+# posługują się nazwą akcji.
 AKCJE_ZADAN = {"sprawdz": "sprawdz-aktualizacje", "bezpieczenstwa": "aktualizuj-bezpieczenstwa", "wszystkie": "aktualizuj-wszystkie"}
-OPISY_ZADAN = {
-    "sprawdz": "sprawdzanie listy aktualizacji",
-    "bezpieczenstwa": "instalacja poprawek bezpieczeństwa",
-    "wszystkie": "instalacja wszystkich aktualizacji",
-}
+# Nazwy, które do fali 2 są dostępne także z tego modułu (alias `danaco_diagnostic.aktualizacje` wskazuje zbieracz): `__main__`, `akcje`
+# i `wstrzymanie_pakietow` czytają je stąd, W13 przepina ich importy na `domeny.aktualizacje.zadanie`.
+NAZWY_Z_DOMENY = (
+    "PROGRAM", "RODZAJE_ZADAN", "KOMUNIKAT_ZAJETEGO_APT", "SRODOWISKO_ZADANIA", "POLECENIA_ZADAN", "OPISY_ZADAN",
+    "sprawdz_czy_mozna_zaczac", "uruchom_zadanie", "wykonaj_zadanie",
+)
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
 
@@ -222,7 +202,8 @@ def _klucz_widzianego(pakiet: dict[str, Any]) -> str:
 def zapamietaj_widziane(plik: Path, pakiety: list[dict[str, Any]], teraz: float) -> dict[str, str]:
     """Kiedy po raz pierwszy zobaczono każdą czekającą poprawkę bezpieczeństwa (apt nie zna daty jej publikacji).
 
-    Plik leży w katalogu ustawień, więc przechodzi przez restart serwera; wpisy poprawek już zainstalowanych znikają.
+    Plik leży obok profilu właściciela (`ustawienia.profil.parent`, katalog sekretów usługi — patrz `zbierz`), więc przechodzi przez
+    restart serwera i wydanie programu; wpisy poprawek już zainstalowanych znikają.
     """
     try:
         zapisane = json.loads(plik.read_text(encoding="utf-8"))
@@ -353,7 +334,8 @@ def przebiegi_automatycznych(tekst: str) -> dict[str, Any]:
     }
 
 
-def _ogon_pliku(plik: Path, bajtow: int) -> str:
+def ogon_pliku(plik: Path, bajtow: int) -> str:
+    """Ostatnie `bajtow` bajtów pliku (dziennik zadania, dziennik automatycznych aktualizacji); pusty tekst, gdy pliku nie ma."""
     try:
         with plik.open("rb") as otwarty:
             otwarty.seek(0, os.SEEK_END)
@@ -373,7 +355,7 @@ def _automatyczne(k: Kontekst, stan: StanAktualizacji) -> dict[str, Any]:
     with stan.blokada:
         if stan.klucz_automatycznych == klucz and stan.automatyczne is not None:
             return stan.automatyczne
-    wynik = przebiegi_automatycznych(_ogon_pliku(plik, BAJTOW_DZIENNIKA_AUTOMATYCZNYCH))
+    wynik = przebiegi_automatycznych(ogon_pliku(plik, BAJTOW_DZIENNIKA_AUTOMATYCZNYCH))
     with stan.blokada:
         stan.klucz_automatycznych, stan.automatyczne = klucz, wynik
     return wynik
@@ -478,7 +460,8 @@ def odczytaj_historie(k: Kontekst, parametry: dict[str, Any] | None) -> dict[str
 
 # --- zadanie instalacji ---------------------------------------------------------------------------------------
 
-def _wczytaj_zadanie(plik: Path) -> dict[str, Any] | None:
+def wczytaj_zadanie(plik: Path) -> dict[str, Any] | None:
+    """Zapis stanu zadania instalacji (`PLIK_ZADANIA`); None, gdy pliku nie ma albo jest nieczytelny."""
     try:
         dane = json.loads(plik.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -490,7 +473,7 @@ def _wczytaj_zadanie(plik: Path) -> dict[str, Any] | None:
 
 
 def _ostatnie_wiersze(plik: Path, ile: int) -> list[str]:
-    wiersze = [ZNAKI_STERUJACE.sub("", w).rstrip() for w in _ogon_pliku(plik, BAJTOW_DZIENNIKA_ZADANIA).splitlines()]
+    wiersze = [ZNAKI_STERUJACE.sub("", w).rstrip() for w in ogon_pliku(plik, BAJTOW_DZIENNIKA_ZADANIA).splitlines()]
     return [w[:MAKS_DLUGOSC_WIERSZA] for w in wiersze if w.strip()][-ile:]
 
 
@@ -503,7 +486,7 @@ def zadanie(k: Kontekst) -> dict[str, Any]:
     """Stan ostatniego zadania: brak, trwa, gotowe albo blad. Zadanie, które zapisało „trwa”, ale nie ma już jednostki
     systemd (przerwane np. restartem serwera), jest błędem."""
     katalog = k.ustawienia.katalog_stanu
-    dane = _wczytaj_zadanie(katalog / PLIK_ZADANIA)
+    dane = wczytaj_zadanie(katalog / PLIK_ZADANIA)
     if dane is None:
         return {"stan": "brak", "rodzaj": None, "start": None, "koniec": None, "przyczyna": None, "wiersze": []}
     stan, przyczyna = dane.get("stan"), dane.get("przyczyna")
@@ -517,68 +500,6 @@ def zadanie(k: Kontekst) -> dict[str, Any]:
 
 def zadanie_trwa(k: Kontekst) -> bool:
     return zadanie(k)["stan"] == "trwa"
-
-
-def sprawdz_czy_mozna_zaczac(k: Kontekst) -> None:
-    """Odmowa (BladZrodla z komunikatem dla właściciela), gdy trwa nasza instalacja albo inny program trzyma blokadę apt."""
-    if zadanie_trwa(k):
-        raise BladZrodla("Trwa już instalacja aktualizacji. Poczekaj, aż się skończy.")
-    if apt_zajety(k)["zajety"]:
-        raise BladZrodla(KOMUNIKAT_ZAJETEGO_APT)
-
-
-def uruchom_zadanie(k: Kontekst, rodzaj: str) -> None:
-    """Zapisuje stan „trwa” i zleca zadanie systemd poza usługą diagnostyki."""
-    katalog = k.ustawienia.katalog_stanu
-    start = iso(k.teraz_unix())
-    zapisz_atomowo(katalog / PLIK_DZIENNIKA_ZADANIA, "", 0o644)
-    zapisz_atomowo(katalog / PLIK_ZADANIA, json.dumps({"rodzaj": rodzaj, "stan": "trwa", "start": start, "koniec": None, "kod": None, "przyczyna": None}), 0o644)
-    kod, tekst = k.uruchom([
-        "systemd-run", f"--unit={JEDNOSTKA_ZADANIA}", "--collect", "--quiet", f"--description=danaco-diagnostic: {OPISY_ZADAN[rodzaj]}",
-        PROGRAM, "aktualizuj", rodzaj,
-    ], LIMIT_POLECENIA_S)
-    if kod != 0:
-        zapisz_atomowo(katalog / PLIK_ZADANIA, json.dumps({
-            "rodzaj": rodzaj, "stan": "blad", "start": start, "koniec": iso(k.teraz_unix()), "kod": kod,
-            "przyczyna": "Nie udało się uruchomić zadania instalacji.",
-        }), 0o644)
-        szczegol = tekst.strip().splitlines()[-1] if tekst.strip() else "brak komunikatu"
-        raise BladZrodla(f"Nie udało się uruchomić zadania instalacji ({szczegol}).")
-
-
-def wykonaj_zadanie(ustawienia: Ustawienia, rodzaj: str, polecenie: list[str] | None = None) -> int:
-    """Uruchamia instalację (w jednostce systemd, jako root), zapisuje jej dziennik i wynik; kod wyjścia 0 przy sukcesie."""
-    katalog = ustawienia.katalog_stanu
-    poprzednie = _wczytaj_zadanie(katalog / PLIK_ZADANIA) or {}
-    start = poprzednie["start"] if poprzednie.get("stan") == "trwa" and isinstance(poprzednie.get("start"), str) else iso(time.time())
-    dziennik_zadania = katalog / PLIK_DZIENNIKA_ZADANIA
-    argv = polecenie or POLECENIA_ZADAN[rodzaj]
-    przyczyna = None
-    try:
-        with dziennik_zadania.open("wb") as wyjscie:
-            kod = subprocess.run(argv, stdout=wyjscie, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=SRODOWISKO_ZADANIA, check=False).returncode
-    except OSError as blad:
-        kod, przyczyna = 127, f"Nie udało się uruchomić polecenia {argv[0]} ({blad.strerror})."
-    if kod != 0 and przyczyna is None:
-        ogon = _ogon_pliku(dziennik_zadania, BAJTOW_DZIENNIKA_ZADANIA)
-        odmowa = WZOR_ODMOWY_PACKAGE_GUARD.search(ogon)
-        if odmowa:
-            przyczyna = (f"Package-guard serwera nie pozwolił zainstalować nowych pakietów: {odmowa['pakiety'].strip() or 'bez nazwy'}. "
-                         "Nowy pakiet systemowy musi najpierw zatwierdzić właściciel serwera.")
-        elif WZOR_ZAJETEJ_BLOKADY.search(ogon):
-            przyczyna = KOMUNIKAT_ZAJETEGO_APT
-        else:
-            przyczyna = f"Instalacja zakończyła się błędem (kod {kod})."
-    zapisz_atomowo(katalog / PLIK_ZADANIA, json.dumps({
-        "rodzaj": rodzaj, "stan": "gotowe" if kod == 0 else "blad", "start": start, "koniec": iso(time.time()), "kod": kod, "przyczyna": przyczyna,
-    }), 0o644)
-    dziennik.ustaw_katalog_akcji(ustawienia.katalog_logow)
-    dziennik.akcja(
-        "info" if kod == 0 else "ostrzezenie", akcja=AKCJE_ZADAN[rodzaj],
-        serwer=ustawienia.serwer, cel={}, zrodlo="zadanie-systemd", zdarzenie="zakonczenie-aktualizacji", wynik="ok" if kod == 0 else "blad",
-        komunikat=f"Zakończono: {OPISY_ZADAN[rodzaj]}." if kod == 0 else przyczyna,
-    )
-    return 0 if kod == 0 else 1
 
 
 # --- sekcja stanu ---------------------------------------------------------------------------------------------
@@ -603,3 +524,13 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
         **wynik, "restart": restart(k), "apt": apt_zajety(k), "zadanie": zadanie(k), "automatyczne": _automatyczne(k, stan),
         "listy_sprawdzono": iso(znacznik_list),
     }
+
+
+def __getattr__(nazwa: str) -> Any:
+    """Reeksport API zadania instalacji z `domeny.aktualizacje.zadanie` (do fali 2; W13 przepina `__main__`, `akcje` i `wstrzymanie_pakietow`).
+    Import jest leniwy, bo domena importuje ten zbieracz: eksport w chwili importu tworzyłby cykl."""
+    if nazwa in NAZWY_Z_DOMENY:
+        from ..domeny.aktualizacje import zadanie
+
+        return getattr(zadanie, nazwa)
+    raise AttributeError(f"module {__name__!r} has no attribute {nazwa!r}")

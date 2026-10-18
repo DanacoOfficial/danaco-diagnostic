@@ -2,7 +2,7 @@
 automatyczne aktualizacje, dopóki wstrzymanie nie zostanie zdjęte.
 
 Stan pakietu czytam z bazy dpkg (`dpkg-query`, pierwszy znak `db:Status-Abbrev` to `h` dla wstrzymanego), a zmianę wykonuje
-`apt-mark` poza sandboxem usługi, bo zapisuje w `/var/lib/dpkg`. Zmiana jest odmawiana, gdy trwa instalacja albo inny program
+`apt-mark` poza piaskownicą usługi, bo zapisuje w `/var/lib/dpkg`. Zmiana jest odmawiana, gdy trwa instalacja albo inny program
 trzyma blokadę apt.
 """
 
@@ -10,11 +10,12 @@ import re
 import threading
 from typing import Any
 
-from ... import aktualizacje, poza_sandbox
+from ... import poza_sandbox
 from ...kontekst import BladZrodla, Kontekst
 from ...opis_akcji import OpisAkcji
 from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
+from . import zadanie
 
 WSTRZYMAJ = "wstrzymaj-pakiet"
 ZDEJMIJ = "zdejmij-wstrzymanie-pakietu"
@@ -46,7 +47,7 @@ def _stan_pakietu(k: Kontekst, nazwa: str) -> dict[str, Any]:
 
 def _sprawdz_mozliwosc(k: Kontekst, akcja: str, nazwa: str) -> dict[str, Any]:
     try:
-        aktualizacje.sprawdz_czy_mozna_zaczac(k)
+        zadanie.sprawdz_czy_mozna_zaczac(k)
     except BladZrodla as blad:
         raise BladAkcji("cel-niedozwolony", str(blad)) from blad
     stan = _stan_pakietu(k, nazwa)
