@@ -22,15 +22,15 @@ MODULY: dict[str, Any] = {
     **dict.fromkeys(konta_bezpieczenstwo.AKCJE, konta_bezpieczenstwo),
     **dict.fromkeys(config_akcje.AKCJE, config_akcje),
     **dict.fromkeys(config_wersje.AKCJE, config_wersje),
-    # F-B4: wydania z panelu (przygotuj, wydaj, cofnij, push main) — tylko na serwerze z projektem.
+    # Wydania z panelu (przygotuj, wydaj, cofnij, wysłanie gałęzi main do GitHuba) — tylko na serwerze z projektem.
     **dict.fromkeys(releases_actions.AKCJE, releases_actions),
-    # F-B3: Centrum zleceń agentów (start do kolejki silnika, wstrzymanie, zatrzymanie, przejęcie, wiadomość, wyłącznik awaryjny).
+    # Centrum zleceń agentów (start do kolejki Code CLI, wstrzymanie, zatrzymanie, przejęcie, wiadomość, wyłącznik awaryjny).
     **dict.fromkeys(orders_actions.AKCJE, orders_actions),
-    # F-B2: edytor hooków (wyłącznik awaryjny i wznowienie reguły).
+    # Edytor hooków (wyłącznik awaryjny i wznowienie reguły).
     **dict.fromkeys(config_hooks_akcje.AKCJE, config_hooks_akcje),
     # Konta modelu: odsłonięcie, zapis i logowanie OAuth nowego tokenu (po haśle), pomiar kont na żądanie.
     **dict.fromkeys(config_accounts_akcje.AKCJE, config_accounts_akcje),
-    # Synchronizacja danaco-config serwer ↔ GitHub ↔ drugi serwer i złożenie miejsc Code CLI.
+    # Synchronizacja danaco-config serwer ↔ GitHub ↔ pozostałe serwery i złożenie miejsc Code CLI.
     **dict.fromkeys(synchronizacja.AKCJE, synchronizacja),
     # Ekran Dostępy: klucze SSH modelu na serwerze źródłowym, zapis modelu ze skutkami w danaco-config (po haśle) i wdrożenie skutków na serwerze.
     **dict.fromkeys(dostepy_akcje.AKCJE, dostepy_akcje),
@@ -39,7 +39,7 @@ SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = {
     konta_bezpieczenstwo.USTAW_HASLO: konta_bezpieczenstwo.waliduj_sekret, config_accounts_akcje.SET: config_accounts_akcje.waliduj_sekret,
     config_accounts_akcje.OAUTH_FINISH: config_accounts_akcje.waliduj_kod_logowania,
 }
-# Akcje, których hasło sprawdza tylko serwer strony: nie przechodzą kanałem podpisanym do drugiego serwera (tam hasła nikt by nie sprawdził).
+# Akcje, których hasło sprawdza tylko serwer strony: nie przechodzą kanałem podpisanym do innego serwera Danaco (tam hasła nikt by nie sprawdził).
 TYLKO_LOKALNIE = frozenset((*config_accounts_akcje.LOKALNE, *dostepy_akcje.LOKALNE))
 AKCJE = tuple(MODULY)
 WALIDATORY: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}

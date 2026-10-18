@@ -20,6 +20,8 @@ from .podstawa import HASLO_PROBNE, ustawienia_probne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 OBCY_PID = 4_000_000
+# Prawdziwe zatrzymanie maszyny (klasa TestMaszyn podmienia `maszyny.zatrzymaj` atrapą; jeden test potrzebuje oryginału).
+PRAWDZIWE_ZATRZYMANIE = maszyny.zatrzymaj
 
 
 def stat_procesu(pid: int) -> str:
@@ -393,9 +395,11 @@ class TestMaszyn(PodstawaAkcji):
         self.assertIn("danaco-srodowiska", kontekst.exception.komunikat)
 
     def test_broker_zatrzymal_inne_gniazdo(self) -> None:
+        """Zgodność gniazda sprawdza tylko `maszyny.zatrzymaj`: odpowiedź brokera o innym gnieździe to błąd wykonania, nie sukces (A03-12)."""
         token = self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})["token"]
-        maszyny.zatrzymaj.side_effect = lambda k, strefa, gniazdo: {"zakonczono": True, "gniazdo": 2}
-        self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
+        with mock.patch.object(maszyny, "zatrzymaj", PRAWDZIWE_ZATRZYMANIE), mock.patch.object(maszyny, "zapytaj", return_value={"zakonczono": True, "gniazdo": 2}) as zapytaj:
+            self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
+        self.assertEqual(zapytaj.call_args.args[1]["gniazdo"], 1)
 
 
 class TestRestartuSerwera(PodstawaAkcji):

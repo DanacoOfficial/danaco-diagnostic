@@ -1,7 +1,7 @@
 """Zamknięta lista akcji naprawczych: walidacja celu, opis dla okna potwierdzenia i wykonanie.
 
 Każda akcja przechodzi trzy kroki: `przygotuj` (opis, skutki, ryzyko i jednorazowy token), `wykonaj` (token, hasło bez
-zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na drugim serwerze wykonuje on
+zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na innym serwerze Danaco wykonuje on
 sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebie na żywych danych.
 """
 
@@ -37,7 +37,7 @@ AKCJE = (
     *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE, "uruchom-maszyne", "odswiez-stan-kosza",
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
-# (po zmianie kosza na drugim serwerze), żeby jego stan od razu pokazał nowy kosz.
+# (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", polaczenia.AKCJA_TESTU)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY)
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
@@ -66,6 +66,8 @@ POWODY_RYZYKA_PROCESU = {
 RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
 MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
 MAKS_DLUGOSC_KLUCZA = 4096
+# Największy numer procesu w Linuksie (górna granica `pid_max`, 2^22).
+MAKS_PID = 4194304
 
 
 def _zle_zadanie(opis: str) -> BladAkcji:
@@ -88,7 +90,7 @@ def _cel_proces(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"pid", "start"}:
         raise _zle_zadanie("Proces trzeba wskazać numerem (pid) i czasem startu (start).")
     pid, start = cel["pid"], cel["start"]
-    if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= 4194304:
+    if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= MAKS_PID:
         raise _zle_zadanie("Numer procesu jest niepoprawny.")
     if not isinstance(start, str) or not (start.isascii() and start.isdigit()) or len(start) > 20:
         raise _zle_zadanie("Czas startu procesu jest niepoprawny.")
@@ -391,7 +393,7 @@ class Akcje:
         return {"serwer": self.ustawienia.serwer, "sprawdzono": iso(time.time()), "polaczenia": wyniki, "podsumowanie": polaczenia.podsumowanie(wyniki)}
 
     def testuj_polaczenia(self, serwer: str) -> dict[str, Any]:
-        """Test połączeń wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw); drugi serwer testuje się sam."""
+        """Test połączeń wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw); sąsiad testuje się sam."""
         if serwer == self.ustawienia.serwer:
             return self.polaczenia_lokalnie()
         if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
@@ -875,9 +877,8 @@ class Akcje:
     def _zatrzymaj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst()
         self._maszyna(k, cel["strefa"], cel["gniazdo"])
-        odpowiedz = maszyny.zatrzymaj(k, cel["strefa"], cel["gniazdo"])
-        if isinstance(odpowiedz, dict) and odpowiedz.get("zakonczono") and odpowiedz.get("gniazdo") not in (None, cel["gniazdo"]):
-            raise BladAkcji("blad-wykonania", "Usługa maszyn zatrzymała inne gniazdo, niż wskazano — sprawdź stan maszyn.")
+        # Zgodność gniazda w odpowiedzi sprawdza `maszyny.zatrzymaj` (inne gniazdo to u niego błąd), więc tu nie ma drugiego sprawdzenia.
+        maszyny.zatrzymaj(k, cel["strefa"], cel["gniazdo"])
         return {
             "komunikat": f"Maszyna {cel['strefa']} (gniazdo {cel['gniazdo']}) została zatrzymana, a jej sesja zakończona.",
             "szczegoly": {"strefa": cel["strefa"], "gniazdo": cel["gniazdo"]},
@@ -943,7 +944,7 @@ class Akcje:
         self._zapisz("info", "maszyna-gotowa", "uruchom-maszyne", self.ustawienia.serwer, {**cel, "gniazdo": gniazdo}, "usluga", "ok",
                      f"Maszyna w strefie {strefa} (gniazdo {gniazdo}) jest gotowa.")
 
-    # --- zadania zaplanowane (timery) ----------------------------------------------------------
+    # --- zadania zaplanowane -------------------------------------------------------------------
 
     def _przygotuj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         dane = akcje_zadan.przygotuj(self._kontekst(), akcja, cel)
