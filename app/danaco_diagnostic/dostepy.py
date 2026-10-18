@@ -1,6 +1,6 @@
 """Model dostępów (ekran „Dostępy”): terminal panelu, asystent panelu i konta techniczne automatów, wszystko z pliku w danaco-config.
 
-Plik `danaco-server-config/diagnostic/dostepy.json` w repozytorium konfiguracji (wspólny dla obu serwerów) jest jedynym źródłem nazw kont,
+Plik `danaco-server-config/diagnostic/dostepy.json` w repozytorium konfiguracji (wspólny dla wszystkich serwerów) jest jedynym źródłem nazw kont,
 kluczy, konsol i plików, do których trafiają skutki zmian. Kod zna tylko schemat: konto terminala, konta techniczne, przedrostki kluczy,
 adresy vRack i ścieżki plików pochodzą z pliku, więc zmiana któregokolwiek z nich to zmiana pliku (ekranem albo w repozytorium), nie kodu.
 
@@ -29,7 +29,9 @@ from .uwierzytelnianie import BladAkcji
 PLIK_MODELU = "danaco-server-config/diagnostic/dostepy.json"
 WERSJA_MODELU = 1
 MAKS_MODELU_B = 256 * 1024
-WZOR_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
+# Identyfikatory modelu dostępów: konsole (używa go też `terminal.py`), automaty, sieci i przedrostki kluczy — ten sam wzór.
+WZOR_ID_KONSOLI = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\Z")
+WZOR_ID = WZOR_ID_KONSOLI  # alias do fali 3
 WZOR_KATALOGU_SERWERA = re.compile(r"^[a-z][a-z0-9-]{0,30}\Z")
 WZOR_SCIEZKI_REPO = re.compile(r"^danaco-[a-z0-9-]+-config/[A-Za-z0-9._/{}-]+\Z")
 WZOR_KONTA_KOMPUTERA = re.compile(r"^[^\s:/\\\"'`$]{1,64}\Z")
@@ -286,11 +288,11 @@ class Model:
         return f"{self.katalog_kluczy}/{identyfikator}"
 
     def klucz_konta(self, konto: str, zrodlo: str, cel: str) -> str:
-        """Ścieżka klucza prywatnego konta panelu (terminal, asystent) z serwera `zrodlo` na drugi serwer `cel`."""
+        """Ścieżka klucza prywatnego konta panelu (terminal, asystent) z serwera `zrodlo` na inny serwer `cel`."""
         return self.sciezka_klucza(id_klucza(konto, zrodlo, cel))
 
     def konta_drugiego_serwera(self) -> list[tuple[str, str]]:
-        """Konta panelu, które łączą się z drugim serwerem własnym kluczem: (konto, rola) — terminal zdalny i asystent z dostępem do drugiego serwera."""
+        """Konta panelu, które łączą się z innymi serwerami własnym kluczem: (konto, rola) — terminal zdalny i asystent z dostępem do innych serwerów."""
         wynik: list[tuple[str, str]] = []
         for wlaczone, konto, rola in ((self.terminal.zdalny, self.terminal.konto, "terminal panelu"), (self.asystent.drugi_serwer, self.asystent.konto, "asystent panelu")):
             if not wlaczone:
@@ -365,7 +367,7 @@ def _serwery(dane: Any) -> dict[str, Serwer]:
             raise _blad("serwery", f"zawiera niepoprawną nazwę serwera „{nazwa}”")
         opis = _slownik(opis, f"serwery.{nazwa}", {"katalog", "adres_vrack", "alias_ssh", "siec"}, {"katalog", "alias_ssh"})
         adres = _tekst(opis, "adres_vrack", f"serwery.{nazwa}", re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}\Z"), pusty=True)
-        siec = _tekst(opis, "siec", f"serwery.{nazwa}", WZOR_ID, pusty=True)
+        siec = _tekst(opis, "siec", f"serwery.{nazwa}", WZOR_ID_KONSOLI, pusty=True)
         if not adres and not siec:
             raise _blad(f"serwery.{nazwa}", "musi podać sieć z networks.tsv (siec) albo adres vRack (adres_vrack)")
         wynik[nazwa] = Serwer(nazwa, _tekst(opis, "katalog", f"serwery.{nazwa}", WZOR_KATALOGU_SERWERA), adres, _tekst(opis, "alias_ssh", f"serwery.{nazwa}", WZOR_ALIASU), siec)
@@ -395,10 +397,10 @@ def _terminal(dane: Any) -> Terminal:
         if (not isinstance(polecenie, list) or not polecenie or len(polecenie) > 16 or not all(isinstance(a, str) and a and len(a) <= 200 and not any(ord(z) < 32 for z in a) for a in polecenie)
                 or not polecenie[0].startswith("/")):
             raise _blad(f"{miejsce}.polecenie", "musi być listą argumentów, z których pierwszy to ścieżka bezwzględna programu")
-        lista.append(Konsola(_tekst(k, "id", miejsce, WZOR_ID), _tekst(k, "etykieta", miejsce), tuple(polecenie), _flaga(k, "wlaczona", miejsce, True)))
+        lista.append(Konsola(_tekst(k, "id", miejsce, WZOR_ID_KONSOLI), _tekst(k, "etykieta", miejsce), tuple(polecenie), _flaga(k, "wlaczona", miejsce, True)))
     if len({k.id for k in lista}) != len(lista):
         raise _blad("terminal.konsole", "zawiera powtórzony identyfikator konsoli")
-    domyslna = _tekst(dane, "konsola_domyslna", "terminal", WZOR_ID)
+    domyslna = _tekst(dane, "konsola_domyslna", "terminal", WZOR_ID_KONSOLI)
     if not any(k.id == domyslna and k.wlaczona for k in lista):
         raise _blad("terminal.konsola_domyslna", "musi wskazywać włączoną konsolę z listy")
     return Terminal(_flaga(dane, "lokalny", "terminal", True), _flaga(dane, "zdalny", "terminal", False), _konto(dane, "konto", "terminal"), tuple(lista), domyslna)
@@ -413,13 +415,13 @@ def _asystent(dane: Any) -> Asystent:
         zrodla = p.get("adresy_zrodel", [])
         if not isinstance(zrodla, list) or not all(isinstance(a, str) and re.match(r"^\d{1,3}(?:\.\d{1,3}){3}(?:/\d{1,2})?\Z", a) for a in zrodla):
             raise _blad("asystent.polaczenie_komputera.adresy_zrodel", "musi być listą adresów IPv4")
-        siec_zrodel = _tekst(p, "siec_zrodel", "asystent.polaczenie_komputera", WZOR_ID, pusty=True)
+        siec_zrodel = _tekst(p, "siec_zrodel", "asystent.polaczenie_komputera", WZOR_ID_KONSOLI, pusty=True)
         if not zrodla and not siec_zrodel:
             raise _blad("asystent.polaczenie_komputera", "musi podać sieć źródeł z networks.tsv (siec_zrodel) albo adresy (adresy_zrodel)")
         polaczenie = PolaczenieKomputera(_tekst(p, "alias", "asystent.polaczenie_komputera", WZOR_ALIASU),
                                          _tekst(p, "adres", "asystent.polaczenie_komputera", re.compile(r"^[A-Za-z0-9.:-]{1,100}\Z"), pusty=True),
                                          _tekst(p, "konto", "asystent.polaczenie_komputera", WZOR_KONTA_KOMPUTERA),
-                                         _tekst(p, "cel_klucza", "asystent.polaczenie_komputera", WZOR_ID, pusty=True), tuple(zrodla),
+                                         _tekst(p, "cel_klucza", "asystent.polaczenie_komputera", WZOR_ID_KONSOLI, pusty=True), tuple(zrodla),
                                          _sciezka_bezwzgledna(p, "trasa", "asystent.polaczenie_komputera") if p.get("trasa") else "",
                                          _tekst(p, "pozycja", "asystent.polaczenie_komputera", WZOR_UZYTKOWNIKA, pusty=True),
                                          _sciezka_bezwzgledna(p, "pomocnik", "asystent.polaczenie_komputera") if p.get("pomocnik") else "", siec_zrodel,
@@ -487,8 +489,8 @@ def _automaty(dane: Any, serwery: dict[str, Serwer], konta: tuple[KontoTechniczn
         if polecenie and (not polecenie.startswith("/") or any(z in polecenie for z in "\"\\\n")):
             raise _blad(f"{miejsce}.polecenie_wymuszone", "musi być ścieżką bezwzględną bez cudzysłowów")
         wynik.append(Automat(
-            _tekst(a, "id", miejsce, WZOR_ID), _tekst(a, "etykieta", miejsce), _tekst(a, "opis", miejsce, pusty=True), _konto(a, "konto_zrodla", miejsce),
-            _tekst(a, "przedrostek_klucza", miejsce, WZOR_ID, pusty=True), konto, _kierunki(a.get("kierunki"), f"{miejsce}.kierunki", serwery),
+            _tekst(a, "id", miejsce, WZOR_ID_KONSOLI), _tekst(a, "etykieta", miejsce), _tekst(a, "opis", miejsce, pusty=True), _konto(a, "konto_zrodla", miejsce),
+            _tekst(a, "przedrostek_klucza", miejsce, WZOR_ID_KONSOLI, pusty=True), konto, _kierunki(a.get("kierunki"), f"{miejsce}.kierunki", serwery),
             _tekst(a, "opcje_klucza", miejsce, WZOR_OPCJI_KLUCZA, pusty=True), polecenie, _wpisy(a.get("wpisy"), f"{miejsce}.wpisy"),
             _sciezka_bezwzgledna(a, "ssh_konfiguracja", miejsce) if a.get("ssh_konfiguracja") else "", _konto(a, "wlasciciel_klucza", miejsce, pusty=True),
         ))
@@ -565,7 +567,7 @@ def z_danych(dane: Any) -> Model:
     if typ not in TYPY_KLUCZY:
         raise _blad("klucze.typ", f"musi być jednym z: {', '.join(TYPY_KLUCZY)}")
     w = _slownik(dane["wlasciciel"], "wlasciciel", {"nazwa", "przedrostek_klucza", "konto", "opcje_klucza"}, {"nazwa", "przedrostek_klucza", "konto"})
-    wlasciciel = Wlasciciel(_tekst(w, "nazwa", "wlasciciel"), _tekst(w, "przedrostek_klucza", "wlasciciel", WZOR_ID), _konto(w, "konto", "wlasciciel"),
+    wlasciciel = Wlasciciel(_tekst(w, "nazwa", "wlasciciel"), _tekst(w, "przedrostek_klucza", "wlasciciel", WZOR_ID_KONSOLI), _konto(w, "konto", "wlasciciel"),
                             _tekst(w, "opcje_klucza", "wlasciciel", WZOR_OPCJI_KLUCZA, pusty=True))
     konta = _konta_techniczne(dane["konta_techniczne"], serwery)
     model = Model(serwery, _sciezka_bezwzgledna(klucze, "katalog", "klucze"), typ, _pliki(dane["pliki"]), wlasciciel, _terminal(dane["terminal"]),
@@ -638,7 +640,7 @@ def klucze_modelu(m: Model) -> list[Klucz]:
             polecenie = f'command="{a.polecenie_wymuszone}"' if a.polecenie_wymuszone else ""
             wynik.append(Klucz(id_klucza(a.przedrostek(), zrodlo, cel), komentarz_klucza(a.przedrostek(), zrodlo, cel), zrodlo, a.wlasciciel(), cel, a.konto,
                                _opcje(a.opcje_klucza, f'from="{m.serwery[zrodlo].zrodlo_from()}"', polecenie), f"{a.etykieta}: {zrodlo} → {cel} jako {a.konto}"))
-    # Konta panelu na drugi serwer: klucz <konto>@<źródło>-<cel> (D1), na tym samym koncie celu. Do komputera nie ma osobnych kluczy: wspólny klucz D10
+    # Konta panelu na inny serwer: klucz <konto>@<źródło>-<cel> (D1), na tym samym koncie celu. Do komputera nie ma osobnych kluczy: wspólny klucz D10
     # (konta_komputera.klucz) prowadzi rejestr kluczy, a dostęp kont zapisuje pc-access.tsv (D13).
     w = m.wlasciciel
     for konto, rola in m.konta_drugiego_serwera():

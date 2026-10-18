@@ -18,8 +18,10 @@ from .uwierzytelnianie import BladAkcji
 
 LIMIT_KLUCZA_S = 30.0
 MAKS_KLUCZY = 40
-# Katalog kluczy z modelu musi leżeć w katalogu sekretów Danaco: tylko tam klucz prywatny jest poza kopiami i poza zasięgiem kont sesji.
-WZOR_KATALOGU = re.compile(r"^/etc/danaco/secrets/[a-z0-9][a-z0-9-]{0,62}\Z")
+# Katalog sekretów Danaco: katalog kluczy z modelu musi w nim leżeć, bo tylko tam klucz prywatny jest poza kopiami i poza zasięgiem kont sesji.
+# Wartość na stałe do czasu przeniesienia do ustawień albo modelu dostępów (decyzja D-56).
+KATALOG_SEKRETOW_DANACO = "/etc/danaco/secrets"
+WZOR_KATALOGU = re.compile(rf"^{re.escape(KATALOG_SEKRETOW_DANACO)}/[a-z0-9][a-z0-9-]{{0,62}}\Z")
 WZOR_KOMENTARZA = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}@[a-z0-9][a-z0-9-]{0,126}\Z")
 WZOR_LINII = re.compile(r"^(ssh-ed25519) ([A-Za-z0-9+/=]{40,200})(?: (\S{1,190}))?\Z")
 WZOR_ODCISKU = re.compile(r"^\d+ (SHA256:[A-Za-z0-9+/]{43}) ")
@@ -51,7 +53,7 @@ def waliduj_klucze(dane: Any) -> dict[str, Any]:
     if not isinstance(dane, dict) or set(dane) != {"katalog", "klucze"}:
         raise BladAkcji("zle-zadanie", "Żądanie kluczy musi podać katalog kluczy i listę kluczy.")
     if not isinstance(dane["katalog"], str) or not WZOR_KATALOGU.match(dane["katalog"]):
-        raise BladAkcji("zle-zadanie", "Katalog kluczy musi leżeć w /etc/danaco/secrets.")
+        raise BladAkcji("zle-zadanie", f"Katalog kluczy musi leżeć w {KATALOG_SEKRETOW_DANACO}.")
     klucze = dane["klucze"]
     if not isinstance(klucze, list) or not 1 <= len(klucze) <= MAKS_KLUCZY:
         raise BladAkcji("zle-zadanie", f"Lista kluczy musi mieć od 1 do {MAKS_KLUCZY} pozycji.")
@@ -99,17 +101,17 @@ def zapewnij(k: Kontekst, cel: dict[str, Any]) -> dict[str, KluczPubliczny]:
 
 
 def z_odpowiedzi(dane: Any, oczekiwane: list[str]) -> dict[str, KluczPubliczny]:
-    """Klucze publiczne z odpowiedzi akcji `dostepy-klucze` drugiego serwera; każdy oczekiwany musi być i mieć poprawną postać."""
+    """Klucze publiczne z odpowiedzi akcji `dostepy-klucze` serwera źródłowego kluczy; każdy oczekiwany musi być i mieć poprawną postać."""
     klucze = dane.get("klucze") if isinstance(dane, dict) else None
     if not isinstance(klucze, dict):
-        raise BladAkcji("blad-wykonania", "Drugi serwer nie zwrócił kluczy publicznych.")
+        raise BladAkcji("blad-wykonania", "Serwer źródłowy kluczy nie zwrócił kluczy publicznych.")
     wynik = {}
     for identyfikator in oczekiwane:
         wpis = klucze.get(identyfikator)
         if not isinstance(wpis, dict) or not isinstance(wpis.get("linia"), str) or not isinstance(wpis.get("odcisk"), str):
-            raise BladAkcji("blad-wykonania", f"Drugi serwer nie zwrócił klucza {identyfikator}.")
+            raise BladAkcji("blad-wykonania", f"Serwer źródłowy kluczy nie zwrócił klucza {identyfikator}.")
         if not WZOR_LINII.match(wpis["linia"]) or not re.match(r"^SHA256:[A-Za-z0-9+/]{43}\Z", wpis["odcisk"]):
-            raise BladAkcji("blad-wykonania", f"Drugi serwer zwrócił niepoprawny klucz {identyfikator}.")
+            raise BladAkcji("blad-wykonania", f"Serwer źródłowy kluczy zwrócił niepoprawny klucz {identyfikator}.")
         wynik[identyfikator] = KluczPubliczny(wpis["linia"], wpis["odcisk"])
     return wynik
 

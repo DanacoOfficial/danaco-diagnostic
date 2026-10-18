@@ -10,7 +10,7 @@ Generator jest czystą funkcją treści (bez systemu i bez git), więc ten sam w
   (plik zmienia się tylko, gdy zmienia się lista poleceń sudo) oraz ich wiersze w manifeście wdrożenia;
 * `AllowUsers` i `Match User` (blok ForceCommand) w pliku dostępu SSH kont technicznych każdego serwera, `AllowUsers` konta Danaco Official w osobnym pliku;
 * `pc-access.tsv`: dostęp konta asystenta panelu i kont z przełącznika do wspólnego klucza komputera (`dostep` tak/nie, kto i kiedy zmienił);
-* plik ssh_config Danaco Official każdego serwera (aliasy drugiego serwera i komputera; do komputera przez ProxyCommand z kontrolą pc-access.tsv) i jego wiersz w manifeście;
+* plik ssh_config Danaco Official każdego serwera (aliasy pozostałych serwerów i komputera; do komputera przez ProxyCommand z kontrolą pc-access.tsv) i jego wiersz w manifeście;
 * wpisy (`wpisy` automatów i asystenta): wybrane konto, klucz albo pole asystenta w ustawieniach programów (JSON, `klucz: wartość`,
   `KLUCZ = "wartość"`, `KLUCZ=wartość`, RunAs w sudoers, `User` i `IdentityFile` w ssh_config).
 """
@@ -26,7 +26,6 @@ from . import config_git, dostepy as d
 from .uwierzytelnianie import BladAkcji
 
 NAGLOWEK_KLUCZY = ("id", "typ", "odcisk", "konto", "plik_prywatny", "cel", "komentarz", "stan", "uwagi")
-WZOR_PLIKU_MIEJSCA = re.compile(r"^danaco-code-cli-config/danaco-([a-z0-9-]+?)-config/([a-z0-9-]+)/")
 PRZEDROSTEK_KONFIGURACJI_SERWERA = "danaco-server-config/"
 OPIS_WYGENEROWANEGO = "Wygenerowane z danaco-config: {sciezka} — wdraża danaco-config-deploy (kopia); nie edytować na serwerze, zmiana w repozytorium."
 
@@ -118,7 +117,7 @@ def _konta(m: d.Model, p: _Pliki) -> None:
             indeks = next((i for i, w in enumerate(wiersze) if not w.startswith("#") and w.split("\t")[:2] == [s.katalog, k.nazwa] and w.split("\t")[6:7] == ["program"]), None)
             if indeks is not None:
                 # Istniejący wiersz (opis, dom, opcje) prowadzą sesje kont; ekran pilnuje tylko numeru.
-                pola = wiersze[indeks].split("	")
+                pola = wiersze[indeks].split("\t")
                 if pola[2:4] != [str(k.uid), str(k.uid)]:
                     raise BladAkcji("cel-niedozwolony", f"Konto {k.nazwa} na {s.nazwa} ma w {sciezka} numer {pola[2]}, a model dostępów {k.uid}.")
                 continue
@@ -126,7 +125,8 @@ def _konta(m: d.Model, p: _Pliki) -> None:
                 zajety = next((w for w in wiersze if not w.startswith("#") and len(w.split("\t")) > 3 and w.split("\t")[0] == s.katalog and str(k.uid) in (w.split("\t")[2], w.split("\t")[3])
                                and w.split("\t")[1] != k.nazwa), None)
                 if zajety is not None:
-                    raise BladAkcji("cel-niedozwolony", f"Numer {k.uid} konta {k.nazwa} jest już zajęty na {s.nazwa} w {sciezka}: {zajety.split(chr(9))[1]}.")
+                    nazwa_zajetego = zajety.split("\t")[1]
+                    raise BladAkcji("cel-niedozwolony", f"Numer {k.uid} konta {k.nazwa} jest już zajęty na {s.nazwa} w {sciezka}: {nazwa_zajetego}.")
                 wiersze.append(nowy)
     p.ustaw(sciezka, _zloz(wiersze))
 
@@ -407,7 +407,7 @@ def _adres_hosta(m: d.Model, p: _Pliki, alias: str, zapasowy: str) -> tuple[str,
 
 
 def tresc_ssh_config_wlasciciela(m: d.Model, s: d.Serwer, sciezka: str, p: _Pliki | None = None) -> str:
-    """Aliasy panelu diagnostic z serwera `s`: drugi serwer (osobny blok `Match localuser` dla każdego konta z kluczem: terminal, asystent; adres
+    """Aliasy panelu diagnostic z serwera `s`: pozostałe serwery (osobny blok `Match localuser` dla każdego konta z kluczem: terminal, asystent; adres
     z hosts.tsv) i komputer właściciela (wspólny klucz D10; dostęp konta sprawdza ProxyCommand)."""
     p = p or _Pliki(lambda _: None)
     wiersze = ["# " + OPIS_WYGENEROWANEGO.format(sciezka=sciezka),
@@ -602,8 +602,9 @@ def zbuduj(m: d.Model, tekst_modelu: str, czytaj: Czytaj, publiczne: dict[str, K
         _wpisy_automatu(m, a, p)
     _wpisy_asystenta(m, p, uwagi)
     pliki = p.zmienione()
-    miejsca = sorted({f"{x.group(1)}/{x.group(2)}" for x in (WZOR_PLIKU_MIEJSCA.match(s) for s in pliki) if x}
-                     | {f"{r[0]}/{r[1]}" for r in (config_git.rozbierz_plik_miejsca(s) for s in pliki if s.startswith(config_git.KATALOG_KONT + "/")) if r})
+    # Miejsca Code CLI do złożenia po zapisie: identyfikator (projekt/miejsce) liczy jedna funkcja repozytorium dla wszystkich układów — także dla
+    # projektów z przedrostkiem w nazwie (`danaco-official`), które własny wzór liczył źle (A05-01).
+    miejsca = sorted({f"{r[0]}/{r[1]}" for r in (config_git.rozbierz_plik_miejsca(s) for s in pliki) if r})
     return Skutki(pliki, brakujace, potrzebne, wycofane, miejsca, sorted(s for s, t in p.poczatkowe.items() if t is not None), uwagi)
 
 
@@ -611,8 +612,8 @@ def roznice_wyborow(stary: d.Model | None, nowy: d.Model) -> list[dict[str, Any]
     """Różnice pól wyboru dla okna potwierdzenia („było → będzie”)."""
     przed = d.wybory(stary) if stary is not None else {"terminal": {}, "asystent": {}, "automaty": {}}
     po = d.wybory(nowy)
-    etykiety_t = {"lokalny": "Terminal: ten serwer", "zdalny": "Terminal: drugi serwer", "konto": "Terminal: konto", "konsola_domyslna": "Terminal: konsola domyślna"}
-    etykiety_a = {"konto": "Asystent: konto", "bez_hasla": "Asystent: pełne uprawnienia bez /haslo", "drugi_serwer": "Asystent: dostęp do drugiego serwera",
+    etykiety_t = {"lokalny": "Terminal: ten serwer", "zdalny": "Terminal: pozostałe serwery", "konto": "Terminal: konto", "konsola_domyslna": "Terminal: konsola domyślna"}
+    etykiety_a = {"konto": "Asystent: konto", "bez_hasla": "Asystent: pełne uprawnienia bez /haslo", "drugi_serwer": "Asystent: dostęp do pozostałych serwerów",
                   "komputer": "Asystent: dostęp do komputera właściciela"}
     wynik = []
     for pole, etykieta in etykiety_t.items():

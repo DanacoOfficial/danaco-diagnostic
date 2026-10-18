@@ -4,7 +4,7 @@
   ekran startuje od wartości startowych programu (`diagnostic-config/dostepy.json`), które zapisują się dopiero zapisem;
 * podgląd (rodzaj `dostepy` potoku `config_zasoby`) — nowy model z pól wyboru, skutki w plikach danaco-config (`dostepy_skutki`), różnice i ryzyko;
 * `zapisz-dostepy` (tylko serwer zapisu konfiguracji, zawsze po haśle Danaco Official) — brakujące klucze powstają na swoich serwerach źródłowych
-  (ten serwer: `dostepy_klucze`; drugi: akcja `dostepy-klucze` kanałem podpisanym), skutki są budowane ponownie z kluczami publicznymi, potem jedno
+  (ten serwer: `dostepy_klucze`; inny serwer: akcja `dostepy-klucze` kanałem podpisanym), skutki są budowane ponownie z kluczami publicznymi, potem jedno
   zatwierdzenie (stopka `Zakres: dostepy/dostepy`), złożenie dotkniętych miejsc Code CLI i publikacja; następne kroki to `wdroz-dostepy` na każdym serwerze;
 * `wdroz-dostepy` (każdy serwer osobno, po haśle) — kroki `wdrozenie` z modelu: pobranie konfiguracji, konta techniczne, pliki z manifestu, klucze.
 * `zastosuj-dostepy` (serwer zapisu, jedno hasło) — zapis (gdy jest zmiana), wdrożenie na tym serwerze, a po udanych kontrolach na pozostałych
@@ -26,7 +26,7 @@ from typing import Any
 
 from . import acl_posix, config_zakres as z, config_zapis, config_zasoby, dostepy as d, dostepy_klucze, dostepy_skutki
 from .config_git import blokada_zapisu, sprawdz_stan_repozytorium
-from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
+from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, unix_z_iso
 from .opis_akcji import OpisAkcji
 from .dziennik import dziennik
 from .poza_sandbox import ostatni_wiersz, uruchom as uruchom_poza_sandbox
@@ -42,7 +42,7 @@ ZASTOSUJ = "zastosuj-dostepy"
 AKCJE = (KLUCZE, ZAPISZ, WDROZ, ZASTOSUJ)
 LOKALNE = (ZAPISZ, ZASTOSUJ)
 WYMAGAJA_HASLA = (ZAPISZ, WDROZ, ZASTOSUJ)
-# Wdrożenie drugiego serwera kanałem podpisanym: kroki modelu (każdy do LIMIT_KROKU_WDROZENIA_S) z zapasem na pobranie konfiguracji.
+# Wdrożenie innego serwera Danaco kanałem podpisanym: kroki modelu (każdy do LIMIT_KROKU_WDROZENIA_S) z zapasem na pobranie konfiguracji.
 LIMIT_WDROZENIA_ZDALNEGO_S = 1800.0
 LIMIT_KLUCZY_ZDALNYCH_S = 120.0
 LIMIT_KROKU_WDROZENIA_S = 600.0
@@ -150,6 +150,14 @@ def _wiersz_komputera(m: d.Model, czytaj: dostepy_skutki.Czytaj, rozwin: Any) ->
 
 
 MAKS_DORAZNYCH = 50
+
+
+def _dostep_dorazny_wazny(wpis: dict[str, Any], teraz: float) -> bool:
+    """Dostęp doraźny jest ważny tylko z poprawnym, przyszłym `wygasa` (porównanie po sekundach, nie tekstowo); wpis bez końca ważności
+    albo z nieczytelną datą nie otwiera dostępu (A05-21)."""
+    wygasa = wpis.get("wygasa")
+    koniec = unix_z_iso(wygasa) if isinstance(wygasa, str) else None
+    return koniec is not None and koniec > teraz
 
 
 def _dorazne(kk: d.KontaKomputera, konto: str) -> list[dict[str, Any]]:
@@ -271,7 +279,7 @@ def _ryzyko(m: d.Model, klucze: list[d.Klucz]) -> dict[str, str]:
     # Konto właściciela (Danaco Official) ma sudo bez hasła: jego klucze i konsole to pełne uprawnienia na serwerach.
     pelne = {m.wlasciciel.konto, "root"}
     if any(k.cel_konto in pelne for k in klucze) or m.asystent.konto in pelne or m.terminal.konto in pelne:
-        return {"poziom": "wysokie", "powod": f"zmiana dotyczy dostępu z pełnymi uprawnieniami ({m.wlasciciel.nazwa}) na serwerach albo kluczy, które go otwierają; przejęcie panelu daje wtedy pełne uprawnienia na obu serwerach."}
+        return {"poziom": "wysokie", "powod": f"zmiana dotyczy dostępu z pełnymi uprawnieniami ({m.wlasciciel.nazwa}) na serwerach albo kluczy, które go otwierają; przejęcie panelu daje wtedy pełne uprawnienia na wszystkich serwerach."}
     return {"poziom": "srednie", "powod": "zmiana kont i kluczy połączeń automatów między serwerami."}
 
 
@@ -279,7 +287,7 @@ def _uwagi(m: d.Model, skutki: dostepy_skutki.Skutki) -> list[str]:
     uwagi = [f"Klucz {k.id} powstanie przy zapisie na serwerze {k.zrodlo} (prywatny tylko tam, właściciel {k.wlasciciel}, 0600); w rejestrze pojawi się klucz publiczny."
              for k in skutki.brakujace]
     uwagi += [f"Klucz {i} nie jest już potrzebny: dostaje stan do-usuniecia, a jego wpisy authorized_keys znikną przy wdrożeniu kluczy." for i in skutki.wycofane]
-    uwagi.append("Po zapisie każdy serwer wdraża skutki osobno akcją „Wdróż dostępy” (najpierw ten serwer, potem drugi; jeden serwer naraz).")
+    uwagi.append("Po zapisie każdy serwer wdraża skutki osobno akcją „Wdróż dostępy” (najpierw ten serwer, potem pozostałe; jeden serwer naraz).")
     return uwagi
 
 
@@ -377,7 +385,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
     return OpisAkcji(
         f"Wdrożyć dostępy na serwerze {ustawienia.serwer}?",
         ["Kroki wdrożenia z modelu: pobranie konfiguracji, konta techniczne, pliki z manifestu (sudoers, sshd, ustawienia, straże) i wpisy authorized_keys.",
-         "Wdrażaj jeden serwer naraz i sprawdź połączenia, zanim przejdziesz do drugiego."],
+         "Wdrażaj jeden serwer naraz i sprawdź połączenia, zanim przejdziesz do następnego."],
         "wysokie", "zmienia konta, sudo i klucze SSH tego serwera.", "tak", "Cofnięcie zmiany dostępów w historii i ponowne wdrożenie.",
         [("Serwer", ustawienia.serwer)], wymaga_hasla=True,
     )
@@ -589,13 +597,22 @@ def _kontrole(k: Kontekst, u: Ustawienia, m: d.Model) -> None:
     """Polecenia `kontrole` z modelu (np. tests/ssh-keys) na zapisanych plikach, przed zatwierdzeniem; niepowodzenie to odmowa (pliki wracają)."""
     for polecenie in m.kontrole:
         argv = _argumenty(u, polecenie, "kontrola")
-        sprawdz_program(argv[0])
+        sprawdz_programy(argv)
         try:
             kod, wyjscie = uruchom_poza_sandbox(k, argv, LIMIT_KROKU_WDROZENIA_S)
         except BladZrodla as blad:
             kod, wyjscie = 1, str(blad)
         if kod != 0:
             raise BladAkcji("blad-wykonania", f"Kontrola {' '.join(argv)} nie przeszła, więc zmiana nie została zatwierdzona: {config_zapis.ostatnie_wiersze(wyjscie, 3)}")
+
+
+def sprawdz_programy(argv: list[str]) -> None:
+    """Każdy argument polecenia będący ścieżką bezwzględną — program, skrypt podany interpreterowi (`python3 -I <skrypt>`), plik wejściowy —
+    przechodzi tę samą kontrolę co program: krok działa jako root poza sandboxem, więc nie może uruchomić pliku z klonu danaco-config,
+    który ktoś podmienił zatwierdzeniem w repozytorium zdalnym (A05-08, decyzja D-54)."""
+    for argument in argv:
+        if argument.startswith("/"):
+            sprawdz_program(argument)
 
 
 def sprawdz_program(sciezka: str) -> None:
@@ -645,7 +662,7 @@ def _wdroz(k: Kontekst, u: Ustawienia, postep: dict[str, Any] | None = None) -> 
                 konta = [kt.nazwa for kt in m.konta_techniczne if u.serwer in kt.serwery] if krok.dla_kont else [None]
                 for konto in konta:
                     argv = _argumenty_kroku(u, krok, konto)
-                    sprawdz_program(argv[0])
+                    sprawdz_programy(argv)
                     try:
                         kod, wyjscie = uruchom_poza_sandbox(k, argv, LIMIT_KROKU_WDROZENIA_S)
                     except BladZrodla as blad:
@@ -659,7 +676,7 @@ def _wdroz(k: Kontekst, u: Ustawienia, postep: dict[str, Any] | None = None) -> 
             if "kroki" not in blad.dodatkowe:
                 blad.dodatkowe["kroki"] = kroki
             raise
-    return {"komunikat": f"Wdrożono dostępy na serwerze {u.serwer} ({len(kroki)} kroków). Sprawdź połączenia, zanim wdrożysz drugi serwer.", "szczegoly": {"kroki": kroki}}
+    return {"komunikat": f"Wdrożono dostępy na serwerze {u.serwer} ({len(kroki)} kroków). Sprawdź połączenia, zanim wdrożysz następny serwer.", "szczegoly": {"kroki": kroki}}
 
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
@@ -690,8 +707,7 @@ def dostep_do_komputera(u: Ustawienia, konto: str | None = None) -> tuple[bool, 
     dostep = wiersze.get((m.serwery[u.serwer].katalog, konto, kk.klucz))
     if dostep == "tak":
         return True, "", pk
-    teraz = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    if dostep == "haslo" and any(not x.get("wygasa") or str(x["wygasa"]) > teraz for x in _dorazne(kk, konto)):
+    if dostep == "haslo" and any(_dostep_dorazny_wazny(x, time.time()) for x in _dorazne(kk, konto)):
         return True, "", pk
     if dostep == "haslo":
         return False, f"Konto {konto} na {u.serwer} ma dostęp do komputera tylko po /haslo, a nie ma ważnego dostępu doraźnego.", pk

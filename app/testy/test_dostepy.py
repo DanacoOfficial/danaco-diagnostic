@@ -7,6 +7,7 @@ import getpass
 import hashlib
 import json
 import os
+import shutil
 import stat
 import subprocess
 import time
@@ -15,7 +16,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import config_akcje, config_git, config_zakres, config_zasoby, dostepy, dostepy_akcje, dostepy_klucze, dostepy_skutki
-from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic.kontekst import Kontekst, unix_z_iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -24,6 +25,8 @@ from .test_serwer import PodstawaSerwera
 
 STARTOWY = json.loads(dostepy_akcje._tekst_startowy())
 P = "danaco-server-config"
+# Prawdziwe kontrole modelu (klasa PodstawaRepozytorium podmienia `_kontrole` atrapą; jeden test potrzebuje oryginału).
+PRAWDZIWE_KONTROLE = dostepy_akcje._kontrole
 
 
 def model(**zmiany: Any) -> dostepy.Model:
@@ -92,6 +95,12 @@ def wszystkie_klucze(m: dostepy.Model) -> dict[str, dostepy_skutki.KluczPubliczn
 
 
 class TestModelu(unittest.TestCase):
+    def test_wartosci_startowe_leza_w_katalogu_diagnostic_config_obok_programu(self) -> None:
+        """Kandydaci liczeni od pliku modułu: `app/diagnostic-config` (program zainstalowany) albo `diagnostic-config` obok `app` (repozytorium)."""
+        self.assertEqual([k.name for k in dostepy_akcje.KANDYDACI_STARTOWI], ["diagnostic-config", "diagnostic-config"])
+        self.assertTrue(any((k / dostepy_akcje.PLIK_STARTOWY).is_file() for k in dostepy_akcje.KANDYDACI_STARTOWI), dostepy_akcje.KANDYDACI_STARTOWI)
+        self.assertEqual(dostepy_akcje.KANDYDACI_STARTOWI[0].parent.name, "app")
+
     def test_wartosci_startowe_sa_poprawnym_modelem_bez_konta_admin(self) -> None:
         m = model()
         self.assertEqual((m.terminal.konto, m.wlasciciel.konto, m.asystent.konto), ("danaco-official", "danaco-official", "danaco-diagnostic-agent"))
@@ -426,6 +435,24 @@ class TestSkutkow(unittest.TestCase):
         hosty = dostepy_skutki.czytaj_hosty(self.pliki["danaco-users-config/ssh/hosts.tsv"])
         self.assertEqual(hosty["komputer"], ("10.77.0.10", "danaco-official-pc", ("danaco-official-pc", "komputer")))
 
+    def test_miejsca_code_cli_do_zlozenia_liczy_funkcja_repozytorium_takze_dla_projektu_z_przedrostkiem(self) -> None:
+        """Identyfikator miejsca (projekt/miejsce) dla każdej zmienionej ścieżki daje `config_git.rozbierz_plik_miejsca`, a nie własny wzór generatora,
+        który dla `danaco-official-config` dawał `official/…` (A05-01). Poprawność samej funkcji repozytorium sprawdzają jej testy (W07)."""
+        dane = copy.deepcopy(STARTOWY)
+        plik_miejsca = "danaco-code-cli-config/danaco-official-config/admin-aplikacja/ustawienia.json"
+        dane["asystent"]["wpisy"].append({"plik": plik_miejsca, "format": "dwukropek", "klucz": "konto", "wartosc": "konto"})
+        pliki = {**self.pliki, plik_miejsca: "konto: stare\n"}
+
+        def rozbierz(sciezka: str) -> tuple[str, str, str, str] | None:
+            return ("danaco-official", "admin-aplikacja", config_git.UKLAD_NOWY, "ustawienia.json") if sciezka == plik_miejsca else None
+
+        with mock.patch.object(config_git, "rozbierz_plik_miejsca", side_effect=rozbierz) as funkcja:
+            s = zbuduj(dostepy.z_danych(dane), pliki, wszystkie_klucze(self.m))
+        self.assertEqual(s.pliki[plik_miejsca], "konto: danaco-diagnostic-agent\n")
+        self.assertEqual(s.miejsca, ["danaco-official/admin-aplikacja"])
+        self.assertEqual(sorted({w.args[0] for w in funkcja.call_args_list}), sorted(s.pliki), "każda zmieniona ścieżka przechodzi przez funkcję repozytorium")
+        self.assertFalse(hasattr(dostepy_skutki, "WZOR_PLIKU_MIEJSCA"), "własny wzór generatora usunięty")
+
     def test_roznice_wyborow(self) -> None:
         nowy = dostepy.z_danych(dostepy.zastosuj_wybory(self.m, {"terminal": {"konsole": {"python": True}}, "automaty": {"password": ""}}))
         roznice = {r["etykieta"]: (r["bylo"], r["jest"]) for r in dostepy_skutki.roznice_wyborow(self.m, nowy)}
@@ -446,6 +473,7 @@ class TestKluczy(PrzypadekZKatalogiem):
             with self.subTest(cel=str(cel)[:80]), self.assertRaises(BladAkcji):
                 dostepy_klucze.waliduj_klucze(cel)
 
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "Brak programu ssh-keygen.")
     def test_prawdziwy_klucz_powstaje_raz_z_prawami_0600(self) -> None:
         katalog = self.katalog / "klucze"
         katalog.mkdir()
@@ -462,6 +490,7 @@ class TestKluczy(PrzypadekZKatalogiem):
         (katalog / "danaco-x-danaco-a-danaco-b.pub").unlink()
         self.assertEqual(dostepy_klucze.zapewnij(k, cel)["danaco-x-danaco-a-danaco-b"].odcisk, pierwszy.odcisk, "brakujący plik publiczny odtworzony z prywatnego")
 
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "Brak programu ssh-keygen.")
     def test_klucz_konta_jeszcze_niezalozonego_powstaje_jako_klucz_roota(self) -> None:
         # Konto techniczne powstaje dopiero wdrożeniem; klucz należy do tego czasu do konta, które go założyło (w usłudze: root), a krok kluczy wdrożenia przekaże go kontu.
         katalog = self.katalog / "klucze"
@@ -626,6 +655,12 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-agent")[0], "bez wiersza nie ma dostępu doraźnego")
         with mock.patch.object(dostepy_akcje, "_dorazne", return_value=[{"sesja": "s1", "wygasa": "2000-01-01T00:00:00Z"}]):
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0], "wygasły dostęp doraźny")
+        # Wpis bez końca ważności albo z nieczytelną datą nie otwiera dostępu bez końca; porównanie idzie po sekundach, nie po tekście (A05-21).
+        for wpis in ({"sesja": "s2"}, {"sesja": "s3", "wygasa": None}, {"sesja": "s4", "wygasa": "jutro"}, {"sesja": "s5", "wygasa": 4102444800}, {"sesja": "s6", "wygasa": "2999-01-01 00:00:00"}):
+            with self.subTest(wpis=wpis), mock.patch.object(dostepy_akcje, "_dorazne", return_value=[wpis]):
+                self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0])
+        self.assertTrue(dostepy_akcje._dostep_dorazny_wazny({"wygasa": "2999-01-01T00:00:00Z"}, time.time()))
+        self.assertFalse(dostepy_akcje._dostep_dorazny_wazny({"wygasa": "2999-01-01T00:00:00Z"}, unix_z_iso("2999-01-01T00:00:00Z") + 1), "po terminie ważności")
 
     def test_polecenie_dostep_komputera_odmawia_bez_trasy_i_przy_dostep_nie(self) -> None:
         from danaco_diagnostic import __main__ as glowny
@@ -781,6 +816,35 @@ class TestWdrozenia(PodstawaRepozytorium):
                 time.sleep(0.05)
         self.assertEqual((stan["id"], stan["stan"]), (wynik["szczegoly"]["zadanie"], "ok"), stan)
         self.assertEqual(dostepy_akcje.odczyt(self.u)["zadanie"]["serwery"][1]["serwer"], "danaco-server")
+
+    def test_kontrola_sprawdza_kazda_sciezke_bezwzgledna_a_nie_tylko_program(self) -> None:
+        """`python3 -I <skrypt z klonu danaco-config>` jako root: skrypt podany interpreterowi przechodzi tę samą kontrolę co program, więc plik
+        zapisywalny dla innych (albo podmieniony cudzym zatwierdzeniem) nie jest uruchamiany (A05-08, decyzja D-54)."""
+        skrypt = self.katalog / "test_ssh_keys_deploy.py"
+        skrypt.write_text("print('kontrola')\n", encoding="utf-8")
+        skrypt.chmod(0o666)
+        dane = copy.deepcopy(STARTOWY)
+        dane["kontrole"] = [["/usr/bin/python3", "-I", str(skrypt)]]
+        m = dostepy.z_danych(dane)
+        with mock.patch.object(dostepy_akcje, "uruchom_poza_sandbox") as uruchom, self.assertRaises(BladAkcji) as blad:
+            PRAWDZIWE_KONTROLE(self.k, self.u, m)
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+        self.assertIn(str(skrypt), blad.exception.komunikat)
+        uruchom.assert_not_called()
+        with mock.patch.object(dostepy_akcje, "sprawdz_program") as sprawdz, mock.patch.object(dostepy_akcje, "uruchom_poza_sandbox", return_value=(0, "")) as uruchom:
+            PRAWDZIWE_KONTROLE(self.k, self.u, m)
+        self.assertEqual([w.args[0] for w in sprawdz.call_args_list], ["/usr/bin/python3", str(skrypt)], "sprawdzane są obie ścieżki bezwzględne, nie opcja -I")
+        self.assertEqual(uruchom.call_args.args[1], ["/usr/bin/python3", "-I", str(skrypt)])
+        if os.geteuid() == 0:
+            skrypt.chmod(0o644)
+            with mock.patch.object(dostepy_akcje, "uruchom_poza_sandbox", return_value=(0, "")) as uruchom:
+                PRAWDZIWE_KONTROLE(self.k, self.u, m)
+            uruchom.assert_called_once()
+
+    def test_sprawdz_programy_pomija_argumenty_niebedace_sciezkami(self) -> None:
+        with mock.patch.object(dostepy_akcje, "sprawdz_program") as sprawdz:
+            dostepy_akcje.sprawdz_programy(["/usr/local/sbin/danaco-account", "create", "danaco-config-remote", "--deploy", "/etc/danaco/x"])
+        self.assertEqual([w.args[0] for w in sprawdz.call_args_list], ["/usr/local/sbin/danaco-account", "/etc/danaco/x"])
 
     def test_program_musi_byc_plikiem_roota_bez_zapisu_dla_innych(self) -> None:
         with self.assertRaises(BladAkcji):
