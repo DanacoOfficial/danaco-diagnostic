@@ -20,10 +20,10 @@ from .config_rozpoznanie import parsuj_flagi, wartosc_zmiennej_w_rekordzie, zmie
 
 TRYB_NAKLADKI = "nakladka"
 USTAWIENIA_Z_TRESCI = "(treść JSON)"
-# Do 11.10.2026 asystent programu diagnostycznego uruchamiał Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu roboczym;
-# dziś używa pliku miejsca bez zmian, a dawne uruchomienia z kopią zostają w dzienniku przez czas jego retencji, więc nadal są rozpoznawane.
+# Asystent programu diagnostycznego uruchamiał kiedyś Code CLI z kopią ustawień miejsca (z okresem pamięci modelu właściciela) zapisaną w katalogu
+# roboczym; takie uruchomienia zostają w dzienniku przez czas jego retencji, więc kopia o tej nazwie nadal liczy się jako zgodna z miejscem.
 PLIK_USTAWIEN_ASYSTENTA = "ustawienia-cli.json"
-# Asystent programu został przeniesiony do projektu danaco-official (F7.1, D7); dawny identyfikator zostaje rozpoznawany dla uruchomień w dzienniku.
+# Miejsce asystenta programu diagnostycznego w rejestrze (projekt danaco-official).
 MIEJSCA_ASYSTENTA = ("danaco-official/asystent",)
 ELEMENTY = (
     "instrukcja systemowa", "ustawienia i ich źródła", "tryb uprawnień", "sandbox", "narzędzia", "serwery MCP", "hooki", "model",

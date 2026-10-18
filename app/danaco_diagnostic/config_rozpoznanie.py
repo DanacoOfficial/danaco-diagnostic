@@ -20,8 +20,8 @@ from .procesy import jednostka_cgroup
 PRZEDROSTKI_ZMIENNYCH = (b"CLAUDE", b"ANTHROPIC_", b"DANACO_", b"DISABLE_", b"MCP_")
 WZOR_SEKRETNEJ_ZMIENNEJ = re.compile(rb"TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|HEADER|BEARER|COOKIE|PRIVATE", re.IGNORECASE)
 NARZEDZIA_WBUDOWANE = frozenset({"rg", "ugrep", "bfs"})
-# Profile miejsc mają po ok. 80 zmiennych z tych przedrostków (14.10.2026: sesja admin-desktop 80); przy limicie 60 rekord gubił
-# `DANACO_PROFILE` (63. w środowisku) i ocena zgłaszała „brak zmiennej”. Zmienne rozpoznania miejsca są zapisywane zawsze, poza limitem.
+# Profile miejsc mają po kilkadziesiąt zmiennych z tych przedrostków, więc limit musi je wszystkie objąć; zmienne rozpoznania miejsca
+# (`DANACO_PROFILE` i pozostałe z listy) są zapisywane zawsze, poza limitem, bo bez nich ocena zgłaszałaby „brak zmiennej”.
 MAKS_ZMIENNYCH = 160
 ZMIENNE_ZAWSZE_ZAPISYWANE = frozenset({"DANACO_PROFILE", "DANACO_MIEJSCE", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_ENTRYPOINT", "ANTHROPIC_MODEL"})
 MAKS_WARTOSCI_ZMIENNEJ = 200

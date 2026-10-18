@@ -32,7 +32,7 @@ POMIJANE_KATALOGI = {
     "releases", "backup", "kopie", "worktrees",
 }
 # Testy leżące obok kodu, rozpoznawane po nazwie pliku (`*.test.ts`, `*.spec.js`, `test_*.py`, `*_test.go`): katalogi testów są pomijane
-# wyżej, ale 14.10.2026 dziesięć z jedenastu „wywołań API” danaco-aio pochodziło z `ai.test.ts` i `audit.service.test.ts`.
+# wyżej, a pliki testów w katalogach kodu zawierają atrapy wywołań API, które nie są wywołaniami programu.
 WZOR_PLIKU_TESTU = re.compile(r"^(?:test_.+\.py|.+_test\.(?:py|go)|.+\.(?:test|spec)\.(?:[cm]?js|jsx|ts|tsx))$")
 # Dane środowisk projektu (`environments/<środowisko>/data/…`) to treści aplikacji i użytkowników, nie kod projektu (np. skille
 # zsynchronizowane z kont w profilach Console, prototypy portalu z opisem flag w HTML).

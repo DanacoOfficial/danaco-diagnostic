@@ -11,7 +11,7 @@ from typing import Any
 
 from . import etapy_code_cli
 from .config_git import ostatnie_wiersze
-from .config_rejestr import stan_automatu
+from .config_rejestr import PLIKI_STANU_AUTOMATU, stan_automatu
 from .kontekst import BladZrodla, Kontekst, unix_z_iso
 from .opis_akcji import OpisAkcji
 from .poza_sandbox import uruchom as uruchom_poza_sandbox
@@ -23,7 +23,7 @@ PRZYPNIJ = "przypnij-wersje-code-cli"
 AKCJE = (WROC, PRZYPNIJ)
 WZOR_WERSJI = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\Z")
 FORMAT_STANU = 1
-# Automat chodzi raz na dobę: stan starszy niż dwie doby oznacza, że timer nie działa (fakt W5 planu).
+# Automat chodzi raz na dobę: stan starszy niż dwie doby oznacza, że jego harmonogram (timer systemd) nie działa.
 MAKS_WIEK_STANU_S = 2 * 86400
 OSTRZEZENIE_NIEWDROZONEJ_S = 86400
 ALARM_KRYTYCZNY_NIEWDROZONEJ_S = 3 * 86400
@@ -39,7 +39,8 @@ def widok(u: Ustawienia, teraz_unix: float) -> dict[str, Any]:
     """Dane aktualizacji Code CLI tego serwera dla ekranu; bez pliku stanu `dostepne` jest fałszywe z powodem."""
     stan = stan_automatu(u)
     if stan is None:
-        return {"dostepne": False, "serwer": u.serwer, "powod": f"Brak stanu automatu wersji Code CLI ({u.danaco_config.magazyn / 'stan-automatu.json'}): automat jeszcze nie działał albo plik jest nieczytelny."}
+        pliki = " albo ".join(str(u.danaco_config.magazyn / nazwa) for nazwa in PLIKI_STANU_AUTOMATU)
+        return {"dostepne": False, "serwer": u.serwer, "powod": f"Brak stanu automatu wersji Code CLI ({pliki}): automat jeszcze nie działał albo plik jest nieczytelny."}
     if stan.get("format") != FORMAT_STANU:
         return {"dostepne": False, "serwer": u.serwer, "powod": f"Nieznany format stanu automatu ({stan.get('format')}); program obsługuje format {FORMAT_STANU}."}
     ocena = stan.get("ocena") or {}
