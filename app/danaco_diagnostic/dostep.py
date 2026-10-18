@@ -29,22 +29,10 @@ from .ustawienia import Ustawienia
 
 KONTA = ("root", "danaco-official", "danaco-agent")
 KATALOG_SSHD = Path("/etc/ssh/sshd_config.d")
-
-
-def _katalog_odblokowan() -> Path:
-    """Katalog stanu odblokowań: nowa nazwa (`danaco-password`), gdy ma wpisy, a w przeciwnym razie dotychczasowa (`danaco-haslo`)."""
-    nowy, stary = Path("/run/danaco-password"), Path("/run/danaco-haslo")
-    try:
-        if nowy.is_dir() and any(nowy.iterdir()):
-            return nowy
-    except OSError:
-        pass
-    return stary
-
-
-KATALOG_ODBLOKOWAN = _katalog_odblokowan()
-# Katalog stanu hasła: nowa nazwa (`password`), a gdy jej nie ma, dotychczasowa (`haslo`) — tak samo wybiera go pomocnik hasła.
-PLIK_SKROTU_HASLA = next((Path(k) / "skrot" for k in ("/etc/danaco/password", "/etc/danaco/haslo") if Path(k).is_dir()), Path("/etc/danaco/haslo/skrot"))
+# Katalog odblokowań sesji i plik skrótu hasła właściciela występują na serwerach pod dwiema nazwami; obie są czytane, a wybór
+# pada w `Dostep.__init__` (nie przy imporcie): katalog odblokowań — pierwszy z wpisami, plik skrótu — pierwszy w istniejącym katalogu.
+KATALOGI_ODBLOKOWAN = (Path("/run/danaco-password"), Path("/run/danaco-haslo"))
+PLIKI_SKROTU_HASLA = (Path("/etc/danaco/password/skrot"), Path("/etc/danaco/haslo/skrot"))
 NAZWA_PLIKU_WZORCA = "wzorzec-dostepu.json"
 MANIFEST_CONFIG = "danaco-server-config/deploy/manifest.tsv"
 WERSJA_WZORCA = 1
@@ -149,11 +137,30 @@ def _ilosc(liczba: int, jeden: str, kilka: str, wiele: str) -> str:
     return f"{liczba} {forma}"
 
 
+def wybierz_katalog_odblokowan(kandydaci: tuple[Path, ...] | None = None) -> Path:
+    """Katalog stanu odblokowań sesji: pierwszy z kandydatów (domyślnie `KATALOGI_ODBLOKOWAN`), który ma wpisy; gdy żaden ich nie ma — ostatni z listy."""
+    kandydaci = KATALOGI_ODBLOKOWAN if kandydaci is None else kandydaci
+    for katalog in kandydaci:
+        try:
+            if katalog.is_dir() and any(katalog.iterdir()):
+                return katalog
+        except OSError:
+            continue
+    return kandydaci[-1]
+
+
+def wybierz_plik_skrotu_hasla(kandydaci: tuple[Path, ...] | None = None) -> Path:
+    """Plik skrótu hasła właściciela: pierwszy z kandydatów (domyślnie `PLIKI_SKROTU_HASLA`), którego katalog istnieje (tak samo wybiera go
+    pomocnik hasła); inaczej ostatni z listy."""
+    kandydaci = PLIKI_SKROTU_HASLA if kandydaci is None else kandydaci
+    return next((plik for plik in kandydaci if plik.parent.is_dir()), kandydaci[-1])
+
+
 class Dostep:
     def __init__(
         self, ustawienia: Ustawienia, wykonawca: Wykonawca = polecenie_systemowe_z_bledami, *,
         konta: Callable[[], dict[str, Konto]] = konta_systemu, katalog_sshd: Path = KATALOG_SSHD, plik_wzorca: Path | None = None,
-        wlasciciel_sshd: tuple[int, int] = (0, 0), katalog_odblokowan: Path = KATALOG_ODBLOKOWAN, plik_skrotu: Path = PLIK_SKROTU_HASLA,
+        wlasciciel_sshd: tuple[int, int] = (0, 0), katalog_odblokowan: Path | None = None, plik_skrotu: Path | None = None,
         port_ssh: int = PORT_SSH, tunel: Tunel | None = None, teraz: Callable[[], float] = time.time, spij: Callable[[float], None] = time.sleep,
     ) -> None:
         self.ustawienia = ustawienia
@@ -162,8 +169,8 @@ class Dostep:
         self.katalog_sshd = katalog_sshd
         self.plik_wzorca = plik_wzorca or ustawienia.profil.parent / NAZWA_PLIKU_WZORCA
         self.wlasciciel_sshd = wlasciciel_sshd
-        self.katalog_odblokowan = katalog_odblokowan
-        self.plik_skrotu = plik_skrotu
+        self.katalog_odblokowan = katalog_odblokowan or wybierz_katalog_odblokowan()
+        self.plik_skrotu = plik_skrotu or wybierz_plik_skrotu_hasla()
         self.port_ssh = port_ssh
         self.teraz = teraz
         self.spij = spij
@@ -419,7 +426,8 @@ class Dostep:
         }
 
     def _pliki_sshd_z_config(self) -> dict[str, bytes]:
-        """Pliki sshd_config.d tego serwera z manifestu danaco-config (kolumna serwera, cel w katalogu ustawień sshd); pusty słownik, gdy repozytorium jest niedostępne."""
+        """Pliki sshd_config.d tego serwera z manifestu danaco-config (kolumna serwera, cel w katalogu ustawień sshd); pusty słownik, gdy repozytorium
+        jest niedostępne. Źródło z manifestu musi być ścieżką względną wewnątrz `danaco-server-config` (bez `..` i bez ukośnika na początku)."""
         korzen = self.ustawienia.danaco_config.korzen
         serwer = self.ustawienia.serwer.removeprefix("danaco-")
         wynik: dict[str, bytes] = {}
@@ -429,10 +437,12 @@ class Dostep:
                 pola = wiersz.split("\t")
                 if len(pola) < 3 or pola[0] != serwer or pola[0].startswith("#"):
                     continue
-                cel = Path(pola[2])
+                cel, zrodlo = Path(pola[2]), Path(pola[1])
                 if cel.parent != self.katalog_sshd or not WZOR_NAZWY_PLIKU_SSHD.fullmatch(cel.name) or ZNACZNIK_PLIKU_DANACO not in cel.name.lower():
                     continue
-                wynik[cel.name] = (korzen / "danaco-server-config" / pola[1]).read_bytes()
+                if not pola[1] or zrodlo.is_absolute() or ".." in zrodlo.parts:
+                    continue
+                wynik[cel.name] = (korzen / "danaco-server-config" / zrodlo).read_bytes()
         except (OSError, ValueError):
             return {}
         return wynik
