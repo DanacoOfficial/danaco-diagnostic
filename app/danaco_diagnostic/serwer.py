@@ -16,13 +16,14 @@ from functools import partial
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
+from .aplikacja import Aplikacja
 from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
@@ -31,7 +32,8 @@ from .kontekst import bajty_tekst
 from .pliki_serwerow import LIMIT_OPERACJI_S, zamknij_wyjscia
 from .podglady_uprawnien import POLA_ZMIANY, WAZNOSC_S
 from .strona import NAZWA_SZABLONU
-from .uwierzytelnianie import ROLA_DOWODY, BladAkcji
+from .ustawienia import Ustawienia
+from .uwierzytelnianie import ROLA_DOWODY, BladAkcji, Uwierzytelnianie
 
 MAKS_TRESC_B = 16 * 1024
 # Zapis pliku tekstowego z eksploratora: do 2 MiB tekstu, w JSON nawet kilka razy więcej przez znaki ucieczki.
@@ -290,7 +292,8 @@ def dozwolone_zrodla(adresy_strony: tuple[str, ...]) -> set[str]:
     return zrodla
 
 
-def adresy_sasiadow(ustawienia: Any) -> set[str]:
+def adresy_sasiadow(ustawienia: Ustawienia) -> set[str]:
+    """Adresy, z których przychodzą polecenia i odczyty stanu między serwerami: pętla zwrotna i hosty z adresów sąsiadów."""
     adresy = {"127.0.0.1"}
     for sasiad in ustawienia.sasiedzi:
         for adres in sasiad.adresy:
@@ -298,6 +301,41 @@ def adresy_sasiadow(ustawienia: Any) -> set[str]:
             if host:
                 adresy.add(host)
     return adresy
+
+
+class Usluga(Protocol):
+    """To, czego trasy HTTP potrzebują od usługi (`usluga.Usluga`; w testach atrapa o tym samym kształcie): współpracownicy obszarów
+    i odczyty stanu. Konkretne typy współpracowników zna moduł `usluga`; tu wystarczy ich obecność."""
+
+    ustawienia: Ustawienia
+    uwierzytelnianie: Uwierzytelnianie
+    aplikacja: Aplikacja
+    akcje: Any
+    logowanie: Any
+    push: Any
+    dodawanie: Any
+    zadania_serwerow: Any
+    odczyty: Any
+    pliki: Any
+    podglady_uprawnien: Any
+    wyniki_maszyn: Any
+    zarzadzanie_poczta: Any
+    asystent: Any
+    config: Any
+    terminale: Any
+    odwiedziny: Any
+    monitor_stron: Any
+    sasiedzi: Any
+
+    def akcje_dostepne(self) -> tuple[bool, str | None]: ...
+
+    def stan_lokalny_json(self) -> bytes | None: ...
+
+    def stan_zbiorczy_json(self) -> bytes | None: ...
+
+    def strona_html(self) -> bytes | None: ...
+
+    def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None: ...
 
 
 class Obsluga(BaseHTTPRequestHandler):
@@ -313,7 +351,7 @@ class Obsluga(BaseHTTPRequestHandler):
         return
 
     @property
-    def usluga(self) -> Any:
+    def usluga(self) -> Usluga:
         return self.server.usluga  # type: ignore[attr-defined]
 
     @property
@@ -1876,29 +1914,20 @@ class Obsluga(BaseHTTPRequestHandler):
             return
 
 
-class SerwerHTTP(ThreadingHTTPServer):
-    """Serwer na jednym adresie IPv4; adres spoza interfejsów (WireGuard przed startem) wiąże dzięki IP_FREEBIND."""
+class OgraniczenieLiczbyPolaczen:
+    """Domieszka serwerów: najwyżej `MAKS_POLACZEN` połączeń obsługiwanych naraz; nadmiarowe są zamykane bez odpowiedzi (Caddy i strona
+    ponawiają żądanie). Miejsce zwalnia wątek żądania po jego zakończeniu."""
 
-    daemon_threads = True
-    allow_reuse_address = True
-    request_queue_size = 32
-
-    def __init__(self, adres: tuple[str, int], usluga: Any, przez_caddy: bool = False) -> None:
-        self.usluga = usluga
-        self.przez_caddy = przez_caddy
+    def __init__(self, *argumenty: Any, **nazwane: Any) -> None:
         self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
-        super().__init__(adres, Obsluga)
-
-    def server_bind(self) -> None:
-        self.socket.setsockopt(socket.SOL_IP, IP_FREEBIND, 1)
-        super().server_bind()
+        super().__init__(*argumenty, **nazwane)
 
     def process_request(self, request: Any, client_address: Any) -> None:
         if not self._limit.acquire(blocking=False):
-            self.shutdown_request(request)
+            self.shutdown_request(request)  # type: ignore[attr-defined]
             return
         try:
-            super().process_request(request, client_address)
+            super().process_request(request, client_address)  # type: ignore[misc]
         except BaseException:
             # Wątek żądania nie wystartował (np. limit zadań jednostki), więc nie zwolni miejsca: bez tego po 64 takich błędach usługa nie przyjęłaby żadnego połączenia.
             self._limit.release()
@@ -1906,61 +1935,75 @@ class SerwerHTTP(ThreadingHTTPServer):
 
     def process_request_thread(self, request: Any, client_address: Any) -> None:
         try:
-            super().process_request_thread(request, client_address)
+            super().process_request_thread(request, client_address)  # type: ignore[misc]
         finally:
             self._limit.release()
 
 
-class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
+class SerwerHTTP(OgraniczenieLiczbyPolaczen, ThreadingHTTPServer):
+    """Serwer na jednym adresie IPv4; adres spoza interfejsów (WireGuard przed startem) wiąże dzięki IP_FREEBIND."""
+
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 32
+
+    def __init__(self, adres: tuple[str, int], usluga: Usluga, przez_caddy: bool = False) -> None:
+        self.usluga = usluga
+        self.przez_caddy = przez_caddy
+        super().__init__(adres, Obsluga)
+
+    def server_bind(self) -> None:
+        self.socket.setsockopt(socket.SOL_IP, IP_FREEBIND, 1)
+        super().server_bind()
+
+
+class SerwerHTTPGniazdo(OgraniczenieLiczbyPolaczen, socketserver.ThreadingUnixStreamServer):
     """Wejście Caddy przez gniazdo uniksowe: łączy się tylko Caddy (gniazdo 0660, grupa Caddy), więc nagłówkowi
     X-Forwarded-For od Caddy można ufać — proces lokalny bez tej grupy nie podszyje się pod adres z internetu."""
 
     daemon_threads = True
     request_queue_size = 32
 
-    def __init__(self, sciezka: Path, usluga: Any, grupa: str) -> None:
+    def __init__(self, sciezka: Path, usluga: Usluga, grupa: str) -> None:
         self.usluga = usluga
         self.przez_caddy = True
-        self._limit = threading.BoundedSemaphore(MAKS_POLACZEN)
+        self.sciezka = sciezka
+        self.grupa = grupa
         sciezka.unlink(missing_ok=True)
         super().__init__(str(sciezka), Obsluga)
-        self.sciezka = sciezka
+
+    def server_bind(self) -> None:
+        """Gniazdo powstaje od razu z prawami 0600 (umask 0177 na czas `bind`, inaczej dostałoby prawa z umask jednostki — 0755),
+        dostaje grupę Caddy i 0660, a dopiero potem `server_activate` otwiera nasłuch: w żadnej chwili inne konto nie może się połączyć
+        z wejściem, którego nagłówek X-Forwarded-For jest zaufany. Umask jest procesowa, więc okno trwa tylko jedno wywołanie `bind`."""
+        poprzednia = os.umask(0o177)
         try:
-            gid = grp.getgrnam(grupa).gr_gid
+            super().server_bind()
+        finally:
+            os.umask(poprzednia)
+        self._ustaw_prawa_gniazda()
+
+    def _ustaw_prawa_gniazda(self) -> None:
+        try:
+            gid = grp.getgrnam(self.grupa).gr_gid
         except KeyError:
             gid = None
         grupa_ustawiona = False
         if gid is not None:
             try:
                 # Root albo konto usługi z CAP_CHOWN ustawia też właściciela; bez tego proces zmienia tylko grupę (wolno, gdy do niej należy).
-                os.chown(sciezka, 0 if moze_zmieniac_wlasciciela() else -1, gid)
+                os.chown(self.sciezka, 0 if moze_zmieniac_wlasciciela() else -1, gid)
                 grupa_ustawiona = True
             except OSError as blad:
-                dziennik.ostrzezenie(f"Gniazdo Caddy {sciezka}: nie udało się ustawić grupy „{grupa}” ({blad}); gniazdo zostaje 0600 "
+                dziennik.ostrzezenie(f"Gniazdo Caddy {self.sciezka}: nie udało się ustawić grupy „{self.grupa}” ({blad}); gniazdo zostaje 0600 "
                                      "i Caddy nie ma do niego dostępu — dodaj konto usługi do grupy (SupplementaryGroups).")
-        elif grupa:
-            dziennik.ostrzezenie(f"Gniazdo Caddy {sciezka}: grupa „{grupa}” nie istnieje; gniazdo zostaje 0600.")
-        os.chmod(sciezka, 0o660 if grupa_ustawiona else 0o600)
+        elif self.grupa:
+            dziennik.ostrzezenie(f"Gniazdo Caddy {self.sciezka}: grupa „{self.grupa}” nie istnieje; gniazdo zostaje 0600.")
+        os.chmod(self.sciezka, 0o660 if grupa_ustawiona else 0o600)
 
     def get_request(self) -> tuple[Any, Any]:
         polaczenie, _ = self.socket.accept()
         return polaczenie, ("caddy", 0)
-
-    def process_request(self, request: Any, client_address: Any) -> None:
-        if not self._limit.acquire(blocking=False):
-            self.shutdown_request(request)
-            return
-        try:
-            super().process_request(request, client_address)
-        except BaseException:
-            self._limit.release()
-            raise
-
-    def process_request_thread(self, request: Any, client_address: Any) -> None:
-        try:
-            super().process_request_thread(request, client_address)
-        finally:
-            self._limit.release()
 
     def server_close(self) -> None:
         super().server_close()

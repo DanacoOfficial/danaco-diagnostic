@@ -1,5 +1,6 @@
 import http.client
 import json
+import os
 import re
 import socket
 import threading
@@ -924,19 +925,51 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         self.serwer.server_close()
         self.assertFalse(self.gniazdo.exists())
 
-    def utworz_gniazdo_bez_roota(self, chown: mock.Mock) -> Path:
-        sciezka = self.katalog / "caddy-bez-roota.sock"
-        with mock.patch.object(serwer.os, "geteuid", return_value=976), mock.patch.object(serwer.os, "chown", chown), \
+    def utworz_gniazdo(self, chown: mock.Mock, zmiana_wlasciciela: bool) -> Path:
+        """Gniazdo z podstawionym `chown` i grupą „caddy” o numerze 4242; o właścicielu decyduje `moze_zmieniac_wlasciciela()` (root
+        albo CAP_CHOWN), nie `geteuid`, więc test działa tak samo jako root i jako zwykłe konto."""
+        sciezka = self.katalog / "caddy-prawa.sock"
+        with mock.patch.object(serwer, "moze_zmieniac_wlasciciela", return_value=zmiana_wlasciciela), mock.patch.object(serwer.os, "chown", chown), \
                 mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=4242)):
             gniazdo = serwer.SerwerHTTPGniazdo(sciezka, self.usluga, "caddy")
         self.addCleanup(gniazdo.server_close)
         return sciezka
+
+    def utworz_gniazdo_bez_roota(self, chown: mock.Mock) -> Path:
+        return self.utworz_gniazdo(chown, zmiana_wlasciciela=False)
 
     def test_bez_roota_zmienia_tylko_grupe_i_daje_0660(self) -> None:
         chown = mock.Mock()
         sciezka = self.utworz_gniazdo_bez_roota(chown)
         chown.assert_called_once_with(sciezka, -1, 4242)
         self.assertEqual(sciezka.stat().st_mode & 0o777, 0o660)
+
+    def test_z_prawem_zmiany_wlasciciela_gniazdo_dostaje_roota_i_grupe_caddy(self) -> None:
+        chown = mock.Mock()
+        sciezka = self.utworz_gniazdo(chown, zmiana_wlasciciela=True)
+        chown.assert_called_once_with(sciezka, 0, 4242)
+        self.assertEqual(sciezka.stat().st_mode & 0o777, 0o660)
+
+    def test_gniazdo_nigdy_nie_ma_praw_szerszych_niz_0660(self) -> None:
+        """Podgląd praw między `bind` a `listen` (w `server_activate`) przy umask 0022 jak w jednostce systemd: gniazdo ma już prawa
+        końcowe, nigdy 0755 z umask; umask procesu wraca do poprzedniej wartości."""
+        prawa: list[int] = []
+
+        class Podglad(serwer.SerwerHTTPGniazdo):
+            def server_activate(gniazdo) -> None:  # noqa: N805 — metoda klasy lokalnej, „self” zajęte przez test
+                prawa.append(gniazdo.sciezka.stat().st_mode & 0o777)
+                super().server_activate()
+
+        poprzednia = os.umask(0o022)
+        try:
+            with mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=os.getgid())):
+                gniazdo = Podglad(self.katalog / "caddy-umask.sock", self.usluga, "grupa-uslugi")
+            self.addCleanup(gniazdo.server_close)
+            self.assertEqual(os.umask(0o022), 0o022)
+        finally:
+            os.umask(poprzednia)
+        self.assertEqual(prawa, [0o660])
+        self.assertEqual(gniazdo.sciezka.stat().st_mode & 0o777, 0o660)
 
     def test_bez_roota_odmowa_chown_zostawia_0600_i_zapisuje_w_dzienniku(self) -> None:
         with mock.patch.object(serwer.dziennik, "ostrzezenie") as ostrzezenie:
