@@ -8,7 +8,7 @@ export const POZIOM_PLAKIETKI = { krytyczny: "krytyczne", ostrzezenie: "uwaga", 
 
 export const OBSZARY_ALARMOW = {
   dysk: "Dysk", pamiec: "Pamięć", procesor: "Procesor", usluga: "Usługa", kontener: "Kontener", proces: "Proces",
-  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Drugi serwer", kosz: "Kosz", kopie: "Kopie zapasowe", strony: "Strony i usługi", kontrola: "Kontrola aplikacji", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane", config: "Danaco Config",
+  maszyna: "Maszyna wirtualna", siec: "Sieć", sasiad: "Inny serwer Danaco", kosz: "Kosz", kopie: "Kopie zapasowe", strony: "Strony i usługi", kontrola: "Kontrola aplikacji", aktualizacje: "Aktualizacje", powiadomienie: "Powiadomienie", zadanie: "Zadanie zaplanowane", config: "Danaco Config",
 };
 
 export const ETYKIETY_RYZYKA = { niskie: "niskie", srednie: "średnie", wysokie: "wysokie" };

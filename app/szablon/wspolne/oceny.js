@@ -29,6 +29,6 @@ export function gorszy(a, b) {
   return (PORZADEK_STOPNI[a] || 0) >= (PORZADEK_STOPNI[b] || 0) ? a : b;
 }
 
-export const ETYKIETY_STOPNI = { ok: "W normie", uwaga: "Uwaga", krytyczne: "Krytyczne" };
+export const ETYKIETY_STOPNI = { ok: "W normie", uwaga: "Ostrzeżenie", krytyczne: "Krytyczne" };
 
 export const IKONY_POZIOMU = { ok: "ok", uwaga: "uwaga", krytyczne: "krytyczne", info: "info", neutralna: "neutralna" };

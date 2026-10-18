@@ -35,7 +35,7 @@ export function naglowekStrony(w) {
     okruszki(w.okruszki),
     nadtytul ? h("p", { klasa: "k-kicker", klucz: "kicker" }, nadtytul) : null,
     h("div", { klasa: "naglowek-strony-tytul-wiersz", klucz: "tytul-wiersz" },
-      h("h1", { id: "tytul-widoku", klasa: tytulKlasa, tabindex: "-1" }, w.h1),
+      h("h1", { id: "tytul-widoku", klasa: tytulKlasa, tabindex: "-1", opis: w.opisTytulu || null }, w.h1),
       w.plakietka || null),
     wstep ? h("p", { klasa: "k-lead naglowek-strony-k-lead", klucz: "lead" }, wstep) : null,
     w.akcjePasma && w.akcjePasma.length ? h("div", { klasa: "naglowek-strony-akcje-pasma", klucz: "akcje-pasma" }, w.akcjePasma) : null);

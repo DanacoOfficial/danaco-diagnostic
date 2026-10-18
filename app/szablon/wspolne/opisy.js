@@ -27,7 +27,6 @@ export const OPISY = {
     zainstalujAplikacje: "Dodaje diagnostykę jako aplikację z własną ikoną.",
     wylogujSesje: "Kończy sesję na tamtym urządzeniu.",
     niePamietam: "Wysyła kod na e-mail właściciela, żeby ustawić nowe hasło.",
-    pomoc: "Otwiera objaśnienie kolorów, poziomów ryzyka, wszystkich napraw i użytych pojęć. Skrót klawiszowy: znak zapytania.",
     ponow: "Próbuje jeszcze raz połączyć się z usługą diagnostyki. Niczego nie zmienia na serwerach.",
     pokazWiecej: "Pokazuje kolejne pozycje listy. Niczego nie zmienia na serwerach.",
     pokazWszystkie: "Pokazuje od razu wszystkie pozycje listy. Niczego nie zmienia na serwerach.",
@@ -53,7 +52,7 @@ export const OPISY = {
     swap: "Jaka część pamięci zapasowej na dysku (swap) jest zajęta. System przenosi tam rzadko używane dane, gdy brakuje pamięci RAM.",
     dysk: "Zajętość najbardziej zapełnionego dysku. Bursztynowy od 85%, czerwony od 95%.",
   },
-  sekcje: {
+  obszary: {
     alarmy: "Problemy wykryte na tym serwerze. Krytyczne wymagają reakcji od razu, ostrzeżenia — sprawdzenia w ciągu dnia, a informacje nie wymagają działania.",
     naprawy: "Naprawy dotyczące całego serwera i historia wykonanych napraw. Pojedyncze procesy, usługi i maszyny naprawiasz na ich stronach. Każda naprawa wymaga potwierdzenia.",
     procesor: "Zajętość procesora, jego obciążenie i to, czy programy muszą czekać na wolny procesor, pamięć albo dysk.",
@@ -63,7 +62,7 @@ export const OPISY = {
     kontenery: "Kontenery Docker to programy uruchomione w odizolowanym środowisku, oddzielone od reszty systemu. Tu widać, które działają, czy przechodzą kontrolę działania i od kiedy.",
     procesy: "Procesy to uruchomione programy. Tu są te, które wymagają uwagi: zakończone, ale nieodebrane (zombie), pozostawione po sesjach, czekające na dysk, bezczynne po próbach i wstrzymane.",
     maszyny: "Maszyny wirtualne to osobne komputery (Windows, Android, Linux) uruchamiane wewnątrz serwera na potrzeby budowy i testów.",
-    siec: "Sieć prywatna łączy serwery między sobą (vRack OVH i tunel danaco-vrack) i z Twoim komputerem. Tu widać połączenia sieciowe, tunel danaco-vrack i łączność z drugim serwerem.",
+    siec: "Sieć prywatna łączy serwery między sobą (vRack OVH i tunel danaco-vrack) i z Twoim komputerem. Tu widać połączenia sieciowe, tunel danaco-vrack i łączność z pozostałymi serwerami.",
     sesje: "Sesje Claude Code to otwarte rozmowy z asystentem programistycznym oraz agenci Nexusa. Każda zajmuje pamięć, a nieużywane można zamknąć.",
     kosz: "Kosz to miejsce, do którego trafiają usunięte pliki. Opróżnia się sam raz dziennie: starsze wpisy są wtedy usuwane na stałe.",
     trend: "Wykresy z ostatniej godziny (jeden punkt na minutę). Pomagają odróżnić chwilowy skok od trwałego problemu.",
@@ -83,8 +82,6 @@ export const OPISY = {
     ramWolna: "Pamięć zupełnie niewykorzystana. Mała wartość jest normalna, bo system chętnie zapełnia wolne miejsce pamięcią podręczną.",
     swapZajety: "Pamięć zapasowa na dysku (swap): system przenosi tam rzadko używane dane, gdy brakuje pamięci RAM. Zajęta pamięć zapasowa sama w sobie nie jest problemem. Problemem jest ciągłe przenoszenie danych w obie strony — wtedy serwer zwalnia.",
     wymiana: "Ile stron pamięci na sekundę system przenosi między pamięcią RAM a pamięcią zapasową na dysku (odczyt i zapis razem). Wartości bliskie zera oznaczają spokój. Jedna strona pamięci to 4 KiB.",
-    wymianaWe: "Ile danych na sekundę system wczytuje z pamięci zapasowej z powrotem do RAM. Wartości bliskie zera oznaczają spokój. Jedna strona pamięci to 4 KiB.",
-    wymianaWy: "Ile danych na sekundę system zapisuje do pamięci zapasowej, bo brakuje pamięci RAM. Wartości bliskie zera oznaczają spokój. Jedna strona pamięci to 4 KiB.",
     oom: "Ile razy od ostatniego uruchomienia serwera system musiał zamknąć jakiś program, bo skończyła się pamięć. Powinno być 0.",
   },
   kolumny: {
@@ -357,10 +354,10 @@ export const OPISY = {
     do: "Ostatni dzień okresu (włącznie).",
     grupa: {
       witryny: "Strony firmowe i produktowe razem z ich aliasami (przekierowania www i dawne domeny): danaco-group.pl, e-kancelaria.app, danaco-lex.pl i danaco-nexus.pl. Tylko one wchodzą do liczb zbiorczych.",
-      uslugi: "Usługi dla klientów: panele, chmury, poczta, konsole i tej strony diagnostyki.",
+      uslugi: "Usługi dla klientów: panele, chmury, poczta, konsole oraz ta strona diagnostyki.",
       wszystkie: "Witryny i usługi razem. Strony testowe, techniczne i zaparkowane nie są wliczane.",
       testowe: "Strony testowe i środowiska staging wydań; domyślnie ukryte, bo nie dotyczą klientów.",
-      techniczne: "Adresy techniczne: konfiguracja poczty (autoconfig, autodiscover, mta-sts), API, MCP i diagnostyka. Odwiedziny ludzi nic tu nie mówią.",
+      techniczne: "Adresy techniczne: konfiguracja poczty (autoconfig, autodiscover, mta-sts), adresy dla programów, połączenia narzędzi Danaco i diagnostyka. Odwiedziny ludzi nic tu nie mówią.",
       zaparkowane: "Domeny zaparkowane, które nie pokazują żadnej treści.",
     },
     witryna: "Zawęża zestawienie do jednej witryny (razem z jej aliasami) albo usługi z wybranej grupy.",
@@ -383,7 +380,7 @@ export const OPISY = {
     ponow: "Próbuje jeszcze raz pobrać statystyki. Niczego nie zmienia na serwerach.",
     strona: "Przechodzi do innej strony listy wizyt.",
     otworzWizyte: "Otwiera kartę wizyty: kto, skąd, kiedy, jak długo i co oglądał.",
-    roboty: "Roboty to programy, nie ludzie: wyszukiwarki, narzędzia SEO, skanery, programy do pobierania stron, ruch z centrów danych, przeglądarki z chmury, przeglądarki, które nie pobrały plików strony i ruch własny (serwery Danaco oraz adresy, z których właściciel loguje się do diagnostyki). Nie zawyżają liczby odwiedzin.",
+    roboty: "Roboty to programy, nie ludzie: wyszukiwarki, narzędzia SEO, skanery, programy do pobierania stron, ruch z centrów danych, przeglądarki z chmury, przeglądarki, które nie pobrały plików strony, i ruch własny (serwery Danaco oraz adresy, z których właściciel loguje się do diagnostyki). Nie zawyżają liczby odwiedzin.",
     niepewni: "Wizyty niepewne nie wchodzą do liczby ludzi: nie da się rozstrzygnąć, czy to osoba, czy program. Pokazujemy je osobno, żeby było widać skalę wątpliwości.",
     uslugiDomeny: "Usługi tej domeny (aplikacje, chmura, poczta, konsole) z odwiedzinami ludzi. Nie wchodzą do liczb zbiorczych witryn.",
     sekcjaHostow: "Hosty tej grupy, które mają dziennik Caddy. Nie wchodzą do liczb zbiorczych witryn.",
@@ -399,7 +396,6 @@ export const OPISY = {
     teraz: "Osoby, które w ostatnich 30 minutach jeszcze oglądały strony. Roboty i ruch własny nie są wliczone. Lista odświeża się razem z widokiem.",
     witryny: "Odwiedziny, goście i odsłony ludzi każdej witryny obok siebie, razem z jej aliasami. Usługi domeny są pod nią w zwijanym wierszu, a hosty testowe, techniczne i zaparkowane w zwiniętych sekcjach. Nazwa witryny prowadzi do jej przeglądu.",
     otworzWitryne: "Pokazuje przegląd tylko tej witryny.",
-    brakDziennika: "Caddy nie zapisał dla tej witryny żadnego żądania, więc nie ma z czego liczyć odwiedzin.",
     filtry: "Pokazuje albo ukrywa filtry: okres, grupę witryn, witrynę i szukanie. Niczego nie zmienia na serwerach.",
     coLiczymy: "Wyjaśnia, kogo liczymy jako ludzi i ile wizyt odrzuciliśmy w każdej grupie.",
     pobierzZestawienie: "Pobiera to zestawienie jako plik CSV (średniki, kodowanie UTF-8) do otwarcia w arkuszu kalkulacyjnym. Niczego nie zmienia na serwerach.",
@@ -557,3 +553,6 @@ Object.assign(OPISY, {
     pola: {},
   },
 });
+
+// Dawna nazwa klucza `sekcje` (ten sam obiekt) zostaje do fali 3: czyta ją `komponenty/siec/siec.js`.
+OPISY.sekcje = OPISY.obszary;
