@@ -802,7 +802,7 @@ function trescWizyt(d, t) {
 
 /* Karta wizyty */
 export function widokWizytyOdwiedzin(t) {
-  const naglowek = { tytul: "Wizyta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad") }, { tekst: "Wizyty", adres: adresOdwiedzin("wizyty") }, { tekst: "Wizyta" }], kicker: "Odwiedziny", h1: "Wizyta" };
+  const naglowek = { tytul: "Wizyta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad") }, { tekst: "Wizyty", adres: adresOdwiedzin("wizyty") }, { tekst: "Wizyta" }], nadtytul: "Odwiedziny", h1: "Wizyta" };
   naglowek.wroc = { adres: adresOdwiedzin("wizyty"), tekst: "Wszystkie wizyty", wstecz: true };
   const z = zasobOdwiedzin("wizyta", { id: t.id });
   if (z.dane && z.dane.wizyta) {
@@ -924,7 +924,7 @@ export function widokOdwiedziny(t) {
   const f = t.filtr;
   const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
-    tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: nazwy[t.podwidok],
+    tytul: nazwy[t.podwidok], nadtytul: "Statystyki", h1: nazwy[t.podwidok],
     okruszki: t.podwidok === "przeglad" ? [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny" }]
       : [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad", f) }, { tekst: nazwy[t.podwidok] }],
     akcjePasma: [sterowanieOdwiedzin(t)],
