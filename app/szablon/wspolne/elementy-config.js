@@ -32,6 +32,11 @@ export function plakietkaWyniku(wynik, klucz) {
   return plakietka(o.poziom, o.tekst, null, klucz);
 }
 
+/* Uwaga pod różnicami zatwierdzenia, któremu usługa odcięła końcówkę (limit odpowiedzi 64 KB): jeden tekst dla historii miejsc i historii zasobów. */
+export function uwagaOPrzycieciu(przyciete, klucz) {
+  return przyciete ? h("p", { klasa: "k-maly", klucz }, "Różnice przycięto do 64 KB.") : null;
+}
+
 const OCENY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 
 /* Plakietka poziomu ryzyka zmiany z odpowiedzi usługi (`{poziom, powod}`): „Ryzyko: średnie” z polskimi znakami, a poziom spoza listy to ostrzeżenie „Ryzyko: nieznane”. */

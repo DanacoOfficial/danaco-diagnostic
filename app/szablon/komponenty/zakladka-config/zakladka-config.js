@@ -26,7 +26,7 @@ export function polaczonyZUsluga() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
 }
 
-export function okruszkiConfig(dalej) {
+function okruszkiConfig(dalej) {
   const poczatek = [{ tekst: "Pulpit", adres: adresPulpitu() }];
   if (!dalej || !dalej.length) return poczatek.concat({ tekst: "Danaco Config" });
   return poczatek.concat({ tekst: "Danaco Config", adres: adresDanacoConfig() }, dalej);
@@ -51,7 +51,7 @@ function nawigacjaZakladek(biezaca, raport) {
         k.tekst, k.id === "alarmy" && razem ? h("span", { klasa: ["zakladka-config-licznik", alarmy.krytyczny ? "zakladka-config-licznik-krytyczny" : null], etykieta: ilosc(razem, "alarm", "alarmy", "alarmów") }, String(razem)) : null)))));
 }
 
-export function statystykiRaportu(raport) {
+function statystykiRaportu(raport) {
   const p = raport.podsumowanie || {};
   const alarmy = liczbyNaruszen(raport.naruszenia);
   return [
@@ -81,7 +81,7 @@ function ostrzezeniaSerwerow(raport) {
 function pasekSkladania(raport) {
   const przyciski = przyciskiSkladania(serweryRaportu(raport));
   if (!przyciski.length) return null;
-  return h("div", { klasa: "config-code-cli-akcje-grupowe", klucz: "config|skladanie" },
+  return h("div", { klasa: "zakladka-config-skladanie", klucz: "config|skladanie" },
     h("span", null, "Instrukcje i ustawienia zmienione poza zapisem miejsca (bloki wspólne, zmienne wspólne): "), przyciski);
 }
 

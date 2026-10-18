@@ -43,7 +43,8 @@ async function scenariuszUruchomien(przegladarka) {
   const widok = await tekst(strona.locator("#widok"));
   wynik("uruchomienia: tytuł strony i nagłówek", (await strona.title()).includes("Danaco Config") && (await strona.locator("h1").innerText()) === "Danaco Config");
   const karty = await strona.locator(".zakladka-config-karta").allInnerTexts();
-  wynik("uruchomienia: osiem zakładek, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
+  const { KARTY_CONFIG } = await import("file://" + path.join(__dirname, "..", "..", "szablon", "wspolne", "config-model.js"));
+  wynik("uruchomienia: tyle zakładek, ile kart w modelu, bieżąca to Uruchomienia", karty.length === KARTY_CONFIG.length && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
   wynik("uruchomienia: licznik alarmów na zakładce", (await tekst(strona.locator(".zakladka-config-karta", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
   const p = DANE.raport.podsumowanie;
   const statystyki = await tekst(strona.locator(".statystyki"));
@@ -183,7 +184,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   const podglad = await tekst(strona.locator("#tabela-config-podglad-pola"));
   wynik("podgląd: zmiany pól z wartością przed i po", /Model/.test(podglad) && /claude-opus-5-5/.test(podglad) && /claude-sonnet-5-5/.test(podglad) && /bypassPermissions/.test(podglad) && /plan/.test(podglad), podglad);
   const blokPodgladu = await tekst(blokK(strona, "config-edycja-podglad"));
-  wynik("podgląd: ryzyko średnie z powodem i różnice złożonych plików", /Ryzyko: srednie/.test(blokPodgladu) && /ustawienia\.json/.test(blokPodgladu) && /Treść: Styl/.test(blokPodgladu), blokPodgladu.slice(0, 400));
+  wynik("podgląd: ryzyko średnie z powodem i różnice złożonych plików", /Ryzyko: średnie/.test(blokPodgladu) && /ustawienia\.json/.test(blokPodgladu) && /Treść: Styl/.test(blokPodgladu), blokPodgladu.slice(0, 400));
   wynik("podgląd: różnice w złożonych plikach na zielono i czerwono", (await strona.locator(".roznice-wiersz-dodany").count()) >= 1 && (await strona.locator(".roznice-wiersz-usuniety").count()) >= 1);
   const l1 = await licznik();
   const poslany = l1.config.podglady[l1.config.podglady.length - 1];
@@ -286,7 +287,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   wynik("historia: zatwierdzenie spoza panelu bez cofania", await h.locator(".config-zmiany-pozycja").nth(2).locator("button", { hasText: "Cofnij" }).evaluate((b) => b.getAttribute("aria-disabled") === "true"));
   await h.locator(".config-zmiany-pozycja").nth(2).locator("button", { hasText: "Cofnij" }).click({ force: true });
   wynik("historia: powód blokady cofnięcia pokazany użytkownikowi", /więcej niż jednego miejsca/.test(await tekst(h.locator("#powiadomienia"))), await tekst(h.locator("#powiadomienia")));
-  await h.locator("button", { hasText: "Wypchnij zmiany" }).click();
+  await h.locator("button", { hasText: "Wyślij zmiany do GitHuba" }).click();
   await h.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   await wykonajWOknie(h);
   wynik("historia: wypchnięcie zaległych zatwierdzeń przez okno potwierdzenia", /Wypchnięto konfigurację do repozytorium zdalnego/.test(await tekst(okno(h))));
@@ -406,6 +407,7 @@ async function scenariuszHookow(przegladarka) {
   await strona.getByText("Zainstalowane hooki").first().waitFor({ timeout: 20000 });
   await strona.getByText("Nie ma jeszcze własnych reguł").waitFor({ timeout: 20000 });
   const widok = await tekst(strona.locator("#widok"));
+  wynik("hooki: teksty widoku bez słowa „silnik” (nazwy własne Code CLI są poza widokiem)", !/silnik/i.test(widok), (widok.match(/.{0,40}silnik.{0,40}/i) || [""])[0]);
   wynik("hooki: polityka serwera z poleceniem, limitem i opisem po polsku",
     /danaco-guard-hook narzedzie/.test(widok) && /15 s/.test(widok) && /Straż serwera/.test(widok) && /Przed narzędziem/.test(widok), widok.slice(0, 400));
   wynik("hooki: wywołania z 24 h z blokadami i błędami", /Wywołania w 24 h/.test(widok) && /40/.test(widok) && /18 ms/.test(widok));
@@ -429,7 +431,7 @@ async function scenariuszHookow(przegladarka) {
     { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "wlasciciel", zakres: "hook-rules/hooki", pliki: ["danaco-server-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
     { commit: "b2c3d4e", pelny: "b2c3d4e".padEnd(40, "0"), temat: "Panel: narzędzia MCP — danaco-lex/agent", czas: "2026-10-14T17:00:00Z", autor: "wlasciciel", zakres: "mcp/danaco-lex/agent", pliki: ["danaco-mcp-config/serwery.tsv"], mozna_cofnac: true },
   ] }) }));
-  await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "--- a/hook-rules.json\n+++ b/hook-rules.json\n+  \"id\": \"git-push-force\"\n", przyciete: false }) }));
+  await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "diff --git a/hook-rules.json b/hook-rules.json\n--- a/hook-rules.json\n+++ b/hook-rules.json\n@@ -1,2 +1,3 @@\n {\n+  \"id\": \"git-push-force\",\n   \"reguly\": []\n", przyciete: true }) }));
   await strona.getByRole("button", { name: "Historia i cofanie" }).click();
   await strona.getByText("Panel: reguły hooków — git-push-force").waitFor({ timeout: 15000 });
   const historia = await tekst(strona.locator("#widok"));
@@ -437,7 +439,9 @@ async function scenariuszHookow(przegladarka) {
     && !/narzędzia MCP — danaco-lex/.test(historia), historia.slice(0, 400));
   await strona.getByRole("button", { name: "Pokaż różnice" }).first().click();
   await strona.locator(".config-historia-zasobow-roznice").waitFor({ timeout: 8000 });
-  wynik("hooki: historia pokazuje różnice zapisu i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator(".config-historia-zasobow-roznice"))) && (await strona.getByRole("button", { name: "Cofnij…" }).count()) === 1);
+  wynik("hooki: historia pokazuje różnice zapisu w widoku różnic i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator(".config-historia-zasobow-roznice"))) && (await strona.locator(".config-historia-zasobow-roznice table").count()) >= 1
+    && (await strona.getByRole("button", { name: "Cofnij…" }).count()) === 1);
+  wynik("hooki: różnice przycięte do 64 KB mają jedną uwagę", (await strona.getByText("Różnice przycięto do 64 KB.").count()) === 1);
   await strona.getByRole("button", { name: /^Wszystkie \(2\)/ }).click();
   wynik("historia: filtr „Wszystkie” pokazuje zmiany wszystkich rodzajów", /narzędzia MCP — danaco-lex/.test(await tekst(strona.locator("#widok"))));
   await dostepnosc(strona, "historia zmian z filtrem");

@@ -14,6 +14,7 @@
   }
   .zakladka-config-licznik-krytyczny { background: var(--krytyczne-tlo); color: var(--krytyczne); border-color: var(--krytyczne-linia); }
   .zakladka-config-tresc { display: grid; gap: 8px; min-width: 0; padding-top: 8px; }
+  .zakladka-config-skladanie { display: flex; flex-wrap: wrap; gap: var(--odstep-2); }
   @media (max-width: 599px) {
     .zakladka-config-karta { padding: 0 10px; font-size: 0.875rem; }
   }

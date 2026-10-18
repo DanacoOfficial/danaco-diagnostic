@@ -28,7 +28,7 @@ function faktyUruchomienia(u) {
   const bin = opisBinarki(u.binarka);
   return faktySzczegolow([
     ["Początek", czasZWiekiem(u.start)], ["Koniec", u.koniec ? czasZWiekiem(u.koniec) : "trwa"], ["Numer procesu", u.pid === undefined ? null : String(u.pid)], ["Kategoria", ETYKIETY_KATEGORII[u.kategoria] || u.kategoria],
-    ["Tryb", u.tryb], ["Model", u.model], ["Wysiłek", u.wysilek], ["Binarka", bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") : null], ["Katalog roboczy", u.katalog_roboczy, null, "mono"], ["Polecenie", u.polecenie, null, "mono"],
+    ["Tryb", u.tryb], ["Model", u.model], ["Wysiłek", u.wysilek], ["Program Code CLI", bin ? bin.rodzaj + (bin.wersja ? " " + bin.wersja : "") : null], ["Katalog roboczy", u.katalog_roboczy, null, "mono"], ["Polecenie", u.polecenie, null, "mono"],
   ]);
 }
 
@@ -39,7 +39,7 @@ function blokZgodnosci(wiersz) {
   return blok({ klucz, tytul: "Zgodność na serwerze " + wiersz.serwer, klasaTytulu: "k-tytul-karty", podtytul: tablica(z.powody).join(" · ") || null },
     h("div", { klasa: "config-miejsce-podsumowanie", klucz: klucz + "|podsumowanie" }, plakietkaStatusu(z.status),
       h("span", { klasa: "przyciszone" }, ilosc(wiersz.uruchomienia.razem, "uruchomienie", "uruchomienia", "uruchomień") + " w oknie, " + liczba(wiersz.uruchomienia.doba, 0) + " w dobie, " + liczba(wiersz.uruchomienia.trwajace, 0) + " trwa teraz")),
-    b ? komunikat(b.zgodna === false ? "uwaga" : "info", ["Binarka: " + (opisBinarki(b).rodzaj || "nieznana") + (b.wersja ? " " + b.wersja : ""), b.powod, b.uwaga].filter(Boolean).join(" — ") + ".", null) : null,
+    b ? komunikat(b.zgodna === false ? "uwaga" : "info", ["Program Code CLI: " + (opisBinarki(b).rodzaj || "nieznany") + (b.wersja ? " " + b.wersja : ""), b.powod, b.uwaga].filter(Boolean).join(" — ") + ".", null) : null,
     tabelaElementow(wiersz),
     z.ocenione_uruchomienie ? rozwijanyBlok(klucz + "|ostatnie", "Ostatnie ocenione uruchomienie", faktyUruchomienia(z.ocenione_uruchomienie), false) : null);
 }
@@ -68,7 +68,7 @@ function blokZlozonej(dane) {
   return blok({ klucz: "config-miejsce-zlozona", tytul: "Konfiguracja złożona", klasaTytulu: "k-tytul-karty", podtytul: "Pliki, które Code CLI faktycznie wczytuje; powstają z pliku miejsca i profilu programem danaco-code-cli." },
     dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona jest nieaktualna: " + dane.nieaktualne, null) : null,
     z ? faktySzczegolow([
-      ["Rewizja repozytorium", z.rewizja], ["Wersja Claude", z.wersja_claude], ["Do uzupełnienia", tablica(z.do_uzupelnienia).join(", ") || null], ["Zmienione pliki", tablica(z.zmienione_pliki).join(", ") || null],
+      ["Zatwierdzenie repozytorium", z.rewizja], ["Wersja Claude", z.wersja_claude], ["Do uzupełnienia", tablica(z.do_uzupelnienia).join(", ") || null], ["Zmienione pliki", tablica(z.zmienione_pliki).join(", ") || null],
     ]) : komunikat("info", "Miejsce nie ma jeszcze konfiguracji złożonej na tym serwerze.", null));
 }
 

@@ -265,7 +265,7 @@ function blokPodgladu(podglad, serwerZapisu) {
       }, "Zapisz zmianę…"),
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz-i-wdroz",
-        opis: "Zapisuje zmianę i po potwierdzeniu od razu otwiera okno wdrożenia na drugim serwerze: oba serwery dostają zmianę w jednej ścieżce.",
+        opis: "Zapisuje zmianę i po potwierdzeniu od razu otwiera okno wdrożenia na pozostałych serwerach: wszystkie serwery dostają zmianę w jednej ścieżce.",
         onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { przycisk: "Zapisz i wdróż na oba", laczDalej: true, poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
       }, "Zapisz i wdróż na oba…")));
 }
@@ -360,7 +360,7 @@ export function widokEdycjiConfig(t) {
 export function trescKonfiguracji(raport) {
   const miejsca = miejscaRejestru(raport.miejsca);
   return [
-    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą Code CLI; drugi serwer dostaje ją osobnym krokiem „Wdróż”." },
+    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą Code CLI; pozostałe serwery dostają ją osobnym krokiem „Wdróż”." },
       komunikat("info", "Zapis konfiguracji działa na serwerze " + (raport.serwer_zapisu || "zapisu") + ", który prowadzi jej historię.", null),
       tabela({
         id: "tabela-config-konfiguracja", rejestr: "configKonfiguracja", etykieta: "Miejsca do zmiany konfiguracji",

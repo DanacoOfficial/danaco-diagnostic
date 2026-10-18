@@ -6,7 +6,7 @@ import { opisAutora } from "../../wspolne/config-model.js";
 import { rozbierzRozniceZunifikowane } from "../../wspolne/roznice-model.js";
 import { historiaConfig, pobierzDalejHistorii, pobierzHistorie, pobierzZmiane, zmianaConfig } from "../../wspolne/config-dane.js";
 import { kontekstCofniecia, kontekstPublikacji } from "../../wspolne/config-akcje.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { bladPobierania, ladowanie, uwagaOPrzycieciu } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
@@ -35,7 +35,7 @@ function roznicaZmiany(zmiana) {
   return h("div", { klucz: "zmiana|roznice|" + zmiana.commit },
     pliki.map((p) => h("div", { klucz: "zmiana|plik|" + zmiana.commit + "|" + p.plik },
       h("p", { klasa: "mono config-zmiany-plik" }, p.plik), widokRoznic({ klucz: "zmiana-" + zmiana.commit + "-" + p.plik, etykieta: "Różnice w pliku " + p.plik, wiersze: p.wiersze }))),
-    w.dane.przyciete ? h("p", { klasa: "k-maly" }, "Różnice przycięto do 64 KB.") : null);
+    uwagaOPrzycieciu(w.dane.przyciete, "zmiana|przyciete|" + zmiana.commit));
 }
 
 function przyciskCofniecia(zmiana, serwerZapisu) {
@@ -53,7 +53,7 @@ function pozycjaZmiany(zmiana, serwerZapisu) {
   const idRoznic = "config-zmiana-" + zmiana.commit;
   return h("li", { klasa: "config-zmiany-pozycja", klucz: "zmiana|" + zmiana.commit },
     h("div", { klasa: "config-zmiany-glowa" },
-      h("span", { klasa: "mono config-zmiany-skrot" }, zmiana.commit),
+      h("span", { klasa: "mono config-zmiany-skrot", opis: "Skrót zatwierdzenia zmiany w historii konfiguracji." }, zmiana.commit),
       plakietka(autor.poziom, autor.tekst, "Kto zmienił konfigurację: " + autor.tekst.toLowerCase() + "."),
       h("span", { klasa: "przyciszone", opis: dataGodzina(zmiana.czas) }, (wiekOd(zmiana.czas) || "chwilę") + " temu")),
     h("p", { klasa: "config-zmiany-temat" }, zmiana.temat),
@@ -92,8 +92,8 @@ export function trescHistorii(raport) {
     klucz: "config-historia", tytul: "Historia zmian konfiguracji", klasaTytulu: "k-tytul-karty",
     podtytul: "Zmiany konfiguracji miejsc: kto je zrobił (właściciel czy agent), kiedy i co zmieniły. Cofnięcie jest nową zmianą w historii, więc nic z niej nie znika.",
     akcja: przyciskAkcji({
-      klucz: "config-historia|opublikuj", tekst: "Wypchnij zmiany", dostepna: !!serwerZapisu && app.tryb === "na-zywo", maly: true, powodBlokady: "Brak połączenia z serwerem zapisu konfiguracji.",
-      opis: "Wypycha zatwierdzenia konfiguracji do repozytorium zdalnego, z którego drugi serwer pobiera zmiany. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstPublikacji(serwerZapisu)),
+      klucz: "config-historia|opublikuj", tekst: "Wyślij zmiany do GitHuba", dostepna: !!serwerZapisu && app.tryb === "na-zywo", maly: true, powodBlokady: "Brak połączenia z serwerem zapisu konfiguracji.",
+      opis: "Wysyła zatwierdzone zmiany konfiguracji do repozytorium na GitHubie, z którego drugi serwer pobiera zmiany. Wymaga potwierdzenia w oknie.", dziala: () => otworzOknoAkcji(kontekstPublikacji(serwerZapisu)),
     }),
   }, tresc);
 }

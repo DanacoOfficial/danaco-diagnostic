@@ -117,7 +117,7 @@ function poleWartosciZmiennej(z) {
 }
 
 function opisWykonania(z) {
-  if (z.wykonanie === "apply") return "Wykonanie: od razu po zapisie, danaco-code-cli apply-variables na obu serwerach";
+  if (z.wykonanie === "apply") return "Wykonanie: od razu po zapisie, oba serwery stosują zmienne (polecenie apply-variables)";
   if (z.restart) return "Wykonanie: ponowne uruchomienie " + z.restart + " na obu serwerach po zapisie";
   return "Wykonanie: program czyta wartość przy każdym uruchomieniu";
 }
@@ -159,7 +159,7 @@ function tabeleZmiennych(dane) {
   ];
 }
 
-/* Ostatnie zastosowanie: wynik apply-variables tego serwera i wyniki kroku panelu na serwerach (błąd ma też alarm). */
+/* Ostatnie zastosowanie zmiennych: wynik polecenia apply-variables tego serwera i wyniki kroku panelu na serwerach (błąd ma też alarm). */
 function blokZastosowania(dane) {
   const z = dane.zastosowanie;
   if (!z || (!z.code_cli && !tablica(z.panel).length)) return null;
@@ -168,17 +168,17 @@ function blokZastosowania(dane) {
   if (z.code_cli) {
     const bledy = tablica(z.code_cli.bledy);
     wiersze.push(h("li", { klucz: "zastosowanie|code-cli", klasa: z.code_cli.wynik === "blad" ? "config-zmienne-danaco-blad" : null },
-      h("strong", null, "apply-variables na " + z.serwer + ": " + (z.code_cli.wynik === "blad" ? "błąd" : "zgodne")),
-      " (" + (z.code_cli.zastosowano || "?") + ", commit " + String(z.code_cli.commit || "?").slice(0, 9) + ")" + (bledy.length ? " — " + bledy.join("; ") : "")));
+      h("strong", null, "Zastosowanie zmiennych na " + z.serwer + ": " + (z.code_cli.wynik === "blad" ? "błąd" : "zgodne")),
+      " (" + (z.code_cli.zastosowano || "?") + ", zatwierdzenie " + String(z.code_cli.commit || "?").slice(0, 9) + ")" + (bledy.length ? " — " + bledy.join("; ") : "")));
   }
-  return blok({ klucz: "config-zmienne-danaco-zastosowanie", tytul: "Ostatnie zastosowanie", klasaTytulu: "k-tytul-karty" }, h("ul", { klasa: "pomoc-proste" }, wiersze));
+  return blok({ klucz: "config-zmienne-danaco-zastosowanie", tytul: "Ostatnie zastosowanie", klasaTytulu: "k-tytul-karty" }, h("ul", { klasa: "config-zmienne-danaco-lista" }, wiersze));
 }
 
 function formularzZmiennych(dane, serwerZapisu) {
   przygotujZmienne(dane);
   const liczba = Object.keys(zmienioneZmienne(dane)).length;
   return [
-    komunikat("info", "Po zapisie zmiana stosuje się sama, od razu na obu serwerach: serwer pobiera ją i uruchamia danaco-code-cli apply-variables (jednostki, harmonogram, ponowne uruchomienia z pola „wykonanie”). Wynik każdego serwera pokaże okno zapisu, a błąd — alarm.", null),
+    komunikat("info", "Po zapisie zmiana stosuje się sama, od razu na obu serwerach: serwer pobiera ją i stosuje zmienne (polecenie apply-variables: jednostki, harmonogram, ponowne uruchomienia z pola „wykonanie”). Wynik każdego serwera pokaże okno zapisu, a błąd — alarm.", null),
     blokZastosowania(dane),
     ...tabeleZmiennych(dane),
     blok({ klucz: "config-zmienne-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" },
