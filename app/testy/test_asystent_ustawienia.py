@@ -332,7 +332,13 @@ class TestWalidacjiInstrukcji(PodstawaUstawien):
         self.assertEqual(blad.exception.kod, "zle-zadanie")
 
     def test_instrukcja_domyslna_przechodzi_walidacje(self) -> None:
-        sprawdz_instrukcje(asystent.INSTRUKCJA_DOMYSLNA.read_text(encoding="utf-8"))
+        # Walidacja nie zmienia instrukcji z programu: wynik to dokładnie treść `app/asystent/instrukcja.txt` zakończona jednym znakiem nowego wiersza.
+        plik = Path(__file__).resolve().parents[1] / "asystent" / "instrukcja.txt"
+        wynik = sprawdz_instrukcje(asystent.INSTRUKCJA_DOMYSLNA.read_text(encoding="utf-8"))
+        self.assertTrue(wynik.endswith("\n"))
+        self.assertFalse(wynik.endswith("\n\n"))
+        self.assertEqual(wynik, plik.read_text(encoding="utf-8"))
+        self.assertEqual(asystent.INSTRUKCJA_DOMYSLNA, plik)
 
 
 class TestHistoriiInstrukcji(PodstawaUstawien):
