@@ -17,7 +17,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import eksplorator
+from ... import eksplorator
 
 MAKS_ROZMIAR_PLIKU_B = 1024 * 1024
 PREFIKSY_TYPOW = ("ssh-", "ecdsa-", "sk-")
