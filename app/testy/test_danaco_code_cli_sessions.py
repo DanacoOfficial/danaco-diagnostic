@@ -128,7 +128,11 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         sesje_ = {s["klucz"]: s for s in wynik["sesje"]}
         self.assertEqual(set(sesje_), {U1, U2, U3, U4, "agent/2026-10-01-deadbeef"})
         self.assertEqual({r["rodzaj"] for r in wynik["korzenie"]}, {"dom", "aplikacja", "asystent"})
-        self.assertEqual({w["konto"]: w["sesje"] for w in wynik["konta"]}["admin"], 4)
+        # Sesja U3 należy do właściciela katalogu profilu (konto uruchamiające testy), pozostałe trzy sesje admina są podstawione w `setUp`.
+        wlasciciel_profilu = Path(self.profil).owner()
+        konta = {w["konto"]: w["sesje"] for w in wynik["konta"]}
+        self.assertEqual(konta["admin"], 4 if wlasciciel_profilu == "admin" else 3)
+        self.assertEqual(konta[wlasciciel_profilu], 4 if wlasciciel_profilu == "admin" else 1)
         self.assertEqual(sesje_[U1]["kategoria"], "wlasciciel-terminal")
         self.assertEqual(sesje_[U2]["kategoria"], "wlasciciel-aplikacja")
         self.assertEqual((sesje_[U3]["kategoria"], sesje_[U3]["konto"]), ("aplikacja", Path(self.profil).owner()))
