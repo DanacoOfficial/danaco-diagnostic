@@ -22,12 +22,12 @@ export function przyciskAkcji(o) {
     klucz: o.klucz,
     tabindex: o.wSiatce ? "-1" : null,
     "aria-disabled": dostepna ? null : "true",
-    "aria-label": o.etykietaDostepna,
+    etykieta: o.etykietaDostepna,
     // Zwarty przycisk pokazuje samą ikonę; tekst czynności zostaje w atrybucie (testy i narzędzia wyszukują przycisk po nim).
     "data-tekst": o.zwarty && o.ikona ? o.tekst : null,
     opis: o.opis,
     onclick: () => {
-      if (dostepna) o.dziala(); else powiadom(o.powodBlokady || "Ta czynność jest teraz niedostępna.", "info");
+      if (dostepna) o.dziala(); else powiadom(o.powodBlokady || "To działanie jest teraz niedostępne.", "info");
     },
   }, o.ikona ? ikona(o.ikona) : null, o.zwarty && o.ikona ? h("span", { klasa: "tylko-czytnik" }, o.tekst) : o.tekst);
 }
@@ -40,11 +40,11 @@ function etykietaNiemozliwosci(p) {
   const t = String((p && p.niemozliwe) || "").toLowerCase();
   if (t.includes("wątek jądra")) return "Wątek jądra";
   if (t.includes("(zombie)")) return "Zakończony";
-  return "Bez sygnału";
+  return "Nie do zakończenia";
 }
 
 export function niemozliwoscWKomorce(p, klucz) {
-  const powod = tekstLub(p && p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem.");
+  const powod = tekstLub(p && p.niemozliwe, "Tego procesu nie da się zakończyć z tej strony.");
   return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod },
     ikona("blokada"), h("span", null, etykietaNiemozliwosci(p)), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }

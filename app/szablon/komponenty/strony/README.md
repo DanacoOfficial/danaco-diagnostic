@@ -1,7 +1,7 @@
 # strony
 
 ## Cel
-Obszar „Strony i usługi firmy”: sprawdzanie z zewnątrz przez oba serwery.
+Obszar „Strony i usługi firmy”: sprawdzanie z zewnątrz przez serwery Danaco.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/pulpit/pulpit.js`, `komponenty/witryny/witryny.js`, `wspolne/rysowanie-widoku.js`.

@@ -106,8 +106,9 @@ function opisKomorki(td) {
     .filter((el) => !el.closest("button, a[href], input"))
     .map((el) => el.getAttribute("data-opis"));
   if (!wewnetrzne.length) return td;
-  const wlasny = td.hasAttribute("data-opis") ? td.getAttribute("data-opis") : opisZRejestru(td.getAttribute("data-opis-ref"));
+  const wlasny = td.hasAttribute("data-opis") ? td.getAttribute("data-opis") : opisZRejestru(td.getAttribute("data-opis-odwolanie"));
   td.setAttribute("data-opis", Array.from(new Set(wlasny ? wewnetrzne.concat(wlasny) : wewnetrzne)).join("\n"));
+  td.removeAttribute("data-opis-odwolanie");
   td.removeAttribute("data-opis-ref");
   return td;
 }
@@ -117,7 +118,7 @@ function klasyKolumny(k) {
 }
 
 /* Tekst komórki do kopiowania i CSV: napis, liczba, węzeł, tablica albo obiekt `{ tresc }`. */
-export function tekstKomorkiTabeli(v) {
+function tekstKomorkiTabeli(v) {
   if (v === null || v === undefined || v === false) return "";
   if (typeof v === "string" || typeof v === "number") return String(v);
   if (v instanceof Node) return (v.textContent || "").replace(/\s+/g, " ").trim();
@@ -161,9 +162,10 @@ export function tabela(o0) {
 }
 
 function tabelaZbudowana(o) {
-  const refKolumny = (k) => k.opisRef || "kolumny." + o.rejestr + "." + k.id;
+  // `odwolanieOpisu` kolumny do katalogu opisów; `opisRef` to dawna nazwa pola czytana do fali 3 (kolumny komponentów innych pakietów).
+  const refKolumny = (k) => k.odwolanieOpisu || k.opisRef || "kolumny." + o.rejestr + "." + k.id;
   const naglowek = h("thead", null, h("tr", { rola: "row", "aria-rowindex": "1" }, o.kolumny.map((k) => h("th", {
-    scope: "col", rola: "columnheader", klasa: klasyKolumny(k), tabindex: "-1", klucz: o.id + "|g|" + k.id, opisRef: refKolumny(k),
+    scope: "col", rola: "columnheader", klasa: klasyKolumny(k), tabindex: "-1", klucz: o.id + "|g|" + k.id, odwolanieOpisu: refKolumny(k),
   }, k.naglowek))));
   const przesuniecie = o.przesuniecie || 0;
   const cialo = h("tbody", null, o.wiersze.length
@@ -179,14 +181,14 @@ function tabelaZbudowana(o) {
       }
       return opisKomorki(h("td", {
         rola: "gridcell", klasa: klasyKolumny(k).concat(dodatkowe.klasa), tabindex: "-1", "data-etykieta": typeof k.naglowek === "string" ? k.naglowek : (k.etykieta || ""),
-        klucz: o.id + "|" + w.klucz + "|" + k.id, opis: dodatkowe.opis, opisRef: dodatkowe.opis ? null : refKolumny(k),
+        klucz: o.id + "|" + w.klucz + "|" + k.id, opis: dodatkowe.opis, odwolanieOpisu: dodatkowe.opis ? null : refKolumny(k),
       }, tresc === undefined || tresc === null ? brakDanych() : tresc));
     })))
     : h("tr", { rola: "row", klucz: o.id + "|pusty", klasa: "tabela-wiersz-pusty", "aria-rowindex": "2" },
       h("td", { rola: "gridcell", colspan: o.kolumny.length, tabindex: "-1", klucz: o.id + "|pusty|0" }, h("span", { klasa: "tabela-pusty-tresc" }, o.pusty || "Brak pozycji."))));
   return h("div", { klasa: "tabela-opakowanie", klucz: o.id + "|opakowanie" },
     h("table", {
-      id: o.id, klasa: "tabela", "data-siatka": "", rola: "grid", "aria-label": o.etykieta,
+      id: o.id, klasa: "tabela", "data-siatka": "", rola: "grid", etykieta: o.etykieta,
       "aria-rowcount": String((o.wszystkich === undefined ? o.wiersze.length : o.wszystkich) + 1),
     }, naglowek, cialo));
 }

@@ -3,19 +3,21 @@ import { STREFA_CZASOWA, app } from "./stale.js";
 /* ---------- Formatowanie ---------- */
 const formatyLiczb = {};
 
-function formatLiczby(miejsca) {
-  if (!formatyLiczb[miejsca]) {
-    formatyLiczb[miejsca] = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 0, maximumFractionDigits: miejsca });
+function formatLiczby(miejsca, stale) {
+  const klucz = miejsca + (stale ? "s" : "");
+  if (!formatyLiczb[klucz]) {
+    formatyLiczb[klucz] = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: stale ? miejsca : 0, maximumFractionDigits: miejsca });
   }
-  return formatyLiczb[miejsca];
+  return formatyLiczb[klucz];
 }
 
-export function liczba(x, miejsca) {
-  return Number.isFinite(x) ? formatLiczby(miejsca === undefined ? 1 : miejsca).format(x) : null;
+/* `stale` wymusza stałą liczbę miejsc po przecinku — w kolumnach liczbowych „12,5 %” obok „13 %” utrudnia porównywanie (A07-22). */
+export function liczba(x, miejsca, stale) {
+  return Number.isFinite(x) ? formatLiczby(miejsca === undefined ? 1 : miejsca, !!stale).format(x) : null;
 }
 
-export function procent(x, miejsca) {
-  const t = liczba(x, miejsca);
+export function procent(x, miejsca, stale) {
+  const t = liczba(x, miejsca, stale);
   return t === null ? null : t + "%";
 }
 
@@ -61,14 +63,23 @@ export function odniesienie() {
   return t === null ? Date.now() : t;
 }
 
+/* Dzień kalendarzowy obok danego (`przesuniecie` w dobach) liczony na dacie, nie w milisekundach: doby zmiany czasu mają 23 albo 25 godzin. */
+function dzienObok(dzienIso, przesuniecie) {
+  const [rok, miesiac, dzien] = dzienIso.split("-").map(Number);
+  return new Date(Date.UTC(rok, miesiac - 1, dzien + przesuniecie)).toISOString().slice(0, 10);
+}
+
 export function dataGodzina(iso, ref) {
   const t = ms(iso);
   if (t === null) return null;
+  // Strona z pliku bywa sprzed dni, więc „dziś” i „wczoraj” mają sens tylko przy połączeniu z usługą (D-38); inaczej data bezwzględna.
+  if (app.tryb !== "na-zywo") return fDataKrotka.format(t) + ", " + fCzas.format(t);
   const baza = ref === undefined ? odniesienie() : ref;
   const dzien = fDzien.format(t);
-  if (dzien === fDzien.format(baza)) return "dziś " + fCzas.format(t);
-  if (dzien === fDzien.format(baza - 86400000)) return "wczoraj " + fCzas.format(t);
-  if (dzien === fDzien.format(baza + 86400000)) return "jutro " + fCzas.format(t);
+  const dzisiaj = fDzien.format(baza);
+  if (dzien === dzisiaj) return "dziś " + fCzas.format(t);
+  if (dzien === dzienObok(dzisiaj, -1)) return "wczoraj " + fCzas.format(t);
+  if (dzien === dzienObok(dzisiaj, 1)) return "jutro " + fCzas.format(t);
   return fDataKrotka.format(t) + ", " + fCzas.format(t);
 }
 

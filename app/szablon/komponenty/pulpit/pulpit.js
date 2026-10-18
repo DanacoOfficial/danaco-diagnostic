@@ -60,7 +60,7 @@ function kafelekSerwera(nazwa) {
   }
   return h("a", {
     klasa: ["kafelek", "kafelek-serwera", w.poziom && "kafelek-" + w.poziom], href: adresSerwera(nazwa), klucz: "kafelek-serwera|" + nazwa,
-    "aria-label": "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
+    etykieta: "Serwer " + nazwa + ": " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz serwer.",
   },
     h("div", { klasa: "kafelek-gora" },
       h("div", null, h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), nazwa), h("p", { klasa: "k-maly" }, opisSystemu(st) || "Brak danych o systemie"))),
@@ -106,7 +106,7 @@ function ostatnieNaprawyPulpitu() {
   if (app.tryb !== "na-zywo") return null;
   const serwery = serweryOstatnichNapraw();
   const link = serwery.length === 1 ? { tekst: "Historia napraw", adres: adresObszaru(serwery[0], "naprawy") } : null;
-  return blok({ klucz: "ostatnie-naprawy", kicker: "Dziennik", tytul: "Ostatnie naprawy", link },
+  return blok({ klucz: "ostatnie-naprawy", nadtytul: "Dziennik", tytul: "Ostatnie naprawy", link },
     stanHistoriiNapraw() || [
       tabelaNapraw({ id: "tabela-ostatnie-naprawy", start: 0, zSerwerem: true, pusty: "W dzienniku nie ma jeszcze żadnych napraw." }),
       serwery.length > 1 ? h("p", { klasa: "historia-napraw-linki-pulpitu", klucz: "historia-napraw|linki" }, serwery.map((n) => linkStrzalka("Historia napraw " + n, adresObszaru(n, "naprawy"), "naprawy|" + n))) : null,
@@ -117,22 +117,22 @@ export function widokPulpit() {
   const nazwy = kolejnoscSerwerow();
   const werdykty = nazwy.map((n) => ({ n, w: werdykt(pobierz(app.stan, "serwery", n), stanSerweraPoNazwie(n)) }));
   const zle = werdykty.filter((x) => x.w.poziom !== "ok" && x.w.poziom !== "neutralna");
-  let lead;
-  if (!nazwy.length) lead = "Stan nie zawiera żadnego serwera.";
+  let wstep;
+  if (!nazwy.length) wstep = "Stan nie zawiera żadnego serwera.";
   else if (!zle.length) {
     const wylaczone = werdykty.filter((x) => x.w.poziom === "neutralna").map((x) => x.n);
     const aktywne = nazwy.length - wylaczone.length;
     const poczatek = aktywne === 1 ? "Serwer działa" : aktywne === 2 ? "Oba serwery działają" : "Wszystkie serwery działają";
-    lead = aktywne === 0 ? "Wszystkie serwery są wyłączone." : poczatek + " bez zastrzeżeń." + (wylaczone.length ? " Wyłączone: " + wylaczone.join(", ") + "." : "");
+    wstep = aktywne === 0 ? "Wszystkie serwery są wyłączone." : poczatek + " bez zastrzeżeń." + (wylaczone.length ? " Wyłączone: " + wylaczone.join(", ") + "." : "");
   }
-  else lead = zle.map((x) => (x.w.tekst === "Brak łączności" ? "Brak łączności z " + x.n + "." : x.n + " " + x.w.tekst.toLowerCase() + ": " + x.w.opis + ".")).join(" ");
+  else wstep = zle.map((x) => (x.w.tekst === "Brak łączności" ? "Brak łączności z " + x.n + "." : x.n + " " + x.w.tekst.toLowerCase() + ": " + x.w.opis + ".")).join(" ");
   const kryt = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "krytyczny"), 0);
   const ost = nazwy.reduce((a, n) => a + liczbaAlarmow(stanSerweraPoNazwie(n), "ostrzezenie"), 0);
   const { problemy, informacje } = problemyPulpitu();
   const serweryProblemow = [...new Set(problemy.map((x) => x.serwer).filter(Boolean))];
   const linkiAlarmow = problemy.length > 5 ? serweryProblemow.map((n) => ({ tekst: "Wszystkie alarmy " + n, adres: adresObszaru(n, "alarmy") })) : [];
   return {
-    tytul: null, kicker: "Danaco Group · Infrastruktura", h1: "Stan serwerów", lead, znakWodny: true,
+    tytul: null, nadtytul: "Danaco Group · Infrastruktura", h1: "Stan serwerów", wstep, znakWodny: true,
     akcjePasma: moznaZmieniacSerwery() ? [h("a", { klasa: "przycisk przycisk-obrys przycisk-maly", href: adresDodawaniaSerwera(), klucz: "dodaj-serwer" }, ikona("plus"), "Dodaj serwer")] : null,
     skrot: kartaSkrotu([
       ["Stan z", godzina(app.stan.wygenerowano, true)],
@@ -144,7 +144,7 @@ export function widokPulpit() {
     tresc: [
       h("div", { klasa: "kafelek-lista-serwerow", klucz: "kafelki-serwerow" }, nazwy.map(kafelekSerwera)),
       h("div", { klasa: "kafelek-lista-stron", klucz: "kafelki-stron" }, kafelekStron()),
-      blok({ klucz: "uwaga-pulpit", kicker: "Najważniejsze problemy", tytul: "Co wymaga uwagi", link: linkiAlarmow.length === 1 ? linkiAlarmow[0] : null },
+      blok({ klucz: "uwaga-pulpit", nadtytul: "Najważniejsze problemy", tytul: "Co wymaga uwagi", link: linkiAlarmow.length === 1 ? linkiAlarmow[0] : null },
         problemy.length
           ? [h("ul", { klasa: "alarmy", klucz: "problemy" }, problemy.slice(0, 5).map((x, i) => x.wezel(i))),
             linkiAlarmow.length > 1 ? h("p", { klasa: "alarmy-linki", klucz: "linki-alarmow" }, linkiAlarmow.map((l) => linkStrzalka(l.tekst, l.adres, "alarmy|" + l.tekst))) : null]

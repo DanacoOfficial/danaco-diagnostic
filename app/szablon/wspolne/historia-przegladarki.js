@@ -1,13 +1,19 @@
 import { app } from "./stale.js";
 import { liczbaLub } from "./formatowanie.js";
-import { ukryjDymek } from "../komponenty/dymek/dymek.js";
 import { adresObszaru, adresPulpitu, adresSerwera, adresStron, glebokosc, rozbierzAdres } from "./trasy.js";
-import { edycjaNiezapisana, zapytajOWyjscieZEdytora } from "../komponenty/edytor/edytor.js";
 import { rysujWidok } from "./rysowanie-widoku.js";
-import { zamknijPanel } from "../komponenty/panel-nawigacji/panel-nawigacji.js";
 
 /* ---------- Historia przeglądarki: przewinięcie, listy i filtry każdego wpisu (działa także z file://) ---------- */
 let ostatniAdresStrony = location.hash;
+
+/* Wywołania zwrotne komponentów rejestruje `uruchomienie.js` (moduł wspólny nie importuje komponentów, D.2):
+   `wstrzymanieZmianyAdresu(poprzednia, nowa)` zwraca funkcję `(cel) => …`, gdy zmiany adresu nie wolno dokończyć (np. niezapisany plik w edytorze),
+   a `przedNowymWidokiem()` zamyka to, co nie należy do nowego widoku (panel nawigacji, dymek). */
+const WYWOLANIA = { wstrzymanieZmianyAdresu: null, przedNowymWidokiem: null };
+
+export function ustawWywolaniaHistorii(wywolania) {
+  Object.assign(WYWOLANIA, wywolania);
+}
 
 export function zapamietajAdresStrony() {
   ostatniAdresStrony = location.hash;
@@ -44,11 +50,12 @@ export function poZmianieAdresu() {
   const st = stanHistorii();
   const poprzednia = app.trasa;
   const nowa = rozbierzAdres(location.hash);
-  if (edycjaNiezapisana() && !(nowa.widok === "edycja" && nowa.serwer === poprzednia.serwer && nowa.sciezka === poprzednia.sciezka)) {
-    // Przycisk „Wstecz”, panel stron albo zmiana adresu: adres wraca do edytora, a decyzję o zmianach podejmuje użytkownik.
+  const wstrzymanie = WYWOLANIA.wstrzymanieZmianyAdresu ? WYWOLANIA.wstrzymanieZmianyAdresu(poprzednia, nowa) : null;
+  if (wstrzymanie) {
+    // Przycisk „Wstecz”, panel stron albo zmiana adresu: adres wraca do poprzedniego widoku, a decyzję podejmuje właściciel (np. w oknie edytora).
     const cel = location.hash;
     history.replaceState(history.state, "", ostatniAdresStrony || "#");
-    zapytajOWyjscieZEdytora(cel, true);
+    wstrzymanie(cel);
     return;
   }
   ostatniAdresStrony = location.hash;
@@ -66,10 +73,13 @@ export function poZmianieAdresu() {
   }
   const roznica = glebokosc(nowa) - glebokosc(poprzednia);
   const kierunek = roznica > 0 ? "glebiej" : (roznica < 0 ? "wstecz" : "obok");
-  zamknijPanel(false);
+  if (WYWOLANIA.przedNowymWidokiem) WYWOLANIA.przedNowymWidokiem();
   app.ui.panelSerwer = null;
-  ukryjDymek();
   app.ui.obszaryRozwiniete = false;
+  // Listy starzeją się nawzajem: kosz po zmianach w eksploratorze, a lista katalogu po przywróceniu z kosza. Wejście do drugiego widoku wczytuje
+  // ją od nowa — raz, przy zmianie adresu (dawniej robił to router przy każdym rysowaniu, także co 5 s przy otwartym oknie kosza).
+  if (nowa.widok === "obszar" && nowa.obszar === "kosz") app.pliki.klucz = null;
+  else Object.assign(app.kosz, { klucz: null, komunikat: null, oproznianie: null });
   app.trasa = nowa;
   rysujWidok({ nowaStrona: true, kierunek, przewinDo, fokus: true });
 }

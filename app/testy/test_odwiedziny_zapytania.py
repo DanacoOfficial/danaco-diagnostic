@@ -1,5 +1,6 @@
 import unittest
 
+from danaco_diagnostic import odwiedziny_baza as baza_modul
 from danaco_diagnostic import odwiedziny_zapytania as q
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -90,6 +91,7 @@ class TestZapytan(PodstawaOdwiedzin):
         godzinowy = self.przeglad()["szereg"]
         self.assertEqual(godzinowy["krok"], "godzina")
         self.assertEqual(len(godzinowy["punkty"]), 24)
+        self.assertEqual([p["t"] for p in godzinowy["punkty"]], [f"{DZIEN} {g:02d}" for g in range(24)])
         self.assertEqual(sum(p["ludzie"]["wizyty"] for p in godzinowy["punkty"]), 4)
         self.assertEqual(sum(p["roboty"]["wizyty"] for p in godzinowy["punkty"]), 1)
         dzienny = self.przeglad(okres="7")["szereg"]
@@ -97,6 +99,13 @@ class TestZapytan(PodstawaOdwiedzin):
         self.assertEqual(dzienny["punkty"][-1]["t"], DZIEN)
         self.assertEqual(dzienny["punkty"][-1]["ludzie"], {"wizyty": 4, "odslony": 5})
         self.assertEqual(dzienny["punkty"][0]["ludzie"], {"wizyty": 0, "odslony": 0})
+
+    def test_polaczenie_odczytu_innego_procesu_ma_te_same_pragmy_co_baza(self) -> None:
+        polaczenie = baza_modul.polaczenie_odczytu(self.baza_wiz.sciezka)
+        self.addCleanup(polaczenie.close)
+        self.assertEqual(polaczenie.execute("PRAGMA temp_store").fetchone()[0], 2)
+        self.assertEqual(polaczenie.execute("PRAGMA cache_size").fetchone()[0], -16000)
+        self.assertEqual(q.nastepny_dzien(DZIEN), "2026-10-04")
 
     def test_grupy_i_wybrana_witryna(self) -> None:
         self.assertEqual(self.przeglad(grupa="uslugi")["ludzie"]["wizyty"], 1)

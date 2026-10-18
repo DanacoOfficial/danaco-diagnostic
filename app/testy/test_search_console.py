@@ -1,6 +1,8 @@
 import base64
+import importlib
 import json
 import os
+import sys
 import unittest
 import urllib.parse
 from typing import Any
@@ -253,6 +255,26 @@ class TestPobierania(PrzypadekZKatalogiem):
         wynik = sc.zestawienie(self.baza.polaczenie, {"od": "2026-09-24", "do": "2026-09-30"})
         self.assertEqual((wynik["wlasciwosci"], wynik["razem"], wynik["szereg"], wynik["listy"]), ([], None, [], {}))
 
+
+
+class TestBezBibliotekiCryptography(PodstawaKonta):
+    def test_modul_importuje_sie_bez_biblioteki_a_podpis_zglasza_czytelny_brak(self) -> None:
+        # `usluga` importuje `odwiedziny`, a ten Search Console: serwer bez biblioteki (i bez Search Console) musi wystartować (A06-04, D-12).
+        nazwa = "danaco_diagnostic.domeny.odwiedziny.search_console"
+        pakiet = sys.modules["danaco_diagnostic.domeny.odwiedziny"]
+        obecny = pakiet.search_console
+        brak = {m: None for m in ("cryptography", "cryptography.hazmat", "cryptography.hazmat.primitives", "cryptography.hazmat.primitives.asymmetric")}
+        try:
+            with mock.patch.dict(sys.modules, brak):
+                del sys.modules[nazwa]
+                swiezy = importlib.import_module(nazwa)
+                konto = swiezy.KontoUslugi(self.plik_klucza, self.transport, self.zegar)
+                with self.assertRaises(swiezy.BladSearchConsole) as kontekst:
+                    konto.zlozony_jwt(TERAZ)
+        finally:
+            pakiet.search_console = obecny
+        self.assertIn("python3-cryptography", str(kontekst.exception))
+        self.assertEqual(self.zadania, [], "bez podpisu nie ma żadnego żądania do Google")
 
 
 if __name__ == "__main__":

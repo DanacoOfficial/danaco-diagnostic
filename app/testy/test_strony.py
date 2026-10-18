@@ -6,7 +6,7 @@ from danaco_diagnostic.dziennik import dziennik
 from danaco_diagnostic.kontekst import iso
 from danaco_diagnostic.strony import MonitorStron
 from danaco_diagnostic.strony_cele import Cel
-from danaco_diagnostic.strony_sondy import Wynik
+from danaco_diagnostic.strony_sondy import WynikSondy
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
@@ -21,7 +21,7 @@ test.c.test {
 	respond 401
 }
 """
-DOBRY = Wynik(kod=200, czas_ms=80, certyfikat_dni=60, adres_ip="203.0.113.10")
+DOBRY = WynikSondy(kod=200, czas_ms=80, certyfikat_dni=60, adres_ip="203.0.113.10")
 
 
 class PustyResolwer:
@@ -33,22 +33,22 @@ class Scenariusz:
     """Zaprogramowane odpowiedzi sondy: host → kolejne wyniki (ostatni powtarzany); host bez wpisu odpowiada poprawnie."""
 
     def __init__(self) -> None:
-        self.wyniki: dict[str, list[Wynik]] = {}
+        self.wyniki: dict[str, list[WynikSondy]] = {}
         self.wywolania: list[str] = []
         self.wyjatek_dla: set[str] = set()
         self.blokada = threading.Lock()
 
-    def ustaw(self, host: str, *wyniki: Wynik) -> None:
+    def ustaw(self, host: str, *wyniki: WynikSondy) -> None:
         self.wyniki[host] = list(wyniki)
 
-    def __call__(self, cel: Cel, resolwer: Any, ust: Any, ehlo: str) -> Wynik:
+    def __call__(self, cel: Cel, resolwer: Any, ust: Any, ehlo: str) -> WynikSondy:
         with self.blokada:
             self.wywolania.append(cel.id)
             if cel.host in self.wyjatek_dla:
                 raise RuntimeError("awaria sondy")
             kolejka = self.wyniki.get(cel.host)
             if not kolejka:
-                return Wynik(kod=cel.kody[0], czas_ms=80, certyfikat_dni=60, adres_ip="203.0.113.10")
+                return WynikSondy(kod=cel.kody[0], czas_ms=80, certyfikat_dni=60, adres_ip="203.0.113.10")
             return kolejka.pop(0) if len(kolejka) > 1 else kolejka[0]
 
 
@@ -113,7 +113,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertFalse(self.monitor.sekcja()["dostepne"])
 
     def test_pierwsza_nieudana_proba_jest_powtorzona_a_alarm_dopiero_po_potwierdzeniu(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         sekcja = self.cykl()
         self.assertEqual(self.scenariusz.wywolania.count("https:a.test"), 2)
         wynik = self.wynik(sekcja, "https:a.test")
@@ -129,13 +129,13 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertIn("danaco-nexus", alarm["rada"])
 
     def test_chwilowy_blad_ktory_ustapil_w_powtorce_nie_liczy_sie_jako_awaria(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="polaczenie-zerwane"), DOBRY)
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="polaczenie-zerwane"), DOBRY)
         sekcja = self.cykl()
         wynik = self.wynik(sekcja, "https:a.test")
         self.assertEqual((wynik["stan"], wynik["nieudane_z_rzedu"], wynik["dostepnosc"]["h24"]), ("ok", 0, 100.0))
 
     def test_alarm_znika_po_powrocie_a_przerwa_trafia_do_historii_z_czasem_trwania(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         self.cykl(3)
         self.assertEqual(len(self.monitor.sekcja()["alarmy"]), 1)
         poczatek = self.zegar.teraz
@@ -151,14 +151,14 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertLess(wynik["dostepnosc"]["h24"], 100.0)
 
     def test_sprawdzenia_ktorych_nie_dalo_sie_wykonac_nie_zmieniaja_stanu(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="dns-blad"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="dns-blad"))
         sekcja = self.cykl(3)
         wynik = self.wynik(sekcja, "https:a.test")
         self.assertEqual((wynik["stan"], wynik["potwierdzony"], wynik["dostepnosc"]["h24"]), ("nieznany", "nieznany", None))
         self.assertEqual(sekcja["alarmy"], [])
 
     def test_uwaga_wymaga_trzech_kolejnych_cykli_i_nie_jest_awaria(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(kod=200, czas_ms=80, certyfikat_dni=5))
+        self.scenariusz.ustaw("a.test", WynikSondy(kod=200, czas_ms=80, certyfikat_dni=5))
         sekcja = self.cykl(2)
         self.assertEqual(sekcja["alarmy"], [])
         sekcja = self.cykl()
@@ -169,7 +169,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertEqual(self.wynik(sekcja, "https:a.test")["dostepnosc"]["h24"], 100.0)
 
     def test_cele_testowe_daja_alarmy_tylko_na_poziomie_informacji(self) -> None:
-        self.scenariusz.ustaw("test.c.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("test.c.test", WynikSondy(blad="odmowa"))
         sekcja = self.cykl(2)
         self.assertEqual([(a["poziom"], a["cel"]) for a in sekcja["alarmy"]], [("informacja", "https:test.c.test")])
 
@@ -184,7 +184,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
 
     def test_wiele_awarii_jednego_serwera_to_jeden_alarm_zbiorczy(self) -> None:
         for host in ("a.test", "b.test", "test.c.test"):
-            self.scenariusz.ustaw(host, Wynik(blad="limit-czasu"))
+            self.scenariusz.ustaw(host, WynikSondy(blad="limit-czasu"))
         self.ust = self.ustawienia(prog_skupienia=2, grupy={"testowe": [], "poczta": []})
         self.monitor = self.nowy_monitor()
         sekcja = self.cykl(2)
@@ -194,7 +194,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertEqual(alarm["tekst"], "Nie działają strony i usługi serwera danaco-nexus (3): a.test, b.test, test.c.test.")
 
     def test_historia_przechodzi_przez_restart_uslugi(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         self.cykl(2)
         self.monitor = self.nowy_monitor()
         sekcja = self.cykl()
@@ -205,7 +205,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         self.assertEqual(sekcja["alarmy"][0]["od"], przerwy[0]["od"])
 
     def test_szereg_czasow_odpowiedzi_i_dostepnosc_sa_w_szczegolach_a_sekcja_ich_nie_niesie(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(kod=200, czas_ms=100), Wynik(kod=200, czas_ms=300), Wynik(blad="odmowa"), Wynik(blad="odmowa"), Wynik(blad="odmowa"), DOBRY)
+        self.scenariusz.ustaw("a.test", WynikSondy(kod=200, czas_ms=100), WynikSondy(kod=200, czas_ms=300), WynikSondy(blad="odmowa"), WynikSondy(blad="odmowa"), WynikSondy(blad="odmowa"), DOBRY)
         sekcja = self.cykl(4)
         wynik = self.wynik(sekcja, "https:a.test")
         self.assertEqual(self.szczegoly("https:a.test")["szereg"], [100, 300, None, 80])
@@ -222,7 +222,7 @@ class TestCykluSprawdzania(PrzypadekMonitora):
         zapis = plik.stat().st_mtime_ns
         self.cykl(2)
         self.assertEqual(plik.stat().st_mtime_ns, zapis)
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         self.cykl(2)
         zapisane = json.loads(plik.read_text(encoding="utf-8"))["cele"]["lokalnie|https:a.test"]
         self.assertEqual(zapisane["przerwy"][0]["do"], None)
@@ -250,7 +250,7 @@ class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
 
     def test_alarm_o_celu_drugiego_serwera_powstaje_z_wyniku_z_zewnatrz(self) -> None:
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada(self.cele_sasiada(), []), self.zegar.teraz)
-        self.scenariusz.ustaw("x.test", Wynik(blad="limit-czasu"))
+        self.scenariusz.ustaw("x.test", WynikSondy(blad="limit-czasu"))
         sekcja = self.cykl(2)
         alarm = sekcja["alarmy"][0]
         self.assertEqual((alarm["poziom"], alarm["cel"]), ("krytyczny", "https:x.test"))
@@ -258,7 +258,7 @@ class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
         self.assertIn("danaco-server", alarm["rada"])
 
     def test_wlasny_cel_nie_daje_alarmu_gdy_drugi_serwer_widzi_go_z_zewnatrz(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test", "https:b.test", "https:test.c.test"]), self.zegar.teraz)
         sekcja = self.cykl(3)
         self.assertEqual(sekcja["alarmy"], [])
@@ -285,14 +285,14 @@ class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
         self.assertIn("lokalnie|https:a.test", self.monitor._historia._cele)
 
     def test_wlasny_cel_daje_alarm_gdy_wyniki_drugiego_serwera_sa_nieswieze_albo_ich_brak(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test"], zmierzono=self.zegar.teraz - 3600), self.zegar.teraz - 3600)
         sekcja = self.cykl(3)
         self.assertEqual([a["cel"] for a in sekcja["alarmy"]], ["https:a.test"])
         self.assertIn("z tego samego serwera", sekcja["alarmy"][0]["tekst"])
 
     def test_wlasny_cel_daje_alarm_gdy_stan_sasiada_jest_swiezy_ale_jego_pomiar_stary(self) -> None:
-        self.scenariusz.ustaw("a.test", Wynik(blad="odmowa"))
+        self.scenariusz.ustaw("a.test", WynikSondy(blad="odmowa"))
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada([], ["https:a.test"], zmierzono=self.zegar.teraz - 3600), self.zegar.teraz + 360)
         sekcja = self.cykl(3)
         self.assertEqual([a["cel"] for a in sekcja["alarmy"]], ["https:a.test"])
@@ -319,7 +319,7 @@ class TestKrzyzowegoSprawdzania(PrzypadekMonitora):
         ]
         self.sasiedzi["danaco-server"] = (self.sekcja_sasiada(cele, []), self.zegar.teraz)
         for c in cele:
-            self.scenariusz.ustaw(c.host, Wynik(blad="limit-czasu"))
+            self.scenariusz.ustaw(c.host, WynikSondy(blad="limit-czasu"))
         sekcja = self.cykl(2)
         zbiorcze = [a for a in sekcja["alarmy"] if a["cel"] == "danaco-server"]
         self.assertEqual(len(zbiorcze), 1)

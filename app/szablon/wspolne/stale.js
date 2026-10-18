@@ -64,16 +64,27 @@ export const app = {
   kopie: { serwer: null, stan: null, blad: null, trwa: false, pobrano: 0, zajete: null, komunikat: null },
   poczta: nowaPoczta(),
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
-  serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
+  serwery: { formularz: { konto: "danaco-official" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   odwiedziny: { zasoby: new Map(), ostatnie: {}, eksport: { trwa: false, wynik: "", blad: "" } },
   petla: null,
+  // Skąd pochodzi `stan` („plik” osadzony w stronie albo „usluga”), który serwer odpowiada na `adres`, czy trwa obieg odświeżania (`komunikacja.js`).
+  zrodloStanu: "plik",
+  serwerUslugi: null,
+  cyklTrwa: false,
 };
 
+/* Strona połączona z usługą (sesja, tryb na żywo, znany adres): jeden predykat zamiast kopii w komponentach (komponenty przełączają się w fali 3).
+   Stała strzałkowa, nie `function`: komponent `zakladka-config` ma do fali 3 własną funkcję o tej nazwie, a składanie strony pilnuje jednej kopii każdej funkcji. */
+export const polaczonyZUsluga = () => app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
+
 export function nowaPoczta() {
+  const cloudflare = { dane: null, blad: null, trwa: false, pobrano: false, formularz: null, zajete: null, komunikat: null, usuwanie: null };
   return {
     dane: null, blad: null, trwa: false, pobrano: false, szukaj: "", formularz: null, numerFormularza: 0, zajete: null, komunikat: null, haslo: null, usuwanie: null,
     dns: {},
-    cf: { dane: null, blad: null, trwa: false, pobrano: false, formularz: null, zajete: null, komunikat: null, usuwanie: null },
+    cloudflare,
+    // Dawna nazwa klucza `cf` (ten sam obiekt) zostaje do fali 3, bo czyta ją `komponenty/poczta/poczta.js`.
+    cf: cloudflare,
     skrzynka: { konto: null, foldery: null, bladFolderow: null, trwaFolderow: false, kluczListy: null, lista: null, bladListy: null, trwaListy: false, kluczWiadomosci: null, wiadomosc: null,
       bladWiadomosci: null, trwaWiadomosci: false, szukaj: "", jakoTekst: false },
   };

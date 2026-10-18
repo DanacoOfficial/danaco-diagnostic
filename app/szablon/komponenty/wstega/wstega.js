@@ -27,23 +27,23 @@ export function wstega(punkty, nazwaSerwera, klucz, mala) {
   for (let i = 0; i < ile; i += 1) {
     const p = i >= przesuniecie ? ostatnie[i - przesuniecie] : null;
     if (!p) {
-      prostokaty.push(s("rect", { class: "wstega-s-brak", x: i * 2, y: 22, width: 1.6, height: 2 }));
+      prostokaty.push(s("rect", { klasa: "wstega-s-brak", x: i * 2, y: 22, width: 1.6, height: 2 }));
       continue;
     }
     const cpu = zakres(liczbaLub(p.cpu_proc, 0), 0, 100);
     const wys = Math.max(2, (cpu / 100) * 24);
     const poziom = gorszy(gorszy(stopien(p.psi_cpu, pr.psi_cpu_some10), stopien(p.psi_pamiec, pr.psi_pamiec_full10)), stopien(p.psi_io, pr.psi_io_full10)) || "ok";
     prostokaty.push(s("rect", {
-      class: "wstega-s-" + poziom + (wybrana === i - przesuniecie ? " wstega-wybrana" : ""), x: i * 2, y: (24 - wys).toFixed(2), width: 1.6, height: wys.toFixed(2),
+      klasa: "wstega-s-" + poziom + (wybrana === i - przesuniecie ? " wstega-wybrana" : ""), x: i * 2, y: (24 - wys).toFixed(2), width: 1.6, height: wys.toFixed(2),
       "data-minuta": i - przesuniecie, "data-opis": opisMinuty(p, poziom),
     }));
   }
   if (mala) {
-    return s("svg", { class: "wstega wstega-mala", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "img", "aria-label": "Ostatnia godzina serwera " + nazwaSerwera + ": " + ilosc(ostatnie.length, "minuta", "minuty", "minut") + " danych" }, prostokaty);
+    return s("svg", { klasa: "wstega wstega-mala", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "img", etykieta: "Ostatnia godzina serwera " + nazwaSerwera + ": " + ilosc(ostatnie.length, "minuta", "minuty", "minut") + " danych" }, prostokaty);
   }
   return s("svg", {
-    class: "wstega", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "group", tabindex: "0", "data-wstega": "",
-    "aria-label": "Ostatnia godzina serwera " + nazwaSerwera + ", " + ilosc(ostatnie.length, "minuta", "minuty", "minut") + " danych. Strzałki przeglądają minuty.",
+    klasa: "wstega", viewBox: "0 0 120 24", preserveAspectRatio: "none", rola: "group", tabindex: "0", "data-wstega": "",
+    etykieta: "Ostatnia godzina serwera " + nazwaSerwera + ", " + ilosc(ostatnie.length, "minuta", "minuty", "minut") + " danych. Strzałki przeglądają minuty.",
     "data-opis": OPISY.karta.ostatniaGodzina, "data-klucz": klucz,
   }, prostokaty);
 }

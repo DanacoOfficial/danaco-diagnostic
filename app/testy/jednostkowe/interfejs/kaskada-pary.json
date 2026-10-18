@@ -1,0 +1,203 @@
+{
+ "opis": "Pary klas na jednym elemencie z regułami jednoklasowymi w różnych arkuszach, które ustawiają tę samą właściwość inaczej; o wyniku decyduje kolejność arkuszy w index.html. Lista zamierzonych par (A07-02): nowa para = czerwony test_kaskada_klas; rozstrzygnięcie regułą o obu klasach (np. .dziennik-zadania.blok-polecenia) usuwa parę z listy.",
+ "pary": [
+  {
+   "klasy": [
+    "asystent-ikona",
+    "przycisk-ikona"
+   ],
+   "arkusze": [
+    "komponenty/asystent/asystent.css",
+    "komponenty/przycisk/przycisk.css"
+   ],
+   "wlasciwosci": [
+    "height",
+    "width"
+   ],
+   "wygrywa": "komponenty/asystent/asystent.css",
+   "przyklad": "komponenty/ustawienia-asystenta/ustawienia-asystenta.js"
+  },
+  {
+   "klasy": [
+    "blok",
+    "poczta-formularz"
+   ],
+   "arkusze": [
+    "komponenty/blok/blok.css",
+    "komponenty/poczta/poczta.css"
+   ],
+   "wlasciwosci": [
+    "gap"
+   ],
+   "wygrywa": "komponenty/poczta/poczta.css",
+   "przyklad": "komponenty/poczta/poczta.js"
+  },
+  {
+   "klasy": [
+    "config-dostepy-pole",
+    "pole"
+   ],
+   "arkusze": [
+    "komponenty/config-dostepy/config-dostepy.css",
+    "komponenty/pole/pole.css"
+   ],
+   "wlasciwosci": [
+    "gap"
+   ],
+   "wygrywa": "komponenty/config-dostepy/config-dostepy.css",
+   "przyklad": "komponenty/config-dostepy/config-dostepy.js"
+  },
+  {
+   "klasy": [
+    "dyski-pomiar-nawigacja",
+    "przycisk-grupa"
+   ],
+   "arkusze": [
+    "komponenty/dyski/dyski.css",
+    "komponenty/przycisk/przycisk.css"
+   ],
+   "wlasciwosci": [
+    "justify-content"
+   ],
+   "wygrywa": "komponenty/dyski/dyski.css",
+   "przyklad": "komponenty/dyski/dyski.js"
+  },
+  {
+   "klasy": [
+    "dzienniki-formularz",
+    "formularz-zarzadzania"
+   ],
+   "arkusze": [
+    "komponenty/dzienniki/dzienniki.css",
+    "komponenty/formularz-zarzadzania/formularz-zarzadzania.css"
+   ],
+   "wlasciwosci": [
+    "grid-template-columns"
+   ],
+   "wygrywa": "komponenty/dzienniki/dzienniki.css",
+   "przyklad": "komponenty/dzienniki/dzienniki.js"
+  },
+  {
+   "klasy": [
+    "filtry-szukaj",
+    "pole-szukaj-opakowanie"
+   ],
+   "arkusze": [
+    "komponenty/filtry/filtry.css",
+    "komponenty/pole/pole.css"
+   ],
+   "wlasciwosci": [
+    "flex",
+    "min-width"
+   ],
+   "wygrywa": "komponenty/filtry/filtry.css",
+   "przyklad": "komponenty/filtry/filtry.js"
+  },
+  {
+   "klasy": [
+    "k-etykieta",
+    "naglowek-strony-skrot-tytul"
+   ],
+   "arkusze": [
+    "komponenty/naglowek-strony/naglowek-strony.css",
+    "style/podstawa.css"
+   ],
+   "wlasciwosci": [
+    "color"
+   ],
+   "wygrywa": "komponenty/naglowek-strony/naglowek-strony.css",
+   "przyklad": "komponenty/naglowek-strony/naglowek-strony.js"
+  },
+  {
+   "klasy": [
+    "naglowek-wnetrze",
+    "opakowanie"
+   ],
+   "arkusze": [
+    "komponenty/naglowek/naglowek.css",
+    "style/uklad.css"
+   ],
+   "wlasciwosci": [
+    "padding-inline"
+   ],
+   "wygrywa": "komponenty/naglowek/naglowek.css",
+   "przyklad": "komponenty/naglowek/naglowek.html"
+  },
+  {
+   "klasy": [
+    "okno",
+    "ustawienia-asystenta-okno"
+   ],
+   "arkusze": [
+    "komponenty/okno/okno.css",
+    "komponenty/ustawienia-asystenta/ustawienia-asystenta.css"
+   ],
+   "wlasciwosci": [
+    "width"
+   ],
+   "wygrywa": "komponenty/ustawienia-asystenta/ustawienia-asystenta.css",
+   "przyklad": "index.html"
+  },
+  {
+   "klasy": [
+    "okno",
+    "wlasciwosci-okno"
+   ],
+   "arkusze": [
+    "komponenty/okno/okno.css",
+    "komponenty/wlasciwosci/wlasciwosci.css"
+   ],
+   "wlasciwosci": [
+    "width"
+   ],
+   "wygrywa": "komponenty/wlasciwosci/wlasciwosci.css",
+   "przyklad": "index.html"
+  },
+  {
+   "klasy": [
+    "okno-fakty",
+    "wlasciwosci-fakty"
+   ],
+   "arkusze": [
+    "komponenty/okno/okno.css",
+    "komponenty/wlasciwosci/wlasciwosci.css"
+   ],
+   "wlasciwosci": [
+    "gap",
+    "grid-template-columns"
+   ],
+   "wygrywa": "komponenty/wlasciwosci/wlasciwosci.css",
+   "przyklad": "komponenty/wlasciwosci/wlasciwosci.js"
+  },
+  {
+   "klasy": [
+    "opakowanie",
+    "panel-nawigacji-wnetrze"
+   ],
+   "arkusze": [
+    "komponenty/panel-nawigacji/panel-nawigacji.css",
+    "style/uklad.css"
+   ],
+   "wlasciwosci": [
+    "padding-inline"
+   ],
+   "wygrywa": "komponenty/panel-nawigacji/panel-nawigacji.css",
+   "przyklad": "komponenty/panel-nawigacji/panel-nawigacji.js"
+  },
+  {
+   "klasy": [
+    "poczta-haslo-jednorazowe",
+    "pole-plikow"
+   ],
+   "arkusze": [
+    "komponenty/poczta/poczta.css",
+    "komponenty/pole/pole.css"
+   ],
+   "wlasciwosci": [
+    "min-width"
+   ],
+   "wygrywa": "komponenty/poczta/poczta.css",
+   "przyklad": "komponenty/poczta/poczta.js"
+  }
+ ]
+}

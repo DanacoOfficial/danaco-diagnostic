@@ -39,7 +39,7 @@ import { cyklTeraz } from "../../wspolne/komunikacja.js";
 import { asystDostepny } from "../asystent/asystent.js";
 import { ustawieniaAsystentaOtworz } from "../ustawienia-asystenta/ustawienia-asystenta.js";
 
-/* ---------- Nawigacja główna, panel ze wszystkimi stronami, stopka ---------- */
+/* ---------- Nawigacja główna: tematy w pasku nagłówka i model panelu ze wszystkimi stronami ---------- */
 const TEMATY_NAWIGACJI = [
   { id: "pulpit", tekst: "Pulpit", opis: "Stan wszystkich serwerów." },
   { id: "serwery", tekst: "Serwery" },
@@ -95,7 +95,7 @@ export function modelNawigacji() {
   model.pulpit = {
     adres: adresPulpitu(), znacznik: null,
     pozycje: [
-      poz("Wydania", "Wydanie, cofnięcie i push.", adresWydan(), t.widok === "wydania"),
+      poz("Wydania", "Wydanie, cofnięcie i wysłanie do GitHuba.", adresWydan(), t.widok === "wydania"),
       poz("Koszty", "Konta modelu i limity.", adresKosztow(), t.widok === "koszty" || t.widok === "konta-modelu"),
       poz("Zlecenia", "Agenci w tle i zespoły.", adresZlecen(), t.widok === "zlecenia"),
     ],

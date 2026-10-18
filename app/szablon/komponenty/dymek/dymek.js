@@ -17,9 +17,9 @@ export function opisZRejestru(ref) {
 }
 
 function opisZElementu(el) {
-  const w = el && el.closest ? el.closest("[data-opis],[data-opis-ref]") : null;
+  const w = el && el.closest ? el.closest("[data-opis],[data-opis-odwolanie]") : null;
   if (!w) return null;
-  const tekst = w.hasAttribute("data-opis") ? w.getAttribute("data-opis") : opisZRejestru(w.getAttribute("data-opis-ref"));
+  const tekst = w.hasAttribute("data-opis") ? w.getAttribute("data-opis") : opisZRejestru(w.getAttribute("data-opis-odwolanie"));
   return tekst ? { el: w, tekst } : null;
 }
 

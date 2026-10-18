@@ -75,7 +75,7 @@ export function rysujWidok(o) {
   rysujNawigacje();
   const t = app.trasa || rozbierzAdres(location.hash);
   app.trasa = t;
-  const w = bezpiecznie("widok", () => zbudujWidok(t), Object.assign(widokBrak(t), { h1: "Nie udało się pokazać tej strony", lead: "Odśwież stronę. Jeśli problem wraca, zgłoś go administratorowi." }));
+  const w = bezpiecznie("widok", () => zbudujWidok(t), Object.assign(widokBrak(t), { h1: "Nie udało się pokazać tej strony", wstep: "Odśwież stronę. Jeśli problem wraca, sprawdź dziennik usługi." }));
   const kontener = id("widok");
   const klucz = t.klucz + (app.stan ? "" : "|bez-stanu|" + app.tryb);
   const wezly = zlozWidok(w);

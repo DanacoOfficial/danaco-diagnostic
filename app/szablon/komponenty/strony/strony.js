@@ -34,7 +34,7 @@ import { KOMUNIKATY_BLEDOW } from "../okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
 import { zadanieJson } from "../../wspolne/komunikacja.js";
 
-/* ---------- Strony i usługi firmy (sprawdzane z zewnątrz przez oba serwery) ---------- */
+/* ---------- Strony i usługi firmy (sprawdzane z zewnątrz przez serwery Danaco) ---------- */
 const GRUPY_STRON = [
   { id: "witryny", tytul: "Witryny" },
   { id: "uslugi", tytul: "Usługi dla klientów" },
@@ -69,7 +69,7 @@ function sekcjeStron() {
   return wynik;
 }
 
-/* Cele ze wszystkich sekcji; wynik „z zewnątrz” (sprawdzenie przez drugi serwer) jest główny, a gdy go nie ma albo jest nieświeży — własne. */
+/* Cele ze wszystkich sekcji; wynik „z zewnątrz” (sprawdzenie przez inny serwer Danaco) jest główny, a gdy go nie ma albo jest nieświeży — własne. */
 export function celeStron() {
   const mapa = new Map();
   for (const { serwer, sekcja, nieaktualna } of sekcjeStron()) {
@@ -165,11 +165,11 @@ export function kafelekStron() {
   const w = werdyktStron(lista);
   return h("a", {
     klasa: ["kafelek", "kafelek-stron", w.poziom === "neutralna" ? null : "kafelek-" + w.poziom], href: adresStron(), klucz: "kafelek-stron",
-    "aria-label": "Strony i usługi: " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz listę.",
+    etykieta: "Strony i usługi: " + w.tekst + (w.opis ? ", " + w.opis : "") + ". Otwórz listę.",
   },
     h("div", { klasa: "kafelek-gora" }, h("div", null,
       h("h2", { klasa: "k-tytul-karty kafelek-nazwa-serwera" }, ikona("serwer"), "Strony i usługi"),
-      h("p", { klasa: "k-maly" }, "Sprawdzane z zewnątrz przez oba serwery"))),
+      h("p", { klasa: "k-maly" }, "Sprawdzane z zewnątrz przez serwery Danaco"))),
     h("div", null, h("p", { klasa: ["kafelek-werdykt", "tekst-" + w.poziom] }, ikona(w.poziom === "neutralna" ? "neutralna" : w.poziom), w.tekst), h("p", { klasa: "k-maly" }, w.opis)),
     h("div", { klasa: "kafelek-stopka" }, h("span", { klasa: "kafelek-link-tekst" }, "Otwórz listę"), ikona("szewron-podwojny", "szewron kafelek-szewron")));
 }
@@ -234,14 +234,14 @@ export function widokStrony() {
   const okruszki = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Strony i usługi" }];
   const sekcje = sekcjeStron();
   const ostatni = sekcje.map((x) => ms(x.sekcja.zmierzono)).filter((t) => t !== null).sort((a, b) => b - a)[0];
-  let lead;
-  if (!lista.length) lead = "Brak danych o stronach i usługach. Sprawdzanie jest wyłączone albo pierwsze sprawdzenie jeszcze trwa.";
-  else if (w.poziom === "ok") lead = "Wszystkie strony i usługi firmy działają bez zastrzeżeń.";
-  else if (w.poziom === "krytyczne") lead = "Nie działa: " + sum.niedziala.map((e) => e.cel.nazwa).join(", ") + ".";
-  else lead = "Działają, ale wymagają uwagi: " + sum.uwaga.map((e) => e.cel.nazwa).join(", ") + ".";
+  let wstep;
+  if (!lista.length) wstep = "Brak danych o stronach i usługach. Sprawdzanie jest wyłączone albo pierwsze sprawdzenie jeszcze trwa.";
+  else if (w.poziom === "ok") wstep = "Wszystkie strony i usługi firmy działają bez zastrzeżeń.";
+  else if (w.poziom === "krytyczne") wstep = "Nie działa: " + sum.niedziala.map((e) => e.cel.nazwa).join(", ") + ".";
+  else wstep = "Działają, ale wymagają uwagi: " + sum.uwaga.map((e) => e.cel.nazwa).join(", ") + ".";
   const ostrzezenia = ostrzezeniaStron();
   return {
-    tytul: "Strony i usługi", okruszki, kicker: "Danaco Group · Infrastruktura", h1: "Strony i usługi", lead, znakWodny: true,
+    tytul: "Strony i usługi", okruszki, nadtytul: "Danaco Group · Infrastruktura", h1: "Strony i usługi", wstep, znakWodny: true,
     skrot: lista.length ? kartaSkrotu([
       ["Sprawdzono", ostatni === undefined ? null : godzina(new Date(ostatni).toISOString(), true)],
       ["Pozycji", String(sum.razem)],
@@ -288,20 +288,20 @@ export function widokCelStrony(t) {
   const okruszki = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Strony i usługi", adres: adresStron() }, { tekst: e ? e.cel.nazwa : "Nie ma takiej pozycji" }];
   if (!e) {
     return {
-      tytul: "Nie ma takiej pozycji", okruszki, kicker: "Błąd adresu", h1: "Nie ma takiej pozycji", lead: "Ta strona ani usługa nie jest już sprawdzana. Mogła zniknąć z konfiguracji serwera.",
+      tytul: "Nie ma takiej pozycji", okruszki, nadtytul: "Błąd adresu", h1: "Nie ma takiej pozycji", wstep: "Ta strona ani usługa nie jest już sprawdzana. Mogła zniknąć z konfiguracji serwera.",
       akcjePasma: [linkStrzalka("Strony i usługi", adresStron())], tresc: [],
     };
   }
   const c = e.cel;
   const w = e.glowny;
   const [poziom, tekst] = stanCeluStrony(e);
-  let lead;
-  if (!w) lead = "Nie ma jeszcze wyniku sprawdzenia.";
-  else if (e.stan === "ok") lead = "Działa" + (Number.isFinite(w.czas_ms) ? ": odpowiada w " + liczba(w.czas_ms, 0) + " ms." : ".");
-  else if (e.stan === "blad") lead = zKropka("Nie odpowiada od " + (wiekOd(w.od) || "chwili"));
-  else if (e.stan === "uwaga") lead = "Działa, ale wymaga uwagi.";
-  else lead = "Nie udało się sprawdzić.";
-  if (e.nieaktualny) lead += " Wynik jest nieaktualny: serwer, który sprawdza, nie odpowiada.";
+  let wstep;
+  if (!w) wstep = "Nie ma jeszcze wyniku sprawdzenia.";
+  else if (e.stan === "ok") wstep = "Działa" + (Number.isFinite(w.czas_ms) ? ": odpowiada w " + liczba(w.czas_ms, 0) + " ms." : ".");
+  else if (e.stan === "blad") wstep = zKropka("Nie odpowiada od " + (wiekOd(w.od) || "chwili"));
+  else if (e.stan === "uwaga") wstep = "Działa, ale wymaga uwagi.";
+  else wstep = "Nie udało się sprawdzić.";
+  if (e.nieaktualny) wstep += " Wynik jest nieaktualny: serwer, który sprawdza, nie odpowiada.";
   const dostepnosc = w && w.dostepnosc && typeof w.dostepnosc === "object" ? w.dostepnosc : {};
   const sz = szczegolyWyniku(e.id, w);
   const szereg = sz ? tablica(sz.szereg) : [];
@@ -331,7 +331,7 @@ export function widokCelStrony(t) {
   });
   const przerwy = e.wyniki.flatMap((x) => tablica((szczegolyWyniku(e.id, x) || {}).przerwy).map((p) => ({ p, x }))).sort((a, b) => String(b.p.od).localeCompare(String(a.p.od)));
   return {
-    tytul: c.nazwa, okruszki, kicker: rodzajCelu(c) + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, h1Dlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), lead,
+    tytul: c.nazwa, okruszki, nadtytul: rodzajCelu(c) + " · " + tekstLub(c.serwer, "—"), h1: c.nazwa, tytulDlugi: c.nazwa.length > 28, plakietka: plakietka(poziom, tekst), wstep,
     akcjePasma: [c.typ === "https" && c.rodzaj !== "domena" ? h("a", { klasa: "przycisk tabela-przycisk przycisk-obrys przycisk-maly", href: "https://" + c.host + (c.sciezka || "/"), target: "_blank", rel: "noopener noreferrer", klucz: "otworz-strone" }, "Otwórz stronę") : null, witrynyLinkiPrzyciskTeraz(e), ...witrynyLinkiPrzejsciaCelu(c), linkStrzalka("Strony i usługi", adresStron())].filter(Boolean),
     skrot: kartaSkrotu([
       ["Oczekiwany stan", opisOczekiwania(c)], ["Serwer", c.serwer], ["Adres", c.typ === "poczta" ? c.host + ":" + c.port : c.host],

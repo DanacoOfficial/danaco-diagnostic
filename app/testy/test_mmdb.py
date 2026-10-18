@@ -1,3 +1,4 @@
+import errno
 import gzip
 import http.server
 import json
@@ -14,7 +15,7 @@ from unittest import mock
 
 from danaco_diagnostic import geolokalizacja
 from danaco_diagnostic.geolokalizacja import AktualizacjaGeolokalizacji, BladPobierania, Geolokalizacja, miesiac, pobierz_baze, poprzedni_miesiac
-from danaco_diagnostic.mmdb import BazaMmdb, BladBazy
+from danaco_diagnostic.mmdb import BazaMmdb, BladBazy, Dekoder
 
 from . import mmdb_probny
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem
@@ -72,6 +73,12 @@ class TestCzytnikaMmdb(PrzypadekZKatalogiem):
             self.assertIsNone(baza.szukaj("2001::1"))
         finally:
             baza.zamknij()
+
+    def test_klucz_mapy_inny_niz_tekst_to_blad_bazy_a_nie_wyjatek_typu(self) -> None:
+        # Mapa (0xE0) albo tablica (0x00 0x04) jako klucz mapy: dawniej `TypeError: unhashable type` wychodził poza `BladBazy`.
+        for bajty in (bytes([0xE1, 0xE0, 0xA0]), bytes([0xE1, 0x00, 0x04, 0xA0])):
+            with self.subTest(bajty=bajty.hex()), self.assertRaises(BladBazy):
+                Dekoder(bajty, 0).dekoduj(0)
 
     def test_uszkodzone_pliki_sa_odrzucane(self) -> None:
         pusty = self.katalog / "pusty.mmdb"
@@ -254,6 +261,45 @@ class TestAktualizacjiGeolokalizacji(PrzypadekZKatalogiem):
         self.zegar.przesun(40 * 86400)
         self.assertFalse(aktualizacja.aktualizuj())
         self.assertEqual((self.katalog_geo / "dbip-city-lite.mmdb").read_bytes(), przed)
+        self.assertEqual(sorted(p.name for p in self.katalog_geo.iterdir()), ["dbip-asn-lite.mmdb", "dbip-city-lite.mmdb", "geo-stan.json"])
+
+    def test_nieprzewidziany_blad_sprawdzania_pobranej_bazy_jest_zapisany_jako_blad_pobierania(self) -> None:
+        # Dawniej wyjątek spoza `BladBazy` (np. `TypeError` z dekodera) wychodził z `aktualizuj()` bez zapisu stanu, więc wątek pobierał
+        # oba pliki (setki MB) co obieg pętli; teraz każdy błąd sprawdzania to `BladPobierania` z przerwą `PRZERWA_PO_BLEDZIE_S`.
+        serwer = self.serwer(**{"dbip-city-lite-2026-10.mmdb.gz": self.miasto, "dbip-asn-lite-2026-10.mmdb.gz": self.asn})
+        aktualizacja = self.aktualizacja(serwer)
+        with mock.patch.object(geolokalizacja, "BazaMmdb", side_effect=TypeError("unhashable type: 'dict'")):
+            self.assertFalse(aktualizacja.aktualizuj())
+        self.assertIn("nie przeszła sprawdzenia", aktualizacja.stan()["blad"])
+        self.assertFalse(aktualizacja.potrzebna(), "po błędzie sprawdzania następna próba dopiero po przerwie")
+        self.assertEqual(sorted(p.name for p in self.katalog_geo.iterdir()), ["geo-stan.json"])
+        self.zegar.przesun(geolokalizacja.PRZERWA_PO_BLEDZIE_S)
+        self.assertTrue(aktualizacja.potrzebna())
+
+    def test_nieudana_podmiana_drugiego_pliku_przywraca_pierwszy_i_zapisuje_blad(self) -> None:
+        # Bez przywrócenia zostawałyby bazy z różnych miesięcy (miasto nowe, dostawcy stare) przy stanie z jednym miesiącem.
+        inne_miasto = gzip.compress(mmdb_probny.zbuduj({"8.8.8.0/24": {"country": {"iso_code": "US"}}, "1.1.1.0/24": {"country": {"iso_code": "AU"}}}, typ="DBIP-City-Lite"))
+        serwer = self.serwer(**{"dbip-city-lite-2026-10.mmdb.gz": self.miasto, "dbip-asn-lite-2026-10.mmdb.gz": self.asn,
+                                "dbip-city-lite-2026-11.mmdb.gz": inne_miasto, "dbip-asn-lite-2026-11.mmdb.gz": self.asn})
+        aktualizacja = self.aktualizacja(serwer)
+        self.assertTrue(aktualizacja.aktualizuj())
+        miasto_przed = (self.katalog_geo / "dbip-city-lite.mmdb").read_bytes()
+        asn_przed = (self.katalog_geo / "dbip-asn-lite.mmdb").read_bytes()
+        self.assertNotEqual(gzip.decompress(inne_miasto), miasto_przed)
+        self.zegar.przesun(40 * 86400)
+        prawdziwe = os.replace
+
+        def podmiana(zrodlo, cel):
+            if str(zrodlo).endswith(".nowy") and str(cel).endswith("dbip-asn-lite.mmdb"):
+                raise OSError(errno.EIO, "dysk odmówił zapisu")
+            return prawdziwe(zrodlo, cel)
+
+        with mock.patch.object(geolokalizacja.os, "replace", podmiana):
+            self.assertFalse(aktualizacja.aktualizuj())
+        self.assertEqual((self.katalog_geo / "dbip-city-lite.mmdb").read_bytes(), miasto_przed)
+        self.assertEqual((self.katalog_geo / "dbip-asn-lite.mmdb").read_bytes(), asn_przed)
+        self.assertIn("podmienić", aktualizacja.stan()["blad"])
+        self.assertEqual(aktualizacja.stan()["miesiac"], "2026-10")
         self.assertEqual(sorted(p.name for p in self.katalog_geo.iterdir()), ["dbip-asn-lite.mmdb", "dbip-city-lite.mmdb", "geo-stan.json"])
 
     def test_zla_baza_kontrolna_i_zly_typ(self) -> None:

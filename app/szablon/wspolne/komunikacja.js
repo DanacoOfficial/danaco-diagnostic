@@ -9,6 +9,7 @@ import { KOMUNIKATY_BLEDOW } from "../komponenty/okno-naprawy/okno-naprawy.js";
 import { rysujLogowanie, uzyjBiletu, wylogujLokalnie } from "../komponenty/logowanie/logowanie.js";
 import { rysujPolaczenie } from "../komponenty/stan-polaczenia/stan-polaczenia.js";
 import { rysujBaner } from "../komponenty/baner/baner.js";
+import { asystPobierzStanGdyPotrzebny } from "../komponenty/asystent/asystent.js";
 
 /* ---------- Komunikacja z usługą diagnostyki ---------- */
 export function naglowkiZadania(o) {
@@ -103,7 +104,7 @@ async function polacz() {
   return pobierzStan();
 }
 
-/* Procesy zgłoszone przez usługę jako już zakończone: stan drugiego serwera jest migawką starszą o ponad minutę, a procesy pracy
+/* Procesy zgłoszone przez usługę jako już zakończone: stan innego serwera jest migawką starszą o ponad minutę, a procesy pracy
    w tle żyją krócej, więc do następnej migawki strona nie pokazuje ich na listach (Zakończ przy nich nie miałoby czego kończyć). */
 const ZAKONCZONE_PROCESY = new Map();
 const PAMIEC_ZAKONCZONYCH_MS = 5 * 60 * 1000;
@@ -120,7 +121,7 @@ function usunZakonczone(wartosc, serwer) {
   }
 }
 
-export function usunZakonczoneZeStanu(stan) {
+function usunZakonczoneZeStanu(stan) {
   const teraz = Date.now();
   for (const [klucz, czas] of ZAKONCZONE_PROCESY) if (teraz - czas > PAMIEC_ZAKONCZONYCH_MS) ZAKONCZONE_PROCESY.delete(klucz);
   if (!ZAKONCZONE_PROCESY.size || !stan || typeof stan.serwery !== "object" || !stan.serwery) return;
@@ -207,6 +208,8 @@ export async function cykl() {
     else await polacz();
     if (!app.sesja) rysujLogowanie();
     sprawdzWersjeProgramu(false);
+    // Stan asystenta odświeża obieg komunikacji, a nie funkcja rysująca plakietkę połączenia (odpowiedzialności).
+    asystPobierzStanGdyPotrzebny();
     zaproponujPowiadomienia();
   } finally {
     app.cyklTrwa = false;

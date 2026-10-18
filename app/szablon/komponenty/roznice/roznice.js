@@ -57,11 +57,11 @@ export function widokRoznic(o) {
       h("p", { klasa: "roznice-liczby" },
         h("span", { klasa: "roznice-liczba-dodanych" }, "+" + s.dodane), " ", h("span", { klasa: "roznice-liczba-usunietych" }, "−" + s.usuniete),
         " w ", ilosc(s.zmian, "zmianie", "zmianach", "zmianach")),
-      poczatki.length > 1 ? h("div", { klasa: "roznice-nawigacja", rola: "group", "aria-label": "Przejście między zmianami" },
+      poczatki.length > 1 ? h("div", { klasa: "roznice-nawigacja", rola: "group", etykieta: "Przejście między zmianami" },
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Przewija do poprzedniej serii zmian w tej różnicy.", onclick: () => skocz(idTabeli, -1, poczatki) }, ikona("strzalka-wstecz"), "Poprzednia zmiana"),
         h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: "Przewija do następnej serii zmian w tej różnicy.", onclick: () => skocz(idTabeli, 1, poczatki) }, "Następna zmiana", ikona("strzalka")),
         h("span", { klasa: "roznice-polozenie", id: idTabeli + "-polozenie", "aria-live": "polite" })) : null),
-    h("div", { klasa: "roznice-przewijanie", id: idTabeli, tabindex: "0", rola: "region", "aria-label": o.etykieta || "Różnice w pliku" },
+    h("div", { klasa: "roznice-przewijanie", id: idTabeli, tabindex: "0", rola: "region", etykieta: o.etykieta || "Różnice w pliku" },
       h("table", { klasa: "roznice-tabela" }, h("caption", { klasa: "tylko-czytnik" }, o.etykieta || "Różnice w pliku"), h("tbody", null, widoczne.map((w, i) => wierszRoznicy(w, i, o.klucz, poczatki))))),
     wiersze.length > MAKS_WIERSZY ? h("p", { klasa: "roznice-uwaga", klucz: o.klucz + "|obciete" }, "Pokazano pierwsze " + MAKS_WIERSZY + " z " + wiersze.length + " wierszy.") : null);
 }

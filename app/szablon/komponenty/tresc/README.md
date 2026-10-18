@@ -4,8 +4,8 @@
 Obszar treści strony, w którym rysowany jest widok.
 
 ## Kto korzysta
-- Komponent bez własnego modułu JavaScript: znaczniki z klasami `tresc-*` budują moduły `komponenty/aktualizacje/aktualizacje.js`, `komponenty/asystent/asystent.js`, `komponenty/baner/baner.js`, `komponenty/dzienniki/dzienniki.js`, `komponenty/edytor/edytor.js`, `komponenty/kontenery/kontenery.js`, `komponenty/kopie/kopie.js`, `komponenty/kosz/kosz.js`, `komponenty/lista-stopniowa/lista-stopniowa.js`, `komponenty/logowanie/logowanie.js`.
-- Punkty styku: klasy z przedrostkiem `tresc-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
+- Komponent bez własnego modułu JavaScript ani arkusza: kontener `<div id="widok">` (z `tresc.html`) wewnątrz `<main id="tresc">` w `index.html`; `wspolne/rysowanie-widoku.js` rysuje w nim i uzgadnia każdy widok.
+- Punkty styku: klasa układu `tresc-strony` leży w `style/uklad.css` (warstwa ogólna), nie w arkuszu komponentu; komponent nie ma własnych klas z przedrostkiem.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

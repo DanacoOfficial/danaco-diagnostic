@@ -167,13 +167,13 @@ function etykietaPunktu(p, krok) {
 
 /* Sterowanie: widoki, okres, grupa, witryna i szukanie */
 function pasekPodwidokow(t) {
-  return h("nav", { klasa: "obszary-przelacznik-serwera", "aria-label": "Widoki odwiedzin", klucz: "odw|podwidoki" }, PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => h("a", {
+  return h("nav", { klasa: "obszary-przelacznik-serwera", etykieta: "Widoki odwiedzin", klucz: "odw|podwidoki" }, PODWIDOKI_ODWIEDZIN.map(([id, tekst]) => h("a", {
     klasa: "obszary-pigulka", href: adresOdwiedzin(id, t.filtr), "aria-current": t.podwidok === id ? "page" : null, klucz: "odw|podwidok|" + id, opis: OPISY.odwiedziny.podwidoki[id],
   }, tekst)));
 }
 
 function grupaPrzyciskowOdwiedzin(o) {
-  return h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", "aria-label": o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
+  return h("div", { klasa: "filtry-grupa-przyciskow", rola: "group", etykieta: o.etykieta, klucz: "odw|grupa|" + o.id }, o.opcje.map(([wartosc, tekst]) => h("button", {
     type: "button", klucz: "odw|" + o.id + "|" + wartosc, "aria-pressed": o.biezaca === wartosc ? "true" : "false", opis: o.opisy[wartosc], onclick: () => o.zmien(wartosc),
   }, tekst)));
 }
@@ -243,7 +243,7 @@ function sterowanieOdwiedzin(t) {
     id: "kto", etykieta: "Kto", opcje: KTO_ODWIEDZIN, biezaca: f.kto, opisy: OPISY.odwiedziny.kto, zmien: (w) => zmienFiltrOdwiedzin({ kto: w }),
   }) : null;
   const szukaj = wizyty ? h("div", { klasa: "pole-szukaj-opakowanie", klucz: "odw|szukaj-opak" }, ikona("lupa"), h("input", {
-    type: "search", klasa: "pole-szukaj", klucz: "odw|szukaj", placeholder: "Szukaj: adres, miasto, kraj, firma, źródło", "aria-label": "Szukaj wizyt", opis: OPISY.odwiedziny.szukaj,
+    type: "search", klasa: "pole-szukaj", klucz: "odw|szukaj", placeholder: "Szukaj: adres, miasto, kraj, firma, źródło", etykieta: "Szukaj wizyt", opis: OPISY.odwiedziny.szukaj,
     wartosc: f.q, autocomplete: "off", oninput: (e) => zmienFiltrOdwiedzinPozniej({ q: e.target.value.trim() }),
   })) : null;
   const dodatkowe = wizyty ? h("details", { klasa: "odwiedziny-filtry-dodatkowe", klucz: "odw|dodatkowe", open: f.kraj || f.miasto || f.ip || f.zrodlo || f.sciezka ? true : null },
@@ -327,10 +327,10 @@ function tabelaZestawienia(o) {
   const razem = lista.reduce((suma, p) => suma + (Number.isFinite(p[o.liczba || "wizyty"]) ? p[o.liczba || "wizyty"] : 0), 0);
   const liczbaPole = o.liczba || "wizyty";
   const kolumny = [
-    { id: "nazwa", naglowek: o.naglowek, glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny." + o.opisNazwy },
-    { id: "wartosc", naglowek: o.naglowekLiczby || "Odwiedziny", liczba: true, priorytet: 1, opisRef: "odwiedzinyKolumny." + (o.opisLiczby || "wizyty") },
-    o.pokazOdslony === false ? null : { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.odslony" },
-    o.pokazUdzial === false ? null : { id: "udzial", naglowek: "Udział", liczba: true, priorytet: 3, opisRef: "odwiedzinyKolumny.udzial" },
+    { id: "nazwa", naglowek: o.naglowek, glowna: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny." + o.opisNazwy },
+    { id: "wartosc", naglowek: o.naglowekLiczby || "Odwiedziny", liczba: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny." + (o.opisLiczby || "wizyty") },
+    o.pokazOdslony === false ? null : { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.odslony" },
+    o.pokazUdzial === false ? null : { id: "udzial", naglowek: "Udział", liczba: true, priorytet: 3, odwolanieOpisu: "odwiedzinyKolumny.udzial" },
   ].filter(Boolean);
   const wiersze = lista.map((p, i) => ({
     klucz: "w|" + i + "|" + p.klucz,
@@ -369,12 +369,12 @@ function wykresOdwiedzin(szereg, o) {
   const szerokoscSlotu = n > 0 ? W / n : W;
   const y = (v) => H - 2 - (zakres(v / maks, 0, 1) * (H - 8));
   const slupki = punkty.map((_, i) => s("rect", {
-    class: "wykres-slupek", x: (i * szerokoscSlotu + szerokoscSlotu * 0.15).toFixed(2), width: Math.max(1, szerokoscSlotu * 0.7).toFixed(2), y: y(wartosci[i]).toFixed(2), height: (H - 2 - y(wartosci[i])).toFixed(2),
+    klasa: "wykres-slupek", x: (i * szerokoscSlotu + szerokoscSlotu * 0.15).toFixed(2), width: Math.max(1, szerokoscSlotu * 0.7).toFixed(2), y: y(wartosci[i]).toFixed(2), height: (H - 2 - y(wartosci[i])).toFixed(2),
   }));
-  const linia = dodatkowe.length ? s("polyline", { class: "wykres-linia wykres-linia-2", points: dodatkowe.map((v, i) => ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1)).join(" ") }) : null;
+  const linia = dodatkowe.length ? s("polyline", { klasa: "wykres-linia wykres-linia-2", points: dodatkowe.map((v, i) => ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1)).join(" ") }) : null;
   const punktyPoprzedniego = poprzednie.map((v, i) => (v === null ? null : ((i + 0.5) * szerokoscSlotu).toFixed(1) + "," + y(v).toFixed(1))).filter(Boolean);
-  const liniaPoprzedniego = punktyPoprzedniego.length > 1 ? s("polyline", { class: "wykres-linia wykres-linia-3", points: punktyPoprzedniego.join(" ") }) : null;
-  const znacznik = s("line", { class: "wykres-znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
+  const liniaPoprzedniego = punktyPoprzedniego.length > 1 ? s("polyline", { klasa: "wykres-linia wykres-linia-3", points: punktyPoprzedniego.join(" ") }) : null;
+  const znacznik = s("line", { klasa: "wykres-znacznik", x1: 0, x2: 0, y1: 0, y2: H, visibility: "hidden" });
   const opisPunktu = (i) => etykietaPunktu(punkty[i], szereg.krok) + ": " + o.opisPunktu(punkty[i], i);
   const pokaz = (svg, i, xPointer) => {
     const znak = svg.querySelector("line.wykres-znacznik");
@@ -387,9 +387,9 @@ function wykresOdwiedzin(szereg, o) {
   const suma = wartosci.reduce((a, b) => a + b, 0);
   const svg = s("svg", {
     viewBox: "0 0 " + W + " " + H, preserveAspectRatio: "none", rola: "group", tabindex: "0", "data-wykres": "", "data-klucz": o.klucz,
-    "aria-label": o.tytul + ": razem " + suma + ". Strzałki przeglądają kolejne punkty.", "data-opis": o.opis,
+    etykieta: o.tytul + ": razem " + suma + ". Strzałki przeglądają kolejne punkty.", "data-opis": o.opis,
   },
-    [0, 0.5, 1].map((u) => s("line", { class: "wykres-siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 8)).toFixed(1), y2: (H - 2 - u * (H - 8)).toFixed(1) })),
+    [0, 0.5, 1].map((u) => s("line", { klasa: "wykres-siatka", x1: 0, x2: W, y1: (H - 2 - u * (H - 8)).toFixed(1), y2: (H - 2 - u * (H - 8)).toFixed(1) })),
     slupki, linia, liniaPoprzedniego, znacznik);
   svg.daneWykresu = { n, pokaz, ukryj: (el) => el.querySelector("line.wykres-znacznik").setAttribute("visibility", "hidden") };
   // Odświeżenie widoku przenosi te funkcje na wykres już obecny w dokumencie, więc działają na wykresie z zdarzenia, a nie z tej budowy.
@@ -426,8 +426,8 @@ function wykresOdwiedzin(szereg, o) {
     app.ui.wykresy.delete(o.klucz);
     e.currentTarget.daneWykresu.ukryj(e.currentTarget);
   };
-  const probkaLinii = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "wykres-legenda-l2", x1: 0, x2: 22, y1: 3, y2: 3 }));
-  const probkaPoprzedniego = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { class: "wykres-legenda-l3", x1: 0, x2: 22, y1: 3, y2: 3 }));
+  const probkaLinii = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { klasa: "wykres-legenda-l2", x1: 0, x2: 22, y1: 3, y2: 3 }));
+  const probkaPoprzedniego = s("svg", { viewBox: "0 0 22 6", "aria-hidden": "true", focusable: "false" }, s("line", { klasa: "wykres-legenda-l3", x1: 0, x2: 22, y1: 3, y2: 3 }));
   return h("figure", { klasa: "wykres wykres-szeroki", klucz: o.klucz + "|figura", "data-klucz": o.klucz + "|figura" },
     h("figcaption", { klasa: "wykres-tytul" }, h("span", { klasa: "k-etykieta" }, o.tytul), h("span", { klasa: "wykres-teraz", opis: o.opisSumy }, o.suma)),
     svg,
@@ -445,7 +445,7 @@ function komunikatyZasobu(d) {
 }
 
 function stopkaGeolokalizacji() {
-  return h("p", { klasa: "k-maly formularz-zarzadzania-k-maly odwiedziny-stopka", klucz: "odw|licencja" }, h("a", { href: "https://db-ip.com", target: "_blank", rel: "noopener noreferrer", opis: OPISY.odwiedziny.licencja }, "IP geolocation by DB-IP"));
+  return h("p", { klasa: "k-maly formularz-zarzadzania-k-maly odwiedziny-stopka", klucz: "odw|licencja" }, "Położenie według adresu: DB-IP (", h("a", { href: "https://db-ip.com", target: "_blank", rel: "noopener noreferrer", opis: OPISY.odwiedziny.licencja }, "IP geolocation by DB-IP"), ")");
 }
 
 function ostrzezenieHistorii(zasobWitryn) {
@@ -531,10 +531,10 @@ function uslugiDomeny(klucz, uslugi, t) {
 
 function kolumnyHostow(nazwa) {
   return [
-    { id: "nazwa", naglowek: nazwa, glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.witryna" },
-    { id: "wizyty", naglowek: "Odwiedziny", liczba: true, priorytet: 1, opisRef: "odwiedzinyKolumny.wizyty" },
-    { id: "goscie", naglowek: "Goście", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.goscie" },
-    { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.odslony" },
+    { id: "nazwa", naglowek: nazwa, glowna: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.witryna" },
+    { id: "wizyty", naglowek: "Odwiedziny", liczba: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.wizyty" },
+    { id: "goscie", naglowek: "Goście", liczba: true, priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.goscie" },
+    { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.odslony" },
   ];
 }
 
@@ -621,11 +621,11 @@ function blokTeraz(t) {
       },
     }));
     const kolumny = [
-      { id: "czas", naglowek: "Ostatnio", glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.ostatniaAktywnosc" },
-      { id: "witryna", naglowek: "Witryna", priorytet: 2, opisRef: "odwiedzinyKolumny.witryna" },
-      { id: "kto", naglowek: "Kto", priorytet: 1, opisRef: "odwiedzinyKolumny.kto" },
-      { id: "strona", naglowek: "Strona", priorytet: 2, opisRef: "odwiedzinyKolumny.stronaTeraz" },
-      { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 3, opisRef: "odwiedzinyKolumny.urzadzenieWizyty" },
+      { id: "czas", naglowek: "Ostatnio", glowna: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.ostatniaAktywnosc" },
+      { id: "witryna", naglowek: "Witryna", priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.witryna" },
+      { id: "kto", naglowek: "Kto", priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.kto" },
+      { id: "strona", naglowek: "Strona", priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.stronaTeraz" },
+      { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 3, odwolanieOpisu: "odwiedzinyKolumny.urzadzenieWizyty" },
     ];
     tresc = wizyty.length ? tabela({ id: "tabela-odw-teraz", rejestr: "odwiedziny", etykieta: "Teraz na stronach", kolumny, wiersze }) : null;
   }
@@ -766,13 +766,13 @@ function trescWizyt(d, t) {
     },
   }));
   const kolumny = [
-    { id: "czas", naglowek: "Czas", glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny.czasWizyty" },
-    { id: "witryna", naglowek: "Witryna", priorytet: 2, opisRef: "odwiedzinyKolumny.witryna" },
-    { id: "kto", naglowek: "Kto", priorytet: 1, opisRef: "odwiedzinyKolumny.kto" },
-    { id: "zrodlo", naglowek: "Skąd", priorytet: 3, opisRef: "odwiedzinyKolumny.zrodlo" },
-    { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 1, opisRef: "odwiedzinyKolumny.odslony" },
-    { id: "czas_trwania", naglowek: "Czas trwania", liczba: true, priorytet: 3, opisRef: "odwiedzinyKolumny.czasTrwania" },
-    { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 2, opisRef: "odwiedzinyKolumny.urzadzenieWizyty" },
+    { id: "czas", naglowek: "Czas", glowna: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.czasWizyty" },
+    { id: "witryna", naglowek: "Witryna", priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.witryna" },
+    { id: "kto", naglowek: "Kto", priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.kto" },
+    { id: "zrodlo", naglowek: "Skąd", priorytet: 3, odwolanieOpisu: "odwiedzinyKolumny.zrodlo" },
+    { id: "odslony", naglowek: "Odsłony", liczba: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.odslony" },
+    { id: "czas_trwania", naglowek: "Czas trwania", liczba: true, priorytet: 3, odwolanieOpisu: "odwiedzinyKolumny.czasTrwania" },
+    { id: "urzadzenie", naglowek: "Urządzenie", priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.urzadzenieWizyty" },
   ];
   const stron = Math.max(1, Math.ceil(razem / WIERSZY_NA_STRONIE_WIZYT));
   const przycisk = (tekst, docelowa, klucz) => h("button", {
@@ -802,7 +802,7 @@ function trescWizyt(d, t) {
 
 /* Karta wizyty */
 export function widokWizytyOdwiedzin(t) {
-  const naglowek = { tytul: "Wizyta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad") }, { tekst: "Wizyty", adres: adresOdwiedzin("wizyty") }, { tekst: "Wizyta" }], kicker: "Odwiedziny", h1: "Wizyta" };
+  const naglowek = { tytul: "Wizyta", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad") }, { tekst: "Wizyty", adres: adresOdwiedzin("wizyty") }, { tekst: "Wizyta" }], nadtytul: "Odwiedziny", h1: "Wizyta" };
   naglowek.wroc = { adres: adresOdwiedzin("wizyty"), tekst: "Wszystkie wizyty", wstecz: true };
   const z = zasobOdwiedzin("wizyta", { id: t.id });
   if (z.dane && z.dane.wizyta) {
@@ -872,15 +872,15 @@ function trescGoogle(d, t) {
       klucz: "w|" + i + "|" + p.klucz,
       komorki: {
         nazwa: mono ? h("span", { klasa: "mono tabela-mono odwiedziny-mono" }, p.nazwa || p.klucz) : (p.nazwa || p.klucz),
-        klikniecia: liczba(p.klikniecia, 0), wyswietlenia: liczba(p.wyswietlenia, 0), ctr: procent(p.ctr * 100, 1), pozycja: p.pozycja === null ? brakDanych() : liczba(p.pozycja, 1),
+        klikniecia: liczba(p.klikniecia, 0), wyswietlenia: liczba(p.wyswietlenia, 0), ctr: procent(p.ctr * 100, 1, true), pozycja: p.pozycja === null ? brakDanych() : liczba(p.pozycja, 1),
       },
     }));
     const kolumny = [
-      { id: "nazwa", naglowek, glowna: true, priorytet: 1, opisRef: "odwiedzinyKolumny." + opisNazwy },
-      { id: "klikniecia", naglowek: "Kliknięcia", liczba: true, priorytet: 1, opisRef: "odwiedzinyKolumny.klikniecia" },
-      { id: "wyswietlenia", naglowek: "Wyświetlenia", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.wyswietlenia" },
-      { id: "ctr", naglowek: "CTR", liczba: true, priorytet: 3, opisRef: "odwiedzinyKolumny.ctr" },
-      { id: "pozycja", naglowek: "Pozycja", liczba: true, priorytet: 2, opisRef: "odwiedzinyKolumny.pozycja" },
+      { id: "nazwa", naglowek, glowna: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny." + opisNazwy },
+      { id: "klikniecia", naglowek: "Kliknięcia", liczba: true, priorytet: 1, odwolanieOpisu: "odwiedzinyKolumny.klikniecia" },
+      { id: "wyswietlenia", naglowek: "Wyświetlenia", liczba: true, priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.wyswietlenia" },
+      { id: "ctr", naglowek: "Odsetek kliknięć (CTR)", liczba: true, priorytet: 3, odwolanieOpisu: "odwiedzinyKolumny.ctr" },
+      { id: "pozycja", naglowek: "Pozycja", liczba: true, priorytet: 2, odwolanieOpisu: "odwiedzinyKolumny.pozycja" },
     ];
     return blok({ klucz: "odw-" + id, tytul, klasaTytulu: "k-tytul-karty" }, tabelaStopniowa({ id: "tabela-google-" + id, rejestr: "odwiedziny", etykieta: tytul, kolumny, wiersze, start: 10, krok: 20, pusty: "Brak danych w tym okresie." }));
   };
@@ -924,7 +924,7 @@ export function widokOdwiedziny(t) {
   const f = t.filtr;
   const nazwy = { przeglad: "Odwiedziny", wizyty: "Wizyty", google: "Google" };
   const naglowek = {
-    tytul: nazwy[t.podwidok], kicker: "Statystyki", h1: nazwy[t.podwidok],
+    tytul: nazwy[t.podwidok], nadtytul: "Statystyki", h1: nazwy[t.podwidok],
     okruszki: t.podwidok === "przeglad" ? [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny" }]
       : [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: "Odwiedziny", adres: adresOdwiedzin("przeglad", f) }, { tekst: nazwy[t.podwidok] }],
     akcjePasma: [sterowanieOdwiedzin(t)],

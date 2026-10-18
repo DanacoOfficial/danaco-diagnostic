@@ -1,3 +1,4 @@
+import dataclasses
 import threading
 import time
 import unittest
@@ -676,6 +677,36 @@ class TestWatku(PodstawaOdwiedzin):
             finally:
                 odwiedziny.zatrzymaj()
         self.assertIn("odwiedziny-geolokalizacja", [wywolanie.args[0] for wywolanie in zapis.call_args_list])
+
+    def test_zmiana_co_ile_s_w_ustawieniach_dziala_bez_restartu_watku(self) -> None:
+        ustawienia = self.ustawienia_uslugi(wlaczone=True, co_ile_s=120)
+        biezace = [ustawienia]
+        odwiedziny = Odwiedziny(lambda: biezace[0], zegar=self.zegar)
+        czasy: list[float] = []
+
+        class Zatrzymanie:
+            """Zamiast `threading.Event`: zapisuje czas każdego oczekiwania, po pierwszym podmienia ustawienia, po drugim kończy pętlę."""
+
+            def is_set(self) -> bool:
+                return len(czasy) >= 2
+
+            def wait(self, sekundy: float) -> bool:
+                czasy.append(sekundy)
+                biezace[0] = dataclasses.replace(ustawienia, odwiedziny=dataclasses.replace(ustawienia.odwiedziny, co_ile_s=7))
+                return False
+
+        odwiedziny._zatrzymaj = Zatrzymanie()  # type: ignore[assignment]
+        odwiedziny._petla()
+        self.assertEqual(len(czasy), 2)
+        self.assertGreater(czasy[0], 100)
+        self.assertLessEqual(czasy[1], 7)
+        self.assertGreater(czasy[1], 6)
+
+    def test_pusty_wynik_liczy_okres_od_zegara_uslugi(self) -> None:
+        ustawienia = self.ustawienia_uslugi(wlaczone=False)
+        wynik = odwiedziny_modul.pusty_wynik_dla(ustawienia, "przeglad", {"okres": "dzis"}, "Zbieranie wyłączone.", POCZATEK)
+        self.assertEqual((wynik["od"], wynik["do"], wynik["powod"]), ("2026-10-03", "2026-10-03", "Zbieranie wyłączone."))
+        self.assertEqual(odwiedziny_modul.wykonaj_na_bazie(ustawienia, "przeglad", {"okres": "dzis"}, POCZATEK)["od"], "2026-10-03")
 
     def test_bez_geolokalizacji_nie_ma_jej_watku(self) -> None:
         ustawienia = self.ustawienia_uslugi(wlaczone=True, geolokalizacja=False)

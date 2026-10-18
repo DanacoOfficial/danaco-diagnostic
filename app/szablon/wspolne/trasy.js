@@ -1,10 +1,17 @@
 import { app } from "./stale.js";
 import { zapamietajAdresStrony } from "./historia-przegladarki.js";
-import { rozbierzOdwiedziny } from "../komponenty/odwiedziny/odwiedziny-adresy.js";
 import { rozbierzTraseConfig } from "./config-model.js";
 import { KARTY_PLIKU, rozbierzTraseKonfiguracji } from "./konfiguracja-model.js";
 
 /* ---------- Trasy: adresy w części # ---------- */
+/* Rozbiory tras komponentów (pierwszy segment adresu → funkcja `(czesci, zapytanie, brak) → trasa`) rejestruje `uruchomienie.js`:
+   moduł wspólny nie importuje komponentów (reguła modułów wspólnych D.2). */
+const ROZBIORY = new Map();
+
+export function zarejestrujRozbior(segmentAdresu, rozbior) {
+  ROZBIORY.set(segmentAdresu, rozbior);
+}
+
 const ID_OBSZAROW = ["alarmy", "procesor", "pamiec", "dyski", "uslugi", "zadania", "automatyzacje", "kontenery", "procesy", "maszyny", "siec", "polaczenia", "sesje", "kosz", "kopie", "aktualizacje", "dostep", "uwierzytelnienia", "konta", "zapora", "dzienniki", "witryny", "danaco-too", "trend", "centrum-napraw", "naprawy"];
 
 export const PODWIDOKI_PAMIECI = ["grupy", "procesy", "swap"];
@@ -150,63 +157,64 @@ export function rozbierzAdres(hash) {
 function rozbierzTrase(hash) {
   const [surowy, zapytanieAdresu] = String(hash || "").replace(/^#/, "").split("?", 2);
   if (surowy === "" || surowy === "/") return { widok: "pulpit", klucz: "pulpit" };
-  let cz;
+  let czesci;
   try {
-    cz = surowy.replace(/^\//, "").split("/").map((x) => decodeURIComponent(x));
+    czesci = surowy.replace(/^\//, "").split("/").map((x) => decodeURIComponent(x));
   } catch (_) {
     return { widok: "brak", klucz: "brak|" + surowy };
   }
-  while (cz.length && cz[cz.length - 1] === "") cz.pop();
+  while (czesci.length && czesci[czesci.length - 1] === "") czesci.pop();
   const brak = { widok: "brak", klucz: "brak|" + surowy };
   if (!surowy.startsWith("/")) return brak;
-  if (cz[0] === "odwiedziny") return rozbierzOdwiedziny(cz, zapytanieAdresu, brak);
-  if (cz[0] === "wydania" && cz.length === 1) return { widok: "wydania", klucz: "wydania" };
-  if (cz[0] === "zlecenia" && cz.length === 1) return { widok: "zlecenia", klucz: "zlecenia" };
-  if (cz[0] === "konta-modelu" && cz.length === 1) return { widok: "konta-modelu", klucz: "konta-modelu" };
-  if (cz[0] === "dostepy" && cz.length === 1) return { widok: "dostepy", klucz: "dostepy" };
-  if (cz[0] === "koszty" && cz.length <= 2) {
-    const karta = cz[1] || "konta";
+  const rozbior = ROZBIORY.get(czesci[0]);
+  if (rozbior) return rozbior(czesci, zapytanieAdresu, brak);
+  if (czesci[0] === "wydania" && czesci.length === 1) return { widok: "wydania", klucz: "wydania" };
+  if (czesci[0] === "zlecenia" && czesci.length === 1) return { widok: "zlecenia", klucz: "zlecenia" };
+  if (czesci[0] === "konta-modelu" && czesci.length === 1) return { widok: "konta-modelu", klucz: "konta-modelu" };
+  if (czesci[0] === "dostepy" && czesci.length === 1) return { widok: "dostepy", klucz: "dostepy" };
+  if (czesci[0] === "koszty" && czesci.length <= 2) {
+    const karta = czesci[1] || "konta";
     return KARTY_KOSZTOW.includes(karta) ? { widok: "koszty", karta, klucz: "koszty|" + karta } : brak;
   }
-  if (cz[0] === "profil" && cz.length === 1) return { widok: "profil", klucz: "profil" };
-  if (cz[0] === "strony" && cz.length === 1) return { widok: "strony", klucz: "strony" };
-  if (cz[0] === "strony" && cz.length === 2) return { widok: "cel-strony", id: cz[1], klucz: "cel-strony|" + cz[1] };
-  if (cz[0] === "dodaj-serwer" && cz.length === 1) return { widok: "dodaj-serwer", klucz: "dodaj-serwer" };
-  if (cz[0] === "poczta") {
-    if (cz.length === 1) return { widok: "poczta", klucz: "poczta" };
-    if (cz[1] === "konto" && cz.length === 3) return { widok: "poczta-konto", id: cz[2], klucz: "poczta-konto|" + cz[2] };
-    if (cz[1] === "domena" && cz.length === 3) return { widok: "poczta-domena", id: cz[2], klucz: "poczta-domena|" + cz[2] };
-    if (cz[1] === "skrzynka" && cz.length >= 3 && cz.length <= 5) return { widok: "poczta-skrzynka", konto: cz[2], folder: cz[3] || null, wiadomosc: cz[4] || null, klucz: "poczta-skrzynka|" + cz.slice(2).join("|") };
+  if (czesci[0] === "profil" && czesci.length === 1) return { widok: "profil", klucz: "profil" };
+  if (czesci[0] === "strony" && czesci.length === 1) return { widok: "strony", klucz: "strony" };
+  if (czesci[0] === "strony" && czesci.length === 2) return { widok: "cel-strony", id: czesci[1], klucz: "cel-strony|" + czesci[1] };
+  if (czesci[0] === "dodaj-serwer" && czesci.length === 1) return { widok: "dodaj-serwer", klucz: "dodaj-serwer" };
+  if (czesci[0] === "poczta") {
+    if (czesci.length === 1) return { widok: "poczta", klucz: "poczta" };
+    if (czesci[1] === "konto" && czesci.length === 3) return { widok: "poczta-konto", id: czesci[2], klucz: "poczta-konto|" + czesci[2] };
+    if (czesci[1] === "domena" && czesci.length === 3) return { widok: "poczta-domena", id: czesci[2], klucz: "poczta-domena|" + czesci[2] };
+    if (czesci[1] === "skrzynka" && czesci.length >= 3 && czesci.length <= 5) return { widok: "poczta-skrzynka", konto: czesci[2], folder: czesci[3] || null, wiadomosc: czesci[4] || null, klucz: "poczta-skrzynka|" + czesci.slice(2).join("|") };
     return brak;
   }
-  if (cz[0] === "danaco-config") return rozbierzTraseConfig(cz, brak);
-  if (cz[0] === "pomoc" && cz.length <= 2) {
-    const rozdzial = cz[1] && ROZDZIALY_POMOCY.some((r) => r.id === cz[1]) ? cz[1] : null;
-    if (cz[1] && !rozdzial) return brak;
+  if (czesci[0] === "danaco-config") return rozbierzTraseConfig(czesci, brak);
+  if (czesci[0] === "pomoc" && czesci.length <= 2) {
+    const rozdzial = czesci[1] && ROZDZIALY_POMOCY.some((r) => r.id === czesci[1]) ? czesci[1] : null;
+    if (czesci[1] && !rozdzial) return brak;
     return { widok: "pomoc", rozdzial, klucz: "pomoc" };
   }
-  if (cz[0] !== "serwer" || !cz[1]) return brak;
-  const serwer = cz[1];
-  if (cz.length === 2) return { widok: "serwer", serwer, klucz: "serwer|" + serwer };
-  if (cz[2] === "pliki" && cz.length <= 4) {
-    const sciezka = cz.length === 4 ? cz[3] : "/";
+  if (czesci[0] !== "serwer" || !czesci[1]) return brak;
+  const serwer = czesci[1];
+  if (czesci.length === 2) return { widok: "serwer", serwer, klucz: "serwer|" + serwer };
+  if (czesci[2] === "pliki" && czesci.length <= 4) {
+    const sciezka = czesci.length === 4 ? czesci[3] : "/";
     if (!sciezka.startsWith("/")) return Object.assign(brak, { serwer });
     return { widok: "pliki", serwer, sciezka, klucz: "pliki|" + serwer };
   }
-  if (cz[2] === "edycja" && cz.length === 4 && cz[3].startsWith("/")) return { widok: "edycja", serwer, sciezka: cz[3], klucz: "edycja|" + serwer + "|" + cz[3] };
-  if (cz[2] === "konfiguracja") return rozbierzTraseKonfiguracji(cz, serwer, brak);
-  if (cz[2] === "terminal" && cz.length === 3) return { widok: "terminal", serwer, klucz: "terminal|" + serwer };
-  const obszar = cz[2];
+  if (czesci[2] === "edycja" && czesci.length === 4 && czesci[3].startsWith("/")) return { widok: "edycja", serwer, sciezka: czesci[3], klucz: "edycja|" + serwer + "|" + czesci[3] };
+  if (czesci[2] === "konfiguracja") return rozbierzTraseKonfiguracji(czesci, serwer, brak);
+  if (czesci[2] === "terminal" && czesci.length === 3) return { widok: "terminal", serwer, klucz: "terminal|" + serwer };
+  const obszar = czesci[2];
   if (!ID_OBSZAROW.includes(obszar)) return Object.assign(brak, { serwer });
-  if (cz.length === 3) return { widok: "obszar", serwer, obszar, podwidok: obszar === "pamiec" ? "grupy" : null, klucz: "obszar|" + serwer + "|" + obszar + (obszar === "pamiec" ? "|grupy" : "") };
+  if (czesci.length === 3) return { widok: "obszar", serwer, obszar, podwidok: obszar === "pamiec" ? "grupy" : null, klucz: "obszar|" + serwer + "|" + obszar + (obszar === "pamiec" ? "|grupy" : "") };
   if (obszar === "pamiec") {
-    if (!PODWIDOKI_PAMIECI.includes(cz[3])) return Object.assign(brak, { serwer });
-    if (cz.length === 4) return { widok: "obszar", serwer, obszar, podwidok: cz[3], klucz: "obszar|" + serwer + "|pamiec|" + cz[3] };
-    if (cz[3] === "grupy" && cz.length === 5) return { widok: "grupa", serwer, obszar, id: cz[4], klucz: "grupa|" + serwer + "|" + cz[4] };
+    if (!PODWIDOKI_PAMIECI.includes(czesci[3])) return Object.assign(brak, { serwer });
+    if (czesci.length === 4) return { widok: "obszar", serwer, obszar, podwidok: czesci[3], klucz: "obszar|" + serwer + "|pamiec|" + czesci[3] };
+    if (czesci[3] === "grupy" && czesci.length === 5) return { widok: "grupa", serwer, obszar, id: czesci[4], klucz: "grupa|" + serwer + "|" + czesci[4] };
     return Object.assign(brak, { serwer });
   }
-  if (cz.length === 4 && SZCZEGOLY_OBSZARU[obszar]) {
-    return { widok: SZCZEGOLY_OBSZARU[obszar], serwer, obszar, id: cz[3], klucz: SZCZEGOLY_OBSZARU[obszar] + "|" + serwer + "|" + cz[3] };
+  if (czesci.length === 4 && SZCZEGOLY_OBSZARU[obszar]) {
+    return { widok: SZCZEGOLY_OBSZARU[obszar], serwer, obszar, id: czesci[3], klucz: SZCZEGOLY_OBSZARU[obszar] + "|" + serwer + "|" + czesci[3] };
   }
   return Object.assign(brak, { serwer });
 }

@@ -20,14 +20,31 @@ const ODSTEP_SPRAWDZEN_PO_POWROCIE_MS = 2000;
 
 const POKOJ_PO_DZIALANIU_MS = 1000;
 
+// Próba samoczynnego przeładowania co 5 s: częstsze sprawdzanie (co 1 s) przeglądało wszystkie terminale i pola godzinami przy otwartym terminalu.
+const ODSTEP_PROB_PRZELADOWANIA_MS = 5000;
+
 export const AKTUALIZACJA = { docelowa: null, trwa: false, sprawdzono: 0, powrot: 0, zegar: 0, ostatniaAkcja: 0, rejestracja: null };
 
 function wersjaStronyZnana() {
   return WERSJA_STRONY !== "nieznana" && /^[A-Za-z0-9._-]{1,64}$/.test(WERSJA_STRONY);
 }
 
-/* Czynności, których przeładowanie by zniszczyło: niezapisany plik, otwarte okno, trwające wysyłanie, terminal i rozmowa z asystentem. */
+/* Wersja tej strony (wstawiona przy składaniu) albo null, gdy nieznana; porównują ją z wersją usługi pakiety na żądanie. */
+export function wersjaStrony() {
+  return wersjaStronyZnana() ? WERSJA_STRONY : null;
+}
+
+/* Rejestr blokad przeładowania: komponent z formularzem zgłasza funkcję zwracającą prawdę, gdy ma niezapisane zmiany (bez tego samoczynne
+   przeładowanie gubiło wpisy formularzy Danaco Config, A09-02). Rejestracje komponentów — fala 2. */
+const BLOKADY_PRZELADOWANIA = [];
+
+export function zarejestrujBlokadePrzeladowania(blokada) {
+  BLOKADY_PRZELADOWANIA.push(blokada);
+}
+
+/* Czynności, których przeładowanie by zniszczyło: niezapisany plik, otwarte okno, trwające wysyłanie, terminal, rozmowa z asystentem i zarejestrowane blokady. */
 function czynnoscBlokujacaPrzeladowanie() {
+  if (BLOKADY_PRZELADOWANIA.some((blokada) => blokada())) return true;
   if (edycjaNiezapisana() || document.querySelector("dialog[open]")) return true;
   if (app.pliki.wysylanie || app.pliki.zajete || app.kosz.zajete || app.edycja.zapisywanie || app.profil.zajete || app.telefon.zajete || app.serwery.zajete || app.poczta.zajete || app.logowanieTrwa) return true;
   for (const ts of TERMINALE.mapa.values()) if (!ts.zakonczony && !ts.usuniety) return true;
@@ -94,8 +111,13 @@ function ustawNowaWersje(wersja) {
     return;
   }
   odswiezSkryptAplikacji();
-  if (!AKTUALIZACJA.zegar) AKTUALIZACJA.zegar = setInterval(() => sprobujPrzeladowac(false), 1000);
+  if (!AKTUALIZACJA.zegar) AKTUALIZACJA.zegar = setInterval(() => sprobujPrzeladowac(false), ODSTEP_PROB_PRZELADOWANIA_MS);
   sprobujPrzeladowac(false);
+}
+
+/* Pakiet na żądanie przyniósł inną wersję programu niż ta strona: strona prosi o odświeżenie tą samą drogą co wykrycie nowej wersji. */
+export function zglosNowaWersje(wersja) {
+  if (typeof wersja === "string" && wersja && wersja !== "nieznana" && wersja !== WERSJA_STRONY) ustawNowaWersje(wersja);
 }
 
 /* Wersję programu porównuje z tą, którą zwraca usługa ze strony, z której pochodzi ta strona (lekka trasa /api/zdrowie). */
