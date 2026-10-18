@@ -20,7 +20,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
 from .test_config_api import PodstawaApiConfig
-from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zaufany_katalog_testu, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import KONTO_ASYSTENTA, MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zaufany_katalog_testu, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
 SCIEZKA_NOWA = "danaco-code-cli-config/danaco-diagnostic-config/asystent"
@@ -30,7 +30,7 @@ PLIKI_MIEJSCA = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json"
 # Miejsce w nowym układzie: pięć plików, bez `zmienne.json`, `flagi.json`, `skille.json` i `polityka.json` (brak pliku = brak ustawień tej grupy).
 PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
     "profile.json": {
-        "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "aplikacja",
+        "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": KONTO_ASYSTENTA, "uruchomienie": "aplikacja",
         "wersja": "produkcja", "model": "claude-opus-5-5", "wysilek": "medium", "pamiec": {"dni": 30, "automatyczna": False},
     },
     "ustawienia.json": {"permissions": {"defaultMode": "bypassPermissions", "deny": []}},

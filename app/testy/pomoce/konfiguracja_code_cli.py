@@ -25,11 +25,15 @@ MODELE = [
     {"nazwa": "claude-haiku-5-5", "od_wersji": "2.1.293", "wysilki": ["low", "medium"]},
 ]
 NARZEDZIA = ["Bash", "Edit", "Glob", "Grep", "Read", "ToolSearch", "WebSearch", "Write"]
+# Konta próbne: właściciel, asystent panelu i sesje agentów. Testy nie zakładają, że te konta istnieją w systemie.
+KONTO_WLASCICIELA = "danaco-official"
+KONTO_ASYSTENTA = "danaco-diagnostic-agent"
+KONTO_AGENTA = "danaco-agent"
 MIEJSCE_ASYSTENT = {
     "nazwa": "Asystent programu diagnostycznego",
     "rodzaj": "asystent-aplikacji",
     "serwery": ["danaco-nexus", "danaco-server"],
-    "konto": "admin",
+    "konto": KONTO_ASYSTENTA,
     "wersja": "produkcja",
     "model": "claude-opus-5-5",
     "wysilek": "medium",
@@ -272,7 +276,7 @@ def uruchomienie_z_polecenia(
     zmienne = {k: v for k, v in polecenie["zmienne"].items() if not v.startswith("<")}
     zmienne["CLAUDE_CONFIG_DIR"] = "/dane/konfiguracja-miejsca"
     dane = config_rozpoznanie.DaneProcesu(
-        pid=pid, ppid=1, start=str(pid * 10), start_s=start, uid=1001, konto="admin", exe=str(magazyn / "wersje" / "2.1.296" / "claude"),
+        pid=pid, ppid=1, start=str(pid * 10), start_s=start, uid=1001, konto=KONTO_ASYSTENTA, exe=str(magazyn / "wersje" / "2.1.296" / "claude"),
         argv=[polecenie["program"], *polecenie["argumenty"]], cwd="/srv/projekt", cgroup="/system.slice/danaco-diagnostic.service", zmienne=zmienne,
         uwierzytelnienie="token-oauth",
         polityka_skrot=json.loads((katalog_zlozony / "odcisk.json").read_text(encoding="utf-8"))["pliki"].get("polityka/managed-settings.json"),

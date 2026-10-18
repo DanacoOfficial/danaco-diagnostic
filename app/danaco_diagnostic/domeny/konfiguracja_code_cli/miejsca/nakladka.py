@@ -42,7 +42,7 @@ def nakladka(u: Ustawienia, projekt: str, miejsce: str, pliki: dict[str, str | N
 
     Składanie czyta też sąsiednie repozytoria katalogu `danaco-config` (instrukcje z `danaco-system-prompt-config`, serwery MCP, zasady serwera), więc
     obok kopii `danaco-code-cli-config` są dowiązania do wszystkich pozostałych wpisów katalogu nadrzędnego repozytorium. `zewnetrzne` to pliki kandydata
-    w tych repozytoriach (ścieżki względem katalogu `danaco-config`, np. `danaco-system-prompt-config/wlasciciel/admin-aplikacja/instrukcja.md`);
+    w tych repozytoriach (ścieżki względem katalogu `danaco-config`, np. `danaco-system-prompt-config/danaco-official/asystent/instrukcja.md`);
     `None` usuwa plik z kopii."""
     repozytorium = u.danaco_config.repozytorium
     tymczasowy = u.katalog_danych_config / "tmp"

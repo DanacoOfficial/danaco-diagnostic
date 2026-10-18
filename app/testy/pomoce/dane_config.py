@@ -20,7 +20,9 @@ from danaco_diagnostic import akcje, eksplorator, config_akcje, config_historia,
 from danaco_diagnostic.config_uruchomienia import RejestrUruchomien
 from danaco_diagnostic.eksplorator import BladPliku
 
-from testy.pomoce.konfiguracja_code_cli import MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json
+from testy.pomoce.konfiguracja_code_cli import (
+    KONTO_AGENTA, KONTO_ASYSTENTA, KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json,
+)
 from testy.repozytorium_probne import KATALOG, PrzypadekZRepozytorium
 from testy.test_config_zapis import Serwer
 
@@ -79,7 +81,7 @@ def stan_automatu(teraz: float, przetestowana: bool) -> dict[str, Any]:
 def _miejsca_i_tresc() -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, str]]]:
     glowne = copy.deepcopy(MIEJSCE_ASYSTENT)
     glowne["tresc"] = {"zrodlo": "repozytorium"}
-    kancelaria = {**copy.deepcopy(glowne), "nazwa": "Asystent klienta e-kancelarii", "serwery": [DRUGI_SERWER], "konto": "agent", "model": "claude-haiku-5-5", "wysilek": "low"}
+    kancelaria = {**copy.deepcopy(glowne), "nazwa": "Asystent klienta e-kancelarii", "serwery": [DRUGI_SERWER], "konto": KONTO_AGENTA, "model": "claude-haiku-5-5", "wysilek": "low"}
     obsluga = {**copy.deepcopy(glowne), "nazwa": "Obsługa zapytań Nexusa", "serwery": [SERWER_ZAPISU], "mcp": [], "wysilek": "high", "konta": ["konto-2", "konto-1"]}
     miejsca = {IDENTYFIKATOR: glowne, MIEJSCE_KANCELARII: kancelaria, MIEJSCE_OBSLUGI: obsluga}
     tresc = {identyfikator: {"instrukcja": "Pracuj po polsku i odpowiadaj rzeczowo.", "zasady": "Nie ujawniaj sekretów i danych klientów."} for identyfikator in miejsca}
@@ -92,7 +94,7 @@ class _Sprzet:
     def __init__(self, katalog: Path, teraz: float) -> None:
         self.teraz = teraz
         self.miejsca, self.tresc = _miejsca_i_tresc()
-        sasiad = [{"serwer": DRUGI_SERWER, "adresy": ["http://10.77.0.1:8960"], "ssh": DRUGI_SERWER, "ssh_konto": "admin"}]
+        sasiad = [{"serwer": DRUGI_SERWER, "adresy": ["http://10.77.0.1:8960"], "ssh": DRUGI_SERWER, "ssh_konto": KONTO_WLASCICIELA}]
         katalog_a, katalog_b = katalog / "nexus", katalog / "server"
         for k in (katalog_a, katalog_b):
             k.mkdir(parents=True)
@@ -135,7 +137,7 @@ class _Sprzet:
         self.uruchom(self.a, None, 300)
         self.uruchom(self.b, MIEJSCE_KANCELARII, 3600)
         self.uruchom(self.b, MIEJSCE_KANCELARII, 1800, argv=["claude", "-p", "--model", "claude-sonnet-5-5"])
-        self.uruchom(self.b, None, 100, konto="agent")
+        self.uruchom(self.b, None, 100, konto=KONTO_AGENTA)
         config_raport.zapisz_statystyki(self.a.u, {
             "tryb": "zdarzenia+skan", "powod": None, "od": self.teraz - 6 * DOBA, "zdarzenia_exec": 48210, "rozpoznane": 311, "bez_odczytu": 3, "nieodczytane_zdarzenia": 3,
             "przepelnienia_bufora": 0, "odrzucone_przez_limit": 0, "krotkie_procesy_pewne": True, "zywe": [zywe["klucz"]],
@@ -194,7 +196,7 @@ def _dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
         propozycja = config_zapis.przygotuj_propozycje(a.k, a.u, {"miejsce": miejsce, "pola": pola, "tresc": tresc, "autor": autor})
         config_zapis.zapisz(a.k, a.u, {"miejsce": miejsce, "propozycja": propozycja["propozycja"]})
     katalog_opcji = config_katalog.zbuduj(a.u)
-    katalog_opcji["opcje"]["konta_systemowe"] = [{"wartosc": "admin"}, {"wartosc": "agent"}, {"wartosc": "danaco-nexus"}]
+    katalog_opcji["opcje"]["konta_systemowe"] = [{"wartosc": KONTO_WLASCICIELA}, {"wartosc": KONTO_ASYSTENTA}, {"wartosc": KONTO_AGENTA}, {"wartosc": "danaco-nexus"}]
     katalog_opcji["opcje"]["dziedziny_programow"] = [{"wartosc": "kod", "opis": "Programowanie i budowa aplikacji."}, {"wartosc": "diagnostyka", "opis": "Diagnoza stanu serwerów."}]
     miejsca = {identyfikator: config_zapis.szczegoly_miejsca(a.u, identyfikator) for identyfikator in sprzet.miejsca}
     historia = config_historia.historia(a.u, {"limit": 30})

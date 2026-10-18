@@ -13,7 +13,7 @@ from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
-from .pomoce_config import git, zaufany_katalog_testu, zbuduj_repozytorium
+from .pomoce_config import KONTO_AGENTA, KONTO_WLASCICIELA, git, zaufany_katalog_testu, zbuduj_repozytorium
 
 
 class DozwoloneSciezki(unittest.TestCase):
@@ -90,7 +90,7 @@ class MiejsceProjektuDanacoOfficial(unittest.TestCase):
         korzen = Path(self._katalog.name)
         miejsce = korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja"
         miejsce.mkdir(parents=True)
-        (miejsce / "profile.json").write_text(json.dumps({"nazwa": "Sesja z aplikacji", "konto": "admin", "serwery": ["danaco-nexus"]}), encoding="utf-8")
+        (miejsce / "profile.json").write_text(json.dumps({"nazwa": "Sesja z aplikacji", "konto": KONTO_WLASCICIELA, "serwery": ["danaco-nexus"]}), encoding="utf-8")
         (miejsce / "instrukcja.json").write_text(json.dumps({"podstawa": "danaco-system-prompt-config/danaco-official/admin-aplikacja/instrukcja.md", "bloki": []}), encoding="utf-8")
         (miejsce / "narzedzia.json").write_text(json.dumps({"mcp": ["mcp__danaco-programs"]}), encoding="utf-8")
         self.u = SimpleNamespace(serwer="danaco-nexus", danaco_config=SimpleNamespace(korzen=korzen, repozytorium=korzen / "danaco-code-cli-config", magazyn=korzen / "magazyn", program=korzen / "danaco-code-cli"))
@@ -158,8 +158,8 @@ class Polityka(unittest.TestCase):
 
 
 PODAGENCI = {
-    "konta": ["admin", "danaco-agent"],
-    "przyrostki_miejsc": {"admin": "admin", "danaco-agent": "agent"},
+    "konta": [KONTO_WLASCICIELA, KONTO_AGENTA],
+    "przyrostki_miejsc": {KONTO_WLASCICIELA: "official", KONTO_AGENTA: "agent"},
     "miejsca": {"ogolny": "danaco-official/podagent-ogolny-{konto}", "weryfikator": "danaco-official/podagent-weryfikator-{konto}"},
     "modele": ["claude-sonnet-5-5", "claude-opus-5-5"],
     "model_domyslny": {"ogolny": "claude-sonnet-5-5", "weryfikator": "claude-opus-5-5"},
@@ -221,7 +221,7 @@ class Podagenci(unittest.TestCase):
             {"limit_jednoczesnych": 0},
             {"limit_jednoczesnych": True},
             {"czas_pracy_s": "7200"},
-            {"konta": ["admin", "obce"]},
+            {"konta": [KONTO_WLASCICIELA, "obce"]},
             {"katalog_tokenow_kont": "/tmp"},
             {"polecenie_code_cli": "/bin/sh"},
         )
@@ -244,7 +244,7 @@ class Podagenci(unittest.TestCase):
         self.assertEqual(json.loads(zm.pliki[config_zakres.PLIK_PODAGENTOW])["model_wymuszony"], {})
 
     def test_miejsce_pobrania_z_pierwszego_konta_i_typu(self) -> None:
-        self.assertEqual(config_podagenci.miejsce_pobrania(self.u), "danaco-official/podagent-ogolny-admin")
+        self.assertEqual(config_podagenci.miejsce_pobrania(self.u), "danaco-official/podagent-ogolny-official")
 
     def test_sciezka_dozwolona_tylko_dla_agenci_json(self) -> None:
         config_zakres.sprawdz_sciezke("podagenci", config_zakres.PLIK_PODAGENTOW)

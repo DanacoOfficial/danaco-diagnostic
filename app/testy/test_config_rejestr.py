@@ -6,7 +6,7 @@ import json
 from danaco_diagnostic import config_rejestr as cr
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
+from .pomoce_config import KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
 
 
 class PodstawaRejestru(PrzypadekZKatalogiem):
@@ -44,7 +44,7 @@ class TestWczytania(PodstawaRejestru):
         """A05-01: miejsce z `danaco-official-config/` ma w rejestrze identyfikator `danaco-official/<miejsce>` i ten sam identyfikator w liście miejsc nowego układu."""
         from danaco_diagnostic import config_zakres
 
-        zapisz_json(self.korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja" / "profile.json", {"nazwa": "Sesja z aplikacji", "konto": "admin"})
+        zapisz_json(self.korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja" / "profile.json", {"nazwa": "Sesja z aplikacji", "konto": KONTO_WLASCICIELA})
         rejestr = cr.wczytaj_rejestr(self.u)
         self.assertIn("danaco-official/admin-aplikacja", rejestr.miejsca)
         self.assertNotIn("official/admin-aplikacja", rejestr.miejsca)

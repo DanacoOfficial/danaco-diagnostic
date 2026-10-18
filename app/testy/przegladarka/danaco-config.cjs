@@ -71,7 +71,7 @@ async function scenariuszUruchomien(przegladarka) {
   await strona.locator("#tabela-config-uruchomienia button", { hasText: "Wyczyść filtr" }).click();
   wynik("czyszczenie filtra przywraca listę", (await wiersze(strona, "tabela-config-uruchomienia").count()) === p.miejsc);
   wynik("poza rejestrem: dwie rozwijane pozycje", (await strona.locator("details.rozwijany-blok", { hasText: "Poza rejestrem" }).count()) === 2);
-  await strona.locator("details.rozwijany-blok > summary", { hasText: "admin · danaco-nexus" }).click();
+  await strona.locator("details.rozwijany-blok > summary", { hasText: "danaco-diagnostic-agent · danaco-nexus" }).click();
   const szczegoly = await tekst(strona.locator("details.rozwijany-blok[open]").first());
   wynik("poza rejestrem: szczegóły ostatniego uruchomienia z poleceniem i powodami", /Polecenie/.test(szczegoly) && /Numer procesu/.test(szczegoly) && /Aplikacja lub usługa/.test(szczegoly), szczegoly.slice(0, 300));
   await pauza(6500);
@@ -257,7 +257,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   wynik("miejsce: powód niezgodności modelu", /claude-sonnet-5-5/.test(powodModelu) && /claude-haiku-5-5/.test(powodModelu), powodModelu);
   wynik("miejsce: nagłówek z nazwą, okruszki i przycisk zmiany", (await strona.locator("h1").innerText()) === "Asystent klienta e-kancelarii" && (await strona.locator(`a[href="${adresMiejsca(KANCELARIA, true)}"]`).count()) >= 1);
   const pola = await tekst(blokK(strona, "config-miejsce-pola"));
-  wynik("miejsce: pola z etykietami z katalogu opcji", /Model\s+claude-haiku-5-5/.test(pola) && /Konto systemowe\s+agent/.test(pola), pola.slice(0, 200));
+  wynik("miejsce: pola z etykietami z katalogu opcji", /Model\s+claude-haiku-5-5/.test(pola) && /Konto systemowe\s+danaco-agent/.test(pola), pola.slice(0, 200));
   wynik("miejsce: sekcje treści z liczbą znaków", /Instrukcja.*Wypełniona, 39 znaków/.test(await tekst(blokK(strona, "config-miejsce-tresc"))));
   await dostepnosc(strona, "miejsce 1366 px");
   await zrzut(strona, "danaco-config-miejsce");

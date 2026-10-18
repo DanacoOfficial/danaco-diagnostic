@@ -17,7 +17,7 @@ from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
 SCIEZKA_MIEJSCA = "danaco-code-cli-config/danaco-diagnostic/asystent"
@@ -74,7 +74,7 @@ class PodstawaZapisu(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         zaufany_katalog_testu(self)
-        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_WLASCICIELA}])
         self.zdalne = self.katalog / "zdalne.git"
         subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(self.zdalne)], check=True)
         git(self.s.korzen, "remote", "add", "origin", str(self.zdalne))
