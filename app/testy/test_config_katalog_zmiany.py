@@ -9,7 +9,7 @@ from danaco_diagnostic.ustawienia import z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .pomoce_config import MIEJSCE_ASYSTENT, serializuj_miejsce, zapisz_json, zbuduj_repozytorium
+from .pomoce_config import MIEJSCE_ASYSTENT, MODELE, NARZEDZIA, serializuj_miejsce, zapisz_json, zbuduj_repozytorium
 
 
 class PodstawaKatalogu(PrzypadekZKatalogiem):
@@ -41,14 +41,34 @@ class PodstawaKatalogu(PrzypadekZKatalogiem):
 class TestKatalogu(PodstawaKatalogu):
     def test_listy_z_modulu_profili_i_systemu(self) -> None:
         opcje = self.katalog_opcji["opcje"]
-        self.assertEqual([m["wartosc"] for m in opcje["modele"]], ["claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5"])
-        self.assertEqual([n["wartosc"] for n in opcje["narzedzia"]], list(ck.NARZEDZIA_WBUDOWANE))
+        # A05-10: modele i narzędzia z plików `opcje/` repozytorium (z wersją minimalną i wysiłkami), nie z listy wpisanej w kod.
+        self.assertEqual([m["wartosc"] for m in opcje["modele"]], [m["nazwa"] for m in MODELE])
+        self.assertEqual([m["od_wersji"] for m in opcje["modele"]], ["2.1.289", "2.1.289", "2.1.293"])
+        self.assertEqual(opcje["modele"][2]["wysilki"], ["low", "medium"])
+        self.assertEqual([n["wartosc"] for n in opcje["narzedzia"]], NARZEDZIA)
         self.assertNotIn("mcp", opcje)
         self.assertEqual(opcje["narzedzia_mcp"], [])
         self.assertEqual([r["wartosc"] for r in opcje["rodzaje"]], ["asystent-aplikacji"])
         self.assertEqual([k["wartosc"] for k in opcje["konta_claude"]], ["konto-1", "konto-2", "konto-10"])
         self.assertEqual([w["wartosc"] for w in opcje["wysilki"]], ["low", "medium", "high", "xhigh", "max"])
         self.assertEqual([s["wartosc"] for s in opcje["serwery"]], ["danaco-nexus"])
+
+    def test_modele_z_pliku_opcji_uzyte_w_miejscach_i_zapas_na_brak_pliku(self) -> None:
+        """Model wpisany w miejscu, a nieobecny w `opcje/modele.json`, zostaje na liście (wartość z pliku nie jest „spoza listy”); bez pliku obowiązuje zapas w kodzie,
+        a pusta lista w pliku to pusta lista wyboru."""
+        opcje_dir = self.korzen / "danaco-code-cli-config" / "opcje"
+        zapisz_json(opcje_dir / "modele.json", ["claude-sonnet-5-5", {"nazwa": "claude-nowy-6", "od_wersji": "2.2.0", "wysilki": ["high", "nieznany"]}, {"zle": 1}])
+        modele = ck.zbuduj(self.u)["opcje"]["modele"]
+        self.assertEqual(modele, [{"wartosc": "claude-sonnet-5-5", "od_wersji": None, "wysilki": ["low", "medium", "high", "xhigh", "max"]},
+                                  {"wartosc": "claude-nowy-6", "od_wersji": "2.2.0", "wysilki": ["high"]},
+                                  {"wartosc": "claude-opus-5-5", "od_wersji": None, "wysilki": ["low", "medium", "high", "xhigh", "max"]}])
+        (opcje_dir / "modele.json").unlink()
+        (opcje_dir / "narzedzia.json").write_text("[]\n", encoding="utf-8")
+        opcje = ck.zbuduj(self.u)["opcje"]
+        self.assertEqual([m["wartosc"] for m in opcje["modele"]], list(ck.MODELE_ZAPASOWE))
+        self.assertEqual(opcje["narzedzia"], [])
+        (opcje_dir / "narzedzia.json").write_text("nie json", encoding="utf-8")
+        self.assertEqual([n["wartosc"] for n in ck.zbuduj(self.u)["opcje"]["narzedzia"]], list(ck.NARZEDZIA_ZAPASOWE))
 
     def test_narzedzia_mcp_z_profili_bez_powtorzen(self) -> None:
         profile = self.korzen / "danaco-code-cli-config" / "profile"
@@ -199,13 +219,13 @@ class TestZmianPol(PodstawaKatalogu):
             cz.zastosuj_pola(self.pola, ["model"], self.opisy, self.modele)
 
     def test_wysilek_musi_pasowac_do_modelu(self) -> None:
-        # Modele modułu mają wszystkie poziomy wysiłku; kontrolę sprawdza model z węższą listą.
-        self.assertTrue(all(m["wysilki"] == list(ck.POZIOMY_WYSILKU) for m in self.modele))
-        modele = [{**m, "wysilki": ["low", "medium", "high"]} if m["wartosc"] == "claude-haiku-5-5" else m for m in self.modele]
+        # Poziomy wysiłku modelu pochodzą z `opcje/modele.json` (A05-10): haiku ma tam tylko low i medium.
+        haiku = next(m for m in self.modele if m["wartosc"] == "claude-haiku-5-5")
+        self.assertEqual(haiku["wysilki"], ["low", "medium"])
         with self.assertRaises(BladAkcji) as kontekst:
-            cz.zastosuj_pola(self.pola, {"model": "claude-haiku-5-5", "wysilek": "max"}, self.opisy, modele)
+            self.zastosuj({"model": "claude-haiku-5-5", "wysilek": "max"})
         self.assertIn("nie jest dostępny dla modelu claude-haiku-5-5", kontekst.exception.komunikat)
-        nowe, _ = cz.zastosuj_pola(self.pola, {"model": "claude-haiku-5-5", "wysilek": "low"}, self.opisy, modele)
+        nowe, _ = self.zastosuj({"model": "claude-haiku-5-5", "wysilek": "low"})
         self.assertEqual(nowe["wysilek"], "low")
 
     def test_usuniecie_pola_opcjonalnego(self) -> None:

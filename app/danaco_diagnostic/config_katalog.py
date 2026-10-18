@@ -51,8 +51,13 @@ MAKS_DYNAMICZNE = 4000
 MAKS_OPISU = 1000
 MAKS_SEKCJI_ZNAKOW = 40_000
 POZIOMY_WYSILKU = ("low", "medium", "high", "xhigh", "max")
-MODELE = ("claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5")
-NARZEDZIA_WBUDOWANE = (
+# Listy modeli i narzędzi wbudowanych Code CLI leżą w katalogu opcji repozytorium (`danaco-code-cli-config/opcje/`): `modele.json` to lista wpisów
+# `{"nazwa", "od_wersji", "wysilki"}` (albo samych nazw), `narzedzia.json` — lista nazw. Nowy model Code CLI dopisuje się w repozytorium, nie w programie;
+# listy w kodzie są zapasem wyłącznie na brak albo nieczytelność pliku.
+PLIK_MODELI = Path("opcje") / "modele.json"
+PLIK_NARZEDZI = Path("opcje") / "narzedzia.json"
+MODELE_ZAPASOWE = ("claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5")
+NARZEDZIA_ZAPASOWE = (
     "Agent", "AskUserQuestion", "Bash", "Edit", "Glob", "Grep", "LSP", "Monitor", "NotebookEdit", "Read", "Skill", "TaskCreate",
     "TaskGet", "TaskList", "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch", "Write",
 )
@@ -129,10 +134,39 @@ def _lista_nazw(dane: Any) -> list[dict[str, Any]]:
     return wynik
 
 
-def _modele(uzyte: tuple[str, ...] = ()) -> list[dict[str, Any]]:
-    """Modele do wyboru: lista modułu i modele, które miejsca mają już wpisane (żeby wartość z pliku nie była „spoza listy”)."""
-    nazwy = list(MODELE) + [m for m in dict.fromkeys(uzyte) if m not in MODELE]
-    return [{"wartosc": m, "od_wersji": None, "wysilki": list(POZIOMY_WYSILKU)} for m in nazwy]
+def _czytaj_liste(repozytorium: Path, plik: Path) -> list[Any] | None:
+    """Lista z pliku katalogu opcji; `None`, gdy pliku nie ma albo nie jest listą JSON (wtedy obowiązuje zapas w kodzie)."""
+    try:
+        dane = json.loads((repozytorium / plik).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return dane if isinstance(dane, list) else None
+
+
+def _wpis_modelu(nazwa: str, od_wersji: Any = None, wysilki: Any = None) -> dict[str, Any]:
+    poziomy = [w for w in wysilki if isinstance(w, str) and w in POZIOMY_WYSILKU] if isinstance(wysilki, list) else list(POZIOMY_WYSILKU)
+    return {"wartosc": nazwa, "od_wersji": od_wersji if isinstance(od_wersji, str) and od_wersji else None, "wysilki": poziomy}
+
+
+def _modele(repozytorium: Path, uzyte: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    """Modele do wyboru z `opcje/modele.json` (nazwa, wersja Code CLI, od której model działa, poziomy wysiłku) — zapas w kodzie tylko na brak pliku —
+    oraz modele, które miejsca mają już wpisane (żeby wartość z pliku nie była „spoza listy”)."""
+    wpisy = _czytaj_liste(repozytorium, PLIK_MODELI)
+    wynik: dict[str, dict[str, Any]] = {}
+    for wpis in wpisy if wpisy is not None else MODELE_ZAPASOWE:
+        if isinstance(wpis, str) and wpis:
+            wynik.setdefault(wpis, _wpis_modelu(wpis))
+        elif isinstance(wpis, dict) and isinstance(wpis.get("nazwa"), str) and wpis["nazwa"]:
+            wynik.setdefault(wpis["nazwa"], _wpis_modelu(wpis["nazwa"], wpis.get("od_wersji"), wpis.get("wysilki")))
+    for nazwa in uzyte:
+        wynik.setdefault(nazwa, _wpis_modelu(nazwa))
+    return list(wynik.values())
+
+
+def _narzedzia(repozytorium: Path) -> list[dict[str, Any]]:
+    """Narzędzia wbudowane Code CLI z `opcje/narzedzia.json`; zapas w kodzie tylko na brak pliku."""
+    wpisy = _czytaj_liste(repozytorium, PLIK_NARZEDZI)
+    return _lista_nazw(wpisy) if wpisy is not None else [{"wartosc": n} for n in NARZEDZIA_ZAPASOWE]
 
 
 def _modele_miejsc(u: Ustawienia) -> tuple[str, ...]:
@@ -179,8 +213,8 @@ def opcje_katalogu(u: Ustawienia) -> dict[str, list[dict[str, Any]]]:
     """Wszystkie listy wyboru; każda ma klucz z `zrodlo` pola."""
     repozytorium = u.danaco_config.repozytorium
     opcje: dict[str, list[dict[str, Any]]] = {
-        "modele": _modele(_modele_miejsc(u)),
-        "narzedzia": [{"wartosc": n} for n in NARZEDZIA_WBUDOWANE],
+        "modele": _modele(repozytorium, _modele_miejsc(u)),
+        "narzedzia": _narzedzia(repozytorium),
         "narzedzia_mcp": _narzedzia_mcp(repozytorium),
         "rodzaje": _rodzaje(repozytorium),
         "serwery": [{"wartosc": s} for s in sorted({u.serwer, *(s.serwer for s in u.sasiedzi)})],
