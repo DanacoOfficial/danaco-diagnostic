@@ -15,7 +15,7 @@ import sys
 from typing import Any, BinaryIO
 
 from .stalwart import KlientStalwart
-from .uwierzytelnianie import BladAkcji
+from ...uwierzytelnianie import BladAkcji
 
 KOD_ODMOWY = 2
 KOMUNIKAT_USZKODZONYCH_DANYCH = "Dane żądania są uszkodzone. Odśwież stronę i spróbuj jeszcze raz."

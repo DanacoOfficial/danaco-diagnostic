@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .uwierzytelnianie import BladAkcji
+from ...uwierzytelnianie import BladAkcji
 
 ADRES_API = "https://api.cloudflare.com/client/v4"
 CZAS_ZAPYTANIA_S = 20
