@@ -29,9 +29,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .kontekst import SRODOWISKO_POLECEN, Kontekst, iso
-from .pliki import zapisz_atomowo
-from .uwierzytelnianie import BladAkcji
+from ...kontekst import SRODOWISKO_POLECEN, Kontekst, iso
+from ...pliki import zapisz_atomowo
+from ...uwierzytelnianie import BladAkcji
 
 KATALOG_SEKRETOW = Path("/etc/danaco/secrets")
 # Wpisy GitHuba z wykazu sekretów (key-indeks): pliki env interfejsu, tokeny potoku i runnerów, klucze i tokeny agentów repozytoriów.
