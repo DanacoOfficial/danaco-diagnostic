@@ -126,87 +126,114 @@ def _opis_zapisu_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcj
     )
 
 
-def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
-    serwer = ustawienia.serwer
-    if akcja in AKCJE_SERWERA_ZAPISU:
-        _tylko_serwer_zapisu(ustawienia)
-    if akcja == ZAPISZ:
-        propozycja = zapis.wczytaj_propozycje(ustawienia, cel["propozycja"])
-        projekt, miejsce = zapis.rozbierz_miejsce(propozycja["miejsce"])
-        if propozycja["miejsce"] != cel["miejsce"]:
-            raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
-        if zapis.wersja_miejsca(ustawienia, projekt, miejsce) != propozycja["baza"]:
-            raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
-        zmiany = [(r["etykieta"], _zmiana_pola(r)) for r in propozycja["roznice_pol"][:MAKS_ZMIAN_W_OKNIE]]
-        zmiany += [(f"Treść: {r['etykieta']}", f"{r['znaki_bylo']} → {r['znaki_jest']} znaków") for r in propozycja["roznice_tresci"]]
-        ryzyko = zapis.ryzyko_zmiany(propozycja["roznice_pol"])
-        return OpisAkcji(
-            f"Zapisać zmianę konfiguracji miejsca {cel['miejsce']}?",
-            ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji (z autorem zmiany) i od razu złożona z próbą Code CLI; działa od następnego uruchomienia miejsca.",
-             "Jeśli próba Code CLI się nie powiedzie, zmiana zostanie cofnięta, a poprzednia działająca konfiguracja zostaje.",
-             "Drugi serwer dostaje zmianę po publikacji, osobnym krokiem „wdroż”."],
-            ryzyko["poziom"], ryzyko["powod"], "tak", "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie.",
-            [("Miejsce", cel["miejsce"]), ("Autor zmiany", zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), *zmiany],
-        )
-    if akcja == ZAPISZ_ZASOB:
-        return _opis_zapisu_zasobu(ustawienia, cel)
-    if akcja == WDROZ_POLITYKE:
-        return OpisAkcji(
-            f"Wdrożyć politykę serwera {cel['serwer']} do /etc/claude-code?",
-            ["Wdrożona zostanie zatwierdzona polityka z repozytorium konfiguracji: skrypt najpierw sprawdza ją (składnia, manifest hooków, wartości tajne), potem zapisuje i porównuje z repozytorium.",
-             "Polityka obowiązuje w każdej sesji każdego konta na tym serwerze, ale dopiero w sesjach uruchomionych po wdrożeniu."],
-            "wysokie", "polityka dotyczy wszystkich sesji na serwerze; błąd mógłby zablokować także sesje naprawcze, dlatego zmiana przeszła wdrożenie próbne przed zapisem.", "tak",
-            "Cofnięcie zmiany polityki w historii zmian i ponowne wdrożenie.",
-            [("Serwer", cel["serwer"]), ("Plik", polityka.sciezka_polityki(cel["serwer"]))],
-        )
-    if akcja == ZASTOSUJ_ZMIENNE:
-        return OpisAkcji(
-            f"Zastosować zmienne Danaco na serwerze {cel['serwer']}?",
-            ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania) i zastosuje zmienne (polecenie apply-variables): harmonogram i włączenie "
-             "automatu wersji, przejęcie kopii aplikacji, składanie po zmianie oraz ponowne uruchomienie usług wskazanych w polu „wykonanie” zmienionych zmiennych.",
-             *([f"Polecenie trafi na serwer {cel['serwer']} kanałem panelu z serwera {serwer}; brak połączenia da alarm."] if cel["serwer"] != serwer else []),
-             "Ponowne uruchomienie usługi (np. usługi kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
-            "srednie", "zastosowanie zmiennych przełącza usługi systemowe i może ponownie uruchomić usługę kont modelu na kilka sekund.", "tak",
-            "Cofnięcie zmiany zmiennych w historii zmian (zastosuje się samo).",
-            [("Serwer", cel["serwer"]), ("Rejestr", zmienne_danaco.PLIK_ZMIENNYCH), ("Zasady wydań", zmienne_danaco.PLIK_ZASAD)],
-        )
-    if akcja == COFNIJ and potok.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
-        opis = potok.opis_cofniecia(ustawienia, cel["commit"])
-        return OpisAkcji(
-            f"Cofnąć zmianę {opis['commit']} ({potok.ETYKIETY_RODZAJOW[opis['rodzaj']].lower()} {opis['zakres']})?",
-            ["Pliki wrócą do stanu sprzed tej zmiany (nikt ich potem nie zmieniał), a dotknięte miejsca zostaną złożone z próbą Code CLI; gdy próba się nie powiedzie, cofnięcie samo się wycofa.",
-             "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
-            "srednie" if opis["rodzaj"] != "polityka-serwera" else "wysokie", "cofnięcie zmienia działanie dotkniętych miejsc od następnego uruchomienia.", "tak",
-            "Zapisz zmianę ponownie z żądaną treścią.",
-            [("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit('/', 1)[-1] for p in opis["pliki"])), ("Miejsca", ", ".join(opis["miejsca"]) or "brak")],
-            wymaga_hasla=wymaga_hasla(ustawienia, COFNIJ, cel),
-        )
-    if akcja == COFNIJ:
-        opis = zapis.opis_cofniecia(ustawienia, cel["commit"])
-        usuwane = ", ".join(opis["usunie_pliki"])
-        return OpisAkcji(
-            f"Cofnąć zmianę {opis['commit']} w miejscu {opis['miejsce']}?",
-            ["Pliki miejsca wrócą do stanu sprzed tej zmiany (późniejsze zmiany innych pól zostają), a konfiguracja zostanie złożona z próbą Code CLI.",
-             *([f"Ta zmiana utworzyła plik {usuwane}, więc cofnięcie go usunie; jego treść zostaje w historii zmian."] if usuwane else []),
-             "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
-            "srednie", "cofnięcie zmienia działanie miejsca od następnego uruchomienia.", "tak", "Zapisz konfigurację ponownie z żądanymi wartościami.",
-            [("Miejsce", opis["miejsce"]), ("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit("/", 1)[-1] for p in opis["pliki"])),
-             *([("Plik do usunięcia", usuwane)] if usuwane else [])],
-        )
-    if akcja == OPUBLIKUJ:
-        return OpisAkcji(
-            f"Wysłać zmiany konfiguracji z serwera {serwer} do GitHuba?",
-            ["Zatwierdzone zmiany konfiguracji, których nie ma jeszcze na GitHubie, zostaną tam wysłane; inny serwer Danaco pobierze je akcją „wdroż”."],
-            "niskie", "wysłanie tylko dodaje zatwierdzenia na GitHubie (bez nadpisywania historii).", "nie",
-            "Zatwierdzenia wysłanego na GitHuba nie da się stamtąd wycofać bez ingerencji; cofa się je nową zmianą.", [("Serwer", serwer)],
-        )
+def _opis_zapisu_miejsca(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    propozycja = zapis.wczytaj_propozycje(ustawienia, cel["propozycja"])
+    projekt, miejsce = zapis.rozbierz_miejsce(propozycja["miejsce"])
+    if propozycja["miejsce"] != cel["miejsce"]:
+        raise BladAkcji("zle-zadanie", "Propozycja dotyczy innego miejsca niż w żądaniu.")
+    if zapis.wersja_miejsca(ustawienia, projekt, miejsce) != propozycja["baza"]:
+        raise BladAkcji("cel-zmienil-sie", "Konfiguracja miejsca zmieniła się od przygotowania podglądu. Przygotuj podgląd ponownie.")
+    zmiany = [(r["etykieta"], _zmiana_pola(r)) for r in propozycja["roznice_pol"][:MAKS_ZMIAN_W_OKNIE]]
+    zmiany += [(f"Treść: {r['etykieta']}", f"{r['znaki_bylo']} → {r['znaki_jest']} znaków") for r in propozycja["roznice_tresci"]]
+    ryzyko = zapis.ryzyko_zmiany(propozycja["roznice_pol"])
     return OpisAkcji(
-        f"Pobrać konfigurację i złożyć miejsce {cel['miejsce']} na serwerze {serwer}?",
+        f"Zapisać zmianę konfiguracji miejsca {cel['miejsce']}?",
+        ["Zmiana zostanie zatwierdzona w repozytorium konfiguracji (z autorem zmiany) i od razu złożona z próbą Code CLI; działa od następnego uruchomienia miejsca.",
+         "Jeśli próba Code CLI się nie powiedzie, zmiana zostanie cofnięta, a poprzednia działająca konfiguracja zostaje.",
+         "Inny serwer Danaco dostaje zmianę po publikacji, osobnym krokiem „wdroż”."],
+        ryzyko["poziom"], ryzyko["powod"], "tak", "Zakładka Danaco Config › Historia zmian: przycisk „Cofnij” przy tej zmianie.",
+        [("Miejsce", cel["miejsce"]), ("Autor zmiany", zapis.ETYKIETY_AUTOROW[propozycja["autor"]]), *zmiany],
+    )
+
+
+def _opis_wdrozenia_polityki(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    return OpisAkcji(
+        f"Wdrożyć politykę serwera {cel['serwer']} do /etc/claude-code?",
+        ["Wdrożona zostanie zatwierdzona polityka z repozytorium konfiguracji: skrypt najpierw sprawdza ją (składnia, manifest hooków, wartości tajne), potem zapisuje i porównuje z repozytorium.",
+         "Polityka obowiązuje w każdej sesji każdego konta na tym serwerze, ale dopiero w sesjach uruchomionych po wdrożeniu."],
+        "wysokie", "polityka dotyczy wszystkich sesji na serwerze; błąd mógłby zablokować także sesje naprawcze, dlatego zmiana przeszła wdrożenie próbne przed zapisem.", "tak",
+        "Cofnięcie zmiany polityki w historii zmian i ponowne wdrożenie.",
+        [("Serwer", cel["serwer"]), ("Plik", polityka.sciezka_polityki(cel["serwer"]))],
+    )
+
+
+def _opis_zastosowania_zmiennych(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    return OpisAkcji(
+        f"Zastosować zmienne Danaco na serwerze {cel['serwer']}?",
+        ["Serwer pobierze zatwierdzone zmiany konfiguracji (tylko dopisywanie, bez scalania) i zastosuje zmienne (polecenie apply-variables): harmonogram i włączenie "
+         "automatu wersji, przejęcie kopii aplikacji, składanie po zmianie oraz ponowne uruchomienie usług wskazanych w polu „wykonanie” zmienionych zmiennych.",
+         *([f"Polecenie trafi na serwer {cel['serwer']} kanałem panelu z serwera {ustawienia.serwer}; brak połączenia da alarm."] if cel["serwer"] != ustawienia.serwer else []),
+         "Ponowne uruchomienie usługi (np. usługi kont modelu) może przerwać zapytania w toku; sesje je ponowią."],
+        "srednie", "zastosowanie zmiennych przełącza usługi systemowe i może ponownie uruchomić usługę kont modelu na kilka sekund.", "tak",
+        "Cofnięcie zmiany zmiennych w historii zmian (zastosuje się samo).",
+        [("Serwer", cel["serwer"]), ("Rejestr", zmienne_danaco.PLIK_ZMIENNYCH), ("Zasady wydań", zmienne_danaco.PLIK_ZASAD)],
+    )
+
+
+def _opis_cofniecia_zasobu(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    opis = potok.opis_cofniecia(ustawienia, cel["commit"])
+    return OpisAkcji(
+        f"Cofnąć zmianę {opis['commit']} ({potok.ETYKIETY_RODZAJOW[opis['rodzaj']].lower()} {opis['zakres']})?",
+        ["Pliki wrócą do stanu sprzed tej zmiany (nikt ich potem nie zmieniał), a dotknięte miejsca zostaną złożone z próbą Code CLI; gdy próba się nie powiedzie, cofnięcie samo się wycofa.",
+         "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
+        "srednie" if opis["rodzaj"] != "polityka-serwera" else "wysokie", "cofnięcie zmienia działanie dotkniętych miejsc od następnego uruchomienia.", "tak",
+        "Zapisz zmianę ponownie z żądaną treścią.",
+        [("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit('/', 1)[-1] for p in opis["pliki"])), ("Miejsca", ", ".join(opis["miejsca"]) or "brak")],
+        wymaga_hasla=wymaga_hasla(ustawienia, COFNIJ, cel),
+    )
+
+
+def _opis_cofniecia_miejsca(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    opis = zapis.opis_cofniecia(ustawienia, cel["commit"])
+    usuwane = ", ".join(opis["usunie_pliki"])
+    return OpisAkcji(
+        f"Cofnąć zmianę {opis['commit']} w miejscu {opis['miejsce']}?",
+        ["Pliki miejsca wrócą do stanu sprzed tej zmiany (późniejsze zmiany innych pól zostają), a konfiguracja zostanie złożona z próbą Code CLI.",
+         *([f"Ta zmiana utworzyła plik {usuwane}, więc cofnięcie go usunie; jego treść zostaje w historii zmian."] if usuwane else []),
+         "Cofnięcie jest nowym zatwierdzeniem w historii; samej zmiany nie usuwa z historii."],
+        "srednie", "cofnięcie zmienia działanie miejsca od następnego uruchomienia.", "tak", "Zapisz konfigurację ponownie z żądanymi wartościami.",
+        [("Miejsce", opis["miejsce"]), ("Cofana zmiana", f"{opis['commit']}: {opis['temat']}"), ("Pliki", ", ".join(p.rsplit("/", 1)[-1] for p in opis["pliki"])),
+         *([("Plik do usunięcia", usuwane)] if usuwane else [])],
+    )
+
+
+def _opis_cofniecia(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    """Cofnięcie zmiany zasobu (zatwierdzenie ze stopką zakresu) albo zmiany pól miejsca."""
+    if potok.zakres_zatwierdzenia(ustawienia, cel["commit"]) is not None:
+        return _opis_cofniecia_zasobu(ustawienia, cel)
+    return _opis_cofniecia_miejsca(ustawienia, cel)
+
+
+def _opis_publikacji(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    return OpisAkcji(
+        f"Wysłać zmiany konfiguracji z serwera {ustawienia.serwer} do GitHuba?",
+        ["Zatwierdzone zmiany konfiguracji, których nie ma jeszcze na GitHubie, zostaną tam wysłane; inny serwer Danaco pobierze je akcją „wdroż”."],
+        "niskie", "wysłanie tylko dodaje zatwierdzenia na GitHubie (bez nadpisywania historii).", "nie",
+        "Zatwierdzenia wysłanego na GitHuba nie da się stamtąd wycofać bez ingerencji; cofa się je nową zmianą.", [("Serwer", ustawienia.serwer)],
+    )
+
+
+def _opis_wdrozenia_miejsca(ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    return OpisAkcji(
+        f"Pobrać konfigurację i złożyć miejsce {cel['miejsce']} na serwerze {ustawienia.serwer}?",
         ["Serwer pobierze zatwierdzenia konfiguracji z GitHuba (tylko dopisywanie, bez scalania) i złoży miejsce z próbą Code CLI.",
          "Jeśli złożenie się nie powiedzie, poprzednia działająca konfiguracja złożona zostaje."],
         "niskie", "pobranie dopisuje zatwierdzenia, a poprzednia konfiguracja złożona wraca przy błędzie próby.", "tak",
-        "Cofnięcie zmiany w historii konfiguracji i ponowne wdrożenie.", [("Serwer", serwer), ("Miejsce", cel["miejsce"])],
+        "Cofnięcie zmiany w historii konfiguracji i ponowne wdrożenie.", [("Serwer", ustawienia.serwer), ("Miejsce", cel["miejsce"])],
     )
+
+
+# Opis okna potwierdzenia według akcji; akcja spoza listy (poza `AKCJE` nie trafia tu z warstwy tras) dostaje opis wdrożenia miejsca, jak dotąd.
+OPISY_AKCJI: dict[str, Callable[[Ustawienia, dict[str, Any]], OpisAkcji]] = {
+    ZAPISZ: _opis_zapisu_miejsca, ZAPISZ_ZASOB: _opis_zapisu_zasobu, WDROZ_POLITYKE: _opis_wdrozenia_polityki, ZASTOSUJ_ZMIENNE: _opis_zastosowania_zmiennych,
+    COFNIJ: _opis_cofniecia, OPUBLIKUJ: _opis_publikacji,
+}
+
+
+def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
+    if akcja in AKCJE_SERWERA_ZAPISU:
+        _tylko_serwer_zapisu(ustawienia)
+    return OPISY_AKCJI.get(akcja, _opis_wdrozenia_miejsca)(ustawienia, cel)
 
 
 def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
@@ -225,7 +252,7 @@ def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]
     if akcja == ZASTOSUJ_ZMIENNE:
         if cel["serwer"] == ustawienia.serwer:
             return zmienne_danaco.zastosuj(k, ustawienia)
-        # Drugi serwer: polecenie idzie kanałem panelu do usługi tamtego serwera, a wynik (także brak połączenia, alarm) zostaje zapisany tutaj.
+        # Inny serwer Danaco: polecenie idzie kanałem panelu do usługi tamtego serwera, a wynik (także brak połączenia, alarm) zostaje zapisany tutaj.
         wpis = zmienne_danaco.zastosuj_na_serwerze(k, ustawienia, cel["serwer"])
         if wpis["stan"] != "ok":
             raise BladAkcji("blad-wykonania", wpis["komunikat"])

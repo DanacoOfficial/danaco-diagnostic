@@ -10,7 +10,7 @@ from typing import Any
 from danaco_diagnostic import serwer
 from danaco_diagnostic.config_usluga import DanacoConfigUslugi
 from danaco_diagnostic.domeny import konfiguracja_code_cli
-from danaco_diagnostic.domeny.konfiguracja_code_cli import serwis
+from danaco_diagnostic.domeny.konfiguracja_code_cli import akcje, serwis
 from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
 from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
@@ -223,4 +223,12 @@ class TestKodowBledowDomeny(unittest.TestCase):
 
     def test_stara_nazwa_klasy_serwisu_jest_aliasem(self) -> None:
         self.assertIs(DanacoConfigUslugi, serwis.SerwisKonfiguracji)
+
+
+class TestOpisowAkcji(unittest.TestCase):
+    """Okno potwierdzenia ma opis dla każdej akcji domeny: tabela `OPISY_AKCJI`, a wdrożenie miejsca to opis domyślny."""
+
+    def test_kazda_akcja_ma_opis_a_wdrozenie_miejsca_jest_domyslne(self) -> None:
+        self.assertEqual(set(akcje.OPISY_AKCJI) | {akcje.WDROZ}, set(akcje.AKCJE))
+        self.assertNotIn(akcje.WDROZ, akcje.OPISY_AKCJI)
 
