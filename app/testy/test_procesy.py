@@ -85,6 +85,7 @@ class TestRozpoznaniaClaude(unittest.TestCase):
             ["/usr/local/bin/claude"],
             ["/srv/code-cli/bin/claude-produkcja", "-p"],
             ["/srv/code-cli/wersje/2.1.0/claude", "--output-format", "stream-json"],
+            ["/usr/bin/bwrap", "--dev-bind", "/", "/", "--", "/srv/code-cli/wersje/2.1.0/claude", "--strict-mcp-config"],
         ]
         for argv in prawdziwe:
             with self.subTest(argv=argv):
@@ -99,6 +100,8 @@ class TestRozpoznaniaClaude(unittest.TestCase):
             ["bash", "-c", "claude --help"],
             ["python3", "-m", "http.server", "/opt/claude-code/"],
             ["claude-mcp-server", "--port", "1"],
+            ["/usr/bin/bwrap", "--dev-bind", "/", "/", "--", "/usr/bin/tail", "-f", "/var/log/claude"],
+            ["/usr/bin/bwrap", "--dev-bind", "/", "/"],
             ["/usr/bin/claudette"],
             [],
             [""],

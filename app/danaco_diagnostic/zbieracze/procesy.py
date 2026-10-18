@@ -30,6 +30,7 @@ ZMIENNE_SRODOWISKA = (
 # aplikacji z dowiązania `code-cli/bin/claude-<miejsce>` (np. claude-produkcja) lub z pliku wersji. Wzorzec dopasowuje `czy_claude` do jednego
 # członu polecenia (program albo skrypt interpretera), nigdy do całego wiersza poleceń: `tail -f /var/log/claude` nie jest sesją (A03-04, D-51).
 WZOR_PROGRAMU_CLAUDE = re.compile(r"(/\.claude/remote/ccd-cli/|/claude-code/|(^|/)claude$|^\S*/code-cli/(bin/claude-[a-z0-9-]+|wersje/[^/ ]+/claude)$)")
+PROGRAM_SANDBOXU = "bwrap"
 WZOR_KONTENERA = re.compile(r"docker-([0-9a-f]{64})\.scope")
 WZOR_WERSJI = re.compile(r"^\d+(\.\d+)+(-[0-9a-f]+)?$")
 INTERPRETERY = re.compile(r"^(python[0-9.]*|node|nodejs|bash|sh|dash|ruby|perl|php|java)$")
@@ -180,7 +181,11 @@ def czy_claude(argv: list[str]) -> bool:
     program = argv[0]
     if WZOR_PROGRAMU_CLAUDE.search(program):
         return True
-    if INTERPRETERY.match(program.rstrip("/").rsplit("/", 1)[-1]):
+    nazwa = program.rstrip("/").rsplit("/", 1)[-1]
+    if nazwa == PROGRAM_SANDBOXU:
+        # Sandbox (`bwrap ... -- claude ...`) jest częścią łańcucha sesji: polecenie uruchamiane pod nim to wszystko po `--`.
+        return "--" in argv and czy_claude(argv[argv.index("--") + 1:])
+    if INTERPRETERY.match(nazwa):
         skrypt = _skrypt_interpretera(argv)
         return skrypt is not None and WZOR_PROGRAMU_CLAUDE.search(skrypt) is not None
     return False
