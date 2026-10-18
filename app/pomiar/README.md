@@ -58,8 +58,8 @@ zaczyna nową. `replaceState` oraz zmiana adresu na tę samą ścieżkę (po usu
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `o.js` | skrypt pomiaru ładowany przez witryny z `/_o.js` | admin | tak |
+| `README.md` | ten opis | administrator | tak |
+| `o.js` | skrypt pomiaru ładowany przez witryny z `/_o.js` | administrator | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Instalator kopiuje katalog razem z całym `app/` do katalogu wyjścia (prawa 0644 dla

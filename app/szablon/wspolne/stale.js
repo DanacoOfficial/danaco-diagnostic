@@ -64,7 +64,7 @@ export const app = {
   kopie: { serwer: null, stan: null, blad: null, trwa: false, pobrano: 0, zajete: null, komunikat: null },
   poczta: nowaPoczta(),
   edycja: { klucz: null, dane: null, blad: null, trwa: false, tresc: "", zapisywanie: false, komunikat: null, podglad: null, pakiet: null, instancja: null, zmienione: false, konflikt: false, wyjscie: null, pytanieZapisu: null, separator: "\n", zgodaSeparator: false, szkic: null },
-  serwery: { formularz: { konto: "admin" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
+  serwery: { formularz: { konto: "danaco-official" }, dodawanie: null, blad: null, zajete: false, pobrano: false, czasomierz: null, usuwany: null, bladUsuwania: null },
   odwiedziny: { zasoby: new Map(), ostatnie: {}, eksport: { trwa: false, wynik: "", blad: "" } },
   petla: null,
   // Skąd pochodzi `stan` („plik” osadzony w stronie albo „usluga”), który serwer odpowiada na `adres`, czy trwa obieg odświeżania (`komunikacja.js`).
