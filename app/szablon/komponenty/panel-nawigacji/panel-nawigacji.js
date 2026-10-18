@@ -9,7 +9,7 @@ import { modelNawigacji, rysujNawigacje, wezelZnacznika } from "../naglowek/nagl
 
 export const OPISY_OBSZAROW_PANELU = {
   procesor: "Obciążenie i najcięższe procesy.",
-  pamiec: "Pamięć, swap i grupy procesów.",
+  pamiec: "Pamięć operacyjna, pamięć zapasowa (swap) i grupy procesów.",
   dyski: "Miejsce, montowania i stan dysków.",
   siec: "Interfejsy i ruch sieciowy.",
   trend: "Procesor i pamięć co minutę.",

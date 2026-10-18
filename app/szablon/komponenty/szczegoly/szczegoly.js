@@ -209,7 +209,7 @@ export function widokProces(t) {
     plakietka: kategorie.length ? plakietka(kategorie[0].poziom, kategorie[0].pojedyncza) : null,
     skrot: kartaSkrotu([
       ["PID", String(p.pid)], ["Użytkownik", tekstLub(p.uzytkownik, null)], ["Stan", stanTekst || null, OPISY.stany.proces[p.stan]],
-      ["Działa od", p.od ? (wiekOd(p.od) || "krótko") : null], ["Pamięć RAM", bajty(p.pamiec_b)], ["Swap", Number(p.swap_b) > 0 ? bajty(p.swap_b) : null],
+      ["Działa od", p.od ? (wiekOd(p.od) || "krótko") : null], ["Pamięć RAM", bajty(p.pamiec_b)], ["Pamięć zapasowa (swap)", Number(p.swap_b) > 0 ? bajty(p.swap_b) : null],
       ["Procesor teraz", procent(p.cpu_proc)], ["Procesor średnio 10 min", procent(p.cpu_10min_proc)], ["Wątki", Number.isFinite(p.watki) ? String(p.watki) : null],
     ]),
     akcja: zywy ? panelAkcji(mozeZakonczyc(p)

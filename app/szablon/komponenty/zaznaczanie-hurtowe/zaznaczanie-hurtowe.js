@@ -148,7 +148,7 @@ function zhPowodNiedostepnosci(akcja, el) {
   if (typeof akcja.dostepnaDla !== "function") return null;
   const w = akcja.dostepnaDla(el);
   if (w === true || w === null || w === undefined) return null;
-  return typeof w === "string" ? w : "Ta czynność nie dotyczy tej pozycji.";
+  return typeof w === "string" ? w : "To działanie nie dotyczy tej pozycji.";
 }
 
 function zhPasek(s) {

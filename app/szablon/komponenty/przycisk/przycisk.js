@@ -27,7 +27,7 @@ export function przyciskAkcji(o) {
     "data-tekst": o.zwarty && o.ikona ? o.tekst : null,
     opis: o.opis,
     onclick: () => {
-      if (dostepna) o.dziala(); else powiadom(o.powodBlokady || "Ta czynność jest teraz niedostępna.", "info");
+      if (dostepna) o.dziala(); else powiadom(o.powodBlokady || "To działanie jest teraz niedostępne.", "info");
     },
   }, o.ikona ? ikona(o.ikona) : null, o.zwarty && o.ikona ? h("span", { klasa: "tylko-czytnik" }, o.tekst) : o.tekst);
 }
