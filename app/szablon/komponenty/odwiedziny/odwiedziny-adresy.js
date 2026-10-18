@@ -8,7 +8,7 @@ export const GRUPY_ODWIEDZIN = [["witryny", "Witryny"], ["uslugi", "Usługi"], [
 
 export const KTO_ODWIEDZIN = [["ludzie", "Ludzie"], ["niepewni", "Niepewni"], ["uzytkownicy", "Zalogowani"], ["roboty", "Roboty"], ["proby", "Próby"], ["wszyscy", "Wszyscy"]];
 
-export const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "" };
+const FILTR_PUSTY_ODWIEDZIN = { okres: "7", od: "", do: "", grupa: "witryny", witryna: "", kto: "ludzie", q: "", kraj: "", miasto: "", ip: "", zrodlo: "", sciezka: "", strona: "1", wlasciwosc: "" };
 
 export const POLA_FILTRU = {
   przeglad: ["okres", "od", "do", "grupa", "witryna"],
@@ -16,9 +16,9 @@ export const POLA_FILTRU = {
   google: ["okres", "od", "do", "wlasciwosc"],
 };
 
-export const WZOR_DATY = /^\d{4}-\d{2}-\d{2}$/;
+const WZOR_DATY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function filtrZAdresu(zapytanie) {
+function filtrZAdresu(zapytanie) {
   const p = new URLSearchParams(zapytanie || "");
   const f = Object.assign({}, FILTR_PUSTY_ODWIEDZIN);
   for (const klucz of Object.keys(FILTR_PUSTY_ODWIEDZIN)) {
