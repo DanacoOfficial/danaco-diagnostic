@@ -711,6 +711,8 @@ class TestPolecenTerminalaZKatalogiem(PrzypadekZKatalogiem):
 
     def test_katalog_ze_znakiem_sterujacym_nie_trafia_do_polecenia(self) -> None:
         for serwer in ("danaco-nexus", "danaco-server"):
-            with self.subTest(serwer=serwer), self.assertRaises(BladAkcji) as kontekst:
-                self.terminale.polecenie_terminala(serwer, "abc", "/srv\n-p User=root")
-            self.assertEqual(kontekst.exception.kod, "sciezka-niepoprawna")
+            for katalog in ("/srv\n-p User=root", "/srv\n"):
+                with self.subTest(serwer=serwer, katalog=katalog), self.assertRaises(BladAkcji) as kontekst:
+                    self.terminale.polecenie_terminala(serwer, "abc", katalog)
+                self.assertEqual(kontekst.exception.kod, "sciezka-niepoprawna")
+        # Także znak nowego wiersza na samym końcu: `$` we wzorcu dopasowałby się przed nim, `fullmatch` nie.

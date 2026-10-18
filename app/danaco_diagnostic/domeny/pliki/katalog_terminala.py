@@ -22,7 +22,8 @@ from . import eksplorator, kopiowanie
 from .kosz_wpisy import Korzen, znajdz_korzenie
 
 OPERACJA = "katalog-terminala"
-WZOR_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+# Nazwa konta systemowego; sprawdzana `fullmatch`, bo `$` dopasowuje się także przed końcowym znakiem nowego wiersza.
+WZOR_KONTA = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
 WZOR_ZNAKOW_STERUJACYCH = re.compile(r"[\x00-\x1f\x7f]")
 KOMUNIKAT_KOSZA = "Terminala nie otwiera się w koszu, bo kosz jest tylko do odczytu. Przywróć wpis albo otwórz terminal w innym katalogu."
 
@@ -35,7 +36,7 @@ def bez_znakow_sterujacych(sciezka: str) -> str:
 
 
 def _konto(tekst: Any) -> pwd.struct_passwd:
-    if not isinstance(tekst, str) or not WZOR_KONTA.match(tekst):
+    if not isinstance(tekst, str) or not WZOR_KONTA.fullmatch(tekst):
         raise BladPliku("dane-niepoprawne", "Niepoprawna nazwa konta terminala.")
     try:
         return pwd.getpwnam(tekst)

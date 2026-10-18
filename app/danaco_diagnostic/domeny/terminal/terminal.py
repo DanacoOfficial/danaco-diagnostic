@@ -73,9 +73,9 @@ PAMIEC_JEDNOSTKI = "4G"
 ZADANIA_JEDNOSTKI = 1024
 MIN_KOLUMN, MAKS_KOLUMN = 20, 500
 MIN_WIERSZY, MAKS_WIERSZY = 5, 200
-MAKS_OPIS_URZADZENIA = 120
-# Katalog startowy po sprawdzeniu w eksploratorze: ścieżka bezwzględna bez znaków sterujących (trafia do ustawień jednostki i do `cd`).
-WZOR_KATALOGU_STARTOWEGO = re.compile(r"^/[^\x00-\x1f\x7f]*$")
+# Katalog startowy po sprawdzeniu w eksploratorze: ścieżka bezwzględna bez znaków sterujących (trafia do ustawień jednostki i do `cd`);
+# sprawdzany `fullmatch`, bo `$` dopasowuje się także przed końcowym znakiem nowego wiersza.
+WZOR_KATALOGU_STARTOWEGO = re.compile(r"/[^\x00-\x1f\x7f]*")
 
 KOMUNIKATY_ZAMKNIECIA = {
     "zakonczony": "Powłoka zakończyła pracę.",
@@ -290,7 +290,7 @@ class Terminale:
         """Wiersz polecenia terminala i nazwa jednostki systemd; nieznany albo wyłączony serwer, wyłączony terminal albo konsola to odmowa.
         `katalog` to sprawdzona ścieżka rzeczywista katalogu startowego (None: katalog domowy konta), `konsola` — id konsoli z modelu (None: domyślna)."""
         ustawienia = self._ustawienia()
-        if katalog is not None and not WZOR_KATALOGU_STARTOWEGO.match(katalog):
+        if katalog is not None and not WZOR_KATALOGU_STARTOWEGO.fullmatch(katalog):
             raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka katalogu startowego.")
         model = self._model()
         program = list(model.terminal.konsola(konsola).polecenie)
@@ -331,12 +331,12 @@ class Terminale:
         """Sprawdzona ścieżka rzeczywista katalogu startowego albo None (katalog domowy); odmowa to `BladAkcji`."""
         if katalog is None:
             return None
-        if not isinstance(katalog, str) or not katalog.startswith("/") or len(katalog) > MAKS_DLUGOSC_SCIEZKI or not WZOR_KATALOGU_STARTOWEGO.match(katalog):
+        if not isinstance(katalog, str) or not katalog.startswith("/") or len(katalog) > MAKS_DLUGOSC_SCIEZKI or not WZOR_KATALOGU_STARTOWEGO.fullmatch(katalog):
             raise BladAkcji("sciezka-niepoprawna", "Niepoprawna ścieżka katalogu startowego.")
         if self._sprawdz_katalog is None:
             raise BladAkcji("terminal-niedostepny", "Ten terminal nie otwiera się w wybranym katalogu.")
         rzeczywisty = self._sprawdz_katalog(serwer, katalog, self.konto_terminala(serwer))
-        if not isinstance(rzeczywisty, str) or not WZOR_KATALOGU_STARTOWEGO.match(rzeczywisty):
+        if not isinstance(rzeczywisty, str) or not WZOR_KATALOGU_STARTOWEGO.fullmatch(rzeczywisty):
             raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną ścieżkę katalogu.")
         return rzeczywisty
 

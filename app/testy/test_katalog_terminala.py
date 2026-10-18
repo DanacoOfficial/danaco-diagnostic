@@ -71,6 +71,7 @@ class TestSprawdzeniaKatalogu(PrzypadekZKatalogiem):
 
     def test_konto_niepoprawne_albo_nieznane(self) -> None:
         self.assertEqual(self.kod(self.k + "/projekt", "Zle Konto"), "dane-niepoprawne")
+        self.assertEqual(self.kod(self.k + "/projekt", "root\n"), "dane-niepoprawne")  # `$` przepuszczał końcowy znak nowego wiersza
         self.assertEqual(self.kod(self.k + "/projekt", None), "dane-niepoprawne")
         self.assertEqual(self.kod(self.k + "/projekt", "konto-ktorego-nie-ma"), "konto-nieznane")
 
