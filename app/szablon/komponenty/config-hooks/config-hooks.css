@@ -14,8 +14,8 @@
   .config-hooks-tabela tbody tr:hover td { background: var(--powierzchnia-2); }
   .config-hooks-liczba { text-align: right; white-space: nowrap; }
   .config-hooks-wiersz { cursor: pointer; }
-  .config-hooks-wiersz[aria-selected="true"] td { background: var(--info-tlo); }
-  .config-hooks-wiersz[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--zloto-linia); }
+  .config-hooks-wiersz[aria-current="true"] td { background: var(--info-tlo); }
+  .config-hooks-wiersz[aria-current="true"] td:first-child { box-shadow: inset 3px 0 0 var(--zloto-linia); }
   .config-hooks-nazwa { font-weight: 600; color: var(--tekst-silny); }
   .config-hooks-przelacznik { position: relative; width: 40px; height: 22px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); background: var(--neutralne-tlo); cursor: pointer; padding: 0; vertical-align: middle; }
   .config-hooks-przelacznik::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--powierzchnia); border: 1px solid var(--linia-mocna); box-sizing: border-box; transition: transform var(--czas-krotki); }

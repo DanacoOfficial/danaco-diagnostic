@@ -624,15 +624,17 @@ class PakietKarty(unittest.TestCase):
     def test_kod_karty_jest_w_pakiecie_a_nie_w_stronie_glownej(self) -> None:
         strona = skladanie_interfejsu.zloz_szablon(SZABLON_STRONY / "index.html")
         pakiet = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "hooki")
-        for fragment in ("const hooksState", "function hooksCleanRule", "hooksValidate"):
+        for fragment in ("const stanRegul", "function regulyOczysc", "regulySprawdz"):
             self.assertNotIn(fragment, strona)
             self.assertIn(fragment, pakiet)
-        self.assertIn("function hooksCardContent", skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "config"))
+        pakiet_config = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "config")
+        self.assertIn("function trescKartyRegul", pakiet_config)
+        self.assertIn("function hooksCardContent", pakiet_config)  # dawna nazwa, dopóki zakladka-config.js (W07) importuje ją pod starą nazwą
 
     def test_pakiet_jest_jedna_fabryka_z_arkuszem_i_bez_eval_ani_elementu_style(self) -> None:
         pakiet = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "hooki")
         self.assertTrue(pakiet.startswith('(globalThis.DanacoPakiety = globalThis.DanacoPakiety || {})["hooki"] = function (S) {'))
-        self.assertIn("hooksContent", pakiet.rsplit("return {", 1)[1])
+        self.assertIn("trescRegul", pakiet.rsplit("return {", 1)[1])
         self.assertNotIn("import ", pakiet)
         self.assertNotRegex(pakiet, r"(?m)^export ")
         for zakazane in ('createElement("style")', 'setAttribute("style"', "eval(", "new Function", "!important"):
