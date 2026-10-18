@@ -5,6 +5,7 @@ import base64
 import copy
 import getpass
 import hashlib
+import importlib
 import json
 import os
 import shutil
@@ -16,6 +17,8 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import config_akcje, config_git, config_zakres, config_zasoby, dostepy, dostepy_akcje, dostepy_klucze, dostepy_skutki
+from danaco_diagnostic import serwer as modul_serwera
+from danaco_diagnostic.domeny import dostepy as pakiet_dostepy
 from danaco_diagnostic.kontekst import Kontekst, unix_z_iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -895,6 +898,30 @@ class TestTrasyDostepow(PodstawaSerwera):
         self.assertEqual((dane["zrodlo"], dane["plik"]), ("wartosci-startowe", dostepy.PLIK_MODELU))
         self.assertEqual(sorted(dane["wybory"]), ["asystent", "automaty", "terminal"])
         self.assertNotIn("PRIVATE KEY", json.dumps(dane))
+
+
+
+class TestPakietuDostepy(unittest.TestCase):
+    """Pakiet domeny dostępów (`domeny/dostepy/`): kody błędów zgodne z HTTP, wykaz modułów i aliasy dawnych ścieżek (etap 1 migracji);
+    położenie wartości startowych sprawdza `TestModelu.test_wartosci_startowe_leza_w_katalogu_diagnostic_config_obok_programu`."""
+
+    ALIASY = {"dostepy": "domeny.dostepy.model", "dostepy_akcje": "domeny.dostepy.akcje", "dostepy_klucze": "domeny.dostepy.klucze", "dostepy_skutki": "domeny.dostepy.skutki"}
+
+    def test_kody_bledow_domeny_sa_w_tablicy_statusow_http(self) -> None:
+        for kod, status in pakiet_dostepy.KODY_BLEDOW.items():
+            with self.subTest(kod=kod):
+                self.assertEqual(modul_serwera.STATUSY_BLEDOW[kod], status)
+
+    def test_wykaz_modulow_wskazuje_istniejace_moduly(self) -> None:
+        for nazwa in pakiet_dostepy.__all__:
+            with self.subTest(modul=nazwa):
+                importlib.import_module(f"danaco_diagnostic.domeny.dostepy.{nazwa}")
+        self.assertEqual(pakiet_dostepy.__all__, sorted(pakiet_dostepy.__all__))
+
+    def test_dawne_sciezki_sa_tym_samym_modulem(self) -> None:
+        for stara, nowa in self.ALIASY.items():
+            with self.subTest(modul=stara):
+                self.assertIs(importlib.import_module(f"danaco_diagnostic.{stara}"), importlib.import_module(f"danaco_diagnostic.{nowa}"))
 
 
 if __name__ == "__main__":
