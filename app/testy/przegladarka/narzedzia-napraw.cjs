@@ -1,5 +1,5 @@
 // Narzędzia napraw w prawdziwej przeglądarce na serwerze próbnym API: obszar Połączenia (test na żywo, „Napraw wszystkie” przez okno skutków,
-// dziennik kroków i ponowny test), stan błędu testu, telefon i dostępność (axe). Każdy scenariusz otwiera własną kartę, a serwer próbny jest
+// dziennik kroków i ponowny test), stan błędu testu, odpowiedź na wykonanie bez komunikatu, telefon i dostępność (axe). Każdy scenariusz otwiera własną kartę, a serwer próbny jest
 // zerowany przed każdym. Uruchomienie: node narzedzia-napraw.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -106,6 +106,31 @@ async function scenariuszBleduTestu(przegladarka) {
   await strona.getByRole("button", { name: /Testuj ponownie/ }).click();
   await strona.locator("#tabela-polaczen").waitFor({ timeout: 8000 });
   wynik("błąd testu: „Testuj ponownie” pobiera wynik od nowa", !/Test się nie udał/.test(await strona.locator("#widok").innerText()));
+  await kontekst.close();
+}
+
+// Odpowiedź na wykonanie naprawy bez pola `komunikat` (usługa zawsze je podaje, ale okno ma tekst zapasowy): okno i powiadomienie pokazują ten tekst,
+// a odświeżanie stanu po wykonaniu nie przerywa się wyjątkiem. Odpowiedź usługi próbnej jest podmieniana tylko co do treści (nagłówki CORS zostają).
+async function scenariuszOdpowiedziBezKomunikatu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, POLACZENIA);
+  await strona.locator("#tabela-polaczen").waitFor({ timeout: 10000 });
+  await strona.route("**/api/akcje/wykonaj", async (trasa) => {
+    if (trasa.request().method() !== "POST") return trasa.fallback();
+    const prawdziwa = await trasa.fetch();
+    return trasa.fulfill({ response: prawdziwa, json: { ok: true } });
+  });
+  await strona.getByRole("button", { name: "Napraw wszystkie" }).click();
+  const okno = strona.locator("#okno-akcji");
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  const powiadomienie = strona.locator("#powiadomienia .powiadomienie-ok");
+  await powiadomienie.first().waitFor({ timeout: 5000 }).catch(() => {});
+  const wOknie = await okno.innerText();
+  const wPowiadomieniu = (await powiadomienie.count()) ? await powiadomienie.first().innerText() : "";
+  wynik("odpowiedź bez komunikatu: okno i powiadomienie mają tekst zapasowy o naprawie", /Naprawa została wykonana\./.test(wOknie) && /Naprawa została wykonana\./.test(wPowiadomieniu), wPowiadomieniu || wOknie.slice(0, 200));
+  await pauza(300);
+  wynik("odpowiedź bez komunikatu: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
@@ -323,7 +348,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszDostepow, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszKontroliSkladni, scenariuszTelefonuIDostepnosci };
+    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszOdpowiedziBezKomunikatu, scenariuszUwierzytelnien, scenariuszDostepow, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszKontroliSkladni, scenariuszTelefonuIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", polaczenia: null });

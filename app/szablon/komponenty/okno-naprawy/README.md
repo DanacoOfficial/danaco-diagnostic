@@ -5,6 +5,7 @@ Okno potwierdzenia naprawy (okno skutków): ocena ryzyka, ostrzeżenia, hasło i
 (Danaco Config, Dostępy, paleta poleceń).
 Kontekst okna (`otworzOknoAkcji`) ma pola: `serwer`, `akcja`, `cel`, `tytul`, `przycisk`, `fakty`, `coSieStanie`, `ryzyko`, `cofniecie`, `ostrzezenia` oraz opcjonalne
 `nadtytul` (tekst nad tytułem, np. „Dostępy”, „Centrum napraw”; dawna nazwa `kicker` działa do fali 3; bez niego okno jest naprawą z nadtytułem „Naprawa”),
+`naprawa: true` (naprawa z własnym nadtytułem, np. Połączenia i Centrum napraw: okno mówi o naprawie, nie o działaniu),
 `tytulSukcesu` i `tytulBledu` (nagłówki wyniku; domyślnie „Naprawa wykonana”/„Naprawa się nie udała” dla naprawy, a „Wykonano”/„Nie udało się” dla kontekstu
 z własnym nadtytułem — decyzja D-33), `poSukcesie(dane)` (wywoływane po udanym wykonaniu, np. unieważnienie danych widoku) i `nastepne(dane)` (lista kroków
 `{tekst, opis, dziala}` pokazanych po sukcesie, np. wdrożenie zmiany na innym serwerze; każdy krok przechodzi tę samą drogę przygotowania i potwierdzenia).

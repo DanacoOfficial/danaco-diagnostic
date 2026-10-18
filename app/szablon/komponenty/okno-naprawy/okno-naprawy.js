@@ -91,8 +91,9 @@ export function kontekstZatrzymajMaszyne(strefa, x, serwer) {
 
 /* ---------- Okno potwierdzenia naprawy (i innych działań przez okno skutków) ----------
    Kontekst bez nadtytułu to naprawa z zamkniętej listy (nadtytuł „Naprawa”, tytuły wyniku „Naprawa wykonana”/„Naprawa się nie udała”).
-   Kontekst z własnym nadtytułem (`nadtytul`, dawniej `kicker`) — Danaco Config, Dostępy, paleta poleceń — dostaje tytuły neutralne („Wykonano”/
-   „Nie udało się”), chyba że poda `tytulSukcesu`/`tytulBledu` (decyzja D-33). Prefiks obiektu krytycznego pochodzi z zaplecza (`krytyczne.py`). */
+   Kontekst z własnym nadtytułem (`nadtytul`, dawniej `kicker`) — Danaco Config, Dostępy, paleta poleceń — dostaje teksty i tytuły neutralne („Działanie”,
+   „Wykonano”/„Nie udało się”), chyba że poda `tytulSukcesu`/`tytulBledu` (decyzja D-33) albo `naprawa: true` (naprawa z własnym nadtytułem, np. Połączenia
+   i Centrum napraw: teksty o naprawie). Prefiks obiektu krytycznego pochodzi z zaplecza (`krytyczne.py`). */
 const PREFIKS_KRYTYCZNEGO = "Obiekt krytyczny dla serwera. ";
 const NADTYTUL_NAPRAWY = "Naprawa";
 
@@ -101,7 +102,7 @@ function nadtytulOkna(k) {
 }
 
 function toNaprawa(k) {
-  return nadtytulOkna(k) === NADTYTUL_NAPRAWY;
+  return !!k && (k.naprawa === true || nadtytulOkna(k) === NADTYTUL_NAPRAWY);
 }
 
 const TEKSTY_OKNA = {
@@ -422,7 +423,7 @@ async function wykonajAkcje() {
     if (OKNO.kontekst && typeof OKNO.kontekst.poSukcesie === "function") OKNO.kontekst.poSukcesie(odp.dane);
     const przycisk = id("okno-zamknij-koncowe");
     if (przycisk) przycisk.focus();
-    powiadom(odp.dane.komunikat || teksty.sukces, "ok");
+    powiadom(odp.dane.komunikat || tekstyOkna(OKNO.kontekst).sukces, "ok");
     // „Zapisz i wdróż na oba” (`laczDalej`): po udanym zapisie od razu otwiera okno pierwszego następnego kroku (wdrożenie na pozostałych serwerach), bez klikania w wynik.
     const dalej = OKNO.kontekst && OKNO.kontekst.laczDalej && typeof OKNO.kontekst.nastepne === "function" ? tablica(OKNO.kontekst.nastepne(odp.dane)) : [];
     if (dalej.length) {

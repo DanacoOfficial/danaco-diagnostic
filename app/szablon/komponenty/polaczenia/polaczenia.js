@@ -32,7 +32,7 @@ OPISY.kolumny.polaczenia = {
 function kontekstNaprawyPolaczen(serwer, p) {
   const jedno = !!p;
   return {
-    serwer, akcja: AKCJA_NAPRAWY_POLACZEN, cel: jedno ? { polaczenie: p.id } : {}, nadtytul: "Połączenia",
+    serwer, akcja: AKCJA_NAPRAWY_POLACZEN, cel: jedno ? { polaczenie: p.id } : {}, nadtytul: "Połączenia", naprawa: true,
     tytul: jedno ? "Naprawić połączenie: " + p.nazwa + "?" : "Naprawić niedziałające połączenia?", przycisk: jedno ? "Napraw" : "Napraw wszystkie",
     fakty: [["Serwer", serwer]].concat(jedno ? [["Połączenie", p.nazwa], ["Wynik testu", p.wynik]] : []),
     coSieStanie: ["Usługa testuje połączenia jeszcze raz, naprawia niedziałające naprawą z zamkniętej listy i testuje je ponownie.", "Dziennik kroków pokaże się po wykonaniu i trafi do dziennika napraw."],
