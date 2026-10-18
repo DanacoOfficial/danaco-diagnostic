@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import dyski_szczegoly, eksplorator, konta_bezpieczenstwo, kosz_wpisy, danaco_code_cli_sessions
+from danaco_diagnostic.domeny.pliki import kosz_operacje
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
 from danaco_diagnostic.wspolne import sciezki
 
@@ -256,7 +257,7 @@ class TestPrzywracania(PodstawaKosza):
     def test_konflikt_bez_decyzji_niczego_nie_rusza(self) -> None:
         (self.zrodlo / "plik.txt").write_text("obecny", encoding="utf-8")
         wpis = self.wpis(self.zrodlo, "plik.txt", "z kosza")
-        with mock.patch.object(kosz_wpisy, "_teraz", return_value=datetime(2026, 10, 7, 10, 30, tzinfo=timezone.utc)):
+        with mock.patch.object(kosz_operacje, "_teraz", return_value=datetime(2026, 10, 7, 10, 30, tzinfo=timezone.utc)):
             wynik = self.przywroc(wpis)[0]
         self.assertEqual(wynik["status"], "konflikt")
         self.assertEqual(wynik["proponowana_nazwa"], "plik (przywrócone 2026-10-07 12-30).txt")
@@ -267,7 +268,7 @@ class TestPrzywracania(PodstawaKosza):
         (self.zrodlo / "plik.txt").write_text("obecny", encoding="utf-8")
         pierwszy = self.wpis(self.zrodlo, "plik.txt", "jeden")
         drugi = self.wpis(self.zrodlo, "plik.txt", "dwa", "2026-10-07T06-00-00-1-1")
-        with mock.patch.object(kosz_wpisy, "_teraz", return_value=datetime(2026, 10, 7, 10, 30, tzinfo=timezone.utc)):
+        with mock.patch.object(kosz_operacje, "_teraz", return_value=datetime(2026, 10, 7, 10, 30, tzinfo=timezone.utc)):
             wyniki = self.przywroc(pierwszy, drugi, konflikt="nowa-nazwa")
         self.assertEqual([w["status"] for w in wyniki], ["przywrocono", "przywrocono"])
         self.assertEqual((self.zrodlo / "plik (przywrócone 2026-10-07 12-30).txt").read_text(encoding="utf-8"), "jeden")
@@ -553,7 +554,7 @@ class TestOproznianiaKosza(PodstawaKosza):
     def test_wiele_paczek_i_limit_wpisow(self) -> None:
         for numer in range(7):
             self.wpis(self.zrodlo, f"p{numer}")
-        with mock.patch.object(kosz_wpisy, "PACZKA_OPROZNIANIA", 3), mock.patch.object(kosz_wpisy, "MAKS_WPISOW_OPROZNIANIA", 5):
+        with mock.patch.object(kosz_operacje, "PACZKA_OPROZNIANIA", 3), mock.patch.object(kosz_operacje, "MAKS_WPISOW_OPROZNIANIA", 5):
             wynik = self.oproznij()
         self.assertEqual((len(wynik["wyniki"]), wynik["obcieto"]), (5, True))
         self.assertEqual(len(kosz_wpisy.lista(self.kosz, self.zasady)["wpisy"]), 2)
@@ -583,18 +584,18 @@ class TestOproznianiaKosza(PodstawaKosza):
                 zegar[0] += po_kazdym_elemencie_s
             zegar[0] += po_przegladaniu_s
 
-        with mock.patch.object(kosz_wpisy, "time", SimpleNamespace(monotonic=lambda: zegar[0])), mock.patch.object(kosz_wpisy, "_elementy_kosza", elementy_z_uplywem_czasu):
+        with mock.patch.object(kosz_operacje, "time", SimpleNamespace(monotonic=lambda: zegar[0])), mock.patch.object(kosz_wpisy, "_elementy_kosza", elementy_z_uplywem_czasu):
             return self.oproznij()
 
     def test_po_przekroczeniu_czasu_reszta_jest_bledem_limitu(self) -> None:
         wpis = self.wpis(self.zrodlo, "a")
-        wyniki = self.oproznij_z_zegarem(0.0, kosz_wpisy.LIMIT_OPROZNIANIA_S + 1)["wyniki"]
+        wyniki = self.oproznij_z_zegarem(0.0, kosz_operacje.LIMIT_OPROZNIANIA_S + 1)["wyniki"]
         self.assertEqual([(w["status"], w["kod"]) for w in wyniki], [("blad", "limit-czasu")])
         self.assertTrue(wpis.exists())
 
     def test_przekroczenie_czasu_w_czasie_przegladania_drzewa_obcina_oproznianie(self) -> None:
         wpisy = [self.wpis(self.zrodlo, f"p{numer}") for numer in range(4)]
-        wynik = self.oproznij_z_zegarem(kosz_wpisy.LIMIT_OPROZNIANIA_S + 1)
+        wynik = self.oproznij_z_zegarem(kosz_operacje.LIMIT_OPROZNIANIA_S + 1)
         self.assertTrue(wynik["obcieto"])
         self.assertLess(len(wynik["wyniki"]), len(wpisy))
         self.assertTrue(all(wpis.exists() for wpis in wpisy))

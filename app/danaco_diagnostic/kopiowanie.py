@@ -24,21 +24,18 @@ from typing import Any
 
 from . import eksplorator
 from .eksplorator import KOMUNIKAT_KOSZA_TYLKO_DO_ODCZYTU, BladPliku, Katalog, ZasadyKosza, otworz_katalog
+from .domeny.pliki.kosz_operacje import KONFLIKTY, _teraz, nowa_nazwa, zastap_obecny
 from .kosz_wpisy import (
-    KONFLIKTY,
     Korzen,
     LIMIT_SPRZATANIA_S,
     _odczyt_montowan,
-    _teraz,
     _usun_na_stale,
-    nowa_nazwa,
     przemianuj_bez_nadpisania,
     przemianuj_przez_wspolne_montowanie as przemianuj_przez_wspolne_montowanie_katalogow,
     przemianuj_z_obejsciem_exdev,
     skopiuj_obok,
     tozsamosci_koszy,
     w_koszu,
-    zastap_obecny,
 )
 
 OPERACJE = ("przenies", "kopiuj")
