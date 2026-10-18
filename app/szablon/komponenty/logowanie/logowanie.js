@@ -65,15 +65,16 @@ async function wyloguj() {
   if (klucz && app.adres) await zadanieJson(app.adres, "/api/sesja/wyloguj", { metoda: "POST", cialo: {}, limit: CZAS.limitStan, sesja: klucz });
 }
 
-/* Serwer, który sprawdza hasło i wydaje polecenia: nazwa z ustawień usługi, bez wpisanej na stałe (serwer naprawczy się zmienia). */
+/* Serwer, który sprawdza hasło i wydaje polecenia: nazwa z ustawień usługi albo null, gdy stan z pliku jej nie zna (serwer naprawczy się
+   zmienia, więc nie ma nazwy wpisanej na stałe; zdania bez nazwy mówią o „serwerze naprawczym”). */
 function serwerLogowania() {
-  return pobierz(app.stanZPliku, "serwer_akcji") || "naprawczym";
+  return pobierz(app.stanZPliku, "serwer_akcji") || null;
 }
 
 function opisPolaczeniaLogowania() {
   const serwer = serwerLogowania();
-  if (app.tryb === "ladowanie") return { ikona: "info", tekst: "Łączę z serwerem " + serwer + "…" };
-  return { ikona: "uwaga", tekst: "Serwer " + serwer + " nie odpowiada. Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
+  if (app.tryb === "ladowanie") return { ikona: "info", tekst: serwer ? "Łączę się z serwerem " + serwer + "…" : "Łączę się z serwerem naprawczym…" };
+  return { ikona: "uwaga", tekst: (serwer ? "Serwer " + serwer + " nie odpowiada." : "Serwer naprawczy nie odpowiada.") + " Sprawdź połączenie z siecią prywatną; strona spróbuje ponownie sama." };
 }
 
 export function b64DoBufora(tekst) {
@@ -196,7 +197,7 @@ async function zaloguj() {
   const pole = id("logowanie-haslo");
   const haslo = pole ? pole.value : "";
   if (!haslo) { app.bladLogowania = "Wpisz hasło właściciela."; rysujLogowanie(); return; }
-  if (!app.adres) { app.bladLogowania = "Brak połączenia z serwerem " + serwerLogowania() + ", więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
+  if (!app.adres) { const serwer = serwerLogowania(); app.bladLogowania = (serwer ? "Brak połączenia z serwerem " + serwer : "Brak połączenia z serwerem naprawczym") + ", więc nie można sprawdzić hasła."; rysujLogowanie(); return; }
   app.logowanieTrwa = true;
   app.bladLogowania = null;
   rysujLogowanie();
