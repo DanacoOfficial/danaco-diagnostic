@@ -12,9 +12,9 @@ from dataclasses import asdict, dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-from .caddy_odczyt import Dyrektywa, Konfiguracja, dyrektywy_pierwszego_poziomu
-from .dns_publiczny import BladDns, RekordMx, Resolwer
-from .ustawienia import PORTY_POCZTY_DOMYSLNE, POZIOMY_NAJWYZSZE_STRON, NadpisanieCelu, Strony
+from ...caddy_odczyt import Dyrektywa, Konfiguracja, dyrektywy_pierwszego_poziomu
+from ...dns_publiczny import BladDns, RekordMx, Resolwer
+from ...ustawienia import PORTY_POCZTY_DOMYSLNE, POZIOMY_NAJWYZSZE_STRON, NadpisanieCelu, Strony
 
 OPISY_PORTOW_POCZTY = {
     25: "poczta przychodząca", 465: "wysyłanie przez TLS", 587: "wysyłanie", 993: "odbieranie IMAP przez TLS",

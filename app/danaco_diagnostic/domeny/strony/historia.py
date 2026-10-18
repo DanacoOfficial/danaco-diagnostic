@@ -12,7 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .dziennik import dziennik
+from ...dziennik import dziennik
 
 GODZINA_S = 3600
 DNI_HISTORII = 30

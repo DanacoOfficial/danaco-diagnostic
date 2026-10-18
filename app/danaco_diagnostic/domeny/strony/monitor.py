@@ -1,6 +1,6 @@
 """Sprawdzanie stron i usług firmy z zewnątrz, krzyżowo między serwerami, z potwierdzaniem awarii, alarmami i historią dostępności.
 
-Każdy serwer ustala własne cele z konfiguracji Caddy i rekordów MX (`strony_cele`) i publikuje je w swoim stanie. Sprawdza:
+Każdy serwer ustala własne cele z konfiguracji Caddy i rekordów MX (`cele`) i publikuje je w swoim stanie. Sprawdza:
 - cele drugiego serwera „z zewnątrz” (droga `zewnatrz`): przez publiczny DNS i publiczny adres, czyli tak jak klient z internetu —
   to ta droga decyduje o alarmach;
 - własne cele „lokalnie” (droga `lokalnie`) przez ten sam publiczny adres, ale tylko te, których świeżego wyniku z zewnątrz
@@ -25,14 +25,16 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from . import caddy_odczyt, strony_cele, strony_sondy
-from .dns_publiczny import Resolwer
-from .dziennik import dziennik
-from .kontekst import BladZrodla, czas_trwania, iso, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
-from .strony_cele import Cel
-from .strony_historia import Historia
-from .strony_sondy import Ocena, Wynik
-from .ustawienia import Strony, Ustawienia
+from ... import caddy_odczyt
+from . import cele as modul_celow
+from . import sondy as modul_sond
+from ...dns_publiczny import Resolwer
+from ...dziennik import dziennik
+from ...kontekst import BladZrodla, czas_trwania, iso, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
+from .cele import Cel
+from .historia import Historia
+from .sondy import Ocena, Wynik
+from ...ustawienia import Strony, Ustawienia
 
 NAZWA_PLIKU_HISTORII = "strony-historia.json"
 NAZWA_PLIKU_CELOW_SASIADOW = "strony-cele-sasiadow.json"
@@ -66,7 +68,7 @@ class MonitorStron:
     def __init__(
         self, ustawienia: Callable[[], Ustawienia], sasiedzi: Callable[[], SekcjeSasiadow], zatrzymanie: threading.Event | None = None,
         wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe, zegar: Callable[[], float] = time.time,
-        sonda: Callable[[Cel, Resolwer, Strony, str], Wynik] = strony_sondy.sprawdz,
+        sonda: Callable[[Cel, Resolwer, Strony, str], Wynik] = modul_sond.sprawdz,
     ) -> None:
         self._ustawienia = ustawienia
         self._sasiedzi = sasiedzi
@@ -117,7 +119,7 @@ class MonitorStron:
         """Nazwy kierowane przez plik hosts na pętlę zwrotną (tylko dla procesów tego serwera); błąd odczytu = żadnych (sprawdza się wszystko jak dotąd)."""
         try:
             with open(self.plik_hosts, encoding="utf-8", errors="replace") as plik:
-                return strony_cele.hosty_petli(plik.read(1024 * 1024))
+                return modul_celow.hosty_petli(plik.read(1024 * 1024))
         except OSError as blad:
             dziennik.blad_zrodla("strony-hosts", blad)
             return frozenset()
@@ -151,11 +153,11 @@ class MonitorStron:
             ostrzezenia.append("Nie udało się ustalić publicznych adresów tego serwera, więc nie sprawdzam zgodności DNS ani portów poczty.")
         konfiguracja = caddy_odczyt.wczytaj(list(ust.pliki_caddy))
         ostrzezenia.extend(f"Konfiguracja Caddy: {b}." for b in konfiguracja.bledy)
-        cele = strony_cele.cele_z_caddy(konfiguracja, ustawienia.serwer, adresy, ust, self._hosty_lokalne())
-        cele.extend(strony_cele.cele_dodatkowe(ustawienia.serwer, adresy, ust))
+        cele = modul_celow.cele_z_caddy(konfiguracja, ustawienia.serwer, adresy, ust, self._hosty_lokalne())
+        cele.extend(modul_celow.cele_dodatkowe(ustawienia.serwer, adresy, ust))
         if adresy:
-            poczta, dns_ostrzezenia = strony_cele.cele_poczty_i_domen(
-                self._resolwer_dla(ust), strony_cele.hosty_konfiguracji(konfiguracja), ustawienia.serwer, adresy, ust)
+            poczta, dns_ostrzezenia = modul_celow.cele_poczty_i_domen(
+                self._resolwer_dla(ust), modul_celow.hosty_konfiguracji(konfiguracja), ustawienia.serwer, adresy, ust)
             cele.extend(poczta)
             ostrzezenia.extend(dns_ostrzezenia)
         unikalne = {c.id: c for c in cele}
@@ -203,7 +205,7 @@ class MonitorStron:
             proby += 1
             try:
                 wynik = self._sonda(cel, resolwer, ust, ehlo)
-                ocena = strony_sondy.ocen(cel, wynik, ust)
+                ocena = modul_sond.ocen(cel, wynik, ust)
             except Exception as blad:  # noqa: BLE001 — błąd w sprawdzeniu jednego celu nie może zatrzymać pozostałych
                 dziennik.blad_zrodla(f"strony-{cel.id}", blad)
                 return None

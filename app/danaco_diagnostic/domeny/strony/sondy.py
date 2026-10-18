@@ -15,9 +15,9 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from .dns_publiczny import BladDns, Resolwer
-from .strony_cele import Cel
-from .ustawienia import Strony
+from ...dns_publiczny import BladDns, Resolwer
+from .cele import Cel
+from ...ustawienia import Strony
 
 MAKS_TRESC_B = 128 * 1024
 # Odpowiedź doczytywana i odrzucana do końca, żeby nie zrywać połączenia; strumień bez końca przerywa ten limit albo limit czasu połączenia.

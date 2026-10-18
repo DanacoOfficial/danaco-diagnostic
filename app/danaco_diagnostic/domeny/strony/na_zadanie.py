@@ -1,19 +1,19 @@
 """Sprawdzenie jednej strony albo usługi na żądanie (odczyt `strona-sprawdzenie`, przycisk „Sprawdź teraz” w szczegółach celu).
 
 Cel jest brany z ostatniego stanu tego serwera (`strony.cele`: cele własne i drugiego serwera), więc sprawdzić można tylko to, co
-serwer i tak sprawdza w cyklu. Sprawdzenie idzie tą samą sondą co cykl (`strony_sondy`), ale jednorazowo i bez powtórek: nie zmienia
+serwer i tak sprawdza w cyklu. Sprawdzenie idzie tą samą sondą co cykl (`sondy`), ale jednorazowo i bez powtórek: nie zmienia
 historii dostępności, liczników potwierdzeń ani alarmów — wynik trafia tylko do odpowiedzi.
 """
 
 import json
 from typing import Any
 
-from . import strony, strony_sondy
-from .dns_publiczny import Resolwer
-from .kontekst import Kontekst, iso
-from .strony_cele import Cel
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from . import monitor, sondy
+from ...dns_publiczny import Resolwer
+from ...kontekst import Kontekst, iso
+from .cele import Cel
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 # Ten sam plik, który zapisuje usługa (`usluga.NAZWA_PLIKU_STANU`); import modułu usługi zamknąłby cykl importów.
 NAZWA_PLIKU_STANU = "stan.json"
@@ -42,8 +42,8 @@ def sprawdz_teraz(k: Kontekst, parametry: dict[str, Any] | None = None) -> dict[
     if cel is None:
         raise BladAkcji("cel-niedozwolony", f"Serwer {ustawienia.serwer} nie sprawdza tej strony ani usługi. Mogła zniknąć z konfiguracji; odśwież widok.")
     teraz = k.teraz_unix()
-    wynik = strony_sondy.sprawdz(cel, Resolwer(ustawienia.strony.resolwery), ustawienia.strony, strony.nazwa_ehlo(ustawienia))
-    ocena = strony_sondy.ocen(cel, wynik, ustawienia.strony)
+    wynik = sondy.sprawdz(cel, Resolwer(ustawienia.strony.resolwery), ustawienia.strony, monitor.nazwa_ehlo(ustawienia))
+    ocena = sondy.ocen(cel, wynik, ustawienia.strony)
     return {
         "id": cel.id, "sprawdzajacy": ustawienia.serwer, "droga": "lokalnie" if cel.serwer == ustawienia.serwer else "zewnatrz",
         "stan": ocena.stan, "powody": ocena.powody, "kod": wynik.kod, "czas_ms": wynik.czas_ms, "certyfikat_dni": wynik.certyfikat_dni,
