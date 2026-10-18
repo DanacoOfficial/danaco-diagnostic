@@ -1,10 +1,16 @@
-"""Kontekst próbki i pomocnicze funkcje rdzenia: teksty po polsku, czas, bezpieczne wywołanie zbieracza, wykonawcy poleceń."""
+"""Kontekst próbki i moduły z jego podziału: teksty po polsku, czas, bezpieczne wywołanie zbieracza, wykonawcy poleceń, hierarchia wyjątków,
+wersja programu z pliku i normalizacja adresów IP (dawne nazwy w `kontekst`, `ustawienia` i pakiecie wskazują te same obiekty)."""
 
+import ipaddress
 import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic.rdzen import czas, kontekst, polecenia, teksty
+import danaco_diagnostic
+from danaco_diagnostic import kontekst as dawny_kontekst
+from danaco_diagnostic import odwiedziny_klasyfikacja, ustawienia
+from danaco_diagnostic.rdzen import adresy_ip, bledy, czas, kontekst, polecenia, teksty, wersja
 from danaco_diagnostic.rdzen.bledy import BladZrodla
 from danaco_diagnostic.rdzen.kontekst import Kontekst, bezpiecznie, niedostepne
 
@@ -116,6 +122,64 @@ class TestWykonawcow(PrzypadekZKatalogiem):
         k.pamiec("licznik", list).append(1)
         self.assertEqual(Kontekst(ustawienia_probne(self.katalog), poprzednia).pamiec("licznik", list), [1])
         self.assertAlmostEqual(k.teraz_unix(), k.teraz.timestamp())
+
+
+class TestWyjatkowRdzenia(unittest.TestCase):
+    def test_komunikat_kod_i_dodatkowe(self) -> None:
+        blad = bledy.BladProgramu("Nie udało się.", "kod-bledu", serwer="danaco-nexus")
+        self.assertEqual((str(blad), blad.komunikat, blad.kod, blad.dodatkowe), ("Nie udało się.", "Nie udało się.", "kod-bledu", {"serwer": "danaco-nexus"}))
+        self.assertEqual((bledy.BladZrodla("x").kod, bledy.BladZrodla("x").dodatkowe), ("", {}))
+
+    def test_dziedziczenie(self) -> None:
+        self.assertTrue(issubclass(bledy.BladLimituCzasu, bledy.BladPolecenia))
+        self.assertTrue(issubclass(bledy.BladPolecenia, bledy.BladZrodla))
+        for klasa in (bledy.BladZrodla, bledy.BladUstawien):
+            with self.subTest(klasa=klasa.__name__):
+                self.assertTrue(issubclass(klasa, bledy.BladProgramu))
+        self.assertIsInstance(bledy.BladLimituCzasu("x"), Exception)
+
+    def test_dawne_miejsca_importu_wskazuja_te_same_klasy(self) -> None:
+        self.assertIs(dawny_kontekst.BladZrodla, bledy.BladZrodla)
+        self.assertIs(dawny_kontekst.BladPolecenia, bledy.BladPolecenia)
+        self.assertIs(dawny_kontekst.BladLimituCzasu, bledy.BladLimituCzasu)
+        self.assertIs(ustawienia.BladUstawien, bledy.BladUstawien)
+
+
+class TestWersji(unittest.TestCase):
+    def test_pakiet_reeksportuje_stale_rdzenia(self) -> None:
+        self.assertIs(danaco_diagnostic.wersja_programu, wersja.wersja_programu)
+        self.assertEqual((danaco_diagnostic.NAZWA_USLUGI, danaco_diagnostic.WERSJA_KONTRAKTU), (wersja.NAZWA_USLUGI, wersja.WERSJA_KONTRAKTU))
+        self.assertEqual(danaco_diagnostic.WERSJA_KONTRAKTU, 1)
+
+    def test_plik_wersji_lezy_w_katalogu_app_obok_pakietu(self) -> None:
+        self.assertEqual(wersja.plik_wersji(), Path(danaco_diagnostic.__file__).resolve().parents[1] / "WERSJA")
+
+    def test_wersja_z_pliku_albo_nieznana(self) -> None:
+        with mock.patch.object(wersja, "plik_wersji", return_value=Path("/nie/ma/takiego/pliku")):
+            self.assertEqual(wersja.wersja_programu(), "nieznana")
+        plik = mock.Mock()
+        plik.read_text.return_value = " abc1234 \n"
+        with mock.patch.object(wersja, "plik_wersji", return_value=plik):
+            self.assertEqual(wersja.wersja_programu(), "abc1234")
+        plik.read_text.return_value = "\n"
+        with mock.patch.object(wersja, "plik_wersji", return_value=plik):
+            self.assertEqual(wersja.wersja_programu(), "nieznana")
+
+
+class TestAdresowIp(unittest.TestCase):
+    def test_adres_ipv4_ipv6_i_odwzorowany(self) -> None:
+        self.assertEqual(adresy_ip.znormalizuj_adres(" 10.0.0.1 "), ipaddress.IPv4Address("10.0.0.1"))
+        self.assertEqual(adresy_ip.znormalizuj_adres("[2001:db8::1]"), ipaddress.IPv6Address("2001:db8::1"))
+        self.assertEqual(adresy_ip.znormalizuj_adres("::ffff:10.0.0.1"), ipaddress.IPv4Address("10.0.0.1"))
+        for zly in ("", "nie-adres", "10.0.0", "2001:db8::zz"):
+            with self.subTest(zly=zly):
+                self.assertIsNone(adresy_ip.znormalizuj_adres(zly))
+
+    def test_kopia_w_domenie_odwiedzin_daje_te_same_wyniki(self) -> None:
+        """Rdzeń nie importuje domen, więc funkcja jest kopią `odwiedziny_klasyfikacja.adres` do fali 3."""
+        for tekst in ("10.0.0.1", "::ffff:192.168.1.5", "[2001:db8::1]", "zle"):
+            with self.subTest(tekst=tekst):
+                self.assertEqual(adresy_ip.znormalizuj_adres(tekst), odwiedziny_klasyfikacja.adres(tekst))
 
 
 if __name__ == "__main__":

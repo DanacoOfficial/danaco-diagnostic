@@ -1,4 +1,4 @@
-"""Testy jednostkowe warstwy 1 (`danaco_diagnostic/ustawienia/`): scalanie ustawień przez instalator i reeksporty pakietu."""
+"""Testy jednostkowe warstwy 1 (`danaco_diagnostic/ustawienia/`): scalanie żywych ustawień z plikiem startowym przy instalacji."""
 
 import unittest as _unittest
 from pathlib import Path as _Path
