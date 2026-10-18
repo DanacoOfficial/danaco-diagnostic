@@ -2,7 +2,8 @@
 // Uruchomienie (przez `python3 -m testy.zrzuty_ekranu zrob`): node zrzuty.cjs <katalog-roboczy> <port> <numer>/<liczba> [<fd-gniazda>].
 // Katalog roboczy zawiera zywa.html, offline.html, stan.json, widoki.json; wyniki trafiają do DANACO_ZRZUTY_WYJSCIE.
 // Zmienne: DANACO_CZAS_STALY (chwila widziana przez stronę i serwer próbny), DANACO_ZRZUTY_FILTR (fragmenty identyfikatorów widoków po przecinku),
-// DANACO_ZRZUTY_WARIANTY (nazwy wariantów po przecinku). Kod wyjścia: 0 zrobione, 1 błąd widoku, 3 brak przeglądarki.
+// DANACO_ZRZUTY_WARIANTY (nazwy wariantów po przecinku), DANACO_ZRZUTY_PLIK_KRYTYCZNY (plik krytyczny z danych próbnych konfiguracji, ustawia go narzędzie).
+// Kod wyjścia: 0 zrobione, 1 błąd widoku, 3 brak przeglądarki.
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");

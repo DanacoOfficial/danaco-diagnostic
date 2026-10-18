@@ -89,7 +89,7 @@ def sprawdz_rozbior_adresu(zrodlo: str) -> None:
 
 # Trasy ze szczegółami elementów, które istnieją w stanie próbnym (procesy, usługi, zadania, kontenery, maszyny, sesje, alarmy, grupy).
 TRASY_SZCZEGOLOW = (
-    "pamiec/grupy/" + "sesja%3Asession-12.scope%20%28admin%29",
+    "pamiec/grupy/" + "sesja%3Asession-12.scope%20%28danaco-agent%29",
     "procesy/7002-8002", "procesy/544015-545015", "procesy/7001-8001", "sesje/7101-8101",
     "uslugi/danaco-zapis-kontrola.service", "uslugi/ssh.service", "uslugi/danaco-poczta.service",
     "kontenery/nexus-minio-1", "maszyny/linux-1",
@@ -568,7 +568,7 @@ def zrob_zrzuty(wyjscie: Path, procesy: int = DOMYSLNE_PROCESY_PRZEGLADARKI, wid
         raise BladZrzutow(f"Katalog wyników nie jest pusty: {wyjscie}. Podaj nowy albo pusty katalog.")
     wyjscie.mkdir(parents=True, exist_ok=True)
     srodowisko.update(DANACO_ZRZUTY_WYJSCIE=str(wyjscie.resolve()), DANACO_CZAS_STALY=CZAS_STALY.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      DANACO_ZRZUTY_FILTR=widoki, DANACO_ZRZUTY_WARIANTY=warianty)
+                      DANACO_ZRZUTY_FILTR=widoki, DANACO_ZRZUTY_WARIANTY=warianty, DANACO_ZRZUTY_PLIK_KRYTYCZNY=dane_config.PLIK_KRYTYCZNY)
     for zmienna in ("DANACO_ZRZUTY_FILTR", "DANACO_ZRZUTY_WARIANTY"):
         if not srodowisko[zmienna]:
             del srodowisko[zmienna]

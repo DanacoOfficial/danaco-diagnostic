@@ -25,9 +25,9 @@ class TestNazw(unittest.TestCase):
             ("node", ["node", "server.js", "--port", "3000"], "node server.js"),
             ("python3", ["/usr/bin/python3", "-m", "http.server", "8000"], "python3 -m http.server"),
             ("python3", ["python3", "-c", "print(1)"], "python3"),
-            ("2.1.286", ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--verbose"], "ccd-cli/2.1.286"),
-            ("python3", ["/usr/bin/python3", "/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--verbose"], "ccd-cli/2.1.295-8b2928c330c4"),
-            ("sshd-session", ["sshd-session: admin [priv]"], "sshd-session"),
+            ("2.1.286", ["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--verbose"], "ccd-cli/2.1.286"),
+            ("python3", ["/usr/bin/python3", "/home/danaco-agent/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--verbose"], "ccd-cli/2.1.295-8b2928c330c4"),
+            ("sshd-session", ["sshd-session: danaco-official [priv]"], "sshd-session"),
             ("nginx", ["nginx: worker process"], "nginx"),
             ("MainThread", ["/usr/bin/node", "--version"], "node"),
             ("kworker/R-ext4", [], "kworker/R-ext4"),
@@ -46,8 +46,8 @@ class TestNazw(unittest.TestCase):
             (KONTENER, "root", ("kontener", ID_KONTENERA, "kontener nexus-minio-1")),
             (f"/danaco-srodowiska.slice/docker-{'b' * 64}.scope", "root", ("maszyna", "b" * 64, "maszyna srodowisko-linux-1")),
             (f"/system.slice/docker-{'c' * 64}.scope", "root", ("kontener", "c" * 64, f"kontener {'c' * 12}")),
-            ("/user.slice/user-1000.slice/user@1000.service/app.slice/app-x.scope", "admin", ("uzytkownik", "app-x.scope", "app-x.scope (admin)")),
-            ("/user.slice/user-1000.slice/user@1000.service/init.scope", "admin", ("uzytkownik", "user@1000.service", "user@1000.service (admin)")),
+            ("/user.slice/user-1000.slice/user@1000.service/app.slice/app-x.scope", "danaco-official", ("uzytkownik", "app-x.scope", "app-x.scope (danaco-official)")),
+            ("/user.slice/user-1000.slice/user@1000.service/init.scope", "danaco-official", ("uzytkownik", "user@1000.service", "user@1000.service (danaco-official)")),
             ("/init.scope", "root", ("inne", "init.scope", "init.scope")),
             ("/", "root", ("inne", "/", "korzeń cgroup")),
             ("/system.slice/system-getty.slice/getty@tty1.service", "root", ("usluga", "getty@tty1.service", "getty@tty1.service")),
@@ -77,8 +77,8 @@ class TestNazw(unittest.TestCase):
 class TestRozpoznaniaClaude(unittest.TestCase):
     def test_program_sesji_claude(self) -> None:
         prawdziwe = [
-            ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--verbose"],
-            ["/usr/bin/python3", "/home/admin/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--verbose"],
+            ["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--verbose"],
+            ["/usr/bin/python3", "/home/danaco-agent/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--verbose"],
             ["node", "/opt/claude-code/cli.js", "--resume", "abc"],
             ["node", "--max-old-space-size=4096", "/opt/claude-code/cli.js"],
             ["claude", "--resume"],
@@ -96,7 +96,7 @@ class TestRozpoznaniaClaude(unittest.TestCase):
             ["tail", "-f", "/var/log/claude"],
             ["cat", "/home/x/claude"],
             ["grep", "-r", "x", "/opt/claude-code/README"],
-            ["less", "/home/admin/.claude/remote/ccd-cli/2.1.286"],
+            ["less", "/home/danaco-agent/.claude/remote/ccd-cli/2.1.286"],
             ["bash", "-c", "claude --help"],
             ["python3", "-m", "http.server", "/opt/claude-code/"],
             ["claude-mcp-server", "--port", "1"],
@@ -230,7 +230,7 @@ class TestTabeli(PrzypadekZKatalogiem):
         self.assertIn("Katalog roboczy", wynik["procesy"]["sieroty"][0]["powod"])
 
     def test_sierota_po_zakonczonej_sesji_claude(self) -> None:
-        sesja_claude = ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--verbose"]
+        sesja_claude = ["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--verbose"]
         self.proc.dodaj(400, "2.1.286", argv=sesja_claude, start=1000)
         self.proc.dodaj(401, "sleep", argv=["sleep", "9"], start=2000, srodowisko={"CLAUDE_PID": "400", "CLAUDECODE": "1"})
         self.proc.dodaj(402, "sleep", argv=["sleep", "9"], start=2000, srodowisko={"CLAUDE_PID": "999", "CLAUDECODE": "1"})
@@ -242,7 +242,7 @@ class TestTabeli(PrzypadekZKatalogiem):
         self.assertIn("PID 999", sieroty[402])
 
     def test_sierota_claude_bez_pid_i_bez_przodka(self) -> None:
-        sesja_claude = ["/home/admin/.claude/remote/ccd-cli/2.1.286"]
+        sesja_claude = ["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286"]
         self.proc.dodaj(500, "2.1.286", argv=sesja_claude, srodowisko={"CLAUDECODE": "1"})
         self.proc.dodaj(501, "bash", ppid=500, argv=["bash"], srodowisko={"CLAUDECODE": "1"})
         self.proc.dodaj(502, "sleep", ppid=501, argv=["sleep", "9"], srodowisko={"CLAUDECODE": "1"})
@@ -453,7 +453,7 @@ class TestOcenyZakonczenia(PrzypadekZKatalogiem):
 
     def test_polaczenie_ssh_i_nasluch_sshd_maja_rozne_skutki(self) -> None:
         self.proc.dodaj(520, "sshd", ppid=1, argv=["sshd: /usr/sbin/sshd -D [listener]"], cgroup="/system.slice/ssh.service")
-        self.proc.dodaj(521, "sshd", ppid=520, argv=["sshd: admin@pts/0"], cgroup="/user.slice/user-1000.slice/session-5.scope")
+        self.proc.dodaj(521, "sshd", ppid=520, argv=["sshd: danaco-official@pts/0"], cgroup="/user.slice/user-1000.slice/session-5.scope")
         nasluch, polaczenie = self.ocen(520), self.ocen(521)
         self.assertIn("nowe połączenia", nasluch.skutek)
         self.assertIn("połączenie SSH, które on obsługuje", polaczenie.skutek)

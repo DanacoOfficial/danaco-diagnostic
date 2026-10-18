@@ -22,7 +22,7 @@
       "konta": [
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
           "klucze": [
             {
               "etykieta": "pc-root",
@@ -36,12 +36,12 @@
             }
           ],
           "konto": "root",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
           "prawa": []
         },
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-official/.ssh",
           "klucze": [
             {
               "etykieta": "pc",
@@ -63,13 +63,13 @@
               "typ": "ssh-ed25519"
             }
           ],
-          "konto": "admin",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh/authorized_keys",
+          "konto": "danaco-official",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-official/.ssh/authorized_keys",
           "prawa": []
         },
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-agent/.ssh",
           "klucze": [
             {
               "etykieta": "agent",
@@ -83,8 +83,8 @@
               "typ": "ssh-ed25519"
             }
           ],
-          "konto": "agent",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh/authorized_keys",
+          "konto": "danaco-agent",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-agent/.ssh/authorized_keys",
           "prawa": []
         }
       ],
@@ -230,7 +230,7 @@
       "konta": [
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
           "klucze": [
             {
               "etykieta": "pc-root",
@@ -244,15 +244,15 @@
             }
           ],
           "konto": "root",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
           "prawa": []
         },
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-official/.ssh",
           "klucze": [
             {
-              "etykieta": "danaco-admin@danaco-pc",
+              "etykieta": "danaco-official@danaco-pc",
               "odcisk": "SHA256:RXm/ruZ0eTzRXKwi1AQEDynB0VgHQ2ac9KPSFdf/YnA",
               "ogranicza_adres": false,
               "opcje": [],
@@ -279,13 +279,13 @@
               "typ": "ssh-ed25519"
             }
           ],
-          "konto": "admin",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh/authorized_keys",
+          "konto": "danaco-official",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-official/.ssh/authorized_keys",
           "prawa": []
         },
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-agent/.ssh",
           "klucze": [
             {
               "etykieta": "agent",
@@ -299,8 +299,8 @@
               "typ": "ssh-ed25519"
             }
           ],
-          "konto": "agent",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh/authorized_keys",
+          "konto": "danaco-agent",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-agent/.ssh/authorized_keys",
           "prawa": []
         }
       ],
@@ -446,7 +446,7 @@
       "konta": [
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/root/.ssh",
           "klucze": [
             {
               "etykieta": "pc-root",
@@ -460,12 +460,12 @@
             }
           ],
           "konto": "root",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/root/.ssh/authorized_keys",
           "prawa": []
         },
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-official/.ssh",
           "klucze": [
             {
               "etykieta": "pc",
@@ -487,13 +487,13 @@
               "typ": "ssh-ed25519"
             }
           ],
-          "konto": "admin",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/admin/.ssh/authorized_keys",
+          "konto": "danaco-official",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-official/.ssh/authorized_keys",
           "prawa": []
         },
         {
           "jest": true,
-          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh",
+          "katalog_ssh": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-agent/.ssh",
           "klucze": [
             {
               "etykieta": "agent",
@@ -507,8 +507,8 @@
               "typ": "ssh-ed25519"
             }
           ],
-          "konto": "agent",
-          "plik": "/danaco-nexus/danaco-cache/accounts/admin/tmp/diag-test-rkc5ttu8/domy/agent/.ssh/authorized_keys",
+          "konto": "danaco-agent",
+          "plik": "/danaco-nexus/danaco-cache/accounts/danaco-agent/tmp/diag-test-rkc5ttu8/domy/danaco-agent/.ssh/authorized_keys",
           "prawa": []
         }
       ],

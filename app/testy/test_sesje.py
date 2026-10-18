@@ -10,7 +10,7 @@ from danaco_diagnostic.kontekst import iso
 from .podstawa import FalszywyProc, PrzypadekZKatalogiem, ustawienia_probne
 
 UUID = "6d66cf5f-fcac-4c65-9af2-1215149d8b26"
-CLAUDE = ["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"]
+CLAUDE = ["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"]
 
 
 def napis_czasu(sekundy_temu: float) -> str:
@@ -37,16 +37,16 @@ class TestSesji(PrzypadekZKatalogiem):
     def test_dopasowanie_po_identyfikatorze_nazwie_i_czasie_startu(self) -> None:
         start_s = 1000
         uruchomiony = self.proc.czas_rozruchu + start_s // 100
-        self.sesja("admin", "2026-10-03-6d66cf5f", session_id=UUID, nazwa="Przejmij sesje", cwd="/x", stan="aktywna", utworzono=napis_czasu(0), ostatnia_aktywnosc=napis_czasu(60))
-        self.sesja("admin", "2026-10-03-aaaaaaaa", session_id="aaaa", nazwa="Nazwana", cwd="/y", stan="aktywna", utworzono=napis_czasu(99999), ostatnia_aktywnosc=napis_czasu(7200))
-        self.sesja("admin", "2026-10-03-bbbbbbbb", session_id="bbbb", nazwa="Stara", cwd="/z", stan="zakończona (other)", utworzono=uruchomiony_czas(uruchomiony + 20), ostatnia_aktywnosc=napis_czasu(99999))
+        self.sesja("danaco-agent", "2026-10-03-6d66cf5f", session_id=UUID, nazwa="Przejmij sesje", cwd="/x", stan="aktywna", utworzono=napis_czasu(0), ostatnia_aktywnosc=napis_czasu(60))
+        self.sesja("danaco-agent", "2026-10-03-aaaaaaaa", session_id="aaaa", nazwa="Nazwana", cwd="/y", stan="aktywna", utworzono=napis_czasu(99999), ostatnia_aktywnosc=napis_czasu(7200))
+        self.sesja("danaco-agent", "2026-10-03-bbbbbbbb", session_id="bbbb", nazwa="Stara", cwd="/z", stan="zakończona (other)", utworzono=uruchomiony_czas(uruchomiony + 20), ostatnia_aktywnosc=napis_czasu(99999))
         self.proc.dodaj(10, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, cwd="/x", start=500)
         self.proc.dodaj(11, "2.1.286", argv=CLAUDE, uid=0, cwd="/y", start=500, srodowisko={"CLAUDE_CODE_SESSION_NAME": "Nazwana"})
         self.proc.dodaj(12, "2.1.286", argv=CLAUDE, uid=0, cwd="/z", start=start_s)
         k = self.tabela()
         # konto procesu to „root”, więc zmieniamy nazwy kont w rekordach tylko dla dopasowania po nazwie i czasie
         for rekord in sesje.rekordy(k):
-            rekord["konto"] = "root" if rekord["identyfikator"] != UUID else "admin"
+            rekord["konto"] = "root" if rekord["identyfikator"] != UUID else "danaco-agent"
         po_pid = {p.pid: p for p in k.tabela_procesow}
         self.assertEqual(sesje.rekord_procesu(k, po_pid[10])["nazwa"], "Przejmij sesje")
         self.assertEqual(sesje.rekord_procesu(k, po_pid[11])["nazwa"], "Nazwana")
@@ -65,14 +65,14 @@ class TestSesji(PrzypadekZKatalogiem):
         self.assertEqual(sesje.rekord_procesu(k, proces)["nazwa"], "Ta sama sekunda")
 
     def test_aktywnosc_wedlug_rekordu_i_bez_rekordu(self) -> None:
-        self.sesja("admin", "2026-10-03-aaaa", session_id=UUID, nazwa="N", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(120))
+        self.sesja("danaco-agent", "2026-10-03-aaaa", session_id=UUID, nazwa="N", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(120))
         self.proc.dodaj(10, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, start=500)
         self.proc.dodaj(11, "2.1.286", argv=CLAUDE, uid=0, start=500)
         k = self.tabela()
         po_pid = {p.pid: p for p in k.tabela_procesow}
         po_pid[10].cpu_10min = 0.0
         self.assertTrue(sesje.czy_aktywna(k, po_pid[10]))
-        self.sesja("admin", "2026-10-03-bbbb", session_id="bbbb", nazwa="N2", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(7200))
+        self.sesja("danaco-agent", "2026-10-03-bbbb", session_id="bbbb", nazwa="N2", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(7200))
         k2 = self.tabela()
         k2.poprzednia.clear()
         stan = k2.pamiec("sesje", sesje.StanSesji)
@@ -90,7 +90,7 @@ class TestSesji(PrzypadekZKatalogiem):
         self.assertFalse(sesje.czy_aktywna(k2, po_pid2[11]))
 
     def test_aktywnosc_wedlug_transkryptu_i_procesora(self) -> None:
-        self.sesja("admin", "2026-10-04-eeeeeeee", session_id=UUID, nazwa="Długa praca", stan="aktywna",
+        self.sesja("danaco-agent", "2026-10-04-eeeeeeee", session_id=UUID, nazwa="Długa praca", stan="aktywna",
                    utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(7200))
         self.proc.dodaj(30, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, start=500)
         k = self.tabela()
@@ -101,7 +101,7 @@ class TestSesji(PrzypadekZKatalogiem):
         proces.cpu_10min = 2.0
         self.assertTrue(sesje.czy_aktywna(k, proces))
         proces.cpu_10min = 0.1
-        transkrypt = self.sesje / "admin" / "2026-10-04-eeeeeeee" / "transkrypt.jsonl"
+        transkrypt = self.sesje / "danaco-agent" / "2026-10-04-eeeeeeee" / "transkrypt.jsonl"
         transkrypt.write_text("{}\n", encoding="utf-8")
         k.poprzednia.clear()
         self.assertTrue(sesje.czy_aktywna(k, proces))
@@ -113,7 +113,7 @@ class TestSesji(PrzypadekZKatalogiem):
         self.assertFalse(sesje.czy_aktywna(k, proces))
 
     def test_zdarzenie_zakonczonej_sesji_nie_swiadczy_o_pracy(self) -> None:
-        self.sesja("admin", "2026-10-04-ffffffff", session_id=UUID, nazwa="Zamknięta", stan="zakończona (other)",
+        self.sesja("danaco-agent", "2026-10-04-ffffffff", session_id=UUID, nazwa="Zamknięta", stan="zakończona (other)",
                    utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(60))
         self.proc.dodaj(31, "2.1.286", argv=[*CLAUDE, f"--resume={UUID}"], uid=0, start=500)
         k = self.tabela()
@@ -139,13 +139,13 @@ class TestSesji(PrzypadekZKatalogiem):
         self.assertEqual(sesje.liczba_sesji(k), 1)
 
     def test_katalogi_sesji(self) -> None:
-        self.sesja("admin", "a", stan="aktywna", ostatnia_aktywnosc="2026-10-03 12:00:00 UTC")
-        self.sesja("admin", "b", stan="zakończona (other)", ostatnia_aktywnosc="2026-10-03 13:00:00 UTC")
+        self.sesja("danaco-agent", "a", stan="aktywna", ostatnia_aktywnosc="2026-10-03 12:00:00 UTC")
+        self.sesja("danaco-agent", "b", stan="zakończona (other)", ostatnia_aktywnosc="2026-10-03 13:00:00 UTC")
         self.sesja("agent", "c", stan="zakończona (other)")
         wynik = sesje._katalogi(self.kontekst(ustawienia_probne(self.katalog)))
         self.assertEqual(wynik, [
-            {"konto": "admin", "aktywne": 1, "razem": 2, "ostatnia_aktywnosc": "2026-10-03T13:00:00Z"},
             {"konto": "agent", "aktywne": 0, "razem": 1, "ostatnia_aktywnosc": None},
+            {"konto": "danaco-agent", "aktywne": 1, "razem": 2, "ostatnia_aktywnosc": "2026-10-03T13:00:00Z"},
         ])
 
 

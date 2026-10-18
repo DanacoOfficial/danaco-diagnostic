@@ -14,7 +14,7 @@ from danaco_diagnostic.wyniki_maszyn import WynikiMaszyn
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
 SESJA_STRONY = {"konto": "root", "zadanie": maszyny.IDENTYFIKATOR_ZADANIA, "rola": "admin", "tryb": "praca", "gniazdo": 2, "gotowa": True, "trwa_s": 300, "bezczynna_s": 20, "operacji_w_toku": 0}
-SESJA_CUDZA = {**SESJA_STRONY, "konto": "admin", "zadanie": "admin-cli", "gniazdo": 1}
+SESJA_CUDZA = {**SESJA_STRONY, "konto": "danaco-agent", "zadanie": "danaco-agent-cli", "gniazdo": 1}
 
 
 class Zegar:
@@ -132,7 +132,7 @@ class TestPrzygotowaniaWynikow(PodstawaWynikow):
         with self.assertRaises(BladAkcji) as kontekst:
             self.wyniki.przygotuj("linux", 1, ["wyniki"], "10.0.0.1")
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
-        self.assertIn("należy do sesji admin-cli konta admin", kontekst.exception.komunikat)
+        self.assertIn("należy do sesji danaco-agent-cli konta danaco-agent", kontekst.exception.komunikat)
         self.assertIn("danaco-srodowisko linux pobierz", kontekst.exception.komunikat)
         self.assertEqual((self.pobrania, self.pliki()), ([], []))
 

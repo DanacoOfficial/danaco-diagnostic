@@ -373,7 +373,7 @@ async function scenariuszHistoriiInstalacji(przegladarka) {
   const pierwszy = (await wiersze.first().innerText()).replace(/\s+/g, " ");
   wynik("historia: pierwsza strona ma 25 wpisów od najnowszego z kto, co i wynikiem", (await wiersze.count()) === 25 && /Automatyczna aktualizacja/.test(pierwszy) && /Zaktualizowano 2 pakiety: libcares0, openssl/.test(pierwszy) && /Wykonano/.test(pierwszy), pierwszy);
   const tekstTabeli = (await blok.locator("table").innerText()).replace(/\s+/g, " ");
-  wynik("historia: konto bez numeru, polecenie i zmiany po polsku", /admin/.test(tekstTabeli) && !/\(1001\)/.test(tekstTabeli) && /Zainstalowano 1 pakiet: jq/.test(tekstTabeli) && /Usunięto 1 pakiet: mkvtoolnix/.test(tekstTabeli) && /Usunięto razem z ustawieniami 1 pakiet: sl/.test(tekstTabeli), tekstTabeli.slice(0, 500));
+  wynik("historia: konto bez numeru, polecenie i zmiany po polsku", /danaco-diagnostic-agent/.test(tekstTabeli) && !/\(1018\)/.test(tekstTabeli) && /Zainstalowano 1 pakiet: jq/.test(tekstTabeli) && /Usunięto 1 pakiet: mkvtoolnix/.test(tekstTabeli) && /Usunięto razem z ustawieniami 1 pakiet: sl/.test(tekstTabeli), tekstTabeli.slice(0, 500));
   wynik("historia: żaden identyfikator rodzaju działania nie trafia na stronę", !/ponowna-instalacja|usuniecie-z-ustawieniami|obnizenie-wersji|undefined|NaN|\[object/.test(await tekstWidoku(strona)));
   await blok.getByRole("button", { name: "Pokaż starsze wpisy" }).click();
   await czekajNaTekst(strona, /Pokazano 50 z 70 wpisów\./);

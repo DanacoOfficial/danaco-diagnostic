@@ -72,16 +72,16 @@ class PodstawaSesjiClaude(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         self.proc = FalszywyProc(self.katalog)
-        self.dom_admina = self.katalog / "dom-admin"
+        self.dom_asystenta = self.katalog / "dom-danaco-diagnostic-agent"
         self.profil = self.katalog / "projekty" / "danaco-nexus-1.0" / "environments" / "production" / "nexus" / "data" / "claude-profil"
-        self.u = ustawienia_probne(self.katalog, asystent={"uzytkownik": "admin"}, konfiguracje_claude=[str(self.katalog / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
-        zalozenie = mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[("admin", str(self.dom_admina)), ("bez-domu", "/"), ("brak", str(self.katalog / "nie-ma"))])
+        self.u = ustawienia_probne(self.katalog, asystent={"uzytkownik": "danaco-diagnostic-agent"}, konfiguracje_claude=[str(self.katalog / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
+        zalozenie = mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[("danaco-diagnostic-agent", str(self.dom_asystenta)), ("bez-domu", "/"), ("brak", str(self.katalog / "nie-ma"))])
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
         self.zbuduj()
 
     def zbuduj(self) -> None:
-        projekty = self.dom_admina / ".claude" / "projects" / "-srv-projekt"
+        projekty = self.dom_asystenta / ".claude" / "projects" / "-srv-projekt"
         self.t1 = zapisz_jsonl(projekty / f"{U1}.jsonl", [
             {"type": "system", "subtype": "informational", "content": "start", "cwd": "/srv/projekt", "entrypoint": "cli", "version": "2.1.290", "timestamp": "2026-10-10T07:00:00.000Z"},
             rekord("user", "<command-name>/clear</command-name>"),
@@ -92,7 +92,7 @@ class PodstawaSesjiClaude(PrzypadekZKatalogiem):
             rekord("user", [{"type": "tool_result", "content": [{"type": "text", "text": "błąd"}], "is_error": True}]),
             rekord("assistant", [{"type": "text", "text": "Gotowe."}], isSidechain=True),
         ])
-        self.katalog_sesji = self.katalog / "sesje" / "admin" / "2026-10-10-11111111"
+        self.katalog_sesji = self.katalog / "sesje" / "danaco-diagnostic-agent" / "2026-10-10-11111111"
         self.katalog_sesji.mkdir(parents=True)
         (self.katalog_sesji / "sesja.json").write_text(json.dumps({"session_id": U1, "cwd": "/srv/projekt", "nazwa": None, "utworzono": "2026-10-10 07:00:00 UTC", "stan": "zakończona"}), encoding="utf-8")
         (self.katalog_sesji / "README.md").write_text(SZABLON_README.replace("## Stan", f"Hasło: password={SEKRET}\n\n## Stan"), encoding="utf-8")
@@ -107,11 +107,11 @@ class PodstawaSesjiClaude(PrzypadekZKatalogiem):
         zapisz_jsonl(projekty / U2 / "subagents" / "agent-a.jsonl", [rekord("user", "podagent")])
         zapisz_jsonl(self.profil / "projects" / "-nexus" / f"{U3}.jsonl", [{"type": "user", "message": {"content": "Pytanie klienta Nexusa"}, "entrypoint": "sdk-cli"}])
         zapisz_jsonl(self.u.katalog_danych_asystenta / "konfiguracja" / "projects" / "-asystent" / f"{U4}.jsonl", [rekord("user", "Pytanie do asystenta")])
-        (self.dom_admina / ".claude" / "projects" / "-srv-projekt" / "nie-sesja.jsonl").write_text("{}", encoding="utf-8")
+        (self.dom_asystenta / ".claude" / "projects" / "-srv-projekt" / "nie-sesja.jsonl").write_text("{}", encoding="utf-8")
         agent = self.katalog / "sesje" / "agent" / "2026-10-01-deadbeef"
         agent.mkdir(parents=True)
         (agent / "README.md").write_text("## Cel\nPorządek w katalogach agenta\n\n## Stan\n(co zrobione)\n", encoding="utf-8")
-        postarz(self.katalog / "sesje", self.dom_admina, self.profil, self.u.katalog_danych_asystenta)
+        postarz(self.katalog / "sesje", self.dom_asystenta, self.profil, self.u.katalog_danych_asystenta)
 
     def kontekst_sesji(self):
         return self.kontekst(self.u, self.proc)
@@ -129,11 +129,11 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         sesje_ = {s["klucz"]: s for s in wynik["sesje"]}
         self.assertEqual(set(sesje_), {U1, U2, U3, U4, "agent/2026-10-01-deadbeef"})
         self.assertEqual({r["rodzaj"] for r in wynik["korzenie"]}, {"dom", "aplikacja", "asystent"})
-        # Sesja U3 należy do właściciela katalogu profilu (konto uruchamiające testy), pozostałe trzy sesje admina są podstawione w `setUp`.
+        # Sesja U3 należy do właściciela katalogu profilu (konto uruchamiające testy), pozostałe trzy sesje konta asystenta są podstawione w `setUp`.
         wlasciciel_profilu = Path(self.profil).owner()
         konta = {w["konto"]: w["sesje"] for w in wynik["konta"]}
-        self.assertEqual(konta["admin"], 4 if wlasciciel_profilu == "admin" else 3)
-        self.assertEqual(konta[wlasciciel_profilu], 4 if wlasciciel_profilu == "admin" else 1)
+        self.assertEqual(konta["danaco-diagnostic-agent"], 4 if wlasciciel_profilu == "danaco-diagnostic-agent" else 3)
+        self.assertEqual(konta[wlasciciel_profilu], 4 if wlasciciel_profilu == "danaco-diagnostic-agent" else 1)
         self.assertEqual(sesje_[U1]["kategoria"], "wlasciciel-terminal")
         self.assertEqual(sesje_[U2]["kategoria"], "wlasciciel-aplikacja")
         self.assertEqual((sesje_[U3]["kategoria"], sesje_[U3]["konto"]), ("aplikacja", Path(self.profil).owner()))
@@ -172,7 +172,7 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         inny = self.katalog / "inny-profil"
         zapisz_jsonl(inny / "projects" / "-x" / f"{U5}.jsonl", [rekord("user", "Sesja z procesu")])
         self.proc.dodaj(40, "claude", argv=["/opt/code-cli/bin/claude-produkcja"], uid=os.getuid(), srodowisko={"CLAUDE_CONFIG_DIR": str(inny)})
-        dowiazany = self.dom_admina / ".claude" / "projects" / "-dowiazanie"
+        dowiazany = self.dom_asystenta / ".claude" / "projects" / "-dowiazanie"
         dowiazany.symlink_to(inny / "projects" / "-x")
         sesje_ = self.po_kluczu()
         self.assertIn(U5, sesje_)
@@ -189,7 +189,7 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
     def test_klucz_sesji(self) -> None:
         self.assertEqual(danaco_code_cli_sessions.klucz_sesji(U1), U1)
         self.assertEqual(danaco_code_cli_sessions.klucz_sesji("agent/2026-10-01-deadbeef"), "agent/2026-10-01-deadbeef")
-        for zly in (None, 5, "", "../x", "admin/..", "admin/.", "a/b/c", "Admin/x", "admin/-x", "A" * 8 + U1[8:], "admin/" + "x" * 120):
+        for zly in (None, 5, "", "../x", "danaco-diagnostic-agent/..", "danaco-diagnostic-agent/.", "a/b/c", "Danaco-diagnostic-agent/x", "danaco-diagnostic-agent/-x", "A" * 8 + U1[8:], "danaco-diagnostic-agent/" + "x" * 120):
             with self.subTest(klucz=zly), self.assertRaises(BladAkcji) as kontekst:
                 danaco_code_cli_sessions.klucz_sesji(zly)
             self.assertEqual(kontekst.exception.kod, "zle-zadanie")
@@ -198,25 +198,25 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
         self.assertEqual(kontekst.exception.kod, "cel-zmienil-sie")
 
     def test_katalogi_kont_nie_sa_sesjami_takze_gdy_ustawienie_wskazuje_danaco_user(self) -> None:
-        """Odtworzenie 15.10.2026: `sesje` wskazywało `danaco-user`, więc domy kont, katalogi grup tożsamości i `admin/klucze` szły
+        """Odtworzenie 15.10.2026: `sesje` wskazywało `danaco-user`, więc domy kont, katalogi grup tożsamości i katalog kluczy w domu konta szły
         do kosza jako sesje. Teraz wykaz bierze tylko katalogi `<data>-<id>`, a domy i katalogi grup są chronione."""
         uzytkownicy = self.katalog / "danaco-user"
         dom_agenta = uzytkownicy / "danaco-official" / "danaco-agent"
         dom_huba = uzytkownicy / "danaco-code-cli" / "danaco-hub"
         asystenci_lexa = uzytkownicy / "danaco-code-cli" / "danaco-lex"
-        dom_admina = uzytkownicy / "admin"
-        for katalog in (dom_agenta / ".claude", dom_huba, asystenci_lexa, dom_admina / "klucze", dom_admina / "node_modules", uzytkownicy / "danaco-vm-remote" / "wymiana"):
+        dom_asystenta = uzytkownicy / "danaco-diagnostic-agent"
+        for katalog in (dom_agenta / ".claude", dom_huba, asystenci_lexa, dom_asystenta / "klucze", dom_asystenta / "node_modules", uzytkownicy / "danaco-vm-remote" / "wymiana"):
             katalog.mkdir(parents=True, exist_ok=True)
         for dom in (dom_agenta, dom_huba, asystenci_lexa, uzytkownicy / "danaco-official"):
             (dom / "README.md").write_text("## Cel\nKatalog domowy konta\n", encoding="utf-8")
         sesja_w3 = dom_agenta / "sessions" / "danaco-server" / "2026-10-15-abcdef12"
         sesja_asystenta = asystenci_lexa / "sessions" / "danaco-lex" / "klient" / "2026-10-15-0badc0de"
-        for katalog in (sesja_w3, sesja_asystenta, dom_admina / "sessions" / "danaco-x"):
+        for katalog in (sesja_w3, sesja_asystenta, dom_asystenta / "sessions" / "danaco-x"):
             katalog.mkdir(parents=True)
         (sesja_w3 / "README.md").write_text("## Cel\nSesja agenta\n", encoding="utf-8")
         (sesja_asystenta / "sesja.json").write_text(json.dumps({"session_id": U5}), encoding="utf-8")
         postarz(uzytkownicy)
-        konta = [("admin", str(dom_admina)), ("danaco-agent", str(dom_agenta)), ("danaco-hub", str(dom_huba)), ("danaco-vm-remote", str(uzytkownicy / "danaco-vm-remote"))]
+        konta = [("danaco-diagnostic-agent", str(dom_asystenta)), ("danaco-agent", str(dom_agenta)), ("danaco-hub", str(dom_huba)), ("danaco-vm-remote", str(uzytkownicy / "danaco-vm-remote"))]
         self.u = dataclasses.replace(self.u, sesje=uzytkownicy)
         nakladka = self.katalog / "rm-probny"
         nakladka.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
@@ -225,22 +225,22 @@ class TestZbieraniaSesji(PodstawaSesjiClaude):
                 mock.patch.object(danaco_code_cli_sessions, "zasady_kosza", return_value=eksplorator.ZasadyKosza(nakladka)):
             klucze = set(self.po_kluczu())
             proba = danaco_code_cli_sessions.proba_usuniecia(self.kontekst_sesji())
-        self.assertEqual(klucze & {"danaco-official/danaco-agent", "danaco-official/danaco-official", "danaco-code-cli/danaco-hub", "admin/klucze",
-                                   "admin/sessions", "admin/node_modules", "danaco-vm-remote/wymiana"}, set())
+        self.assertEqual(klucze & {"danaco-official/danaco-agent", "danaco-official/danaco-official", "danaco-code-cli/danaco-hub", "danaco-diagnostic-agent/klucze",
+                                   "danaco-diagnostic-agent/sessions", "danaco-diagnostic-agent/node_modules", "danaco-vm-remote/wymiana"}, set())
         self.assertIn("danaco-agent/2026-10-15-abcdef12", klucze)
         self.assertIn(U5, klucze)
         odrzucone = {w["sciezka"] for w in proba["odrzucone"]}
         self.assertIn(str(dom_agenta), odrzucone)
-        self.assertIn(str(dom_admina / "klucze"), odrzucone)
+        self.assertIn(str(dom_asystenta / "klucze"), odrzucone)
         usuwane = {s for w in proba["do_usuniecia"] for s in w["sciezki"]}
         self.assertIn(str(sesja_w3), usuwane)
-        chronione = [str(p) for p in (uzytkownicy, uzytkownicy / "danaco-official", dom_agenta, dom_huba, asystenci_lexa, dom_admina / "klucze", dom_admina / "sessions",
+        chronione = [str(p) for p in (uzytkownicy, uzytkownicy / "danaco-official", dom_agenta, dom_huba, asystenci_lexa, dom_asystenta / "klucze", dom_asystenta / "sessions",
                                       dom_agenta / "sessions", sesja_w3.parent, sesja_asystenta.parent, sesja_asystenta.parent.parent)]
         self.assertEqual({s for s in usuwane if s in chronione or any(c.startswith(s + "/") for c in chronione)}, set())
         for sciezka in chronione:
             with self.subTest(sciezka=sciezka):
                 self.assertIsNotNone(danaco_code_cli_sessions.powod_ochrony(sciezka, danaco_code_cli_sessions.domy_kont(konta)))
-        for zly in ("danaco-official/danaco-agent", "admin/klucze", "danaco-code-cli/danaco-hub", "admin/sessions"):
+        for zly in ("danaco-official/danaco-agent", "danaco-diagnostic-agent/klucze", "danaco-code-cli/danaco-hub", "danaco-diagnostic-agent/sessions"):
             with self.subTest(klucz=zly), self.assertRaises(BladAkcji):
                 danaco_code_cli_sessions.klucz_sesji(zly)
 
@@ -300,7 +300,7 @@ class TestOpisuIPrzebiegu(PodstawaSesjiClaude):
         srodek = danaco_code_cli_sessions.odczytaj_przebieg(k, {"sesja": U1, "od": 5})
         self.assertEqual(srodek["wpisy"][0]["rola"], "zdarzenie")
         self.assertGreater(srodek["poczatek"], 5)
-        dlugi = zapisz_jsonl(self.dom_admina / ".claude" / "projects" / "-srv-projekt" / f"{U5}.jsonl", [rekord("user", "a" * 5000), rekord("assistant", [{"type": "text", "text": "po długim"}])])
+        dlugi = zapisz_jsonl(self.dom_asystenta / ".claude" / "projects" / "-srv-projekt" / f"{U5}.jsonl", [rekord("user", "a" * 5000), rekord("assistant", [{"type": "text", "text": "po długim"}])])
         postarz(dlugi)
         with mock.patch.object(przebieg, "MAKS_OKNO_B", 1024):
             wynik = danaco_code_cli_sessions.odczytaj_przebieg(k, {"sesja": U5})
@@ -327,13 +327,13 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
     def test_rodzaje_i_miejsce(self) -> None:
         proc = FalszywyProc(self.katalog)
         u = ustawienia_probne(self.katalog)
-        admin = os.getuid()
+        uid_konta = os.getuid()
         asystent = str(u.katalog_danych_asystenta / "konfiguracja")
         profil_staging = "/danaco-nexus/danaco-projects/danaco-nexus-1.0/environments/staging/nexus/data/claude-profil"
-        proc.dodaj(10, "claude", argv=["/home/x/.claude/remote/ccd-cli/2.1.293", "--output-format", "stream-json"], uid=admin)
-        proc.dodaj(11, "claude", ppid=10, argv=["/home/x/.claude/remote/ccd-cli/2.1.293"], uid=admin)
-        proc.dodaj(12, "claude", argv=["/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja", "-p"], uid=admin, srodowisko={"CLAUDE_CONFIG_DIR": asystent})
-        proc.dodaj(13, "claude", argv=["/danaco-nexus/danaco-services/code-cli/wersje/2.1.289/claude"], uid=admin, srodowisko={"CLAUDE_CONFIG_DIR": profil_staging})
+        proc.dodaj(10, "claude", argv=["/home/x/.claude/remote/ccd-cli/2.1.293", "--output-format", "stream-json"], uid=uid_konta)
+        proc.dodaj(11, "claude", ppid=10, argv=["/home/x/.claude/remote/ccd-cli/2.1.293"], uid=uid_konta)
+        proc.dodaj(12, "claude", argv=["/danaco-nexus/danaco-services/code-cli/bin/claude-produkcja", "-p"], uid=uid_konta, srodowisko={"CLAUDE_CONFIG_DIR": asystent})
+        proc.dodaj(13, "claude", argv=["/danaco-nexus/danaco-services/code-cli/wersje/2.1.289/claude"], uid=uid_konta, srodowisko={"CLAUDE_CONFIG_DIR": profil_staging})
         proc.dodaj(14, "claude", argv=["/usr/bin/claude"], uid=999999)
         k = self.kontekst(u, proc)
         tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
@@ -367,11 +367,11 @@ class TestRodzajuProcesuSesji(PrzypadekZKatalogiem):
     def test_sesja_aplikacji_z_sandboxem_to_jeden_wiersz_rodzaju_aplikacja(self) -> None:
         # Aplikacja Claude: interpreter z programem w pierwszym argumencie → bwrap → Code CLI. Sandbox i Code CLI pod nim nie są podagentami.
         proc = FalszywyProc(self.katalog)
-        admin = os.getuid()
+        uid_konta = os.getuid()
         claude = "/danaco-server/danaco-services/code-cli/wersje/2.1.296/claude"
-        proc.dodaj(10, "python3", argv=["/usr/bin/python3", "/home/x/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--output-format", "stream-json"], uid=admin)
-        proc.dodaj(11, "bwrap", ppid=10, argv=["/usr/bin/bwrap", "--dev-bind", "/", "/", "--", claude, "--strict-mcp-config"], uid=admin)
-        proc.dodaj(12, "claude", ppid=11, argv=[claude, "--strict-mcp-config"], uid=admin)
+        proc.dodaj(10, "python3", argv=["/usr/bin/python3", "/home/x/.claude/remote/ccd-cli/2.1.295-8b2928c330c4", "--output-format", "stream-json"], uid=uid_konta)
+        proc.dodaj(11, "bwrap", ppid=10, argv=["/usr/bin/bwrap", "--dev-bind", "/", "/", "--", claude, "--strict-mcp-config"], uid=uid_konta)
+        proc.dodaj(12, "claude", ppid=11, argv=[claude, "--strict-mcp-config"], uid=uid_konta)
         k = self.kontekst(ustawienia_probne(self.katalog), proc)
         k.tabela_procesow = procesy.odczytaj_tabele(k, z_pamiecia=False)
         sesje.podlacz(k)
@@ -386,8 +386,8 @@ SKRYPT_CLAUDE = "import time\ntime.sleep(120)\n"
 class PodstawaAkcjiSesji(PodstawaAkcji):
     def setUp(self) -> None:
         super().setUp()
-        self.dom_admina = self.katalog / "dom-admin"
-        for nazwa, wartosc in (("_konta_systemu", [("admin", str(self.dom_admina))]), ("_procesy_claude", [])):
+        self.dom_asystenta = self.katalog / "dom-danaco-diagnostic-agent"
+        for nazwa, wartosc in (("_konta_systemu", [("danaco-diagnostic-agent", str(self.dom_asystenta))]), ("_procesy_claude", [])):
             zalozenie = mock.patch.object(danaco_code_cli_sessions, nazwa, return_value=wartosc)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
@@ -401,14 +401,14 @@ class PodstawaAkcjiSesji(PodstawaAkcji):
         self.addCleanup(zalozenie.stop)
         # Każdy test ma własny identyfikator sesji: procesy próbne testów działających równolegle nie mogą do niej pasować.
         self.sesja = str(uuid.uuid4())
-        projekty = self.dom_admina / ".claude" / "projects" / "-srv-projekt"
+        projekty = self.dom_asystenta / ".claude" / "projects" / "-srv-projekt"
         self.transkrypt = zapisz_jsonl(projekty / f"{self.sesja}.jsonl", [rekord("user", "Sesja do usunięcia")])
         zapisz_jsonl(projekty / self.sesja / "subagents" / "a.jsonl", [rekord("user", "podagent")])
-        self.katalog_sesji = self.katalog / "sesje" / "admin" / "2026-10-10-11111111"
+        self.katalog_sesji = self.katalog / "sesje" / "danaco-diagnostic-agent" / "2026-10-10-11111111"
         self.katalog_sesji.mkdir(parents=True)
         (self.katalog_sesji / "sesja.json").write_text(json.dumps({"session_id": self.sesja}), encoding="utf-8")
         os.link(self.transkrypt, self.katalog_sesji / "transkrypt.jsonl")
-        postarz(self.katalog / "sesje", self.dom_admina)
+        postarz(self.katalog / "sesje", self.dom_asystenta)
 
     def proces_claude(self, *argumenty: str) -> int:
         """Proces „claude” odłączony od testu (powłoka pośrednia kończy się od razu): potomka usługi strona nie pozwala kończyć."""
@@ -485,7 +485,7 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
     def test_sciezki_tylko_z_katalogow_sesji_i_konfiguracji(self) -> None:
         sesja = danaco_code_cli_sessions.znajdz(self.akcje._kontekst(), self.sesja)
         self.assertTrue(all(danaco_code_cli_sessions._w_korzeniach(s, sesja, self.u) for s in sesja.sciezki))
-        for obca in ("/etc/passwd", str(self.dom_admina / ".claude" / "projects"), str(self.dom_admina / ".claude" / "settings.json"), str(self.katalog / "sesje" / "admin")):
+        for obca in ("/etc/passwd", str(self.dom_asystenta / ".claude" / "projects"), str(self.dom_asystenta / ".claude" / "settings.json"), str(self.katalog / "sesje" / "danaco-diagnostic-agent")):
             with self.subTest(sciezka=obca):
                 self.assertFalse(danaco_code_cli_sessions._w_korzeniach(obca, sesja, self.u))
 
@@ -493,7 +493,7 @@ class TestUsuwaniaSesji(PodstawaAkcjiSesji):
         dom_agenta = self.katalog / "dom-agent"
         kopia = zapisz_jsonl(dom_agenta / ".claude" / "projects" / "-srv-projekt" / f"{self.sesja}.jsonl", [rekord("user", "Sesja do usunięcia")])
         postarz(dom_agenta)
-        with mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[("admin", str(self.dom_admina)), ("agent", str(dom_agenta))]):
+        with mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[("danaco-diagnostic-agent", str(self.dom_asystenta)), ("agent", str(dom_agenta))]):
             sesja = danaco_code_cli_sessions.znajdz(self.akcje._kontekst(), self.sesja)
             self.assertEqual(sorted(sesja.transkrypty), sorted([str(self.transkrypt), str(kopia)]))
             self.assertTrue(all(danaco_code_cli_sessions._w_korzeniach(s, sesja, self.u) for s in sesja.sciezki))
@@ -587,17 +587,17 @@ def porzadek_start(pid: int) -> str:
 class TestApiSesji(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
-        self.dom_admina = self.katalog / "dom-admin"
-        for nazwa, wartosc in (("_konta_systemu", [("admin", str(self.dom_admina))]), ("_procesy_claude", [])):
+        self.dom_asystenta = self.katalog / "dom-danaco-diagnostic-agent"
+        for nazwa, wartosc in (("_konta_systemu", [("danaco-diagnostic-agent", str(self.dom_asystenta))]), ("_procesy_claude", [])):
             zalozenie = mock.patch.object(danaco_code_cli_sessions, nazwa, return_value=wartosc)
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
-        self.transkrypt = zapisz_jsonl(self.dom_admina / ".claude" / "projects" / "-srv" / f"{U1}.jsonl", [rekord("user", "Pytanie przez API"), rekord("assistant", [{"type": "text", "text": "Odpowiedź"}])])
-        self.katalog_sesji = self.katalog / "sesje" / "admin" / "2026-10-10-11111111"
+        self.transkrypt = zapisz_jsonl(self.dom_asystenta / ".claude" / "projects" / "-srv" / f"{U1}.jsonl", [rekord("user", "Pytanie przez API"), rekord("assistant", [{"type": "text", "text": "Odpowiedź"}])])
+        self.katalog_sesji = self.katalog / "sesje" / "danaco-diagnostic-agent" / "2026-10-10-11111111"
         self.katalog_sesji.mkdir(parents=True)
         (self.katalog_sesji / "sesja.json").write_text(json.dumps({"session_id": U1}), encoding="utf-8")
         (self.katalog_sesji / "README.md").write_text(SZABLON_README, encoding="utf-8")
-        postarz(self.katalog / "sesje", self.dom_admina)
+        postarz(self.katalog / "sesje", self.dom_asystenta)
         self.usluga.odczyty = oz.OdczytySerwerow(lambda: self.u)
         self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
 
@@ -619,7 +619,7 @@ class TestApiSesji(PodstawaSerwera):
     def test_odmowy_odczytu(self) -> None:
         for odczyt, parametry, kod, status_oczekiwany in (
             ("sesja-opis", {"sesja": "../../etc"}, "zle-zadanie", 400), ("sesja-przebieg", {"sesja": U2}, "cel-zmienil-sie", 409),
-            ("sesja-przebieg", {"sesja": U1, "od": "x"}, "zle-zadanie", 400), ("sesje-claude", {"konto": "admin"}, "zle-zadanie", 400),
+            ("sesja-przebieg", {"sesja": U1, "od": "x"}, "zle-zadanie", 400), ("sesje-claude", {"konto": "danaco-diagnostic-agent"}, "zle-zadanie", 400),
         ):
             with self.subTest(odczyt=odczyt, parametry=parametry):
                 status, dane = self.odczyt(odczyt, parametry)
@@ -651,7 +651,7 @@ class TestOdczytuSesjiNaInnymSerwerze(PrzypadekZKatalogiem):
             wywolania.append((polecenie, nazwane))
             return FalszywyProces(0, json.dumps({"wpisy": []}).encode())
 
-        ustawienia = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "admin@danaco-server", "ssh_konto": "admin"}])
+        ustawienia = ustawienia_probne(self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-official@danaco-server", "ssh_konto": "danaco-official"}])
         odczyty = oz.OdczytySerwerow(lambda: ustawienia, uruchom)
         self.assertEqual(odczyty.odczytaj("danaco-server", "sesja-przebieg", {"sesja": U1, "od": 10}), {"wpisy": []})
         polecenie, nazwane = wywolania[0]

@@ -115,7 +115,7 @@ def _sekret(tresc: str) -> Sekret | None:
     return None
 
 
-def _pliki(katalog: Path, dom_admina: Path | None) -> list[Path]:
+def _pliki(katalog: Path, dom_wlasciciela: Path | None) -> list[Path]:
     wynik: list[Path] = []
     for wzorzec in WZORCE:
         for sciezka in sorted(glob.glob(str(katalog / wzorzec))):
@@ -126,8 +126,8 @@ def _pliki(katalog: Path, dom_admina: Path | None) -> list[Path]:
                 wynik += sorted(x for x in p.iterdir() if x.is_file() and not x.name.endswith(".pub"))[:10]
             elif p.is_file():
                 wynik.append(p)
-    if dom_admina is not None:
-        wynik.append(dom_admina / ".config" / "gh" / "hosts.yml")
+    if dom_wlasciciela is not None:
+        wynik.append(dom_wlasciciela / ".config" / "gh" / "hosts.yml")
     return list(dict.fromkeys(wynik))[:MAKS_WPISOW]
 
 
@@ -216,20 +216,20 @@ test_tokenu = sprawdz_token
 test_klucza = sprawdz_klucz
 
 
-def _dom_admina() -> Path | None:
+def _dom_wlasciciela() -> Path | None:
     try:
         return Path(pwd.getpwnam("danaco-official").pw_dir)
     except KeyError:
         return None
 
 
-def odczytaj(k: Kontekst, parametry: dict[str, Any] | None, katalog: Path = KATALOG_SEKRETOW, dom_admina: Path | None = None) -> dict[str, Any]:
+def odczytaj(k: Kontekst, parametry: dict[str, Any] | None, katalog: Path = KATALOG_SEKRETOW, dom_wlasciciela: Path | None = None) -> dict[str, Any]:
     parametry = parametry or {}
     if set(parametry) - {"test"} or not isinstance(parametry.get("test", False), bool):
         raise BladAkcji("zle-zadanie", "Odczyt kluczy dostępu GitHub przyjmuje tylko parametr test (prawda albo fałsz).")
     test = parametry.get("test", False)
     wpisy: list[tuple[dict[str, Any], Sekret, Path]] = []
-    for sciezka in _pliki(katalog, dom_admina if dom_admina is not None else _dom_admina()):
+    for sciezka in _pliki(katalog, dom_wlasciciela if dom_wlasciciela is not None else _dom_wlasciciela()):
         tresc = _czytaj(sciezka)
         sekret = _sekret(tresc) if tresc is not None else None
         if sekret is None:

@@ -36,7 +36,7 @@ Object.assign(OPISY.zarzadzanie.kolumny, {
     stan: "Czy konto może się zalogować i jaką ma powłokę. Konto bez powłoki logowania służy tylko programom.",
     grupy: "Grupy dodatkowe konta. Grupy o szerokich uprawnieniach (administrowanie systemem, urządzeniami, kontenerami) są wyróżnione.",
     logowanie: "Kiedy i skąd konto zalogowało się ostatnio, według systemowego rejestru logowań.",
-    klucze: "Liczba kluczy SSH w pliku authorized_keys konta. Klucze kont root, admin i agent edytuje się w obszarze Dostęp.",
+    klucze: "Liczba kluczy SSH w pliku authorized_keys konta. Klucze kont root, danaco-official i danaco-agent edytuje się w obszarze Dostęp.",
     akcja: "Blokada odbiera kontu możliwość logowania hasłem i kluczem SSH; odblokowanie ją przywraca. Hasło ustawia się w formularzu poniżej. Usunięcie konta przenosi jego katalog domowy do kosza. Każde działanie wymaga potwierdzenia.",
   },
 });

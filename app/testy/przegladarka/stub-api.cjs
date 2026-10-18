@@ -208,7 +208,7 @@ function ostrzezeniaUprawnien(s) {
 }
 function opisUprawnien(s) {
   const katalogowy = Array.isArray(pliki[s]);
-  const stan = Object.assign({ wlasciciel: "admin", grupa: "danaco-projekty", oktalnie: katalogowy ? "755" : "644", acl: [] }, pliki.uprawnienia[s]);
+  const stan = Object.assign({ wlasciciel: "danaco-official", grupa: "danaco-projekty", oktalnie: katalogowy ? "755" : "644", acl: [] }, pliki.uprawnienia[s]);
   const [w, g, i] = stan.oktalnie.split("").map(Number);
   return { sciezka: s, nazwa: s.slice(s.lastIndexOf("/") + 1), typ: katalogowy ? "katalog" : "plik", wlasciciel: stan.wlasciciel, grupa: stan.grupa, prawa: { wlasciciel: w, grupa: g, inni: i },
     oktalnie: stan.oktalnie, setgid: false, sticky: false, setuid: false, acl: { obsluga: true, wpisy: stan.acl, domyslne: null }, ostrzezenia: ostrzezeniaUprawnien(s) };
@@ -222,7 +222,7 @@ function dopiszHistorie(sciezki, akcja, szczegoly, wynikAkcji, komunikat) {
 }
 function opisWlasciwosci(s) {
   const wspolne = { sciezka: s, nazwa: nazwaSciezki(s) || "/", rodzaj_specjalny: null, na_dysku_b: 4096, zmieniono: "2026-10-06T20:00:00Z", dostep: "2026-10-07T08:30:00Z", zmieniono_wezel: "2026-10-06T20:00:01Z",
-    wlasciciel: "admin", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", krytyczny: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco-nexus/danaco-trash/"),
+    wlasciciel: "danaco-official", uid: 1001, grupa: "danaco-projekty", gid: 1001, dowiazania_twarde: 1, wezel: 1234, urzadzenie: "2049", krytyczny: rodzicSciezki(s) === "/" || s === "/etc/caddy", kosz: s.startsWith("/danaco-nexus/danaco-trash/"),
     system_plikow: { typ: "ext4", zrodlo: "/dev/sda1", punkt: "/", calkowity_b: 107374182400, wolne_b: 53687091200 } };
   if (s in pliki.dowiazania) {
     return Object.assign(wspolne, { typ: "dowiazanie", rozmiar_b: pliki.dowiazania[s].length, prawa_tekst: "lrwxrwxrwx", prawa_oktalnie: "0777", cel: pliki.dowiazania[s], cel_istnieje: true, cel_katalog: true,
@@ -468,7 +468,7 @@ function odwiedzinyStub(zadanie, wynik, nazwa, p) {
 function postepDodawania() {
   if (!dodawanie || dodawanie.wynik !== "trwa") return dodawanie;
   if (scenariusz.dodawanie === "brak-dostepu") {
-    return Object.assign(dodawanie, { wynik: "blad", kod: "ssh-brak-dostepu", komunikat: "Nie można zalogować się przez SSH. Dopisz klucz poniżej na nowym serwerze i spróbuj ponownie.", klucz_publiczny: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAprobny admin@danaco-nexus" });
+    return Object.assign(dodawanie, { wynik: "blad", kod: "ssh-brak-dostepu", komunikat: "Nie można zalogować się przez SSH. Dopisz klucz poniżej na nowym serwerze i spróbuj ponownie.", klucz_publiczny: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAprobny danaco-official@danaco-nexus" });
   }
   const i = ETAPY_DODAWANIA.indexOf(dodawanie.etap);
   if (i < ETAPY_DODAWANIA.length - 1) dodawanie.etap = ETAPY_DODAWANIA[i + 1];
@@ -785,8 +785,8 @@ function kontaProbne() {
     ostatnie_logowanie: null, ostatnie_logowanie_zrodlo: null, klucze: 0, klucze_w_obszarze_dostep: false, krytyczne: null, krytyczne_usuniecie: null,
   }, pola);
   const wszystkie = [
-      konto("root", 0, { grupa_glowna: "root", krytyczne_usuniecie: "Konto root jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
-      konto("admin", 1001, { grupy: ["docker", "sudo", "danaco-programs-write"], krytyczne_usuniecie: "Konto admin jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, admin, agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
+      konto("root", 0, { grupa_glowna: "root", krytyczne_usuniecie: "Konto root jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, danaco-official, danaco-agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 1, klucze_w_obszarze_dostep: true, haslo: "brak" }),
+      konto("danaco-official", 1001, { grupy: ["docker", "sudo", "danaco-programs-write"], krytyczne_usuniecie: "Konto danaco-official jest kontem właściciela albo usługi Danaco: jego usunięcie może odciąć Cię od serwera i zatrzymać usługi, które na nim działają.", krytyczne: "To konto właściciela serwera (root, danaco-official, danaco-agent): zmiana jego dostępu może odciąć Cię od serwera i od programów, które z niego korzystają.", klucze: 9, klucze_w_obszarze_dostep: true, ostatnie_logowanie: iso0(30), ostatnie_logowanie_zrodlo: "192.0.2.50" }),
       konto("anna-kowalska", 1005, { grupy: ["docker", "druzyna"], klucze: 2, ostatnie_logowanie: iso0(60 * 30), ostatnie_logowanie_zrodlo: "198.51.100.7" }),
       konto("jan", 1006, { powloka: "/usr/sbin/nologin", powloka_logowania: false, zablokowane: true, haslo: "brak" }),
       konto("danaco-nexus-2-languagetool", 64283, { powloka: "/usr/sbin/nologin", powloka_logowania: false, krytyczne: "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików.", krytyczne_usuniecie: "To konto usługi Danaco: usługi działające na tym koncie mogą przestać działać albo stracić dostęp do swoich plików." }),
@@ -794,8 +794,8 @@ function kontaProbne() {
   return {
     konta: wszystkie.filter((k) => !bezpieczenstwo.usuniete.includes(k.nazwa)),
     grupy: [
-      { nazwa: "docker", gid: 116, czlonkowie: ["admin", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
-      { nazwa: "sudo", gid: 27, czlonkowie: ["admin"], wrazliwa: true, uwaga: "Grupa sudo daje uprawnienia administratora (wpis w sudoers): każdy jej członek może wykonywać polecenia jako root." }, { nazwa: "danaco-programs-write", gid: 978, czlonkowie: ["admin"], wrazliwa: false },
+      { nazwa: "docker", gid: 116, czlonkowie: ["danaco-official", "anna-kowalska"], wrazliwa: true }, { nazwa: "druzyna", gid: 1100, czlonkowie: ["anna-kowalska"], wrazliwa: false },
+      { nazwa: "sudo", gid: 27, czlonkowie: ["danaco-official"], wrazliwa: true, uwaga: "Grupa sudo daje uprawnienia administratora (wpis w sudoers): każdy jej członek może wykonywać polecenia jako root." }, { nazwa: "danaco-programs-write", gid: 978, czlonkowie: ["danaco-official"], wrazliwa: false },
     ],
     powloki: ["/bin/bash", "/bin/sh", "/usr/sbin/nologin"], pobrano: iso0(0),
   };
@@ -927,8 +927,8 @@ function procesyListyProbne() {
     wiersz(4001, "nginx", "root", "nginx: master process /usr/sbin/nginx -g daemon on;", { grupa: "nginx.service", rola: "glowny-uslugi", ryzyko: "wysokie", akcje: ["zakoncz-proces"], krytyczny: true, krytyczny_rodzaj: "usluga-krytyczna", skutek: "Zakończenie głównego procesu usługi nginx.service zatrzyma obsługę stron, dopóki usługa nie zostanie uruchomiona ponownie.", katalog_roboczy: "/" }),
     wiersz(4002, "node serwer.js", "aplikacja", "/usr/bin/node serwer.js --port 3000 --token •••", { pamiec_b: 3 * GIB0, katalog_roboczy: "/srv/dane/aplikacja" }),
     wiersz(4003, "psql", "postgres", "psql -h baza.example -U uzytkownik -W •••", { grupa: "postgresql.service" }),
-    wiersz(4004, "python3 skrypt.py", "admin", "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec", { polecenie_pelne: "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec --jeszcze-dluzej", pamiec_b: 900 * 1024 * 1024 }),
-    ...Array.from({ length: 50 }, (_, i) => wiersz(5000 + i, "pomocnik-" + (i + 1), i % 2 ? "admin" : "agent", "/usr/local/bin/pomocnik-" + (i + 1) + " --tryb szybki", { pamiec_b: (400 - i) * 1024 * 1024 })),
+    wiersz(4004, "python3 skrypt.py", "danaco-official", "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec", { polecenie_pelne: "/usr/bin/python3 /srv/dane/skrypt.py --klucz ••• " + "--dlugi-parametr-".repeat(14) + "koniec --jeszcze-dluzej", pamiec_b: 900 * 1024 * 1024 }),
+    ...Array.from({ length: 50 }, (_, i) => wiersz(5000 + i, "pomocnik-" + (i + 1), i % 2 ? "danaco-official" : "danaco-agent", "/usr/local/bin/pomocnik-" + (i + 1) + " --tryb szybki", { pamiec_b: (400 - i) * 1024 * 1024 })),
   ].filter((p) => !zakonczoneProcesy.has(p.pid));
   const jadro = [wiersz(2, "kthreadd", "root", "[kthreadd]", { grupa: "wątki jądra", akcje: [], krytyczny: false, niemozliwe: "To wątek jądra systemu, a nie zwykły program — nie da się go zakończyć.", niemozliwe_rodzaj: "watek-jadra", ryzyko: "wysokie", pamiec_b: 0, katalog_roboczy: "/", jadro: true })];
   return { lista: lista.sort((a, b) => b.pamiec_b - a.pamiec_b), jadro };
@@ -1031,7 +1031,7 @@ function wykonanie(zadanie, wynik, cialo) {
   if (s === "ok" && (AKCJE_BEZPIECZENSTWA.includes(akcja) || (akcja === "usun-regule-zapory" && celAkcji && String(celAkcji.regula).includes("| DENY IN |")))) return wykonanieBezpieczenstwa(zadanie, wynik, cialo, akcja);
   if (s === "ok" && AKCJE_DOSTEPU.includes(akcja)) {
     licznik.wykonanieDostepu = { akcja, pola: Object.keys(cialo).sort() };
-    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto admin: dodano klucz danaco-admin@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
+    return odpowiedz(zadanie, wynik, 200, { ok: true, komunikat: "Dostęp przywrócony (2 zmiany).", szczegoly: {}, wiersze: ["Konto danaco-official: dodano klucz danaco-official@danaco-pc.", "Przywrócono plik ustawień sshd 40-danaco-root-sftp.conf."] });
   }
   if (s === "ok" && akcja === "usun-katalog") {
     const cel = celeTokenow[cialo.token];
@@ -1403,7 +1403,7 @@ http.createServer((zadanie, wynik) => {
         return scenariusz.opoznienieOperacji ? setTimeout(wykonaj, scenariusz.opoznienieOperacji) : wykonaj();
       }
       case "/api/pliki/uprawnienia/odczyt":
-        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "admin", "agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
+        return odpowiedz(zadanie, wynik, 200, { ok: true, wpisy: cialo.sciezki.map(opisUprawnien), konta: ["root", "danaco-official", "danaco-agent"], grupy: ["root", "danaco-projekty", "danaco-admini"] });
       case "/api/pliki/uprawnienia/podglad": {
         const liczby = cialo.rekurencja ? policzDrzewo(cialo.sciezka) : (Array.isArray(pliki[cialo.sciezka]) ? { pliki: 0, katalogi: 1 } : { pliki: 1, katalogi: 0 });
         const przed = opisUprawnien(cialo.sciezka);

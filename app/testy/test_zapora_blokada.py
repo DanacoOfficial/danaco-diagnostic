@@ -66,7 +66,7 @@ class PodstawaBlokad(PodstawaZarzadzania):
             alias = argv[-1]
             if argv[0] == "ssh" and self.root_bez_aliasow:
                 return 0, f"user root\nhostname {alias}\nport 22\n"
-            return (0, f"user admin\nhostname {self.hosty_ssh[alias]}\nport 22\n") if alias in self.hosty_ssh else (1, "")
+            return (0, f"user danaco-official\nhostname {self.hosty_ssh[alias]}\nport 22\n") if alias in self.hosty_ssh else (1, "")
         if argv[0] != "ufw":
             return None
         if self.kod_ufw:
@@ -363,7 +363,7 @@ class TestNazwSerwerow(PodstawaBlokad):
 
     def test_alias_ssh_sasiada_jest_zamieniany_na_host(self) -> None:
         self.hosty_ssh = {"danaco-server": "198.51.100.88"}
-        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}])
         self.assertIn("serwera Danaco", self.odmowa("198.51.100.88"))
         self.hosty_ssh = {"danaco-server": "serwer2.example.pl"}
         with mock.patch.object(oa, "_rozwiaz", return_value=["198.51.100.99"]):
@@ -372,12 +372,12 @@ class TestNazwSerwerow(PodstawaBlokad):
     def test_alias_jest_czytany_z_konfiguracji_konta_laczacego_serwery(self) -> None:
         self.root_bez_aliasow = True
         self.hosty_ssh = {"danaco-web": "198.51.100.66"}
-        self.ustaw(sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin"}])
+        self.ustaw(sasiedzi=[{"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official"}])
         with mock.patch.object(oa, "_rozwiaz", side_effect=socket.gaierror("brak DNS")):
             self.assertIn("serwera Danaco", self.odmowa("198.51.100.66"))
             self.assertTrue(self.blokada("203.0.113.9")["token"])
         polecenie = next(a for a in self.wewnetrzne() if a[0] == "setpriv")
-        self.assertEqual(polecenie[:3], ["setpriv", "--reuid", "admin"])
+        self.assertEqual(polecenie[:3], ["setpriv", "--reuid", "danaco-official"])
 
     def test_nieudane_rozwiazanie_nazwy_ostrzega_zamiast_wstrzymac_blokade(self) -> None:
         self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["https://serwer2.example.pl:9180"]}])
@@ -398,7 +398,7 @@ class TestNazwSerwerow(PodstawaBlokad):
             self.assertIn("Nie udało się ustalić", self.odmowa("203.0.113.9"))
 
     def test_alias_ssh_bez_odpowiedzi_ostrzega(self) -> None:
-        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        self.ustaw(sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}])
         self.assertIn("Nie udało się ustalić adresów serwerów Danaco (nazwa: danaco-server)", self.odmowa("203.0.113.9"))
 
     def test_adresy_zapisane_liczbowo_nie_wymagaja_resolvera(self) -> None:

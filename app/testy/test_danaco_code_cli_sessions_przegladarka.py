@@ -83,16 +83,16 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
     wyniki: dict[str, Any] = {"listy": {}, "opisy": {}, "przebiegi": {}, "przygotowania": {}, "procesy": PROCESY}
     for serwer in ("danaco-nexus", "danaco-server"):
         baza = katalog / serwer
-        dom = baza / "dom-admin" if serwer == "danaco-nexus" else baza / "dom-agent"
+        dom = baza / "dom-danaco-diagnostic-agent" if serwer == "danaco-nexus" else baza / "dom-agent"
         u = ustawienia_probne(baza, serwer=serwer, konfiguracje_claude=[str(baza / "projekty" / "*" / "environments" / "*" / "*" / "data" / "claude-profil")])
-        konto = "admin" if serwer == "danaco-nexus" else "agent"
+        konto = "danaco-diagnostic-agent" if serwer == "danaco-nexus" else "agent"
         projekty = dom / ".claude" / "projects"
         if serwer == "danaco-nexus":
             uzywana = zapisz_jsonl(projekty / "-nexus-ai" / f"{W_UZYCIU}.jsonl", [rekord("user", "Rozbuduj asystenta", cwd="/danaco-nexus/danaco-projects/nexus-ai", entrypoint="claude-desktop"),
                                                                                     {"type": "custom-title", "customTitle": "Rozbudowa asystenta"}])
-            _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-07-6d66cf5f", uzywana, W_UZYCIU, README_Z_CELEM, cwd="/danaco-nexus/danaco-projects/nexus-ai")
+            _sesja_z_katalogiem(baza / "sesje" / "danaco-diagnostic-agent" / "2026-10-07-6d66cf5f", uzywana, W_UZYCIU, README_Z_CELEM, cwd="/danaco-nexus/danaco-projects/nexus-ai")
             dluga = zapisz_jsonl(projekty / "-diagnostic" / f"{DLUGA}.jsonl", _rozmowa())
-            _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-09-77777777", dluga, DLUGA, README_SZABLON, cwd="/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")
+            _sesja_z_katalogiem(baza / "sesje" / "danaco-diagnostic-agent" / "2026-10-09-77777777", dluga, DLUGA, README_SZABLON, cwd="/danaco-nexus/danaco-projects/danaco-diagnostic/repozytorium")
             zapisz_jsonl(baza / "projekty" / "danaco-nexus-1.0" / "environments" / "production" / "nexus" / "data" / "claude-profil" / "projects" / "-nexus" / f"{NEXUS}.jsonl",
                          [rekord("user", "Pytanie klienta Nexusa o fakturę", entrypoint="sdk-cli")])
         else:
@@ -101,11 +101,11 @@ def dane_sesji(katalog: Path) -> dict[str, Any]:
             limit = zapisz_jsonl(projekty / "-limit" / f"{LIMIT}.jsonl", [rekord("user", "Praca przerwana na limicie konta", cwd="/danaco-server/danaco-projects/mapa", entrypoint="cli"),
                                                                        {"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": 429, "message": {"content": [{"type": "text", "text": "Usage limit reached"}]},
                                                                         "timestamp": "2026-10-12T10:00:00Z"}])
-            _sesja_z_katalogiem(baza / "sesje" / "admin" / "2026-10-12-aaaaaaaa", limit, LIMIT, README_SZABLON, cwd="/danaco-server/danaco-projects/mapa")
+            _sesja_z_katalogiem(baza / "sesje" / "danaco-diagnostic-agent" / "2026-10-12-aaaaaaaa", limit, LIMIT, README_SZABLON, cwd="/danaco-server/danaco-projects/mapa")
         postarz(baza)
         with mock.patch.object(danaco_code_cli_sessions, "_konta_systemu", return_value=[(konto, str(dom))]), mock.patch.object(danaco_code_cli_sessions, "_procesy_claude", return_value=[]), \
                 mock.patch.object(danaco_code_cli_sessions, "zasady_kosza", return_value=eksplorator.ZasadyKosza(Path(sys.executable))), \
-                mock.patch.object(danaco_code_cli_sessions, "powod_aktywnosci", return_value=None), mock.patch.object(danaco_code_cli_sessions, "WPISY_NA_STRONE", 6):
+                mock.patch.object(danaco_code_cli_sessions, "powod_aktywnosci", return_value=None), mock.patch.object(danaco_code_cli_sessions.przebieg, "WPISY_NA_STRONE", 6):
             k = Kontekst(u)
             lista = danaco_code_cli_sessions.odczytaj_liste(k, None)
             wyniki["listy"][serwer] = lista

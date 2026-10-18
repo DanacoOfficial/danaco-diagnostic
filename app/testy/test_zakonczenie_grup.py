@@ -164,7 +164,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
         pomocnik, chrome = self.przegladarka()
         token = self.przygotuj("zakoncz-pozostalosci", {"wszystkie": True})["token"]
         zyjacy = self.uruchom()
-        self.proc.dodaj(zyjacy.pid, "2.1.286", ppid=1, uid=0, start=int(start_procesu(zyjacy.pid)), argv=["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"],
+        self.proc.dodaj(zyjacy.pid, "2.1.286", ppid=1, uid=0, start=int(start_procesu(zyjacy.pid)), argv=["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"],
                         cgroup="/user.slice/user-0.slice/session-9.scope")
         self.proc.dodaj(pomocnik.pid, "node", ppid=zyjacy.pid, argv=PLAYWRIGHT, uid=0, start=int(start_procesu(pomocnik.pid)), cgroup="/user.slice/user-0.slice/session-9.scope")
         self.assertEqual(self.kod_bledu(self.wykonaj, token), "cel-zmienil-sie")
@@ -179,7 +179,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
 
     def test_zywa_przegladarka_aktywnej_sesji_nie_trafia_do_planu(self) -> None:
         zyjacy = self.uruchom()
-        self.proc.dodaj(zyjacy.pid, "2.1.286", ppid=1, uid=0, start=int(start_procesu(zyjacy.pid)), argv=["/home/admin/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"],
+        self.proc.dodaj(zyjacy.pid, "2.1.286", ppid=1, uid=0, start=int(start_procesu(zyjacy.pid)), argv=["/home/danaco-agent/.claude/remote/ccd-cli/2.1.286", "--output-format", "stream-json"],
                         cgroup="/user.slice/user-0.slice/session-9.scope")
         self.przegladarka(pomocnik_ppid=zyjacy.pid)
         self.assertEqual(self.kod_bledu(self.przygotuj, "zakoncz-pozostalosci", {"wszystkie": True}), "cel-zmienil-sie")

@@ -12,7 +12,7 @@ from danaco_diagnostic.maszyny import BladMaszyn
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
-SESJA = {"konto": "admin", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
+SESJA = {"konto": "danaco-agent", "zadanie": "danaco-agent-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
 
 
 def strefa(**pola):
@@ -41,7 +41,7 @@ class TestMaszyn(PrzypadekZKatalogiem):
     def test_dzialajaca_maszyna_z_sesja(self) -> None:
         wynik = self.opisz(sesje=[SESJA], maszyny={"1": "działa", "2": "zatrzymana"})
         pierwsza = wynik[0]
-        self.assertEqual((pierwsza["stan"], pierwsza["sesja"], pierwsza["wlasciciel"], pierwsza["rola"], pierwsza["akcje"]), ("dziala", "admin-cli", "admin", "admin", ["zatrzymaj-maszyne"]))
+        self.assertEqual((pierwsza["stan"], pierwsza["sesja"], pierwsza["wlasciciel"], pierwsza["rola"], pierwsza["akcje"]), ("dziala", "danaco-agent-cli", "danaco-agent", "admin", ["zatrzymaj-maszyne"]))
         self.assertEqual(pierwsza["od"], "2026-09-21T14:03:20Z")
         self.assertFalse(pierwsza["podejrzenie_zawieszenia"])
 
@@ -255,7 +255,7 @@ class TestUruchomieniaMaszyny(PrzypadekZKatalogiem):
         self.assertEqual(FalszywePolaczenie.wyslane, [{"op": "start", "strefa": "linux", "tryb": "praca", "czekaj_s": maszyny.CZEKANIE_NA_GNIAZDO_S, "zadanie": "danaco-diagnostic"}])
 
     def test_odmowa_brokera_gdy_strefa_zajeta(self) -> None:
-        self.odpowiedz(ok=False, blad="strefa linux jest zajęta (gniazdo 1: admin, trwa 30 s); spróbuj ponownie później")
+        self.odpowiedz(ok=False, blad="strefa linux jest zajęta (gniazdo 1: danaco-agent, trwa 30 s); spróbuj ponownie później")
         with self.assertRaises(BladMaszyn) as kontekst:
             maszyny.uruchom(self.k, "linux")
         self.assertIn("strefa linux jest zajęta", str(kontekst.exception))

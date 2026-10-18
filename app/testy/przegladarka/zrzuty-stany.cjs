@@ -59,7 +59,9 @@ const otworzUstawieniaAsystenta = async (strona) => {
 
 const MIEJSCE_CONFIG = "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja";
 const KONFIGURACJA = SERWER + "/konfiguracja";
-const PLIK_KRYTYCZNY = encodeURIComponent("danaco-server-config/accounts/sudoers.d/admin");
+// Plik krytyczny z danych próbnych konfiguracji (`dane_config.PLIK_KRYTYCZNY`) podaje narzędzie zrzutów, żeby jego nazwa (plik sudoers konta) nie była powtórzona w dwóch miejscach.
+if (!process.env.DANACO_ZRZUTY_PLIK_KRYTYCZNY) throw new Error("Brak zmiennej DANACO_ZRZUTY_PLIK_KRYTYCZNY: ustawia ją narzędzie testy.zrzuty_ekranu.");
+const PLIK_KRYTYCZNY = encodeURIComponent(process.env.DANACO_ZRZUTY_PLIK_KRYTYCZNY);
 
 const przygotujPodgladConfig = async (strona) => {
   await strona.locator("#config-edycja-model").selectOption("claude-sonnet-5-5");

@@ -622,7 +622,7 @@ if __name__ == "__main__":
 class TestDodawaniaSerwera(PodstawaSerwera):
     def setUp(self) -> None:
         super().setUp()
-        self.usluga.dodawanie = DodawanieSerwerow(lambda: self.u, lambda _: None, self.katalog / "ustawienia.json", Path("/instalator"), konto_ssh="admin",
+        self.usluga.dodawanie = DodawanieSerwerow(lambda: self.u, lambda _: None, self.katalog / "ustawienia.json", Path("/instalator"), konto_ssh="danaco-official",
                                                   wykonaj=lambda polecenie, czas_s: (255, ""))
 
     def test_wymaga_logowania_i_sprawdza_dane(self) -> None:

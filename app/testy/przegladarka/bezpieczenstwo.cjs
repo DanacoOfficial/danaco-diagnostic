@@ -257,11 +257,11 @@ async function scenariuszDostepu(przegladarka) {
   await poleKlucza.fill(KLUCZ_PUBLICZNY + "\n" + KLUCZ_PUBLICZNY);
   wynik("dostęp: dwa wiersze są odrzucane", (await dodaj.getAttribute("aria-disabled")) === "true" && /dokładnie jeden wiersz/.test(await dodaj.getAttribute("data-opis")));
   await poleKlucza.fill(KLUCZ_PUBLICZNY);
-  await strona.locator('[data-klucz="zarz|pole|konto-klucza"] select').selectOption("agent");
+  await strona.locator('[data-klucz="zarz|pole|konto-klucza"] select').selectOption("danaco-agent");
   wynik("dostęp: poprawny klucz odblokowuje przycisk", (await dodaj.getAttribute("aria-disabled")) === null);
   await otworzOknoPrzyciskiem(strona, dodaj);
   const przygotowanie = (await licznik()).ostatniePrzygotowanie;
-  wynik("dostęp: okno dostaje konto i wiersz klucza", przygotowanie.akcja === "dodaj-klucz-ssh" && przygotowanie.cel.konto === "agent" && przygotowanie.cel.klucz === KLUCZ_PUBLICZNY, JSON.stringify(przygotowanie));
+  wynik("dostęp: okno dostaje konto i wiersz klucza", przygotowanie.akcja === "dodaj-klucz-ssh" && przygotowanie.cel.konto === "danaco-agent" && przygotowanie.cel.klucz === KLUCZ_PUBLICZNY, JSON.stringify(przygotowanie));
   wynik("dostęp: okno nie wymaga wpisywania nazwy konta", await oknoBezWpisywania(strona));
   await potwierdz(strona);
   await zamknijPoSukcesie(strona);
@@ -278,7 +278,7 @@ async function scenariuszKont(przegladarka) {
   const wiersz = (nazwa) => strona.locator("#tabela-konta tbody tr", { has: strona.locator(".tabela-nazwa-wiersza", { hasText: new RegExp("^" + nazwa + "$") }) });
   const przyciskiWiersza = (nazwa) => wiersz(nazwa).locator("td").last().locator("button").evaluateAll((l) => l.map((b) => b.textContent.trim()));
   wynik("konta: konta właściciela i usług mają te same przyciski zmian co inne konta",
-    (await przyciskiWiersza("root")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto" && (await przyciskiWiersza("admin")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto"
+    (await przyciskiWiersza("root")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto" && (await przyciskiWiersza("danaco-official")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto"
     && (await przyciskiWiersza("danaco-nexus-2-languagetool")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto");
   wynik("konta: zwykłe konto ma zablokowanie, hasło i usunięcie", (await przyciskiWiersza("anna-kowalska")).join("|") === "Zablokuj|Ustaw hasło|Usuń konto", (await przyciskiWiersza("anna-kowalska")).join("|"));
 

@@ -35,9 +35,9 @@ class TestWynikowMaszynWApi(PodstawaSerwera):
         self.assertIn("gniazdo", wpis)
 
     def test_odmowa_trafia_do_dziennika_z_kodem(self) -> None:
-        self.usluga.wyniki_maszyn.przygotuj.side_effect = BladAkcji("cel-niedozwolony", "Ta maszyna należy do sesji admin-cli.")
+        self.usluga.wyniki_maszyn.przygotuj.side_effect = BladAkcji("cel-niedozwolony", "Ta maszyna należy do sesji danaco-agent-cli.")
         status, _, dane = self.json("POST", "/api/maszyny/wyniki", self.zadanie, self.naglowki)
-        self.assertEqual((status, dane["kod"], dane["komunikat"]), (409, "cel-niedozwolony", "Ta maszyna należy do sesji admin-cli."))
+        self.assertEqual((status, dane["kod"], dane["komunikat"]), (409, "cel-niedozwolony", "Ta maszyna należy do sesji danaco-agent-cli."))
         self.assertTrue(any("akcja=pobierz-wyniki-maszyny" in t and "wynik=blad:cel-niedozwolony" in t for _, t in self.wpisy))
 
     def test_zle_zadania(self) -> None:
