@@ -1,4 +1,12 @@
-"""Polecenia programu: usluga, stan, strona, wykonaj-podpisane, pliki, poczta, zadania-szczegoly, zarzadzanie-odczyt, sprawdz, aktualizuj, odwiedziny, asystent."""
+"""Polecenia programu `danaco-diagnostic` (15; lista i argumenty zamrożone w `testy/kontraktowe/kontrakt/podpolecenia.json`):
+`usluga` (usługa: zbieranie stanu, API HTTP, strona), `stan` i `strona` (jednorazowy odczyt stanu i wygenerowanie strony), `sprawdz`
+(samokontrola instalacji), `wykonaj-podpisane` (polecenie podpisane przez serwer naprawczy, droga SSH), `pliki`, `poczta`,
+`zadania-szczegoly`, `zarzadzanie-odczyt` i `odwiedziny` (operacje zlecane temu serwerowi przez serwer naprawczy: na nim samym przez
+`systemd-run`, na sąsiadach przez SSH i `sudo -n`), `aktualizuj` (zadanie instalacji aktualizacji uruchamiane przez usługę), `koszty`
+(agregacja kosztów z timera), `code-cli-sessions-dry-run` (tryb próbny usuwania sesji Code CLI), `dostep-komputera` (ProxyCommand
+połączenia z komputerem właściciela) i `asystent` (proces asystenta uruchamiany przez usługę, bez ustawień usługi).
+Wszystkie moduły poleceń są importowane na górze: koszt startu ponosi i tak `usluga`, a jednorazowe polecenia dostają dzięki temu błąd
+importu od razu, nie dopiero w wybranej gałęzi."""
 
 import argparse
 import functools
@@ -10,7 +18,25 @@ from pathlib import Path
 from typing import Any
 
 from . import NAZWA_USLUGI, WERSJA_KONTRAKTU, wersja_programu
-from . import aktualizacje, asystent_proces, eksplorator, git_repozytorium, katalog_terminala, kosz_wpisy, odczyty_zarzadzania, punkty_kopii, repozytorium_konfiguracji, uprawnienia, wlasciwosci, zadania_szczegoly, zarzadzanie_poczta
+from . import (
+    aktualizacje,
+    asystent_proces,
+    config_limits,
+    costs,
+    danaco_code_cli_sessions,
+    dostepy_akcje,
+    eksplorator,
+    git_repozytorium,
+    katalog_terminala,
+    kosz_wpisy,
+    odczyty_zarzadzania,
+    punkty_kopii,
+    repozytorium_konfiguracji,
+    uprawnienia,
+    wlasciwosci,
+    zadania_szczegoly,
+    zarzadzanie_poczta,
+)
 from . import adresy_wlasciciela as modul_adresow
 from . import odwiedziny as modul_odwiedzin
 from . import stan as modul_stanu
@@ -115,9 +141,14 @@ def polecenie_pliki(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> in
     kosz = kosz_wpisy.zasady_serwera(ustawienia.rm_kosz, ustawienia.kosz)
     autor = ustawienia.konfiguracja_git
     konfiguracja = repozytorium_konfiguracji.Konfiguracja(str(ustawienia.repozytorium_konfiguracji), git_repozytorium.Autor(autor.autor_nazwa, autor.autor_email), ustawienia.serwer)
-    wykonawca = repozytorium_konfiguracji.wykonawca(katalog_terminala.wykonawca(punkty_kopii.wykonawca(wlasciwosci.wykonawca(
-        uprawnienia.wykonawca(functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz), uprawnienia.Zasady.z_ustawien(ustawienia)),
-        ustawienia.kosz), ustawienia), ustawienia.kosz), konfiguracja)
+    # Łańcuch wykonawców operacji: każdy moduł obsługuje swoje operacje, a resztę przekazuje wykonawcy z poprzedniego kroku
+    # (najgłębiej operacje kosza, na wierzchu repozytorium konfiguracji).
+    wykonawca = functools.partial(kosz_wpisy.wykonaj, glowny_kosz=ustawienia.kosz)
+    wykonawca = uprawnienia.wykonawca(wykonawca, uprawnienia.Zasady.z_ustawien(ustawienia))
+    wykonawca = wlasciwosci.wykonawca(wykonawca, ustawienia.kosz)
+    wykonawca = punkty_kopii.wykonawca(wykonawca, ustawienia)
+    wykonawca = katalog_terminala.wykonawca(wykonawca, ustawienia.kosz)
+    wykonawca = repozytorium_konfiguracji.wykonawca(wykonawca, konfiguracja)
     return eksplorator.main(argumenty.operacja, _parametry_z_wejscia(), kosz, wykonawca)
 
 
@@ -192,7 +223,6 @@ def polecenie_odwiedziny(ustawienia: Ustawienia, argumenty: argparse.Namespace) 
 
 def polecenie_code_cli_sessions_dry_run(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """Tryb próbny usuwania sesji Code CLI (jako root): wykaz tego, co akcja `usun-sesje-claude` pozwoliłaby przenieść do kosza; nic nie zmienia."""
-    from . import danaco_code_cli_sessions
     wynik = danaco_code_cli_sessions.proba_usuniecia(Kontekst(ustawienia))
     if argumenty.json:
         json.dump(wynik, sys.stdout, ensure_ascii=False, indent=2)
@@ -231,7 +261,6 @@ def polecenie_sprawdz(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
 
 def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
     """Agregacja kosztów w osobnym procesie (timer co 5 minut): transkrypty → `data/costs/`, alarmy → `data/kontrole/koszty.json`; wynik JSON z podsumowaniem."""
-    from . import config_limits, costs  # tylko to polecenie potrzebuje agregatora
     try:
         wartosci = config_limits.odczytaj_limity(ustawienia)["wartosci"]
     except BladAkcji:
@@ -245,9 +274,6 @@ def polecenie_koszty(ustawienia: Ustawienia, _: argparse.Namespace) -> int:
 
 def polecenie_dostep_komputera(ustawienia: Ustawienia, argumenty: argparse.Namespace) -> int:
     """ProxyCommand połączenia Danaco Official z komputerem: kontrola pc-access.tsv przed każdym połączeniem, potem trasa z modelu (stdin/stdout ssh)."""
-    from . import dostepy_akcje
-    from .uwierzytelnianie import BladAkcji
-
     try:
         mozna, powod, polaczenie = dostepy_akcje.dostep_do_komputera(ustawienia)
     except BladAkcji as blad:
@@ -268,7 +294,7 @@ def zbuduj_parser() -> argparse.ArgumentParser:
     polecenia = parser.add_subparsers(dest="polecenie", required=True)
     polecenia.add_parser("usluga", help="uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)")
     stan = polecenia.add_parser("stan", help="jednorazowo wypisuje stan serwera jako JSON")
-    stan.add_argument("--zbiorczy", action="store_true", help="dołącz stan drugiego serwera (stan zbiorczy)")
+    stan.add_argument("--zbiorczy", action="store_true", help="dołącz stan pozostałych serwerów Danaco (stan zbiorczy)")
     strona = polecenia.add_parser("strona", help="jednorazowo generuje index.html")
     strona.add_argument("--do", help="zapisz stronę w podanym pliku zamiast w katalogu wyjścia")
     polecenia.add_parser("wykonaj-podpisane", help="wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)")

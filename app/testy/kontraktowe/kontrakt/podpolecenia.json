@@ -24,7 +24,7 @@
             "--zbiorczy"
           ],
           "rodzaj": "flaga",
-          "pomoc": "dołącz stan drugiego serwera (stan zbiorczy)"
+          "pomoc": "dołącz stan pozostałych serwerów Danaco (stan zbiorczy)"
         }
       ]
     },
