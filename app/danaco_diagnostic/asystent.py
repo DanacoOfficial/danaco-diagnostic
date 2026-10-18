@@ -96,6 +96,7 @@ WZORZEC_BRAKU_SESJI = "no conversation found"
 NARZEDZIA_URUCHOM_PROGRAM = ("mcp__danaco-programs__uruchom", "mcp__danaco-programy__uruchom")
 DAWNA_NAZWA_SERWERA_PROGRAMOW = "danaco-programy"
 NAZWA_SERWERA_PROGRAMOW = "danaco-programs"
+FLAGI_KATALOGU = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 ZASOBY_ASYSTENTA = Path(__file__).resolve().parent.parent / "asystent"
 INSTRUKCJA_DOMYSLNA = ZASOBY_ASYSTENTA / "instrukcja.txt"
 # Do 11.10.2026 program składał tu kopię ustawień miejsca z czasem pamięci modelu; proces dostaje teraz plik miejsca bez zmian.
@@ -1159,21 +1160,29 @@ class Asystent:
         return self.przygotuj_katalog(u.katalog_roboczy, u.uzytkownik)
 
     def przygotuj_katalog(self, katalog: Path, uzytkownik: str) -> Path:
+        """Katalog roboczy asystenta: własność konta asystenta, prawa 0750. Właściciel i prawa są ustawiane przez deskryptor katalogu otwartego
+        bez podążania za dowiązaniem, więc wpis podmieniony na dowiązanie nie przestawi właściciela wskazanego miejsca."""
         katalog.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if moze_zmieniac_wlasciciela():
-            konto = pwd.getpwnam(uzytkownik)
-            os.chown(katalog, konto.pw_uid, konto.pw_gid)
-            przejmij_pozostalosci(katalog, konto.pw_uid, konto.pw_gid)
-        os.chmod(katalog, 0o750)
+        deskryptor = os.open(katalog, FLAGI_KATALOGU)
+        try:
+            if moze_zmieniac_wlasciciela():
+                konto = pwd.getpwnam(uzytkownik)
+                os.fchown(deskryptor, konto.pw_uid, konto.pw_gid)
+                przejmij_pozostalosci(katalog, konto.pw_uid, konto.pw_gid)
+            os.fchmod(deskryptor, 0o750)
+        finally:
+            os.close(deskryptor)
         return katalog
 
     def _zapisz(self, plik: Path, tresc: str, uzytkownik: str, tryb: int) -> None:
-        # Plik powstaje od razu z docelowymi prawami (bez okna na prawa domyślne) i nie podąża za dowiązaniem.
+        # Plik powstaje od razu z docelowymi prawami (bez okna na prawa domyślne) i nie podąża za dowiązaniem. Właściciel i grupa (root, grupa konta
+        # asystenta) też idą przez deskryptor: katalog należy do konta asystenta, które między otwarciem a zmianą właściciela mogłoby podmienić
+        # ścieżkę na dowiązanie do cudzego pliku, a zmiana po ścieżce przestawiłaby właściciela tamtego pliku.
         with os.fdopen(os.open(plik, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, tryb), "w", encoding="utf-8") as cel:
             os.fchmod(cel.fileno(), tryb)
+            if moze_zmieniac_wlasciciela():
+                os.fchown(cel.fileno(), 0, pwd.getpwnam(uzytkownik).pw_gid)
             cel.write(tresc)
-        if moze_zmieniac_wlasciciela():
-            os.chown(plik, 0, pwd.getpwnam(uzytkownik).pw_gid)
 
     def polecenie_asystenta(self, katalog: Path, jednostka: tuple[str, ...]) -> list[str]:
         """`systemd-run` procesu asystenta jak w terminalu usługi: powłoka logowania (`bash -l`), bez sandboxu usługi.

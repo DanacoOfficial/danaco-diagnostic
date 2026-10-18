@@ -7,6 +7,7 @@ import os
 import pwd
 import re
 import shlex
+import stat
 import subprocess
 import tempfile
 import threading
@@ -1053,6 +1054,44 @@ class TestKontaIPrzebiegu(PodstawaAsystenta):
 
 class TestPlikowRoboczych(PodstawaAsystenta):
     """Katalog roboczy, pliki `stan.json` i `instrukcja.txt` oraz załączniki: właściciel i grupa konta asystenta."""
+
+    @staticmethod
+    def konto_probne() -> pwd.struct_passwd:
+        return pwd.struct_passwd(("asystent-probny", "x", 4321, 8765, "", "/nonexistent", "/usr/sbin/nologin"))
+
+    def test_plik_roboczy_podmieniony_na_dowiazanie_nie_zmienia_wlasciciela_wskazanego_pliku(self) -> None:
+        katalog = self.katalog / "asystent"
+        katalog.mkdir()
+        plik, cudzy = katalog / "stan.json", self.katalog / "cudzy-plik"
+        cudzy.write_text("cudzy", encoding="utf-8")
+        zmiany: list[tuple[int, int, bool]] = []
+
+        def fchown(deskryptor: int, uid: int, gid: int) -> None:
+            # Konto asystenta (właściciel katalogu) podmienia wpis na dowiązanie do cudzego pliku między otwarciem a zmianą właściciela.
+            plik.unlink()
+            plik.symlink_to(cudzy)
+            zmiany.append((uid, gid, stat.S_ISREG(os.fstat(deskryptor).st_mode)))
+
+        with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent.pwd, "getpwnam", return_value=self.konto_probne()), \
+                mock.patch.object(os, "fchown", side_effect=fchown), mock.patch.object(os, "chown", side_effect=AssertionError("zmiana właściciela po ścieżce")):
+            self.asystent._zapisz(plik, '{"a": 1}', "asystent-probny", 0o640)
+        self.assertEqual(zmiany, [(0, 8765, True)])
+        self.assertEqual(cudzy.read_text(encoding="utf-8"), "cudzy")
+        self.assertTrue(plik.is_symlink())
+
+    def test_katalog_roboczy_dostaje_wlasciciela_przez_deskryptor_a_dowiazanie_to_odmowa(self) -> None:
+        katalog = self.katalog / "asystent"
+        zmiany: list[tuple[int, int, bool]] = []
+        with mock.patch.object(asystent, "moze_zmieniac_wlasciciela", return_value=True), mock.patch.object(asystent.pwd, "getpwnam", return_value=self.konto_probne()), \
+                mock.patch.object(os, "fchown", side_effect=lambda d, uid, gid: zmiany.append((uid, gid, stat.S_ISDIR(os.fstat(d).st_mode)))), \
+                mock.patch.object(os, "chown", side_effect=AssertionError("zmiana właściciela po ścieżce")):
+            self.assertEqual(self.asystent.przygotuj_katalog(katalog, "asystent-probny"), katalog)
+        self.assertEqual(zmiany, [(4321, 8765, True)])
+        self.assertEqual(oct(katalog.stat().st_mode & 0o777), "0o750")
+        katalog.rmdir()
+        katalog.symlink_to(self.katalog)
+        with self.assertRaises(OSError):
+            self.asystent.przygotuj_katalog(katalog, "asystent-probny")
 
     @unittest.skipUnless(uprawnienia_uslugi.moze_zmieniac_wlasciciela(), "zmiana właściciela plików wymaga roota albo CAP_CHOWN")
     def test_pliki_robocze_dostaja_konto_i_grupe_asystenta_na_istniejacym_koncie(self) -> None:

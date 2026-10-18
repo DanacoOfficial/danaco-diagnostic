@@ -62,6 +62,18 @@ def rodzaj_i_tresc(rozszerzenie: str, tresc: bytes) -> str:
     return "tekst"
 
 
+def _ustaw_katalog(katalog: Path, gid: int | None) -> None:
+    """Grupa (root, grupa konta asystenta) i prawa 0750 katalogu załączników przez deskryptor otwarty bez podążania za dowiązaniem: katalog roboczy
+    należy do konta asystenta, które mogłoby podmienić wpis na dowiązanie między `mkdir` a zmianą właściciela; dowiązanie w tym miejscu to odmowa."""
+    deskryptor = os.open(katalog, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        if gid is not None:
+            os.fchown(deskryptor, 0, gid)
+        os.fchmod(deskryptor, 0o750)
+    finally:
+        os.close(deskryptor)
+
+
 class Zalaczniki:
     def __init__(self, katalog_roboczy: Path, uzytkownik: str) -> None:
         self._korzen = katalog_roboczy / KATALOG_ZALACZNIKOW
@@ -82,9 +94,7 @@ class Zalaczniki:
         konto = pwd.getpwnam(self._uzytkownik) if moze_zmieniac_wlasciciela() else None
         for dir_ in (self._korzen, katalog):
             dir_.mkdir(exist_ok=True, mode=0o750)
-            if konto is not None:
-                os.chown(dir_, 0, konto.pw_gid)
-            os.chmod(dir_, 0o750)
+            _ustaw_katalog(dir_, konto.pw_gid if konto is not None else None)
         # Dwa równoległe załączniki mogą wybrać ten sam numer; zajęty numer oznacza kolejny, a nie błąd 500.
         for _ in range(MAKS_ZALACZNIKOW_W_ROZMOWIE):
             zapisana = f"{numer:02d}-{bezpieczna}"
@@ -97,9 +107,11 @@ class Zalaczniki:
         else:
             raise BladAkcji("zalacznik-limit", "W tej rozmowie jest już najwięcej załączników. Zacznij nową rozmowę.")
         with os.fdopen(deskryptor, "wb") as cel:
+            if konto is not None:
+                # Grupa konta asystenta przez deskryptor, nie po ścieżce: konto asystenta ma zapis w katalogu roboczym i mogłoby podmienić
+                # wpis na dowiązanie, zanim usługa zmieni właściciela.
+                os.fchown(cel.fileno(), 0, konto.pw_gid)
             cel.write(tresc)
-        if konto is not None:
-            os.chown(plik, 0, konto.pw_gid)
         return {"nazwa": zapisana, "rodzaj": rodzaj, "rozmiar": len(tresc)}
 
     def sciezki(self, rozmowa: str, nazwy: list[str]) -> list[tuple[Path, str]]:
