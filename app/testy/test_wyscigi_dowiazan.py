@@ -239,6 +239,10 @@ class TestWyscigowKopiowania(PodstawaWyscigow):
 
     def setUp(self) -> None:
         super().setUp()
+        # Kopiowanie i pakowanie potrzebują prywatnego katalogu roboczego, którego program nie tworzy na tmpfs ani w nakładce.
+        typ = subprocess.run(["stat", "-f", "-c", "%T", str(self.katalog)], capture_output=True, text=True, check=False).stdout.strip()
+        if typ in kosz_wpisy.SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO:
+            self.skipTest(f"Katalog tymczasowy leży na systemie plików {typ}, na którym program nie tworzy katalogu roboczego (ustaw TMPDIR na zwykły dysk).")
         self.zrodla = self.katalog / "zrodla"
         self.zrodla.mkdir()
         for nazwa in ("plik", "drugi"):

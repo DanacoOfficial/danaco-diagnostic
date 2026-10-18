@@ -16,15 +16,25 @@ from danaco_diagnostic import kopiowanie as k
 from danaco_diagnostic import wlasciwosci as w
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
 from danaco_diagnostic.wspolne import sciezki
-from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, Korzen, korzen_dysku_danych, prywatny_katalog_roboczy
+from danaco_diagnostic.kosz_wpisy import NAZWA_KATALOGU_ROBOCZEGO, SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO, Korzen, korzen_dysku_danych, prywatny_katalog_roboczy
 from danaco_diagnostic.kosz_wpisy import _korzen_systemu_plikow as korzen_systemu_plikow
 
 from .podstawa import PrzypadekZKatalogiem
 
 
+def typ_systemu_plikow(katalog: str) -> str:
+    """Typ systemu plików katalogu (`tmpfs`, `ext4`…) według `stat -f`; pusty tekst, gdy nie da się ustalić."""
+    return subprocess.run(["stat", "-f", "-c", "%T", katalog], capture_output=True, text=True, check=False).stdout.strip()
+
+
 class PodstawaKopiowania(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
+        # Program nie tworzy prywatnego katalogu roboczego kopii na tmpfs ani w nakładce (`SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO`), więc
+        # te testy wymagają katalogu tymczasowego na zwykłym dysku; inaczej padają z przyczyn, których test nie bada.
+        typ = typ_systemu_plikow(str(self.katalog))
+        if typ in SYSTEMY_PLIKOW_BEZ_KATALOGU_ROBOCZEGO:
+            self.skipTest(f"Katalog tymczasowy leży na systemie plików {typ}, na którym program nie tworzy katalogu roboczego kopii (ustaw TMPDIR na zwykły dysk).")
         self.k = str(self.katalog)
         self.zrodlo = self.katalog / "zrodlo"
         self.cel = self.katalog / "cel"
