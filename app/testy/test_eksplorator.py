@@ -354,6 +354,16 @@ class TestOperacjiNaPlikach(PrzypadekZKatalogiem):
             self.assertEqual(e.usun(str(krytyczny / "dane2"), e.ZasadyKosza(None), True), {"sciezka": str(krytyczny / "dane2"), "kosz": False})
             self.assertFalse((krytyczny / "dane2").exists())
 
+    def test_lista_oznacza_pliki_krytyczne_tez_na_ostrzezenie_przy_zastepowaniu(self) -> None:
+        """Plik sprawdzany programem narzędziowym (sudoers, sshd, fstab, Caddy, jednostki) i dowiązanie do niego mają w liście `krytyczny`,
+        więc okno „Zastąp” przy wysyłaniu pliku może ostrzec o skutku tak samo jak przy usuwaniu; zwykłe wpisy i katalogi nie."""
+        (self.katalog / "krytyczny.conf").write_text("x\n", encoding="utf-8")
+        os.symlink("krytyczny.conf", self.katalog / "skrot.conf")
+        with self.krytyczne():
+            wpisy = {w["nazwa"]: w["krytyczny"] for w in e.lista(self.k)["wpisy"]}
+        self.assertEqual(wpisy, {"A-katalog": False, "b.txt": False, "krytyczny.conf": True, "link": False, "obraz.bin": False, "skrot.conf": True})
+        self.assertFalse(any(w["krytyczny"] for w in e.lista(self.k)["wpisy"]))
+
     def test_lista_oznacza_wpisy_krytyczne(self) -> None:
         krytyczny = Path(self.k) / "A-katalog"
         with mock.patch.object(sciezki, "KATALOGI_KRYTYCZNE", frozenset({str(krytyczny)})):

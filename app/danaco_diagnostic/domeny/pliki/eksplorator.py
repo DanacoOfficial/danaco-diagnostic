@@ -151,9 +151,22 @@ def _wpis(katalog: str, nazwa: str) -> dict[str, Any]:
     return wpis
 
 
+def _plik_krytyczny(katalog: str, rzeczywisty_katalog: str, wpis: dict[str, Any]) -> bool:
+    """Czy wpis listy to plik krytyczny (`rodzaj_pliku_krytycznego`: sudoers, sshd, fstab, Caddy, jednostki systemd) pod ścieżką z żądania,
+    pod rzeczywistą ścieżką katalogu albo — dla dowiązania — jego celem. Katalogi pomija: sprawdzenie programem narzędziowym dotyczy plików."""
+    if wpis["typ"] == "katalog":
+        return False
+    pelna = os.path.join(katalog, wpis["nazwa"])
+    if rodzaj_pliku_krytycznego(pelna) or rodzaj_pliku_krytycznego(os.path.join(rzeczywisty_katalog, wpis["nazwa"])):
+        return True
+    return wpis["typ"] == "dowiazanie" and rodzaj_pliku_krytycznego(os.path.realpath(pelna)) is not None
+
+
 def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     """Wpisy katalogu `p`. Z zasadami kosza każdy wpis ma `poza_koszem`: usunięcie nie przeniesie go do kosza, więc strona od razu
-    pokazuje ostrzeżenie o trwałym usunięciu i przycisk „Usuń trwale” zamiast odmowy po pierwszej próbie."""
+    pokazuje ostrzeżenie o trwałym usunięciu i przycisk „Usuń trwale” zamiast odmowy po pierwszej próbie. Wpis ma `krytyczny`, gdy jest
+    krytyczny dla serwera (katalog systemowy albo Danaco) albo jest plikiem krytycznym; strona ostrzega o nim przy usuwaniu, zmianie
+    nazwy i zastępowaniu wysłanym plikiem."""
     wpisy = []
     try:
         with os.scandir(p) as katalog:
@@ -167,8 +180,9 @@ def lista(p: str, kosz: ZasadyKosza | None = None) -> dict[str, Any]:
     wpisy.sort(key=lambda w: (not (w["typ"] == "katalog" or w.get("cel_katalog")), w["nazwa"].casefold()))
     widoczne = wpisy[:MAKS_WPISOW]
     krytyczne = krytyczne_w_katalogu(p, [w["nazwa"] for w in widoczne])
+    rzeczywisty = os.path.realpath(p)
     for w in widoczne:
-        w["krytyczny"] = w["nazwa"] in krytyczne
+        w["krytyczny"] = w["nazwa"] in krytyczne or _plik_krytyczny(p, rzeczywisty, w)
         if kosz is not None:
             w["poza_koszem"] = not kosz.do_kosza(os.path.join(p, w["nazwa"]))
         oczysc_wpis(w)
