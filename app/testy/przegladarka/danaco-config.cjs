@@ -164,7 +164,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.locator(`#tabela-config-konfiguracja a[href="${adresMiejsca(ID, true)}"]`).click();
   await strona.locator("#config-edycja-model").waitFor({ timeout: 15000 });
   wynik("formularz: pola z wartościami z miejsca", (await strona.locator("#config-edycja-model").inputValue()) === "claude-opus-5-5" && (await strona.locator("#config-edycja-limity-kroki").inputValue()) === "40");
-  wynik("formularz: lista modeli z katalogu opcji", (await strona.locator("#config-edycja-model option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-opus-4-8,claude-sonnet-5-5,claude-haiku-5-5");
+  wynik("formularz: lista modeli z katalogu opcji", (await strona.locator("#config-edycja-model option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5");
   // Pole tekstowe wolne tylko jedno (nazwa miejsca); pozostałe pola tekstowe to „dodaj wpis” list (część zmienna, klasa config-edycja-nowy-wpis), więc liczymy wyłącznie pola spoza tej klasy.
   wynik("formularz: pola techniczne bez swobodnego tekstu (tylko nazwa i część zmienna)", (await strona.locator("input[type=text]:not(.config-edycja-nowy-wpis)").count()) === 1 && (await strona.locator("textarea").count()) >= 5);
   wynik("formularz: pola tylko do odczytu opisane z powodem", /12 pól|pól/.test(await tekst(blokK(strona, "config-edycja-tylko-odczyt"))));
