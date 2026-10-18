@@ -85,6 +85,10 @@ class WynikSondy:
     powitanie: str | None = None
 
 
+# Dawna nazwa klasy (alias do fali 3): importuje ją jeszcze test usługi (`testy/test_usluga.py`).
+Wynik = WynikSondy
+
+
 @dataclass
 class Ocena:
     stan: str
