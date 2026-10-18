@@ -79,6 +79,11 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
         self.zegar_s = 0.0
         self.czas_skanowania_s = 0.0
         self.czas_odczytu_s = 0.0
+        self.blad_uruchomienia: str | None = None
+        # Obecność programu smartctl w PATH zależy od maszyny; test rozstrzyga ją sam (`brak_programu`).
+        zalozenie = mock.patch.object(zdrowie_dyskow, "program_zainstalowany", lambda nazwa: not self.brak_programu)
+        zalozenie.start()
+        self.addCleanup(zalozenie.stop)
         self.proc = self.katalog / "proc"
         self.proc.mkdir()
         self.sys = self.katalog / "sys"
@@ -90,6 +95,8 @@ class PodstawaDyskow(PrzypadekZKatalogiem):
         self.limity[argv[1]] = czas_s
         if self.brak_programu:
             raise BladPolecenia("Polecenie smartctl nie jest zainstalowane na tym serwerze.")
+        if self.blad_uruchomienia:
+            raise BladPolecenia(self.blad_uruchomienia)
         if argv[:2] == ["smartctl", "--scan"]:
             if self.limit_skanowania:
                 raise BladLimituCzasu(f"Polecenie smartctl nie odpowiedziało w ciągu {czas_s:g} s.")
@@ -535,6 +542,20 @@ class TestZdrowiaDyskow(PodstawaDyskow):
             "urzadzenie": "/dev/nvme0", "typ": "nvme", "model": "SAMSUNG MZVL2512HCJQ-00B07", "firmware": "GXA7802Q", "pojemnosc_b": None, "dostepny": False,
             "powod": "Bez programu smartctl znane są tylko model, wersja oprogramowania i temperatura dysku.", "stan": None, "powody": [], "temperatura_c": 30,
         }])
+
+    def test_blad_uruchomienia_smartctl_to_nie_brak_programu(self) -> None:
+        """Program jest, ale nie dał się uruchomić (np. brak praw): sekcja niedostępna z komunikatem błędu, nie „nie ma programu” (A03-15)."""
+        self.blad_uruchomienia = "Nie udało się uruchomić polecenia smartctl (Permission denied)."
+        sekcja = self.zbierz()["dyski"]
+        self.assertFalse(sekcja["dostepne"])
+        self.assertEqual(sekcja["powod"], "Nie udało się uruchomić smartctl: Nie udało się uruchomić polecenia smartctl (Permission denied).")
+        self.assertEqual(sekcja["lista"], [])
+
+    def test_brak_programu_nie_uruchamia_polecenia(self) -> None:
+        self.brak_programu = True
+        sekcja = self.zbierz()["dyski"]
+        self.assertTrue(sekcja["dostepne"])
+        self.assertEqual(self.polecenia, [], "bez programu w PATH zbieracz nie próbuje go uruchamiać")
 
     def test_macierze_bez_pliku_mdstat_to_pusta_lista(self) -> None:
         self.assertEqual(self.zbierz()["macierze"], {"dostepne": True, "powod": None, "lista": []})

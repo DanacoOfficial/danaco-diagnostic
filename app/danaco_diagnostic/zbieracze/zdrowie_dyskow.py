@@ -7,12 +7,13 @@ tylko model, wersję oprogramowania dysku i temperaturę, bez oceny stanu.
 
 import json
 import re
+import shutil
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from ..kontekst import BladLimituCzasu, BladZrodla, Kontekst, bezpiecznie, iso
+from ..kontekst import SRODOWISKO_POLECEN, BladLimituCzasu, BladZrodla, Kontekst, bezpiecznie, iso
 
 ODSWIEZANIE_ODCZYTU_DYSKOW_S = 600.0
 LIMIT_ODCZYTU_DYSKU_S = 30.0
@@ -21,6 +22,7 @@ LACZNY_BUDZET_ODCZYTU_DYSKOW_S = 45.0
 # Krótszy przydział nie wystarcza nawet zdrowemu dyskowi, więc zamiast odczytu z pewnym przekroczeniem czasu dysk zostaje oznaczony jako niesprawdzony.
 NAJKROTSZY_PRZYDZIAL_ODCZYTU_S = 2.0
 # Samo wyliczenie dysków nie czyta ich stanu, więc trwa krócej niż odczyt jednego dysku; dłuższe oczekiwanie oznacza zawieszony sterownik.
+PROGRAM = "smartctl"
 LIMIT_SKANOWANIA_DYSKOW_S = 10.0
 MAKS_DYSKOW = 16
 # Ocena z ostatniego udanego odczytu jest pokazywana najwyżej przez tyle kolejnych odczytów bez powodzenia (przy buforze 600 s to ok. pół godziny);
@@ -239,7 +241,7 @@ def _dysk_niesprawdzony(urzadzenie: str) -> WynikOdczytu:
 
 def _odczytaj_dysk(k: Kontekst, urzadzenie: str, limit_s: float) -> WynikOdczytu:
     try:
-        _, tekst = k.uruchom(["smartctl", "-j", "-a", urzadzenie], limit_s)
+        _, tekst = k.uruchom([PROGRAM, "-j", "-a", urzadzenie], limit_s)
     except BladLimituCzasu:
         if limit_s < LIMIT_ODCZYTU_DYSKU_S:
             powod = (f"Odczyt tego dysku nie zdążył się zakończyć: łączny czas odczytu dysków ({LACZNY_BUDZET_ODCZYTU_DYSKOW_S:g} s) "
@@ -348,16 +350,24 @@ def _kolejnosc_odczytu(nazwy: list[str], ostatnie: dict[str, OdczytDysku]) -> li
     return sorted(nazwy, key=lambda n: (ostatnie[n].niepowodzenie, ostatnie[n].numer) if n in ostatnie else (False, 0))
 
 
+def program_zainstalowany(nazwa: str) -> bool:
+    """Czy program jest w PATH poleceń usługi (`SRODOWISKO_POLECEN`); brak programu to stan zwyczajny, a nie błąd uruchomienia (A03-15)."""
+    return shutil.which(nazwa, path=SRODOWISKO_POLECEN["PATH"]) is not None
+
+
 def _dyski(k: Kontekst, stan: StanZdrowia) -> dict[str, Any]:
     poczatek = time.monotonic()
+    if not program_zainstalowany(PROGRAM):
+        return {"dostepne": True, "powod": f"Na tym serwerze nie ma programu {PROGRAM}, więc stan zdrowia dysków nie jest odczytywany.", "lista": _z_sysfs(k)}
     try:
-        kod, tekst = k.uruchom(["smartctl", "--scan", "-j"], LIMIT_SKANOWANIA_DYSKOW_S)
+        kod, tekst = k.uruchom([PROGRAM, "--scan", "-j"], LIMIT_SKANOWANIA_DYSKOW_S)
         lista = json.loads(tekst).get("devices") if kod == 0 else None
     except BladLimituCzasu:
-        return {"dostepne": False, "powod": f"Ustalenie listy dysków (smartctl --scan) przekroczyło limit czasu ({LIMIT_SKANOWANIA_DYSKOW_S:g} s). "
+        return {"dostepne": False, "powod": f"Ustalenie listy dysków ({PROGRAM} --scan) przekroczyło limit czasu ({LIMIT_SKANOWANIA_DYSKOW_S:g} s). "
                                             "Sprawdź, czy któryś dysk albo sterownik nie jest zawieszony.", "lista": []}
-    except BladZrodla:
-        return {"dostepne": True, "powod": "Na tym serwerze nie ma programu smartctl, więc stan zdrowia dysków nie jest odczytywany.", "lista": _z_sysfs(k)}
+    except BladZrodla as blad:
+        # Program jest, ale nie dał się uruchomić (np. brak praw): to błąd, nie brak programu.
+        return {"dostepne": False, "powod": f"Nie udało się uruchomić {PROGRAM}: {blad}", "lista": []}
     except (ValueError, AttributeError):
         lista = None
     if not isinstance(lista, list):
