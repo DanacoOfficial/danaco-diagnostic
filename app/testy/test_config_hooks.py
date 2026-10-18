@@ -12,10 +12,10 @@ from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
 from danaco_diagnostic import akcje_zarzadzania, config_akcje, config_hooks, config_hooks_akcje, config_zakres, hook_engine, skladanie_interfejsu, strona
-from danaco_diagnostic.hook_engine import AtrapaRegul
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import HASLO_PROBNE as HASLO
+from .pomoce.atrapa_regul import AtrapaRegul
 from .test_akcje import PodstawaAkcji
 
 REGULA = {
