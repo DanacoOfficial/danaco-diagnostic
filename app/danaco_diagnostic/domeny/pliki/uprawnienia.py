@@ -1,7 +1,7 @@
 """Uprawnienia plików i katalogów w eksploratorze: właściciel, grupa, prawa, ACL, także dla zawartości katalogu.
 
 Operacje `uprawnienia-odczyt`, `uprawnienia-podglad` i `uprawnienia-ustaw` idą tym samym torem co reszta eksploratora
-(`danaco-diagnostic pliki …` jako root, na drugim serwerze przez SSH). Drzewa danych (projekty, chmura, katalogi kont, /home,
+(`danaco-diagnostic pliki …` jako root, na innym serwerze Danaco przez SSH). Drzewa danych (projekty, chmura, katalogi kont, /home,
 /srv, /tmp, /var/www) są zwykłym miejscem pracy; zmiana poza nimi (system, klucze SSH, kosze, katalog usługi diagnostyki) nie jest
 blokowana: zaplecze zwraca ostrzeżenia ze skutkami (`ostrzezenia`), a strona pokazuje je w oknie podglądu przed zatwierdzeniem
 (decyzja właściciela: ostrzeżenie zamiast odmowy). Odmawiają tylko względy integralności: ścieżka jest otwierana składnik po

@@ -1,7 +1,7 @@
 """Adresy, z których właściciel zalogował się do diagnostyki: ich wizyty na witrynach to ruch własny, a nie odwiedziny.
 
-Adresy trzymane są w osobnym pliku obok bazy odwiedzin, bo drugi serwer nie ma logowań we własnym dzienniku akcji: serwer
-naprawczy przekazuje mu listę przy zapytaniach o odwiedziny. Plik ma prawa 0600, najwyżej 500 adresów, przy każdym
+Adresy trzymane są w osobnym pliku obok bazy odwiedzin, bo pozostałe serwery nie mają logowań we własnym dzienniku akcji: serwer
+naprawczy przekazuje im listę przy zapytaniach o odwiedziny. Plik ma prawa 0600, najwyżej 500 adresów, przy każdym
 najwyżej 30 czasów logowań, a wpisy do 180 dni. Stary format (jeden czas przy adresie) jest odczytywany jako lista
 z jednym czasem.
 """

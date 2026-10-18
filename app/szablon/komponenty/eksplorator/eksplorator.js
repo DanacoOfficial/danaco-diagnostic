@@ -621,7 +621,7 @@ export async function wczytajPodglad(t) {
   const adres = await adresPodgladu(t.serwer, t.sciezka);
   let dane = null;
   if (adres) {
-    // Odpowiedź bez końca (zawieszone łącze do drugiego serwera) kończy się błędem podglądu, a nie wiecznym ładowaniem.
+    // Odpowiedź bez końca (zawieszone łącze do innego serwera Danaco) kończy się błędem podglądu, a nie wiecznym ładowaniem.
     const przerwanie = new AbortController();
     const stoper = setTimeout(() => przerwanie.abort(), CZAS_POBIERANIA_PODGLADU_MS);
     try {

@@ -3,7 +3,7 @@ między serwerami.
 
 Hasło jest sprawdzane wyłącznie funkcjami `wczytaj()` i `zgodne(haslo, zapis)` modułu wskazanego w ustawieniach
 (`haslo_modul`); moduł jest ładowany przy każdym sprawdzeniu, więc jego zmiany działają bez restartu usługi.
-Hasło nie jest logowane, zapisywane ani przekazywane dalej — do drugiego serwera idzie tylko polecenie podpisane
+Hasło nie jest logowane, zapisywane ani przekazywane dalej — do innego serwera Danaco idzie tylko polecenie podpisane
 kluczem serwerów (HMAC-SHA256). Po poprawnym haśle strona dostaje losowy klucz sesji: związany z adresem, trzymany
 w pamięci usługi (przy ponownym uruchomieniu usługi przenoszony przez plik 0600 w /run), wygasa po godzinie bez działań
 właściciela (samo odświeżanie stanu ważności nie przedłuża).

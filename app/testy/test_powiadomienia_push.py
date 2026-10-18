@@ -362,7 +362,7 @@ class TestWysylki(PodstawaPush):
 
 
 class UslugaPushProbna(http.server.ThreadingHTTPServer):
-    """Usługa push na localhost: zapisuje żądania i odpowiada zadanym kodem (przekierowanie wskazuje drugi serwer)."""
+    """Usługa push na localhost: zapisuje żądania i odpowiada zadanym kodem (przekierowanie wskazuje inny adres)."""
 
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), self.Obsluga)

@@ -551,7 +551,7 @@ class TestDziennikaAkcji(PodstawaTerminala):
 
 
 class TestPolecenTerminala(PrzypadekZKatalogiem):
-    """Polecenie terminala z modelu dostępów: konto i konsole z modelu, drugi serwer przez ssh Danaco Official w jednostce konta właściciela."""
+    """Polecenie terminala z modelu dostępów: konto i konsole z modelu, inny serwer Danaco przez ssh w jednostce konta właściciela."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -580,7 +580,7 @@ class TestPolecenTerminala(PrzypadekZKatalogiem):
         argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc")
         self.assertIn("User=operator", argv)
         self.assertEqual(self.terminale.konto_terminala("danaco-nexus"), "operator")
-        self.assertEqual(self.terminale.konto_terminala("danaco-server"), "operator", "na drugim serwerze ten sam login")
+        self.assertEqual(self.terminale.konto_terminala("danaco-server"), "operator", "na innym serwerze ten sam login")
 
     def test_wybrana_konsola_i_odmowa_wylaczonej(self) -> None:
         argv, _ = self.terminale.polecenie_terminala("danaco-nexus", "abc", konsola="pwsh")
@@ -671,7 +671,7 @@ class TestKataloguStartowego(PodstawaTerminala):
     def test_katalog_jest_sprawdzany_na_serwerze_terminala_kontem_terminala(self) -> None:
         wynik = self.z_katalogiem.otworz("danaco-nexus", 100, 30, self.sesja, "10.0.0.1", "/srv/dane")
         self.assertEqual(wynik["katalog"], "/rzeczywista/srv/dane")
-        # Konto sprawdzenia to konto terminala z modelu dostępów, na obu serwerach to samo.
+        # Konto sprawdzenia to konto terminala z modelu dostępów, na każdym serwerze to samo.
         self.assertEqual(self.sprawdzenia, [("danaco-nexus", "/srv/dane", "operator-lokalny")])
         self.assertEqual(self.wywolania, ["/rzeczywista/srv/dane"])
         self.z_katalogiem.otworz("danaco-server", 100, 30, self.sesja, "10.0.0.1", "/home/operator")

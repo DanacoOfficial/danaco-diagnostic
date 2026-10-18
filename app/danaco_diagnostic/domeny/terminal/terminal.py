@@ -1,15 +1,15 @@
-"""Terminal w przeglądarce: konsola (bash, PowerShell, node i inne z modelu dostępów) na tym serwerze albo na drugim, na pseudoterminalu (PTY) usługi.
+"""Terminal w przeglądarce: konsola (bash, PowerShell, node i inne z modelu dostępów) na tym serwerze albo na innym serwerze Danaco, na pseudoterminalu (PTY) usługi.
 
 Konto, konsole i to, czy terminal działa lokalnie i zdalnie, pochodzą z modelu dostępów (`dostepy.py`, ekran Dostępy); w kodzie nie ma nazwy konta.
 Ten serwer: `systemd-run --pty` uruchamia polecenie konsoli jako konto terminala z modelu (Danaco Official) w osobnej jednostce przejściowej,
 poza sandboxem usługi (ProtectSystem=full, brak NoNewPrivileges). Nie ma sesji PAM ani logind, więc procesy konsoli zostają w cgroupie jednostki
 (`runuser -l` przenosi je do session-N.scope, poza jednostkę): zamknięcie zatrzymuje całą jednostkę, także procesy, które konsola zostawiła w tle.
-Drugi serwer: w jednostce konta terminala z modelu startuje `ssh -tt` z plikiem ssh_config panelu (to samo konto na celu, klucz
+Inny serwer Danaco: w jednostce konta terminala z modelu startuje `ssh -tt` z plikiem ssh_config panelu (to samo konto na celu, klucz
 `<konto>@<źródło>-<cel>` czytelny tylko dla tego konta, adres vRack), a konsola jest poleceniem zdalnym; po zamknięciu zdalny sshd wysyła SIGHUP.
 
 Katalog startowy (opcjonalny, z odnośnika „Otwórz w terminalu”) sprawdza przed startem operacja eksploratora `katalog-terminala` na
 serwerze terminala: istnieje, jest katalogiem, nie leży w koszu (także po obiekcie) i konto terminala może do niego wejść. Na tym serwerze
-trafia do `WorkingDirectory` jednostki, na drugim do polecenia `cd` przed konsolą.
+trafia do `WorkingDirectory` jednostki, na innym serwerze do polecenia `cd` przed konsolą.
 
 Transport do strony: wyjście jako strumień zdarzeń (`text/event-stream`, bajty w base64, z numerem bajtu), wejście i zmiana rozmiaru
 osobnymi żądaniami POST. Ostatnie bajty wyjścia zostają w buforze, więc strumień po zerwaniu wznawia się od bajtu, który strona
@@ -117,7 +117,7 @@ class Przebieg:
     zapisano_zamkniecie: bool = False
     zabity: bool = False
     zabijanie: threading.Lock = field(default_factory=threading.Lock)
-    # Terminal drugiego serwera (ssh w jednostce tego serwera): grupa pierwszoplanowa jednostki to klient ssh, nie program po drugiej stronie.
+    # Terminal innego serwera Danaco (ssh w jednostce tego serwera): grupa pierwszoplanowa jednostki to klient ssh, nie program po drugiej stronie.
     zdalny: bool = False
 
     @property
@@ -301,14 +301,14 @@ class Terminale:
             return self._jednostka(jednostka, model.terminal.konto, "~" if katalog is None else katalog, program), jednostka
         sasiad = self._sasiad(serwer)
         if not model.terminal.zdalny:
-            raise BladAkcji("terminal-niedostepny", "Terminal drugiego serwera jest wyłączony w konfiguracji dostępów.")
+            raise BladAkcji("terminal-niedostepny", "Terminal innego serwera Danaco jest wyłączony w konfiguracji dostępów.")
         if ustawienia.serwer not in model.serwery or sasiad.serwer not in model.serwery:
             raise BladAkcji("terminal-niedostepny", f"Serwera {serwer} nie ma w modelu dostępów, więc nie ma do niego klucza Danaco Official.")
         # Zdalny sshd przekazuje polecenie powłoce konta, więc ścieżka i argumenty konsoli są cytowane dla powłoki.
         zdalne = shlex.join(program) if katalog is None else f"cd -- {shlex.quote(katalog)} && exec {shlex.join(program)}"
         ssh = [PROGRAM_SSH, "-F", model.pliki.ssh_config_wlasciciela_wdrozony, "-tt", "-o", "ControlPath=none", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
                model.serwery[sasiad.serwer].alias_ssh, zdalne]
-        # Klucz na drugi serwer należy do konta terminala z modelu (0600), więc ssh startuje w jednostce tego konta (konto usługi go nie odczyta);
+        # Klucz na inny serwer Danaco należy do konta terminala z modelu (0600), więc ssh startuje w jednostce tego konta (konto usługi go nie odczyta);
         # plik ssh_config wybiera klucz blokiem `Match localuser`.
         return self._jednostka(jednostka, model.terminal.konto, "~", ssh), jednostka
 
@@ -321,7 +321,7 @@ class Terminale:
         return sasiad
 
     def konto_terminala(self, serwer: str) -> str:
-        """Konto, na którym działa konsola: konto terminala z modelu, na tym serwerze i na drugim (ten sam login z kluczem konta)."""
+        """Konto, na którym działa konsola: konto terminala z modelu, na tym serwerze i na innych serwerach Danaco (ten sam login z kluczem konta)."""
         model = self._model()
         if serwer != self._ustawienia().serwer:
             self._sasiad(serwer)
