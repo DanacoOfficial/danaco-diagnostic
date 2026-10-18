@@ -44,7 +44,8 @@ MAKS_ROZMIAR_LOGU_B = 256 * 1024
 MAKS_WIERSZY_OGONA = 12
 STARE_ZADANIE_S = 3 * 3600
 AKCJE_ZADAN = ("release-prepare", "release-run", "release-rollback", "push-main")
-# Etap zadania rozpoznawany po wierszu dziennika narzędzia: (fragment wiersza, postęp w %). Najwyższy z trafionych wierszy to postęp zadania.
+# Zapas dla zadań bez pola `procent` w pliku zadania (zapisuje je opakowanie `danaco-diagnostic-release-job`): etap rozpoznawany po wierszu dziennika
+# narzędzia (fragment wiersza, postęp w %); najwyższy z trafionych wierszy to postęp zadania.
 ETAPY = (
     ("Walidator interfejsu", 5), ("Testy jednostkowe", 12), ("Wersja ", 25), ("Testy przeglądarkowe w tle", 30), ("Staging:", 45),
     ("gotowa do wydania", 100), ("Produkcja: wersja", 55), ("Program wdrożony", 65), ("Kontrola produkcji", 75), ("Kontrola pamięci usług", 85),
@@ -249,6 +250,14 @@ def postep_z_logu(wiersze: list[str]) -> int:
     return procent
 
 
+def procent_z_zadania(stan: dict[str, Any]) -> int | None:
+    """Postęp zapisany przez opakowanie w pliku zadania (`procent`, 0–100); `None`, gdy zadanie powstało bez tego pola (wtedy liczy się go z dziennika)."""
+    procent = stan.get("procent")
+    if isinstance(procent, bool) or not isinstance(procent, (int, float)) or not 0 <= procent <= 100:
+        return None
+    return int(procent)
+
+
 def pamiec_z_logu(wiersze: list[str]) -> dict[str, float | None]:
     """Ostatni pomiar pamięci usługi na serwer (udział w limicie, `None` = bez limitu) z wierszy dziennika narzędzia."""
     wynik: dict[str, float | None] = {}
@@ -260,14 +269,17 @@ def pamiec_z_logu(wiersze: list[str]) -> dict[str, float | None]:
 
 
 def postep(korzen: Path, identyfikator: str) -> dict[str, Any]:
-    """Stan zadania: stan (`w-toku`, `ok`, `blad`, `odrzucone`, `nieznane`), etap, postęp, ogon dziennika, pamięć i wpis rejestru po wydaniu."""
+    """Stan zadania: stan (`w-toku`, `ok`, `blad`, `odrzucone`, `nieznane`), etap, postęp, ogon dziennika, pamięć i wpis rejestru po wydaniu.
+    Etap i postęp pochodzą z pliku zadania (zapisuje je opakowanie); zadanie bez pola `procent` dostaje postęp rozpoznany z dziennika narzędzia."""
     stan = zadanie(korzen, identyfikator)
     if stan is None:
         return {"id": identyfikator, "stan": "nieznane", "etap": "Brak zapisu tego zadania.", "procent": 0, "ogon": []}
     wiersze = _ogon_logu(korzen, identyfikator)
     if stan.get("stan") == "w-toku" and (_sekundy(stan.get("start"), teraz_iso()) or 0) > STARE_ZADANIE_S and not blokada_zajeta(korzen):
         stan = {**stan, "stan": "blad", "etap": "Zadanie przerwane (brak procesu opakowania)."}
-    wynik = {**stan, "id": identyfikator, "ogon": wiersze[-MAKS_WIERSZY_OGONA:], "procent": 100 if stan.get("stan") == "ok" else postep_z_logu(wiersze), "pamiec": pamiec_z_logu(wiersze)}
+    procent = procent_z_zadania(stan)
+    wynik = {**stan, "id": identyfikator, "ogon": wiersze[-MAKS_WIERSZY_OGONA:], "procent": 100 if stan.get("stan") == "ok" else (postep_z_logu(wiersze) if procent is None else procent),
+             "pamiec": pamiec_z_logu(wiersze)}
     if stan.get("akcja") in ("release-run", "release-rollback") and stan.get("stan") in ("ok", "blad"):
         biezaca = na_produkcji(rejestr(korzen))
         wynik["rejestr"] = biezaca

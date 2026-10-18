@@ -281,6 +281,19 @@ class PostepZadania(ProjektProbny):
         self.assertEqual(wynik["pamiec"], {"danaco-server": 0.22, "danaco-nexus": 0.874})
         self.assertEqual(len(wynik["ogon"]), 6)
 
+    def test_procent_z_pliku_zadania_ma_pierwszenstwo_przed_dziennikiem(self) -> None:
+        """Opakowanie zapisuje `etap` i `procent` w pliku zadania; rozpoznawanie polskich wierszy dziennika jest tylko zapasem dla zadań bez tego pola."""
+        log = "-- Walidator interfejsu…\n-- Pamięć danaco-server: 22.0 % limitu (pomiar 1/3)\n"
+        start = releases.teraz_iso()  # świeże zadanie: starsze niż 3 h bez blokady liczy się jako przerwane
+        self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "w-toku", "start": start, "etap": "Testy przeglądarkowe", "procent": 42}, log)
+        wynik = releases.postep(self.korzen, "20261014T100000Z-release-run")
+        self.assertEqual((wynik["procent"], wynik["etap"]), (42, "Testy przeglądarkowe"))
+        for zly in ("42", True, -1, 101, None):
+            self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "w-toku", "start": start, "procent": zly}, log)
+            self.assertEqual(releases.postep(self.korzen, "20261014T100000Z-release-run")["procent"], 90, repr(zly))
+        self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "ok", "start": start, "procent": 42}, log)
+        self.assertEqual(releases.postep(self.korzen, "20261014T100000Z-release-run")["procent"], 100)
+
     def test_zakonczone_zadanie_ma_sto_procent_i_wpis_rejestru(self) -> None:
         self.zadanie("20261014T100000Z-release-run", {"akcja": "release-run", "stan": "ok", "start": "2026-10-14T10:00:00Z", "koniec": "2026-10-14T10:03:00Z"}, "-- Walidator interfejsu…\n")
         wynik = releases.postep(self.korzen, "20261014T100000Z-release-run")
