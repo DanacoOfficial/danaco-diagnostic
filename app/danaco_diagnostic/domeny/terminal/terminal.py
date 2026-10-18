@@ -35,12 +35,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import dostepy
-from .dziennik import dziennik
-from .eksplorator import MAKS_DLUGOSC_SCIEZKI
-from .kontekst import SRODOWISKO_POLECEN
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from ... import dostepy
+from ...dziennik import dziennik
+from ...kontekst import SRODOWISKO_POLECEN
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from ...wspolne.sciezki import MAKS_DLUGOSC_SCIEZKI
 
 PROGRAM_SSH = "/usr/bin/ssh"
 JEZYK_TERMINALA = "pl_PL.UTF-8"
@@ -249,7 +249,7 @@ class StrumienWyjscia:
 
 
 def _model_terminala(u: Ustawienia) -> dostepy.Model:
-    from . import dostepy_akcje
+    from ... import dostepy_akcje
 
     return dostepy_akcje.model_biezacy(u)[1]
 
