@@ -7,11 +7,11 @@ Wiersze mają ten sam kształt co procesy w stanie (w tym ocenę możliwości za
 
 from typing import Any
 
-from . import kontenery, procesy, sesje
-from .kontekst import Kontekst, iso
-from .oczyszczanie import oczysc_polecenie
-from .procesy import Proces
-from .uwierzytelnianie import BladAkcji
+from ... import kontenery, procesy, sesje
+from ...kontekst import Kontekst, iso
+from ...oczyszczanie import oczysc_polecenie
+from ...procesy import Proces
+from ...uwierzytelnianie import BladAkcji
 
 DOMYSLNY_LIMIT = 300
 MAKS_LIMIT = 500
