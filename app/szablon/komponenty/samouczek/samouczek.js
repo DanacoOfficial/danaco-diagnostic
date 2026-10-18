@@ -173,7 +173,7 @@ export function widokTerminal(t) {
   przygotujTerminal(t);
   const ts = terminalSerwera(t.serwer);
   const st = stanSerweraPoNazwie(t.serwer);
-  baza.lead = "Konsola na serwerze " + t.serwer + ", na koncie z ekranu Dostępy. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
+  baza.lead = "Terminal na serwerze " + t.serwer + ", na koncie ze strony Dostępy. Polecenia działają od razu. Terminal zamyka się po 60 minutach bez wpisywania i bez wyjścia programu (długie zadania mogą działać), po 12 godzinach i po wylogowaniu.";
   if (!ts) return Object.assign(baza, { tresc: [] });
   if (ts.pakiet === "blad") {
     return Object.assign(baza, { tresc: [komunikat("uwaga", "Terminal się nie wczytał.", h("p", { klasa: "przycisk-rzad terminal-rzad-przyciskow" },
