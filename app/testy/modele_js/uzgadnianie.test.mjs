@@ -174,3 +174,14 @@ test("dawne klucze `role`, `class`, `aria-label` działają, a po włączeniu os
     console.warn = dawne;
   }
 });
+
+test("zbiór kluczy stanu strony `app` ze stale.js jest zamrożony (A07-14): nowe pole stanu wymaga świadomej zmiany listy", async () => {
+  const { app } = await import("../../szablon/wspolne/stale.js");
+  assert.deepEqual(Object.keys(app).sort(), [
+    "adres", "adresySprawdzone", "biletResetu", "bladLogowania", "bladPolaczenia", "cyklTrwa", "dostep", "dziennik", "edycja", "formularze", "hasloZablokowane",
+    "kopie", "kosz", "logowanie", "logowanieTrwa", "narysowanaTrasa", "nieudane", "nr", "odwiedziny", "ostatniSygnalAktywnosci", "ostatniaAktywnosc", "petla", "pliki",
+    "poczta", "porzadek", "profil", "serwerUslugi", "serwery", "sesja", "stan", "stanZPliku", "stronySzczegoly", "telefon", "trasa", "tryb", "ui", "zadania", "zarzadzanie",
+    "zrodloStanu",
+  ]);
+  assert.equal(app.poczta.cf, app.poczta.cloudflare, "dawny klucz `cf` wskazuje ten sam obiekt co `cloudflare` (alias do fali 3)");
+});
