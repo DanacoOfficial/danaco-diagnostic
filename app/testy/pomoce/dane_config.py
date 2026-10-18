@@ -20,6 +20,7 @@ from danaco_diagnostic import akcje, eksplorator, config_akcje, config_historia,
 from danaco_diagnostic.config_uruchomienia import RejestrUruchomien
 from danaco_diagnostic.eksplorator import BladPliku
 
+from testy.pomoce import dane_zasobow
 from testy.pomoce.konfiguracja_code_cli import (
     KONTO_AGENTA, KONTO_ASYSTENTA, KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json,
 )
@@ -222,9 +223,12 @@ def _dane_danaco_config(katalog: Path, teraz: float) -> dict[str, Any]:
         "wroc-wersje-code-cli": _wynik_akcji(config_wersje.wykonaj(b.k, b.u, "wroc-wersje-code-cli", {"etap": "produkcja"})),
         "przypnij-wersje-code-cli": _wynik_akcji(config_wersje.wykonaj(a.k, a.u, "przypnij-wersje-code-cli", {"wersja": "2.1.299"})),
     }
+    # Zasoby spoza katalogu miejsca dokładają pliki i zatwierdzenie do repozytorium serwera zapisu, więc zbiera się je na końcu, po odczytach miejsc.
+    zasoby = dane_zasobow.zbierz(a, katalog / "katalog-programow")
     return normalizuj({
         "stale": {"identyfikator": IDENTYFIKATOR, "kancelaria": MIEJSCE_KANCELARII, "obsluga": MIEJSCE_OBSLUGI, "serwer_zapisu": SERWER_ZAPISU, "drugi_serwer": DRUGI_SERWER, "pierwszy_commit": pierwszy["pelny"]},
         "raport": raport, "katalog": katalog_opcji, "miejsca": miejsca, "historia": historia, "zmiany": zmiany, "podglady": podglady, "przygotowania": przygotowania, "wyniki": wyniki,
+        "zasoby": zasoby,
     }, teraz, [str(katalog)])
 
 
@@ -335,6 +339,7 @@ def _zapisy(r: _Repozytorium) -> dict[str, Any]:
 
 WZOR_SKROTU_40 = re.compile(r"\b[0-9a-f]{40}\b")
 WZOR_IDENTYFIKATORA_32 = re.compile(r"\b[0-9a-f]{32}\b")
+WZOR_BAZY_PLIKOW_24 = re.compile(r"\b[0-9a-f]{24}\b")
 WZOR_SUMY_64 = re.compile(r"\b[0-9a-f]{64}\b")
 WZOR_SKROTU_7 = re.compile(r"(?<=[ \"(])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7}(?=[ \",).:])")
 WZOR_CZASU_URUCHOMIENIA = re.compile(r"\"czas_s\": [0-9]+\.[0-9]+")
@@ -360,7 +365,7 @@ def _ustaw_czasy_zatwierdzen(wezel: Any, numery: dict[str, int], teraz: float) -
 
 
 def normalizuj(dane: dict[str, Any], teraz: float, katalogi: list[str]) -> dict[str, Any]:
-    """Zamienia skróty rewizji, identyfikatory propozycji, czasy zatwierdzeń, wersje plików i ścieżki katalogu testu na stałe wartości w kolejności pierwszego wystąpienia."""
+    """Zamienia skróty rewizji, identyfikatory propozycji, znaczniki wersji plików (`baza`), czasy zatwierdzeń, wersje plików i ścieżki katalogu testu na stałe wartości w kolejności pierwszego wystąpienia."""
     _ustaw_czasy_zatwierdzen(dane, {}, teraz)
     tekst = json.dumps(dane, ensure_ascii=False)
     for katalog in sorted(katalogi, key=len, reverse=True):
@@ -379,6 +384,12 @@ def normalizuj(dane: dict[str, Any], teraz: float, katalogi: list[str]) -> dict[
             identyfikatory.append(znaleziony)
     for numer, wartosc in enumerate(identyfikatory):
         tekst = tekst.replace(wartosc, hashlib.md5(f"propozycja-{numer}".encode()).hexdigest())
+    bazy: list[str] = []
+    for znaleziony in WZOR_BAZY_PLIKOW_24.findall(tekst):
+        if znaleziony not in bazy:
+            bazy.append(znaleziony)
+    for numer, wartosc in enumerate(bazy):
+        tekst = tekst.replace(wartosc, hashlib.sha1(f"baza-plikow-{numer}".encode()).hexdigest()[:24])
     przedrostki_znanych = {_staly_skrot(numer)[:7] for numer in range(len(kolejnosc))}
     for wzor, przedrostek, dlugosc in ((WZOR_SUMY_64, "suma", 64), (WZOR_SKROTU_7, "krotki", 7)):
         widziane: list[str] = []
