@@ -24,6 +24,7 @@ MAKS_BLAD = 300
 MAKS_MONTOWAN = 40
 MAKS_DLUGOSC_SCIEZKI = 400
 RODZAJE_MONTOWAN = {"volume": "wolumin", "bind": "katalog", "tmpfs": "pamiec"}
+UWAGA_BEZ_DOCKERA = "Docker nie jest uruchomiony na tym serwerze (brak gniazda)."
 
 
 def krytyczny(nazwa: str) -> bool:
@@ -31,7 +32,9 @@ def krytyczny(nazwa: str) -> bool:
     return krytyczne.kontener(nazwa)
 
 
-class _PolaczenieUnixowe(http.client.HTTPConnection):
+class PolaczenieUnixowe(http.client.HTTPConnection):
+    """Połączenie HTTP przez gniazdo uniksowe Dockera; używają go też `kontenery_akcje` i `porty_dockera` (A03-24)."""
+
     def __init__(self, sciezka: str, czas_s: float) -> None:
         super().__init__("localhost", timeout=czas_s)
         self._sciezka = sciezka
@@ -47,11 +50,14 @@ class _PolaczenieUnixowe(http.client.HTTPConnection):
         self.sock = gniazdo
 
 
+_PolaczenieUnixowe = PolaczenieUnixowe  # alias do fali 3 (dawna nazwa prywatna używana przez `kontenery_akcje` i `porty_dockera`)
+
+
 class _BrakKontenera(OSError):
     """Docker odpowiedział 404: kontener zniknął między listą a pytaniem o szczegóły."""
 
 
-def _pobierz(polaczenie: _PolaczenieUnixowe, sciezka: str) -> Any:
+def _pobierz(polaczenie: PolaczenieUnixowe, sciezka: str) -> Any:
     polaczenie.request("GET", sciezka)
     odpowiedz = polaczenie.getresponse()
     tresc = odpowiedz.read()
@@ -134,12 +140,16 @@ def _kontener(wpis: dict[str, Any], szczegoly: dict[str, Any]) -> dict[str, Any]
 
 
 def zbierz(k: Kontekst, gniazdo: str = GNIAZDO_DOCKERA) -> dict[str, Any]:
-    """Sekcja `kontenery`; nazwy kontenerów trafiają do kontekstu (grupy pamięci procesów)."""
+    """Sekcja `kontenery`; nazwy kontenerów trafiają do kontekstu (grupy pamięci procesów).
+
+    Serwer bez gniazda Dockera to stan zwyczajny, nie awaria (A08-05, decyzja D-41): sekcja jest dostępna z pustą listą i polem `uwaga`
+    dla strony. Istniejące gniazdo, które nie odpowiada, daje sekcję `niedostepne`."""
 
     def odczyt() -> dict[str, Any]:
         if not Path(gniazdo).exists():
-            return {"dostepne": False, "powod": "Docker nie jest uruchomiony na tym serwerze (brak gniazda).", "lista": []}
-        polaczenie = _PolaczenieUnixowe(gniazdo, LIMIT_CZASU_S)
+            k.nazwy_kontenerow = {}
+            return {"dostepne": True, "powod": None, "lista": [], "uwaga": UWAGA_BEZ_DOCKERA}
+        polaczenie = PolaczenieUnixowe(gniazdo, LIMIT_CZASU_S)
         try:
             wpisy, lista = [], []
             for wpis in _pobierz(polaczenie, "/containers/json?all=1"):
