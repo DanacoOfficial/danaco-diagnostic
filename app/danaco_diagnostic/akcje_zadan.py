@@ -3,14 +3,14 @@
 Moduł nie zna okna potwierdzenia ani dziennika akcji — robi to `akcje`, które wywołuje `waliduj_cel`, `przygotuj` (opis dla
 okna) i `wykonaj`. Uruchomienie idzie przez `systemctl start --no-block`, więc zadanie działa pod nadzorem systemd, niezależnie
 od tej usługi i sesji; wynik czytany jest przez chwilę, a dłuższe zadanie kończy się już bez czekania (wynik pokazuje strona).
-Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, czego sandbox usługi (ProtectSystem=full) nie pozwala, więc
-`systemctl enable/disable` idzie przez `systemd-run` poza sandboxem.
+Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, na co piaskownica usługi (ProtectSystem=full) nie pozwala, więc
+`systemctl enable/disable` idzie przez `systemd-run` poza piaskownicą.
 """
 
 import time
 from typing import Any
 
-from . import jednostki, krytyczne, zadania
+from . import jednostki, kosz, krytyczne, zadania
 from .kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
 from .uwierzytelnianie import BladAkcji
 
@@ -18,7 +18,8 @@ URUCHOM_TERAZ = "uruchom-zadanie-teraz"
 WLACZ = "wlacz-zadanie"
 WYLACZ = "wylacz-zadanie"
 AKCJE_ZADAN = (URUCHOM_TERAZ, WLACZ, WYLACZ)
-POLECENIE_POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+POLECENIE_POZA_SANDBOX = POLECENIE_POZA_PIASKOWNICA  # alias do fali 3
 # Tyle czeka na wynik krótkiego zadania; dłuższe zostaje w tle, a strona pokaże jego wynik po zakończeniu.
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0
 ODSTEP_SPRAWDZANIA_S = 0.5
@@ -104,9 +105,12 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         ]
         if z["kopia"]:
             ostrzezenia.append("To kopia zapasowa: obciąży dysk i może potrwać dłużej niż zwykle.")
-        if "kosz" in z["zadanie"]:
+        # Czyszczenie kosza rozpoznawane po nazwach jego timera (stara nazwa stałej; W02 zakłada alias `NAZWY_TIMERA_CZYSZCZENIA`),
+        # nie po słowie „kosz” w nazwie: `danaco-kosze.timer` uzgadnia kosze z katalogami projektów i niczego nie usuwa.
+        czysci_kosz = z["zadanie"] in kosz.NAZWY_CZASOMIERZA
+        if czysci_kosz:
             ostrzezenia.append("Zadanie usuwa na stałe wpisy z kosza, które leżą w nim dłużej niż doba.")
-        srednie = z["kopia"] or "kosz" in z["zadanie"]
+        srednie = z["kopia"] or czysci_kosz
         if z["uruchomienie_grozne"]:
             ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_GROZNEGO_URUCHOMIENIA))
             return _dane_przygotowania(
@@ -182,7 +186,7 @@ def _uruchom(k: Kontekst, cel: dict[str, Any]) -> dict[str, Any]:
 
 
 def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
-    kod, _ = k.uruchom([*POLECENIE_POZA_SANDBOX, "systemctl", polecenie, "--now", timer], LIMIT_POLECENIA_S)
+    kod, _ = k.uruchom([*POLECENIE_POZA_PIASKOWNICA, "systemctl", polecenie, "--now", timer], LIMIT_POLECENIA_S)
     if kod != 0:
         raise BladAkcji("blad-wykonania", f"System nie wykonał polecenia „{polecenie}” dla zadania {zadania.nazwa_do_pokazania(timer)}.")
     if polecenie == "disable":
@@ -190,7 +194,7 @@ def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
         # inaczej strona zgłaszałaby, że zadanie „nadal jest włączone mimo polecenia wyłączenia”.
         _, stan_pliku = k.uruchom(["systemctl", "is-enabled", timer], LIMIT_POLECENIA_S)
         if stan_pliku.strip() == "enabled-runtime":
-            kod, _ = k.uruchom([*POLECENIE_POZA_SANDBOX, "systemctl", "disable", "--runtime", timer], LIMIT_POLECENIA_S)
+            kod, _ = k.uruchom([*POLECENIE_POZA_PIASKOWNICA, "systemctl", "disable", "--runtime", timer], LIMIT_POLECENIA_S)
             if kod != 0:
                 raise BladAkcji("blad-wykonania", f"System nie wyłączył zadania {zadania.nazwa_do_pokazania(timer)} do ponownego uruchomienia serwera.")
 
