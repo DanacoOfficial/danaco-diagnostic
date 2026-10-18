@@ -1,3 +1,4 @@
+import errno
 import gzip
 import http.server
 import json
@@ -274,6 +275,32 @@ class TestAktualizacjiGeolokalizacji(PrzypadekZKatalogiem):
         self.assertEqual(sorted(p.name for p in self.katalog_geo.iterdir()), ["geo-stan.json"])
         self.zegar.przesun(geolokalizacja.PRZERWA_PO_BLEDZIE_S)
         self.assertTrue(aktualizacja.potrzebna())
+
+    def test_nieudana_podmiana_drugiego_pliku_przywraca_pierwszy_i_zapisuje_blad(self) -> None:
+        # Bez przywrócenia zostawałyby bazy z różnych miesięcy (miasto nowe, dostawcy stare) przy stanie z jednym miesiącem.
+        inne_miasto = gzip.compress(mmdb_probny.zbuduj({"8.8.8.0/24": {"country": {"iso_code": "US"}}, "1.1.1.0/24": {"country": {"iso_code": "AU"}}}, typ="DBIP-City-Lite"))
+        serwer = self.serwer(**{"dbip-city-lite-2026-10.mmdb.gz": self.miasto, "dbip-asn-lite-2026-10.mmdb.gz": self.asn,
+                                "dbip-city-lite-2026-11.mmdb.gz": inne_miasto, "dbip-asn-lite-2026-11.mmdb.gz": self.asn})
+        aktualizacja = self.aktualizacja(serwer)
+        self.assertTrue(aktualizacja.aktualizuj())
+        miasto_przed = (self.katalog_geo / "dbip-city-lite.mmdb").read_bytes()
+        asn_przed = (self.katalog_geo / "dbip-asn-lite.mmdb").read_bytes()
+        self.assertNotEqual(gzip.decompress(inne_miasto), miasto_przed)
+        self.zegar.przesun(40 * 86400)
+        prawdziwe = os.replace
+
+        def podmiana(zrodlo, cel):
+            if str(zrodlo).endswith(".nowy") and str(cel).endswith("dbip-asn-lite.mmdb"):
+                raise OSError(errno.EIO, "dysk odmówił zapisu")
+            return prawdziwe(zrodlo, cel)
+
+        with mock.patch.object(geolokalizacja.os, "replace", podmiana):
+            self.assertFalse(aktualizacja.aktualizuj())
+        self.assertEqual((self.katalog_geo / "dbip-city-lite.mmdb").read_bytes(), miasto_przed)
+        self.assertEqual((self.katalog_geo / "dbip-asn-lite.mmdb").read_bytes(), asn_przed)
+        self.assertIn("podmienić", aktualizacja.stan()["blad"])
+        self.assertEqual(aktualizacja.stan()["miesiac"], "2026-10")
+        self.assertEqual(sorted(p.name for p in self.katalog_geo.iterdir()), ["dbip-asn-lite.mmdb", "dbip-city-lite.mmdb", "geo-stan.json"])
 
     def test_zla_baza_kontrolna_i_zly_typ(self) -> None:
         inny_kraj = gzip.compress(mmdb_probny.zbuduj({"8.8.8.0/24": {"country": {"iso_code": "DE"}}}, typ="DBIP-City-Lite"))

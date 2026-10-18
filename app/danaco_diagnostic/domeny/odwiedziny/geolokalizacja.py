@@ -296,10 +296,33 @@ class AktualizacjaGeolokalizacji:
                 pobierz_baze(ADRES_POBIERANIA.format(rodzaj=RODZAJE_W_ADRESIE[rodzaj], miesiac=tekst_miesiaca), cel, self._otworz_adres,
                              self._limit_pobierania_s, self._zegar_pobierania)
                 _sprawdz_baze(rodzaj, cel)
-            for rodzaj, nazwa in PLIKI.items():
-                os.replace(nowe[rodzaj], self.katalog / nazwa)
+            self._podmien_pliki(nowe)
         finally:
             for cel in nowe.values():
                 with contextlib.suppress(OSError):
                     if cel.exists():
                         cel.unlink()
+
+    def _podmien_pliki(self, nowe: dict[str, Path]) -> None:
+        """Podmienia oba pliki baz po kolei; poprzednie czekają pod nazwą `.poprzedni`, aż obie podmiany się udadzą.
+
+        Błąd drugiej podmiany zostawiałby bazy z różnych miesięcy (miasto nowe, dostawcy stare), a stan zapisałby jeden miesiąc,
+        więc wtedy pierwszy plik wraca do poprzedniej wersji, a błąd jest zwykłym `BladPobierania` (zapis w stanie, przerwa).
+        """
+        podmienione: list[tuple[Path, Path]] = []
+        try:
+            for rodzaj, nazwa in PLIKI.items():
+                biezacy = self.katalog / nazwa
+                kopia = self.katalog / (nazwa + ".poprzedni")
+                if biezacy.exists():
+                    os.replace(biezacy, kopia)
+                    podmienione.append((biezacy, kopia))
+                os.replace(nowe[rodzaj], biezacy)
+        except OSError as blad:
+            for biezacy, kopia in reversed(podmienione):
+                with contextlib.suppress(OSError):
+                    os.replace(kopia, biezacy)
+            raise BladPobierania(f"Nie udało się podmienić pliku bazy: {blad}") from blad
+        for _, kopia in podmienione:
+            with contextlib.suppress(OSError):
+                kopia.unlink()
