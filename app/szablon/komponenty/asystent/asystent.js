@@ -30,21 +30,8 @@ import {
   pasekWierzchUruchom,
   pasekWierzchUstawZdanie,
 } from "../pasek-wierzch/pasek-wierzch.js";
-import {
-  asystAnulujDyktowanie,
-  asystBudujOkno,
-  asystBudujPanel,
-  asystPoZmianieSesji,
-  asystRysujZalaczniki,
-  asystSledzZmianyKontekstu,
-  asystUstawSzerokosc,
-  asystZamknijMenu,
-  ustawieniaAsystentaAudio,
-  ustawieniaAsystentaCzytajTekst,
-  ustawieniaAsystentaMikrofon,
-  ustawieniaAsystentaUruchom,
-  ustawieniaAsystentaWartosc,
-} from "../ustawienia-asystenta/ustawienia-asystenta.js";
+import { asystPoZmianieSesji, ustawieniaAsystentaAudio, ustawieniaAsystentaCzytajTekst, ustawieniaAsystentaMikrofon, ustawieniaAsystentaUruchom, ustawieniaAsystentaWartosc } from "../ustawienia-asystenta/ustawienia-asystenta.js";
+import { asystAnulujDyktowanie, asystBudujOkno, asystBudujPanel, asystRysujZalaczniki, asystSledzZmianyKontekstu, asystUstawSzerokosc, asystZamknijMenu } from "./asystent-widok.js";
 
 /* ---------- Asystent AI: panel boczny, jeden pływający pasek (pole pytania, dyktowanie, rozmowa głosowa) i okno głosowe z kontekstem ---------- */
 const KLUCZ_ASYSTENTA = "danaco-diagnostic-asystent";
@@ -860,7 +847,7 @@ function asystRysujNaglowek() {
   miejsce.setAttribute("data-opis", opis || "Asystent odpowiada na podstawie stanu serwerów i tego, co jest na ekranie.");
 }
 
-/* --- mowa: rozmowa głosowa jak w Nexusie (wykrywanie mowy, przerywanie głosem, czytanie odpowiedzi zdanie po zdaniu) i dyktowanie --- */
+/* --- mowa: rozmowa głosowa (wykrywanie mowy w przeglądarce, przerywanie głosem, czytanie odpowiedzi zdanie po zdaniu) i dyktowanie --- */
 export function asystBladMikrofonu(blad) {
   const nazwa = blad && blad.name ? blad.name : "";
   if (nazwa === "NotAllowedError" || nazwa === "SecurityError") return "Brak zgody na mikrofon. Zezwól na mikrofon w ustawieniach przeglądarki. Jeśli zgoda już jest, serwer strony może blokować mikrofon.";
@@ -870,8 +857,8 @@ export function asystBladMikrofonu(blad) {
   return "Nie udało się uruchomić mikrofonu. Sprawdź uprawnienia przeglądarki i urządzenie wejściowe.";
 }
 
-/* Dlaczego rozmowa głosowa jest niedostępna (albo null): przycisk zostaje widoczny z tym powodem zamiast znikać bez słowa. */
-export function asystPowodBrakuGlosu() {
+/* Dlaczego rozmowa głosowa jest niedostępna (albo null): przycisk zostaje widoczny z tym powodem zamiast znikać bez słowa. Używane tylko w tym module. */
+function asystPowodBrakuGlosu() {
   if (!ASYST.stan) return null;
   if (!window.isSecureContext || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "Mikrofon działa tylko na stronie otwartej przez HTTPS (adres diagnostyka.danaco-group.pl).";
   if (typeof MediaRecorder === "undefined") return "Ta przeglądarka nie umie nagrywać dźwięku. Użyj aktualnej przeglądarki Chrome, Edge albo Safari.";
@@ -1053,9 +1040,9 @@ function asystOdtworz(dane, sygnal) {
   });
 }
 
-/* --- podział odpowiedzi na zdania do czytania (jak sentences.ts w Nexusie): pierwszy kawałek od przecinka po 30 znakach, krótkie zdania łączone --- */
+/* --- podział odpowiedzi na zdania do czytania: pierwszy kawałek od przecinka po 30 znakach (szybki start czytania), krótkie zdania łączone --- */
 
-/* Zamiana zapisu na mówiony, jak `spoken_text()` w Nexusie: znaczniki Markdown i adresy znikają (adres to „link”), a cała treść (zdania, nazwy plików, polecenia, liczby) zostaje.
+/* Zamiana zapisu na mówiony: znaczniki Markdown i adresy znikają (adres to „link”), a cała treść (zdania, nazwy plików, polecenia, liczby) zostaje.
    Blok `akcja` jest pomijany tak samo jak w panelu. */
 function asystCzytelny(tekst) {
   return asystTekstDoPokazania(tekst)
