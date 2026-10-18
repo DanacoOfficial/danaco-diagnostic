@@ -18,6 +18,7 @@ from .test_config_code_cli_zapis import ID, zbuduj_repozytorium_nowe
 TERAZ = 1_800_000_000.0
 NIEZGODNY = "niezgodny"
 USTALA_APLIKACJA = "nie dotyczy: ustala aplikacja"
+KONTO_ASYSTENTA = "danaco-diagnostic-agent"  # konto miejsca „Asystent programu diagnostycznego” (asystent panelu)
 ELEMENTY_APLIKACJI = ("tryb uprawnień", "model", "wysiłek", "konta i tokeny")
 
 
@@ -25,7 +26,7 @@ def pliki_pelne(zmien: dict[str, dict[str, Any] | None] | None = None) -> dict[s
     """Miejsce z modelem (tryb pełny): flagi z `polecenie.json`, bez nakładki na aplikację. `zmien`: plik → nowa zawartość (`None` usuwa plik)."""
     pliki: dict[str, dict[str, Any]] = {
         "profile.json": {
-            "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "terminal", "wersja": "produkcja",
+            "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": KONTO_ASYSTENTA, "uruchomienie": "terminal", "wersja": "produkcja",
             "model": "claude-opus-5-5", "wysilek": "medium", "zrodla_ustawien": [], "konta_modelu": ["account-1"], "terytorium": {"zakres": "serwer", "komputer": False},
             "izolacja": {"bwrap": False, "ukryj_polityke_anthropic": True},
         },
@@ -185,6 +186,7 @@ class PodstawaNowegoUkladuZgodnosci(PrzypadekZKatalogiem):
 
     def uruchomienie(self, **nadpisania: Any) -> dict[str, Any]:
         nadpisania.setdefault("argv", self.argv())
+        nadpisania.setdefault("konto", KONTO_ASYSTENTA)
         return uruchomienie_z_polecenia(self.katalog_zlozony, self.magazyn, **nadpisania)
 
     def ocen(self, uru: dict[str, Any]) -> dict[str, Any]:
@@ -405,6 +407,7 @@ class TestRaportuNowegoUkladu(PodstawaNowegoUkladuZgodnosci):
 
     def dodaj(self, **nadpisania: Any) -> dict[str, Any]:
         nadpisania.setdefault("argv", self.argv())
+        nadpisania.setdefault("konto", KONTO_ASYSTENTA)
         rekord = uruchomienie_z_polecenia(self.katalog_zlozony, self.magazyn, pid=7001, start=TERAZ - 600, **nadpisania)
         rekord["wykryto"] = TERAZ - 600
         self.rejestr.dodaj(rekord, "zdarzenie")
@@ -417,7 +420,7 @@ class TestRaportuNowegoUkladu(PodstawaNowegoUkladuZgodnosci):
         self.dodaj()
         wiersz = self.wiersz()
         self.assertEqual((wiersz["zrodlo"], wiersz["uklad"], wiersz["rodzaj"], wiersz["konta_claude"]), ("rejestr", "nowy", None, ["account-1"]))
-        self.assertEqual((wiersz["model"], wiersz["wysilek"], wiersz["konto"], wiersz["tresc_zrodlo"]), ("claude-opus-5-5", "medium", "admin", "repozytorium"))
+        self.assertEqual((wiersz["model"], wiersz["wysilek"], wiersz["konto"], wiersz["tresc_zrodlo"]), ("claude-opus-5-5", "medium", KONTO_ASYSTENTA, "repozytorium"))
         self.assertEqual((wiersz["polityka"], wiersz["ukryj_polityke_anthropic"]), ("wlasna", True))
         self.assertEqual((wiersz["zgodnosc"]["status"], len(wiersz["zgodnosc"]["elementy"])), ("zgodne", 15))
         self.assertEqual(wiersz["sekcje"], {})

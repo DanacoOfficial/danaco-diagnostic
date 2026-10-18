@@ -255,7 +255,7 @@ class TestTrybuNakladki(PodstawaZgodnosci):
                 "--settings", "{\"hooks\":{}}", "--model", "claude-opus-5-5", "--permission-mode", "auto"]
         zmienne = {"DANACO_PROFILE": self.miejsce_nakladki, "DANACO_SKIPPED_HOOKS": "danaco-jezyk-hook,danaco-secrets-hook:•••"}
         dane = config_rozpoznanie.DaneProcesu(
-            pid=7000, ppid=1, start="70000", start_s=1_800_000_000.0, uid=1001, konto="admin", exe=f"{self.magazyn_tekst}/wersje/2.1.296/claude", argv=argv,
+            pid=7000, ppid=1, start="70000", start_s=1_800_000_000.0, uid=1001, konto="danaco-official", exe=f"{self.magazyn_tekst}/wersje/2.1.296/claude", argv=argv,
             cwd="/srv/projekt", cgroup="/user.slice/user-1001.slice/session-3.scope", zmienne=zmienne, uwierzytelnienie="nieznane",
         )
         for nazwa, wartosc in zmiany.items():

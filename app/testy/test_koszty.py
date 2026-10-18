@@ -507,7 +507,7 @@ class LimityIAlarmy(unittest.TestCase):
             (korzen / "danaco-cache" / "system" / "model-accounts" / "state.json").write_text(json.dumps(KontaModelu.STAN), encoding="utf-8")
             decyzje = korzen / "danaco-cache" / "system" / "work-decisions"
             decyzje.mkdir(parents=True)
-            (decyzje / "admin-09ee9d16.json").write_text(json.dumps({"version": 1, "decisions": [{"id": "l1", "title": "Limit sesji przekroczony", "status": "open", "created_at": "2026-10-14T08:00:00Z"},
+            (decyzje / "danaco-official-09ee9d16.json").write_text(json.dumps({"version": 1, "decisions": [{"id": "l1", "title": "Limit sesji przekroczony", "status": "open", "created_at": "2026-10-14T08:00:00Z"},
                                                                                               {"id": "x2", "title": "Inna sprawa"}]}), encoding="utf-8")
             (dane / "costs").mkdir(parents=True)
             costs.zapisz_json(dane / "costs" / "current.json", {"wersja": 1, "zaktualizowano": costs.teraz_iso(TERAZ), "cennik": {}, "razem_usd": 90.0, "agenci": [],

@@ -109,7 +109,7 @@ class TestStatystyk(unittest.TestCase):
         stary.write_text(self.wpis("hook_success", "/usr/local/sbin/danaco-work-hook stop", "Stop", 10) + "\n", encoding="utf-8")
         os.utime(stary, (self.teraz - 3 * 86400, self.teraz - 3 * 86400))
         k = SimpleNamespace(ustawienia=SimpleNamespace(serwer="danaco-server"))
-        with mock.patch.object(danaco_code_cli_sessions, "korzenie_konfiguracji", return_value=[danaco_code_cli_sessions.Korzen(str(self.korzen), "admin", "dom")]):
+        with mock.patch.object(danaco_code_cli_sessions, "korzenie_konfiguracji", return_value=[danaco_code_cli_sessions.Korzen(str(self.korzen), "danaco-agent", "dom")]):
             wynik = hz.statystyki(k, None, self.teraz)
         grupy = {(g["program"], g["zdarzenie"]): g for g in wynik["grupy"]}
         self.assertEqual(set(grupy), {("danaco-guard-hook", "PreToolUse"), ("danaco-post-write-hook", "PostToolUse")})

@@ -703,12 +703,12 @@ class WylacznikAutowylaczenie(Podstawa):
         self.assertIn("Stałe zabezpieczenia", " ".join(opis.ostrzezenia))
 
     def test_dziennik_i_powiadomienia_z_redakcja_sekretow(self) -> None:
-        (self.stan / "journal-admin.jsonl").write_text("\n".join(json.dumps(w) for w in (
+        (self.stan / "journal-danaco-agent.jsonl").write_text("\n".join(json.dumps(w) for w in (
             {"time": "2026-10-14T01:00:00Z", "rule": "editor-trial", "result": "would_block", "command": "TOKEN=ghp_" + "b" * 30},
             {"time": "2026-10-14T02:00:00Z", "rule": "inna", "result": "hit"})) + "\nnie json\n", encoding="utf-8")
         wpisy = config_hooks.dziennik_wykonan(self.u, "editor-trial", None)["wpisy"]
         self.assertEqual(len(wpisy), 1)
-        self.assertEqual(wpisy[0]["account"], "admin")
+        self.assertEqual(wpisy[0]["account"], "danaco-agent")
         self.assertNotIn("ghp_", wpisy[0]["command"])
         self.assertEqual(len(config_hooks.dziennik_wykonan(self.u, None, "2026-10-14T01:30:00Z")["wpisy"]), 1)
         with self.assertRaises(BladAkcji):

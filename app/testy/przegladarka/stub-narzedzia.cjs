@@ -10,7 +10,7 @@ function polaczenia(serwer, wszystkieDzialaja) {
   const p = (id, grupa, nazwa, cel, stan, wynik, czas, naprawa, rada) => ({ id, grupa, nazwa, cel, stan, wynik, czas_ms: czas, naprawa, rada: rada || null });
   const tunelOk = wszystkieDzialaja;
   return [
-    p("ssh:danaco-server", "Serwery", "SSH do serwera danaco-server", "admin@danaco-server", "ok", "zalogowano kluczem", 136.4, null),
+    p("ssh:danaco-server", "Serwery", "SSH do serwera danaco-server", "danaco-official@danaco-server", "ok", "zalogowano kluczem", 136.4, null),
     p("siec:danaco-server", "Serwery", "Sieć prywatna do serwera danaco-server", "10.77.0.1", tunelOk ? "ok" : "blad", tunelOk ? "usługa odpowiada (10.77.0.1, wersja abc1234)" : "10.77.0.1: brak odpowiedzi w wyznaczonym czasie", 5003,
       tunelOk ? null : { id: "tunel-restart", nazwa: "Restart tunelu", opis: "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z drugim serwerem.", ryzyko: "srednie" }),
     p("tunel", "Tunele", "Tunel danaco-vrack", "WireGuard", tunelOk ? "ok" : "blad", tunelOk ? "działa" : "brakuje połączenia z danaco-server", 1.1,
@@ -90,7 +90,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     const tokeny = [
       t("github.env", "/etc/danaco/secrets/api/github.env", "token klasyczny", { stan: "wazny", opis: "Token ważny.", login: "danaco-bot", zakresy: "repo, workflow", wygasa: null }),
       t("servers/danaco-agent-danaco-lex", "/etc/danaco/secrets/servers/danaco-agent-danaco-lex/id_ed25519", "klucz SSH", { stan: "wazny", opis: "Klucz przyjęty przez GitHub.", login: "DanacoGroup/danaco-lex" }),
-      t("hosts.yml", "/danaco-server/danaco-users/admin/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
+      t("hosts.yml", "/danaco-server/danaco-users/danaco-official/.config/gh/hosts.yml", "token OAuth gh", { stan: "niewazny", opis: "GitHub odrzucił token (401): wygasł albo został unieważniony." }),
     ];
     odpowiedz(zadanie, wynik, 200, { ok: true, serwer: cialo.serwer, sprawdzono: test ? new Date().toISOString() : null, tokeny,
       podsumowanie: { razem: 3, wazne: test ? 2 : 0, niewazne: test ? 1 : 0 } });
