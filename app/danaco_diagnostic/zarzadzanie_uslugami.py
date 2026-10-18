@@ -2,7 +2,7 @@
 
 Moduł operuje na nazwie jednostki i słowniku jej właściwości z `systemctl show`, a nie na liście usług ani na stronie,
 żeby korzystały z niego także inne rodzaje jednostek (np. timery). Żadna usługa nie jest chroniona przed zatrzymaniem,
-wyłączeniem ani ponownym uruchomieniem (decyzja właściciela z 11.10.2026): usługa krytyczna dla serwera (`krytyczne.USLUGI_KRYTYCZNE`:
+wyłączeniem ani ponownym uruchomieniem (decyzja właściciela): usługa krytyczna dla serwera (`krytyczne.USLUGI_KRYTYCZNE`:
 SSH, systemd, Docker, Caddy, ta strona, bazy danych) dostaje w oknie potwierdzenia wyraźny opis skutku i ryzyko wysokie.
 Odmowa dotyczy wyłącznie tego, czego systemd i tak nie wykona: szablonu bez instancji, jednostki zamaskowanej albo niewczytanej.
 """
@@ -10,11 +10,10 @@ Odmowa dotyczy wyłącznie tego, czego systemd i tak nie wykona: szablonu bez in
 import glob
 import json
 import re
-import subprocess
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from . import caddy_odczyt, caddy_walidacja, jednostki, krytyczne
 from .dziennik import dziennik
@@ -39,6 +38,8 @@ STANY_DZIALAJACE = ("active", "reloading", "activating")
 STANY_ZATRZYMANE = ("inactive", "failed")
 LIMIT_ZMIANY_STANU_S = 30
 LIMIT_POLECENIA_S = 15.0
+LIMIT_WALIDACJI_CADDY_S = 30.0
+LIMIT_WALIDACJI_PRZEZ_SUDO_S = 60.0
 ODSTEP_SPRAWDZANIA_S = 1.0
 LIMIT_ZATRZYMANIA_S = 45.0
 WIERSZE_DZIENNIKA = 12
@@ -117,7 +118,7 @@ def szablon_bez_instancji(jednostka: str) -> bool:
 
 
 def ocen_akcje(w: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """Działania dostępne dla jednostki o właściwościach `w` oraz powody, dla których systemd nie wykona działania mającego sens dla jej stanu
+    """Akcje możliwe dla jednostki o właściwościach `w` oraz powody, dla których systemd nie wykona akcji mającej sens dla jej stanu
     (usługa zamaskowana, bez ustawienia uruchamiania przy starcie). Krytyczność usługi niczego tu nie odbiera: okno potwierdzenia opisuje skutki."""
     jednostka = w.get("Id", "")
     if not nazwa_poprawna(jednostka) or szablon_bez_instancji(jednostka):
@@ -281,20 +282,38 @@ def _lista(nazwy: list[str]) -> str:
     return widoczne + (f" i {len(nazwy) - MAKS_NA_LISCIE} innych" if len(nazwy) > MAKS_NA_LISCIE else "")
 
 
-def _opis_zaleznosci(z: Zaleznosci, zatrzymanie: bool) -> tuple[list[str], list[tuple[str, str]]]:
+Czynnosc = Literal["zatrzymanie", "restart", "wylaczenie"]
+
+
+def _opis_zaleznosci(z: Zaleznosci, czynnosc: Czynnosc) -> tuple[list[str], list[tuple[str, str]]]:
+    """Ostrzeżenia i szczegóły okna potwierdzenia o usługach i witrynach zależnych od jednostki, dobrane do skutku czynności: zatrzymanie
+    i restart działają od razu, a wyłączenie przy starcie zmienia tylko to, co wystartuje po następnym uruchomieniu serwera."""
     ostrzezenia: list[str] = []
     szczegoly: list[tuple[str, str]] = []
     if z.nieznane:
         ostrzezenia.append("Nie udało się sprawdzić, co zależy od tej usługi, więc skutki mogą być większe, niż pokazano.")
     if z.zatrzymaja_sie:
-        czynnosc = "zatrzymane" if zatrzymanie else "uruchomione ponownie"
-        ostrzezenia.append(f"Razem z nią zostaną {czynnosc} usługi, które jej wymagają: {_lista(z.zatrzymaja_sie)}.")
-        szczegoly.append(("Zatrzymają się razem z nią" if zatrzymanie else "Uruchomią się ponownie razem z nią", _lista(z.zatrzymaja_sie)))
+        if czynnosc == "wylaczenie":
+            ostrzezenia.append(f"Po następnym uruchomieniu serwera nie wystartują też usługi, które jej wymagają: {_lista(z.zatrzymaja_sie)}.")
+            szczegoly.append(("Nie wystartują bez niej po ponownym uruchomieniu serwera", _lista(z.zatrzymaja_sie)))
+        else:
+            skutek = "zatrzymane" if czynnosc == "zatrzymanie" else "uruchomione ponownie"
+            ostrzezenia.append(f"Razem z nią zostaną {skutek} usługi, które jej wymagają: {_lista(z.zatrzymaja_sie)}.")
+            szczegoly.append(("Zatrzymają się razem z nią" if czynnosc == "zatrzymanie" else "Uruchomią się ponownie razem z nią", _lista(z.zatrzymaja_sie)))
     if z.korzystaja:
-        ostrzezenia.append(f"Korzystają z niej i mogą przestać działać poprawnie: {_lista(z.korzystaja)}.")
+        if czynnosc == "wylaczenie":
+            ostrzezenia.append(f"Korzystają z niej i po następnym uruchomieniu serwera mogą nie działać poprawnie: {_lista(z.korzystaja)}.")
+        else:
+            ostrzezenia.append(f"Korzystają z niej i mogą przestać działać poprawnie: {_lista(z.korzystaja)}.")
         szczegoly.append(("Korzystają z niej", _lista(z.korzystaja)))
     if z.witryny:
-        ostrzezenia.append(f"Przez Caddy ruch z witryn trafia do tej usługi: {_lista(z.witryny)}. W czasie przerwy zobaczą one błąd.")
+        if czynnosc == "wylaczenie":
+            ostrzezenia.append(
+                f"Przez Caddy ruch z witryn trafia do tej usługi: {_lista(z.witryny)}. Po następnym uruchomieniu serwera zobaczą one błąd, "
+                "dopóki usługa nie zostanie uruchomiona."
+            )
+        else:
+            ostrzezenia.append(f"Przez Caddy ruch z witryn trafia do tej usługi: {_lista(z.witryny)}. W czasie przerwy zobaczą one błąd.")
         szczegoly.append(("Witryny kierujące do niej ruch", _lista(z.witryny)))
     return ostrzezenia, szczegoly
 
@@ -315,30 +334,44 @@ def walidacja_caddy(k: Kontekst, w: dict[str, str]) -> dict[str, Any] | None:
     indeks = argv.index("--config") if "--config" in argv else -1
     if not argv or Path(argv[0]).name != "caddy" or indeks < 0 or indeks + 1 >= len(argv):
         return None
-    from . import sasiedzi  # leniwie: ten sam przełącznik root/usługa co drogi SSH (testy podstawiają go w testy/__init__.py)
+    # Import leniwy: `sasiedzi` importuje moduły akcji, które importują ten moduł. Ten sam przełącznik root/sudo co drogi SSH
+    # (testy podstawiają go w testy/__init__.py); stara nazwa `_dziala_jako_root` zostaje do fali 3 (W04 dodaje publiczną).
+    from . import sasiedzi
     if not sasiedzi._dziala_jako_root():
-        return _walidacja_caddy_jako_root(argv[indeks + 1])
+        return _walidacja_caddy_przez_sudo(k, argv[indeks + 1])
     # Sprawdzenie otwiera plik dziennika z ustawień; jako root mogłoby przy rotacji zostawić go właścicielowi, którego Caddy nie zapisze.
     uzytkownik = w.get("User", "")
     przebranie = ["setpriv", "--reuid", uzytkownik, "--regid", uzytkownik, "--init-groups"] if uzytkownik and uzytkownik != "root" else []
     # Caddy wypisuje przyczynę błędu na stderr, a wykonawca poleceń zwraca tylko stdout.
-    kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], 30.0)
+    kod, tekst = k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *przebranie, argv[0], "validate", "--config", argv[indeks + 1]], LIMIT_WALIDACJI_CADDY_S)
     return {"poprawne": kod == 0, "plik_ustawien": argv[indeks + 1], "blad": None if kod == 0 else caddy_walidacja.opis_bledu(tekst, argv[indeks + 1])}
 
 
-def _walidacja_caddy_jako_root(plik_ustawien: str) -> dict[str, Any]:
-    """Usługa panelu działa bez CAP_SETUID, więc `setpriv` na konto Caddy kończyło się błędem „setresuid failed”, pokazywanym jako błąd ustawień.
-    Sprawdzenie idzie więc odczytem `caddy-sprawdzenie` przez dozwolone `sudo -n danaco-diagnostic zarzadzanie-odczyt` (jako root, ten sam kod)."""
-    from .kontekst import SRODOWISKO_POLECEN
-    from .zadania_szczegoly import NAKLADKA
-    zlecenie = json.dumps({"odczyt": "caddy-sprawdzenie", "parametry": {}}).encode("utf-8") + b"\n"
+def _ostatni_wiersz_json(tekst: str) -> Any:
+    """Ostatni niepusty wiersz tekstu jako JSON (podpolecenie wypisuje wynik jednym wierszem na końcu); None, gdy to nie JSON."""
+    wiersze = [w for w in tekst.splitlines() if w.strip()]
     try:
-        wynik = subprocess.run(["sudo", "-n", NAKLADKA, "zarzadzanie-odczyt", "-"], input=zlecenie, capture_output=True, timeout=60, env=SRODOWISKO_POLECEN, check=False)
-        dane = json.loads(wynik.stdout) if wynik.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired, ValueError) as blad:
+        return json.loads(wiersze[-1]) if wiersze else None
+    except ValueError:
+        return None
+
+
+def _walidacja_caddy_przez_sudo(k: Kontekst, plik_ustawien: str) -> dict[str, Any]:
+    """Sprawdzenie ustawień Caddy, gdy usługa diagnostyki działa bez roota (bez prawa do `setpriv` na konto Caddy): odczyt `caddy-sprawdzenie`
+    uruchomiony jako root przez dozwolone `sudo -n danaco-diagnostic zarzadzanie-odczyt` — ten sam kod sprawdzenia, wynik JSON.
+
+    Zlecenie odczytu to pierwszy wiersz wejścia podpolecenia, a wykonawca poleceń zamyka wejście, więc podaje je `printf` w potoku powłoki
+    (zlecenie nie zawiera sekretów). Komunikaty błędów idą razem z wynikiem, bo wykonawca oddaje tylko wyjście standardowe."""
+    from .zadania_szczegoly import NAKLADKA
+    zlecenie = json.dumps({"odczyt": "caddy-sprawdzenie", "parametry": {}})
+    polecenie = ["sh", "-c", 'printf "%s\\n" "$1" | sudo -n "$2" zarzadzanie-odczyt - 2>&1', "sh", zlecenie, NAKLADKA]
+    try:
+        kod, tekst = k.uruchom(polecenie, LIMIT_WALIDACJI_PRZEZ_SUDO_S)
+    except BladZrodla as blad:
         raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić sprawdzenia ustawień Caddy: {blad}") from blad
+    dane = _ostatni_wiersz_json(tekst) if kod == 0 else None
     if not isinstance(dane, dict) or "poprawne" not in dane:
-        powod = wynik.stderr.decode("utf-8", errors="replace").strip()[:300] or f"kod {wynik.returncode}"
+        powod = oczysc_tekst(tekst, 300) or f"kod {kod}"
         raise BladAkcji("blad-wykonania", f"Nie udało się uruchomić sprawdzenia ustawień Caddy (to nie jest błąd ustawień): {powod}")
     return {"poprawne": bool(dane["poprawne"]), "plik_ustawien": dane.get("plik_ustawien") or plik_ustawien, "blad": dane.get("blad")}
 
@@ -428,14 +461,14 @@ def _ryzyko_zatrzymania(z: Zaleznosci) -> tuple[str, str]:
 
 def _przygotuj_zatrzymanie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
     z = zaleznosci(k, jednostka, w)
-    ostrzezenia, szczegoly = _opis_zaleznosci(z, True)
+    ostrzezenia, szczegoly = _opis_zaleznosci(z, "zatrzymanie")
     wpis = krytyczne.usluga(jednostka)
     ostrzezenia = [
         "Usługa zostanie zatrzymana. Do czasu ręcznego uruchomienia nie będzie działać, a trwające połączenia z nią zostaną przerwane.",
         *ostrzezenia, *_ostrzezenia_wyzwalaczy(w),
     ]
     if _pasuje(jednostka, USLUGI_RESTARTOWANE_Z_OPOZNIENIEM):
-        ostrzezenia.append("Zatrzymanie nastąpi za kilka sekund, żeby ta strona zdążyła pokazać wynik. Potem przestanie odpowiadać, a uruchomisz usługę z diagnostyki drugiego serwera albo na konsoli.")
+        ostrzezenia.append("Zatrzymanie nastąpi za kilka sekund, żeby ta strona zdążyła pokazać wynik. Potem przestanie odpowiadać, a uruchomisz usługę z diagnostyki innego serwera Danaco albo na konsoli.")
     if w.get("UnitFileState") in ("enabled", "enabled-runtime"):
         ostrzezenia.append("Po następnym uruchomieniu serwera usługa wystartuje sama, bo jest włączona przy starcie.")
     ryzyko, powod = _ryzyko_zatrzymania(z)
@@ -484,7 +517,7 @@ def _przygotuj_wlaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, 
 
 def _przygotuj_wylaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
     z = zaleznosci(k, jednostka, w)
-    ostrzezenia, szczegoly = _opis_zaleznosci(z, True)
+    ostrzezenia, szczegoly = _opis_zaleznosci(z, "wylaczenie")
     dziala = _stan_po_polsku(w) == "dziala"
     wpis = krytyczne.usluga(jednostka)
     ostrzezenia = [
@@ -511,7 +544,7 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
     stan = _stan_po_polsku(w)
     wpis = krytyczne.usluga(jednostka)
     z = zaleznosci(k, jednostka, w) if stan == "dziala" else Zaleznosci()
-    zal_ostrzezenia, szczegoly = _opis_zaleznosci(z, False)
+    zal_ostrzezenia, szczegoly = _opis_zaleznosci(z, "restart")
     ostrzezenia = [
         "Usługa zostanie zatrzymana i uruchomiona od nowa. W tym czasie (zwykle kilka sekund) nie będzie odpowiadać, "
         "a trwające połączenia z nią zostaną przerwane.",
@@ -607,7 +640,7 @@ def _zatrzymaj(k: Kontekst, jednostka: str, spij: Any) -> dict[str, Any]:
         if kod != 0:
             raise BladAkcji("blad-wykonania", f"Nie udało się zaplanować zatrzymania usługi {jednostka}.")
         return {
-            "komunikat": f"Usługa {jednostka} zatrzyma się za chwilę. Ta strona przestanie odpowiadać, dopóki usługa nie zostanie uruchomiona ponownie (z diagnostyki drugiego serwera albo na konsoli).",
+            "komunikat": f"Usługa {jednostka} zatrzyma się za chwilę. Ta strona przestanie odpowiadać, dopóki usługa nie zostanie uruchomiona ponownie (z diagnostyki innego serwera Danaco albo na konsoli).",
             "szczegoly": {"jednostka": jednostka},
         }
     kod, _ = k.uruchom(["systemctl", "stop", jednostka], LIMIT_ZATRZYMANIA_S)
