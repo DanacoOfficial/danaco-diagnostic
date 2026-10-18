@@ -260,7 +260,7 @@ export const OPISY = {
     },
     ocena: {
       ok: "W normie: wartość mieści się w bezpiecznych granicach.",
-      uwaga: "Uwaga: wartość przekroczyła pierwszy próg ostrzegawczy. Serwer nadal działa, ale warto to obserwować.",
+      uwaga: "Ostrzeżenie: wartość przekroczyła pierwszy próg. Serwer nadal działa, ale warto to obserwować.",
       krytyczne: "Krytyczne: wartość przekroczyła drugi próg. Wymaga reakcji.",
     },
     alarmCzas: "Od kiedy diagnostyka widzi ten problem.",

@@ -73,7 +73,7 @@ export function widokSerwer(t) {
       blok({ klucz: "obszary-serwera", nadtytul: "Obszary", tytul: "Co sprawdzić na serwerze", klasaTytulu: "k-tytul-karty" },
         h("ul", { klasa: "kafelek-lista-obszarow", klucz: "kafelki-obszarow" }, OBSZARY.map((o) => {
           const oc = oceny[o.id];
-          return h("li", { klucz: "kafelek-obszaru|" + o.id, klasa: "kafelek-li" }, h("a", { klasa: ["kafelek", oc.poziom === "uwaga" || oc.poziom === "krytyczne" ? "kafelek-" + oc.poziom : null], href: adresObszaru(t.serwer, o.id) },
+          return h("li", { klucz: "kafelek-obszaru|" + o.id }, h("a", { klasa: ["kafelek", oc.poziom === "uwaga" || oc.poziom === "krytyczne" ? "kafelek-" + oc.poziom : null], href: adresObszaru(t.serwer, o.id) },
             h("div", { klasa: "kafelek-gora" }, plakietkaObszaru(oc), ikona("szewron-podwojny", "szewron kafelek-szewron")),
             h("h3", { klasa: "k-tytul-karty" }, o.tytul),
             h("p", { klasa: "k-maly" }, oc.fakt)));

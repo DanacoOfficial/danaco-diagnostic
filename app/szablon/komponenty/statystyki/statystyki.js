@@ -8,6 +8,7 @@ function statystyka(x) {
     h("span", { klasa: "k-etykieta statystyki-k-etykieta" }, x.etykieta),
     x.plakietka || null,
     x.kontekst ? h("span", { klasa: "k-maly" }, x.kontekst) : null,
+    // Klasa `zmiana-okresu` nie ma reguły CSS (wygląd daje `k-maly`): to uchwyt scenariusza przeglądarkowego odwiedzin, do zmiany razem z nim.
     x.zmiana ? h("span", { klasa: "k-maly zmiana-okresu", opis: OPISY.odwiedziny.zmiana }, x.zmiana + " wobec poprzedniego okresu") : null,
   ];
   if (x.adres) {
