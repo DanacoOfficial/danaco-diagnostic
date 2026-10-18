@@ -45,10 +45,10 @@ export function adresOdwiedzin(podwidok, filtr, id) {
   return zapytanie ? sciezka + "?" + zapytanie : sciezka;
 }
 
-export function rozbierzOdwiedziny(cz, zapytanie, brak) {
-  if (cz.length === 1) return { widok: "odwiedziny", podwidok: "przeglad", filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny|przeglad" };
-  if (cz.length === 2 && (cz[1] === "wizyty" || cz[1] === "google")) return { widok: "odwiedziny", podwidok: cz[1], filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny|" + cz[1] };
-  if (cz.length === 3 && cz[1] === "wizyty" && cz[2]) return { widok: "odwiedziny-wizyta", id: cz[2], filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny-wizyta|" + cz[2] };
+export function rozbierzOdwiedziny(czesci, zapytanie, brak) {
+  if (czesci.length === 1) return { widok: "odwiedziny", podwidok: "przeglad", filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny|przeglad" };
+  if (czesci.length === 2 && (czesci[1] === "wizyty" || czesci[1] === "google")) return { widok: "odwiedziny", podwidok: czesci[1], filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny|" + czesci[1] };
+  if (czesci.length === 3 && czesci[1] === "wizyty" && czesci[2]) return { widok: "odwiedziny-wizyta", id: czesci[2], filtr: filtrZAdresu(zapytanie), klucz: "odwiedziny-wizyta|" + czesci[2] };
   return brak;
 }
 
