@@ -32,7 +32,7 @@ export function widokSerwer(t) {
   const st = ctx.st;
   const okr = [{ tekst: "Pulpit", adres: adresPulpitu() }, { tekst: t.serwer }];
   const baza = {
-    tytul: t.serwer, okruszki: okr, kicker: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), lead: zdanieWerdyktu(w, ctx),
+    tytul: t.serwer, okruszki: okr, nadtytul: "Serwer", h1: t.serwer, plakietka: plakietka(w.poziom, w.tekst), wstep: zdanieWerdyktu(w, ctx),
     akcjePasma: akcjeSerwera(t.serwer),
     skrot: kartaSkrotu([
       ["System", st && typeof st.system === "string" ? st.system : null],
@@ -59,18 +59,18 @@ export function widokSerwer(t) {
       { etykieta: "Procesor", wartosc: liczba(pobierz(st, "procesor", "uzycie_proc"), 0), jednostka: "%", adres: adresObszaru(t.serwer, "procesor"), plakietka: pozCpu === "ok" ? null : plakietkaOceny(pozCpu), kontekst: "zajęte", opis: OPISY.karta.procesor },
       { etykieta: "Pamięć dostępna", wartosc: czDost && czDost.wartosc, jednostka: czDost && czDost.jednostka, kontekst: "z " + (bajty(pam.razem_b) || "—"), adres: adresObszaru(t.serwer, "pamiec"), plakietka: pozPam === "ok" ? null : plakietkaOceny(pozPam), opis: OPISY.zasoby.ramDostepna },
       liczbaLub(pam.swap_razem_b, 0) > 0
-        ? { etykieta: "Swap zajęty", wartosc: czSwap && czSwap.wartosc, jednostka: czSwap && czSwap.jednostka, kontekst: "z " + bajty(pam.swap_razem_b), adres: adresObszaru(t.serwer, "pamiec", "swap"), plakietka: pozSwap === "ok" ? null : plakietkaOceny(pozSwap), opis: OPISY.karta.swap }
-        : { etykieta: "Swap", wartosc: "Brak", slowna: true, adres: adresObszaru(t.serwer, "pamiec"), opis: "Ten serwer nie ma pamięci zapasowej na dysku (swap)." },
-      { etykieta: "Najpełniejszy dysk", wartosc: dysk ? liczba(dysk.uzycie_proc, 0) : null, jednostka: dysk ? "%" : null, kontekst: dysk ? tekstLub(dysk.punkt, "") : null, adres: adresObszaru(t.serwer, "dyski"), plakietka: pozDysk === "ok" ? null : plakietkaOceny(pozDysk), opis: OPISY.karta.dysk },
+        ? { etykieta: "Pamięć zapasowa zajęta", wartosc: czSwap && czSwap.wartosc, jednostka: czSwap && czSwap.jednostka, kontekst: "z " + bajty(pam.swap_razem_b), adres: adresObszaru(t.serwer, "pamiec", "swap"), plakietka: pozSwap === "ok" ? null : plakietkaOceny(pozSwap), opis: OPISY.karta.swap }
+        : { etykieta: "Pamięć zapasowa (swap)", wartosc: "Brak", slowna: true, adres: adresObszaru(t.serwer, "pamiec"), opis: "Ten serwer nie ma pamięci zapasowej na dysku (swap)." },
+      { etykieta: "Najbardziej zapełniony dysk", wartosc: dysk ? liczba(dysk.uzycie_proc, 0) : null, jednostka: dysk ? "%" : null, kontekst: dysk ? tekstLub(dysk.punkt, "") : null, adres: adresObszaru(t.serwer, "dyski"), plakietka: pozDysk === "ok" ? null : plakietkaOceny(pozDysk), opis: OPISY.karta.dysk },
     ],
     tresc: [
       h("div", { klasa: "blok", klucz: "uwagi" }, uwagiOStanieSerwera(ctx)),
-      blok({ klucz: "godzina", kicker: "Ostatnia godzina", tytul: "Procesor minuta po minucie", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała ostatnia godzina", adres: adresObszaru(t.serwer, "trend") } },
+      blok({ klucz: "godzina", nadtytul: "Ostatnia godzina", tytul: "Procesor minuta po minucie", klasaTytulu: "k-tytul-karty", link: { tekst: "Cała ostatnia godzina", adres: adresObszaru(t.serwer, "trend") } },
         punkty.length ? h("div", null, wstega(punkty, t.serwer, "wstega|" + t.serwer), h("span", { klasa: "wstega-podpis" }, h("span", null, godzina(punkty[0].t) || "—"), h("span", null, "słupek to minuta, wysokość to zajęcie procesora"), h("span", null, "teraz")))
           : pustyKomunikat("Usługa zbiera dane. Wstęga pojawi się po kilku minutach pracy.", "info")),
-      blok({ klucz: "alarmy-serwera", kicker: "Alarmy", tytul: alarmy.length ? "Najważniejsze alarmy" : "Alarmy", klasaTytulu: "k-tytul-karty", link: alarmy.length ? { tekst: "Wszystkie alarmy (" + alarmy.length + ")", adres: adresObszaru(t.serwer, "alarmy") } : null },
+      blok({ klucz: "alarmy-serwera", nadtytul: "Alarmy", tytul: alarmy.length ? "Najważniejsze alarmy" : "Alarmy", klasaTytulu: "k-tytul-karty", link: alarmy.length ? { tekst: "Wszystkie alarmy (" + alarmy.length + ")", adres: adresObszaru(t.serwer, "alarmy") } : null },
         alarmy.length ? h("ul", { klasa: "alarmy", klucz: "alarmy-serwera-lista" }, alarmy.slice(0, 3).map((a, i) => kartaAlarmu(a, t.serwer, st, { pozycja: i }))) : pustyKomunikat("Brak alarmów. Diagnostyka nie widzi żadnego problemu na tym serwerze.")),
-      blok({ klucz: "obszary-serwera", kicker: "Obszary", tytul: "Co sprawdzić na serwerze", klasaTytulu: "k-tytul-karty" },
+      blok({ klucz: "obszary-serwera", nadtytul: "Obszary", tytul: "Co sprawdzić na serwerze", klasaTytulu: "k-tytul-karty" },
         h("ul", { klasa: "kafelek-lista-obszarow", klucz: "kafelki-obszarow" }, OBSZARY.map((o) => {
           const oc = oceny[o.id];
           return h("li", { klucz: "kafelek-obszaru|" + o.id, klasa: "kafelek-li" }, h("a", { klasa: ["kafelek", oc.poziom === "uwaga" || oc.poziom === "krytyczne" ? "kafelek-" + oc.poziom : null], href: adresObszaru(t.serwer, o.id) },

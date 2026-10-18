@@ -54,7 +54,7 @@ export function serwerPanelu() {
 export function terminalDlaPanelu(serwer, poz, biezacy) {
   const wpis = pobierz(app.stan, "serwery", serwer);
   if (!terminalDostepny() || (serwer !== app.stan.serwer_akcji && wylaczony(wpis))) return null;
-  return poz("Terminal", "Powłoka admina z samouczkiem poleceń.", adresTerminala(serwer), biezacy);
+  return poz("Terminal", "Wiersz poleceń na serwerze z samouczkiem.", adresTerminala(serwer), biezacy);
 }
 
 let licznikOpisowPanelu = 0;
@@ -82,13 +82,13 @@ function linkPanelu(p) {
 
 function grupaPanelu(g, klucz) {
   const idg = idPanelu(klucz);
-  return h("div", { klasa: "panel-nawigacji-grupa", klucz, role: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
+  return h("div", { klasa: "panel-nawigacji-grupa", klucz, rola: g.tytul ? "group" : null, "aria-labelledby": g.tytul ? idg : null },
     g.tytul ? h("h3", { klasa: "k-etykieta", id: idg }, g.tytul) : null,
     h("ul", { klasa: "panel-nawigacji-lista" }, g.pozycje.map((p) => h("li", { klucz: klucz + "|" + p.adres }, linkPanelu(p)))));
 }
 
 function trescSerwerowPanelu(tm) {
-  const wybor = h("div", { klasa: "panel-nawigacji-wybor", klucz: "serwery|wybor", role: "group", "aria-labelledby": "panel-serwer-etykieta" },
+  const wybor = h("div", { klasa: "panel-nawigacji-wybor", klucz: "serwery|wybor", rola: "group", "aria-labelledby": "panel-serwer-etykieta" },
     h("h3", { klasa: "k-etykieta", id: "panel-serwer-etykieta" }, "Serwer"),
     tm.wybor.length ? tm.wybor.map((s0) => h("button", {
       type: "button", klasa: "panel-nawigacji-serwer", klucz: "serwery|s|" + s0.nazwa, "aria-pressed": s0.wybrany ? "true" : "false",
@@ -110,7 +110,7 @@ function trescTematuPanelu(tm) {
   if (tm.id === "serwery") return trescSerwerowPanelu(tm);
   if (tm.opis) return [h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|opis" }, tm.opis), listaPozycjiTematu(tm)];
   if (!tm.grupy.length) return h("p", { klasa: "panel-nawigacji-podpis", klucz: tm.id + "|brak" }, "Lista serwerów jeszcze się nie wczytała.");
-  return h("div", { klasa: "panel-temat-grupy", klucz: tm.id + "|grupy" },
+  return h("div", { klucz: tm.id + "|grupy" },
     tm.podpis ? h("p", { klasa: "panel-nawigacji-podpis" }, tm.podpis) : null,
     tm.grupy.map((g) => grupaPanelu(g, tm.id + "|g|" + (g.tytul || ""))));
 }
@@ -130,7 +130,7 @@ export function rysujPanel(model) {
   const telefon = PANEL_TELEFON.matches;
   const rozwiniete = rozwinieteTematyPanelu(model);
   licznikOpisowPanelu = 0;
-  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-nawigacji-wnetrze", "aria-label": "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
+  uzgodnijZawartosc(id("panel-nawigacji"), [h("nav", { klasa: "opakowanie panel-nawigacji-wnetrze", etykieta: "Wszystkie strony", klucz: "panel" }, model.map((tm) => {
     if (telefon && tm.opis) {
       return h("div", { klasa: "panel-nawigacji-temat", klucz: "temat|" + tm.id, "data-temat": tm.id }, linkPanelu({ tekst: tm.tekst, opis: tm.opis, adres: tm.adres, biezaca: tm.biezaca }), listaPozycjiTematu(tm));
     }

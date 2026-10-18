@@ -16,12 +16,14 @@ function trescPomocy(rozdzial) {
       h("p", null, "Najedź kursorem na przycisk, kolumnę, kolor albo liczbę, żeby zobaczyć opis: co to jest, co zrobi i jakie ma skutki. Na telefonie dotknij elementu, żeby zobaczyć opis; dotknij ponownie, żeby go schować."),
     ],
     kolory: [
-      h("div", { klasa: "plakietka-probki" }, plakietka("ok", "W normie", OPISY.stany.ocena.ok), plakietka("uwaga", "Uwaga", OPISY.stany.ocena.uwaga), plakietka("krytyczne", "Krytyczne", OPISY.stany.ocena.krytyczne), plakietka("info", "Informacja", "Informacja bez pilności."), plakietka("neutralna", "Neutralne", "Stan neutralny, bez oceny, np. wyłączona maszyna.")),
+      h("div", { klasa: "plakietka-probki" }, plakietka("ok", "W normie", OPISY.stany.ocena.ok), plakietka("uwaga", "Ostrzeżenie", OPISY.stany.ocena.uwaga), plakietka("krytyczne", "Krytyczne", OPISY.stany.ocena.krytyczne), plakietka("info", "Informacja", "Informacja bez pilności."), plakietka("neutralna", "Neutralne", "Stan neutralny, bez oceny, np. wyłączona maszyna.")),
       h("p", null, "Zielony oznacza stan prawidłowy, bursztynowy wymaga uwagi, czerwony wymaga reakcji, niebieski to zwykła informacja, a szary stan neutralny. Kolor nigdy nie jest jedyną informacją — zawsze towarzyszy mu słowo i kształt znaczka (kółko z haczykiem, trójkąt, ośmiokąt)."),
       h("p", null, "Żółty z logo Danaco Group jest tylko akcentem wyglądu i nigdy nie oznacza stanu."),
     ],
     naprawy: [
-      h("p", null, "Logowanie ma dwa kroki: hasło właściciela, a potem twarz lub odcisk palca (Windows Hello) albo kod z e-maila. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu. Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Hasło jest sprawdzane na serwerze naprawczym (tym, który wydaje polecenia), nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych hasłach z rzędu logowanie hasłem blokuje się do czasu ustawienia nowego hasła linkiem z e-maila albo przez „Nie pamiętam hasła”. Każda naprawa trafia do dziennika."),
+      h("p", null, "Logowanie ma dwa kroki: hasło właściciela, a potem twarz lub odcisk palca (Windows Hello) albo kod z e-maila. Po zalogowaniu działa wszystko, także naprawy, bez kolejnych haseł. Po godzinie bez żadnego kliknięcia albo po zamknięciu karty trzeba zalogować się ponownie; kłódka u góry strony wylogowuje od razu."),
+      h("p", null, "Hasło jest sprawdzane na serwerze naprawczym (tym, który wydaje polecenia), nie jest zapisywane i nie trafia do dziennika. Po pięciu błędnych hasłach z rzędu logowanie hasłem blokuje się do czasu ustawienia nowego hasła linkiem z e-maila albo przez „Nie pamiętam hasła”."),
+      h("p", null, "Każdą naprawę potwierdzasz w oknie, w którym zobaczysz, co się stanie, jakie jest ryzyko i czy da się to cofnąć. Każda naprawa trafia do dziennika."),
       h("dl", { klasa: "pomoc-slownik" },
         naprawa("Zakończ proces", "Kończy jeden proces: najpierw prosi go o zamknięcie, po 10 sekundach wymusza.", "niskie", "Nie da się cofnąć. Ryzyko zależy od procesu: niskie dla zbędnych, średnie dla zwykłych, wysokie dla głównych procesów usług, kontenerów i maszyn."),
         naprawa("Uruchom ponownie (usługa)", "Zatrzymuje usługę i uruchamia ją od nowa; na kilka sekund przestaje odpowiadać.", "srednie", "Usługa wraca do pracy sama."),
@@ -77,10 +79,10 @@ export function widokPomoc(t) {
   const rozdzial = ROZDZIALY_POMOCY.find((r) => r.id === t.rozdzial);
   return {
     tytul: "Pomoc", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }].concat(rozdzial ? [{ tekst: "Pomoc", adres: adresPomocy() }, { tekst: rozdzial.tytul }] : [{ tekst: "Pomoc" }]),
-    kicker: "Pomoc", h1: rozdzial ? rozdzial.tytul : "Jak czytać tę stronę", lead: "Objaśnienie kolorów, poziomów ryzyka, napraw, pojęć i obsługi z klawiatury.",
+    nadtytul: "Pomoc", h1: rozdzial ? rozdzial.tytul : "Jak czytać tę stronę", wstep: "Objaśnienie kolorów, poziomów ryzyka, napraw, pojęć i obsługi z klawiatury.",
     uklad: "pomoc",
     panel: h("nav", { klasa: "obszary pomoc-obszary", "aria-label": "Rozdziały pomocy", klucz: "rozdzialy" },
-      h("ul", { klasa: "obszary-lista obszary-lista-pomocy" }, [{ id: null, tytul: "Wszystkie rozdziały" }].concat(ROZDZIALY_POMOCY).map((r) => h("li", { klucz: "rozdzial|" + r.id },
+      h("ul", { klasa: "obszary-lista" }, [{ id: null, tytul: "Wszystkie rozdziały" }].concat(ROZDZIALY_POMOCY).map((r) => h("li", { klucz: "rozdzial|" + r.id },
         h("a", { klasa: "obszary-link", href: adresPomocy(r.id), "aria-current": (t.rozdzial || null) === r.id ? "page" : null }, r.tytul))))),
     tresc: trescPomocy(t.rozdzial),
   };

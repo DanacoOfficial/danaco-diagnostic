@@ -1,5 +1,6 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
+import { ilosc } from "../../wspolne/formatowanie.js";
 import { zadanieJson, cyklTeraz } from "../../wspolne/komunikacja.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { powiadom, oglos } from "../powiadomienie/powiadomienie.js";
@@ -83,7 +84,7 @@ function zhPoleNaglowka(s) {
     h("input", {
       type: "checkbox", klasa: ["zaznaczanie-hurtowe-pole", czesc && "zaznaczanie-hurtowe-pole-czesc"], klucz: "zh-pn|" + s.klucz,
       checked: wszystkie ? true : null, disabled: d.length ? null : true, "aria-checked": czesc ? "mixed" : (wszystkie ? "true" : "false"),
-      "aria-label": wszystkie ? "Odznacz wszystkie (" + d.length + ")" : "Zaznacz wszystkie " + s.etykietaListy + " (" + d.length + ")",
+      etykieta: wszystkie ? "Odznacz wszystkie (" + d.length + ")" : "Zaznacz wszystkie " + s.etykietaListy + " (" + d.length + ")",
       opis: "Zaznacza wszystkie pozycje listy po filtrach (także te niewidoczne na tej stronie listy) albo czyści zaznaczenie. Shift z kliknięciem przy wierszu zaznacza zakres.",
       onclick: (e) => { e.stopPropagation(); if (wszystkie || czesc) zhWyczysc(s); else zhZaznaczWszystkie(s); },
     }));
@@ -92,11 +93,11 @@ function zhPoleNaglowka(s) {
 function zhPoleWiersza(s, el) {
   const zaznaczony = s.wybrane.has(el.id);
   if (el.dostepny === false) {
-    return h("input", { type: "checkbox", klasa: "zaznaczanie-hurtowe-pole", klucz: "zh-p|" + s.klucz + "|" + el.id, disabled: true, "aria-label": "Nie można zaznaczyć: " + el.etykieta, opis: el.powod || "Tej pozycji nie można objąć działaniem hurtowym." });
+    return h("input", { type: "checkbox", klasa: "zaznaczanie-hurtowe-pole", klucz: "zh-p|" + s.klucz + "|" + el.id, disabled: true, etykieta: "Nie można zaznaczyć: " + el.etykieta, opis: el.powod || "Tej pozycji nie można objąć działaniem hurtowym." });
   }
   return h("input", {
     type: "checkbox", klasa: "zaznaczanie-hurtowe-pole", klucz: "zh-p|" + s.klucz + "|" + el.id, checked: zaznaczony ? true : null,
-    "aria-label": (zaznaczony ? "Odznacz " : "Zaznacz ") + el.etykieta,
+    etykieta: (zaznaczony ? "Odznacz " : "Zaznacz ") + el.etykieta,
     onclick: (e) => { e.stopPropagation(); zhPrzelacz(s, el, e.shiftKey); },
     onkeydown: (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); zhPrzelacz(s, el, e.shiftKey); } },
   });
@@ -122,14 +123,14 @@ function zhPobierzCsv(s, wybrane) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(adres), 10000);
-  powiadom("Pobrano plik CSV: " + wybrane.length + " " + (wybrane.length === 1 ? "pozycja" : "pozycji") + ".", "ok");
+  powiadom("Pobrano plik CSV: " + ilosc(wybrane.length, "pozycja", "pozycje", "pozycji") + ".", "ok");
 }
 
 async function zhKopiuj(wybrane) {
   const tekst = wybrane.map((e) => (Array.isArray(e.wiersz) ? e.wiersz.join("\t") : e.etykieta)).join("\n");
   try {
     await navigator.clipboard.writeText(tekst);
-    powiadom("Skopiowano do schowka: " + wybrane.length + " " + (wybrane.length === 1 ? "pozycja" : "pozycji") + ".", "ok");
+    powiadom("Skopiowano do schowka: " + ilosc(wybrane.length, "pozycja", "pozycje", "pozycji") + ".", "ok");
   } catch (e) {
     powiadom("Przeglądarka nie pozwoliła na zapis do schowka. Użyj „Pobierz CSV”.", "info");
   }
@@ -164,7 +165,7 @@ function zhPasek(s) {
       }, a.ikona ? ikona(a.ikona) : null, a.tekst + (pasujace && pasujace < ile ? " (" + pasujace + ")" : ""));
     })
     : [];
-  return h("div", { klasa: ["zaznaczanie-hurtowe-pasek", ile && "zaznaczanie-hurtowe-pasek-aktywny"], klucz: "zh-pasek|" + s.klucz, rola: "toolbar", "aria-label": "Działania na zaznaczonych: " + s.etykietaListy },
+  return h("div", { klasa: ["zaznaczanie-hurtowe-pasek", ile && "zaznaczanie-hurtowe-pasek-aktywny"], klucz: "zh-pasek|" + s.klucz, rola: "toolbar", etykieta: "Działania na zaznaczonych: " + s.etykietaListy },
     h("span", { klasa: "zaznaczanie-hurtowe-licznik", "aria-live": "polite", klucz: "zh-l|" + s.klucz },
       ile ? "Zaznaczono " + ile + " z " + d.length : "Nic nie zaznaczono (" + d.length + " do wyboru)"),
     h("span", { klasa: "zaznaczanie-hurtowe-wybor", klucz: "zh-w|" + s.klucz },
@@ -198,7 +199,7 @@ function zhListaNazw(elementy, klucz) {
   const widoczne = elementy.slice(0, ZH_MAKS_W_OKNIE);
   return h("ul", { klasa: "zaznaczanie-hurtowe-lista" },
     widoczne.map((x, i) => h("li", { klucz: klucz + "|" + i }, x)),
-    elementy.length > ZH_MAKS_W_OKNIE ? h("li", { klasa: "zaznaczanie-hurtowe-wiecej" }, "… i " + (elementy.length - ZH_MAKS_W_OKNIE) + " kolejnych") : null);
+    elementy.length > ZH_MAKS_W_OKNIE ? h("li", { klasa: "zaznaczanie-hurtowe-wiecej" }, "… i " + ilosc(elementy.length - ZH_MAKS_W_OKNIE, "kolejna", "kolejne", "kolejnych")) : null);
 }
 
 function zhTekstyLub(w, el) { return typeof w === "function" ? w(el) : w; }
@@ -208,12 +209,12 @@ function zhRysujOkno() {
   const s = ZH_OKNO.lista;
   if (!a || !s) { oknoZaznaczania.replaceChildren(); return; }
   const n = ZH_OKNO.pozycje.length;
-  const zamknij = h("button", { type: "button", klasa: "przycisk-ikona", "aria-label": "Zamknij okno", disabled: ZH_OKNO.etap === "wykonywanie" ? true : null, onclick: () => oknoZaznaczania.close() }, ikona("zamknij"));
+  const zamknij = h("button", { type: "button", klasa: "przycisk-ikona", etykieta: "Zamknij okno", disabled: ZH_OKNO.etap === "wykonywanie" ? true : null, onclick: () => oknoZaznaczania.close() }, ikona("zamknij"));
   let tresc;
   let stopka;
   if (ZH_OKNO.etap === "potwierdzenie") {
     tresc = [
-      h("p", { klasa: "okno-pytanie-w-tresci" }, (a.pytanie || a.tekst) + ": " + n + " " + (n === 1 ? "pozycja" : "pozycji") + "."),
+      h("p", { klasa: "okno-pytanie-w-tresci" }, (a.pytanie || a.tekst) + ": " + ilosc(n, "pozycja", "pozycje", "pozycji") + "."),
       a.ryzyko ? h("p", null, ryzykoPlakietka(zhTekstyLub(a.ryzyko, ZH_OKNO.pozycje))) : null,
       a.coSieStanie ? h("ul", { klasa: "zaznaczanie-hurtowe-skutki" }, [].concat(zhTekstyLub(a.coSieStanie, ZH_OKNO.pozycje)).map((t, i) => h("li", { klucz: "sk|" + i }, t))) : null,
       a.cofniecie ? h("p", { klasa: "zaznaczanie-hurtowe-cofniecie" }, h("strong", null, "Cofnięcie: "), a.cofniecie) : null,
@@ -233,7 +234,7 @@ function zhRysujOkno() {
     const bledy = ZH_OKNO.wyniki.filter((w) => !w.ok);
     const trwa = ZH_OKNO.etap === "wykonywanie";
     tresc = [
-      h("progress", { klasa: "zaznaczanie-hurtowe-postep", max: String(Math.max(n, 1)), value: String(n ? ZH_OKNO.wykonano : 1), "aria-label": "Postęp: " + ZH_OKNO.wykonano + " z " + n }),
+      h("progress", { klasa: "zaznaczanie-hurtowe-postep", max: String(Math.max(n, 1)), value: String(n ? ZH_OKNO.wykonano : 1), etykieta: "Postęp: " + ZH_OKNO.wykonano + " z " + n }),
       h("p", { klasa: "zaznaczanie-hurtowe-stan", "aria-live": "polite" },
         trwa ? "Wykonuję " + Math.min(ZH_OKNO.wykonano + 1, n) + " z " + n + "…" + (ZH_OKNO.przerwij ? " Zatrzymam po bieżącej pozycji." : "")
           : "Gotowe: udane " + ok + ", nieudane " + bledy.length + (ZH_OKNO.pominiete.length ? ", pominięte " + ZH_OKNO.pominiete.length : "") + (ZH_OKNO.wykonano < n ? ", niewykonane (przerwano) " + (n - ZH_OKNO.wykonano) : "") + "."),
@@ -336,7 +337,3 @@ export function zaznaczanie(klucz, o) {
   };
 }
 
-/* Wspólne akcje hurtowe dla działań z zamkniętej listy napraw: jedna definicja na rodzaj, opis ryzyka z pierwszej pozycji. */
-export function akcjaNaprawy(o) {
-  return { ...o, wykonaj: (el) => wykonajNaprawe(el.dane && el.dane.serwer ? el.dane.serwer : o.serwer, o.akcja, typeof o.cel === "function" ? o.cel(el) : el.dane.cel) };
-}

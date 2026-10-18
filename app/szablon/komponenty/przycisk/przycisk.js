@@ -40,11 +40,11 @@ function etykietaNiemozliwosci(p) {
   const t = String((p && p.niemozliwe) || "").toLowerCase();
   if (t.includes("wątek jądra")) return "Wątek jądra";
   if (t.includes("(zombie)")) return "Zakończony";
-  return "Bez sygnału";
+  return "Nie do zakończenia";
 }
 
 export function niemozliwoscWKomorce(p, klucz) {
-  const powod = tekstLub(p && p.niemozliwe, "Tego procesu nie da się zakończyć sygnałem.");
+  const powod = tekstLub(p && p.niemozliwe, "Tego procesu nie da się zakończyć z tej strony.");
   return h("span", { klasa: "przycisk-blokada", klucz, opis: "Niedostępne: " + powod },
     ikona("blokada"), h("span", null, etykietaNiemozliwosci(p)), h("span", { klasa: "tylko-czytnik" }, ": " + powod));
 }

@@ -1,5 +1,5 @@
 import { CZAS, app } from "../../wspolne/stale.js";
-import { dataGodzina, liczbaLub, tablica } from "../../wspolne/formatowanie.js";
+import { dataGodzina, ilosc, liczbaLub, tablica } from "../../wspolne/formatowanie.js";
 import { h, id } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { nawiguj } from "../../wspolne/historia-przegladarki.js";
@@ -165,7 +165,7 @@ function opisProby(w) {
   const dostarczono = liczbaLub(w.wyslano, 0);
   const bledy = tablica(w.bledy);
   const wygasle = liczbaLub(w.usunieto, 0);
-  const czesci = ["Wysłano na " + dostarczono + (dostarczono === 1 ? " urządzenie." : " urządzeń.")];
+  const czesci = ["Wysłano na " + ilosc(dostarczono, "urządzenie", "urządzenia", "urządzeń") + "."];
   if (bledy.length) czesci.push("Nie udało się: " + bledy.join(", ") + ".");
   if (wygasle) czesci.push("Wygasłe urządzenia usunięto z listy: " + wygasle + ".");
   return czesci.join(" ");

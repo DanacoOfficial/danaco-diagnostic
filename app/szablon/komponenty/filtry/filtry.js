@@ -50,7 +50,7 @@ export function zmienFiltr(klucz, listy, zmiana) {
 }
 
 /* Wszystkie wymiary filtra wracają do „wszystkie”, a tekst szukania do pustego. */
-export function wyczyscFiltr(klucz, listy) {
+function wyczyscFiltr(klucz, listy) {
   const f = filtrListy(klucz);
   const zmiana = { grupa: "wszystkie", tekst: "" };
   for (const k of Object.keys(f)) if (k !== "tekst" && k !== "grupa") zmiana[k] = "wszystkie";
@@ -76,7 +76,7 @@ function listaWyboruFiltra(o, klucz, etykieta, opcje, wartosc, zmiana) {
   return h("label", { klasa: ["filtry-pole", wartosc !== "wszystkie" && "filtry-pole-aktywne"], klucz: o.klucz + "|l|" + klucz },
     h("span", { klasa: "filtry-etykieta" }, etykieta),
     h("select", {
-      klasa: "filtry-lista", klucz: o.klucz + "|s|" + klucz, "aria-label": etykieta, opis: OPISY.przyciski.filtr,
+      klasa: "filtry-lista", klucz: o.klucz + "|s|" + klucz, etykieta: etykieta, opis: OPISY.przyciski.filtr,
       onchange: (e) => zmienFiltr(o.klucz, o.listy, zmiana(e.target.value)),
     }, opcje.map((op) => h("option", { value: op.wartosc, selected: op.wartosc === wartosc ? true : null, klucz: o.klucz + "|o|" + klucz + "|" + op.wartosc }, tekstOpcji(op)))));
 }
@@ -84,7 +84,7 @@ function listaWyboruFiltra(o, klucz, etykieta, opcje, wartosc, zmiana) {
 function znacznikFiltra(o, klucz, tekst, zmiana) {
   return h("span", { klasa: "filtry-znacznik", klucz: o.klucz + "|z|" + klucz },
     h("span", null, tekst),
-    h("button", { type: "button", klasa: "filtry-znacznik-usun", "aria-label": "Usuń filtr: " + tekst, opis: "Usuwa ten filtr; pozostałe zostają.", onclick: () => zmienFiltr(o.klucz, o.listy, zmiana) }, "×"));
+    h("button", { type: "button", klasa: "filtry-znacznik-usun", etykieta: "Usuń filtr: " + tekst, opis: "Usuwa ten filtr; pozostałe zostają.", onclick: () => zmienFiltr(o.klucz, o.listy, zmiana) }, "×"));
 }
 
 export function filtry(o) {
@@ -100,18 +100,18 @@ export function filtry(o) {
     if (v !== "wszystkie" && op) aktywne.push(znacznikFiltra(o, w.pole, krotkaEtykieta(w) + ": " + op.tekst, { [w.pole]: "wszystkie" }));
   }
   if (f.tekst) aktywne.push(znacznikFiltra(o, "tekst", "Szukane: „" + f.tekst + "”", { tekst: "" }));
-  return h("div", { klasa: "filtry", klucz: o.klucz + "|filtry", rola: "search", "aria-label": o.etykieta },
+  return h("div", { klasa: "filtry", klucz: o.klucz + "|filtry", rola: "search", etykieta: o.etykieta },
     h("div", { klasa: "filtry-pasek", klucz: o.klucz + "|pasek" },
       o.szukaj ? h("div", { klasa: "pole-szukaj-opakowanie filtry-szukaj", klucz: o.klucz + "|szukaj-opak" }, ikona("lupa"),
         h("input", {
-          type: "search", klasa: "pole-szukaj", klucz: o.klucz + "|szukaj", placeholder: o.szukaj, "aria-label": o.szukaj, opis: OPISY.przyciski.szukaj,
+          type: "search", klasa: "pole-szukaj", klucz: o.klucz + "|szukaj", placeholder: o.szukaj, etykieta: o.szukaj, opis: OPISY.przyciski.szukaj,
           wartosc: f.tekst, autocomplete: "off",
           oninput: (e) => zmienFiltr(o.klucz, o.listy, { tekst: e.target.value }),
         })) : null,
       o.grupy.length > 1 ? listaWyboruFiltra(o, "grupa", etykietaGrup, o.grupy, f.grupa, (v) => ({ grupa: v })) : null,
       wymiary.map((w) => listaWyboruFiltra(o, w.pole, krotkaEtykieta(w), w.opcje, wartoscWymiaru(f, w.pole), (v) => ({ [w.pole]: v }))),
       aktywne.length ? h("button", { type: "button", klasa: "filtry-wyczysc", klucz: o.klucz + "|wyczysc", opis: OPISY.przyciski.wyczyscFiltr, onclick: () => wyczyscFiltr(o.klucz, o.listy) }, "Wyczyść") : null),
-    aktywne.length ? h("div", { klasa: "filtry-aktywne", klucz: o.klucz + "|aktywne", "aria-label": "Aktywne filtry" }, aktywne) : null);
+    aktywne.length ? h("div", { klasa: "filtry-aktywne", klucz: o.klucz + "|aktywne", etykieta: "Aktywne filtry" }, aktywne) : null);
 }
 
 export function pustyPoFiltrze(klucz, listy, tekst) {

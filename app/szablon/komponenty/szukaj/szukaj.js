@@ -1,5 +1,6 @@
 import { app } from "../../wspolne/stale.js";
 import { h, id, ikona } from "../../wspolne/drzewo-dom.js";
+import { ilosc } from "../../wspolne/formatowanie.js";
 import {
   adresDanacoConfig, adresDodawaniaSerwera, adresDostepow, adresKontModelu, adresKosztow, adresMiejscaConfig, adresObszaru, adresPomocy, adresProfilu, adresPulpitu, adresStron, adresWydan,
 } from "../../wspolne/trasy.js";
@@ -21,7 +22,7 @@ const MAKS_WYNIKOW = 12;
 const SZUKAJ = { wyniki: [], wybrany: 0 };
 
 function normalizuj(tekst) {
-  return String(tekst || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l");
+  return String(tekst || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 }
 
 function wpis(tytul, opis, adres, dziala) {
@@ -30,7 +31,7 @@ function wpis(tytul, opis, adres, dziala) {
 
 /* Polecenia palety: działanie od razu (odświeżenie, test) albo okno skutków akcji — ta sama droga co przycisk w obszarze. */
 function oknoPolecenia(serwer, akcja, tytul, przycisk, coSieStanie) {
-  otworzOknoAkcji({ serwer, akcja, cel: {}, kicker: "Paleta poleceń", tytul, przycisk, fakty: [["Serwer", serwer]], coSieStanie,
+  otworzOknoAkcji({ serwer, akcja, cel: {}, kicker: "Paleta poleceń", tytul, przycisk, tytulSukcesu: "Wykonano", tytulBledu: "Nie udało się", fakty: [["Serwer", serwer]], coSieStanie,
     ryzyko: { poziom: "srednie", powod: "Szczegóły ryzyka poda usługa w tym oknie." }, cofniecie: "Opis cofnięcia poda usługa w tym oknie.", ostrzezenia: [] });
 }
 
@@ -38,12 +39,12 @@ function polecenia() {
   const wynik = [wpis("Polecenie: odśwież stan serwerów", "pobierz stan teraz", null, cyklTeraz), wpis("Polecenie: skróty klawiszowe", "pomoc skrótów, klawiatura", null, otworzSkroty)];
   for (const s of kolejnoscSerwerow()) {
     wynik.push(
-      wpis("Polecenie: testuj połączenia — " + s, "SSH, tunel, WebSocket Too, usługi sieciowe", null, () => { nawiguj(adresObszaru(s, "polaczenia")); testujPolaczenia(s, true); }),
+      wpis("Polecenie: testuj połączenia — " + s, "SSH, tunel, połączenie z Danaco Too, usługi sieciowe", null, () => { nawiguj(adresObszaru(s, "polaczenia")); testujPolaczenia(s, true); }),
       wpis("Polecenie: napraw połączenia — " + s, "test, naprawa, ponowny test", null, () => oknoPolecenia(s, "napraw-polaczenia", "Naprawić niedziałające połączenia?", "Napraw wszystkie",
         ["Usługa testuje połączenia, naprawia niedziałające i testuje je ponownie."])),
       wpis("Polecenie: synchronizuj konfigurację — " + s, "danaco-config, GitHub, złożenie miejsc", null, () => oknoPolecenia(s, "synchronizuj-konfiguracje", "Zsynchronizować konfigurację?", "Synchronizuj",
         ["Wysłanie, pobranie bez scalania i złożenie miejsc — tylko potrzebne kroki."])),
-      wpis("Polecenie: testuj tokeny GitHub — " + s, "uwierzytelnienia, ważność tokenów", null, () => {
+      wpis("Polecenie: sprawdź klucze GitHub — " + s, "uwierzytelnienia, ważność kluczy dostępu", null, () => {
         nawiguj(adresObszaru(s, "uwierzytelnienia"));
         pobierzOdczytZarzadzania(s, "tokeny-github", { test: true }, kluczTokenowGithub(s, true));
       }));
@@ -51,17 +52,18 @@ function polecenia() {
   return wynik;
 }
 
+// Eksport publiczny dla testów składania strony (`test_pakiety_na_zadanie`); w kodzie strony używa go tylko ten moduł.
 export function indeksSzukania() {
   const wynik = [
     wpis("Pulpit", "Stan serwerów", adresPulpitu()),
-    wpis("Wydania", "Przedsionek i produkcja, wydanie z panelu, cofnięcie", adresWydan()),
+    wpis("Wydania", "Staging i produkcja, wydanie ze strony, cofnięcie", adresWydan()),
     wpis("Koszty i limity", "Zużycie kont modelu, limity pracy agentów, alarmy", adresKosztow()),
-    wpis("Konta modelu", "Tokeny kont, organizacje, reguły przełączania", adresKontModelu()),
-    wpis("Dostępy", "Terminal i asystent panelu, konsole, konta techniczne automatów, klucze SSH", adresDostepow()),
+    wpis("Konta modelu", "Klucze dostępu kont, organizacje, reguły przełączania", adresKontModelu()),
+    wpis("Dostępy", "Terminal i asystent na tej stronie, konsole, konta techniczne automatów, klucze SSH", adresDostepow()),
     wpis("Pomoc", "Jak czytać tę stronę", adresPomocy()),
     wpis("Profil", "Hasło, e-mail i logowanie", adresProfilu()),
-    wpis("Strony i witryny", "Cele stron, odwiedziny", adresStron()),
-    wpis("Dodaj serwer", "Nowy serwer w panelu", adresDodawaniaSerwera()),
+    wpis("Strony i usługi", "Sprawdzane strony i usługi firmy, odwiedziny", adresStron()),
+    wpis("Dodaj serwer", "Dodanie serwera do strony", adresDodawaniaSerwera()),
   ];
   for (const k of KARTY_CONFIG) wynik.push(wpis("Danaco Config: " + k.tekst, k.opis, adresDanacoConfig(k.id)));
   for (const serwer of kolejnoscSerwerow()) {
@@ -77,6 +79,7 @@ export function indeksSzukania() {
   return wynik.concat(polecenia());
 }
 
+// Eksport publiczny dla testów składania strony; w kodzie strony używa go tylko ten moduł.
 export function szukaj(zapytanie, indeks) {
   const slowa = normalizuj(zapytanie).split(/\s+/).filter(Boolean);
   if (!slowa.length) return [];
@@ -92,14 +95,14 @@ function rysujWyniki() {
   const lista = id("szukaj-wyniki");
   // Polecenie nie ma własnego przycisku w opcji listy (zagnieżdżony element interaktywny): klika się całą opcję, a klawiaturą wybiera Enter w polu.
   lista.replaceChildren(...SZUKAJ.wyniki.map((w, i) => h("li", {
-    klasa: "szukaj-wynik", role: "option", "aria-selected": i === SZUKAJ.wybrany ? "true" : "false", id: "szukaj-wynik-" + i,
+    klasa: "szukaj-wynik", rola: "option", "aria-selected": i === SZUKAJ.wybrany ? "true" : "false", id: "szukaj-wynik-" + i,
     onclick: w.dziala ? () => { SZUKAJ.wybrany = i; przejdzDoWybranego(); } : null,
   },
     w.dziala ? h("span", { klasa: "szukaj-polecenie" }, h("strong", null, w.tytul), h("span", { klasa: "szukaj-opis" }, w.opis))
       : h("a", { href: w.adres, onclick: () => okno().close() }, h("strong", null, w.tytul), h("span", { klasa: "szukaj-opis" }, w.opis)))));
   const pole = id("szukaj-pole");
   pole.setAttribute("aria-activedescendant", SZUKAJ.wyniki.length ? "szukaj-wynik-" + SZUKAJ.wybrany : "");
-  id("szukaj-stan").textContent = !pole.value.trim() ? "Wpisz nazwę strony, serwera, obszaru, miejsca albo polecenia (np. „napraw”, „synchronizuj”)." : (SZUKAJ.wyniki.length ? SZUKAJ.wyniki.length + " wyników." : "Brak wyników.");
+  id("szukaj-stan").textContent = !pole.value.trim() ? "Wpisz nazwę strony, serwera, obszaru, miejsca albo polecenia (np. „napraw”, „synchronizuj”)." : (SZUKAJ.wyniki.length ? ilosc(SZUKAJ.wyniki.length, "wynik", "wyniki", "wyników") + "." : "Brak wyników.");
 }
 
 function przejdzDoWybranego() {
@@ -122,7 +125,7 @@ function przyKlawiszuPola(e) {
   }
 }
 
-export function otworzSzukanie() {
+function otworzSzukanie() {
   if (!app.sesja && app.tryb === "na-zywo") return;
   const o = okno();
   if (o.open) return;
@@ -141,12 +144,12 @@ function zbudujOkno() {
   o.append(
     h("h2", { id: "okno-szukaj-tytul", klasa: "szukaj-tytul" }, "Szukaj i polecenia"),
     h("input", {
-      type: "search", id: "szukaj-pole", klasa: "szukaj-pole", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-expanded": "true", "aria-controls": "szukaj-wyniki",
-      "aria-label": "Szukaj stron, serwerów, obszarów, miejsc i poleceń", placeholder: "np. koszty, procesor, napraw połączenia, synchronizuj…",
+      type: "search", id: "szukaj-pole", klasa: "szukaj-pole", autocomplete: "off", spellcheck: "false", rola: "combobox", "aria-expanded": "true", "aria-controls": "szukaj-wyniki",
+      etykieta: "Szukaj stron, serwerów, obszarów, miejsc i poleceń", placeholder: "np. koszty, procesor, napraw połączenia, synchronizuj…",
       oninput: (e) => { SZUKAJ.wyniki = szukaj(e.target.value, indeksSzukania()); SZUKAJ.wybrany = 0; rysujWyniki(); }, onkeydown: przyKlawiszuPola,
     }),
     h("p", { id: "szukaj-stan", klasa: "szukaj-stan", "aria-live": "polite" }),
-    h("ul", { id: "szukaj-wyniki", klasa: "szukaj-wyniki", role: "listbox", "aria-label": "Wyniki wyszukiwania" }),
+    h("ul", { id: "szukaj-wyniki", klasa: "szukaj-wyniki", rola: "listbox", etykieta: "Wyniki wyszukiwania" }),
     h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => o.close() }, "Zamknij"));
 }
 
@@ -157,7 +160,7 @@ const SKROTY_G = {
   c: ["Połączenia", (s) => adresObszaru(s, "polaczenia")], a: ["Automatyzacje", (s) => adresObszaru(s, "automatyzacje")], u: ["Uwierzytelnienia", (s) => adresObszaru(s, "uwierzytelnienia")],
   s: ["Sesje Claude", (s) => adresObszaru(s, "sesje")], r: ["Naprawy (historia)", (s) => adresObszaru(s, "naprawy")],
 };
-const SKROTY_OGOLNE = [["Ctrl+K albo /", "Szukaj i polecenia (paleta)"], ["?", "To okno: skróty klawiszowe"], ["Esc", "Zamknij okno albo panel"],
+const SKROTY_OGOLNE = [["Ctrl+K albo /", "Szukaj i polecenia"], ["?", "To okno: skróty klawiszowe"], ["Esc", "Zamknij okno albo panel"],
   ["↑ ↓, Enter", "Wybór w palecie i w tabelach"], ["Spacja, Shift+klik", "Zaznaczanie w tabelach (zakres z Shift)"]];
 let czasG = 0;
 
@@ -165,7 +168,7 @@ function serwerSkrotu() {
   return (app.trasa && app.trasa.serwer) || kolejnoscSerwerow()[0];
 }
 
-export function otworzSkroty() {
+function otworzSkroty() {
   const o = id("okno-skrotow");
   if (o.open) return;
   const wiersz = (klawisz, opis, i) => h("tr", { klucz: "skrot|" + i }, h("th", { scope: "row" }, h("kbd", null, klawisz)), h("td", null, opis));

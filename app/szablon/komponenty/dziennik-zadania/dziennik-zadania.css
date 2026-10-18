@@ -1,4 +1,6 @@
 @layer aplikacja {
   .dziennik-zadania { margin: 12px 0 0; padding: 12px 14px; max-width: 100%; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 26rem; overflow: auto; }
+  /* Dziennik w bloku poleceń (`pre.blok-polecenia.dziennik-zadania`): własny odstęp i chłodne tło niezależnie od kolejności arkuszy w stronie. */
+  .dziennik-zadania.blok-polecenia { margin: 12px 0 0; padding: 12px 14px; background: var(--powierzchnia-chlodna); }
   .dziennik-zadania .dziennik-zadania-wiersz { display: block; }
 }
