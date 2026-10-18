@@ -45,12 +45,12 @@ class TestSesji(PrzypadekZKatalogiem):
         self.proc.dodaj(12, "2.1.286", argv=CLAUDE, uid=0, cwd="/z", start=start_s)
         k = self.tabela()
         # konto procesu to „root”, więc zmieniamy nazwy kont w rekordach tylko dla dopasowania po nazwie i czasie
-        for rekord in sesje._rekordy(k):
+        for rekord in sesje.rekordy(k):
             rekord["konto"] = "root" if rekord["identyfikator"] != UUID else "admin"
         po_pid = {p.pid: p for p in k.tabela_procesow}
-        self.assertEqual(sesje._rekord_procesu(k, po_pid[10])["nazwa"], "Przejmij sesje")
-        self.assertEqual(sesje._rekord_procesu(k, po_pid[11])["nazwa"], "Nazwana")
-        self.assertEqual(sesje._rekord_procesu(k, po_pid[12])["nazwa"], "Stara")
+        self.assertEqual(sesje.rekord_procesu(k, po_pid[10])["nazwa"], "Przejmij sesje")
+        self.assertEqual(sesje.rekord_procesu(k, po_pid[11])["nazwa"], "Nazwana")
+        self.assertEqual(sesje.rekord_procesu(k, po_pid[12])["nazwa"], "Stara")
 
     def test_dopasowanie_gdy_zapis_sesji_powstal_w_tej_samej_sekundzie(self) -> None:
         # proces wystartował 1000,5 s po rozruchu, a hook zapisał czas utworzenia obcięty do pełnej sekundy
@@ -62,7 +62,7 @@ class TestSesji(PrzypadekZKatalogiem):
         self.proc.dodaj(20, "2.1.286", argv=CLAUDE, uid=0, cwd="/w", start=100050)
         k = self.tabela()
         proces = next(p for p in k.tabela_procesow if p.pid == 20)
-        self.assertEqual(sesje._rekord_procesu(k, proces)["nazwa"], "Ta sama sekunda")
+        self.assertEqual(sesje.rekord_procesu(k, proces)["nazwa"], "Ta sama sekunda")
 
     def test_aktywnosc_wedlug_rekordu_i_bez_rekordu(self) -> None:
         self.sesja("admin", "2026-10-03-aaaa", session_id=UUID, nazwa="N", stan="aktywna", utworzono=napis_czasu(9999), ostatnia_aktywnosc=napis_czasu(120))
@@ -76,7 +76,7 @@ class TestSesji(PrzypadekZKatalogiem):
         k2 = self.tabela()
         k2.poprzednia.clear()
         stan = k2.pamiec("sesje", sesje.StanSesji)
-        stan.rekordy = list(sesje._rekordy(k2))
+        stan.rekordy = list(sesje.rekordy(k2))
         for rekord in stan.rekordy:
             if rekord["identyfikator"] == UUID:
                 rekord["ostatnia_aktywnosc"] -= 7200

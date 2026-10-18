@@ -126,13 +126,13 @@ def _zmiana_transkryptu(katalog: Path, dane: dict[str, Any]) -> float | None:
     return max(czasy, default=None)
 
 
-def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
-    """Dane techniczne sesji z katalogów sesji (sesja.json), odświeżane najwyżej co 30 s."""
+def rekordy(k: Kontekst) -> list[dict[str, Any]]:
+    """Dane techniczne sesji z katalogów sesji (sesja.json), odświeżane najwyżej co 30 s. Interfejs dla `porzadek` (A03-24)."""
     stan = k.pamiec("sesje", StanSesji)
     teraz = time.monotonic()
     if stan.pobrano and teraz - stan.pobrano < ODSWIEZANIE_KATALOGU_S:
         return stan.rekordy
-    rekordy = []
+    wpisy: list[dict[str, Any]] = []
     try:
         konta = sorted(w for w in k.ustawienia.sesje.iterdir() if w.is_dir())
     except OSError:
@@ -149,7 +149,7 @@ def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
                 dane = {}
             if not isinstance(dane, dict):
                 dane = {}
-            rekordy.append({
+            wpisy.append({
                 "konto": konto.name,
                 "katalog": str(katalog),
                 "identyfikator": dane.get("session_id"),
@@ -160,22 +160,23 @@ def _rekordy(k: Kontekst) -> list[dict[str, Any]]:
                 "utworzono": _czas_sesji(dane.get("utworzono")),
                 "zmiana_transkryptu": _zmiana_transkryptu(katalog, dane),
             })
-    stan.pobrano, stan.rekordy = teraz, rekordy
-    return rekordy
+    stan.pobrano, stan.rekordy = teraz, wpisy
+    return wpisy
 
 
-def _rekord_procesu(k: Kontekst, p: Proces) -> dict[str, Any] | None:
-    rekordy = _rekordy(k)
+def rekord_procesu(k: Kontekst, p: Proces) -> dict[str, Any] | None:
+    """Rekord sesji pasujący do procesu Claude Code: po identyfikatorze z polecenia, nazwie sesji ze środowiska albo czasie startu. Interfejs dla `porzadek`."""
+    zapisane = rekordy(k)
     dopasowanie = WZOR_IDENTYFIKATORA.search(" ".join(p.argv))
     if dopasowanie:
-        return next((r for r in rekordy if r["identyfikator"] == dopasowanie.group(1)), None)
+        return next((r for r in zapisane if r["identyfikator"] == dopasowanie.group(1)), None)
     nazwa = zmienne_procesu(k, p).get("CLAUDE_CODE_SESSION_NAME")
     if nazwa:
-        kandydaci = [r for r in rekordy if r["nazwa"] == nazwa and r["konto"] == p.uzytkownik and r["aktywna"]]
+        kandydaci = [r for r in zapisane if r["nazwa"] == nazwa and r["konto"] == p.uzytkownik and r["aktywna"]]
         if kandydaci:
             return max(kandydaci, key=lambda r: r["ostatnia_aktywnosc"] or 0.0)
     zalozone = [
-        r for r in rekordy
+        r for r in zapisane
         if r["konto"] == p.uzytkownik and r["utworzono"] is not None
         and -TOLERANCJA_STARTU_S <= r["utworzono"] - p.start_s <= MAKS_ROZBIEZNOSC_STARTU_S
         and (r["cwd"] is None or r["cwd"] == p.cwd)
@@ -183,9 +184,15 @@ def _rekord_procesu(k: Kontekst, p: Proces) -> dict[str, Any] | None:
     return min(zalozone, key=lambda r: abs(r["utworzono"] - p.start_s)) if zalozone else None
 
 
-def _ostatni_slad(rekord: dict[str, Any]) -> float | None:
-    """Ostatnia znana praca w sesji: zdarzenie zapisane w sesja.json albo zapis transkryptu, co nastąpiło później."""
+def ostatni_slad(rekord: dict[str, Any]) -> float | None:
+    """Ostatnia znana praca w sesji: zdarzenie zapisane w sesja.json albo zapis transkryptu, co nastąpiło później. Interfejs dla `porzadek`."""
     return max((c for c in (rekord["ostatnia_aktywnosc"], rekord["zmiana_transkryptu"]) if c is not None), default=None)
+
+
+# Dawne nazwy prywatne używane przez `porzadek` i testy — aliasy do fali 3 (A03-24).
+_rekordy = rekordy
+_rekord_procesu = rekord_procesu
+_ostatni_slad = ostatni_slad
 
 
 def czy_aktywna(k: Kontekst, p: Proces) -> bool:
@@ -194,7 +201,7 @@ def czy_aktywna(k: Kontekst, p: Proces) -> bool:
     sesji (sesja.json); sesja bez zapisu na dysku — gdy przy tym działa dłużej niż godzinę."""
     if p.cpu_10min is None or p.cpu_10min > MIN_CPU_AKTYWNEJ_PROC:
         return True
-    rekord = _rekord_procesu(k, p)
+    rekord = rekord_procesu(k, p)
     teraz = k.teraz_unix()
     if rekord is not None and (rekord["ostatnia_aktywnosc"] is not None or rekord["zmiana_transkryptu"] is not None):
         slady = [rekord["zmiana_transkryptu"], rekord["ostatnia_aktywnosc"] if rekord["aktywna"] else None]
@@ -261,7 +268,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
         if not p.claude or p.stan == "Z" or czesc_uruchamiacza(p, po_pid):
             continue
         potomkowie = _potomkowie(p, dzieci)
-        rekord = _rekord_procesu(k, p)
+        rekord = rekord_procesu(k, p)
         wersja = WZOR_WERSJI.search(" ".join(p.argv))
         nazwa = (rekord or {}).get("nazwa") or zmienne_procesu(k, p).get("CLAUDE_CODE_SESSION_NAME")
         cpu = [x.cpu_proc for x in (p, *potomkowie) if x.cpu_proc is not None]
@@ -285,7 +292,7 @@ def _claude(k: Kontekst) -> list[dict[str, Any]]:
             "podprocesy": len(potomkowie),
             "rodzaj": _rodzaj(p, po_pid),
             "osierocona": osierocona(p, po_pid, kategoria),
-            "ostatnia_aktywnosc": iso(_ostatni_slad(rekord)) if rekord else None,
+            "ostatnia_aktywnosc": iso(ostatni_slad(rekord)) if rekord else None,
         })
     wynik.sort(key=lambda s: (s["od"] or "", s["pid"]))
     return wynik
@@ -299,7 +306,7 @@ def liczba_sesji(k: Kontekst) -> int:
 
 def _katalogi(k: Kontekst) -> list[dict[str, Any]]:
     po_koncie: dict[str, dict[str, Any]] = {}
-    for rekord in _rekordy(k):
+    for rekord in rekordy(k):
         wpis = po_koncie.setdefault(rekord["konto"], {"konto": rekord["konto"], "aktywne": 0, "razem": 0, "ostatnia_aktywnosc": None})
         wpis["razem"] += 1
         wpis["aktywne"] += 1 if rekord["aktywna"] else 0
