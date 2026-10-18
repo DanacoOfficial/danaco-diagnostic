@@ -1,12 +1,14 @@
 """Kontrola składni treści pliku przed zapisem: JSON, YAML, TOML, Python oraz skrypty bash i sh.
 
 Treść jest tylko analizowana, nigdy wykonywana. Rodzaj pliku wynika z rozszerzenia, a dla plików bez rozszerzenia z wiersza
-`#!`. Plik innego rodzaju przechodzi tylko kontrolę kodowania (UTF-8, bez bajtów zerowych). Brak biblioteki YAML albo powłoki
-na serwerze nie blokuje zapisu: kontrola jest wtedy zgłoszona jako pominięta, z powodem, żeby strona mogła o tym poinformować.
+`#!`. Plik innego rodzaju przechodzi tylko kontrolę kodowania (UTF-8, bez bajtów zerowych). Brak biblioteki YAML (pakiet systemowy
+`python3-yaml`, zależność opcjonalna) albo powłoki na serwerze nie blokuje zapisu: kontrola jest wtedy zgłoszona jako pominięta,
+z powodem, żeby strona mogła o tym poinformować.
 """
 
 import ast
 import json
+import re
 import shutil
 import subprocess
 import tomllib
@@ -19,6 +21,8 @@ ROZSZERZENIA = {
 }
 POWLOKI = {"bash": "bash", "sh": "sh", "dash": "sh"}
 MAKS_KOMUNIKATU = 600
+# Początek wiersza komunikatu powłoki: nazwa programu (także ze ścieżką, np. `/usr/bin/bash: `), po której stoi dwukropek.
+WZOR_PRZEDROSTKA_POWLOKI = re.compile(r"^(?:\S*/)?(?:ba|da)?sh: ", re.MULTILINE)
 
 
 def rodzaj_kontroli(sciezka: str, tresc: bytes) -> str | None:
@@ -89,7 +93,7 @@ def _yaml(tekst: str) -> dict[str, Any]:
     try:
         import yaml
     except ImportError:
-        return _wynik("yaml", True, pominieta="Na tym serwerze nie ma biblioteki YAML, więc składnia nie została sprawdzona.")
+        return _wynik("yaml", True, pominieta="Plik YAML bez kontroli składni (brak pakietu python3-yaml).")
     try:
         for _ in yaml.safe_load_all(tekst):
             pass
@@ -98,6 +102,11 @@ def _yaml(tekst: str) -> dict[str, Any]:
         opis = getattr(blad, "problem", None) or str(blad)
         return _wynik("yaml", False, opis, znacznik.line + 1 if znacznik else None, znacznik.column + 1 if znacznik else None)
     return _wynik("yaml", True)
+
+
+def bez_przedrostka_powloki(opis: str) -> str:
+    """Komunikat powłoki bez nazwy programu na początku wiersza (`bash: line 3: …` → `line 3: …`); ścieżki w środku komunikatu zostają."""
+    return WZOR_PRZEDROSTKA_POWLOKI.sub("", opis)
 
 
 def _powloka(rodzaj: str, tresc: bytes) -> dict[str, Any]:
@@ -111,8 +120,7 @@ def _powloka(rodzaj: str, tresc: bytes) -> dict[str, Any]:
         return _wynik(rodzaj, False, f"Sprawdzenie składni trwało ponad {LIMIT_POWLOKI_S} s.")
     if wynik.returncode == 0:
         return _wynik(rodzaj, True)
-    opis = wynik.stderr.decode("utf-8", errors="replace").strip().replace("bash: ", "", 1)
-    return _wynik(rodzaj, False, opis)
+    return _wynik(rodzaj, False, bez_przedrostka_powloki(wynik.stderr.decode("utf-8", errors="replace").strip()))
 
 
 def sprawdz(sciezka: str, tresc: bytes) -> dict[str, Any]:
