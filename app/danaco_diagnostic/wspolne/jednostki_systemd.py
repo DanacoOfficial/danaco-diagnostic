@@ -70,6 +70,8 @@ def poczekaj_na_stan(
     limit_s: float, odstep_s: float, spij: Callable[[float], Any],
 ) -> dict[str, str]:
     """Odpytuje jednostkę co `odstep_s`, aż `gotowy(właściwości)` da True albo minie `limit_s`; zwraca ostatnio odczytane właściwości."""
+    if odstep_s <= 0:
+        raise ValueError("Odstęp między odczytami musi być dodatni.")
     w: dict[str, str] = {}
     for _ in range(max(1, math.ceil(limit_s / odstep_s))):
         spij(odstep_s)
