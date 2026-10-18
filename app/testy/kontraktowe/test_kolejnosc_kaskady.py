@@ -38,7 +38,7 @@ PAKIETY_PRZED_MANIFESTEM = {
 # bez zmian wobec dzisiejszego drzewa) oraz odcisk plików interfejsu, dla których je policzono: porównanie obowiązuje, dopóki pliki się nie zmienią.
 ODCISK_STYLU_PRZED_MANIFESTEM = "0bc4e29e556bd1871e69a81744a6e0f97802644bb8faf40089c3b60e85e5639f"
 ODCISK_SKRYPTU_PRZED_MANIFESTEM = "bdd66ecf91a94e51f05f2e4d18639b5b28e2daefc994b5abf08530936823ff02"
-ODCISK_PLIKOW_INTERFEJSU = "f066a7e5620135550e6301824393188995f36a64eb4d7282d8eba792e1006dd5"
+ODCISK_PLIKOW_INTERFEJSU = "ef1bc19c450949f4a7c64787d98128136551c54938878850da9ffffae6367699"
 
 
 def _skrot(tekst: str) -> str:

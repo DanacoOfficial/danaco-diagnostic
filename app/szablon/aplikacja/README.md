@@ -12,10 +12,10 @@ testy (`testy/test_serwer.py`, `testy/test_service_worker.py`, scenariusz przegl
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `manifest.webmanifest` | nazwa „Stan serwerów Danaco” (krótka nazwa ikony „Diagnostyka”), tryb `standalone`, adres startowy, kolory jasnego motywu, ikony, skrót „Rozmowa głosowa” (`/?rozmowa=glosowa`, menu ikony aplikacji) | admin | tak |
-| `service-worker.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu, więc każde wydanie zmienia jego bajty; strona rejestruje go z `updateViaCache: "none"` i odświeża przy powrocie na pierwszy plan | admin | tak |
-| `ikony/` | ikony PNG i ich źródło `znak-zrodlo.png` (opis i polecenia: `ikony/README.md`) | admin | tak |
+| `README.md` | ten opis | administrator | tak |
+| `manifest.webmanifest` | nazwa „Stan serwerów Danaco” (krótka nazwa ikony „Diagnostyka”), tryb `standalone`, adres startowy, kolory jasnego motywu, ikony, skrót „Rozmowa głosowa” (`/?rozmowa=glosowa`, menu ikony aplikacji) | administrator | tak |
+| `service-worker.js` | service worker: tylko push, kliknięcie w powiadomienie i strona „Brak połączenia”; bez pamięci podręcznej; w pierwszym wierszu wersja programu wstawiana przy podawaniu, więc każde wydanie zmienia jego bajty; strona rejestruje go z `updateViaCache: "none"` i odświeża przy powrocie na pierwszy plan | administrator | tak |
+| `ikony/` | ikony PNG i ich źródło `znak-zrodlo.png` (opis i polecenia: `ikony/README.md`) | administrator | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Zmiana manifestu albo skryptu wchodzi z najbliższym wydaniem programu.

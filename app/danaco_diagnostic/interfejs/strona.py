@@ -86,9 +86,12 @@ def zbuduj_polityke(adresy: list[Any], skrot_skryptu: str, skrot_stylu: str, skr
     """Składa politykę treści strony: skrypt i styl tylko ze skrótem (skrypty edytora i terminala też, gdy pakiety są w wydaniu),
     połączenia tylko z adresami usługi.
 
-    Skrypty z adresu blob: są dopuszczone dla modułu pomiaru mikrofonu w wątku dźwięku (AudioWorklet asystenta): moduł nie może być
-    skryptem ze skrótem, a adres blob: tworzy wyłącznie skrypt już działający na stronie z jej pochodzenia, więc wstrzyknięty znacznik
-    nie dostaje nowej drogi do wykonania kodu."""
+    Skrypty z adresu blob: są dopuszczone z dwu powodów: pakiety na żądanie (`wspolne/pakiet-na-zadanie.js` pobiera kod widoków
+    z `GET /api/pakiet` i uruchamia go jako skrypt z adresu blob:, bo skrót pakietu nie jest znany przy generowaniu strony) oraz moduł
+    pomiaru mikrofonu w wątku dźwięku (AudioWorklet asystenta, który nie może być skryptem ze skrótem). Adres blob: tworzy wyłącznie
+    skrypt już działający na stronie z jej pochodzenia, więc wstrzyknięty znacznik nie dostaje nowej drogi do wykonania kodu;
+    `'strict-dynamic'` zamiast blob: zmieniłoby sposób ładowania pakietów i jest odłożone (decyzja D-18). Ta sama polityka idzie
+    w nagłówku HTTP odpowiedzi `GET /` (`polityka_strony`)."""
     zrodla = ["'self'"] + [adres for adres in adresy if isinstance(adres, str) and WZORZEC_ADRESU.match(adres)]
     skrypty = " ".join(s for s in (skrot_skryptu, skrot_edytora, skrot_terminala, ZRODLO_MODULU_DZWIEKU) if s)
     return "; ".join([
