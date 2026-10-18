@@ -4,8 +4,8 @@ export const KARTY_CONFIG = [
   { id: "alarmy", tekst: "Alarmy", opis: "Miejsca działające inaczej niż konfiguracja, wywołania spoza rejestru i kod z zaszytą treścią." },
   { id: "raport", tekst: "Raport", opis: "Wszystkie miejsca z programem, modelem, kontami i zgodnością z konfiguracją." },
   { id: "wersje", tekst: "Wersje Code CLI", opis: "Wersje na serwerach, wynik testu staging i powrót do poprzedniej." },
-  { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana ustawień i treści miejsca z zatwierdzeniem w historii." },
-  { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia MCP, polityka serwera, nowe miejsce i wysyłanie zmian na drugi serwer." },
+  { id: "konfiguracja", tekst: "Konfiguracja", opis: "Zmiana konfiguracji miejsc Code CLI: ustawienia i treść miejsca z zatwierdzeniem w historii." },
+  { id: "zasoby", tekst: "Instrukcje i polityka", opis: "Treść instrukcji, narzędzia Danaco, polityka serwera, nowe miejsce i wysyłanie zmian na inny serwer Danaco." },
   { id: "historia", tekst: "Historia zmian", opis: "Kto i kiedy zmienił konfigurację miejsc oraz cofnięcie zmiany." },
   // Karta Hooki: reguły hooków jako dane (`hook-rules.json`).
   { id: "hooki", tekst: "Hooki", opis: "Reguły hooków jako dane: lista z przełącznikami, formularz, podgląd różnic, próba, dziennik i wyłącznik awaryjny." },

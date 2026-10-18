@@ -110,7 +110,7 @@ export function przyciskiSkladania(lista) {
 
 export function widokZakladkiConfig(t) {
   const karta = KARTY_CONFIG.find((k) => k.id === t.karta) || KARTY_CONFIG[0];
-  const baza = naglowekConfig("Danaco Config", "Czy Claude na serwerach działa tak, jak mówi jego konfiguracja, i zmiana tej konfiguracji z gotowych list wyboru.");
+  const baza = naglowekConfig("Danaco Config", "Czy Claude na serwerach działa tak, jak mówi konfiguracja miejsc Code CLI, i zmiana tej konfiguracji z gotowych list wyboru.");
   if (!polaczonyZUsluga()) return Object.assign(baza, { tresc: [komunikat("info", "Danaco Config jest dostępny, gdy strona ma połączenie z usługą diagnostyki.")] });
   const r = raportConfig();
   const nawigacja = nawigacjaZakladek(karta.id, r.dane);

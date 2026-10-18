@@ -4,7 +4,7 @@ import { odswiezWidok } from "./rysowanie-widoku.js";
 import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi } from "../komponenty/okno-naprawy/okno-naprawy.js";
 import { wylogujLokalnie } from "../komponenty/logowanie/logowanie.js";
 
-/* ---------- Danaco Config: odczyty edytorów instrukcji, MCP, polityki serwera, nowego miejsca, historii i publikacji ---------- */
+/* ---------- Danaco Config: odczyty edytorów instrukcji, narzędzi Danaco, polityki serwera, nowego miejsca, historii i publikacji ---------- */
 const LIMIT_ODCZYTU_MS = 30000;
 const LIMIT_PODGLADU_MS = 400000;
 const pamiecZasobow = new Map();
