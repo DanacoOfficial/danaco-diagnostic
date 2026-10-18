@@ -17,11 +17,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from . import eksplorator, kosz_wpisy, krytyczne
-from .kontekst import BladZrodla, Kontekst, iso
-from .opis_akcji import OpisAkcji
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji
+from ... import eksplorator, kosz_wpisy, krytyczne
+from ...kontekst import BladZrodla, Kontekst, iso
+from ...opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
+from ...uwierzytelnianie import BladAkcji
 
 USUN_KATALOG = "usun-katalog"
 AKCJE = (USUN_KATALOG,)
