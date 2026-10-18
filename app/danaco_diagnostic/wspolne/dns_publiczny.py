@@ -118,8 +118,11 @@ def _przez_udp(resolwer: str, tresc: bytes, czas_s: float, port: int) -> bytes:
     rodzina = socket.AF_INET6 if ":" in resolwer else socket.AF_INET
     with socket.socket(rodzina, socket.SOCK_DGRAM) as gniazdo:
         gniazdo.settimeout(czas_s)
-        gniazdo.sendto(tresc, (resolwer, port))
-        return gniazdo.recvfrom(MAKS_DLUGOSC_ODPOWIEDZI)[0]
+        # `connect` na gnieździe UDP sprawia, że jądro przekazuje tylko datagramy od adresu i portu resolwera: odpowiedź podrobiona z innego
+        # adresu nie wyprzedzi prawdziwej (samo 16-bitowe losowe ID w `_rozbierz_odpowiedz` to za mało).
+        gniazdo.connect((resolwer, port))
+        gniazdo.send(tresc)
+        return gniazdo.recv(MAKS_DLUGOSC_ODPOWIEDZI)
 
 
 def _przez_tcp(resolwer: str, tresc: bytes, czas_s: float, port: int) -> bytes:
@@ -157,7 +160,11 @@ class Resolwer:
                 return list(wpis[1])
         rekordy = self._zapytaj(klucz[0], TYPY[typ])
         with self._blokada:
-            self._podreczna[klucz] = (self._zegar(), rekordy)
+            teraz = self._zegar()
+            self._podreczna[klucz] = (teraz, rekordy)
+            # Wpis starszy niż ważność pamięci podręcznej nigdy nie zostanie użyty, a bez usuwania pamięć rosłaby o każdą nową parę (nazwa, typ).
+            for stary_klucz in [k for k, (zapisano, _) in self._podreczna.items() if teraz - zapisano >= WAZNOSC_PODRECZNA_S]:
+                del self._podreczna[stary_klucz]
         return list(rekordy)
 
     def _zapytaj(self, nazwa: str, typ: int) -> list[str | RekordMx]:
