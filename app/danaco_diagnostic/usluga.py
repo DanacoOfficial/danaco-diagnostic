@@ -95,7 +95,9 @@ class Usluga:
         self.wyniki_maszyn = WynikiMaszyn(lambda: self.ustawienia)
         self.config = DanacoConfigUslugi(lambda: self.ustawienia, self.odczyty, lambda: self.asystent.widok_stanu()["konta"])
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
-        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.key"), lambda: self.ustawienia.adres_publiczny)
+        # Wygasła subskrypcja (404/410) daje e-mail do właściciela: bez niego powiadomienia na urządzeniu cicho przestają działać.
+        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.key"), lambda: self.ustawienia.adres_publiczny,
+                                      po_wygasnieciu=lambda wygasle, zostalo: self.powiadomienia_alarmow.push_wygasl(wygasle, zostalo))
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email, push=self.push)
         self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,

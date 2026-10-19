@@ -3,6 +3,7 @@ import { pobierz, tablica } from "./formatowanie.js";
 import { id } from "./drzewo-dom.js";
 import { sprawdzWersjeProgramu } from "../komponenty/nowa-wersja/nowa-wersja.js";
 import { zaproponujPowiadomienia } from "../komponenty/propozycja-powiadomien/propozycja-powiadomien.js";
+import { odnowPowiadomieniaPoCichu } from "../komponenty/telefon/telefon.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
 import { rysujStopke } from "../komponenty/stopka/stopka.js";
 import { KOMUNIKATY_BLEDOW } from "../komponenty/okno-naprawy/okno-naprawy.js";
@@ -208,6 +209,7 @@ export async function cykl() {
     if (!app.sesja) rysujLogowanie();
     sprawdzWersjeProgramu(false);
     zaproponujPowiadomienia();
+    odnowPowiadomieniaPoCichu();
   } finally {
     app.cyklTrwa = false;
     zaplanujCykl(odstepCyklu());

@@ -292,3 +292,35 @@ class TestPotwierdzonychAlarmowIPowrotu(TestPushPrzyAlarmach):
         self.assertEqual(powroty.count("Minął alarm"), 2)
         self.assertIn("Monitor nie przysłał wyniku.", powroty)
         self.assertIn("Serwer nie ma udanej kopii zapasowej.", powroty)
+
+
+class TestWygaslegoPushIWstrzymania(TestPushPrzyAlarmach):
+    """R-12: wygasła subskrypcja daje e-mail z instrukcją odnowienia; wstrzymane urządzenie nie jest odpytywane co odświeżenie."""
+
+    def test_e_mail_o_wygaslych_powiadomieniach_z_instrukcja(self) -> None:
+        self.p.push_wygasl([{"id": "a", "nazwa": "Komputer z Windows", "kiedy": None, "status": 410}], 0)
+        self.assertEqual(len(self.poczta_wyslane), 1)
+        wiadomosc = self.poczta_wyslane[0]
+        self.assertEqual(wiadomosc["Subject"], "Powiadomienia push wygasły: „Komputer z Windows”")
+        tekst = wiadomosc.get_body(("plain",)).get_content()
+        self.assertIn("kod 410", tekst)
+        self.assertIn("żadne urządzenie nie dostaje powiadomień push", tekst)
+        self.assertIn("Włącz powiadomienia na tym urządzeniu", tekst)
+        self.assertIn("/#/profil", tekst)
+
+    def test_bez_adresu_albo_poczty_nic_nie_wychodzi(self) -> None:
+        self.email = None
+        self.p.push_wygasl([{"id": "a", "nazwa": "X", "kiedy": None, "status": 404}], 1)
+        self.assertEqual(self.poczta_wyslane, [])
+
+    def test_wstrzymane_urzadzenie_nie_jest_odpytywane_a_alarm_idzie_po_wstrzymaniu(self) -> None:
+        self.statusy[ADRES_FCM] = 429
+        self.sprawdz_po_czasie(self.stan(self.alarm()))
+        self.assertEqual(len(self.wyslane), 1, "pierwsza próba: 429")
+        self.zegar.przesun(30)
+        self.p.sprawdz(self.stan(self.alarm()))
+        self.assertEqual(len(self.wyslane), 1, "w czasie wstrzymania kanał push czeka bez żądań")
+        self.statusy.clear()
+        self.zegar.przesun(31)
+        self.assertEqual(self.p.sprawdz(self.stan(self.alarm())), ["danaco-nexus|kopie:brak:krytyczny"])
+        self.assertEqual(len(self.tresci_push()), 2)

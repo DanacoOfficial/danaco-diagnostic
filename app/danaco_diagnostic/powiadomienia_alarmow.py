@@ -106,8 +106,10 @@ class PowiadomieniaAlarmow:
         self._kanaly = [_Kanal(plik, lambda: bool(self._email()) and self.poczta.dostepna, self._wyslij_poczte, self._wyslij_powrot_poczta)]
         if push is not None:
             self.push = push
+            # Kanał czeka, gdy wszystkie urządzenia są wstrzymane po 429/503: próba co odświeżenie tylko przedłużałaby ograniczenie,
+            # a alarm nieoznaczony jako wysłany pójdzie po końcu wstrzymania.
             self._kanaly.append(_Kanal(plik_push or plik.with_name(plik.stem + "-push" + plik.suffix),
-                                       lambda: push.dostepne and bool(push.profil.subskrypcje()), self._wyslij_push, self._wyslij_powrot_push))
+                                       lambda: push.dostepne and bool(push.gotowe_urzadzenia()), self._wyslij_push, self._wyslij_powrot_push))
 
     @staticmethod
     def _aktualne(zbiorczy: dict[str, Any]) -> dict[str, tuple[str, str, str | None]]:
@@ -218,6 +220,30 @@ class PowiadomieniaAlarmow:
             except OSError as blad:
                 dziennik.blad_zrodla("powiadomienia-alarmow", blad)
         return nowe
+
+    def push_wygasl(self, wygasle: list[dict[str, Any]], zostalo: int) -> None:
+        """E-mail do właściciela o subskrypcjach push, które usługa push uznała za wygasłe (404/410), z instrukcją odnowienia.
+        Bez adresu albo poczty zostaje tylko wpis w dzienniku (robi go powiadomienia_push); błąd wysyłki nie wychodzi dalej."""
+        email = self._email()
+        if not email or not self.poczta.dostepna or not wygasle:
+            return
+        nazwy = ", ".join(f"„{w.get('nazwa') or 'Urządzenie'}”" for w in wygasle)
+        kody = ", ".join(sorted({str(w.get("status")) for w in wygasle}))
+        akapity = [
+            f"Usługa powiadomień przeglądarki odrzuciła powiadomienie o alarmie dla urządzenia {nazwy} (kod {kody}): ta subskrypcja "
+            "już nie istnieje — przeglądarka ją zmieniła albo usunęła (Edge i Chrome robią to bez uprzedzenia, np. po ponownym uruchomieniu "
+            "albo wyczyszczeniu danych witryny). Panel usunął ją z listy urządzeń.",
+            "Teraz żadne urządzenie nie dostaje powiadomień push o alarmach; dochodzą tylko e-maile." if zostalo == 0
+            else f"Powiadomienia push dostaje nadal {zostalo} urządzeń z listy.",
+            "Co zrobić: na tym urządzeniu otwórz panel i zaloguj się — strona sama odnowi powiadomienia, jeśli przeglądarka ma na nie zgodę. "
+            "Jeśli na liście w Profil › Telefon i powiadomienia nie ma „to urządzenie”, kliknij „Włącz powiadomienia na tym urządzeniu”, "
+            "zezwól na powiadomienia, a potem „Wyślij próbne powiadomienie”.",
+        ]
+        try:
+            self.poczta.wyslij(email, zbuduj(f"Powiadomienia push wygasły: {nazwy}", "Powiadomienia na urządzeniu wygasły", akapity,
+                                             przycisk=("Otwórz profil", f"{ADRES_STRONY}/#/profil")))
+        except BladAkcji as blad:
+            dziennik.blad(f"zrodlo=powiadomienia-alarmow opis=e-mail o wygasłych powiadomieniach push: {blad.komunikat}")
 
     def _wyslij_poczte(self, alarmy: list[Alarm], teraz: float) -> None:
         self.poczta.wyslij(self._email(), self._wiadomosc([(serwer, tekst, rada) for _, serwer, tekst, rada in alarmy], teraz))

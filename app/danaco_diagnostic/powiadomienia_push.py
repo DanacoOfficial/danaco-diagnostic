@@ -3,10 +3,17 @@
 Treść jest szyfrowana kluczami subskrypcji urządzenia (RFC 8291, kodowanie aes128gcm z RFC 8188), a żądanie do usługi
 push przeglądarki (Google, Apple, Mozilla, Microsoft) podpisuje klucz serwera aplikacji (VAPID, RFC 8292). Klucz serwera
 leży w pliku 0600 obok profilu i powstaje przy pierwszym uruchomieniu usługi na serwerze naprawczym. Subskrypcje urządzeń
-są częścią profilu właściciela. Subskrypcja, o której usługa push odpowie 404 albo 410, wygasła i jest usuwana.
+są częścią profilu właściciela. Subskrypcja, o której usługa push odpowie 404 albo 410, wygasła i jest usuwana; profil
+zapamiętuje ją na liście wygasłych (strona pokazuje ją właścicielowi i po identyfikatorze wie, że własną subskrypcję trzeba
+utworzyć od nowa), a usługa dostaje wywołanie `po_wygasnieciu` (e-mail do właściciela: bez niego push cicho przestaje działać).
+Edge na Windows (WNS) i Chrome zmieniają adres subskrypcji bez zdarzenia `pushsubscriptionchange`, więc strona przy każdym
+otwarciu porównuje subskrypcję przeglądarki z listą i sama ją odnawia (komponent telefon). Odpowiedź 429 albo 503 wstrzymuje
+wysyłkę na to urządzenie na czas z nagłówka Retry-After (bez niego 60 s, potem dwa razy dłużej, najwyżej godzinę), żeby
+ponawianie co odświeżenie nie przedłużało ograniczenia; w dzienniku zostaje kod i nagłówki diagnostyczne usługi push.
 """
 
 import base64
+import email.utils
 import hashlib
 import http.client
 import ipaddress
@@ -29,6 +36,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from .dziennik import dziennik
+from .kontekst import iso
 from .pliki import zapisz_atomowo
 from .profil import MAKS_DLUGOSC_NAZWY, MAKS_SUBSKRYPCJI, Profil
 from .uwierzytelnianie import BladAkcji
@@ -45,6 +53,14 @@ WAZNOSC_PODPISU_S = 12 * 3600
 MAKS_DLUGOSC_ADRESU = 1000
 DLUGOSC_IDENTYFIKATORA = 24
 STATUSY_WYGASLEJ_SUBSKRYPCJI = (404, 410)
+# Usługa push ogranicza wysyłkę (RFC 8030, rozdz. 8.4; WNS: 429/503 z Retry-After). Wstrzymanie domyślne i największe.
+STATUSY_WSTRZYMANIA = (429, 503)
+WSTRZYMANIE_DOMYSLNE_S = 60
+MAKS_WSTRZYMANIE_S = 3600
+# Nagłówki odpowiedzi, które tłumaczą odmowę (WNS opisuje błąd w X-WNS-*, FCM i Mozilla w treści); bez danych urządzenia.
+NAGLOWKI_DIAGNOSTYCZNE = ("retry-after", "x-wns-status", "x-wns-error-description", "x-wns-deviceconnectionstatus",
+                          "x-wns-notificationstatus", "x-wns-msg-id", "ms-cv")
+MAKS_TRESC_ODPOWIEDZI = 300
 # Adres subskrypcji podaje przeglądarka, a usługa wysyła pod niego żądanie z serwera właściciela, więc dozwolone są tylko
 # usługi push znanych przeglądarek: Chrome i Edge na Androidzie (FCM), Firefox, Safari i iOS, Edge na Windows (WNS).
 USLUGI_PUSH = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
@@ -203,8 +219,38 @@ class _PolaczenieHttps(http.client.HTTPSConnection):
             raise
 
 
-def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes, *, adres_ip_dozwolony: Callable[[str], bool] = adres_ip_publiczny) -> int:
-    """POST do usługi push; zwraca kod odpowiedzi (także błędów HTTP). Błąd sieci przechodzi jako wyjątek.
+class OdpowiedzPush(int):
+    """Kod odpowiedzi usługi push (porównuje się jak int) z nagłówkami diagnostycznymi i początkiem treści odpowiedzi."""
+
+    naglowki: dict[str, str]
+    tresc: str
+
+    def __new__(cls, status: int, naglowki: dict[str, str] | None = None, tresc: str = "") -> "OdpowiedzPush":
+        odpowiedz = super().__new__(cls, status)
+        odpowiedz.naglowki = naglowki or {}
+        odpowiedz.tresc = tresc
+        return odpowiedz
+
+
+def czas_wstrzymania(retry_after: str | None, poprzednie_s: float | None, teraz: float) -> float:
+    """Sekundy wstrzymania po 429/503: Retry-After w sekundach albo jako data HTTP, inaczej 60 s i dwa razy dłużej przy
+    kolejnej odmowie; zawsze między 1 s a godziną."""
+    if retry_after:
+        wartosc = retry_after.strip()
+        if wartosc.isdigit():
+            return float(min(max(int(wartosc), 1), MAKS_WSTRZYMANIE_S))
+        try:
+            kiedy = email.utils.parsedate_to_datetime(wartosc).timestamp()
+        except (TypeError, ValueError, IndexError, OverflowError):
+            kiedy = None
+        if kiedy is not None:
+            return float(min(max(kiedy - teraz, 1), MAKS_WSTRZYMANIE_S))
+    return float(min(poprzednie_s * 2, MAKS_WSTRZYMANIE_S) if poprzednie_s else WSTRZYMANIE_DOMYSLNE_S)
+
+
+def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes, *, adres_ip_dozwolony: Callable[[str], bool] = adres_ip_publiczny) -> OdpowiedzPush:
+    """POST do usługi push; zwraca kod odpowiedzi (także błędów HTTP) z nagłówkami diagnostycznymi. Błąd sieci przechodzi
+    jako wyjątek.
 
     Przekierowania nie są wykonywane (mogłyby wskazać adres spoza dozwolonych usług), a połączenie powstaje tylko z publicznym
     adresem IP. Zmienne proxy (https_proxy) są pomijane, bo proxy ominęłoby sprawdzenie adresu."""
@@ -217,7 +263,9 @@ def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes, *, adres_ip_
     try:
         polaczenie.request("POST", sciezka, body=tresc, headers=naglowki)
         with polaczenie.getresponse() as odpowiedz:
-            return odpowiedz.status
+            naglowki_odpowiedzi = {k.lower(): v for k, v in odpowiedz.getheaders() if k.lower() in NAGLOWKI_DIAGNOSTYCZNE}
+            poczatek = b"" if 200 <= odpowiedz.status < 300 else odpowiedz.read(MAKS_TRESC_ODPOWIEDZI)
+            return OdpowiedzPush(odpowiedz.status, naglowki_odpowiedzi, poczatek.decode("utf-8", "replace"))
     finally:
         polaczenie.close()
 
@@ -225,14 +273,25 @@ def wyslij_http(adres: str, naglowki: dict[str, str], tresc: bytes, *, adres_ip_
 class PowiadomieniaPush:
     def __init__(self, profil: Profil, klucze: KluczeVapid, temat: Callable[[], str | None], *,
                  transport: Callable[[str, dict[str, str], bytes], int] = wyslij_http,
-                 sprawdz_adres: Callable[[Any], bool] = adres_dozwolony, zegar: Callable[[], float] = time.time) -> None:
+                 sprawdz_adres: Callable[[Any], bool] = adres_dozwolony, zegar: Callable[[], float] = time.time,
+                 po_wygasnieciu: Callable[[list[dict[str, Any]], int], None] | None = None) -> None:
         self.profil = profil
         self.klucze = klucze
         self._temat = temat
         self._transport = transport
         self._sprawdz_adres = sprawdz_adres
         self._zegar = zegar
+        self._po_wygasnieciu = po_wygasnieciu
         self.dostepne = False
+        # Identyfikator subskrypcji → (koniec wstrzymania, długość ostatniego wstrzymania w sekundach) po 429/503.
+        self._wstrzymane: dict[str, tuple[float, float]] = {}
+        self._blokada_wstrzyman = threading.Lock()
+
+    def gotowe_urzadzenia(self) -> list[dict[str, Any]]:
+        """Subskrypcje, do których wolno teraz wysłać (bez trwającego wstrzymania po 429/503)."""
+        teraz = self._zegar()
+        with self._blokada_wstrzyman:
+            return [s for s in self.profil.subskrypcje() if self._wstrzymane.get(s["id"], (0.0, 0.0))[0] <= teraz]
 
     def przygotuj(self) -> None:
         """Wczytuje klucz VAPID albo tworzy go przy pierwszym uruchomieniu; przy błędzie push zostaje wyłączony."""
@@ -257,7 +316,9 @@ class PowiadomieniaPush:
 
     def widok(self) -> dict[str, Any]:
         urzadzenia = [{"id": s["id"], "nazwa": s["nazwa"], "dodano": s.get("dodano"), "ostatnio": s.get("ostatnio")} for s in self.profil.subskrypcje()]
-        return {"ok": True, "dostepne": self.dostepne, "klucz_publiczny": self.klucze.publiczny if self.dostepne else None, "urzadzenia": urzadzenia}
+        wygasle = [{"id": w["id"], "nazwa": w["nazwa"], "kiedy": w.get("kiedy"), "status": w.get("status")} for w in self.profil.wygasle()]
+        return {"ok": True, "dostepne": self.dostepne, "klucz_publiczny": self.klucze.publiczny if self.dostepne else None, "urzadzenia": urzadzenia,
+                "wygasle": wygasle}
 
     def zapisz_subskrypcje(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
         self._wymagaj_dostepnosci()
@@ -279,7 +340,14 @@ class PowiadomieniaPush:
                                                   "auth": klucze["auth"], "nazwa": nazwa})
         except ValueError as blad:
             raise BladAkcji("limit-subskrypcji", f"Powiadomienia działają już na {MAKS_SUBSKRYPCJI} urządzeniach. Usuń nieużywane.") from blad
-        dziennik.akcja("info", zdarzenie="powiadomienia-push", zrodlo=zrodlo, wynik="dodano", komunikat=f"Włączono powiadomienia na urządzeniu „{nazwa}”.")
+        self.profil.usun_wygasle(wpis["id"], nazwa)
+        with self._blokada_wstrzyman:
+            self._wstrzymane.pop(wpis["id"], None)
+        if zadanie.get("odnowienie") is True:
+            dziennik.akcja("info", zdarzenie="powiadomienia-push", zrodlo=zrodlo, wynik="odnowiono",
+                           komunikat=f"Strona sama odnowiła powiadomienia na urządzeniu „{nazwa}” (przeglądarka zmieniła albo straciła subskrypcję).")
+        else:
+            dziennik.akcja("info", zdarzenie="powiadomienia-push", zrodlo=zrodlo, wynik="dodano", komunikat=f"Włączono powiadomienia na urządzeniu „{nazwa}”.")
         return {"ok": True, "id": wpis["id"]}
 
     def usun(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
@@ -307,30 +375,71 @@ class PowiadomieniaPush:
         dane = json.dumps(tresc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         with ThreadPoolExecutor(max_workers=len(subskrypcje)) as pula:
             wyniki = list(pula.map(lambda s: self._wyslij_jednemu(s, dane, ttl_s), subskrypcje))
-        return {"wyslano": wyniki.count("ok"), "usunieto": wyniki.count("usunieto"),
-                "bledy": [s["nazwa"] for s, w in zip(subskrypcje, wyniki, strict=True) if w == "blad"]}
+        wygasle = [{"id": s["id"], "nazwa": s["nazwa"], "kiedy": iso(self._zegar()), "status": w[1]}
+                   for s, w in zip(subskrypcje, wyniki, strict=True) if isinstance(w, tuple)]
+        if wygasle:
+            self._zglos_wygasle(wygasle)
+        return {"wyslano": wyniki.count("ok"), "usunieto": len(wygasle),
+                "bledy": [s["nazwa"] for s, w in zip(subskrypcje, wyniki, strict=True) if w in ("blad", "wstrzymane")]}
 
-    def _wyslij_jednemu(self, subskrypcja: dict[str, Any], dane: bytes, ttl_s: int) -> str:
+    def _zglos_wygasle(self, wygasle: list[dict[str, Any]]) -> None:
+        """Wygasłe subskrypcje na listę w profilu i do usługi (e-mail do właściciela); błąd zgłoszenia nie przerywa wysyłki."""
+        try:
+            self.profil.zapisz_wygasle(wygasle)
+        except (OSError, ValueError) as blad:
+            dziennik.blad_zrodla("powiadomienia-push", blad)
+        if self._po_wygasnieciu is not None:
+            try:
+                self._po_wygasnieciu(wygasle, len(self.profil.subskrypcje()))
+            except Exception as blad:  # noqa: BLE001 — zgłoszenie (poczta) nie może przerwać rozsyłania alarmu
+                dziennik.blad_zrodla("powiadomienia-push", blad)
+
+    @staticmethod
+    def _opis_odpowiedzi(odpowiedz: Any) -> str:
+        naglowki = getattr(odpowiedz, "naglowki", None) or {}
+        tresc = " ".join(str(getattr(odpowiedz, "tresc", "") or "").split())[:MAKS_TRESC_ODPOWIEDZI]
+        czesci = [f"{k}={naglowki[k]}" for k in NAGLOWKI_DIAGNOSTYCZNE if naglowki.get(k)]
+        if tresc:
+            czesci.append(f"tresc={tresc}")
+        return (" " + " ".join(czesci)) if czesci else ""
+
+    def _wyslij_jednemu(self, subskrypcja: dict[str, Any], dane: bytes, ttl_s: int) -> str | tuple[str, int]:
         nazwa = subskrypcja["nazwa"]
         adres = subskrypcja["endpoint"]
         if not self._sprawdz_adres(adres):
             dziennik.blad(f"zrodlo=powiadomienia-push urzadzenie={nazwa} opis=adres subskrypcji spoza dozwolonych usług push")
             return "blad"
+        teraz = self._zegar()
+        with self._blokada_wstrzyman:
+            do, poprzednie = self._wstrzymane.get(subskrypcja["id"], (0.0, 0.0))
+        if do > teraz:
+            return "wstrzymane"
         try:
             naglowki = {
-                "Authorization": self.klucze.naglowek_autoryzacji(adres, self._temat_podpisu(), self._zegar()),
+                "Authorization": self.klucze.naglowek_autoryzacji(adres, self._temat_podpisu(), teraz),
                 "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": str(ttl_s), "Urgency": "high",
             }
-            status = self._transport(adres, naglowki, zaszyfruj(dane, _z_b64url(subskrypcja["p256dh"]), _z_b64url(subskrypcja["auth"])))
+            odpowiedz = self._transport(adres, naglowki, zaszyfruj(dane, _z_b64url(subskrypcja["p256dh"]), _z_b64url(subskrypcja["auth"])))
         except (OSError, http.client.HTTPException, ValueError) as blad:
             dziennik.blad_zrodla("powiadomienia-push", blad)
             return "blad"
+        status = int(odpowiedz)
         if 200 <= status < 300:
+            with self._blokada_wstrzyman:
+                self._wstrzymane.pop(subskrypcja["id"], None)
             self.profil.subskrypcja_dostarczona(subskrypcja["id"])
             return "ok"
         if status in STATUSY_WYGASLEJ_SUBSKRYPCJI:
             self.profil.usun_subskrypcje(subskrypcja["id"])
-            dziennik.info(f"zrodlo=powiadomienia-push urzadzenie={nazwa} opis=subskrypcja wygasla i zostala usunieta status={status}")
-            return "usunieto"
-        dziennik.blad(f"zrodlo=powiadomienia-push urzadzenie={nazwa} opis=usluga push odrzucila powiadomienie status={status}")
+            dziennik.blad(f"zrodlo=powiadomienia-push urzadzenie={nazwa} opis=subskrypcja wygasla i zostala usunieta; urzadzenie musi ja odnowic "
+                          f"(otwarcie panelu na tym urzadzeniu albo Profil › Wlacz powiadomienia) status={status}{self._opis_odpowiedzi(odpowiedz)}")
+            return ("usunieto", status)
+        if status in STATUSY_WSTRZYMANIA:
+            przerwa = czas_wstrzymania((getattr(odpowiedz, "naglowki", None) or {}).get("retry-after"), poprzednie or None, teraz)
+            with self._blokada_wstrzyman:
+                self._wstrzymane[subskrypcja["id"]] = (teraz + przerwa, przerwa)
+            dziennik.blad(f"zrodlo=powiadomienia-push urzadzenie={nazwa} opis=usluga push ogranicza wysylke, wstrzymano na {przerwa:.0f} s "
+                          f"status={status}{self._opis_odpowiedzi(odpowiedz)}")
+            return "blad"
+        dziennik.blad(f"zrodlo=powiadomienia-push urzadzenie={nazwa} opis=usluga push odrzucila powiadomienie status={status}{self._opis_odpowiedzi(odpowiedz)}")
         return "blad"

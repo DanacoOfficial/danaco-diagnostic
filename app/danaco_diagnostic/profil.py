@@ -15,6 +15,7 @@ from .pliki import zapisz_atomowo
 
 MAKS_URZADZEN = 20
 MAKS_SUBSKRYPCJI = 10
+MAKS_WYGASLYCH = 10
 MAKS_DLUGOSC_NAZWY = 60
 
 
@@ -34,6 +35,7 @@ class Profil:
         dane.setdefault("email", self.email_domyslny)
         dane.setdefault("urzadzenia", [])
         dane.setdefault("powiadomienia", [])
+        dane.setdefault("powiadomienia_wygasle", [])
         return dane
 
     def _zapisz(self, dane: dict[str, Any]) -> None:
@@ -102,6 +104,28 @@ class Profil:
                 dane["powiadomienia"] = [s for s in dane["powiadomienia"] if s["id"] != identyfikator]
                 self._zapisz(dane)
             return wpis
+
+    def wygasle(self) -> list[dict[str, Any]]:
+        """Subskrypcje, które usługa push uznała za wygasłe (404/410): identyfikator, nazwa urządzenia, kiedy i kod."""
+        return self.odczyt()["powiadomienia_wygasle"]
+
+    def zapisz_wygasle(self, wpisy: list[dict[str, Any]]) -> None:
+        """Dopisuje wygasłe subskrypcje (bez adresu i kluczy urządzenia); zostaje `MAKS_WYGASLYCH` najnowszych."""
+        with self._blokada:
+            dane = self._wczytaj()
+            nowe = [{k: w.get(k) for k in ("id", "nazwa", "kiedy", "status")} for w in wpisy]
+            identyfikatory = {w["id"] for w in nowe}
+            dane["powiadomienia_wygasle"] = ([w for w in dane["powiadomienia_wygasle"] if w.get("id") not in identyfikatory] + nowe)[-MAKS_WYGASLYCH:]
+            self._zapisz(dane)
+
+    def usun_wygasle(self, identyfikator: str, nazwa: str) -> None:
+        """Urządzenie odnowiło powiadomienia: znika z listy wygasłych (po identyfikatorze albo nazwie urządzenia)."""
+        with self._blokada:
+            dane = self._wczytaj()
+            zostaja = [w for w in dane["powiadomienia_wygasle"] if w.get("id") != identyfikator and w.get("nazwa") != nazwa]
+            if zostaja != dane["powiadomienia_wygasle"]:
+                dane["powiadomienia_wygasle"] = zostaja
+                self._zapisz(dane)
 
     def subskrypcja_dostarczona(self, identyfikator: str) -> None:
         with self._blokada:

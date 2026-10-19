@@ -15,6 +15,27 @@ import { zadanieJson } from "../../wspolne/komunikacja.js";
 
 /* ---------- Telefon i powiadomienia ---------- */
 const APLIKACJA = { zdarzenieInstalacji: null };
+// To urządzenie miało włączone powiadomienia: strona odnawia je sama, gdy przeglądarka zmieni albo zgubi subskrypcję
+// (Edge na Windows i Chrome robią to bez zdarzenia pushsubscriptionchange, a stary adres usługa push odrzuca kodem 410).
+const KLUCZ_URZADZENIA_Z_POWIADOMIENIAMI = "danaco-diagnostic-powiadomienia-na-urzadzeniu";
+const ODSTEP_ODNOWIENIA_MS = 10 * 60 * 1000;
+const ODNOWIENIE = { ostatnio: 0, trwa: false };
+
+function zapamietajUrzadzenie(wlaczone) {
+  try {
+    if (wlaczone) localStorage.setItem(KLUCZ_URZADZENIA_Z_POWIADOMIENIAMI, "1"); else localStorage.removeItem(KLUCZ_URZADZENIA_Z_POWIADOMIENIAMI);
+  } catch (_) {
+    // Bez pamięci przeglądarki odnowienie działa tylko wtedy, gdy przeglądarka nadal ma subskrypcję z kluczem tej usługi.
+  }
+}
+
+function urzadzenieMialoPowiadomienia() {
+  try {
+    return localStorage.getItem(KLUCZ_URZADZENIA_Z_POWIADOMIENIAMI) === "1";
+  } catch (_) {
+    return false;
+  }
+}
 
 export function skryptPowiadomienPrzegladarki() {
   return window.isSecureContext && "serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:");
@@ -96,15 +117,52 @@ export async function pobierzTelefon(sila) {
   if (app.trasa && app.trasa.widok === "profil") odswiezWidok();
 }
 
-async function utworzSubskrypcje(klucz) {
+async function utworzSubskrypcje(klucz, odrzuconyIdentyfikator) {
   const rejestracja = await navigator.serviceWorker.ready;
   const istniejaca = await rejestracja.pushManager.getSubscription();
   if (istniejaca) {
     const stary = istniejaca.options && istniejaca.options.applicationServerKey;
-    if (stary && buforDoB64(stary) === klucz) return istniejaca;
+    // Subskrypcji, którą usługa push już odrzuciła (410), nie wolno wysłać ponownie: przeglądarka musi utworzyć nową.
+    const odrzucona = odrzuconyIdentyfikator && await identyfikatorSubskrypcji(istniejaca.endpoint) === odrzuconyIdentyfikator;
+    if (stary && buforDoB64(stary) === klucz && !odrzucona) return istniejaca;
     await istniejaca.unsubscribe();
   }
   return rejestracja.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array(b64DoBufora(klucz)) });
+}
+
+/* Ciche odnowienie przy każdym otwarciu strony (najwyżej co 10 minut): gdy to urządzenie miało powiadomienia, przeglądarka nadal
+   ma na nie zgodę, a subskrypcji przeglądarki nie ma na liście usługi (zmieniona, zgubiona albo wygasła z kodem 410), strona
+   tworzy albo zgłasza ją od nowa — bez klikania. Zgoda „denied” albo brak zgody zostawiają decyzję właścicielowi. */
+export async function odnowPowiadomieniaPoCichu() {
+  if (ODNOWIENIE.trwa || !app.sesja || !app.adres || Date.now() - ODNOWIENIE.ostatnio < ODSTEP_ODNOWIENIA_MS) return;
+  if (!powiadomieniaWPrzegladarce() || Notification.permission !== "granted") return;
+  ODNOWIENIE.trwa = true;
+  ODNOWIENIE.ostatnio = Date.now();
+  try {
+    const r = await zadanieJson(app.adres, "/api/profil/powiadomienia", { limit: CZAS.limitStan });
+    const d = r.siec && r.dane && r.dane.ok === true ? r.dane : null;
+    if (!d || !d.dostepne || !d.klucz_publiczny) return;
+    const obecna = await subskrypcjaTegoUrzadzenia();
+    const identyfikator = obecna ? await identyfikatorSubskrypcji(obecna.endpoint) : null;
+    if (identyfikator && tablica(d.urzadzenia).some((u) => u.id === identyfikator)) { zapamietajUrzadzenie(true); return; }
+    const stary = obecna && obecna.options && obecna.options.applicationServerKey;
+    const zNaszymKluczem = Boolean(stary) && buforDoB64(stary) === d.klucz_publiczny;
+    if (!urzadzenieMialoPowiadomienia() && !zNaszymKluczem) return;
+    const odrzucona = identyfikator && tablica(d.wygasle).some((w) => w.id === identyfikator) ? identyfikator : null;
+    const subskrypcja = await utworzSubskrypcje(d.klucz_publiczny, odrzucona);
+    const zapis = await zadanieJson(app.adres, "/api/profil/powiadomienia/subskrypcja", {
+      metoda: "POST", cialo: { subskrypcja: subskrypcja.toJSON(), nazwa: nazwaUrzadzenia(), odnowienie: true }, limit: CZAS.limitAkcja,
+    });
+    if (zapis.siec && zapis.dane && zapis.dane.ok === true) {
+      zapamietajUrzadzenie(true);
+      app.telefon.dane = null;
+      if (app.trasa && app.trasa.widok === "profil") pobierzTelefon(true);
+    }
+  } catch (wyjatek) {
+    console.warn("odnowienie powiadomień", wyjatek);
+  } finally {
+    ODNOWIENIE.trwa = false;
+  }
 }
 
 export async function wlaczPowiadomienia() {
@@ -141,6 +199,7 @@ export async function wlaczPowiadomienia() {
     return;
   }
   await dzialanieProfilu("powiadomienia", "/api/profil/powiadomienia/subskrypcja", { subskrypcja: subskrypcja.toJSON(), nazwa: nazwaUrzadzenia() }, () => {
+    zapamietajUrzadzenie(true);
     pobierzTelefon(true);
     return "Powiadomienia włączone na tym urządzeniu.";
   });
@@ -149,6 +208,7 @@ export async function wlaczPowiadomienia() {
 async function wylaczPowiadomieniaTegoUrzadzenia() {
   const subskrypcja = await subskrypcjaTegoUrzadzenia();
   if (subskrypcja) await subskrypcja.unsubscribe();
+  zapamietajUrzadzenie(false);
   app.telefon.biezacy = null;
   odswiezWidok();
 }
@@ -219,6 +279,10 @@ export function blokTelefon() {
             h("span", { klasa: "przyciszone" }, " · włączone " + (dataGodzina(u.dodano) || "—") + (u.ostatnio ? " · ostatnie powiadomienie " + dataGodzina(u.ostatnio) : ""))),
           przyciskProfilu("push-" + u.id, "Usuń", () => usunPowiadomienia(u), { obrys: true, maly: true, opis: OPISY.przyciski.usunPowiadomienia }))))
         : h("p", { klucz: "telefon|bez-urzadzen" }, "Powiadomienia nie są włączone na żadnym urządzeniu."),
+      tablica(d.wygasle).length
+        ? komunikat("uwaga", "Wygasły powiadomienia na: " + tablica(d.wygasle).map((w) => "„" + w.nazwa + "” (" + (dataGodzina(w.kiedy) || "—") + ", kod " + w.status + ")").join(", ")
+          + ". Usługa przeglądarki odrzuciła subskrypcję. Otwórz tę stronę na tym urządzeniu: odnowi je sama, a jeśli nie, kliknij „Włącz powiadomienia na tym urządzeniu”.")
+        : null,
       !naIosWPrzegladarce && !powiadomieniaWPrzegladarce()
         ? h("p", { klucz: "telefon|brak-obslugi" }, "Tej przeglądarki nie da się użyć do powiadomień. Otwórz stronę pod adresem https w Chrome, Edge, Firefox albo Safari.")
         : null,

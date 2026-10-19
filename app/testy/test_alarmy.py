@@ -1,7 +1,7 @@
 import json
 import time
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from danaco_diagnostic import alarmy, historia_alarmow
 from danaco_diagnostic.kontekst import czas_trwania, iso, zakoncz_zdanie
@@ -111,15 +111,17 @@ class TestAlarmow(PrzypadekZKatalogiem):
         wynik = self.alarmy(stan)
         cele = {(a["obszar"], a["cel"]): a["poziom"] for a in wynik}
         self.assertEqual(cele[("usluga", "danaco-a.service")], "ostrzezenie")
-        self.assertEqual(cele[("usluga", "danaco-b.service")], "ostrzezenie")
+        # Pętla restartów (auto-restart) to przerwa w działaniu: alarm krytyczny, który idzie e-mailem i pushem.
+        self.assertEqual(cele[("usluga", "danaco-b.service")], "krytyczny")
         self.assertNotIn(("usluga", "danaco-e.service"), cele)
-        self.assertEqual(cele[("usluga", "danaco-f.service")], "ostrzezenie")
+        self.assertEqual(cele[("usluga", "danaco-f.service")], "krytyczny")
         self.assertIn("próbowała już 7 razy", next(a["tekst"] for a in wynik if a["cel"] == "danaco-f.service"))
         self.assertEqual(cele[("usluga", "danaco-c.service")], "ostrzezenie")
         self.assertNotIn(("usluga", "danaco-d.service"), cele)
         self.assertNotIn(("usluga", "danaco-g.service"), cele)
         self.assertNotIn(("usluga", "danaco-h.service"), cele)
         self.assertEqual({c for (o, c) in cele if o == "kontener"}, {"k1", "k2", "k4", "k6"})
+        self.assertEqual((cele[("kontener", "k1")], cele[("kontener", "k2")]), ("krytyczny", "ostrzezenie"))
         self.assertEqual(cele[("proces", 5)], "informacja")
         self.assertNotIn(("proces", 6), cele)
         self.assertEqual({cele[("proces", p)] for p in (7, 9)}, {"ostrzezenie"})
@@ -313,11 +315,55 @@ class TestAlarmow(PrzypadekZKatalogiem):
         self.assertEqual(
             [(a["poziom"], a["tekst"]) for a in wynik],
             [(
-                "informacja",
+                "ostrzezenie",
                 "W ostatniej dobie usługa danaco-b.service na chwilę przestała działać, ale system od razu uruchomił ją ponownie. "
                 "Jeśli to się powtarza, sprawdź jej dziennik.",
             )],
         )
+
+    def _wiersz_awarii(self, jednostka: str, wynik: str, kiedy: float) -> str:
+        return json.dumps({"MESSAGE": f"awaria: {jednostka} (wynik: {wynik}); stan: systemctl status {jednostka}",
+                           "__REALTIME_TIMESTAMP": str(int(kiedy * 1_000_000))})
+
+    def test_awaria_uslugi_z_dziennika_jest_krytyczna_przez_godzine_potem_ostrzezeniem(self) -> None:
+        """R-13/R-14: wpis danaco-notify o awarii usługi produkcyjnej to alarm krytyczny (e-mail i push z panelu), nie informacja."""
+        teraz = datetime(2026, 10, 19, 14, 0, tzinfo=timezone.utc)
+        wiersz = self._wiersz_awarii("e-kancelaria.service", "exit-code", teraz.timestamp() - 600)
+        poprzednia: dict = {}
+        k = self.kontekst(wykonawca=lambda argv, czas_s: (0, wiersz), teraz=teraz, poprzednia=poprzednia)
+        wynik = alarmy.zbierz(k, stan_zdrowy())
+        self.assertEqual([(a["id"], a["poziom"]) for a in wynik], [("powiadomienie:e-kancelaria.service:krytyczny", "krytyczny")])
+        pozniej = self.kontekst(wykonawca=lambda argv, czas_s: (0, wiersz), teraz=teraz + timedelta(hours=2), poprzednia=poprzednia)
+        self.assertEqual([a["poziom"] for a in alarmy.zbierz(pozniej, stan_zdrowy())], ["ostrzezenie"])
+
+    def test_jednostka_probna_drogi_powiadomien_to_tylko_informacja(self) -> None:
+        teraz = datetime(2026, 10, 19, 14, 0, tzinfo=timezone.utc)
+        wiersz = self._wiersz_awarii("danaco-proba-onfailure-server-1.service", "exit-code", teraz.timestamp() - 60)
+        wynik = alarmy.zbierz(self.kontekst(wykonawca=lambda argv, czas_s: (0, wiersz), teraz=teraz), stan_zdrowy())
+        self.assertEqual([a["poziom"] for a in wynik], ["informacja"])
+        self.assertIn("Próba powiadomień", wynik[0]["tekst"])
+
+    def test_petla_restartow_z_przyrostu_licznika_mimo_stanu_dziala(self) -> None:
+        """Pętla, w której usługa po starcie chwilę działa (danaco-mcp, 36 h), ma stały alarm krytyczny z przyrostu NRestarts."""
+        start = datetime(2026, 10, 19, 12, 0, tzinfo=timezone.utc)
+        poprzednia: dict = {}
+
+        def probka(minuty: int, restarty: int, stan: str = "dziala", pod_stan: str = "running") -> list[dict]:
+            s = stan_zdrowy()
+            s["uslugi"] = [{"jednostka": "danaco-mcp.service", "stan": stan, "pod_stan": pod_stan, "restarty": restarty}]
+            k = self.kontekst(teraz=start + timedelta(minutes=minuty), poprzednia=poprzednia, wykonawca=lambda argv, czas_s: (0, ""))
+            return [a for a in alarmy.zbierz(k, s) if a["obszar"] == "usluga"]
+
+        self.assertEqual(probka(0, 100), [])
+        self.assertEqual(probka(5, 103), [])
+        wynik = probka(10, 106)
+        self.assertEqual([(a["id"], a["poziom"]) for a in wynik], [("usluga:danaco-mcp.service:restarty:krytyczny", "krytyczny")])
+        self.assertIn("6 automatycznych restartów w ciągu ostatnich 10 min (razem 106)", wynik[0]["tekst"])
+        # Próbka trafiona w stanie auto-restart nie zmienia identyfikatora alarmu (inaczej alarm migałby i nie doczekał powiadomienia).
+        self.assertEqual([a["id"] for a in probka(12, 107, "uruchamia", "auto-restart")], ["usluga:danaco-mcp.service:restarty:krytyczny"])
+        self.assertEqual(probka(13, 0), [], "licznik wyzerowany ręcznym restartem: okno od nowa")
+        self.assertEqual(probka(14, 2), [])
+        self.assertEqual(probka(120, 4), [], "po godzinie bez przyrostu ponad próg alarm znika")
 
     def test_awaria_jednej_reguly_nie_gasi_pozostalych(self) -> None:
         stan = stan_zdrowy()

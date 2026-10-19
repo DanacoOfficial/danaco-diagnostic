@@ -27,6 +27,15 @@ MAKS_WIEK_POPRAWEK_BEZPIECZENSTWA_S = 3 * 86400
 MAKS_WIEK_OCZEKUJACEGO_RESTARTU_S = 7 * 86400
 MAX_POWIADOMIEN = 5
 ODSWIEZANIE_POWIADOMIEN_S = 300
+# Awaria usługi z dziennika danaco-notify jest alarmem krytycznym (powiadomienie e-mail i push z panelu) przez godzinę od ostatniego
+# wpisu; danaco-notify ponawia wpis najwyżej co godzinę, więc trwająca awaria zostaje krytyczna, a jednorazowa schodzi do ostrzeżenia.
+CZAS_KRYTYCZNEJ_AWARII_S = 3600
+# Jednostki próbne drogi powiadomień (systemd-run --unit=danaco-proba-…): tylko informacja, bez budzenia właściciela.
+PREFIKS_JEDNOSTKI_PROBNEJ = "danaco-proba-"
+# Pętla restartów widoczna z przyrostu licznika NRestarts: usługa, która po starcie chwilę działa, rzadko trafia w próbkę
+# w stanie auto-restart, ale licznik rośnie (tak było z danaco-mcp przez 36 h: 25 000 restartów).
+OKNO_RESTARTOW_S = 3600
+PROG_RESTARTOW_W_OKNIE = 5
 WZOR_POWIADOMIENIA = re.compile(r"awaria: (\S+) \(wynik: ([^)]*)\)")
 RADA_PAMIEC = "Zakończ zbędne procesy z listy Pamięć › Największe procesy albo nieużywane sesje Claude."
 RADA_PROCESOR = "Sprawdź Procesor › Najbardziej zajęte procesy. Jeśli to chwilowe zadanie, wystarczy poczekać."
@@ -94,6 +103,8 @@ class StanAlarmow:
         self.powiadomienia: list[dict[str, Any]] = []
         self.powiadomienia_pobrano = 0.0
         self.brak_sasiada_od: dict[str, float] = {}
+        # Jednostka → próbki (czas, NRestarts) z okna OKNO_RESTARTOW_S; nowa próbka tylko przy zmianie licznika.
+        self.restarty: dict[str, list[tuple[float, int]]] = {}
 
 
 def _lista(sekcja: Any) -> list[dict[str, Any]]:
@@ -236,14 +247,43 @@ class Zbieracz:
                     + " programu chcącego pracować (ostatnia minuta), więc część programów czeka w kolejce."
                 ), rada=RADA_PROCESOR)
 
+    def _petla_restartow(self, nazwa: str, restarty: Any, teraz: float) -> tuple[int, float] | None:
+        """(przyrost NRestarts, początek okna) dla usługi, której licznik restartów urósł o co najmniej PROG_RESTARTOW_W_OKNIE
+        w ostatnich OKNO_RESTARTOW_S; licznik mniejszy niż poprzednio (ręczny restart, przeładowanie) zaczyna okno od nowa."""
+        if not isinstance(restarty, int) or isinstance(restarty, bool):
+            return None
+        probki = [p for p in self.pamiec.restarty.get(nazwa, []) if teraz - p[0] <= OKNO_RESTARTOW_S]
+        if probki and restarty < probki[-1][1]:
+            probki = []
+        if not probki or probki[-1][1] != restarty:
+            probki.append((teraz, restarty))
+        self.pamiec.restarty[nazwa] = probki
+        przyrost = restarty - probki[0][1]
+        return (przyrost, probki[0][0]) if przyrost >= PROG_RESTARTOW_W_OKNIE else None
+
     def uslugi(self) -> None:
         z_zadan = zadania.uslugi_zadan(self.stan.get("zadania"))
+        teraz = self.k.teraz_unix()
+        widziane: set[str] = set()
         for usluga in _lista(self.stan.get("uslugi")):
             if usluga.get("dodatkowa"):
                 continue
             nazwa, stan = usluga["jednostka"], usluga["stan"]
             if nazwa in z_zadan:
                 continue  # awarię usługi uruchamianej przez timer opisuje alarm zadania (reguła `zadania`)
+            widziane.add(nazwa)
+            # Alarm z przyrostu licznika ma stały identyfikator przez całe okno, więc zastępuje alarm stanu auto-restart, który przy
+            # pętli miga między próbkami (raz „uruchamia”, raz „działa”) i przez to nie doczekałby się powiadomienia.
+            petla = self._petla_restartow(nazwa, usluga.get("restarty"), teraz)
+            if petla:
+                przyrost, od = petla
+                minuty = max(1, round((teraz - od) / 60))
+                self.dodaj(
+                    "krytyczny", "usluga", f"{nazwa}:restarty",
+                    f"Usługa {nazwa} restartuje się w kółko: {przyrost} automatycznych restartów w ciągu ostatnich {minuty} min "
+                    f"(razem {usluga.get('restarty')}). Po każdym starcie chwilę działa i znowu pada.", nazwa, iso(od),
+                    rada="Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Przyczynę pokaże dziennik usługi (jest na stronie usługi).",
+                )
             if stan == "awaria":
                 okresowa = bool(usluga.get("wyzwalacze")) or usluga.get("typ") == "oneshot"
                 rada = (
@@ -252,13 +292,14 @@ class Zbieracz:
                     "Uruchom usługę ponownie na jej stronie. Jeśli znów się zatrzyma, przyczynę pokaże dziennik usługi (jest na stronie usługi)."
                 )
                 self.dodaj("ostrzezenie", "usluga", nazwa, f"Usługa {nazwa} zatrzymała się z błędem. {usluga.get('uwaga') or ''}".strip(), nazwa, usluga.get("od"), rada=rada)
-            elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart":
+            elif stan == "uruchamia" and usluga.get("pod_stan") == "auto-restart" and not petla:
                 restarty = usluga.get("restarty")
                 if restarty is not None and restarty < MIN_RESTARTOW_DO_ALARMU:
                     continue
                 proby = f" (próbowała już {restarty} razy)" if restarty is not None else ""
+                # Pętla restartów to przerwa w działaniu usługi: alarm krytyczny, więc idzie e-mailem i na telefon.
                 self.dodaj(
-                    "ostrzezenie", "usluga", nazwa,
+                    "krytyczny", "usluga", nazwa,
                     f"Usługa {nazwa} nie może się uruchomić{proby}: każdy start kończy się błędem. Sprawdź jej dziennik.", nazwa,
                     rada="Ponowne uruchomienie nie pomoże, dopóki przyczyna nie zostanie usunięta. Przyczynę pokaże dziennik usługi (jest na stronie usługi).",
                 )
@@ -268,13 +309,15 @@ class Zbieracz:
                     f"Usługa {nazwa} powinna działać (uruchamia się razem z serwerem), ale jest zatrzymana. Uruchom ją ponownie albo sprawdź jej dziennik.",
                     nazwa, usluga.get("od"), rada="Uruchom ją ponownie na jej stronie.",
                 )
+        self.pamiec.restarty = {k: v for k, v in self.pamiec.restarty.items() if k in widziane}
 
     def kontenery(self) -> None:
         for kontener in _lista(self.stan.get("kontenery")):
             nazwa = kontener["nazwa"]
             if kontener["stan"] == "restartuje":
+                # Kontener w pętli restartów (produkcja nexus-one, nexus-mail, danaco-aio…) nie działa: alarm krytyczny.
                 self.dodaj(
-                    "ostrzezenie", "kontener", nazwa,
+                    "krytyczny", "kontener", nazwa,
                     f"Kontener {nazwa} raz po raz uruchamia się od nowa, bo jego program kończy pracę z błędem. Sprawdź dziennik kontenera.", nazwa,
                     rada="Przyczynę pokaże dziennik kontenera (polecenie jest na stronie kontenera).",
                 )
@@ -650,12 +693,23 @@ class Zbieracz:
                 except (ValueError, KeyError):
                     continue
             self.pamiec.powiadomienia = sorted(wpisy.values(), key=lambda w: w["od"], reverse=True)[:MAX_POWIADOMIEN]
+        teraz = self.k.teraz_unix()
         for wpis in self.pamiec.powiadomienia:
+            jednostka = wpis["jednostka"]
+            if jednostka.startswith(PREFIKS_JEDNOSTKI_PROBNEJ):
+                self.dodaj("informacja", "powiadomienie", jednostka,
+                           f"Próba powiadomień: jednostka próbna {jednostka} celowo zakończyła się błędem; wpis w dzienniku i e-mail "
+                           "poszły prawdziwą drogą OnFailure.", jednostka, wpis["od"])
+                continue
             rada = (
                 "Usługa działa ponownie. Jeśli to się powtarza, przyczynę pokaże dziennik usługi (jest na stronie usługi)."
                 if wpis["wynik"] == "success" else "Przyczynę pokaże dziennik usługi (jest na stronie usługi)."
             )
-            self.dodaj("informacja", "powiadomienie", wpis["jednostka"], _tekst_powiadomienia(wpis["jednostka"], wpis["wynik"]), wpis["jednostka"], wpis["od"], rada=rada)
+            # Awaria usługi produkcyjnej: krytyczny (e-mail i push z panelu) w pierwszej godzinie, potem ostrzeżenie do końca doby;
+            # usługa, którą system zdążył uruchomić ponownie (wynik success), od razu ostrzeżenie.
+            swieza = teraz - _czas(wpis["od"]) < CZAS_KRYTYCZNEJ_AWARII_S
+            poziom = "krytyczny" if wpis["wynik"] != "success" and swieza else "ostrzezenie"
+            self.dodaj(poziom, "powiadomienie", jednostka, _tekst_powiadomienia(jednostka, wpis["wynik"]), jednostka, wpis["od"], rada=rada)
 
     def zbierz(self) -> list[dict[str, Any]]:
         for regula in (self.dyski, self.pamiec_i_swap, self.procesor, self.uslugi, self.kontenery, self.procesy, self.maszyny, self.siec, self.kosz, self.kopie, self.strony, self.kontrole, self.danaco_config, self.zadania, self.aktualizacje, self.powiadomienia, self.zdrowie_dyskow):

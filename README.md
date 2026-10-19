@@ -1209,7 +1209,23 @@ w czasie wyciszenia, nie dał po restarcie usługi wiadomości „Wróciło do n
 treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
 12 h), żądanie HTTPS z serwera naprawczego do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
 odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i proxy). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
-dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).
+dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, odnowiono, usunięto, próba).
+Od 19.10.2026 (R-12): wygasła subskrypcja trafia na listę `powiadomienia_wygasle` profilu (nazwa, kiedy, kod; bez adresu), do
+dziennika jako błąd i e-mailem do właściciela z instrukcją odnowienia; strona pokazuje ją w „Telefon i powiadomienia”. Edge na
+Windows (WNS) i Chrome zmieniają adres subskrypcji bez zdarzenia `pushsubscriptionchange`, dlatego strona po zalogowaniu (cykl
+odświeżania, najwyżej co 10 min) porównuje subskrypcję przeglądarki z listą usługi i, gdy urządzenie miało powiadomienia i zgoda
+przeglądarki trwa, sama ją tworzy albo zgłasza od nowa (`odnowienie: true`; subskrypcji już odrzuconej kodem 410 nie wysyła
+ponownie). Odpowiedź 429 albo 503 wstrzymuje wysyłkę na to urządzenie na czas z `Retry-After` (bez niego 60 s, potem dwa razy
+dłużej, najwyżej godzinę); w tym czasie kanał push czeka, a alarm idzie po końcu wstrzymania. Odmowa trafia do dziennika z kodem,
+nagłówkami diagnostycznymi usługi push (`Retry-After`, `X-WNS-*`, `MS-CV`) i początkiem treści odpowiedzi.
+
+**Awarie usług** (R-13–R-15, 19.10.2026): wpis `awaria: <jednostka> (wynik: …)` z `danaco-notify` (cel `OnFailure=` wszystkich usług
+produkcyjnych obu serwerów, e-mail wysyła sam skrypt) jest alarmem krytycznym przez godzinę od ostatniego wpisu (e-mail i push
+z panelu), potem ostrzeżeniem do końca doby; wynik `success` (system zdążył uruchomić usługę) od razu ostrzeżeniem, jednostki
+próbne `danaco-proba-*` tylko informacją. Pętla restartów (stan auto-restart od 5 prób) jest alarmem krytycznym, a pętla, w
+której usługa po starcie chwilę działa, daje alarm krytyczny `usluga:<jednostka>:restarty` z przyrostu licznika NRestarts
+(co najmniej 5 w ciągu godziny; identyfikator stały przez całe okno, więc alarm nie miga między próbkami). Kontener w pętli
+restartów też jest alarmem krytycznym.
 
 **Serwer wyłączony**: pole `wylaczony` sąsiada w ustawieniach, `POST /api/serwery/wylacz {"nazwa","wylaczony"}` (przyciski
 „Oznacz jako wyłączony” i „Włącz kontrolę” na stronie serwera); wyłączony serwer nie jest odpytywany, nie daje alarmów ani

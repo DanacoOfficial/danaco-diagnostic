@@ -5,6 +5,7 @@ import os
 import threading
 import urllib.parse
 from typing import Any
+from unittest import mock
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -13,7 +14,8 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from danaco_diagnostic import powiadomienia_push as push
-from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush, adres_dozwolony, identyfikator_subskrypcji, wyslij_http, zaszyfruj
+from danaco_diagnostic.powiadomienia_push import (KluczeVapid, OdpowiedzPush, PowiadomieniaPush, adres_dozwolony, czas_wstrzymania,
+                                                  identyfikator_subskrypcji, wyslij_http, zaszyfruj)
 from danaco_diagnostic.profil import MAKS_SUBSKRYPCJI, Profil
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -325,6 +327,8 @@ class UslugaPushProbna(http.server.ThreadingHTTPServer):
         self.status = 201
         self.statusy_sciezek: dict[str, int] = {}
         self.cel_przekierowania: str | None = None
+        self.naglowki_odpowiedzi: dict[str, str] = {}
+        self.tresc_odpowiedzi = ""
 
     class Obsluga(http.server.BaseHTTPRequestHandler):
         def log_message(self, *_: Any) -> None:
@@ -336,8 +340,12 @@ class UslugaPushProbna(http.server.ThreadingHTTPServer):
             self.send_response(self.server.statusy_sciezek.get(self.path, self.server.status))
             if self.server.cel_przekierowania:
                 self.send_header("Location", self.server.cel_przekierowania)
-            self.send_header("Content-Length", "0")
+            for nazwa, wartosc in self.server.naglowki_odpowiedzi.items():
+                self.send_header(nazwa, wartosc)
+            tresc = self.server.tresc_odpowiedzi.encode("utf-8")
+            self.send_header("Content-Length", str(len(tresc)))
             self.end_headers()
+            self.wfile.write(tresc)
 
 
 class TestZUslugaPushNaLocalhost(PodstawaPush):
@@ -368,6 +376,19 @@ class TestZUslugaPushNaLocalhost(PodstawaPush):
         self.assertLessEqual(len(zadanie["cialo"]), 4096)
         sprawdz_naglowek_vapid(self, naglowki["authorization"], self.adres, self.klucze, "https://diagnostyka.example.pl", TERAZ)
         self.assertEqual(json.loads(self.urzadzenie.odszyfruj(zadanie["cialo"]))["tag"], "alarm-1")
+
+    def test_wyslij_http_zwraca_kod_z_naglowkami_diagnostycznymi_i_poczatkiem_tresci(self) -> None:
+        self.usluga.status = 429
+        self.usluga.naglowki_odpowiedzi = {"Retry-After": "30", "X-WNS-Status": "dropped", "X-Inne": "pomijane"}
+        self.usluga.tresc_odpowiedzi = "za duzo zadan"
+        odpowiedz = wyslij_http(self.adres, {}, b"tresc", adres_ip_dozwolony=lambda adres_ip: adres_ip == "127.0.0.1")
+        self.assertEqual(odpowiedz, 429)
+        self.assertEqual(odpowiedz.naglowki, {"retry-after": "30", "x-wns-status": "dropped"})
+        self.assertEqual(odpowiedz.tresc, "za duzo zadan")
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik"):
+            wynik = self.na_zywo.wyslij({"tytul": "t"}, ttl_s=60)
+        self.assertEqual(wynik["bledy"], ["Telefon"])
+        self.assertEqual(self.na_zywo.gotowe_urzadzenia(), [], "Retry-After z prawdziwej odpowiedzi wstrzymał urządzenie")
 
     def test_odpowiedzi_404_410_usuwaja_subskrypcje(self) -> None:
         for status in (404, 410):
@@ -400,3 +421,107 @@ class TestZUslugaPushNaLocalhost(PodstawaPush):
         for adres_ip in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "::1", "fd00::1", "100.64.0.1"):
             self.assertFalse(push.adres_ip_publiczny(adres_ip), adres_ip)
         self.assertTrue(push.adres_ip_publiczny("142.250.74.106"))
+
+
+class TestWstrzymaniaPoOdmowie(PodstawaPush):
+    """R-12: 429/503 wstrzymują wysyłkę na urządzenie (Retry-After albo 60 s, potem dłużej), zamiast ponawiać przy każdym odświeżeniu."""
+
+    def test_czas_wstrzymania_z_naglowka_i_domyslny(self) -> None:
+        self.assertEqual(czas_wstrzymania("120", None, TERAZ), 120)
+        self.assertEqual(czas_wstrzymania("999999", None, TERAZ), push.MAKS_WSTRZYMANIE_S)
+        self.assertEqual(czas_wstrzymania("Wed, 21 Oct 2026 07:28:00 GMT", None, 1_792_567_620.0), 60)
+        self.assertEqual(czas_wstrzymania(None, None, TERAZ), push.WSTRZYMANIE_DOMYSLNE_S)
+        self.assertEqual(czas_wstrzymania(None, 60, TERAZ), 120)
+        self.assertEqual(czas_wstrzymania("zepsute", 3000, TERAZ), push.MAKS_WSTRZYMANIE_S)
+
+    def test_429_z_retry_after_wstrzymuje_urzadzenie_bez_zadan_do_konca_wstrzymania(self) -> None:
+        self.dodaj(ADRES_FCM, "Telefon")
+        self.dodaj(ADRES_MOZILLA, "Komputer")
+        self.statusy = {ADRES_FCM: OdpowiedzPush(429, {"retry-after": "120"})}
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik") as dziennik:
+            wynik = self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.assertEqual((wynik["wyslano"], wynik["bledy"]), (1, ["Telefon"]))
+        self.assertIn("wstrzymano na 120 s status=429 retry-after=120", dziennik.blad.call_args.args[0])
+        self.assertEqual([s["nazwa"] for s in self.push.gotowe_urzadzenia()], ["Komputer"])
+        self.wyslane.clear()
+        self.statusy = {}
+        self.zegar.przesun(119)
+        wynik = self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.assertEqual(([a for a, _, _ in self.wyslane], wynik["bledy"]), ([ADRES_MOZILLA], ["Telefon"]), "telefon wstrzymany, bez żądania")
+        self.zegar.przesun(2)
+        self.wyslane.clear()
+        self.assertEqual(self.push.wyslij({"tytul": "t"}, ttl_s=60)["wyslano"], 2)
+        self.assertEqual(len(self.push.gotowe_urzadzenia()), 2)
+
+    def test_kolejne_odmowy_bez_retry_after_wydluzaja_wstrzymanie(self) -> None:
+        self.dodaj(ADRES_FCM, "Telefon")
+        self.statusy = {ADRES_FCM: 503}
+        self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.zegar.przesun(61)
+        self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.zegar.przesun(119)
+        self.assertEqual(self.push.gotowe_urzadzenia(), [], "drugie wstrzymanie trwa 120 s")
+        self.zegar.przesun(2)
+        self.assertEqual(len(self.push.gotowe_urzadzenia()), 1)
+
+    def test_odmowa_wns_trafia_do_dziennika_z_naglowkami_diagnostycznymi(self) -> None:
+        self.dodaj(ADRES_FCM, "Edge")
+        self.statusy = {ADRES_FCM: OdpowiedzPush(406, {"x-wns-status": "dropped", "x-wns-error-description": "Throttle limit"}, "  limit  ")}
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik") as dziennik:
+            self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.assertIn("status=406 x-wns-status=dropped x-wns-error-description=Throttle limit tresc=limit", dziennik.blad.call_args.args[0])
+
+
+class TestWygaslychSubskrypcji(PodstawaPush):
+    """R-12: wygasła subskrypcja (404/410) nie znika po cichu: lista wygasłych w profilu, wywołanie usługi (e-mail), odnowienie ze strony."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.zgloszenia: list[tuple[list[dict[str, Any]], int]] = []
+        self.push = PowiadomieniaPush(self.profil, self.klucze, lambda: "https://diagnostyka.example.pl", transport=self.transport, zegar=self.zegar,
+                                      po_wygasnieciu=lambda wygasle, zostalo: self.zgloszenia.append((wygasle, zostalo)))
+        self.push.przygotuj()
+
+    def test_410_zapisuje_wygasla_bez_adresu_i_zglasza_raz(self) -> None:
+        adres = "https://wns2-db5p.notify.windows.com/w/?token=tajny"
+        self.dodaj(adres, "Komputer z Windows")
+        self.statusy = {adres: 410}
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik") as dziennik:
+            wynik = self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.assertEqual((wynik["wyslano"], wynik["usunieto"], wynik["bledy"]), (0, 1, []))
+        self.assertIn("musi ja odnowic", dziennik.blad.call_args.args[0])
+        self.assertEqual(self.profil.subskrypcje(), [])
+        widok = self.push.widok()
+        self.assertEqual([(w["nazwa"], w["status"]) for w in widok["wygasle"]], [("Komputer z Windows", 410)])
+        self.assertNotIn("token=tajny", json.dumps(widok))
+        self.assertEqual(len(self.zgloszenia), 1)
+        wygasle, zostalo = self.zgloszenia[0]
+        self.assertEqual(([w["nazwa"] for w in wygasle], zostalo), (["Komputer z Windows"], 0))
+
+    def test_odnowienie_ze_strony_zdejmuje_urzadzenie_z_listy_wygaslych(self) -> None:
+        self.dodaj(ADRES_FCM, "Komputer z Windows")
+        self.statusy = {ADRES_FCM: 410}
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik"):
+            self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        nowe = UrzadzenieProbne("https://wns2-db5p.notify.windows.com/w/?token=nowy")
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik") as dziennik:
+            self.push.zapisz_subskrypcje({"subskrypcja": nowe.subskrypcja(), "nazwa": "Komputer z Windows", "odnowienie": True}, "127.0.0.1")
+        self.assertEqual(dziennik.akcja.call_args.kwargs["wynik"], "odnowiono")
+        self.assertEqual(self.push.widok()["wygasle"], [])
+        self.assertEqual([s["nazwa"] for s in self.profil.subskrypcje()], ["Komputer z Windows"])
+
+    def test_blad_zgloszenia_nie_przerywa_wysylki(self) -> None:
+        def zly(_wygasle, _zostalo):
+            raise RuntimeError("poczta padła")
+        self.push = PowiadomieniaPush(self.profil, self.klucze, lambda: None, transport=self.transport, zegar=self.zegar, po_wygasnieciu=zly)
+        self.push.przygotuj()
+        self.dodaj(ADRES_FCM, "Telefon")
+        self.dodaj(ADRES_MOZILLA, "Komputer")
+        self.statusy = {ADRES_FCM: 404}
+        with mock.patch("danaco_diagnostic.powiadomienia_push.dziennik"):
+            wynik = self.push.wyslij({"tytul": "t"}, ttl_s=60)
+        self.assertEqual((wynik["wyslano"], wynik["usunieto"]), (1, 1))
+
+    def test_lista_wygaslych_ma_najwyzej_dziesiec_wpisow(self) -> None:
+        self.profil.zapisz_wygasle([{"id": f"id{i}", "nazwa": f"U{i}", "kiedy": None, "status": 410} for i in range(15)])
+        self.assertEqual([w["nazwa"] for w in self.profil.wygasle()], [f"U{i}" for i in range(5, 15)])
