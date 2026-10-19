@@ -3988,7 +3988,8 @@ async function scenariuszOdwiedzin(przegladarka) {
   await strona.locator("#odw-od").waitFor({ timeout: 4000 });
   await strona.locator("#odw-od").fill("2026-09-01");
   await strona.locator("#odw-do").fill("2026-09-30");
-  await czekajNaPytanie(strona, "od=2026-09-01");
+  // Zapytanie z oboma końcami zakresu, nie pierwsze z `od=`: pod obciążeniem zmiany obu pól wychodzą dwoma zapytaniami.
+  await czekajNaPytanie(strona, "do=2026-09-30");
   wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await ostatniePytanie("przeglad?")) && /do=2026-09-30/.test(await ostatniePytanie("przeglad?")));
   await strona.getByRole("button", { name: "Dziś", exact: true }).click();
   await czekajNaPytanie(strona, "okres=dzis");
