@@ -35,7 +35,7 @@ Prymitywy ścieżek (`Katalog`, `otworz_katalog`, obiekty krytyczne, zapis obok,
 | `punkty_kopii.py` | punkty przywracania Veeam: montowanie tylko do odczytu, przywracanie pliku lub katalogu, porównanie (warstwa 4) | administrator | tak |
 | `katalog_terminala.py` | sprawdzenie katalogu startowego terminala (operacja `katalog-terminala`, tylko odczyt) (warstwa 4) | administrator | tak |
 | `historia_sciezki.py` | historia zmian jednej ścieżki z dziennika akcji (wpisy `pliki-*` i `kosz-*`) (warstwa 4) | administrator | tak |
-| `serwerow.py` | wykonanie operacji na serwerze: lokalnie przez `systemd-run`, zdalnie przez SSH — przenosi W04 z `pliki_serwerow.py` (warstwa 4) | administrator | tak |
+| `serwerow.py` | adapter plików nad sąsiadami: operacje `pliki` na tym serwerze (`systemd-run`) i przez SSH, pobrania, wysyłanie strumieniem, jednorazowe tokeny pobrań; wspólna część przejdzie do `serwery/zdalne.py` w fali 2 (W17) (warstwa 4) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta: moduły nie piszą własnych plików danych. Kosz zapisuje nakładka rm serwera i czyści zadanie zaplanowane serwera;

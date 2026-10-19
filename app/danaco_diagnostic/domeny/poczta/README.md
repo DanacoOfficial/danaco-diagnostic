@@ -7,7 +7,8 @@ on nasłuchuje (pętla zwrotna), uruchamiane poleceniem `danaco-diagnostic poczt
 
 ## Kto korzysta
 - `danaco_diagnostic/__main__.py` — podpolecenie `poczta` (`zarzadzanie.main`, `stalwart.KlientStalwart`).
-- `danaco_diagnostic/poczta_serwerow.py` (docelowo `domeny/poczta/serwerow.py`) — zlecanie operacji serwerowi pocztowemu i klient Cloudflare.
+- `serwerow.py` tej domeny (`PocztaSerwerow`; dawna ścieżka `danaco_diagnostic/poczta_serwerow.py` to alias zgodności) — zlecanie operacji serwerowi
+  pocztowemu i klient Cloudflare; tworzy go `usluga.py` (`usluga.zarzadzanie_poczta`).
 - `danaco_diagnostic/serwer.py` — trasy `/api/poczta/*` (przez `usluga.zarzadzanie_poczta`).
 - Komponent `szablon/komponenty/poczta/` czyta wyniki (pola `email`, `routing`, `catch_all`, `konto_id` są kontraktem pól JSON).
 - Dawne ścieżki `danaco_diagnostic/{stalwart,zarzadzanie_poczta,cloudflare_poczta}.py` to aliasy zgodności (etap 1 migracji), usuwane w fali 3.
@@ -19,7 +20,7 @@ on nasłuchuje (pętla zwrotna), uruchamiane poleceniem `danaco-diagnostic poczt
 | `stalwart.py` | klient API Stalwart 0.16: JMAP (`x:Domain`, `x:Account`, `Email`, `Mailbox`), pobieranie załączników; `TransportStalwart` do podstawienia w testach (warstwa 4) | program (repozytorium) | tak |
 | `zarzadzanie.py` | operacje zarządzania pocztą (`OPERACJE`, `OPERACJE_ZMIENIAJACE`), walidacja parametrów, `main` podpolecenia `poczta` (warstwa 4) | program (repozytorium) | tak |
 | `cloudflare.py` | przekazywanie poczty w Cloudflare: przegląd stref we wspólnej puli wątków, reguły, adresy; `TransportCloudflare` (warstwa 4) | program (repozytorium) | tak |
-| `serwerow.py` | wykonanie poleceń poczty na sąsiedzie (W04) | program (repozytorium) | tak |
+| `serwerow.py` | adapter poczty nad sąsiadami: operacje `poczta` na serwerze pocztowym (droga odziedziczona po `pliki/serwerow.py`) i przekazywanie w Cloudflare (warstwa 4) | program (repozytorium) | tak |
 | `README.md` | ten opis | administrator | tak |
 
 ## Sprzątanie
