@@ -24,9 +24,10 @@ MAKSYMALNIE_PAR_ZAMIERZONYCH = 14
 # Wzorzec „tylko dla czytnika” (`clip-path: inset(50%)`) poza `.tylko-czytnik`: tekst plakietki stanu połączenia znika wizualnie tylko w zakresie szerokości
 # nagłówka (zapytanie o kontener), więc nie może dostać klasy bezwarunkowej.
 WYJATKI_WZORCA_TYLKO_CZYTNIK = frozenset({"komponenty/stan-polaczenia/stan-polaczenia.css"})
-# Powtórzenia, które zostały w arkuszach spoza pakietu W16 (komponenty Danaco Config, pliki, asystent): liczba ma tylko maleć.
-MAKSYMALNIE_POWTORZONYCH_OBRYSOW_FOKUSU = 30
-MAKSYMALNIE_ETYKIET_Z_LITERALEM_ROZMIARU = 12
+# Powtórzenia, które zostały po scaleniu fali 2: dwa obrysy fokusu w `dostepy.css` są uzasadnione (obrys na torze przełącznika i na opakowaniu segmentu,
+# a nie na elemencie z fokusem); literału rozmiaru etykiety nie ma już nigdzie. Liczba ma tylko maleć.
+MAKSYMALNIE_POWTORZONYCH_OBRYSOW_FOKUSU = 2
+MAKSYMALNIE_ETYKIET_Z_LITERALEM_ROZMIARU = 0
 WZOR_OBRYSU_FOKUSU = re.compile(r"outline:\s*2px solid var\(--fokus\)")
 WZOR_ETYKIETY_Z_LITERALEM = re.compile(r"font:\s*600\s+0\.6875rem")
 

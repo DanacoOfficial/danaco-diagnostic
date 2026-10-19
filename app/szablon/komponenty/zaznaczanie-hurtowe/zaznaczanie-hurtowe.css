@@ -14,7 +14,7 @@
     padding: 2px 0; border: 0; background: none; color: var(--niebieski-tekst); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
   }
   .zaznaczanie-hurtowe-link:disabled { color: var(--tekst-3); text-decoration: none; cursor: default; }
-  .zaznaczanie-hurtowe-link:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .zaznaczanie-hurtowe-link:focus-visible { outline-offset: 2px; }
   .zaznaczanie-hurtowe-akcje { display: inline-flex; flex-wrap: wrap; gap: var(--odstep-2); margin-left: auto; }
   .zaznaczanie-hurtowe-pole { width: 18px; height: 18px; margin: 0; accent-color: var(--granat); cursor: pointer; vertical-align: middle; }
   .zaznaczanie-hurtowe-pole:disabled { cursor: not-allowed; opacity: 0.45; }

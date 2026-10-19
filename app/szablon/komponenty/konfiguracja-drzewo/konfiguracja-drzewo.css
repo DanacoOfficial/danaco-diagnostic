@@ -18,7 +18,7 @@
   }
   .konfiguracja-drzewo-katalog { font-weight: 600; }
   .konfiguracja-drzewo-wiersz:hover { background: var(--powierzchnia-2); }
-  .konfiguracja-drzewo-wiersz:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .konfiguracja-drzewo-wiersz:focus-visible { outline-offset: -2px; }
   .konfiguracja-drzewo-plik[aria-current="page"] { background: var(--info-tlo); color: var(--info); font-weight: 600; }
   .konfiguracja-drzewo-wiersz svg { width: 14px; height: 14px; flex: none; color: var(--tekst-2); }
   .konfiguracja-drzewo-szewron { transform: rotate(-90deg); transition: transform var(--czas-krotki) var(--ruch-standard); }

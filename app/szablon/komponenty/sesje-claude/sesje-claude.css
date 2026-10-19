@@ -13,7 +13,7 @@
     max-height: 32rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow);
     background: var(--powierzchnia-chlodna); color: var(--tekst-silny); font: 0.875rem/1.5 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  .sesje-claude-opis:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .sesje-claude-opis:focus-visible { outline-offset: 2px; }
   .sesje-claude-polecenie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
   .sesje-claude-polecenie code {
     flex: 1 1 16rem; min-width: 0; padding: 6px 10px; border: 1px solid var(--linia); border-radius: var(--promien-pola);

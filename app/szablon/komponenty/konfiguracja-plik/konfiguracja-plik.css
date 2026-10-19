@@ -7,7 +7,7 @@
     color: var(--tekst-2); font: 600 0.9375rem/1.2 var(--kroj-tresci); text-decoration: none;
   }
   .konfiguracja-plik-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
-  .konfiguracja-plik-karta:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .konfiguracja-plik-karta:focus-visible { outline-offset: -2px; }
   .konfiguracja-plik-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
   .konfiguracja-plik-tresc-karty { display: grid; gap: 12px; min-width: 0; padding-top: 4px; --przycisk-wyrownanie: start; }
   .konfiguracja-plik-ryzyka { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--tekst); overflow-wrap: anywhere; }
@@ -15,7 +15,7 @@
     max-height: 42rem; margin: 0; padding: 14px 16px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
     color: var(--tekst-silny); font: 0.8125rem/1.6 var(--kroj-mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  .konfiguracja-plik-tresc:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .konfiguracja-plik-tresc:focus-visible { outline-offset: 2px; }
   @media (forced-colors: active) {
     .konfiguracja-plik-karta[aria-current="page"] { border-bottom-color: Highlight; }
     .konfiguracja-plik-tresc { border-color: CanvasText; }

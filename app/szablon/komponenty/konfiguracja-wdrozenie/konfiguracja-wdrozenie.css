@@ -4,7 +4,7 @@
   .konfiguracja-wdrozenie-nazwa { margin: 0; color: var(--naglowek); font: 500 1.0625rem/1.3 var(--kroj-naglowka); overflow-wrap: anywhere; }
   .konfiguracja-wdrozenie-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .konfiguracja-wdrozenie-zestaw { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--linia); }
-  .konfiguracja-wdrozenie-zestaw legend { padding: 0 6px; color: var(--tekst-silny); font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; }
+  .konfiguracja-wdrozenie-zestaw legend { padding: 0 6px; color: var(--tekst-silny); font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; }
   .konfiguracja-wdrozenie-opcje { display: grid; gap: 2px; }
   .konfiguracja-wdrozenie-opcja { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 0.9375rem; overflow-wrap: anywhere; }
   .konfiguracja-wdrozenie-opcja input { width: 18px; height: 18px; flex: none; accent-color: var(--przycisk-tlo); }
@@ -16,7 +16,7 @@
     max-height: 18rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
     color: var(--tekst-silny); font: 0.8125rem/1.5 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  .konfiguracja-wdrozenie-wyjscie:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .konfiguracja-wdrozenie-wyjscie:focus-visible { outline-offset: 2px; }
   @media (forced-colors: active) {
     .konfiguracja-wdrozenie-katalog, .konfiguracja-wdrozenie-pytanie, .konfiguracja-wdrozenie-zestaw { border-color: CanvasText; }
   }
