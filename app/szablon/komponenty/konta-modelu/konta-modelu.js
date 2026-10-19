@@ -10,6 +10,7 @@ import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zaso
 import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
@@ -33,6 +34,9 @@ const stanEtykiety = { podglad: null, trwa: false, blad: null, wygasaO: 0, autor
 const WZOR_ETYKIETY = /^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,80}\.[A-Za-z]{2,24})$/;
 const WZOR_KODU_LOGOWANIA = /^[A-Za-z0-9_~.-]{10,512}(?:#[A-Za-z0-9_-]{16,128})?$/;
 const stanRegulKont = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+
+/* Niezapisane reguły kont, wklejony klucz, kod logowania i etykieta konta wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => (!!stanRegulKont.poczatek && Object.keys(zmienioneReguly()).length > 0) || (!!nowyToken.konto && (nowyToken.wartosc.trim() !== "" || nowyToken.kod.trim() !== "" || nowyToken.etykieta.trim() !== nowyToken.etykietaBazowa)) || (!!nowyToken.przebieg && Date.now() < nowyToken.wygasaO));
 
 function kontaModeluPolaczony() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;

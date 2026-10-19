@@ -7,6 +7,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 
@@ -23,6 +24,9 @@ function pustyEdytor() {
 }
 
 const stanInstrukcji = { zakladka: "miejsce", miejsce: "", blok: "", e: pustyEdytor(), b: pustyEdytor() };
+
+/* Niezapisana instrukcja miejsca albo blok wspólny wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => [stanInstrukcji.e, stanInstrukcji.b].some((edytor) => !!edytor.poczatek && Object.keys(zmienioneInstrukcji(edytor)).length > 0));
 
 function zmianaInstrukcji(e) {
   e.podglad = null;

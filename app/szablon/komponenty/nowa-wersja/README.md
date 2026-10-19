@@ -5,8 +5,10 @@ Wykrywanie nowej wersji programu i przeładowanie strony.
 
 ## Kto korzysta
 <!-- generowane: importujace -->
-- Moduły importujące: `wspolne/komunikacja.js`, `wspolne/pakiet-na-zadanie.js`, `wspolne/uruchomienie.js`, `komponenty/pasek-wierzch`,
-  `komponenty/telefon`.
+- Moduły importujące: `wspolne/komunikacja.js`, `wspolne/pakiet-na-zadanie.js`, `wspolne/uruchomienie.js`, `komponenty/config-code-cli`,
+  `komponenty/config-edycja`, `komponenty/config-instrukcja`, `komponenty/config-mcp`, `komponenty/config-nowe-miejsce`,
+  `komponenty/config-podagenci`, `komponenty/config-polityka`, `komponenty/config-zmienne-danaco`, `komponenty/dostepy`, `komponenty/hooki`,
+  `komponenty/konfiguracja-edycja`, `komponenty/konta-modelu`, `komponenty/pasek-wierzch`, `komponenty/telefon`, `komponenty/zlecenia`.
 <!-- koniec -->
 <!-- generowane: interfejs -->
 - Publiczny interfejs (eksporty):
@@ -17,6 +19,8 @@ Wykrywanie nowej wersji programu i przeładowanie strony.
   - `async sprawdzWersjeProgramu(poPowrocie)` — Wersję programu porównuje z tą, którą zwraca usługa ze strony, z której pochodzi ta strona (lekka trasa /api/zdrowie).
   - `przygotujSprawdzanieWersji()`
 <!-- koniec -->
+- Blokady przeładowania: komponent z formularzem rejestruje przez `zarejestrujBlokadePrzeladowania(fn)` funkcję zwracającą prawdę, gdy ma niezapisane zmiany; samoczynne przeładowanie na nową wersję programu czeka wtedy, aż zmiany zostaną zapisane albo odrzucone, a próba przeładowania powtarza się co 5 s. Rejestrują się tak formularze Danaco Config (`config-edycja`, `config-code-cli`, `config-instrukcja`, `config-mcp`, `config-polityka`, `config-podagenci`, `config-zmienne-danaco`, `config-nowe-miejsce`, `hooki`), repozytorium konfiguracji (`konfiguracja-edycja`) oraz ekrany `dostepy`, `konta-modelu` i `zlecenia`. Komponent z pakietu na żądanie rejestruje się przy wczytaniu modułu; komponent z programu głównego
+  (`konfiguracja-edycja`) dopiero przy pierwszym użyciu stanu formularza, bo jego moduł leży w cyklu importów z `nowa-wersja.js` i rejestr jeszcze nie istnieje, gdy moduł się wykonuje (pilnuje tego `testy/jednostkowe/interfejs/test_blokady_przeladowania.py`).
 - Punkty styku: klasy z przedrostkiem `nowa-wersja-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

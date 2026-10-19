@@ -13,6 +13,7 @@ import { KOMUNIKATY_BLEDOW, bladZOdpowiedzi, otworzOknoAkcji } from "../okno-nap
 import { plakietka } from "../plakietka/plakietka.js";
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { wylogujLokalnie } from "../logowanie/logowanie.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 
 /* ---------- Centrum zleceń: widok i sterowanie zespołem agentów w tle (agenci, zlecenia, sprawy). Strona nie ma własnego stanu zlecenia. ---------- */
 /* Moduły strony są sklejane w jeden skrypt, więc nazwy najwyższego poziomu muszą być unikalne w całej stronie (stąd przyrostki „Zlec”). */
@@ -24,6 +25,9 @@ const POZIOMY_ZLECEN = { pracuje: "ok", wstrzymane: "info", czeka: "uwaga", zako
 const POZIOMY_AGENTOW = { uruchamianie: "ok", pracuje: "ok", wstrzymany: "info", gotowy: "uwaga", zakonczony: "neutralna", blad: "krytyczne", zatrzymany: "neutralna" };
 const PUSTY_FORMULARZ_ZLECENIA = { cel: "", role: ["wykonawca"], wysilek: "medium", budzet: "15", minuty: "120", tury: "", brakPostepu: "5", zakres: "", osobnaKopia: true };
 const stanZlecen = { dane: null, blad: null, trwa: false, pobrano: 0, karta: "zlecenia", wybrane: null, agent: null, tekst: "", slad: { agent: null, zdarzenia: [], przesuniecie: 0, blad: null, trwa: false }, formularz: Object.assign({}, PUSTY_FORMULARZ_ZLECENIA), pokazSprawe: null, polecenia: null, czasomierz: null };
+
+/* Wpisany cel nowego zlecenia i niewysłana wiadomość do agenta wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => JSON.stringify(stanZlecen.formularz) !== JSON.stringify(PUSTY_FORMULARZ_ZLECENIA) || stanZlecen.tekst.trim() !== "");
 
 /* Czy na tym serwerze działa zespół agentów w tle. Pole `silnik` odpowiedzi `/api/orders/list` to kontrakt z zapleczem (zadłużenie §8). */
 function zespolDziala(d) {

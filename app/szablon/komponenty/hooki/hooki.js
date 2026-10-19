@@ -16,6 +16,7 @@ import {
 } from "../../wspolne/hooki-dane.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { widokRoznic } from "../roznice/roznice.js";
@@ -32,6 +33,9 @@ const stanRegul = {
   proba24: { trwa: false, wynik: null, blad: null },
   zainstalowane: { serwer: null, miejsce: "" },
 };
+
+/* Niezapisana reguła hooka wstrzymuje samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => stanRegul.zmienione);
 
 function regulyKopiuj(x) {
   return JSON.parse(JSON.stringify(x));

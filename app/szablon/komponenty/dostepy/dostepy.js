@@ -9,6 +9,7 @@ import { pokazWartosc } from "../../wspolne/config-model.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
@@ -33,6 +34,9 @@ const stanDostepow = {
   // Rozwinięte sekcje zostają rozwinięte po przerysowaniu (każda zmiana pola przerysowuje widok).
   otwarte: new Set(),
 };
+
+/* Niezapisane zmiany dostępów wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => !!stanDostepow.poczatek && dostepyLiczbaZmian() > 0);
 
 function dostepyOtwarte(klucz, domyslnie) {
   return { open: stanDostepow.otwarte.has(klucz) || (domyslnie && !stanDostepow.otwarte.has("-" + klucz)) ? true : null,
