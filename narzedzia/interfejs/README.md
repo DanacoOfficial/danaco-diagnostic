@@ -32,4 +32,5 @@ i `test_przenies_komponent.py` oraz `testy/architektura/test_importy_interfejsu.
 Kopia pól `arkusze` i `moduly` leży w `app/testy/kontraktowe/kontrakt/kaskada.json`: zmiana kolejności wymaga zmiany obu plików w jednym commicie.
 
 ## Sprzątanie
-Narzędzie zapisuje wyłącznie `app/szablon/index.html` (po świadomym uruchomieniu bez `--sprawdz`).
+Nic nie przyrasta. `generuj_index.py` zapisuje wyłącznie `app/szablon/index.html` (po świadomym uruchomieniu bez `--sprawdz`), `readme_komponentow.py` — tylko bloki między znacznikami w README komponentów
+i wykaz grup w `app/szablon/komponenty/README.md`, a `przenies_komponent.py` — pliki z wybranego zakresu (`--zakres`), po sprawdzeniu zakresu przed pierwszym przeniesieniem.

@@ -367,7 +367,17 @@ class TestREADMEWRepozytorium(unittest.TestCase):
                 w_katalogu = {p.name for p in komponent.katalog.iterdir() if p.is_file()}
                 self.assertEqual(sorted(w_readme), sorted(w_katalogu))
 
-    def test_wspolne_importy_do_komponentow_nie_wystepuja_w_modulach_podstawy_wspolnej(self) -> None:
+    def test_wykaz_w_readme_katalogow_interfejsu_rowna_sie_ich_zawartosci(self) -> None:
+        """Wykaz plików w README katalogu modułów wspólnych, testów interfejsu i narzędzi interfejsu zawiera każdy plik katalogu i tylko je (A09-07)."""
+        for katalog in (KATALOG_SZABLONU / "wspolne", KORZEN_REPOZYTORIUM / "app" / "testy" / "jednostkowe" / "interfejs", KORZEN_REPOZYTORIUM / "narzedzia" / "interfejs"):
+            with self.subTest(katalog=katalog.relative_to(KORZEN_REPOZYTORIUM).as_posix()):
+                wykaz = g.sekcja((katalog / "README.md").read_text(encoding="utf-8"), "Wykaz") or ""
+                w_readme = set(re.findall(r"^\| `([^`|]+)` \|", wykaz, re.MULTILINE))
+                w_katalogu = {p.name for p in katalog.iterdir() if p.is_file()}
+                self.assertEqual(sorted(w_readme), sorted(w_katalogu))
+
+    def test_graf_importow_obejmuje_caly_szablon_a_nie_pusty_wynik(self) -> None:
+        """Zabezpiecza przed pustym grafem (np. po zmianie wzorca importów), przy którym bloki i zapadka importów byłyby puste, a testy zielone."""
         katalogi = g.katalogi_komponentow(KATALOG_SZABLONU, self.rozwiazany)
         graf = g.zbuduj_graf(KATALOG_SZABLONU)
         self.assertGreater(len(graf.importy), 100)

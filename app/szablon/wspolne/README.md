@@ -37,7 +37,7 @@ Moduły komponentów (`../komponenty/*`) przez importy; `uruchomienie.js` jest o
 | `hooki-dane.js` | karta „Hooki”: adresy API, słowniki etykiet, odczyt reguł, dziennika i zasięgu oraz wywołania walidacji i prób reguły | administrator | tak |
 | `config-zasoby-dane.js` | odczyty edytorów instrukcji, MCP, polityki, szablonów, historii i publikacji z pamięcią podręczną oraz podgląd zmiany | administrator | tak |
 | `config-dane.js` | odczyty Danaco Config z pamięcią podręczną (błąd odczytu nie wywołuje ponowień bez przycisku, w historii wygrywa ostatnie żądanie) i podgląd zapisu | administrator | tak |
-| `config-model.js` | logika bez DOM zakładki Danaco Config: trasy, statusy, filtry, formularz miejsca (`rownaWartosc` i `bladPola` są wyeksportowane tylko dla testów modeli) | administrator | tak |
+| `config-model.js` | logika bez DOM ekranu Danaco Config: karty (`KARTY_CONFIG`), trasy, statusy, filtry, formularz miejsca (`rownaWartosc` i `bladPola` są wyeksportowane tylko dla testów modeli) | administrator | tak |
 | `elementy-config.js` | wspólne elementy widoków Danaco Config: ładowanie, błąd pobierania, wiek danych, plakietki, plakietka ryzyka zmiany, wybór autora zmiany i uwaga o przycięciu różnic do 64 KB | administrator | tak |
 | `konfiguracja-dane.js` | odczyty i zmiany repozytorium konfiguracji przez trasy `/api/konfiguracja/*` | administrator | tak |
 | `konfiguracja-model.js` | logika bez DOM repozytorium konfiguracji: trasy, drzewo, stan, ryzyka | administrator | tak |
