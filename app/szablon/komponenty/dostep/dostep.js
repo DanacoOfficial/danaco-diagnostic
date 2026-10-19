@@ -210,7 +210,7 @@ function blokTuneluDostepu(d, ctx) {
   return blok({ klucz: "dostep-tunel", kicker: "Sieć prywatna", tytul: "Tunel " + tekstLub(t.interfejs, "danaco-vrack") },
     tablica(t.problemy).map((p) => komunikat("krytyczne", p, null)),
     peery.length
-      ? h("div", { klasa: "tabela-plikow-ramka", klucz: "dostep|peery" }, h("table", { klasa: "tabela-plikow" },
+      ? h("div", { klasa: "tabela-plikow-ramka", klucz: "dostep|peery" }, h("table", { klasa: "tabela-plikow tabela-plikow-zawijana" },
         h("thead", null, h("tr", null, h("th", { scope: "col" }, "Połączenie z"), h("th", { scope: "col" }, "Ostatnie uzgodnienie"), h("th", { scope: "col" }, "Stan"))),
         h("tbody", null, peery.map((p, i) => {
           const [poziom0, tekst] = STANY_POLACZENIA_TUNELU[p.stan] || ["neutralna", String(p.stan)];

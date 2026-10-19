@@ -23,4 +23,8 @@
     .tabela-plikow .tabela-plikow-kol-akcje { white-space: normal; }
     .tabela-plikow-akcje { flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
   }
+  @media (max-width: 479px) {
+    /* Tabela z kilkoma krótkimi kolumnami (tunel w Dostępie): na telefonie nagłówki się zawijają, zamiast poszerzać tabelę poza okno. */
+    .tabela-plikow.tabela-plikow-zawijana th { white-space: normal; }
+  }
 }
