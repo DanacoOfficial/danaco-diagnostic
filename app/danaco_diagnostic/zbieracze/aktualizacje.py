@@ -519,4 +519,3 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
         **wynik, "restart": restart(k), "apt": apt_zajety(k), "zadanie": zadanie(k), "automatyczne": _automatyczne(k, stan),
         "listy_sprawdzono": iso(znacznik_list),
     }
-

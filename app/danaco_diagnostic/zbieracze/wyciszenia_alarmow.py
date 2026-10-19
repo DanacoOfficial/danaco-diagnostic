@@ -111,4 +111,3 @@ def _wpisy(ustawienia: Ustawienia) -> dict[str, dict[str, str]]:
 def aktywne(ustawienia: Ustawienia, teraz_unix: float) -> dict[str, dict[str, str]]:
     """Identyfikator alarmu → {od, do} dla wyciszeń, które jeszcze trwają."""
     return {klucz: wpis for klucz, wpis in _wpisy(ustawienia).items() if (unix_z_iso(wpis["do"]) or 0.0) > teraz_unix}
-
