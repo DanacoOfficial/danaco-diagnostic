@@ -8,7 +8,7 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import __main__ as polecenia
+from danaco_diagnostic import polecenia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from testy.podstawa import PrzypadekZKatalogiem, ustawienia_probne
 

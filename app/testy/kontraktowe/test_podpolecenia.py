@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from danaco_diagnostic import __main__ as polecenia
+from danaco_diagnostic import polecenia
 
 PLIK_KONTRAKTU = Path(__file__).resolve().parent / "kontrakt" / "podpolecenia.json"
 # Jedyne podpolecenie poza tablicą `POLECENIA`: proces asystenta nie wczytuje ustawień usługi.
