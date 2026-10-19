@@ -11,6 +11,7 @@ import os
 import re
 import select
 import signal
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -20,14 +21,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, uslugi, zakonczenie_grup, zarzadzanie_uslugami
-from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
-from .dziennik import dziennik
-from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
-from .procesy import Proces
-from .sasiedzi import Sasiedzi
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from .. import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, uslugi, zakonczenie_grup, zarzadzanie_uslugami
+from ..dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
+from ..dziennik import Dziennik
+from ..kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
+from ..procesy import Proces
+from ..sasiedzi import Sasiedzi
+from ..ustawienia import Ustawienia
+from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
@@ -68,6 +69,12 @@ MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
 MAKS_DLUGOSC_KLUCZA = 4096
 # Największy numer procesu w Linuksie (górna granica `pid_max`, 2^22).
 MAKS_PID = 4194304
+
+
+def _dziennik() -> Dziennik:
+    """Dziennik akcji z pakietu `akcje` przy każdym wpisie: testy i narzędzia podmieniają `danaco_diagnostic.akcje.dziennik`, więc moduł
+    czyta go tam, a nie ze swojej zmiennej (podmiana nazwy w pakiecie nie zmienia wiązania w tym module)."""
+    return sys.modules[__package__].dziennik
 
 
 def _zle_zadanie(opis: str) -> BladAkcji:
@@ -250,7 +257,7 @@ class Akcje:
             serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
             sekret = self._sekret_zadania(akcja, cel, zadanie.get("sekret"))
         except BladAkcji as blad:
-            dziennik.akcja(
+            _dziennik().akcja(
                 "ostrzezenie", akcja=_do_dziennika(zadanie.get("akcja")), serwer=_do_dziennika(zadanie.get("serwer")),
                 cel=_do_dziennika(zadanie.get("cel")), zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", zdarzenie="przygotuj", komunikat=blad.komunikat,
             )
@@ -273,7 +280,7 @@ class Akcje:
 
     def wyloguj(self, klucz: str | None, zrodlo: str) -> dict[str, Any]:
         self.uwierzytelnianie.wyloguj(klucz)
-        dziennik.akcja("info", zdarzenie="wylogowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel wylogował się ze strony.")
+        _dziennik().akcja("info", zdarzenie="wylogowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel wylogował się ze strony.")
         return {"ok": True}
 
     def wykonaj(self, zadanie: dict[str, Any], zrodlo: str, zalogowany: bool = False) -> dict[str, Any]:
@@ -282,12 +289,12 @@ class Akcje:
         poprawne_typy = isinstance(token_tekst, str) and (isinstance(haslo, str) or (zalogowany and haslo is None))
         if not poprawne_typy:
             blad = _zle_zadanie("Żądanie musi zawierać token i hasło (bez zalogowania).")
-            dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            _dziennik().akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise blad
         try:
             token = self.uwierzytelnianie.zuzyj_token(token_tekst, zrodlo)
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            _dziennik().akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
         cel = json.loads(token.cel)
         try:
@@ -335,7 +342,7 @@ class Akcje:
             if zrodlo_wlasciciela is not None and not isinstance(zrodlo_wlasciciela, str):
                 raise _zle_zadanie("Adres zlecającego jest niepoprawny.")
         except BladAkcji as blad:
-            dziennik.akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            _dziennik().akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
         zlecenie = f"zlecenie:{dane['zlecil']}"
         if tryb == "przygotuj":
@@ -372,7 +379,7 @@ class Akcje:
         try:
             self.po_zmianie(serwer)
         except Exception as blad:  # noqa: BLE001 — akcja już się udała; brak odświeżenia nadrabia próbka w tle
-            dziennik.blad_zrodla("odswiezenie-po-akcji", blad)
+            _dziennik().blad_zrodla("odswiezenie-po-akcji", blad)
 
     def sprawdz_dostep(self, serwer: str) -> dict[str, Any]:
         """Odczyt stanu dostępu wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw)."""
@@ -511,7 +518,7 @@ class Akcje:
 
     def _zapisz(self, poziom: str, zdarzenie: str, akcja: str, serwer: str, cel: dict[str, Any], zrodlo: str,
                 wynik: str, komunikat: str | None = None, zlecenie: str | None = None) -> None:
-        dziennik.akcja(poziom, akcja=akcja, serwer=serwer, cel=cel, zrodlo=zrodlo, wynik=wynik, zdarzenie=zdarzenie,
+        _dziennik().akcja(poziom, akcja=akcja, serwer=serwer, cel=cel, zrodlo=zrodlo, wynik=wynik, zdarzenie=zdarzenie,
                        komunikat=komunikat, zlecenie=zlecenie)
 
     @staticmethod

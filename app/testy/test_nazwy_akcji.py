@@ -15,7 +15,7 @@ from pathlib import Path
 from danaco_diagnostic import akcje, aktualizacje, serwer
 from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 
-KATALOG_PAKIETU = Path(akcje.__file__).resolve().parent
+KATALOG_PAKIETU = Path(akcje.__file__).resolve().parent.parent
 SZABLON = KATALOG_PAKIETU.parent / "szablon" / "index.html"
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)+"
 # Funkcje z nazwą akcji z czasu działania (zamknięta lista; nowe takie miejsce wymaga dopisania sposobu zbierania jego nazw) i źródło ich nazw:

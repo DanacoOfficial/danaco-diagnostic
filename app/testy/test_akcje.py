@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
 
-from danaco_diagnostic import akcje as modul_akcji
 from danaco_diagnostic import maszyny
 from danaco_diagnostic.akcje import Akcje
+from danaco_diagnostic.akcje import wykonanie as modul_akcji
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
@@ -149,7 +149,7 @@ class TestProcesow(PodstawaAkcji):
     def test_proces_ignorujacy_term_dostaje_kill(self) -> None:
         dziecko, cel = self.uruchom("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('gotowy', flush=True); time.sleep(300)")
         przygotowanie = self.przygotuj("zakoncz-proces", cel)
-        with mock.patch("danaco_diagnostic.akcje.CZAS_PROSBY_O_KONIEC_S", 0.4):
+        with mock.patch("danaco_diagnostic.akcje.wykonanie.CZAS_PROSBY_O_KONIEC_S", 0.4):
             wynik = self.wykonaj(przygotowanie["token"])
         self.assertRegex(wynik["komunikat"], r"zakończony siłą \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGKILL")
@@ -194,7 +194,7 @@ class TestProcesow(PodstawaAkcji):
 
     def test_wlasna_usluga_ma_okno_z_opisem_skutku_a_sygnal_idzie_po_chwili(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
-        with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=dziecko.pid), mock.patch("danaco_diagnostic.akcje.OPOZNIENIE_WLASNEGO_KONCA_S", 0.2):
+        with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=dziecko.pid), mock.patch("danaco_diagnostic.akcje.wykonanie.OPOZNIENIE_WLASNEGO_KONCA_S", 0.2):
             przygotowanie = self.przygotuj("zakoncz-proces", cel)
             self.assertEqual(przygotowanie["ryzyko"], "wysokie")
             self.assertIn("Strona diagnostyki tego serwera przestanie działać", przygotowanie["krytyczne"])

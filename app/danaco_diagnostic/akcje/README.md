@@ -1,0 +1,21 @@
+# app/danaco_diagnostic/akcje
+
+## Cel
+Warstwa 5: zamknięta lista akcji naprawczych strony. Każda akcja przechodzi trzy kroki: przygotowanie (opis, skutki, ryzyko i jednorazowy token),
+wykonanie (token, hasło bez zalogowania, ponowna walidacja celu) i wpis w dzienniku akcji. Akcje na innym serwerze Danaco wykonuje on sam, na
+polecenie podpisane przez serwer naprawczy. Pakiet zastąpił dawny moduł `akcje.py`; ścieżka importu `danaco_diagnostic.akcje` zostaje.
+
+## Kto korzysta
+- `usluga.py` i `__main__.py` (budują `Akcje`), trasy HTTP (`serwer.py`, od fali 2 `http/trasy/*`), `domeny/asystent/usluga.py` (`AKCJE`,
+  `WALIDATORY_CELU`);
+- testy `testy/test_akcje*.py`, `testy/test_nazwy_akcji.py`, `testy/kontraktowe/test_lista_akcji.py` (lista akcji zamrożona w `kontrakt/akcje.json`).
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `__init__.py` | warstwa 5; fasada: `Akcje`, `AKCJE`, `AKCJE_ODCZYTU`, `AKCJE_JEDNOCZESNE_POJEDYNCZO`, `WALIDATORY_CELU` oraz nazwy podmieniane w testach (`dziennik`, `time`, `kontenery`, `maszyny`) | administrator | tak |
+| `README.md` | ten opis | administrator | tak |
+| `wykonanie.py` | warstwa 5; klasa `Akcje`: przygotowanie, wykonanie, polecenia podpisane, odświeżenie stanu po akcji, wpisy dziennika | administrator | tak |
+
+## Sprzątanie
+Pakiet nie tworzy plików: dziennik akcji zapisuje `rdzen/dziennik.py`, a stan akcji (tokeny) trzyma `Uwierzytelnianie` w pamięci.

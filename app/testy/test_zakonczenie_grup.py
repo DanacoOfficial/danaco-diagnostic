@@ -7,7 +7,7 @@ from typing import Any
 from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic import akcje as modul_akcji
+from danaco_diagnostic.akcje import wykonanie as modul_akcji
 from danaco_diagnostic import porzadek, sesje, zakonczenie_grup
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
