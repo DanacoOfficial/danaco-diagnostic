@@ -217,5 +217,5 @@ class SerwisKonfiguracji:
         return {"wersje": raport["wersje"], "niedostepne": raport["niedostepne"]}
 
 
-# Alias do fali 3: dawna nazwa klasy (importuje ją `usluga.py` i test API).
+# Alias do fali 3: dawna nazwa klasy (importuje ją `usluga/kompozycja.py` i test API).
 DanacoConfigUslugi = SerwisKonfiguracji

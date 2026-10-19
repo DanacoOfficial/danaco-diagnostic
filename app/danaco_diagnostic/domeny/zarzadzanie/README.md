@@ -11,8 +11,8 @@ pakietu (`from ... import kontekst`, etap 1 migracji); siebie nawzajem — jedn�
 
 ## Kto korzysta
 - `akcje/rejestr.py` (rejestr `REJESTR` modułów akcji, po nowych ścieżkach), `akcje/odczyty.py` (rejestr `ODCZYTY`), `akcje/wykonanie.py` (`Akcje`: kontekst akcji,
-  `procesy_akcje.porzadek_procesow`, `uslugi_akcje.wykonaj_na_jednostce` dla napraw połączeń), `usluga.py` (`WynikiMaszyn`, `dyski_szczegoly.sprzatnij_okresowo`),
-  `zbieracze/uslugi.py` (ocena akcji usług jest tam; zbieracz nie importuje tej domeny), `__main__.py` (podpolecenie `code-cli-sessions-dry-run`) — część przez aliasy
+  `procesy_akcje.porzadek_procesow`, `uslugi_akcje.wykonaj_na_jednostce` dla napraw połączeń), `usluga/kompozycja.py` (`WynikiMaszyn`), `usluga/probka.py` (`dyski_szczegoly.sprzatnij_okresowo`),
+  `zbieracze/uslugi.py` (ocena akcji usług jest tam; zbieracz nie importuje tej domeny), `polecenia/sesje_code_cli_proba.py` (podpolecenie `code-cli-sessions-dry-run`) — część przez aliasy
   zgodności w dawnych ścieżkach korzenia pakietu (usuwa je fala 3, W21).
 - Testy `app/testy/test_*.py` tej domeny (wykaz w `app/testy/jednostkowe/domeny/zarzadzanie/README.md`) i pomoce `app/testy/pomoce/zarzadzanie.py`.
 
@@ -38,7 +38,7 @@ pakietu (`from ... import kontekst`, etap 1 migracji); siebie nawzajem — jedn�
 | `dostep_akcje.py` | akcje na dostępie: `sprawdz-dostep`, wzorzec, przywracanie, tunel, klucze SSH (moduł akcji nad `dostep.py`; warstwa 4) | administrator | tak |
 | `uslugi_akcje.py` | akcje na usługach systemd: stan, zależności, skutki, dziennik, wykonanie z blokadą jednej akcji na jednostkę (moduł akcji; dawne `zarzadzanie_uslugami.py`; warstwa 4) | administrator | tak |
 | `zadania_akcje.py` | akcje na zadaniach zaplanowanych: uruchom teraz, włącz, wyłącz (moduł akcji; dawne `akcje_zadan.py`; warstwa 4) | administrator | tak |
-| `zadania_szczegoly.py` | historia przebiegów i dziennik zadania (przenosi W04; warstwa 4) | administrator | tak |
+| `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na innym serwerze zleca wykonawcy zdalnemu (`serwery/zdalne.py`, podpolecenie `zadania-szczegoly`) — `ZadaniaSerwerow` (warstwa 4) | administrator | tak |
 | `klucze_ssh.py` | rozbiór i bezpieczny zapis plików `authorized_keys` (warstwa 4) | administrator | tak |
 | `dostep.py` | stan dostępu: klucze kont, sshd, tunel, sesje Claude; przywracanie całości (warstwa 4) | administrator | tak |
 | `dostep_wzorzec.py` | wzorzec dostępu: wczytanie, różnice, podgląd i zapis, przywracanie kluczy i sshd do wzorca (warstwa 4) | administrator | tak |
