@@ -17,7 +17,7 @@ i bazy lokalizacji adresów IP.
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
 | `strony-historia.json` | dla każdego celu i drogi sprawdzania (`zewnatrz`, `lokalnie`): liczniki prób i prób udanych w każdej godzinie z 30 dni, przerwy z czasem trwania, ostatnie czasy odpowiedzi, stan potwierdzania awarii | usługa | tak (zapis atomowy co 10 min i od razu po zmianie stanu celu, wpisy starsze niż 30 dni usuwa usługa) |
 | `strony-cele-sasiadow.json` | ostatnia lista celów drugiego serwera (potrzebna zaraz po restarcie, zanim usługa pobierze jego stan) | usługa | tak (odnawiana przy każdej zmianie listy) |
 | `wyciszenia-alarmow.json` | wyciszenia alarmów krytycznych tego serwera na czas (0600): identyfikator alarmu, początek i koniec, najdłużej doba; wygasłe wpisy znikają przy kolejnym zapisie | usługa | tak |

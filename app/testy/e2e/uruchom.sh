@@ -2,7 +2,7 @@
 # Test od początku do końca wersji programu (staging): usługa próbna z katalogu wersji (root, osobny port i katalog
 # roboczy) + scenariusz Playwright na prawdziwych serwerach. Na pozostałych serwerach testowana wersja działa z kopii
 # w /tmp (z ustawieniami tamtego serwera uzupełnionymi o pola nowej wersji), więc cały test sprawdza nowy kod.
-# Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia konto admin z sudo; katalog roboczy, kopie na
+# Bez DANACO_E2E_APLIKACJA sprawdza wersję zainstalowaną. Uruchamia konto danaco-official z sudo; katalog roboczy, kopie na
 # serwerach i jednostka systemd są usuwane na końcu.
 # Port i nazwę jednostki zmieniają DANACO_E2E_PORT i DANACO_E2E_JEDNOSTKA (próby poza wydaniem, bez kolizji z nim).
 # DANACO_E2E_SCENARIUSZ=<plik.cjs> uruchamia własny scenariusz zamiast scenariusz.cjs (te same argumenty; dowody i pomiary kontem próbnym

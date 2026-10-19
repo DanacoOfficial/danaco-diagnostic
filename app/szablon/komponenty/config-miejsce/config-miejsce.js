@@ -73,7 +73,7 @@ function blokZlozonej(dane) {
 }
 
 /* Zakładki kont i miejsc konta: właściciel wybiera konto, potem jego miejsce (terminal, aplikacja…), i od razu ma konfigurację Code CLI tego miejsca. */
-const KOLEJNOSC_KONT = ["admin", "danaco-agent", "danaco-diagnostic"];
+const KOLEJNOSC_KONT = ["danaco-official", "danaco-agent", "danaco-diagnostic"];
 
 function pasekKont(raport, id, kontoMiejsca) {
   const konta = new Map();

@@ -32,7 +32,7 @@ class TestTokenowGithub(PrzypadekZKatalogiem):
         self.k = Kontekst(ustawienia_probne(self.katalog))
 
     def odczyt(self, parametry: dict | None = None) -> dict:
-        return tokeny_github.odczytaj(self.k, parametry, katalog=self.sekrety, dom_admina=self.dom)
+        return tokeny_github.odczytaj(self.k, parametry, katalog=self.sekrety, dom_wlasciciela=self.dom)
 
     def test_lista_bez_wartosci_i_bez_kluczy_serwerow(self) -> None:
         wynik = self.odczyt()

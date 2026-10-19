@@ -19,6 +19,7 @@ import os
 import pwd
 import re
 import secrets
+import socket
 import stat
 import time
 import unicodedata
@@ -50,7 +51,11 @@ OPERACJE = ("uprawnienia-odczyt", "uprawnienia-podglad", "uprawnienia-ustaw")
 DRZEWA_DANACO = frozenset({"danaco-projects", "danaco-cloud", "danaco-users"})
 KONTO_ZABRONIONE = frozenset({"klucze", "sekrety", "secrets", "claude.md"})
 WZOR_PROJEKTU = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-KONTO_USLUG_KLIENTOW = "danaco-nexus-agent"
+# Wykaz kont i grup z danaco-config (kolumny: serwer, nazwa, uid, gid, grupy, opis, rodzaj, opcje). Konto rodzaju `program` to konto
+# techniczne usług i danych programów (podział kont Danaco Official 19.10.2026, np. danaco-nexus), a nie konto użytkownika (asystent,
+# sesje, np. danaco-nexus-agent): konta techniczne i ich grupy główne nie trafiają na listy zalecane okna uprawnień.
+WYKAZ_KONT = Path("/") / socket.gethostname().split(".")[0] / "danaco-config" / "danaco-users-config" / "accounts.tsv"
+RODZAJ_KONTA_TECHNICZNEGO = "program"
 PREFIKS_DANACO = "danaco-"
 GRUPY_UPRZYWILEJOWANE = frozenset({"sudo", "adm", "docker", "shadow", "disk", "lxd", "staff", "wheel", "kmem", "tty", "video", "input", "render", "kvm",
                                    "sgx", "clock", "crontab", "systemd-journal", "systemd-network", "systemd-resolve", "polkitd", "messagebus"})
@@ -181,22 +186,43 @@ def ostrzezenia_polityki(p: str, zasady: Zasady) -> list[str]:
     return []
 
 
+def konta_techniczne(wykaz: Path | None = None, serwer: str | None = None) -> frozenset[str]:
+    """Konta techniczne tego serwera z wykazu kont danaco-config: wiersze rodzaju `program`, których kolumna serwera to katalog serwera
+    bez przedrostka `danaco-` (`server`, `nexus`). Wykaz nieczytelny (brak pliku, brak praw) nie wyłącza z list żadnego konta."""
+    katalog = (serwer or socket.gethostname().split(".")[0]).removeprefix(PREFIKS_DANACO)
+    try:
+        tekst = (wykaz or WYKAZ_KONT).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return frozenset()
+    wynik = set()
+    for wiersz in tekst.splitlines():
+        pola = [p.strip() for p in wiersz.split("\t")]
+        if not wiersz.startswith("#") and len(pola) >= 7 and pola[0] == katalog and pola[6] == RODZAJ_KONTA_TECHNICZNEGO and pola[1]:
+            wynik.add(pola[1])
+    return frozenset(wynik)
+
+
 def konta_dozwolone() -> list[str]:
-    """root, konta zwykłe (UID od 1000) i konta usług Danaco (nazwa `danaco-…`, UID poniżej 1000: to właściciele danych aplikacji,
-    nie konta systemu). Pozostałe konta systemowe są pomijane."""
+    """root, konta zwykłe (UID od 1000) i konta Danaco (nazwa `danaco-…`, UID poniżej 1000) bez kont technicznych z wykazu kont
+    (rodzaj `program`: usługi i dane programów, np. danaco-nexus). Konto użytkownika (np. danaco-nexus-agent) zostaje na liście.
+    Pozostałe konta systemowe są pomijane."""
+    techniczne = konta_techniczne()
     nazwy = {e.pw_name for e in pwd.getpwall()
-             if e.pw_uid == 0 or (e.pw_uid != NIEUZYWANY_ID and (e.pw_uid >= MIN_UID or e.pw_name.startswith(PREFIKS_DANACO)))}
-    nazwy.discard(KONTO_USLUG_KLIENTOW)
+             if e.pw_uid == 0 or (e.pw_uid != NIEUZYWANY_ID and e.pw_name not in techniczne
+                                  and (e.pw_uid >= MIN_UID or e.pw_name.startswith(PREFIKS_DANACO)))}
     return sorted(nazwy, key=lambda n: (n != "root", n))
 
 
 def grupy_dozwolone() -> list[str]:
     """root, grupy zwykłe (GID od 1000), grupy `danaco-…` oraz grupy poniżej 1000, do których należy konto zwykłe (na danaco-nexus
-    wspólne grupy pracy mają GID poniżej 1000). Grupy uprzywilejowane (sudo, docker, adm, disk…) i techniczne zostają poza listą."""
-    zwykle = {e.pw_name for e in pwd.getpwall() if MIN_UID <= e.pw_uid != NIEUZYWANY_ID}
+    wspólne grupy pracy mają GID poniżej 1000). Grupy uprzywilejowane (sudo, docker, adm, disk…), systemowe i grupy główne kont
+    technicznych z wykazu kont (grupa o nazwie konta technicznego) zostają poza listą; konto techniczne nie czyni grupy zwykłą."""
+    techniczne = konta_techniczne()
+    zwykle = {e.pw_name for e in pwd.getpwall() if MIN_UID <= e.pw_uid != NIEUZYWANY_ID and e.pw_name not in techniczne}
     nazwy = {e.gr_name for e in grp.getgrall()
-             if e.gr_gid == 0 or (e.gr_gid != NIEUZYWANY_ID and (e.gr_gid >= MIN_UID or e.gr_name.startswith(PREFIKS_DANACO)
-                                                                 or (e.gr_name not in GRUPY_UPRZYWILEJOWANE and zwykle.intersection(e.gr_mem))))}
+             if e.gr_gid == 0 or (e.gr_gid != NIEUZYWANY_ID and e.gr_name not in techniczne
+                                  and (e.gr_gid >= MIN_UID or e.gr_name.startswith(PREFIKS_DANACO)
+                                       or (e.gr_name not in GRUPY_UPRZYWILEJOWANE and zwykle.intersection(e.gr_mem))))}
     return sorted(nazwy, key=lambda n: (n != "root", n))
 
 

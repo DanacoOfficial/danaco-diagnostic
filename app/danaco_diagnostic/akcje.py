@@ -902,7 +902,7 @@ class Akcje:
     def _przygotuj_start_maszyny(self, cel: dict[str, Any]) -> dict[str, Any]:
         strefa = cel["strefa"]
         wpis = self._strefa_do_startu(self._kontekst(), strefa)
-        bezczynnosc_s, sesja_s = maszyny.limity_roli(self.ustawienia, "admin")
+        bezczynnosc_s, sesja_s = maszyny.limity_roli(self.ustawienia, "danaco-official")
         szczegoly = [
             ("Strefa", strefa), ("Wolne gniazda", f"{wpis['wolne_gniazda']} z {wpis['gniazda']}"), ("Maszyna", "czysta, ze wzorca strefy"),
             ("Sesja trwa najwyżej", czas_trwania(sesja_s)), ("Zamknięcie po bezczynności", czas_trwania(bezczynnosc_s)),

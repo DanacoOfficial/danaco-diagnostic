@@ -2,6 +2,7 @@ import grp
 import io
 import os
 import pwd
+import socket
 import stat
 from pathlib import Path
 from unittest import mock
@@ -15,6 +16,14 @@ from .podstawa import PrzypadekZKatalogiem
 JA = pwd.getpwuid(os.getuid()).pw_name
 MOJA_GRUPA = grp.getgrgid(os.getgid()).gr_name
 ZASADY = u.Zasady()
+KATALOG_SERWERA = socket.gethostname().split(".")[0].removeprefix("danaco-")
+# Wiersze z danaco-users-config/accounts.tsv (podział kont 19.10.2026); `{s}` to katalog serwera (server, nexus).
+WIERSZE_KONT_NEXUSA = (
+    "# Kolumny rozdzielone tabulatorem: serwer, nazwa, uid, gid, grupy dodatkowe, opis, rodzaj, opcje.",
+    "{s}\tdanaco-nexus\t1075\t1075\t\tkonto techniczne Nexus 1.0 - baza, uslugi i dane etapow (bez sudo i SSH)\tprogram\tdom=/nonexistent,bez-ssh,mechaniczny",
+    "{s}\tdanaco-nexus-agent\t999\t986\tdanaco-code-cli,danaco-nexus\tkonto agenta Nexus 1.0 (grupa konta technicznego danaco-nexus)\tczlonkostwo",
+    "{s}\tdanaco-nexus-agent\t-\t-\t\tasystent klienta Nexus (D18, D20)\tasystent\tklient",
+)
 
 
 def dozwolone_drzewo(prefiks: str):
@@ -492,24 +501,60 @@ class TestWykonawcy(PrzypadekZKatalogiem):
         for operacja in u.OPERACJE:
             self.assertEqual(zbuduj_parser().parse_args(["pliki", operacja, "-"]).operacja, operacja)
 
+    def wykaz_kont(self, serwer: str = KATALOG_SERWERA) -> Path:
+        """Wiersze kont Nexusa 1.0 z wykazu kont danaco-config (podział kont 19.10.2026) dla wskazanego serwera. Wykaz jest podawany
+        jawnie, bo konto testów na danaco-nexus nie czyta /danaco-nexus/danaco-config (katalog 0750)."""
+        sciezka = self.katalog / "accounts.tsv"
+        sciezka.write_text("".join(w.replace("{s}", serwer) + "\n" for w in WIERSZE_KONT_NEXUSA), encoding="utf-8")
+        return sciezka
+
     def test_listy_kont_i_grup_pomijaja_systemowe(self) -> None:
-        for nazwa in u.konta_dozwolone():
-            uid = pwd.getpwnam(nazwa).pw_uid
-            self.assertTrue(uid == 0 or uid >= 1000 or nazwa.startswith("danaco-"), nazwa)
-        for nazwa in u.grupy_dozwolone():
-            gid = grp.getgrnam(nazwa).gr_gid
-            self.assertTrue(gid == 0 or gid >= 1000 or nazwa.startswith("danaco-") or nazwa not in u.GRUPY_UPRZYWILEJOWANE, nazwa)
-        for uprzywilejowana in ("sudo", "docker", "adm", "shadow"):
-            self.assertNotIn(uprzywilejowana, u.grupy_dozwolone())
-        self.assertNotIn("sshd", u.konta_dozwolone())
-        self.assertNotIn("danaco-nexus", u.konta_dozwolone())
-        self.assertEqual(u.konta_dozwolone()[0], "root")
+        with mock.patch.object(u, "WYKAZ_KONT", self.wykaz_kont()):
+            for nazwa in u.konta_dozwolone():
+                uid = pwd.getpwnam(nazwa).pw_uid
+                self.assertTrue(uid == 0 or uid >= 1000 or nazwa.startswith("danaco-"), nazwa)
+            for nazwa in u.grupy_dozwolone():
+                gid = grp.getgrnam(nazwa).gr_gid
+                self.assertTrue(gid == 0 or gid >= 1000 or nazwa.startswith("danaco-") or nazwa not in u.GRUPY_UPRZYWILEJOWANE, nazwa)
+            for uprzywilejowana in ("sudo", "docker", "adm", "shadow"):
+                self.assertNotIn(uprzywilejowana, u.grupy_dozwolone())
+            self.assertNotIn("sshd", u.konta_dozwolone())
+            self.assertNotIn("danaco-nexus", u.konta_dozwolone())
+            self.assertNotIn("danaco-nexus", u.grupy_dozwolone())
+            self.assertEqual(u.konta_dozwolone()[0], "root")
+
+    def test_konto_techniczne_z_wykazu_poza_lista_a_konto_uzytkownika_na_liscie(self) -> None:
+        """Podział kont 19.10.2026: danaco-nexus (rodzaj `program`) jest kontem technicznym usług i wypada z list kont i grup,
+        a danaco-nexus-agent (wiersze `czlonkostwo` i `asystent`) jest kontem użytkownika i zostaje na liście."""
+        konta = []
+        for nazwa, uid in (("root", 0), ("danaco-nexus", 1075), ("danaco-nexus-agent", 999), ("danaco-official", 1001), ("sshd", 110)):
+            konto = mock.Mock(pw_uid=uid)
+            konto.configure_mock(pw_name=nazwa)
+            konta.append(konto)
+        grupy = []
+        for nazwa, gid, czlonkowie in (("root", 0, []), ("danaco-nexus", 1075, ["danaco-nexus-agent"]), ("danaco-nexus-agent", 986, []),
+                                       ("danaco-official", 974, []), ("dane-etapow", 900, ["danaco-nexus"])):
+            grupa = mock.Mock(gr_gid=gid, gr_mem=czlonkowie)
+            grupa.configure_mock(gr_name=nazwa)
+            grupy.append(grupa)
+        wykaz = self.wykaz_kont("nexus")
+        self.assertEqual(u.konta_techniczne(wykaz, "danaco-nexus"), {"danaco-nexus"})
+        self.assertEqual(u.konta_techniczne(wykaz, "danaco-server"), frozenset())
+        self.assertEqual(u.konta_techniczne(self.katalog / "nie-ma.tsv", "danaco-nexus"), frozenset())
+        with mock.patch.object(u, "WYKAZ_KONT", wykaz), mock.patch.object(u.socket, "gethostname", return_value="danaco-nexus"), \
+                mock.patch.object(pwd, "getpwall", return_value=konta), mock.patch.object(grp, "getgrall", return_value=grupy):
+            self.assertEqual(u.konta_dozwolone(), ["root", "danaco-nexus-agent", "danaco-official"])
+            self.assertIn("danaco-nexus", u.konta_pozostale())
+            self.assertEqual(u.grupy_dozwolone(), ["root", "danaco-nexus-agent", "danaco-official"])
+            self.assertEqual(set(u.grupy_pozostale()), {"danaco-nexus", "dane-etapow"})
 
     def test_grupa_ponizej_1000_ze_zwyklym_czlonkiem_jest_dozwolona(self) -> None:
         konto = mock.Mock(pw_uid=1001)
-        konto.configure_mock(pw_name="admin")
-        grupy = [mock.Mock(gr_gid=974, gr_mem=["admin"]), mock.Mock(gr_gid=27, gr_mem=["admin"]), mock.Mock(gr_gid=500, gr_mem=[]), mock.Mock(gr_gid=0, gr_mem=[])]
+        konto.configure_mock(pw_name="danaco-official")
+        grupy = [mock.Mock(gr_gid=974, gr_mem=["danaco-official"]), mock.Mock(gr_gid=27, gr_mem=["danaco-official"]), mock.Mock(gr_gid=500, gr_mem=[]),
+                 mock.Mock(gr_gid=0, gr_mem=[])]
         for grupa, nazwa in zip(grupy, ("wlasciciel", "sudo", "techniczna", "root"), strict=True):
             grupa.configure_mock(gr_name=nazwa)
-        with mock.patch.object(pwd, "getpwall", return_value=[konto]), mock.patch.object(grp, "getgrall", return_value=grupy):
+        with mock.patch.object(u, "WYKAZ_KONT", self.wykaz_kont()), mock.patch.object(pwd, "getpwall", return_value=[konto]), \
+                mock.patch.object(grp, "getgrall", return_value=grupy):
             self.assertEqual(u.grupy_dozwolone(), ["root", "wlasciciel"])

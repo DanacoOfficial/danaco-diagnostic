@@ -14,7 +14,7 @@ a instalator kopiuje go do katalogu dziennika akcji na serwerze (ustawienie `kat
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
 | `akcje-*.jsonl` | jeden plik na miesiąc (`akcje-RRRR-MM.jsonl`), wiersze JSON: czas, zdarzenie (np. `przygotuj`, `wykonanie`, `polecenie-podpisane`, `logowanie`, `wylogowanie`), akcja, serwer, cel, źródło, wynik, komunikat; bez haseł i tokenów | usługa | tak (pliki starsze niż 400 dni usuwa usługa przy starcie) |
 
 ## Sprzątanie

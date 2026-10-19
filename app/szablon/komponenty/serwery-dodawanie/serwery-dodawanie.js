@@ -45,7 +45,7 @@ async function dodajSerwer() {
   sw.zajete = true;
   sw.blad = null;
   odswiezWidok();
-  const r = await zadanieJson(app.adres, "/api/serwery/dodaj", { metoda: "POST", cialo: { nazwa: f.nazwa.trim(), adres: f.adres.trim(), konto: (f.konto || "admin").trim() }, limit: CZAS.limitAkcja });
+  const r = await zadanieJson(app.adres, "/api/serwery/dodaj", { metoda: "POST", cialo: { nazwa: f.nazwa.trim(), adres: f.adres.trim(), konto: (f.konto || "danaco-official").trim() }, limit: CZAS.limitAkcja });
   sw.zajete = false;
   if (r.siec && r.dane && r.dane.ok === true) {
     sw.dodawanie = r.dane.dodawanie;
@@ -61,7 +61,7 @@ function nowyFormularzSerwera() {
   const sw = app.serwery;
   sw.dodawanie = null;
   sw.blad = null;
-  sw.formularz = { konto: "admin" };
+  sw.formularz = { konto: "danaco-official" };
   odswiezWidok();
 }
 

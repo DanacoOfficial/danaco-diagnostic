@@ -16,8 +16,8 @@ pobrać (brak złożenia na serwerze, błąd polecenia, niezgodne konto), asyste
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `instrukcja.txt` | domyślna instrukcja systemowa asystenta (wzór; działająca kopia leży w `data/asystent/instrukcja.txt`, patrz README programu): część stała, wiersz `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` i część zależna od rozmowy (`{konto}`, `{serwery}`, `{plik_stanu}`, `{lista_napraw}`) | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `instrukcja.txt` | domyślna instrukcja systemowa asystenta (wzór; działająca kopia leży w `data/asystent/instrukcja.txt`, patrz README programu): część stała, wiersz `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` i część zależna od rozmowy (`{konto}`, `{serwery}`, `{plik_stanu}`, `{lista_napraw}`) | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie.

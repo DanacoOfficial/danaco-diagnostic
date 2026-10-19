@@ -199,7 +199,7 @@ REGULY_DANACO: tuple[tuple[str, str, str, str | None], ...] = (
     ("danaco-poczta-logi.service", "poczta", N, "Sprząta dzienniki poczty starsze niż 30 dni."),
     ("danaco-poczta-*", "poczta", N, "Obsługa pomocnicza poczty."),
     ("danaco-claude-code-najnowsza.service", "claude", N, "Pobiera najnowsze wydanie Claude Code dla kont serwera (kanał „latest”)."),
-    ("danaco-claude-code-pilnuj.service", "claude", N, "Pilnuje, żeby instalacja Claude Code na kontach admin i agent nie została uszkodzona ani podmieniona."),
+    ("danaco-claude-code-pilnuj.service", "claude", N, "Pilnuje, żeby instalacja Claude Code na kontach danaco-official i danaco-agent nie została uszkodzona ani podmieniona."),
     ("danaco-claude-code-*", "claude", N, "Obsługa instalacji Claude Code na kontach serwera."),
     ("danaco-sesje-*", "claude", N, "Sprząta zapisy zakończonych sesji Claude Code."),
     ("danaco-sieroty-*", "claude", N, "Kończy procesy pozostawione po zamkniętych sesjach Claude Code."),

@@ -38,7 +38,7 @@ WZOR_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 WZOR_KONTA = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 WZOR_KATALOGU_SESJI = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 # Nazwa katalogu sesji, jaką nadaje hook sesji: `<RRRR-MM-DD>-<pierwsze 8 znaków identyfikatora>`. Inny katalog nie jest sesją,
-# nawet gdy leży tam, gdzie sesje (15.10.2026 wykaz uznał za sesje domy kont, katalogi grup tożsamości i `admin/klucze`).
+# nawet gdy leży tam, gdzie sesje (15.10.2026 wykaz uznał za sesje domy kont, katalogi grup tożsamości i `<konto>/klucze`).
 WZOR_NAZWY_SESJI = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$")
 # Katalogi grup tożsamości w danaco-user (zakłada i kontroluje je danaco-account): grupują domy kont, nie są ani kontem, ani sesją.
 GRUPY_TOZSAMOSCI = ("danaco-official", "danaco-code-cli", "danaco-vm-remote")

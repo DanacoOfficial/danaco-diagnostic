@@ -9,17 +9,17 @@ do okna) i zwraca obiekt z polem `element` i metodami `zapisz`, `fokus`, `dopasu
 Wersje: `@xterm/xterm` 6.0.0 (22.12.2025), `@xterm/addon-fit` 0.11.0, `@xterm/addon-unicode11` 0.9.0 (najnowsze stabilne, wszystkie starsze niż dwa tygodnie).
 
 ## Kto korzysta
-Konto `admin` przy zmianie terminala lub podniesieniu wersji xterm.js.
+Konto `danaco-official` przy zmianie terminala lub podniesieniu wersji xterm.js.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `wejscie.js` | kod terminala: motyw, klawisze kopiowania i wklejania, dopasowanie rozmiaru | admin | tak |
-| `styl-csp.js` | zastępnik elementu `style` xterm.js (arkusz konstruowany w cieniu DOM) | admin | tak |
-| `zbuduj.mjs` | budowa esbuildem z poprawkami polityki treści i zbieranie licencji | admin | tak |
-| `zbuduj.sh` | kopiuje źródło do katalogu w `$TMPDIR`, `npm ci`, buduje i sprząta; `node_modules` nigdy nie trafia do repozytorium | admin | tak |
-| `package.json`, `package-lock.json` | dokładne wersje pakietów | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `wejscie.js` | kod terminala: motyw, klawisze kopiowania i wklejania, dopasowanie rozmiaru | danaco-official | tak |
+| `styl-csp.js` | zastępnik elementu `style` xterm.js (arkusz konstruowany w cieniu DOM) | danaco-official | tak |
+| `zbuduj.mjs` | budowa esbuildem z poprawkami polityki treści i zbieranie licencji | danaco-official | tak |
+| `zbuduj.sh` | kopiuje źródło do katalogu w `$TMPDIR`, `npm ci`, buduje i sprząta; `node_modules` nigdy nie trafia do repozytorium | danaco-official | tak |
+| `package.json`, `package-lock.json` | dokładne wersje pakietów | danaco-official | tak |
 
 ## Sprzątanie
 `zbuduj.sh` usuwa swój katalog roboczy sam. Zmiana wersji pakietu: edycja `package.json`, `npm install --package-lock-only` w katalogu tymczasowym,

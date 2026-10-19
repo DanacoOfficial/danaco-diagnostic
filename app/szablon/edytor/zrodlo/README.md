@@ -8,16 +8,16 @@ elementów `style`) i pasek stanu. Języki: Python, JavaScript, TypeScript, JSON
 CSS, SQL, XML, nginx, Dockerfile i jednostki systemd (dwa ostatnie z własnych prostych analizatorów w `wejscie.js`).
 
 ## Kto korzysta
-Konto `admin` przy zmianie edytora lub podniesieniu wersji CodeMirror.
+Konto `danaco-official` przy zmianie edytora lub podniesieniu wersji CodeMirror.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `wejscie.js` | kod edytora: języki, motyw, polskie napisy, skróty klawiszowe | admin | tak |
-| `zbuduj.mjs` | budowa esbuildem i zbieranie licencji | admin | tak |
-| `zbuduj.sh` | kopiuje źródło do katalogu w `$TMPDIR`, `npm ci`, buduje i sprząta; `node_modules` nigdy nie trafia do repozytorium | admin | tak |
-| `package.json`, `package-lock.json` | dokładne wersje pakietów | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `wejscie.js` | kod edytora: języki, motyw, polskie napisy, skróty klawiszowe | danaco-official | tak |
+| `zbuduj.mjs` | budowa esbuildem i zbieranie licencji | danaco-official | tak |
+| `zbuduj.sh` | kopiuje źródło do katalogu w `$TMPDIR`, `npm ci`, buduje i sprząta; `node_modules` nigdy nie trafia do repozytorium | danaco-official | tak |
+| `package.json`, `package-lock.json` | dokładne wersje pakietów | danaco-official | tak |
 
 ## Sprzątanie
 `zbuduj.sh` usuwa swój katalog roboczy sam. Zmiana wersji pakietu: edycja `package.json`, `npm install` w katalogu tymczasowym, skopiowanie nowego

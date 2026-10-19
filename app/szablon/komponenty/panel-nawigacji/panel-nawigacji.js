@@ -54,7 +54,7 @@ export function serwerPanelu() {
 export function terminalDlaPanelu(serwer, poz, biezacy) {
   const wpis = pobierz(app.stan, "serwery", serwer);
   if (!terminalDostepny() || (serwer !== app.stan.serwer_akcji && wylaczony(wpis))) return null;
-  return poz("Terminal", "Powłoka admina z samouczkiem poleceń.", adresTerminala(serwer), biezacy);
+  return poz("Terminal", "Powłoka konta właściciela z samouczkiem poleceń.", adresTerminala(serwer), biezacy);
 }
 
 let licznikOpisowPanelu = 0;

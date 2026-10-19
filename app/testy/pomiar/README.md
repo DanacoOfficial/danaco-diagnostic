@@ -16,8 +16,8 @@ modułu Playwright albo Chromium). Kod wyjścia scenariuszy: 0 w porządku, 1 ni
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `scenariusze.cjs` | scenariusze Playwright i lokalny serwer próbny | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `scenariusze.cjs` | scenariusze Playwright i lokalny serwer próbny | danaco-official | tak |
 
 ## Sprzątanie
 Serwery próbne są zamykane wraz z kontekstem przeglądarki; nic nie jest zapisywane na dysku.

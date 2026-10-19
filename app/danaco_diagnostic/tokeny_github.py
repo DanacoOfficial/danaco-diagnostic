@@ -1,4 +1,4 @@
-"""Uwierzytelnienia GitHub serwera: tokeny i klucze wdrożeniowe z katalogu sekretów oraz `gh` konta admin — stan i test ważności.
+"""Uwierzytelnienia GitHub serwera: tokeny i klucze wdrożeniowe z katalogu sekretów oraz `gh` konta danaco-official — stan i test ważności.
 
 Odczyt `tokeny-github` (przez `odczyty_zarzadzania`, więc także dla drugiego serwera) zwraca wyłącznie: nazwę wpisu, ścieżkę pliku,
 rodzaj (token klasyczny, drobnoziarnisty, aplikacji, OAuth `gh`, klucz SSH), czas zmiany pliku i — z `{"test": true}` — wynik testu:
@@ -34,7 +34,7 @@ WZORCE = (
 )
 # Klucze SSH do serwerów (nie do GitHuba) leżą w tym samym katalogu `servers/` — test logowania do GitHuba dałby fałszywy błąd.
 KLUCZE_SERWEROW = frozenset({
-    "admin-danaco-nexus", "admin-danaco-server", "danaco-agent-danaco-nexus", "danaco-agent-danaco-server", "admin-danaco-vm-remote",
+    "danaco-official-danaco-server-danaco-nexus", "danaco-official-danaco-nexus-danaco-server", "danaco-agent-danaco-nexus", "danaco-agent-danaco-server",
     "danaco-agent-danaco-vm-remote", "e-kancelaria-monitor-danaco-server",
 })
 MAKS_WPISOW = 80
@@ -75,7 +75,7 @@ def _sekret(tresc: str) -> tuple[str, str] | None:
     return None
 
 
-def _pliki(katalog: Path, dom_admina: Path | None) -> list[Path]:
+def _pliki(katalog: Path, dom_wlasciciela: Path | None) -> list[Path]:
     wynik: list[Path] = []
     for wzorzec in WZORCE:
         for sciezka in sorted(glob.glob(str(katalog / wzorzec))):
@@ -86,8 +86,8 @@ def _pliki(katalog: Path, dom_admina: Path | None) -> list[Path]:
                 wynik += sorted(x for x in p.iterdir() if x.is_file() and not x.name.endswith(".pub"))[:10]
             elif p.is_file():
                 wynik.append(p)
-    if dom_admina is not None:
-        wynik.append(dom_admina / ".config" / "gh" / "hosts.yml")
+    if dom_wlasciciela is not None:
+        wynik.append(dom_wlasciciela / ".config" / "gh" / "hosts.yml")
     return list(dict.fromkeys(wynik))[:MAKS_WPISOW]
 
 
@@ -152,20 +152,20 @@ def test_klucza(sciezka: Path, katalog_stanu: Path) -> dict[str, Any]:
     return {"stan": "blad", "opis": (next((w.strip() for w in tekst.splitlines() if w.strip()), "") or f"kod {wynik.returncode}")[:200]}
 
 
-def _dom_admina() -> Path | None:
+def _dom_wlasciciela() -> Path | None:
     try:
         return Path(pwd.getpwnam("danaco-official").pw_dir)
     except KeyError:
         return None
 
 
-def odczytaj(k: Kontekst, parametry: dict[str, Any] | None, katalog: Path = KATALOG_SEKRETOW, dom_admina: Path | None = None) -> dict[str, Any]:
+def odczytaj(k: Kontekst, parametry: dict[str, Any] | None, katalog: Path = KATALOG_SEKRETOW, dom_wlasciciela: Path | None = None) -> dict[str, Any]:
     parametry = parametry or {}
     if set(parametry) - {"test"} or not isinstance(parametry.get("test", False), bool):
         raise BladAkcji("zle-zadanie", "Odczyt tokenów GitHub przyjmuje tylko parametr test (prawda albo fałsz).")
     test = parametry.get("test", False)
     wpisy: list[tuple[dict[str, Any], tuple[str, str] | None, Path]] = []
-    for sciezka in _pliki(katalog, dom_admina if dom_admina is not None else _dom_admina()):
+    for sciezka in _pliki(katalog, dom_wlasciciela if dom_wlasciciela is not None else _dom_wlasciciela()):
         tresc = _czytaj(sciezka)
         sekret = _sekret(tresc) if tresc is not None else None
         if sekret is None:

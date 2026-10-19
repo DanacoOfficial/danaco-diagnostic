@@ -15,10 +15,10 @@ nie zostanie wykonany. Style xterm.js trafiają do arkuszy konstruowanych w cien
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
 | `terminal.js` | zbudowany pakiet, ok. 380 kB, ładowany leniwie | `zrodlo/zbuduj.sh` | tak |
 | `licencje.txt` | pełne teksty licencji pakietów zawartych w `terminal.js`, podawane pod `/terminal-licencje.txt` | `zrodlo/zbuduj.mjs` | tak |
-| `zrodlo/` | kod wejściowy, wersje pakietów i skrypt budowy (opis: `zrodlo/README.md`) | admin | tak |
+| `zrodlo/` | kod wejściowy, wersje pakietów i skrypt budowy (opis: `zrodlo/README.md`) | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Po zmianie w `zrodlo/` uruchom `zrodlo/zbuduj.sh` i zatwierdź zmieniony `terminal.js` razem ze źródłem.

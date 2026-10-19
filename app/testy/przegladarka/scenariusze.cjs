@@ -850,7 +850,7 @@ async function scenariuszDodawaniaSerwera(przegladarka) {
   await naZywo(strona);
   await strona.locator("a", { hasText: "Dodaj serwer" }).click();
   await strona.locator("#serwer-nowy-nazwa").waitFor({ timeout: 8000 });
-  wynik("dodawanie: formularz z kontem admin", (await strona.locator("#serwer-nowy-konto").inputValue()) === "admin");
+  wynik("dodawanie: formularz z kontem danaco-official", (await strona.locator("#serwer-nowy-konto").inputValue()) === "danaco-official");
   await strona.locator("#serwer-nowy-nazwa").fill("Zła Nazwa");
   await strona.locator("#serwer-nowy-adres").fill("51.68.10.20");
   await strona.locator("#serwer-nowy-adres").press("Enter");

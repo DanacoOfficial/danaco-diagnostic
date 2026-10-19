@@ -25,7 +25,7 @@ const STANY_KONT_MODELU = { ok: ["ok", "Dostępne"], limited: ["uwaga", "Limit"]
 const KONTA_MODELU = "/api/model-accounts";
 
 OPISY.kolumny.tokenyGithub = {
-  wpis: "Plik z tokenem albo kluczem (katalog sekretów serwera albo gh konta admin). Wartość nigdy nie trafia na stronę.",
+  wpis: "Plik z tokenem albo kluczem (katalog sekretów serwera albo gh konta danaco-official). Wartość nigdy nie trafia na stronę.",
   rodzaj: "Rodzaj poświadczenia rozpoznany z budowy (bez pokazywania wartości).",
   stan: "Wynik ostatniego testu: GitHub przyjął albo odrzucił poświadczenie.",
   konto: "Login konta albo repozytorium, do którego należy poświadczenie (z odpowiedzi GitHuba).",
@@ -50,7 +50,7 @@ function radaTokenu(serwer, t) {
       opis: "Otwiera terminal serwera " + serwer + " z poleceniem odnowienia logowania gh (bez wykonania; uruchamiasz je klawiszem Enter)." }, ikona("terminal"), "Odnów w terminalu");
   }
   if (t.rodzaj === "klucz SSH") return h("span", { klasa: "uwierzytelnienia-rada" }, "Dodaj klucz publiczny ponownie w repozytorium (Deploy keys) albo w koncie GitHub.");
-  return h("span", { klasa: "uwierzytelnienia-rada" }, "Wygeneruj nowy token w GitHubie i zapisz go w tym samym pliku (konto admin, prawa 0600).");
+  return h("span", { klasa: "uwierzytelnienia-rada" }, "Wygeneruj nowy token w GitHubie i zapisz go w tym samym pliku (konto danaco-official, prawa 0600).");
 }
 
 function blokGithub(ctx) {
@@ -76,7 +76,7 @@ function blokGithub(ctx) {
     } };
   });
   return blok({ klucz: "uwierzytelnienia-github", tytul: "GitHub", klasaTytulu: "k-tytul-karty", akcja: przycisk,
-    podtytul: "Tokeny i klucze wdrożeniowe z katalogu sekretów serwera oraz logowanie gh konta admin. Strona pokazuje tylko rodzaj i wynik testu, nigdy wartość." +
+    podtytul: "Tokeny i klucze wdrożeniowe z katalogu sekretów serwera oraz logowanie gh konta danaco-official. Strona pokazuje tylko rodzaj i wynik testu, nigdy wartość." +
       (test.dane && test.dane.sprawdzono ? " Sprawdzono: " + dataGodzina(test.dane.sprawdzono) + "." : "") },
   test.blad || lista.blad ? komunikat("uwaga", "Nie udało się odczytać tokenów: " + (test.blad || lista.blad)) : null,
   !dane && (lista.trwa || test.trwa) ? ladowanie("Odczytuję tokeny GitHub…", "uwierzytelnienia|ladowanie") : null,

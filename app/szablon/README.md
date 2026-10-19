@@ -32,15 +32,15 @@ narzędzie zrzutów ekranu `testy/zrzuty_ekranu.py`.
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `index.html` | punkt montowania: metadane, wpisy arkuszy i modułów, kontenery `data-komponent`; miejsce na osadzony stan (`<script id="stan-poczatkowy" type="application/json">`) i odwołania `zasob:<plik>` powstają przy składaniu | admin | tak |
-| `style/` | warstwy ogólne: motyw (zmienne), podstawa, układ (opis: `style/README.md`) | admin | tak |
-| `komponenty/` | komponenty interfejsu, po jednym katalogu na panel, okno, pasek lub widok (opis: `komponenty/README.md`) | admin | tak |
-| `wspolne/` | moduły ES wspólne dla komponentów, bez własnego arkusza (opis: `wspolne/README.md`) | admin | tak |
-| `zasoby/` | kroje pisma z licencjami i obrazy strony (opis: `zasoby/README.md`) | admin | tak |
-| `aplikacja/` | manifest, service worker i ikony aplikacji instalowanej na telefonie i komputerze (opis: `aplikacja/README.md`) | admin | tak |
-| `edytor/` | pakiet edytora kodu (CodeMirror 6) podawany pod `/edytor.js`, jego źródło i licencje (opis: `edytor/README.md`) | admin | tak |
-| `terminal/` | pakiet terminala w przeglądarce (xterm.js 6.0.0) podawany pod `/terminal.js`, jego źródło i licencje (opis: `terminal/README.md`) | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `index.html` | punkt montowania: metadane, wpisy arkuszy i modułów, kontenery `data-komponent`; miejsce na osadzony stan (`<script id="stan-poczatkowy" type="application/json">`) i odwołania `zasob:<plik>` powstają przy składaniu | danaco-official | tak |
+| `style/` | warstwy ogólne: motyw (zmienne), podstawa, układ (opis: `style/README.md`) | danaco-official | tak |
+| `komponenty/` | komponenty interfejsu, po jednym katalogu na panel, okno, pasek lub widok (opis: `komponenty/README.md`) | danaco-official | tak |
+| `wspolne/` | moduły ES wspólne dla komponentów, bez własnego arkusza (opis: `wspolne/README.md`) | danaco-official | tak |
+| `zasoby/` | kroje pisma z licencjami i obrazy strony (opis: `zasoby/README.md`) | danaco-official | tak |
+| `aplikacja/` | manifest, service worker i ikony aplikacji instalowanej na telefonie i komputerze (opis: `aplikacja/README.md`) | danaco-official | tak |
+| `edytor/` | pakiet edytora kodu (CodeMirror 6) podawany pod `/edytor.js`, jego źródło i licencje (opis: `edytor/README.md`) | danaco-official | tak |
+| `terminal/` | pakiet terminala w przeglądarce (xterm.js 6.0.0) podawany pod `/terminal.js`, jego źródło i licencje (opis: `terminal/README.md`) | danaco-official | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie. Komponent niepotrzebny usuwa się razem z jego wpisami w `index.html`.

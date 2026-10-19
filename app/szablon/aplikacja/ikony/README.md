@@ -11,13 +11,13 @@ powiadomienia), `danaco_diagnostic/aplikacja.py` (podaje pliki PNG pod `/ikony/`
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `znak-zrodlo.png` | znak Danaco Group, źródło wszystkich ikon poniżej | admin (kopia ze strony firmowej) | tak |
-| `ikona-512.png` | ikona aplikacji (Android, komputer): biały kafel z zaokrąglonymi rogami i cienką ramką `#D5DAE5`, znak o wysokości 330 px | admin | tak |
-| `ikona-192.png` | ta sama ikona w rozmiarze 192 × 192 (`magick ikona-512.png -filter Lanczos -resize 192x192`) | admin | tak |
-| `ikona-maskowalna-512.png` | ikona maskowalna: biała pełna plansza, znak o wysokości 270 px (w strefie bezpiecznej, system przycina ją sam) | admin | tak |
-| `apple-touch-ikona.png` | ikona iPhone'a 180 × 180: biała pełna plansza, znak o wysokości 120 px | admin | tak |
-| `znaczek-96.png` | biały znaczek powiadomienia na pasku Androida: sama sylwetka znaku (wysokość 84 px) na przezroczystym tle | admin | tak |
+| `README.md` | ten opis | danaco-official | tak |
+| `znak-zrodlo.png` | znak Danaco Group, źródło wszystkich ikon poniżej | danaco-official (kopia ze strony firmowej) | tak |
+| `ikona-512.png` | ikona aplikacji (Android, komputer): biały kafel z zaokrąglonymi rogami i cienką ramką `#D5DAE5`, znak o wysokości 330 px | danaco-official | tak |
+| `ikona-192.png` | ta sama ikona w rozmiarze 192 × 192 (`magick ikona-512.png -filter Lanczos -resize 192x192`) | danaco-official | tak |
+| `ikona-maskowalna-512.png` | ikona maskowalna: biała pełna plansza, znak o wysokości 270 px (w strefie bezpiecznej, system przycina ją sam) | danaco-official | tak |
+| `apple-touch-ikona.png` | ikona iPhone'a 180 × 180: biała pełna plansza, znak o wysokości 120 px | danaco-official | tak |
+| `znaczek-96.png` | biały znaczek powiadomienia na pasku Androida: sama sylwetka znaku (wysokość 84 px) na przezroczystym tle | danaco-official | tak |
 
 Polecenia (ImageMagick, w tym katalogu):
 ```

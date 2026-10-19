@@ -62,7 +62,7 @@ EOF
 blad() { echo "BŁĄD: $*" >&2; exit 1; }
 info() { echo "-- $*"; }
 
-WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=danaco-official SERWER_AKCJI=""
+WYJSCIE="" SERWER="" ZDALNIE=() TYLKO_ZDALNIE=0 USUN_KATALOG=0 TRYB=zainstaluj KORZEN="" KLUCZ_ZE_STDIN=0 WERSJA="" USUN_ZRODLO=0 BEZ_ZAPORY=0 KONTO_SSH=danaco-official KONTO_WLASCICIELA=danaco-official SERWER_AKCJI=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wyjscie) WYJSCIE=${2:?Brak wartości dla --wyjscie}; shift 2 ;;
@@ -240,7 +240,7 @@ utworz_katalog_nadrzedny() {
 	[ ! -d "$rodzic" ] || return 0
 	dziadek=$(dirname "$rodzic")
 	[ -d "$dziadek" ] || install -d -m 0755 -o root -g root "$dziadek"
-	install -d -m 0755 -o admin -g admin "$rodzic"
+	install -d -m 0755 -o "$KONTO_WLASCICIELA" -g "$KONTO_WLASCICIELA" "$rodzic"
 }
 
 # Wartości startowe ustawień: w repozytorium i w wersji wydania katalog diagnostic-config/ obok app/, w zainstalowanym
@@ -259,7 +259,7 @@ krok_synchronizacja() {
 		install -d -m 0755 "$WYJSCIE" "$WYJSCIE/app" "$WYJSCIE/data"
 		utworz_katalog_logow
 		# app/pomiar/o.js jedzie razem z app/ (prawa 0755/0644 z tej linii i z krok_prawa): Caddy obu serwerów podaje go witrynom
-		# jako własny użytkownik (nexus: caddy, server: admin), więc plik musi być czytelny dla wszystkich.
+		# jako własny użytkownik (caddy), więc plik musi być czytelny dla wszystkich.
 		# --delete-excluded: katalog usuniętego modułu z samym __pycache__ też ma zniknąć z wyjścia.
 		rsync -a --delete --delete-excluded --chmod=D0755,F0644 --exclude='__pycache__' --exclude='/WERSJA' --exclude='/diagnostic-config' "$ZRODLO/app/" "$WYJSCIE/app/"
 		install -d -m 0755 "$WYJSCIE/app/diagnostic-config"
@@ -293,7 +293,7 @@ krok_prawa() {
 	chmod 0700 "$WYJSCIE/data/odwiedziny"
 	[ ! -e "$WYJSCIE/data/README.md" ] || chmod 0644 "$WYJSCIE/data/README.md"
 	chmod 0755 "$WYJSCIE" "$WYJSCIE/data"
-	# Katalog dzienników aplikacji (setgid, ACL grupy admin i konta agent) dziedziczy prawa po rodzicu: dziennik akcji jest tylko dla roota.
+	# Katalog dzienników aplikacji (setgid, ACL kont właściciela) dziedziczy prawa po rodzicu: dziennik akcji jest tylko dla roota.
 	if [ "$LOGI" != "$WYJSCIE/logs" ]; then
 		chmod 0755 "$(dirname "$LOGI")"
 		chmod 0644 "$(dirname "$LOGI")/README.md"
@@ -674,7 +674,7 @@ ZDALNE_WYJSCIE='k=/$(hostname -s); if [ -d "$k/danaco-services" ]; then echo "$k
 'w=$(sudo -n /usr/bin/python3 -c "import json; print(json.load(open(\"/etc/danaco/danaco-diagnostic/ustawienia.json\")).get(\"wyjscie\") or \"\")" 2>/dev/null); '\
 'echo "${w:-/danaco-services/danaco-diagnostic}"; fi'
 
-# Połączenie SSH idzie z konta admin (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.
+# Połączenie SSH idzie z konta $KONTO_SSH (tam jest alias drugiego serwera i klucz), także gdy instalator działa jako root.
 # Polecenie zdalne składa wołający, a wartości lokalne w nim zacytował przez printf %q.
 # shellcheck disable=SC2029
 ssh_zdalnie() {
@@ -700,7 +700,7 @@ wdroz_zdalnie() {
 	q_alias=$(printf '%q' "$alias")
 	q_wersja=$(printf '%q' "${WERSJA:-nieznana}")
 	info "Wdrażam na $alias ($wyjscie_zdalne)."
-	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u admin 2>/dev/null || echo 0) -g \$(id -g admin 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
+	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o \$(id -u $KONTO_WLASCICIELA 2>/dev/null || echo 0) -g \$(id -g $KONTO_WLASCICIELA 2>/dev/null || echo 0) \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
 	local pliki=(app logs data README.md)
 	[ ! -d "$ZRODLO/diagnostic-config" ] || pliki+=(diagnostic-config)
 	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c "${pliki[@]}" \

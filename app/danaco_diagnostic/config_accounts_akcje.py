@@ -4,7 +4,7 @@
   (ten sam pomocnik z limitem prób co przy edytorze hooków); dziennik akcji zapisuje przygotowanie, hasło i wykonanie z nazwą konta,
   bez wartości. Token wraca wyłącznie w polu `token` odpowiedzi tej akcji (nie w `komunikat` ani `szczegoly`, które trafiają do dziennika).
 * `model-account-token-set` — nowy token przychodzi jako sekret żądania (poza `cel`, więc nie trafia do dziennika), idzie na stdin
-  pomocnika `danaco-official-accounts set N --verify` (kontrola jednym zapytaniem API, zapis atomowy root:admin 0640). Też po haśle.
+  pomocnika `danaco-official-accounts set N --verify` (kontrola jednym zapytaniem API, zapis atomowy root:danaco-code-cli-proxy 0640). Też po haśle.
 * `model-account-oauth-start` — początek logowania OAuth (jak setup-token klienta Code CLI): panel generuje PKCE i state, trzyma weryfikator w pamięci
   (`config_accounts_oauth`) i zwraca adres logowania Anthropic oraz identyfikator przebiegu. Nic nie zapisuje, więc bez hasła (hasło przy dokończeniu).
 * `model-account-oauth-finish` — dokończenie: kod wklejony po zalogowaniu (sekret żądania, poza `cel`) i weryfikator idą na stdin pomocnika
@@ -94,7 +94,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
              "Wynik poda każdą kopię osobno: ścieżkę, status zapisu i restartu. Wartość tokenu nie pojawi się w panelu."],
             "wysokie", "błędny albo cudzy token odetnie to konto od pracy, a restart asystenta Lex chwilowo przerwie jego usługę.", "czesciowo",
             "Poprzedniego tokenu panel nie przechowuje: przywraca się go, zapisując go ponownie (przycisk „Nowy token”).",
-            [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:admin 0640) i kopie z rejestru konsumentów")], wymaga_hasla=True)
+            [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:danaco-code-cli-proxy 0640) i kopie z rejestru konsumentów")], wymaga_hasla=True)
     if akcja == REVEAL:
         return OpisAkcji(
             f"Pokazać pełny token konta {konto}?",
@@ -110,7 +110,7 @@ def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, An
          "Proxy kont modelu i program pomiaru czytają plik przy każdym użyciu, więc nowy token działa od następnego zapytania; wynik poda każdą kopię osobno."],
         "wysokie", "błędny albo cudzy token odetnie to konto od pracy do czasu wymiany.", "czesciowo",
         "Poprzedniego tokenu panel nie przechowuje: przywraca się go, zapisując go ponownie tym samym przyciskiem.",
-        [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:admin 0640)")], wymaga_hasla=True)
+        [("Konto", konto), ("Serwer", serwer), ("Plik", f"/etc/danaco/secrets/api/model-accounts/{konto} (root:danaco-code-cli-proxy 0640)")], wymaga_hasla=True)
 
 
 def _blad_pomocnika(kod: int, komunikat: str, co: str) -> BladAkcji:
