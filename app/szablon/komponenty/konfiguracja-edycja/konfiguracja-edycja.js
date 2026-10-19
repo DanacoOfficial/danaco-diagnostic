@@ -9,11 +9,22 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { powiadom } from "../powiadomienie/powiadomienie.js";
 import { widokRoznic } from "../roznice/roznice.js";
 import { wynikTestow, wynikWdrozenia } from "../konfiguracja-wdrozenie/konfiguracja-wdrozenie.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 
 const edycje = new Map();
 
 // Wynik udanego zapisu przeżywa wyczyszczenie stanu edycji, bo po zapisie formularz wczytuje świeży plik.
 const wynikiZapisu = new Map();
+
+let blokadaEdycjiZarejestrowana = false;
+
+/* Niezapisana treść pliku repozytorium konfiguracji wstrzymuje samoczynne przeładowanie na nową wersję programu. Rejestracja następuje przy pierwszej edycji,
+   a nie przy wczytaniu modułu: moduł jest w programie głównym, w cyklu importów z `nowa-wersja.js`, więc rejestr blokad jeszcze nie istnieje, gdy moduł się wykonuje. */
+function zarejestrujBlokadeEdycji() {
+  if (blokadaEdycjiZarejestrowana) return;
+  blokadaEdycjiZarejestrowana = true;
+  zarejestrujBlokadePrzeladowania(() => [...edycje.values()].some((s) => czyZmieniona(s.poczatek, s.tresc)));
+}
 
 function stanEdycji(serwer, sciezka, plik) {
   const k = serwer + "|" + sciezka;
@@ -23,6 +34,7 @@ function stanEdycji(serwer, sciezka, plik) {
     poczatek: plik.tresc, tresc: plik.tresc, zmieniono_ns: plik.zmieniono_ns, komunikat: plik.nowy ? "Nowy plik " + sciezka : proponowanyKomunikat(sciezka), testy: false, wdroz: false, pomin: false,
     sprawdzenie: null, trwa: null, blad: null, kodBledu: null, ryzykaZapisu: null, wynik: null, usuwanie: false, nieaktualny: !!biezacy && czyZmieniona(biezacy.poczatek, biezacy.tresc),
   };
+  zarejestrujBlokadeEdycji();
   edycje.set(k, nowy);
   return nowy;
 }

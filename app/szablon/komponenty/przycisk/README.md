@@ -1,11 +1,22 @@
 # przycisk
 
 ## Cel
-Przyciski akcji i ikon, grupy przycisków, powód wyłączenia przycisku napraw (brak logowania, brak połączenia) i opis procesu, któremu sygnał nic nie zrobi (wątek jądra, proces zakończony).
+Przyciski akcji i ikon, grupy przycisków oraz powód wyłączenia przycisku napraw. Powód to brak logowania, brak połączenia albo proces, któremu sygnał nic nie zrobi (wątek jądra, proces zakończony).
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/dostep/dostep.js`, `komponenty/dyski/dyski.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/konta/konta.js`, `komponenty/kontenery/kontenery.js`, `komponenty/maszyny/maszyny.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/procesy/procesy.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/uslugi/uslugi.js`, `komponenty/witryny/witryny.js`, `komponenty/zadania/zadania.js`, `komponenty/zapora/zapora.js`, `wspolne/serwery.js`.
-- Publiczny interfejs (eksporty): `powodBlokadyNapraw`, `przyciskAkcji`, `niemozliwoscWKomorce`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/serwery.js`, `komponenty/aktualizacje`, `komponenty/alarmy-dzialania`, `komponenty/automatyzacje`,
+  `komponenty/centrum-napraw`, `komponenty/config-wersje`, `komponenty/config-zmiany`, `komponenty/danaco-too`, `komponenty/dostep`,
+  `komponenty/dyski`, `komponenty/historia-napraw`, `komponenty/konta`, `komponenty/kontenery`, `komponenty/maszyny`, `komponenty/odwiedziny`,
+  `komponenty/okno-naprawy`, `komponenty/polaczenia`, `komponenty/procesy`, `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/uslugi`,
+  `komponenty/uwierzytelnienia`, `komponenty/witryny`, `komponenty/wydania`, `komponenty/zadania`, `komponenty/zapora`, `komponenty/zlecenia`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `powodBlokadyNapraw(nazwa)`
+  - `przyciskAkcji(o)`
+  - `niemozliwoscWKomorce(p, klucz)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `przycisk-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

@@ -11,8 +11,6 @@ from pathlib import Path
 
 KATALOG_KOMPONENTOW = "komponenty"
 ROZSZERZENIA_KOMPONENTU = (".css", ".js", ".html")
-# Komponenty, które mają jeszcze powstać w pełnym kształcie (README dopisuje właściciel komponentu); lista do opróżnienia po scaleniu W06.
-BEZ_README_DO_CZASU_SCALENIA = frozenset({"uwierzytelnienia"})
 
 
 class BladKatalogu(ValueError):
@@ -28,6 +26,11 @@ class Komponent:
         """Plik komponentu o danym rozszerzeniu (`.css`, `.js`, `.html`) albo None, gdy komponent go nie ma."""
         sciezka = self.katalog / f"{self.nazwa}{rozszerzenie}"
         return sciezka if sciezka.is_file() else None
+
+    @property
+    def grupa_katalogu(self) -> str | None:
+        """Nazwa katalogu grupy, w którym leży komponent (`komponenty/<grupa>/<nazwa>/`), albo None dla układu płaskiego (`komponenty/<nazwa>/`)."""
+        return None if self.katalog.parent.name == KATALOG_KOMPONENTOW else self.katalog.parent.name
 
     def sciezka_wzgledna(self, korzen: Path, rozszerzenie: str) -> str | None:
         """Ścieżka pliku komponentu względem katalogu szablonu (z ukośnikami `/`), do wpisu `<link>`/`<script>` albo None."""
@@ -54,7 +57,7 @@ def zbuduj(korzen: Path) -> dict[str, Komponent]:
         if katalog.name in komponenty:
             bledy.append(f"dwa katalogi komponentu „{katalog.name}”: {komponenty[katalog.name].katalog.relative_to(korzen)} i {katalog.relative_to(korzen)}")
             return
-        if not (katalog / "README.md").is_file() and katalog.name not in BEZ_README_DO_CZASU_SCALENIA:
+        if not (katalog / "README.md").is_file():
             bledy.append(f"komponent „{katalog.name}” nie ma README.md")
         komponenty[katalog.name] = Komponent(katalog.name, katalog)
 

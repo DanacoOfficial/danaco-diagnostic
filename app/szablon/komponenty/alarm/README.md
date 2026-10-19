@@ -4,8 +4,20 @@
 Karta jednego alarmu: poziom, treść, rada, odnośniki do elementu i działania (wyciszenie).
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/alarmy/alarmy.js`, `komponenty/kopie/kopie.js`, `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/szczegoly/szczegoly.js`, `wspolne/rysowanie-widoku.js`, `wspolne/serwery.js`.
-- Publiczny interfejs (eksporty): `KOLEJNOSC_ALARMOW`, `ETYKIETY_ALARMOW`, `liczbaAlarmow`, `alarmyPosortowane`, `adresElementuAlarmu`, `kartaAlarmu`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `wspolne/serwery.js`, `komponenty/aktualizacje`, `komponenty/alarmy`,
+  `komponenty/alarmy-dzialania`, `komponenty/config-alarmy`, `komponenty/kopie`, `komponenty/pulpit`, `komponenty/strona-serwera`,
+  `komponenty/szczegoly`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `KOLEJNOSC_ALARMOW`
+  - `ETYKIETY_ALARMOW`
+  - `liczbaAlarmow(st, poziom)`
+  - `alarmyPosortowane(st)`
+  - `adresElementuAlarmu(nazwa, a, st)` — Adres elementu, którego dotyczy alarm (strona szczegółów albo obszar).
+  - `kartaAlarmu(a, nazwa, st, opcje)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `alarm-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

@@ -4,8 +4,14 @@
 Obszar „Alarmy”: lista alarmów serwera i odnośniki do historii.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ocenaObszaruAlarmy`, `trescAlarmy`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ocenaObszaruAlarmy(ctx)`
+  - `trescAlarmy(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `alarmy-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

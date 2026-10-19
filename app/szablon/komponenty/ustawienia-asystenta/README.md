@@ -5,11 +5,20 @@ Okno ustawień asystenta: historia i pamięć rozmów, głos, mikrofon, instrukc
 głosowej. Budowa widoków asystenta (panel, pasek, okno, menu, załączniki, dyktowanie) jest w `komponenty/asystent/asystent-widok.js`.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/asystent/asystent.js`, `komponenty/asystent/asystent-widok.js`, `komponenty/logowanie/logowanie.js`,
-  `komponenty/naglowek/naglowek.js`, `komponenty/nowa-wersja/nowa-wersja.js`.
-- Publiczny interfejs (eksporty): `ustawieniaAsystentaWartosc`, `ustawieniaAsystentaCzytajTekst`, `ustawieniaAsystentaMikrofon`, `ustawieniaAsystentaAudio`,
-  `ustawieniaAsystentaOtworz`, `ustawieniaAsystentaUruchom`, `asystPoZmianieSesji` (reakcja na zalogowanie i wylogowanie: zamyka okno ustawień i czyści stan
-  asystenta; zostaje tutaj, bo importuje ją `komponenty/logowanie/logowanie.js`).
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/asystent`, `komponenty/logowanie`, `komponenty/naglowek`, `komponenty/nowa-wersja`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ustawieniaAsystentaWartosc(nazwa)`
+  - `ustawieniaAsystentaCzytajTekst()`
+  - `ustawieniaAsystentaMikrofon()` — Ustawienia mikrofonu z tej przeglądarki; wynik jest trzymany w pamięci, bo pętla wykrywania mowy pyta o próg co 40 ms.
+  - `ustawieniaAsystentaAudio(podstawa)`
+  - `ustawieniaAsystentaOtworz(zakladka, zrodlo)` — zrodlo: element, na który wraca fokus po zamknięciu (pozycja menu albo panelu znika razem z nim, więc wołający podaje przycisk, który zostaje).
+  - `ustawieniaAsystentaUruchom()`
+  - `asystPoZmianieSesji()`
+<!-- koniec -->
+- `asystPoZmianieSesji` (reakcja na zalogowanie i wylogowanie: zamyka okno ustawień i czyści stan asystenta) zostaje w tym komponencie, bo importuje ją `komponenty/logowanie`.
 - Punkty styku: klasy z przedrostkiem `ustawienia-asystenta-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`)
   albo własne klasy-aliasy w swoich arkuszach. Moduł nie używa klas `asystent-*`.
 

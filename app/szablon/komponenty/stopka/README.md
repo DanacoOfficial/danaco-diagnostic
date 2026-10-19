@@ -4,8 +4,13 @@
 Stopka programu: logo, teksty o stanie i odnośniki.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `wspolne/komunikacja.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `rysujStopke`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `rysujStopke()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `stopka-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

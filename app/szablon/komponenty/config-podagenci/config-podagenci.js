@@ -6,10 +6,14 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 
 /* ---------- Okno „Podagenci w tle”: modele i limity podagentów (agenci.json), które usługa podagentów (danaco-agents) czyta przy każdym uruchomieniu podagenta ---------- */
 const SCIEZKA = "/api/danaco-config/podagenci";
 const stanPodagentow = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+
+/* Niezapisane zmiany podagentów w tle wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => !!stanPodagentow.poczatek && Object.keys(zmienione()).length > 0);
 
 function kopiaPodagentow(x) {
   return JSON.parse(JSON.stringify(x));

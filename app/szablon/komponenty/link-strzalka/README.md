@@ -4,8 +4,16 @@
 Odnośnik z napisem i strzałką.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/alarm/alarm.js`, `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/blok/blok.js`, `komponenty/dyski/dyski.js`, `komponenty/kosz/kosz.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/procesy/procesy.js`, `komponenty/pulpit/pulpit.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/strony/strony.js`, `komponenty/szczegoly/szczegoly.js`, `komponenty/uslugi/uslugi.js`.
-- Publiczny interfejs (eksporty): `linkStrzalka`.
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/alarm`, `komponenty/alarmy-dzialania`, `komponenty/automatyzacje`, `komponenty/blok`, `komponenty/centrum-napraw`,
+  `komponenty/dyski`, `komponenty/dzienniki`, `komponenty/kosz`, `komponenty/odwiedziny`, `komponenty/polaczenia`, `komponenty/procesy`,
+  `komponenty/pulpit`, `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/strony`, `komponenty/szczegoly`, `komponenty/uslugi`,
+  `komponenty/uwierzytelnienia`, `komponenty/wykres`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `linkStrzalka(tekst, adres, klucz)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `link-strzalka-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

@@ -15,7 +15,8 @@ def _poprawny() -> dict:
     return {
         "wersja": 1, "arkusze": ["style/motyw.css", "komponent:przycisk", "komponent:dymek", "komponent:bez-arkusza"],
         "moduly": ["komponent:dymek", "komponent:bez-arkusza", "wspolne/uruchomienie.js"], "kontenery": ["dymek", "ogloszenie"],
-        "pakiety_na_zadanie": {"narzedzia": ["bez-arkusza", "przycisk"]}, "zaleznosci_kaskady": [["dymek", "przycisk"]], "grupa": {},
+        "pakiety_na_zadanie": {"narzedzia": ["bez-arkusza", "przycisk"]}, "zaleznosci_kaskady": [["dymek", "przycisk"]],
+        "grupa": {"przycisk": "podstawa", "dymek": "podstawa", "bez-arkusza": "szkielet"},
     }
 
 
@@ -46,6 +47,38 @@ class TestManifestu(unittest.TestCase):
         self.assertEqual(rozwiazany.pakiety, {"narzedzia": ("komponenty/bez-arkusza/bez-arkusza.js",)})
         self.assertEqual(rozwiazany.manifest.zaleznosci_kaskady, (("dymek", "przycisk"),))
         self.assertEqual(sorted(rozwiazany.komponenty), ["bez-arkusza", "dymek", "przycisk"])
+
+    def test_komponenty_w_grupach_obejmuja_kazda_grupe_i_sa_posortowane(self) -> None:
+        self.zapisz(_poprawny())
+        w_grupach = manifest.rozwiaz(self.korzen).komponenty_w_grupach()
+        self.assertEqual(tuple(w_grupach), manifest.GRUPY)
+        self.assertEqual(w_grupach["podstawa"], ("dymek", "przycisk"))
+        self.assertEqual(w_grupach["szkielet"], ("bez-arkusza",))
+        self.assertEqual(w_grupach["narzedzia"], ())
+
+    def test_grupa_spoza_dozwolonych_to_blad_przy_odczycie(self) -> None:
+        self.zapisz({**_poprawny(), "grupa": {"przycisk": "podstawa", "dymek": "wymyslona"}})
+        with self.assertRaisesRegex(BladManifestu, "nieznane grupy: wymyslona"):
+            manifest.wczytaj(self.korzen)
+
+    def test_komponent_bez_grupy_to_blad_z_nazwa_komponentu(self) -> None:
+        self.zapisz({**_poprawny(), "grupa": {"przycisk": "podstawa", "dymek": "podstawa"}})
+        with self.assertRaisesRegex(BladManifestu, "komponenty bez grupy w polu „grupa” manifestu: bez-arkusza"):
+            manifest.rozwiaz(self.korzen)
+
+    def test_komponent_w_katalogu_innej_grupy_niz_w_manifescie_to_blad(self) -> None:
+        katalog = self.korzen / "komponenty" / "szkielet"
+        katalog.mkdir()
+        (self.korzen / "komponenty" / "bez-arkusza").rename(katalog / "bez-arkusza")
+        self.zapisz(_poprawny())
+        manifest.rozwiaz(self.korzen)  # katalog „szkielet” zgadza się z grupą z manifestu
+        self.zapisz({**_poprawny(), "grupa": {**_poprawny()["grupa"], "bez-arkusza": "obszary"}})
+        with self.assertRaisesRegex(BladManifestu, r"bez-arkusza \(katalog w grupie szkielet, manifest: obszary\)"):
+            manifest.rozwiaz(self.korzen)
+
+    def test_dozwolone_grupy_to_czternascie_nazw_bez_powtorzen(self) -> None:
+        self.assertEqual(len(manifest.GRUPY), 14)
+        self.assertEqual(len(set(manifest.GRUPY)), 14)
 
     def test_nieznany_komponent_w_arkuszach_modulach_pakietach_i_parach_to_blad(self) -> None:
         for pole, wartosc in (("arkusze", ["komponent:nie-ma"]), ("moduly", ["komponent:nie-ma"]), ("pakiety_na_zadanie", {"x": ["nie-ma"]}),
@@ -110,7 +143,9 @@ class TestManifestuSzablonuProgramu(unittest.TestCase):
                     self.assertTrue(nazwa in wymienione or nazwa in w_pakietach or komponent.plik(".js") is None,
                                     "komponent z modułem jest w `moduly` albo w pakiecie na żądanie (albo importuje go inny moduł)")
         self.assertEqual(sorted(rozwiazany.pakiety), ["config", "hooki", "narzedzia", "obszary"])
-        self.assertEqual(rozwiazany.manifest.grupa, {}, "pole `grupa` wypełnia fala 2 (W15)")
+        grupy = rozwiazany.komponenty_w_grupach()
+        self.assertEqual(sorted(rozwiazany.manifest.grupa), sorted(rozwiazany.komponenty), "każdy komponent ma dokładnie jedną grupę")
+        self.assertEqual([g for g, nazwy in grupy.items() if not nazwy], [], "żadna z czternastu grup nie jest pusta")
 
 
 if __name__ == "__main__":

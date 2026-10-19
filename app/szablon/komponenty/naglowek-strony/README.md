@@ -4,8 +4,16 @@
 Pasmo nagłówka strony: okruszki, tytuł, opis, akcje i karta „w skrócie”.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/pulpit/pulpit.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/strony/strony.js`, `komponenty/szczegoly/szczegoly.js`, `komponenty/zadania/zadania.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `kartaSkrotu`, `naglowekStrony`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `komponenty/dostepy`, `komponenty/konta-modelu`, `komponenty/koszty`, `komponenty/pulpit`,
+  `komponenty/sesje-claude`, `komponenty/strona-serwera`, `komponenty/strony`, `komponenty/szczegoly`, `komponenty/wydania`, `komponenty/zadania`,
+  `komponenty/zakladka-config`, `komponenty/zlecenia`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `kartaSkrotu(wiersze, tytul)`
+  - `naglowekStrony(w)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `naglowek-strony-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

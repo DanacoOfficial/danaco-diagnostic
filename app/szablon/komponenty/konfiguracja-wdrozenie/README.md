@@ -1,11 +1,18 @@
 # konfiguracja-wdrozenie
 
 ## Cel
-Wdrożenie i testy katalogów repozytorium konfiguracji: dla każdego katalogu sprawdzenie zgodności narzędziem wdrożenia (nic nie zmienia), wdrożenie z oknem opisującym skutek i przyciskiem „Wdróż teraz” (bez pola do zaznaczenia i bez blokady) oraz testy z wyborem pojedynczych. Wyjście narzędzi widać w widoku, a niezatwierdzone zmiany objęte wdrożeniem są zgłaszane. Eksportuje też widoki wyników dla edytora pliku. Wdrożenie katalogu `danaco-mcp-config` uruchamia `danaco-mcp-wdroz` bez argumentu, czyli rejestruje serwery MCP na kontach (`wdrozenie_konfiguracji.py`, wpis `danaco-mcp-config`); sprawdzenie zgodności tylko porównuje wpisy.
+Wdrożenia i testy katalogów repozytorium konfiguracji z wynikiem narzędzia wdrożenia. Zakres: dla każdego katalogu sprawdzenie zgodności narzędziem wdrożenia (nic nie zmienia), wdrożenie z oknem opisującym skutek i przyciskiem „Wdróż teraz” (bez pola do zaznaczenia i bez blokady) oraz testy z wyborem pojedynczych. Wyjście narzędzi widać w widoku, a niezatwierdzone zmiany objęte wdrożeniem są zgłaszane. Eksportuje też widoki wyników dla edytora pliku. Wdrożenie katalogu `danaco-mcp-config` uruchamia `danaco-mcp-wdroz` bez argumentu, czyli rejestruje serwery MCP na kontach (`wdrozenie_konfiguracji.py`, wpis `danaco-mcp-config`); sprawdzenie zgodności tylko porównuje wpisy.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/repozytorium-konfiguracji`, `komponenty/konfiguracja-edycja`.
-- Publiczny interfejs (eksporty): `widokWdrozen(serwer, stan)`, `wynikWdrozenia(wynik, klucz)`, `wynikTestow(testy, klucz)`.
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/konfiguracja-edycja`, `komponenty/konfiguracja-historia`, `komponenty/repozytorium-konfiguracji`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `wynikWdrozenia(w, klucz)`
+  - `wynikTestow(t, klucz)` — Wynik testów w dwóch kształtach usługi: pojedynczy katalog (`uruchomienia`) albo kilka katalogów (`katalogi`).
+  - `widokWdrozen(serwer, stan)`
+<!-- koniec -->
 - Dane: `POST /api/konfiguracja/wdroz` i `testy` przez `wspolne/konfiguracja-dane.js`.
 - Punkty styku: klasy z przedrostkiem `konfiguracja-wdrozenie-` należą wyłącznie do tego komponentu.
 

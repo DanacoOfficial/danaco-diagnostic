@@ -7,12 +7,16 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
 /* ---------- Okno „Polityka serwera”: ustawienia środowiska, język, wykluczenia i hooki zarządzanej polityki Code CLI serwera, z blokadami pozycji zabronionych i chronionych hooków ---------- */
 const SERWERY = ["danaco-server", "danaco-nexus"];
 const stanPolityki = { serwer: "danaco-server", id: null, baza: null, numer: 0, poczatek: null, biezace: null, env: [], autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, nowyHook: { zdarzenie: "", matcher: "", polecenie: "", limit: "" } };
+
+/* Niezapisane zmiany polityki serwera wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => !!stanPolityki.poczatek && Object.keys(zmienionePolityki()).length > 0);
 
 function kopiaPolityki(x) {
   return JSON.parse(JSON.stringify(x));

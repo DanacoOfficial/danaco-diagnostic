@@ -4,8 +4,13 @@
 Baner nad treścią: brak połączenia, błąd usługi, nieaktualne dane, różne wersje strony i usługi.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `wspolne/komunikacja.js`, `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`.
-- Publiczny interfejs (eksporty): `rysujBaner`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `rysujBaner()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `baner-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

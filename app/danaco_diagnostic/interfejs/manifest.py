@@ -3,8 +3,10 @@
 Wpisy arkuszy i modułów to nazwy komponentów (`komponent:<nazwa>`, rozwiązywane przez katalog komponentów na `komponenty/<…>/<nazwa>.css`
 albo `.js`) albo ścieżki plików spoza komponentów względem katalogu szablonu (`style/motyw.css`, `wspolne/uruchomienie.js`). Kolejność
 arkuszy jest kolejnością kaskady CSS (przy równej specyficzności wygrywa późniejszy), kolejność modułów — kolejnością wczytywania w jednym
-skrypcie strony. Z manifestu korzystają: składanie strony (`interfejs/skladanie.py`), generator wpisów `index.html`
-(`narzedzia/interfejs/generuj_index.py`) i testy kontraktowe (`testy/kontraktowe/kontrakt/kaskada.json`).
+skrypcie strony. Pole `grupa` przypisuje każdy komponent do jednej z grup z `GRUPY` (układ docelowy katalogów `komponenty/<grupa>/<nazwa>/`;
+dziś katalogi leżą płasko, a grupa istnieje tylko w manifeście i w `komponenty/README.md`). Z manifestu korzystają: składanie strony
+(`interfejs/skladanie.py`), generator wpisów `index.html` (`narzedzia/interfejs/generuj_index.py`), generator README komponentów
+(`narzedzia/interfejs/readme_komponentow.py`) i testy kontraktowe (`testy/kontraktowe/kontrakt/kaskada.json`).
 """
 
 import json
@@ -19,6 +21,11 @@ NAZWA_MANIFESTU = "manifest.json"
 PRZEDROSTEK_KOMPONENTU = "komponent:"
 WERSJA = 1
 POLA = ("wersja", "arkusze", "moduly", "kontenery", "pakiety_na_zadanie", "zaleznosci_kaskady", "grupa")
+# Grupy komponentów w kolejności z `komponenty/README.md` (projekt architektury, rozdz. D.1): nazwa grupy to nazwa jej przyszłego katalogu.
+GRUPY = (
+    "podstawa", "szkielet", "wlasciciel", "serwery", "obszary", "pliki", "terminal", "asystent", "poczta", "strony", "odwiedziny",
+    "repozytorium-konfiguracji", "konfiguracja-code-cli", "narzedzia",
+)
 # Kontenery będące samym punktem montowania wypełnianym przez skrypt, bez katalogu komponentu (dziś komunikaty dla czytnika ekranu).
 KONTENERY_BEZ_KOMPONENTU = frozenset({"ogloszenie"})
 
@@ -50,6 +57,13 @@ class RozwiazanyManifest:
     moduly: tuple[str, ...]
     pakiety: dict[str, tuple[str, ...]]
 
+    def komponenty_w_grupach(self) -> dict[str, tuple[str, ...]]:
+        """Grupa → nazwy jej komponentów (alfabetycznie); każda grupa z `GRUPY` jest kluczem, także pusta."""
+        wynik: dict[str, list[str]] = {grupa: [] for grupa in GRUPY}
+        for nazwa, grupa in self.manifest.grupa.items():
+            wynik[grupa].append(nazwa)
+        return {grupa: tuple(sorted(nazwy)) for grupa, nazwy in wynik.items()}
+
 
 def _lista_tekstow(dane: Any, pole: str) -> tuple[str, ...]:
     if not isinstance(dane, list) or not all(isinstance(w, str) and w for w in dane):
@@ -79,6 +93,9 @@ def wczytaj(korzen: Path) -> Manifest:
     grupa = dane["grupa"]
     if not isinstance(grupa, dict) or not all(isinstance(k, str) and isinstance(w, str) for k, w in grupa.items()):
         raise BladManifestu("Szablon strony jest uszkodzony: pole „grupa” manifestu to słownik komponent → grupa.")
+    nieznane_grupy = sorted({w for w in grupa.values() if w not in GRUPY})
+    if nieznane_grupy:
+        raise BladManifestu(f"Szablon strony jest uszkodzony: pole „grupa” manifestu zawiera nieznane grupy: {', '.join(nieznane_grupy)} (dozwolone: {', '.join(GRUPY)}).")
     for pole in ("arkusze", "moduly"):
         wpisy = _lista_tekstow(dane[pole], pole)
         powtorzone = sorted({w for w in wpisy if wpisy.count(w) > 1})
@@ -126,6 +143,12 @@ def rozwiaz(korzen: Path, manifest: Manifest | None = None) -> RozwiazanyManifes
     nieznane = sorted({n for n in nazwy if n not in komponenty})
     if nieznane:
         raise BladManifestu(f"Szablon strony jest uszkodzony: manifest wskazuje nieznane komponenty: {', '.join(nieznane)}.")
+    bez_grupy = sorted(set(komponenty) - set(manifest.grupa))
+    if bez_grupy:
+        raise BladManifestu(f"Szablon strony jest uszkodzony: komponenty bez grupy w polu „grupa” manifestu: {', '.join(bez_grupy)}.")
+    w_obcej_grupie = sorted(f"{n} (katalog w grupie {k.grupa_katalogu}, manifest: {manifest.grupa[n]})" for n, k in komponenty.items() if k.grupa_katalogu not in (None, manifest.grupa[n]))
+    if w_obcej_grupie:
+        raise BladManifestu(f"Szablon strony jest uszkodzony: komponent leży w katalogu innej grupy niż w manifeście: {'; '.join(w_obcej_grupie)}.")
     pakiety = {nazwa: _sciezki(tuple(PRZEDROSTEK_KOMPONENTU + k for k in lista), ".js", komponenty, korzen, f"pakiety_na_zadanie.{nazwa}")
                for nazwa, lista in manifest.pakiety_na_zadanie.items()}
     return RozwiazanyManifest(

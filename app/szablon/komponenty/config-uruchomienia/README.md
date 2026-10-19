@@ -1,11 +1,17 @@
 # config-uruchomienia
 
 ## Cel
-Zakładka „Uruchomienia” w Danaco Config: stan wychwytywania uruchomień Claude na wszystkich serwerach, lista grup uruchomień z filtrami (zgodność, serwer, wyszukiwanie) i szczegóły uruchomień spoza rejestru miejsc.
+Karta „Uruchomienia” na ekranie Danaco Config: wychwytywanie uruchomień Claude, grupy z filtrami i szczegóły. Zakres: stan wychwytywania uruchomień Claude na wszystkich serwerach, lista grup uruchomień z filtrami (zgodność, serwer, wyszukiwanie) i szczegóły uruchomień spoza rejestru miejsc.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `komponenty/zakladka-config`.
-- Publiczny interfejs (eksporty): `trescUruchomien(raport)`.
+- Pakiet na żądanie: `config` (`GET /api/pakiet?nazwa=config`) — kod komponentu nie jest częścią strony głównej.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `trescUruchomien(raport)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `config-uruchomienia-` należą wyłącznie do tego komponentu; korzysta z komponentów `tabela`, `filtry`, `lista-stopniowa`, `plakietka`, `rozwijany-blok`.
 
 ## Wykaz

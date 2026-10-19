@@ -4,8 +4,13 @@
 Widok strony obszaru serwera.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/kosz/kosz.js`.
-- Publiczny interfejs (eksporty): `widokObszar`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `widokObszar(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `strona-obszaru-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

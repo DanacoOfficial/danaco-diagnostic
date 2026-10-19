@@ -8,8 +8,16 @@ wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków
 w Wydania, k Koszty, m Konta modelu, h Pomoc; obszary bieżącego serwera: n Centrum napraw, c Połączenia, a Automatyzacje, u Uwierzytelnienia, s Sesje Claude, r Naprawy).
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/naglowek/naglowek.js` (`przygotujSzukanie`).
-- Publiczny interfejs (eksporty): `przygotujSzukanie`; `indeksSzukania` i `szukaj` są eksportowane tylko dla testów składania strony (w kodzie strony używa ich ten moduł).
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/naglowek`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `indeksSzukania()` — Eksport publiczny dla testów składania strony: `test_pakiety_na_zadanie` szuka tej funkcji w złożonej stronie; poza tym modułem nikt jej nie importuje.
+  - `szukaj(zapytanie, indeks)` — Eksport publiczny dla testów składania strony: `test_pakiety_na_zadanie` szuka tej funkcji w złożonej stronie; poza tym modułem nikt jej nie importuje.
+  - `przygotujSzukanie()` — Lupa w nagłówku i skrót „/” (poza polami tekstowymi).
+<!-- koniec -->
+- `indeksSzukania` i `szukaj` są eksportowane tylko dla testów składania strony; w kodzie strony używa ich ten moduł.
 - Punkty styku: kontenery `<dialog data-komponent="szukaj" id="okno-szukaj">` i `<dialog id="okno-skrotow">` w `index.html`, przycisk `#przycisk-szukaj` w `naglowek.html`; klasy z przedrostkiem `szukaj-`; kolory tylko ze zmiennych motywu.
 
 ## Wykaz

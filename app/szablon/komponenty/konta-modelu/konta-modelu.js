@@ -10,6 +10,7 @@ import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zaso
 import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { komunikat } from "../komunikat/komunikat.js";
 import { miernik } from "../miernik/miernik.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
@@ -33,6 +34,9 @@ const stanEtykiety = { podglad: null, trwa: false, blad: null, wygasaO: 0, autor
 const WZOR_ETYKIETY = /^(?:@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,78}[A-Za-z0-9])?|[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,80}\.[A-Za-z]{2,24})$/;
 const WZOR_KODU_LOGOWANIA = /^[A-Za-z0-9_~.-]{10,512}(?:#[A-Za-z0-9_-]{16,128})?$/;
 const stanRegulKont = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
+
+/* Niezapisane reguły kont, wklejony klucz, kod logowania i etykieta konta wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => (!!stanRegulKont.poczatek && Object.keys(zmienioneReguly()).length > 0) || (!!nowyToken.konto && (nowyToken.wartosc.trim() !== "" || nowyToken.kod.trim() !== "" || nowyToken.etykieta.trim() !== nowyToken.etykietaBazowa)) || (!!nowyToken.przebieg && Date.now() < nowyToken.wygasaO));
 
 function kontaModeluPolaczony() {
   return app.tryb === "na-zywo" && !!app.sesja && !!app.adres;
@@ -151,33 +155,33 @@ async function kopiujToken() {
 /* ---------- tabela kont ---------- */
 function komorkaOrganizacji(k) {
   if (!k.organizacja) return h("span", { klasa: "przyciszone" }, "—");
-  return h("span", { klasa: "config-accounts-organizacja" }, h("code", null, k.organizacja),
+  return h("span", { klasa: "konta-modelu-organizacja" }, h("code", null, k.organizacja),
     k.ta_sama_organizacja.length ? plakietka("uwaga", "Grupa " + k.grupa_organizacji, "Ta sama organizacja co " + k.ta_sama_organizacja.join(", ") + ": konta dzielą limity.") : null);
 }
 
 function komorkaOkna(u, nazwa, konto) {
-  return h("div", { klasa: "config-accounts-okno" }, miernik({ wartosc: (u || 0) * 100, maks: 100, poziom: poziomZuzycia(u || 0), etykieta: nazwa + " konta " + konto, progi: [80] }), h("span", { klasa: "config-accounts-liczba" }, kontaModeluProcent(u)));
+  return h("div", { klasa: "konta-modelu-okno" }, miernik({ wartosc: (u || 0) * 100, maks: 100, poziom: poziomZuzycia(u || 0), etykieta: nazwa + " konta " + konto, progi: [80] }), h("span", { klasa: "konta-modelu-liczba" }, kontaModeluProcent(u)));
 }
 
 function wierszKonta(k) {
   const znaczniki = [k.wylaczone ? plakietka("uwaga", "Wyłączone", "Konto wyłączone z rotacji.") : null, k.rezerwa ? plakietka("info", "Rezerwa", "Konto tylko dla sesji głównej.") : null];
   return h("tr", { klucz: "konto|" + k.id },
-    h("th", { scope: "row" }, h("span", { klasa: "config-accounts-nazwa" }, k.id), h("span", { klasa: "przyciszone k-maly" }, k.etykieta || "bez etykiety"), ...znaczniki),
+    h("th", { scope: "row" }, h("span", { klasa: "konta-modelu-nazwa" }, k.id), h("span", { klasa: "przyciszone k-maly" }, k.etykieta || "bez etykiety"), ...znaczniki),
     h("td", null, plakietka(POZIOMY_STANU[k.stan] || "uwaga", ETYKIETY_STANU[k.stan] || "Brak pomiaru", null)),
     h("td", null, komorkaOkna(k.util_5h, "Okno 5 godzin", k.id)),
     h("td", null, komorkaOkna(k.util_7d, "Tydzień", k.id)),
     h("td", { klasa: "k-maly" }, k.reset_5h ? czasZWiekiem(k.reset_5h) : "—", h("br", null), k.reset_7d ? czasZWiekiem(k.reset_7d) : "—"),
     h("td", null, komorkaOrganizacji(k)),
-    h("td", { klasa: "config-accounts-liczba" }, String(k.agenci)),
-    h("td", null, h("code", { klasa: "config-accounts-maska" }, k.maska)),
-    h("td", null, h("div", { klasa: "config-accounts-przyciski" },
+    h("td", { klasa: "konta-modelu-liczba" }, String(k.agenci)),
+    h("td", null, h("code", { klasa: "konta-modelu-maska" }, k.maska)),
+    h("td", null, h("div", { klasa: "konta-modelu-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: k.token && k.token.exists ? null : true, opis: "Pokazuje pełny klucz dostępu po ponownym podaniu hasła Danaco Official.", onclick: () => otworzOknoAkcji(kontekstOdsloniecia(k.id)) }, "Pokaż klucz"),
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", opis: "Zakłada nowy klucz dostępu tego konta przez logowanie do subskrypcji bez opuszczania strony.", onclick: () => otworzNowyToken(k.id, k.etykieta) }, "Nowy klucz"))));
 }
 
 function tabelaKont(d) {
-  return blok({ klucz: "config-accounts-lista", tytul: "Konta", klasaTytulu: "k-tytul-karty", podtytul: "Stan i zużycie z pomiaru, organizacja z odpowiedzi usługi Anthropic, klucz dostępu tylko jako maska." },
-    h("div", { klasa: "config-accounts-przewijanie" }, h("table", { klasa: "config-accounts-tabela", klucz: "konta|tabela" },
+  return blok({ klucz: "konta-modelu-lista", tytul: "Konta", klasaTytulu: "k-tytul-karty", podtytul: "Stan i zużycie z pomiaru, organizacja z odpowiedzi usługi Anthropic, klucz dostępu tylko jako maska." },
+    h("div", { klasa: "konta-modelu-przewijanie" }, h("table", { klasa: "konta-modelu-tabela", klucz: "konta|tabela" },
       h("thead", null, h("tr", null, ...["Konto", "Stan", "5 h", "Tydzień", "Odnowienie", "Organizacja", "Agenci", "Klucz dostępu", "Działania"].map((n) => h("th", { scope: "col", klucz: "kol|" + n }, n)))),
       h("tbody", null, tablica(d.konta).map(wierszKonta)))),
     h("p", { klasa: "k-maly" }, "Pomiar " + (d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : "—") + " z serwera " + (d.host || "—") + ". Grupa organizacji oznacza konta, które dzielą limity."));
@@ -185,9 +189,9 @@ function tabelaKont(d) {
 
 function blokOdsloniecia() {
   if (!odsloniecie.token) return null;
-  return blok({ klucz: "config-accounts-odsloniety", tytul: "Klucz dostępu " + odsloniecie.konto, klasaTytulu: "k-tytul-karty", podtytul: "Widoczny przez minutę. Nie wklejaj go do rozmów ani plików." },
-    h("code", { klasa: "config-accounts-token", tabindex: "0", "aria-label": "Pełny klucz dostępu konta " + odsloniecie.konto }, odsloniecie.token),
-    h("div", { klasa: "config-accounts-przyciski" },
+  return blok({ klucz: "konta-modelu-odsloniety", tytul: "Klucz dostępu " + odsloniecie.konto, klasaTytulu: "k-tytul-karty", podtytul: "Widoczny przez minutę. Nie wklejaj go do rozmów ani plików." },
+    h("code", { klasa: "konta-modelu-token", tabindex: "0", "aria-label": "Pełny klucz dostępu konta " + odsloniecie.konto }, odsloniecie.token),
+    h("div", { klasa: "konta-modelu-przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk", onclick: kopiujToken }, "Kopiuj"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: ukryjToken }, "Ukryj")));
 }
@@ -210,12 +214,12 @@ function polaEtykiety(baza) {
   const etykieta = nowyToken.etykieta.trim();
   const bladEtykiety = etykieta && !WZOR_ETYKIETY.test(etykieta) ? "Etykieta to @domena (np. @danaco-group.pl) albo adres e-mail." : null;
   const bezZmian = etykieta === nowyToken.etykietaBazowa;
-  return h("div", { klasa: "config-accounts-etykieta-pole", klucz: "nowy|etykieta|" + nowyToken.konto },
-    h("div", { klasa: "pole" }, h("label", { for: "config-accounts-etykieta-nowa" }, "Adres konta (etykieta)"),
-      h("input", { type: "text", id: "config-accounts-etykieta-nowa", maxlength: "120", placeholder: "@danaco-group.pl", autocomplete: "off", spellcheck: "false", wartosc: nowyToken.etykieta,
+  return h("div", { klasa: "konta-modelu-etykieta-pole", klucz: "nowy|etykieta|" + nowyToken.konto },
+    h("div", { klasa: "pole" }, h("label", { for: "konta-modelu-etykieta-nowa" }, "Adres konta (etykieta)"),
+      h("input", { type: "text", id: "konta-modelu-etykieta-nowa", maxlength: "120", placeholder: "@danaco-group.pl", autocomplete: "off", spellcheck: "false", wartosc: nowyToken.etykieta,
         oninput: (e) => { nowyToken.etykieta = e.target.value; Object.assign(stanEtykiety, { podglad: null, blad: null }); odswiezWidok(); } }),
       h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, bladEtykiety || (bezZmian ? "Bieżąca etykieta: " + (nowyToken.etykietaBazowa || "brak") + ". Zmień ją, jeśli to konto ma inny adres." : "Zmiana z „" + (nowyToken.etykietaBazowa || "brak") + "” na „" + (etykieta || "brak") + "”."))),
-    h("div", { klasa: "config-accounts-przyciski" },
+    h("div", { klasa: "konta-modelu-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", disabled: bladEtykiety || bezZmian || stanEtykiety.trwa ? true : null, opis: "Pokazuje różnice w labels.json; zapis wymaga potwierdzenia z hasłem.", onclick: () => podgladEtykiety(baza) }, "Podgląd etykiety")),
     blokPodgladuZasobu(stanEtykiety, { serwerZapisu: serwerStrony(), klucz: "konta-modelu-etykieta", tytul: "Podgląd zmiany etykiety konta",
       poSukcesie: () => { nowyToken.etykietaBazowa = nowyToken.etykieta.trim(); Object.assign(stanEtykiety, { podglad: null }); stanRegulKont.poczatek = null; odswiez(); } }));
@@ -226,27 +230,27 @@ function krokiLogowania() {
   const kod = nowyToken.kod.trim();
   const powodKodu = !aktywne ? "Najpierw rozpocznij logowanie." : (!kod ? "Wklej kod ze strony logowania." : (!WZOR_KODU_LOGOWANIA.test(kod) ? "To nie wygląda na kod ze strony logowania (kod#state)." : null));
   const adres = nowyToken.adres;
-  return h("div", { klasa: "config-accounts-logowanie", klucz: "nowy|logowanie|" + nowyToken.konto },
-    h("ol", { klasa: "config-accounts-kroki k-maly" },
+  return h("div", { klasa: "konta-modelu-logowanie", klucz: "nowy|logowanie|" + nowyToken.konto },
+    h("ol", { klasa: "konta-modelu-kroki k-maly" },
       h("li", null, "Ustaw adres (etykietę) konta, którego klucz dostępu zakładasz — pojawi się w komunikatach agentów."),
       h("li", null, "Rozpocznij logowanie: strona poda adres strony Anthropic. Zaloguj się na tym koncie i skopiuj kod z ekranu po zalogowaniu."),
       h("li", null, "Wklej kod poniżej. Po haśle strona wymieni go na klucz dostępu, sprawdzi go i sama podmieni klucz we wszystkich usługach na wszystkich serwerach.")),
-    h("div", { klasa: "config-accounts-przyciski" },
+    h("div", { klasa: "konta-modelu-przyciski" },
       h("button", { type: "button", klasa: "przycisk okno-przycisk", opis: "Przygotowuje adres logowania Anthropic (okno potwierdzenia).", onclick: () => otworzOknoAkcji(kontekstStartuOauth(nowyToken.konto)) }, aktywne ? "Rozpocznij od nowa…" : "Rozpocznij logowanie…"),
       aktywne ? h("a", { klasa: "przycisk okno-przycisk przycisk-obrys", href: adres, target: "_blank", rel: "noopener noreferrer", klucz: "nowy|adres", opis: "Otwiera stronę logowania Anthropic w nowej karcie." }, "Otwórz stronę logowania") : null,
       aktywne ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", klucz: "nowy|kopiuj-adres", onclick: async () => { try { await navigator.clipboard.writeText(adres); } catch (_) { /* schowek niedostępny: adres jest w odnośniku */ } } }, "Kopiuj adres") : null),
     aktywne ? h("p", { klasa: "przyciszone k-maly" }, "Logowanie ważne do " + new Date(nowyToken.wygasaO).toLocaleTimeString("pl-PL") + ". Adres otwórz w przeglądarce zalogowanej na właściwe konto.") : null,
-    h("div", { klasa: "pole" }, h("label", { for: "config-accounts-kod-logowania" }, "Kod ze strony logowania"),
-      h("input", { type: "password", id: "config-accounts-kod-logowania", autocomplete: "off", spellcheck: "false", disabled: aktywne ? null : true, wartosc: nowyToken.kod, klucz: "nowy|kod|" + nowyToken.konto,
+    h("div", { klasa: "pole" }, h("label", { for: "konta-modelu-kod-logowania" }, "Kod ze strony logowania"),
+      h("input", { type: "password", id: "konta-modelu-kod-logowania", autocomplete: "off", spellcheck: "false", disabled: aktywne ? null : true, wartosc: nowyToken.kod, klucz: "nowy|kod|" + nowyToken.konto,
         oninput: (e) => { nowyToken.kod = e.target.value; odswiezWidok(); } }),
       h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, powodKodu || "Postać kodu poprawna.")),
-    h("div", { klasa: "config-accounts-przyciski" },
+    h("div", { klasa: "konta-modelu-przyciski" },
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk", disabled: powodKodu ? true : null, opis: "Otwiera okno potwierdzenia z hasłem; kod nie zostaje w polu.",
         onclick: () => {
           const kontekst = kontekstKoncaOauth(nowyToken.konto, nowyToken.przebieg, kod);
           nowyToken.kod = "";
-          const pole = document.getElementById("config-accounts-kod-logowania");
+          const pole = document.getElementById("konta-modelu-kod-logowania");
           if (pole) pole.value = "";
           otworzOknoAkcji(kontekst);
         },
@@ -255,20 +259,20 @@ function krokiLogowania() {
 
 function krokiRecznegoTokenu(token) {
   const powod = !token ? "Wklej klucz dostępu." : (!WZOR_TOKENU.test(token) ? "To nie wygląda na klucz dostępu konta (klucz z logowania „oat01” albo klucz usługi „api03”)." : null);
-  return h("div", { klasa: "config-accounts-reczny", klucz: "nowy|reczny|" + nowyToken.konto },
-    h("ol", { klasa: "config-accounts-kroki k-maly" },
+  return h("div", { klasa: "konta-modelu-reczny", klucz: "nowy|reczny|" + nowyToken.konto },
+    h("ol", { klasa: "konta-modelu-kroki k-maly" },
       h("li", null, "Klucz długoterminowy („oat01”, ważny rok) wygeneruj gdzie indziej, np. poleceniem Code CLI tworzącym klucz (`setup-token`) na swoim komputerze."),
       h("li", null, "Wklej go poniżej. Po haśle strona sprawdzi go jednym zapytaniem do usługi Anthropic i roześle do wszystkich kopii na wszystkich serwerach.")),
-    h("div", { klasa: "pole" }, h("label", { for: "config-accounts-token-nowy" }, "Nowy klucz dostępu"),
-      h("input", { type: "password", id: "config-accounts-token-nowy", autocomplete: "off", spellcheck: "false", wartosc: nowyToken.wartosc, klucz: "nowy|" + nowyToken.konto, oninput: (e) => { nowyToken.wartosc = e.target.value; odswiezWidok(); } }),
+    h("div", { klasa: "pole" }, h("label", { for: "konta-modelu-token-nowy" }, "Nowy klucz dostępu"),
+      h("input", { type: "password", id: "konta-modelu-token-nowy", autocomplete: "off", spellcheck: "false", wartosc: nowyToken.wartosc, klucz: "nowy|" + nowyToken.konto, oninput: (e) => { nowyToken.wartosc = e.target.value; odswiezWidok(); } }),
       h("span", { klasa: "przyciszone k-maly", "aria-live": "polite" }, powod || "Postać klucza poprawna.")),
-    h("div", { klasa: "config-accounts-przyciski" },
+    h("div", { klasa: "konta-modelu-przyciski" },
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk", disabled: powod ? true : null, opis: "Otwiera okno potwierdzenia z hasłem; klucz nie zostaje w polu.",
         onclick: () => {
           const kontekst = kontekstNowegoTokenu(nowyToken.konto, token);
           nowyToken.wartosc = "";
-          const pole = document.getElementById("config-accounts-token-nowy");
+          const pole = document.getElementById("konta-modelu-token-nowy");
           if (pole) pole.value = "";
           otworzOknoAkcji(kontekst);
         },
@@ -279,13 +283,13 @@ function blokNowegoTokenu(d) {
   if (!nowyToken.konto) return null;
   const token = nowyToken.wartosc.trim();
   const logowanie = nowyToken.tryb === "logowanie";
-  return blok({ klucz: "config-accounts-nowy", tytul: "Nowy klucz dostępu " + nowyToken.konto, klasaTytulu: "k-tytul-karty", podtytul: "Kod i klucz dostępu trafiają do usługi tylko w treści żądania; przed zapisem sprawdza je pomocnik jednym zapytaniem do usługi Anthropic." },
+  return blok({ klucz: "konta-modelu-nowy", tytul: "Nowy klucz dostępu " + nowyToken.konto, klasaTytulu: "k-tytul-karty", podtytul: "Kod i klucz dostępu trafiają do usługi tylko w treści żądania; przed zapisem sprawdza je pomocnik jednym zapytaniem do usługi Anthropic." },
     polaEtykiety(d.reguly.baza),
-    h("div", { klasa: "config-accounts-przyciski", klucz: "nowy|tryb" },
+    h("div", { klasa: "konta-modelu-przyciski", klucz: "nowy|tryb" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly " + (logowanie ? "" : "przycisk-obrys"), "aria-pressed": logowanie ? "true" : "false", onclick: () => { nowyToken.tryb = "logowanie"; odswiezWidok(); } }, "Zaloguj się i utwórz klucz"),
       h("button", { type: "button", klasa: "przycisk przycisk-maly " + (logowanie ? "przycisk-obrys" : ""), "aria-pressed": logowanie ? "false" : "true", onclick: () => { nowyToken.tryb = "reczny"; odswiezWidok(); } }, "Wklej gotowy klucz")),
     logowanie ? krokiLogowania() : krokiRecznegoTokenu(token),
-    h("div", { klasa: "config-accounts-przyciski" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijNowyToken }, "Anuluj")));
+    h("div", { klasa: "konta-modelu-przyciski" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: zamknijNowyToken }, "Anuluj")));
 }
 
 function kolorKopii(kopia) {
@@ -299,13 +303,13 @@ function blokRaportuZapisu() {
   const r = raportZapisuTokenu;
   if (!r.konto || !r.dane) return null;
   const dane = r.dane;
-  return blok({ klucz: "config-accounts-raport", tytul: "Raport zapisu klucza dostępu " + r.konto, klasaTytulu: "k-tytul-karty", podtytul: "Status każdej kopii klucza na wszystkich serwerach. Wartość klucza nie jest pokazywana." },
+  return blok({ klucz: "konta-modelu-raport", tytul: "Raport zapisu klucza dostępu " + r.konto, klasaTytulu: "k-tytul-karty", podtytul: "Status każdej kopii klucza na wszystkich serwerach. Wartość klucza nie jest pokazywana." },
     komunikat(dane.kompletnie ? "ok" : "uwaga", dane.komunikat, null),
-    h("div", { klasa: "config-accounts-przewijanie" }, h("table", { klasa: "config-accounts-tabela", klucz: "raport|tabela" },
+    h("div", { klasa: "konta-modelu-przewijanie" }, h("table", { klasa: "konta-modelu-tabela", klucz: "raport|tabela" },
       h("thead", null, h("tr", null, ...["Serwer", "Kopia", "Ścieżka", "Zapis", "Ponowne uruchomienie"].map((n) => h("th", { scope: "col", klucz: "rk|" + n }, n)))),
       h("tbody", null, dane.kopie.map((k, i) => h("tr", { klucz: "kopia|" + i },
         h("td", null, k.server), h("td", null, k.id), h("td", null, h("code", null, k.path)), h("td", null, plakietka(kolorKopii(k), k.write, null)), h("td", { klasa: "k-maly" }, k.restart)))))),
-    h("div", { klasa: "config-accounts-przyciski" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => { Object.assign(raportZapisuTokenu, { konto: null, dane: null }); odswiezWidok(); } }, "Zamknij raport")));
+    h("div", { klasa: "konta-modelu-przyciski" }, h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", onclick: () => { Object.assign(raportZapisuTokenu, { konto: null, dane: null }); odswiezWidok(); } }, "Zamknij raport")));
 }
 
 /* ---------- reguły przełączania ---------- */
@@ -377,14 +381,14 @@ function przypieciaZTekstu(tekst) {
 
 function wierszKolejnosci(konto, i, n) {
   const b = stanRegulKont.biezace;
-  const id = "config-accounts-etykieta-" + konto;
-  return h("li", { klasa: "config-accounts-regula", klucz: "regula|" + konto + "|" + stanRegulKont.numer },
-    h("span", { klasa: "config-accounts-nazwa" }, (i + 1) + ". " + konto),
-    h("div", { klasa: "config-accounts-przyciski" },
+  const id = "konta-modelu-etykieta-" + konto;
+  return h("li", { klasa: "konta-modelu-regula", klucz: "regula|" + konto + "|" + stanRegulKont.numer },
+    h("span", { klasa: "konta-modelu-nazwa" }, (i + 1) + ". " + konto),
+    h("div", { klasa: "konta-modelu-przyciski" },
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", "aria-label": "Wyżej: " + konto, disabled: i === 0 ? true : null, onclick: () => przesun(i, -1) }, "Wyżej"),
       h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", "aria-label": "Niżej: " + konto, disabled: i === n - 1 ? true : null, onclick: () => przesun(i, 1) }, "Niżej")),
-    h("label", { klasa: "config-accounts-wybor" }, h("input", { type: "checkbox", checked: b.disabled.includes(konto) ? true : null, onchange: (e) => przelacz("disabled", konto, e.target.checked) }), "Wyłączone"),
-    h("label", { klasa: "config-accounts-wybor" }, h("input", { type: "checkbox", checked: b.reserved.includes(konto) ? true : null, onchange: (e) => przelacz("reserved", konto, e.target.checked) }), "Rezerwa"),
+    h("label", { klasa: "konta-modelu-wybor" }, h("input", { type: "checkbox", checked: b.disabled.includes(konto) ? true : null, onchange: (e) => przelacz("disabled", konto, e.target.checked) }), "Wyłączone"),
+    h("label", { klasa: "konta-modelu-wybor" }, h("input", { type: "checkbox", checked: b.reserved.includes(konto) ? true : null, onchange: (e) => przelacz("reserved", konto, e.target.checked) }), "Rezerwa"),
     h("div", { klasa: "pole" }, h("label", { for: id, klasa: "k-maly" }, "Etykieta"),
       h("input", { type: "text", id, wartosc: b.labels[konto] || "", maxlength: "120", placeholder: "@domena", oninput: (e) => { b.labels[konto] = e.target.value.trim(); zmieniono(); } })));
 }
@@ -393,18 +397,18 @@ function formularzRegul(r) {
   przygotujReguly(r);
   const b = stanRegulKont.biezace;
   const liczbaZmian = Object.keys(zmienioneReguly()).length;
-  return blok({ klucz: "config-accounts-reguly", tytul: "Reguły przełączania", klasaTytulu: "k-tytul-karty", opis: "Pliki w repozytorium konfiguracji: config.json, rules.json i labels.json.", podtytul: "Pliki ustawień kont w repozytorium konfiguracji; programy czytają je przy każdym wyborze konta." },
-    h("ul", { klasa: "config-accounts-kolejnosc", klucz: "reguly|kolejnosc" }, b.order.map((k, i) => wierszKolejnosci(k, i, b.order.length))),
-    h("div", { klasa: "config-accounts-pola", klucz: "reguly|pola|" + stanRegulKont.numer }, tablica(r.pola).map((p) => h("div", { klasa: "pole", klucz: "pole|" + p.pole },
-      h("label", { for: "config-accounts-" + p.pole }, p.tytul),
-      h("input", { type: "number", id: "config-accounts-" + p.pole, min: String(p.min), max: String(p.max), step: p.calkowite ? "1" : "0.01", wartosc: String(b[p.pole]),
+  return blok({ klucz: "konta-modelu-reguly", tytul: "Reguły przełączania", klasaTytulu: "k-tytul-karty", opis: "Pliki w repozytorium konfiguracji: config.json, rules.json i labels.json.", podtytul: "Pliki ustawień kont w repozytorium konfiguracji; programy czytają je przy każdym wyborze konta." },
+    h("ul", { klasa: "konta-modelu-kolejnosc", klucz: "reguly|kolejnosc" }, b.order.map((k, i) => wierszKolejnosci(k, i, b.order.length))),
+    h("div", { klasa: "konta-modelu-pola", klucz: "reguly|pola|" + stanRegulKont.numer }, tablica(r.pola).map((p) => h("div", { klasa: "pole", klucz: "pole|" + p.pole },
+      h("label", { for: "konta-modelu-" + p.pole }, p.tytul),
+      h("input", { type: "number", id: "konta-modelu-" + p.pole, min: String(p.min), max: String(p.max), step: p.calkowite ? "1" : "0.01", wartosc: String(b[p.pole]),
         oninput: (e) => { const n = Number(e.target.value); b[p.pole] = e.target.value.trim() !== "" && Number.isFinite(n) ? n : e.target.value; zmieniono(); } }),
       h("span", { klasa: "przyciszone k-maly" }, "Zakres " + p.min + " – " + p.max)))),
-    h("div", { klasa: "pole", klucz: "reguly|przypiecia|" + stanRegulKont.numer }, h("label", { for: "config-accounts-przypiecia" }, "Przypięcia sesji"),
-      h("textarea", { id: "config-accounts-przypiecia", rows: "3", spellcheck: "false", wartosc: tekstPrzypiec(b.pinned), placeholder: "2026-10-14-abcd1234 = account-2",
+    h("div", { klasa: "pole", klucz: "reguly|przypiecia|" + stanRegulKont.numer }, h("label", { for: "konta-modelu-przypiecia" }, "Przypięcia sesji"),
+      h("textarea", { id: "konta-modelu-przypiecia", rows: "3", spellcheck: "false", wartosc: tekstPrzypiec(b.pinned), placeholder: "2026-10-14-abcd1234 = account-2",
         oninput: (e) => { b.pinned = przypieciaZTekstu(e.target.value); zmieniono(); } }),
       h("span", { klasa: "przyciszone k-maly" }, "Wiersz: identyfikator sesji = konto. Przypięcie działa dla sesji głównej, dopóki konto nie jest wyłączone ani na limicie.")),
-    h("div", { klasa: "config-accounts-przyciski", klucz: "reguly|przyciski|" + stanRegulKont.numer },
+    h("div", { klasa: "konta-modelu-przyciski", klucz: "reguly|przyciski|" + stanRegulKont.numer },
       h("button", { type: "button", klasa: "przycisk okno-przycisk", disabled: stanRegulKont.trwa ? true : null, opis: "Sprawdza wartości schematem i pokazuje różnice „było → będzie”; niczego nie zapisuje.", onclick: () => podgladRegul(r) },
         stanRegulKont.trwa ? "Przygotowuję podgląd…" : "Podgląd zmian"),
       h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: liczbaZmian ? null : true, opis: "Przywraca wartości z odczytu.", onclick: () => { stanRegulKont.poczatek = null; zmieniono(); } }, "Odrzuć zmiany")),
@@ -439,6 +443,6 @@ export function widokKontModelu() {
   const wolne = tablica(d.konta).filter((k) => k.wolne && !k.wylaczone).length;
   return Object.assign(naglowek, {
     skrot: kartaSkrotu([["Wolne konta", wolne + " z " + tablica(d.konta).length], ["Pomiar", d.zaktualizowano ? czasZWiekiem(d.zaktualizowano) : null]], "Konta"),
-    tresc: [h("div", { klasa: "config-accounts-tresc", klucz: "konta|tresc" }, tresc(d))],
+    tresc: [h("div", { klasa: "konta-modelu-tresc", klucz: "konta|tresc" }, tresc(d))],
   });
 }

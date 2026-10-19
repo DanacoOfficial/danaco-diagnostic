@@ -4,8 +4,14 @@
 Samouczek terminala: polecenia ogólne i właściwe dla serwera oraz skróty.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/terminal/terminal.js`.
-- Publiczny interfejs (eksporty): `terminalCytuj`, `widokTerminal`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`, `komponenty/terminal`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `terminalCytuj(tekst)`
+  - `widokTerminal(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `samouczek-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

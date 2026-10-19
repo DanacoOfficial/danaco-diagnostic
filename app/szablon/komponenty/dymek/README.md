@@ -4,8 +4,19 @@
 Dymki z opisami przy najechaniu i przy fokusie z klawiatury oraz opisy elementów z katalogu opisów.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/asystent/asystent.js`, `komponenty/edytor/edytor.js`, `komponenty/kosz/kosz.js`, `komponenty/maszyny/maszyny.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/tabela/tabela.js`, `komponenty/wstega/wstega.js`, `komponenty/wykres/wykres.js`, `wspolne/historia-przegladarki.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `dymek`, `opisZRejestru`, `pokazDymek`, `ukryjDymek`, `odswiezDymek`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`, `komponenty/asystent`, `komponenty/edytor`, `komponenty/kosz`,
+  `komponenty/maszyny`, `komponenty/odwiedziny`, `komponenty/okno-naprawy`, `komponenty/tabela`, `komponenty/wstega`, `komponenty/wykres`,
+  `komponenty/zaznaczanie-hurtowe`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `dymek`
+  - `opisZRejestru(ref)`
+  - `pokazDymek(cel, tekst, x)`
+  - `ukryjDymek()`
+  - `odswiezDymek()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `dymek-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

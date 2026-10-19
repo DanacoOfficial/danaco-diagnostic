@@ -1,14 +1,18 @@
 # config-historia-zasobow
 
 ## Cel
-Historia zmian spoza katalogu miejsca w zakładce Danaco Config: zatwierdzenia ze stopką `Zakres` (instrukcja, blok wspólny, narzędzia Danaco, polityka serwera, nowe miejsce) oraz
-zmiany instrukcji i polityki zrobione poza panelem. Przy każdej zmianie: kto, kiedy, jakie pliki, różnice na żądanie (ten sam widok różnic co w historii miejsc i jedna uwaga o przycięciu
-do 64 KB) i przycisk „Cofnij…” (okno potwierdzenia z jednym przyciskiem, bez wpisywania potwierdzeń).
-Zmiany plików miejsc zostają w karcie „Historia zmian”.
+Podkarta „Historia” karty „Instrukcje i polityka”: zmiany instrukcji, narzędzi Danaco, polityki i nowych miejsc z różnicami i cofaniem. Zakres: zatwierdzenia ze stopką `Zakres` (instrukcja, blok wspólny, narzędzia Danaco, polityka serwera, nowe miejsce) oraz zmiany instrukcji i polityki zrobione poza panelem. Przy każdej zmianie: kto, kiedy, jakie pliki, różnice na żądanie (ten sam widok różnic co w historii miejsc i jedna uwaga o przycięciu do 64 KB) i przycisk „Cofnij…” (okno potwierdzenia z jednym przyciskiem, bez wpisywania potwierdzeń). Zmiany plików miejsc zostają w karcie „Historia zmian”.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `komponenty/config-zasoby`.
-- Publiczny interfejs (eksporty): `trescHistoriiZasobow(raport)`.
+- Pakiet na żądanie: `config` (`GET /api/pakiet?nazwa=config`) — kod komponentu nie jest częścią strony głównej.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ustawRodzajHistorii(rodzaj)`
+  - `trescHistoriiZasobow(raport)`
+<!-- koniec -->
 - Dane: `GET /api/danaco-config/historia-zasobow`, `GET /api/danaco-config/zmiana-zasobu?commit=`, akcja `cofnij-zmiane-konfiguracji`.
 - Punkty styku: klasy z przedrostkiem `config-historia-zasobow-` należą wyłącznie do tego komponentu.
 

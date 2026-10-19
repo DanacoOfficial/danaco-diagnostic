@@ -4,8 +4,20 @@
 Instalacja aplikacji na telefonie i powiadomienia z przeglądarki.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/nowa-wersja/nowa-wersja.js`, `komponenty/profil/profil.js`, `komponenty/propozycja-powiadomien/propozycja-powiadomien.js`, `wspolne/uruchomienie.js`.
-- Publiczny interfejs (eksporty): `skryptPowiadomienPrzegladarki`, `powiadomieniaWPrzegladarce`, `uruchomionoJakoAplikacje`, `zarejestrujSkryptPowiadomien`, `przygotujInstalacjeAplikacji`, `pobierzTelefon`, `wlaczPowiadomienia`, `blokTelefon`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/uruchomienie.js`, `komponenty/nowa-wersja`, `komponenty/profil`, `komponenty/propozycja-powiadomien`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `skryptPowiadomienPrzegladarki()`
+  - `powiadomieniaWPrzegladarce()`
+  - `uruchomionoJakoAplikacje()`
+  - `zarejestrujSkryptPowiadomien()`
+  - `przygotujInstalacjeAplikacji()`
+  - `async pobierzTelefon(sila)`
+  - `async wlaczPowiadomienia()`
+  - `blokTelefon()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `telefon-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

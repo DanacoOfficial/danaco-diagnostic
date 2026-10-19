@@ -45,7 +45,9 @@ KATALOG_SZABLONU = KATALOG_APLIKACJI / "szablon"
 SZABLON = KATALOG_SZABLONU / "index.html"
 SKRYPT_ZRZUTOW = Path(__file__).resolve().parent / "przegladarka" / "zrzuty.cjs"
 CZAS_STALY = datetime(2026, 10, 8, 10, 0, 0, tzinfo=timezone.utc)
-WERSJA_W_STRONIE = "zrzuty"
+# Wersja strony równa wersji, którą podaje serwer próbny (usługa i pakiety widoków): inna wersja pakietu niż strony uruchamiała samoczynne przeładowanie w trakcie
+# zrzutu widoków z pakietów na żądanie, a to kończyło zrzut błędem „Execution context was destroyed”. Zrzuty wyglądają tak samo.
+WERSJA_W_STRONIE = "stub"
 DOMYSLNE_PROCESY_PRZEGLADARKI = 4
 LIMIT_PRZEBIEGU_S = 3600
 SERWERY = ("danaco-nexus", "danaco-server")
@@ -102,7 +104,9 @@ TRASY_STALE_BEZ_SERWERA = (
     "#/poczta", "#/poczta/konto/j", "#/poczta/konto/a", "#/poczta/domena/c", "#/poczta/domena/e",
     "#/poczta/skrzynka/j", "#/poczta/skrzynka/j/i1", "#/poczta/skrzynka/j/i1/m1",
     "#/odwiedziny", "#/odwiedziny/wizyty", "#/odwiedziny/google", "#/odwiedziny/wizyty/danaco-nexus%3A1",
-    "#/danaco-config", "#/danaco-config/alarmy", "#/danaco-config/raport", "#/danaco-config/wersje", "#/danaco-config/konfiguracja", "#/danaco-config/historia",
+    "#/wydania", "#/zlecenia", "#/koszty", "#/konta-modelu", "#/dostepy",
+    "#/danaco-config", "#/danaco-config/alarmy", "#/danaco-config/raport", "#/danaco-config/wersje", "#/danaco-config/konfiguracja", "#/danaco-config/zasoby",
+    "#/danaco-config/historia", "#/danaco-config/hooki",
     "#/danaco-config/miejsce/diagnostic%2Fasystent", "#/danaco-config/miejsce/e-kancelaria%2Fasystent-klienta", "#/danaco-config/miejsce/diagnostic%2Fasystent/edycja",
     "#/nie/ma/takiej",
 )

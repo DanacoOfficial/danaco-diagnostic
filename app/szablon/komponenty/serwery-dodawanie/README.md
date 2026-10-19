@@ -5,8 +5,17 @@ Dodawanie i usuwanie serwerów: formularz, postęp kroków i klucz publiczny. Po
 (stała `DOMYSLNE_KONTO_SSH`; zaplecze przyjmuje tę samą wartość, gdy żądanie jej nie podaje).
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/edytor/edytor.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/element-sciezki/element-sciezki.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/poczta/poczta.js`, `komponenty/przywracanie-kopii/przywracanie-kopii.js`, `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/terminal/terminal.js`.
-- Publiczny interfejs (eksporty): `moznaZmieniacSerwery`, `widokDodajSerwer`, `akcjeSerwera`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`, `komponenty/edytor`, `komponenty/eksplorator`, `komponenty/element-sciezki`, `komponenty/historia-napraw`,
+  `komponenty/kosz`, `komponenty/naglowek`, `komponenty/poczta`, `komponenty/przywracanie-kopii`, `komponenty/pulpit`, `komponenty/strona-serwera`,
+  `komponenty/terminal`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `moznaZmieniacSerwery()`
+  - `widokDodajSerwer()`
+  - `akcjeSerwera(nazwa)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `serwery-dodawanie-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

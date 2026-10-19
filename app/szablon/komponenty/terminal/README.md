@@ -4,8 +4,31 @@
 Terminal w przeglądarce: połączenie, klawisze dodatkowe i wznawianie sesji.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/element-sciezki/element-sciezki.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/logowanie/logowanie.js`, `komponenty/nowa-wersja/nowa-wersja.js`, `komponenty/panel-nawigacji/panel-nawigacji.js`, `komponenty/samouczek/samouczek.js`, `komponenty/serwery-dodawanie/serwery-dodawanie.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `TERMINAL_KLAWISZE`, `TERMINAL_SKROTY`, `TERMINALE`, `adresTerminala`, `terminalSerwera`, `terminalPoziomStanu`, `terminalDziala`, `terminalDostepny`, `zamontujTerminal`, `przygotujTerminal`, `terminalZamknijNaZyczenie`, `terminalNowy`, `terminalInnyKatalog`, `terminalPoWylogowaniu` i inne.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `komponenty/element-sciezki`, `komponenty/historia-napraw`, `komponenty/logowanie`,
+  `komponenty/nowa-wersja`, `komponenty/panel-nawigacji`, `komponenty/samouczek`, `komponenty/serwery-dodawanie`, `komponenty/sesje-claude`,
+  `komponenty/uwierzytelnienia`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `TERMINAL_KLAWISZE`
+  - `TERMINAL_SKROTY`
+  - `TERMINALE`
+  - `adresTerminala(n, parametry)`
+  - `terminalSerwera(serwer)`
+  - `terminalPoziomStanu(ts)`
+  - `terminalDziala(ts)`
+  - `terminalDostepny()`
+  - `zamontujTerminal(t)`
+  - `przygotujTerminal(t)`
+  - `async terminalZamknijNaZyczenie(ts)`
+  - `terminalNowy(serwer)`
+  - `terminalInnyKatalog(t, ts)` — Odnośnik „Otwórz w terminalu” (?katalog=), gdy terminal serwera już działa: zamiast wpisywać cokolwiek do działającego programu strona proponuje wstawienie polecenia cd (bez Entera) albo nowy terminal w tym katalogu.
+  - `terminalPoWylogowaniu()`
+  - `terminalWstaw(ts, polecenie)`
+  - `async terminalKopiuj(ts)`
+  - `async terminalWklej(ts)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `terminal-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

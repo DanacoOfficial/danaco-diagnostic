@@ -9,6 +9,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { filtrListy, filtry, pasujeDoTekstu } from "../filtry/filtry.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
@@ -36,6 +37,9 @@ const stanCodeCli = {
   miejsce: null, baza: null, zmiany: new Map(), poziomy: new Map(), surowe: new Map(), numery: new Map(), menu: null, ukryte: false, podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0,
   starySzkic: null, informacjaSzkicu: null,
 };
+
+/* Niezapisane zmiany pozycji Code CLI (szkic wraca po przeładowaniu, ale lepiej nie przerywać edycji) wstrzymują samoczynne przeładowanie. */
+zarejestrujBlokadePrzeladowania(() => stanCodeCli.zmiany.size > 0 || stanCodeCli.poziomy.size > 0);
 
 function wyczyscZmiany() {
   stanCodeCli.zmiany.clear();

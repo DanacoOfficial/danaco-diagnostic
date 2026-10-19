@@ -4,8 +4,17 @@
 Obszar „Kopie”: stan kopii zapasowych, starsze sesje i dziennik sesji kopii.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ocenaObszaruKopie`, `odczytyNaZadanieDostepne`, `stronaOdczytu`, `pobierzStroneOdczytu`, `trescKopie`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/aktualizacje`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ocenaObszaruKopie(ctx)`
+  - `odczytyNaZadanieDostepne()` — Strony wyników pobieranych na żądanie (starsze kopie, historia instalacji): kolejne strony dopisują się do listy bez powtórzeń.
+  - `stronaOdczytu(klucz)`
+  - `async pobierzStroneOdczytu(serwer, odczyt, strona, parametry, opcje)`
+  - `trescKopie(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `kopie-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

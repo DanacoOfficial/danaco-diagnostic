@@ -4,8 +4,20 @@
 Historia napraw z dziennika usługi, naprawy całego serwera i ich opisy.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/pulpit/pulpit.js`, `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `skroconyTekst`, `wpisyHistoriiNapraw`, `stanHistoriiNapraw`, `tabelaNapraw`, `ocenaObszaruNaprawy`, `trescNaprawy`, `pobierzDziennikGdyPotrzebny`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`, `komponenty/alarmy-dzialania`, `komponenty/odwiedziny`,
+  `komponenty/pulpit`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `skroconyTekst(tekst, maks)`
+  - `wpisyHistoriiNapraw()` — Wpisy pobrane dla bieżącego widoku i filtra; po zmianie widoku albo filtra (zanim przyjdzie odpowiedź) — null, czyli ładowanie.
+  - `stanHistoriiNapraw()`
+  - `tabelaNapraw(o)`
+  - `ocenaObszaruNaprawy(ctx)`
+  - `trescNaprawy(ctx)`
+  - `pobierzDziennikGdyPotrzebny(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `historia-napraw-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

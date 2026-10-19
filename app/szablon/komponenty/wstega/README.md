@@ -4,8 +4,13 @@
 Wstęga ostatniej godziny: stan w każdej minucie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`.
-- Publiczny interfejs (eksporty): `wstega`.
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/pulpit`, `komponenty/strona-serwera`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `wstega(punkty, nazwaSerwera, klucz, mala)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `wstega-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

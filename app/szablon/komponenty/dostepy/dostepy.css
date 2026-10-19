@@ -1,0 +1,144 @@
+@layer aplikacja {
+  .dostepy-tresc { display: grid; gap: 20px; padding-block: 20px 24px; }
+  .dostepy-siatka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  .dostepy-karta, .dostepy-postep {
+    display: grid; gap: 14px; padding: 20px; border: 1px solid var(--linia); border-radius: var(--promien-karty);
+    background: var(--powierzchnia); box-shadow: var(--cien-karty);
+  }
+  .dostepy-karta-szeroka { grid-column: 1 / -1; }
+  .dostepy-karta-naglowek { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+  .dostepy-karta-naglowek h2 { margin: 0; }
+  .dostepy-karta-naglowek p { margin: 2px 0 0; }
+  .dostepy-karta-ikona {
+    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--info-tlo); color: var(--info);
+  }
+  .dostepy-karta-ikona .dostepy-ikona { width: 18px; height: 18px; }
+  .dostepy-etykieta { font-weight: 600; color: var(--tekst-silny); }
+  .dostepy-konto { font-size: .8125rem; padding: 2px 8px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-2); }
+
+  /* przełącznik: cały wiersz jest celem kliknięcia */
+  .dostepy-przelacznik {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    padding: 10px 12px; border-radius: var(--promien-pola); cursor: pointer; transition: background var(--czas-krotki) var(--ruch-standard);
+  }
+  .dostepy-przelacznik:hover { background: var(--powierzchnia-2); }
+  .dostepy-przelacznik-tekst { display: grid; gap: 2px; }
+  .dostepy-przelacznik input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .dostepy-tor {
+    position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--neutral-300); transition: background var(--czas-krotki) var(--ruch-standard);
+  }
+  .dostepy-tor::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--powierzchnia);
+    box-shadow: var(--cien-1); transition: transform var(--czas-krotki) var(--ruch-sprezyna);
+  }
+  .dostepy-przelacznik input:checked ~ .dostepy-tor { background: var(--ok); }
+  .dostepy-przelacznik input:checked ~ .dostepy-tor::after { transform: translateX(18px); }
+  .dostepy-przelacznik input:focus-visible ~ .dostepy-tor { outline: 2px solid var(--fokus); outline-offset: 2px; }
+
+  .dostepy-pola { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 12px; }
+  .dostepy-pole { display: grid; gap: 4px; margin: 0; }
+  .dostepy-konsole { display: flex; flex-wrap: wrap; gap: 8px; }
+  .dostepy-konsola {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki);
+    cursor: pointer; font-size: .875rem;
+  }
+  .dostepy-konsola.dostepy-wlaczona { border-color: var(--ok-linia); background: var(--ok-tlo); }
+
+  /* trzy wartości dostępu jako segmenty */
+  .dostepy-segmenty { display: inline-flex; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pigulki); overflow: hidden; }
+  .dostepy-segment { position: relative; padding: 4px 10px; font-size: .8125rem; cursor: pointer; white-space: nowrap; }
+  .dostepy-segment + .dostepy-segment { border-left: 1px solid var(--linia-mocna); }
+  .dostepy-segment input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .dostepy-segment.dostepy-wybrany { background: var(--granat); color: var(--tekst-na-ciemnym); }
+  .dostepy-segment:has(input:focus-visible) { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .dostepy-dorazne { display: inline-flex; gap: 4px; align-items: center; margin-left: 8px; }
+
+  .dostepy-automaty { display: grid; gap: 8px; }
+  .dostepy-automat {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem); gap: 12px; align-items: center;
+    padding: 10px 12px; border: 1px solid var(--linia); border-radius: var(--promien-pola);
+  }
+  .dostepy-automat > div { display: grid; gap: 2px; }
+
+  .dostepy-rozwijane { border-top: 1px solid var(--linia); padding-top: 10px; }
+  .dostepy-rozwijane > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; color: var(--tekst-silny); }
+  .dostepy-rozwijane > summary::-webkit-details-marker { display: none; }
+  .dostepy-szewron { width: 14px; height: 14px; margin-left: auto; transition: transform var(--czas-krotki) var(--ruch-standard); }
+  .dostepy-rozwijane[open] > summary .dostepy-szewron { transform: rotate(180deg); }
+  .dostepy-rozwijane-tresc { display: grid; gap: 10px; padding-top: 10px; }
+  .dostepy-licznik { padding: 0 8px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-2); font-size: .75rem; font-weight: 600; }
+
+  .dostepy-przewijanie { overflow-x: auto; }
+  .dostepy-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .dostepy-tabela th, .dostepy-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
+  .dostepy-tabela tr.dostepy-zmienione { background: var(--niezapisane-tlo); }
+  .dostepy-tabela code { overflow-wrap: anywhere; }
+  .dostepy-tabela input[type="text"], .dostepy-tabela select {
+    min-height: 36px; padding: 6px 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
+    background: var(--powierzchnia); color: var(--tekst); font: inherit; font-size: .875rem;
+  }
+  .dostepy-tabela td > input[type="text"] { width: 100%; min-width: 10rem; }
+  .dostepy-tabela input[type="text"]:focus-visible, .dostepy-tabela select:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .dostepy-lista { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
+  .dostepy-dopisz { margin: 0; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-x: auto; white-space: pre; font-size: .8125rem; }
+
+  /* postęp zastosowania */
+  .dostepy-postep-trwa { border-color: var(--info-linia); }
+  .dostepy-postep-ok { border-color: var(--ok-linia); }
+  .dostepy-postep-ok .dostepy-karta-ikona { background: var(--ok-tlo); color: var(--ok); }
+  .dostepy-postep-blad { border-color: var(--krytyczne-linia); }
+  .dostepy-postep-blad .dostepy-karta-ikona { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .dostepy-postep-trwa .dostepy-karta-naglowek .dostepy-ikona { animation: dostepy-obrot 1.2s linear infinite; }
+  .dostepy-etapy { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  .dostepy-etap { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding-bottom: 14px; }
+  .dostepy-etap:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: var(--linia); }
+  .dostepy-etap-znak { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--powierzchnia-2); color: var(--tekst-3); }
+  .dostepy-etap-znak .dostepy-ikona { width: 14px; height: 14px; }
+  .dostepy-etap-ok .dostepy-etap-znak { background: var(--ok-tlo); color: var(--ok); }
+  .dostepy-etap-blad .dostepy-etap-znak { background: var(--krytyczne-tlo); color: var(--krytyczne); }
+  .dostepy-etap-trwa .dostepy-etap-znak { background: var(--info-tlo); color: var(--info); }
+  .dostepy-etap-trwa .dostepy-etap-znak .dostepy-ikona { animation: dostepy-obrot 1.2s linear infinite; }
+  .dostepy-etap-tytul { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 28px; }
+  .dostepy-etap p { margin: 2px 0 0; }
+  .dostepy-kroki ol { margin: 6px 0 0; padding-left: 1.25rem; display: grid; gap: 2px; }
+  .dostepy-kroki li.dostepy-blad { color: var(--krytyczne); }
+  .dostepy-kroki pre { margin: 4px 0; white-space: pre-wrap; font-size: .75rem; }
+
+  /* pasek zmian przypięty na dole widoku */
+  .dostepy-pasek {
+    position: sticky; bottom: 12px; z-index: 5; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start;
+    padding: 14px 18px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-karty); background: var(--powierzchnia); box-shadow: var(--cien-okna);
+  }
+  .dostepy-pasek-opis { display: grid; gap: 6px; }
+  .dostepy-pasek-stan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dostepy-pasek-stan > strong { color: var(--tekst-silny); }
+  .dostepy-pasek-blad { color: var(--krytyczne); display: inline-flex; align-items: center; gap: 4px; }
+  .dostepy-pasek .dostepy-rozwijane { border-top: 0; padding-top: 0; }
+  .dostepy-pasek .dostepy-rozwijane-tresc { max-height: 40vh; overflow: auto; }
+  .dostepy-ponow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .dostepy-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .dostepy-roznice { display: grid; grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+  .dostepy-roznice dd { margin: 0; overflow-wrap: anywhere; }
+
+  @keyframes dostepy-obrot { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .dostepy-postep-trwa .dostepy-karta-naglowek .dostepy-ikona, .dostepy-etap-trwa .dostepy-etap-znak .dostepy-ikona { animation: none; }
+    .dostepy-tor, .dostepy-tor::after { transition: none; }
+  }
+  @media (max-width: 900px) {
+    .dostepy-siatka { grid-template-columns: minmax(0, 1fr); }
+    .dostepy-automat { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 700px) {
+    .dostepy-roznice { grid-template-columns: minmax(0, 1fr); }
+    .dostepy-pasek { grid-template-columns: minmax(0, 1fr); bottom: 0; border-radius: var(--promien-karty) var(--promien-karty) 0 0; }
+    .dostepy-karta-naglowek { grid-template-columns: auto minmax(0, 1fr); }
+    .dostepy-karta-naglowek > :last-child:not(div) { grid-column: 2; justify-self: start; }
+  }
+  @media (forced-colors: active) {
+    .dostepy-tabela th, .dostepy-tabela td { border-color: CanvasText; }
+    .dostepy-tor { border: 1px solid CanvasText; }
+    .dostepy-przelacznik input:checked ~ .dostepy-tor { background: Highlight; }
+    .dostepy-segment.dostepy-wybrany { background: Highlight; color: HighlightText; }
+  }
+}

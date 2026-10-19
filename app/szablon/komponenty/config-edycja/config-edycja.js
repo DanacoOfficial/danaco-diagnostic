@@ -11,6 +11,7 @@ import { bladPobierania, ladowanie, plakietkaRyzyka, plakietkaStatusu, wyborAuto
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
 import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
@@ -21,6 +22,9 @@ import { naglowekConfig, polaczonyZUsluga, przyciskiSkladania } from "../zakladk
 const ETYKIETA_SPOZA_LISTY = " (spoza listy opcji)";
 
 const stan = { id: null, baza: null, numer: 0, poczatek: null, biezace: null, numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0, utracone: null };
+
+/* Niezapisane zmiany formularza miejsca wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => { const katalog = katalogConfig().dane; return !!(stan.id && stan.poczatek && katalog && liczbaZmian(zmianyFormularza(stan.poczatek, stan.biezace, katalog)) > 0); });
 
 function resetujEdycje() {
   stan.id = null;

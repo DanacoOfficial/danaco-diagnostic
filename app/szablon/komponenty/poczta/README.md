@@ -1,11 +1,21 @@
 # poczta
 
 ## Cel
-Obszar „Poczta”: domeny, konta, skrzynki, wiadomości i przekazywanie.
+Ekran „Poczta”: domeny, konta, skrzynki, wiadomości i przekazywanie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/historia-napraw/historia-napraw.js`, `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/sesje-claude/sesje-claude.js`.
-- Publiczny interfejs (eksporty): `adresPoczty`, `przyciskKopiuj`, `widokPoczta`, `widokKontaPoczty`, `widokDomenyPoczty`, `widokSkrzynki`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`, `komponenty/historia-napraw`, `komponenty/naglowek`, `komponenty/sesje-claude`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `adresPoczty()`
+  - `przyciskKopiuj(tekst, klucz, opis)`
+  - `widokPoczta()`
+  - `widokKontaPoczty(t)`
+  - `widokDomenyPoczty(t)`
+  - `widokSkrzynki(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `poczta-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

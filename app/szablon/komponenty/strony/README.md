@@ -1,11 +1,26 @@
 # strony
 
 ## Cel
-Obszar „Strony i usługi firmy”: sprawdzanie z zewnątrz przez serwery Danaco.
+Ekran „Strony i usługi firmy”: sprawdzanie z zewnątrz przez serwery Danaco.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/naglowek/naglowek.js`, `komponenty/pulpit/pulpit.js`, `komponenty/witryny/witryny.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `WAGA_STANU_STRONY`, `celeStron`, `stanCeluStrony`, `czasOdpowiedziTekst`, `certyfikatTekst`, `znacznikStron`, `kafelekStron`, `widokStrony`, `opisDrogi`, `widokCelStrony`, `pobierzSzczegolyStronGdyPotrzebne`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `wspolne/widoki.js`, `komponenty/naglowek`, `komponenty/pulpit`, `komponenty/witryny`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `WAGA_STANU_STRONY`
+  - `celeStron()` — Cele ze wszystkich sekcji; wynik „z zewnątrz” (sprawdzenie przez inny serwer Danaco) jest główny, a gdy go nie ma albo jest nieświeży — własne.
+  - `stanCeluStrony(e)`
+  - `czasOdpowiedziTekst(w)`
+  - `certyfikatTekst(w)`
+  - `znacznikStron()`
+  - `kafelekStron()`
+  - `widokStrony()`
+  - `opisDrogi(w)`
+  - `widokCelStrony(t)`
+  - `pobierzSzczegolyStronGdyPotrzebne(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `strony-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

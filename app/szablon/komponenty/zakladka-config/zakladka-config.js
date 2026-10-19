@@ -15,7 +15,7 @@ import { trescWersji } from "../config-wersje/config-wersje.js";
 import { trescKonfiguracji } from "../config-edycja/config-edycja.js";
 import { trescHistorii } from "../config-zmiany/config-zmiany.js";
 import { trescZasobow } from "../config-zasoby/config-zasoby.js";
-import { trescKartyRegul } from "../config-hooks/config-hooks-ladowanie.js";
+import { trescKartyRegul } from "../hooki/hooki-ladowanie.js";
 
 const TRESCI_KART = {
   uruchomienia: trescUruchomien, alarmy: trescAlarmow, raport: trescRaportu, wersje: trescWersji, konfiguracja: trescKonfiguracji, zasoby: trescZasobow, historia: trescHistorii,

@@ -4,8 +4,13 @@
 Pasmo statystyk na stronie: liczby z podpisami i odnośnikami.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `statystyki`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `statystyki(lista, etykieta)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `statystyki-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

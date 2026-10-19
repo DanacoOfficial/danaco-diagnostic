@@ -4,8 +4,23 @@
 Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją strzałkami.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `komponenty/dyski/dyski.js`, `komponenty/dzienniki/dzienniki.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/konta/konta.js`, `komponenty/kontenery/kontenery.js`, `komponenty/lista-stopniowa/lista-stopniowa.js`, `komponenty/maszyny/maszyny.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/pamiec/pamiec.js`, `komponenty/procesor/procesor.js`, `komponenty/procesy/procesy.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/siec/siec.js`, `komponenty/strony/strony.js`, `komponenty/uslugi/uslugi.js`, `komponenty/witryny/witryny.js`, `komponenty/zadania/zadania.js`, `komponenty/zapora/zapora.js`, `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`.
-- Publiczny interfejs (eksporty): `normalizujSiatki`, `tabela`, `dopasujTabele`, `zaplanujDopasowanieTabel`, `linkWiersza`, `drugaLinia`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`, `komponenty/aktualizacje`, `komponenty/automatyzacje`,
+  `komponenty/centrum-napraw`, `komponenty/config-alarmy`, `komponenty/config-edycja`, `komponenty/config-miejsce`, `komponenty/config-raport`,
+  `komponenty/config-uruchomienia`, `komponenty/dyski`, `komponenty/dzienniki`, `komponenty/historia-napraw`, `komponenty/konta`,
+  `komponenty/kontenery`, `komponenty/lista-stopniowa`, `komponenty/maszyny`, `komponenty/odwiedziny`, `komponenty/pamiec`, `komponenty/polaczenia`,
+  `komponenty/procesor`, `komponenty/procesy`, `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/strony`, `komponenty/uslugi`,
+  `komponenty/uwierzytelnienia`, `komponenty/witryny`, `komponenty/zadania`, `komponenty/zapora`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `normalizujSiatki(korzen)`
+  - `tabela(o0)`
+  - `dopasujTabele(kontener)` — Kolejne priorytety kolumn znikają, gdy tabela wystaje poza swoje miejsce albo gdy kolumna z nazwą jest ściśnięta; w karty tabela przechodzi tylko wtedy, gdy mimo schowania kolumn nadal się nie mieści.
+  - `zaplanujDopasowanieTabel()`
+  - `linkWiersza(tekst, adres, opis)`
+  - `drugaLinia(tekst, mono, opis)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `tabela-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

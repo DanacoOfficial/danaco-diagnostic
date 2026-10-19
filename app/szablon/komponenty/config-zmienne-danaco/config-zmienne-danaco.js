@@ -6,11 +6,15 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 
 /* ---------- Okno „Zmienne Danaco”: zasady wydań (zasady-wydan.json) i rejestr DANACO_CODE_CLI_* / DANACO_CODE_SESSIONS_*, pogrupowane po zakładkach;
    każda zmienna z nazwą, opisem, skutkiem, wykonaniem i wartością domyślną. Po zapisie zmiana stosuje się sama na obu serwerach (apply-variables). ---------- */
 const SCIEZKA_ZMIENNYCH = "/api/danaco-config/zmienne-danaco";
 const stanZmiennych = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, filtr: "" };
+
+/* Niezapisane zmienne Danaco wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => !!stanZmiennych.poczatek && Object.entries(stanZmiennych.poczatek).some(([nazwa, a]) => { const b = stanZmiennych.biezace[nazwa]; return !!b && (a.domyslna !== b.domyslna || (!b.domyslna && a.tekst.trim() !== b.tekst.trim())); }));
 const OPISY_STANU = { ok: "zastosowano", blad: "NIE zastosowano", pominiety: "pominięto" };
 
 function tekstWartosciZmiennej(w) {

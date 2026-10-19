@@ -4,8 +4,45 @@
 Obszar „Usługi”: usługi systemowe, ich projekty, ważność i dziennik usługi.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/asystent/asystent.js`, `komponenty/dzienniki/dzienniki.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/procesy/procesy.js`, `komponenty/samouczek/samouczek.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/szczegoly/szczegoly.js`, `komponenty/zadania/zadania.js`, `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `WAZNOSCI`, `nazwaProjektu`, `plakietkaWaznosci`, `komorkaProjektu`, `wymiaryProjektuIWaznosci`, `zgodneZWymiarami`, `STANY_SESJI_CLAUDE`, `plakietkaStanuSesji`, `STANY_USLUG`, `uslugi`, `problemUslugi`, `DZIALANIA_USLUG`, `KOLEJNOSC_DZIALAN_USLUG`, `ETYKIETY_PLIKU_USLUGI` i inne.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`, `komponenty/alarmy-dzialania`, `komponenty/asystent`,
+  `komponenty/centrum-napraw`, `komponenty/dzienniki`, `komponenty/okno-naprawy`, `komponenty/procesy`, `komponenty/samouczek`,
+  `komponenty/sesje-claude`, `komponenty/szczegoly`, `komponenty/zadania`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `WAZNOSCI`
+  - `nazwaProjektu(idProjektu)`
+  - `plakietkaWaznosci(w)`
+  - `komorkaProjektu(idProjektu)`
+  - `wymiaryProjektuIWaznosci(lista)` — Przyciski filtra „projekt” i „ważność” z liczbą pozycji; pozycja bez projektu albo oceny ma wartość „brak”.
+  - `zgodneZWymiarami(x, f)`
+  - `STANY_SESJI_CLAUDE`
+  - `plakietkaStanuSesji(stan, bezczynnaOd)`
+  - `STANY_USLUG`
+  - `uslugi(st)`
+  - `problemUslugi(u)`
+  - `DZIALANIA_USLUG`
+  - `KOLEJNOSC_DZIALAN_USLUG`
+  - `ETYKIETY_PLIKU_USLUGI`
+  - `akcjeUslugi(u)`
+  - `blokadyUslugi(u)`
+  - `ryzykoUslugi(u, akcja)`
+  - `przyciskDzialaniaUslugi(u, akcja, ctx, opcje)`
+  - `ocenaObszaruUslugi(ctx)`
+  - `trescUslugi(ctx)`
+  - `sekcjaNiewczytanejUslugi(u)` — Karta usługi: wyjaśnienie dla niewczytanej, wyzwalacze z przejściem do zadania, dziennik z odczytu „dziennik” z filtrem jednostki.
+  - `zadanieTimera(st, timer)`
+  - `wyzwalaczeUslugi(serwer, st, u)`
+  - `powiazaniaUslugi(serwer, st, u)`
+  - `sekcjaDziennikaUslugi(ctx, u)`
+  - `pobierzDziennikiUslugGdyPotrzebne(t)` — Wywoływane po każdym narysowaniu widoku: dziennik pobierany przy wejściu na kartę usługi (i przy powrocie do niej), nie przy odświeżaniu stanu.
+  - `uslugaZadania(serwer, st, z)` — Karta zadania: usługa uruchamiana przez timer jako przejście do jej strony (gdy jest na liście usług) i do jej dziennika.
+  - `powiazaniaZadania(serwer, st, z)`
+  - `jednostkaDziennikaZAdresu(ctx, f)` — Dzienniki: `?jednostka=` ustawia pole jednostki i pobiera wpisy; wysłany formularz zapisuje jednostkę w adresie, więc link prowadzi do tego samego widoku.
+  - `zapamietajJednostkeDziennika(serwer, f)`
+  - `zrodloWpisuDziennika(serwer, st, x)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `uslugi-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

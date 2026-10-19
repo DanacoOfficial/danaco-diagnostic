@@ -6,6 +6,7 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 import { plakietka } from "../plakietka/plakietka.js";
 
 /* ---------- Okno „Nowe miejsce”: zakładanie miejsca Code CLI z szablonu (osiem plików, podstawa instrukcji, README katalogów) ---------- */
@@ -16,6 +17,9 @@ function pustyFormularz() {
 }
 
 const stanNowegoMiejsca = { f: pustyFormularz(), autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, numer: 0 };
+
+/* Wpisany formularz nowego miejsca wstrzymuje samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => JSON.stringify(stanNowegoMiejsca.f) !== JSON.stringify(pustyFormularz()));
 
 function zmianaNowegoMiejsca() {
   Object.assign(stanNowegoMiejsca, { podglad: null, blad: null });

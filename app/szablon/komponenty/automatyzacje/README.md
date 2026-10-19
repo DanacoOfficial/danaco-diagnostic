@@ -1,14 +1,22 @@
 # automatyzacje
 
 ## Cel
-Obszar serwera „Automatyzacje”: synchronizacja repozytorium konfiguracji danaco-config na wszystkich serwerach względem GitHuba (zatwierdzenia do wysłania
-i do pobrania, miejsca Code CLI do złożenia, przeszkody) z przyciskiem „Synchronizuj” (akcja `synchronizuj-konfiguracje`: wysłanie → pobranie bez scalania
-→ złożenie miejsc, okno skutków, dziennik kroków, punkt powrotu) oraz automatyczne naprawy i synchronizacje z harmonogramem (zadania Danaco odczytane ze stanu serwera)
-z włączaniem, wyłączaniem i uruchomieniem teraz (istniejące akcje zadań).
+Obszar serwera „Automatyzacje”: synchronizacja konfiguracji danaco-config z GitHubem na wszystkich serwerach jednym przyciskiem oraz zadania automatyczne z harmonogramem. Zakres: synchronizacja repozytorium konfiguracji danaco-config na wszystkich serwerach względem GitHuba (zatwierdzenia do wysłania i do pobrania, miejsca Code CLI do złożenia, przeszkody) z przyciskiem „Synchronizuj” (akcja `synchronizuj-konfiguracje`: wysłanie → pobranie bez scalania → złożenie miejsc, okno skutków, dziennik kroków, punkt powrotu) oraz automatyczne naprawy i synchronizacje z harmonogramem (zadania Danaco odczytane ze stanu serwera) z włączaniem, wyłączaniem i uruchomieniem teraz (istniejące akcje zadań).
 
 ## Kto korzysta
-- Moduły importujące: `wspolne/rejestr-obszarow.js` importuje `automatyzacje-ladowanie.js` (obszar `automatyzacje`); widok `automatyzacje.js` jest w pakiecie na żądanie `obszary`.
-- Publiczny interfejs: `kluczSynchronizacji(serwer)`, `ocenaObszaruAutomatyzacje(ctx)`, `trescAutomatyzacjeLadowanie(ctx)`, `trescAutomatyzacje(ctx)` (pakiet).
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`.
+- Pakiet na żądanie: `obszary` (`GET /api/pakiet?nazwa=obszary`) — kod komponentu nie jest częścią strony głównej.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `automatyzacje-ladowanie.js`:
+    - `kluczSynchronizacji(serwer)` — Automatyzacje: ocena kafla z odczytu synchronizacji konfiguracji, ładowanie widoku z pakietu „obszary” (README).
+    - `ocenaObszaruAutomatyzacje(ctx)`
+    - `trescAutomatyzacjeLadowanie(ctx)`
+  - `automatyzacje.js`:
+    - `trescAutomatyzacje(ctx)`
+<!-- koniec -->
 - Punkty styku: odczyt `config-synchronizacja` (`danaco_diagnostic/synchronizacja.py`), akcje `synchronizuj-konfiguracje`, `wlacz-zadanie`, `wylacz-zadanie`, `uruchom-zadanie-teraz`; klasy `automatyzacje-`.
 
 ## Wykaz

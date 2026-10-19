@@ -1,0 +1,29 @@
+@layer aplikacja {
+  .konta-modelu-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
+  .konta-modelu-przewijanie { overflow-x: auto; }
+  .konta-modelu-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .konta-modelu-tabela th, .konta-modelu-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); }
+  .konta-modelu-tabela tbody th { display: grid; gap: 4px; justify-items: start; }
+  .konta-modelu-nazwa { font-weight: 600; color: var(--tekst-silny); }
+  .konta-modelu-okno { display: grid; grid-template-columns: minmax(4rem, 1fr) 3rem; gap: 8px; align-items: center; min-width: 8rem; }
+  .konta-modelu-liczba { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .konta-modelu-organizacja { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .konta-modelu-maska { white-space: nowrap; }
+  .konta-modelu-token { display: block; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-wrap: anywhere; user-select: all; }
+  .konta-modelu-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
+  .konta-modelu-tabela .konta-modelu-przyciski { margin: 0; }
+  .konta-modelu-logowanie, .konta-modelu-reczny { display: grid; gap: 12px; margin-block: 0 12px; }
+  .konta-modelu-etykieta-pole { display: grid; gap: 12px; margin-block: 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--linia); }
+  .konta-modelu-kroki { margin: 0 0 12px; padding-left: 1.25rem; }
+  .konta-modelu-kolejnosc { display: grid; margin: 0 0 16px; padding: 0; list-style: none; }
+  .konta-modelu-regula { display: grid; grid-template-columns: minmax(8rem, 1fr) auto auto auto minmax(10rem, 1.5fr); gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linia); }
+  .konta-modelu-regula .konta-modelu-przyciski { margin: 0; }
+  .konta-modelu-wybor { display: inline-flex; gap: 6px; align-items: center; }
+  .konta-modelu-pola { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 12px 16px; margin-bottom: 12px; }
+  @media (max-width: 700px) {
+    .konta-modelu-regula { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) {
+    .konta-modelu-tabela th, .konta-modelu-tabela td, .konta-modelu-regula, .konta-modelu-token, .konta-modelu-etykieta-pole { border-color: CanvasText; }
+  }
+}

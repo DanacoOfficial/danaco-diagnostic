@@ -1,11 +1,16 @@
 # pomoc
 
 ## Cel
-Widok pomocy: rozdziały, słowniczek i strona „brak strony”.
+Ekran „Pomoc”: rozdziały, słowniczek i strona „brak strony”.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/kosz/kosz.js`.
-- Publiczny interfejs (eksporty): `widokPomoc`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `widokPomoc(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `pomoc-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

@@ -436,15 +436,15 @@ async function scenariuszDymkowIKlawiatury(przegladarka) {
   if ((await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"))).endsWith("|jednostka")) await strona.keyboard.press("ArrowRight");
   const kluczSiatki = await strona.evaluate(() => document.activeElement.closest("td,th").getAttribute("data-klucz"));
   wynik("siatka: strzałki przesuwają fokus i pokazują dymek", kluczSiatki.endsWith("|stan") && (await strona.locator("#dymek").isVisible()), kluczSiatki + " dymek: " + (await strona.locator("#dymek").isVisible()));
-  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #gora button")].filter((b) => !b.closest("[data-opis]") && !b.closest("[data-opis-ref]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #gora button")].filter((b) => !b.closest("[data-opis]") && !b.closest("[data-opis-odwolanie]")).map((b) => b.textContent.trim() || b.getAttribute("aria-label")));
   wynik("dymki: każdy przycisk ma opis", bezOpisu.length === 0, bezOpisu.join(" | "));
-  wynik("dymki: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
+  wynik("dymki: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-odwolanie")).length)) === 0);
   for (const trasa of ["#/serwer/danaco-nexus/pamiec/procesy", "#/serwer/danaco-nexus/procesy", "#/serwer/danaco-nexus/sesje", "#/serwer/danaco-nexus/siec", "#/serwer/danaco-nexus/kontenery", "#/serwer/danaco-nexus/naprawy"]) {
     await przejdz(strona, trasa);
-    const refy = await strona.evaluate(() => [...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")));
+    const refy = await strona.evaluate(() => [...document.querySelectorAll("#widok [data-opis-odwolanie]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-odwolanie")));
     const brakujace = [];
     for (const ref of new Set(refy)) {
-      const el = strona.locator(`#widok [data-opis-ref="${ref}"]:visible`).first();
+      const el = strona.locator(`#widok [data-opis-odwolanie="${ref}"]:visible`).first();
       await el.scrollIntoViewIfNeeded();
       await strona.keyboard.press("Shift");
       await el.focus();
@@ -1253,6 +1253,11 @@ async function scenariuszZadan(przegladarka) {
     (await wiersze("tabela-zadania-danaco").count()) === 2 && (await wiersze("tabela-zadania-systemowe").count()) === 1, (await nazwyWierszy("tabela-zadania-danaco")).join(", "));
   await opcjaFiltra(strona, /^Danaco \(/).click();
   wynik("zadania: filtr „Danaco” ukrywa zadania systemowe", (await wiersze("tabela-zadania-danaco").count()) === 9 && (await strona.getByText("Zadania systemowe", { exact: true }).count()) === 0);
+  // „Wyczyść” zeruje stan filtra, więc pasek ma to pokazać: pole szukania puste, lista z powrotem na „Wszystkie” (A07-01).
+  await strona.getByPlaceholder("Szukaj zadania").fill("kosz");
+  await strona.locator("button.filtry-wyczysc").click();
+  const polaPoWyczyszczeniu = { tekst: await strona.getByPlaceholder("Szukaj zadania").inputValue(), lista: await strona.locator(".filtry select.filtry-lista").first().evaluate((s) => s.selectedOptions[0].textContent.trim()) };
+  wynik("zadania: „Wyczyść” w pasku filtrów opróżnia pole szukania i przywraca listę „Wszystkie”", polaPoWyczyszczeniu.tekst === "" && /^Wszystkie \(/.test(polaPoWyczyszczeniu.lista), JSON.stringify(polaPoWyczyszczeniu));
   await opcjaFiltra(strona, /^Wszystkie \(/).click();
   await strona.getByPlaceholder("Szukaj zadania").fill("kosz");
   await strona.waitForFunction(() => document.querySelectorAll("#tabela-zadania-danaco tbody tr:not(.tabela-wiersz-pusty)").length === 1);
@@ -1260,6 +1265,7 @@ async function scenariuszZadan(przegladarka) {
   await strona.getByPlaceholder("Szukaj zadania").fill("zzzz");
   wynik("zadania: pusty wynik szukania daje podpowiedź z „Wyczyść filtr”", /Żadne zadanie nie pasuje do filtra/.test(await widok()));
   await strona.getByRole("button", { name: "Wyczyść filtr" }).first().click();
+  wynik("zadania: „Wyczyść filtr” z pustego wyniku opróżnia też pole szukania (A07-01)", (await strona.getByPlaceholder("Szukaj zadania").inputValue()) === "");
 
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
   await strona.locator("#tabela-zadania-danaco tbody tr", { hasText: "danaco-kosz-czysc" }).getByRole("button", { name: "Uruchom teraz" }).click();
@@ -1786,7 +1792,7 @@ async function scenariuszUprawnien(przegladarka) {
   await okno.locator('input[data-klucz="upr|prawa|oktalnie"]').press("Tab");
   await okno.locator("button", { hasText: "Pokaż zmiany" }).click();
   await okno.locator(".komunikat").waitFor({ timeout: 8000 });
-  wynik("uprawnienia: podgląd ostrzega o zdjęciu setuid i setgid", /Zdejmę bity setuid i setgid z 1 pliku/.test(await okno.innerText()));
+  wynik("uprawnienia: podgląd ostrzega o zdjęciu setuid i setgid", /Zdejmę bity specjalne \(setuid, setgid\) z 1 pliku/.test(await okno.innerText()));
   await okno.locator("button", { hasText: "Zapisz zmiany" }).click();
   await okno.locator('button[aria-label="Zamknij okno"]').click();
   const pytanie = await okno.locator(".uprawnienia-pytanie").innerText();
@@ -2253,7 +2259,7 @@ async function scenariuszDostepnosc(przegladarka) {
   }
 }
 
-/* ---------- Kopie zapasowe: restore points, podgląd kopii i przywracanie plików ---------- */
+/* ---------- Kopie zapasowe: punkty przywracania, podgląd kopii i przywracanie plików ---------- */
 
 const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const WOLUMIN_KOPII = KORZEN_KOPII + "/md5";
@@ -2294,9 +2300,9 @@ async function scenariuszKopiiPunktow(przegladarka) {
   const widok = async () => (await strona.locator("#widok").innerText()).replace(/\s+/g, " ");
   await strona.locator("#widok button", { hasText: "Przeglądaj" }).waitFor({ timeout: 8000 });
   const lista = await widok();
-  wynik("kopie: lista punktów z datą, rodzajem i stanem", /Restore points/.test(lista) && /Pełna/.test(lista) && /Sprawny/.test(lista) && /Kopia z/i.test(lista), lista.slice(0, 600));
+  wynik("kopie: lista punktów z datą, rodzajem i stanem", /Punkty przywracania/.test(lista) && /Pełna/.test(lista) && /Sprawny/.test(lista) && /Kopia z/i.test(lista), lista.slice(0, 600));
   wynik("kopie: uwaga o retencji (dziś 1 punkt, po 14 dniach 14)", /Dziś dostępny jest 1 punkt z \d+ \S+ 2026/.test(lista) && /po 14 dniach będzie ich 14/.test(lista) && /przechowywana 14 dni/.test(lista), lista.slice(0, 700));
-  await sprawdzAxe("restore points", "#widok");
+  await sprawdzAxe("punkty przywracania", "#widok");
 
   await zamontuj();
   await strona.locator(".eksplorator-pasek").waitFor({ timeout: 8000 });
@@ -2418,7 +2424,7 @@ async function scenariuszKopiiPunktow(przegladarka) {
   await strona.locator("#widok button", { hasText: "Odmontuj kopię" }).click();
   await strona.locator("#widok").getByText("Odmontowano kopię", { exact: false }).waitFor({ timeout: 8000 });
   const poOdmontowaniu = await widok();
-  wynik("kopie: odmontowanie wraca do punktów, zostawia komunikat i pozwala montować znowu", /Restore points/.test(poOdmontowaniu) && (await strona.locator("#widok button", { hasText: "Przeglądaj" }).isEnabled()) && (await licznik()).odmontowania === 1, poOdmontowaniu.slice(0, 300));
+  wynik("kopie: odmontowanie wraca do punktów, zostawia komunikat i pozwala montować znowu", /Punkty przywracania/.test(poOdmontowaniu) && (await strona.locator("#widok button", { hasText: "Przeglądaj" }).isEnabled()) && (await licznik()).odmontowania === 1, poOdmontowaniu.slice(0, 300));
   wynik("kopie: brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
   await kontekst.close();
 }
@@ -2489,7 +2495,7 @@ async function scenariuszKopiiBezMiejscaIBezPolaczenia(przegladarka) {
   await offline.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/kopie"));
   await offline.strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
   const tekst = (await offline.strona.locator("#widok").innerText()).replace(/\s+/g, " ");
-  wynik("kopie: bez połączenia z usługą lista punktów jest widoczna, a przeglądanie wyłączone", /Restore points/.test(tekst) && /Dziś dostępny jest 1 punkt/.test(tekst) && (await offline.strona.locator("#widok button", { hasText: "Przeglądaj" }).count()) === 0
+  wynik("kopie: bez połączenia z usługą lista punktów jest widoczna, a przeglądanie wyłączone", /Punkty przywracania/.test(tekst) && /Dziś dostępny jest 1 punkt/.test(tekst) && (await offline.strona.locator("#widok button", { hasText: "Przeglądaj" }).count()) === 0
     && /dostępne, gdy strona ma połączenie z usługą diagnostyki/.test(tekst), tekst.slice(0, 500));
   wynik("kopie (bez połączenia): brak błędów skryptu", offline.bledy.length === 0, JSON.stringify(offline.bledy));
   await offline.kontekst.close();
@@ -2529,7 +2535,7 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
 /* ---------- Zarządzanie serwerem: konta, zapora, dzienniki, kontenery, witryny, dyski ---------- */
 
 const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
-  .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label")).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
+  .filter((b) => !b.closest("[data-opis],[data-opis-odwolanie]") && !b.closest("label")).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
 
 async function scenariuszKont(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
@@ -2730,7 +2736,7 @@ async function scenariuszDziennikow(przegladarka) {
   await strona.waitForFunction(() => /Strona 3/.test(document.querySelector("#widok").textContent), null, { timeout: 10000 });
   wynik("dzienniki: ostatnia strona nie ma „Starsze”", (await wiersze()) === 30 && (await strona.locator('button:text-is("Starsze"), button[data-tekst="Starsze"]').getAttribute("aria-disabled")) === "true");
 
-  await strona.getByLabel("Jednostka (puste: cały system)", { exact: true }).fill("ssh.service");
+  await strona.getByLabel("Usługa (puste: cały system)", { exact: true }).fill("ssh.service");
   await strona.getByLabel("Poziom", { exact: true }).selectOption("3");
   await strona.getByLabel("Szukany tekst", { exact: true }).fill("próbny");
   await strona.locator('button:text-is("Pokaż dziennik"), button[data-tekst="Pokaż dziennik"]').click();
@@ -3937,13 +3943,13 @@ async function scenariuszOdwiedzin(przegladarka) {
   wynik("odwiedziny: „Pokaż kolejne” dokłada pozycje", (await strona.locator("#tabela-odw-strony tbody tr").count()) === 14);
   const licencja = strona.locator('a[href="https://db-ip.com"]');
   wynik("odwiedziny: podpis licencji DB-IP z odnośnikiem", (await licencja.count()) === 1 && /IP geolocation by DB-IP/.test(await licencja.innerText()) && (await licencja.getAttribute("rel")) === "noopener noreferrer");
-  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary, #widok a.obszary-pigulka")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim() || e.getAttribute("aria-label")));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary, #widok a.obszary-pigulka")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-odwolanie]")).map((e) => e.id || e.textContent.trim() || e.getAttribute("aria-label")));
   wynik("odwiedziny: każdy przycisk, pole i przełącznik ma opis w dymku", bezOpisu.length === 0, bezOpisu.join(" | "));
-  wynik("odwiedziny: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("#widok th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-ref")).length)) === 0);
-  const refy = await strona.evaluate(() => [...new Set([...document.querySelectorAll("#widok [data-opis-ref]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-ref")))]);
+  wynik("odwiedziny: każda kolumna ma opis", (await strona.evaluate(() => [...document.querySelectorAll("#widok th")].filter((t) => !t.hasAttribute("data-opis") && !t.hasAttribute("data-opis-odwolanie")).length)) === 0);
+  const refy = await strona.evaluate(() => [...new Set([...document.querySelectorAll("#widok [data-opis-odwolanie]")].filter((e) => e.getClientRects().length).map((e) => e.getAttribute("data-opis-odwolanie")))]);
   const brakujace = [];
   for (const ref of refy) {
-    const el = strona.locator(`#widok [data-opis-ref="${ref}"]:visible`).first();
+    const el = strona.locator(`#widok [data-opis-odwolanie="${ref}"]:visible`).first();
     await el.scrollIntoViewIfNeeded();
     await strona.keyboard.press("Shift");
     await el.focus();
@@ -3982,7 +3988,8 @@ async function scenariuszOdwiedzin(przegladarka) {
   await strona.locator("#odw-od").waitFor({ timeout: 4000 });
   await strona.locator("#odw-od").fill("2026-09-01");
   await strona.locator("#odw-do").fill("2026-09-30");
-  await czekajNaPytanie(strona, "od=2026-09-01");
+  // Zapytanie z oboma końcami zakresu, nie pierwsze z `od=`: pod obciążeniem zmiany obu pól wychodzą dwoma zapytaniami.
+  await czekajNaPytanie(strona, "do=2026-09-30");
   wynik("odwiedziny: własny zakres dat trafia do zapytania", /od=2026-09-01/.test(await ostatniePytanie("przeglad?")) && /do=2026-09-30/.test(await ostatniePytanie("przeglad?")));
   await strona.getByRole("button", { name: "Dziś", exact: true }).click();
   await czekajNaPytanie(strona, "okres=dzis");
@@ -4206,7 +4213,7 @@ async function scenariuszOdwiedzinHierarchii(przegladarka) {
   await strona.getByRole("button", { name: "Techniczne", exact: true }).click();
   await czekajNaPytanie(strona, "grupa=techniczne");
   wynik("hierarchia: zakres „Techniczne” trafia do zapytania", /grupa=techniczne/.test(await ostatniePytanie("przeglad?")));
-  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-ref]")).map((e) => e.id || e.textContent.trim()));
+  const bezOpisu = await strona.evaluate(() => [...document.querySelectorAll("#widok button, #widok select, #widok input, #widok summary")].filter((e) => !e.closest("[data-opis]") && !e.closest("[data-opis-odwolanie]")).map((e) => e.id || e.textContent.trim()));
   wynik("hierarchia: każdy nowy przełącznik ma opis w dymku", bezOpisu.length === 0, bezOpisu.join(" | "));
   await przejdz(strona, "#/odwiedziny/wizyty");
   await strona.locator("#tabela-wizyty").waitFor({ timeout: 8000 });

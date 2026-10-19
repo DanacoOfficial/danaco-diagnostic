@@ -7,9 +7,13 @@ import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
+import { zarejestrujBlokadePrzeladowania } from "../nowa-wersja/nowa-wersja.js";
 
 /* ---------- Okno „Narzędzia Danaco”: wybór serwerów narzędzi (MCP), ich narzędzi i programów dostępnych w sesji miejsca ---------- */
 const stanMcp = { miejsce: "", id: null, baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0, nowe: {} };
+
+/* Niezapisane zmiany narzędzi Danaco wstrzymują samoczynne przeładowanie na nową wersję programu. */
+zarejestrujBlokadePrzeladowania(() => !!stanMcp.poczatek && Object.keys(zmienioneMcp()).length > 0);
 
 function kopiaMcp(x) {
   return JSON.parse(JSON.stringify(x));

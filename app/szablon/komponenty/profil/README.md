@@ -4,8 +4,16 @@
 Profil właściciela: dane, zmiana hasła, urządzenia i powiadomienia.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/kosz/kosz.js`, `komponenty/telefon/telefon.js`.
-- Publiczny interfejs (eksporty): `komunikatProfilu`, `przyciskProfilu`, `dzialanieProfilu`, `widokProfil`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`, `komponenty/telefon`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `komunikatProfilu(sekcja)`
+  - `przyciskProfilu(sekcja, tekst, dzialanie, o)`
+  - `async dzialanieProfilu(sekcja, sciezka, cialo, poSukcesie)`
+  - `widokProfil()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `profil-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

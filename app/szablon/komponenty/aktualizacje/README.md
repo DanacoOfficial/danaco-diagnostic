@@ -4,8 +4,17 @@
 Obszar „Aktualizacje”: dostępne aktualizacje systemu, ich instalacja, wstrzymanie pakietów i historia instalacji.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/asystent/asystent.js`, `komponenty/maszyny/maszyny.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `AKCJE_AKTUALIZACJI`, `aktualizacjeSerwera`, `liczbyAktualizacji`, `ocenaObszaruAktualizacje`, `trescAktualizacje`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/asystent`, `komponenty/centrum-napraw`, `komponenty/maszyny`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `AKCJE_AKTUALIZACJI`
+  - `aktualizacjeSerwera(st)`
+  - `liczbyAktualizacji(a)`
+  - `ocenaObszaruAktualizacje(ctx)`
+  - `trescAktualizacje(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `aktualizacje-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz
