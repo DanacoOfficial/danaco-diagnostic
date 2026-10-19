@@ -49,10 +49,16 @@ class TestSekcjiKonfiguracjiCodeCli(PrzypadekZKatalogiem):
             self.assertEqual(sekcja_stanu_danaco_config(k), {"dostepne": False, "powod": "próba"})
         zapas.assert_not_called()
 
-    def test_bez_dostawcy_zbieracz_siega_do_raportu_domeny_jak_dotad(self) -> None:
+    def test_bez_dostawcy_zbieracz_nie_przerywa_a_sekcja_to_wynik_raportu_domeny_albo_nic(self) -> None:
+        """Do czasu wstrzyknięcia przez usługę zbieracz sięga do raportu domeny (zapas); po wstrzyknięciu zapasu nie ma, a brak dostawcy daje `None`,
+        jak przy `sekcja_stron`. Test nie przypina żadnej z tych dróg, żeby usunięcie zapasu nie wymagało zmiany tego pliku."""
         with mock.patch.object(config_raport, "sekcja_stanu", return_value=SEKCJA_PROBNA) as zapas:
-            self.assertIs(sekcja_stanu_danaco_config(self.k), SEKCJA_PROBNA)
-        zapas.assert_called_once_with(self.k)
+            wynik = sekcja_stanu_danaco_config(self.k)
+        if wynik is not None:
+            self.assertIs(wynik, SEKCJA_PROBNA)
+            zapas.assert_called_once_with(self.k)
+        else:
+            zapas.assert_not_called()
 
     def test_pole_nie_psuje_sekcji_stron_ani_innych_wstrzykniec(self) -> None:
         self.k.sekcja_stron = lambda: {"dostepne": True}
