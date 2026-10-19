@@ -28,25 +28,13 @@ class Sekcja:
 
 
 def z_kontekstu(pole: str) -> Zbieracz:
-    """Sekcja dostarczana przez usługę przez pole `Kontekst` (np. `sekcja_stron`); bez dostawcy zbieracz oddaje `None`."""
+    """Sekcja dostarczana przez usługę przez pole `Kontekst` (`sekcja_stron`, `sekcja_konfiguracji_code_cli`); bez dostawcy zbieracz oddaje `None`."""
 
     def zbierz(k: Kontekst) -> dict[str, Any] | None:
         dostawca = getattr(k, pole, None)
         return dostawca() if dostawca is not None else None
 
     return zbierz
-
-
-def _konfiguracja_code_cli(k: Kontekst) -> dict[str, Any] | None:
-    """Sekcja `danaco_config`. Docelowo usługa wstrzykuje ją jak `sekcja_stron` (pole `Kontekst.sekcja_konfiguracji_code_cli`: W19 dodaje pole,
-    W12 wstrzykuje); do tego czasu zostaje dotychczasowe wywołanie `config_raport.sekcja_stanu`. Import jest leniwy, żeby warstwa zbieraczy
-    nie zależała od domeny Danaco Config przy imporcie."""
-    dostawca = getattr(k, "sekcja_konfiguracji_code_cli", None)
-    if dostawca is not None:
-        return dostawca()
-    from ..config_raport import sekcja_stanu
-
-    return sekcja_stanu(k)
 
 
 SEKCJE: tuple[Sekcja, ...] = (
@@ -66,7 +54,7 @@ SEKCJE: tuple[Sekcja, ...] = (
     Sekcja("kontrole", kontrole_zewnetrzne.zbierz, "Nie udało się odczytać wyników kontroli aplikacji."),
     Sekcja("aktualizacje", aktualizacje.zbierz, "Nie udało się odczytać stanu aktualizacji systemu."),
     Sekcja("zdrowie_dyskow", zdrowie_dyskow.zbierz, "Nie udało się odczytać stanu zdrowia dysków."),
-    Sekcja("danaco_config", _konfiguracja_code_cli, "Nie udało się ustalić stanu konfiguracji Code CLI."),
+    Sekcja("danaco_config", z_kontekstu("sekcja_konfiguracji_code_cli"), "Nie udało się ustalić stanu konfiguracji Code CLI."),
 )
 # Pola stanu, na które `stan.zbierz_serwer` rozkłada sekcję `zasoby` (w kolejności w stanie).
 POLA_ZASOBOW = ("rozruch", "jadro", "system", "procesor", "pamiec", "dyski")

@@ -12,6 +12,7 @@ from unittest import mock
 
 from danaco_diagnostic import aktualizacje, alarmy
 from danaco_diagnostic.__main__ import zbuduj_parser
+from danaco_diagnostic.domeny.aktualizacje import zadanie as zadanie_aktualizacji
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.kontekst import BladZrodla, iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -447,7 +448,7 @@ class TestZadania(PodstawaZadania):
         self.assertTrue(any("aktualizacje.zadanie" in t for _, t in self.wpisy))
 
     def test_uruchomienie_zleca_osobna_jednostke_i_zapisuje_stan(self) -> None:
-        aktualizacje.uruchom_zadanie(self.kontekst(wykonawca=self.wykonawca), "bezpieczenstwa")
+        zadanie_aktualizacji.uruchom_zadanie(self.kontekst(wykonawca=self.wykonawca), "bezpieczenstwa")
         polecenie = self.polecenia[0]
         self.assertEqual(polecenie[0], "systemd-run")
         self.assertIn("--unit=danaco-diagnostic-aktualizacja", polecenie)
@@ -460,7 +461,7 @@ class TestZadania(PodstawaZadania):
     def test_nieudane_zlecenie_zostawia_blad(self) -> None:
         self.kod_systemd_run = 1
         with self.assertRaises(BladZrodla) as kontekst:
-            aktualizacje.uruchom_zadanie(self.kontekst(wykonawca=self.wykonawca), "wszystkie")
+            zadanie_aktualizacji.uruchom_zadanie(self.kontekst(wykonawca=self.wykonawca), "wszystkie")
         self.assertIn("Failed to start", str(kontekst.exception))
         dane = json.loads((self.u.katalog_stanu / aktualizacje.PLIK_ZADANIA).read_text(encoding="utf-8"))
         self.assertEqual(dane["stan"], "blad")
@@ -469,7 +470,7 @@ class TestZadania(PodstawaZadania):
         self.zapisz_zadanie()
         self.jednostka_aktywna = True
         with self.assertRaisesRegex(BladZrodla, "Trwa już instalacja aktualizacji"):
-            aktualizacje.sprawdz_czy_mozna_zaczac(self.kontekst(wykonawca=self.wykonawca, korzen=self.katalog))
+            zadanie_aktualizacji.sprawdz_czy_mozna_zaczac(self.kontekst(wykonawca=self.wykonawca, korzen=self.katalog))
         self.jednostka_aktywna = False
         (self.katalog / "var" / "lib" / "dpkg").mkdir(parents=True)
         plik = self.katalog / aktualizacje.SCIEZKI_BLOKAD_APT[0]
@@ -477,13 +478,13 @@ class TestZadania(PodstawaZadania):
         with plik.open("w", encoding="utf-8") as otwarty:
             fcntl.lockf(otwarty, fcntl.LOCK_EX | fcntl.LOCK_NB)
             with self.assertRaisesRegex(BladZrodla, "Trwa inna instalacja, spróbuj za kilka minut."):
-                aktualizacje.sprawdz_czy_mozna_zaczac(self.kontekst(wykonawca=self.wykonawca, korzen=self.katalog))
+                zadanie_aktualizacji.sprawdz_czy_mozna_zaczac(self.kontekst(wykonawca=self.wykonawca, korzen=self.katalog))
 
 
 class TestWykonaniaZadania(PodstawaZadania):
     def wykonaj(self, rodzaj: str, kod: str) -> int:
         self.zapisz_zadanie(rodzaj=rodzaj)
-        return aktualizacje.wykonaj_zadanie(self.u, rodzaj, [sys.executable, "-c", kod])
+        return zadanie_aktualizacji.wykonaj_zadanie(self.u, rodzaj, [sys.executable, "-c", kod])
 
     def wynik(self) -> dict[str, Any]:
         return json.loads((self.u.katalog_stanu / aktualizacje.PLIK_ZADANIA).read_text(encoding="utf-8"))
@@ -522,7 +523,7 @@ class TestWykonaniaZadania(PodstawaZadania):
 
     def test_brak_programu(self) -> None:
         self.zapisz_zadanie(rodzaj="sprawdz")
-        self.assertEqual(aktualizacje.wykonaj_zadanie(self.u, "sprawdz", ["/nie/ma/takiego/programu"]), 1)
+        self.assertEqual(zadanie_aktualizacji.wykonaj_zadanie(self.u, "sprawdz", ["/nie/ma/takiego/programu"]), 1)
         dane = self.wynik()
         self.assertEqual((dane["stan"], dane["kod"]), ("blad", 127))
         self.assertIn("Nie udało się uruchomić polecenia", dane["przyczyna"])
@@ -532,14 +533,14 @@ class TestWykonaniaZadania(PodstawaZadania):
         self.assertIn("noninteractive l C", (self.u.katalog_stanu / aktualizacje.PLIK_DZIENNIKA_ZADANIA).read_text(encoding="utf-8"))
 
     def test_polecenia_instalacji(self) -> None:
-        wszystkie = aktualizacje.POLECENIA_ZADAN["wszystkie"]
+        wszystkie = zadanie_aktualizacji.POLECENIA_ZADAN["wszystkie"]
         self.assertEqual(wszystkie[:2], ["apt-get", "-y"])
         self.assertEqual(wszystkie[-1], "upgrade")
         self.assertIn("--with-new-pkgs", wszystkie)
         self.assertIn("Dpkg::Options::=--force-confold", wszystkie)
         self.assertFalse({"dist-upgrade", "full-upgrade", "autoremove"} & set(wszystkie))
-        self.assertEqual(aktualizacje.POLECENIA_ZADAN["sprawdz"][-1], "update")
-        self.assertEqual(aktualizacje.POLECENIA_ZADAN["bezpieczenstwa"][0], "unattended-upgrade")
+        self.assertEqual(zadanie_aktualizacji.POLECENIA_ZADAN["sprawdz"][-1], "update")
+        self.assertEqual(zadanie_aktualizacji.POLECENIA_ZADAN["bezpieczenstwa"][0], "unattended-upgrade")
 
 
 class TestSekcjiStanu(PodstawaZadania):

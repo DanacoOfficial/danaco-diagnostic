@@ -95,7 +95,6 @@ class Wspolpracownicy:
         k = Kontekst(ustawienia, poprzednia)
         k.sasiedzi = self.sasiedzi.informacje()
         k.sekcja_stron = self.monitor_stron.sekcja
-        # Pole `Kontekst.sekcja_konfiguracji_code_cli` dodaje pakiet rdzenia; do tego czasu to zwykły atrybut obiektu, który zbieracz czyta przez `getattr`.
         # Dostawca trzyma słabe odwołanie do kontekstu: mocne tworzyłoby cykl, który zwalnia się dopiero przy pełnym przebiegu odśmiecania, a kontekst z listą
         # procesów powstaje co próbkę. Dostawca działa tylko w czasie próbki, czyli gdy kontekst żyje.
         k.sekcja_konfiguracji_code_cli = partial(raport_konfiguracji.sekcja_stanu, weakref.proxy(k))

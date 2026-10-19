@@ -37,6 +37,7 @@ from .kopie import liczba_z_parametru
 CO_ILE_S = 1800
 LIMIT_SYMULACJI_S = 120.0
 LIMIT_POLECENIA_S = 15.0
+KOMUNIKAT_ZAJETEGO_APT = "Trwa inna instalacja, spróbuj za kilka minut."
 MAKS_PAKIETOW = 500
 LICZBA_WIERSZY_ZADANIA = 12
 MAKS_DLUGOSC_WIERSZA = 300
@@ -84,13 +85,6 @@ NAGLOWEK_WSTRZYMANYCH_Z_ZALEZNOSCI = "The following packages have been kept back
 # Nazwy akcji strony dla rodzajów zadania instalacji (`domeny.aktualizacje.zadanie.RODZAJE_ZADAN`); zbieracz zna je, bo stan i dziennik akcji
 # posługują się nazwą akcji.
 AKCJE_ZADAN = {"sprawdz": "sprawdz-aktualizacje", "bezpieczenstwa": "aktualizuj-bezpieczenstwa", "wszystkie": "aktualizuj-wszystkie"}
-# Nazwy, które do fali 2 są dostępne także z tego modułu (alias `danaco_diagnostic.aktualizacje` wskazuje zbieracz): `__main__`, `akcje`
-# i `wstrzymanie_pakietow` czytają je stąd, W13 przepina ich importy na `domeny.aktualizacje.zadanie`.
-NAZWY_Z_DOMENY = (
-    "PROGRAM", "RODZAJE_ZADAN", "KOMUNIKAT_ZAJETEGO_APT", "SRODOWISKO_ZADANIA", "POLECENIA_ZADAN", "OPISY_ZADAN",
-    "sprawdz_czy_mozna_zaczac", "uruchom_zadanie", "wykonaj_zadanie",
-)
-
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
 
 
@@ -526,12 +520,3 @@ def zbierz(k: Kontekst) -> dict[str, Any]:
         "listy_sprawdzono": iso(znacznik_list),
     }
 
-
-def __getattr__(nazwa: str) -> Any:
-    """Reeksport API zadania instalacji z `domeny.aktualizacje.zadanie` (do fali 2; W13 przepina `__main__`, `akcje` i `wstrzymanie_pakietow`).
-    Import jest leniwy, bo domena importuje ten zbieracz: eksport w chwili importu tworzyłby cykl."""
-    if nazwa in NAZWY_Z_DOMENY:
-        from ..domeny.aktualizacje import zadanie
-
-        return getattr(zadanie, nazwa)
-    raise AttributeError(f"module {__name__!r} has no attribute {nazwa!r}")

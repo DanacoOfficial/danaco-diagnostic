@@ -20,10 +20,10 @@ from ...kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
 from ...pliki import zapisz_atomowo
 from ...ustawienia import Ustawienia
 from ...zbieracze import aktualizacje as zbieracz
+from ...zbieracze.aktualizacje import KOMUNIKAT_ZAJETEGO_APT
 
 PROGRAM = "/usr/local/sbin/danaco-diagnostic"
 RODZAJE_ZADAN = ("sprawdz", "bezpieczenstwa", "wszystkie")
-KOMUNIKAT_ZAJETEGO_APT = "Trwa inna instalacja, spróbuj za kilka minut."
 LIMIT_ZLECENIA_S = 15.0
 WZOR_ZAJETEJ_BLOKADY = re.compile(r"Could not get lock|Unable to acquire|[Ll]ock could not be acquired|Could not acquire", re.IGNORECASE)
 # Komunikat package-guard (hook apt i dpkg, program `/usr/local/sbin/danaco-straz-pakietow` na danaco-nexus): nazwy odrzuconych pakietów są w następnym wierszu.

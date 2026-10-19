@@ -38,9 +38,6 @@ CZASY_WYCISZENIA = {
 }
 KLUCZ_PAMIECI = "alarmy-ostatnie"
 WZOR_IDENTYFIKATORA = re.compile(r"^[a-z][a-z-]{0,30}:[^\x00-\x1f]{1,400}:(?:krytyczny|ostrzezenie|informacja)$")
-# Nazwy, które do fali 2 są dostępne także z tego modułu (alias `danaco_diagnostic.wyciszenia_alarmow` wskazuje zbieracz): rejestr
-# `akcje_zarzadzania.MODULY` i testy czytają je stąd, W13 przepina rejestr na `domeny.alarmy.wyciszenia_akcje`.
-NAZWY_Z_DOMENY = ("AKCJE", "OPIS_ALARMU_BEZ_POMIARU", "ETYKIETY_POZIOMOW", "ustaw", "zdejmij", "waliduj_cel", "przygotuj", "wykonaj")
 
 
 @dataclass
@@ -115,12 +112,3 @@ def aktywne(ustawienia: Ustawienia, teraz_unix: float) -> dict[str, dict[str, st
     """Identyfikator alarmu → {od, do} dla wyciszeń, które jeszcze trwają."""
     return {klucz: wpis for klucz, wpis in _wpisy(ustawienia).items() if (unix_z_iso(wpis["do"]) or 0.0) > teraz_unix}
 
-
-def __getattr__(nazwa: str) -> Any:
-    """Reeksport API akcji z `domeny.alarmy.wyciszenia_akcje` (do fali 2; W13 przepina rejestr `akcje_zarzadzania.MODULY`).
-    Import jest leniwy, bo domena importuje ten zbieracz: eksport w chwili importu tworzyłby cykl."""
-    if nazwa in NAZWY_Z_DOMENY:
-        from ..domeny.alarmy import wyciszenia_akcje
-
-        return getattr(wyciszenia_akcje, nazwa)
-    raise AttributeError(f"module {__name__!r} has no attribute {nazwa!r}")
