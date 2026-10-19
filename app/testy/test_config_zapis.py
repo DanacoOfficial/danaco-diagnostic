@@ -1,100 +1,23 @@
 """Zapis konfiguracji miejsca z panelu: propozycja i podgląd, zapis w git ze złożeniem i próbą, publikacja, cofnięcie, historia i wdrożenie na drugim serwerze."""
 
-import copy
 import json
 import os
 import shutil
 import stat
 import subprocess
 import time
-from pathlib import Path
 from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import config_git, config_historia, config_zapis as zapis
 from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
-from danaco_diagnostic.kontekst import Kontekst
-from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
+from danaco_diagnostic.ustawienia import z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import PrzypadekZKatalogiem
-from .pomoce_config import KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import git, wywolania
+from .pomoce.atrapy import SCIEZKA_MIEJSCA, PodstawaZapisu, Serwer
 
 ID = "diagnostic/asystent"
-SCIEZKA_MIEJSCA = "danaco-code-cli-config/danaco-diagnostic/asystent"
-
-
-class Serwer:
-    """Jeden serwer próbny: repozytorium `danaco-config`, magazyn Code CLI, mock programu i ustawienia."""
-
-    def __init__(self, katalog: Path, nazwa: str, repozytorium: Path | None = None, sasiedzi: list[dict[str, Any]] | None = None, publikacja: bool = True) -> None:
-        self.katalog = katalog
-        self.magazyn = katalog / "code-cli"
-        zbuduj_magazyn(self.magazyn)
-        self.korzen = repozytorium or zbuduj_repozytorium(
-            katalog, {ID: self.pola_poczatkowe()}, {ID: {"instrukcja": "Pracuj po polsku.", "zasady": "Nie ujawniaj sekretów."}},
-        )
-        self.program = zapisz_mock(katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
-        self.u: Ustawienia = z_slownika({
-            "serwer": nazwa, "serwer_akcji": "danaco-nexus", "wyjscie": str(katalog / "wyjscie"), "sasiedzi": sasiedzi or [], "email_wlasciciela": "wlasciciel@example.org",
-            "danaco_config": {
-                "korzen": str(self.korzen), "magazyn": str(self.magazyn), "program": str(self.program), "przechwytywanie": False,
-                "publikacja": {"wlaczona": publikacja, "zdalne": "origin", "galaz": "main"},
-            },
-        })
-        self.k = Kontekst(self.u, wykonawca=wykonawca_lokalny)
-
-    @staticmethod
-    def pola_poczatkowe() -> dict[str, Any]:
-        pola = copy.deepcopy(MIEJSCE_ASYSTENT)
-        pola["tresc"] = {"zrodlo": "repozytorium"}
-        return pola
-
-    def sterowanie(self, nazwa: str, wlaczone: bool = True) -> None:
-        plik = self.magazyn / "sterowanie" / nazwa
-        if wlaczone:
-            plik.write_text("", encoding="utf-8")
-        else:
-            plik.unlink(missing_ok=True)
-
-    def zloz(self) -> None:
-        kod, wyjscie = wykonawca_lokalny([str(self.program), "render", ID], 30)
-        assert kod == 0, wyjscie
-
-    def plik_miejsca(self) -> dict[str, Any]:
-        return json.loads((self.korzen / SCIEZKA_MIEJSCA / "profile.json").read_text(encoding="utf-8"))
-
-    def head(self) -> str:
-        return git(self.korzen, "rev-parse", "HEAD").strip()
-
-    def zloz_zlozone(self, nazwa: str) -> str:
-        return (self.magazyn / "profiles" / "diagnostic" / "asystent" / nazwa).read_text(encoding="utf-8")
-
-
-class PodstawaZapisu(PrzypadekZKatalogiem):
-    def setUp(self) -> None:
-        super().setUp()
-        zaufany_katalog_testu(self)
-        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_WLASCICIELA}])
-        self.zdalne = self.katalog / "zdalne.git"
-        subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(self.zdalne)], check=True)
-        git(self.s.korzen, "remote", "add", "origin", str(self.zdalne))
-        git(self.s.korzen, "push", "--quiet", "origin", "main")
-        self.s.zloz()
-
-    def podglad(self, pola: dict | None = None, tresc: dict | None = None, **dodatkowe: Any) -> dict[str, Any]:
-        return zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": pola or {}, "tresc": tresc or {}, **dodatkowe})
-
-    def zapisz(self, propozycja: dict[str, Any]) -> dict[str, Any]:
-        return zapis.zapisz(self.s.k, self.s.u, {"miejsce": ID, "propozycja": propozycja["propozycja"]})
-
-    def odmowa(self, funkcja: Any, *argumenty: Any, **nazwane: Any) -> BladAkcji:
-        with self.assertRaises(BladAkcji) as kontekst:
-            funkcja(*argumenty, **nazwane)
-        return kontekst.exception
-
-    def stan_git(self) -> str:
-        return git(self.s.korzen, "status", "--porcelain")
 
 
 class TestPodgladu(PodstawaZapisu):

@@ -1,34 +1,20 @@
 """Skrypt pomiaru czasu na stronie w prawdziwej przeglądarce: scenariusze Playwright (wolne, więc tylko na życzenie)."""
 
-import os
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
+from .pomoce import przegladarka
 
-KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
-SKRYPT_POMIARU = KATALOG_APLIKACJI / "pomiar" / "o.js"
-SCENARIUSZE = Path(__file__).resolve().parent / "pomiar" / "scenariusze.cjs"
+SKRYPT_POMIARU = przegladarka.KATALOG_APLIKACJI / "pomiar" / "o.js"
+SCENARIUSZE = przegladarka.KATALOG_TESTOW / "pomiar" / "scenariusze.cjs"
 
 
 class TestPomiaruWPrzegladarce(unittest.TestCase):
     def test_scenariusze_w_chromium(self) -> None:
-        if os.environ.get(ZMIENNA_WLACZAJACA) != "1":
-            self.skipTest(f"Test przeglądarkowy jest wolny; uruchom z {ZMIENNA_WLACZAJACA}=1.")
-        wezel = shutil.which("node")
-        moduly = os.environ.get("NODE_PATH") or MODULY_NODE
-        if wezel is None or not (Path(moduly) / "playwright").is_dir():
-            self.skipTest("Brak programu node albo modułu playwright.")
-        srodowisko = dict(os.environ, NODE_PATH=moduly)
-        srodowisko.setdefault("PLAYWRIGHT_BROWSERS_PATH", PRZEGLADARKI)
+        wezel, srodowisko = przegladarka.wymagaj_przegladarki(self)
         with tempfile.TemporaryDirectory() as tmp:
-            kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(SKRYPT_POMIARU)], srodowisko, Path(tmp))
-        if kod == KOD_BRAK_PRZEGLADARKI:
-            self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
+            kod, wyjscie = przegladarka.uruchom_proces_scenariuszy([wezel, str(SCENARIUSZE), str(SKRYPT_POMIARU)], srodowisko, Path(tmp))
+        if kod == przegladarka.KOD_BRAK_PRZEGLADARKI:
+            przegladarka.pomin_bez_chromium(self)
         self.assertEqual(kod, 0, wyjscie)
-
-
-if __name__ == "__main__":
-    unittest.main()

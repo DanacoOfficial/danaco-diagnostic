@@ -11,16 +11,27 @@ Każdy moduł `test_*.py` (`from .pomoce.podstawa import …`; dawny import `fro
 `testy/__init__.py` (`srodowisko.przygotuj()`) oraz usługa próbna `e2e/usluga_probna.py`.
 
 ## Wykaz
+<!-- Wiersze poniżej generuje `python3 -m testy.rownolegle --wykaz-readme --zapisz` z pierwszego zdania docstringu każdego modułu; opis zmienia się w docstringu, nie tutaj. -->
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
-| `__init__.py` | oznacza katalog jako pakiet pomocy | administrator | tak |
-| `podstawa.py` | ustawienia próbne (`ustawienia_probne`, konto asystenta próbnego), fałszywe drzewo `/proc`, fałszywy zegar, moduł hasła z katalogu testu, `PrzypadekZKatalogiem` (katalog tymczasowy bez ACL, atrapa kont) | administrator | tak |
-| `srodowisko.py` | łatki środowiska całego pakietu testów: wyciszony dziennik systemowy, usługa jako root w drogach SSH (`przygotuj()`) | administrator | tak |
-| `konta_systemowe.py` | atrapa brakujących kont: `KONTA_PROBNE`, `udawaj_brakujace_konta()` i `udawaj_brakujace_konto()` podstawiają `pwd.getpwnam` i `grp.getgrnam` | administrator | tak |
-| `test_konta_systemowe.py` | test atrapy kont: wpisy z UID procesu, domy poza katalogiem testu, konta istniejące nie zasłaniane | administrator | tak |
-| `konfiguracja_code_cli.py` | pomoce testów Danaco Config: konta próbne (`KONTO_WLASCICIELA`, `KONTO_ASYSTENTA`, `KONTO_AGENTA`), próbne repozytorium konfiguracji z git, magazyn Code CLI i mock polecenia `danaco-code-cli`, wykonawca poleceń bez `systemd-run` (dawny `testy/pomoce_config.py`, alias do fali 3) | administrator | tak |
-| `dane_config.py` | dane próbne widoków Danaco Config i repozytorium konfiguracji liczone prawdziwym kodem zaplecza (raport miejsc, uruchomienia, historia, odczyty edytorów zasobów) i zapisywane do `danaco-config.json` dla serwera próbnego przeglądarki (dawny `testy/dane_config.py`, alias do fali 3) | administrator | tak |
+| `__init__.py` | Pomoce testów: podstawy przypadków, atrapy, dane próbne. | administrator | tak |
+| `atrapa_regul.py` | Atrapa programu reguł hooków dla testów panelu (zamiast `hook_rules.py` z `danaco-config`). | administrator | tak |
+| `atrapa_stalwart.py` | Atrapa API serwera pocztowego Stalwart do testów: JMAP w pamięci (domeny, konta, foldery, wiadomości) bez prawdziwego serwera. | administrator | tak |
+| `atrapy.py` | Atrapy i podstawy przypadków wspólne dla wielu testów: dawniej leżały w pierwszym z testów, który ich potrzebował, a inne testy importowały je z cudzego modułu testowego (`from .test_uwierzytelnianie import PodstawaUwierzytelniania`). | administrator | tak |
+| `dane_config.py` | Dane próbne widoków Danaco Config i repozytorium konfiguracji w kształcie odpowiedzi usługi, liczone prawdziwym kodem zaplecza na próbnych repozytoriach git, magazynach Code CLI i dziennikach uruchomień (mock `danaco-code-cli` jak w testach zaplecza). | administrator | tak |
+| `konfiguracja_code_cli.py` | Pomoce testów zakładki Danaco Config: próbne repozytorium konfiguracji z git, próbny magazyn Code CLI i mock polecenia `danaco-code-cli`. | administrator | tak |
+| `konta_systemowe.py` | Atrapa kont systemowych, których nie ma na maszynie testów (A10-02): ustawienia i dane próbne wpisują konta Danaco, a kod woła `pwd.getpwnam(...)` i `grp.getgrnam(...)`, więc bez kont w `/etc/passwd` dziesiątki testów kończyły się `KeyError`. | administrator | tak |
+| `mmdb_probny.py` | Zapis małej bazy MMDB na potrzeby testów (drzewo bitów, sekcja danych, metadane) — odwrotność czytnika `danaco_diagnostic.mmdb`. | administrator | tak |
+| `odwiedziny.py` | Wspólne pomoce testów odwiedzin: wpisy dziennika Caddy, katalogi dzienników, baza lokalizacji i zbieracz na bazie w katalogu testu. | administrator | tak |
+| `podstawa.py` | Wspólne pomoce testów: ustawienia próbne, fałszywe drzewo /proc, fałszywy zegar i moduł hasła w katalogu tymczasowym. | administrator | tak |
+| `przegladarka.py` | Wspólny kod testów przeglądarkowych: scenariusze Playwright (Node.js) w Chromium na serwerze próbnym API (`przegladarka/stub-api.cjs`). | administrator | tak |
+| `repozytorium_probne.py` | Repozytorium konfiguracji w katalogu testu (prawdziwy git) z katalogiem narzędzi jak w `danaco-config`: wykaz wdrożenia, skrypt wdrożenia i skrypt testów zapisujące swoje argumenty na standardowe wyjście. | administrator | tak |
+| `srodowisko.py` | Łatki środowiska wspólne dla całego pakietu testów. | administrator | tak |
+| `stan_probny.py` | Stan zbiorczy w kształcie kontraktu, z przypadkami brzegowymi, do testów strony w przeglądarce (bez zbierania z systemu). | administrator | tak |
+| `test_konta_systemowe.py` | Atrapa kont systemowych z `pomoce/konta_systemowe.py`: wpisy kont Danaco bez `/etc/passwd`, inne konta bez zmian, konta istniejące nie zasłaniane. | administrator | tak |
+| `zarzadzanie.py` | Wspólne pomoce testów obszarów zarządzania: rozpakowanie poleceń uruchamianych poza sandboxem i podstawa z mockiem systemu. | administrator | tak |
+<!-- koniec wykazu -->
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; pomoce zapisują tylko w katalogach tymczasowych testów, usuwanych po teście.

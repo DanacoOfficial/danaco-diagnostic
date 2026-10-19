@@ -1,8 +1,7 @@
 """Zgadywanie kodu z e-maila rozłożone na wiele prób oraz kolejność sprawdzeń przy zmianie zapomnianego hasła."""
 
 from .podstawa import HASLO_PROBNE
-from .test_logowanie import PUBLICZNY, PodstawaLogowania, Uwierzytelniacz
-from .test_uwierzytelnianie import PodstawaUwierzytelniania
+from .pomoce.atrapy import PUBLICZNY, PodstawaLogowania, PodstawaUwierzytelniania, Uwierzytelniacz
 
 from danaco_diagnostic.uwierzytelnianie import LIMIT_BLEDNYCH_KODOW_NA_GODZINE, MAKS_PROB_KODU
 

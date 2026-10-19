@@ -1,7 +1,6 @@
 """Trasy API zakładki Danaco Config: sesja, odczyty (raport, katalog, miejsce, historia, zmiana, wersje), podgląd zmiany i akcje przez okno potwierdzenia."""
 
 import ast
-import copy
 import json
 import unittest
 from pathlib import Path
@@ -11,43 +10,14 @@ from danaco_diagnostic import serwer
 from danaco_diagnostic.config_usluga import DanacoConfigUslugi
 from danaco_diagnostic.domeny import konfiguracja_code_cli
 from danaco_diagnostic.domeny.konfiguracja_code_cli import akcje, serwis
-from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
-from .test_config_wersje import stan as stan_automatu_probny
-from .test_serwer import PodstawaSerwera
+from .pomoce_config import git, wywolania
+from .pomoce.atrapy import PodstawaApiConfig
 
 ID = "diagnostic/asystent"
 TRASY_ODCZYTU = (
     "/api/danaco-config/raport", "/api/danaco-config/katalog", f"/api/danaco-config/miejsce?id={ID}", "/api/danaco-config/historia", "/api/danaco-config/wersje",
 )
-
-
-class PodstawaApiConfig(PodstawaSerwera):
-    def setUp(self) -> None:
-        super().setUp()
-        zaufany_katalog_testu(self)
-        pola = copy.deepcopy(MIEJSCE_ASYSTENT)
-        pola["tresc"] = {"zrodlo": "repozytorium"}
-        self.magazyn = self.katalog / "code-cli"
-        zbuduj_magazyn(self.magazyn)
-        self.korzen = zbuduj_repozytorium(self.katalog, {ID: pola}, {ID: {"instrukcja": "Poufna instrukcja miejsca."}})
-        zapisz_mock(self.katalog / "danaco-code-cli", self.magazyn, self.korzen / "danaco-code-cli-config")
-        zapisz_json(self.magazyn / "stan-automatu.json", stan_automatu_probny())
-        self.akcje.wykonawca = wykonawca_lokalny
-        self.usluga.config = DanacoConfigUslugi(lambda: self.u, OdczytySerwerow(lambda: self.u), lambda: [])
-        kod, wyjscie = wykonawca_lokalny([str(self.katalog / "danaco-code-cli"), "render", ID], 30)
-        self.assertEqual(kod, 0, wyjscie)
-        self.sesja = self.zaloguj()
-        self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.sesja}
-
-    def get(self, sciezka: str) -> tuple[int, dict[str, Any]]:
-        status, _, dane = self.json("GET", sciezka, None, self.naglowki)
-        return status, dane
-
-    def post(self, sciezka: str, tresc: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        status, _, dane = self.json("POST", sciezka, tresc, self.naglowki)
-        return status, dane
 
 
 class TestOchrony(PodstawaApiConfig):

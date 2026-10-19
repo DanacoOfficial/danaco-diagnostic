@@ -748,6 +748,14 @@ async function scenariuszProfiluIResetu(przegladarka) {
   // Samo „wylogowane” jest już w komunikacie o zmianie hasła („inne urządzenia zostały wylogowane”), więc czekanie idzie na komunikat tego działania.
   await strona.waitForFunction(() => /Urządzenie wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
+  // Po zapisaniu adresu pole „Nowy adres e-mail” jest puste: stan formularza i widoczne pole zgadzają się (uzgadnianie DOM).
+  await strona.locator("#profil-email").fill("nowy@example.pl");
+  await strona.locator("#widok button", { hasText: "Wyślij kod" }).click();
+  await strona.locator("#profil-kod").waitFor({ timeout: 8000 });
+  await strona.locator("#profil-kod").fill("123456");
+  await strona.locator("#widok button", { hasText: "Zapisz adres" }).click();
+  await strona.waitForFunction(() => /Adres zmieniony/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("profil: po zapisaniu adresu pole nowego adresu jest puste", (await strona.locator("#profil-email").inputValue()) === "", await strona.locator("#profil-email").inputValue());
   await strona.locator("#przycisk-wyloguj").click();
   await strona.locator("#logowanie-nie-pamietam").click();
   await strona.locator("#logowanie-nowe").waitFor({ timeout: 8000 });
@@ -966,6 +974,11 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.locator("button", { hasText: "Usuń trwale" }).waitFor({ timeout: 8000 });
   wynik("pliki: poza koszem strona pyta o trwałe usunięcie", /nie trafi do kosza/.test(await strona.locator("#widok").innerText()));
   await strona.locator("button", { hasText: "Anuluj" }).click();
+  // Wysłanie pliku na plik krytyczny (Caddyfile): okno „Zastąp” opisuje skutek, a zatwierdzenie nadal jest przyciskiem (zasada: potwierdzenie bez blokad).
+  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "Caddyfile", mimeType: "text/plain", buffer: Buffer.from("nowy") });
+  await strona.locator("button", { hasText: "Zastąp Caddyfile" }).waitFor({ timeout: 8000 });
+  wynik("pliki: zastąpienie pliku krytycznego pokazuje opis skutku", /zastąpienie wysłanym plikiem może uszkodzić system/.test(await strona.locator("#widok").innerText()));
+  await strona.locator("button", { hasText: "Pomiń" }).click();
   await strona.locator(".tabela-plikow a", { hasText: "Caddyfile" }).click();
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   await wpiszWEdytorze(strona, "a\nb\nc\n");

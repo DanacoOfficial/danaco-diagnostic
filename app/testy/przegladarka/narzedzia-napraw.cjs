@@ -149,7 +149,7 @@ async function scenariuszUwierzytelnien(przegladarka) {
   const konta = strona.locator("#tabela-kont-modelu-uwierzytelnienia");
   await konta.waitFor({ timeout: 8000 });
   const tk = await konta.innerText();
-  wynik("uwierzytelnienia: konta modelu ze stanem tokenu (dostępne, limit, błąd tokenu)", /Dostępne/.test(tk) && /Limit/.test(tk) && /Błąd tokenu/.test(tk), tk.replace(/\s+/g, " ").slice(0, 300));
+  wynik("uwierzytelnienia: konta modelu ze stanem klucza dostępu (dostępne, limit, błąd klucza)", /Dostępne/.test(tk) && /Limit/.test(tk) && /Błąd klucza dostępu/.test(tk), tk.replace(/\s+/g, " ").slice(0, 300));
   wynik("uwierzytelnienia: przejście do odnowienia i przełączenia kont", (await strona.locator('a[href="#/konta-modelu"]').count()) >= 1);
   await strona.getByRole("button", { name: "Zmierz konta" }).click();
   await strona.locator("#okno-akcji #okno-wykonaj").waitFor({ timeout: 8000 });

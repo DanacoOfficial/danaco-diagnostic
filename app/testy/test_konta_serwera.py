@@ -1,8 +1,7 @@
-import struct
+"""Konta serwera w obszarze Konta: odczyt kont i grup z plików systemu, walidacja celów, zakładanie, blokowanie, grupy z opisem skutków i akcje na innym serwerze Danaco."""
+
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
 
 from danaco_diagnostic import konta_serwera as ks
 from danaco_diagnostic.akcje import Akcje
@@ -10,120 +9,7 @@ from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import ustawienia_probne
-from .pomoce_zarzadzania import PodstawaZarzadzania
-
-PASSWD = """root:x:0:0:root:/root:/bin/bash
-nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin
-danaco-official:x:1001:1001::/home/danaco-official:/bin/bash
-jan:x:1005:1005::/home/jan:/bin/bash
-ola:x:1006:1006::/home/ola:/usr/sbin/nologin
-danaco-usluga:x:1010:1010::/nonexistent:/usr/sbin/nologin
-lacznik:x:1011:1011::/home/lacznik:/bin/bash
-daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin
-"""
-GROUP = """root:x:0:
-users:x:100:
-sudo:x:27:danaco-official
-docker:x:116:danaco-official,jan
-kvm:x:36:
-danaco-official:x:1001:
-jan:x:1005:
-ola:x:1006:
-danaco-usluga:x:1010:
-lacznik:x:1011:
-druzyna:x:1100:
-ekran:x:1300:
-operatorzy:x:1400:
-nieuzywana:x:1450:
-szefowie:x:1600:
-wielowierszowa:x:1700:
-komentarz:x:1800:
-"""
-SUDOERS = """Defaults env_reset
-User_Alias OPERATORZY = %operatorzy, ola
-User_Alias NIEUZYWANY = %nieuzywana
-# %komentarz ALL=(ALL) ALL
-root ALL=(ALL:ALL) ALL
-%danaco-official ALL=(ALL) ALL
-%sudo ALL=(ALL:ALL) ALL
-OPERATORZY ALL=(ALL) NOPASSWD: ALL
-jan ALL=(%druzyna) /bin/ls
-@includedir /etc/sudoers.d
-"""
-SUDOERS_DODATKOWE = """%#1600 ALL=(ALL) ALL
-%wielowierszowa \\
-    ALL=(ALL) ALL
-"""
-SHADOW = """root:*:20000:0:99999:7:::
-danaco-official:$6$abc:20000:0:99999:7:::
-jan:$6$abc:20000:0:99999:7:::
-ola:!:20000:0:99999:7::0:
-danaco-usluga:!:20000:0:99999:7:::
-lacznik:!:20000:0:99999:7:::
-"""
-SHELLS = "# powłoki\n/bin/sh\n/bin/bash\n/usr/sbin/nologin\n"
-
-
-def zapisz(korzen: Path, sciezka: str, tresc: str | bytes) -> None:
-    plik = korzen / sciezka
-    plik.parent.mkdir(parents=True, exist_ok=True)
-    if isinstance(tresc, bytes):
-        plik.write_bytes(tresc)
-    else:
-        plik.write_text(tresc, encoding="utf-8")
-
-
-def wpis_lastlog(czas: int, linia: str, host: str) -> bytes:
-    return struct.pack("<i32s256s", czas, linia.encode(), host.encode())
-
-
-class PodstawaKont(PodstawaZarzadzania):
-    def setUp(self) -> None:
-        super().setUp()
-        self.u = ustawienia_probne(
-            self.katalog, haslo_modul=str(self.modul), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "lacznik"}],
-        )
-        self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, korzen=self.korzen)
-        for plik, tresc in (("etc/passwd", PASSWD), ("etc/group", GROUP), ("etc/shadow", SHADOW), ("etc/shells", SHELLS), ("etc/sudoers", SUDOERS), ("etc/sudoers.d/dodatkowe", SUDOERS_DODATKOWE)):
-            zapisz(self.korzen, plik, tresc)
-        lastlog = bytearray(ks.ROZMIAR_WPISU_LASTLOG * 1010)
-        lastlog[1005 * ks.ROZMIAR_WPISU_LASTLOG:1006 * ks.ROZMIAR_WPISU_LASTLOG] = wpis_lastlog(1_789_000_000, "pts/0", "10.0.0.5")
-        zapisz(self.korzen, "var/log/lastlog", bytes(lastlog))
-        zapisz(self.korzen, "home/jan/.ssh/authorized_keys", "# komentarz\nssh-ed25519 AAAA jan@laptop\n\nssh-ed25519 BBBB jan@telefon\n")
-        self.kod_polecenia = 0
-        self.zmienia_stan = True
-
-    def odczyt(self) -> dict[str, Any]:
-        return ks.odczytaj(Kontekst(self.u, korzen=self.korzen))
-
-    def symuluj(self, argv: list[str]) -> tuple[int, str] | None:
-        if argv[0] not in ("useradd", "chage", "gpasswd"):
-            return None
-        if self.kod_polecenia:
-            return self.kod_polecenia, "useradd: nie można zapisać\n"
-        if not self.zmienia_stan:
-            return 0, ""
-        if argv[0] == "useradd":
-            nazwa = argv[-1]
-            dom = argv[argv.index("--home-dir") + 1]
-            zapisz(self.korzen, "etc/passwd", (self.korzen / "etc/passwd").read_text(encoding="utf-8") + f"{nazwa}:x:1200:1200::{dom}:{argv[argv.index('--shell') + 1]}\n")
-            zapisz(self.korzen, "etc/shadow", (self.korzen / "etc/shadow").read_text(encoding="utf-8") + f"{nazwa}:!:20000:0:99999:7:::\n")
-        elif argv[0] == "chage":
-            nazwa, data = argv[-1], argv[argv.index("--expiredate") + 1]
-            wiersze = [w.split(":") for w in (self.korzen / "etc/shadow").read_text(encoding="utf-8").splitlines()]
-            for w in wiersze:
-                if w[0] == nazwa:
-                    w[7] = "" if data == "-1" else data
-            zapisz(self.korzen, "etc/shadow", "\n".join(":".join(w) for w in wiersze) + "\n")
-        else:
-            opcja, konto, grupa = argv[1], argv[2], argv[3]
-            wiersze = [w.split(":") for w in (self.korzen / "etc/group").read_text(encoding="utf-8").splitlines()]
-            for w in wiersze:
-                if w[0] == grupa:
-                    czlonkowie = [c for c in w[3].split(",") if c]
-                    w[3] = ",".join([*czlonkowie, konto] if opcja == "--add" else [c for c in czlonkowie if c != konto])
-            zapisz(self.korzen, "etc/group", "\n".join(":".join(w) for w in wiersze) + "\n")
-        return 0, ""
+from .pomoce.atrapy import GROUP, PASSWD, SHADOW, SUDOERS, PodstawaKont, zapisz
 
 
 class TestOdczytuKont(PodstawaKont):

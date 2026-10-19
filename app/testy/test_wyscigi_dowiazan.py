@@ -30,7 +30,7 @@ from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
 from .test_dostep import PodstawaDostepu, wiersz_klucza
 from .test_dostep_klucz import ZSshKeygen
 from .test_konta_bezpieczenstwo import PodstawaUsuwania
-from .test_kosz_wpisy import PodstawaKosza, nazwa_wpisu
+from .pomoce.atrapy import PodstawaKosza, nazwa_wpisu
 
 PRAWDZIWE_REALPATH = os.path.realpath
 PRAWDZIWE_LEXISTS = os.path.lexists

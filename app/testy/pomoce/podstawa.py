@@ -15,7 +15,7 @@ from unittest import mock
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 
-from . import konta_systemowe
+from . import konta_systemowe, srodowisko
 
 HASLO_PROBNE = "probne-haslo-123"
 PRZESTRZEN_HOSTA = "pid:[4026531836]"
@@ -223,6 +223,9 @@ class PrzypadekZKatalogiem(unittest.TestCase):
     """Przypadek testowy z katalogiem tymczasowym usuwanym po teście."""
 
     def setUp(self) -> None:
+        # Rejestrowane jako pierwsze, więc wykonywane jako ostatnie: łatka włączona przez `start()` bez `addCleanup(stop)` przeżyłaby test
+        # i zmieniała wynik następnych (A10-08), więc taki test kończy się błędem, a łatka jest zatrzymywana.
+        self.addCleanup(self._sprawdz_nieszczelne_latki, srodowisko.aktywne_latki())
         self._katalog = tempfile.TemporaryDirectory(prefix="diag-test-", dir=os.environ.get("TMPDIR") or None)
         self.addCleanup(self._katalog.cleanup)
         self.katalog = Path(self._katalog.name)
@@ -245,6 +248,11 @@ class PrzypadekZKatalogiem(unittest.TestCase):
                                side_effect=lambda rzeczywisty, _urzadzenie: str(self.katalog) if rzeczywisty.startswith(str(self.katalog)) else None)
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
+
+    def _sprawdz_nieszczelne_latki(self, przed: list[Any]) -> None:
+        zostawione = srodowisko.zatrzymaj_nowe_latki(przed)
+        if zostawione:
+            raise AssertionError("Test zostawił aktywne łatki (dodaj `self.addCleanup(latka.stop)`): " + ", ".join(zostawione))
 
     def kontekst(self, ustawienia: Ustawienia | None = None, proc: FalszywyProc | None = None, poprzednia: dict | None = None, **pola: Any) -> Kontekst:
         wybrane = ustawienia or ustawienia_probne(self.katalog)

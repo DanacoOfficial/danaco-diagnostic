@@ -1,7 +1,8 @@
+"""Powiadomienia push (Web Push): szyfrowanie według RFC 8291, klucze VAPID, dozwolone adresy usług push, zapis subskrypcji w profilu i wysyłka z usługą na localhost."""
+
 import functools
 import http.server
 import json
-import os
 import subprocess
 import sys
 import threading
@@ -10,10 +11,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from danaco_diagnostic import klucze_dostepu, powiadomienia_push as push
@@ -21,44 +21,12 @@ from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush,
 from danaco_diagnostic.profil import MAKS_SUBSKRYPCJI, Profil
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
-from .podstawa import FalszywyZegar, PrzypadekZKatalogiem
-
-ADRES_FCM = "https://fcm.googleapis.com/fcm/send/urzadzenie-jeden"
-ADRES_MOZILLA = "https://updates.push.services.mozilla.com/wpush/v2/urzadzenie-dwa"
-TERAZ = 1_791_300_000.0
+from .podstawa import PrzypadekZKatalogiem
+from .pomoce.atrapy import ADRES_FCM, ADRES_MOZILLA, TERAZ, PodstawaPush, UrzadzenieProbne, punkt
 
 
 def z_b64url(tekst: str) -> bytes:
     return push._z_b64url(tekst)
-
-
-def punkt(klucz: ec.EllipticCurvePrivateKey) -> bytes:
-    return klucz.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
-
-
-class UrzadzenieProbne:
-    """Strona odbiorcy: klucze, które przeglądarka wysyła w subskrypcji, i odszyfrowanie tego, co przyszło z usługi push."""
-
-    def __init__(self, adres: str = ADRES_FCM) -> None:
-        self.klucz = ec.generate_private_key(ec.SECP256R1())
-        self.sekret = os.urandom(16)
-        self.adres = adres
-
-    def subskrypcja(self) -> dict[str, Any]:
-        return {"endpoint": self.adres, "expirationTime": None, "keys": {"p256dh": push._b64url(punkt(self.klucz)), "auth": push._b64url(self.sekret)}}
-
-    def odszyfruj(self, cialo: bytes) -> bytes:
-        sol, rozmiar, dlugosc = cialo[:16], int.from_bytes(cialo[16:20], "big"), cialo[20]
-        klucz_nadawcy = cialo[21:21 + dlugosc]
-        zaszyfrowane = cialo[21 + dlugosc:]
-        assert rozmiar == 4096 and dlugosc == 65 and len(zaszyfrowane) <= rozmiar
-        wspolny = self.klucz.exchange(ec.ECDH(), ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), klucz_nadawcy))
-        material = HKDF(hashes.SHA256(), 32, self.sekret, b"WebPush: info\x00" + punkt(self.klucz) + klucz_nadawcy).derive(wspolny)
-        klucz = HKDF(hashes.SHA256(), 16, sol, b"Content-Encoding: aes128gcm\x00").derive(material)
-        jednorazowa = HKDF(hashes.SHA256(), 12, sol, b"Content-Encoding: nonce\x00").derive(material)
-        dane = AESGCM(klucz).decrypt(jednorazowa, zaszyfrowane, None)
-        assert dane.endswith(b"\x02"), "ostatni rekord musi kończyć się znacznikiem 0x02"
-        return dane[:-1]
 
 
 def sprawdz_naglowek_vapid(test: Any, naglowek: str, adres: str, klucze: KluczeVapid, oczekiwany_temat: str, teraz: float) -> dict[str, Any]:
@@ -213,30 +181,6 @@ class TestAdresowSubskrypcji(PrzypadekZKatalogiem):
                       "", None, 5, "https://" + "a" * 1100 + ".fcm.googleapis.com/x", "https://fcm.googleapis.com/\nHost: obcy"):
             with self.subTest(adres=adres):
                 self.assertFalse(adres_dozwolony(adres))
-
-
-class PodstawaPush(PrzypadekZKatalogiem):
-    def setUp(self) -> None:
-        super().setUp()
-        self.zegar = FalszywyZegar(TERAZ)
-        self.profil = Profil(self.katalog / "wlasciciel.json", "wlasciciel@example.pl")
-        self.klucze = KluczeVapid(self.katalog / "vapid.key")
-        self.wyslane: list[tuple[str, dict[str, str], bytes]] = []
-        self.statusy: dict[str, int | Exception] = {}
-        self.push = PowiadomieniaPush(self.profil, self.klucze, lambda: "https://diagnostyka.example.pl", transport=self.transport, zegar=self.zegar)
-        self.push.przygotuj()
-
-    def transport(self, adres: str, naglowki: dict[str, str], tresc: bytes) -> int:
-        self.wyslane.append((adres, naglowki, tresc))
-        wynik = self.statusy.get(adres, 201)
-        if isinstance(wynik, Exception):
-            raise wynik
-        return wynik
-
-    def dodaj(self, adres: str = ADRES_FCM, nazwa: str = "Telefon") -> UrzadzenieProbne:
-        urzadzenie = UrzadzenieProbne(adres)
-        self.push.zapisz_subskrypcje({"subskrypcja": urzadzenie.subskrypcja(), "nazwa": nazwa}, "127.0.0.1")
-        return urzadzenie
 
 
 class TestZapisuSubskrypcji(PodstawaPush):

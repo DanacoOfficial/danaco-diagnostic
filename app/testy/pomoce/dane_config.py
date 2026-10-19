@@ -27,7 +27,7 @@ from testy.pomoce.konfiguracja_code_cli import (
     KONTO_AGENTA, KONTO_ASYSTENTA, KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json,
 )
 from testy.pomoce.repozytorium_probne import KATALOG, PLIK_SUDOERS, PrzypadekZRepozytorium
-from testy.test_config_zapis import Serwer
+from testy.pomoce.atrapy import Serwer
 
 DOBA = 86400.0
 SERWER_ZAPISU = "danaco-nexus"

@@ -1,3 +1,5 @@
+"""Uwierzytelnianie: sesje, logowanie wstępne hasłem i kodem, moduł hasła, limit prób i blokada, jednorazowe tokeny oraz podpisy poleceń między serwerami."""
+
 import concurrent.futures
 import hashlib
 import hmac
@@ -15,44 +17,14 @@ from danaco_diagnostic.uwierzytelnianie import MAKS_LOGOWAN_WSTEPNYCH, ODSTEP_EM
 
 from .podstawa import (
     HASLO_PROBNE,
-    FalszywyZegar,
-    PrzypadekZKatalogiem,
     ustawienia_probne,
-    zapisz_klucz,
     zapisz_modul_hasla,
 )
+from .pomoce.atrapy import PodstawaUwierzytelniania, zaloguj
 
 PRAWDZIWY_MODUL = next((Path(sciezka) for sciezka in (
     "/danaco-server/danaco-config/danaco-server-config/guards/haslo.py", "/danaco-nexus/danaco-config/danaco-server-config/guards/haslo.py",
 ) if Path(sciezka).exists()), Path("/danaco-server/danaco-config/danaco-server-config/guards/haslo.py"))
-
-
-class PodstawaUwierzytelniania(PrzypadekZKatalogiem):
-    def setUp(self) -> None:
-        super().setUp()
-        self.zegar = FalszywyZegar(10_000.0)
-        self.zegar_unix = FalszywyZegar(1_790_000_000.0)
-        self.modul = zapisz_modul_hasla(self.katalog)
-        zapisz_klucz(self.katalog)
-
-    def uwierzytelnianie(self, **ustawienia) -> Uwierzytelnianie:
-        u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), **ustawienia)
-        wynik = Uwierzytelnianie(u, self.zegar, self.zegar_unix)
-        wynik.zwloka_po_bledzie_s = 0.0
-        return wynik
-
-    def kod(self, funkcja, *argumenty) -> str:
-        with self.assertRaises(BladAkcji) as kontekst:
-            funkcja(*argumenty)
-        return kontekst.exception.kod
-
-
-
-def zaloguj(u: Uwierzytelnianie, zrodlo: str = "10.0.0.1") -> str:
-    """Pełne logowanie: hasło, kod (odczytany wprost, jak z e-maila) i sesja."""
-    token = u.rozpocznij_logowanie(HASLO_PROBNE, zrodlo)
-    u.sprawdz_kod(token, zrodlo, u.nowy_kod(token, zrodlo))
-    return u.zakoncz_logowanie(token, zrodlo)
 
 
 class TestSesji(PodstawaUwierzytelniania):

@@ -1,11 +1,14 @@
+"""Cele monitoringu stron: oczekiwane stany odpowiedzi (kody, przekierowania, strony za hasłem), domeny nadrzędne i porty poczty z rekordów DNS."""
+
 from pathlib import Path
 
 from danaco_diagnostic import caddy_odczyt, strony_cele
-from danaco_diagnostic.dns_publiczny import BladDns, RekordMx
+from danaco_diagnostic.dns_publiczny import RekordMx
 from danaco_diagnostic.strony_cele import Cel
 from danaco_diagnostic.ustawienia import CelDodatkowy, NadpisanieCelu, Strony
 
 from .podstawa import PrzypadekZKatalogiem
+from .pomoce.atrapy import FalszywyResolwer
 
 ADRES = "203.0.113.10"
 
@@ -175,16 +178,6 @@ class TestOczekiwanychStanow(PrzypadekZKatalogiem):
         for zmiana in ({"poziom_maks": "pilny"}, {"typ": "ftp"}, {"port": 70000}):
             with self.subTest(zmiana=zmiana):
                 self.assertIsNone(Cel.z_slownika({**dane, **zmiana}))
-
-
-class FalszywyResolwer:
-    def __init__(self, a: dict[str, list[str]], mx: dict[str, list[RekordMx]], bledne: tuple[str, ...] = ()) -> None:
-        self.a, self.mx, self.bledne = a, mx, bledne
-
-    def rozwiaz(self, nazwa: str, typ: str) -> list:
-        if nazwa in self.bledne:
-            raise BladDns("brak odpowiedzi")
-        return list(self.a.get(nazwa, []) if typ == "A" else self.mx.get(nazwa, []) if typ == "MX" else [])
 
 
 class TestCelowPoczty(PrzypadekZKatalogiem):

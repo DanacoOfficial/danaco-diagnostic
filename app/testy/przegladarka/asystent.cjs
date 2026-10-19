@@ -434,7 +434,7 @@ async function scenariuszTrybow(przegladarka) {
   });
   wynik("tryby: okno ma rolę niemodalnego dialogu z nazwą", dialog.rola === "dialog" && dialog.modalny === "false" && dialog.nazwa === "Asystent głosowy", JSON.stringify(dialog));
   const transkrypcja = await strona.locator("#asystent-transkrypcja").innerText();
-  wynik("tryby: okno pokazuje tylko ostatnie pytanie i odpowiedź", /Drugie pytanie/.test(transkrypcja) && !/Dlaczego Caddy/.test(transkrypcja) && /Proponuję ją uruchomić ponownie/.test(transkrypcja), transkrypcja.slice(0, 120));
+  wynik("tryby: okno pokazuje tę samą rozmowę co panel czatu (oba pytania i ostatnią odpowiedź)", /Dlaczego Caddy/.test(transkrypcja) && /Drugie pytanie/.test(transkrypcja) && /Proponuję ją uruchomić ponownie/.test(transkrypcja), transkrypcja.slice(0, 120));
   await zrzut(strona, "asystent-1366-okno");
   await p.zakonczRozmowe(strona);
   await strona.locator("#asystent-karta button[aria-label='Panel boczny']").click();
