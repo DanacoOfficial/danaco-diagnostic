@@ -3,7 +3,9 @@ import shlex
 import unittest
 from unittest import mock
 
-from danaco_diagnostic.poczta_serwerow import PocztaSerwerow
+from danaco_diagnostic.domeny.serwery.zdalne import OperacjeSerwerow, WykonawcaZdalny
+from danaco_diagnostic.pliki_serwerow import PlikiSerwerow
+from danaco_diagnostic.poczta_serwerow import OPERACJE_ODCZYTU, PocztaSerwerow
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
@@ -130,6 +132,53 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
         plik.write_text("t", encoding="utf-8")
         p = self.poczta({"serwer": "danaco-server", "plik_tokenu_cloudflare": str(plik)}, transport_cloudflare=lambda *_: (200, {"success": True, "result": [], "result_info": {"total_pages": 1}}))
         self.assertEqual(p.przeglad_cloudflare(), {"dostepny": True, "strefy": [], "adresy": [], "blad_adresow": None})
+
+
+class TestOdwzorowaniaOperacjiPoczty(PrzypadekZKatalogiem):
+    """Adapter poczty to operacje podpolecenia `poczta` na wykonawcy zdalnym (nie podklasa adaptera plików); wykonawca jest tu atrapą."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        u = ustawienia_probne(self.katalog, zarzadzanie_poczta=ZARZADZANIE)
+        self.wykonawca = mock.Mock(spec=WykonawcaZdalny)
+        self.poczta = PocztaSerwerow(lambda: u, mock.Mock(), wykonawca=self.wykonawca)
+
+    def test_poczta_nie_dziedziczy_po_adapterze_plikow(self) -> None:
+        self.assertIsInstance(self.poczta, OperacjeSerwerow)
+        self.assertNotIsInstance(self.poczta, PlikiSerwerow)
+        self.assertEqual(self.poczta.grupa, "poczta")
+        self.assertEqual(self.poczta.operacje_z_limitem_jednostki, frozenset())
+
+    def test_odczyty_ida_z_ponawianiem_i_limitem_minuty_a_zmiany_bez_ponawiania(self) -> None:
+        for operacja in sorted(OPERACJE_ODCZYTU):
+            self.wykonawca.reset_mock()
+            with self.subTest(operacja=operacja):
+                self.poczta.wykonaj(operacja, {"konto": "j"})
+                self.wykonawca.json.assert_not_called()
+                self.wykonawca.odczyt.assert_called_once_with("danaco-server", "poczta", [operacja, "-"], {"konto": "j"}, None, 60,
+                                                              zrodlo=f"poczta-{operacja}", limit_jednostki_s=None)
+        for operacja in ("konto-utworz", "konto-usun", "alias-dodaj", "domena-usun"):
+            self.wykonawca.reset_mock()
+            with self.subTest(operacja=operacja):
+                self.poczta.wykonaj(operacja, {"id": "j"})
+                self.wykonawca.odczyt.assert_not_called()
+                self.wykonawca.json.assert_called_once_with("danaco-server", "poczta", [operacja, "-"], {"id": "j"}, None, 60,
+                                                            zrodlo=f"poczta-{operacja}", limit_jednostki_s=None)
+
+    def test_zalacznik_otwiera_strumien_operacji_zalacznik(self) -> None:
+        token = self.poczta.token_zalacznika("10.77.0.10", "j", "blob1", "oferta.pdf", "application/pdf")
+        self.poczta.otworz_pobranie(self.poczta.odbierz_pobranie(token, "10.77.0.10"))
+        self.wykonawca.otworz_strumien.assert_called_once_with(
+            "danaco-server", "poczta", ["zalacznik", "-"], {"konto": "j", "blob": "blob1", "nazwa": "oferta.pdf", "typ": "application/pdf"}, zrodlo="poczta-zalacznik")
+        self.wykonawca.polecenie.assert_called_once_with("danaco-server", "poczta", ["zalacznik", "-"], limit_jednostki_s=None)
+
+    def test_tokeny_pobran_poczty_i_plikow_sa_osobne(self) -> None:
+        u = ustawienia_probne(self.katalog, zarzadzanie_poczta=ZARZADZANIE)
+        pliki = PlikiSerwerow(lambda: u, mock.Mock(), wykonawca=self.wykonawca)
+        token = self.poczta.token_zalacznika("z", "j", "b", "n", "t")
+        with self.assertRaises(BladAkcji) as kontekst:
+            pliki.odbierz_pobranie(token, "z")
+        self.assertEqual(kontekst.exception.kod, "token-niewazny")
 
 
 if __name__ == "__main__":

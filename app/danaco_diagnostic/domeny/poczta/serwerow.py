@@ -2,8 +2,8 @@
 i obsługuje przekazywanie w Cloudflare.
 
 Stalwart nasłuchuje na pętli zwrotnej serwera pocztowego, więc API zarządzania nigdy nie wychodzi poza ten serwer: serwer
-naprawczy uruchamia tam `danaco-diagnostic poczta …` tym samym mechanizmem co eksplorator plików (lokalnie przez `systemd-run`,
-na innym serwerze Danaco przez SSH i `sudo -n`). Żaden nowy port nie jest otwarty. Cloudflare odpytuje sam serwer naprawczy.
+naprawczy uruchamia tam `danaco-diagnostic poczta …` tym samym wykonawcą co eksplorator plików (`serwery/zdalne.py`: lokalnie przez
+`systemd-run`, na innym serwerze Danaco przez SSH i `sudo -n`). Żaden nowy port nie jest otwarty. Cloudflare odpytuje sam serwer naprawczy.
 """
 
 from typing import Any
@@ -11,15 +11,15 @@ from typing import Any
 from ...cloudflare_poczta import CloudflarePoczta
 from ...cloudflare_poczta import Transport as TransportCloudflare
 from ...cloudflare_poczta import transport_http as transport_cloudflare_http
-from ...pliki_serwerow import PlikiSerwerow
 from ...uwierzytelnianie import BladAkcji
+from ..serwery.zdalne import OperacjeSerwerow
 
 OPERACJE_ODCZYTU = frozenset({"przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc"})
 LIMIT_ODCZYTU_S = 60
 LIMIT_ZMIANY_S = 60
 
 
-class PocztaSerwerow(PlikiSerwerow):
+class PocztaSerwerow(OperacjeSerwerow):
     grupa = "poczta"
     operacje_do_odczytu = OPERACJE_ODCZYTU
 
