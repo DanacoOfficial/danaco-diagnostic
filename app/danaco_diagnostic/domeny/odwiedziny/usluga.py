@@ -2,12 +2,11 @@
 
 Zbieranie i (na serwerze naprawczym) Search Console działają w wątku `odwiedziny`, a miesięczne pobieranie baz lokalizacji IP
 w osobnym wątku `odwiedziny-geolokalizacja`, bo trwa minuty i nie może wstrzymywać zbierania. Zapytania do innych serwerów (sąsiadów)
-idą tą samą drogą co operacje na plikach: SSH i `sudo danaco-diagnostic odwiedziny …` (bez nowego portu), a wynik jest
-scalany z lokalnym. Brak odpowiedzi któregoś serwera nie psuje strony: pokazuje dane tych, które odpowiedziały.
+idą tą samą drogą co operacje na plikach: wykonawca zdalny (`serwery/zdalne.py`) uruchamia SSH i `sudo danaco-diagnostic odwiedziny …`
+(bez nowego portu), a wynik jest scalany z lokalnym. Brak odpowiedzi któregoś serwera nie psuje strony: pokazuje dane tych, które odpowiedziały.
 """
 
 import json
-import shlex
 import subprocess
 import threading
 import time
@@ -19,16 +18,14 @@ from ... import adresy_wlasciciela as modul_adresow
 from . import zapytania
 from ...dziennik import dziennik
 from .geolokalizacja import AktualizacjaGeolokalizacji, Geolokalizacja
-from ...kontekst import SRODOWISKO_POLECEN
 from .baza import Baza, polaczenie_odczytu
 from .baza import NAZWA_PLIKU as NAZWA_BAZY
 from .zbieranie import Zbieracz
-from ...sasiedzi import ssh_do
 from .search_console import Pobieranie, sprawdz_parametry, zestawienie
 from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
+from ..serwery.zdalne import ARGUMENT_PARAMETROW, UstawienieWykonawcy, WykonawcaZdalny
 
-NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 LIMIT_ZDALNY_S = 45
 WAZNOSC_PODRECZNA_S = 15.0
 MAKS_PODRECZNYCH = 64
@@ -38,9 +35,14 @@ LICENCJA_GEOLOKALIZACJI = "IP geolocation by DB-IP"
 
 
 class Odwiedziny:
-    def __init__(self, ustawienia: Callable[[], Ustawienia], zegar: Callable[[], float] = time.time) -> None:
+    # Program wykonujący zapytania na innym serwerze (`program_zdalny` wykonawcy); staging podstawia tu testowaną wersję zamiast zainstalowanej.
+    program_zdalny = UstawienieWykonawcy("program_zdalny")
+
+    def __init__(self, ustawienia: Callable[[], Ustawienia], zegar: Callable[[], float] = time.time, *,
+                 uruchom: Callable[..., subprocess.CompletedProcess[bytes]] | None = None, wykonawca: WykonawcaZdalny | None = None) -> None:
         self._ustawienia = ustawienia
         self._zegar = zegar
+        self.wykonawca = wykonawca or WykonawcaZdalny(ustawienia, uruchom=uruchom)
         self._zatrzymaj = threading.Event()
         self._watek: threading.Thread | None = None
         self._watek_geolokalizacji: threading.Thread | None = None
@@ -50,8 +52,6 @@ class Odwiedziny:
         self._pobieranie_gsc: Pobieranie | None = None
         self._blokada = threading.Lock()
         self._podreczne: dict[str, tuple[float, dict[str, Any]]] = {}
-        # Program wykonujący zapytania na innym serwerze; staging podstawia tu testowaną wersję zamiast zainstalowanej.
-        self.program_zdalny: list[str] = [NAKLADKA]
 
     # --- wątek zbierania -----------------------------------------------------------------------
 
@@ -124,19 +124,13 @@ class Odwiedziny:
 
     def _zdalnie(self, serwer: str, nazwa: str, parametry: dict[str, Any]) -> dict[str, Any]:
         ustawienia = self._ustawienia()
-        sasiad = ustawienia.sasiad(serwer)
-        if sasiad is None or not sasiad.ssh:
-            raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście.")
         if ustawienia.odwiedziny.pomijaj_adresy_logowania:
             # Inny serwer nie ma logowań we własnym dzienniku, więc dostaje adresy właściciela przy zapytaniu i dopisuje je do swojego pliku.
             parametry = {**parametry, "adresy_wlasciciela": modul_adresow.wczytaj(ustawienia.katalog_odwiedzin)}
         # Parametry idą pierwszym wierszem standardowego wejścia: argumenty widać w dzienniku sudo i na liście procesów, a zawierają adresy właściciela i frazy z filtrów.
-        polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "odwiedziny", nazwa, "-"]))
         wejscie = (json.dumps(parametry, ensure_ascii=False) + "\n").encode("utf-8")
-        try:
-            wynik = subprocess.run(polecenie, input=wejscie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, check=False)
-        except (OSError, subprocess.TimeoutExpired) as blad:
-            raise BladAkcji("serwer-niedostepny", f"Serwer {serwer} nie odpowiedział na czas.") from blad
+        wynik = self.wykonawca.uruchom(serwer, "odwiedziny", [nazwa, ARGUMENT_PARAMETROW], wejscie=wejscie, limit_s=LIMIT_ZDALNY_S, kod_przekroczenia="serwer-niedostepny")
+        # Program odpowiada JSON-em także przy odmowie (kod 1, pole `ok`), więc kod wyjścia nie rozstrzyga.
         try:
             dane = json.loads(wynik.stdout)
         except ValueError as blad:

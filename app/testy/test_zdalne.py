@@ -1,15 +1,18 @@
 """Wykonawca zdalny (`domeny/serwery/zdalne.py`): polecenia lokalne (`systemd-run`) i zdalne (`ssh … sudo -n`), parametry na wejściu, tłumaczenie kodów wyjścia
 na `BladAkcji`, ponawianie odczytów, uruchomienie jednorazowe, strumienie oraz operacje jednego podpolecenia z tokenami pobrań."""
 
+import ast
 import io
 import json
 import shlex
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from danaco_diagnostic.domeny.odwiedziny.usluga import Odwiedziny
 from danaco_diagnostic.domeny.serwery import zdalne
 from danaco_diagnostic.domeny.serwery.zdalne import OperacjeSerwerow, Pobranie, UstawienieWykonawcy, WykonawcaZdalny, Wynik
 from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
@@ -18,6 +21,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, ustawienia_probne
 
+KORZEN_PAKIETU = Path(zdalne.__file__).parents[2]
 SASIEDZI = [
     {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-official@137.74.41.149", "ssh_konto": "danaco-official"},
     {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "danaco-official@x", "ssh_konto": "danaco-official", "wylaczony": True},
@@ -422,6 +426,83 @@ class TestOperacjiSerwerow(PodstawaWykonawcy):
         operacje = OperacjeProbne(lambda: self.ustawienia)
         self.assertIsInstance(operacje.wykonawca, WykonawcaZdalny)
         self.assertEqual(operacje.polecenie("danaco-web", "czytaj")[-2], "danaco-official@137.74.41.149")
+
+
+class TestAdapterowNaWykonawcy(PrzypadekZKatalogiem):
+    """Adaptery domen, które nie dziedziczą po `OperacjeSerwerow`, zlecają wykonawcy tylko podpolecenie, argumenty i wejście."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.ustawienia = ustawienia_probne(self.katalog, sasiedzi=SASIEDZI, odwiedziny={"wlaczone": True})
+        self.falszywy = mock.Mock(spec=WykonawcaZdalny)
+        self.falszywy.uruchom.return_value = Wynik(0, json.dumps({"ok": True, "razem": 3}).encode(), b"")
+
+    def test_odwiedziny_zlecaja_zestawienie_z_parametrami_na_wejsciu(self) -> None:
+        fasada = Odwiedziny(lambda: self.ustawienia, wykonawca=self.falszywy)
+        self.assertEqual(fasada._zdalnie("danaco-web", "wizyty", {"okres": "wlasny", "q": "zażółć"}), {"ok": True, "razem": 3})
+        argumenty, opcje = self.falszywy.uruchom.call_args
+        self.assertEqual(argumenty, ("danaco-web", "odwiedziny", ["wizyty", "-"]))
+        self.assertEqual((opcje["limit_s"], opcje["kod_przekroczenia"]), (45, "serwer-niedostepny"))
+        self.assertEqual(json.loads(opcje["wejscie"]), {"okres": "wlasny", "q": "zażółć", "adresy_wlasciciela": {}})
+        self.assertTrue(opcje["wejscie"].endswith(b"\n"))
+        self.assertIn("zażółć".encode(), opcje["wejscie"], "wejście jest w UTF-8, a nie w ASCII")
+
+    def test_odwiedziny_odpowiedz_bez_ok_to_serwer_niedostepny_z_komunikatem_sasiada(self) -> None:
+        fasada = Odwiedziny(lambda: self.ustawienia, wykonawca=self.falszywy)
+        for wynik, komunikat in ((Wynik(1, json.dumps({"ok": False, "komunikat": "Coś nie tak."}).encode(), b""), "Coś nie tak."),
+                                 (Wynik(0, b"nie json", b""), "Serwer danaco-web nie zwrócił danych o odwiedzinach."),
+                                 (Wynik(0, b"[1]", b""), "Serwer danaco-web nie zwrócił danych o odwiedzinach."),
+                                 (Wynik(255, b"", b"x"), "Serwer danaco-web nie zwrócił danych o odwiedzinach.")):
+            self.falszywy.uruchom.return_value = wynik
+            with self.subTest(wynik=wynik), self.assertRaises(BladAkcji) as kontekst:
+                fasada._zdalnie("danaco-web", "przeglad", {})
+            self.assertEqual((kontekst.exception.kod, kontekst.exception.komunikat), ("serwer-niedostepny", komunikat))
+
+    def test_odwiedziny_maja_wlasny_wykonawce_i_przekazuja_do_niego_program_zdalny(self) -> None:
+        fasada = Odwiedziny(lambda: self.ustawienia)
+        self.assertIsInstance(fasada.wykonawca, WykonawcaZdalny)
+        fasada.program_zdalny = ["/usr/bin/env", "python3"]
+        self.assertEqual(fasada.wykonawca.program_zdalny, ["/usr/bin/env", "python3"])
+
+
+class TestJednegoZrodlaStalych(unittest.TestCase):
+    """Stałe wykonawcy mają jedną definicję w `serwery/zdalne.py` (zapadka: nowa kopia w innym module czerwieni test)."""
+
+    # Wyjątki: strona programu (kod wyjścia podpolecenia `pliki` i `poczta`, moduły poza pakietem W17) oraz odczyty zarządzania (rejestr odczytów
+    # przechodzi na wykonawcę w fali 3).
+    DOZWOLONE = {
+        "NAKLADKA": {"domeny/serwery/zdalne.py"},
+        "ARGUMENT_PARAMETROW": {"domeny/serwery/zdalne.py", "odczyty_zarzadzania.py", "akcje/odczyty.py"},
+        "KOD_ODMOWY": {"domeny/serwery/zdalne.py", "domeny/pliki/eksplorator.py", "domeny/poczta/zarzadzanie.py", "odczyty_zarzadzania.py", "akcje/odczyty.py"},
+        "URUCHOM_POZA_SANDBOX": {"domeny/serwery/zdalne.py"},
+        "MAKS_BLAD_B": {"domeny/serwery/zdalne.py"},
+        "ZNACZNIK_NIEZNANEJ_OPERACJI": {"domeny/serwery/zdalne.py"},
+    }
+
+    def definicje(self) -> dict[str, set[str]]:
+        wynik: dict[str, set[str]] = {}
+        for plik in sorted(KORZEN_PAKIETU.rglob("*.py")):
+            if "__pycache__" in plik.parts:
+                continue
+            for wezel in ast.parse(plik.read_text(encoding="utf-8")).body:
+                cele = wezel.targets if isinstance(wezel, ast.Assign) else [wezel.target] if isinstance(wezel, ast.AnnAssign) else []
+                for cel in cele:
+                    if isinstance(cel, ast.Name) and cel.id in self.DOZWOLONE:
+                        wynik.setdefault(cel.id, set()).add(plik.relative_to(KORZEN_PAKIETU).as_posix())
+        return wynik
+
+    def test_stale_wykonawcy_sa_zdefiniowane_tylko_w_dozwolonych_miejscach(self) -> None:
+        zdefiniowane = self.definicje()
+        for nazwa, dozwolone in self.DOZWOLONE.items():
+            with self.subTest(stala=nazwa):
+                self.assertIn("domeny/serwery/zdalne.py", zdefiniowane.get(nazwa, set()))
+                self.assertLessEqual(zdefiniowane[nazwa], dozwolone, f"Nowa kopia stałej {nazwa} poza wykonawcą zdalnym")
+
+    def test_oba_konce_umowy_zgadzaja_sie_co_do_kodu_odmowy(self) -> None:
+        """Wykonawca odczytuje kod 2 jako odmowę, a moduły podpoleceń `pliki` i `poczta` go zwracają."""
+        from danaco_diagnostic.domeny.pliki import eksplorator
+        from danaco_diagnostic.domeny.poczta import zarzadzanie
+        self.assertEqual((zdalne.KOD_ODMOWY, eksplorator.KOD_ODMOWY, zarzadzanie.KOD_ODMOWY), (2, 2, 2))
 
 
 if __name__ == "__main__":
