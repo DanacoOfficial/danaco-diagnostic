@@ -42,21 +42,21 @@ function wyczyscZmiany() {
   stanCodeCli.surowe.clear();
   for (const id of stanCodeCli.numery.keys()) stanCodeCli.numery.set(id, stanCodeCli.numery.get(id) + 1);
   Object.assign(stanCodeCli, { podglad: null, trwaPodglad: false, bladPodgladu: null });
-  zapiszSzkic();
+  zapiszSzkicConfig();
 }
 
 /* Szkic niezapisanych zmian przeżywa odświeżenie strony i restart panelu (localStorage, osobno dla miejsca i wersji). */
-function kluczSzkicu() { return "config-szkic|" + stanCodeCli.miejsce; }
-function zapiszSzkic() {
+function kluczSzkicuConfig() { return "config-szkic|" + stanCodeCli.miejsce; }
+function zapiszSzkicConfig() {
   if (!stanCodeCli.miejsce) return;
   try {
-    if (!stanCodeCli.zmiany.size && !stanCodeCli.poziomy.size) localStorage.removeItem(kluczSzkicu());
-    else localStorage.setItem(kluczSzkicu(), JSON.stringify({ baza: stanCodeCli.baza, zmiany: [...stanCodeCli.zmiany], poziomy: [...stanCodeCli.poziomy] }));
+    if (!stanCodeCli.zmiany.size && !stanCodeCli.poziomy.size) localStorage.removeItem(kluczSzkicuConfig());
+    else localStorage.setItem(kluczSzkicuConfig(), JSON.stringify({ baza: stanCodeCli.baza, zmiany: [...stanCodeCli.zmiany], poziomy: [...stanCodeCli.poziomy] }));
   } catch (_) { /* brak miejsca lub zablokowany magazyn: szkic tylko w pamięci */ }
 }
 function wczytajSzkic() {
   try {
-    const s = JSON.parse(localStorage.getItem(kluczSzkicu()) || "null");
+    const s = JSON.parse(localStorage.getItem(kluczSzkicuConfig()) || "null");
     if (!s || s.baza !== stanCodeCli.baza) return;
     for (const [k, v] of s.zmiany || []) stanCodeCli.zmiany.set(k, v);
     for (const [k, v] of s.poziomy || []) stanCodeCli.poziomy.set(k, v);
@@ -293,7 +293,7 @@ function ustaw(p, biezaca, wartosc, surowa) {
   const bezZmiany = surowa === undefined ? rowne(wartoscDoWyslania(p, wartosc), wartoscDoWyslania(p, biezaca)) : surowa === tekstWartosci(p, biezaca);
   if (bezZmiany) stanCodeCli.zmiany.delete(p.id);
   else stanCodeCli.zmiany.set(p.id, wartosc);
-  zapiszSzkic();
+  zapiszSzkicConfig();
   if (stanCodeCli.bladPozycji && stanCodeCli.bladPozycji.id === p.id) stanCodeCli.bladPozycji = null;
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
@@ -308,7 +308,7 @@ function maZmiane(id) {
 function ustawPoziom(p, biezacy, docelowy) {
   if (docelowy === biezacy) stanCodeCli.poziomy.delete(p.id);
   else stanCodeCli.poziomy.set(p.id, docelowy);
-  zapiszSzkic();
+  zapiszSzkicConfig();
   stanCodeCli.podglad = null;
   stanCodeCli.bladPodgladu = null;
   odswiezWidok();
@@ -642,7 +642,7 @@ function ustawWiele(pary) {
     if (rowne(wartoscDoWyslania(x.p, wartosc), wartoscDoWyslania(x.p, x.biezaca))) stanCodeCli.zmiany.delete(x.p.id);
     else stanCodeCli.zmiany.set(x.p.id, wartosc);
   }
-  zapiszSzkic();
+  zapiszSzkicConfig();
   Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
   odswiezWidok();
 }
@@ -669,7 +669,7 @@ function blokadyGrupowe(lista) {
   const doOdblokowania = zPoziomem.filter((x) => docelowy(x) === POZIOM_POLITYKI);
   const ustaw = (pary, cel) => {
     for (const x of pary) { if (cel === biezacy(x)) stanCodeCli.poziomy.delete(x.p.id); else stanCodeCli.poziomy.set(x.p.id, cel); }
-    zapiszSzkic();
+    zapiszSzkicConfig();
     Object.assign(stanCodeCli, { podglad: null, bladPodgladu: null });
     odswiezWidok();
   };
