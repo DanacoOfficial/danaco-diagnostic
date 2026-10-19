@@ -9,11 +9,11 @@
   alarmy stron zastąpione alarmem zbiorczym i kontrole monitora bez świeżego wyniku nie są wtedy uznawane za minione.
 - **Kontrole aplikacji.** Monitor aplikacji zapisuje wynik do `data/kontrole/<źródło>.json` (format i zasady:
   `data/kontrole/README.md`); usługa robi z niego alarmy w obszarze `kontrola` („Kontrola aplikacji” na stronie).
-- **e-kancelaria.app** (od 08.10.2026). Strony i usługi sprawdzane z danaco-server z zewnątrz co 60 s (`strony.co_ile_s`
-  na obu serwerach), alarm po 2 kolejnych nieudanych cyklach (każdy z dwiema powtórkami po 5 s): `https://e-kancelaria.app`
+- **e-kancelaria.app.** Strony i usługi sprawdzane z danaco-server z zewnątrz co 60 s (`strony.co_ile_s`
+  na wszystkich serwerach), alarm po 2 kolejnych nieudanych cyklach (każdy z dwiema powtórkami po 5 s): `https://e-kancelaria.app`
   (cel z Caddy), `…/api/health`, `…/cennik`, `…/przepisy`, `…/silnik/stan` (proxy analiz; adres publiczny bez zmian) i
   `https://api.e-kancelaria.app/health` (Worker z bazą D1) — wpisy `strony.dodatkowe` w ustawieniach danaco-server.
-  Zakresy adresów Cloudflare są w `strony.dopuszczone_sieci_dns` obu serwerów, bo domeny e-kancelarii są za jego proxy.
+  Zakresy adresów Cloudflare są w `strony.dopuszczone_sieci_dns` wszystkich serwerów, bo domeny e-kancelarii są za jego proxy.
   Usługi na pętli zwrotnej (proxy 3100, 3200, 3400, generator PDF 3500, engine analizy 8792), kolejkę engine, błędy biegów i
   próbny bieg `/asystent` sprawdza monitor `ekancelaria-alarm-szybki.timer` (co minutę, repozytorium e-kancelarii,
   `infrastruktura/monitoring/README.md`) i przekazuje przez `data/kontrole/e-kancelaria.json` (ważność 5 min).
@@ -25,4 +25,6 @@ przewinięcie, nie używa ciasteczek ani zapisu w przeglądarce, nie wysyła nic
 liście hostów wpisanej w pliku. Dane idą pod `/_o` w parametrach adresu, a Caddy odpowiada 204, więc trafiają do
 dzienników dostępu razem z adresem IP i danymi przeglądarki. Instalator wdraża katalog razem z `app/` (prawa 0755 i 0644),
 a samokontrola (`sprawdz`) pilnuje, że plik jest czytelny dla Caddy. Format parametrów: `app/pomiar/README.md`; obsługa w Caddy
-(`/_o.js` i `/_o`) jest konfigurowana poza programem, w plikach Caddy obu serwerów.
+(`/_o.js` i `/_o`) jest konfigurowana poza programem, w plikach Caddy wszystkich serwerów. Wysyłka danych (`sendBeacon`/`fetch` na `/_o`) wymaga w polityce
+treści każdej witryny także `connect-src 'self'` (samo `script-src 'self'` nie wystarcza): bez tego przeglądarka blokuje pomiar po cichu, a `sendBeacon`
+zwraca `true` niezależnie od polityki — ślad zostaje tylko w konsoli witryny.

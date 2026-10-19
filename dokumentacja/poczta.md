@@ -8,7 +8,7 @@ Zakładka „Poczta” (`#/poczta`) zarządza serwerem pocztowym Stalwart 0.16 (
   Konto administracyjne serwera pocztowego, którego używa diagnostyka, można zmienić (odmowa tylko techniczna, gdy diagnostyka nie ma jego hasła), a domenę z kontami albo aliasami można usunąć dopiero po ich usunięciu.
   Wyłączone konto nie może się zalogować (uprawnienie `authenticate`), ale nadal przyjmuje pocztę. Rekordów DNS program nie zmienia.
 - Architektura: API Stalwarta (JMAP z obiektami `x:Domain`, `x:Account`, port 2580) słucha tylko na pętli zwrotnej danaco-server. Serwer naprawczy zleca operacje
-  poleceniem `danaco-diagnostic poczta <operacja> -` (parametry, także hasła, tylko na standardowym wejściu: argumenty trafiłyby do dziennika sudo i systemd oraz na listę procesów) tym samym mechanizmem co eksplorator plików (lokalnie `systemd-run`, na drugim serwerze SSH i `sudo -n`);
+  poleceniem `danaco-diagnostic poczta <operacja> -` (parametry, także hasła, tylko na standardowym wejściu: argumenty trafiłyby do dziennika sudo i systemd oraz na listę procesów) tym samym mechanizmem co eksplorator plików (lokalnie `systemd-run`, na innym serwerze Danaco SSH i `sudo -n`);
   żaden nowy port nie jest otwarty. Konto `admin` Stalwarta i jego hasło (`plik_hasla`, 0600) czyta tylko to polecenie. Każda trasa `/api/poczta/*` wymaga sesji,
   a każda zmiana trafia do dziennika akcji (adresy i identyfikatory, bez haseł).
 - Ustawienia: sekcja `zarzadzanie_poczta` (`serwer`, `adres_api`, `uzytkownik`, `plik_hasla`, `plik_tokenu_cloudflare`); instalator dopisuje ją do żywych ustawień z pliku startowego.

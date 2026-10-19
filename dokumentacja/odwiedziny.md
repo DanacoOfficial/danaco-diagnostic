@@ -5,7 +5,7 @@ historię. Plik dziennika jest rozpoznawany po skrócie pierwszego wiersza, a po
 zmiana nazwy i kompresja nie dublują wpisów. Plik `.gz` jest czytany jednym strumieniem (nie od początku przy każdej porcji), a jego rozmiar
 liczy się z rozpakowanego strumienia, bo pole ISIZE zaniża go powyżej 4 GiB; archiwum urwane w trakcie pakowania daje wpisy do miejsca urwania.
 Błąd odczytu pliku trafia do dziennika i plik wraca w następnym przebiegu, a błąd przy obróbce wizyt wycofuje całą porcję.
-Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 root).
+Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog z prawami 0700, tylko konto usługi).
 
 - **Wizyta**: ten sam adres IP, User-Agent i witryna z przerwami krótszymi niż 30 minut. **Odsłona**: GET dokumentu HTML (typ odpowiedzi
   `text/html`, a bez typu — ścieżka bez rozszerzenia poza `/_next/`, `/api/` itp.) z odpowiedzią 2xx albo 304, z wyjątkiem plików technicznych
@@ -34,7 +34,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   (2) skaner — po ścieżce (`/.env`, `/.aws/…`, `/wp-login.php`…) niezależnie od statusu, bo aplikacja z odpowiedzią zastępczą oddaje 200; (3) robot z User-Agent (sam `Mozilla/5.0` to „inny robot”), a robot
   wyszukiwarki jest potwierdzany odwrotnym DNS (`niepotwierdzony` = podszywka); (3a) **zachowanie automatu** — adres, z którego w ciągu godziny
   przyszło więcej niż 6 różnych nagłówków przeglądarki (20 w sieciach komórkowych), albo wizyta z co najmniej 150 odsłonami lub z 40 i więcej
-  odsłonami w tempie ponad 10 na minutę; (4) **centrum danych** po numerze ASN (`sieci_centrow_danych.py`) — z mocnym dowodem przeglądarki ma rodzaj „automat z chmury z przeglądarką”
+  odsłonami w tempie ponad 10 na minutę; (4) **centrum danych** po numerze ASN (`domeny/odwiedziny/sieci_centrow_danych.py`) — z mocnym dowodem przeglądarki ma rodzaj „automat z chmury z przeglądarką”
   (dawniej „możliwy człowiek przez VPN”; zasada niewliczania do ludzi bez zmian); (5) rozstrzyga **dowód przeglądarki**. *Mocny* (kolumna `zasoby`): pobranie pliku CSS, JS, obrazu, fontu albo manifestu,
   odpowiedź 304 na taki plik albo pomiar `/_o` z czasem większym od zera. *Słaby* (kolumna `nawigacja`): sam nagłówek `Sec-Fetch-Dest: document` z `Sec-Fetch-Mode: navigate` albo odpowiedź 304 na dokument;
   wpisują go także narzędzia pobierające strony. Ludzie to wizyty z mocnym dowodem, których nie wyłączyła żadna wcześniejsza reguła. **Wizyty niepewne** (rodzaj `niepewny`, powód w nazwie): (a) *zagraniczne wejście bezpośrednie*
@@ -44,7 +44,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
   Wejścia bez odsyłacza spoza Polski i Unii, po których gość nie wrócił, a które mają polski język albo pomiar, trafiają do zestawienia „Ruch do sprawdzenia” (ludzie, bez wykluczania).
 - **Źródła**: identyfikatory kliknięcia (`gclid`, `gbraid`, `wbraid`, `fbclid`, `msclkid`) mają pierwszeństwo przed `utm_*`; `utm_source` z płatnym `utm_medium` (cpc, ppc, paid…) o wartości google, facebook albo bing
   jest sprowadzany do nazwy systemu reklamowego, więc ta sama kampania Google Ads to jedna pozycja źródła „Google Ads”. `utm_campaign` jest szczegółem w osobnym zestawieniu „Kampanie” (kolumna `kampania`, wymiar `kampania`).
-- **Hierarchia domen** (`odwiedziny_domeny.py`, ustawienia `odwiedziny.*`): grupa hosta to kolejno testowa (wzorce i etapy), alias (lista `aliasy`), zaparkowana, techniczna, witryna (lista `witryny`), a reszta usługa.
+- **Hierarchia domen** (`domeny/odwiedziny/hierarchia_domen.py`, ustawienia `odwiedziny.*`): grupa hosta to kolejno testowa (wzorce i etapy), alias (lista `aliasy`), zaparkowana, techniczna, witryna (lista `witryny`), a reszta usługa.
   Każdy host poza witrynami ma domenę nadrzędną (alias: host docelowy; usługa, host testowy i techniczny: wpis z `uslugi`, witryna będąca sufiksem nazwy albo strona główna domeny rejestrowej, w ostateczności sama domena).
   Grupa i domena są liczone przy każdym zapisie listy hostów (także dla hostów bez nowego ruchu), więc zmiana list w ustawieniach działa bez ponownego zbierania danych. Liczby zbiorcze (kafle, wykres,
   „Najważniejsze”) obejmują domyślnie zakres „Witryny” — witryny razem z aliasami — i tylko ludzi; przełącznik zakresu pozwala wybrać usługi, „Witryny i usługi”, testowe, techniczne i zaparkowane.
@@ -55,7 +55,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 - **Adresy właściciela**: każde pełne logowanie do diagnostyki (drugi krok kluczem albo kodem; samo hasło nie liczy się) dopisuje adres do
   `data/odwiedziny/adresy-wlasciciela.json` (0600, najwyżej 500 adresów, przy każdym do 30 czasów logowań, wpisy do 180 dni; stary format z jednym czasem jest odczytywany). Przy pierwszym
   uruchomieniu zbieracz wczytuje jednorazowo wszystkie `logs/akcje-*.jsonl` (pliki do 64 MiB). Serwer naprawczy dołącza listę do zapytań o
-  odwiedziny wysyłanych drugiemu serwerowi, a ten dopisuje ją do swojego pliku (zbieracz drugiego serwera czyta ją w następnym przebiegu).
+  odwiedziny wysyłanych innemu serwerowi Danaco, a ten dopisuje ją do swojego pliku (zbieracz innego serwera Danaco czyta ją w następnym przebiegu).
   Adresy sieci komórkowych (Polkomtel, T-Mobile, P4, Orange) wykluczają tylko wizyty z okna ±1 dzień wokół któregokolwiek zapisanego
   logowania, bo ten sam adres dostają różni ludzie; adres z logowaniami w odstępie co najmniej 3 dni uchodzi za stały (łącze stacjonarne,
   także w Orange) i wyklucza wszystkie swoje wizyty. Opcja `pomijaj_adresy_logowania` wyłącza całość.
@@ -86,5 +86,5 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog 0700 ro
 | `GET /api/odwiedziny/google?okres=&od=&do=&wlasciwosc=` | wyniki Search Console: `razem`, `szereg`, `listy` (zapytania, strony, kraje, urządzenia), stan właściwości |
 
 `okres`: `dzis`, `wczoraj`, `7`, `30`, `90`, `wlasny` (z `od` i `do`); `grupa`: `witryny` (z aliasami, domyślna), `uslugi`, `wszystkie` (witryny i usługi), `testowe`, `techniczne`, `zaparkowane`; `kto`: `ludzie`,
-`niepewni`, `roboty`, `proby` (roboty bez odsłony), `wszyscy`. Dane drugiego serwera przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> -`
+`niepewni`, `uzytkownicy` (zalogowani w aplikacji), `roboty`, `proby` (roboty bez odsłony), `wszyscy`. Dane innego serwera Danaco przychodzą przez SSH poleceniem `sudo danaco-diagnostic odwiedziny <zestawienie> -`
 (parametry jako JSON w pierwszym wierszu standardowego wejścia, nie w argumentach; bez nowego portu); gdy nie odpowie, odpowiedź zawiera `serwery_bez_danych`.
