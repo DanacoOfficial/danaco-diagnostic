@@ -1,9 +1,10 @@
-// Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod,
+// Scenariusze ekranu Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod,
 // raport miejsc, wersje Code CLI (powrót do poprzedniej w oknie z przyciskiem, przypięcie), strona miejsca ze zgodnością, historia zmian z cofnięciem,
-// zmiana konfiguracji (formularz, kontrola pól, podgląd, zapis z potwierdzeniem i wdrożenie na drugim serwerze), stany błędu i pusty, telefon i axe-core.
+// zmiana konfiguracji (formularz, kontrola pól, podgląd, zapis z potwierdzeniem i wdrożenie na drugim serwerze), stany błędu i pusty, telefon i axe-core,
+// a także blokady przeładowania: formularz z niezapisanymi zmianami wstrzymuje samoczynne przeładowanie po nowej wersji programu (A09-02, D-44).
 // Odpowiedzi API pochodzą z pliku danaco-config.json zapisanego z prawdziwego kodu zaplecza (testy/pomoce/dane_config.py).
 // Uruchomienie: node danaco-config.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
-const { spawn } = require("child_process");
+const { execFileSync, spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
@@ -452,9 +453,142 @@ async function scenariuszHookow(przegladarka) {
   await kontekst.close();
 }
 
+/* ---------- Blokady przeładowania po nowej wersji programu (A09-02, D-44) ---------- */
+
+// Strony w dwóch wersjach programu powstają z tego samego szablonu co zywa.html: „stub” to wersja, którą podaje serwer próbny (usługa i pakiety widoków),
+// „wydanie-b” to nowe wydanie, które pojawia się w trakcie edycji.
+function przygotujStronyWersji() {
+  const aplikacja = path.join(__dirname, "..", "..");
+  const kod = [
+    "import json, sys",
+    "from pathlib import Path",
+    "from danaco_diagnostic.strona import wygeneruj",
+    "katalog, szablon = Path(sys.argv[1]), Path(sys.argv[2])",
+    "stan = json.loads((katalog / 'stan.json').read_text(encoding='utf-8'))",
+    "for plik, wersja in (('zywa-a.html', 'stub'), ('zywa-b.html', 'wydanie-b')):",
+    "    (katalog / plik).write_text(wygeneruj(stan, szablon, wersja), encoding='utf-8')",
+  ].join("\n");
+  execFileSync("python3", ["-B", "-c", kod, katalog, path.join(aplikacja, "szablon", "index.html")], { cwd: aplikacja, env: { ...process.env, PYTHONPATH: aplikacja } });
+}
+
+const IGNOROWANE_BLEDY_WERSJI = /Failed to load resource|ERR_CONNECTION|ERR_ADDRESS|ERR_TIMED|ERR_EMPTY|ERR_INCOMPLETE|ERR_NETWORK/;
+// Licznik odpowiedzi na pytanie o wersję programu: nowa wersja zgłoszona przed pierwszym sprawdzeniem przeładowałaby stronę bez sygnału scenariusza.
+const LICZNIK_ZDROWIA = () => {
+  const zwykly = window.fetch;
+  const licznikZdrowia = { rozpoczete: 0, w_toku: 0 };
+  Object.defineProperty(window, "__zdrowie", { value: licznikZdrowia });
+  window.fetch = function (zasob, ...reszta) {
+    if (!/\/api\/zdrowie$/.test(String((zasob && zasob.url) || zasob))) return zwykly.call(this, zasob, ...reszta);
+    licznikZdrowia.rozpoczete += 1;
+    licznikZdrowia.w_toku += 1;
+    return zwykly.call(this, zasob, ...reszta).finally(() => { licznikZdrowia.w_toku -= 1; });
+  };
+};
+const pobraniaStrony = async () => ((await licznik()).pobrania || {})["/"] || 0;
+const wydajNowaWersje = () => P.stub("/_ustaw", { wersja: "wydanie-b", plik_strony: "zywa-b.html" });
+
+async function otworzZWersja(przegladarka, trasa) {
+  const kontekst = await przegladarka.newContext({ viewport: { width: 1366, height: 1400 }, locale: "pl-PL", timezoneId: "Europe/Warsaw", colorScheme: "light", reducedMotion: "reduce" });
+  await kontekst.addInitScript(() => { try { sessionStorage.setItem("danaco-diagnostic-sesja", "sesja-testowa"); } catch (_) { /* brak pamięci karty */ } });
+  await kontekst.addInitScript(LICZNIK_ZDROWIA);
+  const strona = await kontekst.newPage();
+  const bledy = [];
+  strona.on("console", (m) => { if (["error", "warning"].includes(m.type()) && !IGNOROWANE_BLEDY_WERSJI.test(m.text())) bledy.push(m.text()); });
+  strona.on("pageerror", (blad) => bledy.push("wyjątek: " + blad.message));
+  await strona.goto(P.STUB + "/" + trasa);
+  await strona.waitForFunction(() => /Na żywo|Dane nieaktualne/.test((document.querySelector("#stan-polaczenia") || {}).textContent || ""), null, { timeout: 15000 });
+  await strona.waitForFunction(() => window.__zdrowie.rozpoczete >= 2 && window.__zdrowie.w_toku === 0, null, { timeout: 15000 });
+  return { kontekst, strona, bledy };
+}
+
+// Zdarzenie powrotu na pierwszy plan ma własny odstęp 2 s od poprzedniego sprawdzenia wersji; idzie w osobnym zadaniu strony, bo wywołane wprost w `evaluate`
+// mogłoby przeładować stronę, zanim wynik `evaluate` wróci.
+async function sygnalPowrotu(strona) {
+  await pauza(2300);
+  await strona.evaluate(() => { setTimeout(() => window.dispatchEvent(new Event("focus")), 0); }).catch((blad) => {
+    if (!/Execution context was destroyed/.test(blad.message)) throw blad;
+  });
+}
+
+async function czekajNa(warunek, limit) {
+  for (const koniec = Date.now() + limit; Date.now() < koniec;) {
+    if (await warunek()) return true;
+    await pauza(100);
+  }
+  return false;
+}
+
+// Pole traci fokus, żeby ogólna blokada „aktywne pole z wartością” nie zasłaniała rejestracji komponentu, którą sprawdza przypadek.
+const rozmyj = (strona) => strona.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+const karta = (strona, nazwa) => strona.locator("#widok").getByText(nazwa, { exact: true }).first().click();
+const przycisk = (strona, nazwa) => strona.getByRole("button", { name: nazwa, exact: true }).click();
+
+const PRZYPADKI_BLOKAD = [
+  ["blokada edycji miejsca", adresMiejsca(ID, true), { zmien: (s) => s.getByLabel("Nazwa", { exact: true }).fill("Nowa nazwa miejsca"), odrzuc: (s) => przycisk(s, "Odrzuć zmiany") }],
+  ["blokada polityki serwera", "#/danaco-config/zasoby", {
+    otworz: (s) => karta(s, "Polityka serwera"), zmien: (s) => s.getByLabel("Język odpowiedzi modelu").fill("pl-PL"), odrzuc: (s) => przycisk(s, "Odrzuć zmiany"),
+  }],
+  ["blokada podagentów w tle", "#/danaco-config/zasoby", {
+    otworz: (s) => karta(s, "Podagenci w tle"), zmien: (s) => s.getByLabel("Najwięcej podagentów pracujących naraz w jednej sesji.").fill("9"), odrzuc: (s) => przycisk(s, "Odrzuć zmiany"),
+  }],
+  ["blokada zmiennych Danaco", "#/danaco-config/zasoby", {
+    otworz: (s) => karta(s, "Zmienne Danaco"), zmien: (s) => s.getByLabel("Wartość DANACO_CODE_CLI_STAGING_GRACE_MINUTES").fill("45"), odrzuc: (s) => przycisk(s, "Odrzuć zmiany"),
+  }],
+  ["blokada nowego miejsca", "#/danaco-config/zasoby", {
+    otworz: (s) => karta(s, "Nowe miejsce"), zmien: (s) => s.getByLabel("Projekt", { exact: true }).fill("projekt-probny"), odrzuc: (s) => przycisk(s, "Wyczyść formularz"),
+  }],
+  ["blokada reguły hooka", "#/danaco-config/hooki", {
+    zmien: async (s) => { await przycisk(s, "Dodaj regułę"); await s.getByLabel("Nazwa", { exact: true }).fill("Reguła próbna"); },
+  }],
+];
+
+// Nowe wydanie pojawia się w trakcie edycji formularza: strona się nie przeładowuje i pokazuje komunikat z przyciskiem; po odrzuceniu zmian przeładowuje się sama.
+async function przypadekBlokady(przegladarka, nazwa, trasa, kroki) {
+  await ustaw({ wersja: "stub", plik_strony: "zywa-a.html" });
+  const { kontekst, strona, bledy } = await otworzZWersja(przegladarka, trasa);
+  try {
+    if (kroki.otworz) await kroki.otworz(strona);
+    await pauza(500);
+    await kroki.zmien(strona);
+    await rozmyj(strona);
+    await strona.evaluate(() => { window.__stara = true; });
+    const przed = await pobraniaStrony();
+    await wydajNowaWersje();
+    await sygnalPowrotu(strona);
+    const komunikat = await strona.locator("#nowa-wersja:not([hidden])").waitFor({ timeout: 8000 }).then(() => true, () => false);
+    const bezPrzeladowania = komunikat && (await strona.evaluate(() => window.__stara === true)) && (await pobraniaStrony()) === przed;
+    wynik(nazwa + ": niezapisana zmiana wstrzymuje przeładowanie i pokazuje komunikat o nowej wersji", bezPrzeladowania, "pobrania strony " + (await pobraniaStrony()) + " zamiast " + przed);
+    if (kroki.odrzuc && bezPrzeladowania) {
+      await kroki.odrzuc(strona);
+      await sygnalPowrotu(strona);
+      wynik(nazwa + ": po odrzuceniu zmian strona przeładowuje się na nową wersję", await czekajNa(async () => (await pobraniaStrony()) > przed, 10000));
+    }
+    wynik(nazwa + ": brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  } catch (blad) {
+    wynik(nazwa + ": przypadek przerwany wyjątkiem", false, String(blad.message).split("\n")[0]);
+  } finally {
+    await kontekst.close();
+  }
+}
+
+async function scenariuszBlokadPrzeladowania(przegladarka) {
+  przygotujStronyWersji();
+  for (const [nazwa, trasa, kroki] of PRZYPADKI_BLOKAD) await przypadekBlokady(przegladarka, nazwa, trasa, kroki);
+  // Sterowanie: ten sam widok bez zmian przeładowuje się na nową wersję, więc żadna rejestracja nie zostaje prawdziwa na stałe.
+  await ustaw({ wersja: "stub", plik_strony: "zywa-a.html" });
+  const { kontekst, strona, bledy } = await otworzZWersja(przegladarka, "#/danaco-config/hooki");
+  await pauza(500);
+  const przed = await pobraniaStrony();
+  await wydajNowaWersje();
+  await sygnalPowrotu(strona);
+  wynik("blokady: karta Hooki bez zmian przeładowuje się na nową wersję", await czekajNa(async () => (await pobraniaStrony()) > przed, 10000));
+  wynik("blokady: (bez zmian) brak błędów skryptu", bledy.length === 0, JSON.stringify(bledy));
+  await kontekst.close();
+}
+
 async function scenariuszTelefonu(przegladarka) {
   await ustaw();
-  for (const trasa of ["#/danaco-config", "#/danaco-config/alarmy", "#/danaco-config/raport", "#/danaco-config/wersje", "#/danaco-config/konfiguracja", "#/danaco-config/historia", adresMiejsca(KANCELARIA), adresMiejsca(ID, true)]) {
+  for (const trasa of ["#/danaco-config","#/danaco-config/alarmy", "#/danaco-config/raport", "#/danaco-config/wersje", "#/danaco-config/konfiguracja", "#/danaco-config/historia", adresMiejsca(KANCELARIA), adresMiejsca(ID, true)]) {
     const { kontekst, strona, bledy } = await otworz(przegladarka, trasa, { szerokosc: 400, wysokosc: 800 });
     await strona.locator("h1").waitFor({ timeout: 15000 });
     await strona.waitForFunction(() => !document.querySelector("#widok .ladowanie"), null, { timeout: 15000 });
@@ -484,7 +618,7 @@ async function scenariuszTelefonu(przegladarka) {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await P.czekajNaSerwerProbny();
-    const wszystkie = { scenariuszUruchomien, scenariuszAlarmowIRaportu, scenariuszWersji, scenariuszKonfiguracji, scenariuszKonfliktuPodgladu, scenariuszMiejscaIHistorii, scenariuszStanow, scenariuszHookow, scenariuszTelefonu };
+    const wszystkie = { scenariuszUruchomien, scenariuszAlarmowIRaportu, scenariuszWersji, scenariuszKonfiguracji, scenariuszKonfliktuPodgladu, scenariuszMiejscaIHistorii, scenariuszStanow, scenariuszHookow, scenariuszBlokadPrzeladowania, scenariuszTelefonu };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await P.stub("/_stan", JSON.parse(fs.readFileSync(path.join(katalog, "stan.json"), "utf8")));
