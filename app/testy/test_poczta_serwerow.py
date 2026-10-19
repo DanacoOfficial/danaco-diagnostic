@@ -89,7 +89,7 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
         proces = mock.Mock(returncode=1)
         proces.communicate.return_value = (b"", b"Traceback (most recent call last):\n  File x\nValueError: haslo=SuperTajneHaslo-123\n")
         p._uruchom = mock.Mock(return_value=proces)
-        with mock.patch("danaco_diagnostic.pliki_serwerow.dziennik") as dziennik, self.assertRaises(BladAkcji) as kontekst:
+        with mock.patch("danaco_diagnostic.domeny.serwery.zdalne.dziennik") as dziennik, self.assertRaises(BladAkcji) as kontekst:
             p.wykonaj("przeglad", {})
         self.assertEqual(kontekst.exception.kod, "blad-wykonania")
         zrodlo, blad = dziennik.blad_zrodla.call_args.args
@@ -102,7 +102,7 @@ class TestPocztySerwerow(PrzypadekZKatalogiem):
                 proces = mock.Mock(returncode=kod)
                 proces.communicate.return_value = (b"", bledy)
                 p._uruchom = mock.Mock(return_value=proces)
-                with mock.patch("danaco_diagnostic.pliki_serwerow.dziennik") as dziennik, self.assertRaises(BladAkcji):
+                with mock.patch("danaco_diagnostic.domeny.serwery.zdalne.dziennik") as dziennik, self.assertRaises(BladAkcji):
                     p.wykonaj("konto-usun", {"id": "a"})
                 dziennik.blad_zrodla.assert_not_called()
 
