@@ -38,6 +38,29 @@ MODULY_Z_LATKA_ROOT = frozenset({
 _przygotowane = False
 
 
+def aktywne_latki() -> list[Any]:
+    """Łatki włączone przez `mock.patch(...).start()` i jeszcze niezatrzymane (`mock._patch._active_patches`)."""
+    return list(mock._patch._active_patches)  # type: ignore[attr-defined]
+
+
+def opis_latki(latka: Any) -> str:
+    try:
+        cel = latka.getter()
+        return f"{getattr(cel, '__name__', cel)!s}.{latka.attribute}"
+    except Exception:  # noqa: BLE001 — opis ma pomóc w komunikacie, a nie zawieść razem z nim
+        return repr(latka)
+
+
+def zatrzymaj_nowe_latki(przed: list[Any]) -> list[str]:
+    """Zatrzymuje łatki włączone po zrobieniu migawki `przed` (`aktywne_latki()`); zwraca ich opisy, żeby test mógł zgłosić przeciek (A10-08)."""
+    opisy = []
+    for latka in aktywne_latki():
+        if latka not in przed:
+            opisy.append(opis_latki(latka))
+            latka.stop()
+    return opisy
+
+
 def udawaj_root(jest_rootem: bool = True) -> Any:
     """Łatka `_dziala_jako_root` z podaną wartością; menedżer kontekstu do `self.enterContext(...)` albo `with`."""
     return mock.patch(CEL_LATKI_ROOT, return_value=jest_rootem)

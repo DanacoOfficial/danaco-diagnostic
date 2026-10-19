@@ -15,6 +15,7 @@ from danaco_diagnostic.domeny.serwery import sasiedzi
 
 from . import rownolegle
 from .pomoce import przegladarka, srodowisko
+from .pomoce.podstawa import PrzypadekZKatalogiem
 
 KATALOG_TESTOW = Path(__file__).resolve().parent
 KORZEN_REPOZYTORIUM = KATALOG_TESTOW.parents[1]
@@ -243,3 +244,60 @@ class TestPlikowScenariuszy(unittest.TestCase):
         for zalezny in re.findall(r'require\("\./([\w.-]+\.cjs)"\)', zrodlo):
             with self.subTest(zalezny):
                 self.assertTrue((self.katalog / zalezny).is_file(), zalezny)
+
+
+class TestSzczelnosciLatek(unittest.TestCase):
+    """Test na `PrzypadekZKatalogiem`, który włącza łatkę przez `start()` i jej nie zatrzymuje, kończy się niepowodzeniem (A10-08), a łatka nie przeżywa testu."""
+
+    def uruchom(self, klasa: type[unittest.TestCase]) -> unittest.TestResult:
+        return unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.loadTestsFromTestCase(klasa))
+
+    def test_zapomniane_stop_to_blad_testu_a_latka_jest_zatrzymana(self) -> None:
+        class Przecieka(PrzypadekZKatalogiem):
+            def test_a(self) -> None:
+                mock.patch.object(sasiedzi, "_dziala_jako_root", return_value=True).start()
+
+        przed = srodowisko.aktywne_latki()
+        wynik = self.uruchom(Przecieka)
+        self.assertEqual(len(wynik.failures), 1, wynik.failures)
+        self.assertIn("zostawił aktywne łatki", wynik.failures[0][1])
+        self.assertIn("_dziala_jako_root", wynik.failures[0][1])
+        self.assertEqual(srodowisko.aktywne_latki(), przed)
+        self.assertFalse(jest_atrapa(sasiedzi._dziala_jako_root))
+
+    def test_latka_z_add_cleanup_albo_w_kontekscie_nie_jest_przeciekiem(self) -> None:
+        class Szczelna(PrzypadekZKatalogiem):
+            def test_a(self) -> None:
+                latka = mock.patch.object(sasiedzi, "_dziala_jako_root", return_value=True)
+                latka.start()
+                self.addCleanup(latka.stop)
+
+            def test_b(self) -> None:
+                with mock.patch.object(sasiedzi, "_dziala_jako_root", return_value=True):
+                    pass
+                self.enterContext(mock.patch.object(sasiedzi, "_dziala_jako_root", return_value=False))
+
+        self.assertTrue(self.uruchom(Szczelna).wasSuccessful())
+
+    def test_latka_klasy_zatrzymana_w_tear_down_class_nie_jest_przeciekiem(self) -> None:
+        class ZLatkaKlasy(PrzypadekZKatalogiem):
+            @classmethod
+            def setUpClass(cls) -> None:
+                cls.latka = mock.patch.object(sasiedzi, "_dziala_jako_root", return_value=True)
+                cls.latka.start()
+
+            @classmethod
+            def tearDownClass(cls) -> None:
+                cls.latka.stop()
+
+            def test_a(self) -> None:
+                self.assertTrue(jest_atrapa(sasiedzi._dziala_jako_root))
+
+            def test_b(self) -> None:
+                self.assertTrue(jest_atrapa(sasiedzi._dziala_jako_root))
+
+        self.assertTrue(self.uruchom(ZLatkaKlasy).wasSuccessful())
+        self.assertFalse(jest_atrapa(sasiedzi._dziala_jako_root))
+
+    def test_zaden_test_z_pakietu_nie_zostawia_latek_po_swoim_module(self) -> None:
+        self.assertEqual(srodowisko.aktywne_latki(), [], "Któryś z wcześniejszych testów tego procesu zostawił aktywną łatkę.")
