@@ -95,7 +95,7 @@
     "komponent:config-polityka",
     "komponent:config-nowe-miejsce",
     "komponent:config-historia-zasobow",
-    "komponent:config-releases",
+    "komponent:wydania",
     "komponent:danaco-too",
     "komponent:centrum-napraw",
     "komponent:polaczenia",
@@ -225,7 +225,7 @@
   ],
   "pakiety_na_zadanie": {
     "narzedzia": [
-      "config-releases",
+      "wydania",
       "koszty",
       "zlecenia",
       "config-accounts",
@@ -404,6 +404,6 @@
     "koszty": "narzedzia",
     "config-dostepy": "narzedzia",
     "zlecenia": "narzedzia",
-    "config-releases": "narzedzia"
+    "wydania": "narzedzia"
   }
 }

@@ -163,27 +163,27 @@ function kontekstPushu() {
 const POZIOMY_KONTROLI = { ok: "ok", uwaga: "uwaga", blad: "krytyczne", info: "info", neutralne: "neutralna" };
 
 function krokiWydania(kroki) {
-  return h("ol", { klasa: "config-releases-kroki", "aria-label": "Kroki wydania", klucz: "kroki" }, tablica(kroki).map((k) => h("li", { klasa: "config-releases-krok", "data-stan": k.stan, klucz: "krok|" + k.id, "aria-current": k.stan === "biezacy" ? "step" : null }, k.etykieta)));
+  return h("ol", { klasa: "wydania-kroki", "aria-label": "Kroki wydania", klucz: "kroki" }, tablica(kroki).map((k) => h("li", { klasa: "wydania-krok", "data-stan": k.stan, klucz: "krok|" + k.id, "aria-current": k.stan === "biezacy" ? "step" : null }, k.etykieta)));
 }
 
 function blokKontroli(dane) {
   const k = dane.kontrola;
   const pozycje = k ? tablica(k.pozycje) : [];
-  return blok({ klucz: "config-releases-kontrola", tytul: "Kontrola", klasaTytulu: "k-tytul-karty", podtytul: k ? "Sprawdzono " + czasZWiekiem(k.zmierzono) : "Kontrola jeszcze nie była uruchamiana." },
+  return blok({ klucz: "wydania-kontrola", tytul: "Kontrola", klasaTytulu: "k-tytul-karty", podtytul: k ? "Sprawdzono " + czasZWiekiem(k.zmierzono) : "Kontrola jeszcze nie była uruchamiana." },
     stanWydan.kontrola.blad ? komunikat("krytyczne", stanWydan.kontrola.blad, null) : null,
-    pozycje.length ? h("ul", { klasa: "config-releases-lista", klucz: "kontrola|lista" }, pozycje.map((p) => h("li", { klucz: "kontrola|" + p.klucz }, h("span", null, p.nazwa), plakietka(POZIOMY_KONTROLI[p.stan] || "neutralna", p.tekst, null)))) : null,
-    h("div", { klasa: "config-releases-rzad", klucz: "kontrola|przyciski" },
-      przyciskAkcji({ klucz: "config-releases|sprawdz", tekst: stanWydan.kontrola.trwa ? "Sprawdzam…" : "Sprawdź teraz", dostepna: !stanWydan.kontrola.trwa, maly: true, opis: "Sprawdza drzewo robocze, gałąź, miejsce, blokadę, nexus, rozmiar strony i pamięć obu usług. Niczego nie zmienia.", dziala: sprawdzWydania })));
+    pozycje.length ? h("ul", { klasa: "wydania-lista", klucz: "kontrola|lista" }, pozycje.map((p) => h("li", { klucz: "kontrola|" + p.klucz }, h("span", null, p.nazwa), plakietka(POZIOMY_KONTROLI[p.stan] || "neutralna", p.tekst, null)))) : null,
+    h("div", { klasa: "wydania-rzad", klucz: "kontrola|przyciski" },
+      przyciskAkcji({ klucz: "wydania|sprawdz", tekst: stanWydan.kontrola.trwa ? "Sprawdzam…" : "Sprawdź teraz", dostepna: !stanWydan.kontrola.trwa, maly: true, opis: "Sprawdza drzewo robocze, gałąź, miejsce, blokadę, nexus, rozmiar strony i pamięć obu usług. Niczego nie zmienia.", dziala: sprawdzWydania })));
 }
 
 function zrzutyTestu(p) {
   const zrzuty = tablica(p.staging.zrzuty);
   if (!zrzuty.length) return null;
-  return h("div", { klasa: "config-releases-zrzuty", klucz: "podglad|zrzuty", "aria-label": "Zrzuty ekranu z testu staging" }, zrzuty.map((z) => {
+  return h("div", { klasa: "wydania-zrzuty", klucz: "podglad|zrzuty", "aria-label": "Zrzuty ekranu z testu staging" }, zrzuty.map((z) => {
     const w = stanWydan.zrzuty[z.nazwa];
-    return h("figure", { klasa: "config-releases-zrzut", klucz: "zrzut|" + z.nazwa },
-      w && w.adres ? h("img", { klasa: "config-releases-miniatura", src: w.adres, alt: "Zrzut ekranu: " + z.podpis }) : h("button", {
-        type: "button", klasa: "config-releases-miniatura config-releases-miniatura-pusta", disabled: w && w.trwa ? true : null, opis: w && w.blad ? w.blad : "Wczytuje zrzut ekranu z testu staging.",
+    return h("figure", { klasa: "wydania-zrzut", klucz: "zrzut|" + z.nazwa },
+      w && w.adres ? h("img", { klasa: "wydania-miniatura", src: w.adres, alt: "Zrzut ekranu: " + z.podpis }) : h("button", {
+        type: "button", klasa: "wydania-miniatura wydania-miniatura-pusta", disabled: w && w.trwa ? true : null, opis: w && w.blad ? w.blad : "Wczytuje zrzut ekranu z testu staging.",
         onclick: () => pobierzZrzutWydania(p.wersja, z.nazwa),
       }, w && w.trwa ? "Wczytuję…" : (w && w.blad ? "Nie wczytano" : "Pokaż")),
       h("figcaption", null, z.podpis));
@@ -194,28 +194,28 @@ function blokPodgladuWydania(dane) {
   const g = dane.gotowa;
   const p = stanWydan.podglad;
   const zajete = dane.blokada_zajeta || !!stanWydan.zadanie;
-  const przyciski = h("div", { klasa: "config-releases-rzad", klucz: "podglad|przyciski" },
-    przyciskAkcji({ klucz: "config-releases|przygotuj", tekst: "Przygotuj", dostepna: !zajete, maly: false, wariant: "przycisk-obrys", powodBlokady: "Inne wydanie albo przygotowanie właśnie trwa.", opis: "Kontrola, testy i staging dla kodu z gałęzi main; produkcja się nie zmienia.", dziala: () => otworzOknoAkcji(kontekstPrzygotowania()) }),
-    przyciskAkcji({ klucz: "config-releases|wydaj", tekst: "Wydaj", dostepna: !!g && !zajete, maly: false, wariant: "przycisk", powodBlokady: g ? "Inne wydanie albo przygotowanie właśnie trwa." : "Najpierw przygotuj wersję.", opis: "Instaluje przygotowaną wersję na wszystkich serwerach z kontrolą pamięci i powrotem przy błędzie.", dziala: () => otworzOknoAkcji(kontekstWydania(g, p)) }),
-    przyciskAkcji({ klucz: "config-releases|wyslij", tekst: "Wyślij main", dostepna: !zajete && (dane.przed_githubem || 0) > 0, maly: false, wariant: "przycisk-obrys", powodBlokady: "Nie ma zatwierdzeń do wysłania do GitHuba.", opis: "Wysyła zatwierdzenia gałęzi main do GitHuba po potwierdzeniu; nigdy automatycznie.", dziala: () => otworzOknoAkcji(kontekstPushu()) }),
-    przyciskAkcji({ klucz: "config-releases|cofnij", tekst: "Cofnij", dostepna: !zajete && !!dane.poprzednia, maly: false, wariant: "przycisk-niebezpieczny config-releases-do-prawej", powodBlokady: zajete ? "Inne wydanie albo przygotowanie właśnie trwa." : "Nie ma poprzedniej wersji produkcji.", opis: "Przywraca poprzednią wersję produkcji na wszystkich serwerach jednym przyciskiem.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(null)) }));
+  const przyciski = h("div", { klasa: "wydania-rzad", klucz: "podglad|przyciski" },
+    przyciskAkcji({ klucz: "wydania|przygotuj", tekst: "Przygotuj", dostepna: !zajete, maly: false, wariant: "przycisk-obrys", powodBlokady: "Inne wydanie albo przygotowanie właśnie trwa.", opis: "Kontrola, testy i staging dla kodu z gałęzi main; produkcja się nie zmienia.", dziala: () => otworzOknoAkcji(kontekstPrzygotowania()) }),
+    przyciskAkcji({ klucz: "wydania|wydaj", tekst: "Wydaj", dostepna: !!g && !zajete, maly: false, wariant: "przycisk", powodBlokady: g ? "Inne wydanie albo przygotowanie właśnie trwa." : "Najpierw przygotuj wersję.", opis: "Instaluje przygotowaną wersję na wszystkich serwerach z kontrolą pamięci i powrotem przy błędzie.", dziala: () => otworzOknoAkcji(kontekstWydania(g, p)) }),
+    przyciskAkcji({ klucz: "wydania|wyslij", tekst: "Wyślij main", dostepna: !zajete && (dane.przed_githubem || 0) > 0, maly: false, wariant: "przycisk-obrys", powodBlokady: "Nie ma zatwierdzeń do wysłania do GitHuba.", opis: "Wysyła zatwierdzenia gałęzi main do GitHuba po potwierdzeniu; nigdy automatycznie.", dziala: () => otworzOknoAkcji(kontekstPushu()) }),
+    przyciskAkcji({ klucz: "wydania|cofnij", tekst: "Cofnij", dostepna: !zajete && !!dane.poprzednia, maly: false, wariant: "przycisk-niebezpieczny wydania-do-prawej", powodBlokady: zajete ? "Inne wydanie albo przygotowanie właśnie trwa." : "Nie ma poprzedniej wersji produkcji.", opis: "Przywraca poprzednią wersję produkcji na wszystkich serwerach jednym przyciskiem.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(null)) }));
   if (!g) {
-    return blok({ klucz: "config-releases-podglad", tytul: "Podgląd", klasaTytulu: "k-tytul-karty", podtytul: "Brak przygotowanej wersji." },
+    return blok({ klucz: "wydania-podglad", tytul: "Podgląd", klasaTytulu: "k-tytul-karty", podtytul: "Brak przygotowanej wersji." },
       komunikat("info", "Przygotuj wersję: kontrola, testy i staging dla kodu z gałęzi main. Podgląd, zrzuty i ryzyko pojawią się tutaj.", null), przyciski);
   }
-  return blok({ klucz: "config-releases-podglad", tytul: "Podgląd · wersja " + g.wersja, klasaTytulu: "k-tytul-karty", podtytul: "Przygotowano " + czasZWiekiem(g.czas) + (g.test === "bez-testow" ? " bez testów" : "") },
+  return blok({ klucz: "wydania-podglad", tytul: "Podgląd · wersja " + g.wersja, klasaTytulu: "k-tytul-karty", podtytul: "Przygotowano " + czasZWiekiem(g.czas) + (g.test === "bez-testow" ? " bez testów" : "") },
     stanWydan.podgladBlad ? komunikat("krytyczne", stanWydan.podgladBlad, null) : null,
     !p && !stanWydan.podgladBlad ? ladowanie("Wczytuję podgląd zmian…", "podglad|ladowanie") : null,
     p ? [
-      h("div", { klasa: "config-releases-rzad", klucz: "podglad|podsumowanie" },
+      h("div", { klasa: "wydania-rzad", klucz: "podglad|podsumowanie" },
         plakietka("info", ilosc(p.liczba_commitow, "zatwierdzenie", "zatwierdzenia", "zatwierdzeń"), null), plakietka("neutralna", ilosc(p.pliki, "plik", "pliki", "plików"), null),
-        h("span", { klasa: "config-releases-dodane" }, "+" + liczba(p.dodane, 0)), h("span", { klasa: "config-releases-usuniete" }, "−" + liczba(p.usuniete, 0)),
+        h("span", { klasa: "wydania-dodane" }, "+" + liczba(p.dodane, 0)), h("span", { klasa: "wydania-usuniete" }, "−" + liczba(p.usuniete, 0)),
         plakietka(OCENY_RYZYKA_WYDAN[p.ryzyko.poziom] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[p.ryzyko.poziom] || "nieznane"), p.ryzyko.powod),
         p.staging.zgodny ? plakietka(p.staging.nieudane ? "krytyczne" : "ok", "Staging " + p.staging.udane + (p.staging.nieudane ? " · błędy " + p.staging.nieudane : " OK"), null)
           : plakietka("uwaga", "Brak wyniku staging dla tej wersji", "Ostatni test staging dotyczył innej wersji.")),
       p.staging.zgodny ? zrzutyTestu(p) : null,
       h("h3", { klasa: "k-etykieta" }, "Zatwierdzenia od produkcji"),
-      h("ul", { klasa: "config-releases-zatwierdzenia", klucz: "podglad|zatwierdzenia" }, tablica(p.commity).map((c) => h("li", { klucz: "zatwierdzenie|" + c.sha }, h("b", null, c.sha), c.temat))),
+      h("ul", { klasa: "wydania-zatwierdzenia", klucz: "podglad|zatwierdzenia" }, tablica(p.commity).map((c) => h("li", { klucz: "zatwierdzenie|" + c.sha }, h("b", null, c.sha), c.temat))),
     ] : null,
     przyciski);
 }
@@ -225,20 +225,20 @@ function blokPostepuWydan() {
   if (!p) return null;
   const poziom = p.stan === "ok" ? "ok" : (p.stan === "w-toku" ? "info" : "krytyczne");
   const komunikatKonca = { ok: "Zadanie zakończone.", blad: "Zadanie zakończyło się błędem.", odrzucone: "Zadanie odrzucone: blokada wydań jest zajęta.", nieznane: "Brak zapisu tego zadania." }[p.stan];
-  return blok({ klucz: "config-releases-postep", tytul: "Postęp zadania", klasaTytulu: "k-tytul-karty", podtytul: p.id },
-    h("div", { klasa: "config-releases-postep", klucz: "postep|pasek", "aria-live": "polite" },
+  return blok({ klucz: "wydania-postep", tytul: "Postęp zadania", klasaTytulu: "k-tytul-karty", podtytul: p.id },
+    h("div", { klasa: "wydania-postep", klucz: "postep|pasek", "aria-live": "polite" },
       miernik({ wartosc: p.procent || 0, maks: 100, poziom: poziom === "krytyczne" ? "krytyczne" : "neutralne", etykieta: "Postęp zadania", gruby: true }),
-      h("p", { klasa: "config-releases-mono", klucz: "postep|etap" }, (p.procent || 0) + " % · " + (p.etap || "…"))),
+      h("p", { klasa: "wydania-mono", klucz: "postep|etap" }, (p.procent || 0) + " % · " + (p.etap || "…"))),
     stanWydan.bledyPolaczenia > 0 && p.stan === "w-toku" ? komunikat("info", "Usługa diagnostyki uruchamia się ponownie albo nie odpowiada. Zadanie działa poza nią; stan wróci za chwilę.", null) : null,
     komunikatKonca ? komunikat(poziom, komunikatKonca + (p.blad ? " " + p.blad : ""), null) : null,
-    tablica(p.ogon).length ? h("pre", { klasa: "config-releases-kod", tabindex: "0", "aria-label": "Ostatnie wiersze dziennika zadania", klucz: "postep|ogon" }, p.ogon.join("\n")) : null);
+    tablica(p.ogon).length ? h("pre", { klasa: "wydania-kod", tabindex: "0", "aria-label": "Ostatnie wiersze dziennika zadania", klucz: "postep|ogon" }, p.ogon.join("\n")) : null);
 }
 
 function wierszPamieciWydan(serwer, udzial) {
-  return h("div", { klasa: "config-releases-pamiec", klucz: "pamiec|" + serwer },
+  return h("div", { klasa: "wydania-pamiec", klucz: "pamiec|" + serwer },
     h("span", null, "Pamięć " + serwer.replace("danaco-", "")),
     miernik({ wartosc: (udzial || 0) * 100, maks: 100, poziom: udzial > 0.95 ? "krytyczne" : (udzial > 0.85 ? "uwaga" : "neutralne"), etykieta: "Pamięć usługi " + serwer, progi: [95] }),
-    h("span", { klasa: "config-releases-mono" }, udzial === null || udzial === undefined ? "bez limitu" : liczba(udzial * 100, 1) + " %"));
+    h("span", { klasa: "wydania-mono" }, udzial === null || udzial === undefined ? "bez limitu" : liczba(udzial * 100, 1) + " %"));
 }
 
 function blokPoWydaniu(dane) {
@@ -249,24 +249,24 @@ function blokPoWydaniu(dane) {
   const pozycje = [
     ["Kontrola produkcji", w ? w.kontrola_produkcji === "ok" : null], ["Kontrola pamięci", w ? w.kontrola_pamieci === "ok" : null],
   ];
-  return blok({ klucz: "config-releases-po-wydaniu", tytul: "Po wydaniu", klasaTytulu: "k-tytul-karty", podtytul: dotyczy ? "Zadanie " + p.id : "Pojawi się po wydaniu albo cofnięciu." },
+  return blok({ klucz: "wydania-po-wydaniu", tytul: "Po wydaniu", klasaTytulu: "k-tytul-karty", podtytul: dotyczy ? "Zadanie " + p.id : "Pojawi się po wydaniu albo cofnięciu." },
     Object.keys(pamiec).length ? Object.entries(pamiec).map(([serwer, udzial]) => wierszPamieciWydan(serwer, udzial)) : h("p", { klasa: "przyciszone", klucz: "po|brak-pamieci" }, "Pomiary pamięci (3 co minutę) pokażą się w trakcie wydania."),
-    h("ul", { klasa: "config-releases-lista", klucz: "po|lista" }, pozycje.map(([nazwa, ok]) => h("li", { klucz: "po|" + nazwa }, h("span", null, nazwa), plakietka(ok === null ? "neutralna" : (ok ? "ok" : "krytyczne"), ok === null ? "—" : (ok ? "OK" : "Błąd"), null)))),
+    h("ul", { klasa: "wydania-lista", klucz: "po|lista" }, pozycje.map(([nazwa, ok]) => h("li", { klucz: "po|" + nazwa }, h("span", null, nazwa), plakietka(ok === null ? "neutralna" : (ok ? "ok" : "krytyczne"), ok === null ? "—" : (ok ? "OK" : "Błąd"), null)))),
     dane.produkcja ? h("p", { klasa: "k-maly", klucz: "po|wersja" }, "Na produkcji: " + dane.produkcja.wersja + (dane.produkcja.od ? " od " + czasZWiekiem(dane.produkcja.od) : "") + ".") : null);
 }
 
 function blokHistoriiWydan(dane) {
   const wpisy = tablica(dane.historia);
-  return blok({ klucz: "config-releases-historia", tytul: "Historia", klasaTytulu: "k-tytul-karty", podtytul: ilosc(wpisy.length, "wpis", "wpisy", "wpisów") },
-    !wpisy.length ? h("p", { klasa: "przyciszone" }, "Rejestr wydań jest pusty.") : h("table", { klasa: "config-releases-tabela", klucz: "historia|tabela" },
-      h("thead", null, h("tr", null, ["Wersja", "Od", "Do", "Test", "Czas", ""].map((n, i) => h("th", { scope: "col", klucz: "hist|th|" + i, klasa: i === 4 ? "config-releases-liczba" : null }, n)))),
+  return blok({ klucz: "wydania-historia", tytul: "Historia", klasaTytulu: "k-tytul-karty", podtytul: ilosc(wpisy.length, "wpis", "wpisy", "wpisów") },
+    !wpisy.length ? h("p", { klasa: "przyciszone" }, "Rejestr wydań jest pusty.") : h("table", { klasa: "wydania-tabela", klucz: "historia|tabela" },
+      h("thead", null, h("tr", null, ["Wersja", "Od", "Do", "Test", "Czas", ""].map((n, i) => h("th", { scope: "col", klucz: "hist|th|" + i, klasa: i === 4 ? "wydania-liczba" : null }, n)))),
       h("tbody", null, wpisy.map((w) => h("tr", { klucz: "hist|" + w.wersja + "|" + w.od },
-        h("td", { klasa: "config-releases-mono" }, h("b", null, w.wersja), w.cofniecie_z ? " (cofnięcie z " + w.cofniecie_z + ")" : ""),
+        h("td", { klasa: "wydania-mono" }, h("b", null, w.wersja), w.cofniecie_z ? " (cofnięcie z " + w.cofniecie_z + ")" : ""),
         h("td", null, w.od ? czasZWiekiem(w.od) : "—"), h("td", null, w.na_produkcji ? "teraz" : (w.do ? czasZWiekiem(w.do) : "—")),
         h("td", null, plakietka(w.test === "ok" ? "ok" : (w.test === "bez-testow" ? "uwaga" : "krytyczne"), w.test === "ok" ? "OK" : (w.test === "bez-testow" ? "Bez testów" : String(w.test || "—")), null)),
-        h("td", { klasa: "config-releases-liczba" }, w.czas_s ? Math.floor(w.czas_s / 60) + " min " + String(Math.round(w.czas_s % 60)).padStart(2, "0") + " s" : "—"),
+        h("td", { klasa: "wydania-liczba" }, w.czas_s ? Math.floor(w.czas_s / 60) + " min " + String(Math.round(w.czas_s % 60)).padStart(2, "0") + " s" : "—"),
         h("td", null, w.byla_na_produkcji && !w.na_produkcji && !stanWydan.zadanie && !dane.blokada_zajeta
-          ? przyciskAkcji({ klucz: "config-releases|cofnij-tu|" + w.wersja, tekst: "Cofnij tu", dostepna: true, maly: true, opis: "Cofa produkcję do tej wersji na wszystkich serwerach.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(w.wersja)) }) : null))))));
+          ? przyciskAkcji({ klucz: "wydania|cofnij-tu|" + w.wersja, tekst: "Cofnij tu", dostepna: true, maly: true, opis: "Cofa produkcję do tej wersji na wszystkich serwerach.", dziala: () => otworzOknoAkcji(kontekstCofnieciaWydania(w.wersja)) }) : null))))));
 }
 
 export function widokWydania() {
@@ -285,9 +285,9 @@ export function widokWydania() {
     tresc: [
       stanWydan.blad ? komunikat("uwaga", stanWydan.blad + " Pokazuję dane sprzed chwili.", null) : null,
       krokiWydania(d.kroki),
-      h("div", { klasa: "config-releases-uklad", klucz: "uklad|1" }, blokKontroli(d), blokPodgladuWydania(d)),
+      h("div", { klasa: "wydania-uklad", klucz: "uklad|1" }, blokKontroli(d), blokPodgladuWydania(d)),
       stanWydan.postep ? blokPostepuWydan() : null,
-      h("div", { klasa: "config-releases-uklad", klucz: "uklad|2" }, blokPoWydaniu(d), blokHistoriiWydan(d)),
+      h("div", { klasa: "wydania-uklad", klucz: "uklad|2" }, blokPoWydaniu(d), blokHistoriiWydan(d)),
     ],
   });
 }
