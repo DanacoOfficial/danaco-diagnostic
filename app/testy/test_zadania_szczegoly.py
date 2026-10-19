@@ -324,6 +324,7 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
         self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic zadania-szczegoly "))
         self.assertIn('danaco-aio-kopia.timer', zdalne)
         self.assertEqual(nazwane["timeout"], zs.LIMIT_ZDALNY_S)
+        self.assertEqual(zs.LIMIT_ZDALNY_S, 60.0)  # ten sam limit co przed wydzieleniem wykonawcy zdalnego
 
     def test_nazwa_jest_cytowana_dla_powloki_zdalnej(self) -> None:
         serwisy, wywolania = self.odczyt(FalszywyProces(0, b"{}"))

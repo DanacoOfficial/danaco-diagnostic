@@ -149,6 +149,10 @@ class TestOdwzorowaniaOperacjiPoczty(PrzypadekZKatalogiem):
         self.assertEqual(self.poczta.grupa, "poczta")
         self.assertEqual(self.poczta.operacje_z_limitem_jednostki, frozenset())
 
+    def test_lista_operacji_odczytu(self) -> None:
+        """Tylko odczyty wolno powtórzyć po zerwanym połączeniu; zmiany (konta, aliasy, domeny) idą jednym wywołaniem."""
+        self.assertEqual(OPERACJE_ODCZYTU, frozenset({"przeglad", "domena-dns", "foldery", "wiadomosci", "wiadomosc"}))
+
     def test_odczyty_ida_z_ponawianiem_i_limitem_minuty_a_zmiany_bez_ponawiania(self) -> None:
         for operacja in sorted(OPERACJE_ODCZYTU):
             self.wykonawca.reset_mock()

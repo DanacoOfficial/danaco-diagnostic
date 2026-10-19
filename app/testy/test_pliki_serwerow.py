@@ -63,6 +63,15 @@ class TestOdwzorowaniaOperacji(PrzypadekZKatalogiem):
                 wywolanie = self.wykonawca.odczyt if operacja in serwerow.OPERACJE_DO_ODCZYTU else self.wykonawca.json
                 self.assertIsNone(wywolanie.call_args.kwargs["limit_jednostki_s"])
 
+    def test_lista_operacji_do_odczytu(self) -> None:
+        """Po zerwanym połączeniu wolno powtórzyć tylko operacje, których powtórzenie niczego nie zmienia: dopisanie tu operacji zmieniającej wykonałoby ją
+        dwa razy (np. drugie przeniesienie), a usunięcie odczytu zostawiłoby go bez ponowienia."""
+        self.assertEqual(serwerow.OPERACJE_DO_ODCZYTU, frozenset({
+            "lista", "tekst", "szukaj", "katalog-terminala", "kosz-lista", "kosz-rozmiar", "uprawnienia-odczyt", "uprawnienia-podglad",
+            "wlasciwosci-odczyt", "wlasciwosci-rozmiar", "wlasciwosci-suma", "punkt-stan", "punkt-przywroc-podglad", "punkt-porownaj",
+            "konfig-stan", "konfig-pliki", "konfig-plik", "konfig-historia", "konfig-zmiana", "konfig-roznica", "konfig-sprawdz"}))
+        self.assertFalse(serwerow.OPERACJE_DO_ODCZYTU & set(OPERACJE_ZMIENIAJACE))
+
     def test_wiersz_polecenia_dla_operacji(self) -> None:
         self.pliki.polecenie("danaco-web", "lista")
         self.wykonawca.polecenie.assert_called_once_with("danaco-web", "pliki", ["lista", "-"], limit_jednostki_s=None)

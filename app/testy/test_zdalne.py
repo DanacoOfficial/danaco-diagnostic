@@ -7,6 +7,7 @@ import json
 import shlex
 import subprocess
 import sys
+import threading
 import unittest
 from pathlib import Path
 from typing import Any
@@ -111,7 +112,8 @@ class TestProcesuIWywolaniaJson(PodstawaWykonawcy):
         wynik = proces()
         self.fabryka.return_value = wynik
         self.json()
-        wynik.communicate.assert_called_once_with(b"", timeout=zdalne.LIMIT_OPERACJI_S)
+        wynik.communicate.assert_called_once_with(b"", timeout=120)
+        self.assertEqual(zdalne.LIMIT_OPERACJI_S, 120)  # ten sam domyślny czas co przed wydzieleniem wykonawcy
 
     def test_odpowiedz_musi_byc_obiektem_json(self) -> None:
         for wyjscie in (b"nie json", b"[1]", b"", b"null"):
@@ -149,8 +151,9 @@ class TestProcesuIWywolaniaJson(PodstawaWykonawcy):
                          ("program-przestarzaly", "Na serwerze danaco-web jest starsza wersja programu, która nie zna tej operacji."))
 
     def test_kody_wyjscia_spoza_umowy(self) -> None:
+        za_duza_odmowa = json.dumps({"kod": "nie-ma", "komunikat": "x" * zdalne.MAKS_BLAD_B}).encode()  # poprawny JSON, ale dłuższy niż umowa (4096 B)
         for kod, bledy, oczekiwany in ((255, b"", "serwer-niedostepny"), (1, b"Traceback", "blad-wykonania"), (2, b"Traceback ... ValueError", "blad-wykonania"),
-                                       (2, b"x" * 5000 + b"invalid choice", "blad-wykonania")):
+                                       (2, b"x" * 5000 + b"invalid choice", "blad-wykonania"), (2, za_duza_odmowa, "blad-wykonania")):
             self.fabryka.return_value = proces(kod=kod, wyjscie=b"", bledy=bledy)
             with self.subTest(kod=kod, bledy=bledy[:12]), self.assertRaises(BladAkcji) as kontekst:
                 self.json()
@@ -271,8 +274,17 @@ SKRYPT_WYSYLANIA = (
 
 
 def program_probny(skrypt: str):
-    """Fabryka procesu uruchamiająca prawdziwy interpreter z `skrypt` zamiast polecenia wykonawcy."""
-    return lambda polecenie, **opcje: subprocess.Popen([sys.executable, "-c", skrypt], **opcje)
+    """Fabryka procesu uruchamiająca prawdziwy interpreter z `skrypt` zamiast polecenia wykonawcy. Proces, który nie skończy się w 10 s (czeka na
+    wiersz parametrów albo koniec wejścia, którego wykonawca nie dostarczył), jest zabijany: błąd wykonawcy daje niezaliczony test, nie zawieszenie."""
+
+    def uruchom(_polecenie: list[str], **opcje: Any) -> subprocess.Popen:
+        proces = subprocess.Popen([sys.executable, "-c", skrypt], **opcje)
+        stroz = threading.Timer(10, proces.kill)
+        stroz.daemon = True
+        stroz.start()
+        return proces
+
+    return uruchom
 
 
 class TestStrumieni(PodstawaWykonawcy):
@@ -327,6 +339,7 @@ class TestStrumieni(PodstawaWykonawcy):
         skrypt = "import sys; sys.stdin.buffer.readline(); sys.stdout.write('{\"nazwa\": \"a.txt\", \"rozmiar\": 5}\\n'); sys.stdout.write('dane!')"
         proces_pobierania, naglowek = self.wykonawca_z_programem(skrypt).otworz_strumien("danaco-nexus", "pliki", ["pobierz", "-"], {"sciezka": "/a"}, zrodlo="pliki-pobierz")
         self.addCleanup(zdalne.zamknij_wyjscia, proces_pobierania)
+        self.assertTrue(proces_pobierania.stdin.closed)  # program czyta wejście do końca, więc bez zamknięcia czekałby w nieskończoność
         self.assertEqual(naglowek, {"nazwa": "a.txt", "rozmiar": 5})
         self.assertEqual(proces_pobierania.stdout.read(), b"dane!")
         proces_pobierania.wait()
@@ -393,6 +406,7 @@ class TestOperacjiSerwerow(PodstawaWykonawcy):
                 self.operacje.odbierz_pobranie(niewazny, "z")
 
     def test_wygasle_tokeny_znikaja_a_najstarsze_ida_pierwsze_przy_nadmiarze(self) -> None:
+        self.assertEqual((zdalne.WAZNOSC_TOKENU_S, zdalne.MAKS_TOKENOW), (60, 20))  # tyle samo co przed wydzieleniem wykonawcy
         stary = self.operacje.token_pobrania("danaco-web", "/stary", "z")
         self.zegar.przesun(zdalne.WAZNOSC_TOKENU_S + 1)
         tokeny = [self.operacje.token_pobrania("danaco-web", f"/p{i}", "z") for i in range(zdalne.MAKS_TOKENOW + 3)]
@@ -477,6 +491,7 @@ class TestJednegoZrodlaStalych(unittest.TestCase):
         "URUCHOM_POZA_SANDBOX": {"domeny/serwery/zdalne.py"},
         "MAKS_BLAD_B": {"domeny/serwery/zdalne.py"},
         "ZNACZNIK_NIEZNANEJ_OPERACJI": {"domeny/serwery/zdalne.py"},
+        "KOD_BLEDU_SSH": {"domeny/serwery/zdalne.py"},
     }
 
     def definicje(self) -> dict[str, set[str]]:
@@ -486,6 +501,8 @@ class TestJednegoZrodlaStalych(unittest.TestCase):
                 continue
             for wezel in ast.parse(plik.read_text(encoding="utf-8")).body:
                 cele = wezel.targets if isinstance(wezel, ast.Assign) else [wezel.target] if isinstance(wezel, ast.AnnAssign) else []
+                if isinstance(getattr(wezel, "value", None), (ast.Name, ast.Attribute)):
+                    continue  # alias cudzej stałej (np. `KOD_BLEDU_SSH = zdalne.KOD_BLEDU_SSH`) to nie jest druga definicja
                 for cel in cele:
                     if isinstance(cel, ast.Name) and cel.id in self.DOZWOLONE:
                         wynik.setdefault(cel.id, set()).add(plik.relative_to(KORZEN_PAKIETU).as_posix())
