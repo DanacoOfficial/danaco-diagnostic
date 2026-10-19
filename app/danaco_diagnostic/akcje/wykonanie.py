@@ -14,9 +14,7 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from contextvars import ContextVar
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -29,7 +27,8 @@ from ..procesy import Proces
 from ..sasiedzi import Sasiedzi
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
-from . import rejestr
+from . import rejestr, zdalnie
+from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, cel_pusty, dane_zadania, do_dziennika, opis_z_pol, zle_zadanie
 
 RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
@@ -42,23 +41,17 @@ AKCJE = (
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", polaczenia.AKCJA_TESTU)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY)
-ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
-SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
 CZAS_PROSBY_O_KONIEC_S = 10.0
 CZAS_ZAKONCZENIA_SILA_S = 5.0
 OPOZNIENIE_WLASNEGO_KONCA_S = 2.0
-LIMIT_POLECENIA_ZDALNEGO_S = 150.0
-LIMIT_PRZYGOTOWANIA_ZDALNEGO_S = 30.0
-LIMIT_SPRAWDZENIA_DOSTEPU_S = 60.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
 ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
 WZOR_STREFY = maszyny.WZOR_STREFY
-ETYKIETY_RYZYKA = {"niskie": "Niskie ryzyko", "srednie": "Średnie ryzyko", "wysokie": "Wysokie ryzyko"}
 POWODY_RYZYKA_PROCESU = {
     "sierota": "proces został po zakończonej sesji albo usuniętym katalogu i nikt na niego nie czeka.",
     "zapomniany": "proces od wielu godzin prawie nic nie robi i wygląda na pozostałość po próbach.",
@@ -66,7 +59,6 @@ POWODY_RYZYKA_PROCESU = {
     "wiszacy": "proces czeka na dysk lub urządzenie i może nie dać się zakończyć, dopóki to oczekiwanie trwa.",
 }
 RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
-MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
 MAKS_DLUGOSC_KLUCZA = 4096
 # Największy numer procesu w Linuksie (górna granica `pid_max`, 2^22).
 MAKS_PID = 4194304
@@ -78,30 +70,14 @@ def _dziennik() -> Dziennik:
     return sys.modules[__package__].dziennik
 
 
-def _zle_zadanie(opis: str) -> BladAkcji:
-    return BladAkcji("zle-zadanie", opis)
-
-
-def _do_dziennika(wartosc: Any) -> Any:
-    """Wartość z żądania, które nie przeszło walidacji, do wpisu w dzienniku; zbyt długa zostaje skrócona do tekstu."""
-    tekst = wartosc if isinstance(wartosc, str) else json.dumps(wartosc, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return wartosc if len(tekst) <= MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU else tekst[:MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU]
-
-
-def _cel_pusty(cel: Any) -> dict[str, Any]:
-    if cel not in ({}, None):
-        raise _zle_zadanie("Ta akcja nie przyjmuje żadnych parametrów.")
-    return {}
-
-
 def _cel_proces(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"pid", "start"}:
-        raise _zle_zadanie("Proces trzeba wskazać numerem (pid) i czasem startu (start).")
+        raise zle_zadanie("Proces trzeba wskazać numerem (pid) i czasem startu (start).")
     pid, start = cel["pid"], cel["start"]
     if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= MAKS_PID:
-        raise _zle_zadanie("Numer procesu jest niepoprawny.")
+        raise zle_zadanie("Numer procesu jest niepoprawny.")
     if not isinstance(start, str) or not (start.isascii() and start.isdigit()) or len(start) > 20:
-        raise _zle_zadanie("Czas startu procesu jest niepoprawny.")
+        raise zle_zadanie("Czas startu procesu jest niepoprawny.")
     return {"pid": pid, "start": start}
 
 
@@ -110,57 +86,57 @@ def _cel_pozostalosci(cel: Any) -> dict[str, Any]:
         return {"wszystkie": True}
     grupa = cel.get("grupa") if isinstance(cel, dict) and set(cel) == {"grupa"} else None
     if not isinstance(grupa, str) or not re.fullmatch(r"[A-Za-z0-9_.:@-]{1,160}", grupa):
-        raise _zle_zadanie("Pozostałości trzeba wskazać identyfikatorem grupy (grupa) albo wszystkie naraz (wszystkie: true).")
+        raise zle_zadanie("Pozostałości trzeba wskazać identyfikatorem grupy (grupa) albo wszystkie naraz (wszystkie: true).")
     return {"grupa": grupa}
 
 
 def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
-        raise _zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
+        raise zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
     jednostka = cel["jednostka"]
     if not uslugi.nazwa_poprawna(jednostka):
-        raise _zle_zadanie("Nazwa usługi jest niepoprawna.")
+        raise zle_zadanie("Nazwa usługi jest niepoprawna.")
     return {"jednostka": jednostka}
 
 
 def _cel_maszyna(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"strefa", "gniazdo"}:
-        raise _zle_zadanie("Maszynę trzeba wskazać strefą i numerem gniazda.")
+        raise zle_zadanie("Maszynę trzeba wskazać strefą i numerem gniazda.")
     strefa, gniazdo = cel["strefa"], cel["gniazdo"]
     if not isinstance(strefa, str) or not WZOR_STREFY.fullmatch(strefa):
-        raise _zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
+        raise zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
     if isinstance(gniazdo, bool) or not isinstance(gniazdo, int) or not 1 <= gniazdo <= maszyny.MAKS_NUMER_GNIAZDA:
-        raise _zle_zadanie("Numer gniazda maszyny jest niepoprawny.")
+        raise zle_zadanie("Numer gniazda maszyny jest niepoprawny.")
     return {"strefa": strefa, "gniazdo": gniazdo}
 
 
 def _cel_strefa(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"strefa"}:
-        raise _zle_zadanie("Strefę maszyn trzeba wskazać nazwą (strefa).")
+        raise zle_zadanie("Strefę maszyn trzeba wskazać nazwą (strefa).")
     if not isinstance(cel["strefa"], str) or not WZOR_STREFY.fullmatch(cel["strefa"]):
-        raise _zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
+        raise zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
     return {"strefa": cel["strefa"]}
 
 
 def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"konto", "odcisk"}:
-        raise _zle_zadanie("Klucz trzeba wskazać kontem (konto) i odciskiem (odcisk).")
+        raise zle_zadanie("Klucz trzeba wskazać kontem (konto) i odciskiem (odcisk).")
     konto, odcisk = cel["konto"], cel["odcisk"]
     if not isinstance(konto, str) or konto not in KONTA:
-        raise _zle_zadanie("Nazwa konta jest niepoprawna.")
+        raise zle_zadanie("Nazwa konta jest niepoprawna.")
     if not isinstance(odcisk, str) or not WZOR_ODCISKU.fullmatch(odcisk):
-        raise _zle_zadanie("Odcisk klucza jest niepoprawny.")
+        raise zle_zadanie("Odcisk klucza jest niepoprawny.")
     return {"konto": konto, "odcisk": odcisk}
 
 
 def _cel_nowy_klucz(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"konto", "klucz"}:
-        raise _zle_zadanie("Klucz trzeba wskazać kontem (konto) i wierszem klucza publicznego (klucz).")
+        raise zle_zadanie("Klucz trzeba wskazać kontem (konto) i wierszem klucza publicznego (klucz).")
     konto, klucz = cel["konto"], cel["klucz"]
     if not isinstance(konto, str) or konto not in KONTA:
-        raise _zle_zadanie("Nazwa konta jest niepoprawna.")
+        raise zle_zadanie("Nazwa konta jest niepoprawna.")
     if not isinstance(klucz, str) or not klucz.strip() or len(klucz) > MAKS_DLUGOSC_KLUCZA:
-        raise _zle_zadanie("Wiersz klucza publicznego jest pusty albo za długi.")
+        raise zle_zadanie("Wiersz klucza publicznego jest pusty albo za długi.")
     return {"konto": konto, "klucz": klucz.strip()}
 
 
@@ -168,62 +144,33 @@ def _cel_polaczenia(cel: Any) -> dict[str, Any]:
     if cel in ({}, None):
         return {}
     if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(polaczenia.WZOR_ID_POLACZENIA, cel["polaczenie"]):
-        raise _zle_zadanie("Połączenie trzeba wskazać identyfikatorem (polaczenie) albo nie podawać go wcale (wszystkie).")
+        raise zle_zadanie("Połączenie trzeba wskazać identyfikatorem (polaczenie) albo nie podawać go wcale (wszystkie).")
     return {"polaczenie": cel["polaczenie"]}
-
-
-@contextmanager
-def dane_zadania(zrodlo: str | None, sekret: str | None = None) -> Iterator[None]:
-    """Adres zlecenia i sekret akcji (np. nowe hasło) dostępne dla modułów akcji tylko na czas jednego wywołania."""
-    znacznik_zrodla, znacznik_sekretu = ZRODLO_ZADANIA.set(zrodlo), SEKRET_ZADANIA.set(sekret)
-    try:
-        yield
-    finally:
-        SEKRET_ZADANIA.reset(znacznik_sekretu)
-        ZRODLO_ZADANIA.reset(znacznik_zrodla)
 
 
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     "zakoncz-proces": _cel_proces,
     "zakoncz-pozostalosci": _cel_pozostalosci,
-    "porzadek-procesow": _cel_pusty,
+    "porzadek-procesow": cel_pusty,
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
-    "zwolnij-pamiec-podreczna": _cel_pusty,
+    "zwolnij-pamiec-podreczna": cel_pusty,
     "zatrzymaj-maszyne": _cel_maszyna,
-    "restart-serwera": _cel_pusty,
-    "sprawdz-dostep": _cel_pusty,
-    "zapamietaj-wzorzec-dostepu": _cel_pusty,
-    "przywroc-dostep": _cel_pusty,
-    "przywroc-klucze-ssh": _cel_pusty,
-    "uruchom-ponownie-tunel": _cel_pusty,
+    "restart-serwera": cel_pusty,
+    "sprawdz-dostep": cel_pusty,
+    "zapamietaj-wzorzec-dostepu": cel_pusty,
+    "przywroc-dostep": cel_pusty,
+    "przywroc-klucze-ssh": cel_pusty,
+    "uruchom-ponownie-tunel": cel_pusty,
     "usun-obcy-klucz": _cel_obcy_klucz,
     "dodaj-klucz-ssh": _cel_nowy_klucz,
     polaczenia.AKCJA_TESTU: _cel_polaczenia,
     polaczenia.AKCJA_NAPRAWY: _cel_polaczenia,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
-    **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
+    **dict.fromkeys(RODZAJE_AKTUALIZACJI, cel_pusty),
     **rejestr.WALIDATORY_CELU,
     "uruchom-maszyne": _cel_strefa,
-    "odswiez-stan-kosza": _cel_pusty,
+    "odswiez-stan-kosza": cel_pusty,
 }
-
-
-def _opis_przygotowania(
-    opis: str, ostrzezenia: list[str], ryzyko: str, ryzyko_powod: str, odwracalne: str, cofniecie: str,
-    szczegoly: list[tuple[str, str]], krytyczne_skutek: str | None = None, wymaga_hasla: bool = False,
-) -> dict[str, Any]:
-    return {
-        "opis": opis,
-        "skutek": " ".join(ostrzezenia),
-        "ostrzezenia": ostrzezenia,
-        "ryzyko": ryzyko,
-        "ryzyko_opis": f"{ETYKIETY_RYZYKA[ryzyko]} — {ryzyko_powod}",
-        "odwracalne": odwracalne,
-        "cofniecie": cofniecie,
-        "szczegoly": [{"etykieta": e, "wartosc": w} for e, w in szczegoly],
-        "krytyczne": krytyczne_skutek,
-        "wymaga_hasla": wymaga_hasla,
-    }
 
 
 class Akcje:
@@ -259,8 +206,8 @@ class Akcje:
             sekret = self._sekret_zadania(akcja, cel, zadanie.get("sekret"))
         except BladAkcji as blad:
             _dziennik().akcja(
-                "ostrzezenie", akcja=_do_dziennika(zadanie.get("akcja")), serwer=_do_dziennika(zadanie.get("serwer")),
-                cel=_do_dziennika(zadanie.get("cel")), zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", zdarzenie="przygotuj", komunikat=blad.komunikat,
+                "ostrzezenie", akcja=do_dziennika(zadanie.get("akcja")), serwer=do_dziennika(zadanie.get("serwer")),
+                cel=do_dziennika(zadanie.get("cel")), zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", zdarzenie="przygotuj", komunikat=blad.komunikat,
             )
             raise
         try:
@@ -271,7 +218,7 @@ class Akcje:
             if not lokalnie and akcja in rejestr.TYLKO_LOKALNIE:
                 raise BladAkcji("cel-niedozwolony", f"Tę akcję wykonuje się w panelu serwera {serwer} (wymaga tam ponownego hasła).")
             with dane_zadania(zrodlo):
-                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
+                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else zdalnie.przygotuj_zdalnie(self.sasiedzi, serwer, akcja, cel)
             token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret)
         except BladAkcji as blad:
             self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
@@ -289,7 +236,7 @@ class Akcje:
         token_tekst, haslo = zadanie.get("token"), zadanie.get("haslo")
         poprawne_typy = isinstance(token_tekst, str) and (isinstance(haslo, str) or (zalogowany and haslo is None))
         if not poprawne_typy:
-            blad = _zle_zadanie("Żądanie musi zawierać token i hasło (bez zalogowania).")
+            blad = zle_zadanie("Żądanie musi zawierać token i hasło (bez zalogowania).")
             _dziennik().akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise blad
         try:
@@ -314,7 +261,7 @@ class Akcje:
                 if token.serwer == self.ustawienia.serwer:
                     wynik = self.wykonaj_lokalnie(token.akcja, cel)
                 else:
-                    wynik = self._wykonaj_zdalnie(token.serwer, token.akcja, cel)
+                    wynik = zdalnie.wykonaj_zdalnie(self.sasiedzi, token.serwer, token.akcja, cel)
         except BladAkcji as blad:
             if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione", "haslo-wymagane"):
                 self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
@@ -337,11 +284,11 @@ class Akcje:
                 raise BladAkcji("cel-niedozwolony", "Ta akcja nie przechodzi kanałem podpisanym: wymaga hasła w panelu tego serwera.")
             cel = WALIDATORY_CELU[akcja](dane.get("cel"))
             if tryb not in ("przygotuj", "wykonaj") or (tryb == "przygotuj" and akcja in AKCJE_ODCZYTU):
-                raise _zle_zadanie("Nieznany tryb polecenia.")
+                raise zle_zadanie("Nieznany tryb polecenia.")
             sekret = self._sekret_zadania(akcja, cel, dane.get("sekret")) if tryb == "wykonaj" else None
             zrodlo_wlasciciela = dane.get("zrodlo_wlasciciela")
             if zrodlo_wlasciciela is not None and not isinstance(zrodlo_wlasciciela, str):
-                raise _zle_zadanie("Adres zlecającego jest niepoprawny.")
+                raise zle_zadanie("Adres zlecającego jest niepoprawny.")
         except BladAkcji as blad:
             _dziennik().akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
             raise
@@ -389,10 +336,7 @@ class Akcje:
                 return self.dostep.sprawdz()
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
-        if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
-            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "sprawdz-dostep", "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
+        return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "sprawdz-dostep")
 
     # --- połączenia ----------------------------------------------------------------------------
 
@@ -404,10 +348,7 @@ class Akcje:
         """Test połączeń wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw); sąsiad testuje się sam."""
         if serwer == self.ustawienia.serwer:
             return self.polaczenia_lokalnie()
-        if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
-            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "testuj-polaczenia", "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
+        return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "testuj-polaczenia")
 
     def _plan_naprawy_polaczen(self, cel: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
         """(wszystkie wyniki, do naprawy, bez automatycznej naprawy) z testu wykonanego teraz."""
@@ -433,7 +374,7 @@ class Akcje:
             ostrzezenia.append("Bez automatycznej naprawy (zostają do decyzji): " + ", ".join(w["nazwa"] for w in bez_naprawy) + ".")
         szczegoly = [(w["nazwa"], f"{w['wynik']} → {w['naprawa']['opis']}") for w in do_naprawy]
         liczba = liczba_z_nazwa(len(do_naprawy), "połączenie", "połączenia", "połączeń")
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Naprawić {liczba} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko,
             "restart tunelu albo usługi przerywa na kilka sekund jej połączenia." if ryzyko == "srednie" else "naprawy nie przerywają pracy usług.",
             "", " ".join(dict.fromkeys(polaczenia.NAPRAWY[n][2] for n in naprawy)), szczegoly,
@@ -445,8 +386,8 @@ class Akcje:
             serwer = w["id"].split(":", 1)[1]
             self.sasiedzi.rozlacz(serwer)
             try:
-                odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, LIMIT_POLECENIA_ZDALNEGO_S)
-                komunikat = _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))["komunikat"]
+                odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, zdalnie.LIMIT_POLECENIA_ZDALNEGO_S)
+                komunikat = zdalnie.wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))["komunikat"]
             except BladAkcji as blad:
                 return f"Połączenie SSH z {serwer} zestawione od nowa; przywrócenie kluczy na {serwer} nie udało się: {blad.komunikat}"
             return f"Połączenie SSH z {serwer} zestawione od nowa; serwer {serwer}: {komunikat}"
@@ -508,11 +449,11 @@ class Akcje:
     def _rozbierz_zadanie(self, zadanie: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
         serwer, akcja = zadanie.get("serwer"), zadanie.get("akcja")
         if not isinstance(serwer, str) or not isinstance(akcja, str):
-            raise _zle_zadanie("Żądanie musi zawierać serwer i akcję.")
+            raise zle_zadanie("Żądanie musi zawierać serwer i akcję.")
         if akcja not in AKCJE:
             raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
         if akcja in AKCJE_ODCZYTU:
-            raise _zle_zadanie("To czynność tylko do odczytu: nie wymaga potwierdzenia.")
+            raise zle_zadanie("To czynność tylko do odczytu: nie wymaga potwierdzenia.")
         if serwer != self.ustawienia.serwer and self.ustawienia.sasiad(serwer) is None:
             raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
         return serwer, akcja, WALIDATORY_CELU[akcja](zadanie.get("cel"))
@@ -528,7 +469,7 @@ class Akcje:
         walidator = rejestr.SEKRETY.get(akcja)
         if walidator is None:
             if wartosc is not None:
-                raise _zle_zadanie("Ta akcja nie przyjmuje dodatkowych danych.")
+                raise zle_zadanie("Ta akcja nie przyjmuje dodatkowych danych.")
             return None
         return walidator(cel, wartosc)
 
@@ -603,18 +544,6 @@ class Akcje:
             if blokada is not None:
                 blokada.release()
 
-    def _przygotuj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        tresc = {"akcja": akcja, "cel": cel, "tryb": "przygotuj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_PRZYGOTOWANIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly"), ("krytyczne",))
-
-    def _wykonaj_zdalnie(self, serwer: str, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        tresc = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
-        if SEKRET_ZADANIA.get() is not None:
-            tresc["sekret"] = SEKRET_ZADANIA.get()
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_POLECENIA_ZDALNEGO_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))
-
     # --- zakończenie procesu -------------------------------------------------------------------
 
     def _znajdz_proces(self, k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Ocena, dict[int, Proces]]:
@@ -665,10 +594,10 @@ class Akcje:
         powod_ryzyka = ocena.skutek or next(
             (POWODY_RYZYKA_PROCESU[powod] for powod in proces.powody if powod in POWODY_RYZYKA_PROCESU), RYZYKO_ZWYKLEGO_PROCESU,
         )
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Zakończyć proces {proces.nazwa} (PID {proces.pid}) na serwerze {self.ustawienia.serwer}?",
             ostrzezenia, ocena.ryzyko, powod_ryzyka, "nie", odwracalnosc, szczegoly,
-            krytyczne_skutek=ocena.skutek if ocena.krytycznosc else None,
+            krytyczne=ocena.skutek if ocena.krytycznosc else None,
         )
 
     def _zakoncz_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
@@ -723,10 +652,7 @@ class Akcje:
                 return self.porzadek_procesow()
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
-        if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
-            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "porzadek-procesow", "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
-        return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
+        return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "porzadek-procesow")
 
     def _przygotuj_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst(z_kontenerami=True)
@@ -740,7 +666,7 @@ class Akcje:
         ]
         powod_ryzyka = "to procesy po zakończonej sesji (koniec udowodniony) i nikt na nie nie czeka."
         nazwa_celu = plan.grupy[0]["nazwa"] if len(plan.grupy) == 1 else f"{len(plan.grupy)} grup"
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Zakończyć {liczba} ({nazwa_celu}) na serwerze {self.ustawienia.serwer}?",
             ostrzezenia, "niskie", powod_ryzyka, "nie",
             "Zakończonych procesów nie da się wznowić. Jeśli któryś był jednak potrzebny, trzeba uruchomić go od nowa.",
@@ -767,7 +693,7 @@ class Akcje:
                 p = zarzadzanie_uslugami.przygotuj(self._kontekst(), akcja, cel["jednostka"], self.ustawienia.serwer)
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
-            return _opis_przygotowania(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.krytyczne)
+            return opis_z_pol(p.opis, p.ostrzezenia, p.ryzyko, p.ryzyko_powod, p.odwracalne, p.cofniecie, p.szczegoly, p.krytyczne)
         return przygotuj
 
     def _wykonanie_uslugi(self, akcja: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
@@ -794,7 +720,7 @@ class Akcje:
             raise BladAkcji("cel-niedozwolony", "Zwalnianie pamięci już trwa.")
         liczniki = system.meminfo(self._kontekst())
         podreczna = liczniki.get("Buffers", 0) + liczniki.get("Cached", 0) + liczniki.get("SReclaimable", 0)
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Zwolnić pamięć podręczną na serwerze {self.ustawienia.serwer}?",
             [
                 (
@@ -876,7 +802,7 @@ class Akcje:
             szczegoly.append(("Bezczynna od", czas_trwania(wpis["bezczynna_s"])))
         ryzyko, powod = ("niskie", "maszyna wygląda na zawieszoną albo porzuconą.") if wpis["podejrzenie_zawieszenia"] else (
             "srednie", "ktoś może w tej maszynie właśnie pracować — jego praca zostanie przerwana.")
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Zatrzymać maszynę wirtualną {cel['strefa']} (gniazdo {cel['gniazdo']}) na serwerze {self.ustawienia.serwer}?",
             ostrzezenia, ryzyko, powod, "nie",
             "Danych z maszyny nie da się odzyskać. Nową, czystą maszynę można uruchomić w dowolnej chwili.", szczegoly,
@@ -916,7 +842,7 @@ class Akcje:
             ("Strefa", strefa), ("Wolne gniazda", f"{wpis['wolne_gniazda']} z {wpis['gniazda']}"), ("Maszyna", "czysta, ze wzorca strefy"),
             ("Sesja trwa najwyżej", czas_trwania(sesja_s)), ("Zamknięcie po bezczynności", czas_trwania(bezczynnosc_s)),
         ]
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Uruchomić maszynę wirtualną w strefie {strefa} na serwerze {self.ustawienia.serwer}?",
             [
                 "Maszyna ruszy z czystego wzorca strefy i zajmie jedno gniazdo oraz część pamięci i procesora serwera, dopóki jej nie zatrzymasz.",
@@ -956,9 +882,9 @@ class Akcje:
 
     def _przygotuj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         dane = akcje_zadan.przygotuj(self._kontekst(), akcja, cel)
-        return _opis_przygotowania(
+        return opis_z_pol(
             dane["opis"], dane["ostrzezenia"], dane["ryzyko"], dane["ryzyko_powod"], dane["odwracalne"], dane["cofniecie"], dane["szczegoly"],
-            krytyczne_skutek=dane.get("krytyczne"),
+            krytyczne=dane.get("krytyczne"),
         )
 
     def _wykonaj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
@@ -967,7 +893,7 @@ class Akcje:
     # --- zarządzanie serwerem: konta, zapora, kontenery, Caddy ---------------------------------
 
     def _przygotuj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        return _opis_przygotowania(*rejestr.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
+        return opis_z_pol(*rejestr.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
 
     def _wykonaj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         return rejestr.wykonaj(self._kontekst(), self.ustawienia, akcja, cel)
@@ -985,7 +911,7 @@ class Akcje:
         self._mozna_zaczac_aktualizacje(k)
         serwer = self.ustawienia.serwer
         if rodzaj == "sprawdz":
-            return _opis_przygotowania(
+            return opis_z_pol(
                 f"Sprawdzić, czy są nowe aktualizacje na serwerze {serwer}?",
                 [
                     "Serwer pobierze z internetu aktualną listę pakietów. Niczego nie instaluje i nie zmienia.",
@@ -1021,7 +947,7 @@ class Akcje:
             szczegoly.append(("Wstrzymane przez Ubuntu", str(liczby["wstrzymane"])))
         ryzyko, powod = ("niskie", "to te same poprawki, które system instaluje co noc sam.") if bezpieczenstwa else (
             "srednie", "aktualizacje spoza bezpieczeństwa mogą zmienić działanie programów i usług na serwerze.")
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Zainstalować {'poprawki bezpieczeństwa' if bezpieczenstwa else 'wszystkie aktualizacje'} na serwerze {serwer}?",
             ostrzezenia, ryzyko, powod, "nie", "Zainstalowanych pakietów nie da się wycofać z tej strony.", szczegoly,
         )
@@ -1067,7 +993,7 @@ class Akcje:
         )
         serwer = self.ustawienia.serwer
         czeka = aktualizacje.restart(k)
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Uruchomić ponownie cały serwer {serwer}?",
             [
                 (
@@ -1116,7 +1042,7 @@ class Akcje:
         ]
         if self.dostep.wzorzec() is not None:
             ostrzezenia.append("Poprzedni wzorzec zostanie zastąpiony.")
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Zapamiętać obecny dostęp serwera {self.ustawienia.serwer} jako wzorzec?", ostrzezenia, "srednie",
             "wzorzec decyduje o tym, co przywracanie uzna za poprawny dostęp; sam zapis niczego na serwerze nie zmienia.",
             "czesciowo", "Poprzedni wzorzec zostaje zastąpiony; nowy wzorzec można w każdej chwili zapamiętać jeszcze raz z innego stanu.",
@@ -1134,7 +1060,7 @@ class Akcje:
         plan = self._plan_dostepu(None)
         zmienia_klucze = bool(plan["klucze"] or plan["sshd"])
         etykiety = {"klucze": "Klucze logowania", "sshd": "Ustawienia SSH", "tunel": "Tunel"}
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Przywrócić dostęp serwera {self.ustawienia.serwer} do zapamiętanego wzorca?",
             [
                 "Zostaną naprawione tylko różnice ze wzorcem. Obcych kluczy to nie usuwa.",
@@ -1150,7 +1076,7 @@ class Akcje:
 
     def _przygotuj_przywrocenie_kluczy(self, _: dict[str, Any]) -> dict[str, Any]:
         plan = self._plan_dostepu("klucze")
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Przywrócić klucze logowania serwera {self.ustawienia.serwer} do wzorca?",
             ["Brakujące klucze zostaną dopisane, opcje i prawa plików poprawione. Obcych kluczy to nie usuwa."],
             "srednie", "zmienia pliki authorized_keys, ale tylko do stanu uznanego wcześniej za poprawny.",
@@ -1165,7 +1091,7 @@ class Akcje:
         for peer in stan["peery"]:
             wiek = "brak uzgodnienia" if peer["wiek_s"] is None else f"uzgodnienie {czas_trwania(peer['wiek_s'])} temu"
             szczegoly.append((f"Połączenie z {peer['nazwa'] or peer['adres'] or 'nieznanym węzłem'}", wiek))
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Uruchomić ponownie tunel prywatny serwera {self.ustawienia.serwer}?",
             [
                 "Ustawienia sieci zostaną przeładowane, a gdy to nie wystarczy, interfejs tunelu zostanie usunięty i utworzony od nowa.",
@@ -1191,7 +1117,7 @@ class Akcje:
             ("Konto", cel["konto"]), ("Klucz", etykieta_klucza(klucz)), ("Odcisk", klucz.odcisk), ("Typ", klucz.typ),
             ("Opcje", ", ".join(klucz.nazwy_opcji) or "brak"),
         ]
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Dodać klucz {etykieta_klucza(klucz)} do konta {cel['konto']}?", ostrzezenia,
             "wysokie", "klucz daje pełny dostęp do konta tym, którzy mają jego część prywatną.",
             "tak", "Klucz można usunąć w obszarze Dostęp („Usuń obcy klucz”), o ile nie należy do wzorca.", szczegoly,
@@ -1203,7 +1129,7 @@ class Akcje:
             ("Konto", cel["konto"]), ("Klucz", etykieta_klucza(klucz)), ("Odcisk", klucz.odcisk), ("Typ", klucz.typ),
             ("Opcje", ", ".join(klucz.nazwy_opcji) or "brak"),
         ]
-        return _opis_przygotowania(
+        return opis_z_pol(
             f"Usunąć obcy klucz {etykieta_klucza(klucz)} z konta {cel['konto']}?",
             [
                 "Klucz zniknie z pliku authorized_keys tego konta. Kto się nim logował, straci dostęp.",
@@ -1219,15 +1145,6 @@ def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[s
     if not wiersze:
         return {"komunikat": gdy_pusto, "wiersze": []}
     return {"komunikat": f"{komunikat} ({liczba_z_nazwa(len(wiersze), 'zmiana', 'zmiany', 'zmian')}).", "wiersze": wiersze}
-
-
-def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...], opcjonalne: tuple[str, ...] = ()) -> dict[str, Any]:
-    if not odpowiedz.get("ok"):
-        dodatkowe = {k: v for k, v in odpowiedz.items() if k not in ("ok", "kod", "komunikat")}
-        raise BladAkcji(str(odpowiedz.get("kod") or "blad-wykonania"), str(odpowiedz.get("komunikat") or "Inny serwer Danaco odmówił wykonania akcji."), **dodatkowe)
-    if any(p not in odpowiedz for p in pola):
-        raise BladAkcji("blad-wykonania", "Inny serwer Danaco odpowiedział w niezrozumiały sposób.")
-    return {**{p: odpowiedz[p] for p in pola}, **{p: odpowiedz[p] for p in opcjonalne if p in odpowiedz}}
 
 
 def _sekundy(czas: float) -> str:

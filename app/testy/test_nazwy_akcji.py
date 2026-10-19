@@ -21,12 +21,13 @@ NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)+"
 # Funkcje z nazwą akcji z czasu działania (zamknięta lista; nowe takie miejsce wymaga dopisania sposobu zbierania jego nazw) i źródło ich nazw:
 # `akcje.AKCJE`, `aktualizacje.AKCJE_ZADAN`, trasy w `serwer.py` (wyrażenia regularne niżej) albo odczyt dziennika i pola spoza dziennika
 # (reguła Cloudflare, historia). Lista po nazwach funkcji, nie plików: moduły przechodzą w tej iteracji do podpakietów (`domeny/…`) i zmieniają nazwy,
-# a skan obejmuje cały pakiet. Dziś leżą w: `akcje.py` (_zapisz, _przygotuj_zdalnie, _wykonaj_zdalnie, przygotuj), `aktualizacje.py` (wykonaj_zadanie),
+# a skan obejmuje cały pakiet. Dziś leżą w: `akcje/wykonanie.py` (_zapisz), `akcje/zdalnie.py` (przygotuj_zdalnie, wykonaj_zdalnie, odczyt_zdalny),
+# `aktualizacje.py` (wykonaj_zadanie),
 # `asystent.py` (_propozycja, zapisz_wpisy), `cloudflare_poczta.py` (_regula_widok), `historia_napraw.py` (_zamknij_serie), `historia_sciezki.py`
 # (wpisy_dla_sciezki), `serwer.py` (_pliki_zmiana, _punkt_zmiana, _przeslij_pobranie, _kosz_zmiana, _dziennik_poczty, _dziennik_asystenta, _dziennik_akcji,
 # _config_hooki_zapis) i `domeny/dostepy/akcje.py` (_zastosuj, praca — stałe WDROZ i ZASTOSUJ: kanał podpisany do sąsiada i wpis dziennika z wątku w tle).
 FUNKCJE_Z_NAZWA_DYNAMICZNA = frozenset({
-    "_zapisz", "_przygotuj_zdalnie", "_wykonaj_zdalnie", "przygotuj", "wykonaj_zadanie", "_propozycja", "zapisz_wpisy", "_regula_widok", "_zamknij_serie",
+    "_zapisz", "przygotuj_zdalnie", "wykonaj_zdalnie", "odczyt_zdalny", "przygotuj", "wykonaj_zadanie", "_propozycja", "zapisz_wpisy", "_regula_widok", "_zamknij_serie",
     "wpisy_dla_sciezki", "_pliki_zmiana", "_punkt_zmiana", "_przeslij_pobranie", "_kosz_zmiana", "_dziennik_poczty", "_dziennik_asystenta", "_dziennik_akcji",
     "_config_hooki_zapis", "_zastosuj", "praca",
 })

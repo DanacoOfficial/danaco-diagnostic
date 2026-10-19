@@ -9,6 +9,7 @@ import time  # noqa: F401 — `mock.patch("danaco_diagnostic.akcje.time.sleep")`
 
 from .. import kontenery, maszyny  # noqa: F401 — testy innych pakietów podmieniają `danaco_diagnostic.akcje.kontenery.zbierz` i `….maszyny.zbierz`
 from ..dziennik import dziennik  # noqa: F401 — punkt podmiany dziennika akcji w testach: `wykonanie` czyta go z tego pakietu przy każdym wpisie
-from .wykonanie import AKCJE, AKCJE_JEDNOCZESNE_POJEDYNCZO, AKCJE_ODCZYTU, WALIDATORY_CELU, Akcje, _opis_przygotowania  # noqa: F401 — `_opis_przygotowania`: pomoce testów
+from .cele import opis_z_pol as _opis_przygotowania  # noqa: F401 — dawna nazwa; pomoce testów innych pakietów wołają `akcje._opis_przygotowania(*opis)`
+from .wykonanie import AKCJE, AKCJE_JEDNOCZESNE_POJEDYNCZO, AKCJE_ODCZYTU, WALIDATORY_CELU, Akcje
 
 __all__ = ["AKCJE", "AKCJE_JEDNOCZESNE_POJEDYNCZO", "AKCJE_ODCZYTU", "Akcje", "WALIDATORY_CELU"]

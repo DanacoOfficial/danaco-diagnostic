@@ -9,11 +9,13 @@ from pathlib import Path
 from typing import Any, ClassVar
 from unittest import mock
 
+from danaco_diagnostic import akcje as modul_pakietu
 from danaco_diagnostic import maszyny
-from danaco_diagnostic.akcje import Akcje
+from danaco_diagnostic.akcje import Akcje, cele, zdalnie
 from danaco_diagnostic.akcje import wykonanie as modul_akcji
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
+from danaco_diagnostic.opis_akcji import OpisAkcji
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import HASLO_PROBNE, ustawienia_probne
@@ -546,7 +548,7 @@ class TestAkcjiNaDrugimSerwerze(PodstawaAkcji):
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(wynik["komunikat"], "Proces node (PID 5) został zakończony.")
         self.assertEqual(self.sasiedzi.wyslane[1][1], {"akcja": "zakoncz-proces", "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": "10.0.0.1"})
-        self.assertEqual(self.sasiedzi.wyslane[1][2], modul_akcji.LIMIT_POLECENIA_ZDALNEGO_S)
+        self.assertEqual(self.sasiedzi.wyslane[1][2], zdalnie.LIMIT_POLECENIA_ZDALNEGO_S)
 
     def test_odmowa_drugiego_serwera_jest_przekazana(self) -> None:
         self.sasiedzi.odpowiedzi = [{"ok": False, "kod": "cel-niedozwolony", "komunikat": "To proces zombie."}]
@@ -620,6 +622,32 @@ class TestPoleceniaPodpisanego(PodstawaAkcji):
     def test_serwer_naprawczy_nie_wykonuje_cudzych_polecen(self) -> None:
         tresc, podpis = self.uw.podpisz({"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": "wykonaj"})
         self.assertEqual(self.kod_bledu(self.akcje.wykonaj_podpisane, tresc, podpis, "x"), "zrodlo-niedozwolone")
+
+
+class TestOpisuOdpowiedzi(unittest.TestCase):
+    """Jedna reprezentacja opisu akcji (A03-08): moduły zwracają `OpisAkcji`, a odpowiedź dla okna potwierdzenia składa tylko `opis_odpowiedzi`."""
+
+    OPIS = OpisAkcji("Zrobić to?", ["Pierwsze.", "Drugie."], "srednie", "bo tak", "tak", "Cofnij przyciskiem.", [("Stan", "działa"), ("Opis", "brak")], "Skutek krytyczny.", True)
+
+    def test_odpowiedz_ma_dotychczasowy_ksztalt_i_kolejnosc_pol(self) -> None:
+        odpowiedz = cele.opis_odpowiedzi(self.OPIS)
+        self.assertEqual(odpowiedz, {
+            "opis": "Zrobić to?", "skutek": "Pierwsze. Drugie.", "ostrzezenia": ["Pierwsze.", "Drugie."], "ryzyko": "srednie", "ryzyko_opis": "Średnie ryzyko — bo tak",
+            "odwracalne": "tak", "cofniecie": "Cofnij przyciskiem.", "szczegoly": [{"etykieta": "Stan", "wartosc": "działa"}, {"etykieta": "Opis", "wartosc": "brak"}],
+            "krytyczne": "Skutek krytyczny.", "wymaga_hasla": True,
+        })
+        self.assertEqual(list(odpowiedz), ["opis", "skutek", "ostrzezenia", "ryzyko", "ryzyko_opis", "odwracalne", "cofniecie", "szczegoly", "krytyczne", "wymaga_hasla"])
+
+    def test_ryzyko_ma_etykiete_a_pola_opcjonalne_domyslne_wartosci(self) -> None:
+        opis = OpisAkcji("Zrobić?", [], "niskie", "powód", "nie", "", [])
+        odpowiedz = cele.opis_odpowiedzi(opis)
+        self.assertEqual((odpowiedz["ryzyko_opis"], odpowiedz["skutek"], odpowiedz["krytyczne"], odpowiedz["wymaga_hasla"]), ("Niskie ryzyko — powód", "", None, False))
+        self.assertEqual(cele.opis_odpowiedzi(OpisAkcji("Zrobić?", [], "wysokie", "p", "nie", "", []))["ryzyko_opis"], "Wysokie ryzyko — p")
+
+    def test_opis_z_pol_to_to_samo_co_opis_odpowiedzi_dla_rozpakowanego_opisu(self) -> None:
+        """Pomoce testów innych pakietów wołają `akcje._opis_przygotowania(*opis)` na rozpakowanym `OpisAkcji`."""
+        self.assertEqual(cele.opis_z_pol(*self.OPIS), cele.opis_odpowiedzi(self.OPIS))
+        self.assertEqual(modul_pakietu._opis_przygotowania(*self.OPIS), cele.opis_odpowiedzi(self.OPIS))
 
 
 if __name__ == "__main__":
