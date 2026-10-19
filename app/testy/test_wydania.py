@@ -212,6 +212,12 @@ class Podglad(ProjektProbny):
         self.assertIn("akcje.py", wynik["ryzyko"]["powod"])
         self.assertIn("serwer.py", wynik["ryzyko"]["powod"])
 
+    def test_zmiana_tras_w_pakiecie_http_to_ryzyko_wysokie(self) -> None:
+        _commit(self.drzewo, {"app/danaco_diagnostic/http/trasy/pliki.py": "x\n"}, "trasy")
+        wynik = releases.podglad(self.korzen, None)
+        self.assertEqual(wynik["ryzyko"]["poziom"], "wysokie")
+        self.assertIn("pliki.py", wynik["ryzyko"]["powod"])
+
     def test_duza_zmiana_to_ryzyko_srednie(self) -> None:
         _commit(self.drzewo, {f"app/m{i}.py": "x\n" for i in range(31)}, "dużo plików")
         self.assertEqual(releases.podglad(self.korzen, None)["ryzyko"]["poziom"], "srednie")

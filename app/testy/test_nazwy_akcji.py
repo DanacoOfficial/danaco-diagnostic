@@ -12,23 +12,24 @@ import re
 import unittest
 from pathlib import Path
 
-from danaco_diagnostic import akcje, aktualizacje, serwer
+from danaco_diagnostic import akcje, aktualizacje
+from danaco_diagnostic.http.trasy import poczta
 from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 
 KATALOG_PAKIETU = Path(akcje.__file__).resolve().parent.parent
 SZABLON = KATALOG_PAKIETU.parent / "szablon" / "index.html"
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)+"
 # Funkcje z nazwą akcji z czasu działania (zamknięta lista; nowe takie miejsce wymaga dopisania sposobu zbierania jego nazw) i źródło ich nazw:
-# `akcje.AKCJE`, `aktualizacje.AKCJE_ZADAN`, trasy w `serwer.py` (wyrażenia regularne niżej) albo odczyt dziennika i pola spoza dziennika
+# `akcje.AKCJE`, `aktualizacje.AKCJE_ZADAN`, trasy w `http/trasy/` (wyrażenia regularne niżej) albo odczyt dziennika i pola spoza dziennika
 # (reguła Cloudflare, historia). Lista po nazwach funkcji, nie plików: moduły przechodzą w tej iteracji do podpakietów (`domeny/…`) i zmieniają nazwy,
 # a skan obejmuje cały pakiet. Dziś leżą w: `akcje/wykonanie.py` (_zapisz), `akcje/zdalnie.py` (przygotuj_zdalnie, wykonaj_zdalnie, odczyt_zdalny),
 # `aktualizacje.py` (wykonaj_zadanie),
 # `asystent.py` (_propozycja, zapisz_wpisy), `cloudflare_poczta.py` (_regula_widok), `historia_napraw.py` (_zamknij_serie), `historia_sciezki.py`
-# (wpisy_dla_sciezki), `serwer.py` (_pliki_zmiana, _punkt_zmiana, _przeslij_pobranie, _kosz_zmiana, _dziennik_poczty, _dziennik_asystenta, _dziennik_akcji,
+# (wpisy_dla_sciezki), `http/trasy/` (zmiana_pliku, _punkt_zmiana, przeslij_pobranie, _kosz_zmiana, _dziennik_poczty, _dziennik_asystenta, _dziennik_akcji,
 # _config_hooki_zapis) i `domeny/dostepy/akcje.py` (_zastosuj, praca — stałe WDROZ i ZASTOSUJ: kanał podpisany do sąsiada i wpis dziennika z wątku w tle).
 FUNKCJE_Z_NAZWA_DYNAMICZNA = frozenset({
     "_zapisz", "przygotuj_zdalnie", "wykonaj_zdalnie", "odczyt_zdalny", "przygotuj", "wykonaj_zadanie", "_propozycja", "zapisz_wpisy", "_regula_widok", "_zamknij_serie",
-    "wpisy_dla_sciezki", "_pliki_zmiana", "_punkt_zmiana", "_przeslij_pobranie", "_kosz_zmiana", "_dziennik_poczty", "_dziennik_asystenta", "_dziennik_akcji",
+    "wpisy_dla_sciezki", "zmiana_pliku", "_punkt_zmiana", "przeslij_pobranie", "_kosz_zmiana", "_dziennik_poczty", "_dziennik_asystenta", "_dziennik_akcji",
     "_config_hooki_zapis", "_zastosuj", "praca",
 })
 
@@ -83,15 +84,15 @@ def akcje_w_drzewie_skladni() -> tuple[set[str], set[tuple[str, str]]]:
 
 def nazwy_w_kodzie() -> set[str]:
     nazwy = set(akcje.AKCJE) | set(aktualizacje.AKCJE_ZADAN.values()) | akcje_w_drzewie_skladni()[0]
-    kod_serwera = Path(serwer.__file__).read_text(encoding="utf-8")
-    nazwy |= {"pliki-" + o for o in re.findall(r'_pliki_zmiana\("([a-z-]+)"', kod_serwera)}
-    nazwy |= {"pliki-" + o for o in re.findall(r'partial\(self\._pliki_wpis, "([a-z-]+)", [A-Z_]+, True\)', kod_serwera)}
-    nazwy |= {"kopie-" + o for o in re.findall(r'partial\(self\._punkt_zmiana, "([a-z-]+)"', kod_serwera)}
-    nazwy |= {"config-hooki-" + o for o in re.findall(r'partial\(self\._config_hooki_zapis, "([a-z0-9-]+)"', kod_serwera)}
-    nazwy |= set(re.findall(r'(?:_dziennik_asystenta|_zmiana_asystenta|_kosz_zmiana)\("([a-z-]+)"', kod_serwera))
-    nazwy |= set(re.findall(r'_przeslij_pobranie\([^,]+, "([a-z-]+)"\)', kod_serwera))
-    nazwy |= {"poczta-" + o for o in (*serwer.OPERACJE_POCZTY_ZMIANY, *serwer.OPERACJE_ODCZYTU_CUDZEJ_POCZTY)}
-    nazwy |= {"poczta-cloudflare-" + o for o in serwer.OPERACJE_CLOUDFLARE}
+    kod_tras = "\n".join(plik.read_text(encoding="utf-8") for plik in sorted((KATALOG_PAKIETU / "http" / "trasy").glob("*.py")))
+    nazwy |= {"pliki-" + o for o in re.findall(r'zmiana_pliku\(z, "([a-z-]+)"', kod_tras)}
+    nazwy |= {"pliki-" + o for o in re.findall(r'\("/api/pliki/[a-z/]+", "([a-z-]+)", [A-Z_]+, True\)', kod_tras)}
+    nazwy |= {"kopie-" + o for o in re.findall(r'\("/api/kopie/punkt/[a-z/]+", "([a-z-]+)", [A-Z_]+\)', kod_tras)}
+    nazwy |= {"config-hooki-" + o for o in re.findall(r'"([a-z0-9-]+)"', re.search(r"OPERACJE_HOOKOW = \(([^)]*)\)", kod_tras).group(1))}
+    nazwy |= set(re.findall(r'(?:_dziennik_asystenta|_zmiana_asystenta|_kosz_zmiana)\(z, "([a-z-]+)"', kod_tras))
+    nazwy |= set(re.findall(r'przeslij_pobranie\(z, [^,]+, "([a-z-]+)"\)', kod_tras))
+    nazwy |= {"poczta-" + o for o in (*poczta.OPERACJE_POCZTY_ZMIANY, *poczta.OPERACJE_ODCZYTU_CUDZEJ_POCZTY)}
+    nazwy |= {"poczta-cloudflare-" + o for o in poczta.OPERACJE_CLOUDFLARE}
     return nazwy
 
 

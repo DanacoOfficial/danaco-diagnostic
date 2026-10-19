@@ -39,6 +39,8 @@ LIMIT_COMMITOW = 50
 MIN_WOLNE_B = 512 * 1024 * 1024
 PROG_PAMIECI = 0.95
 SCIEZKI_WYSOKIEGO_RYZYKA = ("app/danaco_diagnostic/akcje.py", "app/danaco_diagnostic/uwierzytelnianie.py", "app/danaco_diagnostic/serwer.py")
+# Trasy API, sesja, kody błędów i serwery HTTP leżą od podziału `serwer.py` w pakiecie `http/`.
+PREFIKSY_WYSOKIEGO_RYZYKA = ("app/danaco_diagnostic/http/",)
 PATH_ZADANIA = "/danaco-server/danaco-services/trash-fs/app/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 WZOR_ID_WYDANIA = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$")
 WZOR_WERSJI = re.compile(r"^[0-9a-f]{7,40}$")
@@ -346,7 +348,7 @@ def stan(korzen: Path, dane: Path | None = None) -> dict[str, Any]:
 
 
 def _ryzyko(pliki: list[str], zmienione_wiersze: int) -> dict[str, str]:
-    wysokie = [p for p in pliki if p in SCIEZKI_WYSOKIEGO_RYZYKA]
+    wysokie = [p for p in pliki if p in SCIEZKI_WYSOKIEGO_RYZYKA or p.startswith(PREFIKSY_WYSOKIEGO_RYZYKA)]
     if wysokie:
         return {"poziom": "wysokie", "powod": "zmiany dotykają " + ", ".join(Path(p).name for p in wysokie) + " (akcje, logowanie albo trasy usługi)."}
     if len(pliki) > 30 or zmienione_wiersze > 2000:

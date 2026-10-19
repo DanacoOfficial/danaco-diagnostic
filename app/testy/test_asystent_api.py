@@ -8,7 +8,8 @@ from unittest import mock
 from urllib.parse import quote
 
 from danaco_diagnostic import asystent, asystent_rozmowy, asystent_zalaczniki
-from danaco_diagnostic import serwer as serwer_modul
+from danaco_diagnostic.http import limity
+from danaco_diagnostic.http import obsluga as obsluga_http
 from danaco_diagnostic.asystent import Asystent
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.ustawienia import Asystent as UstawieniaAsystenta
@@ -118,7 +119,7 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
         def zepsuta(self_: Any) -> Any:
             yield {"typ": "start", "rozmowa": "0123456789abcdef"}
             raise RuntimeError("awaria wewnętrzna")
-        with mock.patch.object(asystent.Przebieg, "zdarzenia", zepsuta), mock.patch("danaco_diagnostic.serwer.dziennik", Dziennik(wyslij=lambda p, t: None)):
+        with mock.patch.object(asystent.Przebieg, "zdarzenia", zepsuta), mock.patch("danaco_diagnostic.http.obsluga.dziennik", Dziennik(wyslij=lambda p, t: None)):
             status, _, tresc = self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "a"}, self.naglowki)
         zdarzenia = self.zdarzenia(tresc)
         self.assertEqual((status, zdarzenia[-1]["typ"], zdarzenia[-1]["kod"]), (200, "blad", "blad-asystenta"))
@@ -170,7 +171,7 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
 
     def test_zerwane_polaczenie_zapisuje_przerwana_odpowiedz_i_zwalnia_asystenta(self) -> None:
         self.uruchamiacz.procesy = [ProcesProbny([wiersz(type="system", subtype="init", session_id="s"), tekst_delta("Zaczynam")])]
-        with mock.patch.object(serwer_modul.Obsluga, "_zdarzenie_strumienia", side_effect=[None, BrokenPipeError()]):
+        with mock.patch.object(obsluga_http.Obsluga, "_zdarzenie_strumienia", side_effect=[None, BrokenPipeError()]):
             self.zapytanie("POST", "/api/asystent/zapytanie", {"pytanie": "długie"}, self.naglowki)
         rozmowa = next(iter(self.usluga.asystent._rozmowy))
         self.assertEqual([w["rola"] for w in self.usluga.asystent.historia(rozmowa)], ["uzytkownik", "asystent"])
@@ -202,8 +203,7 @@ class TestStanuIZapytania(PodstawaApiAsystenta):
 
 
 def serwer_limit() -> int:
-    from danaco_diagnostic import serwer
-    return serwer.MAKS_TRESC_ASYSTENTA_B
+    return limity.MAKS_TRESC_ASYSTENTA_B
 
 
 class TestZalacznikowWApi(PodstawaApiAsystenta):
@@ -234,7 +234,7 @@ class TestZalacznikowWApi(PodstawaApiAsystenta):
         self.assertEqual(self.wyslij("a.txt", b"x", "../../x")[1]["kod"], "zle-zadanie")
         status, _, dane = self.json("POST", "/api/asystent/plik", surowe=b"x", naglowki={**self.naglowki, "Content-Type": "text/plain"})
         self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
-        with mock.patch.object(serwer_modul, "MAKS_ZALACZNIKA_ASYSTENTA_B", 10):
+        with mock.patch.object(limity, "MAKS_ZALACZNIKA_ASYSTENTA_B", 10):
             self.assertEqual(self.wyslij("a.txt", b"x" * 11)[1]["kod"], "zalacznik-za-duzy")
 
     def test_plik_o_bajt_za_duzy_dostaje_413_a_nie_zerwanie_polaczenia(self) -> None:
@@ -281,9 +281,9 @@ class TestMowyWApi(PodstawaApiAsystenta):
             self.assertEqual(self.json("POST", "/api/asystent/mowa", zle, self.naglowki)[0], 400, zle)
 
     def test_rozpoznawanie_odrzuca_puste_i_za_duze_nagranie(self) -> None:
-        self.assertEqual(asystent.MAKS_NAGRANIA_B, serwer_modul.MAKS_NAGRANIA_ASYSTENTA_B)
+        self.assertEqual(asystent.MAKS_NAGRANIA_B, limity.MAKS_NAGRANIA_ASYSTENTA_B)
         self.assertLess(asystent.MAKS_NAGRANIA_B, 8_000_000, "limit Caddy dla tej trasy to 8 MB")
-        with mock.patch.object(serwer_modul, "MAKS_NAGRANIA_ASYSTENTA_B", 100):
+        with mock.patch.object(limity, "MAKS_NAGRANIA_ASYSTENTA_B", 100):
             for tresc in (b"", b"x" * 101):
                 status, _, dane = self.json("POST", "/api/asystent/rozpoznaj", surowe=tresc, naglowki={**self.naglowki, "Content-Type": "audio/webm"})
                 self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
