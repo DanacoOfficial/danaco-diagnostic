@@ -16,13 +16,18 @@ szablony plików systemowych, testy i instalator wdrażający program na serwer.
 | `danaco-diagnostic-wydanie` | wydania: lint `ruff check app`, walidator interfejsu, testy, wersja przyrostowa, staging z testem od początku do końca (z `--bez-testow` tylko lekka kontrola), produkcja, kontrola produkcji z powrotem do poprzedniej wersji i alarmem przy błędzie, cofnięcie (`wydaj`, `cofnij`, `lista`) | administrator | tak |
 | `danaco-diagnostic-zainstaluj` | instalator: wdrożenie programu, ustawienia, klucz serwerów, jednostka, nakładka, reguła zapory, wdrożenie zdalne, sprawdzenie, odinstalowanie; w trybie próbnym `--korzen` układ serwera liczy pod katalogiem próbnym (nie działa pod `sudo`) | administrator | tak |
 | `asystent/` | domyślna instrukcja systemowa asystenta AI (konfigurację Code CLI daje miejsce `danaco-official/asystent` w `danaco-config`) — opis w `asystent/README.md` | administrator | tak |
-| `danaco_diagnostic/` | pakiet Pythona usługi: podpakiety `rdzen/`, `ustawienia/`, `wspolne/`, `domeny/` i moduły w korzeniu przenoszone etapami (opis w `danaco_diagnostic/README.md`) | administrator | tak |
+| `danaco_diagnostic/` | pakiet Pythona usługi: podpakiety warstw (`rdzen/`, `ustawienia/`, `wspolne/`, `interfejs/`, `zbieracze/`, `domeny/`, `akcje/`, `http/`, `usluga/`, `polecenia/`) i aliasy zgodności dawnych nazw modułów w korzeniu (opis w `danaco_diagnostic/README.md`, warstwy i zasady: [Architektura](../dokumentacja/architektura.md)) | administrator | tak |
 | `szablon/` | interfejs z komponentów: `index.html` jako punkt montowania, `komponenty/`, `wspolne/`, `style/`, zasoby, pliki aplikacji oraz pakiety edytora kodu (`szablon/edytor`) i terminala (`szablon/terminal`) — opis w `szablon/README.md` | administrator | tak |
 | `pomiar/` | skrypt `o.js` pomiaru czasu na stronie witryn firmy (serwowany przez Caddy pod `/_o.js`) — opis w `pomiar/README.md` | administrator | tak |
 | `systemd/` | szablony jednostek (usługa, agregacja kosztów) i nakładki | administrator | tak |
 | `testy/` | testy automatyczne (`cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; układ katalogów w `testy/README.md`) | administrator | tak |
 | `../pyproject.toml` | metadane projektu i reguły lintera ruff (korzeń repozytorium, poza `app/`; instalator go nie kopiuje) | administrator | tak |
 | `WERSJA` | skrót wersji programu (tylko w katalogu wyjścia, nie w repozytorium) | instalator | nie (powstaje przy wdrożeniu) |
+
+## Dokumentacja
+Opis działania programu, kontrakt API, akcje, ustawienia i rejestr decyzji są w [dokumentacji](../dokumentacja/README.md). Przy pracy nad kodem z tego katalogu przydają się: [Architektura](../dokumentacja/architektura.md)
+(warstwy, zasady, „jak dodać domenę, trasę, akcję, komponent”), [Kontrakt API](../dokumentacja/kontrakt-api.md), [Instalacja i wydania](../dokumentacja/instalacja-i-wydania.md)
+i [Decyzje właściciela](../dokumentacja/decyzje-wlasciciela.md). Instalator kopiuje na serwer `app/` i `README.md`, a katalogu `dokumentacja/` nie.
 
 ## Plik ustawień
 Żywe ustawienia serwera to `ustawienia.json` w katalogu sekretów `/etc/danaco/secrets/danaco-diagnostic/` (na serwerze bez tego katalogu —
