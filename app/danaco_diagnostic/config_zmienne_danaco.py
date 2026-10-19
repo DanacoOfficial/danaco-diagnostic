@@ -32,7 +32,9 @@ AKCJA_ZASTOSOWANIA = "zastosuj-zmienne-danaco"
 PLIK_ZMIENNYCH = z.PLIK_ZMIENNYCH_DANACO
 PLIK_ZASAD = z.PLIK_ZASAD_WYDAN
 ZAMROZENIE = "DANACO_CODE_CLI_VERSION_FREEZE"
-WZOR_NAZWY = re.compile(r"^DANACO_CODE_(?:CLI|SESSIONS)_[A-Z0-9_]+\Z")
+#: Pełna nazwa (DANACO_CODE_CLI_…, DANACO_CODE_SESSIONS_…) albo nazwa skrócona zmiennej należącej do grupy: przedrostek `DCC_`
+#: (DANACO_CODE_CLI) i pole `grupa` z pełną nazwą zmiennej-głowy (decyzja Danaco Official 19.10.2026).
+WZOR_NAZWY = re.compile(r"^(?:DANACO_CODE_(?:CLI|SESSIONS)|DCC)_[A-Z0-9_]+\Z")
 WZOR_WERSJI = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,6}\Z")
 WZOR_WYKONANIA = re.compile(r"^(?:brak|apply|restart:[A-Za-z0-9][A-Za-z0-9:_.@-]*\.(?:service|timer|path|socket))\Z")
 TYPY = ("liczba", "tekst", "lista", "przelacznik")
@@ -106,7 +108,15 @@ def _wpis(nazwa: str, opis: dict[str, Any], plik: str, wartosc: Any, jawna: bool
             "efektywna": opis.get("domyslna") if not jawna else wartosc, "wykonanie": wykonanie,
             "restart": wykonanie.removeprefix("restart:") if wykonanie.startswith("restart:") else None, "zakladka": _zakladka(nazwa, opis),
             "zakres": _liczby(opis.get("zakres")) if typ == "liczba" else None, "wartosci": wartosci,
-            "sprawdzenie": opis.get("sprawdzenie") if opis.get("sprawdzenie") == SPRAWDZENIE_KALENDARZA else None}
+            "sprawdzenie": opis.get("sprawdzenie") if opis.get("sprawdzenie") == SPRAWDZENIE_KALENDARZA else None,
+            "grupa": opis.get("grupa") if isinstance(opis.get("grupa"), str) and WZOR_NAZWY.match(opis.get("grupa")) else None}
+
+
+def _klucz_grupy(para: tuple[str, Any]) -> tuple[str, int, str]:
+    """Kolejność w oknie: zmienne bez grupy alfabetycznie, a grupa razem — najpierw głowa (pełna nazwa), potem członkowie."""
+    nazwa, opis = para
+    grupa = opis.get("grupa") if isinstance(opis, dict) and isinstance(opis.get("grupa"), str) else None
+    return (grupa or nazwa, 0 if not grupa or grupa == nazwa else 1, nazwa)
 
 
 def _zasady(u: Ustawienia) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
@@ -130,7 +140,7 @@ def odczytaj(u: Ustawienia) -> dict[str, Any]:
         wartosc = zasady.get(nazwa)
         zmienne.append(_wpis(nazwa, opis, PLIK_ZASAD, wartosc, wartosc is not None))
     zmienne += [_wpis(n, o, PLIK_ZMIENNYCH, o.get("wartosc"), o.get("wartosc") is not None)
-                for n, o in sorted(rejestr["zmienne"].items()) if isinstance(o, dict) and WZOR_NAZWY.match(n)]
+                for n, o in sorted(rejestr["zmienne"].items(), key=_klucz_grupy) if isinstance(o, dict) and WZOR_NAZWY.match(n)]
     obecne = {w["zakladka"] for w in zmienne}
     zakladki = [t for t in ZAKLADKI if t in obecne] + sorted(obecne - set(ZAKLADKI))
     return {"pliki": [PLIK_ZMIENNYCH, PLIK_ZASAD], "opis": str(rejestr.get("opis") or ""), "baza": z.wersja_plikow(u, [PLIK_ZMIENNYCH, PLIK_ZASAD]), "zmienne": zmienne,

@@ -278,5 +278,16 @@ class Zastosowanie(unittest.TestCase):
         self.assertEqual(zd.naruszenia(self.u), [])
 
 
+class GrupyZmiennychTests(unittest.TestCase):
+    def test_glowa_grupy_przed_czlonkami_i_przedrostek_dcc(self) -> None:
+        import danaco_diagnostic.config_zmienne_danaco as C
+        zmienne = {"DANACO_CODE_CLI_A_B_C": {}, "DCC_X_Y_LIMIT": {"grupa": "DANACO_CODE_CLI_X_Y_ENABLED"},
+                   "DANACO_CODE_CLI_X_Y_ENABLED": {"grupa": "DANACO_CODE_CLI_X_Y_ENABLED"}, "DCC_X_Y_ACCOUNTS": {"grupa": "DANACO_CODE_CLI_X_Y_ENABLED"}}
+        kolejnosc = [n for n, _ in sorted(zmienne.items(), key=C._klucz_grupy)]
+        self.assertEqual(kolejnosc, ["DANACO_CODE_CLI_A_B_C", "DANACO_CODE_CLI_X_Y_ENABLED", "DCC_X_Y_ACCOUNTS", "DCC_X_Y_LIMIT"])
+        self.assertTrue(C.WZOR_NAZWY.match("DCC_BACKGROUND_AGENTS_RUNNING_LIMIT"))
+        self.assertFalse(C.WZOR_NAZWY.match("OBCA_ZMIENNA_X"))
+
+
 if __name__ == "__main__":
     unittest.main()
