@@ -18,7 +18,8 @@ Po scaleniu fali właściciel pakietu rdzeniowego odświeża listy: `python3 nar
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | oznacza katalog jako pakiet testów | administrator | tak |
 | `test_warstwy.py` | import tylko „w dół” według macierzy warstw, inne domeny wyłącznie przez `__init__`; lista dzisiejszych naruszeń zamrożona; testy samej macierzy i grafu na próbnym pakiecie | administrator | tak |
-| `test_cykle.py` | silnie spójne składowe grafu importów (Tarjan); zamrożona lista dzisiejszych cykli | administrator | tak |
+| `test_cykle.py` | silnie spójne składowe grafu importów (Tarjan); lista cykli zamrożona w `cykle.json`, nowego cyklu test nie przepuszcza, zniknięcie dozwolone (ostrzeżenie) | administrator | tak |
+| `cykle.json` | zamrożone cykle importów po fali 1: węzły, powód i pakiet prac, który cykl rozetnie (`do_usuniecia_przez`) | administrator | tak |
 | `test_rozmiary.py` | moduły ponad 800 wierszy tylko z listy wyjątków z terminem podziału i bez wzrostu; 600–800 wierszy raportowane ostrzeżeniem | administrator | tak |
 | `test_slownictwo.py` | angielskie słowa w nazwach publicznych i słowa zakazane: liczniki nie rosną; identyfikatory bez znaków diakrytycznych | administrator | tak |
 | `test_wyjatki.py` | liczba `except Exception`, `except BaseException` i gołych `except` w pakiecie nie rośnie | administrator | tak |
