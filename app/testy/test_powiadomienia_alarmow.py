@@ -6,7 +6,7 @@ from danaco_diagnostic.powiadomienia_alarmow import MAKS_TRESC_PUSH, Powiadomien
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem
-from .test_powiadomienia_push import ADRES_FCM, ADRES_MOZILLA, PodstawaPush
+from .pomoce.atrapy import ADRES_FCM, ADRES_MOZILLA, PodstawaPush
 
 TERAZ = 1_791_300_000.0
 

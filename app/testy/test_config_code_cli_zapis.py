@@ -19,7 +19,7 @@ from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .test_config_api import PodstawaApiConfig
+from .pomoce.atrapy import PodstawaApiConfig
 from .pomoce_config import KONTO_ASYSTENTA, MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zaufany_katalog_testu, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
@@ -521,7 +521,7 @@ class TestHistoriiICofniecia(PodstawaNowegoUkladu):
 class TestDawnegoUkladu(PrzypadekZKatalogiem):
     def test_pozycje_code_cli_dawnego_miejsca_sa_tylko_do_odczytu(self) -> None:
         zaufany_katalog_testu(self)
-        from .test_config_zapis import Serwer
+        from .pomoce.atrapy import Serwer
 
         s = Serwer(self.katalog, "danaco-nexus")
         with self.assertRaises(BladAkcji) as kontekst:

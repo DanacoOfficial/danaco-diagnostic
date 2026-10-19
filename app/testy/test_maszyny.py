@@ -4,13 +4,13 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from typing import ClassVar
 from unittest import mock
 
 from danaco_diagnostic import maszyny
 from danaco_diagnostic.maszyny import BladMaszyn
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .pomoce.atrapy import FalszywePolaczenie
 
 SESJA = {"konto": "danaco-agent", "zadanie": "danaco-agent-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
 
@@ -107,28 +107,6 @@ class TestMaszyn(PrzypadekZKatalogiem):
         with bez_kodu_brokera(), self.assertRaises(BladMaszyn) as kontekst:
             maszyny.zapytaj(ustawienia, {"op": "strefy"}, 1.0)
         self.assertEqual(str(kontekst.exception), "Nie udało się wczytać kodu usługi maszyn wirtualnych.")
-
-
-class FalszywePolaczenie:
-    """Połączenie z brokerem stref, które zapisuje wysłany nagłówek i oddaje zadane ramki odpowiedzi."""
-
-    wyslane: ClassVar[list[dict]] = []
-    ramki_odpowiedzi: ClassVar[list[dict]] = []
-    dane: ClassVar[bytes] = b""
-
-    def __init__(self, sciezka: str, czas_s: float) -> None:
-        self.sciezka = sciezka
-
-    def wyslij(self, naglowek: dict) -> None:
-        FalszywePolaczenie.wyslane.append(naglowek)
-
-    def ramki(self, cel=None):
-        if cel is not None:
-            cel.write(FalszywePolaczenie.dane)
-        yield from FalszywePolaczenie.ramki_odpowiedzi
-
-    def zamknij(self) -> None:
-        pass
 
 
 class TestZatrzymaniaMaszyny(PrzypadekZKatalogiem):

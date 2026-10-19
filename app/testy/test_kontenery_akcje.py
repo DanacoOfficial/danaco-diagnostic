@@ -1,15 +1,11 @@
 import hashlib
 import json
-import socketserver
 import struct
 import tempfile
-import threading
 import unittest
-from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 from unittest import mock
-from urllib.parse import parse_qs, unquote, urlsplit
 
 from danaco_diagnostic import kontenery
 from danaco_diagnostic import kontenery_akcje as ka
@@ -19,121 +15,12 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import ustawienia_probne
 from .pomoce_zarzadzania import PodstawaZarzadzania
+from .pomoce.atrapy import FalszywyDocker
 
 
 def ramka(rodzaj: int, tekst: str) -> bytes:
     dane = tekst.encode()
     return bytes([rodzaj, 0, 0, 0]) + struct.pack(">I", len(dane)) + dane
-
-
-class FalszywyDocker:
-    """Serwer HTTP na gnieździe uniksowym, który odpowiada jak demon Dockera na kilka potrzebnych punktów API."""
-
-    def __init__(self, katalog: Path) -> None:
-        self.sciezka = str(katalog / "docker.sock")
-        self.kontenery: dict[str, dict[str, Any]] = {}
-        self.zadania: list[tuple[str, str]] = []
-        self.kod_zmiany = 204
-        self.zostaw_po_usunieciu = False
-        self.autousuwanie = False
-        self.dziennik: dict[str, bytes] = {}
-        falszywy = self
-
-        class Obsluga(BaseHTTPRequestHandler):
-            def log_message(self, *_: Any) -> None:
-                return
-
-            def odpowiedz(self, status: int, tresc: bytes = b"") -> None:
-                self.send_response(status)
-                self.send_header("Content-Length", str(len(tresc)))
-                self.end_headers()
-                self.wfile.write(tresc)
-
-            def _rozbierz(self) -> tuple[str, list[str], dict[str, list[str]]]:
-                adres = urlsplit(self.path)
-                return adres.path, [unquote(c) for c in adres.path.strip("/").split("/")], parse_qs(adres.query)
-
-            def do_GET(self) -> None:
-                falszywy.zadania.append(("GET", self.path))
-                sciezka, czesci, zapytanie = self._rozbierz()
-                if sciezka == "/containers/json" and "filters" not in zapytanie:
-                    return self.odpowiedz(200, json.dumps([{"Id": k["Id"], "Names": ["/" + n]} for n, k in falszywy.kontenery.items()]).encode())
-                if sciezka == "/containers/json":
-                    filtry = json.loads(zapytanie["filters"][0])
-                    projekt = filtry["label"][0].split("=", 1)[1]
-                    wynik = [{"Names": ["/" + n]} for n, k in falszywy.kontenery.items() if k["Config"]["Labels"].get("com.docker.compose.project") == projekt and k["State"]["Running"]]
-                    return self.odpowiedz(200, json.dumps(wynik).encode())
-                nazwa = falszywy.rozwiaz(czesci[1])
-                if nazwa is None:
-                    return self.odpowiedz(404, b'{"message":"No such container"}')
-                if czesci[2] == "json":
-                    return self.odpowiedz(200, json.dumps(falszywy.kontenery[nazwa]).encode())
-                return self.odpowiedz(200, falszywy.dziennik.get(nazwa, b""))
-
-            def do_POST(self) -> None:
-                falszywy.zadania.append(("POST", self.path))
-                _, czesci, _ = self._rozbierz()
-                nazwa, polecenie = falszywy.rozwiaz(czesci[1]), czesci[2]
-                if nazwa is None:
-                    return self.odpowiedz(404, b"{}")
-                if falszywy.kod_zmiany != 204:
-                    return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
-                stan = falszywy.kontenery[nazwa]["State"]
-                if polecenie == "stop":
-                    stan.update({"Running": False, "Status": "exited", "Paused": False})
-                    if falszywy.autousuwanie:
-                        del falszywy.kontenery[nazwa]
-                elif polecenie == "pause":
-                    stan.update({"Paused": True, "Status": "paused"})
-                elif polecenie == "unpause":
-                    stan.update({"Paused": False, "Status": "running"})
-                else:
-                    stan.update({"Running": True, "Status": "running"})
-                    stan["StartedAt"] = f"2026-10-07T12:00:{len(falszywy.zadania):02d}Z"
-                self.odpowiedz(204)
-
-            def do_DELETE(self) -> None:
-                falszywy.zadania.append(("DELETE", self.path))
-                _, czesci, zapytanie = self._rozbierz()
-                nazwa = falszywy.rozwiaz(czesci[1])
-                if nazwa is None:
-                    return self.odpowiedz(404, b"{}")
-                if falszywy.kod_zmiany != 204:
-                    return self.odpowiedz(falszywy.kod_zmiany, json.dumps({"message": "driver failed: password=sekret123"}).encode())
-                if falszywy.kontenery[nazwa]["State"]["Running"] and zapytanie.get("force") != ["1"]:
-                    return self.odpowiedz(409, b'{"message":"You cannot remove a running container"}')
-                if falszywy.zostaw_po_usunieciu:
-                    return self.odpowiedz(204)
-                del falszywy.kontenery[nazwa]
-                self.odpowiedz(204)
-
-        class Serwer(socketserver.ThreadingUnixStreamServer):
-            daemon_threads = True
-
-        self.serwer = Serwer(self.sciezka, Obsluga)
-        self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
-        self.watek.start()
-
-    def rozwiaz(self, odwolanie: str) -> str | None:
-        """Jak Docker: nazwa, pełny identyfikator albo jednoznaczny prefiks identyfikatora."""
-        if odwolanie in self.kontenery:
-            return odwolanie
-        trafione = [n for n, k in self.kontenery.items() if k["Id"].startswith(odwolanie)]
-        return trafione[0] if len(trafione) == 1 else None
-
-    def zatrzymaj(self) -> None:
-        self.serwer.shutdown()
-        self.serwer.server_close()
-
-    def dodaj(self, nazwa: str, dziala: bool = True, projekt: str | None = None, **pola: Any) -> None:
-        etykiety = {"com.docker.compose.project": projekt} if projekt else {}
-        self.kontenery[nazwa] = {
-            "Id": hashlib.sha256(nazwa.encode()).hexdigest(), "Name": "/" + nazwa,
-            "State": {"Running": dziala, "Paused": pola.get("status") == "paused", "StartedAt": "2026-10-07T10:00:00Z", "Status": pola.get("status", "running" if dziala else "exited"), **({"ExitCode": pola["kod_wyjscia"]} if "kod_wyjscia" in pola else {})},
-            "Config": {"Image": "obraz:1", "Labels": etykiety, "Tty": pola.get("tty", False)}, "Mounts": pola.get("montowania", []),
-            "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
-            "NetworkSettings": {"Ports": {"80/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}], "443/tcp": None}},
-        }
 
 
 class PodstawaKontenerow(PodstawaZarzadzania):

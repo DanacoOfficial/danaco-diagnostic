@@ -12,48 +12,11 @@ from danaco_diagnostic.domeny.pliki import kosz_operacje
 from danaco_diagnostic.eksplorator import BladPliku, ZasadyKosza
 from danaco_diagnostic.wspolne import sciezki
 
-from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .podstawa import ustawienia_probne
+from .pomoce.atrapy import ZNACZNIK, PodstawaKosza, nazwa_wpisu
 
-ZNACZNIK = "2026-10-07T05-39-29-1064238-22578"
 kosz_wpisy_uruchom = kosz_wpisy._uruchom
 usun_trwale = eksplorator.usun_trwale
-
-
-def nazwa_wpisu(nazwa: str, znacznik: str = ZNACZNIK) -> str:
-    return f"{znacznik}_{nazwa}"
-
-
-class PodstawaKosza(PrzypadekZKatalogiem):
-    def setUp(self) -> None:
-        super().setUp()
-        self.kosz = self.katalog / "kosz"
-        self.zrodlo = self.katalog / "zrodlo"
-        self.kosz.mkdir()
-        self.zrodlo.mkdir()
-        self.nakladka = self.katalog / "rm-kosz"
-        self.nakladka.write_text(
-            f'#!/bin/sh\n[ "$1" = -r ] && [ "$2" = -- ] || exit 9\nmv -- "$3" "{self.kosz}/2026-10-07T11-00-00-$$-1_$(basename "$3")"\n', encoding="utf-8")
-        self.nakladka.chmod(0o755)
-        self.zasady = ZasadyKosza(self.nakladka)
-        for zalozenie in (mock.patch.object(kosz_wpisy, "_montowania_dyskow", return_value=[]),
-                          mock.patch.object(kosz_wpisy, "nastepne_czyszczenie", return_value=1791409500),
-                          mock.patch.object(kosz_wpisy, "_wiek_wpisu_s", return_value=86400)):
-            zalozenie.start()
-            self.addCleanup(zalozenie.stop)
-
-    def wpis(self, katalog_zrodlowy: Path, nazwa: str, tresc: str | None = "x", znacznik: str = ZNACZNIK) -> Path:
-        """Wpis w koszu odwzorowujący `katalog_zrodlowy` (plik z treścią albo katalog, gdy `tresc` to None)."""
-        miejsce = self.kosz / str(katalog_zrodlowy).lstrip("/")
-        miejsce.mkdir(parents=True, exist_ok=True)
-        sciezka = miejsce / nazwa_wpisu(nazwa, znacznik)
-        if tresc is None:
-            sciezka.mkdir()
-        else:
-            sciezka.write_text(tresc, encoding="utf-8")
-        return sciezka
-
-    def przywroc(self, *wpisy: Path, konflikt: str = "zapytaj") -> list[dict]:
-        return kosz_wpisy.przywroc({"wpisy": [str(w) for w in wpisy], "konflikt": konflikt}, self.kosz, self.zasady)["wyniki"]
 
 
 class TestRozbieraniaNazw(PodstawaKosza):

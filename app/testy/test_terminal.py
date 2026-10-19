@@ -14,7 +14,7 @@ from danaco_diagnostic.terminal import Terminale
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import FalszywyZegar, PrzypadekZKatalogiem, model_dostepow_probny, ustawienia_probne
-from .test_uwierzytelnianie import PodstawaUwierzytelniania, zaloguj
+from .pomoce.atrapy import PodstawaUwierzytelniania, zaloguj
 
 POWLOKA = ["/bin/sh"]
 

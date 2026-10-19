@@ -11,23 +11,9 @@ from danaco_diagnostic.acl_posix import Acl
 from danaco_diagnostic.eksplorator import BladPliku
 
 from .podstawa import PrzypadekZKatalogiem
+from .pomoce.atrapy import JA, MOJA_GRUPA, dozwolone_drzewo
 
-JA = pwd.getpwuid(os.getuid()).pw_name
-MOJA_GRUPA = grp.getgrgid(os.getgid()).gr_name
 ZASADY = u.Zasady()
-
-
-def dozwolone_drzewo(prefiks: str):
-    """Katalog próbny uchodzi za drzewo /srv (reguły ukrytych wpisów, kluczy SSH itd. dalej działają); reszta ścieżek jest oceniana prawdziwymi zasadami."""
-    oryginal = u.ostrzezenie_skladnikow
-    przedrostek = [c for c in prefiks.split("/") if c]
-
-    def ocena(czesci: list[str]) -> str | None:
-        if czesci[:len(przedrostek)] == przedrostek and len(czesci) > len(przedrostek):
-            return oryginal(["srv", *czesci[len(przedrostek):]])
-        return oryginal(czesci)
-
-    return mock.patch.object(u, "ostrzezenie_skladnikow", ocena)
 
 
 class TestPolityki(PrzypadekZKatalogiem):

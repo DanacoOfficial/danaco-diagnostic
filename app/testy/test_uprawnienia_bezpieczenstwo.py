@@ -12,7 +12,7 @@ from danaco_diagnostic.podglady_uprawnien import WAZNOSC_S, PodgladyUprawnien
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .test_uprawnienia import JA, MOJA_GRUPA, dozwolone_drzewo
+from .pomoce.atrapy import JA, MOJA_GRUPA, dozwolone_drzewo
 
 
 class PodstawaDrzewa(PrzypadekZKatalogiem):

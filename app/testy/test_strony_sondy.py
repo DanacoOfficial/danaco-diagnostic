@@ -19,6 +19,7 @@ from danaco_diagnostic.strony_sondy import WynikSondy
 from danaco_diagnostic.ustawienia import Strony
 
 from .podstawa import PrzypadekZKatalogiem
+from .pomoce.atrapy import FalszywyResolwer
 
 HOST = "strona.test"
 
@@ -41,17 +42,6 @@ def certyfikat(nazwa: str, dni: float) -> tuple[bytes, bytes]:
         certyfikat_x509.public_bytes(serialization.Encoding.PEM),
         klucz.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()),
     )
-
-
-class FalszywyResolwer:
-    def __init__(self, a: list[str] | None = None, blad: bool = False) -> None:
-        self.a, self.blad = ["127.0.0.1"] if a is None else a, blad
-
-    def rozwiaz(self, nazwa: str, typ: str) -> list:
-        if self.blad:
-            from danaco_diagnostic.dns_publiczny import BladDns
-            raise BladDns("brak odpowiedzi")
-        return list(self.a) if typ == "A" else []
 
 
 class PrzypadekZSerwerami(PrzypadekZKatalogiem):

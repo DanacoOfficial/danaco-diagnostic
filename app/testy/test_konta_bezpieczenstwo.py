@@ -16,7 +16,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
 
 from .podstawa import ustawienia_probne
-from .test_konta_serwera import PodstawaKont, zapisz
+from .pomoce.atrapy import PodstawaKont, zapisz
 
 HASLO = "Nowe-Haslo-Testowe-77"
 PASSWD_DODATKOWE = "danaco-agent:x:1002:1002::/home/danaco-agent:/bin/bash\ndanaco-diagnostic:x:1050:1050::/home/danaco-diagnostic:/bin/bash\ndanaco-nexus-agent:x:1060:1060::/nonexistent:/usr/sbin/nologin\n"

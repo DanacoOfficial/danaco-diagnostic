@@ -1,11 +1,10 @@
-import json
 import socket
-import threading
 import unittest
 
 from danaco_diagnostic import kontenery
 
 from .podstawa import PrzypadekZKatalogiem
+from .pomoce.atrapy import FalszywyDocker
 
 ID = {n: f"{n:x}" * 64 for n in range(1, 7)}
 LISTA = [
@@ -26,42 +25,6 @@ SZCZEGOLY = {
 }
 
 
-class FalszywyDocker:
-    def __init__(self, sciezka: str) -> None:
-        self.gniazdo = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.gniazdo.bind(sciezka)
-        self.gniazdo.listen(8)
-        self.watek = threading.Thread(target=self._obsluguj, daemon=True)
-        self.watek.start()
-
-    def _obsluguj(self) -> None:
-        while True:
-            try:
-                polaczenie, _ = self.gniazdo.accept()
-            except OSError:
-                return
-            with polaczenie:
-                zadanie = polaczenie.makefile("rb")
-                while True:
-                    wiersz = zadanie.readline()
-                    if not wiersz:
-                        break
-                    sciezka = wiersz.split()[1].decode()
-                    while zadanie.readline().strip():
-                        pass
-                    if sciezka.startswith("/containers/json"):
-                        tresc, kod = LISTA, 200
-                    elif sciezka.endswith("/json") and sciezka.split("/")[2] in SZCZEGOLY:
-                        tresc, kod = SZCZEGOLY[sciezka.split("/")[2]], 200
-                    else:
-                        tresc, kod = {"message": "brak"}, 404
-                    surowe = json.dumps(tresc).encode()
-                    polaczenie.sendall(f"HTTP/1.1 {kod} X\r\nContent-Type: application/json\r\nContent-Length: {len(surowe)}\r\n\r\n".encode() + surowe)
-
-    def zamknij(self) -> None:
-        self.gniazdo.close()
-
-
 class TestKontenerow(PrzypadekZKatalogiem):
     def test_zatrzymany_kontener_nie_ma_wyniku_kontroli(self) -> None:
         wpis = {"Id": "abc123def456789", "Names": ["/nexus-valkey-1"], "State": "exited"}
@@ -71,7 +34,7 @@ class TestKontenerow(PrzypadekZKatalogiem):
 
     def test_lista_stany_i_nazwy(self) -> None:
         sciezka = str(self.katalog / "docker.sock")
-        docker = FalszywyDocker(sciezka)
+        docker = FalszywyDocker(sciezka, LISTA, SZCZEGOLY)
         self.addCleanup(docker.zamknij)
         k = self.kontekst()
         sekcja = kontenery.zbierz(k, sciezka)
@@ -93,7 +56,7 @@ class TestKontenerow(PrzypadekZKatalogiem):
 
     def test_pamiec_z_grup_procesow(self) -> None:
         sciezka = str(self.katalog / "docker.sock")
-        docker = FalszywyDocker(sciezka)
+        docker = FalszywyDocker(sciezka, LISTA, SZCZEGOLY)
         self.addCleanup(docker.zamknij)
         k = self.kontekst()
         sekcja = kontenery.zbierz(k, sciezka)

@@ -5,7 +5,7 @@ import shutil
 
 from danaco_diagnostic import config_nakladka
 
-from .test_config_zapis import SCIEZKA_MIEJSCA, PodstawaZapisu
+from .pomoce.atrapy import SCIEZKA_MIEJSCA, PodstawaZapisu
 
 
 class TestZapisuKandydata(PodstawaZapisu):

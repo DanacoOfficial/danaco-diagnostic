@@ -10,7 +10,7 @@ from danaco_diagnostic.eksplorator import BladPliku
 from danaco_diagnostic.punkty_kopii import BEZCZYNNOSC_S, Miejsca
 
 from .podstawa import ustawienia_probne
-from .test_kopiowanie import PodstawaKopiowania
+from .pomoce.atrapy import PodstawaKopiowania
 
 ID_PUNKTU = "f90b2d6b-9679-4a79-938e-2e8b3bc149fc"
 ID_INNEGO = "a1b2c3d4-9679-4a79-938e-2e8b3bc149fc"
