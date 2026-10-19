@@ -53,6 +53,10 @@ class Kontekst:
     potomne: dict[int, int] = field(default_factory=dict)
     sasiedzi: dict[str, Any] = field(default_factory=dict)
     sekcja_stron: Callable[[], dict[str, Any]] | None = None
+    # Sekcja stanu `danaco_config` (miejsca Code CLI: zgodność z konfiguracją, wersje, uruchomienia). Rdzeń i zbieracze nie znają domeny
+    # konfiguracji Code CLI, więc dostawcę ustawia kompozycja usługi (`usluga/`), tak jak `sekcja_stron`; do czasu wstrzyknięcia zbieracz
+    # sięga do raportu tej domeny sam (`zbieracze._konfiguracja_code_cli`).
+    sekcja_konfiguracji_code_cli: Callable[[], dict[str, Any]] | None = None
     czy_sesja_aktywna: Callable[[Any], bool] = sesja_uznana_za_aktywna
     zapisuje_historie_alarmow: bool = True
     # Wołane po każdym zakończonym poleceniu i po każdej sekcji próbki: usługa wie dzięki temu, że wolne zbieranie nadal postępuje (watchdog systemd
