@@ -21,7 +21,9 @@ from ..domeny.konfiguracja_code_cli.hooki import akcje as akcje_hookow
 from ..domeny.konfiguracja_code_cli.uruchomienia import wersje as wersje_code_cli
 from ..domeny.konta_modelu import akcje as akcje_kont_modelu
 from ..domeny.wydania import akcje as akcje_wydan
-from ..domeny.zarzadzanie import dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, sesje_code_cli, witryny_caddy, zapora
+from ..domeny.zarzadzanie import (
+    procesy_akcje, dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, sesje_code_cli, witryny_caddy, zapora,
+)
 from ..domeny.zlecenia import akcje as akcje_zlecen
 from ..rdzen.kontekst import Kontekst
 from ..rdzen.opis_akcji import OpisAkcji
@@ -43,7 +45,7 @@ class ModulAkcji(Protocol):
 
 # Kolejność modułów wyznacza kolejność nazw w `AKCJE`.
 REJESTR: tuple[ModulAkcji, ...] = (
-    konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
+    procesy_akcje, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
     konta_bezpieczenstwo, akcje_konfiguracji, wersje_code_cli, akcje_wydan, akcje_zlecen, akcje_hookow, akcje_kont_modelu, synchronizacja, akcje_dostepow,
 )
 # Akcja, którą wykonuje sama `Akcje` (serwer do serwera po zmianie kosza na sąsiedzie), więc nie ma modułu w rejestrze.

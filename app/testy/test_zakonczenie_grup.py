@@ -7,7 +7,8 @@ from typing import Any
 from pathlib import Path
 from unittest import mock
 
-from danaco_diagnostic.akcje import wykonanie as modul_akcji
+from danaco_diagnostic import akcje as modul_akcji
+from danaco_diagnostic.domeny.zarzadzanie import procesy_akcje
 from danaco_diagnostic import porzadek, sesje, zakonczenie_grup
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -252,7 +253,7 @@ class TestZakonczeniaPozostalosci(PodstawaPozostalosci):
 
 class TestCeluIOdczytu(PodstawaAkcji):
     def test_cel_pozostalosci_przyjmuje_tylko_grupe_albo_wszystkie(self) -> None:
-        sprawdz = modul_akcji._cel_pozostalosci
+        sprawdz = procesy_akcje._cel_pozostalosci
         self.assertEqual(sprawdz({"wszystkie": True}), {"wszystkie": True})
         self.assertEqual(sprawdz({"grupa": "przegladarka:1:2"}), {"grupa": "przegladarka:1:2"})
         for zly in ({}, None, {"wszystkie": False}, {"grupa": "../x"}, {"grupa": ""}, {"grupa": "a b"}, {"grupa": "a", "wszystkie": True}, {"grupa": 5}, {"grupa": "x" * 200}, "grupa"):

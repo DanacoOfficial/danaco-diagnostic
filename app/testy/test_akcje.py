@@ -12,7 +12,7 @@ from unittest import mock
 from danaco_diagnostic import akcje as modul_pakietu
 from danaco_diagnostic import maszyny
 from danaco_diagnostic.akcje import Akcje, cele, zdalnie
-from danaco_diagnostic.akcje import wykonanie as modul_akcji
+from danaco_diagnostic.domeny.zarzadzanie import procesy_akcje
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
 from danaco_diagnostic.opis_akcji import OpisAkcji
@@ -151,7 +151,7 @@ class TestProcesow(PodstawaAkcji):
     def test_proces_ignorujacy_term_dostaje_kill(self) -> None:
         dziecko, cel = self.uruchom("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('gotowy', flush=True); time.sleep(300)")
         przygotowanie = self.przygotuj("zakoncz-proces", cel)
-        with mock.patch("danaco_diagnostic.akcje.wykonanie.CZAS_PROSBY_O_KONIEC_S", 0.4):
+        with mock.patch("danaco_diagnostic.domeny.zarzadzanie.procesy_akcje.CZAS_PROSBY_O_KONIEC_S", 0.4):
             wynik = self.wykonaj(przygotowanie["token"])
         self.assertRegex(wynik["komunikat"], r"zakończony siłą \(po [\d,]+ s\)\.$")
         self.assertEqual(wynik["szczegoly"]["sygnal"], "SIGKILL")
@@ -196,7 +196,7 @@ class TestProcesow(PodstawaAkcji):
 
     def test_wlasna_usluga_ma_okno_z_opisem_skutku_a_sygnal_idzie_po_chwili(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
-        with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=dziecko.pid), mock.patch("danaco_diagnostic.akcje.wykonanie.OPOZNIENIE_WLASNEGO_KONCA_S", 0.2):
+        with mock.patch("danaco_diagnostic.procesy.os.getpid", return_value=dziecko.pid), mock.patch("danaco_diagnostic.domeny.zarzadzanie.procesy_akcje.OPOZNIENIE_WLASNEGO_KONCA_S", 0.2):
             przygotowanie = self.przygotuj("zakoncz-proces", cel)
             self.assertEqual(przygotowanie["ryzyko"], "wysokie")
             self.assertIn("Strona diagnostyki tego serwera przestanie działać", przygotowanie["krytyczne"])
@@ -227,7 +227,7 @@ class TestProcesow(PodstawaAkcji):
     def test_opis_ryzyka_mowi_dlaczego_takie_ryzyko(self) -> None:
         dziecko, cel = self.uruchom("import time; print('gotowy', flush=True); time.sleep(300)")
         zwykly = self.przygotuj("zakoncz-proces", cel)
-        self.assertEqual(zwykly["ryzyko_opis"], f"Średnie ryzyko — {modul_akcji.RYZYKO_ZWYKLEGO_PROCESU}")
+        self.assertEqual(zwykly["ryzyko_opis"], f"Średnie ryzyko — {procesy_akcje.RYZYKO_ZWYKLEGO_PROCESU}")
 
         def sierota(k, tabela, po_pid) -> None:
             for p in tabela:
@@ -237,7 +237,7 @@ class TestProcesow(PodstawaAkcji):
         with mock.patch("danaco_diagnostic.procesy.klasyfikuj_podstawowo", side_effect=sierota):
             osierocony = self.przygotuj("zakoncz-proces", cel)
         self.assertEqual(osierocony["ryzyko"], "niskie")
-        self.assertEqual(osierocony["ryzyko_opis"], f"Niskie ryzyko — {modul_akcji.POWODY_RYZYKA_PROCESU['sierota']}")
+        self.assertEqual(osierocony["ryzyko_opis"], f"Niskie ryzyko — {procesy_akcje.POWODY_RYZYKA_PROCESU['sierota']}")
 
 
 class TestUslug(PodstawaAkcji):

@@ -5,12 +5,9 @@ zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na innym serwerze
 sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebie na żywych danych.
 """
 
-import contextlib
 import json
 import os
 import re
-import select
-import signal
 import sys
 import threading
 import time
@@ -19,75 +16,43 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import akcje_zadan, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, uslugi, zakonczenie_grup, zarzadzanie_uslugami
+from .. import akcje_zadan, aktualizacje, kontenery, kosz, maszyny, polaczenia, procesy, sesje, system, uslugi, zarzadzanie_uslugami
 from ..dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from ..dziennik import Dziennik
 from ..kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
-from ..procesy import Proces
 from ..sasiedzi import Sasiedzi
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from ..domeny.zarzadzanie import procesy_akcje
 from . import rejestr, zdalnie
 from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, cel_pusty, dane_zadania, do_dziennika, opis_z_pol, zle_zadanie
 
 RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
-    "zakoncz-proces", "zakoncz-pozostalosci", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
-    "sprawdz-dostep", "porzadek-procesow", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
+    *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
+    "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
     "dodaj-klucz-ssh", polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *rejestr.MODULY, "uruchom-maszyne", "odswiez-stan-kosza",
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, "uruchom-maszyne", *rejestr.AKCJE,
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
-AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", polaczenia.AKCJA_TESTU)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY)
+AKCJE_ODCZYTU = ("sprawdz-dostep", polaczenia.AKCJA_TESTU, *rejestr.AKCJE_ODCZYTU)
+AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", polaczenia.AKCJA_NAPRAWY, *rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
 OPOZNIENIE_RESTARTU_S = 15
-CZAS_PROSBY_O_KONIEC_S = 10.0
-CZAS_ZAKONCZENIA_SILA_S = 5.0
-OPOZNIENIE_WLASNEGO_KONCA_S = 2.0
 SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
 ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
 WZOR_STREFY = maszyny.WZOR_STREFY
-POWODY_RYZYKA_PROCESU = {
-    "sierota": "proces został po zakończonej sesji albo usuniętym katalogu i nikt na niego nie czeka.",
-    "zapomniany": "proces od wielu godzin prawie nic nie robi i wygląda na pozostałość po próbach.",
-    "zatrzymany": "proces jest wstrzymany i teraz nic nie robi.",
-    "wiszacy": "proces czeka na dysk lub urządzenie i może nie dać się zakończyć, dopóki to oczekiwanie trwa.",
-}
-RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
 MAKS_DLUGOSC_KLUCZA = 4096
-# Największy numer procesu w Linuksie (górna granica `pid_max`, 2^22).
-MAKS_PID = 4194304
 
 
 def _dziennik() -> Dziennik:
     """Dziennik akcji z pakietu `akcje` przy każdym wpisie: testy i narzędzia podmieniają `danaco_diagnostic.akcje.dziennik`, więc moduł
     czyta go tam, a nie ze swojej zmiennej (podmiana nazwy w pakiecie nie zmienia wiązania w tym module)."""
     return sys.modules[__package__].dziennik
-
-
-def _cel_proces(cel: Any) -> dict[str, Any]:
-    if not isinstance(cel, dict) or set(cel) != {"pid", "start"}:
-        raise zle_zadanie("Proces trzeba wskazać numerem (pid) i czasem startu (start).")
-    pid, start = cel["pid"], cel["start"]
-    if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= MAKS_PID:
-        raise zle_zadanie("Numer procesu jest niepoprawny.")
-    if not isinstance(start, str) or not (start.isascii() and start.isdigit()) or len(start) > 20:
-        raise zle_zadanie("Czas startu procesu jest niepoprawny.")
-    return {"pid": pid, "start": start}
-
-
-def _cel_pozostalosci(cel: Any) -> dict[str, Any]:
-    if isinstance(cel, dict) and cel == {"wszystkie": True}:
-        return {"wszystkie": True}
-    grupa = cel.get("grupa") if isinstance(cel, dict) and set(cel) == {"grupa"} else None
-    if not isinstance(grupa, str) or not re.fullmatch(r"[A-Za-z0-9_.:@-]{1,160}", grupa):
-        raise zle_zadanie("Pozostałości trzeba wskazać identyfikatorem grupy (grupa) albo wszystkie naraz (wszystkie: true).")
-    return {"grupa": grupa}
 
 
 def _cel_usluga(cel: Any) -> dict[str, Any]:
@@ -149,9 +114,6 @@ def _cel_polaczenia(cel: Any) -> dict[str, Any]:
 
 
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
-    "zakoncz-proces": _cel_proces,
-    "zakoncz-pozostalosci": _cel_pozostalosci,
-    "porzadek-procesow": cel_pusty,
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
     "zwolnij-pamiec-podreczna": cel_pusty,
     "zatrzymaj-maszyne": _cel_maszyna,
@@ -484,8 +446,6 @@ class Akcje:
 
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
-            "zakoncz-proces": self._przygotuj_proces,
-            "zakoncz-pozostalosci": self._przygotuj_pozostalosci,
             **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
             "zatrzymaj-maszyne": self._przygotuj_maszyne,
@@ -511,9 +471,6 @@ class Akcje:
 
     def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wykonanie = {
-            "zakoncz-proces": self._zakoncz_proces,
-            "zakoncz-pozostalosci": self._zakoncz_pozostalosci,
-            "porzadek-procesow": lambda _: {"komunikat": "Odczytano porządek procesów.", "szczegoly": self.porzadek_procesow()},
             **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
             "zatrzymaj-maszyne": self._zatrzymaj_maszyne,
@@ -546,144 +503,16 @@ class Akcje:
 
     # --- zakończenie procesu -------------------------------------------------------------------
 
-    def _znajdz_proces(self, k: Kontekst, pid: int, start: str) -> tuple[Proces, procesy.Ocena, dict[int, Proces]]:
-        # Lista procesów na stronie jest migawką sprzed kilkudziesięciu sekund (a gdy zbieranie stanu zwalnia, nawet sprzed kilku minut), więc
-        # krótki proces (budowa, wyszukiwanie) często kończy się sam, zanim właściciel kliknie. Tożsamość sprawdza świeży odczyt jednego numeru,
-        # a nie wiek stanu: brak procesu i numer przejęty przez inny program to dwie różne, jawne odpowiedzi, a nie błąd naprawy.
-        procesy.sprawdz_tozsamosc(k, pid, start)
-        tabela = procesy.odczytaj_tabele(k, z_pamiecia=False)
-        po_pid = {p.pid: p for p in tabela}
-        proces = po_pid.get(pid)
-        if proces is None or proces.start != start:
-            procesy.sprawdz_tozsamosc(k, pid, start)
-            raise BladAkcji("proces-zakonczony", f"Proces {pid} już nie istnieje: zakończył się sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.")
-        procesy.klasyfikuj_podstawowo(k, tabela, po_pid)
-        procesy.zastosuj_ostatnie_powody(k, tabela)
-        ocena = procesy.ocen_zakonczenie(k, proces, po_pid)
-        if not ocena.dozwolone:
-            raise BladAkcji("cel-niedozwolony", ocena.niemozliwe or "Tego procesu nie da się zakończyć.")
-        return proces, ocena, po_pid
-
-    def _przygotuj_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst(z_kontenerami=True)
-        proces, ocena, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
-        z_pamiecia = procesy.odczytaj_proces(k, proces.pid, procesy.czas_rozruchu_s(k), {}, True)
-        pamiec = bajty_tekst(z_pamiecia.pss_b) if z_pamiecia is not None else "nieznana"
-        ostrzezenia = [krytyczne.ostrzezenie(ocena.skutek)] if ocena.skutek and ocena.krytycznosc else ([ocena.skutek] if ocena.skutek else [])
-        ostrzezenia.append(
-            "Proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą "
-            "i nie zdąży zapisać swoich danych."
-        )
-        if ocena.krytycznosc == "diagnostyka":
-            ostrzezenia.append("Sygnał zostanie wysłany po chwili, żeby strona zdążyła pokazać wynik. Potem przestanie odpowiadać.")
-        jednostka = procesy.jednostka_cgroup(proces.cgroup)
-        if jednostka:
-            odwracalnosc = (
-                f"Zakończonego procesu nie da się wznowić. System uruchomi usługę {jednostka} ponownie sam tylko wtedy, gdy ma to ustawione."
-            )
-        elif "sierota" in proces.powody:
-            odwracalnosc = "Zakończonego procesu nie da się wznowić, ale ten proces został po zakończonej sesji albo usuniętym katalogu — nikt na niego nie czeka."
-        else:
-            odwracalnosc = "Zakończonego procesu nie da się wznowić. Jeśli ten program jest potrzebny, trzeba go uruchomić od nowa."
-        szczegoly = [
-            ("Polecenie", proces.polecenie), ("Użytkownik", proces.uzytkownik), ("Działa od", czas_trwania(k.teraz_unix() - proces.start_s)),
-            ("Pamięć", pamiec), ("Należy do", proces.nazwa_grupy),
-        ]
-        if proces.powody:
-            szczegoly.insert(0, ("Dlaczego jest na liście", next(iter(proces.powody.values()))))
-        powod_ryzyka = ocena.skutek or next(
-            (POWODY_RYZYKA_PROCESU[powod] for powod in proces.powody if powod in POWODY_RYZYKA_PROCESU), RYZYKO_ZWYKLEGO_PROCESU,
-        )
-        return opis_z_pol(
-            f"Zakończyć proces {proces.nazwa} (PID {proces.pid}) na serwerze {self.ustawienia.serwer}?",
-            ostrzezenia, ocena.ryzyko, powod_ryzyka, "nie", odwracalnosc, szczegoly,
-            krytyczne=ocena.skutek if ocena.krytycznosc else None,
-        )
-
-    def _zakoncz_proces(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst(z_kontenerami=True)
-        # Numer, uchwyt i numer jeszcze raz: uchwyt wskazuje proces, który miał ten numer w chwili otwarcia, a dwa zgodne odczyty czasu startu
-        # wokół otwarcia dowodzą, że to był proces z listy, a nie jego następca (sygnał idzie wyłącznie przez uchwyt).
-        procesy.sprawdz_tozsamosc(k, cel["pid"], cel["start"])
-        try:
-            uchwyt = os.pidfd_open(cel["pid"])
-        except OSError as blad:
-            raise BladAkcji("proces-zakonczony", f"Proces {cel['pid']} już nie istnieje: zakończył się sam, więc nie trzeba go kończyć. Lista procesów odświeży się teraz.") from blad
-        zamknij = True
-        try:
-            procesy.sprawdz_tozsamosc(k, cel["pid"], cel["start"])
-            proces, ocena, _ = self._znajdz_proces(k, cel["pid"], cel["start"])
-            if ocena.krytycznosc == "diagnostyka":
-                # Sygnał zabiłby usługę, zanim wyśle odpowiedź i wpis do dziennika napraw, więc idzie po chwili z osobnego wątku.
-                zamknij = False
-                threading.Timer(OPOZNIENIE_WLASNEGO_KONCA_S, self._wyslij_opoznione, args=(uchwyt, proces)).start()
-                return {
-                    "komunikat": (
-                        f"Proces {proces.nazwa} (PID {proces.pid}) dostanie sygnał zakończenia za chwilę. "
-                        "Strona diagnostyki tego serwera przestanie działać do ponownego uruchomienia usługi."
-                    ),
-                    "szczegoly": {"sygnal": None, "czas_s": 0.0},
-                }
-            return _wyslij_sygnaly(uchwyt, proces)
-        finally:
-            if zamknij:
-                os.close(uchwyt)
-
-    @staticmethod
-    def _wyslij_opoznione(uchwyt: int, proces: Proces) -> None:
-        try:
-            _wyslij_sygnaly(uchwyt, proces)
-        except BladAkcji:
-            pass
-        finally:
-            with contextlib.suppress(OSError):
-                os.close(uchwyt)
-
     # --- pozostałości po sesjach ---------------------------------------------------------------
-
-    def porzadek_procesow(self) -> dict[str, Any]:
-        """Grupy procesów z powiązaniem z sesjami na tym serwerze (ostatnia próbka usługi albo świeże obliczenie)."""
-        return porzadek.szczegoly(self._kontekst())
 
     def porzadek_serwera(self, serwer: str) -> dict[str, Any]:
         """Odczyt porządku procesów wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw)."""
         if serwer == self.ustawienia.serwer:
             try:
-                return self.porzadek_procesow()
+                return procesy_akcje.porzadek_procesow(self._kontekst())
             except BladZrodla as blad:
                 raise BladAkcji("blad-wykonania", str(blad)) from blad
         return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "porzadek-procesow")
-
-    def _przygotuj_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst(z_kontenerami=True)
-        plan = zakonczenie_grup.zbuduj_plan(k, cel)
-        podglad = zakonczenie_grup.opis_podgladu(k, plan)
-        zakonczenie_grup.zapisz_plan(k, zakonczenie_grup.klucz_celu(cel), plan.klucze)
-        liczba = liczba_z_nazwa(len(plan.procesy), "proces", "procesy", "procesów")
-        ostrzezenia = [
-            "Każdy proces dostanie najpierw prośbę o zakończenie. Jeśli nie zareaguje w ciągu 10 sekund, zostanie zakończony siłą i nie zapisze swoich danych.",
-            "Przed wykonaniem strona jeszcze raz sprawdzi, że to nadal te same procesy (numer i czas startu) i że nadal są pozostałością. Procesów żywej sesji ani procesów krytycznych dla serwera nie obejmie: te kończy się osobno, przyciskiem przy procesie.",
-        ]
-        powod_ryzyka = "to procesy po zakończonej sesji (koniec udowodniony) i nikt na nie nie czeka."
-        nazwa_celu = plan.grupy[0]["nazwa"] if len(plan.grupy) == 1 else f"{len(plan.grupy)} grup"
-        return opis_z_pol(
-            f"Zakończyć {liczba} ({nazwa_celu}) na serwerze {self.ustawienia.serwer}?",
-            ostrzezenia, "niskie", powod_ryzyka, "nie",
-            "Zakończonych procesów nie da się wznowić. Jeśli któryś był jednak potrzebny, trzeba uruchomić go od nowa.",
-            podglad["szczegoly"],
-        )
-
-    def _zakoncz_pozostalosci(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst(z_kontenerami=True)
-        zapamietany = zakonczenie_grup.pobierz_plan(k, zakonczenie_grup.klucz_celu(cel))
-        if zapamietany is None:
-            raise BladAkcji("cel-zmienil-sie", "Podgląd pozostałości wygasł albo usługa została uruchomiona od nowa. Przygotuj zakończenie jeszcze raz.")
-        plan = zakonczenie_grup.zbuduj_plan(k, cel)
-        wspolne = [p for p in plan.procesy if (p.pid, p.start) in zapamietany]
-        if not wspolne:
-            raise BladAkcji("cel-zmienil-sie", "Procesy z podglądu już nie są pozostałością albo zniknęły. Odśwież stronę.")
-        wynik = zakonczenie_grup.zakoncz_zestaw(k, wspolne)
-        return zakonczenie_grup.opis_wyniku(wynik, plan, len(plan.procesy) - len(wspolne))
 
     # --- usługi systemd ------------------------------------------------------------------------
 
@@ -1147,34 +976,3 @@ def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[s
     return {"komunikat": f"{komunikat} ({liczba_z_nazwa(len(wiersze), 'zmiana', 'zmiany', 'zmian')}).", "wiersze": wiersze}
 
 
-def _sekundy(czas: float) -> str:
-    return f"{czas:g}".replace(".", ",") + " s"
-
-
-def _czekaj_na_koniec(uchwyt: int, czas_s: float) -> bool:
-    odpytywanie = select.poll()
-    odpytywanie.register(uchwyt, select.POLLIN)
-    return bool(odpytywanie.poll(czas_s * 1000))
-
-
-def _wyslij_sygnaly(uchwyt: int, proces: Proces) -> dict[str, Any]:
-    """SIGTERM, po 10 s SIGKILL; operacje idą przez pidfd, więc numer procesu nie może wskazać innego programu."""
-    nazwa = f"{proces.nazwa} (PID {proces.pid})"
-    poczatek = time.monotonic()
-    try:
-        signal.pidfd_send_signal(uchwyt, signal.SIGTERM)
-    except ProcessLookupError:
-        return {"komunikat": f"Proces {nazwa} zdążył zakończyć się sam.", "szczegoly": {"sygnal": None, "czas_s": 0.0}}
-    except PermissionError as blad:
-        raise BladAkcji("blad-wykonania", f"System nie pozwolił zakończyć procesu {nazwa}.") from blad
-    if _czekaj_na_koniec(uchwyt, CZAS_PROSBY_O_KONIEC_S):
-        czas = round(time.monotonic() - poczatek, 1)
-        return {"komunikat": f"Proces {nazwa} został zakończony po prośbie o zakończenie (po {_sekundy(czas)}).", "szczegoly": {"sygnal": "SIGTERM", "czas_s": czas}}
-    try:
-        signal.pidfd_send_signal(uchwyt, signal.SIGKILL)
-    except ProcessLookupError:
-        return {"komunikat": f"Proces {nazwa} zakończył się sam w ostatniej chwili.", "szczegoly": {"sygnal": "SIGTERM", "czas_s": CZAS_PROSBY_O_KONIEC_S}}
-    if _czekaj_na_koniec(uchwyt, CZAS_ZAKONCZENIA_SILA_S):
-        czas = round(time.monotonic() - poczatek, 1)
-        return {"komunikat": f"Proces {nazwa} nie reagował na prośbę, więc został zakończony siłą (po {_sekundy(czas)}).", "szczegoly": {"sygnal": "SIGKILL", "czas_s": czas}}
-    raise BladAkcji("blad-wykonania", f"Proces {nazwa} nie odpowiada nawet na zakończenie siłą (czeka na dysk lub urządzenie). Nie udało się go zakończyć.")
