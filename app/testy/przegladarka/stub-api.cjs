@@ -67,7 +67,7 @@ function noweStareKatalogi() {
   pliki["/danaco-nexus"] = ["danaco-projects"];
 }
 noweStareKatalogi();
-// Restore points kopii: zamontowany restore point to katalog w pamięci z jednym woluminem (md5) i odpowiednikami plików „żywego” serwera.
+// Punkty przywracania kopii: zamontowany punkt przywracania to katalog w pamięci z jednym woluminem (md5) i odpowiednikami plików „żywego” serwera.
 const KORZEN_KOPII = "/danaco-nexus/danaco-projects/danaco-diagnostic/environments/production/data/punkty-kopii/montaz";
 const PLIKI_KOPII = {
   "/etc/hosts": "127.0.0.1 localhost\n10.0.0.5 stary-host\n", "/etc/fstab": "UUID=abc / ext4 defaults 0 1\n", "/etc/caddy/Caddyfile": "import witryny/*\n", "/etc/obraz.bin": null,
@@ -1455,8 +1455,8 @@ http.createServer((zadanie, wynik) => {
         const punkt = punktKopii(cialo.id);
         const wykonaj = () => {
           if (scenariusz.kopie === "fuse") return odpowiedz(zadanie, wynik, 502, { ok: false, kod: "fuse-niezgodny", komunikat: "Agent Veeam nie zamontuje punktu: serwer ma bibliotekę FUSE w wersji 3.18, a agent oczekuje 3.16. Potrzebna jest zgodna biblioteka FUSE dla agenta Veeam; do tego czasu punktu nie da się przeglądać." });
-          if (!punkt) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma-punktu", komunikat: "Takiej wersji kopii (restore pointu) już nie ma. Odśwież listę." });
-          if (punkt.uszkodzony) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "punkt-uszkodzony", komunikat: "Ten restore point jest oznaczony jako uszkodzony, więc nie można go zamontować." });
+          if (!punkt) return odpowiedz(zadanie, wynik, 404, { ok: false, kod: "nie-ma-punktu", komunikat: "Takiego punktu przywracania już nie ma. Odśwież listę." });
+          if (punkt.uszkodzony) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "punkt-uszkodzony", komunikat: "Ten punkt przywracania jest oznaczony jako uszkodzony, więc nie można go zamontować." });
           if (zamontowanaKopia && zamontowanaKopia.id !== punkt.id) return odpowiedz(zadanie, wynik, 409, { ok: false, kod: "inny-punkt-zamontowany", komunikat: "Na tym serwerze jest już zamontowany inny punkt kopii. Odmontuj go, żeby zamontować ten." });
           if (!zamontowanaKopia) zamontujKopie(punkt);
           return odpowiedz(zadanie, wynik, 200, { ok: true, status: "zamontowano", czas_montowania_s: 0.2, zamontowany: widokZamontowanejKopii(), bezczynnosc_s: 900, katalog: KORZEN_KOPII });

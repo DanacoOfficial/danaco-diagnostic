@@ -12,9 +12,9 @@ function polaczenia(serwer, wszystkieDzialaja) {
   return [
     p("ssh:danaco-server", "Serwery", "SSH do serwera danaco-server", "danaco-official@danaco-server", "ok", "zalogowano kluczem", 136.4, null),
     p("siec:danaco-server", "Serwery", "Sieć prywatna do serwera danaco-server", "10.77.0.1", tunelOk ? "ok" : "blad", tunelOk ? "usługa odpowiada (10.77.0.1, wersja abc1234)" : "10.77.0.1: brak odpowiedzi w wyznaczonym czasie", 5003,
-      tunelOk ? null : { id: "tunel-restart", nazwa: "Restart tunelu", opis: "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z drugim serwerem.", ryzyko: "srednie" }),
+      tunelOk ? null : { id: "tunel-restart", nazwa: "Restart tunelu", opis: "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z pozostałymi serwerami Danaco.", ryzyko: "srednie" }),
     p("tunel", "Tunele", "Tunel danaco-vrack", "WireGuard", tunelOk ? "ok" : "blad", tunelOk ? "działa" : "brakuje połączenia z danaco-server", 1.1,
-      tunelOk ? null : { id: "tunel-restart", nazwa: "Restart tunelu", opis: "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z drugim serwerem.", ryzyko: "srednie" }),
+      tunelOk ? null : { id: "tunel-restart", nazwa: "Restart tunelu", opis: "Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z pozostałymi serwerami Danaco.", ryzyko: "srednie" }),
     p("komputer", "Tunele", "Komputer właściciela", "SSH w tunelu", "uwaga", "10.77.0.10:22 — brak odpowiedzi w wyznaczonym czasie", 3001, null, "Komputer sam nawiązuje połączenie: sprawdź, czy jest włączony i ma uruchomiony WireGuard."),
     p("sshd", "Usługi sieciowe", "Serwer SSH tego serwera", "port 22", "ok", "port odpowiada", 1.1, null),
     p("dns", "Usługi sieciowe", "Rozwiązywanie nazw", "github.com", "ok", "github.com → 1 adr.", 11.8, null),
@@ -139,7 +139,7 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     tokeny.add(token);
     odpowiedz(zadanie, wynik, 200, {
       ok: true, token, opis: "Naprawić 2 połączenia na serwerze " + cialo.serwer + "?", skutek: "",
-      ostrzezenia: ["Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z drugim serwerem.", "Po każdej naprawie połączenie jest sprawdzane ponownie; wynik i dziennik kroków pokażą się po wykonaniu."],
+      ostrzezenia: ["Uruchamia ponownie interfejs tunelu WireGuard na tym serwerze i czeka na uzgodnienie z pozostałymi serwerami Danaco.", "Po każdej naprawie połączenie jest sprawdzane ponownie; wynik i dziennik kroków pokażą się po wykonaniu."],
       ryzyko: "srednie", ryzyko_opis: "Średnie ryzyko — restart tunelu albo usługi przerywa na kilka sekund jej połączenia.", odwracalne: "",
       cofniecie: "Restartu nie trzeba cofać; na kilka sekund przerywa ruch w tunelu.", szczegoly: [{ etykieta: "Tunel danaco-vrack", wartosc: "brakuje połączenia z danaco-server → Uruchamia ponownie interfejs tunelu" }],
       wygasa_s: 120,

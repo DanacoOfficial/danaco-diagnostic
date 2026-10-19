@@ -199,7 +199,7 @@ async function scenariuszPortowDockera(przegladarka) {
   await tabela.waitFor({ timeout: 8000 });
   const wiersze = await tabela.locator("tbody tr").allInnerTexts();
   wynik("docker: trzy porty, od najszerszego zasięgu", wiersze.length === 3 && /nexus-caddy-1/.test(wiersze[0]) && /Cały internet/.test(wiersze[0]) && /Tylko ten serwer/.test(wiersze[2]), JSON.stringify(wiersze));
-  wynik("docker: port dostępny z internetu jest oznaczony jako omijający UFW", /Omija UFW/.test(wiersze[0]) && /Poza internetem/.test(wiersze[2]), wiersze[0]);
+  wynik("docker: port dostępny z internetu jest oznaczony jako omijający zaporę", /Omija zaporę/.test(wiersze[0]) && /Poza internetem/.test(wiersze[2]), wiersze[0]);
   const link = await tabela.locator("tbody tr").first().locator("a.tabela-nazwa-wiersza").getAttribute("href");
   wynik("docker: nazwa kontenera prowadzi do jego strony", link === "#/serwer/danaco-nexus/kontenery/nexus-caddy-1", link);
   const statystyki = await strona.locator("#widok").innerText();
@@ -222,7 +222,7 @@ async function scenariuszPortowDockeraOdcietychRegula(przegladarka) {
     wynik(`docker odcięty regułą ${szerokosc} px: port odcięty od internetu jest dostępny z sieci prywatnej`, /Poza internetem/.test(odcieteSiec) && /odcięty od internetu regułą zapory Dockera, dostępny z sieci prywatnej\./.test(odcieteSiec) && !/Omija UFW/.test(odcieteSiec), odcieteSiec);
     wynik(`docker odcięty regułą ${szerokosc} px: port odcięty całkowicie jest dostępny tylko z tego serwera`, /odcięty od internetu regułą zapory Dockera, dostępny tylko z tego serwera\./.test(odcieteLokalnie), odcieteLokalnie);
     wynik(`docker odcięty regułą ${szerokosc} px: port na adresie lokalnym zachowuje dotychczasowy opis`, /Port nasłuchuje tylko na tym serwerze/.test((await opisy("nexus-api-1")).join(" | ")));
-    wynik(`docker odcięty regułą ${szerokosc} px: port nieodcięty nadal omija UFW`, /Omija UFW/.test(await tabela.locator("tbody tr").first().innerText()));
+    wynik(`docker odcięty regułą ${szerokosc} px: port nieodcięty nadal omija zaporę`, /Omija zaporę/.test(await tabela.locator("tbody tr").first().innerText()));
     wynik(`docker odcięty regułą ${szerokosc} px: statystyka nie liczy portów odciętych`, /1 porty dockera dostępne z internetu mimo ufw/i.test((await strona.locator("#widok").innerText()).replace(/\s+/g, " ")));
     await tabela.scrollIntoViewIfNeeded();
     await zrzut(strona, `porty-dockera-odciete-${szerokosc}`);
