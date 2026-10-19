@@ -5,8 +5,8 @@ Domena właściciela (warstwa 4): hasło właściciela sprawdzane modułem `hasl
 sesje strony (klucz sesji związany z adresem, godzina bezczynności), jednorazowe tokeny akcji, podpisy HMAC poleceń między serwerami
 z adresatem i jednorazowym nonce, logowanie dwuetapowe (klucze dostępu WebAuthn albo kod z e-maila), zmiana zapomnianego hasła,
 profil (e-mail, urządzenia, subskrypcje push), powiadomienia Web Push i adresy udanych logowań (ruch własny w odwiedzinach).
-Kody błędów domeny: `KODY_BLEDOW` w `__init__.py`. `BladAkcji` (odmowa dla klienta) jest zdefiniowany w `uwierzytelnianie.py` do fali 2
-(docelowo `rdzen/bledy.py`).
+Kody błędów domeny: `KODY_BLEDOW` w `__init__.py`. `BladAkcji` (odmowa dla klienta) jest zdefiniowany w `rdzen/bledy.py`;
+`uwierzytelnianie.py` reeksportuje go do fali 3, więc stare importy działają, a nowe moduły importują go z `rdzen.bledy`.
 
 ## Kto korzysta
 - `usluga/kompozycja.py` (składa `Uwierzytelnianie`, `Logowanie`, `Profil`, `KluczeVapid`, `PowiadomieniaPush`), trasy `/api/sesja/*` i `/api/profil/*`
@@ -21,7 +21,7 @@ Kody błędów domeny: `KODY_BLEDOW` w `__init__.py`. `BladAkcji` (odmowa dla kl
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | docstring domeny, `KODY_BLEDOW` (warstwa 4) | administrator | tak |
-| `uwierzytelnianie.py` | `BladAkcji`; hasło przez moduł z ustawień, blokada (`blokada-hasla.json`), sesje (zapis do `/run` przy zatrzymaniu), tokeny akcji, logowania wstępne (osobno logowania i resety), odstęp e-maili o resecie, podpisy HMAC i plik `nonce` (warstwa 4) | administrator | tak |
+| `uwierzytelnianie.py` | reeksport `BladAkcji` (klasa jest w `rdzen/bledy.py`); hasło przez moduł z ustawień, blokada (`blokada-hasla.json`), sesje (zapis do `/run` przy zatrzymaniu), tokeny akcji, logowania wstępne (osobno logowania i resety), odstęp e-maili o resecie, podpisy HMAC i plik `nonce` (warstwa 4) | administrator | tak |
 | `logowanie.py` | logowanie dwuetapowe, zmiana zapomnianego hasła, profil i urządzenia, powiadomienia e-mail o zdarzeniach bezpieczeństwa (warstwa 4) | administrator | tak |
 | `klucze_dostepu.py` | klucze dostępu WebAuthn: opcje dla przeglądarki, weryfikacja rejestracji i logowania (ES256, RS256 ≥ 2048 bitów); `cryptography` ładowana w chwili użycia (warstwa 4) | administrator | tak |
 | `cbor.py` | dekoder CBOR dla odpowiedzi WebAuthn (warstwa 4) | administrator | tak |

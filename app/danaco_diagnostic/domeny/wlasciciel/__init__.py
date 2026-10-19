@@ -24,5 +24,5 @@ KODY_BLEDOW: dict[str, HTTPStatus] = {
     "limit-subskrypcji": HTTPStatus.CONFLICT,
 }
 
-# Moduły domeny (bez importów tutaj — klienci importują moduł wprost, `BladAkcji` do fali 2 z `uwierzytelnianie`).
+# Moduły domeny (bez importów tutaj — klienci importują moduł wprost; `BladAkcji` pochodzi z `rdzen.bledy`, `uwierzytelnianie` reeksportuje go do fali 3).
 __all__ = ["KODY_BLEDOW", "adresy_wlasciciela", "cbor", "klucze_dostepu", "logowanie", "powiadomienia_push", "profil", "uwierzytelnianie"]
