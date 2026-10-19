@@ -24,7 +24,8 @@ from danaco_diagnostic import dziennik as modul_dziennika
 from danaco_diagnostic.powiadomienia_push import KluczeVapid
 from danaco_diagnostic.domeny.dostepy import akcje as dostepy_akcje
 from danaco_diagnostic.domeny.konfiguracja_code_cli.zasoby import rejestr_rodzajow
-from danaco_diagnostic.usluga import LIMIT_PIERWSZEJ_PROBKI_S, Usluga, kompozycja, probka, watchdog
+from danaco_diagnostic.usluga import LIMIT_ODSWIEZENIA_KOSZA_S, LIMIT_PIERWSZEJ_PROBKI_S, Usluga, kompozycja, probka, watchdog
+from danaco_diagnostic.usluga.ustawienia_zywe import UstawieniaZywe
 
 from .podstawa import (
     HASLO_PROBNE,
@@ -427,6 +428,67 @@ class TestKompozycjiUslugi(PodstawaUslugi):
         usluga.akcje.po_zmianie(usluga.ustawienia.serwer)
         self.assertTrue(usluga.probkowanie.probka_teraz.is_set())
         self.assertEqual(usluga.asystent._stan_json, usluga.probkowanie.stan_zbiorczy_json)
+
+
+class TestProbkowania(PodstawaUslugi):
+    """`Probkowanie` (`usluga/probka.py`): pamięć podręczna odpowiedzi, odświeżenie po zmianie, oczekiwanie na pierwszą próbkę."""
+
+    def test_przed_pierwsza_probka_nie_ma_stanu_a_po_niej_odpowiedz_idzie_z_pamieci_podrecznej_do_nastepnej_probki(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        self.assertEqual((usluga.stan_lokalny_json(), usluga.stan_zbiorczy_json(), usluga.strona_html()), (None, None, None))
+        self.assertFalse(usluga.probkowanie.pierwsza_probka.is_set())
+        usluga.probkowanie.probka()
+        self.assertTrue(usluga.probkowanie.pierwsza_probka.is_set())
+        pierwszy = usluga.stan_zbiorczy_json()
+        self.assertEqual(json.loads(pierwszy)["serwery"]["danaco-nexus"]["serwer"], "danaco-nexus")
+        self.assertIs(usluga.stan_zbiorczy_json(), pierwszy, "w ciągu sekundy ta sama odpowiedź z pamięci podręcznej")
+        usluga.probkowanie.probka()
+        self.assertIsNot(usluga.stan_zbiorczy_json(), pierwszy, "nowa próbka unieważnia pamięć podręczną")
+
+    def test_zatrzymanie_konczy_oczekiwanie_na_pierwsza_probke(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        self.assertFalse(usluga.probkowanie.pierwsza_probka.is_set())
+        usluga.probkowanie.zglos_zatrzymanie()
+        self.assertTrue(usluga.probkowanie.pierwsza_probka.wait(0), "start nie czeka na zatrzymaną usługę")
+
+    def test_zmiana_kosza_na_tym_serwerze_odswieza_kosz_a_blad_idzie_do_dziennika(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.akcje.odswiez_kosz = mock.Mock()
+        usluga.po_zmianie_kosza("danaco-nexus", False)
+        usluga.akcje.odswiez_kosz.assert_called_once_with(False)
+        usluga.akcje.odswiez_kosz.side_effect = OSError("kosz zajęty")
+        usluga.po_zmianie_kosza("danaco-nexus")
+        self.assertTrue(any("zrodlo=odswiezenie-kosza" in tekst for _, tekst in self.wpisy), self.wpisy)
+
+    def test_zmiana_kosza_na_sasiedzie_wysyla_polecenie_i_odswieza_jego_stan(self) -> None:
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"]}])
+        usluga.sasiedzi.wyslij_polecenie = mock.Mock(return_value={})
+        usluga.sasiedzi.odswiez = mock.Mock()
+        usluga.po_zmianie_kosza("danaco-server")
+        serwer, tresc, limit = usluga.sasiedzi.wyslij_polecenie.call_args.args
+        self.assertEqual((serwer, tresc["akcja"], limit), ("danaco-server", "odswiez-stan-kosza", LIMIT_ODSWIEZENIA_KOSZA_S))
+        self.assertEqual(usluga.sasiedzi.odswiez.call_args.args[0].serwer, "danaco-server")
+
+    def test_zmiana_na_nieznanym_serwerze_nic_nie_robi(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.sasiedzi.wyslij_polecenie = mock.Mock()
+        usluga.po_zmianie_kosza("nieznany-serwer")
+        usluga.probkowanie.po_zmianie("nieznany-serwer")
+        usluga.sasiedzi.wyslij_polecenie.assert_not_called()
+        self.assertFalse(usluga.probkowanie.probka_teraz.is_set())
+
+    def test_zmiana_na_sasiedzie_uniewaznia_pamiec_podreczna_odpowiedzi(self) -> None:
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"]}])
+        usluga.probkowanie.probka()
+        pierwszy = usluga.stan_zbiorczy_json()
+        usluga.sasiedzi.odswiez = mock.Mock()
+        usluga.probkowanie.po_zmianie("danaco-server")
+        self.assertIsNot(usluga.stan_zbiorczy_json(), pierwszy)
+
+    def test_probkowanie_bez_wspolpracownikow_zglasza_blad_kompozycji(self) -> None:
+        pusta = probka.Probkowanie(UstawieniaZywe(ustawienia_probne(self.katalog)), {})
+        with self.assertRaisesRegex(RuntimeError, "podlacz"):
+            pusta.probka()
 
 
 class TestDwochSerwerow(PodstawaUslugi):
