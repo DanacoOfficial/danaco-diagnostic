@@ -6,7 +6,7 @@ import { dziennikKontenera, pobierzDziennikKontenera, pobierzMontowania } from "
 import { KONTEKSTY_ZARZADZANIA, ODCZYTY_OBSZAROW, ODCZYTY_PIERWSZE } from "./rejestry-zarzadzania.js";
 import { zapytaniePlikow } from "../komponenty/eksplorator/eksplorator.js";
 import { odswiezWidok } from "./rysowanie-widoku.js";
-import { pobierz } from "./formatowanie.js";
+import { dataGodzina, godzina, pobierz, tekstLub } from "./formatowanie.js";
 import { wylaczony } from "./serwery.js";
 
 /* ---------- Zarządzanie serwerem: wspólne ---------- */
@@ -66,6 +66,26 @@ export function ladowanieZarzadzania(tekst, klucz) {
 /* Przycisk „Spróbuj ponownie” pod komunikatem o nieudanym pobraniu danych z serwera; `onclick` robi ponowne pobranie. */
 export function przyciskPonow(onclick, klucz) {
   return h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz, opis: OPISY.zarzadzanie.przyciski.ponow, onclick }, "Spróbuj ponownie");
+}
+
+/* ---------- Dziennik w obszarach zarządzania: jeden blok i jeden format wiersza dla usługi, kontenera i przebiegu zadania ---------- */
+const ZNACZNIKI_POZIOMU_DZIENNIKA = { blad: "[błąd] ", uwaga: "[uwaga] " };
+
+/* Czas wpisu: data i godzina z sekundami, z „dziś” i „wczoraj” jak w reszcie strony (dziennik kontenera sięga kilku dni wstecz). */
+function czasWpisuDziennika(iso) {
+  const data = dataGodzina(iso);
+  const sekundy = godzina(iso, true);
+  if (!data || !sekundy) return "—";
+  return data.endsWith(sekundy.slice(0, 5)) ? data.slice(0, -5) + sekundy : data;
+}
+
+/* Przewijany blok z wierszami dziennika, dla czytnika ekranu region. Wpis: `{ czas, poziom, tekst, znacznik }`; `poziom` (`blad` albo `uwaga`) nadaje kolor i znacznik
+   „[błąd]”/„[uwaga]”, a `znacznik` zastępuje domyślny (np. „[błędy] ” dla strumienia błędów kontenera). `o`: `klucz` bloku i `etykieta` regionu. */
+export function dziennikZadania(wpisy, o) {
+  return h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", etykieta: o.etykieta, klucz: o.klucz },
+    wpisy.map((x, i) => h("span", {
+      klasa: ["dziennik-zadania-wiersz", x.poziom === "blad" && "tekst-krytyczne", x.poziom === "uwaga" && "tekst-uwaga"], klucz: o.klucz + "|" + i,
+    }, czasWpisuDziennika(x.czas) + "  " + (x.znacznik === undefined ? ZNACZNIKI_POZIOMU_DZIENNIKA[x.poziom] || "" : x.znacznik) + tekstLub(x.tekst, ""))));
 }
 
 export function wstepZarzadzania(ctx, odczyt, teksty) {

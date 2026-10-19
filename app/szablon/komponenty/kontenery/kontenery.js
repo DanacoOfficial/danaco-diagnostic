@@ -1,5 +1,5 @@
 import { app } from "../../wspolne/stale.js";
-import { bajty, dataGodzina, godzina, ilosc, liczbaLub, pobierz, tablica, tekstLub, wiekOd } from "../../wspolne/formatowanie.js";
+import { bajty, dataGodzina, ilosc, liczbaLub, pobierz, tablica, tekstLub, wiekOd } from "../../wspolne/formatowanie.js";
 import { h } from "../../wspolne/drzewo-dom.js";
 import { drugaLinia, linkWiersza, tabela } from "../tabela/tabela.js";
 import { OPISY } from "../../wspolne/opisy.js";
@@ -13,6 +13,7 @@ import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.j
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import {
+  dziennikZadania,
   formularzZarzadzania,
   kontekstZarzadzania,
   pobierzOdczytZarzadzania,
@@ -427,9 +428,8 @@ export function sekcjaDziennikaKontenera(ctx, c) {
   else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : ladowanieZarzadzania("Pobieram dziennik kontenera…", "kontener|dziennik|ladowanie");
   else if (!wiersze.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|dziennik|pusty" }, f.szukaj.trim() ? "Żaden wiersz dziennika nie zawiera tego tekstu." : "Dziennik kontenera jest pusty.");
   else {
-    tresc = h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" }, wiersze.map((x, i) => h("span", {
-      klasa: ["dziennik-zadania-wiersz", x.strumien === "stderr" && "tekst-uwaga"], klucz: "kontener|wiersz|" + i,
-    }, (godzina(x.czas, true) || "—") + (x.strumien === "stderr" ? "  [błędy] " : "  ") + tekstLub(x.tekst, ""))));
+    tresc = dziennikZadania(wiersze.map((x) => ({ czas: x.czas, poziom: x.strumien === "stderr" ? "uwaga" : null, znacznik: x.strumien === "stderr" ? "[błędy] " : "", tekst: x.tekst })),
+      { etykieta: "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" });
   }
   return sekcjaSzczegolow("dziennik-kontenera", "Dziennik kontenera",
     h("form", {

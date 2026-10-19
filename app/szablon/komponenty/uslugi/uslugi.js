@@ -13,7 +13,7 @@ import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.j
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { ETYKIETY_RYZYKA, notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { adresZadania, nazwaZadania, zadaniaZStanu } from "../zadania/zadania.js";
-import { formularzZarzadzania, ladowanieZarzadzania, pobierzOdczytZarzadzania, poleWyboru, przyciskPonow, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
+import { dziennikZadania, formularzZarzadzania, ladowanieZarzadzania, pobierzOdczytZarzadzania, poleWyboru, przyciskPonow, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { POZIOMY_DZIENNIKA, pobierzDziennikSystemowy } from "../dzienniki/dzienniki.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -398,13 +398,6 @@ function pobierzDziennikUslugi(serwer, jednostka) {
   pobierzOdczytZarzadzania(serwer, "dziennik", { jednostka, przedzial: f.przedzial, poziom: Number(f.poziom), strona: 1 }, klucz);
 }
 
-function wierszDziennikaUslugi(x, i) {
-  const znacznik = x.poziom === "blad" ? "[błąd] " : (x.poziom === "uwaga" ? "[uwaga] " : "");
-  return h("span", {
-    klasa: ["dziennik-zadania-wiersz", x.poziom === "blad" && "tekst-krytyczne", x.poziom === "uwaga" && "tekst-uwaga"], klucz: "usluga|wiersz|" + i,
-  }, (dataGodzina(x.czas) || "—") + "  " + znacznik + tekstLub(x.tekst, ""));
-}
-
 export function sekcjaDziennikaUslugi(ctx, u) {
   const { w, f } = dziennikUslugi(ctx.nazwa, u.jednostka);
   const wpisy = w.dane ? tablica(w.dane.wpisy) : [];
@@ -425,7 +418,7 @@ export function sekcjaDziennikaUslugi(ctx, u) {
       w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
       h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "usluga|dziennik|opis", rola: "status" }, (w.dane.jest_wiecej ? "Najnowsze " + wpisy.length + " wpisów" : ilosc(wpisy.length, "wpis", "wpisy", "wpisów")) +
         " (" + nazwaPrzedzialu + "), od najnowszego. Pobrano " + (godzina(w.dane.pobrano, true) || "przed chwilą") + "."),
-      h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wpisy dziennika usługi " + u.jednostka, klucz: "usluga|dziennik|wiersze" }, wpisy.map(wierszDziennikaUslugi)),
+      dziennikZadania(wpisy, { etykieta: "Wpisy dziennika usługi " + u.jednostka, klucz: "usluga|dziennik|wiersze" }),
       h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "usluga|dziennik|maskowanie" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••."),
     ];
   }
