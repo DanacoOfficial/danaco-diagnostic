@@ -105,7 +105,7 @@
     "komponent:konta-modelu",
     "komponent:dostepy",
     "komponent:zlecenia",
-    "komponent:config-hooks",
+    "komponent:hooki",
     "komponent:config-publikacja",
     "komponent:config-zasoby",
     "komponent:konfiguracja-drzewo",
@@ -233,7 +233,7 @@
       "odwiedziny"
     ],
     "hooki": [
-      "config-hooks"
+      "hooki"
     ],
     "obszary": [
       "danaco-too",
@@ -384,7 +384,7 @@
     "config-code-cli": "konfiguracja-code-cli",
     "config-edycja": "konfiguracja-code-cli",
     "config-historia-zasobow": "konfiguracja-code-cli",
-    "config-hooks": "konfiguracja-code-cli",
+    "hooki": "konfiguracja-code-cli",
     "config-instrukcja": "konfiguracja-code-cli",
     "config-mcp": "konfiguracja-code-cli",
     "config-miejsce": "konfiguracja-code-cli",

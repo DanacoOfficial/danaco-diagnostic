@@ -104,7 +104,7 @@
     "komponent:konta-modelu",
     "komponent:dostepy",
     "komponent:zlecenia",
-    "komponent:config-hooks",
+    "komponent:hooki",
     "komponent:config-publikacja",
     "komponent:config-zasoby",
     "komponent:konfiguracja-drzewo",

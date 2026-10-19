@@ -21,7 +21,7 @@ WZORZEC_PROGRAMU = re.compile(r'<script id="program">(.*?)</script>', re.DOTALL)
 PAKIETY_PRZED_MANIFESTEM = {
     "narzedzia": ("komponenty/wydania/wydania.js", "komponenty/koszty/koszty.js", "komponenty/zlecenia/zlecenia.js",
                   "komponenty/konta-modelu/konta-modelu.js", "komponenty/dostepy/dostepy.js", "komponenty/odwiedziny/odwiedziny.js"),
-    "hooki": ("komponenty/config-hooks/config-hooks.js",),
+    "hooki": ("komponenty/hooki/hooki.js",),
     "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/polaczenia/polaczenia.js",
                 "komponenty/uwierzytelnienia/uwierzytelnienia.js", "komponenty/automatyzacje/automatyzacje.js"),
     "config": (

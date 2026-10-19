@@ -421,13 +421,13 @@ async function scenariuszHookow(przegladarka) {
   await strona.getByRole("button", { name: "danaco-nexus", exact: true }).click();
   await pauza(300);
   wynik("hooki: drugi serwer z komunikatem o niedostępnych wywołaniach", /Serwer nie odpowiada/.test(await tekst(strona.locator("#widok"))));
-  wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator(".config-hooks-szablon-przycisk").count() >= 5);
+  wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator(".hooki-szablon-przycisk").count() >= 5);
   await zrzut(strona, "hooki-zainstalowane");
-  await strona.locator(".config-hooks-szablon-przycisk", { hasText: /Wymuszon(y push|e wysłanie zmian) w git/ }).click(); // druga nazwa po scaleniu tekstów hooków (W08)
+  await strona.locator(".hooki-szablon-przycisk", { hasText: /Wymuszon(y push|e wysłanie zmian) w git/ }).click(); // druga nazwa po scaleniu tekstów hooków (W08)
   await pauza(400);
   const formularz = await tekst(strona.locator("#widok"));
   wynik("hooki: szablon wypełnia formularz w trybie „Tylko dziennik” z niezapisanymi zmianami",
-    /Tylko dziennik/.test(formularz) && await strona.locator("#config-hooks-niezapisane").isVisible() && /git push --force/.test(formularz), formularz.slice(-600));
+    /Tylko dziennik/.test(formularz) && await strona.locator("#hooki-niezapisane").isVisible() && /git push --force/.test(formularz), formularz.slice(-600));
   await dostepnosc(strona, "karta hooki");
   // Historia reguł: przejście do karty „Instrukcje i polityka” › Historia z filtrem „Reguły hooków”, różnice zapisu i cofnięcie przez okno.
   await kontekst.route(/\/api\/danaco-config\/historia-zasobow(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, zmiany: [
