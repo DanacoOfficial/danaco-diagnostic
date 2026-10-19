@@ -6,7 +6,7 @@ porównanie z limitami z `limits.json`, alarmy 80 % / 100 % do pliku kontroli or
 Panel niczego nie egzekwuje: skutek przekroczenia limitu należy do programu hooków części A.
 
 ## Kto korzysta
-`serwer.py` (odczyty `/api/costs/*`: `konta`, `zuzycie`, `limity`, `BladKosztow`), `__main__.py` (podpolecenie agregacji: `agreguj`, `wczytaj_cennik`,
+`serwer.py` (odczyty `/api/costs/*`: `konta`, `zuzycie`, `limity`, `BladKosztow`), `polecenia/koszty.py` (podpolecenie agregacji: `agreguj`, `wczytaj_cennik`,
 `odczytaj_limity`), `config_usluga.py` i `config_zasoby.py` (W07: `odczytaj_limity`, `zbuduj_limity`), domeny `konta_modelu` (stan kont i katalog
 serwera) i `konfiguracja_code_cli/hooki` (`plik_startowy` kopii schematu), `skladanie_interfejsu.py` (pakiet `narzedzia`). Do fali 3 także przez aliasy
 w korzeniu pakietu (`danaco_diagnostic/costs.py`, `config_limits.py`).

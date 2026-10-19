@@ -8,7 +8,7 @@ do komputera właściciela przed każdym połączeniem (`danaco-diagnostic doste
 
 ## Kto korzysta
 `akcje_zarzadzania.py` (rejestr `MODULY`, `TYLKO_LOKALNIE`), `serwer.py` (`GET /api/dostepy`), `config_zasoby.py` (rodzaj `dostepy` podglądu zmian),
-`terminal.py` (`WZOR_ID_KONSOLI`, konto terminala z modelu), `__main__.py` (`dostep-komputera`), `testy/podstawa.py` (model próbny). Do fali 3 także
+`terminal.py` (`WZOR_ID_KONSOLI`, konto terminala z modelu), `polecenia/dostep_komputera.py` (`dostep-komputera`), `testy/podstawa.py` (model próbny). Do fali 3 także
 przez aliasy w korzeniu pakietu (`danaco_diagnostic/dostepy.py`, `dostepy_akcje.py`, `dostepy_klucze.py`, `dostepy_skutki.py`).
 
 ## Wykaz

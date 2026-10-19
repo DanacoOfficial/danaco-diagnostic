@@ -7,7 +7,7 @@ Pakiet importuje wyłącznie `rdzen/` i bibliotekę standardową; nie zna domen 
 
 ## Kto korzysta
 Każdy moduł, który potrzebuje `Ustawienia` (przez `from .ustawienia import …` — pakiet reeksportuje wszystko, co importowano z dawnego
-modułu `ustawienia.py`), `usluga.py` i `__main__.py` (`wczytaj`, `SCIEZKA_USTAWIEN`), instalator `danaco-diagnostic-zainstaluj`
+modułu `ustawienia.py`), `usluga/` i `polecenia/` (`wczytaj`, `SCIEZKA_USTAWIEN`), instalator `danaco-diagnostic-zainstaluj`
 (`python3 -m danaco_diagnostic.ustawienia.scalanie`), narzędzie wydań `danaco-diagnostic-wydanie` (zbiory `*_POLA` i
 `POLA_NAJWYZSZEGO_POZIOMU` przy cofaniu wersji) oraz test kontraktowy `testy/kontraktowe/test_ustawienia_pola.py`.
 

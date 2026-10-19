@@ -8,7 +8,8 @@ operacje `konfig-*` wykonuje `danaco-diagnostic pliki konfig-<operacja> -` na ty
 To nie jest zakładka Danaco Config (konfiguracja miejsc Code CLI, `domeny/konfiguracja_code_cli/`).
 
 ## Kto korzysta
-- `danaco_diagnostic/__main__.py` — łańcuch wykonawców podpolecenia `pliki` (`operacje.wykonawca`, `operacje.OPERACJE`).
+- `danaco_diagnostic/polecenia/pliki.py` — dokłada do łańcucha wykonawców podpolecenia `pliki` (`domeny/pliki/lancuch.py`) operacje repozytorium konfiguracji
+  (`operacje.wykonawca`, `operacje.OPERACJE`).
 - `danaco_diagnostic/serwer.py` — trasy `/api/konfiguracja/*` i limity czasu testów oraz wdrożenia (`wdrozenie.LIMIT_TESTOW_S`, `LIMIT_WDROZENIA_S`).
 - `danaco_diagnostic/config_hooks.py`, `config_polityka.py` — `operacje.WZORZEC_SEKRETU` (przez alias).
 - Komponenty `szablon/komponenty/repozytorium-konfiguracji/`, `konfiguracja-*/` i `wspolne/konfiguracja-*.js` czytają wyniki operacji.

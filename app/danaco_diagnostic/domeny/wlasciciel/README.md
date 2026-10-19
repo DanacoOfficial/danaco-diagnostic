@@ -9,8 +9,8 @@ Kody błędów domeny: `KODY_BLEDOW` w `__init__.py`. `BladAkcji` (odmowa dla kl
 (docelowo `rdzen/bledy.py`).
 
 ## Kto korzysta
-- `usluga.py` (składa `Uwierzytelnianie`, `Logowanie`, `Profil`, `KluczeVapid`, `PowiadomieniaPush`), trasy `/api/sesja/*` i `/api/profil/*`
-  w `serwer.py`, `akcje.py` i `sasiedzi.py` (podpisy między serwerami), `__main__.py` (`wykonaj-podpisane`), `powiadomienia_alarmow.py`
+- `usluga/kompozycja.py` (składa `Uwierzytelnianie`, `Logowanie`, `Profil`, `KluczeVapid`, `PowiadomieniaPush`), trasy `/api/sesja/*` i `/api/profil/*`
+  w `serwer.py`, `akcje.py` i `sasiedzi.py` (podpisy między serwerami), `polecenia/wykonaj_podpisane.py` (`wykonaj-podpisane`), `powiadomienia_alarmow.py`
   (push o alarmach), moduły odwiedzin (adresy właściciela) — w fali 1 przez aliasy w korzeniu pakietu, a `BladAkcji` importuje
   z `uwierzytelnianie` niemal każdy moduł.
 - Testy: `app/testy/test_uwierzytelnianie.py`, `test_logowanie.py`, `test_kody_logowania.py`, `test_powiadomienia_push.py`,

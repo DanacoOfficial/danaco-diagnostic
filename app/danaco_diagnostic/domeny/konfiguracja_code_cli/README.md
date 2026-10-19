@@ -7,7 +7,8 @@ synchronizacja repozytorium z GitHubem i innym serwerem Danaco oraz akcje okna p
 `cofnij-zmiane-konfiguracji`, `synchronizuj-konfiguracje`…) i katalog danych `data/danaco-config/` nie zmieniły się przy przeniesieniu.
 
 ## Kto korzysta
-- `usluga.py` tworzy `serwis.SerwisKonfiguracji` (dawna nazwa klasy `DanacoConfigUslugi` jest aliasem do fali 3) i podaje go trasom API.
+- `usluga/kompozycja.py` tworzy `serwis.SerwisKonfiguracji` (dawna nazwa klasy `DanacoConfigUslugi` jest aliasem do fali 3) i podaje go trasom API; tam też rejestruje
+  rodzaj zasobu `dostepy` (`zasoby/rejestr_rodzajow.py`) i wstrzykuje `Kontekst.sekcja_konfiguracji_code_cli`.
 - `akcje_zarzadzania.py` rejestruje akcje z `akcje.py` i `synchronizacja.py`; `odczyty_zarzadzania.py` odczyty `config-*` z `potok.py`, `zasoby/mcp.py` i `synchronizacja.py`.
 - Moduły narzędzi: `dostepy_akcje.py` i `dostepy_skutki.py` (potok zapisu, rozbiór plików miejsc), `config_hooks.py`, `config_limits.py`, `config_accounts.py`
   (zakres zmian), `config_raport.py`, `config_wersje.py`, `config_zgodnosc.py`, `config_rozpoznanie.py` (rejestr miejsc, etapy wersji).

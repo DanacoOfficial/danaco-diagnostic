@@ -7,7 +7,7 @@ Moduły przeniesione tu w etapie 1 migracji (P0 C.2); w dawnych ścieżkach korz
 `strony_cele.py`, `strony_historia.py`, `strony_sondy.py`, `strony_na_zadanie.py`) usuwane w fali 3.
 
 ## Kto korzysta
-- `usluga.py` (korzeń pakietu) tworzy `monitor.MonitorStron` i `monitor.SekcjeSasiadow`; `serwer.py` obsługuje `/api/strony/szczegoly*`;
+- `usluga/kompozycja.py` tworzy `monitor.MonitorStron` i `monitor.SekcjeSasiadow` (pętlę sprawdzania uruchamia `usluga/__init__.py`); `serwer.py` obsługuje `/api/strony/szczegoly*`;
   `odczyty_zarzadzania.py` rejestruje odczyt `strona-sprawdzenie` (`na_zadanie.sprawdz_teraz`).
 - Testy: `testy/test_strony.py`, `test_strony_cele.py`, `test_strony_historia.py`, `test_strony_sondy.py`, `test_strony_na_zadanie.py`.
 

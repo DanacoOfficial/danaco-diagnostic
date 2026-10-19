@@ -203,9 +203,6 @@ DOCELOWE_SCIEZKI: dict[str, str] = {
     "strona": "interfejs/strona",
     # polecenia
     "__main__": "polecenia/__init__",
-    "sprawdzenie": "polecenia/sprawdzenie",
-    # usluga
-    "usluga": "usluga/__init__",
     # ustawienia
     "ustawienia": "ustawienia/__init__",
     # wspolne
