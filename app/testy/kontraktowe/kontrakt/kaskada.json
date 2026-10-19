@@ -100,7 +100,7 @@
     "komponent:polaczenia",
     "komponent:uwierzytelnienia",
     "komponent:automatyzacje",
-    "komponent:config-costs",
+    "komponent:koszty",
     "komponent:config-accounts",
     "komponent:config-dostepy",
     "komponent:config-orders",

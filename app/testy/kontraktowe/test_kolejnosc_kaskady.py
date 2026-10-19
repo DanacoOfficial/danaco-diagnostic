@@ -19,7 +19,7 @@ WZORZEC_STYLU = re.compile(r"<style>(.*?)</style>", re.DOTALL)
 WZORZEC_PROGRAMU = re.compile(r'<script id="program">(.*?)</script>', re.DOTALL)
 # Pakiety na żądanie sprzed manifestu (stała `PAKIETY_NA_ZADANIE` z `skladanie_interfejsu.py` w commicie c0c4da0): odniesienie dla składania referencyjnego.
 PAKIETY_PRZED_MANIFESTEM = {
-    "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/config-costs/config-costs.js", "komponenty/config-orders/config-orders.js",
+    "narzedzia": ("komponenty/config-releases/config-releases.js", "komponenty/koszty/koszty.js", "komponenty/config-orders/config-orders.js",
                   "komponenty/config-accounts/config-accounts.js", "komponenty/config-dostepy/config-dostepy.js", "komponenty/odwiedziny/odwiedziny.js"),
     "hooki": ("komponenty/config-hooks/config-hooks.js",),
     "obszary": ("komponenty/danaco-too/danaco-too.js", "komponenty/centrum-napraw/centrum-napraw.js", "komponenty/polaczenia/polaczenia.js",

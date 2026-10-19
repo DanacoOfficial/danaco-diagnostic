@@ -101,7 +101,7 @@
     "komponent:polaczenia",
     "komponent:uwierzytelnienia",
     "komponent:automatyzacje",
-    "komponent:config-costs",
+    "komponent:koszty",
     "komponent:config-accounts",
     "komponent:config-dostepy",
     "komponent:config-orders",
@@ -226,7 +226,7 @@
   "pakiety_na_zadanie": {
     "narzedzia": [
       "config-releases",
-      "config-costs",
+      "koszty",
       "config-orders",
       "config-accounts",
       "config-dostepy",
@@ -401,7 +401,7 @@
     "config-zmienne-danaco": "konfiguracja-code-cli",
     "zakladka-config": "konfiguracja-code-cli",
     "config-accounts": "narzedzia",
-    "config-costs": "narzedzia",
+    "koszty": "narzedzia",
     "config-dostepy": "narzedzia",
     "config-orders": "narzedzia",
     "config-releases": "narzedzia"

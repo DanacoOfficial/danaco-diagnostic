@@ -1,0 +1,33 @@
+@layer aplikacja {
+  .koszty-karty ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 16px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--linia-mocna); }
+  .koszty-karta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--tekst-2); font-weight: 600; text-decoration: none; }
+  .koszty-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
+  .koszty-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
+  .koszty-tresc { display: grid; gap: 20px; padding-block: 20px 48px; }
+  .koszty-konta { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 16px; }
+  .koszty-konto { border: 1px solid var(--linia); border-radius: var(--promien-karty); background: var(--powierzchnia); padding: 16px 20px; display: grid; gap: 10px; align-content: start; }
+  .koszty-konto-zajete { background: var(--powierzchnia-2); }
+  .koszty-konto-naglowek { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .koszty-konto-nazwa { margin: 0; font-size: 1rem; color: var(--tekst-silny); }
+  .koszty-okno { display: grid; grid-template-columns: 5.5rem 1fr 3rem; gap: 10px; align-items: center; }
+  .koszty-liczba { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .koszty-filtry { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+  .koszty-tabela { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .koszty-tabela th, .koszty-tabela td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--linia); overflow-wrap: anywhere; }
+  .koszty-tabela td.koszty-liczba, .koszty-tabela th.koszty-liczba { text-align: right; }
+  .koszty-limity { display: grid; margin: 0; padding: 0; list-style: none; }
+  .koszty-limity li { display: grid; grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 2fr) minmax(7rem, auto) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linia); }
+  .koszty-limity li:last-child { border-bottom: 0; }
+  .koszty-grupa { border: 1px solid var(--linia); border-radius: var(--promien-faktow); margin: 12px 0; padding: 8px 16px 16px; }
+  .koszty-grupa legend { padding: 0 8px; font-weight: 600; color: var(--tekst-silny); }
+  .koszty-pola { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 12px 16px; }
+  .koszty-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+  .koszty-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
+  @media (max-width: 700px) {
+    .koszty-limity li { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (forced-colors: active) {
+    .koszty-konto, .koszty-grupa { border-color: CanvasText; }
+    .koszty-tabela th, .koszty-tabela td { border-color: CanvasText; }
+  }
+}
