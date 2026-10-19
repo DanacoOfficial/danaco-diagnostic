@@ -1,18 +1,18 @@
 # app/danaco_diagnostic
 
 ## Cel
-Pakiet Pythona usługi `danaco-diagnostic`: zbieranie stanu serwera, odpytywanie drugiego serwera, API HTTP, akcje
-naprawcze z hasłem właściciela i generowanie `index.html`. Pola stanu, API i reguły akcji opisuje rozdział „Stan i API”
-w `README.md` katalogu diagnostyki.
+Pakiet Pythona usługi `danaco-diagnostic`: zbieranie stanu serwera, odpytywanie innych serwerów Danaco, API HTTP, akcje
+naprawcze z hasłem właściciela i generowanie `index.html`. Pola stanu, trasy API i kody błędów opisuje [Kontrakt API](../../dokumentacja/kontrakt-api.md),
+reguły akcji [Akcje](../../dokumentacja/akcje.md), a warstwy i zasady kodu [Architektura](../../dokumentacja/architektura.md).
 
 Kod ma układ warstwowy: `rdzen/` (warstwa 0) → `ustawienia/` (1) → `wspolne/` i `interfejs/` (2) → `zbieracze/` (3) → `domeny/<domena>/` (4)
 → `akcje/` (5) → `http/` (6) → `usluga/` i `polecenia/` (7); import idzie tylko w dół, a inną domenę importuje się wyłącznie przez jej
 `__init__.py` (pilnują tego `testy/architektura/test_warstwy.py` i `test_cykle.py`; zamrożone w nich naruszenia i cykle mają tylko znikać).
-Projekt docelowy i miejsce każdego modułu: `docs/audyt-2026-10-18/P0-projekt-architektury.md` (rozdz. B i C). Po fali 1 gotowe są
-podpakiety `rdzen/`, `ustawienia/`, `wspolne/`, `interfejs/`, `zbieracze/` i `domeny/` (19 domen). W korzeniu pakietu zostały aliasy zgodności
-dawnych adresów modułów (172 pliki) oraz siedem modułów, które rozbija fala 2: `serwer.py` na `http/`, `usluga.py` na `usluga/`,
-`akcje.py` z `akcje_zarzadzania.py`, `odczyty_zarzadzania.py` i `historia_napraw.py` na `akcje/` oraz `sprawdzenie.py` razem z poleceniami
-z `__main__.py` na `polecenia/`.
+Projekt docelowy i miejsce każdego modułu: `docs/audyt-2026-10-18/P0-projekt-architektury.md` (rozdz. B i C). Każda warstwa ma już swój podpakiet:
+fala 1 założyła `rdzen/`, `ustawienia/`, `wspolne/`, `interfejs/`, `zbieracze/` i `domeny/` (19 domen), a fala 2 rozbiła dawne `serwer.py` na `http/`,
+`usluga.py` na `usluga/`, `akcje.py` razem z `akcje_zarzadzania.py`, `odczyty_zarzadzania.py` i `historia_napraw.py` na `akcje/`, a `__main__.py` razem
+z `sprawdzenie.py` na `polecenia/`. W korzeniu pakietu zostały tylko wejście `__main__.py`, plik zgodności `serwer.py` i aliasy zgodności dawnych adresów
+modułów (175 plików); wszystkie trzy rodzaje znikają w fali 3 (W21), gdy importy przejdą na nowe adresy.
 
 ## Kto korzysta
 `danaco-diagnostic.service` (`python3 -m danaco_diagnostic usluga`), polecenie `danaco-diagnostic` z 15 podpoleceniami:
@@ -20,44 +20,34 @@ z `__main__.py` na `polecenia/`.
 (opis każdego: `danaco-diagnostic <podpolecenie> --help`), testy w `../testy/`.
 
 ## Wykaz
-Podpakiety mają własne README z wykazem plików i tam leży opis każdego modułu. W korzeniu pakietu zostają pliki startowe, moduły czekające na
-rozbicie w fali 2 i aliasy zgodności dawnych adresów (tabele niżej).
+Podpakiety mają własne README z wykazem plików i tam leży opis każdego modułu. W korzeniu pakietu zostają pliki startowe, plik zgodności `serwer.py`
+i aliasy zgodności dawnych adresów (tabele niżej).
 
-### Pliki startowe i podpakiety
+### Pliki startowe, plik zgodności i podpakiety
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | opis pakietu i reeksport wersji programu, wersji kontraktu i nazwy usługi z `rdzen/wersja.py` | administrator | tak |
-| `__main__.py` | polecenia `danaco-diagnostic`: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `code-cli-sessions-dry-run`, `koszty`, `pliki`, `poczta`, `zadania-szczegoly`, `zarzadzanie-odczyt`, `aktualizuj`, `odwiedziny`, `dostep-komputera`, `asystent`; w fali 2 podpolecenia przechodzą do `polecenia/`, a plik zostaje wejściem `python3 -m danaco_diagnostic` | administrator | tak |
+| `__main__.py` | wejście `python3 -m danaco_diagnostic` i polecenia `danaco-diagnostic` (`sys.exit(main())` z pakietu `polecenia/`; 15 podpoleceń: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `code-cli-sessions-dry-run`, `koszty`, `pliki`, `poczta`, `zadania-szczegoly`, `zarzadzanie-odczyt`, `aktualizuj`, `odwiedziny`, `dostep-komputera`, `asystent`); reeksportuje kilka nazw używanych przez testy innych pakietów, do fali 3 | administrator | tak |
+| `serwer.py` | plik zgodności (do fali 3): reeksportuje z `http/` `Obsluga`, `SerwerHTTP`, `SerwerHTTPGniazdo`, `adresy_sasiadow`, `dozwolone_zrodla`, `STATUSY_BLEDOW`, `trasa_dla_dowodow`, stałe limitów i `OPERACJE_*` poczty — docelowo usunięty | administrator | tak 
 | `rdzen/` | warstwa 0: hierarchia wyjątków (`BladProgramu`, `BladAkcji` i `BladPliku` jako odmowy dla strony, `BladZrodla`, `BladPolecenia`, `BladLimituCzasu`, `BladUstawien`), dziennik, zapis atomowy plików, kontekst próbki stanu (z wstrzykniętymi sekcjami stron i konfiguracji Code CLI), czas, teksty, polecenia bez powłoki, maskowanie sekretów, uprawnienia i pamięć procesu, opis akcji, adresy IP, wersja — opis w `rdzen/README.md` | administrator | tak |
 | `ustawienia/` | warstwa 1: model pliku `ustawienia.json`, wartości domyślne i kontrakt pól, walidacja, wczytanie, scalanie przy instalacji — opis w `ustawienia/README.md` | administrator | tak |
 | `wspolne/` | warstwa 2: dostęp do systemu (systemd, Caddy, DNS, WireGuard, ACL, git, SMTP, polecenia poza sandboxem), ścieżki i zasady kosza eksploratora plików oraz wiedza o Danaco niezależna od domeny (obiekty krytyczne, opisy usług, harmonogramy, konta kluczy dostępu) — opis w `wspolne/README.md` | administrator | tak |
 | `interfejs/` | warstwa 2: składanie strony z `szablon/` według manifestu (`skladanie.py`, `manifest.py`, `katalog_komponentow.py`), generator `index.html` z osadzonym stanem i polityką treści (`strona.py`), pliki aplikacji instalowanej i pakiety edytora oraz terminala (`aplikacja.py`) — opis w `interfejs/README.md` | administrator | tak |
 | `zbieracze/` | warstwa 3: zbieracze stanu serwera — jedna sekcja stanu na moduł (`SEKCJE` w `__init__.py` wylicza kolejność), złożenie stanu serwera i stanu zbiorczego (`stan.py`), trend, alarmy z historią i wyciszeniami, kontrole aplikacji — opis w `zbieracze/README.md` | administrator | tak |
 | `domeny/` | warstwa 4: 19 domen — `wlasciciel`, `serwery`, `pliki`, `terminal`, `zarzadzanie`, `aktualizacje`, `alarmy`, `strony`, `odwiedziny`, `poczta`, `asystent`, `repozytorium_konfiguracji`, `konfiguracja_code_cli`, `konta_modelu`, `koszty`, `zlecenia`, `wydania`, `dostepy`, `danaco_too`; każda ma własne README z wykazem modułów — opis w `domeny/README.md` | administrator | tak |
-| `akcje/` | warstwa 5, powstaje w fali 2 przez rozbicie `akcje.py`: rejestr modułów akcji (`rejestr.py`), walidatory celu (`cele.py`), przygotowanie i wykonanie akcji z blokadami i dziennikiem (`wykonanie.py`), wykonanie na drugim serwerze (`zdalnie.py`), odczyty zarządzania (`odczyty.py`) i historia napraw (`historia_napraw.py`); logika akcji leży w modułach domen — opis w `akcje/README.md` | administrator | tak |
-| `http/` | warstwa 6, powstaje w fali 2 przez rozbicie `serwer.py`: gniazdo i limity połączeń (`serwer.py`, `limity.py`), obsługa żądania (`obsluga.py`, `zadanie.py`), kody błędów (`bledy.py`), rejestr tras z deklaracją sesji, źródła i limitu treści (`rejestr_tras.py`) oraz trasy po domenach (`trasy/`) — opis w `http/README.md` | administrator | tak |
-| `usluga/` | warstwa 7, powstaje w fali 2 przez rozbicie `usluga.py`: klasa `Usluga` (`__init__.py`), kompozycja współpracowników (`kompozycja.py`), żywe ustawienia (`ustawienia_zywe.py`), pętle wątków (`watki.py`), próbka stanu (`probka.py`) i watchdog systemd (`watchdog.py`) — opis w `usluga/README.md` | administrator | tak |
-| `polecenia/` | warstwa 7, powstaje w fali 2: parser i 15 podpoleceń (jeden moduł na podpolecenie) oraz samokontrola instalacji (`sprawdzenie.py`) — opis w `polecenia/README.md` | administrator | tak |
-
-### Moduły czekające na rozbicie w fali 2
-Do czasu scalenia fali 2 leżą w korzeniu pakietu; po rozbiciu dawny plik zostaje aliasem zgodności.
-
-| Plik/katalog | Rola | Kto tworzy | Trwały |
-|---|---|---|---|
-| `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie — docelowo `akcje/` (`wykonanie.py`, `cele.py`, `zdalnie.py`; ścieżka `danaco_diagnostic.akcje` zostaje) | administrator | do fali 2 |
-| `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) dla modułu `akcje` — docelowo `akcje/rejestr.py` | administrator | do fali 2 |
-| `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) — docelowo `akcje/historia_napraw.py` | administrator | do fali 2 |
-| `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) — docelowo `akcje/odczyty.py` | administrator | do fali 2 |
-| `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń — docelowo `http/` (`serwer.py`, `obsluga.py`, `trasy/`; ścieżka `danaco_diagnostic.serwer` zostaje aliasem) | administrator | do fali 2 |
-| `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) — docelowo `polecenia/sprawdzenie.py` | administrator | do fali 2 |
-| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) — docelowo `usluga/__init__.py` (ścieżka `danaco_diagnostic.usluga.Usluga` zostaje) | administrator | do fali 2 |
+| `akcje/` | warstwa 5: rejestr modułów akcji w protokole `ModulAkcji` (`rejestr.py`, dawny `akcje_zarzadzania.py`), walidatory celu i opis odpowiedzi (`cele.py`), klasa `Akcje` z przygotowaniem i wykonaniem akcji, blokadami i dziennikiem (`wykonanie.py`), wykonanie na drugim serwerze (`zdalnie.py`), odczyty zarządzania (`odczyty.py`, dawny `odczyty_zarzadzania.py`) i historia napraw (`historia_napraw.py`); logika akcji leży w modułach domen — opis w `akcje/README.md` | administrator | tak |
+| `http/` | warstwa 6: serwery i limity połączeń (`serwer.py`, `limity.py`), obsługa żądania (`obsluga.py`, `zadanie.py`), kody błędów scalone z tabel domen (`bledy.py`), rejestr tras z deklaracją sesji, źródła i limitu treści (`rejestr_tras.py`) oraz trasy po domenach (`trasy/`) — opis w `http/README.md` | administrator | tak |
+| `usluga/` | warstwa 7: klasa `Usluga` z jawnymi krokami startu i zatrzymania (`__init__.py`), kompozycja współpracowników (`kompozycja.py`), żywe ustawienia (`ustawienia_zywe.py`), pętle wątków (`watki.py`), próbka stanu (`probka.py`) i watchdog systemd (`watchdog.py`) — opis w `usluga/README.md` | administrator | tak |
+| `polecenia/` | warstwa 7: parser, rejestr `POLECENIA` i `main`, 15 podpoleceń (jeden moduł na podpolecenie), wczytanie parametrów z wejścia (`wejscie.py`) oraz samokontrola instalacji (`sprawdzenie.py`, bez aliasu w korzeniu) — opis w `polecenia/README.md` | administrator | tak |
 
 ### Aliasy zgodności
 Dawny adres modułu przeniesionego do podpakietu zostaje plikiem o stałej treści: jego docstring zaczyna się od „Alias zgodności…”, a plik podmienia się
 w `sys.modules` na moduł przeniesiony, więc `from . import eksplorator` i `mock.patch("danaco_diagnostic.eksplorator.x")` wskazują ten sam
 obiekt co nowy adres (pilnuje tego `testy/architektura/test_aliasy.py`). Aliasy znikają w etapie 5 migracji, gdy importy przejdą na nowe adresy.
 Alias `kosz_wpisy.py` dokłada do modułu wpisów jeszcze nazwy z `domeny/pliki/kosz_operacje.py`, bo dawny moduł obejmował też operacje kosza.
+Dawne `akcje.py` i `usluga.py` nie mają aliasów: pakiety `akcje/` i `usluga/` przejęły ich ścieżki importu (`danaco_diagnostic.akcje`,
+`danaco_diagnostic.usluga`), a `sprawdzenie.py` przeszło do `polecenia/sprawdzenie.py` bez śladu w korzeniu (nikt go nie importował).
 
 | Alias w korzeniu pakietu | Moduł (nowy adres) |
 |---|---|
@@ -65,6 +55,7 @@ Alias `kosz_wpisy.py` dokłada do modułu wpisów jeszcze nazwy z `domeny/pliki/
 | `adresy_wlasciciela.py` | `domeny/wlasciciel/adresy_wlasciciela.py` |
 | `agenci.py` | `domeny/odwiedziny/agenci.py` |
 | `akcje_zadan.py` | `domeny/zarzadzanie/zadania_akcje.py` |
+| `akcje_zarzadzania.py` | `akcje/rejestr.py` |
 | `aktualizacje.py` | `zbieracze/aktualizacje.py` |
 | `alarmy.py` | `zbieracze/alarmy.py` |
 | `aplikacja.py` | `interfejs/aplikacja.py` |
@@ -135,6 +126,7 @@ Alias `kosz_wpisy.py` dokłada do modułu wpisów jeszcze nazwy z `domeny/pliki/
 | `git_repozytorium.py` | `wspolne/git_repozytorium.py` |
 | `harmonogram.py` | `wspolne/harmonogram.py` |
 | `historia_alarmow.py` | `zbieracze/historia_alarmow.py` |
+| `historia_napraw.py` | `akcje/historia_napraw.py` |
 | `historia_sciezki.py` | `domeny/pliki/historia_sciezki.py` |
 | `hook_engine.py` | `domeny/konfiguracja_code_cli/hooki/adapter.py` |
 | `jednostki.py` | `wspolne/jednostki_systemd.py` |
@@ -162,6 +154,7 @@ Alias `kosz_wpisy.py` dokłada do modułu wpisów jeszcze nazwy z `domeny/pliki/
 | `mowa_zdalna.py` | `domeny/asystent/mowa_zdalna.py` |
 | `ochrona_adresow.py` | `domeny/zarzadzanie/ochrona_adresow.py` |
 | `oczyszczanie.py` | `rdzen/oczyszczanie.py` |
+| `odczyty_zarzadzania.py` | `akcje/odczyty.py` |
 | `odwiedziny.py` | `domeny/odwiedziny/usluga.py` |
 | `odwiedziny_baza.py` | `domeny/odwiedziny/baza.py` |
 | `odwiedziny_domeny.py` | `domeny/odwiedziny/hierarchia_domen.py` |
@@ -235,6 +228,5 @@ Alias `kosz_wpisy.py` dokłada do modułu wpisów jeszcze nazwy z `domeny/pliki/
 | `zrodla_ruchu.py` | `domeny/odwiedziny/zrodla_ruchu.py` |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`). Aliasy zgodności i wiersze „docelowo” w wykazie
-znikają razem z korzeniem pakietu, gdy fala 2 rozbije moduły czekające na przeniesienie, a etap 5 migracji usunie aliasy. Nowy moduł w korzeniu
-pakietu jest błędem (`testy/architektura/test_aliasy.py`): nowa logika trafia do podpakietu według warstw.
+Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`). Aliasy zgodności i plik `serwer.py` znikają w fali 3 (W21),
+gdy importy przejdą na nowe adresy. Nowy moduł w korzeniu pakietu jest błędem (`testy/architektura/test_aliasy.py`): nowa logika trafia do podpakietu według warstw.
