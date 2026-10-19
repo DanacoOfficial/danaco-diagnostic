@@ -6,7 +6,7 @@ Tu są limity czasu tych poleceń, sprawdzenie kształtu odpowiedzi i odczyty ty
 
 from typing import Any
 
-from ..sasiedzi import Sasiedzi
+from ..domeny.serwery.sasiedzi import Sasiedzi
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji
 from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA

@@ -11,12 +11,22 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from .. import aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
-from ..kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
-from ..sasiedzi import ssh_do
+from ..domeny.konfiguracja_code_cli import synchronizacja
+from ..domeny.konfiguracja_code_cli.hooki import zainstalowane as config_hooki_zainstalowane
+from ..domeny.konfiguracja_code_cli.uruchomienia import raport as config_raport
+from ..domeny.konfiguracja_code_cli.zasoby import mcp as config_mcp
+from ..domeny.konfiguracja_code_cli.zasoby import potok as config_zasoby
+from ..domeny.serwery.sasiedzi import ssh_do
+from ..domeny.strony import na_zadanie as strony_na_zadanie
+from ..domeny.zarzadzanie import (
+    dyski_szczegoly, dziennik_systemowy, konta_serwera, kontenery_akcje, procesy_lista, tokeny_github, witryny_caddy, zapora,
+)
+from ..domeny.zarzadzanie import sesje_code_cli as danaco_code_cli_sessions
+from ..domeny.zarzadzanie.zadania_szczegoly import NAKLADKA, odmowa
+from ..rdzen.kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji
-from ..zadania_szczegoly import NAKLADKA, odmowa
+from ..zbieracze import aktualizacje, historia_alarmow, kopie
 
 ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] = {
     "konta": konta_serwera.odczytaj,

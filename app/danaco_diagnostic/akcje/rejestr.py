@@ -27,7 +27,8 @@ from ..domeny.serwery import polaczenia
 from ..domeny.serwery.sasiedzi import Sasiedzi
 from ..domeny.wydania import akcje as akcje_wydan
 from ..domeny.zarzadzanie import (
-    dostep_akcje, dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, maszyny_akcje, procesy_akcje, serwer_akcje, sesje_code_cli, witryny_caddy, zapora,
+    dostep_akcje, dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, maszyny_akcje, procesy_akcje, serwer_akcje,
+    sesje_code_cli, uslugi_akcje, witryny_caddy, zadania_akcje, zapora,
 )
 from ..domeny.zarzadzanie.dostep import Dostep
 from ..domeny.zlecenia import akcje as akcje_zlecen
@@ -35,6 +36,7 @@ from ..rdzen.kontekst import Kontekst
 from ..rdzen.opis_akcji import OpisAkcji
 from ..ustawienia import Ustawienia
 from ..zbieracze.maszyny import StartyMaszyn
+from .cele import cel_pusty
 
 
 @runtime_checkable
@@ -81,8 +83,9 @@ class KontekstAkcji(Kontekst):
 
 # Kolejność modułów wyznacza kolejność nazw w `AKCJE`.
 REJESTR: tuple[ModulAkcji, ...] = (
-    procesy_akcje, maszyny_akcje, serwer_akcje, dostep_akcje, akcje_aktualizacji, polaczenia, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
-    konta_bezpieczenstwo, akcje_konfiguracji, wersje_code_cli, akcje_wydan, akcje_zlecen, akcje_hookow, akcje_kont_modelu, synchronizacja, akcje_dostepow,
+    procesy_akcje, maszyny_akcje, serwer_akcje, dostep_akcje, akcje_aktualizacji, polaczenia, uslugi_akcje, zadania_akcje, konta_serwera, zapora,
+    kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban, konta_bezpieczenstwo,
+    akcje_konfiguracji, wersje_code_cli, akcje_wydan, akcje_zlecen, akcje_hookow, akcje_kont_modelu, synchronizacja, akcje_dostepow,
 )
 # Akcja, którą wykonuje sama `Akcje` (serwer do serwera po zmianie kosza na sąsiedzie), więc nie ma modułu w rejestrze.
 AKCJE_WEWNETRZNE = ("odswiez-stan-kosza",)
@@ -117,7 +120,9 @@ AKCJE_JEDNOCZESNE_POJEDYNCZO = (*_zbierz(REJESTR, "POJEDYNCZO"), *POJEDYNCZO_BEZ
 SEKRETY: dict[str, Callable[[dict[str, Any], Any], str]] = dict(SEKRETY_BEZ_OGLOSZENIA)
 # Akcje, których hasło sprawdza tylko serwer strony: nie przechodzą kanałem podpisanym do innego serwera Danaco (tam hasła nikt by nie sprawdził).
 TYLKO_LOKALNIE = frozenset(_zbierz(REJESTR, "LOKALNE"))
-WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}
+WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
+    **{akcja: partial(modul.waliduj_cel, akcja) for akcja, modul in MODULY.items()}, **dict.fromkeys(AKCJE_WEWNETRZNE, cel_pusty),
+}
 WALIDATORY = WALIDATORY_CELU  # dawna nazwa z `akcje_zarzadzania.py`; czytają ją testy innych pakietów (do fali 3)
 
 
