@@ -200,7 +200,7 @@ function wpisPliku(katalog, nazwa) {
   const s = (katalog === "/" ? "" : katalog) + "/" + nazwa;
   if (s in pliki.dowiazania) return { nazwa, typ: "dowiazanie", rozmiar: null, zmieniono: "2026-10-06T20:00:00Z", prawa: "lrwxrwxrwx", wlasciciel: "root", grupa: "root", cel: pliki.dowiazania[s], cel_katalog: Array.isArray(pliki[pliki.dowiazania[s]]) };
   const katalogowy = Array.isArray(pliki[s]);
-  return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root" };
+  return { nazwa, typ: katalogowy ? "katalog" : "plik", rozmiar: katalogowy ? null : (pliki.pliki[s] || "").length, zmieniono: "2026-10-06T20:00:00Z", prawa: katalogowy ? "drwxr-xr-x" : "-rw-r--r--", wlasciciel: "root", grupa: "root", krytyczny: s === "/etc/caddy/Caddyfile" };
 }
 // Uprawnienia: drzewo /srv to zwykłe miejsce pracy, reszta to „system”: usługa nie odmawia, tylko zwraca ostrzeżenie ze skutkami (R-08, Q-15).
 function ostrzezeniaUprawnien(s) {
@@ -1268,6 +1268,11 @@ http.createServer((zadanie, wynik) => {
         licznik.zmianaHasla = cialo;
         if (cialo && cialo.obecne === "dobre") return odpowiedz(zadanie, wynik, 200, { ok: true, wylogowane: 1 });
         return odpowiedz(zadanie, wynik, 403, { ok: false, kod: "zle-haslo", komunikat: "Nieprawidłowe hasło." });
+      case "/api/profil/email/kod":
+        return odpowiedz(zadanie, wynik, 200, { ok: true, email: cialo && cialo.email });
+      case "/api/profil/email":
+        licznik.zmianaEmail = cialo;
+        return odpowiedz(zadanie, wynik, 200, { ok: true });
       case "/api/profil/sesja/wyloguj":
         licznik.wylogowanaSesja = cialo && cialo.id;
         return odpowiedz(zadanie, wynik, 200, { ok: true });

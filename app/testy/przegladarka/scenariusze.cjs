@@ -748,6 +748,14 @@ async function scenariuszProfiluIResetu(przegladarka) {
   // Samo „wylogowane” jest już w komunikacie o zmianie hasła („inne urządzenia zostały wylogowane”), więc czekanie idzie na komunikat tego działania.
   await strona.waitForFunction(() => /Urządzenie wylogowane/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   wynik("profil: wylogowanie innego urządzenia", (await licznik()).wylogowanaSesja === "s2");
+  // Po zapisaniu adresu pole „Nowy adres e-mail” jest puste: stan formularza i widoczne pole zgadzają się (uzgadnianie DOM).
+  await strona.locator("#profil-email").fill("nowy@example.pl");
+  await strona.locator("#widok button", { hasText: "Wyślij kod" }).click();
+  await strona.locator("#profil-kod").waitFor({ timeout: 8000 });
+  await strona.locator("#profil-kod").fill("123456");
+  await strona.locator("#widok button", { hasText: "Zapisz adres" }).click();
+  await strona.waitForFunction(() => /Adres zmieniony/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
+  wynik("profil: po zapisaniu adresu pole nowego adresu jest puste", (await strona.locator("#profil-email").inputValue()) === "", await strona.locator("#profil-email").inputValue());
   await strona.locator("#przycisk-wyloguj").click();
   await strona.locator("#logowanie-nie-pamietam").click();
   await strona.locator("#logowanie-nowe").waitFor({ timeout: 8000 });
@@ -966,6 +974,11 @@ async function scenariuszEksploratora(przegladarka) {
   await strona.locator("button", { hasText: "Usuń trwale" }).waitFor({ timeout: 8000 });
   wynik("pliki: poza koszem strona pyta o trwałe usunięcie", /nie trafi do kosza/.test(await strona.locator("#widok").innerText()));
   await strona.locator("button", { hasText: "Anuluj" }).click();
+  // Wysłanie pliku na plik krytyczny (Caddyfile): okno „Zastąp” opisuje skutek, a zatwierdzenie nadal jest przyciskiem (zasada: potwierdzenie bez blokad).
+  await strona.locator('input[type="file"][data-klucz^="wyslij-pole"]').setInputFiles({ name: "Caddyfile", mimeType: "text/plain", buffer: Buffer.from("nowy") });
+  await strona.locator("button", { hasText: "Zastąp Caddyfile" }).waitFor({ timeout: 8000 });
+  wynik("pliki: zastąpienie pliku krytycznego pokazuje opis skutku", /zastąpienie wysłanym plikiem może uszkodzić system/.test(await strona.locator("#widok").innerText()));
+  await strona.locator("button", { hasText: "Pomiń" }).click();
   await strona.locator(".tabela-plikow a", { hasText: "Caddyfile" }).click();
   await poleEdytora(strona).waitFor({ timeout: 8000 });
   await wpiszWEdytorze(strona, "a\nb\nc\n");
@@ -1253,6 +1266,11 @@ async function scenariuszZadan(przegladarka) {
     (await wiersze("tabela-zadania-danaco").count()) === 2 && (await wiersze("tabela-zadania-systemowe").count()) === 1, (await nazwyWierszy("tabela-zadania-danaco")).join(", "));
   await opcjaFiltra(strona, /^Danaco \(/).click();
   wynik("zadania: filtr „Danaco” ukrywa zadania systemowe", (await wiersze("tabela-zadania-danaco").count()) === 9 && (await strona.getByText("Zadania systemowe", { exact: true }).count()) === 0);
+  // „Wyczyść” zeruje stan filtra, więc pasek ma to pokazać: pole szukania puste, lista z powrotem na „Wszystkie” (A07-01).
+  await strona.getByPlaceholder("Szukaj zadania").fill("kosz");
+  await strona.locator("button.filtry-wyczysc").click();
+  const polaPoWyczyszczeniu = { tekst: await strona.getByPlaceholder("Szukaj zadania").inputValue(), lista: await strona.locator(".filtry select.filtry-lista").first().evaluate((s) => s.selectedOptions[0].textContent.trim()) };
+  wynik("zadania: „Wyczyść” w pasku filtrów opróżnia pole szukania i przywraca listę „Wszystkie”", polaPoWyczyszczeniu.tekst === "" && /^Wszystkie \(/.test(polaPoWyczyszczeniu.lista), JSON.stringify(polaPoWyczyszczeniu));
   await opcjaFiltra(strona, /^Wszystkie \(/).click();
   await strona.getByPlaceholder("Szukaj zadania").fill("kosz");
   await strona.waitForFunction(() => document.querySelectorAll("#tabela-zadania-danaco tbody tr:not(.tabela-wiersz-pusty)").length === 1);
@@ -1260,6 +1278,7 @@ async function scenariuszZadan(przegladarka) {
   await strona.getByPlaceholder("Szukaj zadania").fill("zzzz");
   wynik("zadania: pusty wynik szukania daje podpowiedź z „Wyczyść filtr”", /Żadne zadanie nie pasuje do filtra/.test(await widok()));
   await strona.getByRole("button", { name: "Wyczyść filtr" }).first().click();
+  wynik("zadania: „Wyczyść filtr” z pustego wyniku opróżnia też pole szukania (A07-01)", (await strona.getByPlaceholder("Szukaj zadania").inputValue()) === "");
 
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok" });
   await strona.locator("#tabela-zadania-danaco tbody tr", { hasText: "danaco-kosz-czysc" }).getByRole("button", { name: "Uruchom teraz" }).click();
