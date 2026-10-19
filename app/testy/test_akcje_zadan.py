@@ -401,7 +401,7 @@ class TestWspolnegoPoleceniaPozaPiaskownica(unittest.TestCase):
     """Trzy moduły uruchamiają polecenia poza piaskownicą (A03-19): wspólny początek ma jedno źródło, a dodatki każdego wariantu są jawne."""
 
     def test_warianty_maja_wspolny_poczatek_z_poza_sandbox(self) -> None:
-        przedrostek = poza_sandbox.PRZEDROSTEK_SYSTEMD_RUN
+        przedrostek = poza_sandbox.PRZEDROSTEK_URUCHOMIENIA_POZA_PIASKOWNICA
         self.assertEqual(przedrostek, ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec"))
         self.assertEqual(akcje_zadan.POLECENIE_POZA_PIASKOWNICA, przedrostek)
         self.assertEqual(kopie.POZA_SANDBOX, (*przedrostek, "-E", "LC_ALL=C"))
