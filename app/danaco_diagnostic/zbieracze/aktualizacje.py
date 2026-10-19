@@ -30,8 +30,9 @@ from ..dziennik import dziennik
 from ..kontekst import BladZrodla, Kontekst, iso
 from ..oczyszczanie import oczysc_tekst
 from ..pliki import zapisz_atomowo
+from ..poza_sandbox import POLECENIE_ODCZYTU_POZA_SANDBOXEM as POZA_SANDBOX
 from ..uwierzytelnianie import BladAkcji
-from .kopie import POZA_SANDBOX, liczba_z_parametru
+from .kopie import liczba_z_parametru
 
 CO_ILE_S = 1800
 LIMIT_SYMULACJI_S = 120.0

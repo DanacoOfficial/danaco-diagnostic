@@ -12,13 +12,14 @@ from typing import Any
 
 from ... import jednostki, kosz, krytyczne, zadania
 from ...kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
+from ...poza_sandbox import PRZEDROSTEK_SYSTEMD_RUN
 from ...uwierzytelnianie import BladAkcji
 
 URUCHOM_TERAZ = "uruchom-zadanie-teraz"
 WLACZ = "wlacz-zadanie"
 WYLACZ = "wylacz-zadanie"
 AKCJE_ZADAN = (URUCHOM_TERAZ, WLACZ, WYLACZ)
-POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+POLECENIE_POZA_PIASKOWNICA = PRZEDROSTEK_SYSTEMD_RUN
 POLECENIE_POZA_SANDBOX = POLECENIE_POZA_PIASKOWNICA  # alias do fali 3
 # Tyle czeka na wynik krótkiego zadania; dłuższe zostaje w tle, a strona pokaże jego wynik po zakończeniu.
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0

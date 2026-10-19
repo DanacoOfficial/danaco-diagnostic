@@ -3,9 +3,10 @@ import unittest
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import akcje_zadan
+from danaco_diagnostic import akcje_zadan, poza_sandbox
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
+from danaco_diagnostic.zbieracze import aktualizacje, kopie
 
 from .podstawa import ustawienia_probne
 from .test_akcje import FalszywiSasiedzi, PodstawaAkcji
@@ -355,6 +356,19 @@ class TestZadanNaDrugimSerwerze(PodstawaAkcjiZadan):
         odbiorca = Akcje(ustawienia, Uwierzytelnianie(ustawienia, self.zegar, self.zegar_unix), FalszywiSasiedzi(), wykonawca=self.wykonawca)
         tresc, podpis = self.uw.podpisz({"akcja": "wylacz-zadanie", "cel": {"jednostka": "x.service"}, "tryb": "wykonaj"})
         self.assertEqual(self.kod_bledu(odbiorca.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), "zle-zadanie")
+
+
+class TestWspolnegoPoleceniaPozaPiaskownica(unittest.TestCase):
+    """Trzy moduły uruchamiają polecenia poza piaskownicą (A03-19): wspólny początek ma jedno źródło, a dodatki każdego wariantu są jawne."""
+
+    def test_warianty_maja_wspolny_poczatek_z_poza_sandbox(self) -> None:
+        przedrostek = poza_sandbox.PRZEDROSTEK_SYSTEMD_RUN
+        self.assertEqual(przedrostek, ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec"))
+        self.assertEqual(akcje_zadan.POLECENIE_POZA_PIASKOWNICA, przedrostek)
+        self.assertEqual(kopie.POZA_SANDBOX, (*przedrostek, "-E", "LC_ALL=C"))
+        self.assertEqual(aktualizacje.POZA_SANDBOX, kopie.POZA_SANDBOX)
+        self.assertEqual(poza_sandbox.POLECENIE_POZA_SANDBOX[:len(przedrostek)], przedrostek)
+        self.assertEqual(poza_sandbox.POLECENIE_POZA_SANDBOX[len(przedrostek):], ("--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem"))
 
 
 if __name__ == "__main__":
