@@ -20,7 +20,7 @@ on nasłuchuje (pętla zwrotna), uruchamiane poleceniem `danaco-diagnostic poczt
 | `stalwart.py` | klient API Stalwart 0.16: JMAP (`x:Domain`, `x:Account`, `Email`, `Mailbox`), pobieranie załączników; `TransportStalwart` do podstawienia w testach (warstwa 4) | program (repozytorium) | tak |
 | `zarzadzanie.py` | operacje zarządzania pocztą (`OPERACJE`, `OPERACJE_ZMIENIAJACE`), walidacja parametrów, `main` podpolecenia `poczta` (warstwa 4) | program (repozytorium) | tak |
 | `cloudflare.py` | przekazywanie poczty w Cloudflare: przegląd stref we wspólnej puli wątków, reguły, adresy; `TransportCloudflare` (warstwa 4) | program (repozytorium) | tak |
-| `serwerow.py` | adapter poczty nad sąsiadami: operacje `poczta` na serwerze pocztowym (droga odziedziczona po `pliki/serwerow.py`) i przekazywanie w Cloudflare (warstwa 4) | program (repozytorium) | tak |
+| `serwerow.py` | adapter poczty nad wykonawcą zdalnym (`serwery/zdalne.py`): operacje `poczta` na serwerze pocztowym (lokalnie albo przez SSH), tokeny pobrań załączników i przekazywanie w Cloudflare (warstwa 4) | program (repozytorium) | tak |
 | `README.md` | ten opis | administrator | tak |
 
 ## Sprzątanie
