@@ -12,7 +12,13 @@ Koordynator, agenci workflow, weryfikator.
 |---|---|---|---|
 | `README.md` | ten opis | W7 | tak |
 | `wspolne.md` | zasady wspólne agentów (obowiązują w każdym etapie) | koordynator | tak |
-| `W1-A1.md` … `W7-A1.md` | polecenia etapu A1 dla agentów W1–W7 | koordynator | tak |
+| `W1-A1.md` | polecenie etapu A1 dla agenta W1 | koordynator | tak |
+| `W2-A1.md` | polecenie etapu A1 dla agenta W2 | koordynator | tak |
+| `W3-A1.md` | polecenie etapu A1 dla agenta W3 | koordynator | tak |
+| `W4-A1.md` | polecenie etapu A1 dla agenta W4 | koordynator | tak |
+| `W5-A1.md` | polecenie etapu A1 dla agenta W5 | koordynator | tak |
+| `W6-A1.md` | polecenie etapu A1 dla agenta W6 | koordynator | tak |
+| `W7-A1.md` | polecenie etapu A1 dla agenta W7 | koordynator | tak |
 
 ## Sprzątanie
 Bez sprzątania do zamknięcia prac.
