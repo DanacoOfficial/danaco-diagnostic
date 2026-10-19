@@ -7,7 +7,6 @@ import signal
 import socket
 import threading
 import time
-from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -44,6 +43,13 @@ from ..wyniki_maszyn import WynikiMaszyn
 from ..odczyty_zarzadzania import OdczytySerwerow
 from ..zadania_szczegoly import ZadaniaSerwerow
 from .ustawienia_zywe import UstawieniaZywe
+from .watki import LIMIT_KONCZENIA_WATKOW_S, Petla, Watki
+
+__all__ = [
+    "CO_ILE_NADZOR_ZLECEN_S", "CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S", "LIMIT_KONCZENIA_WATKOW_S", "LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S", "LIMIT_ODSWIEZENIA_KOSZA_S",
+    "MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S", "MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S", "NAZWA_PLIKU_SESJI", "NAZWA_PLIKU_STANU", "ODSTEP_ZAMYKANIA_SERWERA_S",
+    "PRZERWA_WATCHDOGA_S", "Usluga", "WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S", "powiadom_systemd",
+]
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
@@ -54,7 +60,6 @@ PRZERWA_WATCHDOGA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
 LIMIT_ODSWIEZENIA_KOSZA_S = 20.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
-LIMIT_KONCZENIA_WATKOW_S = 5.0
 # Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
 CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S = 60
 CO_ILE_NADZOR_ZLECEN_S = 5
@@ -107,7 +112,8 @@ class Usluga:
                                                           lambda: self.logowanie.profil.email, push=self.push)
         self.dodawanie = DodawanieSerwerow(zywe, self.zmien_ustawienia, plik_ustawien, ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj",
                                            konto_ssh=partial(zywe.wartosc, "konto_dodawania_serwerow"))
-        self._zatrzymaj = threading.Event()
+        self.watki = Watki()
+        self._zatrzymaj = self.watki.zdarzenie_stop
         self.monitor_stron = MonitorStron(zywe, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self._blokada = threading.Lock()
         self._blokada_probki = threading.Lock()
@@ -123,7 +129,7 @@ class Usluga:
         # Zbudzenie pętli zbierania po akcji: nowa próbka od razu, bez wstrzymywania odpowiedzi na akcję.
         self._probka_teraz = threading.Event()
         self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
-        self._watki: list[threading.Thread] = []
+        self.petle = self._zbuduj_petle()
         # Po podmianie ustawień sąsiedzi zestawiają połączenia od nowa, a obiekty z własnym polem `ustawienia` dostają nową wartość.
         zywe.obserwuj(self.sasiedzi.aktualizuj)
         zywe.przypisuj_do(self.akcje, self.logowanie, self.strona, self.uwierzytelnianie)
@@ -253,22 +259,23 @@ class Usluga:
             with self._blokada:
                 self._zbiorczy_json = self._html = None
 
-    def _petla_zbierania(self) -> None:
-        while not self._zatrzymaj.is_set():
-            poczatek = time.monotonic()
+    def _zbuduj_petle(self) -> dict[str, Petla]:
+        """Pętle okresowe usługi (jeden szablon `Petla`): okres czytany z żywych ustawień przy każdym obrocie, błąd kroku trafia do dziennika pod nazwą źródła."""
+        zywe = self.ustawienia_zywe
+        nadzor = orders_supervision.Nadzor(orders.CACHE, self.ustawienia.katalog_danych)
+        petle = (
             # Zbudzenie zgłoszone w trakcie próbki zostaje: akcja wykonana podczas zbierania dostaje własną próbkę zaraz po tej.
-            self._probka_teraz.clear()
-            try:
-                self._probka()
-            except Exception as blad:  # noqa: BLE001 — błąd jednej próbki nie zatrzymuje zbierania
-                dziennik.blad_zrodla("zbieranie", blad)
-            self._probka_teraz.wait(max(0.5, self.ustawienia.co_ile_s["probka"] - (time.monotonic() - poczatek)))
+            self.watki.petla("zbieranie", partial(zywe.wartosc, "co_ile_s.probka"), self._krok_zbierania, dziennik, budzik=self._probka_teraz, minimum_s=0.5),
+            self.watki.petla("sasiedzi", partial(zywe.wartosc, "co_ile_s.sasiedzi"), self.sasiedzi.odswiez_wszystkich, dziennik, minimum_s=1.0),
+            self.watki.petla("strona", partial(zywe.wartosc, "co_ile_s.strona"), self._zapisz_strone, dziennik, minimum_s=1.0),
+            # Centrum zleceń: nadzór co 5 s — odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole.
+            self.watki.petla("zlecenia-nadzor", CO_ILE_NADZOR_ZLECEN_S, nadzor.krok, dziennik, od_poczatku=False),
+        )
+        return {petla.nazwa: petla for petla in petle}
 
-    def _petla_sasiadow(self) -> None:
-        while not self._zatrzymaj.is_set():
-            poczatek = time.monotonic()
-            self.sasiedzi.odswiez_wszystkich()
-            self._zatrzymaj.wait(max(1.0, self.ustawienia.co_ile_s["sasiedzi"] - (time.monotonic() - poczatek)))
+    def _krok_zbierania(self) -> None:
+        self._probka_teraz.clear()
+        self._probka()
 
     def _zapisz_strone(self) -> None:
         stan = self._zbiorczy()
@@ -276,15 +283,6 @@ class Usluga:
             self.strona.zapisz(stan)
             if self.ustawienia.serwer_wydaje_polecenia:
                 self.powiadomienia_alarmow.sprawdz(stan)
-
-    def _petla_strony(self) -> None:
-        while not self._zatrzymaj.is_set():
-            poczatek = time.monotonic()
-            try:
-                self._zapisz_strone()
-            except Exception as blad:  # noqa: BLE001
-                dziennik.blad_zrodla("strona", blad)
-            self._zatrzymaj.wait(max(1.0, self.ustawienia.co_ile_s["strona"] - (time.monotonic() - poczatek)))
 
     def _sprzatnij_punkty_kopii(self) -> None:
         """Odmontowuje punkt kopii po bezczynności (i po przerwanym montowaniu); odmontowanie trafia do dziennika akcji."""
@@ -311,28 +309,9 @@ class Usluga:
             self._zapisz_odmontowanie(wynik.get("punkt"), wynik.get("utworzono"), "zatrzymanie-uslugi")
 
     def _petla_punktow_kopii(self) -> None:
-        while not self._zatrzymaj.is_set():
-            try:
-                self._sprzatnij_punkty_kopii()
-            except Exception as blad:  # noqa: BLE001 — błąd jednego przebiegu nie zatrzymuje sprzątania
-                dziennik.blad_zrodla("punkty-kopii", blad)
-            self._zatrzymaj.wait(CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S)
-
-    def _petla_nadzoru_zlecen(self) -> None:
-        """Centrum zleceń: nadzór co 5 s — odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole."""
-        nadzor = orders_supervision.Nadzor(orders.CACHE, self.ustawienia.katalog_danych)
-        while not self._zatrzymaj.is_set():
-            try:
-                nadzor.krok()
-            except Exception as blad:  # noqa: BLE001 — błąd jednego przebiegu nie zatrzymuje nadzoru
-                dziennik.blad_zrodla("zlecenia-nadzor", blad)
-            self._zatrzymaj.wait(CO_ILE_NADZOR_ZLECEN_S)
-
-    def _uruchom_watek(self, cel: Callable[[], None], nazwa: str) -> threading.Thread:
-        watek = threading.Thread(target=cel, name=nazwa, daemon=True)
-        watek.start()
-        self._watki.append(watek)
-        return watek
+        """Wątek sprzątania punktów kopii: co minutę po zakończeniu poprzedniego przebiegu. Logika odmontowania leży jeszcze w usłudze (przejdzie do domeny
+        `pliki` razem z tą pętlą), więc pętlę składa się tu, a nie w `_zbuduj_petle`."""
+        Petla("punkty-kopii", CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S, self._sprzatnij_punkty_kopii, dziennik, zatrzymanie=self._zatrzymaj, od_poczatku=False).wykonaj()
 
     # --- uruchomienie --------------------------------------------------------------------------
 
@@ -351,20 +330,20 @@ class Usluga:
         for adres in self.ustawienia.nasluch:
             serwer = SerwerHTTP((adres, self.ustawienia.port), self)
             self._serwery.append(serwer)
-            self._uruchom_watek(lambda serwer=serwer: serwer.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), f"http-{adres}:{self.ustawienia.port}")
+            self.watki.uruchom(f"http-{adres}:{self.ustawienia.port}", partial(serwer.serve_forever, poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S))
         if self.ustawienia.gniazdo_caddy:
             gniazdo = SerwerHTTPGniazdo(self.ustawienia.gniazdo_caddy, self, self.ustawienia.grupa_caddy)
             self._serwery.append(gniazdo)
-            self._uruchom_watek(lambda: gniazdo.serve_forever(poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S), "http-caddy-gniazdo")
-        self._uruchom_watek(self._petla_zbierania, "zbieranie")
-        self._uruchom_watek(self._petla_sasiadow, "sasiedzi")
-        self._uruchom_watek(self._petla_punktow_kopii, "punkty-kopii")
-        self._uruchom_watek(self._petla_nadzoru_zlecen, "zlecenia-nadzor")
-        self._uruchom_watek(self.monitor_stron.petla, "strony-sprawdzanie")
+            self.watki.uruchom("http-caddy-gniazdo", partial(gniazdo.serve_forever, poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S))
+        self.watki.uruchom_petle(self.petle["zbieranie"])
+        self.watki.uruchom_petle(self.petle["sasiedzi"])
+        self.watki.uruchom("punkty-kopii", self._petla_punktow_kopii)
+        self.watki.uruchom_petle(self.petle["zlecenia-nadzor"])
+        self.watki.uruchom("strony-sprawdzanie", self.monitor_stron.petla)
         self.odwiedziny.uruchom()
         self.config.uruchom()
         self._czekaj_na_pierwsza_probke()
-        self._uruchom_watek(self._petla_strony, "strona")
+        self.watki.uruchom_petle(self.petle["strona"])
 
     def zmien_ustawienia(self, ustawienia: Ustawienia) -> None:
         """Ustawienia po dodaniu albo usunięciu serwera ze strony, bez ponownego uruchomienia usługi."""
@@ -373,8 +352,7 @@ class Usluga:
     def zatrzymaj(self) -> None:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
         żeby po powrocie nie zapisywały już plików stanu ani strony."""
-        self._zatrzymaj.set()
-        self._probka_teraz.set()  # budzi pętlę zbierania, która czeka na zdarzenie, nie na `_zatrzymaj`
+        self.watki.zglos_zatrzymanie()
         self.terminale.zatrzymaj()
         self.asystent.zatrzymaj()
         self.odwiedziny.zatrzymaj()
@@ -388,11 +366,7 @@ class Usluga:
         except OSError as blad:
             dziennik.blad_zrodla("sesje-po-restarcie", blad)
         self.sasiedzi.zamknij()
-        koniec = time.monotonic() + LIMIT_KONCZENIA_WATKOW_S
-        for watek in self._watki:
-            if watek is not threading.current_thread():
-                watek.join(max(0.0, koniec - time.monotonic()))
-        self._watki.clear()
+        self.watki.poczekaj_na_koniec()
         self._odmontuj_punkt_kopii()
 
     def uruchom(self) -> int:

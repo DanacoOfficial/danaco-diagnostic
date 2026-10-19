@@ -3,6 +3,7 @@ import dataclasses
 import http.client
 import json
 import os
+import queue
 import re
 import shutil
 import signal
@@ -161,7 +162,7 @@ class TestUslugi(PodstawaUslugi):
         usluga.ustawienia = dataclasses.replace(usluga.ustawienia, co_ile_s={**usluga.ustawienia.co_ile_s, "probka": 600})
         probki: list[float] = []
         usluga._probka = lambda: probki.append(time.monotonic())
-        watek = threading.Thread(target=usluga._petla_zbierania, name="zbieranie-test", daemon=True)
+        watek = threading.Thread(target=usluga.petle["zbieranie"].wykonaj, name="zbieranie-test", daemon=True)
         watek.start()
         self.addCleanup(watek.join, 5)
         self.addCleanup(usluga._probka_teraz.set)
@@ -176,6 +177,33 @@ class TestUslugi(PodstawaUslugi):
         usluga._probka_teraz.set()
         watek.join(2)
         self.assertFalse(watek.is_alive(), "zatrzymanie budzi pętlę czekającą na zdarzenie próbki")
+
+    def test_okres_petli_jest_czytany_z_zywych_ustawien(self) -> None:
+        """Zmiana ustawień ze strony (np. dodanie serwera) działa na pętle bez ponownego uruchomienia usługi."""
+        usluga = self.nowa("a", wolny_port())
+        self.assertEqual({nazwa: petla.okres_s() for nazwa, petla in usluga.petle.items() if nazwa != "zlecenia-nadzor"}, {"zbieranie": 1, "sasiedzi": 1, "strona": 1})
+        usluga.zmien_ustawienia(dataclasses.replace(usluga.ustawienia, co_ile_s={**usluga.ustawienia.co_ile_s, "probka": 7, "sasiedzi": 8, "strona": 9}))
+        self.assertEqual({nazwa: petla.okres_s() for nazwa, petla in usluga.petle.items() if nazwa != "zlecenia-nadzor"}, {"zbieranie": 7, "sasiedzi": 8, "strona": 9})
+
+    def test_blad_odpytywania_sasiadow_trafia_do_dziennika_i_nie_zatrzymuje_petli(self) -> None:
+        """Dawna pętla sąsiadów nie łapała błędów: pierwszy wyjątek kończył wątek po cichu, a stan sąsiadów przestawał się odświeżać."""
+        wywolania = iter([OSError("brak sieci"), *[None] * 100])
+        obroty: queue.Queue[object] = queue.Queue()
+
+        def odswiez(*_) -> None:
+            wynik = next(wywolania)
+            obroty.put(wynik)
+            if wynik is not None:
+                raise wynik
+
+        with mock.patch("danaco_diagnostic.sasiedzi.Sasiedzi.odswiez_wszystkich", odswiez):
+            usluga = self.nowa("a", wolny_port())
+        petla = usluga.petle["sasiedzi"]
+        petla.uruchom()
+        self.addCleanup(petla.zatrzymaj, 5)
+        self.assertIsInstance(obroty.get(timeout=5), OSError)
+        self.assertIsNone(obroty.get(timeout=5), "po błędzie pętla robi następny obrót")
+        self.assertTrue(any("zrodlo=sasiedzi" in tekst for _, tekst in self.wpisy), self.wpisy)
 
     def test_zakonczone_polecenia_i_sekcje_zglaszaja_postep(self) -> None:
         from danaco_diagnostic import stan as modul_stanu
@@ -226,7 +254,7 @@ class TestUslugi(PodstawaUslugi):
     def test_po_zatrzymaniu_watki_nie_pracuja(self) -> None:
         usluga = self.nowa("a", wolny_port())
         usluga.start()
-        watki = list(usluga._watki)
+        watki = usluga.watki.wszystkie()
         self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "punkty-kopii", "zlecenia-nadzor", "strony-sprawdzanie", "strona"})
         usluga.zatrzymaj()
         self.assertEqual([w.name for w in watki if w.is_alive()], [])
