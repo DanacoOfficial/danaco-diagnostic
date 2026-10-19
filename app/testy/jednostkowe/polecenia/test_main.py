@@ -214,6 +214,17 @@ class TestPolecen(PrzypadekZKatalogiem):
         for wywolanie in zbierz.call_args_list:
             self.assertFalse(wywolanie.args[0].zapisuje_historie_alarmow, "jednorazowe polecenie nie pisze historii alarmów usługi")
 
+    def test_stan_wstrzykuje_sekcje_konfiguracji_code_cli_jak_usluga(self) -> None:
+        """Zbieracze nie znają domeny Danaco Config, więc bez dostawcy w kontekście sekcja `danaco_config` byłaby w tym poleceniu niedostępna."""
+        with mock.patch.object(stan.modul_stanu, "zbierz_serwer", side_effect=[{}, {}]) as zbierz, mock.patch.object(stan.time, "sleep"), \
+                mock.patch.object(stan.raport_konfiguracji, "sekcja_stanu", return_value={"miejsca": 3}) as sekcja:
+            self.uruchom(stan.wykonaj, zbiorczy=False)
+            for wywolanie in zbierz.call_args_list:
+                k = wywolanie.args[0]
+                self.assertEqual(k.sekcja_konfiguracji_code_cli(), {"miejsca": 3})
+                sekcja.assert_called_with(k)
+                self.assertIsNone(k.sekcja_stron, "sekcję stron składa tylko usługa")
+
     def test_stan_zbiorczy_odpytuje_sasiadow_i_sklada_stan(self) -> None:
         zbiorczy = {"serwery": {"danaco-nexus": {}, "danaco-server": {}}, "kolejnosc": ["danaco-nexus", "danaco-server"]}
         with mock.patch.object(stan, "stan_lokalny", return_value={"serwer": "danaco-nexus"}), mock.patch.object(stan, "Sasiedzi", FalszywiSasiedzi), \
