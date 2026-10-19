@@ -265,7 +265,7 @@ def walidacja_caddy(k: Kontekst, w: dict[str, str]) -> dict[str, Any] | None:
     if not argv or Path(argv[0]).name != "caddy" or indeks < 0 or indeks + 1 >= len(argv):
         return None
     # Import leniwy: `sasiedzi` importuje moduły akcji, które importują ten moduł. Ten sam przełącznik root/sudo co drogi SSH
-    # (testy podstawiają go w testy/__init__.py); stara nazwa `_dziala_jako_root` zostaje do fali 3 (W04 dodaje publiczną).
+    # (testy podstawiają go przez `srodowisko.udawaj_root()` w `setUp`); stara nazwa `_dziala_jako_root` zostaje do fali 3 (W04 dodaje publiczną).
     from ... import sasiedzi
     if not sasiedzi._dziala_jako_root():
         return _walidacja_caddy_przez_sudo(k, argv[indeks + 1])

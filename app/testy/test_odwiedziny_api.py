@@ -17,6 +17,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .odwiedziny_pomoc import CADDYFILE, POCZATEK, czlowiek, dopisz
 from .podstawa import ustawienia_probne
+from .pomoce import srodowisko
 from .test_odwiedziny_zapytania import wypelnij
 from .test_serwer import PodstawaSerwera
 
@@ -217,6 +218,10 @@ class TestObuSerwerow(PodstawaOdwiedzinApi):
 
 
 class TestPolecenia(PodstawaOdwiedzinApi):
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
+
     def test_polecenie_ssh_dla_drugiego_serwera(self) -> None:
         ust = ustawienia_probne(self.katalog / "a", sasiedzi=[{"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "danaco-official"}])
         fasada = Odwiedziny(lambda: ust, zegar=lambda: TERAZ)

@@ -19,6 +19,7 @@ from danaco_diagnostic.mowa_google import FfmpegZdalny
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import ustawienia_probne
+from .pomoce import srodowisko
 from .test_asystent import KONTO_ASYSTENTA, KONTO_SSH, KlientGooglePodstawiony, PodstawaAsystenta, ProcesProbny, TOKEN_PROBNY_2, strumien_prosty, tekst_delta, wiersz, wynik_ok
 
 
@@ -465,6 +466,7 @@ class TestMowyNaSasiedzie(PodstawaAsystenta):
 
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
         self.ustaw_zdalna()
 
     def ustaw_zdalna(self, **mowa: Any) -> None:
