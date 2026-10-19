@@ -1,5 +1,5 @@
-"""Samokontrola instalacji (polecenie `sprawdz`): ustawienia, katalogi, prawa, klucz, hasło, katalog stanu, gniazdo Caddy, biblioteka
-`cryptography`, konto usługi, nasłuch i asystent. Każda kontrola daje wiersz (`OK`, `UWAGA` albo `BŁĄD`); kod wyjścia polecenia zależy tylko od błędów."""
+"""Samokontrola instalacji (polecenie `sprawdz`): ustawienia, katalogi, prawa, klucz, hasło, katalog stanu, gniazdo Caddy, biblioteki
+`cryptography` i PyYAML, konto usługi, nasłuch i asystent. Każda kontrola daje wiersz (`OK`, `UWAGA` albo `BŁĄD`); kod wyjścia polecenia zależy tylko od błędów."""
 
 import grp
 import importlib
@@ -132,6 +132,20 @@ def _biblioteka_cryptography() -> tuple[str, str]:
     return ("OK", f"Biblioteka cryptography jest dostępna (wersja {wersja}).")
 
 
+def _biblioteka_yaml() -> tuple[str, str]:
+    """Kontrola składni plików YAML przed zapisem (`wspolne/kontrola_skladni.py`) działa tylko z pakietem systemowym python3-yaml; bez niego plik zapisuje
+    się bez kontroli. To ostrzeżenie, nie błąd (decyzja D-12), a treść jest ta sama co w ostrzeżeniu instalatora (A02-09)."""
+    try:
+        importlib.import_module("yaml")
+    except ImportError:
+        return ("UWAGA", "Brak pakietu python3-yaml: pliki YAML będą zapisywane bez kontroli składni.")
+    try:
+        wersja = importlib.metadata.version("PyYAML")
+    except importlib.metadata.PackageNotFoundError:
+        wersja = "nieznana"
+    return ("OK", f"Biblioteka PyYAML jest dostępna (wersja {wersja}).")
+
+
 def _konto_uslugi(k: Kontekst) -> list[tuple[str, str]]:
     """Konto, na którym działa jednostka usługi: szablon jednostki w repozytorium nie ma `User=`, więc usługa z szablonu działa jako root;
     jednostka produkcyjna powinna mieć konto usługi z ograniczonymi uprawnieniami (ostrzeżenie, bo instalacja działa; uzgodnienie szablonu to A02-02)."""
@@ -206,6 +220,7 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki.extend(_katalog_stanu(ust))
     wyniki.extend(_gniazdo_caddy(ust))
     wyniki.append(_biblioteka_cryptography())
+    wyniki.append(_biblioteka_yaml())
     wyniki.extend(_konto_uslugi(k))
     if ust.srodowiska_kod is not None:
         wyniki.append(("OK", f"Kod brokera maszyn: {ust.srodowiska_kod}.") if ust.srodowiska_kod.is_dir() else ("BŁĄD", f"Brak katalogu {ust.srodowiska_kod}."))

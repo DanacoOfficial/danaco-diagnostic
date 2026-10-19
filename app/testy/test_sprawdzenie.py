@@ -143,6 +143,27 @@ class TestZaleznosciIKontaUslugi(PrzypadekZKatalogiem):
                 mock.patch.object(sprawdzenie.importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError("cryptography")):
             self.assertEqual(sprawdzenie._biblioteka_cryptography()[1], "Biblioteka cryptography jest dostępna (wersja nieznana).")
 
+    def test_brak_pyyaml_to_ostrzezenie_nie_blad(self) -> None:
+        """PyYAML jest opcjonalny jak `cryptography` (D-12): bez niego pliki YAML zapisują się bez kontroli składni, a samokontrola ostrzega tym samym
+        tekstem co instalator (A02-09), nie zgłasza błędu."""
+        with mock.patch.object(sprawdzenie.importlib, "import_module", side_effect=ModuleNotFoundError("No module named 'yaml'")) as import_modulu:
+            self.assertEqual(sprawdzenie._biblioteka_yaml(), ("UWAGA", "Brak pakietu python3-yaml: pliki YAML będą zapisywane bez kontroli składni."))
+        self.assertEqual([w.args[0] for w in import_modulu.call_args_list], ["yaml"])
+        with mock.patch.object(sprawdzenie.importlib, "import_module"), mock.patch.object(sprawdzenie.importlib.metadata, "version", return_value="6.0.2"):
+            self.assertEqual(sprawdzenie._biblioteka_yaml(), ("OK", "Biblioteka PyYAML jest dostępna (wersja 6.0.2)."))
+        with mock.patch.object(sprawdzenie.importlib, "import_module"), \
+                mock.patch.object(sprawdzenie.importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError("PyYAML")):
+            self.assertEqual(sprawdzenie._biblioteka_yaml()[1], "Biblioteka PyYAML jest dostępna (wersja nieznana).")
+
+    def test_samokontrola_podaje_oba_pakiety_opcjonalne_a_ich_brak_nie_jest_bledem(self) -> None:
+        """Wiersze o `cryptography` i PyYAML są w wyniku całej samokontroli, a ich brak to `UWAGA` (nigdy `BŁĄD`)."""
+        with mock.patch.object(sprawdzenie.importlib, "import_module", side_effect=ModuleNotFoundError("brak")), \
+                mock.patch.object(sprawdzenie, "_nasluch", return_value=[]):
+            wyniki = sprawdzenie.sprawdz_instalacje(ustawienia_probne(self.katalog))
+        self.assertIn(("UWAGA", "Brak pakietu python3-yaml: pliki YAML będą zapisywane bez kontroli składni."), wyniki)
+        wiersze_cryptography = [w for w in wyniki if "python3-cryptography" in w[1]]
+        self.assertEqual([poziom for poziom, _ in wiersze_cryptography], ["UWAGA"], wyniki)
+
     def konto_uslugi(self, wynik: object) -> list[tuple[str, str]]:
         def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
             self.assertEqual(argv[:3], ["systemctl", "show", "--no-pager"])

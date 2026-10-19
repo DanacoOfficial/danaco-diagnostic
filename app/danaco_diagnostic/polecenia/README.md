@@ -21,7 +21,7 @@ pozostałych serwerach, timery kosztów i aktualizacji), testy `testy/jednostkow
 | `__init__.py` | parser (`zbuduj_parser`), tablica poleceń (`POLECENIA`: nazwa → moduł), `main` i wczytanie ustawień z kodem 78 przy ich błędzie (warstwa 7) | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
 | `wejscie.py` | parametry operacji z pierwszego wiersza standardowego wejścia (nie z argumentów, bo te widać na liście procesów) (warstwa 7) | administrator | tak |
-| `sprawdzenie.py` | samokontrola instalacji: ustawienia, katalogi, prawa, klucz, hasło, katalog stanu, gniazdo Caddy, biblioteka `cryptography`, konto usługi, nasłuch i asystent; wiersze `OK`, `UWAGA`, `BŁĄD` (warstwa 7) | administrator | tak |
+| `sprawdzenie.py` | samokontrola instalacji: ustawienia, katalogi, prawa, klucz, hasło, katalog stanu, gniazdo Caddy, biblioteki `cryptography` i PyYAML (ich brak to `UWAGA`), konto usługi, nasłuch i asystent; wiersze `OK`, `UWAGA`, `BŁĄD` (warstwa 7) | administrator | tak |
 | `usluga.py` | podpolecenie `usluga`: uruchamia `Usluga` (warstwa 7) | administrator | tak |
 | `stan.py` | podpolecenie `stan [--zbiorczy]`: dwie próbki w odstępie sekundy, wynik JSON; `stan_lokalny` dla `strona` (warstwa 7) | administrator | tak |
 | `strona.py` | podpolecenie `strona [--do plik]`: jednorazowe wygenerowanie `index.html` (zapis atomowy) (warstwa 7) | administrator | tak |
