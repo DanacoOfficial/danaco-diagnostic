@@ -57,7 +57,8 @@ i odtwarza nakładkę i jednostkę. Jeśli przeniesienie jest niemożliwe (inny 
 z komunikatem, a nowy powstaje pusty.
 
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
-dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
+dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (moduły Node: `cd app/testy && npm ci`; opis testów, wymagań środowiska i
+uruchamiania równoległego: `app/testy/README.md`, scenariuszy przeglądarkowych: `app/testy/przegladarka/README.md`).
 
 ## Samokontrola instalacji
 `danaco-diagnostic sprawdz` (także `danaco-diagnostic-zainstaluj --sprawdz`) daje wiersz `OK`, `UWAGA` albo `BŁĄD` dla każdej kontroli; kod wyjścia zależy tylko od błędów.

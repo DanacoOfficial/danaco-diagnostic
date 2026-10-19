@@ -118,8 +118,14 @@ async function scenariuszListy(przegladarka) {
   const widok = await tekst(strona.locator("#widok"));
   wynik("lista: bez znaczników i podpowiedzi szablonu README", !/<!--|uzupełnia agent|szablon: uzupełnij/.test(widok), widok.slice(0, 200));
   const liczbaZapisanych = DANE.listy[SERWER].sesje.length;
-  const l = await licznik();
-  wynik("lista: sesje zapisane pobrane z obu serwerów", ["danaco-nexus", "danaco-server"].every((s) => l.sesjeClaude.odczyty.some((o) => o.odczyt === "sesje-claude" && o.serwer === s)), JSON.stringify(l.sesjeClaude.odczyty));
+  const odczytyObuSerwerow = (stan) => ["danaco-nexus", "danaco-server"].every((s) => stan.sesjeClaude.odczyty.some((o) => o.odczyt === "sesje-claude" && o.serwer === s));
+  // Lista pokazuje się po odpowiedzi pierwszego serwera, a odczyt drugiego może dotrzeć później (pod obciążeniem po ponad sekundzie): czekamy na oba.
+  let l = await licznik();
+  for (let proba = 0; proba < 50 && !odczytyObuSerwerow(l); proba += 1) {
+    await new Promise((r) => setTimeout(r, 100));
+    l = await licznik();
+  }
+  wynik("lista: sesje zapisane pobrane z obu serwerów", odczytyObuSerwerow(l), JSON.stringify(l.sesjeClaude.odczyty));
   const wUzyciu = wiersz(strona, "Rozbudowa asystenta");
   wynik("lista: sesja zapisana i jej proces to jeden wiersz (aktywna, Zakończ, bez Usuń)", (await wUzyciu.count()) === 1 && /Aktywna/.test(await tekst(wUzyciu)) && (await wUzyciu.locator("button", { hasText: "Zakończ" }).count()) === 1 && (await wUzyciu.locator("button", { hasText: "Usuń" }).count()) === 0, await tekst(wUzyciu));
   const dluga = wiersz(strona, "Pytanie numer 1 o porządek sesji");
