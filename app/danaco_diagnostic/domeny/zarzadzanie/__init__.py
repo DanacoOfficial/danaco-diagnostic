@@ -17,6 +17,7 @@ KODY_BLEDOW: dict[str, HTTPStatus] = {
 __all__ = [
     "KODY_BLEDOW",
     "dostep",
+    "dostep_akcje",
     "dostep_wzorzec",
     "dyski_szczegoly",
     "dziennik_systemowy",
@@ -25,9 +26,12 @@ __all__ = [
     "konta_bezpieczenstwo",
     "konta_serwera",
     "kontenery_akcje",
+    "maszyny_akcje",
     "ochrona_adresow",
     "porty_dockera",
+    "procesy_akcje",
     "procesy_lista",
+    "serwer_akcje",
     "sesje_code_cli",
     "sesje_code_cli_przebieg",
     "tokeny_github",
@@ -35,6 +39,7 @@ __all__ = [
     "witryny_caddy",
     "wyniki_maszyn",
     "zadania_akcje",
+    "zadania_szczegoly",
     "zakonczenie_grup",
     "zapora",
 ]

@@ -1,5 +1,6 @@
-"""Domena aktualizacji systemu: zadanie instalacji uruchamiane poza usługą diagnostyki (`zadanie`, podpolecenie `aktualizuj`) i wstrzymywanie
-pakietów (`wstrzymanie_pakietow`). Lista poprawek, blokada apt i stan zadania to zbieracz (`zbieracze.aktualizacje`)."""
+"""Domena aktualizacji systemu: akcje strony (`akcje`: sprawdzenie listy poprawek i instalacja), zadanie instalacji uruchamiane poza usługą
+diagnostyki (`zadanie`, podpolecenie `aktualizuj`) i wstrzymywanie pakietów (`wstrzymanie_pakietow`). Lista poprawek, blokada apt i stan zadania
+to zbieracz (`zbieracze.aktualizacje`)."""
 
 from http import HTTPStatus
 
@@ -7,4 +8,4 @@ from http import HTTPStatus
 # które mapuje warstwa HTTP; domena nie wprowadza własnych kodów błędów (W11 scala słowniki domen w fali 2).
 KODY_BLEDOW: dict[str, HTTPStatus] = {}
 
-__all__ = ["KODY_BLEDOW", "wstrzymanie_pakietow", "zadanie"]
+__all__ = ["KODY_BLEDOW", "akcje", "wstrzymanie_pakietow", "zadanie"]
