@@ -34,6 +34,19 @@ STAN_STRONY = {"wersja_kontraktu": 1, "zrodlo": "danaco-nexus", "kolejnosc": ["d
                "serwer_akcji": "danaco-nexus", "serwery": {}}
 
 
+class PolaczenieGniazda(http.client.HTTPConnection):
+    """Połączenie HTTP z serwerem nasłuchującym na gnieździe uniksowym (tak do usługi wchodzi Caddy)."""
+
+    def __init__(self, sciezka: Path, **nazwane: Any) -> None:
+        super().__init__("localhost", **nazwane)
+        self.sciezka_gniazda = sciezka
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(self.sciezka_gniazda))
+
+
 class FalszywyMonitorStron:
     def szczegoly(self, id_celu: str) -> list[dict[str, Any]]:
         return [{"droga": "lokalnie", "szereg": [80, None], "przerwy": []}] if id_celu == "https:a.test" else []
@@ -116,8 +129,12 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         self.assertEqual((status, sesja["bezczynnosc_s"]), (200, 3600))
         return sesja["sesja"]
 
+    def polaczenie(self) -> http.client.HTTPConnection:
+        """Połączenie z serwerem próbnym (TCP na pętli zwrotnej); testy przez Caddy podmieniają je na gniazdo uniksowe."""
+        return http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+
     def zapytanie(self, metoda: str, sciezka: str, tresc: Any = None, naglowki: dict[str, str] | None = None, surowe: bytes | None = None) -> tuple[int, dict[str, str], bytes]:
-        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        polaczenie = self.polaczenie()
         try:
             wysylane = dict(naglowki or {})
             cialo = surowe
@@ -474,11 +491,17 @@ class TestTresciZadania(PodstawaSerwera):
 
 
 class TestPrzezCaddy(PodstawaSerwera):
+    """Zasady dla ruchu z Caddy sprawdzane na prawdziwym wejściu Caddy, czyli na gnieździe uniksowym (`SerwerHTTPGniazdo`)."""
+
     PUBLICZNY = "https://diagnostyka.example.pl"
+
+    def polaczenie(self) -> http.client.HTTPConnection:
+        return PolaczenieGniazda(self.gniazdo, timeout=10)
 
     def setUp(self) -> None:
         super().setUp()
         self.zatrzymaj()
+        self.gniazdo = self.katalog / "caddy-ruch.sock"
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999"], adres_publiczny=self.PUBLICZNY)
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
@@ -487,8 +510,7 @@ class TestPrzezCaddy(PodstawaSerwera):
         self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)
         self.usluga.zbiorczy = b'{"serwery":{}}'
         self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
-        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga, przez_caddy=True)
-        self.port = self.serwer.server_address[1]
+        self.serwer = serwer.SerwerHTTPGniazdo(self.gniazdo, self.usluga, "grupa-ktorej-nie-ma")
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
 
@@ -915,11 +937,7 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         self.watek.start()
 
     def zapytanie_gniazdem(self, metoda: str, sciezka: str, naglowki: dict[str, str]) -> tuple[int, dict]:
-        class Polaczenie(http.client.HTTPConnection):
-            def connect(polaczenie) -> None:
-                polaczenie.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                polaczenie.sock.connect(str(self.gniazdo))
-        polaczenie = Polaczenie("localhost", timeout=10)
+        polaczenie = PolaczenieGniazda(self.gniazdo, timeout=10)
         try:
             polaczenie.request(metoda, sciezka, headers=naglowki)
             odpowiedz = polaczenie.getresponse()

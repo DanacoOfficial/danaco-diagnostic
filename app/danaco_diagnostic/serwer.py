@@ -1245,8 +1245,8 @@ class Obsluga(BaseHTTPRequestHandler):
         dlugosc = self.headers.get("Content-Length", "")
         if not _liczba_ascii(dlugosc) or not 0 < int(dlugosc) <= MAKS_NAGRANIA_ASYSTENTA_B:
             raise BladAkcji("zle-zadanie", "Nagranie jest puste albo za długie.")
-        tekst, engine = self.usluga.asystent.mowa.rozpoznaj(self._czytaj_tresc(int(dlugosc)))
-        self._json({"ok": True, "tekst": tekst, "engine": engine})
+        tekst, rozpoznawanie = self.usluga.asystent.mowa.rozpoznaj(self._czytaj_tresc(int(dlugosc)))
+        self._json({"ok": True, "tekst": tekst, "engine": rozpoznawanie})  # nazwa pola `engine` to kontrakt odpowiedzi (D-29)
 
     def _porzuc_nieprzeczytana_tresc(self) -> None:
         """Po odpowiedzi wysłanej przed odczytem treści żądania (odmowa sesji, źródła, limitu): czyta i porzuca treść — do
@@ -1962,10 +1962,10 @@ class SerwerHTTP(OgraniczenieLiczbyPolaczen, ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
     request_queue_size = 32
+    przez_caddy = False  # ruch z Caddy wchodzi wyłącznie gniazdem uniksowym (`SerwerHTTPGniazdo`)
 
-    def __init__(self, adres: tuple[str, int], usluga: Usluga, przez_caddy: bool = False) -> None:
+    def __init__(self, adres: tuple[str, int], usluga: Usluga) -> None:
         self.usluga = usluga
-        self.przez_caddy = przez_caddy
         super().__init__(adres, Obsluga)
 
     def server_bind(self) -> None:
@@ -1979,10 +1979,10 @@ class SerwerHTTPGniazdo(OgraniczenieLiczbyPolaczen, socketserver.ThreadingUnixSt
 
     daemon_threads = True
     request_queue_size = 32
+    przez_caddy = True
 
     def __init__(self, sciezka: Path, usluga: Usluga, grupa: str) -> None:
         self.usluga = usluga
-        self.przez_caddy = True
         self.sciezka = sciezka
         self.grupa = grupa
         sciezka.unlink(missing_ok=True)
