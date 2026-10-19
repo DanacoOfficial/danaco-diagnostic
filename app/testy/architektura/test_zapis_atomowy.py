@@ -36,7 +36,6 @@ WLASNE_KOPIE_ZAMROZONE: dict[str, tuple[int, str]] = {
     "domeny.alarmy.wyciszenia_akcje": (1, "do W13: plik wyciszeń alarmów, zapis przeniesiony tu z `zbieracze/wyciszenia_alarmow.py` (W02); "
                                           "`zapisz_atomowo(model.plik(ustawienia), json, 0o600)`"),
     "geolokalizacja": (1, "do zmiany: pobrana baza MMDB synchronizowana przed zamianą (W09)"),
-    "historia_alarmow": (1, "do zmiany: A03-21 — historia alarmów przechodzi na `zapisz_atomowo` w następnym commicie (W19)"),
     "klucze_ssh": (2, "do zmiany: zapis pliku kluczy z zachowaniem właściciela, `fsync` pliku i katalogu (W06)"),
     "uprawnienia": (3, "zasadny: dziennik cofania uprawnień — dopisywanie z `fsync`, nie podmiana pliku (W05)"),
     "wspolne.sciezki": (2, "zasadny: zapis obok z podmianą zachowujący właściciela i prawa pliku (eksplorator plików)"),

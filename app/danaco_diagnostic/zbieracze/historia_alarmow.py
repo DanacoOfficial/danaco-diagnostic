@@ -8,14 +8,13 @@ jeden alarm i zaczyna drugi. Stronę zasila odczyt `alarmy-historia`, który ka�
 """
 
 import json
-import os
-import secrets
 from pathlib import Path
 from typing import Any
 
 from ..dziennik import dziennik
 from ..kontekst import Kontekst, iso, unix_z_iso
-from ..uwierzytelnianie import BladAkcji
+from ..rdzen.bledy import BladAkcji
+from ..rdzen.pliki import zapisz_atomowo
 
 NAZWA_PLIKU = "historia-alarmow.json"
 KLUCZ_PAMIECI = "historia-alarmow"
@@ -89,18 +88,7 @@ class HistoriaAlarmow:
         return zmiana
 
     def zapisz(self) -> None:
-        self.plik.parent.mkdir(parents=True, exist_ok=True)
-        tymczasowy = self.plik.with_name(f".{self.plik.name}.{secrets.token_hex(6)}")
-        deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        try:
-            with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
-                json.dump({"wersja": WERSJA_PLIKU, "aktywne": self.aktywne, "minione": self.minione}, cel, ensure_ascii=False, separators=(",", ":"))
-                cel.flush()
-                os.fsync(cel.fileno())
-            os.replace(tymczasowy, self.plik)
-        except BaseException:
-            tymczasowy.unlink(missing_ok=True)
-            raise
+        zapisz_atomowo(self.plik, json.dumps({"wersja": WERSJA_PLIKU, "aktywne": self.aktywne, "minione": self.minione}, ensure_ascii=False, separators=(",", ":")), 0o600)
 
 
 def _historia(k: Kontekst) -> HistoriaAlarmow:
