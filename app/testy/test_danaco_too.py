@@ -1,5 +1,6 @@
 """Danaco Too (domeny/danaco_too/danaco_too.py): podpis żądań zgodny z rdzeniem, parowanie, stan, rotacja klucza,
-rozmowa przez strumień SSE i odłączenie — wobec atrapy rdzenia HTTP (bez prawdziwego rdzenia)."""
+rozmowa przez strumień SSE i odłączenie — wobec atrapy rdzenia HTTP (bez prawdziwego rdzenia); trasy `/api/danaco-too/*`
+(`http/trasy/danaco_too.py`) wobec prawdziwego serwera HTTP z atrapą modułu domeny."""
 
 import base64
 import hashlib
@@ -14,6 +15,10 @@ from unittest import mock
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from danaco_diagnostic import danaco_too
+from danaco_diagnostic.http import bledy
+from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .test_serwer import PodstawaSerwera
 
 
 class AtrapaRdzenia(BaseHTTPRequestHandler):
@@ -179,6 +184,55 @@ class TestDanacoToo(unittest.TestCase):
             danaco_too.polacz(self.dane, "ABC", "")
 
 
+class TestBleduToo(unittest.TestCase):
+    def test_blad_too_jest_odmowa_akcji_z_kodem_i_komunikatem(self) -> None:
+        """Trasy HTTP nie tłumaczą `BladToo` ręcznie: jako `BladAkcji` trafia do klienta z kodem, komunikatem i polami dodatkowymi."""
+        blad = danaco_too.BladToo("niepolaczony", "Najpierw połącz program z Danaco Too kodem parowania.")
+        self.assertIsInstance(blad, BladAkcji)
+        self.assertEqual((blad.kod, blad.komunikat, blad.dodatkowe, str(blad)), ("niepolaczony", "Najpierw połącz program z Danaco Too kodem parowania.", {},
+                                                                                "Najpierw połącz program z Danaco Too kodem parowania."))
+
+    def test_odmowy_z_czasu_dzialania_dziedzicza_po_bledzie_akcji(self) -> None:
+        with tempfile.TemporaryDirectory() as katalog, self.assertRaises(BladAkcji) as odmowa:
+            danaco_too.rozmowa(Path(katalog), "pytanie", None)
+        self.assertEqual(odmowa.exception.kod, "niepolaczony")
+
+
+class TestTrasDanacoToo(PodstawaSerwera):
+    """`/api/danaco-too/*` przez prawdziwy serwer HTTP: wymagana sesja, brak kontroli Origin, odmowy domeny jako odpowiedzi z kodem."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.naglowki = {"Origin": "null", "Authorization": "Bearer " + self.zaloguj()}
+
+    def test_trasy_wymagaja_sesji_takze_od_narzedzi_lokalnych(self) -> None:
+        for metoda, sciezka, tresc in (("GET", "/api/danaco-too/stan", None), ("POST", "/api/danaco-too/akcja", {"akcja": "odlacz"}),
+                                       ("POST", "/api/danaco-too/rozmowa", {"tekst": "x"})):
+            for naglowki in ({}, {"Origin": "null"}):
+                with self.subTest(sciezka=sciezka, naglowki=naglowki):
+                    status, _, dane = self.json(metoda, sciezka, tresc, naglowki)
+                    self.assertEqual((status, dane["kod"]), (401, "sesja-wygasla"))
+
+    def test_stan_to_odczyt_z_modulu_domeny(self) -> None:
+        with mock.patch("danaco_diagnostic.http.trasy.danaco_too.too.stan", return_value={"zdrowie": {"ok": True}}) as stan:
+            status, _, dane = self.json("GET", "/api/danaco-too/stan", None, self.naglowki)
+        self.assertEqual((status, dane), (200, {"ok": True, "zdrowie": {"ok": True}}))
+        self.assertEqual(Path(stan.call_args.args[0]), Path(self.u.katalog_danych))
+
+    def test_nieznane_dzialanie_i_odmowa_domeny_to_odpowiedzi_z_kodem(self) -> None:
+        status, _, dane = self.json("POST", "/api/danaco-too/akcja", {"akcja": "nieznana"}, self.naglowki)
+        self.assertEqual((status, dane["kod"]), (400, "akcja-nieznana"))
+        status, _, dane = self.json("POST", "/api/danaco-too/rozmowa", {"tekst": "pytanie"}, self.naglowki)
+        self.assertEqual((status, dane["kod"], dane["ok"]), (500, "niepolaczony", False))
+        with mock.patch("danaco_diagnostic.http.trasy.danaco_too.too.pomiar_kont", return_value={"uruchomiono": True}):
+            status, _, dane = self.json("POST", "/api/danaco-too/akcja", {"akcja": "pomiar-kont"}, self.naglowki)
+        self.assertEqual((status, dane), (200, {"ok": True, "uruchomiono": True}))
+
+    def test_zle_zadanie_ma_kod_zle_zadanie(self) -> None:
+        status, _, dane = self.json("POST", "/api/danaco-too/akcja", surowe=b"nie json", naglowki={**self.naglowki, "Content-Type": "application/json"})
+        self.assertEqual((status, dane["kod"]), (400, "zle-zadanie"))
+
+
 class KodyBledowDomeny(unittest.TestCase):
     def test_kody_bledow_domeny_zgadzaja_sie_z_tabela_serwera(self) -> None:
         """`KODY_BLEDOW` domeny to dokładnie kody odmów, które ma w tabeli serwera (ten sam status), i każdy rzucany w niej kod z tabeli jest wpisany."""
@@ -186,13 +240,11 @@ class KodyBledowDomeny(unittest.TestCase):
         import re
         from pathlib import Path
 
-        from danaco_diagnostic import serwer
-
         domena = importlib.import_module("danaco_diagnostic.domeny.danaco_too")
         for kod, status in domena.KODY_BLEDOW.items():
-            self.assertEqual(int(status), serwer.STATUSY_BLEDOW[kod], kod)
+            self.assertEqual(int(status), bledy.STATUSY_BLEDOW[kod], kod)
         rzucane = {kod for plik in Path(domena.__file__).parent.glob("*.py") for kod in re.findall(r'\bBlad[A-Za-z]*\("([a-z][a-z0-9-]*)"', plik.read_text(encoding="utf-8"))}
-        self.assertEqual((rzucane & set(serwer.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
+        self.assertEqual((rzucane & set(bledy.STATUSY_BLEDOW)) - set(domena.KODY_BLEDOW), set(), "kod rzucany w domenie, a nieobecny w KODY_BLEDOW")
 
 
 if __name__ == "__main__":

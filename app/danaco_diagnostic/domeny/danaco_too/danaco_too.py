@@ -8,10 +8,7 @@ odwołania i działań krytycznych — program niczego nie obchodzi. Klucz prywa
 i nie trafia do odpowiedzi ani dziennika. Model Too nie ma narzędzi (ADR-14): na stronie proponuje, a polecenia
 wykonuje człowiek istniejącymi akcjami (np. ponowne uruchomienie usługi z oknem potwierdzenia).
 
-Trasy (rejestrowane jednym wpisem `**danaco_too.trasy(self)` w serwer.py; wszystkie wymagają zalogowanej sesji):
-  GET  /api/danaco-too/stan        stan zbiorczy
-  POST /api/danaco-too/akcja       {"akcja": "polacz"|"odlacz"|"rotacja-klucza"|"pomiar-kont", "kod"?, "nazwa"?}
-  POST /api/danaco-too/rozmowa     {"tekst": "...", "rozmowa"?: "<id>"} → odpowiedź asystenta (do 120 s)
+Trasy HTTP (stan, działania, rozmowa) leżą w `http/trasy/danaco_too.py`; ten moduł nie zna HTTP, a jego odmowy (`BladToo`) są odmowami `BladAkcji`.
 """
 
 from __future__ import annotations
@@ -26,7 +23,6 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -46,10 +42,8 @@ WIERSZE_DZIENNIKA = 40
 PODSTAWA_PODPISU = "DANACO-TOO-V1"
 
 
-class BladToo(Exception):
-    def __init__(self, kod: str, komunikat: str) -> None:
-        super().__init__(komunikat)
-        self.kod, self.komunikat = kod, komunikat
+class BladToo(BladAkcji):
+    """Odmowa albo błąd operacji Danaco Too (`kod` i `komunikat` dla właściciela); jako `BladAkcji` trafia do klienta bez ręcznego tłumaczenia w trasie."""
 
 
 # --- klucz programu (tożsamość urządzenia w rdzeniu Too) ------------------------------------------------------------
@@ -330,42 +324,3 @@ def _czytaj_strumien(urz: dict[str, str], rozmowa_id: str, od_seq: int) -> tuple
     except (OSError, ValueError) as blad:
         return fragmenty, "failed", f"Strumień odpowiedzi przerwany ({type(blad).__name__})."
     return fragmenty, "failed", "Strumień odpowiedzi zakończył się bez końca odpowiedzi."
-
-
-# --- trasy usługi --------------------------------------------------------------------------------------------------
-
-
-def _obsluz(handler: Any, rodzaj: str) -> None:
-    handler._wymagaj_sesji(aktywnosc=rodzaj != "stan")
-    katalog = Path(handler.usluga.ustawienia.katalog_danych)
-    try:
-        if rodzaj == "stan":
-            handler._json({"ok": True, **stan(katalog)})
-            return
-        zadanie = handler._tresc_json()
-        if rodzaj == "rozmowa":
-            wynik = rozmowa(katalog, zadanie.get("tekst", ""), zadanie.get("rozmowa"))
-        else:
-            akcja = zadanie.get("akcja")
-            if akcja == "polacz":
-                wynik = polacz(katalog, zadanie.get("kod", ""), zadanie.get("nazwa", ""))
-            elif akcja == "odlacz":
-                wynik = odlacz(katalog)
-            elif akcja == "rotacja-klucza":
-                wynik = rotacja_klucza(katalog)
-            elif akcja == "pomiar-kont":
-                wynik = pomiar_kont()
-            else:
-                raise BladToo("akcja-nieznana", "Nieznane działanie Danaco Too.")
-    except BladToo as blad:
-        raise BladAkcji(blad.kod, blad.komunikat) from blad
-    handler._json({"ok": True, **wynik})
-
-
-def trasy(handler: Any) -> dict[tuple[str, str], Any]:
-    """Trasy Danaco Too do rejestru tras usługi (jeden wpis w serwer.py)."""
-    return {
-        ("GET", "/api/danaco-too/stan"): partial(_obsluz, handler, "stan"),
-        ("POST", "/api/danaco-too/akcja"): partial(_obsluz, handler, "akcja"),
-        ("POST", "/api/danaco-too/rozmowa"): partial(_obsluz, handler, "rozmowa"),
-    }

@@ -3,13 +3,15 @@ import json
 import os
 import re
 import socket
+import sys
 import threading
+import time
 import unittest
 from pathlib import Path
+from types import ModuleType
 from typing import Any, ClassVar
 from unittest import mock
 
-from danaco_diagnostic import serwer
 from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.aplikacja import PLIKI as PLIKI_APLIKACJI
 from danaco_diagnostic.aplikacja import Aplikacja
@@ -20,7 +22,10 @@ from danaco_diagnostic.poczta import Poczta
 from danaco_diagnostic.powiadomienia_push import KluczeVapid, PowiadomieniaPush
 from danaco_diagnostic.profil import Profil
 from danaco_diagnostic.ustawienia import Poczta as UstawieniaPoczty
-from danaco_diagnostic.serwer import SerwerHTTP, adresy_sasiadow, dozwolone_zrodla
+from danaco_diagnostic.http import limity, trasy
+from danaco_diagnostic.http import serwer as http_serwer
+from danaco_diagnostic.http.serwer import SerwerHTTP, SerwerHTTPGniazdo
+from danaco_diagnostic.http.zadanie import adresy_sasiadow, dozwolone_zrodla
 from danaco_diagnostic.strona import wygeneruj
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
@@ -32,6 +37,25 @@ from .test_uwierzytelnianie import PodstawaUwierzytelniania
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 STAN_STRONY = {"wersja_kontraktu": 1, "zrodlo": "danaco-nexus", "kolejnosc": ["danaco-nexus"], "adresy_strony": ["http://127.0.0.1:18999"],
                "serwer_akcji": "danaco-nexus", "serwery": {}}
+
+
+def moduly_http_z_dziennikiem() -> list[ModuleType]:
+    """Moduły warstwy HTTP (obsługa, serwery, trasy), które piszą do dziennika własnym odwołaniem `dziennik` (po jednym na moduł)."""
+    assert trasy.MODULY  # import pakietu tras ładuje wszystkie moduły tras
+    return [m for nazwa, m in sorted(sys.modules.items()) if nazwa.startswith("danaco_diagnostic.http") and hasattr(m, "dziennik")]
+
+
+class PolaczenieGniazda(http.client.HTTPConnection):
+    """Połączenie HTTP z serwerem nasłuchującym na gnieździe uniksowym (tak do usługi wchodzi Caddy)."""
+
+    def __init__(self, sciezka: Path, **nazwane: Any) -> None:
+        super().__init__("localhost", **nazwane)
+        self.sciezka_gniazda = sciezka
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(self.sciezka_gniazda))
 
 
 class FalszywyMonitorStron:
@@ -78,9 +102,11 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
     def setUp(self) -> None:
         super().setUp()
         self.wpisy: list[tuple[int, str]] = []
-        dziennik = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
-        for modul in ("danaco_diagnostic.akcje.dziennik", "danaco_diagnostic.serwer.dziennik", "danaco_diagnostic.logowanie.dziennik"):
-            zalozenie = mock.patch(modul, dziennik)
+        self.dziennik = dziennik = Dziennik(wyslij=lambda p, t: self.wpisy.append((p, t)))
+        # Dziennik próbny zamiast prawdziwego: w warstwie HTTP, w akcjach, w logowaniu i pod dawną ścieżką `serwer.dziennik` (czytają ją testy innych pakietów).
+        zalozenia = [mock.patch.object(m, "dziennik", dziennik) for m in moduly_http_z_dziennikiem()]
+        zalozenia += [mock.patch(sciezka, dziennik) for sciezka in ("danaco_diagnostic.akcje.dziennik", "danaco_diagnostic.serwer.dziennik", "danaco_diagnostic.logowanie.dziennik")]
+        for zalozenie in zalozenia:
             zalozenie.start()
             self.addCleanup(zalozenie.stop)
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999", "http://10.77.0.2:8960"])
@@ -116,8 +142,12 @@ class PodstawaSerwera(PodstawaUwierzytelniania):
         self.assertEqual((status, sesja["bezczynnosc_s"]), (200, 3600))
         return sesja["sesja"]
 
+    def polaczenie(self) -> http.client.HTTPConnection:
+        """Połączenie z serwerem próbnym (TCP na pętli zwrotnej); testy przez Caddy podmieniają je na gniazdo uniksowe."""
+        return http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+
     def zapytanie(self, metoda: str, sciezka: str, tresc: Any = None, naglowki: dict[str, str] | None = None, surowe: bytes | None = None) -> tuple[int, dict[str, str], bytes]:
-        polaczenie = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        polaczenie = self.polaczenie()
         try:
             wysylane = dict(naglowki or {})
             cialo = surowe
@@ -206,7 +236,7 @@ class TestTras(PodstawaSerwera):
         self.assertEqual((status, dane["ok"], dane["wpisy"]), (200, True, []))
 
     def test_historia_napraw_z_filtrami_i_seria_kosza(self) -> None:
-        dziennik = serwer.dziennik
+        dziennik = self.dziennik
         dziennik.ustaw_katalog_akcji(self.katalog / "logs")
         self.addCleanup(dziennik.ustaw_katalog_akcji, None)
         dziennik.akcja("info", akcja="restart-uslugi", serwer="danaco-server", cel={"jednostka": "a.service"}, zrodlo="10.77.0.10", wynik="ok", zdarzenie="wykonanie")
@@ -227,7 +257,7 @@ class TestTras(PodstawaSerwera):
                 self.assertEqual((status, dane["kod"]), (400, "dane-niepoprawne"))
 
     def test_dziennik_akcji_dawny_widok_ze_wszystkimi_wpisami(self) -> None:
-        dziennik = serwer.dziennik
+        dziennik = self.dziennik
         dziennik.ustaw_katalog_akcji(self.katalog / "logs")
         self.addCleanup(dziennik.ustaw_katalog_akcji, None)
         dziennik.akcja("info", zdarzenie="logowanie", zrodlo="10.77.0.10", wynik="ok")
@@ -474,11 +504,17 @@ class TestTresciZadania(PodstawaSerwera):
 
 
 class TestPrzezCaddy(PodstawaSerwera):
+    """Zasady dla ruchu z Caddy sprawdzane na prawdziwym wejściu Caddy, czyli na gnieździe uniksowym (`SerwerHTTPGniazdo`)."""
+
     PUBLICZNY = "https://diagnostyka.example.pl"
+
+    def polaczenie(self) -> http.client.HTTPConnection:
+        return PolaczenieGniazda(self.gniazdo, timeout=10)
 
     def setUp(self) -> None:
         super().setUp()
         self.zatrzymaj()
+        self.gniazdo = self.katalog / "caddy-ruch.sock"
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), adresy_strony=["http://127.0.0.1:18999"], adres_publiczny=self.PUBLICZNY)
         self.uw = Uwierzytelnianie(self.u, self.zegar, self.zegar_unix)
         self.uw.zwloka_po_bledzie_s = 0.0
@@ -487,8 +523,7 @@ class TestPrzezCaddy(PodstawaSerwera):
         self.usluga.logowanie = self.logowanie_probne(self.u, self.uw)
         self.usluga.zbiorczy = b'{"serwery":{}}'
         self.usluga.lokalny = b'{"serwer":"danaco-nexus"}'
-        self.serwer = SerwerHTTP(("127.0.0.1", 0), self.usluga, przez_caddy=True)
-        self.port = self.serwer.server_address[1]
+        self.serwer = SerwerHTTPGniazdo(self.gniazdo, self.usluga, "grupa-ktorej-nie-ma")
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
 
@@ -582,16 +617,23 @@ class TestPoleceniaWewnetrznych(PodstawaSerwera):
 
 class TestPolaczen(PodstawaSerwera):
     def test_ograniczenie_liczby_polaczen(self) -> None:
-        self.assertEqual(serwer.MAKS_POLACZEN, 64)
+        self.assertEqual(limity.MAKS_POLACZEN, 64)
         polaczenia = []
         try:
-            for _ in range(serwer.MAKS_POLACZEN + 5):
+            for _ in range(limity.MAKS_POLACZEN + 5):
                 gniazdo = socket.create_connection(("127.0.0.1", self.port), timeout=5)
                 polaczenia.append(gniazdo)
         finally:
             for gniazdo in polaczenia:
                 gniazdo.close()
-        status, _, _ = self.json("GET", "/api/zdrowie")
+        # Miejsca zwalniają wątki żądań po zamknięciu połączeń przez klienta, więc serwer znów przyjmuje żądania po krótkiej chwili.
+        status = None
+        for _ in range(50):
+            try:
+                status, _, _ = self.json("GET", "/api/zdrowie")
+                break
+            except (http.client.RemoteDisconnected, ConnectionError):
+                time.sleep(0.1)
         self.assertEqual(status, 200)
 
 
@@ -910,16 +952,12 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         super().setUp()
         self.zatrzymaj()
         self.gniazdo = self.katalog / "caddy.sock"
-        self.serwer = serwer.SerwerHTTPGniazdo(self.gniazdo, self.usluga, "grupa-ktorej-nie-ma")
+        self.serwer = SerwerHTTPGniazdo(self.gniazdo, self.usluga, "grupa-ktorej-nie-ma")
         self.watek = threading.Thread(target=self.serwer.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
         self.watek.start()
 
     def zapytanie_gniazdem(self, metoda: str, sciezka: str, naglowki: dict[str, str]) -> tuple[int, dict]:
-        class Polaczenie(http.client.HTTPConnection):
-            def connect(polaczenie) -> None:
-                polaczenie.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                polaczenie.sock.connect(str(self.gniazdo))
-        polaczenie = Polaczenie("localhost", timeout=10)
+        polaczenie = PolaczenieGniazda(self.gniazdo, timeout=10)
         try:
             polaczenie.request(metoda, sciezka, headers=naglowki)
             odpowiedz = polaczenie.getresponse()
@@ -943,9 +981,9 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         """Gniazdo z podstawionym `chown` i grupą „caddy” o numerze 4242; o właścicielu decyduje `moze_zmieniac_wlasciciela()` (root
         albo CAP_CHOWN), nie `geteuid`, więc test działa tak samo jako root i jako zwykłe konto."""
         sciezka = self.katalog / "caddy-prawa.sock"
-        with mock.patch.object(serwer, "moze_zmieniac_wlasciciela", return_value=zmiana_wlasciciela), mock.patch.object(serwer.os, "chown", chown), \
-                mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=4242)):
-            gniazdo = serwer.SerwerHTTPGniazdo(sciezka, self.usluga, "caddy")
+        with mock.patch.object(http_serwer, "moze_zmieniac_wlasciciela", return_value=zmiana_wlasciciela), mock.patch.object(http_serwer.os, "chown", chown), \
+                mock.patch.object(http_serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=4242)):
+            gniazdo = SerwerHTTPGniazdo(sciezka, self.usluga, "caddy")
         self.addCleanup(gniazdo.server_close)
         return sciezka
 
@@ -969,14 +1007,14 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         końcowe, nigdy 0755 z umask; umask procesu wraca do poprzedniej wartości."""
         prawa: list[int] = []
 
-        class Podglad(serwer.SerwerHTTPGniazdo):
+        class Podglad(SerwerHTTPGniazdo):
             def server_activate(gniazdo) -> None:
                 prawa.append(gniazdo.sciezka.stat().st_mode & 0o777)
                 super().server_activate()
 
         poprzednia = os.umask(0o022)
         try:
-            with mock.patch.object(serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=os.getgid())):
+            with mock.patch.object(http_serwer.grp, "getgrnam", return_value=mock.Mock(gr_gid=os.getgid())):
                 gniazdo = Podglad(self.katalog / "caddy-umask.sock", self.usluga, "grupa-uslugi")
             self.addCleanup(gniazdo.server_close)
             self.assertEqual(os.umask(0o022), 0o022)
@@ -986,7 +1024,7 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         self.assertEqual(gniazdo.sciezka.stat().st_mode & 0o777, 0o660)
 
     def test_bez_roota_odmowa_chown_zostawia_0600_i_zapisuje_w_dzienniku(self) -> None:
-        with mock.patch.object(serwer.dziennik, "ostrzezenie") as ostrzezenie:
+        with mock.patch.object(self.dziennik, "ostrzezenie") as ostrzezenie:
             sciezka = self.utworz_gniazdo_bez_roota(mock.Mock(side_effect=PermissionError(1, "Operation not permitted")))
         self.assertEqual(sciezka.stat().st_mode & 0o777, 0o600)
         ostrzezenie.assert_called_once()
@@ -998,7 +1036,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
 
     def setUp(self) -> None:
         super().setUp()
-        zalozenie = mock.patch("danaco_diagnostic.powiadomienia_push.dziennik", serwer.dziennik)
+        zalozenie = mock.patch("danaco_diagnostic.powiadomienia_push.dziennik", self.dziennik)
         zalozenie.start()
         self.addCleanup(zalozenie.stop)
         self.usluga.aplikacja = Aplikacja(KATALOG_APLIKACJI)
@@ -1059,7 +1097,7 @@ class TestAplikacjiIPowiadomien(PodstawaSerwera):
         self.assertEqual(self.zapytanie("GET", "/config-hooks.js")[0], 404)
 
     def test_limit_zapisu_jest_mniejszy_niz_limit_caddy(self) -> None:
-        self.assertLess(serwer.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)
+        self.assertLess(limity.MAKS_TRESC_ZAPISU_B, 12 * 1000 * 1000)
 
     def test_pakiet_edytora_dla_strony_z_dozwolonego_zrodla_ma_naglowki_cors(self) -> None:
         _, naglowki, _ = self.zapytanie("GET", "/edytor.js", naglowki={"Origin": "null"})
