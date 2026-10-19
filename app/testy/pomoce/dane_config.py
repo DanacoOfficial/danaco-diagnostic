@@ -26,7 +26,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from testy.pomoce.konfiguracja_code_cli import (
     KONTO_AGENTA, KONTO_ASYSTENTA, KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, uruchomienie_z_polecenia, zbuduj_repozytorium, zloz_stan, zapisz_json,
 )
-from testy.repozytorium_probne import KATALOG, PrzypadekZRepozytorium
+from testy.pomoce.repozytorium_probne import KATALOG, PLIK_SUDOERS, PrzypadekZRepozytorium
 from testy.test_config_zapis import Serwer
 
 DOBA = 86400.0
@@ -40,7 +40,7 @@ PODGLAD_DROBNY = {"miejsce": IDENTYFIKATOR, "pola": {"pamiec.dni": 31}, "tresc":
 PLIK_DOKUMENTACJI = f"{KATALOG}/docs/zasady-serwera.md"
 PLIK_USTAWIEN = f"{KATALOG}/rules/zwykly.conf"
 PLIK_NA_ZYWO = f"{KATALOG}/rules/zywy.conf"
-PLIK_KRYTYCZNY = f"{KATALOG}/accounts/sudoers.d/admin"
+PLIK_KRYTYCZNY = PLIK_SUDOERS  # nazwę pliku (konto właściciela) ustawia pomoc testów w jednym miejscu
 PLIK_JSON = f"{KATALOG}/rules/dane.json"
 PLIK_NIEZATWIERDZONY = "README.md"
 PLIK_NOWY = f"{KATALOG}/rules/nowy.conf"

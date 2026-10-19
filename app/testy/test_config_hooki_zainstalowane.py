@@ -48,7 +48,7 @@ class TestZainstalowanych(unittest.TestCase):
                          [("PreToolUse", "danaco-guard-hook", 15), ("SessionStart", "danaco-secrets-hook", 10), ("SessionStart", "danaco-language-hook", 10)])
         self.assertIn("Straż serwera", serwer["polityka"][0]["opis"])
         miejsca = {m["id"]: m for m in serwer["miejsca"]}
-        terminal = {h["program"]: h for h in miejsca["official/admin-terminal"]["hooki"]}
+        terminal = {h["program"]: h for h in miejsca["danaco-official/admin-terminal"]["hooki"]}
         self.assertEqual((terminal["danaco-language-hook"]["pominiety"], terminal["danaco-secrets-hook"]["pominiety"], terminal["danaco-guard-hook"]["pominiety"]),
                          ("pelny", "czesciowy", None))
         self.assertEqual((terminal["danaco-directory-hook"]["zrodlo"], terminal["danaco-directory-hook"]["zdarzenie_opis"]), ("miejsce", "Zmiana katalogu"))
@@ -63,7 +63,7 @@ class TestZainstalowanych(unittest.TestCase):
         serwer = hz.zainstalowane(self.u)["serwery"]["danaco-server"]
         self.assertEqual([h["program"] for h in serwer["polityka"]], ["danaco-straze-hook", "danaco-secrets-hook", "danaco-jezyk-hook"])
         self.assertIn("Straż serwera", serwer["polityka"][0]["opis"])
-        terminal = {h["program"]: h for h in {m["id"]: m for m in serwer["miejsca"]}["official/admin-terminal"]["hooki"]}
+        terminal = {h["program"]: h for h in {m["id"]: m for m in serwer["miejsca"]}["danaco-official/admin-terminal"]["hooki"]}
         self.assertEqual(terminal["danaco-jezyk-hook"]["pominiety"], "pelny")  # `hooki.json` miejsca pomija `danaco-language-hook`
         self.assertEqual((hz.kanoniczna_nazwa_programu("danaco-praca-hook"), hz.kanoniczna_nazwa_programu("inny-hook")), ("danaco-work-hook", "inny-hook"))
         self.assertTrue(hz.ten_sam_program("danaco-sesja-hook", "danaco-session-hook"))

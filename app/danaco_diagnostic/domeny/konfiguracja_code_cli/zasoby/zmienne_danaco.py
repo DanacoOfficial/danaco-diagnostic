@@ -20,6 +20,7 @@ from typing import Any
 
 from . import zakres as z
 from ..git_zapis import blokada_zapisu
+from ..uruchomienia.wersje import WZOR_WERSJI
 from .zakres import Zmiana
 from ....kontekst import BladZrodla, Kontekst, unix_z_iso
 from ....pliki import zapisz_atomowo
@@ -34,7 +35,6 @@ PLIK_ZMIENNYCH = z.PLIK_ZMIENNYCH_DANACO
 PLIK_ZASAD = z.PLIK_ZASAD_WYDAN
 ZAMROZENIE = "DANACO_CODE_CLI_VERSION_FREEZE"
 WZOR_NAZWY = re.compile(r"^DANACO_CODE_(?:CLI|SESSIONS)_[A-Z0-9_]+\Z")
-WZOR_WERSJI = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,6}\Z")
 WZOR_WYKONANIA = re.compile(r"^(?:brak|apply|restart:[A-Za-z0-9][A-Za-z0-9:_.@-]*\.(?:service|timer|path|socket))\Z")
 TYPY = ("liczba", "tekst", "lista", "przelacznik")
 MAKS_TEKSTU = 2048

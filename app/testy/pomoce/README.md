@@ -19,6 +19,8 @@ Każdy moduł `test_*.py` (`from .pomoce.podstawa import …`; dawny import `fro
 | `srodowisko.py` | łatki środowiska całego pakietu testów: wyciszony dziennik systemowy, usługa jako root w drogach SSH (`przygotuj()`) | administrator | tak |
 | `konta_systemowe.py` | atrapa brakujących kont: `KONTA_PROBNE`, `udawaj_brakujace_konta()` i `udawaj_brakujace_konto()` podstawiają `pwd.getpwnam` i `grp.getgrnam` | administrator | tak |
 | `test_konta_systemowe.py` | test atrapy kont: wpisy z UID procesu, domy poza katalogiem testu, konta istniejące nie zasłaniane | administrator | tak |
+| `konfiguracja_code_cli.py` | pomoce testów Danaco Config: konta próbne (`KONTO_WLASCICIELA`, `KONTO_ASYSTENTA`, `KONTO_AGENTA`), próbne repozytorium konfiguracji z git, magazyn Code CLI i mock polecenia `danaco-code-cli`, wykonawca poleceń bez `systemd-run` (dawny `testy/pomoce_config.py`, alias do fali 3) | administrator | tak |
+| `dane_config.py` | dane próbne widoków Danaco Config i repozytorium konfiguracji liczone prawdziwym kodem zaplecza (raport miejsc, uruchomienia, historia, odczyty edytorów zasobów) i zapisywane do `danaco-config.json` dla serwera próbnego przeglądarki (dawny `testy/dane_config.py`, alias do fali 3) | administrator | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; pomoce zapisują tylko w katalogach tymczasowych testów, usuwanych po teście.

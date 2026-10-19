@@ -121,7 +121,7 @@ PREFIKS_TEMATU = "Danaco Config: "
 
 def uruchom_polaczone(k: Kontekst, argv: list[str], limit_s: float) -> tuple[int, str]:
     """Kod wyjścia i połączone wyjście (stdout, stderr) polecenia; przekroczenie limitu daje `BladZrodla` z opisem po polsku."""
-    return k.uruchom(["sh", "-c", 'exec "$@" 2>&1', "sh", *argv], limit_s)
+    return k.uruchom_z_bledami(argv, limit_s)
 
 
 def git(u: Ustawienia, *argumenty: str, limit_s: float = LIMIT_GIT_S, tozsamosc: tuple[str, str] | None = None, siec: bool = False,

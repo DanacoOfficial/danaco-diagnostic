@@ -19,7 +19,7 @@ KATALOG = "danaco-server-config"
 # Plik sudoers w katalogu `accounts/sudoers.d`: plik krytyczny, który przed zapisem sprawdza `visudo`. Jego nazwa jest wspólna z cudzymi plikami testów
 # (`testy/dane_config.py`, `testy/przegladarka/zrzuty-stany.cjs` budują ścieżkę ręcznie), więc zmiana na nazwę konta właściciela (`danaco-official`)
 # wymaga zmiany także tam; w tym pakiecie wystarczy wtedy jedna stała.
-NAZWA_PLIKU_SUDOERS = "admin"
+NAZWA_PLIKU_SUDOERS = "danaco-official"
 PLIK_SUDOERS = f"{KATALOG}/accounts/sudoers.d/{NAZWA_PLIKU_SUDOERS}"
 PLIK_SUDOERS_NA_SERWERZE = f"/etc/sudoers.d/{NAZWA_PLIKU_SUDOERS}"
 SUDOERS_TRESC = f"{NAZWA_PLIKU_SUDOERS} ALL=(ALL) NOPASSWD: ALL\n"
