@@ -410,7 +410,7 @@ class TestZatwierdzaniaICofania(PodstawaGit):
 
     def test_porzucenie_cofniecia_zdejmuje_stan_bez_ruszania_zmian(self) -> None:
         (self.korzen / ".git" / "REVERT_HEAD").write_text(self.git("rev-parse", "HEAD") + "\n")
-        self.assertEqual(g.operacja_w_toku(self.repo), "cofanie")
+        self.assertEqual(g.operacja_w_toku(self.repo), "cofanie zmiany (revert)")
         self.zapisz_plik("nowy.txt", "nowy\n")
         g.porzuc_cofniecie(self.repo)
         self.assertIsNone(g.operacja_w_toku(self.repo))
