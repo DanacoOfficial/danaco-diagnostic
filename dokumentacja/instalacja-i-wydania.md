@@ -64,8 +64,8 @@ uruchamiania równoległego: `app/testy/README.md`, scenariuszy przeglądarkowyc
 ## Samokontrola instalacji
 `danaco-diagnostic sprawdz` (także `danaco-diagnostic-zainstaluj --sprawdz`) daje wiersz `OK`, `UWAGA` albo `BŁĄD` dla każdej kontroli; kod wyjścia zależy tylko od błędów.
 Kontrole: ustawienia i ich pola, katalogi i prawa, klucz serwerów, skrót hasła, **katalog stanu** (`katalog_stanu` istnieje i ma `stan.json`, bo inne serwery czytają go przez SSH),
-**gniazdo Caddy** (`gniazdo_caddy` jest gniazdem uniksowym z prawami 0660 i grupą `grupa_caddy`; bez niego Caddy nie poda strony), **biblioteka `cryptography`** (ostrzeżenie, nie błąd:
-sprawdzenie naprawdę importuje moduły, które ładuje program), **konto usługi** (ostrzeżenie, gdy jednostka nie ma `User=` i usługa działa jako root; decyzja D-16),
+**gniazdo Caddy** (`gniazdo_caddy` jest gniazdem uniksowym z prawami 0660 i grupą `grupa_caddy`; bez niego Caddy nie poda strony), **biblioteki `cryptography` i PyYAML** (ostrzeżenie `UWAGA`, nigdy błąd:
+sprawdzenie naprawdę importuje moduły, które ładuje program, a brak PyYAML daje ten sam tekst co ostrzeżenie instalatora — pliki YAML zapisują się bez kontroli składni), **konto usługi** (ostrzeżenie, gdy jednostka nie ma `User=` i usługa działa jako root; decyzja D-16),
 nasłuch oraz asystent (konto, miejsce Code CLI, katalog roboczy, programy mowy, `ffmpeg`, także na innym serwerze Danaco, gdy ustawiono `ffmpeg_serwer` albo `mowa_serwer`).
 
 ## Zależności opcjonalne
@@ -98,6 +98,12 @@ Szablony z `app/systemd/`, które instalator renderuje na serwerze; polecenie `/
 | `danaco-diagnostic.service` | notify | `/usr/local/sbin/danaco-diagnostic usluga` | `WatchdogSec=90`<br>`TimeoutStopSec=90`<br>`MemoryMax=768M`<br>`TasksMax=512` | danaco-diagnostic: diagnostyka serwera (stan, strona, naprawy, pliki) |
 
 <!-- koniec -->
+
+### Pętle okresowe usługi
+Usługa (`usluga/`) uruchamia pięć pętli wątków z jednego szablonu (`Petla`): `zbieranie` (próbka stanu co `co_ile_s.probka`), `sasiedzi` (odpytywanie innych serwerów co `co_ile_s.sasiedzi`),
+`strona` (zapis strony co `co_ile_s.strona`), `zlecenia-nadzor` (co 5 s) i `sprzatanie-prob` (co godzinę usuwa pliki prób reguł hooków na zapisach rozmów starsze niż doba); do tego dochodzi
+pętla `punkty-kopii` (co 60 s, odmontowanie nieużywanego punktu). Okresy `probka`, `sasiedzi` i `strona` są czytane przy każdym obrocie, więc zmiana ustawień ze strony działa bez ponownego
+uruchomienia. Błąd w pętli trafia do dziennika usługi pod nazwą źródła i nie kończy wątku. Polecenie `danaco-diagnostic strona --do <plik>` zapisuje plik atomowo (prawa 0644).
 
 ### Nadzór watchdog
 | Element | Wartość | Skutek |
