@@ -42,7 +42,7 @@ class PodstawaWykonawcy(PrzypadekZKatalogiem):
         self.ustawienia = ustawienia_probne(self.katalog, sasiedzi=SASIEDZI)
         self.fabryka = mock.Mock(return_value=proces())
         self.uruchomienia = mock.Mock(return_value=subprocess.CompletedProcess([], 0, stdout=b"{}", stderr=b""))
-        self.wykonawca = WykonawcaZdalny(lambda: self.ustawienia, uruchom_proces=self.fabryka, uruchom=self.uruchomienia)
+        self.wykonawca = WykonawcaZdalny(lambda: self.ustawienia, uruchom_proces=self.fabryka, uruchom_polecenie=self.uruchomienia)
 
 
 class TestPolecenia(PodstawaWykonawcy):

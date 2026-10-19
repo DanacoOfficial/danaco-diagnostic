@@ -42,7 +42,7 @@ class Odwiedziny:
                  uruchom: Callable[..., subprocess.CompletedProcess[bytes]] | None = None, wykonawca: WykonawcaZdalny | None = None) -> None:
         self._ustawienia = ustawienia
         self._zegar = zegar
-        self.wykonawca = wykonawca or WykonawcaZdalny(ustawienia, uruchom=uruchom)
+        self.wykonawca = wykonawca or WykonawcaZdalny(ustawienia, uruchom_polecenie=uruchom)
         self._zatrzymaj = threading.Event()
         self._watek: threading.Thread | None = None
         self._watek_geolokalizacji: threading.Thread | None = None

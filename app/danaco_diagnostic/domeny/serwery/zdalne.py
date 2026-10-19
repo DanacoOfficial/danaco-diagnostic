@@ -148,11 +148,15 @@ class UstawienieWykonawcy:
 
 
 class WykonawcaZdalny:
+    """Uruchamia podpolecenia programu `danaco-diagnostic` na tym albo na innym serwerze: `polecenie` buduje wiersz polecenia, `json` i `odczyt`
+    wołają program z parametrami JSON, `uruchom` robi jednorazowe uruchomienie z przechwyconym wyjściem, a `otworz_strumien` i `wyslij`
+    przesyłają pliki. Serwer wskazuje nazwa (`serwer`); ustawienia czyta się przy każdym wywołaniu, więc zmiana listy sąsiadów działa od razu."""
+
     def __init__(self, ustawienia: Callable[[], Ustawienia], *, uruchom_proces: Callable[..., subprocess.Popen] = subprocess.Popen,
-                 uruchom: Callable[..., subprocess.CompletedProcess[bytes]] | None = None) -> None:
+                 uruchom_polecenie: Callable[..., subprocess.CompletedProcess[bytes]] | None = None) -> None:
         self._ustawienia = ustawienia
         self.uruchom_proces = uruchom_proces
-        self.uruchom_polecenie = uruchom
+        self.uruchom_polecenie = uruchom_polecenie
         # Program wykonujący polecenia na tym serwerze i na pozostałych; staging podstawia tu testowaną wersję zamiast zainstalowanej.
         self.program_lokalny: list[str] = [NAKLADKA]
         self.program_zdalny: list[str] = [NAKLADKA]

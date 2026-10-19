@@ -223,7 +223,7 @@ class ZadaniaSerwerow:
     def __init__(self, ustawienia: Callable[[], Ustawienia], uruchom: Callable[..., subprocess.CompletedProcess[bytes]] | None = None,
                  *, wykonawca: WykonawcaZdalny | None = None) -> None:
         self._ustawienia = ustawienia
-        self.wykonawca = wykonawca or WykonawcaZdalny(ustawienia, uruchom=uruchom)
+        self.wykonawca = wykonawca or WykonawcaZdalny(ustawienia, uruchom_polecenie=uruchom)
 
     def szczegoly(self, serwer: str, timer: str) -> dict[str, Any]:
         ustawienia = self._ustawienia()
