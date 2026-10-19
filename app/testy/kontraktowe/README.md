@@ -1,8 +1,8 @@
 # `testy/kontraktowe/` — testy kontraktu zewnętrznego
 
 ## Cel
-Każdy test porównuje to, co kod rzeczywiście udostępnia na zewnątrz (pola pliku ustawień, jednostki systemd, podpolecenia narzędzi), z plikiem
-zamrożonym w `kontrakt/`. Zmiana kontraktu jest wtedy widoczna w przeglądzie jako zmiana pliku JSON, a nie jako skutek uboczny zmiany w kodzie.
+Każdy test porównuje to, co kod rzeczywiście udostępnia na zewnątrz (pola pliku ustawień, jednostki systemd, podpolecenia narzędzi i programu, trasy API,
+kody błędów, lista akcji, kształt stanu serwera, kolejność kaskady interfejsu), z plikiem zamrożonym w `kontrakt/`. Zmiana kontraktu jest wtedy widoczna w przeglądzie jako zmiana pliku JSON, a nie jako skutek uboczny zmiany w kodzie.
 
 ## Kto korzysta
 Pełny zestaw testów (`testy/rownolegle.py`), właściciele pakietów zmieniający ustawienia, jednostki albo narzędzia (odświeżają plik kontraktu
@@ -18,6 +18,13 @@ Pełny zestaw testów (`testy/rownolegle.py`), właściciele pakietów zmieniaj�
 | `test_ustawienia_pola.py` | zbiory pól każdej sekcji ustawień i pola wycofane z `danaco_diagnostic.ustawienia` ↔ `kontrakt/ustawienia-pola.json` | administrator | tak |
 | `test_jednostki_systemd.py` | szablony `app/systemd/*.szablon` (nazwy, `ExecStart`, `SyslogIdentifier`, `WatchdogSec`, `TimeoutStopSec`, `MemoryMax`) ↔ `kontrakt/jednostki-systemd.json` | administrator | tak |
 | `test_narzedzia.py` | podpolecenia `danaco-diagnostic-wydanie` (argparse), opcje `danaco-diagnostic-zainstaluj` z sekcji pomocy i pola pliku zadania `danaco-diagnostic-release-job` ↔ `kontrakt/narzedzia.json` | administrator | tak |
+| `test_trasy_api.py` | tablica tras API z rejestru `http.rejestr_tras.TRASY` (metoda, ścieżka, wymaganie sesji, źródło strony, limit treści, dostęp konta próbnego, trasy tylko dla sąsiadów) ↔ `kontrakt/trasy-api.json` | administrator | tak |
+| `test_kody_bledow.py` | kody błędów API i ich statusy HTTP (`http.bledy.KODY_BLEDOW`, suma tabel domen) ↔ `kontrakt/kody-bledow.json` | administrator | tak |
+| `test_lista_akcji.py` | pełna lista nazw akcji i przynależność do list specjalnych ↔ `kontrakt/akcje.json` | administrator | tak |
+| `test_podpolecenia.py` | podpolecenia `danaco-diagnostic`, ich argumenty, flagi, wybory i teksty pomocy ↔ `kontrakt/podpolecenia.json` | administrator | tak |
+| `test_stan_ksztalt.py` | klucze stanu zbiorczego `GET /api/stan` i pola pierwszego poziomu każdej sekcji stanu serwera ↔ `kontrakt/stan-ksztalt.json` | administrator | tak |
+| `test_index_z_manifestu.py` | `szablon/index.html` równa się wynikowi generatora z `manifest.json` (bloki generowane, kontenery `data-komponent`) | administrator | tak |
+| `test_kolejnosc_kaskady.py` | kolejność arkuszy i modułów w `manifest.json` ↔ `kontrakt/kaskada.json`, pary zależności, bajtowa zgodność składania z manifestu ze składaniem sprzed manifestu | administrator | tak |
 | `kontrakt/` | pliki zamrożone i ich opis (zasady odświeżania) | administrator | tak |
 
 ## Sprzątanie

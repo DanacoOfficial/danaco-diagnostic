@@ -12,6 +12,7 @@ from danaco_diagnostic.polecenia import sprawdzenie
 from danaco_diagnostic.kontekst import BladPolecenia, Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_mock_code_cli, zapisz_klucz
+from .pomoce import srodowisko
 
 
 class TestSamokontroli(PrzypadekZKatalogiem):
@@ -190,6 +191,10 @@ class TestZaleznosciIKontaUslugi(PrzypadekZKatalogiem):
 
 
 class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
+
     def wyniki(self, **asystent) -> list[tuple[str, str]]:
         tokeny = self.katalog / "tokeny"
         tokeny.mkdir(exist_ok=True)

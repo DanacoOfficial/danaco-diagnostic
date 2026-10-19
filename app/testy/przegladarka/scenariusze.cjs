@@ -625,7 +625,7 @@ async function scenariuszZarzadzaniaUslugami(przegladarka) {
   wynik("uruchomienie: tytuł i przycisk okna po polsku", (await okno.locator("h2").innerText()).trim() === "Uruchomić usługę?" && (await okno.locator("#okno-wykonaj").textContent()).trim() === "Uruchom");
   await okno.locator("#okno-wykonaj").click();
   await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
-  wynik("błąd startu: komunikat i ostatnie wiersze dziennika", /start zakończył się błędem/.test(await tekstOkna()) && /brak pliku ustawień/.test(await okno.locator(".dziennik-bledu pre").innerText()), await tekstOkna());
+  wynik("błąd startu: komunikat i ostatnie wiersze dziennika", /start zakończył się błędem/.test(await tekstOkna()) && /brak pliku ustawień/.test(await okno.locator('pre[aria-label="Ostatnie wpisy dziennika usługi"]').innerText()), await tekstOkna());
   await zamknij();
 
   await przejdz(strona, "#/serwer/danaco-nexus/uslugi/ssh.service");
@@ -1217,7 +1217,7 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
     await przycisk.click();
     await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
     const t = (await okno.innerText()).replace(/\s+/g, " ");
-    const tlo = await okno.locator(".okno-naprawy-ocena-akcji .okno-naprawy-ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    const tlo = await okno.locator(".okno-naprawy-ocena-akcji .plakietka-ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
     wynik(`okno „${nazwa}”: co się stanie, ryzyko w kolorze i czy można cofnąć`, /Co się stanie/i.test(t) && /Ryzyko (niskie|średnie|wysokie)/.test(t) && /Czy można cofnąć/i.test(t) && tlo !== "rgba(0, 0, 0, 0)", tlo);
     await okno.getByRole("button", { name: "Anuluj" }).click();
   }

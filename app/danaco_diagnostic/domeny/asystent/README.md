@@ -8,11 +8,11 @@ rozmowy oraz mowa: rozpoznawanie i czytanie na głos przez Google Cloud, a zapas
 bez uprawnień albo na sąsiedzie przez SSH. Każde polecenie zmieniające wykonane przez asystenta trafia do dziennika akcji usługi.
 
 ## Kto korzysta
-- `danaco_diagnostic/usluga.py` — tworzy `usluga.Asystent` przy starcie usługi.
+- `danaco_diagnostic/usluga/kompozycja.py` — tworzy `usluga.Asystent` przy starcie usługi.
 - `danaco_diagnostic/serwer.py` — trasy `/api/asystent/*` (`usluga.przygotuj_zapytanie`, `zalaczniki.MAKS_ZALACZNIKA_B`, `ustawienia`); pole `engine`
   odpowiedzi `/api/asystent/rozpoznaj` to kontrakt pól JSON (wewnątrz: `rozpoznawanie`).
-- `danaco_diagnostic/__main__.py` — podpolecenie `asystent -` (`proces.main`, uruchamiane przez `systemd-run` na koncie miejsca).
-- `danaco_diagnostic/sprawdzenie.py` — kontrola miejsca (`miejsce.wczytaj`) i plików mowy na sąsiedzie (`mowa_zdalna.brakujace_pliki`).
+- `danaco_diagnostic/polecenia/asystent.py` — podpolecenie `asystent -` (`proces.main`, uruchamiane przez `systemd-run` na koncie miejsca).
+- `danaco_diagnostic/polecenia/sprawdzenie.py` — kontrola miejsca (`miejsce.wczytaj`) i plików mowy na sąsiedzie (`mowa_zdalna.brakujace_pliki`).
 - Komponenty `szablon/komponenty/asystent/`, `ustawienia-asystenta/`, `pasek-wierzch/` czytają zdarzenia strumienia i odpowiedzi tras.
 - Zasoby: `app/asystent/instrukcja.txt` (domyślna instrukcja; ścieżka liczona od `usluga.py` jako `parents[3] / "asystent"`).
 - Dawne ścieżki `danaco_diagnostic/asystent*.py` i `mowa_*.py` to aliasy zgodności (etap 1 migracji), usuwane w fali 3.

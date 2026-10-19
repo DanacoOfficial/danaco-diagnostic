@@ -6,7 +6,7 @@
     color: var(--tekst-2); font: 600 0.9375rem/1.2 var(--kroj-tresci); text-decoration: none;
   }
   .zakladka-config-karta:hover { color: var(--tekst-silny); border-bottom-color: var(--linia-mocna); }
-  .zakladka-config-karta:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .zakladka-config-karta:focus-visible { outline-offset: -2px; }
   .zakladka-config-karta[aria-current="page"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
   .zakladka-config-licznik {
     min-width: 22px; padding: 1px 7px; border-radius: var(--promien-pigulki); background: var(--uwaga-tlo); color: var(--uwaga); border: 1px solid var(--uwaga-linia);

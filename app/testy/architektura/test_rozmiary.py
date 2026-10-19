@@ -12,12 +12,9 @@ from .test_warstwy import wczytaj_narzedzie
 
 GRANICA_WIERSZY = 800
 CEL_WIERSZY = 600
-# Identyfikator modułu (dawna nazwa) → (dopuszczalna liczba wierszy, termin podziału). Stan po scaleniu fali 1; wpisy `eksplorator`, `kosz_wpisy`,
-# `danaco_code_cli_sessions` i `dostep` zniknęły, bo moduły podzielono poniżej granicy (W05, W06).
+# Identyfikator modułu (dawna nazwa) → (dopuszczalna liczba wierszy, termin podziału). Stan po scaleniu fali 2; wpisy `eksplorator`, `kosz_wpisy`,
+# `danaco_code_cli_sessions` i `dostep` zniknęły po fali 1 (W05, W06), a `serwer` i `akcje` po fali 2 (podział na pakiety `http/` i `akcje/`: W11, W13).
 WYJATKI_ROZMIARU = {
-    "serwer": (2026, "fala 2: podział na `http/` (W11); w fali 1 urósł o 74 wiersze po poprawkach W03 (kolejność sesja → treść, polityka treści, prawa gniazda, "
-                     "limit połączeń), wyjątek znika razem z `serwer.py`"),
-    "akcje": (1255, "fala 2: podział na `akcje/` (W13); w fali 1 urósł o 1 wiersz po poprawkach W04, wyjątek znika razem z `akcje.py`"),
     "asystent": (1263, "fala 3 (W21): podział `domeny/asystent/usluga.py` na usługę, konta i strumień — W10 uznał go w fali 1 za opcjonalny; urósł o 56 wierszy "
                        "po poprawkach W10"),
     "odwiedziny_zbieranie": (1151, "fala 3 (W21): podział `domeny/odwiedziny/zbieranie.py` na zbieranie i wizyty — W09 odłożył go w fali 1; urósł o 3 wiersze"),

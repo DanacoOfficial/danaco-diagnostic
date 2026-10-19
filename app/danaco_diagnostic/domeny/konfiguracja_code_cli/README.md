@@ -7,7 +7,8 @@ synchronizacja repozytorium z GitHubem i innym serwerem Danaco oraz akcje okna p
 `cofnij-zmiane-konfiguracji`, `synchronizuj-konfiguracje`…) i katalog danych `data/danaco-config/` nie zmieniły się przy przeniesieniu.
 
 ## Kto korzysta
-- `usluga.py` tworzy `serwis.SerwisKonfiguracji` (dawna nazwa klasy `DanacoConfigUslugi` jest aliasem do fali 3) i podaje go trasom API.
+- `usluga/kompozycja.py` tworzy `serwis.SerwisKonfiguracji` (dawna nazwa klasy `DanacoConfigUslugi` jest aliasem do fali 3) i podaje go trasom API; tam też rejestruje
+  rodzaj zasobu `dostepy` (`zasoby/rejestr_rodzajow.py`) i wstrzykuje `Kontekst.sekcja_konfiguracji_code_cli`.
 - `akcje_zarzadzania.py` rejestruje akcje z `akcje.py` i `synchronizacja.py`; `odczyty_zarzadzania.py` odczyty `config-*` z `potok.py`, `zasoby/mcp.py` i `synchronizacja.py`.
 - Moduły narzędzi: `dostepy_akcje.py` i `dostepy_skutki.py` (potok zapisu, rozbiór plików miejsc), `config_hooks.py`, `config_limits.py`, `config_accounts.py`
   (zakres zmian), `config_raport.py`, `config_wersje.py`, `config_zgodnosc.py`, `config_rozpoznanie.py` (rejestr miejsc, etapy wersji).
@@ -27,8 +28,8 @@ synchronizacja repozytorium z GitHubem i innym serwerem Danaco oraz akcje okna p
 | `synchronizacja.py` | warstwa 4: synchronizacja repozytorium serwer ↔ GitHub ↔ inny serwer Danaco i złożenie miejsc jednym przyciskiem | administrator | tak |
 | `miejsca/` | warstwa 4: miejsca Code CLI (rejestr, katalog opcji, wartości, zmiany, nakładka, zapis, historia, nowe miejsce), własny `README.md` | administrator | tak |
 | `zasoby/` | warstwa 4: zasoby spoza jednego miejsca (potok zapisu, zakres, kopia próbna, edytory), własny `README.md` | administrator | tak |
-| `uruchomienia/` | warstwa 4: przechwytywanie i rozpoznanie uruchomień Code CLI, zgodność, raport, wersje — tworzy pakiet W08; do scalenia moduły leżą w korzeniu pakietu jako `config_przechwytywanie.py`, `config_rozpoznanie.py`, `config_uruchomienia.py`, `config_zgodnosc.py`, `config_kod.py`, `config_raport.py`, `config_wersje.py` | administrator | tak |
-| `hooki/` | warstwa 4: edytor reguł hooków, program reguł i hooki zainstalowane — tworzy pakiet W08; do scalenia moduły leżą w korzeniu pakietu jako `config_hooks.py`, `config_hooks_akcje.py`, `hook_engine.py`, `config_hooki_zainstalowane.py` | administrator | tak |
+| `uruchomienia/` | warstwa 4: przechwytywanie i rozpoznanie uruchomień Code CLI, zgodność, raport miejsc i wersje (`dziennik_uruchomien.py`, `przechwytywanie.py`, `rozpoznanie.py`, `zgodnosc.py`, `kod.py`, `raport.py`, `wersje.py`), własny `README.md` | administrator | tak |
+| `hooki/` | warstwa 4: edytor reguł hooków, program reguł i hooki zainstalowane (`reguly.py`, `adapter.py`, `akcje.py`, `zainstalowane.py`), własny `README.md` | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta. Aliasy zgodności w korzeniu pakietu usuwa fala 3 razem z przepisaniem importów; katalog danych `data/danaco-config/` (propozycje zmian, dziennik

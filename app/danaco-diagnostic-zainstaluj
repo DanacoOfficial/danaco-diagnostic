@@ -1,7 +1,7 @@
 #!/bin/bash
 # Instalator programu diagnostycznego serwera: wdraża program z repozytorium do katalogu wyjścia i włącza usługę.
 # Ponowne uruchomienie jest bezpieczne (nadpisuje program, zachowuje ustawienia i dziennik akcji).
-# Kontrakt, API i obsługa strony: README.md w katalogu wyjścia (rozdział „Stan i API”).
+# Kontrakt, API i obsługa strony: dokumentacja/ w katalogu wyjścia (mapa dokumentów w README.md).
 set -euo pipefail
 export LC_ALL=C.UTF-8
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -21,7 +21,7 @@ uzycie() {
 	cat <<'EOF'
 Użycie: danaco-diagnostic-zainstaluj [opcje]
 
-  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, app/, data/) na tym serwerze; domyślnie
+  --wyjscie <katalog>   katalog wyjścia (index.html, README.md, dokumentacja/, app/, data/) na tym serwerze; domyślnie
                         ten z istniejących ustawień, a przy pierwszej instalacji albo gdy leży poza katalogiem głównym serwera
                         /<serwer>/danaco-services/danaco-diagnostic (dziennik akcji idzie wtedy do
                         /<serwer>/danaco-services/logs/danaco-diagnostic/production, a inne wyjście ma logs/ obok programu);
@@ -294,6 +294,11 @@ krok_synchronizacja() {
 		install -m 0644 "$ZRODLO/data/README.md" "$WYJSCIE/data/README.md"
 		install -D -m 0644 "$ZRODLO/data/kontrole/README.md" "$WYJSCIE/data/kontrole/README.md"
 		install -m 0644 "$ZRODLO/README.md" "$WYJSCIE/README.md"
+		# Dokumenty tematyczne, do których odsyła README.md (bez katalogów historycznych i danych Code CLI); starsze wydania mogą ich nie mieć.
+		if [ -d "$ZRODLO/dokumentacja" ]; then
+			install -d -m 0755 "$WYJSCIE/dokumentacja"
+			rsync -a --delete --chmod=D0755,F0644 --include='/*.md' --exclude='*' "$ZRODLO/dokumentacja/" "$WYJSCIE/dokumentacja/"
+		fi
 	else
 		utworz_katalog_logow
 	fi
@@ -311,6 +316,7 @@ krok_prawa() {
 	install -d -m 0755 "$WYJSCIE/data/kontrole"
 	if [ -z "$KORZEN" ]; then
 		chown -R root:root "$WYJSCIE/app" "$LOGI" "$WYJSCIE/README.md"
+		[ ! -d "$WYJSCIE/dokumentacja" ] || chown -R root:root "$WYJSCIE/dokumentacja"
 		[ "$LOGI" = "$WYJSCIE/logs" ] || chown root:root "$(dirname "$LOGI")" "$(dirname "$LOGI")/README.md"
 		chown root:root "$WYJSCIE" "$WYJSCIE/data" "$WYJSCIE/data/odwiedziny" "$WYJSCIE/data/kontrole"
 		[ ! -e "$WYJSCIE/data/kontrole/README.md" ] || chown root:root "$WYJSCIE/data/kontrole/README.md"
@@ -332,6 +338,7 @@ krok_prawa() {
 	find "$LOGI" -type f -name 'akcje-*.jsonl' -exec chmod 0640 {} +
 	[ ! -e "$LOGI/README.md" ] || chmod 0644 "$LOGI/README.md"
 	chmod 0644 "$WYJSCIE/README.md"
+	[ ! -d "$WYJSCIE/dokumentacja" ] || { chmod 0755 "$WYJSCIE/dokumentacja"; find "$WYJSCIE/dokumentacja" -type f -exec chmod 0644 {} +; }
 	# Programy uruchamiane bezpośrednio: instalator, narzędzie wydań i test od początku do końca.
 	chmod 0755 "$WYJSCIE/app/danaco-diagnostic-zainstaluj"
 	[ ! -f "$WYJSCIE/app/danaco-diagnostic-wydanie" ] || chmod 0755 "$WYJSCIE/app/danaco-diagnostic-wydanie"
@@ -417,12 +424,12 @@ ten_sam_system_plikow() {
 	[ "$(stat -c %d "$a")" = "$(stat -c %d "$b")" ]
 }
 
-# Dawny katalog po scaleniu zawiera już tylko to, co odtwarza instalator (app/, README.md, index.html); inaczej zostaje nietknięty.
+# Dawny katalog po scaleniu zawiera już tylko to, co odtwarza instalator (app/, README.md, dokumentacja/, index.html); inaczej zostaje nietknięty.
 usun_dawny_katalog_wyjscia() {
 	local dawny=$1 wpis
 	for wpis in "$dawny"/* "$dawny"/.[!.]*; do
 		[ -e "$wpis" ] || [ -L "$wpis" ] || continue
-		case "${wpis##*/}" in app | README.md | index.html) ;; *) blad "W $dawny zostało ${wpis##*/} — dawny katalog wyjścia nie został usunięty." ;; esac
+		case "${wpis##*/}" in app | README.md | dokumentacja | index.html) ;; *) blad "W $dawny zostało ${wpis##*/} — dawny katalog wyjścia nie został usunięty." ;; esac
 	done
 	"$(wybierz_rm)" -rf "$dawny"
 }
@@ -487,7 +494,7 @@ krok_przeniesienie() {
 			mv -nT "$dawne_wyjscie" "$WYJSCIE"
 			[ ! -e "$dawne_wyjscie" ] || blad "Nie udało się przenieść $dawne_wyjscie do $WYJSCIE."
 		else
-			przenies_wpisy "$dawne_wyjscie" "$WYJSCIE" "app README.md index.html"
+			przenies_wpisy "$dawne_wyjscie" "$WYJSCIE" "app README.md dokumentacja index.html"
 			usun_dawny_katalog_wyjscia "$dawne_wyjscie"
 		fi
 		info "Katalog wyjścia przeniesiony: $dawne_wyjscie → $WYJSCIE."
@@ -694,7 +701,8 @@ wdroz_zdalnie() {
 	ssh_zdalnie "$cel" "sudo -n sh -c 'p=\$(dirname \"\$1\"); [ -d \"\$p\" ] || { d=\$(dirname \"\$p\"); [ -d \"\$d\" ] || install -d -m 0755 -o root -g root \"\$d\"; install -d -m 0755 -o root -g root \"\$p\"; }; install -d -m 0755 -o root -g root \"\$2\"' sh $q_wyjscie $q_tymczasowy"
 	local pliki=(app logs data README.md)
 	[ ! -d "$ZRODLO/diagnostic-config" ] || pliki+=(diagnostic-config)
-	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' -c "${pliki[@]}" \
+	[ ! -d "$ZRODLO/dokumentacja" ] || pliki+=(dokumentacja)
+	tar -C "$ZRODLO" --exclude='__pycache__' --exclude='.git' --exclude='dokumentacja/danaco-code-cli-config' -c "${pliki[@]}" \
 		| ssh_zdalnie "$cel" "sudo -n tar -x --no-same-owner -C $q_tymczasowy"
 	local zdalna_komenda="sudo -n $q_tymczasowy/app/danaco-diagnostic-zainstaluj --serwer $q_alias --wyjscie $q_wyjscie --wersja $q_wersja --usun-zrodlo"
 	local serwer_akcji

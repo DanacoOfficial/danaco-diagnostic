@@ -2,6 +2,7 @@
 
 ## Cel
 Ekran „Pomoc”: rozdziały, słowniczek i strona „brak strony”.
+Układ strony to ogólny `uklad-obszaru`. Klasa `pomoc-obszary` zeruje odstęp panelu rozdziałów nad treścią (`--obszary-odstep-gorny: 0px`), bo panel nie ma przycisku rozwijania i na telefonie jest ukryty.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

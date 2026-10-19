@@ -2,6 +2,7 @@
 
 ## Cel
 Wspólny układ formularzy działań zarządzających serwerem (konta, zapora, dzienniki, kontenery, dyski).
+Typografię etykiet czyta ze zmiennych motywu `--rozmiar-etykiety` i `--odstep-etykiety`.
 
 ## Kto korzysta
 - Komponent bez własnego modułu JavaScript: znaczniki z klasami `formularz-zarzadzania-*` budują moduły `komponenty/aktualizacje/aktualizacje.js`, `komponenty/dostep/dostep.js`, `komponenty/dyski/dyski.js`, `komponenty/dzienniki/dzienniki.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/konta/konta.js`, `komponenty/kontenery/kontenery.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/procesy/procesy.js`, `komponenty/uslugi/uslugi.js`.

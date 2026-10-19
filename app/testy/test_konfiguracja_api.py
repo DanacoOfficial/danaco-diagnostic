@@ -222,7 +222,7 @@ class TestUstawienKonfiguracjiGit(PrzypadekZRepozytorium):
     def test_wartosci_domyslne_to_katalog_serwera_i_autor_wlasciciel(self) -> None:
         u = self.ustawienia()
         self.assertEqual(str(u.repozytorium_konfiguracji), "/danaco-nexus/danaco-config")
-        self.assertEqual((u.konfiguracja_git.autor_nazwa, u.konfiguracja_git.autor_email), ("Danaco Admin", "dnaharnowicz@naharnowicz.com.pl"))
+        self.assertEqual((u.konfiguracja_git.autor_nazwa, u.konfiguracja_git.autor_email), ("Danaco Admin", "noreply@danaco-group.pl"))
         self.assertEqual(str(z_slownika({"serwer": "danaco-server", "wyjscie": "/w"}).repozytorium_konfiguracji), "/danaco-server/danaco-config")
 
     def test_nadpisanie_i_walidacja(self) -> None:

@@ -7,10 +7,10 @@
   .roznice-nawigacja { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .roznice-polozenie { min-width: 6.5rem; color: var(--tekst-2); font-size: 0.8125rem; }
   .roznice-przewijanie { max-height: 36rem; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia); }
-  .roznice-przewijanie:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .roznice-przewijanie:focus-visible { outline-offset: 2px; }
   .roznice-tabela { width: 100%; border-collapse: collapse; font: 0.8125rem/1.5 var(--kroj-mono); }
   .roznice-wiersz { color: var(--tekst-silny); }
-  .roznice-wiersz:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .roznice-wiersz:focus-visible { outline-offset: -2px; }
   .roznice-wiersz-dodany { background: var(--ok-tlo); }
   .roznice-wiersz-usuniety { background: var(--krytyczne-tlo); }
   .roznice-wiersz-blok td { padding: 2px 12px; background: var(--info-tlo); color: var(--info); }

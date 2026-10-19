@@ -8,7 +8,7 @@ wywołaniem trasy (kolejność: konto próbne → adresy sąsiadów → źródł
 odpis tablicy to `app/testy/kontraktowe/kontrakt/trasy-api.json`, a kodów błędów — `kody-bledow.json` (zmiana kontraktu = zmiana pliku w tym samym commicie).
 
 ## Kto korzysta
-`usluga.py` (przez `serwer.py` w korzeniu pakietu: `SerwerHTTP`, `SerwerHTTPGniazdo`), testy `testy/test_serwer.py`, `testy/test_*_api.py`, `testy/test_http_rejestr.py`,
+`usluga/__init__.py` (przez plik zgodności `serwer.py` w korzeniu pakietu: `SerwerHTTP`, `SerwerHTTPGniazdo`), testy `testy/test_serwer.py`, `testy/test_*_api.py`, `testy/test_http_rejestr.py`,
 `testy/kontraktowe/test_trasy_api.py` i `test_kody_bledow.py`, narzędzie `narzedzia/kontrakt/trasy_api.py` (odpis rejestru do kontraktu). Dawna ścieżka
 `danaco_diagnostic/serwer.py` to plik zgodności (etap 2 migracji, do fali 3): reeksportuje `Obsluga`, `SerwerHTTP`, `SerwerHTTPGniazdo`, `adresy_sasiadow`,
 `dozwolone_zrodla`, `STATUSY_BLEDOW`, `trasa_dla_dowodow`, stałe limitów i `OPERACJE_*` poczty.

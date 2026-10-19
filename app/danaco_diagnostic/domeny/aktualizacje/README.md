@@ -6,8 +6,7 @@ i przebieg podpolecenia `danaco-diagnostic aktualizuj <rodzaj>`) oraz wstrzymywa
 blokada apt, stan zadania i historia instalacji to zbieracz `zbieracze/aktualizacje.py`, który domena importuje (nigdy odwrotnie).
 
 ## Kto korzysta
-- `__main__.polecenie_aktualizuj` (`wykonaj_zadanie`, `RODZAJE_ZADAN`) — przez alias `danaco_diagnostic.aktualizacje`, który reeksportuje API zadania ze zbieracza
-  (leniwie, dopóki `__main__` nie sięgnie po `domeny.aktualizacje.zadanie`; przepina go W12);
+- `polecenia/aktualizuj.py` (`wykonaj_zadanie`, `RODZAJE_ZADAN`) — wprost z `domeny.aktualizacje.zadanie`; zbieracz `zbieracze/aktualizacje.py` niczego stąd nie reeksportuje;
 - rejestr akcji `akcje/rejestr.py` (`REJESTR`): moduły `akcje.py` (`sprawdz-aktualizacje`, `aktualizuj-bezpieczenstwa`, `aktualizuj-wszystkie`) i `wstrzymanie_pakietow.py`
   (`wstrzymaj-pakiet`, `zdejmij-wstrzymanie-pakietu`) po nowych ścieżkach;
 - testy `testy/test_aktualizacje.py` (klasy zadania), `testy/test_wstrzymanie_pakietow.py` (do fali 3 w `app/testy/`).

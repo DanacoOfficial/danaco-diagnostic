@@ -18,6 +18,7 @@ from danaco_diagnostic.sasiedzi import Sasiedzi, ssh_jako
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne, zapisz_klucz
+from .pomoce import srodowisko
 
 STAN_SASIADA = {"serwer": "danaco-server", "osiagalny": True, "zebrano": "2026-10-04T08:00:00Z"}
 KONTO_TESTU = pwd.getpwuid(os.getuid()).pw_name
@@ -68,6 +69,7 @@ class FalszywePolaczenie:
 class PodstawaSasiadow(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
         zapisz_klucz(self.katalog)
         self.u = ustawienia_probne(
             self.katalog,
@@ -254,6 +256,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
 
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
         zapisz_klucz(self.katalog)
         self.u = ustawienia_probne(
             self.katalog, sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_TESTU}],

@@ -7,8 +7,8 @@ generowanie strony z osadzonym stanem i polityką treści (skróty SHA-256), pli
 ikony) oraz pakiety edytora i terminala. Importuje tylko `rdzen`/korzeń pakietu (`pliki`, `ustawienia`, `wersja_programu`).
 
 ## Kto korzysta
-`serwer.py` (trasy `GET /`, `/api/pakiet`, pliki aplikacji, pakiety edytora i terminala), `usluga.py` (`Strona`, `Aplikacja`),
-`__main__.py` (podpolecenie `strona`), `sprawdzenie.py` (kontrola szablonu), `releases.py` (kontrola rozmiaru strony),
+`serwer.py` (trasy `GET /`, `/api/pakiet`, pliki aplikacji, pakiety edytora i terminala), `usluga/kompozycja.py` (`Strona`, `Aplikacja`),
+`polecenia/strona.py` (podpolecenie `strona`), `polecenia/sprawdzenie.py` (kontrola szablonu), `releases.py` (kontrola rozmiaru strony),
 `narzedzia/interfejs/generuj_index.py` (wpisy `index.html` z manifestu), testy `testy/test_strona.py`, `testy/test_skladanie_interfejsu.py`,
 `testy/test_pakiety_na_zadanie.py`, `testy/kontraktowe/test_index_z_manifestu.py`, `testy/kontraktowe/test_kolejnosc_kaskady.py`,
 `testy/jednostkowe/interfejs/*`. Dawne ścieżki `danaco_diagnostic/{skladanie_interfejsu,strona,aplikacja}.py` to aliasy tożsamościowe

@@ -558,8 +558,8 @@ class WidokKosztowWPakiecie(unittest.TestCase):
 
     def test_arkusz_widoku_jest_w_stronie_glownej(self) -> None:
         strona = skladanie_interfejsu.zloz_szablon(KATALOG_PROGRAMU / "app" / "szablon" / "index.html")
-        self.assertIn(".config-costs-konto", strona)
-        self.assertIn(".config-releases-kroki", strona)
+        self.assertIn(".koszty-konto", strona)
+        self.assertIn(".wydania-kroki", strona)
 
 
 class UsterkiPlikow(unittest.TestCase):

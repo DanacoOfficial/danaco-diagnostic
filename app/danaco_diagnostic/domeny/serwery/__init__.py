@@ -1,5 +1,5 @@
 """Domena serwerów Danaco: sąsiedzi (stan przez sieć prywatną i SSH, polecenia podpisane), dodawanie i usuwanie serwerów ze strony,
-test i naprawa połączeń, tunel WireGuard."""
+test i naprawa połączeń, tunel WireGuard, wykonawca zdalny (polecenia programu na tym serwerze albo przez SSH na innym)."""
 
 from http import HTTPStatus
 
@@ -12,4 +12,4 @@ KODY_BLEDOW: dict[str, HTTPStatus] = {
     "konto-niepoprawne": HTTPStatus.BAD_REQUEST,
     "adres-niepoprawny": HTTPStatus.BAD_REQUEST,
 }
-__all__ = ["dodawanie_serwerow", "dostep_tunel", "polaczenia", "sasiedzi"]
+__all__ = ["dodawanie_serwerow", "dostep_tunel", "polaczenia", "sasiedzi", "zdalne"]

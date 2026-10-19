@@ -108,15 +108,15 @@ class TestUsunieciaKataloguZPomiaru(PodstawaAkcji):
             ([(1, "/", "/"), (2, "/", self.sciezka + "/podkatalog")], "W tym katalogu jest zamontowany"),
         ]
         for montowania, poczatek in przypadki:
-            with self.subTest(montowania=montowania), mock.patch.object(dyski_szczegoly.kosz_wpisy, "_odczyt_montowan", return_value=montowania), \
+            with self.subTest(montowania=montowania), mock.patch.object(dyski_szczegoly.kosz_wpisy, "odczyt_montowan", return_value=montowania), \
                     self.assertRaises(BladAkcji) as kontekst:
                 self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})
             self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
             self.assertTrue(kontekst.exception.komunikat.startswith(poczatek))
         sasiad = [(1, "/", "/"), (2, "/", self.sciezka + "-obok")]
-        with mock.patch.object(dyski_szczegoly.kosz_wpisy, "_odczyt_montowan", return_value=sasiad):
+        with mock.patch.object(dyski_szczegoly.kosz_wpisy, "odczyt_montowan", return_value=sasiad):
             self.assertEqual(self.przygotuj(dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka})["ryzyko"], "wysokie")
-        with mock.patch.object(dyski_szczegoly.kosz_wpisy, "_odczyt_montowan", return_value=[]):
+        with mock.patch.object(dyski_szczegoly.kosz_wpisy, "odczyt_montowan", return_value=[]):
             self.assertEqual(self.kod_bledu(self.przygotuj, dyski_szczegoly.USUN_KATALOG, {"sciezka": self.sciezka}), "blad-wykonania")
         self.assertTrue(self.dane.exists())
 

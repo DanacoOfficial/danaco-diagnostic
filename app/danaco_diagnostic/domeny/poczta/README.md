@@ -6,10 +6,10 @@ i załączniki) oraz przekazywanie poczty w Cloudflare (strefy, reguły, adresy 
 on nasłuchuje (pętla zwrotna), uruchamiane poleceniem `danaco-diagnostic poczta <operacja> -`; serwer naprawczy zleca je przez `serwerow.py`.
 
 ## Kto korzysta
-- `danaco_diagnostic/__main__.py` — podpolecenie `poczta` (`zarzadzanie.main`, `stalwart.KlientStalwart`).
+- `danaco_diagnostic/polecenia/poczta.py` — podpolecenie `poczta` (`zarzadzanie.main`, `stalwart.KlientStalwart`).
 - `serwerow.py` tej domeny (`PocztaSerwerow`; dawna ścieżka `danaco_diagnostic/poczta_serwerow.py` to alias zgodności) — zlecanie operacji serwerowi
-  pocztowemu i klient Cloudflare; tworzy go `usluga.py` (`usluga.zarzadzanie_poczta`).
-- `danaco_diagnostic/serwer.py` — trasy `/api/poczta/*` (przez `usluga.zarzadzanie_poczta`).
+  pocztowemu i klient Cloudflare; tworzy go `usluga/kompozycja.py` (`usluga.zarzadzanie_poczta`).
+- `danaco_diagnostic/http/trasy/poczta.py` — trasy `/api/poczta/*` (przez `usluga.zarzadzanie_poczta`).
 - Komponent `szablon/komponenty/poczta/` czyta wyniki (pola `email`, `routing`, `catch_all`, `konto_id` są kontraktem pól JSON).
 - Dawne ścieżki `danaco_diagnostic/{stalwart,zarzadzanie_poczta,cloudflare_poczta}.py` to aliasy zgodności (etap 1 migracji), usuwane w fali 3.
 

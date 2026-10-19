@@ -88,7 +88,7 @@ class PakietyNaZadanie(unittest.TestCase):
         for fragment in ("function indeksSzukania", "function szukaj(", 'id="przycisk-szukaj"', 'id="okno-szukaj"', "laczDalej"):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, self.strona)
-        self.assertIn("Zapisz i wdróż na oba", self.pakiety["config"])
+        self.assertIn("Zapisz i wdróż na wszystkich serwerach", self.pakiety["config"])
 
 
 if __name__ == "__main__":

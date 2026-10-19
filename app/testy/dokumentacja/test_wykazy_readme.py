@@ -1,9 +1,9 @@
 """Wykazy w README zgodne z katalogami (plan naprawy §2.10, ustalenie A10-37): tabela „Wykaz” wymienia dokładnie to, co leży w katalogu, kolumna
 „Kto tworzy” mówi „administrator” (nie „admin”), a mapa dokumentów w README korzenia obejmuje każdy dokument z `dokumentacja/`.
 
-Sprawdzane są README pakietu dokumentacji: korzenia, `app/`, `data/` (tylko kolumna „Kto tworzy”: wykaz opisuje pliki powstające na serwerze),
-`narzedzia/`, `narzedzia/dokumentacja/`, `app/testy/dokumentacja/` oraz każde README w `dokumentacja/`. README katalogów kodu i komponentów mają
-swoich właścicieli i własne testy."""
+Wykaz zgodny z katalogiem sprawdzany jest w każdym README repozytorium poza `docs/` (archiwum raportów) i katalogami pakietów zewnętrznych; wyjątek
+to README, których wykaz opisuje pliki powstające na serwerem (`data/`, `data/kontrole/`, `logs/`) — dla nich sprawdzana jest tylko kolumna „Kto tworzy”.
+Mapa dokumentów w README korzenia obejmuje każdy dokument z `dokumentacja/`."""
 
 import re
 import unittest
@@ -12,10 +12,13 @@ from pathlib import Path
 from . import KORZEN_REPOZYTORIUM
 
 POMIJANE = frozenset({".git", ".ruff_cache", "__pycache__", "node_modules", ".DS_Store"})
+# Katalogi, których README nie podlegają sprawdzeniu wykazu: pakiety zewnętrzne (`zrodlo/`) i archiwum raportów audytu (`docs/`, do przeniesienia w fali 3).
+POMIJANE_README = frozenset({"zrodlo", "docs"})
 README_WOBEC_KATALOGU = (
     "README.md", "app/README.md", "narzedzia/README.md", "narzedzia/dokumentacja/README.md", "app/testy/dokumentacja/README.md",
 )
-README_TYLKO_KTO_TWORZY = ("data/README.md",)
+# Wykaz opisuje pliki powstające na serwerze (dane usługi, wyniki monitorów, dziennik akcji), których nie ma w repozytorium.
+README_TYLKO_KTO_TWORZY = ("data/README.md", "data/kontrole/README.md", "logs/README.md")
 # Wpisy wykazu, które opisują coś spoza katalogu albo plik powstający dopiero na serwerze.
 WYJATKI_WYKAZU: dict[str, frozenset[str]] = {
     "README.md": frozenset({"index.html"}),
@@ -51,6 +54,19 @@ def nazwy_wykazu(wiersze: list[list[str]]) -> list[str]:
 
 def zawartosc_katalogu(katalog: Path) -> set[str]:
     return {p.name for p in katalog.iterdir() if p.name not in POMIJANE}
+
+
+def readme_repozytorium() -> list[str]:
+    """Ścieżki wszystkich `README.md` repozytorium, których wykaz ma być zgodny z katalogiem (bez `docs/`, pakietów zewnętrznych i README z plikami serwera)."""
+    wynik = []
+    for p in KORZEN_REPOZYTORIUM.rglob("README.md"):
+        czesci = p.relative_to(KORZEN_REPOZYTORIUM).parts
+        if (POMIJANE | POMIJANE_README) & set(czesci[:-1]):
+            continue
+        sciezka = "/".join(czesci)
+        if sciezka not in README_TYLKO_KTO_TWORZY:
+            wynik.append(sciezka)
+    return sorted(wynik)
 
 
 def readme_dokumentacji() -> list[str]:
@@ -95,8 +111,17 @@ class TestParsowania(unittest.TestCase):
 class TestWykazowREADME(unittest.TestCase):
     def test_wykaz_jest_zgodny_z_katalogiem(self) -> None:
         problemy: list[str] = []
-        for readme in (*README_WOBEC_KATALOGU, *readme_dokumentacji()):
+        for readme in sorted({*README_WOBEC_KATALOGU, *readme_dokumentacji()}):
             problemy += problemy_wykazu(readme, WYJATKI_WYKAZU.get(readme, frozenset()))
+        self.assertEqual(problemy, [], "Wykaz README niezgodny z katalogiem:\n" + "\n".join(problemy))
+
+    def test_kazde_readme_repozytorium_ma_wykaz_zgodny_z_katalogiem(self) -> None:
+        """Uogólnienie (A10-37): także README katalogów kodu, testów i komponentów wymieniają dokładnie to, co leży w ich katalogu."""
+        readme = readme_repozytorium()
+        self.assertGreater(len(readme), 200)
+        problemy: list[str] = []
+        for sciezka in readme:
+            problemy += problemy_wykazu(sciezka, WYJATKI_WYKAZU.get(sciezka, frozenset()))
         self.assertEqual(problemy, [], "Wykaz README niezgodny z katalogiem:\n" + "\n".join(problemy))
 
     def test_kolumna_kto_tworzy_mowi_administrator(self) -> None:

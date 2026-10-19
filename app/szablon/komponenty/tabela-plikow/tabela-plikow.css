@@ -1,7 +1,7 @@
 @layer aplikacja {
   .tabela-plikow-ramka { overflow-x: auto; position: relative; }
   .tabela-plikow { width: 100%; border-collapse: collapse; }
-  .tabela-plikow th { text-align: left; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); padding: 10px 12px; border-bottom: 1px solid var(--linia-mocna); white-space: nowrap; }
+  .tabela-plikow th { text-align: left; font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-2); padding: 10px 12px; border-bottom: 1px solid var(--linia-mocna); white-space: nowrap; }
   .tabela-plikow td { padding: 8px 12px; border-bottom: 1px solid var(--linia); vertical-align: middle; }
   .tabela-plikow tr:hover td { background: var(--powierzchnia-chlodna); }
   .tabela-plikow .tabela-plikow-kol-liczba { text-align: right; white-space: nowrap; }
@@ -22,5 +22,9 @@
     .tabela-plikow .tabela-plikow-kol-prawa, .tabela-plikow .tabela-plikow-kol-data { display: none; }
     .tabela-plikow .tabela-plikow-kol-akcje { white-space: normal; }
     .tabela-plikow-akcje { flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; }
+  }
+  @media (max-width: 479px) {
+    /* Tabela z kilkoma krótkimi kolumnami (tunel w Dostępie): na telefonie nagłówki się zawijają, zamiast poszerzać tabelę poza okno. */
+    .tabela-plikow.tabela-plikow-zawijana th { white-space: normal; }
   }
 }

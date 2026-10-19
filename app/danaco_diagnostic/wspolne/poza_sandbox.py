@@ -11,10 +11,10 @@ from ..rdzen.polecenia import polecenie_systemowe
 
 # Początek każdego polecenia uruchamianego w osobnej jednostce systemd z wyjściem wracającym do wołającego; warianty niżej różnią się
 # tylko dodatkami, więc zmiana sposobu uruchamiania poza piaskownicą dotyczy wszystkich naraz.
-PRZEDROSTEK_SYSTEMD_RUN = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+PRZEDROSTEK_URUCHOMIENIA_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
 # Wariant odczytów, których wyjście program rozbiera (kopie, apt): język C i wyjście tylko ze standardowego strumienia.
-POLECENIE_ODCZYTU_POZA_SANDBOXEM = (*PRZEDROSTEK_SYSTEMD_RUN, "-E", "LC_ALL=C")
-POLECENIE_POZA_SANDBOX = (*PRZEDROSTEK_SYSTEMD_RUN, "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
+POLECENIE_ODCZYTU_POZA_SANDBOXEM = (*PRZEDROSTEK_URUCHOMIENIA_POZA_PIASKOWNICA, "-E", "LC_ALL=C")
+POLECENIE_POZA_SANDBOX = (*PRZEDROSTEK_URUCHOMIENIA_POZA_PIASKOWNICA, "--setenv=LC_ALL=C", "--description=danaco-diagnostic: zarzadzanie serwerem")
 # Opakowanie, w którym polecenie poza sandboxem dostawał podstawiony wykonawca (atrapa w testach): pomoce testów rozpakowują je i szukają
 # poleceń właściwych. Kod produkcyjny uruchamia polecenie bez powłoki; to opakowanie dostają wyłącznie podstawieni wykonawcy.
 OPAKOWANIE_PODSTAWIONEGO_WYKONAWCY = ("sh", "-c", 'exec "$@" 2>&1', "sh")

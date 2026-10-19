@@ -368,6 +368,8 @@ async function scenariuszOperacjiZbiorczych(przegladarka) {
   await strona.locator("button", { hasText: "Tak, przenieś (2)" }).click();
   await strona.waitForFunction(() => /Przeniesiono do \/srv\/dane: 1 z 2/.test(document.querySelector("#widok").textContent), null, { timeout: 8000 });
   const tekst = await komunikatPlikow(strona);
+  // Komunikat pokazuje się przed odświeżeniem listy plików, więc „hosts” znika z tabeli chwilę później (pod obciążeniem po ponad sekundzie).
+  await strona.waitForFunction(() => !/hosts/.test(document.querySelector(".tabela-plikow").textContent), null, { timeout: 5000 }).catch(() => {});
   l = await licznik();
   wynik("zbiorcze: katalog odrzucony błędem technicznym, reszta przeniesiona", /Nie udało się: caddy: Katalogu \/etc\/caddy nie udało się przenieść/.test(tekst) && l.operacjeNaWpisie.filter((o) => o.rodzaj === "przenies").length === 2
     && !/hosts/.test(await strona.locator(".tabela-plikow").innerText()), tekst);

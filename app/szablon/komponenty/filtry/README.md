@@ -2,6 +2,7 @@
 
 ## Cel
 Filtry list: zwarty pasek z polem szukania i listami rozwijanymi, liczbą pozycji przy opcjach i zapamiętaniem ustawień w przeglądarce. Zakres: jeden zwarty pasek — pole szukania i listy rozwijane (rodzaj/stan i wymiary: projekt, ważność, serwer, konto…) z liczbą pozycji przy każdej opcji, znaczniki aktywnych filtrów z „×”, „Wyczyść” i zapamiętanie ustawień każdej listy w przeglądarce (`localStorage` `danaco-diagnostic-filtry`, do 120 list). Dopasowanie wierszy do filtra.
+Typografię etykiet czyta ze zmiennych motywu `--rozmiar-etykiety` i `--odstep-etykiety`.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

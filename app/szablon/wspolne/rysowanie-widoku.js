@@ -41,7 +41,7 @@ function zlozWidok(w) {
   const tresc = [w.przedLiczbami || null, stat].concat(w.tresc || []);
   let cialo;
   if (w.panel) {
-    cialo = h("div", { klasa: ["opakowanie", w.uklad === "pomoc" ? "pomoc-uklad" : "uklad-obszaru", "tresc-strony"], klucz: "uklad|" + (w.uklad || "obszar") },
+    cialo = h("div", { klasa: ["opakowanie", "uklad-obszaru", "tresc-strony"], klucz: "uklad|obszar" },
       w.panel, h("div", { klucz: "tresc-obszaru", klasa: "tresc-obszaru" }, tresc));
   } else {
     cialo = h("div", { klasa: "opakowanie tresc-strony", klucz: "tresc" }, tresc);

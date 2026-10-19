@@ -9,9 +9,9 @@ instalacji współdzieli z akcjami aktualizacji (`domeny/aktualizacje/akcje.py`)
 import os
 from typing import Any
 
+from ...rdzen.bledy import BladAkcji
 from ...rdzen.kontekst import Kontekst, bajty_tekst, czas_lokalny, unix_z_iso
 from ...rdzen.opis_akcji import OpisAkcji
-from ...uwierzytelnianie import BladAkcji
 from ...ustawienia import Ustawienia
 from ...zbieracze import aktualizacje, kontenery, maszyny, procesy, sesje, zasoby
 

@@ -11,8 +11,8 @@ Prymitywy ścieżek (`Katalog`, `otworz_katalog`, obiekty krytyczne, zapis obok,
 (`wspolne/sciezki.py`, `wspolne/zasady_kosza.py`); `eksplorator` je reeksportuje dla klientów dawnej ścieżki.
 
 ## Kto korzysta
-- `__main__.py` (podpolecenie `pliki`), trasy `/api/pliki/*`, `/api/kosz/*`, `/api/kopie/punkt/*` w `serwer.py`, `usluga.py` (`PlikiSerwerow` z
-  `serwerow.py`: wykonanie operacji na serwerze), moduły zarządzania (`dyski_szczegoly`, `konta_bezpieczenstwo`, `danaco_code_cli_sessions`, `git_repozytorium`,
+- `polecenia/pliki.py` (podpolecenie `pliki`, przez łańcuch z `lancuch.py`), trasy `/api/pliki/*`, `/api/kosz/*`, `/api/kopie/punkt/*` w `http/trasy/` (`pliki.py`,
+  `kosz.py`, `kopie.py`, `uprawnienia.py`), `usluga/kompozycja.py` (`PlikiSerwerow` z `serwerow.py`: wykonanie operacji na serwerze), moduły zarządzania (`dyski_szczegoly`, `konta_bezpieczenstwo`, `danaco_code_cli_sessions`, `git_repozytorium`,
   `repozytorium_konfiguracji`, `klucze_ssh`) — w fali 1 przez aliasy w korzeniu pakietu (`danaco_diagnostic.eksplorator`,
   `danaco_diagnostic.kosz_wpisy`, …), w fali 3 wprost z `domeny.pliki`.
 - Testy: `app/testy/test_eksplorator*.py`, `test_kosz_wpisy.py`, `test_kopiowanie.py`, `test_archiwum_zip.py`, `test_wlasciwosci*.py`,

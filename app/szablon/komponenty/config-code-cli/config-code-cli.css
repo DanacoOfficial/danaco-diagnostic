@@ -3,7 +3,7 @@
   .config-code-cli-przelacznik { display: inline-flex; align-items: center; gap: var(--odstep-2); min-height: 36px; color: var(--tekst-silny); font-size: 0.9375rem; cursor: pointer; }
   .config-code-cli-przelacznik input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--przycisk-tlo); cursor: pointer; }
   .config-code-cli-przelacznik input:disabled { cursor: not-allowed; }
-  .config-code-cli-przelacznik input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-code-cli-przelacznik input:focus-visible { outline-offset: 2px; }
   .config-code-cli-podsumowanie { margin: 0; color: var(--tekst-2); font-size: 0.875rem; }
   .config-code-cli-licznik { color: var(--tekst-2); font-weight: 400; font-size: 0.875rem; }
   .config-code-cli-lista-pozycji { display: grid; gap: var(--odstep-2); margin: 0; padding: 0; list-style: none; }
@@ -18,7 +18,7 @@
   }
   .config-code-cli-menu-pozycja > span:first-child { flex: 1 1 auto; overflow-wrap: anywhere; }
   .config-code-cli-menu-pozycja:hover { background: var(--powierzchnia-chlodna); }
-  .config-code-cli-menu-pozycja:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .config-code-cli-menu-pozycja:focus-visible { outline-offset: 1px; }
   .config-code-cli-menu-aktywna { background: var(--info-tlo); font-weight: 600; box-shadow: inset 3px 0 0 var(--przycisk-tlo); }
   .config-code-cli-tresc { display: grid; gap: var(--odstep-3); min-width: 0; }
   .config-code-cli-naglowek-widoku { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--odstep-2) var(--odstep-4); }
@@ -51,7 +51,7 @@
     flex: 1 1 100%; width: 100%; min-height: 6rem; padding: var(--odstep-2) var(--odstep-3); border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
     background: var(--powierzchnia); color: var(--tekst-silny); font: 400 0.8125rem/1.5 var(--kroj-mono); resize: vertical;
   }
-  .config-code-cli-pole:focus-visible, .config-code-cli-lista:focus-visible, .config-code-cli-tekst-wielowierszowy:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .config-code-cli-pole:focus-visible, .config-code-cli-lista:focus-visible, .config-code-cli-tekst-wielowierszowy:focus-visible { outline-offset: 1px; }
   .config-code-cli-pole:disabled, .config-code-cli-lista:disabled, .config-code-cli-tekst-wielowierszowy:disabled { background: var(--neutralne-tlo); color: var(--tekst-2); cursor: not-allowed; }
   .config-code-cli-blad { margin: 0; color: var(--krytyczne); font-size: 0.8125rem; font-weight: 600; }
   .config-code-cli-dzialania {
@@ -68,7 +68,7 @@
   .config-code-cli-opcje-skilli { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--odstep-1) var(--odstep-4); max-height: 18rem; overflow: auto; }
   .config-code-cli-opcja-skilla { display: flex; align-items: center; gap: var(--odstep-2); min-height: 32px; color: var(--tekst-silny); font-size: 0.875rem; overflow-wrap: anywhere; }
   .config-code-cli-opcja-skilla input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--przycisk-tlo); }
-  .config-code-cli-opcja-skilla input:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-code-cli-opcja-skilla input:focus-visible { outline-offset: 2px; }
   .config-code-cli-roznice { display: grid; gap: var(--odstep-1); margin: 0; padding: 0; list-style: none; font-size: 0.875rem; overflow-wrap: anywhere; }
   @media (forced-colors: active) {
     .config-code-cli-menu, .config-code-cli-pozycja, .config-code-cli-dzialania, .config-code-cli-wybor-skilli { border-color: CanvasText; }

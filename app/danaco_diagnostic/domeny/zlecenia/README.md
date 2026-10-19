@@ -7,8 +7,8 @@ przejęcie) przez polecenia `background_agents.py` oraz nadzór z alarmami budż
 i nie ma własnego stanu zlecenia.
 
 ## Kto korzysta
-`serwer.py` (odczyty `/api/orders/*`: `lista`, `agenci`, `sprawy`, `szczegoly`, `slad`, `CACHE`, `SERWER`, `BladZlecen`), `usluga.py` (W04: `orders.CACHE`,
-`orders_supervision.Nadzor`), `akcje_zarzadzania.py` (W04: `orders_actions.AKCJE`), domena `konta_modelu` (katalog agentów), `skladanie_interfejsu.py`
+`serwer.py` (odczyty `/api/orders/*`: `lista`, `agenci`, `sprawy`, `szczegoly`, `slad`, `CACHE`, `SERWER`, `BladZlecen`), `usluga/kompozycja.py` (`zlecenia.CACHE`,
+`nadzor.Nadzor`; pętla `zlecenia-nadzor` w `usluga/__init__.py`), `akcje_zarzadzania.py` (W04: `orders_actions.AKCJE`), domena `konta_modelu` (katalog agentów), `skladanie_interfejsu.py`
 (pakiet `narzedzia`). Do fali 3 także przez aliasy w korzeniu pakietu (`danaco_diagnostic/orders.py`, `orders_actions.py`, `orders_supervision.py`).
 
 ## Wykaz

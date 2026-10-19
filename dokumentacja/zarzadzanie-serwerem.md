@@ -3,7 +3,13 @@ Obszary `konta`, `zapora`, `dzienniki`, `kontenery`, `witryny` i `dyski` pokazuj
 stanu głównego, z sesją, bez przedłużania jej), a zmiany idą przez te same okna potwierdzenia co inne naprawy i trafiają do dziennika akcji. Na innym
 serwerze Danaco odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie-odczyt -` (zlecenie JSON na standardowym wejściu), a akcja jako polecenie podpisane na standardowym wejściu `wykonaj-podpisane`; żadne parametry (szukany tekst, nazwa konta, komentarz reguły) nie trafiają do argumentów polecenia ani opisu jednostki `systemd-run`, który jest stały. Logika leży w osobnych modułach
 (`domeny/zarzadzanie/konta_serwera.py`, `domeny/zarzadzanie/konta_bezpieczenstwo.py`, `domeny/zarzadzanie/zapora.py`, `domeny/zarzadzanie/ochrona_adresow.py`, `domeny/zarzadzanie/fail2ban.py`, `domeny/zarzadzanie/porty_dockera.py`, `domeny/zarzadzanie/dziennik_systemowy.py`, `domeny/zarzadzanie/kontenery_akcje.py`, `domeny/zarzadzanie/witryny_caddy.py`, `domeny/zarzadzanie/dyski_szczegoly.py`); rejestr odczytów to
-`odczyty_zarzadzania.py`, a akcji `akcje_zarzadzania.py`. Zmiany zapisujące /etc idą przez `systemd-run` poza sandboxem usługi (`wspolne/poza_sandbox.py`).
+`akcje/odczyty.py`, a akcji `akcje/rejestr.py`. Zmiany zapisujące /etc idą przez `systemd-run` poza sandboxem usługi (`wspolne/poza_sandbox.py`).
+
+**Polecenia programu na innych serwerach.** Operacje podpoleceń `pliki`, `poczta`, `zadania-szczegoly` i `odwiedziny` (po fali 3 także `zarzadzanie-odczyt`) wykonuje jeden wykonawca zdalny
+(`domeny/serwery/zdalne.py`). Na serwerze usługi idą przez `systemd-run --pipe` poza piaskownicą jednostki (`ProtectSystem=full` zablokowałby zapis w /etc i /usr), na innym serwerze osobnym
+połączeniem SSH z konta `ssh_konto` sąsiada i `sudo -n /usr/local/sbin/danaco-diagnostic <podpolecenie>` (nie trwałym połączeniem, którym usługa czyta stan sąsiadów). Parametry — hasła, treść plików,
+adresy — idą na standardowe wejście (argument `-`), bo argumenty trafiają do dziennika sudo i systemd i są widoczne na liście procesów. Odmowa programu to kod wyjścia 2 i JSON na stderr (do 4096 B),
+starsza wersja programu na sąsiedzie daje `program-przestarzaly`, kod 255 daje `serwer-niedostepny`, a odczyty są po nim ponawiane raz.
 
 ## Konta
 - Lista: konto root i konta od UID 1000 z `/etc/passwd`: UID, grupa główna i dodatkowe, powłoka, stan (aktywne, zablokowane: data wygaśnięcia w

@@ -78,7 +78,7 @@
     background: var(--powierzchnia); color: var(--tekst); font: inherit; font-size: .875rem;
   }
   .dostepy-tabela td > input[type="text"] { width: 100%; min-width: 10rem; }
-  .dostepy-tabela input[type="text"]:focus-visible, .dostepy-tabela select:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .dostepy-tabela input[type="text"]:focus-visible, .dostepy-tabela select:focus-visible { outline-offset: 1px; }
   .dostepy-lista { margin: 0; padding-left: 1.25rem; display: grid; gap: 6px; }
   .dostepy-dopisz { margin: 0; padding: 12px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-faktow); background: var(--powierzchnia-2); overflow-x: auto; white-space: pre; font-size: .8125rem; }
 

@@ -2,14 +2,14 @@
   .hooki { display: grid; gap: 20px; }
   .hooki-statystyki { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
   .hooki-stat { border: 1px solid var(--linia); border-radius: var(--promien-faktow); padding: 12px 16px; background: var(--powierzchnia); }
-  .hooki-stat dt { font: 600 0.6875rem/1.4 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); }
+  .hooki-stat dt { font: 600 var(--rozmiar-etykiety)/1.4 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--zloto); }
   .hooki-stat dd { margin: 0; font: 800 1.5rem/1.2 var(--kroj-naglowka); color: var(--tekst-silny); }
   .hooki-rzad { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .hooki-do-prawej { margin-left: auto; }
   .hooki-uklad { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
   .hooki-dwa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
   .hooki-tabela { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-  .hooki-tabela th { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--linia); font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); white-space: nowrap; }
+  .hooki-tabela th { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--linia); font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--zloto); white-space: nowrap; }
   .hooki-tabela td { padding: 10px 12px; border-bottom: 1px solid var(--linia); vertical-align: middle; }
   .hooki-tabela tbody tr:hover td { background: var(--powierzchnia-2); }
   .hooki-liczba { text-align: right; white-space: nowrap; }
@@ -23,12 +23,12 @@
   .hooki-przelacznik[aria-checked="true"]::after { transform: translateX(18px); }
   .hooki-przelacznik[data-tryb="dziennik"] { background: var(--info-wyp); border-color: var(--info-wyp); }
   .hooki-przelacznik[data-tryb="dziennik"]::after { transform: translateX(18px); }
-  .hooki-przelacznik:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .hooki-przelacznik:focus-visible { outline-offset: 2px; }
   .hooki-przelacznik:disabled { cursor: not-allowed; opacity: 0.5; }
   .hooki-stale { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
   .hooki-stale li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px dashed var(--linia-mocna); border-radius: var(--promien-pola); color: var(--tekst-2); font-size: 0.8125rem; }
   .hooki-sekcja { border: 0; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; min-width: 0; }
-  .hooki-sekcja legend { margin-bottom: 8px; padding: 0; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); }
+  .hooki-sekcja legend { margin-bottom: 8px; padding: 0; font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--zloto); }
   .hooki-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
   .hooki-chipy { display: flex; flex-wrap: wrap; gap: 6px; }
   .hooki-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-radius: var(--promien-pola); background: var(--powierzchnia-3); color: var(--tekst-silny); font: 600 0.75rem/1.4 var(--kroj-mono); }
@@ -39,11 +39,11 @@
   .hooki-segment button { min-height: 40px; padding: 0 14px; border: 0; border-right: 1px solid var(--linia-mocna); background: var(--powierzchnia); color: var(--tekst-2); font: 600 0.8125rem/1 var(--kroj-tresci); cursor: pointer; }
   .hooki-segment button:last-child { border-right: 0; }
   .hooki-segment button[aria-pressed="true"] { background: var(--przycisk-tlo); color: var(--przycisk-tekst); }
-  .hooki-segment button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .hooki-segment button:focus-visible { outline-offset: -2px; }
   .hooki-zakladki { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--linia-mocna); }
   .hooki-zakladki button { min-height: 40px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--tekst-2); font: 600 0.875rem/1 var(--kroj-tresci); cursor: pointer; }
   .hooki-zakladki button[aria-selected="true"] { color: var(--tekst-silny); border-bottom-color: var(--zloto-linia); }
-  .hooki-zakladki button:focus-visible { outline: 2px solid var(--fokus); outline-offset: -2px; }
+  .hooki-zakladki button:focus-visible { outline-offset: -2px; }
   .hooki-kod { margin: 0; padding: 14px 16px; background: var(--powierzchnia-2); border-radius: var(--promien-faktow); color: var(--tekst-silny); font: 400 0.8125rem/1.6 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .hooki-wynik { display: grid; gap: 12px; margin-top: 12px; }
   .hooki-powody { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.8125rem; }
@@ -58,7 +58,7 @@
   .hooki-szablony { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
   .hooki-szablon-przycisk { display: grid; gap: 4px; width: 100%; height: 100%; padding: 10px 12px; text-align: left; border: 1px solid var(--linia); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst); font: inherit; font-size: 0.8125rem; cursor: pointer; }
   .hooki-szablon-przycisk:hover { background: var(--powierzchnia-2); }
-  .hooki-szablon-przycisk:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .hooki-szablon-przycisk:focus-visible { outline-offset: 2px; }
   .hooki-szablon { max-width: 200px; }
   @media (max-width: 1100px) {
     .hooki-uklad, .hooki-dwa { grid-template-columns: minmax(0, 1fr); }

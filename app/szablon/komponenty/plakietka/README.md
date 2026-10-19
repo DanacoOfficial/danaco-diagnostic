@@ -2,6 +2,7 @@
 
 ## Cel
 Plakietka stanu z ikoną w kolorze poziomu: w normie, ostrzeżenie, krytyczne, informacja albo neutralna. Poziom ostrzeżenia ma w kodzie identyfikator `uwaga`.
+Wariant `ryzyko` (argument `wariant`, klasa `plakietka-ryzyko`) to plakietka poziomu ryzyka naprawy z `ryzykoPlakietka` (`wspolne/dla-obszarow.js`): kolory z poziomu, pogrubienie, rozmiar 0,875 rem i zawijanie tekstu jak w zdaniu obok.
 
 ## Kto korzysta
 <!-- generowane: importujace -->
@@ -14,14 +15,14 @@ Plakietka stanu z ikoną w kolorze poziomu: w normie, ostrzeżenie, krytyczne, i
   `komponenty/konfiguracja-edycja`, `komponenty/konfiguracja-historia`, `komponenty/konfiguracja-plik`, `komponenty/konfiguracja-wdrozenie`,
   `komponenty/konta`, `komponenty/konta-modelu`, `komponenty/kontenery`, `komponenty/kopie`, `komponenty/koszty`, `komponenty/maszyny`,
   `komponenty/odwiedziny`, `komponenty/pamiec`, `komponenty/poczta`, `komponenty/polaczenia`, `komponenty/pomoc`, `komponenty/procesor`,
-  `komponenty/procesy`, `komponenty/przywracanie-kopii`, `komponenty/pulpit`, `komponenty/repozytorium-konfiguracji`, `komponenty/samouczek`,
-  `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/stan-polaczenia`, `komponenty/strona-serwera`, `komponenty/strony`,
-  `komponenty/szczegoly`, `komponenty/tabela`, `komponenty/uslugi`, `komponenty/ustawienia-asystenta`, `komponenty/uwierzytelnienia`,
-  `komponenty/witryny`, `komponenty/wydania`, `komponenty/zadania`, `komponenty/zapora`, `komponenty/zlecenia`.
+  `komponenty/procesy`, `komponenty/przywracanie-kopii`, `komponenty/repozytorium-konfiguracji`, `komponenty/samouczek`, `komponenty/sesje-claude`,
+  `komponenty/siec`, `komponenty/stan-polaczenia`, `komponenty/strona-serwera`, `komponenty/strony`, `komponenty/szczegoly`, `komponenty/tabela`,
+  `komponenty/uslugi`, `komponenty/ustawienia-asystenta`, `komponenty/uwierzytelnienia`, `komponenty/witryny`, `komponenty/wydania`,
+  `komponenty/zadania`, `komponenty/zapora`, `komponenty/zlecenia`.
 <!-- koniec -->
 <!-- generowane: interfejs -->
 - Publiczny interfejs (eksporty):
-  - `plakietka(poziom, tekst, opis, klucz)`
+  - `plakietka(poziom, tekst, opis, klucz, wariant)`
   - `plakietkaOceny(poziom, klucz)`
   - `brakDanych()`
 <!-- koniec -->

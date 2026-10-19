@@ -26,6 +26,8 @@ Zasady, które program stosuje, i znane ryzyka z wariantami naprawy. Hasło, log
   (`AmbientCapabilities`); szablon jednostki i jego zależność od `danaco-config`: [Instalacja i wydania](instalacja-i-wydania.md#jednostki-systemd).
 - **Asystent AI** działa na koncie z `asystent.uzytkownik` z pełnymi uprawnieniami (decyzja D-116), więc jego możliwości są równe możliwościom tego konta: wysyła do Anthropic opis ekranu i wyniki poleceń (po zasłonięciu haseł, kluczy dostępu i kluczy API),
   a operacje nieodwracalne wykonuje po potwierdzeniu w rozmowie; polecenia zmieniające są w dzienniku akcji. Klucze dostępu kont Claude czyta tylko usługa (konto usługi, [Asystent](asystent.md)).
+- **Polecenia na innych serwerach** (`pliki`, `poczta`, `zadania-szczegoly`, `odwiedziny`) wykonuje jeden wykonawca zdalny (`domeny/serwery/zdalne.py`): osobne połączenie SSH z konta `ssh_konto`
+  sąsiada i `sudo -n`; parametry (hasła, treść plików, adresy) idą na standardowe wejście, nie w argumentach, bo te trafiają do dziennika sudo i na listę procesów ([Zarządzanie serwerem](zarzadzanie-serwerem.md)).
 - **Zależności opcjonalne** (`python3-cryptography`, `python3-yaml`): bez nich usługa startuje, ale logowanie kluczem dostępu, powiadomienia push i kontrola składni YAML nie działają; instalator i `sprawdz` ostrzegają
   ([Instalacja i wydania](instalacja-i-wydania.md#zależności-opcjonalne), decyzja D-12).
 

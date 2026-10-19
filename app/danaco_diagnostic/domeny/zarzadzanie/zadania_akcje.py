@@ -16,7 +16,7 @@ from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
 from ...wspolne import jednostki_systemd as jednostki
 from ...wspolne import krytyczne
-from ...wspolne.poza_sandbox import PRZEDROSTEK_SYSTEMD_RUN
+from ...wspolne.poza_sandbox import PRZEDROSTEK_URUCHOMIENIA_POZA_PIASKOWNICA
 from ...zbieracze import kosz, zadania
 
 URUCHOM_TERAZ = "uruchom-zadanie-teraz"
@@ -24,7 +24,7 @@ WLACZ = "wlacz-zadanie"
 WYLACZ = "wylacz-zadanie"
 AKCJE_ZADAN = (URUCHOM_TERAZ, WLACZ, WYLACZ)
 AKCJE = AKCJE_ZADAN
-POLECENIE_POZA_PIASKOWNICA = PRZEDROSTEK_SYSTEMD_RUN
+POLECENIE_POZA_PIASKOWNICA = PRZEDROSTEK_URUCHOMIENIA_POZA_PIASKOWNICA
 POLECENIE_POZA_SANDBOX = POLECENIE_POZA_PIASKOWNICA  # alias do fali 3
 # Tyle czeka na wynik krótkiego zadania; dłuższe zostaje w tle, a strona pokaże jego wynik po zakończeniu.
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0

@@ -13,7 +13,7 @@ export const OBSZARY_ALARMOW = {
 
 export const ETYKIETY_RYZYKA = { niskie: "niskie", srednie: "średnie", wysokie: "wysokie" };
 
-const IKONY_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
+const POZIOMY_PLAKIETKI_RYZYKA = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 
 export const ETYKIETY_OCENY_OBSZARU = { ok: "W normie", uwaga: "Wymaga uwagi", krytyczne: "Wymaga reakcji", info: "Informacja", neutralna: "Bez oceny" };
 
@@ -36,7 +36,7 @@ export const ETYKIETY_RODZAJU_GRUPY = {
 
 export function ryzykoPlakietka(poziom, tekst) {
   const p = ETYKIETY_RYZYKA[poziom] ? poziom : "srednie";
-  return h("span", { klasa: ["okno-naprawy-ryzyko", "okno-naprawy-ryzyko-" + p], opis: OPISY.ryzyko[p] }, ikona(IKONY_RYZYKA[p]), tekst || "Ryzyko " + ETYKIETY_RYZYKA[p]);
+  return plakietka(POZIOMY_PLAKIETKI_RYZYKA[p], tekst || "Ryzyko " + ETYKIETY_RYZYKA[p], OPISY.ryzyko[p], undefined, "ryzyko");
 }
 
 export function notatkaNapraw(ctx) {

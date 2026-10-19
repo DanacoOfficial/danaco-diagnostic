@@ -237,7 +237,8 @@ def usuwalny_przy_cofnieciu(uklad: str, sciezka: str) -> bool:
 
 
 def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
-    """Projekt, miejsce, układ i ścieżka pliku względem katalogu miejsca dla ścieżki z repozytorium albo `None` poza katalogami miejsc."""
+    """Projekt (pełna nazwa jak w rejestrze miejsc: `danaco-official`, `lex-pl`), miejsce, układ i ścieżka pliku względem katalogu miejsca dla ścieżki
+    z repozytorium albo `None` poza katalogami miejsc."""
     konto = WZOR_PLIKU_KONTA.match(sciezka)
     if konto is not None:
         # Najdłuższy pasujący katalog konfiguracji (zastosowanie w podkatalogu konta ma pierwszeństwo przed samym katalogiem konta).
@@ -252,7 +253,7 @@ def rozbierz_plik_miejsca(sciezka: str) -> tuple[str, str, str, str] | None:
     if dopasowanie is None:
         return None
     projekt, nowy, miejsce, plik = dopasowanie.groups()
-    return projekt, miejsce, UKLAD_NOWY if nowy else UKLAD_DAWNY, plik
+    return projekt_z_katalogu(f"danaco-{projekt}"), miejsce, UKLAD_NOWY if nowy else UKLAD_DAWNY, plik
 
 
 MAKS_PLIKOW_W_KOMUNIKACIE = 5

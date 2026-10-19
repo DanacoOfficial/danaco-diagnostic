@@ -34,18 +34,18 @@
   },
   {
    "klasy": [
-    "config-dostepy-pole",
+    "dostepy-pole",
     "pole"
    ],
    "arkusze": [
-    "komponenty/config-dostepy/config-dostepy.css",
+    "komponenty/dostepy/dostepy.css",
     "komponenty/pole/pole.css"
    ],
    "wlasciwosci": [
     "gap"
    ],
-   "wygrywa": "komponenty/config-dostepy/config-dostepy.css",
-   "przyklad": "komponenty/config-dostepy/config-dostepy.js"
+   "wygrywa": "komponenty/dostepy/dostepy.css",
+   "przyklad": "komponenty/dostepy/dostepy.js"
   },
   {
    "klasy": [

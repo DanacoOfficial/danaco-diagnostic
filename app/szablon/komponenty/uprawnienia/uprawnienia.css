@@ -1,6 +1,6 @@
 @layer aplikacja {
   .uprawnienia-sekcja { display: grid; gap: 12px; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--linia); border-radius: var(--promien-pola); min-width: 0; }
-  .uprawnienia-sekcja > legend { padding: 0 6px; font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .uprawnienia-sekcja > legend { padding: 0 6px; font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-silny); }
   .uprawnienia-dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 12px 20px; }
   .uprawnienia-pole { display: grid; gap: 4px; font-size: 0.8125rem; color: var(--tekst-2); }
   .uprawnienia-pole .uprawnienia-pole-plikow { width: 100%; min-width: 0; }

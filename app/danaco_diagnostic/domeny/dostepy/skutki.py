@@ -587,9 +587,9 @@ def serializuj_model(dane: dict[str, Any]) -> str:
 def identyfikator_miejsca(sciezka: str) -> str | None:
     """`projekt/miejsce` miejsca Code CLI, do którego należy plik `sciezka` repozytorium (jak w rejestrze miejsc i w `render`), albo `None` poza miejscami.
 
-    Funkcja repozytorium daje dla katalogów projektów człon nazwy bez przedrostka (`official` z `danaco-official-config`), a rejestr miejsc używa pełnej
-    nazwy projektu (`danaco-official`, `danaco-too`); w układzie kont identyfikator pochodzi z `profile.json` i zostaje, jaki jest. Uzupełnienie
-    nazwy działa też wtedy, gdy funkcja repozytorium zwróci już pełną nazwę projektu."""
+    Funkcja repozytorium daje pełną nazwę projektu jak w rejestrze miejsc (`danaco-official` z `danaco-official-config`, `danaco-too`); w układzie kont
+    identyfikator pochodzi z `profile.json` i zostaje, jaki jest. Uzupełnienie nazwy zostaje jako zabezpieczenie: działa też dla samego członu nazwy
+    (`official`), a dla pełnej nazwy niczego nie zmienia."""
     rozbior = config_git.rozbierz_plik_miejsca(sciezka)
     if rozbior is None:
         return None

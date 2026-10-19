@@ -58,9 +58,9 @@ class TestLatkiRoot(unittest.TestCase):
 
 
 class TestListyModulowZLatkaRoot(unittest.TestCase):
-    """`MODULY_Z_LATKA_ROOT` to zapadka: cudze moduły testów, które czekają na wiersz z `udawaj_root()` (raport W18); lista tylko maleje."""
+    """`MODULY_Z_LATKA_ROOT` to zapadka: moduły testów, które czekają na wiersz z `udawaj_root()`; po fali 2 lista jest pusta i nie może rosnąć."""
 
-    LIMIT_WPISOW = 7
+    LIMIT_WPISOW = 0
 
     def test_lista_nie_rosnie(self) -> None:
         self.assertLessEqual(len(srodowisko.MODULY_Z_LATKA_ROOT), self.LIMIT_WPISOW, "Nowy test potrzebuje łatki: wywołaj `self.enterContext(srodowisko.udawaj_root())` w `setUp`, zamiast dopisywać moduł do listy.")
@@ -77,10 +77,10 @@ class TestListyModulowZLatkaRoot(unittest.TestCase):
             with self.subTest(modul):
                 self.assertNotIn("udawaj_root", zrodlo, f"{modul} wywołuje `udawaj_root` sam — usuń go z MODULY_Z_LATKA_ROOT.")
 
-    def test_modul_z_listy_dostaje_set_up_module_a_inne_nie(self) -> None:
-        sasiedzi_testy = importlib.import_module("testy.test_sasiedzi")
-        self.assertIs(sasiedzi_testy.setUpModule, srodowisko._wlacz_latke_root_na_czas_modulu)
-        self.assertFalse(hasattr(importlib.import_module("testy.test_kopiowanie"), "setUpModule"))
+    def test_moduly_ktore_wlaczaja_latke_same_nie_dostaja_set_up_module(self) -> None:
+        for modul in ("testy.test_sasiedzi", "testy.test_sprawdzenie", "testy.test_kopiowanie"):
+            with self.subTest(modul):
+                self.assertFalse(hasattr(importlib.import_module(modul), "setUpModule"))
 
     def test_set_up_module_wlacza_latke_na_czas_modulu_i_ja_zdejmuje(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

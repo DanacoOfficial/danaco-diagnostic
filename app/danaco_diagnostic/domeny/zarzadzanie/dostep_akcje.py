@@ -9,9 +9,9 @@ ten moduł opisuje skutki dla okna potwierdzenia i zleca im działanie. Obiekt `
 
 from typing import Any
 
+from ...rdzen.bledy import BladAkcji
 from ...rdzen.kontekst import Kontekst, czas_trwania, liczba_z_nazwa
 from ...rdzen.opis_akcji import OpisAkcji
-from ...uwierzytelnianie import BladAkcji
 from ...ustawienia import Ustawienia
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, etykieta_klucza
 

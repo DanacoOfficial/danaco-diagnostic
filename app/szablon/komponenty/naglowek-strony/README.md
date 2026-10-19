@@ -2,6 +2,7 @@
 
 ## Cel
 Pasmo nagłówka strony: okruszki, tytuł, opis, akcje i karta „w skrócie”.
+Nadtytuł pasma ma klasy `k-nadtytul` i `k-kicker` (alias do fali 3), wstęp — `k-wstep` i `naglowek-strony-wstep`.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

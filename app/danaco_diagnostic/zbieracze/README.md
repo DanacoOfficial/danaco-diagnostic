@@ -12,9 +12,9 @@ a zadanie instalacji w `domeny/aktualizacje/zadanie.py`). Pamięć między prób
 importują pozostałe moduły z korzenia pakietu (aliasy tożsamościowe); przepisanie na nowe ścieżki robi W21 (fala 3).
 
 ## Kto korzysta
-- `usluga.py` (próbka co kilkanaście sekund: `stan.zbierz_serwer`) i `__main__.py` (podpolecenie pojedynczej próbki);
-- `akcje.py`, `odczyty_zarzadzania.py`, `akcje_zarzadzania.py` (odczyty i nazwy akcji: `aktualizacje.odczytaj_historie`, `historia_alarmow.odczytaj`,
-  `kopie`, `wyciszenia_alarmow` przez aliasy w korzeniu pakietu — do fali 2);
+- `usluga/probka.py` (próbka co kilkanaście sekund: `stan.zbierz_serwer`) i `polecenia/stan.py` (podpolecenie pojedynczej próbki);
+- pakiet `akcje/` (`odczyty.py`, `rejestr.py`, `wykonanie.py`: odczyty i nazwy akcji, np. `aktualizacje.odczytaj_historie`, `historia_alarmow.odczytaj`, `kopie`)
+  i moduły akcji domen (`domeny/alarmy/wyciszenia_akcje.py` czyta model z `wyciszenia_alarmow`, `domeny/aktualizacje/` stan zadania i `KOMUNIKAT_ZAJETEGO_APT`);
 - domeny `domeny/alarmy/`, `domeny/aktualizacje/` (model wyciszeń, pliki stanu zadania instalacji);
 - testy: `testy/test_*.py` 17 zbieraczy (do fali 3 w `app/testy/`), `testy/kontraktowe/test_stan_ksztalt.py`, `testy/jednostkowe/zbieracze/`.
 
@@ -35,13 +35,13 @@ importują pozostałe moduły z korzenia pakietu (aliasy tożsamościowe); przep
 | `kosz.py` | warstwa 3; rozmiar i wpisy kosza (pomiar w wątku), termin czyszczenia (`NAZWY_TIMERA_CZYSZCZENIA`, `termin_z_timera`) | administrator | tak |
 | `kopie.py` | warstwa 3; kopie zapasowe z agenta Veeam (zadania, sesje, punkty) | administrator | tak |
 | `zadania.py` | warstwa 3; zadania zaplanowane (jednostki `.timer`): harmonogram, przebiegi, zaległość | administrator | tak |
-| `aktualizacje.py` | warstwa 3; poprawki apt z symulacji, restart, blokada apt, automatyczne aktualizacje, stan zadania instalacji, historia (`odczytaj_historie`); reeksport leniwy API `domeny.aktualizacje.zadanie` do fali 2 | administrator | tak |
+| `aktualizacje.py` | warstwa 3; poprawki apt z symulacji, restart, blokada apt, automatyczne aktualizacje, stan zadania instalacji, historia (`odczytaj_historie`), komunikat o zajętej blokadzie apt (`KOMUNIKAT_ZAJETEGO_APT`); API zadania instalacji jest w `domeny/aktualizacje/zadanie.py` | administrator | tak |
 | `zdrowie_dyskow.py` | warstwa 3; macierze RAID z `/proc/mdstat` i dyski ze `smartctl` (brak programu ≠ błąd uruchomienia) | administrator | tak |
 | `kontrole_zewnetrzne.py` | warstwa 3; wyniki monitorów aplikacji z plików | administrator | tak |
 | `porzadek.py` | warstwa 3; powiązanie procesów z sesjami, grupy, bezczynność i pozostałości (migawki jako krotka) | administrator | tak |
 | `alarmy.py` | warstwa 3; reguły alarmów ze stanu i progów, wyciszenia (odczyt), historia (zapis przebiegu) | administrator | tak |
 | `historia_alarmow.py` | warstwa 3; plik historii minionych alarmów (`HistoriaAlarmow`, odczyt `alarmy-historia`) | administrator | tak |
-| `wyciszenia_alarmow.py` | warstwa 3; model wyciszeń (`OstatnieAlarmy`, `aktywne`, `koniec_wyciszenia`), nazwy akcji; reeksport leniwy API `domeny.alarmy.wyciszenia_akcje` do fali 2 | administrator | tak |
+| `wyciszenia_alarmow.py` | warstwa 3; model wyciszeń (`OstatnieAlarmy`, `aktywne`, `koniec_wyciszenia`), nazwy akcji (`WYCISZ`, `ZDEJMIJ`); akcje są w `domeny/alarmy/wyciszenia_akcje.py` | administrator | tak |
 
 Pliki danych zapisywane przez zbieracze (w katalogach usługi, nie w repozytorium): `trend.json` (katalog stanu), `historia-alarmow.json` (katalog danych),
 `aktualizacje-widziane.json` (katalog profilu właściciela); `aktualizacja.json` i `aktualizacja.log` zapisuje domena aktualizacji, zbieracz je czyta.

@@ -1,9 +1,9 @@
 """Wyjątki programu (projekt architektury, rozdz. B.5).
 
 1. Szerokie przechwytywanie błędów: `except Exception`, `except BaseException` i goły `except:` wolno stosować tylko na granicach (pętla wątku,
-   `bezpiecznie()`, HTTP, polecenia), z komentarzem `# noqa: BLE001 — powód`. Po fali 1 i zapisie atomowym historii alarmów jest ich 61 (65 w stanie
-   wyjściowym zapadki), w tym 11 w `serwer.py`, `usluga.py` i `akcje.py`, które fala 2 rozbija; liczba ma tylko maleć (zapadka). Docelowo kilkanaście,
-   wszystkie na granicach; lista miejsc zamiast liczby wejdzie w fali 3, gdy te obsługi przestaną się przenosić między plikami.
+   `bezpiecznie()`, HTTP, polecenia), z komentarzem `# noqa: BLE001 — powód`. Po fali 2 jest ich 57 (65 w stanie wyjściowym zapadki); liczba ma
+   tylko maleć (zapadka). Docelowo kilkanaście, wszystkie na granicach; lista miejsc zamiast liczby wejdzie w fali 3, gdy te obsługi przestaną
+   się przenosić między plikami.
 2. Jedna hierarchia: klasy wyjątków dziedziczą z `BladProgramu` (`rdzen/bledy.py`). Klasy spoza niej są zamrożone z powodem poniżej i ich
    przybywać nie może; wyjątek domeny, który kończy w odpowiedzi HTTP, dziedziczy z `BladAkcji`."""
 
@@ -15,13 +15,12 @@ from pathlib import Path
 KORZEN_PAKIETU = Path(__file__).resolve().parents[2] / "danaco_diagnostic"
 PLIK_HIERARCHII = "rdzen/bledy.py"
 KORZEN_HIERARCHII = "BladProgramu"
-LIMIT_SZEROKICH_WYJATKOW = 61
+LIMIT_SZEROKICH_WYJATKOW = 57
 SZEROKIE = {"Exception", "BaseException"}
 WYJATKI_WBUDOWANE = frozenset({"Exception", "BaseException", "ValueError", "RuntimeError", "OSError", "KeyError", "TypeError", "LookupError", "ArithmeticError"})
 # Klasa wyjątku poza hierarchią `BladProgramu` → powód. Błąd wewnętrzny modułu (łapany w nim samym) może zostać; wyjątek, który wychodzi poza
-# moduł jako odmowa dla strony, ma dziedziczyć z `BladAkcji` (do W11 należy `BladToo`).
+# moduł jako odmowa dla strony, ma dziedziczyć z `BladAkcji` (`BladToo` dziedziczy od fali 2).
 POZA_HIERARCHIA_ZAMROZONE = {
-    "BladToo": "do W11: odmowa rdzenia Danaco Too, tłumaczona na odpowiedź w trasach — ma dziedziczyć z `BladAkcji`",
     "BladCbor": "wewnętrzny błąd dekodera CBOR (WebAuthn), łapany w `klucze_dostepu`",
     "BladKatalogu": "błąd katalogu komponentów interfejsu (narzędzie składania strony), poza odpowiedziami API",
     "BladManifestu": "błąd manifestu interfejsu (narzędzie składania strony), poza odpowiedziami API",
@@ -132,7 +131,7 @@ class TestHierarchiiWyjatkow(unittest.TestCase):
 
     def test_wyjatki_domen_z_odpowiedzi_api_naleza_do_hierarchii(self) -> None:
         poza = klasy_wyjatkow_poza_hierarchia(zrodla_pakietu())
-        for nazwa in ("BladAkcji", "BladKosztow", "BladZlecen", "BladWydania", "BladMiejsca", "BladDostepu", "BladTunelu", "BladMaszyn", "BladNetlink"):
+        for nazwa in ("BladAkcji", "BladKosztow", "BladZlecen", "BladWydania", "BladMiejsca", "BladToo", "BladDostepu", "BladTunelu", "BladMaszyn", "BladNetlink"):
             with self.subTest(klasa=nazwa):
                 self.assertNotIn(nazwa, poza, f"{nazwa} wypadła z hierarchii")
         self.assertEqual(poza.get("BladPliku"), ["zbieracze/kontrole_zewnetrzne.py"], "klasa `BladPliku` z rdzenia należy do hierarchii, inna o tej nazwie nie")

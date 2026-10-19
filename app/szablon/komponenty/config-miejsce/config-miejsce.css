@@ -5,7 +5,7 @@
     max-height: 24rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia-chlodna);
     color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  .config-miejsce-tresc-sekcji:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-miejsce-tresc-sekcji:focus-visible { outline-offset: 2px; }
   .config-miejsce-konta { display: grid; gap: var(--odstep-2); }
   .config-miejsce-zakladki { display: flex; flex-wrap: wrap; gap: var(--odstep-1); border-bottom: 1px solid var(--linia); }
   .config-miejsce-zakladki-miejsc { border-bottom: 0; }
@@ -15,6 +15,6 @@
   }
   .config-miejsce-zakladki-miejsc .config-miejsce-zakladka { min-height: 30px; border-radius: var(--promien-pola); font-weight: 400; font-size: 0.875rem; border: 1px solid var(--linia); }
   .config-miejsce-zakladka:hover { background: var(--powierzchnia-chlodna); }
-  .config-miejsce-zakladka:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
+  .config-miejsce-zakladka:focus-visible { outline-offset: 1px; }
   .config-miejsce-zakladka-aktywna { border-color: var(--linia); background: var(--info-tlo); box-shadow: inset 0 -3px 0 var(--przycisk-tlo); }
 }

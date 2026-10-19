@@ -68,5 +68,5 @@ KODY_BLEDOW: dict[str, HTTPStatus] = {
 # operacje na plikach na innym serwerze.
 __all__ = [
     "KODY_BLEDOW", "archiwum_zip", "eksplorator", "historia_sciezki", "katalog_terminala", "kopiowanie", "kosz_operacje", "kosz_wpisy",
-    "pliki_krytyczne", "podglady_uprawnien", "punkty_kopii", "serwerow", "uprawnienia", "wlasciwosci",
+    "lancuch", "pliki_krytyczne", "podglady_uprawnien", "punkty_kopii", "serwerow", "uprawnienia", "wlasciwosci",
 ]

@@ -27,4 +27,4 @@ aliasów nazw angielskich na końcu `reguly.py`. Testy używają atrapy `testy/p
 Stan wykonania reguł leży poza repozytorium w `/<serwer>/danaco-cache/system/hook-rules/` (`counters.json`, `auto-disabled.json`, `kill-switch.json`,
 `journal-<konto>.jsonl`, `notifications.jsonl`) i piszą go program reguł oraz hooki; panel zapisuje tylko `kill-switch.json` i czyści wpisy
 w `auto-disabled.json`. Pliki prób 24 h adaptera (wejścia i wyniki w jego katalogu prób, tryb 0700) usuwa `sprzatnij_proby(k, u)` dla plików starszych
-niż doba — funkcja jest gotowa do wywołania z wątku okresowego usługi Danaco Config, który dziś jej jeszcze nie woła (zgłoszenie do W07).
+niż doba — woła ją wątek `sprzatanie-prob` usługi (`usluga/__init__.py`, `usluga/kompozycja.py`) raz na godzinę (`PRZERWA_SPRZATANIA_S`).

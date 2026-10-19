@@ -71,6 +71,18 @@ export function adresElementuAlarmu(nazwa, a, st) {
   }
 }
 
+/* Karta „Brak łączności” z serwerem (pulpit): ten sam układ co karta alarmu — klasy `alarm-*` należą do tego komponentu — ale bez działań alarmu
+   i z odnośnikiem do strony serwera zamiast do szczegółów alarmu (alarmu w stanie serwera wtedy nie ma). */
+export function kartaBrakuLacznosci(nazwa, powod, pozycja) {
+  return h("li", { klasa: "alarm alarm-krytyczny", klucz: "problem|" + nazwa + "|brak", "data-pozycja": String(pozycja) },
+    plakietka("krytyczne", "Brak łączności"),
+    h("div", { klasa: "alarm-tresc" },
+      h("p", { klasa: "alarm-tekst" }, tekstLub(powod, "Serwer " + nazwa + " nie odpowiada.")),
+      h("p", { klasa: "alarm-rada" }, h("strong", null, "Co zrobić: "), "Sprawdź, czy serwer działa i czy działa na nim usługa danaco-diagnostic."),
+      h("p", { klasa: "alarm-pigulki" }, h("a", { href: adresSerwera(nazwa), klasa: "plakietka-rola" }, nazwa))),
+    h("div", { klasa: "alarm-boczne" }, linkStrzalka("Serwer", adresSerwera(nazwa))));
+}
+
 export function kartaAlarmu(a, nazwa, st, opcje) {
   const o = opcje || {};
   const poziom = POZIOM_PLAKIETKI[a.poziom] || "neutralna";

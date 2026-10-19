@@ -15,6 +15,8 @@ from unittest import mock
 from danaco_diagnostic.kontekst import SRODOWISKO_POLECEN
 from danaco_diagnostic.mowa_google import BladGoogle, FfmpegZdalny, KlientGoogle, polecenie_ffmpeg_zdalne
 
+from .pomoce import srodowisko
+
 KLUCZ = "AIzaProbnyKluczDoTestow0123456789abcd"
 KONTO_SSH = "danaco-official"  # konto właściciela, z którego usługa łączy się przez SSH z sąsiadem (`ssh_konto`); nie musi istnieć w systemie testów
 
@@ -207,6 +209,7 @@ class TestFfmpegZdalny(PodstawaKlienta):
 
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
         self.opcje: list[dict[str, Any]] = []
         self.kod = 0
         self.klient = KlientGoogle(self.klucz, "ffmpeg", self.otworz, self.uruchom_zdalnie, lambda: self.czas[0], ffmpeg_zdalny=self.ZDALNY)

@@ -428,7 +428,7 @@ class LogowanieOAuth(AkcjeKontZHaslem):
 
 class Interfejs(unittest.TestCase):
     def test_widok_w_pakiecie_na_zadanie_a_nie_w_stronie_glownej(self) -> None:
-        self.assertIn("komponenty/config-accounts/config-accounts.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
+        self.assertIn("komponenty/konta-modelu/konta-modelu.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
         self.assertNotIn("kontekstOdsloniecia", zloz_szablon(SZABLON / "index.html"))
         pakiet = zloz_pakiet(SZABLON / "index.html", "narzedzia")
         self.assertIn("kontekstOdsloniecia", pakiet)
@@ -443,17 +443,17 @@ class Interfejs(unittest.TestCase):
             self.assertIn(f'"{akcja}"', js)
 
     def test_strona_nie_przechowuje_kodu_ani_tokenu_w_pamieci_trwalej(self) -> None:
-        js = (SZABLON / "komponenty/config-accounts/config-accounts.js").read_text(encoding="utf-8")
+        js = (SZABLON / "komponenty/konta-modelu/konta-modelu.js").read_text(encoding="utf-8")
         self.assertIn("sekret: kod", js)
         self.assertNotIn("localStorage", js)
         self.assertNotIn("sessionStorage", js)
 
     def test_arkusz_tylko_z_przedrostkiem_i_bez_important(self) -> None:
-        css = (SZABLON / "komponenty/config-accounts/config-accounts.css").read_text(encoding="utf-8")
+        css = (SZABLON / "komponenty/konta-modelu/konta-modelu.css").read_text(encoding="utf-8")
         self.assertNotIn("!important", css)
         import re
         for klasa in re.findall(r"\.([a-z][a-z0-9-]*)", css):
-            self.assertTrue(klasa.startswith("config-accounts-"), klasa)
+            self.assertTrue(klasa.startswith("konta-modelu-"), klasa)
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,6}\b")
 
 

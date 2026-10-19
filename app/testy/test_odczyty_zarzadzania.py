@@ -14,6 +14,7 @@ from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from danaco_diagnostic.zadania_szczegoly import KOD_ODMOWY
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .pomoce import srodowisko
 from .test_zadania_szczegoly import FalszywyProces
 
 
@@ -35,6 +36,10 @@ class TestOdczytuLokalnego(PrzypadekZKatalogiem):
 
 
 class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
+
     def odczyt(self, wynik: Any) -> tuple[oz.OdczytySerwerow, list[Any]]:
         wywolania: list[Any] = []
 

@@ -9,9 +9,9 @@ akcji z wątku w tle. `StartyMaszyn`, zapis do dziennika i fabrykę kontekstu ws
 from functools import partial
 from typing import Any
 
+from ...rdzen.bledy import BladAkcji
 from ...rdzen.kontekst import BladZrodla, Kontekst, czas_trwania, zakoncz_zdanie
 from ...rdzen.opis_akcji import OpisAkcji
-from ...uwierzytelnianie import BladAkcji
 from ...ustawienia import Ustawienia
 from ...zbieracze import maszyny
 from ...zbieracze.uslugi import ETYKIETY_STANU

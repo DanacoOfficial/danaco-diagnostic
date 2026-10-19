@@ -11,6 +11,7 @@ from danaco_diagnostic.akcje import Akcje
 from danaco_diagnostic.kontekst import Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .pomoce import srodowisko
 from .pomoce_zarzadzania import PodstawaZarzadzania
 
 try:
@@ -277,6 +278,7 @@ class PodstawaCaddy(PodstawaZarzadzania):
 
     def setUp(self) -> None:
         super().setUp()
+        self.enterContext(srodowisko.udawaj_root())
         self.pliki_caddy = zapisz_konfiguracje(self.korzen)
         self.u = ustawienia_probne(self.katalog, haslo_modul=str(self.modul), strony={"pliki_caddy": self.pliki_caddy})
         self.akcje = Akcje(self.u, self.uw, self.sasiedzi, wykonawca=self.wykonawca, korzen=self.korzen)

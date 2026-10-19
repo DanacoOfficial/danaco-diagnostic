@@ -8,7 +8,7 @@ sesję, 6 ogółem, 60 minut bez wpisywania i bez wyjścia programu, 12 godzin p
 i zatrzymaniu usługi. Kody błędów domeny: `KODY_BLEDOW` w `__init__.py`.
 
 ## Kto korzysta
-- `usluga.py` (składa `Terminale` i zatrzymuje pozostałości po poprzednim uruchomieniu), trasy `/api/terminal/*` w `serwer.py`,
+- `usluga/` (`kompozycja.py` składa `Terminale`, `__init__.py` zatrzymuje pozostałości po poprzednim uruchomieniu), trasy `/api/terminal/*` w `serwer.py`,
   komponent `szablon/komponenty/terminal/` (strona) — w fali 1 przez alias `danaco_diagnostic.terminal`.
 - Katalog startowy sprawdza domena plików (`domeny/pliki/katalog_terminala.py`).
 - Testy: `app/testy/test_terminal.py`, `test_terminal_api.py`, `test_terminal_przegladarka.py`.

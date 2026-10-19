@@ -38,7 +38,7 @@ from danaco_diagnostic.strona import wygeneruj
 
 from . import dane_config
 from .stan_probny import porzadek_probny, stan_zbiorczy, szczegoly_stron
-from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI
+from .pomoce.przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI
 
 KATALOG_APLIKACJI = Path(__file__).resolve().parents[1]
 KATALOG_SZABLONU = KATALOG_APLIKACJI / "szablon"

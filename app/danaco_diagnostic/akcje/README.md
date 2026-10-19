@@ -12,7 +12,7 @@ metod dla poszczególnych akcji: woła moduł przez rejestr i podaje mu `Konteks
 blokady, oczekiwanie). Opis akcji ma jedną reprezentację, `OpisAkcji`; odpowiedź dla okna potwierdzenia składa wyłącznie `cele.opis_odpowiedzi`.
 
 ## Kto korzysta
-- `usluga.py` i `__main__.py` (budują `Akcje`), trasy HTTP (`serwer.py`, od fali 2 `http/trasy/*`), `domeny/asystent/usluga.py` (`AKCJE`,
+- `usluga/kompozycja.py` (buduje `Akcje`), trasy HTTP (`http/trasy/*`), `domeny/asystent/usluga.py` (`AKCJE`,
   `WALIDATORY_CELU`);
 - testy `testy/test_akcje*.py`, `testy/test_rejestr_akcji.py`, `testy/test_nazwy_akcji.py`, `testy/kontraktowe/test_lista_akcji.py` (lista akcji zamrożona w `kontrakt/akcje.json`).
 

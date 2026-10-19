@@ -1,9 +1,9 @@
 import json
+import os
 import signal
 import subprocess
 import sys
 import syslog
-import time
 import unittest
 from pathlib import Path
 from typing import Any, ClassVar
@@ -213,11 +213,11 @@ class TestProcesow(PodstawaAkcji):
     def test_zombie_nie_da_sie_zakonczyc_a_rodzic_tak(self) -> None:
         zombie = subprocess.Popen([sys.executable, "-c", "pass"])
         self.dzieci.append(zombie)
-        for _ in range(100):
-            stat = stat_procesu(zombie.pid)
-            if stat[stat.rindex(")") + 2] == "Z":
-                break
-            time.sleep(0.02)
+        # Dziecko kończy pracę, ale jego status nie jest zbierany (WNOWAIT), więc zostaje zombie. Pętla ze snem tu nie działa: testy podmieniają `time.sleep`
+        # w całym procesie, więc czekanie kończyło się, zanim dziecko zdążyło wyjść.
+        os.waitid(os.P_PID, zombie.pid, os.WEXITED | os.WNOWAIT)
+        stat = stat_procesu(zombie.pid)
+        self.assertEqual(stat[stat.rindex(")") + 2], "Z")
         cel = {"pid": zombie.pid, "start": start_procesu(zombie.pid)}
         with self.assertRaises(BladAkcji) as kontekst:
             self.przygotuj("zakoncz-proces", cel)

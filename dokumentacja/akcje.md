@@ -492,7 +492,8 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
   dla operacji `przenies`, `kopiuj`, `spakuj`, `wlasciwosci-rozmiar` i `wlasciwosci-suma` dostaje `RuntimeMaxSec` równe limitowi usługi
   (zabicie klienta `systemd-run` nie zatrzymuje jednostki); na innych serwerach operacja kończy się po własnym terminie.
 - Starsza wersja programu na serwerze docelowym, która nie zna operacji (argparse `invalid choice`), daje odmowę `program-przestarzaly` z
-  komunikatem „Na serwerze X jest starsza wersja programu, która nie zna tej operacji.”
+  komunikatem „Na serwerze X jest starsza wersja programu, która nie zna tej operacji.” Dotyczy to wszystkich podpoleceń wykonywanych na sąsiedzie
+  przez wykonawcę zdalnego (`pliki`, `poczta`, `zadania-szczegoly`, `odwiedziny`), nie tylko eksploratora plików.
 - Ograniczenia techniczne: wpisy krytyczne eksploratora przenosi się i zastępuje z ostrzeżeniem w oknie, bez odmowy; kosz jest tylko do odczytu w obie
   strony (`kosz-tylko-odczyt`, także przez dowiązanie do kosza); katalogu nie da się przenieść ani skopiować do jego wnętrza ani zastąpić
   katalogu, w którym leży (`cel-w-zrodle`); wpis nie zastąpi sam siebie (`to-samo-miejsce`); systemy `/proc`, `/sys`, `/dev` i `/run` nie są

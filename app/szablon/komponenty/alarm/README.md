@@ -16,6 +16,7 @@ Karta jednego alarmu: poziom, treść, rada, odnośniki do elementu i działania
   - `liczbaAlarmow(st, poziom)`
   - `alarmyPosortowane(st)`
   - `adresElementuAlarmu(nazwa, a, st)` — Adres elementu, którego dotyczy alarm (strona szczegółów albo obszar).
+  - `kartaBrakuLacznosci(nazwa, powod, pozycja)` — Karta „Brak łączności” z serwerem (pulpit): ten sam układ co karta alarmu — klasy `alarm-*` należą do tego komponentu — ale bez działań alarmu i z odnośnikiem do strony serwera zamiast do szczegółów alarmu (alarmu w stanie serwera wtedy nie ma).
   - `kartaAlarmu(a, nazwa, st, opcje)`
 <!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `alarm-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.

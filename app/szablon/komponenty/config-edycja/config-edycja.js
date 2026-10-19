@@ -270,8 +270,8 @@ function blokPodgladu(podglad, serwerZapisu) {
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz-i-wdroz",
         opis: "Zapisuje zmianę i po potwierdzeniu od razu otwiera okno wdrożenia na pozostałych serwerach: wszystkie serwery dostają zmianę w jednej ścieżce.",
-        onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { przycisk: "Zapisz i wdróż na oba", laczDalej: true, poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
-      }, "Zapisz i wdróż na oba…")));
+        onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { przycisk: "Zapisz i wdróż na wszystkich serwerach", laczDalej: true, poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
+      }, "Zapisz i wdróż na wszystkich serwerach…")));
 }
 
 async function przygotujPodgladZmian(dane, zmiany) {

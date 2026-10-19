@@ -1,10 +1,11 @@
 """Warstwy importów (projekt architektury, rozdz. B.1): moduł importuje tylko „w dół”, a inne domeny wyłącznie przez ich `__init__`.
 
 Graf liczy narzędzie `narzedzia/architektura/graf_importow.py` (drzewo składniowe; aliasy rozwiązywane do modułów docelowych; węzły noszą
-dawne nazwy modułów, więc zamrożona lista nie zmienia się, gdy kolejne pakiety prac przenoszą moduły). Naruszenia po scaleniu fali 1 są zamrożone
+dawne nazwy modułów, więc zamrożona lista nie zmienia się, gdy kolejne pakiety prac przenoszą moduły). Naruszenia po scaleniu fali 2 są zamrożone
 poniżej, pogrupowane według tego, kto je usuwa: lista ma tylko maleć (zapadka). Większość to import `BladAkcji` ze starego modułu uwierzytelniania
-(klasa jest już w `rdzen/bledy.py`, W19) i wzajemne importy domen przez dawne ścieżki; znikają przy rozbiciu centrów (fala 2) i przepisaniu importów
-(fala 3). Po usunięciu aliasów (etap 5) lista ma być pusta."""
+(klasa jest już w `rdzen/bledy.py`, W19) i wzajemne importy domen przez dawne ścieżki; znikają przy przepisaniu importów (fala 3). Moduły powstałe w fali 2
+(`domeny/*/…akcje.py`, `domeny/serwery/zdalne.py`, `polaczenia`) importują `BladAkcji` wprost z `rdzen/bledy.py` i grupy BLAD_AKCJI nie powiększają.
+Po usunięciu aliasów (etap 5) lista ma być pusta."""
 
 import importlib.util
 import tempfile
@@ -15,7 +16,7 @@ from pathlib import Path
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
 NARZEDZIE = REPOZYTORIUM / "narzedzia" / "architektura" / "graf_importow.py"
 
-# Naruszenia macierzy warstw po scaleniu fali 1: „źródło -> cel” (identyfikatory węzłów, czyli dawne nazwy modułów), pogrupowane według tego, kto je usuwa.
+# Naruszenia macierzy warstw po scaleniu fali 2: „źródło -> cel” (identyfikatory węzłów, czyli dawne nazwy modułów), pogrupowane według tego, kto je usuwa.
 # Lista tylko maleje (zapadka): nowe naruszenie jest porażką testu, a zniknięcie nie wymaga zmiany pliku. Po usunięciu aliasów (etap 5) ma być pusta.
 NARUSZENIA_WG_PRZYCZYN: dict[str, tuple[str, str]] = {
     "BLAD_AKCJI": (
@@ -73,7 +74,6 @@ kopie -> uwierzytelnianie
 odwiedziny -> uwierzytelnianie
 odwiedziny_zapytania -> uwierzytelnianie
 orders_actions -> uwierzytelnianie
-pliki_serwerow -> uwierzytelnianie
 poczta -> uwierzytelnianie
 poczta_serwerow -> uwierzytelnianie
 podglady_uprawnien -> uwierzytelnianie
@@ -117,38 +117,26 @@ wdrozenie_konfiguracji -> eksplorator
 """,
     ),
     "SASIEDZI": (
-        "do W17 i W21: dostęp do sąsiadów (domena `serwery`) bez publicznego `__init__`; adaptery przejdą na `WykonawcaZdalny`, a `StanSasiada` "
-        "zmieni miejsce w fali 3",
+        "do W21: adaptery wykonawcy zdalnego (`mowa_zdalna`, `odwiedziny`, `pliki_serwerow`, `poczta_serwerow`, `zadania_szczegoly`) importują "
+        "`domeny/serwery/zdalne.py` wprost, bo `__init__` domeny `serwery` nie wystawia jego API (W17, sekcje 5.2 i 5.7); dostęp do sąsiadów (`stan`, "
+        "`zarzadzanie_uslugami`) też bez publicznego `__init__`, a `StanSasiada` zmieni miejsce w fali 3",
         """
-mowa_zdalna -> sasiedzi
-odwiedziny -> sasiedzi
-pliki_serwerow -> sasiedzi
+mowa_zdalna -> domeny.serwery.zdalne
+odwiedziny -> domeny.serwery.zdalne
+pliki_serwerow -> domeny.serwery.zdalne
+poczta_serwerow -> domeny.serwery.zdalne
 stan -> sasiedzi
-zadania_szczegoly -> sasiedzi
+zadania_szczegoly -> domeny.serwery.zdalne
 zarzadzanie_uslugami -> sasiedzi
 """,
     ),
-    "REEKSPORT_ZBIERACZY": (
-        "do W12 i W13: zbieracz reeksportuje leniwie API akcji z domeny (`NAZWY_Z_DOMENY`, `__getattr__`), dopóki `akcje_zarzadzania`, `akcje` i "
-        "`__main__` nie przejdą na moduły domen; zob. `cykle.json`",
-        """
-aktualizacje -> domeny.aktualizacje.zadanie
-wyciszenia_alarmow -> domeny.alarmy.wyciszenia_akcje
-""",
-    ),
-    "SEKCJA_KONFIGURACJI": (
-        "do W12: zbieracz sięga do raportu Danaco Config zapasowo, dopóki usługa nie ustawi `Kontekst.sekcja_konfiguracji_code_cli`",
-        """
-zbieracze -> config_raport
-""",
-    ),
     "WSTRZYKNIECIA": (
-        "do W12 i W13: zależności w górę, które zastępuje wstrzyknięcie albo rejestr (asystent → akcje, rodzaj `dostepy` w rejestrze zasobów, "
-        "cykl usług)",
+        "do W21: zależności w górę, które zastępuje wstrzyknięcie: domena asystenta czyta listę akcji i walidatory celu wprost z pakietu `akcje` "
+        "(wstrzyknie je kompozycja usługi), a potok zapisu zasobów ma zapasowy import rodzaju `dostepy`, gdy usługa go nie zarejestrowała "
+        "(zapas znika razem z rejestracją rodzaju w testach bez usługi)",
         """
 asystent -> akcje
 config_zasoby -> dostepy_akcje
-uslugi -> zarzadzanie_uslugami
 """,
     ),
     "MIEDZY_DOMENAMI": (
@@ -183,7 +171,6 @@ ochrona_adresow -> adresy_wlasciciela
 odwiedziny -> adresy_wlasciciela
 odwiedziny_klasyfikacja -> adresy_wlasciciela
 odwiedziny_zbieranie -> adresy_wlasciciela
-poczta_serwerow -> pliki_serwerow
 powiadomienia_alarmow -> powiadomienia_push
 terminal -> dostepy
 terminal -> dostepy_akcje

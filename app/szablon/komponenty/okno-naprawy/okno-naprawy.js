@@ -287,7 +287,7 @@ function rysujOkno(faza, dane) {
     const wiersze = tablica(dane && dane.dziennik);
     tresc = h("div", { klasa: "okno-tresc" },
       h("p", { klasa: "pole-blad", rola: "alert" }, ikona("krytyczne"), h("span", null, (dane && dane.komunikat) || "Nie udało się wykonać tej czynności."), dane && dane.pomoc ? h("span", { klasa: "przyciszone" }, " " + dane.pomoc) : null),
-      wiersze.length ? h("div", { klasa: "dziennik-bledu" }, h("p", { klasa: "k-maly" }, h("strong", null, "Ostatnie wpisy dziennika usługi:")), h("pre", { klasa: "blok-polecenia", tabindex: "0", "aria-label": "Ostatnie wpisy dziennika usługi" }, wiersze.join("\n"))) : null);
+      wiersze.length ? h("div", null, h("p", { klasa: "k-maly" }, h("strong", null, "Ostatnie wpisy dziennika usługi:")), h("pre", { klasa: "blok-polecenia", tabindex: "0", "aria-label": "Ostatnie wpisy dziennika usługi" }, wiersze.join("\n"))) : null);
     stopka = h("div", { klasa: "okno-stopka" }, h("button", { type: "button", klasa: "przycisk okno-przycisk", id: "okno-zamknij-koncowe", onclick: zamknijOkno, opis: OPISY.przyciski.zamknij }, "Zamknij"));
   }
   oknoAkcji.replaceChildren(h("div", { klasa: "okno-wnetrze" }, naglowek, tresc, stopka));

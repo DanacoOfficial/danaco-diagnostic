@@ -45,8 +45,9 @@ def _opcja_gniazda(gniazdo: Path) -> str:
 
 
 def _dziala_jako_root() -> bool:
-    # Przełącznik root/usługa bez roota podstawiany przez testy (`mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root")`, także globalnie
-    # w `testy/__init__.py`); publiczna nazwa niżej go wywołuje, więc podstawienie działa też dla modułów używających nazwy publicznej.
+    # Przełącznik root/usługa bez roota podstawiany przez testy (`mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root")`; test, który tego
+    # potrzebuje, włącza łatkę w `setUp` przez `srodowisko.udawaj_root()` z `testy/pomoce/srodowisko.py`); publiczna nazwa niżej go wywołuje,
+    # więc podstawienie działa też dla modułów używających nazwy publicznej.
     return os.geteuid() == 0
 
 

@@ -269,8 +269,8 @@ def _sprawdz_katalog_do_usuniecia(ustawienia: Ustawienia, rodzic: eksplorator.Ka
     # Montowanie wiązane w obrębie jednego systemu plików (np. wolumeny Dockera) nie zmienia numeru urządzenia, więc `ismount` go nie widzi;
     # rozstrzyga identyfikator montowania i lista montowań. Katalog z montowaniem w środku trafiłby do kosza razem z cudzymi danymi.
     rzeczywista = rodzic.opis(nazwa)
-    punkty = {punkt for _, _, punkt in kosz_wpisy._odczyt_montowan()}
-    if os.path.ismount(rodzic.dostep(nazwa)) or eksplorator._punkt_montowania(rodzic, nazwa) or rzeczywista in punkty:
+    punkty = {punkt for _, _, punkt in kosz_wpisy.odczyt_montowan()}
+    if os.path.ismount(rodzic.dostep(nazwa)) or eksplorator.punkt_montowania(rodzic, nazwa) or rzeczywista in punkty:
         raise BladAkcji("cel-niedozwolony", "To punkt montowania innego dysku albo udziału. Taki katalog nie jest usuwany z tej strony.")
     if not punkty:
         raise BladAkcji("blad-wykonania", "Nie udało się odczytać listy montowań, więc katalog nie jest usuwany. Spróbuj jeszcze raz.")

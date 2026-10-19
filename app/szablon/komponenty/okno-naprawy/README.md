@@ -11,6 +11,7 @@ z własnym nadtytułem — decyzja D-33), `poSukcesie(dane)` (wywoływane po uda
 `{tekst, opis, dziala}` pokazanych po sukcesie, np. wdrożenie zmiany na innym serwerze; każdy krok przechodzi tę samą drogę przygotowania i potwierdzenia).
 Po przygotowaniu fokus trafia na tytuł okna (`#okno-akcji-tytul`, `tabindex=-1`), a „Wykonaj” jest osiągalny Tabem: Enter zaraz po otwarciu nie wykonuje
 naprawy bez przeczytania skutków (decyzja D-34).
+Typografię etykiet czyta ze zmiennych motywu `--rozmiar-etykiety` i `--odstep-etykiety`.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

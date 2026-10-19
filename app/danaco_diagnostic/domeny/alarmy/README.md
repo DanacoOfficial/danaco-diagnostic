@@ -6,9 +6,9 @@ Domena alarmów (warstwa 4): to, co zmienia stan albo wysyła wiadomości — ak
 (`zbieracze/alarmy.py`, `zbieracze/wyciszenia_alarmow.py`, `zbieracze/historia_alarmow.py`); domena importuje zbieracz, nigdy odwrotnie.
 
 ## Kto korzysta
-- rejestr akcji `akcje/rejestr.py` (`REJESTR`: `wycisz-alarm`, `zdejmij-wyciszenie-alarmu`) — bezpośrednio z `domeny.alarmy.wyciszenia_akcje`, nie przez alias
-  `danaco_diagnostic.wyciszenia_alarmow` (jego leniwy reeksport API akcji w zbieraczu zostaje dla testów do fali 3);
-- `usluga.py` (powiadomienia po każdej próbce: `PowiadomieniaAlarmow`) — w fali 1 przez alias `danaco_diagnostic.powiadomienia_alarmow`;
+- rejestr akcji `akcje/rejestr.py` (`REJESTR`: `wycisz-alarm`, `zdejmij-wyciszenie-alarmu`) — wprost z `domeny.alarmy.wyciszenia_akcje`; zbieracz
+  `wyciszenia_alarmow` trzyma tylko model (nazwy akcji, odczyt pliku) i niczego stąd nie reeksportuje;
+- `usluga/kompozycja.py` i `usluga/probka.py` (powiadomienia po każdej próbce: `PowiadomieniaAlarmow`) — w fali 1 przez alias `danaco_diagnostic.powiadomienia_alarmow`;
 - testy `testy/test_alarmy_dzialania.py`, `testy/test_powiadomienia_alarmow.py`, `testy/test_alarmy_zadan.py` (do fali 3 w `app/testy/`).
 
 ## Wykaz

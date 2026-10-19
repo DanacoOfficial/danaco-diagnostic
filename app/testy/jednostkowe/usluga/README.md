@@ -1,8 +1,7 @@
 # app/testy/jednostkowe/usluga
 
 ## Cel
-Miejsce na testy jednostkowe usługi (warstwa 7: `usluga.py`; od fali 2 pakiet `usluga/` — kompozycja współpracowników, pętle wątków, próbkowanie,
-watchdog systemd — W12). W fali 1 katalog jest pusty: testy zostają płasko w `app/testy/` do fali 3.
+Miejsce na testy jednostkowe usługi (warstwa 7: pakiet `usluga/` — kompozycja współpracowników, ustawienia żywe, pętle wątków, próbkowanie, watchdog systemd). Testy `test_usluga.py`, `test_ustawienia_zywe.py` i `test_watki.py` zostają płasko w `app/testy/` do fali 3.
 
 ## Kto korzysta
 `cd app && /usr/bin/python3 -m unittest discover -s testy -t .` (także `testy/rownolegle.py`), wykonawcy pakietów W12 (fala 2) i W21 (fala 3).

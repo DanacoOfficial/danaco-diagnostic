@@ -7,9 +7,9 @@ działającej usługi (`danaco-diagnostic`), gdzie wyglądałyby jak jej prawdzi
 uprawnienia procesu. Test, który zakłada root, włącza ją sam: `self.enterContext(srodowisko.udawaj_root())` w `setUp` (w `setUpClass`:
 `cls.enterClassContext(...)`), a test drogi bez roota podaje `udawaj_root(False)`.
 
-`MODULY_Z_LATKA_ROOT` to moduły testów innych pakietów prac, które tej łatki jeszcze nie włączają (wiersze do wklejenia są w raporcie W18). Do czasu wykonania tych
-zgłoszeń ich testy dostają łatkę na czas modułu: po wczytaniu modułu z listy `przygotuj()` dopisuje mu `setUpModule`. Lista ma tylko maleć: test w
-`test_srodowisko_testow.py` pilnuje jej długości i usunięcia wpisu, gdy moduł sam woła `udawaj_root`. Jako root (konto usługi na serwerze testów) łatka niczego nie zmienia.
+`MODULY_Z_LATKA_ROOT` to moduły testów, które łatki jeszcze nie włączają same: po wczytaniu modułu z listy `przygotuj()` dopisuje mu `setUpModule` z łatką na czas
+modułu. Lista jest pusta (wszystkie moduły wołają `udawaj_root` w `setUp`) i ma tylko maleć: test w `test_srodowisko_testow.py` pilnuje jej długości i usunięcia
+wpisu, gdy moduł sam woła `udawaj_root`. Jako root (konto usługi na serwerze testów) łatka niczego nie zmienia.
 """
 
 import importlib.abc
@@ -24,16 +24,9 @@ from unittest import mock
 from danaco_diagnostic.dziennik import dziennik
 
 CEL_LATKI_ROOT = "danaco_diagnostic.domeny.serwery.sasiedzi._dziala_jako_root"
-# Stan z początku fali 2; zapadka — lista nie rośnie (wpis znika, gdy właściciel modułu doda `udawaj_root` do `setUp`).
-MODULY_Z_LATKA_ROOT = frozenset({
-    "testy.test_asystent_diagnoza",
-    "testy.test_mowa_google",
-    "testy.test_odczyty_zarzadzania",
-    "testy.test_odwiedziny_api",
-    "testy.test_sasiedzi",
-    "testy.test_sprawdzenie",
-    "testy.test_witryny_caddy",
-})
+# Moduły testów, które potrzebują łatki, a same jej nie włączają (dostają `setUpModule`). Po scaleniu fali 2 lista jest pusta: wszystkie siedem modułów
+# z początku fali 2 woła `udawaj_root()` w `setUp`. Zapadka: lista nie rośnie (nowy test włącza łatkę sam), mechanizm zostaje do fali 3.
+MODULY_Z_LATKA_ROOT: frozenset[str] = frozenset()
 
 _przygotowane = False
 
