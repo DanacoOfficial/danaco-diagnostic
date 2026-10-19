@@ -27,7 +27,8 @@ KORZEN_REPOZYTORIUM = Path(__file__).resolve().parents[2]
 KATALOG_KONTRAKTU = KORZEN_REPOZYTORIUM / "app" / "testy" / "kontraktowe" / "kontrakt"
 PLIK_OPISOW = Path(__file__).resolve().parent / "opisy-kontraktu.json"
 WZOR_BLOKU = re.compile(r"<!-- generowane: (?P<nazwa>[a-z-]+) -->(?P<tresc>.*?)<!-- koniec -->", re.DOTALL)
-NAGLOWEK_GRUPY = "####"
+NAGLOWEK_GRUPY = "###"  # grupy w blokach pod nagłówkiem drugiego poziomu; wykaz tras leży głębiej (`NAGLOWEK_GRUP_TRAS`)
+NAGLOWEK_GRUP_TRAS = "####"
 
 SESJE = {
     "BRAK": "brak",
@@ -131,7 +132,7 @@ def generuj_trasy(kontrakt: dict[str, object], opisy: dict[str, object]) -> list
                 uwagi.append("tylko z adresów sąsiadów")
             wiersze.append([t["metoda"], kod(t["sciezka"]), SESJE[str(t["sesja"])], opis_tresci(t), "tak" if t["dowody"] else "nie", "; ".join(uwagi) or "—"])
         nazwa_grupy = "" if klucz == "strona" else f" (`{klucz}`)"
-        wynik += ["", f"{NAGLOWEK_GRUPY} {opis['tytul']}{nazwa_grupy}", opis["opis"], ""]
+        wynik += ["", f"{NAGLOWEK_GRUP_TRAS} {opis['tytul']}{nazwa_grupy}", opis["opis"], ""]
         wynik += tabela(["Metoda", "Ścieżka", "Sesja", "Treść żądania", "Konto próbne", "Uwagi"], wiersze)
     return wynik
 

@@ -130,6 +130,24 @@ class TestRecznychOpisow(unittest.TestCase):
         self.assertGreater(len(opisane), 40)
         self.assertEqual(sorted(opisane - istniejace), [], "Trasa opisana w dokumencie, której nie ma w kontrakcie")
 
+    def test_kazde_pole_ustawien_najwyzszego_poziomu_ma_opis_recznie(self) -> None:
+        tekst = poza_blokami(czytaj("dokumentacja/ustawienia.md"))
+        brak = [pole for pole in KONTRAKT["ustawienia-pola"]["najwyzszy_poziom"] if f"`{pole}`" not in tekst]
+        self.assertEqual(brak, [], "Pole ustawień bez opisu w dokumentacja/ustawienia.md (poza tabelą generowaną)")
+
+    def test_kody_bledow_opisane_recznie_istnieja_w_kontrakcie(self) -> None:
+        tekst = sekcja(czytaj("dokumentacja/kontrakt-api.md"), "### Kody według obszarów")
+        wymienione = set(re.findall(r"`([a-z]+(?:-[a-z0-9]+)+|[a-z]{4,})`", tekst))
+        self.assertGreater(len(wymienione), 50)
+        self.assertEqual(sorted(k for k in wymienione if k not in KONTRAKT["kody-bledow"]), [], "Kod błędu opisany w dokumencie, którego nie ma w kontrakcie")
+
+    def test_akcje_wymienione_w_opisie_regul_istnieja_w_kontrakcie(self) -> None:
+        tekst = sekcja(czytaj("dokumentacja/akcje.md"), "## Reguły i wykonanie najważniejszych akcji")
+        pierwsze_komorki = [w.split("|")[1] for w in tekst.splitlines() if w.startswith("| `")]
+        wymienione = {a for komorka in pierwsze_komorki for a in re.findall(r"`([a-z][a-z-]+)`", komorka)}
+        self.assertGreater(len(wymienione), 25)
+        self.assertEqual(sorted(a for a in wymienione if a not in KONTRAKT["akcje"]["AKCJE"]), [], "Akcja opisana w dokumencie, której nie ma w kontrakcie")
+
 
 if __name__ == "__main__":
     unittest.main()
