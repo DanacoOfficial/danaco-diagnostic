@@ -20,6 +20,6 @@ class TestStronyWPrzegladarce(przegladarka.PrzypadekPrzegladarkowy):
     def przygotuj_katalog(self, katalog: Path, port: int) -> dict[str, Any]:
         """Obok stanu: porządek procesów oraz strona `offline.html` ze stanem serwerów, do których nie ma połączenia."""
         stan = super().przygotuj_katalog(katalog, port)
-        przegladarka.zapisz_json(katalog / "porzadek.json", porzadek_probny())
+        przegladarka.zapisz_json(katalog / "porzadek.json", porzadek_probny(self.teraz))
         (katalog / "offline.html").write_text(wygeneruj(stan_zbiorczy(["http://127.0.0.1:1"]), SZABLON), encoding="utf-8")
         return stan

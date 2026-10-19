@@ -157,15 +157,16 @@ class PrzypadekPrzegladarkowy(unittest.TestCase):
     obok stanu — nadpisuje `przygotuj_katalog` (wywołując wersję bazową) albo `stan`."""
 
     scenariusz: ClassVar[str] = ""
+    teraz: datetime  # chwila, z której powstają wszystkie pliki danych jednego przebiegu (podklasy liczą z niej wiek wpisów, np. `porzadek_probny(self.teraz)`)
 
     def stan(self, adresy: list[str], teraz: datetime) -> dict[str, Any]:
         return stan_zbiorczy(adresy, teraz)
 
     def przygotuj_katalog(self, katalog: Path, port: int) -> dict[str, Any]:
-        """Zapisuje pliki podstawowe i zwraca stan, z którego powstały (podklasy dopisują obok własne pliki)."""
-        teraz = datetime.now(timezone.utc)
-        stan = self.stan([f"http://127.0.0.1:{port}"], teraz)
-        zapisz_pliki_podstawowe(katalog, stan, teraz)
+        """Zapisuje pliki podstawowe i zwraca stan, z którego powstały (podklasy dopisują obok własne pliki z tej samej chwili `self.teraz`)."""
+        self.teraz = datetime.now(timezone.utc)
+        stan = self.stan([f"http://127.0.0.1:{port}"], self.teraz)
+        zapisz_pliki_podstawowe(katalog, stan, self.teraz)
         return stan
 
     def test_scenariusze_w_chromium(self) -> None:
@@ -181,8 +182,6 @@ class PrzypadekZDanymiDanacoConfig(PrzypadekPrzegladarkowy):
     def przygotuj_katalog(self, katalog: Path, port: int) -> dict[str, Any]:
         from . import dane_config  # import leniwy: moduł ładuje pół zaplecza Danaco Config
 
-        teraz = datetime.now(timezone.utc)
-        stan = self.stan([f"http://127.0.0.1:{port}"], teraz)
-        zapisz_pliki_podstawowe(katalog, stan, teraz)
-        dane_config.zapisz_dane(katalog, teraz.timestamp(), katalog / "budowa")
+        stan = super().przygotuj_katalog(katalog, port)
+        dane_config.zapisz_dane(katalog, self.teraz.timestamp(), katalog / "budowa")
         return stan
