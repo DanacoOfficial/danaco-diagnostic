@@ -916,7 +916,7 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
 
     def zapytanie_gniazdem(self, metoda: str, sciezka: str, naglowki: dict[str, str]) -> tuple[int, dict]:
         class Polaczenie(http.client.HTTPConnection):
-            def connect(polaczenie) -> None:  # noqa: N805 — metoda klasy lokalnej, „self” zajęte przez test
+            def connect(polaczenie) -> None:
                 polaczenie.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 polaczenie.sock.connect(str(self.gniazdo))
         polaczenie = Polaczenie("localhost", timeout=10)
@@ -970,7 +970,7 @@ class TestCaddyPrzezGniazdo(PodstawaSerwera):
         prawa: list[int] = []
 
         class Podglad(serwer.SerwerHTTPGniazdo):
-            def server_activate(gniazdo) -> None:  # noqa: N805 — metoda klasy lokalnej, „self” zajęte przez test
+            def server_activate(gniazdo) -> None:
                 prawa.append(gniazdo.sciezka.stat().st_mode & 0o777)
                 super().server_activate()
 
