@@ -143,9 +143,10 @@ export async function przygotujPodglad(cialo) {
   return { ok: false, blad: b.komunikat + (b.pomoc ? " " + b.pomoc : ""), kod: b.kod || null };
 }
 
-/* Po zapisie, cofnięciu, wdrożeniu albo zmianie wersji wszystko, co widok pamięta o konfiguracji, jest nieaktualne. */
+/* Po zapisie, cofnięciu, wdrożeniu albo zmianie wersji wszystko, co widok pamięta o konfiguracji, jest nieaktualne; katalog opcji też, bo zmienia się razem z plikami `opcje/` repozytorium. */
 export function uniewaznijDaneConfig() {
   pamiec.raport.pobrano = 0;
+  pamiec.katalog.pobrano = 0;
   pamiec.miejsca.clear();
   pamiec.zmiany.clear();
   pamiec.historia.pobrano = 0;

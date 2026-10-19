@@ -8,30 +8,28 @@ mocka (`mock_zastosuj_code_cli`), żeby sprawdzać zapis niezależnie od reguł 
 import copy
 import json
 import os
-import subprocess
 import textwrap
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from danaco_diagnostic import config_akcje, config_historia, config_rejestr, config_zapis as zapis, config_zmiany, pliki as modul_plikow
+from danaco_diagnostic import config_akcje, config_git, config_historia, config_rejestr, config_zapis as zapis, config_zmiany, pliki as modul_plikow
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
 from .test_config_api import PodstawaApiConfig
-from .pomoce_config import MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zaufany_katalog_testu, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import KONTO_ASYSTENTA, MIEJSCE_ASYSTENT, git, wykonawca_lokalny, wywolania, zaufany_katalog_testu, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
 SCIEZKA_NOWA = "danaco-code-cli-config/danaco-diagnostic-config/asystent"
 SCIEZKA_DAWNA = "danaco-code-cli-config/danaco-diagnostic/asystent"
-PLIKI_MIEJSCA = ("profile.json", "zmienne.json", "ustawienia.json", "flagi.json", "narzedzia.json", "hooki.json", "skille.json", "instrukcja.json", "polityka.json")
 
 # Miejsce w nowym układzie: pięć plików, bez `zmienne.json`, `flagi.json`, `skille.json` i `polityka.json` (brak pliku = brak ustawień tej grupy).
 PLIKI_NOWEGO_MIEJSCA: dict[str, dict[str, Any]] = {
     "profile.json": {
-        "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": "admin", "uruchomienie": "aplikacja",
+        "nazwa": "Asystent programu diagnostycznego", "serwery": ["danaco-nexus", "danaco-server"], "konto": KONTO_ASYSTENTA, "uruchomienie": "aplikacja",
         "wersja": "produkcja", "model": "claude-opus-5-5", "wysilek": "medium", "pamiec": {"dni": 30, "automatyczna": False},
     },
     "ustawienia.json": {"permissions": {"defaultMode": "bypassPermissions", "deny": []}},
@@ -69,6 +67,13 @@ if argumenty[0] != "render":
     blad("nieznane polecenie")
 projekt, nazwa = argumenty[1].split("/")
 zrodlo = repozytorium / f"danaco-{projekt}-config" / nazwa
+if not (zrodlo / "profile.json").is_file():
+    # Układ kont: katalog konta (albo zastosowanie w jego podkatalogu) obok repozytorium, którego profile.json wskazuje to miejsce.
+    konta = repozytorium.parent / "danaco-users-config"
+    for kandydat in sorted(list(konta.glob("danaco-*-config/profile.json")) + list(konta.glob("danaco-*-config/*/profile.json"))):
+        if kandydat.parent.name != "sources" and json.loads(kandydat.read_text(encoding="utf-8")).get("miejsce") == argumenty[1]:
+            zrodlo = kandydat.parent
+            break
 if not (zrodlo / "profile.json").is_file():
     blad(f"brak miejsca w nowym układzie: {zrodlo}")
 pliki = {}
@@ -214,7 +219,7 @@ class SerwerNowegoUkladu:
         return (self.katalog_miejsca() / nazwa).read_text(encoding="utf-8")
 
     def stan_plikow(self) -> dict[str, str | None]:
-        return {n: (self.katalog_miejsca() / n).read_text(encoding="utf-8") if (self.katalog_miejsca() / n).exists() else None for n in PLIKI_MIEJSCA}
+        return {n: (self.katalog_miejsca() / n).read_text(encoding="utf-8") if (self.katalog_miejsca() / n).exists() else None for n in config_git.PLIKI_NOWEGO_UKLADU}
 
     def head(self) -> str:
         return git(self.korzen, "rev-parse", "HEAD").strip()
@@ -261,7 +266,7 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         miejsce = rejestr.miejsca[ID]
         self.assertEqual(miejsce["uklad"], "nowy")
         self.assertIsNone(miejsce["blad"])
-        self.assertEqual(set(miejsce["pliki"]), set(PLIKI_MIEJSCA))
+        self.assertEqual(set(miejsce["pliki"]), set(config_git.PLIKI_NOWEGO_UKLADU))
         self.assertEqual(miejsce["pola"], PLIKI_NOWEGO_MIEJSCA["profile.json"])
         self.assertIs(miejsce["pola"], miejsce["pliki"]["profile.json"])
         self.assertEqual(miejsce["pliki"]["narzedzia.json"], PLIKI_NOWEGO_MIEJSCA["narzedzia.json"])
@@ -276,7 +281,7 @@ class TestRejestruObuUkladow(PodstawaNowegoUkladu):
         miejsce = config_rejestr.wczytaj_rejestr(u).miejsca["lynx/obsluga"]
         self.assertEqual(miejsce["uklad"], "dawny")
         self.assertEqual(miejsce["pliki"]["profile.json"]["model"], MIEJSCE_ASYSTENT["model"])
-        self.assertTrue(all(miejsce["pliki"][n] == {} for n in PLIKI_MIEJSCA if n != "profile.json"))
+        self.assertTrue(all(miejsce["pliki"][n] == {} for n in config_git.PLIKI_NOWEGO_UKLADU if n != "profile.json"))
         self.assertTrue(miejsce["sekcje"]["tozsamosc"]["istnieje"])
 
     def test_dawne_i_nowe_miejsca_razem_bez_katalogu_config_jako_projektu(self) -> None:
@@ -408,9 +413,13 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
         self.assertEqual(blad.kod, "cel-niedozwolony")
         self.assertIn("wyliczana", blad.komunikat)
 
-    def test_brak_funkcji_zmian_code_cli(self) -> None:
-        with mock.patch.object(config_zmiany, "zastosuj_code_cli", None, create=True):
-            self.assertEqual(self.odmowa(self.podglad, {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}).kod, "blad-wykonania")
+    def test_odmowa_funkcji_zmian_code_cli_przechodzi_do_podgladu(self) -> None:
+        def odmawiaj(*_: Any, **__: Any) -> None:
+            raise BladAkcji("blad-wykonania", "Katalog Code CLI jest nieczytelny.")
+
+        with mock.patch.object(config_zmiany, "zastosuj_code_cli", odmawiaj):
+            blad = self.odmowa(self.podglad, {"code-cli:zmienna:DISABLE_TELEMETRY": "1"})
+        self.assertEqual((blad.kod, blad.komunikat), ("blad-wykonania", "Katalog Code CLI jest nieczytelny."))
 
     def test_odmowy_nowego_ukladu(self) -> None:
         self.assertEqual(self.odmowa(self.podglad, {"uprawnienia.tryb": "plan"}).kod, "zle-zadanie")
@@ -421,7 +430,7 @@ class TestZapisuKilkuPlikow(PodstawaNowegoUkladu):
     def test_szczegoly_miejsca_nowego_ukladu(self) -> None:
         szczegoly = zapis.szczegoly_miejsca(self.s.u, ID)
         self.assertEqual(szczegoly["uklad"], "nowy")
-        self.assertEqual(set(szczegoly["pliki"]), set(PLIKI_MIEJSCA))
+        self.assertEqual(set(szczegoly["pliki"]), set(config_git.PLIKI_NOWEGO_UKLADU))
         self.assertEqual(szczegoly["pliki"]["hooki.json"], PLIKI_NOWEGO_MIEJSCA["hooki.json"])
         self.assertEqual(szczegoly["pola"], PLIKI_NOWEGO_MIEJSCA["profile.json"])
         self.assertEqual((szczegoly["sekcje"], szczegoly["bledy_plikow"], szczegoly["powod_tylko_odczytu"]), ([], [], None))
@@ -559,8 +568,6 @@ class TestZPrawdziwaFunkcjaZmian(PrzypadekZKatalogiem):
         git(self.s.korzen, "commit", "--quiet", "-m", "Katalog Code CLI")
 
     def test_zapis_dwoch_plikow_przez_katalog_code_cli(self) -> None:
-        if not hasattr(config_zmiany, "zastosuj_code_cli"):
-            self.skipTest("config_zmiany.zastosuj_code_cli jeszcze nie istnieje")
         podglad = zapis.przygotuj_propozycje(self.s.k, self.s.u, {"miejsce": ID, "pola": {"code-cli:zmienna:DISABLE_TELEMETRY": "1", "code-cli:narzedzie:Grep": True}})
         self.assertEqual(podglad["pliki_zmienione"], ["narzedzia.json", "zmienne.json"])
         config_akcje.wykonaj(self.s.k, self.s.u, config_akcje.ZAPISZ, {"miejsce": ID, "propozycja": podglad["propozycja"]})

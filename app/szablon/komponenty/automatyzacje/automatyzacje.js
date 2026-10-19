@@ -20,7 +20,7 @@ import { kluczSynchronizacji } from "./automatyzacje-ladowanie.js";
 
 /* ---------- Automatyzacje i synchronizacje (pakiet na żądanie „obszary”): synchronizacja danaco-config serwer ↔ GitHub ↔ drugi serwer ze złożeniem miejsc
    Code CLI (odczyt „config-synchronizacja”, akcja „synchronizuj-konfiguracje”) oraz automatyczne naprawy i synchronizacje z harmonogramem
-   (timery Danaco ze stanu serwera: włącz, wyłącz, uruchom teraz — istniejące akcje zadań). Klasy z przedrostkiem „automatyzacje-”. ---------- */
+   (zadania Danaco odczytane ze stanu serwera: włącz, wyłącz, uruchom teraz — istniejące akcje zadań). Klasy z przedrostkiem „automatyzacje-”. ---------- */
 const RODZAJE_AUTOMATYZACJI = [
   ["naprawa", "Naprawa", /orphans|cleanup|czysc|permissions|retention|directory-check|repair|napraw/],
   ["synchronizacja", "Synchronizacja", /sync|synchroniz|auto-update|model-accounts|secrets-index|certs|cron|update|aktualiz/],

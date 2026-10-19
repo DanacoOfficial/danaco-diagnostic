@@ -4,11 +4,13 @@ krok zastosowania (apply-variables) uruchamiany sam po zapisie na obu serwerach 
 import json
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import config_akcje, config_zakres, config_zasoby, config_zmienne_danaco as zd
+from danaco_diagnostic.kontekst import unix_z_iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 PROXY = "restart:danaco-code-cli-gateway.service"
@@ -245,6 +247,22 @@ class Zastosowanie(unittest.TestCase):
         (self.katalog / "magazyn" / zd.PLIK_STANU_CODE_CLI).write_text(json.dumps({"wynik": "ok", "zastosowano": "2099-01-01T00:00:00Z", "bledy": []}))
         self.assertEqual(zd.naruszenia(self.u), [])
 
+    def test_czas_zastosowania_porownywany_po_sekundach_a_nie_tekstowo(self) -> None:
+        """A05-21: `zastosowano` z apply-variables (ISO 8601 ze strefą) i `czas` wpisu panelu (UTC z `Z`) porównuje się po sekundach — tekstowo czas
+        o 13:30+02:00 wyglądałby na późniejszy niż 12:00Z, choć jest wcześniejszy."""
+        with mock.patch.object(zd, "uruchom_poza_sandbox", return_value=(1, self.wyjscie(wynik="blad", bledy=["odmowa"]))), self.assertRaises(BladAkcji):
+            zd.zastosuj(None, self.u)
+        sekundy = unix_z_iso(zd.ostatnie_zastosowanie(self.u)["panel"][0]["czas"])
+        strefa = timezone(timedelta(hours=2))
+        wczesniej = datetime.fromtimestamp(sekundy - 1800, tz=strefa).isoformat()
+        pozniej = datetime.fromtimestamp(sekundy + 1800, tz=strefa).isoformat()
+        self.assertGreater(wczesniej, zd.ostatnie_zastosowanie(self.u)["panel"][0]["czas"])  # tekstowo „późniejszy”, w sekundach wcześniejszy
+        (self.katalog / "magazyn" / zd.PLIK_STANU_CODE_CLI).write_text(json.dumps({"wynik": "ok", "zastosowano": wczesniej, "bledy": []}))
+        self.assertEqual([a["klucz"] for a in zd.naruszenia(self.u)], ["zmienne:zastosowanie:danaco-server"])
+        (self.katalog / "magazyn" / zd.PLIK_STANU_CODE_CLI).write_text(json.dumps({"wynik": "ok", "zastosowano": pozniej, "bledy": []}))
+        self.assertEqual(zd.naruszenia(self.u), [])
+        self.assertEqual((zd._sekundy(None), zd._sekundy("nie czas")), (0.0, 0.0))
+
     def test_brak_wyniku_polecenia(self) -> None:
         with mock.patch.object(zd, "uruchom_poza_sandbox", return_value=(2, "danaco-code-cli: error: argument polecenie: invalid choice: 'apply-variables'\n")):
             with self.assertRaisesRegex(BladAkcji, "bez wyniku"):
@@ -268,7 +286,7 @@ class Zastosowanie(unittest.TestCase):
         self.assertEqual(wpis["stan"], "blad")
         self.assertEqual([a["klucz"] for a in zd.naruszenia(self.u)], ["zmienne:zastosowanie:danaco-nexus"])
         k.polecenie_sasiada = mock.Mock(return_value={"ok": True, "komunikat": "ok"})
-        with mock.patch.object(config_akcje.config_zmienne_danaco, "zastosuj_na_serwerze", wraps=zd.zastosuj_na_serwerze):
+        with mock.patch.object(config_akcje.zmienne_danaco, "zastosuj_na_serwerze", wraps=zd.zastosuj_na_serwerze):
             wynik = config_akcje.wykonaj(k, self.u, config_akcje.ZASTOSUJ_ZMIENNE, {"serwer": "danaco-nexus"})
         self.assertEqual(wynik["szczegoly"], {"serwer": "danaco-nexus"})
         self.assertEqual(zd.naruszenia(self.u), [])

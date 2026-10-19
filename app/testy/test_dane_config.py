@@ -2,8 +2,10 @@
 oraz kształt odpowiedzi liczonych prawdziwym kodem zaplecza."""
 
 import json
+import tempfile
 import unittest
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import dane_config as d
 
@@ -43,6 +45,23 @@ class TestNormalizacji(unittest.TestCase):
         self.assertEqual(len(wynik["suma"]), 64)
         self.assertEqual(wynik["wersja"], "1760000000000-1-1-1")
 
+    def test_znaczniki_wersji_plikow_zamieniane_stale_w_kolejnosci_wystapien(self) -> None:
+        a = d.normalizuj({"baza": "0123456789abcdef01234567", "inne": {"baza": "fedcba9876543210fedcba98"}, "ponownie": "0123456789abcdef01234567"}, TERAZ, [])
+        b = d.normalizuj({"baza": "aaaaaaaaaaaaaaaaaaaaaaaa", "inne": {"baza": "bbbbbbbbbbbbbbbbbbbbbbbb"}, "ponownie": "aaaaaaaaaaaaaaaaaaaaaaaa"}, TERAZ, [])
+        self.assertEqual(a, b)
+        self.assertEqual(a["baza"], a["ponownie"])
+        self.assertNotEqual(a["baza"], a["inne"]["baza"])
+        self.assertEqual(len(a["baza"]), 24)
+
+    def test_wiersze_index_latek_gita_zamieniane_stale_a_pusty_plik_zostaje(self) -> None:
+        latka = "diff --git a/x b/x\nnew file mode 100644\nindex 0000000..abc1234\n--- /dev/null\n+++ b/x\n@@ -0,0 +1 @@\n+a\n"
+        zmiana = "diff --git a/y b/y\nindex abc1234..def5678 100644\n--- a/y\n+++ b/y\n"
+        a = d.normalizuj({"latki": [latka, zmiana]}, TERAZ, [])
+        b = d.normalizuj({"latki": [latka.replace("abc1234", "1a2b3c4"), zmiana.replace("abc1234", "1a2b3c4").replace("def5678", "5e6f7a8")]}, TERAZ, [])
+        self.assertEqual(a, b)
+        self.assertIn("index 0000000..1000000\n", a["latki"][0])
+        self.assertIn("index 1000000..1000001 100644", a["latki"][1])
+
     def test_krotki_skrot_w_tekscie_zamieniany_tylko_w_znanych_kontekstach(self) -> None:
         wynik = d.normalizuj({"komunikat": "Zapisano (zatwierdzenie dea8e49) i złożono", "slowo": "facade effaced 1234567"}, TERAZ, [])
         self.assertNotIn("dea8e49", wynik["komunikat"])
@@ -72,6 +91,45 @@ class TestDanychKonfiguracji(unittest.TestCase):
 
     def test_dwa_zbudowania_daja_te_same_dane(self) -> None:
         self.assertEqual(json.dumps(d.dane_konfiguracji(None, TERAZ), sort_keys=True), json.dumps(d.dane_konfiguracji(None, TERAZ), sort_keys=True))
+
+
+class TestDanychZasobow(unittest.TestCase):
+    """A09-12: odczyty edytorów zasobów (instrukcje, narzędzia Danaco, polityka, podagenci, zmienne, szablony, publikacja, historia, hooki) liczone prawdziwym kodem
+    zaplecza trafiają do `danaco-config.json` pod kluczem `zasoby`, skąd bierze je serwer próbny API przeglądarkowych scenariuszy."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a").mkdir()
+            cls.dane = d.dane_danaco_config(Path(tmp) / "a", TERAZ)
+
+    def test_komplet_odczytow_zasobow_i_podglad_zmiany(self) -> None:
+        zasoby = self.dane["zasoby"]
+        self.assertEqual(sorted(zasoby), sorted(["stale", "instrukcja", "bloki", "blok", "mcp", "programy", "polityka-serwera", "podagenci", "zmienne-danaco", "szablony",
+                                                "publikacja", "historia-zasobow", "zmiana-zasobu", "hooki", "hooki-zainstalowane", "podglad-zasobu"]))
+        miejsce = zasoby["stale"]["miejsce"]
+        self.assertEqual(zasoby["instrukcja"][miejsce]["bloki"][0]["sciezka"], "danaco-system-prompt-config/common/zasady-wspolne.md")
+        self.assertEqual(zasoby["mcp"][miejsce]["mcp"], ["mcp__danaco-lex__szukaj"])
+        self.assertEqual([x["nazwa"] for x in zasoby["programy"]["dziedziny"]], ["diagnostyka", "kod"])
+        self.assertEqual(sorted(zasoby["polityka-serwera"]), ["danaco-nexus", "danaco-server"])
+        self.assertEqual(zasoby["szablony"]["szablony"][0]["nazwa"], "asystent-aplikacji")
+        self.assertIn("zasady-wspolne.md", zasoby["blok"])
+
+    def test_historia_zasobow_ma_zmiane_podagentow_z_roznicami_a_podglad_dotyczy_biezacej_bazy(self) -> None:
+        zasoby = self.dane["zasoby"]
+        zmiana = zasoby["historia-zasobow"]["zmiany"][0]
+        self.assertEqual((zmiana["zakres"], zmiana["autor"], zmiana["z_panelu"]), ("podagenci/agenci", "wlasciciel", True))
+        self.assertTrue(len(zmiana["pelny"]) == 40 and zmiana["pelny"] in zasoby["zmiana-zasobu"])
+        self.assertIn("diff --git", zasoby["zmiana-zasobu"][zmiana["pelny"]]["roznice"])
+        podglad = zasoby["podglad-zasobu"][0]
+        self.assertEqual(podglad["zadanie"]["baza"], zasoby["podagenci"]["baza"])
+        self.assertEqual(podglad["odpowiedz"]["rodzaj"], "podagenci")
+
+    def test_dwa_zbudowania_daja_te_same_zasoby(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "b").mkdir()
+            drugie = d.dane_danaco_config(Path(tmp) / "b", TERAZ)
+        self.assertEqual(json.dumps(self.dane["zasoby"], sort_keys=True), json.dumps(drugie["zasoby"], sort_keys=True))
 
 
 if __name__ == "__main__":

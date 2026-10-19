@@ -3,6 +3,9 @@
 // Odpowiedzi pochodzą z plików danaco-config.json i konfiguracja.json obok stanu, zapisanych przez test z prawdziwego kodu zaplecza (testy/dane_config.py);
 // bez plików moduł niczego nie obsługuje. Warianty: scenariusz.config_raport = "blad" | "pusty", config_katalog = "blad", config_poza_lista = true, config_podglad = "blad", config_przygotuj = "odmowa",
 // config_wykonaj = "blad", konfiguracja = "niedostepna", konfiguracja_testy = "nieudane", konfiguracja_wdroz = "nieudane".
+// Edytory zasobów karty „Instrukcje i polityka” (instrukcja, bloki, blok, mcp, programy, polityka-serwera, podagenci, zmienne-danaco, szablony, publikacja, historia-zasobow,
+// zmiana-zasobu) oraz reguły hooków (hooki, hooki/zainstalowane) czytają `zasoby` z danaco-config.json (testy/pomoce/dane_config.py, sekcja zasobów), a POST podglad-zasobu odpowiada na zadanie
+// zapisane w `zasoby["podglad-zasobu"]`.
 const fs = require("fs");
 const path = require("path");
 
@@ -23,11 +26,28 @@ function wczytaj(katalog) {
 }
 
 function nowyLicznik() {
-  return { odczyty: [], podglady: [], przygotowania: [], wykonania: [], konfiguracja: [] };
+  return { odczyty: [], podglady: [], podgladyZasobow: [], przygotowania: [], wykonania: [], konfiguracja: [] };
 }
 
 function parametry(url) {
   return new URLSearchParams(url.includes("?") ? url.split("?")[1] : "");
+}
+
+// Odczyty zasobów z parametrem: klucz odpowiedzi w danych to wartość parametru zapytania; reszta zwraca jeden wpis.
+const ZASOBY_Z_PARAMETREM = { instrukcja: "id", blok: "nazwa", mcp: "id", "polityka-serwera": "serwer", "zmiana-zasobu": "commit" };
+
+function wynikOdczytu(wartosc) {
+  return wartosc && wartosc.blad ? [wartosc.blad.status || 502, { ok: false, kod: wartosc.blad.kod, komunikat: wartosc.blad.komunikat }] : [200, Object.assign({ ok: true }, wartosc)];
+}
+
+function odczytZasobu(nazwa, p) {
+  const zasoby = dane.zasoby;
+  const klucz = nazwa === "hooki/zainstalowane" ? "hooki-zainstalowane" : nazwa;
+  if (!zasoby || klucz === "stale" || klucz === "podglad-zasobu" || !(klucz in zasoby)) return null;
+  const parametr = ZASOBY_Z_PARAMETREM[klucz];
+  if (!parametr) return wynikOdczytu(zasoby[klucz]);
+  const wpis = zasoby[klucz][p.get(parametr)];
+  return wpis ? wynikOdczytu(wpis) : [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Nie ma wpisu „" + p.get(parametr) + "”. Odśwież stronę." }];
 }
 
 function odczytConfig(nazwa, p, scenariusz, licznik) {
@@ -58,7 +78,19 @@ function odczytConfig(nazwa, p, scenariusz, licznik) {
     const z = dane.zmiany[p.get("commit")];
     return z ? [200, Object.assign({ ok: true }, z)] : [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "To zatwierdzenie nie zmienia plików miejsc albo nie istnieje." }];
   }
+  const zasob = odczytZasobu(nazwa, p);
+  if (zasob) return zasob;
   return [400, { ok: false, kod: "zle-zadanie", komunikat: "Nieznany odczyt." }];
+}
+
+// Kolejność kluczy w zadaniu podglądu nie ma znaczenia: porównanie po posortowanych kluczach.
+const uporzadkowane = (w) => (Array.isArray(w) ? w.map(uporzadkowane) : w && typeof w === "object" ? Object.fromEntries(Object.keys(w).sort().map((k) => [k, uporzadkowane(w[k])])) : w);
+
+function podgladZasobu(cialo, scenariusz) {
+  if (scenariusz.config_podglad === "blad") return [409, { ok: false, kod: "cel-zmienil-sie", komunikat: "Konfiguracja zmieniła się od chwili odczytu (zmienił ją ktoś inny). Odśwież stronę i powtórz zmianę." }];
+  const wpis = ((dane.zasoby || {})["podglad-zasobu"] || []).find((p) => JSON.stringify(uporzadkowane(p.zadanie)) === JSON.stringify(uporzadkowane(cialo)));
+  if (!wpis) return [400, { ok: false, kod: "zle-zadanie", komunikat: "Zmiana niczego nie zmienia: wartości są takie same jak obecne." }];
+  return [200, Object.assign({ ok: true }, wpis.odpowiedz, { autor: cialo.autor || "wlasciciel" })];
 }
 
 const klucz = (zadanie) => JSON.stringify({ miejsce: zadanie.miejsce, pola: zadanie.pola || {}, tresc: zadanie.tresc || {} });
@@ -190,6 +222,9 @@ function obsluz(zadanie, wynik, adres, cialo, tresc, pomocnicy) {
     if (nazwa === "podglad" && zadanie.method === "POST") {
       l.podglady.push(cialo);
       odp = podglad(cialo, scenariusz);
+    } else if (nazwa === "podglad-zasobu" && zadanie.method === "POST") {
+      l.podgladyZasobow.push(cialo);
+      odp = podgladZasobu(cialo, scenariusz);
     } else if (zadanie.method === "GET") odp = odczytConfig(nazwa, parametry(zadanie.url), scenariusz, l);
   } else if (adres.startsWith("/api/konfiguracja/") && konfiguracja && cialo) {
     const operacja = adres.slice("/api/konfiguracja/".length);

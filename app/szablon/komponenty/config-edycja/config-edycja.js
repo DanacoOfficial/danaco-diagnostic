@@ -7,7 +7,7 @@ import {
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
 import { katalogConfig, miejsceConfig, pobierzKatalog, pobierzMiejsce, przygotujPodglad, raportConfig, uniewaznijDaneConfig } from "../../wspolne/config-dane.js";
 import { kontekstZapisu } from "../../wspolne/config-akcje.js";
-import { bladPobierania, ladowanie, plakietkaStatusu } from "../../wspolne/elementy-config.js";
+import { bladPobierania, ladowanie, plakietkaRyzyka, plakietkaStatusu, wyborAutora } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -20,17 +20,32 @@ import { naglowekConfig, polaczonyZUsluga, przyciskiSkladania } from "../zakladk
 
 const ETYKIETA_SPOZA_LISTY = " (spoza listy opcji)";
 
-const stan = { id: null, baza: null, numer: 0, poczatek: null, biezace: null, numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0 };
+const stan = { id: null, baza: null, numer: 0, poczatek: null, biezace: null, numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, wygasaO: 0, utracone: null };
 
 function resetujEdycje() {
   stan.id = null;
 }
 
+/* Niezapisane zmiany formularza jako lista opisów („Pole: wartość”, „treść sekcji …”), gdy miejsce zmieniło się na serwerze i formularz musi wczytać nowe wartości. */
+function opisyUtraconychZmian(zmiany, dane, katalog) {
+  const pola = Object.entries(zmiany.pola).map(([pole, wartosc]) => {
+    const opis = tablica(katalog.pola).find((p) => p.pole === pole);
+    return (opis ? opis.etykieta : pole) + ": " + pokazWartosc(wartosc, 60);
+  });
+  const sekcje = Object.keys(zmiany.tresc).map((sekcja) => {
+    const opis = tablica(dane.sekcje).find((s) => s.sekcja === sekcja);
+    return "treść sekcji „" + (opis ? opis.etykieta : sekcja) + "”";
+  });
+  return [...pola, ...sekcje];
+}
+
 function przygotujStan(id, dane, katalog) {
   if (stan.id === id && stan.baza === dane.wersja) return;
+  // To samo miejsce w nowej wersji z niezapisanymi zmianami: formularz pokazuje nowe wartości, a wpisane zmiany zostają na liście w komunikacie (nie giną po cichu).
+  const utracone = stan.id === id && stan.poczatek ? opisyUtraconychZmian(zmianyFormularza(stan.poczatek, stan.biezace, katalog), dane, katalog) : [];
   const pocz = poczatkoweWartosci(dane, katalog);
   // `wpisy`: tekst wpisany w polach dodawania wpisów terytorium, jeszcze niedodany do listy (nie jest częścią zmiany, dopóki nie zostanie dodany).
-  Object.assign(stan, { id, baza: dane.wersja, numer: stan.numer + 1, poczatek: pocz, biezace: Object.assign(JSON.parse(JSON.stringify(pocz)), { wpisy: {} }), numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null });
+  Object.assign(stan, { id, baza: dane.wersja, numer: stan.numer + 1, poczatek: pocz, biezace: Object.assign(JSON.parse(JSON.stringify(pocz)), { wpisy: {} }), numeryWpisow: {}, autor: "wlasciciel", podglad: null, trwaPodglad: false, bladPodgladu: null, utracone: utracone.length ? utracone : null });
 }
 
 function zmiana() {
@@ -233,7 +248,7 @@ function blokPodgladu(podglad, serwerZapisu) {
   const doUzupelnienia = tablica(podglad.do_uzupelnienia);
   const wygaslo = stan.wygasaO && Date.now() > stan.wygasaO;
   return blok({ klucz: "config-edycja-podglad", tytul: "Podgląd zmiany", klasaTytulu: "k-tytul-karty", podtytul: "Tak będzie wyglądać konfiguracja po zapisie. Nic nie zostało jeszcze zapisane." },
-    h("div", { klasa: "config-edycja-ryzyko", klucz: "edycja|ryzyko" }, plakietka(podglad.ryzyko.poziom === "niskie" ? "ok" : "uwaga", "Ryzyko: " + podglad.ryzyko.poziom, null), h("span", null, podglad.ryzyko.powod)),
+    h("div", { klasa: "config-edycja-ryzyko", klucz: "edycja|ryzyko" }, plakietkaRyzyka({ poziom: podglad.ryzyko.poziom }, "edycja|ryzyko|plakietka"), h("span", null, podglad.ryzyko.powod)),
     tabelaZmianPol(podglad),
     tablica(podglad.roznice_tresci).length ? h("ul", { klasa: "config-edycja-odczyt", klucz: "edycja|zmiany-tresci" }, podglad.roznice_tresci.map((r) => h("li", { klucz: "edycja|zt|" + r.sekcja }, h("strong", null, "Treść: " + r.etykieta), ": " + r.znaki_bylo + " → " + r.znaki_jest + " znaków"))) : null,
     doUzupelnienia.length ? komunikat("uwaga", "Do uzupełnienia przed uruchomieniem miejsca: " + doUzupelnienia.join(", ") + ".", null) : null,
@@ -250,7 +265,7 @@ function blokPodgladu(podglad, serwerZapisu) {
       }, "Zapisz zmianę…"),
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk przycisk-obrys", disabled: wygaslo || !serwerZapisu ? true : null, klucz: "edycja|zapisz-i-wdroz",
-        opis: "Zapisuje zmianę i po potwierdzeniu od razu otwiera okno wdrożenia na drugim serwerze: oba serwery dostają zmianę w jednej ścieżce.",
+        opis: "Zapisuje zmianę i po potwierdzeniu od razu otwiera okno wdrożenia na pozostałych serwerach: wszystkie serwery dostają zmianę w jednej ścieżce.",
         onclick: () => otworzOknoAkcji(Object.assign(kontekstZapisu(serwerZapisu, podglad), { przycisk: "Zapisz i wdróż na oba", laczDalej: true, poSukcesie: () => { resetujEdycje(); uniewaznijDaneConfig(); } })),
       }, "Zapisz i wdróż na oba…")));
 }
@@ -277,20 +292,12 @@ function odswiezFormularz(id) {
   odswiezWidok();
 }
 
-function wyborAutora() {
-  const opcje = [["wlasciciel", "Przygotowałem tę zmianę sam"], ["agent", "Zmianę przygotował agent, ja ją zatwierdzam"]];
-  return h("fieldset", { klasa: "config-edycja-zestaw", klucz: "edycja|autor" }, h("legend", null, "Kto przygotował zmianę"),
-    opcje.map(([wartosc, tekst]) => h("label", { klasa: "config-edycja-opcja", klucz: "edycja|autor|" + wartosc },
-      h("input", { type: "radio", name: "config-edycja-autor", value: wartosc, checked: stan.autor === wartosc ? true : null, onchange: () => { stan.autor = wartosc; zmiana(); } }), h("span", null, tekst))),
-    h("p", { klasa: "pole-podpowiedz" }, "Autor trafia do historii zmian: „właściciel” albo „agent”."));
-}
-
 function blokDzialan(dane, katalog, zmiany, bledy, serwerZapisu) {
   const liczba = liczbaZmian(zmiany);
   const liczbaBledow = Object.keys(bledy).length;
   const mozna = liczba > 0 && liczbaBledow === 0 && !stan.trwaPodglad;
   return blok({ klucz: "config-edycja-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" },
-    wyborAutora(),
+    wyborAutora("config-edycja", "config-edycja-autor", stan.autor, (autor) => { stan.autor = autor; zmiana(); }, "Autor trafia do historii zmian: „właściciel” albo „agent”."),
     h("p", { klasa: "config-edycja-licznik", klucz: "edycja|licznik", "aria-live": "polite" }, liczba ? "Zmiany do sprawdzenia: " + liczba + "." : "Nic nie zmieniono. Zmień wartość pola albo treść sekcji."),
     liczbaBledow ? komunikat("uwaga", "Popraw " + ilosc(liczbaBledow, "pole", "pola", "pól") + " zaznaczone w formularzu, zanim przygotujesz podgląd.", null) : null,
     h("div", { klasa: "config-edycja-przyciski", klucz: "edycja|przyciski" },
@@ -338,9 +345,12 @@ export function widokEdycjiConfig(t) {
   const bledy = bledyFormularza(stan.biezace, katalog.dane);
   return Object.assign(baza, {
     tresc: [
+      stan.utracone ? h("div", { klucz: "edycja|utracone" }, komunikat("uwaga", "Miejsce zmieniło się na serwerze, więc formularz pokazuje jego nowe wartości. Twoje niezapisane zmiany: " + stan.utracone.join("; ") + ".",
+        h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "edycja|utracone-zamknij", opis: "Chowa tę listę. Wpisanych wcześniej wartości nie da się już przywrócić.",
+          onclick: () => { stan.utracone = null; odswiezWidok(); } }, "Rozumiem"))) : null,
       m.dane.nieaktualne ? komunikat("uwaga", "Konfiguracja złożona tego miejsca jest nieaktualna: " + m.dane.nieaktualne, null) : null,
       !serwerZapisu ? komunikat("uwaga", "Raport nie wskazał serwera zapisu konfiguracji, więc zapis jest wyłączony.", null) : null,
-      nowyUklad ? komunikat("info", "Tu zmieniasz podstawowe pola miejsca. Resztę (uprawnienia, narzędzia, hooki, zmienne, ustawienia, flagi, instrukcję: " + liczbaPozycjiCodeCli(katalogCalosci.dane) + " pozycji) ustawisz w sekcji Code CLI na stronie miejsca.",
+      nowyUklad ? komunikat("info", "Tu zmieniasz podstawowe pola miejsca. Resztę (uprawnienia, narzędzia, hooki, ustawienia środowiska, ustawienia Code CLI, opcje uruchomienia, instrukcję: " + liczbaPozycjiCodeCli(katalogCalosci.dane) + " pozycji) ustawisz w sekcji Code CLI na stronie miejsca.",
         h("a", { klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresMiejscaConfig(t.id), klucz: "config-edycja|do-code-cli", opis: "Otwiera stronę miejsca z sekcją Code CLI." }, "Przejdź do sekcji Code CLI")) : null,
       ...blokiPol(katalog, bledy), nowyUklad ? null : blokTresciSekcji(katalog, m.dane), blokDzialan(m.dane, katalog, zmiany, bledy, serwerZapisu),
     ],
@@ -350,7 +360,7 @@ export function widokEdycjiConfig(t) {
 export function trescKonfiguracji(raport) {
   const miejsca = miejscaRejestru(raport.miejsca);
   return [
-    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą Code CLI; drugi serwer dostaje ją osobnym krokiem „Wdróż”." },
+    blok({ klucz: "config-konfiguracja", tytul: "Konfiguracja miejsc", klasaTytulu: "k-tytul-karty", podtytul: "Wartości wybierasz z gotowych list, treść wpisujesz sam. Zmiana jest zatwierdzana w historii z informacją, kto ją przygotował, i składana z próbą Code CLI; pozostałe serwery dostają ją osobnym krokiem „Wdróż”." },
       komunikat("info", "Zapis konfiguracji działa na serwerze " + (raport.serwer_zapisu || "zapisu") + ", który prowadzi jej historię.", null),
       tabela({
         id: "tabela-config-konfiguracja", rejestr: "configKonfiguracja", etykieta: "Miejsca do zmiany konfiguracji",

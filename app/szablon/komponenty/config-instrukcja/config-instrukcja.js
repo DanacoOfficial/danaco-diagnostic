@@ -2,7 +2,7 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { ilosc, tablica } from "../../wspolne/formatowanie.js";
 import { miejscaRejestru } from "../../wspolne/config-model.js";
 import { pobierzZasob, podgladZasobu, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { bladPobierania, ladowanie, wyborAutora } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
@@ -12,7 +12,7 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 
 /* ---------- Okno „Instrukcja”: treść podstawy, dopisek właściciela i bloki miejsca oraz edycja bloków wspólnych ---------- */
 const ETYKIETY_SPOSOBU = { zastap: "zastępuje standardową instrukcję Code CLI", dopisz: "jest dopisywana do standardowej instrukcji" };
-const ETYKIETY_DROGI = { flaga: "przez flagę uruchomienia", hook: "przez hook sesji" };
+const ETYKIETY_DROGI = { flaga: "podawana opcją uruchomienia", hook: "podawana hookiem przy starcie sesji" };
 const ETYKIETY_TYPU = {
   zwykly: "Zwykły plik: zapis wprost.", dowiazanie: "Dowiązanie do pliku zasad serwera: zapisuje się plik docelowy, a dowiązanie zostaje.",
   generowany: "Kopia odtwarzana ze źródeł: zapisuje się źródła, a kopia powstaje z nich automatycznie.", "tylko-odczyt": "Dowiązanie do pliku, którego panel nie zmienia.",
@@ -67,10 +67,7 @@ function poleTekstoweInstrukcji(e, pole, etykieta, opis, wiersze, id) {
 }
 
 function wyborAutoraInstrukcji(e, nazwa) {
-  const opcje = [["wlasciciel", "Przygotowałem tę zmianę sam"], ["agent", "Zmianę przygotował agent, ja ją zatwierdzam"]];
-  return h("fieldset", { klasa: "config-instrukcja-zestaw", klucz: "instrukcja|autor|" + nazwa }, h("legend", null, "Kto przygotował zmianę"),
-    opcje.map(([wartosc, tekst]) => h("label", { klasa: "config-instrukcja-opcja", klucz: "instrukcja|autor|" + nazwa + "|" + wartosc },
-      h("input", { type: "radio", name: "config-instrukcja-autor-" + nazwa, value: wartosc, checked: e.autor === wartosc ? true : null, onchange: () => { e.autor = wartosc; zmianaInstrukcji(e); } }), h("span", null, tekst))));
+  return wyborAutora("config-instrukcja", "config-instrukcja-autor-" + nazwa, e.autor, (autor) => { e.autor = autor; zmianaInstrukcji(e); });
 }
 
 function przyciskiPodgladu(e, cialo, opis) {
@@ -99,7 +96,7 @@ function formularzMiejsca(dane, serwerZapisu) {
   przygotujInstrukcje(stanInstrukcji.e, dane.id, dane.baza, { podstawa_tresc: dane.podstawa_tresc || "", dopisek: dane.dopisek || "", sposob: dane.sposob || null, przez: dane.przez || null,
     dla_podagentow: dane.dla_podagentow === undefined ? null : dane.dla_podagentow, bloki: dane.bloki_wskazane || tablica(dane.bloki).map((b) => b.wskazanie).filter((w, i, t) => t.indexOf(w) === i) });
   const e = stanInstrukcji.e;
-  const cialo = () => ({ rodzaj: "instrukcja", miejsce: dane.id, baza: dane.baza, ...Object.fromEntries(Object.entries(zmienioneInstrukcji(e)).map(([k, w]) => [k === "podstawa_tresc" ? "podstawa_tresc" : k, w])) });
+  const cialo = () => ({ rodzaj: "instrukcja", miejsce: dane.id, baza: dane.baza, ...zmienioneInstrukcji(e) });
   const sposob = e.biezace.sposob;
   return [
     dane.wspolna_podstawa ? komunikat("info", "Podstawa tego miejsca to plik wspólny (" + dane.podstawa + "). Zapis utworzy własny plik podstawy tego miejsca, a wspólny zostanie bez zmian.", null) : null,

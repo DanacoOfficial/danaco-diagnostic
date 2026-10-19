@@ -12,12 +12,13 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import config_git, config_historia, config_zapis as zapis
+from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
 from danaco_diagnostic.kontekst import Kontekst
 from danaco_diagnostic.ustawienia import Ustawienia, z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zbuduj_magazyn, zbuduj_repozytorium
+from .pomoce_config import KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zbuduj_magazyn, zbuduj_repozytorium
 
 ID = "diagnostic/asystent"
 SCIEZKA_MIEJSCA = "danaco-code-cli-config/danaco-diagnostic/asystent"
@@ -74,7 +75,7 @@ class PodstawaZapisu(PrzypadekZKatalogiem):
     def setUp(self) -> None:
         super().setUp()
         zaufany_katalog_testu(self)
-        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}])
+        self.s = Serwer(self.katalog, "danaco-nexus", sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_WLASCICIELA}])
         self.zdalne = self.katalog / "zdalne.git"
         subprocess.run(["git", "init", "--quiet", "--bare", "--initial-branch=main", str(self.zdalne)], check=True)
         git(self.s.korzen, "remote", "add", "origin", str(self.zdalne))
@@ -279,7 +280,7 @@ class TestZapisu(PodstawaZapisu):
         self.assertIn("gałęzi robocza", self.odmowa(self.zapisz, propozycja).komunikat)
         git(self.s.korzen, "checkout", "--quiet", "main")
         (self.s.korzen / ".git" / "MERGE_HEAD").write_text(self.s.head() + "\n", encoding="utf-8")
-        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git (D-48, D-82): jeden opis dla trwającej operacji i zamka indeksu.
+        # Komunikaty nie odsyłają do terminala ani nie podają nazw plików git: jeden opis dla trwającej operacji i zamka indeksu.
         self.assertIn("trwa inna operacja", self.odmowa(self.zapisz, propozycja).komunikat)
         (self.s.korzen / ".git" / "MERGE_HEAD").unlink()
         (self.s.korzen / ".git" / "index.lock").write_text("", encoding="utf-8")
@@ -390,7 +391,7 @@ class TestCofniecia(PodstawaZapisu):
         skrot = self.zapisz_zmiane({"model": "claude-sonnet-5-5"}, {"styl": "Krótko."})
         wynik = zapis.cofnij(self.s.k, self.s.u, {"commit": skrot})
         self.assertEqual(self.s.plik_miejsca()["model"], "claude-opus-5-5")
-        self.assertEqual(config_historia.autor_zmiany(git(self.s.korzen, "log", "-1", "--format=%B")), "wlasciciel")
+        self.assertEqual(historia_git.autor_zmiany(git(self.s.korzen, "log", "-1", "--format=%B")), "wlasciciel")
         self.assertIn(f"Cofnieto: {git(self.s.korzen, 'rev-parse', skrot).strip()}", git(self.s.korzen, "log", "-1", "--format=%B"))
         self.assertIn("claude-opus-5-5", self.s.zloz_zlozone("ustawienia.json"))
         self.assertTrue(wynik["szczegoly"]["opublikowano"])
@@ -431,10 +432,10 @@ class TestCofniecia(PodstawaZapisu):
 
 class TestHistorii(PodstawaZapisu):
     def test_autor_zmiany_z_stopki_i_spoza_panelu(self) -> None:
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nZmienil: agent\n"), "agent")
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nZmienil: wlasciciel\n"), "wlasciciel")
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"), "agent")
-        self.assertEqual(config_historia.autor_zmiany("Temat\n\nZmienil: ktos\n"), "poza-panelem")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nZmienil: agent\n"), "agent")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nZmienil: wlasciciel\n"), "wlasciciel")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\n"), "agent")
+        self.assertEqual(historia_git.autor_zmiany("Temat\n\nZmienil: ktos\n"), "poza-panelem")
 
     def test_lista_z_autorem_cofnieciem_i_mozliwoscia_cofniecia(self) -> None:
         pierwsza = self.zapisz(self.podglad({"model": "claude-sonnet-5-5"}, autor="agent"))["szczegoly"]["commit"]

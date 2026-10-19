@@ -1,4 +1,5 @@
-"""Czyste funkcje edytorów konfiguracji spoza katalogu miejsca: dozwolone ścieżki, treść z okna, kopia próbna z dowiązaniami, wykaz README, podstawa instrukcji."""
+"""Czyste funkcje edytorów konfiguracji spoza katalogu miejsca: dozwolone ścieżki, treść z okna, kopia próbna z dowiązaniami, wykaz README, podstawa instrukcji,
+a na prawdziwym repozytorium — historia zmian zakresów."""
 
 import json
 import os
@@ -8,8 +9,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import config_instrukcje, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis
+from danaco_diagnostic import config_instrukcje, config_mcp, config_nowe_miejsce, config_podagenci, config_polityka, config_proba, config_zakres, config_zapis, config_zasoby, dostepy_akcje
+from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
+from danaco_diagnostic.domeny.konfiguracja_code_cli.zasoby import rejestr_rodzajow
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
+
+from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
+from .pomoce_config import KONTO_AGENTA, KONTO_WLASCICIELA, git, zaufany_katalog_testu, zbuduj_repozytorium
 
 
 class DozwoloneSciezki(unittest.TestCase):
@@ -78,10 +84,43 @@ class PodstawaInstrukcji(unittest.TestCase):
                     config_instrukcje._sprawdz_blok_w_liscie(None, zla)
 
 
+class MiejsceProjektuDanacoOfficial(unittest.TestCase):
+    """A05-01: edytory zasobów rozpoznają miejsce projektu `danaco-official` (katalog `danaco-official-config`) pod identyfikatorem z rejestru."""
+
+    def setUp(self) -> None:
+        self._katalog = tempfile.TemporaryDirectory()
+        korzen = Path(self._katalog.name)
+        miejsce = korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja"
+        miejsce.mkdir(parents=True)
+        (miejsce / "profile.json").write_text(json.dumps({"nazwa": "Sesja z aplikacji", "konto": KONTO_WLASCICIELA, "serwery": ["danaco-nexus"]}), encoding="utf-8")
+        (miejsce / "instrukcja.json").write_text(json.dumps({"podstawa": "danaco-system-prompt-config/danaco-official/admin-aplikacja/instrukcja.md", "bloki": []}), encoding="utf-8")
+        (miejsce / "narzedzia.json").write_text(json.dumps({"mcp": ["mcp__danaco-programs"]}), encoding="utf-8")
+        self.u = SimpleNamespace(serwer="danaco-nexus", danaco_config=SimpleNamespace(korzen=korzen, repozytorium=korzen / "danaco-code-cli-config", magazyn=korzen / "magazyn", program=korzen / "danaco-code-cli"))
+        # Kontekst bez programu `danaco-code-cli`: lista narzędzi serwerów MCP wraca z nazw użytych w miejscach.
+        self.k = SimpleNamespace(uruchom=lambda argv, limit_s: (1, "brak programu"))
+        self._wersja = mock.patch.object(config_zakres, "wersja_plikow", return_value="baza-1")
+        self._wersja.start()
+
+    def tearDown(self) -> None:
+        self._wersja.stop()
+        self._katalog.cleanup()
+
+    def test_instrukcja_i_narzedzia_miejsca_danaco_official_sa_dostepne(self) -> None:
+        instrukcja = config_instrukcje.odczytaj_instrukcje(self.u, "danaco-official/admin-aplikacja")
+        self.assertEqual((instrukcja["id"], instrukcja["projekt"], instrukcja["miejsce"]), ("danaco-official/admin-aplikacja", "danaco-official", "admin-aplikacja"))
+        self.assertEqual(instrukcja["podstawa_zapis"], "danaco-system-prompt-config/danaco-official/admin-aplikacja/instrukcja.md")
+        with self.assertRaises(BladAkcji) as blad:
+            config_instrukcje.odczytaj_instrukcje(self.u, "official/admin-aplikacja")
+        self.assertEqual(blad.exception.kod, "cel-zmienil-sie")
+        self.assertEqual(config_instrukcje.uzycie_plikow(self.u)["danaco-code-cli-config/profile/zmienne-wspolne.json"], ["danaco-official/admin-aplikacja"])
+        self.assertEqual(config_mcp.odczytaj_mcp(self.k, self.u, "danaco-official/admin-aplikacja")["mcp"], ["mcp__danaco-programs"])
+        self.assertEqual(config_nowe_miejsce.lista_szablonow(self.u)["projekty"], ["danaco-official"])
+        self.assertEqual(config_polityka._miejsca_polityki(self.u, "danaco-nexus"), [])
+
+
 class RejestrSerwerowMcp(unittest.TestCase):
     def test_czyta_servers_tsv_z_katalogu_serwerow_mcp(self) -> None:
         """Rejestr nazywa się `servers.tsv` (tak jak w składaniu); dawna nazwa `serwery.tsv` dawała pustą listę i odrzucanie narzędzi MCP w oknie."""
-        from danaco_diagnostic import config_mcp
         with tempfile.TemporaryDirectory() as katalog:
             korzen = Path(katalog)
             (korzen / "danaco-mcp-programs-config").mkdir()
@@ -121,8 +160,8 @@ class Polityka(unittest.TestCase):
 
 
 PODAGENCI = {
-    "konta": ["admin", "danaco-agent"],
-    "przyrostki_miejsc": {"admin": "admin", "danaco-agent": "agent"},
+    "konta": [KONTO_WLASCICIELA, KONTO_AGENTA],
+    "przyrostki_miejsc": {KONTO_WLASCICIELA: "official", KONTO_AGENTA: "agent"},
     "miejsca": {"ogolny": "danaco-official/podagent-ogolny-{konto}", "weryfikator": "danaco-official/podagent-weryfikator-{konto}"},
     "modele": ["claude-sonnet-5-5", "claude-opus-5-5"],
     "model_domyslny": {"ogolny": "claude-sonnet-5-5", "weryfikator": "claude-opus-5-5"},
@@ -184,7 +223,7 @@ class Podagenci(unittest.TestCase):
             {"limit_jednoczesnych": 0},
             {"limit_jednoczesnych": True},
             {"czas_pracy_s": "7200"},
-            {"konta": ["admin", "obce"]},
+            {"konta": [KONTO_WLASCICIELA, "obce"]},
             {"katalog_tokenow_kont": "/tmp"},
             {"polecenie_code_cli": "/bin/sh"},
         )
@@ -207,7 +246,7 @@ class Podagenci(unittest.TestCase):
         self.assertEqual(json.loads(zm.pliki[config_zakres.PLIK_PODAGENTOW])["model_wymuszony"], {})
 
     def test_miejsce_pobrania_z_pierwszego_konta_i_typu(self) -> None:
-        self.assertEqual(config_podagenci.miejsce_pobrania(self.u), "danaco-official/podagent-ogolny-admin")
+        self.assertEqual(config_podagenci.miejsce_pobrania(self.u), "danaco-official/podagent-ogolny-official")
 
     def test_sciezka_dozwolona_tylko_dla_agenci_json(self) -> None:
         config_zakres.sprawdz_sciezke("podagenci", config_zakres.PLIK_PODAGENTOW)
@@ -243,6 +282,123 @@ class KopiaProbna(unittest.TestCase):
             self.assertEqual((korzen / "cel.md").read_text(encoding="utf-8"), "cel")
             with self.assertRaises(BladAkcji):
                 config_proba.zapisz_w_kopii(kopia, korzen, "../poza.md", "x")
+
+
+
+class HistoriaZakresow(PrzypadekZKatalogiem):
+    """A05-06: historia zakresów zna pliki utworzone przez zatwierdzenie — przycisk „Cofnij” jest nieaktywny tam, gdzie cofnięcie i tak kończyłoby się odmową,
+    i to z tym samym powodem."""
+
+    PLIK = "danaco-server-config/hooks/work-mode/hook-rules.needs.json"
+
+    def setUp(self) -> None:
+        super().setUp()
+        zaufany_katalog_testu(self)
+        self.korzen = zbuduj_repozytorium(self.katalog)
+        self.u = ustawienia_probne(self.katalog)
+
+    def zatwierdz(self, tresc: str, zakres: str) -> str:
+        plik = self.korzen / self.PLIK
+        plik.parent.mkdir(parents=True, exist_ok=True)
+        plik.write_text(tresc, encoding="utf-8")
+        git(self.korzen, "add", "-A")
+        git(self.korzen, "commit", "--quiet", "-m", f"{config_zasoby.PREFIKS_TEMATU}reguły hooków\n\n{config_zasoby.STOPKA_ZAKRES}: {zakres}\nZmienil: wlasciciel")
+        return git(self.korzen, "rev-parse", "HEAD").strip()
+
+    def test_zmiana_tworzaca_plik_nie_jest_do_cofniecia(self) -> None:
+        pierwsza = self.zatwierdz('{"a": 1}\n', "hook-rules/hook-rules")
+        druga = self.zatwierdz('{"a": 2}\n', "hook-rules/hook-rules")
+        zmiany = {zm["pelny"]: zm for zm in config_zasoby.historia(self.u, {})["zmiany"]}
+        self.assertEqual(zmiany[pierwsza]["utworzone"], [self.PLIK])
+        self.assertFalse(zmiany[pierwsza]["mozna_cofnac"])
+        self.assertIn("hook-rules.needs.json", zmiany[pierwsza]["powod_blokady"])
+        self.assertIn("nie usuwa plików", zmiany[pierwsza]["powod_blokady"])
+        self.assertEqual((zmiany[druga]["utworzone"], zmiany[druga]["mozna_cofnac"], zmiany[druga]["powod_blokady"]), ([], True, None))
+        with self.assertRaises(BladAkcji) as blad:
+            config_zasoby._sprawdz_cofalnosc(self.u, pierwsza)
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+        self.assertIn(zmiany[pierwsza]["powod_blokady"], blad.exception.komunikat)
+        self.assertEqual(config_zasoby._sprawdz_cofalnosc(self.u, druga)[0], druga)
+
+    def test_historia_zakresow_zna_agenta_spoza_panelu_i_cofniecie_zwyklym_git_revert(self) -> None:
+        """Wspólny rekord historii (`historia_git`): zatwierdzenie spoza panelu z podpisem agenta ma autora „agent”, a zmiana cofnięta zwykłym `git revert` jest cofnięta."""
+        self.zatwierdz('{"a": 1}\n', "hook-rules/hook-rules")
+        druga = self.zatwierdz('{"a": 2}\n', "hook-rules/hook-rules")
+        podstawa = self.korzen / config_zakres.KATALOG_PROMPT / "wspolne" / "podstawa.md"
+        podstawa.parent.mkdir(parents=True)
+        podstawa.write_text("Treść.\n", encoding="utf-8")
+        git(self.korzen, "add", "-A")
+        git(self.korzen, "commit", "--quiet", "-m", "Podstawa instrukcji\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>")
+        agent = git(self.korzen, "rev-parse", "HEAD").strip()
+        git(self.korzen, "revert", "--no-edit", druga)
+        zmiany = {zm["pelny"]: zm for zm in config_zasoby.historia(self.u, {})["zmiany"]}
+        self.assertEqual((zmiany[agent]["autor"], zmiany[agent]["z_panelu"], zmiany[agent]["mozna_cofnac"], zmiany[agent]["powod_blokady"]),
+                         ("agent", False, False, "zmiana została zrobiona poza panelem"))
+        self.assertEqual(zmiany[druga]["autor"], "wlasciciel")
+        self.assertTrue(zmiany[druga]["cofniete"])
+        self.assertEqual((zmiany[druga]["mozna_cofnac"], zmiany[druga]["powod_blokady"]), (False, "zmiana została już cofnięta"))
+
+    def test_zmiana_zakresu_przycina_roznice_do_limitu_wspolnego_z_historia_miejsc(self) -> None:
+        mala = self.zatwierdz('{"a": 1}\n', "hook-rules/hook-rules")
+        duza = self.zatwierdz("x" * (historia_git.MAKS_ROZMIAR_ROZNIC_B + 5000) + "\n", "hook-rules/hook-rules")
+        self.assertFalse(config_zasoby.zmiana(self.u, mala)["przyciete"])
+        zmiana = config_zasoby.zmiana(self.u, duza)
+        self.assertTrue(zmiana["przyciete"])
+        self.assertLessEqual(len(zmiana["roznice"].encode("utf-8")), historia_git.MAKS_ROZMIAR_ROZNIC_B)
+        self.assertEqual((zmiana["zakres"], zmiana["pliki"]), ("hook-rules/hook-rules", [self.PLIK]))
+        with self.assertRaises(BladAkcji) as blad:
+            config_zasoby.zmiana(self.u, "nie-skrot")
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_rekord_bez_utworzonych_plikow_jest_do_cofniecia(self) -> None:
+        rekord = {"zakres": "hook-rules/hook-rules", "cofniete": False, "cofnieto_commit": None, "utworzone": []}
+        self.assertEqual(config_zasoby._mozna_cofnac(rekord), (True, None))
+        self.assertEqual(config_zasoby._mozna_cofnac({**rekord, "utworzone": ["a/b/sudoers-konto"]})[0], False)
+
+
+class RejestrRodzajowZasobow(unittest.TestCase):
+    """A6 nr 5: rodzaj obsługiwany przez moduł innej domeny (dostępy) rejestruje się w `rejestr_rodzajow`; bez rejestracji potok ładuje moduł dostępów w chwili użycia."""
+
+    def setUp(self) -> None:
+        self.addCleanup(rejestr_rodzajow.wyrejestruj, "dostepy")
+        self.addCleanup(rejestr_rodzajow.wyrejestruj, "probny")
+        self.zmiana = object()
+
+    def modul(self, wynik: object) -> SimpleNamespace:
+        return SimpleNamespace(zbuduj_zmiane=mock.Mock(return_value=wynik))
+
+    def test_zarejestrowany_modul_buduje_zmiane_swojego_rodzaju(self) -> None:
+        modul = self.modul(self.zmiana)
+        rejestr_rodzajow.zarejestruj("probny", modul)
+        self.assertIs(rejestr_rodzajow.modul_rodzaju("probny"), modul)
+        self.assertIs(config_zasoby._buduj("k", "u", {"rodzaj": "probny"}, None), self.zmiana)
+        modul.zbuduj_zmiane.assert_called_once_with("k", "u", {"rodzaj": "probny"})
+        rejestr_rodzajow.wyrejestruj("probny")
+        self.assertIsNone(rejestr_rodzajow.modul_rodzaju("probny"))
+        with self.assertRaises(BladAkcji) as blad:
+            config_zasoby._buduj("k", "u", {"rodzaj": "probny"}, None)
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_rodzaj_dostepy_bez_rejestracji_uzywa_zapasowego_importu(self) -> None:
+        with mock.patch.object(dostepy_akcje, "zbuduj_zmiane", return_value=self.zmiana) as zbuduj:
+            self.assertIsNone(rejestr_rodzajow.modul_rodzaju("dostepy"))
+            self.assertIs(config_zasoby._buduj("k", "u", {"rodzaj": "dostepy"}, None), self.zmiana)
+        zbuduj.assert_called_once_with("k", "u", {"rodzaj": "dostepy"})
+
+    def test_rejestracja_ma_pierwszenstwo_przed_zapasowym_importem(self) -> None:
+        modul = self.modul(self.zmiana)
+        rejestr_rodzajow.zarejestruj("dostepy", modul)
+        with mock.patch.object(dostepy_akcje, "zbuduj_zmiane") as zapas:
+            self.assertIs(config_zasoby._buduj("k", "u", {"rodzaj": "dostepy"}, None), self.zmiana)
+        zapas.assert_not_called()
+
+    def test_modul_bez_funkcji_budujacej_i_rodzaj_nie_bedacy_tekstem(self) -> None:
+        with self.assertRaises(TypeError):
+            rejestr_rodzajow.zarejestruj("probny", SimpleNamespace())
+        for rodzaj in (None, ["dostepy"], {"a": 1}, 5):
+            self.assertIsNone(rejestr_rodzajow.modul_rodzaju(rodzaj))
+            with self.assertRaises(BladAkcji, msg=str(rodzaj)):
+                config_zasoby._buduj("k", "u", {"rodzaj": rodzaj}, None)
 
 
 if __name__ == "__main__":

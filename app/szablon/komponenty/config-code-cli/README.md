@@ -21,7 +21,7 @@ Pozycje `skille` i `polecenia` (pole `lista_wyboru` z zaplecza, nazwy z katalogu
 z listy `opcje` zamiast surowego JSON; zapis idzie jako lista nazw (kolejność zaznaczania zostaje), a zaplecze odrzuca nazwy spoza katalogu skilli.
 
 Pozycja wyliczana przez składanie z innego pola (`zrodlo_id`, `zrodlo_nazwa` z zaplecza) ma przycisk „Przejdź do pola”, który wybiera w menu grupę pola źródłowego i przewija do niego.
-Pozycje z treścią mającą własne okno edycji (serwery MCP, programy, instrukcja miejsca) mają podpowiedź, gdzie ją można też zmienić. Pozycja z flagą `wielowierszowy`
+Pozycje z treścią mającą własne okno edycji (narzędzia Danaco, programy, instrukcja miejsca) mają podpowiedź, gdzie ją można też zmienić. Pozycja z flagą `wielowierszowy`
 (np. dopisek właściciela do instrukcji) dostaje pole wielowierszowe.
 
 Zmiany są zbierane jako `{ "code-cli:<id>": wartość }` (`null` = usuń klucz; `liczba` jako liczba, `logiczny` jako `true`/`false`, `json` jako tekst,
@@ -33,6 +33,11 @@ Pozycja z odpowiednikiem w polityce zarządzanej miejsca (pola `plik_polityki`, 
 `pliki["polityka.json"]` lub z pola `poziom` zaplecza) i przełącznik „Na poziomie polityki”. Wybór poziomu innego niż bieżący jest zmianą (także bez nowej wartości) i idzie do zaplecza
 w polu `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}`); powrót do bieżącego poziomu znosi zmianę.
 
+Niezapisane zmiany są szkicem w przeglądarce (klucz `config-szkic|<miejsce>`), który przeżywa odświeżenie strony. Szkic zapisany dla innej wersji miejsca nie wraca do formularza sam:
+trafia pod klucz z wersją (`config-szkic-wersja|<miejsce>|<wersja>`), a nad formularzem pojawia się komunikat „Szkic z poprzedniej wersji miejsca” z przyciskami „Pokaż szkic”
+(wracają tylko zmiany, które nadal pasują do miejsca) i „Odrzuć szkic”. Rodzaj kontrolki pozycji JSON (przełącznik, pole, lista) jest ustalany od nowa przy każdej zmianie miejsca
+lub jego wersji.
+
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-miejsce/config-miejsce.js`.
 - Publiczny interfejs (eksporty): `sekcjaCodeCli(dane, katalog, serwerZapisu)` — `dane` to odpowiedź `GET /api/danaco-config/miejsce`
@@ -42,7 +47,7 @@ w polu `poziomy` żądania podglądu (`{"code-cli:<id>": "miejsce" | "polityka"}
   `zabronione`, `wyliczana`, `edytowalna`/`edytowalne`, `powod`, `zakazane_wartosci`, opcjonalnie `wartosc`. Wartość bieżąca pochodzi z `pliki[plik]`
   po `sciezka` (narzędzia: obecność `nazwa` na liście `wbudowane`); bez `pliki` — z pola `wartosc` pozycji, a kontrolki są zablokowane.
 - Punkty styku: klasy z przedrostkiem `config-code-cli-` należą wyłącznie do tego komponentu; filtr i wyszukiwarka — komponent `filtry`
-  (klucz filtra `config-code-cli`), różnice — `roznice`, okno potwierdzenia — `okno-naprawy`, etykiety ryzyka — `ETYKIETY_RYZYKA` ze `wspolne/dla-obszarow.js`.
+  (klucz filtra `config-code-cli`), różnice — `roznice`, okno potwierdzenia — `okno-naprawy`, plakietka ryzyka — `plakietkaRyzyka` ze `wspolne/elementy-config.js`.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

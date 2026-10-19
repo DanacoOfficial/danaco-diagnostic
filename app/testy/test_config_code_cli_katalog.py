@@ -7,8 +7,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from danaco_diagnostic import config_katalog as ck
+from danaco_diagnostic import config_git, config_katalog as ck
 from danaco_diagnostic import config_zmiany as cz
+from danaco_diagnostic.domeny.konfiguracja_code_cli.miejsca import wartosci
 from danaco_diagnostic.ustawienia import z_slownika
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -79,7 +80,7 @@ POZYCJE = [
 
 
 def pliki_puste() -> dict[str, dict[str, Any]]:
-    return {nazwa: {} for nazwa in ck.PLIKI_MIEJSCA}
+    return {nazwa: {} for nazwa in config_git.PLIKI_NOWEGO_UKLADU}
 
 
 class PodstawaCodeCli(PrzypadekZKatalogiem):
@@ -112,15 +113,15 @@ class TestBrakuKatalogu(PodstawaCodeCli):
         self.assertEqual((code_cli["pola"], code_cli["grupy"]), ([], []))
         self.assertTrue(katalog["pola"], "pola pliku miejsca bez zmian")
         self.assertFalse(any(p["pole"].startswith("code-cli:") for p in katalog["pola"]))
-        self.assertEqual(ck.pola_code_cli_miejsca(code_cli, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
+        self.assertEqual(cz.pola_code_cli_miejsca(code_cli, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()}), [])
         with self.assertRaises(BladAkcji) as kontekst:
             cz.zastosuj_code_cli(pliki_puste(), {"code-cli:zmienna:DISABLE_TELEMETRY": "1"}, code_cli)
         self.assertEqual(kontekst.exception.kod, "cel-niedozwolony")
         self.assertIn("Brak katalogu Code CLI", kontekst.exception.komunikat)
 
     def test_dawny_plik_zapasowy_nie_jest_czytany(self) -> None:
-        # „silnik.json” to nazwa dawnego pliku zapasowego katalogu sprzed zmiany nazw; test dowodzi, że nie jest już źródłem.
-        self.zapisz_katalog(plik="silnik.json")
+        # Dawny plik zapasowy katalogu (sprzed zmiany nazw) nie jest już źródłem: liczy się wyłącznie `opcje/code-cli.json`.
+        self.zapisz_katalog(plik="dawny-katalog.json")
         bez_nowego = self.code_cli()
         self.assertFalse(bez_nowego["dostepny"], "dawna nazwa pliku nie jest już zapasem katalogu")
         self.assertTrue(bez_nowego["plik"].endswith("opcje/code-cli.json"))
@@ -209,13 +210,13 @@ class TestOpisowCodeCli(PodstawaCodeCli):
         po_id = {p["id"]: p for p in s["pola"]}
         self.assertEqual(po_id[POZYCJE[0]["id"]]["temat"], "model")
         self.assertNotIn("temat", po_id[POZYCJE[1]["id"]])
-        pola_miejsca = {p["id"]: p for p in ck.pola_code_cli_miejsca(s, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()})}
+        pola_miejsca = {p["id"]: p for p in cz.pola_code_cli_miejsca(s, {"projekt": "lynx", "uklad": "nowy", "pliki": pliki_puste()})}
         self.assertEqual(pola_miejsca[POZYCJE[0]["id"]]["temat"], "model")
         self.zapisz_katalog(tematy={"to": "nie lista"})
         self.assertEqual(self.code_cli()["tematy"], [])
 
     def miejsce(self, projekt: str, pliki: dict[str, Any] | None = None, uklad: str = "nowy") -> dict[str, dict[str, Any]]:
-        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
+        pola = cz.pola_code_cli_miejsca(self.s, {"projekt": projekt, "uklad": uklad, "pliki": pliki if pliki is not None else pliki_puste()})
         return {p["id"]: p for p in pola}
 
     def test_start_dla_rodzaju_miejsca(self) -> None:
@@ -498,7 +499,7 @@ class TestZmianCodeCli(PodstawaCodeCli):
         glebokie = "[" * 100_000
         self.assertEqual(self.odmowa({"ustawienie:availableModels": glebokie}).kod, "zle-zadanie")
         zagniezdzone: list[Any] = []
-        for _ in range(cz.MAKS_GLEBOKOSCI_JSON + 1):
+        for _ in range(wartosci.MAKS_GLEBOKOSCI_JSON + 1):
             zagniezdzone = [zagniezdzone]
         self.assertEqual(self.odmowa({"ustawienie:availableModels": zagniezdzone}).kod, "zle-zadanie")
         self.zastosuj({"ustawienie:availableModels": [[["claude-opus-5-5"]]]})
@@ -573,7 +574,7 @@ class TestZmianCodeCli(PodstawaCodeCli):
         self.assertEqual((pola, zmiany_code_cli), ({"model": "x"}, {"code-cli:flaga:--verbose": True}))
 
     def test_start_przechodzi_zmiane(self) -> None:
-        pola = ck.pola_code_cli_miejsca(self.s, {"projekt": "danaco-official", "uklad": "nowy", "pliki": self.pliki})
+        pola = cz.pola_code_cli_miejsca(self.s, {"projekt": "danaco-official", "uklad": "nowy", "pliki": self.pliki})
         zmiany = {p["pole"]: p["start"] for p in pola if p["start"] is not None and p["edytowalne"]}
         self.assertGreaterEqual(len(zmiany), 5)
         nowe, _ = cz.zastosuj_code_cli(self.pliki, zmiany, self.s)
@@ -680,7 +681,7 @@ class TestListWyboruSkilli(PodstawaCodeCli):
             self.assertEqual(kontekst.exception.kod, "zle-zadanie")
         tekst_json, _ = cz.zastosuj_code_cli(pliki_puste(), {"code-cli:pole_profilu:polecenia": '["praca-on"]'}, s)
         self.assertEqual(tekst_json["skille.json"], {"polecenia": ["praca-on"]})
-        puste, _ = cz.zastosuj_code_cli({"skille.json": {"polecenia": ["praca-on"]}, **{k: {} for k in ck.PLIKI_MIEJSCA if k != "skille.json"}}, {"code-cli:pole_profilu:polecenia": None}, s)
+        puste, _ = cz.zastosuj_code_cli({"skille.json": {"polecenia": ["praca-on"]}, **{k: {} for k in config_git.PLIKI_NOWEGO_UKLADU if k != "skille.json"}}, {"code-cli:pole_profilu:polecenia": None}, s)
         self.assertEqual(puste["skille.json"], {})
 
     def test_pusty_katalog_skilli_blokuje_pozycje_z_powodem(self) -> None:
@@ -706,7 +707,7 @@ class TestPrawdziwegoKatalogu(unittest.TestCase):
                 with self.subTest(pozycja=opis["id"]):
                     self.assertEqual(cz.zastosuj_code_cli(pliki, {opis["pole"]: None}, code_cli), (pliki, []))
         for projekt in ("danaco-official", "lynx"):
-            pola = ck.pola_code_cli_miejsca(code_cli, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
+            pola = cz.pola_code_cli_miejsca(code_cli, {"projekt": projekt, "uklad": "nowy", "pliki": pliki})
             for opis in pola:
                 if opis["start"] is not None and opis["edytowalne"]:
                     with self.subTest(projekt=projekt, pozycja=opis["id"]):

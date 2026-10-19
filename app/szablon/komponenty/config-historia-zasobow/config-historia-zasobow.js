@@ -1,20 +1,22 @@
 import { h } from "../../wspolne/drzewo-dom.js";
 import { dataGodzina, tablica } from "../../wspolne/formatowanie.js";
+import { rozbierzRozniceZunifikowane } from "../../wspolne/roznice-model.js";
 import { pobierzZasob, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { kontekstCofnieciaZasobu } from "../../wspolne/config-zasoby-akcje.js";
-import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
+import { bladPobierania, ladowanie, uwagaOPrzycieciu } from "../../wspolne/elementy-config.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { blok } from "../blok/blok.js";
-import { komunikat } from "../komunikat/komunikat.js";
+import { komunikat, pustyKomunikat } from "../komunikat/komunikat.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { plakietka } from "../plakietka/plakietka.js";
+import { widokRoznic } from "../roznice/roznice.js";
 
-/* ---------- Historia zmian instrukcji, bloków, narzędzi MCP, polityki serwera i nowych miejsc: kto zmienił, co, kiedy, różnice i cofnięcie ---------- */
+/* ---------- Historia zmian instrukcji, bloków, narzędzi Danaco, polityki serwera i nowych miejsc: kto zmienił, co, kiedy, różnice i cofnięcie ---------- */
 const SCIEZKA_HISTORII_ZASOBOW = "/api/danaco-config/historia-zasobow?limit=60";
 const AUTORZY = { wlasciciel: "właściciel", agent: "agent", "poza-panelem": "poza panelem" };
 const rozwinieteZasoby = new Set();
 // Filtr historii po rodzaju zmiany (przedrostek zakresu zatwierdzenia, np. „hook-rules/hooki”); „wszystkie” pokazuje całość.
-const RODZAJE_HISTORII = [["wszystkie", "Wszystkie"], ["hook-rules", "Reguły hooków"], ["instrukcja", "Instrukcje"], ["blok", "Bloki wspólne"], ["mcp", "Narzędzia MCP"],
+const RODZAJE_HISTORII = [["wszystkie", "Wszystkie"], ["hook-rules", "Reguły hooków"], ["instrukcja", "Instrukcje"], ["blok", "Bloki wspólne"], ["mcp", "Narzędzia Danaco"],
   ["polityka-serwera", "Polityka serwera"], ["podagenci", "Podagenci"], ["limits", "Limity pracy"], ["model-accounts", "Konta modelu"], ["dostepy", "Dostępy"], ["zmienne-danaco", "Zmienne Danaco"], ["nowe-miejsce", "Nowe miejsca"]];
 const filtrHistorii = { rodzaj: "wszystkie" };
 
@@ -50,8 +52,13 @@ function roznice(commit) {
   const wpis = wpisZasobu(sciezka);
   pobierzZasob(sciezka, false);
   if (!wpis.dane) return wpis.blad ? bladPobierania(wpis.blad, () => pobierzZasob(sciezka, true), "historia-zasobow|blad|" + commit) : ladowanie("Wczytuję różnice…", "historia-zasobow|ladowanie|" + commit);
-  return [h("pre", { klasa: "config-historia-zasobow-roznice", tabindex: "0", "aria-label": "Różnice zmiany " + commit, klucz: "historia-zasobow|roznice|" + commit }, wpis.dane.roznice || ""),
-    wpis.dane.przyciete ? h("p", { klasa: "przyciszone" }, "Różnice zostały przycięte do 64 KB.") : null];
+  const pliki = rozbierzRozniceZunifikowane(wpis.dane.roznice);
+  return [h("div", { klasa: "config-historia-zasobow-roznice", klucz: "historia-zasobow|roznice|" + commit },
+    pliki.length ? pliki.map((p) => h("div", { klucz: "historia-zasobow|plik|" + commit + "|" + p.plik },
+      h("p", { klasa: "mono config-historia-zasobow-plik" }, p.plik),
+      widokRoznic({ klucz: "historia-zasobow-" + commit + "-" + p.plik, etykieta: "Różnice w pliku " + p.plik, wiersze: p.wiersze })))
+      : pustyKomunikat("Zatwierdzenie nie ma różnic tekstowych do pokazania.", "info")),
+  uwagaOPrzycieciu(wpis.dane.przyciete, "historia-zasobow|przyciete|" + commit)];
 }
 
 function wiersz(z, serwerZapisu) {

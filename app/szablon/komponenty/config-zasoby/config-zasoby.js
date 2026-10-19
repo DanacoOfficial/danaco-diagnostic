@@ -11,16 +11,16 @@ import { trescPublikacji } from "../config-publikacja/config-publikacja.js";
 import { trescZmiennychDanaco } from "../config-zmienne-danaco/config-zmienne-danaco.js";
 import { komunikat } from "../komunikat/komunikat.js";
 
-/* ---------- Karta „Instrukcje i polityka”: powłoka z podkartami edytorów treści instrukcji, narzędzi MCP, polityki serwera, podagentów w tle, nowych miejsc, historii i wysyłania zmian ---------- */
+/* ---------- Karta „Instrukcje i polityka”: powłoka z podkartami edytorów treści instrukcji, narzędzi Danaco, polityki serwera, podagentów w tle, nowych miejsc, historii i wysyłania zmian ---------- */
 const PODKARTY = [
   { id: "instrukcja", tekst: "Instrukcje", opis: "Treść instrukcji miejsca, dopisek właściciela i bloki wspólne.", tresc: trescInstrukcji },
-  { id: "mcp", tekst: "Narzędzia MCP", opis: "Serwery MCP, ich narzędzia i programy dostępne w sesji miejsca.", tresc: trescMcp },
-  { id: "polityka", tekst: "Polityka serwera", opis: "Zmienne, język i hooki polityki zarządzanej serwera.", tresc: trescPolityki },
-  { id: "podagenci", tekst: "Podagenci w tle", opis: "Modele i limity podagentów uruchamianych w tle przez serwer MCP danaco-agents.", tresc: trescPodagentow },
-  { id: "zmienne-danaco", tekst: "Zmienne Danaco", opis: "Zmienne DANACO_CODE_CLI_* programów Code CLI, proxy kont modelu i przestrzeni sesji oraz zamrożenie wersji.", tresc: trescZmiennychDanaco },
+  { id: "mcp", tekst: "Narzędzia Danaco", opis: "Narzędzia Danaco (serwery MCP) i programy dostępne w sesji miejsca.", tresc: trescMcp },
+  { id: "polityka", tekst: "Polityka serwera", opis: "Ustawienia środowiska, język, wykluczenia i hooki polityki serwera (hooki to programy, które Code CLI uruchamia przy zdarzeniach).", tresc: trescPolityki },
+  { id: "podagenci", tekst: "Podagenci w tle", opis: "Modele i limity podagentów uruchamianych w tle przez usługę podagentów (danaco-agents).", tresc: trescPodagentow },
+  { id: "zmienne-danaco", tekst: "Zmienne Danaco", opis: "Zmienne Danaco (DANACO_CODE_CLI_*): ustawienia Code CLI, usługi kont modelu i przestrzeni sesji oraz zamrożenie wersji.", tresc: trescZmiennychDanaco },
   { id: "nowe", tekst: "Nowe miejsce", opis: "Założenie miejsca Code CLI z szablonu.", tresc: trescNowegoMiejsca },
   { id: "historia", tekst: "Historia", opis: "Zmiany instrukcji, narzędzi, polityki i nowych miejsc z cofaniem.", tresc: trescHistoriiZasobow },
-  { id: "publikacja", tekst: "Wysyłanie na drugi serwer", opis: "Czy zmiany z panelu mogą dotrzeć na drugi serwer.", tresc: trescPublikacji },
+  { id: "publikacja", tekst: "Wysyłanie na inny serwer", opis: "Czy zmiany z panelu mogą dotrzeć na GitHub i na inny serwer Danaco.", tresc: trescPublikacji },
 ];
 
 const stanZasobow = { podkarta: "instrukcja" };

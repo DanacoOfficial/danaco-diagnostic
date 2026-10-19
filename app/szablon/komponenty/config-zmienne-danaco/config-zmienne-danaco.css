@@ -8,6 +8,7 @@
   .config-zmienne-danaco-wartosc select { min-width: 12rem; }
   .config-zmienne-danaco-blad { color: var(--tekst-silny); font-weight: 600; }
   .config-zmienne-danaco-filtr { max-width: 24rem; }
+  .config-zmienne-danaco-lista { display: grid; gap: 8px; margin: 0; padding-left: 1.2rem; list-style: disc; overflow-wrap: anywhere; }
   .config-zmienne-danaco-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
   .config-zmienne-danaco-zmiany { margin: 0; color: var(--tekst-silny); font-weight: 600; }
   @media (max-width: 760px) {

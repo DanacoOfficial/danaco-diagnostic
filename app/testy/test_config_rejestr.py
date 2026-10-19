@@ -6,7 +6,7 @@ import json
 from danaco_diagnostic import config_rejestr as cr
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
-from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
+from .pomoce_config import KONTO_WLASCICIELA, MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium, zloz_stan
 
 
 class PodstawaRejestru(PrzypadekZKatalogiem):
@@ -40,6 +40,18 @@ class TestWczytania(PodstawaRejestru):
     def test_tresc_sekcji_pomija_szkielet(self) -> None:
         self.assertEqual(cr.tresc_sekcji("# Tytuł\n\n> opis\n\nTreść\n> cytat\nDruga\n"), "Treść\nDruga")
 
+    def test_projekt_z_przedrostkiem_danaco_w_nowym_ukladzie(self) -> None:
+        """A05-01: miejsce z `danaco-official-config/` ma w rejestrze identyfikator `danaco-official/<miejsce>` i ten sam identyfikator w liście miejsc nowego układu."""
+        from danaco_diagnostic import config_zakres
+
+        zapisz_json(self.korzen / "danaco-code-cli-config" / "danaco-official-config" / "admin-aplikacja" / "profile.json", {"nazwa": "Sesja z aplikacji", "konto": KONTO_WLASCICIELA})
+        rejestr = cr.wczytaj_rejestr(self.u)
+        self.assertIn("danaco-official/admin-aplikacja", rejestr.miejsca)
+        self.assertNotIn("official/admin-aplikacja", rejestr.miejsca)
+        wpis = rejestr.miejsca["danaco-official/admin-aplikacja"]
+        self.assertEqual((wpis["projekt"], wpis["miejsce"], wpis["uklad"]), ("danaco-official", "admin-aplikacja", "nowy"))
+        self.assertEqual(list(config_zakres.miejsca_nowego_ukladu(self.u)), ["danaco-official/admin-aplikacja"])
+
     def test_katalogi_o_niepoprawnej_nazwie_sa_pomijane(self) -> None:
         zle = self.korzen / "danaco-code-cli-config" / "danaco-Zly" / "miejsce" / "profile.json"
         zapisz_json(zle, self.pola)
@@ -49,7 +61,7 @@ class TestWczytania(PodstawaRejestru):
 class TestWyjatkow(PodstawaRejestru):
     def test_wyjatki_z_pliku_i_z_pola_miejsca(self) -> None:
         zapisz_json(self.korzen / "danaco-code-cli-config" / "wyjatki.json", [
-            {"nazwa": "Nexus 2.0", "rodzaj": "silnik", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/x/danaco-nexus-2.0/*"]},
+            {"nazwa": "Nexus 2.0", "rodzaj": "program", "powod": "Agent SDK", "zatwierdzono": "2026-10-09", "sciezki": ["/x/danaco-nexus-2.0/*"]},
             {"nazwa": "wadliwy"},
             "tekst",
         ])

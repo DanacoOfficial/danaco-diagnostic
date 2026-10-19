@@ -3,10 +3,12 @@ przez otwarty katalog miejsca i nowym zatwierdzeniem, a odmawia dla `profile.jso
 funkcji zmian pozycji Code CLI (`config_zmiany.zastosuj_code_cli`) i katalogu Code CLI, a składanie robi mock `danaco-code-cli` z `test_config_code_cli_zapis`."""
 
 import json
+import subprocess
 from typing import Any
 
 from danaco_diagnostic import config_akcje, config_historia, config_nakladka, config_zapis as zapis
 from danaco_diagnostic.config_git import PLIKI_USUWANE_PRZY_COFNIECIU
+from danaco_diagnostic.domeny.konfiguracja_code_cli import historia_git
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
@@ -203,6 +205,26 @@ class TestNakladkiZUsunietymPlikiem(PodstawaCofniecia):
         self.assertIn("polecenie.json", zlozone)
 
 
+class TestCofnieciaWewnatrzObcegoRepozytorium(PodstawaCofniecia):
+    """A05-03: katalog danych usługi (a w nim kopia robocza cofnięcia) może leżeć w drzewie innego repozytorium gita; `git apply -R` ma wtedy
+    działać w kopii, a nie w tamtym repozytorium, i cofnięcie ma naprawdę przywrócić plik."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        wyjscie = self.katalog / "wyjscie"
+        wyjscie.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "init", "--quiet", str(wyjscie)], check=True)
+
+    def test_cofniecie_przywraca_plik_gdy_kopia_lezy_w_obcym_repozytorium(self) -> None:
+        przed = self.s.plik("narzedzia.json")
+        commit = self.zapisz({"code-cli:narzedzie:Grep": True})
+        self.assertNotEqual(self.s.plik("narzedzia.json"), przed)
+        zapis.cofnij(self.s.k, self.s.u, {"commit": commit})
+        self.assertEqual(self.s.plik("narzedzia.json"), przed)
+        self.assertEqual(git(self.s.korzen, "status", "--porcelain"), "")
+        self.assertTrue(self.zmiana_w_historii(commit)["cofniete"])
+
+
 class TestRozpoznaniaCofnieciaGita(PrzypadekZKatalogiem):
     """Zatwierdzenie z `git revert` (cofnięcie nieudanej próby zapisu) jest w historii cofnięciem, a cofnięta zmiana nie jest już „do cofnięcia”."""
 
@@ -210,10 +232,10 @@ class TestRozpoznaniaCofnieciaGita(PrzypadekZKatalogiem):
         cofnieta = "b" * 40
         pola = ["a" * 40, "2026-10-11T10:00:00+00:00", "Danaco Config", 'Revert "Danaco Config: x"', f'Revert "Danaco Config: x"\n\nThis reverts commit {cofnieta}.\n',
                 "danaco-code-cli-config/danaco-lex-config/asystent/profile.json\n"]
-        rekord = config_historia._rekord(config_historia.ROZDZIELNIK_POLA.join(pola))
+        rekord = config_historia._rekord(historia_git.ROZDZIELNIK_POLA.join(pola))
         self.assertEqual(rekord["cofnieto_commit"], cofnieta)
         self.assertEqual(config_historia._mozna_cofnac({**rekord, "cofniete": False, "utworzone": []})[0], False)
 
     def test_autor_agenta_z_podpisem_danaco_code_cli(self) -> None:
-        self.assertEqual(config_historia.autor_zmiany("Zmiana\n\nCo-Authored-By: Danaco Code CLI <support@danaco-group.pl>\n"), "agent")
-        self.assertEqual(config_historia.autor_zmiany("Zmiana ręczna"), "poza-panelem")
+        self.assertEqual(historia_git.autor_zmiany("Zmiana\n\nCo-Authored-By: Danaco Code CLI <support@danaco-group.pl>\n"), "agent")
+        self.assertEqual(historia_git.autor_zmiany("Zmiana ręczna"), "poza-panelem")

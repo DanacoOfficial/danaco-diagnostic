@@ -1,7 +1,7 @@
 // Scenariusze zakładki Danaco Config w prawdziwej przeglądarce na serwerze próbnym API: uruchomienia (wychwytywanie, filtry, grupy spoza rejestru), alarmy i kod,
 // raport miejsc, wersje Code CLI (powrót do poprzedniej w oknie z przyciskiem, przypięcie), strona miejsca ze zgodnością, historia zmian z cofnięciem,
 // zmiana konfiguracji (formularz, kontrola pól, podgląd, zapis z potwierdzeniem i wdrożenie na drugim serwerze), stany błędu i pusty, telefon i axe-core.
-// Odpowiedzi API pochodzą z pliku danaco-config.json zapisanego z prawdziwego kodu zaplecza (testy/dane_config.py).
+// Odpowiedzi API pochodzą z pliku danaco-config.json zapisanego z prawdziwego kodu zaplecza (testy/pomoce/dane_config.py).
 // Uruchomienie: node danaco-config.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -23,6 +23,8 @@ const { opcjaFiltra } = require("./pomoce-filtrow.cjs");
 const filtr = (strona, grupa, wzorzec) => opcjaFiltra(strona, wzorzec, grupa);
 const okno = (strona) => strona.locator("#okno-akcji");
 const blokK = (strona, klucz) => strona.locator(`section[data-klucz="blok|${klucz}"]`);
+// Słowo zakazane nr 1 (P1 §2.1) składamy z części, żeby kontrola słów zakazanych (P1 §6.2 pkt 4) nie trafiała w sam test, który go szuka.
+const SLOWO_ZAKAZANE_NR_1 = new RegExp(["s", "ilnik"].join(""), "i");
 
 async function otworzOknoAkcji(strona, przycisk) {
   await przycisk.click();
@@ -43,7 +45,8 @@ async function scenariuszUruchomien(przegladarka) {
   const widok = await tekst(strona.locator("#widok"));
   wynik("uruchomienia: tytuł strony i nagłówek", (await strona.title()).includes("Danaco Config") && (await strona.locator("h1").innerText()) === "Danaco Config");
   const karty = await strona.locator(".zakladka-config-karta").allInnerTexts();
-  wynik("uruchomienia: osiem zakładek, bieżąca to Uruchomienia", karty.length === 8 && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
+  const { KARTY_CONFIG } = await import("file://" + path.join(__dirname, "..", "..", "szablon", "wspolne", "config-model.js"));
+  wynik("uruchomienia: tyle zakładek, ile kart w modelu, bieżąca to Uruchomienia", karty.length === KARTY_CONFIG.length && /^Uruchomienia/.test(karty[0]) && (await strona.locator('.zakladka-config-karta[aria-current="page"]').innerText()) === "Uruchomienia", JSON.stringify(karty));
   wynik("uruchomienia: licznik alarmów na zakładce", (await tekst(strona.locator(".zakladka-config-karta", { hasText: "Alarmy" }))).includes(String(DANE.raport.naruszenia.length)));
   const p = DANE.raport.podsumowanie;
   const statystyki = await tekst(strona.locator(".statystyki"));
@@ -63,7 +66,7 @@ async function scenariuszUruchomien(przegladarka) {
   await filtr(strona, "Serwer", /^danaco-server/).click();
   const naDrugim = await wiersze(strona, "tabela-config-uruchomienia").allInnerTexts();
   wynik("filtr: serwer danaco-server", naDrugim.length === 3 && naDrugim.every((w) => /danaco-server/.test(w)), naDrugim.join(" | ").slice(0, 200));
-  await filtr(strona, "Serwer", /^Oba serwery/).click();
+  await filtr(strona, "Serwer", /^(Oba|Wszystkie) serwery/).click(); // etykieta zmienia się na „Wszystkie serwery” razem z tekstami uruchomień (W08)
   await strona.locator(".pole-szukaj").fill("opus");
   wynik("szukanie po modelu", (await wiersze(strona, "tabela-config-uruchomienia").count()) === 3);
   await strona.locator(".pole-szukaj").fill("takiego-nie-ma");
@@ -71,7 +74,7 @@ async function scenariuszUruchomien(przegladarka) {
   await strona.locator("#tabela-config-uruchomienia button", { hasText: "Wyczyść filtr" }).click();
   wynik("czyszczenie filtra przywraca listę", (await wiersze(strona, "tabela-config-uruchomienia").count()) === p.miejsc);
   wynik("poza rejestrem: dwie rozwijane pozycje", (await strona.locator("details.rozwijany-blok", { hasText: "Poza rejestrem" }).count()) === 2);
-  await strona.locator("details.rozwijany-blok > summary", { hasText: "admin · danaco-nexus" }).click();
+  await strona.locator("details.rozwijany-blok > summary", { hasText: "danaco-diagnostic-agent · danaco-nexus" }).click();
   const szczegoly = await tekst(strona.locator("details.rozwijany-blok[open]").first());
   wynik("poza rejestrem: szczegóły ostatniego uruchomienia z poleceniem i powodami", /Polecenie/.test(szczegoly) && /Numer procesu/.test(szczegoly) && /Aplikacja lub usługa/.test(szczegoly), szczegoly.slice(0, 300));
   await pauza(6500);
@@ -164,7 +167,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   await strona.locator(`#tabela-config-konfiguracja a[href="${adresMiejsca(ID, true)}"]`).click();
   await strona.locator("#config-edycja-model").waitFor({ timeout: 15000 });
   wynik("formularz: pola z wartościami z miejsca", (await strona.locator("#config-edycja-model").inputValue()) === "claude-opus-5-5" && (await strona.locator("#config-edycja-limity-kroki").inputValue()) === "40");
-  wynik("formularz: lista modeli z katalogu opcji", (await strona.locator("#config-edycja-model option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-opus-4-8,claude-sonnet-5-5,claude-haiku-5-5");
+  wynik("formularz: lista modeli z katalogu opcji", (await strona.locator("#config-edycja-model option").allInnerTexts()).join(",") === "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5");
   // Pole tekstowe wolne tylko jedno (nazwa miejsca); pozostałe pola tekstowe to „dodaj wpis” list (część zmienna, klasa config-edycja-nowy-wpis), więc liczymy wyłącznie pola spoza tej klasy.
   wynik("formularz: pola techniczne bez swobodnego tekstu (tylko nazwa i część zmienna)", (await strona.locator("input[type=text]:not(.config-edycja-nowy-wpis)").count()) === 1 && (await strona.locator("textarea").count()) >= 5);
   wynik("formularz: pola tylko do odczytu opisane z powodem", /12 pól|pól/.test(await tekst(blokK(strona, "config-edycja-tylko-odczyt"))));
@@ -183,7 +186,7 @@ async function scenariuszKonfiguracji(przegladarka) {
   const podglad = await tekst(strona.locator("#tabela-config-podglad-pola"));
   wynik("podgląd: zmiany pól z wartością przed i po", /Model/.test(podglad) && /claude-opus-5-5/.test(podglad) && /claude-sonnet-5-5/.test(podglad) && /bypassPermissions/.test(podglad) && /plan/.test(podglad), podglad);
   const blokPodgladu = await tekst(blokK(strona, "config-edycja-podglad"));
-  wynik("podgląd: ryzyko średnie z powodem i różnice złożonych plików", /Ryzyko: srednie/.test(blokPodgladu) && /ustawienia\.json/.test(blokPodgladu) && /Treść: Styl/.test(blokPodgladu), blokPodgladu.slice(0, 400));
+  wynik("podgląd: ryzyko średnie z powodem i różnice złożonych plików", /Ryzyko: średnie/.test(blokPodgladu) && /ustawienia\.json/.test(blokPodgladu) && /Treść: Styl/.test(blokPodgladu), blokPodgladu.slice(0, 400));
   wynik("podgląd: różnice w złożonych plikach na zielono i czerwono", (await strona.locator(".roznice-wiersz-dodany").count()) >= 1 && (await strona.locator(".roznice-wiersz-usuniety").count()) >= 1);
   const l1 = await licznik();
   const poslany = l1.config.podglady[l1.config.podglady.length - 1];
@@ -195,7 +198,8 @@ async function scenariuszKonfiguracji(przegladarka) {
   wynik("okno zapisu: miejsce, autor i zmiany z wartościami", /diagnostic\/asystent/.test(oknoZapisu) && /Autor zmiany/.test(oknoZapisu) && /claude-opus-5-5 → claude-sonnet-5-5/.test(oknoZapisu) && /Treść: Styl/.test(oknoZapisu), oknoZapisu.slice(0, 400));
   await wykonajWOknie(strona);
   const sukces = await tekst(okno(strona));
-  wynik("okno zapisu: wynik z zatwierdzeniem, złożeniem i wypchnięciem", /Zapisano zmianę konfiguracji miejsca diagnostic\/asystent/.test(sukces) && /Zatwierdzenie/.test(sukces) && /Wypchnięto do repozytorium\s+tak/.test(sukces), sukces.slice(0, 500));
+  // Etykieta „Wysłano do repozytorium” należy do okna potwierdzenia (pakiet W04); do jego scalenia obowiązuje jeszcze dawna „Wypchnięto do repozytorium”.
+  wynik("okno zapisu: wynik z zatwierdzeniem, złożeniem i wysłaniem", /Zapisano zmianę konfiguracji miejsca diagnostic\/asystent/.test(sukces) && /Zatwierdzenie/.test(sukces) && /(Wysłano|Wypchnięto) do repozytorium\s+tak/.test(sukces), sukces.slice(0, 500));
   wynik("okno zapisu: następny krok to wdrożenie na drugim serwerze", (await okno(strona).locator(".okno-naprawy-nastepne button", { hasText: "Wdróż na danaco-server" }).count()) === 1);
   await okno(strona).locator(".okno-naprawy-nastepne button", { hasText: "Wdróż na danaco-server" }).click();
   await strona.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
@@ -257,7 +261,7 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   wynik("miejsce: powód niezgodności modelu", /claude-sonnet-5-5/.test(powodModelu) && /claude-haiku-5-5/.test(powodModelu), powodModelu);
   wynik("miejsce: nagłówek z nazwą, okruszki i przycisk zmiany", (await strona.locator("h1").innerText()) === "Asystent klienta e-kancelarii" && (await strona.locator(`a[href="${adresMiejsca(KANCELARIA, true)}"]`).count()) >= 1);
   const pola = await tekst(blokK(strona, "config-miejsce-pola"));
-  wynik("miejsce: pola z etykietami z katalogu opcji", /Model\s+claude-haiku-5-5/.test(pola) && /Konto systemowe\s+agent/.test(pola), pola.slice(0, 200));
+  wynik("miejsce: pola z etykietami z katalogu opcji", /Model\s+claude-haiku-5-5/.test(pola) && /Konto systemowe\s+danaco-agent/.test(pola), pola.slice(0, 200));
   wynik("miejsce: sekcje treści z liczbą znaków", /Instrukcja.*Wypełniona, 39 znaków/.test(await tekst(blokK(strona, "config-miejsce-tresc"))));
   await dostepnosc(strona, "miejsce 1366 px");
   await zrzut(strona, "danaco-config-miejsce");
@@ -286,10 +290,10 @@ async function scenariuszMiejscaIHistorii(przegladarka) {
   wynik("historia: zatwierdzenie spoza panelu bez cofania", await h.locator(".config-zmiany-pozycja").nth(2).locator("button", { hasText: "Cofnij" }).evaluate((b) => b.getAttribute("aria-disabled") === "true"));
   await h.locator(".config-zmiany-pozycja").nth(2).locator("button", { hasText: "Cofnij" }).click({ force: true });
   wynik("historia: powód blokady cofnięcia pokazany użytkownikowi", /więcej niż jednego miejsca/.test(await tekst(h.locator("#powiadomienia"))), await tekst(h.locator("#powiadomienia")));
-  await h.locator("button", { hasText: "Wypchnij zmiany" }).click();
+  await h.locator("button", { hasText: "Wyślij zmiany do GitHuba" }).click();
   await h.locator("#okno-akcji[open] #okno-wykonaj").waitFor({ timeout: 10000 });
   await wykonajWOknie(h);
-  wynik("historia: wypchnięcie zaległych zatwierdzeń przez okno potwierdzenia", /Wypchnięto konfigurację do repozytorium zdalnego/.test(await tekst(okno(h))));
+  wynik("historia: wysłanie zaległych zatwierdzeń do GitHuba przez okno potwierdzenia", /Wysłano konfigurację do GitHuba/.test(await tekst(okno(h))));
   await h.locator("#okno-zamknij-koncowe").click();
   await dostepnosc(h, "historia zmian 1366 px");
   await zrzut(h, "danaco-config-historia");
@@ -374,7 +378,7 @@ const POLITYKA_PROBNA = [
 const HOOKI_ZAINSTALOWANE = {
   ok: true, serwer: "danaco-server", zdarzenia: ZDARZENIA_HOOKOW,
   serwery: {
-    "danaco-server": { polityka: POLITYKA_PROBNA, blad_polityki: null, miejsca: [{ id: "official/admin-terminal", z_polityki: true, pomijane: ["danaco-language-hook"], hooki: [
+    "danaco-server": { polityka: POLITYKA_PROBNA, blad_polityki: null, miejsca: [{ id: "danaco-official/admin-terminal", z_polityki: true, pomijane: ["danaco-language-hook"], hooki: [
       { ...POLITYKA_PROBNA[0] }, { ...POLITYKA_PROBNA[1], pominiety: "pelny" },
       hookProbny("CwdChanged", "", "/usr/local/sbin/danaco-directory-hook", 5, "miejsce", "Katalog roboczy: pilnuje zmiany katalogu sesji.")] }] },
     "danaco-nexus": { polityka: [POLITYKA_PROBNA[0]], blad_polityki: null, miejsca: [] },
@@ -406,10 +410,11 @@ async function scenariuszHookow(przegladarka) {
   await strona.getByText("Zainstalowane hooki").first().waitFor({ timeout: 20000 });
   await strona.getByText("Nie ma jeszcze własnych reguł").waitFor({ timeout: 20000 });
   const widok = await tekst(strona.locator("#widok"));
+  wynik("hooki: teksty widoku bez słowa zakazanego nr 1 (nazwy własne Code CLI są poza widokiem)", !SLOWO_ZAKAZANE_NR_1.test(widok), (widok.match(new RegExp(".{0,40}" + SLOWO_ZAKAZANE_NR_1.source + ".{0,40}", "i")) || [""])[0]);
   wynik("hooki: polityka serwera z poleceniem, limitem i opisem po polsku",
     /danaco-guard-hook narzedzie/.test(widok) && /15 s/.test(widok) && /Straż serwera/.test(widok) && /Przed narzędziem/.test(widok), widok.slice(0, 400));
   wynik("hooki: wywołania z 24 h z blokadami i błędami", /Wywołania w 24 h/.test(widok) && /40/.test(widok) && /18 ms/.test(widok));
-  await strona.locator("select").filter({ hasText: "official/admin-terminal" }).selectOption("official/admin-terminal");
+  await strona.locator("select").filter({ hasText: "danaco-official/admin-terminal" }).selectOption("danaco-official/admin-terminal");
   await pauza(300);
   const miejsce = await tekst(strona.locator("#widok"));
   wynik("hooki: miejsce pokazuje hook pominięty i hook dodatkowy miejsca", /Pominięty/i.test(miejsce) && /danaco-directory-hook/.test(miejsce) && /Zmień w edytorze miejsca/i.test(miejsce), miejsce.slice(0, 1500));
@@ -418,7 +423,7 @@ async function scenariuszHookow(przegladarka) {
   wynik("hooki: drugi serwer z komunikatem o niedostępnych wywołaniach", /Serwer nie odpowiada/.test(await tekst(strona.locator("#widok"))));
   wynik("hooki: stan pusty własnych reguł z „Dodaj regułę” i szablonami", await strona.getByRole("button", { name: "Dodaj regułę" }).count() === 1 && await strona.locator(".config-hooks-szablon-przycisk").count() >= 5);
   await zrzut(strona, "hooki-zainstalowane");
-  await strona.locator(".config-hooks-szablon-przycisk", { hasText: "Wymuszony push w git" }).click();
+  await strona.locator(".config-hooks-szablon-przycisk", { hasText: /Wymuszon(y push|e wysłanie zmian) w git/ }).click(); // druga nazwa po scaleniu tekstów hooków (W08)
   await pauza(400);
   const formularz = await tekst(strona.locator("#widok"));
   wynik("hooki: szablon wypełnia formularz w trybie „Tylko dziennik” z niezapisanymi zmianami",
@@ -429,7 +434,7 @@ async function scenariuszHookow(przegladarka) {
     { commit: "a1b2c3d", pelny: "a1b2c3d".padEnd(40, "0"), temat: "Panel: reguły hooków — git-push-force", czas: "2026-10-14T18:00:00Z", autor: "wlasciciel", zakres: "hook-rules/hooki", pliki: ["danaco-server-config/hooks/work-mode/hook-rules.json"], mozna_cofnac: true },
     { commit: "b2c3d4e", pelny: "b2c3d4e".padEnd(40, "0"), temat: "Panel: narzędzia MCP — danaco-lex/agent", czas: "2026-10-14T17:00:00Z", autor: "wlasciciel", zakres: "mcp/danaco-lex/agent", pliki: ["danaco-mcp-config/serwery.tsv"], mozna_cofnac: true },
   ] }) }));
-  await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "--- a/hook-rules.json\n+++ b/hook-rules.json\n+  \"id\": \"git-push-force\"\n", przyciete: false }) }));
+  await kontekst.route(/\/api\/danaco-config\/zmiana-zasobu(\?|$)/, (t) => t.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, roznice: "diff --git a/hook-rules.json b/hook-rules.json\n--- a/hook-rules.json\n+++ b/hook-rules.json\n@@ -1,2 +1,3 @@\n {\n+  \"id\": \"git-push-force\",\n   \"reguly\": []\n", przyciete: true }) }));
   await strona.getByRole("button", { name: "Historia i cofanie" }).click();
   await strona.getByText("Panel: reguły hooków — git-push-force").waitFor({ timeout: 15000 });
   const historia = await tekst(strona.locator("#widok"));
@@ -437,7 +442,9 @@ async function scenariuszHookow(przegladarka) {
     && !/narzędzia MCP — danaco-lex/.test(historia), historia.slice(0, 400));
   await strona.getByRole("button", { name: "Pokaż różnice" }).first().click();
   await strona.locator(".config-historia-zasobow-roznice").waitFor({ timeout: 8000 });
-  wynik("hooki: historia pokazuje różnice zapisu i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator(".config-historia-zasobow-roznice"))) && (await strona.getByRole("button", { name: "Cofnij…" }).count()) === 1);
+  wynik("hooki: historia pokazuje różnice zapisu w widoku różnic i przycisk cofnięcia", /git-push-force/.test(await tekst(strona.locator(".config-historia-zasobow-roznice"))) && (await strona.locator(".config-historia-zasobow-roznice table").count()) >= 1
+    && (await strona.getByRole("button", { name: "Cofnij…" }).count()) === 1);
+  wynik("hooki: różnice przycięte do 64 KB mają jedną uwagę", (await strona.getByText("Różnice przycięto do 64 KB.").count()) === 1);
   await strona.getByRole("button", { name: /^Wszystkie \(2\)/ }).click();
   wynik("historia: filtr „Wszystkie” pokazuje zmiany wszystkich rodzajów", /narzędzia MCP — danaco-lex/.test(await tekst(strona.locator("#widok"))));
   await dostepnosc(strona, "historia zmian z filtrem");

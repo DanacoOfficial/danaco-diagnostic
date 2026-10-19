@@ -7,7 +7,7 @@ import { blok } from "../blok/blok.js";
 import { blokPodgladuZasobu } from "../config-podglad-zasobu/config-podglad-zasobu.js";
 import { komunikat } from "../komunikat/komunikat.js";
 
-/* ---------- Okno „Podagenci w tle”: modele i limity podagentów (agenci.json), które serwer MCP danaco-agents czyta przy każdym uruchomieniu podagenta ---------- */
+/* ---------- Okno „Podagenci w tle”: modele i limity podagentów (agenci.json), które usługa podagentów (danaco-agents) czyta przy każdym uruchomieniu podagenta ---------- */
 const SCIEZKA = "/api/danaco-config/podagenci";
 const stanPodagentow = { baza: null, numer: 0, poczatek: null, biezace: null, autor: "wlasciciel", podglad: null, trwa: false, blad: null, wygasaO: 0 };
 
@@ -78,7 +78,7 @@ function blokLiczb(dane) {
       return h("div", { klasa: "pole", klucz: "podagenci|pole|" + klucz },
         h("label", { for: id }, dane.opisy[klucz] || klucz),
         h("input", { type: "number", id, min: String(min), max: String(max), step: "1", klucz: "podagenci|wartosc|" + klucz + "|" + stanPodagentow.numer, wartosc: String(b[klucz]),
-          oninput: (e) => { const t = e.target.value.trim(); const n = Number(t); b[klucz] = t !== "" && Number.isInteger(n) ? n : t; Object.assign(stanPodagentow, { podglad: null, blad: null }); } }),
+          oninput: (e) => { const t = e.target.value.trim(); const n = Number(t); b[klucz] = t !== "" && Number.isInteger(n) ? n : t; zmianaPodagentow(); } }),
         h("span", { klasa: "przyciszone k-maly" }, klucz + ": od " + min + " do " + max));
     })));
 }
@@ -98,7 +98,7 @@ function formularz(dane, serwerZapisu) {
   przygotuj(dane);
   const liczba = Object.keys(zmienione()).length;
   return [
-    komunikat("info", "Serwer MCP danaco-agents czyta te ustawienia przy każdym uruchomieniu podagenta: zapisana zmiana działa od razu na tym serwerze, a drugi serwer dostaje ją po publikacji.", null),
+    komunikat("info", "Usługa podagentów (danaco-agents) czyta te ustawienia przy każdym uruchomieniu podagenta: zapisana zmiana działa od razu na tym serwerze, a drugi serwer dostaje ją po publikacji.", null),
     blokModeli(dane), blokLiczb(dane), blokOdczytu(dane),
     blok({ klucz: "config-podagenci-dzialania", tytul: "Podgląd i zapis", klasaTytulu: "k-tytul-karty" },
       h("div", { klasa: "config-podagenci-przyciski", klucz: "podagenci|przyciski|" + stanPodagentow.numer },

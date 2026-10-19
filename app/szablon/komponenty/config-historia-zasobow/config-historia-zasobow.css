@@ -6,11 +6,8 @@
   .config-historia-zasobow-temat { color: var(--tekst-silny); font-weight: 600; }
   .config-historia-zasobow-pliki { margin: 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
   .config-historia-zasobow-przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .config-historia-zasobow-roznice {
-    max-height: 28rem; margin: 0; padding: 12px; overflow: auto; border: 1px solid var(--linia); border-radius: var(--promien-faktow); background: var(--powierzchnia);
-    color: var(--tekst-silny); font: 0.8125rem/1.55 var(--kroj-mono); white-space: pre-wrap; overflow-wrap: anywhere;
-  }
-  .config-historia-zasobow-roznice:focus-visible { outline: 2px solid var(--fokus); outline-offset: 2px; }
+  .config-historia-zasobow-roznice { display: grid; gap: 8px; min-width: 0; }
+  .config-historia-zasobow-plik { margin: 8px 0 4px; }
   @media (forced-colors: active) {
     .config-historia-zasobow-zmiana { border-color: CanvasText; }
   }

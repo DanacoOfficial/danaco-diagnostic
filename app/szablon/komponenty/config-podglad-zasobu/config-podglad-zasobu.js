@@ -2,7 +2,7 @@ import { h } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
 import { pokazWartosc } from "../../wspolne/config-model.js";
 import { plikiRoznicZlozonych } from "../../wspolne/roznice-model.js";
-import { ladowanie } from "../../wspolne/elementy-config.js";
+import { ladowanie, plakietkaRyzyka } from "../../wspolne/elementy-config.js";
 import { kontekstZapisuZasobu } from "../../wspolne/config-zasoby-akcje.js";
 import { blok } from "../blok/blok.js";
 import { komunikat } from "../komunikat/komunikat.js";
@@ -12,7 +12,6 @@ import { rozwijanyBlok } from "../rozwijany-blok/rozwijany-blok.js";
 import { widokRoznic } from "../roznice/roznice.js";
 
 /* ---------- Podgląd zmiany spoza katalogu miejsca: ryzyko, różnice, złożone pliki miejsc, instrukcja po złożeniu i przycisk zapisu z oknem potwierdzenia ---------- */
-const OCENY_RYZYKA_PODGLADU = { niskie: "ok", srednie: "uwaga", wysokie: "krytyczne" };
 
 function listaRoznic(podglad) {
   const roznice = tablica(podglad.roznice);
@@ -44,7 +43,7 @@ export function blokPodgladuZasobu(stan, opcje) {
   if (!podglad) return null;
   const wygaslo = stan.wygasaO && Date.now() > stan.wygasaO;
   return blok({ klucz: "config-podglad-zasobu-" + klucz, tytul: opcje.tytul || "Podgląd zmiany", klasaTytulu: "k-tytul-karty", podtytul: "Nic nie zostało jeszcze zapisane. Tak będzie po zapisie." },
-    h("div", { klasa: "config-podglad-zasobu-ryzyko", klucz: "podglad-zasobu|ryzyko|" + klucz }, plakietka(OCENY_RYZYKA_PODGLADU[podglad.ryzyko.poziom] || "uwaga", "Ryzyko: " + podglad.ryzyko.poziom, null), h("span", null, podglad.ryzyko.powod)),
+    h("div", { klasa: "config-podglad-zasobu-ryzyko", klucz: "podglad-zasobu|ryzyko|" + klucz }, plakietkaRyzyka({ poziom: podglad.ryzyko.poziom }, "podglad-zasobu|ryzyko-plakietka|" + klucz), h("span", null, podglad.ryzyko.powod)),
     listaRoznic(podglad),
     tablica(podglad.uwagi).length ? h("ul", { klasa: "config-podglad-zasobu-lista", klucz: "podglad-zasobu|uwagi|" + klucz }, podglad.uwagi.map((u, i) => h("li", { klucz: "uwaga|" + i }, u))) : null,
     podglad.wdrozenie_probne ? komunikat("info", "Wdrożenie próbne polityki przeszło: " + podglad.wdrozenie_probne, null) : null,
@@ -56,6 +55,7 @@ export function blokPodgladuZasobu(stan, opcje) {
       h("button", {
         type: "button", klasa: "przycisk okno-przycisk", disabled: wygaslo || !opcje.serwerZapisu ? true : null, klucz: "podglad-zasobu|zapisz|przycisk|" + klucz,
         opis: "Otwiera okno potwierdzenia zapisu. Zmiana zostanie zatwierdzona w historii konfiguracji i sprawdzona prawdziwym złożeniem miejsc.",
-        onclick: () => otworzOknoAkcji(kontekstZapisuZasobu(opcje.serwerZapisu, podglad, opcje.poSukcesie)),
+        // Podgląd czytamy w chwili kliknięcia: gdyby edytor go w międzyczasie unieważnił, nie zapiszemy propozycji, której już nie widać.
+        onclick: () => { if (stan.podglad) otworzOknoAkcji(kontekstZapisuZasobu(opcje.serwerZapisu, stan.podglad, opcje.poSukcesie)); },
       }, "Zapisz zmianę…")));
 }

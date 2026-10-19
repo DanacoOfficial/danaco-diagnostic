@@ -26,9 +26,9 @@ test("status zgodności: znane statusy mają poziom, nieznany spada do „nie oc
 });
 
 const MIEJSCA = [
-  { id: "a/b", projekt: "a", funkcja: "Beta", serwer: "danaco-nexus", konto: "admin", model: "claude-opus-5-5", zgodnosc: { status: "zgodne" }, binarka: {} },
-  { id: null, projekt: "inny", funkcja: "Obce", serwer: "danaco-server", konto: "agent", zgodnosc: { status: "poza-rejestrem" }, binarka: { rodzaj: "inna" } },
-  { id: "c/d", projekt: "c", funkcja: "Alfa", serwer: "danaco-server", konto: "agent", model: "claude-haiku-5-5", zgodnosc: { status: "niezgodne" }, binarka: {} },
+  { id: "a/b", projekt: "a", funkcja: "Beta", serwer: "danaco-nexus", konto: "danaco-official", model: "claude-opus-5-5", zgodnosc: { status: "zgodne" }, binarka: {} },
+  { id: null, projekt: "inny", funkcja: "Obce", serwer: "danaco-server", konto: "danaco-agent", zgodnosc: { status: "poza-rejestrem" }, binarka: { rodzaj: "inna" } },
+  { id: "c/d", projekt: "c", funkcja: "Alfa", serwer: "danaco-server", konto: "danaco-agent", model: "claude-haiku-5-5", zgodnosc: { status: "niezgodne" }, binarka: {} },
   { id: "e/f", projekt: "e", funkcja: "Zero", serwer: "danaco-nexus", zgodnosc: { status: "bez-uruchomien" }, binarka: {} },
 ];
 
@@ -36,8 +36,8 @@ test("liczby statusów i filtrowanie miejsc po statusie, serwerze i tekście", (
   assert.deepEqual(m.liczbyStatusow(MIEJSCA), { wszystkie: 4, zgodne: 1, "poza-rejestrem": 1, niezgodne: 1, "bez-uruchomien": 1 });
   assert.equal(m.filtrujMiejsca(MIEJSCA, { grupa: "niezgodne" }).length, 1);
   assert.equal(m.filtrujMiejsca(MIEJSCA, { serwer: "danaco-server" }).length, 2);
-  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "agent" }).length, 2, "filtr konta");
-  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "admin" })[0].id, "a/b");
+  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "danaco-agent" }).length, 2, "filtr konta");
+  assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "danaco-official" })[0].id, "a/b");
   assert.equal(m.filtrujMiejsca(MIEJSCA, { konto: "wszystkie" }).length, 4);
   assert.equal(m.filtrujMiejsca(MIEJSCA, { tekst: "  HAIKU " })[0].id, "c/d");
   assert.equal(m.filtrujMiejsca(MIEJSCA, { grupa: "wszystkie", serwer: "wszystkie", tekst: "" }).length, 4);
@@ -80,7 +80,7 @@ test("wersje: poziom oceny i wynik testu staging", () => {
 test("binarka wiersza: faktyczna z oceny, złożona z rejestru, przechwycona", () => {
   assert.deepEqual(m.binarkaWiersza({ zgodnosc: { binarka: { rodzaj: "code-cli", wersja: "2.1.296" } }, binarka: { etap: "produkcja" } }), { rodzaj: "Code CLI", wersja: "2.1.296", etap: "produkcja" });
   assert.deepEqual(m.binarkaWiersza({ zrodlo: "rejestr", zgodnosc: {}, binarka: { wersja_przypieta: "2.1.296", wersja_zlozona: "2.1.289", etap: "staging" } }), { rodzaj: "Code CLI", wersja: "2.1.289", etap: "staging" });
-  assert.deepEqual(m.binarkaWiersza({ zgodnosc: {}, binarka: { rodzaj: "inna", wersja: "1.0.0" } }), { rodzaj: "Inna binarka", wersja: "1.0.0", etap: null });
+  assert.deepEqual(m.binarkaWiersza({ zgodnosc: {}, binarka: { rodzaj: "inna", wersja: "1.0.0" } }), { rodzaj: "Inny program", wersja: "1.0.0", etap: null });
 });
 
 const KATALOG = {
@@ -181,6 +181,8 @@ test("wyświetlanie wartości: logiczne, listy, puste", () => {
   assert.equal(m.pokazWartosc([]), "(pusto)");
   assert.equal(m.pokazWartosc(null), "(brak)");
   assert.equal(m.pokazWartosc(""), "(pusto)");
+  assert.equal(m.pokazWartosc("a".repeat(100), 10), "aaaaaaaaa…", "skracanie do podanej liczby znaków z wielokropkiem");
+  assert.equal(m.pokazWartosc("krótko", 10), "krótko");
   assert.equal(m.pokazWartosc(30), "30");
 });
 

@@ -1,10 +1,16 @@
 """Trasy API zakładki Danaco Config: sesja, odczyty (raport, katalog, miejsce, historia, zmiana, wersje), podgląd zmiany i akcje przez okno potwierdzenia."""
 
+import ast
 import copy
 import json
+import unittest
+from pathlib import Path
 from typing import Any
 
+from danaco_diagnostic import serwer
 from danaco_diagnostic.config_usluga import DanacoConfigUslugi
+from danaco_diagnostic.domeny import konfiguracja_code_cli
+from danaco_diagnostic.domeny.konfiguracja_code_cli import akcje, serwis
 from danaco_diagnostic.odczyty_zarzadzania import OdczytySerwerow
 
 from .pomoce_config import MIEJSCE_ASYSTENT, git, zaufany_katalog_testu, wykonawca_lokalny, wywolania, zapisz_mock, zapisz_json, zbuduj_magazyn, zbuduj_repozytorium
@@ -88,7 +94,8 @@ class TestOdczytow(PodstawaApiConfig):
     def test_katalog(self) -> None:
         status, dane = self.get("/api/danaco-config/katalog")
         self.assertEqual(status, 200)
-        self.assertEqual([m["wartosc"] for m in dane["opcje"]["modele"]], ["claude-opus-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-haiku-5-5"])
+        # Modele z `opcje/modele.json` repozytorium próbnego (A05-10), nie z listy wpisanej w kod.
+        self.assertEqual([m["wartosc"] for m in dane["opcje"]["modele"]], ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"])
         self.assertIn("model", [p["pole"] for p in dane["pola"]])
         self.assertEqual(len(dane["sekcje"]), 5)
 
@@ -192,3 +199,36 @@ class TestZapisuPrzezAkcje(PodstawaApiConfig):
         status, dane = self.post("/api/akcje/wykonaj", {"token": opis["token"]})
         self.assertEqual((status, dane["kod"]), (500, "blad-wykonania"))
         self.assertIn("Publikacja jest wyłączona", dane["komunikat"])
+
+
+class TestKodowBledowDomeny(unittest.TestCase):
+    """`serwis.KODY_BLEDOW` to dokładnie kody `BladAkcji` użyte w modułach domeny (bez podpakietów uruchomień i hooków), z tymi samymi statusami co `serwer.STATUSY_BLEDOW`."""
+
+    def kody_ze_zrodel(self) -> set[str]:
+        korzen = Path(konfiguracja_code_cli.__file__).parent
+        pliki = [*korzen.glob("*.py"), *(korzen / "miejsca").glob("*.py"), *(korzen / "zasoby").glob("*.py")]
+        kody: set[str] = set()
+        for plik in pliki:
+            for wezel in ast.walk(ast.parse(plik.read_text(encoding="utf-8"))):
+                if isinstance(wezel, ast.Call) and getattr(wezel.func, "id", None) == "BladAkcji" and wezel.args and isinstance(wezel.args[0], ast.Constant):
+                    kody.add(wezel.args[0].value)
+        return kody
+
+    def test_kody_domeny_pokrywaja_sie_z_kodami_w_zrodlach(self) -> None:
+        self.assertEqual(set(serwis.KODY_BLEDOW), self.kody_ze_zrodel())
+
+    def test_statusy_sa_takie_jak_w_serwerze(self) -> None:
+        for kod, status in serwis.KODY_BLEDOW.items():
+            self.assertEqual(status, serwer.STATUSY_BLEDOW[kod], kod)
+
+    def test_stara_nazwa_klasy_serwisu_jest_aliasem(self) -> None:
+        self.assertIs(DanacoConfigUslugi, serwis.SerwisKonfiguracji)
+
+
+class TestOpisowAkcji(unittest.TestCase):
+    """Okno potwierdzenia ma opis dla każdej akcji domeny: tabela `OPISY_AKCJI`, a wdrożenie miejsca to opis domyślny."""
+
+    def test_kazda_akcja_ma_opis_a_wdrozenie_miejsca_jest_domyslne(self) -> None:
+        self.assertEqual(set(akcje.OPISY_AKCJI) | {akcje.WDROZ}, set(akcje.AKCJE))
+        self.assertNotIn(akcje.WDROZ, akcje.OPISY_AKCJI)
+

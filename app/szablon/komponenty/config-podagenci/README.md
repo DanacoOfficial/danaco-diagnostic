@@ -1,10 +1,10 @@
 # config-podagenci
 
 ## Cel
-Okno „Podagenci w tle” w zakładce Danaco Config: edycja konfiguracji podagentów w tle (`danaco-server-config/hooks/work-mode/agenci.json`), którą serwer MCP
-`danaco-agents` czyta przy każdym uruchomieniu podagenta: model domyślny i wymuszony dla każdego typu podagenta oraz limity i czasy w granicach podanych
-przez usługę. Konta, wzorce miejsc, lista modeli, polecenie Code CLI i katalog tokenów kont są pokazane tylko do odczytu. Zapis przechodzi podgląd i okno
-potwierdzenia; drugi serwer dostaje zmianę po publikacji.
+Okno „Podagenci w tle” w zakładce Danaco Config: edycja konfiguracji podagentów w tle (`danaco-server-config/hooks/work-mode/agenci.json`), którą usługa podagentów
+(`danaco-agents`) czyta przy każdym uruchomieniu podagenta: model domyślny i wymuszony dla każdego typu podagenta oraz limity i czasy w granicach podanych
+przez usługę. Konta, wzorce miejsc, lista modeli, polecenie Code CLI i katalog kluczy dostępu kont są pokazane tylko do odczytu. Zapis przechodzi podgląd i okno
+potwierdzenia; inny serwer Danaco dostaje zmianę po publikacji.
 
 ## Kto korzysta
 - Moduły importujące: `komponenty/config-zasoby`.
