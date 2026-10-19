@@ -21,6 +21,7 @@ from .. import harmonogram
 from ..dziennik import dziennik
 from ..kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
 from ..oczyszczanie import oczysc_tekst
+from ..poza_sandbox import POLECENIE_ODCZYTU_POZA_SANDBOXEM
 from ..uwierzytelnianie import BladAkcji
 
 CO_ILE_S = 600
@@ -46,7 +47,7 @@ ROZDZIELACZ_ZADANIA = " - "
 BLEDY_OGOLNE = ("Failed to perform backup", "Processing finished with errors")
 
 Wykonawca = Callable[[list[str], float], tuple[int, str]]
-POZA_SANDBOX = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec", "-E", "LC_ALL=C")
+POZA_SANDBOX = POLECENIE_ODCZYTU_POZA_SANDBOXEM
 
 
 class StanKopii:

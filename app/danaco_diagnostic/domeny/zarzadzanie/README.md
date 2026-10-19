@@ -3,14 +3,17 @@
 ## Cel
 Domena zarządzania serwerem (warstwa 4): zaplecze obszarów Konta, Zapora, Kontenery, Witryny, Dzienniki, Dyski, Procesy, Usługi, Zadania,
 Dostęp, Sesje Claude i Uwierzytelnienia — odczyty na żądanie (`/api/zarzadzanie/odczyt`, podpolecenie `zarzadzanie-odczyt`), akcje z oknem
-skutków (`przygotuj` → okno → `wykonaj`) oraz logika dostępu do serwera (klucze SSH, sshd, tunel, wzorzec). Moduły importują rdzeń i moduły
-wspólne nadal z korzenia pakietu (`from ... import kontekst`, etap 1 migracji), a siebie nawzajem jedną kropką (`from . import klucze_ssh`).
+skutków (`przygotuj` → okno → `wykonaj`) oraz logika dostępu do serwera (klucze SSH, sshd, tunel, wzorzec). Moduły akcji spełniają protokół `ModulAkcji`
+(`akcje/rejestr.py`): `AKCJE`, `waliduj_cel`, `przygotuj` zwracające `OpisAkcji` i `wykonaj`; obiekty instancji `Akcje` (dostęp, sąsiedzi, blokady) dostają przez
+`k.wspolpracownicy`, więc domena nie importuje warstwy wyżej. Moduły wydzielone w fali 2 importują rdzeń i moduły wspólne nowymi ścieżkami, starsze nadal z korzenia
+pakietu (`from ... import kontekst`, etap 1 migracji); siebie nawzajem — jedną kropką (`from . import klucze_ssh`).
 `KODY_BLEDOW` w `__init__.py` to kody `BladAkcji` tej domeny z wartościami HTTP; `__init__` nie importuje modułów domeny.
 
 ## Kto korzysta
-- `akcje_zarzadzania.py` (rejestr `MODULY` akcji), `odczyty_zarzadzania.py` (rejestr `ODCZYTY`), `akcje.py` (akcje dostępu, zadań, usług,
-  procesów i maszyn), `usluga.py` (`WynikiMaszyn`, `dyski_szczegoly.sprzatnij_okresowo`), `uslugi.py` (ocena akcji usług), `__main__.py`
-  (podpolecenie `code-cli-sessions-dry-run`) — przez aliasy zgodności w dawnych ścieżkach korzenia pakietu (usuwa je fala 3, W21).
+- `akcje/rejestr.py` (rejestr `REJESTR` modułów akcji, po nowych ścieżkach), `akcje/odczyty.py` (rejestr `ODCZYTY`), `akcje/wykonanie.py` (`Akcje`: kontekst akcji,
+  `procesy_akcje.porzadek_procesow`, `uslugi_akcje.wykonaj_na_jednostce` dla napraw połączeń), `usluga.py` (`WynikiMaszyn`, `dyski_szczegoly.sprzatnij_okresowo`),
+  `zbieracze/uslugi.py` (ocena akcji usług jest tam; zbieracz nie importuje tej domeny), `__main__.py` (podpolecenie `code-cli-sessions-dry-run`) — część przez aliasy
+  zgodności w dawnych ścieżkach korzenia pakietu (usuwa je fala 3, W21).
 - Testy `app/testy/test_*.py` tej domeny (wykaz w `app/testy/jednostkowe/domeny/zarzadzanie/README.md`) i pomoce `app/testy/pomoce/zarzadzanie.py`.
 
 ## Wykaz
@@ -29,8 +32,12 @@ wspólne nadal z korzenia pakietu (`from ... import kontekst`, etap 1 migracji),
 | `dziennik_systemowy.py` | przeglądarka dziennika `journalctl` z filtrami i stronicowaniem (warstwa 4) | administrator | tak |
 | `dyski_szczegoly.py` | montowania, pomiar katalogów, usuwanie katalogu do kosza (warstwa 4) | administrator | tak |
 | `procesy_lista.py` | pełna lista procesów na żądanie i odczyt `procesy-zywe` (warstwa 4) | administrator | tak |
-| `uslugi_akcje.py` | akcje na usługach systemd: stan, zależności, skutki, dziennik, wykonanie (dawne `zarzadzanie_uslugami.py`; warstwa 4) | administrator | tak |
-| `zadania_akcje.py` | akcje na zadaniach zaplanowanych: uruchom teraz, włącz, wyłącz (dawne `akcje_zadan.py`; warstwa 4) | administrator | tak |
+| `procesy_akcje.py` | akcje na procesach: `zakoncz-proces`, `zakoncz-pozostalosci`, `porzadek-procesow` (moduł akcji; warstwa 4) | administrator | tak |
+| `maszyny_akcje.py` | akcje na maszynach wirtualnych: `zatrzymaj-maszyne`, `uruchom-maszyne` (moduł akcji; warstwa 4) | administrator | tak |
+| `serwer_akcje.py` | akcje na całym serwerze: `zwolnij-pamiec-podreczna`, `restart-serwera` (moduł akcji; warstwa 4) | administrator | tak |
+| `dostep_akcje.py` | akcje na dostępie: `sprawdz-dostep`, wzorzec, przywracanie, tunel, klucze SSH (moduł akcji nad `dostep.py`; warstwa 4) | administrator | tak |
+| `uslugi_akcje.py` | akcje na usługach systemd: stan, zależności, skutki, dziennik, wykonanie z blokadą jednej akcji na jednostkę (moduł akcji; dawne `zarzadzanie_uslugami.py`; warstwa 4) | administrator | tak |
+| `zadania_akcje.py` | akcje na zadaniach zaplanowanych: uruchom teraz, włącz, wyłącz (moduł akcji; dawne `akcje_zadan.py`; warstwa 4) | administrator | tak |
 | `zadania_szczegoly.py` | historia przebiegów i dziennik zadania (przenosi W04; warstwa 4) | administrator | tak |
 | `klucze_ssh.py` | rozbiór i bezpieczny zapis plików `authorized_keys` (warstwa 4) | administrator | tak |
 | `dostep.py` | stan dostępu: klucze kont, sshd, tunel, sesje Claude; przywracanie całości (warstwa 4) | administrator | tak |
@@ -41,7 +48,7 @@ wspólne nadal z korzenia pakietu (`from ... import kontekst`, etap 1 migracji),
 | `sesje_code_cli_przebieg.py` | opis sesji z plików, metadane transkryptu, przebieg rozmowy stronami, maskowanie (warstwa 4) | administrator | tak |
 | `tokeny_github.py` | klucze dostępu i klucze SSH GitHuba z katalogu sekretów, sprawdzenie ważności, klucze hostów GitHuba (warstwa 4) | administrator | tak |
 
-Moduły akcji wydzielane z `akcje.py` w fali 2 (W13): `procesy_akcje.py`, `maszyny_akcje.py`, `serwer_akcje.py`, `dostep_akcje.py` (P0 C.2).
+Akcje połączeń (`testuj-polaczenia`, `napraw-polaczenia`) są w `domeny/serwery/polaczenia.py`, akcje aktualizacji systemu w `domeny/aktualizacje/akcje.py` (P0 C.2, C.6).
 
 ## Sprzątanie
 Katalog nie przyrasta sam. Moduły piszą tylko do katalogów stanu i danych usługi (`katalog_stanu`: plany zakończenia grup, `github-known-hosts`;

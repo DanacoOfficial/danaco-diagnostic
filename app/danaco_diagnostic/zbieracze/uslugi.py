@@ -1,4 +1,8 @@
-"""Usługi systemd: stan, od kiedy, główny proces, pamięć, restarty i to, czy stronie wolno je zrestartować."""
+"""Usługi systemd: stan, od kiedy, główny proces, pamięć, restarty i to, czy stronie wolno je zrestartować.
+
+Zbieracz zna też ocenę działań możliwych dla jednostki (`ocen_akcje`, `restart_dozwolony`) i nazwy tych działań: stan usługi niesie ich
+listę, więc ocena leży tu, a moduł akcji `domeny/zarzadzanie/uslugi_akcje.py` importuje ją stąd (zależność idzie od domeny do zbieracza,
+nigdy odwrotnie)."""
 
 import json
 import re
@@ -6,7 +10,7 @@ import time
 from fnmatch import fnmatchcase
 from typing import Any
 
-from .. import jednostki, krytyczne, opisy_uslug, zarzadzanie_uslugami
+from .. import jednostki, krytyczne, opisy_uslug
 from ..dziennik import dziennik
 from ..kontekst import BladPolecenia, BladZrodla, Kontekst, bezpiecznie, iso
 from ..ustawienia import Ustawienia
@@ -44,14 +48,75 @@ OPISY_WYNIKU = {
 }
 OPIS_WYNIKU_NIEZNANEGO = "program {rodzaj} zakończył pracę z błędem"
 
+RESTART = "restart-uslugi"
+ZATRZYMAJ = "zatrzymaj-usluge"
+URUCHOM = "uruchom-usluge"
+WLACZ = "wlacz-usluge-przy-starcie"
+WYLACZ = "wylacz-usluge-przy-starcie"
+AKCJE_USLUG = (RESTART, ZATRZYMAJ, URUCHOM, WLACZ, WYLACZ)
+STANY_DZIALAJACE = ("active", "reloading", "activating")
+STANY_ZATRZYMANE = ("inactive", "failed")
+POWODY_PLIKU_JEDNOSTKI = {
+    "static": "To usługa wbudowana, bez ustawienia uruchamiania przy starcie: uruchamia ją system albo inna usługa, więc nie da się jej włączyć ani wyłączyć.",
+    "indirect": "Ta usługa uruchamia się przez inną, powiązaną jednostkę i nie ma własnego ustawienia uruchamiania przy starcie.",
+    "generated": "Tę usługę utworzył system automatycznie, więc jej uruchamiania przy starcie nie da się zmienić.",
+    "transient": "To usługa tymczasowa, utworzona na chwilę. Zniknie sama, więc jej uruchamiania przy starcie nie da się zmienić.",
+    "alias": "To inna nazwa tej samej usługi. Uruchamianie przy starcie ustawia się przy jej głównej nazwie.",
+    "linked": "Plik tej usługi jest tylko dowiązaniem do pliku spoza systemu, więc jej uruchamiania przy starcie nie da się zmienić z tej strony.",
+    "linked-runtime": "Plik tej usługi jest tylko dowiązaniem do pliku spoza systemu, więc jej uruchamiania przy starcie nie da się zmienić z tej strony.",
+}
+POWOD_ZAMASKOWANEJ = (
+    "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. "
+    "Odblokowanie wymaga zmiany w systemie poza tą stroną."
+)
+ETYKIETY_STANU = {
+    "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
+    "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
+}
+
 
 def opis_wyniku(wynik: str | None, rodzaj_jednostki: str = "usługi") -> str:
     """Przyczyna zakończenia jednostki po polsku; `rodzaj_jednostki` w dopełniaczu („usługi”, „zadania”) wchodzi do opisu programu."""
     return OPISY_WYNIKU.get(wynik or "", OPIS_WYNIKU_NIEZNANEGO).format(rodzaj=rodzaj_jednostki)
 
 
+def nazwa_poprawna(jednostka: Any) -> bool:
+    return jednostki.nazwa_jednostki_poprawna(jednostka, "service")
+
+
+def szablon_bez_instancji(jednostka: str) -> bool:
+    return "@." in jednostka
+
+
+def ocen_akcje(w: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+    """Akcje możliwe dla jednostki o właściwościach `w` oraz powody, dla których systemd nie wykona akcji mającej sens dla jej stanu
+    (usługa zamaskowana, bez ustawienia uruchamiania przy starcie). Krytyczność usługi niczego tu nie odbiera: okno potwierdzenia opisuje skutki."""
+    jednostka = w.get("Id", "")
+    if not nazwa_poprawna(jednostka) or szablon_bez_instancji(jednostka):
+        return [], {}
+    akcje: list[str] = []
+    blokady: dict[str, str] = {}
+    ladowanie, plik, aktywny = w.get("LoadState", ""), w.get("UnitFileState", ""), w.get("ActiveState", "")
+    if ladowanie == "masked" or plik.startswith("masked"):
+        return [], {URUCHOM: POWOD_ZAMASKOWANEJ, WLACZ: POWOD_ZAMASKOWANEJ}
+    if ladowanie != "loaded":
+        return [], {}
+    if aktywny in STANY_DZIALAJACE:
+        akcje += [ZATRZYMAJ, RESTART]
+    elif aktywny in STANY_ZATRZYMANE:
+        akcje.append(URUCHOM)
+    if plik in ("enabled", "enabled-runtime"):
+        akcje.append(WYLACZ)
+    elif plik == "disabled":
+        akcje.append(WLACZ)
+    elif plik:
+        blokady[WLACZ] = POWODY_PLIKU_JEDNOSTKI.get(plik, "Uruchamiania tej usługi przy starcie nie da się zmienić z tej strony.")
+    return akcje, blokady
+
+
 def restart_dozwolony(jednostka: str) -> bool:
-    return zarzadzanie_uslugami.restart_dozwolony(jednostka)
+    # Restart zatrzymanej usługi ją uruchamia, więc dotyczy każdej poprawnej nazwy usługi, także krytycznej.
+    return nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka)
 
 
 def czas_systemd(wartosc: str | None) -> str | None:
@@ -156,7 +221,7 @@ def _usluga(k: Kontekst, w: dict[str, str], dodatkowa: bool, niewczytana: bool =
     stan = STANY_PO_POLSKU.get(w.get("ActiveState", ""), "zatrzymana")
     autostart = None if not w.get("UnitFileState") else w["UnitFileState"] in ("enabled", "enabled-runtime")
     nazwa = w["Id"]
-    akcje, blokady = zarzadzanie_uslugami.ocen_akcje(w)
+    akcje, blokady = ocen_akcje(w)
     krytyczna = krytyczne.usluga(nazwa)
     grupa = k.pamiec_grup.get(("usluga", nazwa))
     opis = opisy_uslug.opisz_usluge(nazwa, w.get("Description"), katalog_uslugi(w), w.get("UnitFileState") == "transient")
@@ -199,7 +264,7 @@ def odczytaj_jednostki(k: Kontekst, nazwy: list[str], wlasciwosci: tuple[str, ..
 
 
 def _poprawna_do_listy(nazwa: Any) -> bool:
-    return isinstance(nazwa, str) and zarzadzanie_uslugami.nazwa_poprawna(nazwa) and not zarzadzanie_uslugami.szablon_bez_instancji(nazwa)
+    return isinstance(nazwa, str) and nazwa_poprawna(nazwa) and not szablon_bez_instancji(nazwa)
 
 
 def _nazwy_niewczytanych(k: Kontekst, wczytane: set[str]) -> list[str]:

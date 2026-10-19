@@ -1,24 +1,30 @@
 """Akcje na zadaniach zaplanowanych: „Uruchom teraz”, „Włącz” i „Wyłącz” timer.
 
-Moduł nie zna okna potwierdzenia ani dziennika akcji — robi to `akcje`, które wywołuje `waliduj_cel`, `przygotuj` (opis dla
-okna) i `wykonaj`. Uruchomienie idzie przez `systemctl start --no-block`, więc zadanie działa pod nadzorem systemd, niezależnie
-od tej usługi i sesji; wynik czytany jest przez chwilę, a dłuższe zadanie kończy się już bez czekania (wynik pokazuje strona).
-Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, na co piaskownica usługi (ProtectSystem=full) nie pozwala, więc
-`systemctl enable/disable` idzie przez `systemd-run` poza piaskownicą.
+Moduł akcji w protokole `ModulAkcji` (`akcje/rejestr.py`): nie zna okna potwierdzenia ani dziennika akcji — robi to `akcje`, które wywołuje
+`waliduj_cel`, `przygotuj` (opis dla okna jako `OpisAkcji`) i `wykonaj`. Uruchomienie idzie przez `systemctl start --no-block`, więc zadanie
+działa pod nadzorem systemd, niezależnie od tej usługi i sesji; wynik czytany jest przez chwilę, a dłuższe zadanie kończy się już bez czekania
+(wynik pokazuje strona). Włączenie i wyłączenie zapisuje dowiązania w /etc/systemd, na co piaskownica usługi (ProtectSystem=full) nie pozwala,
+więc `systemctl enable/disable` idzie przez `systemd-run` poza piaskownicą.
 """
 
 import time
 from typing import Any
 
-from ... import jednostki, kosz, krytyczne, zadania
-from ...kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
+from ...rdzen.kontekst import Kontekst, czas_lokalny, czas_trwania, unix_z_iso
+from ...rdzen.opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
+from ...wspolne import jednostki_systemd as jednostki
+from ...wspolne import krytyczne
+from ...wspolne.poza_sandbox import PRZEDROSTEK_SYSTEMD_RUN
+from ...zbieracze import kosz, zadania
 
 URUCHOM_TERAZ = "uruchom-zadanie-teraz"
 WLACZ = "wlacz-zadanie"
 WYLACZ = "wylacz-zadanie"
 AKCJE_ZADAN = (URUCHOM_TERAZ, WLACZ, WYLACZ)
-POLECENIE_POZA_PIASKOWNICA = ("systemd-run", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec")
+AKCJE = AKCJE_ZADAN
+POLECENIE_POZA_PIASKOWNICA = PRZEDROSTEK_SYSTEMD_RUN
 POLECENIE_POZA_SANDBOX = POLECENIE_POZA_PIASKOWNICA  # alias do fali 3
 # Tyle czeka na wynik krótkiego zadania; dłuższe zostaje w tle, a strona pokaże jego wynik po zakończeniu.
 LIMIT_OCZEKIWANIA_NA_WYNIK_S = 6.0
@@ -38,7 +44,7 @@ def _zle_zadanie(opis: str) -> BladAkcji:
     return BladAkcji("zle-zadanie", opis)
 
 
-def waliduj_cel(cel: Any) -> dict[str, Any]:
+def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
     """Cel akcji to nazwa timera; klucz nazywa się „jednostka”, jak przy usługach, żeby historia napraw pokazywała go bez zmian."""
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
         raise _zle_zadanie("Zadanie trzeba wskazać nazwą timera (jednostka).")
@@ -73,12 +79,6 @@ def _szczegoly(z: dict[str, Any]) -> list[tuple[str, str]]:
     return szczegoly
 
 
-def _dane_przygotowania(opis: str, ostrzezenia: list[str], ryzyko: str, ryzyko_powod: str, odwracalne: str, cofniecie: str,
-                        szczegoly: list[tuple[str, str]], krytyczne_skutek: str | None = None) -> dict[str, Any]:
-    return {"opis": opis, "ostrzezenia": ostrzezenia, "ryzyko": ryzyko, "ryzyko_powod": ryzyko_powod, "odwracalne": odwracalne,
-            "cofniecie": cofniecie, "szczegoly": szczegoly, "krytyczne": krytyczne_skutek}
-
-
 def _sprawdz_uruchomienie(z: dict[str, Any]) -> None:
     nazwa = zadania.nazwa_do_pokazania(z["zadanie"])
     if z["dziala_teraz"]:
@@ -94,7 +94,7 @@ def _sprawdz_zmiane(z: dict[str, Any]) -> None:
         raise BladAkcji("cel-niedozwolony", "Tego zadania nie można włączyć ani wyłączyć z tej strony: jest wbudowane w system albo zablokowane.")
 
 
-def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+def przygotuj(k: Kontekst, u: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
     z = _aktualne(k, cel["jednostka"])
     nazwa = zadania.nazwa_do_pokazania(z["zadanie"])
     if akcja == URUCHOM_TERAZ:
@@ -105,20 +105,20 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         ]
         if z["kopia"]:
             ostrzezenia.append("To kopia zapasowa: obciąży dysk i może potrwać dłużej niż zwykle.")
-        # Czyszczenie kosza rozpoznawane po nazwach jego timera (stara nazwa stałej; W02 zakłada alias `NAZWY_TIMERA_CZYSZCZENIA`),
-        # nie po słowie „kosz” w nazwie: `danaco-kosze.timer` uzgadnia kosze z katalogami projektów i niczego nie usuwa.
-        czysci_kosz = z["zadanie"] in kosz.NAZWY_CZASOMIERZA
+        # Czyszczenie kosza rozpoznawane po nazwach jego timera (`kosz.NAZWY_TIMERA_CZYSZCZENIA`), nie po słowie „kosz” w nazwie:
+        # `danaco-kosze.timer` uzgadnia kosze z katalogami projektów i niczego nie usuwa.
+        czysci_kosz = z["zadanie"] in kosz.NAZWY_TIMERA_CZYSZCZENIA
         if czysci_kosz:
             ostrzezenia.append("Zadanie usuwa na stałe wpisy z kosza, które leżą w nim dłużej niż doba.")
         srednie = z["kopia"] or czysci_kosz
         if z["uruchomienie_grozne"]:
             ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_GROZNEGO_URUCHOMIENIA))
-            return _dane_przygotowania(
+            return OpisAkcji(
                 f"Uruchomić teraz zadanie {nazwa}?", ostrzezenia, "wysokie", SKUTEK_GROZNEGO_URUCHOMIENIA,
                 "nie", "Uruchomionego zadania nie da się zatrzymać z tej strony, a jego skutków nie cofa żaden przycisk. Harmonogram się nie zmienia.",
                 _szczegoly(z), SKUTEK_GROZNEGO_URUCHOMIENIA,
             )
-        return _dane_przygotowania(
+        return OpisAkcji(
             f"Uruchomić teraz zadanie {nazwa}?", ostrzezenia, "srednie" if srednie else "niskie",
             "zadanie obciąża serwer albo usuwa dane." if srednie else "zadanie robi to samo, co i tak robi według harmonogramu.",
             "nie", "Uruchomionego zadania nie da się zatrzymać z tej strony, a jego skutków nie cofa żaden przycisk. Harmonogram się nie zmienia.",
@@ -128,7 +128,7 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     if akcja == WLACZ:
         if z["wlaczone"]:
             raise BladAkcji("cel-niedozwolony", f"Zadanie {nazwa} jest już włączone.")
-        return _dane_przygotowania(
+        return OpisAkcji(
             f"Włączyć zadanie {nazwa}?",
             ["Zadanie zacznie uruchamiać się według harmonogramu i będzie włączane razem z serwerem."],
             "niskie", "zadanie wróci do swojego zwykłego rytmu.", "tak", "Możesz je w każdej chwili wyłączyć tym samym przyciskiem.", _szczegoly(z),
@@ -143,7 +143,7 @@ def przygotuj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     if z["krytyczne"]:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(SKUTEK_WYLACZENIA_KRYTYCZNEGO))
         ryzyko, powod = "wysokie", SKUTEK_WYLACZENIA_KRYTYCZNEGO
-    return _dane_przygotowania(
+    return OpisAkcji(
         f"Wyłączyć zadanie {nazwa}?", ostrzezenia, ryzyko, powod, "tak",
         "Zadanie można włączyć z powrotem na jego stronie; nie traci ustawień ani historii.", _szczegoly(z),
         SKUTEK_WYLACZENIA_KRYTYCZNEGO if z["krytyczne"] else None,
@@ -199,7 +199,7 @@ def _zmien_timer(k: Kontekst, polecenie: str, timer: str) -> None:
                 raise BladAkcji("blad-wykonania", f"System nie wyłączył zadania {zadania.nazwa_do_pokazania(timer)} do ponownego uruchomienia serwera.")
 
 
-def wykonaj(k: Kontekst, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+def wykonaj(k: Kontekst, u: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
     if akcja == URUCHOM_TERAZ:
         return _uruchom(k, cel)
     z = _aktualne(k, cel["jednostka"])

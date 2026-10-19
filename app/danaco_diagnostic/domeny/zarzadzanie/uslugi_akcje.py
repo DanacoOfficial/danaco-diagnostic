@@ -5,6 +5,10 @@ Moduł operuje na nazwie jednostki i słowniku jej właściwości z `systemctl s
 wyłączeniem ani ponownym uruchomieniem (decyzja właściciela): usługa krytyczna dla serwera (`krytyczne.USLUGI_KRYTYCZNE`:
 SSH, systemd, Docker, Caddy, ta strona, bazy danych) dostaje w oknie potwierdzenia wyraźny opis skutku i ryzyko wysokie.
 Odmowa dotyczy wyłącznie tego, czego systemd i tak nie wykona: szablonu bez instancji, jednostki zamaskowanej albo niewczytanej.
+
+Moduł akcji w protokole `ModulAkcji` (`akcje/rejestr.py`): `waliduj_cel`, `przygotuj` (opis jako `OpisAkcji`) i `wykonaj`, które pilnuje jednej akcji naraz
+na jednostkę (`k.wspolpracownicy.blokada_uslug`, wstrzykiwana przez `Akcje`). Ocena, co wolno zrobić z jednostką w danym stanie, leży w zbieraczu
+`zbieracze/uslugi.py` (zależność idzie od domeny do zbieracza, więc zbieracz nie importuje tego modułu — cykl A6 nr 3).
 """
 
 import glob
@@ -15,27 +19,26 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, Literal
 
-from ... import caddy_odczyt, caddy_walidacja, jednostki, krytyczne
-from ...dziennik import dziennik
-from ...kontekst import BladZrodla, Kontekst, czas_lokalny
-from ...oczyszczanie import oczysc_tekst
+from ...rdzen.dziennik import dziennik
+from ...rdzen.kontekst import BladZrodla, Kontekst, czas_lokalny
+from ...rdzen.oczyszczanie import oczysc_tekst
+from ...rdzen.opis_akcji import OpisAkcji
+from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
+from ...wspolne import caddy_odczyt, caddy_walidacja, krytyczne
+from ...wspolne import jednostki_systemd as jednostki
+from ...zbieracze.uslugi import (
+    AKCJE_USLUG, ETYKIETY_STANU, POWOD_ZAMASKOWANEJ, RESTART, STANY_DZIALAJACE, STANY_PO_POLSKU, STANY_ZATRZYMANE,
+    URUCHOM, WLACZ, WYLACZ, ZATRZYMAJ, nazwa_poprawna, ocen_akcje, szablon_bez_instancji,
+)
 
+AKCJE = AKCJE_USLUG
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_ZAPLANOWANEGO_RESTARTU = "danaco-diagnostic-restart-uslugi"
 OPOZNIENIE_RESTARTU_S = 2
 # Restart tych usług zrywa połączenie samej strony, więc idzie przez zaplanowanie z krótkim opóźnieniem.
 USLUGI_RESTARTOWANE_Z_OPOZNIENIEM = ("danaco-diagnostic.service", "danaco-caddy.service", "caddy.service")
 JEDNOSTKA_ZAPLANOWANEGO_ZATRZYMANIA = "danaco-diagnostic-stop-uslugi"
-RESTART = "restart-uslugi"
-ZATRZYMAJ = "zatrzymaj-usluge"
-URUCHOM = "uruchom-usluge"
-WLACZ = "wlacz-usluge-przy-starcie"
-WYLACZ = "wylacz-usluge-przy-starcie"
-AKCJE_USLUG = (RESTART, ZATRZYMAJ, URUCHOM, WLACZ, WYLACZ)
-
-STANY_DZIALAJACE = ("active", "reloading", "activating")
-STANY_ZATRZYMANE = ("inactive", "failed")
 LIMIT_ZMIANY_STANU_S = 30
 LIMIT_POLECENIA_S = 15.0
 LIMIT_WALIDACJI_CADDY_S = 30.0
@@ -47,28 +50,6 @@ MAKS_DLUGOSC_WIERSZA_DZIENNIKA = 300
 MAKS_NA_LISCIE = 12
 RODZAJE_WIDOCZNE_W_ZALEZNOSCIACH = (".service", ".socket", ".mount", ".path", ".timer")
 SCIEZKI_CADDY = ("/etc/caddy/Caddyfile", "/etc/caddy/witryny/*.caddy")
-ETYKIETY_STANU = {
-    "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
-    "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
-}
-STANY_PO_POLSKU = {
-    "active": "dziala", "reloading": "dziala", "failed": "awaria", "activating": "uruchamia",
-    "deactivating": "zatrzymuje", "inactive": "zatrzymana",
-}
-
-POWODY_PLIKU_JEDNOSTKI = {
-    "static": "To usługa wbudowana, bez ustawienia uruchamiania przy starcie: uruchamia ją system albo inna usługa, więc nie da się jej włączyć ani wyłączyć.",
-    "indirect": "Ta usługa uruchamia się przez inną, powiązaną jednostkę i nie ma własnego ustawienia uruchamiania przy starcie.",
-    "generated": "Tę usługę utworzył system automatycznie, więc jej uruchamiania przy starcie nie da się zmienić.",
-    "transient": "To usługa tymczasowa, utworzona na chwilę. Zniknie sama, więc jej uruchamiania przy starcie nie da się zmienić.",
-    "alias": "To inna nazwa tej samej usługi. Uruchamianie przy starcie ustawia się przy jej głównej nazwie.",
-    "linked": "Plik tej usługi jest tylko dowiązaniem do pliku spoza systemu, więc jej uruchamiania przy starcie nie da się zmienić z tej strony.",
-    "linked-runtime": "Plik tej usługi jest tylko dowiązaniem do pliku spoza systemu, więc jej uruchamiania przy starcie nie da się zmienić z tej strony.",
-}
-POWOD_ZAMASKOWANEJ = (
-    "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. "
-    "Odblokowanie wymaga zmiany w systemie poza tą stroną."
-)
 WLASCIWOSCI_OCZEKIWANIA = ("ActiveState", "SubState", "InvocationID", "Result", "UnitFileState")
 POWOD_SZABLONU = "To szablon usługi: nie ma własnego stanu, uruchamiają się dopiero jego kopie (nazwa@instancja)."
 WLASCIWOSCI_AKCJI = (
@@ -93,59 +74,8 @@ class Zaleznosci:
         return len(self.zatrzymaja_sie) + len(self.korzystaja) + len(self.witryny)
 
 
-@dataclass
-class Przygotowanie:
-    opis: str
-    ostrzezenia: list[str]
-    ryzyko: str
-    ryzyko_powod: str
-    odwracalne: str
-    cofniecie: str
-    szczegoly: list[tuple[str, str]]
-    krytyczne: str | None = None
-
-
 def _pasuje(jednostka: str, wzorce: tuple[str, ...]) -> bool:
     return any(fnmatchcase(jednostka, w) for w in wzorce)
-
-
-def nazwa_poprawna(jednostka: str) -> bool:
-    return jednostki.nazwa_jednostki_poprawna(jednostka, "service")
-
-
-def szablon_bez_instancji(jednostka: str) -> bool:
-    return "@." in jednostka
-
-
-def ocen_akcje(w: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """Akcje możliwe dla jednostki o właściwościach `w` oraz powody, dla których systemd nie wykona akcji mającej sens dla jej stanu
-    (usługa zamaskowana, bez ustawienia uruchamiania przy starcie). Krytyczność usługi niczego tu nie odbiera: okno potwierdzenia opisuje skutki."""
-    jednostka = w.get("Id", "")
-    if not nazwa_poprawna(jednostka) or szablon_bez_instancji(jednostka):
-        return [], {}
-    akcje: list[str] = []
-    blokady: dict[str, str] = {}
-    ladowanie, plik, aktywny = w.get("LoadState", ""), w.get("UnitFileState", ""), w.get("ActiveState", "")
-    if ladowanie == "masked" or plik.startswith("masked"):
-        return [], {URUCHOM: POWOD_ZAMASKOWANEJ, WLACZ: POWOD_ZAMASKOWANEJ}
-    if ladowanie != "loaded":
-        return [], {}
-    if aktywny in STANY_DZIALAJACE:
-        akcje += [ZATRZYMAJ, RESTART]
-    elif aktywny in STANY_ZATRZYMANE:
-        akcje.append(URUCHOM)
-    if plik in ("enabled", "enabled-runtime"):
-        akcje.append(WYLACZ)
-    elif plik == "disabled":
-        akcje.append(WLACZ)
-    elif plik:
-        blokady[WLACZ] = POWODY_PLIKU_JEDNOSTKI.get(plik, "Uruchamiania tej usługi przy starcie nie da się zmienić z tej strony.")
-    return akcje, blokady
-
-
-def restart_dozwolony(jednostka: str) -> bool:
-    # Restart zatrzymanej usługi ją uruchamia, więc dotyczy każdej poprawnej nazwy usługi, także krytycznej.
-    return nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka)
 
 
 # --- odczyt ----------------------------------------------------------------------------------
@@ -362,7 +292,7 @@ def _walidacja_caddy_przez_sudo(k: Kontekst, plik_ustawien: str) -> dict[str, An
 
     Zlecenie odczytu to pierwszy wiersz wejścia podpolecenia, a wykonawca poleceń zamyka wejście, więc podaje je `printf` w potoku powłoki
     (zlecenie nie zawiera sekretów). Komunikaty błędów idą razem z wynikiem, bo wykonawca oddaje tylko wyjście standardowe."""
-    from ...zadania_szczegoly import NAKLADKA
+    from .zadania_szczegoly import NAKLADKA
     zlecenie = json.dumps({"odczyt": "caddy-sprawdzenie", "parametry": {}})
     polecenie = ["sh", "-c", 'printf "%s\\n" "$1" | sudo -n "$2" zarzadzanie-odczyt - 2>&1', "sh", zlecenie, NAKLADKA]
     try:
@@ -459,7 +389,7 @@ def _ryzyko_zatrzymania(z: Zaleznosci) -> tuple[str, str]:
     return "srednie", "usługa przestanie odpowiadać, a jej użytkownicy zobaczą przerwę w działaniu."
 
 
-def _przygotuj_zatrzymanie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
+def _przygotuj_zatrzymanie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> OpisAkcji:
     z = zaleznosci(k, jednostka, w)
     ostrzezenia, szczegoly = _opis_zaleznosci(z, "zatrzymanie")
     wpis = krytyczne.usluga(jednostka)
@@ -475,14 +405,14 @@ def _przygotuj_zatrzymanie(k: Kontekst, serwer: str, jednostka: str, w: dict[str
     if wpis is not None:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(wpis.zatrzymanie))
         ryzyko, powod = "wysokie", "to usługa krytyczna dla serwera: " + wpis.zatrzymanie[0].lower() + wpis.zatrzymanie[1:]
-    return Przygotowanie(
+    return OpisAkcji(
         f"Zatrzymać usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
         "Usługę można uruchomić z powrotem tym samym przyciskiem. Dane zapisane na dysku zostają, przepada tylko to, co usługa trzymała w pamięci.",
         _fakty(w) + szczegoly, krytyczne=wpis.zatrzymanie if wpis is not None else None,
     )
 
 
-def _przygotuj_uruchomienie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
+def _przygotuj_uruchomienie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> OpisAkcji:
     ostrzezenia = ["Usługa zostanie uruchomiona i zacznie działać od razu."]
     if w.get("Type") == "oneshot":
         ostrzezenia.append("To usługa jednorazowa: wykona swoje zadanie i może od razu się zakończyć.")
@@ -493,14 +423,14 @@ def _przygotuj_uruchomienie(k: Kontekst, serwer: str, jednostka: str, w: dict[st
     if groza is not None:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(groza))
         ryzyko, powod = "wysokie", groza
-    return Przygotowanie(
+    return OpisAkcji(
         f"Uruchomić usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "tak" if groza is None else "nie",
         "Usługę można zatrzymać z powrotem tym samym przyciskiem." if groza is None else "Tego uruchomienia nie da się cofnąć przyciskiem na tej stronie.",
         _fakty(w), krytyczne=groza,
     )
 
 
-def _przygotuj_wlaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
+def _przygotuj_wlaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> OpisAkcji:
     ostrzezenia = ["Usługa będzie uruchamiać się sama po każdym uruchomieniu serwera."]
     if _stan_po_polsku(w) != "dziala":
         ostrzezenia.append("Teraz usługa nadal pozostanie zatrzymana — uruchom ją osobno, jeśli ma działać od razu.")
@@ -509,13 +439,13 @@ def _przygotuj_wlaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, 
     if groza is not None:
         ostrzezenia.insert(0, krytyczne.ostrzezenie("Przy każdym starcie serwera uruchomi się usługa, która jest groźna. " + groza))
         ryzyko, powod = "wysokie", groza
-    return Przygotowanie(
+    return OpisAkcji(
         f"Włączyć uruchamianie usługi {jednostka} przy starcie serwera {serwer}?", ostrzezenia, ryzyko, powod, "tak",
         "Uruchamianie przy starcie można wyłączyć z powrotem tym samym przyciskiem.", _fakty(w), krytyczne=groza,
     )
 
 
-def _przygotuj_wylaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
+def _przygotuj_wylaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> OpisAkcji:
     z = zaleznosci(k, jednostka, w)
     ostrzezenia, szczegoly = _opis_zaleznosci(z, "wylaczenie")
     dziala = _stan_po_polsku(w) == "dziala"
@@ -533,14 +463,14 @@ def _przygotuj_wylaczenie(k: Kontekst, serwer: str, jednostka: str, w: dict[str,
     if wpis is not None:
         ostrzezenia.insert(0, krytyczne.ostrzezenie(wpis.wylaczenie))
         ryzyko, powod = "wysokie", "to usługa krytyczna dla serwera: " + wpis.wylaczenie[0].lower() + wpis.wylaczenie[1:]
-    return Przygotowanie(
+    return OpisAkcji(
         f"Wyłączyć uruchamianie usługi {jednostka} przy starcie serwera {serwer}?", ostrzezenia, ryzyko, powod, "tak",
         "Uruchamianie przy starcie można włączyć z powrotem tym samym przyciskiem.", _fakty(w) + szczegoly,
         krytyczne=wpis.wylaczenie if wpis is not None else None,
     )
 
 
-def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> Przygotowanie:
+def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, str]) -> OpisAkcji:
     stan = _stan_po_polsku(w)
     wpis = krytyczne.usluga(jednostka)
     z = zaleznosci(k, jednostka, w) if stan == "dziala" else Zaleznosci()
@@ -571,7 +501,7 @@ def _przygotuj_restart(k: Kontekst, serwer: str, jednostka: str, w: dict[str, st
         ryzyko, powod = "wysokie", "razem z usługą zostaną uruchomione ponownie inne usługi albo witryny, które na niej polegają."
     else:
         ryzyko, powod = "srednie", "usługa na chwilę przestanie odpowiadać, a jej użytkownicy zobaczą krótką przerwę."
-    return Przygotowanie(
+    return OpisAkcji(
         f"Uruchomić ponownie usługę {jednostka} na serwerze {serwer}?", ostrzezenia, ryzyko, powod, "czesciowo",
         "Ponowne uruchomienie nie usuwa danych zapisanych na dysku. Przepadnie tylko to, co usługa trzymała wyłącznie w pamięci.",
         _fakty(w) + szczegoly, krytyczne=wpis.restart if wpis is not None and wpis.restart else None,
@@ -591,10 +521,20 @@ def _odczytaj_cel(k: Kontekst, jednostka: str) -> dict[str, str]:
     return odczytaj(k, jednostka)
 
 
-def przygotuj(k: Kontekst, akcja: str, jednostka: str, serwer: str) -> Przygotowanie:
+def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
+    if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
+        raise BladAkcji("zle-zadanie", "Usługę trzeba wskazać nazwą jednostki (jednostka).")
+    jednostka = cel["jednostka"]
+    if not nazwa_poprawna(jednostka):
+        raise BladAkcji("zle-zadanie", "Nazwa usługi jest niepoprawna.")
+    return {"jednostka": jednostka}
+
+
+def przygotuj(k: Kontekst, u: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
+    jednostka = cel["jednostka"]
     w = _odczytaj_cel(k, jednostka)
     sprawdz_dozwolone(akcja, w)
-    return PRZYGOTOWANIA[akcja](k, serwer, w.get("Id") or jednostka, w)
+    return PRZYGOTOWANIA[akcja](k, u.serwer, w.get("Id") or jednostka, w)
 
 
 # --- wykonanie -------------------------------------------------------------------------------
@@ -616,8 +556,8 @@ def _etykieta(w: dict[str, str]) -> str:
     return ETYKIETY_STANU.get(STANY_PO_POLSKU.get(w.get("ActiveState", ""), ""), f"{w.get('ActiveState', '?')}/{w.get('SubState', '?')}")
 
 
-def wykonaj(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any]:
-    """Wykonuje działanie na jednostce po ponownym sprawdzeniu, że nadal jest dozwolone w jej aktualnym stanie."""
+def wykonaj_na_jednostce(k: Kontekst, akcja: str, jednostka: str, spij: Any) -> dict[str, Any]:
+    """Wykonuje działanie na jednostce po ponownym sprawdzeniu, że nadal jest dozwolone w jej aktualnym stanie (bez blokady jednej akcji naraz)."""
     w = _odczytaj_cel(k, jednostka)
     sprawdz_dozwolone(akcja, w)
     # Opóźnione zatrzymanie i restart patrzą na nazwę główną: inna nazwa (alias) nie może ich ominąć.
@@ -722,3 +662,21 @@ def _ustaw_start(k: Kontekst, jednostka: str, w: dict[str, str], wlacz: bool) ->
     else:
         komunikat = f"Usługa {jednostka} nie będzie uruchamiać się przy starcie serwera." + (" Teraz nadal działa." if dziala else "")
     return {"komunikat": komunikat, "szczegoly": {"jednostka": jednostka, "stan": po.get("ActiveState"), "pod_stan": po.get("SubState")}}
+
+
+def wykonaj(k: Kontekst, u: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+    """Akcja na jednostce z blokadą: na jednej jednostce trwa naraz jedna akcja (wspólna blokada instancji `Akcje`)."""
+    wsp = k.wspolpracownicy
+    jednostka = cel["jednostka"]
+    with wsp.blokada_uslug:
+        if jednostka in wsp.uslugi_w_toku:
+            raise BladAkcji("cel-niedozwolony", f"Inna akcja na usłudze {jednostka} jest już w trakcie wykonywania. Poczekaj na jej koniec.")
+        wsp.uslugi_w_toku.add(jednostka)
+    try:
+        return wykonaj_na_jednostce(k, akcja, jednostka, wsp.spij)
+    except BladZrodla as blad:
+        # Odczyt stanu mógł zawieść już po zmianie usługi: wpis w dzienniku akcji powstaje tylko dla BladAkcji.
+        raise BladAkcji("blad-wykonania", f"{blad} Sprawdź stan usługi {jednostka} po odświeżeniu strony.") from blad
+    finally:
+        with wsp.blokada_uslug:
+            wsp.uslugi_w_toku.discard(jednostka)

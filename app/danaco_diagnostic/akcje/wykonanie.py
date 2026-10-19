@@ -1,0 +1,292 @@
+"""Zamknięta lista akcji naprawczych: przygotowanie opisu, blokady, hasło, wpis w dzienniku i wynik.
+
+Każda akcja przechodzi trzy kroki: `przygotuj` (opis, skutki, ryzyko i jednorazowy token), `wykonaj` (token, hasło bez
+zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na innym serwerze Danaco wykonuje on
+sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebie na żywych danych.
+
+Sama treść akcji leży w modułach domen, które zbiera `rejestr.py` (walidacja celu, opis `OpisAkcji`, wykonanie); `Akcje` tylko je wywołuje
+i dostarcza im kontekst ze współpracownikami (`rejestr.Wspolpracownicy`: dostęp, sąsiedzi, blokady, oczekiwanie).
+"""
+
+import json
+import sys
+import threading
+import time
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+from ..domeny.serwery import polaczenia
+from ..domeny.serwery.sasiedzi import Sasiedzi
+from ..domeny.zarzadzanie import procesy_akcje, serwer_akcje, uslugi_akcje
+from ..domeny.zarzadzanie.dostep import BladBrakuWzorca, Dostep
+from ..rdzen.dziennik import Dziennik
+from ..rdzen.kontekst import BladZrodla, Kontekst, polecenie_systemowe
+from ..ustawienia import Ustawienia
+from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from ..zbieracze import kosz, sesje
+from ..zbieracze.maszyny import StartyMaszyn
+from . import rejestr, zdalnie
+from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, dane_zadania, do_dziennika, opis_odpowiedzi, zle_zadanie
+from .rejestr import KontekstAkcji, Wspolpracownicy
+
+
+def _dziennik() -> Dziennik:
+    """Dziennik akcji z pakietu `akcje` przy każdym wpisie: testy i narzędzia podmieniają `danaco_diagnostic.akcje.dziennik`, więc moduł
+    czyta go tam, a nie ze swojej zmiennej (podmiana nazwy w pakiecie nie zmienia wiązania w tym module)."""
+    return sys.modules[__package__].dziennik
+
+
+class Akcje:
+    def __init__(
+        self, ustawienia: Ustawienia, uwierzytelnianie: Uwierzytelnianie, sasiedzi: Sasiedzi,
+        poprzednia: dict[str, Any] | None = None, sciezka_zrzutu_pamieci: str = serwer_akcje.SCIEZKA_ZRZUTU_PAMIECI,
+        wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe, dostep: Dostep | None = None,
+        korzen: Path = Path("/"),
+    ) -> None:
+        self.ustawienia = ustawienia
+        self.uwierzytelnianie = uwierzytelnianie
+        self.sasiedzi = sasiedzi
+        self.poprzednia = poprzednia if poprzednia is not None else {}
+        self.sciezka_zrzutu_pamieci = sciezka_zrzutu_pamieci
+        self.wykonawca = wykonawca
+        self.dostep = dostep if dostep is not None else Dostep(ustawienia)
+        self.korzen = korzen
+        self._w_toku = {akcja: threading.Lock() for akcja in rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO}
+        self._blokada_uslug = threading.Lock()
+        self._uslugi_w_toku: set[str] = set()
+        self._start_aktualizacji = threading.Lock()
+        self.starty_maszyn = StartyMaszyn()
+        self.po_zmianie: Callable[[str], None] | None = None
+        # Sondy testu połączeń i oczekiwanie między ponownymi testami po naprawie (do podmiany w testach).
+        self.sondy_polaczen: Callable[[], polaczenia.Sondy] = lambda: polaczenia.Sondy(wykonawca=self.wykonawca, tunel=self.dostep.tunel)
+        self.spij: Callable[[float], None] = time.sleep
+
+    # --- punkty wejścia dla warstwy HTTP -------------------------------------------------------
+
+    def przygotuj(self, zadanie: dict[str, Any], zrodlo: str) -> dict[str, Any]:
+        try:
+            serwer, akcja, cel = self._rozbierz_zadanie(zadanie)
+            sekret = self._sekret_zadania(akcja, cel, zadanie.get("sekret"))
+        except BladAkcji as blad:
+            _dziennik().akcja(
+                "ostrzezenie", akcja=do_dziennika(zadanie.get("akcja")), serwer=do_dziennika(zadanie.get("serwer")),
+                cel=do_dziennika(zadanie.get("cel")), zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", zdarzenie="przygotuj", komunikat=blad.komunikat,
+            )
+            raise
+        try:
+            dostepne, powod, kod = self.uwierzytelnianie.dostepnosc()
+            if not dostepne:
+                raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
+            lokalnie = serwer == self.ustawienia.serwer
+            if not lokalnie and akcja in rejestr.TYLKO_LOKALNIE:
+                raise BladAkcji("cel-niedozwolony", f"Tę akcję wykonuje się w panelu serwera {serwer} (wymaga tam ponownego hasła).")
+            with dane_zadania(zrodlo):
+                opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else zdalnie.przygotuj_zdalnie(self.sasiedzi, serwer, akcja, cel)
+            token = self.uwierzytelnianie.wydaj_token(serwer, akcja, cel, zrodlo, sekret)
+        except BladAkcji as blad:
+            self._zapisz("ostrzezenie", "przygotuj", akcja, serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            raise
+        self._zapisz("info", "przygotuj", akcja, serwer, cel, zrodlo, "ok", opis["opis"])
+        return {"ok": True, "token": token, **opis, "wygasa_s": 120}
+
+    def wyloguj(self, klucz: str | None, zrodlo: str) -> dict[str, Any]:
+        self.uwierzytelnianie.wyloguj(klucz)
+        _dziennik().akcja("info", zdarzenie="wylogowanie", zrodlo=zrodlo, wynik="ok", komunikat="Właściciel wylogował się ze strony.")
+        return {"ok": True}
+
+    def wykonaj(self, zadanie: dict[str, Any], zrodlo: str, zalogowany: bool = False) -> dict[str, Any]:
+        """Wykonuje przygotowaną naprawę; zalogowana strona nie podaje hasła, wywołanie bez sesji musi je podać."""
+        token_tekst, haslo = zadanie.get("token"), zadanie.get("haslo")
+        poprawne_typy = isinstance(token_tekst, str) and (isinstance(haslo, str) or (zalogowany and haslo is None))
+        if not poprawne_typy:
+            blad = zle_zadanie("Żądanie musi zawierać token i hasło (bez zalogowania).")
+            _dziennik().akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise blad
+        try:
+            token = self.uwierzytelnianie.zuzyj_token(token_tekst, zrodlo)
+        except BladAkcji as blad:
+            _dziennik().akcja("ostrzezenie", zdarzenie="wykonanie", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
+        cel = json.loads(token.cel)
+        try:
+            # Straże krytyczne (edytor hooków) wymagają ponownego hasła także w zalogowanej sesji; hasło sprawdza ten sam pomocnik z limitem prób.
+            wymagane = token.serwer == self.ustawienia.serwer and rejestr.wymaga_hasla(self.ustawienia, token.akcja, cel)
+            if not zalogowany or wymagane:
+                try:
+                    if not isinstance(haslo, str):
+                        raise BladAkcji("haslo-wymagane", "Ta zmiana dotyka straży krytycznej, więc wymaga ponownego podania hasła Danaco Official.")
+                    self.uwierzytelnianie.sprawdz_haslo(haslo, zrodlo)
+                except BladAkcji as blad:
+                    self._zapisz("ostrzezenie", "haslo", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+                    raise
+                self._zapisz("info", "haslo", token.akcja, token.serwer, cel, zrodlo, "ok")
+            with dane_zadania(zrodlo, token.sekret):
+                if token.serwer == self.ustawienia.serwer:
+                    wynik = self.wykonaj_lokalnie(token.akcja, cel)
+                else:
+                    wynik = zdalnie.wykonaj_zdalnie(self.sasiedzi, token.serwer, token.akcja, cel)
+        except BladAkcji as blad:
+            if blad.kod not in ("zle-haslo", "haslo-zablokowane", "haslo-nieustawione", "haslo-wymagane"):
+                self._zapisz("ostrzezenie", "wykonanie", token.akcja, token.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat)
+            raise
+        self._zapisz("uwaga", "wykonanie", token.akcja, token.serwer, cel, zrodlo, "ok", wynik["komunikat"])
+        self._odswiez_stan_po_akcji(token.akcja, token.serwer)
+        return {"ok": True, **wynik}
+
+    def wykonaj_podpisane(self, tresc: str, podpis: str, zrodlo: str) -> dict[str, Any]:
+        """Polecenie od serwera naprawczego (hasło sprawdził on); walidacja celu i wykonanie odbywają się tu.
+
+        Odrzucone polecenia (zły podpis, powtórzenie, przeterminowanie, nieznana akcja) też trafiają do dziennika.
+        """
+        try:
+            dane = self.uwierzytelnianie.zweryfikuj_podpis(tresc, podpis)
+            akcja, tryb = dane.get("akcja"), dane.get("tryb")
+            if akcja not in rejestr.AKCJE:
+                raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
+            if akcja in rejestr.TYLKO_LOKALNIE:
+                raise BladAkcji("cel-niedozwolony", "Ta akcja nie przechodzi kanałem podpisanym: wymaga hasła w panelu tego serwera.")
+            cel = rejestr.WALIDATORY_CELU[akcja](dane.get("cel"))
+            if tryb not in ("przygotuj", "wykonaj") or (tryb == "przygotuj" and akcja in rejestr.AKCJE_ODCZYTU):
+                raise zle_zadanie("Nieznany tryb polecenia.")
+            sekret = self._sekret_zadania(akcja, cel, dane.get("sekret")) if tryb == "wykonaj" else None
+            zrodlo_wlasciciela = dane.get("zrodlo_wlasciciela")
+            if zrodlo_wlasciciela is not None and not isinstance(zrodlo_wlasciciela, str):
+                raise zle_zadanie("Adres zlecającego jest niepoprawny.")
+        except BladAkcji as blad:
+            _dziennik().akcja("ostrzezenie", zdarzenie="polecenie-podpisane", zrodlo=zrodlo, wynik=f"odmowa:{blad.kod}", komunikat=blad.komunikat)
+            raise
+        zlecenie = f"zlecenie:{dane['zlecil']}"
+        if tryb == "przygotuj":
+            with dane_zadania(zrodlo_wlasciciela):
+                return {"ok": True, **self.przygotuj_lokalnie(akcja, cel)}
+        try:
+            with dane_zadania(zrodlo_wlasciciela, sekret):
+                wynik = self.wykonaj_lokalnie(akcja, cel)
+        except BladAkcji as blad:
+            self._zapisz("ostrzezenie", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, f"odmowa:{blad.kod}", blad.komunikat, zlecenie=zlecenie)
+            raise
+        if akcja not in rejestr.AKCJE_ODCZYTU:
+            self._zapisz("uwaga", "wykonanie", akcja, self.ustawienia.serwer, cel, zrodlo, "ok", wynik["komunikat"], zlecenie=zlecenie)
+            self._odswiez_stan_po_akcji(akcja, self.ustawienia.serwer)
+        return {"ok": True, **wynik}
+
+    def odswiez_kosz(self, czekaj: bool = True) -> dict[str, Any]:
+        """Pomiar kosza tego serwera od razu, potem nowa próbka stanu (zmiana kosza nie przechodzi przez akcje, więc nikt inny tego nie zrobi).
+        Bez `czekaj` (pojedyncze usunięcie pliku do kosza) kosz tylko dostaje oznaczenie nieaktualnego i zmierzy go najbliższa próbka."""
+        k = Kontekst(self.ustawienia, self.poprzednia)
+        if not czekaj:
+            kosz.oznacz_nieaktualny(k)
+            return {"komunikat": "Kosz zostanie zmierzony ponownie."}
+        kosz.odswiez_teraz(k)
+        if self.po_zmianie is not None:
+            self.po_zmianie(self.ustawienia.serwer)
+        return {"komunikat": "Kosz zmierzony ponownie."}
+
+    def _odswiez_stan_po_akcji(self, akcja: str, serwer: str) -> None:
+        """Po udanej zmianie zbieranie stanu serwera, na którym ją wykonano, rusza od razu (a nie przy następnej próbce w tle); odpowiedź
+        na wykonanie nie czeka na koniec próbki — strona odczytuje stan zaraz potem. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
+        if akcja in rejestr.AKCJE_ODCZYTU or self.po_zmianie is None:
+            return
+        try:
+            self.po_zmianie(serwer)
+        except Exception as blad:  # noqa: BLE001 — akcja już się udała; brak odświeżenia nadrabia próbka w tle
+            _dziennik().blad_zrodla("odswiezenie-po-akcji", blad)
+
+    # --- odczyty serwera lokalnego albo sąsiada (bez tokenu, bez wpisu w dzienniku napraw) --------
+
+    def sprawdz_dostep(self, serwer: str) -> dict[str, Any]:
+        """Odczyt stanu dostępu wskazanego serwera."""
+        if serwer == self.ustawienia.serwer:
+            try:
+                return self.dostep.sprawdz()
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+        return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "sprawdz-dostep")
+
+    def polaczenia_lokalnie(self, tylko: str | None = None) -> dict[str, Any]:
+        return polaczenia.odpowiedz_testu(self.ustawienia, self.sondy_polaczen(), tylko)
+
+    def testuj_polaczenia(self, serwer: str) -> dict[str, Any]:
+        """Test połączeń wskazanego serwera; sąsiad testuje się sam."""
+        if serwer == self.ustawienia.serwer:
+            return self.polaczenia_lokalnie()
+        return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "testuj-polaczenia")
+
+    def porzadek_serwera(self, serwer: str) -> dict[str, Any]:
+        """Odczyt porządku procesów wskazanego serwera."""
+        if serwer == self.ustawienia.serwer:
+            try:
+                return procesy_akcje.porzadek_procesow(self._kontekst())
+            except BladZrodla as blad:
+                raise BladAkcji("blad-wykonania", str(blad)) from blad
+        return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "porzadek-procesow")
+
+    # --- wspólne -------------------------------------------------------------------------------
+
+    def _rozbierz_zadanie(self, zadanie: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
+        serwer, akcja = zadanie.get("serwer"), zadanie.get("akcja")
+        if not isinstance(serwer, str) or not isinstance(akcja, str):
+            raise zle_zadanie("Żądanie musi zawierać serwer i akcję.")
+        if akcja not in rejestr.AKCJE:
+            raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
+        if akcja in rejestr.AKCJE_ODCZYTU:
+            raise zle_zadanie("To czynność tylko do odczytu: nie wymaga potwierdzenia.")
+        if serwer != self.ustawienia.serwer and self.ustawienia.sasiad(serwer) is None:
+            raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
+        return serwer, akcja, rejestr.WALIDATORY_CELU[akcja](zadanie.get("cel"))
+
+    def _zapisz(self, poziom: str, zdarzenie: str, akcja: str, serwer: str, cel: dict[str, Any], zrodlo: str,
+                wynik: str, komunikat: str | None = None, zlecenie: str | None = None) -> None:
+        _dziennik().akcja(poziom, akcja=akcja, serwer=serwer, cel=cel, zrodlo=zrodlo, wynik=wynik, zdarzenie=zdarzenie,
+                          komunikat=komunikat, zlecenie=zlecenie)
+
+    @staticmethod
+    def _sekret_zadania(akcja: str, cel: dict[str, Any], wartosc: Any) -> str | None:
+        """Sekret żądania (np. nowe hasło konta) przyjmują wyłącznie akcje, które go wymagają; komunikaty błędów nigdy go nie powtarzają."""
+        walidator = rejestr.SEKRETY.get(akcja)
+        if walidator is None:
+            if wartosc is not None:
+                raise zle_zadanie("Ta akcja nie przyjmuje dodatkowych danych.")
+            return None
+        return walidator(cel, wartosc)
+
+    def _wspolpracownicy(self) -> Wspolpracownicy:
+        """Komplet obiektów tej instancji dla modułów akcji domen; czytany z bieżących atrybutów, więc podmiana `dostep`, `spij` itd. działa od razu."""
+        return Wspolpracownicy(
+            dostep=self.dostep, sasiedzi=self.sasiedzi, starty_maszyn=self.starty_maszyn, sondy_polaczen=self.sondy_polaczen, spij=self.spij,
+            sciezka_zrzutu_pamieci=self.sciezka_zrzutu_pamieci, blokada_aktualizacji=self._start_aktualizacji, w_toku=self._w_toku,
+            blokada_uslug=self._blokada_uslug, uslugi_w_toku=self._uslugi_w_toku, zapisz=self._zapisz, nowy_kontekst=self._kontekst,
+            restartuj_usluge=lambda k, jednostka: str(uslugi_akcje.wykonaj_na_jednostce(k, uslugi_akcje.RESTART, jednostka, self.spij)["komunikat"]),
+            przywroc_klucze_zdalnie=partial(zdalnie.przywroc_klucze_zdalnie, self.sasiedzi),
+        )
+
+    def _kontekst(self) -> Kontekst:
+        k = KontekstAkcji(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen, wspolpracownicy=self._wspolpracownicy())
+        k.zrodlo_zadania, k.sekret_zadania = ZRODLO_ZADANIA.get(), SEKRET_ZADANIA.get()
+        k.polecenie_sasiada = self.sasiedzi.wyslij_polecenie
+        sesje.podlacz(k)
+        return k
+
+    def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        try:
+            return opis_odpowiedzi(rejestr.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
+        except BladBrakuWzorca as blad:
+            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
+        except BladZrodla as blad:
+            raise BladAkcji("blad-wykonania", str(blad)) from blad
+
+    def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+        blokada = self._w_toku.get(akcja)
+        if blokada is not None and not blokada.acquire(blocking=False):
+            raise BladAkcji("cel-niedozwolony", "Ta sama akcja jest już w trakcie wykonywania. Poczekaj na jej koniec.")
+        try:
+            if akcja in rejestr.AKCJE_WEWNETRZNE:
+                return {"szczegoly": {}, **self.odswiez_kosz()}
+            return {"szczegoly": {}, **rejestr.wykonaj(self._kontekst(), self.ustawienia, akcja, cel)}
+        except BladZrodla as blad:
+            raise BladAkcji("blad-wykonania", str(blad)) from blad
+        finally:
+            if blokada is not None:
+                blokada.release()

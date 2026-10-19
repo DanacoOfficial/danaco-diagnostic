@@ -14,7 +14,7 @@ from typing import Any
 from .. import harmonogram, krytyczne
 from ..jednostki import nazwa_jednostki_poprawna, odczytaj_wlasciwosci
 from ..kontekst import BladPolecenia, Kontekst, bezpiecznie, czas_trwania, iso, unix_z_iso
-from .uslugi import opis_wyniku
+from .uslugi import KOD_ZAKONCZENIA_WYJSCIE, KODY_ZAKONCZENIA_SYGNAL, opis_wyniku
 
 WLASCIWOSCI_TIMERA = (
     "Id", "Description", "LoadState", "ActiveState", "SubState", "UnitFileState", "FragmentPath", "Unit", "TimersCalendar",
@@ -29,8 +29,6 @@ WZOR_KOPII = re.compile(r"kopia|backup", re.IGNORECASE)
 ZADANIA_Z_NAZWA_KOPII_BEZ_DANYCH = ("dpkg-db-backup.timer",)
 STANY_TIMERA_ZMIENNE = ("enabled", "disabled", "enabled-runtime")
 STANY_PRACY = ("activating", "reloading", "deactivating")
-KOD_ZAKONCZENIA_WYJSCIE = "1"
-KODY_ZAKONCZENIA_SYGNAL = ("2", "3")
 # Poniżej tylu okresów od ostatniego uruchomienia zadanie nie jest uznawane za spóźnione (wymóg: dłużej niż 2×).
 MNOZNIK_ZALEGLOSCI = 2.0
 MIN_ZAPAS_ZALEGLOSCI_S = 120.0

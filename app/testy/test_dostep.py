@@ -1202,7 +1202,7 @@ class TestListyAkcji(unittest.TestCase):
     def test_akcje_dostepu_i_brak_odblokowania_claude(self) -> None:
         from danaco_diagnostic import akcje
         self.assertIn("przywroc-dostep", akcje.AKCJE)
-        self.assertEqual(akcje.AKCJE_ODCZYTU, ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", "testuj-polaczenia"))
+        self.assertEqual(sorted(akcje.AKCJE_ODCZYTU), ["odswiez-stan-kosza", "porzadek-procesow", "sprawdz-dostep", "testuj-polaczenia"])
         self.assertNotIn("odblokuj-claude", akcje.AKCJE)
 
 
