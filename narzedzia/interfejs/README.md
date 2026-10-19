@@ -14,6 +14,7 @@ lista kontrolna orkiestratora po scaleniu (`python3 -m narzedzia.interfejs.gener
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `generuj_index.py` | wpisuje między `<!-- arkusze: generowane z manifest.json -->` … `<!-- /arkusze -->` wiersze `<link rel="stylesheet">`, a między `<!-- moduly: generowane z manifest.json -->` … `<!-- /moduly -->` wiersze `<script type="module">` w kolejności z manifestu (nazwy komponentów rozwiązane przez `danaco_diagnostic.interfejs.manifest`); `--sprawdz` tylko porównuje (kod wyjścia 1 przy różnicy), `--katalog` wskazuje inny katalog szablonu | administrator | tak |
+| `przenies_komponent.py` | zmiana nazwy komponentu: `git mv` katalogu i plików, zamiana nazwy i przedrostka klas CSS oraz identyfikatorów w wybranym zakresie plików (`manifest.json`, `kaskada.json`, importy, README, selektory testów), przeniesienie pliku dodatkowego (`--plik-dodatkowy`), ostrzeżenia o zapisie w nazwach funkcji i modułów, o zbiegu identyfikatorów i o plikach poza zakresem; `--sucho` pokazuje zmiany bez zapisu; jeden komponent na jedno uruchomienie i jeden commit | administrator | tak |
 
 ## Manifest (`app/szablon/manifest.json`)
 | Pole | Treść |
