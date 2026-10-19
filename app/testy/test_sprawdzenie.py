@@ -7,7 +7,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from danaco_diagnostic import mowa_zdalna, sprawdzenie
+from danaco_diagnostic import mowa_zdalna
+from danaco_diagnostic.polecenia import sprawdzenie
 from danaco_diagnostic.kontekst import BladPolecenia, Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_mock_code_cli, zapisz_klucz

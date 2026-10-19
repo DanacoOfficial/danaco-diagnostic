@@ -14,17 +14,18 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import NAZWA_USLUGI, kosz_wpisy
-from .asystent_miejsce import BladMiejsca
-from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
-from .tokeny_kont import nazwy_kont
-from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
-from .mowa_zdalna import brakujace_pliki, mowa_zdalna
-from .sasiedzi import ssh_do
-from .skladanie_interfejsu import zloz_szablon
-from .strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
-from .ustawienia import Ustawienia
-from .uwierzytelnianie import Uwierzytelnianie
+from .. import NAZWA_USLUGI
+from ..domeny.asystent.miejsce import BladMiejsca
+from ..domeny.asystent.miejsce import wczytaj as wczytaj_polecenie_miejsca
+from ..domeny.asystent.mowa_zdalna import brakujace_pliki, mowa_zdalna
+from ..domeny.pliki import kosz_wpisy
+from ..domeny.serwery.sasiedzi import ssh_do
+from ..domeny.wlasciciel.uwierzytelnianie import Uwierzytelnianie
+from ..interfejs.skladanie import zloz_szablon
+from ..interfejs.strona import MIEJSCE_NA_STAN, NAZWA_SZABLONU
+from ..rdzen.kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
+from ..ustawienia import Ustawienia
+from ..wspolne.tokeny_kont import nazwy_kont
 
 MAKS_WIEK_STRONY_S = 180
 LIMIT_SPRAWDZENIA_ZDALNEGO_S = 15.0

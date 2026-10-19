@@ -45,12 +45,12 @@ from ..dziennik import dziennik
 from ..kontekst import Kontekst
 from ..pliki import zapisz_atomowo
 from ..sasiedzi import Sasiedzi
-from ..sprawdzenie import sprawdz_instalacje
 from ..stalwart import KlientStalwart
 from ..strona import Strona
 from ..usluga import Usluga
 from ..ustawienia import SCIEZKA_USTAWIEN, BladUstawien, Ustawienia, wczytaj
 from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from .sprawdzenie import sprawdz_instalacje
 
 KOD_BLEDU_USTAWIEN = 78
 
