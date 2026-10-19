@@ -5,6 +5,7 @@ Użycie (z korzenia repozytorium):
   python3 narzedzia/interfejs/readme_komponentow.py             zapisuje bloki w README komponentów i wykaz w komponenty/README.md
   python3 narzedzia/interfejs/readme_komponentow.py --sprawdz   tylko porównuje (kod wyjścia 1, gdy któryś README jest nieaktualny)
   python3 narzedzia/interfejs/readme_komponentow.py --bloki     tylko README komponentów      --wykaz   tylko komponenty/README.md
+  python3 narzedzia/interfejs/readme_komponentow.py --importy   wypisuje importy interfejsu jako treść pliku testy/architektura/importy-interfejsu.json
   python3 narzedzia/interfejs/readme_komponentow.py --wprowadz  jednorazowo zamienia ręczne punkty „Moduły importujące” i „Publiczny interfejs”
                                                                 w README komponentów na bloki ze znacznikami (stary tekst wypisuje do przeglądu)
 
@@ -22,6 +23,7 @@ Ograniczenia czytnika ES: bierze pod uwagę instrukcje `import`/`export` zaczyna
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -41,6 +43,18 @@ POCZATEK_BLOKU = {
     "wykaz": "<!-- generowane: wykaz -->",
 }
 SZEROKOSC_WIERSZA = 150
+# Moduły wspólne bez wiedzy o komponentach (projekt architektury D.2: dzisiejsze `wspolne/podstawa/`); żaden z nich nie importuje komponentów.
+MODULY_WSPOLNE_PODSTAWY = (
+    "wspolne/drzewo-dom.js", "wspolne/formatowanie.js", "wspolne/historia-przegladarki.js", "wspolne/oceny.js", "wspolne/opisy.js", "wspolne/stale.js",
+    "wspolne/trasy.js", "wspolne/uzgadnianie.js",
+)
+OPIS_IMPORTOW = (
+    "Zamrożony stan importów interfejsu (zapadka testu testy/architektura/test_importy_interfejsu.py, projekt architektury D.2). Sekcje: wspolne_do_komponentow — "
+    "moduły wspólne, które importują komponenty; podstawa_do_wspolnych — komponenty grupy podstawa, które importują moduły wspólne spoza podstawy wspólnej; "
+    "szkielet_do_domen — komponenty szkieletu, które importują komponenty domenowe; miedzy_domenami — komponenty domenowe, które importują komponenty innej grupy domenowej. "
+    "Lista może tylko maleć: nowy import wymaga świadomego wpisu w tym pliku, a znikający import — usunięcia wpisu. "
+    "Odtworzenie: python3 narzedzia/interfejs/readme_komponentow.py --importy."
+)
 MAKS_ZNAKOW_ROLI = 200  # pierwsze zdanie „Cel” trafia do wykazu w komponenty/README.md, więc ma być krótkie
 SKROTY = ("np.", "tzn.", "tj.", "m.in.", "itd.", "itp.", "tzw.", "ok.", "godz.", "ang.")
 OPISY_GRUP = {
@@ -302,6 +316,24 @@ def importy_komponentow_do_wspolnych(graf: Graf, katalogi: dict[str, str]) -> di
     return {zrodlo: sorted(zbior) for zrodlo, zbior in sorted(wynik.items())}
 
 
+def importy_interfejsu(korzen: Path) -> dict:
+    """Importy interfejsu w postaci zamrażanej w `testy/architektura/importy-interfejsu.json` (sekcje opisane w `OPIS_IMPORTOW`)."""
+    rozwiazany = manifest_interfejsu.rozwiaz(korzen)
+    katalogi = katalogi_komponentow(korzen, rozwiazany)
+    graf = zbuduj_graf(korzen)
+    grupa = rozwiazany.manifest.grupa
+    domenowe = {grupa_ for grupa_ in manifest_interfejsu.GRUPY if grupa_ not in ("podstawa", "szkielet")}
+    z_komponentow = importy_miedzy_komponentami(graf, katalogi)
+    do_wspolnych = importy_komponentow_do_wspolnych(graf, katalogi)
+    return {
+        "opis": OPIS_IMPORTOW,
+        "wspolne_do_komponentow": importy_wspolnych_do_komponentow(graf, katalogi),
+        "podstawa_do_wspolnych": {z: lista for z, lista in ((z, [m for m in moduly if m not in MODULY_WSPOLNE_PODSTAWY]) for z, moduly in do_wspolnych.items() if grupa[z] == "podstawa") if lista},
+        "szkielet_do_domen": {z: lista for z, lista in ((z, [c for c in cele if grupa[c] in domenowe]) for z, cele in z_komponentow.items() if grupa[z] == "szkielet") if lista},
+        "miedzy_domenami": {z: lista for z, lista in ((z, [c for c in cele if grupa[c] in domenowe and grupa[c] != grupa[z]]) for z, cele in z_komponentow.items() if grupa[z] in domenowe) if lista},
+    }
+
+
 # ---------------------------------------------------------------- bloki README
 
 def blok_importujacych(importerzy: list[str], pakiet: str | None) -> list[str]:
@@ -464,12 +496,16 @@ def main(argumenty: list[str] | None = None) -> int:
     parser.add_argument("--bloki", action="store_true", help="tylko bloki w README komponentów")
     parser.add_argument("--wykaz", action="store_true", help="tylko wykaz w komponenty/README.md")
     parser.add_argument("--wprowadz", action="store_true", help="jednorazowo zamień ręczne punkty o importerach i eksportach na bloki ze znacznikami")
+    parser.add_argument("--importy", action="store_true", help="wypisz importy interfejsu w postaci pliku testy/architektura/importy-interfejsu.json")
     parser.add_argument("--katalog", type=Path, default=KATALOG_SZABLONU, help="katalog szablonu (domyślnie app/szablon)")
     opcje = parser.parse_args(argumenty)
     korzen = opcje.katalog.resolve()
     try:
         if opcje.wprowadz:
             return wprowadz_we_wszystkich(korzen)
+        if opcje.importy:
+            print(json.dumps(importy_interfejsu(korzen), ensure_ascii=False, indent=2))
+            return 0
         wybrano_bloki = opcje.bloki or not opcje.wykaz
         wybrano_wykaz = opcje.wykaz or not opcje.bloki
         plan = zaplanuj(korzen, bloki=wybrano_bloki, wykaz=wybrano_wykaz)

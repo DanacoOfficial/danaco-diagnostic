@@ -159,6 +159,39 @@ class TestGrafuImportow(PodstawaSzablonu):
         self.assertEqual(graf.importy["komponenty/widok/widok.js"], [])
 
 
+class TestImportowInterfejsu(unittest.TestCase):
+    """Sekcje `importy_interfejsu` na małym szablonie: moduł wspólny, podstawa, szkielet i dwie grupy domenowe."""
+
+    def test_sekcje_zawieraja_tylko_importy_zakazane_w_projekcie_i_sa_posortowane(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            korzen = Path(tmp)
+            (korzen / "wspolne").mkdir()
+            (korzen / "wspolne" / "drzewo-dom.js").write_text("export function h() {}\n", encoding="utf-8")
+            (korzen / "wspolne" / "widoki.js").write_text('import { plik } from "../komponenty/plik/plik.js";\nexport function zbuduj() { plik(); }\n', encoding="utf-8")
+            moduly = {
+                "podstawa-a": ("podstawa", 'import { h } from "../../wspolne/drzewo-dom.js";\nimport { zbuduj } from "../../wspolne/widoki.js";\nexport function a() { h(zbuduj); }\n'),
+                "podstawa-b": ("podstawa", 'import { a } from "../podstawa-a/podstawa-a.js";\nexport function b() { a(); }\n'),
+                "ramy": ("szkielet", 'import { plik } from "../plik/plik.js";\nimport { a } from "../podstawa-a/podstawa-a.js";\nexport function ramy() { plik(a); }\n'),
+                "plik": ("pliki", 'import { poczta } from "../poczta/poczta.js";\nimport { ramy } from "../ramy/ramy.js";\nexport function plik() { poczta(ramy); }\n'),
+                "poczta": ("poczta", 'import { plik } from "../plik/plik.js";\nexport function poczta() { plik(); }\n'),
+            }
+            for nazwa, (_, tresc) in moduly.items():
+                katalog = korzen / "komponenty" / nazwa
+                katalog.mkdir(parents=True)
+                (katalog / "README.md").write_text(f"# {nazwa}\n", encoding="utf-8")
+                (katalog / f"{nazwa}.js").write_text(tresc, encoding="utf-8")
+            (korzen / manifest.NAZWA_MANIFESTU).write_text(json.dumps({
+                "wersja": 1, "arkusze": [], "moduly": [], "kontenery": [], "pakiety_na_zadanie": {}, "zaleznosci_kaskady": [],
+                "grupa": {n: grupa for n, (grupa, _) in moduly.items()},
+            }), encoding="utf-8")
+            importy = g.importy_interfejsu(korzen)
+        self.assertEqual(importy["wspolne_do_komponentow"], {"wspolne/widoki.js": ["plik"]})
+        self.assertEqual(importy["podstawa_do_wspolnych"], {"podstawa-a": ["wspolne/widoki.js"]})
+        self.assertEqual(importy["szkielet_do_domen"], {"ramy": ["plik"]})
+        self.assertEqual(importy["miedzy_domenami"], {"plik": ["poczta"], "poczta": ["plik"]})
+        self.assertIn("--importy", importy["opis"])
+
+
 class TestBlokow(unittest.TestCase):
     def test_wstaw_blok_zastepuje_tresc_miedzy_znacznikami_i_jest_idempotentny(self) -> None:
         tekst = "przed\n<!-- generowane: importujace -->\nstare\n<!-- koniec -->\npo\n"

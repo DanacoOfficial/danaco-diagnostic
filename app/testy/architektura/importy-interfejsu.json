@@ -1,0 +1,359 @@
+{
+  "opis": "Zamrożony stan importów interfejsu (zapadka testu testy/architektura/test_importy_interfejsu.py, projekt architektury D.2). Sekcje: wspolne_do_komponentow — moduły wspólne, które importują komponenty; podstawa_do_wspolnych — komponenty grupy podstawa, które importują moduły wspólne spoza podstawy wspólnej; szkielet_do_domen — komponenty szkieletu, które importują komponenty domenowe; miedzy_domenami — komponenty domenowe, które importują komponenty innej grupy domenowej. Lista może tylko maleć: nowy import wymaga świadomego wpisu w tym pliku, a znikający import — usunięcia wpisu. Odtworzenie: python3 narzedzia/interfejs/readme_komponentow.py --importy.",
+  "wspolne_do_komponentow": {
+    "wspolne/config-akcje.js": [
+      "okno-naprawy"
+    ],
+    "wspolne/config-dane.js": [
+      "logowanie",
+      "okno-naprawy"
+    ],
+    "wspolne/config-zasoby-akcje.js": [
+      "okno-naprawy"
+    ],
+    "wspolne/config-zasoby-dane.js": [
+      "logowanie",
+      "okno-naprawy"
+    ],
+    "wspolne/dla-obszarow.js": [
+      "plakietka"
+    ],
+    "wspolne/elementy-config.js": [
+      "komunikat",
+      "plakietka"
+    ],
+    "wspolne/hooki-dane.js": [
+      "logowanie",
+      "okno-naprawy"
+    ],
+    "wspolne/komunikacja.js": [
+      "asystent",
+      "baner",
+      "logowanie",
+      "nowa-wersja",
+      "okno-naprawy",
+      "propozycja-powiadomien",
+      "stan-polaczenia",
+      "stopka"
+    ],
+    "wspolne/konfiguracja-dane.js": [
+      "logowanie",
+      "okno-naprawy"
+    ],
+    "wspolne/pakiet-na-zadanie.js": [
+      "komunikat",
+      "nowa-wersja"
+    ],
+    "wspolne/rejestr-obszarow.js": [
+      "aktualizacje",
+      "alarmy",
+      "automatyzacje",
+      "centrum-napraw",
+      "danaco-too",
+      "dostep",
+      "dyski",
+      "dzienniki",
+      "historia-napraw",
+      "konta",
+      "kontenery",
+      "kopie",
+      "kosz",
+      "maszyny",
+      "pamiec",
+      "polaczenia",
+      "procesor",
+      "procesy",
+      "sesje-claude",
+      "siec",
+      "uslugi",
+      "uwierzytelnienia",
+      "witryny",
+      "wykres",
+      "zadania",
+      "zapora"
+    ],
+    "wspolne/rysowanie-widoku.js": [
+      "alarm",
+      "alarmy-dzialania",
+      "baner",
+      "dostep",
+      "dymek",
+      "edytor",
+      "eksplorator",
+      "historia-napraw",
+      "kosz",
+      "lista-stopniowa",
+      "naglowek",
+      "naglowek-strony",
+      "powiadomienie",
+      "procesy",
+      "przegladanie-opisow",
+      "sesje-claude",
+      "stan-polaczenia",
+      "statystyki",
+      "stopka",
+      "strony",
+      "tabela",
+      "terminal",
+      "uslugi",
+      "zadania"
+    ],
+    "wspolne/serwery.js": [
+      "alarm",
+      "komunikat",
+      "przycisk"
+    ],
+    "wspolne/uruchomienie.js": [
+      "asystent",
+      "baner",
+      "dymek",
+      "edytor",
+      "logowanie",
+      "naglowek",
+      "nowa-wersja",
+      "odwiedziny",
+      "panel-nawigacji",
+      "propozycja-powiadomien",
+      "stan-polaczenia",
+      "tabela",
+      "telefon"
+    ],
+    "wspolne/widoki.js": [
+      "blok",
+      "edytor",
+      "eksplorator",
+      "kosz",
+      "poczta",
+      "pomoc",
+      "profil",
+      "pulpit",
+      "repozytorium-konfiguracji",
+      "samouczek",
+      "serwery-dodawanie",
+      "strona-obszaru",
+      "strona-serwera",
+      "strony",
+      "szczegoly",
+      "zadania"
+    ],
+    "wspolne/zarzadzanie.js": [
+      "eksplorator",
+      "komunikat",
+      "kontenery"
+    ]
+  },
+  "podstawa_do_wspolnych": {
+    "filtry": [
+      "wspolne/rysowanie-widoku.js"
+    ],
+    "lista-stopniowa": [
+      "wspolne/rysowanie-widoku.js"
+    ],
+    "roznice": [
+      "wspolne/roznice-model.js"
+    ],
+    "zaznaczanie-hurtowe": [
+      "wspolne/dla-obszarow.js",
+      "wspolne/komunikacja.js",
+      "wspolne/rysowanie-widoku.js"
+    ]
+  },
+  "szkielet_do_domen": {
+    "naglowek": [
+      "asystent",
+      "odwiedziny",
+      "poczta",
+      "serwery-dodawanie",
+      "strony",
+      "ustawienia-asystenta"
+    ],
+    "nowa-wersja": [
+      "asystent",
+      "edytor",
+      "pasek-wierzch",
+      "terminal",
+      "ustawienia-asystenta"
+    ],
+    "okno-naprawy": [
+      "dostep",
+      "kontenery",
+      "logowanie",
+      "maszyny",
+      "procesy",
+      "sesje-claude",
+      "uslugi"
+    ],
+    "panel-nawigacji": [
+      "terminal"
+    ],
+    "pulpit": [
+      "alarm",
+      "alarmy-dzialania",
+      "dyski",
+      "historia-napraw",
+      "pamiec",
+      "procesor",
+      "serwery-dodawanie",
+      "strony",
+      "wykres",
+      "zadania"
+    ],
+    "strona-obszaru": [
+      "pamiec"
+    ],
+    "strona-serwera": [
+      "alarm",
+      "dyski",
+      "pamiec",
+      "procesor",
+      "serwery-dodawanie",
+      "wykres"
+    ],
+    "szczegoly": [
+      "alarm",
+      "alarmy-dzialania",
+      "element-sciezki",
+      "kontenery",
+      "kosz",
+      "maszyny",
+      "pamiec",
+      "procesy",
+      "sesje-claude",
+      "uslugi"
+    ],
+    "szukaj": [
+      "polaczenia",
+      "uwierzytelnienia"
+    ],
+    "telefon": [
+      "logowanie",
+      "profil"
+    ]
+  },
+  "miedzy_domenami": {
+    "asystent": [
+      "aktualizacje",
+      "logowanie",
+      "maszyny",
+      "procesy",
+      "uslugi",
+      "zadania"
+    ],
+    "config-alarmy": [
+      "alarm"
+    ],
+    "dostep": [
+      "element-sciezki",
+      "logowanie"
+    ],
+    "dyski": [
+      "eksplorator",
+      "element-sciezki"
+    ],
+    "edytor": [
+      "serwery-dodawanie"
+    ],
+    "eksplorator": [
+      "logowanie",
+      "serwery-dodawanie"
+    ],
+    "element-sciezki": [
+      "serwery-dodawanie",
+      "terminal"
+    ],
+    "historia-napraw": [
+      "eksplorator",
+      "element-sciezki",
+      "odwiedziny",
+      "poczta",
+      "przywracanie-kopii",
+      "serwery-dodawanie",
+      "terminal"
+    ],
+    "konta": [
+      "element-sciezki"
+    ],
+    "konta-modelu": [
+      "config-podglad-zasobu"
+    ],
+    "kontenery": [
+      "element-sciezki"
+    ],
+    "kopie": [
+      "eksplorator",
+      "przywracanie-kopii"
+    ],
+    "kosz": [
+      "eksplorator",
+      "serwery-dodawanie"
+    ],
+    "koszty": [
+      "config-podglad-zasobu"
+    ],
+    "logowanie": [
+      "terminal",
+      "ustawienia-asystenta"
+    ],
+    "maszyny": [
+      "eksplorator",
+      "element-sciezki"
+    ],
+    "odwiedziny": [
+      "historia-napraw",
+      "logowanie",
+      "witryny",
+      "wykres"
+    ],
+    "poczta": [
+      "eksplorator",
+      "serwery-dodawanie"
+    ],
+    "procesy": [
+      "eksplorator",
+      "element-sciezki"
+    ],
+    "przywracanie-kopii": [
+      "serwery-dodawanie"
+    ],
+    "samouczek": [
+      "dyski",
+      "kontenery",
+      "uslugi"
+    ],
+    "serwery-dodawanie": [
+      "logowanie",
+      "terminal"
+    ],
+    "sesje-claude": [
+      "poczta",
+      "terminal"
+    ],
+    "strony": [
+      "logowanie",
+      "witryny",
+      "wykres"
+    ],
+    "terminal": [
+      "logowanie",
+      "serwery-dodawanie"
+    ],
+    "uwierzytelnienia": [
+      "terminal"
+    ],
+    "witryny": [
+      "element-sciezki",
+      "odwiedziny",
+      "strony"
+    ],
+    "wydania": [
+      "logowanie"
+    ],
+    "zadania": [
+      "eksplorator",
+      "element-sciezki"
+    ],
+    "zlecenia": [
+      "logowanie"
+    ]
+  }
+}
