@@ -1,7 +1,7 @@
 # dokumentacja — stan rozbudowy danaco-diagnostic
 
 ## Cel
-Plan, stan i dziennik rozbudowy programu (`rozbudowa.md`): z niego następna sesja wie, co jest zrobione i od czego
+Plan, stan i dziennik rozbudowy programu (`dziennik-rozbudowy.md`, materiał historyczny): z niego następna sesja wie, co jest zrobione i od czego
 zacząć. Opis działania programu jest w `README.md` w katalogu głównym repozytorium.
 
 ## Kto korzysta
@@ -11,7 +11,8 @@ Właściciel i kolejni agenci pracujący nad danaco-diagnostic.
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | admin | tak |
-| `rozbudowa.md` | plan i stan rozbudowy, dziennik zmian, punkt wznowienia przerwanej sesji | agent sesji | tak |
+| `dziennik-rozbudowy.md` | dawny `rozbudowa.md`: plan i stan rozbudowy, dziennik zmian, punkt wznowienia przerwanej sesji | agent sesji | tak |
+| `zaleglosci.md` | dawny `docs/zaleglosci.md`: zaległości ≥ 7 dni ze stanu 14.10.2026 (gałęzie niescalone, sprawy otwarte, sesje) | agent sesji | tak |
 | `zamkniecie-zaleglosci-2026-10.md` | diagnozy i dowody zamknięcia zaległości Z01–Z43 fazy F-B1 (pamięć usługi, pomiar `/_o.js`, push na telefon, poczta wysyłkowa, instrukcje) | agent sesji | tak |
 | `danaco-code-cli-config/` | pełna konfiguracja Code CLI: podział pracy na dwa serwery, pakiety, źródła wykazu | admin | tak |
 | `code-cli-panel-kontrakt.md` | kontrakt gałęzi `funkcja-silnik-panel`: pozycje Code CLI w zakładce Danaco Config (katalog `opcje/code-cli.json`, 8 plików miejsca, podział pracy agentów) | admin (sesja e12d41a6) | tak |
