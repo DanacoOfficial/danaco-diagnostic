@@ -45,8 +45,8 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
             return wynik
 
         ustawienia = ustawienia_probne(self.katalog, sasiedzi=[
-            {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "admin@danaco-server", "ssh_konto": "admin"},
-            {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "admin@x", "ssh_konto": "admin", "wylaczony": True}, {"serwer": "bez-ssh", "adresy": ["http://10.77.0.9:8960"]},
+            {"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-official@danaco-server", "ssh_konto": "danaco-official"},
+            {"serwer": "danaco-wylaczony", "adresy": [], "ssh": "danaco-official@x", "ssh_konto": "danaco-official", "wylaczony": True}, {"serwer": "bez-ssh", "adresy": ["http://10.77.0.9:8960"]},
         ])
         return oz.OdczytySerwerow(lambda: ustawienia, uruchom), wywolania
 
@@ -54,7 +54,7 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
         serwisy, wywolania = self.odczyt(FalszywyProces(0, json.dumps({"konta": []}).encode()))
         self.assertEqual(serwisy.odczytaj("danaco-server", "konta", {"szukaj": "x'; reboot #"}), {"konta": []})
         polecenie, nazwane = wywolania[0]
-        self.assertEqual(polecenie[:5], ["setpriv", "--reuid", "admin", "--regid", "admin"])
+        self.assertEqual(polecenie[:5], ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official"])
         zdalne = polecenie[-1]
         self.assertEqual(zdalne, "sudo -n /usr/local/sbin/danaco-diagnostic zarzadzanie-odczyt -")
         self.assertEqual(json.loads(nazwane["input"]), {"odczyt": "konta", "parametry": {"szukaj": "x'; reboot #"}})

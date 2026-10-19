@@ -1,13 +1,18 @@
+import importlib
 import json
 import os
 import pwd
 import stat
 import subprocess
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from danaco_diagnostic import sasiedzi as modul
+from danaco_diagnostic import serwer as modul_serwera
+from danaco_diagnostic.domeny import serwery as pakiet_serwery
 from danaco_diagnostic.sasiedzi import Sasiedzi, ssh_jako
 from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 
@@ -65,7 +70,7 @@ class PodstawaSasiadow(PrzypadekZKatalogiem):
         zapisz_klucz(self.katalog)
         self.u = ustawienia_probne(
             self.katalog,
-            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "admin"}],
+            sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": "danaco-official"}],
         )
         self.uw = Uwierzytelnianie(self.u)
         self.sasiedzi = Sasiedzi(self.u, self.uw)
@@ -86,18 +91,18 @@ class PodstawaSasiadow(PrzypadekZKatalogiem):
 class TestBudowyPoleceniaSsh(unittest.TestCase):
     def test_setpriv_zamiast_runuser(self) -> None:
         with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=True):
-            polecenie = ssh_jako("admin", "danaco-server", "cat /run/danaco-diagnostic/stan.json")
+            polecenie = ssh_jako("danaco-official", "danaco-server", "cat /run/danaco-diagnostic/stan.json")
         self.assertEqual(
             polecenie,
-            ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh",
+            ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official", "--init-groups", "ssh",
              "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "danaco-server", "cat /run/danaco-diagnostic/stan.json"],
         )
         self.assertNotIn("runuser", polecenie)
 
     def test_usluga_bez_roota_zmienia_konto_przez_sudo(self) -> None:
         with mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=False):
-            polecenie = ssh_jako("admin", "danaco-nexus", "ffmpeg -version")
-        self.assertEqual(polecenie, ["sudo", "-n", "-u", "admin", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+            polecenie = ssh_jako("danaco-official", "danaco-nexus", "ffmpeg -version")
+        self.assertEqual(polecenie, ["sudo", "-n", "-u", "danaco-official", "ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
                                      "danaco-nexus", "ffmpeg -version"])
         self.assertNotIn("setpriv", polecenie)
 
@@ -106,6 +111,12 @@ class TestBudowyPoleceniaSsh(unittest.TestCase):
             polecenie = ssh_jako("obce-konto", "alias", "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane")
         self.assertEqual(polecenie[:6], ["setpriv", "--reuid", "obce-konto", "--regid", "obce-konto", "--init-groups"])
         self.assertEqual(polecenie[-2:], ["alias", "sudo -n /usr/local/sbin/danaco-diagnostic wykonaj-podpisane"])
+
+    def test_publiczny_przelacznik_roota_idzie_za_podstawionym(self) -> None:
+        """Moduły spoza `sasiedzi` wołają publiczne `dziala_jako_root`; testy podstawiają dawną nazwę i podstawienie ma działać dla obu (A03-18)."""
+        for wartosc in (True, False):
+            with self.subTest(root=wartosc), mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=wartosc):
+                self.assertIs(modul.dziala_jako_root(), wartosc)
 
 
 class TestStanuSasiada(PodstawaSasiadow):
@@ -178,6 +189,35 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
         self.assertEqual(argv[-1], modul.POLECENIE_AKCJI_SSH)
         wejscie = json.loads(run.call_args.kwargs["input"].decode("utf-8"))
         self.assertEqual(set(wejscie), {"tresc", "podpis"})
+        tresc = json.loads(wejscie["tresc"])
+        self.assertEqual((tresc["dla"], tresc["zlecil"], tresc["akcja"]), ("danaco-server", "danaco-nexus", "zwolnij-pamiec-podreczna"), "adresat w treści podpisanej")
+
+    def test_tresc_podpisana_ma_adresata_i_przechodzi_weryfikacje_odbiorcy(self) -> None:
+        """Pole `dla` wchodzi do treści i podpisu także na drodze HTTP; odbiorca odczytuje je z treści po sprawdzeniu podpisu (A02-01, decyzja D-15)."""
+        wyslane: list[tuple[bytes, dict[str, str]]] = []
+
+        class Polaczenie:
+            timeout = 0.0
+
+            def request(self, metoda: str, sciezka: str, body: bytes = b"", headers: dict[str, str] | None = None) -> None:
+                wyslane.append((body, dict(headers or {})))
+
+            def getresponse(self) -> mock.Mock:
+                return mock.Mock(status=200, read=lambda _ile: json.dumps({"ok": True, "komunikat": "zrobione"}).encode("utf-8"))
+
+            def close(self) -> None:
+                pass
+
+        with mock.patch.object(modul, "_port_otwarty", return_value=True), mock.patch.object(modul, "_polacz", return_value=Polaczenie()):
+            odpowiedz = self.sasiedzi.wyslij_polecenie("danaco-server", self.tresc(), 30.0)
+        self.assertEqual(odpowiedz, {"ok": True, "komunikat": "zrobione"})
+        tresc, naglowki = wyslane[0]
+        self.assertEqual(json.loads(tresc)["dla"], "danaco-server")
+        katalog_odbiorcy = self.katalog / "odbiorca"
+        odbiorca = ustawienia_probne(katalog_odbiorcy, serwer="danaco-server", serwer_akcji="danaco-nexus", klucz_serwerow=str(self.katalog / "klucz"))
+        dane = Uwierzytelnianie(odbiorca).zweryfikuj_podpis(tresc.decode("utf-8"), naglowki["X-Danaco-Diagnostic-Podpis"])
+        self.assertEqual((dane["dla"], dane["zlecil"], dane["akcja"], dane["tryb"]), ("danaco-server", "danaco-nexus", "zwolnij-pamiec-podreczna", "wykonaj"))
+        self.assertNotIn("dla", self.tresc(), "słownik wywołującego nie jest zmieniany")
 
     def test_ssh_przekroczyl_czas(self) -> None:
         zalozenie = mock.patch.object(modul, "_port_otwarty", return_value=False)
@@ -196,11 +236,11 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
 
 class TestPoleceniaPrzezGniazdo(unittest.TestCase):
     def test_polecenie_idzie_kanalem_trwalego_polaczenia(self) -> None:
-        polecenie = ssh_jako("admin", "danaco-server", "cat x", gniazdo=Path("/run/danaco-diagnostic/ssh-admin/danaco-server"))
-        self.assertEqual(polecenie[-6:], ["-o", "ControlMaster=no", "-o", 'ControlPath="/run/danaco-diagnostic/ssh-admin/danaco-server"', "danaco-server", "cat x"])
+        polecenie = ssh_jako("danaco-official", "danaco-server", "cat x", gniazdo=Path("/run/danaco-diagnostic/ssh-danaco-official/danaco-server"))
+        self.assertEqual(polecenie[-6:], ["-o", "ControlMaster=no", "-o", 'ControlPath="/run/danaco-diagnostic/ssh-danaco-official/danaco-server"', "danaco-server", "cat x"])
 
     def test_procent_w_sciezce_nie_jest_rozwijany_przez_ssh(self) -> None:
-        polecenie = ssh_jako("admin", "alias", gniazdo=Path("/run/a%b/s"))
+        polecenie = ssh_jako("danaco-official", "alias", gniazdo=Path("/run/a%b/s"))
         self.assertIn('ControlPath="/run/a%%b/s"', polecenie)
 
 
@@ -296,6 +336,26 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
         self.assertTrue(self.sasiedzi.stan("danaco-server").osiagalny)
 
+    def test_czekanie_na_gniazdo_nie_trzyma_blokady_polaczenia(self) -> None:
+        """Wątek czekający na gniazdo zestawianego połączenia (do kilku sekund) nie blokuje innych wątków pytających o gniazdo (A01-22)."""
+        polaczenie = self.sasiedzi._polaczenia["danaco-server"]
+        wyniki: list[Path | None] = []
+        with mock.patch.object(modul, "LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 1.5), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
+            watek = threading.Thread(target=lambda: wyniki.append(polaczenie.gniazdo_gotowe()), daemon=True)
+            watek.start()
+            koniec = time.monotonic() + 2.0
+            while not FalszywePolaczenie.uruchomione and time.monotonic() < koniec:
+                time.sleep(0.01)
+            self.assertEqual(len(FalszywePolaczenie.uruchomione), 1, "połączenie zostało uruchomione")
+            poczatek = time.monotonic()
+            self.assertTrue(polaczenie._blokada.acquire(timeout=0.5), "blokada wolna w trakcie czekania na gniazdo")
+            polaczenie._blokada.release()
+            self.assertLess(time.monotonic() - poczatek, 0.5)
+            self.assertIsNone(polaczenie.gniazdo_gotowe(), "drugi pytający nie czeka: połączenie wciąż się zestawia, polecenie idzie osobno")
+            watek.join(3.0)
+        self.assertEqual(wyniki, [None])
+        self.assertEqual(len(FalszywePolaczenie.uruchomione), 1, "zestawiane połączenie nie jest przerywane ani dublowane")
+
     def test_zamkniecie_konczy_polaczenie_na_stale(self) -> None:
         self.sasiedzi.odswiez(self.sasiad)
         self.sasiedzi.zamknij()
@@ -323,6 +383,39 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         sasiedzi.odswiez(self.sasiad)
         self.assertEqual(FalszywePolaczenie.uruchomione, [])
         self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
+
+
+
+class TestPakietuSerwery(unittest.TestCase):
+    """Pakiet domeny serwerów (`domeny/serwery/`): kody błędów zgodne z HTTP, wykaz modułów i aliasy dawnych ścieżek (etap 1 migracji)."""
+
+    ALIASY = {
+        "sasiedzi": "domeny.serwery.sasiedzi", "dodawanie_serwerow": "domeny.serwery.dodawanie_serwerow", "polaczenia": "domeny.serwery.polaczenia",
+        "dostep_tunel": "domeny.serwery.dostep_tunel",
+        # Adaptery nad sąsiadami przeniesione do katalogów swoich domen (właściciele katalogów: W05, W10, W06).
+        "pliki_serwerow": "domeny.pliki.serwerow", "poczta_serwerow": "domeny.poczta.serwerow", "zadania_szczegoly": "domeny.zarzadzanie.zadania_szczegoly",
+    }
+
+    def test_kody_bledow_domeny_sa_w_tablicy_statusow_http(self) -> None:
+        for kod, status in pakiet_serwery.KODY_BLEDOW.items():
+            with self.subTest(kod=kod):
+                self.assertEqual(modul_serwera.STATUSY_BLEDOW[kod], status)
+
+    def test_wykaz_modulow_wskazuje_istniejace_moduly(self) -> None:
+        for nazwa in pakiet_serwery.__all__:
+            with self.subTest(modul=nazwa):
+                importlib.import_module(f"danaco_diagnostic.domeny.serwery.{nazwa}")
+        self.assertEqual(pakiet_serwery.__all__, sorted(pakiet_serwery.__all__))
+
+    def test_dawne_sciezki_sa_tym_samym_modulem(self) -> None:
+        for stara, nowa in self.ALIASY.items():
+            with self.subTest(modul=stara):
+                dawny = importlib.import_module(f"danaco_diagnostic.{stara}")
+                self.assertIs(dawny, importlib.import_module(f"danaco_diagnostic.{nowa}"))
+                self.assertEqual(dawny.__name__, f"danaco_diagnostic.{nowa}")
+        # Podstawienie przez dawną ścieżkę trafia do prawdziwego modułu (tak robią testy: `mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root")`).
+        from danaco_diagnostic.domeny.serwery import sasiedzi as nowe
+        self.assertIs(modul.dziala_jako_root, nowe.dziala_jako_root)
 
 
 if __name__ == "__main__":

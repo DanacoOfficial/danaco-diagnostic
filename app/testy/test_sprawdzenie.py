@@ -1,11 +1,14 @@
+import grp
+import importlib.metadata
 import os
+import socket
 import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import mowa_zdalna, sprawdzenie
-from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic.kontekst import BladPolecenia, Kontekst
 
 from .podstawa import PrzypadekZKatalogiem, polecenie_miejsca_probne, ustawienia_probne, zapisz_mock_code_cli, zapisz_klucz
 
@@ -81,6 +84,89 @@ class TestSamokontroli(PrzypadekZKatalogiem):
         self.assertIn(sprawdzenie._skrypt_pomiaru(self.u), self.wyniki())
 
 
+class TestKataloguStanuIGniazdaCaddy(PrzypadekZKatalogiem):
+    def test_katalog_stanu_bez_katalogu_bez_stanu_i_ze_stanem(self) -> None:
+        u = ustawienia_probne(self.katalog)
+        self.assertEqual(sprawdzenie._katalog_stanu(u)[0][0], "BŁĄD")
+        u.katalog_stanu.mkdir(parents=True)
+        self.assertEqual(sprawdzenie._katalog_stanu(u)[0][0], "UWAGA")
+        (u.katalog_stanu / "stan.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(sprawdzenie._katalog_stanu(u), [("OK", f"Katalog stanu {u.katalog_stanu} ma stan.json.")])
+        with mock.patch.object(sprawdzenie, "_nasluch", return_value=[]), mock.patch.object(sprawdzenie, "_konto_uslugi", return_value=[]):
+            self.assertIn(sprawdzenie._katalog_stanu(u)[0], sprawdzenie.sprawdz_instalacje(u))
+
+    def test_gniazdo_caddy_wymaga_gniazda_z_prawami_0660_i_grupa_caddy(self) -> None:
+        """Samokontrola sprawdza gniazdo Caddy jak usługa je tworzy: gniazdo uniksowe, 0660, grupa Caddy (A01-40)."""
+        self.assertEqual(sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog)), [], "bez `gniazdo_caddy` nic do sprawdzenia")
+        sciezka = self.katalog / "caddy.sock"
+        gniazdo = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(gniazdo.close)
+        gniazdo.bind(str(sciezka))
+        os.chmod(sciezka, 0o660)
+        grupa = grp.getgrgid(os.stat(sciezka).st_gid).gr_name
+        u = ustawienia_probne(self.katalog, gniazdo_caddy=str(sciezka), grupa_caddy=grupa)
+        self.assertEqual(sprawdzenie._gniazdo_caddy(u), [("OK", f"Gniazdo Caddy {sciezka} ma prawa 0660 i grupę {grupa}.")])
+        os.chmod(sciezka, 0o666)
+        wynik = sprawdzenie._gniazdo_caddy(u)
+        self.assertEqual(wynik[0][0], "BŁĄD")
+        self.assertIn("0666", wynik[0][1])
+        os.chmod(sciezka, 0o660)
+        self.assertEqual(sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog, gniazdo_caddy=str(sciezka), grupa_caddy="inna-grupa"))[0][0], "BŁĄD")
+        plik = self.katalog / "plik.sock"
+        plik.write_text("", encoding="utf-8")
+        self.assertIn("nie jest gniazdem", sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog, gniazdo_caddy=str(plik)))[0][1])
+        brak = sprawdzenie._gniazdo_caddy(ustawienia_probne(self.katalog, gniazdo_caddy=str(self.katalog / "nie-ma.sock")))
+        self.assertEqual(brak[0][0], "BŁĄD")
+        self.assertIn("Brak gniazda Caddy", brak[0][1])
+
+
+class TestZaleznosciIKontaUslugi(PrzypadekZKatalogiem):
+    def test_brak_cryptography_to_ostrzezenie_nie_blad(self) -> None:
+        """Jedyna zależność spoza biblioteki standardowej jest opcjonalna (decyzja D-12): samokontrola importuje moduły, które ładuje program, i ostrzega,
+        gdy się nie da — brak pakietu albo uszkodzona instalacja (A02-09); nie jest to błąd."""
+        with mock.patch.object(sprawdzenie.importlib, "import_module", side_effect=ModuleNotFoundError("No module named 'cryptography'")):
+            poziom, tekst = sprawdzenie._biblioteka_cryptography()
+        self.assertEqual(poziom, "UWAGA")
+        self.assertIn("python3-cryptography", tekst)
+
+        def uszkodzony(nazwa: str) -> None:
+            if nazwa.endswith(".aead"):
+                raise ImportError("libcrypto.so: cannot open shared object file")
+
+        with mock.patch.object(sprawdzenie.importlib, "import_module", side_effect=uszkodzony):
+            self.assertEqual(sprawdzenie._biblioteka_cryptography()[0], "UWAGA")
+        with mock.patch.object(sprawdzenie.importlib, "import_module") as import_modulu, mock.patch.object(sprawdzenie.importlib.metadata, "version", return_value="50.0.1"):
+            self.assertEqual(sprawdzenie._biblioteka_cryptography(), ("OK", "Biblioteka cryptography jest dostępna (wersja 50.0.1)."))
+        self.assertEqual([w.args[0] for w in import_modulu.call_args_list], list(sprawdzenie.MODULY_CRYPTOGRAPHY), "importowane są moduły ładowane przez program")
+        with mock.patch.object(sprawdzenie.importlib, "import_module"), \
+                mock.patch.object(sprawdzenie.importlib.metadata, "version", side_effect=importlib.metadata.PackageNotFoundError("cryptography")):
+            self.assertEqual(sprawdzenie._biblioteka_cryptography()[1], "Biblioteka cryptography jest dostępna (wersja nieznana).")
+
+    def konto_uslugi(self, wynik: object) -> list[tuple[str, str]]:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            self.assertEqual(argv[:3], ["systemctl", "show", "--no-pager"])
+            self.assertEqual(argv[-1], "danaco-diagnostic.service")
+            if isinstance(wynik, Exception):
+                raise wynik
+            return wynik
+        return sprawdzenie._konto_uslugi(Kontekst(ustawienia_probne(self.katalog), wykonawca=wykonawca))
+
+    def test_usluga_jako_root_to_ostrzezenie_a_konto_uslugi_to_ok(self) -> None:
+        """Jednostka produkcyjna ma mieć konto usługi; usługa z szablonu działa jako root (A02-02)."""
+        root = self.konto_uslugi((0, "MainPID=4321\nUser=\n"))
+        self.assertEqual(root[0][0], "UWAGA")
+        self.assertIn("działa jako root", root[0][1])
+        self.assertEqual(self.konto_uslugi((0, "MainPID=4321\nUser=root\n"))[0][0], "UWAGA")
+        self.assertEqual(self.konto_uslugi((0, "MainPID=4321\nUser=danaco-diagnostic-service\n")), [("OK", "Usługa danaco-diagnostic.service działa na koncie danaco-diagnostic-service.")])
+
+    def test_usluga_niedzialajaca_albo_bez_systemctl_to_uwaga(self) -> None:
+        self.assertIn("nie działa", self.konto_uslugi((0, "MainPID=0\nUser=\n"))[0][1])
+        self.assertEqual(self.konto_uslugi((1, "Unit danaco-diagnostic.service could not be found."))[0][0], "UWAGA")
+        brak = self.konto_uslugi(BladPolecenia("Brak programu systemctl."))
+        self.assertEqual(brak[0][0], "UWAGA")
+        self.assertIn("Nie udało się sprawdzić konta usługi", brak[0][1])
+
+
 class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
     def wyniki(self, **asystent) -> list[tuple[str, str]]:
         tokeny = self.katalog / "tokeny"
@@ -120,7 +206,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
     def test_miejsce_niezlozone_albo_z_innym_kontem_to_blad(self) -> None:
         with mock.patch.object(sprawdzenie.pwd, "getpwnam", return_value=SimpleNamespace(pw_uid=1001, pw_dir=str(self.katalog / "dom"))):
             self.assertIn(("OK", f"Miejsce Code CLI danaco-official/asystent: program {self.katalog / 'claude'}, model claude-opus-5-5, konto nobody."), self.wyniki())
-            self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="admin")))
+            self.assertTrue(any(p == "BŁĄD" and "wskazuje konto nobody" in t for p, t in self.wyniki(uzytkownik="danaco-diagnostic-agent")))
             zapisz_mock_code_cli(self.katalog / "code-cli", None, kod=1, blad="danaco-code-cli: danaco-official/asystent: brak konfiguracji złożonej\n")
             self.assertTrue(any(p == "BŁĄD" and "brak konfiguracji złożonej" in t for p, t in self.wyniki()))
 
@@ -138,7 +224,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertTrue(any(p == "UWAGA" and "ffmpeg" in t for p, t in wyniki), wyniki)
 
     def wyniki_ffmpeg_zdalnego(self, wynik: object) -> tuple[list[tuple[str, str]], mock.MagicMock]:
-        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "danaco-official"}
         tokeny = self.katalog / "tokeny"
         tokeny.mkdir(exist_ok=True)
         (tokeny / "account-1").write_text("x", encoding="utf-8")
@@ -158,11 +244,11 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         wyniki, uruchom = self.wyniki_ffmpeg_zdalnego(subprocess.CompletedProcess([], 0, stdout=b"/x/ffmpeg\n", stderr=b""))
         self.assertEqual(wyniki, [("OK", "Jest ffmpeg na serwerze danaco-nexus (nagrania do Google).")])
         polecenie = uruchom.call_args.args[0]
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official", "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2:], ["danaco-nexus", "command -v ffmpeg"])
 
     def wyniki_mowy_zdalnej(self, wynik: object, sasiedzi: list[dict] | None = None) -> tuple[list[tuple[str, str]], mock.MagicMock]:
-        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "admin"}
+        sasiad = {"serwer": "danaco-nexus", "adresy": ["http://10.77.0.2:9180"], "ssh": "danaco-nexus", "ssh_konto": "danaco-official"}
         mowa = {"mowa_serwer": "danaco-nexus", "python_rozpoznawania": "/n/python", "model_rozpoznawania": "/n/model", "piper": "/n/piper", "glos": "/n/g y.onnx"}
         u = ustawienia_probne(self.katalog, asystent={"mowa": mowa}, sasiedzi=[sasiad] if sasiedzi is None else sasiedzi)
         with mock.patch.object(mowa_zdalna.subprocess, "run", **({"side_effect": wynik} if isinstance(wynik, Exception) else {"return_value": wynik})) as uruchom:
@@ -174,7 +260,7 @@ class TestSamokontroliAsystenta(PrzypadekZKatalogiem):
         self.assertIn("na serwerze danaco-nexus: /n/python", wyniki[0][1])
         uruchom.assert_called_once()
         polecenie = uruchom.call_args.args[0]
-        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "admin", "--regid", "admin", "--init-groups", "ssh"])
+        self.assertEqual(polecenie[:7], ["setpriv", "--reuid", "danaco-official", "--regid", "danaco-official", "--init-groups", "ssh"])
         self.assertEqual(polecenie[-2], "danaco-nexus")
         self.assertEqual(polecenie[-1], "for p in /n/python /n/model /n/piper '/n/g y.onnx'; do [ -e \"$p\" ] || echo \"$p\"; done")
 

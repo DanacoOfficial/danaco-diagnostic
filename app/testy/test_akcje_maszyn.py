@@ -11,7 +11,7 @@ from danaco_diagnostic.akcje import AKCJE
 from .podstawa import ustawienia_probne
 from .test_akcje import PodstawaAkcji
 
-SESJA_CUDZA = {"konto": "admin", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
+SESJA_CUDZA = {"konto": "danaco-official", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}
 SESJA_STRONY = {**SESJA_CUDZA, "konto": "root", "zadanie": maszyny.IDENTYFIKATOR_ZADANIA}
 
 
@@ -89,7 +89,7 @@ class TestUruchomieniaMaszyny(PodstawaMaszyn):
         self.assertEqual(gotowa["cel"], {"strefa": "linux", "gniazdo": 2})
 
     def test_nieudany_start_trafia_do_dziennika_jako_blad(self) -> None:
-        self.blad_startu = maszyny.BladMaszyn("strefa linux jest zajęta (gniazdo 1: admin, trwa 30 s); spróbuj ponownie później")
+        self.blad_startu = maszyny.BladMaszyn("strefa linux jest zajęta (gniazdo 1: danaco-official, trwa 30 s); spróbuj ponownie później")
         self.wykonaj(self.przygotuj("uruchom-maszyne", {"strefa": "linux"})["token"])
         self.poczekaj_na_start()
         blad = next(w for w in self.wpisy_akcji("uruchom-maszyne") if w["wynik"].startswith("blad:"))

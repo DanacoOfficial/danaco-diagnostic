@@ -52,7 +52,7 @@ export function propozycjeNapraw(nazwa, st) {
   if (Number(pamiec.razem_b) > 0 && Number(pamiec.dostepne_b) / Number(pamiec.razem_b) < PROG_PAMIECI_DOSTEPNEJ) {
     wynik.push(propozycja({
       serwer: nazwa, akcja: "zwolnij-pamiec-podreczna", cel: {}, obszar: "pamiec", poziom: "uwaga",
-      problem: "Dostępnej pamięci zostało " + procent(100 * Number(pamiec.dostepne_b) / Number(pamiec.razem_b)) + ".", naprawa: "Zwolnij pamięć podręczną (cache)", ryzyko: "niskie",
+      problem: "Dostępnej pamięci zostało " + procent(100 * Number(pamiec.dostepne_b) / Number(pamiec.razem_b)) + ".", naprawa: "Zwolnij pamięć podręczną", ryzyko: "niskie",
       cofniecie: "Nie trzeba: system sam z czasem wczyta dane z dysku z powrotem.", etykieta: "Pamięć podręczna",
     }));
   }
@@ -62,7 +62,7 @@ export function propozycjeNapraw(nazwa, st) {
     wynik.push(propozycja({
       serwer: nazwa, akcja: "aktualizuj-bezpieczenstwa", cel: {}, obszar: "aktualizacje", poziom: "uwaga",
       problem: "Czeka " + ilosc(l.bezpieczenstwa, "poprawka", "poprawki", "poprawek") + " bezpieczeństwa.", naprawa: "Zainstaluj poprawki bezpieczeństwa", ryzyko: "srednie",
-      cofniecie: "Częściowo: pakiet można cofnąć ręcznie do poprzedniej wersji (apt), strona tego nie robi.", etykieta: "Poprawki bezpieczeństwa",
+      cofniecie: "Częściowo: pakiet można cofnąć ręcznie w terminalu do poprzedniej wersji; strona tego nie robi.", etykieta: "Poprawki bezpieczeństwa",
     }));
   }
   return wynik;

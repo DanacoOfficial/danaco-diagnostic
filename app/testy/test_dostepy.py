@@ -5,8 +5,10 @@ import base64
 import copy
 import getpass
 import hashlib
+import importlib
 import json
 import os
+import shutil
 import stat
 import subprocess
 import time
@@ -15,7 +17,9 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import config_akcje, config_git, config_zakres, config_zasoby, dostepy, dostepy_akcje, dostepy_klucze, dostepy_skutki
-from danaco_diagnostic.kontekst import Kontekst
+from danaco_diagnostic import serwer as modul_serwera
+from danaco_diagnostic.domeny import dostepy as pakiet_dostepy
+from danaco_diagnostic.kontekst import Kontekst, unix_z_iso
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -24,6 +28,10 @@ from .test_serwer import PodstawaSerwera
 
 STARTOWY = json.loads(dostepy_akcje._tekst_startowy())
 P = "danaco-server-config"
+# Opis konta technicznego z danych startowych: generator wpisuje go do wykazu kont, więc testy biorą go stąd, a nie z własnej kopii tekstu.
+OPIS_KONTA_DIAGNOSTIC_REMOTE = next(k["opis"] for k in STARTOWY["konta_techniczne"] if k["nazwa"] == "danaco-diagnostic-remote")
+# Prawdziwe kontrole modelu (klasa PodstawaRepozytorium podmienia `_kontrole` atrapą; jeden test potrzebuje oryginału).
+PRAWDZIWE_KONTROLE = dostepy_akcje._kontrole
 
 
 def model(**zmiany: Any) -> dostepy.Model:
@@ -48,7 +56,7 @@ POLECENIA = ("oba\tdanaco-diagnostic-remote\ttrue\tsonda\n"
 
 def ustawienia_serwera(serwer: str, inny: str) -> str:
     return json.dumps({"serwer": serwer, "sasiedzi": [{"serwer": inny, "adresy": [], "ssh": inny, "ssh_konto": "danaco-agent"},
-                                                      {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True}],
+                                                      {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": True}],
                        "asystent": {"wlaczony": True, "uzytkownik": "danaco-agent"}}, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -60,8 +68,8 @@ def pliki_repozytorium() -> dict[str, str]:
                                       "danaco-agent-danaco-server\tssh-ed25519\tSHA256:x\tnexus:danaco-agent\t/etc/danaco/secrets/servers/danaco-agent-danaco-server\tsesje\tdanaco-agent@danaco-server\tzostaje\t\n",
         "danaco-users-config/ssh/authorized-keys.tsv": "# Autoryzacje\nserwer\tkonto\tid\topcje\nserver\tdanaco-agent\tdanaco-agent-danaco-server\tno-X11-forwarding\n",
         f"{P}/deploy/manifest.tsv": "# server\trepository file\tserver file\tmode (link or copy)\nnexus\tdiagnostic/nexus/ssh_config\t/etc/danaco/diagnostic/ssh_config\tcopy\n",
-        f"{P}/guards/accounts.conf": "# Konta w decyzjach straży\nzawsze_odblokowane: danaco-pilot\n#\nkonto_ssh_hasla: admin\n",
-        f"{P}/bin/danaco-official-accounts": '#!/usr/bin/python3\nKONTO_POLACZEN = "admin"  # konto połączeń\n',
+        f"{P}/guards/accounts.conf": "# Konta w decyzjach straży\nzawsze_odblokowane: danaco-pilot\n#\nkonto_ssh_hasla: danaco-official\n",
+        f"{P}/bin/danaco-official-accounts": '#!/usr/bin/python3\nKONTO_POLACZEN = "danaco-official"  # konto połączeń\n',
         f"{P}/systemd/nexus/danaco-e-kancelaria/danaco-e-kancelaria-external-monitor.service": "[Service]\nEnvironment=MONITOR_SSH_UZYTKOWNIK=danaco-agent\n",
         "danaco-users-config/danaco-diagnostic-agent-config/profile.json": json.dumps({"miejsce": "code-cli/danaco-diagnostic-agent", "konto": "danaco-agent", "zawsze_odblokowane": False,
                                                                                       "terytorium": {"komputer": False}}, indent=2) + "\n",
@@ -72,9 +80,9 @@ def pliki_repozytorium() -> dict[str, str]:
                                        "danaco-nexus\t{siec:vrack-danaco-nexus}\tdanaco-nexus\t\tnexus\ndanaco-official-pc\t10.77.0.10\tdanaco-official-pc\tkomputer\tkomputer\n",
     }
     for katalog, serwer, inny in (("server", "danaco-server", "danaco-nexus"), ("nexus", "danaco-nexus", "danaco-server")):
-        pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf"] = "PermitRootLogin prohibit-password\nAllowUsers admin danaco-agent\n"
+        pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/20-danaco-access.conf"] = "PermitRootLogin prohibit-password\nAllowUsers danaco-agent\n"
         pliki[f"{P}/accounts/{katalog}/sudoers.d/danaco-diagnostic-service"] = ("danaco-diagnostic-service ALL=(danaco-agent) NOPASSWD: DANACO_DIAGNOSTIC_ASYSTENT\n"
-                                                                             "danaco-diagnostic-service ALL=(admin) NOPASSWD: DANACO_DIAGNOSTIC_SSH\n")
+                                                                             "danaco-diagnostic-service ALL=(danaco-official) NOPASSWD: DANACO_DIAGNOSTIC_SSH\n")
         pliki[f"{P}/accounts/{katalog}/ssh/sshd_config.d/26-danaco-remote.conf"] = (
             "AllowUsers danaco-diagnostic-remote\n\nMatch User danaco-diagnostic-remote\n    ForceCommand /usr/local/sbin/danaco-remote-command\n\n"
             "Match User danaco-ekancelaria-mon-remote\n    ForceCommand /usr/sbin/nologin\n")
@@ -92,7 +100,13 @@ def wszystkie_klucze(m: dostepy.Model) -> dict[str, dostepy_skutki.KluczPubliczn
 
 
 class TestModelu(unittest.TestCase):
-    def test_wartosci_startowe_sa_poprawnym_modelem_bez_konta_admin(self) -> None:
+    def test_wartosci_startowe_leza_w_katalogu_diagnostic_config_obok_programu(self) -> None:
+        """Kandydaci liczeni od pliku modułu: `app/diagnostic-config` (program zainstalowany) albo `diagnostic-config` obok `app` (repozytorium)."""
+        self.assertEqual([k.name for k in dostepy_akcje.KANDYDACI_STARTOWI], ["diagnostic-config", "diagnostic-config"])
+        self.assertTrue(any((k / dostepy_akcje.PLIK_STARTOWY).is_file() for k in dostepy_akcje.KANDYDACI_STARTOWI), dostepy_akcje.KANDYDACI_STARTOWI)
+        self.assertEqual(dostepy_akcje.KANDYDACI_STARTOWI[0].parent.name, "app")
+
+    def test_wartosci_startowe_sa_poprawnym_modelem_bez_nieistniejacego_konta(self) -> None:
         m = model()
         self.assertEqual((m.terminal.konto, m.wlasciciel.konto, m.asystent.konto), ("danaco-official", "danaco-official", "danaco-diagnostic-agent"))
         self.assertTrue(m.terminal.lokalny and m.terminal.zdalny and m.asystent.bez_hasla and m.asystent.drugi_serwer and m.asystent.komputer)
@@ -100,7 +114,7 @@ class TestModelu(unittest.TestCase):
         self.assertEqual({a.id: a.konto for a in m.automaty}, {
             "diagnostic": "danaco-diagnostic-remote", "password": "danaco-password-remote", "official-accounts": "danaco-official-accounts-remote",
             "drift-check": "danaco-config-remote", "e-kancelaria-monitor": "danaco-ekancelaria-mon-remote"})
-        self.assertNotIn('"admin"', json.dumps(STARTOWY))
+        self.assertNotIn('"admin"', json.dumps(STARTOWY), "konto `admin` już nie istnieje: wartości startowe go nie podsuwają")
         self.assertTrue(all(len(k.nazwa) <= 32 for k in m.konta_techniczne), "nazwa konta Linuksa ma najwyżej 32 znaki")
 
     def test_klucze_automatow_naleza_do_konta_technicznego_zrodla_z_from_vrack(self) -> None:
@@ -138,7 +152,7 @@ class TestModelu(unittest.TestCase):
 
     def test_zle_wybory_i_zle_modele_sa_odrzucane(self) -> None:
         zle_wybory = (
-            {"automaty": {"diagnostic": "admin"}}, {"automaty": {"nie-ma": "danaco-config-remote"}}, {"terminal": {"konsole": {"nie-ma": True}}},
+            {"automaty": {"diagnostic": "danaco-official"}}, {"automaty": {"nie-ma": "danaco-config-remote"}}, {"terminal": {"konsole": {"nie-ma": True}}},
             {"terminal": {"konsole": {"bash": False}}}, {"terminal": {"konto": "Zly Konto"}}, {"asystent": {"komputer": "tak"}}, {"inne": {}},
         )
         for zmiany in zle_wybory:
@@ -192,16 +206,17 @@ class TestSkutkow(unittest.TestCase):
     def test_konta_techniczne_w_wykazie_kont(self) -> None:
         s = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m))
         wiersze = s.pliki["danaco-users-config/accounts.tsv"].splitlines()
-        self.assertIn("nexus\tdanaco-diagnostic-remote\t1062\t1062\t\twejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; "
-                      "decyzja Danaco Official 16.10.2026: automaty bez konta admin i danaco-agent)\tprogram\t"
-                      "dom=/danaco-nexus/danaco-services/danaco-diagnostic/remote,mechaniczny,ssh-wymuszone", wiersze, "wiersz jak na gałęzi admin-konta-techniczne")
+        # Opis konta pochodzi z danych startowych (`diagnostic-config/dostepy.json`), więc test nie powtarza jego treści na stałe.
+        self.assertIn("nexus\tdanaco-diagnostic-remote\t1062\t1062\t\t" + OPIS_KONTA_DIAGNOSTIC_REMOTE + "\tprogram\t"
+                      "dom=/danaco-nexus/danaco-services/danaco-diagnostic/remote,mechaniczny,ssh-wymuszone", wiersze, "wiersz konta technicznego w wykazie kont")
         self.assertEqual([w.split("\t")[0] for w in wiersze if "\tdanaco-ekancelaria-mon-remote\t" in w], ["server"])
         self.assertIn("server\tdanaco-agent\t1002", s.pliki["danaco-users-config/accounts.tsv"])
 
     def test_istniejacy_wiersz_konta_i_rownowazne_sudoers_zostaja(self) -> None:
         pliki = dict(self.pliki)
         stan = {**pliki, **zbuduj(self.m, pliki, wszystkie_klucze(self.m)).pliki}
-        konta = stan["danaco-users-config/accounts.tsv"].replace("decyzja Danaco Official 16.10.2026: automaty", "opis z sesji kont: automaty")
+        self.assertEqual(stan["danaco-users-config/accounts.tsv"].count(OPIS_KONTA_DIAGNOSTIC_REMOTE), 2, "opis konta z danych startowych jest w wykazie dla każdego z dwóch serwerów danych próbnych")
+        konta = stan["danaco-users-config/accounts.tsv"].replace(OPIS_KONTA_DIAGNOSTIC_REMOTE, "opis z sesji kont: automaty")
         stan["danaco-users-config/accounts.tsv"] = konta
         sudoers = f"{P}/accounts/nexus/sudoers.d/danaco-password-remote"
         stan[sudoers] = ("# z gałęzi kont\nCmnd_Alias HASLO = /usr/local/sbin/danaco-password receive\n"
@@ -272,7 +287,7 @@ class TestSkutkow(unittest.TestCase):
         self.assertIn("Match User danaco-ekancelaria-mon-remote", zdalne, "konto tunelu ma własny blok bez ForceCommand danaco-remote-command")
         self.assertNotIn("danaco-official", zdalne[0].split())
         allow = s.pliki[f"{P}/accounts/server/ssh/sshd_config.d/20-danaco-access.conf"].splitlines()[1].split()
-        self.assertEqual(allow, ["AllowUsers", "admin", "danaco-agent", "danaco-official", "danaco-diagnostic-agent"])
+        self.assertEqual(allow, ["AllowUsers", "danaco-agent", "danaco-official", "danaco-diagnostic-agent"], "istniejące konto zostaje, konta modelu są dopisane")
         self.assertNotIn("danaco-ekancelaria-mon-remote", s.pliki[f"{P}/accounts/nexus/ssh/sshd_config.d/26-danaco-remote.conf"].splitlines()[0], "monitor tylko na danaco-server")
 
     def test_ssh_config_wlasciciela(self) -> None:
@@ -292,7 +307,7 @@ class TestSkutkow(unittest.TestCase):
         ustawienia = json.loads(s.pliki[f"{P}/diagnostic/nexus/ustawienia.json"])
         self.assertEqual(ustawienia["sasiedzi"][0]["ssh_konto"], "danaco-diagnostic-remote")
         self.assertNotIn("ssh_konfiguracja", ustawienia["sasiedzi"][0], "panel łączy się sudo -u konta technicznego (~/.ssh/config generuje danaco-ssh-keys-deploy)")
-        self.assertEqual(ustawienia["sasiedzi"][1], {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "admin", "wylaczony": True},
+        self.assertEqual(ustawienia["sasiedzi"][1], {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-official", "wylaczony": True},
                          "sąsiad spoza kierunków automatu zostaje bez zmian")
         self.assertEqual(ustawienia["asystent"]["uzytkownik"], "danaco-diagnostic-agent")
         self.assertNotIn(f"{P}/diagnostic/nexus/ssh_config", s.pliki)
@@ -376,7 +391,7 @@ class TestSkutkow(unittest.TestCase):
                                                   "danaco-nexus\tdanaco-password-remote\tsudo -n /usr/local/sbin/danaco-password status\tstan"])
         self.assertIn("NOPASSWD: /usr/local/sbin/danaco-password receive, /usr/local/sbin/danaco-password status\n", s.pliki[f"{P}/accounts/nexus/sudoers.d/danaco-password-remote"])
         self.assertIn("NOPASSWD: /usr/local/sbin/danaco-password receive\n", s.pliki[f"{P}/accounts/server/sudoers.d/danaco-password-remote"])
-        for zle in ([{"serwer": "gdzies", "konto": "danaco-password-remote", "wzorzec": "true"}], [{"serwer": "oba", "konto": "admin", "wzorzec": "true"}],
+        for zle in ([{"serwer": "gdzies", "konto": "danaco-password-remote", "wzorzec": "true"}], [{"serwer": "oba", "konto": "danaco-official", "wzorzec": "true"}],
                     [{"serwer": "oba", "konto": "danaco-password-remote", "wzorzec": "a\tb"}], [{"serwer": "oba", "konto": "danaco-password-remote", "wzorzec": ""}]):
             with self.subTest(zle=zle), self.assertRaises(BladAkcji):
                 dostepy.sprawdz_polecenia(self.m, zle)
@@ -426,6 +441,47 @@ class TestSkutkow(unittest.TestCase):
         hosty = dostepy_skutki.czytaj_hosty(self.pliki["danaco-users-config/ssh/hosts.tsv"])
         self.assertEqual(hosty["komputer"], ("10.77.0.10", "danaco-official-pc", ("danaco-official-pc", "komputer")))
 
+    def test_miejsca_code_cli_do_zlozenia_liczy_funkcja_repozytorium_takze_dla_projektu_z_przedrostkiem(self) -> None:
+        """Identyfikator miejsca (projekt/miejsce) dla każdej zmienionej ścieżki daje `config_git.rozbierz_plik_miejsca`, a nie własny wzór generatora,
+        który dla `danaco-official-config` dawał `official/…` (A05-01). Poprawność samej funkcji repozytorium sprawdzają jej testy (W07)."""
+        dane = copy.deepcopy(STARTOWY)
+        plik_miejsca = "danaco-code-cli-config/danaco-official-config/admin-aplikacja/ustawienia.json"
+        dane["asystent"]["wpisy"].append({"plik": plik_miejsca, "format": "dwukropek", "klucz": "konto", "wartosc": "konto"})
+        pliki = {**self.pliki, plik_miejsca: "konto: stare\n"}
+
+        def rozbierz(sciezka: str) -> tuple[str, str, str, str] | None:
+            return ("danaco-official", "admin-aplikacja", config_git.UKLAD_NOWY, "ustawienia.json") if sciezka == plik_miejsca else None
+
+        with mock.patch.object(config_git, "rozbierz_plik_miejsca", side_effect=rozbierz) as funkcja:
+            s = zbuduj(dostepy.z_danych(dane), pliki, wszystkie_klucze(self.m))
+        self.assertEqual(s.pliki[plik_miejsca], "konto: danaco-diagnostic-agent\n")
+        self.assertEqual(s.miejsca, ["danaco-official/admin-aplikacja"])
+        self.assertEqual(sorted({w.args[0] for w in funkcja.call_args_list}), sorted(s.pliki), "każda zmieniona ścieżka przechodzi przez funkcję repozytorium")
+        self.assertFalse(hasattr(dostepy_skutki, "WZOR_PLIKU_MIEJSCA"), "własny wzór generatora usunięty")
+
+    def test_miejsca_do_zlozenia_maja_pelna_nazwe_projektu_dla_obu_ukladow_katalogow(self) -> None:
+        """Bez atrapy: `danaco-official-config` to projekt `danaco-official` (tak ma go rejestr miejsc i `render`), a nie `official`; projekt bez
+        przedrostka w nazwie (`lex-pl`) i dawny układ katalogów dają ten sam wynik (A05-01). Funkcja repozytorium zwraca tu sam człon nazwy,
+        więc pełną nazwę uzupełnia generator skutków."""
+        oczekiwane = {
+            "danaco-code-cli-config/danaco-official-config/admin-aplikacja/ustawienia.json": "danaco-official/admin-aplikacja",
+            "danaco-code-cli-config/danaco-too-config/rdzen/ustawienia.json": "danaco-too/rdzen",
+            "danaco-code-cli-config/danaco-lex-pl-config/panel/ustawienia.json": "lex-pl/panel",
+            "danaco-code-cli-config/danaco-official/asystent/ustawienia.json": "danaco-official/asystent",
+        }
+        dane = copy.deepcopy(STARTOWY)
+        for plik in oczekiwane:
+            dane["asystent"]["wpisy"].append({"plik": plik, "format": "dwukropek", "klucz": "konto", "wartosc": "konto"})
+        pliki = {**self.pliki, **dict.fromkeys(oczekiwane, "konto: stare\n")}
+        bazowe = zbuduj(self.m, self.pliki, wszystkie_klucze(self.m)).miejsca
+        s = zbuduj(dostepy.z_danych(dane), pliki, wszystkie_klucze(self.m))
+        self.assertEqual(s.miejsca, sorted({*bazowe, *oczekiwane.values()}), "miejsca z modelu (konto asystenta) plus miejsca projektów z wpisów")
+        self.assertNotIn("official/admin-aplikacja", s.miejsca)
+        for plik, miejsce in oczekiwane.items():
+            with self.subTest(plik=plik):
+                self.assertEqual(dostepy_skutki.identyfikator_miejsca(plik), miejsce)
+        self.assertIsNone(dostepy_skutki.identyfikator_miejsca(f"{P}/diagnostic/nexus/ustawienia.json"), "plik poza katalogami miejsc nie jest miejscem")
+
     def test_roznice_wyborow(self) -> None:
         nowy = dostepy.z_danych(dostepy.zastosuj_wybory(self.m, {"terminal": {"konsole": {"python": True}}, "automaty": {"password": ""}}))
         roznice = {r["etykieta"]: (r["bylo"], r["jest"]) for r in dostepy_skutki.roznice_wyborow(self.m, nowy)}
@@ -446,6 +502,7 @@ class TestKluczy(PrzypadekZKatalogiem):
             with self.subTest(cel=str(cel)[:80]), self.assertRaises(BladAkcji):
                 dostepy_klucze.waliduj_klucze(cel)
 
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "Brak programu ssh-keygen.")
     def test_prawdziwy_klucz_powstaje_raz_z_prawami_0600(self) -> None:
         katalog = self.katalog / "klucze"
         katalog.mkdir()
@@ -462,6 +519,7 @@ class TestKluczy(PrzypadekZKatalogiem):
         (katalog / "danaco-x-danaco-a-danaco-b.pub").unlink()
         self.assertEqual(dostepy_klucze.zapewnij(k, cel)["danaco-x-danaco-a-danaco-b"].odcisk, pierwszy.odcisk, "brakujący plik publiczny odtworzony z prywatnego")
 
+    @unittest.skipUnless(shutil.which("ssh-keygen"), "Brak programu ssh-keygen.")
     def test_klucz_konta_jeszcze_niezalozonego_powstaje_jako_klucz_roota(self) -> None:
         # Konto techniczne powstaje dopiero wdrożeniem; klucz należy do tego czasu do konta, które go założyło (w usłudze: root), a krok kluczy wdrożenia przekaże go kontu.
         katalog = self.katalog / "klucze"
@@ -626,6 +684,12 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-agent")[0], "bez wiersza nie ma dostępu doraźnego")
         with mock.patch.object(dostepy_akcje, "_dorazne", return_value=[{"sesja": "s1", "wygasa": "2000-01-01T00:00:00Z"}]):
             self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0], "wygasły dostęp doraźny")
+        # Wpis bez końca ważności albo z nieczytelną datą nie otwiera dostępu bez końca; porównanie idzie po sekundach, nie po tekście (A05-21).
+        for wpis in ({"sesja": "s2"}, {"sesja": "s3", "wygasa": None}, {"sesja": "s4", "wygasa": "jutro"}, {"sesja": "s5", "wygasa": 4102444800}, {"sesja": "s6", "wygasa": "2999-01-01 00:00:00"}):
+            with self.subTest(wpis=wpis), mock.patch.object(dostepy_akcje, "_dorazne", return_value=[wpis]):
+                self.assertFalse(dostepy_akcje.dostep_do_komputera(self.u, "danaco-official")[0])
+        self.assertTrue(dostepy_akcje._dostep_dorazny_wazny({"wygasa": "2999-01-01T00:00:00Z"}, time.time()))
+        self.assertFalse(dostepy_akcje._dostep_dorazny_wazny({"wygasa": "2999-01-01T00:00:00Z"}, unix_z_iso("2999-01-01T00:00:00Z") + 1), "po terminie ważności")
 
     def test_polecenie_dostep_komputera_odmawia_bez_trasy_i_przy_dostep_nie(self) -> None:
         from danaco_diagnostic import __main__ as glowny
@@ -661,7 +725,7 @@ class TestOdczytuIZapisu(PodstawaRepozytorium):
         self.assertEqual([(k["serwer"], k["konto"], k["rodzaj"], k["dostep"], k["domyslnie"]) for k in d["konta_komputera"]["konta"]],
                          [("danaco-server", "danaco-agent", "tozsamosc", None, False)], "D13: danaco-agent bez stałego dostępu (tylko doraźnie)")
         with self.assertRaises(BladAkcji):
-            self.podglad(konta_komputera={"danaco-server/admin": "tak"})
+            self.podglad(konta_komputera={"danaco-server/danaco-official": "tak"})
         with self.assertRaises(BladAkcji):
             self.podglad(konta_komputera={"danaco-server/danaco-agent": True})
         wynik = self.podglad(konta_komputera={"danaco-server/danaco-agent": "tak"})
@@ -782,6 +846,35 @@ class TestWdrozenia(PodstawaRepozytorium):
         self.assertEqual((stan["id"], stan["stan"]), (wynik["szczegoly"]["zadanie"], "ok"), stan)
         self.assertEqual(dostepy_akcje.odczyt(self.u)["zadanie"]["serwery"][1]["serwer"], "danaco-server")
 
+    def test_kontrola_sprawdza_kazda_sciezke_bezwzgledna_a_nie_tylko_program(self) -> None:
+        """`python3 -I <skrypt z klonu danaco-config>` jako root: skrypt podany interpreterowi przechodzi tę samą kontrolę co program, więc plik
+        zapisywalny dla innych (albo podmieniony cudzym zatwierdzeniem) nie jest uruchamiany (A05-08, decyzja D-54)."""
+        skrypt = self.katalog / "test_ssh_keys_deploy.py"
+        skrypt.write_text("print('kontrola')\n", encoding="utf-8")
+        skrypt.chmod(0o666)
+        dane = copy.deepcopy(STARTOWY)
+        dane["kontrole"] = [["/usr/bin/python3", "-I", str(skrypt)]]
+        m = dostepy.z_danych(dane)
+        with mock.patch.object(dostepy_akcje, "uruchom_poza_sandbox") as uruchom, self.assertRaises(BladAkcji) as blad:
+            PRAWDZIWE_KONTROLE(self.k, self.u, m)
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+        self.assertIn(str(skrypt), blad.exception.komunikat)
+        uruchom.assert_not_called()
+        with mock.patch.object(dostepy_akcje, "sprawdz_program") as sprawdz, mock.patch.object(dostepy_akcje, "uruchom_poza_sandbox", return_value=(0, "")) as uruchom:
+            PRAWDZIWE_KONTROLE(self.k, self.u, m)
+        self.assertEqual([w.args[0] for w in sprawdz.call_args_list], ["/usr/bin/python3", str(skrypt)], "sprawdzane są obie ścieżki bezwzględne, nie opcja -I")
+        self.assertEqual(uruchom.call_args.args[1], ["/usr/bin/python3", "-I", str(skrypt)])
+        if os.geteuid() == 0:
+            skrypt.chmod(0o644)
+            with mock.patch.object(dostepy_akcje, "uruchom_poza_sandbox", return_value=(0, "")) as uruchom:
+                PRAWDZIWE_KONTROLE(self.k, self.u, m)
+            uruchom.assert_called_once()
+
+    def test_sprawdz_programy_pomija_argumenty_niebedace_sciezkami(self) -> None:
+        with mock.patch.object(dostepy_akcje, "sprawdz_program") as sprawdz:
+            dostepy_akcje.sprawdz_programy(["/usr/local/sbin/danaco-account", "create", "danaco-config-remote", "--deploy", "/etc/danaco/x"])
+        self.assertEqual([w.args[0] for w in sprawdz.call_args_list], ["/usr/local/sbin/danaco-account", "/etc/danaco/x"])
+
     def test_program_musi_byc_plikiem_roota_bez_zapisu_dla_innych(self) -> None:
         with self.assertRaises(BladAkcji):
             dostepy_akcje.sprawdz_program(str(self.program)) if os.geteuid() != 0 else dostepy_akcje.sprawdz_program("wzgledny")
@@ -805,6 +898,30 @@ class TestTrasyDostepow(PodstawaSerwera):
         self.assertEqual((dane["zrodlo"], dane["plik"]), ("wartosci-startowe", dostepy.PLIK_MODELU))
         self.assertEqual(sorted(dane["wybory"]), ["asystent", "automaty", "terminal"])
         self.assertNotIn("PRIVATE KEY", json.dumps(dane))
+
+
+
+class TestPakietuDostepy(unittest.TestCase):
+    """Pakiet domeny dostępów (`domeny/dostepy/`): kody błędów zgodne z HTTP, wykaz modułów i aliasy dawnych ścieżek (etap 1 migracji);
+    położenie wartości startowych sprawdza `TestModelu.test_wartosci_startowe_leza_w_katalogu_diagnostic_config_obok_programu`."""
+
+    ALIASY = {"dostepy": "domeny.dostepy.model", "dostepy_akcje": "domeny.dostepy.akcje", "dostepy_klucze": "domeny.dostepy.klucze", "dostepy_skutki": "domeny.dostepy.skutki"}
+
+    def test_kody_bledow_domeny_sa_w_tablicy_statusow_http(self) -> None:
+        for kod, status in pakiet_dostepy.KODY_BLEDOW.items():
+            with self.subTest(kod=kod):
+                self.assertEqual(modul_serwera.STATUSY_BLEDOW[kod], status)
+
+    def test_wykaz_modulow_wskazuje_istniejace_moduly(self) -> None:
+        for nazwa in pakiet_dostepy.__all__:
+            with self.subTest(modul=nazwa):
+                importlib.import_module(f"danaco_diagnostic.domeny.dostepy.{nazwa}")
+        self.assertEqual(pakiet_dostepy.__all__, sorted(pakiet_dostepy.__all__))
+
+    def test_dawne_sciezki_sa_tym_samym_modulem(self) -> None:
+        for stara, nowa in self.ALIASY.items():
+            with self.subTest(modul=stara):
+                self.assertIs(importlib.import_module(f"danaco_diagnostic.{stara}"), importlib.import_module(f"danaco_diagnostic.{nowa}"))
 
 
 if __name__ == "__main__":

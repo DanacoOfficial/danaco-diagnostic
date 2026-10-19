@@ -64,10 +64,9 @@ KODY_BLEDOW: dict[str, HTTPStatus] = {
     "dowiazanie": HTTPStatus.CONFLICT,
 }
 
-# Moduły domeny (bez importów tutaj — każdy klient importuje potrzebny moduł wprost, żeby nie tworzyć cykli). Moduł `serwerow` (wykonanie
-# operacji na innym serwerze) powstaje z przeniesienia `pliki_serwerow.py` w pakiecie domeny serwerów i trafia na tę listę po scaleniu;
-# do tego czasu `from … import *` nie szuka pliku, którego jeszcze nie ma.
+# Moduły domeny (bez importów tutaj — każdy klient importuje potrzebny moduł wprost, żeby nie tworzyć cykli). Moduł `serwerow` wykonuje
+# operacje na plikach na innym serwerze.
 __all__ = [
     "KODY_BLEDOW", "archiwum_zip", "eksplorator", "historia_sciezki", "katalog_terminala", "kopiowanie", "kosz_operacje", "kosz_wpisy",
-    "pliki_krytyczne", "podglady_uprawnien", "punkty_kopii", "uprawnienia", "wlasciwosci",
+    "pliki_krytyczne", "podglady_uprawnien", "punkty_kopii", "serwerow", "uprawnienia", "wlasciwosci",
 ]

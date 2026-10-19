@@ -115,7 +115,7 @@ async function eksplorator(strona, serwer) {
   for (const nazwa of ["obrazek.png", "notatka-2.txt"]) await strona.locator(".tabela-plikow tr", { hasText: nazwa }).locator("input[type=checkbox]").check();
   await strona.locator("button", { hasText: "Usuń zaznaczone" }).click();
   await strona.locator("button", { hasText: "Usuń zaznaczone (2)" }).click();
-  // Katalog próbny leży w /tmp, które na obu serwerach nie ma kosza: zbiorcze usunięcie jest dozwolone po ostrzeżeniu (trwałe), a pliki znikają.
+  // Katalog próbny leży w /tmp, które na serwerach Danaco nie ma kosza: zbiorcze usunięcie jest dozwolone po ostrzeżeniu (trwałe), a pliki znikają.
   const znikly = await strona.waitForFunction(() => !/obrazek\.png/.test(document.querySelector(".tabela-plikow")?.innerText || "x"), null, { timeout: 60000 }).then(() => true, () => false);
   wynik(serwer + ": usuwanie zaznaczonych poza koszem usuwa trwale po ostrzeżeniu", znikly);
   await strona.locator(".eksplorator-sciezka a", { hasText: "tmp" }).click();
@@ -254,7 +254,7 @@ async function kosz(strona, serwer) {
   }
 }
 
-// Widoki funkcji etapu B (F-B2…F-B5) tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
+// Widoki hooków (Danaco Config), Centrum zleceń, Wydań oraz Kosztów i limitów tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
 const WIDOKI_FUNKCJI = [
   { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: ".config-hooks" },
   { adres: "#/zlecenia", h1: "Centrum zleceń", nazwa: "zlecenia", opis: "Centrum zleceń: stan agentów i zleceń" },
@@ -273,7 +273,7 @@ async function widokFunkcji(strona, w, przedrostek = "") {
   wynik(przedrostek + w.opis, krytyczne.length === 0, (krytyczne.join(" | ") || tekst).slice(0, 160));
   await strona.screenshot({ path: path.join(zrzuty, "e2e-" + (przedrostek ? "konto-probne-" : "") + w.nazwa + ".png"), fullPage: true });
 }
-// Konto próbne panelu (decyzja 28): klucz sesji roli „dowody” z pliku 0600 usługi próbnej trafia tylko do sessionStorage strony, nigdy na wyjście.
+// Konto próbne strony: klucz sesji roli „dowody” z pliku 0600 usługi próbnej trafia tylko do sessionStorage strony, nigdy na wyjście.
 async function kontoProbne(przegladarka) {
   const plik = path.join(katalog, "konto-probne");
   if (!fs.existsSync(plik)) { wynik("konto próbne: usługa próbna zapisała klucz", false, "brak pliku konto-probne"); return; }

@@ -20,6 +20,8 @@ from .podstawa import HASLO_PROBNE, ustawienia_probne
 from .test_uwierzytelnianie import PodstawaUwierzytelniania
 
 OBCY_PID = 4_000_000
+# Prawdziwe zatrzymanie maszyny (klasa TestMaszyn podmienia `maszyny.zatrzymaj` atrapą; jeden test potrzebuje oryginału).
+PRAWDZIWE_ZATRZYMANIE = maszyny.zatrzymaj
 
 
 def stat_procesu(pid: int) -> str:
@@ -46,7 +48,7 @@ class FalszywiSasiedzi:
 
 STREFY = {"linux": {
     "strefa": "linux", "gniazda": 2, "wolne_gb": 26.4, "kolejka": [],
-    "sesje": [{"konto": "admin", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}],
+    "sesje": [{"konto": "danaco-official", "zadanie": "admin-cli", "rola": "admin", "tryb": "praca", "gniazdo": 1, "gotowa": True, "trwa_s": 600, "bezczynna_s": 120, "operacji_w_toku": 0}],
     "maszyny": {"1": "działa", "2": "zatrzymana"},
 }}
 
@@ -356,7 +358,7 @@ class TestMaszyn(PodstawaAkcji):
     def test_zatrzymanie_dzialajacej_maszyny(self) -> None:
         przygotowanie = self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})
         self.assertEqual((przygotowanie["ryzyko"], przygotowanie["odwracalne"]), ("srednie", "nie"))
-        self.assertTrue(any("konta admin" in o for o in przygotowanie["ostrzezenia"]))
+        self.assertTrue(any("konta danaco-official" in o for o in przygotowanie["ostrzezenia"]))
         wynik = self.wykonaj(przygotowanie["token"])
         self.assertEqual(self.zatrzymane, [("linux", 1)])
         self.assertIn("Maszyna linux (gniazdo 1) została zatrzymana", wynik["komunikat"])
@@ -393,9 +395,11 @@ class TestMaszyn(PodstawaAkcji):
         self.assertIn("danaco-srodowiska", kontekst.exception.komunikat)
 
     def test_broker_zatrzymal_inne_gniazdo(self) -> None:
+        """Zgodność gniazda sprawdza tylko `maszyny.zatrzymaj`: odpowiedź brokera o innym gnieździe to błąd wykonania, nie sukces (A03-12)."""
         token = self.przygotuj("zatrzymaj-maszyne", {"strefa": "linux", "gniazdo": 1})["token"]
-        maszyny.zatrzymaj.side_effect = lambda k, strefa, gniazdo: {"zakonczono": True, "gniazdo": 2}
-        self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
+        with mock.patch.object(maszyny, "zatrzymaj", PRAWDZIWE_ZATRZYMANIE), mock.patch.object(maszyny, "zapytaj", return_value={"zakonczono": True, "gniazdo": 2}) as zapytaj:
+            self.assertEqual(self.kod_bledu(self.wykonaj, token), "blad-wykonania")
+        self.assertEqual(zapytaj.call_args.args[1]["gniazdo"], 1)
 
 
 class TestRestartuSerwera(PodstawaAkcji):

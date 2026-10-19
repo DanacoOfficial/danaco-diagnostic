@@ -1,5 +1,5 @@
 // Narzędzia napraw w prawdziwej przeglądarce na serwerze próbnym API: obszar Połączenia (test na żywo, „Napraw wszystkie” przez okno skutków,
-// dziennik kroków i ponowny test), stan błędu testu, telefon i dostępność (axe). Każdy scenariusz otwiera własną kartę, a serwer próbny jest
+// dziennik kroków i ponowny test), stan błędu testu, odpowiedź na wykonanie bez komunikatu, telefon i dostępność (axe). Każdy scenariusz otwiera własną kartę, a serwer próbny jest
 // zerowany przed każdym. Uruchomienie: node narzedzia-napraw.cjs <katalog-z-plikami> <port> [<fd-gniazda>]; kod wyjścia jak w scenariusze.cjs (3 = brak przeglądarki).
 const { spawn } = require("child_process");
 const fs = require("fs");
@@ -75,6 +75,12 @@ async function scenariuszPolaczen(przegladarka) {
   await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
   const tekstOkna = await okno.innerText();
   wynik("napraw wszystkie: okno skutków z ryzykiem, cofnięciem i listą napraw", /Naprawić 2 połączenia/.test(tekstOkna) && /Ryzyko średnie/i.test(tekstOkna) && /Czy można cofnąć/i.test(tekstOkna) && /Tunel danaco-vrack/.test(tekstOkna), tekstOkna.replace(/\s+/g, " ").slice(0, 1500));
+  // Fokus po przygotowaniu na tytule okna (D-34): Enter zaraz po otwarciu nie wykonuje naprawy; „Wykonaj” jest osiągalny Tabem.
+  const aktywny = await strona.evaluate(() => document.activeElement && document.activeElement.id);
+  wynik("napraw wszystkie: fokus po przygotowaniu na tytule okna, nie na „Wykonaj”", aktywny === "okno-akcji-tytul" && (await licznik()).narzedzia.wykonania === 0, String(aktywny));
+  await strona.keyboard.press("Enter");
+  wynik("napraw wszystkie: Enter na tytule nie wykonuje naprawy", (await licznik()).narzedzia.wykonania === 0 && (await okno.locator("#okno-wykonaj").count()) === 1);
+  await okno.locator("#okno-wykonaj").focus();
   const cele = (await licznik()).narzedzia.przygotowania;
   wynik("napraw wszystkie: przygotowanie bez celu (wszystkie)", cele.length === 1 && JSON.stringify(cele[0]) === "{}", JSON.stringify(cele));
   await okno.locator("#okno-wykonaj").click();
@@ -100,6 +106,31 @@ async function scenariuszBleduTestu(przegladarka) {
   await strona.getByRole("button", { name: /Testuj ponownie/ }).click();
   await strona.locator("#tabela-polaczen").waitFor({ timeout: 8000 });
   wynik("błąd testu: „Testuj ponownie” pobiera wynik od nowa", !/Test się nie udał/.test(await strona.locator("#widok").innerText()));
+  await kontekst.close();
+}
+
+// Odpowiedź na wykonanie naprawy bez pola `komunikat` (usługa zawsze je podaje, ale okno ma tekst zapasowy): okno i powiadomienie pokazują ten tekst,
+// a odświeżanie stanu po wykonaniu nie przerywa się wyjątkiem. Odpowiedź usługi próbnej jest podmieniana tylko co do treści (nagłówki CORS zostają).
+async function scenariuszOdpowiedziBezKomunikatu(przegladarka) {
+  const { kontekst, strona, bledy } = await otworz(przegladarka, POLACZENIA);
+  await strona.locator("#tabela-polaczen").waitFor({ timeout: 10000 });
+  await strona.route("**/api/akcje/wykonaj", async (trasa) => {
+    if (trasa.request().method() !== "POST") return trasa.fallback();
+    const prawdziwa = await trasa.fetch();
+    return trasa.fulfill({ response: prawdziwa, json: { ok: true } });
+  });
+  await strona.getByRole("button", { name: "Napraw wszystkie" }).click();
+  const okno = strona.locator("#okno-akcji");
+  await okno.locator("#okno-wykonaj").waitFor({ timeout: 8000 });
+  await okno.locator("#okno-wykonaj").click();
+  await okno.locator("#okno-zamknij-koncowe").waitFor({ timeout: 10000 });
+  const powiadomienie = strona.locator("#powiadomienia .powiadomienie-ok");
+  await powiadomienie.first().waitFor({ timeout: 5000 }).catch(() => {});
+  const wOknie = await okno.innerText();
+  const wPowiadomieniu = (await powiadomienie.count()) ? await powiadomienie.first().innerText() : "";
+  wynik("odpowiedź bez komunikatu: okno i powiadomienie mają tekst zapasowy o naprawie", /Naprawa została wykonana\./.test(wOknie) && /Naprawa została wykonana\./.test(wPowiadomieniu), wPowiadomieniu || wOknie.slice(0, 200));
+  await pauza(300);
+  wynik("odpowiedź bez komunikatu: brak błędów skryptu", bledy.length === 0, bledy.join(" | "));
   await kontekst.close();
 }
 
@@ -164,7 +195,7 @@ async function scenariuszDostepow(przegladarka) {
   await zastosuj.waitFor({ timeout: 8000 });
   const pasek = strona.getByRole("region", { name: "Zmiany dostępów" });
   const tekstPaska = (await pasek.innerText()) + (await pasek.textContent());
-  wynik("dostępy: pasek zmian pokazuje liczbę zmian, ryzyko i skutki", /3 zmiany/.test(tekstPaska) && /ryzyko wysokie/.test(tekstPaska) && /do wygenerowania na danaco-nexus/.test(tekstPaska), tekstPaska.replace(/\s+/g, " ").slice(0, 300));
+  wynik("dostępy: pasek zmian pokazuje liczbę zmian, ryzyko i skutki", /3 zmiany/.test(tekstPaska) && /Ryzyko: wysokie/.test(tekstPaska) && !/ryzyko wysokie/.test(tekstPaska) && /do wygenerowania na danaco-nexus/.test(tekstPaska), tekstPaska.replace(/\s+/g, " ").slice(0, 300));
   await strona.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent === "Zastosuj…" && !b.disabled), null, { timeout: 8000 });
   await zrzut(strona, "dostepy-zmiany");
   await zastosuj.click();
@@ -182,7 +213,7 @@ async function scenariuszAutomatyzacji(przegladarka) {
   await tabela.waitFor({ timeout: 10000 });
   await strona.waitForFunction(() => /Do synchronizacji/.test(document.querySelector("#tabela-synchronizacji").innerText), null, { timeout: 8000 });
   const t = await tabela.innerText();
-  wynik("automatyzacje: synchronizacja obu serwerów (+/− GitHub, miejsca do złożenia, stan)", /danaco-nexus/.test(t) && /danaco-server/.test(t) && /\+0 \/ −2/.test(t) && /Zgodny/.test(t), t.replace(/\s+/g, " ").slice(0, 300));
+  wynik("automatyzacje: synchronizacja serwerów (+/− GitHub, miejsca do złożenia, stan)", /danaco-nexus/.test(t) && /danaco-server/.test(t) && /\+0 \/ −2/.test(t) && /Zgodny/.test(t), t.replace(/\s+/g, " ").slice(0, 300));
   const harm = strona.locator("#tabela-automatyzacji");
   const th = await harm.innerText();
   wynik("automatyzacje: naprawy i synchronizacje z harmonogramem (rodzaj, włącz/wyłącz, uruchom)", /Synchronizacja/.test(th) && /Kopia/.test(th) && /Naprawa/.test(th) && (await harm.locator("button", { hasText: "Wyłącz" }).count()) >= 1, th.replace(/\s+/g, " ").slice(0, 300));
@@ -317,7 +348,7 @@ async function czekajNaSerwerProbny() {
   const wybrane = process.env.DANACO_SCENARIUSZE ? process.env.DANACO_SCENARIUSZE.split(",") : null;
   try {
     await czekajNaSerwerProbny();
-    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszUwierzytelnien, scenariuszDostepow, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszKontroliSkladni, scenariuszTelefonuIDostepnosci };
+    const wszystkie = { scenariuszPolaczen, scenariuszBleduTestu, scenariuszOdpowiedziBezKomunikatu, scenariuszUwierzytelnien, scenariuszDostepow, scenariuszAutomatyzacji, scenariuszPaletyISkrotow, scenariuszKontroliSkladni, scenariuszTelefonuIDostepnosci };
     for (const [nazwa, scenariusz] of Object.entries(wszystkie)) {
       if ((wybrane && !wybrane.includes(nazwa)) || !przejmij(nazwa)) continue;
       await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", stan: "ok", wygasa_s: 120, sesja: "ok", zarzadzanie: "ok", polaczenia: null });

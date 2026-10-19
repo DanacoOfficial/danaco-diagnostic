@@ -1,7 +1,7 @@
 """Zamknięta lista akcji naprawczych: walidacja celu, opis dla okna potwierdzenia i wykonanie.
 
 Każda akcja przechodzi trzy kroki: `przygotuj` (opis, skutki, ryzyko i jednorazowy token), `wykonaj` (token, hasło bez
-zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na drugim serwerze wykonuje on
+zalogowania, ponowna walidacja celu) i wpis w dzienniku. Akcje na innym serwerze Danaco wykonuje on
 sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebie na żywych danych.
 """
 
@@ -37,7 +37,7 @@ AKCJE = (
     *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE, "uruchom-maszyne", "odswiez-stan-kosza",
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
-# (po zmianie kosza na drugim serwerze), żeby jego stan od razu pokazał nowy kosz.
+# (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", polaczenia.AKCJA_TESTU)
 AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY)
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
@@ -66,6 +66,8 @@ POWODY_RYZYKA_PROCESU = {
 RYZYKO_ZWYKLEGO_PROCESU = "to działający proces, który może być komuś potrzebny; program, do którego należy, może przestać działać poprawnie."
 MAKS_DLUGOSC_WARTOSCI_W_DZIENNIKU = 200
 MAKS_DLUGOSC_KLUCZA = 4096
+# Największy numer procesu w Linuksie (górna granica `pid_max`, 2^22).
+MAKS_PID = 4194304
 
 
 def _zle_zadanie(opis: str) -> BladAkcji:
@@ -88,7 +90,7 @@ def _cel_proces(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"pid", "start"}:
         raise _zle_zadanie("Proces trzeba wskazać numerem (pid) i czasem startu (start).")
     pid, start = cel["pid"], cel["start"]
-    if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= 4194304:
+    if isinstance(pid, bool) or not isinstance(pid, int) or not 1 <= pid <= MAKS_PID:
         raise _zle_zadanie("Numer procesu jest niepoprawny.")
     if not isinstance(start, str) or not (start.isascii() and start.isdigit()) or len(start) > 20:
         raise _zle_zadanie("Czas startu procesu jest niepoprawny.")
@@ -157,7 +159,7 @@ def _cel_nowy_klucz(cel: Any) -> dict[str, Any]:
 def _cel_polaczenia(cel: Any) -> dict[str, Any]:
     if cel in ({}, None):
         return {}
-    if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(polaczenia.WZOR_ID, cel["polaczenie"]):
+    if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(polaczenia.WZOR_ID_POLACZENIA, cel["polaczenie"]):
         raise _zle_zadanie("Połączenie trzeba wskazać identyfikatorem (polaczenie) albo nie podawać go wcale (wszystkie).")
     return {"polaczenie": cel["polaczenie"]}
 
@@ -363,8 +365,8 @@ class Akcje:
         return {"komunikat": "Kosz zmierzony ponownie."}
 
     def _odswiez_stan_po_akcji(self, akcja: str, serwer: str) -> None:
-        """Po udanej zmianie stan serwera, na którym ją wykonano, jest zbierany od razu (a nie przy następnej próbce w tle), więc odpowiedź
-        na wykonanie wraca, gdy odczyt stanu już pokazuje nowy stan. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
+        """Po udanej zmianie zbieranie stanu serwera, na którym ją wykonano, rusza od razu (a nie przy następnej próbce w tle); odpowiedź
+        na wykonanie nie czeka na koniec próbki — strona odczytuje stan zaraz potem. Błąd odświeżenia nie unieważnia wykonanej zmiany."""
         if akcja in AKCJE_ODCZYTU or self.po_zmianie is None:
             return
         try:
@@ -391,7 +393,7 @@ class Akcje:
         return {"serwer": self.ustawienia.serwer, "sprawdzono": iso(time.time()), "polaczenia": wyniki, "podsumowanie": polaczenia.podsumowanie(wyniki)}
 
     def testuj_polaczenia(self, serwer: str) -> dict[str, Any]:
-        """Test połączeń wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw); drugi serwer testuje się sam."""
+        """Test połączeń wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw); sąsiad testuje się sam."""
         if serwer == self.ustawienia.serwer:
             return self.polaczenia_lokalnie()
         if not isinstance(serwer, str) or self.ustawienia.sasiad(serwer) is None:
@@ -875,9 +877,8 @@ class Akcje:
     def _zatrzymaj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
         k = self._kontekst()
         self._maszyna(k, cel["strefa"], cel["gniazdo"])
-        odpowiedz = maszyny.zatrzymaj(k, cel["strefa"], cel["gniazdo"])
-        if isinstance(odpowiedz, dict) and odpowiedz.get("zakonczono") and odpowiedz.get("gniazdo") not in (None, cel["gniazdo"]):
-            raise BladAkcji("blad-wykonania", "Usługa maszyn zatrzymała inne gniazdo, niż wskazano — sprawdź stan maszyn.")
+        # Zgodność gniazda w odpowiedzi sprawdza `maszyny.zatrzymaj` (inne gniazdo to u niego błąd), więc tu nie ma drugiego sprawdzenia.
+        maszyny.zatrzymaj(k, cel["strefa"], cel["gniazdo"])
         return {
             "komunikat": f"Maszyna {cel['strefa']} (gniazdo {cel['gniazdo']}) została zatrzymana, a jej sesja zakończona.",
             "szczegoly": {"strefa": cel["strefa"], "gniazdo": cel["gniazdo"]},
@@ -943,7 +944,7 @@ class Akcje:
         self._zapisz("info", "maszyna-gotowa", "uruchom-maszyne", self.ustawienia.serwer, {**cel, "gniazdo": gniazdo}, "usluga", "ok",
                      f"Maszyna w strefie {strefa} (gniazdo {gniazdo}) jest gotowa.")
 
-    # --- zadania zaplanowane (timery) ----------------------------------------------------------
+    # --- zadania zaplanowane -------------------------------------------------------------------
 
     def _przygotuj_zadanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         dane = akcje_zadan.przygotuj(self._kontekst(), akcja, cel)
@@ -1160,7 +1161,7 @@ class Akcje:
             f"Uruchomić ponownie tunel prywatny serwera {self.ustawienia.serwer}?",
             [
                 "Ustawienia sieci zostaną przeładowane, a gdy to nie wystarczy, interfejs tunelu zostanie usunięty i utworzony od nowa.",
-                "Na kilka do kilkunastu sekund przerwą się połączenia przez tunel: z drugim serwerem i z komputerem właściciela. Strona i SSH z internetu działają dalej.",
+                "Na kilka do kilkunastu sekund przerwą się połączenia przez tunel: z pozostałymi serwerami Danaco i z komputerem właściciela. Strona i SSH z internetu działają dalej.",
                 *(["Tunel działa poprawnie, więc ponowne uruchomienie jest zwykle niepotrzebne."] if dziala else []),
             ],
             "srednie" if dziala else "niskie", "przerywa połączenia przez tunel na chwilę." if dziala else "tunel i tak nie działa poprawnie.",
@@ -1215,9 +1216,9 @@ def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[s
 def _wynik_zdalny(odpowiedz: dict[str, Any], pola: tuple[str, ...], opcjonalne: tuple[str, ...] = ()) -> dict[str, Any]:
     if not odpowiedz.get("ok"):
         dodatkowe = {k: v for k, v in odpowiedz.items() if k not in ("ok", "kod", "komunikat")}
-        raise BladAkcji(str(odpowiedz.get("kod") or "blad-wykonania"), str(odpowiedz.get("komunikat") or "Drugi serwer odmówił wykonania akcji."), **dodatkowe)
+        raise BladAkcji(str(odpowiedz.get("kod") or "blad-wykonania"), str(odpowiedz.get("komunikat") or "Inny serwer Danaco odmówił wykonania akcji."), **dodatkowe)
     if any(p not in odpowiedz for p in pola):
-        raise BladAkcji("blad-wykonania", "Drugi serwer odpowiedział w niezrozumiały sposób.")
+        raise BladAkcji("blad-wykonania", "Inny serwer Danaco odpowiedział w niezrozumiały sposób.")
     return {**{p: odpowiedz[p] for p in pola}, **{p: odpowiedz[p] for p in opcjonalne if p in odpowiedz}}
 
 

@@ -18,16 +18,17 @@ from danaco_diagnostic.skladanie_interfejsu import zloz_szablon
 KATALOG_PAKIETU = Path(akcje.__file__).resolve().parent
 SZABLON = KATALOG_PAKIETU.parent / "szablon" / "index.html"
 NAZWA = r"[a-z0-9]+(?:-[a-z0-9]+)+"
-# Miejsca z nazwą akcji z czasu działania i źródło ich nazw: `akcje.AKCJE`, `aktualizacje.AKCJE_ZADAN`, trasy w `serwer.py`
-# (wyrażenia regularne niżej) albo odczyt dziennika i pola spoza dziennika (reguła Cloudflare, historia).
-MIEJSCA_NAZW_DYNAMICZNYCH = frozenset({
-    ("akcje.py", "_zapisz"), ("akcje.py", "_przygotuj_zdalnie"), ("akcje.py", "_wykonaj_zdalnie"), ("akcje.py", "przygotuj"),
-    ("aktualizacje.py", "wykonaj_zadanie"), ("asystent.py", "_propozycja"), ("asystent.py", "zapisz_wpisy"),
-    ("cloudflare_poczta.py", "_regula_widok"), ("historia_napraw.py", "_zamknij_serie"), ("historia_sciezki.py", "wpisy_dla_sciezki"),
-    ("serwer.py", "_pliki_zmiana"), ("serwer.py", "_punkt_zmiana"), ("serwer.py", "_przeslij_pobranie"), ("serwer.py", "_kosz_zmiana"),
-    ("serwer.py", "_dziennik_poczty"), ("serwer.py", "_dziennik_asystenta"), ("serwer.py", "_dziennik_akcji"), ("serwer.py", "_config_hooki_zapis"),
-    # Zastosowanie dostępów: stałe WDROZ i ZASTOSUJ modułu (kanał podpisany do drugiego serwera i wpis dziennika z wątku w tle).
-    ("dostepy_akcje.py", "_zastosuj"), ("dostepy_akcje.py", "praca"),
+# Funkcje z nazwą akcji z czasu działania (zamknięta lista; nowe takie miejsce wymaga dopisania sposobu zbierania jego nazw) i źródło ich nazw:
+# `akcje.AKCJE`, `aktualizacje.AKCJE_ZADAN`, trasy w `serwer.py` (wyrażenia regularne niżej) albo odczyt dziennika i pola spoza dziennika
+# (reguła Cloudflare, historia). Lista po nazwach funkcji, nie plików: moduły przechodzą w tej iteracji do podpakietów (`domeny/…`) i zmieniają nazwy,
+# a skan obejmuje cały pakiet. Dziś leżą w: `akcje.py` (_zapisz, _przygotuj_zdalnie, _wykonaj_zdalnie, przygotuj), `aktualizacje.py` (wykonaj_zadanie),
+# `asystent.py` (_propozycja, zapisz_wpisy), `cloudflare_poczta.py` (_regula_widok), `historia_napraw.py` (_zamknij_serie), `historia_sciezki.py`
+# (wpisy_dla_sciezki), `serwer.py` (_pliki_zmiana, _punkt_zmiana, _przeslij_pobranie, _kosz_zmiana, _dziennik_poczty, _dziennik_asystenta, _dziennik_akcji,
+# _config_hooki_zapis) i `domeny/dostepy/akcje.py` (_zastosuj, praca — stałe WDROZ i ZASTOSUJ: kanał podpisany do sąsiada i wpis dziennika z wątku w tle).
+FUNKCJE_Z_NAZWA_DYNAMICZNA = frozenset({
+    "_zapisz", "_przygotuj_zdalnie", "_wykonaj_zdalnie", "przygotuj", "wykonaj_zadanie", "_propozycja", "zapisz_wpisy", "_regula_widok", "_zamknij_serie",
+    "wpisy_dla_sciezki", "_pliki_zmiana", "_punkt_zmiana", "_przeslij_pobranie", "_kosz_zmiana", "_dziennik_poczty", "_dziennik_asystenta", "_dziennik_akcji",
+    "_config_hooki_zapis", "_zastosuj", "praca",
 })
 
 
@@ -57,7 +58,8 @@ def _wyrazenia_akcji(wezel: ast.AST) -> list[ast.expr]:
 
 
 def akcje_w_drzewie_skladni() -> tuple[set[str], set[tuple[str, str]]]:
-    """Nazwy stałe z argumentów `akcja=` i kluczy `"akcja"` oraz miejsca (plik, najbliższa funkcja) z nazwą z czasu działania."""
+    """Nazwy stałe z argumentów `akcja=` i kluczy `"akcja"` oraz miejsca (plik względem pakietu, najbliższa funkcja) z nazwą z czasu działania;
+    skan obejmuje cały pakiet razem z podpakietami (`domeny/…`)."""
     stale: set[str] = set()
     dynamiczne: set[tuple[str, str]] = set()
 
@@ -73,8 +75,8 @@ def akcje_w_drzewie_skladni() -> tuple[set[str], set[tuple[str, str]]]:
         for dziecko in ast.iter_child_nodes(wezel):
             przejdz(dziecko, plik, funkcja)
 
-    for plik in sorted(KATALOG_PAKIETU.glob("*.py")):
-        przejdz(ast.parse(plik.read_text(encoding="utf-8")), plik.name, "<moduł>")
+    for plik in sorted(KATALOG_PAKIETU.rglob("*.py")):
+        przejdz(ast.parse(plik.read_text(encoding="utf-8")), plik.relative_to(KATALOG_PAKIETU).as_posix(), "<moduł>")
     return stale, dynamiczne
 
 
@@ -110,7 +112,12 @@ class TestNazwAkcji(unittest.TestCase):
         self.assertTrue({"wylaczenie-serwera", "wlaczenie-serwera"} <= nazwy_w_kodzie())
 
     def test_miejsca_nazw_dynamicznych_sa_znane(self) -> None:
-        self.assertEqual(sorted(akcje_w_drzewie_skladni()[1] - MIEJSCA_NAZW_DYNAMICZNYCH), [])
+        dynamiczne = akcje_w_drzewie_skladni()[1]
+        self.assertEqual(sorted((plik, funkcja) for plik, funkcja in dynamiczne if funkcja not in FUNKCJE_Z_NAZWA_DYNAMICZNA), [])
+        self.assertIn(("domeny/dostepy/akcje.py", "_zastosuj"), dynamiczne, "skan obejmuje podpakiety domen")
+
+    def test_nazwy_z_przeniesionych_modulow_sa_zbierane(self) -> None:
+        self.assertTrue({"dodanie-serwera", "usuniecie-serwera"} <= nazwy_w_kodzie(), "moduł w `domeny/serwery/` jest skanowany")
 
 
 if __name__ == "__main__":

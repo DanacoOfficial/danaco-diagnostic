@@ -1,0 +1,261 @@
+{
+  "program": "danaco-diagnostic",
+  "opcje": [
+    {
+      "nazwa": "--ustawienia",
+      "opcje": [
+        "--ustawienia"
+      ],
+      "rodzaj": "opcja",
+      "pomoc": "plik ustawień (domyślnie %(default)s)"
+    }
+  ],
+  "podpolecenia": {
+    "usluga": {
+      "pomoc": "uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony)",
+      "argumenty": []
+    },
+    "stan": {
+      "pomoc": "jednorazowo wypisuje stan serwera jako JSON",
+      "argumenty": [
+        {
+          "nazwa": "--zbiorczy",
+          "opcje": [
+            "--zbiorczy"
+          ],
+          "rodzaj": "flaga",
+          "pomoc": "dołącz stan pozostałych serwerów Danaco (stan zbiorczy)"
+        }
+      ]
+    },
+    "strona": {
+      "pomoc": "jednorazowo generuje index.html",
+      "argumenty": [
+        {
+          "nazwa": "--do",
+          "opcje": [
+            "--do"
+          ],
+          "rodzaj": "opcja",
+          "pomoc": "zapisz stronę w podanym pliku zamiast w katalogu wyjścia"
+        }
+      ]
+    },
+    "wykonaj-podpisane": {
+      "pomoc": "wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin)",
+      "argumenty": []
+    },
+    "sprawdz": {
+      "pomoc": "samokontrola instalacji",
+      "argumenty": []
+    },
+    "code-cli-sessions-dry-run": {
+      "pomoc": "tryb próbny usuwania sesji Code CLI: co trafiłoby do kosza, co jest chronione; nic nie zmienia",
+      "argumenty": [
+        {
+          "nazwa": "--json",
+          "opcje": [
+            "--json"
+          ],
+          "rodzaj": "flaga",
+          "pomoc": "pełny wynik jako JSON"
+        },
+        {
+          "nazwa": "--all",
+          "opcje": [
+            "--all"
+          ],
+          "rodzaj": "flaga",
+          "pomoc": "wypisz także sesje z samym transkryptem"
+        }
+      ]
+    },
+    "koszty": {
+      "pomoc": "agregacja kosztów sesji i agentów (transkrypty, limity, alarmy); uruchamia ją timer co 5 minut",
+      "argumenty": []
+    },
+    "pliki": {
+      "pomoc": "operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout)",
+      "argumenty": [
+        {
+          "nazwa": "operacja",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "katalog",
+            "katalog-terminala",
+            "konfig-cofnij",
+            "konfig-historia",
+            "konfig-plik",
+            "konfig-pliki",
+            "konfig-roznica",
+            "konfig-sprawdz",
+            "konfig-stan",
+            "konfig-testy",
+            "konfig-usun",
+            "konfig-wdroz",
+            "konfig-zapisz",
+            "konfig-zmiana",
+            "kopiuj",
+            "kosz-lista",
+            "kosz-oproznij",
+            "kosz-przywroc",
+            "kosz-rozmiar",
+            "kosz-usun",
+            "lista",
+            "nazwa",
+            "pobierz",
+            "przenies",
+            "punkt-montuj",
+            "punkt-odmontuj",
+            "punkt-porownaj",
+            "punkt-przywroc",
+            "punkt-przywroc-podglad",
+            "punkt-sprzatnij",
+            "punkt-stan",
+            "spakuj",
+            "szukaj",
+            "tekst",
+            "uprawnienia-odczyt",
+            "uprawnienia-podglad",
+            "uprawnienia-ustaw",
+            "usun",
+            "wlasciwosci-odczyt",
+            "wlasciwosci-rozmiar",
+            "wlasciwosci-suma",
+            "wyslij",
+            "zapisz"
+          ]
+        },
+        {
+          "nazwa": "parametry",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "-"
+          ],
+          "pomoc": "myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia"
+        }
+      ]
+    },
+    "poczta": {
+      "pomoc": "operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout)",
+      "argumenty": [
+        {
+          "nazwa": "operacja",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "alias-dodaj",
+            "alias-usun",
+            "domena-dns",
+            "domena-dodaj",
+            "domena-usun",
+            "foldery",
+            "konto-haslo",
+            "konto-limit",
+            "konto-usun",
+            "konto-utworz",
+            "konto-wlacz",
+            "przeglad",
+            "wiadomosc",
+            "wiadomosci",
+            "zalacznik"
+          ]
+        },
+        {
+          "nazwa": "parametry",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "-"
+          ],
+          "pomoc": "myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia"
+        }
+      ]
+    },
+    "zadania-szczegoly": {
+      "pomoc": "historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie)",
+      "argumenty": [
+        {
+          "nazwa": "parametry",
+          "rodzaj": "pozycyjny",
+          "pomoc": "parametry jako obiekt JSON: {\"zadanie\": \"nazwa.timer\"}"
+        }
+      ]
+    },
+    "zarzadzanie-odczyt": {
+      "pomoc": "odczyt obszaru zarządzania serwerem (JSON z polami odczyt i parametry)",
+      "argumenty": [
+        {
+          "nazwa": "parametry",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "-"
+          ],
+          "pomoc": "myślnik: zlecenie (obiekt JSON z polami odczyt i parametry) jest pierwszym wierszem standardowego wejścia"
+        }
+      ]
+    },
+    "aktualizuj": {
+      "pomoc": "zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja)",
+      "argumenty": [
+        {
+          "nazwa": "rodzaj",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "bezpieczenstwa",
+            "sprawdz",
+            "wszystkie"
+          ]
+        }
+      ]
+    },
+    "odwiedziny": {
+      "pomoc": "zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout)",
+      "argumenty": [
+        {
+          "nazwa": "zestawienie",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "przeglad",
+            "teraz",
+            "witryny",
+            "wizyta",
+            "wizyty"
+          ]
+        },
+        {
+          "nazwa": "parametry",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "-"
+          ],
+          "pomoc": "myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia"
+        }
+      ]
+    },
+    "dostep-komputera": {
+      "pomoc": "ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów",
+      "argumenty": [
+        {
+          "nazwa": "host",
+          "rodzaj": "pozycyjny"
+        },
+        {
+          "nazwa": "port",
+          "rodzaj": "pozycyjny"
+        }
+      ]
+    },
+    "asystent": {
+      "pomoc": "proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run",
+      "argumenty": [
+        {
+          "nazwa": "parametry",
+          "rodzaj": "pozycyjny",
+          "wybory": [
+            "-"
+          ],
+          "pomoc": "myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim"
+        }
+      ]
+    }
+  }
+}

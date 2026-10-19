@@ -1,5 +1,9 @@
-"""Samokontrola instalacji (polecenie `sprawdz`): ustawienia, katalogi, prawa, klucz, hasło, usługa i nasłuch."""
+"""Samokontrola instalacji (polecenie `sprawdz`): ustawienia, katalogi, prawa, klucz, hasło, katalog stanu, gniazdo Caddy, biblioteka
+`cryptography`, konto usługi, nasłuch i asystent. Każda kontrola daje wiersz (`OK`, `UWAGA` albo `BŁĄD`); kod wyjścia polecenia zależy tylko od błędów."""
 
+import grp
+import importlib
+import importlib.metadata
 import os
 import pwd
 import re
@@ -10,7 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import kosz_wpisy
+from . import NAZWA_USLUGI, kosz_wpisy
 from .asystent_miejsce import BladMiejsca
 from .asystent_miejsce import wczytaj as wczytaj_polecenie_miejsca
 from .tokeny_kont import nazwy_kont
@@ -46,7 +50,7 @@ def _niebezpieczne_prawa(katalog: Path) -> list[str]:
 
 
 def _skrypt_pomiaru(ust: Ustawienia) -> tuple[str, str]:
-    """Caddy obu serwerów podaje ten plik witrynom pod /_o.js jako własny użytkownik, więc musi być czytelny dla wszystkich."""
+    """Caddy każdego serwera podaje ten plik witrynom pod /_o.js jako własny użytkownik, więc musi być czytelny dla wszystkich."""
     plik = ust.katalog_aplikacji / SKRYPT_POMIARU
     try:
         tryb = plik.stat().st_mode
@@ -71,6 +75,77 @@ def _korzen_dysku_danych(ust: Ustawienia) -> list[tuple[str, str]]:
         return [("UWAGA", f"Katalog główny dysku danych {korzen} jest zapisywalny dla innych kont (prawa {stat.S_IMODE(wlasciwosci.st_mode):o}, także przez ACL): "
                           f"kopiowanie i przenoszenie w eksploratorze, przywracanie z kopii i repozytorium konfiguracji odmówią pracy. Usuń wpisy ACL: setfacl -b {korzen}.")]
     return [("OK", f"Katalog główny dysku danych {korzen} nie jest zapisywalny dla innych kont.")]
+
+
+def _katalog_stanu(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Katalog stanu (`stan.json`, sesje, nonce poleceń): tworzy go usługa przy starcie; sąsiedzi czytają z niego stan przez SSH."""
+    if not ust.katalog_stanu.is_dir():
+        return [("BŁĄD", f"Brak katalogu stanu {ust.katalog_stanu} (usługa tworzy go przy starcie; sąsiedzi czytają z niego stan.json przez SSH).")]
+    if not (ust.katalog_stanu / "stan.json").is_file():
+        return [("UWAGA", f"Katalog stanu {ust.katalog_stanu} istnieje, ale nie ma w nim stan.json (usługa nie zebrała jeszcze próbki).")]
+    return [("OK", f"Katalog stanu {ust.katalog_stanu} ma stan.json.")]
+
+
+def _gniazdo_caddy(ust: Ustawienia) -> list[tuple[str, str]]:
+    """Gniazdo uniksowe dla Caddy (`gniazdo_caddy`): usługa tworzy je przy starcie z prawami 0660 i grupą Caddy; od niego zależy strona publiczna."""
+    if ust.gniazdo_caddy is None:
+        return []
+    try:
+        wlasciwosci = os.stat(ust.gniazdo_caddy)
+    except FileNotFoundError:
+        return [("BŁĄD", f"Brak gniazda Caddy {ust.gniazdo_caddy} (usługa tworzy je przy starcie; bez niego Caddy nie poda strony).")]
+    except OSError as blad:
+        return [("UWAGA", f"Nie można sprawdzić gniazda Caddy {ust.gniazdo_caddy}: {blad.strerror}.")]
+    if not stat.S_ISSOCK(wlasciwosci.st_mode):
+        return [("BŁĄD", f"{ust.gniazdo_caddy} nie jest gniazdem uniksowym.")]
+    try:
+        grupa = grp.getgrgid(wlasciwosci.st_gid).gr_name
+    except KeyError:
+        grupa = str(wlasciwosci.st_gid)
+    prawa = stat.S_IMODE(wlasciwosci.st_mode)
+    if prawa != 0o660 or grupa != ust.grupa_caddy:
+        return [("BŁĄD", f"Gniazdo Caddy {ust.gniazdo_caddy} ma prawa {prawa:04o} i grupę {grupa} (powinno mieć 0660 i grupę {ust.grupa_caddy}).")]
+    return [("OK", f"Gniazdo Caddy {ust.gniazdo_caddy} ma prawa 0660 i grupę {grupa}.")]
+
+
+# Moduły biblioteki `cryptography`, które ładuje program (podpisy kluczy dostępu i JWT, szyfrowanie powiadomień push): kontrola importuje je tak jak program.
+MODULY_CRYPTOGRAPHY = (
+    "cryptography.exceptions", "cryptography.hazmat.primitives.asymmetric.ec", "cryptography.hazmat.primitives.asymmetric.rsa",
+    "cryptography.hazmat.primitives.ciphers.aead", "cryptography.hazmat.primitives.kdf.hkdf",
+)
+
+
+def _biblioteka_cryptography() -> tuple[str, str]:
+    """Jedyna zależność spoza biblioteki standardowej (logowanie kluczem dostępu, powiadomienia push): brak albo uszkodzona instalacja to ostrzeżenie,
+    nie błąd (decyzja D-12). Kontrola naprawdę importuje moduły, które ładuje program (A02-09), więc wykrywa też pakiet, który jest, ale nie działa."""
+    try:
+        for modul in MODULY_CRYPTOGRAPHY:
+            importlib.import_module(modul)
+    except ImportError:
+        return ("UWAGA", "Nie można zaimportować biblioteki cryptography (brak pakietu systemowego python3-cryptography albo uszkodzona instalacja): "
+                         "logowanie kluczem dostępu i powiadomienia push nie będą działać.")
+    try:
+        wersja = importlib.metadata.version("cryptography")
+    except importlib.metadata.PackageNotFoundError:
+        wersja = "nieznana"
+    return ("OK", f"Biblioteka cryptography jest dostępna (wersja {wersja}).")
+
+
+def _konto_uslugi(k: Kontekst) -> list[tuple[str, str]]:
+    """Konto, na którym działa jednostka usługi: szablon jednostki w repozytorium nie ma `User=`, więc usługa z szablonu działa jako root;
+    jednostka produkcyjna powinna mieć konto usługi z ograniczonymi uprawnieniami (ostrzeżenie, bo instalacja działa; uzgodnienie szablonu to A02-02)."""
+    jednostka = f"{NAZWA_USLUGI}.service"
+    try:
+        kod, tekst = k.uruchom(["systemctl", "show", "--no-pager", "-p", "MainPID,User", jednostka], 5.0)
+    except BladZrodla as blad:
+        return [("UWAGA", f"Nie udało się sprawdzić konta usługi {jednostka}: {blad}")]
+    pola = dict(w.split("=", 1) for w in tekst.splitlines() if "=" in w) if kod == 0 else {}
+    if not pola.get("MainPID", "").isdigit() or pola["MainPID"] == "0":
+        return [("UWAGA", f"Usługa {jednostka} nie działa (brak procesu głównego), więc nie można sprawdzić jej konta.")]
+    konto = pola.get("User", "")
+    if konto in ("", "root"):
+        return [("UWAGA", f"Usługa {jednostka} działa jako root (jednostka bez User=); jednostka produkcyjna powinna mieć konto usługi z ograniczonymi uprawnieniami.")]
+    return [("OK", f"Usługa {jednostka} działa na koncie {konto}.")]
 
 
 def _nasluch(k: Kontekst, ust: Ustawienia) -> list[tuple[str, str]]:
@@ -127,6 +202,10 @@ def sprawdz_instalacje(ust: Ustawienia) -> list[tuple[str, str]]:
     wyniki.extend(_klucz(ust))
     if ust.serwer_wydaje_polecenia:
         wyniki.extend(_haslo(ust))
+    wyniki.extend(_katalog_stanu(ust))
+    wyniki.extend(_gniazdo_caddy(ust))
+    wyniki.append(_biblioteka_cryptography())
+    wyniki.extend(_konto_uslugi(k))
     if ust.srodowiska_kod is not None:
         wyniki.append(("OK", f"Kod brokera maszyn: {ust.srodowiska_kod}.") if ust.srodowiska_kod.is_dir() else ("BŁĄD", f"Brak katalogu {ust.srodowiska_kod}."))
     wyniki.extend(_nasluch(k, ust))
@@ -165,7 +244,6 @@ def _haslo(ust: Ustawienia) -> list[tuple[str, str]]:
     if mozliwe:
         return [("OK", "Moduł hasła działa i hasło właściciela jest ustawione.")]
     return [("UWAGA", f"Akcje z hasłem są wyłączone: {powod}")]
-
 
 
 def _asystent(ust: Ustawienia) -> list[tuple[str, str]]:

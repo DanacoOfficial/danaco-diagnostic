@@ -1,6 +1,7 @@
 import { app } from "../../wspolne/stale.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { tablica } from "../../wspolne/formatowanie.js";
+import { ETYKIETY_RYZYKA } from "../../wspolne/dla-obszarow.js";
 import { adresPomocy, adresPulpitu } from "../../wspolne/trasy.js";
 import { pobierzZasob, podgladZasobu, uniewaznijZasoby, wpisZasobu } from "../../wspolne/config-zasoby-dane.js";
 import { bladPobierania, ladowanie } from "../../wspolne/elementy-config.js";
@@ -134,7 +135,7 @@ function dostepyKolejnosc(d) {
 function kontekstZastosowaniaDostepow(d, p) {
   const serwery = dostepyKolejnosc(d);
   return {
-    serwer: d.serwer_zapisu, akcja: "zastosuj-dostepy", cel: p ? { propozycja: p.propozycja } : {}, kicker: KICKER_DOSTEPOW,
+    serwer: d.serwer_zapisu, akcja: "zastosuj-dostepy", cel: p ? { propozycja: p.propozycja } : {}, nadtytul: KICKER_DOSTEPOW,
     tytul: p ? "Zastosować zmiany dostępów?" : "Wdrożyć dostępy ponownie?", przycisk: p ? "Zastosuj" : "Wdróż ponownie",
     tytulSukcesu: "Zastosowanie ruszyło", tytulBledu: "Nie zastosowano dostępów",
     fakty: [["Kolejność", serwery.join(" → ")], ...(p ? tablica(p.roznice).slice(0, 10).map((r) => [r.etykieta, pokazWartosc(r.bylo) + " → " + pokazWartosc(r.jest)]) : [])],
@@ -169,7 +170,7 @@ function dostepyPilnujZadania(d) {
 function dostepyPrzelacznik(etykieta, opis, wartosc, ustaw, klucz) {
   return h("label", { klasa: "config-dostepy-przelacznik", klucz },
     h("span", { klasa: "config-dostepy-przelacznik-tekst" }, h("span", { klasa: "config-dostepy-etykieta" }, etykieta), opis ? h("span", { klasa: "przyciszone k-maly" }, opis) : null),
-    h("input", { type: "checkbox", role: "switch", checked: wartosc ? true : null, "aria-checked": wartosc ? "true" : "false", onchange: (e) => { ustaw(e.target.checked); dostepyZmieniono(); } }),
+    h("input", { type: "checkbox", rola: "switch", checked: wartosc ? true : null, "aria-checked": wartosc ? "true" : "false", onchange: (e) => { ustaw(e.target.checked); dostepyZmieniono(); } }),
     h("span", { klasa: "config-dostepy-tor", "aria-hidden": "true" }));
 }
 
@@ -200,16 +201,16 @@ function dostepyRozwijane(klucz, tytul, liczba, ...tresc) {
 function dostepyKartaTerminala(d) {
   const t = stanDostepow.biezace.terminal;
   const wlaczone = tablica(d.konsole).filter((k) => t.konsole[k.id]);
-  return dostepyKarta({ klucz: "terminal", ikona: "terminal", tytul: "Terminal panelu", podtytul: "Konsole w przeglądarce, na tym serwerze i na drugim.",
-    stan: plakietka(t.lokalny || t.zdalny ? "ok" : "neutralne", t.lokalny && t.zdalny ? "oba serwery" : t.lokalny ? "ten serwer" : t.zdalny ? "drugi serwer" : "wyłączony", null) },
+  return dostepyKarta({ klucz: "terminal", ikona: "terminal", tytul: "Terminal panelu", podtytul: "Konsole w przeglądarce, na tym serwerze i na pozostałych.",
+    stan: plakietka(t.lokalny || t.zdalny ? "ok" : "neutralne", t.lokalny && t.zdalny ? "ten i pozostałe serwery" : t.lokalny ? "ten serwer" : t.zdalny ? "pozostałe serwery" : "wyłączony", null) },
     dostepyPrzelacznik("Na tym serwerze", "Konsola w jednostce systemd na koncie terminala.", t.lokalny, (v) => { t.lokalny = v; }, "t|lokalny"),
-    dostepyPrzelacznik("Na drugim serwerze", "ssh na to samo konto drugiego serwera kluczem konta terminala (tylko vRack).", t.zdalny, (v) => { t.zdalny = v; }, "t|zdalny"),
+    dostepyPrzelacznik("Na pozostałych serwerach", "ssh na to samo konto innego serwera kluczem konta terminala (tylko przez sieć prywatną vRack).", t.zdalny, (v) => { t.zdalny = v; }, "t|zdalny"),
     h("div", { klasa: "config-dostepy-pola", klucz: "terminal|pola|" + stanDostepow.numer },
       dostepyPoleKonta("config-dostepy-konto-terminala", "Konto terminala", t.konto, (v) => { t.konto = v; }, [d.wlasciciel.konto], d.wlasciciel.nazwa + " = " + d.wlasciciel.konto + "."),
       h("div", { klasa: "pole config-dostepy-pole" }, h("label", { for: "config-dostepy-konsola-domyslna" }, "Konsola domyślna"),
         h("select", { id: "config-dostepy-konsola-domyslna", onchange: (e) => { t.konsola_domyslna = e.target.value; dostepyZmieniono(); } },
           wlaczone.map((k) => h("option", { value: k.id, selected: k.id === t.konsola_domyslna ? true : null, klucz: "dom|" + k.id }, k.etykieta))))),
-    h("div", { klasa: "config-dostepy-konsole", role: "group", "aria-label": "Konsole", klucz: "terminal|konsole|" + stanDostepow.numer },
+    h("div", { klasa: "config-dostepy-konsole", rola: "group", etykieta: "Konsole", klucz: "terminal|konsole|" + stanDostepow.numer },
       tablica(d.konsole).map((k) => h("label", { klasa: "config-dostepy-konsola" + (t.konsole[k.id] ? " config-dostepy-wlaczona" : ""), klucz: "konsola|" + k.id, opis: k.polecenie.join(" ") },
         h("input", { type: "checkbox", "aria-label": "Konsola " + k.etykieta + " włączona", checked: t.konsole[k.id] ? true : null, onchange: (e) => { t.konsole[k.id] = e.target.checked; dostepyZmieniono(); } }),
         h("span", null, k.etykieta),
@@ -221,7 +222,7 @@ function dostepyKartaAsystenta(d) {
   return dostepyKarta({ klucz: "asystent", ikona: "panel", tytul: "Asystent panelu", podtytul: "Działa na własnym koncie; klucze czyta tylko to konto.",
     stan: h("code", { klasa: "config-dostepy-konto" }, a.konto || "—") },
     dostepyPrzelacznik("Pełne uprawnienia bez /haslo", "Miejsce asystenta „zawsze odblokowane”.", a.bez_hasla, (v) => { a.bez_hasla = v; }, "a|bez-hasla"),
-    dostepyPrzelacznik("Dostęp do drugiego serwera", "Klucz konta asystenta na to samo konto drugiego serwera (from = vRack).", a.drugi_serwer, (v) => { a.drugi_serwer = v; }, "a|drugi"),
+    dostepyPrzelacznik("Dostęp do pozostałych serwerów", "Klucz konta asystenta na to samo konto innego serwera (wejście tylko z sieci prywatnej vRack).", a.drugi_serwer, (v) => { a.drugi_serwer = v; }, "a|drugi"),
     dostepyPrzelacznik("Stały dostęp do komputera właściciela", "Wspólny klucz komputera przez tunel danaco-vrack; wpis w pc-access.tsv.", a.komputer, (v) => { a.komputer = v; }, "a|komputer"),
     h("div", { klasa: "config-dostepy-pola", klucz: "asystent|pola|" + stanDostepow.numer },
       dostepyPoleKonta("config-dostepy-konto-asystenta", "Konto asystenta", a.konto, (v) => { a.konto = v; }, [d.wlasciciel.konto], "Konto miejsca asystenta i ustawień panelu.")));
@@ -236,29 +237,29 @@ function dostepyKartaKomputera(d) {
   return dostepyKarta({ klucz: "komputer", ikona: "blokada", tytul: "Komputer właściciela", szeroka: true,
     podtytul: kk ? "Wspólny klucz " + kk.klucz + ". Dostęp sprawdzany przed każdym połączeniem (pc-access.tsv)." : null, stan: plakietka("info", stale + " ze stałym dostępem", null) },
     konta.length ? h("div", { klasa: "config-dostepy-przewijanie", klucz: "komputer|konta" }, h("table", { klasa: "config-dostepy-tabela" },
-      h("thead", null, h("tr", null, ...["Konto", "Serwer", "Rodzaj", "Dostęp", "ACL"].map((n) => h("th", { scope: "col", klucz: "kk|" + n }, n)))),
+      h("thead", null, h("tr", null, ...["Konto", "Serwer", "Rodzaj", "Dostęp", "Uprawnienia pliku klucza"].map((n) => h("th", { scope: "col", klucz: "kk|" + n }, n)))),
       h("tbody", null, konta.map((k) => {
         const klucz = k.serwer + "/" + k.konto;
         const rozbieznosc = k.acl !== null && k.acl !== undefined && k.acl !== (k.dostep === "tak" || k.dostep === "haslo");
         return h("tr", { klucz: "konto-pc|" + klucz + "|" + stanDostepow.numer, klasa: !k.asystent && stanDostepow.konta[klucz] !== stanDostepow.kontaPoczatek[klucz] ? "config-dostepy-zmienione" : null },
           h("th", { scope: "row" }, h("code", null, k.konto)), h("td", null, k.serwer), h("td", { klasa: "k-maly" }, k.rodzaj),
-          h("td", null, k.asystent ? h("span", { klasa: "k-maly" }, "z karty asystenta") : h("div", { klasa: "config-dostepy-segmenty", role: "radiogroup", "aria-label": "Dostęp do komputera: " + k.konto + " na " + k.serwer },
+          h("td", null, k.asystent ? h("span", { klasa: "k-maly" }, "z karty asystenta") : h("div", { klasa: "config-dostepy-segmenty", rola: "radiogroup", etykieta: "Dostęp do komputera: " + k.konto + " na " + k.serwer },
             DOSTEPY_KOMPUTERA.map(([w, n]) => h("label", { klasa: "config-dostepy-segment" + (stanDostepow.konta[klucz] === w ? " config-dostepy-wybrany" : ""), klucz: "seg|" + w },
               h("input", { type: "radio", name: "pc|" + klucz, value: w, checked: stanDostepow.konta[klucz] === w ? true : null, onchange: () => { stanDostepow.konta[klucz] = w; dostepyZmieniono(); } }), n))),
             tablica(k.dorazne).map((x, i) => h("span", { klasa: "k-maly config-dostepy-dorazne", klucz: "dor|" + i }, plakietka("info", "doraźnie", "Dostęp po /haslo w sesji " + x.sesja + (x.wygasa ? " do " + x.wygasa : "") + "."),
               " " + x.sesja + (x.wygasa ? " do " + x.wygasa : "")))),
           h("td", null, k.acl === null || k.acl === undefined ? h("span", { klasa: "przyciszone k-maly" }, "—")
-            : rozbieznosc ? plakietka("uwaga", "rozbieżność", "ACL na dysku różni się od pc-access.tsv; wyrówna ją wdrożenie.") : plakietka("ok", k.acl ? "odczyt" : "brak", null)));
+            : rozbieznosc ? plakietka("uwaga", "rozbieżność", "Uprawnienia pliku klucza na dysku różnią się od pc-access.tsv; wyrówna je wdrożenie.") : plakietka("ok", k.acl ? "odczyt" : "brak", null)));
       })))) : null,
-    dopisz.length ? dostepyRozwijane("dopisz", "Wiersz klucza na komputerze (administrators_authorized_keys)", null,
-      h("p", { klasa: "k-maly" }, "Dopisz na komputerze (PowerShell jako administrator) do C:\\ProgramData\\ssh\\administrators_authorized_keys:"),
+    dopisz.length ? dostepyRozwijane("dopisz", "Wiersz klucza na komputerze (plik kluczy administratorów Windows administrators_authorized_keys)", null,
+      h("p", { klasa: "k-maly" }, "Dopisz na komputerze (PowerShell jako administrator) do pliku kluczy administratorów Windows C:\\ProgramData\\ssh\\administrators_authorized_keys:"),
       h("pre", { klasa: "config-dostepy-dopisz", tabindex: "0" }, dopisz.join("\n"))) : null);
 }
 
 function dostepyKartaAutomatow(d) {
   const konta = tablica(d.konta_techniczne);
   const z = tablica(d.automaty).filter((a) => stanDostepow.biezace.automaty[a.id]).length;
-  return dostepyKarta({ klucz: "automaty", ikona: "serwer", tytul: "Automaty", szeroka: true, podtytul: "Połączenia między serwerami kontami technicznymi (danaco-runtime) z poleceniem wymuszonym.",
+  return dostepyKarta({ klucz: "automaty", ikona: "serwer", tytul: "Automaty", szeroka: true, podtytul: "Połączenia między serwerami kontami technicznymi (grupa danaco-runtime) z poleceniem wymuszonym przy logowaniu.",
     stan: plakietka("info", z + " z " + tablica(d.automaty).length + " z kontem", null) },
     h("div", { klasa: "config-dostepy-automaty", klucz: "automaty|lista|" + stanDostepow.numer }, tablica(d.automaty).map((a) => h("div", { klasa: "config-dostepy-automat", klucz: "automat|" + a.id },
       h("div", null, h("span", { klasa: "config-dostepy-etykieta" }, a.etykieta),
@@ -268,8 +269,8 @@ function dostepyKartaAutomatow(d) {
         konta.map((k) => h("option", { value: k.nazwa, selected: stanDostepow.biezace.automaty[a.id] === k.nazwa ? true : null, klucz: "konto|" + k.nazwa }, k.nazwa))))))),
     dostepyRozwijane("polecenia", "Polecenia kont technicznych", stanDostepow.polecenia.length, dostepyPolecenia(d)),
     dostepyRozwijane("konta", "Konta techniczne", konta.length,
-      h("ul", { klasa: "config-dostepy-lista" }, konta.map((k) => h("li", { klucz: "kt|" + k.nazwa }, h("code", null, k.nazwa), " — UID " + k.uid + ", " + k.serwery.join(", ") + ". " + k.opis,
-        k.sudo.length ? h("span", { klasa: "przyciszone k-maly" }, " sudo: " + k.sudo.join(", ")) : null)))),
+      h("ul", { klasa: "config-dostepy-lista" }, konta.map((k) => h("li", { klucz: "kt|" + k.nazwa }, h("code", null, k.nazwa), " — numer konta " + k.uid + ", " + k.serwery.join(", ") + ". " + k.opis,
+        k.sudo.length ? h("span", { klasa: "przyciszone k-maly" }, " uprawnienia sudo konta: " + k.sudo.join(", ")) : null)))),
     dostepyRozwijane("klucze", "Klucze SSH", tablica(d.klucze).length, dostepyKlucze(d)));
 }
 
@@ -280,7 +281,7 @@ function dostepyPolecenia(d) {
   const lista = stanDostepow.polecenia;
   const zmien = (i, pole, wartosc, odswiez) => { lista[i][pole] = wartosc; dostepyZmieniono(odswiez); };
   return [
-    h("p", { klasa: "k-maly przyciszone", klucz: "pol|opis" }, "ForceCommand (" + d.plik_polecen + "): co konto techniczne może wykonać po zalogowaniu. Wiersze „sudo -n …” tworzą sudoers konta. „*” na końcu = dowolne dalsze argumenty; „re:<wyrażenie>” = jedno słowo."),
+    h("p", { klasa: "k-maly przyciszone", klucz: "pol|opis" }, "Polecenie wymuszone przy logowaniu (" + d.plik_polecen + "): co konto techniczne może wykonać po zalogowaniu. Wiersze „sudo -n …” tworzą uprawnienia sudo konta. „*” na końcu = dowolne dalsze argumenty; „re:<wyrażenie>” = jedno słowo."),
     h("div", { klasa: "config-dostepy-przewijanie", klucz: "pol|tabela" }, h("table", { klasa: "config-dostepy-tabela", klucz: "polecenia|tabela|" + stanDostepow.numer },
       h("thead", null, h("tr", null, ...["Serwer", "Konto", "Wzorzec", "Opis", "Akcje"].map((n, i) => h("th", { scope: "col", klucz: "p|" + i }, n)))),
       h("tbody", null, lista.map((w, i) => h("tr", { klucz: "polecenie|" + i + "|" + lista.length },
@@ -353,11 +354,11 @@ function dostepyPasek(d) {
   else if (stanDostepow.liczy || !p) stan = h("span", { klasa: "przyciszone" }, "Liczę skutki…");
   else {
     const n = tablica(p.pliki_zmienione).length;
-    stan = [plakietka(OCENY_RYZYKA_DOSTEPOW[ryzyko] || "uwaga", "ryzyko " + (ryzyko || "nieznane"), (p.ryzyko && p.ryzyko.powod) || null), " ",
+    stan = [plakietka(OCENY_RYZYKA_DOSTEPOW[ryzyko] || "uwaga", "Ryzyko: " + (ETYKIETY_RYZYKA[ryzyko] || "nieznane"), (p.ryzyko && p.ryzyko.powod) || null), " ",
       h("span", { klasa: "k-maly przyciszone" }, n + (n === 1 ? " plik" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? " pliki" : " plików") + " w danaco-config")];
   }
   const gotowe = p && !wygaslo && !stanDostepow.blad && !stanDostepow.liczy && d.ten_serwer_zapisuje && !trwa;
-  return h("div", { klasa: "config-dostepy-pasek", role: "region", "aria-label": "Zmiany dostępów", klucz: "pasek" },
+  return h("div", { klasa: "config-dostepy-pasek", rola: "region", etykieta: "Zmiany dostępów", klucz: "pasek" },
     h("div", { klasa: "config-dostepy-pasek-opis" },
       h("div", { klasa: "config-dostepy-pasek-stan" }, h("strong", null, liczba === 1 ? "1 zmiana" : liczba + (liczba % 10 >= 2 && liczba % 10 <= 4 && (liczba % 100 < 12 || liczba % 100 > 14) ? " zmiany" : " zmian")), stan),
       p && !stanDostepow.liczy ? dostepyRozwijane("roznice", "Co się zmieni", tablica(p.roznice).length,
