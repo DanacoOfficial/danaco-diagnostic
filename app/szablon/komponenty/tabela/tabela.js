@@ -221,15 +221,17 @@ function dopasujJedna(op) {
 }
 
 /* W trybie kart etykietę kolumny pokazuje każda karta (`td::before`), więc nagłówek tabeli zostaje już tylko dla czytnika ekranu (klasa ogólna `tylko-czytnik`). */
-function naglowekTylkoDlaCzytnika(op) {
+function naglowekTylkoDlaCzytnika(op, tylkoDlaCzytnika) {
   const naglowek = op.querySelector(":scope > .tabela > thead");
-  if (naglowek) naglowek.classList.toggle("tylko-czytnik", op.getAttribute("data-dopasowanie") === "karty");
+  if (naglowek) naglowek.classList.toggle("tylko-czytnik", tylkoDlaCzytnika);
 }
 
 export function dopasujTabele(kontener) {
   for (const op of kontener.querySelectorAll(".tabela-opakowanie")) {
+    // Pomiar wymaga widocznego nagłówka (jego etykiety też mają swoją szerokość), więc klasa schodzi przed dopasowaniem, tak jak atrybut `data-dopasowanie`.
+    naglowekTylkoDlaCzytnika(op, false);
     dopasujJedna(op);
-    naglowekTylkoDlaCzytnika(op);
+    naglowekTylkoDlaCzytnika(op, op.getAttribute("data-dopasowanie") === "karty");
   }
 }
 
