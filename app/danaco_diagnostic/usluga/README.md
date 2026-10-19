@@ -14,6 +14,7 @@ i `app/testy/e2e/usluga_probna.py`.
 |---|---|---|---|
 | `__init__.py` | klasa `Usluga`: współpracownicy, próbkowanie stanu, wątki i serwery HTTP, uruchomienie z watchdogiem systemd (warstwa 7) | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
+| `ustawienia_zywe.py` | `UstawieniaZywe`: bieżące `Ustawienia` usługi jako jedno źródło dla współpracowników (zamiast `lambda: self.ustawienia`): `aktualne`, `sekcja`, `wartosc`, `podmien`, `przeladuj`, `obserwuj`, `przypisuj_do` (warstwa 7) | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta: stan i strona leżą w katalogach ustawień (`katalog_stanu`, `wyjscie`), a ich zapisy są atomowe.

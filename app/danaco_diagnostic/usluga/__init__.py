@@ -8,6 +8,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -37,10 +38,12 @@ from ..strony import MonitorStron, SekcjeSasiadow
 from ..terminal import Terminale
 from ..trend import Trend
 from ..ustawienia import SCIEZKA_USTAWIEN, Ustawienia
+from ..ustawienia import wczytaj as wczytaj_ustawienia
 from ..uwierzytelnianie import Uwierzytelnianie
 from ..wyniki_maszyn import WynikiMaszyn
 from ..odczyty_zarzadzania import OdczytySerwerow
 from ..zadania_szczegoly import ZadaniaSerwerow
+from .ustawienia_zywe import UstawieniaZywe
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
@@ -75,7 +78,8 @@ def powiadom_systemd(tekst: str) -> None:
 
 class Usluga:
     def __init__(self, ustawienia: Ustawienia, plik_ustawien: Path = SCIEZKA_USTAWIEN) -> None:
-        self.ustawienia = ustawienia
+        self.ustawienia_zywe = UstawieniaZywe(ustawienia, partial(wczytaj_ustawienia, plik_ustawien))
+        zywe = self.ustawienia_zywe
         self.poprzednia: dict[str, Any] = {}
         self.trend = Trend(ustawienia.katalog_stanu)
         self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
@@ -87,24 +91,24 @@ class Usluga:
         self.akcje.po_zmianie = self._po_zmianie
         self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
         self.strona = Strona(ustawienia)
-        self.pliki = PlikiSerwerow(lambda: self.ustawienia, self.sasiedzi)
-        self.odwiedziny = Odwiedziny(lambda: self.ustawienia)
-        self.asystent = Asystent(lambda: self.ustawienia, self.stan_zbiorczy_json)
+        self.pliki = PlikiSerwerow(zywe, self.sasiedzi)
+        self.odwiedziny = Odwiedziny(zywe)
+        self.asystent = Asystent(zywe, self.stan_zbiorczy_json)
         self.podglady_uprawnien = PodgladyUprawnien()
-        self.terminale = Terminale(lambda: self.ustawienia, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)
-        self.zarzadzanie_poczta = PocztaSerwerow(lambda: self.ustawienia, self.sasiedzi)
-        self.zadania_serwerow = ZadaniaSerwerow(lambda: self.ustawienia)
-        self.odczyty = OdczytySerwerow(lambda: self.ustawienia)
-        self.wyniki_maszyn = WynikiMaszyn(lambda: self.ustawienia)
-        self.config = DanacoConfigUslugi(lambda: self.ustawienia, self.odczyty, lambda: self.asystent.widok_stanu()["konta"])
+        self.terminale = Terminale(zywe, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)
+        self.zarzadzanie_poczta = PocztaSerwerow(zywe, self.sasiedzi)
+        self.zadania_serwerow = ZadaniaSerwerow(zywe)
+        self.odczyty = OdczytySerwerow(zywe)
+        self.wyniki_maszyn = WynikiMaszyn(zywe)
+        self.config = DanacoConfigUslugi(zywe, self.odczyty, lambda: self.asystent.widok_stanu()["konta"])
         self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
-        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.key"), lambda: self.ustawienia.adres_publiczny)
+        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.key"), partial(zywe.wartosc, "adres_publiczny"))
         self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
                                                           lambda: self.logowanie.profil.email, push=self.push)
-        self.dodawanie = DodawanieSerwerow(lambda: self.ustawienia, self.zmien_ustawienia, plik_ustawien,
-                                           ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj", konto_ssh=lambda: self.ustawienia.konto_dodawania_serwerow)
+        self.dodawanie = DodawanieSerwerow(zywe, self.zmien_ustawienia, plik_ustawien, ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj",
+                                           konto_ssh=partial(zywe.wartosc, "konto_dodawania_serwerow"))
         self._zatrzymaj = threading.Event()
-        self.monitor_stron = MonitorStron(lambda: self.ustawienia, self._sekcje_stron_sasiadow, self._zatrzymaj)
+        self.monitor_stron = MonitorStron(zywe, self._sekcje_stron_sasiadow, self._zatrzymaj)
         self._blokada = threading.Lock()
         self._blokada_probki = threading.Lock()
         self._lokalny: dict[str, Any] | None = None
@@ -120,6 +124,17 @@ class Usluga:
         self._probka_teraz = threading.Event()
         self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
         self._watki: list[threading.Thread] = []
+        # Po podmianie ustawień sąsiedzi zestawiają połączenia od nowa, a obiekty z własnym polem `ustawienia` dostają nową wartość.
+        zywe.obserwuj(self.sasiedzi.aktualizuj)
+        zywe.przypisuj_do(self.akcje, self.logowanie, self.strona, self.uwierzytelnianie)
+
+    @property
+    def ustawienia(self) -> Ustawienia:
+        return self.ustawienia_zywe.aktualne()
+
+    @ustawienia.setter
+    def ustawienia(self, nowe: Ustawienia) -> None:
+        self.ustawienia_zywe.podmien(nowe)
 
     # --- dane dla warstwy HTTP -----------------------------------------------------------------
 
@@ -353,9 +368,7 @@ class Usluga:
 
     def zmien_ustawienia(self, ustawienia: Ustawienia) -> None:
         """Ustawienia po dodaniu albo usunięciu serwera ze strony, bez ponownego uruchomienia usługi."""
-        self.sasiedzi.aktualizuj(ustawienia)
-        for czesc in (self, self.akcje, self.logowanie, self.strona, self.uwierzytelnianie):
-            czesc.ustawienia = ustawienia
+        self.ustawienia_zywe.podmien(ustawienia)
 
     def zatrzymaj(self) -> None:
         """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
