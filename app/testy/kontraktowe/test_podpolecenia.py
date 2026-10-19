@@ -17,8 +17,6 @@ from typing import Any
 from danaco_diagnostic import polecenia
 
 PLIK_KONTRAKTU = Path(__file__).resolve().parent / "kontrakt" / "podpolecenia.json"
-# Jedyne podpolecenie poza tablicą `POLECENIA`: proces asystenta nie wczytuje ustawień usługi.
-PODPOLECENIA_POZA_TABLICA = ("asystent",)
 
 
 def _opis_argumentu(akcja: argparse.Action) -> dict[str, Any]:
@@ -79,9 +77,13 @@ class TestPodpolecen(unittest.TestCase):
             with self.subTest(podpolecenie=nazwa):
                 self.assertEqual(opis, zamrozone["podpolecenia"][nazwa], f"podpolecenie {nazwa} różni się od kontraktu: zmiana wymaga zmiany `kontrakt/podpolecenia.json`")
 
-    def test_kazde_podpolecenie_ma_funkcje_wykonujaca(self) -> None:
-        podpolecenia = set(_podparsery(polecenia.zbuduj_parser()))
-        self.assertEqual(podpolecenia, set(polecenia.POLECENIA) | set(PODPOLECENIA_POZA_TABLICA))
+    def test_kazde_podpolecenie_ma_modul_z_rejestracja_i_wykonaniem(self) -> None:
+        """Podpolecenia parsera i tablica `POLECENIA` (nazwa → moduł z funkcjami `zarejestruj` i `wykonaj`) to ten sam zbiór."""
+        self.assertEqual(set(_podparsery(polecenia.zbuduj_parser())), set(polecenia.POLECENIA))
+        for nazwa, modul in polecenia.POLECENIA.items():
+            with self.subTest(podpolecenie=nazwa):
+                self.assertEqual(modul.NAZWA, nazwa)
+                self.assertTrue(callable(modul.zarejestruj) and callable(modul.wykonaj))
 
     def test_parametry_operacji_zawsze_z_wejscia(self) -> None:
         """Operacje z parametrami w JSON czytają je ze standardowego wejścia (argument `-`), nie z argumentów widocznych na liście procesów."""
