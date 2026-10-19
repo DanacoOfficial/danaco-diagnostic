@@ -1,5 +1,5 @@
-# Instalacja i aktualizacja
-Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto danaco-official, dawne admin, czyste repozytorium):
+# Instalacja i wydania
+Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto danaco-official, czyste repozytorium):
 testy → wersja przyrostowa w `/danaco-server/danaco-projects/danaco-diagnostic/releases/<commit>` → staging
 (`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`; testy i staging idą przez SSH na danaco-nexus, gdzie jest
 Chromium) → instalacja na danaco-server
@@ -7,7 +7,7 @@ i niewyłączonych serwerach → kontrola produkcji → wpis w `releases/rollbac
 na `/api/zdrowie` w nowej wersji i że strona daje 200; gdy instalator albo kontrola zgłosi błąd, produkcja od razu wraca do poprzedniej wersji (punkt
 przywracania, poprzednia produkcja zostaje do następnej zmiany), w rejestrze powstaje wpis `test: kontrola produkcji nieudana`, a na stronie diagnostyki
 każdego serwera pojawia się alarm krytyczny z e-mailem i powiadomieniem push (plik monitora aplikacji `data/kontrole/wydanie.json`, zdejmowany
-przy następnym udanym wydaniu albo cofnięciu). `wydaj --bez-testow` (decyzja właściciela: jeden przebieg testów robi się osobno, przed commitem wydawanym na
+przy następnym udanym wydaniu albo cofnięciu). `wydaj --bez-testow` (decyzja D-126: jeden przebieg testów robi się osobno, przed zatwierdzeniem wydawanym na
 produkcję) pomija testy jednostkowe, przeglądarkowe i scenariusze staging; zostają walidator interfejsu, lekka kontrola staging (próbna usługa
 z kodu wersji wstaje, `/api/zdrowie` odpowiada, strona daje 200; `testy/e2e/uruchom.sh` z `DANACO_E2E_LEKKI=1`), instalacja, kontrola produkcji i powrót z alarmem.
 Powrót do poprzedniej wersji: `app/danaco-diagnostic-wydanie cofnij` (po nim ta sama kontrola produkcji). Bezpośrednie
@@ -18,9 +18,9 @@ cd /danaco-server/danaco-projects/danaco-diagnostic/repositories/worktrees/main
 app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system --zdalnie danaco-web --zdalnie danaco-data
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
-Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
+Instalator (uruchamiany jako root; z konta `danaco-official` sam wywołuje `sudo`):
 1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
-   do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
+   (katalogu `dokumentacja/` nie kopiuje, więc na serwerze leży tylko krótki opis z odsyłaczami do repozytorium) do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
    serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z etapu E5 przechodzi do katalogu usług) oraz `logs/README.md`
    do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
@@ -34,7 +34,7 @@ Instalator (uruchamiany jako root; z konta `admin` sam wywołuje `sudo`):
 2. tworzy `<sekrety>/ustawienia.json` (0600) z wartości startowych serwera (istniejącego nie nadpisuje, dopisuje tylko
    nowe pola, `wyjscie` i `serwer`);
 3. na serwerze naprawczym generuje klucz serwerów `<sekrety>/servers-key` (0600), a przy `--zdalnie`
-   wysyła ten sam klucz przez SSH na drugi serwer (nie jest nigdzie wypisywany);
+   wysyła ten sam klucz przez SSH na inny serwer Danaco (nie jest nigdzie wypisywany);
 4. instaluje nakładkę `/usr/local/sbin/danaco-diagnostic` i jednostkę `danaco-diagnostic.service` (dawną regułę
    tmpfiles usuwa);
 5. dodaje regułę UFW dla portu z ustawień (domyślnie `9180/tcp`) tylko z interfejsu tunelu `danaco-vrack`, a własną regułę dla
@@ -47,11 +47,11 @@ nie wylogowuje: ważne sesje zapisuje przy zatrzymaniu do `/run/danaco-diagnosti
 wczytuje i usuwa ten plik.
 
 Pełna lista opcji: `app/danaco-diagnostic-zainstaluj --help`. `--korzen <katalog>` to tryb próbny: pliki systemowe trafiają
-pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo instalator na drugim serwerze działałby naprawdę.
+pod wskazany katalog, bez systemd i zapory; nie łączy się z `--zdalnie`, bo instalator na innym serwerze Danaco działałby naprawdę.
 
 Zmiana ścieżki wyjścia: `app/danaco-diagnostic-wydanie wydaj --wyjscie <katalog>` (przez staging; dotyczy
-danaco-nexus, bo drugi serwer zawsze ustala katalog sam pod własnym katalogiem głównym; instalator ma tę samą opcję).
-Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam dotychczasowy katalog wyjścia razem z danami (`data/`)
+danaco-nexus, bo inny serwer Danaco zawsze ustala katalog sam pod własnym katalogiem głównym; instalator ma tę samą opcję).
+Instalator wdraża program z repozytorium w nowe miejsce, przenosi tam dotychczasowy katalog wyjścia razem z danymi (`data/`)
 i dziennikiem akcji (bez nadpisywania, ponawialnie), zmienia w żywych `ustawienia.json` pola `wyjscie` i `katalog_logow`
 i odtwarza nakładkę i jednostkę. Jeśli przeniesienie jest niemożliwe (inny system plików), dawny katalog zostaje nietknięty
 z komunikatem, a nowy powstaje pusty.
@@ -59,7 +59,30 @@ z komunikatem, a nowy powstaje pusty.
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
 dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
 
+## Samokontrola instalacji
+`danaco-diagnostic sprawdz` (także `danaco-diagnostic-zainstaluj --sprawdz`) daje wiersz `OK`, `UWAGA` albo `BŁĄD` dla każdej kontroli; kod wyjścia zależy tylko od błędów.
+Kontrole: ustawienia i ich pola, katalogi i prawa, klucz serwerów, skrót hasła, **katalog stanu** (`katalog_stanu` istnieje i ma `stan.json`, bo inne serwery czytają go przez SSH),
+**gniazdo Caddy** (`gniazdo_caddy` jest gniazdem uniksowym z prawami 0660 i grupą `grupa_caddy`; bez niego Caddy nie poda strony), **biblioteka `cryptography`** (ostrzeżenie, nie błąd:
+sprawdzenie naprawdę importuje moduły, które ładuje program), **konto usługi** (ostrzeżenie, gdy jednostka nie ma `User=` i usługa działa jako root; decyzja D-16),
+nasłuch oraz asystent (konto, miejsce Code CLI, katalog roboczy, programy mowy, `ffmpeg`, także na innym serwerze Danaco, gdy ustawiono `ffmpeg_serwer` albo `mowa_serwer`).
+
+## Zależności opcjonalne
+Program działa na bibliotece standardowej `/usr/bin/python3`. Jedyne dopuszczone zależności spoza niej to pakiety systemowe importowane leniwie (decyzja D-12): usługa startuje bez nich,
+a funkcje, które ich potrzebują, zgłaszają czytelny brak.
+
+| Pakiet systemowy | Do czego służy | Bez pakietu |
+|---|---|---|
+| `python3-cryptography` | klucze dostępu (WebAuthn), powiadomienia push, odczyt Google Search Console (podpis JWT), Danaco Too | logowanie kluczem dostępu, powiadomienia push, Search Console i Danaco Too nie działają; instalator i `sprawdz` ostrzegają |
+| `python3-yaml` | kontrola składni plików YAML przed zapisem w repozytorium konfiguracji | kontrola składni YAML nie działa i zapis takiego pliku jest wstrzymany z komunikatem; instalator ostrzega |
+
+`pyproject.toml` ma `dependencies = []` z komentarzem o tych pakietach. Wymaganie twarde (instalator kończy się błędem bez pakietu) jest wariantem do rozważenia, gdy serwery bez pakietu przestaną występować.
+
 ## Jednostki systemd
+Szablony w `app/systemd/` renderuje instalator na serwerach, które nie mają jednostki z `danaco-config`: na serwerze dodanym ze strony („Dodaj serwer”) i w trybie próbnym. Na serwerze z klonem
+`danaco-config` źródłem prawdy jest jednostka z jego wykazu `deploy/manifest.tsv`, a instalator szablonu tam nie nadpisuje, więc zmiana szablonu dociera na taki serwer dopiero wtedy, gdy trafi
+także do `danaco-config` (decyzja D-16). Szablon nie ma `User=` ani zawężonych uprawnień: usługa z szablonu działa jako root, a jednostka produkcyjna ma konto usługi `danaco-diagnostic-service`
+z uprawnieniami z `AmbientCapabilities`; `sprawdz` ostrzega, gdy usługa działa jako root. Uzgodnienie szablonu z jednostką produkcyjną i test porównawczy czekają na decyzję właściciela.
+
 <!-- generowane: jednostki-systemd -->
 
 *Tabela jest generowana z `app/testy/kontraktowe/kontrakt/jednostki-systemd.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
@@ -74,12 +97,21 @@ Szablony z `app/systemd/`, które instalator renderuje na serwerze; polecenie `/
 
 <!-- koniec -->
 
+### Nadzór watchdog
+| Element | Wartość | Skutek |
+|---|---|---|
+| zgłoszenie do watchdoga | co 10 s (`PRZERWA_WATCHDOGA_S`), dopóki zbieranie stanu robi postęp (gotowa próbka albo zakończone polecenie) | systemd widzi działającą usługę |
+| brak postępu | 120 s (`MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S`) | usługa przestaje się zgłaszać |
+| `WatchdogSec` | 90 s | po ostatnim zgłoszeniu systemd restartuje usługę |
+| od zawieszenia do restartu | do 120 s + 90 s, czyli około 3,5 minuty | — |
+| `TimeoutStopSec` | 90 s | zatrzymanie odmontowuje punkt kopii (do 30 s) po zakończeniu wątków (do 5 s); krótszy limit zabijałby usługę w trakcie odmontowania |
+
 ## Narzędzia: wydania i instalator
 <!-- generowane: narzedzia -->
 
 *Tabela jest generowana z `app/testy/kontraktowe/kontrakt/narzedzia.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
 
-#### Narzędzie wydań `danaco-diagnostic-wydanie`
+### Narzędzie wydań `danaco-diagnostic-wydanie`
 
 | Podpolecenie | Opcje | Argumenty | Opis |
 |---|---|---|---|
@@ -93,7 +125,7 @@ Szablony z `app/systemd/`, które instalator renderuje na serwerze; polecenie `/
 | `lista` | — | — | Wersje i wersja na produkcji. |
 | `opisz` | — | — | Odświeża wykaz w `releases/README.md`. |
 
-#### Instalator `danaco-diagnostic-zainstaluj`
+### Instalator `danaco-diagnostic-zainstaluj`
 
 | Opcja | Opis |
 |---|---|
@@ -111,7 +143,7 @@ Szablony z `app/systemd/`, które instalator renderuje na serwerze; polecenie `/
 | `--klucz-ze-stdin` | Klucz serwerów czytany ze standardowego wejścia (wdrożenie zdalne). |
 | `--usun-zrodlo` | Po instalacji przenosi do kosza katalog źródłowy (tylko katalog tymczasowy `*.nowe`). |
 
-#### Zadanie wydania `danaco-diagnostic-release-job`
+### Zadanie wydania `danaco-diagnostic-release-job`
 
 Użycie: danaco-diagnostic-release-job <id> <akcja> <katalog-zadan> <plik-blokady> -- <polecenie…>. Identyfikator pasuje do wzorca `^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$`; pola pliku stanu zadania: `id`, `akcja`, `stan`, `start`, `koniec`, `kod`, `etap`, `procent`, `blad`, `polecenie`; kody wyjścia — blokada zajeta: 75, zle uzycie: 2.
 
