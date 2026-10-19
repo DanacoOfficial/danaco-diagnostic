@@ -337,11 +337,14 @@ Kosz otwiera plik tylko do odczytu (bez wpisywania i zapisu); sprawdzany jest pe
 Zakończenia wierszy: pliki z samymi CRLF albo samymi CR wracają z zapisu bajt w bajt (edytor kodu przez `lineSeparator`, prosty edytor przez przywrócenie
 rozpoznanego separatora); plik z mieszanymi zakończeniami ma ostrzeżenie, a zapis (ujednolicony do LF) wymaga potwierdzenia.
 Pliki krytyczne (`/etc/sudoers`, `/etc/sudoers.d/*`, `/etc/ssh/sshd_config` i `sshd_config.d/*`, `/etc/fstab`, `/etc/caddy/**`,
-`/etc/systemd/system/*.service|timer`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
-potwierdzenia opisującego skutek (przycisk, bez wpisywania i bez dodatkowego parametru: R-08, tak samo jak przywracanie z kopii), a serwer przed podmianą sprawdza treść
+`/etc/systemd/system/*.service|timer|socket|mount|path|target`, także przez dowiązanie): odpowiedź `tekst` ma `krytyczny: true`, strona ostrzega i przy zapisie otwiera okno
+potwierdzenia opisującego skutek (przycisk, bez wpisywania i bez dodatkowego parametru, decyzja D-119, tak samo jak przywracanie z kopii), a serwer przed podmianą sprawdza treść
 w katalogu tymczasowym: `visudo -cf`, `sshd -t -f` (dla `.d` pełna konfiguracja z podmienionym plikiem), `findmnt --verify --tab-file` (kod 64, same ostrzeżenia, przechodzi),
 `caddy validate` na kopii drzewa `/etc/caddy`, `systemd-analyze verify`. Błąd to `walidacja-nieudana` z wynikiem programu (zmiany zostają w edytorze), brak programu
-to `walidator-niedostepny` i zapis jest wstrzymany. Nowe pliki w `/etc/danaco/**` i `*.env`, `*.token`, `*.key` dostają prawa 0600.
+to `walidator-niedostepny` i zapis jest wstrzymany. Wysłanie pliku z przeglądarki (`wyslij`) na plik krytyczny przechodzi to samo sprawdzenie: jego treść jest
+najpierw buforowana w całości (do 2 MiB), a większy plik krytyczny jest odrzucany kodem `za-duzy` z radą, by zmienić go w terminalu. Odpowiedź `lista` oznacza
+plik krytyczny (i dowiązanie do niego) polem `krytyczny`, więc okno „Zastąp” przy wysyłaniu pliku opisuje skutek jak przy usuwaniu. Nowe pliki w `/etc/danaco/**`
+i `*.env`, `*.token`, `*.key` dostają prawa 0600. Drop-iny jednostek (`*.service.d/*.conf`) nie są jeszcze plikami krytycznymi.
 Szkic: przy ukryciu karty (`visibilitychange`, `pagehide`) niezapisane zmiany trafiają do `sessionStorage` (klucz na serwer i ścieżkę), a po ponownym otwarciu
 pliku strona proponuje „Przywróć szkic”; gdy plik zmienił się od zapisania szkicu, ostrzega, a zapis przywróconego szkicu zgłasza konflikt zamiast nadpisać cudze zmiany.
 Wyjście z edytora przez „Wstecz” i „Odrzuć zmiany” albo „Zapisz i wyjdź” podmienia adres bieżącego wpisu historii zamiast dodawać nowy.
@@ -393,7 +396,7 @@ uprawnienia-odczyt|uprawnienia-podglad|uprawnienia-ustaw '<JSON>'` jako root, na
 eksploratora (serwer docelowy musi mieć wersję programu z tą funkcją).
 - Zakres: zwykłym miejscem pracy są drzewa danych: `/danaco-*/danaco-projects/*`, `/danaco-*/danaco-cloud/*`, `/danaco-*/danaco-users/<konto>/*`,
 `/home/<konto>/*`, `/srv/*`, `/tmp/*` i `/var/www/*` (strony WWW mają tam własnych właścicieli, a to dane, nie system). Zmiana poza nimi
-nie jest blokowana (decyzja właściciela, R-08): odczyt i podgląd zwracają `ostrzezenia` ze skutkami, a strona pokazuje je w oknie przed
+nie jest blokowana (decyzja D-119): odczyt i podgląd zwracają `ostrzezenia` ze skutkami, a strona pokazuje je w oknie przed
 zatwierdzeniem. Ostrzeżenie dostają: system (`/`, `/etc`, `/usr`, `/bin`, `/sbin`, `/lib*`, `/boot`, `/proc`, `/sys`, `/dev`, `/run`,
 `/var` poza `/var/www`, `/root`, `/snap`, `/opt`, `/danaco-*/danaco-services`, `-programs`, `-cache`, `-trash`, `-config`, `-mail`…), katalogi
 główne drzew, katalogi krytyczne eksploratora (`sciezka_krytyczna`), katalog usługi diagnostyki (`wyjscie` z ustawień), kosze,
@@ -522,7 +525,7 @@ odczyty właściwości i konflikty nazw nie są zapisywane.
 - ZIP: tylko pliki i katalogi (nie dowiązania), do 2 GiB danych źródłowych, 100 000 wpisów i 15 min; limit przekroczony to odmowa (`za-duzy`,
   `limit-wpisow`, `limit-czasu`), nie archiwum obcięte. Pliki specjalne są pomijane, katalogi z innych systemów plików trafiają jako puste
   (liczone w `pominiete`). Archiwum powstaje jako `.<nazwa>.danaco-pakowanie-*` i dopiero gotowe dostaje nazwę (rozszerzenie `.zip` jest
-  dopisywane); archiwum zawsze należy do konta, na którym działa program (root), z prawami 0600, bo zawiera treść plików niezależnie od ich praw; pobranie przez stronę działa nadal, bo usługa jest rootem.
+  dopisywane); archiwum zawsze należy do konta polecenia pomocniczego (root), z prawami 0600, bo zawiera treść plików niezależnie od ich praw; pobranie przez stronę działa, bo usługa odczytuje je dzięki uprawnieniom nadanym jednostce (`AmbientCapabilities`).
 
 ### Kopie zapasowe
 
@@ -551,7 +554,7 @@ Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błęd
   fstab, Caddy, jednostki systemd) i katalogi, w których leżą, wymagają osobnego potwierdzenia, także przy „Zachowaj obie”. Kopiowanie idzie przez `kopiowanie.kopiuj` (deskryptory katalogów,
   zdjęcie bitów SUID i SGID z kopii). „Porównaj z obecną wersją” pokazuje różnicę wiersz po wierszu (plik tekstowy do 2 MiB).
 - Z agenta Veeam strona używa wyłącznie `backup list`, `point list`, `point mount`, `session list` i `session stop --id` sesji typu Mount
-  (decyzja właściciela z 09.10; typ sprawdzany w `session list` tuż przed zatrzymaniem). `wywolaj_veeamconfig` odrzuca każde inne polecenie
+  (decyzja D-115; typ sprawdzany w `session list` tuż przed zatrzymaniem). `wywolaj_veeamconfig` odrzuca każde inne polecenie
   (`point restore`, `backup restore`, `job start`, `backup delete`, `mode reset`, zatrzymanie sesji kopii), zanim cokolwiek uruchomi.
   Samo `umount` nie kończy sesji montowania (zostaje FUSE w `/tmp/veeamflr` i urządzenia pętli), więc odmontowanie (przycisk, po
   bezczynności, przy zatrzymaniu usługi) zamyka też sesję montowania zapisaną w rejestrze; po przerwanym montowaniu sprzątanie zamyka
