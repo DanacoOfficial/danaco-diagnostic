@@ -3,8 +3,9 @@
 ## Cel
 Pilnują reguł z projektu docelowego: kierunku importów między warstwami i domenami, braku nowych cykli, rozmiaru modułów, słownictwa (polskie
 nazwy, bez słów zakazanych), liczby szerokich `except`, zapisu plików wyłącznie przez `rdzen/pliki.py`, układu README każdego katalogu, aliasów
-zgodności po przeniesieniach oraz czystości lintera. Większość to zapadki: stan z początku fali 1 jest zamrożony w stałych na początku testu
-i nie może rosnąć; maleć może bez zmiany pliku (opróżnianie list to zadanie kolejnych fal). Graf importów liczy
+zgodności po przeniesieniach oraz czystości lintera. Większość to zapadki: stan po scaleniu fali 1 jest zamrożony w stałych na początku testu
+albo w `cykle.json` i nie może rosnąć; maleć może bez zmiany pliku (opróżnianie list to zadanie kolejnych fal), a przy każdym wpisie stoi powód
+i pakiet prac, który go usunie („do W11…”). Graf importów liczy
 `narzedzia/architektura/graf_importow.py`; testy ładują go po ścieżce i pomijają się, gdy kodu uruchomiono poza repozytorium.
 
 ## Kto korzysta
@@ -17,16 +18,16 @@ Po scaleniu fali właściciel pakietu rdzeniowego odświeża listy: `python3 nar
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | oznacza katalog jako pakiet testów | administrator | tak |
-| `test_warstwy.py` | import tylko „w dół” według macierzy warstw, inne domeny wyłącznie przez `__init__`; lista dzisiejszych naruszeń zamrożona; testy samej macierzy i grafu na próbnym pakiecie | administrator | tak |
+| `test_warstwy.py` | import tylko „w dół” według macierzy warstw, inne domeny wyłącznie przez `__init__`; lista naruszeń po fali 1 zamrożona i pogrupowana według tego, kto je usuwa (`NARUSZENIA_WG_PRZYCZYN`); testy samej macierzy i grafu na próbnym pakiecie | administrator | tak |
 | `test_cykle.py` | silnie spójne składowe grafu importów (Tarjan); lista cykli zamrożona w `cykle.json`, nowego cyklu test nie przepuszcza, zniknięcie dozwolone (ostrzeżenie) | administrator | tak |
 | `cykle.json` | zamrożone cykle importów po fali 1: węzły, powód i pakiet prac, który cykl rozetnie (`do_usuniecia_przez`) | administrator | tak |
-| `test_rozmiary.py` | moduły ponad 800 wierszy tylko z listy wyjątków z terminem podziału i bez wzrostu; 600–800 wierszy raportowane ostrzeżeniem | administrator | tak |
+| `test_rozmiary.py` | moduły ponad 800 wierszy tylko z listy wyjątków z terminem podziału (fala 2 albo 3) i bez wzrostu; 600–800 wierszy raportowane ostrzeżeniem | administrator | tak |
 | `test_slownictwo.py` | angielskie słowa w nazwach publicznych i słowa zakazane: liczniki nie rosną; identyfikatory bez znaków diakrytycznych | administrator | tak |
-| `test_wyjatki.py` | liczba `except Exception`, `except BaseException` i gołych `except` w pakiecie nie rośnie | administrator | tak |
-| `test_zapis_atomowy.py` | bezpośrednie zapisy plików (`write_text`, `write_bytes`, `open(…, "w")`) poza `rdzen/pliki.py` tylko z zamrożonych miejsc | administrator | tak |
+| `test_wyjatki.py` | liczba `except Exception`, `except BaseException` i gołych `except` w pakiecie nie rośnie; klasy wyjątków poza hierarchią `BladProgramu` (`rdzen/bledy.py`) tylko z zamrożonego inwentarza z powodem, wyjątki domen kończące się odpowiedzią dla strony dziedziczą z `BladAkcji` | administrator | tak |
+| `test_zapis_atomowy.py` | dwie zapadki z powodem przy każdym wpisie: bezpośrednie zapisy plików (`write_text`, `write_bytes`, `open(…, "w")`) poza `rdzen/pliki.py` tylko z zamrożonych miejsc oraz własne kopie zapisu atomowego (`os.fsync`) poza tym modułem | administrator | tak |
 | `test_readme_katalogow.py` | każdy katalog repozytorium z plikami ma `README.md` z czterema nagłówkami; zamrożona lista dzisiejszych braków | administrator | tak |
-| `test_aliasy.py` | aliasy zgodności mają wzorcową treść, wskazują istniejące moduły i są tym samym obiektem; w korzeniu pakietu nie powstają nowe moduły | administrator | tak |
-| `test_ruff.py` | `ruff check app` bez nowych błędów (bez `ruff` w `PATH` pominięty); zamrożone błędy w cudzych plikach fali 1 | administrator | tak |
+| `test_aliasy.py` | aliasy zgodności mają wzorcową treść, wskazują istniejące moduły i są tym samym obiektem; w korzeniu pakietu nie powstają nowe moduły; wyjątki od wzorca (alias z dołożonymi nazwami, opisy aliasów pomocy testów z prefiksem `testy/`) tylko z zamrożonej listy | administrator | tak |
+| `test_ruff.py` | `ruff check app` bez błędów (bez `ruff` w `PATH` pominięty); lista znanych błędów jest pusta, więc każdy nowy błąd jest porażką | administrator | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; testy tylko czytają pliki repozytorium. Gdy lista zamrożona się opróżni (naruszenia warstw, cykle, braki README,

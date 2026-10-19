@@ -1,9 +1,9 @@
 """Wyjątki programu (projekt architektury, rozdz. B.5).
 
 1. Szerokie przechwytywanie błędów: `except Exception`, `except BaseException` i goły `except:` wolno stosować tylko na granicach (pętla wątku,
-   `bezpiecznie()`, HTTP, polecenia), z komentarzem `# noqa: BLE001 — powód`. Po fali 1 jest ich 62, w tym 12 w `serwer.py`, `usluga.py`
-   i `akcje.py`, które fala 2 rozbija; liczba ma tylko maleć (zapadka). Docelowo kilkanaście, wszystkie na granicach; lista miejsc zamiast
-   liczby wejdzie w fali 3, gdy te obsługi przestaną się przenosić między plikami.
+   `bezpiecznie()`, HTTP, polecenia), z komentarzem `# noqa: BLE001 — powód`. Po fali 1 i zapisie atomowym historii alarmów jest ich 61 (65 w stanie
+   wyjściowym zapadki), w tym 11 w `serwer.py`, `usluga.py` i `akcje.py`, które fala 2 rozbija; liczba ma tylko maleć (zapadka). Docelowo kilkanaście,
+   wszystkie na granicach; lista miejsc zamiast liczby wejdzie w fali 3, gdy te obsługi przestaną się przenosić między plikami.
 2. Jedna hierarchia: klasy wyjątków dziedziczą z `BladProgramu` (`rdzen/bledy.py`). Klasy spoza niej są zamrożone z powodem poniżej i ich
    przybywać nie może; wyjątek domeny, który kończy w odpowiedzi HTTP, dziedziczy z `BladAkcji`."""
 
@@ -14,7 +14,7 @@ from pathlib import Path
 KORZEN_PAKIETU = Path(__file__).resolve().parents[2] / "danaco_diagnostic"
 PLIK_HIERARCHII = "rdzen/bledy.py"
 KORZEN_HIERARCHII = "BladProgramu"
-LIMIT_SZEROKICH_WYJATKOW = 62
+LIMIT_SZEROKICH_WYJATKOW = 61
 SZEROKIE = {"Exception", "BaseException"}
 WYJATKI_WBUDOWANE = frozenset({"Exception", "BaseException", "ValueError", "RuntimeError", "OSError", "KeyError", "TypeError", "LookupError", "ArithmeticError"})
 # Klasa wyjątku poza hierarchią `BladProgramu` → powód. Błąd wewnętrzny modułu (łapany w nim samym) może zostać; wyjątek, który wychodzi poza

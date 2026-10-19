@@ -3,7 +3,7 @@
 Graf liczy narzędzie `narzedzia/architektura/graf_importow.py` (drzewo składniowe; aliasy rozwiązywane do modułów docelowych; węzły noszą
 dawne nazwy modułów, więc zamrożona lista nie zmienia się, gdy kolejne pakiety prac przenoszą moduły). Naruszenia po scaleniu fali 1 są zamrożone
 poniżej, pogrupowane według tego, kto je usuwa: lista ma tylko maleć (zapadka). Większość to import `BladAkcji` ze starego modułu uwierzytelniania
-(klasa przechodzi do `rdzen/bledy.py`, W19) i wzajemne importy domen przez dawne ścieżki; znikają przy rozbiciu centrów (fala 2) i przepisaniu importów
+(klasa jest już w `rdzen/bledy.py`, W19) i wzajemne importy domen przez dawne ścieżki; znikają przy rozbiciu centrów (fala 2) i przepisaniu importów
 (fala 3). Po usunięciu aliasów (etap 5) lista ma być pusta."""
 
 import importlib.util
@@ -18,7 +18,7 @@ NARZEDZIE = REPOZYTORIUM / "narzedzia" / "architektura" / "graf_importow.py"
 # Lista tylko maleje (zapadka): nowe naruszenie jest porażką testu, a zniknięcie nie wymaga zmiany pliku. Po usunięciu aliasów (etap 5) ma być pusta.
 NARUSZENIA_WG_PRZYCZYN: dict[str, tuple[str, str]] = {
     "BLAD_AKCJI": (
-        "do W21: import `BladAkcji` z modułu uwierzytelniania (domena `wlasciciel`, warstwa 4); klasa przechodzi do `rdzen/bledy.py` (W19), a stary moduł ją "
+        "do W21: import `BladAkcji` z modułu uwierzytelniania (domena `wlasciciel`, warstwa 4); klasa jest w `rdzen/bledy.py` (W19), a stary moduł ją "
         "reeksportuje, więc po przepisaniu importów na `rdzen.bledy` grupa znika",
         """
 akcje_zadan -> uwierzytelnianie
@@ -64,7 +64,6 @@ dostepy_skutki -> uwierzytelnianie
 dyski_szczegoly -> uwierzytelnianie
 dziennik_systemowy -> uwierzytelnianie
 fail2ban -> uwierzytelnianie
-historia_alarmow -> uwierzytelnianie
 hook_engine -> uwierzytelnianie
 konta_bezpieczenstwo -> uwierzytelnianie
 konta_serwera -> uwierzytelnianie
