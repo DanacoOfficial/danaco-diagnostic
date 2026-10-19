@@ -217,6 +217,45 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertFalse(self.nowe.exists())
         self.assertFalse(self.logi_nowe.parent.exists())
 
+    def katalog_roboczy_asystenta(self, sciezka: str) -> Path:
+        """Katalog roboczy asystenta pod katalogiem próbnym (instalator w trybie próbnym szuka wszystkich ścieżek systemu pod `--korzen`) z dawną
+        kopią ustawień miejsca Code CLI i plikiem obok, którego instalator ruszać nie może."""
+        katalog = self.korzen / sciezka.lstrip("/")
+        katalog.mkdir(parents=True, exist_ok=True)
+        (katalog / "ustawienia-cli.json").write_text("{}", encoding="utf-8")
+        (katalog / "instrukcja.txt").write_text("zostaje", encoding="utf-8")
+        return katalog
+
+    def test_instalator_usuwa_jednorazowo_dawna_kopie_ustawien_miejsca_z_domyslnego_katalogu_roboczego_asystenta(self) -> None:
+        """Kopię składały wcześniejsze wydania; usługa nie sprząta jej już przy każdym pytaniu, tylko instalator raz (A06-08)."""
+        katalog = self.katalog_roboczy_asystenta("/run/danaco-diagnostic/asystent")
+        pierwsza = self.zainstaluj(self.nowe)
+        self.assertFalse((katalog / "ustawienia-cli.json").exists())
+        self.assertEqual((katalog / "instrukcja.txt").read_text(encoding="utf-8"), "zostaje")
+        self.assertIn("Usunięto dawną kopię ustawień miejsca Code CLI", pierwsza.stdout)
+        druga = self.zainstaluj(self.nowe)
+        self.assertNotIn("dawną kopię ustawień miejsca Code CLI", druga.stdout)
+        self.assertEqual((katalog / "instrukcja.txt").read_text(encoding="utf-8"), "zostaje")
+
+    def test_dawna_kopia_ustawien_miejsca_jest_szukana_w_katalogu_roboczym_z_ustawien_serwera(self) -> None:
+        """Katalog roboczy asystenta zmieniony w ustawieniach (`asystent.katalog_roboczy`) wskazuje, gdzie instalator szuka dawnej kopii."""
+        self.zainstaluj(self.nowe)
+        plik_ustawien = next(self.korzen.rglob("secrets/danaco-diagnostic/ustawienia.json"))
+        dane = json.loads(plik_ustawien.read_text(encoding="utf-8"))
+        dane["asystent"] = {**dane.get("asystent", {}), "katalog_roboczy": "/srv/asystent-wlasny"}
+        plik_ustawien.write_text(json.dumps(dane), encoding="utf-8")
+        wlasny = self.katalog_roboczy_asystenta("/srv/asystent-wlasny")
+        domyslny = self.katalog_roboczy_asystenta("/run/danaco-diagnostic/asystent")
+        wynik = self.zainstaluj(self.nowe)
+        self.assertFalse((wlasny / "ustawienia-cli.json").exists())
+        self.assertTrue((domyslny / "ustawienia-cli.json").exists(), "instalator nie ma ruszać katalogu, którego ustawienia nie wskazują")
+        self.assertEqual((wlasny / "instrukcja.txt").read_text(encoding="utf-8"), "zostaje")
+        self.assertIn("Usunięto dawną kopię ustawień miejsca Code CLI", wynik.stdout)
+
+    def test_instalacja_bez_dawnej_kopii_ustawien_miejsca_nic_o_niej_nie_wypisuje(self) -> None:
+        wynik = self.zainstaluj(self.nowe)
+        self.assertNotIn("dawną kopię ustawień miejsca Code CLI", wynik.stdout + wynik.stderr)
+
 
 class TestTrybuProbnego(PrzypadekZKatalogiem):
     def test_tryb_probny_pod_sudo_jest_odrzucany(self) -> None:

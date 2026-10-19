@@ -10,10 +10,9 @@ from pathlib import Path
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
 NAGLOWKI = ("## Cel", "## Kto korzysta", "## Wykaz", "## Sprzątanie")
 POMIJANE_KATALOGI = frozenset({"__pycache__", "node_modules", ".git", ".ruff_cache", "zrodlo"})
-# Katalogi bez kompletnego README z początku fali 1 (właściciele poprawiają je w swoich pakietach prac; `docs/` zostaje do archiwizacji).
+# Katalogi bez kompletnego README po fali 1: `app/testy/modele_js` (README założy relokacja testów w fali 3, W21) i `docs/` (archiwizacja
+# w fali 3, W23). Komponenty `config-zmienne-danaco` i `uwierzytelnienia` mają już komplet, więc zniknęły z listy.
 BRAKI_ZAMROZONE = frozenset({
-    "app/szablon/komponenty/config-zmienne-danaco",
-    "app/szablon/komponenty/uwierzytelnienia",
     "app/testy/modele_js",
     "docs",
     "docs/audyt-2026-10-18",

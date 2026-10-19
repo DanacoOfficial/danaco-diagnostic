@@ -19,12 +19,29 @@ from .{pakiet} import {modul} as _modul
 _sys.modules[__name__] = _modul
 '''
 WZOR_CELU_W_TESTACH = re.compile(r"^from \.(?P<pakiet>[\w.]+) import (?P<modul>\w+) as _modul$", re.MULTILINE)
+# Aliasy modułów pakietu, które poza podmianą w `sys.modules` dokładają do modułu docelowego nazwy z sąsiedniego modułu (podział modułu
+# w etapie 1, a klienci dawnej ścieżki jeszcze nie przeszli na nowe moduły): nazwa aliasu → powód. Lista nie rośnie i znika razem z aliasem.
+ALIASY_Z_DOLOZONYMI_NAZWAMI = {
+    "kosz_wpisy": "dawny moduł obejmował też operacje kosza (przywracanie, usuwanie, opróżnianie), dziś w `domeny/pliki/kosz_operacje.py` (W05)",
+}
+# Aliasy pomocy testów z opisem, który podaje ścieżkę od katalogu `app/` (`testy/pomoce/…`) zamiast od `testy/` (`pomoce/…`): zamrożone,
+# bo pakiety fali 1 zapisały je w obu postaciach; nowy alias ma opis od `testy/`. Normalizuje je usunięcie aliasów w etapie 5.
+ALIASY_TESTOW_Z_PREFIKSEM_APP = frozenset({"dane_config", "mmdb_probny", "odwiedziny_pomoc", "pomoce_config", "pomoce_zarzadzania"})
 
 
 def tresc_aliasu(cel: str) -> str:
     """Dokładna treść pliku-aliasu dla modułu docelowego o nazwie kropkowej `cel` (np. `domeny.serwery.sasiedzi`)."""
     pakiet, _, modul = cel.rpartition(".")
     return SZABLON.format(sciezka=cel.replace(".", "/"), pakiet=pakiet, modul=modul)
+
+
+def jest_wariantem_z_dolozonymi_nazwami(tresc: str, wzor: str) -> bool:
+    """Alias o wzorcowym opisie, wzorcowym imporcie sys i wzorcowej podmianie modułu, który w instrukcji importu bierze obok modułu
+    docelowego jeszcze sąsiedni i dokłada jego nazwy (między importem a podmianą)."""
+    wiersze, wiersze_wzoru = tresc.splitlines(), wzor.splitlines()
+    poczatek_importu, _, koniec_importu = wiersze_wzoru[3].partition(" import ")
+    return (wiersze[:2] == wiersze_wzoru[:2] and wiersze[-1] == wiersze_wzoru[-1]
+            and any(w.startswith(poczatek_importu + " import ") and w.endswith(koniec_importu) for w in wiersze))
 
 
 class TestAliasowPakietu(unittest.TestCase):
@@ -44,7 +61,30 @@ class TestAliasowPakietu(unittest.TestCase):
     def test_tresc_aliasu_jest_zgodna_ze_wzorem(self) -> None:
         for nazwa, modul in sorted(self.aliasy.items()):
             with self.subTest(alias=nazwa):
-                self.assertEqual(modul.sciezka.read_text(encoding="utf-8"), tresc_aliasu(modul.alias_dla))
+                tresc, wzor = modul.sciezka.read_text(encoding="utf-8"), tresc_aliasu(modul.alias_dla)
+                if nazwa in ALIASY_Z_DOLOZONYMI_NAZWAMI:
+                    self.assertTrue(jest_wariantem_z_dolozonymi_nazwami(tresc, wzor), tresc)
+                else:
+                    self.assertEqual(tresc, wzor)
+
+    def test_aliasy_poza_wzorem_to_tylko_zamrozona_lista_z_powodem(self) -> None:
+        poza_wzorem = {n for n, m in self.aliasy.items() if m.sciezka.read_text(encoding="utf-8") != tresc_aliasu(m.alias_dla)}
+        self.assertEqual(poza_wzorem - set(ALIASY_Z_DOLOZONYMI_NAZWAMI), set(), "Alias poza wzorem: użyj wzoru z `tresc_aliasu` albo uzasadnij wyjątek na liście.")
+        for nazwa, powod in ALIASY_Z_DOLOZONYMI_NAZWAMI.items():
+            with self.subTest(alias=nazwa):
+                self.assertIn(nazwa, self.aliasy, "alias już nie istnieje — usuń go z listy")
+                self.assertTrue(powod.strip())
+                self.assertIn(nazwa, poza_wzorem, "alias ma już wzorcową treść — usuń go z listy")
+
+    def test_wariant_z_dolozonymi_nazwami_nie_przepuszcza_innych_odchylen(self) -> None:
+        wzor = tresc_aliasu("domeny.pliki.kosz_wpisy")
+        dobry = wzor.replace("import kosz_wpisy as _modul", "import kosz_operacje as _operacje, kosz_wpisy as _modul").replace(
+            "\n\n_sys", "\nfor _n in _operacje.__all__:\n    setattr(_modul, _n, getattr(_operacje, _n))\n_sys")
+        self.assertTrue(jest_wariantem_z_dolozonymi_nazwami(dobry, wzor))
+        for zly in (dobry.replace("Alias zgodności", "Moduł"), dobry.replace("= _modul\n", "= _operacje\n"), dobry.replace("kosz_wpisy as _modul", "inny as _modul"),
+                    dobry + "print(1)\n", dobry.replace("import sys as _sys", "import os")):
+            with self.subTest(zly=zly):
+                self.assertFalse(jest_wariantem_z_dolozonymi_nazwami(zly, wzor))
 
     def test_cel_aliasu_istnieje_i_sam_nie_jest_aliasem(self) -> None:
         for nazwa, modul in sorted(self.aliasy.items()):
@@ -88,7 +128,18 @@ class TestAliasowTestow(unittest.TestCase):
             with self.subTest(alias=alias):
                 self.assertIs(importlib.import_module(f"testy.{alias}"), importlib.import_module(f"testy.{pakiet}.{modul}"))
                 tresc = (KATALOG_TESTOW / f"{alias}.py").read_text(encoding="utf-8")
-                self.assertEqual(tresc, tresc_aliasu(f"{pakiet}.{modul}"))
+                wzor = tresc_aliasu(f"{pakiet}.{modul}")
+                if alias in ALIASY_TESTOW_Z_PREFIKSEM_APP:
+                    wzor = wzor.replace(f"`{pakiet}/", f"`testy/{pakiet}/", 1)
+                self.assertEqual(tresc, wzor)
+
+    def test_aliasy_testow_z_prefiksem_to_tylko_zamrozona_lista(self) -> None:
+        for alias, (pakiet, modul) in self.aliasy().items():
+            if alias not in ALIASY_TESTOW_Z_PREFIKSEM_APP:
+                continue
+            with self.subTest(alias=alias):
+                self.assertIn(f"`testy/{pakiet}/{modul}.py`", (KATALOG_TESTOW / f"{alias}.py").read_text(encoding="utf-8"), "opis już jest od `testy/` — usuń alias z listy")
+        self.assertEqual(ALIASY_TESTOW_Z_PREFIKSEM_APP - set(self.aliasy()), set(), "alias już nie istnieje — usuń go z listy")
 
 
 if __name__ == "__main__":

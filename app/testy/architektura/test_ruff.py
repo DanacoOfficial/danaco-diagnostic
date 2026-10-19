@@ -1,7 +1,7 @@
 """Bramka lintera: `ruff check app` z regułami z `pyproject.toml` w korzeniu repozytorium.
 
-Zapadka fali 1: błędy wolno zgłaszać tylko plikom z zamrożonej listy poniżej (cudze pliki, które naprawiają ich właściciele; po scaleniu
-fali 1 lista ma być pusta); każdy nowy błąd to porażka testu. Bez programu `ruff` w `PATH` test jest pomijany — drugą bramką jest krok 0
+Zapadka: błędy wolno zgłaszać tylko plikom z zamrożonej listy poniżej (dziś pustej, bo po scaleniu fali 1 wszystkie cudze błędy naprawiono);
+każdy nowy błąd to porażka testu. Bez programu `ruff` w `PATH` test jest pomijany — drugą bramką jest krok 0
 narzędzia `danaco-diagnostic-wydanie`, który bez `ruff` przerywa wydanie."""
 
 import json
@@ -11,18 +11,9 @@ import unittest
 from pathlib import Path
 
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
-# (plik, reguła, właściciel naprawy): błędy `ruff check app` z początku fali 1 w plikach innych pakietów prac.
-ZNANE_BLEDY = (
-    ("app/danaco_diagnostic/config_mcp.py", "E741", "W07"),
-    ("app/danaco_diagnostic/config_nowe_miejsce.py", "E741", "W07"),
-    ("app/danaco_diagnostic/config_zapis.py", "F401", "W07"),
-    ("app/danaco_diagnostic/danaco_too.py", "RUF100", "W08"),
-    ("app/testy/test_config_code_cli_zapis.py", "F401", "W07"),
-    ("app/testy/test_config_uklad_kont.py", "B017", "W07"),
-    ("app/testy/test_danaco_too.py", "F401", "W08"),
-    ("app/testy/test_danaco_too.py", "RUF100", "W08"),
-    ("app/testy/test_serwer.py", "RUF100", "W03"),  # zbędny `noqa: N805` po dodaniu `per-file-ignores` dla testów
-)
+# (plik, reguła, właściciel naprawy): błędy `ruff check app` w plikach innych pakietów prac. Po scaleniu fali 1 `ruff check app` nie zgłasza
+# żadnego błędu, więc lista jest pusta; wpis wolno dodać tylko dla pliku, którego właściciel naprawia go w tej samej fali.
+ZNANE_BLEDY: tuple[tuple[str, str, str], ...] = ()
 
 
 def bledy_ruff(program: str) -> set[tuple[str, str]]:

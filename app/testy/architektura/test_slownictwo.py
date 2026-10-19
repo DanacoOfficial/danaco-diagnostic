@@ -1,8 +1,9 @@
 """Słownictwo (słownik nazw z projektu architektury, rozdz. B.3, i z planu naprawy, §2.1): polskie nazwy w kodzie, bez słów zakazanych.
 
 1. Angielskie słowa z listy (`get`, `set`, `read`, …) jako całe wyrazy w publicznych nazwach funkcji, klas, metod i stałych pakietu.
-   Dziś jest ich kilkadziesiąt; liczba, osobno dla każdego słowa, ma tylko maleć (zapadka). Cudze nazwy (haki biblioteki standardowej,
-   polecenia jądra) są wyłączone. Nazwy prywatne (`_x`) nie są sprawdzane.
+   Liczba, osobno dla każdego słowa, ma tylko maleć (zapadka); została po fali 1 w dawnych nazwach z aliasami do fali 3. Cudze nazwy
+   (haki biblioteki standardowej, polecenia jądra) i `WYJATKI_NAZW` (nazwy własne Danaco Config i Code CLI, polecenia cudzych programów,
+   kontrakt) są wyłączone, każda z powodem. Nazwy prywatne (`_x`) nie są sprawdzane.
 2. Słowa zakazane z decyzji właściciela z 17.10.2026 w kodzie, testach, dokumentach i interfejsie (`app`, `dokumentacja`, `README.md`),
    poza cudzymi nazwami z listy wyjątków (to samo polecenie kontrolne, co w planie naprawy). Liczba wierszy ma tylko maleć.
 3. Identyfikatory pakietu bez znaków diakrytycznych.
@@ -13,6 +14,7 @@ import ast
 import collections
 import re
 import unittest
+import warnings
 from pathlib import Path
 
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
@@ -22,10 +24,29 @@ SLOWA_ANGIELSKIE = frozenset({"get", "set", "read", "write", "build", "validate"
 # Nazwy narzucone przez cudze API: haki `socketserver` i `http.server` (`do_*`), polecenia WireGuard w jądrze.
 CUDZE_NAZWY = frozenset({"get_request", "WG_CMD_GET_DEVICE"})
 CUDZE_PRZEDROSTKI = ("do_",)
-# Liczba trafień na słowo z początku fali 1 (nazwy publiczne bez cudzych).
-ANGIELSKIE_ZAMROZONE = {
-    "build": 2, "check": 1, "config": 10, "engine": 4, "get": 1, "list": 1, "read": 5, "run": 1, "set": 2, "state": 1, "validate": 7,
+# Nazwy publiczne z angielskim słowem, które zostają: nazwa → powód. Nazwy własne (Danaco Config — D-01, repozytorium danaco-config), polecenia
+# i formaty cudzych programów, interfejs obiektu plikowego, kontrakt (sekcja stanu, podpolecenie) i polskie wyrazy o tej samej pisowni;
+# aliasy przejściowe do fali 3 (W21), które znikną razem ze starymi ścieżkami.
+WYJATKI_NAZW = {
+    "OPCJE_GIT_CONFIG_ZMIAN": "polecenie `git config` (cudzy program)",
+    "OPCJE_GIT_CONFIG_ODCZYTU": "polecenie `git config` (cudzy program)",
+    "tresc_ssh_config_wlasciciela": "plik `ssh_config` OpenSSH (cudzy format)",
+    "DanacoConfig": "nazwa własna Danaco Config (D-01); sekcja `danaco_config` ustawień to kontrakt pól",
+    "DanacoConfigUslugi": "nazwa własna Danaco Config (D-01)",
+    "DANACO_CONFIG_POLA": "pola sekcji `danaco_config` ustawień (kontrakt pól ustawień)",
+    "POZIOMY_ALARMOW_CONFIG": "poziomy alarmów raportu Danaco Config (D-01)",
+    "katalog_danych_config": "katalog `data/danaco-config/` (kontrakt ścieżek danych)",
+    "MANIFEST_CONFIG": "manifest repozytorium `danaco-config` (nazwa własna)",
+    "danaco_config": "klucz sekcji stanu `danaco_config` (kontrakt stanu serwera)",
+    "SCIEZKA_ZNACZNIKA_LIST": "polski wyraz „list” (dopełniacz od „lista”), nie angielskie `list`",
+    "polecenie_code_cli_sessions_dry_run": "podpolecenie `code-cli-sessions-dry-run` (kontrakt poleceń)",
+    "read": "metoda `read` obiektu plikowego (interfejs `io`)",
+    "config_zasoby": "alias modułu `config_zasoby` w domenie Danaco Config do fali 3 (W21)",
+    "config_zapis": "alias modułu `config_zapis` w domenie Danaco Config do fali 3 (W21)",
 }
+# Liczba trafień na słowo po scaleniu fali 1 (nazwy publiczne bez cudzych i wyjątków): dawne nazwy funkcji i stałych jako aliasy do fali 3
+# (`build_hooks`, `read_accounts`, `validate`, `SET`, `http_get`).
+ANGIELSKIE_ZAMROZONE = {"build": 2, "get": 1, "read": 2, "set": 1, "validate": 3}
 
 WZOR_ZAKAZANYCH = re.compile(r"s[i]lnik|\bbr[a]m[aąęy]\b|po[śs]rednik", re.IGNORECASE)
 WYJATKI_ZAKAZANYCH = re.compile(
@@ -33,14 +54,17 @@ WYJATKI_ZAKAZANYCH = re.compile(
         "hook_rules", "rozpoznawan", "ustawia_s[i]lnik", "wersja_s[i]lnika", "domyslna_s[i]lnika", "ekancelaria-s[i]lnik", "funkcja-s[i]lnik-panel",
         "/s[i]lnik/", "code-cli-config-index", "dziennik-rozbudowy", "audyt-2026-10", "docs/audyt", "danaco-code-cli-config/audyt",
         "danaco-code-cli-config/przekazanie", "danaco-code-cli-config/plan-audytu", "zrodla/buduj", "P1-plan-naprawczy",
+        # Kontrakt `/api/orders/list` (§8 planu naprawy): pole JSON `s[i]lnik` i dawna zmienna środowiska programu zespołu agentów (D-09).
+        r'"s[i]lnik": program_zespolu\(\)', r"\bd\.s[i]lnik\b", "Pole `s[i]lnik` odpowiedzi", "DANACO_DIAGNOSTIC_S[I]LNIK_AGENTOW",
     ]),
     re.IGNORECASE,
 )
 KORZENIE_DOKUMENTOW = ("app", "dokumentacja", "README.md")
 ROZSZERZENIA_DOKUMENTOW = frozenset({".py", ".js", ".css", ".html", ".md", ".cjs", ".mjs", ".json"})
 POMIJANE_KATALOGI = frozenset({"node_modules", "__pycache__", ".git", ".ruff_cache"})
-# Liczba wierszy ze słowami zakazanymi (poza wyjątkami) na początku fali 1; maleje wraz z poprawkami w pakietach prac.
-LIMIT_WIERSZY_ZAKAZANYCH = 201
+# Liczba wierszy ze słowami zakazanymi (poza wyjątkami) po scaleniu fali 1: osiem w `dokumentacja/` (W14), jeden w `komponenty/README.md` (W15);
+# maleje wraz z poprawkami w pakietach prac.
+LIMIT_WIERSZY_ZAKAZANYCH = 9
 
 
 def slowa_nazwy(nazwa: str) -> list[str]:
@@ -74,7 +98,8 @@ def angielskie_slowa_w_nazwach() -> collections.Counter[str]:
     licznik: collections.Counter[str] = collections.Counter()
     for plik in pliki_pakietu():
         for nazwa in nazwy_publiczne(plik.read_text(encoding="utf-8")):
-            licznik.update(s for s in slowa_nazwy(nazwa) if s in SLOWA_ANGIELSKIE)
+            if nazwa not in WYJATKI_NAZW:
+                licznik.update(s for s in slowa_nazwy(nazwa) if s in SLOWA_ANGIELSKIE)
     return licznik
 
 
@@ -103,6 +128,16 @@ class TestAngielskichSlow(unittest.TestCase):
         obecne = angielskie_slowa_w_nazwach()
         nowe = sorted(f"{slowo}: {ile} (dopuszczalnie {ANGIELSKIE_ZAMROZONE.get(slowo, 0)})" for slowo, ile in obecne.items() if ile > ANGIELSKIE_ZAMROZONE.get(slowo, 0))
         self.assertEqual(nowe, [], "Angielskie słowo w nazwie publicznej: użyj polskiej nazwy (słownik w planie naprawy, §2.1):\n" + "\n".join(nowe))
+        luzne = sorted(f"{slowo}: zamrożone {ile}, jest {obecne.get(slowo, 0)}" for slowo, ile in ANGIELSKIE_ZAMROZONE.items() if obecne.get(slowo, 0) < ile)
+        if luzne:  # mniej jest dozwolone; ostrzeżenie przypomina o zaostrzeniu ANGIELSKIE_ZAMROZONE
+            warnings.warn("ANGIELSKIE_ZAMROZONE z licznikiem wyższym niż stan faktyczny (zaostrz): " + "; ".join(luzne), stacklevel=1)
+
+    def test_wyjatki_nazw_maja_powod_a_zamrozone_slowa_sa_z_listy_angielskiej(self) -> None:
+        for nazwa, powod in WYJATKI_NAZW.items():
+            with self.subTest(nazwa=nazwa):
+                self.assertTrue(powod.strip())
+        self.assertLessEqual(set(ANGIELSKIE_ZAMROZONE), SLOWA_ANGIELSKIE)
+        self.assertTrue(all(liczba > 0 for liczba in ANGIELSKIE_ZAMROZONE.values()))
 
     def test_podzial_nazw_na_czlony(self) -> None:
         self.assertEqual(slowa_nazwy("read_json"), ["read", "json"])
@@ -122,6 +157,8 @@ class TestSlowZakazanych(unittest.TestCase):
         wiersze = wiersze_ze_slowami_zakazanymi()
         self.assertLessEqual(len(wiersze), LIMIT_WIERSZY_ZAKAZANYCH,
                              f"Wierszy ze słowami zakazanymi jest {len(wiersze)}, dopuszczalnie {LIMIT_WIERSZY_ZAKAZANYCH}. Ostatnie:\n" + "\n".join(wiersze[-10:]))
+        if len(wiersze) < LIMIT_WIERSZY_ZAKAZANYCH:  # mniej jest dozwolone; ostrzeżenie przypomina o obniżeniu limitu
+            warnings.warn(f"Wierszy ze słowami zakazanymi jest {len(wiersze)}, a limit to {LIMIT_WIERSZY_ZAKAZANYCH}: obniż LIMIT_WIERSZY_ZAKAZANYCH.", stacklevel=1)
 
     def test_wyjatki_obejmuja_cudze_nazwy_a_wzorzec_lapie_odmiany(self) -> None:
         slowo = "s" + "i" + "lnik"
@@ -130,6 +167,16 @@ class TestSlowZakazanych(unittest.TestCase):
         self.assertTrue(WYJATKI_ZAKAZANYCH.search(f"x.py:1:ustawia_{slowo}"))
         self.assertTrue(WYJATKI_ZAKAZANYCH.search("x.py:1:moduł rozpoznawania mowy"))
         self.assertFalse(WYJATKI_ZAKAZANYCH.search(f"x.py:1:nasz {slowo}"))
+
+    def test_wyjatki_kontraktu_zlecen_obejmuja_tylko_pole_odpowiedzi_i_dawna_zmienna(self) -> None:
+        slowo = "s" + "i" + "lnik"
+        for wiersz in (f'x.py:1:"{slowo}": program_zespolu() is not None,', f"x.js:1:return !!d.{slowo};", f"x.js:1:Pole `{slowo}` odpowiedzi to kontrakt",
+                       f"x.py:1:ZMIENNA = \"DANACO_DIAGNOSTIC_{slowo.upper()}_AGENTOW\""):
+            with self.subTest(wiersz=wiersz):
+                self.assertTrue(WYJATKI_ZAKAZANYCH.search(wiersz))
+        for wiersz in (f"x.py:1:{slowo}_nowy = 1", f"x.js:1:dane.{slowo}Reguł", f"x.md:1:Pole `{slowo}` w interfejsie dla właściciela"):
+            with self.subTest(wiersz=wiersz):
+                self.assertFalse(WYJATKI_ZAKAZANYCH.search(wiersz))
 
 
 class TestIdentyfikatorowASCII(unittest.TestCase):

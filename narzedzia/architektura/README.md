@@ -14,7 +14,7 @@ oraz człowiek, który chce zobaczyć stan architektury i przygotować zamrożen
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
-| `graf_importow.py` | `python3 narzedzia/architektura/graf_importow.py` wypisuje raport; `--json` daje stan do zamrożenia w testach; funkcje (`zbuduj_graf`, `naruszenia`, `cykle`, `polozenie`) służą testom | administrator | tak |
+| `graf_importow.py` | `python3 narzedzia/architektura/graf_importow.py` wypisuje raport (także stan migracji: liczba aliasów oraz importy dawnym adresem i importy modułów z korzenia pakietu według pakietu importującego); `--json` daje stan do zamrożenia w testach; funkcje (`zbuduj_graf`, `naruszenia`, `cykle`, `polozenie`, `stan_migracji`) służą testom | administrator | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; narzędzie tylko czyta pliki. Tabela `DOCELOWE_SCIEZKI` w `graf_importow.py` jest potrzebna do usunięcia

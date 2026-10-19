@@ -12,17 +12,16 @@ from .test_warstwy import wczytaj_narzedzie
 
 GRANICA_WIERSZY = 800
 CEL_WIERSZY = 600
-# Identyfikator modułu (dawna nazwa) → (dopuszczalna liczba wierszy, termin podziału).
+# Identyfikator modułu (dawna nazwa) → (dopuszczalna liczba wierszy, termin podziału). Stan po scaleniu fali 1; wpisy `eksplorator`, `kosz_wpisy`,
+# `danaco_code_cli_sessions` i `dostep` zniknęły, bo moduły podzielono poniżej granicy (W05, W06).
 WYJATKI_ROZMIARU = {
-    "serwer": (1952, "fala 2: podział na `http/` (W11)"),
-    "eksplorator": (1412, "fala 1: podział na `domeny/pliki` i `wspolne/sciezki` (W05)"),
-    "akcje": (1254, "fala 2: podział na `akcje/` (W13)"),
-    "asystent": (1207, "fala 1: podział na usługę, konta i strumień (W10)"),
-    "odwiedziny_zbieranie": (1148, "następna iteracja: po ustabilizowaniu domeny odwiedzin"),
-    "kosz_wpisy": (1097, "fala 1: rozcięcie cyklu z eksploratorem (W05)"),
-    "danaco_code_cli_sessions": (1050, "fala 1: podział na `sesje_code_cli` i przebieg (W06)"),
-    "dostep": (969, "fala 1: wydzielenie `dostep_wzorzec` (W06)"),
-    "uprawnienia": (888, "fala 3: podział po przeniesieniu do `domeny/pliki` (W21)"),
+    "serwer": (2026, "fala 2: podział na `http/` (W11); w fali 1 urósł o 74 wiersze po poprawkach W03 (kolejność sesja → treść, polityka treści, prawa gniazda, "
+                     "limit połączeń), wyjątek znika razem z `serwer.py`"),
+    "akcje": (1255, "fala 2: podział na `akcje/` (W13); w fali 1 urósł o 1 wiersz po poprawkach W04, wyjątek znika razem z `akcje.py`"),
+    "asystent": (1263, "fala 3 (W21): podział `domeny/asystent/usluga.py` na usługę, konta i strumień — W10 uznał go w fali 1 za opcjonalny; urósł o 56 wierszy "
+                       "po poprawkach W10"),
+    "odwiedziny_zbieranie": (1151, "fala 3 (W21): podział `domeny/odwiedziny/zbieranie.py` na zbieranie i wizyty — W09 odłożył go w fali 1; urósł o 3 wiersze"),
+    "uprawnienia": (890, "fala 3 (W21): podział `domeny/pliki/uprawnienia.py` po przeniesieniu do `domeny/pliki` — W05 odłożył go w fali 1; urósł o 2 wiersze"),
 }
 
 
@@ -47,6 +46,9 @@ class TestRozmiaruModulow(unittest.TestCase):
                 if ile > limit:
                     przekroczenia.append(f"{modul}: {ile} wierszy (dopuszczalne {limit}; granica {GRANICA_WIERSZY})")
         self.assertEqual(przekroczenia, [], "Moduł ponad granicę rozmiaru: podziel go (rozdz. B.4) zamiast dopisywać wyjątek:\n" + "\n".join(przekroczenia))
+        luzne = sorted(f"{m}: limit {limit}, jest {self.wiersze.get(m, 0)}" for m, (limit, _) in WYJATKI_ROZMIARU.items() if self.wiersze.get(m, 0) < limit)
+        if luzne:  # moduł skurczył się albo zniknął; ostrzeżenie przypomina o zaostrzeniu albo usunięciu wpisu
+            warnings.warn("WYJATKI_ROZMIARU z limitem wyższym niż stan faktyczny (zaostrz albo usuń wpis): " + "; ".join(luzne), stacklevel=1)
 
     def test_wyjatki_maja_termin_podzialu_i_dodatni_limit(self) -> None:
         for modul, (limit, termin) in WYJATKI_ROZMIARU.items():

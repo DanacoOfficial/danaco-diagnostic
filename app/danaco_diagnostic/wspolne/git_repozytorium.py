@@ -50,8 +50,8 @@ WZOR_ZNAKU_STERUJACEGO = re.compile(r"[\x00-\x1f\x7f]")
 WZOR_URUCHAMIAJACEGO_USTAWIENIA = re.compile(
     r"^(?:filter\..+\.(?:clean|smudge|process)|merge\..+\.driver|diff\..+\.(?:command|textconv)|remote\..+\.(?:receivepack|uploadpack|vcs))$", re.S)
 OPERACJE_W_TOKU = (
-    ("MERGE_HEAD", "scalanie"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "cofanie"), ("rebase-merge", "rebase"),
-    ("rebase-apply", "rebase"), ("BISECT_LOG", "bisect"),
+    ("MERGE_HEAD", "łączenie gałęzi (merge)"), ("CHERRY_PICK_HEAD", "przenoszenie jednej zmiany (cherry-pick)"), ("REVERT_HEAD", "cofanie zmiany (revert)"),
+    ("rebase-merge", "przenoszenie zmian (rebase)"), ("rebase-apply", "przenoszenie zmian (rebase)"), ("BISECT_LOG", "szukanie błędnej zmiany (bisect)"),
 )
 NAZWA_BLOKADY = "danaco-diagnostic.blokada"
 SEPARATOR_REKORDU = "\x1e"
@@ -183,11 +183,11 @@ def uruchom(repo: Repozytorium, argumenty: list[str], *, wejscie: bytes | None =
 def rozwiaz_rewizje(repo: Repozytorium, tekst: Any) -> str:
     """Pełny skrót rewizji (zatwierdzenia) z nazwy, skrótu albo względnego zapisu (`HEAD~2`)."""
     if not isinstance(tekst, str) or not WZOR_REWIZJI.fullmatch(tekst) or ".." in tekst:
-        raise BladPliku("rewizja-niepoprawna", "Niepoprawna rewizja.")
+        raise BladPliku("rewizja-niepoprawna", "Niepoprawna wersja zmiany.")
     wynik = uruchom(repo, ["rev-parse", "--verify", "--quiet", "--end-of-options", tekst + "^{commit}"], kody=(0, 1))
     skrot = wynik.stdout.decode("ascii", errors="replace").strip()
     if wynik.returncode != 0 or not WZOR_SKROTU.match(skrot):
-        raise BladPliku("rewizja-nieznana", f"Nie ma rewizji „{tekst}”.")
+        raise BladPliku("rewizja-nieznana", f"Nie ma wersji zmiany „{tekst}”.")
     return skrot
 
 
@@ -206,7 +206,7 @@ def galaz(repo: Repozytorium) -> str | None:
 def _wpis_rewizji(rekord: str) -> dict[str, Any]:
     pola = rekord.split(SEPARATOR_POLA)
     if len(pola) < 6:
-        raise BladPliku("git-blad", "Git zwrócił niepoprawny opis rewizji.")
+        raise BladPliku("git-blad", "Git zwrócił niepoprawny opis wersji zmiany.")
     skrot, rodzice, autor, email, czas, temat = pola[:6]
     return {"rewizja": skrot, "rodzice": rodzice.split(), "autor": autor, "email": email, "czas": czas, "temat": temat}
 
@@ -416,7 +416,7 @@ def tresc_w_rewizji(repo: Repozytorium, skrot: str, sciezka: str, maks_b: int = 
         raise BladPliku("git-blad", "Git zwrócił niepoprawny opis pliku.")
     tryb, typ, obiekt = opis
     if typ != "blob":
-        raise BladPliku("nie-plik", f"{sciezka} nie jest plikiem w tej rewizji.")
+        raise BladPliku("nie-plik", f"{sciezka} nie jest plikiem w tej wersji zmiany.")
     if tryb == "120000":
         raise BladPliku("dowiazanie", f"{sciezka} jest dowiązaniem symbolicznym.")
     rozmiar = int(uruchom(repo, ["cat-file", "-s", obiekt]).stdout.strip() or b"0")
@@ -450,7 +450,7 @@ def _otworz_podkatalog(stos: contextlib.ExitStack, repo: Repozytorium, czlony: l
                     return None
                 raise BladPliku("dowiazanie", f"Ścieżka {rzeczywista}/{czlon} prowadzi przez dowiązanie symboliczne.") from blad
             except OSError as blad:
-                raise eksplorator._odmowa_systemu(blad, f"{rzeczywista}/{czlon}") from blad
+                raise eksplorator.odmowa_systemu(blad, f"{rzeczywista}/{czlon}") from blad
             os.close(fd)
             fd = nastepny
             rzeczywista = os.path.join(rzeczywista, czlon)
@@ -480,7 +480,7 @@ def odczytaj_roboczy(repo: Repozytorium, sciezka: str, maks_b: int = eksplorator
         except OSError as blad:
             if _jest_dowiazaniem(rodzic.fd, nazwa):
                 raise BladPliku("dowiazanie", f"{sciezka} jest dowiązaniem symbolicznym.") from blad
-            raise eksplorator._odmowa_systemu(blad, sciezka) from blad
+            raise eksplorator.odmowa_systemu(blad, sciezka) from blad
         st = os.fstat(deskryptor)
         if not stat.S_ISREG(st.st_mode):
             os.close(deskryptor)
@@ -546,7 +546,7 @@ def wymagaj_gotowosci_do_zapisu(repo: Repozytorium) -> str:
         raise BladPliku("operacja-git-w-toku", f"W repozytorium trwa operacja git ({w_toku}). Dokończ ją albo przerwij, zanim zapiszesz zmianę.")
     nazwa = galaz(repo)
     if nazwa is None:
-        raise BladPliku("galaz-odlaczona", "Repozytorium nie jest na żadnej gałęzi (głowa odłączona), więc zmiana nie zostanie zapisana.")
+        raise BladPliku("galaz-odlaczona", "Repozytorium nie stoi na żadnej gałęzi, więc zmiana nie zostanie zapisana.")
     return nazwa
 
 
@@ -554,7 +554,7 @@ def zatwierdz_plik(repo: Repozytorium, sciezka: str, komunikat: str) -> str:
     """Zatwierdza tylko ten plik (inne zmiany w indeksie i w drzewie zostają) i zwraca skrót nowej rewizji."""
     uruchom(repo, ["add", "--", sciezka], zapis=True)
     if glowa(repo) is not None and uruchom(repo, ["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--", sciezka], kody=(0, 1)).returncode == 0:
-        raise BladPliku("brak-zmian", "Plik nie różni się od ostatniej rewizji, więc nie ma czego zatwierdzać.")
+        raise BladPliku("brak-zmian", "Plik nie różni się od ostatniej zatwierdzonej wersji, więc nie ma czego zatwierdzać.")
     uruchom(repo, ["commit", "--only", "--no-verify", "--cleanup=whitespace", "-F", "-", "--", sciezka], wejscie=komunikat.encode("utf-8"), zapis=True, z_autorem=True)
     return rozwiaz_rewizje(repo, "HEAD")
 
@@ -571,19 +571,19 @@ def sprawdz_mozliwosc_cofniecia(repo: Repozytorium, skrot: str) -> list[dict[str
     """Pliki cofanej rewizji; odmowa dla scalenia, rewizji spoza bieżącej gałęzi, zmian w indeksie i zmian roboczych w tych plikach."""
     rodzice = uruchom(repo, ["rev-list", "--parents", "-n", "1", skrot]).stdout.split()
     if len(rodzice) > 2:
-        raise BladPliku("cofniecie-niemozliwe", "Rewizja jest scaleniem, więc nie da się jej cofnąć jednym krokiem.")
+        raise BladPliku("cofniecie-niemozliwe", "Ta zmiana jest połączeniem gałęzi (merge), więc nie da się jej cofnąć jednym krokiem.")
     if len(rodzice) < 2:
-        raise BladPliku("cofniecie-niemozliwe", "To pierwsza rewizja repozytorium, więc nie ma jej do czego cofnąć.")
+        raise BladPliku("cofniecie-niemozliwe", "To pierwsza zmiana w repozytorium, więc nie ma jej do czego cofnąć.")
     if uruchom(repo, ["merge-base", "--is-ancestor", skrot, "HEAD"], kody=(0, 1)).returncode != 0:
-        raise BladPliku("cofniecie-niemozliwe", "Rewizji nie ma w historii bieżącej gałęzi.")
+        raise BladPliku("cofniecie-niemozliwe", "Tej zmiany nie ma w historii bieżącej gałęzi.")
     zmiany = zmiany_robocze(repo)
     if any(z["w_indeksie"] for z in zmiany):
-        raise BladPliku("robocze-zmiany", "W indeksie są niezatwierdzone zmiany. Zatwierdź je albo cofnij, zanim cofniesz rewizję.")
+        raise BladPliku("robocze-zmiany", "Są zmiany przygotowane do zatwierdzenia. Zatwierdź je albo cofnij, zanim cofniesz zmianę.")
     pliki = pliki_rewizji(repo, skrot)
     dotkniete = {p["sciezka"] for p in pliki} | {p["poprzednia_sciezka"] for p in pliki if "poprzednia_sciezka" in p}
     kolidujace = sorted(z["sciezka"] for z in zmiany if z["sciezka"] in dotkniete)
     if kolidujace:
-        raise BladPliku("robocze-zmiany", "Pliki z tej rewizji mają niezatwierdzone zmiany: " + ", ".join(kolidujace[:10]) + ". Zatwierdź je albo cofnij najpierw.")
+        raise BladPliku("robocze-zmiany", "Pliki z tej zmiany mają niezatwierdzone zmiany: " + ", ".join(kolidujace[:10]) + ". Zatwierdź je albo cofnij najpierw.")
     return pliki
 
 
@@ -599,7 +599,7 @@ def zastosuj_cofniecie(repo: Repozytorium, skrot: str) -> None:
     konflikty = sorted(z["sciezka"] for z in zmiany_robocze(repo) if z["rodzaj"] == "konflikt")
     odrzuc_indeks(repo)
     opis = ", ".join(konflikty[:10]) if konflikty else wynik.stderr.decode("utf-8", errors="replace").strip()[:MAKS_BLAD_GIT]
-    raise BladPliku("konflikt-cofniecia", f"Rewizji nie da się cofnąć automatycznie, bo późniejsze zmiany dotykają tych samych miejsc ({opis}).")
+    raise BladPliku("konflikt-cofniecia", f"Tej zmiany nie da się cofnąć automatycznie, bo późniejsze zmiany dotykają tych samych miejsc ({opis}).")
 
 
 def porzuc_cofniecie(repo: Repozytorium) -> None:

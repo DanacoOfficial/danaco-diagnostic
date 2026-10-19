@@ -372,6 +372,22 @@ krok_ustawienia() {
 	[ -n "$KORZEN" ] || [ ! -d "$WYJSCIE/diagnostic-config" ] || "$(wybierz_rm)" -rf "$WYJSCIE/diagnostic-config"
 }
 
+# Kopia ustawień miejsca Code CLI (`ustawienia-cli.json` w katalogu roboczym asystenta), którą składały wcześniejsze wydania, nie jest już
+# używana. Instalator usuwa ją jednorazowo, a usługa przestaje ją sprzątać przy każdym pytaniu (A06-08); kod sprzątania w usłudze zniknie
+# po wydaniu z tym krokiem. Katalog roboczy bierze z żywych ustawień (`asystent.katalog_roboczy`), a bez wpisu z wartości domyślnej usługi.
+krok_dawny_plik_ustawien_cli() {
+	local katalog plik
+	katalog=$(ustawienie "$USTAWIENIA" asystent.katalog_roboczy 2>/dev/null || true)
+	[ -n "$katalog" ] || katalog=/run/danaco-diagnostic/asystent
+	plik="$(S "$katalog")/ustawienia-cli.json"
+	[ -e "$plik" ] || return 0
+	if "$(wybierz_rm)" -f "$plik"; then
+		info "Usunięto dawną kopię ustawień miejsca Code CLI ($plik)."
+	else
+		info "UWAGA: nie udało się usunąć dawnej kopii ustawień miejsca Code CLI ($plik)."
+	fi
+}
+
 # Przenosi wpisy katalogu $1 do $2 bez nadpisywania; powtórne wywołanie kończy przerwane przenoszenie. Katalog, który jest po obu
 # stronach, jest scalany. Wpisy z listy $3 (tylko na najwyższym poziomie) zostają, gdy cel je już ma: instalator odtwarza je sam.
 przenies_wpisy() {
@@ -749,6 +765,7 @@ case "$TRYB" in
 		krok_zaleznosci
 		krok_prawa
 		krok_ustawienia
+		krok_dawny_plik_ustawien_cli
 		krok_klucz
 		krok_pliki_systemowe
 		krok_zapora

@@ -1,6 +1,7 @@
 """Wyciszenia alarmów na czas, historia minionych alarmów i pomijanie wyciszonych alarmów w powiadomieniach."""
 
 import json
+import os
 import re
 import stat
 import time
@@ -8,10 +9,12 @@ from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 from danaco_diagnostic import akcje, alarmy, historia_alarmow, odczyty_zarzadzania, stan, wyciszenia_alarmow
 from danaco_diagnostic.akcje import Akcje
+from danaco_diagnostic.domeny.alarmy import wyciszenia_akcje
 from danaco_diagnostic.kontekst import iso, unix_z_iso
 from danaco_diagnostic.poczta import Poczta
 from danaco_diagnostic.powiadomienia_alarmow import PowiadomieniaAlarmow
@@ -97,8 +100,8 @@ class TestKoncaWyciszenia(PrzypadekZKatalogiem):
 
 class TestWalidacjiCelu(PrzypadekZKatalogiem):
     def test_poprawne_cele(self) -> None:
-        self.assertEqual(wyciszenia_alarmow.waliduj_cel(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "4h"}), {"alarm": ID_DYSKU, "na": "4h"})
-        self.assertEqual(wyciszenia_alarmow.waliduj_cel(wyciszenia_alarmow.ZDEJMIJ, {"alarm": "strony:https:app.example.pl:ostrzezenie"}),
+        self.assertEqual(wyciszenia_akcje.waliduj_cel(wyciszenia_alarmow.WYCISZ, {"alarm": ID_DYSKU, "na": "4h"}), {"alarm": ID_DYSKU, "na": "4h"})
+        self.assertEqual(wyciszenia_akcje.waliduj_cel(wyciszenia_alarmow.ZDEJMIJ, {"alarm": "strony:https:app.example.pl:ostrzezenie"}),
                          {"alarm": "strony:https:app.example.pl:ostrzezenie"})
 
     def test_odrzuca_zle_cele(self) -> None:
@@ -111,28 +114,28 @@ class TestWalidacjiCelu(PrzypadekZKatalogiem):
         ]
         for akcja, cel in zle:
             with self.subTest(akcja=akcja, cel=cel), self.assertRaises(BladAkcji) as kontekst:
-                wyciszenia_alarmow.waliduj_cel(akcja, cel)
+                wyciszenia_akcje.waliduj_cel(akcja, cel)
             self.assertEqual(kontekst.exception.kod, "zle-zadanie")
 
 
 class TestPlikuWyciszen(PodstawaAlarmowDzialan):
     def test_wyciszenie_trwa_do_konca_i_wygasa(self) -> None:
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
         self.assertEqual(wyciszenia_alarmow.aktywne(self.ustawienia, TERAZ + 3599), {ID_DYSKU: {"od": iso(TERAZ), "do": iso(TERAZ + 3600)}})
         self.assertEqual(wyciszenia_alarmow.aktywne(self.ustawienia, TERAZ + 3600), {})
 
     def test_zapis_ma_prawa_wlasciciela_i_usuwa_wygasle_wpisy(self) -> None:
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 60)
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_KOPII, TERAZ + 120, TERAZ + 7200)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 60)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_KOPII, TERAZ + 120, TERAZ + 7200)
         plik = self.ustawienia.katalog_danych / wyciszenia_alarmow.NAZWA_PLIKU
         self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o600)
         self.assertEqual(set(json.loads(plik.read_text(encoding="utf-8"))["wyciszenia"]), {ID_KOPII})
         self.assertEqual([p.name for p in plik.parent.iterdir()], [wyciszenia_alarmow.NAZWA_PLIKU])
 
     def test_zdjecie_usuwa_tylko_wskazany_alarm(self) -> None:
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_KOPII, TERAZ, TERAZ + 3600)
-        wyciszenia_alarmow.zdejmij(self.ustawienia, ID_DYSKU, TERAZ)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_KOPII, TERAZ, TERAZ + 3600)
+        wyciszenia_akcje.zdejmij(self.ustawienia, ID_DYSKU, TERAZ)
         self.assertEqual(set(wyciszenia_alarmow.aktywne(self.ustawienia, TERAZ)), {ID_KOPII})
 
     def test_uszkodzony_plik_i_zle_wpisy_sa_pomijane(self) -> None:
@@ -150,10 +153,10 @@ class TestPlikuWyciszen(PodstawaAlarmowDzialan):
     def test_zapis_odrzuca_wyciszenie_dluzsze_niz_doba_i_z_przeszlosci(self) -> None:
         for do in (TERAZ + 24 * 3600 + 1, TERAZ + 7 * 86400, TERAZ, TERAZ - 60):
             with self.subTest(do=do), self.assertRaises(BladAkcji) as kontekst:
-                wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, do)
+                wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, do)
             self.assertEqual(kontekst.exception.kod, "zle-zadanie")
         self.assertEqual(wyciszenia_alarmow.aktywne(self.ustawienia, TERAZ), {})
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 24 * 3600)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 24 * 3600)
         self.assertEqual(set(wyciszenia_alarmow.aktywne(self.ustawienia, TERAZ)), {ID_DYSKU})
 
     def test_wpis_w_pliku_dluzszy_niz_doba_jest_ignorowany(self) -> None:
@@ -168,18 +171,18 @@ class TestAlarmowZWyciszeniem(PodstawaAlarmowDzialan):
     def test_wyciszony_alarm_ma_czas_konca_a_pozostale_nie(self) -> None:
         stan = stan_z_pelnym_dyskiem()
         stan["dyski"].append({"punkt": "/boot", "uzycie_proc": 88.0, "inody_proc": None, "wolne_b": GIB})
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
         wynik = {a["id"]: a for a in self.zbierz(stan)}
         self.assertEqual(wynik[ID_DYSKU]["wyciszony"], {"od": iso(TERAZ), "do": iso(TERAZ + 3600)})
         self.assertNotIn("wyciszony", wynik["dysk:/boot:ostrzezenie"])
 
     def test_po_czasie_alarm_znow_jest_zwykly(self) -> None:
-        wyciszenia_alarmow.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
+        wyciszenia_akcje.ustaw(self.ustawienia, ID_DYSKU, TERAZ, TERAZ + 3600)
         self.assertIn("wyciszony", self.zbierz(stan_z_pelnym_dyskiem())[0])
         self.assertNotIn("wyciszony", self.zbierz(stan_z_pelnym_dyskiem(), TERAZ + 3601)[0])
 
     def test_zmiana_poziomu_to_nowy_alarm_bez_wyciszenia(self) -> None:
-        wyciszenia_alarmow.ustaw(self.ustawienia, "dysk:/danaco-nexus:ostrzezenie", TERAZ, TERAZ + 3600)
+        wyciszenia_akcje.ustaw(self.ustawienia, "dysk:/danaco-nexus:ostrzezenie", TERAZ, TERAZ + 3600)
         alarm = self.zbierz(stan_z_pelnym_dyskiem(96.0))[0]
         self.assertEqual(alarm["id"], ID_DYSKU)
         self.assertNotIn("wyciszony", alarm)
@@ -205,7 +208,7 @@ class TestAkcjiWyciszania(PodstawaAkcji):
         return self.wykonaj(przygotowanie["token"])
 
     def test_akcje_sa_na_liscie_i_maja_walidatory(self) -> None:
-        for akcja in wyciszenia_alarmow.AKCJE:
+        for akcja in wyciszenia_akcje.AKCJE:
             self.assertIn(akcja, akcje.AKCJE)
             self.assertIn(akcja, akcje.WALIDATORY_CELU)
 
@@ -403,6 +406,16 @@ class TestHistoriiAlarmow(PodstawaAlarmowDzialan):
         self.assertEqual(stat.S_IMODE(plik.stat().st_mode), 0o600)
         plik.write_text("{ucięty", encoding="utf-8")
         self.assertEqual(self.odczyt(), {"serwer": "danaco-nexus", "zebrano": iso(TERAZ), "trwajace": 0, "wpisy": []})
+
+    def test_zapis_historii_idzie_przez_zapis_atomowy_rdzenia_z_synchronizacja_na_dysk(self) -> None:
+        plik = self.ustawienia.katalog_danych / historia_alarmow.NAZWA_PLIKU
+        with mock.patch.object(historia_alarmow, "zapisz_atomowo", wraps=historia_alarmow.zapisz_atomowo) as zapis, \
+                mock.patch("danaco_diagnostic.rdzen.pliki.os.fsync", wraps=os.fsync) as synchronizacja:
+            self.zbierz(stan_z_pelnym_dyskiem(), TERAZ)
+        self.assertEqual([(w.args[0], w.args[2]) for w in zapis.call_args_list], [(plik, 0o600)])
+        self.assertGreaterEqual(synchronizacja.call_count, 2)  # plik przed podmianą i katalog po niej
+        self.assertEqual(list(json.loads(plik.read_text(encoding="utf-8"))["aktywne"]), [ID_DYSKU])
+        self.assertEqual([p.name for p in plik.parent.iterdir() if p.name.startswith(".")], [])
 
     def test_odczyt_nie_przyjmuje_parametrow(self) -> None:
         with self.assertRaises(BladAkcji) as kontekst:

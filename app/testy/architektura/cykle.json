@@ -1,0 +1,30 @@
+{
+  "opis": "Cykle importów między modułami pakietu `danaco_diagnostic`, zamrożone po scaleniu fali 1 (graf: `narzedzia/architektura/graf_importow.py`). Cykl to posortowana lista identyfikatorów węzłów, czyli dawnych nazw modułów (patrz `test_warstwy.py`). Lista tylko maleje: nowego cyklu test nie przepuszcza, a zniknięcie cyklu nie wymaga zmiany pliku. Pole `do_usuniecia_przez` wskazuje pakiet prac, którego zmiana rozcina cykl.",
+  "cykle": [
+    {
+      "wezly": ["adresy_wlasciciela", "odwiedziny_klasyfikacja"],
+      "do_usuniecia_przez": "W21",
+      "powod": "`adresy_wlasciciela` importuje `adres` z klasyfikacji odwiedzin; kopia funkcji jest już w `rdzen/adresy_ip.py`, a przełączenie obu modułów na nią należy do przepisania importów w fali 3"
+    },
+    {
+      "wezly": ["aktualizacje", "domeny.aktualizacje.zadanie"],
+      "do_usuniecia_przez": "W12, W13",
+      "powod": "zbieracz `aktualizacje` reeksportuje leniwie API zadania instalacji z domeny (`NAZWY_Z_DOMENY`, `__getattr__`) dla `akcje.py` i `__main__.py`; po przepięciu ich na `domeny.aktualizacje` reeksport znika"
+    },
+    {
+      "wezly": ["config_zasoby", "dostepy_akcje"],
+      "do_usuniecia_przez": "W12",
+      "powod": "potok zapisu zasobów importuje moduł dostępów zapasowo, dopóki kompozycja usługi nie rejestruje rodzaju `dostepy` w `zasoby/rejestr_rodzajow.py`"
+    },
+    {
+      "wezly": ["domeny.alarmy.wyciszenia_akcje", "wyciszenia_alarmow"],
+      "do_usuniecia_przez": "W13",
+      "powod": "zbieracz `wyciszenia_alarmow` reeksportuje leniwie API akcji z domeny dla rejestru `akcje_zarzadzania.MODULY`; po przepięciu rejestru na `domeny.alarmy.wyciszenia_akcje` reeksport znika"
+    },
+    {
+      "wezly": ["uslugi", "zadania", "zadania_szczegoly", "zarzadzanie_uslugami"],
+      "do_usuniecia_przez": "W13",
+      "powod": "zbieracz usług importuje `restart_dozwolony` i `ocen_akcje` z modułu akcji usług; W13 przenosi je do `zbieracze/uslugi.py` i odwraca zależność"
+    }
+  ]
+}
