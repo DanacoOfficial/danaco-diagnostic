@@ -4,7 +4,7 @@
   .tabela { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 0.9375rem; line-height: 1.45; }
   .tabela th {
     padding: 12px 16px; text-align: left; vertical-align: bottom; border-bottom: 1px solid var(--linia);
-    font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); cursor: help; white-space: nowrap;
+    font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--zloto); cursor: help; white-space: nowrap;
   }
   .tabela td { padding: 14px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--linia); min-width: 0; }
   .tabela th.tabela-liczba, .tabela td.tabela-liczba { text-align: right; white-space: nowrap; }
@@ -49,7 +49,7 @@
   }
   [data-dopasowanie="karty"] > .tabela td:not(.tabela-komorka-glowna):not(.tabela-kol-akcja)::before {
     content: attr(data-etykieta); display: block; margin-bottom: 2px;
-    font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto);
+    font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--zloto);
   }
   [data-dopasowanie="karty"] > .tabela tr.tabela-wiersz-pusty { display: block; }
   [data-dopasowanie="karty"] > .tabela tr.tabela-wiersz-pusty td::before { content: none; }

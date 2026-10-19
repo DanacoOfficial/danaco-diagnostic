@@ -72,6 +72,8 @@
     --kroj-tresci: "Manrope", "Segoe UI", system-ui, sans-serif;
     --kroj-etykiety: "DM Sans", "Segoe UI", system-ui, sans-serif;
     --asystent-szerokosc: 400px; --asystent-okno: 340px; --asystent-pasek: 440px;
+    /* typografia etykiet (nagłówki kolumn i grup, etykiety pól, okruszki): rozmiar i rozstrzelenie liter w jednym miejscu */
+    --rozmiar-etykiety: 0.6875rem; --odstep-etykiety: 0.12em;
     --kroj-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
   }
 }

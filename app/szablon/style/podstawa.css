@@ -60,7 +60,7 @@
     text-transform: uppercase; color: var(--zloto);
   }
   .k-nadtytul::after, .k-kicker::after { content: ""; width: 40px; height: 1px; background: var(--zloto-linia); opacity: 0.7; flex: none; }
-  .k-etykieta { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); }
+  .k-etykieta { font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-2); }
   .szewron { width: 28px; height: 28px; flex: none; color: var(--blue-700); stroke-width: 1.4; transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
   .tekst-ok { color: var(--ok); }
   .tekst-uwaga { color: var(--uwaga); }

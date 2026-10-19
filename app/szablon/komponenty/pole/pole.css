@@ -12,7 +12,7 @@
   }
   .pole select:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
   .pole { display: grid; gap: 6px; }
-  .pole label { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .pole label { font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-silny); }
   .pole input { min-height: 52px; padding: 0 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); width: 100%; }
   .pole input:focus-visible { outline-offset: 1px; border-color: var(--fokus); }
   .pole .pole-podpowiedz { color: var(--tekst-2); font-size: 0.8125rem; }
@@ -20,5 +20,5 @@
   .pole-blad svg { margin-top: 3px; }
   .pole select { min-height: 52px; padding: 0 16px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola); background: var(--powierzchnia); color: var(--tekst-silny); width: 100%; font: inherit; }
   .pole-wyboru { border: 1px solid var(--linia); padding: 12px 16px; margin: 0 0 12px; display: grid; gap: 8px; }
-  .pole-wyboru legend { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); padding: 0 6px; }
+  .pole-wyboru legend { font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-silny); padding: 0 6px; }
 }

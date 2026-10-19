@@ -18,10 +18,10 @@
   .naglowek-strony-okruszki ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
   .naglowek-strony-okruszki li { display: inline-flex; align-items: center; min-width: 0; }
   .naglowek-strony-okruszki li + li::before { content: "/"; padding: 0 10px; color: var(--tekst-3); }
-  .naglowek-strony-okruszki a, .naglowek-strony-okruszki span { font: 600 0.6875rem/1.6 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); text-decoration: none; overflow-wrap: anywhere; }
+  .naglowek-strony-okruszki a, .naglowek-strony-okruszki span { font: 600 var(--rozmiar-etykiety)/1.6 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-2); text-decoration: none; overflow-wrap: anywhere; }
   .naglowek-strony-okruszki a:hover { color: var(--zloto); }
   .naglowek-strony-okruszki [aria-current="page"] { color: var(--tekst-silny); }
-  .naglowek-strony-wroc { display: inline-flex; align-items: center; gap: 8px; font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; min-height: 32px; }
+  .naglowek-strony-wroc { display: inline-flex; align-items: center; gap: 8px; font: 600 0.75rem/1.2 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-silny); text-decoration: none; min-height: 32px; }
   .naglowek-strony-wroc svg { width: 16px; height: 16px; transition: transform var(--czas-zwykly) var(--ruch-sprezyna); }
   .naglowek-strony-wroc:hover { color: var(--zloto); }
   .naglowek-strony-wroc:hover svg { transform: translateX(-4px); }

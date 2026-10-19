@@ -18,10 +18,8 @@
   .kafelek-serwera { gap: 16px; }
   .kafelek-lista-stron { margin-top: clamp(16px, 2vw, 32px); }
   .kafelek-stron { gap: 16px; }
-  .kafelek-stron .kafelek-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
-  .kafelek-stron .kafelek-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
-  .kafelek-serwera .kafelek-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
-  .kafelek-serwera .kafelek-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
+  .kafelek-stron .kafelek-nazwa-serwera, .kafelek-serwera .kafelek-nazwa-serwera { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+  .kafelek-stron .kafelek-nazwa-serwera svg, .kafelek-serwera .kafelek-nazwa-serwera svg { width: 20px; height: 20px; color: var(--tekst-2); }
   .kafelek-werdykt { display: flex; align-items: center; gap: 10px; font: 400 clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem)/1.15 var(--kroj-naglowka); letter-spacing: -0.015em; }
   .kafelek-werdykt svg { width: 0.9em; height: 0.9em; }
   .kafelek-mierniki { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -32,7 +30,7 @@
   .kafelek-mini-miernik-gora { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
   .kafelek-mini-miernik-wartosc { font-weight: 700; color: var(--tekst-silny); }
   .kafelek-stopka { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 4px; }
-  .kafelek-link-tekst { font: 600 0.78rem/1.2 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-silny); }
+  .kafelek-link-tekst { font: 600 0.78rem/1.2 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-silny); }
   .kafelek-nieaktualny { color: var(--uwaga); font-weight: 600; font-size: 0.875rem; }
   .kafelek-szkielet { min-height: 18rem; background: var(--powierzchnia-chlodna); border: 1px solid var(--linia); }
   @media (prefers-reduced-motion: reduce) {

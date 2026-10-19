@@ -3,7 +3,7 @@
   .filtry-pasek { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--odstep-2) var(--odstep-3); }
   .filtry-szukaj { flex: 1 1 16rem; min-width: min(100%, 14rem); }
   .filtry-pole { display: grid; gap: 2px; min-width: 9rem; max-width: 18rem; }
-  .filtry-etykieta { font: 600 0.6875rem/1.2 var(--kroj-etykiety); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tekst-2); }
+  .filtry-etykieta { font: 600 var(--rozmiar-etykiety)/1.2 var(--kroj-etykiety); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tekst-2); }
   .filtry-lista {
     min-height: 38px; width: 100%; padding: 0 28px 0 10px; border: 1px solid var(--linia-mocna); border-radius: var(--promien-pola);
     background: var(--powierzchnia); color: var(--tekst-silny); font: 500 0.875rem/1.2 var(--kroj-tresci);
