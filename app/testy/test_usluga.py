@@ -1,8 +1,10 @@
 import contextlib
 import dataclasses
+import gc
 import http.client
 import json
 import os
+import queue
 import re
 import shutil
 import signal
@@ -12,12 +14,18 @@ import sys
 import threading
 import time
 import unittest
+import weakref
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from danaco_diagnostic import dziennik as modul_dziennika
 from danaco_diagnostic.powiadomienia_push import KluczeVapid
-from danaco_diagnostic.usluga import Usluga
+from danaco_diagnostic.domeny.dostepy import akcje as dostepy_akcje
+from danaco_diagnostic.domeny.konfiguracja_code_cli.zasoby import rejestr_rodzajow
+from danaco_diagnostic.usluga import LIMIT_ODSWIEZENIA_KOSZA_S, LIMIT_PIERWSZEJ_PROBKI_S, Usluga, kompozycja, probka, watchdog
+from danaco_diagnostic.usluga.ustawienia_zywe import UstawieniaZywe
 
 from .podstawa import (
     HASLO_PROBNE,
@@ -140,11 +148,11 @@ class TestUslugi(PodstawaUslugi):
     def test_wolne_zbieranie_z_postepem_nie_zatrzymuje_watchdoga(self) -> None:
         """Przeciążony serwer wydłuża próbkę ponad dwie minuty, ale każde zakończone polecenie to postęp: wiek dla watchdoga liczy się od niego."""
         usluga = self.nowa("a", wolny_port())
-        with usluga._blokada:
-            usluga._ostatnia_probka = usluga._ostatni_postep = time.monotonic() - 300
-        self.assertGreater(usluga.wiek_bez_postepu(), 290)
-        usluga._zglos_postep()
-        self.assertLess(usluga.wiek_bez_postepu(), 5)
+        teraz = time.monotonic()
+        with mock.patch.object(probka, "time", SimpleNamespace(monotonic=lambda: teraz + 300)):
+            self.assertGreater(usluga.wiek_bez_postepu(), 290)
+            usluga.probkowanie.zglos_postep()
+            self.assertLess(usluga.wiek_bez_postepu(), 5)
 
     def test_swieza_usluga_liczy_wiek_bez_postepu_od_utworzenia_nie_od_rozruchu_systemu(self) -> None:
         """Przed pierwszą próbką watchdog ma dostawać zgłoszenia: wiek bez postępu nowej usługi jest bliski zera, a nie równy czasowi od rozruchu (A01-04)."""
@@ -160,22 +168,50 @@ class TestUslugi(PodstawaUslugi):
         usluga = self.nowa("a", wolny_port())
         usluga.ustawienia = dataclasses.replace(usluga.ustawienia, co_ile_s={**usluga.ustawienia.co_ile_s, "probka": 600})
         probki: list[float] = []
-        usluga._probka = lambda: probki.append(time.monotonic())
-        watek = threading.Thread(target=usluga._petla_zbierania, name="zbieranie-test", daemon=True)
+        usluga.probkowanie.probka = lambda: probki.append(time.monotonic())
+        watek = threading.Thread(target=usluga.petle["zbieranie"].wykonaj, name="zbieranie-test", daemon=True)
         watek.start()
         self.addCleanup(watek.join, 5)
-        self.addCleanup(usluga._probka_teraz.set)
+        self.addCleanup(usluga.probkowanie.probka_teraz.set)
         self.addCleanup(usluga._zatrzymaj.set)
         self.czekaj(lambda: len(probki) == 1, "pierwsza próbka pętli", 5)
         poczatek = time.monotonic()
-        usluga._po_zmianie("danaco-nexus")
+        usluga.probkowanie.po_zmianie("danaco-nexus")
         self.assertLess(time.monotonic() - poczatek, 0.1, "wywołanie po akcji nie czeka na zebranie próbki")
         self.czekaj(lambda: len(probki) == 2, "próbka wymuszona akcją", 1.0)
         self.assertLess(probki[1] - poczatek, 1.0)
         usluga._zatrzymaj.set()
-        usluga._probka_teraz.set()
+        usluga.probkowanie.probka_teraz.set()
         watek.join(2)
         self.assertFalse(watek.is_alive(), "zatrzymanie budzi pętlę czekającą na zdarzenie próbki")
+
+    def test_okres_petli_jest_czytany_z_zywych_ustawien(self) -> None:
+        """Zmiana ustawień ze strony (np. dodanie serwera) działa na pętle bez ponownego uruchomienia usługi."""
+        usluga = self.nowa("a", wolny_port())
+        z_ustawien = ("zbieranie", "sasiedzi", "strona")
+        self.assertEqual({nazwa: usluga.petle[nazwa].okres_s() for nazwa in z_ustawien}, {"zbieranie": 1, "sasiedzi": 1, "strona": 1})
+        usluga.zmien_ustawienia(dataclasses.replace(usluga.ustawienia, co_ile_s={**usluga.ustawienia.co_ile_s, "probka": 7, "sasiedzi": 8, "strona": 9}))
+        self.assertEqual({nazwa: usluga.petle[nazwa].okres_s() for nazwa in z_ustawien}, {"zbieranie": 7, "sasiedzi": 8, "strona": 9})
+
+    def test_blad_odpytywania_sasiadow_trafia_do_dziennika_i_nie_zatrzymuje_petli(self) -> None:
+        """Dawna pętla sąsiadów nie łapała błędów: pierwszy wyjątek kończył wątek po cichu, a stan sąsiadów przestawał się odświeżać."""
+        wywolania = iter([OSError("brak sieci"), *[None] * 100])
+        obroty: queue.Queue[object] = queue.Queue()
+
+        def odswiez(*_) -> None:
+            wynik = next(wywolania)
+            obroty.put(wynik)
+            if wynik is not None:
+                raise wynik
+
+        with mock.patch("danaco_diagnostic.sasiedzi.Sasiedzi.odswiez_wszystkich", odswiez):
+            usluga = self.nowa("a", wolny_port())
+        petla = usluga.petle["sasiedzi"]
+        petla.uruchom()
+        self.addCleanup(petla.zatrzymaj, 5)
+        self.assertIsInstance(obroty.get(timeout=5), OSError)
+        self.assertIsNone(obroty.get(timeout=5), "po błędzie pętla robi następny obrót")
+        self.assertTrue(any("zrodlo=sasiedzi" in tekst for _, tekst in self.wpisy), self.wpisy)
 
     def test_zakonczone_polecenia_i_sekcje_zglaszaja_postep(self) -> None:
         from danaco_diagnostic import stan as modul_stanu
@@ -226,8 +262,8 @@ class TestUslugi(PodstawaUslugi):
     def test_po_zatrzymaniu_watki_nie_pracuja(self) -> None:
         usluga = self.nowa("a", wolny_port())
         usluga.start()
-        watki = list(usluga._watki)
-        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "punkty-kopii", "zlecenia-nadzor", "strony-sprawdzanie", "strona"})
+        watki = usluga.watki.wszystkie()
+        self.assertEqual({w.name.rsplit(":", 1)[0] for w in watki}, {"http-127.0.0.1", "zbieranie", "sasiedzi", "punkty-kopii", "zlecenia-nadzor", "strony-sprawdzanie", "sprzatanie-prob", "strona"})
         usluga.zatrzymaj()
         self.assertEqual([w.name for w in watki if w.is_alive()], [])
 
@@ -255,8 +291,8 @@ class TestUslugi(PodstawaUslugi):
         usluga.monitor_stron._sonda = lambda cel, resolwer, ust, ehlo: Wynik(blad="odmowa")
         usluga.monitor_stron._resolwer = (usluga.ustawienia.strony.resolwery, mock.Mock(rozwiaz=lambda nazwa, typ: []))
         usluga.monitor_stron.cykl()
-        usluga._probka()
-        lokalny = usluga._lokalny
+        usluga.probkowanie.probka()
+        lokalny = usluga.probkowanie.lokalny
         self.assertTrue(lokalny["strony"]["dostepne"])
         self.assertEqual([c["id"] for c in lokalny["strony"]["cele"]], ["https:a.test"])
         alarm = next(a for a in lokalny["alarmy"] if a["obszar"] == "strony")
@@ -264,10 +300,210 @@ class TestUslugi(PodstawaUslugi):
 
     def test_bez_ustawien_stron_sekcja_mowi_ze_sprawdzanie_jest_wylaczone(self) -> None:
         usluga = self.nowa("a", wolny_port())
-        usluga._probka()
-        self.assertFalse(usluga._lokalny["strony"]["dostepne"])
-        self.assertIn("wyłączone", usluga._lokalny["strony"]["powod"])
-        self.assertFalse([a for a in usluga._lokalny["alarmy"] if a["obszar"] == "strony"])
+        usluga.probkowanie.probka()
+        lokalny = usluga.probkowanie.lokalny
+        self.assertFalse(lokalny["strony"]["dostepne"])
+        self.assertIn("wyłączone", lokalny["strony"]["powod"])
+        self.assertFalse([a for a in lokalny["alarmy"] if a["obszar"] == "strony"])
+
+
+class TestKompozycjiUslugi(PodstawaUslugi):
+    """Kompozycja (`usluga/kompozycja.py`) i fasada: wstrzyknięcia do `Kontekst`, rejestracja rodzaju zasobu, sprzątanie prób hooków w wątku okresowym,
+    jawne kroki startu i zatrzymania."""
+
+    KROKI_STARTU = [
+        "dziennik", "licznik postępu", "powiadomienia i terminale", "serwery HTTP", "zbieranie", "sąsiedzi", "punkty kopii", "nadzór zleceń",
+        "sprawdzanie stron", "sprzątanie prób", "odwiedziny", "Danaco Config", "pierwsza próbka", "strona",
+    ]
+    KROKI_ZATRZYMANIA = [
+        "sygnał zatrzymania", "próbkowanie", "terminale", "asystent", "odwiedziny", "Danaco Config", "serwery HTTP", "sesje logowania",
+        "połączenia z sąsiadami", "wątki", "punkt kopii",
+    ]
+
+    def test_rodzaj_zasobu_dostepy_jest_rejestrowany_przy_skladaniu_uslugi(self) -> None:
+        rejestr_rodzajow.wyrejestruj("dostepy")
+        self.assertIsNone(rejestr_rodzajow.modul_rodzaju("dostepy"))
+        self.nowa("a", wolny_port())
+        self.assertIs(rejestr_rodzajow.modul_rodzaju("dostepy"), dostepy_akcje)
+
+    def test_kontekst_probki_dostaje_sekcje_domen_od_kompozycji(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        w = usluga.wspolpracownicy
+        zgloszenia: list[str] = []
+        with mock.patch.object(kompozycja.raport_konfiguracji, "sekcja_stanu", return_value={"dostepne": True}) as sekcja:
+            k = w.kontekst_probki(usluga.ustawienia, usluga.poprzednia, lambda: zgloszenia.append("postep"))
+            self.assertEqual(k.sekcja_konfiguracji_code_cli(), {"dostepne": True})
+        self.assertIs(sekcja.call_args.args[0].ustawienia, usluga.ustawienia, "dostawca sekcji dostaje ten sam kontekst, w którym zbiera się próbka")
+        self.assertEqual(k.sekcja_stron, w.monitor_stron.sekcja)
+        self.assertIs(k.poprzednia, usluga.poprzednia)
+        k.postep()
+        self.assertEqual(zgloszenia, ["postep"])
+
+    def test_kontekst_probki_nie_tworzy_cyklu_zwalnianego_dopiero_przez_odsmiecanie(self) -> None:
+        """Kontekst z listą procesów powstaje co próbkę: ma zniknąć z końcem próbki, a nie przy najbliższym pełnym przebiegu odśmiecania."""
+        usluga = self.nowa("a", wolny_port())
+        gc.disable()
+        self.addCleanup(gc.enable)
+        k = usluga.wspolpracownicy.kontekst_probki(usluga.ustawienia, usluga.poprzednia, lambda: None)
+        odwolanie = weakref.ref(k)
+        del k
+        self.assertIsNone(odwolanie())
+
+    def test_probka_zawiera_sekcje_konfiguracji_code_cli_wstrzyknieta_przez_kompozycje(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        wstrzykniete = {"dostepne": True, "zrodlo": "kompozycja"}
+        with mock.patch.object(kompozycja.raport_konfiguracji, "sekcja_stanu", return_value=wstrzykniete):
+            usluga.probkowanie.probka()
+        self.assertEqual(usluga.probkowanie.lokalny["danaco_config"], wstrzykniete)
+
+    def test_sprzatanie_prob_hookow_usuwa_pliki_starsze_niz_doba(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        katalog = usluga.ustawienia.katalog_danych_config / "hooki-proba"
+        katalog.mkdir(parents=True)
+        stary, swiezy = katalog / "stary.json", katalog / "swiezy.json"
+        for plik in (stary, swiezy):
+            plik.write_text("{}", encoding="utf-8")
+        dwie_doby_temu = time.time() - 2 * 86400
+        os.utime(stary, (dwie_doby_temu, dwie_doby_temu))
+        self.assertEqual(kompozycja.sprzatnij_proby_hookow(usluga.ustawienia_zywe), 1)
+        self.assertEqual((stary.exists(), swiezy.exists()), (False, True))
+
+    def test_watek_okresowy_usuwa_stare_proby_hookow_po_starcie_uslugi(self) -> None:
+        """Dawniej nikt nie wołał sprzątania: pliki prób reguł z zapisów rozmów rosły w katalogu danych bez końca."""
+        usluga = self.nowa("a", wolny_port())
+        katalog = usluga.ustawienia.katalog_danych_config / "hooki-proba"
+        katalog.mkdir(parents=True)
+        stary = katalog / "stary.json"
+        stary.write_text("{}", encoding="utf-8")
+        dwie_doby_temu = time.time() - 2 * 86400
+        os.utime(stary, (dwie_doby_temu, dwie_doby_temu))
+        usluga.start()
+        self.czekaj(lambda: not stary.exists(), "usunięcie starej próby przez wątek sprzątania")
+        self.assertIn("sprzatanie-prob", {w.name for w in usluga.watki.wszystkie()})
+
+    def test_start_wraca_po_pierwszej_probce_a_nie_po_limicie_oczekiwania(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        poczatek = time.monotonic()
+        usluga.start()
+        self.assertLess(time.monotonic() - poczatek, LIMIT_PIERWSZEJ_PROBKI_S - 5)
+        self.assertIsNotNone(usluga.probkowanie.lokalny, "po starcie jest już pierwsza próbka")
+
+    def test_kroki_startu_i_zatrzymania_sa_jawne_i_w_ustalonej_kolejnosci(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        self.assertEqual([nazwa for nazwa, _ in usluga._kroki_startu()], self.KROKI_STARTU)
+        self.assertEqual([nazwa for nazwa, _ in usluga._kroki_zatrzymania()], self.KROKI_ZATRZYMANIA)
+
+    def test_start_i_zatrzymanie_wykonuja_kroki_po_kolei(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        kolejnosc: list[str] = []
+        kroki = [(nazwa, partial(kolejnosc.append, nazwa)) for nazwa in ("pierwszy", "drugi", "trzeci")]
+        with mock.patch.object(usluga, "_kroki_startu", return_value=kroki):
+            usluga.start()
+        with mock.patch.object(usluga, "_kroki_zatrzymania", return_value=kroki[::-1]):
+            usluga.zatrzymaj()
+        self.assertEqual(kolejnosc, ["pierwszy", "drugi", "trzeci", "trzeci", "drugi", "pierwszy"])
+
+    def test_zatrzymanie_uslugi_ktora_nie_wystartowala_i_zatrzymanie_dwukrotne_sa_bezpieczne(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.zatrzymaj()
+        usluga.start()
+        usluga.zatrzymaj()
+        usluga.zatrzymaj()
+
+    def test_fasada_wystawia_wspolpracownikow_pod_dawnymi_nazwami(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        w = usluga.wspolpracownicy
+        self.assertEqual(
+            [usluga.uwierzytelnianie, usluga.sasiedzi, usluga.akcje, usluga.logowanie, usluga.strona, usluga.pliki, usluga.odwiedziny, usluga.asystent,
+             usluga.podglady_uprawnien, usluga.terminale, usluga.zarzadzanie_poczta, usluga.zadania_serwerow, usluga.odczyty, usluga.wyniki_maszyn, usluga.config,
+             usluga.aplikacja, usluga.push, usluga.powiadomienia_alarmow, usluga.dodawanie, usluga.monitor_stron, usluga.trend],
+            [w.uwierzytelnianie, w.sasiedzi, w.akcje, w.logowanie, w.strona, w.pliki, w.odwiedziny, w.asystent, w.podglady_uprawnien, w.terminale,
+             w.poczta_serwerow, w.zadania_serwerow, w.odczyty, w.wyniki_maszyn, w.konfiguracja_code_cli, w.aplikacja, w.push, w.powiadomienia_alarmow,
+             w.dodawanie, w.monitor_stron, w.trend],
+        )
+
+    def test_fasada_ma_wszystko_czego_warstwa_http_wymaga_od_uslugi(self) -> None:
+        """Protokół usługi dla tras HTTP (dziś w `serwer`, po rozbiciu serwera w `http.zadanie`) wylicza atrybuty i metody; rozbicie usługi niczego z nich nie gubi."""
+        from danaco_diagnostic import serwer
+
+        protokol = getattr(serwer, "UslugaDlaHttp", None) or getattr(serwer, "Usluga", None)
+        if protokol is None:
+            self.skipTest("Protokół usługi dla HTTP przeniósł się poza `serwer`.")
+        usluga = self.nowa("a", wolny_port())
+        for nazwa in protokol.__annotations__:
+            with self.subTest(atrybut=nazwa):
+                self.assertTrue(hasattr(usluga, nazwa))
+        for nazwa in ("akcje_dostepne", "stan_lokalny_json", "stan_zbiorczy_json", "strona_html", "po_zmianie_kosza"):
+            with self.subTest(metoda=nazwa):
+                self.assertTrue(callable(getattr(usluga, nazwa)))
+
+    def test_akcja_na_tym_serwerze_budzi_petle_zbierania_a_asystent_czyta_stan_z_probkowania(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.probkowanie.probka_teraz.clear()
+        usluga.akcje.po_zmianie(usluga.ustawienia.serwer)
+        self.assertTrue(usluga.probkowanie.probka_teraz.is_set())
+        self.assertEqual(usluga.asystent._stan_json, usluga.probkowanie.stan_zbiorczy_json)
+
+
+class TestProbkowania(PodstawaUslugi):
+    """`Probkowanie` (`usluga/probka.py`): pamięć podręczna odpowiedzi, odświeżenie po zmianie, oczekiwanie na pierwszą próbkę."""
+
+    def test_przed_pierwsza_probka_nie_ma_stanu_a_po_niej_odpowiedz_idzie_z_pamieci_podrecznej_do_nastepnej_probki(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        self.assertEqual((usluga.stan_lokalny_json(), usluga.stan_zbiorczy_json(), usluga.strona_html()), (None, None, None))
+        self.assertFalse(usluga.probkowanie.pierwsza_probka.is_set())
+        usluga.probkowanie.probka()
+        self.assertTrue(usluga.probkowanie.pierwsza_probka.is_set())
+        pierwszy = usluga.stan_zbiorczy_json()
+        self.assertEqual(json.loads(pierwszy)["serwery"]["danaco-nexus"]["serwer"], "danaco-nexus")
+        self.assertIs(usluga.stan_zbiorczy_json(), pierwszy, "w ciągu sekundy ta sama odpowiedź z pamięci podręcznej")
+        usluga.probkowanie.probka()
+        self.assertIsNot(usluga.stan_zbiorczy_json(), pierwszy, "nowa próbka unieważnia pamięć podręczną")
+
+    def test_zatrzymanie_konczy_oczekiwanie_na_pierwsza_probke(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        self.assertFalse(usluga.probkowanie.pierwsza_probka.is_set())
+        usluga.probkowanie.zglos_zatrzymanie()
+        self.assertTrue(usluga.probkowanie.pierwsza_probka.wait(0), "start nie czeka na zatrzymaną usługę")
+
+    def test_zmiana_kosza_na_tym_serwerze_odswieza_kosz_a_blad_idzie_do_dziennika(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.akcje.odswiez_kosz = mock.Mock()
+        usluga.po_zmianie_kosza("danaco-nexus", False)
+        usluga.akcje.odswiez_kosz.assert_called_once_with(False)
+        usluga.akcje.odswiez_kosz.side_effect = OSError("kosz zajęty")
+        usluga.po_zmianie_kosza("danaco-nexus")
+        self.assertTrue(any("zrodlo=odswiezenie-kosza" in tekst for _, tekst in self.wpisy), self.wpisy)
+
+    def test_zmiana_kosza_na_sasiedzie_wysyla_polecenie_i_odswieza_jego_stan(self) -> None:
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"]}])
+        usluga.sasiedzi.wyslij_polecenie = mock.Mock(return_value={})
+        usluga.sasiedzi.odswiez = mock.Mock()
+        usluga.po_zmianie_kosza("danaco-server")
+        serwer, tresc, limit = usluga.sasiedzi.wyslij_polecenie.call_args.args
+        self.assertEqual((serwer, tresc["akcja"], limit), ("danaco-server", "odswiez-stan-kosza", LIMIT_ODSWIEZENIA_KOSZA_S))
+        self.assertEqual(usluga.sasiedzi.odswiez.call_args.args[0].serwer, "danaco-server")
+
+    def test_zmiana_na_nieznanym_serwerze_nic_nie_robi(self) -> None:
+        usluga = self.nowa("a", wolny_port())
+        usluga.sasiedzi.wyslij_polecenie = mock.Mock()
+        usluga.po_zmianie_kosza("nieznany-serwer")
+        usluga.probkowanie.po_zmianie("nieznany-serwer")
+        usluga.sasiedzi.wyslij_polecenie.assert_not_called()
+        self.assertFalse(usluga.probkowanie.probka_teraz.is_set())
+
+    def test_zmiana_na_sasiedzie_uniewaznia_pamiec_podreczna_odpowiedzi(self) -> None:
+        usluga = self.nowa("a", wolny_port(), sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://127.0.0.1:9"]}])
+        usluga.probkowanie.probka()
+        pierwszy = usluga.stan_zbiorczy_json()
+        usluga.sasiedzi.odswiez = mock.Mock()
+        usluga.probkowanie.po_zmianie("danaco-server")
+        self.assertIsNot(usluga.stan_zbiorczy_json(), pierwszy)
+
+    def test_probkowanie_bez_wspolpracownikow_zglasza_blad_kompozycji(self) -> None:
+        pusta = probka.Probkowanie(UstawieniaZywe(ustawienia_probne(self.katalog)), {})
+        with self.assertRaisesRegex(RuntimeError, "podlacz"):
+            pusta.probka()
 
 
 class TestDwochSerwerow(PodstawaUslugi):
@@ -341,6 +577,83 @@ class TestDwochSerwerow(PodstawaUslugi):
         stan = self.a.sasiedzi.stan("danaco-server")
         self.assertFalse(stan.osiagalny)
         self.assertIn("Brak połączenia z serwerem danaco-server", stan.powod)
+
+
+class TestWatchdoga(PrzypadekZKatalogiem):
+    """Powiadomienia systemd i pętla główna procesu (`usluga/watchdog.py`): watchdog dostaje meldunek tylko, dopóki zbieranie robi postęp."""
+
+    def gniazdo_powiadomien(self, adres: str | bytes) -> socket.socket:
+        gniazdo = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        gniazdo.bind(adres)
+        gniazdo.settimeout(5)
+        self.addCleanup(gniazdo.close)
+        return gniazdo
+
+    def test_powiadomienie_trafia_na_gniazdo_z_notify_socket(self) -> None:
+        sciezka = self.katalog / "powiadomienia.sock"
+        gniazdo = self.gniazdo_powiadomien(str(sciezka))
+        with mock.patch.dict(os.environ, {"NOTIFY_SOCKET": str(sciezka)}):
+            watchdog.powiadom_systemd("WATCHDOG=1")
+        self.assertEqual(gniazdo.recv(100), b"WATCHDOG=1")
+
+    def test_gniazdo_abstrakcyjne_zaczyna_sie_od_znaku_na_w_zmiennej(self) -> None:
+        nazwa = f"danaco-diagnostic-test-{os.getpid()}-{time.monotonic_ns()}"
+        gniazdo = self.gniazdo_powiadomien(f"\0{nazwa}")
+        with mock.patch.dict(os.environ, {"NOTIFY_SOCKET": f"@{nazwa}"}):
+            watchdog.powiadom_systemd("READY=1\nSTATUS=Nasłuch: 127.0.0.1:9180")
+        self.assertEqual(gniazdo.recv(200).decode("utf-8"), "READY=1\nSTATUS=Nasłuch: 127.0.0.1:9180")
+
+    def test_bez_zmiennej_notify_socket_nic_sie_nie_dzieje(self) -> None:
+        srodowisko = {k: v for k, v in os.environ.items() if k != "NOTIFY_SOCKET"}
+        with mock.patch.dict(os.environ, srodowisko, clear=True), mock.patch.object(watchdog, "dziennik") as dziennik:
+            watchdog.powiadom_systemd("WATCHDOG=1")
+        dziennik.blad_zrodla.assert_not_called()
+
+    def test_blad_wysylki_trafia_do_dziennika_a_nie_do_wolajacego(self) -> None:
+        with mock.patch.dict(os.environ, {"NOTIFY_SOCKET": str(self.katalog / "nie-ma.sock")}), mock.patch.object(watchdog, "dziennik") as dziennik:
+            watchdog.powiadom_systemd("WATCHDOG=1")
+        self.assertEqual(dziennik.blad_zrodla.call_args.args[0], "systemd-powiadomienie")
+
+    def nasluch_bez_instalacji(self) -> watchdog.NasluchSygnalow:
+        """Prawdziwe gniazda nasłuchu, ale bez zmiany obsługi sygnałów procesu testów: bajt zapisany do `zapis` zastępuje SIGTERM."""
+        nasluch = watchdog.NasluchSygnalow()
+        self.addCleanup(nasluch.odczyt.close)
+        self.addCleanup(nasluch.zapis.close)
+        return nasluch
+
+    def test_petla_glowna_melduje_sie_dopoki_zbieranie_robi_postep_i_konczy_po_sygnale(self) -> None:
+        nasluch = self.nasluch_bez_instalacji()
+        wieki = iter([5.0, 119.9, 120.0, 400.0])
+        odczyty = [0]
+
+        def wiek() -> float:
+            odczyty[0] += 1
+            if odczyty[0] == 4:
+                nasluch.zapis.send(b"\x0f")  # SIGTERM po czwartym odczycie: pętla ma wyjść przed następnym obrotem
+            return next(wieki)
+
+        with mock.patch.object(watchdog, "powiadom_systemd") as powiadom, mock.patch.object(watchdog, "dziennik") as dziennik:
+            watchdog.czekaj_do_konca(nasluch, wiek, przerwa_s=0.01, maks_brak_postepu_s=120)
+        self.assertEqual(powiadom.call_args_list, [mock.call("WATCHDOG=1"), mock.call("WATCHDOG=1")], "meldunki tylko poniżej progu braku postępu")
+        self.assertEqual(dziennik.blad.call_count, 2, "przy braku postępu zamiast meldunku wpis o błędzie")
+        self.assertIn("120 s", dziennik.blad.call_args_list[0].args[0])
+        self.assertIn("400 s", dziennik.blad.call_args_list[1].args[0])
+
+    def test_sygnal_przed_pierwszym_obrotem_konczy_petle_bez_meldunku(self) -> None:
+        nasluch = self.nasluch_bez_instalacji()
+        nasluch.zapis.send(b"\x0f")
+        wiek = mock.Mock(return_value=0.0)
+        with mock.patch.object(watchdog, "powiadom_systemd") as powiadom:
+            watchdog.czekaj_do_konca(nasluch, wiek, przerwa_s=5)
+        wiek.assert_not_called()
+        powiadom.assert_not_called()
+
+    def test_cisza_na_gniezdzie_nie_konczy_nasluchu_a_zamkniete_gniazdo_zapisu_tak(self) -> None:
+        """Gniazdo zapisu musi żyć tak długo jak nasłuch: zamknięte daje koniec strumienia i pętla wyszłaby bez żadnego sygnału (błąd z pierwszej wersji)."""
+        nasluch = self.nasluch_bez_instalacji()
+        self.assertFalse(nasluch.czekaj(0.01))
+        nasluch.zapis.close()
+        self.assertTrue(nasluch.czekaj(0.01))
 
 
 class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):
