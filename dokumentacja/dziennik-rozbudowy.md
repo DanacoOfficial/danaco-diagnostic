@@ -1,5 +1,8 @@
 # Rozbudowa danaco-diagnostic — plan i stan prac
 
+> **Materiał historyczny — nie opisuje stanu bieżącego; stan bieżący: pozostałe dokumenty** (wykaz: [Dokumentacja](README.md), decyzje z tego dziennika: [Decyzje właściciela](decyzje-wlasciciela.md)).
+> Dziennik jest zamrożony: opisuje przebieg prac od 06.10.2026 do 12.10.2026 w brzmieniu z tamtych dni (dawne nazwy modułów, kont i słownictwa zostają bez zmian), a zapisy poniżej nie są już prowadzone.
+
 Plik prowadzi sesja wykonująca rozbudowę. Po urwaniu sesji następna czyta ten plik i `git log`, a pracę
 podejmuje od sekcji „Następny krok”. Każdy krok kończy się commitem.
 
