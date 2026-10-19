@@ -1,6 +1,7 @@
 """Konto próbne panelu (decyzja Danaco Official 28, Q-B11): sesja roli „dowody” — tylko odczyt, 24 h, tylko usługa bez gniazda Caddy i adresu publicznego."""
 
-from danaco_diagnostic import serwer
+from danaco_diagnostic.http import trasy
+from danaco_diagnostic.http.rejestr_tras import trasa_dla_dowodow
 from danaco_diagnostic.uwierzytelnianie import BEZCZYNNOSC_SESJI_S, ROLA_DOWODY, ROLA_WLASCICIEL, WAZNOSC_KONTA_PROBNEGO_S, BladAkcji
 
 from .test_serwer import PodstawaSerwera
@@ -47,9 +48,20 @@ class KontoProbneSerwer(PodstawaSerwera):
 
     def test_odczyt_stanu_i_strony(self) -> None:
         self.assertEqual(self.zapytanie("GET", "/api/stan", naglowki=self.naglowki)[:1], (200,))
-        self.assertTrue(serwer.trasa_dla_dowodow("GET", "/api/orders/list"))
-        self.assertTrue(serwer.trasa_dla_dowodow("GET", "/api/danaco-config/hooki"))
-        self.assertTrue(serwer.trasa_dla_dowodow("POST", "/api/akcje/przygotuj"))
+        self.assertTrue(trasa_dla_dowodow("GET", "/api/orders/list"))
+        self.assertTrue(trasa_dla_dowodow("GET", "/api/danaco-config/hooki"))
+        self.assertTrue(trasa_dla_dowodow("POST", "/api/akcje/przygotuj"))
+        self.assertFalse(trasa_dla_dowodow("POST", "/api/akcje/wykonaj"))
+        self.assertFalse(trasa_dla_dowodow("GET", "/api/nie-ma-takiej-trasy"), "trasa spoza rejestru jest dla konta próbnego zamknięta")
+
+    def test_kazda_trasa_bez_deklaracji_dowodow_jest_dla_konta_probnego_zamknieta(self) -> None:
+        """Odmowa 403 `brak-dostepu` przychodzi przed wywołaniem trasy, więc przejście po całym rejestrze niczego nie wykonuje."""
+        zamkniete = [t for t in trasy.TRASY if not t.dowody]
+        self.assertGreater(len(zamkniete), 100)
+        for trasa in zamkniete:
+            with self.subTest(trasa=(trasa.metoda, trasa.sciezka)):
+                status, _, dane = self.json(trasa.metoda, trasa.sciezka, {} if trasa.metoda == "POST" else None, self.naglowki)
+                self.assertEqual((status, dane["kod"]), (403, "brak-dostepu"))
 
     def test_zmiany_pliki_terminal_i_asystent_daja_403(self) -> None:
         for metoda, sciezka, tresc in (
