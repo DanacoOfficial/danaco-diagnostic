@@ -146,7 +146,7 @@
     {
       "nazwa": "danaco-diagnostic-remote",
       "uid": 1062,
-      "opis": "wejscie panelu diagnostic drugiego serwera (polecenie wymuszone danaco-remote-command; waskie sudo; decyzja Danaco Official 16.10.2026: automaty bez konta admin i danaco-agent)",
+      "opis": "wejście panelu diagnostycznego z innego serwera Danaco (polecenie wymuszone danaco-remote-command; wąskie sudo; decyzja Danaco Official 16.10.2026: automaty bez kont danaco-official i danaco-agent)",
       "dom": "/{serwer}/danaco-services/danaco-diagnostic/remote",
       "opcje": [
         "mechaniczny",
@@ -160,7 +160,7 @@
     {
       "nazwa": "danaco-password-remote",
       "uid": 1063,
-      "opis": "wejscie wysylki stanu hasla Danaco Official z drugiego serwera (danaco-password receive; polecenie wymuszone; 16.10.2026)",
+      "opis": "wejście wysyłki stanu hasła Danaco Official z innego serwera Danaco (danaco-password receive; polecenie wymuszone; 16.10.2026)",
       "dom": "/{serwer}/danaco-services/danaco-password/remote",
       "opcje": [
         "mechaniczny",
@@ -174,7 +174,7 @@
     {
       "nazwa": "danaco-official-accounts-remote",
       "uid": 1064,
-      "opis": "wejscie rozsylania tokenow kont modelu z drugiego serwera (danaco-official-accounts apply N; polecenie wymuszone; 16.10.2026)",
+      "opis": "wejście rozsyłania kluczy dostępu kont modelu z innego serwera Danaco (danaco-official-accounts apply N; polecenie wymuszone; 16.10.2026)",
       "dom": "/{serwer}/danaco-services/danaco-official-accounts/remote",
       "opcje": [
         "mechaniczny",
@@ -188,7 +188,7 @@
     {
       "nazwa": "danaco-config-remote",
       "uid": 1065,
-      "opis": "wejscie kontroli zgodnosci danaco-config z drugiego serwera (danaco-config-drift-check --stan; polecenie wymuszone; 16.10.2026)",
+      "opis": "wejście kontroli zgodności danaco-config z innego serwera Danaco (danaco-config-drift-check --stan; polecenie wymuszone; 16.10.2026)",
       "dom": "/{serwer}/danaco-services/danaco-config-drift-check/remote",
       "opcje": [
         "mechaniczny",
@@ -259,7 +259,7 @@
     {
       "id": "official-accounts",
       "etykieta": "danaco-official-accounts --propagate",
-      "opis": "Rozesłanie tokenu konta modelu na drugi serwer.",
+      "opis": "Rozesłanie klucza dostępu konta modelu na inny serwer Danaco.",
       "konto_zrodla": "root",
       "konto": "danaco-official-accounts-remote",
       "kierunki": "wszystkie",
