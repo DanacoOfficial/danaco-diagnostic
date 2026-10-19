@@ -46,6 +46,9 @@ class TestRozmiaruModulow(unittest.TestCase):
                 if ile > limit:
                     przekroczenia.append(f"{modul}: {ile} wierszy (dopuszczalne {limit}; granica {GRANICA_WIERSZY})")
         self.assertEqual(przekroczenia, [], "Moduł ponad granicę rozmiaru: podziel go (rozdz. B.4) zamiast dopisywać wyjątek:\n" + "\n".join(przekroczenia))
+        luzne = sorted(f"{m}: limit {limit}, jest {self.wiersze.get(m, 0)}" for m, (limit, _) in WYJATKI_ROZMIARU.items() if self.wiersze.get(m, 0) < limit)
+        if luzne:  # moduł skurczył się albo zniknął; ostrzeżenie przypomina o zaostrzeniu albo usunięciu wpisu
+            warnings.warn("WYJATKI_ROZMIARU z limitem wyższym niż stan faktyczny (zaostrz albo usuń wpis): " + "; ".join(luzne), stacklevel=1)
 
     def test_wyjatki_maja_termin_podzialu_i_dodatni_limit(self) -> None:
         for modul, (limit, termin) in WYJATKI_ROZMIARU.items():

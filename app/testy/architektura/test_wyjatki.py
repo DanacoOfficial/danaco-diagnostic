@@ -9,6 +9,7 @@
 
 import ast
 import unittest
+import warnings
 from pathlib import Path
 
 KORZEN_PAKIETU = Path(__file__).resolve().parents[2] / "danaco_diagnostic"
@@ -107,6 +108,8 @@ class TestSzerokichWyjatkow(unittest.TestCase):
         self.assertLessEqual(len(miejsca), LIMIT_SZEROKICH_WYJATKOW,
                              f"Szerokich obsług wyjątków jest {len(miejsca)}, dopuszczalnie {LIMIT_SZEROKICH_WYJATKOW}. Przechwytuj konkretny wyjątek "
                              "(`BladZrodla`, `OSError`…); szeroko wolno tylko na granicy. Ostatnie miejsca:\n" + "\n".join(miejsca[-10:]))
+        if len(miejsca) < LIMIT_SZEROKICH_WYJATKOW:  # mniej jest dozwolone; ostrzeżenie przypomina o obniżeniu limitu
+            warnings.warn(f"Szerokich obsług wyjątków jest {len(miejsca)}, a limit to {LIMIT_SZEROKICH_WYJATKOW}: obniż LIMIT_SZEROKICH_WYJATKOW.", stacklevel=1)
 
     def test_wykrywanie_obejmuje_krotki_i_gole_except(self) -> None:
         zrodlo = "try:\n    pass\nexcept (OSError, Exception):\n    pass\ntry:\n    pass\nexcept:\n    pass\ntry:\n    pass\nexcept OSError:\n    pass\n"

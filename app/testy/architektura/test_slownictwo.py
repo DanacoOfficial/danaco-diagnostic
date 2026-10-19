@@ -14,6 +14,7 @@ import ast
 import collections
 import re
 import unittest
+import warnings
 from pathlib import Path
 
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
@@ -127,6 +128,9 @@ class TestAngielskichSlow(unittest.TestCase):
         obecne = angielskie_slowa_w_nazwach()
         nowe = sorted(f"{slowo}: {ile} (dopuszczalnie {ANGIELSKIE_ZAMROZONE.get(slowo, 0)})" for slowo, ile in obecne.items() if ile > ANGIELSKIE_ZAMROZONE.get(slowo, 0))
         self.assertEqual(nowe, [], "Angielskie słowo w nazwie publicznej: użyj polskiej nazwy (słownik w planie naprawy, §2.1):\n" + "\n".join(nowe))
+        luzne = sorted(f"{slowo}: zamrożone {ile}, jest {obecne.get(slowo, 0)}" for slowo, ile in ANGIELSKIE_ZAMROZONE.items() if obecne.get(slowo, 0) < ile)
+        if luzne:  # mniej jest dozwolone; ostrzeżenie przypomina o zaostrzeniu ANGIELSKIE_ZAMROZONE
+            warnings.warn("ANGIELSKIE_ZAMROZONE z licznikiem wyższym niż stan faktyczny (zaostrz): " + "; ".join(luzne), stacklevel=1)
 
     def test_wyjatki_nazw_maja_powod_a_zamrozone_slowa_sa_z_listy_angielskiej(self) -> None:
         for nazwa, powod in WYJATKI_NAZW.items():
@@ -153,6 +157,8 @@ class TestSlowZakazanych(unittest.TestCase):
         wiersze = wiersze_ze_slowami_zakazanymi()
         self.assertLessEqual(len(wiersze), LIMIT_WIERSZY_ZAKAZANYCH,
                              f"Wierszy ze słowami zakazanymi jest {len(wiersze)}, dopuszczalnie {LIMIT_WIERSZY_ZAKAZANYCH}. Ostatnie:\n" + "\n".join(wiersze[-10:]))
+        if len(wiersze) < LIMIT_WIERSZY_ZAKAZANYCH:  # mniej jest dozwolone; ostrzeżenie przypomina o obniżeniu limitu
+            warnings.warn(f"Wierszy ze słowami zakazanymi jest {len(wiersze)}, a limit to {LIMIT_WIERSZY_ZAKAZANYCH}: obniż LIMIT_WIERSZY_ZAKAZANYCH.", stacklevel=1)
 
     def test_wyjatki_obejmuja_cudze_nazwy_a_wzorzec_lapie_odmiany(self) -> None:
         slowo = "s" + "i" + "lnik"

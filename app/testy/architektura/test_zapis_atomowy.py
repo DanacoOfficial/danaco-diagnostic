@@ -11,6 +11,7 @@ docelowy, a liczba zostaje."""
 import ast
 import collections
 import unittest
+import warnings
 
 from .test_warstwy import wczytaj_narzedzie
 
@@ -93,14 +94,29 @@ def ponad_limit(obecne: collections.Counter[str], zamrozone: dict[str, tuple[int
     return sorted(f"{m}: {n} (dopuszczalnie {zamrozone.get(m, (0, ''))[0]})" for m, n in obecne.items() if n > zamrozone.get(m, (0, ""))[0])
 
 
+def ponizej_limitu(obecne: collections.Counter[str], zamrozone: dict[str, tuple[int, str]]) -> list[str]:
+    """Wpisy z limitem wyższym niż stan faktyczny (zapisów mniej niż zamrożono albo moduł zniknął): do zaostrzenia."""
+    return sorted(f"{m}: zamrożone {n}, jest {obecne.get(m, 0)}" for m, (n, _) in zamrozone.items() if obecne.get(m, 0) < n)
+
+
+def ostrzez_o_luzie(nazwa: str, obecne: collections.Counter[str], zamrozone: dict[str, tuple[int, str]]) -> None:
+    luzne = ponizej_limitu(obecne, zamrozone)
+    if luzne:  # mniej jest dozwolone; ostrzeżenie przypomina o zaostrzeniu limitu albo usunięciu wpisu
+        warnings.warn(f"{nazwa} z limitem wyższym niż stan faktyczny (zaostrz albo usuń wpis): " + "; ".join(luzne), stacklevel=2)
+
+
 class TestZapisuAtomowego(unittest.TestCase):
     def test_bezposrednie_zapisy_plikow_poza_modulem_zapisu_atomowego_nie_przybywaja(self) -> None:
-        nowe = ponad_limit(liczby_w_pakiecie(zapisy_w_zrodle), ZAPISY_ZAMROZONE)
+        obecne = liczby_w_pakiecie(zapisy_w_zrodle)
+        nowe = ponad_limit(obecne, ZAPISY_ZAMROZONE)
         self.assertEqual(nowe, [], "Zapis pliku poza `rdzen/pliki.py`: użyj `zapisz_atomowo` albo `zapisz_atomowo_w_katalogu`:\n" + "\n".join(nowe))
+        ostrzez_o_luzie("ZAPISY_ZAMROZONE", obecne, ZAPISY_ZAMROZONE)
 
     def test_wlasne_kopie_zapisu_atomowego_poza_modulem_zapisu_nie_przybywaja(self) -> None:
-        nowe = ponad_limit(liczby_w_pakiecie(synchronizacje_w_zrodle), WLASNE_KOPIE_ZAMROZONE)
+        obecne = liczby_w_pakiecie(synchronizacje_w_zrodle)
+        nowe = ponad_limit(obecne, WLASNE_KOPIE_ZAMROZONE)
         self.assertEqual(nowe, [], "Własna kopia zapisu atomowego (`os.fsync`) poza `rdzen/pliki.py`: użyj `zapisz_atomowo`:\n" + "\n".join(nowe))
+        ostrzez_o_luzie("WLASNE_KOPIE_ZAMROZONE", obecne, WLASNE_KOPIE_ZAMROZONE)
 
     def test_kazdy_zamrozony_wpis_ma_dodatnia_liczbe_i_powod(self) -> None:
         for nazwa, lista in (("ZAPISY_ZAMROZONE", ZAPISY_ZAMROZONE), ("WLASNE_KOPIE_ZAMROZONE", WLASNE_KOPIE_ZAMROZONE)):
@@ -112,6 +128,12 @@ class TestZapisuAtomowego(unittest.TestCase):
     def test_wykrywanie_zapisow(self) -> None:
         self.assertEqual(zapisy_w_zrodle("p.write_text('x')\np.write_bytes(b'x')\nopen(p, 'w')\nopen(p, mode='ab')\np.open('w')\n"), 5)
         self.assertEqual(zapisy_w_zrodle("open(p)\nopen(p, 'r')\nopen(p, 'rb')\np.open('r')\np.read_text()\nopen(p, tryb)\n"), 0)
+
+    def test_wpisy_ponad_stan_faktyczny_sa_wskazywane_do_zaostrzenia(self) -> None:
+        zamrozone = {"a": (2, "zasadny: x"), "b": (1, "do zmiany: y"), "c": (3, "do W13: z")}
+        obecne = collections.Counter({"a": 2, "b": 0, "d": 5})
+        self.assertEqual(ponizej_limitu(obecne, zamrozone), ["b: zamrożone 1, jest 0", "c: zamrożone 3, jest 0"])
+        self.assertEqual(ponad_limit(obecne, zamrozone), ["d: 5 (dopuszczalnie 0)"])
 
     def test_wykrywanie_wlasnych_kopii_zapisu_atomowego(self) -> None:
         self.assertEqual(synchronizacje_w_zrodle("os.fsync(f.fileno())\nos.fsync(katalog)\nf.flush()\nos.replace(a, b)\n"), 2)

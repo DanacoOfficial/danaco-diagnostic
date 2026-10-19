@@ -11,7 +11,8 @@ i pakiet prac, który go usunie („do W11…”). Graf importów liczy
 ## Kto korzysta
 `cd app && /usr/bin/python3 -m unittest discover -s testy/architektura -t . -q` (pakiet ma wspólny `__init__.py` bez `load_tests`, więc samo
 `python3 -m unittest testy.architektura` nie znajdzie testów), pełny zestaw `testy/rownolegle.py` oraz wykonawcy pakietów prac przed scaleniem gałęzi.
-Po scaleniu fali właściciel pakietu rdzeniowego odświeża listy: `python3 narzedzia/architektura/graf_importow.py --json`.
+Po scaleniu fali właściciel pakietu rdzeniowego odświeża listy: `python3 narzedzia/architektura/graf_importow.py --json`; testy same ostrzegają
+(`python3 -m unittest discover … ` pokazuje ostrzeżenia na końcu), gdy wpis zamrożonej listy albo limit jest wyższy niż stan faktyczny, czyli gdy należy go zaostrzyć.
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |

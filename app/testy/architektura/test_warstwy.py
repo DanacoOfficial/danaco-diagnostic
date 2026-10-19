@@ -9,6 +9,7 @@ poniżej, pogrupowane według tego, kto je usuwa: lista ma tylko maleć (zapadka
 import importlib.util
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
@@ -335,6 +336,9 @@ class TestZamrozonychNaruszen(unittest.TestCase):
         nowe = sorted(obecne - NARUSZENIA_ZAMROZONE)
         self.assertEqual(nowe, [], "Nowe naruszenia warstw (import w górę albo między domenami nie przez `__init__`): popraw kierunek importu "
                                   "albo wstrzyknij zależność do `Kontekst`/konstruktora:\n" + "\n".join(nowe))
+        znikle = sorted(NARUSZENIA_ZAMROZONE - obecne)
+        if znikle:  # zniknięcie jest dozwolone; ostrzeżenie przypomina o usunięciu wpisów z `NARUSZENIA_WG_PRZYCZYN`
+            warnings.warn("Naruszenia z NARUSZENIA_WG_PRZYCZYN, których już nie ma w grafie (usuń wpisy): " + "; ".join(znikle), stacklevel=1)
 
     def test_kazdy_modul_ma_znana_warstwe(self) -> None:
         """Nowy moduł w korzeniu pakietu, którego nie ma w tabeli docelowych ścieżek (rozdz. C.2), nie ma jak być oceniony."""
