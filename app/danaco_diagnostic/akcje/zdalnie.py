@@ -46,3 +46,9 @@ def odczyt_zdalny(sasiedzi: Sasiedzi, ustawienia: Ustawienia, serwer: str, akcja
         raise BladAkcji("serwer-nieznany", f"Nie znam serwera {serwer}.")
     odpowiedz = sasiedzi.wyslij_polecenie(serwer, {"akcja": akcja, "cel": {}, "tryb": "wykonaj"}, LIMIT_SPRAWDZENIA_DOSTEPU_S)
     return wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"))["szczegoly"]
+
+
+def przywroc_klucze_zdalnie(sasiedzi: Sasiedzi, serwer: str) -> str:
+    """Prosi inny serwer o przywrócenie kluczy SSH ze swojego wzorca dostępu (część naprawy połączenia SSH) i zwraca jego komunikat."""
+    odpowiedz = sasiedzi.wyslij_polecenie(serwer, {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, LIMIT_POLECENIA_ZDALNEGO_S)
+    return wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))["komunikat"]

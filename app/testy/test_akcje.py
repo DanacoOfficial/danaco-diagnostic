@@ -12,6 +12,7 @@ from unittest import mock
 from danaco_diagnostic import akcje as modul_pakietu
 from danaco_diagnostic import maszyny
 from danaco_diagnostic.akcje import Akcje, cele, zdalnie
+from danaco_diagnostic.akcje.rejestr import KontekstAkcji
 from danaco_diagnostic.domeny.zarzadzanie import procesy_akcje
 from danaco_diagnostic.dziennik import Dziennik
 from danaco_diagnostic.maszyny import BladMaszyn
@@ -648,6 +649,29 @@ class TestOpisuOdpowiedzi(unittest.TestCase):
         """Pomoce testów innych pakietów wołają `akcje._opis_przygotowania(*opis)` na rozpakowanym `OpisAkcji`."""
         self.assertEqual(cele.opis_z_pol(*self.OPIS), cele.opis_odpowiedzi(self.OPIS))
         self.assertEqual(modul_pakietu._opis_przygotowania(*self.OPIS), cele.opis_odpowiedzi(self.OPIS))
+
+
+class TestWspolpracownikowAkcji(PodstawaAkcji):
+    """Moduły akcji domen dostają od `Akcje` obiekty tej instancji przez `k.wspolpracownicy` (B.1 reguła 2), czytane na nowo przy każdym kontekście."""
+
+    def test_kontekst_akcji_niesie_obiekty_instancji(self) -> None:
+        k = self.akcje._kontekst()
+        self.assertIsInstance(k, KontekstAkcji)
+        wsp = k.wspolpracownicy
+        self.assertIs(wsp.dostep, self.akcje.dostep)
+        self.assertIs(wsp.sasiedzi, self.akcje.sasiedzi)
+        self.assertIs(wsp.starty_maszyn, self.akcje.starty_maszyn)
+        self.assertIs(wsp.w_toku, self.akcje._w_toku)
+        self.assertIs(wsp.blokada_aktualizacji, self.akcje._start_aktualizacji)
+        self.assertIs(wsp.uslugi_w_toku, self.akcje._uslugi_w_toku)
+        self.assertEqual(wsp.sciezka_zrzutu_pamieci, self.akcje.sciezka_zrzutu_pamieci)
+
+    def test_podmiana_atrybutu_instancji_trafia_do_nastepnego_kontekstu(self) -> None:
+        self.akcje.spij = lambda _: None
+        self.akcje.sondy_polaczen = lambda: None
+        wsp = self.akcje._kontekst().wspolpracownicy
+        self.assertIs(wsp.spij, self.akcje.spij)
+        self.assertIs(wsp.sondy_polaczen, self.akcje.sondy_polaczen)
 
 
 if __name__ == "__main__":

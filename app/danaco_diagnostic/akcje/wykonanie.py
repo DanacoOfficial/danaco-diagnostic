@@ -19,20 +19,22 @@ from typing import Any
 from .. import akcje_zadan, aktualizacje, kontenery, kosz, maszyny, polaczenia, procesy, sesje, system, uslugi, zarzadzanie_uslugami
 from ..dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from ..dziennik import Dziennik
-from ..kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
+from ..kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso
 from ..sasiedzi import Sasiedzi
+from ..zbieracze.maszyny import StartyMaszyn
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
 from ..domeny.zarzadzanie import procesy_akcje
 from . import rejestr, zdalnie
+from .rejestr import KontekstAkcji, Wspolpracownicy
 from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, cel_pusty, dane_zadania, do_dziennika, opis_z_pol, zle_zadanie
 
 RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
-    *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
+    *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "restart-serwera",
     "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
     "dodaj-klucz-ssh", polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, "uruchom-maszyne", *rejestr.AKCJE,
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *rejestr.AKCJE,
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
@@ -45,7 +47,6 @@ ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
-WZOR_STREFY = maszyny.WZOR_STREFY
 MAKS_DLUGOSC_KLUCZA = 4096
 
 
@@ -62,25 +63,6 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not uslugi.nazwa_poprawna(jednostka):
         raise zle_zadanie("Nazwa usługi jest niepoprawna.")
     return {"jednostka": jednostka}
-
-
-def _cel_maszyna(cel: Any) -> dict[str, Any]:
-    if not isinstance(cel, dict) or set(cel) != {"strefa", "gniazdo"}:
-        raise zle_zadanie("Maszynę trzeba wskazać strefą i numerem gniazda.")
-    strefa, gniazdo = cel["strefa"], cel["gniazdo"]
-    if not isinstance(strefa, str) or not WZOR_STREFY.fullmatch(strefa):
-        raise zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
-    if isinstance(gniazdo, bool) or not isinstance(gniazdo, int) or not 1 <= gniazdo <= maszyny.MAKS_NUMER_GNIAZDA:
-        raise zle_zadanie("Numer gniazda maszyny jest niepoprawny.")
-    return {"strefa": strefa, "gniazdo": gniazdo}
-
-
-def _cel_strefa(cel: Any) -> dict[str, Any]:
-    if not isinstance(cel, dict) or set(cel) != {"strefa"}:
-        raise zle_zadanie("Strefę maszyn trzeba wskazać nazwą (strefa).")
-    if not isinstance(cel["strefa"], str) or not WZOR_STREFY.fullmatch(cel["strefa"]):
-        raise zle_zadanie("Nazwa strefy maszyn jest niepoprawna.")
-    return {"strefa": cel["strefa"]}
 
 
 def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
@@ -116,7 +98,6 @@ def _cel_polaczenia(cel: Any) -> dict[str, Any]:
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
     "zwolnij-pamiec-podreczna": cel_pusty,
-    "zatrzymaj-maszyne": _cel_maszyna,
     "restart-serwera": cel_pusty,
     "sprawdz-dostep": cel_pusty,
     "zapamietaj-wzorzec-dostepu": cel_pusty,
@@ -130,7 +111,6 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, cel_pusty),
     **rejestr.WALIDATORY_CELU,
-    "uruchom-maszyne": _cel_strefa,
     "odswiez-stan-kosza": cel_pusty,
 }
 
@@ -154,7 +134,7 @@ class Akcje:
         self._blokada_uslug = threading.Lock()
         self._uslugi_w_toku: set[str] = set()
         self._start_aktualizacji = threading.Lock()
-        self.starty_maszyn = maszyny.StartyMaszyn()
+        self.starty_maszyn = StartyMaszyn()
         self.po_zmianie: Callable[[str], None] | None = None
         # Sondy testu połączeń i oczekiwanie między ponownymi testami po naprawie (do podmiany w testach).
         self.sondy_polaczen: Callable[[], polaczenia.Sondy] = lambda: polaczenia.Sondy(wykonawca=self.wykonawca, tunel=self.dostep.tunel)
@@ -435,20 +415,27 @@ class Akcje:
             return None
         return walidator(cel, wartosc)
 
-    def _kontekst(self, z_kontenerami: bool = False) -> Kontekst:
-        k = Kontekst(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen)
+    def _wspolpracownicy(self) -> Wspolpracownicy:
+        """Komplet obiektów tej instancji dla modułów akcji domen; czytany z bieżących atrybutów, więc podmiana `dostep`, `spij` itd. działa od razu."""
+        return Wspolpracownicy(
+            dostep=self.dostep, sasiedzi=self.sasiedzi, starty_maszyn=self.starty_maszyn, sondy_polaczen=self.sondy_polaczen, spij=self.spij,
+            sciezka_zrzutu_pamieci=self.sciezka_zrzutu_pamieci, blokada_aktualizacji=self._start_aktualizacji, w_toku=self._w_toku,
+            blokada_uslug=self._blokada_uslug, uslugi_w_toku=self._uslugi_w_toku, zapisz=self._zapisz, nowy_kontekst=self._kontekst,
+            restartuj_usluge=lambda k, jednostka: str(zarzadzanie_uslugami.wykonaj(k, zarzadzanie_uslugami.RESTART, jednostka, self.spij)["komunikat"]),
+            przywroc_klucze_zdalnie=partial(zdalnie.przywroc_klucze_zdalnie, self.sasiedzi),
+        )
+
+    def _kontekst(self) -> Kontekst:
+        k = KontekstAkcji(self.ustawienia, self.poprzednia, wykonawca=self.wykonawca, korzen=self.korzen, wspolpracownicy=self._wspolpracownicy())
         k.zrodlo_zadania, k.sekret_zadania = ZRODLO_ZADANIA.get(), SEKRET_ZADANIA.get()
         k.polecenie_sasiada = self.sasiedzi.wyslij_polecenie
         sesje.podlacz(k)
-        if z_kontenerami:
-            kontenery.zbierz(k)
         return k
 
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
             **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
-            "zatrzymaj-maszyne": self._przygotuj_maszyne,
             "restart-serwera": self._przygotuj_restart_serwera,
             "zapamietaj-wzorzec-dostepu": self._przygotuj_wzorzec_dostepu,
             "przywroc-dostep": self._przygotuj_przywrocenie_dostepu,
@@ -460,7 +447,6 @@ class Akcje:
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._przygotuj_zarzadzanie, a) for a in rejestr.MODULY},
-            "uruchom-maszyne": self._przygotuj_start_maszyny,
         }[akcja]
         try:
             return przygotowanie(cel)
@@ -473,7 +459,6 @@ class Akcje:
         wykonanie = {
             **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
             "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
-            "zatrzymaj-maszyne": self._zatrzymaj_maszyne,
             "restart-serwera": lambda _: self._restart_serwera(),
             "sprawdz-dostep": lambda _: {"komunikat": "Sprawdzono dostęp.", "szczegoly": self.dostep.sprawdz()},
             "zapamietaj-wzorzec-dostepu": lambda _: self.dostep.zapamietaj(),
@@ -487,7 +472,6 @@ class Akcje:
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._wykonaj_zarzadzanie, a) for a in rejestr.MODULY},
-            "uruchom-maszyne": self._uruchom_maszyne,
             "odswiez-stan-kosza": lambda _: self.odswiez_kosz(),
         }[akcja]
         blokada = self._w_toku.get(akcja)
@@ -590,122 +574,6 @@ class Akcje:
         }
 
     # --- maszyny wirtualne ---------------------------------------------------------------------
-
-    def _maszyna(self, k: Kontekst, strefa: str, gniazdo: int) -> dict[str, Any]:
-        if self.ustawienia.srodowiska_kod is None:
-            raise BladAkcji("cel-niedozwolony", maszyny.BRAK_STREF)
-        strefy = maszyny.odczytaj_strefy(k)
-        opis = strefy.get(strefa)
-        if opis is None:
-            raise BladAkcji("cel-niedozwolony", f"Nie ma strefy maszyn o nazwie {strefa}.")
-        if gniazdo > int(opis.get("gniazda") or 0):
-            raise BladAkcji("cel-niedozwolony", f"Strefa {strefa} nie ma gniazda numer {gniazdo}.")
-        wpis = maszyny.opisz_strefe(self.ustawienia, k.teraz_unix(), opis)["maszyny"][gniazdo - 1]
-        if wpis["stan"] == "zatrzymana" and wpis["sesja"] is None:
-            raise BladAkcji("cel-niedozwolony", "Ta maszyna już jest zatrzymana.")
-        if "zatrzymaj-maszyne" not in wpis.get("akcje", []):
-            raise BladAkcji("cel-niedozwolony", wpis.get("powod_podejrzenia") or "Tej maszyny nie da się zatrzymać z tej strony.")
-        return wpis
-
-    def _przygotuj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst()
-        wpis = self._maszyna(k, cel["strefa"], cel["gniazdo"])
-        ostrzezenia = [
-            (
-                "Maszyna zostanie wyłączona, a jej sesja zakończona. Wszystko, co jest w maszynie (pliki, uruchomione programy), przepadnie — "
-                "maszyny są jednorazowe."
-            )
-        ]
-        if wpis["sesja"] is not None:
-            ostrzezenia.append(zakoncz_zdanie(f"Sesja należy do konta {wpis['wlasciciel']} (zadanie {wpis['sesja']}) i trwa od {czas_trwania(wpis['trwa_s'] or 0)}"))
-        ostrzezenia.append(
-            "Wyniki pracy możesz jeszcze pobrać z karty maszyny (przycisk „Pobierz wyniki”). Po zatrzymaniu nie będzie to możliwe."
-            if wpis["mozna_pobrac_wyniki"] else
-            "Wyniki z tej maszyny może pobrać tylko właściciel jej sesji, poleceniem danaco-srodowisko "
-            f"{cel['strefa']} pobierz <ścieżki> --do <katalog>. Zrób to przed zatrzymaniem."
-        )
-        szczegoly = [("Strefa", cel["strefa"]), ("Gniazdo", str(cel["gniazdo"])), ("Stan", ETYKIETY_STANU.get(wpis["stan"], wpis["stan"]))]
-        if wpis["powod_podejrzenia"]:
-            szczegoly.append(("Dlaczego na liście", wpis["powod_podejrzenia"]))
-        if wpis["bezczynna_s"] is not None:
-            szczegoly.append(("Bezczynna od", czas_trwania(wpis["bezczynna_s"])))
-        ryzyko, powod = ("niskie", "maszyna wygląda na zawieszoną albo porzuconą.") if wpis["podejrzenie_zawieszenia"] else (
-            "srednie", "ktoś może w tej maszynie właśnie pracować — jego praca zostanie przerwana.")
-        return opis_z_pol(
-            f"Zatrzymać maszynę wirtualną {cel['strefa']} (gniazdo {cel['gniazdo']}) na serwerze {self.ustawienia.serwer}?",
-            ostrzezenia, ryzyko, powod, "nie",
-            "Danych z maszyny nie da się odzyskać. Nową, czystą maszynę można uruchomić w dowolnej chwili.", szczegoly,
-        )
-
-    def _zatrzymaj_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst()
-        self._maszyna(k, cel["strefa"], cel["gniazdo"])
-        # Zgodność gniazda w odpowiedzi sprawdza `maszyny.zatrzymaj` (inne gniazdo to u niego błąd), więc tu nie ma drugiego sprawdzenia.
-        maszyny.zatrzymaj(k, cel["strefa"], cel["gniazdo"])
-        return {
-            "komunikat": f"Maszyna {cel['strefa']} (gniazdo {cel['gniazdo']}) została zatrzymana, a jej sesja zakończona.",
-            "szczegoly": {"strefa": cel["strefa"], "gniazdo": cel["gniazdo"]},
-        }
-
-    def _strefa_do_startu(self, k: Kontekst, strefa: str) -> dict[str, Any]:
-        if self.ustawienia.srodowiska_kod is None:
-            raise BladAkcji("cel-niedozwolony", maszyny.BRAK_STREF)
-        opis = maszyny.odczytaj_strefy(k).get(strefa)
-        if opis is None:
-            raise BladAkcji("cel-niedozwolony", f"Nie ma strefy maszyn o nazwie {strefa}.")
-        if self.starty_maszyn.trwa(strefa):
-            raise BladAkcji("cel-niedozwolony", f"Uruchamianie maszyny w strefie {strefa} już trwa. Poczekaj, aż się skończy.")
-        wpis = maszyny.opisz_strefe(self.ustawienia, k.teraz_unix(), opis)
-        if "uruchom-maszyne" in wpis["akcje"]:
-            return wpis
-        wlasna = next((m for m in wpis["maszyny"] if m["uruchomiona_stad"]), None)
-        if wlasna is not None:
-            raise BladAkcji("cel-niedozwolony", f"W strefie {strefa} działa już maszyna uruchomiona z tej strony (gniazdo {wlasna['gniazdo']}). Użyj jej albo ją zatrzymaj.")
-        raise BladAkcji("cel-niedozwolony", f"Wszystkie gniazda strefy {strefa} są zajęte (w kolejce: {len(opis.get('kolejka') or [])}). Poczekaj, aż któraś maszyna się zwolni.")
-
-    def _przygotuj_start_maszyny(self, cel: dict[str, Any]) -> dict[str, Any]:
-        strefa = cel["strefa"]
-        wpis = self._strefa_do_startu(self._kontekst(), strefa)
-        bezczynnosc_s, sesja_s = maszyny.limity_roli(self.ustawienia, "admin")
-        szczegoly = [
-            ("Strefa", strefa), ("Wolne gniazda", f"{wpis['wolne_gniazda']} z {wpis['gniazda']}"), ("Maszyna", "czysta, ze wzorca strefy"),
-            ("Sesja trwa najwyżej", czas_trwania(sesja_s)), ("Zamknięcie po bezczynności", czas_trwania(bezczynnosc_s)),
-        ]
-        return opis_z_pol(
-            f"Uruchomić maszynę wirtualną w strefie {strefa} na serwerze {self.ustawienia.serwer}?",
-            [
-                "Maszyna ruszy z czystego wzorca strefy i zajmie jedno gniazdo oraz część pamięci i procesora serwera, dopóki jej nie zatrzymasz.",
-                "Start trwa od kilkunastu sekund do kilku minut. Stan maszyny zobaczysz na liście maszyn.",
-                "Maszyny są jednorazowe: po zatrzymaniu albo automatycznym zamknięciu wszystko, co w nich zostało, przepada. Wyniki pracy pobierz przed zatrzymaniem.",
-            ],
-            "srednie", "maszyna zajmuje zasoby serwera i gniazdo, z którego mogłyby korzystać inne zadania.",
-            "tak", "Przycisk „Zatrzymaj maszynę” kończy sesję i zwalnia gniazdo; pliki utworzone w maszynie przepadają.", szczegoly,
-        )
-
-    def _uruchom_maszyne(self, cel: dict[str, Any]) -> dict[str, Any]:
-        strefa = cel["strefa"]
-        self._strefa_do_startu(self._kontekst(), strefa)
-        try:
-            self.starty_maszyn.rozpocznij(strefa, partial(self._start_maszyny_w_tle, strefa))
-        except maszyny.BladMaszyn as blad:
-            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
-        return {
-            "komunikat": f"Uruchamianie maszyny w strefie {strefa} ruszyło. Maszyna pojawi się na liście jako „Działa”, gdy będzie gotowa.",
-            "szczegoly": {"strefa": strefa},
-        }
-
-    def _start_maszyny_w_tle(self, strefa: str) -> None:
-        cel = {"strefa": strefa}
-        try:
-            odpowiedz = maszyny.uruchom(self._kontekst(), strefa)
-        except (BladZrodla, BladAkcji) as blad:
-            komunikat = blad.komunikat if isinstance(blad, BladAkcji) else str(blad)
-            self._zapisz("ostrzezenie", "wykonanie", "uruchom-maszyne", self.ustawienia.serwer, cel, "usluga", "blad:blad-wykonania",
-                         f"Maszyna w strefie {strefa} nie wystartowała: {komunikat}")
-            return
-        gniazdo = odpowiedz["sesja"]["gniazdo"]
-        self._zapisz("info", "maszyna-gotowa", "uruchom-maszyne", self.ustawienia.serwer, {**cel, "gniazdo": gniazdo}, "usluga", "ok",
-                     f"Maszyna w strefie {strefa} (gniazdo {gniazdo}) jest gotowa.")
 
     # --- zadania zaplanowane -------------------------------------------------------------------
 

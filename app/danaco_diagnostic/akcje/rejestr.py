@@ -8,7 +8,9 @@ Listy `AKCJE`, `AKCJE_ODCZYTU`, `AKCJE_JEDNOCZESNE_POJEDYNCZO`, `WALIDATORY_CELU
 pełną listę nazw akcji i przynależność do list specjalnych zamraża `testy/kontraktowe/kontrakt/akcje.json`.
 """
 
+import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from typing import Any, Protocol, runtime_checkable
 
@@ -20,14 +22,18 @@ from ..domeny.konfiguracja_code_cli import synchronizacja
 from ..domeny.konfiguracja_code_cli.hooki import akcje as akcje_hookow
 from ..domeny.konfiguracja_code_cli.uruchomienia import wersje as wersje_code_cli
 from ..domeny.konta_modelu import akcje as akcje_kont_modelu
+from ..domeny.serwery.polaczenia import Sondy
+from ..domeny.serwery.sasiedzi import Sasiedzi
 from ..domeny.wydania import akcje as akcje_wydan
 from ..domeny.zarzadzanie import (
-    procesy_akcje, dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, sesje_code_cli, witryny_caddy, zapora,
+    dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, maszyny_akcje, procesy_akcje, sesje_code_cli, witryny_caddy, zapora,
 )
+from ..domeny.zarzadzanie.dostep import Dostep
 from ..domeny.zlecenia import akcje as akcje_zlecen
 from ..rdzen.kontekst import Kontekst
 from ..rdzen.opis_akcji import OpisAkcji
 from ..ustawienia import Ustawienia
+from ..zbieracze.maszyny import StartyMaszyn
 
 
 @runtime_checkable
@@ -43,9 +49,38 @@ class ModulAkcji(Protocol):
     def wykonaj(self, k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]: ...
 
 
+@dataclass
+class Wspolpracownicy:
+    """To, czego moduły akcji domen potrzebują od `Akcje` poza kontekstem: współdzielone obiekty i blokady jednej instancji `Akcje` oraz jej ustawienia
+    (B.1 reguła 2: warstwa wyżej wstrzykuje zależność, domena jej nie importuje). Nowy komplet powstaje przy każdym kontekście akcji, więc zmiana
+    `Akcje.dostep`, `Akcje.spij` czy `Akcje.sondy_polaczen` (testy robią to po utworzeniu) działa od następnej akcji."""
+
+    dostep: Dostep
+    sasiedzi: Sasiedzi
+    starty_maszyn: StartyMaszyn
+    sondy_polaczen: Callable[[], Sondy]
+    spij: Callable[[float], None]
+    sciezka_zrzutu_pamieci: str
+    blokada_aktualizacji: threading.Lock
+    w_toku: dict[str, threading.Lock]
+    blokada_uslug: threading.Lock
+    uslugi_w_toku: set[str]
+    zapisz: Callable[..., None]
+    nowy_kontekst: Callable[[], Kontekst]
+    restartuj_usluge: Callable[[Kontekst, str], str]
+    przywroc_klucze_zdalnie: Callable[[str], str]
+
+
+@dataclass
+class KontekstAkcji(Kontekst):
+    """Zwykły `Kontekst` z kompletem `Wspolpracownicy`; moduły akcji czytają go jako `k.wspolpracownicy`."""
+
+    wspolpracownicy: Wspolpracownicy | None = None
+
+
 # Kolejność modułów wyznacza kolejność nazw w `AKCJE`.
 REJESTR: tuple[ModulAkcji, ...] = (
-    procesy_akcje, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
+    procesy_akcje, maszyny_akcje, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
     konta_bezpieczenstwo, akcje_konfiguracji, wersje_code_cli, akcje_wydan, akcje_zlecen, akcje_hookow, akcje_kont_modelu, synchronizacja, akcje_dostepow,
 )
 # Akcja, którą wykonuje sama `Akcje` (serwer do serwera po zmianie kosza na sąsiedzie), więc nie ma modułu w rejestrze.
