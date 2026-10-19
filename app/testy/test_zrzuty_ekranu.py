@@ -187,6 +187,16 @@ class TestListyWidokow(unittest.TestCase):
         for temat in z.wartosci_stalej(zrodlo, "TEMATY_NAWIGACJI", r'\bid:\s*"([a-z0-9-]+)"'):
             self.assertIn(f"stan-nawigacja-{temat}", identyfikatory)
 
+    def test_widoki_obejmuja_ekrany_narzedzi_i_wszystkie_karty_danaco_config(self) -> None:
+        """Ekrany narzędzi (wydania, zlecenia, koszty, konta modelu, dostępy) i każda karta Danaco Config mają zrzut, więc zmianę nazwy komponentu da się sprawdzić porównaniem."""
+        identyfikatory = {w["id"] for w in z.zbierz_widoki()}
+        for ekran in ("wydania", "zlecenia", "koszty", "konta-modelu", "dostepy"):
+            self.assertIn(f"widok-{ekran}", identyfikatory)
+        karty = z.wartosci_stalej(z.odczytaj_zrodla_interfejsu(), "KARTY_CONFIG", r'\bid:\s*"([a-z0-9-]+)"')
+        self.assertIn("hooki", karty)
+        for karta in karty:
+            self.assertIn("widok-danaco-config" if karta == "uruchomienia" else f"widok-danaco-config-{karta}", identyfikatory)
+
     def test_kazde_okno_dialogowe_ma_stan_w_zrzutach(self) -> None:
         # Okna, których stan wymaga dłuższego scenariusza mocka (konflikt nazw w koszu, zamontowana kopia, maszyna w strefie), są na razie
         # świadomie pominięte.
