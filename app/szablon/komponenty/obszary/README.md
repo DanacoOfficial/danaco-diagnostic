@@ -2,6 +2,7 @@
 
 ## Cel
 Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera.
+Klasa `obszary-przyklejone` (modyfikator panelu): do 1199 px panel stoi nad treścią z odstępem (zmienna `--obszary-odstep-gorny`, domyślnie 24 px), od 1200 px jest przyklejony do górnej krawędzi okna i przewija się własnym paskiem. Nakładają ją `panelObszarow` i widok pomocy.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

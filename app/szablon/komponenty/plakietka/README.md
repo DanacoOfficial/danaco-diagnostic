@@ -2,6 +2,7 @@
 
 ## Cel
 Plakietka stanu z ikoną w kolorze poziomu: w normie, ostrzeżenie, krytyczne, informacja albo neutralna. Poziom ostrzeżenia ma w kodzie identyfikator `uwaga`.
+Wariant `ryzyko` (argument `wariant`, klasa `plakietka-ryzyko`) to plakietka poziomu ryzyka naprawy z `ryzykoPlakietka` (`wspolne/dla-obszarow.js`): kolory z poziomu, pogrubienie, rozmiar 0,875 rem i zawijanie tekstu jak w zdaniu obok.
 
 ## Kto korzysta
 <!-- generowane: importujace -->
@@ -21,7 +22,7 @@ Plakietka stanu z ikoną w kolorze poziomu: w normie, ostrzeżenie, krytyczne, i
 <!-- koniec -->
 <!-- generowane: interfejs -->
 - Publiczny interfejs (eksporty):
-  - `plakietka(poziom, tekst, opis, klucz)`
+  - `plakietka(poziom, tekst, opis, klucz, wariant)`
   - `plakietkaOceny(poziom, klucz)`
   - `brakDanych()`
 <!-- koniec -->

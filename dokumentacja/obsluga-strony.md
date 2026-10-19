@@ -142,6 +142,13 @@ procesu nie jest już ucinany po 300 znakach (limit to `PATH_MAX`, 4096).
   tabelach, wykresach, wstędze i liczbach) i po dotknięciu na telefonie. Esc chowa dymek, znak zapytania otwiera pomoc.
   Kolor nigdy nie jest jedyną informacją: zawsze towarzyszą mu słowo i kształt znaczka. Strona ma tylko jasny wygląd, także przy
   ciemnym motywie systemu.
+- Etykiety kolumn, pól, okruszki i nagłówki grup mają 12 px (0,75 rem). Ustawienie „Mniejszy (90 %)” w profilu zmniejsza całą stronę,
+  także etykiety (do 10,8 px).
+- Na telefonie powiadomienia przemijające pojawiają się nad komunikatami programu („Jest nowa wersja programu”, pytanie o powiadomienia),
+  a nie na nich.
+- Dzienniki usługi, kontenera i przebiegu zadania pokazują czas z sekundami („dziś 12:30:05”, „wczoraj …”, data), a błędy i ostrzeżenia mają
+  znaczniki „[błąd]” i „[uwaga]”.
+- W oknie szukania (Ctrl+K) zaznaczony wynik ma kremowe tło.
 
 ## Naprawy: ryzyko i cofnięcie
 Okno potwierdzenia pokazuje opis z żywych danych serwera, co się stanie, ryzyko (niskie, średnie, wysokie — kolorem, słowem

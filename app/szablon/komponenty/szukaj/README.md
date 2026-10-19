@@ -6,6 +6,7 @@ karty Danaco Config, miejsca z raportu Config) oraz poleceń: odświeżenie stan
 i okno skrótów. Wynik to adres trasy albo polecenie; polecenia zmieniające serwer otwierają zwykłe okno skutków akcji (przygotuj → potwierdź → wykonaj). Trafia wpis zawierający
 wszystkie wpisane słowa (bez rozróżniania wielkości liter i polskich znaków). Skróty: „?” — okno skrótów (`#okno-skrotow`), „g” i litera — przejście (p Pulpit, d Danaco Config,
 w Wydania, k Koszty, m Konta modelu, h Pomoc; obszary bieżącego serwera: n Centrum napraw, c Połączenia, a Automatyzacje, u Uwierzytelnienia, s Sesje Claude, r Naprawy).
+Zaznaczony wynik i wynik pod wskaźnikiem mają tło `--powierzchnia-3`; promienie ze zmiennej `--promien-pola`.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

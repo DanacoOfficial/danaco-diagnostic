@@ -2,6 +2,7 @@
 
 ## Cel
 Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją strzałkami.
+W trybie kart (`data-dopasowanie="karty"`) `dopasujTabele` nakłada na nagłówek klasę ogólną `tylko-czytnik` i zdejmuje ją przed każdym pomiarem. Typografię etykiet czyta ze zmiennych motywu `--rozmiar-etykiety` i `--odstep-etykiety`.
 
 ## Kto korzysta
 <!-- generowane: importujace -->
@@ -16,7 +17,7 @@ Tabela danych z priorytetami kolumn, trybem kart na wąskim ekranie i nawigacją
 - Publiczny interfejs (eksporty):
   - `normalizujSiatki(korzen)`
   - `tabela(o0)`
-  - `dopasujTabele(kontener)` — Kolejne priorytety kolumn znikają, gdy tabela wystaje poza swoje miejsce albo gdy kolumna z nazwą jest ściśnięta; w karty tabela przechodzi tylko wtedy, gdy mimo schowania kolumn nadal się nie mieści.
+  - `dopasujTabele(kontener)`
   - `zaplanujDopasowanieTabel()`
   - `linkWiersza(tekst, adres, opis)`
   - `drugaLinia(tekst, mono, opis)`

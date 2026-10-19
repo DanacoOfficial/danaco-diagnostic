@@ -2,6 +2,7 @@
 
 ## Cel
 Blok z wierszami dziennika (wynik zadania, usługi, kontenera) o stałej wysokości z przewijaniem.
+Wiersze dziennika usługi, kontenera i przebiegu zadania buduje `dziennikZadania(wpisy, o)` z `wspolne/zarzadzanie.js`; dziennik kopii i aktualizacji ma własny tekst.
 
 ## Kto korzysta
 - Komponent bez własnego modułu JavaScript: znaczniki z klasami `dziennik-zadania-*` budują moduły `komponenty/aktualizacje/aktualizacje.js`, `komponenty/kontenery/kontenery.js`, `komponenty/kopie/kopie.js`, `komponenty/uslugi/uslugi.js`, `komponenty/zadania/zadania.js`.

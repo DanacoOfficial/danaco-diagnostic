@@ -2,6 +2,7 @@
 
 ## Cel
 Powiadomienia przemijające i ogłoszenia dla czytników ekranu.
+Zmienna `--komunikaty-wysokosc` (ustawia ją `powiadomienie.js` na elemencie `<html>`) niesie wysokość kontenera komunikatów programu z odstępem 8 px; do 599 px powiadomienia stoją o tyle wyżej, żeby nie zasłaniały komunikatów.
 
 ## Kto korzysta
 <!-- generowane: importujace -->

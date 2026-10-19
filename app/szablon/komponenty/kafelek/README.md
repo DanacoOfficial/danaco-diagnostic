@@ -2,6 +2,7 @@
 
 ## Cel
 Kafelki pulpitu i stron obszaru: serwer, obszar, strony firmy, werdykt i mini mierniki.
+Typografię etykiet czyta ze zmiennych motywu `--rozmiar-etykiety` i `--odstep-etykiety`.
 
 ## Kto korzysta
 - Komponent bez własnego modułu JavaScript: znaczniki z klasami `kafelek-*` budują moduły `komponenty/kosz/kosz.js`, `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/strony/strony.js`.
