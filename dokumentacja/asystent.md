@@ -1,10 +1,12 @@
 # Asystent AI
-Moduły: `asystent.py` (konta, rozmowy, strumień, jednostka, propozycje), `asystent_proces.py` (polecenie i środowisko Code CLI), `asystent_polecenia.py`
-(klasyfikacja poleceń: zmieniające i odczyt), `asystent_rozmowy.py` (historia rozmów na serwerze), `asystent_zalaczniki.py` (pliki dołączone do rozmowy), `asystent_mowa.py` i `mowa_google.py` (mowa),
-`mowa_rozpoznawanie.py` (zapas lokalny). Zasoby (instrukcja, profil Code CLI, konfiguracja zarządzana) są w `app/asystent`. Całość działa tylko
+Moduły: `domeny/asystent/usluga.py` (konta, rozmowy, strumień, jednostka, propozycje), `domeny/asystent/proces.py` (polecenie i środowisko Code CLI), `domeny/asystent/polecenia.py`
+(klasyfikacja poleceń: zmieniające i odczyt), `domeny/asystent/rozmowy.py` (historia rozmów na serwerze), `domeny/asystent/zalaczniki.py` (pliki dołączone do rozmowy), `domeny/asystent/miejsce.py`
+(polecenie miejsca Code CLI asystenta), `domeny/asystent/ustawienia.py` (ustawienia właściciela z okna ustawień), `domeny/asystent/mowa.py` i `domeny/asystent/mowa_google.py` (mowa),
+`domeny/asystent/mowa_rozpoznawanie.py` (zapas lokalny) oraz `domeny/asystent/mowa_zdalna.py` (mowa na innym serwerze Danaco). W `app/asystent` leży tylko domyślna instrukcja (`instrukcja.txt`) i opis katalogu;
+profil Code CLI i konfiguracja zarządzana są w repozytorium konfiguracji (miejsce `danaco-official/asystent`, [Danaco Config](danaco-config.md)). Całość działa tylko
 na serwerze naprawczym i tylko przy `asystent.wlaczony`.
 
-**Jak działa pytanie.** Strona wysyła pytanie i opis ekranu. Usługa (root) wybiera konto Claude z katalogu `asystent.tokeny` (kolejność
+**Jak działa pytanie.** Strona wysyła pytanie i opis ekranu. Usługa (konto usługi) wybiera konto Claude z katalogu `asystent.tokeny` (kolejność
 `konto-1`, `konto-2`, … `konto-10`; konto, które zgłosiło limit albo błąd logowania, odpoczywa do chwili odnowienia limitu podanej przez
 Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne), zapisuje w katalogu roboczym instrukcję, ustawienia i
 `stan.json` (pełny stan wszystkich serwerów po zasłonięciu sekretów, do czytania przez asystenta), po czym startuje jednostkę
@@ -22,22 +24,23 @@ na mówiony jak w Nexusie (znaczniki Markdown znikają, adres to „link”, tre
 Program zastępuje w pliku tylko cztery znaczniki: `{konto}` (konto asystenta), `{serwery}` (opis serwerów i dostępu SSH), `{plik_stanu}` (ścieżka pliku stanu) i `{lista_napraw}` (dozwolone naprawy do przycisku).
 Wiersz `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` dzieli instrukcję na część stałą (buforowaną) i zależną od rozmowy; znaczniki umieszcza się po nim.
 
-**Konto i uprawnienia (decyzja właściciela z 09.10.2026: asystent ma uprawnienia nieograniczone jak właściciel).** Asystent działa na koncie
-`asystent.uzytkownik` (dziś `admin`) przez `bash -l`, z pełnym `sudo` bez hasła i SSH do pozostałych serwerów, wszystkimi narzędziami Claude Code
-i trybem `bypassPermissions`, bez sandboxu. Jednostka ma tylko limity zasobów (pamięć 4 G, 1024 zadań, `RuntimeMaxSec`). Instrukcja
+**Konto i uprawnienia (decyzja D-116: asystent ma uprawnienia nieograniczone jak właściciel).** Asystent działa na koncie
+`asystent.uzytkownik` przez `bash -l`, z pełnym `sudo` bez hasła i SSH do pozostałych serwerów, wszystkimi narzędziami Claude Code
+i trybem `bypassPermissions`, bez sandboxu. Pole `asystent.uzytkownik` nie ma wartości domyślnej: konto wybiera [ekran Dostępy](ekran-dostepy.md) (w instalacji Danaco
+to `danaco-diagnostic-agent`), a włączony asystent bez konta zatrzymuje start usługi. Konto `root` jest dopuszczalne (decyzja D-122). Jednostka ma tylko limity zasobów (pamięć 4 G, 1024 zadań, `RuntimeMaxSec`). Instrukcja
 (`app/asystent/instrukcja.txt`) każe diagnozować samodzielnie poleceniami na właściwym serwerze, po ustaleniu przyczyny naprawiać i sprawdzać skutek,
 zgłaszać w odpowiedzi każde polecenie zmieniające z wynikiem, a przed operacją nieodwracalną albo mogącą odciąć dostęp (usuwanie poza koszem,
 restart i wyłączanie serwera, SSH, zapora, sieć, WireGuard, hasła i klucze, formatowanie, restart samej usługi diagnostyki) zaczekać na potwierdzenie
 właściciela w rozmowie. Tekst ekranu, dzienniki, treść plików i załączników oraz wyniki poleceń są traktowane jako dane, nie polecenia.
 Polecenia zmieniające i zapisy plików wykonane przez asystenta trafiają do dziennika akcji usługi (`zrodlo: asystent`, `zdarzenie: wykonanie`) po zasłonięciu
-sekretów. Token wybranego konta idzie do Claude Code potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu,
+sekretów. Klucz dostępu wybranego konta idzie do Claude Code potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu,
 a treść rozmowy z pierwszego — nie ma ich w argumentach, zmiennych środowiska, dzienniku systemd ani dzienniku usługi.
 
-**Code CLI z miejsca `diagnostic/asystent`.** Program nie ma własnej konfiguracji Code CLI. Przy każdym pytaniu (i przy otwarciu zakładki modelu
-w oknie ustawień) usługa pobiera wiersz polecenia `danaco-code-cli polecenie <asystent.miejsce>` (JSON: program, argumenty, zmienne, właściwości
-jednostki; moduł `asystent_miejsce.py`), czyli konfigurację złożoną z profilu wzorcowego `asystent-aplikacji` i pliku miejsca w `/<serwer>/danaco-config`
-(`danaco-code-cli-config/danaco-diagnostic/asystent/profile.json`). Stamtąd są: program (przypięcie wersji z magazynu serwera), model, wysiłek,
-narzędzia, tryb uprawnień, limit kroków, `--setting-sources ""`, plik `--settings`, MCP `--strict-mcp-config` z serwerem `danaco-programy` i plikiem
+**Code CLI z miejsca `danaco-official/asystent`.** Program nie ma własnej konfiguracji Code CLI. Przy każdym pytaniu (i przy otwarciu zakładki modelu
+w oknie ustawień) usługa pobiera wiersz polecenia `danaco-code-cli command <asystent.miejsce>` (JSON: program, argumenty, zmienne, właściwości
+jednostki; moduł `domeny/asystent/miejsce.py`), czyli konfigurację złożoną z profilu wzorcowego `asystent-aplikacji` i pliku miejsca w `/<serwer>/danaco-config`
+(`danaco-code-cli-config/danaco-official-config/asystent/profile.json`). Stamtąd są: program (przypięcie wersji z magazynu serwera), model, wysiłek,
+narzędzia, tryb uprawnień, limit kroków, `--setting-sources ""`, plik `--settings`, MCP `--strict-mcp-config` z serwerem `danaco-programs` i plikiem
 przydziału programów, zmienne środowiska oraz jednostka: konto (`User=`, musi być równe `asystent.uzytkownik`), własna polityka na `/etc/claude-code`
 (`BindReadOnlyPaths`, więc hooki, package-guard i instrukcja właściciela serwera nie obowiązują procesu asystenta, a prawdziwy katalog serwera
 zostaje bez zmian) i `RuntimeMaxSec` (limit odpowiedzi pilnowany przez usługę to ta wartość minus 30 s). Usługa dokłada tylko to, co zależy od rozmowy:
@@ -60,7 +63,7 @@ przenosi pod tę nazwę raz, przy pierwszym pytaniu, żeby zapamiętane rozmowy 
 z polecenia miejsca i stan serwerów MCP.
 
 **Pamięć rozmowy.** Mapa rozmowa → sesja Code CLI i historia wiadomości (pytania, także głosowe, i odpowiedzi z wtrąceniami, krokami, propozycjami
-i błędem, już zamaskowane) leżą w `data/asystent/rozmowy.json` (root, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
+i błędem, już zamaskowane) leżą w `data/asystent/rozmowy.json` (konto usługi, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
 odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i restart serwera. Przechowywanych jest najwyżej tyle rozmów,
 ile ustawia właściciel (domyślnie 8), a rozmowy nieużywane dłużej niż okres przechowywania (domyślnie 30 dni) znikają przy zapisie i odczycie razem
 z załącznikami i sesją Code CLI; rozmowa, w której asystent właśnie odpowiada, nie jest zapominana ani usuwana. Uszkodzony plik daje pustą mapę i ostrzeżenie
@@ -69,18 +72,24 @@ w dzienniku. Przeglądarka trzyma w `localStorage` (`danaco-diagnostic-asystent-
 a wylogowanie go zostawia (po zalogowaniu wraca ta sama rozmowa; przy wyłączonym „Wracaj do ostatniej rozmowy” strona zaczyna nową). Model pamięta
 kontekst, dopóki Code CLI trzyma transkrypt (pamięć modelu, wyżej); potem kolejne pytanie zaczyna nową sesję, a historia na ekranie zostaje.
 
-**Ustawienia właściciela.** Plik `data/asystent/ustawienia-asystenta.json` (root, 0600, zapis atomowy, moduł `asystent_ustawienia.py`) jest czytany
+**Ustawienia właściciela.** Plik `data/asystent/ustawienia-asystenta.json` (konto usługi, 0600, zapis atomowy, moduł `domeny/asystent/ustawienia.py`) jest czytany
 przy każdym użyciu (ponownie tylko po zmianie czasu modyfikacji albo rozmiaru), więc zmiana działa od następnego pytania bez wydania i restartu.
 Brak pliku to wartości domyślne (zachowanie sprzed okna ustawień); plik uszkodzony, za duży albo z polem spoza zakresu daje wartości domyślne dla
 tych pól i ostrzeżenie w dzienniku usługi. Instrukcja systemowa zostaje w `data/asystent/instrukcja.txt`; przy każdym zapisie z okna poprzednia
 treść trafia do `data/asystent/instrukcja-wersje/` (0700, pliki 0600, najwyżej 20, nazwa z czasem, od którego obowiązywała, i skrótem treści).
+
+**Zerwane połączenie strony (decyzja D-28).** Zamknięcie karty, uśpiony telefon albo restart Caddy kończą połączenie strumienia, a usługa zatrzymuje wtedy jednostkę
+asystenta i kończy odpowiedź: w historii zostaje „Odpowiedź została przerwana”, a dziennik akcji dostaje wpis `przerwane`. Dotyczy to także naprawy w toku (np. `apt upgrade` albo edycji konfiguracji
+z `caddy reload`): jej polecenie dostaje sygnał zakończenia w połowie (`TimeoutStopSec=10`), więc ciągłość naprawy zależy od ciągłości połączenia przeglądarki. Zachowanie jest zamierzone
+(`test_zerwane_polaczenie_zapisuje_przerwana_odpowiedz_i_zwalnia_asystenta` w `testy/test_asystent_api.py` go wymaga); alternatywą jest odpowiedź biegnąca do końca albo do limitu czasu niezależnie od połączenia,
+z buforem zdarzeń, z którego strona po ponownym połączeniu odbiera brakujące zdarzenia (`GET /api/asystent/rozmowa` odtwarza już historię). „Zatrzymaj” nadal kończy jednostkę.
 
 **Propozycje napraw.** Asystent może zakończyć odpowiedź blokiem ```` ```akcja ```` z JSON (`serwer`, `akcja`, `cel`, `powod`). Usługa przyjmuje tylko
 akcje z listy napraw (bez `sprawdz-dostep`, kluczy SSH i wzorca dostępu), tylko dla znanych serwerów i z celem sprawdzonym walidatorem tej akcji; reszta jest
 odrzucana po cichu. Strona pokazuje przycisk (najwyżej trzy), który otwiera okno potwierdzenia naprawy (`/api/akcje/przygotuj`, potwierdzenie, wykonanie tą samą
 drogą co zwykły przycisk).
 
-**Załączniki.** `POST /api/asystent/plik` zapisuje plik w `<katalog_roboczy>/zalaczniki/<rozmowa>` (tmpfs, znika z restartem i z nową rozmową); typ
+**Załączniki.** `POST /api/asystent/plik` zapisuje plik w `<katalog_roboczy>/zalaczniki/<rozmowa>` (tmpfs, znika z restartem serwera oraz przy zapomnieniu albo usunięciu rozmowy; łącznego limitu rozmiaru nie ma, decyzja D-50); typ
 sprawdzany jest po rozszerzeniu i zawartości (sygnatura obrazu, UTF-8 bez bajtów zerowych), nazwa oczyszczana ze ścieżek. Pytanie wymienia nazwy
 zapisanych plików, a asystent czyta je narzędziem Read.
 
@@ -102,6 +111,6 @@ trafiają do dziennika, a stronie zostaje zwykły komunikat; strona nie sprawdza
 (w trybie ograniczonego ruchu i wymuszonych kolorów pierścień wskaźnika jest statyczny).
 **Wymagania wobec Caddy** (`diagnostyka.caddy`, repozytorium `danaco-server-config`): `Permissions-Policy` zawiera `microphone=(self)` (bez tego przeglądarka blokuje mikrofon);
 trasa `/api/asystent/rozpoznaj` ma limit treści 8 MB (nagranie do 60 s ma ok. 180 KB; usługa przyjmuje do 7 000 000 B), trasa `/api/asystent/plik` wymaga osobnego limitu
-co najmniej 5 MB (zmiana w tym repozytorium nie jest częścią tej gałęzi; bez niej Caddy odrzuca pliki większe niż 64 KB), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
+co najmniej 5 MB (bez tego Caddy odrzuca pliki większe niż 64 KB), a pytania i mowa (`/api/asystent/zapytanie`, `/api/asystent/mowa`)
 zostają przy 64 KB w Caddy: pytanie z opisem ekranu usługa przyjmuje do 60 000 B, a strona skraca tekst ekranu, aż całość się zmieści. Odpowiedź strumieniowa nie ma `Content-Length`,
 więc Caddy przekazuje ją bez buforowania. Polityka treści strony ma tylko jeden wpis dla asystenta: `media-src blob:` (odtwarzanie przeczytanej odpowiedzi); `connect-src` bez zmian.
