@@ -15,6 +15,7 @@ from functools import partial
 from typing import Any, Protocol, runtime_checkable
 
 from ..domeny.alarmy import wyciszenia_akcje
+from ..domeny.aktualizacje import akcje as akcje_aktualizacji
 from ..domeny.aktualizacje import wstrzymanie_pakietow
 from ..domeny.dostepy import akcje as akcje_dostepow
 from ..domeny.konfiguracja_code_cli import akcje as akcje_konfiguracji
@@ -26,7 +27,7 @@ from ..domeny.serwery.polaczenia import Sondy
 from ..domeny.serwery.sasiedzi import Sasiedzi
 from ..domeny.wydania import akcje as akcje_wydan
 from ..domeny.zarzadzanie import (
-    dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, maszyny_akcje, procesy_akcje, sesje_code_cli, witryny_caddy, zapora,
+    dyski_szczegoly, fail2ban, kontenery_akcje, konta_bezpieczenstwo, konta_serwera, maszyny_akcje, procesy_akcje, serwer_akcje, sesje_code_cli, witryny_caddy, zapora,
 )
 from ..domeny.zarzadzanie.dostep import Dostep
 from ..domeny.zlecenia import akcje as akcje_zlecen
@@ -80,7 +81,7 @@ class KontekstAkcji(Kontekst):
 
 # Kolejność modułów wyznacza kolejność nazw w `AKCJE`.
 REJESTR: tuple[ModulAkcji, ...] = (
-    procesy_akcje, maszyny_akcje, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
+    procesy_akcje, maszyny_akcje, serwer_akcje, akcje_aktualizacji, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
     konta_bezpieczenstwo, akcje_konfiguracji, wersje_code_cli, akcje_wydan, akcje_zlecen, akcje_hookow, akcje_kont_modelu, synchronizacja, akcje_dostepow,
 )
 # Akcja, którą wykonuje sama `Akcje` (serwer do serwera po zmianie kosza na sąsiedzie), więc nie ma modułu w rejestrze.

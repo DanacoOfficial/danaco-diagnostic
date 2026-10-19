@@ -6,7 +6,6 @@ sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebi
 """
 
 import json
-import os
 import re
 import sys
 import threading
@@ -16,33 +15,29 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import akcje_zadan, aktualizacje, kontenery, kosz, maszyny, polaczenia, procesy, sesje, system, uslugi, zarzadzanie_uslugami
+from .. import akcje_zadan, kosz, polaczenia, sesje, uslugi, zarzadzanie_uslugami
 from ..dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from ..dziennik import Dziennik
-from ..kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso
+from ..kontekst import BladZrodla, Kontekst, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe
 from ..sasiedzi import Sasiedzi
 from ..zbieracze.maszyny import StartyMaszyn
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
-from ..domeny.zarzadzanie import procesy_akcje
+from ..domeny.zarzadzanie import procesy_akcje, serwer_akcje
 from . import rejestr, zdalnie
 from .rejestr import KontekstAkcji, Wspolpracownicy
 from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, cel_pusty, dane_zadania, do_dziennika, opis_z_pol, zle_zadanie
 
-RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
-    *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "restart-serwera",
+    *zarzadzanie_uslugami.AKCJE_USLUG,
     "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
     "dodaj-klucz-ssh", polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *rejestr.AKCJE,
+    *akcje_zadan.AKCJE_ZADAN, *rejestr.AKCJE,
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
 AKCJE_ODCZYTU = ("sprawdz-dostep", polaczenia.AKCJA_TESTU, *rejestr.AKCJE_ODCZYTU)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", polaczenia.AKCJA_NAPRAWY, *rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO)
-JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
-OPOZNIENIE_RESTARTU_S = 15
-SCIEZKA_ZRZUTU_PAMIECI = "/proc/sys/vm/drop_caches"
+AKCJE_JEDNOCZESNE_POJEDYNCZO = ("przywroc-dostep", "uruchom-ponownie-tunel", polaczenia.AKCJA_NAPRAWY, *rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO)
 ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
@@ -97,8 +92,6 @@ def _cel_polaczenia(cel: Any) -> dict[str, Any]:
 
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
-    "zwolnij-pamiec-podreczna": cel_pusty,
-    "restart-serwera": cel_pusty,
     "sprawdz-dostep": cel_pusty,
     "zapamietaj-wzorzec-dostepu": cel_pusty,
     "przywroc-dostep": cel_pusty,
@@ -109,7 +102,6 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     polaczenia.AKCJA_TESTU: _cel_polaczenia,
     polaczenia.AKCJA_NAPRAWY: _cel_polaczenia,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
-    **dict.fromkeys(RODZAJE_AKTUALIZACJI, cel_pusty),
     **rejestr.WALIDATORY_CELU,
     "odswiez-stan-kosza": cel_pusty,
 }
@@ -118,7 +110,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
 class Akcje:
     def __init__(
         self, ustawienia: Ustawienia, uwierzytelnianie: Uwierzytelnianie, sasiedzi: Sasiedzi,
-        poprzednia: dict[str, Any] | None = None, sciezka_zrzutu_pamieci: str = SCIEZKA_ZRZUTU_PAMIECI,
+        poprzednia: dict[str, Any] | None = None, sciezka_zrzutu_pamieci: str = serwer_akcje.SCIEZKA_ZRZUTU_PAMIECI,
         wykonawca: Callable[[list[str], float], tuple[int, str]] = polecenie_systemowe, dostep: Dostep | None = None,
         korzen: Path = Path("/"),
     ) -> None:
@@ -435,8 +427,6 @@ class Akcje:
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
             **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
-            "zwolnij-pamiec-podreczna": self._przygotuj_pamiec,
-            "restart-serwera": self._przygotuj_restart_serwera,
             "zapamietaj-wzorzec-dostepu": self._przygotuj_wzorzec_dostepu,
             "przywroc-dostep": self._przygotuj_przywrocenie_dostepu,
             "przywroc-klucze-ssh": self._przygotuj_przywrocenie_kluczy,
@@ -445,7 +435,6 @@ class Akcje:
             "dodaj-klucz-ssh": self._przygotuj_dodanie_klucza,
             polaczenia.AKCJA_NAPRAWY: self._przygotuj_naprawe_polaczen,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
-            **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._przygotuj_zarzadzanie, a) for a in rejestr.MODULY},
         }[akcja]
         try:
@@ -458,8 +447,6 @@ class Akcje:
     def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wykonanie = {
             **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
-            "zwolnij-pamiec-podreczna": lambda _: self._zwolnij_pamiec(),
-            "restart-serwera": lambda _: self._restart_serwera(),
             "sprawdz-dostep": lambda _: {"komunikat": "Sprawdzono dostęp.", "szczegoly": self.dostep.sprawdz()},
             "zapamietaj-wzorzec-dostepu": lambda _: self.dostep.zapamietaj(),
             "przywroc-dostep": lambda _: self.dostep.przywroc_wszystko(),
@@ -470,7 +457,6 @@ class Akcje:
             polaczenia.AKCJA_TESTU: lambda cel: {"komunikat": "Sprawdzono połączenia.", "szczegoly": self.polaczenia_lokalnie(cel.get("polaczenie"))},
             polaczenia.AKCJA_NAPRAWY: self._napraw_polaczenia,
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
-            **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
             **{a: partial(self._wykonaj_zarzadzanie, a) for a in rejestr.MODULY},
             "odswiez-stan-kosza": lambda _: self.odswiez_kosz(),
         }[akcja]
@@ -528,51 +514,6 @@ class Akcje:
 
     # --- pamięć podręczna ----------------------------------------------------------------------
 
-    def _przygotuj_pamiec(self, _: dict[str, Any]) -> dict[str, Any]:
-        if self._w_toku["zwolnij-pamiec-podreczna"].locked():
-            raise BladAkcji("cel-niedozwolony", "Zwalnianie pamięci już trwa.")
-        liczniki = system.meminfo(self._kontekst())
-        podreczna = liczniki.get("Buffers", 0) + liczniki.get("Cached", 0) + liczniki.get("SReclaimable", 0)
-        return opis_z_pol(
-            f"Zwolnić pamięć podręczną na serwerze {self.ustawienia.serwer}?",
-            [
-                (
-                    f"Zostanie opróżniona pamięć podręczna plików (teraz {bajty_tekst(podreczna)}). To nie jest pamięć zajęta przez programy — "
-                    "system i tak oddaje ją, gdy jest potrzebna."
-                ),
-                "Zwolnienie niczego nie przyspieszy: przez kilkanaście minut odczyty z dysku będą wolniejsze, bo system odbuduje pamięć podręczną od nowa.",
-            ],
-            "niskie", "nie zatrzymuje żadnych programów ani usług i nie usuwa danych.",
-            "tak", "Pamięć podręczna odbuduje się sama podczas normalnej pracy serwera.",
-            [("Pamięć dostępna", bajty_tekst(liczniki.get("MemAvailable", 0))), ("Pamięć podręczna", bajty_tekst(podreczna)),
-             ("Pamięć zapasowa na dysku (swap) zajęta", bajty_tekst(liczniki.get("SwapTotal", 0) - liczniki.get("SwapFree", 0)))],
-        )
-
-    def _zwolnij_pamiec(self) -> dict[str, Any]:
-        k = self._kontekst()
-        przed = system.meminfo(k)
-        os.sync()
-        try:
-            with open(self.sciezka_zrzutu_pamieci, "w", encoding="ascii") as plik:
-                plik.write("3\n")
-        except OSError as blad:
-            raise BladAkcji("blad-wykonania", "Jądro nie pozwoliło zwolnić pamięci podręcznej.") from blad
-        po = system.meminfo(k)
-
-        def podreczna(m: dict[str, int]) -> int:
-            return m.get("Buffers", 0) + m.get("Cached", 0) + m.get("SReclaimable", 0)
-
-        return {
-            "komunikat": (
-                f"Pamięć podręczna została zwolniona: było {bajty_tekst(podreczna(przed))}, jest {bajty_tekst(podreczna(po))}. "
-                f"Pamięć dostępna: {bajty_tekst(przed.get('MemAvailable', 0))} → {bajty_tekst(po.get('MemAvailable', 0))}."
-            ),
-            "szczegoly": {
-                "dostepne_przed_b": przed.get("MemAvailable"), "dostepne_po_b": po.get("MemAvailable"),
-                "podreczna_przed_b": podreczna(przed), "podreczna_po_b": podreczna(po),
-            },
-        }
-
     # --- maszyny wirtualne ---------------------------------------------------------------------
 
     # --- zadania zaplanowane -------------------------------------------------------------------
@@ -597,136 +538,7 @@ class Akcje:
 
     # --- aktualizacje systemu ------------------------------------------------------------------
 
-    def _mozna_zaczac_aktualizacje(self, k: Kontekst) -> None:
-        try:
-            aktualizacje.sprawdz_czy_mozna_zaczac(k)
-        except BladZrodla as blad:
-            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
-
-    def _przygotuj_aktualizacje(self, rodzaj: str) -> dict[str, Any]:
-        k = self._kontekst()
-        self._mozna_zaczac_aktualizacje(k)
-        serwer = self.ustawienia.serwer
-        if rodzaj == "sprawdz":
-            return opis_z_pol(
-                f"Sprawdzić, czy są nowe aktualizacje na serwerze {serwer}?",
-                [
-                    "Serwer pobierze z internetu aktualną listę pakietów. Niczego nie instaluje i nie zmienia.",
-                    "Sprawdzenie trwa zwykle kilkanaście sekund. Wynik pojawi się w obszarze Aktualizacje.",
-                ],
-                "niskie", "odświeżana jest tylko lista dostępnych pakietów, bez zmian w systemie.",
-                "tak", "Nie ma czego cofać: lista pakietów odświeża się też sama każdej doby.",
-                [("Zadanie", "sprawdzenie listy aktualizacji")],
-            )
-        stan = aktualizacje.zmierz_pakiety(k.wykonawca)
-        liczby = stan["liczby"]
-        bezpieczenstwa = rodzaj == "bezpieczenstwa"
-        czekajace = liczby["bezpieczenstwa"] if bezpieczenstwa else liczby["wszystkie"]
-        if not czekajace:
-            raise BladAkcji(
-                "cel-niedozwolony",
-                "Nie ma teraz poprawek bezpieczeństwa do zainstalowania." if bezpieczenstwa else "Nie ma teraz aktualizacji do zainstalowania.",
-            )
-        nazwy = [p["nazwa"] for p in stan["pakiety"] if not p["wstrzymany"] and (p["bezpieczenstwa"] or not bezpieczenstwa)]
-        ostrzezenia = [
-            "Instalacja działa w tle i trwa zwykle kilka minut. Możesz zamknąć stronę; postęp zobaczysz w obszarze Aktualizacje.",
-            "Podczas instalacji niektóre usługi mogą na chwilę uruchomić się ponownie same. Ta strona nie restartuje usług.",
-            "Po instalacji system może poprosić o ponowne uruchomienie serwera, żeby zacząć używać nowego jądra.",
-        ]
-        if bezpieczenstwa:
-            ostrzezenia.append("Instalator może też usunąć stare, nieużywane jądra, tak jak robi to co noc system.")
-        szczegoly = [
-            ("Do zainstalowania", f"{czekajace} z {liczby['wszystkie']} aktualizacji" if bezpieczenstwa else str(czekajace)),
-            ("Poprawki bezpieczeństwa", str(liczby["bezpieczenstwa"])),
-            ("Pakiety", ", ".join(nazwy[:6]) + (f" i {len(nazwy) - 6} innych" if len(nazwy) > 6 else "")),
-        ]
-        if liczby["wstrzymane"]:
-            szczegoly.append(("Wstrzymane przez Ubuntu", str(liczby["wstrzymane"])))
-        ryzyko, powod = ("niskie", "to te same poprawki, które system instaluje co noc sam.") if bezpieczenstwa else (
-            "srednie", "aktualizacje spoza bezpieczeństwa mogą zmienić działanie programów i usług na serwerze.")
-        return opis_z_pol(
-            f"Zainstalować {'poprawki bezpieczeństwa' if bezpieczenstwa else 'wszystkie aktualizacje'} na serwerze {serwer}?",
-            ostrzezenia, ryzyko, powod, "nie", "Zainstalowanych pakietów nie da się wycofać z tej strony.", szczegoly,
-        )
-
-    def _rozpocznij_aktualizacje(self, rodzaj: str) -> dict[str, Any]:
-        k = self._kontekst()
-        with self._start_aktualizacji:
-            self._mozna_zaczac_aktualizacje(k)
-            try:
-                aktualizacje.uruchom_zadanie(k, rodzaj)
-            except BladZrodla as blad:
-                raise BladAkcji("blad-wykonania", str(blad)) from blad
-        if rodzaj == "sprawdz":
-            komunikat = "Sprawdzanie aktualizacji ruszyło w tle. Wynik pojawi się w obszarze Aktualizacje za kilkanaście sekund."
-        else:
-            komunikat = "Instalacja ruszyła w tle. Postęp zobaczysz w obszarze Aktualizacje."
-        return {"komunikat": komunikat, "szczegoly": {}}
-
     # --- restart serwera -----------------------------------------------------------------------
-
-    def _restart_juz_zaplanowany(self, k: Kontekst) -> bool:
-        kod, tekst = k.uruchom(["systemctl", "is-active", f"{JEDNOSTKA_RESTARTU}.timer"], 5.0)
-        return kod == 0 and tekst.strip() == "active"
-
-    def _odmow_gdy_trwa_instalacja(self, k: Kontekst) -> None:
-        """Restart w trakcie instalacji pakietów zostawiłby system z niedokończoną konfiguracją pakietów."""
-        if aktualizacje.zadanie_trwa(k):
-            raise BladAkcji("cel-niedozwolony", "Trwa instalacja aktualizacji. Poczekaj, aż się skończy, i dopiero wtedy uruchom serwer ponownie.")
-        if aktualizacje.apt_zajety(k)["zajety"]:
-            raise BladAkcji("cel-niedozwolony", f"{aktualizacje.KOMUNIKAT_ZAJETEGO_APT} Ponowne uruchomienie serwera w trakcie instalacji pakietów jest niebezpieczne.")
-
-    def _przygotuj_restart_serwera(self, _: dict[str, Any]) -> dict[str, Any]:
-        k = self._kontekst()
-        if self._restart_juz_zaplanowany(k):
-            raise BladAkcji("cel-niedozwolony", "Ponowne uruchomienie serwera jest już zaplanowane.")
-        self._odmow_gdy_trwa_instalacja(k)
-        sekcja = kontenery.zbierz(k)
-        kontenery_dzialajace = sum(1 for c in sekcja["lista"] if c["stan"] == "dziala") if sekcja.get("dostepne") else 0
-        k.tabela_procesow = procesy.odczytaj_tabele(k, z_pamiecia=False)
-        sesje_claude = sesje.liczba_sesji(k)
-        maszyny_z_sesja = sum(
-            1 for strefa in maszyny.zbierz(k).get("strefy", []) for m in strefa["maszyny"] if m["sesja"] is not None or m["stan"] != "zatrzymana"
-        )
-        serwer = self.ustawienia.serwer
-        czeka = aktualizacje.restart(k)
-        return opis_z_pol(
-            f"Uruchomić ponownie cały serwer {serwer}?",
-            [
-                (
-                    f"Serwer zostanie wyłączony i włączony ponownie {OPOZNIENIE_RESTARTU_S} sekund po potwierdzeniu. Zwykle trwa to kilka minut, "
-                    "a w tym czasie nie będzie dostępny."
-                ),
-                (
-                    f"Zostaną przerwane: kontenery ({kontenery_dzialajace}), maszyny wirtualne z sesją ({maszyny_z_sesja}), "
-                    f"sesje Claude Code ({sesje_claude}), wszystkie usługi i połączenia."
-                ),
-                "Wszystko, co programy trzymały tylko w pamięci, przepadnie.",
-            ],
-            "wysokie", "przerywa pracę wszystkich usług, kontenerów, maszyn wirtualnych i sesji na tym serwerze.",
-            "nie", f"Po potwierdzeniu nie da się już tego zatrzymać z tej strony (odliczanie trwa {OPOZNIENIE_RESTARTU_S} sekund).",
-            [("Kontenery działające", str(kontenery_dzialajace)), ("Maszyny z sesją", str(maszyny_z_sesja)), ("Sesje Claude Code", str(sesje_claude)),
-             ("Restart po aktualizacji", "czeka od " + (czas_lokalny(unix_z_iso(czeka["od"]), "%Y-%m-%d %H:%M") or "nieznanej chwili") if czeka["potrzebny"] else "nie jest potrzebny")],
-        )
-
-    def _restart_serwera(self) -> dict[str, Any]:
-        k = self._kontekst()
-        if self._restart_juz_zaplanowany(k):
-            raise BladAkcji("cel-niedozwolony", "Ponowne uruchomienie serwera jest już zaplanowane.")
-        with self._start_aktualizacji:
-            self._odmow_gdy_trwa_instalacja(k)
-            kod, _ = self._zaplanuj_restart(k)
-        if kod != 0:
-            raise BladAkcji("blad-wykonania", "Nie udało się zaplanować ponownego uruchomienia serwera.")
-        return {
-            "komunikat": f"Serwer {self.ustawienia.serwer} uruchomi się ponownie za {OPOZNIENIE_RESTARTU_S} sekund i przez kilka minut będzie niedostępny.",
-            "szczegoly": {"za_s": OPOZNIENIE_RESTARTU_S},
-        }
-
-    def _zaplanuj_restart(self, k: Kontekst) -> tuple[int, str]:
-        return k.uruchom([
-            "systemd-run", f"--unit={JEDNOSTKA_RESTARTU}", f"--on-active={OPOZNIENIE_RESTARTU_S}", "--collect", "/usr/bin/systemctl", "reboot",
-        ], 10.0)
 
     # --- dostęp: klucze SSH, ustawienia sshd, tunel ----------------------------------------------
 
