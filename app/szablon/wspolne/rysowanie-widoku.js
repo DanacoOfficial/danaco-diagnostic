@@ -100,7 +100,8 @@ export function rysujWidok(o) {
     window.scrollTo(0, opcje.przewinDo || 0);
     if (opcje.fokus) {
       const tytul = id("tytul-widoku");
-      if (tytul) tytul.focus({ preventScroll: true });
+      // Fokus na tytule służy czytnikom ekranu; opis obszaru z dymka nie ma otwierać się sam po przejściu (wisiałby poza znacznikami strony: audyt axe „region”).
+      if (tytul) { tytul.focus({ preventScroll: true }); ukryjDymek(); }
       oglos("Otwarto: " + (w.tytul || w.h1));
     }
   }
