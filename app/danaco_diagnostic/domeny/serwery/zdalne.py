@@ -30,8 +30,8 @@ from ...dziennik import dziennik
 from ...kontekst import SRODOWISKO_POLECEN, BladZrodla
 from ...oczyszczanie import maskuj_tekst
 from ...poza_sandbox import POLECENIE_POZA_SANDBOX
+from ...rdzen.bledy import BladAkcji
 from ...ustawienia import Sasiad, Ustawienia
-from ...uwierzytelnianie import BladAkcji
 from .sasiedzi import ssh_do
 
 NAKLADKA = "/usr/local/sbin/danaco-diagnostic"

@@ -31,9 +31,9 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from ...rdzen.bledy import BladAkcji
 from ...rdzen.kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso, liczba_z_nazwa, polecenie_systemowe
 from ...rdzen.opis_akcji import OpisAkcji
-from ...uwierzytelnianie import BladAkcji
 from ...ustawienia import Ustawienia
 from .dostep_tunel import NAZWA_KOMPUTERA, PORT_SSH_KOMPUTERA, Tunel
 from .sasiedzi import ssh_jako

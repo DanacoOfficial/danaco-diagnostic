@@ -15,9 +15,9 @@ import threading
 import time
 from typing import Any
 
+from ...rdzen.bledy import BladAkcji
 from ...rdzen.kontekst import Kontekst, bajty_tekst, czas_trwania, liczba_z_nazwa
 from ...rdzen.opis_akcji import OpisAkcji
-from ...uwierzytelnianie import BladAkcji
 from ...ustawienia import Ustawienia
 from ...wspolne import krytyczne
 from ...zbieracze import kontenery, porzadek, procesy
