@@ -1,3 +1,4 @@
+import ast
 import importlib
 import json
 import os
@@ -20,7 +21,7 @@ from .podstawa import PrzypadekZKatalogiem, ustawienia_probne, zapisz_klucz
 
 STAN_SASIADA = {"serwer": "danaco-server", "osiagalny": True, "zebrano": "2026-10-04T08:00:00Z"}
 KONTO_TESTU = pwd.getpwuid(os.getuid()).pw_name
-LIMIT_SCIEZKI_GNIAZDA_B = modul.MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B
+LIMIT_SCIEZKI_GNIAZDA_B = modul._MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B
 
 
 def proces(returncode: int = 0, stdout: bytes = b"") -> subprocess.CompletedProcess:
@@ -186,7 +187,7 @@ class TestPrzekazaniaPolecenia(PodstawaSasiadow):
         argv = run.call_args.args[0]
         self.assertEqual(argv[0], "setpriv")
         self.assertNotIn("runuser", argv)
-        self.assertEqual(argv[-1], modul.POLECENIE_AKCJI_SSH)
+        self.assertEqual(argv[-1], modul._POLECENIE_AKCJI_SSH)
         wejscie = json.loads(run.call_args.kwargs["input"].decode("utf-8"))
         self.assertEqual(set(wejscie), {"tresc", "podpis"})
         tresc = json.loads(wejscie["tresc"])
@@ -264,7 +265,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         for cel, wartosc in (
             ("danaco_diagnostic.sasiedzi.subprocess.Popen", FalszywePolaczenie),
             ("danaco_diagnostic.sasiedzi.subprocess.run", mock.Mock(return_value=proces(stdout=json.dumps(STAN_SASIADA).encode("utf-8")))),
-            ("danaco_diagnostic.sasiedzi.MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B", 4096),
+            ("danaco_diagnostic.sasiedzi._MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B", 4096),
             ("pathlib.Path.is_socket", Path.exists),
         ):
             zalozenie = mock.patch(cel, wartosc)
@@ -299,7 +300,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
             self.sasiedzi.wyslij_polecenie("danaco-server", {"akcja": "zwolnij-pamiec-podreczna", "cel": {}, "tryb": "wykonaj"}, 30.0)
         argv = self.run.call_args.args[0]
         self.assertIn("ControlMaster=no", argv)
-        self.assertEqual(argv[-1], modul.POLECENIE_AKCJI_SSH)
+        self.assertEqual(argv[-1], modul._POLECENIE_AKCJI_SSH)
 
     def test_zerwane_polaczenie_jest_zestawiane_od_nowa(self) -> None:
         self.sasiedzi.odswiez(self.sasiad)
@@ -328,7 +329,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         self.assertTrue(self.sasiedzi.stan("danaco-server").osiagalny)
 
     def test_polaczenie_jeszcze_zestawiane_nie_jest_przerywane(self) -> None:
-        with mock.patch.object(modul, "LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 0.2), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
+        with mock.patch.object(modul, "_LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 0.2), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
             self.sasiedzi.odswiez(self.sasiad)
             self.sasiedzi.odswiez(self.sasiad)
         self.assertEqual(len(FalszywePolaczenie.uruchomione), 1)
@@ -340,7 +341,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         """Wątek czekający na gniazdo zestawianego połączenia (do kilku sekund) nie blokuje innych wątków pytających o gniazdo (A01-22)."""
         polaczenie = self.sasiedzi._polaczenia["danaco-server"]
         wyniki: list[Path | None] = []
-        with mock.patch.object(modul, "LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 1.5), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
+        with mock.patch.object(modul, "_LIMIT_ZESTAWIENIA_POLACZENIA_SSH_S", 1.5), mock.patch.object(FalszywePolaczenie, "tworzy_gniazdo", False):
             watek = threading.Thread(target=lambda: wyniki.append(polaczenie.gniazdo_gotowe()), daemon=True)
             watek.start()
             koniec = time.monotonic() + 2.0
@@ -371,7 +372,7 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
             sasiedzi=[{"serwer": "danaco-server", "adresy": ["http://10.77.0.1:8960"], "ssh": "danaco-server", "ssh_konto": KONTO_TESTU}],
         )
         sasiedzi = Sasiedzi(u, Uwierzytelnianie(u), polaczenia_trwale=True)
-        with mock.patch("danaco_diagnostic.sasiedzi.dziennik") as dziennik, mock.patch("danaco_diagnostic.sasiedzi.MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B", LIMIT_SCIEZKI_GNIAZDA_B):
+        with mock.patch("danaco_diagnostic.sasiedzi.dziennik") as dziennik, mock.patch("danaco_diagnostic.sasiedzi._MAKS_DLUGOSC_SCIEZKI_GNIAZDA_B", LIMIT_SCIEZKI_GNIAZDA_B):
             sasiedzi.odswiez(u.sasiedzi[0])
         self.assertEqual(FalszywePolaczenie.uruchomione, [])
         self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
@@ -384,6 +385,40 @@ class TestPolaczeniaTrwalego(PrzypadekZKatalogiem):
         self.assertEqual(FalszywePolaczenie.uruchomione, [])
         self.assertNotIn("ControlMaster=no", self.run.call_args.args[0])
 
+
+
+class TestPublicznychNazw(unittest.TestCase):
+    """Publiczne zostaje tylko to, co importują inne moduły (opis w nagłówku modułu); reszta ma nazwy z podkreśleniem."""
+
+    PUBLICZNE = {"Sasiedzi", "StanSasiada", "ssh_do", "ssh_jako", "jako_konto", "dziala_jako_root", "POLECENIE_STANU_SSH"}
+    # Alias do fali 3: `test_usluga` łata `sasiedzi.PolaczenieSsh.zamknij`.
+    ALIASY = {"PolaczenieSsh"}
+
+    def nazwy_modulu(self) -> set[str]:
+        nazwy: set[str] = set()
+        for wezel in ast.parse(Path(modul.__file__).read_text(encoding="utf-8")).body:
+            if isinstance(wezel, (ast.FunctionDef, ast.ClassDef)):
+                nazwy.add(wezel.name)
+            elif isinstance(wezel, ast.Assign):
+                nazwy.update(c.id for c in wezel.targets if isinstance(c, ast.Name))
+        return {n for n in nazwy if not n.startswith("_")}
+
+    def test_publiczne_sa_tylko_te_z_opisu_modulu(self) -> None:
+        self.assertEqual(self.nazwy_modulu(), self.PUBLICZNE | self.ALIASY)
+        for nazwa in self.PUBLICZNE:
+            with self.subTest(nazwa=nazwa):
+                self.assertIn(f"`{nazwa}`", modul.__doc__)
+
+    def test_alias_polaczenia_to_ta_sama_klasa(self) -> None:
+        self.assertIs(modul.PolaczenieSsh, modul._PolaczenieSsh)
+
+    def test_publiczne_nazwy_maja_importerow_poza_modulem(self) -> None:
+        """`ssh_do` wołają adaptery przez wykonawcę zdalnego, `ssh_jako` połączenia i dodawanie serwerów, `StanSasiada` stan zbiorczy."""
+        from danaco_diagnostic.domeny.serwery import dodawanie_serwerow, polaczenia, zdalne
+        self.assertIs(zdalne.ssh_do, modul.ssh_do)
+        self.assertIs(dodawanie_serwerow.ssh_jako, modul.ssh_jako)
+        self.assertIs(dodawanie_serwerow.POLECENIE_STANU_SSH, modul.POLECENIE_STANU_SSH)
+        self.assertIs(polaczenia.ssh_jako, modul.ssh_jako)
 
 
 class TestPakietuSerwery(unittest.TestCase):
