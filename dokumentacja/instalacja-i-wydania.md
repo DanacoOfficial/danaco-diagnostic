@@ -1,6 +1,6 @@
 # Instalacja i wydania
 Wydanie na produkcję idzie zawsze przez `app/danaco-diagnostic-wydanie wydaj` (konto danaco-official, czyste repozytorium):
-testy → wersja przyrostowa w `/danaco-server/danaco-projects/danaco-diagnostic/releases/<commit>` → staging
+testy → wersja przyrostowa w `/danaco-server/danaco-projects/danaco-diagnostic/releases/<skrót-wersji>` → staging
 (`environments/staging/`: próbna usługa i test od początku do końca, `app/testy/e2e/`; testy i staging idą przez SSH na danaco-nexus, gdzie jest
 Chromium) → instalacja na danaco-server
 i niewyłączonych serwerach → kontrola produkcji → wpis w `releases/rollback/wydania.json`. Kontrola produkcji sprawdza na każdym serwerze, że usługa odpowiada
@@ -22,14 +22,14 @@ Instalator (uruchamiany jako root; z konta `danaco-official` sam wywołuje `sudo
 1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
    (katalogu `dokumentacja/` nie kopiuje, więc na serwerze leży tylko krótki opis z odsyłaczami do repozytorium) do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
-   serwera wraca pod niego, a dawne `/<serwer>/danaco-diagnostic` z etapu E5 przechodzi do katalogu usług) oraz `logs/README.md`
+   serwera wraca pod niego, a katalog wyjścia `/<serwer>/danaco-diagnostic` przechodzi do katalogu usług) oraz `logs/README.md`
    do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
    innym `logs/` obok programu; w ustawieniach pole `katalog_logow`). Działającą instalację z dawnego miejsca (wyjście
    `/<serwer>/danaco-diagnostic`, katalog `dane` zamiast `data`, sekrety w `/etc/danaco/danaco-diagnostic`) najpierw przenosi
    razem z danymi i dziennikiem akcji (usługa stoi na czas przeniesienia i instalacji; przeniesienie nie nadpisuje niczego,
    przerwane kończy się przy kolejnym uruchomieniu, a ta sama opcja `--wyjscie <dawny katalog>` cofa je razem z dziennikiem akcji),
    ustawia właściciela root i prawa 0755/0644,
-   a w `app/WERSJA` zapisuje wdrożoną wersję (skrót commita, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
+   a w `app/WERSJA` zapisuje wdrożoną wersję (skrót zatwierdzenia, z dopiskiem `-zmiany` przy niezatwierdzonych zmianach;
    plik powstaje tylko w katalogu wyjścia, nie ma go w repozytorium);
 2. tworzy `<sekrety>/ustawienia.json` (0600) z wartości startowych serwera (istniejącego nie nadpisuje, dopisuje tylko
    nowe pola, `wyjscie` i `serwer`);
@@ -102,8 +102,8 @@ Szablony z `app/systemd/`, które instalator renderuje na serwerze; polecenie `/
 |---|---|---|
 | zgłoszenie do watchdoga | co 10 s (`PRZERWA_WATCHDOGA_S`), dopóki zbieranie stanu robi postęp (gotowa próbka albo zakończone polecenie) | systemd widzi działającą usługę |
 | brak postępu | 120 s (`MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S`) | usługa przestaje się zgłaszać |
-| `WatchdogSec` | 90 s | po ostatnim zgłoszeniu systemd restartuje usługę |
-| od zawieszenia do restartu | do 120 s + 90 s, czyli około 3,5 minuty | — |
+| `WatchdogSec` | 90 s | po ostatnim zgłoszeniu systemd uruchamia usługę ponownie |
+| od zawieszenia do ponownego uruchomienia | do 120 s + 90 s, czyli około 3,5 minuty | — |
 | `TimeoutStopSec` | 90 s | zatrzymanie odmontowuje punkt kopii (do 30 s) po zakończeniu wątków (do 5 s); krótszy limit zabijałby usługę w trakcie odmontowania |
 
 ## Narzędzia: wydania i instalator

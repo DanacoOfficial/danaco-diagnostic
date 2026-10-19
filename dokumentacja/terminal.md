@@ -22,7 +22,7 @@ polecenie wybranej konsoli z modelu dostępów (domyślnie `/bin/bash -l`) z `Us
 czyta `/etc/profile` i `profile.d` (PATH, `$TMPDIR` konta, `LANG=pl_PL.UTF-8`). Celowo bez `runuser -l`: jego sesja PAM/logind przenosiła powłokę do `session-N.scope`
 poza jednostkę i procesy w tle przeżywały zamknięcie. Zamknięcie: SIGHUP i SIGKILL grupie, SIGKILL reszcie sesji, `systemctl stop` jednostki (cgroup), limity jednostki:
 `MemoryMax=4G`, `TasksMax=1024`, `RuntimeMaxSec` 12 h + 10 min. Start usługi zatrzymuje jednostki terminali swojego portu po awarii poprzedniego uruchomienia.
-Inne serwery Danaco: w jednostce konta terminala startuje `ssh -tt` z plikiem `ssh_config` panelu (to samo konto na celu, klucz `<konto>@<źródło>-<cel>` czytelny tylko dla tego konta,
+Inne serwery Danaco: w jednostce konta terminala startuje `ssh -tt` z plikiem `ssh_config` programu (to samo konto na celu, klucz `<konto>@<źródło>-<cel>` czytelny tylko dla tego konta,
 adres w sieci prywatnej; wybór klucza robi blok `Match localuser`), bez wspólnego połączenia, z `ServerAliveInterval=15`; po zamknięciu zdalny
 sshd wysyła SIGHUP do powłoki i jej zadań (bash przekazuje go dalej; procesy odłączone przez `nohup` lub `disown` przeżywają, jak w każdej sesji SSH).
 
@@ -30,7 +30,7 @@ Wszystkie polecenia samouczka sprawdzono na danaco-nexus i danaco-server (tylko 
 
 ## Limity
 Stałe w `domeny/terminal/terminal.py`: 3 terminale na sesję i 6 ogółem (jeden właściciel, dwa urządzenia); zamknięcie po 60 min bez wpisywania i bez wyjścia programu (długie zadania, np. aktualizacja systemu, nie są zabijane), po 120 s bez
-połączenia strony (uśpiony komputer, restart Caddy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
+połączenia strony (uśpiony komputer, ponowne uruchomienie Caddy), po 12 h od otwarcia oraz po wylogowaniu; zakończony terminal zostaje w pamięci 30 s, żeby strona zdążyła pokazać powód.
 Wpisywanie i zmiana rozmiaru przedłużają sesję logowania jak inne czynności strony, samo czytanie wyjścia nie.
 
 ## Katalog startowy

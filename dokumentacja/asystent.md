@@ -12,7 +12,7 @@ Strona wysyła pytanie i opis ekranu. Usługa (konto usługi) wybiera konto Clau
 Claude Code, a bez niej 30 minut / 6 godzin, i rozmowa przechodzi na następne), zapisuje w katalogu roboczym instrukcję, ustawienia i
 `stan.json` (pełny stan wszystkich serwerów po zasłonięciu sekretów, do czytania przez asystenta), po czym startuje jednostkę
 `danaco-diagnostic-asystent-<port>` (`systemd-run`, jedna naraz na usługę) i przekazuje strumień zdarzeń Claude Code (`stream-json`) stronie jako
-`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje Code CLI leżą w `data/asystent/konfiguracja` i przetrwają restart
+`text/event-stream`. Kolejne pytania rozmowy wznawiają sesję (`--resume`); sesje Code CLI leżą w `data/asystent/konfiguracja` i przetrwają ponowne uruchomienie
 serwera (w `/run/danaco-diagnostic/asystent` jest tylko katalog roboczy pytania; rozdziały [Konto i uprawnienia](#konto-i-uprawnienia) i [Pamięć rozmowy](#pamięć-rozmowy)). Przycisk „Zatrzymaj” zatrzymuje jednostkę; odpowiedź ma też limit czasu
 (`limit_czasu_s`, domyślnie 15 min) i puls co 15 s, żeby Caddy nie zerwał połączenia. Kroki narzędzi (polecenie, odczyt, zapis pliku) idą do
 strony jako zdarzenia `narzedzie` i do głosu jako krótkie komunikaty.
@@ -33,7 +33,7 @@ i trybem `bypassPermissions`, bez sandboxu. Pole `asystent.uzytkownik` nie ma wa
 to `danaco-diagnostic-agent`), a włączony asystent bez konta zatrzymuje start usługi. Konto `root` jest dopuszczalne (decyzja D-122). Jednostka ma tylko limity zasobów (pamięć 4 G, 1024 zadań, `RuntimeMaxSec`). Instrukcja
 (`app/asystent/instrukcja.txt`) każe diagnozować samodzielnie poleceniami na właściwym serwerze, po ustaleniu przyczyny naprawiać i sprawdzać skutek,
 zgłaszać w odpowiedzi każde polecenie zmieniające z wynikiem, a przed operacją nieodwracalną albo mogącą odciąć dostęp (usuwanie poza koszem,
-restart i wyłączanie serwera, SSH, zapora, sieć, WireGuard, hasła i klucze, formatowanie, restart samej usługi diagnostyki) zaczekać na potwierdzenie
+ponowne uruchomienie i wyłączanie serwera, SSH, zapora, sieć, WireGuard, hasła i klucze, formatowanie, ponowne uruchomienie samej usługi diagnostyki) zaczekać na potwierdzenie
 właściciela w rozmowie. Tekst ekranu, dzienniki, treść plików i załączników oraz wyniki poleceń są traktowane jako dane, nie polecenia.
 Polecenia zmieniające i zapisy plików wykonane przez asystenta trafiają do dziennika akcji usługi (`zrodlo: asystent`, `zdarzenie: wykonanie`) po zasłonięciu
 sekretów. Klucz dostępu wybranego konta idzie do Claude Code potokiem (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`) z drugiego wiersza wejścia procesu,
@@ -59,8 +59,8 @@ proces zawsze dostaje plik ustawień miejsca bez zmian (kopia z inną wartości�
 dawny `ustawienia-cli.json` w katalogu roboczym jest usuwany), a czas pamięci egzekwuje usługa: przed pytaniem sesja rozmowy, której transkrypt nie był zmieniany
 dłużej niż ustawiono, jest usuwana, a rozmowa zaczyna nową sesję. Sam Code CLI usuwa transkrypty po `cleanupPeriodDays` miejsca (dziś 30 dni), więc dłuższa
 pamięć z okna ustawień zadziała dopiero po podniesieniu tej wartości w konfiguracji miejsca (okno ostrzega o tym, `model.pamiec_dni`); wznowienie rozmowy
-po usunięciu transkryptu rozpoczyna nową sesję. Serwer MCP z katalogiem programów nazywa się `danaco-programs` (dawna nazwa `danaco-programy` w instrukcji
-zapisanej przez właściciela jest podmieniana przy składaniu instrukcji). Dziennik „asystent: odpowiedź nieudana” podaje kod wyjścia jednostki i zamaskowany
+po usunięciu transkryptu rozpoczyna nową sesję. Serwer MCP z katalogiem programów nazywa się `danaco-programs`; nazwa `danaco-programy` w instrukcji
+zapisanej przez właściciela jest podmieniana przy składaniu instrukcji. Dziennik „asystent: odpowiedź nieudana” podaje kod wyjścia jednostki i zamaskowany
 powód (wynik z błędem, stderr Code CLI i `systemd-run`). Sesje leżą
 w katalogu projektu z miejsca (`CLAUDE_CODE_PROJECT_DIR_NAME`, dziś `diagnostic-asystent`); katalog sprzed miejsca (`projects/asystent`) usługa
 przenosi pod tę nazwę raz, przy pierwszym pytaniu, żeby zapamiętane rozmowy dało się wznowić. Po starcie usługa sprawdza w zdarzeniu `init` model
@@ -69,7 +69,7 @@ z polecenia miejsca i stan serwerów MCP.
 ## Pamięć rozmowy
 Mapa rozmowa → sesja Code CLI i historia wiadomości (pytania, także głosowe, i odpowiedzi z wtrąceniami, krokami, propozycjami
 i błędem, już zamaskowane) leżą w `data/asystent/rozmowy.json` (konto usługi, 0600; zapis atomowy przez plik tymczasowy i zamianę nazwy po każdym pytaniu,
-odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i restart serwera. Przechowywanych jest najwyżej tyle rozmów,
+odpowiedzi i założeniu sesji), więc rozmowa przetrwa przeładowanie strony, wydanie i ponowne uruchomienie serwera. Przechowywanych jest najwyżej tyle rozmów,
 ile ustawia właściciel (domyślnie 8), a rozmowy nieużywane dłużej niż okres przechowywania (domyślnie 30 dni) znikają przy zapisie i odczycie razem
 z załącznikami i sesją Code CLI; rozmowa, w której asystent właśnie odpowiada, nie jest zapominana ani usuwana. Uszkodzony plik daje pustą mapę i ostrzeżenie
 w dzienniku. Przeglądarka trzyma w `localStorage` (`danaco-diagnostic-asystent-rozmowa`) tylko identyfikator ostatniej rozmowy, a treść pobiera
@@ -79,13 +79,13 @@ kontekst, dopóki Code CLI trzyma transkrypt (pamięć modelu, wyżej); potem ko
 
 ## Ustawienia właściciela
 Plik `data/asystent/ustawienia-asystenta.json` (konto usługi, 0600, zapis atomowy, moduł `domeny/asystent/ustawienia.py`) jest czytany
-przy każdym użyciu (ponownie tylko po zmianie czasu modyfikacji albo rozmiaru), więc zmiana działa od następnego pytania bez wydania i restartu.
+przy każdym użyciu (ponownie tylko po zmianie czasu modyfikacji albo rozmiaru), więc zmiana działa od następnego pytania bez wydania i ponownego uruchomienia.
 Brak pliku to wartości domyślne (zachowanie sprzed okna ustawień); plik uszkodzony, za duży albo z polem spoza zakresu daje wartości domyślne dla
 tych pól i ostrzeżenie w dzienniku usługi. Instrukcja systemowa zostaje w `data/asystent/instrukcja.txt`; przy każdym zapisie z okna poprzednia
 treść trafia do `data/asystent/instrukcja-wersje/` (0700, pliki 0600, najwyżej 20, nazwa z czasem, od którego obowiązywała, i skrótem treści).
 
 ## Zerwane połączenie strony (decyzja D-28)
-Zamknięcie karty, uśpiony telefon albo restart Caddy kończą połączenie strumienia, a usługa zatrzymuje wtedy jednostkę
+Zamknięcie karty, uśpiony telefon albo ponowne uruchomienie Caddy kończą połączenie strumienia, a usługa zatrzymuje wtedy jednostkę
 asystenta i kończy odpowiedź: w historii zostaje „Odpowiedź została przerwana”, a dziennik akcji dostaje wpis `przerwane`. Dotyczy to także naprawy w toku (np. `apt upgrade` albo edycji konfiguracji
 z `caddy reload`): jej polecenie dostaje sygnał zakończenia w połowie (`TimeoutStopSec=10`), więc ciągłość naprawy zależy od ciągłości połączenia przeglądarki. Zachowanie jest zamierzone
 (`test_zerwane_polaczenie_zapisuje_przerwana_odpowiedz_i_zwalnia_asystenta` w `testy/test_asystent_api.py` go wymaga); alternatywą jest odpowiedź biegnąca do końca albo do limitu czasu niezależnie od połączenia,
@@ -98,7 +98,7 @@ odrzucana po cichu. Strona pokazuje przycisk (najwyżej trzy), który otwiera ok
 drogą co zwykły przycisk).
 
 ## Załączniki
-`POST /api/asystent/plik` zapisuje plik w `<katalog_roboczy>/zalaczniki/<rozmowa>` (tmpfs, znika z restartem serwera oraz przy zapomnieniu albo usunięciu rozmowy; łącznego limitu rozmiaru nie ma, decyzja D-50); typ
+`POST /api/asystent/plik` zapisuje plik w `<katalog_roboczy>/zalaczniki/<rozmowa>` (tmpfs, znika przy ponownym uruchomieniu serwera oraz przy zapomnieniu albo usunięciu rozmowy; łącznego limitu rozmiaru nie ma, decyzja D-50); typ
 sprawdzany jest po rozszerzeniu i zawartości (sygnatura obrazu, UTF-8 bez bajtów zerowych), nazwa oczyszczana ze ścieżek. Pytanie wymienia nazwy
 zapisanych plików, a asystent czyta je narzędziem Read.
 

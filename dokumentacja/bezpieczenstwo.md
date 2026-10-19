@@ -16,11 +16,11 @@ Zasady, które program stosuje, i znane ryzyka z wariantami naprawy. Hasło, log
 - **Konto `danaco-agent`** ma sudo bez hasła, więc może przeczytać klucz serwerów i wysłać podpisane polecenie do pozostałych serwerów (dziś do danaco-nexus; serwer naprawczy takich poleceń nie przyjmuje)
   z pominięciem hasła. Zamknięcie tej drogi wymaga zawężenia sudo tego konta (decyzja właściciela). Polecenie podpisane niesie nazwę serwera docelowego (`dla`): odbiorca odrzuca polecenie
   dla innego serwera, a polecenie bez tego pola przyjmuje jeszcze przez jedno wydanie, aż wszystkie serwery dostaną nową wersję (decyzja D-15).
-- **Konto próbne panelu** (decyzja D-121): sesja roli „dowody” do dowodów kliknięciem, zrzutów i pomiaru kroków bez logowania właściciela.
+- **Konto próbne programu** (decyzja D-121): sesja roli „dowody” do dowodów kliknięciem, zrzutów i pomiaru kroków bez logowania właściciela.
   Wydaje ją wyłącznie usługa próbna stagingu (`testy/e2e/usluga_probna.py`, plik 0600 `<katalog-roboczy>/konto-probne` konta testu); na usłudze
   z gniazdem Caddy albo adresem publicznym (produkcja) `wydaj_konto_probne` odmawia, a żadna trasa HTTP ani polecenie programu jej nie wywołuje.
   Klucz działa tylko z adresu, dla którego go wydano (127.0.0.1), wygasa bezwzględnie po 24 h albo z końcem usługi próbnej, nie przechodzi przez
-  restart i nie trafia do dziennika. Rola ma tylko trasy z `TRASY_DOWODOW` (strona, stan, odczyty Danaco Config, zleceń, kosztów, wydań
+  ponowne uruchomienie usługi i nie trafia do dziennika. Rola ma tylko trasy z `TRASY_DOWODOW` (strona, stan, odczyty Danaco Config, zleceń, kosztów, wydań
   i odwiedzin, okno potwierdzenia bez wykonania; w [wykazie tras](kontrakt-api.md#wykaz-tras) to kolumna „Konto próbne”); pliki, terminal, asystent, zarządzanie, profil (zapis) i wykonanie akcji dostają 403 `brak-dostepu`.
 - **Kod i ustawienia** leżą w katalogu wyjścia, więc muszą należeć do roota (instalator to ustawia, `sprawdz` kontroluje). Sama usługa działa na koncie usługi z zawężonymi uprawnieniami
   (`AmbientCapabilities`); szablon jednostki i jego zależność od `danaco-config`: [Instalacja i wydania](instalacja-i-wydania.md#jednostki-systemd).

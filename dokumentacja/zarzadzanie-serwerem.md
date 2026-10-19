@@ -55,7 +55,7 @@ serwerze Danaco odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie
 - Przeglądarka `journalctl -o json -r`: jednostka (puste: cały system), przedział (15 minut, godzina, 6 godzin, doba, 7 dni albo dowolny z datą początku i końca),
   poziom (priorytet 0–7: wpisy o wybranej ważności i ważniejsze), szukany tekst (bez rozróżniania wielkości liter, filtrowany w programie po treści już zamaskowanej, a nie przez `journalctl -g`: filtr po surowej treści pozwalałby odgadywać zamaskowane sekrety znak po znaku; przy szukaniu przeglądane jest 5000 najnowszych wpisów przedziału i strona o tym informuje).
 - Strony po 100 wpisów, najwyżej 20. Pierwsza odpowiedź ustala kotwicę czasu (`kotwica`), a kolejne strony ją powtarzają, więc nowe wpisy nie przesuwają stron.
-  Treść wpisów przechodzi przez `oczysc_tekst` (hasła, klucze i tokeny zasłonięte, wiersz najwyżej 700 znaków). Odczyt `dziennik`.
+  Treść wpisów przechodzi przez `oczysc_tekst` (hasła, klucze dostępu i klucze API zasłonięte, wiersz najwyżej 700 znaków). Odczyt `dziennik`.
 - Filtr z adresu: `#/serwer/<serwer>/dzienniki?jednostka=<nazwa>` wpisuje jednostkę w pole i pobiera jej wpisy (także przy kolejnym wejściu z inną
   jednostką); wysłany formularz zapisuje jednostkę w adresie (puste pole usuwa parametr), więc link prowadzi do tego samego widoku. Wpisana, a niewysłana
   jednostka nie jest nadpisywana przy odświeżaniu stanu. Źródło wpisu, które jest usługą z listy, prowadzi do jej strony.
@@ -67,7 +67,7 @@ serwerze Danaco odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie
   kontenera idzie przez okno potwierdzenia z ryzykiem. Kontenery krytyczne (nazwy `*postgres*`, `*mariadb*`, `*mysql*`, `*valkey*`, `*redis*`,
   `*stalwart*`, `*caddy*`, `*clamav*`, wbudowane w `wspolne/krytyczne.py`) mają wszystkie te same przyciski, a okno pokazuje ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku, wysokim ryzykiem; kontener z etykietą
   Compose dostaje ostrzeżenie o projekcie, bo ręczna zmiana jego stanu nie zmienia konfiguracji projektu. Okno
-  potwierdzenia pokazuje obraz, politykę restartu, porty i inne kontenery projektu Compose, które mogą zależeć od wybranego. Przycisk „Zakończ główny proces”
+  potwierdzenia pokazuje obraz, politykę ponownego uruchamiania, porty i inne kontenery projektu Compose, które mogą zależeć od wybranego. Przycisk „Zakończ główny proces”
   na stronie kontenera zastąpiły te działania.
 - Dziennik kontenera na jego stronie: ostatnie 50, 200, 500 albo 1000 wierszy z `GET /containers/<nazwa>/logs` (strumienie stdout i stderr rozdzielone,
   kontenery z TTY obsługiwane), szukanie w ostatnich 3000 wierszach, maskowanie sekretów `oczysc_tekst`. Odczyt `kontener-dziennik`.
@@ -98,7 +98,7 @@ serwerze Danaco odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie
   potwierdzenia zatrzymania. Maszyna cudzej sesji zatrzymuje się od razu, a okno potwierdzenia podaje polecenie, którym jej właściciel pobierze wyniki
   (`danaco-srodowisko <strefa> pobierz <ścieżki> --do <katalog>`).
 - Pobranie: `POST /api/maszyny/wyniki` (`{"serwer","strefa","gniazdo","sciezki"}`, sesja wymagana) prosi brokera o `pobierz` i zapisuje archiwum tar.gz na chwilę w
-  `data/wyniki-maszyn/`; odpowiedź niesie jednorazowy token (120 s, ten sam adres) do `GET /api/maszyny/wyniki/plik?t=…`, po którym plik znika. Do 4 niepobranych archiwów
+  `data/wyniki-maszyn/`; odpowiedź niesie jednorazowy klucz pobrania (120 s, ten sam adres) do `GET /api/maszyny/wyniki/plik?t=…`, po którym plik znika. Do 4 niepobranych archiwów
   naraz, jedno zbieranie naraz; osierocone pliki starsze niż 10 minut usuwa kolejne pobranie. Ścieżki: 1–20, bez ścieżek bezwzględnych (poza Androidem), `..` i znaków
   specjalnych powłoki. Każde pobranie, także odmowa, trafia do dziennika akcji (`pobierz-wyniki-maszyny`).
 
@@ -110,11 +110,11 @@ serwerze Danaco odczyt idzie przez SSH poleceniem `danaco-diagnostic zarzadzanie
 - Ważność certyfikatu bierze się z wyniku sprawdzania stron tego serwera (`strony`), a gdy go nie ma (inny serwer Danaco, host spoza celów) z połączenia TLS z `127.0.0.1:443` z nazwą
   witryny; witryny `http://`, z adresem IP, wildcardem albo nietypowym portem nie mają sprawdzenia. Próg ostrzeżenia to `strony.certyfikat_dni_ostrzezenie`. Stan serwera nie ma
   sekcji witryn i nie ma osobnego alarmu o certyfikatach: alarm zgłasza wyłącznie `strony`, więc jeden certyfikat to jeden alarm.
-- „Przeładuj Caddy”: `caddy validate` na koncie usługi Caddy (to samo sprawdzenie, co przed restartem w obszarze Usługi), dopiero potem `systemctl reload`. Gdy programu nie da się
+- „Przeładuj Caddy”: `caddy validate` na koncie usługi Caddy (to samo sprawdzenie, co przed ponownym uruchomieniem w obszarze Usługi), dopiero potem `systemctl reload`. Gdy programu nie da się
   rozpoznać jako Caddy albo w poleceniu jednostki nie ma pliku ustawień, sprawdzenie nie może się odbyć i przeładowanie jest odrzucone (nie uznaje się go za poprawne).
   Błąd walidacji opisuje `wspolne/caddy_walidacja.py`: plik i wiersz z błędem (z `plik:wiersz` albo `line N` w komunikacie Caddy; względna nazwa głównego pliku zamieniana na pełną
   ścieżkę, `host:port` nie jest miejscem w pliku), opis po polsku znanych komunikatów (brzmienie sprawdzone na Caddy 2.11) i oryginalny komunikat bez dziennika JSON i łańcucha
-  importów. Ten sam opis dostaje odmowa przeładowania i odmowa restartu Caddy w obszarze Usługi.
+  importów. Ten sam opis dostaje odmowa przeładowania i odmowa ponownego uruchomienia Caddy w obszarze Usługi.
 - „Sprawdź ustawienia”: to samo `caddy validate` bez przeładowania (odczyt `caddy-sprawdzenie`, także na innym serwerze Danaco), wynik pod przyciskami: „Poprawne” z plikiem
   ustawień i czasem albo błąd z wierszem, opisem, elementem ścieżki pliku z błędem (podgląd, eksplorator) i komunikatem Caddy.
 - Przejścia przy witrynie (pole odczytu `domeny`: nazwy z adresów bez IP, wildcardów, nazw lokalnych i symboli zastępczych; `adres_strony`: pierwszy taki adres z

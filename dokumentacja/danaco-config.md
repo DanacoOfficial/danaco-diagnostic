@@ -79,12 +79,12 @@ wartości jest sprawdzana wobec katalogu (`domeny/konfiguracja_code_cli/miejsca/
 sekcje tekstu zachowują szkielet (nagłówek i opis pola). Kontrola przed zapisem to `danaco-code-cli render <miejsce> --no-trial` na nakładce
 (`domeny/konfiguracja_code_cli/miejsca/nakladka.py`: kopia układu repozytorium, w której zmienione jest tylko jedno miejsce, i osobny magazyn próbny), więc obowiązują te same
 reguły co przy zastosowaniu, a podgląd pokazuje dokładnie pliki, które powstaną. Zapis (`domeny/konfiguracja_code_cli/miejsca/zapis.py`): propozycja z podglądu (plik w
-`data/danaco-config/propozycje/`, 0600, 30 min, treść nie trafia do tokenów ani dziennika) → akcja z oknem potwierdzenia → blokada (jeden zapis
+`data/danaco-config/propozycje/`, 0600, 30 min, treść nie trafia do dziennika) → akcja z oknem potwierdzenia → blokada (jeden zapis
 naraz), kontrola stanu repozytorium i znacznika wersji miejsca → ponowne złożenie kandydata → zapis plików → zatwierdzenie (autor w stopce
 `Zmienil: wlasciciel|agent`, `Zatwierdzil: wlasciciel`; tożsamość „Danaco Config (właściciel|agent)”) → `danaco-code-cli render <miejsce>` z próbą Code CLI →
 publikacja (wysłanie do GitHuba). Git działa na koncie usługi przez wspólny moduł `wspolne/git_repozytorium.py` (repozytorium otwierane bez dowiązań, odrzucane przy filtrach, sterownikach scalania, programach różnic i programach transportu w `.git/config`, bez haków i monitora systemu plików); polecenia sieciowe dodatkowo zastępują pomocnika poświadczeń i program haseł z repozytorium. Błąd na dowolnym kroku przed zatwierdzeniem nie zostawia śladu; błąd próby Code CLI cofa zmianę zatwierdzeniem odwracającym, a
 `danaco-code-cli` zostawia poprzednią działającą konfigurację złożoną. Historia (`domeny/konfiguracja_code_cli/miejsca/historia.py`): zatwierdzenia dotykające katalogów miejsc
-z autorem (stopka `Zmienil`, a dla zmian spoza panelu `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
+z autorem (stopka `Zmienil`, a dla zmian spoza strony `Co-Authored-By: Claude` = agent, inaczej `poza-panelem`), znacznikami `cofniete` i
 `mozna_cofnac` i `utworzone` (pliki, które zatwierdzenie utworzyło); cofnięcie odwraca zmianę na bieżących plikach (konflikt z późniejszymi zmianami:
 odmowa). Historia i cofnięcie znają też katalog kont `danaco-users-config/<konto>-config`. Zmiana, która utworzyła plik miejsca w nowym układzie (np. pierwszy zapis `polityka.json`), jest cofana usunięciem tego pliku w nowym zatwierdzeniu
 (składanie czyta brakujący plik jako pusty, czyli stan sprzed utworzenia); nie jest cofana zmiana, która utworzyła `profile.json` albo jakikolwiek plik

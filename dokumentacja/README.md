@@ -37,5 +37,5 @@ Tabele tras, kodów błędów, akcji, podpoleceń, pól ustawień, jednostek sys
 | `danaco-code-cli-config/` | materiał historyczny i dane Code CLI: podział pracy na dwa serwery, pakiety, źródła wykazu, raporty audytu z 11.10.2026 (opis w `danaco-code-cli-config/README.md`) | administrator | tak |
 
 ## Sprzątanie
-Nic nie jest czyszczone automatycznie. Dawne raporty budowy, weryfikacji i zrzuty ekranu usunięto z katalogu 07.10.2026 (są w historii gita). Dokument historyczny przenosi się poleceniem `git mv`,
+Nic nie jest czyszczone automatycznie. Raporty budowy i weryfikacji oraz zrzuty ekranu nie są trzymane w katalogu (są w historii gita). Dokument historyczny przenosi się poleceniem `git mv`,
 a nie kasuje; nowy dokument tematyczny dostaje wiersz w tym wykazie i w mapie dokumentów w [README.md](../README.md) w katalogu głównym.

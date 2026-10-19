@@ -199,7 +199,7 @@ def generuj_akcje(kontrakt: dict[str, object], opisy: dict[str, object]) -> list
     wszystkie = listy["AKCJE"]
     wynik = [stopka("akcje.json"), "",
              f"Lista jest zamknięta: strona i polecenia podpisane między serwerami znają tylko te {liczba_slownie(len(wszystkie), ('akcję', 'akcje', 'akcji'))} "
-             f"({len(listy['AKCJE_ODCZYTU'])} odczyty bez tokenu, {len(listy['AKCJE_JEDNOCZESNE_POJEDYNCZO'])} wykonywanych jedna naraz, "
+             f"({len(listy['AKCJE_ODCZYTU'])} odczyty bez klucza akcji, {len(listy['AKCJE_JEDNOCZESNE_POJEDYNCZO'])} wykonywanych jedna naraz, "
              f"{len(listy['TYLKO_LOKALNIE'])} tylko na serwerze strony, {len(listy['Z_SEKRETEM'])} z sekretem, który nie trafia do dziennika). "
              "Akcje „tylko na serwerze strony” sprawdzają hasło właściciela na serwerze, który obsłużył stronę, więc nie przechodzą kanałem podpisanym do innych serwerów."]
     for domena in opisy["domeny_akcji"]:

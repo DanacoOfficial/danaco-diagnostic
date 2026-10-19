@@ -16,7 +16,7 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog z prawa
   „Próby błędnych adresów” oraz „Błędy robotów”. Żądania `/_o…` (pomiar z witryn) nie są odsłonami, ale liczą czas (niżej). Ścieżki zapisują się
   bez zapytania, a `/` i `/index.html` są jedną stroną. Segment ścieżki z UUID, z ciągiem co najmniej 16 znaków szesnastkowych
   (także po przedrostku, np. `nexus-a4452b3a…`), z długim losowym ciągiem base64url (co najmniej 20 znaków z cyframi i wymieszanymi
-  wielkimi i małymi literami), tokenem JWT albo adresem e-mail zapisuje się jako `:id`; zwykłe słowa połączone myślnikami zostają.
+  wielkimi i małymi literami), podpisanym ciągiem JWT albo adresem e-mail zapisuje się jako `:id`; zwykłe słowa połączone myślnikami zostają.
   Z zapytania zostaje tylko informacja o kampanii: `utm_*` albo, gdy ich brak, system reklamowy wskazany przez `gclid`, `gbraid`, `wbraid`
   („Google Ads”), `fbclid` („Facebook”) lub `msclkid` („Microsoft Ads”); wartości identyfikatorów nie są zapisywane. Odsyłacz
   `android-app://com.google.android.googlequicksearchbox` to wyszukiwarka Google.
@@ -34,12 +34,12 @@ Dane trafiają do `data/odwiedziny/odwiedziny.sqlite` (tryb WAL, katalog z prawa
   (2) skaner — po ścieżce (`/.env`, `/.aws/…`, `/wp-login.php`…) niezależnie od statusu, bo aplikacja z odpowiedzią zastępczą oddaje 200; (3) robot z User-Agent (sam `Mozilla/5.0` to „inny robot”), a robot
   wyszukiwarki jest potwierdzany odwrotnym DNS (`niepotwierdzony` = podszywka); (3a) **zachowanie automatu** — adres, z którego w ciągu godziny
   przyszło więcej niż 6 różnych nagłówków przeglądarki (20 w sieciach komórkowych), albo wizyta z co najmniej 150 odsłonami lub z 40 i więcej
-  odsłonami w tempie ponad 10 na minutę; (4) **centrum danych** po numerze ASN (`domeny/odwiedziny/sieci_centrow_danych.py`) — z mocnym dowodem przeglądarki ma rodzaj „automat z chmury z przeglądarką”
-  (dawniej „możliwy człowiek przez VPN”; zasada niewliczania do ludzi bez zmian); (5) rozstrzyga **dowód przeglądarki**. *Mocny* (kolumna `zasoby`): pobranie pliku CSS, JS, obrazu, fontu albo manifestu,
+  odsłonami w tempie ponad 10 na minutę; (4) **centrum danych** po numerze ASN (`domeny/odwiedziny/sieci_centrow_danych.py`) — z mocnym dowodem przeglądarki ma rodzaj „automat z chmury z przeglądarką” i nie jest
+  wliczany do ludzi; (5) rozstrzyga **dowód przeglądarki**. *Mocny* (kolumna `zasoby`): pobranie pliku CSS, JS, obrazu, fontu albo manifestu,
   odpowiedź 304 na taki plik albo pomiar `/_o` z czasem większym od zera. *Słaby* (kolumna `nawigacja`): sam nagłówek `Sec-Fetch-Dest: document` z `Sec-Fetch-Mode: navigate` albo odpowiedź 304 na dokument;
   wpisują go także narzędzia pobierające strony. Ludzie to wizyty z mocnym dowodem, których nie wyłączyła żadna wcześniejsza reguła. **Wizyty niepewne** (rodzaj `niepewny`, powód w nazwie): (a) *zagraniczne wejście bezpośrednie*
   — kraj inny niż Polska, bez odsyłacza i kampanii, pierwszy język przeglądarki inny niż polski, bez pomiaru i bez powrotu (ta sama przeglądarka — adres i User-Agent — z drugą wizytą); także przy mocnym dowodzie;
-  (b) *tylko nagłówek nawigacji* — słaby dowód bez mocnego; (c) *wiele odsłon bez dowodu przeglądarki* — więcej niż trzy odsłony bez żadnego dowodu. **Dowód pośredni** zastępuje mocny tam, gdzie pliki strony nie trafiają do dziennika (wpis `zmiany_zrodla` z `bez_zasobow`, dziś Cloudflare przed e-kancelaria.app od 2026-10-07): kliknięcie reklamy Google (`gclid`, `gbraid`, `wbraid`) z polskiej sieci niebędącej centrum danych i z polskim językiem. Wizyta z najwyżej trzema odsłonami bez żadnego dowodu to
+  (b) *tylko nagłówek nawigacji* — słaby dowód bez mocnego; (c) *wiele odsłon bez dowodu przeglądarki* — więcej niż trzy odsłony bez żadnego dowodu. **Dowód pośredni** zastępuje mocny tam, gdzie pliki strony nie trafiają do dziennika (wpis `zmiany_zrodla` z `bez_zasobow`, dziś Cloudflare przed e-kancelaria.app): kliknięcie reklamy Google (`gclid`, `gbraid`, `wbraid`) z polskiej sieci niebędącej centrum danych i z polskim językiem. Wizyta z najwyżej trzema odsłonami bez żadnego dowodu to
   **prawdopodobny automat**. Niepewni mają osobną liczbę obok odwiedzin (kafel „Niepewni”, zestawienie „Wizyty niepewne”, filtr „Niepewni” na liście wizyt) i nie są w żadnej sumie ludzi ani robotów.
   Wejścia bez odsyłacza spoza Polski i Unii, po których gość nie wrócił, a które mają polski język albo pomiar, trafiają do zestawienia „Ruch do sprawdzenia” (ludzie, bez wykluczania).
 - **Źródła**: identyfikatory kliknięcia (`gclid`, `gbraid`, `wbraid`, `fbclid`, `msclkid`) mają pierwszeństwo przed `utm_*`; `utm_source` z płatnym `utm_medium` (cpc, ppc, paid…) o wartości google, facebook albo bing

@@ -2,7 +2,7 @@
   "opis": "Opisy do tabel generowanych z plików kontraktu (`app/testy/kontraktowe/kontrakt/*.json`): kontrakt zna nazwy i cechy techniczne, a tu są zdania dla czytelnika. Test `test_tabele_kontraktu` wymaga opisu każdej grupy tras, akcji i opcji narzędzi z kontraktu oraz zabrania opisów bez pozycji w kontrakcie.",
   "grupy_tras": {
     "strona": {"tytul": "Strona i pliki aplikacji", "opis": "Strona główna, skrypty edytora i terminala z licencjami, manifest aplikacji, service worker i ikony; odpowiedzi dla przeglądarki, nie dla programów."},
-    "/api/akcje": {"tytul": "Naprawy", "opis": "Przygotowanie naprawy z zamkniętej listy (opis skutków i jednorazowy token), jej wykonanie z hasłem oraz dziennik napraw."},
+    "/api/akcje": {"tytul": "Naprawy", "opis": "Przygotowanie naprawy z zamkniętej listy (opis skutków i jednorazowy klucz akcji), jej wykonanie z hasłem oraz dziennik napraw."},
     "/api/asystent": {"tytul": "Asystent AI", "opis": "Pytania i odpowiedzi strumieniem, rozmowy i załączniki, rozpoznawanie i synteza mowy, ustawienia i instrukcja asystenta oraz jego diagnoza."},
     "/api/costs": {"tytul": "Koszty i limity", "opis": "Zużycie i koszty sesji oraz agentów, limity i konta w rozliczeniu; odczyty dla ekranu Koszty (nazwy tras są angielskie, bo to kontrakt zewnętrzny)."},
     "/api/danaco-config": {"tytul": "Danaco Config", "opis": "Zaplecze zakładki Danaco Config: raport miejsc Code CLI, edytory zasobów, hooki, historia zmian, podgląd i zapis konfiguracji."},

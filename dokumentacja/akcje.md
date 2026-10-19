@@ -7,7 +7,7 @@ Akcje to zamknięta lista napraw i zmian, które strona i polecenia podpisane mi
 
 *Tabela jest generowana z `app/testy/kontraktowe/kontrakt/akcje.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
 
-Lista jest zamknięta: strona i polecenia podpisane między serwerami znają tylko te 85 akcji (4 odczyty bez tokenu, 7 wykonywanych jedna naraz, 6 tylko na serwerze strony, 3 z sekretem, który nie trafia do dziennika). Akcje „tylko na serwerze strony” sprawdzają hasło właściciela na serwerze, który obsłużył stronę, więc nie przechodzą kanałem podpisanym do innych serwerów.
+Lista jest zamknięta: strona i polecenia podpisane między serwerami znają tylko te 85 akcji (4 odczyty bez klucza akcji, 7 wykonywanych jedna naraz, 6 tylko na serwerze strony, 3 z sekretem, który nie trafia do dziennika). Akcje „tylko na serwerze strony” sprawdzają hasło właściciela na serwerze, który obsłużył stronę, więc nie przechodzą kanałem podpisanym do innych serwerów.
 
 ### Zarządzanie serwerem (`zarzadzanie`)
 
@@ -148,8 +148,8 @@ Lista jest zamknięta: strona i polecenia podpisane między serwerami znają tyl
 
 ## Przepływ wykonania akcji
 
-Dwa kroki: `przygotuj` (walidacja i opis z żywych danych, jednorazowy token 120 s związany z serwerem, akcją, celem i adresem; najwyżej
-20 aktywnych) → `wykonaj` (token zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie hasła, ponowna
+Dwa kroki: `przygotuj` (walidacja i opis z żywych danych, jednorazowy klucz akcji (pole `token`) ważny 120 s i związany z serwerem, akcją, celem i adresem; najwyżej
+20 aktywnych) → `wykonaj` (klucz zużywa się przy pierwszej próbie niezależnie od wyniku; sprawdzenie hasła, ponowna
 walidacja celu) → wpis w dzienniku (`akcja=… serwer=… cel=… zrodlo=… wynik=… zdarzenie=…`; błędne hasło `LOG_WARNING`,
 wykonanie `LOG_NOTICE`). Zdarzenia: `przygotuj`, `wykonanie` i `polecenie-podpisane` (polecenie między serwerami). Odmowy
 zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=odmowa:<kod>`; pola akcji i celu tylko wtedy, gdy
@@ -165,11 +165,11 @@ zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=o
 | `wlacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `disabled`; `static`, `indirect`, `generated`, `transient`, `alias`, `linked`, zamaskowane → odmowa z powodem technicznym | `systemctl enable` (nie uruchamia usługi); sprawdzenie stanu pliku po zmianie |
 | `wylacz-usluge-przy-starcie` | `{"jednostka"}` | plik jednostki w stanie `enabled` albo `enabled-runtime`; usługa krytyczna: ostrzeżenie z opisem skutku | `systemctl disable` (`--runtime` dla `enabled-runtime`; nie zatrzymuje usługi); sprawdzenie stanu pliku po zmianie |
 | `zakoncz-pozostalosci` | `{"grupa"}` albo `{"wszystkie": true}` | jak w „Opis usług i porządek procesów”: tylko grupy-pozostałości i procesy, które wolno zakończyć; jedna naraz | `SIGTERM` wszystkim naraz, po 10 s `SIGKILL`, przez `pidfd`, tylko część wspólna z podglądem |
-| `porzadek-procesow` | `{}` | tylko odczyt, bez tokenu; polecenie podpisane do innego serwera Danaco | grupy procesów z powiązaniem z sesjami (jak `POST /api/procesy/porzadek`) |
+| `porzadek-procesow` | `{}` | tylko odczyt, bez klucza akcji; polecenie podpisane do innego serwera Danaco | grupy procesów z powiązaniem z sesjami (jak `POST /api/procesy/porzadek`) |
 | `zwolnij-pamiec-podreczna` | `{}` | jedna naraz | `sync`, `3` do `/proc/sys/vm/drop_caches`; wynik: pamięć przed i po |
 | `zatrzymaj-maszyne` | `{"strefa", "gniazdo"}` | tylko serwer z maszynami; strefa i gniazdo istnieją; gniazdo ma sesję (broker kończy tylko sesje — maszynę działającą bez sesji wyłącza restart usługi `danaco-srodowiska`) | broker stref: koniec sesji z wymuszeniem; odpowiedź bez zakończonej sesji jest błędem |
-| `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | timer istnieje, ma załadowaną usługę, usługa nie trwa teraz; zadanie groźne (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`: uruchomi ponownie albo wyłączy serwer) dostaje ostrzeżenie z opisem skutku i ryzyko wysokie, bez odmowy | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |
-| `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | timer ma plik jednostki w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie zadania krytycznego: ostrzeżenie z opisem skutku, bez odmowy; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza sandboxem usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
+| `uruchom-zadanie-teraz` | `{"jednostka"}` (nazwa `*.timer`) | jednostka `*.timer` istnieje, ma załadowaną usługę, usługa nie trwa teraz; zadanie groźne (`danaco-diagnostic-restart*`, `*reboot*`, `*poweroff*`, `*shutdown*`: uruchomi ponownie albo wyłączy serwer) dostaje ostrzeżenie z opisem skutku i ryzyko wysokie, bez odmowy | `systemctl start --no-block <usługa>` (albo `restart` dla `active (exited)`), do 6 s czekania na wynik; błąd krótkiego zadania wraca jako odmowa z przyczyną |
+| `wlacz-zadanie`, `wylacz-zadanie` | `{"jednostka"}` | jednostka `*.timer` ma plik w stanie `enabled`/`disabled` (nie tymczasowy, nie wbudowany); wyłączenie zadania krytycznego: ostrzeżenie z opisem skutku, bez odmowy; nie wykonuje, gdy stan już jest taki | `systemd-run … systemctl enable|disable --now <timer>` poza sandboxem usługi (zapis w `/etc/systemd`), potem sprawdzenie stanu |
 | `utworz-konto` | `{"konto", "powloka"}` | nazwa wolna (konto, grupa i katalog domowy), bez prefiksów `danaco-` i `nexus-`, powłoka z `/etc/shells` | `useradd --create-home --home-dir <katalog domów>/<konto> --user-group --shell` poza sandboxem, sprawdzenie w `/etc/passwd`; odmowa, gdy w katalogu domów (`HOME` z `/etc/default/useradd`, domyślnie `/home`) jest już wpis o tej nazwie |
 | `zablokuj-konto`, `odblokuj-konto` | `{"konto"}` | konto istnieje; konto krytyczne (root, danaco-official, danaco-agent, każde konto z UID 0, konta usług, konto łączące serwery) ma w oknie ostrzeżenie z opisem skutku, bez odmowy; stan jeszcze się nie zgadza | `chage --expiredate 0` albo `-1` poza sandboxem, sprawdzenie daty wygaśnięcia w `/etc/shadow` |
 | `dodaj-konto-do-grupy`, `usun-konto-z-grupy` | `{"konto", "grupa"}` | konto istnieje (krytyczne: ostrzeżenie w oknie), grupa istnieje (grupy z wpisem w sudoers, np. `sudo`, `admin`, `wheel`, i konto krytyczne: ostrzeżenie o skutku, bez odmowy); dodanie: konto nie jest jeszcze członkiem i to nie jego grupa główna; usunięcie: konto jest członkiem dodatkowym; pozostałe grupy wrażliwe: wysokie ryzyko | `gpasswd --add` albo `--delete` poza sandboxem, sprawdzenie w `/etc/group` |
@@ -180,7 +180,7 @@ zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=o
 | `uruchom-maszyne` | `{"strefa"}` | tylko serwer z maszynami; strefa istnieje, ma wolne gniazdo i nie działa w niej maszyna uruchomiona z tej strony; jeden start naraz na strefę | broker stref: `start` (tryb `praca`, czekanie na gniazdo do 2 s) w wątku w tle; odpowiedź od razu, wynik w dzienniku akcji (`wykonanie` z błędem albo `maszyna-gotowa`) |
 | `uruchom-kontener`, `zatrzymaj-kontener`, `restartuj-kontener` | `{"kontener"}` | nazwa `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}`; kontener istnieje; uruchomienie: nie działa; zatrzymanie i restart: działa; kontener krytyczny (bazy danych, poczta, serwer HTTPS) ma ostrzeżenie z opisem skutku, wysokie ryzyko i restart bez wpisywania nazwy; ryzyko wysokie także, gdy działają inne kontenery tego samego projektu Compose; kontener z etykietą Compose dostaje ostrzeżenie o projekcie | Docker przez gniazdo: `POST /containers/<nazwa>/start`, `stop?t=10`, `restart?t=10`, do 20 s czekania na stan (przy restarcie na nowy czas startu) |
 | `przeladuj-caddy` | `{}` | usługa `danaco-caddy.service` albo `caddy.service` działa i ma plik ustawień w poleceniu; `caddy validate --config` na koncie usługi Caddy (nie roota) kończy się powodzeniem, przed opisem i jeszcze raz przed wykonaniem | `systemctl reload`, sprawdzenie, że usługa nadal jest aktywna |
-| `restart-serwera` | `{}` | brak zaplanowanego restartu; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
+| `restart-serwera` | `{}` | brak zaplanowanego ponownego uruchomienia serwera; nie trwa instalacja aktualizacji ani inny program nie trzyma blokady apt | `systemd-run --unit=danaco-diagnostic-restart --on-active=15 systemctl reboot` |
 | `sprawdz-aktualizacje` | `{}` | nie trwa instalacja, apt nie jest zajęty | zadanie `danaco-diagnostic-aktualizacja`: `apt-get -q update` |
 | `aktualizuj-bezpieczenstwa` | `{}` | jak wyżej; są poprawki bezpieczeństwa do zainstalowania | to samo zadanie: `unattended-upgrade -v` |
 | `aktualizuj-wszystkie` | `{}` | jak wyżej; są aktualizacje do zainstalowania | to samo zadanie: `apt-get -y -q --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade` |
@@ -195,18 +195,18 @@ zapisuje się także wtedy, gdy żądanie odpada przed walidacją celu (`wynik=o
 
 ### Hasło
 
-Funkcje `wczytaj()` i `zgodne(haslo, zapis)` modułu `haslo.py` ładowanego przy każdym sprawdzeniu (zmiany działają bez restartu;
+Funkcje `wczytaj()` i `zgodne(haslo, zapis)` modułu `haslo.py` ładowanego przy każdym sprawdzeniu (zmiany działają bez ponownego uruchomienia usługi;
 plik nie jest zmieniany). Limit (decyzja D-109): 5 błędnych haseł z rzędu, z dowolnych adresów (sprawdzenia idą po
 kolei, po błędzie 2 s zwłoki), blokuje logowanie hasłem i `wykonaj` z hasłem — 423 `haslo-zablokowane` — aż hasło się zmieni
 (stroną, linkiem z e-maila albo `/haslo-ustaw`; zmianę wykrywa odcisk zapisu hasła). Poprawne hasło zeruje licznik. Kolejki logowań wstępnych i resetów hasła są osobne (po 10, najstarsze wypierane), e-mail o resecie idzie najwyżej raz na 10 minut na jeden adres, a poczta, pochodzenie i odstęp są sprawdzane przed zużyciem limitu resetu (decyzja D-17). Licznik,
-blokada i skrót biletu są w `<sekrety>/blokada-hasla.json` (0600), więc restart ich nie zeruje. Przy blokadzie
+blokada i skrót biletu są w `<sekrety>/blokada-hasla.json` (0600), więc ponowne uruchomienie usługi ich nie zeruje. Przy blokadzie
 właściciel dostaje e-mail z adresami prób i linkiem `<adres_publiczny>/?reset=<bilet>` (jednorazowy, 24 h). Hasła nie widać
 w dzienniku, plikach ani poleceniach do innego serwera Danaco.
 
 ### Logowanie
 
 Dwa kroki. `POST /api/sesja/zaloguj {"haslo"}` (limity prób jak wyżej) zwraca `{"krok": "drugi",
-"logowanie", "klucz_dostepu", "kod_email", "email"}` — token logowania wstępnego (5 min, związany z adresem), opcje
+"logowanie", "klucz_dostepu", "kod_email", "email"}` — klucz logowania wstępnego (5 min, związany z adresem), opcje
 WebAuthn (tylko gdy żądanie przyszło z `adres_publiczny` i profil ma urządzenia), czy działa kod e-mailem i
 zamaskowany adres. Drugi krok: `POST /api/sesja/klucz {"logowanie", "odpowiedz"}` (WebAuthn: ES256/RS256, atestacja
 `none`, wymagana weryfikacja użytkownika, kontrola pochodzenia, rpId i licznika) albo `POST /api/sesja/kod/wyslij
@@ -257,7 +257,7 @@ Dawny nasłuch `port_caddy` (127.0.0.1:9182) jest wycofany: ustawienia przyjmuj�
 (bez niego dodawanie i usuwanie serwerów ze strony jest wyłączone, kod `dodawanie-wylaczone`; `StrictHostKeyChecking=accept-new`, sudo bez hasła, systemd, Python 3.10+), instalację
 `danaco-diagnostic-zainstaluj --tylko-zdalnie --zdalnie <nazwa>=<konto>@<adres>` (ustawienia startowe
 `ustawienia-nowy-serwer.json`, interfejs publiczny z trasy domyślnej), pierwszy odczyt stanu przez SSH i dopisanie sąsiada
-do żywego `ustawienia.json` oraz do działającej usługi (bez restartu). Postęp: `GET /api/serwery/dodawanie`
+do żywego `ustawienia.json` oraz do działającej usługi (bez ponownego uruchomienia). Postęp: `GET /api/serwery/dodawanie`
 (`etap`: `dostep`, `instalacja`, `polaczenie`, `gotowe`; `wynik`: `trwa`, `ok`, `blad`; przy braku dostępu SSH
 `klucz_publiczny` konta SSH tego serwera do dopisania w `authorized_keys` konta na nowym serwerze). `POST /api/serwery/usun {"nazwa", "tylko_lista"}` odinstalowuje
 program z serwera przez SSH (`danaco-diagnostic-zainstaluj --odinstaluj --z-katalogiem`: usługa, pliki systemowe, klucz,
@@ -296,7 +296,7 @@ usługi.
 
 (widoki `#/serwer/<serwer>/pliki/<ścieżka>` i `#/serwer/<serwer>/edycja/<ścieżka>`, przycisk
 „Pliki” na stronie serwera; wymaga sesji, także od narzędzi lokalnych): `POST /api/pliki/lista|tekst|zapisz|katalog|nazwa|usun
-{"serwer","sciezka",…}`, `POST /api/pliki/pobierz` → jednorazowy token (60 s, ten sam adres) → `GET /api/pliki/plik?t=…`
+{"serwer","sciezka",…}`, `POST /api/pliki/pobierz` → jednorazowy klucz pobrania (60 s, ten sam adres) → `GET /api/pliki/plik?t=…`
 (strumień z `Content-Disposition`), `POST /api/pliki/wyslij?serwer=&katalog=&nazwa=&nadpisz=0|1` (surowa treść, do 4 GB).
 Operacje wykonuje `danaco-diagnostic pliki <operacja> -` (parametry JSON w pierwszym wierszu standardowego wejścia, nie w argumentach) (moduł `domeny/pliki/eksplorator.py`) jako root: na serwerze naprawczym
 przez `systemd-run --pipe` (poza sandboxem usługi), na pozostałych przez SSH i `sudo -n`. Edycja: pliki UTF-8 do 2 MiB,
@@ -366,7 +366,7 @@ idzie pod odpowiadającą ścieżkę na dysku, a nie pod pusty katalog `/danaco-
 wpisami są wykrywane.
 Gdy na miejscu coś już jest, strona pyta: „Przywróć pod nową nazwą” (`nazwa (przywrócone RRRR-MM-DD gg-mm).rozszerzenie`),
 „Zamień — obecny trafi do kosza” (tylko gdy nakładka rm naprawdę przeniesie obecny plik do kosza) albo
-„Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia przyciskiem. „Opróżnij cały kosz” otwiera panel z ostrzeżeniem (liczba wpisów, także ukrytych przez filtry,
+„Anuluj”. „Usuń z kosza na stałe” wymaga osobnego potwierdzenia przyciskiem. „Opróżnij cały kosz” otwiera okno z ostrzeżeniem (liczba wpisów, także ukrytych przez filtry,
 i brak cofnięcia) oraz przyciskami „Opróżnij kosz na stałe” i „Anuluj”; słowa ani niczego innego nie trzeba przepisywać, a `POST /api/kosz/oproznij {"serwer"}` niczego takiego nie sprawdza.
 API: `POST /api/kosz/lista|rozmiar|przywroc|usun {"serwer",…}` (`przywroc`: `wpisy`, `konflikt` = `zapytaj`|`nowa-nazwa`|`zamien`;
 odpowiedź ma wynik osobno dla każdego wpisu: `przywrocono`, `konflikt`, `zniknal`, `blad`, `usunieto`); każda paczka to jeden wpis
@@ -424,8 +424,8 @@ klientów), grupy od GID 1000, grupy `danaco-…` oraz grupy poniżej 1000, do k
 pracy mają GID poniżej 1000), bez grup uprzywilejowanych i technicznych (`sudo`, `docker`, `adm`, `disk`, `kvm`, `systemd-journal`…).
 Odczyt podaje też listy `konta_pozostale` i `grupy_pozostale` (pozostałe istniejące konta i grupy): można je przypisać, a podgląd ostrzega o skutku. Nazwa, której nie ma w systemie, daje `konto-nieznane`.
 - Podgląd jest warunkiem każdej zmiany, także bez rekurencji: `podglad` zwraca `bylo` i `bedzie` celu, przy rekurencji `wpisy`,
-`do_zmiany` i `pominiete`, oraz jednorazowy `token_podgladu` (ważny 5 minut, `wazny_s`). Usługa wiąże token (HMAC kluczem losowanym przy
-starcie) z serwerem, ścieżką, i-węzłem celu, parametrami zmiany i liczbą wpisów; `ustaw` wymaga pola `token_podgladu`, zużywa token przy
+`do_zmiany` i `pominiete`, oraz jednorazowy klucz podglądu `token_podgladu` (ważny 5 minut, `wazny_s`). Usługa wiąże klucz (HMAC kluczem losowanym przy
+starcie) z serwerem, ścieżką, i-węzłem celu, parametrami zmiany i liczbą wpisów; `ustaw` wymaga pola `token_podgladu`, zużywa klucz przy
 pierwszej próbie, a zmiana któregokolwiek parametru, serwera albo wygaśnięcie to odmowa `podglad-niewazny`. Usługa przekazuje na serwer
 docelowy `oczekiwany_ino`/`oczekiwany_dev` (podmiana wpisu po podglądzie to `zmiana-w-trakcie`) i `podglad_wpisow` (zmiana, gdy drzewo
 urosło o ponad 25% i 50 wpisów: `zmiana-drzewa`). Strona pokazuje „było → będzie” i przy rekurencji „Zmienisz N wpisów”; podgląd
@@ -560,7 +560,7 @@ Backup od ponad 36 h; nieudana ostatnia próba daje ostrzeżenie z opisem błęd
   bezczynności, przy zatrzymaniu usługi) zamyka też sesję montowania zapisaną w rejestrze; po przerwanym montowaniu sprzątanie zamyka
   tylko sesję montowania, której nie było przed nim.
 - Montowanie wymaga na serwerze biblioteki FUSE zgodnej z agentem: Veeam 13.1.1.4 oczekuje libfuse3 3.16, a Ubuntu 26.04 ma 3.18.2.
-  Od 09.10 obie maszyny mają libfuse 3.16.2 w `/opt/veeam/transport/libfuse3.so` (zwykły plik; dowiązania poza `/opt/veeam` agent
+  Obie maszyny mają libfuse 3.16.2 (decyzja D-115) w `/opt/veeam/transport/libfuse3.so` (zwykły plik; dowiązania poza `/opt/veeam` agent
   odrzuca). Bez niej agent zgłasza „FUSE version mismatch: got 318, expected 316”, a strona pokazuje to jako „serwer ma bibliotekę FUSE
   w wersji 3.18, a agent oczekuje 3.16”. Aktualizacja agenta Veeam może zmienić oczekiwaną wersję.
 
@@ -594,7 +594,7 @@ i danaco-server):
   z serwera naprawczego (dziś danaco-server); danaco-nexus tylko odczytuje własny stan i niczego nie wysyła.
 - Historia: `data/strony-historia.json` (liczniki godzinowe, przerwy z czasem trwania, szereg czasów odpowiedzi do wykresu).
   Zapis atomowy co 10 min (`INTERWAL_ZAPISU_S`), od razu po zmianie stanu celu (otwarcie i zamknięcie przerwy) oraz przy
-  zatrzymaniu usługi, więc restart nie gubi przerw.
+  zatrzymaniu usługi, więc ponowne uruchomienie usługi nie gubi przerw.
 - Stan: sekcja `strony` w `/api/stan` jest zwięzła (cele i bieżący stan wyników z dostępnością); szereg czasów odpowiedzi i przerwy
   niesie osobna trasa `/api/strony/szczegoly`, bo wykres i lista przerw zwiększały odpowiedź `/api/stan` o połowę.
 
@@ -610,7 +610,7 @@ jednym przyciskiem. Stan: klucze `authorized_keys` kont root, danaco-official i 
 wzorzec” (plik `<sekrety>/wzorzec-dostepu.json`, root 0600, osobny na każdym serwerze; tylko klucze publiczne i
 ustawienia; podgląd skutków przed zapisem). `POST /api/dostep/sprawdz {"serwer"}` pokazuje różnice (tylko odczyt, bez wpisu w
 dzienniku napraw); akcje `zapamietaj-wzorzec-dostepu`, `przywroc-dostep`, `przywroc-klucze-ssh`, `uruchom-ponownie-tunel` i
-`usun-obcy-klucz` idą zwykłym trybem napraw (token, opis skutków, dziennik). Akcja `dodaj-klucz-ssh` dopisuje wklejony klucz publiczny na koniec pliku
+`usun-obcy-klucz` idą zwykłym trybem napraw (klucz akcji, opis skutków, dziennik). Akcja `dodaj-klucz-ssh` dopisuje wklejony klucz publiczny na koniec pliku
 `authorized_keys` konta root, danaco-official albo danaco-agent: jeden wiersz (do 4096 znaków, bez znaków sterujących), rozbiór własny i `ssh-keygen -l -f` na tej samej treści (odcisk musi być zgodny), odmowa dla
 klucza już obecnego; zapis atomowy z zachowaniem właściciela i praw, po zapisie sprawdzenie, że klucz jest w pliku (inaczej plik wraca do poprzedniej treści); wysokie ryzyko w oknie potwierdzenia.
 Klucz jest poza wzorcem, więc „Sprawdź dostęp” pokazuje go jako obcy do czasu zapamiętania wzorca. Stan niesie ścieżki (`plik`, `katalog_ssh` kont i `sshd.katalog`), z których strona robi elementy
@@ -626,7 +626,7 @@ Jednostka ma dodatkowo `ReadWritePaths=-/etc/ssh/sshd_config.d`.
 
 ### Zadania zaplanowane
 
-(obszar `#/serwer/<serwer>/zadania`, moduły `zbieracze/zadania.py`, `wspolne/harmonogram.py`, `domeny/zarzadzanie/zadania_szczegoly.py`, `domeny/zarzadzanie/zadania_akcje.py`): każda próbka czyta `systemctl show` timerów (załadowanych i zainstalowanych, także wyłączonych, bo po `disable` znikają z pamięci systemd) i ich usług oraz `list-timers`. Harmonogram z `OnCalendar` i `On…USec` jest opisany po polsku („codziennie o 21:45 UTC (23:45 w Polsce)”, „co 10 minut”, „w pierwszą niedzielę miesiąca”); wyrażenia spoza obsługi wracają jako „według harmonogramu: …”. Zadania Danaco są na stronie od razu, systemowe zwinięte. Historia przebiegów i dziennik ostatniego przebiegu idą z `journalctl` na żądanie (wpisy menedżera systemd po `MESSAGE_ID`, `INVOCATION_ID`, `UNIT_RESULT`), z maskowaniem sekretów. Zadania krytyczne (wyłączenie ma w oknie opis skutku, bez blokady): kosz (bez niego dysk zapełnia się usuniętymi plikami), kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i monitory Danaco, sama diagnostyka — wyłączenie któregokolwiek po cichu pogarsza bezpieczeństwo lub grozi utratą danych, a właściciel nie przywróci go sam.
+(obszar `#/serwer/<serwer>/zadania`, moduły `zbieracze/zadania.py`, `wspolne/harmonogram.py`, `domeny/zarzadzanie/zadania_szczegoly.py`, `domeny/zarzadzanie/zadania_akcje.py`): każda próbka czyta `systemctl show` jednostek `*.timer` (załadowanych i zainstalowanych, także wyłączonych, bo po `disable` znikają z pamięci systemd) i ich usług oraz `list-timers`. Harmonogram z `OnCalendar` i `On…USec` jest opisany po polsku („codziennie o 21:45 UTC (23:45 w Polsce)”, „co 10 minut”, „w pierwszą niedzielę miesiąca”); wyrażenia spoza obsługi wracają jako „według harmonogramu: …”. Zadania Danaco są na stronie od razu, systemowe zwinięte. Historia przebiegów i dziennik ostatniego przebiegu idą z `journalctl` na żądanie (wpisy menedżera systemd po `MESSAGE_ID`, `INVOCATION_ID`, `UNIT_RESULT`), z maskowaniem sekretów. Zadania krytyczne (wyłączenie ma w oknie opis skutku, bez blokady): kosz (bez niego dysk zapełnia się usuniętymi plikami), kopie zapasowe, certyfikaty, rotacja dzienników, aktualizacje i sprzątanie systemu, kontrole i monitory Danaco, sama diagnostyka — wyłączenie któregokolwiek po cichu pogarsza bezpieczeństwo lub grozi utratą danych, a właściciel nie przywróci go sam.
 
 ## Aktualizacje systemu
 
@@ -640,7 +640,7 @@ aktualizacji. Źródła danych:
   `APT::Get::Always-Include-Phased-Updates=true` daje wersje pakietów wstrzymanych (`etapowe`); pakiety zatrzymane z powodu zależności
   (sekcja „kept back”) mają `zaleznosci` i nie mają wersji. Poprawka jest „bezpieczeństwa”, gdy jej wersja jest w archiwum `*-security`
   (także ESM). Odczyt co 30 min i od razu po zmianie `/var/lib/dpkg/status` albo `update-success-stamp`;
-- restart: plik `/var/run/reboot-required` (data pliku = od kiedy) i `.pkgs` (powody);
+- ponowne uruchomienie serwera: plik `/var/run/reboot-required` (data pliku = od kiedy) i `.pkgs` (powody);
 - zajęty apt: `/proc/locks` porównany z plikami blokad dpkg i apt, bez zakładania własnej blokady (która mogłaby przerwać instalację);
 - automatyczne aktualizacje: `/var/log/unattended-upgrades/unattended-upgrades.log` — przebieg zaczyna wiersz „Initial blacklist”, wynik
   wynika z poziomu `ERROR` i wierszy „Packages that will be upgraded” oraz „No packages found that can be upgraded unattended”, bo te
@@ -650,7 +650,7 @@ aktualizacji. Źródła danych:
   bezpieczeństwa (`<sekrety>/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
 
 Instalacja to osobne zadanie systemd `danaco-diagnostic-aktualizacja` (`systemd-run --collect`, polecenie `danaco-diagnostic aktualizuj
-<sprawdz|bezpieczenstwa|wszystkie>`), więc nie przerywa jej ani restart usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
+<sprawdz|bezpieczenstwa|wszystkie>`), więc nie przerywa jej ani ponowne uruchomienie usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
 (`DEBIAN_FRONTEND=noninteractive`, zachowanie bieżących plików konfiguracyjnych), z `NEEDRESTART_MODE=l`: instalator tylko wypisuje usługi do
 ponownego uruchomienia i nie restartuje ich w ciągu dnia (pakiety, których skrypty instalacyjne same restartują swoje usługi, robią to nadal).
 Dziennik i wynik (`aktualizacja.log`, `aktualizacja.json`) leżą w `katalog_stanu`; po restarcie serwera znikają razem z `/run`.
@@ -671,14 +671,14 @@ błędem z przyczyną „Package-guard serwera nie pozwolił zainstalować nowyc
 (`domeny/alarmy/powiadomienia.py`, tylko serwer naprawczy): alarm krytyczny albo
 brak łączności z serwerem po 3 min trwania daje e-mail do właściciela i push na jego urządzenia, przypomnienie co 24 h. Każdy
 kanał ma własny stan wysyłek (`powiadomienia-alarmow.json` dla poczty, `powiadomienia-alarmow-push.json` dla push, oba w
-`<sekrety>/`), więc restart usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
+`<sekrety>/`), więc ponowne uruchomienie usługi nie powtarza powiadomień, a awaria jednego kanału nie wstrzymuje
 drugiego. Trwające wyciszenia alarmów są zapisane w `powiadomienia-alarmow-wyciszone.json` (też w `<sekrety>/`), żeby alarm, który zniknął
 w czasie wyciszenia, nie dał po restarcie usługi wiadomości „Wróciło do normy”. Nowy rodzaj alarmu krytycznego dodaje się tylko w `_aktualne`; trafia wtedy do obu kanałów.
 
 ### Powiadomienia push
 
 (`domeny/wlasciciel/powiadomienia_push.py`): Web Push z biblioteką `cryptography` i biblioteką standardową — szyfrowanie
-treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, token ES256 ważny
+treści `aes128gcm` (RFC 8291, wektor testowy z dodatku A RFC jest w testach), podpis VAPID (RFC 8292, JWT ES256 ważny
 12 h), żądanie HTTPS z serwera naprawczego do usługi push przeglądarki (Google FCM, Apple, Mozilla, Microsoft; inne adresy są
 odrzucane, połączenie tylko z publicznym adresem IP, bez przekierowań i proxy). Odpowiedź 404 albo 410 oznacza wygasłą subskrypcję i usuwa urządzenie z profilu. Treści push nie ma w
 dzienniku; w dzienniku akcji są wpisy `powiadomienia-push` (dodano, usunięto, próba).

@@ -103,7 +103,7 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
 | `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń ([opis](terminal.md)); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (temat Serwery, w kolumnie wyboru serwera pod „Przeglądem serwera”, dla serwera wybranego w panelu; temat wynika z tego, że terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
-| `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
+| `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<jednostka>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty (przejścia: wszystkie wizyty z tego adresu IP z 90 dni, odwiedziny witryny, witryna i każda odwiedzona strona w nowej karcie; ścieżka zamaskowana przy zbieraniu zostaje tekstem), wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
 | `#/zlecenia` | [Centrum zleceń](#centrum-zleceń): zespoły agentów w tle, agenci, decyzje, nowe zlecenie |
@@ -122,7 +122,7 @@ fokus (brakujący wpis daje komunikat), `?katalog=<ścieżka>` w `#/serwer/<serw
 nowy parametr to wpis w `PARAMETRY_ADRESU` z rodzajem wartości. Wartości: ścieżka bezwzględna do 4096 znaków, nazwa pliku bez ukośnika, „.” i „..” do 255 znaków, nazwa jednostki ze
 znaków dozwolonych w systemd; żadna nie może mieć znaków sterujących. Filtry odwiedzin zostają przy własnym rozbiorze (`?okres=` itd.).
 
-**Element ścieżki.** Każda ścieżka pliku albo katalogu na stronie (katalog roboczy procesu i usługi, plik jednostki usługi, pliki timera i
+**Element ścieżki.** Każda ścieżka pliku albo katalogu na stronie (katalog roboczy procesu i usługi, plik jednostki usługi, pliki jednostki `*.timer` i
 usługi zadania, punkty montowania i zmierzone katalogi w Dyskach, plik konfiguracji i katalog plików w Witrynach Caddy, katalog domowy w
 Kontach, katalog strefy w Maszynach) jest pokazywana w całości i ma działania: „Otwórz w eksploratorze” (katalog; dla pliku jego katalog z
 zaznaczonym plikiem), „Podgląd” (plik, istniejący podgląd i edytor), „Otwórz w terminalu” (katalog) i „Kopiuj ścieżkę”. Ścieżka drugiego
@@ -155,14 +155,14 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Uruchom (usługa) | uruchamia zatrzymaną usługę; przy błędzie startu pokazuje ostatnie wpisy dziennika | niskie | tak: „Zatrzymaj” |
 | Włącz / Wyłącz przy starcie (usługa) | zmienia, czy usługa wstaje razem z serwerem; nie zmienia tego, co działa teraz | niskie; średnie przy wyłączaniu działającej usługi | tak: drugi z tych przycisków |
 | Uruchom teraz (zadanie) | uruchamia zadanie zaplanowane od razu przez systemd; krótkie kończy się w oknie, dłuższe zostaje w tle, a wynik widać na stronie zadania | niskie, średnie dla kopii zapasowych i czyszczenia kosza | nie da się zatrzymać z tej strony; harmonogram się nie zmienia |
-| Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` timera; wyłączenie zadania krytycznego (kopie, certyfikaty, kosz, monitory) ma w oknie opis skutku, bez blokady | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
+| Włącz zadanie, Wyłącz zadanie | `enable --now` albo `disable --now` jednostki `*.timer`; wyłączenie zadania krytycznego (kopie, certyfikaty, kosz, monitory) ma w oknie opis skutku, bez blokady | niskie (włączenie), średnie (wyłączenie) | tak: tym samym przyciskiem |
 | Zakończ pozostałość (grupa) / Zakończ wszystkie pozostałości (obszar Procesy) | pokazuje listę procesów (PID, nazwa, pamięć), prosi o potwierdzenie w oknie, potem prosi o zamknięcie, po 10 s wymusza; tylko dla grup oznaczonych jako pozostałość | niskie (grupa po zakończonej sesji), średnie dla grupy z połączenia SSH | nie; zakończonych procesów nie da się wznowić |
 | Zakończ sesję (obszar Sesje Claude, strona sesji) | `zakoncz-sesje-claude`: prośba o zakończenie procesu Claude, po 10 s siłą; sesja w użyciu (aktywna, także koordynatora w projekcie diagnostyki) ma w oknie wysokie ryzyko i ostrzeżenie o przerwanej pracy; sesja koordynatora i proces usługi tej strony też da się zakończyć (okno opisuje skutek) | średnie, wysokie dla sesji w użyciu | częściowo: rozmowa zostaje na dysku (`claude --resume`) |
 | Usuń sesję (obszar Sesje Claude, strona sesji) | `usun-sesje-claude`: katalog sesji, transkrypt i jego katalog (`~/.claude/projects/<projekt>/<id>[.jsonl]`) do kosza nakładką `rm` przez funkcję usuwania eksploratora (ochrona po obiekcie); odmowa, gdy działa proces sesji, sesja zapisała coś w ostatnich 2 min, ścieżka leży poza katalogami sesji i konfiguracji Claude albo nie trafiłaby do kosza | niskie | tak: z kosza przed jego czyszczeniem |
 | Usuń katalog do kosza (obszar Dyski, wynik pomiaru) | `usun-katalog`: zmierzony katalog razem z zawartością do kosza nakładką `rm` przez funkcję usuwania eksploratora (ochrona po obiekcie); katalog krytyczny dla serwera ma w oknie opis skutku, bez odmowy; odmowa dla punktów montowania (także wiązanych) i katalogów z montowaniem w środku, dowiązań, plików i katalogów, które nie trafiłyby do kosza | wysokie | tak, do czasu czyszczenia kosza (miejsce na dysku zwalnia się dopiero po jego opróżnieniu) |
 | Zwolnij pamięć podręczną | zapisuje dane na dysk i opróżnia pamięć podręczną plików | niskie | nie ma czego cofać; przez kilka minut wolniejsze odczyty |
 | Zatrzymaj maszynę | wymusza koniec sesji maszyny wirtualnej | niskie dla zawieszonej, średnie dla działającej | nie; zawartość maszyny znika |
-| Uruchom serwer ponownie | restart całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie |
+| Uruchom serwer ponownie | ponowne uruchomienie całego serwera po 15 s; odmowa, gdy trwa instalacja aktualizacji albo inny program trzyma blokadę apt | wysokie | nie |
 | Zainstaluj poprawki bezpieczeństwa (obszar Aktualizacje) | `unattended-upgrade` w tle, tylko archiwa `*-security` | niskie | nie; paczek nie wycofuje się z tej strony |
 | Zainstaluj wszystkie (obszar Aktualizacje) | `apt-get --with-new-pkgs upgrade` w tle, bez usuwania pakietów | średnie | nie |
 | Sprawdź teraz (obszar Aktualizacje) | `apt-get update` w tle, potem nowa lista | niskie | nie ma czego cofać |
@@ -171,7 +171,7 @@ i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi
 | Dodaj do grupy, Usuń z grupy | `gpasswd`; konto krytyczne (właściciela, usługi, systemowe) i grupy wrażliwe (także z wpisem w sudoers) mają w oknie opis skutku | niskie albo wysokie (grupy `sudo`, `docker`, `adm` i podobne), usunięcie średnie | tak: drugi z tych przycisków |
 | Dodaj regułę (obszar Zapora) | `ufw allow in …` z portem, protokołem, źródłem, interfejsem i komentarzem | średnie, wysokie przy regule bez źródła i interfejsu (także ze źródłem obejmującym cały internet) | tak: usunięcie reguły |
 | Usuń regułę (obszar Zapora) | `ufw --force delete` dla wiersza IPv4 i IPv6 reguły; reguły obejmujące port SSH albo diagnostyki, reguły bez portu i reguły na łączach WireGuard i sieci prywatnej są krytyczne: okno opisuje skutek usunięcia, ale ich nie blokuje | średnie, wysokie dla portów 80 i 443 | tak: dodanie reguły z tymi samymi parametrami |
-| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i restarcie, wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest krytyczny (baza, poczta, serwer HTTPS: okno opisuje skutek, bez blokady) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; restart wraca sam |
+| Uruchom, Zatrzymaj, Uruchom ponownie (obszar Kontenery) | polecenie do Dockera (`start`, `stop` z 10 s na zamknięcie, `restart`) i sprawdzenie stanu po zmianie | niskie przy uruchomieniu, średnie przy zatrzymaniu i ponownym uruchomieniu, wysokie, gdy w tym samym projekcie działają inne kontenery albo kontener jest krytyczny (baza, poczta, serwer HTTPS: okno opisuje skutek, bez blokady) | tak: zatrzymanie i uruchomienie cofają się wzajemnie; ponowne uruchomienie wraca samo |
 | Przeładuj Caddy (obszar Witryny) | `caddy validate` na koncie usługi Caddy, potem `systemctl reload`; przy błędzie w plikach niczego nie przeładowuje | niskie | częściowo: poprzednich ustawień nie przywraca żaden przycisk |
 
 Żadnego procesu nie blokuje lista chronionych: właściciel może zakończyć każdy proces na każdym serwerze. Procesy krytyczne
@@ -207,7 +207,7 @@ pokazują), wynik (Wykonano, Wykonano częściowo, Odmowa, Błąd), cel i źród
 Pełny obraz sesji wszystkich serwerów w jednej tabeli (`domeny/zarzadzanie/sesje_code_cli.py`, odczyt `sesje-claude` na każdym serwerze, na pozostałych przez SSH).
 Procesy Claude wszystkich kont pochodzą ze stanu serwera (`sesje.claude[]`, z rodzajem: aplikacja Claude i terminal właściciela, podagent,
 asystent diagnostyki, Code CLI aplikacji z miejscem projektu — rozpoznawany po programie `code-cli/bin/claude-*` — i inne). Sesje zapisane
-to katalogi sesji (dawny wspólny `<sesje>/<konto>/<data>-<id>/` i układ W3 `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
+to katalogi sesji (układ wspólny `<sesje>/<konto>/<data>-<id>/` i układ domowy `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
 kont z `passwd`, konfiguracja asystenta, profile z `konfiguracje_claude` i `CLAUDE_CONFIG_DIR` działających procesów (czytane przez usługę).
 Sesja zapisana i jej proces (ten sam identyfikator) to jeden wiersz: tytuł (tytuł nadany w aplikacji, nazwa, cel z README, pierwsze pytanie),
 cel, katalog projektu, stan (aktywna, bezczynna, zapisana), rodzaj, konto, serwer, ostatnia aktywność, rozmiar na dysku (twarde dowiązania
@@ -284,16 +284,16 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
   Na danaco-server działa to samo, bo każdy serwer zbiera własny stan, a akcje idą istniejącą drogą podpisanych poleceń.
 - Karta usługi ma „Dziennik usługi”: odczyt `dziennik` z filtrem jednostki (100 najnowszych wpisów, przedział godzina, doba albo 7 dni, poziom),
   pobierany przy wejściu na kartę i przyciskiem „Odśwież dziennik”, wpisy od najnowszego z oznaczeniem „[błąd]”/„[uwaga]”, maskowanie sekretów
-  jak w Dziennikach; link „Pełny dziennik…” otwiera zakładkę Dzienniki z `?jednostka=`. Wyzwalacz-timer, który jest na liście zadań, prowadzi do
-  strony zadania, a karta zadania prowadzi do usługi uruchamianej przez timer (gdy jest na liście usług) i do jej dziennika w Dziennikach.
+  jak w Dziennikach; link „Pełny dziennik…” otwiera zakładkę Dzienniki z `?jednostka=`. Wyzwalacz będący zadaniem zaplanowanym z listy zadań, prowadzi do
+  strony zadania, a karta zadania prowadzi do usługi uruchamianej przez harmonogram (gdy jest na liście usług) i do jej dziennika w Dziennikach.
 - Bez ochrony i bez list chronionych (decyzja D-117): każdą usługę można uruchomić, zatrzymać, wyłączyć i uruchomić ponownie,
   a każdy jej proces zakończyć. Usługi krytyczne dla serwera (`danaco_diagnostic/krytyczne.py`: SSH, systemd-* i dbus, sieć, Docker, user@*,
   Caddy, usługa diagnostyki, bazy danych, cron, unbound, zapora, fail2ban, konsola awaryjna, Veeam, `danaco-srodowiska`) dostają w oknie
   ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku (np. zatrzymanie SSH odcina dostęp przez SSH, a zatrzymanie diagnostyki tę stronę), wysokie
   ryzyko i bez wpisywania słów, tylko przyciski czynności i „Anuluj”. Zostają blokady techniczne: statyczne, pośrednie, wygenerowane, przejściowe
   i zamaskowane jednostki nie mają przycisku włączania/wyłączania, szablon bez instancji i usługa niewczytana nie mają czego uruchomić (powód w oknie i na stronie).
-  Błąd w pliku ustawień Caddy przed restartem jest ostrzeżeniem w oknie, nie odmową (przycisk „Przeładuj Caddy” nadal sprawdza `caddy validate` i przy błędzie niczego
-  nie przeładowuje). Restart i zatrzymanie Caddy i diagnostyki idą przez `systemd-run` za 2 s, bo zerwałyby odpowiedź strony. Wireguard tunelu `danaco-vrack`
+  Błąd w pliku ustawień Caddy przed ponownym uruchomieniem jest ostrzeżeniem w oknie, nie odmową (przycisk „Przeładuj Caddy” nadal sprawdza `caddy validate` i przy błędzie niczego
+  nie przeładowuje). Ponowne uruchomienie i zatrzymanie Caddy i diagnostyki idą przez `systemd-run` za 2 s, bo zerwałyby odpowiedź strony. Wireguard tunelu `danaco-vrack`
   obsługuje `systemd-networkd` (osobnej jednostki nie ma).
 - Zakończenie procesu (`zakoncz-proces`) nie sprawdza żadnych list: proces z grupy usługi dostaje sygnał (SIGTERM, po 10 s SIGKILL), a usługa nie jest zatrzymywana
   (zatrzymuje ją osobny przycisk „Zatrzymaj”). Odmowa tylko z powodów technicznych (wątek jądra, zombie).
@@ -310,14 +310,14 @@ warunki stopu, role, przebieg na żywo), **Agenci** (wszyscy agenci w tle trzech
 Ekran `#/wydania` wydaje program ze strony w pięciu krokach: **Kontrola**, **Przygotowanie** (walidator interfejsu, testy, wersja, staging), **Podgląd** (zatwierdzenia od produkcji, różnice, ryzyko, zrzuty ekranu, wynik staging),
 **Wydanie** (z postępem zadania czytanym z jego pliku) i **Po wydaniu** (kontrola produkcji i pamięci usług, powrót automatyczny przy błędzie). „Cofnij” przywraca poprzednią wersję jednym przyciskiem, historia wydań ma „Cofnij tu”,
 a „Wyślij main” wysyła zatwierdzenia do GitHuba osobno i tylko po potwierdzeniu. Wydania działają tylko na danaco-server (tam leży projekt); na danaco-nexus ekran jest informacją.
-- Akcje: `release-prepare`, `release-run`, `release-rollback`, `push-main` ([lista](akcje.md#wydania-wydania)); każda uruchamia narzędzie wydań w osobnej jednostce systemd, więc restart usługi nie przerywa wydania. Trasy: `GET /api/releases/{state,preview,screenshot,progress}` i `POST /api/releases/check`.
+- Akcje: `release-prepare`, `release-run`, `release-rollback`, `push-main` ([lista](akcje.md#wydania-wydania)); każda uruchamia narzędzie wydań w osobnej jednostce systemd, więc ponowne uruchomienie usługi nie przerywa wydania. Trasy: `GET /api/releases/{state,preview,screenshot,progress}` i `POST /api/releases/check`.
 - Kroki i polecenia narzędzia: [Instalacja i wydania](instalacja-i-wydania.md#narzędzia-wydania-i-instalator). Moduły: `domeny/wydania/`.
 
 ## Koszty i limity
 Ekran `#/koszty` (karty `#/koszty/konta`, `#/koszty/zuzycie`, `#/koszty/limity`) pokazuje zużycie kont modelu liczone z zapisów rozmów Code CLI (bez powtórzeń): pięć kart kont (okna 5 godzin i 7 dni, odnowienia, alarm ostatniego konta),
 zużycie według sesji, dni, agentów w tle, modeli, kont systemowych i projektów (doby w czasie UTC, kwoty ze stawką szacunkową oznaczone — decyzja D-27) oraz limity pracy agentów: zużycie wobec limitu, alarmy od 80 % i od 100 %, sprawy o przekroczonym limicie
 i formularz zbudowany ze schematu limitów, z podglądem „było → będzie” i zapisem przez okno potwierdzenia (rodzaj `limits` w akcji `zapisz-zasob-konfiguracji`).
-- Strona niczego nie egzekwuje: po przekroczeniu limitu program hooków zatrzymuje pracę agenta i zgłasza sprawę. Agregację uruchamia timer `danaco-diagnostic-costs.timer` co 5 minut (`danaco-diagnostic koszty`); alarmy trafiają do `data/kontrole/koszty.json`.
+- Strona niczego nie egzekwuje: po przekroczeniu limitu program hooków zatrzymuje pracę agenta i zgłasza sprawę. Agregację uruchamia jednostka `danaco-diagnostic-costs.timer` co 5 minut (`danaco-diagnostic koszty`); alarmy trafiają do `data/kontrole/koszty.json`.
 - Trasy odczytu: `GET /api/costs/{accounts,usage,limits}`. Moduły: `domeny/koszty/` (koszty, limity); dane: `data/costs/`.
 
 ## Konta modelu
