@@ -1,14 +1,14 @@
 # Ekran „Dostępy” — projekt i model danych
 
-Stan: 16.10.2026, gałąź `funkcja-konfiguracja-dostepow` (niewdrożona; czeka na akceptację Danaco Official).
-Źródła decyzji: `audyt-admin.md` 9.1–9.6, 10.5 i `klucze-ssh.md` 3, 4.2, 4.6, D7, D10–D14 (16.10.2026):
+Ekran jest zaimplementowany w programie (komponent `config-dostepy`, domena `domeny/dostepy/`); dokument opisuje jego układ, model danych i przepływ oraz sprawy, które zależą od danaco-config i serwerów (część 6). Opis dla użytkownika: [Obsługa strony](obsluga-strony.md#dostępy).
+Źródła decyzji: `audyt-admin.md` 9.1–9.6, 10.5 i `klucze-ssh.md` 3, 4.2, 4.6, 7, 10–14 (16.10.2026; w dalszej części „ustalenie N” oznacza numerowane ustalenie `klucze-ssh.md`):
 - automaty łączą się wyłącznie kontami i kluczami technicznymi (grupa `danaco-runtime`);
 - sesje agentów jako `danaco-agent` po `/haslo`;
-- terminal panelu jako Danaco Official — konto `danaco-official` (dawny admin, UID 1001, sudo bez hasła; audyt-admin 10.5, zamiast root z 9.5);
-- asystent panelu na własnym koncie `danaco-diagnostic-agent` (pełne sudo bez hasła, bez `/haslo`, stały dostęp do komputera; D13, decyzja Danaco Official 16.10);
+- terminal panelu jako Danaco Official — konto `danaco-official` (UID 1001, sudo bez hasła; audyt-admin 10.5, zamiast root z 9.5);
+- asystent panelu na własnym koncie `danaco-diagnostic-agent` (pełne sudo bez hasła, bez `/haslo`, stały dostęp do komputera; ustalenie 13, decyzja D-127);
   konto zakłada audyt-admin (danaco-config debbbc0a na gałęzi `admin-konta-techniczne-2`, UID 1018, niewdrożone); terminal panelu zostaje na `danaco-official`;
-- do komputera właściciela prowadzi tylko wspólny klucz `danaco-agent@danaco-official-pc` (D10); stały dostęp mają asystent oraz `danaco-pilot-agent` (D12–D14),
-  `danaco-official` i `danaco-agent` tylko doraźnie, po `/haslo` (D11);
+- do komputera właściciela prowadzi tylko wspólny klucz `danaco-agent@danaco-official-pc` (ustalenie 10); stały dostęp mają asystent oraz `danaco-pilot-agent` (ustalenia 12–14),
+  `danaco-official` i `danaco-agent` tylko doraźnie, po `/haslo` (ustalenie 11);
 - wszystko ustawiane w interfejsie polami wyboru, skutki wykonuje backend, nic z tego nie jest wpisane w kod.
 
 ## 1. Ekran
@@ -17,36 +17,36 @@ Trasa `#/dostepy` (menu Narzędzia › Dostępy, wyszukiwarka „Dostępy”). K
 
 | Blok | Pola | Co zmienia |
 |---|---|---|
-| Terminal panelu | ☐ terminal na tym serwerze, ☐ terminal na drugim serwerze, konto terminala, konsole (☐ włączona, znacznik „Tutaj: jest/brak”), konsola domyślna | `terminal.*` w modelu; terminal czyta model przy każdym otwarciu |
-| Asystent panelu | konto asystenta, ☐ pełne uprawnienia bez `/haslo`, ☐ dostęp do drugiego serwera, ☐ stały dostęp do komputera właściciela | `asystent.*`; wpisy (ustawienia panelu, profil konta `danaco-users-config/<konto asystenta>-config/profile.json`, RunAs w sudoers usługi); klucz konta asystenta na drugi serwer; wiersze konta asystenta ze wspólnym kluczem w `pc-access.tsv` |
+| Terminal panelu | ☐ terminal na tym serwerze, ☐ terminal na innym serwerze Danaco, konto terminala, konsole (☐ włączona, znacznik „Tutaj: jest/brak”), konsola domyślna | `terminal.*` w modelu; terminal czyta model przy każdym otwarciu |
+| Asystent panelu | konto asystenta, ☐ pełne uprawnienia bez `/haslo`, ☐ dostęp do innego serwera Danaco, ☐ stały dostęp do komputera właściciela | `asystent.*`; wpisy (ustawienia panelu, profil konta `danaco-users-config/<konto asystenta>-config/profile.json`, RunAs w sudoers usługi); klucz konta asystenta na inny serwer Danaco; wiersze konta asystenta ze wspólnym kluczem w `pc-access.tsv` |
 | Automaty | lista kont technicznych dla każdego automatu (albo „bez konta” — ustawienia programu bez zmian) | `automaty[].konto`; klucze konta technicznego; wpisy w ustawieniach programu |
 | Polecenia kont technicznych | tabela `remote-commands.tsv`: serwer (oba/serwer), konto, wzorzec, opis; dodawanie i usuwanie wierszy | plik poleceń ForceCommand i sudoers kont technicznych (z wierszy `sudo -n …`) |
 | Klucze SSH z modelu | tylko odczyt: id, kierunek, konto celu, stan (w rejestrze / do wygenerowania) | — |
 | Komputer właściciela | przełącznik stałego dostępu kont do wspólnego klucza komputera (konta z `accounts.tsv` według rodzaju; konto asystenta „z pola asystenta”; ACL na dysku do porównania); dostęp doraźny po `/haslo` tylko do odczytu (znacznik „doraźnie”, sesja, wygaśnięcie); wiersz wspólnego klucza do dopisania w `administrators_authorized_keys` (serwer tam nie pisze) | `pc-access.tsv` (ACL ustawia generator kluczy przy wdrożeniu) |
 | Pasek zmian (przypięty na dole) | liczba zmian, ryzyko, „Co się zmieni” (różnice, uwagi, pliki); podgląd liczy się sam 0,6 s po ostatniej zmianie pola | „Zastosuj…”: jedno okno z hasłem Danaco Official → akcja `zastosuj-dostepy`; „Odrzuć” |
-| Postęp i wynik | etapy: zapis w danaco-config → ten serwer → drugi serwer, z bieżącym krokiem i listą kroków; strona odpytuje odczyt co 2 s, póki trwa | — |
+| Postęp i wynik | etapy: zapis w danaco-config → ten serwer → inny serwer Danaco, z bieżącym krokiem i listą kroków; strona odpytuje odczyt co 2 s, póki trwa | — |
 | Bez zmian | „Wdróż ponownie na <serwery>…” | `zastosuj-dostepy` bez propozycji |
 
 W terminalu po zamknięciu powłoki są przyciski włączonych konsol. Wybór trafia do adresu (`?konsola=`) i do `POST /api/terminal/otworz`. Bez wyboru otwiera się konsola domyślna z modelu.
 
 ## 2. Model danych
 
-Plik `danaco-server-config/diagnostic/dostepy.json` w danaco-config (wspólny dla obu serwerów). Panel czyta go z klonu `/<serwer>/danaco-config` przy każdym użyciu.
+Plik `danaco-server-config/diagnostic/dostepy.json` w danaco-config (wspólny dla wszystkich serwerów). Panel czyta go z klonu `/<serwer>/danaco-config` przy każdym użyciu.
 - Bez pliku ekran pokazuje wartości startowe programu (`diagnostic-config/dostepy.json`); pierwszy zapis tworzy plik w repozytorium.
 - Terminal bez pliku też używa wartości startowych programu (konto `danaco-official`); bez pliku i bez wartości startowych odmawia (`dostepy-niedostepne`). W kodzie nie ma konta zastępczego.
 
-Schemat (`dostepy.py`):
+Schemat (`domeny/dostepy/model.py`):
 
 | Pole | Znaczenie |
 |---|---|
-| `serwery.<nazwa>` | `katalog` (`server`, `nexus`), `alias_ssh`, `siec` (nazwa w `networks.tsv` z adresem vRack serwera — `from=` kluczy z tego serwera jako `{siec:…}`, D5); zapasowo `adres_vrack` |
-| `klucze` | `katalog` kluczy prywatnych (`/etc/danaco/secrets/servers`, D4), `typ` (`ed25519`) |
+| `serwery.<nazwa>` | `katalog` (`server`, `nexus`), `alias_ssh`, `siec` (nazwa w `networks.tsv` z adresem vRack serwera — `from=` kluczy z tego serwera jako `{siec:…}`, ustalenie 5); zapasowo `adres_vrack` |
+| `klucze` | `katalog` kluczy prywatnych (`/etc/danaco/secrets/servers`, ustalenie 4), `typ` (`ed25519`) |
 | `pliki` | ścieżki w danaco-config: `konta`, `klucze`, `autoryzacje`, `katalog_publicznych`, `sudoers` + `sudoers_wdrozony`, `dostep_ssh` (plik `AllowUsers` i `Match User` kont technicznych, 26-danaco-remote.conf), `dostep_ssh_wlasciciela` (`AllowUsers` kont panelu — terminala i asystenta, 20-danaco-access.conf), `manifest`, `ssh_config_wlasciciela` + `_wdrozony`, `polecenia_zdalne` (remote-commands.tsv), `dostep_komputera` (pc-access.tsv), `sieci` (networks.tsv), `hosty` (hosts.tsv) |
 | `wlasciciel` | `nazwa`, `przedrostek_klucza` (`danaco-official`), `konto` (`danaco-official`: właściciel kluczy Danaco Official na źródle i konto na celu), `opcje_klucza` |
 | `terminal` | `lokalny`, `zdalny`, `konto`, `konsole[]` (`id`, `etykieta`, `polecenie[]`, `wlaczona`), `konsola_domyslna` |
 | `asystent` | `konto`, `bez_hasla`, `drugi_serwer`, `komputer`, `polaczenie_komputera`, `wpisy[]` |
 | `asystent.polaczenie_komputera` | `alias` (wiersz `hosts.tsv`, np. `danaco-official-pc` z inną nazwą `komputer`), `konto`, `cel_klucza`, `siec_zrodel` (`danaco-vrack-serwery`), `trasa` (`danaco-pc-route`), `pomocnik`; zapasowo `adres`, `adresy_zrodel` |
-| `konta_komputera` | `klucz` (wspólny klucz `danaco-agent-danaco-official-pc`, D10), `rodzaje` kont z `accounts.tsv` w przełączniku (`tozsamosc`, `projekt`, `czlonkostwo`), `dodatkowe` (konta spoza rodzajów), `domyslnie` (stały dostęp na start: `danaco-pilot-agent`, D12–D14), `dorazne` (katalog stanu dostępu doraźnego, `/run/danaco/pc-access`, D11) |
+| `konta_komputera` | `klucz` (wspólny klucz `danaco-agent-danaco-official-pc`, ustalenie 10), `rodzaje` kont z `accounts.tsv` w przełączniku (`tozsamosc`, `projekt`, `czlonkostwo`), `dodatkowe` (konta spoza rodzajów), `domyslnie` (stały dostęp na start: `danaco-pilot-agent`, ustalenia 12–14), `dorazne` (katalog stanu dostępu doraźnego, `/run/danaco/pc-access`, ustalenie 11) |
 | `konta_techniczne[]` | `nazwa` (≤ 32 znaki), `uid` (1050–1099, gid = uid), `opis`, `dom` (`{serwer}`), `opcje` (`mechaniczny`, `ssh-wymuszone`…), `serwery` |
 | `automaty[]` | `id`, `etykieta`, `opis`, `konto_zrodla` (program), `konto` (wybór ekranu); opcjonalnie `przedrostek_klucza` i `wlasciciel_klucza` (domyślnie = konto techniczne), `kierunki`, `opcje_klucza`, `polecenie_wymuszone`, `wpisy[]` |
 | `kontrole[]` | polecenia uruchamiane na zapisanych plikach przed zatwierdzeniem (start: `tests/ssh-keys`) |
@@ -63,7 +63,7 @@ Schemat (`dostepy.py`):
 
 Wpis, którego nie da się zastosować, to odmowa podglądu z nazwą pliku.
 
-### Klucze wynikające z modelu (`klucze_modelu`, klucze-ssh D1)
+### Klucze wynikające z modelu (`klucze_modelu`, klucze-ssh ustalenie 1)
 Id = komentarz z „-” zamiast „@”.
 - **Automat z kontem:** klucz należy do konta technicznego na serwerze źródłowym, np. `danaco-diagnostic-remote@danaco-server-danaco-nexus`.
   - Autoryzacja na koncie technicznym celu: `restrict,from="<vRack źródła>"`.
@@ -71,11 +71,11 @@ Id = komentarz z „-” zamiast „@”.
   - Jedno konto obsługuje jeden automat; dwa automaty na jednym koncie to odmowa.
   - Monitor e-kancelarii zachowuje istniejący klucz (`przedrostek_klucza` `e-kancelaria-monitor`, właściciel root) z `restrict,port-forwarding,permitopen=…`.
 - **Terminal zdalny:** `<konto terminala>@danaco-<źródło>-danaco-<cel>` (start: `danaco-official@…`), właściciel konto terminala, 0600.
-- **Asystent z dostępem do drugiego serwera:** `danaco-diagnostic-agent@danaco-<źródło>-danaco-<cel>`, właściciel konto asystenta, 0600.
+- **Asystent z dostępem do innego serwera Danaco:** `danaco-diagnostic-agent@danaco-<źródło>-danaco-<cel>`, właściciel konto asystenta, 0600.
   - Oba na to samo konto celu: `from="{siec:vrack-<źródło>}",no-agent-forwarding,no-X11-forwarding,no-port-forwarding`.
   - `AllowUsers` obu kont trafia do 20-danaco-access.conf.
-- **Komputer:** ekran nie tworzy kluczy do komputera. Wspólny klucz `danaco-agent-danaco-official-pc` (D10) prowadzi rejestr klucze-grupy; ekran pokazuje jego wiersz do dopisania na komputerze.
-- **Komentarz `<konto>@<serwer>`** jest zarezerwowany dla kluczy z komputera właściciela (D7); model z takim komentarzem klucza serwera to odmowa.
+- **Komputer:** ekran nie tworzy kluczy do komputera. Wspólny klucz `danaco-agent-danaco-official-pc` (ustalenie 10) prowadzi rejestr klucze-grupy; ekran pokazuje jego wiersz do dopisania na komputerze.
+- **Komentarz `<konto>@<serwer>`** jest zarezerwowany dla kluczy z komputera właściciela (ustalenie 7); model z takim komentarzem klucza serwera to odmowa.
 - **Klucz z rejestru spoza ekranu** o tym samym id i odcisku zostaje bez zmian. Inny odcisk to odmowa.
 
 ### Polecenia kont technicznych i sudoers
@@ -96,11 +96,11 @@ dla komputera rozwinięte. Plik ssh_config Danaco Official (kopiowany manifestem
   Ekran odczytuje ACL na serwerze panelu (gdy usługa może) i pokazuje rozbieżność z `pc-access.tsv`.
 
 - **Asystent:** pole „Stały dostęp do komputera” zapisuje wiersze `<katalog> danaco-diagnostic-agent danaco-agent-danaco-official-pc tak|nie` na każdym serwerze; w przełączniku kont to konto ma znacznik „z pola asystenta”.
-- **Na start (D12–D14):** konta z `domyslnie` bez wiersza w `pc-access.tsv` są zaznaczone; wiersz `tak` powstaje przy pierwszym zapisie.
-- **Doraźnie (D11):** `/run/danaco/pc-access/<konto>/<sesja>.json` (`konto`, `serwer`, `sesja`, `od`, `wygasa`, `zrodlo`) zakłada `/haslo`; ekran tylko pokazuje.
+- **Na start (ustalenia 12–14):** konta z `domyslnie` bez wiersza w `pc-access.tsv` są zaznaczone; wiersz `tak` powstaje przy pierwszym zapisie.
+- **Doraźnie (ustalenie 11):** `/run/danaco/pc-access/<konto>/<sesja>.json` (`konto`, `serwer`, `sesja`, `od`, `wygasa`, `zrodlo`) zakłada `/haslo`; ekran tylko pokazuje.
 
 ### Kontrola przed każdym połączeniem z komputerem
-ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <konto> host <alias>` dla kluczy kont panelu na drugi serwer oraz
+ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <konto> host <alias>` dla kluczy kont panelu na inny serwer Danaco oraz
 `Match host danaco-official-pc,komputer` ze wspólnym kluczem i `ProxyCommand /usr/local/sbin/danaco-diagnostic dostep-komputera %h %p`.
 - Polecenie sprawdza konto procesu: wiersz (`serwer`, konto, wspólny klucz) z `dostep=tak` albo ważny dostęp doraźny.
 - Bez tego odmawia; inaczej uruchamia trasę z modelu (`danaco-pc-route`).
@@ -114,14 +114,14 @@ ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <kont
    - bez kluczy prywatnych.
 2. **Podgląd** `POST /api/danaco-config/podglad-zasobu` `{rodzaj: "dostepy", baza, zmiany, polecenia?}`:
    - pełna walidacja i skutki w plikach;
-   - tylko dozwolone ścieżki (`config_zakres.DOZWOLONE["dostepy"]`, bez `secrets/`);
+   - tylko dozwolone ścieżki (`DOZWOLONE["dostepy"]` w `domeny/konfiguracja_code_cli/zasoby/zakres.py`, bez `secrets/`);
    - próba miejsca asystenta;
    - propozycja ważna 30 min; kluczy nie zakłada.
 3. **Zastosowanie** akcja `zastosuj-dostepy` (serwer zapisu konfiguracji, jedno hasło): działa w wątku usługi i od razu wraca; stan (`zadanie`: etap, wynik
    każdego serwera, kroki) zwraca odczyt. Kolejno: zapis (jak niżej, gdy jest propozycja), wdrożenie na tym serwerze, a po jego powodzeniu na pozostałych
    serwerach modelu (`wdroz-dostepy` kanałem podpisanym). Błąd zatrzymuje kolejne serwery (stan „bez zmian”). Jedno zastosowanie naraz; stan ostatniego
    zostaje do następnego, a po restarcie usługi znika (wynik zostaje w dzienniku akcji).
-   Akcje `zapisz-dostepy` i `wdroz-dostepy` zostają jako kroki składowe (drugi serwer dostaje `wdroz-dostepy`).
+   Akcje `zapisz-dostepy` i `wdroz-dostepy` zostają jako kroki składowe (inny serwer Danaco dostaje `wdroz-dostepy`).
 
    **Zapis** (`zapisz-dostepy`, serwer zapisu konfiguracji, zawsze po haśle):
    - brakujące klucze powstają na swoich serwerach źródłowych;
@@ -135,23 +135,24 @@ ssh_config panelu (`ssh_config-danaco-official`) ma bloki `Match localuser <kont
    3. krok kluczy (brakujące klucze, właściciel = konto techniczne);
    4. `danaco-config-deploy --deploy` (sudoers, sshd, polecenia, ustawienia, straże);
    5. `danaco-ssh-keys-deploy --deploy`;
-   6. kontrola `danaco-ssh-keys-deploy --check` (różnice = błąd, drugi serwer zostaje bez zmian).
+   6. kontrola `danaco-ssh-keys-deploy --check` (różnice = błąd, inny serwer Danaco zostaje bez zmian).
 
-   Program kroku musi być plikiem roota bez prawa zapisu dla innych.
+   Program kroku musi być plikiem roota bez prawa zapisu dla innych. Tę samą kontrolę (właściciel i prawa) przechodzi **każdy argument kroku albo kontroli będący ścieżką bezwzględną**, a nie tylko pierwszy: skrypt podany interpreterowi (`python3 -I <skrypt>`) czy plik wejściowy leżący w klonie danaco-config mógłby inaczej
+   zostać podmieniony zatwierdzeniem w repozytorium zdalnym i wykonany jako root przy „Zapisz dostępy” (decyzja D-54).
 
 ## 4. Zmiany w programie poza ekranem
-- **`terminal.py`:** konto, konsole i to, czy terminal działa lokalnie albo zdalnie, pochodzą z modelu.
-  - Drugi serwer: `ssh -F <ssh_config panelu> -tt <alias> <konsola>` w jednostce `systemd-run` konta terminala, na ten sam login drugiego serwera.
-  - Usunięte `KONTO_TERMINALA = "admin"`.
-- **`ustawienia.py`:**
+- **`domeny/terminal/terminal.py`:** konto, konsole i to, czy terminal działa lokalnie albo zdalnie, pochodzą z modelu.
+  - Inny serwer Danaco: `ssh -F <ssh_config panelu> -tt <alias> <konsola>` w jednostce `systemd-run` konta terminala, na ten sam login innego serwera Danaco.
+  - Kod terminala nie zna nazwy konta: pochodzi z modelu.
+- **Ustawienia (`ustawienia/`):**
   - `Sasiad.ssh_konto` nie ma wartości domyślnej i jest wymagane, gdy jest `ssh`. Panel łączy się `sudo -u <konto technicznego> ssh`; `~/.ssh/config` konta generuje `danaco-ssh-keys-deploy`.
   - Opcjonalne `ssh_konfiguracja` (`ssh -F` bez zmiany konta) zostaje jako możliwość; model startowy go nie używa.
-  - `asystent.uzytkownik` bez domyślnego `admin` (wybiera je ekran; start: `danaco-diagnostic-agent`).
+  - `asystent.uzytkownik` nie ma wartości domyślnej (wybiera je ekran; start: `danaco-diagnostic-agent`).
   - `konto_dodawania_serwerow`: bez niego dodawanie serwerów ze strony jest wyłączone.
 - **`danaco-diagnostic dostep-komputera`:** ProxyCommand z kontrolą `pc-access.tsv`.
-- **`config_zasoby.zatwierdz_i_zloz`:** przyjmuje kontrolę uruchamianą po zapisie plików, a przed zatwierdzeniem.
+- **`zatwierdz_i_zloz`** (`domeny/konfiguracja_code_cli/zasoby/potok.py`): przyjmuje kontrolę uruchamianą po zapisie plików, a przed zatwierdzeniem.
 
-## 5. Wdrożenie (po akceptacji, jeden serwer naraz: danaco-server → danaco-nexus)
+## 5. Wdrożenie (jeden serwer naraz: danaco-server → danaco-nexus)
 Warunki w danaco-config (inne sesje):
 - gałąź `admin-konta-techniczne` (konta 1062–1066, `remote-commands.tsv`, `26-danaco-remote.conf`, sudoers, `danaco-remote-command`);
 - naprawiony `danaco-ssh-keys-deploy` (z `~/.ssh/config` kont technicznych);
@@ -167,7 +168,7 @@ Kroki:
 - **Nazwa konta monitora:** `danaco-ekancelaria-mon-remote` (29 znaków; tak nazywa się konto w danaco-users-config/accounts.tsv i na danaco-server).
 - **`networks.tsv` i `hosts.tsv`** jeszcze nie ma w danaco-config (dopisuje je klucze-grupy w etapie 2); bez nich podgląd odmawia, bo opcje kluczy odwołują się do sieci.
 - **ACL wspólnego klucza B** ustawia generator `danaco-ssh-keys-deploy` (etap 2 klucze-grupy); straż `pc_admin_connect` czyta `pc-access.tsv` po kolumnach serwer, konto, klucz (też etap 2).
-- **Asystent jako `danaco-diagnostic-agent` (D13):**
+- **Asystent jako `danaco-diagnostic-agent` (ustalenie 13):**
   - konto zakłada audyt-admin (`accounts.tsv`, debbbc0a, UID 1018); do wdrożenia konta zapis kluczy asystenta zostawia pliki roota do kroku kluczy;
   - RunAs reguły `DANACO_DIAGNOSTIC_ASYSTENT` zmienia się na `(danaco-diagnostic-agent)`;
   - `danaco-session-namespace` musi dopuszczać miejsce asystenta dla tego konta;
@@ -177,4 +178,4 @@ Kroki:
 - **PowerShell** nie jest zainstalowany na żadnym serwerze. node jest w różnych miejscach, więc konsole idą przez `/usr/bin/env`.
 - **danaco-official-accounts:** `KONTO_POLACZEN` to stała w programie; ekran zmienia ją wpisem `przypisanie`. Lepiej, by program czytał konto z `guards/accounts.conf`.
 - **Dodawanie serwerów ze strony** jest wyłączone bez `konto_dodawania_serwerow`.
-- **Wartości startowe ustawień** (`diagnostic-config/ustawienia-*.json`) mają nadal `ssh_konto: admin` dla nowych instalacji.
+- **Wartości startowe ustawień** (`diagnostic-config/ustawienia-*.json`): serwery bez sieci prywatnej mają `ssh_konto: danaco-official`, a serwery połączone tunelem konto techniczne `danaco-diagnostic-remote`.

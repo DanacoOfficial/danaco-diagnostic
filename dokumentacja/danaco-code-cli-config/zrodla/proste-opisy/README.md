@@ -9,14 +9,14 @@ Opisy pozycji wykazu konfiguracji Code CLI prostym językiem (co robi, co poleca
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
-| `zmienne-narzedzia-agenci-sesje.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
-| `zmienne-dostawcy-siec-telemetria.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
-| `zmienne-model-kontekst-pamiec.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
-| `zmienne-spoza-indeksu.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
-| `zmienne-ogolne.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
-| `ustawienia.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
-| `flagi-hooki-narzedzia-pola.tsv` | opisy paczki o tej samej nazwie | podagenci, admin | tak |
+| `README.md` | ten opis | administrator | tak |
+| `zmienne-narzedzia-agenci-sesje.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
+| `zmienne-dostawcy-siec-telemetria.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
+| `zmienne-model-kontekst-pamiec.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
+| `zmienne-spoza-indeksu.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
+| `zmienne-ogolne.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
+| `ustawienia.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
+| `flagi-hooki-narzedzia-pola.tsv` | opisy paczki o tej samej nazwie | podagenci, administrator | tak |
 
 ## Sprzątanie
 Nie usuwać; praca merytoryczna. Przy nowej wersji Code CLI uzupełnić o pozycje dodane.

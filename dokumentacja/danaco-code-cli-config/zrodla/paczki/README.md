@@ -10,7 +10,7 @@ serwerach), podzielone na 7 paczek do opracowania zaleceń.
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
+| `README.md` | ten opis | administrator | tak |
 | `zmienne-narzedzia-agenci-sesje.json` | zmienne: narzędzia, podagenci, zadania w tle, sesje, interfejs, skille, MCP | `buduj-wykaz.py fakty` | tak (odtwarzalny) |
 | `zmienne-dostawcy-siec-telemetria.json` | zmienne: uwierzytelnianie, dostawcy, telemetria, sieć, aktualizacje, diagnostyka | `buduj-wykaz.py fakty` | tak (odtwarzalny) |
 | `zmienne-model-kontekst-pamiec.json` | zmienne: model, wysiłek, cache, kontekst, pamięć, tożsamość, parametry API | `buduj-wykaz.py fakty` | tak (odtwarzalny) |

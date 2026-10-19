@@ -10,14 +10,14 @@ wykazu konfiguracji Code CLI, po jednym pliku TSV na paczkę z `../paczki/`. For
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | admin | tak |
+| `README.md` | ten opis | administrator | tak |
 | `zmienne-narzedzia-agenci-sesje.tsv` | zalecenia paczki o tej samej nazwie | podagent (2026-10-11) | tak |
 | `zmienne-dostawcy-siec-telemetria.tsv` | zalecenia paczki o tej samej nazwie | podagent (2026-10-11) | tak |
 | `zmienne-model-kontekst-pamiec.tsv` | zalecenia paczki o tej samej nazwie | podagent (2026-10-11) | tak |
 | `zmienne-spoza-indeksu.tsv` | zalecenia paczki o tej samej nazwie | podagent (2026-10-11) | tak |
 | `zmienne-ogolne.tsv` | zalecenia paczki o tej samej nazwie | podagent (2026-10-11) | tak |
 | `ustawienia.tsv` | zalecenia paczki o tej samej nazwie | podagent (2026-10-11) | tak |
-| `flagi-hooki-narzedzia-pola.tsv` | zalecenia paczki o tej samej nazwie (wiersz `wyjatek` dopisany przez admin) | podagent, admin | tak |
+| `flagi-hooki-narzedzia-pola.tsv` | zalecenia paczki o tej samej nazwie (wiersz `wyjatek` dopisany przez administratora) | podagent, administrator | tak |
 
 ## Sprzątanie
 Nie usuwać. Kolejność wierszy odpowiada kolejności paczek (nazwy powtarzające się w paczce dopasowuje się kolejnością).
