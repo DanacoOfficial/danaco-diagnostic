@@ -26,6 +26,9 @@ Pomiar na danaco-nexus: jednostkowe ok. 21 s (sekwencyjnie 133 s), przeglądarko
 przeglądarkowy działa w jednym procesie, dopóki nie dostanie wpisu w `PROCESY_PRZEGLADARKI` i kolejki w pętli scenariuszy.
 Testy nie mogą zależeć od kolejności ani od stanu zostawionego przez inną klasę albo scenariusz; serwery próbne zamykają się
 od razu (`serve_forever(poll_interval=0.02)`), zamiast czekać domyślne 0,5 s przy każdym zamknięciu.
+Testy plików (`test_kopiowanie`, `test_wyscigi_dowiazan`) przechodzą jako root i jako zwykłe konto, w `/tmp` i w innym `$TMPDIR` na zwykłym dysku: katalog testu
+wyścigów zawiera jawnie utworzonego przodka z zapisem dla innych kont (0777 bez sticky), więc wynik nie zależy od uprawnień katalogu tymczasowego. Gdy katalog
+tymczasowy leży na tmpfs albo w nakładce (program nie tworzy tam katalogu roboczego kopii), testy kopiowania są pomijane z opisem przyczyny.
 Testy są odkrywane po pakietach (`jednostkowe/**`, `kontraktowe/`, `architektura/`, płaskie `test_*.py`), a pliki przeglądarkowe w całym drzewie `testy/`; `--pakiet testy.jednostkowe.domeny.pliki` (albo `--pakiet testy.test_akcje`) ogranicza przebieg do jednego pakietu lub modułu. Wykaz plików niżej jest generowany z pierwszego zdania docstringu każdego modułu: `python3 -m testy.rownolegle --wykaz-readme` sprawdza go, a z `--zapisz` poprawia (pilnuje tego `test_readme_testow`). Moduły Node testów przeglądarkowych: `cd app/testy && npm ci` (szczegóły w `przegladarka/README.md`).
 
 ## Wymagania środowiska
