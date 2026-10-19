@@ -63,7 +63,7 @@ function blokMiejsc(raport) {
       id: ID_TABELI_RAPORTU, rejestr: "configRaport", etykieta: "Raport miejsc Code CLI",
       kolumny: [
         { id: "miejsce", naglowek: "Miejsce", glowna: true }, { id: "serwer", naglowek: "Serwer i konto", priorytet: 2 }, { id: "binarka", naglowek: "Program", priorytet: 3 }, { id: "model", naglowek: "Model", priorytet: 2, klasa: "tabela-wasko" },
-        { id: "konta", naglowek: "Konta Claude", priorytet: 3 }, { id: "tresc", naglowek: "Treść", priorytet: 4 }, { id: "ostatnie", naglowek: "Ostatnie użycie", priorytet: 3 },
+        { id: "konta", naglowek: "Konta Claude", priorytet: 3 }, { id: "tresc", naglowek: "Treść", priorytet: 4 }, { id: "ostatnie", naglowek: "Ostatnie użycie", priorytet: 4 },
         { id: "uruchomienia", naglowek: "Uruchomienia", liczba: true, priorytet: 2 }, { id: "status", naglowek: "Zgodność" },
       ],
       wiersze, start: 15, krok: 15,
