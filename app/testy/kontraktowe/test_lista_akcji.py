@@ -10,7 +10,8 @@ import json
 import unittest
 from pathlib import Path
 
-from danaco_diagnostic import akcje, akcje_zarzadzania
+from danaco_diagnostic import akcje
+from danaco_diagnostic.akcje import rejestr
 
 PLIK_KONTRAKTU = Path(__file__).resolve().parent / "kontrakt" / "akcje.json"
 
@@ -21,8 +22,8 @@ def listy_akcji() -> dict[str, list[str]]:
         "AKCJE": sorted(akcje.AKCJE),
         "AKCJE_ODCZYTU": sorted(akcje.AKCJE_ODCZYTU),
         "AKCJE_JEDNOCZESNE_POJEDYNCZO": sorted(akcje.AKCJE_JEDNOCZESNE_POJEDYNCZO),
-        "TYLKO_LOKALNIE": sorted(akcje_zarzadzania.TYLKO_LOKALNIE),
-        "Z_SEKRETEM": sorted(akcje_zarzadzania.SEKRETY),
+        "TYLKO_LOKALNIE": sorted(rejestr.TYLKO_LOKALNIE),
+        "Z_SEKRETEM": sorted(rejestr.SEKRETY),
     }
 
 
@@ -51,9 +52,9 @@ class TestListyAkcji(unittest.TestCase):
     def test_kazda_akcja_ma_walidator_celu(self) -> None:
         self.assertEqual(sorted(akcje.WALIDATORY_CELU), sorted(akcje.AKCJE))
 
-    def test_akcje_zarzadzania_sa_w_liscie_akcji(self) -> None:
-        self.assertLessEqual(set(akcje_zarzadzania.AKCJE), set(akcje.AKCJE))
-        self.assertEqual(sorted(akcje_zarzadzania.MODULY), sorted(akcje_zarzadzania.AKCJE))
+    def test_akcje_rejestru_sa_w_liscie_akcji(self) -> None:
+        self.assertLessEqual(set(rejestr.AKCJE), set(akcje.AKCJE))
+        self.assertEqual(sorted(rejestr.AKCJE), sorted((*rejestr.MODULY, *rejestr.AKCJE_WEWNETRZNE)))
 
 
 if __name__ == "__main__":

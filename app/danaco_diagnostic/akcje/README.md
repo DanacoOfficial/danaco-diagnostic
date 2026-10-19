@@ -16,6 +16,7 @@ polecenie podpisane przez serwer naprawczy. Pakiet zastąpił dawny moduł `akcj
 | `__init__.py` | warstwa 5; fasada: `Akcje`, `AKCJE`, `AKCJE_ODCZYTU`, `AKCJE_JEDNOCZESNE_POJEDYNCZO`, `WALIDATORY_CELU` oraz nazwy podmieniane w testach (`dziennik`, `time`, `kontenery`, `maszyny`) | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
 | `wykonanie.py` | warstwa 5; klasa `Akcje`: przygotowanie, wykonanie, polecenia podpisane, odświeżenie stanu po akcji, wpisy dziennika | administrator | tak |
+| `rejestr.py` | warstwa 5; protokół `ModulAkcji` i `REJESTR`: jawna lista modułów akcji domen (nowe ścieżki `domeny/…`), z której powstają `AKCJE`, `AKCJE_ODCZYTU`, `AKCJE_JEDNOCZESNE_POJEDYNCZO`, `WALIDATORY_CELU`, `SEKRETY`, `TYLKO_LOKALNIE`; dawny `akcje_zarzadzania.py` | administrator | tak |
 | `odczyty.py` | warstwa 5; odczyty obszarów zarządzania pobierane na żądanie: `ODCZYTY`, `odczytaj`, `LIMIT_ZDALNY_S`, `OdczytySerwerow` (na innym serwerze przez SSH); dawny `odczyty_zarzadzania.py` | administrator | tak |
 | `historia_napraw.py` | warstwa 5; historia napraw z dziennika akcji: wybór wpisów, filtry, łączenie serii kosza; dawny `historia_napraw.py` z korzenia pakietu | administrator | tak |
 

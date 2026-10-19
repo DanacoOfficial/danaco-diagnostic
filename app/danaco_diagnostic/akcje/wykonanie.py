@@ -21,7 +21,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, uslugi, zakonczenie_grup, zarzadzanie_uslugami
+from .. import akcje_zadan, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, uslugi, zakonczenie_grup, zarzadzanie_uslugami
 from ..dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from ..dziennik import Dziennik
 from ..kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -29,13 +29,14 @@ from ..procesy import Proces
 from ..sasiedzi import Sasiedzi
 from ..ustawienia import Ustawienia
 from ..uwierzytelnianie import BladAkcji, Uwierzytelnianie
+from . import rejestr
 
 RODZAJE_AKTUALIZACJI = {akcja: rodzaj for rodzaj, akcja in aktualizacje.AKCJE_ZADAN.items()}
 AKCJE = (
     "zakoncz-proces", "zakoncz-pozostalosci", *zarzadzanie_uslugami.AKCJE_USLUG, "zwolnij-pamiec-podreczna", "zatrzymaj-maszyne", "restart-serwera",
     "sprawdz-dostep", "porzadek-procesow", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
     "dodaj-klucz-ssh", polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
-    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *akcje_zarzadzania.AKCJE, "uruchom-maszyne", "odswiez-stan-kosza",
+    *akcje_zadan.AKCJE_ZADAN, *RODZAJE_AKTUALIZACJI, *rejestr.MODULY, "uruchom-maszyne", "odswiez-stan-kosza",
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
@@ -201,7 +202,7 @@ WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     polaczenia.AKCJA_NAPRAWY: _cel_polaczenia,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **dict.fromkeys(RODZAJE_AKTUALIZACJI, _cel_pusty),
-    **akcje_zarzadzania.WALIDATORY,
+    **rejestr.WALIDATORY_CELU,
     "uruchom-maszyne": _cel_strefa,
     "odswiez-stan-kosza": _cel_pusty,
 }
@@ -267,7 +268,7 @@ class Akcje:
             if not dostepne:
                 raise BladAkcji(kod or "akcje-niedostepne", powod or "Naprawy są wyłączone.")
             lokalnie = serwer == self.ustawienia.serwer
-            if not lokalnie and akcja in akcje_zarzadzania.TYLKO_LOKALNIE:
+            if not lokalnie and akcja in rejestr.TYLKO_LOKALNIE:
                 raise BladAkcji("cel-niedozwolony", f"Tę akcję wykonuje się w panelu serwera {serwer} (wymaga tam ponownego hasła).")
             with dane_zadania(zrodlo):
                 opis = self.przygotuj_lokalnie(akcja, cel) if lokalnie else self._przygotuj_zdalnie(serwer, akcja, cel)
@@ -299,7 +300,7 @@ class Akcje:
         cel = json.loads(token.cel)
         try:
             # Straże krytyczne (edytor hooków) wymagają ponownego hasła także w zalogowanej sesji; hasło sprawdza ten sam pomocnik z limitem prób.
-            wymagane = token.serwer == self.ustawienia.serwer and akcje_zarzadzania.wymaga_hasla(self.ustawienia, token.akcja, cel)
+            wymagane = token.serwer == self.ustawienia.serwer and rejestr.wymaga_hasla(self.ustawienia, token.akcja, cel)
             if not zalogowany or wymagane:
                 try:
                     if not isinstance(haslo, str):
@@ -332,7 +333,7 @@ class Akcje:
             akcja, tryb = dane.get("akcja"), dane.get("tryb")
             if akcja not in AKCJE:
                 raise BladAkcji("akcja-nieznana", "Nieznana akcja.")
-            if akcja in akcje_zarzadzania.TYLKO_LOKALNIE:
+            if akcja in rejestr.TYLKO_LOKALNIE:
                 raise BladAkcji("cel-niedozwolony", "Ta akcja nie przechodzi kanałem podpisanym: wymaga hasła w panelu tego serwera.")
             cel = WALIDATORY_CELU[akcja](dane.get("cel"))
             if tryb not in ("przygotuj", "wykonaj") or (tryb == "przygotuj" and akcja in AKCJE_ODCZYTU):
@@ -524,7 +525,7 @@ class Akcje:
     @staticmethod
     def _sekret_zadania(akcja: str, cel: dict[str, Any], wartosc: Any) -> str | None:
         """Sekret żądania (np. nowe hasło konta) przyjmują wyłącznie akcje, które go wymagają; komunikaty błędów nigdy go nie powtarzają."""
-        walidator = akcje_zarzadzania.SEKRETY.get(akcja)
+        walidator = rejestr.SEKRETY.get(akcja)
         if walidator is None:
             if wartosc is not None:
                 raise _zle_zadanie("Ta akcja nie przyjmuje dodatkowych danych.")
@@ -557,7 +558,7 @@ class Akcje:
             polaczenia.AKCJA_NAPRAWY: self._przygotuj_naprawe_polaczen,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._przygotuj_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
-            **{a: partial(self._przygotuj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
+            **{a: partial(self._przygotuj_zarzadzanie, a) for a in rejestr.MODULY},
             "uruchom-maszyne": self._przygotuj_start_maszyny,
         }[akcja]
         try:
@@ -587,7 +588,7 @@ class Akcje:
             polaczenia.AKCJA_NAPRAWY: self._napraw_polaczenia,
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: (lambda _, a=a: self._rozpocznij_aktualizacje(RODZAJE_AKTUALIZACJI[a])) for a in RODZAJE_AKTUALIZACJI},
-            **{a: partial(self._wykonaj_zarzadzanie, a) for a in akcje_zarzadzania.AKCJE},
+            **{a: partial(self._wykonaj_zarzadzanie, a) for a in rejestr.MODULY},
             "uruchom-maszyne": self._uruchom_maszyne,
             "odswiez-stan-kosza": lambda _: self.odswiez_kosz(),
         }[akcja]
@@ -966,10 +967,10 @@ class Akcje:
     # --- zarządzanie serwerem: konta, zapora, kontenery, Caddy ---------------------------------
 
     def _przygotuj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        return _opis_przygotowania(*akcje_zarzadzania.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
+        return _opis_przygotowania(*rejestr.przygotuj(self._kontekst(), self.ustawienia, akcja, cel))
 
     def _wykonaj_zarzadzanie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
-        return akcje_zarzadzania.wykonaj(self._kontekst(), self.ustawienia, akcja, cel)
+        return rejestr.wykonaj(self._kontekst(), self.ustawienia, akcja, cel)
 
     # --- aktualizacje systemu ------------------------------------------------------------------
 
