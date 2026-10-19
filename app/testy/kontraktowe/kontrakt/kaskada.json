@@ -101,7 +101,7 @@
     "komponent:uwierzytelnienia",
     "komponent:automatyzacje",
     "komponent:koszty",
-    "komponent:config-accounts",
+    "komponent:konta-modelu",
     "komponent:config-dostepy",
     "komponent:zlecenia",
     "komponent:config-hooks",
