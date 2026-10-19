@@ -62,9 +62,9 @@ WYJATKI_ZAKAZANYCH = re.compile(
 KORZENIE_DOKUMENTOW = ("app", "dokumentacja", "README.md")
 ROZSZERZENIA_DOKUMENTOW = frozenset({".py", ".js", ".css", ".html", ".md", ".cjs", ".mjs", ".json"})
 POMIJANE_KATALOGI = frozenset({"node_modules", "__pycache__", ".git", ".ruff_cache"})
-# Liczba wierszy ze słowami zakazanymi (poza wyjątkami) po scaleniu fali 1: osiem w `dokumentacja/` (W14), jeden w `komponenty/README.md` (W15);
-# maleje wraz z poprawkami w pakietach prac.
-LIMIT_WIERSZY_ZAKAZANYCH = 9
+# Liczba wierszy ze słowami zakazanymi (poza wyjątkami) po scaleniu fali 2: cztery w `dokumentacja/danaco-code-cli-config/` — dwie nazwy cudzych plików
+# (plik wyborów właściciela i plik opcji w repozytorium konfiguracji) oraz klucz danych w dwóch wierszach paczki zmiennych; maleje wraz z poprawkami.
+LIMIT_WIERSZY_ZAKAZANYCH = 4
 
 
 def slowa_nazwy(nazwa: str) -> list[str]:

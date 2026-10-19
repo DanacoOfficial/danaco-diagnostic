@@ -18,12 +18,11 @@ from .test_warstwy import wczytaj_narzedzie
 # Identyfikator modułu → (liczba bezpośrednich zapisów plików, powód). „Zasadny”: zapis nie może być atomową podmianą pliku; „do zmiany”:
 # przejdzie na `zapisz_atomowo` (waga niska, fala 3 — W21).
 ZAPISY_ZAMROZONE: dict[str, tuple[int, str]] = {
-    "__main__": (1, "do zmiany: plik wyjściowy polecenia `strona --do` (zapis strony zbiorczej wskazanym plikiem)"),
-    "akcje": (1, "zasadny: zapis liczby `3` do pliku jądra (zrzut pamięci podręcznej); po rozbiciu centrum akcji (W13) w module akcji serwera"),
     "config_instrukcje": (2, "zasadny: pliki wejściowe generatora zasad w katalogu tymczasowym, usuwanym zaraz po wywołaniu generatora"),
     "config_zapis": (1, "zasadny: łata cofania w kopii roboczej (nakładka w katalogu tymczasowym), czytana przez `git apply`"),
     "domeny.aktualizacje.zadanie": (1, "zasadny: dziennik zadania instalacji pisany strumieniowo przez proces potomny (stdout i stderr)"),
     "domeny.pliki.pliki_krytyczne": (1, "zasadny: przepisanie ścieżek w kopii drzewa Caddy w katalogu tymczasowym, przed kontrolą `caddy validate`"),
+    "domeny.zarzadzanie.serwer_akcje": (1, "zasadny: zapis liczby `3` do pliku jądra `drop_caches` (zrzut pamięci podręcznej) — plik w `/proc`, którego nie da się podmienić"),
     "dyski_szczegoly": (2, "zasadny: plik zamka `flock` i znacznik trwającego pomiaru katalogu (efemeryczne, zastępowane przy każdym pomiarze)"),
     "geolokalizacja": (2, "do zmiany: stan pobierania bazy (`.nowy` + `os.replace` bez `fsync`) i pobranie bazy MMDB strumieniowo do pliku obok"),
     "konta_bezpieczenstwo": (1, "zasadny: plik tymczasowy z hasłem dla `chpasswd` (0600, nadpisywany zerami i usuwany od razu)"),
@@ -34,8 +33,6 @@ ZAPISY_ZAMROZONE: dict[str, tuple[int, str]] = {
 WLASNE_KOPIE_ZAMROZONE: dict[str, tuple[int, str]] = {
     "archiwum_zip": (1, "do zmiany: archiwum ZIP pisane strumieniem do pliku obok i podmieniane (W05)"),
     "asystent_ustawienia": (2, "do zmiany: ustawienia i instrukcja asystenta zapisywane na koncie asystenta z `fsync` pliku i katalogu (W10)"),
-    "domeny.alarmy.wyciszenia_akcje": (1, "do W13: plik wyciszeń alarmów, zapis przeniesiony tu z `zbieracze/wyciszenia_alarmow.py` (W02); "
-                                          "`zapisz_atomowo(model.plik(ustawienia), json, 0o600)`"),
     "geolokalizacja": (1, "do zmiany: pobrana baza MMDB synchronizowana przed zamianą (W09)"),
     "klucze_ssh": (2, "do zmiany: zapis pliku kluczy z zachowaniem właściciela, `fsync` pliku i katalogu (W06)"),
     "uprawnienia": (3, "zasadny: dziennik cofania uprawnień — dopisywanie z `fsync`, nie podmiana pliku (W05)"),
