@@ -10,6 +10,8 @@ from unittest import mock
 
 from danaco_diagnostic import __main__ as polecenia
 from danaco_diagnostic import zadania_szczegoly as zs
+from danaco_diagnostic.domeny.serwery import zdalne
+from danaco_diagnostic.domeny.serwery.zdalne import WykonawcaZdalny, Wynik
 from danaco_diagnostic.kontekst import BladPolecenia
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
@@ -322,6 +324,7 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
         self.assertTrue(zdalne.startswith("sudo -n /usr/local/sbin/danaco-diagnostic zadania-szczegoly "))
         self.assertIn('danaco-aio-kopia.timer', zdalne)
         self.assertEqual(nazwane["timeout"], zs.LIMIT_ZDALNY_S)
+        self.assertEqual(zs.LIMIT_ZDALNY_S, 60.0)  # ten sam limit co przed wydzieleniem wykonawcy zdalnego
 
     def test_nazwa_jest_cytowana_dla_powloki_zdalnej(self) -> None:
         serwisy, wywolania = self.odczyt(FalszywyProces(0, b"{}"))
@@ -376,6 +379,31 @@ class TestOdczytuNaInnymSerwerze(PrzypadekZKatalogiem):
             self.assertEqual(serwisy.szczegoly("danaco-nexus", "x.timer"), {"zadanie": "x.timer"})
         zastapienie.assert_called_once()
         self.assertEqual(wywolania, [])
+
+    def test_polecenie_idzie_wykonawca_zdalnym_z_nazwa_zadania_w_argumencie(self) -> None:
+        wykonawca = mock.Mock(spec=WykonawcaZdalny)
+        wykonawca.uruchom.return_value = Wynik(0, json.dumps({"zadanie": "x.timer"}).encode(), b"")
+        serwisy = zs.ZadaniaSerwerow(lambda: self.ustawienia(), wykonawca=wykonawca)
+        self.assertEqual(serwisy.szczegoly("danaco-server", "x.timer"), {"zadanie": "x.timer"})
+        wykonawca.uruchom.assert_called_once_with("danaco-server", "zadania-szczegoly", ['{"zadanie": "x.timer"}'], limit_s=zs.LIMIT_ZDALNY_S, bez_wylaczonych=True)
+
+    def test_starsza_wersja_programu_nie_zna_polecenia_zadan(self) -> None:
+        """Przy kodzie 2 z tekstem „invalid choice” (sąsiad bez tego podpolecenia) odpowiedź jest taka sama jak dla innych operacji na sąsiedzie."""
+        serwisy, _ = self.odczyt(FalszywyProces(zs.KOD_ODMOWY, b"", b"danaco-diagnostic: error: argument polecenie: invalid choice: 'zadania-szczegoly'"))
+        with self.assertRaises(BladAkcji) as kontekst:
+            serwisy.szczegoly("danaco-server", "x.timer")
+        self.assertEqual(kontekst.exception.kod, "program-przestarzaly")
+
+    def test_podstawiony_program_zdalny_widac_w_poleceniu(self) -> None:
+        serwisy, wywolania = self.odczyt(FalszywyProces(0, json.dumps({"zadanie": "x.timer"}).encode()))
+        serwisy.program_zdalny = ["/usr/bin/env", "PYTHONPATH=/p", "python3", "-m", "danaco_diagnostic"]
+        serwisy.szczegoly("danaco-server", "x.timer")
+        self.assertTrue(wywolania[0][0][-1].startswith("sudo -n /usr/bin/env PYTHONPATH=/p python3 -m danaco_diagnostic zadania-szczegoly "))
+        self.assertEqual(serwisy.wykonawca.program_zdalny[0], "/usr/bin/env")
+
+    def test_stale_protokolu_maja_jedno_zrodlo_w_wykonawcy(self) -> None:
+        self.assertEqual((zs.NAKLADKA, zs.KOD_ODMOWY), (zdalne.NAKLADKA, zdalne.KOD_ODMOWY))
+        self.assertEqual(zs.odmowa(1, b"x", "danaco-server").komunikat, "Odczyt zadania na serwerze danaco-server nie powiódł się.")
 
 
 class TestPoleceniaPowloki(PrzypadekZKatalogiem):

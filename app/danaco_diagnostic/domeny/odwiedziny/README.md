@@ -18,7 +18,7 @@ zgodności (`odwiedziny.py`, `odwiedziny_baza.py`, …) usuwane w fali 3.
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | warstwa 4: docstring domeny, `KODY_BLEDOW` (puste — domena używa kodów wspólnych), `__all__` | administrator | tak |
-| `usluga.py` | warstwa 4: klasa `Odwiedziny` (wątek zbierania, pętla geolokalizacji i Search Console, zapytania do bazy własnej i sąsiada), `wykonaj_na_bazie`, `pusty_wynik_dla` | administrator | tak |
+| `usluga.py` | warstwa 4: klasa `Odwiedziny` (wątek zbierania, pętla geolokalizacji i Search Console, zapytania do bazy własnej i — przez wykonawcę zdalnego z `serwery/zdalne.py` — sąsiada), `wykonaj_na_bazie`, `pusty_wynik_dla` | administrator | tak |
 | `zbieranie.py` | warstwa 4: `Zbieracz` — czytanie przyrostowe dzienników, składanie wizyt z odsłon, roboty, dowody przeglądarki, przebudowa po zmianie reguł | administrator | tak |
 | `baza.py` | warstwa 4: baza SQLite odwiedzin (`Baza`), dni i agregaty, klasy wizyt, `polaczenie_odczytu` | administrator | tak |
 | `zapytania.py` | warstwa 4: zestawienia dla strony (`przeglad`, `wizyty`, `teraz`, `witryny`, szereg czasowy), nazwy pozycji i opisy kodów HTTP | administrator | tak |

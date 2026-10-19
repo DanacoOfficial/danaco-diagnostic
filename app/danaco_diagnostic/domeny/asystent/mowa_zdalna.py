@@ -1,10 +1,10 @@
 """Zapasowa mowa lokalna asystenta (rozpoznawanie faster-whisper i synteza Piper) wykonywana na sąsiednim serwerze przez SSH.
 
 Serwer bez katalogu programów Danaco (danaco-server) nie ma ani interpretera z modelem Whisper, ani Pipera: programy i modele są
-tylko na danaco-nexus. Przy ustawionym `asystent.mowa.mowa_serwer` te same programy uruchamia tam `ssh_jako` konta sąsiada, a polecenie zdalne
-jest stałe: budują je wyłącznie ścieżki z ustawień i liczby, nigdy treść pytania ani nagrania. Nagranie i tekst idą standardowym wejściem,
-wynik wraca standardowym wyjściem (jeden wiersz JSON z rozpoznawania, WAV z syntezy). `timeout` kończy zdalny proces po limicie, także gdy
-połączenie SSH zerwało się wcześniej.
+tylko na danaco-nexus. Przy ustawionym `asystent.mowa.mowa_serwer` te same programy uruchamia tam konto sąsiada (polecenie SSH buduje wykonawca zdalny,
+`serwery/zdalne.py`, tak samo jak dla operacji na plikach), a polecenie zdalne jest stałe: budują je wyłącznie ścieżki z ustawień i liczby, nigdy
+treść pytania ani nagrania. Nagranie i tekst idą standardowym wejściem, wynik wraca standardowym wyjściem (jeden wiersz JSON z rozpoznawania,
+WAV z syntezy). `timeout` kończy zdalny proces po limicie, także gdy połączenie SSH zerwało się wcześniej.
 
 Treść skryptu rozpoznawania (`mowa_rozpoznawanie.py`, niecałe 3 KB) jedzie w samym poleceniu (`python -I -c`), a nie jest uruchamiana z kopii programu
 na sąsiedzie: wersja skryptu zawsze zgadza się z wersją usługi na serwerze naprawczym, a sąsiad nie musi mieć wdrożonej tej samej wersji programu. Skutek
@@ -16,12 +16,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...kontekst import SRODOWISKO_POLECEN
-from ...sasiedzi import Sasiad, ssh_do
-from ...ustawienia import Mowa, Ustawienia
+from ...ustawienia import Mowa, Sasiad, Ustawienia
+from ..serwery import zdalne
 
-# Kody wyjścia `ssh` i `timeout`, po których poznaje się błąd połączenia, brak programu i przekroczony czas (jedyna definicja; używa ich też `mowa_google`).
-KOD_BLEDU_SSH = 255
+# Kody wyjścia `ssh` i `timeout`, po których poznaje się błąd połączenia, brak programu i przekroczony czas (jedyna definicja; używa ich też `mowa_google`);
+# kod `ssh` ma jedno źródło w wykonawcy zdalnym, wspólnym z operacjami na plikach i pocztą.
+KOD_BLEDU_SSH = zdalne.KOD_BLEDU_SSH
 KOD_BRAKU_POLECENIA = 127
 KOD_PRZEKROCZENIA_CZASU = 124
 ZABICIE_PO_S = 5
@@ -37,6 +37,10 @@ class SasiadMowy:
     konto: str
     ssh: str
     konfiguracja: str | None = None
+
+    def jako_sasiad(self) -> Sasiad:
+        """Ten sam sąsiad w postaci, jaką zna wykonawca zdalny (`zdalne.polecenie_ssh`)."""
+        return Sasiad(self.serwer, (), self.ssh, self.konto, ssh_konfiguracja=self.konfiguracja)
 
 
 def mowa_zdalna(ustawienia: Ustawienia) -> SasiadMowy | None:
@@ -66,7 +70,7 @@ def polecenie_syntezy(m: Mowa, tempo: float) -> str:
 
 
 def polecenie_ssh(zdalny: SasiadMowy, polecenie: str) -> list[str]:
-    return ssh_do(Sasiad(zdalny.serwer, (), zdalny.ssh, zdalny.konto, ssh_konfiguracja=zdalny.konfiguracja), polecenie)
+    return zdalne.polecenie_ssh(zdalny.jako_sasiad(), polecenie)
 
 
 def opis_bledu(zdalny: SasiadMowy, kod: int) -> str | None:
@@ -84,11 +88,10 @@ def brakujace_pliki(zdalny: SasiadMowy, sciezki: list[Path]) -> list[Path] | Non
     """Które z `sciezki` nie istnieją na sąsiedzie (jedno krótkie połączenie SSH ze stałym poleceniem); None, gdy nie udało się sprawdzić."""
     skrypt = "for p in " + " ".join(shlex.quote(str(s)) for s in sciezki) + '; do [ -e "$p" ] || echo "$p"; done'
     try:
-        wynik = subprocess.run(polecenie_ssh(zdalny, skrypt), capture_output=True, timeout=LIMIT_SPRAWDZENIA_S, env=SRODOWISKO_POLECEN,
-                               stdin=subprocess.DEVNULL, check=False)
+        wynik = zdalne.uruchom_polecenie(polecenie_ssh(zdalny, skrypt), None, LIMIT_SPRAWDZENIA_S)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    if wynik.returncode != 0:
+    if wynik.kod != 0:
         return None
     brak = set(wynik.stdout.decode("utf-8", errors="replace").split("\n"))
     return [s for s in sciezki if str(s) in brak]

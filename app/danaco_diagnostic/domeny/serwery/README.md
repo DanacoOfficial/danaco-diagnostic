@@ -2,21 +2,23 @@
 
 ## Cel
 Domena serwerów Danaco (warstwa 4): sąsiedzi — pozostałe serwery (stan przez sieć prywatną i zapasowo SSH, polecenia podpisane z adresatem `dla`),
-dodawanie i usuwanie serwerów ze strony, test i naprawa połączeń z zamkniętej listy, tunel WireGuard (danaco-vrack). W fali 2 dochodzi `zdalne.py`
-(jeden wykonawca poleceń na tym serwerze i przez SSH — W17), a `StanSasiada` przechodzi do zbieraczy stanu.
+wykonawca zdalny (`zdalne.py`: jedno miejsce, które uruchamia polecenia programu na tym serwerze i przez SSH), dodawanie i usuwanie serwerów ze strony,
+test i naprawa połączeń z zamkniętej listy, tunel WireGuard (danaco-vrack). `StanSasiada` przechodzi do zbieraczy stanu w fali 3.
 
 ## Kto korzysta
 `usluga.py` (`Sasiedzi`, `DodawanieSerwerow`), `akcje.py` (`polaczenia`, `Sasiedzi`), `serwer.py` (`DodawanieSerwerow`, adresy sąsiadów), `dostep.py`
-(`Tunel`), `stan.py` (`StanSasiada`), adaptery `domeny/pliki/serwerow.py`, `domeny/poczta/serwerow.py`, `domeny/zarzadzanie/zadania_szczegoly.py`,
-`odczyty_zarzadzania.py`, `sprawdzenie.py`, `mowa_zdalna.py`, `mowa_google.py`, `odwiedziny.py`, `zarzadzanie_uslugami.py` (`dziala_jako_root`).
-Do fali 3 także przez aliasy w korzeniu pakietu (`danaco_diagnostic/sasiedzi.py`, `dodawanie_serwerow.py`, `polaczenia.py`, `dostep_tunel.py`).
+(`Tunel`), `stan.py` (`StanSasiada`), `odczyty_zarzadzania.py` i `sprawdzenie.py` (`ssh_do`), `zarzadzanie_uslugami.py` (`dziala_jako_root`).
+Wykonawcę zdalnego (`zdalne.py`) wołają adaptery: `domeny/pliki/serwerow.py` i `domeny/poczta/serwerow.py` (przez `OperacjeSerwerow`),
+`domeny/zarzadzanie/zadania_szczegoly.py`, `domeny/odwiedziny/usluga.py` i `domeny/asystent/mowa_zdalna.py`; `OdczytySerwerow` (`odczyty_zarzadzania.py`)
+przechodzi na niego w fali 3. Do fali 3 także przez aliasy w korzeniu pakietu (`danaco_diagnostic/sasiedzi.py`, `dodawanie_serwerow.py`, `polaczenia.py`, `dostep_tunel.py`).
 
 ## Wykaz
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `__init__.py` | docstring domeny, `KODY_BLEDOW` (kody odmów tej domeny → status HTTP), `__all__` (warstwa 4) | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
-| `sasiedzi.py` | stan sąsiadów (HTTP przez WireGuard, zapasowo SSH kanałami trwałego połączenia), polecenia podpisane z polem `dla`, przełącznik root/sudo `dziala_jako_root`, `ssh_do`/`ssh_jako` (warstwa 4) | administrator | tak |
+| `sasiedzi.py` | stan sąsiadów (HTTP przez WireGuard, zapasowo SSH kanałami trwałego połączenia), polecenia podpisane z polem `dla`; publiczne: `Sasiedzi`, `StanSasiada`, `ssh_do`, `ssh_jako`, `jako_konto`, `dziala_jako_root` (przełącznik root/sudo), `POLECENIE_STANU_SSH` (warstwa 4) | administrator | tak |
+| `zdalne.py` | wykonawca zdalny: `WykonawcaZdalny` uruchamia polecenie programu na tym serwerze (`systemd-run --pipe` poza sandboxem) albo na innym (`ssh … sudo -n`), parametry na wejściu, odmowy (kod 2, starsza wersja programu, brak SSH) jako `BladAkcji`, ponawianie odczytów, strumienie; `OperacjeSerwerow` — podstawa adapterów jednego podpolecenia z tokenami pobrań; wspólne stałe protokołu (warstwa 4) | administrator | tak |
 | `dodawanie_serwerow.py` | dodanie serwera ze strony (sprawdzenie SSH, instalacja zdalna, pierwszy stan, dopisanie do żywych ustawień), usunięcie i oznaczenie jako wyłączony (warstwa 4) | administrator | tak |
 | `polaczenia.py` | test połączeń serwera (sondy do podmiany w testach) i zamknięta lista napraw `NAPRAWY` wykonywanych przez `akcje.py` (warstwa 4) | administrator | tak |
 | `dostep_tunel.py` | tunel danaco-vrack (WireGuard przez systemd-networkd): stan połączeń z sąsiadami i komputerem właściciela, ponowne uruchomienie (warstwa 4) | administrator | tak |

@@ -25,7 +25,7 @@ bez uprawnień albo na sąsiedzie przez SSH. Każde polecenie zmieniające wykon
 | `miejsce.py` | wiersz polecenia miejsca Code CLI (`danaco-code-cli command`), walidacja i `RuntimeMaxSec` w składni systemd (warstwa 4) | program (repozytorium) | tak |
 | `mowa.py` | `MowaAsystenta`: rozpoznawanie i synteza (Google, jednostki lokalne, sąsiad), głosy, dziennik błędów jednostek (warstwa 4) | program (repozytorium) | tak |
 | `mowa_google.py` | klient Google Cloud Text-to-Speech i Speech-to-Text, ffmpeg lokalnie albo na sąsiedzie (warstwa 4) | program (repozytorium) | tak |
-| `mowa_zdalna.py` | `SasiadMowy`, polecenia SSH dla programów mowy na sąsiedzie, wspólne polecenie Pipera, kody błędów SSH (warstwa 4) | program (repozytorium) | tak |
+| `mowa_zdalna.py` | `SasiadMowy`, stałe polecenia dla programów mowy na sąsiedzie (polecenie SSH i uruchomienie jednorazowe z wykonawcy zdalnego `serwery/zdalne.py`), wspólne polecenie Pipera, kody błędów SSH, sprawdzenie plików na sąsiedzie (warstwa 4) | program (repozytorium) | tak |
 | `mowa_rozpoznawanie.py` | skrypt rozpoznawania (faster-whisper) uruchamiany w obcym środowisku Pythona; bez importów pakietu, treść wysyłana przez SSH (warstwa 4) | program (repozytorium) | tak |
 | `polecenia.py` | klasyfikacja poleceń asystenta (odczyt / zmiana), opisy kroków dla panelu (warstwa 4) | program (repozytorium) | tak |
 | `proces.py` | proces na koncie miejsca: Code CLI z kluczem konta w potoku i treścią na wejściu; bez importów reszty programu (warstwa 4) | program (repozytorium) | tak |

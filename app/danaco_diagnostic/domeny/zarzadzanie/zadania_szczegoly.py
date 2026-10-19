@@ -2,23 +2,25 @@
 
 Przebiegi składa się z wpisów menedżera systemd o jednostce (pola `MESSAGE_ID`, `INVOCATION_ID`, `JOB_RESULT`, `UNIT_RESULT`),
 a nie z treści komunikatów, więc nie zależą od języka dziennika. Wiersze dziennika przechodzą przez maskowanie sekretów.
-Na tym serwerze odczyt idzie w procesie usługi, na pozostałych — przez SSH poleceniem `danaco-diagnostic zadania-szczegoly`
-(ten sam kod, wynik JSON).
+Na tym serwerze odczyt idzie w procesie usługi, na pozostałych — przez wykonawcę zdalnego (`serwery/zdalne.py`) poleceniem
+`danaco-diagnostic zadania-szczegoly` (ten sam kod, wynik JSON).
 """
 
 import json
 import re
-import shlex
 import subprocess
 from collections.abc import Callable
 from typing import Any
 
 from ... import jednostki, zadania
-from ...kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso
+from ...kontekst import BladZrodla, Kontekst, iso
 from ...oczyszczanie import oczysc_tekst
-from ...sasiedzi import ssh_do
 from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
+from ..serwery.zdalne import KOD_ODMOWY, NAKLADKA, UstawienieWykonawcy, WykonawcaZdalny, odmowa_modulu, odpowiedz_json
+
+# `KOD_ODMOWY` i `NAKLADKA` mają jedną definicję w `serwery/zdalne.py`; `__main__`, `odczyty_zarzadzania` i `uslugi_akcje` importują je jeszcze przez ten moduł.
+__all__ = ["KOD_ODMOWY", "NAKLADKA", "ZadaniaSerwerow", "odmowa", "przebiegi", "szczegoly", "wiersze_dziennika"]
 
 MAKS_PRZEBIEGOW = 10
 MAKS_WPISOW_MENEDZERA = 300
@@ -26,9 +28,6 @@ MAKS_WIERSZY_DZIENNIKA = 80
 MAKS_DLUGOSC_WIERSZA = 400
 LIMIT_ODCZYTU_S = 30.0
 LIMIT_ZDALNY_S = 60.0
-KOD_ODMOWY = 2
-MAKS_BLAD_B = 4096
-NAKLADKA = "/usr/local/sbin/danaco-diagnostic"
 WZOR_WYWOLANIA = re.compile(r"^[0-9a-f]{32}$")
 
 # Identyfikatory komunikatów menedżera systemd (`MESSAGE_ID`, stałe SD_MESSAGE_* z sd-messages.h) o jednostce:
@@ -209,49 +208,32 @@ def szczegoly(k: Kontekst, timer: str) -> dict[str, Any]:
 
 def odmowa(kod_wyjscia: int, bledy: bytes, serwer: str) -> BladAkcji:
     """Odmowa programu na serwerze (kod 2, JSON na stderr), brak łączności SSH (255) albo inny błąd — jako `BladAkcji` dla strony.
-    Używa jej też `odczyty_zarzadzania` (w fali 2 obie trafiają do wspólnego wykonawcy zdalnego)."""
-    if kod_wyjscia == KOD_ODMOWY:
-        try:
-            dane = json.loads(bledy[:MAKS_BLAD_B])
-            return BladAkcji(str(dane["kod"]), str(dane["komunikat"]))
-        except (ValueError, KeyError, TypeError):
-            pass
-    if kod_wyjscia == 255:
-        return BladAkcji("serwer-niedostepny", f"Brak połączenia SSH z serwerem {serwer}.")
-    return BladAkcji("blad-wykonania", f"Odczyt zadania na serwerze {serwer} nie powiódł się.")
+    Używa jej też `odczyty_zarzadzania` (w fali 3 obie przejdą na wspólnego wykonawcę zdalnego)."""
+    return odmowa_modulu(kod_wyjscia, bledy, serwer, komunikat_bledu=f"Odczyt zadania na serwerze {serwer} nie powiódł się.")
 
 
 _odmowa = odmowa  # alias do fali 3 (dawna nazwa prywatna importowana przez `odczyty_zarzadzania`)
 
 
 class ZadaniaSerwerow:
-    """Odczyt szczegółów zadania na wskazanym serwerze: w procesie usługi na tym, przez SSH na pozostałych."""
+    """Odczyt szczegółów zadania na wskazanym serwerze: w procesie usługi na tym, przez SSH (`WykonawcaZdalny`) na pozostałych."""
 
-    def __init__(self, ustawienia: Callable[[], Ustawienia], uruchom: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run) -> None:
+    program_zdalny = UstawienieWykonawcy("program_zdalny")
+
+    def __init__(self, ustawienia: Callable[[], Ustawienia], uruchom: Callable[..., subprocess.CompletedProcess[bytes]] | None = None,
+                 *, wykonawca: WykonawcaZdalny | None = None) -> None:
         self._ustawienia = ustawienia
-        self._uruchom = uruchom
-        self.program_zdalny: list[str] = [NAKLADKA]
+        self.wykonawca = wykonawca or WykonawcaZdalny(ustawienia, uruchom_polecenie=uruchom)
 
     def szczegoly(self, serwer: str, timer: str) -> dict[str, Any]:
         ustawienia = self._ustawienia()
         if serwer == ustawienia.serwer:
             return szczegoly(Kontekst(ustawienia), timer)
-        sasiad = ustawienia.sasiad(serwer)
-        if sasiad is None or not sasiad.ssh or sasiad.wylaczony:
-            raise BladAkcji("serwer-nieznany", f"Serwera {serwer} nie ma na liście albo jest wyłączony.")
-        polecenie = ssh_do(sasiad, "sudo -n " + shlex.join([*self.program_zdalny, "zadania-szczegoly", json.dumps({"zadanie": timer})]))
-        try:
-            wynik = self._uruchom(polecenie, capture_output=True, timeout=LIMIT_ZDALNY_S, env=SRODOWISKO_POLECEN, stdin=subprocess.DEVNULL, check=False)
-        except subprocess.TimeoutExpired as blad:
-            raise BladAkcji("blad-wykonania", f"Serwer {serwer} nie odpowiedział na czas.") from blad
-        except OSError as blad:
-            raise BladAkcji("serwer-niedostepny", f"Nie udało się połączyć z serwerem {serwer} przez SSH.") from blad
-        if wynik.returncode != 0:
-            raise odmowa(wynik.returncode, wynik.stderr, serwer)
-        try:
-            dane = json.loads(wynik.stdout)
-        except ValueError as blad:
-            raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.") from blad
-        if not isinstance(dane, dict) or dane.get("zadanie") != timer:
+        # Nazwa zadania idzie argumentem (jak dotąd): program czyta ją z JSON-u w pierwszym argumencie, a nie ze standardowego wejścia.
+        wynik = self.wykonawca.uruchom(serwer, "zadania-szczegoly", [json.dumps({"zadanie": timer})], limit_s=LIMIT_ZDALNY_S, bez_wylaczonych=True)
+        if wynik.kod != 0:
+            raise odmowa(wynik.kod, wynik.stderr, serwer)
+        dane = odpowiedz_json(wynik.stdout, serwer)
+        if dane.get("zadanie") != timer:
             raise BladAkcji("blad-wykonania", f"Serwer {serwer} zwrócił niepoprawną odpowiedź.")
         return dane
