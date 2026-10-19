@@ -40,6 +40,10 @@ class FalszywiSasiedzi:
     def __init__(self) -> None:
         self.odpowiedzi: list[Any] = []
         self.wyslane: list[tuple[str, dict[str, Any], float]] = []
+        self.rozlaczone: list[str] = []
+
+    def rozlacz(self, serwer: str) -> None:
+        self.rozlaczone.append(serwer)
 
     def wyslij_polecenie(self, serwer: str, tresc: dict[str, Any], czas_s: float) -> dict[str, Any]:
         self.wyslane.append((serwer, tresc, czas_s))

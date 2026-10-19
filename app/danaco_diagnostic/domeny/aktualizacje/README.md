@@ -6,9 +6,10 @@ i przebieg podpolecenia `danaco-diagnostic aktualizuj <rodzaj>`) oraz wstrzymywa
 blokada apt, stan zadania i historia instalacji to zbieracz `zbieracze/aktualizacje.py`, który domena importuje (nigdy odwrotnie).
 
 ## Kto korzysta
-- `__main__.polecenie_aktualizuj` (`wykonaj_zadanie`, `RODZAJE_ZADAN`) i `akcje.py` (`sprawdz_czy_mozna_zaczac`, `uruchom_zadanie`) — w fali 1
-  przez alias `danaco_diagnostic.aktualizacje`, który reeksportuje API zadania ze zbieracza; W13 przepina importy na `domeny.aktualizacje.zadanie`;
-- rejestr akcji `akcje_zarzadzania.MODULY` (`wstrzymaj-pakiet`, `zdejmij-wstrzymanie-pakietu`) przez alias `danaco_diagnostic.wstrzymanie_pakietow`;
+- `__main__.polecenie_aktualizuj` (`wykonaj_zadanie`, `RODZAJE_ZADAN`) — przez alias `danaco_diagnostic.aktualizacje`, który reeksportuje API zadania ze zbieracza
+  (leniwie, dopóki `__main__` nie sięgnie po `domeny.aktualizacje.zadanie`; przepina go W12);
+- rejestr akcji `akcje/rejestr.py` (`REJESTR`): moduły `akcje.py` (`sprawdz-aktualizacje`, `aktualizuj-bezpieczenstwa`, `aktualizuj-wszystkie`) i `wstrzymanie_pakietow.py`
+  (`wstrzymaj-pakiet`, `zdejmij-wstrzymanie-pakietu`) po nowych ścieżkach;
 - testy `testy/test_aktualizacje.py` (klasy zadania), `testy/test_wstrzymanie_pakietow.py` (do fali 3 w `app/testy/`).
 
 ## Wykaz
@@ -16,6 +17,7 @@ blokada apt, stan zadania i historia instalacji to zbieracz `zbieracze/aktualiza
 |---|---|---|---|
 | `__init__.py` | warstwa 4; docstring, `KODY_BLEDOW = {}` (domena odpowiada kodami ogólnymi), `__all__` | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
+| `akcje.py` | warstwa 4; moduł akcji w protokole `ModulAkcji`: `sprawdz-aktualizacje`, `aktualizuj-bezpieczenstwa`, `aktualizuj-wszystkie` (opis z listy pakietów zbieracza, start zadania pod blokadą wspólną z restartem serwera) | administrator | tak |
 | `zadanie.py` | warstwa 4; `RODZAJE_ZADAN`, `POLECENIA_ZADAN`, `sprawdz_czy_mozna_zaczac`, `uruchom_zadanie` (`systemd-run`), `wykonaj_zadanie` (przebieg, plik stanu, dziennik, wpis akcji) | administrator | tak |
 | `wstrzymanie_pakietow.py` | warstwa 4; akcje `wstrzymaj-pakiet`, `zdejmij-wstrzymanie-pakietu` (`apt-mark` poza piaskownicą) | administrator | tak |
 

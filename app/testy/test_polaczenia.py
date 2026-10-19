@@ -5,6 +5,8 @@ import unittest
 from typing import Any
 
 from danaco_diagnostic import polaczenia
+from danaco_diagnostic.akcje import zdalnie
+from danaco_diagnostic.kontekst import BladZrodla
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem, ustawienia_probne
@@ -231,8 +233,164 @@ class TestNaprawyPolaczen(PodstawaAkcji):
         self.assertEqual(self.akcje.testuj_polaczenia("danaco-server")["serwer"], "danaco-server")
         self.assertEqual(self.sasiedzi.wyslane[-1][1]["akcja"], "testuj-polaczenia")
 
+    def test_blad_naprawy_trafia_do_dziennika_krokow_a_nie_przerywa_ponownego_testu(self) -> None:
+        def zepsuty_restart() -> list[str]:
+            raise BladZrodla("Nie udało się odczytać stanu interfejsu.")
+        self.akcje.dostep.uruchom_tunel_ponownie = zepsuty_restart
+        wynik = self.wykonaj(self.przygotuj("napraw-polaczenia")["token"])
+        self.assertEqual(wynik["komunikat"], "Naprawiono 0 z 1; nadal nie działa: Tunel danaco-vrack.")
+        self.assertEqual(wynik["szczegoly"], {"naprawione": 0, "bez_poprawy": 1})
+        self.assertIn("Naprawa (restart tunelu): nie udało się: Nie udało się odczytać stanu interfejsu.", wynik["wiersze"])
+        self.assertTrue(wynik["wiersze"][-1].startswith("Ponowny test: Tunel danaco-vrack: nie działa"))
+
+    def test_ponowny_test_czeka_miedzy_probami(self) -> None:
+        """Po naprawie, która nie pomaga, test powtarza się trzykrotnie z przerwami `spij` (wstrzykiwanymi przez `Akcje`)."""
+        self.akcje.dostep.uruchom_tunel_ponownie = lambda: ["Tunel uruchomiony ponownie."]
+        przerwy: list[float] = []
+        self.akcje.spij = przerwy.append
+        self.wykonaj(self.przygotuj("napraw-polaczenia")["token"])
+        self.assertEqual(przerwy, [2.0, 2.0])
+
     def dziennik_akcji(self) -> str:
         return "\n".join(p.read_text(encoding="utf-8") for p in (self.katalog / "logi").rglob("*") if p.is_file())
+
+
+class TestModuluAkcjiPolaczen(PodstawaAkcji):
+    """Etap 2d: akcje połączeń są w module domeny (`polaczenia.AKCJE`, `waliduj_cel`, `przygotuj`, `wykonaj`), a `Akcje` tylko je wywołuje."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.akcje.sondy_polaczen = lambda: sondy_probne(tunel=TunelProbny("krytyczne"))
+
+    def test_modul_ogloszenia_akcje_odczytu_i_pojedynczej_naprawy(self) -> None:
+        self.assertEqual(polaczenia.AKCJE, ("testuj-polaczenia", "napraw-polaczenia"))
+        self.assertEqual((polaczenia.ODCZYTU, polaczenia.POJEDYNCZO), (("testuj-polaczenia",), ("napraw-polaczenia",)))
+
+    def test_walidacja_celu_to_jedno_polaczenie_albo_wszystkie(self) -> None:
+        for akcja in polaczenia.AKCJE:
+            with self.subTest(akcja=akcja):
+                self.assertEqual(polaczenia.waliduj_cel(akcja, {}), {})
+                self.assertEqual(polaczenia.waliduj_cel(akcja, None), {})
+                self.assertEqual(polaczenia.waliduj_cel(akcja, {"polaczenie": "ssh:danaco-server"}), {"polaczenie": "ssh:danaco-server"})
+                for zly in ({"polaczenie": "Zły Cel!"}, {"polaczenie": 3}, {"polaczenie": "tunel", "x": 1}, {"inne": 1}, "tunel", ["tunel"]):
+                    with self.assertRaises(BladAkcji) as blad:
+                        polaczenia.waliduj_cel(akcja, zly)
+                    self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_przygotowanie_testu_to_odmowa_bo_test_jest_odczytem(self) -> None:
+        with self.assertRaises(BladAkcji) as blad:
+            polaczenia.przygotuj(self.akcje._kontekst(), self.u, "testuj-polaczenia", {})
+        self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_wykonanie_testu_zwraca_wyniki_podsumowanie_i_chwile_sprawdzenia(self) -> None:
+        wynik = self.akcje.wykonaj_lokalnie("testuj-polaczenia", {})
+        self.assertEqual(wynik["komunikat"], "Sprawdzono połączenia.")
+        szczegoly = wynik["szczegoly"]
+        self.assertEqual(szczegoly["serwer"], "danaco-nexus")
+        self.assertRegex(szczegoly["sprawdzono"], r"^\d{4}-\d{2}-\d{2}T")
+        self.assertEqual(szczegoly["podsumowanie"], polaczenia.podsumowanie(szczegoly["polaczenia"]))
+        self.assertEqual(szczegoly["podsumowanie"]["nie_dziala"], 1)
+
+    def test_wykonanie_testu_jednego_polaczenia(self) -> None:
+        szczegoly = self.akcje.wykonaj_lokalnie("testuj-polaczenia", {"polaczenie": "tunel"})["szczegoly"]
+        self.assertEqual([w["id"] for w in szczegoly["polaczenia"]], ["tunel"])
+        bezposrednio = self.akcje.polaczenia_lokalnie("tunel")
+        self.assertEqual(list(bezposrednio), list(szczegoly))
+        self.assertEqual([w["id"] for w in bezposrednio["polaczenia"]], ["tunel"])
+
+    def test_naprawa_wymaga_pojedynczego_wykonania(self) -> None:
+        """Dwie naprawy naraz odmawiają: blokadę „jedna naraz” składa `Akcje` z listy `POJEDYNCZO` modułu."""
+        blokada = self.akcje._w_toku["napraw-polaczenia"]
+        self.assertTrue(blokada.acquire(blocking=False))
+        try:
+            self.assertEqual(self.kod_bledu(self.akcje.wykonaj_lokalnie, "napraw-polaczenia", {}), "cel-niedozwolony")
+        finally:
+            blokada.release()
+        self.assertNotIn("testuj-polaczenia", self.akcje._w_toku)
+
+
+class TestWykonaniaNaprawPolaczen(PodstawaAkcji):
+    """Każda naprawa z zamkniętej listy `NAPRAWY` robi to, co obiecuje jej opis; kod napraw leży w module `polaczenia`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.akcje.spij = lambda s: None
+
+    def napraw(self, naprawa: str, polaczenie: str = "ssh:danaco-server") -> str:
+        return polaczenia._wykonaj_jedna_naprawe(self.akcje._kontekst(), naprawa, {"id": polaczenie})
+
+    def wykonawca_caddy(self, laduje: str = "loaded", kod_przeladowania: int = 0, tekst: str = "") -> None:
+        def wykonawca(argv: list[str], czas_s: float) -> tuple[int, str]:
+            self.polecenia.append(argv)
+            if argv[:2] == ["systemctl", "show"]:
+                return 0, f"LoadState={laduje}\nActiveState=active\n"
+            if argv[:2] == ["systemctl", "reload"]:
+                return kod_przeladowania, tekst
+            return 1, ""
+        self.akcje.wykonawca = wykonawca
+
+    def test_ssh_odnow_zestawia_polaczenie_od_nowa_i_prosi_sasiada_o_klucze(self) -> None:
+        self.sasiedzi.odpowiedzi.append({"ok": True, "komunikat": "Klucze zgadzają się ze wzorcem.", "szczegoly": {}})
+        self.assertEqual(
+            self.napraw("ssh-odnow"), "Połączenie SSH z danaco-server zestawione od nowa; serwer danaco-server: Klucze zgadzają się ze wzorcem.",
+        )
+        self.assertEqual(self.sasiedzi.rozlaczone, ["danaco-server"])
+        self.assertEqual(self.sasiedzi.wyslane, [("danaco-server", {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, zdalnie.LIMIT_POLECENIA_ZDALNEGO_S)])
+
+    def test_ssh_odnow_gdy_sasiad_odmawia_zostaje_zestawione_polaczenie_i_powod(self) -> None:
+        self.sasiedzi.odpowiedzi.append({"ok": False, "kod": "cel-niedozwolony", "komunikat": "Brak wzorca dostępu."})
+        self.assertEqual(
+            self.napraw("ssh-odnow"),
+            "Połączenie SSH z danaco-server zestawione od nowa; przywrócenie kluczy na danaco-server nie udało się: Brak wzorca dostępu.",
+        )
+        self.assertEqual(self.sasiedzi.rozlaczone, ["danaco-server"])
+
+    def test_sshd_przywroc_oddaje_wiersze_albo_mowi_ze_nie_bylo_czego_przywracac(self) -> None:
+        self.akcje.dostep.przywroc_sshd = lambda: ["Plik sshd_config przywrócony.", "Serwer SSH przeładowany."]
+        self.assertEqual(self.napraw("sshd-przywroc"), "Plik sshd_config przywrócony. Serwer SSH przeładowany.")
+        self.akcje.dostep.przywroc_sshd = lambda: []
+        self.assertEqual(self.napraw("sshd-przywroc"), "Ustawienia SSH zgadzają się ze wzorcem; nie było czego przywracać.")
+
+    def test_restart_dns_i_rdzenia_too_to_ponowne_uruchomienie_ich_uslug(self) -> None:
+        for naprawa, jednostka in (("dns-restart", polaczenia.JEDNOSTKA_DNS), ("too-restart", polaczenia.JEDNOSTKA_TOO)):
+            with self.subTest(naprawa=naprawa):
+                self.stan_uslugi.update({"InvocationID": "aaa"})
+                self.assertEqual(self.napraw(naprawa), f"Usługa {jednostka} została uruchomiona ponownie i działa.")
+                self.assertIn(["systemctl", "restart", "--no-block", jednostka], self.polecenia)
+
+    def test_przeladowanie_caddy_wola_systemctl_reload_na_wczytanej_jednostce(self) -> None:
+        self.wykonawca_caddy()
+        self.assertEqual(self.napraw("caddy-przeladuj"), "Ustawienia danaco-caddy.service przeładowane.")
+        self.assertIn(["systemctl", "reload", "danaco-caddy.service"], self.polecenia)
+
+    def test_przeladowanie_caddy_bez_uslugi_i_z_bledem_systemu(self) -> None:
+        self.wykonawca_caddy(laduje="not-found")
+        with self.assertRaises(BladAkcji) as blad:
+            self.napraw("caddy-przeladuj")
+        self.assertEqual((blad.exception.kod, blad.exception.komunikat), ("blad-wykonania", "Na tym serwerze nie ma usługi Caddy."))
+        self.wykonawca_caddy(kod_przeladowania=1, tekst="Job failed.\n")
+        with self.assertRaises(BladAkcji) as blad:
+            self.napraw("caddy-przeladuj")
+        self.assertEqual(blad.exception.komunikat, "Przeładowanie danaco-caddy.service nie powiodło się: Job failed..")
+
+    def test_nieznana_naprawa_to_blad_akcji(self) -> None:
+        with self.assertRaises(BladAkcji) as blad:
+            self.napraw("nie-ma-takiej")
+        self.assertEqual(blad.exception.kod, "akcja-nieznana")
+
+    def test_wszystkie_naprawy_z_listy_maja_wykonanie(self) -> None:
+        """Lista `NAPRAWY` i kod wykonania nie rozjeżdżają się: żadna naprawa z listy nie kończy się „nieznana naprawa”."""
+        self.wykonawca_caddy()
+        self.akcje.dostep.uruchom_tunel_ponownie = lambda: ["Tunel uruchomiony ponownie."]
+        self.akcje.dostep.przywroc_sshd = lambda: []
+        for naprawa in polaczenia.NAPRAWY:
+            with self.subTest(naprawa=naprawa):
+                self.sasiedzi.odpowiedzi.append({"ok": True, "komunikat": "ok", "szczegoly": {}})
+                self.stan_uslugi.update({"InvocationID": "aaa"})
+                try:
+                    self.napraw(naprawa)
+                except BladAkcji as blad:
+                    self.assertNotEqual(blad.kod, "akcja-nieznana")
 
 
 if __name__ == "__main__":

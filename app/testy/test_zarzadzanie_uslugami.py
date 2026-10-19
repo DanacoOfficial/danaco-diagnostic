@@ -8,7 +8,9 @@ from unittest import mock
 from danaco_diagnostic import akcje as modul_akcji
 from danaco_diagnostic import krytyczne, uslugi
 from danaco_diagnostic import zarzadzanie_uslugami as zu
+from danaco_diagnostic.akcje.rejestr import REJESTR, ModulAkcji
 from danaco_diagnostic.kontekst import BladZrodla
+from danaco_diagnostic.rdzen.opis_akcji import OpisAkcji
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 
 from .podstawa import PrzypadekZKatalogiem
@@ -714,6 +716,59 @@ class TestAkcjiUslugNaDrugimSerwerze(PodstawaUslug):
         with self.assertRaises(BladAkcji) as kontekst:
             self.wykonaj(token)
         self.assertEqual(kontekst.exception.dodatkowe, {"dziennik": ["wiersz"]})
+
+
+class TestModuluAkcjiUslug(PodstawaUslug):
+    """Usługi systemd są modułem w protokole `ModulAkcji` (A03-08, A6 nr 3): opis to `OpisAkcji`, a blokada „jedna akcja na jednostkę” leży w `wykonaj`."""
+
+    def test_modul_jest_w_rejestrze_a_jego_akcje_pochodza_ze_zbieracza(self) -> None:
+        self.assertIn(zu, REJESTR)
+        self.assertIsInstance(zu, ModulAkcji)
+        self.assertEqual(zu.AKCJE, uslugi.AKCJE_USLUG)
+        self.assertFalse(hasattr(zu, "Przygotowanie"))
+
+    def test_walidacja_celu_to_nazwa_jednostki(self) -> None:
+        for akcja in zu.AKCJE:
+            with self.subTest(akcja=akcja):
+                self.assertEqual(zu.waliduj_cel(akcja, {"jednostka": "danaco-x.service"}), {"jednostka": "danaco-x.service"})
+                for zly in (None, {}, "danaco-x.service", {"jednostka": "x; reboot.service"}, {"jednostka": 5}, {"jednostka": "danaco-x.service", "x": 1}):
+                    with self.assertRaises(BladAkcji) as blad:
+                        zu.waliduj_cel(akcja, zly)
+                    self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_przygotowanie_zwraca_opis_akcji(self) -> None:
+        opis = zu.przygotuj(self.akcje._kontekst(), self.u, zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"})
+        self.assertIsInstance(opis, OpisAkcji)
+        self.assertEqual(opis.opis, "Zatrzymać usługę danaco-x.service na serwerze danaco-nexus?")
+        self.assertEqual((opis.ryzyko, opis.odwracalne, opis.krytyczne), ("srednie", "czesciowo", None))
+        self.assertEqual(opis.szczegoly[0], ("Stan", "działa"))
+
+    def test_blokada_dotyczy_jednostki_a_nie_wszystkich_uslug(self) -> None:
+        self.systemd.dodaj("danaco-y.service")
+        wsp = self.akcje._kontekst().wspolpracownicy
+        wsp.uslugi_w_toku.add("danaco-x.service")
+        wynik = zu.wykonaj(self.akcje._kontekst(), self.u, zu.ZATRZYMAJ, {"jednostka": "danaco-y.service"})
+        self.assertEqual(wynik["komunikat"], "Usługa danaco-y.service została zatrzymana.")
+        self.assertEqual(wsp.uslugi_w_toku, {"danaco-x.service"})
+        with self.assertRaises(BladAkcji) as blad:
+            zu.wykonaj(self.akcje._kontekst(), self.u, zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"})
+        self.assertEqual(blad.exception.kod, "cel-niedozwolony")
+        self.assertIn("Inna akcja na usłudze danaco-x.service jest już w trakcie wykonywania", blad.exception.komunikat)
+
+    def test_wykonanie_na_jednostce_nie_bierze_blokady_bo_pilnuje_jej_tylko_wykonaj(self) -> None:
+        """Naprawa połączeń restartuje `systemd-resolved` i rdzeń Too przez `wykonaj_na_jednostce`, jak przed wydzieleniem modułu."""
+        k = self.akcje._kontekst()
+        k.wspolpracownicy.uslugi_w_toku.add("danaco-x.service")
+        wynik = zu.wykonaj_na_jednostce(k, zu.ZATRZYMAJ, "danaco-x.service", lambda s: None)
+        self.assertEqual(wynik["komunikat"], "Usługa danaco-x.service została zatrzymana.")
+
+    def test_blokada_jest_zdejmowana_takze_gdy_odczyt_stanu_zawiedzie(self) -> None:
+        k = self.akcje._kontekst()
+        with mock.patch.object(zu, "wykonaj_na_jednostce", side_effect=BladZrodla("Nie udało się odczytać.")), self.assertRaises(BladAkcji) as blad:
+            zu.wykonaj(k, self.u, zu.ZATRZYMAJ, {"jednostka": "danaco-x.service"})
+        self.assertEqual(blad.exception.kod, "blad-wykonania")
+        self.assertEqual(blad.exception.komunikat, "Nie udało się odczytać. Sprawdź stan usługi danaco-x.service po odświeżeniu strony.")
+        self.assertEqual(k.wspolpracownicy.uslugi_w_toku, set())
 
 
 if __name__ == "__main__":

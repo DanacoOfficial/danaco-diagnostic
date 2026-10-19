@@ -5,7 +5,9 @@ from unittest import mock
 
 from danaco_diagnostic import akcje_zadan, poza_sandbox
 from danaco_diagnostic.akcje import Akcje
-from danaco_diagnostic.uwierzytelnianie import Uwierzytelnianie
+from danaco_diagnostic.akcje.rejestr import REJESTR, ModulAkcji
+from danaco_diagnostic.rdzen.opis_akcji import OpisAkcji
+from danaco_diagnostic.uwierzytelnianie import BladAkcji, Uwierzytelnianie
 from danaco_diagnostic.zbieracze import aktualizacje, kopie
 
 from .podstawa import ustawienia_probne
@@ -356,6 +358,43 @@ class TestZadanNaDrugimSerwerze(PodstawaAkcjiZadan):
         odbiorca = Akcje(ustawienia, Uwierzytelnianie(ustawienia, self.zegar, self.zegar_unix), FalszywiSasiedzi(), wykonawca=self.wykonawca)
         tresc, podpis = self.uw.podpisz({"akcja": "wylacz-zadanie", "cel": {"jednostka": "x.service"}, "tryb": "wykonaj"})
         self.assertEqual(self.kod_bledu(odbiorca.wykonaj_podpisane, tresc, podpis, "10.77.0.2"), "zle-zadanie")
+
+
+class TestModuluAkcjiZadan(PodstawaAkcjiZadan):
+    """Zadania zaplanowane są modułem w protokole `ModulAkcji` (A03-08): opis to `OpisAkcji`, a odpowiedź dla okna składa `Akcje` w jednym miejscu."""
+
+    def test_modul_jest_w_rejestrze_i_ogloszenia_trzy_akcje(self) -> None:
+        self.assertIn(akcje_zadan, REJESTR)
+        self.assertIsInstance(akcje_zadan, ModulAkcji)
+        self.assertEqual(akcje_zadan.AKCJE, ("uruchom-zadanie-teraz", "wlacz-zadanie", "wylacz-zadanie"))
+        self.assertEqual(akcje_zadan.AKCJE, akcje_zadan.AKCJE_ZADAN)
+
+    def test_walidacja_celu_ma_wspolny_ksztalt_modulow_akcji(self) -> None:
+        for akcja in akcje_zadan.AKCJE:
+            with self.subTest(akcja=akcja):
+                self.assertEqual(akcje_zadan.waliduj_cel(akcja, {"jednostka": "danaco-x.timer"}), {"jednostka": "danaco-x.timer"})
+                for zly in ({}, None, {"jednostka": "danaco-x.service"}, {"jednostka": "danaco-x.timer", "x": 1}, "danaco-x.timer"):
+                    with self.assertRaises(BladAkcji) as blad:
+                        akcje_zadan.waliduj_cel(akcja, zly)
+                    self.assertEqual(blad.exception.kod, "zle-zadanie")
+
+    def test_przygotowanie_zwraca_opis_akcji_ze_szczegolami_w_krotkach(self) -> None:
+        self.dodaj("danaco-x.timer")
+        with self.kontekst_czasu():
+            opis = akcje_zadan.przygotuj(self.akcje._kontekst(), self.u, "uruchom-zadanie-teraz", {"jednostka": "danaco-x.timer"})
+        self.assertIsInstance(opis, OpisAkcji)
+        self.assertEqual((opis.opis, opis.ryzyko, opis.odwracalne, opis.krytyczne), ("Uruchomić teraz zadanie danaco-x?", "niskie", "nie", None))
+        self.assertEqual(opis.szczegoly[0], ("Zadanie", "danaco-x"))
+
+    def test_krytyczne_wylaczenie_niesie_skutek_w_opisie_akcji(self) -> None:
+        self.dodaj("danaco-kosz-czysc.timer")
+        with self.kontekst_czasu():
+            opis = akcje_zadan.przygotuj(self.akcje._kontekst(), self.u, "wylacz-zadanie", {"jednostka": "danaco-kosz-czysc.timer"})
+        self.assertEqual((opis.ryzyko, opis.krytyczne), ("wysokie", akcje_zadan.SKUTEK_WYLACZENIA_KRYTYCZNEGO))
+        self.assertTrue(opis.ostrzezenia[0].startswith("Obiekt krytyczny dla serwera. "))
+
+    def test_nie_ma_juz_osobnej_reprezentacji_opisu_w_slowniku(self) -> None:
+        self.assertFalse(hasattr(akcje_zadan, "_dane_przygotowania"))
 
 
 class TestWspolnegoPoleceniaPozaPiaskownica(unittest.TestCase):
