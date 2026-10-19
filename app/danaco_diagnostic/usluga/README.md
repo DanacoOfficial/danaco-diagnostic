@@ -1,0 +1,19 @@
+# app/danaco_diagnostic/usluga
+
+## Cel
+Usługa (warstwa 7): proces `danaco-diagnostic usluga` — zbieranie stanu serwera, odpytywanie pozostałych serwerów Danaco, generowanie strony i serwery HTTP.
+Ścieżka importu `danaco_diagnostic.usluga.Usluga` jest stała (korzystają z niej polecenie `usluga`, testy i próbna usługa testów od początku do końca).
+Pakiet zastąpił dawny moduł `usluga.py`; kolejne pliki powstają przy jego rozbiciu (projekt architektury, rozdz. C.4).
+
+## Kto korzysta
+`polecenia/usluga.py` (`Usluga(...).uruchom()`), `app/testy/test_usluga.py`, `test_serwer_naprawczy.py`, `test_punkty_kopii.py`, `test_terminal_api.py`
+i `app/testy/e2e/usluga_probna.py`.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `__init__.py` | klasa `Usluga`: współpracownicy, próbkowanie stanu, wątki i serwery HTTP, uruchomienie z watchdogiem systemd (warstwa 7) | administrator | tak |
+| `README.md` | ten opis | administrator | tak |
+
+## Sprzątanie
+Nic nie przyrasta: stan i strona leżą w katalogach ustawień (`katalog_stanu`, `wyjscie`), a ich zapisy są atomowe.

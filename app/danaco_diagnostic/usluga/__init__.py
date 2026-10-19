@@ -11,36 +11,36 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
-from . import stan as modul_stanu
-from .akcje import Akcje
-from .aplikacja import Aplikacja
-from .asystent import Asystent
-from .config_usluga import DanacoConfigUslugi
-from .dodawanie_serwerow import DodawanieSerwerow
-from .dziennik import dziennik
-from .kontekst import Kontekst
-from .logowanie import Logowanie
-from .odwiedziny import Odwiedziny
-from .pliki_serwerow import PlikiSerwerow
-from .podglady_uprawnien import PodgladyUprawnien
-from .poczta_serwerow import PocztaSerwerow
-from .pliki import zapisz_atomowo
-from .poczta import Poczta
-from .powiadomienia_alarmow import PowiadomieniaAlarmow
-from .powiadomienia_push import KluczeVapid, PowiadomieniaPush
-from .profil import Profil
-from .sasiedzi import Sasiedzi
-from .serwer import SerwerHTTP, SerwerHTTPGniazdo
-from .strona import Strona
-from .strony import MonitorStron, SekcjeSasiadow
-from .terminal import Terminale
-from .trend import Trend
-from .ustawienia import SCIEZKA_USTAWIEN, Ustawienia
-from .uwierzytelnianie import Uwierzytelnianie
-from .wyniki_maszyn import WynikiMaszyn
-from .odczyty_zarzadzania import OdczytySerwerow
-from .zadania_szczegoly import ZadaniaSerwerow
+from .. import dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
+from .. import stan as modul_stanu
+from ..akcje import Akcje
+from ..aplikacja import Aplikacja
+from ..asystent import Asystent
+from ..config_usluga import DanacoConfigUslugi
+from ..dodawanie_serwerow import DodawanieSerwerow
+from ..dziennik import dziennik
+from ..kontekst import Kontekst
+from ..logowanie import Logowanie
+from ..odwiedziny import Odwiedziny
+from ..pliki_serwerow import PlikiSerwerow
+from ..podglady_uprawnien import PodgladyUprawnien
+from ..poczta_serwerow import PocztaSerwerow
+from ..pliki import zapisz_atomowo
+from ..poczta import Poczta
+from ..powiadomienia_alarmow import PowiadomieniaAlarmow
+from ..powiadomienia_push import KluczeVapid, PowiadomieniaPush
+from ..profil import Profil
+from ..sasiedzi import Sasiedzi
+from ..serwer import SerwerHTTP, SerwerHTTPGniazdo
+from ..strona import Strona
+from ..strony import MonitorStron, SekcjeSasiadow
+from ..terminal import Terminale
+from ..trend import Trend
+from ..ustawienia import SCIEZKA_USTAWIEN, Ustawienia
+from ..uwierzytelnianie import Uwierzytelnianie
+from ..wyniki_maszyn import WynikiMaszyn
+from ..odczyty_zarzadzania import OdczytySerwerow
+from ..zadania_szczegoly import ZadaniaSerwerow
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
