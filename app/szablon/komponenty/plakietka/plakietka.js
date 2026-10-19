@@ -2,9 +2,9 @@ import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { ETYKIETY_STOPNI, IKONY_POZIOMU } from "../../wspolne/oceny.js";
 
-export function plakietka(poziom, tekst, opis, klucz) {
+export function plakietka(poziom, tekst, opis, klucz, wariant) {
   const p = IKONY_POZIOMU[poziom] ? poziom : "neutralna";
-  return h("span", { klasa: ["plakietka", "plakietka-" + p], opis, klucz }, ikona(IKONY_POZIOMU[p]), tekst);
+  return h("span", { klasa: ["plakietka", "plakietka-" + p, wariant && "plakietka-" + wariant], opis, klucz }, ikona(IKONY_POZIOMU[p]), tekst);
 }
 
 export function plakietkaOceny(poziom, klucz) {

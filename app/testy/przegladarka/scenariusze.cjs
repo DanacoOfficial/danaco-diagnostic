@@ -1217,7 +1217,7 @@ async function scenariuszOkienKazdejNaprawy(przegladarka) {
     await przycisk.click();
     await okno.locator("#okno-wykonaj").waitFor({ timeout: 10000 });
     const t = (await okno.innerText()).replace(/\s+/g, " ");
-    const tlo = await okno.locator(".okno-naprawy-ocena-akcji .okno-naprawy-ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    const tlo = await okno.locator(".okno-naprawy-ocena-akcji .plakietka-ryzyko").first().evaluate((e) => getComputedStyle(e).backgroundColor);
     wynik(`okno „${nazwa}”: co się stanie, ryzyko w kolorze i czy można cofnąć`, /Co się stanie/i.test(t) && /Ryzyko (niskie|średnie|wysokie)/.test(t) && /Czy można cofnąć/i.test(t) && tlo !== "rgba(0, 0, 0, 0)", tlo);
     await okno.getByRole("button", { name: "Anuluj" }).click();
   }

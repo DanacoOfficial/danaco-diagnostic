@@ -11,7 +11,8 @@
   .plakietka.plakietka-info { background: var(--info-tlo); color: var(--info); border-color: var(--info-linia); }
   .plakietka.plakietka-neutralna { background: var(--neutralne-tlo); color: var(--neutralne); border-color: var(--neutralne-linia); }
   .plakietka-rola { display: inline-block; padding: 1px 10px; border-radius: var(--promien-pigulki); background: var(--powierzchnia-3); color: var(--tekst-silny); font-size: 0.8125rem; font-weight: 600; white-space: var(--zawijanie-etykiet, nowrap); }
-  .plakietka-ryzyka { font-weight: 700; }
+  /* Plakietka poziomu ryzyka naprawy (`ryzykoPlakietka`): kolory z poziomu (ok, uwaga, krytyczne), pogrubienie i większy rozmiar; wiersz i zawijanie jak w tekście obok. */
+  .plakietka.plakietka-ryzyko { --plakietka-wciecie: 2px 12px 2px 10px; --plakietka-rozmiar: 0.875rem; font-weight: 700; line-height: inherit; white-space: normal; vertical-align: baseline; }
   .plakietka-probki { display: flex; flex-wrap: wrap; gap: 8px; }
   @media (forced-colors: active) {
     .plakietka { border: 1px solid CanvasText; }
