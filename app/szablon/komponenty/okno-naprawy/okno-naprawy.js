@@ -207,7 +207,7 @@ function naglowekOkna(tytul) {
   const k = OKNO.kontekst;
   // Tytuł z `tabindex=-1` dostaje fokus po przygotowaniu: Enter nie wykona naprawy, zanim właściciel przeczyta skutki (decyzja D-34).
   return h("div", { klasa: "okno-naglowek" },
-    h("div", null, h("p", { klasa: "k-kicker" }, nadtytulOkna(k) + " · " + (k ? k.serwer : "")), h("h2", { id: "okno-akcji-tytul", tabindex: "-1" }, tytul)),
+    h("div", null, h("p", { klasa: "k-nadtytul" }, nadtytulOkna(k) + " · " + (k ? k.serwer : "")), h("h2", { id: "okno-akcji-tytul", tabindex: "-1" }, tytul)),
     przyciskZamknieciaOkna());
 }
 

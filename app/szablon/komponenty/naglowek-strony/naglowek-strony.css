@@ -7,7 +7,7 @@
   .naglowek-strony-lewa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; align-content: start; min-width: 0; }
   .naglowek-strony-lewa > * { max-width: 100%; }
   .naglowek-strony h1 { outline: none; overflow-wrap: anywhere; }
-  .naglowek-strony .naglowek-strony-k-lead { overflow-wrap: anywhere; }
+  .naglowek-strony .naglowek-strony-wstep { overflow-wrap: anywhere; }
   .naglowek-strony .naglowek-strony-tytul-wiersz { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
   .naglowek-strony-akcje-pasma { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 4px; }
   .naglowek-strony.naglowek-strony-ze-znakiem::before {

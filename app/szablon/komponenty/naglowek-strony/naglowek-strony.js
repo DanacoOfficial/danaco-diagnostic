@@ -33,11 +33,12 @@ export function naglowekStrony(w) {
       onclick: (e) => { if (app.nr > 0 && w.wroc.wstecz) { e.preventDefault(); zapiszMiejsce(); history.back(); } },
     }, ikona("strzalka-wstecz"), w.wroc.tekst) : null,
     okruszki(w.okruszki),
-    nadtytul ? h("p", { klasa: "k-kicker", klucz: "kicker" }, nadtytul) : null,
+    // `k-kicker` to dawna nazwa klasy: scenariusze przeglądarkowe jeszcze jej szukają, więc zostaje obok `k-nadtytul` do fali 3.
+    nadtytul ? h("p", { klasa: "k-nadtytul k-kicker", klucz: "nadtytul" }, nadtytul) : null,
     h("div", { klasa: "naglowek-strony-tytul-wiersz", klucz: "tytul-wiersz" },
       h("h1", { id: "tytul-widoku", klasa: tytulKlasa, tabindex: "-1", opis: w.opisTytulu || null }, w.h1),
       w.plakietka || null),
-    wstep ? h("p", { klasa: "k-lead naglowek-strony-k-lead", klucz: "lead" }, wstep) : null,
+    wstep ? h("p", { klasa: "k-wstep naglowek-strony-wstep", klucz: "wstep" }, wstep) : null,
     w.akcjePasma && w.akcjePasma.length ? h("div", { klasa: "naglowek-strony-akcje-pasma", klucz: "akcje-pasma" }, w.akcjePasma) : null);
   return h("div", { klasa: ["naglowek-strony", w.znakWodny && "naglowek-strony-ze-znakiem"], klucz: "pasmo" },
     h("div", { klasa: ["opakowanie", "naglowek-strony-wnetrze", w.skrot && "naglowek-strony-z-karta"], klucz: "pasmo|wnetrze" }, lewa, w.skrot || null));
