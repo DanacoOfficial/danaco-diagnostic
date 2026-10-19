@@ -616,7 +616,7 @@ class PakietKarty(unittest.TestCase):
 
     def test_karta_uzywa_jedynego_mechanizmu_pakietow_na_zadanie(self) -> None:
         self.assertIn("hooki", skladanie_interfejsu.PAKIETY_NA_ZADANIE)
-        ladowanie = (SZABLON_STRONY / "komponenty/config-hooks/config-hooks-ladowanie.js").read_text(encoding="utf-8")
+        ladowanie = (SZABLON_STRONY / "komponenty/hooki/hooki-ladowanie.js").read_text(encoding="utf-8")
         self.assertIn('zaladujPakietNaZadanie("hooki")', ladowanie)
         self.assertNotIn("fetch(", ladowanie)
         self.assertFalse(hasattr(skladanie_interfejsu, "PAKIET_HOOKOW"))
@@ -629,7 +629,7 @@ class PakietKarty(unittest.TestCase):
             self.assertIn(fragment, pakiet)
         pakiet_config = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "config")
         self.assertIn("function trescKartyRegul", pakiet_config)
-        self.assertIn("function hooksCardContent", pakiet_config)  # dawna nazwa, dopóki zakladka-config.js (W07) importuje ją pod starą nazwą
+        self.assertNotIn("hooksCardContent", pakiet_config)  # dawna nazwa zniknęła razem z komponentem config-hooks
 
     def test_pakiet_jest_jedna_fabryka_z_arkuszem_i_bez_eval_ani_elementu_style(self) -> None:
         pakiet = skladanie_interfejsu.zloz_pakiet(SZABLON_STRONY / "index.html", "hooki")

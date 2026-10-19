@@ -13,7 +13,7 @@ Ekran jest zaimplementowany w programie (komponent `config-dostepy`, domena `dom
 
 ## 1. Ekran
 
-Trasa `#/dostepy` (menu Narzędzia › Dostępy, wyszukiwarka „Dostępy”). Komponent `szablon/komponenty/config-dostepy/` w pakiecie na żądanie `narzedzia`.
+Trasa `#/dostepy` (menu Narzędzia › Dostępy, wyszukiwarka „Dostępy”). Komponent `szablon/komponenty/dostepy/` w pakiecie na żądanie `narzedzia`.
 
 | Blok | Pola | Co zmienia |
 |---|---|---|

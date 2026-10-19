@@ -256,7 +256,7 @@ async function kosz(strona, serwer) {
 
 // Widoki hooków (Danaco Config), Centrum zleceń, Wydań oraz Kosztów i limitów tylko do odczytu: adres, tytuł h1, koniec ładowania bez komunikatu krytycznego i znacznik treści widoku.
 const WIDOKI_FUNKCJI = [
-  { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: ".config-hooks" },
+  { adres: "#/danaco-config/hooki", h1: "Danaco Config", nazwa: "hooki", opis: "Hooki (Danaco Config): lista reguł do odczytu", znacznik: ".hooki" },
   { adres: "#/zlecenia", h1: "Centrum zleceń", nazwa: "zlecenia", opis: "Centrum zleceń: stan agentów i zleceń" },
   { adres: "#/wydania", h1: "Wydania", nazwa: "wydania", opis: "Wydania: stan wydań (na serwerze bez projektu informacja)" },
   { adres: "#/koszty", h1: "Koszty i limity", nazwa: "koszty", opis: "Koszty i limity: konta modelu" },

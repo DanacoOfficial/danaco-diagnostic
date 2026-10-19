@@ -515,15 +515,15 @@ class AkcjeZlecen(Podstawa):
 
 class Interfejs(unittest.TestCase):
     def test_pakiet_narzedzi_zawiera_komponent_zlecen(self) -> None:
-        self.assertIn("komponenty/config-orders/config-orders.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
+        self.assertIn("komponenty/zlecenia/zlecenia.js", skladanie_interfejsu.PAKIETY_NA_ZADANIE["narzedzia"])
         szablon = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
         kod = skladanie_interfejsu.zloz_pakiet(szablon, "narzedzia")
         self.assertIn("function widokZlecen", kod)
         self.assertIn("pobierzZlecenia", kod)
 
     def test_komponent_nie_ma_important_i_uzywa_zmiennych_motywu(self) -> None:
-        katalog = Path(__file__).resolve().parents[1] / "szablon" / "komponenty" / "config-orders"
-        css = (katalog / "config-orders.css").read_text(encoding="utf-8")
+        katalog = Path(__file__).resolve().parents[1] / "szablon" / "komponenty" / "zlecenia"
+        css = (katalog / "zlecenia.css").read_text(encoding="utf-8")
         self.assertNotIn("!important", css)
         self.assertNotRegex(css, r"#[0-9a-fA-F]{3,8}\b")
         self.assertIn("var(--linia)", css)
@@ -533,7 +533,7 @@ class Interfejs(unittest.TestCase):
         szablon = Path(__file__).resolve().parents[1] / "szablon" / "index.html"
         strona = skladanie_interfejsu.zloz_szablon(szablon)
         self.assertNotIn("function widokZlecen", strona)
-        self.assertIn("config-orders-statystyki", strona)
+        self.assertIn("zlecenia-statystyki", strona)
 
 
 class KodyBledowDomeny(unittest.TestCase):
