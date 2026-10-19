@@ -9,6 +9,7 @@ właściciela jest próbne (moduł hasła w katalogu roboczym), a wiadomości e-
 
 import json
 import os
+import pwd
 import secrets
 import sys
 import time
@@ -56,6 +57,22 @@ def ustawienia_wersji() -> dict:
 def wlasciciel(katalog: Path) -> tuple[int, int]:
     st = katalog.stat()
     return st.st_uid, st.st_gid
+
+
+def sasiedzi_przez_konto_testu(sasiedzi: list, konto: str) -> list:
+    """Sąsiedzi, na których `uruchom.sh` położył kopię testowanej wersji (aktywni, z `ssh`), łączą się kontem testu.
+
+    Produkcyjne konto wejścia panelu (`danaco-diagnostic-remote`, od 16.10.2026) ma na drugim serwerze polecenie wymuszone
+    `danaco-remote-command` i sudo tylko dla nakładki `/usr/local/sbin/danaco-diagnostic`, więc testowanej kopii z katalogu
+    `DANACO_E2E_ZDALNY` nie wykona (odmowa „polecenie spoza listy konta”). Kopię instaluje tam `uruchom.sh` z konta testu
+    (właściciel katalogu roboczego, z sudo), więc to samo konto ją uruchamia: zamiast `ssh_konfiguracja` (klucz konta technicznego)
+    `ssh_jako` z jego własną konfiguracją ssh i aliasem z pola `ssh`."""
+    wynik = []
+    for wpis in sasiedzi:
+        if isinstance(wpis, dict) and wpis.get("ssh") and not wpis.get("wylaczony"):
+            wpis = {**{k: v for k, v in wpis.items() if k != "ssh_konfiguracja"}, "ssh_konto": konto}
+        wynik.append(wpis)
+    return wynik
 
 
 def ustawienia_odwiedzin_probnych(katalog: Path) -> dict:
@@ -114,6 +131,13 @@ def przygotuj(katalog: Path, port: int) -> Path:
     if isinstance(dane.get("asystent"), dict):
         dane["asystent"] = ustawienia_asystenta_probnego(dane["asystent"], katalog)
     dane["odwiedziny"] = ustawienia_odwiedzin_probnych(katalog)
+    konto_testu = pwd.getpwuid(wlasciciel(katalog)[0]).pw_name
+    if os.environ.get("DANACO_E2E_ZDALNY") and isinstance(dane.get("sasiedzi"), list):
+        dane["sasiedzi"] = sasiedzi_przez_konto_testu(dane["sasiedzi"], konto_testu)
+    # Dodawanie serwera ze strony łączy się z nowym serwerem kontem `konto_dodawania_serwerow` (bez wartości domyślnej w kodzie; na serwerze
+    # bez tego pola produkcja ma dodawanie wyłączone). Próba sprawdza przebieg z prawdziwym ssh, więc bez konta w produkcji używa konta testu.
+    if not dane.get("konto_dodawania_serwerow"):
+        dane["konto_dodawania_serwerow"] = konto_testu
     dane.update({
         # Usługa próbna sama przyjmuje hasło i wydaje polecenia, także gdy serwer testu (np. danaco-nexus) w produkcji tylko odczytuje stan, a naprawy robi drugi serwer.
         "serwer_akcji": dane["serwer"],

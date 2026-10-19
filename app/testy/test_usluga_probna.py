@@ -1,6 +1,7 @@
 """Usługa próbna testu e2e: asystent ma uruchamiać testowany kod, a nie program zainstalowany na produkcji."""
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +54,39 @@ class TestUstawienStaging(unittest.TestCase):
                 dane = usluga_probna.ustawienia_wersji()
         self.assertNotIn("katalog_logow", dane)
         self.assertIn("sasiedzi", dane)
+
+    def test_kopia_wersji_na_drugim_serwerze_laczy_sie_kontem_testu_a_nie_kontem_z_poleceniem_wymuszonym(self) -> None:
+        """Staging 19.10.2026: konto danaco-diagnostic-remote przepuszcza tylko nakładkę produkcji (danaco-remote-command), więc testowaną
+        kopię z DANACO_E2E_ZDALNY uruchamia na drugim serwerze konto testu (właściciel katalogu roboczego), które ją tam zainstalowało."""
+        with tempfile.TemporaryDirectory() as tmp:
+            produkcja = Path(tmp) / "produkcja.json"
+            produkcja.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic", "sasiedzi": [
+                {"serwer": "danaco-server", "adresy": [], "ssh": "danaco-server", "ssh_konto": "danaco-diagnostic-remote", "ssh_konfiguracja": "/etc/x/ssh_config"},
+                {"serwer": "danaco-web", "adresy": [], "ssh": "danaco-web", "ssh_konto": "danaco-diagnostic-remote", "wylaczony": True}]}), encoding="utf-8")
+            konto_testu = usluga_probna.pwd.getpwuid(os.getuid()).pw_name
+            with mock.patch.object(usluga_probna, "USTAWIENIA_PRODUKCYJNE", produkcja):
+                with mock.patch.dict(os.environ, {"DANACO_E2E_ZDALNY": "/tmp/danaco-staging-x"}):
+                    zdalnie = {s["serwer"]: s for s in json.loads(usluga_probna.przygotuj(Path(tmp) / "zdalnie", 19196).read_text(encoding="utf-8"))["sasiedzi"]}
+                with mock.patch.dict(os.environ, {}, clear=False):
+                    os.environ.pop("DANACO_E2E_ZDALNY", None)
+                    lokalnie = {s["serwer"]: s for s in json.loads(usluga_probna.przygotuj(Path(tmp) / "lokalnie", 19197).read_text(encoding="utf-8"))["sasiedzi"]}
+            self.assertEqual(zdalnie["danaco-server"]["ssh_konto"], konto_testu)
+            self.assertNotIn("ssh_konfiguracja", zdalnie["danaco-server"])
+            self.assertEqual(zdalnie["danaco-server"]["ssh"], "danaco-server")
+            self.assertEqual(zdalnie["danaco-web"]["ssh_konto"], "danaco-diagnostic-remote")
+            self.assertEqual((lokalnie["danaco-server"]["ssh_konto"], lokalnie["danaco-server"]["ssh_konfiguracja"]), ("danaco-diagnostic-remote", "/etc/x/ssh_config"))
+            ustawienia = wczytaj(Path(tmp) / "zdalnie" / "ustawienia.json")
+            # Produkcja bez konta dodawania serwerów (dodawanie wyłączone): próba dodaje serwer kontem testu, żeby sprawdzić przebieg ssh.
+            self.assertEqual(ustawienia.konto_dodawania_serwerow, konto_testu)
+
+    def test_konto_dodawania_serwerow_z_produkcji_zostaje(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            produkcja = Path(tmp) / "produkcja.json"
+            produkcja.write_text(json.dumps({"serwer": "danaco-nexus", "wyjscie": "/danaco-nexus/danaco-services/danaco-diagnostic",
+                                             "konto_dodawania_serwerow": "danaco-official"}), encoding="utf-8")
+            with mock.patch.object(usluga_probna, "USTAWIENIA_PRODUKCYJNE", produkcja):
+                plik = usluga_probna.przygotuj(Path(tmp) / "probny", 19198)
+            self.assertEqual(wczytaj(plik).konto_dodawania_serwerow, "danaco-official")
 
 
 if __name__ == "__main__":
