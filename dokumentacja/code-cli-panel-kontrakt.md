@@ -23,8 +23,8 @@ Nazewnictwo (decyzja D-123): w tekstach widocznych, kodzie i dokumentacji tej fu
   `typ` (`logiczny|wybor|liczba|tekst|json`), `wartosci` (dla `wybor`), `min`/`max` (dla `liczba`), `domyslna_silnika`,
   `start` `{wlasciciel, aplikacje}` (wartość startowa; `null` = nie ustawiać), `zrodlo_startu`.
   Nazw pól katalogu nie zmieniamy (czyta je też walidator składania).
-- Istniejące zaplecze i interfejs: README repozytorium, rozdział „Danaco Config (zaplecze zakładki)”; moduły `app/danaco_diagnostic/config_*.py`;
-  komponenty `app/szablon/komponenty/{config-miejsce,config-edycja,zakladka-config,…}`; testy `app/testy/` (`dane_config.py`).
+- Istniejące zaplecze i interfejs: [Danaco Config](danaco-config.md); moduły `app/danaco_diagnostic/domeny/konfiguracja_code_cli/`;
+  komponenty `app/szablon/komponenty/{config-miejsce,config-edycja,zakladka-config,…}`; testy `app/testy/` (`pomoce/dane_config.py`).
 
 ## Kontrakt między modułami
 1. **Obraz miejsca w pamięci** (`domeny/konfiguracja_code_cli/miejsca/rejestr.py`): obok dotychczasowego `pola` (= `profile.json`) miejsce ma `pliki`:
