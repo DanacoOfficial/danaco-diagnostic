@@ -10,11 +10,7 @@
   }
   @media (min-width: 1200px) {
     .uklad-obszaru { grid-template-columns: var(--szerokosc-panelu) minmax(0, 1fr); }
-    .uklad-obszaru > .obszary { position: sticky; top: calc(var(--wysokosc-gory) + 24px); align-self: start; margin-top: 32px; max-height: calc(100vh - var(--wysokosc-gory) - 48px); overflow-y: auto; }
     .dwie-kolumny { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 1199px) {
-    .uklad-obszaru > .obszary { margin-top: 24px; }
   }
   .wejscie-glebiej { animation: wejscie-glebiej var(--czas-zwykly) var(--ruch-wyjscie); }
   .wejscie-wstecz { animation: wejscie-wstecz var(--czas-zwykly) var(--ruch-wyjscie); }
