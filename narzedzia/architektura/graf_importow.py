@@ -4,7 +4,7 @@
 Biblioteka standardowa; nic nie importuje z pakietu — pliki `.py` są czytane drzewem składniowym (AST). Korzystają z tego
 `app/testy/architektura/test_warstwy.py` i `test_cykle.py` oraz człowiek:
 
-    python3 narzedzia/architektura/graf_importow.py          # najczęściej importowane, najwięcej importujące, cykle, naruszenia warstw
+    python3 narzedzia/architektura/graf_importow.py          # najczęściej importowane, najwięcej importujące, stan migracji, cykle, naruszenia warstw
     python3 narzedzia/architektura/graf_importow.py --json   # stan do zamrożenia w testach (naruszenia warstw i cykle)
 
 Węzły grafu: moduł przeniesiony do podpakietu zachowuje nazwę dawnego pliku-aliasu z korzenia pakietu (np. `kontekst` dla
@@ -375,8 +375,8 @@ def kanoniczna(nazwa: str, moduly: dict[str, Modul]) -> str:
     return modul.alias_dla if modul is not None and modul.alias_dla else nazwa
 
 
-def cele_importow(modul: Modul, moduly: dict[str, Modul]) -> set[str]:
-    """Kanoniczne nazwy modułów pakietu, które moduł importuje (bez siebie)."""
+def napisane_cele_importow(modul: Modul, moduly: dict[str, Modul]) -> set[str]:
+    """Nazwy modułów pakietu, które moduł importuje, tak jak je napisano (alias zostaje aliasem; bez siebie)."""
     drzewo = drzewo_pliku(modul.sciezka)
     cele: set[str] = set()
     for wezel in _importy(drzewo):
@@ -386,7 +386,13 @@ def cele_importow(modul: Modul, moduly: dict[str, Modul]) -> set[str]:
         else:
             for a in wezel.names:
                 cele.update(rozwiaz_import("", 0, a.name, [], moduly))
-    kanoniczne = {kanoniczna(c, moduly) for c in cele}
+    cele.discard(modul.nazwa)
+    return cele
+
+
+def cele_importow(modul: Modul, moduly: dict[str, Modul]) -> set[str]:
+    """Kanoniczne nazwy modułów pakietu, które moduł importuje (bez siebie)."""
+    kanoniczne = {kanoniczna(c, moduly) for c in napisane_cele_importow(modul, moduly)}
     kanoniczne.discard(modul.nazwa)
     return kanoniczne
 
@@ -501,6 +507,23 @@ def najwiecej_importujace(graf: dict[str, set[str]], ile: int = 8) -> list[tuple
     return sorted(((w, len(c)) for w, c in graf.items()), key=lambda p: (-p[1], p[0]))[:ile]
 
 
+def stan_migracji(moduly: dict[str, Modul]) -> dict[str, object]:
+    """Ile zostało do przepisania importów na nowe adresy: liczba aliasów oraz importy (para moduł–cel) napisane dawnym adresem, czyli przez alias,
+    i wszystkie importy modułów leżących w korzeniu pakietu (aliasy i moduły jeszcze nieprzeniesione), według pakietu, z którego importuje moduł
+    (`korzeń` to moduł leżący w korzeniu pakietu)."""
+    przez_alias: collections.Counter[str] = collections.Counter()
+    do_korzenia: collections.Counter[str] = collections.Counter()
+    for nazwa, modul in moduly.items():
+        if modul.alias_dla:
+            continue
+        zrodlo = nazwa.split(".")[0] if "." in nazwa or modul.sciezka.name == "__init__.py" else "korzeń"
+        for cel in napisane_cele_importow(modul, moduly):
+            przez_alias[zrodlo] += bool(moduly[cel].alias_dla)
+            do_korzenia[zrodlo] += "." not in cel and moduly[cel].sciezka.name != "__init__.py"
+    return {"aliasy": sum(1 for m in moduly.values() if m.alias_dla),
+            "przez_alias": {z: n for z, n in sorted(przez_alias.items()) if n}, "do_korzenia": {z: n for z, n in sorted(do_korzenia.items()) if n}}
+
+
 def stan(korzen: Path = KORZEN_PAKIETU) -> dict[str, object]:
     graf, ident, moduly = zbuduj_graf(korzen)
     return {
@@ -523,6 +546,11 @@ def main(argumenty: list[str] | None = None) -> int:
     print(f"Moduły: {len(graf)}, importy między nimi: {sum(len(c) for c in graf.values())}")
     print("Najczęściej importowane:", ", ".join(f"{n} {k}" for n, k in najczesciej_importowane(graf)))
     print("Najwięcej importujące:", ", ".join(f"{n} {k}" for n, k in najwiecej_importujace(graf)))
+    migracja = stan_migracji(moduly)
+    for opis, klucz in (("Importy dawnym adresem (przez alias)", "przez_alias"), ("Importy modułów z korzenia pakietu", "do_korzenia")):
+        rozbicie = migracja[klucz]
+        print(f"{opis}: {sum(rozbicie.values())} ({', '.join(f'{z} {n}' for z, n in sorted(rozbicie.items(), key=lambda p: (-p[1], p[0])))})")
+    print(f"Aliasy zgodności: {migracja['aliasy']}")
     skladowe = cykle(graf)
     print(f"Cykle ({len(skladowe)}):")
     for skladowa in skladowe:

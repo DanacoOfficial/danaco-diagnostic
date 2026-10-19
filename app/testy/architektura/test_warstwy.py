@@ -311,6 +311,12 @@ class TestGrafuNaProbnymPakiecie(unittest.TestCase):
         self.assertIn(("kontekst", "stan"), wynik)
         self.assertEqual(self.g.cykle(self.graf), [("config_raport", "kontekst", "stan")])
 
+    def test_stan_migracji_liczy_importy_dawnym_adresem_i_importy_modulow_z_korzenia(self) -> None:
+        """Przez alias `kontekst` importują `stan` i `ustawienia.model`; do modułów z korzenia (alias `kontekst`, `stan`, `config_raport`) idą te dwa importy,
+        `stan` → `config_raport`, `config_raport` → `stan` i `rdzen.kontekst` → `stan`."""
+        self.assertEqual(self.g.stan_migracji(self.moduly), {
+            "aliasy": 1, "przez_alias": {"korzeń": 1, "ustawienia": 1}, "do_korzenia": {"korzeń": 3, "rdzen": 1, "ustawienia": 1}})
+
     def test_obcy_import_i_import_ponad_pakiet_nie_daja_krawedzi(self) -> None:
         zapisz_drzewo(self.korzen, {"config_raport.py": "import os\nfrom ... import cos\nfrom . import stan\n"})
         graf, _, _ = self.g.zbuduj_graf(self.korzen)
