@@ -1,10 +1,6 @@
 """Usługa: wątki zbierania stanu, odpytywania sąsiadów (pozostałych serwerów Danaco) i generowania strony oraz serwery HTTP."""
 
 import json
-import os
-import select
-import signal
-import socket
 import threading
 import time
 from functools import partial
@@ -43,6 +39,14 @@ from ..wyniki_maszyn import WynikiMaszyn
 from ..odczyty_zarzadzania import OdczytySerwerow
 from ..zadania_szczegoly import ZadaniaSerwerow
 from .ustawienia_zywe import UstawieniaZywe
+from .watchdog import (
+    MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S,
+    MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S,
+    PRZERWA_WATCHDOGA_S,
+    NasluchSygnalow,
+    czekaj_do_konca,
+    powiadom_systemd,
+)
 from .watki import LIMIT_KONCZENIA_WATKOW_S, Petla, Watki
 
 __all__ = [
@@ -53,10 +57,6 @@ __all__ = [
 
 NAZWA_PLIKU_STANU = "stan.json"
 NAZWA_PLIKU_SESJI = "sesje.json"
-# Watchdog systemd dostaje WATCHDOG=1, dopóki zbieranie robi postęp (gotowa próbka albo zakończone polecenie) nie rzadziej niż co tyle sekund.
-MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S = 120
-MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S = MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S  # alias do fali 3
-PRZERWA_WATCHDOGA_S = 10
 WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
 LIMIT_ODSWIEZENIA_KOSZA_S = 20.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
@@ -65,20 +65,6 @@ CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S = 60
 CO_ILE_NADZOR_ZLECEN_S = 5
 # Odmontowanie przy zatrzymaniu mieści się w domyślnym TimeoutStopSec (90 s) razem z kończeniem wątków.
 LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S = 30.0
-
-
-def powiadom_systemd(tekst: str) -> None:
-    sciezka = os.environ.get("NOTIFY_SOCKET")
-    if not sciezka:
-        return
-    if sciezka.startswith("@"):
-        sciezka = "\0" + sciezka[1:]
-    try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as gniazdo:
-            gniazdo.connect(sciezka)
-            gniazdo.sendall(tekst.encode("utf-8"))
-    except OSError as blad:
-        dziennik.blad_zrodla("systemd-powiadomienie", blad)
 
 
 class Usluga:
@@ -370,24 +356,13 @@ class Usluga:
         self._odmontuj_punkt_kopii()
 
     def uruchom(self) -> int:
-        # Sygnał budzi pętlę przez gniazdo (set_wakeup_fd), a nie przez obsługę w Pythonie, która ustawiałaby zdarzenie
-        # `threading.Event`: ta obsługa może wywołać się w chwili, gdy wątek główny trzyma blokadę zdarzenia, i zawiesić usługę.
-        budzik_odczyt, budzik_zapis = socket.socketpair()
-        budzik_odczyt.setblocking(False)
-        budzik_zapis.setblocking(False)
-        signal.set_wakeup_fd(budzik_zapis.fileno(), warn_on_full_buffer=False)
-        for sygnal in (signal.SIGTERM, signal.SIGINT):
-            signal.signal(sygnal, lambda *_: None)
+        """Proces usługi: nasłuch sygnałów końca (przed startem, żeby sygnał z pierwszych sekund nie przepadł), start, pętla główna z watchdogiem, zatrzymanie."""
+        nasluch = NasluchSygnalow().zainstaluj()
         pamiec_procesu.ogranicz_areny()
         self.start()
         powiadom_systemd(f"READY=1\nSTATUS=Nasłuch: {', '.join(self.ustawienia.nasluch)}:{self.ustawienia.port}")
         dziennik.info(f"start serwer={self.ustawienia.serwer} nasluch={','.join(self.ustawienia.nasluch)}:{self.ustawienia.port} wyjscie={self.ustawienia.wyjscie}")
-        while not select.select([budzik_odczyt], [], [], PRZERWA_WATCHDOGA_S)[0]:
-            wiek = self.wiek_bez_postepu()
-            if wiek < MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S:
-                powiadom_systemd("WATCHDOG=1")
-            else:
-                dziennik.blad(f"zbieranie nie robi postępu od {wiek:.0f} s (żadne polecenie ani sekcja próbki się nie skończyły) — usługa nie zgłasza się do watchdoga systemd")
+        czekaj_do_konca(nasluch, self.wiek_bez_postepu)
         powiadom_systemd("STOPPING=1")
         self.zatrzymaj()
         dziennik.info("zatrzymanie")

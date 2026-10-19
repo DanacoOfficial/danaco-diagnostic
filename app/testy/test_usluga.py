@@ -18,7 +18,7 @@ from unittest import mock
 
 from danaco_diagnostic import dziennik as modul_dziennika
 from danaco_diagnostic.powiadomienia_push import KluczeVapid
-from danaco_diagnostic.usluga import Usluga
+from danaco_diagnostic.usluga import Usluga, watchdog
 
 from .podstawa import (
     HASLO_PROBNE,
@@ -369,6 +369,83 @@ class TestDwochSerwerow(PodstawaUslugi):
         stan = self.a.sasiedzi.stan("danaco-server")
         self.assertFalse(stan.osiagalny)
         self.assertIn("Brak połączenia z serwerem danaco-server", stan.powod)
+
+
+class TestWatchdoga(PrzypadekZKatalogiem):
+    """Powiadomienia systemd i pętla główna procesu (`usluga/watchdog.py`): watchdog dostaje meldunek tylko, dopóki zbieranie robi postęp."""
+
+    def gniazdo_powiadomien(self, adres: str | bytes) -> socket.socket:
+        gniazdo = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        gniazdo.bind(adres)
+        gniazdo.settimeout(5)
+        self.addCleanup(gniazdo.close)
+        return gniazdo
+
+    def test_powiadomienie_trafia_na_gniazdo_z_notify_socket(self) -> None:
+        sciezka = self.katalog / "powiadomienia.sock"
+        gniazdo = self.gniazdo_powiadomien(str(sciezka))
+        with mock.patch.dict(os.environ, {"NOTIFY_SOCKET": str(sciezka)}):
+            watchdog.powiadom_systemd("WATCHDOG=1")
+        self.assertEqual(gniazdo.recv(100), b"WATCHDOG=1")
+
+    def test_gniazdo_abstrakcyjne_zaczyna_sie_od_znaku_na_w_zmiennej(self) -> None:
+        nazwa = f"danaco-diagnostic-test-{os.getpid()}-{time.monotonic_ns()}"
+        gniazdo = self.gniazdo_powiadomien(f"\0{nazwa}")
+        with mock.patch.dict(os.environ, {"NOTIFY_SOCKET": f"@{nazwa}"}):
+            watchdog.powiadom_systemd("READY=1\nSTATUS=Nasłuch: 127.0.0.1:9180")
+        self.assertEqual(gniazdo.recv(200).decode("utf-8"), "READY=1\nSTATUS=Nasłuch: 127.0.0.1:9180")
+
+    def test_bez_zmiennej_notify_socket_nic_sie_nie_dzieje(self) -> None:
+        srodowisko = {k: v for k, v in os.environ.items() if k != "NOTIFY_SOCKET"}
+        with mock.patch.dict(os.environ, srodowisko, clear=True), mock.patch.object(watchdog, "dziennik") as dziennik:
+            watchdog.powiadom_systemd("WATCHDOG=1")
+        dziennik.blad_zrodla.assert_not_called()
+
+    def test_blad_wysylki_trafia_do_dziennika_a_nie_do_wolajacego(self) -> None:
+        with mock.patch.dict(os.environ, {"NOTIFY_SOCKET": str(self.katalog / "nie-ma.sock")}), mock.patch.object(watchdog, "dziennik") as dziennik:
+            watchdog.powiadom_systemd("WATCHDOG=1")
+        self.assertEqual(dziennik.blad_zrodla.call_args.args[0], "systemd-powiadomienie")
+
+    def nasluch_bez_instalacji(self) -> watchdog.NasluchSygnalow:
+        """Prawdziwe gniazda nasłuchu, ale bez zmiany obsługi sygnałów procesu testów: bajt zapisany do `zapis` zastępuje SIGTERM."""
+        nasluch = watchdog.NasluchSygnalow()
+        self.addCleanup(nasluch.odczyt.close)
+        self.addCleanup(nasluch.zapis.close)
+        return nasluch
+
+    def test_petla_glowna_melduje_sie_dopoki_zbieranie_robi_postep_i_konczy_po_sygnale(self) -> None:
+        nasluch = self.nasluch_bez_instalacji()
+        wieki = iter([5.0, 119.9, 120.0, 400.0])
+        odczyty = [0]
+
+        def wiek() -> float:
+            odczyty[0] += 1
+            if odczyty[0] == 4:
+                nasluch.zapis.send(b"\x0f")  # SIGTERM po czwartym odczycie: pętla ma wyjść przed następnym obrotem
+            return next(wieki)
+
+        with mock.patch.object(watchdog, "powiadom_systemd") as powiadom, mock.patch.object(watchdog, "dziennik") as dziennik:
+            watchdog.czekaj_do_konca(nasluch, wiek, przerwa_s=0.01, maks_brak_postepu_s=120)
+        self.assertEqual(powiadom.call_args_list, [mock.call("WATCHDOG=1"), mock.call("WATCHDOG=1")], "meldunki tylko poniżej progu braku postępu")
+        self.assertEqual(dziennik.blad.call_count, 2, "przy braku postępu zamiast meldunku wpis o błędzie")
+        self.assertIn("120 s", dziennik.blad.call_args_list[0].args[0])
+        self.assertIn("400 s", dziennik.blad.call_args_list[1].args[0])
+
+    def test_sygnal_przed_pierwszym_obrotem_konczy_petle_bez_meldunku(self) -> None:
+        nasluch = self.nasluch_bez_instalacji()
+        nasluch.zapis.send(b"\x0f")
+        wiek = mock.Mock(return_value=0.0)
+        with mock.patch.object(watchdog, "powiadom_systemd") as powiadom:
+            watchdog.czekaj_do_konca(nasluch, wiek, przerwa_s=5)
+        wiek.assert_not_called()
+        powiadom.assert_not_called()
+
+    def test_cisza_na_gniezdzie_nie_konczy_nasluchu_a_zamkniete_gniazdo_zapisu_tak(self) -> None:
+        """Gniazdo zapisu musi żyć tak długo jak nasłuch: zamknięte daje koniec strumienia i pętla wyszłaby bez żadnego sygnału (błąd z pierwszej wersji)."""
+        nasluch = self.nasluch_bez_instalacji()
+        self.assertFalse(nasluch.czekaj(0.01))
+        nasluch.zapis.close()
+        self.assertTrue(nasluch.czekaj(0.01))
 
 
 class TestZatrzymaniaSygnalem(PrzypadekZKatalogiem):

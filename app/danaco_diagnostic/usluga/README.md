@@ -15,6 +15,7 @@ i `app/testy/e2e/usluga_probna.py`.
 | `__init__.py` | klasa `Usluga`: współpracownicy, próbkowanie stanu, wątki i serwery HTTP, uruchomienie z watchdogiem systemd (warstwa 7) | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
 | `ustawienia_zywe.py` | `UstawieniaZywe`: bieżące `Ustawienia` usługi jako jedno źródło dla współpracowników (zamiast `lambda: self.ustawienia`): `aktualne`, `sekcja`, `wartosc`, `podmien`, `przeladuj`, `obserwuj`, `przypisuj_do` (warstwa 7) | administrator | tak |
+| `watchdog.py` | współpraca z systemd: `powiadom_systemd` (`READY=1`, `WATCHDOG=1`, `STOPPING=1` na gniazdo `NOTIFY_SOCKET`), `NasluchSygnalow` (SIGTERM i SIGINT przez gniazdo) oraz `czekaj_do_konca` — pętla główna procesu z watchdogiem, który dostaje meldunek tylko przy postępie zbierania (warstwa 7) | administrator | tak |
 | `watki.py` | `Petla` (jeden szablon pętli okresowej: krok, jedno miejsce obsługi błędów w dzienniku, okres z żywych ustawień, budzik, zatrzymanie) i `Watki` (rejestr wątków ze wspólnym zdarzeniem zatrzymania i łącznym limitem oczekiwania) (warstwa 7) | administrator | tak |
 
 ## Sprzątanie
