@@ -33,7 +33,6 @@
     .tabela .tabela-kol-p3 { display: none; }
   }
   [data-dopasowanie] > .tabela .tabela-kol-p4, [data-dopasowanie="bez-p3"] > .tabela .tabela-kol-p3 { display: none; }
-  [data-dopasowanie="karty"] > .tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   [data-dopasowanie="karty"] > .tabela { display: block; --zawijanie-etykiet: normal; }
   [data-dopasowanie="karty"] > .tabela tbody { display: grid; gap: 12px; padding-top: 12px; }
   [data-dopasowanie="karty"] > .tabela tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; padding: 16px; border: 1px solid var(--linia); background: var(--powierzchnia); }

@@ -203,22 +203,33 @@ const POZIOMY_DOPASOWANIA = ["bez-p4", "bez-p3", "karty"];
 
 /* Kolejne priorytety kolumn znikają, gdy tabela wystaje poza swoje miejsce albo gdy kolumna z nazwą jest ściśnięta;
    w karty tabela przechodzi tylko wtedy, gdy mimo schowania kolumn nadal się nie mieści. */
+function dopasujJedna(op) {
+  op.removeAttribute("data-dopasowanie");
+  const szerokosc = op.clientWidth;
+  if (!szerokosc) return;
+  if (szerokosc < SZEROKOSC_KART_PX) {
+    op.setAttribute("data-dopasowanie", "karty");
+    return;
+  }
+  const glowna = op.querySelector("thead th.tabela-komorka-glowna");
+  for (const poziom of POZIOMY_DOPASOWANIA) {
+    const przepelniona = op.scrollWidth > szerokosc + 1;
+    const scisnieta = poziom !== "karty" && glowna !== null && glowna.getBoundingClientRect().width < Math.min(SZEROKOSC_GLOWNEJ_PX, szerokosc * UDZIAL_GLOWNEJ);
+    if (!przepelniona && !scisnieta) break;
+    op.setAttribute("data-dopasowanie", poziom);
+  }
+}
+
+/* W trybie kart etykietę kolumny pokazuje każda karta (`td::before`), więc nagłówek tabeli zostaje już tylko dla czytnika ekranu (klasa ogólna `tylko-czytnik`). */
+function naglowekTylkoDlaCzytnika(op) {
+  const naglowek = op.querySelector(":scope > .tabela > thead");
+  if (naglowek) naglowek.classList.toggle("tylko-czytnik", op.getAttribute("data-dopasowanie") === "karty");
+}
+
 export function dopasujTabele(kontener) {
   for (const op of kontener.querySelectorAll(".tabela-opakowanie")) {
-    op.removeAttribute("data-dopasowanie");
-    const szerokosc = op.clientWidth;
-    if (!szerokosc) continue;
-    if (szerokosc < SZEROKOSC_KART_PX) {
-      op.setAttribute("data-dopasowanie", "karty");
-      continue;
-    }
-    const glowna = op.querySelector("thead th.tabela-komorka-glowna");
-    for (const poziom of POZIOMY_DOPASOWANIA) {
-      const przepelniona = op.scrollWidth > szerokosc + 1;
-      const scisnieta = poziom !== "karty" && glowna !== null && glowna.getBoundingClientRect().width < Math.min(SZEROKOSC_GLOWNEJ_PX, szerokosc * UDZIAL_GLOWNEJ);
-      if (!przepelniona && !scisnieta) break;
-      op.setAttribute("data-dopasowanie", poziom);
-    }
+    dopasujJedna(op);
+    naglowekTylkoDlaCzytnika(op);
   }
 }
 
