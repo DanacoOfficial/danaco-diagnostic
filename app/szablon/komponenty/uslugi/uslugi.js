@@ -13,7 +13,7 @@ import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.j
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { ETYKIETY_RYZYKA, notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { adresZadania, nazwaZadania, zadaniaZStanu } from "../zadania/zadania.js";
-import { formularzZarzadzania, pobierzOdczytZarzadzania, poleWyboru, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
+import { formularzZarzadzania, ladowanieZarzadzania, pobierzOdczytZarzadzania, poleWyboru, przyciskPonow, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { POZIOMY_DZIENNIKA, pobierzDziennikSystemowy } from "../dzienniki/dzienniki.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -415,8 +415,8 @@ export function sekcjaDziennikaUslugi(ctx, u) {
       h("pre", { klasa: "blok-polecenia", klucz: "usluga|dziennik|polecenie" }, "journalctl -u " + u.jednostka + " -n 100")];
   } else if (!w.dane) {
     tresc = w.blad
-      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik usługi…");
+      ? komunikat("uwaga", w.blad, przyciskPonow(() => pobierzDziennikUslugi(ctx.nazwa, u.jednostka), "usluga|dziennik|ponow"))
+      : ladowanieZarzadzania("Pobieram dziennik usługi…", "usluga|dziennik|ladowanie");
   } else if (!wpisy.length) {
     tresc = [w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
       pustyKomunikat("Usługa nie zapisała żadnego wpisu w dzienniku (" + nazwaPrzedzialu + ").", "info")];

@@ -58,12 +58,22 @@ export function pobierzObszarZarzadzania(t, wymus) {
   if (poczatkowy && wpisZarzadzania(t.serwer + "|" + t.obszar).pobrano === 0 && !wpisZarzadzania(t.serwer + "|" + t.obszar).trwa) poczatkowy(t.serwer);
 }
 
+/* Akapit „trwa pobieranie” w obszarach zarządzania i w widokach Danaco Config: jedna implementacja (`ladowanie` z `elementy-config.js` ją woła). */
+export function ladowanieZarzadzania(tekst, klucz) {
+  return h("p", { klasa: "ladowanie", rola: "status", klucz }, h("span", { klasa: "ladowanie-kolko" }), tekst);
+}
+
+/* Przycisk „Spróbuj ponownie” pod komunikatem o nieudanym pobraniu danych z serwera; `onclick` robi ponowne pobranie. */
+export function przyciskPonow(onclick, klucz) {
+  return h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz, opis: OPISY.zarzadzanie.przyciski.ponow, onclick }, "Spróbuj ponownie");
+}
+
 export function wstepZarzadzania(ctx, odczyt, teksty) {
   const w = wpisZarzadzania(ctx.nazwa + "|" + odczyt);
   if (app.tryb !== "na-zywo") return { w, wstep: pustyKomunikat(teksty.bezPolaczenia, "info") };
   if (!w.dane) {
-    const ponow = h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => { if (teksty.ponow) teksty.ponow(); else pobierzObszarZarzadzania(app.trasa, true); odswiezWidok(); } }, "Spróbuj ponownie");
-    return { w, wstep: w.blad ? komunikat("uwaga", w.blad, ponow) : h("p", { klasa: "ladowanie", rola: "status", klucz: "zarz|ladowanie|" + odczyt }, h("span", { klasa: "ladowanie-kolko" }), teksty.ladowanie) };
+    const ponow = przyciskPonow(() => { if (teksty.ponow) teksty.ponow(); else pobierzObszarZarzadzania(app.trasa, true); odswiezWidok(); });
+    return { w, wstep: w.blad ? komunikat("uwaga", w.blad, ponow) : ladowanieZarzadzania(teksty.ladowanie, "zarz|ladowanie|" + odczyt) };
   }
   return { w, wstep: w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null };
 }

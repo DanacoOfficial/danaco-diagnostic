@@ -37,6 +37,7 @@ import {
 } from "../szczegoly/szczegoly.js";
 import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
+import { ladowanieZarzadzania, przyciskPonow } from "../../wspolne/zarzadzanie.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
@@ -303,8 +304,8 @@ function przebiegiZadania(zd) {
   if (app.tryb !== "na-zywo") return pustyKomunikat("Historia i dziennik są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
   if (!zd.dane) {
     return zd.blad
-      ? komunikat("uwaga", zd.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { zd.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię przebiegów…");
+      ? komunikat("uwaga", zd.blad, przyciskPonow(() => { zd.pobrano = 0; odswiezWidok(); }))
+      : ladowanieZarzadzania("Pobieram historię przebiegów…", "zadanie-ladowanie");
   }
   const przebiegi = tablica(zd.dane.przebiegi);
   const wiersze = przebiegi.map((p) => {

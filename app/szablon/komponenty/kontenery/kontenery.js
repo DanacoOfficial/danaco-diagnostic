@@ -17,6 +17,7 @@ import {
   kontekstZarzadzania,
   pobierzOdczytZarzadzania,
   poleTekstowe,
+  ladowanieZarzadzania,
   poleWyboru,
   wpisZarzadzania,
   wstepZarzadzania,
@@ -423,7 +424,7 @@ export function sekcjaDziennikaKontenera(ctx, c) {
   const wiersze = w.dane ? tablica(w.dane.wiersze) : [];
   let tresc;
   if (app.tryb !== "na-zywo") tresc = pustyKomunikat("Dziennik kontenera jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info");
-  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : h("p", { klasa: "ladowanie", rola: "status", klucz: "kontener|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik kontenera…");
+  else if (!w.dane) tresc = w.blad ? komunikat("uwaga", w.blad) : ladowanieZarzadzania("Pobieram dziennik kontenera…", "kontener|dziennik|ladowanie");
   else if (!wiersze.length) tresc = h("p", { klasa: "przyciszone", klucz: "kontener|dziennik|pusty" }, f.szukaj.trim() ? "Żaden wiersz dziennika nie zawiera tego tekstu." : "Dziennik kontenera jest pusty.");
   else {
     tresc = h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wiersze dziennika kontenera " + c.nazwa, klucz: "kontener|dziennik|wiersze" }, wiersze.map((x, i) => h("span", {

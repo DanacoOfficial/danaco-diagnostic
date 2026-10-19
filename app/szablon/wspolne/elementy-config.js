@@ -4,15 +4,15 @@ import { dataGodzina, wiekOd } from "./formatowanie.js";
 import { opisStatusu, WYNIKI_ELEMENTU } from "./config-model.js";
 import { komunikat } from "../komponenty/komunikat/komunikat.js";
 import { plakietka } from "../komponenty/plakietka/plakietka.js";
+import { ladowanieZarzadzania, przyciskPonow } from "./zarzadzanie.js";
 
 /* ---------- Drobne elementy widoków Danaco Config i repozytorium konfiguracji ---------- */
 export function ladowanie(tekst, klucz) {
-  return h("p", { klasa: "ladowanie", rola: "status", klucz }, h("span", { klasa: "ladowanie-kolko" }), tekst);
+  return ladowanieZarzadzania(tekst, klucz);
 }
 
 export function bladPobierania(tekst, ponow, klucz) {
-  return h("div", { klucz }, komunikat("krytyczne", tekst, ponow
-    ? h("button", { type: "button", klasa: "przycisk okno-przycisk przycisk-obrys przycisk-maly", opis: "Pobiera dane z serwera jeszcze raz. Niczego nie zmienia na serwerze.", onclick: ponow }, "Spróbuj ponownie") : null));
+  return h("div", { klucz }, komunikat("krytyczne", tekst, ponow ? przyciskPonow(ponow) : null));
 }
 
 export function czasZWiekiem(iso) {

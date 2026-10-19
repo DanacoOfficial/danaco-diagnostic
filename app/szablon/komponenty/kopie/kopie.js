@@ -5,7 +5,7 @@ import { plakietka } from "../plakietka/plakietka.js";
 import { blok } from "../blok/blok.js";
 import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.js";
 import { alarmyPosortowane, kartaAlarmu } from "../alarm/alarm.js";
-import { LIMIT_ZARZADZANIA_MS, formularzZarzadzania, pobierzOdczytZarzadzania, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
+import { LIMIT_ZARZADZANIA_MS, formularzZarzadzania, ladowanieZarzadzania, pobierzOdczytZarzadzania, przyciskPonow, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { bladKopii, zapytaniePlikow } from "../eksplorator/eksplorator.js";
 import { blokPunktowKopii } from "../przywracanie-kopii/przywracanie-kopii.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
@@ -77,7 +77,7 @@ function przyciskStarszychKopii(serwer, sesjeStanu, sesje, starsze) {
   return h("div", { klasa: "kopie-sesje-wiecej", klucz: "kopie-sesje-wiecej" },
     starsze.razem !== null ? h("p", { klasa: "przyciszone" }, "Pokazano " + sesje.length + " z " + starsze.razem + " kopii.") : null,
     starsze.blad ? komunikat("uwaga", starsze.blad) : null,
-    starsze.trwa ? h("p", { klasa: "ladowanie", rola: "status" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję starsze kopie…") : null,
+    starsze.trwa ? ladowanieZarzadzania("Wczytuję starsze kopie…") : null,
     mozeBycWiecej && !starsze.trwa
       ? h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "kopie-sesje-pokaz-starsze", onclick: () => pokazStarszeKopie(serwer, starsze, sesje.length) },
         starsze.blad ? "Spróbuj ponownie" : "Pokaż starsze kopie")
@@ -123,8 +123,8 @@ function blokDziennikaSesjiKopii(serwer, sesje) {
   let tresc;
   if (!w.dane) {
     tresc = w.blad
-      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzDziennikKopii(serwer, true) }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "kopie-dziennik-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Wczytuję dziennik kopii…");
+      ? komunikat("uwaga", w.blad, przyciskPonow(() => pobierzDziennikKopii(serwer, true)))
+      : ladowanieZarzadzania("Wczytuję dziennik kopii…", "kopie-dziennik-ladowanie");
   } else if (!wiersze.length) {
     tresc = pustyKomunikat(f.tylkoProblemy ? "W tej kopii nie ma błędów ani ostrzeżeń." : "Dziennik tej kopii jest pusty.", "info");
   } else {
