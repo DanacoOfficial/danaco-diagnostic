@@ -132,6 +132,39 @@ class TestUkladuDanacoServices(PrzypadekZKatalogiem):
         self.assertEqual((self.logi_nowe / "akcje-2026-10.jsonl").read_text(encoding="utf-8"), '{"akcja": "restart"}\n')
         self.assertNotEqual((self.nowe / "README.md").read_text(encoding="utf-8"), "opis z konfiguracji")
 
+    def test_dokumentacja_tematyczna_trafia_do_katalogu_wyjscia_bez_materialow_historycznych(self) -> None:
+        """README na serwerze odsyła do dokumentów tematycznych, więc instalator kopiuje `dokumentacja/*.md` (nie podkatalogi) i usuwa dokumenty, których już nie ma."""
+        zrodlo = APLIKACJA.parent / "dokumentacja"
+        self.nowe.mkdir(parents=True)
+        (self.nowe / "dokumentacja").mkdir()
+        (self.nowe / "dokumentacja" / "usuniety-dokument.md").write_text("stary", encoding="utf-8")
+        self.zainstaluj(self.nowe)
+        docelowa = self.nowe / "dokumentacja"
+        oczekiwane = {p.name for p in zrodlo.glob("*.md")}
+        self.assertGreater(len(oczekiwane), 10)
+        self.assertEqual({p.name for p in docelowa.iterdir()}, oczekiwane)
+        self.assertFalse((docelowa / "danaco-code-cli-config").exists())
+        self.assertEqual((docelowa / "kontrakt-api.md").read_bytes(), (zrodlo / "kontrakt-api.md").read_bytes())
+        self.assertEqual(stat.S_IMODE((docelowa / "kontrakt-api.md").stat().st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE(docelowa.stat().st_mode), 0o755)
+        # Każdy odsyłacz do dokumentu w README.md na serwerze prowadzi do pliku (poza materiałem historycznym, którego instalator nie kopiuje).
+        readme = (self.nowe / "README.md").read_text(encoding="utf-8")
+        odsylacze = re.findall(r"\]\((dokumentacja/[^)#]+\.md)\)", readme)
+        self.assertGreater(len(odsylacze), 10)
+        brakujace = [o for o in odsylacze if not o.startswith("dokumentacja/danaco-code-cli-config/") and not (self.nowe / o).is_file()]
+        self.assertEqual(brakujace, [])
+
+    def test_dokumentacja_w_nowym_i_dawnym_wyjsciu_nie_blokuje_przeniesienia(self) -> None:
+        """Instalator odtwarza `dokumentacja/` sam, więc ten sam dokument po obu stronach nie jest konfliktem, a dawny katalog znika."""
+        self.zainstaluj_dawny_uklad()
+        self.assertTrue((self.stare / "dokumentacja" / "akcje.md").is_file())
+        (self.nowe / "dokumentacja").mkdir(parents=True)
+        (self.nowe / "dokumentacja" / "akcje.md").write_text("wdrożone wcześniej z konfiguracji", encoding="utf-8")
+        self.zainstaluj(self.nowe)
+        self.assertFalse(self.stare.exists())
+        self.assertEqual((self.nowe / "data" / "odwiedziny" / "odwiedziny.sqlite").read_bytes(), b"baza")
+        self.assertNotEqual((self.nowe / "dokumentacja" / "akcje.md").read_text(encoding="utf-8"), "wdrożone wcześniej z konfiguracji")
+
     def test_przeniesienie_przerwane_po_przeniesieniu_katalogu_konczy_sie_przy_nastepnym_uruchomieniu(self) -> None:
         self.zainstaluj_dawny_uklad()
         self.nowe.parent.mkdir(parents=True)

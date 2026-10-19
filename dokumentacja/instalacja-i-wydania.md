@@ -19,8 +19,9 @@ app/danaco-diagnostic-zainstaluj --zdalnie danaco-server --zdalnie danaco-system
 app/danaco-diagnostic-zainstaluj --sprawdz                    # samokontrola
 ```
 Instalator (uruchamiany jako root; z konta `danaco-official` sam wywołuje `sudo`):
-1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md` i `README.md`
-   (katalogu `dokumentacja/` nie kopiuje, więc na serwerze leży tylko krótki opis z odsyłaczami do repozytorium) do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
+1. kopiuje `app/`, wartości startowe (`diagnostic-config/` → `app/diagnostic-config/`), `data/README.md`, `README.md` i dokumenty tematyczne
+   (`dokumentacja/*.md` do `dokumentacja/`; podkatalogów z materiałem historycznym i danymi Code CLI nie kopiuje, a dokument usunięty z repozytorium znika też z serwera)
+   do katalogu wyjścia (domyślnie `/<serwer>/danaco-services/danaco-diagnostic` pod katalogiem głównym serwera;
    na serwerze bez takiego katalogu `/danaco-services/danaco-diagnostic`; wyjście z ustawień leżące poza katalogiem głównym
    serwera wraca pod niego, a katalog wyjścia `/<serwer>/danaco-diagnostic` przechodzi do katalogu usług) oraz `logs/README.md`
    do katalogu dziennika akcji (w układzie danaco-services `/<serwer>/danaco-services/logs/danaco-diagnostic/production`, w każdym
