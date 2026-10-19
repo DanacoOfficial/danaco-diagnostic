@@ -2,6 +2,7 @@
 łańcuch operacji `pliki`, wejście `python3 -m danaco_diagnostic` oraz `main` z błędem ustawień (A01-21)."""
 
 import argparse
+import ast
 import contextlib
 import io
 import json
@@ -16,7 +17,7 @@ from unittest import mock
 from danaco_diagnostic import __main__ as wejscie_modulu
 from danaco_diagnostic import polecenia
 from danaco_diagnostic.domeny.pliki import lancuch
-from danaco_diagnostic.polecenia import asystent, dostep_komputera, koszty, pliki, sprawdz, stan, strona, wejscie
+from danaco_diagnostic.polecenia import asystent, dostep_komputera, koszty, pliki, sprawdz, stan, strona, wejscie, zadania_szczegoly, zarzadzanie_odczyt
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
 from testy.podstawa import PrzypadekZKatalogiem, ustawienia_probne
 
@@ -145,7 +146,50 @@ class TestWejsciaPythonM(unittest.TestCase):
         self.assertIs(wejscie_modulu.POLECENIA, polecenia.POLECENIA)
         self.assertIs(wejscie_modulu.polecenie_pliki, pliki.wykonaj)
         self.assertIs(wejscie_modulu.polecenie_dostep_komputera, dostep_komputera.wykonaj)
+        self.assertIs(wejscie_modulu.polecenie_zadania_szczegoly, zadania_szczegoly.wykonaj)
+        self.assertIs(wejscie_modulu.polecenie_zarzadzanie_odczyt, zarzadzanie_odczyt.wykonaj)
         self.assertIs(wejscie_modulu._parametry_z_wejscia, wejscie.parametry_z_wejscia)
+
+
+class TestZgodnosciZDawnymMain(unittest.TestCase):
+    """Do fali 3 inne moduły testowe sięgają po nazwy dawnego `__main__` (`polecenie_pliki`, `zbuduj_parser`, …): każda taka nazwa ma nadal istnieć."""
+
+    @staticmethod
+    def uzyte_nazwy(zrodlo: str) -> set[str]:
+        """Nazwy z `danaco_diagnostic.__main__`, których dotyka moduł testowy: atrybuty aliasu modułu, `from … import nazwa` i `patch.object(alias, "nazwa")`."""
+        drzewo = ast.parse(zrodlo)
+        aliasy: set[str] = set()
+        nazwy: set[str] = set()
+        for wezel in ast.walk(drzewo):
+            if isinstance(wezel, ast.ImportFrom) and wezel.level == 0 and wezel.module == "danaco_diagnostic":
+                aliasy.update(a.asname or a.name for a in wezel.names if a.name == "__main__")
+            elif isinstance(wezel, ast.ImportFrom) and wezel.level == 0 and wezel.module == "danaco_diagnostic.__main__":
+                nazwy.update(a.name for a in wezel.names)
+            elif isinstance(wezel, ast.Import):
+                aliasy.update(a.asname for a in wezel.names if a.name == "danaco_diagnostic.__main__" and a.asname)
+        for wezel in ast.walk(drzewo):
+            if isinstance(wezel, ast.Attribute) and isinstance(wezel.value, ast.Name) and wezel.value.id in aliasy:
+                nazwy.add(wezel.attr)
+            elif (isinstance(wezel, ast.Call) and isinstance(wezel.func, ast.Attribute) and wezel.func.attr == "object" and len(wezel.args) >= 2
+                  and isinstance(wezel.args[0], ast.Name) and wezel.args[0].id in aliasy and isinstance(wezel.args[1], ast.Constant)):
+                nazwy.add(str(wezel.args[1].value))
+        return nazwy
+
+    def test_wykrywanie_nazw_z_aliasu_importu_i_patch_object(self) -> None:
+        zrodlo = ("from danaco_diagnostic import __main__ as glowny\nfrom danaco_diagnostic.__main__ import zbuduj_parser\n"
+                  "glowny.main([])\nmock.patch.object(glowny, 'polecenie_pliki')\nmock.patch.object(inny, 'nic')\n")
+        self.assertEqual(self.uzyte_nazwy(zrodlo), {"main", "polecenie_pliki", "zbuduj_parser"})
+        self.assertEqual(self.uzyte_nazwy("import danaco_diagnostic.__main__ as program\nprogram.POLECENIA\nx = polecenia.nic\n"), {"POLECENIA"})
+
+    def test_nazwy_uzywane_przez_inne_testy_istnieja_w_main(self) -> None:
+        brakujace: dict[str, list[str]] = {}
+        for sciezka in sorted((APLIKACJA / "testy").rglob("test_*.py")):
+            if sciezka.resolve() == Path(__file__).resolve():
+                continue
+            for nazwa in self.uzyte_nazwy(sciezka.read_text(encoding="utf-8")):
+                if not hasattr(wejscie_modulu, nazwa):
+                    brakujace.setdefault(nazwa, []).append(sciezka.name)
+        self.assertEqual(brakujace, {}, "Moduły testowe sięgają po nazwy, których `danaco_diagnostic.__main__` już nie ma (dopisz reeksport albo przepnij test na `polecenia`)")
 
 
 class TestPolecen(PrzypadekZKatalogiem):
