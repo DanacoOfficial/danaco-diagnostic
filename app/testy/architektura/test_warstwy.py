@@ -1,9 +1,10 @@
 """Warstwy importów (projekt architektury, rozdz. B.1): moduł importuje tylko „w dół”, a inne domeny wyłącznie przez ich `__init__`.
 
 Graf liczy narzędzie `narzedzia/architektura/graf_importow.py` (drzewo składniowe; aliasy rozwiązywane do modułów docelowych; węzły noszą
-dawne nazwy modułów, więc zamrożona lista nie zmienia się, gdy kolejne pakiety prac przenoszą moduły). Dzisiejsze naruszenia są zamrożone
-poniżej: lista ma tylko maleć (zapadka). Większość to import `BladAkcji` z `uwierzytelnianie` (przechodzi do `rdzen/bledy.py`) i wzajemne
-importy domen, które znikają razem z rozbiciem centrów (fale 2–3). Po usunięciu aliasów (etap 5) lista ma być pusta."""
+dawne nazwy modułów, więc zamrożona lista nie zmienia się, gdy kolejne pakiety prac przenoszą moduły). Naruszenia po scaleniu fali 1 są zamrożone
+poniżej, pogrupowane według tego, kto je usuwa: lista ma tylko maleć (zapadka). Większość to import `BladAkcji` ze starego modułu uwierzytelniania
+(klasa przechodzi do `rdzen/bledy.py`, W19) i wzajemne importy domen przez dawne ścieżki; znikają przy rozbiciu centrów (fala 2) i przepisaniu importów
+(fala 3). Po usunięciu aliasów (etap 5) lista ma być pusta."""
 
 import importlib.util
 import tempfile
@@ -13,136 +14,183 @@ from pathlib import Path
 REPOZYTORIUM = Path(__file__).resolve().parents[3]
 NARZEDZIE = REPOZYTORIUM / "narzedzia" / "architektura" / "graf_importow.py"
 
-# Naruszenia macierzy warstw z początku fali 1: „źródło -> cel” (identyfikatory węzłów, czyli dawne nazwy modułów).
-NARUSZENIA_ZAMROZONE = frozenset("""
-adresy_wlasciciela -> odwiedziny_klasyfikacja
+# Naruszenia macierzy warstw po scaleniu fali 1: „źródło -> cel” (identyfikatory węzłów, czyli dawne nazwy modułów), pogrupowane według tego, kto je usuwa.
+# Lista tylko maleje (zapadka): nowe naruszenie jest porażką testu, a zniknięcie nie wymaga zmiany pliku. Po usunięciu aliasów (etap 5) ma być pusta.
+NARUSZENIA_WG_PRZYCZYN: dict[str, tuple[str, str]] = {
+    "BLAD_AKCJI": (
+        "do W21: import `BladAkcji` z modułu uwierzytelniania (domena `wlasciciel`, warstwa 4); klasa przechodzi do `rdzen/bledy.py` (W19), a stary moduł ją "
+        "reeksportuje, więc po przepisaniu importów na `rdzen.bledy` grupa znika",
+        """
 akcje_zadan -> uwierzytelnianie
 aktualizacje -> uwierzytelnianie
-asystent -> akcje
 asystent -> uwierzytelnianie
 asystent_mowa -> uwierzytelnianie
 asystent_ustawienia -> uwierzytelnianie
 asystent_zalaczniki -> uwierzytelnianie
 cloudflare_poczta -> uwierzytelnianie
-config_accounts -> config_zakres
-config_accounts -> costs
-config_accounts -> orders
 config_accounts -> uwierzytelnianie
 config_accounts_akcje -> uwierzytelnianie
 config_accounts_oauth -> uwierzytelnianie
-config_akcje -> config_accounts
 config_akcje -> uwierzytelnianie
-config_git -> eksplorator
 config_git -> uwierzytelnianie
 config_historia -> uwierzytelnianie
-config_hooki_zainstalowane -> danaco_code_cli_sessions
-config_hooks -> repozytorium_konfiguracji
 config_hooks -> uwierzytelnianie
 config_hooks_akcje -> uwierzytelnianie
 config_instrukcje -> uwierzytelnianie
-config_limits -> config_zakres
 config_limits -> uwierzytelnianie
 config_mcp -> uwierzytelnianie
 config_nakladka -> uwierzytelnianie
 config_nowe_miejsce -> uwierzytelnianie
 config_podagenci -> uwierzytelnianie
-config_polityka -> repozytorium_konfiguracji
 config_polityka -> uwierzytelnianie
 config_proba -> uwierzytelnianie
-config_rejestr -> eksplorator
-config_usluga -> config_limits
-config_usluga -> odczyty_zarzadzania
 config_usluga -> uwierzytelnianie
 config_wersje -> uwierzytelnianie
 config_zakres -> uwierzytelnianie
-config_zapis -> eksplorator
 config_zapis -> uwierzytelnianie
-config_zasoby -> config_accounts
-config_zasoby -> config_limits
-config_zasoby -> dostepy_akcje
-config_zasoby -> eksplorator
 config_zasoby -> uwierzytelnianie
 config_zmiany -> uwierzytelnianie
 config_zmienne_danaco -> uwierzytelnianie
-danaco_code_cli_sessions -> eksplorator
-danaco_code_cli_sessions -> kosz_wpisy
 danaco_code_cli_sessions -> uwierzytelnianie
 danaco_too -> uwierzytelnianie
 dodawanie_serwerow -> uwierzytelnianie
-dostep -> dostep_tunel
+domeny.alarmy.wyciszenia_akcje -> uwierzytelnianie
+domeny.konfiguracja_code_cli.miejsca.wartosci -> uwierzytelnianie
+domeny.zarzadzanie.sesje_code_cli_przebieg -> uwierzytelnianie
 dostepy -> uwierzytelnianie
-dostepy_akcje -> config_git
-dostepy_akcje -> config_zakres
-dostepy_akcje -> config_zapis
-dostepy_akcje -> config_zasoby
 dostepy_akcje -> uwierzytelnianie
 dostepy_klucze -> uwierzytelnianie
-dostepy_skutki -> config_git
 dostepy_skutki -> uwierzytelnianie
-dyski_szczegoly -> eksplorator
-dyski_szczegoly -> kosz_wpisy
 dyski_szczegoly -> uwierzytelnianie
 dziennik_systemowy -> uwierzytelnianie
 fail2ban -> uwierzytelnianie
-git_repozytorium -> eksplorator
 historia_alarmow -> uwierzytelnianie
 hook_engine -> uwierzytelnianie
-klucze_ssh -> eksplorator
-konta_bezpieczenstwo -> eksplorator
-konta_bezpieczenstwo -> kosz_wpisy
 konta_bezpieczenstwo -> uwierzytelnianie
 konta_serwera -> uwierzytelnianie
 kontenery_akcje -> uwierzytelnianie
 kopie -> uwierzytelnianie
-mowa_google -> sasiedzi
-mowa_zdalna -> sasiedzi
-ochrona_adresow -> adresy_wlasciciela
-odwiedziny -> adresy_wlasciciela
-odwiedziny -> sasiedzi
 odwiedziny -> uwierzytelnianie
-odwiedziny_klasyfikacja -> adresy_wlasciciela
 odwiedziny_zapytania -> uwierzytelnianie
-odwiedziny_zbieranie -> adresy_wlasciciela
 orders_actions -> uwierzytelnianie
-pliki_serwerow -> sasiedzi
 pliki_serwerow -> uwierzytelnianie
 poczta -> uwierzytelnianie
-poczta_serwerow -> pliki_serwerow
 poczta_serwerow -> uwierzytelnianie
 podglady_uprawnien -> uwierzytelnianie
-powiadomienia_alarmow -> powiadomienia_push
 powiadomienia_alarmow -> uwierzytelnianie
 procesy -> uwierzytelnianie
 procesy_lista -> uwierzytelnianie
 releases_actions -> uwierzytelnianie
-repozytorium_konfiguracji -> eksplorator
 sasiedzi -> uwierzytelnianie
 search_console -> uwierzytelnianie
 stalwart -> uwierzytelnianie
-stan -> config_raport
-stan -> sasiedzi
 strony_na_zadanie -> uwierzytelnianie
 synchronizacja -> uwierzytelnianie
-system -> eksplorator
-terminal -> dostepy
-terminal -> dostepy_akcje
-terminal -> eksplorator
 terminal -> uwierzytelnianie
 tokeny_github -> uwierzytelnianie
-uslugi -> zarzadzanie_uslugami
-wdrozenie_konfiguracji -> eksplorator
 witryny_caddy -> uwierzytelnianie
 wstrzymanie_pakietow -> uwierzytelnianie
-wyciszenia_alarmow -> uwierzytelnianie
 wyniki_maszyn -> uwierzytelnianie
-zadania_szczegoly -> sasiedzi
 zadania_szczegoly -> uwierzytelnianie
 zakonczenie_grup -> uwierzytelnianie
 zapora -> uwierzytelnianie
 zarzadzanie_poczta -> uwierzytelnianie
-zarzadzanie_uslugami -> sasiedzi
 zarzadzanie_uslugami -> uwierzytelnianie
-""".strip().splitlines())
+""",
+    ),
+    "PRYMITYWY_PLIKOW": (
+        "do W21: prymitywy ścieżek i operacje na plikach importowane z eksploratora (domena `pliki`); prymitywy są w `wspolne/sciezki.py` i "
+        "`wspolne/zasady_kosza.py`, a operacje zapisu i usuwania muszą trafić do `wspolne/`",
+        """
+config_git -> eksplorator
+config_rejestr -> eksplorator
+config_zapis -> eksplorator
+config_zasoby -> eksplorator
+danaco_code_cli_sessions -> eksplorator
+dyski_szczegoly -> eksplorator
+git_repozytorium -> eksplorator
+klucze_ssh -> eksplorator
+konta_bezpieczenstwo -> eksplorator
+repozytorium_konfiguracji -> eksplorator
+system -> eksplorator
+wdrozenie_konfiguracji -> eksplorator
+""",
+    ),
+    "SASIEDZI": (
+        "do W17 i W21: dostęp do sąsiadów (domena `serwery`) bez publicznego `__init__`; adaptery przejdą na `WykonawcaZdalny`, a `StanSasiada` "
+        "zmieni miejsce w fali 3",
+        """
+mowa_zdalna -> sasiedzi
+odwiedziny -> sasiedzi
+pliki_serwerow -> sasiedzi
+stan -> sasiedzi
+zadania_szczegoly -> sasiedzi
+zarzadzanie_uslugami -> sasiedzi
+""",
+    ),
+    "REEKSPORT_ZBIERACZY": (
+        "do W12 i W13: zbieracz reeksportuje leniwie API akcji z domeny (`NAZWY_Z_DOMENY`, `__getattr__`), dopóki `akcje_zarzadzania`, `akcje` i "
+        "`__main__` nie przejdą na moduły domen; zob. `cykle.json`",
+        """
+aktualizacje -> domeny.aktualizacje.zadanie
+wyciszenia_alarmow -> domeny.alarmy.wyciszenia_akcje
+""",
+    ),
+    "SEKCJA_KONFIGURACJI": (
+        "do W12: zbieracz sięga do raportu Danaco Config zapasowo, dopóki usługa nie ustawi `Kontekst.sekcja_konfiguracji_code_cli`",
+        """
+zbieracze -> config_raport
+""",
+    ),
+    "WSTRZYKNIECIA": (
+        "do W12 i W13: zależności w górę, które zastępuje wstrzyknięcie albo rejestr (asystent → akcje, rodzaj `dostepy` w rejestrze zasobów, "
+        "cykl usług)",
+        """
+asystent -> akcje
+config_zasoby -> dostepy_akcje
+uslugi -> zarzadzanie_uslugami
+""",
+    ),
+    "MIEDZY_DOMENAMI": (
+        "do W21: import jednej domeny z drugiej przez moduł zamiast przez publiczny `__init__` (rodzina Danaco Config, dostępy, odwiedziny i "
+        "właściciel, kosz, alarmy) albo wstrzyknięcie zależności",
+        """
+adresy_wlasciciela -> odwiedziny_klasyfikacja
+config_accounts -> config_zakres
+config_accounts -> costs
+config_accounts -> orders
+config_akcje -> config_accounts
+config_hooki_zainstalowane -> danaco_code_cli_sessions
+config_hooks -> costs
+config_hooks -> repozytorium_konfiguracji
+config_limits -> config_zakres
+config_polityka -> repozytorium_konfiguracji
+config_usluga -> config_limits
+config_usluga -> odczyty_zarzadzania
+config_zasoby -> config_accounts
+config_zasoby -> config_limits
+danaco_code_cli_sessions -> kosz_wpisy
+domeny.zarzadzanie.dostep_wzorzec -> dostep_tunel
+dostep -> dostep_tunel
+dostepy_akcje -> config_git
+dostepy_akcje -> config_zakres
+dostepy_akcje -> config_zapis
+dostepy_akcje -> config_zasoby
+dostepy_skutki -> config_git
+dyski_szczegoly -> kosz_wpisy
+konta_bezpieczenstwo -> kosz_wpisy
+ochrona_adresow -> adresy_wlasciciela
+odwiedziny -> adresy_wlasciciela
+odwiedziny_klasyfikacja -> adresy_wlasciciela
+odwiedziny_zbieranie -> adresy_wlasciciela
+poczta_serwerow -> pliki_serwerow
+powiadomienia_alarmow -> powiadomienia_push
+terminal -> dostepy
+terminal -> dostepy_akcje
+""",
+    ),
+}
+NARUSZENIA_ZAMROZONE = frozenset(w for _, tekst in NARUSZENIA_WG_PRZYCZYN.values() for w in tekst.strip().splitlines())
 
 
 def wczytaj_narzedzie():
@@ -291,10 +339,20 @@ class TestZamrozonychNaruszen(unittest.TestCase):
         self.assertEqual(nieznane, [])
 
     def test_zamrozona_lista_jest_posortowana_bez_powtorzen_i_w_postaci_zrodlo_cel(self) -> None:
-        wiersze = sorted(NARUSZENIA_ZAMROZONE)
-        for wiersz in wiersze:
-            with self.subTest(wiersz=wiersz):
-                self.assertEqual(len(wiersz.split(" -> ")), 2)
+        for nazwa, (_, tekst) in NARUSZENIA_WG_PRZYCZYN.items():
+            wiersze = tekst.strip().splitlines()
+            with self.subTest(grupa=nazwa):
+                self.assertEqual(wiersze, sorted(set(wiersze)), "wiersze grupy mają być posortowane i bez powtórzeń")
+                for wiersz in wiersze:
+                    self.assertEqual(len(wiersz.split(" -> ")), 2, wiersz)
+        wszystkie = [w for _, tekst in NARUSZENIA_WG_PRZYCZYN.values() for w in tekst.strip().splitlines()]
+        self.assertEqual(len(wszystkie), len(set(wszystkie)), "to samo naruszenie w dwóch grupach")
+
+    def test_kazda_grupa_ma_opis_ze_wskazaniem_pakietu_prac_ktory_ja_usunie(self) -> None:
+        for nazwa, (opis, tekst) in NARUSZENIA_WG_PRZYCZYN.items():
+            with self.subTest(grupa=nazwa):
+                self.assertRegex(opis, r"^do W\d\d( i W\d\d)*: ")
+                self.assertTrue(tekst.strip())
 
 
 if __name__ == "__main__":
