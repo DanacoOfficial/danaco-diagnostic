@@ -181,17 +181,24 @@ class Usluga:
             ("powiadomienia i terminale", self._przygotuj_powiadomienia_i_terminale),
             # Serwery HTTP przed pętlami: strona i sąsiedzi mogą pytać o stan od razu (do pierwszej próbki dostają „jeszcze nie ma”).
             ("serwery HTTP", self._uruchom_serwery_http),
+            # Zbieranie przed resztą pętli: wszystko inne (strona, alarmy, sąsiedzi pytający o stan) żyje z próbki.
             ("zbieranie", partial(self.watki.uruchom_petle, self.petle["zbieranie"])),
+            # Odpytywanie sąsiadów niezależnie od zbierania: stan zbiorczy składa się z obu źródeł.
             ("sąsiedzi", partial(self.watki.uruchom_petle, self.petle["sasiedzi"])),
+            # Sprzątanie punktów kopii ma własny wątek, bo odmontowanie wywołuje systemd-run i może potrwać.
             ("punkty kopii", partial(self.watki.uruchom, "punkty-kopii", self._petla_punktow_kopii)),
+            # Nadzór zleceń czyta tylko pliki agentów, więc nie czeka na żadną inną pętlę.
             ("nadzór zleceń", partial(self.watki.uruchom_petle, self.petle["zlecenia-nadzor"])),
+            # Sprawdzanie stron ma własną pętlę w domenie `strony` (pierwszy cykl po zwłoce, żeby sąsiedzi zdążyli podać swoje cele).
             ("sprawdzanie stron", partial(self.watki.uruchom, "strony-sprawdzanie", self.monitor_stron.petla)),
+            # Sprzątanie prób hooków: niezależne od reszty, rzadkie (raz na godzinę).
             ("sprzątanie prób", partial(self.watki.uruchom_petle, self.petle["sprzatanie-prob"])),
             # Domeny z własnymi wątkami po pętlach usługi: ich praca opiera się na stanie, który zbieranie już odświeża.
             ("odwiedziny", self.odwiedziny.uruchom),
             ("Danaco Config", self.config.uruchom),
-            # Strona powstaje z pierwszej próbki: bez niej zapisałaby pusty stan.
+            # Strona powstaje z pierwszej próbki: bez niej zapisałaby pusty stan, a start nie czeka dłużej niż `LIMIT_PIERWSZEJ_PROBKI_S`.
             ("pierwsza próbka", self._czekaj_na_pierwsza_probke),
+            # Pętla strony na końcu: pierwszy zapis `index.html` już ma stan do pokazania.
             ("strona", partial(self.watki.uruchom_petle, self.petle["strona"])),
         ]
 
@@ -199,6 +206,7 @@ class Usluga:
         return [
             # Sygnał zatrzymania pierwszy: pętle nie zaczną nowej pracy, a czekające na budzik (zbieranie) wstają od razu.
             ("sygnał zatrzymania", self.watki.zglos_zatrzymanie),
+            # Start, który jeszcze czeka na pierwszą próbkę, przestaje czekać.
             ("próbkowanie", self.probkowanie.zglos_zatrzymanie),
             # Procesy i wątki domen, zanim zamkną się serwery: asystent, terminale i przechwytywanie Danaco Config mogą jeszcze używać sieci.
             ("terminale", self.terminale.zatrzymaj),
@@ -207,6 +215,7 @@ class Usluga:
             ("Danaco Config", self.config.zatrzymaj),
             # Serwery HTTP przed zapisem sesji: po zamknięciu nikt już nie loguje się ani nie wylogowuje.
             ("serwery HTTP", self._zamknij_serwery_http),
+            # Sesje logowania na dysk po serwerach HTTP: po restarcie właściciel zostaje zalogowany.
             ("sesje logowania", self._zapisz_sesje),
             # Połączenia z sąsiadami po serwerach HTTP: żądanie w toku mogło jeszcze z nich korzystać.
             ("połączenia z sąsiadami", self.sasiedzi.zamknij),

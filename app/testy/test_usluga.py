@@ -422,6 +422,21 @@ class TestKompozycjiUslugi(PodstawaUslugi):
              w.dodawanie, w.monitor_stron, w.trend],
         )
 
+    def test_fasada_ma_wszystko_czego_warstwa_http_wymaga_od_uslugi(self) -> None:
+        """Protokół usługi dla tras HTTP (dziś w `serwer`, po rozbiciu serwera w `http.zadanie`) wylicza atrybuty i metody; rozbicie usługi niczego z nich nie gubi."""
+        from danaco_diagnostic import serwer
+
+        protokol = getattr(serwer, "UslugaDlaHttp", None) or getattr(serwer, "Usluga", None)
+        if protokol is None:
+            self.skipTest("Protokół usługi dla HTTP przeniósł się poza `serwer`.")
+        usluga = self.nowa("a", wolny_port())
+        for nazwa in protokol.__annotations__:
+            with self.subTest(atrybut=nazwa):
+                self.assertTrue(hasattr(usluga, nazwa))
+        for nazwa in ("akcje_dostepne", "stan_lokalny_json", "stan_zbiorczy_json", "strona_html", "po_zmianie_kosza"):
+            with self.subTest(metoda=nazwa):
+                self.assertTrue(callable(getattr(usluga, nazwa)))
+
     def test_akcja_na_tym_serwerze_budzi_petle_zbierania_a_asystent_czyta_stan_z_probkowania(self) -> None:
         usluga = self.nowa("a", wolny_port())
         usluga.probkowanie.probka_teraz.clear()
