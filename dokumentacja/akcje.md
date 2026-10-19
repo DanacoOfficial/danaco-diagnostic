@@ -650,7 +650,7 @@ aktualizacji. Źródła danych:
   bezpieczeństwa (`<sekrety>/aktualizacje-widziane.json`; wpisy zainstalowanych znikają).
 
 Instalacja to osobne zadanie systemd `danaco-diagnostic-aktualizacja` (`systemd-run --collect`, polecenie `danaco-diagnostic aktualizuj
-<sprawdz|bezpieczenstwa|wszystkie>`), więc nie przerywa jej ani ponowne uruchomienie usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
+<sprawdz|bezpieczenstwa|wszystkie>`, które wykonuje `domeny/aktualizacje/zadanie.py` (`wykonaj_zadanie`)), więc nie przerywa jej ani ponowne uruchomienie usługi diagnostyki, ani zamknięcie strony. Zadanie działa nieinteraktywnie
 (`DEBIAN_FRONTEND=noninteractive`, zachowanie bieżących plików konfiguracyjnych), z `NEEDRESTART_MODE=l`: instalator tylko wypisuje usługi do
 ponownego uruchomienia i nie restartuje ich w ciągu dnia (pakiety, których skrypty instalacyjne same restartują swoje usługi, robią to nadal).
 Dziennik i wynik (`aktualizacja.log`, `aktualizacja.json`) leżą w `katalog_stanu`; po restarcie serwera znikają razem z `/run`.

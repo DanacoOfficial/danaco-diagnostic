@@ -46,6 +46,8 @@ Oba układy miejsca są oceniane tak samo (`pola_oceny`): w nowym układzie rodz
 własna miejsca, gdy jest `izolacja.ukryj_polityke_anthropic` albo niepusty `polityka.json` (jak w `pola_zgodne` składania; pole izolacji zostaje
 w wierszu raportu). Źródło instrukcji wynika z `instrukcja.json` (pusty = ustala aplikacja, `przez: hook` = nieweryfikowalna z procesu, `sposob: dopisz` =
 oczekiwana instrukcja dopisana), źródła ustawień z `zrodla_ustawien` (brak pola = decyduje aplikacja), a `--strict-mcp-config` z `mcp_tylko_z_miejsca`.
+Nazwy opcji Code CLI w powodach zgodności to nazwy cudze i znaczą: `--setting-sources` — z jakich plików Code CLI wczytuje ustawienia, `--settings` — plik ustawień podany przy uruchomieniu,
+`--tools` — lista narzędzi dostępnych modelowi, `--strict-mcp-config` — tylko serwery narzędzi Danaco (MCP) z miejsca.
 Dla nakładki na wywołanie aplikacji (miejsce bez modelu) oczekiwane flagi obejmują też flagi wymuszone i plik ustawień z `polecenie.json`; zmienne z listy
 `usun` w `zmienne.json` nie mogą być w środowisku procesu. Wiersz raportu niesie `uklad`, `polityka` (`wlasna` albo `serwera`) i `ukryj_polityke_anthropic`.
 

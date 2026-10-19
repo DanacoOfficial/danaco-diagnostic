@@ -1,5 +1,7 @@
 # Zamknięcie zaległości — faza F-B1 (październik 2026)
 
+> **Materiał historyczny — nie opisuje stanu bieżącego; stan bieżący: pozostałe dokumenty** (wykaz: [Dokumentacja](README.md)). Zapis diagnoz i dowodów z października 2026 w brzmieniu z tamtych dni.
+
 ## Metryka
 | Pole | Wartość |
 |---|---|
@@ -26,7 +28,7 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 
 ## Z09 — poczta wysyłkowa: nadawca
 **Stan 14.10.2026:** nadawca ustalony — `noreply@danaco-group.pl` przez `mail.danaco-group.pl:587` (STARTTLS). Serwer poczty Stalwart działa na danaco-server (`danaco-mail-server.service` aktywna; nasłuch 25, 465, 587; API zarządzania 127.0.0.1:2580). Wysyła tylko serwer naprawczy; hasło nadawcy jest w pliku 0600 (`poczta.haslo`) w katalogu sekretów, wartość nie jest zapisana w repozytorium ani tutaj.
-**Dowód:** `ss -Hltn` na danaco-server pokazuje porty 25, 465, 587 i 127.0.0.1:2580; `getent hosts mail.danaco-group.pl` → 193.70.46.37; `diagnostic-config/ustawienia-danaco-server.json` (klucz `poczta`). Dawny opis „Stalwart na danaco-system” w `rozbudowa.md` poprawiony.
+**Dowód:** `ss -Hltn` na danaco-server pokazuje porty 25, 465, 587 i 127.0.0.1:2580; `getent hosts mail.danaco-group.pl` → 193.70.46.37; `diagnostic-config/ustawienia-danaco-server.json` (klucz `poczta`). Dawny opis „Stalwart na danaco-system” w `dziennik-rozbudowy.md` poprawiony.
 
 ## Z07 — pomiar czasu na stronie (`/_o.js`), faza 2
 **Stan 14.10.2026, kontrola na żywo (bez logowania):**
@@ -77,7 +79,7 @@ Pozycje zapisane niżej mają po jednym wpisie; wpis podaje stan, dowód i (gdy 
 **Zamknięta:** zastąpiona oknem skutków R-08 w commitach `943399f` i `2db3a0c` (oba w `main`).
 
 ## Z01 — przywracanie plików z kopii (etap 5): weryfikacja i staging
-**Stan:** kod jest w `main` od 09.10 (`d43ff41`, `94a984c`), na produkcji działa sześć tras `POST /api/kopie/punkt/{stan,montuj,odmontuj,przywroc/podglad,przywroc,porownaj}`. Status w `rozbudowa.md` poprawiony (Z11).
+**Stan:** kod jest w `main` od 09.10 (`d43ff41`, `94a984c`), na produkcji działa sześć tras `POST /api/kopie/punkt/{stan,montuj,odmontuj,przywroc/podglad,przywroc,porownaj}`. Status w `dziennik-rozbudowy.md` poprawiony (Z11).
 
 **Pokrycie testami dziś:**
 - jednostkowe `test_punkty_kopii.py` — 78 testów w dziewięciu klasach (polecenia agenta, tylko do odczytu, montowanie, sprzątanie po bezczynności, ochrona punktu, przywracanie z podglądem, porównanie, stan bez montowania, pętla usługi), na zastępczym wykonawcy `veeamconfig`;

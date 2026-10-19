@@ -69,4 +69,4 @@ Stan: **wdrożone** (w `main`, na produkcji lub w kolejce wydania), **zamknięte
 |---|---|---|---|
 | TODO/FIXME w kodzie panelu | — | zamknięte | `grep` w `app/` (bez `testy`): 0 w kodzie własnym, 1 w dołączonej bibliotece terminala (`terminal.js`, cudzy komentarz) |
 | Sesja `653e670e` (F1.3/F8.2) | 2026-10-13 | blokada | gałęzie poza panelem (`f13-rotacja-f82`, `f13-rotacja-kont`, `o11-konta-modelu`) niescalone przez straż konfiguracji (`/haslo`); `otwarte-sprawy.md`: LEX F13 wydany, Nexus O11 czeka na potok P11 |
-| Sesja `d606bd24` | 2026-10-10 | zamknięte w zakresie panelu | katalog sesji nieobecny w `danaco-users/sessions/admin`; jej wyniki: `debug-czesc-1..3` (rozbudowa.md), przekazanie panelu Config (listy wyboru ścieżek i skilli wdrożone w E1, pole uprawnień → luka Z31) |
+| Sesja `d606bd24` | 2026-10-10 | zamknięte w zakresie panelu | katalog sesji nieobecny w `danaco-users/sessions/admin`; jej wyniki: `debug-czesc-1..3` (dziennik-rozbudowy.md), przekazanie panelu Config (listy wyboru ścieżek i skilli wdrożone w E1, pole uprawnień → luka Z31) |
