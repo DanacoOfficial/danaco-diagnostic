@@ -15,6 +15,8 @@ Wykonawcy zmieniający dokumenty w `dokumentacja/`, `README.md` korzenia albo pl
 | `README.md` | ten opis | administrator | tak |
 | `readme-przed-podzialem.sha256` | skrót treści dawnego `README.md` (wiersze bez nagłówków i pustych, po zwinięciu białych znaków, posortowane) i zatwierdzenie, z którego tekst pochodzi | administrator | tak |
 | `test_tabele_kontraktu.py` | tabele w dokumentach równe wynikowi `tabela_tras.py`, opisy obejmujące cały kontrakt, trasy opisane ręcznie istniejące w kontrakcie | administrator | tak |
+| `test_odsylacze.py` | odsyłacze względne `[…](ścieżka#kotwica)` w dokumentach Markdown (poza `docs/`) wskazują istniejący plik albo katalog i istniejący nagłówek (kotwice jak na GitHubie; bloki kodu i odsyłacze z adresem pomijane) | administrator | tak |
+| `test_wykazy_readme.py` | tabela „Wykaz” README pakietu dokumentacji zgodna z zawartością katalogu, kolumna „Kto tworzy” z „administrator” (nie „admin”), mapa dokumentów w README korzenia obejmująca każdy dokument | administrator | tak |
 | `test_podzial_readme.py` | podział README po nagłówkach: mapa obejmuje każdy nagłówek dawnego README raz, suma treści dokumentów równa skrótowi, pliki z mapy istnieją, `README.md` ma najwyżej 150 wierszy | administrator | tak |
 
 ## Sprzątanie
