@@ -26,7 +26,7 @@ class UstawieniaZywe:
         return self._ustawienia
 
     def __call__(self) -> Ustawienia:
-        """To samo co `aktualne`: obiekt zastępuje `lambda: self.ustawienia` w konstruktorach współpracowników."""
+        """To samo co `aktualne`: obiekt zastępuje dawne lambdy czytające ustawienia z usługi w konstruktorach współpracowników."""
         return self._ustawienia
 
     def sekcja(self, nazwa: str) -> Any:

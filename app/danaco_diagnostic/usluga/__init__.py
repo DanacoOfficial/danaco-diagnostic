@@ -1,43 +1,21 @@
-"""Usługa: wątki zbierania stanu, odpytywania sąsiadów (pozostałych serwerów Danaco) i generowania strony oraz serwery HTTP."""
+"""Usługa (warstwa 7): fasada łącząca współpracowników (`kompozycja`), próbkowanie stanu (`probka`), wątki (`watki`) i serwery HTTP.
 
-import json
-import threading
-import time
+`Usluga.start()` i `Usluga.zatrzymaj()` to jawne listy kroków w kolejności, w jakiej coś od czegoś zależy; przy każdym kroku komentarz mówi, dlaczego stoi w tym
+miejscu. Ścieżka `danaco_diagnostic.usluga.Usluga` jest stała: korzystają z niej polecenie `usluga`, testy i próbna usługa testów od początku do końca."""
+
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
 
-from .. import dyski_szczegoly, orders, orders_supervision, pamiec_procesu, punkty_kopii
-from .. import stan as modul_stanu
-from ..akcje import Akcje
-from ..aplikacja import Aplikacja
-from ..asystent import Asystent
-from ..config_usluga import DanacoConfigUslugi
-from ..dodawanie_serwerow import DodawanieSerwerow
-from ..dziennik import dziennik
-from ..kontekst import Kontekst
-from ..logowanie import Logowanie
-from ..odwiedziny import Odwiedziny
-from ..pliki_serwerow import PlikiSerwerow
-from ..podglady_uprawnien import PodgladyUprawnien
-from ..poczta_serwerow import PocztaSerwerow
-from ..pliki import zapisz_atomowo
-from ..poczta import Poczta
-from ..powiadomienia_alarmow import PowiadomieniaAlarmow
-from ..powiadomienia_push import KluczeVapid, PowiadomieniaPush
-from ..profil import Profil
-from ..sasiedzi import Sasiedzi
+from ..domeny.pliki import punkty_kopii
+from ..rdzen import pamiec_procesu
+from ..rdzen.dziennik import dziennik
 from ..serwer import SerwerHTTP, SerwerHTTPGniazdo
-from ..strona import Strona
-from ..strony import MonitorStron, SekcjeSasiadow
-from ..terminal import Terminale
-from ..trend import Trend
 from ..ustawienia import SCIEZKA_USTAWIEN, Ustawienia
 from ..ustawienia import wczytaj as wczytaj_ustawienia
-from ..uwierzytelnianie import Uwierzytelnianie
-from ..wyniki_maszyn import WynikiMaszyn
-from ..odczyty_zarzadzania import OdczytySerwerow
-from ..zadania_szczegoly import ZadaniaSerwerow
+from .kompozycja import NAZWA_PLIKU_SESJI, KontekstSkladania, sprzatnij_proby_hookow, zbuduj
+from .probka import LIMIT_ODSWIEZENIA_KOSZA_S, NAZWA_PLIKU_STANU, WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S
 from .ustawienia_zywe import UstawieniaZywe
 from .watchdog import (
     MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S,
@@ -51,74 +29,58 @@ from .watki import LIMIT_KONCZENIA_WATKOW_S, Petla, Watki
 
 __all__ = [
     "CO_ILE_NADZOR_ZLECEN_S", "CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S", "LIMIT_KONCZENIA_WATKOW_S", "LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S", "LIMIT_ODSWIEZENIA_KOSZA_S",
-    "MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S", "MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S", "NAZWA_PLIKU_SESJI", "NAZWA_PLIKU_STANU", "ODSTEP_ZAMYKANIA_SERWERA_S",
-    "PRZERWA_WATCHDOGA_S", "Usluga", "WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S", "powiadom_systemd",
+    "LIMIT_PIERWSZEJ_PROBKI_S", "MAKS_BRAK_POSTEPU_DLA_WATCHDOGA_S", "MAKS_WIEK_PROBKI_DLA_WATCHDOGA_S", "NAZWA_PLIKU_SESJI", "NAZWA_PLIKU_STANU",
+    "ODSTEP_ZAMYKANIA_SERWERA_S", "PRZERWA_SPRZATANIA_S", "PRZERWA_WATCHDOGA_S", "Usluga", "WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S", "powiadom_systemd",
 ]
 
-NAZWA_PLIKU_STANU = "stan.json"
-NAZWA_PLIKU_SESJI = "sesje.json"
-WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S = 1.0
-LIMIT_ODSWIEZENIA_KOSZA_S = 20.0
 ODSTEP_ZAMYKANIA_SERWERA_S = 0.1
 # Odmontowanie punktu kopii po bezczynności sprawdza się co minutę: ma być dokładne co do minuty wobec kwadransa bezczynności.
 CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S = 60
 CO_ILE_NADZOR_ZLECEN_S = 5
+# Pliki prób reguł hooków na zapisach rozmów starsze niż doba usuwa się raz na godzinę.
+PRZERWA_SPRZATANIA_S = 3600.0
+# Start czeka na pierwszą próbkę tak długo, żeby strona nie wyszła pusta, ale nie dłużej: wolny serwer ma wystartować mimo to.
+LIMIT_PIERWSZEJ_PROBKI_S = 30.0
 # Odmontowanie przy zatrzymaniu mieści się w domyślnym TimeoutStopSec (90 s) razem z kończeniem wątków.
 LIMIT_ODMONTOWANIA_PRZY_ZATRZYMANIU_S = 30.0
+
+Krok = tuple[str, Callable[[], object]]
 
 
 class Usluga:
     def __init__(self, ustawienia: Ustawienia, plik_ustawien: Path = SCIEZKA_USTAWIEN) -> None:
         self.ustawienia_zywe = UstawieniaZywe(ustawienia, partial(wczytaj_ustawienia, plik_ustawien))
-        zywe = self.ustawienia_zywe
-        self.poprzednia: dict[str, Any] = {}
-        self.trend = Trend(ustawienia.katalog_stanu)
-        self.uwierzytelnianie = Uwierzytelnianie(ustawienia)
-        self.plik_sesji = ustawienia.katalog_stanu / NAZWA_PLIKU_SESJI
-        if (wczytane := self.uwierzytelnianie.wczytaj_sesje(self.plik_sesji)):
-            dziennik.info(f"sesje logowania przeniesione po ponownym uruchomieniu: {wczytane}")
-        self.sasiedzi = Sasiedzi(ustawienia, self.uwierzytelnianie, polaczenia_trwale=True)
-        self.akcje = Akcje(ustawienia, self.uwierzytelnianie, self.sasiedzi, self.poprzednia)
-        self.akcje.po_zmianie = self._po_zmianie
-        self.logowanie = Logowanie(ustawienia, self.uwierzytelnianie, Profil(ustawienia.profil, ustawienia.email_wlasciciela), Poczta(ustawienia.poczta, logo=ustawienia.katalog_aplikacji / "szablon" / "zasoby" / "logo-jasny-motyw.png"))
-        self.strona = Strona(ustawienia)
-        self.pliki = PlikiSerwerow(zywe, self.sasiedzi)
-        self.odwiedziny = Odwiedziny(zywe)
-        self.asystent = Asystent(zywe, self.stan_zbiorczy_json)
-        self.podglady_uprawnien = PodgladyUprawnien()
-        self.terminale = Terminale(zywe, self.uwierzytelnianie, sprawdz_katalog=self._katalog_terminala)
-        self.zarzadzanie_poczta = PocztaSerwerow(zywe, self.sasiedzi)
-        self.zadania_serwerow = ZadaniaSerwerow(zywe)
-        self.odczyty = OdczytySerwerow(zywe)
-        self.wyniki_maszyn = WynikiMaszyn(zywe)
-        self.config = DanacoConfigUslugi(zywe, self.odczyty, lambda: self.asystent.widok_stanu()["konta"])
-        self.aplikacja = Aplikacja(ustawienia.katalog_aplikacji)
-        self.push = PowiadomieniaPush(self.logowanie.profil, KluczeVapid(ustawienia.profil.parent / "vapid.key"), partial(zywe.wartosc, "adres_publiczny"))
-        self.powiadomienia_alarmow = PowiadomieniaAlarmow(ustawienia.profil.parent / "powiadomienia-alarmow.json", self.logowanie.poczta,
-                                                          lambda: self.logowanie.profil.email, push=self.push)
-        self.dodawanie = DodawanieSerwerow(zywe, self.zmien_ustawienia, plik_ustawien, ustawienia.katalog_aplikacji / "danaco-diagnostic-zainstaluj",
-                                           konto_ssh=partial(zywe.wartosc, "konto_dodawania_serwerow"))
         self.watki = Watki()
         self._zatrzymaj = self.watki.zdarzenie_stop
-        self.monitor_stron = MonitorStron(zywe, self._sekcje_stron_sasiadow, self._zatrzymaj)
-        self._blokada = threading.Lock()
-        self._blokada_probki = threading.Lock()
-        self._lokalny: dict[str, Any] | None = None
-        self._lokalny_json: bytes | None = None
-        self._zbiorczy_json: bytes | None = None
-        self._zbiorczy_czas = 0.0
-        self._html: bytes | None = None
-        self._html_czas = 0.0
-        # Od chwili utworzenia (nie od rozruchu systemu): przed pierwszą próbką wiek bez postępu też ma być prawdziwy, inaczej watchdog
-        # nie dostałby zgłoszenia, a dziennik — fałszywy wpis o braku postępu.
-        self._ostatnia_probka = self._ostatni_postep = time.monotonic()
-        # Zbudzenie pętli zbierania po akcji: nowa próbka od razu, bez wstrzymywania odpowiedzi na akcję.
-        self._probka_teraz = threading.Event()
+        self.poprzednia: dict[str, Any] = {}
+        w = zbuduj(KontekstSkladania(plik_ustawien, self._zatrzymaj, self.zmien_ustawienia, self._katalog_terminala, self.poprzednia), self.ustawienia_zywe)
+        # Atrybuty, po które sięga warstwa HTTP i testy: nazwy te same co przed rozbiciem usługi.
+        self.wspolpracownicy = w
+        self.probkowanie = w.probkowanie
+        self.trend = w.trend
+        self.uwierzytelnianie = w.uwierzytelnianie
+        self.plik_sesji = w.plik_sesji
+        self.sasiedzi = w.sasiedzi
+        self.akcje = w.akcje
+        self.logowanie = w.logowanie
+        self.strona = w.strona
+        self.pliki = w.pliki
+        self.odwiedziny = w.odwiedziny
+        self.asystent = w.asystent
+        self.podglady_uprawnien = w.podglady_uprawnien
+        self.terminale = w.terminale
+        self.zarzadzanie_poczta = w.poczta_serwerow
+        self.zadania_serwerow = w.zadania_serwerow
+        self.odczyty = w.odczyty
+        self.wyniki_maszyn = w.wyniki_maszyn
+        self.config = w.konfiguracja_code_cli
+        self.aplikacja = w.aplikacja
+        self.push = w.push
+        self.powiadomienia_alarmow = w.powiadomienia_alarmow
+        self.dodawanie = w.dodawanie
+        self.monitor_stron = w.monitor_stron
         self._serwery: list[SerwerHTTP | SerwerHTTPGniazdo] = []
         self.petle = self._zbuduj_petle()
-        # Po podmianie ustawień sąsiedzi zestawiają połączenia od nowa, a obiekty z własnym polem `ustawienia` dostają nową wartość.
-        zywe.obserwuj(self.sasiedzi.aktualizuj)
-        zywe.przypisuj_do(self.akcje, self.logowanie, self.strona, self.uwierzytelnianie)
 
     @property
     def ustawienia(self) -> Ustawienia:
@@ -128,6 +90,10 @@ class Usluga:
     def ustawienia(self, nowe: Ustawienia) -> None:
         self.ustawienia_zywe.podmien(nowe)
 
+    def zmien_ustawienia(self, ustawienia: Ustawienia) -> None:
+        """Ustawienia po dodaniu albo usunięciu serwera ze strony, bez ponownego uruchomienia usługi."""
+        self.ustawienia_zywe.podmien(ustawienia)
+
     # --- dane dla warstwy HTTP -----------------------------------------------------------------
 
     def akcje_dostepne(self) -> tuple[bool, str | None]:
@@ -135,140 +101,27 @@ class Usluga:
         return mozliwe, powod
 
     def stan_lokalny_json(self) -> bytes | None:
-        with self._blokada:
-            return self._lokalny_json
+        return self.probkowanie.stan_lokalny_json()
 
-    def _zbiorczy(self) -> dict[str, Any] | None:
-        with self._blokada:
-            lokalny = self._lokalny
-        if lokalny is None:
-            return None
-        mozliwe, powod = self.akcje_dostepne()
-        sasiedzi = {s.serwer: w for s in self.ustawienia.sasiedzi if (w := self.sasiedzi.stan(s.serwer)) is not None}
-        return modul_stanu.zbiorczy(self.ustawienia, lokalny, sasiedzi, time.time(), mozliwe, powod)
+    def stan_zbiorczy_json(self) -> bytes | None:
+        return self.probkowanie.stan_zbiorczy_json()
+
+    def strona_html(self) -> bytes | None:
+        return self.probkowanie.strona_html()
+
+    def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
+        self.probkowanie.po_zmianie_kosza(serwer, czekaj)
+
+    def wiek_bez_postepu(self) -> float:
+        return self.probkowanie.wiek_bez_postepu()
+
+    # --- logika domen, która jeszcze leży w usłudze --------------------------------------------
+    # Katalog startowy terminala i odmontowanie punktu kopii wołają operacje eksploratora na tym serwerze; przejdą do domen `terminal` i `pliki` (razem z testami
+    # `test_terminal_api` i `test_punkty_kopii`, które wołają te metody wprost).
 
     def _katalog_terminala(self, serwer: str, sciezka: str, konto: str) -> str:
         """Katalog startowy terminala sprawdzony operacją eksploratora na serwerze terminala; wynik to ścieżka rzeczywista."""
         return str(self.pliki.json(serwer, "katalog-terminala", {"sciezka": sciezka, "konto": konto}).get("sciezka"))
-
-    def stan_zbiorczy_json(self) -> bytes | None:
-        with self._blokada:
-            if self._zbiorczy_json is not None and time.monotonic() - self._zbiorczy_czas < WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S:
-                return self._zbiorczy_json
-        stan = self._zbiorczy()
-        if stan is None:
-            return None
-        tresc = json.dumps(stan, ensure_ascii=False).encode("utf-8")
-        with self._blokada:
-            self._zbiorczy_json, self._zbiorczy_czas = tresc, time.monotonic()
-        return tresc
-
-    def strona_html(self) -> bytes | None:
-        with self._blokada:
-            if self._html is not None and time.monotonic() - self._html_czas < WAZNOSC_PODRECZNEJ_ODPOWIEDZI_S:
-                return self._html
-        stan = self._zbiorczy()
-        if stan is None:
-            return None
-        try:
-            html = self.strona.renderuj(stan).encode("utf-8")
-        except Exception as blad:  # noqa: BLE001 — brak szablonu nie może wyłączyć API
-            dziennik.blad_zrodla("strona", blad)
-            return None
-        with self._blokada:
-            self._html, self._html_czas = html, time.monotonic()
-        return html
-
-    def _sekcje_stron_sasiadow(self) -> SekcjeSasiadow:
-        """Sekcja `strony` ostatniego znanego stanu każdego niewyłączonego sąsiada i czas jej pobrania."""
-        wynik: SekcjeSasiadow = {}
-        for sasiad in self.ustawienia.sasiedzi:
-            wpis = None if sasiad.wylaczony else self.sasiedzi.stan(sasiad.serwer)
-            if wpis is not None and wpis.stan is not None:
-                sekcja = wpis.stan.get("strony")
-                wynik[sasiad.serwer] = (sekcja if isinstance(sekcja, dict) else None, wpis.pobrano_unix)
-        return wynik
-
-    # --- wątki ---------------------------------------------------------------------------------
-
-    def _zglos_postep(self) -> None:
-        """Zbieranie coś skończyło (polecenie albo sekcja próbki): watchdog systemd nie ma powodu restartować wolnej, ale żywej usługi."""
-        with self._blokada:
-            self._ostatni_postep = time.monotonic()
-
-    def wiek_bez_postepu(self) -> float:
-        """Sekundy od ostatniej gotowej próbki albo ostatniego postępu zbierania (zależnie od tego, co nowsze); od tego zależy watchdog systemd."""
-        with self._blokada:
-            return time.monotonic() - max(self._ostatnia_probka, self._ostatni_postep)
-
-    def _probka(self) -> None:
-        with self._blokada_probki:
-            k = Kontekst(self.ustawienia, self.poprzednia)
-            k.sasiedzi = self.sasiedzi.informacje()
-            k.sekcja_stron = self.monitor_stron.sekcja
-            k.postep = self._zglos_postep
-            stan = modul_stanu.zbierz_serwer(k, self.trend)
-            dyski_szczegoly.sprzatnij_okresowo(k)
-            tresc = json.dumps(stan, ensure_ascii=False, separators=(",", ":"))
-            zapisz_atomowo(self.ustawienia.katalog_stanu / NAZWA_PLIKU_STANU, tresc, 0o644)
-            with self._blokada:
-                self._lokalny, self._lokalny_json = stan, tresc.encode("utf-8")
-                self._ostatnia_probka = time.monotonic()
-                self._zbiorczy_json = self._html = None
-        self.wyniki_maszyn.sprzatnij()
-        # Wątki żądań HTTP giną, a ich areny malloc zatrzymują wolną pamięć: bez oddawania jej usługa rosła do limitu jednostki.
-        pamiec_procesu.zwolnij_nieuzywana()
-
-    def po_zmianie_kosza(self, serwer: str, czekaj: bool = True) -> None:
-        """Przywrócenie, usunięcie z kosza, opróżnienie i usunięcie pliku do kosza idą przez eksplorator, nie przez akcje, a stan kosza mierzy się
-        co kilkanaście minut: ta zmiana każe serwerowi z koszem zmierzyć go od razu i zebrać nową próbkę (innemu serwerowi Danaco poleceniem podpisanym).
-        Pojedyncze usunięcie pliku (`czekaj` fałsz) nie wstrzymuje odpowiedzi: kosz jest tylko oznaczany jako nieaktualny."""
-        try:
-            if serwer == self.ustawienia.serwer:
-                self.akcje.odswiez_kosz(czekaj)
-            elif self.ustawienia.sasiad(serwer) is not None:
-                self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "odswiez-stan-kosza", "cel": {}, "tryb": "wykonaj", "zrodlo_wlasciciela": None}, LIMIT_ODSWIEZENIA_KOSZA_S)
-                self._po_zmianie(serwer)
-        except Exception as blad:  # noqa: BLE001 — zmiana kosza już się udała; stan nadrobi próbka w tle
-            dziennik.blad_zrodla("odswiezenie-kosza", blad)
-
-    def _po_zmianie(self, serwer: str) -> None:
-        """Odświeżenie stanu serwera, na którym wykonano akcję: lokalnego przez zbudzenie pętli zbierania (nowa próbka zaczyna się od razu,
-        a odpowiedź na akcję nie czeka ani na bieżącą, ani na nową próbkę), sąsiada przez świeży odczyt jego stanu (on sam zebrał próbkę zaraz
-        po wykonaniu). Bez tego widok pokazywałby stary stan do 10 s próbki plus 15 s odpytywania sąsiada."""
-        if serwer == self.ustawienia.serwer:
-            self._probka_teraz.set()
-            return
-        sasiad = self.ustawienia.sasiad(serwer)
-        if sasiad is not None and not sasiad.wylaczony:
-            self.sasiedzi.odswiez(sasiad)
-            with self._blokada:
-                self._zbiorczy_json = self._html = None
-
-    def _zbuduj_petle(self) -> dict[str, Petla]:
-        """Pętle okresowe usługi (jeden szablon `Petla`): okres czytany z żywych ustawień przy każdym obrocie, błąd kroku trafia do dziennika pod nazwą źródła."""
-        zywe = self.ustawienia_zywe
-        nadzor = orders_supervision.Nadzor(orders.CACHE, self.ustawienia.katalog_danych)
-        petle = (
-            # Zbudzenie zgłoszone w trakcie próbki zostaje: akcja wykonana podczas zbierania dostaje własną próbkę zaraz po tej.
-            self.watki.petla("zbieranie", partial(zywe.wartosc, "co_ile_s.probka"), self._krok_zbierania, dziennik, budzik=self._probka_teraz, minimum_s=0.5),
-            self.watki.petla("sasiedzi", partial(zywe.wartosc, "co_ile_s.sasiedzi"), self.sasiedzi.odswiez_wszystkich, dziennik, minimum_s=1.0),
-            self.watki.petla("strona", partial(zywe.wartosc, "co_ile_s.strona"), self._zapisz_strone, dziennik, minimum_s=1.0),
-            # Centrum zleceń: nadzór co 5 s — odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole.
-            self.watki.petla("zlecenia-nadzor", CO_ILE_NADZOR_ZLECEN_S, nadzor.krok, dziennik, od_poczatku=False),
-        )
-        return {petla.nazwa: petla for petla in petle}
-
-    def _krok_zbierania(self) -> None:
-        self._probka_teraz.clear()
-        self._probka()
-
-    def _zapisz_strone(self) -> None:
-        stan = self._zbiorczy()
-        if stan is not None:
-            self.strona.zapisz(stan)
-            if self.ustawienia.serwer_wydaje_polecenia:
-                self.powiadomienia_alarmow.sprawdz(stan)
 
     def _sprzatnij_punkty_kopii(self) -> None:
         """Odmontowuje punkt kopii po bezczynności (i po przerwanym montowaniu); odmontowanie trafia do dziennika akcji."""
@@ -295,65 +148,122 @@ class Usluga:
             self._zapisz_odmontowanie(wynik.get("punkt"), wynik.get("utworzono"), "zatrzymanie-uslugi")
 
     def _petla_punktow_kopii(self) -> None:
-        """Wątek sprzątania punktów kopii: co minutę po zakończeniu poprzedniego przebiegu. Logika odmontowania leży jeszcze w usłudze (przejdzie do domeny
-        `pliki` razem z tą pętlą), więc pętlę składa się tu, a nie w `_zbuduj_petle`."""
+        """Wątek sprzątania punktów kopii: co minutę po zakończeniu poprzedniego przebiegu. Pętlę składa się tu, a nie w `_zbuduj_petle`, bo wraz z logiką
+        odmontowania przejdzie do domeny `pliki`."""
         Petla("punkty-kopii", CO_ILE_SPRAWDZAC_PUNKTY_KOPII_S, self._sprzatnij_punkty_kopii, dziennik, zatrzymanie=self._zatrzymaj, od_poczatku=False).wykonaj()
 
-    # --- uruchomienie --------------------------------------------------------------------------
+    # --- pętle okresowe ------------------------------------------------------------------------
+
+    def _zbuduj_petle(self) -> dict[str, Petla]:
+        """Pętle okresowe usługi (jeden szablon `Petla`): okres czytany z żywych ustawień przy każdym obrocie, błąd kroku trafia do dziennika pod nazwą źródła."""
+        zywe, w = self.ustawienia_zywe, self.wspolpracownicy
+        petle = (
+            # Pętla zbierania czeka na własny budzik: akcja wykonana na tym serwerze zleca nową próbkę od razu (`Probkowanie.po_zmianie`).
+            self.watki.petla("zbieranie", partial(zywe.wartosc, "co_ile_s.probka"), self.probkowanie.krok_zbierania, dziennik, budzik=self.probkowanie.probka_teraz, minimum_s=0.5),
+            self.watki.petla("sasiedzi", partial(zywe.wartosc, "co_ile_s.sasiedzi"), self.sasiedzi.odswiez_wszystkich, dziennik, minimum_s=1.0),
+            self.watki.petla("strona", partial(zywe.wartosc, "co_ile_s.strona"), self.probkowanie.zapisz_strone, dziennik, minimum_s=1.0),
+            # Centrum zleceń: nadzór co 5 s — odczyt stanu agentów po odciskach plików i plik alarmów `kontrole/zlecenia.json`; nie podejmuje decyzji o zespole.
+            self.watki.petla("zlecenia-nadzor", CO_ILE_NADZOR_ZLECEN_S, w.nadzor_zlecen.krok, dziennik, od_poczatku=False),
+            # Próby reguł hooków na zapisach rozmów zostawiają pliki wyników; sprzątanie usuwa te starsze niż doba.
+            self.watki.petla("sprzatanie-prob", PRZERWA_SPRZATANIA_S, partial(sprzatnij_proby_hookow, zywe), dziennik, od_poczatku=False, zrodlo_bledu="sprzatanie-prob-hookow"),
+        )
+        return {petla.nazwa: petla for petla in petle}
+
+    # --- uruchomienie i zatrzymanie ------------------------------------------------------------
+
+    def _kroki_startu(self) -> list[Krok]:
+        return [
+            # Dziennik pierwszy: każdy następny krok może już pisać wpisy.
+            ("dziennik", self._otworz_dziennik),
+            # Zegar braku postępu dla watchdoga rusza od startu, nie od utworzenia obiektu.
+            ("licznik postępu", self.probkowanie.zacznij_liczyc_postep_od_teraz),
+            # Przed pierwszym żądaniem HTTP: klucz powiadomień istnieje, a terminale po poprzednim uruchomieniu usługi są zakończone.
+            ("powiadomienia i terminale", self._przygotuj_powiadomienia_i_terminale),
+            # Serwery HTTP przed pętlami: strona i sąsiedzi mogą pytać o stan od razu (do pierwszej próbki dostają „jeszcze nie ma”).
+            ("serwery HTTP", self._uruchom_serwery_http),
+            ("zbieranie", partial(self.watki.uruchom_petle, self.petle["zbieranie"])),
+            ("sąsiedzi", partial(self.watki.uruchom_petle, self.petle["sasiedzi"])),
+            ("punkty kopii", partial(self.watki.uruchom, "punkty-kopii", self._petla_punktow_kopii)),
+            ("nadzór zleceń", partial(self.watki.uruchom_petle, self.petle["zlecenia-nadzor"])),
+            ("sprawdzanie stron", partial(self.watki.uruchom, "strony-sprawdzanie", self.monitor_stron.petla)),
+            ("sprzątanie prób", partial(self.watki.uruchom_petle, self.petle["sprzatanie-prob"])),
+            # Domeny z własnymi wątkami po pętlach usługi: ich praca opiera się na stanie, który zbieranie już odświeża.
+            ("odwiedziny", self.odwiedziny.uruchom),
+            ("Danaco Config", self.config.uruchom),
+            # Strona powstaje z pierwszej próbki: bez niej zapisałaby pusty stan.
+            ("pierwsza próbka", self._czekaj_na_pierwsza_probke),
+            ("strona", partial(self.watki.uruchom_petle, self.petle["strona"])),
+        ]
+
+    def _kroki_zatrzymania(self) -> list[Krok]:
+        return [
+            # Sygnał zatrzymania pierwszy: pętle nie zaczną nowej pracy, a czekające na budzik (zbieranie) wstają od razu.
+            ("sygnał zatrzymania", self.watki.zglos_zatrzymanie),
+            ("próbkowanie", self.probkowanie.zglos_zatrzymanie),
+            # Procesy i wątki domen, zanim zamkną się serwery: asystent, terminale i przechwytywanie Danaco Config mogą jeszcze używać sieci.
+            ("terminale", self.terminale.zatrzymaj),
+            ("asystent", self.asystent.zatrzymaj),
+            ("odwiedziny", self.odwiedziny.zatrzymaj),
+            ("Danaco Config", self.config.zatrzymaj),
+            # Serwery HTTP przed zapisem sesji: po zamknięciu nikt już nie loguje się ani nie wylogowuje.
+            ("serwery HTTP", self._zamknij_serwery_http),
+            ("sesje logowania", self._zapisz_sesje),
+            # Połączenia z sąsiadami po serwerach HTTP: żądanie w toku mogło jeszcze z nich korzystać.
+            ("połączenia z sąsiadami", self.sasiedzi.zamknij),
+            # Wątki na końcu pracy domen i serwerów; rozpoczęta praca ma się skończyć, zanim zapisy stanu i strony przestaną być możliwe.
+            ("wątki", self.watki.poczekaj_na_koniec),
+            # Odmontowanie punktu kopii na samym końcu: ma własny limit (mieści się w `TimeoutStopSec`), a bez usługi nikt nie pilnowałby go później.
+            ("punkt kopii", self._odmontuj_punkt_kopii),
+        ]
 
     def start(self) -> None:
-        """Otwiera dziennik, wiąże serwery HTTP i uruchamia wątki; wraca po pierwszej próbce stanu (albo po 30 s)."""
+        """Otwiera dziennik, wiąże serwery HTTP i uruchamia wątki; wraca po pierwszej próbce stanu (albo po `LIMIT_PIERWSZEJ_PROBKI_S`)."""
+        for _, krok in self._kroki_startu():
+            krok()
+
+    def zatrzymaj(self) -> None:
+        """Zatrzymuje wątki, serwery i połączenia z sąsiadami; czeka (do `LIMIT_KONCZENIA_WATKOW_S`), aż wątki skończą rozpoczętą pracę, żeby po powrocie
+        nie zapisywały już plików stanu ani strony. Można wołać wielokrotnie, także dla usługi, która nie wystartowała."""
+        for _, krok in self._kroki_zatrzymania():
+            krok()
+
+    def _otworz_dziennik(self) -> None:
         dziennik.otworz()
         dziennik.ustaw_katalog_akcji(self.ustawienia.katalog_logow)
         dziennik.usun_stare_pliki_akcji()
-        with self._blokada:
-            self._ostatnia_probka = self._ostatni_postep = time.monotonic()
+
+    def _przygotuj_powiadomienia_i_terminale(self) -> None:
         if self.ustawienia.serwer_wydaje_polecenia:
             self.push.przygotuj()
             if (pozostalosci := self.terminale.zakoncz_pozostalosci()):
                 dziennik.info(f"zatrzymane terminale po poprzednim uruchomieniu usługi: {pozostalosci}")
-        # Nasłuch TCP tylko dla strony i sąsiadów; ruch z Caddy wchodzi osobną klasą przez gniazdo uniksowe (niżej).
-        for adres in self.ustawienia.nasluch:
-            serwer = SerwerHTTP((adres, self.ustawienia.port), self)
+
+    def _uruchom_serwery_http(self) -> None:
+        # Nasłuch TCP tylko dla strony i sąsiadów; ruch z Caddy wchodzi osobną klasą przez gniazdo uniksowe.
+        ustawienia = self.ustawienia
+        for adres in ustawienia.nasluch:
+            serwer = SerwerHTTP((adres, ustawienia.port), self)
             self._serwery.append(serwer)
-            self.watki.uruchom(f"http-{adres}:{self.ustawienia.port}", partial(serwer.serve_forever, poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S))
-        if self.ustawienia.gniazdo_caddy:
-            gniazdo = SerwerHTTPGniazdo(self.ustawienia.gniazdo_caddy, self, self.ustawienia.grupa_caddy)
+            self.watki.uruchom(f"http-{adres}:{ustawienia.port}", partial(serwer.serve_forever, poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S))
+        if ustawienia.gniazdo_caddy:
+            gniazdo = SerwerHTTPGniazdo(ustawienia.gniazdo_caddy, self, ustawienia.grupa_caddy)
             self._serwery.append(gniazdo)
             self.watki.uruchom("http-caddy-gniazdo", partial(gniazdo.serve_forever, poll_interval=ODSTEP_ZAMYKANIA_SERWERA_S))
-        self.watki.uruchom_petle(self.petle["zbieranie"])
-        self.watki.uruchom_petle(self.petle["sasiedzi"])
-        self.watki.uruchom("punkty-kopii", self._petla_punktow_kopii)
-        self.watki.uruchom_petle(self.petle["zlecenia-nadzor"])
-        self.watki.uruchom("strony-sprawdzanie", self.monitor_stron.petla)
-        self.odwiedziny.uruchom()
-        self.config.uruchom()
-        self._czekaj_na_pierwsza_probke()
-        self.watki.uruchom_petle(self.petle["strona"])
 
-    def zmien_ustawienia(self, ustawienia: Ustawienia) -> None:
-        """Ustawienia po dodaniu albo usunięciu serwera ze strony, bez ponownego uruchomienia usługi."""
-        self.ustawienia_zywe.podmien(ustawienia)
-
-    def zatrzymaj(self) -> None:
-        """Zatrzymuje serwery, połączenia z sąsiadami i wątki; czeka (do 5 s), aż wątki skończą rozpoczętą pracę,
-        żeby po powrocie nie zapisywały już plików stanu ani strony."""
-        self.watki.zglos_zatrzymanie()
-        self.terminale.zatrzymaj()
-        self.asystent.zatrzymaj()
-        self.odwiedziny.zatrzymaj()
-        self.config.zatrzymaj()
+    def _zamknij_serwery_http(self) -> None:
         for serwer in self._serwery:
             serwer.shutdown()
             serwer.server_close()
         self._serwery.clear()
+
+    def _zapisz_sesje(self) -> None:
         try:
             self.uwierzytelnianie.zapisz_sesje(self.plik_sesji)
         except OSError as blad:
             dziennik.blad_zrodla("sesje-po-restarcie", blad)
-        self.sasiedzi.zamknij()
-        self.watki.poczekaj_na_koniec()
-        self._odmontuj_punkt_kopii()
+
+    def _czekaj_na_pierwsza_probke(self) -> None:
+        self.probkowanie.pierwsza_probka.wait(LIMIT_PIERWSZEJ_PROBKI_S)
 
     def uruchom(self) -> int:
         """Proces usługi: nasłuch sygnałów końca (przed startem, żeby sygnał z pierwszych sekund nie przepadł), start, pętla główna z watchdogiem, zatrzymanie."""
@@ -367,11 +277,3 @@ class Usluga:
         self.zatrzymaj()
         dziennik.info("zatrzymanie")
         return 0
-
-    def _czekaj_na_pierwsza_probke(self) -> None:
-        koniec = time.monotonic() + 30
-        while time.monotonic() < koniec and not self._zatrzymaj.is_set():
-            with self._blokada:
-                if self._lokalny is not None:
-                    return
-            time.sleep(0.2)
