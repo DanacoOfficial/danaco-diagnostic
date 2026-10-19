@@ -38,7 +38,7 @@ głównym (jedna kopia, jeden stan); pakiety trzymają stronę główną poniże
   `.naglowek-wnetrze` na `.opakowanie` (padding-inline), `.panel-nawigacji-wnetrze` na `.opakowanie` (padding-inline), `.pole-szukaj-opakowanie` na `.filtry-szukaj`
   (flex, min-width), `.naglowek-strony-skrot-tytul` na `.k-etykieta` (color), `.wlasciwosci-okno` i `.ustawienia-asystenta-okno` na `.okno` (width),
   `.wlasciwosci-fakty` na `.okno-fakty` (gap, grid-template-columns), `.przycisk-ikona` na `.asystent-ikona` (width, height), `.poczta-formularz` na `.blok` (gap),
-  `.pole` na `.config-dostepy-pole` (gap), `.przycisk-grupa` na `.dyski-pomiar-nawigacja` (justify-content), `.formularz-zarzadzania` na `.dzienniki-formularz`
+  `.pole` na `.dostepy-pole` (gap), `.przycisk-grupa` na `.dyski-pomiar-nawigacja` (justify-content), `.formularz-zarzadzania` na `.dzienniki-formularz`
   (grid-template-columns), `.pole-plikow` na `.poczta-haslo-jednorazowe` (min-width). Para `.blok-polecenia` na `.dziennik-zadania` jest niezamierzona
   (blok dziennika traci własny odstęp i tło) — poprawia ją właściciel komponentów (W09) własną specyficznością reguły. Nowa para wymaga wpisu tutaj
   i w `zaleznosci_kaskady`.

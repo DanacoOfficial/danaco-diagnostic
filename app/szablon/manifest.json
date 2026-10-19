@@ -103,7 +103,7 @@
     "komponent:automatyzacje",
     "komponent:koszty",
     "komponent:konta-modelu",
-    "komponent:config-dostepy",
+    "komponent:dostepy",
     "komponent:zlecenia",
     "komponent:config-hooks",
     "komponent:config-publikacja",
@@ -229,7 +229,7 @@
       "koszty",
       "zlecenia",
       "konta-modelu",
-      "config-dostepy",
+      "dostepy",
       "odwiedziny"
     ],
     "hooki": [
@@ -402,7 +402,7 @@
     "zakladka-config": "konfiguracja-code-cli",
     "konta-modelu": "narzedzia",
     "koszty": "narzedzia",
-    "config-dostepy": "narzedzia",
+    "dostepy": "narzedzia",
     "zlecenia": "narzedzia",
     "wydania": "narzedzia"
   }
