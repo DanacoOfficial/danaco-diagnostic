@@ -34,6 +34,10 @@ Reguły punktów styku (to, co komponentom wolno robić z cudzym kodem):
 (program `danaco-straznik-interfejsu`), testy przeglądarkowe, `testy/architektura/test_importy_interfejsu.py` i `testy/jednostkowe/interfejs/test_readme_komponentow.py`.
 
 ## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis i wykaz komponentów po grupach (poniżej) | administrator | tak |
+
 <!-- generowane: wykaz -->
 Generuje je `python3 narzedzia/interfejs/readme_komponentow.py --wykaz` z pola `grupa` manifestu i pierwszego zdania sekcji „Cel” README każdego komponentu; nie edytuj ich ręcznie.
 

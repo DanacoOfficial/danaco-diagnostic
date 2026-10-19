@@ -20,8 +20,13 @@ wyniesione wspólne podstawy do `pomoce/`); do tego czasu nowe testy warstw 0–
 | `ustawienia/` | testy warstwy 1: scalanie ustawień przy instalacji i reeksporty pakietu (opis w `ustawienia/README.md`) | administrator | tak |
 | `wspolne/` | testy warstwy 2: polecenia poza sandboxem, nazwy kont kluczy dostępu (opis w `wspolne/README.md`) | administrator | tak |
 | `interfejs/` | miejsce na testy składania strony, szablonu, manifestu i pakietów na żądanie (opis w `interfejs/README.md`) | administrator | tak |
+| `zbieracze/` | testy warstwy 3: tablica sekcji stanu `SEKCJE` i składanie stanu serwera (opis w `zbieracze/README.md`) | administrator | tak |
 | `http/` | miejsce na testy warstwy HTTP (opis w `http/README.md`) | administrator | tak |
 | `domeny/` | miejsce na testy domen, po jednym podkatalogu na domenę (opis w `domeny/README.md`) | administrator | tak |
+| `akcje/` | miejsce na testy warstwy 5, pakietu `akcje/` (opis w `akcje/README.md`) | administrator | tak |
+| `usluga/` | miejsce na testy usługi, pakietu `usluga/` (opis w `usluga/README.md`) | administrator | tak |
+| `polecenia/` | testy poleceń programu `danaco-diagnostic <polecenie>`: parser, tablica `POLECENIA` i same polecenia na atrapach (opis w `polecenia/README.md`) | administrator | tak |
+| `pomiar/` | miejsce na testy skryptu pomiaru czasu na stronie witryn `app/pomiar/o.js` (opis w `pomiar/README.md`) | administrator | tak |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; testy działają w katalogach tymczasowych usuwanych po teście. Katalog `testy/jednostkowe/<warstwa>/`
