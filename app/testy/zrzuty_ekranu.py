@@ -45,7 +45,9 @@ KATALOG_SZABLONU = KATALOG_APLIKACJI / "szablon"
 SZABLON = KATALOG_SZABLONU / "index.html"
 SKRYPT_ZRZUTOW = Path(__file__).resolve().parent / "przegladarka" / "zrzuty.cjs"
 CZAS_STALY = datetime(2026, 10, 8, 10, 0, 0, tzinfo=timezone.utc)
-WERSJA_W_STRONIE = "zrzuty"
+# Wersja strony równa wersji, którą podaje serwer próbny (usługa i pakiety widoków): inna wersja pakietu niż strony uruchamiała samoczynne przeładowanie w trakcie
+# zrzutu widoków z pakietów na żądanie, a to kończyło zrzut błędem „Execution context was destroyed”. Zrzuty wyglądają tak samo.
+WERSJA_W_STRONIE = "stub"
 DOMYSLNE_PROCESY_PRZEGLADARKI = 4
 LIMIT_PRZEBIEGU_S = 3600
 SERWERY = ("danaco-nexus", "danaco-server")
