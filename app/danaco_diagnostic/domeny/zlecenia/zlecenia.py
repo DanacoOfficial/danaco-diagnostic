@@ -26,6 +26,7 @@ from typing import Any
 
 from ...kontekst import iso, unix_z_iso
 from ...pliki import zapisz_atomowo
+from ...rdzen.bledy import BladAkcji
 
 # Wartości wpisane na stałe: korzeń serwera z nazwy hosta, katalog pamięci podręcznej i konta z agentami w tle (katalog konta nazywa się tak jak użytkownik;
 # asystent panelu to `danaco-diagnostic-agent`). Do przeniesienia do ustawień w następnej iteracji (D-56).
@@ -75,13 +76,8 @@ _pamiec_agentow: dict[str, tuple[int, int, dict[str, Any]]] = {}
 _blokada_pamieci = threading.Lock()
 
 
-class BladZlecen(Exception):
-    """Błąd operacji centrum zleceń z komunikatem po polsku i kodem odpowiedzi API."""
-
-    def __init__(self, kod: str, komunikat: str) -> None:
-        super().__init__(komunikat)
-        self.kod = kod
-        self.komunikat = komunikat
+class BladZlecen(BladAkcji):
+    """Błąd operacji centrum zleceń z komunikatem po polsku i kodem odpowiedzi API; jak każdy `BladAkcji`."""
 
 
 def uruchom(argv: list[str], czas_s: float = LIMIT_CZASU_POLECENIA_S) -> tuple[int, str, str]:

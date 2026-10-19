@@ -1,13 +1,16 @@
-"""Hierarchia wyjątków programu (`rdzen/bledy.py`): `BladAkcji` zdefiniowany raz, `BladPliku` jako jego podklasa z tym samym `kodem`
-i `komunikatem`, dawne miejsca importu wskazujące tę samą klasę.
+"""Hierarchia wyjątków programu (`rdzen/bledy.py`): `BladAkcji` zdefiniowany raz, wyjątki domen i `BladPliku` jako jego podklasy z tym samym
+`kodem` i `komunikatem`, dawne miejsca importu wskazujące tę samą klasę.
 
 Podstawy hierarchii (`BladProgramu`, `BladZrodla`, `BladPolecenia`, `BladLimituCzasu`, `BladUstawien`) sprawdza `jednostkowe/rdzen/test_kontekst.py`."""
 
 import ast
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from danaco_diagnostic import eksplorator, uwierzytelnianie
+from danaco_diagnostic import costs, eksplorator, orders, releases, uwierzytelnianie
+from danaco_diagnostic.domeny.asystent import miejsce, usluga
 from danaco_diagnostic.domeny.wlasciciel import uwierzytelnianie as uwierzytelnianie_domeny
 from danaco_diagnostic.rdzen import bledy
 from danaco_diagnostic.rdzen.bledy import BladAkcji, BladPliku, BladProgramu
@@ -68,6 +71,50 @@ class TestBleduPliku(unittest.TestCase):
         self.assertIs(sciezki.BladPliku, BladPliku)
         self.assertIs(eksplorator.BladPliku, BladPliku)
         self.assertEqual([sciezka for sciezka in definicje_klasy("BladPliku") if sciezka != INNY_BLAD_PLIKU], ["rdzen/bledy.py"])
+
+
+class TestWyjatkowDomen(unittest.TestCase):
+    def test_wyjatki_domen_i_pliku_sa_odmowami_akcji_z_kodem_i_komunikatem(self) -> None:
+        for klasa in (costs.BladKosztow, orders.BladZlecen, releases.BladWydania, sciezki.BladPliku):
+            with self.subTest(klasa=klasa.__name__):
+                self.assertTrue(issubclass(klasa, BladAkcji))
+                blad = klasa("nie-znaleziono", "Nie ma takiego wpisu.")
+                self.assertEqual((blad.kod, blad.komunikat, str(blad), blad.dodatkowe), ("nie-znaleziono", "Nie ma takiego wpisu.", "Nie ma takiego wpisu.", {}))
+
+    def test_jeden_except_bladu_akcji_lapie_wszystkie_wyjatki_domen(self) -> None:
+        for blad in (costs.BladKosztow("zle-zadanie", "a"), orders.BladZlecen("nie-znaleziono", "b"), releases.BladWydania("cel-niedozwolony", "c"),
+                     sciezki.BladPliku("dowiazanie", "d"), miejsce.BladMiejsca("e", "f")):
+            with self.subTest(blad=type(blad).__name__):
+                try:
+                    raise blad
+                except BladAkcji as zlapany:
+                    self.assertIs(zlapany, blad)
+
+    def test_prawdziwe_odmowy_modulow_maja_kody_odpowiedzi_api(self) -> None:
+        with tempfile.TemporaryDirectory() as katalog, self.assertRaises(costs.BladKosztow) as koszty:
+            costs.zuzycie(Path(katalog), "zla-grupa", None, None, 0.0)
+        self.assertEqual(koszty.exception.kod, "zle-zadanie")
+        with self.assertRaises(orders.BladZlecen) as zlecenia:
+            orders.rozbierz_id_agenta("bez-sesji")
+        self.assertEqual(zlecenia.exception.kod, "zle-zadanie")
+        with self.assertRaises(releases.BladWydania) as wydania:
+            releases.podglad(Path("/nie-ma-takiego-projektu"), "../x")
+        self.assertIn(wydania.exception.kod, {"zle-zadanie", "cel-niedozwolony"})
+
+
+class TestBleduMiejsca(unittest.TestCase):
+    def test_komunikat_dla_uzytkownika_szczegol_dla_dziennika_i_kod_zdarzenia_asystenta(self) -> None:
+        blad = miejsce.BladMiejsca("Konfiguracja Code CLI asystenta jest niepoprawna.", "polecenie miejsca x: brak programu")
+        self.assertIsInstance(blad, BladAkcji)
+        self.assertEqual((blad.komunikat, blad.szczegol, blad.kod), ("Konfiguracja Code CLI asystenta jest niepoprawna.", "polecenie miejsca x: brak programu",
+                                                                       miejsce.KOD_BLEDU_MIEJSCA))
+        self.assertEqual(blad.dodatkowe, {"szczegol": "polecenie miejsca x: brak programu"})
+
+    def test_kod_jest_taki_sam_jak_w_zdarzeniu_bledu_wysylanym_stronie(self) -> None:
+        blad = miejsce.BladMiejsca("Brak konfiguracji miejsca.", "szczegół")
+        with mock.patch.object(usluga.dziennik, "blad"):
+            zdarzenie = usluga.Asystent.zglos_blad_miejsca(mock.Mock(), blad)
+        self.assertEqual((zdarzenie["typ"], zdarzenie["kod"], zdarzenie["komunikat"]), ("blad", blad.kod, "Brak konfiguracji miejsca."))
 
 
 if __name__ == "__main__":

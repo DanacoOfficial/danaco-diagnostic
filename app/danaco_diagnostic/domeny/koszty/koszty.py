@@ -25,6 +25,7 @@ from typing import Any
 
 from ...kontekst import iso, unix_z_iso
 from ...pliki import zapisz_atomowo
+from ...rdzen.bledy import BladAkcji
 
 # Wartości wpisane na stałe: korzeń serwera z nazwy hosta i konta z transkryptami Code CLI (katalog konta nazywa się tak jak użytkownik; asystent panelu to
 # `danaco-diagnostic-agent`). Do przeniesienia do ustawień w następnej iteracji (D-56).
@@ -61,11 +62,8 @@ CENNIK_WBUDOWANY: dict[str, Any] = {
 }
 
 
-class BladKosztow(Exception):
-    def __init__(self, kod: str, komunikat: str) -> None:
-        super().__init__(komunikat)
-        self.kod = kod
-        self.komunikat = komunikat
+class BladKosztow(BladAkcji):
+    """Błąd odczytu kosztów (niepoprawny zakres dat albo grupa) z kodem odpowiedzi API i komunikatem po polsku; jak każdy `BladAkcji`."""
 
 
 def teraz_iso(chwila: float | None = None) -> str:

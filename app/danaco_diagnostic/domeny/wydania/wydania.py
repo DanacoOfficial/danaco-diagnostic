@@ -26,6 +26,7 @@ from typing import Any
 
 from ...kontekst import iso, unix_z_iso
 from ...pliki import zapisz_atomowo
+from ...rdzen.bledy import BladAkcji
 
 # Wartości wpisane na stałe (katalog projektu, serwery, konto wydań, PATH zadania): do przeniesienia do ustawień w następnej iteracji (D-56).
 PROJEKT_DOMYSLNY = Path("/danaco-server/danaco-projects/danaco-diagnostic")
@@ -58,13 +59,8 @@ ETAPY = (
 WZOR_PAMIECI = re.compile(r"^-- Pamięć (\S+): (bez limitu|[0-9]+(?:\.[0-9]+)?) ?%? ?(?:limitu)? ?\(pomiar ([0-9]+)/([0-9]+)\)")
 
 
-class BladWydania(Exception):
-    """Błąd operacji wydań z komunikatem po polsku i kodem odpowiedzi API."""
-
-    def __init__(self, kod: str, komunikat: str) -> None:
-        super().__init__(komunikat)
-        self.kod = kod
-        self.komunikat = komunikat
+class BladWydania(BladAkcji):
+    """Błąd operacji wydań z komunikatem po polsku i kodem odpowiedzi API; jak każdy `BladAkcji`."""
 
 
 def uruchom(argv: list[str], czas_s: float = 20.0, srodowisko: dict[str, str] | None = None) -> tuple[int, str, str]:

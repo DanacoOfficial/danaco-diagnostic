@@ -18,10 +18,13 @@ from typing import Any
 
 from ...kontekst import SRODOWISKO_POLECEN
 from ...oczyszczanie import maskuj_tekst
+from ...rdzen.bledy import BladAkcji
 
 CZAS_POLECENIA_S = 20.0
 MAKS_POWODU = 300
 PREFIKS_BLEDU_CODE_CLI = "danaco-code-cli: "
+# Kod błędu konfiguracji miejsca w zdarzeniu błędu asystenta dla strony (`zglos_blad_miejsca`); nie jest kodem statusu HTTP.
+KOD_BLEDU_MIEJSCA = "konfiguracja-asystenta"
 ZMIENNA_KATALOGU_KONFIGURACJI = "CLAUDE_CONFIG_DIR"
 ZMIENNA_PROJEKTU = "CLAUDE_CODE_PROJECT_DIR_NAME"
 # Argumenty, które dokłada program; w poleceniu miejsca oznaczałyby drugie źródło instrukcji albo sesji.
@@ -71,12 +74,14 @@ def sekundy_z_czasu_systemd(wartosc: str) -> int | None:
     return mikrosekundy // MIKROSEKUND_W_SEKUNDZIE
 
 
-class BladMiejsca(Exception):
-    """Konfiguracja miejsca jest niedostępna albo niepoprawna; `komunikat` jest dla użytkownika, `szczegol` dla dziennika."""
+class BladMiejsca(BladAkcji):
+    """Konfiguracja miejsca jest niedostępna albo niepoprawna; `komunikat` jest dla użytkownika, `szczegol` dla dziennika.
+
+    Kod to `KOD_BLEDU_MIEJSCA`, taki jak w zdarzeniu błędu asystenta (`zglos_blad_miejsca`); asystent przekazuje go stronie w treści zdarzenia,
+    a nie jako status HTTP."""
 
     def __init__(self, komunikat: str, szczegol: str) -> None:
-        super().__init__(komunikat)
-        self.komunikat = komunikat
+        super().__init__(KOD_BLEDU_MIEJSCA, komunikat, szczegol=szczegol)
         self.szczegol = szczegol
 
 
