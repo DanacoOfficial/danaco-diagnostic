@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from .. import akcje_zadan, kosz, polaczenia, sesje, uslugi, zarzadzanie_uslugami
-from ..dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
+from ..dostep import BladBrakuWzorca, Dostep
 from ..dziennik import Dziennik
-from ..kontekst import BladZrodla, Kontekst, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe
+from ..kontekst import BladZrodla, Kontekst, iso, liczba_z_nazwa, polecenie_systemowe
 from ..sasiedzi import Sasiedzi
 from ..zbieracze.maszyny import StartyMaszyn
 from ..ustawienia import Ustawienia
@@ -30,19 +30,17 @@ from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, cel_pusty, dane_zadania, do_dz
 
 AKCJE = (
     *zarzadzanie_uslugami.AKCJE_USLUG,
-    "sprawdz-dostep", "zapamietaj-wzorzec-dostepu", "przywroc-dostep", "przywroc-klucze-ssh", "uruchom-ponownie-tunel", "usun-obcy-klucz",
-    "dodaj-klucz-ssh", polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
+    polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
     *akcje_zadan.AKCJE_ZADAN, *rejestr.AKCJE,
 )
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
-AKCJE_ODCZYTU = ("sprawdz-dostep", polaczenia.AKCJA_TESTU, *rejestr.AKCJE_ODCZYTU)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("przywroc-dostep", "uruchom-ponownie-tunel", polaczenia.AKCJA_NAPRAWY, *rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO)
+AKCJE_ODCZYTU = (polaczenia.AKCJA_TESTU, *rejestr.AKCJE_ODCZYTU)
+AKCJE_JEDNOCZESNE_POJEDYNCZO = (polaczenia.AKCJA_NAPRAWY, *rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO)
 ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
 }
-MAKS_DLUGOSC_KLUCZA = 4096
 
 
 def _dziennik() -> Dziennik:
@@ -60,28 +58,6 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     return {"jednostka": jednostka}
 
 
-def _cel_obcy_klucz(cel: Any) -> dict[str, Any]:
-    if not isinstance(cel, dict) or set(cel) != {"konto", "odcisk"}:
-        raise zle_zadanie("Klucz trzeba wskazać kontem (konto) i odciskiem (odcisk).")
-    konto, odcisk = cel["konto"], cel["odcisk"]
-    if not isinstance(konto, str) or konto not in KONTA:
-        raise zle_zadanie("Nazwa konta jest niepoprawna.")
-    if not isinstance(odcisk, str) or not WZOR_ODCISKU.fullmatch(odcisk):
-        raise zle_zadanie("Odcisk klucza jest niepoprawny.")
-    return {"konto": konto, "odcisk": odcisk}
-
-
-def _cel_nowy_klucz(cel: Any) -> dict[str, Any]:
-    if not isinstance(cel, dict) or set(cel) != {"konto", "klucz"}:
-        raise zle_zadanie("Klucz trzeba wskazać kontem (konto) i wierszem klucza publicznego (klucz).")
-    konto, klucz = cel["konto"], cel["klucz"]
-    if not isinstance(konto, str) or konto not in KONTA:
-        raise zle_zadanie("Nazwa konta jest niepoprawna.")
-    if not isinstance(klucz, str) or not klucz.strip() or len(klucz) > MAKS_DLUGOSC_KLUCZA:
-        raise zle_zadanie("Wiersz klucza publicznego jest pusty albo za długi.")
-    return {"konto": konto, "klucz": klucz.strip()}
-
-
 def _cel_polaczenia(cel: Any) -> dict[str, Any]:
     if cel in ({}, None):
         return {}
@@ -92,13 +68,6 @@ def _cel_polaczenia(cel: Any) -> dict[str, Any]:
 
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
-    "sprawdz-dostep": cel_pusty,
-    "zapamietaj-wzorzec-dostepu": cel_pusty,
-    "przywroc-dostep": cel_pusty,
-    "przywroc-klucze-ssh": cel_pusty,
-    "uruchom-ponownie-tunel": cel_pusty,
-    "usun-obcy-klucz": _cel_obcy_klucz,
-    "dodaj-klucz-ssh": _cel_nowy_klucz,
     polaczenia.AKCJA_TESTU: _cel_polaczenia,
     polaczenia.AKCJA_NAPRAWY: _cel_polaczenia,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
@@ -427,12 +396,6 @@ class Akcje:
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
             **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
-            "zapamietaj-wzorzec-dostepu": self._przygotuj_wzorzec_dostepu,
-            "przywroc-dostep": self._przygotuj_przywrocenie_dostepu,
-            "przywroc-klucze-ssh": self._przygotuj_przywrocenie_kluczy,
-            "uruchom-ponownie-tunel": self._przygotuj_tunel,
-            "usun-obcy-klucz": self._przygotuj_usuniecie_obcego_klucza,
-            "dodaj-klucz-ssh": self._przygotuj_dodanie_klucza,
             polaczenia.AKCJA_NAPRAWY: self._przygotuj_naprawe_polaczen,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: partial(self._przygotuj_zarzadzanie, a) for a in rejestr.MODULY},
@@ -447,13 +410,6 @@ class Akcje:
     def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wykonanie = {
             **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
-            "sprawdz-dostep": lambda _: {"komunikat": "Sprawdzono dostęp.", "szczegoly": self.dostep.sprawdz()},
-            "zapamietaj-wzorzec-dostepu": lambda _: self.dostep.zapamietaj(),
-            "przywroc-dostep": lambda _: self.dostep.przywroc_wszystko(),
-            "przywroc-klucze-ssh": lambda _: _wynik_z_listy(self.dostep.przywroc_klucze(), "Klucze zgadzają się ze wzorcem. Nie było czego przywracać.", "Klucze przywrócone"),
-            "uruchom-ponownie-tunel": lambda _: _wynik_z_listy(self.dostep.uruchom_tunel_ponownie(), "", "Tunel uruchomiony ponownie"),
-            "usun-obcy-klucz": lambda cel: {"komunikat": self.dostep.usun_obcy_klucz(cel["konto"], cel["odcisk"])},
-            "dodaj-klucz-ssh": lambda cel: {"komunikat": self.dostep.dodaj_klucz(cel["konto"], cel["klucz"]), "szczegoly": {"konto": cel["konto"]}},
             polaczenia.AKCJA_TESTU: lambda cel: {"komunikat": "Sprawdzono połączenia.", "szczegoly": self.polaczenia_lokalnie(cel.get("polaczenie"))},
             polaczenia.AKCJA_NAPRAWY: self._napraw_polaczenia,
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
@@ -541,118 +497,4 @@ class Akcje:
     # --- restart serwera -----------------------------------------------------------------------
 
     # --- dostęp: klucze SSH, ustawienia sshd, tunel ----------------------------------------------
-
-    def _przygotuj_wzorzec_dostepu(self, _: dict[str, Any]) -> dict[str, Any]:
-        wiersze, ostrzezenia_kluczy = self.dostep.podglad_wzorca()
-        ostrzezenia = [
-            "Wzorzec zapisze klucze logowania, ustawienia SSH i listę połączeń tunelu widoczne teraz. Od tej chwili „Przywróć dostęp” będzie dążyć do tego stanu.",
-            "Zapamiętuj wzorzec tylko wtedy, gdy dostęp działa tak, jak ma działać: wszystko, co jest w pliku kluczy, trafi do wzorca.",
-            *ostrzezenia_kluczy,
-        ]
-        if self.dostep.wzorzec() is not None:
-            ostrzezenia.append("Poprzedni wzorzec zostanie zastąpiony.")
-        return opis_z_pol(
-            f"Zapamiętać obecny dostęp serwera {self.ustawienia.serwer} jako wzorzec?", ostrzezenia, "srednie",
-            "wzorzec decyduje o tym, co przywracanie uzna za poprawny dostęp; sam zapis niczego na serwerze nie zmienia.",
-            "czesciowo", "Poprzedni wzorzec zostaje zastąpiony; nowy wzorzec można w każdej chwili zapamiętać jeszcze raz z innego stanu.",
-            wiersze,
-        )
-
-    def _plan_dostepu(self, rodzaj: str | None) -> dict[str, list[str]]:
-        plan = self.dostep.plan()
-        wybrany = plan if rodzaj is None else {rodzaj: plan[rodzaj]}
-        if not any(wybrany.values()):
-            raise BladAkcji("cel-niedozwolony", "Dostęp zgadza się ze wzorcem — nie ma czego przywracać.")
-        return wybrany
-
-    def _przygotuj_przywrocenie_dostepu(self, _: dict[str, Any]) -> dict[str, Any]:
-        plan = self._plan_dostepu(None)
-        zmienia_klucze = bool(plan["klucze"] or plan["sshd"])
-        etykiety = {"klucze": "Klucze logowania", "sshd": "Ustawienia SSH", "tunel": "Tunel"}
-        return opis_z_pol(
-            f"Przywrócić dostęp serwera {self.ustawienia.serwer} do zapamiętanego wzorca?",
-            [
-                "Zostaną naprawione tylko różnice ze wzorcem. Obcych kluczy to nie usuwa.",
-                "Nowe ustawienia SSH wchodzą w życie dopiero po sprawdzeniu ich składni; przy błędzie wracają poprzednie pliki.",
-                *(["Tunel zostanie uruchomiony ponownie: połączenia przez tunel (m.in. z komputerem właściciela) na chwilę się przerwą."] if plan["tunel"] else []),
-            ],
-            "srednie" if zmienia_klucze else "niskie",
-            "zmienia pliki kluczy logowania lub ustawień SSH, ale tylko do stanu uznanego wcześniej za poprawny." if zmienia_klucze
-            else "restart tunelu przerywa połączenia przez tunel tylko na chwilę.",
-            "czesciowo", "Poprzednia treść zmienianych plików wraca na miejsce tylko przy błędzie w trakcie; potem cofa się je ręcznie albo zapamiętując wzorzec od nowa.",
-            [(etykiety[k], " ".join(v)) for k, v in plan.items() if v],
-        )
-
-    def _przygotuj_przywrocenie_kluczy(self, _: dict[str, Any]) -> dict[str, Any]:
-        plan = self._plan_dostepu("klucze")
-        return opis_z_pol(
-            f"Przywrócić klucze logowania serwera {self.ustawienia.serwer} do wzorca?",
-            ["Brakujące klucze zostaną dopisane, opcje i prawa plików poprawione. Obcych kluczy to nie usuwa."],
-            "srednie", "zmienia pliki authorized_keys, ale tylko do stanu uznanego wcześniej za poprawny.",
-            "czesciowo", "Poprzednia treść plików wraca na miejsce tylko przy błędzie w trakcie zapisu.",
-            [("Zmiany", " ".join(plan["klucze"]))],
-        )
-
-    def _przygotuj_tunel(self, _: dict[str, Any]) -> dict[str, Any]:
-        stan = self.dostep.tunel.stan()
-        dziala = stan["poziom"] == "ok"
-        szczegoly = [("Tunel", stan["problemy"][0] if stan["problemy"] else "działa")]
-        for peer in stan["peery"]:
-            wiek = "brak uzgodnienia" if peer["wiek_s"] is None else f"uzgodnienie {czas_trwania(peer['wiek_s'])} temu"
-            szczegoly.append((f"Połączenie z {peer['nazwa'] or peer['adres'] or 'nieznanym węzłem'}", wiek))
-        return opis_z_pol(
-            f"Uruchomić ponownie tunel prywatny serwera {self.ustawienia.serwer}?",
-            [
-                "Ustawienia sieci zostaną przeładowane, a gdy to nie wystarczy, interfejs tunelu zostanie usunięty i utworzony od nowa.",
-                "Na kilka do kilkunastu sekund przerwą się połączenia przez tunel: z pozostałymi serwerami Danaco i z komputerem właściciela. Strona i SSH z internetu działają dalej.",
-                *(["Tunel działa poprawnie, więc ponowne uruchomienie jest zwykle niepotrzebne."] if dziala else []),
-            ],
-            "srednie" if dziala else "niskie", "przerywa połączenia przez tunel na chwilę." if dziala else "tunel i tak nie działa poprawnie.",
-            "tak", "Tunel odtwarza się z tych samych plików ustawień; komputer właściciela łączy się z nim sam po kilkudziesięciu sekundach.", szczegoly,
-        )
-
-    def _przygotuj_dodanie_klucza(self, cel: dict[str, Any]) -> dict[str, Any]:
-        try:
-            klucz, _ = self.dostep.sprawdz_nowy_klucz(cel["konto"], cel["klucz"])
-        except BladDostepu as blad:
-            raise BladAkcji("cel-niedozwolony", str(blad)) from blad
-        ostrzezenia = [
-            f"Każdy, kto ma pasujący klucz prywatny, będzie mógł zalogować się na konto {cel['konto']} bez hasła.",
-            "Klucza nie ma we wzorcu dostępu, więc „Sprawdź dostęp” pokaże go jako obcy, dopóki nie zapamiętasz wzorca od nowa.",
-        ]
-        if not klucz.ogranicza_adres:
-            ostrzezenia.append("Klucz nie ma opcji from=, więc działa z każdego adresu.")
-        szczegoly = [
-            ("Konto", cel["konto"]), ("Klucz", etykieta_klucza(klucz)), ("Odcisk", klucz.odcisk), ("Typ", klucz.typ),
-            ("Opcje", ", ".join(klucz.nazwy_opcji) or "brak"),
-        ]
-        return opis_z_pol(
-            f"Dodać klucz {etykieta_klucza(klucz)} do konta {cel['konto']}?", ostrzezenia,
-            "wysokie", "klucz daje pełny dostęp do konta tym, którzy mają jego część prywatną.",
-            "tak", "Klucz można usunąć w obszarze Dostęp („Usuń obcy klucz”), o ile nie należy do wzorca.", szczegoly,
-        )
-
-    def _przygotuj_usuniecie_obcego_klucza(self, cel: dict[str, Any]) -> dict[str, Any]:
-        klucz = self.dostep.sprawdz_obcy_klucz(cel["konto"], cel["odcisk"])
-        szczegoly = [
-            ("Konto", cel["konto"]), ("Klucz", etykieta_klucza(klucz)), ("Odcisk", klucz.odcisk), ("Typ", klucz.typ),
-            ("Opcje", ", ".join(klucz.nazwy_opcji) or "brak"),
-        ]
-        return opis_z_pol(
-            f"Usunąć obcy klucz {etykieta_klucza(klucz)} z konta {cel['konto']}?",
-            [
-                "Klucz zniknie z pliku authorized_keys tego konta. Kto się nim logował, straci dostęp.",
-                "Klucza nie ma we wzorcu, więc „Przywróć dostęp” go nie odtworzy.",
-                *self.dostep.ostrzezenia_usuniecia_klucza(cel["konto"], cel["odcisk"]),
-            ],
-            "wysokie", "odcina każdego, kto loguje się tym kluczem; klucz mógł być potrzebny i po prostu nie trafił do wzorca.",
-            "nie", "Klucza nie da się odzyskać z tej strony. Trzeba go dopisać do pliku od nowa.", szczegoly,
-        )
-
-
-def _wynik_z_listy(wiersze: list[str], gdy_pusto: str, komunikat: str) -> dict[str, Any]:
-    if not wiersze:
-        return {"komunikat": gdy_pusto, "wiersze": []}
-    return {"komunikat": f"{komunikat} ({liczba_z_nazwa(len(wiersze), 'zmiana', 'zmiany', 'zmian')}).", "wiersze": wiersze}
-
 
