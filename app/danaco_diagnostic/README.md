@@ -5,11 +5,14 @@ Pakiet Pythona usługi `danaco-diagnostic`: zbieranie stanu serwera, odpytywanie
 naprawcze z hasłem właściciela i generowanie `index.html`. Pola stanu, API i reguły akcji opisuje rozdział „Stan i API”
 w `README.md` katalogu diagnostyki.
 
-Kod przechodzi na układ warstwowy: `rdzen/` (warstwa 0) → `ustawienia/` (1) → `wspolne/` (2) → zbieracze stanu (3) → `domeny/<domena>/` (4)
-→ akcje (5) → HTTP (6) → usługa i polecenia (7); import idzie tylko w dół, a inną domenę importuje się wyłącznie przez jej `__init__.py`
-(pilnuje tego `testy/architektura/test_warstwy.py`). Projekt docelowy i miejsce każdego modułu: `docs/audyt-2026-10-18/P0-projekt-architektury.md`
-(rozdz. B i C). Podpakiety `rdzen/`, `ustawienia/` i `wspolne/` są gotowe; pozostałe moduły leżą jeszcze w korzeniu pakietu i są
-przenoszone w fali 1 do miejsc podanych w wykazie („docelowo”).
+Kod ma układ warstwowy: `rdzen/` (warstwa 0) → `ustawienia/` (1) → `wspolne/` i `interfejs/` (2) → `zbieracze/` (3) → `domeny/<domena>/` (4)
+→ `akcje/` (5) → `http/` (6) → `usluga/` i `polecenia/` (7); import idzie tylko w dół, a inną domenę importuje się wyłącznie przez jej
+`__init__.py` (pilnują tego `testy/architektura/test_warstwy.py` i `test_cykle.py`; zamrożone w nich naruszenia i cykle mają tylko znikać).
+Projekt docelowy i miejsce każdego modułu: `docs/audyt-2026-10-18/P0-projekt-architektury.md` (rozdz. B i C). Po fali 1 gotowe są
+podpakiety `rdzen/`, `ustawienia/`, `wspolne/`, `interfejs/`, `zbieracze/` i `domeny/` (19 domen). W korzeniu pakietu zostały aliasy zgodności
+dawnych adresów modułów (172 pliki) oraz siedem modułów, które rozbija fala 2: `serwer.py` na `http/`, `usluga.py` na `usluga/`,
+`akcje.py` z `akcje_zarzadzania.py`, `odczyty_zarzadzania.py` i `historia_napraw.py` na `akcje/` oraz `sprawdzenie.py` razem z poleceniami
+z `__main__.py` na `polecenia/`.
 
 ## Kto korzysta
 `danaco-diagnostic.service` (`python3 -m danaco_diagnostic usluga`), polecenie `danaco-diagnostic` z 15 podpoleceniami:
@@ -17,177 +20,221 @@ przenoszone w fali 1 do miejsc podanych w wykazie („docelowo”).
 (opis każdego: `danaco-diagnostic <podpolecenie> --help`), testy w `../testy/`.
 
 ## Wykaz
-Podpakiety mają własne README z wykazem plików. Moduły w korzeniu pakietu opisuje tabela niżej razem z miejscem, do którego przeniesie je
-fala 1 (po przeniesieniu dawny plik zostaje aliasem zgodności).
+Podpakiety mają własne README z wykazem plików i tam leży opis każdego modułu. W korzeniu pakietu zostają pliki startowe, moduły czekające na
+rozbicie w fali 2 i aliasy zgodności dawnych adresów (tabele niżej).
 
+### Pliki startowe i podpakiety
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | administrator | tak |
 | `__init__.py` | opis pakietu i reeksport wersji programu, wersji kontraktu i nazwy usługi z `rdzen/wersja.py` | administrator | tak |
-| `__main__.py` | polecenia `danaco-diagnostic`: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `code-cli-sessions-dry-run`, `koszty`, `pliki`, `poczta`, `zadania-szczegoly`, `zarzadzanie-odczyt`, `aktualizuj`, `odwiedziny`, `dostep-komputera`, `asystent` | administrator | tak |
-| `rdzen/` | warstwa 0: wyjątki, dziennik, zapis atomowy plików, kontekst próbki, czas, teksty, polecenia bez powłoki, maskowanie sekretów, uprawnienia i pamięć procesu, opis akcji, adresy IP, wersja — opis w `rdzen/README.md` | administrator | tak |
+| `__main__.py` | polecenia `danaco-diagnostic`: `usluga`, `stan`, `strona`, `wykonaj-podpisane`, `sprawdz`, `code-cli-sessions-dry-run`, `koszty`, `pliki`, `poczta`, `zadania-szczegoly`, `zarzadzanie-odczyt`, `aktualizuj`, `odwiedziny`, `dostep-komputera`, `asystent`; w fali 2 podpolecenia przechodzą do `polecenia/`, a plik zostaje wejściem `python3 -m danaco_diagnostic` | administrator | tak |
+| `rdzen/` | warstwa 0: hierarchia wyjątków (`BladProgramu`, `BladAkcji` i `BladPliku` jako odmowy dla strony, `BladZrodla`, `BladPolecenia`, `BladLimituCzasu`, `BladUstawien`), dziennik, zapis atomowy plików, kontekst próbki stanu (z wstrzykniętymi sekcjami stron i konfiguracji Code CLI), czas, teksty, polecenia bez powłoki, maskowanie sekretów, uprawnienia i pamięć procesu, opis akcji, adresy IP, wersja — opis w `rdzen/README.md` | administrator | tak |
 | `ustawienia/` | warstwa 1: model pliku `ustawienia.json`, wartości domyślne i kontrakt pól, walidacja, wczytanie, scalanie przy instalacji — opis w `ustawienia/README.md` | administrator | tak |
-| `wspolne/` | warstwa 2: dostęp do systemu (systemd, Caddy, DNS, WireGuard, ACL, git, SMTP, polecenia poza sandboxem) i wiedza o Danaco niezależna od domeny — opis w `wspolne/README.md` | administrator | tak |
-| `domeny/` | warstwa 4: szkielet; podpakiety domen zakładają w fali 1 pakiety prac swoich właścicieli — opis w `domeny/README.md` | administrator | tak |
-| aliasy zgodności (22 pliki) | aliasy zgodności — dawne adresy modułów przeniesionych do `rdzen/` i `wspolne/` (`acl_posix.py`, `caddy_odczyt.py`, `caddy_walidacja.py`, `dns_publiczny.py`, `dziennik.py`, `git_repozytorium.py`, `harmonogram.py`, `jednostki.py`, `kontekst.py`, `kontrola_skladni.py`, `krytyczne.py`, `oczyszczanie.py`, `opis_akcji.py`, `opisy_uslug.py`, `pamiec_procesu.py`, `pliki.py`, `poczta.py`, `poza_sandbox.py`, `tokeny_kont.py`, `uprawnienia_uslugi.py`, `wiadomosci.py`, `wireguard.py`): każdy zaczyna się od docstringu „Alias zgodności…” i wskazuje ten sam obiekt modułu co nowy adres; znikają w etapie 5 migracji, gdy wszystkie importy przejdą na nowe adresy | administrator | tak |
-| `adresy_wlasciciela.py` | plik z adresami pełnych logowań właściciela (zapis, odczyt, scalanie z drugiego serwera, jednorazowy import historii dzienników akcji) — docelowo `domeny/wlasciciel/adresy_wlasciciela.py` — docelowo `domeny/wlasciciel/adresy_wlasciciela.py` | administrator | tak |
-| `agenci.py` | rozpoznanie User-Agent: urządzenie, system, przeglądarka, rodzaje robotów oraz rodzaje ruchu „centrum danych”, „automat z chmury z przeglądarką”, „prawdopodobny automat”, „zalogowany użytkownik aplikacji”, „niepewny” i „ruch wewnętrzny” — docelowo `domeny/odwiedziny/agenci.py` — docelowo `domeny/odwiedziny/agenci.py` | administrator | tak |
-| `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie — docelowo `akcje/wykonanie.py` — docelowo `akcje/wykonanie.py` | administrator | tak |
-| `akcje_zadan.py` | akcje `uruchom-zadanie-teraz`, `wlacz-zadanie`, `wylacz-zadanie`: walidacja celu, opis okna, wykonanie — docelowo `domeny/zarzadzanie/zadania_akcje.py` — docelowo `domeny/zarzadzanie/zadania_akcje.py` | administrator | tak |
-| `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) dla modułu `akcje` — docelowo `akcje/rejestr.py` — docelowo `akcje/rejestr.py` | administrator | tak |
-| `aktualizacje.py` | aktualizacje systemu (apt): lista poprawek z symulacji, powód restartu, ostatni przebieg automatycznych aktualizacji i zadanie instalacji uruchamiane poza usługą — docelowo `zbieracze/aktualizacje.py` — docelowo `zbieracze/aktualizacje.py` | administrator | tak |
-| `alarmy.py` | alarmy z progów, stanu (także macierze RAID i zdrowie dysków) i dziennika powiadomień — docelowo `zbieracze/alarmy.py` — docelowo `zbieracze/alarmy.py` | administrator | tak |
-| `aplikacja.py` | pliki aplikacji instalowanej (manifest, service worker, ikony) z `szablon/aplikacja/`; pakiety edytora i terminala (pakiety widoków: Config, Hooki, Wydania i Koszty idą jednym mechanizmem `GET /api/pakiet`, `skladanie_interfejsu.PAKIETY_NA_ZADANIE`) — docelowo `interfejs/aplikacja.py` — docelowo `interfejs/aplikacja.py` | administrator | tak |
-| `archiwum_zip.py` | pakowanie pliku lub katalogu (albo kilku zaznaczonych wpisów jednego katalogu, `nazwy`) do ZIP obok źródła (`spakuj`): limity rozmiaru, wpisów i czasu, dowiązania bez rozwijania, archiwum składane pod nazwą tymczasową — docelowo `domeny/pliki/archiwum_zip.py` — docelowo `domeny/pliki/archiwum_zip.py` | administrator | tak |
-| `asystent.py` | asystent AI: konta Claude, rozmowy, strumień zdarzeń, kontekst ekranu, propozycje napraw, mowa (rozpoznawanie i synteza) — docelowo `domeny/asystent/usluga.py` — docelowo `domeny/asystent/usluga.py` | administrator | tak |
-| `asystent_miejsce.py` | wiersz polecenia asystenta z miejsca Code CLI (`danaco-code-cli command danaco-official/asystent`): odczyt, walidacja, błąd czytelny dla użytkownika — docelowo `domeny/asystent/miejsce.py` — docelowo `domeny/asystent/miejsce.py` | administrator | tak |
-| `asystent_mowa.py` | mowa asystenta: Google Cloud najpierw, zapasowo lokalnie (faster-whisper i Piper w osobnych jednostkach na koncie bez uprawnień administratora) — docelowo `domeny/asystent/mowa.py` — docelowo `domeny/asystent/mowa.py` | administrator | tak |
-| `asystent_polecenia.py` | rozpoznawanie poleceń asystenta: czy zmieniają system, na którym serwerze działają i jak opisać krok słowami (dla dziennika akcji; polecenie nierozpoznane liczy się jako zmieniające) — docelowo `domeny/asystent/polecenia.py` — docelowo `domeny/asystent/polecenia.py` | administrator | tak |
-| `asystent_proces.py` | proces asystenta na koncie miejsca Code CLI: program, argumenty i zmienne od usługi, token potokiem (polecenie `asystent`) — docelowo `domeny/asystent/proces.py` — docelowo `domeny/asystent/proces.py` | administrator | tak |
-| `asystent_rozmowy.py` | historia rozmów asystenta na serwerze (`data/asystent/rozmowy.json`, 0600): wczytanie odporne na uszkodzenia, zapis atomowy, limit rozmów i retencja z ustawień (domyślnie 8 rozmów, 30 dni) — docelowo `domeny/asystent/rozmowy.py` — docelowo `domeny/asystent/rozmowy.py` | administrator | tak |
-| `asystent_ustawienia.py` | ustawienia asystenta zmieniane w oknie „Ustawienia asystenta” (`data/asystent/ustawienia-asystenta.json`, 0600) i instrukcja systemowa z historią 20 wersji — docelowo `domeny/asystent/ustawienia.py` — docelowo `domeny/asystent/ustawienia.py` | administrator | tak |
-| `asystent_zalaczniki.py` | pliki dołączone do rozmowy z asystentem: walidacja typu (sygnatura obrazu, UTF-8), rozmiaru i nazwy oraz zapis w katalogu roboczym rozmowy (`/run`, tmpfs) — docelowo `domeny/asystent/zalaczniki.py` — docelowo `domeny/asystent/zalaczniki.py` | administrator | tak |
-| `cbor.py` | dekoder CBOR dla kluczy dostępu (WebAuthn) — docelowo `domeny/wlasciciel/cbor.py` — docelowo `domeny/wlasciciel/cbor.py` | administrator | tak |
-| `cloudflare_poczta.py` | klient Cloudflare Email Routing: strefy, reguły przekazywania, adresy docelowe (token z pliku 0600) — docelowo `domeny/poczta/cloudflare.py` — docelowo `domeny/poczta/cloudflare.py` | administrator | tak |
-| `config_accounts.py` | Widok „Konta modelu”: konta modelu Danaco Official, ich tokeny i reguły przełączania — docelowo `domeny/konta_modelu/konta.py` — docelowo `domeny/konta_modelu/konta.py` | administrator | tak |
-| `config_accounts_akcje.py` | Akcje widoku „Konta modelu”: odsłonięcie tokenu, zapis nowego tokenu, logowanie OAuth nowego tokenu i pomiar kont na żądanie — docelowo `domeny/konta_modelu/akcje.py` — docelowo `domeny/konta_modelu/akcje.py` | administrator | tak |
-| `config_accounts_oauth.py` | Logowanie OAuth nowego tokenu konta modelu (jak setup-token klienta Code CLI) bez wychodzenia z panelu poza stronę logowania dostawcy modelu — docelowo `domeny/konta_modelu/oauth.py` — docelowo `domeny/konta_modelu/oauth.py` | administrator | tak |
-| `config_akcje.py` | akcje `zapisz-konfiguracje-miejsca`, `zapisz-zasob-konfiguracji`, `cofnij-zmiane-konfiguracji` (także zmian zakresów ze stopką `Zakres`), `opublikuj-konfiguracje`, `wdroz-konfiguracje-miejsca`, `wdroz-polityke-serwera`: walidacja celu, opis okna potwierdzenia, wykonanie — docelowo `domeny/konfiguracja_code_cli/akcje.py` — docelowo `domeny/konfiguracja_code_cli/akcje.py` | administrator | tak |
-| `config_git.py` | operacje git na `danaco-config` na wspólnym `git_repozytorium`: polecenia (w tym sieciowe z własnymi poświadczeniami), blokada zapisu, kontrola stanu repozytorium, ścieżki miejsc w obu układach (`rozbierz_plik_miejsca`, `plik_dozwolony`) — docelowo `domeny/konfiguracja_code_cli/git_zapis.py` — docelowo `domeny/konfiguracja_code_cli/git_zapis.py` | administrator | tak |
-| `config_historia.py` | historia zmian miejsc z gita (oba układy): autor (właściciel, agent), cofnięcia, pliki utworzone przez zmianę (`utworzone`) i możliwość cofnięcia, różnice zmiany — docelowo `domeny/konfiguracja_code_cli/miejsca/historia.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/historia.py` | administrator | tak |
-| `config_hooki_zainstalowane.py` | zainstalowane hooki Code CLI według serwera i miejsca (polityka zarządzana serwera, plik `hooki.json` miejsca) oraz ich wywołania z transkryptów z ostatnich 24 godzin; tylko odczyt — docelowo `domeny/konfiguracja_code_cli/hooki/zainstalowane.py` | administrator | tak |
-| `config_hooks.py` | edytor reguł hooków (`danaco-server-config/hooks/work-mode/hook-rules.json`): odczyt, walidacja schematem bez bibliotek, cele nieblokowalne, różnice reguł i tekstowe, ryzyko, plik potrzeb, próby przez CLI programu reguł, dziennik, stan wykonania, wyłącznik awaryjny i wznowienie reguły; rodzaj zmiany `hook-rules` w potoku `config_zasoby` — docelowo `domeny/konfiguracja_code_cli/hooki/reguly.py` | administrator | tak |
-| `config_hooks_akcje.py` | akcje `rules-kill-switch` (wyłącznik awaryjny reguł na serwerze) i `rule-resume` (wznowienie reguły wyłączonej samoczynnie): walidacja celu, opis okna potwierdzenia, wykonanie — docelowo `domeny/konfiguracja_code_cli/hooki/akcje.py` — docelowo `domeny/konfiguracja_code_cli/hooki/akcje.py` | administrator | tak |
-| `config_instrukcje.py` | odczyt i budowa zmian treści instrukcji miejsca (podstawa, dopisek, sposób, bloki) oraz bloków wspólnych (zwykłe, dowiązania do zasad serwera, kopie generowane) — docelowo `domeny/konfiguracja_code_cli/zasoby/instrukcje.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/instrukcje.py` | administrator | tak |
-| `config_katalog.py` | katalog opcji i opis pól miejsca dla ekranu: listy wyboru z `opcje/`, profili, kont; pola nieedytowalne z powodem; pola mają oznaczenie `uklady` (nowy, dawny); pozycje Code CLI (`opcje/code-cli.json`) z polem źródłowym dla pozycji wyliczanych jako pola `code-cli:<id>` w kluczu `code_cli` z tytułami grup, wartością bieżącą, startową i poziomem (miejsce, polityka); pola miejsca `izolacja.*` — docelowo `domeny/konfiguracja_code_cli/miejsca/katalog.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/katalog.py` | administrator | tak |
-| `config_kod.py` | okresowe przeszukiwanie kodu projektów: wywołania CLI, SDK i API, treść zaszyta w kodzie (`data/danaco-config/kod.json`) — docelowo `domeny/konfiguracja_code_cli/uruchomienia/kod.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/kod.py` | administrator | tak |
-| `config_limits.py` | edytor limitów pracy agentów (`danaco-server-config/hooks/work-mode/limits.json`) zbudowany ze schematu części A (rodzaj `limits` w potoku zapisu) — docelowo `domeny/koszty/limity.py` — docelowo `domeny/koszty/limity.py` | administrator | tak |
-| `config_mcp.py` | odczyt serwerów MCP, ich narzędzi i katalogu programów oraz budowa zmiany przydziału `narzedzia.json` miejsca — docelowo `domeny/konfiguracja_code_cli/zasoby/mcp.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/mcp.py` | administrator | tak |
-| `config_nakladka.py` | kandydat konfiguracji sprawdzony przez `danaco-code-cli render --no-trial` w nakładce (katalog miejsca w układzie, w którym obowiązuje albo wskazanym wprost; obok kopii dowiązania do sąsiednich repozytoriów `danaco-config`, których składanie wymaga: instrukcje, serwery MCP, zasady serwera; pliki tych repozytoriów można podmienić w kopii; plik z wartością `None` jest w kopii usunięty) i osobnym magazynie próbnym; różnice plików złożonych — docelowo `domeny/konfiguracja_code_cli/miejsca/nakladka.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/nakladka.py` | administrator | tak |
-| `config_nowe_miejsce.py` | lista szablonów i budowa zmiany zakładającej nowe miejsce z szablonu (pliki miejsca, podstawa instrukcji, README katalogów) — docelowo `domeny/konfiguracja_code_cli/miejsca/nowe_miejsce.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/nowe_miejsce.py` | administrator | tak |
-| `config_podagenci.py` | odczyt i budowa zmiany konfiguracji podagentów w tle (`danaco-server-config/hooks/work-mode/agenci.json`): modele według typu i limity w granicach, konta i miejsca tylko do odczytu — docelowo `domeny/konfiguracja_code_cli/zasoby/podagenci.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/podagenci.py` | administrator | tak |
-| `config_polityka.py` | odczyt i budowa zmiany polityki zarządzanej serwera z blokadami (pozycje zabronione, sekrety, hooki chronione, manifest), wdrożenie próbne i wdrożenie do `/etc/claude-code` — docelowo `domeny/konfiguracja_code_cli/zasoby/polityka.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/polityka.py` | administrator | tak |
-| `config_proba.py` | kopia próbna całego repozytorium konfiguracji (dowiązania do katalogów najwyższego poziomu, kandydat jako prawdziwe pliki) i równoległe złożenie dotkniętych miejsc programem `danaco-code-cli` bez próby uruchomienia — docelowo `domeny/konfiguracja_code_cli/zasoby/proba.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/proba.py` | administrator | tak |
-| `config_przechwytywanie.py` | niezależne wychwytywanie uruchomień Claude: zdarzenia jądra z konektora procesów (`exec`/`exit`) i przegląd `/proc` jako siatka bezpieczeństwa, tryby pracy i statystyki — docelowo `domeny/konfiguracja_code_cli/uruchomienia/przechwytywanie.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/przechwytywanie.py` | administrator | tak |
-| `config_raport.py` | raport miejsc jednego serwera (wiersze rejestru w obu układach z polami `uklad`, `polityka`, `ukryj_polityke_anthropic` i uruchomień spoza rejestru, zgodność, naruszenia), sekcja stanu `danaco_config`, łączenie raportów serwerów — docelowo `domeny/konfiguracja_code_cli/uruchomienia/raport.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/raport.py` | administrator | tak |
-| `config_rejestr.py` | rejestr miejsc Code CLI jako dane (układ nowy z dziewięcioma plikami `danaco-<projekt>-config/<miejsce>/`, w tym opcjonalnym `polityka.json`, i dawny z `tresc/`): pliki miejsc, sekcje treści, konfiguracja złożona z kontrolą skrótów, wyjątki, stan automatu, aktualność złożenia — docelowo `domeny/konfiguracja_code_cli/miejsca/rejestr.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/rejestr.py` | administrator | tak |
-| `config_rozpoznanie.py` | rozpoznanie uruchomienia Claude z danych procesu: rodzaj binarki i wersja, flagi (także puste wartości), kategoria, miejsce z rejestru, zmienne środowiska bez sekretów — docelowo `domeny/konfiguracja_code_cli/uruchomienia/rozpoznanie.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/rozpoznanie.py` | administrator | tak |
-| `config_uruchomienia.py` | dziennik uruchomień Claude (`data/danaco-config/uruchomienia/`, 0600): deduplikacja, odczyt przyrostowy od ostatniej pozycji pliku (bez parsowania całych dzienników), wspólne obiekty rekordów (uruchomienia pomocnicze w zwartej postaci), limit rozmiaru pliku doby zamiast limitu wierszy, scalanie z końcem procesu, retencja — docelowo `domeny/konfiguracja_code_cli/uruchomienia/dziennik_uruchomien.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/dziennik_uruchomien.py` | administrator | tak |
-| `config_usluga.py` | zakładka Danaco Config w usłudze: wątki przechwytywania i przeszukania kodu, raport obu serwerów, punkty wejścia dla tras API — docelowo `domeny/konfiguracja_code_cli/serwis.py` — docelowo `domeny/konfiguracja_code_cli/serwis.py` | administrator | tak |
-| `config_wersje.py` | wersje Code CLI ze stanu automatu: widok, naruszenia do alarmów, akcje `wroc-wersje-code-cli` i `przypnij-wersje-code-cli` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/wersje.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/wersje.py` | administrator | tak |
-| `config_zakres.py` | typ `Zmiana` wspólny edytorów spoza katalogu miejsca, jawne wzorce dozwolonych ścieżek zapisu na rodzaj zmiany, odczyt plików repozytorium, znacznik wersji zbioru plików, wyznaczanie miejsc dotkniętych i serwerów — docelowo `domeny/konfiguracja_code_cli/zasoby/zakres.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/zakres.py` | administrator | tak |
-| `config_zapis.py` | odczyt miejsca do edycji, znacznik wersji miejsca (zatwierdzenie i skrót dziewięciu plików), propozycja zmiany z pozycjami Code CLI („było → będzie”, ocena ryzyka), zapis wielu plików jednym zatwierdzeniem bez dowiązań, cofnięcie (także zmiany, która utworzyła plik miejsca: plik jest usuwany w nowym zatwierdzeniu, nie dotyczy `profile.json`), publikacja i wdrożenie na drugim serwerze — docelowo `domeny/konfiguracja_code_cli/miejsca/zapis.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/zapis.py` | administrator | tak |
-| `config_zasoby.py` | potok zapisu zmian zakresów spoza katalogu miejsca (podgląd, zapis bez dowiązań, zatwierdzenie ze stopką `Zakres`, złożenie dotkniętych miejsc z cofnięciem całości), historia, cofnięcie i stan publikacji — docelowo `domeny/konfiguracja_code_cli/zasoby/potok.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/potok.py` | administrator | tak |
-| `config_zgodnosc.py` | porównanie uruchomienia z konfiguracją miejsca (oba układy, `pola_oceny`): piętnaście elementów profilu, binarka, wyjątki, status; w nowym układzie polityka własna z `izolacja.ukryj_polityke_anthropic` albo `polityka.json`, instrukcja z `instrukcja.json`, źródła ustawień, `--strict-mcp-config`, zmienne usuwane i nakładka na aplikację — docelowo `domeny/konfiguracja_code_cli/uruchomienia/zgodnosc.py` — docelowo `domeny/konfiguracja_code_cli/uruchomienia/zgodnosc.py` | administrator | tak |
-| `config_zmiany.py` | sprawdzenie wartości pól wobec katalogu, nałożenie zmian na plik miejsca, zapis plików w układzie repozytorium (czysty, bez dostępu do dysku); `zastosuj_code_cli`: zmiany pozycji `code-cli:<id>` na obrazie dziewięciu plików (typy, blokady, wartości zakazane, narzędzia, hooki, przenoszenie pozycji między plikiem podstawowym a `polityka.json`) — docelowo `domeny/konfiguracja_code_cli/miejsca/zmiany.py` — docelowo `domeny/konfiguracja_code_cli/miejsca/zmiany.py` | administrator | tak |
-| `config_zmienne_danaco.py` | edytor „Zmienne Danaco”: zasady wydań z `zasady-wydan.json` (`DANACO_CODE_CLI_STAGING_GRACE_MINUTES`, `DANACO_CODE_CLI_PRODUCTION_AFTER_PASSED_TEST`, `DANACO_CODE_CLI_ROLLBACK_POINT`, `DANACO_CODE_CLI_VERSION_FREEZE`; opisy z `opisy_zmiennych`) i rejestr `danaco-code-cli-variables.json` (zmienne `DANACO_CODE_CLI_*`, `DANACO_CODE_SESSIONS_*`); typy `liczba`, `tekst`, `lista`, `przelacznik`, pola `zakres`, `wartosci`, `zakladka`, `wykonanie`, kontrola kalendarza; rodzaj zmiany `zmienne-danaco`; krok `zastosuj-zmienne-danaco` (pobranie zmiany i `danaco-code-cli apply-variables`) rusza sam po zapisie na obu serwerach (drugi kanałem panelu), wynik w oknie i w `data/danaco-config/zastosowanie-zmiennych-danaco.json`, błąd (także `apply-variables.json` magazynu) jako alarm w sekcji `danaco_config` — docelowo `domeny/konfiguracja_code_cli/zasoby/zmienne_danaco.py` — docelowo `domeny/konfiguracja_code_cli/zasoby/zmienne_danaco.py` | administrator | tak |
-| `costs.py` | koszty i limity: cennik, koszt z `usage` bez powtórzeń po `message.id`, agregacja przyrostowa transkryptów (`data/costs/`), konta modelu z `state.json`, zużycie wobec limitów, sprawy `l1` i plik alarmów `kontrole/koszty.json` — docelowo `domeny/koszty/koszty.py` | administrator | tak |
-| `danaco_code_cli_sessions.py` | pełny wykaz sesji zapisanych wszystkich kont (katalogi sesji, transkrypty katalogów konfiguracji Claude), opis i przebieg rozmowy (odczyty `sesje-claude`, `sesja-opis`, `sesja-przebieg`), akcje `usun-sesje-claude` (do kosza) i `zakoncz-sesje-claude` — docelowo `domeny/zarzadzanie/sesje_code_cli.py` — docelowo `domeny/zarzadzanie/sesje_code_cli.py` | administrator | tak |
-| `danaco_too.py` | Danaco Too w panelu: stan rdzenia i usług, wydania z `latest.json`, kolejka kont, urządzenia, dziennik; połączenie panelu z rdzeniem jako urządzenie (klucz Ed25519 w `data/danaco-too/urzadzenie.json` 0600, podpis według protokołu urządzeń rdzenia), wymiana klucza, pomiar kont i rozmowa z asystentem Too; trasy `/api/danaco-too/*` — docelowo `domeny/danaco_too/danaco_too.py` — docelowo `domeny/danaco_too/danaco_too.py` | administrator | tak |
-| `dodawanie_serwerow.py` | dodawanie, usuwanie i wyłączanie serwerów ze strony — docelowo `domeny/serwery/dodawanie_serwerow.py` — docelowo `domeny/serwery/dodawanie_serwerow.py` | administrator | tak |
-| `dostep.py` | dostęp do serwera: klucze SSH, ustawienia sshd, tunel danaco-vrack i sesje Claude względem zapamiętanego wzorca (`wzorzec-dostepu.json`), przywracanie różnic — docelowo `domeny/zarzadzanie/dostep.py` — docelowo `domeny/zarzadzanie/dostep.py` | administrator | tak |
-| `dostep_tunel.py` | tunel danaco-vrack (WireGuard w systemd-networkd): stan połączeń z drugim serwerem i komputerem właściciela, ponowne uruchomienie — docelowo `domeny/serwery/dostep_tunel.py` — docelowo `domeny/serwery/dostep_tunel.py` | administrator | tak |
-| `dostepy.py` | model dostępów z danaco-config (`danaco-server-config/diagnostic/dostepy.json`): terminal, asystent, konta techniczne, automaty, klucze wynikające z modelu; walidacja schematu, w kodzie żadnych nazw kont — docelowo `domeny/dostepy/model.py` — docelowo `domeny/dostepy/model.py` | administrator | tak |
-| `dostepy_akcje.py` | ekran „Dostępy”: odczyt, podgląd (rodzaj `dostepy`), akcje `dostepy-klucze`, `zapisz-dostepy` (hasło, klucze po obu stronach, jedno zatwierdzenie) i `wdroz-dostepy` (kroki z modelu) — docelowo `domeny/dostepy/akcje.py` — docelowo `domeny/dostepy/akcje.py` | administrator | tak |
-| `dostepy_klucze.py` | klucze SSH modelu na serwerze źródłowym: założenie pary (0600, bez nadpisywania) i klucz publiczny z odciskiem — docelowo `domeny/dostepy/klucze.py` — docelowo `domeny/dostepy/klucze.py` | administrator | tak |
-| `dostepy_skutki.py` | skutki modelu w plikach danaco-config (konta, rejestr i pliki kluczy, authorized_keys, sudoers, AllowUsers, manifest, ssh_config Danaco Official, wpisy w ustawieniach programów); czysta funkcja treści — docelowo `domeny/dostepy/skutki.py` — docelowo `domeny/dostepy/skutki.py` | administrator | tak |
-| `dyski_szczegoly.py` | montowania (`findmnt`), pomiar największych katalogów (`du`) w tle jako osobna jednostka systemd i akcja `usun-katalog` (zmierzony katalog do kosza, ochrona po obiekcie) — docelowo `domeny/zarzadzanie/dyski_szczegoly.py` — docelowo `domeny/zarzadzanie/dyski_szczegoly.py` | administrator | tak |
-| `dziennik_systemowy.py` | przeglądarka dziennika systemowego (`journalctl`): jednostka, przedział, poziom, szukanie, strony z kotwicą czasu — docelowo `domeny/zarzadzanie/dziennik_systemowy.py` — docelowo `domeny/zarzadzanie/dziennik_systemowy.py` | administrator | tak |
-| `dzienniki_caddy.py` | witryny z konfiguracji Caddy, odnajdywanie i parsowanie dzienników dostępu, czytanie przyrostowe jednym strumieniem (pozycja, rotacja, `.gz`, rozmiar `.gz` z rozpakowanego strumienia) — docelowo `domeny/odwiedziny/dzienniki_caddy.py` — docelowo `domeny/odwiedziny/dzienniki_caddy.py` | administrator | tak |
-| `eksplorator.py` | operacje na plikach serwera (`danaco-diagnostic pliki …`): lista, tekst, zapis, katalog, nazwa, kosz, pobranie, wysłanie, szukanie — docelowo `domeny/pliki/eksplorator.py` — docelowo `domeny/pliki/eksplorator.py` | administrator | tak |
-| `etapy_code_cli.py` | etapy wersji Code CLI (staging, produkcja) w danych magazynu Code CLI: odczyt nowej i dotychczasowej nazwy etapu, nazwa zapisywana w pliku miejsca — docelowo `domeny/konfiguracja_code_cli/etapy.py` — docelowo `domeny/konfiguracja_code_cli/etapy.py` | administrator | tak |
-| `fail2ban.py` | blokady Fail2ban: odczyt więzień z zablokowanymi adresami i zdjęcie blokady jednego adresu — docelowo `domeny/zarzadzanie/fail2ban.py` — docelowo `domeny/zarzadzanie/fail2ban.py` | administrator | tak |
-| `geolokalizacja.py` | kraj, miasto i dostawca dla adresu IP; miesięczne pobieranie baz DB-IP Lite z limitem czasu i rozpakowania oraz kontrolą poprawności — docelowo `domeny/odwiedziny/geolokalizacja.py` — docelowo `domeny/odwiedziny/geolokalizacja.py` | administrator | tak |
-| `historia_alarmow.py` | historia minionych alarmów serwera (`data/historia-alarmow.json`, 30 dni, najwyżej 500) i odczyt `alarmy-historia` — docelowo `zbieracze/historia_alarmow.py` — docelowo `zbieracze/historia_alarmow.py` | administrator | tak |
-| `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) — docelowo `akcje/historia_napraw.py` — docelowo `akcje/historia_napraw.py` | administrator | tak |
-| `historia_sciezki.py` | historia jednej ścieżki z dziennika akcji: zmiany zapisane przez stronę, wpisy „start” bez wyniku — docelowo `domeny/pliki/historia_sciezki.py` — docelowo `domeny/pliki/historia_sciezki.py` | administrator | tak |
-| `hook_engine.py` | adapter programu reguł hooków z `danaco-config`: interfejs adaptera, wywołanie CLI `hook_rules.py` (`validate`, `trial`, `replay` w jednostce z limitem pamięci) i atrapa do testów; kontrakt wywołań w nagłówku modułu — docelowo `domeny/konfiguracja_code_cli/hooki/adapter.py` | administrator | tak |
-| `katalog_terminala.py` | sprawdzenie katalogu startowego terminala (`katalog-terminala`, tylko odczyt): istnieje, jest katalogiem, nie leży w koszu (także po obiekcie), konto terminala może do niego wejść; wynik to ścieżka rzeczywista — docelowo `domeny/pliki/katalog_terminala.py` — docelowo `domeny/pliki/katalog_terminala.py` | administrator | tak |
-| `klucze_dostepu.py` | rejestracja i sprawdzanie kluczy dostępu (Windows Hello, odcisk palca) — docelowo `domeny/wlasciciel/klucze_dostepu.py` — docelowo `domeny/wlasciciel/klucze_dostepu.py` | administrator | tak |
-| `klucze_ssh.py` | pliki `authorized_keys` i drop-iny sshd: rozbiór wierszy, odciski (bez treści kluczy), różnica ze wzorcem, atomowy zapis — docelowo `domeny/zarzadzanie/klucze_ssh.py` — docelowo `domeny/zarzadzanie/klucze_ssh.py` | administrator | tak |
-| `konta_bezpieczenstwo.py` | usunięcie konta (katalog domowy do kosza) i ustawienie hasła konta (hasło poza celem akcji, plikiem 0600) — docelowo `domeny/zarzadzanie/konta_bezpieczenstwo.py` — docelowo `domeny/zarzadzanie/konta_bezpieczenstwo.py` | administrator | tak |
-| `konta_serwera.py` | konta użytkowników serwera: lista z grupami, powłoką, logowaniem i kluczami; zakładanie, blokowanie, grupy — docelowo `domeny/zarzadzanie/konta_serwera.py` — docelowo `domeny/zarzadzanie/konta_serwera.py` | administrator | tak |
-| `kontenery.py` | kontenery Docker (API przez gniazdo) — docelowo `zbieracze/kontenery.py` — docelowo `zbieracze/kontenery.py` | administrator | tak |
-| `kontenery_akcje.py` | kontenery Docker: uruchomienie, zatrzymanie, restart, usunięcie zatrzymanego kontenera, dziennik i woluminy kontenera przez gniazdo Dockera — docelowo `domeny/zarzadzanie/kontenery_akcje.py` — docelowo `domeny/zarzadzanie/kontenery_akcje.py` | administrator | tak |
-| `kontrole_zewnetrzne.py` | wyniki monitorów aplikacji z `data/kontrole/*.json` (sekcja `kontrole` stanu; alarmy w obszarze `kontrola`) — docelowo `zbieracze/kontrole_zewnetrzne.py` — docelowo `zbieracze/kontrole_zewnetrzne.py` | administrator | tak |
-| `kopie.py` | kopie zapasowe Veeam (tylko odczyt): zadania z retencją, sesje, ostatnia udana kopia, restore points, starsze sesje stronami i dziennik sesji na żądanie — docelowo `zbieracze/kopie.py` — docelowo `zbieracze/kopie.py` | administrator | tak |
-| `kopiowanie.py` | przenoszenie i kopiowanie wpisu do katalogu na tym samym serwerze (`przenies`, `kopiuj`): konflikt nazwy jak przy przywracaniu z kosza, oznaczenie wpisów krytycznych (ostrzeżenie zamiast odmowy), kosz tylko do odczytu — docelowo `domeny/pliki/kopiowanie.py` — docelowo `domeny/pliki/kopiowanie.py` | administrator | tak |
-| `kosz.py` | rozmiar i wiek kosza (pomiar w osobnym wątku) — docelowo `zbieracze/kosz.py` — docelowo `zbieracze/kosz.py` | administrator | tak |
-| `kosz_wpisy.py` | kosz w eksploratorze: lista wpisów, rozmiary, przywracanie na miejsce źródłowe, usuwanie z kosza na stałe, kosz tylko do odczytu, jeden wpis dziennika akcji na paczkę (`wpis_dziennika_paczki`), opróżnienie całego kosza (`oproznij`, bez wpisywania słowa) — docelowo `domeny/pliki/kosz_wpisy.py` — docelowo `domeny/pliki/kosz_wpisy.py` | administrator | tak |
-| `kraje.py` | polskie nazwy krajów (kody alfa-2 i alfa-3), języków i polskich miast — docelowo `domeny/odwiedziny/kraje.py` — docelowo `domeny/odwiedziny/kraje.py` | administrator | tak |
-| `logowanie.py` | logowanie dwuetapowe, profil właściciela, reset hasła, powiadomienia o logowaniu — docelowo `domeny/wlasciciel/logowanie.py` — docelowo `domeny/wlasciciel/logowanie.py` | administrator | tak |
-| `maszyny.py` | strefy środowisk: stan, uruchomienie (start w tle, jeden na strefę), pobranie wyników i zatrzymanie gniazda przez brokera stref — docelowo `zbieracze/maszyny.py` — docelowo `zbieracze/maszyny.py` | administrator | tak |
-| `mmdb.py` | czytnik baz MMDB (DB-IP) na bibliotece standardowej — docelowo `domeny/odwiedziny/mmdb.py` — docelowo `domeny/odwiedziny/mmdb.py` | administrator | tak |
-| `mowa_google.py` | klient Google Cloud Text-to-Speech (Chirp 3 HD) i Speech-to-Text na bibliotece standardowej; nagranie zamieniane przez ffmpeg na PCM lokalnie albo na sąsiednim serwerze — docelowo `domeny/asystent/mowa_google.py` — docelowo `domeny/asystent/mowa_google.py` | administrator | tak |
-| `mowa_rozpoznawanie.py` | rozpoznawanie mowy w środowisku `python-mowa` (faster-whisper), parametry i nagranie ze standardowego wejścia — docelowo `domeny/asystent/mowa_rozpoznawanie.py` — docelowo `domeny/asystent/mowa_rozpoznawanie.py` | administrator | tak |
-| `mowa_zdalna.py` | zapasowa mowa lokalna na sąsiednim serwerze przez SSH (`asystent.mowa.mowa_serwer`): stałe polecenia rozpoznawania i Pipera, kody błędów połączenia, sprawdzenie programów na sąsiedzie — docelowo `domeny/asystent/mowa_zdalna.py` — docelowo `domeny/asystent/mowa_zdalna.py` | administrator | tak |
-| `ochrona_adresow.py` | adresy, których nie wolno zablokować: źródło żądania, logowania właściciela, serwery Danaco (także nazwy rozwiązywane na IPv4 i IPv6), sieć prywatna, pętla zwrotna — docelowo `domeny/zarzadzanie/ochrona_adresow.py` — docelowo `domeny/zarzadzanie/ochrona_adresow.py` | administrator | tak |
-| `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) — docelowo `akcje/odczyty.py` — docelowo `akcje/odczyty.py` | administrator | tak |
-| `odwiedziny.py` | statystyki odwiedzin w usłudze: wątek zbierania (dzienniki, Search Console), osobny wątek pobierania baz lokalizacji, zapytania obu serwerów (SSH) i ich scalanie — docelowo `domeny/odwiedziny/usluga.py` — docelowo `domeny/odwiedziny/usluga.py` | administrator | tak |
-| `odwiedziny_baza.py` | baza SQLite odwiedzin: schemat, dzienne agregaty trzech klas (ludzie, roboty, niepewni) z próbami robotów, usuwanie wizyt z pełnym IP po 90 dniach — docelowo `domeny/odwiedziny/baza.py` — docelowo `domeny/odwiedziny/baza.py` | administrator | tak |
-| `odwiedziny_domeny.py` | hierarchia domen: grupa hosta (witryny, aliasy, usługi, testowe, techniczne, zaparkowane) i domena nadrzędna z reguł i list w ustawieniach — docelowo `domeny/odwiedziny/hierarchia_domen.py` — docelowo `domeny/odwiedziny/hierarchia_domen.py` | administrator | tak |
-| `odwiedziny_klasyfikacja.py` | rodzaj ruchu wizyty w jednym miejscu: ruch wewnętrzny (zakresy niepubliczne, adresy serwerów, adresy logowania właściciela), skaner, robot z nagłówka, centrum danych, prawdopodobny automat, zalogowany użytkownik aplikacji oraz wizyty niepewne (osobna klasa poza ludźmi) — docelowo `domeny/odwiedziny/klasyfikacja.py` — docelowo `domeny/odwiedziny/klasyfikacja.py` | administrator | tak |
-| `odwiedziny_zapytania.py` | zestawienia: przegląd (z poprzednim okresem, niepewnymi, próbami robotów, hierarchią hostów i przypisami o zmianie źródła danych), „teraz na stronach”, lista i szczegóły wizyt, witryny; scalanie wyników serwerów; nazwy po polsku — docelowo `domeny/odwiedziny/zapytania.py` — docelowo `domeny/odwiedziny/zapytania.py` | administrator | tak |
-| `odwiedziny_zbieranie.py` | zbieranie z dzienników Caddy: wizyty, odsłony (bez plików technicznych i żądań z kodu strony), błędy, roboty, skanery, dowód przeglądarki mocny i słaby, czas na stronie z żądań pomiaru `/_o`, maskowanie identyfikatorów w ścieżkach, przeklasyfikowanie zapisanych wizyt, przebudowa dni z dzienników po zmianie wersji zbierania bez kasowania starszej historii — docelowo `domeny/odwiedziny/zbieranie.py` — docelowo `domeny/odwiedziny/zbieranie.py` | administrator | tak |
-| `orders.py` | Centrum zleceń: odczyt agentów w tle (`agent.json`, ogon `przebieg.jsonl`), zleceń zespołów (`work-orders`) i spraw (`work-decisions`) oraz wywołania funkcji programu agentów `background_agents` przez `systemd-run --uid`; start zlecenia to pozycja kolejki dla programu agentów — docelowo `domeny/zlecenia/zlecenia.py` | administrator | tak |
-| `orders_actions.py` | akcje `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents` (okno skutków i wywołanie programu agentów) — docelowo `domeny/zlecenia/akcje.py` | administrator | tak |
-| `orders_supervision.py` | nadzór Centrum zleceń: co 5 s po odciskach plików alarmy budżetu 80/100 %, braku postępu i spraw czekających na Danaco Official do `data/kontrole/zlecenia.json` — docelowo `domeny/zlecenia/nadzor.py` — docelowo `domeny/zlecenia/nadzor.py` | administrator | tak |
-| `pliki_serwerow.py` | eksplorator po stronie serwera naprawczego: `systemd-run` na tym serwerze, SSH na pozostałych, tokeny pobrań — docelowo `domeny/pliki/serwerow.py` — docelowo `domeny/pliki/serwerow.py` | administrator | tak |
-| `poczta_serwerow.py` | poczta po stronie serwera naprawczego: zlecanie operacji serwerowi pocztowemu (`systemd-run` albo SSH), tokeny pobrań załączników, Cloudflare — docelowo `domeny/poczta/serwerow.py` — docelowo `domeny/poczta/serwerow.py` | administrator | tak |
-| `podglady_uprawnien.py` | jednorazowe tokeny podglądu zmiany uprawnień (HMAC, 5 minut, zużywane raz) — docelowo `domeny/pliki/podglady_uprawnien.py` — docelowo `domeny/pliki/podglady_uprawnien.py` | administrator | tak |
-| `polaczenia.py` | połączenia serwera w jednym miejscu: test, naprawa z zamkniętej listy i ponowny test (SSH do drugiego serwera, sieć prywatna, tunel WireGuard, komputer właściciela, serwer SSH, rozwiązywanie nazw, GitHub, Caddy, Danaco Too); wyniki bez sekretów — docelowo `domeny/serwery/polaczenia.py` | administrator | tak |
-| `porty_dockera.py` | porty działających kontenerów opublikowane przez Dockera i ich zasięg (omijają UFW) z uwzględnieniem odrzuceń w łańcuchu DOCKER-USER (`danaco-zapora-docker`) — docelowo `domeny/zarzadzanie/porty_dockera.py` — docelowo `domeny/zarzadzanie/porty_dockera.py` | administrator | tak |
-| `porzadek.py` | powiązanie procesów z sesjami, grupy (przeglądarki, procesy sesji, usługi, kontenery), bezczynność z historii próbek, pozostałości — docelowo `zbieracze/porzadek.py` — docelowo `zbieracze/porzadek.py` | administrator | tak |
-| `powiadomienia_alarmow.py` | e-mail i push do właściciela przy alarmie krytycznym albo braku łączności z serwerem (osobny stan wysyłek każdego kanału); alarmy stron i kontroli od razu, osobne powiadomienie „wraca do normy” — docelowo `domeny/alarmy/powiadomienia.py` — docelowo `domeny/alarmy/powiadomienia.py` | administrator | tak |
-| `powiadomienia_push.py` | powiadomienia push (Web Push): klucz VAPID, szyfrowanie aes128gcm, wysyłka do usługi push, subskrypcje urządzeń — docelowo `domeny/wlasciciel/powiadomienia_push.py` — docelowo `domeny/wlasciciel/powiadomienia_push.py` | administrator | tak |
-| `procesy.py` | procesy, grupy pamięci, zombie, sieroty, wiszące, zapomniane, zatrzymane, ocena możliwości zakończenia — docelowo `zbieracze/procesy.py` — docelowo `zbieracze/procesy.py` | administrator | tak |
-| `procesy_lista.py` | pełna lista procesów na żądanie (odczyt `procesy-lista`): szukanie po nazwie, koncie, poleceniu i PID, wątki jądra na żądanie, polecenia z zasłoniętymi sekretami — docelowo `domeny/zarzadzanie/procesy_lista.py` — docelowo `domeny/zarzadzanie/procesy_lista.py` | administrator | tak |
-| `profil.py` | profil właściciela: e-mail, urządzenia z kluczem dostępu i urządzenia z powiadomieniami push (`wlasciciel.json`, 0600) — docelowo `domeny/wlasciciel/profil.py` — docelowo `domeny/wlasciciel/profil.py` | administrator | tak |
-| `punkty_kopii.py` | podgląd restore pointu Veeam i przywracanie z niego plików: montowanie tylko do odczytu (`point mount`), ochrona ścieżek w restore poincie, odmontowanie po bezczynności, przywracanie z koszem zamiast nadpisania, porównanie wersji (operacje `punkt-*`) — docelowo `domeny/pliki/punkty_kopii.py` — docelowo `domeny/pliki/punkty_kopii.py` | administrator | tak |
-| `releases.py` | wydania z panelu: stan, kontrola przed wydaniem, podgląd, zrzuty staging, postęp zadań i uruchamianie narzędzia wydań w jednostce systemd — docelowo `domeny/wydania/wydania.py` | administrator | tak |
-| `releases_actions.py` | akcje `release-prepare`, `release-run`, `release-rollback`, `push-main` (okno skutków i uruchomienie zadania) — docelowo `domeny/wydania/akcje.py` — docelowo `domeny/wydania/akcje.py` | administrator | tak |
-| `repozytorium_konfiguracji.py` | operacje `konfig-*` repozytorium `/<serwer>/danaco-config`: stan, pliki, plik, historia, zmiana, różnica, sprawdzenie, zapis z zatwierdzeniem, usunięcie pliku z zatwierdzeniem (`konfig-usun`: kosz serwera albo historia git, odmowa przy niezatwierdzonych zmianach), cofnięcie, wdrożenie i testy; ryzyko z wykazu wdrożenia katalogu — docelowo `domeny/repozytorium_konfiguracji/operacje.py` — docelowo `domeny/repozytorium_konfiguracji/operacje.py` | administrator | tak |
-| `sasiedzi.py` | stan drugiego serwera (HTTP, zapasowo SSH przez jedno trwałe połączenie) i przekazywanie mu podpisanych poleceń — docelowo `domeny/serwery/sasiedzi.py` — docelowo `domeny/serwery/sasiedzi.py` | administrator | tak |
-| `search_console.py` | Google Search Console kontem usługi (JWT RS256), pobieranie do bazy i zestawienia — docelowo `domeny/odwiedziny/search_console.py` — docelowo `domeny/odwiedziny/search_console.py` | administrator | tak |
-| `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń — docelowo `http/serwer.py` — docelowo `http/serwer.py` | administrator | tak |
-| `sesje.py` | sesje Claude Code i agentów (rodzaj, miejsce Code CLI aplikacji), katalogi sesji, sekcje README sesji, ocena aktywności sesji — docelowo `zbieracze/sesje.py` — docelowo `zbieracze/sesje.py` | administrator | tak |
-| `siec.py` | interfejsy, WireGuard, osiągalność drugiego serwera, monitoring sieci — docelowo `zbieracze/siec.py` — docelowo `zbieracze/siec.py` | administrator | tak |
-| `sieci_centrow_danych.py` | numery ASN hostingów, chmur, VPN, proxy i skanerów internetu — docelowo `domeny/odwiedziny/sieci_centrow_danych.py` — docelowo `domeny/odwiedziny/sieci_centrow_danych.py` | administrator | tak |
-| `skladanie_interfejsu.py` | składanie komponentów z `szablon/` (arkusze, moduły ES, fragmenty `.html`) w jedną stronę przed wstawieniem stanu oraz składanie pakietów ładowanych na żądanie (`PakietNaZadanie`, `PAKIET_HOOKOW`: moduły i arkusz karty „Hooki” w jedną fabrykę dostającą funkcje strony w obiekcie `api`) — docelowo `interfejs/skladanie.py` — docelowo `interfejs/skladanie.py` | administrator (obszar strony) | tak |
-| `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) — docelowo `polecenia/sprawdzenie.py` — docelowo `polecenia/sprawdzenie.py` | administrator | tak |
-| `stalwart.py` | klient API zarządzania serwera pocztowego Stalwart (JMAP, logowanie kontem administratora serwera pocztowego z pliku 0600) — docelowo `domeny/poczta/stalwart.py` | administrator | tak |
-| `stan.py` | złożenie stanu serwera i stanu zbiorczego — docelowo `zbieracze/stan.py` — docelowo `zbieracze/stan.py` | administrator | tak |
-| `strona.py` | `index.html` z szablonu i stanu, zapis atomowy; polityka treści ze skrótami skryptu strony oraz pakietów edytora, terminala i karty „Hooki” — docelowo `interfejs/strona.py` — docelowo `interfejs/strona.py` | administrator (obszar strony) | tak |
-| `strony.py` | sprawdzanie stron i usług firmy z zewnątrz, krzyżowo między serwerami: potwierdzanie awarii, alarmy, historia dostępności (ustawienie `strony`) — docelowo `domeny/strony/monitor.py` — docelowo `domeny/strony/monitor.py` | administrator | tak |
-| `strony_cele.py` | cele sprawdzania: z konfiguracji Caddy tego serwera, rekordów MX domen i ustawień, z oczekiwanym stanem i największym poziomem alarmu — docelowo `domeny/strony/cele.py` — docelowo `domeny/strony/cele.py` | administrator | tak |
-| `strony_historia.py` | historia dostępności (`data/strony-historia.json`): liczniki godzinowe z 30 dni, przerwy, szereg czasów odpowiedzi — docelowo `domeny/strony/historia.py` — docelowo `domeny/strony/historia.py` | administrator | tak |
-| `strony_na_zadanie.py` | „Sprawdź teraz” celu strony (odczyt `strona-sprawdzenie`): cel z ostatniego `stan.json`, jedna próba sondą `strony_sondy`, bez zmian historii i alarmów — docelowo `domeny/strony/na_zadanie.py` — docelowo `domeny/strony/na_zadanie.py` | administrator | tak |
-| `strony_sondy.py` | pojedyncze sprawdzenie celu (strona https albo port poczty) przez publiczny DNS i ocena wyniku względem oczekiwanego stanu — docelowo `domeny/strony/sondy.py` — docelowo `domeny/strony/sondy.py` | administrator | tak |
-| `synchronizacja.py` | synchronizacja repozytorium konfiguracji serwer ↔ GitHub ↔ drugi serwer i złożenie miejsc Code CLI jednym przyciskiem: odczyt `config-synchronizacja` (stan, gotowość publikacji, plan kroków) i akcja `synchronizuj-konfiguracje` — docelowo `domeny/konfiguracja_code_cli/synchronizacja.py` | administrator | tak |
-| `system.py` | procesor, pamięć, swap, PSI, dyski, rozruch — docelowo `zbieracze/zasoby.py` — docelowo `zbieracze/zasoby.py` | administrator | tak |
-| `terminal.py` | terminal w przeglądarce: PTY z konsolą z modelu dostępów na koncie z modelu (`systemd-run --pty` na tym serwerze; na drugim `ssh -tt` z kluczem Danaco Official w jednostce roota), bufor wyjścia z wznawianiem, limity, nadzór sesji, bezczynności i rozłączenia — docelowo `domeny/terminal/terminal.py` — docelowo `domeny/terminal/terminal.py` | administrator | tak |
-| `tokeny_github.py` | uwierzytelnienia GitHub serwera: stan i test ważności tokenów oraz kluczy wdrożeniowych z katalogu sekretów i `gh` konta właściciela (odczyt `tokeny-github`; wartości sekretów nie trafiają do odpowiedzi ani do dziennika) — docelowo `domeny/zarzadzanie/tokeny_github.py` | administrator | tak |
-| `trend.py` | trend z ostatniej godziny (60 punktów co minutę, zapis do `/run`) — docelowo `zbieracze/trend.py` — docelowo `zbieracze/trend.py` | administrator | tak |
-| `uprawnienia.py` | uprawnienia plików i katalogów w eksploratorze: zasady drzew danych, otwieranie bez dowiązań, podgląd i zmiana (także rekurencyjna) właściciela, grupy, praw i ACL (`uprawnienia-odczyt`, `-podglad`, `-ustaw`) — docelowo `domeny/pliki/uprawnienia.py` — docelowo `domeny/pliki/uprawnienia.py` | administrator | tak |
-| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) — docelowo `usluga/__init__.py` — docelowo `usluga/__init__.py` | administrator | tak |
-| `uslugi.py` | jednostki systemd — docelowo `zbieracze/uslugi.py` — docelowo `zbieracze/uslugi.py` | administrator | tak |
-| `uwierzytelnianie.py` | hasło właściciela, limit prób, tokeny akcji, podpisy HMAC i nonce — docelowo `domeny/wlasciciel/uwierzytelnianie.py` — docelowo `domeny/wlasciciel/uwierzytelnianie.py` | administrator | tak |
-| `wdrozenie_konfiguracji.py` | wdrożenie i testy katalogów repozytorium konfiguracji ich własnymi narzędziami (`deploy/`, `tests/`), z limitem czasu i obciętym wyjściem — docelowo `domeny/repozytorium_konfiguracji/wdrozenie.py` — docelowo `domeny/repozytorium_konfiguracji/wdrozenie.py` | administrator | tak |
-| `weryfikacja_robotow.py` | potwierdzanie robotów wyszukiwarek odwrotnym DNS — docelowo `domeny/odwiedziny/weryfikacja_robotow.py` — docelowo `domeny/odwiedziny/weryfikacja_robotow.py` | administrator | tak |
-| `witryny_caddy.py` | witryny z `caddy_odczyt` (pliki `strony.pliki_caddy`) z domenami i adresem strony do przejść, ważność certyfikatów z wyników `strony` albo z połączenia TLS z Caddy, przeładowanie Caddy po `caddy validate`, odczyt `caddy-sprawdzenie` (samo sprawdzenie ustawień) — docelowo `domeny/zarzadzanie/witryny_caddy.py` — docelowo `domeny/zarzadzanie/witryny_caddy.py` | administrator | tak |
-| `wlasciwosci.py` | właściwości pliku i katalogu: dane z `lstat`, typ zawartości po początku pliku, system plików, rozmiar katalogu na żądanie z limitami, suma SHA-256 (`wlasciwosci-odczyt`, `-rozmiar`, `-suma`) oraz wykonawca łączący operacje przenoszenia, kopiowania i pakowania — docelowo `domeny/pliki/wlasciwosci.py` — docelowo `domeny/pliki/wlasciwosci.py` | administrator | tak |
-| `wstrzymanie_pakietow.py` | akcje `wstrzymaj-pakiet` i `zdejmij-wstrzymanie-pakietu` (`apt-mark hold` i `unhold` poza sandboxem, z kontrolą stanu w bazie dpkg i blokady apt) — docelowo `domeny/aktualizacje/wstrzymanie_pakietow.py` — docelowo `domeny/aktualizacje/wstrzymanie_pakietow.py` | administrator | tak |
-| `wyciszenia_alarmow.py` | wyciszenia alarmów krytycznych na czas (1 h, 4 h, 24 h, do 8:00 rano, najdłużej doba): plik w `data/`, akcje `wycisz-alarm` i `zdejmij-wyciszenie-alarmu`, pole `wyciszony` w alarmie — docelowo `zbieracze/wyciszenia_alarmow.py` — docelowo `zbieracze/wyciszenia_alarmow.py` | administrator | tak |
-| `wyniki_maszyn.py` | pobranie wyników maszyny uruchomionej z tej strony: archiwum w `data/wyniki-maszyn/` i jednorazowy link — docelowo `domeny/zarzadzanie/wyniki_maszyn.py` — docelowo `domeny/zarzadzanie/wyniki_maszyn.py` | administrator | tak |
-| `zadania.py` | zadania zaplanowane (timery systemd): odczyt, wynik ostatniego przebiegu, zaległość, ochrona, teksty alarmów — docelowo `zbieracze/zadania.py` — docelowo `zbieracze/zadania.py` | administrator | tak |
-| `zadania_szczegoly.py` | historia przebiegów i dziennik zadania z `journalctl`; odczyt na tym serwerze albo przez SSH — docelowo `domeny/zarzadzanie/zadania_szczegoly.py` — docelowo `domeny/zarzadzanie/zadania_szczegoly.py` | administrator | tak |
-| `zakonczenie_grup.py` | plan, podgląd i wykonanie zakończenia pozostałości: sygnały całej grupie przez `pidfd`, ponowne sprawdzenie numeru i czasu startu — docelowo `domeny/zarzadzanie/zakonczenie_grup.py` — docelowo `domeny/zarzadzanie/zakonczenie_grup.py` | administrator | tak |
-| `zapora.py` | zapora UFW: lista reguł (IPv4 i IPv6 razem), dodawanie, blokowanie adresu i usuwanie, ochrona reguł SSH, diagnostyki i WireGuard; odczyt niesie sekcje Fail2ban i Dockera — docelowo `domeny/zarzadzanie/zapora.py` — docelowo `domeny/zarzadzanie/zapora.py` | administrator | tak |
-| `zarzadzanie_poczta.py` | operacje poczty na serwerze pocztowym (`danaco-diagnostic poczta …`): domeny, konta, aliasy, limity, hasła, rekordy DNS, podgląd skrzynek — docelowo `domeny/poczta/zarzadzanie.py` — docelowo `domeny/poczta/zarzadzanie.py` | administrator | tak |
-| `zarzadzanie_uslugami.py` | ochrona usług, działania według stanu, zależności, dziennik i wykonanie akcji na jednostkach systemd — docelowo `domeny/zarzadzanie/uslugi_akcje.py` — docelowo `domeny/zarzadzanie/uslugi_akcje.py` | administrator | tak |
-| `zdrowie_dyskow.py` | stan macierzy RAID (`/proc/mdstat`) i zdrowie dysków (`smartctl -j -a`, bez niego model i temperatura z sysfs), tylko odczyt; sekcja stanu `zdrowie_dyskow` i podstawa alarmów — docelowo `zbieracze/zdrowie_dyskow.py` — docelowo `zbieracze/zdrowie_dyskow.py` | administrator | tak |
-| `zrodla_ruchu.py` | źródło wizyty (wyszukiwarka, serwis, kampania, strona) i język przeglądarki — docelowo `domeny/odwiedziny/zrodla_ruchu.py` — docelowo `domeny/odwiedziny/zrodla_ruchu.py` | administrator | tak |
+| `wspolne/` | warstwa 2: dostęp do systemu (systemd, Caddy, DNS, WireGuard, ACL, git, SMTP, polecenia poza sandboxem), ścieżki i zasady kosza eksploratora plików oraz wiedza o Danaco niezależna od domeny (obiekty krytyczne, opisy usług, harmonogramy, konta kluczy dostępu) — opis w `wspolne/README.md` | administrator | tak |
+| `interfejs/` | warstwa 2: składanie strony z `szablon/` według manifestu (`skladanie.py`, `manifest.py`, `katalog_komponentow.py`), generator `index.html` z osadzonym stanem i polityką treści (`strona.py`), pliki aplikacji instalowanej i pakiety edytora oraz terminala (`aplikacja.py`) — opis w `interfejs/README.md` | administrator | tak |
+| `zbieracze/` | warstwa 3: zbieracze stanu serwera — jedna sekcja stanu na moduł (`SEKCJE` w `__init__.py` wylicza kolejność), złożenie stanu serwera i stanu zbiorczego (`stan.py`), trend, alarmy z historią i wyciszeniami, kontrole aplikacji — opis w `zbieracze/README.md` | administrator | tak |
+| `domeny/` | warstwa 4: 19 domen — `wlasciciel`, `serwery`, `pliki`, `terminal`, `zarzadzanie`, `aktualizacje`, `alarmy`, `strony`, `odwiedziny`, `poczta`, `asystent`, `repozytorium_konfiguracji`, `konfiguracja_code_cli`, `konta_modelu`, `koszty`, `zlecenia`, `wydania`, `dostepy`, `danaco_too`; każda ma własne README z wykazem modułów — opis w `domeny/README.md` | administrator | tak |
+| `akcje/` | warstwa 5, powstaje w fali 2 przez rozbicie `akcje.py`: rejestr modułów akcji (`rejestr.py`), walidatory celu (`cele.py`), przygotowanie i wykonanie akcji z blokadami i dziennikiem (`wykonanie.py`), wykonanie na drugim serwerze (`zdalnie.py`), odczyty zarządzania (`odczyty.py`) i historia napraw (`historia_napraw.py`); logika akcji leży w modułach domen — opis w `akcje/README.md` | administrator | tak |
+| `http/` | warstwa 6, powstaje w fali 2 przez rozbicie `serwer.py`: gniazdo i limity połączeń (`serwer.py`, `limity.py`), obsługa żądania (`obsluga.py`, `zadanie.py`), kody błędów (`bledy.py`), rejestr tras z deklaracją sesji, źródła i limitu treści (`rejestr_tras.py`) oraz trasy po domenach (`trasy/`) — opis w `http/README.md` | administrator | tak |
+| `usluga/` | warstwa 7, powstaje w fali 2 przez rozbicie `usluga.py`: klasa `Usluga` (`__init__.py`), kompozycja współpracowników (`kompozycja.py`), żywe ustawienia (`ustawienia_zywe.py`), pętle wątków (`watki.py`), próbka stanu (`probka.py`) i watchdog systemd (`watchdog.py`) — opis w `usluga/README.md` | administrator | tak |
+| `polecenia/` | warstwa 7, powstaje w fali 2: parser i 15 podpoleceń (jeden moduł na podpolecenie) oraz samokontrola instalacji (`sprawdzenie.py`) — opis w `polecenia/README.md` | administrator | tak |
+
+### Moduły czekające na rozbicie w fali 2
+Do czasu scalenia fali 2 leżą w korzeniu pakietu; po rozbiciu dawny plik zostaje aliasem zgodności.
+
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `akcje.py` | zamknięta lista akcji: walidacja, opis dla okna potwierdzenia, wykonanie — docelowo `akcje/` (`wykonanie.py`, `cele.py`, `zdalnie.py`; ścieżka `danaco_diagnostic.akcje` zostaje) | administrator | do fali 2 |
+| `akcje_zarzadzania.py` | rejestr akcji zarządzania serwerem (konta, zapora, kontenery, Caddy, sesje Claude, katalogi dysku) dla modułu `akcje` — docelowo `akcje/rejestr.py` | administrator | do fali 2 |
+| `historia_napraw.py` | historia napraw z dziennika akcji: wybór napraw, filtr akcji, serwera i wyniku, łączenie serii operacji kosza w jeden wpis (`GET /api/akcje/dziennik`) — docelowo `akcje/historia_napraw.py` | administrator | do fali 2 |
+| `odczyty_zarzadzania.py` | rejestr odczytów obszarów zarządzania na żądanie; lokalnie albo przez SSH (`zarzadzanie-odczyt -`, zlecenie na stdin) — docelowo `akcje/odczyty.py` | administrator | do fali 2 |
+| `serwer.py` | serwer HTTP: trasy, CORS, nagłówki, ograniczenie połączeń — docelowo `http/` (`serwer.py`, `obsluga.py`, `trasy/`; ścieżka `danaco_diagnostic.serwer` zostaje aliasem) | administrator | do fali 2 |
+| `sprawdzenie.py` | samokontrola instalacji (`sprawdz`) — docelowo `polecenia/sprawdzenie.py` | administrator | do fali 2 |
+| `usluga.py` | wątki zbierania, sąsiadów i strony, serwery HTTP, watchdog systemd (zgłasza się, dopóki zbieranie robi postęp) — docelowo `usluga/__init__.py` (ścieżka `danaco_diagnostic.usluga.Usluga` zostaje) | administrator | do fali 2 |
+
+### Aliasy zgodności
+Dawny adres modułu przeniesionego do podpakietu zostaje plikiem o stałej treści: jego docstring zaczyna się od „Alias zgodności…”, a plik podmienia się
+w `sys.modules` na moduł przeniesiony, więc `from . import eksplorator` i `mock.patch("danaco_diagnostic.eksplorator.x")` wskazują ten sam
+obiekt co nowy adres (pilnuje tego `testy/architektura/test_aliasy.py`). Aliasy znikają w etapie 5 migracji, gdy importy przejdą na nowe adresy.
+Alias `kosz_wpisy.py` dokłada do modułu wpisów jeszcze nazwy z `domeny/pliki/kosz_operacje.py`, bo dawny moduł obejmował też operacje kosza.
+
+| Alias w korzeniu pakietu | Moduł (nowy adres) |
+|---|---|
+| `acl_posix.py` | `wspolne/acl_posix.py` |
+| `adresy_wlasciciela.py` | `domeny/wlasciciel/adresy_wlasciciela.py` |
+| `agenci.py` | `domeny/odwiedziny/agenci.py` |
+| `akcje_zadan.py` | `domeny/zarzadzanie/zadania_akcje.py` |
+| `aktualizacje.py` | `zbieracze/aktualizacje.py` |
+| `alarmy.py` | `zbieracze/alarmy.py` |
+| `aplikacja.py` | `interfejs/aplikacja.py` |
+| `archiwum_zip.py` | `domeny/pliki/archiwum_zip.py` |
+| `asystent.py` | `domeny/asystent/usluga.py` |
+| `asystent_miejsce.py` | `domeny/asystent/miejsce.py` |
+| `asystent_mowa.py` | `domeny/asystent/mowa.py` |
+| `asystent_polecenia.py` | `domeny/asystent/polecenia.py` |
+| `asystent_proces.py` | `domeny/asystent/proces.py` |
+| `asystent_rozmowy.py` | `domeny/asystent/rozmowy.py` |
+| `asystent_ustawienia.py` | `domeny/asystent/ustawienia.py` |
+| `asystent_zalaczniki.py` | `domeny/asystent/zalaczniki.py` |
+| `caddy_odczyt.py` | `wspolne/caddy_odczyt.py` |
+| `caddy_walidacja.py` | `wspolne/caddy_walidacja.py` |
+| `cbor.py` | `domeny/wlasciciel/cbor.py` |
+| `cloudflare_poczta.py` | `domeny/poczta/cloudflare.py` |
+| `config_accounts.py` | `domeny/konta_modelu/konta.py` |
+| `config_accounts_akcje.py` | `domeny/konta_modelu/akcje.py` |
+| `config_accounts_oauth.py` | `domeny/konta_modelu/oauth.py` |
+| `config_akcje.py` | `domeny/konfiguracja_code_cli/akcje.py` |
+| `config_git.py` | `domeny/konfiguracja_code_cli/git_zapis.py` |
+| `config_historia.py` | `domeny/konfiguracja_code_cli/miejsca/historia.py` |
+| `config_hooki_zainstalowane.py` | `domeny/konfiguracja_code_cli/hooki/zainstalowane.py` |
+| `config_hooks.py` | `domeny/konfiguracja_code_cli/hooki/reguly.py` |
+| `config_hooks_akcje.py` | `domeny/konfiguracja_code_cli/hooki/akcje.py` |
+| `config_instrukcje.py` | `domeny/konfiguracja_code_cli/zasoby/instrukcje.py` |
+| `config_katalog.py` | `domeny/konfiguracja_code_cli/miejsca/katalog.py` |
+| `config_kod.py` | `domeny/konfiguracja_code_cli/uruchomienia/kod.py` |
+| `config_limits.py` | `domeny/koszty/limity.py` |
+| `config_mcp.py` | `domeny/konfiguracja_code_cli/zasoby/mcp.py` |
+| `config_nakladka.py` | `domeny/konfiguracja_code_cli/miejsca/nakladka.py` |
+| `config_nowe_miejsce.py` | `domeny/konfiguracja_code_cli/miejsca/nowe_miejsce.py` |
+| `config_podagenci.py` | `domeny/konfiguracja_code_cli/zasoby/podagenci.py` |
+| `config_polityka.py` | `domeny/konfiguracja_code_cli/zasoby/polityka.py` |
+| `config_proba.py` | `domeny/konfiguracja_code_cli/zasoby/proba.py` |
+| `config_przechwytywanie.py` | `domeny/konfiguracja_code_cli/uruchomienia/przechwytywanie.py` |
+| `config_raport.py` | `domeny/konfiguracja_code_cli/uruchomienia/raport.py` |
+| `config_rejestr.py` | `domeny/konfiguracja_code_cli/miejsca/rejestr.py` |
+| `config_rozpoznanie.py` | `domeny/konfiguracja_code_cli/uruchomienia/rozpoznanie.py` |
+| `config_uruchomienia.py` | `domeny/konfiguracja_code_cli/uruchomienia/dziennik_uruchomien.py` |
+| `config_usluga.py` | `domeny/konfiguracja_code_cli/serwis.py` |
+| `config_wersje.py` | `domeny/konfiguracja_code_cli/uruchomienia/wersje.py` |
+| `config_zakres.py` | `domeny/konfiguracja_code_cli/zasoby/zakres.py` |
+| `config_zapis.py` | `domeny/konfiguracja_code_cli/miejsca/zapis.py` |
+| `config_zasoby.py` | `domeny/konfiguracja_code_cli/zasoby/potok.py` |
+| `config_zgodnosc.py` | `domeny/konfiguracja_code_cli/uruchomienia/zgodnosc.py` |
+| `config_zmiany.py` | `domeny/konfiguracja_code_cli/miejsca/zmiany.py` |
+| `config_zmienne_danaco.py` | `domeny/konfiguracja_code_cli/zasoby/zmienne_danaco.py` |
+| `costs.py` | `domeny/koszty/koszty.py` |
+| `danaco_code_cli_sessions.py` | `domeny/zarzadzanie/sesje_code_cli.py` |
+| `danaco_too.py` | `domeny/danaco_too/danaco_too.py` |
+| `dns_publiczny.py` | `wspolne/dns_publiczny.py` |
+| `dodawanie_serwerow.py` | `domeny/serwery/dodawanie_serwerow.py` |
+| `dostep.py` | `domeny/zarzadzanie/dostep.py` |
+| `dostep_tunel.py` | `domeny/serwery/dostep_tunel.py` |
+| `dostepy.py` | `domeny/dostepy/model.py` |
+| `dostepy_akcje.py` | `domeny/dostepy/akcje.py` |
+| `dostepy_klucze.py` | `domeny/dostepy/klucze.py` |
+| `dostepy_skutki.py` | `domeny/dostepy/skutki.py` |
+| `dyski_szczegoly.py` | `domeny/zarzadzanie/dyski_szczegoly.py` |
+| `dziennik.py` | `rdzen/dziennik.py` |
+| `dziennik_systemowy.py` | `domeny/zarzadzanie/dziennik_systemowy.py` |
+| `dzienniki_caddy.py` | `domeny/odwiedziny/dzienniki_caddy.py` |
+| `eksplorator.py` | `domeny/pliki/eksplorator.py` |
+| `etapy_code_cli.py` | `domeny/konfiguracja_code_cli/etapy.py` |
+| `fail2ban.py` | `domeny/zarzadzanie/fail2ban.py` |
+| `geolokalizacja.py` | `domeny/odwiedziny/geolokalizacja.py` |
+| `git_repozytorium.py` | `wspolne/git_repozytorium.py` |
+| `harmonogram.py` | `wspolne/harmonogram.py` |
+| `historia_alarmow.py` | `zbieracze/historia_alarmow.py` |
+| `historia_sciezki.py` | `domeny/pliki/historia_sciezki.py` |
+| `hook_engine.py` | `domeny/konfiguracja_code_cli/hooki/adapter.py` |
+| `jednostki.py` | `wspolne/jednostki_systemd.py` |
+| `katalog_terminala.py` | `domeny/pliki/katalog_terminala.py` |
+| `klucze_dostepu.py` | `domeny/wlasciciel/klucze_dostepu.py` |
+| `klucze_ssh.py` | `domeny/zarzadzanie/klucze_ssh.py` |
+| `konta_bezpieczenstwo.py` | `domeny/zarzadzanie/konta_bezpieczenstwo.py` |
+| `konta_serwera.py` | `domeny/zarzadzanie/konta_serwera.py` |
+| `kontekst.py` | `rdzen/kontekst.py` |
+| `kontenery.py` | `zbieracze/kontenery.py` |
+| `kontenery_akcje.py` | `domeny/zarzadzanie/kontenery_akcje.py` |
+| `kontrola_skladni.py` | `wspolne/kontrola_skladni.py` |
+| `kontrole_zewnetrzne.py` | `zbieracze/kontrole_zewnetrzne.py` |
+| `kopie.py` | `zbieracze/kopie.py` |
+| `kopiowanie.py` | `domeny/pliki/kopiowanie.py` |
+| `kosz.py` | `zbieracze/kosz.py` |
+| `kosz_wpisy.py` | `domeny/pliki/kosz_wpisy.py` |
+| `kraje.py` | `domeny/odwiedziny/kraje.py` |
+| `krytyczne.py` | `wspolne/krytyczne.py` |
+| `logowanie.py` | `domeny/wlasciciel/logowanie.py` |
+| `maszyny.py` | `zbieracze/maszyny.py` |
+| `mmdb.py` | `domeny/odwiedziny/mmdb.py` |
+| `mowa_google.py` | `domeny/asystent/mowa_google.py` |
+| `mowa_rozpoznawanie.py` | `domeny/asystent/mowa_rozpoznawanie.py` |
+| `mowa_zdalna.py` | `domeny/asystent/mowa_zdalna.py` |
+| `ochrona_adresow.py` | `domeny/zarzadzanie/ochrona_adresow.py` |
+| `oczyszczanie.py` | `rdzen/oczyszczanie.py` |
+| `odwiedziny.py` | `domeny/odwiedziny/usluga.py` |
+| `odwiedziny_baza.py` | `domeny/odwiedziny/baza.py` |
+| `odwiedziny_domeny.py` | `domeny/odwiedziny/hierarchia_domen.py` |
+| `odwiedziny_klasyfikacja.py` | `domeny/odwiedziny/klasyfikacja.py` |
+| `odwiedziny_zapytania.py` | `domeny/odwiedziny/zapytania.py` |
+| `odwiedziny_zbieranie.py` | `domeny/odwiedziny/zbieranie.py` |
+| `opis_akcji.py` | `rdzen/opis_akcji.py` |
+| `opisy_uslug.py` | `wspolne/opisy_uslug.py` |
+| `orders.py` | `domeny/zlecenia/zlecenia.py` |
+| `orders_actions.py` | `domeny/zlecenia/akcje.py` |
+| `orders_supervision.py` | `domeny/zlecenia/nadzor.py` |
+| `pamiec_procesu.py` | `rdzen/pamiec_procesu.py` |
+| `pliki.py` | `rdzen/pliki.py` |
+| `pliki_serwerow.py` | `domeny/pliki/serwerow.py` |
+| `poczta.py` | `wspolne/email_smtp.py` |
+| `poczta_serwerow.py` | `domeny/poczta/serwerow.py` |
+| `podglady_uprawnien.py` | `domeny/pliki/podglady_uprawnien.py` |
+| `polaczenia.py` | `domeny/serwery/polaczenia.py` |
+| `porty_dockera.py` | `domeny/zarzadzanie/porty_dockera.py` |
+| `porzadek.py` | `zbieracze/porzadek.py` |
+| `powiadomienia_alarmow.py` | `domeny/alarmy/powiadomienia.py` |
+| `powiadomienia_push.py` | `domeny/wlasciciel/powiadomienia_push.py` |
+| `poza_sandbox.py` | `wspolne/poza_sandbox.py` |
+| `procesy.py` | `zbieracze/procesy.py` |
+| `procesy_lista.py` | `domeny/zarzadzanie/procesy_lista.py` |
+| `profil.py` | `domeny/wlasciciel/profil.py` |
+| `punkty_kopii.py` | `domeny/pliki/punkty_kopii.py` |
+| `releases.py` | `domeny/wydania/wydania.py` |
+| `releases_actions.py` | `domeny/wydania/akcje.py` |
+| `repozytorium_konfiguracji.py` | `domeny/repozytorium_konfiguracji/operacje.py` |
+| `sasiedzi.py` | `domeny/serwery/sasiedzi.py` |
+| `search_console.py` | `domeny/odwiedziny/search_console.py` |
+| `sesje.py` | `zbieracze/sesje.py` |
+| `siec.py` | `zbieracze/siec.py` |
+| `sieci_centrow_danych.py` | `domeny/odwiedziny/sieci_centrow_danych.py` |
+| `skladanie_interfejsu.py` | `interfejs/skladanie.py` |
+| `stalwart.py` | `domeny/poczta/stalwart.py` |
+| `stan.py` | `zbieracze/stan.py` |
+| `strona.py` | `interfejs/strona.py` |
+| `strony.py` | `domeny/strony/monitor.py` |
+| `strony_cele.py` | `domeny/strony/cele.py` |
+| `strony_historia.py` | `domeny/strony/historia.py` |
+| `strony_na_zadanie.py` | `domeny/strony/na_zadanie.py` |
+| `strony_sondy.py` | `domeny/strony/sondy.py` |
+| `synchronizacja.py` | `domeny/konfiguracja_code_cli/synchronizacja.py` |
+| `system.py` | `zbieracze/zasoby.py` |
+| `terminal.py` | `domeny/terminal/terminal.py` |
+| `tokeny_github.py` | `domeny/zarzadzanie/tokeny_github.py` |
+| `tokeny_kont.py` | `wspolne/tokeny_kont.py` |
+| `trend.py` | `zbieracze/trend.py` |
+| `uprawnienia.py` | `domeny/pliki/uprawnienia.py` |
+| `uprawnienia_uslugi.py` | `rdzen/uprawnienia_uslugi.py` |
+| `uslugi.py` | `zbieracze/uslugi.py` |
+| `uwierzytelnianie.py` | `domeny/wlasciciel/uwierzytelnianie.py` |
+| `wdrozenie_konfiguracji.py` | `domeny/repozytorium_konfiguracji/wdrozenie.py` |
+| `weryfikacja_robotow.py` | `domeny/odwiedziny/weryfikacja_robotow.py` |
+| `wiadomosci.py` | `wspolne/wiadomosci_email.py` |
+| `wireguard.py` | `wspolne/wireguard.py` |
+| `witryny_caddy.py` | `domeny/zarzadzanie/witryny_caddy.py` |
+| `wlasciwosci.py` | `domeny/pliki/wlasciwosci.py` |
+| `wstrzymanie_pakietow.py` | `domeny/aktualizacje/wstrzymanie_pakietow.py` |
+| `wyciszenia_alarmow.py` | `zbieracze/wyciszenia_alarmow.py` |
+| `wyniki_maszyn.py` | `domeny/zarzadzanie/wyniki_maszyn.py` |
+| `zadania.py` | `zbieracze/zadania.py` |
+| `zadania_szczegoly.py` | `domeny/zarzadzanie/zadania_szczegoly.py` |
+| `zakonczenie_grup.py` | `domeny/zarzadzanie/zakonczenie_grup.py` |
+| `zapora.py` | `domeny/zarzadzanie/zapora.py` |
+| `zarzadzanie_poczta.py` | `domeny/poczta/zarzadzanie.py` |
+| `zarzadzanie_uslugami.py` | `domeny/zarzadzanie/uslugi_akcje.py` |
+| `zdrowie_dyskow.py` | `zbieracze/zdrowie_dyskow.py` |
+| `zrodla_ruchu.py` | `domeny/odwiedziny/zrodla_ruchu.py` |
 
 ## Sprzątanie
 Nic nie jest czyszczone automatycznie; `__pycache__` nie powstaje (`PYTHONDONTWRITEBYTECODE=1`). Aliasy zgodności i wiersze „docelowo” w wykazie
-znikają razem z korzeniem pakietu, gdy kolejne fale przeniosą moduły do podpakietów, a etap 5 migracji usunie aliasy.
+znikają razem z korzeniem pakietu, gdy fala 2 rozbije moduły czekające na przeniesienie, a etap 5 migracji usunie aliasy. Nowy moduł w korzeniu
+pakietu jest błędem (`testy/architektura/test_aliasy.py`): nowa logika trafia do podpakietu według warstw.
