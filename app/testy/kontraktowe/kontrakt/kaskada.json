@@ -103,7 +103,7 @@
     "komponent:koszty",
     "komponent:config-accounts",
     "komponent:config-dostepy",
-    "komponent:config-orders",
+    "komponent:zlecenia",
     "komponent:config-hooks",
     "komponent:config-publikacja",
     "komponent:config-zasoby",

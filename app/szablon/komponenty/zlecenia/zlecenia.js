@@ -223,16 +223,16 @@ function plakietkaAgentaZlec(a) {
 function statystykiZlec(d) {
   const s = d.statystyki;
   const pozycje = [["Aktywne", s.aktywne], ["Wstrzymane", s.wstrzymane], ["Czeka na decyzję", s.czeka_na_decyzje], ["Agenci pracujący", s.agenci_pracujacy], ["Koszt dziś", kwotaZlecen(s.koszt_dzis_usd)]];
-  return h("div", { klasa: "config-orders-statystyki", klucz: "zlec|statystyki", etykieta: "Statystyki zleceń" }, pozycje.map(([nazwa, wartosc]) => h("div", { klasa: "config-orders-stat", klucz: "stat|" + nazwa }, h("span", null, nazwa), h("b", null, String(wartosc)))));
+  return h("div", { klasa: "zlecenia-statystyki", klucz: "zlec|statystyki", etykieta: "Statystyki zleceń" }, pozycje.map(([nazwa, wartosc]) => h("div", { klasa: "zlecenia-stat", klucz: "stat|" + nazwa }, h("span", null, nazwa), h("b", null, String(wartosc)))));
 }
 
 function kartyZlec(d) {
   const liczniki = { zlecenia: tablica(d.zlecenia).length, agenci: tablica(d.agenci).length, decyzje: tablica(d.sprawy).filter((s) => s.otwarta).length };
-  return h("nav", { klasa: "config-orders-rzad", "aria-label": "Karty centrum zleceń", klucz: "zlec|karty" },
+  return h("nav", { klasa: "zlecenia-rzad", "aria-label": "Karty centrum zleceń", klucz: "zlec|karty" },
     KARTY_ZLEC.map(([id, etykieta]) => h("button", { type: "button", klasa: ["przycisk", "przycisk-maly", stanZlecen.karta === id ? null : "przycisk-obrys"], klucz: "karta|" + id, "aria-current": stanZlecen.karta === id ? "page" : null,
       onclick: () => { stanZlecen.karta = id; odswiezWidok(); } }, etykieta + (liczniki[id] !== undefined ? " (" + liczniki[id] + ")" : ""))),
-    h("span", { klasa: "config-orders-wyl", klucz: "karta|stop" },
-      przyciskAkcji({ klucz: "config-orders|stop-wszystko", tekst: "Zatrzymaj wszystko", dostepna: zespolDziala(d) && d.statystyki.agenci_pracujacy > 0, maly: true, wariant: "przycisk-niebezpieczny",
+    h("span", { klasa: "zlecenia-wyl", klucz: "karta|stop" },
+      przyciskAkcji({ klucz: "zlecenia|stop-wszystko", tekst: "Zatrzymaj wszystko", dostepna: zespolDziala(d) && d.statystyki.agenci_pracujacy > 0, maly: true, wariant: "przycisk-niebezpieczny",
         powodBlokady: zespolDziala(d) ? "Żaden agent nie pracuje." : "Na tym serwerze nie działa zespół agentów w tle.", opis: "Wyłącznik awaryjny: zatrzymuje wszystkich pracujących agentów (do 20 s). Częściowa praca zostaje w ich katalogach.", dziala: () => otworzOknoAkcji(kontekstStopWszystkoZlec()) })));
 }
 
@@ -243,10 +243,10 @@ function tabelaZlecen(d) {
   if (!lista.length) return h("p", { klasa: "przyciszone", klucz: "zlec|brak" }, "Brak zleceń ani agentów w tle na tym serwerze.");
   return h("table", { klasa: "tabela", klucz: "zlec|tabela", "aria-label": "Zlecenia zespołów; zaznacz wiersz, by zobaczyć szczegóły" },
     h("thead", null, h("tr", null, ["Zlecenie", "Stan", "Agenci", "Postęp", "Koszt / budżet"].map((n, i) => h("th", { scope: "col", klucz: "zlec|th|" + i, klasa: i === 4 ? "tabela-liczba" : null }, n)))),
-    h("tbody", null, lista.map((z) => h("tr", { klasa: "config-orders-wiersz", klucz: "zlec|" + z.id, "aria-current": wybrany && wybrany.id === z.id ? "true" : null, tabindex: "0",
+    h("tbody", null, lista.map((z) => h("tr", { klasa: "zlecenia-wiersz", klucz: "zlec|" + z.id, "aria-current": wybrany && wybrany.id === z.id ? "true" : null, tabindex: "0",
       onclick: () => { stanZlecen.wybrane = z.id; stanZlecen.agent = null; odswiezSladZlec(z); odswiezWidok(); },
       onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stanZlecen.wybrane = z.id; stanZlecen.agent = null; odswiezSladZlec(z); odswiezWidok(); } } },
-    h("td", null, h("div", { klasa: "config-orders-nazwa" }, z.tytul), h("div", { klasa: "config-orders-male" }, (z.zrodlo === "work-orders" ? "eksport zespołu" : "agenci sesji") + " · " + z.konto + " · " + String(z.sesja).slice(0, 8))),
+    h("td", null, h("div", { klasa: "zlecenia-nazwa" }, z.tytul), h("div", { klasa: "zlecenia-male" }, (z.zrodlo === "work-orders" ? "eksport zespołu" : "agenci sesji") + " · " + z.konto + " · " + String(z.sesja).slice(0, 8))),
     h("td", null, plakietkaZespoluZlec(z)),
     h("td", null, z.pracujacych + " / " + tablica(z.agenci).length),
     h("td", null, z.budzet_usd ? miernik({ wartosc: z.koszt_usd / z.budzet_usd * 100, maks: 100, poziom: poziomBudzetuZlec(z.koszt_usd, z.budzet_usd), etykieta: "Zużycie budżetu zlecenia", progi: [80] }) : h("span", { klasa: "przyciszone" }, "bez budżetu")),
@@ -254,7 +254,7 @@ function tabelaZlecen(d) {
 }
 
 function wierszWarunkuZlec(nazwa, wartosc, maks, tekst, poziom) {
-  return h("li", { klucz: "warunek|" + nazwa }, h("span", null, nazwa), miernik({ wartosc: maks > 0 ? wartosc / maks * 100 : 0, maks: 100, poziom: poziom || "neutralne", etykieta: nazwa, progi: [80] }), h("span", { klasa: "config-orders-mono" }, tekst));
+  return h("li", { klucz: "warunek|" + nazwa }, h("span", null, nazwa), miernik({ wartosc: maks > 0 ? wartosc / maks * 100 : 0, maks: 100, poziom: poziom || "neutralne", etykieta: nazwa, progi: [80] }), h("span", { klasa: "zlecenia-mono" }, tekst));
 }
 
 function szczegolyZespoluZlec(z, d) {
@@ -268,29 +268,29 @@ function szczegolyZespoluZlec(z, d) {
     z.budzet_usd ? wierszWarunkuZlec("Budżet", z.koszt_usd, z.budzet_usd, kwotaZlecen(z.koszt_usd) + " / " + kwotaZlecen(z.budzet_usd), poziomBudzetuZlec(z.koszt_usd, z.budzet_usd)) : null,
     z.limit_minut && Number.isFinite(z.czas_s) ? wierszWarunkuZlec("Czas", z.czas_s / 60, z.limit_minut, Math.floor(z.czas_s / 60) + " / " + z.limit_minut + " min", "neutralne") : null,
     maxTur ? wierszWarunkuZlec("Tury", z.tury, maxTur, z.tury + " / " + maxTur, "neutralne") : null,
-    z.warunki && z.warunki.brak_postepu_tur ? h("li", { klucz: "warunek|brak-postepu" }, h("span", null, "Brak postępu"), h("span"), h("span", { klasa: "config-orders-mono" }, "po " + z.warunki.brak_postepu_tur + " turach")) : null,
+    z.warunki && z.warunki.brak_postepu_tur ? h("li", { klucz: "warunek|brak-postepu" }, h("span", null, "Brak postępu"), h("span"), h("span", { klasa: "zlecenia-mono" }, "po " + z.warunki.brak_postepu_tur + " turach")) : null,
   ].filter(Boolean);
-  return blok({ klucz: "config-orders-szczegoly", tytul: z.tytul, klasaTytulu: "k-tytul-karty", podtytul: "Zespół " + String(z.sesja).slice(0, 8) + " · " + z.konto + " · trwa " + trwanieZlec(z.czas_s) + (z.zlecajacy ? " · zlecił " + z.zlecajacy : ""), akcja: plakietkaZespoluZlec(z) },
-    h("div", { klasa: "config-orders-rzad", klucz: "szczegoly|przyciski" },
-      przyciskAkcji({ klucz: "config-orders|wstrzymaj", tekst: "Wstrzymaj", dostepna: dost && pracuje, wariant: "przycisk-obrys", powodBlokady: powod, opis: "Wstrzymuje agentów tego zlecenia (wymaga, by zespół agentów w tle obsługiwał wstrzymywanie).", dziala: () => otworzOknoAkcji(kontekstWstrzymaniaZlec(z)) }),
-      przyciskAkcji({ klucz: "config-orders|wznow", tekst: "Wznów", dostepna: dost && wstrzymane, wariant: "przycisk-obrys", powodBlokady: dost ? "Nikt w tym zleceniu nie jest wstrzymany." : powod, opis: "Wznawia wstrzymanych agentów tego zlecenia.", dziala: () => otworzOknoAkcji(kontekstWznowieniaZlec(z)) }),
-      przyciskAkcji({ klucz: "config-orders|przejmij", tekst: "Przejmij", dostepna: dost, wariant: "przycisk-obrys", powodBlokady: powod, opis: "Zatrzymuje agentów i pokazuje polecenie przejęcia sesji do wklejenia w terminalu.", dziala: () => otworzOknoAkcji(kontekstPrzejeciaZlec(z)) }),
-      przyciskAkcji({ klucz: "config-orders|zatrzymaj", tekst: "Zatrzymaj", dostepna: dost && pracuje, wariant: "przycisk-niebezpieczny", powodBlokady: powod, opis: "Zatrzymuje agentów tego zlecenia (do 20 s). Częściowa praca zostaje w katalogu roboczym.", dziala: () => otworzOknoAkcji(kontekstZatrzymaniaZlec(z)) })),
+  return blok({ klucz: "zlecenia-szczegoly", tytul: z.tytul, klasaTytulu: "k-tytul-karty", podtytul: "Zespół " + String(z.sesja).slice(0, 8) + " · " + z.konto + " · trwa " + trwanieZlec(z.czas_s) + (z.zlecajacy ? " · zlecił " + z.zlecajacy : ""), akcja: plakietkaZespoluZlec(z) },
+    h("div", { klasa: "zlecenia-rzad", klucz: "szczegoly|przyciski" },
+      przyciskAkcji({ klucz: "zlecenia|wstrzymaj", tekst: "Wstrzymaj", dostepna: dost && pracuje, wariant: "przycisk-obrys", powodBlokady: powod, opis: "Wstrzymuje agentów tego zlecenia (wymaga, by zespół agentów w tle obsługiwał wstrzymywanie).", dziala: () => otworzOknoAkcji(kontekstWstrzymaniaZlec(z)) }),
+      przyciskAkcji({ klucz: "zlecenia|wznow", tekst: "Wznów", dostepna: dost && wstrzymane, wariant: "przycisk-obrys", powodBlokady: dost ? "Nikt w tym zleceniu nie jest wstrzymany." : powod, opis: "Wznawia wstrzymanych agentów tego zlecenia.", dziala: () => otworzOknoAkcji(kontekstWznowieniaZlec(z)) }),
+      przyciskAkcji({ klucz: "zlecenia|przejmij", tekst: "Przejmij", dostepna: dost, wariant: "przycisk-obrys", powodBlokady: powod, opis: "Zatrzymuje agentów i pokazuje polecenie przejęcia sesji do wklejenia w terminalu.", dziala: () => otworzOknoAkcji(kontekstPrzejeciaZlec(z)) }),
+      przyciskAkcji({ klucz: "zlecenia|zatrzymaj", tekst: "Zatrzymaj", dostepna: dost && pracuje, wariant: "przycisk-niebezpieczny", powodBlokady: powod, opis: "Zatrzymuje agentów tego zlecenia (do 20 s). Częściowa praca zostaje w katalogu roboczym.", dziala: () => otworzOknoAkcji(kontekstZatrzymaniaZlec(z)) })),
     stanZlecen.polecenia ? komunikat("info", "Polecenie przejęcia (wklej w terminalu, strona go nie uruchamia): " + stanZlecen.polecenia.join("  ·  "), null) : null,
-    warunki.length ? [h("h3", { klasa: "k-etykieta", klucz: "szczegoly|warunki-tytul" }, "Warunki stopu"), h("ul", { klasa: "config-orders-warunki", klucz: "szczegoly|warunki" }, warunki)] : null);
+    warunki.length ? [h("h3", { klasa: "k-etykieta", klucz: "szczegoly|warunki-tytul" }, "Warunki stopu"), h("ul", { klasa: "zlecenia-warunki", klucz: "szczegoly|warunki" }, warunki)] : null);
 }
 
 function tabelaRoliZlec(z) {
   const role = tablica(z.role);
-  return blok({ klucz: "config-orders-role", tytul: "Role zespołu", klasaTytulu: "k-tytul-karty", podtytul: ilosc(role.length, "agent", "agentów", "agentów") + " z " + stanZlecen.dane.limit_agentow + " dozwolonych na sesję." },
+  return blok({ klucz: "zlecenia-role", tytul: "Role zespołu", klasaTytulu: "k-tytul-karty", podtytul: ilosc(role.length, "agent", "agentów", "agentów") + " z " + stanZlecen.dane.limit_agentow + " dozwolonych na sesję." },
     !role.length ? h("p", { klasa: "przyciszone" }, "Zespół nie ma jeszcze agentów.") : h("table", { klasa: "tabela", klucz: "role|tabela" },
       h("thead", null, h("tr", null, ["Rola", "Typ", "Model", "Stan", "Tury", "Koszt", "Ostatni krok", ""].map((n, i) => h("th", { scope: "col", klucz: "role|th|" + i, klasa: i === 4 || i === 5 ? "tabela-liczba" : null }, n)))),
       h("tbody", null, role.map((r, i) => {
         const a = r.agent ? agentPoIdZlec(r.agent) : null;
         return h("tr", { klucz: "role|" + (r.agent || i) },
-          h("td", { klasa: "config-orders-nazwa" }, r.rola || (a && a.typ) || "—"), h("td", null, r.typ || (a && a.typ) || "—"), h("td", { klasa: "config-orders-mono" }, a ? a.model.replace("claude-", "") : "—"),
+          h("td", { klasa: "zlecenia-nazwa" }, r.rola || (a && a.typ) || "—"), h("td", null, r.typ || (a && a.typ) || "—"), h("td", { klasa: "zlecenia-mono" }, a ? a.model.replace("claude-", "") : "—"),
           h("td", null, a ? plakietkaAgentaZlec(a) : (r.stan || "—")), h("td", { klasa: "tabela-liczba" }, a ? String(a.tur) : "—"), h("td", { klasa: "tabela-liczba" }, a ? kwotaZlecen(a.koszt_usd) : "—"),
-          h("td", { klasa: "config-orders-male" }, a ? (a.ostatni_krok || a.blad || "—") : "—"),
+          h("td", { klasa: "zlecenia-male" }, a ? (a.ostatni_krok || a.blad || "—") : "—"),
           h("td", null, a ? h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", opis: "Pokazuje przebieg tego agenta poniżej.", onclick: () => { stanZlecen.agent = a.id; odswiezSladZlec(z); odswiezWidok(); } }, "Przebieg") : null));
       }))));
 }
@@ -298,17 +298,17 @@ function tabelaRoliZlec(z) {
 function blokPrzebieguZlec() {
   const sl = stanZlecen.slad;
   const agent = sl.agent ? agentPoIdZlec(sl.agent) : null;
-  return blok({ klucz: "config-orders-przebieg", tytul: "Przebieg", klasaTytulu: "k-tytul-karty", podtytul: agent ? "Agent " + agent.nr + " · " + agent.typ + " · ostatnie " + sl.zdarzenia.length + " zdarzeń, sekrety zredagowane." : "Wybierz zlecenie z agentem." },
+  return blok({ klucz: "zlecenia-przebieg", tytul: "Przebieg", klasaTytulu: "k-tytul-karty", podtytul: agent ? "Agent " + agent.nr + " · " + agent.typ + " · ostatnie " + sl.zdarzenia.length + " zdarzeń, sekrety zredagowane." : "Wybierz zlecenie z agentem." },
     sl.blad ? komunikat("uwaga", sl.blad, null) : null,
-    sl.zdarzenia.length ? h("pre", { klasa: "config-orders-przebieg", tabindex: "0", "aria-label": "Ostatnie zdarzenia agenta", klucz: "przebieg|pre" }, sl.zdarzenia.map((z) => z.rodzaj.padEnd(10) + " " + z.tekst).join("\n"))
+    sl.zdarzenia.length ? h("pre", { klasa: "zlecenia-przebieg", tabindex: "0", "aria-label": "Ostatnie zdarzenia agenta", klucz: "przebieg|pre" }, sl.zdarzenia.map((z) => z.rodzaj.padEnd(10) + " " + z.tekst).join("\n"))
       : h("p", { klasa: "przyciszone", klucz: "przebieg|brak" }, agent ? "Agent nie zapisał jeszcze zdarzeń." : "Brak wybranego agenta."));
 }
 
 function trescZlecen(d) {
   const z = zespolWybranyZlec();
   return [
-    h("div", { klasa: "config-orders-uklad", klucz: "zlec|uklad" },
-      blok({ klucz: "config-orders-lista", tytul: "Zlecenia", klasaTytulu: "k-tytul-karty", podtytul: "Odświeżane co 5 s · stan agentów i zespołu z plików usługi", akcja: plakietka("info", "na żywo", null) }, tabelaZlecen(d), kolejkaZlec(d)),
+    h("div", { klasa: "zlecenia-uklad", klucz: "zlec|uklad" },
+      blok({ klucz: "zlecenia-lista", tytul: "Zlecenia", klasaTytulu: "k-tytul-karty", podtytul: "Odświeżane co 5 s · stan agentów i zespołu z plików usługi", akcja: plakietka("info", "na żywo", null) }, tabelaZlecen(d), kolejkaZlec(d)),
       z ? szczegolyZespoluZlec(z, d) : null),
     z ? tabelaRoliZlec(z) : null,
     z ? blokPrzebieguZlec() : null,
@@ -318,7 +318,7 @@ function trescZlecen(d) {
 function kolejkaZlec(d) {
   const kolejka = tablica(d.kolejka);
   if (!kolejka.length) return null;
-  return h("div", { klucz: "zlec|kolejka" }, h("h3", { klasa: "k-etykieta" }, "W kolejce zleceń"), h("ul", { klasa: "config-orders-warunki" }, kolejka.map((k) => h("li", { klucz: "kolejka|" + k.id }, h("span", null, k.cel), plakietka("info", "Czeka na zespół agentów", null)))));
+  return h("div", { klucz: "zlec|kolejka" }, h("h3", { klasa: "k-etykieta" }, "W kolejce zleceń"), h("ul", { klasa: "zlecenia-warunki" }, kolejka.map((k) => h("li", { klucz: "kolejka|" + k.id }, h("span", null, k.cel), plakietka("info", "Czeka na zespół agentów", null)))));
 }
 
 /* ---------- widok: agenci ---------- */
@@ -326,11 +326,11 @@ function trescAgentow(d) {
   const agenci = tablica(d.agenci);
   const wybrany = stanZlecen.agent ? agentPoIdZlec(stanZlecen.agent) : null;
   return [
-    blok({ klucz: "config-orders-agenci", tytul: "Agenci", klasaTytulu: "k-tytul-karty", podtytul: "stan agentów · 3 konta · " + ilosc(agenci.length, "agent", "agentów", "agentów") },
+    blok({ klucz: "zlecenia-agenci", tytul: "Agenci", klasaTytulu: "k-tytul-karty", podtytul: "stan agentów · 3 konta · " + ilosc(agenci.length, "agent", "agentów", "agentów") },
       !agenci.length ? h("p", { klasa: "przyciszone" }, "Brak agentów w tle.") : h("table", { klasa: "tabela", klucz: "agenci|tabela" },
         h("thead", null, h("tr", null, ["Nr", "Typ", "Sesja", "Konto", "Konto modelu", "Stan", "Koszt", ""].map((n, i) => h("th", { scope: "col", klucz: "agenci|th|" + i, klasa: i === 6 ? "tabela-liczba" : null }, n)))),
         h("tbody", null, agenci.slice(0, 80).map((a) => h("tr", { klucz: "agent|" + a.id, "aria-current": wybrany && wybrany.id === a.id ? "true" : null },
-          h("td", null, "#" + a.nr), h("td", null, a.typ), h("td", { klasa: "config-orders-mono" }, String(a.sesja).slice(0, 8)), h("td", null, a.konto), h("td", null, a.konto_modelu || "—"),
+          h("td", null, "#" + a.nr), h("td", null, a.typ), h("td", { klasa: "zlecenia-mono" }, String(a.sesja).slice(0, 8)), h("td", null, a.konto), h("td", null, a.konto_modelu || "—"),
           h("td", null, plakietkaAgentaZlec(a)), h("td", { klasa: "tabela-liczba" }, kwotaZlecen(a.koszt_usd)),
           h("td", null, h("button", { type: "button", klasa: "przycisk przycisk-maly przycisk-obrys", opis: "Wybiera agenta do wiadomości i podglądu przebiegu.", onclick: () => { stanZlecen.agent = a.id; pobierzSladZlec(a.id); odswiezWidok(); } }, "Wybierz"))))))),
     wybrany ? formularzWiadomosciZlec(wybrany, d) : null,
@@ -340,12 +340,12 @@ function trescAgentow(d) {
 
 function formularzWiadomosciZlec(agent, d) {
   const tekst = stanZlecen.tekst.trim();
-  return blok({ klucz: "config-orders-wiadomosc", tytul: "Wiadomość do agenta " + agent.nr + " (" + agent.typ + ")", klasaTytulu: "k-tytul-karty", podtytul: agent.opis || null, akcja: plakietkaAgentaZlec(agent) },
-    h("label", { klasa: "k-etykieta", "for": "config-orders-tekst", klucz: "wiadomosc|etykieta" }, "Treść wiadomości"),
-    h("textarea", { id: "config-orders-tekst", klasa: "config-orders-pole-tekstu", rows: "4", maxlength: "4000", klucz: "wiadomosc|tekst", wartosc: stanZlecen.tekst, oninput: (e) => { stanZlecen.tekst = e.target.value; odswiezWidok(); } }),
-    h("div", { klasa: "config-orders-rzad", klucz: "wiadomosc|przyciski" },
-      przyciskAkcji({ klucz: "config-orders|wyslij", tekst: "Wyślij", dostepna: zespolDziala(d) && !!tekst, maly: false, wariant: "przycisk", powodBlokady: zespolDziala(d) ? "Wpisz treść wiadomości." : "Na tym serwerze nie działa zespół agentów w tle.", opis: "Wysyła wiadomość do agenta po potwierdzeniu; zakończony agent zostanie wznowiony.", dziala: () => otworzOknoAkcji(kontekstWiadomosciZlec(agent, tekst)) }),
-      przyciskAkcji({ klucz: "config-orders|zatrzymaj-agenta", tekst: "Zatrzymaj agenta", dostepna: zespolDziala(d) && (agent.stan === "pracuje" || agent.stan === "uruchamianie"), maly: false, wariant: "przycisk-niebezpieczny", powodBlokady: "Ten agent nie pracuje.", opis: "Zatrzymuje tego agenta (do 20 s).",
+  return blok({ klucz: "zlecenia-wiadomosc", tytul: "Wiadomość do agenta " + agent.nr + " (" + agent.typ + ")", klasaTytulu: "k-tytul-karty", podtytul: agent.opis || null, akcja: plakietkaAgentaZlec(agent) },
+    h("label", { klasa: "k-etykieta", "for": "zlecenia-tekst", klucz: "wiadomosc|etykieta" }, "Treść wiadomości"),
+    h("textarea", { id: "zlecenia-tekst", klasa: "zlecenia-pole-tekstu", rows: "4", maxlength: "4000", klucz: "wiadomosc|tekst", wartosc: stanZlecen.tekst, oninput: (e) => { stanZlecen.tekst = e.target.value; odswiezWidok(); } }),
+    h("div", { klasa: "zlecenia-rzad", klucz: "wiadomosc|przyciski" },
+      przyciskAkcji({ klucz: "zlecenia|wyslij", tekst: "Wyślij", dostepna: zespolDziala(d) && !!tekst, maly: false, wariant: "przycisk", powodBlokady: zespolDziala(d) ? "Wpisz treść wiadomości." : "Na tym serwerze nie działa zespół agentów w tle.", opis: "Wysyła wiadomość do agenta po potwierdzeniu; zakończony agent zostanie wznowiony.", dziala: () => otworzOknoAkcji(kontekstWiadomosciZlec(agent, tekst)) }),
+      przyciskAkcji({ klucz: "zlecenia|zatrzymaj-agenta", tekst: "Zatrzymaj agenta", dostepna: zespolDziala(d) && (agent.stan === "pracuje" || agent.stan === "uruchamianie"), maly: false, wariant: "przycisk-niebezpieczny", powodBlokady: "Ten agent nie pracuje.", opis: "Zatrzymuje tego agenta (do 20 s).",
         dziala: () => otworzOknoAkcji(kontekstZlec("stop-order", { agent: agent.id }, { tytul: "Zatrzymać agenta " + agent.nr + "?", przycisk: "Zatrzymaj", tytulSukcesu: "Agent zatrzymany", tytulBledu: "Nie zatrzymano agenta",
           fakty: [["Agent", agent.nr + " · " + agent.typ], ["Koszt dotychczas", kwotaZlecen(agent.koszt_usd)]], coSieStanie: ["Agent dostaje sygnał zatrzymania (do 20 s). Częściowa praca zostaje w jego katalogu roboczym."],
           ryzyko: { poziom: "srednie", powod: "przerwana praca może być niepełna." }, cofniecie: "Zatrzymanego agenta wznawia wiadomość." })) })));
@@ -355,12 +355,12 @@ function formularzWiadomosciZlec(agent, d) {
 function trescDecyzji(d) {
   const sprawy = tablica(d.sprawy);
   const otwarte = sprawy.filter((s) => s.otwarta).length;
-  return blok({ klucz: "config-orders-decyzje", tytul: "Do rozstrzygnięcia", klasaTytulu: "k-tytul-karty", podtytul: "Sprawy z polecenia /nadzor-decyzje. Strona je pokazuje i powiadamia; rozstrzygnięcie wpisuje Danaco Official w oknie sesji.", akcja: plakietka(otwarte ? "uwaga" : "ok", otwarte ? ilosc(otwarte, "oczekuje", "oczekują", "oczekuje") : "Nic nie czeka", null) },
-    !sprawy.length ? h("p", { klasa: "przyciszone" }, "Brak spraw do rozstrzygnięcia.") : h("div", { klasa: "config-orders-decyzje", klucz: "decyzje|lista" }, sprawy.map((s) => h("div", { klasa: "config-orders-decyzja", klucz: "sprawa|" + s.plik + "|" + s.id },
+  return blok({ klucz: "zlecenia-decyzje", tytul: "Do rozstrzygnięcia", klasaTytulu: "k-tytul-karty", podtytul: "Sprawy z polecenia /nadzor-decyzje. Strona je pokazuje i powiadamia; rozstrzygnięcie wpisuje Danaco Official w oknie sesji.", akcja: plakietka(otwarte ? "uwaga" : "ok", otwarte ? ilosc(otwarte, "oczekuje", "oczekują", "oczekuje") : "Nic nie czeka", null) },
+    !sprawy.length ? h("p", { klasa: "przyciszone" }, "Brak spraw do rozstrzygnięcia.") : h("div", { klasa: "zlecenia-decyzje", klucz: "decyzje|lista" }, sprawy.map((s) => h("div", { klasa: "zlecenia-decyzja", klucz: "sprawa|" + s.plik + "|" + s.id },
       h("div", null, h("b", null, s.tytul), " ", plakietka(s.otwarta ? "uwaga" : "neutralna", s.otwarta ? "Czeka" : s.stan, null)),
       s.tresc ? h("div", null, s.tresc) : null,
-      h("div", { klasa: "config-orders-male" }, [s.sesja ? "sesja " + String(s.sesja).slice(0, 8) : null, s.agent, s.rodzaj, s.utworzono ? String(s.utworzono) : null].filter(Boolean).join(" · ")),
-      h("div", { klasa: "config-orders-rzad" }, h("button", { type: "button", klasa: "przycisk przycisk-maly", opis: "Pokazuje, gdzie i jak rozstrzygnąć tę sprawę (w oknie sesji).", onclick: () => { stanZlecen.pokazSprawe = stanZlecen.pokazSprawe === s.plik + "|" + s.id ? null : s.plik + "|" + s.id; odswiezWidok(); } }, "Pokaż w sesji")),
+      h("div", { klasa: "zlecenia-male" }, [s.sesja ? "sesja " + String(s.sesja).slice(0, 8) : null, s.agent, s.rodzaj, s.utworzono ? String(s.utworzono) : null].filter(Boolean).join(" · ")),
+      h("div", { klasa: "zlecenia-rzad" }, h("button", { type: "button", klasa: "przycisk przycisk-maly", opis: "Pokazuje, gdzie i jak rozstrzygnąć tę sprawę (w oknie sesji).", onclick: () => { stanZlecen.pokazSprawe = stanZlecen.pokazSprawe === s.plik + "|" + s.id ? null : s.plik + "|" + s.id; odswiezWidok(); } }, "Pokaż w sesji")),
       stanZlecen.pokazSprawe === s.plik + "|" + s.id ? komunikat("info", "W oknie sesji" + (s.sesja ? " " + String(s.sesja).slice(0, 8) : "") + " wpisz /nadzor-decyzje, a potem /nadzor-akceptuj albo /nadzor-odrzuc. Odpowiedź ze strony nie jest jeszcze możliwa.", null) : null))));
 }
 
@@ -376,22 +376,22 @@ function liczbaZlec(id, pole, min, max) {
 function trescNowegoZlec(d) {
   const f = stanZlecen.formularz;
   const gotowe = f.cel.trim().length >= 3 && f.role.length > 0 && Number(f.budzet) > 0;
-  return blok({ klucz: "config-orders-nowe", tytul: "Nowe zlecenie", klasaTytulu: "k-tytul-karty", podtytul: "Strona zapisuje zlecenie w kolejce zleceń; podagenta uruchamia zespół agentów w sesji zlecającej, a budżet i tury pilnuje sam." },
-    h("form", { klasa: "config-orders-formularz", klucz: "nowe|formularz", onsubmit: (e) => e.preventDefault() },
-      poleZlecenia("Cel", "config-orders-cel", h("textarea", { id: "config-orders-cel", rows: "3", maxlength: "2000", klucz: "nowe|cel", wartosc: f.cel, oninput: (e) => { f.cel = e.target.value; odswiezWidok(); } }), "Pełny zakres, zakazy i oczekiwany wynik (agent nie widzi rozmowy)."),
-      h("div", { klasa: "config-orders-siatka", klucz: "nowe|siatka" },
-        poleZlecenia("Budżet (USD)", "config-orders-budzet", liczbaZlec("config-orders-budzet", "budzet", 0.1, 500)),
-        poleZlecenia("Czas (min)", "config-orders-minuty", liczbaZlec("config-orders-minuty", "minuty", 5, 1440)),
-        poleZlecenia("Tury (łącznie)", "config-orders-tury", liczbaZlec("config-orders-tury", "tury", 1, 1000), "Puste = domyślne."),
-        poleZlecenia("Brak postępu (tury)", "config-orders-brak-postepu", liczbaZlec("config-orders-brak-postepu", "brakPostepu", 1, 50)),
-        poleZlecenia("Wysiłek", "config-orders-wysilek", h("select", { id: "config-orders-wysilek", klucz: "nowe|wysilek", onchange: (e) => { f.wysilek = e.target.value; } }, WYSILKI_ZLEC.map(([w, etykieta]) => h("option", { value: w, selected: f.wysilek === w ? true : null }, etykieta))))),
+  return blok({ klucz: "zlecenia-nowe", tytul: "Nowe zlecenie", klasaTytulu: "k-tytul-karty", podtytul: "Strona zapisuje zlecenie w kolejce zleceń; podagenta uruchamia zespół agentów w sesji zlecającej, a budżet i tury pilnuje sam." },
+    h("form", { klasa: "zlecenia-formularz", klucz: "nowe|formularz", onsubmit: (e) => e.preventDefault() },
+      poleZlecenia("Cel", "zlecenia-cel", h("textarea", { id: "zlecenia-cel", rows: "3", maxlength: "2000", klucz: "nowe|cel", wartosc: f.cel, oninput: (e) => { f.cel = e.target.value; odswiezWidok(); } }), "Pełny zakres, zakazy i oczekiwany wynik (agent nie widzi rozmowy)."),
+      h("div", { klasa: "zlecenia-siatka", klucz: "nowe|siatka" },
+        poleZlecenia("Budżet (USD)", "zlecenia-budzet", liczbaZlec("zlecenia-budzet", "budzet", 0.1, 500)),
+        poleZlecenia("Czas (min)", "zlecenia-minuty", liczbaZlec("zlecenia-minuty", "minuty", 5, 1440)),
+        poleZlecenia("Tury (łącznie)", "zlecenia-tury", liczbaZlec("zlecenia-tury", "tury", 1, 1000), "Puste = domyślne."),
+        poleZlecenia("Brak postępu (tury)", "zlecenia-brak-postepu", liczbaZlec("zlecenia-brak-postepu", "brakPostepu", 1, 50)),
+        poleZlecenia("Wysiłek", "zlecenia-wysilek", h("select", { id: "zlecenia-wysilek", klucz: "nowe|wysilek", onchange: (e) => { f.wysilek = e.target.value; } }, WYSILKI_ZLEC.map(([w, etykieta]) => h("option", { value: w, selected: f.wysilek === w ? true : null }, etykieta))))),
       h("fieldset", { klasa: "pole-wyboru", klucz: "nowe|role" }, h("legend", null, "Role (do " + d.limit_agentow + ")"),
-        TYPY_ZLEC.map(([id, etykieta]) => h("label", { klasa: "config-orders-wybor", klucz: "rola|" + id }, h("input", { type: "checkbox", checked: f.role.includes(id) ? true : null, onchange: (e) => { f.role = e.target.checked ? f.role.concat(id) : f.role.filter((r) => r !== id); odswiezWidok(); } }), etykieta))),
-      poleZlecenia("Zakres zapisu (jedna bezwzględna ścieżka w wierszu)", "config-orders-zakres", h("textarea", { id: "config-orders-zakres", rows: "3", klucz: "nowe|zakres", wartosc: f.zakres, oninput: (e) => { f.zakres = e.target.value; odswiezWidok(); } }), "Rozłączne zakresy zapisu agentów; puste = bez zakresu."),
-      h("label", { klasa: "config-orders-wybor", klucz: "nowe|osobna-kopia" }, h("input", { type: "checkbox", checked: f.osobnaKopia ? true : null, onchange: (e) => { f.osobnaKopia = e.target.checked; } }), "Praca w osobnej kopii roboczej repozytorium"),
-      h("div", { klasa: "config-orders-rzad", klucz: "nowe|przyciski" },
-        przyciskAkcji({ klucz: "config-orders|zapisz", tekst: "Zapisz zlecenie", dostepna: gotowe, maly: false, wariant: "przycisk", powodBlokady: "Wpisz cel (co najmniej 3 znaki), wybierz rolę i podaj budżet.", opis: "Zapisuje zlecenie w kolejce zleceń po potwierdzeniu.", dziala: () => otworzOknoAkcji(kontekstNowegoZlecenia(celNowegoZlecenia())) }),
-        przyciskAkcji({ klucz: "config-orders|wyczysc", tekst: "Wyczyść", dostepna: true, maly: false, wariant: "przycisk-obrys", opis: "Przywraca wartości domyślne formularza.", dziala: () => { stanZlecen.formularz = Object.assign({}, PUSTY_FORMULARZ_ZLECENIA); odswiezWidok(); } }))));
+        TYPY_ZLEC.map(([id, etykieta]) => h("label", { klasa: "zlecenia-wybor", klucz: "rola|" + id }, h("input", { type: "checkbox", checked: f.role.includes(id) ? true : null, onchange: (e) => { f.role = e.target.checked ? f.role.concat(id) : f.role.filter((r) => r !== id); odswiezWidok(); } }), etykieta))),
+      poleZlecenia("Zakres zapisu (jedna bezwzględna ścieżka w wierszu)", "zlecenia-zakres", h("textarea", { id: "zlecenia-zakres", rows: "3", klucz: "nowe|zakres", wartosc: f.zakres, oninput: (e) => { f.zakres = e.target.value; odswiezWidok(); } }), "Rozłączne zakresy zapisu agentów; puste = bez zakresu."),
+      h("label", { klasa: "zlecenia-wybor", klucz: "nowe|osobna-kopia" }, h("input", { type: "checkbox", checked: f.osobnaKopia ? true : null, onchange: (e) => { f.osobnaKopia = e.target.checked; } }), "Praca w osobnej kopii roboczej repozytorium"),
+      h("div", { klasa: "zlecenia-rzad", klucz: "nowe|przyciski" },
+        przyciskAkcji({ klucz: "zlecenia|zapisz", tekst: "Zapisz zlecenie", dostepna: gotowe, maly: false, wariant: "przycisk", powodBlokady: "Wpisz cel (co najmniej 3 znaki), wybierz rolę i podaj budżet.", opis: "Zapisuje zlecenie w kolejce zleceń po potwierdzeniu.", dziala: () => otworzOknoAkcji(kontekstNowegoZlecenia(celNowegoZlecenia())) }),
+        przyciskAkcji({ klucz: "zlecenia|wyczysc", tekst: "Wyczyść", dostepna: true, maly: false, wariant: "przycisk-obrys", opis: "Przywraca wartości domyślne formularza.", dziala: () => { stanZlecen.formularz = Object.assign({}, PUSTY_FORMULARZ_ZLECENIA); odswiezWidok(); } }))));
 }
 
 /* ---------- widok ---------- */
@@ -412,7 +412,7 @@ export function widokZlecen() {
       stanZlecen.blad ? komunikat("uwaga", stanZlecen.blad + " Pokazuję dane sprzed chwili.", null) : null,
       !zespolDziala(d) ? komunikat("info", "Na tym serwerze nie działa zespół agentów w tle: widok jest tylko do odczytu.", null) : null,
       statystykiZlec(d), kartyZlec(d),
-      h("div", { klasa: "config-orders-tresc", klucz: "zlec|tresc|" + stanZlecen.karta }, stanZlecen.karta === "agenci" ? trescAgentow(d) : (stanZlecen.karta === "decyzje" ? trescDecyzji(d) : (stanZlecen.karta === "nowe" ? trescNowegoZlec(d) : trescZlecen(d)))),
+      h("div", { klasa: "zlecenia-tresc", klucz: "zlec|tresc|" + stanZlecen.karta }, stanZlecen.karta === "agenci" ? trescAgentow(d) : (stanZlecen.karta === "decyzje" ? trescDecyzji(d) : (stanZlecen.karta === "nowe" ? trescNowegoZlec(d) : trescZlecen(d)))),
     ],
   });
 }

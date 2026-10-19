@@ -104,7 +104,7 @@
     "komponent:koszty",
     "komponent:config-accounts",
     "komponent:config-dostepy",
-    "komponent:config-orders",
+    "komponent:zlecenia",
     "komponent:config-hooks",
     "komponent:config-publikacja",
     "komponent:config-zasoby",
@@ -227,7 +227,7 @@
     "narzedzia": [
       "config-releases",
       "koszty",
-      "config-orders",
+      "zlecenia",
       "config-accounts",
       "config-dostepy",
       "odwiedziny"
@@ -403,7 +403,7 @@
     "config-accounts": "narzedzia",
     "koszty": "narzedzia",
     "config-dostepy": "narzedzia",
-    "config-orders": "narzedzia",
+    "zlecenia": "narzedzia",
     "config-releases": "narzedzia"
   }
 }
