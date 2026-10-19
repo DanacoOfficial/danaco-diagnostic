@@ -4,4 +4,8 @@
   .powiadomienie.powiadomienie-ok { border-left-color: var(--ok-wyp); }
   .powiadomienie.powiadomienie-blad { border-left-color: var(--krytyczne-wyp); }
   .powiadomienie svg { margin-top: 4px; }
+  @media (max-width: 599px) {
+    /* Komunikaty programu zajmują tu całą szerokość, więc powiadomienia stoją nad nimi (wysokość komunikatów ustawia `powiadomienie.js`). */
+    .powiadomienie-kontener { bottom: calc(16px + var(--komunikaty-wysokosc, 0px)); }
+  }
 }
