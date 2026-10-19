@@ -1,13 +1,14 @@
 """Szerokie przechwytywanie błędów (projekt architektury, rozdz. B.5): `except Exception`, `except BaseException` i goły `except:` wolno
 stosować tylko na granicach (pętla wątku, `bezpiecznie()`, HTTP, polecenia), z komentarzem `# noqa: BLE001 — powód`. Dziś jest ich
-tyle, ile poniżej; liczba ma tylko maleć (zapadka). Docelowo kilkanaście, wszystkie na granicach."""
+tyle, ile poniżej (62 po fali 1, w tym 12 w `serwer.py`, `usluga.py` i `akcje.py`, które fala 2 rozbija); liczba ma tylko maleć (zapadka).
+Docelowo kilkanaście, wszystkie na granicach; lista miejsc zamiast liczby wejdzie w fali 3, gdy te obsługi przestaną się przenosić między plikami."""
 
 import ast
 import unittest
 from pathlib import Path
 
 KORZEN_PAKIETU = Path(__file__).resolve().parents[2] / "danaco_diagnostic"
-LIMIT_SZEROKICH_WYJATKOW = 65
+LIMIT_SZEROKICH_WYJATKOW = 62
 SZEROKIE = {"Exception", "BaseException"}
 
 
