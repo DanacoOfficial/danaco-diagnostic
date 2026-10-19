@@ -5,8 +5,10 @@ Sprawdzane połączenia: SSH do każdego sąsiada (świeże połączenie, bez gn
 GitHub przez HTTPS, Caddy oraz — na serwerze z rdzeniem — Danaco Too: API, WebSocket lokalny i publiczny (`/ws` odpowiada
 wyzwaniem `auth.challenge`; test nie loguje się jako urządzenie i nie wysyła niczego poza zamknięciem połączenia).
 
-Każde połączenie ma co najwyżej jedną naprawę z listy `NAPRAWY`; wykonuje ją moduł `akcje` (akcja `napraw-polaczenia`), który ma dostęp
-do tunelu, wzorca dostępu i sąsiadów. Test nie zmienia niczego w systemie i nie zostawia wpisu w dzienniku napraw.
+Każde połączenie ma co najwyżej jedną naprawę z listy `NAPRAWY`. Moduł jest też modułem akcji w protokole `ModulAkcji` (`akcje/rejestr.py`, sekcja „Akcje” na końcu):
+`testuj-polaczenia` to odczyt bez okna potwierdzenia, a `napraw-polaczenia` testuje, naprawia z listy i testuje ponownie. Tunel, wzorzec dostępu, sąsiadów, sondy
+i restart usługi wstrzykuje `Akcje` przez `k.wspolpracownicy` (B.1 reguła 2: domena nie importuje warstwy wyżej ani innych domen). Test nie zmienia niczego
+w systemie i nie zostawia wpisu w dzienniku napraw.
 Wyniki nie zawierają sekretów: tylko nazwy, adresy, kody odpowiedzi i czasy.
 """
 
@@ -19,6 +21,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import socket
 import ssl
 import subprocess
@@ -28,13 +31,18 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from .dostep_tunel import NAZWA_KOMPUTERA, PORT_SSH_KOMPUTERA, Tunel
-from ...kontekst import SRODOWISKO_POLECEN, polecenie_systemowe
-from .sasiedzi import ssh_jako
+from ...rdzen.kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst, iso, liczba_z_nazwa, polecenie_systemowe
+from ...rdzen.opis_akcji import OpisAkcji
+from ...uwierzytelnianie import BladAkcji
 from ...ustawienia import Ustawienia
+from .dostep_tunel import NAZWA_KOMPUTERA, PORT_SSH_KOMPUTERA, Tunel
+from .sasiedzi import ssh_jako
 
 AKCJA_TESTU = "testuj-polaczenia"
 AKCJA_NAPRAWY = "napraw-polaczenia"
+AKCJE = (AKCJA_TESTU, AKCJA_NAPRAWY)
+ODCZYTU = (AKCJA_TESTU,)
+POJEDYNCZO = (AKCJA_NAPRAWY,)
 LIMIT_SSH_S = 15.0
 LIMIT_HTTP_S = 5.0
 LIMIT_TCP_S = 3.0
@@ -401,3 +409,130 @@ def opis_wyniku(w: dict[str, Any]) -> str:
     stan = "działa" if w["stan"] == "ok" else "nie działa"
     czas = f", {round(w['czas_ms'])} ms" if isinstance(w.get("czas_ms"), int | float) else ""
     return f"{w['nazwa']}: {stan} ({w['wynik']}{czas})"
+
+
+# --- Akcje: moduł w protokole `ModulAkcji` (`akcje/rejestr.py`) -----------------------------------------------------------------------------------------
+
+
+def waliduj_cel(akcja: str, cel: Any) -> dict[str, Any]:
+    """Cel pusty (wszystkie połączenia) albo `{"polaczenie": <identyfikator>}` (jedno); obie akcje przyjmują ten sam kształt."""
+    if cel in ({}, None):
+        return {}
+    if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(WZOR_ID_POLACZENIA, cel["polaczenie"]):
+        raise BladAkcji("zle-zadanie", "Połączenie trzeba wskazać identyfikatorem (polaczenie) albo nie podawać go wcale (wszystkie).")
+    return {"polaczenie": cel["polaczenie"]}
+
+
+def odpowiedz_testu(ustawienia: Ustawienia, sondy: Sondy, tylko: str | None = None) -> dict[str, Any]:
+    """Odpowiedź testu połączeń tego serwera (wszystkich albo jednego): wyniki, podsumowanie i chwila sprawdzenia."""
+    wyniki = testuj(ustawienia, sondy, tylko)
+    return {"serwer": ustawienia.serwer, "sprawdzono": iso(time.time()), "polaczenia": wyniki, "podsumowanie": podsumowanie(wyniki)}
+
+
+def _plan_naprawy(ustawienia: Ustawienia, sondy: Sondy, cel: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """(wszystkie wyniki, do naprawy, bez automatycznej naprawy) z testu wykonanego teraz."""
+    wyniki = testuj(ustawienia, sondy, cel.get("polaczenie"))
+    if cel.get("polaczenie") and not wyniki:
+        raise BladAkcji("cel-zmienil-sie", f"Na serwerze {ustawienia.serwer} nie ma połączenia {cel['polaczenie']}. Odśwież listę połączeń.")
+    zle = [w for w in wyniki if w["stan"] != "ok"]
+    return wyniki, [w for w in zle if w["naprawa"]], [w for w in zle if not w["naprawa"]]
+
+
+def _przygotuj_naprawe(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> OpisAkcji:
+    _, do_naprawy, bez_naprawy = _plan_naprawy(ustawienia, k.wspolpracownicy.sondy_polaczen(), cel)
+    if not do_naprawy:
+        if bez_naprawy:
+            rady = " ".join(f"{w['nazwa']}: {w['rada'] or w['wynik']}" for w in bez_naprawy)
+            raise BladAkcji("cel-niedozwolony", f"Niedziałające połączenia nie mają automatycznej naprawy. {rady}")
+        raise BladAkcji("cel-niedozwolony", "Wszystkie sprawdzone połączenia działają — nie ma czego naprawiać.")
+    naprawy = list(dict.fromkeys(w["naprawa"]["id"] for w in do_naprawy))
+    ryzyka = [NAPRAWY[n][1] for n in naprawy]
+    ryzyko = "srednie" if "srednie" in ryzyka else "niskie"
+    ostrzezenia = [NAPRAWY[n][0] for n in naprawy]
+    ostrzezenia.append("Po każdej naprawie połączenie jest sprawdzane ponownie; wynik i dziennik kroków pokażą się po wykonaniu.")
+    if bez_naprawy:
+        ostrzezenia.append("Bez automatycznej naprawy (zostają do decyzji): " + ", ".join(w["nazwa"] for w in bez_naprawy) + ".")
+    szczegoly = [(w["nazwa"], f"{w['wynik']} → {w['naprawa']['opis']}") for w in do_naprawy]
+    liczba = liczba_z_nazwa(len(do_naprawy), "połączenie", "połączenia", "połączeń")
+    return OpisAkcji(
+        f"Naprawić {liczba} na serwerze {ustawienia.serwer}?", ostrzezenia, ryzyko,
+        "restart tunelu albo usługi przerywa na kilka sekund jej połączenia." if ryzyko == "srednie" else "naprawy nie przerywają pracy usług.",
+        "", " ".join(dict.fromkeys(NAPRAWY[n][2] for n in naprawy)), szczegoly,
+    )
+
+
+def _wykonaj_jedna_naprawe(k: Kontekst, naprawa: str, wynik: dict[str, Any]) -> str:
+    wsp = k.wspolpracownicy
+    if naprawa == "ssh-odnow":
+        serwer = wynik["id"].split(":", 1)[1]
+        wsp.sasiedzi.rozlacz(serwer)
+        try:
+            komunikat = wsp.przywroc_klucze_zdalnie(serwer)
+        except BladAkcji as blad:
+            return f"Połączenie SSH z {serwer} zestawione od nowa; przywrócenie kluczy na {serwer} nie udało się: {blad.komunikat}"
+        return f"Połączenie SSH z {serwer} zestawione od nowa; serwer {serwer}: {komunikat}"
+    if naprawa == "tunel-restart":
+        return " ".join(wsp.dostep.uruchom_tunel_ponownie())
+    if naprawa == "sshd-przywroc":
+        wiersze = wsp.dostep.przywroc_sshd()
+        return " ".join(wiersze) if wiersze else "Ustawienia SSH zgadzają się ze wzorcem; nie było czego przywracać."
+    if naprawa in ("dns-restart", "too-restart"):
+        return wsp.restartuj_usluge(k, JEDNOSTKA_DNS if naprawa == "dns-restart" else JEDNOSTKA_TOO)
+    if naprawa == "caddy-przeladuj":
+        jednostka = _jednostka_caddy(Sondy(wykonawca=k.wykonawca))
+        if jednostka is None:
+            raise BladAkcji("blad-wykonania", "Na tym serwerze nie ma usługi Caddy.")
+        kod, tekst = k.uruchom(["systemctl", "reload", jednostka], 60.0)
+        if kod != 0:
+            raise BladAkcji("blad-wykonania", f"Przeładowanie {jednostka} nie powiodło się: {tekst.strip()[:200] or f'kod {kod}'}.")
+        return f"Ustawienia {jednostka} przeładowane."
+    raise BladAkcji("akcja-nieznana", f"Nieznana naprawa połączenia: {naprawa}.")
+
+
+def _napraw(k: Kontekst, ustawienia: Ustawienia, cel: dict[str, Any]) -> dict[str, Any]:
+    wsp = k.wspolpracownicy
+    wyniki, do_naprawy, _ = _plan_naprawy(ustawienia, wsp.sondy_polaczen(), cel)
+    dziennik_krokow = [f"Test: {opis_wyniku(w)}" for w in wyniki if w["stan"] != "ok"]
+    if not do_naprawy:
+        return {"komunikat": "Połączenia działają albo nie mają automatycznej naprawy — nic nie zmieniono.", "wiersze": dziennik_krokow,
+                "szczegoly": {"naprawione": 0, "bez_poprawy": 0}}
+    wykonane: dict[str, str] = {}
+    for w in do_naprawy:
+        naprawa = w["naprawa"]["id"]
+        klucz = naprawa + ("|" + w["id"] if naprawa == "ssh-odnow" else "")
+        if klucz in wykonane:
+            continue
+        try:
+            wykonane[klucz] = _wykonaj_jedna_naprawe(k, naprawa, w)
+        except (BladAkcji, BladZrodla) as blad:
+            wykonane[klucz] = "nie udało się: " + (blad.komunikat if isinstance(blad, BladAkcji) else str(blad))
+        dziennik_krokow.append(f"Naprawa ({w['naprawa']['nazwa'].lower()}): {wykonane[klucz]}")
+    naprawione, nadal = [], []
+    for w in do_naprawy:
+        po = None
+        for proba in range(3):
+            if proba:
+                wsp.spij(2.0)
+            po = testuj(ustawienia, wsp.sondy_polaczen(), w["id"])
+            if po and po[0]["stan"] == "ok":
+                break
+        wynik_po = po[0] if po else {**w, "wynik": "połączenia nie ma już na liście"}
+        dziennik_krokow.append(f"Ponowny test: {opis_wyniku(wynik_po)}")
+        (naprawione if wynik_po["stan"] == "ok" else nadal).append(w["nazwa"])
+    if nadal:
+        komunikat = f"Naprawiono {len(naprawione)} z {len(do_naprawy)}; nadal nie działa: {', '.join(nadal)}."
+    else:
+        komunikat = "Naprawiono " + liczba_z_nazwa(len(naprawione), "połączenie", "połączenia", "połączeń") + "; ponowny test przeszedł."
+    return {"komunikat": komunikat, "wiersze": dziennik_krokow, "szczegoly": {"naprawione": len(naprawione), "bez_poprawy": len(nadal)}}
+
+
+def przygotuj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> OpisAkcji:
+    if akcja in ODCZYTU:
+        raise BladAkcji("zle-zadanie", "To czynność tylko do odczytu: nie wymaga potwierdzenia.")
+    return _przygotuj_naprawe(k, ustawienia, cel)
+
+
+def wykonaj(k: Kontekst, ustawienia: Ustawienia, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
+    if akcja == AKCJA_TESTU:
+        return {"komunikat": "Sprawdzono połączenia.", "szczegoly": odpowiedz_testu(ustawienia, k.wspolpracownicy.sondy_polaczen(), cel.get("polaczenie"))}
+    return _napraw(k, ustawienia, cel)

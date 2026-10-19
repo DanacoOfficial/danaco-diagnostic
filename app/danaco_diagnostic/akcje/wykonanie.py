@@ -6,7 +6,6 @@ sam, na polecenie podpisane przez serwer naprawczy, i walidacje powtarza u siebi
 """
 
 import json
-import re
 import sys
 import threading
 import time
@@ -18,7 +17,7 @@ from typing import Any
 from .. import akcje_zadan, kosz, polaczenia, sesje, uslugi, zarzadzanie_uslugami
 from ..dostep import BladBrakuWzorca, Dostep
 from ..dziennik import Dziennik
-from ..kontekst import BladZrodla, Kontekst, iso, liczba_z_nazwa, polecenie_systemowe
+from ..kontekst import BladZrodla, Kontekst, polecenie_systemowe
 from ..sasiedzi import Sasiedzi
 from ..zbieracze.maszyny import StartyMaszyn
 from ..ustawienia import Ustawienia
@@ -28,15 +27,11 @@ from . import rejestr, zdalnie
 from .rejestr import KontekstAkcji, Wspolpracownicy
 from .cele import SEKRET_ZADANIA, ZRODLO_ZADANIA, cel_pusty, dane_zadania, do_dziennika, opis_z_pol, zle_zadanie
 
-AKCJE = (
-    *zarzadzanie_uslugami.AKCJE_USLUG,
-    polaczenia.AKCJA_TESTU, polaczenia.AKCJA_NAPRAWY,
-    *akcje_zadan.AKCJE_ZADAN, *rejestr.AKCJE,
-)
+AKCJE = (*zarzadzanie_uslugami.AKCJE_USLUG, *akcje_zadan.AKCJE_ZADAN, *rejestr.AKCJE)
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na sąsiedzie), żeby jego stan od razu pokazał nowy kosz.
-AKCJE_ODCZYTU = (polaczenia.AKCJA_TESTU, *rejestr.AKCJE_ODCZYTU)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = (polaczenia.AKCJA_NAPRAWY, *rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO)
+AKCJE_ODCZYTU = rejestr.AKCJE_ODCZYTU
+AKCJE_JEDNOCZESNE_POJEDYNCZO = rejestr.AKCJE_JEDNOCZESNE_POJEDYNCZO
 ETYKIETY_STANU = {
     "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
     "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
@@ -58,18 +53,8 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     return {"jednostka": jednostka}
 
 
-def _cel_polaczenia(cel: Any) -> dict[str, Any]:
-    if cel in ({}, None):
-        return {}
-    if not isinstance(cel, dict) or set(cel) != {"polaczenie"} or not isinstance(cel["polaczenie"], str) or not re.fullmatch(polaczenia.WZOR_ID_POLACZENIA, cel["polaczenie"]):
-        raise zle_zadanie("Połączenie trzeba wskazać identyfikatorem (polaczenie) albo nie podawać go wcale (wszystkie).")
-    return {"polaczenie": cel["polaczenie"]}
-
-
 WALIDATORY_CELU: dict[str, Callable[[Any], dict[str, Any]]] = {
     **dict.fromkeys(zarzadzanie_uslugami.AKCJE_USLUG, _cel_usluga),
-    polaczenia.AKCJA_TESTU: _cel_polaczenia,
-    polaczenia.AKCJA_NAPRAWY: _cel_polaczenia,
     **dict.fromkeys(akcje_zadan.AKCJE_ZADAN, akcje_zadan.waliduj_cel),
     **rejestr.WALIDATORY_CELU,
     "odswiez-stan-kosza": cel_pusty,
@@ -244,108 +229,13 @@ class Akcje:
     # --- połączenia ----------------------------------------------------------------------------
 
     def polaczenia_lokalnie(self, tylko: str | None = None) -> dict[str, Any]:
-        wyniki = polaczenia.testuj(self.ustawienia, self.sondy_polaczen(), tylko)
-        return {"serwer": self.ustawienia.serwer, "sprawdzono": iso(time.time()), "polaczenia": wyniki, "podsumowanie": polaczenia.podsumowanie(wyniki)}
+        return polaczenia.odpowiedz_testu(self.ustawienia, self.sondy_polaczen(), tylko)
 
     def testuj_polaczenia(self, serwer: str) -> dict[str, Any]:
         """Test połączeń wskazanego serwera (bez tokenu i potwierdzenia, bez wpisu w dzienniku napraw); sąsiad testuje się sam."""
         if serwer == self.ustawienia.serwer:
             return self.polaczenia_lokalnie()
         return zdalnie.odczyt_zdalny(self.sasiedzi, self.ustawienia, serwer, "testuj-polaczenia")
-
-    def _plan_naprawy_polaczen(self, cel: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-        """(wszystkie wyniki, do naprawy, bez automatycznej naprawy) z testu wykonanego teraz."""
-        wyniki = polaczenia.testuj(self.ustawienia, self.sondy_polaczen(), cel.get("polaczenie"))
-        if cel.get("polaczenie") and not wyniki:
-            raise BladAkcji("cel-zmienil-sie", f"Na serwerze {self.ustawienia.serwer} nie ma połączenia {cel['polaczenie']}. Odśwież listę połączeń.")
-        zle = [w for w in wyniki if w["stan"] != "ok"]
-        return wyniki, [w for w in zle if w["naprawa"]], [w for w in zle if not w["naprawa"]]
-
-    def _przygotuj_naprawe_polaczen(self, cel: dict[str, Any]) -> dict[str, Any]:
-        _, do_naprawy, bez_naprawy = self._plan_naprawy_polaczen(cel)
-        if not do_naprawy:
-            if bez_naprawy:
-                rady = " ".join(f"{w['nazwa']}: {w['rada'] or w['wynik']}" for w in bez_naprawy)
-                raise BladAkcji("cel-niedozwolony", f"Niedziałające połączenia nie mają automatycznej naprawy. {rady}")
-            raise BladAkcji("cel-niedozwolony", "Wszystkie sprawdzone połączenia działają — nie ma czego naprawiać.")
-        naprawy = list(dict.fromkeys(w["naprawa"]["id"] for w in do_naprawy))
-        ryzyka = [polaczenia.NAPRAWY[n][1] for n in naprawy]
-        ryzyko = "srednie" if "srednie" in ryzyka else "niskie"
-        ostrzezenia = [polaczenia.NAPRAWY[n][0] for n in naprawy]
-        ostrzezenia.append("Po każdej naprawie połączenie jest sprawdzane ponownie; wynik i dziennik kroków pokażą się po wykonaniu.")
-        if bez_naprawy:
-            ostrzezenia.append("Bez automatycznej naprawy (zostają do decyzji): " + ", ".join(w["nazwa"] for w in bez_naprawy) + ".")
-        szczegoly = [(w["nazwa"], f"{w['wynik']} → {w['naprawa']['opis']}") for w in do_naprawy]
-        liczba = liczba_z_nazwa(len(do_naprawy), "połączenie", "połączenia", "połączeń")
-        return opis_z_pol(
-            f"Naprawić {liczba} na serwerze {self.ustawienia.serwer}?", ostrzezenia, ryzyko,
-            "restart tunelu albo usługi przerywa na kilka sekund jej połączenia." if ryzyko == "srednie" else "naprawy nie przerywają pracy usług.",
-            "", " ".join(dict.fromkeys(polaczenia.NAPRAWY[n][2] for n in naprawy)), szczegoly,
-        )
-
-    def _wykonaj_naprawe_polaczenia(self, naprawa: str, w: dict[str, Any]) -> str:
-        k = self._kontekst()
-        if naprawa == "ssh-odnow":
-            serwer = w["id"].split(":", 1)[1]
-            self.sasiedzi.rozlacz(serwer)
-            try:
-                odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, {"akcja": "przywroc-klucze-ssh", "cel": {}, "tryb": "wykonaj"}, zdalnie.LIMIT_POLECENIA_ZDALNEGO_S)
-                komunikat = zdalnie.wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))["komunikat"]
-            except BladAkcji as blad:
-                return f"Połączenie SSH z {serwer} zestawione od nowa; przywrócenie kluczy na {serwer} nie udało się: {blad.komunikat}"
-            return f"Połączenie SSH z {serwer} zestawione od nowa; serwer {serwer}: {komunikat}"
-        if naprawa == "tunel-restart":
-            return " ".join(self.dostep.uruchom_tunel_ponownie())
-        if naprawa == "sshd-przywroc":
-            wiersze = self.dostep.przywroc_sshd()
-            return " ".join(wiersze) if wiersze else "Ustawienia SSH zgadzają się ze wzorcem; nie było czego przywracać."
-        if naprawa in ("dns-restart", "too-restart"):
-            jednostka = polaczenia.JEDNOSTKA_DNS if naprawa == "dns-restart" else polaczenia.JEDNOSTKA_TOO
-            return str(zarzadzanie_uslugami.wykonaj(k, zarzadzanie_uslugami.RESTART, jednostka, self.spij)["komunikat"])
-        if naprawa == "caddy-przeladuj":
-            jednostka = polaczenia._jednostka_caddy(polaczenia.Sondy(wykonawca=self.wykonawca))
-            if jednostka is None:
-                raise BladAkcji("blad-wykonania", "Na tym serwerze nie ma usługi Caddy.")
-            kod, tekst = k.uruchom(["systemctl", "reload", jednostka], 60.0)
-            if kod != 0:
-                raise BladAkcji("blad-wykonania", f"Przeładowanie {jednostka} nie powiodło się: {tekst.strip()[:200] or f'kod {kod}'}.")
-            return f"Ustawienia {jednostka} przeładowane."
-        raise BladAkcji("akcja-nieznana", f"Nieznana naprawa połączenia: {naprawa}.")
-
-    def _napraw_polaczenia(self, cel: dict[str, Any]) -> dict[str, Any]:
-        wyniki, do_naprawy, _ = self._plan_naprawy_polaczen(cel)
-        dziennik_krokow = [f"Test: {polaczenia.opis_wyniku(w)}" for w in wyniki if w["stan"] != "ok"]
-        if not do_naprawy:
-            return {"komunikat": "Połączenia działają albo nie mają automatycznej naprawy — nic nie zmieniono.", "wiersze": dziennik_krokow,
-                    "szczegoly": {"naprawione": 0, "bez_poprawy": 0}}
-        wykonane: dict[str, str] = {}
-        for w in do_naprawy:
-            naprawa = w["naprawa"]["id"]
-            klucz = naprawa + ("|" + w["id"] if naprawa == "ssh-odnow" else "")
-            if klucz in wykonane:
-                continue
-            try:
-                wykonane[klucz] = self._wykonaj_naprawe_polaczenia(naprawa, w)
-            except (BladAkcji, BladZrodla) as blad:
-                wykonane[klucz] = "nie udało się: " + (blad.komunikat if isinstance(blad, BladAkcji) else str(blad))
-            dziennik_krokow.append(f"Naprawa ({w['naprawa']['nazwa'].lower()}): {wykonane[klucz]}")
-        naprawione, nadal = [], []
-        for w in do_naprawy:
-            po = None
-            for proba in range(3):
-                if proba:
-                    self.spij(2.0)
-                po = polaczenia.testuj(self.ustawienia, self.sondy_polaczen(), w["id"])
-                if po and po[0]["stan"] == "ok":
-                    break
-            wynik_po = po[0] if po else {**w, "wynik": "połączenia nie ma już na liście"}
-            dziennik_krokow.append(f"Ponowny test: {polaczenia.opis_wyniku(wynik_po)}")
-            (naprawione if wynik_po["stan"] == "ok" else nadal).append(w["nazwa"])
-        if nadal:
-            komunikat = f"Naprawiono {len(naprawione)} z {len(do_naprawy)}; nadal nie działa: {', '.join(nadal)}."
-        else:
-            komunikat = "Naprawiono " + liczba_z_nazwa(len(naprawione), "połączenie", "połączenia", "połączeń") + "; ponowny test przeszedł."
-        return {"komunikat": komunikat, "wiersze": dziennik_krokow, "szczegoly": {"naprawione": len(naprawione), "bez_poprawy": len(nadal)}}
 
     # --- wspólne -------------------------------------------------------------------------------
 
@@ -396,7 +286,6 @@ class Akcje:
     def przygotuj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         przygotowanie = {
             **{akcja: self._przygotowanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
-            polaczenia.AKCJA_NAPRAWY: self._przygotuj_naprawe_polaczen,
             **{a: partial(self._przygotuj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: partial(self._przygotuj_zarzadzanie, a) for a in rejestr.MODULY},
         }[akcja]
@@ -410,8 +299,6 @@ class Akcje:
     def wykonaj_lokalnie(self, akcja: str, cel: dict[str, Any]) -> dict[str, Any]:
         wykonanie = {
             **{akcja: self._wykonanie_uslugi(akcja) for akcja in zarzadzanie_uslugami.AKCJE_USLUG},
-            polaczenia.AKCJA_TESTU: lambda cel: {"komunikat": "Sprawdzono połączenia.", "szczegoly": self.polaczenia_lokalnie(cel.get("polaczenie"))},
-            polaczenia.AKCJA_NAPRAWY: self._napraw_polaczenia,
             **{a: partial(self._wykonaj_zadanie, a) for a in akcje_zadan.AKCJE_ZADAN},
             **{a: partial(self._wykonaj_zarzadzanie, a) for a in rejestr.MODULY},
             "odswiez-stan-kosza": lambda _: self.odswiez_kosz(),

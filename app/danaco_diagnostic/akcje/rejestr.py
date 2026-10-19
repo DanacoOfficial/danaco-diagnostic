@@ -23,7 +23,7 @@ from ..domeny.konfiguracja_code_cli import synchronizacja
 from ..domeny.konfiguracja_code_cli.hooki import akcje as akcje_hookow
 from ..domeny.konfiguracja_code_cli.uruchomienia import wersje as wersje_code_cli
 from ..domeny.konta_modelu import akcje as akcje_kont_modelu
-from ..domeny.serwery.polaczenia import Sondy
+from ..domeny.serwery import polaczenia
 from ..domeny.serwery.sasiedzi import Sasiedzi
 from ..domeny.wydania import akcje as akcje_wydan
 from ..domeny.zarzadzanie import (
@@ -59,7 +59,7 @@ class Wspolpracownicy:
     dostep: Dostep
     sasiedzi: Sasiedzi
     starty_maszyn: StartyMaszyn
-    sondy_polaczen: Callable[[], Sondy]
+    sondy_polaczen: Callable[[], polaczenia.Sondy]
     spij: Callable[[float], None]
     sciezka_zrzutu_pamieci: str
     blokada_aktualizacji: threading.Lock
@@ -81,7 +81,7 @@ class KontekstAkcji(Kontekst):
 
 # Kolejność modułów wyznacza kolejność nazw w `AKCJE`.
 REJESTR: tuple[ModulAkcji, ...] = (
-    procesy_akcje, maszyny_akcje, serwer_akcje, dostep_akcje, akcje_aktualizacji, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
+    procesy_akcje, maszyny_akcje, serwer_akcje, dostep_akcje, akcje_aktualizacji, polaczenia, konta_serwera, zapora, kontenery_akcje, witryny_caddy, sesje_code_cli, wstrzymanie_pakietow, dyski_szczegoly, wyciszenia_akcje, fail2ban,
     konta_bezpieczenstwo, akcje_konfiguracji, wersje_code_cli, akcje_wydan, akcje_zlecen, akcje_hookow, akcje_kont_modelu, synchronizacja, akcje_dostepow,
 )
 # Akcja, którą wykonuje sama `Akcje` (serwer do serwera po zmianie kosza na sąsiedzie), więc nie ma modułu w rejestrze.
