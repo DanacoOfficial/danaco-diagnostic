@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, uslugi, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -110,7 +110,7 @@ def _cel_usluga(cel: Any) -> dict[str, Any]:
     if not isinstance(cel, dict) or set(cel) != {"jednostka"}:
         raise _zle_zadanie("Usługę trzeba wskazać nazwą jednostki (jednostka).")
     jednostka = cel["jednostka"]
-    if not zarzadzanie_uslugami.nazwa_poprawna(jednostka):
+    if not uslugi.nazwa_poprawna(jednostka):
         raise _zle_zadanie("Nazwa usługi jest niepoprawna.")
     return {"jednostka": jednostka}
 

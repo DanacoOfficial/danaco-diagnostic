@@ -6,7 +6,7 @@ from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import akcje as modul_akcji
-from danaco_diagnostic import krytyczne
+from danaco_diagnostic import krytyczne, uslugi
 from danaco_diagnostic import zarzadzanie_uslugami as zu
 from danaco_diagnostic.kontekst import BladZrodla
 from danaco_diagnostic.uwierzytelnianie import BladAkcji
@@ -33,7 +33,7 @@ def dla(**pola: str) -> dict[str, str]:
 
 class TestOcenyAkcji(unittest.TestCase):
     def ocena(self, **pola: str) -> tuple[list[str], dict[str, str]]:
-        return zu.ocen_akcje(dla(**pola))
+        return uslugi.ocen_akcje(dla(**pola))
 
     def test_dzialajaca_zwykla_usluga_wlaczona_przy_starcie(self) -> None:
         akcje, blokady = self.ocena()
@@ -74,11 +74,11 @@ class TestOcenyAkcji(unittest.TestCase):
 
     def test_nieistniejaca_i_szablon_nie_maja_akcji(self) -> None:
         self.assertEqual(self.ocena(LoadState="not-found"), ([], {}))
-        self.assertEqual(zu.ocen_akcje(jednostka("getty@.service")), ([], {}))
-        self.assertEqual(zu.ocen_akcje(jednostka("x; reboot.service")), ([], {}))
+        self.assertEqual(uslugi.ocen_akcje(jednostka("getty@.service")), ([], {}))
+        self.assertEqual(uslugi.ocen_akcje(jednostka("x; reboot.service")), ([], {}))
 
     def test_instancja_szablonu_jest_zwykla_usluga(self) -> None:
-        akcje, _ = zu.ocen_akcje(jednostka("nexus-one@produkcja.service"))
+        akcje, _ = uslugi.ocen_akcje(jednostka("nexus-one@produkcja.service"))
         self.assertEqual(akcje, [zu.ZATRZYMAJ, zu.RESTART, zu.WYLACZ])
 
     def test_zadna_usluga_nie_jest_chroniona_przed_zatrzymaniem_restartem_i_wylaczeniem(self) -> None:
@@ -90,13 +90,13 @@ class TestOcenyAkcji(unittest.TestCase):
             "veeamservice.service", "user-runtime-dir@1001.service", "danaco-srodowiska.service", "postgresql.service",
         ):
             with self.subTest(nazwa=nazwa):
-                akcje, blokady = zu.ocen_akcje(jednostka(nazwa))
+                akcje, blokady = uslugi.ocen_akcje(jednostka(nazwa))
                 self.assertEqual(akcje, [zu.ZATRZYMAJ, zu.RESTART, zu.WYLACZ])
                 self.assertEqual(blokady, {})
-                self.assertTrue(zu.restart_dozwolony(nazwa))
+                self.assertTrue(uslugi.restart_dozwolony(nazwa))
 
     def test_zatrzymana_krytyczna_usluga_mozna_uruchomic(self) -> None:
-        akcje, blokady = zu.ocen_akcje(jednostka("ssh.service", ActiveState="inactive", SubState="dead"))
+        akcje, blokady = uslugi.ocen_akcje(jednostka("ssh.service", ActiveState="inactive", SubState="dead"))
         self.assertEqual(akcje, [zu.URUCHOM, zu.WYLACZ])
         self.assertEqual(blokady, {})
 
@@ -109,10 +109,10 @@ class TestOcenyAkcji(unittest.TestCase):
         self.assertIsNone(krytyczne.usluga(None))
 
     def test_powloka_bez_logowania_mozna_uruchomic_wlaczyc_i_zrestartowac(self) -> None:
-        akcje, blokady = zu.ocen_akcje(jednostka("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
+        akcje, blokady = uslugi.ocen_akcje(jednostka("debug-shell.service", ActiveState="inactive", SubState="dead", UnitFileState="disabled"))
         self.assertEqual(akcje, [zu.URUCHOM, zu.WLACZ])
         self.assertEqual(blokady, {})
-        self.assertTrue(zu.restart_dozwolony("debug-shell.service"))
+        self.assertTrue(uslugi.restart_dozwolony("debug-shell.service"))
         self.assertIn("powłokę administratora bez logowania", krytyczne.groza_uruchomienia("debug-shell.service"))
 
     def test_groza_uruchomienia_ma_opis_dla_trybow_ratunkowych_wylaczenia_i_tpm(self) -> None:
@@ -124,17 +124,17 @@ class TestOcenyAkcji(unittest.TestCase):
         ):
             with self.subTest(nazwa=nazwa):
                 self.assertIn(fragment, krytyczne.groza_uruchomienia(nazwa))
-                akcje, _ = zu.ocen_akcje(jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState="static"))
+                akcje, _ = uslugi.ocen_akcje(jednostka(nazwa, ActiveState="inactive", SubState="dead", UnitFileState="static"))
                 self.assertIn(zu.URUCHOM, akcje)
         self.assertIsNone(krytyczne.groza_uruchomienia("getty@tty2.service"))
 
     def test_restart_dozwolony_dla_kazdej_poprawnej_nazwy(self) -> None:
-        self.assertTrue(zu.restart_dozwolony("obca-usluga.service"))
-        self.assertTrue(zu.restart_dozwolony("danaco-caddy.service"))
-        self.assertTrue(zu.restart_dozwolony("ssh.service"))
-        self.assertFalse(zu.restart_dozwolony("getty@.service"))
-        self.assertFalse(zu.restart_dozwolony("danaco-x.timer"))
-        self.assertFalse(zu.restart_dozwolony("danaco-x.service; rm -rf /"))
+        self.assertTrue(uslugi.restart_dozwolony("obca-usluga.service"))
+        self.assertTrue(uslugi.restart_dozwolony("danaco-caddy.service"))
+        self.assertTrue(uslugi.restart_dozwolony("ssh.service"))
+        self.assertFalse(uslugi.restart_dozwolony("getty@.service"))
+        self.assertFalse(uslugi.restart_dozwolony("danaco-x.timer"))
+        self.assertFalse(uslugi.restart_dozwolony("danaco-x.service; rm -rf /"))
 
 
 class TestPortowJednostki(PrzypadekZKatalogiem):
@@ -420,7 +420,7 @@ class TestOdmow(PodstawaUslug):
         for nazwa in ("-H.service", "--now.service", "-t.service"):
             with self.subTest(nazwa=nazwa):
                 self.assertEqual(self.kod_bledu(self.przygotuj, zu.ZATRZYMAJ, {"jednostka": nazwa}), "zle-zadanie")
-        self.assertFalse(zu.nazwa_poprawna("-x.service"))
+        self.assertFalse(uslugi.nazwa_poprawna("-x.service"))
         self.assertEqual(self.polecenia, [])
 
     def test_inna_nazwa_krytycznej_uslugi_ma_ten_sam_opis_skutku_a_zatrzymanie_idzie_pod_nazwa_glowna(self) -> None:

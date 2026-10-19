@@ -20,22 +20,18 @@ from ...dziennik import dziennik
 from ...kontekst import BladZrodla, Kontekst, czas_lokalny
 from ...oczyszczanie import oczysc_tekst
 from ...uwierzytelnianie import BladAkcji
+from ...zbieracze.uslugi import (
+    AKCJE_USLUG, ETYKIETY_STANU, POWOD_ZAMASKOWANEJ, RESTART, STANY_DZIALAJACE, STANY_PO_POLSKU, STANY_ZATRZYMANE,
+    URUCHOM, WLACZ, WYLACZ, ZATRZYMAJ, ocen_akcje, szablon_bez_instancji,
+)
 
+AKCJE = AKCJE_USLUG
 JEDNOSTKA_DIAGNOSTYKI = "danaco-diagnostic.service"
 JEDNOSTKA_ZAPLANOWANEGO_RESTARTU = "danaco-diagnostic-restart-uslugi"
 OPOZNIENIE_RESTARTU_S = 2
 # Restart tych usług zrywa połączenie samej strony, więc idzie przez zaplanowanie z krótkim opóźnieniem.
 USLUGI_RESTARTOWANE_Z_OPOZNIENIEM = ("danaco-diagnostic.service", "danaco-caddy.service", "caddy.service")
 JEDNOSTKA_ZAPLANOWANEGO_ZATRZYMANIA = "danaco-diagnostic-stop-uslugi"
-RESTART = "restart-uslugi"
-ZATRZYMAJ = "zatrzymaj-usluge"
-URUCHOM = "uruchom-usluge"
-WLACZ = "wlacz-usluge-przy-starcie"
-WYLACZ = "wylacz-usluge-przy-starcie"
-AKCJE_USLUG = (RESTART, ZATRZYMAJ, URUCHOM, WLACZ, WYLACZ)
-
-STANY_DZIALAJACE = ("active", "reloading", "activating")
-STANY_ZATRZYMANE = ("inactive", "failed")
 LIMIT_ZMIANY_STANU_S = 30
 LIMIT_POLECENIA_S = 15.0
 LIMIT_WALIDACJI_CADDY_S = 30.0
@@ -47,28 +43,6 @@ MAKS_DLUGOSC_WIERSZA_DZIENNIKA = 300
 MAKS_NA_LISCIE = 12
 RODZAJE_WIDOCZNE_W_ZALEZNOSCIACH = (".service", ".socket", ".mount", ".path", ".timer")
 SCIEZKI_CADDY = ("/etc/caddy/Caddyfile", "/etc/caddy/witryny/*.caddy")
-ETYKIETY_STANU = {
-    "dziala": "działa", "awaria": "zatrzymana z błędem", "uruchamia": "uruchamia się",
-    "zatrzymuje": "zatrzymuje się", "zatrzymana": "zatrzymana",
-}
-STANY_PO_POLSKU = {
-    "active": "dziala", "reloading": "dziala", "failed": "awaria", "activating": "uruchamia",
-    "deactivating": "zatrzymuje", "inactive": "zatrzymana",
-}
-
-POWODY_PLIKU_JEDNOSTKI = {
-    "static": "To usługa wbudowana, bez ustawienia uruchamiania przy starcie: uruchamia ją system albo inna usługa, więc nie da się jej włączyć ani wyłączyć.",
-    "indirect": "Ta usługa uruchamia się przez inną, powiązaną jednostkę i nie ma własnego ustawienia uruchamiania przy starcie.",
-    "generated": "Tę usługę utworzył system automatycznie, więc jej uruchamiania przy starcie nie da się zmienić.",
-    "transient": "To usługa tymczasowa, utworzona na chwilę. Zniknie sama, więc jej uruchamiania przy starcie nie da się zmienić.",
-    "alias": "To inna nazwa tej samej usługi. Uruchamianie przy starcie ustawia się przy jej głównej nazwie.",
-    "linked": "Plik tej usługi jest tylko dowiązaniem do pliku spoza systemu, więc jej uruchamiania przy starcie nie da się zmienić z tej strony.",
-    "linked-runtime": "Plik tej usługi jest tylko dowiązaniem do pliku spoza systemu, więc jej uruchamiania przy starcie nie da się zmienić z tej strony.",
-}
-POWOD_ZAMASKOWANEJ = (
-    "Usługa jest zamaskowana, czyli celowo zablokowana w systemie: nie da się jej uruchomić ani włączyć przy starcie. "
-    "Odblokowanie wymaga zmiany w systemie poza tą stroną."
-)
 WLASCIWOSCI_OCZEKIWANIA = ("ActiveState", "SubState", "InvocationID", "Result", "UnitFileState")
 POWOD_SZABLONU = "To szablon usługi: nie ma własnego stanu, uruchamiają się dopiero jego kopie (nazwa@instancja)."
 WLASCIWOSCI_AKCJI = (
@@ -107,45 +81,6 @@ class Przygotowanie:
 
 def _pasuje(jednostka: str, wzorce: tuple[str, ...]) -> bool:
     return any(fnmatchcase(jednostka, w) for w in wzorce)
-
-
-def nazwa_poprawna(jednostka: str) -> bool:
-    return jednostki.nazwa_jednostki_poprawna(jednostka, "service")
-
-
-def szablon_bez_instancji(jednostka: str) -> bool:
-    return "@." in jednostka
-
-
-def ocen_akcje(w: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """Akcje możliwe dla jednostki o właściwościach `w` oraz powody, dla których systemd nie wykona akcji mającej sens dla jej stanu
-    (usługa zamaskowana, bez ustawienia uruchamiania przy starcie). Krytyczność usługi niczego tu nie odbiera: okno potwierdzenia opisuje skutki."""
-    jednostka = w.get("Id", "")
-    if not nazwa_poprawna(jednostka) or szablon_bez_instancji(jednostka):
-        return [], {}
-    akcje: list[str] = []
-    blokady: dict[str, str] = {}
-    ladowanie, plik, aktywny = w.get("LoadState", ""), w.get("UnitFileState", ""), w.get("ActiveState", "")
-    if ladowanie == "masked" or plik.startswith("masked"):
-        return [], {URUCHOM: POWOD_ZAMASKOWANEJ, WLACZ: POWOD_ZAMASKOWANEJ}
-    if ladowanie != "loaded":
-        return [], {}
-    if aktywny in STANY_DZIALAJACE:
-        akcje += [ZATRZYMAJ, RESTART]
-    elif aktywny in STANY_ZATRZYMANE:
-        akcje.append(URUCHOM)
-    if plik in ("enabled", "enabled-runtime"):
-        akcje.append(WYLACZ)
-    elif plik == "disabled":
-        akcje.append(WLACZ)
-    elif plik:
-        blokady[WLACZ] = POWODY_PLIKU_JEDNOSTKI.get(plik, "Uruchamiania tej usługi przy starcie nie da się zmienić z tej strony.")
-    return akcje, blokady
-
-
-def restart_dozwolony(jednostka: str) -> bool:
-    # Restart zatrzymanej usługi ją uruchamia, więc dotyczy każdej poprawnej nazwy usługi, także krytycznej.
-    return nazwa_poprawna(jednostka) and not szablon_bez_instancji(jednostka)
 
 
 # --- odczyt ----------------------------------------------------------------------------------
