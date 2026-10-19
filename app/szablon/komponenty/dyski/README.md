@@ -4,8 +4,15 @@
 Obszar „Dyski”: punkty montowania, największe katalogi, macierze RAID i zdrowie dysków.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/pulpit/pulpit.js`, `komponenty/samouczek/samouczek.js`, `komponenty/strona-serwera/strona-serwera.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `dyskiPosortowane`, `ocenaObszaruDyski`, `trescDyski`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/pulpit`, `komponenty/samouczek`, `komponenty/strona-serwera`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `dyskiPosortowane(st)`
+  - `ocenaObszaruDyski(ctx)`
+  - `trescDyski(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `dyski-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

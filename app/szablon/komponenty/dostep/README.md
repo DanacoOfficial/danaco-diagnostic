@@ -4,8 +4,16 @@
 Obszar „Dostęp”: klucze SSH, ustawienia SSH i tunel do komputera.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/okno-naprawy/okno-naprawy.js`, `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `pobierzDostepGdyPotrzebny`, `ocenaObszaruDostep`, `trescDostep`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`, `komponenty/okno-naprawy`, `komponenty/siec`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `kontekstDostepu(akcja, serwer, cel, fakty)`
+  - `pobierzDostepGdyPotrzebny(t, wymus)`
+  - `ocenaObszaruDostep(ctx)`
+  - `trescDostep(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `dostep-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

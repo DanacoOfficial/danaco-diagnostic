@@ -4,8 +4,25 @@
 Blok treści z nagłówkiem, opisem i poleceniem do skopiowania; budulec widoków obszarów.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/alarmy/alarmy.js`, `komponenty/dostep/dostep.js`, `komponenty/dyski/dyski.js`, `komponenty/dzienniki/dzienniki.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/konta/konta.js`, `komponenty/kontenery/kontenery.js`, `komponenty/kopie/kopie.js`, `komponenty/kosz/kosz.js`, `komponenty/maszyny/maszyny.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/pamiec/pamiec.js`, `komponenty/poczta/poczta.js`, `komponenty/pomoc/pomoc.js`, `komponenty/procesor/procesor.js`, `komponenty/procesy/procesy.js`, `komponenty/profil/profil.js`, `komponenty/przywracanie-kopii/przywracanie-kopii.js`, `komponenty/pulpit/pulpit.js`, `komponenty/serwery-dodawanie/serwery-dodawanie.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/siec/siec.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/strony/strony.js`, `komponenty/szczegoly/szczegoly.js`, `komponenty/telefon/telefon.js`, `komponenty/uslugi/uslugi.js`, `komponenty/witryny/witryny.js`, `komponenty/wykres/wykres.js`, `komponenty/zadania/zadania.js`, `komponenty/zapora/zapora.js`.
-- Publiczny interfejs (eksporty): `blok`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`, `komponenty/aktualizacje`, `komponenty/alarmy`, `komponenty/alarmy-dzialania`, `komponenty/automatyzacje`,
+  `komponenty/centrum-napraw`, `komponenty/config-alarmy`, `komponenty/config-code-cli`, `komponenty/config-edycja`,
+  `komponenty/config-historia-zasobow`, `komponenty/config-instrukcja`, `komponenty/config-mcp`, `komponenty/config-miejsce`,
+  `komponenty/config-nowe-miejsce`, `komponenty/config-podagenci`, `komponenty/config-podglad-zasobu`, `komponenty/config-polityka`,
+  `komponenty/config-publikacja`, `komponenty/config-raport`, `komponenty/config-uruchomienia`, `komponenty/config-wersje`,
+  `komponenty/config-zmiany`, `komponenty/config-zmienne-danaco`, `komponenty/danaco-too`, `komponenty/dostep`, `komponenty/dyski`,
+  `komponenty/dzienniki`, `komponenty/historia-napraw`, `komponenty/hooki`, `komponenty/konfiguracja-plik`, `komponenty/konfiguracja-wdrozenie`,
+  `komponenty/konta`, `komponenty/konta-modelu`, `komponenty/kontenery`, `komponenty/kopie`, `komponenty/kosz`, `komponenty/koszty`,
+  `komponenty/maszyny`, `komponenty/odwiedziny`, `komponenty/pamiec`, `komponenty/poczta`, `komponenty/polaczenia`, `komponenty/pomoc`,
+  `komponenty/procesor`, `komponenty/procesy`, `komponenty/profil`, `komponenty/przywracanie-kopii`, `komponenty/pulpit`,
+  `komponenty/repozytorium-konfiguracji`, `komponenty/serwery-dodawanie`, `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/strona-serwera`,
+  `komponenty/strony`, `komponenty/szczegoly`, `komponenty/telefon`, `komponenty/uslugi`, `komponenty/uwierzytelnienia`, `komponenty/witryny`,
+  `komponenty/wydania`, `komponenty/wykres`, `komponenty/zadania`, `komponenty/zapora`, `komponenty/zlecenia`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `blok(o, ...tresc)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `blok-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

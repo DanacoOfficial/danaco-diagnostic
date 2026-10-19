@@ -4,8 +4,22 @@
 Wyciszanie alarmów, szybkie działania na alarmach, historia i informacje o wyciszeniach na pulpicie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/alarm/alarm.js`, `komponenty/alarmy/alarmy.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/pulpit/pulpit.js`, `komponenty/szczegoly/szczegoly.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `CZASY_WYCISZENIA_ALARMU`, `wyciszenieAlarmu`, `koniecWyciszeniaTekst`, `plakietkaWyciszenia`, `alarmyDzialaniaKarty`, `alarmyDzialaniaSekcja`, `pobierzHistorieAlarmowGdyPotrzebna`, `alarmyDzialaniaHistoria`, `alarmyDzialaniaInformacje`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `komponenty/alarm`, `komponenty/alarmy`, `komponenty/historia-napraw`, `komponenty/pulpit`,
+  `komponenty/szczegoly`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `CZASY_WYCISZENIA_ALARMU` — `okres` to gotowa fraza z przyimkiem („Wycisz alarm ” + okres), bo „do rana” nie łączy się z „na” (A08-06); `tekst` jest etykietą przycisku i faktem „Na jak długo”.
+  - `wyciszenieAlarmu(a)`
+  - `koniecWyciszeniaTekst(w)`
+  - `plakietkaWyciszenia(w, klucz)`
+  - `alarmyDzialaniaKarty(a, nazwa, st)`
+  - `alarmyDzialaniaSekcja(a, nazwa, st)`
+  - `pobierzHistorieAlarmowGdyPotrzebna(t)`
+  - `alarmyDzialaniaHistoria(ctx)`
+  - `alarmyDzialaniaInformacje(informacje)` — Pulpit: informacje (alarmy bez pilności) w osobnym bloku, także gdy są poważniejsze problemy.
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `alarmy-dzialania-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

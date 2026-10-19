@@ -4,8 +4,16 @@
 Obszar „Dzienniki”: wpisy dziennika systemowego z filtrami i stronicowaniem.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/uslugi/uslugi.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `POZIOMY_DZIENNIKA`, `pobierzDziennikSystemowy`, `ocenaObszaruDzienniki`, `trescDzienniki`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/uslugi`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `POZIOMY_DZIENNIKA`
+  - `pobierzDziennikSystemowy(serwer, strona, kotwica)`
+  - `ocenaObszaruDzienniki()`
+  - `trescDzienniki(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `dzienniki-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

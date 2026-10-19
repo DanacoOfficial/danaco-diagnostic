@@ -6,8 +6,14 @@ nazwę miejsca, konto, serwery, wersję, terytorium i pamięć; usługa buduje o
 oraz README katalogów, składa kandydata na próbę i zapisuje całość jednym zatwierdzeniem. Cofania ani usuwania założonego miejsca okno nie oferuje (usuwanie plików wymaga osobnej zgody właściciela).
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `komponenty/config-zasoby`.
-- Publiczny interfejs (eksporty): `trescNowegoMiejsca(raport)`.
+- Pakiet na żądanie: `config` (`GET /api/pakiet?nazwa=config`) — kod komponentu nie jest częścią strony głównej.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `trescNowegoMiejsca(raport)`
+<!-- koniec -->
 - Dane: `GET /api/danaco-config/szablony`, `POST /api/danaco-config/podglad-zasobu` (rodzaj `nowe-miejsce`), akcja `zapisz-zasob-konfiguracji`.
 - Punkty styku: klasy z przedrostkiem `config-nowe-miejsce-` należą wyłącznie do tego komponentu.
 

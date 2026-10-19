@@ -4,8 +4,19 @@
 Wykresy ostatniej godziny: linie, pola, siatka, legenda i oś czasu.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/odwiedziny/odwiedziny.js`, `komponenty/procesor/procesor.js`, `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`, `komponenty/strony/strony.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ladnyMaks`, `wykres`, `wykresyGodziny`, `punktyGodziny`, `ocenaObszaruTrend`, `trescTrend`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/odwiedziny`, `komponenty/procesor`, `komponenty/pulpit`, `komponenty/strona-serwera`,
+  `komponenty/strony`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ladnyMaks(wartosc, minimum, krok)`
+  - `wykres(o)`
+  - `wykresyGodziny(ctx, punkty)`
+  - `punktyGodziny(st)`
+  - `ocenaObszaruTrend(ctx)`
+  - `trescTrend(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `wykres-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

@@ -4,8 +4,27 @@
 Obszar „Procesy”: procesy wymagające uwagi, porządek procesów i sesji, pełna lista na żądanie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/alarm/alarm.js`, `komponenty/asystent/asystent.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/pamiec/pamiec.js`, `komponenty/procesor/procesor.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/szczegoly/szczegoly.js`, `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `ryzykoProcesu`, `mozeZakonczyc`, `przyciskProcesu`, `wierszProcesu`, `wszystkieProcesy`, `znajdzProcesPoPid`, `ocenaObszaruProcesy`, `STANY_GRUP`, `podsumowaniePorzadku`, `pobierzPorzadekGdyPotrzebny`, `trescProcesy`, `procesZListy`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`, `komponenty/alarm`, `komponenty/asystent`,
+  `komponenty/centrum-napraw`, `komponenty/okno-naprawy`, `komponenty/pamiec`, `komponenty/procesor`, `komponenty/sesje-claude`,
+  `komponenty/szczegoly`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ryzykoProcesu(p)`
+  - `mozeZakonczyc(p)`
+  - `przyciskProcesu(p, ctx, nadrzedny, klucz, opcje)`
+  - `wierszProcesu(p, ctx, prefiks, opcje)`
+  - `wszystkieProcesy(st)` — Wszystkie procesy znane ze stanu serwera, scalone po kluczu pid-start (strona szczegółów procesu).
+  - `znajdzProcesPoPid(st, pid)`
+  - `ocenaObszaruProcesy(ctx)`
+  - `STANY_GRUP`
+  - `podsumowaniePorzadku(st)`
+  - `odswiezZywotnoscProcesow(t, wymus)`
+  - `pobierzPorzadekGdyPotrzebny(t)`
+  - `trescProcesy(ctx)`
+  - `procesZListy(serwer, idProcesu)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `procesy-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

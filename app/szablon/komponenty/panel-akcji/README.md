@@ -4,8 +4,13 @@
 Panel działań na stronie szczegółów: przyciski napraw i powód ich blokady.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/sesje-claude/sesje-claude.js`, `komponenty/szczegoly/szczegoly.js`, `komponenty/zadania/zadania.js`.
-- Publiczny interfejs (eksporty): `panelAkcji`.
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/sesje-claude`, `komponenty/szczegoly`, `komponenty/zadania`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `panelAkcji(o)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `panel-akcji-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

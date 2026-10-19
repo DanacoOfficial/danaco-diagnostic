@@ -4,8 +4,28 @@
 Sesje Claude: procesy ze stanu, sesje zapisane na dysku, opis i przebieg rozmowy oraz przejęcie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/dyski/dyski.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/szczegoly/szczegoly.js`, `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`.
-- Publiczny interfejs (eksporty): `AKCJA_ZAKONCZ_SESJE`, `RODZAJE_SESJI_CLAUDE`, `sesjeClaude`, `nazwaSesji`, `procesSesji`, `adresSesjiZapisanej`, `pobierzSesjeClaude`, `tekstSesjiClaude`, `wierszSesjiClaude`, `tekstRodzajuSesji`, `sciezkaRodzica`, `przyciskiSesjiClaude`, `ocenaObszaruSesje`, `trescSesje` i inne.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `wspolne/rysowanie-widoku.js`, `komponenty/dyski`, `komponenty/okno-naprawy`,
+  `komponenty/szczegoly`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `AKCJA_ZAKONCZ_SESJE`
+  - `RODZAJE_SESJI_CLAUDE`
+  - `sesjeClaude(st)`
+  - `nazwaSesji(x)`
+  - `procesSesji(x)`
+  - `adresSesjiZapisanej(n, klucz)`
+  - `pobierzSesjeClaude(t)` — Lista sesji zapisanych jest pobierana na żądanie z każdego serwera (obszar Sesje Claude) albo z jednego (szczegóły sesji).
+  - `tekstSesjiClaude(x)` — Znaczniki i podpowiedzi szablonu README („<!-- … -->”, „(cel sesji - uzupełnia agent)”) nigdy nie trafiają na stronę.
+  - `wierszSesjiClaude(serwer, zapis, proces)`
+  - `tekstRodzajuSesji(r)`
+  - `sciezkaRodzica(sciezka)`
+  - `przyciskiSesjiClaude(r, opcje)`
+  - `ocenaObszaruSesje(ctx)`
+  - `trescSesje(ctx)`
+  - `widokSesjiZapisanej(t, ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `sesje-claude-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

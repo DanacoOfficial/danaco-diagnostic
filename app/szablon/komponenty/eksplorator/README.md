@@ -4,8 +4,28 @@
 Eksplorator plików serwera: lista katalogu, ścieżka, wysyłanie, operacje na plikach i zbiorcze.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/dyski/dyski.js`, `komponenty/edytor/edytor.js`, `komponenty/element-sciezki/element-sciezki.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/kopie/kopie.js`, `komponenty/kosz/kosz.js`, `komponenty/maszyny/maszyny.js`, `komponenty/poczta/poczta.js`, `komponenty/procesy/procesy.js`, `komponenty/przywracanie-kopii/przywracanie-kopii.js`, `komponenty/uprawnienia/uprawnienia.js`, `komponenty/wlasciwosci/wlasciwosci.js`, `komponenty/zadania/zadania.js`, `wspolne/rysowanie-widoku.js`, `wspolne/zarzadzanie.js`.
-- Publiczny interfejs (eksporty): `rodzicSciezki`, `polaczSciezke`, `zapytaniePlikow`, `odswiezListe`, `pobierzPlik`, `bladKopii`, `LIMIT_EDYCJI_B`, `widokPliki`, `przewinDoWskazanegoPliku`, `ROZSZERZENIA_OBRAZOW`, `wczytajPodglad`, `otworzPodgladPdf`, `wczytajEdycje`, `trescEdytora`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `wspolne/widoki.js`, `wspolne/zarzadzanie.js`, `komponenty/dyski`, `komponenty/edytor`,
+  `komponenty/element-sciezki`, `komponenty/historia-napraw`, `komponenty/kopie`, `komponenty/kosz`, `komponenty/maszyny`, `komponenty/poczta`,
+  `komponenty/procesy`, `komponenty/przywracanie-kopii`, `komponenty/uprawnienia`, `komponenty/wlasciwosci`, `komponenty/zadania`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `rodzicSciezki(s)`
+  - `polaczSciezke(katalog, nazwa)`
+  - `async zapytaniePlikow(sciezkaApi, cialo, limit)`
+  - `odswiezListe()`
+  - `async pobierzPlik(serwer, sciezka)`
+  - `bladKopii(tekst)`
+  - `LIMIT_EDYCJI_B`
+  - `widokPliki(t)`
+  - `przewinDoWskazanegoPliku(t)`
+  - `ROZSZERZENIA_OBRAZOW`
+  - `async wczytajPodglad(t)`
+  - `async otworzPodgladPdf(t)`
+  - `async wczytajEdycje(t)`
+  - `trescEdytora()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `eksplorator-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

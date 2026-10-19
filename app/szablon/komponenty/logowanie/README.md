@@ -4,8 +4,29 @@
 Logowanie do programu: karta logowania, sesja, wylogowanie i wygaśnięcie sesji.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/asystent/asystent.js`, `komponenty/dostep/dostep.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/okno-naprawy/okno-naprawy.js`, `komponenty/profil/profil.js`, `komponenty/serwery-dodawanie/serwery-dodawanie.js`, `komponenty/strony/strony.js`, `komponenty/telefon/telefon.js`, `komponenty/terminal/terminal.js`, `wspolne/komunikacja.js`, `wspolne/uruchomienie.js`.
-- Publiczny interfejs (eksporty): `wczytajSesje`, `pokazLogowanie`, `wylogujLokalnie`, `b64DoBufora`, `buforDoB64`, `nazwaUrzadzenia`, `kluczeDostepuWPrzegladarce`, `rysujLogowanie`, `zarejestrujUrzadzenie`, `pochodzenieKlucza`, `uzyjBiletu`, `zanotujAktywnosc`, `sprawdzBezczynnosc`, `przygotujPrzyciskWylogowania`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/config-dane.js`, `wspolne/config-zasoby-dane.js`, `wspolne/hooki-dane.js`, `wspolne/komunikacja.js`,
+  `wspolne/konfiguracja-dane.js`, `wspolne/uruchomienie.js`, `komponenty/asystent`, `komponenty/dostep`, `komponenty/eksplorator`,
+  `komponenty/odwiedziny`, `komponenty/okno-naprawy`, `komponenty/profil`, `komponenty/serwery-dodawanie`, `komponenty/strony`, `komponenty/telefon`,
+  `komponenty/terminal`, `komponenty/wydania`, `komponenty/zlecenia`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `wczytajSesje()`
+  - `pokazLogowanie()`
+  - `wylogujLokalnie(powod)`
+  - `b64DoBufora(tekst)`
+  - `buforDoB64(bufor)`
+  - `nazwaUrzadzenia()`
+  - `kluczeDostepuWPrzegladarce()`
+  - `rysujLogowanie()`
+  - `async zarejestrujUrzadzenie(sesja)`
+  - `pochodzenieKlucza(u)`
+  - `async uzyjBiletu()`
+  - `zanotujAktywnosc()`
+  - `sprawdzBezczynnosc()`
+  - `przygotujPrzyciskWylogowania()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `logowanie-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

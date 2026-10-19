@@ -4,8 +4,14 @@
 Blok z nagłówkiem, który użytkownik rozwija i zwija; stan otwarcia przetrwa odświeżenie widoku (strona przerysowuje się co kilka sekund).
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/config-uruchomienia`, `komponenty/config-raport`, `komponenty/config-alarmy`, `komponenty/config-miejsce`, `komponenty/config-zmiany`, `komponenty/konfiguracja-historia`.
-- Publiczny interfejs (eksporty): `rozwijanyBlok(klucz, tytul, tresc, domyslnieOtwarty)`.
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/config-alarmy`, `komponenty/config-code-cli`, `komponenty/config-edycja`, `komponenty/config-instrukcja`,
+  `komponenty/config-miejsce`, `komponenty/config-podglad-zasobu`, `komponenty/config-uruchomienia`, `komponenty/konfiguracja-wdrozenie`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `rozwijanyBlok(klucz, tytul, tresc, domyslnieOtwarty)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `rozwijany-blok` należą wyłącznie do tego komponentu.
 
 ## Wykaz

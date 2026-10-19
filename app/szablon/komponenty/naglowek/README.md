@@ -4,8 +4,16 @@
 Nagłówek aplikacji: logo, nawigacja główna, przyciski, stan połączenia i przewijanie.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/panel-nawigacji/panel-nawigacji.js`, `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`.
-- Publiczny interfejs (eksporty): `modelNawigacji`, `wezelZnacznika`, `rysujNawigacje`, `przygotujPrzyciskiGorne`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rysowanie-widoku.js`, `wspolne/uruchomienie.js`, `komponenty/panel-nawigacji`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `modelNawigacji()`
+  - `wezelZnacznika(z)`
+  - `rysujNawigacje()`
+  - `przygotujPrzyciskiGorne()`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `naglowek-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

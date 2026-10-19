@@ -4,8 +4,19 @@
 Obszar „Witryny”: witryny i certyfikaty serwera WWW oraz sprawdzenia odnośników.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/odwiedziny/odwiedziny.js`, `komponenty/strony/strony.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ocenaObszaruWitryny`, `trescWitryny`, `witrynyLinkiPrzyciskTeraz`, `witrynyLinkiPrzejsciaCelu`, `witrynyLinkiWynikTeraz`, `witrynyLinkiKrokWizyty`, `witrynyLinkiWizyty`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/odwiedziny`, `komponenty/strony`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ocenaObszaruWitryny(ctx)`
+  - `trescWitryny(ctx)`
+  - `witrynyLinkiPrzyciskTeraz(e)`
+  - `witrynyLinkiPrzejsciaCelu(c)`
+  - `witrynyLinkiWynikTeraz(e)`
+  - `witrynyLinkiKrokWizyty(w, o)`
+  - `witrynyLinkiWizyty(w)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `witryny-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

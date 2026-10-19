@@ -1,13 +1,29 @@
 # odwiedziny
 
 ## Cel
-Obszar „Odwiedziny”: statystyki witryn i usług firmy oraz wyniki w Google.
+Ekran „Odwiedziny”: statystyki witryn i usług firmy oraz wyniki w Google.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/historia-napraw/historia-napraw.js`, `komponenty/naglowek/naglowek.js`, `komponenty/witryny/witryny.js` (`odwiedziny-adresy.js`), `wspolne/uruchomienie.js`
-  (rejestruje `rozbierzOdwiedziny` w `trasy.js`), `wspolne/widoki.js` (widoki przez pakiet na żądanie `narzedzia`).
-- Publiczny interfejs (eksporty): `odwiedziny-adresy.js` — `OKRESY_ODWIEDZIN`, `GRUPY_ODWIEDZIN`, `KTO_ODWIEDZIN`, `POLA_FILTRU`, `adresOdwiedzin`, `rozbierzOdwiedziny`, `zapiszPlikCsv`, `przyciskCsv`;
-  `odwiedziny.js` — `widokOdwiedziny`, `widokWizytyOdwiedzin` i funkcje pobierania widoku (pakiet `narzedzia`).
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/uruchomienie.js`, `komponenty/historia-napraw`, `komponenty/naglowek`, `komponenty/witryny`.
+- Pakiet na żądanie: `narzedzia` (`GET /api/pakiet?nazwa=narzedzia`) — kod komponentu nie jest częścią strony głównej.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `odwiedziny-adresy.js`:
+    - `OKRESY_ODWIEDZIN`
+    - `GRUPY_ODWIEDZIN`
+    - `KTO_ODWIEDZIN`
+    - `POLA_FILTRU`
+    - `adresOdwiedzin(podwidok, filtr, id)`
+    - `rozbierzOdwiedziny(czesci, zapytanie, brak)`
+    - `zapiszPlikCsv(nazwa, wiersze)`
+    - `przyciskCsv(o)`
+  - `odwiedziny.js`:
+    - `widokWizytyOdwiedzin(t)` — Karta wizyty
+    - `widokOdwiedziny(t)`
+<!-- koniec -->
+- Rozbiór adresów `#/odwiedziny…` rejestruje w `wspolne/trasy.js` moduł `wspolne/uruchomienie.js` (`rozbierzOdwiedziny`); widok ładuje pakiet na żądanie `narzedzia` przez `wspolne/widoki.js`.
 - Punkty styku: klasy z przedrostkiem `odwiedziny-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

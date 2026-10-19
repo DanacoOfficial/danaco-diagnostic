@@ -1,11 +1,17 @@
 # config-alarmy
 
 ## Cel
-Zakładka „Alarmy” w Danaco Config: naruszenia zasady Code CLI (miejsce działa inaczej, wywołanie spoza rejestru, program spoza Code CLI, błędy wersji), wynik przeszukania kodu projektów (treść zapisana w kodzie, wywołania bez `danaco-code-cli`) i wyjątki zatwierdzone przez właściciela.
+Karta „Alarmy” na ekranie Danaco Config: naruszenia zasady Code CLI, wynik przeszukania kodu projektów i wyjątki zatwierdzone przez właściciela. Zakres: naruszenia zasady Code CLI (miejsce działa inaczej, wywołanie spoza rejestru, program spoza Code CLI, błędy wersji), wynik przeszukania kodu projektów (treść zapisana w kodzie, wywołania bez `danaco-code-cli`) i wyjątki zatwierdzone przez właściciela.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `komponenty/zakladka-config`.
-- Publiczny interfejs (eksporty): `trescAlarmow(raport)`.
+- Pakiet na żądanie: `config` (`GET /api/pakiet?nazwa=config`) — kod komponentu nie jest częścią strony głównej.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `trescAlarmow(raport)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `config-alarmy-` należą wyłącznie do tego komponentu; karty alarmów rysuje komponent `alarm` (alarm obszaru `config` prowadzi do tej zakładki).
 
 ## Wykaz

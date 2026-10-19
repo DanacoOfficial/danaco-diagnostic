@@ -13,8 +13,31 @@ Po przygotowaniu fokus trafia na tytuł okna (`#okno-akcji-tytul`, `tabindex=-1`
 naprawy bez przeczytania skutków (decyzja D-34).
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/asystent/asystent.js`, `komponenty/dostep/dostep.js`, `komponenty/dyski/dyski.js`, `komponenty/eksplorator/eksplorator.js`, `komponenty/historia-napraw/historia-napraw.js`, `komponenty/konta/konta.js`, `komponenty/kontenery/kontenery.js`, `komponenty/logowanie/logowanie.js`, `komponenty/maszyny/maszyny.js`, `komponenty/odwiedziny/odwiedziny.js`, `komponenty/procesy/procesy.js`, `komponenty/profil/profil.js`, `komponenty/serwery-dodawanie/serwery-dodawanie.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/strony/strony.js`, `komponenty/telefon/telefon.js`, `komponenty/terminal/terminal.js`, `komponenty/uslugi/uslugi.js`, `komponenty/ustawienia-asystenta/ustawienia-asystenta.js`, `komponenty/witryny/witryny.js`, `komponenty/zadania/zadania.js`, `komponenty/zapora/zapora.js`, `wspolne/komunikacja.js`.
-- Publiczny interfejs (eksporty): `liczbaDzialajacych`, `kontekstZakonczProces`, `kontekstAkcjiUslugi`, `kontekstZatrzymajMaszyne`, `oknoAkcji`, `OKNO`, `KOMUNIKATY_BLEDOW`, `zadanieUslugi`, `bladZOdpowiedzi`, `otworzOknoAkcji`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/config-akcje.js`, `wspolne/config-dane.js`, `wspolne/config-zasoby-akcje.js`, `wspolne/config-zasoby-dane.js`,
+  `wspolne/hooki-dane.js`, `wspolne/komunikacja.js`, `wspolne/konfiguracja-dane.js`, `komponenty/aktualizacje`, `komponenty/alarmy-dzialania`,
+  `komponenty/asystent`, `komponenty/automatyzacje`, `komponenty/centrum-napraw`, `komponenty/config-code-cli`, `komponenty/config-edycja`,
+  `komponenty/config-historia-zasobow`, `komponenty/config-podglad-zasobu`, `komponenty/config-polityka`, `komponenty/config-publikacja`,
+  `komponenty/config-wersje`, `komponenty/config-zmiany`, `komponenty/danaco-too`, `komponenty/dostep`, `komponenty/dostepy`, `komponenty/dyski`,
+  `komponenty/eksplorator`, `komponenty/historia-napraw`, `komponenty/hooki`, `komponenty/konta`, `komponenty/konta-modelu`, `komponenty/kontenery`,
+  `komponenty/logowanie`, `komponenty/maszyny`, `komponenty/odwiedziny`, `komponenty/polaczenia`, `komponenty/procesy`, `komponenty/profil`,
+  `komponenty/serwery-dodawanie`, `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/strony`, `komponenty/szukaj`, `komponenty/telefon`,
+  `komponenty/terminal`, `komponenty/uslugi`, `komponenty/ustawienia-asystenta`, `komponenty/uwierzytelnienia`, `komponenty/witryny`,
+  `komponenty/wydania`, `komponenty/zadania`, `komponenty/zakladka-config`, `komponenty/zapora`, `komponenty/zlecenia`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `liczbaDzialajacych(st)`
+  - `kontekstZakonczProces(p, serwer, nadrzedny)`
+  - `kontekstAkcjiUslugi(akcja, u, serwer)`
+  - `kontekstZatrzymajMaszyne(strefa, x, serwer)`
+  - `oknoAkcji`
+  - `OKNO`
+  - `KOMUNIKATY_BLEDOW`
+  - `async zadanieUslugi(sciezka, cialo, limit)`
+  - `bladZOdpowiedzi(odp)`
+  - `otworzOknoAkcji(kontekst)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `okno-naprawy-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

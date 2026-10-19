@@ -4,8 +4,15 @@
 Obszar „Procesor”: obciążenie, oczekiwanie i zdania oceny.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/pulpit/pulpit.js`, `komponenty/strona-serwera/strona-serwera.js`, `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ocenaProcesora`, `ocenaObszaruProcesor`, `trescProcesor`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/rejestr-obszarow.js`, `komponenty/pulpit`, `komponenty/strona-serwera`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ocenaProcesora(st)`
+  - `ocenaObszaruProcesor(ctx)`
+  - `trescProcesor(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `procesor-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

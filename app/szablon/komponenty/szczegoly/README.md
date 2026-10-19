@@ -4,8 +4,27 @@
 Strony szczegółów: proces, usługa, kontener, maszyna, sesja, alarm i grupa.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/aktualizacje/aktualizacje.js`, `komponenty/alarmy-dzialania/alarmy-dzialania.js`, `komponenty/kontenery/kontenery.js`, `komponenty/kosz/kosz.js`, `komponenty/maszyny/maszyny.js`, `komponenty/sesje-claude/sesje-claude.js`, `komponenty/uslugi/uslugi.js`, `komponenty/witryny/witryny.js`, `komponenty/zadania/zadania.js`.
-- Publiczny interfejs (eksporty): `faktySzczegolow`, `sekcjaSzczegolow`, `zapamietajWidziany`, `zniknal`, `szkieletSzczegolow`, `alarmyElementu`, `widokProces`, `widokUsluga`, `widokKontener`, `widokMaszyna`, `widokSesja`, `widokAlarm`, `widokGrupa`.
+<!-- generowane: importujace -->
+- Moduły importujące: `wspolne/widoki.js`, `komponenty/aktualizacje`, `komponenty/alarmy-dzialania`, `komponenty/config-miejsce`,
+  `komponenty/config-uruchomienia`, `komponenty/config-wersje`, `komponenty/konfiguracja-plik`, `komponenty/kontenery`, `komponenty/maszyny`,
+  `komponenty/repozytorium-konfiguracji`, `komponenty/sesje-claude`, `komponenty/uslugi`, `komponenty/witryny`, `komponenty/zadania`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `faktySzczegolow(wiersze)`
+  - `sekcjaSzczegolow(klucz, tytul, ...tresc)`
+  - `zapamietajWidziany(t, obiekt)`
+  - `zniknal(t, tekstListy)`
+  - `szkieletSzczegolow(t, o)`
+  - `alarmyElementu(nazwa, st, test)`
+  - `widokProces(t)`
+  - `widokUsluga(t)`
+  - `widokKontener(t)`
+  - `widokMaszyna(t)`
+  - `widokSesja(t)`
+  - `widokAlarm(t)`
+  - `widokGrupa(t)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `szczegoly-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

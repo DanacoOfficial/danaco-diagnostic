@@ -4,8 +4,13 @@
 Panel obszarów serwera: lista obszarów z licznikami uwag i przełącznik serwera.
 
 ## Kto korzysta
-- Moduły importujące: `komponenty/strona-obszaru/strona-obszaru.js`.
-- Publiczny interfejs (eksporty): `panelObszarow`.
+<!-- generowane: importujace -->
+- Moduły importujące: `komponenty/strona-obszaru`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `panelObszarow(nazwa, aktywny, oceny)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `obszary-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz

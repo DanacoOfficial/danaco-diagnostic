@@ -4,8 +4,14 @@
 Obszar „Sieć”: interfejsy, drogi i role.
 
 ## Kto korzysta
+<!-- generowane: importujace -->
 - Moduły importujące: `wspolne/rejestr-obszarow.js`.
-- Publiczny interfejs (eksporty): `ocenaObszaruSiec`, `trescSiec`.
+<!-- koniec -->
+<!-- generowane: interfejs -->
+- Publiczny interfejs (eksporty):
+  - `ocenaObszaruSiec(ctx)`
+  - `trescSiec(ctx)`
+<!-- koniec -->
 - Punkty styku: klasy z przedrostkiem `siec-` należą wyłącznie do tego komponentu; inne komponenty dostają zmiany wyglądu przez zmienne CSS (`--…`) albo własne klasy-aliasy w swoich arkuszach.
 
 ## Wykaz
