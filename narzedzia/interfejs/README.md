@@ -24,7 +24,7 @@ lista kontrolna orkiestratora po scaleniu (`python3 -m narzedzia.interfejs.gener
 | `kontenery` | nazwy kontenerów `data-komponent` z treści `index.html` (bez powtórzeń, w kolejności); kontener bez katalogu komponentu tylko z listy `KONTENERY_BEZ_KOMPONENTU` |
 | `pakiety_na_zadanie` | nazwa pakietu (`narzedzia`, `hooki`, `obszary`, `config`) → nazwy komponentów, których moduły strona pobiera przez `GET /api/pakiet` po wejściu na ich trasę |
 | `zaleznosci_kaskady` | pary `[rozszerzający, rozszerzany]`: arkusz komponentu rozszerzającego musi stać po arkuszu rozszerzanego (pilnuje `test_kolejnosc_kaskady.py`; pełna lista zamierzonych par w `app/szablon/README.md`) |
-| `grupa` | komponent → grupa docelowa (`podstawa`, `szkielet`, `obszary`, …); puste do fali 2 (W15), przegrupowanie katalogów w fali 3 |
+| `grupa` | komponent → grupa (każdy komponent ma dokładnie jedną; dozwolone: `podstawa`, `szkielet`, `wlasciciel`, `serwery`, `obszary`, `pliki`, `terminal`, `asystent`, `poczta`, `strony`, `odwiedziny`, `repozytorium-konfiguracji`, `konfiguracja-code-cli`, `narzedzia` — lista `GRUPY` w `interfejs/manifest.py`); nazwa grupy to nazwa przyszłego katalogu `komponenty/<grupa>/<nazwa>/` (dziś katalogi leżą płasko, a grupy widać w manifeście i w `app/szablon/komponenty/README.md`) |
 
 Kopia pól `arkusze` i `moduly` leży w `app/testy/kontraktowe/kontrakt/kaskada.json`: zmiana kolejności wymaga zmiany obu plików w jednym commicie.
 

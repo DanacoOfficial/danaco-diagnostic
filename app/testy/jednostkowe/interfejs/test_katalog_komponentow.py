@@ -46,15 +46,18 @@ class TestKataloguKomponentow(unittest.TestCase):
         with self.assertRaisesRegex(BladKatalogu, "dwa katalogi komponentu „tabela”"):
             katalog_komponentow.zbuduj(self.korzen)
 
-    def test_komponent_bez_readme_to_blad_poza_lista_wyjatkow(self) -> None:
+    def test_komponent_bez_readme_to_blad_bez_wyjatkow(self) -> None:
         _komponent(self.korzen, "pole", readme=False)
         with self.assertRaisesRegex(BladKatalogu, "komponent „pole” nie ma README.md"):
             katalog_komponentow.zbuduj(self.korzen)
-        self.assertIn("uwierzytelnienia", katalog_komponentow.BEZ_README_DO_CZASU_SCALENIA)
-        (self.korzen / "komponenty" / "pole").rename(self.korzen / "komponenty" / "uwierzytelnienia")
-        for plik in (self.korzen / "komponenty" / "uwierzytelnienia").iterdir():
-            plik.rename(plik.with_name(plik.name.replace("pole", "uwierzytelnienia")))
-        self.assertEqual(sorted(katalog_komponentow.zbuduj(self.korzen)), ["uwierzytelnienia"])
+        self.assertFalse(hasattr(katalog_komponentow, "BEZ_README_DO_CZASU_SCALENIA"), "wyjątek dla komponentu bez README zniknął po dopisaniu README uwierzytelnień")
+
+    def test_grupa_katalogu_to_nazwa_katalogu_nadrzednego_albo_brak_w_ukladzie_plaskim(self) -> None:
+        _komponent(self.korzen, "przycisk")
+        _komponent(self.korzen, "obszary/dyski")
+        komponenty = katalog_komponentow.zbuduj(self.korzen)
+        self.assertIsNone(komponenty["przycisk"].grupa_katalogu)
+        self.assertEqual(komponenty["dyski"].grupa_katalogu, "obszary")
 
     def test_katalog_bez_plikow_komponentu_i_bez_podkatalogow_to_blad(self) -> None:
         (self.korzen / "komponenty" / "smieci").mkdir(parents=True)
