@@ -3,8 +3,8 @@
 polskie odmowy z błędów systemu (`odmowa_systemu`), zapis obok z podmianą (`_zapisz_obok`) i przemianowanie bez nadpisania.
 
 Prymitywy wydzielone z eksploratora plików (`domeny/pliki/eksplorator.py`): korzysta z nich ponad dwadzieścia modułów, które nie potrzebują
-operacji eksploratora. `BladPliku` dziedziczy tu wprost z `Exception`; docelowo `BladPliku(BladAkcji)` w `rdzen/bledy.py` — do fali 2,
-bo `BladAkcji` leży dziś w `uwierzytelnianie.py` w korzeniu pakietu, a warstwa wspólna nie importuje domen.
+operacji eksploratora. `BladPliku` jest zdefiniowany w `rdzen/bledy.py` (podklasa `BladAkcji`) i stąd reeksportowany, bo moduły importują go
+z tego modułu.
 """
 
 import contextlib
@@ -21,6 +21,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, BinaryIO
+
+from ..rdzen.bledy import BladPliku
 
 MAKS_DLUGOSC_SCIEZKI = 4096
 MAKS_DLUGOSC_NAZWY = 255
@@ -55,13 +57,6 @@ SUFIKS_USUNIETEGO = " (deleted)"
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
 Tozsamosc = tuple[int, int]
-
-
-class BladPliku(Exception):
-    def __init__(self, kod: str, komunikat: str) -> None:
-        super().__init__(komunikat)
-        self.kod = kod
-        self.komunikat = komunikat
 
 
 def sciezka(tekst: Any) -> str:

@@ -28,6 +28,7 @@ from typing import Any
 
 from ...dziennik import dziennik
 from ...pliki import zapisz_atomowo
+from ...rdzen.bledy import BladAkcji  # reeksport do fali 3: importy `from .uwierzytelnianie import BladAkcji` działają bez zmian
 from ...ustawienia import Ustawienia
 
 WAZNOSC_TOKENU_S = 120
@@ -67,16 +68,6 @@ ODSTEP_EMAILI_RESETU_S = 600
 # Błędne kody z e-maila liczone łącznie dla wszystkich logowań i próśb o reset: sześciocyfrowy kod ma milion wartości, a każda nowa
 # prośba o reset (bez hasła) daje kolejne próby, więc limit na pojedynczy kod nie chroni przed zgadywaniem rozłożonym na wiele próśb.
 LIMIT_BLEDNYCH_KODOW_NA_GODZINE = 15
-
-
-class BladAkcji(Exception):
-    """Odmowa albo błąd akcji z kodem błędu z dokumentacja/kontrakt-api.md i zdaniem dla właściciela."""
-
-    def __init__(self, kod: str, komunikat: str, **dodatkowe: Any) -> None:
-        super().__init__(komunikat)
-        self.kod = kod
-        self.komunikat = komunikat
-        self.dodatkowe = dodatkowe
 
 
 @dataclass
