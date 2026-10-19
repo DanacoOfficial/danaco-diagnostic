@@ -11,7 +11,7 @@
    w nagłówku, zamknięcie karty albo godzina bez kliknięć i klawiszy (samo odświeżanie stanu się nie liczy).
 4. Naprawa: przycisk → okno z opisem skutków, ryzykiem i informacją, czy da się ją cofnąć → potwierdzenie przyciskiem → wynik.
    Żadna czynność nie wymaga przepisywania słowa, nazwy ani adresu: o wadze decyzji mówi ryzyko w oknie, a nie pole do wpisania
-   (decyzja właściciela z 11.10.2026).
+   (decyzja D-119).
 5. Naprawy przyjmuje wyłącznie serwer naprawczy (ustawienie `serwer_akcji`; wartości startowe: danaco-server). Naprawę własnego serwera
    wykonuje on lokalnie, a akcję na innym serwerze (danaco-nexus, danaco-system, danaco-web, danaco-data) wykonuje ten serwer na polecenie podpisane przez serwer naprawczy.
 6. Pięć błędnych haseł z rzędu (z dowolnych adresów) blokuje logowanie hasłem do zmiany hasła. Właściciel dostaje e-mail
@@ -79,8 +79,8 @@
      0,6–3 s ciszy (domyślnie 1,4 s) i wybór mikrofonu (nazwy po zgodzie na mikrofon). Instrukcja — edycja instrukcji systemowej z licznikiem
      znaków, walidacją w usłudze, 20 poprzednimi wersjami (podgląd, przywrócenie) i przywróceniem domyślnej. Model — model, wysiłek, limit czasu,
      liczba kroków i konto tylko do podglądu (zmienia je konfiguracja usługi). Diagnoza — stan „Głos”: cały tor rozmowy głosowej po kolei, z oceną „Działa / Uwaga / Nie działa” i radą „co zrobić” przy każdej pozycji. Przeglądarka: HTTPS, dostęp do mikrofonu (getUserMedia, MediaRecorder), zgoda na mikrofon, „Próbne nagranie” (1,5 s, pomiar poziomu, nagranie nigdzie nie wychodzi). Serwer (`GET /api/asystent/diagnoza`, bez modelu): asystent włączony, miejsce Code CLI i jego konto, próbny start jednostki na koncie miejsca z katalogiem roboczym asystenta (`/bin/true`; kod 200 = brak dostępu do katalogu), wolne konta modelu, rozpoznawanie i czytanie mowy. Gdy proces asystenta nie wystartuje (kody jednostki 200, 203, 216, 217, 226), rozmowa pokazuje przyczynę i odsyła do diagnozy zamiast „spróbuj jeszcze raz”; przycisk rozmowy głosowej, gdy mowa jest niedostępna, zostaje widoczny i mówi dlaczego. Zmiany zapisują się od razu i obowiązują od następnego pytania.
-   Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła i tokeny
-   zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent może wykonać sam albo zaproponować
+   Z każdym pytaniem asystent dostaje opis ekranu: adres widoku, tytuł, tekst widoku, zaznaczenie i otwarte okno (hasła, klucze dostępu
+   i klucze API zasłonięte); skrót stanu serwera z adresu dołącza usługa, strona go nie wysyła. Naprawę asystent może wykonać sam albo zaproponować
    przyciskiem, który otwiera zwykłe okno potwierdzenia.
 10. Nawigacja: górny pasek ma tylko tematy główne (Pulpit, Serwery, Pliki, Witryny i ruch, Poczta, Bezpieczeństwo,
    Narzędzia), każdy jest skrótem do swojej głównej strony. Najechanie na pasek wysuwa pod nim panel na całą szerokość okna
@@ -101,16 +101,24 @@ przyciskiem „wstecz” przeglądarki (wraca też przewinięcie, filtry i rozwi
 | `#/strony/<identyfikator>` | szczegóły pozycji: stan, wykres czasu odpowiedzi, sprawdzenia z zewnątrz i z własnego serwera, przerwy z 30 dni; „Sprawdź teraz” (wynik w bloku „Sprawdzenie na żądanie”), przejścia do Witryn Caddy serwera celu i do odwiedzin domeny |
 | `#/` | pulpit: kafelki serwerów z oceną („Wszystko w porządku”, „Wymaga uwagi”, „Wymaga reakcji”, „Brak łączności”), mini-miernikami i wstęgą ostatniej godziny, lista „Co wymaga uwagi” z radą, ostatnie naprawy |
 | `#/serwer/<serwer>` | strona serwera: najważniejsze liczby, wstęga ostatniej godziny, trzy najważniejsze alarmy i 15 kafelków obszarów |
-| `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń (rozdział „Terminal w przeglądarce”); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (temat Serwery, w kolumnie wyboru serwera pod „Przeglądem serwera”, dla serwera wybranego w panelu; temat wynika z tego, że terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
+| `#/serwer/<serwer>/terminal` | terminal w przeglądarce z samouczkiem poleceń ([opis](terminal.md)); przycisk „Terminal” na stronie serwera i pozycja „Terminal” w panelu stron nagłówka (temat Serwery, w kolumnie wyboru serwera pod „Przeglądem serwera”, dla serwera wybranego w panelu; temat wynika z tego, że terminal jest narzędziem jednego serwera, jak jego obszary, a nie ogólnym narzędziem jak Pomoc i Profil; nie ma jej przy serwerach wyłączonych) |
 | `#/serwer/<serwer>/<obszar>` | obszar: alarmy, procesor, pamięć (`/pamiec/grupy`, `/pamiec/procesy`, `/pamiec/swap`), dyski, usługi, zadania, kontenery, procesy, maszyny, sieć, sesje, kosz, kopie, `aktualizacje`, `dostep`, `konta`, `zapora`, `dzienniki`, `witryny`, `trend` (ostatnia godzina), naprawy z historią; liczby obszaru na górze, panel obszarów z boku |
 | `#/serwer/<serwer>/procesy/<pid>-<start>`, `uslugi/<jednostka>`, `zadania/<timer>`, `kontenery/<nazwa>`, `maszyny/<strefa>-<gniazdo>`, `sesje/<pid>-<start>`, `alarmy/<id>`, `pamiec/grupy/<rodzaj>:<nazwa>` | szczegóły: karta „W skrócie”, panel „Co możesz zrobić” z przyciskiem naprawy albo powodem blokady, pełne polecenie, przyczyny, powiązane strony |
 | `#/odwiedziny`, `#/odwiedziny/wizyty`, `#/odwiedziny/wizyty/<serwer>:<numer>`, `#/odwiedziny/google` | statystyki odwiedzin: przegląd („Teraz na stronach” z ostatnich 30 minut, liczby ze zmianą względem poprzedniego okresu, wykres z drugim przebiegiem poprzedniego okresu, zestawienie witryn obok siebie, zestawienia z przyciskiem „Pobierz CSV”), lista wizyt z filtrami, eksportem CSV i karta wizyty (przejścia: wszystkie wizyty z tego adresu IP z 90 dni, odwiedziny witryny, witryna i każda odwiedzona strona w nowej karcie; ścieżka zamaskowana przy zbieraniu zostaje tekstem), wyniki Google; filtry okresu, grupy i witryny są w adresie po `?` (np. `?okres=30&grupa=uslugi`) |
 | `#/pomoc`, `#/pomoc/<rozdzial>` | pomoc: czytanie strony, kolory, naprawy i ryzyko, słowniczek, klawiatura |
+| `#/zlecenia` | [Centrum zleceń](#centrum-zleceń): zespoły agentów w tle, agenci, decyzje, nowe zlecenie |
+| `#/wydania` | [Wydania](#wydania) programu ze strony: kontrola, przygotowanie, podgląd, wydanie, po wydaniu |
+| `#/koszty`, `#/koszty/zuzycie`, `#/koszty/limity` | [Koszty i limity](#koszty-i-limity): konta modelu, zużycie, limity pracy agentów |
+| `#/konta-modelu` | [Konta modelu](#konta-modelu): stan kont, klucze dostępu, reguły przełączania |
+| `#/dostepy` | [Dostępy](#dostępy): konta, konsole i klucze terminala, asystenta i automatów |
+| `#/serwer/<serwer>/danaco-too` | [Danaco Too](#danaco-too): stan rdzenia, wydania, urządzenia (obszar serwera danaco-server) |
+| `#/serwer/<serwer>/automatyzacje` | [Automatyzacje](#automatyzacje): synchronizacja repozytorium konfiguracji i zadania zaplanowane Danaco |
+| `#/danaco-config` | zakładka Danaco Config ([opis](danaco-config.md)); `#/serwer/<serwer>/konfiguracja` — repozytorium konfiguracji serwera |
+| `#/poczta` | [Poczta](poczta.md) |
 
 Parametry widoku po `?` (rozbiór w `parametryAdresu`, budowa w `zParametrami`; nieznane nazwy i niepoprawne wartości są pomijane, a adres z
 parametrem wraca przyciskiem „wstecz”): `?plik=<nazwa>` w `#/serwer/<serwer>/pliki/<katalog>` zaznacza wpis, przewija do niego i ustawia na nim
-fokus (brakujący wpis daje komunikat), `?katalog=<ścieżka>` w `#/serwer/<serwer>/terminal` otwiera terminal w tym katalogu (rozdział „Terminal w
-przeglądarce”), `?jednostka=<nazwa jednostki systemd>` w `#/serwer/<serwer>/dzienniki` ustawia filtr jednostki (rozdział „Dzienniki”);
+fokus (brakujący wpis daje komunikat), `?katalog=<ścieżka>` w `#/serwer/<serwer>/terminal` otwiera terminal w tym katalogu ([Terminal](terminal.md)), `?jednostka=<nazwa jednostki systemd>` w `#/serwer/<serwer>/dzienniki` ustawia filtr jednostki ([Dzienniki](zarzadzanie-serwerem.md#dzienniki));
 nowy parametr to wpis w `PARAMETRY_ADRESU` z rodzajem wartości. Wartości: ścieżka bezwzględna do 4096 znaków, nazwa pliku bez ukośnika, „.” i „..” do 255 znaków, nazwa jednostki ze
 znaków dozwolonych w systemd; żadna nie może mieć znaków sterujących. Filtry odwiedzin zostają przy własnym rozbiorze (`?okres=` itd.).
 
@@ -137,7 +145,7 @@ procesu nie jest już ucinany po 300 znakach (limit to `PATH_MAX`, 4096).
 
 ## Naprawy: ryzyko i cofnięcie
 Okno potwierdzenia pokazuje opis z żywych danych serwera, co się stanie, ryzyko (niskie, średnie, wysokie — kolorem, słowem
-i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi, więc dotyczą też drugiego serwera.
+i znaczkiem) oraz czy da się to cofnąć. Te same treści przychodzą z usługi, więc dotyczą też innego serwera Danaco.
 
 | Przycisk | Co robi | Ryzyko | Cofnięcie |
 |---|---|---|---|
@@ -196,11 +204,11 @@ pokazują), wynik (Wykonano, Wykonano częściowo, Odmowa, Błąd), cel i źród
 
 ## Sesje Claude (obszar „Sesje Claude”)
 
-Pełny obraz sesji obu serwerów w jednej tabeli (`danaco_code_cli_sessions.py`, odczyt `sesje-claude` na każdym serwerze, na drugim przez SSH).
+Pełny obraz sesji wszystkich serwerów w jednej tabeli (`domeny/zarzadzanie/sesje_code_cli.py`, odczyt `sesje-claude` na każdym serwerze, na pozostałych przez SSH).
 Procesy Claude wszystkich kont pochodzą ze stanu serwera (`sesje.claude[]`, z rodzajem: aplikacja Claude i terminal właściciela, podagent,
 asystent diagnostyki, Code CLI aplikacji z miejscem projektu — rozpoznawany po programie `code-cli/bin/claude-*` — i inne). Sesje zapisane
 to katalogi sesji (dawny wspólny `<sesje>/<konto>/<data>-<id>/` i układ W3 `<dom>/sessions/<projekt>/[<asystent>/]<data>-<id>/`) i transkrypty `projects/*/<id>.jsonl` katalogów konfiguracji Claude: domy wszystkich
-kont z `passwd`, konfiguracja asystenta, profile z `konfiguracje_claude` i `CLAUDE_CONFIG_DIR` działających procesów (czytane jako root).
+kont z `passwd`, konfiguracja asystenta, profile z `konfiguracje_claude` i `CLAUDE_CONFIG_DIR` działających procesów (czytane przez usługę).
 Sesja zapisana i jej proces (ten sam identyfikator) to jeden wiersz: tytuł (tytuł nadany w aplikacji, nazwa, cel z README, pierwsze pytanie),
 cel, katalog projektu, stan (aktywna, bezczynna, zapisana), rodzaj, konto, serwer, ostatnia aktywność, rozmiar na dysku (twarde dowiązania
 liczone raz). Znaczniki i podpowiedzi szablonu README (`<!-- … -->`, wiersze w nawiasach) nie trafiają na stronę — zamiast nich „bez opisu”.
@@ -210,12 +218,12 @@ polecenia przejęcia do skopiowania (`danaco-session-takeover <id> --uruchom`, t
 z maskowaniem sekretów, odczyt `sesja-opis`) i przebieg rozmowy (odczyt `sesja-przebieg`: pytania, odpowiedzi, wywołania narzędzi skrótowo,
 wyniki skrócone do 400 znaków, maskowanie sekretów, strony po 60 wpisów liczone od pozycji w pliku w obie strony, okno najwyżej 4 MiB, wpis
 dłuższy pomijany z informacją). Strona wskazuje sesję kluczem (identyfikator albo `konto/katalog`), nigdy ścieżką.
-Usuwanie do kosza (`usun-sesje-claude`) obejmuje wyłącznie katalogi pojedynczych sesji o nazwie `<RRRR-MM-DD>-<8 znaków identyfikatora>` i ich transkrypty. Chronione są domy kont z `passwd`, katalogi asystentów i grup tożsamości (`danaco-official`, `danaco-code-cli`, `danaco-vm-remote`; zarządza nimi danaco-account), wpisy leżące bezpośrednio w domu konta i samo drzewo `sessions/` z katalogami projektów, żeby kolejne sesje miały gdzie się zapisać (zabezpieczenie po zdarzeniu z 15.10.2026, gdy ustawienie `sesje` wskazywało `danaco-user`). Tryb próbny bez zmian na dysku: `sudo danaco-diagnostic code-cli-sessions-dry-run [--json] [--all]` — sesje do usunięcia ze ścieżkami, zablokowane z powodem, katalogi odrzucone jako niebędące sesją i lista katalogów chronionych.
+Usuwanie do kosza (`usun-sesje-claude`) obejmuje wyłącznie katalogi pojedynczych sesji o nazwie `<RRRR-MM-DD>-<8 znaków identyfikatora>` i ich transkrypty. Chronione są domy kont z `passwd`, katalogi asystentów i grup tożsamości (`danaco-official`, `danaco-code-cli`, `danaco-vm-remote`; zarządza nimi danaco-account), wpisy leżące bezpośrednio w domu konta i samo drzewo `sessions/` z katalogami projektów, żeby kolejne sesje miały gdzie się zapisać (zabezpieczenie na wypadek, gdy ustawienie `sesje` wskazuje zły katalog, np. `danaco-user` zamiast `danaco-users`). Tryb próbny bez zmian na dysku: `sudo danaco-diagnostic code-cli-sessions-dry-run [--json] [--all]` — sesje do usunięcia ze ścieżkami, zablokowane z powodem, katalogi odrzucone jako niebędące sesją i lista katalogów chronionych.
 
 ## Opis usług i porządek procesów (powiązanie z sesjami)
 Strona odpowiada na pytania „co to jest, do którego projektu należy, czy to ważne i czy ktoś jeszcze tego używa”.
 
-**Opis i ważność usług** (`opisy_uslug.py`). Każda usługa ma w stanie `opis_prosty` (do czego służy, po polsku), `projekt`
+**Opis i ważność usług** (`wspolne/opisy_uslug.py`). Każda usługa ma w stanie `opis_prosty` (do czego służy, po polsku), `projekt`
 (Nexus 1.0, Nexus 2.0, danaco-lex, e-kancelaria, danaco-group, Poczta, Diagnostyka, Claude Code, Infrastruktura Danaco, System
 albo nazwa katalogu projektu) i `waznosc`: **system** — nie ruszać, **projekt** — działa dla klientów, **narzędzie** — można
 zatrzymać, **pozostalosc** — można zakończyć. Źródła, od najpewniejszego: słownik znanych usług systemowych (np. `chrony` to
@@ -224,7 +232,7 @@ jako środowisko testowe), katalog z jednostki systemd (`WorkingDirectory` albo 
 `/danaco-nexus/danaco-projects/<projekt>/…`) i projekt compose kontenera. Usługa bez żadnej wskazówki nie ma oceny. Lista usług ma
 kolumny „Ważność” i „Projekt” oraz filtry po obu.
 
-**Sesja procesu** (`porzadek.py`). Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code (`ccd-cli`). Identyfikator
+**Sesja procesu** (`zbieracze/porzadek.py`). Proces należy do sesji, gdy wśród jego przodków jest proces Claude Code (`ccd-cli`). Identyfikator
 sesji pochodzi, w tej kolejności, z `--resume`/`--session-id` w wierszu poleceń, ze zmiennych `CLAUDE_CODE_SESSION_ID` i `DANACO_SESSION`
 (z `/proc/<pid>/environ` czytane są tylko nazwane zmienne), z otwartego katalogu zadań sesji
 (`…/.claude/sesje/…/<identyfikator>/tasks`, odczyt `/proc/<pid>/fd` wymaga roota) i z dopasowania po nazwie albo czasie startu. Katalog
@@ -244,7 +252,7 @@ i uchwyty zgłaszania awarii, razem z pamięcią i liczbą procesów), procesy �
 jednej usługi i procesy jednego kontenera (z opisem, projektem i ważnością jak wyżej). **Bezczynność** grupy to średnie zużycie
 procesora z migawek zapisywanych co minutę (do 31 minut): bezczynna, gdy od co najmniej 10 minut nie miała przedziału z pracą (ponad 2%
 rdzenia); bez historii (po restarcie usługi) grupa starsza niż godzina i średnio poniżej 0,3% od uruchomienia jest bezczynna, a młodsza
-— „za krótko obserwowana”. Progi są stałymi w `porzadek.py` z uzasadnieniem w komentarzach.
+— „za krótko obserwowana”. Progi są stałymi w `zbieracze/porzadek.py` z uzasadnieniem w komentarzach.
 
 **Pozostałość** to grupa, której sesja jest zakończona i która działa dłużej niż 15 minut, albo grupa z połączenia SSH bez Claude,
 bezczynna i starsza niż 6 godzin (połączenie SSH nie dowodzi śmierci sesji, bo pomocnik może obsługiwać sesję z komputera właściciela).
@@ -261,11 +269,11 @@ numerami procesów trafia do dziennika akcji. Obszar „Procesy” ma blok „Po
 projektem i ważnością, filtry po rodzaju, projekcie i ważności), obszar „Sesje Claude” — kolumnę „Stan” z celem sesji, a procesy z
 list pamięci i procesora — znacznik „Pozostałość po sesji” oraz sekcję „Sesja i grupa” na stronie procesu. Szczegóły grup nie są częścią
 `/api/stan` (dochodzi tylko krótkie podsumowanie `procesy.porzadek` i znaczniki przy procesach): strona pobiera je na żądanie trasą
-`POST /api/procesy/porzadek` (odczyt z drugiego serwera idzie podpisanym poleceniem `porzadek-procesow`).
+`POST /api/procesy/porzadek` (odczyt z innego serwera Danaco idzie podpisanym poleceniem `porzadek-procesow`).
 
 ## Zarządzanie usługami
-Logika leży w `zarzadzanie_uslugami.py` (ochrona, działania według stanu, zależności, dziennik, wykonanie) i nie zna listy ani
-strony, więc może z niej korzystać także obszar timerów. Zakres: każda jednostka `.service` serwera (lista pokazuje też zatrzymane
+Logika leży w `domeny/zarzadzanie/uslugi_akcje.py` (akcje według stanu, zależności, dziennik, wykonanie) i nie zna listy ani
+strony, więc może z niej korzystać także obszar zadań zaplanowanych. Zakres: każda jednostka `.service` serwera (lista pokazuje też zatrzymane
 i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usługi zatrzymane pomija).
 - Usługi niewczytane: `list-units --all` zwraca tylko jednostki trzymane w pamięci systemd, więc zainstalowana usługa z plikiem `enabled`,
   `enabled-runtime` albo `disabled`, której nic nie uruchomiło (np. `mariadb`, `php8.5-fpm`, `danaco-nexus-valkey-przedsionek`), dochodzi z
@@ -278,7 +286,7 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
   pobierany przy wejściu na kartę i przyciskiem „Odśwież dziennik”, wpisy od najnowszego z oznaczeniem „[błąd]”/„[uwaga]”, maskowanie sekretów
   jak w Dziennikach; link „Pełny dziennik…” otwiera zakładkę Dzienniki z `?jednostka=`. Wyzwalacz-timer, który jest na liście zadań, prowadzi do
   strony zadania, a karta zadania prowadzi do usługi uruchamianej przez timer (gdy jest na liście usług) i do jej dziennika w Dziennikach.
-- Bez ochrony i bez list chronionych (decyzja właściciela z 11.10.2026): każdą usługę można uruchomić, zatrzymać, wyłączyć i uruchomić ponownie,
+- Bez ochrony i bez list chronionych (decyzja D-117): każdą usługę można uruchomić, zatrzymać, wyłączyć i uruchomić ponownie,
   a każdy jej proces zakończyć. Usługi krytyczne dla serwera (`danaco_diagnostic/krytyczne.py`: SSH, systemd-* i dbus, sieć, Docker, user@*,
   Caddy, usługa diagnostyki, bazy danych, cron, unbound, zapora, fail2ban, konsola awaryjna, Veeam, `danaco-srodowiska`) dostają w oknie
   ostrzeżenie „Obiekt krytyczny dla serwera” z opisem skutku (np. zatrzymanie SSH odcina dostęp przez SSH, a zatrzymanie diagnostyki tę stronę), wysokie
@@ -289,3 +297,81 @@ i zamaskowane usługi z `list-units`; statyczne, nieustawialne i nie-Danaco usł
   obsługuje `systemd-networkd` (osobnej jednostki nie ma).
 - Zakończenie procesu (`zakoncz-proces`) nie sprawdza żadnych list: proces z grupy usługi dostaje sygnał (SIGTERM, po 10 s SIGKILL), a usługa nie jest zatrzymywana
   (zatrzymuje ją osobny przycisk „Zatrzymaj”). Odmowa tylko z powodów technicznych (wątek jądra, zombie).
+
+## Centrum zleceń
+Ekran `#/zlecenia` pokazuje i steruje zespołem agentów w tle (program zespołu agentów części A; strona nie ma własnego stanu zlecenia). Karty: **Zlecenia** (zespoły z eksportu `work-orders`, a bez eksportu agenci jednej sesji;
+warunki stopu, role, przebieg na żywo), **Agenci** (wszyscy agenci w tle trzech kont, wiadomość do agenta i zatrzymanie), **Decyzje** (sprawy czekające na właściciela z `work-decisions`: tylko pokaz i „Pokaż w sesji”) i **Nowe zlecenie**
+(zapis do kolejki zleceń, z której pobiera je program zespołu). Przycisk „Zatrzymaj wszystko” jest wyłącznikiem awaryjnym. Widok odświeża się co 5 s, dopóki jest otwarty; na danaco-nexus czyta stan nexusa, a akcje są tylko tam, gdzie działa zespół agentów.
+- Akcje (przez okno skutków, [lista](akcje.md#centrum-zleceń-zlecenia)): `run-order`, `pause-order`, `resume-order`, `stop-order`, `takeover-order`, `message-agent`, `stop-all-agents`. Zatrzymanie, wiadomość, wstrzymanie i wznowienie to polecenia programu zespołu agentów.
+- Trasy odczytu: `GET /api/orders/{list,details,agents,decisions,trace}` (nazwy angielskie są kontraktem zewnętrznym, decyzja D-04). Nadzór liczy alarmy budżetu i braku postępu do pliku kontroli `data/kontrole/zlecenia.json`.
+- Ryzyko: wiadomość i wstrzymanie niskie; zatrzymanie agenta i „Zatrzymaj wszystko” przerywają pracę w toku bez cofnięcia. Moduły: `domeny/zlecenia/`.
+
+## Wydania
+Ekran `#/wydania` wydaje program ze strony w pięciu krokach: **Kontrola**, **Przygotowanie** (walidator interfejsu, testy, wersja, staging), **Podgląd** (zatwierdzenia od produkcji, różnice, ryzyko, zrzuty ekranu, wynik staging),
+**Wydanie** (z postępem zadania czytanym z jego pliku) i **Po wydaniu** (kontrola produkcji i pamięci usług, powrót automatyczny przy błędzie). „Cofnij” przywraca poprzednią wersję jednym przyciskiem, historia wydań ma „Cofnij tu”,
+a „Wyślij main” wysyła zatwierdzenia do GitHuba osobno i tylko po potwierdzeniu. Wydania działają tylko na danaco-server (tam leży projekt); na danaco-nexus ekran jest informacją.
+- Akcje: `release-prepare`, `release-run`, `release-rollback`, `push-main` ([lista](akcje.md#wydania-wydania)); każda uruchamia narzędzie wydań w osobnej jednostce systemd, więc restart usługi nie przerywa wydania. Trasy: `GET /api/releases/{state,preview,screenshot,progress}` i `POST /api/releases/check`.
+- Kroki i polecenia narzędzia: [Instalacja i wydania](instalacja-i-wydania.md#narzędzia-wydania-i-instalator). Moduły: `domeny/wydania/`.
+
+## Koszty i limity
+Ekran `#/koszty` (karty `#/koszty/konta`, `#/koszty/zuzycie`, `#/koszty/limity`) pokazuje zużycie kont modelu liczone z zapisów rozmów Code CLI (bez powtórzeń): pięć kart kont (okna 5 godzin i 7 dni, odnowienia, alarm ostatniego konta),
+zużycie według sesji, dni, agentów w tle, modeli, kont systemowych i projektów (doby w czasie UTC, kwoty ze stawką szacunkową oznaczone — decyzja D-27) oraz limity pracy agentów: zużycie wobec limitu, alarmy od 80 % i od 100 %, sprawy o przekroczonym limicie
+i formularz zbudowany ze schematu limitów, z podglądem „było → będzie” i zapisem przez okno potwierdzenia (rodzaj `limits` w akcji `zapisz-zasob-konfiguracji`).
+- Strona niczego nie egzekwuje: po przekroczeniu limitu program hooków zatrzymuje pracę agenta i zgłasza sprawę. Agregację uruchamia timer `danaco-diagnostic-costs.timer` co 5 minut (`danaco-diagnostic koszty`); alarmy trafiają do `data/kontrole/koszty.json`.
+- Trasy odczytu: `GET /api/costs/{accounts,usage,limits}`. Moduły: `domeny/koszty/` (koszty, limity); dane: `data/costs/`.
+
+## Konta modelu
+Ekran `#/konta-modelu` pokazuje konta modelu Danaco Official: stan i zużycie (5 godzin i tydzień), odnowienia, organizację, liczbę pracujących agentów i maskę klucza dostępu (prefiks, ostatnie cztery znaki, długość).
+- **Pokaż klucz** (`model-account-reveal`): pełny klucz do skopiowania po ponownym podaniu hasła Danaco Official; klucz zostaje w pamięci strony przez minutę.
+- **Nowy klucz**: logowanie do subskrypcji bez wychodzenia ze strony (`model-account-oauth-start` daje adres logowania, `model-account-oauth-finish` przyjmuje wklejony kod jako sekret żądania) albo wymiana klucza wklejonego przez właściciela (`model-account-token-set`).
+  Wymianę kodu na klucz, kontrolę w usłudze Anthropic, zapis i rozesłanie do wszystkich kopii na wszystkich serwerach robi pomocnik z uprawnieniami (wynik to raport dla każdej kopii: ścieżka, zapis, ponowne uruchomienie).
+- **Pomiar na żądanie** (`model-account-check`) i **reguły przełączania kont**: kolejność, próg, wiek stanu, interwał, wyłączenie z rotacji, rezerwa dla sesji głównej, przypięcia sesji i etykiety — z podglądem różnic i zapisem przez okno z hasłem
+  (rodzaj `model-accounts` w `zapisz-zasob-konfiguracji`). Akcje klucza działają tylko na serwerze strony ([lista](akcje.md#konta-modelu-konta_modelu)).
+- Trasa odczytu: `GET /api/model-accounts` (nazwa angielska to kontrakt zewnętrzny). Moduły: `domeny/konta_modelu/`.
+
+## Dostępy
+Ekran `#/dostepy` ustawia polami wyboru, kto i czym łączy się z serwerami: **terminal** (na tym serwerze i na innych, konto terminala, włączone konsole, konsola domyślna), **asystent** (konto, pełne uprawnienia bez `/haslo`, dostęp do innych serwerów i do komputera właściciela)
+oraz **konto techniczne każdego automatu** (połączenia między serwerami kontami z grupy `danaco-runtime`). Nazwy kont, kluczy i konsol pochodzą z modelu dostępów w danaco-config (`danaco-server-config/diagnostic/dostepy.json`), a bez modelu z wartości startowych programu
+(`diagnostic-config/dostepy.json`). Podgląd liczy się sam po każdej zmianie pola i pokazuje skutki w plikach konfiguracji z plakietką ryzyka; jeden przycisk „Zastosuj…” (jedno hasło Danaco Official) zapisuje zmianę i wdraża ją po kolei na serwerach, a postęp widać na żywo.
+- Akcje: `zapisz-dostepy`, `zastosuj-dostepy`, `wdroz-dostepy`, `dostepy-klucze` ([lista](akcje.md#dostępy-dostepy)); zapis i zastosowanie działają tylko na serwerze strony. Kontrole z modelu uruchamiane przed zapisem sprawdzają każdy argument będący ścieżką bezwzględną jak program (decyzja D-54).
+- Trasa odczytu: `GET /api/dostepy`; kontrola dostępu do komputera właściciela przed każdym połączeniem: `danaco-diagnostic dostep-komputera`. Projekt ekranu i spory do rozstrzygnięcia: [Ekran Dostępy](ekran-dostepy.md). Moduły: `domeny/dostepy/`.
+
+## Danaco Too
+Obszar „Danaco Too” serwera danaco-server (`#/serwer/<serwer>/danaco-too`): stan rdzenia i usług `danaco-too*` (z ponownym uruchomieniem przez okno akcji), wydania aplikacji ze spisu `/releases/latest.json`, kolejka kont modelu i zdarzenia przełączania kont w rdzeniu,
+urządzenia sparowane z programem, dziennik usług, połączenie programu z rdzeniem (parowanie kodem, wymiana klucza, odłączenie) oraz rozmowa z asystentem Too z tej strony. W wierszach stoi skutek (np. „Podpisany”, „suma kontrolna”), a szczegóły techniczne (Ed25519, minisign, pełna suma SHA-256) są w dymkach (decyzja D-55).
+Na pozostałych serwerach obszar tylko odsyła do danaco-server.
+- Trasy: `GET /api/danaco-too/stan`, `POST /api/danaco-too/{akcja,rozmowa}`; akcje idą przez API rdzenia, a nie przez listę akcji (decyzja D-26). Wymaga biblioteki `python3-cryptography` ([zależności opcjonalne](instalacja-i-wydania.md#zależności-opcjonalne)). Moduły: `domeny/danaco_too/`.
+
+## Automatyzacje
+Obszar „Automatyzacje” serwera (`#/serwer/<serwer>/automatyzacje`) łączy dwie rzeczy: **synchronizację** repozytorium konfiguracji danaco-config na wszystkich serwerach względem GitHuba (zatwierdzenia do wysłania i do pobrania, miejsca Code CLI do złożenia, przeszkody)
+z przyciskiem „Synchronizuj” oraz **automatyczne naprawy i synchronizacje z harmonogramem** (zadania Danaco odczytane ze stanu serwera) z włączaniem, wyłączaniem i uruchomieniem teraz.
+- „Synchronizuj” (`synchronizuj-konfiguracje`): wysłanie do GitHuba → pobranie bez scalania → złożenie miejsc Code CLI; okno skutków pokazuje plan, a dziennik kroków i punkt powrotu zostają. Odczyt `config-synchronizacja` pokazuje HEAD, gałąź, liczbę ręcznych zmian i zatwierdzeń przed i za repozytorium zdalnym.
+- Zadania zaplanowane (harmonogram, włącz, wyłącz, uruchom teraz) korzystają z istniejących akcji zadań ([Dostęp i zadania zaplanowane](akcje.md#dostęp-i-zadania-zaplanowane)). Moduły: `domeny/konfiguracja_code_cli/synchronizacja.py`, `domeny/zarzadzanie/zadania_akcje.py`.
+
+## Słowniczek
+Słowa, których strona i dokumentacja używają zawsze w tym samym znaczeniu (słownik końcowy planu naprawczego; decyzje D-22…D-45 w [rejestrze](decyzje-wlasciciela.md)).
+
+| Słowo | Znaczenie |
+|---|---|
+| strona | to, co widzi właściciel; „program” to oprogramowanie, a „usługa diagnostyki” — jego proces na serwerze (D-30, D-31) |
+| ekran | pozycja nawigacji: Odwiedziny, Poczta, Danaco Config, Koszty i limity |
+| karta | zakładka wewnątrz ekranu (np. Zużycie i Limity w Kosztach, Uruchomienia i Alarmy w Danaco Config) |
+| podkarta | zakładka wewnątrz karty |
+| panel | tylko panel nawigacji (wysuwany spod paska) i panel asystenta (boczny) |
+| okno | okno dialogowe: potwierdzenia naprawy, Właściwości, Ustawienia asystenta |
+| obszar | część strony serwera: Stan, Usługi, Zadania, Kontenery, Dyski… |
+| blok | fragment ekranu albo obszaru z własnym nagłówkiem |
+| naprawa | akcja z zamkniętej listy wykonana przez okno skutków; „działanie” to kolumna z przyciskami, „akcja” — słowo z kodu i dokumentacji kontraktu (D-33) |
+| serwer naprawczy | serwer, który sprawdza hasło i wysyła naprawy do pozostałych; w ustawieniach `serwer_akcji` (dziś danaco-server) |
+| inny serwer Danaco | każdy inny serwer; zamiast „drugi serwer”, bo program obsługuje do pięciu serwerów |
+| klucz dostępu | zamiast „token” (D-35): klucze kont modelu, GitHuba i urządzeń; „hasło dostępu” tylko dla haseł kont |
+| Ostrzeżenie | poziom bursztynowy alarmów, plakietek i ocen (D-32) |
+| zatwierdzenie, wysłanie do GitHuba | zamiast „commit” i „push”; „wersja zmiany” zamiast „rewizja” (D-23) |
+| staging | środowisko próbne wydania; nazwa przyjęta w planie zmiany nazw (D-23) |
+| harmonogram | przełącznik i kolumna zadań zaplanowanych; „zadanie zaplanowane” to obiekt, a „timer” tylko nazwa jednostki systemd (D-22) |
+| punkt przywracania | wersja kopii zapasowej (Veeam, „restore point”), z której przywraca się pliki (D-43) |
+| woluminy | forma słownikowa zamiast „wolumeny” (D-40) |
+| hooki | skrypty uruchamiane przez Code CLI przy zdarzeniach; pojęcie Code CLI, więc zostaje (D-03) |
+| Danaco Config | zakładka konfiguracji miejsc Code CLI; „Pliki konfiguracji serwera” to repozytorium `/<serwer>/danaco-config` (D-42) |
+| Stan serwerów Danaco | nazwa strony w tytule, manifeście i powiadomieniach; „Diagnostyka” tylko jako krótka nazwa ikony (D-30) |
+
