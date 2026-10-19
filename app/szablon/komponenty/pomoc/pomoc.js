@@ -80,8 +80,7 @@ export function widokPomoc(t) {
   return {
     tytul: "Pomoc", okruszki: [{ tekst: "Pulpit", adres: adresPulpitu() }].concat(rozdzial ? [{ tekst: "Pomoc", adres: adresPomocy() }, { tekst: rozdzial.tytul }] : [{ tekst: "Pomoc" }]),
     nadtytul: "Pomoc", h1: rozdzial ? rozdzial.tytul : "Jak czytać tę stronę", wstep: "Objaśnienie kolorów, poziomów ryzyka, napraw, pojęć i obsługi z klawiatury.",
-    uklad: "pomoc",
-    panel: h("nav", { klasa: "obszary pomoc-obszary", etykieta: "Rozdziały pomocy", klucz: "rozdzialy" },
+    panel: h("nav", { klasa: "obszary obszary-przyklejone pomoc-obszary", etykieta: "Rozdziały pomocy", klucz: "rozdzialy" },
       h("ul", { klasa: "obszary-lista" }, [{ id: null, tytul: "Wszystkie rozdziały" }].concat(ROZDZIALY_POMOCY).map((r) => h("li", { klucz: "rozdzial|" + r.id },
         h("a", { klasa: "obszary-link", href: adresPomocy(r.id), "aria-current": (t.rozdzial || null) === r.id ? "page" : null }, r.tytul))))),
     tresc: trescPomocy(t.rozdzial),

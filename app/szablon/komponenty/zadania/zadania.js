@@ -1,7 +1,6 @@
 import { CZAS, app } from "../../wspolne/stale.js";
 import {
   dataGodzina,
-  godzina,
   ilosc,
   pierwszaWielka,
   pobierz,
@@ -37,6 +36,7 @@ import {
 } from "../szczegoly/szczegoly.js";
 import { panelAkcji } from "../panel-akcji/panel-akcji.js";
 import { zapytaniePlikow } from "../eksplorator/eksplorator.js";
+import { dziennikZadania, ladowanieZarzadzania, przyciskPonow } from "../../wspolne/zarzadzanie.js";
 import { odswiezWidok } from "../../wspolne/rysowanie-widoku.js";
 import { otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
 import { wykonajNaprawe } from "../zaznaczanie-hurtowe/zaznaczanie-hurtowe.js";
@@ -303,8 +303,8 @@ function przebiegiZadania(zd) {
   if (app.tryb !== "na-zywo") return pustyKomunikat("Historia i dziennik są dostępne, gdy strona ma połączenie z usługą diagnostyki.", "info");
   if (!zd.dane) {
     return zd.blad
-      ? komunikat("uwaga", zd.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", onclick: () => { zd.pobrano = 0; odswiezWidok(); } }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "zadanie-ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram historię przebiegów…");
+      ? komunikat("uwaga", zd.blad, przyciskPonow(() => { zd.pobrano = 0; odswiezWidok(); }))
+      : ladowanieZarzadzania("Pobieram historię przebiegów…", "zadanie-ladowanie");
   }
   const przebiegi = tablica(zd.dane.przebiegi);
   const wiersze = przebiegi.map((p) => {
@@ -336,13 +336,11 @@ function przebiegiZadania(zd) {
 
 const STANY_WYNIKU_PRZEBIEGU = { sukces: ["ok", "Udany"], blad: ["krytyczne", "Błąd"], trwa: ["info", "Trwa"], nieznany: ["neutralna", "Bez wpisu o końcu"] };
 
-function dziennikZadania(zd) {
+function dziennikPrzebiegu(zd) {
   if (app.tryb !== "na-zywo" || !zd.dane) return null;
   const wiersze = tablica(zd.dane.dziennik);
   if (!wiersze.length) return h("p", { klasa: "przyciszone", klucz: "dziennik-zadania-pusty" }, "Dziennik ostatniego przebiegu jest pusty.");
-  return h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", etykieta: "Wiersze dziennika ostatniego przebiegu", klucz: "dziennik-zadania" }, wiersze.map((w, i) => h("span", {
-    klasa: ["dziennik-zadania-wiersz", w.poziom === "blad" && "tekst-krytyczne", w.poziom === "uwaga" && "tekst-uwaga"], klucz: "wiersz-dziennika|" + i,
-  }, (godzina(w.czas, true) || "—") + "  " + tekstLub(w.tekst, ""))));
+  return dziennikZadania(wiersze, { etykieta: "Wiersze dziennika ostatniego przebiegu", klucz: "dziennik-zadania" });
 }
 
 export function widokZadanie(t) {
@@ -374,7 +372,7 @@ export function widokZadanie(t) {
         z.kopia ? h("p", null, "To kopia zapasowa, więc kopia nie została wykonana. Uruchom zadanie ponownie po sprawdzeniu dziennika.") : null) : null,
       z.zalegle ? sekcjaSzczegolow("spoznienie", "Zadanie się spóźnia", h("p", null, "Harmonogram jest włączony, ale zadanie nie uruchomiło się od " + (wiekOd(z.zalegle_od) || "dłuższego czasu") + ", choć powinno działać " + tekstLub(z.harmonogram, "według harmonogramu") + ".")) : null,
       sekcjaSzczegolow("przebiegi", "Ostatnie przebiegi", przebiegiZadania(zd)),
-      sekcjaSzczegolow("dziennik", "Dziennik ostatniego przebiegu", dziennikZadania(zd) || (app.tryb === "na-zywo" ? h("p", { klasa: "przyciszone" }, "Pobieram dziennik…") : pustyKomunikat("Dziennik jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info")),
+      sekcjaSzczegolow("dziennik", "Dziennik ostatniego przebiegu", dziennikPrzebiegu(zd) || (app.tryb === "na-zywo" ? h("p", { klasa: "przyciszone" }, "Pobieram dziennik…") : pustyKomunikat("Dziennik jest dostępny, gdy strona ma połączenie z usługą diagnostyki.", "info")),
         h("p", { klasa: "k-maly" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••.")),
       sekcjaSzczegolow("dane", "Dane zadania", faktySzczegolow([
         ["Kiedy", tekstLub(z.harmonogram, null)], ["Usługa uruchamiana przez harmonogram", uslugaZadania(t.serwer, ctx.st, z)], ["Jednostka systemd", z.zadanie, null, "mono"],

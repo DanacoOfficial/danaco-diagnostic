@@ -1,6 +1,11 @@
 @layer aplikacja {
   .obszary { display: grid; gap: 16px; align-content: start; min-width: 0; }
   .obszary-przelacznik-serwera { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* Panel obok treści w układzie `uklad-obszaru`: do 1199 px stoi nad treścią z odstępem (`--obszary-odstep-gorny`, domyślnie 24 px), od 1200 px zostaje przy górnej krawędzi okna. */
+  .obszary-przyklejone { margin-top: var(--obszary-odstep-gorny, 24px); }
+  @media (min-width: 1200px) {
+    .obszary-przyklejone { position: sticky; top: calc(var(--wysokosc-gory) + 24px); align-self: start; margin-top: 32px; max-height: calc(100vh - var(--wysokosc-gory) - 48px); overflow-y: auto; }
+  }
   .obszary-pigulka {
     display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--linia);
     border-radius: var(--promien-pigulki); color: var(--tekst-silny); text-decoration: none; font-weight: 600; font-size: 0.875rem;

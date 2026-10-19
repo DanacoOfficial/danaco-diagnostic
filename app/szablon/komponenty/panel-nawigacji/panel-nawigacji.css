@@ -8,9 +8,9 @@
   .panel-nawigacji-temat { display: grid; align-content: start; gap: 10px; min-width: 0; }
   .panel-nawigacji-temat-serwery { grid-column: 1 / -1; }
   .panel-nawigacji-temat-gora { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: inherit; }
+  .panel-nawigacji-temat-link, .panel-nawigacji-temat-przycisk { font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em; text-transform: uppercase; color: var(--naglowek); }
   .panel-nawigacji-temat-link {
-    display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em;
-    text-transform: uppercase; color: var(--naglowek); text-decoration: none; border-bottom: 1px solid var(--zloto-linia);
+    display: inline-flex; align-items: center; gap: 8px; min-height: 32px; text-decoration: none; border-bottom: 1px solid var(--zloto-linia);
   }
   .panel-nawigacji-temat-link:hover, .panel-nawigacji-temat-link[aria-current="page"] { color: var(--tekst-silny); }
   .panel-nawigacji-temat-przycisk { display: none; }
@@ -50,7 +50,7 @@
     .panel-nawigacji-temat-serwery { grid-column: auto; }
     .panel-nawigacji-temat-przycisk {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 52px; padding: 0; border: 0; background: transparent;
-      font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.14em; text-transform: uppercase; color: var(--naglowek); text-align: left;
+      text-align: left;
     }
     .panel-nawigacji-temat-przycisk svg { width: 16px; height: 16px; transition: transform var(--czas-krotki) var(--ruch-standard); }
     .panel-nawigacji-temat-przycisk[aria-expanded="true"] svg { transform: rotate(180deg); }

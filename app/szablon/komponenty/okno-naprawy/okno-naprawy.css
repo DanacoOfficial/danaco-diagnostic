@@ -1,7 +1,7 @@
 @layer aplikacja {
   .okno-naprawy-ocena-akcji { display: grid; gap: 12px; }
   .okno-naprawy-ocena-wiersz { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: 4px 16px; align-items: start; }
-  .okno-naprawy-ocena-wiersz dt { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--zloto); padding-top: 4px; }
+  .okno-naprawy-ocena-wiersz dt { font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--zloto); padding-top: 4px; }
   .okno-naprawy-ocena-wiersz dd { min-width: 0; display: grid; gap: 6px; justify-items: start; }
   .okno-naprawy-ryzyko { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 10px; border-radius: var(--promien-pigulki); border: 1px solid transparent; font-weight: 700; font-size: 0.875rem; }
   .okno-naprawy-ryzyko svg { width: 14px; height: 14px; }

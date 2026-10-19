@@ -9,7 +9,7 @@ import { rysujWidok } from "../../wspolne/rysowanie-widoku.js";
 /* ---------- Panel obszarów serwera ---------- */
 export function panelObszarow(nazwa, aktywny, oceny) {
   const serwery = kolejnoscSerwerow();
-  return h("nav", { klasa: ["obszary", app.ui.obszaryRozwiniete && "obszary-rozwiniete"], etykieta: "Obszary serwera " + nazwa, klucz: "obszary" },
+  return h("nav", { klasa: ["obszary", "obszary-przyklejone", app.ui.obszaryRozwiniete && "obszary-rozwiniete"], etykieta: "Obszary serwera " + nazwa, klucz: "obszary" },
     serwery.length > 1 ? h("div", { klasa: "obszary-przelacznik-serwera", klucz: "obszary|serwery" }, serwery.map((n) => h("a", {
       klasa: "obszary-pigulka", href: aktywny ? adresObszaru(n, aktywny) : adresSerwera(n), "aria-current": n === nazwa ? "page" : null, klucz: "obszary|serwer|" + n,
     }, ikona("serwer"), n))) : null,

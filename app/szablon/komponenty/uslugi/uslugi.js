@@ -13,7 +13,7 @@ import { komunikat, niedostepna, pustyKomunikat } from "../komunikat/komunikat.j
 import { przyciskAkcji } from "../przycisk/przycisk.js";
 import { ETYKIETY_RYZYKA, notatkaNapraw } from "../../wspolne/dla-obszarow.js";
 import { adresZadania, nazwaZadania, zadaniaZStanu } from "../zadania/zadania.js";
-import { formularzZarzadzania, pobierzOdczytZarzadzania, poleWyboru, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
+import { dziennikZadania, formularzZarzadzania, ladowanieZarzadzania, pobierzOdczytZarzadzania, poleWyboru, przyciskPonow, wpisZarzadzania } from "../../wspolne/zarzadzanie.js";
 import { POZIOMY_DZIENNIKA, pobierzDziennikSystemowy } from "../dzienniki/dzienniki.js";
 import { sekcjaSzczegolow } from "../szczegoly/szczegoly.js";
 import { kontekstAkcjiUslugi, otworzOknoAkcji } from "../okno-naprawy/okno-naprawy.js";
@@ -398,13 +398,6 @@ function pobierzDziennikUslugi(serwer, jednostka) {
   pobierzOdczytZarzadzania(serwer, "dziennik", { jednostka, przedzial: f.przedzial, poziom: Number(f.poziom), strona: 1 }, klucz);
 }
 
-function wierszDziennikaUslugi(x, i) {
-  const znacznik = x.poziom === "blad" ? "[błąd] " : (x.poziom === "uwaga" ? "[uwaga] " : "");
-  return h("span", {
-    klasa: ["dziennik-zadania-wiersz", x.poziom === "blad" && "tekst-krytyczne", x.poziom === "uwaga" && "tekst-uwaga"], klucz: "usluga|wiersz|" + i,
-  }, (dataGodzina(x.czas) || "—") + "  " + znacznik + tekstLub(x.tekst, ""));
-}
-
 export function sekcjaDziennikaUslugi(ctx, u) {
   const { w, f } = dziennikUslugi(ctx.nazwa, u.jednostka);
   const wpisy = w.dane ? tablica(w.dane.wpisy) : [];
@@ -415,8 +408,8 @@ export function sekcjaDziennikaUslugi(ctx, u) {
       h("pre", { klasa: "blok-polecenia", klucz: "usluga|dziennik|polecenie" }, "journalctl -u " + u.jednostka + " -n 100")];
   } else if (!w.dane) {
     tresc = w.blad
-      ? komunikat("uwaga", w.blad, h("button", { type: "button", klasa: "przycisk przycisk-obrys przycisk-maly", klucz: "usluga|dziennik|ponow", opis: OPISY.zarzadzanie.przyciski.ponow, onclick: () => pobierzDziennikUslugi(ctx.nazwa, u.jednostka) }, "Spróbuj ponownie"))
-      : h("p", { klasa: "ladowanie", rola: "status", klucz: "usluga|dziennik|ladowanie" }, h("span", { klasa: "ladowanie-kolko" }), "Pobieram dziennik usługi…");
+      ? komunikat("uwaga", w.blad, przyciskPonow(() => pobierzDziennikUslugi(ctx.nazwa, u.jednostka), "usluga|dziennik|ponow"))
+      : ladowanieZarzadzania("Pobieram dziennik usługi…", "usluga|dziennik|ladowanie");
   } else if (!wpisy.length) {
     tresc = [w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
       pustyKomunikat("Usługa nie zapisała żadnego wpisu w dzienniku (" + nazwaPrzedzialu + ").", "info")];
@@ -425,7 +418,7 @@ export function sekcjaDziennikaUslugi(ctx, u) {
       w.blad ? komunikat("uwaga", w.blad + " Pokazuję dane sprzed chwili.") : null,
       h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "usluga|dziennik|opis", rola: "status" }, (w.dane.jest_wiecej ? "Najnowsze " + wpisy.length + " wpisów" : ilosc(wpisy.length, "wpis", "wpisy", "wpisów")) +
         " (" + nazwaPrzedzialu + "), od najnowszego. Pobrano " + (godzina(w.dane.pobrano, true) || "przed chwilą") + "."),
-      h("pre", { klasa: "blok-polecenia dziennik-zadania", tabindex: "0", rola: "region", "aria-label": "Wpisy dziennika usługi " + u.jednostka, klucz: "usluga|dziennik|wiersze" }, wpisy.map(wierszDziennikaUslugi)),
+      dziennikZadania(wpisy, { etykieta: "Wpisy dziennika usługi " + u.jednostka, klucz: "usluga|dziennik|wiersze" }),
       h("p", { klasa: "k-maly formularz-zarzadzania-k-maly", klucz: "usluga|dziennik|maskowanie" }, "Hasła i klucze w wierszach dziennika są zasłonięte znakami •••."),
     ];
   }

@@ -1,16 +1,14 @@
 @layer aplikacja {
-  /* Zmienne bez użycia w komponentach (--blue-50, --blue-800, --yellow-300, --yellow-500, --neutral-400, --rule-accent, --czas-dlugi, --odstep-7,
-     --odstep-8) to prymitywy palety i skal (odstępy, czasy) zachowane celowo: komponenty mają sięgać po wartości ze skali, nie wpisywać własnych. */
   :root {
     color-scheme: light;
     /* prymitywy ze strony danaco-group.pl (nazwy bez zmian) */
     --brand-yellow: #FDD000; --brand-blue-solid: #0084B2; --brand-cyan: #1AB4EA; --brand-navy: #22325C;
-    --blue-50: #ECF8FE; --blue-200: #A6DFF6; --blue-700: #0A6486; --blue-800: #14406A; --blue-900: #22325C; --blue-950: #131D33;
-    --yellow-300: #FEE45C; --yellow-500: #E6BC00; --yellow-700: #8A6E00;
-    --neutral-50: #F5F8FB; --neutral-100: #ECEFF3; --neutral-200: #DDE3EA; --neutral-300: #C3CCD6; --neutral-400: #9AA6B3;
+    --blue-200: #A6DFF6; --blue-700: #0A6486; --blue-900: #22325C; --blue-950: #131D33;
+    --yellow-700: #8A6E00;
+    --neutral-50: #F5F8FB; --neutral-100: #ECEFF3; --neutral-200: #DDE3EA; --neutral-300: #C3CCD6;
     --neutral-500: #6B7785; --neutral-600: #4A5562;
     --ink: #18233B; --ink-soft: #3B4658; --ink-muted: #6A7486; --gold-line: #C9A227; --cream: #F6F3EC; --cream-2: #F1ECE1;
-    --paper: #FFFFFF; --line: #E7E2D6; --line-cool: #E4E9EF; --rule-accent: rgba(253, 208, 0, 0.45);
+    --paper: #FFFFFF; --line: #E7E2D6; --line-cool: #E4E9EF;
 
     /* semantyka strony diagnostyki */
     --tlo: var(--paper);
@@ -57,10 +55,10 @@
     --cien-okna: 0 22px 48px rgba(19, 29, 51, 0.16);
     --cien-naglowka: 0 2px 24px rgba(19, 29, 51, 0.08);
     --ruch-standard: cubic-bezier(0.2, 0.7, 0.2, 1); --ruch-wyjscie: cubic-bezier(0.1, 0.6, 0.3, 1); --ruch-sprezyna: cubic-bezier(0.34, 1.4, 0.5, 1);
-    --czas-krotki: 140ms; --czas-zwykly: 240ms; --czas-dlugi: 360ms;
+    --czas-krotki: 140ms; --czas-zwykly: 240ms;
     --szerokosc-strony: 1560px; --margines: clamp(16px, 4vw, 72px); --szerokosc-panelu: 264px;
     --wysokosc-gory: 72px;
-    --odstep-1: 4px; --odstep-2: 8px; --odstep-3: 12px; --odstep-4: 16px; --odstep-5: 24px; --odstep-6: 32px; --odstep-7: 48px; --odstep-8: 64px;
+    --odstep-1: 4px; --odstep-2: 8px; --odstep-3: 12px; --odstep-4: 16px; --odstep-5: 24px; --odstep-6: 32px;
     --promien-pola: 6px; --promien-faktow: 10px; --promien-karty: 16px; --promien-pigulki: 999px;
 
     /* kolory używane przez wiele komponentów: biel na ciemnym tle (z przezroczystością w procentach), stopka, zaznaczenia */
@@ -74,6 +72,9 @@
     --kroj-tresci: "Manrope", "Segoe UI", system-ui, sans-serif;
     --kroj-etykiety: "DM Sans", "Segoe UI", system-ui, sans-serif;
     --asystent-szerokosc: 400px; --asystent-okno: 340px; --asystent-pasek: 440px;
+    /* typografia etykiet (nagłówki kolumn i grup, etykiety pól, okruszki): rozmiar i rozstrzelenie liter w jednym miejscu;
+       0,75 rem (12 px) to najmniejszy czytelny rozmiar etykiet (decyzja D-37), a ustawienie „Mniejszy (90 %)” zmniejsza go razem z całą stroną */
+    --rozmiar-etykiety: 0.75rem; --odstep-etykiety: 0.12em;
     --kroj-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace;
   }
 }

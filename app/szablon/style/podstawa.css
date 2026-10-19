@@ -52,14 +52,15 @@
   .k-tytul-karty { font: 500 1.25rem/1.25 var(--kroj-naglowka); letter-spacing: -0.01em; word-spacing: 0.12em; color: var(--naglowek); }
   .k-h3 { font: 600 1.0625rem/1.3 var(--kroj-naglowka); color: var(--naglowek); }
   .k-liczba { font: 300 clamp(2rem, 1.5rem + 1.6vw, 2.75rem)/1 var(--kroj-naglowka); letter-spacing: -0.02em; color: var(--tekst-silny); font-variant-numeric: tabular-nums; }
-  .k-lead { font: 400 clamp(1.0625rem, 1rem + 0.3vw, 1.25rem)/1.55 var(--kroj-tresci); color: var(--tekst-2); max-width: 64ch; }
+  /* `k-nadtytul` i `k-wstep` zastępują `k-kicker` i `k-lead`; stare nazwy działają jako alias do fali 3, aż wszyscy konsumenci przejdą na nowe. */
+  .k-wstep, .k-lead { font: 400 clamp(1.0625rem, 1rem + 0.3vw, 1.25rem)/1.55 var(--kroj-tresci); color: var(--tekst-2); max-width: 64ch; }
   .k-maly { font-size: 0.8125rem; line-height: 1.45; color: var(--tekst-2); }
-  .k-kicker {
+  .k-nadtytul, .k-kicker {
     display: flex; align-items: center; gap: 14px; font: 600 0.75rem/1.4 var(--kroj-etykiety); letter-spacing: 0.2em;
     text-transform: uppercase; color: var(--zloto);
   }
-  .k-kicker::after { content: ""; width: 40px; height: 1px; background: var(--zloto-linia); opacity: 0.7; flex: none; }
-  .k-etykieta { font: 600 0.6875rem/1.35 var(--kroj-etykiety); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tekst-2); }
+  .k-nadtytul::after, .k-kicker::after { content: ""; width: 40px; height: 1px; background: var(--zloto-linia); opacity: 0.7; flex: none; }
+  .k-etykieta { font: 600 var(--rozmiar-etykiety)/1.35 var(--kroj-etykiety); letter-spacing: var(--odstep-etykiety); text-transform: uppercase; color: var(--tekst-2); }
   .szewron { width: 28px; height: 28px; flex: none; color: var(--blue-700); stroke-width: 1.4; transition: transform var(--czas-zwykly) var(--ruch-sprezyna), color var(--czas-krotki); }
   .tekst-ok { color: var(--ok); }
   .tekst-uwaga { color: var(--uwaga); }

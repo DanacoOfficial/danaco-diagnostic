@@ -1,9 +1,6 @@
 @layer aplikacja {
-  .pomoc-uklad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 48px; }
-  @media (min-width: 1024px) {
-    .pomoc-uklad { grid-template-columns: var(--szerokosc-panelu) minmax(0, 1fr); }
-    .pomoc-uklad > .pomoc-obszary { position: sticky; top: calc(var(--wysokosc-gory) + 24px); align-self: start; margin-top: 32px; }
-  }
+  /* Panel rozdziałów nie ma przycisku rozwijania (na telefonie jest ukryty), więc do 1199 px nie zostawia odstępu nad treścią. */
+  .pomoc-obszary { --obszary-odstep-gorny: 0px; }
   .pomoc-tresc { max-width: 68ch; }
   .pomoc-tresc p + p { margin-top: 12px; }
   .pomoc-tresc ul.pomoc-proste { display: grid; gap: 8px; list-style: disc; padding-left: 1.2rem; }

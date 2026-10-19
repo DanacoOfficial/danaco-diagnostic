@@ -31,11 +31,6 @@
   .naglowek-znacznik-liczby.naglowek-znacznik-liczby-uwaga { background: var(--uwaga-tlo); color: var(--uwaga); box-shadow: inset 0 0 0 1px var(--uwaga-linia); }
   .naglowek-znacznik-liczby.naglowek-znacznik-liczby-krytyczne { background: var(--krytyczne-tlo); color: var(--krytyczne); box-shadow: inset 0 0 0 1px var(--krytyczne-linia); }
   .naglowek-prawa { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
-  @media (max-width: 479px) {
-    /* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, panel stron) bez przewijania w poziomie. */
-    .naglowek-prawa { gap: 4px; }
-    .naglowek-prawa .naglowek-przycisk-ikona { width: 38px; height: 38px; }
-  }
   /* Progi nagłówka liczą się od jego szerokości, a nie od okna: panel asystenta zawęża stronę o swoją szerokość. Od 1280 px pełny pasek,
      od 1024 do 1279 px wariant kompaktowy, poniżej 1024 px tylko przycisk panelu; stan połączenia jest samym znaczkiem do 1399 px
      (długie „Dane nieaktualne” nie mieści się obok siedmiu tematów). */
@@ -63,6 +58,9 @@
     .naglowek-wnetrze { gap: 8px; }
   }
   @media (max-width: 479px) {
+    /* Na telefonie w nagłówku mieszczą się cztery przyciski (asystent, wylogowanie, odświeżenie, panel stron) bez przewijania w poziomie. */
+    .naglowek-prawa { gap: 4px; }
+    .naglowek-prawa .naglowek-przycisk-ikona { width: 38px; height: 38px; }
     /* Logo ustępuje miejsca przyciskom i stanowi połączenia, gdy ten ma dłuższą treść (np. „Dane nieaktualne”). */
     .naglowek-logo { flex: 0 1 auto; min-width: 72px; }
     .naglowek-logo img { width: 100%; max-width: 120px; height: auto; }
