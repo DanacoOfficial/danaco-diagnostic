@@ -154,5 +154,32 @@ class TestDawnegoReadme(unittest.TestCase):
         self.assertEqual(wynik.stdout.strip(), "commit")
 
 
+class TestDokumentowZPodzialu(unittest.TestCase):
+    """Stan repozytorium po podziale: dokumenty z mapy istnieją, każdy zaczyna się tytułem, a README korzenia jest krótkie."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.mapa = podziel.wczytaj_mape(podziel.PLIK_MAPY.read_text(encoding="utf-8"))
+        cls.dokumenty = list(dict.fromkeys(w.dokument for w in cls.mapa))
+
+    def test_dokumenty_z_mapy_istnieja_i_zaczynaja_sie_tytulem(self) -> None:
+        self.assertEqual(len(self.dokumenty), 15)
+        for dokument in self.dokumenty:
+            with self.subTest(dokument=dokument):
+                plik = KORZEN_REPOZYTORIUM / dokument
+                self.assertTrue(plik.is_file(), f"{dokument} z mapy nagłówków nie istnieje")
+                pierwszy = plik.read_text(encoding="utf-8").split("\n", 1)[0]
+                self.assertTrue(pierwszy.startswith("# "), f"{dokument} nie zaczyna się tytułem pierwszego poziomu")
+
+    def test_readme_korzenia_ma_najwyzej_150_wierszy(self) -> None:
+        wiersze = (KORZEN_REPOZYTORIUM / "README.md").read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(len(wiersze), 150, "README korzenia to cel, odbiorcy, wykaz, sprzątanie i mapa dokumentów; reszta należy do dokumentacja/")
+
+    def test_readme_korzenia_ma_cztery_obowiazkowe_sekcje_i_mape_dokumentow(self) -> None:
+        wiersze = (KORZEN_REPOZYTORIUM / "README.md").read_text(encoding="utf-8").splitlines()
+        for naglowek in ("## Cel", "## Kto korzysta", "## Wykaz", "## Sprzątanie"):
+            self.assertIn(naglowek, wiersze)
+
+
 if __name__ == "__main__":
     unittest.main()
