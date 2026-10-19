@@ -3,19 +3,18 @@ wykonanie (`wykonaj`) i zapis pliku wyciszeń.
 
 Model, odczyt pliku i chwila końca wyciszenia są w zbieraczu `zbieracze.wyciszenia_alarmow` (ten moduł go importuje, nigdy odwrotnie).
 Wyciszyć można tylko alarm krytyczny, bo tylko o takich idą wiadomości, i najdłużej na 24 godziny; akcja sprawdza na alarmach z ostatniego
-zbierania stanu (`OstatnieAlarmy`), czy wskazany alarm jeszcze istnieje. Zapis pliku jest atomowy (plik tymczasowy, `fsync`, `os.replace`,
+zbierania stanu (`OstatnieAlarmy`), czy wskazany alarm jeszcze istnieje. Zapis pliku jest atomowy (`rdzen.pliki.zapisz_atomowo`,
 prawa 0600) i chroniony blokadą, bo akcje mogą przyjść z kilku wątków naraz.
 """
 
 import json
-import os
-import secrets
 import threading
 from collections.abc import Callable
 from typing import Any
 
 from ...kontekst import Kontekst, czas_lokalny, iso, unix_z_iso
 from ...opis_akcji import OpisAkcji
+from ...rdzen.pliki import zapisz_atomowo
 from ...ustawienia import Ustawienia
 from ...uwierzytelnianie import BladAkcji
 from ...zbieracze import wyciszenia_alarmow as model
@@ -28,19 +27,7 @@ _BLOKADA_ZAPISU = threading.Lock()
 
 
 def _zapisz(ustawienia: Ustawienia, wpisy: dict[str, dict[str, str]]) -> None:
-    plik = model.plik(ustawienia)
-    plik.parent.mkdir(parents=True, exist_ok=True)
-    tymczasowy = plik.with_name(f".{plik.name}.{secrets.token_hex(6)}")
-    deskryptor = os.open(tymczasowy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(deskryptor, "w", encoding="utf-8") as cel:
-            json.dump({"wersja": model.WERSJA_PLIKU, "wyciszenia": wpisy}, cel, ensure_ascii=False, separators=(",", ":"))
-            cel.flush()
-            os.fsync(cel.fileno())
-        os.replace(tymczasowy, plik)
-    except BaseException:
-        tymczasowy.unlink(missing_ok=True)
-        raise
+    zapisz_atomowo(model.plik(ustawienia), json.dumps({"wersja": model.WERSJA_PLIKU, "wyciszenia": wpisy}, ensure_ascii=False, separators=(",", ":")), 0o600)
 
 
 def _zmien(ustawienia: Ustawienia, teraz_unix: float, zmiana: Callable[[dict[str, dict[str, str]]], object]) -> None:
