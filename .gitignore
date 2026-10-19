@@ -5,6 +5,9 @@ __pycache__/
 
 # Zależności Node pakietów zewnętrznych interfejsu (app/szablon/*/zrodlo/) i testów przeglądarkowych (app/testy/)
 node_modules/
+# Zależności testów przeglądarkowych (app/testy/package.json i plik blokady; `npm ci` instaluje je lokalnie, A10-05) — wpis wprost, żeby
+# zawężenie reguły ogólnej nie odsłoniło tego katalogu
+app/testy/node_modules/
 
 # Dane i dzienniki działającej usługi: w repozytorium zostają tylko opisy katalogów (README.md)
 /data/*
