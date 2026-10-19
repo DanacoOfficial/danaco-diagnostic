@@ -2,7 +2,8 @@
 
 ## Cel
 Narzędzia do dokumentacji repozytorium (nieinstalowane na serwerach, nieużywane przez program): podział dawnego `README.md` korzenia
-na dokumenty tematyczne w `dokumentacja/` (projekt architektury, rozdz. E.2) oraz kontrola, że podział nie zgubił treści.
+na dokumenty tematyczne w `dokumentacja/` (projekt architektury, rozdz. E.2), kontrola, że podział nie zgubił treści, oraz tabele w dokumentach
+generowane z plików kontraktu `app/testy/kontraktowe/kontrakt/*.json` (trasy, kody błędów, podpolecenia, akcje, pola ustawień, jednostki, narzędzia).
 
 ## Kto korzysta
 Testy `app/testy/dokumentacja/` (ładują skrypty po ścieżce pliku) i agent, który sprawdza albo powtarza podział. Skrypty uruchamia się
@@ -12,6 +13,8 @@ z korzenia repozytorium systemowym `/usr/bin/python3`, bez zależności spoza bi
 | Plik/katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis i mapa „nagłówek dawnego README → dokument” (tabela niżej, czytana przez `podziel_readme.py`) | administrator | tak |
+| `tabela_tras.py` | wstawia tabele z plików kontraktu między znaczniki `<!-- generowane: NAZWA -->` … `<!-- koniec -->` w `kontrakt-api.md` (trasy, kody błędów, podpolecenia), `akcje.md`, `ustawienia.md` i `instalacja-i-wydania.md` (jednostki, narzędzia); `--sprawdz` porównuje dokumenty z wynikiem generatora (kod 1 przy różnicy), `--zapisz` je odświeża, `--wypisz NAZWA` pokazuje jeden blok | administrator | tak |
+| `opisy-kontraktu.json` | zdania dla czytelnika, których kontrakt nie zawiera: tytuł i opis każdej grupy tras, domena i opis każdej akcji, opisy podpoleceń narzędzia wydań i opcji instalatora; każda pozycja kontraktu musi mieć opis, a opis bez pozycji w kontrakcie jest błędem | administrator | tak |
 | `podziel_readme.py` | dzieli README po nagłówkach według mapy; `--skrot` liczy skrót treści pliku, `--sprawdz` porównuje podział dawnego README z gita ze skrótem zapisanym w `app/testy/dokumentacja/readme-przed-podzialem.sha256`, `--wykonaj` zapisuje dokumenty, `--roznice` wypisuje wiersze dawnego README bez odpowiednika w dzisiejszych dokumentach | administrator | tak |
 
 ## Mapa nagłówków dawnego README

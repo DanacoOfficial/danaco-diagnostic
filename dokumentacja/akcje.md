@@ -1,4 +1,152 @@
-# Akcje (zamknięta lista)
+# Akcje
+Akcje to zamknięta lista napraw i zmian, które strona i polecenia podpisane między serwerami mogą wykonać; każda przechodzi przygotowanie
+(opis skutków) i wykonanie (hasło). Wykaz wszystkich akcji jest generowany z `app/testy/kontraktowe/kontrakt/akcje.json`.
+
+## Wykaz akcji
+<!-- generowane: akcje -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/akcje.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+Lista jest zamknięta: strona i polecenia podpisane między serwerami znają tylko te 85 akcji (4 odczyty bez tokenu, 7 wykonywanych jedna naraz, 6 tylko na serwerze strony, 3 z sekretem, który nie trafia do dziennika). Akcje „tylko na serwerze strony” sprawdzają hasło właściciela na serwerze, który obsłużył stronę, więc nie przechodzą kanałem podpisanym do innych serwerów.
+
+#### Zarządzanie serwerem (`zarzadzanie`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `dodaj-klucz-ssh` | — | Dopisuje wklejony klucz publiczny SSH do pliku kluczy konta. |
+| `dodaj-konto-do-grupy` | — | Dodaje konto do grupy systemowej. |
+| `dodaj-regule-zapory` | — | Dodaje regułę zapory UFW. |
+| `odblokuj-konto` | — | Odblokowuje zablokowane konto. |
+| `porzadek-procesow` | odczyt | Odczyt: grupy procesów z powiązaniem z sesjami; także dla innego serwera. |
+| `przeladuj-caddy` | jedna naraz | Przeładowuje konfigurację Caddy po sprawdzeniu jej poprawności. |
+| `przywroc-dostep` | jedna naraz | Przywraca całość dostępu do wzorca: klucze, ustawienia sshd i tunel. |
+| `przywroc-klucze-ssh` | — | Przywraca klucze SSH kont do zapamiętanego wzorca dostępu. |
+| `restart-serwera` | jedna naraz | Ponownie uruchamia cały serwer. |
+| `restart-uslugi` | — | Ponownie uruchamia usługę systemd. |
+| `restartuj-kontener` | — | Ponownie uruchamia kontener Dockera. |
+| `sprawdz-dostep` | odczyt | Odczyt: porównuje klucze SSH, ustawienia sshd i tunel z zapamiętanym wzorcem dostępu. |
+| `uruchom-kontener` | — | Uruchamia zatrzymany kontener. |
+| `uruchom-maszyne` | — | Uruchamia maszynę wirtualną w wolnym gnieździe strefy. |
+| `uruchom-usluge` | — | Uruchamia zatrzymaną usługę systemd albo usługę w awarii. |
+| `uruchom-zadanie-teraz` | — | Uruchamia zadanie zaplanowane od razu, poza harmonogramem. |
+| `ustaw-haslo-konta` | z sekretem | Ustawia hasło konta (hasło nie trafia do dziennika). |
+| `usun-katalog` | — | Przenosi do kosza zmierzony katalog razem z zawartością (obszar Dyski). |
+| `usun-kontener` | — | Usuwa kontener (działający najpierw zatrzymuje); bez woluminów i bez wymuszenia. |
+| `usun-konto` | — | Usuwa konto systemowe. |
+| `usun-konto-z-grupy` | — | Usuwa konto z grupy systemowej. |
+| `usun-obcy-klucz` | — | Usuwa z pliku kluczy konta klucz spoza zapamiętanego wzorca dostępu. |
+| `usun-regule-zapory` | — | Usuwa regułę zapory UFW. |
+| `usun-sesje-claude` | — | Przenosi do kosza zapisaną sesję Claude Code. |
+| `utworz-konto` | — | Tworzy konto systemowe. |
+| `wlacz-usluge-przy-starcie` | — | Włącza uruchamianie usługi przy starcie serwera (nie uruchamia jej od razu). |
+| `wlacz-zadanie` | — | Włącza harmonogram zadania zaplanowanego (timer systemd); zadanie zacznie się uruchamiać samo. |
+| `wstrzymaj-kontener` | — | Wstrzymuje procesy kontenera bez zatrzymywania go. |
+| `wylacz-usluge-przy-starcie` | — | Wyłącza uruchamianie usługi przy starcie serwera (nie zatrzymuje jej). |
+| `wylacz-zadanie` | — | Wyłącza harmonogram zadania zaplanowanego (timer systemd); zadanie przestanie się uruchamiać samo. |
+| `wznow-kontener` | — | Wznawia wstrzymany kontener. |
+| `zablokuj-adres-w-zaporze` | — | Blokuje adres w zaporze UFW. |
+| `zablokuj-konto` | — | Blokuje logowanie na koncie. |
+| `zakoncz-pozostalosci` | jedna naraz | Kończy grupy procesów pozostawionych po sesjach (pozostałości), tylko te, które wolno zakończyć. |
+| `zakoncz-proces` | — | Kończy jeden proces z listy: prośba o zamknięcie, po 10 sekundach zakończenie siłą; trafia dokładnie w ten proces. |
+| `zakoncz-sesje-claude` | — | Kończy proces działającej sesji Claude Code. |
+| `zapamietaj-wzorzec-dostepu` | — | Zapamiętuje obecny dostęp jako wzorzec do późniejszego porównania i przywracania. |
+| `zatrzymaj-kontener` | — | Zatrzymuje działający kontener. |
+| `zatrzymaj-maszyne` | — | Zatrzymuje maszynę wirtualną uruchomioną z tej strony. |
+| `zatrzymaj-usluge` | — | Zatrzymuje działającą usługę systemd; okno pokazuje, co zatrzyma się razem z nią. |
+| `zdejmij-blokade-fail2ban` | — | Zdejmuje blokadę adresu nałożoną przez regułę Fail2ban. |
+| `zwolnij-pamiec-podreczna` | jedna naraz | Zwalnia pamięć podręczną plików systemu i pokazuje pamięć przed i po. |
+
+#### Serwery i połączenia (`serwery`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `napraw-polaczenia` | jedna naraz | Wykonuje naprawę z listy dla zepsutego połączenia i testuje je ponownie. |
+| `testuj-polaczenia` | odczyt | Odczyt: sprawdza połączenia serwera (SSH, sieć prywatna, tunel, nazwy, GitHub, Caddy). |
+| `uruchom-ponownie-tunel` | jedna naraz | Ponownie uruchamia tunel sieci prywatnej. |
+
+#### Pliki i kosz (`pliki`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `odswiez-stan-kosza` | odczyt | Odczyt: odświeża pomiar kosza serwera. |
+
+#### Aktualizacje systemu (`aktualizacje`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `aktualizuj-bezpieczenstwa` | — | Instaluje poprawki bezpieczeństwa. |
+| `aktualizuj-wszystkie` | — | Instaluje wszystkie dostępne aktualizacje. |
+| `sprawdz-aktualizacje` | — | Sprawdza listę dostępnych aktualizacji systemu (apt). |
+| `wstrzymaj-pakiet` | — | Wstrzymuje aktualizację jednego pakietu. |
+| `zdejmij-wstrzymanie-pakietu` | — | Zdejmuje wstrzymanie aktualizacji pakietu. |
+
+#### Alarmy (`alarmy`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `wycisz-alarm` | — | Wycisza alarm na czas: nie wysyła e-maila ani powiadomienia na telefon, ale zostaje na liście z dopiskiem. |
+| `zdejmij-wyciszenie-alarmu` | — | Zdejmuje wyciszenie alarmu. |
+
+#### Danaco Config (`konfiguracja_code_cli`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `cofnij-zmiane-konfiguracji` | — | Cofa zatwierdzoną zmianę konfiguracji jako nowe zatwierdzenie. |
+| `opublikuj-konfiguracje` | — | Wysyła zatwierdzone zmiany konfiguracji do GitHuba (tylko serwer naprawczy). |
+| `przypnij-wersje-code-cli` | — | Ręcznie przypina wersję Code CLI przetestowaną w staging, gdy automat tego nie zrobił. |
+| `rule-resume` | — | Wznawia regułę hooków wyłączoną samoczynnie. |
+| `rules-kill-switch` | — | Wyłącznik awaryjny reguł hooków: program reguł zwraca pusty wynik, a stałe zabezpieczenia hooków działają dalej. |
+| `synchronizuj-konfiguracje` | — | Synchronizuje danaco-config między serwerem, GitHubem i pozostałymi serwerami oraz składa miejsca Code CLI. |
+| `wdroz-konfiguracje-miejsca` | — | Wdraża opublikowaną zmianę konfiguracji miejsca na innym serwerze Danaco. |
+| `wdroz-polityke-serwera` | — | Wdraża politykę serwera (pliki polityki Code CLI) po zapisie w repozytorium. |
+| `wroc-wersje-code-cli` | — | Przywraca poprzednią wersję Code CLI na produkcji. |
+| `zapisz-konfiguracje-miejsca` | — | Zapisuje zmianę konfiguracji miejsca Code CLI w repozytorium danaco-config (tylko serwer naprawczy). |
+| `zapisz-zasob-konfiguracji` | — | Zapisuje zasób konfiguracji spoza katalogu miejsca (instrukcję, blok, MCP, politykę). |
+| `zastosuj-zmienne-danaco` | — | Stosuje na serwerze zmienne Danaco z repozytorium konfiguracji. |
+
+#### Konta modelu (`konta_modelu`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `model-account-check` | — | Sprawdza konta modelu na żądanie (pomiar użycia). |
+| `model-account-oauth-finish` | tylko na serwerze strony, z sekretem | Kończy logowanie do subskrypcji kodem i zapisuje nowy klucz dostępu (tylko na serwerze strony). |
+| `model-account-oauth-start` | tylko na serwerze strony | Rozpoczyna logowanie do subskrypcji, które wystawia nowy klucz dostępu (tylko na serwerze strony). |
+| `model-account-reveal` | tylko na serwerze strony | Odsłania klucz dostępu konta modelu (po haśle, tylko na serwerze strony). |
+| `model-account-token-set` | tylko na serwerze strony, z sekretem | Zapisuje nowy klucz dostępu konta modelu (po haśle, tylko na serwerze strony). |
+
+#### Centrum zleceń (`zlecenia`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `message-agent` | — | Wysyła wiadomość do agenta zlecenia. |
+| `pause-order` | — | Wstrzymuje zlecenie (polecenie programu zespołu agentów). |
+| `resume-order` | — | Wznawia wstrzymane zlecenie. |
+| `run-order` | — | Dodaje zlecenie do kolejki programu zespołu agentów (start zlecenia). |
+| `stop-all-agents` | — | Zatrzymuje wszystkich agentów naraz. |
+| `stop-order` | — | Zatrzymuje zlecenie. |
+| `takeover-order` | — | Przejmuje zlecenie z rąk agenta. |
+
+#### Wydania (`wydania`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `push-main` | — | Wysyła gałąź main do GitHuba po wydaniu i potwierdzeniu. |
+| `release-prepare` | — | Przygotowuje wersję (walidator, testy, staging) bez instalacji; tylko na serwerze z projektem. |
+| `release-rollback` | — | Cofa produkcję do poprzedniej wersji. |
+| `release-run` | — | Instaluje przygotowaną wersję na produkcji i kontroluje ją (jak `install-version`). |
+
+#### Dostępy (`dostepy`)
+
+| Akcja | Cechy | Opis |
+|---|---|---|
+| `dostepy-klucze` | — | Odczyt: klucze SSH modelu na serwerze źródłowym. |
+| `wdroz-dostepy` | — | Wdraża skutki modelu dostępów na serwerze. |
+| `zapisz-dostepy` | tylko na serwerze strony | Zapisuje model dostępów ze skutkami w danaco-config (po haśle, tylko na serwerze strony). |
+| `zastosuj-dostepy` | tylko na serwerze strony | Stosuje zapisany model dostępów na serwerze (po haśle, tylko na serwerze strony). |
+
+<!-- koniec -->
+
+## Reguły i wykonanie
 | Akcja | Cel | Reguły | Wykonanie |
 |---|---|---|---|
 | `zakoncz-proces` | `{"pid", "start"}` | proces istnieje, `start` się zgadza; nie jest wątkiem jądra ani zombie (akcja na rodzicu); żadna lista chronionych nie odmawia, a proces krytyczny (PID 1, usługa diagnostyki, nasłuch SSH, główny proces usługi krytycznej, aktywna sesja Claude Code; definicja aktywności wyżej, w „Naprawy”) dostaje w odpowiedzi przygotowania pole `krytyczne` i pierwsze ostrzeżenie „Obiekt krytyczny dla serwera…”, bez drugiego potwierdzenia | `SIGTERM`, po 10 s `SIGKILL`, przez `pidfd` (numer i czas startu muszą się zgadzać, więc sygnał nie trafi w inny program); proces usługi diagnostyki dostaje sygnał po 2 s, żeby odpowiedź zdążyła wrócić |

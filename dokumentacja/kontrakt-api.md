@@ -1,5 +1,7 @@
-# Stan i API
-Kontrakt wersji 1 z uzupełnieniami; trwała wersja tej specyfikacji (katalog sesji z planem znika po 48 h).
+# Kontrakt API
+Kontrakt wersji 1 z uzupełnieniami: stan serwera, trasy HTTP, kody błędów i podpolecenia programu. Tabele tras, kodów błędów i podpoleceń
+są generowane z plików kontraktu w `app/testy/kontraktowe/kontrakt/` (`python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`), więc zawsze
+obejmują wszystko, co program wystawia; test `testy.dokumentacja` pilnuje, żeby dokument nie rozjechał się z kontraktem.
 
 ## Usługa i pliki
 | Co | Wartość |
@@ -73,6 +75,398 @@ ponad 3 dni albo restart po aktualizacji czekający ponad 7 dni.
 ## API HTTP
 Odpowiedzi `application/json; charset=utf-8` (poza `GET /`), nagłówki `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
 `Referrer-Policy: no-referrer`. Błąd: `{"ok": false, "kod", "komunikat"}` bez śladu stosu.
+
+### Wykaz tras
+<!-- generowane: trasy -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/trasy-api.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+Kontrakt ma 194 trasy w 31 grupach. Sesja „wymagana” to ważna sesja zalogowanego właściciela; „narzędzie lokalne” to wywołanie z 127.0.0.1 bez nagłówka `Origin` i bez sesji, nie przez Caddy. „Przedłuża sesję” oznacza, że żądanie liczy się jako aktywność.
+
+#### Strona i pliki aplikacji
+Strona główna, skrypty edytora i terminala z licencjami, manifest aplikacji, service worker i ikony; odpowiedzi dla przeglądarki, nie dla programów.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/` | brak | — | tak | — |
+| GET | `/edytor-licencje.txt` | brak | — | nie | — |
+| GET | `/edytor.js` | brak | — | nie | — |
+| GET | `/ikony/apple-touch-ikona.png` | brak | — | tak | — |
+| GET | `/ikony/ikona-192.png` | brak | — | tak | — |
+| GET | `/ikony/ikona-512.png` | brak | — | tak | — |
+| GET | `/ikony/ikona-maskowalna-512.png` | brak | — | tak | — |
+| GET | `/ikony/znaczek-96.png` | brak | — | tak | — |
+| GET | `/manifest.webmanifest` | brak | — | tak | — |
+| GET | `/service-worker.js` | brak | — | tak | — |
+| GET | `/terminal-licencje.txt` | brak | — | nie | — |
+| GET | `/terminal.js` | brak | — | nie | — |
+
+#### Naprawy (`/api/akcje`)
+Przygotowanie naprawy z zamkniętej listy (opis skutków i jednorazowy token), jej wykonanie z hasłem oraz dziennik napraw.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/akcje/dziennik` | wymagana albo narzędzie lokalne | — | tak | — |
+| POST | `/api/akcje/przygotuj` | wymagana albo narzędzie lokalne, przedłuża sesję | JSON, do 16 KiB | tak | sprawdza nagłówek `Origin` |
+| POST | `/api/akcje/wykonaj` | wymagana albo narzędzie lokalne, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Asystent AI (`/api/asystent`)
+Pytania i odpowiedzi strumieniem, rozmowy i załączniki, rozpoznawanie i synteza mowy, ustawienia i instrukcja asystenta oraz jego diagnoza.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/asystent/diagnoza` | wymagana | — | nie | — |
+| GET | `/api/asystent/glosy` | wymagana | — | nie | — |
+| GET | `/api/asystent/instrukcja` | wymagana | — | nie | — |
+| POST | `/api/asystent/instrukcja` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/asystent/instrukcja/przywroc` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/asystent/instrukcja/wersja` | wymagana | — | nie | — |
+| POST | `/api/asystent/mowa` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/asystent/plik` | wymagana, przedłuża sesję | bajty, do 5 000 000 B | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/asystent/rozmowa` | wymagana | — | nie | — |
+| GET | `/api/asystent/rozmowy` | wymagana | — | nie | — |
+| POST | `/api/asystent/rozmowy/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/asystent/rozpoznaj` | wymagana, przedłuża sesję | bajty, do 7 000 000 B | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/asystent/stan` | wymagana | — | tak | — |
+| GET | `/api/asystent/ustawienia` | wymagana | — | nie | — |
+| POST | `/api/asystent/ustawienia` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/asystent/zapytanie` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/asystent/zatrzymaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Koszty i limity (`/api/costs`)
+Zużycie i koszty sesji oraz agentów, limity i konta w rozliczeniu; odczyty dla ekranu Koszty (nazwy tras są angielskie, bo to kontrakt zewnętrzny).
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/costs/accounts` | wymagana | — | tak | — |
+| GET | `/api/costs/limits` | wymagana | — | tak | — |
+| GET | `/api/costs/usage` | wymagana | — | tak | — |
+
+#### Danaco Config (`/api/danaco-config`)
+Zaplecze zakładki Danaco Config: raport miejsc Code CLI, edytory zasobów, hooki, historia zmian, podgląd i zapis konfiguracji.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/danaco-config/blok` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/bloki` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/historia` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/historia-zasobow` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/hooki` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/hooki/journal` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/hooki/notifications` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/hooki/scope` | wymagana | — | tak | — |
+| POST | `/api/danaco-config/hooki/trial` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/danaco-config/hooki/trial-24h` | wymagana | — | tak | — |
+| POST | `/api/danaco-config/hooki/trial-24h` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/danaco-config/hooki/validate` | wymagana, przedłuża sesję | JSON, do 60 000 B | tak | sprawdza nagłówek `Origin` |
+| GET | `/api/danaco-config/hooki/zainstalowane` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/instrukcja` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/katalog` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/mcp` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/miejsce` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/podagenci` | wymagana | — | tak | — |
+| POST | `/api/danaco-config/podglad` | wymagana, przedłuża sesję | JSON, do 60 000 B | tak | sprawdza nagłówek `Origin` |
+| POST | `/api/danaco-config/podglad-zasobu` | wymagana, przedłuża sesję | JSON, do 60 000 B | tak | sprawdza nagłówek `Origin` |
+| GET | `/api/danaco-config/polityka-serwera` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/programy` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/publikacja` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/raport` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/szablony` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/wersje` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/zmiana` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/zmiana-zasobu` | wymagana | — | tak | — |
+| GET | `/api/danaco-config/zmienne-danaco` | wymagana | — | tak | — |
+
+#### Danaco Too (`/api/danaco-too`)
+Stan rdzenia Danaco Too, jego akcje i rozmowa z asystentem Too.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/danaco-too/akcja` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | — |
+| POST | `/api/danaco-too/rozmowa` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | — |
+| GET | `/api/danaco-too/stan` | wymagana | — | nie | — |
+
+#### Dostęp do serwera (`/api/dostep`)
+Sprawdzenie dostępu: klucze SSH, ustawienia sshd i tunel względem zapamiętanego wzorca.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/dostep/sprawdz` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Model dostępów (`/api/dostepy`)
+Odczyt modelu dostępów dla ekranu Dostępy.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/dostepy` | wymagana | — | nie | — |
+
+#### Repozytorium konfiguracji (`/api/konfiguracja`)
+Podgląd plików z różnicami gita, historia, zapis z zatwierdzeniem, cofnięcie, wdrożenie i testy repozytorium `/<serwer>/danaco-config`.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/konfiguracja/cofnij` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/historia` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/plik` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/pliki` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/roznica` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/sprawdz` | wymagana, przedłuża sesję | JSON, do 11 000 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/stan` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/testy` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/wdroz` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/zapisz` | wymagana, przedłuża sesję | JSON, do 11 000 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/konfiguracja/zmiana` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Punkty przywracania kopii (`/api/kopie`)
+Montowanie punktu kopii zapasowej (Veeam), porównanie z plikami serwera, podgląd i przywrócenie plików.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/kopie/punkt/montuj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kopie/punkt/odmontuj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kopie/punkt/porownaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kopie/punkt/przywroc` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kopie/punkt/przywroc/podglad` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kopie/punkt/stan` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Kosz serwera (`/api/kosz`)
+Lista, rozmiar, przywrócenie, usunięcie i opróżnienie kosza serwera.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/kosz/lista` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kosz/oproznij` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kosz/przywroc` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kosz/rozmiar` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/kosz/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Maszyny wirtualne (`/api/maszyny`)
+Wyniki pracy maszyn wirtualnych do przejrzenia i pobrania.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/maszyny/wyniki` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/maszyny/wyniki/plik` | brak | — | nie | — |
+
+#### Konta modelu (`/api/model-accounts`)
+Lista kont modelu z ich stanem (nazwa trasy jest angielska, bo to kontrakt zewnętrzny).
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/model-accounts` | wymagana | — | nie | — |
+
+#### Odwiedziny (`/api/odwiedziny`)
+Zestawienia ruchu na witrynach z bazy odwiedzin: przegląd, witryny, wizyty, ruch bieżący i dane z Google Search Console.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/odwiedziny/google` | wymagana | — | tak | — |
+| GET | `/api/odwiedziny/przeglad` | wymagana | — | tak | — |
+| GET | `/api/odwiedziny/teraz` | wymagana | — | tak | — |
+| GET | `/api/odwiedziny/witryny` | wymagana | — | tak | — |
+| GET | `/api/odwiedziny/wizyta` | wymagana | — | tak | — |
+| GET | `/api/odwiedziny/wizyty` | wymagana | — | tak | — |
+
+#### Centrum zleceń (`/api/orders`)
+Odczyty zleceń i agentów: lista, szczegóły, decyzje i ślad (nazwy tras są angielskie, bo to kontrakt zewnętrzny).
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/orders/agents` | wymagana | — | tak | — |
+| GET | `/api/orders/decisions` | wymagana | — | tak | — |
+| GET | `/api/orders/details` | wymagana | — | tak | — |
+| GET | `/api/orders/list` | wymagana | — | tak | — |
+| GET | `/api/orders/trace` | wymagana | — | tak | — |
+
+#### Pakiety strony (`/api/pakiet`)
+Pobranie pakietu skryptów strony ładowanego na żądanie; lista pakietów pochodzi z manifestu interfejsu.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/pakiet` | wymagana | — | tak | — |
+
+#### Eksplorator plików (`/api/pliki`)
+Operacje na plikach i katalogach serwera: lista, edycja, kopiowanie, przenoszenie, pakowanie, pobieranie, wysyłanie, uprawnienia i właściwości.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/pliki/historia` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/katalog` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/kopiuj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/lista` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/nazwa` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/pliki/plik` | brak | — | nie | — |
+| POST | `/api/pliki/pobierz` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/przenies` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/spakuj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/sprawdz` | wymagana, przedłuża sesję | JSON, do 11 000 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/szukaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/tekst` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/uprawnienia/odczyt` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/uprawnienia/podglad` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/uprawnienia/ustaw` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/wlasciwosci` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/wlasciwosci/rozmiar` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/wlasciwosci/suma` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/wyslij` | wymagana, przedłuża sesję | strumień bez limitu w usłudze | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/pliki/zapisz` | wymagana, przedłuża sesję | JSON, do 11 000 000 B | nie | sprawdza nagłówek `Origin` |
+
+#### Poczta (`/api/poczta`)
+Konta, aliasy, domeny i wiadomości na serwerze pocztowym oraz przekazywanie poczty w Cloudflare.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/poczta/alias-dodaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/alias-usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/cloudflare` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/cloudflare/adres-dodaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/cloudflare/adres-usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/cloudflare/regula-dodaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/cloudflare/regula-usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/domena-dns` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/domena-dodaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/domena-usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/foldery` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/konto-haslo` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/konto-limit` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/konto-usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/konto-utworz` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/konto-wlacz` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/przeglad` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/wiadomosc` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/wiadomosci` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/poczta/zalacznik` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/poczta/zalacznik/plik` | brak | — | nie | — |
+
+#### Test połączeń (`/api/polaczenia`)
+Sprawdzenie połączeń serwera: SSH, sieć prywatna, tunel, nazwy, GitHub i Caddy.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/polaczenia/testuj` | wymagana, przedłuża sesję | JSON, do 16 KiB | tak | sprawdza nagłówek `Origin` |
+
+#### Porządek procesów (`/api/procesy`)
+Grupy procesów powiązane z sesjami Claude.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/procesy/porzadek` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Profil właściciela (`/api/profil`)
+Hasło, adres e-mail, urządzenia z kluczami dostępu, zalogowane sesje i powiadomienia push.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/profil` | wymagana | — | tak | — |
+| POST | `/api/profil/email` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/email/kod` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/haslo` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/profil/powiadomienia` | wymagana | — | tak | — |
+| POST | `/api/profil/powiadomienia/proba` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/powiadomienia/subskrypcja` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/powiadomienia/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/sesja/wyloguj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/urzadzenie` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/urzadzenie/opcje` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/profil/urzadzenie/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Wydania (`/api/releases`)
+Stan wydania, podgląd, postęp, zrzut ekranu i kontrola przed wydaniem (nazwy tras są angielskie, bo to kontrakt zewnętrzny).
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/releases/check` | wymagana, przedłuża sesję | JSON, do 16 KiB | tak | sprawdza nagłówek `Origin` |
+| GET | `/api/releases/preview` | wymagana | — | tak | — |
+| GET | `/api/releases/progress` | wymagana | — | tak | — |
+| GET | `/api/releases/screenshot` | wymagana | — | tak | — |
+| GET | `/api/releases/state` | wymagana | — | tak | — |
+
+#### Serwery (`/api/serwery`)
+Dodawanie i usuwanie serwerów, postęp dodawania, wyłączenie serwera z obserwacji.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/serwery/dodaj` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| GET | `/api/serwery/dodawanie` | wymagana | — | nie | — |
+| POST | `/api/serwery/usun` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/serwery/wylacz` | wymagana, przedłuża sesję | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Logowanie i sesja (`/api/sesja`)
+Logowanie w dwóch krokach, kod wysłany e-mailem, reset hasła, przedłużanie i kończenie sesji.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/sesja/aktywnosc` | wymagana, przedłuża sesję | JSON, do 16 KiB | tak | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/klucz` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/kod` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/kod/wyslij` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/reset` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/reset/bilet` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/reset/kod` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/wyloguj` | brak | JSON, do 16 KiB | tak | sprawdza nagłówek `Origin` |
+| POST | `/api/sesja/zaloguj` | brak | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Stan serwerów (`/api/stan`)
+Stan zbiorczy wszystkich serwerów i stan tego serwera.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/stan` | wymagana albo narzędzie lokalne | — | tak | — |
+| GET | `/api/stan/lokalny` | brak | — | nie | tylko z adresów sąsiadów |
+
+#### Strony i usługi firmy (`/api/strony`)
+Szczegóły jednej pozycji: czasy odpowiedzi i przerwy z 30 dni.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/strony/szczegoly` | wymagana albo narzędzie lokalne | — | tak | — |
+| GET | `/api/strony/szczegoly/lokalne` | brak | — | nie | tylko z adresów sąsiadów |
+
+#### Terminal (`/api/terminal`)
+Sesja terminala w przeglądarce: otwarcie, wejście, wyjście, rozmiar i zamknięcie.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/terminal/otworz` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/terminal/rozmiar` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/terminal/wejscie` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/terminal/wyjscie` | wymagana | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+| POST | `/api/terminal/zamknij` | wymagana, przedłuża sesję | JSON, do 60 000 B | nie | sprawdza nagłówek `Origin` |
+
+#### Kanał między serwerami (`/api/wewnetrzne`)
+Polecenie podpisane przez serwer naprawczy dla pozostałych serwerów Danaco; przyjmowane tylko z adresów sąsiadów i nigdy przez Caddy.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/wewnetrzne/akcja` | brak | bajty, do 16 KiB | nie | tylko z adresów sąsiadów |
+
+#### Zadania zaplanowane (`/api/zadania`)
+Przebiegi i dziennik jednego zadania.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/zadania/szczegoly` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Zarządzanie serwerem (`/api/zarzadzanie`)
+Odczyty obszarów zarządzania (konta, zapora, kontenery, witryny, dzienniki, dyski…) na żądanie.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| POST | `/api/zarzadzanie/odczyt` | wymagana | JSON, do 16 KiB | nie | sprawdza nagłówek `Origin` |
+
+#### Zdrowie usługi (`/api/zdrowie`)
+Krótka odpowiedź kontrolna usługi.
+
+| Metoda | Ścieżka | Sesja | Treść żądania | Konto próbne | Uwagi |
+|---|---|---|---|---|---|
+| GET | `/api/zdrowie` | brak | — | tak | — |
+
+<!-- koniec -->
+
+### Opis odpowiedzi
+Znaczenie wejścia i wyniku najważniejszych tras; wymagania sesji, źródła i limity treści każdej trasy są w wykazie wyżej.
 
 | Metoda i ścieżka | Odpowiedź |
 |---|---|
@@ -163,6 +557,162 @@ treść żądań do 64 KB, więc zapis większego pliku wymaga wpisu `/api/konfi
 systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, a repozytorium z filtrami plików, sterownikami scalania lub programami różnic w konfiguracji jest odrzucane (`katalog-niebezpieczny`); zatwierdzenia są lokalne (wypchnięcie do GitHuba to osobny krok).
 
 ## Kody błędów
+<!-- generowane: kody-bledow -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/kody-bledow.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+Odpowiedź błędu ma postać `{"ok": false, "kod", "komunikat"}`; kontrakt zawiera 144 kody. Liczba kodów według statusu HTTP — 400: 16, 401: 2, 403: 16, 404: 14, 405: 1, 409: 46, 410: 2, 413: 3, 415: 1, 422: 2, 423: 1, 429: 3, 500: 7, 502: 13, 503: 15, 504: 1, 507: 1.
+
+| Kod błędu | Status HTTP |
+|---|---|
+| `acl-niedostepne` | 409 Conflict |
+| `adres-niepoprawny` | 400 Bad Request |
+| `agent-niedostepny` | 502 Bad Gateway |
+| `akcja-nieznana` | 400 Bad Request |
+| `akcje-niedostepne` | 503 Service Unavailable |
+| `alias-nieznany` | 404 Not Found |
+| `asystent-niedostepny` | 503 Service Unavailable |
+| `asystent-zajety` | 409 Conflict |
+| `bez-kosza` | 409 Conflict |
+| `bilet-niewazny` | 410 Gone |
+| `blad-montowania` | 502 Bad Gateway |
+| `blad-systemu` | 500 Internal Server Error |
+| `blad-wykonania` | 500 Internal Server Error |
+| `brak-agenta` | 503 Service Unavailable |
+| `brak-celu` | 400 Bad Request |
+| `brak-dostepu` | 403 Forbidden |
+| `brak-kont` | 503 Service Unavailable |
+| `brak-kosza` | 409 Conflict |
+| `brak-miejsca` | 507 Insufficient Storage |
+| `brak-podgladu` | 409 Conflict |
+| `brak-zmian` | 400 Bad Request |
+| `caly-wolumin` | 400 Bad Request |
+| `cel-niedozwolony` | 409 Conflict |
+| `cel-w-zrodle` | 409 Conflict |
+| `cel-zmienil-sie` | 409 Conflict |
+| `cloudflare-blad` | 502 Bad Gateway |
+| `cloudflare-brak-tokenu` | 503 Service Unavailable |
+| `cloudflare-niedostepny` | 502 Bad Gateway |
+| `cloudflare-odmowa` | 502 Bad Gateway |
+| `cofniecie-niemozliwe` | 409 Conflict |
+| `dane-niepoprawne` | 400 Bad Request |
+| `dodawanie-trwa` | 409 Conflict |
+| `dodawanie-wylaczone` | 409 Conflict |
+| `domena-niepusta` | 409 Conflict |
+| `domena-nieznana` | 404 Not Found |
+| `dostepy-niedostepne` | 503 Service Unavailable |
+| `dowiazanie` | 409 Conflict |
+| `fuse-niezgodny` | 502 Bad Gateway |
+| `galaz-odlaczona` | 409 Conflict |
+| `git-blad` | 500 Internal Server Error |
+| `haslo-nieustawione` | 409 Conflict |
+| `haslo-wymagane` | 403 Forbidden |
+| `haslo-za-krotkie` | 400 Bad Request |
+| `haslo-zablokowane` | 423 Locked |
+| `inny-dysk` | 409 Conflict |
+| `inny-punkt-zamontowany` | 409 Conflict |
+| `instrukcja-niepoprawna` | 422 Unprocessable Content |
+| `instrukcja-zmieniona` | 409 Conflict |
+| `istnieje` | 409 Conflict |
+| `katalog-niebezpieczny` | 403 Forbidden |
+| `klucz-niepoprawny` | 403 Forbidden |
+| `kod-limit` | 429 Too Many Requests |
+| `kod-niewazny` | 403 Forbidden |
+| `kod-zly` | 403 Forbidden |
+| `konfiguracja-niedostepna` | 503 Service Unavailable |
+| `konflikt-cofniecia` | 409 Conflict |
+| `konto-chronione` | 409 Conflict |
+| `konto-niepoprawne` | 400 Bad Request |
+| `konto-nieznane` | 404 Not Found |
+| `kopia-tylko-odczyt` | 403 Forbidden |
+| `kopiowanie-nieudane` | 500 Internal Server Error |
+| `kosz-tylko-odczyt` | 403 Forbidden |
+| `limit-czasu` | 504 Gateway Timeout |
+| `limit-subskrypcji` | 409 Conflict |
+| `limit-wpisow` | 413 Content Too Large |
+| `logowanie-wygaslo` | 401 Unauthorized |
+| `mowa-blad` | 502 Bad Gateway |
+| `mowa-wylaczona` | 503 Service Unavailable |
+| `mowa-zajeta` | 409 Conflict |
+| `narzedzie-niedostepne` | 503 Service Unavailable |
+| `nazwa-niepoprawna` | 400 Bad Request |
+| `nazwa-zajeta` | 409 Conflict |
+| `nie-katalog` | 409 Conflict |
+| `nie-ma` | 404 Not Found |
+| `nie-ma-punktu` | 404 Not Found |
+| `nie-plik` | 409 Conflict |
+| `numer-przejety` | 409 Conflict |
+| `odinstalowanie-nieudane` | 502 Bad Gateway |
+| `odmontowanie-nieudane` | 500 Internal Server Error |
+| `operacja-git-w-toku` | 409 Conflict |
+| `operacja-nieznana` | 400 Bad Request |
+| `plik-binarny` | 409 Conflict |
+| `plik-zmieniony` | 409 Conflict |
+| `poczta-niedostepna` | 503 Service Unavailable |
+| `poczta-nieskonfigurowana` | 503 Service Unavailable |
+| `podglad-niedostepny` | 409 Conflict |
+| `podglad-niewazny` | 409 Conflict |
+| `polecenie-zabronione` | 403 Forbidden |
+| `poza-koszem` | 400 Bad Request |
+| `poza-punktem` | 403 Forbidden |
+| `proces-zakonczony` | 409 Conflict |
+| `program-przestarzaly` | 502 Bad Gateway |
+| `przerwane` | 400 Bad Request |
+| `przywrocenie-nieudane` | 500 Internal Server Error |
+| `punkt-montowania` | 409 Conflict |
+| `punkt-niezamontowany` | 409 Conflict |
+| `punkt-uszkodzony` | 409 Conflict |
+| `punkt-zajety` | 409 Conflict |
+| `push-niedostepny` | 503 Service Unavailable |
+| `rewizja-niepoprawna` | 400 Bad Request |
+| `rewizja-nieznana` | 404 Not Found |
+| `robocze-zmiany` | 409 Conflict |
+| `rozmowa-nieznana` | 404 Not Found |
+| `rozmowa-trwa` | 409 Conflict |
+| `sciezka-chroniona` | 403 Forbidden |
+| `sciezka-niepoprawna` | 400 Bad Request |
+| `sciezka-w-koszu` | 409 Conflict |
+| `serwer-niedostepny` | 502 Bad Gateway |
+| `serwer-nieznany` | 404 Not Found |
+| `serwer-wylaczony` | 409 Conflict |
+| `sesja-wygasla` | 401 Unauthorized |
+| `stalwart-blad` | 502 Bad Gateway |
+| `stalwart-niedostepny` | 502 Bad Gateway |
+| `stalwart-odmowa` | 502 Bad Gateway |
+| `stan-niegotowy` | 503 Service Unavailable |
+| `subskrypcja-niepoprawna` | 400 Bad Request |
+| `terminal-limit` | 429 Too Many Requests |
+| `terminal-niedostepny` | 503 Service Unavailable |
+| `terminal-nieznany` | 404 Not Found |
+| `terminal-zajety` | 409 Conflict |
+| `terminal-zamkniety` | 410 Gone |
+| `to-samo-miejsce` | 409 Conflict |
+| `token-niewazny` | 403 Forbidden |
+| `uprawnienia-dowiazanie` | 403 Forbidden |
+| `uprawnienia-rodzaj` | 409 Conflict |
+| `uprawnienia-twarde-dowiazanie` | 403 Forbidden |
+| `usuwanie-nieudane` | 500 Internal Server Error |
+| `walidacja-nieudana` | 422 Unprocessable Content |
+| `walidator-niedostepny` | 503 Service Unavailable |
+| `wersja-nieznana` | 404 Not Found |
+| `wiadomosc-nieznana` | 404 Not Found |
+| `wpis-zniknal` | 404 Not Found |
+| `za-duzy` | 413 Content Too Large |
+| `zadanie-nieznane` | 404 Not Found |
+| `zalacznik-limit` | 429 Too Many Requests |
+| `zalacznik-niedozwolony` | 415 Unsupported Media Type |
+| `zalacznik-nieznany` | 404 Not Found |
+| `zalacznik-za-duzy` | 413 Content Too Large |
+| `zla-metoda` | 405 Method Not Allowed |
+| `zle-haslo` | 403 Forbidden |
+| `zle-zadanie` | 400 Bad Request |
+| `zmiana-drzewa` | 409 Conflict |
+| `zmiana-w-trakcie` | 409 Conflict |
+| `zrodlo-niedozwolone` | 403 Forbidden |
+
+<!-- koniec -->
+
+### Kody według obszarów
 `zle-haslo`, `haslo-nieustawione`, `haslo-zablokowane` (423), `bilet-niewazny` (410), `token-niewazny`, `cel-niedozwolony` (komunikat
 = powód), `cel-zmienil-sie`, `proces-zakonczony` (proces z listy zakończył się sam: nie ma już procesu o tym numerze; okno zamiast błędu pokazuje informację i odświeża listę), `numer-przejety` (proces z listy zakończył się, a jego numer dostał inny program; ten sam sposób pokazania, komunikat nazywa nowy program, niczego nie kończy; tożsamość sprawdza świeży odczyt `/proc/<pid>/stat`, nie stan ze strony), `akcja-nieznana`, `serwer-nieznany`, `serwer-niedostepny`, `akcje-niedostepne`, `blad-wykonania`, `zle-zadanie`,
 `zrodlo-niedozwolone`, `stan-niegotowy`, `sesja-wygasla` (401: brak, wygasła albo obca sesja logowania),
@@ -172,3 +722,30 @@ systemu plików, zewnętrznych programów różnic i konfiguracji użytkownika, 
 `nie-katalog`, `nie-plik`, `istnieje`, `plik-zmieniony`, `plik-binarny`, `za-duzy`, `brak-dostepu`, `sciezka-chroniona`,
 `usuwanie-nieudane`, `przerwane`, `blad-systemu`, `to-samo-miejsce`, `cel-w-zrodle`, `limit-wpisow`, `limit-czasu`; kosz: `poza-koszem`, `kosz-tylko-odczyt`, `sciezka-w-koszu`, `wpis-zniknal`,
 `brak-miejsca`, `kopiowanie-nieudane`; repozytorium konfiguracji: `konfiguracja-niedostepna` (503), `rewizja-niepoprawna`, `rewizja-nieznana` (404), `operacja-git-w-toku`, `galaz-odlaczona`, `robocze-zmiany`, `cofniecie-niemozliwe`, `konflikt-cofniecia`, `przywrocenie-nieudane`, `narzedzie-niedostepne` (503), `git-blad`, `dowiazanie`, `zmiana-w-trakcie`; powiadomienia: `push-niedostepny` (503), `subskrypcja-niepoprawna`, `limit-subskrypcji`.
+
+## Podpolecenia programu
+<!-- generowane: podpolecenia -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/podpolecenia.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+Program `danaco-diagnostic` ma 15 podpoleceń. Opcja wspólna przed podpoleceniem: `--ustawienia` — plik ustawień (domyślnie ścieżka z programu).
+
+| Podpolecenie | Opis | Argumenty i opcje |
+|---|---|---|
+| `usluga` | uruchamia usługę (zbieranie stanu, API HTTP, generowanie strony) | — |
+| `stan` | jednorazowo wypisuje stan serwera jako JSON | `--zbiorczy` — dołącz stan pozostałych serwerów Danaco (stan zbiorczy) |
+| `strona` | jednorazowo generuje index.html | `--do WARTOŚĆ` — zapisz stronę w podanym pliku zamiast w katalogu wyjścia |
+| `wykonaj-podpisane` | wykonuje polecenie podpisane przez serwer naprawczy (JSON na stdin) | — |
+| `sprawdz` | samokontrola instalacji | — |
+| `code-cli-sessions-dry-run` | tryb próbny usuwania sesji Code CLI: co trafiłoby do kosza, co jest chronione; nic nie zmienia | `--json` — pełny wynik jako JSON<br>`--all` — wypisz także sesje z samym transkryptem |
+| `koszty` | agregacja kosztów sesji i agentów (transkrypty, limity, alarmy); uruchamia ją timer co 5 minut | — |
+| `pliki` | operacja eksploratora plików (JSON z parametrami; wynik JSON na stdout) | `operacja` ∈ {`katalog`, `katalog-terminala`, `konfig-cofnij`, `konfig-historia`, `konfig-plik`, `konfig-pliki`, `konfig-roznica`, `konfig-sprawdz`, `konfig-stan`, `konfig-testy`, `konfig-usun`, `konfig-wdroz`, `konfig-zapisz`, `konfig-zmiana`, `kopiuj`, `kosz-lista`, `kosz-oproznij`, `kosz-przywroc`, `kosz-rozmiar`, `kosz-usun`, `lista`, `nazwa`, `pobierz`, `przenies`, `punkt-montuj`, `punkt-odmontuj`, `punkt-porownaj`, `punkt-przywroc`, `punkt-przywroc-podglad`, `punkt-sprzatnij`, `punkt-stan`, `spakuj`, `szukaj`, `tekst`, `uprawnienia-odczyt`, `uprawnienia-podglad`, `uprawnienia-ustaw`, `usun`, `wlasciwosci-odczyt`, `wlasciwosci-rozmiar`, `wlasciwosci-suma`, `wyslij`, `zapisz`}<br>`parametry` ∈ {`-`} — myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia |
+| `poczta` | operacja zarządzania pocztą na serwerze pocztowym (JSON z parametrami; wynik JSON na stdout) | `operacja` ∈ {`alias-dodaj`, `alias-usun`, `domena-dns`, `domena-dodaj`, `domena-usun`, `foldery`, `konto-haslo`, `konto-limit`, `konto-usun`, `konto-utworz`, `konto-wlacz`, `przeglad`, `wiadomosc`, `wiadomosci`, `zalacznik`}<br>`parametry` ∈ {`-`} — myślnik: parametry operacji (obiekt JSON) są pierwszym wierszem standardowego wejścia |
+| `zadania-szczegoly` | historia przebiegów i dziennik zadania zaplanowanego (JSON z polem zadanie) | `parametry` — parametry jako obiekt JSON: {"zadanie": "nazwa.timer"} |
+| `zarzadzanie-odczyt` | odczyt obszaru zarządzania serwerem (JSON z polami odczyt i parametry) | `parametry` ∈ {`-`} — myślnik: zlecenie (obiekt JSON z polami odczyt i parametry) jest pierwszym wierszem standardowego wejścia |
+| `aktualizuj` | zadanie aktualizacji systemu uruchamiane przez usługę (sprawdzenie listy albo instalacja) | `rodzaj` ∈ {`bezpieczenstwa`, `sprawdz`, `wszystkie`} |
+| `odwiedziny` | zestawienie z bazy odwiedzin tego serwera (JSON z parametrami; wynik JSON na stdout) | `zestawienie` ∈ {`przeglad`, `teraz`, `witryny`, `wizyta`, `wizyty`}<br>`parametry` ∈ {`-`} — myślnik: parametry zestawienia (obiekt JSON) są pierwszym wierszem standardowego wejścia |
+| `dostep-komputera` | ProxyCommand połączenia z komputerem właściciela: sprawdza pc-access.tsv, potem uruchamia trasę z modelu dostępów | `host`<br>`port` |
+| `asystent` | proces asystenta AI (Claude Code na koncie właściciela); uruchamia go usługa przez systemd-run | `parametry` ∈ {`-`} — myślnik: parametry są pierwszym wierszem standardowego wejścia, token drugim |
+
+<!-- koniec -->

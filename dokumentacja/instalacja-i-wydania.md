@@ -58,3 +58,61 @@ z komunikatem, a nowy powstaje pusty.
 
 Testy (bez zmian w systemie): `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`; scenariusze strony w Chromium
 dodatkowo z `DANACO_TESTY_PRZEGLADARKA=1 … -p test_strona_przegladarka.py` (opis: `app/testy/przegladarka/README.md`).
+
+## Jednostki systemd
+<!-- generowane: jednostki-systemd -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/jednostki-systemd.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+Szablony z `app/systemd/`, które instalator renderuje na serwerze; polecenie `/usr/local/sbin/danaco-diagnostic` jest nakładką uruchamiającą pakiet z katalogu wyjścia. Liczby bez jednostki to sekundy, `MemoryMax` — limit pamięci.
+
+| Jednostka | Typ | Uruchomienie | Limity i nadzór | Opis |
+|---|---|---|---|---|
+| `danaco-diagnostic-costs.service` | oneshot | `/usr/local/sbin/danaco-diagnostic koszty` | `TimeoutStartSec=300`<br>`MemoryMax=64M`<br>`TasksMax=16` | danaco-diagnostic: agregacja kosztów sesji i agentów (zużycie, limity, alarmy) |
+| `danaco-diagnostic-costs.timer` | timer | `OnBootSec=2min, OnUnitActiveSec=5min` | — | danaco-diagnostic: agregacja kosztów co 5 minut |
+| `danaco-diagnostic.service` | notify | `/usr/local/sbin/danaco-diagnostic usluga` | `WatchdogSec=90`<br>`TimeoutStopSec=90`<br>`MemoryMax=768M`<br>`TasksMax=512` | danaco-diagnostic: diagnostyka serwera (stan, strona, naprawy, pliki) |
+
+<!-- koniec -->
+
+## Narzędzia: wydania i instalator
+<!-- generowane: narzedzia -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/narzedzia.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+#### Narzędzie wydań `danaco-diagnostic-wydanie`
+
+| Podpolecenie | Opcje | Argumenty | Opis |
+|---|---|---|---|
+| `wydaj` | `--bez-przegladarki`, `--bez-testow`, `--require-main`, `--wyjscie` | — | Pełne wydanie na produkcję: testy, wersja, staging, instalacja na serwerach, kontrola produkcji i powrót z alarmem przy błędzie. |
+| `cofnij` | — | `wersja?` | Produkcja wraca do poprzedniej albo wskazanej wersji; potem ta sama kontrola produkcji. |
+| `prepare` | `--bez-przegladarki`, `--bez-testow`, `--require-main` | — | Kroki 1–4 wydania (walidator, testy, wersja, przeglądarka i staging); wersja zostaje gotowa, produkcja bez zmian. |
+| `install-version` | `--require-main`, `--wyjscie` | `wersja` | Kroki 5–8 dla wersji przygotowanej przez `prepare`, z kontrolą pamięci. |
+| `memory-check` | `--json`, `--odstep`, `--pomiary` | — | Pamięć usługi na serwerach produkcji względem `MemoryMax` (kod 1 przy ponad 95 % albo błędzie zdrowia). |
+| `preview` | `--json`, `--version` | — | Podgląd wersji: zatwierdzenia, różnice, ryzyko, zrzuty i dziennik staging. |
+| `push` | `--require-main` | — | Wysłanie gałęzi main do GitHuba (po wydaniu i potwierdzeniu). |
+| `lista` | — | — | Wersje i wersja na produkcji. |
+| `opisz` | — | — | Odświeża wykaz w `releases/README.md`. |
+
+#### Instalator `danaco-diagnostic-zainstaluj`
+
+| Opcja | Opis |
+|---|---|
+| `--wyjscie <katalog>` | Katalog wyjścia (strona, opis, `app/`, `data/`) na tym serwerze; działającą instalację z innego miejsca instalator przenosi razem z danymi. |
+| `--serwer <nazwa>` | Nazwa serwera (domyślnie nazwa hosta); wybiera plik wartości startowych `diagnostic-config/ustawienia-<nazwa>.json`. |
+| `--zdalnie <alias>` | Po instalacji tutaj wdraża to samo na inny serwer przez SSH (alias z `~/.ssh/config` albo `<nazwa>=<konto>@<adres>`); można podać kilka razy. |
+| `--serwer-akcji <nazwa>` | Serwer naprawczy wpisywany do nowych ustawień (tylko przy ich pierwszym utworzeniu). |
+| `--tylko-zdalnie` | Pomija instalację tutaj i wdraża tylko na serwery z `--zdalnie` (dodawanie serwera ze strony). |
+| `--sprawdz` | Tylko samokontrola instalacji (`danaco-diagnostic sprawdz`). |
+| `--odinstaluj` | Zatrzymuje usługę i przenosi do kosza pliki systemowe; katalog wyjścia zostaje. |
+| `--z-katalogiem` | Przy `--odinstaluj` przenosi do kosza także katalog wyjścia (usuwanie serwera ze strony). |
+| `--bez-zapory` | Nie dodaje reguły zapory (UFW) dla interfejsu WireGuard. |
+| `--korzen <katalog>` | Tryb próbny: pliki systemowe trafiają pod ten katalog, bez systemd i zapory; nie działa pod `sudo`. |
+| `--wersja <tekst>` | Wersja zapisywana w `app/WERSJA` (domyślnie skrót zatwierdzenia repozytorium). |
+| `--klucz-ze-stdin` | Klucz serwerów czytany ze standardowego wejścia (wdrożenie zdalne). |
+| `--usun-zrodlo` | Po instalacji przenosi do kosza katalog źródłowy (tylko katalog tymczasowy `*.nowe`). |
+
+#### Zadanie wydania `danaco-diagnostic-release-job`
+
+Użycie: danaco-diagnostic-release-job <id> <akcja> <katalog-zadan> <plik-blokady> -- <polecenie…>. Identyfikator pasuje do wzorca `^[0-9]{8}T[0-9]{6}Z-[a-z]+(?:-[a-z]+){0,3}$`; pola pliku stanu zadania: `id`, `akcja`, `stan`, `start`, `koniec`, `kod`, `etap`, `procent`, `blad`, `polecenie`; kody wyjścia — blokada zajeta: 75, zle uzycie: 2.
+
+<!-- koniec -->

@@ -1,6 +1,87 @@
 # Ustawienia (`ustawienia.json`)
-Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa nie startuje (powód w dzienniku).
+Brak pola = wartość domyślna; nieznane pole albo błąd wartości = usługa nie startuje (powód w dzienniku). Lista pól i sekcji jest generowana
+z `app/testy/kontraktowe/kontrakt/ustawienia-pola.json`.
 
+## Pola i sekcje
+<!-- generowane: ustawienia-pola -->
+
+*Tabela jest generowana z `app/testy/kontraktowe/kontrakt/ustawienia-pola.json` poleceniem `python3 narzedzia/dokumentacja/tabela_tras.py --zapisz`; nie edytuje się jej ręcznie.*
+
+Plik `ustawienia.json` zna 35 pól najwyższego poziomu. Pole spoza tej listy w pliku ustawień zatrzymuje start usługi (powód w dzienniku); pola wycofane są przyjmowane i ignorowane, a instalator usuwa je z żywych ustawień.
+
+#### Pola najwyższego poziomu
+
+| Pole | Rodzaj |
+|---|---|
+| `adres_publiczny` | wartość |
+| `adresy_strony` | wartość |
+| `asystent` | sekcja |
+| `co_ile_s` | sekcja |
+| `danaco_config` | sekcja |
+| `email_wlasciciela` | wartość |
+| `gniazdo_caddy` | wartość |
+| `grupa_caddy` | wartość |
+| `haslo_modul` | wartość |
+| `katalog_logow` | wartość |
+| `katalog_stanu` | wartość |
+| `klucz_serwerow` | wartość |
+| `konfiguracja_git` | sekcja |
+| `konfiguracje_claude` | wartość |
+| `konto_dodawania_serwerow` | wartość |
+| `kosz` | wartość |
+| `nasluch` | wartość |
+| `odwiedziny` | sekcja |
+| `poczta` | sekcja |
+| `port` | wartość |
+| `port_caddy` | wartość |
+| `profil` | wartość |
+| `progi` | sekcja |
+| `rm_kosz` | wartość |
+| `sasiedzi` | sekcja |
+| `serwer` | wartość |
+| `serwer_akcji` | wartość |
+| `sesje` | wartość |
+| `siec` | sekcja |
+| `srodowiska_kod` | wartość |
+| `strony` | sekcja |
+| `uslugi_restart` | wartość |
+| `wyjscie` | wartość |
+| `zapomniane` | sekcja |
+| `zarzadzanie_poczta` | sekcja |
+
+#### Pola sekcji
+Zapis `[]` po nazwie oznacza listę obiektów, a kropka — sekcję w sekcji.
+
+| Sekcja | Pola |
+|---|---|
+| `asystent` | `code_cli`, `katalog_roboczy`, `miejsce`, `mowa`, `program`, `tokeny`, `uzytkownik`, `wlaczony` |
+| `asystent.mowa` | `ffmpeg`, `ffmpeg_serwer`, `glos`, `glos_domyslny`, `google_klucz`, `limit_czasu_s`, `model_rozpoznawania`, `mowa_serwer`, `piper`, `python_rozpoznawania`, `ukryte`, `uzytkownik`, `wlaczona` |
+| `co_ile_s` | `kosz`, `probka`, `sasiedzi`, `strona` |
+| `danaco_config` | `co_ile_skanu_kodu_s`, `katalogi_kodu`, `korzen`, `magazyn`, `poziom_alarmow`, `program`, `przechwytywanie`, `publikacja`, `retencja_dni`, `znaczniki_prob` |
+| `danaco_config.publikacja` | `galaz`, `gh_config_dir`, `klucz_ssh`, `wlaczona`, `zdalne` |
+| `konfiguracja_git` | `autor_email`, `autor_nazwa`, `katalog` |
+| `odwiedziny` | `adresy_wewnetrzne`, `aliasy`, `co_ile_s`, `etapy_testowe`, `geolokalizacja`, `katalog_danych`, `katalogi_dziennikow`, `konfiguracje_caddy`, `pomijaj_adresy_logowania`, `przerwa_wizyty_min`, `retencja_dni`, `search_console`, `techniczne`, `testowe`, `uslugi`, `witryny`, `wlaczone`, `zaparkowane`, `zmiany_zrodla` |
+| `odwiedziny.search_console` | `klucz`, `opoznienie_dni`, `uzupelnienie_dni`, `wlasciwosci` |
+| `poczta` | `nadawca`, `plik_hasla`, `port`, `serwer` |
+| `progi` | `dysk_proc`, `inody_proc`, `obciazenie_na_watek`, `pamiec_dostepna_proc`, `psi_cpu_some10`, `psi_io_full10`, `psi_pamiec_full10`, `sasiad_brak_s`, `swap_proc`, `wg_uzgodnienie_s`, `wymiana_strony_na_s` |
+| `sasiedzi[]` | `adresy`, `serwer`, `ssh`, `ssh_konfiguracja`, `ssh_konto`, `wylaczony` |
+| `siec` | `monitoring_json`, `nazwy_peerow`, `publiczny`, `vrack`, `wireguard` |
+| `strony` | `adresy_wlasne`, `agent`, `certyfikat_dni_ostrzezenie`, `co_ile_s`, `dodatkowe`, `dopuszczone_sieci_dns`, `grupy`, `limit_czasu_s`, `nadpisania`, `nazwa_ehlo`, `odstep_poczty_s`, `odstep_ponowien_s`, `odswiezanie_celow_s`, `pliki_caddy`, `poczta_porty_dodatkowe`, `poczta_porty_oczekiwane`, `ponowienia`, `potwierdzenia`, `potwierdzenia_uwagi`, `prog_skupienia`, `resolwery`, `rownolegle`, `wlaczone`, `wolna_odpowiedz_ms`, `wylaczone` |
+| `strony.dodatkowe[]` | `adres`, `grupa`, `host`, `kody`, `nazwa`, `port`, `protokol`, `przekierowanie`, `tresc`, `typ` |
+| `strony.nadpisania[]` | `grupa`, `host`, `kody`, `nazwa`, `poziom_maks`, `przekierowanie`, `tresc` |
+| `zapomniane` | `cpu_maks_proc`, `wiek_min_h`, `wzorce` |
+| `zarzadzanie_poczta` | `adres_api`, `plik_hasla`, `plik_tokenu_cloudflare`, `serwer`, `uzytkownik` |
+
+#### Pola wycofane
+
+| Sekcja | Pola |
+|---|---|
+| najwyższy poziom | `kosz_zakres`, `kosz_wyjatki`, `uslugi_chronione`, `uslugi_bez_zatrzymania`, `uslugi_bez_uruchomienia`, `kontenery_chronione`, `zadania_chronione` |
+| `asystent` | `claude`, `mcp_programy`, `model`, `wysilek`, `limit_czasu_s`, `maks_krokow` |
+
+<!-- koniec -->
+
+## Znaczenie pól
 | Pole | Znaczenie |
 |---|---|
 | `serwer`, `serwer_akcji` | nazwa tego serwera i serwera przyjmującego hasło (serwer naprawczy; wartości startowe wskazują danaco-server; ten sam serwer na wszystkich) |

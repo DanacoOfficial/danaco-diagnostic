@@ -14,6 +14,7 @@ Wykonawcy zmieniający dokumenty w `dokumentacja/`, `README.md` korzenia albo pl
 | `__init__.py` | opis pakietu, `load_tests` (samo `python3 -m unittest testy.dokumentacja` uruchamia wszystkie testy katalogu) i `wczytaj_narzedzie` (ładowanie skryptów z `narzedzia/dokumentacja/` po ścieżce pliku) | administrator | tak |
 | `README.md` | ten opis | administrator | tak |
 | `readme-przed-podzialem.sha256` | skrót treści dawnego `README.md` (wiersze bez nagłówków i pustych, po zwinięciu białych znaków, posortowane) i zatwierdzenie, z którego tekst pochodzi | administrator | tak |
+| `test_tabele_kontraktu.py` | tabele w dokumentach równe wynikowi `tabela_tras.py`, opisy obejmujące cały kontrakt, trasy opisane ręcznie istniejące w kontrakcie | administrator | tak |
 | `test_podzial_readme.py` | podział README po nagłówkach: mapa obejmuje każdy nagłówek dawnego README raz, suma treści dokumentów równa skrótowi, pliki z mapy istnieją, `README.md` ma najwyżej 150 wierszy | administrator | tak |
 
 ## Sprzątanie
