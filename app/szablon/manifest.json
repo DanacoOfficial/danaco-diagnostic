@@ -384,7 +384,6 @@
     "config-code-cli": "konfiguracja-code-cli",
     "config-edycja": "konfiguracja-code-cli",
     "config-historia-zasobow": "konfiguracja-code-cli",
-    "hooki": "konfiguracja-code-cli",
     "config-instrukcja": "konfiguracja-code-cli",
     "config-mcp": "konfiguracja-code-cli",
     "config-miejsce": "konfiguracja-code-cli",
@@ -399,11 +398,12 @@
     "config-zasoby": "konfiguracja-code-cli",
     "config-zmiany": "konfiguracja-code-cli",
     "config-zmienne-danaco": "konfiguracja-code-cli",
+    "hooki": "konfiguracja-code-cli",
     "zakladka-config": "konfiguracja-code-cli",
+    "dostepy": "narzedzia",
     "konta-modelu": "narzedzia",
     "koszty": "narzedzia",
-    "dostepy": "narzedzia",
-    "zlecenia": "narzedzia",
-    "wydania": "narzedzia"
+    "wydania": "narzedzia",
+    "zlecenia": "narzedzia"
   }
 }
