@@ -5,26 +5,19 @@ na mocku agenta Veeam i na prawdziwych plikach dziennika apt w katalogu tymczaso
 """
 
 import gzip
-import json
-import os
-import shutil
-import socket
 import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 from danaco_diagnostic import aktualizacje, kopie
 from danaco_diagnostic.kontekst import Kontekst
-from danaco_diagnostic.strona import wygeneruj
 
-from .podstawa import ustawienia_probne
-from .stan_probny import stan_zbiorczy, szczegoly_stron
-from .test_strona_przegladarka import KOD_BRAK_PRZEGLADARKI, MODULY_NODE, PRZEGLADARKI, SZABLON, ZMIENNA_WLACZAJACA, _uruchom_scenariusze
+from .pomoce import przegladarka
+from .pomoce.podstawa import ustawienia_probne
 
-SCENARIUSZE = Path(__file__).resolve().parent / "przegladarka" / "kosz-kopie-aktualizacje.cjs"
 PLIK_DANYCH = "kopie-aktualizacje.json"
 LICZBA_SESJI = 60
 NUMER_NIEUDANEJ = 0
@@ -122,36 +115,11 @@ class TestDanychPrzegladarkowych(unittest.TestCase):
         self.assertTrue(any(w["blad"] for w in dane["historia"]))
 
 
-class TestKoszaKopiiIAktualizacjiWPrzegladarce(unittest.TestCase):
-    def test_scenariusze_w_chromium(self) -> None:
-        if os.environ.get(ZMIENNA_WLACZAJACA) != "1":
-            self.skipTest(f"Test przeglądarkowy jest wolny; uruchom z {ZMIENNA_WLACZAJACA}=1.")
-        wezel = shutil.which("node")
-        moduly = os.environ.get("NODE_PATH") or MODULY_NODE
-        if wezel is None or not (Path(moduly) / "playwright").is_dir():
-            self.skipTest("Brak programu node albo modułu playwright.")
-        srodowisko = dict(os.environ, NODE_PATH=moduly)
-        srodowisko.setdefault("PLAYWRIGHT_BROWSERS_PATH", PRZEGLADARKI)
-        if "AXE_CORE" not in srodowisko:
-            for kandydat in (Path(moduly) / "axe-core" / "axe.min.js", Path(moduly) / "@axe-core" / "cli" / "node_modules" / "axe-core" / "axe.min.js"):
-                if kandydat.is_file():
-                    srodowisko["AXE_CORE"] = str(kandydat)
-                    break
-        with socket.create_server(("127.0.0.1", 0)) as gniazdo, tempfile.TemporaryDirectory() as tmp:
-            port = gniazdo.getsockname()[1]
-            katalog = Path(tmp)
-            stan = stan_zbiorczy([f"http://127.0.0.1:{port}"])
-            (katalog / "stan.json").write_text(json.dumps(stan, ensure_ascii=False), encoding="utf-8")
-            (katalog / "szczegoly-stron.json").write_text(json.dumps(szczegoly_stron(datetime.now(timezone.utc)), ensure_ascii=False), encoding="utf-8")
-            (katalog / "zywa.html").write_text(wygeneruj(stan, SZABLON), encoding="utf-8")
-            (katalog / PLIK_DANYCH).write_text(json.dumps(przygotuj_dane(katalog / "dzienniki-apt"), ensure_ascii=False), encoding="utf-8")
-            kod, wyjscie = _uruchom_scenariusze([wezel, str(SCENARIUSZE), str(katalog), str(port)], srodowisko, katalog, gniazdo)
-        if kod == KOD_BRAK_PRZEGLADARKI:
-            self.skipTest("Brak przeglądarki Chromium dla Playwright (sprawdź PLAYWRIGHT_BROWSERS_PATH).")
-        if os.environ.get("DANACO_POKAZ_WYJSCIE") == "1":
-            print(wyjscie)
-        self.assertEqual(kod, 0, wyjscie)
+class TestKoszaKopiiIAktualizacjiWPrzegladarce(przegladarka.PrzypadekPrzegladarkowy):
+    scenariusz = "kosz-kopie-aktualizacje.cjs"
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def przygotuj_katalog(self, katalog: Path, port: int) -> dict[str, Any]:
+        """Obok stanu: odczyty sesji i dzienników kopii oraz historii apt (`kopie-aktualizacje.json`) z prawdziwego kodu usługi."""
+        stan = super().przygotuj_katalog(katalog, port)
+        przegladarka.zapisz_json(katalog / PLIK_DANYCH, przygotuj_dane(katalog / "dzienniki-apt"))
+        return stan
