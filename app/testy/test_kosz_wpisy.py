@@ -1,3 +1,5 @@
+"""Wpisy kosza: rozbiór nazw, lista, odczyt i przywracanie (także na inny system plików), usuwanie na stałe, opróżnianie, kosz tylko do odczytu i nowe nazwy."""
+
 import errno
 import io
 import os

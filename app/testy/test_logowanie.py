@@ -1,3 +1,5 @@
+"""Logowanie kodem z e-maila i kluczem dostępu (WebAuthn): dekoder CBOR, dodawanie urządzeń, profil, zapomniane hasło i blokada hasła, z symulowanym urządzeniem."""
+
 import json
 from typing import Any
 

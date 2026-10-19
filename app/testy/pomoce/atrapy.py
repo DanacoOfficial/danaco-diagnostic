@@ -367,7 +367,7 @@ SCIEZKA_MIEJSCA = "danaco-code-cli-config/danaco-diagnostic/asystent"
 
 
 class Serwer:
-    """Jeden serwer próbny: repozytorium `danaco-config`, magazyn Code CLI, mock programu i ustawienia."""
+    """Jeden serwer próbny: repozytorium `danaco-config`, magazyn Code CLI, atrapa programu i ustawienia."""
 
     def __init__(self, katalog: Path, nazwa: str, repozytorium: Path | None = None, sasiedzi: list[dict[str, Any]] | None = None, publikacja: bool = True) -> None:
         self.katalog = katalog

@@ -1,3 +1,5 @@
+"""Przenoszenie i kopiowanie plików w eksploratorze: dowiązania, bity specjalne, podmiana katalogu w trakcie operacji, prywatny katalog roboczy, wspólne montowanie i termin operacji."""
+
 import contextlib
 import errno
 import io

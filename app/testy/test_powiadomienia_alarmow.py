@@ -1,3 +1,5 @@
+"""Powiadomienia o alarmach: e-mail i push jako niezależne kanały, grupowanie alarmów, karencja po naprawie i alarmy kontroli zewnętrznych."""
+
 import json
 from email.message import EmailMessage
 

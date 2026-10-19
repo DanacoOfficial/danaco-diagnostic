@@ -1,4 +1,4 @@
-"""Asystent AI w prawdziwej przeglądarce: panel, znaczek, strumień odpowiedzi, mowa (mikrofon i synteza z mockami), 400 px i axe-core."""
+"""Asystent AI w prawdziwej przeglądarce: panel, znaczek, strumień odpowiedzi, mowa (mikrofon i synteza z atrapami), 400 px i axe-core."""
 
 from .pomoce import przegladarka
 

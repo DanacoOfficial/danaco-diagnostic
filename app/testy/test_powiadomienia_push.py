@@ -1,3 +1,5 @@
+"""Powiadomienia push (Web Push): szyfrowanie według RFC 8291, klucze VAPID, dozwolone adresy usług push, zapis subskrypcji w profilu i wysyłka z usługą na localhost."""
+
 import functools
 import http.server
 import json

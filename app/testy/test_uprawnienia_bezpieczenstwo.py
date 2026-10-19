@@ -1,3 +1,5 @@
+"""Bezpieczeństwo zmiany uprawnień: twarde dowiązania, montowania, bity specjalne, jednorazowy token podglądu, dziennik cofania i wyścig z podmianą na dowiązanie."""
+
 import dataclasses
 import json
 import os

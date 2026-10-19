@@ -1,3 +1,5 @@
+"""Cele monitoringu stron: oczekiwane stany odpowiedzi (kody, przekierowania, strony za hasłem), domeny nadrzędne i porty poczty z rekordów DNS."""
+
 from pathlib import Path
 
 from danaco_diagnostic import caddy_odczyt, strony_cele

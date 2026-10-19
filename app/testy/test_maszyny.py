@@ -1,3 +1,5 @@
+"""Maszyny wirtualne w strefach: stan stref, zatrzymanie i uruchomienie maszyny przez broker, pola przycisków strefy, pobranie wyników i jeden start naraz na strefę."""
+
 import contextlib
 import sys
 import tempfile

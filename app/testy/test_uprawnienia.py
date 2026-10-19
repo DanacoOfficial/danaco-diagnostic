@@ -1,3 +1,5 @@
+"""Uprawnienia plików w oknie uprawnień: polityka ostrzeżeń, otwieranie bez dowiązań, obliczanie praw i ACL, operacje na plikach, rekurencja z podglądem i wykonawca poleceń."""
+
 import grp
 import io
 import os

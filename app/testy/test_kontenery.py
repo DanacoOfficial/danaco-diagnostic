@@ -1,3 +1,5 @@
+"""Zbieracz kontenerów Docker: stany i nazwy z listy, szczegóły (zdrowie, ponowne uruchomienia, montowania) i pamięć z grup procesów, na atrapie demona Dockera."""
+
 import socket
 import unittest
 

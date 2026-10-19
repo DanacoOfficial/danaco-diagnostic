@@ -1,3 +1,5 @@
+"""Punkty przywracania kopii zapasowych: polecenia agenta tylko do odczytu, montowanie i sprzątanie, ochrona punktu, przywracanie plików, porównanie wersji i pętla usługi."""
+
 import io
 import json
 import os

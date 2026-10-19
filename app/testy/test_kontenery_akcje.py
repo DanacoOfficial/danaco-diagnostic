@@ -1,3 +1,5 @@
+"""Akcje na kontenerach Docker (uruchom, zatrzymaj, restart, wstrzymaj, usuń): opisy skutków i ryzyko, kontenery krytyczne, montowania i dziennik kontenera, na atrapie demona Dockera."""
+
 import hashlib
 import json
 import struct

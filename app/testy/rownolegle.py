@@ -215,6 +215,7 @@ POCZATEK_WYKAZU = ("<!-- Wiersze poniżej generuje `python3 -m testy.rownolegle 
 KONIEC_WYKAZU = "<!-- koniec wykazu -->"
 OPISY_PLIKOW_INNYCH = {
     "README.md": "ten opis",
+    "modele_js": "pliki `*.test.mjs` modeli widoków bez DOM (`config-model`, `konfiguracja-model`, `roznice-model`, pamięć odczytów), uruchamiane w Node przez `test_modele_js.py`",
     "package.json": "zależności Node testów przeglądarkowych (Playwright, axe-core) w przypiętych wersjach; instalacja: `npm ci` w tym katalogu",
     "package-lock.json": "dokładne wersje modułów Node z `package.json` (zapisuje `npm install`, odtwarza `npm ci`)",
 }
@@ -273,6 +274,8 @@ def opis_katalogu(katalog: Path) -> str:
     if init.is_file() and (docstring := ast.get_docstring(ast.parse(init.read_text(encoding="utf-8")))):
         return _przytnij(pierwsze_zdanie(docstring))
     readme = katalog / "README.md"
+    if katalog.name in OPISY_PLIKOW_INNYCH and not readme.is_file():
+        return OPISY_PLIKOW_INNYCH[katalog.name]
     if readme.is_file():
         wiersze = readme.read_text(encoding="utf-8").splitlines()
         if "## Cel" in wiersze:

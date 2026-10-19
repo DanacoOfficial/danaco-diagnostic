@@ -1,3 +1,5 @@
+"""Sondy monitoringu stron: sprawdzenie HTTPS z certyfikatem i przekierowaniami, ocena wyniku, sprawdzenie poczty (SMTP, STARTTLS) i rozkładanie połączeń w czasie."""
+
 import datetime
 import http.server
 import socket

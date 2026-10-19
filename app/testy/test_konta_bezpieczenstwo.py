@@ -1,3 +1,5 @@
+"""Bezpieczeństwo kont serwera: usunięcie konta z katalogiem domowym w koszu, ustawienie hasła bez śladu w odpowiedzi, dzienniku i poleceniu oraz hasło na innym serwerze Danaco."""
+
 import json
 import os
 import stat

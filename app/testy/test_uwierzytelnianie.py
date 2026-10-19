@@ -1,3 +1,5 @@
+"""Uwierzytelnianie: sesje, logowanie wstępne hasłem i kodem, moduł hasła, limit prób i blokada, jednorazowe tokeny oraz podpisy poleceń między serwerami."""
+
 import concurrent.futures
 import hashlib
 import hmac

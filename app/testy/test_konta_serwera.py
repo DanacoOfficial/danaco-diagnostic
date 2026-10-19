@@ -1,3 +1,5 @@
+"""Konta serwera w obszarze Konta: odczyt kont i grup z plików systemu, walidacja celów, zakładanie, blokowanie, grupy z opisem skutków i akcje na innym serwerze Danaco."""
+
 import unittest
 from types import SimpleNamespace
 
