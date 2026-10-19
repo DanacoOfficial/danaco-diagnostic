@@ -142,7 +142,7 @@ export function wierszProcesu(p, ctx, prefiks, opcje) {
       proces: komorkaProcesu(p, ctx.nazwa),
       pamiec: komorkaPamieciProcesu(p, o.swap),
       swap: Number(p.swap_b) > 0 ? bajty(p.swap_b) : "0",
-      cpu: procent(p.cpu_proc),
+      cpu: procent(p.cpu_proc, 1, true),
       grupa: komorkaGrupy(p.grupa),
       rola: pigulkaRoli(p),
       od: { tresc: wiekOd(p.od), opis: p.od ? "Proces działa od " + dataGodzina(p.od) + "." + (procesKrotki(p) ? OPIS_KROTKIEGO_PROCESU : "") : null },

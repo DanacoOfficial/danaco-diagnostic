@@ -28,8 +28,8 @@ synchronizacja repozytorium z GitHubem i innym serwerem Danaco oraz akcje okna p
 | `synchronizacja.py` | warstwa 4: synchronizacja repozytorium serwer ↔ GitHub ↔ inny serwer Danaco i złożenie miejsc jednym przyciskiem | administrator | tak |
 | `miejsca/` | warstwa 4: miejsca Code CLI (rejestr, katalog opcji, wartości, zmiany, nakładka, zapis, historia, nowe miejsce), własny `README.md` | administrator | tak |
 | `zasoby/` | warstwa 4: zasoby spoza jednego miejsca (potok zapisu, zakres, kopia próbna, edytory), własny `README.md` | administrator | tak |
-| `uruchomienia/` | warstwa 4: przechwytywanie i rozpoznanie uruchomień Code CLI, zgodność, raport, wersje — tworzy pakiet W08; do scalenia moduły leżą w korzeniu pakietu jako `config_przechwytywanie.py`, `config_rozpoznanie.py`, `config_uruchomienia.py`, `config_zgodnosc.py`, `config_kod.py`, `config_raport.py`, `config_wersje.py` | administrator | tak |
-| `hooki/` | warstwa 4: edytor reguł hooków, program reguł i hooki zainstalowane — tworzy pakiet W08; do scalenia moduły leżą w korzeniu pakietu jako `config_hooks.py`, `config_hooks_akcje.py`, `hook_engine.py`, `config_hooki_zainstalowane.py` | administrator | tak |
+| `uruchomienia/` | warstwa 4: przechwytywanie i rozpoznanie uruchomień Code CLI, zgodność, raport miejsc i wersje (`dziennik_uruchomien.py`, `przechwytywanie.py`, `rozpoznanie.py`, `zgodnosc.py`, `kod.py`, `raport.py`, `wersje.py`), własny `README.md` | administrator | tak |
+| `hooki/` | warstwa 4: edytor reguł hooków, program reguł i hooki zainstalowane (`reguly.py`, `adapter.py`, `akcje.py`, `zainstalowane.py`), własny `README.md` | administrator | tak |
 
 ## Sprzątanie
 Nic nie przyrasta. Aliasy zgodności w korzeniu pakietu usuwa fala 3 razem z przepisaniem importów; katalog danych `data/danaco-config/` (propozycje zmian, dziennik

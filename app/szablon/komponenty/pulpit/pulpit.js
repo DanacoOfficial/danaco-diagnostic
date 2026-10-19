@@ -1,17 +1,16 @@
 import { app } from "../../wspolne/stale.js";
-import { godzina, liczbaLub, pobierz, procent, tablica, tekstLub } from "../../wspolne/formatowanie.js";
+import { godzina, liczbaLub, pobierz, procent, tablica } from "../../wspolne/formatowanie.js";
 import { h, ikona } from "../../wspolne/drzewo-dom.js";
 import { OPISY } from "../../wspolne/opisy.js";
 import { adresDodawaniaSerwera, adresObszaru, adresSerwera } from "../../wspolne/trasy.js";
 import { progi, stopien } from "../../wspolne/oceny.js";
-import { plakietka } from "../plakietka/plakietka.js";
 import { miernik, poziomMiernika } from "../miernik/miernik.js";
 import { wstega } from "../wstega/wstega.js";
 import { kartaSkrotu } from "../naglowek-strony/naglowek-strony.js";
 import { blok } from "../blok/blok.js";
 import { linkStrzalka } from "../link-strzalka/link-strzalka.js";
 import { pustyKomunikat } from "../komunikat/komunikat.js";
-import { KOLEJNOSC_ALARMOW, alarmyPosortowane, kartaAlarmu, liczbaAlarmow } from "../alarm/alarm.js";
+import { KOLEJNOSC_ALARMOW, alarmyPosortowane, kartaAlarmu, kartaBrakuLacznosci, liczbaAlarmow } from "../alarm/alarm.js";
 import { stanSerweraPoNazwie } from "../../wspolne/dla-obszarow.js";
 import { ocenaProcesora } from "../procesor/procesor.js";
 import { ocenaPamieci } from "../pamiec/pamiec.js";
@@ -77,12 +76,7 @@ function problemyPulpitu() {
     const ctx = kontekstSerwera(nazwa);
     if (ctx.wylaczony) continue;
     if (ctx.niedostepny) {
-      wynik.push({ waga: 0, wezel: (i) => h("li", { klasa: "alarm alarm-krytyczny", klucz: "problem|" + nazwa + "|brak", "data-pozycja": String(i) },
-        plakietka("krytyczne", "Brak łączności"),
-        h("div", { klasa: "alarm-tresc" }, h("p", { klasa: "alarm-tekst" }, tekstLub(ctx.wpis && ctx.wpis.powod, "Serwer " + nazwa + " nie odpowiada.")),
-          h("p", { klasa: "alarm-rada" }, h("strong", null, "Co zrobić: "), "Sprawdź, czy serwer działa i czy działa na nim usługa danaco-diagnostic."),
-          h("p", { klasa: "alarm-pigulki" }, h("a", { href: adresSerwera(nazwa), klasa: "plakietka-rola" }, nazwa))),
-        h("div", { klasa: "alarm-boczne" }, linkStrzalka("Serwer", adresSerwera(nazwa)))) });
+      wynik.push({ waga: 0, wezel: (i) => kartaBrakuLacznosci(nazwa, ctx.wpis && ctx.wpis.powod, i) });
       continue;
     }
     for (const a of alarmyPosortowane(ctx.st)) {

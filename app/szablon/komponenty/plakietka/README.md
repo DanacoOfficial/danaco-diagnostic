@@ -15,10 +15,10 @@ Wariant `ryzyko` (argument `wariant`, klasa `plakietka-ryzyko`) to plakietka poz
   `komponenty/konfiguracja-edycja`, `komponenty/konfiguracja-historia`, `komponenty/konfiguracja-plik`, `komponenty/konfiguracja-wdrozenie`,
   `komponenty/konta`, `komponenty/konta-modelu`, `komponenty/kontenery`, `komponenty/kopie`, `komponenty/koszty`, `komponenty/maszyny`,
   `komponenty/odwiedziny`, `komponenty/pamiec`, `komponenty/poczta`, `komponenty/polaczenia`, `komponenty/pomoc`, `komponenty/procesor`,
-  `komponenty/procesy`, `komponenty/przywracanie-kopii`, `komponenty/pulpit`, `komponenty/repozytorium-konfiguracji`, `komponenty/samouczek`,
-  `komponenty/sesje-claude`, `komponenty/siec`, `komponenty/stan-polaczenia`, `komponenty/strona-serwera`, `komponenty/strony`,
-  `komponenty/szczegoly`, `komponenty/tabela`, `komponenty/uslugi`, `komponenty/ustawienia-asystenta`, `komponenty/uwierzytelnienia`,
-  `komponenty/witryny`, `komponenty/wydania`, `komponenty/zadania`, `komponenty/zapora`, `komponenty/zlecenia`.
+  `komponenty/procesy`, `komponenty/przywracanie-kopii`, `komponenty/repozytorium-konfiguracji`, `komponenty/samouczek`, `komponenty/sesje-claude`,
+  `komponenty/siec`, `komponenty/stan-polaczenia`, `komponenty/strona-serwera`, `komponenty/strony`, `komponenty/szczegoly`, `komponenty/tabela`,
+  `komponenty/uslugi`, `komponenty/ustawienia-asystenta`, `komponenty/uwierzytelnienia`, `komponenty/witryny`, `komponenty/wydania`,
+  `komponenty/zadania`, `komponenty/zapora`, `komponenty/zlecenia`.
 <!-- koniec -->
 <!-- generowane: interfejs -->
 - Publiczny interfejs (eksporty):
