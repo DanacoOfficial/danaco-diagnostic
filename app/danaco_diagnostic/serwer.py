@@ -20,7 +20,6 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 from . import WERSJA_KONTRAKTU, wersja_programu
-from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
 from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
@@ -1917,8 +1916,8 @@ class SerwerHTTPGniazdo(socketserver.ThreadingUnixStreamServer):
         grupa_ustawiona = False
         if gid is not None:
             try:
-                # Root albo konto usługi z CAP_CHOWN ustawia też właściciela; bez tego proces zmienia tylko grupę (wolno, gdy do niej należy).
-                os.chown(sciezka, 0 if moze_zmieniac_wlasciciela() else -1, gid)
+                # Tylko root wymusza właściciela root; konto usługi nie oddaje własności swojego gniazda, zmienia jedynie grupę (wolno, gdy do niej należy).
+                os.chown(sciezka, 0 if os.geteuid() == 0 else -1, gid)
                 grupa_ustawiona = True
             except OSError as blad:
                 dziennik.ostrzezenie(f"Gniazdo Caddy {sciezka}: nie udało się ustawić grupy „{grupa}” ({blad}); gniazdo zostaje 0600 "
