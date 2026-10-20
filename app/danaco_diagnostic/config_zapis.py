@@ -26,7 +26,7 @@ from typing import Any
 
 from . import config_git, config_historia, config_katalog, config_nakladka, config_rejestr, config_zmiany, eksplorator
 from .config_git import (
-    PLIKI_NOWEGO_UKLADU, PLIKI_USUWANE_PRZY_COFNIECIU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
+    PLIKI_NOWEGO_UKLADU, PREFIKS_TEMATU, STOPKA_COFNIETO, STOPKA_ZATWIERDZIL, STOPKA_ZMIENIL, UKLAD_DAWNY, UKLAD_NOWY,
     WZOR_COMMITU, blokada_zapisu,
     git, git_lub_blad, katalog_miejsca_wzgledny, ostatnie_wiersze, plik_dozwolony, rozbierz_plik_miejsca, sprawdz_stan_repozytorium,
     uruchom_polaczone, usuwalny_przy_cofnieciu, wersja_sciezki,

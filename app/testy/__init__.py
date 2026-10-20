@@ -1,5 +1,7 @@
 """Testy programu diagnostycznego: `cd app && /usr/bin/python3 -m unittest discover -s testy -t .`"""
 
+from unittest import mock as _mock
+
 from danaco_diagnostic.dziennik import dziennik
 
 # Wpisy z testów nie trafiają do dziennika systemowego pod identyfikatorem działającej usługi (danaco-diagnostic),
@@ -7,6 +9,4 @@ from danaco_diagnostic.dziennik import dziennik
 dziennik.ustaw_odbiorce(lambda poziom, tekst: None)
 
 # Testy dróg SSH zakładają usługę root (polecenia z setpriv); gałąź usługi bez roota (sudo) sprawdza osobny test.
-from unittest import mock as _mock
-
 _mock.patch("danaco_diagnostic.sasiedzi._dziala_jako_root", return_value=True).start()

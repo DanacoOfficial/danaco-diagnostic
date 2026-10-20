@@ -4,7 +4,6 @@ rozmowa przez strumień SSE i odłączenie — wobec atrapy rdzenia HTTP (bez pr
 import base64
 import hashlib
 import json
-import os
 import tempfile
 import threading
 import unittest
@@ -24,7 +23,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
     wiadomosci: list[dict] = []
     bledne_podpisy = 0
 
-    def log_message(self, *a):  # noqa: D401
+    def log_message(self, *a):
         pass
 
     def _cialo(self) -> bytes:
@@ -52,7 +51,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(tresc)
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         if self.path == "/api/zdrowie":
             return self._json(200, {"status": "ok", "version": "0.2.0", "sha": "test"})
         if not self._podpis_ok(b""):
@@ -74,7 +73,7 @@ class AtrapaRdzenia(BaseHTTPRequestHandler):
             return None
         return self._json(404, {"code": "E_NOT_FOUND"})
 
-    def do_POST(self):  # noqa: N802
+    def do_POST(self):
         cialo = self._cialo()
         dane = json.loads(cialo or b"{}")
         if self.path == "/api/urzadzenia/rejestracja":

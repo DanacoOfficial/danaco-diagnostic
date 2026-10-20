@@ -182,7 +182,7 @@ def zbuduj_mcp(k: Kontekst, u: Ustawienia, zadanie: dict[str, Any], programy_kat
             raise BladAkcji("zle-zadanie", "Przydział programów to obiekt z polami wszystkie, dziedziny i programy.")
         wszystkie = p.get("wszystkie", False)
         dziedziny, programy = p.get("dziedziny", []), p.get("programy", [])
-        if not isinstance(wszystkie, bool) or not all(isinstance(l, list) and len(l) <= MAKS_PROGRAMOW and len(set(l)) == len(l) for l in (dziedziny, programy)):
+        if not isinstance(wszystkie, bool) or not all(isinstance(lista, list) and len(lista) <= MAKS_PROGRAMOW and len(set(lista)) == len(lista) for lista in (dziedziny, programy)):
             raise BladAkcji("zle-zadanie", "Przydział programów: „wszystkie” to tak albo nie, dziedziny i programy to listy różnych nazw.")
         if not all(isinstance(n, str) and WZOR_PROGRAMU.match(n) for n in [*dziedziny, *programy]):
             raise BladAkcji("zle-zadanie", "Nazwy dziedzin i programów mają tylko litery, cyfry oraz znaki . _ + -.")

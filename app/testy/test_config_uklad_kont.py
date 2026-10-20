@@ -59,9 +59,9 @@ class UkladKont(unittest.TestCase):
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-system-prompt-config/lynx/ai/instrukcja.md")
         # Kopie w źródłach konta są dozwolone przy każdym rodzaju zmiany (panel dopisuje brakujące), inne pliki konta — nie.
         config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/sources/danaco-code-cli-config/skills/x/SKILL.md")
-        with self.assertRaises(Exception):
+        with self.assertRaises(config_zakres.BladAkcji):
             config_zakres.sprawdz_sciezke("instrukcja", "danaco-users-config/danaco-lynx-agent-config/inny.json")
-        with self.assertRaises(Exception):
+        with self.assertRaises(config_zakres.BladAkcji):
             config_zakres.sprawdz_sciezke("mcp", "danaco-users-config/danaco-lynx-agent-config/sources/../x")
 
     def test_pliki_zrodel_konta_w_zapisie_i_cofaniu(self) -> None:

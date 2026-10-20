@@ -8,7 +8,6 @@ mocka (`mock_zastosuj_code_cli`), żeby sprawdzać zapis niezależnie od reguł 
 import copy
 import json
 import os
-import subprocess
 import textwrap
 from pathlib import Path
 from typing import Any

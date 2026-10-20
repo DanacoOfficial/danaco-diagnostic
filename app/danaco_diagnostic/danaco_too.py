@@ -76,7 +76,7 @@ def _zapisz_urzadzenie(katalog_danych: Path, dane: dict[str, str]) -> None:
     os.replace(tymczasowy, plik)
 
 
-def _klucz_prywatny(b64: str):  # noqa: ANN202 - typ z cryptography ładowany leniwie
+def _klucz_prywatny(b64: str):
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     return Ed25519PrivateKey.from_private_bytes(base64.b64decode(b64))
 
