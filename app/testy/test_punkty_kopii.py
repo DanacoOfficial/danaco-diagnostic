@@ -134,7 +134,7 @@ class TestPolecenAgenta(PodstawaKopiowania):
             self.assertEqual(uruchom.call_args.args[0], ["/usr/bin/veeamconfig", "session", "stop", "--id", ID_SESJI])
 
     def test_dozwolone_sa_tylko_lista_kopii_lista_punktow_i_montowanie(self) -> None:
-        self.assertEqual(punkty_kopii.POLECENIA_VEEAMCONFIG, {("backup", "list"), ("point", "list"), ("point", "mount"), ("session", "list"), ("session", "stop")})
+        self.assertEqual(punkty_kopii.POLECENIA_VEEAMCONFIG, {("backup", "list"), ("point", "list"), ("point", "mount"), ("session", "list"), ("session", "info"), ("session", "stop")})
         with mock.patch.object(punkty_kopii.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"ok", b"")) as uruchom, \
                 mock.patch.object(punkty_kopii.shutil, "which", return_value="/usr/bin/veeamconfig"):
             for argumenty in (["backup", "list"], ["point", "list", "--backupId", "x"], ["point", "mount", "--id", "x", "--mountDir", "/tmp/m"]):

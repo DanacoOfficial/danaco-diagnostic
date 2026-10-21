@@ -20,7 +20,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from . import akcje_zadan, akcje_zarzadzania, aktualizacje, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
+from . import akcje_zadan, akcje_zarzadzania, aktualizacje, backup_restore_actions, kontenery, kosz, krytyczne, maszyny, polaczenia, porzadek, procesy, sesje, system, zakonczenie_grup, zarzadzanie_uslugami
 from .dostep import KONTA, WZOR_ODCISKU, BladBrakuWzorca, BladDostepu, Dostep, etykieta_klucza
 from .dziennik import dziennik
 from .kontekst import BladZrodla, Kontekst, bajty_tekst, czas_lokalny, czas_trwania, iso, liczba_z_nazwa, polecenie_systemowe, unix_z_iso, zakoncz_zdanie
@@ -39,7 +39,7 @@ AKCJE = (
 # Czynności bez zmiany w systemie, bez okna potwierdzenia i bez wpisu w dzienniku akcji. „odswiez-stan-kosza” wysyła tylko serwer do serwera
 # (po zmianie kosza na drugim serwerze), żeby jego stan od razu pokazał nowy kosz.
 AKCJE_ODCZYTU = ("sprawdz-dostep", "porzadek-procesow", "odswiez-stan-kosza", polaczenia.AKCJA_TESTU)
-AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY)
+AKCJE_JEDNOCZESNE_POJEDYNCZO = ("zwolnij-pamiec-podreczna", "restart-serwera", "przywroc-dostep", "uruchom-ponownie-tunel", "zakoncz-pozostalosci", "przeladuj-caddy", polaczenia.AKCJA_NAPRAWY, "przywroc-z-kopii")
 ZRODLO_ZADANIA: ContextVar[str | None] = ContextVar("zrodlo_zadania", default=None)
 SEKRET_ZADANIA: ContextVar[str | None] = ContextVar("sekret_zadania", default=None)
 JEDNOSTKA_RESTARTU = "danaco-diagnostic-restart"
@@ -602,7 +602,7 @@ class Akcje:
         tresc = {"akcja": akcja, "cel": cel, "tryb": "wykonaj", "zrodlo_wlasciciela": ZRODLO_ZADANIA.get()}
         if SEKRET_ZADANIA.get() is not None:
             tresc["sekret"] = SEKRET_ZADANIA.get()
-        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, LIMIT_POLECENIA_ZDALNEGO_S)
+        odpowiedz = self.sasiedzi.wyslij_polecenie(serwer, tresc, backup_restore_actions.LIMIT_ZDALNEGO_WYKONANIA_S if akcja in backup_restore_actions.AKCJE else LIMIT_POLECENIA_ZDALNEGO_S)
         return _wynik_zdalny(odpowiedz, ("komunikat", "szczegoly"), ("wiersze",))
 
     # --- zakończenie procesu -------------------------------------------------------------------

@@ -23,7 +23,7 @@ from . import WERSJA_KONTRAKTU, wersja_programu
 from .uprawnienia_uslugi import moze_zmieniac_wlasciciela
 from .aplikacja import ADRES_EDYTORA, ADRES_LICENCJI_EDYTORA, ADRES_LICENCJI_TERMINALA, ADRES_TERMINALA, TYP_EDYTORA, TYP_LICENCJI_EDYTORA
 from .aplikacja import PLIKI as PLIKI_APLIKACJI
-from . import archiwum_zip, asystent, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, printer_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
+from . import archiwum_zip, asystent, backup_restore, config_accounts, costs, danaco_too, dostepy_akcje, historia_napraw, historia_sciezki, kontrola_skladni, kopiowanie, kosz_wpisy, maszyny, orders, printer_routes, punkty_kopii, releases, skladanie_interfejsu, wdrozenie_konfiguracji, wlasciwosci
 from .asystent_zalaczniki import MAKS_ZALACZNIKA_B
 from .asystent import przygotuj_zapytanie
 from .dziennik import dziennik
@@ -64,6 +64,14 @@ LIMIT_PAKOWANIA_PLIKOW_S = archiwum_zip.LIMIT_PAKOWANIA_S + 100
 LIMIT_ZMIANY_UPRAWNIEN_S = 1100
 LIMIT_MONTOWANIA_PUNKTU_S = punkty_kopii.LIMIT_MONTOWANIA_S + 60
 LIMIT_ODCZYTU_PUNKTU_S = 120
+LIMIT_SZUKANIA_W_KOPIACH_S = 90
+# Pola żądań strony Przywracanie (operacje `kopie-*` w pliki_serwerow): tylko te trafiają do operacji na serwerze.
+POLA_PRZYWRACANIA = {
+    "kopie-zrodla": (), "kopie-punkty": ("source",), "kopie-drzewo": ("point", "path"), "kopie-podglad": ("point", "path"), "kopie-porownaj": ("point", "path", "target"),
+    "kopie-szukaj": ("pattern", "source"), "kopie-przywroc-plan": ("point", "paths", "mode", "directory", "targets"),
+}
+LIMITY_PRZYWRACANIA_S = {"kopie-szukaj": LIMIT_SZUKANIA_W_KOPIACH_S}
+MAKS_TRESC_PRZYWRACANIA_B = 60 * 1000
 # Operacje repozytorium konfiguracji: odczyty i kontrola trwają krótko; zapis, cofnięcie i wdrożenie dostają czas testów i narzędzi wdrożenia.
 LIMIT_KONFIGURACJI_S = 120
 LIMIT_DODATKOWY_KONFIGURACJI_S = 60
@@ -220,6 +228,7 @@ STATUSY_BLEDOW = {
     "inny-punkt-zamontowany": HTTPStatus.CONFLICT,
     "punkt-uszkodzony": HTTPStatus.CONFLICT,
     "nie-ma-punktu": HTTPStatus.NOT_FOUND,
+    "zrodlo-nieznane": HTTPStatus.NOT_FOUND,
     "caly-wolumin": HTTPStatus.BAD_REQUEST,
     "brak-celu": HTTPStatus.BAD_REQUEST,
     "fuse-niezgodny": HTTPStatus.BAD_GATEWAY,
@@ -757,6 +766,18 @@ class Obsluga(BaseHTTPRequestHandler):
         dziennik.akcja("info", akcja=akcja, serwer=serwer, cel={"punkt": parametry.get("id") or wynik.get("punkt"), "utworzono": punkt.get("utworzono") or wynik.get("utworzono"),
                                                                   "czas_s": wynik.get("czas_montowania_s")}, zrodlo=self.zrodlo(), wynik="ok", zdarzenie="wykonanie")
         self._json({"ok": True, **wynik})
+
+    # --- strona Przywracanie: źródła kopii, punkty, przeglądanie, wyszukiwanie, plan i historia ----------------------
+
+    def _przywracanie_odczyt(self, operacja: str) -> None:
+        """Odczyt na serwerze docelowym (operacje `kopie-*`, jako root); nic nie zmienia, więc nie trafia do dziennika akcji. Przywracanie idzie akcją `przywroc-z-kopii`."""
+        zadanie, serwer = self._pliki_zalogowany("kopie", MAKS_TRESC_PRZYWRACANIA_B)
+        parametry = {k: zadanie[k] for k in POLA_PRZYWRACANIA[operacja] if k in zadanie}
+        self._json({"ok": True, **self.usluga.pliki.json(serwer, operacja, parametry, czas_s=LIMITY_PRZYWRACANIA_S.get(operacja, LIMIT_ODCZYTU_PUNKTU_S))})
+
+    def _przywracanie_historia(self) -> None:
+        zadanie, serwer = self._pliki_zalogowany("kopie")
+        self._json({"ok": True, "wpisy": backup_restore.history_entries(dziennik.ostatnie_akcje(backup_restore.MAX_HISTORY_SCAN), serwer)})
 
     def _punkt_przywroc(self) -> None:
         zadanie, serwer = self._pliki_zalogowany("kopie")
@@ -1743,6 +1764,8 @@ class Obsluga(BaseHTTPRequestHandler):
             ("POST", "/api/kopie/punkt/przywroc/podglad"): partial(self._punkt_odczyt, "punkt-przywroc-podglad"),
             ("POST", "/api/kopie/punkt/przywroc"): self._punkt_przywroc,
             ("POST", "/api/kopie/punkt/porownaj"): partial(self._punkt_odczyt, "punkt-porownaj"),
+            **{("POST", "/api/backup-restore/" + o.removeprefix("kopie-")): partial(self._przywracanie_odczyt, o) for o in POLA_PRZYWRACANIA},
+            ("POST", "/api/backup-restore/historia"): self._przywracanie_historia,
             **{("POST", "/api/konfiguracja/" + o): partial(self._konfiguracja_odczyt, o) for o in POLA_ODCZYTU_KONFIGURACJI},
             ("POST", "/api/konfiguracja/sprawdz"): self._konfiguracja_sprawdz,
             ("POST", "/api/konfiguracja/zapisz"): self._konfiguracja_zapisz,

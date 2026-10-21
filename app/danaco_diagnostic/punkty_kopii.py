@@ -1,8 +1,8 @@
 """Podgląd restore pointu Veeam i przywracanie z niego plików (operacje `punkt-*` eksploratora).
 
 Operacje działają jak reszta eksploratora (`danaco-diagnostic pliki <operacja> -`, jako root, parametry w pierwszym wierszu wejścia),
-czyli poza sandboxem usługi, gdzie `veeamconfig` widzi swoje gniazdo. Z agenta Veeam używane są wyłącznie `backup list`, `point list`
-i `point mount`, a do zamknięcia montowania `session list` i `session stop` wyłącznie sesji typu Mount (`wywolaj_veeamconfig` odmawia
+czyli poza sandboxem usługi, gdzie `veeamconfig` widzi swoje gniazdo. Z agenta Veeam używane są wyłącznie `backup list`, `point list`,
+`point mount` i (tylko odczyt rozmiarów kopii dla strony Przywracanie) `session info`, a do zamknięcia montowania `session list` i `session stop` wyłącznie sesji typu Mount (`wywolaj_veeamconfig` odmawia
 każdego innego polecenia); dane z punktu czyta się jak zwykły katalog, bez `point restore`, który nadpisywałby woluminy. Punkt jest
 montowany w jednym katalogu (`montaz`), na serwer najwyżej jeden naraz. Agent montuje w nim całe drzewo systemu jak `/` (z woluminami
 `boot`, `danaco` itd. jako podmontowaniami) z prawem zapisu, więc moduł przemontowuje każde z tych montowań tylko do odczytu.
@@ -48,7 +48,7 @@ ODCZYT_W_PUNKCIE = frozenset({"lista", "tekst", "pobierz", "szukaj", "wlasciwosc
 # Operacje, które nie podążają za dowiązaniem na końcu ścieżki (opisują sam wpis albo kopiują go jako dowiązanie).
 BEZ_PODAZANIA_ZA_DOWIAZANIEM = frozenset({"wlasciwosci-odczyt", "kopiuj"})
 OPERACJE_Z_WYNIKIEM_KOPII = frozenset({"lista", "tekst", "wlasciwosci-odczyt"})
-POLECENIA_VEEAMCONFIG = frozenset({("backup", "list"), ("point", "list"), ("point", "mount"), ("session", "list"), ("session", "stop")})
+POLECENIA_VEEAMCONFIG = frozenset({("backup", "list"), ("point", "list"), ("point", "mount"), ("session", "list"), ("session", "info"), ("session", "stop")})
 # `session stop` (decyzja właściciela z 09.10) tylko w postaci `session stop --id <id>` i tylko dla sesji typu Mount.
 TYP_SESJI_MONTOWANIA = "Mount"
 STAN_SESJI_TRWA = "Running"
