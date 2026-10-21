@@ -272,7 +272,34 @@ function exampleCardTable() {
     },
   });
   return [section({ key: "tabela-uzycie", title: "Usługi", subtitle: "Sortowanie po nagłówku (?sort=), zaznaczanie z paskiem zbiorczym, kolumna „Działania” i wiersz rozwijany (?row=; Enter albo →)." }, table,
-    h("p", { klasa: "view-examples-note", klucz: "tabela|wynik", "data-demo": "table-log" }, exampleTableLog[0] || "Żadnej akcji nie wykonano."))];
+    h("p", { klasa: "view-examples-note", klucz: "tabela|wynik", "data-demo": "table-log" }, exampleTableLog[0] || "Żadnej akcji nie wykonano.")),
+  section({ key: "tabela-instancje", title: "Instancje usług", subtitle: "Grupowanie funkcją klucza (?grp=), wartość techniczna z obcięciem i pełną wartością w podpowiedzi, kolumna z samymi „—” ukryta, długa nazwa przy przełączniku rozwijania." }, exampleInstancesTable())];
+}
+
+/* Tabela instancji: groupBy (danaco-praca-N.service → danaco-praca-*), kolumna techniczna, pusta kolumna „Weryfikacja” i długa nazwa w pierwszej kolumnie z przełącznikiem. */
+const EXAMPLE_INSTANCE_ROWS = [
+  { id: "danaco-praca-1.service", name: "danaco-praca-1.service", state: "ok", stateText: "Działa", build: "2026-10-14-990814b4c5d6e7f8" },
+  { id: "danaco-praca-2.service", name: "danaco-praca-2.service", state: "uwaga", stateText: "Zatrzymana", build: "2026-10-14-990814b4c5d6e7f8" },
+  { id: "danaco-praca-3.service", name: "danaco-praca-3.service", state: "krytyczne", stateText: "Błąd", build: "2026-10-12-1234abcd0f9e8d7c" },
+  { id: "danaco-aio.service", name: "danaco-aio.service", state: "ok", stateText: "Działa", build: "fac5fe72" },
+  { id: "mail.danaco-nexus.pl-port-993", name: "mail.danaco-nexus.pl, port 993 (odbieranie IMAP przez TLS, sprawdzane z zewnątrz)", state: "ok", stateText: "Działa", build: "2026-10-14-bc4eaacf" },
+];
+
+function exampleInstancesTable() {
+  return dataTable({
+    key: "instancje-przyklad", label: "Instancje usług", rows: EXAMPLE_INSTANCE_ROWS, select: true, rowLabel: (row) => row.name, emptyText: "Brak instancji.",
+    columns: [
+      { id: "instance", label: "Usługa", priority: 1, main: true, value: (row) => row.name },
+      { id: "state", label: "Stan", priority: 1, value: (row) => row.stateText, render: (row) => plakietka(row.state, row.stateText) },
+      { id: "build", label: "Kompilacja", priority: 2, technical: true, value: (row) => row.build },
+      { id: "check", label: "Weryfikacja", priority: 3, value: () => "—" },
+    ],
+    groupBy: { key: (row) => (/^danaco-praca-\d+\.service$/.test(row.id) ? "danaco-praca-*" : null), state: (row) => row.state,
+      actions: (key, rows) => ({ main: { label: "Uruchom grupę ponownie", onclick: (chosen) => exampleLogLineTable("Restart grupy " + key + ": " + chosen.length) } }) },
+    actions: (row) => ({ main: { label: "Dziennik", icon: "strzalka", onclick: () => exampleLogLineTable("Dziennik: " + row.name) } }),
+    bulk: (chosen) => examplesButton("Uruchom ponownie zaznaczone", () => exampleLogLineTable("Restart zaznaczonych: " + chosen.map((row) => row.name).join(", ")), "instancje|restart-zaznaczonych", { "data-akcja": "demo-bulk-instancje" }),
+    expand: { what: "szczegóły usługi", height: 120, load: exampleDetailLoad, render: (row, data) => factList({ key: "instancja-" + row.id, label: "Szczegóły " + row.name, items: [{ id: "cmd", label: "Polecenie", value: data.command, mono: true }] }) },
+  });
 }
 
 function exampleLogLineTable(line) {
