@@ -65,7 +65,7 @@ function prvAttentionTab(ctx, st) {
     { id: "rodzaj", label: "Rodzaj", priority: 1, sortable: true, value: (r) => r.rank, render: (r) => plakietka(r.kategoria.poziom, r.kategoria.pojedyncza, OPISY.procesy[r.kategoria.id]) },
     prcColumn(ctx, "pamiec", 2, { value: (r) => (prvSubject(r) || {}).pamiec_b, render: (r) => (prvSubject(r) ? prcMemory(prvSubject(r), true) : "—") }),
     prcColumn(ctx, "grupa", 3, { value: (r) => (prvSubject(r) || {}).grupa || "", render: (r) => ((prvSubject(r) || {}).grupa ? prvGroupName(prvSubject(r)) : "—") }),
-    prcColumn(ctx, "od", 3),
+    prcColumn(ctx, "od", 4),
     prcColumn(ctx, "uzytkownik", 4, { value: (r) => (prvSubject(r) || {}).uzytkownik || "", render: (r) => (prvSubject(r) || {}).uzytkownik || "—" }),
   ];
   const dimensions = [{ id: "rodzaj", label: "Rodzaj", value: (r) => r.kategoria.id, options: KATEGORIE_PROCESOW.filter((k) => rows.some((r) => r.kategoria.id === k.id)).map((k) => ({ value: k.id, label: k.mnoga })) }];

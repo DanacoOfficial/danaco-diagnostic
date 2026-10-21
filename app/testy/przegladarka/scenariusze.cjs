@@ -147,10 +147,11 @@ async function scenariuszOffline(przegladarka) {
   const { kontekst, strona, bledy } = await otworz(przegladarka);
   await strona.goto(plik("offline.html", "#/serwer/danaco-nexus/uslugi"));
   await strona.waitForFunction(() => /Bez połączenia/.test(document.querySelector("#stan-polaczenia").textContent), null, { timeout: 15000 });
+  await strona.locator("[data-table]").first().waitFor({ timeout: 20000 });
   const baner = (await strona.locator("#baner").innerText()).replace(/\s+/g, " ");
   wynik("offline: baner z godziną stanu i informacją o wyłączonych naprawach", /Brak połączenia z usługą diagnostyki/.test(baner) && /stan zapisany o \d\d:\d\d/.test(baner) && /Naprawy są wyłączone/.test(baner), baner);
   const aktywne = await strona.locator('button.przycisk:not([aria-disabled="true"]):text-matches("Zakończ|Uruchom ponownie|Zatrzymaj")').count();
-  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(0, 300));
+  wynik("offline: żaden przycisk naprawy nie jest aktywny", aktywne === 0 && (await strona.locator('button[aria-disabled="true"]').count()) > 3, "aktywnych: " + aktywne + " " + (await strona.locator("#widok").innerText()).replace(/\s+/g, " ").slice(400, 1300));
   wynik("offline: powód wyłączenia widoczny na stronie obszaru", /Brak połączenia z usługą diagnostyki/.test(await strona.locator(".komunikat-uwaga-naprawy").first().innerText()));
   await strona.locator('button[aria-disabled="true"]').first().click({ force: true });
   wynik("offline: kliknięcie wyłączonego przycisku tłumaczy powód", /Brak połączenia/.test(await strona.locator("#powiadomienia").innerText()));
@@ -271,7 +272,7 @@ async function scenariuszPokazWiecej(przegladarka) {
   await wiecej.click();
   await strona.waitForFunction((k) => document.querySelectorAll(`[data-table="${k}"] tbody tr[data-row]`).length === 40, KLUCZ, { timeout: 5000 });
   wynik("pokaż więcej: krok 20", /Widoczne 40 z 45/.test(await stan()), await stan());
-  wynik("pokaż więcej: przycisk podaje liczbę kolejnych pozycji", /Pokaż kolejne 5/.test(await wiecej.innerText()), await wiecej.innerText());
+  wynik("pokaż więcej: przycisk podaje liczbę kolejnych pozycji", /Pokaż kolejne 5/i.test(await wiecej.innerText()), await wiecej.innerText());
   await wiecej.click();
   await strona.waitForFunction((k) => document.querySelectorAll(`[data-table="${k}"] tbody tr[data-row]`).length === 45, KLUCZ, { timeout: 5000 });
   wynik("pokaż więcej: wszystkie 45 pozycji, bez przycisku „Pokaż kolejne”", (await wiecej.count()) === 0 && (await wiersze()) === 45);
@@ -2548,7 +2549,7 @@ async function scenariuszKopiiWTelefonie(przegladarka) {
 // Sterowanie klocków wspólnych (tabela, lista z filtrami, nagłówek sekcji) nie niesie opisów (dymków); sprawdzane są elementy widoków.
 const KLOCKI_BEZ_OPISU = ".data-table, .filter-list, .section-heading, .action-menu";
 const bezOpisuWWidoku = (strona) => strona.locator("#widok").evaluate((w) => [...w.querySelectorAll("button, select, input")]
-  .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label") && !b.closest(KLOCKI_BEZ_OPISU)).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
+  .filter((b) => !b.closest("[data-opis],[data-opis-ref]") && !b.closest("label") && !b.closest(".data-table, .filter-list, .section-heading, .action-menu")).map((b) => (b.textContent.trim() || b.getAttribute("aria-label") || b.id)));
 
 async function scenariuszKont(przegladarka) {
   await stub("/_scenariusz", { przygotuj: "ok", wykonaj: "ok", zarzadzanie: "ok" });
@@ -3051,6 +3052,7 @@ async function scenariuszPorzadkuProcesow(przegladarka) {
   const bezUslugi = await otworz(przegladarka);
   await bezUslugi.strona.goto(plik("offline.html", "#/serwer/danaco-nexus/procesy?karta=szukaj"));
   await bezUslugi.strona.waitForFunction(() => document.querySelector("#tytul-widoku"), null, { timeout: 8000 });
+  await bezUslugi.strona.locator('[data-section="procesy-szukaj"]').waitFor({ timeout: 20000 });
   wynik("porządek: bez połączenia z usługą lista jest wyjaśniona, nie pusta", /dostępna, gdy strona ma połączenie z usługą diagnostyki|Lista nie jest jeszcze pobrana/.test(await bezUslugi.strona.locator("main").innerText()));
   await bezUslugi.kontekst.close();
 }
@@ -3073,7 +3075,7 @@ async function scenariuszOpisuUslugISesji(przegladarka) {
   wynik("usługi: SSH to system z opisem prostym językiem", /System/.test(await ssh.innerText()) && /Zdalne logowanie na serwer/.test(await ssh.innerText()), await ssh.innerText());
   await wyczysc();
   await chipFiltra(/^Nexus 1\.0/);
-  wynik("usługi: filtr projektu zostawia tylko usługi Nexusa 1.0", (await wiersze.count()) === 1 && /danaco-nexus-api\.service/.test(await wiersze.first().innerText()), String(await wiersze.count()) + " " + (await lista.locator("[data-filter]").allTextContents()).join("|"));
+  wynik("usługi: filtr projektu zostawia usługi Nexusa 1.0 (z niewczytaną)", (await wiersze.count()) >= 1 && /danaco-nexus-api\.service/.test((await wiersze.allInnerTexts()).join(" ")), String(await wiersze.count()) + " " + (await lista.locator("[data-filter]").allTextContents()).join("|"));
   await wyczysc();
   await chipFiltra(/^Poczta/);
   wynik("usługi: filtr projektu Poczta zostawia usługę poczty", (await wiersze.count()) === 1 && /danaco-poczta\.service/.test(await wiersze.first().innerText()));

@@ -166,7 +166,7 @@ export function trescSesjiWidok(ctx) {
     { id: "sesja", label: "Sesja", priority: 1, sortable: true, main: true, value: (r) => r.name, render: sesName },
     { id: "stan", label: "Stan", priority: 1, sortable: true, value: (r) => r.rank, render: (r) => plakietkaWierszaSesji(r.r) },
     { id: "rodzaj", label: "Rodzaj", priority: 2, sortable: true, value: (r) => tekstRodzajuSesji(r.r), render: (r) => h("span", { opis: (RODZAJE_SESJI_CLAUDE[r.r.kategoria] || RODZAJE_SESJI_CLAUDE.inne).opis }, tekstRodzajuSesji(r.r)) },
-    { id: "aktywnosc", label: "Ostatnia aktywność", priority: 3, sortable: true, value: (r) => r.r.ostatnia, render: (r) => (r.r.ostatnia ? (wiekOd(r.r.ostatnia) || "chwilę") + " temu" : h("span", { klasa: "brak" }, "brak śladów")) },
+    { id: "aktywnosc", label: "Ostatnia aktywność", priority: 4, sortable: true, value: (r) => r.r.ostatnia, render: (r) => (r.r.ostatnia ? (wiekOd(r.r.ostatnia) || "chwilę") + " temu" : h("span", { klasa: "brak" }, "brak śladów")) },
     { id: "konto", label: "Konto", priority: 3, sortable: true, value: (r) => r.r.konto || "", render: (r) => r.r.konto || "—" },
     { id: "rozmiar", label: "Na dysku", priority: 4, sortable: true, numeric: true, value: (r) => (r.r.zapis ? r.r.zapis.rozmiar_b : null), render: (r) => (r.r.zapis ? bajty(r.r.zapis.rozmiar_b) || "—" : "—") },
     { id: "pamiec", label: "Pamięć", priority: 4, sortable: true, numeric: true, value: (r) => (r.r.proces ? r.r.proces.pamiec_b : null), render: (r) => (r.r.proces ? bajty(r.r.proces.pamiec_b) || "—" : "—") },
