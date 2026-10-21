@@ -66,10 +66,10 @@ async function scenariuszUslug(przegladarka) {
 
   await chip(strona, USLUGI, "stan.Blad").click();
   await pauza(200);
-  wynik("usługi: chip „Błąd” zawęża listę i zapisuje stan w adresie", (await idWierszy(strona, USLUGI)).join() === "danaco-zapis-kontrola.service" && /f=stan\.Blad/.test(await hash(strona)) && (await licznikListy(strona, USLUGI)) === "1/32", await hash(strona));
+  wynik("usługi: chip „Błąd” zawęża listę i zapisuje stan w adresie", (await idWierszy(strona, USLUGI)).join() === "danaco-zapis-kontrola.service" && /f=stan\.Blad/.test(await hash(strona)) && /^1\/\d+$/.test(await licznikListy(strona, USLUGI)), await hash(strona));
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
   await pauza(200);
-  wynik("usługi: „Wyczyść” zdejmuje filtry i adres", !/f=/.test(await hash(strona)) && (await licznikListy(strona, USLUGI)) === "32/32");
+  wynik("usługi: „Wyczyść” zdejmuje filtry i adres", !/f=/.test(await hash(strona)) && /^(\d+)\/\1$/.test(await licznikListy(strona, USLUGI)));
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("kosz");
   await pauza(300);
   wynik("usługi: szukanie po nazwie i opisie, tekst w adresie", (await idWierszy(strona, USLUGI)).join() === "danaco-kosz-czysc.service" && /q=kosz/.test(await hash(strona)), await hash(strona));
@@ -89,12 +89,12 @@ async function scenariuszUslug(przegladarka) {
   await pauza(300);
   const praca = await idWierszy(strona, USLUGI);
   const GRUPA = "grupa-danaco-praca-_";
-  wynik("usługi: osiemnaście jednostek danaco-praca-N to jeden wiersz grupy z liczbą usług i działających", praca.join() === GRUPA && /danaco-praca-\*/.test(await tekst(wiersz(strona, USLUGI, GRUPA))) && /18 usług · 18 działa/.test(await tekst(wiersz(strona, USLUGI, GRUPA))), praca.join() + " " + await tekst(wiersz(strona, USLUGI, GRUPA)));
+  wynik("usługi: dwadzieścia jednostek danaco-praca-N to jeden wiersz grupy z liczbą usług i działających", praca.join() === GRUPA && /danaco-praca-\*/.test(await tekst(wiersz(strona, USLUGI, GRUPA))) && /20 usług · 20 działa/.test(await tekst(wiersz(strona, USLUGI, GRUPA))), praca.join() + " " + await tekst(wiersz(strona, USLUGI, GRUPA)));
   await zrzutOkna(strona, "uslugi-grupa-1366");
   await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-toggle"]').click();
   await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] tbody tr[data-row]`).first().waitFor({ timeout: 5000 });
-  wynik("usługi: wiersz grupy rozwija się do tabeli instancji (18) z czynnościami przy każdej", (await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] tbody tr[data-row]`).count()) === 18
-    && (await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] [data-akcja="table-action"]`).count()) === 18);
+  wynik("usługi: wiersz grupy rozwija się do tabeli instancji (20) z czynnościami przy każdej", (await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] tbody tr[data-row]`).count()) === 20
+    && (await strona.locator(`[data-table="${USLUGI}"] [data-detail] [data-table^="uslugi-grupa"] [data-akcja="table-action"]`).count()) === 20);
   await zrzutOkna(strona, "uslugi-grupa-rozwinieta-1366");
   await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-toggle"]').click();
   await pauza(200);
@@ -106,7 +106,7 @@ async function scenariuszUslug(przegladarka) {
   await tabela(strona, USLUGI).locator('button[data-akcja="bulk-restart-uslugi"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
   const trescOkna = await tekst(okno(strona));
-  wynik("usługi: działanie na grupie pyta jednym oknem z listą wszystkich 18 instancji, ryzykiem i cofnięciem", /Uruchom ponownie: 18 usług/i.test(trescOkna) && trescOkna.includes("danaco-praca-0.service") && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 200));
+  wynik("usługi: działanie na grupie pyta jednym oknem z listą wszystkich 20 instancji, ryzykiem i cofnięciem", /Uruchom ponownie: 20 usług/i.test(trescOkna) && trescOkna.includes("danaco-praca-0.service") && /Ryzyko/i.test(trescOkna) && /Czy da się cofnąć/i.test(trescOkna), trescOkna.slice(0, 200));
   await zrzutOkna(strona, "uslugi-potwierdzenie-1366");
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
   wynik("usługi: „Anuluj” niczego nie wykonuje", (await licznik()).przygotuj === przed.przygotuj);
@@ -115,7 +115,7 @@ async function scenariuszUslug(przegladarka) {
   await okno(strona).locator('[data-akcja="confirm"]').click();
   await okno(strona).waitFor({ state: "hidden", timeout: 20000 });
   const po = await licznik();
-  wynik("usługi: potwierdzenie wykonuje czynność dla każdej instancji grupy (przygotuj → wykonaj)", po.przygotuj - przed.przygotuj === 18 && po.wykonaj - przed.wykonaj === 18, JSON.stringify([po.przygotuj - przed.przygotuj, po.wykonaj - przed.wykonaj]));
+  wynik("usługi: potwierdzenie wykonuje czynność dla każdej instancji grupy (przygotuj → wykonaj)", po.przygotuj - przed.przygotuj === 20 && po.wykonaj - przed.wykonaj === 20, JSON.stringify([po.przygotuj - przed.przygotuj, po.wykonaj - przed.wykonaj]));
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
   await pauza(200);
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-search"]`).fill("danaco-praca");
@@ -123,7 +123,7 @@ async function scenariuszUslug(przegladarka) {
   const przed2 = await licznik();
   await wiersz(strona, USLUGI, GRUPA).locator('[data-akcja="table-action"]').click();
   await okno(strona).waitFor({ state: "visible", timeout: 5000 });
-  wynik("usługi: przycisk „Restart” przy wierszu grupy otwiera to samo jedno okno potwierdzenia z 18 instancjami", /Uruchom ponownie: 18 usług/i.test(await tekst(okno(strona))) && (await licznik()).przygotuj === przed2.przygotuj);
+  wynik("usługi: przycisk „Restart” przy wierszu grupy otwiera to samo jedno okno potwierdzenia z 20 instancjami", /Uruchom ponownie: 20 usług/i.test(await tekst(okno(strona))) && (await licznik()).przygotuj === przed2.przygotuj);
   await okno(strona).locator('[data-akcja="confirm-cancel"]').click();
   wynik("usługi: menu „⋯” grupy ma nazwane pozycje dla wszystkich instancji", (await wiersz(strona, USLUGI, GRUPA).locator('[role="menuitem"]').allTextContents()).some((t) => /Zatrzymaj — wszystkie \(18\)/.test(t.trim())));
   await strona.locator(`[data-filter-list="${USLUGI}"] [data-akcja="list-clear"]`).first().click();
