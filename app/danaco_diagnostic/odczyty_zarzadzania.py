@@ -11,7 +11,7 @@ import subprocess
 from collections.abc import Callable
 from typing import Any
 
-from . import connectivity_terminals, connectivity_tunnel, login_history
+from . import connectivity_terminals, connectivity_tunnel, git_api, login_history
 from . import activity_log, agenci_modelu, aktualizacje, config_hooki_zainstalowane, config_mcp, config_raport, config_zasoby, dyski_szczegoly, dziennik_systemowy, historia_alarmow, konta_serwera, kontenery_akcje, kopie, procesy_lista, projects, repositories, danaco_code_cli_sessions, strony_na_zadanie, synchronizacja, tokeny_github, witryny_caddy, zapora
 from .kontekst import SRODOWISKO_POLECEN, BladZrodla, Kontekst
 from .sasiedzi import ssh_do
@@ -55,6 +55,7 @@ ODCZYTY: dict[str, Callable[[Kontekst, dict[str, Any] | None], dict[str, Any]]] 
     connectivity_tunnel.ODCZYT: connectivity_tunnel.odczytaj,
     connectivity_terminals.ODCZYT: connectivity_terminals.odczytaj,
     login_history.ODCZYT: login_history.odczytaj,
+    **git_api.ODCZYTY,
 }
 LIMIT_ZDALNY_S = 90.0
 ARGUMENT_PARAMETROW = "-"

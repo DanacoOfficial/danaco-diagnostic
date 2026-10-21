@@ -38,7 +38,7 @@ test("wzorce adresów są unikalne, a skróty „g” jednoznaczne", () => {
   // Każdy temat i każda strona najwyższego poziomu bez parametrów ma skrót.
   for (const t of r.TOPICS) assert.ok(klawisze.includes(t.shortcut), "temat " + t.id);
   // Tymczasowo (do nowego schematu skrótów z A′): wszystkie znaki [a-z0-9] są zajęte, więc „Usługi firmy” nie mają skrótu (dostępne z Ctrl+K).
-  const BEZ_SKROTU_DO_A_PRIM = new Set(["company-services", "activity-log"]);
+  const BEZ_SKROTU_DO_A_PRIM = new Set(["company-services", "activity-log", "git"]);
   for (const t of r.ROUTE_LIST) if (t.menu && t.menu.scope !== "server" && t.parent === "dashboard" && !BEZ_SKROTU_DO_A_PRIM.has(t.id)) assert.ok(t.shortcut, "skrót strony " + t.id);
 });
 
@@ -46,7 +46,7 @@ test("głębokość z łańcucha rodziców zgadza się z dotychczasową tablicą
   const stara = { pulpit: 0, wydania: 1, koszty: 1, "konta-modelu": 2, dostepy: 1, zlecenia: 1, serwer: 1, strony: 1, pomoc: 1, profil: 1, "dodaj-serwer": 1, odwiedziny: 1, poczta: 1, printer: 1,
     "danaco-config": 1, brak: 1, obszar: 2, "cel-strony": 2, pliki: 2, konfiguracja: 2, "danaco-config-miejsce": 2, "danaco-config-edycja": 3, "odwiedziny-wizyta": 2, terminal: 2, logowania: 2,
     "poczta-konto": 2, "poczta-domena": 2, "poczta-skrzynka": 2, edycja: 3, projekty: 1, projekt: 2, repozytoria: 1, repozytorium: 2, "activity-log": 1, "ssh-tunnel": 2, terminals: 1,
-    platforms: 1, platform: 2, "company-services": 1, scanner: 2 };
+    platforms: 1, platform: 2, "company-services": 1, scanner: 2, git: 1, "git-repo": 2 };
   for (const t of r.ROUTE_LIST) {
     const oczekiwana = stara[t.view] === undefined ? 3 : stara[t.view];
     assert.equal(t.depth, oczekiwana, t.id);

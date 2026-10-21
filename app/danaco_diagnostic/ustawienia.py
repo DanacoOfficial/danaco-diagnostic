@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import platforms_settings, printer_settings
+from . import git_settings, platforms_settings, printer_settings
 
 
 NAZWA_SERWERA = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
@@ -63,7 +63,7 @@ POLA_NAJWYZSZEGO_POZIOMU = {
     "srodowiska_kod", "kosz", "sesje", "siec", "uslugi_restart", "zapomniane", "progi",
     "co_ile_s", "klucz_serwerow", "katalog_stanu", "port_caddy", "adres_publiczny", "email_wlasciciela", "poczta", "profil",
     "rm_kosz", "gniazdo_caddy", "grupa_caddy", "strony", "odwiedziny", "zarzadzanie_poczta", "asystent",
-    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms",
+    "konfiguracje_claude", "danaco_config", "konfiguracja_git", "konto_dodawania_serwerow", "printer", "platforms", "git_repositories",
     # Wycofane (reguły kosza czyta się z nakładki rm): przyjmowane bez znaczenia, instalator usuwa je z ustawień.
     "kosz_zakres", "kosz_wyjatki",
     # Wycofane 11.10.2026 (listy ochrony usług, kontenerów i zadań): nic już nie jest chronione przed zakończeniem, zatrzymaniem ani wyłączeniem,
@@ -427,6 +427,8 @@ class Ustawienia:
     printer: printer_settings.PrinterSettings | None = None
     # Moduł „Platformy” (pole `platforms`): przypisanie składników do platform firmy i progi oceny; brak pola = wykrycie domyślne z kodu.
     platforms: platforms_settings.PlatformsSettings = field(default_factory=platforms_settings.PlatformsSettings)
+    # Strona „Git” (sekcja `git_repositories`): lokalne klony, konto właściciela klonów i klucze SSH; brak sekcji = wartości domyślne z `git_settings`.
+    git_repositories: git_settings.GitSettings = field(default_factory=git_settings.GitSettings)
 
     @property
     def katalog_danych_config(self) -> Path:
@@ -670,6 +672,11 @@ def _platforms(dane: Any) -> platforms_settings.PlatformsSettings:
         return platforms_settings.from_dict(dane)
     except platforms_settings.PlatformsSettingsError as blad:
         raise BladUstawien(str(blad)) from blad
+def _git_repositories(dane: Any) -> git_settings.GitSettings:
+    try:
+        return git_settings.from_dict(dane)
+    except git_settings.GitSettingsError as blad:
+        raise BladUstawien(f"{blad}.") from blad
 
 
 def _konfiguracja_git(dane: Any) -> KonfiguracjaGit:
@@ -1178,6 +1185,7 @@ def z_slownika(dane: Any) -> Ustawienia:
         konto_dodawania_serwerow=konto_dodawania,
         printer=_printer(dane.get("printer"), wyjscie / "data"),
         platforms=_platforms(dane.get("platforms")),
+        git_repositories=_git_repositories(dane.get("git_repositories")),
     )
 
 

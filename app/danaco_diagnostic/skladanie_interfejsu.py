@@ -56,6 +56,8 @@ PAKIETY_NA_ZADANIE: dict[str, tuple[str, ...]] = {
     "scanner": ("komponenty/scanner/scanner.js",),
     # Obszar serwera „Historia logowań” (trasa `#/serwer/<serwer>/logowania`): widok, model danych i arkusz stylów komponentu `login-history`.
     "login-history": ("komponenty/login-history/login-history.js",),
+    # Strona „Git” (trasy `#/git` i `#/git/<serwer>.<klon>`): lista klonów, kolejka zatwierdzania, różnice, historia, gałęzie i porównanie.
+    "git": ("komponenty/git/git.js",),
 }
 WZORZEC_IMPORTU_NAZWANEGO = re.compile(r'^import\s+\{([^}]*)\}\s+from\s+"([^"]+)";', re.MULTILINE)
 WZORZEC_NAZWY_EKSPORTU = re.compile(r"^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)

@@ -17,11 +17,21 @@ class PakietyNaZadanie(unittest.TestCase):
         cls.arkusze = {n: skladanie_interfejsu.arkusz_pakietu(INDEX, n) for n in skladanie_interfejsu.PAKIETY_NA_ZADANIE}
 
     def test_rejestr_pakietow_ma_oczekiwane_pakiety(self) -> None:
-        self.assertEqual(sorted(self.pakiety), ["activity-log", "config", "connectivity", "hooki", "login-history", "narzedzia", "obszary", "platforms", "printer", "projects", "scanner"])
+        self.assertEqual(sorted(self.pakiety), ["activity-log", "config", "connectivity", "git", "hooki", "login-history", "narzedzia", "obszary", "platforms", "printer", "projects", "scanner"])
 
     def test_pakiety_bazowe_sa_w_jednym_rejestrze(self) -> None:
         """Pięć pakietów bazowych jest zawsze; nowe strony dopisują własne pakiety do tego samego rejestru (każdy ma osobny test swojej strony)."""
         self.assertLessEqual({"config", "hooki", "narzedzia", "obszary", "printer"}, set(self.pakiety))
+
+    def test_strona_git_jest_w_pakiecie_a_trasy_w_stronie(self) -> None:
+        for fragment in ("function gitListView(", "function gitRepoView(", "function gitGraph(", "function gitRead(", "function gitIntraline("):
+            with self.subTest(fragment=fragment):
+                self.assertNotIn(fragment, self.strona)
+                self.assertIn(fragment, self.pakiety["git"])
+        self.assertIn('lazyPackage: "git", loader: "gitListView"', self.strona)
+        self.assertIn('lazyPackage: "git", loader: "gitRepoView"', self.strona)
+        self.assertNotIn(".git-diff", self.strona)
+        self.assertIn(".git-diff", self.arkusze["git"])
 
     def test_karta_drukarki_jest_w_pakiecie_a_trasa_i_temat_w_stronie(self) -> None:
         for fragment in ("function printerView(", "function printerApiClient(", "function printerMarkerLevel(", "backupRestore: (id) =>"):
