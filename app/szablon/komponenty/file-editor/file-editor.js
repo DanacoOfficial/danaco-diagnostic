@@ -18,7 +18,6 @@ import {
   wczytajPodglad,
   zapytaniePlikow,
 } from "../eksplorator/eksplorator.js";
-import { otworzWlasciwosci } from "../wlasciwosci/wlasciwosci.js";
 import { infoKopia, otworzPrzywracanie } from "../przywracanie-kopii/przywracanie-kopii.js";
 import { odrzucSzkic, przywrocSzkic, zaladujPakietEdytora, zapytajOWyjscieZEdytora } from "../edytor/edytor.js";
 import {
@@ -45,6 +44,11 @@ function magazynKart() {
 
 function kartyTrasy(t) {
   return wczytajKarty(magazynKart(), t.serwer);
+}
+
+/* Właściwości pliku to panel szczegółów na liście katalogu (Eksplorator, `?panel=<nazwa>`). */
+function adresWlasciwosci(serwer, katalog, nazwa) {
+  return zParametrami(adresPlikow(serwer, katalog), { panel: nazwa });
 }
 
 function adresKarty(serwer, sciezka) {
@@ -512,7 +516,7 @@ function komunikatyEdycji(t, ed, tryb, nazwa) {
       h("p", { klasa: k.ok ? "okno-sukces" : "pole-blad", rola: k.ok ? "status" : "alert" }, ikona(k.ok ? "ok" : "krytyczne"), h("span", { klasa: k.tekst.includes("\n") ? "edytor-wielowierszowy" : null }, k.tekst)),
       k.zapisano && k.zapisano.kopia ? h("p", { klasa: "przyciszone" }, "Poprzednia wersja jest w koszu jako ", h("code", null, k.zapisano.kopia), ". ", h("a", { href: adresObszaru(t.serwer, "kosz") }, "Otwórz kosz"), ".") : null,
       k.zapisano && k.zapisano.pominieta ? h("p", { klasa: "przyciszone" }, "Zapisano bez kopii poprzedniej wersji (za zgodą).") : null,
-      k.zapisano ? h("p", { klasa: "przycisk-rzad" }, h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => otworzWlasciwosci(t.serwer, katalogPlikuEdytora(t.sciezka), [nazwa], "historia", false) }, "Historia pliku")) : null,
+      k.zapisano ? h("p", { klasa: "przycisk-rzad" }, h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresWlasciwosci(t.serwer, katalogPlikuEdytora(t.sciezka), nazwa) }, "Historia pliku")) : null,
       k.kopia ? h("p", { klasa: "przycisk-rzad" },
         ed.konflikt ? [
           h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-niebezpieczny przycisk-maly", onclick: () => prepareFileSave(t) }, "Porównaj i nadpisz"),
@@ -627,7 +631,7 @@ export function fileEditorView(t) {
           ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-maly", klucz: "przywroc-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia) }, "Przywróć") : null,
           ed.dane.kopia ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "porownaj-pliku", onclick: () => otworzPrzywracanie(t.serwer, t.sciezka, ed.dane.kopia, { porownanie: true }) }, "Porównaj z obecną") : null,
           !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", onclick: () => pobierzPlik(t.serwer, t.sciezka) }, "Pobierz") : null,
-          !ed.dane.nowy ? h("button", { type: "button", klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-pliku", onclick: () => otworzWlasciwosci(t.serwer, katalog, [nazwa], "ogolne", tryb.tylko) }, "Właściwości") : null,
+          !ed.dane.nowy ? h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", klucz: "wlasciwosci-pliku", href: adresWlasciwosci(t.serwer, katalog, nazwa) }, "Właściwości") : null,
           h("a", { klasa: "przycisk edytor-przycisk okno-przycisk przycisk-obrys przycisk-maly", href: adresPlikow(t.serwer, katalog) }, "Zamknij"))),
       ed.dane.kopia ? infoKopia(t.serwer, ed.dane.kopia) : ed.dane.kosz ? komunikat("info", "To jest kosz, tylko do odczytu. Żeby zmienić plik, najpierw przywróć go.", h("p", null, h("a", { href: adresObszaru(t.serwer, "kosz") }, "Wróć do kosza"))) : null,
       szkic ? h("div", { klucz: "szkic-edycji" }, szkic) : null,
