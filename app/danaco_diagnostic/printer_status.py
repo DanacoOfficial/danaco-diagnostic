@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from . import printer_settings
+from . import printer_scan, printer_settings
 from .dziennik import dziennik
 from .kontekst import iso, unix_z_iso
 from .pliki import zapisz_atomowo
@@ -36,6 +36,7 @@ HISTORY_FILE = "status-history.jsonl"
 HISTORY_RETENTION_S = 7 * 86400
 HISTORY_MAX_HOURS = 168
 HISTORY_PRUNE_EVERY = 60
+SCAN_CLEANUP_INTERVAL_S = 86400
 CONTROL_KEY = re.compile(r"[^a-z0-9._-]+")
 ALERT_KINDS = ("toner", "drum")
 KIND_LABELS = {"toner": "Toner", "drum": "Bęben", "developer": "Zespół wywołujący", "belt": "Pas transferu", "cleaning": "Zespół czyszczący",
@@ -235,6 +236,7 @@ class PrinterMonitor:
         self._since: dict[str, str] = {}
         self._polls = 0
         self._seeded = False
+        self._next_scan_cleanup = 0.0
         printer_settings.configure(settings_source())
 
     def settings(self) -> PrinterSettings | None:
@@ -284,7 +286,21 @@ class PrinterMonitor:
                     self._last_online = status
             self._write_control(settings, status, now)
             self._append_history(settings, status, now)
+            self._clean_scans(now)
             return status
+
+    def _clean_scans(self, now: float) -> None:
+        """Retencja skanów (wiek i limit miejsca) raz na dobę, także bez nowego skanu; błąd nie zatrzymuje monitora."""
+        if now < self._next_scan_cleanup:
+            return
+        self._next_scan_cleanup = now + SCAN_CLEANUP_INTERVAL_S
+        try:
+            result = printer_scan.cleanup()
+        except (PrinterError, OSError, printer_settings.PrinterSettingsError) as error:
+            dziennik.blad_zrodla("printer-skany", error)
+            return
+        if result["removed"]:
+            dziennik.info(f"drukarka: retencja skanów usunęła {len(result['removed'])} plików")
 
     def _offline_status(self, now: float, reason: str) -> dict[str, Any]:
         if self._offline_since is None:

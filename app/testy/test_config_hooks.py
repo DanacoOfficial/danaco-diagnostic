@@ -542,8 +542,8 @@ class AkcjeZHaslem(PodstawaAkcji):
 
     def test_liczba_akcji_panelu_wzrosla_z_59_do_61(self) -> None:
         # 59 wyjściowych + 2 (hooki, F-B2) + 4 (wydania, F-B4) + 7 (Centrum zleceń, F-B3) + 3 (konta modelu) + 2 (logowanie OAuth kont modelu) = 77.
-        self.assertEqual(len(modul_akcji.AKCJE), 93)  # +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco; +8: drukarka (printer.*)
-        self.assertEqual(len(set(modul_akcji.AKCJE)), 93)
+        self.assertEqual(len(modul_akcji.AKCJE), 95)  # +3: testuj-polaczenia, napraw-polaczenia, synchronizuj-konfiguracje; +4: ekran Dostępy (dostepy-klucze, zapisz-dostepy, wdroz-dostepy, zastosuj-dostepy); +1: zastosuj-zmienne-danaco; +10: drukarka (printer.*, w tym printer.scan.start i printer.scan.delete)
+        self.assertEqual(len(set(modul_akcji.AKCJE)), 95)
         self.assertIn("rules-kill-switch", modul_akcji.AKCJE)
         self.assertIn("rule-resume", modul_akcji.AKCJE)
 

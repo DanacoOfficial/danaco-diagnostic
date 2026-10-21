@@ -162,6 +162,9 @@ def _exclusive(settings: Any) -> Iterator[None]:
         _lock.release()
 
 
+exclusive = _exclusive  # publiczna nazwa blokady operacji na kopiach: używa jej też skanowanie (`printer_scan`), żeby nie szło w trakcie przywracania
+
+
 def _public(entry: dict[str, Any]) -> dict[str, Any]:
     return {key: entry[key] for key in PUBLIC_FIELDS if key in entry}
 

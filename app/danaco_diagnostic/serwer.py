@@ -371,6 +371,21 @@ class Obsluga(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
             return
 
+    def _wyslij_strumien(self, plik: Any, rozmiar: int, typ: str, dodatkowe: list[tuple[str, str]] | None = None) -> None:
+        """Odpowiedź 200 z treścią czytaną z otwartego pliku po 1 MiB (duże pliki bez wczytywania do pamięci); `rozmiar` trafia do Content-Length."""
+        try:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", typ)
+            self.send_header("Content-Length", str(rozmiar))
+            self.send_header("Connection", "close")
+            for nazwa, wartosc in list(NAGLOWKI_STALE) + self._naglowki_cors() + (dodatkowe or []):
+                self.send_header(nazwa, wartosc)
+            self.end_headers()
+            while kawalek := plik.read(1024 * 1024):
+                self.wfile.write(kawalek)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            return
+
     def _json(self, dane: Any, status: HTTPStatus = HTTPStatus.OK, cors: bool = True) -> None:
         self._wyslij(status, json.dumps(dane, ensure_ascii=False).encode("utf-8"), cors=cors)
 
@@ -1833,7 +1848,7 @@ class Obsluga(BaseHTTPRequestHandler):
             self._blad("zrodlo-niedozwolone", "To polecenie można wysłać tylko z drugiego serwera.", cors=False)
             return
         trasy = self._trasy()
-        obsluga = trasy.get((self.command, sciezka))
+        obsluga = trasy.get((self.command, sciezka)) or printer_routes.trasa_prefiksowa(self, self.command, sciezka)
         if obsluga is None:
             if any(s == sciezka for _, s in trasy):
                 self._blad("zla-metoda", "Ta ścieżka nie obsługuje tej metody.")

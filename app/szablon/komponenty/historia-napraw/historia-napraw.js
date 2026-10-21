@@ -76,7 +76,7 @@ const NAZWY_AKCJI = {
   "printer.backup.create": "Kopia konfiguracji drukarki", "printer.backup.restore": "Przywrócenie konfiguracji drukarki",
   "printer.backup.delete": "Usunięcie kopii konfiguracji drukarki", "printer.backup.import": "Dopisanie kopii konfiguracji drukarki",
   "printer.print": "Wydruk", "printer.config.apply": "Zmiana konfiguracji drukarki", "printer.config.revert": "Cofnięcie zmiany konfiguracji drukarki",
-  "printer.password.change": "Zmiana hasła administratora drukarki",
+  "printer.password.change": "Zmiana hasła administratora drukarki", "printer.scan.start": "Skanowanie na drukarce", "printer.scan.delete": "Usunięcie skanu z serwera",
   "usun-kontener": "Usunięcie kontenera", "wstrzymaj-kontener": "Wstrzymanie kontenera", "wznow-kontener": "Wznowienie kontenera", "uruchom-maszyne": "Uruchomienie maszyny", "pobierz-wyniki-maszyny": "Pobranie wyników z maszyny",
   "wycisz-alarm": "Wyciszenie alarmu", "zdejmij-wyciszenie-alarmu": "Zdjęcie wyciszenia alarmu",
   "run-order": "Zlecenie w kolejce silnika", "pause-order": "Wstrzymanie zlecenia", "resume-order": "Wznowienie zlecenia", "stop-order": "Zatrzymanie zlecenia", "takeover-order": "Przejęcie zlecenia",
